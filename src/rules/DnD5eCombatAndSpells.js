@@ -161,6 +161,189 @@ export function getProficiencyBonus(level = 1) {
   return 5;
 }
 
+export const METERS_PER_TACTICAL_CELL = 1.5;
+export const FEET_PER_TACTICAL_CELL = 5;
+export const METERS_PER_FOOT = 0.3;
+
+export function metersToTacticalFeet(meters) {
+  return Number((Math.max(0, Number(meters) || 0) / METERS_PER_FOOT).toFixed(2));
+}
+
+export function tacticalFeetToMeters(feet) {
+  return Number((Math.max(0, Number(feet) || 0) * METERS_PER_FOOT).toFixed(2));
+}
+
+export function metersToTacticalCells(meters) {
+  return Number((Math.max(0, Number(meters) || 0) / METERS_PER_TACTICAL_CELL).toFixed(2));
+}
+
+export function tacticalCellsToMeters(cells) {
+  return Number((Math.max(0, Number(cells) || 0) * METERS_PER_TACTICAL_CELL).toFixed(2));
+}
+
+/**
+ * Unifies canonical meter movement budget fields on any combatant object:
+ * - moveRemainingMeters (canonical)
+ * - moveRemaining (rules engine compatibility)
+ * - remainingMovement & moveBudget (HUD / tactical preview compatibility)
+ * - moveRemainingFeet & moveRemainingCells (exact D&D 5e 5ft = 1.5m = 1 cell conversions)
+ * - baseMoveSpeedMeters <-> baseMoveSpeed
+ */
+export function syncCombatantMovementBudget(unit, initialMeters = undefined) {
+  if (!unit || typeof unit !== 'object' || Object.isFrozen(unit)) return unit;
+
+  const rawBase =
+    unit.baseMoveSpeedMeters ??
+    unit.baseMoveSpeed ??
+    (unit.raceId && RACES[unit.raceId] ? RACES[unit.raceId].moveSpeed : 9.0);
+  const resolvedBase = Math.max(0, Number((Number(rawBase) || 9.0).toFixed(2)));
+
+  const rawMove =
+    initialMeters !== undefined
+      ? initialMeters
+      : (unit.moveRemainingMeters ??
+        unit.moveRemaining ??
+        unit.remainingMovement ??
+        unit.moveBudget ??
+        resolvedBase);
+  const resolvedMove = Math.max(0, Number((Number(rawMove) || 0).toFixed(2)));
+
+  if (!Number.isInteger(unit.floorId)) {
+    unit.floorId = Number.isInteger(unit.position?.floorId) ? unit.position.floorId : 0;
+  }
+  if (!unit.position || typeof unit.position !== 'object') {
+    unit.position = { x: 0, y: 0, z: 0 };
+  } else {
+    unit.position = {
+      x: Number(unit.position.x) || 0,
+      y: Number(unit.position.y) || 0,
+      z: Number(unit.position.z) || 0
+    };
+  }
+
+  if (!unit._canonicalMovementBound) {
+    Object.defineProperties(unit, {
+      _canonicalMovementBound: {
+        value: true,
+        writable: false,
+        enumerable: false,
+        configurable: true
+      },
+      _moveRemainingMeters: {
+        value: resolvedMove,
+        writable: true,
+        enumerable: false,
+        configurable: true
+      },
+      _baseMoveSpeedMeters: {
+        value: resolvedBase,
+        writable: true,
+        enumerable: false,
+        configurable: true
+      },
+      moveRemainingMeters: {
+        get() {
+          return this._moveRemainingMeters;
+        },
+        set(val) {
+          this._moveRemainingMeters = Math.max(0, Number((Number(val) || 0).toFixed(2)));
+        },
+        enumerable: true,
+        configurable: true
+      },
+      moveRemaining: {
+        get() {
+          return this._moveRemainingMeters;
+        },
+        set(val) {
+          this._moveRemainingMeters = Math.max(0, Number((Number(val) || 0).toFixed(2)));
+        },
+        enumerable: true,
+        configurable: true
+      },
+      remainingMovement: {
+        get() {
+          return this._moveRemainingMeters;
+        },
+        set(val) {
+          this._moveRemainingMeters = Math.max(0, Number((Number(val) || 0).toFixed(2)));
+        },
+        enumerable: true,
+        configurable: true
+      },
+      moveBudget: {
+        get() {
+          return this._moveRemainingMeters;
+        },
+        set(val) {
+          this._moveRemainingMeters = Math.max(0, Number((Number(val) || 0).toFixed(2)));
+        },
+        enumerable: true,
+        configurable: true
+      },
+      moveRemainingFeet: {
+        get() {
+          return metersToTacticalFeet(this._moveRemainingMeters);
+        },
+        set(val) {
+          this._moveRemainingMeters = tacticalFeetToMeters(val);
+        },
+        enumerable: true,
+        configurable: true
+      },
+      moveRemainingCells: {
+        get() {
+          return metersToTacticalCells(this._moveRemainingMeters);
+        },
+        set(val) {
+          this._moveRemainingMeters = tacticalCellsToMeters(val);
+        },
+        enumerable: true,
+        configurable: true
+      },
+      baseMoveSpeedMeters: {
+        get() {
+          return this._baseMoveSpeedMeters;
+        },
+        set(val) {
+          this._baseMoveSpeedMeters = Math.max(0, Number((Number(val) || 0).toFixed(2)));
+        },
+        enumerable: true,
+        configurable: true
+      },
+      baseMoveSpeed: {
+        get() {
+          return this._baseMoveSpeedMeters;
+        },
+        set(val) {
+          this._baseMoveSpeedMeters = Math.max(0, Number((Number(val) || 0).toFixed(2)));
+        },
+        enumerable: true,
+        configurable: true
+      }
+    });
+  } else {
+    unit._baseMoveSpeedMeters = resolvedBase;
+    if (initialMeters !== undefined) {
+      unit._moveRemainingMeters = resolvedMove;
+    }
+  }
+
+  return unit;
+}
+
+let _activeConditionDeltaListener = null;
+
+export function withConditionDeltaObserver(listener, fn) {
+  const prev = _activeConditionDeltaListener;
+  _activeConditionDeltaListener = typeof listener === 'function' ? listener : null;
+  try {
+    return fn();
+  } finally {
+    _activeConditionDeltaListener = prev;
+  }
+}
+
 /**
  * Canonical 4 Races (D&D 5e PHB / Forgotten Realms)
  */
@@ -1880,11 +2063,14 @@ export function createCharacter({
     bonusAction: 1,
     reaction: 1,
     moveRemaining: race.moveSpeed,
+    moveRemainingMeters: race.moveSpeed,
+    baseMoveSpeedMeters: race.moveSpeed,
     concentratingOn: null,
     disengaged: false,
     hidden: false,
     dippedWeapon: null, // { damageType: 'Fire'|'Poison', dice: '1d4', turnsLeft: 3 }
     conditions: [], // [{ id: 'prone'|'paralyzed'|'asleep'|'frightened'|'pinned'|'guided_advantage'|'hexed'|'hunters_marked'|'mocked_disadvantage', turns: 2, sourceId }]
+    floorId: Number.isInteger(position?.floorId) ? position.floorId : 0,
     position: {
       x: Number(position.x) || 0,
       y: Number(position.y) || 0,
@@ -1905,6 +2091,7 @@ export function createCharacter({
     autoUseHellishRebuke: false
   };
   initializeUnitPoiseV10(unitObj, 'balanced');
+  syncCombatantMovementBudget(unitObj, race.moveSpeed);
   return unitObj;
 }
 
@@ -2373,13 +2560,36 @@ export function addCondition(unit, condId, turns = 1, sourceId = null, extra = {
     return false;
   }
   if (!Array.isArray(unit.conditions)) unit.conditions = [];
+  const existed = unit.conditions.some((c) => c.id === condId);
   unit.conditions = unit.conditions.filter((c) => c.id !== condId);
   unit.conditions.push({ id: condId, turns, sourceId, ...extra });
+  if (_activeConditionDeltaListener && unit.id) {
+    const delta = {
+      targetId: String(unit.id),
+      conditionId: String(condId),
+      operation: existed ? 'refreshed' : 'added'
+    };
+    if (typeof turns === 'number' && Number.isFinite(turns)) {
+      delta.durationRounds = turns;
+    }
+    _activeConditionDeltaListener(delta);
+  }
+  return true;
 }
 
 export function removeCondition(unit, condId) {
-  if (!Array.isArray(unit?.conditions)) return;
+  if (!Array.isArray(unit?.conditions)) return false;
+  const existed = unit.conditions.some((c) => c.id === condId);
+  if (!existed) return false;
   unit.conditions = unit.conditions.filter((c) => c.id !== condId);
+  if (_activeConditionDeltaListener && unit.id) {
+    _activeConditionDeltaListener({
+      targetId: String(unit.id),
+      conditionId: String(condId),
+      operation: 'removed'
+    });
+  }
+  return true;
 }
 
 export function getSkillBonus(unit, skillKey) {
@@ -4629,6 +4839,9 @@ export class BG3CombatEngine {
     getElevationAt = null,
     isDifficultTerrainAt = null,
     getCoverBetween = null,
+    getFloorIdAt = null,
+    checkPathBlocked = null,
+    spatialWorld = null,
     onCombatLog = null,
     onLongRestCampEvent = null
   } = {}) {
@@ -4636,6 +4849,10 @@ export class BG3CombatEngine {
     this._customElevationFn = getElevationAt;
     this._customDifficultFn = isDifficultTerrainAt;
     this._customCoverFn = getCoverBetween;
+    this._customFloorFn = getFloorIdAt;
+    this._customPathBlockedFn = checkPathBlocked;
+    this.spatialWorld = spatialWorld;
+    this._activeTelemetry = null;
     this.onCombatLog = onCombatLog;
     this.onLongRestCampEvent = onLongRestCampEvent;
 
@@ -4725,10 +4942,20 @@ export class BG3CombatEngine {
     initializeUnitPoiseV10(unit, this.difficultyMode);
   }
 
-  setTerrainCallbacks({ getElevationAt, isDifficultTerrainAt, getCoverBetween } = {}) {
+  setTerrainCallbacks({
+    getElevationAt,
+    isDifficultTerrainAt,
+    getCoverBetween,
+    getFloorIdAt,
+    checkPathBlocked,
+    spatialWorld
+  } = {}) {
     if (typeof getElevationAt === 'function') this._customElevationFn = getElevationAt;
     if (typeof isDifficultTerrainAt === 'function') this._customDifficultFn = isDifficultTerrainAt;
     if (typeof getCoverBetween === 'function') this._customCoverFn = getCoverBetween;
+    if (typeof getFloorIdAt === 'function') this._customFloorFn = getFloorIdAt;
+    if (typeof checkPathBlocked === 'function') this._customPathBlockedFn = checkPathBlocked;
+    if (spatialWorld !== undefined) this.spatialWorld = spatialWorld;
   }
 
   getElevationAt(x, z, fallbackY = 0) {
@@ -4736,7 +4963,50 @@ export class BG3CombatEngine {
       const val = Number(this._customElevationFn(x, z));
       if (!Number.isNaN(val)) return val;
     }
+    if (this.spatialWorld && typeof this.spatialWorld.querySupport === 'function') {
+      const hit = this.spatialWorld.querySupport({
+        x: Number(x) || 0,
+        z: Number(z) || 0,
+        feetY: Number(fallbackY) || 0,
+        radius: 0.35,
+        height: 1.8,
+        currentFloorId: 0,
+        domainId: 0,
+        maxStepUp: 1.3,
+        maxSnapDown: 4.0,
+        locomotion: 'walk'
+      });
+      if (hit && Number.isFinite(hit.surfaceY)) {
+        return Number(hit.surfaceY);
+      }
+    }
     return fallbackY;
+  }
+
+  getFloorIdAt(x, y, z, fallbackFloorId = 0) {
+    const safeFallback = Number.isInteger(fallbackFloorId) ? fallbackFloorId : 0;
+    if (typeof this._customFloorFn === 'function') {
+      const resolved = this._customFloorFn(x, y, z, safeFallback);
+      if (Number.isInteger(resolved)) return resolved;
+    }
+    if (this.spatialWorld && typeof this.spatialWorld.querySupport === 'function') {
+      const hit = this.spatialWorld.querySupport({
+        x: Number(x) || 0,
+        z: Number(z) || 0,
+        feetY: Number(y) || 0,
+        radius: 0.35,
+        height: 1.8,
+        currentFloorId: safeFallback,
+        domainId: 0,
+        maxStepUp: 1.3,
+        maxSnapDown: 2.5,
+        locomotion: 'walk'
+      });
+      if (hit && Number.isInteger(hit.floorId)) {
+        return hit.floorId;
+      }
+    }
+    return safeFallback;
   }
 
   distance2D(a, b) {
@@ -4971,6 +5241,7 @@ export class BG3CombatEngine {
 
     const initEntries = [];
     for (const unit of units) {
+      syncCombatantMovementBudget(unit);
       this.combatants.set(unit.id, unit);
       this._applyDifficultyProfileToUnit(unit);
       unit.reaction = hasCondition(unit, 'stagger_break') ? 0 : 1;
@@ -5032,6 +5303,7 @@ export class BG3CombatEngine {
 
   _beginTurnForUnit(unit) {
     if (!unit) return;
+    syncCombatantMovementBudget(unit);
     const isBroken = hasCondition(unit, 'stagger_break');
 
     // Reset BG3 Per-Turn Economy (Stagger-Broken targets lose their reaction!)
@@ -5328,107 +5600,502 @@ export class BG3CombatEngine {
   /**
    * Tactical Movement with 2x Difficult Terrain cost & 1.8m Opportunity Attack triggers
    */
-  moveCombatant(unitId, targetPos, moveOptions = {}) {
-    const unit = this.combatants.get(unitId);
-    if (!unit || unit.hp <= 0) return { ok: false, reason: '角色无法行动。' };
+  _computeThreatExitFraction(start, dest, foePos, reach) {
+    const sx = (Number(start.x) || 0) - (Number(foePos.x) || 0);
+    const sz = (Number(start.z) || 0) - (Number(foePos.z) || 0);
+    const vx = (Number(dest.x) || 0) - (Number(start.x) || 0);
+    const vz = (Number(dest.z) || 0) - (Number(start.z) || 0);
+    const a = vx * vx + vz * vz;
+    if (a < 1e-8) return 0;
+    const b = 2 * (sx * vx + sz * vz);
+    const c = sx * sx + sz * sz - reach * reach;
+    if (c >= 0) return 0;
+    const disc = b * b - 4 * a * c;
+    if (disc < 0) return 0;
+    const root = (-b + Math.sqrt(disc)) / (2 * a);
+    return Math.max(0, Math.min(1, root));
+  }
 
-    const start = { ...unit.position };
-    const rawDestY = targetPos.y !== undefined ? Number(targetPos.y) : this.getElevationAt(targetPos.x, targetPos.z, start.y);
-    const rawDest = { x: Number(targetPos.x), y: rawDestY, z: Number(targetPos.z) };
-    const engagedTarget =
-      moveOptions.engagedTarget ||
-      (moveOptions.engagedTargetId ? this.combatants.get(moveOptions.engagedTargetId) : null);
-    const dest =
-      moveOptions.bypassBodyClipping === true
-        ? rawDest
-        : this._preventCombatantBodyClipping(unit, rawDest, engagedTarget, moveOptions.weaponReachMargin ?? null);
-
-    if (dest.y - start.y > 1.3) {
-      return { ok: false, reason: '高低差超过步行攀爬上限，请使用《跳跃》或《迷踪步》登上高台。' };
+  _evaluateMoveObstruction(unit, start, dest, startFloorId, moveOptions = {}) {
+    if (moveOptions.isBlocked === true) {
+      return { blocked: true, stopT: 0, reason: '移动路径被障碍物或墙体阻挡。' };
     }
 
-    const rawDist = this.distance2D(start, dest);
-    const difficult = this.isDifficultTerrain(dest.x, dest.z) || this.isDifficultTerrain((start.x + dest.x) / 2, (start.z + dest.z) / 2);
-    const moveCost = Number((rawDist * (difficult ? 2.0 : 1.0)).toFixed(2));
-
-    if (moveCost > unit.moveRemaining + 0.05) {
-      return {
-        ok: false,
-        reason: `剩余移动力不足（需要 ${moveCost.toFixed(1)}m${difficult ? ' [困难地形 2x]' : ''}，剩余 ${unit.moveRemaining.toFixed(1)}m）。`
-      };
+    const customCheck =
+      typeof moveOptions.checkPathBlocked === 'function'
+        ? moveOptions.checkPathBlocked
+        : typeof this._customPathBlockedFn === 'function'
+          ? this._customPathBlockedFn
+          : null;
+    if (customCheck) {
+      const res = customCheck(start, dest, unit, startFloorId);
+      if (res === true) {
+        return { blocked: true, stopT: 0, reason: '移动路径被障碍物或墙体阻挡。' };
+      }
+      if (res && typeof res === 'object' && res.blocked) {
+        return {
+          blocked: true,
+          stopT: typeof res.stopT === 'number' ? Math.max(0, Math.min(1, res.stopT)) : 0,
+          stopPosition: res.stopPosition || null,
+          floorId: Number.isInteger(res.floorId) ? res.floorId : startFloorId,
+          reason: res.reason || '移动路径被障碍物或墙体阻挡。'
+        };
+      }
     }
 
-    // Check Opportunity Attacks before leaving 1.8m melee threat reach!
-    // Broken (stagger_break), Paralyzed, or Asleep enemies have lost reaction capability and cannot trigger OA!
-    const opportunityTriggers = [];
-    const inSmokeEscape =
-      hasCondition(unit, 'smoke_veil_escape') ||
-      this.getSurfacesAt(start.x, start.z).some((s) => s.type === 'smoke_screen' || s.type === 'steam_cloud');
-    if (!unit.disengaged && !inSmokeEscape && !shouldProtectFriendlyEntityFromHarm(unit)) {
-      for (const foe of this.combatants.values()) {
-        if (
-          foe.hp > 0 &&
-          !shouldProtectFriendlyEntityFromHarm(foe) &&
-          foe.faction !== unit.faction &&
-          foe.reaction >= 1 &&
-          !hasCondition(foe, 'paralyzed') &&
-          !hasCondition(foe, 'asleep') &&
-          !hasCondition(foe, 'stagger_break')
-        ) {
-          const reach = this.getEffectiveMeleeReach(foe, unit, foe.meleeWeapon, 1.8);
-          const distBefore = this.distance2D(start, foe.position);
-          const distAfter = this.distance2D(dest, foe.position);
-          const elevGap = Math.abs(start.y - foe.position.y);
-          if (distBefore <= reach && distAfter > reach && elevGap <= 1.8) {
-            opportunityTriggers.push(foe);
+    const wallBoxes = Array.isArray(moveOptions.wallColliders) ? moveOptions.wallColliders : null;
+    if (wallBoxes && wallBoxes.length > 0) {
+      const pad = Math.min(0.45, Math.max(0.2, this.getUnitFootprintRadius(unit, 0.35) * 0.5));
+      let earliest = null;
+      for (const box of wallBoxes) {
+        const b = box?.bounds || box;
+        const minX = Number(b?.minX ?? b?.min?.x) - pad;
+        const maxX = Number(b?.maxX ?? b?.max?.x) + pad;
+        const minY = Number(b?.minY ?? b?.min?.y ?? -10) - 0.05;
+        const maxY = Number(b?.maxY ?? b?.max?.y ?? 20) + 0.05;
+        const minZ = Number(b?.minZ ?? b?.min?.z) - pad;
+        const maxZ = Number(b?.maxZ ?? b?.max?.z) + pad;
+        if (!Number.isFinite(minX) || !Number.isFinite(maxX) || !Number.isFinite(minZ) || !Number.isFinite(maxZ)) {
+          continue;
+        }
+        let tMin = 0;
+        let tMax = 1;
+        const probeY0 = start.y + 0.6;
+        const probeY1 = dest.y + 0.6;
+        const axes = [
+          [start.x, dest.x - start.x, minX, maxX],
+          [probeY0, probeY1 - probeY0, minY, maxY],
+          [start.z, dest.z - start.z, minZ, maxZ]
+        ];
+        let hit = true;
+        for (const [orig, dir, lo, hi] of axes) {
+          if (Math.abs(dir) < 1e-7) {
+            if (orig < lo || orig > hi) {
+              hit = false;
+              break;
+            }
+          } else {
+            let t1 = (lo - orig) / dir;
+            let t2 = (hi - orig) / dir;
+            if (t1 > t2) {
+              const tmp = t1;
+              t1 = t2;
+              t2 = tmp;
+            }
+            tMin = Math.max(tMin, t1);
+            tMax = Math.min(tMax, t2);
+            if (tMin > tMax) {
+              hit = false;
+              break;
+            }
+          }
+        }
+        if (hit && tMin >= 0 && tMin <= 1) {
+          earliest = earliest === null ? tMin : Math.min(earliest, tMin);
+        }
+      }
+      if (earliest !== null) {
+        return {
+          blocked: true,
+          stopT: Math.max(0, earliest - 0.04),
+          reason: '移动路径被墙体或掩体阻挡。'
+        };
+      }
+    }
+
+    const world = moveOptions.spatialWorld || this.spatialWorld;
+    if (world) {
+      const dx = dest.x - start.x;
+      const dy = dest.y - start.y;
+      const dz = dest.z - start.z;
+      const dist3 = Math.hypot(dx, dy, dz);
+      if (dist3 > 1e-4) {
+        if (typeof world.sweepCapsule === 'function') {
+          const hit = world.sweepCapsule(
+            { x: start.x, y: start.y, z: start.z },
+            { radius: 0.35, height: 1.75, skin: 0.02 },
+            { x: dx, y: dy, z: dz }
+          );
+          if (hit && (hit.startedPenetrating || (typeof hit.toi === 'number' && hit.toi < 0.999))) {
+            return {
+              blocked: true,
+              stopT: hit.startedPenetrating ? 0 : Math.max(0, hit.toi - 0.04),
+              reason: '移动胶囊扫掠命中实体碰撞体。'
+            };
+          }
+        } else if (typeof world.raycast === 'function') {
+          const hit = world.raycast(
+            { x: start.x, y: start.y + 0.6, z: start.z },
+            { x: dx / dist3, y: dy / dist3, z: dz / dist3 },
+            dist3
+          );
+          if (hit && typeof hit.distance === 'number' && hit.distance < dist3 - 0.02) {
+            return {
+              blocked: true,
+              stopT: Math.max(0, (hit.distance - 0.35) / dist3),
+              reason: '移动射线命中实体障碍物。'
+            };
+          }
+        } else if (typeof world.hasLineOfSight === 'function' && moveOptions.checkWalkLineOfSight !== false) {
+          const clear = world.hasLineOfSight(
+            { x: start.x, y: start.y + 0.6, z: start.z },
+            { x: dest.x, y: dest.y + 0.6, z: dest.z }
+          );
+          if (!clear) {
+            return {
+              blocked: true,
+              stopT: 0,
+              reason: '目标移动位置与当前起点之间无通行视线。'
+            };
           }
         }
       }
     }
 
-    const opportunityResults = [];
-    for (const foe of opportunityTriggers) {
-      foe.reaction -= 1;
-      this.log(`${unit.name} 未施展《撤离》便离开 ${foe.name} 的 1.8m 近战威胁区，触发 ${foe.name} 的借机攻击！`, 'reaction', ICON_KEYS.SWORD);
-      const oaRes = this._resolveWeaponAttack(foe, unit, foe.meleeWeapon, { isOpportunityAttack: true });
-      opportunityResults.push({ attackerId: foe.id, attackerName: foe.name, ...oaRes });
-      if (unit.hp <= 0) {
+    return { blocked: false };
+  }
+
+  moveCombatant(unitId, targetPos, moveOptions = {}) {
+    const unit = this.combatants.get(unitId);
+    if (unit) {
+      syncCombatantMovementBudget(unit);
+    }
+    const fallbackPos = unit?.position
+      ? { x: Number(unit.position.x) || 0, y: Number(unit.position.y) || 0, z: Number(unit.position.z) || 0 }
+      : { x: 0, y: 0, z: 0 };
+    const startFloorId = unit && Number.isInteger(unit.floorId) ? unit.floorId : 0;
+    const currentRem = unit ? unit.moveRemainingMeters : 0;
+
+    if (
+      !unit ||
+      unit.hp <= 0 ||
+      hasCondition(unit, 'paralyzed') ||
+      hasCondition(unit, 'asleep') ||
+      hasCondition(unit, 'unconscious')
+    ) {
+      return {
+        ok: false,
+        code: 'ACTOR_INCAPACITATED',
+        actorId: String(unitId || ''),
+        reason: '角色无法行动。',
+        position: { ...fallbackPos },
+        floorId: startFloorId,
+        moveRemaining: currentRem,
+        moveRemainingMeters: currentRem
+      };
+    }
+
+    if (moveOptions.requireInCombat === true && !this.inCombat) {
+      return {
+        ok: false,
+        code: 'OUT_OF_COMBAT',
+        actorId: unit.id,
+        reason: '当前未处于战斗回合中。',
+        position: { ...fallbackPos },
+        floorId: startFloorId,
+        moveRemaining: unit.moveRemainingMeters,
+        moveRemainingMeters: unit.moveRemainingMeters
+      };
+    }
+
+    if (moveOptions.enforceTurnOrder === true && this.inCombat) {
+      const active = this.getActiveCombatant();
+      if (!active || active.id !== unit.id) {
         return {
-          ok: true,
-          interruptedByDowned: true,
-          opportunityCount: opportunityTriggers.length,
-          opportunityResults
+          ok: false,
+          code: 'NOT_ACTORS_TURN',
+          actorId: unit.id,
+          reason: '当前并非该角色的行动回合。',
+          position: { ...fallbackPos },
+          floorId: startFloorId,
+          moveRemaining: unit.moveRemainingMeters,
+          moveRemainingMeters: unit.moveRemainingMeters
         };
       }
     }
 
-    unit.moveRemaining = Math.max(0, Number((unit.moveRemaining - moveCost).toFixed(2)));
-    unit.position = dest;
+    if (
+      !targetPos ||
+      typeof targetPos !== 'object' ||
+      !Number.isFinite(Number(targetPos.x)) ||
+      !Number.isFinite(Number(targetPos.z))
+    ) {
+      return {
+        ok: false,
+        code: 'INVALID_DESTINATION',
+        actorId: unit.id,
+        reason: '无效的目标移动坐标。',
+        position: { ...fallbackPos },
+        floorId: startFloorId,
+        moveRemaining: unit.moveRemainingMeters,
+        moveRemainingMeters: unit.moveRemainingMeters
+      };
+    }
 
-    // Entering Grease check
-    for (const surf of this.getSurfacesAt(dest.x, dest.z)) {
-      if (surf.type === 'grease' && !hasCondition(unit, 'prone') && !shouldProtectFriendlyEntityFromHarm(unit)) {
-        const owner = surf.ownerId ? this.combatants.get(surf.ownerId) : null;
-        const dc = owner ? getSpellSaveDC(owner) : 13;
-        const save = this._rollSave(unit, 'DEX', dc);
-        if (!save.success) {
-          addCondition(unit, 'prone', 1, surf.ownerId);
-          unit.moveRemaining = 0;
-          this.log(`${unit.name} 踏入黑油滑倒在地（敏捷豁免 ${save.total} vs DC ${dc}）！`, 'hazard', ICON_KEYS.DIP);
+    const start = { ...fallbackPos };
+    const rawDestY =
+      targetPos.y !== undefined && Number.isFinite(Number(targetPos.y))
+        ? Number(targetPos.y)
+        : this.getElevationAt(targetPos.x, targetPos.z, start.y);
+    const rawDest = { x: Number(targetPos.x), y: rawDestY, z: Number(targetPos.z) };
+    const engagedTarget =
+      moveOptions.engagedTarget ||
+      (moveOptions.engagedTargetId ? this.combatants.get(moveOptions.engagedTargetId) : null);
+    let dest =
+      moveOptions.bypassBodyClipping === true
+        ? rawDest
+        : this._preventCombatantBodyClipping(unit, rawDest, engagedTarget, moveOptions.weaponReachMargin ?? null);
+
+    const obstruction = this._evaluateMoveObstruction(unit, start, dest, startFloorId, moveOptions);
+    if (obstruction.blocked) {
+      if (moveOptions.clampOnBlock === true) {
+        const clamped =
+          obstruction.stopPosition ||
+          {
+            x: Number((start.x + (dest.x - start.x) * (obstruction.stopT || 0)).toFixed(3)),
+            y: this.getElevationAt(
+              start.x + (dest.x - start.x) * (obstruction.stopT || 0),
+              start.z + (dest.z - start.z) * (obstruction.stopT || 0),
+              start.y
+            ),
+            z: Number((start.z + (dest.z - start.z) * (obstruction.stopT || 0)).toFixed(3))
+          };
+        if (this.distance2D(start, clamped) >= 0.05) {
+          dest =
+            moveOptions.bypassBodyClipping === true
+              ? clamped
+              : this._preventCombatantBodyClipping(unit, clamped, engagedTarget, moveOptions.weaponReachMargin ?? null);
+        } else {
+          return {
+            ok: false,
+            code: 'PATH_BLOCKED',
+            actorId: unit.id,
+            reason: obstruction.reason || '移动路径被障碍物阻挡。',
+            fromPos: { ...start },
+            position: { ...start },
+            floorId: startFloorId,
+            moveRemaining: unit.moveRemainingMeters,
+            moveRemainingMeters: unit.moveRemainingMeters
+          };
         }
+      } else {
+        return {
+          ok: false,
+          code: 'PATH_BLOCKED',
+          actorId: unit.id,
+          reason: obstruction.reason || '移动路径被障碍物阻挡。',
+          fromPos: { ...start },
+          position: { ...start },
+          floorId: startFloorId,
+          moveRemaining: unit.moveRemainingMeters,
+          moveRemainingMeters: unit.moveRemainingMeters
+        };
       }
     }
 
-    return {
-      ok: true,
-      position: { ...unit.position },
-      movedMeters: rawDist,
-      moveCost,
-      difficultTerrain: difficult,
-      moveRemaining: unit.moveRemaining,
-      opportunityCount: opportunityTriggers.length,
-      opportunityResults
-    };
+    if (dest.y - start.y > 1.3) {
+      return {
+        ok: false,
+        code: 'ELEVATION_EXCEEDED',
+        actorId: unit.id,
+        reason: '高低差超过步行攀爬上限，请使用《跳跃》或《迷踪步》登上高台。',
+        fromPos: { ...start },
+        position: { ...start },
+        floorId: startFloorId,
+        moveRemaining: unit.moveRemainingMeters,
+        moveRemainingMeters: unit.moveRemainingMeters
+      };
+    }
+
+    let rawDist = this.distance2D(start, dest);
+    let difficult =
+      this.isDifficultTerrain(dest.x, dest.z) ||
+      this.isDifficultTerrain((start.x + dest.x) / 2, (start.z + dest.z) / 2);
+    let moveCost = Number((rawDist * (difficult ? 2.0 : 1.0)).toFixed(2));
+
+    if (moveCost > unit.moveRemainingMeters + 0.05) {
+      if (moveOptions.clampToBudget === true && unit.moveRemainingMeters > 0.01 && moveCost > 1e-4) {
+        const ratio = Math.max(0, Math.min(1, unit.moveRemainingMeters / moveCost));
+        const clampedX = Number((start.x + (dest.x - start.x) * ratio).toFixed(3));
+        const clampedZ = Number((start.z + (dest.z - start.z) * ratio).toFixed(3));
+        const clampedY = this.getElevationAt(clampedX, clampedZ, start.y);
+        dest =
+          moveOptions.bypassBodyClipping === true
+            ? { x: clampedX, y: clampedY, z: clampedZ }
+            : this._preventCombatantBodyClipping(
+                unit,
+                { x: clampedX, y: clampedY, z: clampedZ },
+                engagedTarget,
+                moveOptions.weaponReachMargin ?? null
+              );
+        rawDist = this.distance2D(start, dest);
+        difficult =
+          this.isDifficultTerrain(dest.x, dest.z) ||
+          this.isDifficultTerrain((start.x + dest.x) / 2, (start.z + dest.z) / 2);
+        moveCost = Math.min(
+          unit.moveRemainingMeters,
+          Number((rawDist * (difficult ? 2.0 : 1.0)).toFixed(2))
+        );
+      } else {
+        return {
+          ok: false,
+          code: 'INSUFFICIENT_MOVEMENT',
+          actorId: unit.id,
+          reason: `剩余移动力不足（需要 ${moveCost.toFixed(1)}m${difficult ? ' [困难地形 2x]' : ''}，剩余 ${unit.moveRemainingMeters.toFixed(1)}m）。`,
+          fromPos: { ...start },
+          position: { ...start },
+          floorId: startFloorId,
+          moveRemaining: unit.moveRemainingMeters,
+          moveRemainingMeters: unit.moveRemainingMeters,
+          requiredMoveCostMeters: moveCost
+        };
+      }
+    }
+
+    const triggeredConditions = [];
+    return withConditionDeltaObserver(
+      (delta) => triggeredConditions.push(delta),
+      () => {
+        // Check Opportunity Attacks before leaving 1.8m melee threat reach!
+        // Broken (stagger_break), Paralyzed, or Asleep enemies have lost reaction capability and cannot trigger OA!
+        const opportunityTriggers = [];
+        const inSmokeEscape =
+          hasCondition(unit, 'smoke_veil_escape') ||
+          this.getSurfacesAt(start.x, start.z).some((s) => s.type === 'smoke_screen' || s.type === 'steam_cloud');
+        if (!unit.disengaged && !inSmokeEscape && !shouldProtectFriendlyEntityFromHarm(unit)) {
+          for (const foe of this.combatants.values()) {
+            if (
+              foe.hp > 0 &&
+              !shouldProtectFriendlyEntityFromHarm(foe) &&
+              foe.faction !== unit.faction &&
+              foe.reaction >= 1 &&
+              !hasCondition(foe, 'paralyzed') &&
+              !hasCondition(foe, 'asleep') &&
+              !hasCondition(foe, 'stagger_break')
+            ) {
+              const reach = this.getEffectiveMeleeReach(foe, unit, foe.meleeWeapon, 1.8);
+              const distBefore = this.distance2D(start, foe.position);
+              const distAfter = this.distance2D(dest, foe.position);
+              const elevGap = Math.abs(start.y - foe.position.y);
+              if (distBefore <= reach && distAfter > reach && elevGap <= 1.8) {
+                const exitT = this._computeThreatExitFraction(start, dest, foe.position, reach);
+                opportunityTriggers.push({ foe, reach, exitT });
+              }
+            }
+          }
+        }
+
+        opportunityTriggers.sort((a, b) => a.exitT - b.exitT);
+
+        const opportunityResults = [];
+        for (const entry of opportunityTriggers) {
+          const { foe, exitT } = entry;
+          foe.reaction -= 1;
+          this.log(
+            `${unit.name} 未施展《撤离》便离开 ${foe.name} 的 1.8m 近战威胁区，触发 ${foe.name} 的借机攻击！`,
+            'reaction',
+            ICON_KEYS.SWORD
+          );
+          const oaRes = this._resolveWeaponAttack(foe, unit, foe.meleeWeapon, { isOpportunityAttack: true });
+          opportunityResults.push({
+            ...oaRes,
+            attackerId: String(foe.id),
+            attackerName: String(foe.name),
+            hit: Boolean(oaRes.hit),
+            critical: Boolean(oaRes.isCrit || oaRes.critical),
+            damage: Number(oaRes.damage) || 0,
+            damageType: String(oaRes.damageType || foe.meleeWeapon?.damageType || 'Physical')
+          });
+          if (unit.hp <= 0) {
+            const rawInterceptX = Number((start.x + (dest.x - start.x) * exitT).toFixed(3));
+            const rawInterceptZ = Number((start.z + (dest.z - start.z) * exitT).toFixed(3));
+            const rawInterceptY = this.getElevationAt(rawInterceptX, rawInterceptZ, start.y);
+            const interceptPos =
+              moveOptions.bypassBodyClipping === true
+                ? { x: rawInterceptX, y: rawInterceptY, z: rawInterceptZ }
+                : this._preventCombatantBodyClipping(
+                    unit,
+                    { x: rawInterceptX, y: rawInterceptY, z: rawInterceptZ },
+                    engagedTarget,
+                    moveOptions.weaponReachMargin ?? null
+                  );
+            const interceptFloorId = this.getFloorIdAt(
+              interceptPos.x,
+              interceptPos.y,
+              interceptPos.z,
+              startFloorId
+            );
+            const interceptMoved = Number(this.distance2D(start, interceptPos).toFixed(2));
+            const interceptCost = Math.min(
+              unit.moveRemainingMeters,
+              Number((interceptMoved * (difficult ? 2.0 : 1.0)).toFixed(2))
+            );
+            unit.position = { ...interceptPos };
+            unit.floorId = interceptFloorId;
+            unit.action = 0;
+            unit.bonusAction = 0;
+            unit.reaction = 0;
+            unit.moveRemainingMeters = 0;
+            addCondition(unit, 'unconscious', 99, foe.id);
+            return {
+              ok: true,
+              actorId: unit.id,
+              fromPos: { ...start },
+              position: { ...unit.position },
+              floorId: interceptFloorId,
+              movedMeters: interceptMoved,
+              moveCost: interceptCost,
+              moveCostMeters: interceptCost,
+              difficultTerrain: difficult,
+              moveRemaining: 0,
+              moveRemainingMeters: 0,
+              interruptedByDowned: true,
+              triggeredConditions: [...triggeredConditions],
+              opportunityCount: opportunityResults.length,
+              opportunityResults
+            };
+          }
+        }
+
+        unit.moveRemainingMeters = Math.max(0, Number((unit.moveRemainingMeters - moveCost).toFixed(2)));
+        const resolvedFloorId = Number.isInteger(targetPos.floorId)
+          ? targetPos.floorId
+          : this.getFloorIdAt(dest.x, dest.y, dest.z, startFloorId);
+        unit.position = { ...dest };
+        unit.floorId = resolvedFloorId;
+
+        // Entering Grease check
+        for (const surf of this.getSurfacesAt(dest.x, dest.z)) {
+          if (surf.type === 'grease' && !hasCondition(unit, 'prone') && !shouldProtectFriendlyEntityFromHarm(unit)) {
+            const owner = surf.ownerId ? this.combatants.get(surf.ownerId) : null;
+            const dc = owner ? getSpellSaveDC(owner) : 13;
+            const save = this._rollSave(unit, 'DEX', dc);
+            if (!save.success) {
+              addCondition(unit, 'prone', 1, surf.ownerId);
+              unit.moveRemainingMeters = 0;
+              this.log(`${unit.name} 踏入黑油滑倒在地（敏捷豁免 ${save.total} vs DC ${dc}）！`, 'hazard', ICON_KEYS.DIP);
+            }
+          }
+        }
+
+        return {
+          ok: true,
+          actorId: unit.id,
+          fromPos: { ...start },
+          position: { ...unit.position },
+          floorId: unit.floorId,
+          movedMeters: Number(rawDist.toFixed(2)),
+          moveCost,
+          moveCostMeters: moveCost,
+          difficultTerrain: difficult,
+          moveRemaining: unit.moveRemainingMeters,
+          moveRemainingMeters: unit.moveRemainingMeters,
+          ...(triggeredConditions.length > 0 ? { triggeredConditions: [...triggeredConditions] } : {}),
+          opportunityCount: opportunityResults.length,
+          opportunityResults
+        };
+      }
+    );
   }
 
   /**
@@ -5451,24 +6118,32 @@ export class BG3CombatEngine {
       // Warlock Lv.11+ 6th-circle Mystic Arcanum
       if (minLevel === 6 && (caster.spellSlots?.[6] || 0) > 0) {
         caster.spellSlots[6] -= 1;
+        if (this._activeTelemetry) this._activeTelemetry.consumedSpellSlotLevel = 6;
         return { ok: true, castLevel: 6 };
       }
       if (caster.pactSlots <= 0 || caster.pactSlotLevel < minLevel) {
-        return { ok: false, reason: '契约法术位已耗尽（需短休恢复）或环阶不足。' };
+        return { ok: false, code: 'INSUFFICIENT_SPELL_SLOT', reason: '契约法术位已耗尽（需短休恢复）或环阶不足。' };
       }
       caster.pactSlots -= 1;
       caster.spellSlots[caster.pactSlotLevel] = caster.pactSlots;
+      if (this._activeTelemetry) this._activeTelemetry.consumedSpellSlotLevel = caster.pactSlotLevel;
       return { ok: true, castLevel: caster.pactSlotLevel };
     }
 
     const chosen = requestedSlotLevel ? Math.max(minLevel, Number(requestedSlotLevel)) : minLevel;
-    for (let lv = chosen; lv <= 6; lv += 1) {
+    const maxCircle = Math.max(9, ...Object.keys(caster.spellSlots || {}).map((k) => Number(k) || 0));
+    for (let lv = chosen; lv <= maxCircle; lv += 1) {
       if ((caster.spellSlots?.[lv] || 0) > 0) {
         caster.spellSlots[lv] -= 1;
+        if (this._activeTelemetry) this._activeTelemetry.consumedSpellSlotLevel = lv;
         return { ok: true, castLevel: lv };
       }
     }
-    return { ok: false, reason: `没有可用的 ${minLevel} 环或更高环阶法术位。` };
+    return {
+      ok: false,
+      code: 'INSUFFICIENT_SPELL_SLOT',
+      reason: `没有可用的 ${minLevel} 环或更高环阶法术位。`
+    };
   }
 
   /**
@@ -5505,8 +6180,17 @@ export class BG3CombatEngine {
               : Number.parseFloat(String(rawDef.range || '')) || (rawDef.isWeaponArt ? 2.2 : 1.8)
         }
       : null;
-    if (!actor || !actionDef) return { ok: false, reason: '无效的施动者或战术动作。' };
-    if (actor.hp <= 0) return { ok: false, reason: '濒死角色无法执行动作。' };
+    if (actor) syncCombatantMovementBudget(actor);
+    if (!actor) return { ok: false, code: 'INVALID_TARGET', reason: '无效的施动者。' };
+    if (!actionDef) return { ok: false, code: 'UNKNOWN_ACTION', reason: '未知的战术动作。' };
+    if (
+      actor.hp <= 0 ||
+      hasCondition(actor, 'paralyzed') ||
+      hasCondition(actor, 'asleep') ||
+      hasCondition(actor, 'unconscious')
+    ) {
+      return { ok: false, code: 'ACTOR_INCAPACITATED', reason: '失能或濒死角色无法执行动作。' };
+    }
 
     const effectiveCost = this.getEffectiveActionCost(actor, actionDef);
     if (effectiveCost === 'action' && actor.action < 1) {
@@ -7556,8 +8240,23 @@ export class BG3CombatEngine {
   /**
    * Saving Throw Helper (Handles Paralyzed auto-fail, Cover +2/+5 DEX Save, Dwarven Poison Advantage, Meal/Guild/Set/Feat Save Bonuses)
    */
+  _recordSaveTelemetry(unit, abilityKey, dc, naturalRoll, total, success) {
+    if (!this._activeTelemetry || !unit?.id) return;
+    const normAb = ABILITIES.includes(abilityKey) ? abilityKey : 'DEX';
+    this._activeTelemetry.savingThrows.push({
+      targetId: String(unit.id),
+      ability: normAb,
+      dc: Number(dc) || 10,
+      roll: Number(naturalRoll) || 1,
+      modifier: (Number(total) || 1) - (Number(naturalRoll) || 1),
+      total: Number(total) || 1,
+      success: Boolean(success)
+    });
+  }
+
   _rollSave(unit, abilityKey, dc, { isPoison = false, extraBonus = 0, coverOrigin = null, ignoresCover = false } = {}) {
     if ((abilityKey === 'STR' || abilityKey === 'DEX') && (hasCondition(unit, 'paralyzed') || hasCondition(unit, 'asleep'))) {
+      this._recordSaveTelemetry(unit, abilityKey, dc, 1, 1, false);
       return { natural: 1, total: 1, dc, success: false, autoFailed: true, coverDexBonus: 0 };
     }
     let coverDexBonus = 0;
@@ -7595,6 +8294,7 @@ export class BG3CombatEngine {
     if (success && (Number(uV10.setBonus?.manaRefluxTempHpOnSave) || 0) > 0) {
       unit.tempHp = Math.max(unit.tempHp || 0, Number(uV10.setBonus.manaRefluxTempHpOnSave));
     }
+    this._recordSaveTelemetry(unit, abilityKey, dc, d20.natural, d20.total, success);
     return { ...d20, dc, success, coverDexBonus };
   }
 
@@ -7643,6 +8343,20 @@ export class BG3CombatEngine {
   _applyDamage(target, rawAmount, damageType = 'Physical', sourceId = null) {
     const sourceUnit = sourceId ? this.combatants.get(sourceId) : null;
     if (!target || shouldProtectFriendlyEntityFromHarm(target, sourceUnit)) {
+      return 0;
+    }
+    const rawTotal = Math.max(0, Math.round(Number(rawAmount) || 0));
+    if (Array.isArray(target.immunities) && target.immunities.includes(damageType)) {
+      if (this._activeTelemetry) {
+        this._activeTelemetry.damageRolls.push({
+          damageType: String(damageType || 'Physical'),
+          rawTotal,
+          appliedTotal: 0,
+          resisted: false,
+          vulnerable: false,
+          immune: true
+        });
+      }
       return 0;
     }
     let dmg = Math.max(0, Number(rawAmount) || 0);
@@ -7736,14 +8450,32 @@ export class BG3CombatEngine {
       dmg = Math.max(1, Math.round(dmg * (1 - targetV10.totals.netherfireResistancePct / 100)));
     }
 
+    const wasResisted = allResistances.has(damageType) && !piercedByAdept;
+    const wasVulnerable =
+      hasCondition(target, 'stagger_break') ||
+      (Array.isArray(target.weaknesses) && target.weaknesses.includes(damageType)) ||
+      (Array.isArray(target.vulnerabilities) && target.vulnerabilities.includes(damageType));
+
+    let tempAbsorbed = 0;
     if (target.tempHp > 0) {
-      const absorbed = Math.min(target.tempHp, dmg);
-      target.tempHp -= absorbed;
-      dmg -= absorbed;
+      tempAbsorbed = Math.min(target.tempHp, dmg);
+      target.tempHp -= tempAbsorbed;
+      dmg -= tempAbsorbed;
     }
 
     const hpBeforeHit = target.hp;
     target.hp = Math.max(0, target.hp - dmg);
+    const actualAppliedDamage = tempAbsorbed + Math.max(0, hpBeforeHit - target.hp);
+    if (this._activeTelemetry) {
+      this._activeTelemetry.damageRolls.push({
+        damageType: String(damageType || 'Physical'),
+        rawTotal,
+        appliedTotal: actualAppliedDamage,
+        resisted: wasResisted,
+        vulnerable: wasVulnerable,
+        immune: false
+      });
+    }
 
     // V18 Set 16 (set_dullahan_twilight_oath) 4-Piece Bonus: Centennial Undying Nightwatch Cheat-Death & Judgment Counter
     if (
@@ -7850,7 +8582,11 @@ export class BG3CombatEngine {
     const raw = Math.max(0, Math.floor(amount));
     const effective = hasCondition(target, 'blighted_soul_chill') ? Math.max(1, Math.floor(raw * 0.5)) : raw;
     target.hp = Math.min(target.maxHp, target.hp + effective);
-    return target.hp - before;
+    const gained = target.hp - before;
+    if (this._activeTelemetry && gained > 0) {
+      this._activeTelemetry.totalHealing += gained;
+    }
+    return gained;
   }
 
   breakConcentration(unit, reason = '') {

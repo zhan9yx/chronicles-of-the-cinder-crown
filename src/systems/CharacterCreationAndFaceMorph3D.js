@@ -38,6 +38,12 @@ import {
 import {
   renderVoxelIconImgHtml
 } from '../ui/VoxelIsometricIconRenderer.js';
+import {
+  BODY_BUILD_IDS,
+  validateBodyProfile,
+  validateAppearanceMorph,
+  validateCharacterRecord
+} from '../contracts/validators.js';
 
 /* ============================================================================
  * SECTION 1: COLOR & DETERMINISTIC SEED UTILITIES
@@ -445,6 +451,312 @@ export function readInternalCharacterFactionSeed(characterObj) {
   return _PRIVATE_CHARACTER_FACTION_RAPPORT.get(characterObj) || null;
 }
 
+export const CANONICAL_BODY_BUILD_IDS = BODY_BUILD_IDS;
+
+export const ORIGIN_STARTER_INVENTORY_CATALOG = Object.freeze({
+  origin_border_hunter: Object.freeze([
+    Object.freeze({ id: 'garment_coarse_linen_hunting_tunic', quantity: 1, metadata: Object.freeze({ labelZh: '粗麻猎装' }) }),
+    Object.freeze({ id: 'tool_skinning_knife', quantity: 1, durability: 100, metadata: Object.freeze({ labelZh: '剥皮小刀' }) }),
+    Object.freeze({ id: 'tool_snare_hemp_rope', quantity: 1, metadata: Object.freeze({ labelZh: '捕兽麻绳' }) }),
+    Object.freeze({ id: 'item_dried_pet_bait_jerky', quantity: 3, metadata: Object.freeze({ labelZh: '捕宠肉干' }) })
+  ]),
+  origin_smith_apprentice: Object.freeze([
+    Object.freeze({ id: 'garment_heavy_leather_smith_apron', quantity: 1, metadata: Object.freeze({ labelZh: '厚革围裙' }) }),
+    Object.freeze({ id: 'tool_forging_iron_tongs', quantity: 1, durability: 100, metadata: Object.freeze({ labelZh: '锻铁火钳' }) }),
+    Object.freeze({ id: 'tool_whetstone_block', quantity: 1, metadata: Object.freeze({ labelZh: '磨刀石块' }) }),
+    Object.freeze({ id: 'garment_coarse_linen_undershirt', quantity: 1, metadata: Object.freeze({ labelZh: '粗布衬衣' }) })
+  ]),
+  origin_south_sea_sailor: Object.freeze([
+    Object.freeze({ id: 'garment_sea_proof_shirt', quantity: 1, metadata: Object.freeze({ labelZh: '防潮海衫' }) }),
+    Object.freeze({ id: 'tool_brass_compass', quantity: 1, metadata: Object.freeze({ labelZh: '黄铜罗盘' }) }),
+    Object.freeze({ id: 'tool_grappling_hook_rope', quantity: 1, metadata: Object.freeze({ labelZh: '爪钩麻索' }) }),
+    Object.freeze({ id: 'food_salted_dried_fish', quantity: 3, metadata: Object.freeze({ labelZh: '盐渍鱼干' }) })
+  ]),
+  origin_fallen_scholar: Object.freeze([
+    Object.freeze({ id: 'garment_faded_scholar_robe', quantity: 1, metadata: Object.freeze({ labelZh: '洗白青衫' }) }),
+    Object.freeze({ id: 'item_handcopied_scroll_fragment', quantity: 1, metadata: Object.freeze({ labelZh: '手抄残卷' }) }),
+    Object.freeze({ id: 'item_wax_sealed_scroll', quantity: 2, metadata: Object.freeze({ labelZh: '火漆印卷' }) }),
+    Object.freeze({ id: 'tool_quill_and_inkwell', quantity: 1, metadata: Object.freeze({ labelZh: '羽毛墨笔' }) })
+  ]),
+  origin_wandering_herbalist: Object.freeze([
+    Object.freeze({ id: 'garment_herbalist_cloth_robe', quantity: 1, metadata: Object.freeze({ labelZh: '采药布袍' }) }),
+    Object.freeze({ id: 'tool_stone_mortar_pestle', quantity: 1, metadata: Object.freeze({ labelZh: '石臼药杵' }) }),
+    Object.freeze({ id: 'item_linen_bandage', quantity: 4, metadata: Object.freeze({ labelZh: '亚麻绷带' }) }),
+    Object.freeze({ id: 'herb_moonpetal_leaf', quantity: 3, metadata: Object.freeze({ labelZh: '月瓣草药' }) })
+  ]),
+  origin_street_urchin: Object.freeze([
+    Object.freeze({ id: 'garment_patched_short_tunic', quantity: 1, metadata: Object.freeze({ labelZh: '补丁短褐' }) }),
+    Object.freeze({ id: 'tool_fine_lockpick_needles', quantity: 1, durability: 100, metadata: Object.freeze({ labelZh: '开锁细针' }) }),
+    Object.freeze({ id: 'garment_worn_leather_boots', quantity: 1, metadata: Object.freeze({ labelZh: '旧革短靴' }) }),
+    Object.freeze({ id: 'food_baked_wheat_loaf', quantity: 2, metadata: Object.freeze({ labelZh: '烤麦面包' }) })
+  ]),
+  origin_woodland_scout: Object.freeze([
+    Object.freeze({ id: 'garment_ashgreen_scout_cloak', quantity: 1, metadata: Object.freeze({ labelZh: '灰绿斗篷' }) }),
+    Object.freeze({ id: 'tool_brass_spyglass', quantity: 1, metadata: Object.freeze({ labelZh: '黄铜单筒镜' }) }),
+    Object.freeze({ id: 'tool_windproof_oil_lantern', quantity: 1, metadata: Object.freeze({ labelZh: '防风油灯' }) }),
+    Object.freeze({ id: 'tool_camp_canvas_tarp', quantity: 1, metadata: Object.freeze({ labelZh: '野营布帐' }) })
+  ]),
+  origin_caravan_clerk: Object.freeze([
+    Object.freeze({ id: 'garment_neat_silk_shirt', quantity: 1, metadata: Object.freeze({ labelZh: '整洁绸衫' }) }),
+    Object.freeze({ id: 'tool_brass_balance_scales', quantity: 1, metadata: Object.freeze({ labelZh: '黄铜天平' }) }),
+    Object.freeze({ id: 'tool_silver_pocketwatch', quantity: 1, metadata: Object.freeze({ labelZh: '银壳怀表' }) }),
+    Object.freeze({ id: 'item_coin_leather_pouch', quantity: 1, metadata: Object.freeze({ labelZh: '零钱皮袋' }) })
+  ])
+});
+
+export const CLASS_STARTER_EQUIPMENT_CATALOG = Object.freeze({
+  fighter: Object.freeze({ mainHand: 'wpn_iron_longsword', offHand: 'arm_iron_round_shield', ranged: null, armor: 'arm_chain_shirt_starter' }),
+  wizard: Object.freeze({ mainHand: 'wpn_ashwood_quarterstaff', offHand: null, ranged: null, armor: null }),
+  ranger: Object.freeze({ mainHand: 'wpn_hunting_shortsword', offHand: null, ranged: 'wpn_yew_hunting_shortbow', armor: 'arm_cured_leather_jerkin' }),
+  cleric: Object.freeze({ mainHand: 'wpn_holy_censer_mace', offHand: 'arm_heraldic_iron_round_shield', ranged: null, armor: 'arm_scale_vest_starter' }),
+  rogue: Object.freeze({ mainHand: 'wpn_dagger_twin', offHand: null, ranged: 'wpn_shortbow_starter', armor: 'arm_soft_leather_vest' }),
+  warlock: Object.freeze({ mainHand: 'wpn_pact_dagger', offHand: 'item_hexagram_mana_core', ranged: null, armor: 'arm_soft_leather_vest' }),
+  paladin: Object.freeze({ mainHand: 'wpn_iron_longsword', offHand: 'arm_tower_kite_shield', ranged: null, armor: 'arm_chain_shirt_starter' }),
+  barbarian: Object.freeze({ mainHand: 'wpn_iron_battleaxe', offHand: null, ranged: null, armor: null }),
+  bard: Object.freeze({ mainHand: 'wpn_rapier_starter', offHand: 'wpn_lute_instrument', ranged: null, armor: 'arm_soft_leather_vest' }),
+  druid: Object.freeze({ mainHand: 'wpn_druid_living_staff', offHand: 'arm_wooden_buckler', ranged: null, armor: 'arm_cured_leather_jerkin' }),
+  monk: Object.freeze({ mainHand: 'wpn_oak_quarterstaff', offHand: null, ranged: null, armor: null }),
+  sorcerer: Object.freeze({ mainHand: 'wpn_arcane_wand', offHand: null, ranged: null, armor: null })
+});
+
+export function toCanonicalBodyBuildId(rawBuild, { strict = false } = {}) {
+  if (typeof rawBuild === 'string') {
+    const key = rawBuild.trim().toLowerCase();
+    if (key === 'slender' || key === 'slim') return 'slender';
+    if (key === 'balanced') return 'balanced';
+    if (key === 'broad' || key === 'sturdy' || key === 'muscular') return 'broad';
+  }
+  return strict ? null : 'balanced';
+}
+
+export function toLegacySculptorBodyBuild(rawBuild) {
+  const canonical = toCanonicalBodyBuildId(rawBuild, { strict: false });
+  return canonical === 'broad' ? 'sturdy' : canonical;
+}
+
+export function computeAppearanceMorphHash(morphInput = {}) {
+  const rf = morphInput.racialFeatures && typeof morphInput.racialFeatures === 'object'
+    ? morphInput.racialFeatures
+    : {};
+  const payload = [
+    String(morphInput.raceId || ''),
+    String(morphInput.subraceId || ''),
+    String(morphInput.faceShapeId || ''),
+    String(morphInput.hairstyleId || ''),
+    String(morphInput.hairColorId || ''),
+    String(morphInput.eyeStyleId || ''),
+    String(morphInput.facialMarkId || ''),
+    String(morphInput.skinToneId || ''),
+    String(morphInput.bodyBuildId || toCanonicalBodyBuildId(morphInput.bodyBuild)),
+    Number(morphInput.heightScale ?? HEIGHT_SCALE_DEFAULT).toFixed(4),
+    String(morphInput.earType || ''),
+    String(morphInput.hornType || ''),
+    String(morphInput.snoutType || ''),
+    String(morphInput.beardType || ''),
+    String(morphInput.auraType || ''),
+    rf.elfEarAngle !== undefined ? Number(rf.elfEarAngle).toFixed(3) : '',
+    rf.beastEarTuft !== undefined ? Number(rf.beastEarTuft).toFixed(3) : '',
+    rf.tailFluffiness !== undefined ? Number(rf.tailFluffiness).toFixed(3) : '',
+    rf.dwarfBeardRings !== undefined ? String(Math.round(Number(rf.dwarfBeardRings))) : '',
+    rf.hornCrownStyle !== undefined ? String(Math.round(Number(rf.hornCrownStyle))) : ''
+  ].join('|');
+
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < payload.length; i += 1) {
+    const code = payload.charCodeAt(i);
+    h1 ^= code;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= code + ((i + 1) * 31);
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  const p1 = (h1 >>> 0).toString(16).padStart(8, '0');
+  const p2 = (h2 >>> 0).toString(16).padStart(8, '0');
+  return `${p1}${p2}`;
+}
+
+export function buildCanonicalBodyProfile({
+  raceId = 'human',
+  bodyBuildId = 'balanced',
+  heightScale = HEIGHT_SCALE_DEFAULT
+} = {}) {
+  const cleanRaceId = String(raceId || '').trim() || 'human';
+  const raceCard = RACE_CARD_PRESENTATION[cleanRaceId] || RACE_CARD_PRESENTATION.human;
+  const canonicalBuild = toCanonicalBodyBuildId(bodyBuildId, { strict: false });
+  const scale = clampNum(heightScale, HEIGHT_SCALE_MIN, HEIGHT_SCALE_MAX);
+  const lineage = raceCard.lineageKind;
+
+  const baseStatureM = 1.76 * raceCard.baseHeightFactor * scale;
+  const buildShoulderMul = canonicalBuild === 'slender' ? 0.90 : canonicalBuild === 'broad' ? 1.15 : 1.0;
+  const buildDepthMul = canonicalBuild === 'slender' ? 0.89 : canonicalBuild === 'broad' ? 1.16 : 1.0;
+  const buildWaistMul = canonicalBuild === 'slender' ? 0.88 : canonicalBuild === 'broad' ? 1.18 : 1.0;
+  const buildHipMul = canonicalBuild === 'slender' ? 0.92 : canonicalBuild === 'broad' ? 1.12 : 1.0;
+  const lineageBroadMul = lineage === 'dwarven' ? 1.16 : lineage === 'giantkin' ? 1.12 : lineage === 'elven' ? 0.94 : 1.0;
+  const headScaleBase = lineage === 'smallfolk' || lineage === 'smallfolk_fey'
+    ? 1.12
+    : lineage === 'dwarven'
+      ? 1.06
+      : lineage === 'elven'
+        ? 0.97
+        : lineage === 'giantkin'
+          ? 0.95
+          : 1.0;
+
+  return {
+    raceId: cleanRaceId,
+    stature: Number(baseStatureM.toFixed(4)),
+    shoulderWidth: Number((0.44 * raceCard.baseHeightFactor * scale * buildShoulderMul * lineageBroadMul).toFixed(4)),
+    chestDepth: Number((0.24 * raceCard.baseHeightFactor * scale * buildDepthMul * lineageBroadMul).toFixed(4)),
+    waistWidth: Number((0.31 * raceCard.baseHeightFactor * scale * buildWaistMul * lineageBroadMul).toFixed(4)),
+    hipWidth: Number((0.35 * raceCard.baseHeightFactor * scale * buildHipMul * lineageBroadMul).toFixed(4)),
+    armLength: Number((baseStatureM * 0.365).toFixed(4)),
+    legLength: Number((baseStatureM * 0.485).toFixed(4)),
+    headScale: Number(headScaleBase.toFixed(4)),
+    footPlaneY: 0
+  };
+}
+
+export function buildCanonicalAppearanceMorph(rawSpec = {}) {
+  const face = findByIdOrFirst(FACE_JAW_SHAPES_12, rawSpec.faceShapeId);
+  const hair = findByIdOrFirst(HAIRSTYLES_20, rawSpec.hairstyleId);
+  const hairColor = findByIdOrFirst(HAIR_COLORS_16, rawSpec.hairColorId);
+  const eye = findByIdOrFirst(EYE_STYLES_AND_COLORS_12, rawSpec.eyeStyleId);
+  const mark = findByIdOrFirst(FACIAL_MARKS_AND_BEARDS_12, rawSpec.facialMarkId);
+  const skin = findByIdOrFirst(SKIN_TONES_10, rawSpec.skinToneId);
+  const bodyBuildId = toCanonicalBodyBuildId(rawSpec.bodyBuildId ?? rawSpec.bodyBuild, { strict: false });
+  const heightScale = Number(
+    clampNum(rawSpec.heightScale ?? HEIGHT_SCALE_DEFAULT, HEIGHT_SCALE_MIN, HEIGHT_SCALE_MAX).toFixed(4)
+  );
+  const rf = rawSpec.racialFeatures && typeof rawSpec.racialFeatures === 'object'
+    ? {
+        elfEarAngle: Number(clampNum(rawSpec.racialFeatures.elfEarAngle ?? 0, 0, 1).toFixed(3)),
+        beastEarTuft: Number(clampNum(rawSpec.racialFeatures.beastEarTuft ?? 0, 0, 1).toFixed(3)),
+        tailFluffiness: Number(clampNum(rawSpec.racialFeatures.tailFluffiness ?? 0, 0, 1).toFixed(3)),
+        dwarfBeardRings: Math.round(clampNum(rawSpec.racialFeatures.dwarfBeardRings ?? 0, 0, 3)),
+        hornCrownStyle: Math.round(clampNum(rawSpec.racialFeatures.hornCrownStyle ?? 0, 0, 3))
+      }
+    : null;
+
+  let earType = typeof rawSpec.earType === 'string' && rawSpec.earType.trim() ? rawSpec.earType.trim() : undefined;
+  if (!earType && rf) {
+    if (rf.beastEarTuft > 0.08) {
+      earType = rawSpec.lineageKind === 'beastkin_cat'
+        ? `beastkin_cat_${rf.beastEarTuft.toFixed(2)}`
+        : `beastkin_wolf_${rf.beastEarTuft.toFixed(2)}`;
+    } else if (rf.elfEarAngle > 0.08) {
+      earType = `elven_pointed_${rf.elfEarAngle.toFixed(2)}`;
+    }
+  }
+
+  let hornType = typeof rawSpec.hornType === 'string' && rawSpec.hornType.trim() ? rawSpec.hornType.trim() : undefined;
+  if (!hornType && rf && rf.hornCrownStyle > 0) {
+    hornType = `horn_crown_style_${rf.hornCrownStyle}`;
+  }
+
+  let snoutType = typeof rawSpec.snoutType === 'string' && rawSpec.snoutType.trim() ? rawSpec.snoutType.trim() : undefined;
+  if (!snoutType && rawSpec.lineageKind === 'draconic') {
+    snoutType = 'draconic_scaled';
+  }
+
+  let beardType = typeof rawSpec.beardType === 'string' && rawSpec.beardType.trim() ? rawSpec.beardType.trim() : undefined;
+  if (!beardType) {
+    if (mark.kind && mark.kind.includes('beard')) {
+      beardType = rf && rf.dwarfBeardRings > 0 ? `${mark.kind}_rings_${rf.dwarfBeardRings}` : mark.kind;
+    } else if (rf && rf.dwarfBeardRings > 0) {
+      beardType = `dwarven_clasps_${rf.dwarfBeardRings}`;
+    }
+  }
+
+  let auraType = typeof rawSpec.auraType === 'string' && rawSpec.auraType.trim() ? rawSpec.auraType.trim() : undefined;
+  if (!auraType && rawSpec.lineageKind === 'celestial') {
+    auraType = 'celestial_halo_subtle';
+  }
+
+  const morphBase = {
+    faceShapeId: face.id,
+    hairstyleId: hair.id,
+    hairColorId: hairColor.id,
+    eyeStyleId: eye.id,
+    facialMarkId: mark.id,
+    skinToneId: skin.id,
+    bodyBuildId,
+    heightScale,
+    ...(earType ? { earType } : {}),
+    ...(hornType ? { hornType } : {}),
+    ...(snoutType ? { snoutType } : {}),
+    ...(beardType ? { beardType } : {}),
+    ...(auraType ? { auraType } : {}),
+    ...(rf ? { racialFeatures: rf } : {})
+  };
+
+  const morphHash = typeof rawSpec.morphHash === 'string' && rawSpec.morphHash.trim().length >= 8 && rawSpec._preserveExplicitMorphHash
+    ? rawSpec.morphHash.trim()
+    : computeAppearanceMorphHash({ ...morphBase, raceId: rawSpec.raceId, subraceId: rawSpec.subraceId });
+
+  return {
+    ...morphBase,
+    morphHash
+  };
+}
+
+export function buildStarterInventoryAndEquipment({
+  classId = 'fighter',
+  originId = 'origin_border_hunter',
+  allegianceFactionId = 'faction_dawncrown_realm'
+} = {}) {
+  const originItems = ORIGIN_STARTER_INVENTORY_CATALOG[originId] || [];
+  const faction = STARTING_ALLEGIANCE_FACTIONS_6.find((f) => f.id === allegianceFactionId) || STARTING_ALLEGIANCE_FACTIONS_6[0];
+  const classGear = CLASS_STARTER_EQUIPMENT_CATALOG[classId] || CLASS_STARTER_EQUIPMENT_CATALOG.fighter;
+  const regionalOutfitId = `outfit_${faction.id}`;
+
+  const inventoryMap = new Map();
+  const pushEntry = (entry) => {
+    if (!entry || typeof entry.id !== 'string' || !entry.id.trim()) return;
+    const existing = inventoryMap.get(entry.id);
+    if (existing) {
+      existing.quantity += Math.max(1, Math.floor(Number(entry.quantity) || 1));
+      return;
+    }
+    const clean = {
+      id: entry.id,
+      quantity: Math.max(1, Math.floor(Number(entry.quantity) || 1))
+    };
+    if (Number.isFinite(entry.durability)) clean.durability = entry.durability;
+    if (entry.metadata && typeof entry.metadata === 'object') {
+      clean.metadata = { ...entry.metadata };
+    }
+    inventoryMap.set(entry.id, clean);
+  };
+
+  if (classGear.mainHand) pushEntry({ id: classGear.mainHand, quantity: 1, durability: 100 });
+  if (classGear.offHand) pushEntry({ id: classGear.offHand, quantity: 1, durability: 100 });
+  if (classGear.ranged) pushEntry({ id: classGear.ranged, quantity: 1, durability: 100 });
+  if (classGear.armor) pushEntry({ id: classGear.armor, quantity: 1, durability: 100 });
+  for (const item of originItems) {
+    pushEntry(item);
+  }
+  pushEntry({
+    id: regionalOutfitId,
+    quantity: 1,
+    metadata: { labelZh: faction.regionalOutfitNameZh, allegianceFactionId: faction.id }
+  });
+
+  const equipped = {
+    mainHand: classGear.mainHand || null,
+    offHand: classGear.offHand || null,
+    ranged: classGear.ranged || null,
+    armor: classGear.armor || null,
+    upper_outfit: regionalOutfitId,
+    lower_outfit: null,
+    footwear_shoes: null
+  };
+
+  return {
+    inventory: Array.from(inventoryMap.values()),
+    equipped
+  };
+}
+
 /* ============================================================================
  * SECTION 4: 3D MICRO-VOXEL FACE, HAIR, BEAST-EAR & BODY SCULPTOR ENGINE
  * (`CharacterFaceAndBodyMorphSculptor3D`)
@@ -502,9 +814,11 @@ export class CharacterFaceAndBodyMorphSculptor3D {
     const eye = findByIdOrFirst(EYE_STYLES_AND_COLORS_12, rawSpec.eyeStyleId);
     const mark = findByIdOrFirst(FACIAL_MARKS_AND_BEARDS_12, rawSpec.facialMarkId);
     const skin = findByIdOrFirst(SKIN_TONES_10, rawSpec.skinToneId);
-    const build = findByIdOrFirst(BODY_BUILDS_3, rawSpec.bodyBuild);
+    const resolvedSculptorBuild = toLegacySculptorBodyBuild(rawSpec.bodyBuild ?? rawSpec.bodyBuildId);
+    const build = findByIdOrFirst(BODY_BUILDS_3, resolvedSculptorBuild);
+    const bodyBuildId = toCanonicalBodyBuildId(rawSpec.bodyBuildId ?? build.id, { strict: false });
     const origin = findByIdOrFirst(ORIGIN_BACKGROUNDS_8, rawSpec.originId);
-    const faction = findByIdOrFirst(STARTING_ALLEGIANCE_FACTIONS_6, rawSpec.factionId);
+    const faction = findByIdOrFirst(STARTING_ALLEGIANCE_FACTIONS_6, rawSpec.factionId ?? rawSpec.allegianceFactionId);
 
     const lineage = raceCard.lineageKind;
     const rf = rawSpec.racialFeatures && typeof rawSpec.racialFeatures === 'object'
@@ -517,13 +831,38 @@ export class CharacterFaceAndBodyMorphSculptor3D {
     const defaultBeardRings = lineage === 'dwarven' ? 2 : 0;
     const defaultHorns = lineage === 'horned_tailed' ? 2 : lineage === 'draconic' ? 1 : 0;
 
+    const normalizedHeightScale = Number(
+      clampNum(rawSpec.heightScale ?? HEIGHT_SCALE_DEFAULT, HEIGHT_SCALE_MIN, HEIGHT_SCALE_MAX).toFixed(4)
+    );
+    const normalizedRacialFeatures = {
+      elfEarAngle: clampNum(rf.elfEarAngle ?? defaultElfEar, 0, 1),
+      beastEarTuft: clampNum(rf.beastEarTuft ?? defaultBeastEar, 0, 1),
+      tailFluffiness: clampNum(rf.tailFluffiness ?? defaultTailFluff, 0, 1),
+      dwarfBeardRings: Math.round(clampNum(rf.dwarfBeardRings ?? defaultBeardRings, 0, 3)),
+      hornCrownStyle: Math.round(clampNum(rf.hornCrownStyle ?? defaultHorns, 0, 3))
+    };
+    const morphHash = computeAppearanceMorphHash({
+      raceId,
+      subraceId: rawSpec.subraceId || null,
+      faceShapeId: face.id,
+      hairstyleId: hair.id,
+      hairColorId: hairColor.id,
+      eyeStyleId: eye.id,
+      facialMarkId: mark.id,
+      skinToneId: skin.id,
+      bodyBuildId,
+      heightScale: normalizedHeightScale,
+      racialFeatures: normalizedRacialFeatures
+    });
+
     return {
       raceId,
       subraceId: rawSpec.subraceId || null,
       lineageKind: lineage,
       baseHeightFactor: raceCard.baseHeightFactor,
-      heightScale: clampNum(rawSpec.heightScale ?? HEIGHT_SCALE_DEFAULT, HEIGHT_SCALE_MIN, HEIGHT_SCALE_MAX),
+      heightScale: normalizedHeightScale,
       bodyBuild: build.id,
+      bodyBuildId,
       buildDef: build,
       faceShapeId: face.id,
       faceDef: face,
@@ -541,13 +880,8 @@ export class CharacterFaceAndBodyMorphSculptor3D {
       originDef: origin,
       factionId: faction.id,
       factionDef: faction,
-      racialFeatures: {
-        elfEarAngle: clampNum(rf.elfEarAngle ?? defaultElfEar, 0, 1),
-        beastEarTuft: clampNum(rf.beastEarTuft ?? defaultBeastEar, 0, 1),
-        tailFluffiness: clampNum(rf.tailFluffiness ?? defaultTailFluff, 0, 1),
-        dwarfBeardRings: Math.round(clampNum(rf.dwarfBeardRings ?? defaultBeardRings, 0, 3)),
-        hornCrownStyle: Math.round(clampNum(rf.hornCrownStyle ?? defaultHorns, 0, 3))
-      }
+      morphHash,
+      racialFeatures: normalizedRacialFeatures
     };
   }
 
@@ -1928,8 +2262,18 @@ export class CharacterCreationRuleBuilder {
     const raceObj = EXPANDED_PLAYABLE_RACES[this.raceId];
     this.subraceId = initialConfig.subraceId || (raceObj?.subraces?.[0]?.id ?? null);
     this.classId = EXPANDED_CLASSES[initialConfig.classId] ? initialConfig.classId : 'fighter';
+    const clsObj = EXPANDED_CLASSES[this.classId];
+    this.subclassId = initialConfig.subclassId && clsObj?.subclasses?.some((s) => s.id === initialConfig.subclassId)
+      ? initialConfig.subclassId
+      : (clsObj?.subclasses?.[0]?.id ?? null);
     this.originId = findByIdOrFirst(ORIGIN_BACKGROUNDS_8, initialConfig.originId).id;
-    this.factionId = findByIdOrFirst(STARTING_ALLEGIANCE_FACTIONS_6, initialConfig.factionId).id;
+    this.factionId = findByIdOrFirst(
+      STARTING_ALLEGIANCE_FACTIONS_6,
+      initialConfig.factionId ?? initialConfig.allegianceFactionId
+    ).id;
+    this.startingSkills = Array.isArray(initialConfig.startingSkills)
+      ? [...initialConfig.startingSkills]
+      : [];
     this.abilityMode = initialConfig.abilityMode === 'standard_array' ? 'standard_array' : 'point_buy_27';
     this.baseAbilities = { STR: 10, DEX: 10, CON: 10, INT: 10, WIS: 10, CHA: 10 };
     this.applyRecommendedClassAllocation(this.classId);
@@ -1971,9 +2315,32 @@ export class CharacterCreationRuleBuilder {
     return true;
   }
 
-  setClass(classId) {
+  setClass(classId, subclassId = null) {
     if (!EXPANDED_CLASSES[classId]) return false;
     this.classId = classId;
+    const clsObj = EXPANDED_CLASSES[classId];
+    if (subclassId && clsObj?.subclasses?.some((s) => s.id === subclassId)) {
+      this.subclassId = subclassId;
+    } else {
+      this.subclassId = clsObj?.subclasses?.[0]?.id ?? null;
+    }
+    return true;
+  }
+
+  setSubclass(subclassId) {
+    const clsObj = EXPANDED_CLASSES[this.classId];
+    if (!clsObj || !Array.isArray(clsObj.subclasses)) return false;
+    const hit = clsObj.subclasses.find((s) => s.id === subclassId);
+    if (!hit) return false;
+    this.subclassId = hit.id;
+    return true;
+  }
+
+  setStartingSkills(skills = []) {
+    if (!Array.isArray(skills)) return false;
+    this.startingSkills = Array.from(
+      new Set(skills.filter((sk) => typeof sk === 'string' && sk.trim().length > 0).map((sk) => sk.trim()))
+    );
     return true;
   }
 
@@ -2136,6 +2503,44 @@ export class CharacterCreationRuleBuilder {
     };
   }
 
+  toCharacterDraft(morphSpec = {}) {
+    const validation = this.validateCreationBounds();
+    if (!validation.valid) {
+      throw new Error(`Character creation bounds invalid: ${validation.violations.join(',')}`);
+    }
+    const { subrace } = resolveRaceAndSubrace(this.raceId, this.subraceId);
+    const resolvedSubraceId = subrace?.id || this.subraceId || null;
+    const appearanceMorph = buildCanonicalAppearanceMorph({
+      ...morphSpec,
+      raceId: this.raceId,
+      subraceId: resolvedSubraceId,
+      lineageKind: morphSpec.lineageKind || RACE_CARD_PRESENTATION[this.raceId]?.lineageKind
+    });
+    const bodyProfile = buildCanonicalBodyProfile({
+      raceId: this.raceId,
+      bodyBuildId: appearanceMorph.bodyBuildId,
+      heightScale: appearanceMorph.heightScale
+    });
+    const origin = findByIdOrFirst(ORIGIN_BACKGROUNDS_8, this.originId);
+    const mergedSkills = Array.from(
+      new Set([...(this.startingSkills || []), ...(origin?.bonusSkills || [])])
+    );
+
+    return {
+      name: this.characterName,
+      raceId: this.raceId,
+      subraceId: resolvedSubraceId,
+      classId: this.classId,
+      subclassId: this.subclassId || null,
+      originId: origin.id,
+      allegianceFactionId: this.factionId,
+      abilities: { ...validation.finalAbilities },
+      bodyProfile,
+      appearanceMorph,
+      startingSkills: mergedSkills
+    };
+  }
+
   buildFinalCharacterRecord(morphSpec = {}) {
     const validation = this.validateCreationBounds();
     if (!validation.valid) {
@@ -2145,24 +2550,47 @@ export class CharacterCreationRuleBuilder {
     const origin = findByIdOrFirst(ORIGIN_BACKGROUNDS_8, this.originId);
     const faction = findByIdOrFirst(STARTING_ALLEGIANCE_FACTIONS_6, this.factionId);
     const { race, subrace } = resolveRaceAndSubrace(this.raceId, this.subraceId);
+    const resolvedSubraceId = subrace?.id || this.subraceId || null;
 
-    // Build level-1 character sheet with pre-applied bounded final abilities (preventing double racial add > 17)
+    // Build level-1 character sheet with baseAbilities before race, then enforce exact bounded finalAbilities
     const character = buildExpandedClassCharacter({
       id: 'player_protagonist_v19',
       name: this.characterName,
       classId: this.classId,
+      subclassId: this.subclassId,
+      subraceId: resolvedSubraceId,
       level: 1,
       raceId: this.raceId,
-      abilities: { ...validation.finalAbilities }
+      baseAbilities: { ...this.baseAbilities },
+      position: { ...faction.spawnWorldPos }
     });
 
-    // Enforce strict <= 17 ceiling on exported character sheet in case downstream builder adds racial modifiers
+    const canonicalAppearance = buildCanonicalAppearanceMorph({
+      ...morphSpec,
+      raceId: this.raceId,
+      subraceId: resolvedSubraceId,
+      lineageKind: morphSpec.lineageKind || RACE_CARD_PRESENTATION[this.raceId]?.lineageKind
+    });
+    const canonicalBodyProfile = buildCanonicalBodyProfile({
+      raceId: this.raceId,
+      bodyBuildId: canonicalAppearance.bodyBuildId,
+      heightScale: canonicalAppearance.heightScale
+    });
+    const { inventory, equipped } = buildStarterInventoryAndEquipment({
+      classId: this.classId,
+      originId: origin.id,
+      allegianceFactionId: faction.id
+    });
+
+    // Enforce strict <= 17 ceiling on exported character sheet and canonical contract fields
+    character.level = 1;
     character.abilities = { ...validation.finalAbilities };
     character.baseAbilitiesBeforeRace = { ...this.baseAbilities };
     character.raceId = this.raceId;
     character.raceNameZh = race?.nameZh || RACE_CARD_PRESENTATION[this.raceId]?.titleZh || '剑湾人类';
-    character.subraceId = subrace?.id || this.subraceId || null;
+    character.subraceId = resolvedSubraceId;
     character.subraceNameZh = subrace?.nameZh || null;
+    character.subclassId = character.subclassId || this.subclassId || null;
     character.originId = origin.id;
     character.originNameZh = origin.fullNameZh;
     character.allegianceFactionId = faction.id;
@@ -2171,12 +2599,32 @@ export class CharacterCreationRuleBuilder {
     character.startingSettlementZh = faction.startingSettlementZh;
     character.spawnWorldPos = { ...faction.spawnWorldPos };
     character.goldGp = origin.startingGoldGp;
+    character.bodyProfile = canonicalBodyProfile;
+    character.appearanceMorph = canonicalAppearance;
+    character.inventory = inventory;
+    character.equipped = equipped;
     character.startingCivilianOutfitZh = faction.regionalOutfitNameZh;
     character.startingKitItems = [...origin.startingItems, faction.regionalOutfitNameZh];
-    character.appearanceMorph = { ...morphSpec };
 
-    const mergedSkills = new Set([...(character.skills || []), ...origin.bonusSkills]);
+    // Scrub any legacy aliases if present
+    delete character.gold;
+    delete character.balance;
+    delete character.money;
+    delete character.backgroundOriginId;
+
+    const mergedSkills = new Set([
+      ...(character.skills || []),
+      ...(this.startingSkills || []),
+      ...origin.bonusSkills
+    ]);
     character.skills = Array.from(mergedSkills);
+
+    const check = validateCharacterRecord(character);
+    if (!check.ok) {
+      throw new Error(
+        `CharacterRecord failed contract validation: ${check.errors.map((e) => `${e.path}:${e.code}`).join(', ')}`
+      );
+    }
 
     _PRIVATE_CHARACTER_FACTION_RAPPORT.set(character, { ...faction._hiddenAffinitySeed });
     return character;
@@ -2537,8 +2985,9 @@ export class CharacterCreationStudioController {
     if (patch.heightScale !== undefined) {
       this.morphState.heightScale = clampNum(patch.heightScale, HEIGHT_SCALE_MIN, HEIGHT_SCALE_MAX);
     }
-    if (patch.bodyBuild && BODY_BUILDS_3.some((b) => b.id === patch.bodyBuild)) {
-      this.morphState.bodyBuild = patch.bodyBuild;
+    const incomingBuild = patch.bodyBuild ?? patch.bodyBuildId;
+    if (incomingBuild && toCanonicalBodyBuildId(incomingBuild, { strict: true })) {
+      this.morphState.bodyBuild = toLegacySculptorBodyBuild(incomingBuild);
     }
     if (patch.skinToneId && SKIN_TONES_10.some((s) => s.id === patch.skinToneId)) {
       this.morphState.skinToneId = patch.skinToneId;
@@ -2979,6 +3428,11 @@ export class CharacterCreationStudioController {
     this.containerEl = null;
   }
 
+  toCharacterDraft() {
+    const normMorph = this.sculptor.normalizeMorphSpec(this.getCombinedMorphSpec());
+    return this.rules.toCharacterDraft(normMorph);
+  }
+
   finalizeCharacterSheet() {
     const normMorph = this.sculptor.normalizeMorphSpec(this.getCombinedMorphSpec());
     return this.rules.buildFinalCharacterRecord(normMorph);
@@ -2993,9 +3447,21 @@ export default {
   FACIAL_MARKS_AND_BEARDS_12,
   SKIN_TONES_10,
   BODY_BUILDS_3,
+  CANONICAL_BODY_BUILD_IDS,
   ORIGIN_BACKGROUNDS_8,
+  ORIGIN_STARTER_INVENTORY_CATALOG,
+  CLASS_STARTER_EQUIPMENT_CATALOG,
   STARTING_ALLEGIANCE_FACTIONS_6,
   CREATION_STEPS_4,
+  toCanonicalBodyBuildId,
+  toLegacySculptorBodyBuild,
+  computeAppearanceMorphHash,
+  buildCanonicalBodyProfile,
+  buildCanonicalAppearanceMorph,
+  buildStarterInventoryAndEquipment,
+  validateBodyProfile,
+  validateAppearanceMorph,
+  validateCharacterRecord,
   CharacterFaceAndBodyMorphSculptor3D,
   CharacterCreationRuleBuilder,
   CharacterCreationStudioController,

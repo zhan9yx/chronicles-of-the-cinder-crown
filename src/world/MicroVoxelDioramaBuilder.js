@@ -13,6 +13,7 @@ import {
   createWaterfallAndRiverMaterial,
 } from '../engine/VoxelMesherAndShaders.js';
 import {
+  MacroWorldGraph,
   CHUNK_SIZE_M,
   VOXEL_SIZE_M,
   WATER_LEVEL_Y,
@@ -33,6 +34,19 @@ import {
   stampProceduralTreeIntoVoxelGrid,
   stampForestFloorNaturalLogAndStump,
 } from './ProceduralBotanicalTrees3D.js';
+import {
+  CHUNK_COLUMN_COUNT,
+  EMISSIVE_COLOR_QUANT_SCALE,
+  SOLID_COLOR_QUANT_SCALE,
+  computeChunkPriority,
+  computeChunkResultChecksum,
+  createChunkRequest,
+  formatChunkKey,
+  normalizeZero,
+  registerDefaultFallbackChunkBuilder,
+} from '../workers/ChunkBuildProtocol.js';
+import { ChunkWorkerPool } from '../workers/ChunkWorkerPool.js';
+import { FrameUploadQueue } from '../workers/FrameUploadQueue.js';
 
 export const TERRAIN_VOXEL_SIZE = VOXEL_SIZE_M; // 0.25m (64 x 64 per 16m chunk)
 export const CHAR_VOXEL_SIZE = 0.085;           // Crisp 0.085m character/creature micro-voxels
@@ -231,6 +245,74 @@ class ReusableQuadBuffer {
       Math.hypot(bMaxX - cx, bMaxY - cy, bMaxZ - cz)
     );
     return geom;
+  }
+
+  toPureLayerData(bMinX = 0, bMinY = 0, bMinZ = 0, bMaxX = 1, bMaxY = 1, bMaxZ = 1, isEmissive = false) {
+    const vCount = this.quadCount * 4;
+    const iCount = this.quadCount * 6;
+    const compCount = vCount * 3;
+    const uvCount = vCount * 2;
+
+    const positions = new Float32Array(compCount);
+    for (let i = 0; i < compCount; i++) {
+      const val = this.positions[i];
+      positions[i] = val === 0 ? 0 : val;
+    }
+
+    const normals = new Int8Array(compCount);
+    for (let i = 0; i < compCount; i++) {
+      const nv = this.normals[i];
+      normals[i] = nv > 0.5 ? 127 : nv < -0.5 ? -127 : 0;
+    }
+
+    const invScale = 255.0 / (isEmissive ? EMISSIVE_COLOR_QUANT_SCALE : SOLID_COLOR_QUANT_SCALE);
+    const colors = new Uint8Array(compCount);
+    for (let i = 0; i < compCount; i++) {
+      const q = Math.round(this.colors[i] * invScale);
+      colors[i] = q <= 0 ? 0 : q >= 255 ? 255 : q;
+    }
+
+    const uvs = new Float32Array(uvCount);
+    for (let i = 0; i < uvCount; i++) {
+      const uv = this.uvs[i];
+      uvs[i] = uv === 0 ? 0 : uv;
+    }
+
+    const metals = new Uint8Array(vCount);
+    for (let i = 0; i < vCount; i++) {
+      metals[i] = this.metals[i] >= 0.5 ? 255 : 0;
+    }
+
+    const indices = new Uint32Array(iCount);
+    if (this.quadCount <= 16383) {
+      for (let i = 0; i < iCount; i++) {
+        indices[i] = this.indices16[i];
+      }
+    } else {
+      for (let i = 0; i < iCount; i++) {
+        indices[i] = this.indices32[i];
+      }
+    }
+
+    const bounds = new Float32Array([
+      normalizeZero(bMinX),
+      normalizeZero(bMinY),
+      normalizeZero(bMinZ),
+      normalizeZero(bMaxX),
+      normalizeZero(bMaxY),
+      normalizeZero(bMaxZ),
+    ]);
+
+    return {
+      quadCount: this.quadCount,
+      positions,
+      normals,
+      colors,
+      uvs,
+      metals,
+      indices,
+      bounds,
+    };
   }
 }
 
@@ -664,12 +746,31 @@ function fastBuildGreedyGeometry(volume, voxelSize = TERRAIN_VOXEL_SIZE, originO
   const bMaxZ = offZ + sz * voxelSize;
   const solidQuads = SCRATCH_SOLID_BUF.quadCount;
   const emissiveQuads = SCRATCH_EMISSIVE_BUF.quadCount;
-  const geometry = SCRATCH_SOLID_BUF.toBufferGeometry(offX, bMinY, offZ, bMaxX, bMaxY, bMaxZ);
   const hasEmissive = emissiveQuads > 0;
+  const totalMerged = solidQuads + emissiveQuads;
+
+  if (_greedyPureDataOutputMode) {
+    const solidLayer = SCRATCH_SOLID_BUF.toPureLayerData(offX, bMinY, offZ, bMaxX, bMaxY, bMaxZ, false);
+    const emissiveLayer = hasEmissive
+      ? SCRATCH_EMISSIVE_BUF.toPureLayerData(offX, bMinY, offZ, bMaxX, bMaxY, bMaxZ, true)
+      : null;
+    return {
+      solidLayer,
+      emissiveLayer,
+      hasEmissive,
+      stats: {
+        solidQuads,
+        emissiveQuads,
+        rawExposedFaces,
+        reductionRatio: rawExposedFaces > 0 ? 1 - totalMerged / rawExposedFaces : 0,
+      },
+    };
+  }
+
+  const geometry = SCRATCH_SOLID_BUF.toBufferGeometry(offX, bMinY, offZ, bMaxX, bMaxY, bMaxZ);
   const emissiveGeometry = hasEmissive
     ? SCRATCH_EMISSIVE_BUF.toBufferGeometry(offX, bMinY, offZ, bMaxX, bMaxY, bMaxZ)
     : undefined;
-  const totalMerged = solidQuads + emissiveQuads;
 
   return {
     geometry,
@@ -682,6 +783,219 @@ function fastBuildGreedyGeometry(volume, voxelSize = TERRAIN_VOXEL_SIZE, originO
       reductionRatio: rawExposedFaces > 0 ? 1 - totalMerged / rawExposedFaces : 0,
     },
   };
+}
+
+let _greedyPureDataOutputMode = false;
+
+function fastBuildGreedyLayerData(volume, voxelSize = TERRAIN_VOXEL_SIZE, originOffset = { x: 0, y: 0, z: 0 }, yLoHint = 0, yHiHint = -1) {
+  _greedyPureDataOutputMode = true;
+  try {
+    return fastBuildGreedyGeometry(volume, voxelSize, originOffset, yLoHint, yHiHint);
+  } finally {
+    _greedyPureDataOutputMode = false;
+  }
+}
+
+const HEADLESS_BUILTIN_FOLIAGE_EXCLUSION_ZONES = Object.freeze([
+  { id: 'homestead_sunnybend_farm', minX: -33.6, minZ: 6.4, maxX: -12.0, maxZ: 22.6, pad: 0.8 },
+  { id: 'homestead_goldensheaf_outskirts', minX: 98.0, minZ: 181.5, maxX: 119.0, maxZ: 197.5, pad: 0.8 },
+  { id: 'guild_booth_mill_west_and_cauldron', minX: -14.2, minZ: 5.8, maxX: -7.4, maxZ: 12.6, pad: 0.5 },
+  { id: 'guild_booth_mill_east_inn_plaza', minX: 10.4, minZ: -0.6, maxX: 16.6, maxZ: 5.6, pad: 0.5 },
+  { id: 'guild_booth_ravencrown_default', minX: 156.5, minZ: -95.5, maxX: 164.5, maxZ: -87.5, pad: 0.5 },
+  { id: 'guild_counter_ravencrown_default', minX: 153.5, minZ: -102.5, maxX: 162.5, maxZ: -93.5, pad: 0.5 },
+  { id: 'guild_hall_mill_gorge_branch_forecourt', minX: 17.8, minZ: 18.4, maxX: 34.2, maxZ: 35.0, pad: 0.8 },
+  { id: 'guild_hall_silverwatch_citadel_forecourt', minX: 181.8, minZ: 137.4, maxX: 198.2, maxZ: 154.0, pad: 0.8 },
+  { id: 'waystation_mill_gorge_forecourt', minX: -30.5, minZ: 22.8, maxX: -18.5, maxZ: 33.4, pad: 0.8 },
+  { id: 'waystation_ravencrown_south_forecourt', minX: 145.0, minZ: -52.8, maxX: 157.0, maxZ: -41.6, pad: 0.8 },
+  { id: 'waystation_copperanvil_depot_forecourt', minX: -278.0, minZ: -180.8, maxX: -266.0, maxZ: -169.6, pad: 0.8 },
+  { id: 'waystation_greyhaven_wharf_forecourt', minX: -58.0, minZ: 251.2, maxX: -46.0, maxZ: 262.4, pad: 0.8 },
+  { id: 'waystation_emerald_sylvan_forecourt', minX: -262.0, minZ: 43.2, maxX: -250.0, maxZ: 54.4, pad: 0.8 },
+  { id: 'waystation_silverwatch_commissary_forecourt', minX: 134.0, minZ: 151.2, maxX: 146.0, maxZ: 162.4, pad: 0.8 },
+  { id: 'waystation_windmill_granary_forecourt', minX: 76.0, minZ: -32.8, maxX: 88.0, maxZ: -21.6, pad: 0.8 },
+  { id: 'waystation_ironthorn_toll_forecourt', minX: 98.0, minZ: 23.2, maxX: 110.0, maxZ: 34.4, pad: 0.8 },
+  { id: 'mill_stone_arch_bridge_and_approaches', minX: -14.0, minZ: 1.5, maxX: 14.0, maxZ: 7.5, pad: 0.5 },
+  { id: 'mill_upper_plank_bridge_and_steps', minX: -14.0, minZ: -15.6, maxX: 14.0, maxZ: -9.8, pad: 0.5 },
+  { id: 'mill_inn_north_carved_stairs', minX: 19.2, minZ: -13.8, maxX: 24.0, maxZ: -9.0, pad: 0.4 },
+  { id: 'mill_west_terrace_stairs', minX: -11.8, minZ: -3.0, maxX: -8.0, maxZ: 12.2, pad: 0.4 },
+  { id: 'mill_blacksmith_and_flume', minX: -22.5, minZ: -16.8, maxX: -4.8, maxZ: -0.8, pad: 0.6 },
+  { id: 'mill_upper_watchtower_ruin', minX: -22.8, minZ: -24.8, maxX: -12.2, maxZ: -14.8, pad: 0.5 },
+  { id: 'mill_oak_barrel_inn_compound', minX: 7.4, minZ: -10.4, maxX: 28.5, maxZ: 10.6, pad: 0.6 },
+  { id: 'gate_mill_gorge_starter_rift', minX: -20.2, minZ: -19.2, maxX: -12.8, maxZ: -11.8, pad: 0.6 },
+  { id: 'gate_goblin_outpost_warren', minX: -112.0, minZ: -88.0, maxX: -104.0, maxZ: -80.0, pad: 0.6 },
+  { id: 'gate_emerald_grove_root_sanctum', minX: 238.0, minZ: 40.0, maxX: 246.0, maxZ: 48.0, pad: 0.6 },
+  { id: 'gate_myconid_spore_catacomb', minX: -70.2, minZ: 231.8, maxX: -61.8, maxZ: 240.2, pad: 0.6 },
+  { id: 'gate_sunken_abbey_bell_vault', minX: -162.2, minZ: 113.8, maxX: -153.8, maxZ: 122.2, pad: 0.6 },
+  { id: 'gate_high_town_undercity', minX: 181.8, minZ: -96.2, maxX: 190.2, maxZ: -87.8, pad: 0.6 },
+  { id: 'gate_blackwake_abyssal_siphon', minX: -282.2, minZ: 141.8, maxX: -273.8, maxZ: 150.2, pad: 0.6 },
+  { id: 'gate_copperanvil_deep_furnace', minX: -222.5, minZ: -198.5, maxX: -213.5, maxZ: -189.5, pad: 0.6 },
+  { id: 'gate_silverwatch_trial_keep', minX: 159.5, minZ: 147.5, maxX: 168.5, maxZ: 156.5, pad: 0.6 },
+  { id: 'gate_frostridge_mirror_glacier', minX: 171.5, minZ: -290.5, maxX: 180.5, maxZ: -281.5, pad: 0.6 },
+  { id: 'gate_starfall_floating_aincrad', minX: 259.0, minZ: -201.0, maxX: 269.0, maxZ: -191.0, pad: 0.6 },
+  { id: 'gate_abyss_cinder_aincrad_citadel', minX: -23.0, minZ: -311.0, maxX: -13.0, maxZ: -301.0, pad: 0.6 },
+]);
+
+function extractTerrainSupportGrids64(volume, minWrittenY, maxWrittenY, hasSubseaVoxels, subseaData, gridSamples, gridDim = 66) {
+  const topVyGrid = new Int16Array(CHUNK_COLUMN_COUNT);
+  topVyGrid.fill(-32768);
+
+  if (hasSubseaVoxels && subseaData) {
+    for (let svy = 0; svy < SUBSEA_VOXEL_SY; svy++) {
+      const yOff = svy << 12;
+      const worldVy = svy - SUBSEA_VOXEL_SY;
+      for (let c = 0; c < CHUNK_COLUMN_COUNT; c++) {
+        if (subseaData[yOff + c] !== 0) {
+          topVyGrid[c] = worldVy;
+        }
+      }
+    }
+  }
+
+  const vData = volume.data;
+  const loY = Math.max(0, minWrittenY <= maxWrittenY ? minWrittenY : 0);
+  const hiY = Math.min(volume.sy - 1, maxWrittenY >= 0 ? maxWrittenY : 0);
+  for (let vy = loY; vy <= hiY; vy++) {
+    const yOff = vy << 12;
+    for (let c = 0; c < CHUNK_COLUMN_COUNT; c++) {
+      if (vData[yOff + c] !== 0) {
+        topVyGrid[c] = vy;
+      }
+    }
+  }
+
+  const isTyped = Boolean(gridSamples && gridSamples.isTypedGrid);
+  const renderedSurfaceY = new Float32Array(CHUNK_COLUMN_COUNT);
+  const surfaceHeight = new Int16Array(CHUNK_COLUMN_COUNT);
+
+  for (let c = 0; c < CHUNK_COLUMN_COUNT; c++) {
+    let tvy = topVyGrid[c];
+    if (tvy === -32768) {
+      const lx = c & 63;
+      const lz = c >>> 6;
+      const gk = (lz + 1) * gridDim + (lx + 1);
+      const rawH = isTyped ? gridSamples.heights[gk] : (gridSamples?.[gk]?.height ?? 0);
+      tvy = Math.floor(rawH / TERRAIN_VOXEL_SIZE);
+      topVyGrid[c] = tvy;
+    }
+    const surfY = normalizeZero((tvy + 1) * TERRAIN_VOXEL_SIZE);
+    renderedSurfaceY[c] = surfY;
+    const cm = Math.round(surfY * 100.0);
+    surfaceHeight[c] = cm < -32767 ? -32767 : cm > 32767 ? 32767 : cm;
+  }
+
+  return {
+    topVyGrid,
+    renderedSurfaceY,
+    surfaceHeight,
+  };
+}
+
+function packChunkOccupancyBitset64(volume, maxWrittenY) {
+  const occSy = Math.max(1, Math.min(volume.sy, (maxWrittenY >= 0 ? maxWrittenY : 0) + 1));
+  const totalVoxels = occSy * CHUNK_COLUMN_COUNT;
+  const occupancy = new Uint8Array(totalVoxels >>> 3);
+  const vData = volume.data;
+  for (let vy = 0; vy < occSy; vy++) {
+    const yOff = vy << 12;
+    for (let c = 0; c < CHUNK_COLUMN_COUNT; c++) {
+      if (vData[yOff + c] !== 0) {
+        const bitIdx = yOff + c;
+        occupancy[bitIdx >>> 3] |= (1 << (bitIdx & 7));
+      }
+    }
+  }
+  return { occupancy, occupancySy: occSy };
+}
+
+function packChunkInstanceTransforms(baseWx, baseWz, stampedTrees, stampedDebris) {
+  const treeCount = Array.isArray(stampedTrees) ? stampedTrees.length : 0;
+  const debrisCount = Array.isArray(stampedDebris) ? stampedDebris.length : 0;
+  const total = treeCount + debrisCount;
+  if (total === 0) {
+    return new Float32Array(0);
+  }
+  const out = new Float32Array(total * 16);
+  let cursor = 0;
+
+  const writeTransform = (lx, ly, lz, scale, yawRad) => {
+    const c = normalizeZero(Math.cos(yawRad) * scale);
+    const s = normalizeZero(Math.sin(yawRad) * scale);
+    const sc = normalizeZero(scale);
+    out[cursor] = c;
+    out[cursor + 1] = 0;
+    out[cursor + 2] = -s;
+    out[cursor + 3] = 0;
+    out[cursor + 4] = 0;
+    out[cursor + 5] = sc;
+    out[cursor + 6] = 0;
+    out[cursor + 7] = 0;
+    out[cursor + 8] = s;
+    out[cursor + 9] = 0;
+    out[cursor + 10] = c;
+    out[cursor + 11] = 0;
+    out[cursor + 12] = normalizeZero(lx);
+    out[cursor + 13] = normalizeZero(ly);
+    out[cursor + 14] = normalizeZero(lz);
+    out[cursor + 15] = 1;
+    cursor += 16;
+  };
+
+  for (let i = 0; i < treeCount; i++) {
+    const t = stampedTrees[i];
+    const lx = (Number(t.wx) || baseWx) - baseWx;
+    const ly = Number(t.baseY) || 0;
+    const lz = (Number(t.wz) || baseWz) - baseWz;
+    const sc = Number(t.scale) || 1.0;
+    const yaw = ((Number(t.seed) || 0) % 360) * (Math.PI / 180.0);
+    writeTransform(lx, ly, lz, sc, yaw);
+  }
+  for (let i = 0; i < debrisCount; i++) {
+    const d = stampedDebris[i];
+    const lx = (Number(d.wx) || baseWx) - baseWx;
+    const ly = Number(d.baseY) || 0;
+    const lz = (Number(d.wz) || baseWz) - baseWz;
+    const yaw = Number(d.yawRad) || 0;
+    writeTransform(lx, ly, lz, 1.0, yaw);
+  }
+  return out;
+}
+
+function downsampleVolumeForLod(srcVolume, maxWrittenY, stepFactor) {
+  const step = stepFactor === 4 ? 4 : 2;
+  const dsx = 64 / step;
+  const dsz = 64 / step;
+  const srcSy = Math.max(step, Math.min(srcVolume.sy, (maxWrittenY >= 0 ? maxWrittenY : 0) + step));
+  const dsy = Math.max(4, Math.ceil(srcSy / step));
+  const dstVol = new MicroVoxelVolume(dsx, dsy, dsz);
+  const srcData = srcVolume.data;
+
+  for (let dy = 0; dy < dsy; dy++) {
+    const sy0 = dy * step;
+    const sy1 = Math.min(srcVolume.sy - 1, sy0 + step - 1);
+    for (let dz = 0; dz < dsz; dz++) {
+      const sz0 = dz * step;
+      for (let dx = 0; dx < dsx; dx++) {
+        const sx0 = dx * step;
+        let chosen = 0;
+        for (let y = sy1; y >= sy0 && chosen === 0; y--) {
+          const yOff = y << 12;
+          for (let z = sz0; z < sz0 + step && chosen === 0; z++) {
+            const rowOff = yOff + (z << 6);
+            for (let x = sx0; x < sx0 + step; x++) {
+              const vox = srcData[rowOff + x];
+              if (vox !== 0) {
+                chosen = vox;
+                break;
+              }
+            }
+          }
+        }
+        if (chosen !== 0) {
+          dstVol.data[dy * dstVol.strideY + dz * dstVol.strideZ + dx] = chosen;
+        }
+      }
+    }
+  }
+  return dstVol;
 }
 
 /* ============================================================================
@@ -2378,23 +2692,35 @@ export class ChunkStreamer3D {
     this.frameBudgetMs = options.frameBudgetMs ?? 16.0;
     this.enableDynamicLights = options.enableDynamicLights ?? true;
     this.fastBoot = Boolean(options.fastBoot);
+    this.headlessDataOnly = Boolean(options.headlessDataOnly);
+    this.useWorkers = Boolean(options.useWorkers) && !this.headlessDataOnly;
+    this.frameUploadBudgetMs = Math.max(0.25, Number(options.frameUploadBudgetMs ?? 1.5));
+    this.streamingEpoch = Number.isInteger(options.initialEpoch) && options.initialEpoch >= 0 ? options.initialEpoch : 0;
 
-    this.rootGroup = new THREE.Group();
-    this.rootGroup.name = 'MicroVoxelDioramaWorld';
-    if (this.scene && typeof this.scene.add === 'function') {
-      this.scene.add(this.rootGroup);
+    if (this.headlessDataOnly) {
+      this.rootGroup = null;
+      this.pbrMaterial = null;
+      this.emissiveMaterial = null;
+      this.waterMaterial = null;
+      this.microFoliage = null;
+    } else {
+      this.rootGroup = new THREE.Group();
+      this.rootGroup.name = 'MicroVoxelDioramaWorld';
+      if (this.scene && typeof this.scene.add === 'function') {
+        this.scene.add(this.rootGroup);
+      }
+
+      // Shared GPU Materials across all streamed chunks
+      this.pbrMaterial = options.pbrMaterial || createVoxelPBRMaterial();
+      this.emissiveMaterial = options.emissiveMaterial || createVoxelEmissiveMaterial();
+      this.waterMaterial = options.waterMaterial || createWaterfallAndRiverMaterial({
+        flowDir: { x: 0.05, y: 1.0 },
+        flowSpeed: 1.18,
+      });
+
+      // Next-Gen 6-Pool GPU Instanced 0.025m~0.055m Wind-Swaying Micro-Foliage & Volumetric Canopy System
+      this.microFoliage = new InstancedMicroFoliage3D(this.rootGroup, options.microFoliageOptions || {});
     }
-
-    // Shared GPU Materials across all streamed chunks
-    this.pbrMaterial = options.pbrMaterial || createVoxelPBRMaterial();
-    this.emissiveMaterial = options.emissiveMaterial || createVoxelEmissiveMaterial();
-    this.waterMaterial = options.waterMaterial || createWaterfallAndRiverMaterial({
-      flowDir: { x: 0.05, y: 1.0 },
-      flowSpeed: 1.18,
-    });
-
-    // Next-Gen 6-Pool GPU Instanced 0.025m~0.055m Wind-Swaying Micro-Foliage & Volumetric Canopy System
-    this.microFoliage = new InstancedMicroFoliage3D(this.rootGroup, options.microFoliageOptions || {});
 
     this.loadedChunks = new Map(); // key "cx,cz" -> chunkRecord
     this.pendingQueue = [];        // sorted array of { cx, cz, key, distSq }
@@ -2422,8 +2748,19 @@ export class ChunkStreamer3D {
     this._exclusionById = new Map();
     this.structureExclusionBoxes = [];
     this._structureExclusionById = new Map();
+    this.workerPool = null;
+    this._ownsWorkerPool = false;
+    this.uploadQueue = null;
+    this._asyncDispatchedKeys = new Set();
+    this._observerPose = { x: 0, z: 0, forwardX: 0, forwardZ: 1, vx: 0, vz: 0 };
+
     this._initBuiltinExclusionZones(options.exclusionZones);
-    if (this.macroGraph && typeof this.macroGraph.sampleChunkGrid === 'function') {
+
+    if (this.useWorkers || options.workerPool || options.uploadQueue) {
+      this.enableWorkerStreaming(options);
+    }
+
+    if (!this.headlessDataOnly && this.macroGraph && typeof this.macroGraph.sampleChunkGrid === 'function') {
       const primeCoords = !_primedMacroGraphs.has(this.macroGraph)
         ? [[-2, -2], [2, -2], [-2, 2], [2, 2], [0, 0], [1, -1]]
         : [];
@@ -2469,6 +2806,14 @@ export class ChunkStreamer3D {
       for (let i = 0; i < baseZones.length; i++) {
         const bz = baseZones[i];
         this._storeLocalExclusionZone(bz);
+      }
+    } else {
+      for (let i = 0; i < HEADLESS_BUILTIN_FOLIAGE_EXCLUSION_ZONES.length; i++) {
+        const norm = normalizeExclusionZoneInput({
+          ...HEADLESS_BUILTIN_FOLIAGE_EXCLUSION_ZONES[i],
+          builtin: true,
+        });
+        if (norm) this._storeLocalExclusionZone(norm);
       }
     }
 
@@ -3348,17 +3693,21 @@ export class ChunkStreamer3D {
         this._refreshStreamingWindow(cx, cz);
       }
 
-      const sliceStart = typeof performance !== 'undefined' ? performance.now() : 0;
-      const budgetMs = this.frameBudgetMs ?? 12.0;
-      let builtThisFrame = 0;
-      while (builtThisFrame < this.maxChunksPerFrame && this.pendingQueue.length > 0) {
-        const next = this.pendingQueue.shift();
-        this.pendingSet.delete(next.key);
-        if (!this.loadedChunks.has(next.key)) {
-          this.buildChunkNow(next.cx, next.cz);
-          builtThisFrame++;
-          if (typeof performance !== 'undefined' && (performance.now() - sliceStart) >= budgetMs) {
-            break;
+      if (this.useWorkers && this.workerPool && this.uploadQueue) {
+        this._pumpAsyncWorkerStreaming(focusX, focusZ, dt);
+      } else {
+        const sliceStart = typeof performance !== 'undefined' ? performance.now() : 0;
+        const budgetMs = this.frameBudgetMs ?? 12.0;
+        let builtThisFrame = 0;
+        while (builtThisFrame < this.maxChunksPerFrame && this.pendingQueue.length > 0) {
+          const next = this.pendingQueue.shift();
+          this.pendingSet.delete(next.key);
+          if (!this.loadedChunks.has(next.key)) {
+            this.buildChunkNow(next.cx, next.cz);
+            builtThisFrame++;
+            if (typeof performance !== 'undefined' && (performance.now() - sliceStart) >= budgetMs) {
+              break;
+            }
           }
         }
       }
@@ -3517,6 +3866,15 @@ export class ChunkStreamer3D {
     // Pass 1: 9-Zone Tectonic Geomorphology, Ocean Beaches/Surf/Cliffs, Volcano Emissive Magma, Snow/Blue-Ice,
     //         5 Hostile Corrupted Grounds, & 4-Tier Organic Geodesic Road / Dual-Rut / Stepping-Stone Paving
     this._paintTerrainAndFlora(volume, painter, gridSamples, GRID, features);
+    const supportData = extractTerrainSupportGrids64(
+      volume,
+      painter.minWrittenY,
+      painter.maxWrittenY,
+      painter.hasSubseaVoxels,
+      SHARED_SUBSEA_VOXEL_VOLUME.data,
+      gridSamples,
+      GRID
+    );
 
     // Pass 2: 16-Species 6D-Randomized Mixed Forest Stands + Mossy Fallen Nurse Logs & Hollow Ancient Stumps
     this._paintProceduralForest(painter, cx, cz, overlappingBotanicalTrees, overlappingForestDebris);
@@ -3632,10 +3990,510 @@ export class ChunkStreamer3D {
       },
       hydrologyStats: painter.hydrologyStats,
       geologyStats: painter.geologyStats,
+      supportData: {
+        voxelSize: TERRAIN_VOXEL_SIZE,
+        topVyGrid: supportData.topVyGrid,
+        renderedSurfaceY: supportData.renderedSurfaceY,
+        surfaceHeight: supportData.surfaceHeight,
+      },
       ownedDisposables,
     };
     this.loadedChunks.set(key, record);
     return record;
+  }
+
+  /**
+   * Pure numeric, deterministic ChunkResult builder (zero Three.js runtime object creation).
+   * Shared identically between VoxelChunkWorker threads and main-thread verification.
+   */
+  buildChunkDataPure(requestInput = {}) {
+    const req = createChunkRequest({
+      epoch: requestInput.epoch ?? this.streamingEpoch,
+      seed: requestInput.seed ?? String(this.macroGraph?.seed || 'CINDER-7042-GORGE'),
+      cx: requestInput.cx,
+      cz: requestInput.cz,
+      lod: requestInput.lod ?? 0,
+      priority: requestInput.priority,
+      generatorVersion: requestInput.generatorVersion,
+    });
+
+    const { cx, cz, lod, epoch, seed, priority, generatorVersion } = req;
+    const key = formatChunkKey(cx, cz);
+    const features = this.macroGraph.getChunkFeatures(cx, cz);
+    const GRID = 66;
+    const baseWx = cx * CHUNK_SIZE_M;
+    const baseWz = cz * CHUNK_SIZE_M;
+
+    let gridSamples;
+    let maxGroundM = WATER_LEVEL_Y;
+    if (typeof this.macroGraph.sampleChunkGrid === 'function') {
+      gridSamples = this.macroGraph.sampleChunkGrid(cx, cz);
+      maxGroundM = gridSamples.maxGroundM;
+    } else {
+      const arr = new Array(GRID * GRID);
+      for (let gz = 0; gz < GRID; gz++) {
+        const wz = baseWz + (gz - 1) * TERRAIN_VOXEL_SIZE + 0.125;
+        for (let gx = 0; gx < GRID; gx++) {
+          const wx = baseWx + (gx - 1) * TERRAIN_VOXEL_SIZE + 0.125;
+          const s = this.macroGraph.sampleMacro(wx, wz);
+          arr[gz * GRID + gx] = s;
+          if (s.height > maxGroundM) maxGroundM = s.height;
+        }
+      }
+      gridSamples = arr;
+    }
+
+    const overlappingBotanicalTrees =
+      lod <= 1
+        ? this._collectOverlappingBotanicalTrees(baseWx, baseWz, baseWx + CHUNK_SIZE_M, baseWz + CHUNK_SIZE_M)
+        : [];
+    const overlappingForestDebris =
+      lod === 0
+        ? this._collectOverlappingForestFloorDebris(
+            baseWx,
+            baseWz,
+            baseWx + CHUNK_SIZE_M,
+            baseWz + CHUNK_SIZE_M,
+            overlappingBotanicalTrees
+          )
+        : [];
+
+    let topM = Math.max(WATER_LEVEL_Y, maxGroundM) + 9.5;
+    for (let i = 0; i < overlappingBotanicalTrees.length; i++) {
+      const bt = overlappingBotanicalTrees[i];
+      const treeTopM = bt.baseY + bt.estHeightM + 3.0;
+      if (treeTopM > topM) topM = treeTopM;
+    }
+    if (features && features.roads && features.roads.length > 0) {
+      for (let i = 0; i < features.roads.length; i++) {
+        const rseg = features.roads[i];
+        if (rseg.isBridgeSpan && rseg.bridgeDeckY + 3.5 > topM) {
+          topM = rseg.bridgeDeckY + 3.5;
+        }
+      }
+    }
+    if (features && features.structures && features.structures.length > 0) {
+      for (const st of features.structures) {
+        if ((st.topY || 16) + 2.0 > topM) topM = (st.topY || 16) + 2.0;
+      }
+    }
+    if (typeof this.macroGraph.getMacroLandformDetailAt === 'function') {
+      const centerDet = this.macroGraph.getMacroLandformDetailAt(baseWx + 8.0, baseWz + 8.0);
+      if (centerDet.isLava && centerDet.lavaElevation && centerDet.lavaElevation + 2.5 > topM) {
+        topM = centerDet.lavaElevation + 2.5;
+      }
+    }
+
+    const sy = clamp(Math.ceil(topM / TERRAIN_VOXEL_SIZE), 48, MAX_CHUNK_VOXEL_SY);
+    const volume = this._sharedChunkVolume;
+    volume.sy = sy;
+    const clearY = Math.min(MAX_CHUNK_VOXEL_SY, Math.max(sy, _sharedDirtyMaxY + 1));
+    volume.data.fill(0, 0, clearY * volume.strideY);
+
+    const painter = new ChunkWorldPainter(volume, cx, cz);
+    const stampedBotanicalTrees = [];
+    const stampedForestFloorDebris = [];
+    painter.boughCollector = null;
+    painter.cragFernCollector = null;
+    painter.stampedBotanicalTrees = stampedBotanicalTrees;
+    painter.stampedForestFloorDebris = stampedForestFloorDebris;
+    painter.hasSubseaVoxels = false;
+    painter.hydrologyStats = {
+      upstream_waterfall_terrace: 0,
+      meander_cobble_shoal: 0,
+      alluvial_floodplain_terrace: 0,
+      estuary_sandbar_delta: 0,
+      coastal_sea_stack_reef_bay: 0,
+      alpine_glacial_cirque_col: 0,
+      seaStackPillars: 0,
+    };
+
+    this._paintTerrainAndFlora(volume, painter, gridSamples, GRID, features);
+    const supportGrids = extractTerrainSupportGrids64(
+      volume,
+      painter.minWrittenY,
+      painter.maxWrittenY,
+      painter.hasSubseaVoxels,
+      SHARED_SUBSEA_VOXEL_VOLUME.data,
+      gridSamples,
+      GRID
+    );
+
+    if (lod <= 1) {
+      this._paintProceduralForest(painter, cx, cz, overlappingBotanicalTrees, overlappingForestDebris);
+    }
+    this._paintChunkStructures(painter, cx, cz, features, null);
+
+    _sharedDirtyMaxY = painter.maxWrittenY >= 0 ? painter.maxWrittenY : (sy - 1);
+
+    const { occupancy, occupancySy } = packChunkOccupancyBitset64(volume, painter.maxWrittenY);
+    const instanceTransforms = packChunkInstanceTransforms(
+      baseWx,
+      baseWz,
+      stampedBotanicalTrees,
+      stampedForestFloorDebris
+    );
+
+    let meshVoxelSize = TERRAIN_VOXEL_SIZE;
+    let greedyRes;
+    if (lod === 0) {
+      greedyRes = fastBuildGreedyLayerData(
+        volume,
+        TERRAIN_VOXEL_SIZE,
+        { x: 0, y: 0, z: 0 },
+        painter.minWrittenY <= painter.maxWrittenY ? painter.minWrittenY : 0,
+        painter.maxWrittenY >= 0 ? painter.maxWrittenY : (sy - 1)
+      );
+    } else {
+      const stepFactor = lod === 1 ? 2 : 4;
+      meshVoxelSize = TERRAIN_VOXEL_SIZE * stepFactor;
+      const lodVol = downsampleVolumeForLod(volume, painter.maxWrittenY, stepFactor);
+      greedyRes = fastBuildGreedyLayerData(
+        lodVol,
+        meshVoxelSize,
+        { x: 0, y: 0, z: 0 },
+        0,
+        lodVol.sy - 1
+      );
+    }
+
+    let subseaLayer = null;
+    if (lod === 0 && painter.hasSubseaVoxels) {
+      const subseaRes = fastBuildGreedyLayerData(
+        SHARED_SUBSEA_VOXEL_VOLUME,
+        TERRAIN_VOXEL_SIZE,
+        { x: 0, y: SUBSEA_BASE_Y_M, z: 0 },
+        0,
+        SUBSEA_VOXEL_SY - 1
+      );
+      if (subseaRes.stats.solidQuads > 0) {
+        subseaLayer = subseaRes.solidLayer;
+        greedyRes.stats.solidQuads += subseaRes.stats.solidQuads;
+      }
+    }
+
+    const waterLayer = this._buildChunkWaterAndWaterfallLayerData(cx, cz, gridSamples, GRID);
+    const solid = greedyRes.solidLayer;
+
+    const chunkResult = {
+      epoch,
+      key,
+      cx,
+      cz,
+      lod,
+      seed,
+      priority,
+      generatorVersion,
+      voxelSize: meshVoxelSize,
+      supportVoxelSize: TERRAIN_VOXEL_SIZE,
+      occupancySy,
+      positions: solid.positions,
+      normals: solid.normals,
+      colors: solid.colors,
+      uvs: solid.uvs,
+      metals: solid.metals,
+      indices: solid.indices,
+      bounds: solid.bounds,
+      surfaceHeight: supportGrids.surfaceHeight,
+      topVyGrid: supportGrids.topVyGrid,
+      renderedSurfaceY: supportGrids.renderedSurfaceY,
+      occupancy,
+      instanceTransforms,
+      emissiveLayer: greedyRes.emissiveLayer,
+      subseaLayer,
+      waterLayer,
+      stats: greedyRes.stats,
+      checksum: '',
+    };
+
+    chunkResult.checksum = computeChunkResultChecksum(chunkResult);
+    return chunkResult;
+  }
+
+  /**
+   * Enables off-main-thread Worker streaming + budgeted FrameUploadQueue mounting on ChunkStreamer3D.
+   */
+  enableWorkerStreaming(options = {}) {
+    if (this.headlessDataOnly) return this;
+    this.useWorkers = true;
+    if (Number.isFinite(options.frameUploadBudgetMs)) {
+      this.frameUploadBudgetMs = Math.max(0.25, Number(options.frameUploadBudgetMs));
+    }
+
+    if (!this.uploadQueue) {
+      this.uploadQueue =
+        options.uploadQueue ||
+        new FrameUploadQueue({
+          frameBudgetMs: this.frameUploadBudgetMs,
+          hardFrameCapMs: options.hardFrameCapMs ?? 3.0,
+          initialEpoch: this.streamingEpoch,
+          onMount: (result, preparedGeoms) => this.mountChunkFromWorkerResult(result, preparedGeoms),
+        });
+    } else {
+      this.uploadQueue.frameBudgetMs = this.frameUploadBudgetMs;
+      this.uploadQueue.setEpoch(this.streamingEpoch);
+    }
+
+    if (!this.workerPool) {
+      if (options.workerPool) {
+        this.workerPool = options.workerPool;
+        this._ownsWorkerPool = false;
+      } else {
+        this.workerPool = new ChunkWorkerPool({
+          workerCount: options.workerCount,
+          hardwareConcurrency: options.hardwareConcurrency,
+          backend: options.workerBackend || 'auto',
+          seed: String(this.macroGraph?.seed || 'CINDER-7042-GORGE'),
+          initialEpoch: this.streamingEpoch,
+          fallbackBuildFn: (req) => buildPureChunkPayload(req),
+          onChunkReady: (result) => {
+            this._asyncDispatchedKeys.delete(result.key);
+            if (result.epoch !== this.streamingEpoch || this.loadedChunks.has(result.key)) {
+              return;
+            }
+            const prio = computeChunkPriority(result.cx, result.cz, this._observerPose);
+            this.uploadQueue.enqueue(result, prio);
+          },
+          onStaleDrop: (info) => {
+            if (info && info.key) this._asyncDispatchedKeys.delete(info.key);
+          },
+        });
+        this._ownsWorkerPool = true;
+      }
+    }
+    return this;
+  }
+
+  /**
+   * Mounts pre-assembled BufferGeometries from FrameUploadQueue into the live Three.js scene.
+   */
+  mountChunkFromWorkerResult(chunkResult, preparedGeometries) {
+    if (!chunkResult || chunkResult.epoch !== this.streamingEpoch) {
+      if (preparedGeometries) {
+        preparedGeometries.solidGeometry?.dispose();
+        preparedGeometries.emissiveGeometry?.dispose();
+        preparedGeometries.subseaGeometry?.dispose();
+        preparedGeometries.waterGeometry?.dispose();
+      }
+      return null;
+    }
+
+    const { key, cx, cz } = chunkResult;
+    if (this.loadedChunks.has(key)) {
+      if (preparedGeometries) {
+        preparedGeometries.solidGeometry?.dispose();
+        preparedGeometries.emissiveGeometry?.dispose();
+        preparedGeometries.subseaGeometry?.dispose();
+        preparedGeometries.waterGeometry?.dispose();
+      }
+      return this.loadedChunks.get(key);
+    }
+
+    const baseWx = cx * CHUNK_SIZE_M;
+    const baseWz = cz * CHUNK_SIZE_M;
+    const chunkGroup = new THREE.Group();
+    chunkGroup.name = `chunk_${cx}_${cz}`;
+    chunkGroup.position.set(baseWx, 0, baseWz);
+
+    const ownedDisposables = [];
+
+    if (preparedGeometries?.solidGeometry) {
+      const solidMesh = new THREE.Mesh(preparedGeometries.solidGeometry, this.pbrMaterial);
+      solidMesh.castShadow = true;
+      solidMesh.receiveShadow = true;
+      solidMesh.name = 'chunk_solid';
+      chunkGroup.add(solidMesh);
+    }
+
+    if (preparedGeometries?.emissiveGeometry) {
+      const emMesh = new THREE.Mesh(preparedGeometries.emissiveGeometry, this.emissiveMaterial);
+      emMesh.name = 'chunk_emissive';
+      chunkGroup.add(emMesh);
+    }
+
+    if (preparedGeometries?.subseaGeometry) {
+      const subseaMesh = new THREE.Mesh(preparedGeometries.subseaGeometry, this.pbrMaterial);
+      subseaMesh.receiveShadow = true;
+      subseaMesh.name = 'chunk_subsea_solid';
+      chunkGroup.add(subseaMesh);
+      ownedDisposables.push(preparedGeometries.subseaGeometry);
+    }
+
+    if (preparedGeometries?.waterGeometry) {
+      const waterMesh = new THREE.Mesh(preparedGeometries.waterGeometry, this.waterMaterial);
+      waterMesh.name = 'chunk_water_and_waterfalls';
+      waterMesh.renderOrder = 2;
+      chunkGroup.add(waterMesh);
+    }
+
+    if (this.rootGroup) {
+      this.rootGroup.add(chunkGroup);
+    }
+
+    const record = {
+      key,
+      cx,
+      cz,
+      epoch: chunkResult.epoch,
+      checksum: chunkResult.checksum,
+      group: chunkGroup,
+      stats: chunkResult.stats || {
+        solidQuads: (chunkResult.indices.length / 6) | 0,
+        emissiveQuads: chunkResult.emissiveLayer ? (chunkResult.emissiveLayer.indices.length / 6) | 0 : 0,
+      },
+      supportData: {
+        voxelSize: chunkResult.supportVoxelSize || TERRAIN_VOXEL_SIZE,
+        topVyGrid: chunkResult.topVyGrid,
+        renderedSurfaceY: chunkResult.renderedSurfaceY,
+        surfaceHeight: chunkResult.surfaceHeight,
+        occupancy: chunkResult.occupancy,
+        occupancySy: chunkResult.occupancySy || 0,
+      },
+      ownedDisposables,
+    };
+
+    this.loadedChunks.set(key, record);
+    this.pendingSet.delete(key);
+    return record;
+  }
+
+  /**
+   * Bumps streaming epoch (seed change, save load, dungeon switch), immediately invalidating
+   * all queued & in-flight stale Worker tasks and pending FrameUploadQueue geometries.
+   */
+  bumpStreamingEpoch(newSeedOrGraph = undefined) {
+    let nextSeedStr;
+    if (newSeedOrGraph instanceof MacroWorldGraph) {
+      this.macroGraph = newSeedOrGraph;
+      nextSeedStr = String(newSeedOrGraph.seed || 'CINDER-7042-GORGE');
+    } else if (typeof newSeedOrGraph === 'string' && newSeedOrGraph.trim().length > 0) {
+      nextSeedStr = newSeedOrGraph.trim();
+      this.macroGraph = MacroWorldGraph.getShared(nextSeedStr);
+    }
+
+    if (this.workerPool) {
+      this.streamingEpoch = this.workerPool.bumpEpoch(nextSeedStr);
+    } else {
+      this.streamingEpoch += 1;
+    }
+
+    if (this.uploadQueue) {
+      this.uploadQueue.setEpoch(this.streamingEpoch);
+    }
+
+    this._asyncDispatchedKeys.clear();
+    this.pendingQueue.length = 0;
+    this.pendingSet.clear();
+
+    if (nextSeedStr !== undefined) {
+      for (const key of Array.from(this.loadedChunks.keys())) {
+        this.unloadChunk(key);
+      }
+      if (this.microFoliage) {
+        this.microFoliage.clearAll();
+      }
+      this._treeCellCache.clear();
+      if (this._forestDebrisCellCache) this._forestDebrisCellCache.clear();
+      this._forestRoadBucketMap = null;
+      this.exclusionZones.length = 0;
+      this._exclusionById.clear();
+      this._initBuiltinExclusionZones();
+      this._lastCenterCx = null;
+      this._lastCenterCz = null;
+      this._primedInitial = false;
+    }
+
+    return this.streamingEpoch;
+  }
+
+  setWorldSeed(newSeedOrGraph) {
+    return this.bumpStreamingEpoch(newSeedOrGraph);
+  }
+
+  _pumpAsyncWorkerStreaming(focusX, focusZ, dt = 0.016, observerHint = null) {
+    if (!this.workerPool || !this.uploadQueue) return null;
+
+    const prevX = this._observerPose.x;
+    const prevZ = this._observerPose.z;
+    const estVx = dt > 1e-4 ? (focusX - prevX) / dt : 0;
+    const estVz = dt > 1e-4 ? (focusZ - prevZ) / dt : 0;
+
+    this._observerPose.x = focusX;
+    this._observerPose.z = focusZ;
+    this._observerPose.vx = Number.isFinite(observerHint?.vx) ? observerHint.vx : estVx;
+    this._observerPose.vz = Number.isFinite(observerHint?.vz) ? observerHint.vz : estVz;
+    if (Number.isFinite(observerHint?.forwardX)) this._observerPose.forwardX = observerHint.forwardX;
+    if (Number.isFinite(observerHint?.forwardZ)) this._observerPose.forwardZ = observerHint.forwardZ;
+    if (Number.isFinite(observerHint?.spawnX)) this._observerPose.spawnX = observerHint.spawnX;
+    if (Number.isFinite(observerHint?.spawnZ)) this._observerPose.spawnZ = observerHint.spawnZ;
+
+    this.workerPool.updateObserver(this._observerPose);
+
+    const seedStr = String(this.macroGraph?.seed || 'CINDER-7042-GORGE');
+    while (this.pendingQueue.length > 0) {
+      const next = this.pendingQueue.shift();
+      this.pendingSet.delete(next.key);
+      if (this.loadedChunks.has(next.key) || this._asyncDispatchedKeys.has(next.key)) {
+        continue;
+      }
+      this._asyncDispatchedKeys.add(next.key);
+      const prio = computeChunkPriority(next.cx, next.cz, this._observerPose);
+      this.workerPool
+        .submitChunk({
+          epoch: this.streamingEpoch,
+          seed: seedStr,
+          cx: next.cx,
+          cz: next.cz,
+          lod: 0,
+          priority: prio,
+        })
+        .then((outcome) => {
+          if (!outcome || outcome.status !== 'completed') {
+            this._asyncDispatchedKeys.delete(next.key);
+          }
+        })
+        .catch(() => {
+          this._asyncDispatchedKeys.delete(next.key);
+        });
+    }
+
+    this.uploadQueue.reprioritize((cx, cz) => computeChunkPriority(cx, cz, this._observerPose));
+    return this.uploadQueue.flushFrame(this.frameUploadBudgetMs);
+  }
+
+  /**
+   * Explicit async streaming frame tick accepting full observer pose `{ x, z, forwardX, forwardZ, vx, vz }`.
+   */
+  updateAsync(observer = {}, dt = 0.016, elapsed = null) {
+    if (!this.useWorkers) {
+      this.enableWorkerStreaming();
+    }
+    const focusX = Number.isFinite(observer?.x) ? observer.x : this._focusX;
+    const focusZ = Number.isFinite(observer?.z) ? observer.z : this._focusZ;
+    const safeDt = clamp(dt || 0.016, 0.001, 0.1);
+    this._elapsed = elapsed !== null ? elapsed : this._elapsed + safeDt;
+    this._focusX = focusX;
+    this._focusZ = focusZ;
+
+    const cx = clamp(Math.floor(focusX / CHUNK_SIZE_M), -88, 87);
+    const cz = clamp(Math.floor(focusZ / CHUNK_SIZE_M), -88, 87);
+    if (!this._primedInitial || cx !== this._lastCenterCx || cz !== this._lastCenterCz) {
+      this._lastCenterCx = cx;
+      this._lastCenterCz = cz;
+      this._primedInitial = true;
+      this._refreshStreamingWindow(cx, cz);
+    }
+
+    const flushReport = this._pumpAsyncWorkerStreaming(focusX, focusZ, safeDt, observer);
+
+    if (this.waterMaterial && this.waterMaterial.uniforms && this.waterMaterial.uniforms.uTime) {
+      this.waterMaterial.uniforms.uTime.value = this._elapsed;
+    }
+    if (this.microFoliage) {
+      this.microFoliage.update(this._elapsed);
+    }
+    this._updateAnimatedProps(safeDt, this._elapsed);
+    return flushReport;
   }
 
   /* ------------------------------------------------------------------------
@@ -7074,7 +7932,7 @@ export class ChunkStreamer3D {
       painter.boxM(-8.6, wc.y - 0.18, wc.z - 0.18, -5.25, wc.y + 0.18, wc.z + 0.18, 0x3f3f46, MAT_METAL);
     }
 
-    if (wc.x >= painter.minX && wc.x < painter.maxX && wc.z >= painter.minZ && wc.z < painter.maxZ) {
+    if (chunkProps && wc.x >= painter.minX && wc.x < painter.maxX && wc.z >= painter.minZ && wc.z < painter.maxZ) {
       const { wheelGroup, disposables } = this._createRotatingWaterwheelGroup(wc.radius);
       wheelGroup.position.set(wc.x - painter.minX, wc.y, wc.z - painter.minZ);
       chunkProps.push({
@@ -7090,13 +7948,13 @@ export class ChunkStreamer3D {
     }
 
     const chim = { x: -17.12, y: 12.95, z: -7.8 };
-    if (chim.x >= painter.minX && chim.x < painter.maxX && chim.z >= painter.minZ && chim.z < painter.maxZ) {
+    if (chunkProps && chim.x >= painter.minX && chim.x < painter.maxX && chim.z >= painter.minZ && chim.z < painter.maxZ) {
       const smokeProp = this._createChimneySmokeColumn(6);
       smokeProp.object.position.set(chim.x - painter.minX, chim.y, chim.z - painter.minZ);
       chunkProps.push(smokeProp);
     }
 
-    if (this.enableDynamicLights && st.hearthLight) {
+    if (chunkProps && this.enableDynamicLights && st.hearthLight) {
       const hl = { ...st.hearthLight, x: -16.6, y: 7.4, z: -6.5 };
       if (hl.x >= painter.minX && hl.x < painter.maxX && hl.z >= painter.minZ && hl.z < painter.maxZ) {
         const light = new THREE.PointLight(hl.color, hl.intensity, hl.distance, 1.6);
@@ -7366,7 +8224,7 @@ export class ChunkStreamer3D {
   }
 
   _createSplashMistCluster(_count = 8, _spanX = 2.2, _spanZ = 0.55, _maxRise = 0.65) {
-    // Hard-edged translucent IcosahedronGeometry mist balls completely eliminated;
+    // Hard-edged translucent smooth-polyhedron mist balls completely eliminated;
     // crisp layered ripple foam lace is rendered directly inside the continuous water surface & waterfall shader.
     const group = new THREE.Group();
     group.name = 'AnimatedWaterfallSplashMist';
@@ -7754,14 +8612,14 @@ export class ChunkStreamer3D {
 
     this._attachWroughtIronLanternProp(painter, chunkProps, 11.20, baseY, 4.20, Math.PI, 'street');
 
-    if (innChimneyTop.x >= painter.minX && innChimneyTop.x < painter.maxX &&
+    if (chunkProps && innChimneyTop.x >= painter.minX && innChimneyTop.x < painter.maxX &&
         innChimneyTop.z >= painter.minZ && innChimneyTop.z < painter.maxZ) {
       const innSmoke = this._createChimneySmokeColumn(5);
       innSmoke.object.position.set(innChimneyTop.x - painter.minX, innChimneyTop.y, innChimneyTop.z - painter.minZ);
       chunkProps.push(innSmoke);
     }
 
-    if (this.enableDynamicLights) {
+    if (chunkProps && this.enableDynamicLights) {
       const lights = [
         st.lanternLight && { ...st.lanternLight, phase: 2.3 },
         st.courtyardLanternLight && { ...st.courtyardLanternLight, phase: 3.8 },
@@ -10150,7 +11008,7 @@ export class ChunkStreamer3D {
     return this._buildChunkWaterAndWaterfallMesh(cx, cz, samples, GRID);
   }
 
-  _buildChunkWaterAndWaterfallMesh(cx, cz, samples, GRID) {
+  _buildChunkWaterAndWaterfallLayerData(cx, cz, samples, GRID) {
     const positions = [];
     const normals = [];
     const uvs = [];
@@ -10413,12 +11271,63 @@ export class ChunkStreamer3D {
 
     if (positions.length === 0) return null;
 
+    const posF32 = new Float32Array(positions.length);
+    let bMinX = Infinity, bMinY = Infinity, bMinZ = Infinity;
+    let bMaxX = -Infinity, bMaxY = -Infinity, bMaxZ = -Infinity;
+    for (let i = 0; i < positions.length; i += 3) {
+      const px = normalizeZero(positions[i]);
+      const py = normalizeZero(positions[i + 1]);
+      const pz = normalizeZero(positions[i + 2]);
+      posF32[i] = px;
+      posF32[i + 1] = py;
+      posF32[i + 2] = pz;
+      if (px < bMinX) bMinX = px;
+      if (py < bMinY) bMinY = py;
+      if (pz < bMinZ) bMinZ = pz;
+      if (px > bMaxX) bMaxX = px;
+      if (py > bMaxY) bMaxY = py;
+      if (pz > bMaxZ) bMaxZ = pz;
+    }
+    const nrmF32 = new Float32Array(normals.length);
+    for (let i = 0; i < normals.length; i++) nrmF32[i] = normalizeZero(normals[i]);
+    const uvF32 = new Float32Array(uvs.length);
+    for (let i = 0; i < uvs.length; i++) uvF32[i] = normalizeZero(uvs[i]);
+    const depthF32 = new Float32Array(waterDepths.length);
+    for (let i = 0; i < waterDepths.length; i++) depthF32[i] = normalizeZero(waterDepths[i]);
+    const idxU32 = new Uint32Array(indices);
+    const bounds = new Float32Array([
+      normalizeZero(bMinX),
+      normalizeZero(bMinY),
+      normalizeZero(bMinZ),
+      normalizeZero(bMaxX),
+      normalizeZero(bMaxY),
+      normalizeZero(bMaxZ),
+    ]);
+
+    return {
+      positions: posF32,
+      normals: nrmF32,
+      uvs: uvF32,
+      waterDepths: depthF32,
+      indices: idxU32,
+      bounds,
+    };
+  }
+
+  _buildChunkWaterAndWaterfallMesh(cx, cz, samples, GRID) {
+    const layer = this._buildChunkWaterAndWaterfallLayerData(cx, cz, samples, GRID);
+    if (!layer) return null;
+
     const geom = new THREE.BufferGeometry();
-    geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geom.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-    geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    geom.setAttribute('aWaterDepth', new THREE.Float32BufferAttribute(waterDepths, 1));
-    geom.setIndex(indices);
+    geom.setAttribute('position', new THREE.BufferAttribute(layer.positions, 3));
+    geom.setAttribute('normal', new THREE.BufferAttribute(layer.normals, 3));
+    geom.setAttribute('uv', new THREE.BufferAttribute(layer.uvs, 2));
+    geom.setAttribute('aWaterDepth', new THREE.BufferAttribute(layer.waterDepths, 1));
+    if (layer.positions.length / 3 <= 65535) {
+      geom.setIndex(new THREE.BufferAttribute(new Uint16Array(layer.indices), 1));
+    } else {
+      geom.setIndex(new THREE.BufferAttribute(layer.indices, 1));
+    }
     geom.computeBoundingSphere();
 
     const waterMesh = new THREE.Mesh(geom, this.waterMaterial);
@@ -10784,6 +11693,13 @@ export class ChunkStreamer3D {
   }
 
   unloadChunk(key) {
+    if (this.uploadQueue) {
+      this.uploadQueue.cancelChunk(key);
+    }
+    if (this.workerPool && this._asyncDispatchedKeys.has(key)) {
+      this.workerPool.cancelChunk(key);
+      this._asyncDispatchedKeys.delete(key);
+    }
     const rec = this.loadedChunks.get(key);
     if (!rec) return;
 
@@ -10841,10 +11757,13 @@ export class ChunkStreamer3D {
     }
     return {
       loadedChunks: this.loadedChunks.size,
-      pendingChunks: this.pendingQueue.length,
+      pendingChunks: this.pendingQueue.length + this._asyncDispatchedKeys.size + (this.uploadQueue ? this.uploadQueue.pendingCount : 0),
       animatedProps: this.animatedProps.length,
       solidQuads,
       emissiveQuads,
+      streamingEpoch: this.streamingEpoch,
+      workerPool: this.workerPool ? this.workerPool.getStats() : null,
+      uploadQueue: this.uploadQueue ? this.uploadQueue.getStats() : null,
       microFoliage: this.microFoliage ? this.microFoliage.getStats() : null,
     };
   }
@@ -10853,6 +11772,19 @@ export class ChunkStreamer3D {
     for (const key of Array.from(this.loadedChunks.keys())) {
       this.unloadChunk(key);
     }
+    if (this.uploadQueue) {
+      this.uploadQueue.dispose();
+      this.uploadQueue = null;
+    }
+    let poolDisposePromise = null;
+    if (this.workerPool) {
+      if (this._ownsWorkerPool) {
+        poolDisposePromise = this.workerPool.dispose();
+      }
+      this.workerPool = null;
+      this._ownsWorkerPool = false;
+    }
+    this._asyncDispatchedKeys.clear();
     if (this.microFoliage) {
       this.microFoliage.dispose();
       this.microFoliage = null;
@@ -10879,9 +11811,10 @@ export class ChunkStreamer3D {
     this.pendingQueue.length = 0;
     this.pendingSet.clear();
     this.animatedProps.length = 0;
-    if (this.rootGroup.parent) {
+    if (this.rootGroup && this.rootGroup.parent) {
       this.rootGroup.parent.remove(this.rootGroup);
     }
+    return poolDisposePromise;
   }
 }
 
@@ -11984,8 +12917,50 @@ export class NavGrid3D {
   }
 }
 
+const _HEADLESS_PURE_BUILDER_CACHE = new Map();
+const MAX_HEADLESS_PURE_BUILDERS = 3;
+
+export function getHeadlessPureChunkBuilder(seedOrGraph = 'CINDER-7042-GORGE') {
+  const graph =
+    seedOrGraph instanceof MacroWorldGraph
+      ? seedOrGraph
+      : MacroWorldGraph.getShared(seedOrGraph);
+  const key = String(graph.seed || 'CINDER-7042-GORGE');
+
+  if (_HEADLESS_PURE_BUILDER_CACHE.has(key)) {
+    const existing = _HEADLESS_PURE_BUILDER_CACHE.get(key);
+    if (existing.macroGraph === graph) {
+      _HEADLESS_PURE_BUILDER_CACHE.delete(key);
+      _HEADLESS_PURE_BUILDER_CACHE.set(key, existing);
+      return existing;
+    }
+  }
+
+  while (_HEADLESS_PURE_BUILDER_CACHE.size >= MAX_HEADLESS_PURE_BUILDERS) {
+    const oldestKey = _HEADLESS_PURE_BUILDER_CACHE.keys().next().value;
+    _HEADLESS_PURE_BUILDER_CACHE.delete(oldestKey);
+  }
+
+  const headlessStreamer = new ChunkStreamer3D(null, graph, { headlessDataOnly: true });
+  _HEADLESS_PURE_BUILDER_CACHE.set(key, headlessStreamer);
+  return headlessStreamer;
+}
+
+export function clearHeadlessPureChunkBuilderCache() {
+  _HEADLESS_PURE_BUILDER_CACHE.clear();
+}
+
+export function buildPureChunkPayload(requestInput = {}) {
+  const req = createChunkRequest(requestInput);
+  const builder = getHeadlessPureChunkBuilder(req.seed);
+  return builder.buildChunkDataPure(req);
+}
+
+registerDefaultFallbackChunkBuilder(buildPureChunkPayload);
+
 export default {
   ChunkStreamer3D,
   CharacterMicroSculptor3D,
   NavGrid3D,
+  buildPureChunkPayload,
 };

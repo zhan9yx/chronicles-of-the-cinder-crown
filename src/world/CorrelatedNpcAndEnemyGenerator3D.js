@@ -670,49 +670,57 @@ export function resolveActorCapsuleRadius(roleOrVariant = '', statureOrSpec = nu
   return HUMANOID_CAPSULE_RADIUS_M;
 }
 
-function sampleGroundAndSlopeAt(macroGraph, wx, wz, getWalkableY = null) {
-  const s = macroGraph && typeof macroGraph.sampleMacro === 'function'
-    ? macroGraph.sampleMacro(wx, wz)
-    : { height: 6.0, walkableY: 6.0, waterY: WATER_LEVEL_Y, isWater: false, isOcean: false, isLake: false, isLava: false, bridgeY: null };
-  const centerY = typeof getWalkableY === 'function' ? Number(getWalkableY(wx, wz, s.walkableY)) : Number(s.walkableY ?? s.height ?? 6.0);
-  const step = 0.5;
-  let slopeDelta = 0;
-  let neighborHazard = false;
+const _ACTIVE_GROUND_CACHES = new Set();
+const _DEFAULT_GROUND_CACHE_BY_SOURCE = new WeakMap();
+let _FALLBACK_STATIC_GROUND_CACHE = null;
 
+function _computeRawPointGroundSample(macroGraph, wx, wz, getWalkableY = null, stats = null) {
+  let s;
   if (macroGraph && typeof macroGraph.sampleMacro === 'function') {
-    const sE = macroGraph.sampleMacro(wx + step, wz);
-    const sW = macroGraph.sampleMacro(wx - step, wz);
-    const sS = macroGraph.sampleMacro(wx, wz + step);
-    const sN = macroGraph.sampleMacro(wx, wz - step);
-    if (
-      sE.isLava || sW.isLava || sS.isLava || sN.isLava ||
-      (sE.isOcean && !sE.bridgeY) || (sW.isOcean && !sW.bridgeY) ||
-      (sS.isOcean && !sS.bridgeY) || (sN.isOcean && !sN.bridgeY) ||
-      (sE.isLake && !sE.bridgeY) || (sW.isLake && !sW.bridgeY) ||
-      (sS.isLake && !sS.bridgeY) || (sN.isLake && !sN.bridgeY)
-    ) {
-      neighborHazard = true;
-    }
-    if (typeof getWalkableY === 'function') {
-      const hE = Number(getWalkableY(wx + step, wz, centerY));
-      const hW = Number(getWalkableY(wx - step, wz, centerY));
-      const hS = Number(getWalkableY(wx, wz + step, centerY));
-      const hN = Number(getWalkableY(wx, wz - step, centerY));
-      slopeDelta = Math.max(centerY, hE, hW, hS, hN) - Math.min(centerY, hE, hW, hS, hN);
-    } else {
-      const hE = Number(sE.walkableY ?? sE.height ?? centerY);
-      const hW = Number(sW.walkableY ?? sW.height ?? centerY);
-      const hS = Number(sS.walkableY ?? sS.height ?? centerY);
-      const hN = Number(sN.walkableY ?? sN.height ?? centerY);
-      slopeDelta = Math.max(centerY, hE, hW, hS, hN) - Math.min(centerY, hE, hW, hS, hN);
-    }
-  } else if (typeof getWalkableY === 'function') {
-    const hE = Number(getWalkableY(wx + step, wz, centerY));
-    const hW = Number(getWalkableY(wx - step, wz, centerY));
-    const hS = Number(getWalkableY(wx, wz + step, centerY));
-    const hN = Number(getWalkableY(wx, wz - step, centerY));
-    slopeDelta = Math.max(centerY, hE, hW, hS, hN) - Math.min(centerY, hE, hW, hS, hN);
+    if (stats) stats.underlyingMacroSampleCalls += 1;
+    s = macroGraph.sampleMacro(wx, wz);
+  } else {
+    s = {
+      height: 6.0,
+      walkableY: 6.0,
+      waterY: WATER_LEVEL_Y,
+      isWater: false,
+      isOcean: false,
+      isLake: false,
+      isLava: false,
+      bridgeY: null,
+    };
   }
+  let walkableY;
+  if (typeof getWalkableY === 'function') {
+    if (stats) stats.underlyingWalkableYCalls += 1;
+    walkableY = Number(getWalkableY(wx, wz, s.walkableY));
+  } else {
+    walkableY = Number(s.walkableY ?? s.height ?? 6.0);
+  }
+  if (!Number.isFinite(walkableY)) {
+    walkableY = Number(s.walkableY ?? s.height ?? 6.0);
+  }
+  return { sample: s, walkableY };
+}
+
+function _evaluateFivePointGroundFromSamples(pC, pE, pW, pS, pN) {
+  const s = pC.sample;
+  const centerY = pC.walkableY;
+  const sE = pE.sample;
+  const sW = pW.sample;
+  const sS = pS.sample;
+  const sN = pN.sample;
+  const neighborHazard = Boolean(
+    sE.isLava || sW.isLava || sS.isLava || sN.isLava ||
+    (sE.isOcean && !sE.bridgeY) || (sW.isOcean && !sW.bridgeY) ||
+    (sS.isOcean && !sS.bridgeY) || (sN.isOcean && !sN.bridgeY) ||
+    (sE.isLake && !sE.bridgeY) || (sW.isLake && !sW.bridgeY) ||
+    (sS.isLake && !sS.bridgeY) || (sN.isLake && !sN.bridgeY)
+  );
+  const maxH = Math.max(centerY, pE.walkableY, pW.walkableY, pS.walkableY, pN.walkableY);
+  const minH = Math.min(centerY, pE.walkableY, pW.walkableY, pS.walkableY, pN.walkableY);
+  const slopeDelta = maxH - minH;
 
   const hasBridge = s.bridgeY !== null && s.bridgeY !== undefined;
   const isLavaBlocked = Boolean(s.isLava || (Number.isFinite(s.lavaElevation) && s.lavaElevation > 0.5));
@@ -730,6 +738,436 @@ function sampleGroundAndSlopeAt(macroGraph, wx, wz, getWalkableY = null) {
     neighborHazard,
     slopeDelta,
   };
+}
+
+function _computeRawGroundAndSlopeUncached(macroGraph, wx, wz, getWalkableY = null, stats = null) {
+  const step = 0.5;
+  const pC = _computeRawPointGroundSample(macroGraph, wx, wz, getWalkableY, stats);
+  const hasMacro = Boolean(macroGraph && typeof macroGraph.sampleMacro === 'function');
+  const hasWalkFn = typeof getWalkableY === 'function';
+  if (!hasMacro && !hasWalkFn) {
+    return _evaluateFivePointGroundFromSamples(pC, pC, pC, pC, pC);
+  }
+  const evalNeighbor = (nx, nz) => {
+    const ns = hasMacro
+      ? ((stats && (stats.underlyingMacroSampleCalls += 1)), macroGraph.sampleMacro(nx, nz))
+      : pC.sample;
+    const ny = hasWalkFn
+      ? ((stats && (stats.underlyingWalkableYCalls += 1)), Number(getWalkableY(nx, nz, pC.walkableY)))
+      : Number(ns.walkableY ?? ns.height ?? pC.walkableY);
+    return { sample: ns, walkableY: Number.isFinite(ny) ? ny : pC.walkableY };
+  };
+  const pE = evalNeighbor(wx + step, wz);
+  const pW = evalNeighbor(wx - step, wz);
+  const pS = evalNeighbor(wx, wz + step);
+  const pN = evalNeighbor(wx, wz - step);
+  return _evaluateFivePointGroundFromSamples(pC, pE, pW, pS, pN);
+}
+
+/**
+ * Chunked + LRU Spatial Grid Cache (0.5m horizontal cells + floorId + revision)
+ * for NPC ground walkable height, 5-point slope delta, and water/lava hazard checks.
+ */
+export class GroundHeightAndSlopeSpatialCache {
+  constructor(options = {}) {
+    this.cellSizeM = Math.max(0.1, Number(options.cellSizeM ?? 0.5));
+    this.invCellSize = 1.0 / this.cellSizeM;
+    this.maxCellEntries = Math.max(256, Number(options.maxCellEntries ?? 16384));
+    this.maxPointEntries = Math.max(512, Number(options.maxPointEntries ?? 32768));
+    this.revision = Number.isInteger(options.revision) ? options.revision : 0;
+    this.enabled = options.enabled !== false;
+
+    this._cellCache = new Map();
+    this._pointCache = new Map();
+    this._occupyCache = new Map();
+    this._chunkCells = new Map();
+    this._chunkPoints = new Map();
+
+    this.stats = {
+      cellLookups: 0,
+      cellHits: 0,
+      cellMisses: 0,
+      pointLookups: 0,
+      pointHits: 0,
+      pointMisses: 0,
+      occupyLookups: 0,
+      occupyHits: 0,
+      occupyMisses: 0,
+      underlyingWalkableYCalls: 0,
+      underlyingMacroSampleCalls: 0,
+      invalidations: 0,
+      regionalInvalidations: 0,
+    };
+    _ACTIVE_GROUND_CACHES.add(this);
+  }
+
+  _makeKey(floorId, qx, qz) {
+    if (qx >= -32760 && qx <= 32760 && qz >= -32760 && qz <= 32760 && floorId >= -32 && floorId <= 95) {
+      return ((floorId + 32) * 4294967296) + ((qx + 32768) * 65536) + (qz + 32768);
+    }
+    return `${floorId}:${qx}:${qz}`;
+  }
+
+  _makeChunkKey(cx, cz) {
+    if (cx >= -16380 && cx <= 16380 && cz >= -16380 && cz <= 16380) {
+      return ((cx + 16384) * 65536) + (cz + 16384);
+    }
+    return `${cx}:${cz}`;
+  }
+
+  _registerInChunk(chunkMap, qx, qz, key) {
+    const ck = this._makeChunkKey(qx >> 5, qz >> 5);
+    let bucket = chunkMap.get(ck);
+    if (!bucket) {
+      bucket = new Set();
+      chunkMap.set(ck, bucket);
+    }
+    bucket.add(key);
+  }
+
+  _clearAllMaps() {
+    const evictedCells = this._cellCache.size;
+    const evictedPoints = this._pointCache.size;
+    this._cellCache.clear();
+    this._pointCache.clear();
+    this._occupyCache.clear();
+    this._chunkCells.clear();
+    this._chunkPoints.clear();
+    return { evictedCells, evictedPoints };
+  }
+
+  resetStats() {
+    this.stats.cellLookups = 0;
+    this.stats.cellHits = 0;
+    this.stats.cellMisses = 0;
+    this.stats.pointLookups = 0;
+    this.stats.pointHits = 0;
+    this.stats.pointMisses = 0;
+    this.stats.occupyLookups = 0;
+    this.stats.occupyHits = 0;
+    this.stats.occupyMisses = 0;
+    this.stats.underlyingWalkableYCalls = 0;
+    this.stats.underlyingMacroSampleCalls = 0;
+    this.stats.invalidations = 0;
+    this.stats.regionalInvalidations = 0;
+  }
+
+  getStatsSnapshot() {
+    const totalCell = this.stats.cellLookups || 0;
+    const totalPoint = this.stats.pointLookups || 0;
+    return {
+      enabled: this.enabled,
+      cellSizeM: this.cellSizeM,
+      revision: this.revision,
+      cachedCellCount: this._cellCache.size,
+      cachedPointCount: this._pointCache.size,
+      cachedOccupyCount: this._occupyCache.size,
+      cellLookups: totalCell,
+      cellCacheHits: this.stats.cellHits,
+      cellCacheMisses: this.stats.cellMisses,
+      pointLookups: totalPoint,
+      pointCacheHits: this.stats.pointHits,
+      pointCacheMisses: this.stats.pointMisses,
+      occupyLookups: this.stats.occupyLookups,
+      occupyCacheHits: this.stats.occupyHits,
+      occupyCacheMisses: this.stats.occupyMisses,
+      underlyingWalkableYCalls: this.stats.underlyingWalkableYCalls,
+      underlyingMacroSampleCalls: this.stats.underlyingMacroSampleCalls,
+      estimatedUncachedWalkableYCalls: totalCell * 5,
+      cacheHitRatio: totalCell > 0 ? Number((this.stats.cellHits / totalCell).toFixed(4)) : 0,
+      invalidations: this.stats.invalidations,
+      regionalInvalidations: this.stats.regionalInvalidations,
+    };
+  }
+
+  invalidate(regionOrRevision = null) {
+    this.stats.invalidations += 1;
+
+    if (typeof regionOrRevision === 'number' && Number.isFinite(regionOrRevision)) {
+      const targetRev = Math.trunc(regionOrRevision);
+      this.revision = targetRev === this.revision ? this.revision + 1 : targetRev;
+      const cleared = this._clearAllMaps();
+      return { mode: 'revision', revision: this.revision, ...cleared };
+    }
+
+    if (regionOrRevision && typeof regionOrRevision === 'object') {
+      let minX = Number(regionOrRevision.minX);
+      let maxX = Number(regionOrRevision.maxX);
+      let minZ = Number(regionOrRevision.minZ);
+      let maxZ = Number(regionOrRevision.maxZ);
+      const hasBox = Number.isFinite(minX) && Number.isFinite(maxX) && Number.isFinite(minZ) && Number.isFinite(maxZ);
+      const cxRaw = Number(regionOrRevision.x ?? regionOrRevision.centerX);
+      const czRaw = Number(regionOrRevision.z ?? regionOrRevision.centerZ);
+      const hasCircle = !hasBox && Number.isFinite(cxRaw) && Number.isFinite(czRaw);
+
+      if (hasCircle) {
+        const rad = Math.max(0.5, Number(regionOrRevision.radius ?? regionOrRevision.radiusM ?? 8.0));
+        minX = cxRaw - rad;
+        maxX = cxRaw + rad;
+        minZ = czRaw - rad;
+        maxZ = czRaw + rad;
+      }
+
+      if (hasBox || hasCircle) {
+        this.stats.regionalInvalidations += 1;
+        if (Number.isFinite(Number(regionOrRevision.revision))) {
+          this.lastRegionRevision = Math.trunc(Number(regionOrRevision.revision));
+        }
+        const targetFloor =
+          regionOrRevision.floorId !== undefined && regionOrRevision.floorId !== null
+            ? Math.round(Number(regionOrRevision.floorId))
+            : null;
+        const padCells = Math.ceil(1.0 * this.invCellSize) + 1;
+        const qMinX = Math.floor(Math.min(minX, maxX) * this.invCellSize) - padCells;
+        const qMaxX = Math.ceil(Math.max(minX, maxX) * this.invCellSize) + padCells;
+        const qMinZ = Math.floor(Math.min(minZ, maxZ) * this.invCellSize) - padCells;
+        const qMaxZ = Math.ceil(Math.max(minZ, maxZ) * this.invCellSize) + padCells;
+
+        let evictedCells = 0;
+        let evictedPoints = 0;
+        const cMinX = qMinX >> 5;
+        const cMaxX = qMaxX >> 5;
+        const cMinZ = qMinZ >> 5;
+        const cMaxZ = qMaxZ >> 5;
+
+        for (let cx = cMinX; cx <= cMaxX; cx++) {
+          for (let cz = cMinZ; cz <= cMaxZ; cz++) {
+            const ck = this._makeChunkKey(cx, cz);
+            const cellSet = this._chunkCells.get(ck);
+            if (cellSet) {
+              for (const key of Array.from(cellSet)) {
+                const entry = this._cellCache.get(key);
+                if (!entry) {
+                  cellSet.delete(key);
+                  continue;
+                }
+                if (
+                  (targetFloor === null || entry.floorId === targetFloor) &&
+                  entry.qx >= qMinX && entry.qx <= qMaxX &&
+                  entry.qz >= qMinZ && entry.qz <= qMaxZ
+                ) {
+                  this._cellCache.delete(key);
+                  this._occupyCache.delete(key);
+                  cellSet.delete(key);
+                  evictedCells += 1;
+                }
+              }
+              if (cellSet.size === 0) this._chunkCells.delete(ck);
+            }
+
+            const ptSet = this._chunkPoints.get(ck);
+            if (ptSet) {
+              for (const key of Array.from(ptSet)) {
+                const pt = this._pointCache.get(key);
+                if (!pt) {
+                  ptSet.delete(key);
+                  continue;
+                }
+                if (
+                  (targetFloor === null || pt.floorId === targetFloor) &&
+                  pt.qx >= qMinX && pt.qx <= qMaxX &&
+                  pt.qz >= qMinZ && pt.qz <= qMaxZ
+                ) {
+                  this._pointCache.delete(key);
+                  ptSet.delete(key);
+                  evictedPoints += 1;
+                }
+              }
+              if (ptSet.size === 0) this._chunkPoints.delete(ck);
+            }
+          }
+        }
+
+        return {
+          mode: 'region',
+          revision: this.revision,
+          evictedCells,
+          evictedPoints,
+          bounds: { minX, maxX, minZ, maxZ, floorId: targetFloor },
+        };
+      }
+
+      if (Number.isFinite(Number(regionOrRevision.revision))) {
+        const targetRev = Math.trunc(Number(regionOrRevision.revision));
+        this.revision = targetRev === this.revision ? this.revision + 1 : targetRev;
+        const cleared = this._clearAllMaps();
+        return { mode: 'revision', revision: this.revision, ...cleared };
+      }
+    }
+
+    this.revision += 1;
+    const cleared = this._clearAllMaps();
+    return { mode: 'full', revision: this.revision, ...cleared };
+  }
+
+  _sampleQuantizedPoint(macroGraph, qx, qz, floorId, getWalkableY) {
+    this.stats.pointLookups += 1;
+    const key = this._makeKey(floorId, qx, qz);
+    const cached = this._pointCache.get(key);
+    if (cached && cached.revision === this.revision) {
+      this.stats.pointHits += 1;
+      this._pointCache.delete(key);
+      this._pointCache.set(key, cached);
+      return cached;
+    }
+
+    this.stats.pointMisses += 1;
+    const wx = qx * this.cellSizeM;
+    const wz = qz * this.cellSizeM;
+    const raw = _computeRawPointGroundSample(macroGraph, wx, wz, getWalkableY, this.stats);
+    const record = {
+      sample: raw.sample,
+      walkableY: raw.walkableY,
+      qx,
+      qz,
+      floorId,
+      revision: this.revision,
+    };
+    if (this._pointCache.size >= this.maxPointEntries) {
+      const oldestKey = this._pointCache.keys().next().value;
+      this._pointCache.delete(oldestKey);
+    }
+    this._pointCache.set(key, record);
+    this._registerInChunk(this._chunkPoints, qx, qz, key);
+    return record;
+  }
+
+  sampleCell(macroGraph, wx, wz, floorId = 0, getWalkableY = null) {
+    this.stats.cellLookups += 1;
+    if (!this.enabled) {
+      this.stats.cellMisses += 1;
+      return _computeRawGroundAndSlopeUncached(macroGraph, wx, wz, getWalkableY, this.stats);
+    }
+
+    const fId = Math.round(Number(floorId) || 0);
+    const qx = Math.round(Number(wx) * this.invCellSize);
+    const qz = Math.round(Number(wz) * this.invCellSize);
+    const key = this._makeKey(fId, qx, qz);
+    const hit = this._cellCache.get(key);
+    if (hit && hit.revision === this.revision) {
+      this.stats.cellHits += 1;
+      this._cellCache.delete(key);
+      this._cellCache.set(key, hit);
+      return hit;
+    }
+
+    this.stats.cellMisses += 1;
+    const stepCells = Math.max(1, Math.round(0.5 * this.invCellSize));
+    const pC = this._sampleQuantizedPoint(macroGraph, qx, qz, fId, getWalkableY);
+    const hasMacro = Boolean(macroGraph && typeof macroGraph.sampleMacro === 'function');
+    const hasWalkFn = typeof getWalkableY === 'function';
+
+    let evaluated;
+    if (!hasMacro && !hasWalkFn) {
+      evaluated = _evaluateFivePointGroundFromSamples(pC, pC, pC, pC, pC);
+    } else {
+      const pE = this._sampleQuantizedPoint(macroGraph, qx + stepCells, qz, fId, getWalkableY);
+      const pW = this._sampleQuantizedPoint(macroGraph, qx - stepCells, qz, fId, getWalkableY);
+      const pS = this._sampleQuantizedPoint(macroGraph, qx, qz + stepCells, fId, getWalkableY);
+      const pN = this._sampleQuantizedPoint(macroGraph, qx, qz - stepCells, fId, getWalkableY);
+      evaluated = _evaluateFivePointGroundFromSamples(pC, pE, pW, pS, pN);
+    }
+
+    const record = {
+      ...evaluated,
+      qx,
+      qz,
+      floorId: fId,
+      revision: this.revision,
+    };
+    if (this._cellCache.size >= this.maxCellEntries) {
+      const oldestKey = this._cellCache.keys().next().value;
+      this._cellCache.delete(oldestKey);
+      this._occupyCache.delete(oldestKey);
+    }
+    this._cellCache.set(key, record);
+    this._registerInChunk(this._chunkCells, qx, qz, key);
+    return record;
+  }
+
+  queryOccupyTerrain(macroGraph, wx, wz, floorId = 0, getWalkableY = null, maxSlopeDelta = 0.78) {
+    this.stats.occupyLookups += 1;
+    if (!this.enabled) {
+      this.stats.occupyMisses += 1;
+      const ts = this.sampleCell(macroGraph, wx, wz, floorId, getWalkableY);
+      return {
+        occupiable: !ts.isLavaBlocked && !ts.isWaterBlocked && !ts.neighborHazard && ts.slopeDelta <= maxSlopeDelta,
+        walkableY: ts.walkableY,
+        terrain: ts,
+      };
+    }
+
+    const fId = Math.round(Number(floorId) || 0);
+    const qx = Math.round(Number(wx) * this.invCellSize);
+    const qz = Math.round(Number(wz) * this.invCellSize);
+    const key = this._makeKey(fId, qx, qz);
+    const occHit = this._occupyCache.get(key);
+    if (occHit && occHit.revision === this.revision && occHit.maxSlopeDelta === maxSlopeDelta) {
+      this.stats.occupyHits += 1;
+      this.stats.cellLookups += 1;
+      this.stats.cellHits += 1;
+      return occHit;
+    }
+
+    this.stats.occupyMisses += 1;
+    const ts = this.sampleCell(macroGraph, wx, wz, fId, getWalkableY);
+    const rec = {
+      occupiable: !ts.isLavaBlocked && !ts.isWaterBlocked && !ts.neighborHazard && ts.slopeDelta <= maxSlopeDelta,
+      walkableY: ts.walkableY,
+      terrain: ts,
+      maxSlopeDelta,
+      revision: this.revision,
+    };
+    this._occupyCache.set(key, rec);
+    return rec;
+  }
+}
+
+function _resolveDefaultGroundCache(macroGraph, getWalkableY) {
+  const keyObj = typeof getWalkableY === 'function'
+    ? getWalkableY
+    : (macroGraph && typeof macroGraph === 'object' ? macroGraph : null);
+  if (!keyObj) {
+    if (!_FALLBACK_STATIC_GROUND_CACHE) {
+      _FALLBACK_STATIC_GROUND_CACHE = new GroundHeightAndSlopeSpatialCache();
+    }
+    return _FALLBACK_STATIC_GROUND_CACHE;
+  }
+  let cache = _DEFAULT_GROUND_CACHE_BY_SOURCE.get(keyObj);
+  if (!cache) {
+    cache = new GroundHeightAndSlopeSpatialCache();
+    _DEFAULT_GROUND_CACHE_BY_SOURCE.set(keyObj, cache);
+  }
+  return cache;
+}
+
+export function invalidateGroundCache(regionOrRevision = null, solverOrPopulation = null) {
+  if (solverOrPopulation) {
+    const solver =
+      typeof solverOrPopulation.invalidateGroundCache === 'function'
+        ? solverOrPopulation
+        : solverOrPopulation?.patrolSolver;
+    if (solver && typeof solver.invalidateGroundCache === 'function') {
+      return solver.invalidateGroundCache(regionOrRevision);
+    }
+  }
+  let totalEvictedCells = 0;
+  let latestRevision = 0;
+  for (const cache of _ACTIVE_GROUND_CACHES) {
+    const res = cache.invalidate(regionOrRevision);
+    totalEvictedCells += Number(res.evictedCells || 0);
+    latestRevision = Math.max(latestRevision, Number(res.revision || 0));
+  }
+  return {
+    invalidatedCaches: _ACTIVE_GROUND_CACHES.size,
+    evictedCells: totalEvictedCells,
+    revision: latestRevision,
+  };
+}
+
+function sampleGroundAndSlopeAt(macroGraph, wx, wz, getWalkableY = null, groundCache = null, floorId = 0) {
+  const activeCache = groundCache || _resolveDefaultGroundCache(macroGraph, getWalkableY);
+  return activeCache.sampleCell(macroGraph, wx, wz, floorId, getWalkableY);
 }
 
 function isMacroWallBlockedWithRadius(macroGraph, wx, wz, radius = HUMANOID_CAPSULE_RADIUS_M) {
@@ -753,7 +1191,15 @@ export function isActorPositionBlocked(wx, wz, options = {}) {
   if (queryAllObstacleHit(wx, wz, radius, options.extraObstacles)) return true;
   if (isMacroWallBlockedWithRadius(macroGraph, wx, wz, radius)) return true;
 
-  const terrain = sampleGroundAndSlopeAt(macroGraph, wx, wz, options.getWalkableY);
+  const floorId = Number(options.activeFloor ?? options.floorId ?? 0);
+  const terrain = sampleGroundAndSlopeAt(
+    macroGraph,
+    wx,
+    wz,
+    options.getWalkableY,
+    options.groundCache || null,
+    floorId
+  );
   if (terrain.isLavaBlocked) return true;
   if (options.avoidWater !== false && (terrain.isWaterBlocked || terrain.neighborHazard)) return true;
   if (options.enforceAboveSeaLevel && terrain.walkableY < SEA_LEVEL_Y) return true;
@@ -787,10 +1233,12 @@ export function resolveSafeActorSpawnPosition(rawX, rawZ, options = {}) {
   const radius = Number(options.radius ?? HUMANOID_CAPSULE_RADIUS_M);
   const clampLim = Number(options.worldBoundM ?? (EXPANDED_CONTINENT_ACTOR_BOUND_M - 4));
   const baseAngle = Number(options.initialAngle ?? ((hashStringFNV1a(`${rawX.toFixed(2)}:${rawZ.toFixed(2)}`) % 6283) * 0.001));
-  const checkOpts = { ...options, macroGraph, radius };
+  const floorId = Number(options.activeFloor ?? options.floorId ?? 0);
+  const groundCache = options.groundCache || null;
+  const checkOpts = { ...options, macroGraph, radius, groundCache, activeFloor: floorId };
 
   if (!isActorPositionBlocked(rawX, rawZ, checkOpts)) {
-    const t0 = sampleGroundAndSlopeAt(macroGraph, rawX, rawZ, options.getWalkableY);
+    const t0 = sampleGroundAndSlopeAt(macroGraph, rawX, rawZ, options.getWalkableY, groundCache, floorId);
     return {
       x: Number(rawX.toFixed(2)),
       y: Number(t0.walkableY.toFixed(2)),
@@ -799,7 +1247,6 @@ export function resolveSafeActorSpawnPosition(rawX, rawZ, options = {}) {
     };
   }
 
-  // 1. If a street/plaza corridorBox is supplied, scan along the corridor first so city citizens stay on streets!
   const cb = options.corridorBox;
   if (cb && Number.isFinite(cb.minX) && Number.isFinite(cb.maxX) && Number.isFinite(cb.minZ) && Number.isFinite(cb.maxZ)) {
     const spanX = Math.max(0.2, cb.maxX - cb.minX);
@@ -810,7 +1257,7 @@ export function resolveSafeActorSpawnPosition(rawX, rawZ, options = {}) {
       const cx = clampScalar(cb.minX + u * spanX, -clampLim, clampLim);
       const cz = clampScalar(cb.minZ + v * spanZ, -clampLim, clampLim);
       if (!isActorPositionBlocked(cx, cz, checkOpts)) {
-        const ts = sampleGroundAndSlopeAt(macroGraph, cx, cz, options.getWalkableY);
+        const ts = sampleGroundAndSlopeAt(macroGraph, cx, cz, options.getWalkableY, groundCache, floorId);
         return {
           x: Number(cx.toFixed(2)),
           y: Number(ts.walkableY.toFixed(2)),
@@ -821,7 +1268,6 @@ export function resolveSafeActorSpawnPosition(rawX, rawZ, options = {}) {
     }
   }
 
-  // 2. Golden-Angle Spiral outward search
   const GOLDEN_ANGLE = 2.399963229728653;
   for (let stepIdx = 1; stepIdx <= 260; stepIdx++) {
     const r = 0.75 + Math.sqrt(stepIdx) * 1.25 + stepIdx * 0.08;
@@ -829,7 +1275,7 @@ export function resolveSafeActorSpawnPosition(rawX, rawZ, options = {}) {
     const cx = clampScalar(rawX + Math.cos(theta) * r, -clampLim, clampLim);
     const cz = clampScalar(rawZ + Math.sin(theta) * r, -clampLim, clampLim);
     if (!isActorPositionBlocked(cx, cz, checkOpts)) {
-      const ts = sampleGroundAndSlopeAt(macroGraph, cx, cz, options.getWalkableY);
+      const ts = sampleGroundAndSlopeAt(macroGraph, cx, cz, options.getWalkableY, groundCache, floorId);
       return {
         x: Number(cx.toFixed(2)),
         y: Number(ts.walkableY.toFixed(2)),
@@ -839,7 +1285,6 @@ export function resolveSafeActorSpawnPosition(rawX, rawZ, options = {}) {
     }
   }
 
-  // 3. Relaxed slope fallback while still 100% enforcing all building AABBs, Sunbend Homestead, walls & dry ground
   const relaxedOpts = { ...checkOpts, maxSlopeDelta: 1.35 };
   for (let stepIdx = 1; stepIdx <= 180; stepIdx++) {
     const r = 1.6 + stepIdx * 0.65;
@@ -847,7 +1292,7 @@ export function resolveSafeActorSpawnPosition(rawX, rawZ, options = {}) {
     const cx = clampScalar(rawX + Math.cos(theta) * r, -clampLim, clampLim);
     const cz = clampScalar(rawZ + Math.sin(theta) * r, -clampLim, clampLim);
     if (!isActorPositionBlocked(cx, cz, relaxedOpts)) {
-      const ts = sampleGroundAndSlopeAt(macroGraph, cx, cz, options.getWalkableY);
+      const ts = sampleGroundAndSlopeAt(macroGraph, cx, cz, options.getWalkableY, groundCache, floorId);
       return {
         x: Number(cx.toFixed(2)),
         y: Number(ts.walkableY.toFixed(2)),
@@ -857,11 +1302,11 @@ export function resolveSafeActorSpawnPosition(rawX, rawZ, options = {}) {
     }
   }
 
-  const fallbackT = sampleGroundAndSlopeAt(macroGraph, 10.5, 11.5, options.getWalkableY);
+  const fallbackT = sampleGroundAndSlopeAt(macroGraph, 10.5, 11.5, options.getWalkableY, groundCache, floorId);
   return { x: 10.5, y: Number(fallbackT.walkableY.toFixed(2)), z: 11.5, relocated: true };
 }
 
-function estimateActorBlockingNormal(wx, wz, radius, macroGraph, getWalkableY, extraObstacles) {
+function estimateActorBlockingNormal(wx, wz, radius, macroGraph, getWalkableY, extraObstacles, groundCache = null, floorId = 0) {
   const hit = queryAllObstacleHit(wx, wz, radius, extraObstacles);
   if (hit) return { nx: hit.nx, nz: hit.nz };
 
@@ -881,6 +1326,8 @@ function estimateActorBlockingNormal(wx, wz, radius, macroGraph, getWalkableY, e
       radius,
       getWalkableY,
       extraObstacles,
+      groundCache,
+      activeFloor: floorId,
       maxSlopeDelta: 0.72,
     });
     if (!blocked) {
@@ -1788,9 +2235,119 @@ export function evaluateNpcDailySchedule(npc, hourOfDay = 12.0, weatherState = '
 /**
  * Drives real-time 3D limb posture & warm night-watch lantern illumination on any instantiated NPC rig.
  */
-export function applyNpcSchedulePoseAndLighting3D(meshOrGroup, scheduleState, elapsedSec = 0, solverEntry = null) {
+export const NPC_SIMULATION_LOD_TIERS = Object.freeze({
+  combat_active: Object.freeze({
+    id: 'combat_active',
+    minDistM: 0,
+    maxDistM: 20.0,
+    thinkHz: 30,
+    moveHz: 60,
+    animHz: 60,
+    thinkIntervalSec: 1 / 30,
+    moveIntervalSec: 1 / 60,
+    animIntervalSec: 1 / 60,
+    fullSkeletalAnim: true,
+    simplifiedRigidPose: false,
+    enablePairwiseSeparation: true,
+  }),
+  near: Object.freeze({
+    id: 'near',
+    minDistM: 0,
+    maxDistM: 20.0,
+    thinkHz: 10,
+    moveHz: 20,
+    animHz: 30,
+    thinkIntervalSec: 1 / 10,
+    moveIntervalSec: 1 / 20,
+    animIntervalSec: 1 / 30,
+    fullSkeletalAnim: true,
+    simplifiedRigidPose: false,
+    enablePairwiseSeparation: true,
+  }),
+  transition: Object.freeze({
+    id: 'transition',
+    minDistM: 20.0,
+    maxDistM: 50.0,
+    thinkHz: 4,
+    moveHz: 8,
+    animHz: 15,
+    thinkIntervalSec: 1 / 4,
+    moveIntervalSec: 1 / 8,
+    animIntervalSec: 1 / 15,
+    fullSkeletalAnim: true,
+    simplifiedRigidPose: false,
+    enablePairwiseSeparation: true,
+  }),
+  far: Object.freeze({
+    id: 'far',
+    minDistM: 50.0,
+    maxDistM: 105.0,
+    thinkHz: 1,
+    moveHz: 2,
+    animHz: 6,
+    thinkIntervalSec: 1.0,
+    moveIntervalSec: 0.5,
+    animIntervalSec: 1 / 6,
+    fullSkeletalAnim: false,
+    simplifiedRigidPose: true,
+    enablePairwiseSeparation: false,
+  }),
+  dormant: Object.freeze({
+    id: 'dormant',
+    minDistM: 105.0,
+    maxDistM: Infinity,
+    thinkHz: 0,
+    moveHz: 0,
+    animHz: 0,
+    thinkIntervalSec: Infinity,
+    moveIntervalSec: Infinity,
+    animIntervalSec: Infinity,
+    fullSkeletalAnim: false,
+    simplifiedRigidPose: false,
+    enablePairwiseSeparation: false,
+    eventDrivenScheduleAndAnalyticRoute: true,
+  }),
+});
+
+let _LAST_ACTIVE_PATROL_SOLVER = null;
+
+function _detectProtectedQuestMerchantOrStoryNpc(actorLike) {
+  if (!actorLike || typeof actorLike !== 'object') return false;
+  return Boolean(
+    actorLike.questId ||
+      actorLike.questIds ||
+      actorLike.questHooks ||
+      actorLike.isQuestNpc ||
+      actorLike.isQuestGiver ||
+      actorLike.questRole ||
+      actorLike.bountyBoardRole ||
+      actorLike.merchantId ||
+      actorLike.physicalMerchantArchetypeId ||
+      actorLike.onSiteInteractionRole ||
+      actorLike.isMerchant ||
+      actorLike.isHireableForLeasedPremises ||
+      (Array.isArray(actorLike.tradeGoods) && actorLike.tradeGoods.length > 0) ||
+      (Array.isArray(actorLike.shopInventory) && actorLike.shopInventory.length > 0) ||
+      actorLike.isStoryNpc ||
+      actorLike.isRecurringCast ||
+      actorLike.sagaThreadId ||
+      actorLike.behaviorMode === 'guild_porch_station' ||
+      actorLike.behaviorMode === 'guild_forecourt_mentor' ||
+      actorLike.behaviorMode === 'guild_quest_board_duo'
+  );
+}
+
+export function applyNpcSchedulePoseAndLighting3D(
+  meshOrGroup,
+  scheduleState,
+  elapsedSec = 0,
+  solverEntry = null,
+  animOptions = null
+) {
   if (!meshOrGroup || !scheduleState) return;
   const ud = meshOrGroup.userData || (meshOrGroup.userData = {});
+  const simplifiedRigid = Boolean(animOptions && animOptions.simplifiedRigidPose === true);
+
   if (!ud._scheduleRigScanned) {
     ud._scheduleRigScanned = true;
     const joints = { leftArm: null, rightArm: null, head: null, torso: null };
@@ -1813,45 +2370,54 @@ export function applyNpcSchedulePoseAndLighting3D(meshOrGroup, scheduleState, el
   }
 
   const pose = scheduleState.poseAngles || NPC_SCHEDULE_POSE_PRESETS.day_stroll;
-  const phaseOffset = solverEntry ? (solverEntry.seedParity * 1.7 + (solverEntry.homeX % 3.14)) : 0;
-  const wave = Math.sin(elapsedSec * (pose.animFreq || 2.0) + phaseOffset);
-  const pulse = Math.max(0, wave);
   const joints = ud._scheduleRigJoints || {};
 
-  if (joints.torso?.rotation) {
-    joints.torso.rotation.x = (pose.torsoPitch || 0) + wave * (pose.animAmp || 0.08) * 0.22;
-  }
-  if (joints.head?.rotation) {
-    joints.head.rotation.x = (pose.headPitch || 0) + wave * 0.04;
-  }
-  if (joints.rightArm?.rotation) {
-    const strikeDelta =
-      scheduleState.poseId === 'hammer_anvil' || scheduleState.poseId === 'skirmish_melee_strike'
-        ? pulse * (pose.animAmp || 0.45)
-        : wave * (pose.animAmp || 0.12);
-    joints.rightArm.rotation.x = (pose.rightArmPitch || -0.2) + strikeDelta;
-  }
-  if (joints.leftArm?.rotation) {
-    joints.leftArm.rotation.x = (pose.leftArmPitch || -0.2) - wave * (pose.animAmp || 0.12) * 0.65;
-  }
+  if (simplifiedRigid) {
+    if (joints.torso?.rotation) joints.torso.rotation.x = pose.torsoPitch || 0;
+    if (joints.head?.rotation) joints.head.rotation.x = pose.headPitch || 0;
+    if (joints.rightArm?.rotation) joints.rightArm.rotation.x = pose.rightArmPitch || -0.2;
+    if (joints.leftArm?.rotation) joints.leftArm.rotation.x = pose.leftArmPitch || -0.2;
+    ud.activeLodAnimMode = 'simplified_rigid';
+  } else {
+    const phaseOffset = solverEntry ? (solverEntry.seedParity * 1.7 + (solverEntry.homeX % 3.14)) : 0;
+    const wave = Math.sin(elapsedSec * (pose.animFreq || 2.0) + phaseOffset);
+    const pulse = Math.max(0, wave);
 
-  // Drive V19 30-action character posture & handheld life props seamlessly on HeroicMiniatureSculptor3D rigs
-  const resolvedV19ActionId = resolveV19ActionStateForSchedule(scheduleState, solverEntry?.ref || ud);
-  if (resolvedV19ActionId && meshOrGroup.userData?.rig) {
-    const blender = getOrCreateCharacterPoseBlender(meshOrGroup, {
-      initialActionId: resolvedV19ActionId,
-      enableLifeProps: true,
-    });
-    if (blender) {
-      blender.transitionTo(resolvedV19ActionId);
-      blender.update(0.032, elapsedSec);
-    } else {
-      applyCharacterActionPose3D(meshOrGroup, resolvedV19ActionId, elapsedSec, 1.0, { enableLifeProps: true });
+    if (joints.torso?.rotation) {
+      joints.torso.rotation.x = (pose.torsoPitch || 0) + wave * (pose.animAmp || 0.08) * 0.22;
     }
-    ud.activeV19ActionPoseId = resolvedV19ActionId;
+    if (joints.head?.rotation) {
+      joints.head.rotation.x = (pose.headPitch || 0) + wave * 0.04;
+    }
+    if (joints.rightArm?.rotation) {
+      const strikeDelta =
+        scheduleState.poseId === 'hammer_anvil' || scheduleState.poseId === 'skirmish_melee_strike'
+          ? pulse * (pose.animAmp || 0.45)
+          : wave * (pose.animAmp || 0.12);
+      joints.rightArm.rotation.x = (pose.rightArmPitch || -0.2) + strikeDelta;
+    }
+    if (joints.leftArm?.rotation) {
+      joints.leftArm.rotation.x = (pose.leftArmPitch || -0.2) - wave * (pose.animAmp || 0.12) * 0.65;
+    }
+
+    const resolvedV19ActionId = resolveV19ActionStateForSchedule(scheduleState, solverEntry?.ref || ud);
+    if (resolvedV19ActionId && meshOrGroup.userData?.rig) {
+      const blender = getOrCreateCharacterPoseBlender(meshOrGroup, {
+        initialActionId: resolvedV19ActionId,
+        enableLifeProps: true,
+      });
+      const stepDt = clampScalar(Number(animOptions?.animDt ?? 0.032) || 0.032, 0.001, 0.25);
+      if (blender) {
+        blender.transitionTo(resolvedV19ActionId);
+        blender.update(stepDt, elapsedSec);
+      } else {
+        applyCharacterActionPose3D(meshOrGroup, resolvedV19ActionId, elapsedSec, 1.0, { enableLifeProps: true });
+      }
+      ud.activeV19ActionPoseId = resolvedV19ActionId;
+    }
+    ud.activeLodAnimMode = 'full_skeletal';
   }
 
-  // Manage pure micro-voxel emissive hand-lantern beacon (0 BoxGeometry / 0 smooth primitives)
   if (scheduleState.lanternLit) {
     if (!ud._nightWatchLanternOrb) {
       const mats = _getV16SharedVoxelMaterials(meshOrGroup.userData?.rig || null);
@@ -1886,8 +2452,8 @@ export function applyNpcSchedulePoseAndLighting3D(meshOrGroup, scheduleState, el
 }
 
 /**
- * Lightweight O(N) Spatial-Hash Grid Pairwise Capsule Separation + Tangent Wall Sliding Solver
- * for Townsfolk NPCs, Garrison Guards, Royal/Neutral Road Patrols, Frontier Scouts & Caravan Wagons.
+ * 4-Tier Distance-Scheduled, Phase-Staggered & Spatial-Height-Cached Patrol & Life Solver
+ * for Continent Townsfolk NPCs, Quest/Merchant Cast, Royal/Neutral Road Patrols & Caravans.
  */
 export class NpcAndCaravanPatrolSolver3D {
   constructor(options = {}) {
@@ -1897,6 +2463,25 @@ export class NpcAndCaravanPatrolSolver3D {
     this.extraObstacles = Array.isArray(options.extraObstacles) ? options.extraObstacles : null;
     this.cellSize = Math.max(3.8, Number(options.cellSize ?? 4.2));
     this.rng = createCausalRng(`${this.seed}::npc_patrol_solver_v13`);
+
+    this.disableDistanceLod = Boolean(options.disableDistanceLod);
+    this.disableGroundCache = Boolean(options.disableGroundCache);
+    this.strictDuplicateTick = Boolean(options.strictDuplicateTick);
+    this.lastFrameId = null;
+
+    const initFocusX = options.focusX ?? options.focusPos?.x ?? options.playerPos?.x ?? 0;
+    const initFocusZ = options.focusZ ?? options.focusPos?.z ?? options.playerPos?.z ?? 5;
+    this.focusX = Number.isFinite(Number(initFocusX)) ? Number(initFocusX) : 0;
+    this.focusZ = Number.isFinite(Number(initFocusZ)) ? Number(initFocusZ) : 5;
+
+    this._groundCache =
+      options.groundCache instanceof GroundHeightAndSlopeSpatialCache
+        ? options.groundCache
+        : new GroundHeightAndSlopeSpatialCache({
+            cellSizeM: Number(options.groundCacheCellM ?? 0.5),
+            enabled: !this.disableGroundCache,
+          });
+
     this.actors = [];
     this.actorById = new Map();
     this._grid = new Map();
@@ -1907,7 +2492,12 @@ export class NpcAndCaravanPatrolSolver3D {
     this._lastEvaluatedPeriodKey = '';
     this._scheduleRefreshTimer = 0;
 
-    // Dynamic Road Faction Patrol Skirmish Registry
+    this._lifeRoutineAccumDt = 0;
+    this._lifeRoutineInitialized = false;
+    this._cachedRoutineById = new Map();
+    this._skirmishAccumDt = 0;
+    this._skirmishesInitialized = false;
+
     this.friendlyPatrolSquads = [];
     this.hostilePatrolSquads = [];
     this.patrolSquadById = new Map();
@@ -1926,12 +2516,118 @@ export class NpcAndCaravanPatrolSolver3D {
       seed: `${this.seed}::v19_life_routine`,
     });
 
+    this._telemetry = this._createEmptyTelemetry();
+    this._bootstrapGroundQueries = null;
+
     if (Array.isArray(options.actors)) {
       for (let i = 0; i < options.actors.length; i++) {
         this.registerActor(options.actors[i]);
       }
     }
     this._refreshAllActorSchedules(true);
+
+    this._bootstrapGroundQueries = this._groundCache.getStatsSnapshot();
+    this._groundCache.resetStats();
+    _LAST_ACTIVE_PATROL_SOLVER = this;
+  }
+
+  _createEmptyTelemetry() {
+    return {
+      framesUpdated: 0,
+      duplicateTicksSkipped: 0,
+      tierCounts: {
+        combat_active: 0,
+        near: 0,
+        transition: 0,
+        far: 0,
+        dormant: 0,
+      },
+      stepCounts: {
+        think: 0,
+        move: 0,
+        anim: 0,
+        fullSkeletalAnimUpdates: 0,
+        simplifiedRigidPoseUpdates: 0,
+        dormantAnalyticUpdates: 0,
+        dormantSkeletalUpdates: 0,
+        reentryGroundSnaps: 0,
+      },
+      thinkByTier: { combat_active: 0, near: 0, transition: 0, far: 0, dormant: 0 },
+      moveByTier: { combat_active: 0, near: 0, transition: 0, far: 0, dormant: 0 },
+      animByTier: { combat_active: 0, near: 0, transition: 0, far: 0, dormant: 0 },
+      maxThinkWakeupsInSingleFrame: 0,
+      maxMoveWakeupsInSingleFrame: 0,
+      maxAnimWakeupsInSingleFrame: 0,
+      frameThinkWakeupsHistory: [],
+      frameMoveWakeupsHistory: [],
+    };
+  }
+
+  resetSimulationTelemetry() {
+    this._telemetry = this._createEmptyTelemetry();
+    this._groundCache.resetStats();
+    for (let i = 0; i < this.actors.length; i++) {
+      const a = this.actors[i];
+      a.thinkCount = 0;
+      a.moveCount = 0;
+      a.animCount = 0;
+      a.skeletalUpdateCount = 0;
+      a.reentrySnapCount = 0;
+    }
+  }
+
+  getSimulationTelemetry() {
+    let protectedCount = 0;
+    for (let i = 0; i < this.actors.length; i++) {
+      if (this.actors[i].isProtectedNarrativeOrMerchantNpc) protectedCount += 1;
+    }
+    return {
+      contractVersion: 1,
+      totalActors: this.actors.length,
+      protectedNarrativeOrMerchantActors: protectedCount,
+      focusPos: { x: this.focusX, z: this.focusZ, activeFloor: this.activeFloor },
+      disableDistanceLod: this.disableDistanceLod,
+      disableGroundCache: this.disableGroundCache,
+      framesUpdated: this._telemetry.framesUpdated,
+      duplicateTicksSkipped: this._telemetry.duplicateTicksSkipped,
+      lastFrameId: this.lastFrameId,
+      tierCounts: { ...this._telemetry.tierCounts },
+      stepCounts: { ...this._telemetry.stepCounts },
+      thinkByTier: { ...this._telemetry.thinkByTier },
+      moveByTier: { ...this._telemetry.moveByTier },
+      animByTier: { ...this._telemetry.animByTier },
+      maxThinkWakeupsInSingleFrame: this._telemetry.maxThinkWakeupsInSingleFrame,
+      maxMoveWakeupsInSingleFrame: this._telemetry.maxMoveWakeupsInSingleFrame,
+      maxAnimWakeupsInSingleFrame: this._telemetry.maxAnimWakeupsInSingleFrame,
+      frameThinkWakeupsHistory: [...this._telemetry.frameThinkWakeupsHistory],
+      frameMoveWakeupsHistory: [...this._telemetry.frameMoveWakeupsHistory],
+      groundQueries: this._groundCache.getStatsSnapshot(),
+      bootstrapGroundQueries: this._bootstrapGroundQueries,
+    };
+  }
+
+  invalidateGroundCache(regionOrRevision = null) {
+    const res = this._groundCache.invalidate(regionOrRevision);
+    const bounds = res.bounds || null;
+    for (let i = 0; i < this.actors.length; i++) {
+      const a = this.actors[i];
+      if (!bounds) {
+        a._groundDirty = true;
+      } else if (
+        (bounds.floorId === null || a.activeFloor === bounds.floorId) &&
+        a.x >= bounds.minX - 1.5 &&
+        a.x <= bounds.maxX + 1.5 &&
+        a.z >= bounds.minZ - 1.5 &&
+        a.z <= bounds.maxZ + 1.5
+      ) {
+        a._groundDirty = true;
+      }
+    }
+    return res;
+  }
+
+  _sampleGroundCached(wx, wz, floorId = 0) {
+    return this._groundCache.sampleCell(this.macroGraph, wx, wz, floorId, this.getWalkableY);
   }
 
   registerCollisionObstacle(obstacleSpec) {
@@ -1960,6 +2656,8 @@ export class NpcAndCaravanPatrolSolver3D {
       : resolveSafeActorSpawnPosition(rawX, rawZ, {
           macroGraph: this.macroGraph,
           getWalkableY: this.getWalkableY,
+          groundCache: this._groundCache,
+          activeFloor: actorFloor,
           extraObstacles: this.extraObstacles,
           corridorBox: actorLike.corridorBox || null,
           radius,
@@ -1974,11 +2672,37 @@ export class NpcAndCaravanPatrolSolver3D {
       : null;
     const firstWp = waypoints ? waypoints[1 % waypoints.length] : null;
 
+    const entityId = String(actorLike.id || `actor_${this.actors.length + 1}`);
+    const mixPhase = (tag) => {
+      let h = hashStringFNV1a(tag);
+      h ^= h >>> 16;
+      h = Math.imul(h, 0x85ebca6b) >>> 0;
+      h ^= h >>> 13;
+      h = Math.imul(h, 0xc2b2ae35) >>> 0;
+      h ^= h >>> 16;
+      return (h >>> 0) / 4294967296;
+    };
+    const phaseOffset = mixPhase(entityId);
+    const movePhaseOffset = mixPhase(`${entityId}::move`);
+    const animPhaseOffset = mixPhase(`${entityId}::anim`);
+
+    const initDistM = Math.hypot(safe.x - this.focusX, safe.z - this.focusZ);
+    const initTier = this.disableDistanceLod
+      ? NPC_SIMULATION_LOD_TIERS.combat_active
+      : initDistM <= 20.0
+        ? NPC_SIMULATION_LOD_TIERS.near
+        : initDistM <= 50.0
+          ? NPC_SIMULATION_LOD_TIERS.transition
+          : initDistM <= 105.0
+            ? NPC_SIMULATION_LOD_TIERS.far
+            : NPC_SIMULATION_LOD_TIERS.dormant;
+
     const entry = {
-      id: String(actorLike.id || `actor_${this.actors.length + 1}`),
+      id: entityId,
       ref: actorLike,
       isCaravanWagon: isCaravan,
       isPackCamel,
+      isProtectedNarrativeOrMerchantNpc: _detectProtectedQuestMerchantOrStoryNpc(actorLike),
       behaviorMode: String(actorLike.behaviorMode || (waypoints ? 'boulevard_stroll' : 'free_roam')),
       guildIdlePose: actorLike.guildIdlePose || null,
       lookAtTarget: actorLike.lookAtTarget || null,
@@ -2018,6 +2742,7 @@ export class NpcAndCaravanPatrolSolver3D {
       scheduleState: null,
       scheduleAnchorX: safe.x,
       scheduleAnchorZ: safe.z,
+      _activeScheduleGoal: null,
       patrolSquadId: actorLike.patrolSquadId || null,
       patrolAlignment: actorLike.patrolAlignment || (actorLike.isHostile ? 'hostile' : null),
       skirmishId: null,
@@ -2025,6 +2750,39 @@ export class NpcAndCaravanPatrolSolver3D {
       skirmishGoalX: null,
       skirmishGoalZ: null,
       skirmishFaceYaw: null,
+      _lastSkirmishProbeX: null,
+      _lastSkirmishProbeZ: null,
+      _lastRoutineTargetX: null,
+      _lastRoutineTargetZ: null,
+
+      phaseOffset,
+      movePhaseOffset,
+      animPhaseOffset,
+      distanceToFocusM: initDistM,
+      lodTier: initTier.id,
+      lastThinkAt: this._elapsed,
+      lastMoveAt: this._elapsed,
+      lastAnimAt: this._elapsed,
+      nextThinkAt: Number.isFinite(initTier.thinkIntervalSec)
+        ? this._elapsed + phaseOffset * initTier.thinkIntervalSec
+        : Infinity,
+      nextMoveAt: Number.isFinite(initTier.moveIntervalSec)
+        ? this._elapsed + movePhaseOffset * initTier.moveIntervalSec
+        : Infinity,
+      nextAnimAt: Number.isFinite(initTier.animIntervalSec)
+        ? this._elapsed + animPhaseOffset * initTier.animIntervalSec
+        : Infinity,
+      _lastAnalyticUpdateAt: this._elapsed,
+      _nextAnalyticUpdateAt: this._elapsed + phaseOffset * 1.5,
+      _wasDormant: initTier.id === 'dormant',
+      _needsReentryGrounding: false,
+      _groundDirty: false,
+      lastUpdatedFrameId: null,
+      thinkCount: 0,
+      moveCount: 0,
+      animCount: 0,
+      skeletalUpdateCount: 0,
+      reentrySnapCount: 0,
     };
 
     entry.activeFloor = actorFloor;
@@ -2044,9 +2802,16 @@ export class NpcAndCaravanPatrolSolver3D {
         }
       }
       registerLiveInteractiveNpc(actorLike);
+      if (_detectProtectedQuestMerchantOrStoryNpc(actorLike)) {
+        entry.isProtectedNarrativeOrMerchantNpc = true;
+      }
     }
     entry.scheduleState = evaluateNpcDailySchedule(actorLike, this.hourOfDay, this.weatherState);
-    this._resolveValidatedScheduleAnchor(entry);
+    if (initTier.id === 'dormant') {
+      this._resolveScheduleAnchorAnalyticOnly(entry);
+    } else {
+      this._resolveValidatedScheduleAnchor(entry);
+    }
     this._syncActorBackref(entry);
     this.actors.push(entry);
     this.actorById.set(entry.id, entry);
@@ -2060,6 +2825,7 @@ export class NpcAndCaravanPatrolSolver3D {
     ref.capsuleRadius = entry.radius;
     ref.activityState = entry.activityState;
     ref.yaw = entry.yaw;
+    ref.lodTier = entry.lodTier;
     if (entry.scheduleState) {
       ref.scheduleState = entry.scheduleState;
       ref.dailyPeriodId = entry.scheduleState.periodId;
@@ -2091,7 +2857,7 @@ export class NpcAndCaravanPatrolSolver3D {
       ref.y = entry.y;
       ref.z = entry.z;
     }
-    if (ref.mesh?.position) {
+    if (ref.mesh?.position && entry.lodTier !== 'dormant') {
       ref.mesh.position.set(entry.x, entry.y, entry.z);
       if (ref.mesh.rotation) {
         ref.mesh.rotation.y = entry.yaw;
@@ -2103,13 +2869,22 @@ export class NpcAndCaravanPatrolSolver3D {
     if (entry.isSubterraneanActor) {
       return !queryAllObstacleHit(wx, wz, entry.radius, this.extraObstacles);
     }
-    return !isActorPositionBlocked(wx, wz, {
-      macroGraph: this.macroGraph,
-      getWalkableY: this.getWalkableY,
-      extraObstacles: this.extraObstacles,
-      radius: entry.radius,
-      maxSlopeDelta: 0.78,
-    });
+    const worldLim = EXPANDED_CONTINENT_ACTOR_BOUND_M;
+    if (wx < -worldLim || wx > worldLim || wz < -worldLim || wz > worldLim) return false;
+    const radius = entry.radius;
+    if (isInsideSunbendHomesteadZone(wx, wz, radius + 0.05)) return false;
+    if (queryAllObstacleHit(wx, wz, radius, this.extraObstacles)) return false;
+    if (isMacroWallBlockedWithRadius(this.macroGraph, wx, wz, radius)) return false;
+
+    const occ = this._groundCache.queryOccupyTerrain(
+      this.macroGraph,
+      wx,
+      wz,
+      entry.activeFloor || 0,
+      this.getWalkableY,
+      0.78
+    );
+    return occ.occupiable;
   }
 
   _pickNextTarget(entry) {
@@ -2126,7 +2901,6 @@ export class NpcAndCaravanPatrolSolver3D {
       entry.roamTargetZ = clampScalar(wp.z, -clampLim, clampLim);
       entry.stateTimer = 3.5 + this.rng.nextFloat() * 3.5;
 
-      // Citizens and nobles occasionally pause along the boulevard or fountain plaza to converse/admire
       if (
         (entry.behaviorMode === 'plaza_converse_stroll' || entry.behaviorMode === 'boulevard_stroll') &&
         !entry.isCaravanWagon &&
@@ -2151,6 +2925,32 @@ export class NpcAndCaravanPatrolSolver3D {
     entry.roamTargetX = clampScalar(entry.homeX + Math.cos(ang) * dist, -clampLim, clampLim);
     entry.roamTargetZ = clampScalar(entry.homeZ + Math.sin(ang) * dist, -clampLim, clampLim);
     entry.stateTimer = 2.2 + this.rng.nextFloat() * 3.4;
+  }
+
+  _resolveScheduleAnchorAnalyticOnly(entry) {
+    const clampLim = entry.isSubterraneanActor ? 4096 : (EXPANDED_CONTINENT_ACTOR_BOUND_M - 6);
+    const sched = entry.scheduleState;
+    const ref = entry.ref || {};
+    if (ref.homeAnchor && ref.workAnchor && ref.leisureAnchor && ref.shelterAnchor && sched) {
+      let chosenAnchor = ref.workAnchor;
+      if (sched.isTakingShelter) chosenAnchor = ref.shelterAnchor;
+      else if (sched.isIndoorsRest) chosenAnchor = ref.homeAnchor;
+      else if (sched.specializedTargetPos) chosenAnchor = sched.specializedTargetPos;
+      else if (sched.periodId === 'dusk') chosenAnchor = ref.leisureAnchor;
+      else if (sched.periodId === 'dawn') chosenAnchor = this.hourOfDay < 6.4 ? ref.homeAnchor : ref.workAnchor;
+      entry.scheduleAnchorX = clampScalar(Number(chosenAnchor.x ?? entry.homeX), -clampLim, clampLim);
+      entry.scheduleAnchorZ = clampScalar(Number(chosenAnchor.z ?? entry.homeZ), -clampLim, clampLim);
+      entry._needsReentryGrounding = true;
+      return;
+    }
+    if (!sched || !sched.targetOffset || (sched.targetOffset.dx === 0 && sched.targetOffset.dz === 0)) {
+      entry.scheduleAnchorX = entry.homeX;
+      entry.scheduleAnchorZ = entry.homeZ;
+      return;
+    }
+    entry.scheduleAnchorX = clampScalar(entry.homeX + sched.targetOffset.dx, -clampLim, clampLim);
+    entry.scheduleAnchorZ = clampScalar(entry.homeZ + sched.targetOffset.dz, -clampLim, clampLim);
+    entry._needsReentryGrounding = true;
   }
 
   _resolveValidatedScheduleAnchor(entry) {
@@ -2217,13 +3017,19 @@ export class NpcAndCaravanPatrolSolver3D {
       entry.speed = Math.max(0.28, entry.baseSpeed * (sched.speedMultiplier ?? 1.0));
       entry.roamRadius = Math.max(0.6, entry.baseRoamRadius * (sched.roamRadiusMultiplier ?? 1.0));
       if (forceAnchorRecompute || keyChanged) {
-        this._resolveValidatedScheduleAnchor(entry);
+        const distM = Math.hypot(entry.x - this.focusX, entry.z - this.focusZ);
+        if (!this.disableDistanceLod && distM > NPC_SIMULATION_LOD_TIERS.far.maxDistM) {
+          this._resolveScheduleAnchorAnalyticOnly(entry);
+        } else {
+          this._resolveValidatedScheduleAnchor(entry);
+        }
         if (sched.isTakingShelter || sched.isIndoorsRest || sched.isStationaryWork) {
           entry.roamTargetX = entry.scheduleAnchorX;
           entry.roamTargetZ = entry.scheduleAnchorZ;
           entry.pauseTimer = 0;
         }
       }
+      this._syncActorBackref(entry);
     }
   }
 
@@ -2232,6 +3038,7 @@ export class NpcAndCaravanPatrolSolver3D {
     this.weatherInfo = normalizeNpcWeatherState(weatherState);
     this.weatherState = this.weatherInfo.weatherId;
     this._refreshAllActorSchedules(true);
+    this._lifeRoutineInitialized = false;
     return this.getScheduleSummary();
   }
 
@@ -2388,6 +3195,8 @@ export class NpcAndCaravanPatrolSolver3D {
       ent.skirmishGoalX = null;
       ent.skirmishGoalZ = null;
       ent.skirmishFaceYaw = null;
+      ent._lastSkirmishProbeX = null;
+      ent._lastSkirmishProbeZ = null;
     }
   }
 
@@ -2399,7 +3208,6 @@ export class NpcAndCaravanPatrolSolver3D {
     const CLASH_TRIGGER_M = 25.5;
     const DISENGAGE_MAX_M = 54.0;
 
-    // 1. Handle routed hostile squads retreating cleanly toward their dark domain perimeter
     for (let i = 0; i < this.hostilePatrolSquads.length; i++) {
       const hSq = this.hostilePatrolSquads[i];
       if (hSq.routedTimerSec > 0 && !hSq.activeSkirmishId) {
@@ -2423,7 +3231,6 @@ export class NpcAndCaravanPatrolSolver3D {
       }
     }
 
-    // 2. Scan free friendly vs hostile patrol squads for new frontier road encounters
     for (let f = 0; f < this.friendlyPatrolSquads.length; f++) {
       const fSq = this.friendlyPatrolSquads[f];
       if (fSq.activeSkirmishId || fSq.truceCooldownSec > 0) continue;
@@ -2444,7 +3251,10 @@ export class NpcAndCaravanPatrolSolver3D {
         const skirmishId = `road_skirmish_${this._skirmishSeq++}_${fSq.factionId}_vs_${bestHostile.factionId}`;
         const midX = (fSq.centroid.x + bestHostile.centroid.x) * 0.5;
         const midZ = (fSq.centroid.z + bestHostile.centroid.z) * 0.5;
-        const midTs = sampleGroundAndSlopeAt(this.macroGraph, midX, midZ, this.getWalkableY);
+        const distFromFocus = Math.hypot(midX - this.focusX, midZ - this.focusZ);
+        const midY = (!this.disableDistanceLod && distFromFocus > NPC_SIMULATION_LOD_TIERS.far.maxDistM)
+          ? (fSq.centroid.y + bestHostile.centroid.y) * 0.5
+          : this._sampleGroundCached(midX, midZ, 0).walkableY;
         const initialState = bestDist <= CLASH_TRIGGER_M ? 'active_skirmish' : 'tactical_standoff';
         const rec = {
           skirmishId,
@@ -2461,7 +3271,7 @@ export class NpcAndCaravanPatrolSolver3D {
           dangerTier: bestHostile.dangerTier,
           battleCenter: {
             x: Number(midX.toFixed(2)),
-            y: Number(Math.max(SEA_LEVEL_Y, midTs.walkableY).toFixed(2)),
+            y: Number(Math.max(SEA_LEVEL_Y, midY).toFixed(2)),
             z: Number(midZ.toFixed(2)),
           },
           distanceM: Number(bestDist.toFixed(2)),
@@ -2479,7 +3289,6 @@ export class NpcAndCaravanPatrolSolver3D {
       }
     }
 
-    // 3. Advance active road standoffs & melee/ranged skirmishes
     for (const [skirmishId, sk] of Array.from(this.activeRoadSkirmishes.entries())) {
       const fSq = this.patrolSquadById.get(sk.friendlySquadId);
       const hSq = this.patrolSquadById.get(sk.hostileSquadId);
@@ -2497,10 +3306,18 @@ export class NpcAndCaravanPatrolSolver3D {
       sk.durationSec = Number((sk.durationSec + dt).toFixed(3));
       const midX = (fSq.centroid.x + hSq.centroid.x) * 0.5;
       const midZ = (fSq.centroid.z + hSq.centroid.z) * 0.5;
-      const midTs = sampleGroundAndSlopeAt(this.macroGraph, midX, midZ, this.getWalkableY);
-      if (!midTs.isWaterBlocked && !midTs.isLavaBlocked) {
+      const distFromFocus = Math.hypot(midX - this.focusX, midZ - this.focusZ);
+      const isDormantBattle = !this.disableDistanceLod && distFromFocus > NPC_SIMULATION_LOD_TIERS.far.maxDistM;
+
+      if (!isDormantBattle) {
+        const midTs = this._sampleGroundCached(midX, midZ, 0);
+        if (!midTs.isWaterBlocked && !midTs.isLavaBlocked) {
+          sk.battleCenter.x = Number(midX.toFixed(2));
+          sk.battleCenter.y = Number(Math.max(SEA_LEVEL_Y, midTs.walkableY).toFixed(2));
+          sk.battleCenter.z = Number(midZ.toFixed(2));
+        }
+      } else {
         sk.battleCenter.x = Number(midX.toFixed(2));
-        sk.battleCenter.y = Number(Math.max(SEA_LEVEL_Y, midTs.walkableY).toFixed(2));
         sk.battleCenter.z = Number(midZ.toFixed(2));
       }
 
@@ -2560,12 +3377,25 @@ export class NpcAndCaravanPatrolSolver3D {
               : isRangedOrSupport
                 ? 'active_skirmish_ranged'
                 : 'active_skirmish_melee';
-          if (this._canOccupy(ent, gx, gz)) {
+
+          if (isDormantBattle) {
             ent.skirmishGoalX = gx;
             ent.skirmishGoalZ = gz;
           } else {
-            ent.skirmishGoalX = ent.x;
-            ent.skirmishGoalZ = ent.z;
+            const needProbe =
+              ent._lastSkirmishProbeX === null ||
+              Math.hypot(gx - ent._lastSkirmishProbeX, gz - ent._lastSkirmishProbeZ) > 0.2;
+            if (needProbe) {
+              ent._lastSkirmishProbeX = gx;
+              ent._lastSkirmishProbeZ = gz;
+              if (this._canOccupy(ent, gx, gz)) {
+                ent.skirmishGoalX = gx;
+                ent.skirmishGoalZ = gz;
+              } else {
+                ent.skirmishGoalX = ent.x;
+                ent.skirmishGoalZ = ent.z;
+              }
+            }
           }
           ent.skirmishFaceYaw = faceYaw;
         }
@@ -2673,10 +3503,329 @@ export class NpcAndCaravanPatrolSolver3D {
     return resolution;
   }
 
-  _advanceActorWithWallSliding(entry, dt) {
+  classifyActorLodTier(entryOrId, focusX = this.focusX, focusZ = this.focusZ, envContext = null) {
+    const entry = typeof entryOrId === 'string' ? this.actorById.get(entryOrId) : entryOrId;
+    if (!entry) return NPC_SIMULATION_LOD_TIERS.dormant;
+    if (this.disableDistanceLod) return NPC_SIMULATION_LOD_TIERS.combat_active;
+
+    const distM = Math.hypot(entry.x - focusX, entry.z - focusZ);
+    entry.distanceToFocusM = distM;
+    const combatSet = envContext?._activeCombatSet || null;
+    const isCombatOrDialogue = Boolean(
+      entry.ref?.inCombat ||
+        entry.ref?.isInCombat ||
+        entry.ref?.isInActiveDialogue ||
+        (envContext?.interactingNpcId && envContext.interactingNpcId === entry.id) ||
+        (combatSet && combatSet.has(entry.id)) ||
+        (entry.skirmishLockState && distM <= NPC_SIMULATION_LOD_TIERS.transition.maxDistM)
+    );
+    if (isCombatOrDialogue) return NPC_SIMULATION_LOD_TIERS.combat_active;
+    if (distM <= NPC_SIMULATION_LOD_TIERS.near.maxDistM) return NPC_SIMULATION_LOD_TIERS.near;
+    if (distM <= NPC_SIMULATION_LOD_TIERS.transition.maxDistM) return NPC_SIMULATION_LOD_TIERS.transition;
+    if (distM <= NPC_SIMULATION_LOD_TIERS.far.maxDistM) return NPC_SIMULATION_LOD_TIERS.far;
+    return NPC_SIMULATION_LOD_TIERS.dormant;
+  }
+
+  _advanceDormantActorAnalytically(entry, dtSec) {
+    const dt = Math.max(0, Number(dtSec) || 0);
+    if (dt <= 0) return;
+    const clampLim = entry.isSubterraneanActor ? 4096 : (EXPANDED_CONTINENT_ACTOR_BOUND_M - 4);
+    const sched = entry.scheduleState;
+
+    if (
+      entry.behaviorMode === 'guild_porch_station' ||
+      entry.behaviorMode === 'guild_forecourt_mentor' ||
+      entry.behaviorMode === 'guild_quest_board_duo'
+    ) {
+      entry.x = entry.homeX;
+      entry.z = entry.homeZ;
+      entry.vx = 0;
+      entry.vz = 0;
+      entry.activityState =
+        entry.behaviorMode === 'guild_quest_board_duo'
+          ? 'discussing_bounty_board'
+          : entry.behaviorMode === 'guild_porch_station'
+            ? 'guild_reception'
+            : 'mentor_watch';
+      return;
+    }
+
+    if (entry.formationLeaderId) {
+      const leader = this.actorById.get(entry.formationLeaderId);
+      if (leader) {
+        const sinY = Math.sin(leader.yaw);
+        const cosY = Math.cos(leader.yaw);
+        entry.x = clampScalar(leader.x + cosY * entry.formationLateralM + sinY * entry.formationBackM, -clampLim, clampLim);
+        entry.z = clampScalar(leader.z - sinY * entry.formationLateralM + cosY * entry.formationBackM, -clampLim, clampLim);
+        entry.yaw = leader.yaw;
+        entry.activityState = leader.activityState;
+        return;
+      }
+    }
+
+    if (sched && (sched.isTakingShelter || sched.isIndoorsRest || sched.isStationaryWork)) {
+      const gx = (sched.isIndoorsRest && !entry.ref?.homeAnchor) ? entry.homeX : entry.scheduleAnchorX;
+      const gz = (sched.isIndoorsRest && !entry.ref?.homeAnchor) ? entry.homeZ : entry.scheduleAnchorZ;
+      const dx = gx - entry.x;
+      const dz = gz - entry.z;
+      const d = Math.hypot(dx, dz);
+      const step = Math.min(d, entry.speed * dt);
+      if (d > 1e-4) {
+        entry.x = clampScalar(entry.x + (dx / d) * step, -clampLim, clampLim);
+        entry.z = clampScalar(entry.z + (dz / d) * step, -clampLim, clampLim);
+        entry.yaw = Math.atan2(dx, dz);
+      }
+      if (d - step <= 0.25) {
+        entry.x = gx;
+        entry.z = gz;
+        entry.vx = 0;
+        entry.vz = 0;
+      }
+      entry.activityState = sched.routineStateId || sched.activityId;
+      return;
+    }
+
+    if (Array.isArray(entry.patrolWaypoints) && entry.patrolWaypoints.length >= 2) {
+      let remaining = entry.speed * dt;
+      let guard = 0;
+      while (remaining > 1e-4 && guard < 16) {
+        guard += 1;
+        const wp = entry.patrolWaypoints[entry.waypointIdx];
+        const tx = clampScalar(wp.x, -clampLim, clampLim);
+        const tz = clampScalar(wp.z, -clampLim, clampLim);
+        const dx = tx - entry.x;
+        const dz = tz - entry.z;
+        const segRem = Math.hypot(dx, dz);
+        if (segRem <= remaining + 1e-4) {
+          entry.x = tx;
+          entry.z = tz;
+          if (segRem > 1e-4) entry.yaw = Math.atan2(dx, dz);
+          remaining -= segRem;
+          let nextIdx = entry.waypointIdx + entry.waypointDir;
+          if (nextIdx >= entry.patrolWaypoints.length || nextIdx < 0) {
+            entry.waypointDir *= -1;
+            nextIdx = clampScalar(entry.waypointIdx + entry.waypointDir, 0, entry.patrolWaypoints.length - 1);
+          }
+          entry.waypointIdx = nextIdx;
+          const nextWp = entry.patrolWaypoints[entry.waypointIdx];
+          entry.roamTargetX = clampScalar(nextWp.x, -clampLim, clampLim);
+          entry.roamTargetZ = clampScalar(nextWp.z, -clampLim, clampLim);
+        } else {
+          entry.x = clampScalar(entry.x + (dx / segRem) * remaining, -clampLim, clampLim);
+          entry.z = clampScalar(entry.z + (dz / segRem) * remaining, -clampLim, clampLim);
+          entry.yaw = Math.atan2(dx, dz);
+          remaining = 0;
+        }
+      }
+      entry.activityState = sched?.activityId || 'strolling';
+      return;
+    }
+
+    const orbitR = Math.min(entry.roamRadius, 2.4);
+    const omega = Math.max(0.15, entry.speed / Math.max(1.2, orbitR * 2.5));
+    const theta = this._elapsed * omega + entry.phaseOffset * Math.PI * 2;
+    const tx = clampScalar(entry.scheduleAnchorX + Math.cos(theta) * orbitR, -clampLim, clampLim);
+    const tz = clampScalar(entry.scheduleAnchorZ + Math.sin(theta) * orbitR, -clampLim, clampLim);
+    const dx = tx - entry.x;
+    const dz = tz - entry.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 1e-4) {
+      const step = Math.min(dist, entry.speed * dt);
+      entry.x = clampScalar(entry.x + (dx / dist) * step, -clampLim, clampLim);
+      entry.z = clampScalar(entry.z + (dz / dist) * step, -clampLim, clampLim);
+      entry.yaw = Math.atan2(dx, dz);
+    }
+    entry.activityState = sched?.activityId || 'strolling';
+  }
+
+  _reenterActiveFieldAndSnapGround(entry) {
+    for (let iter = 0; iter < 4; iter++) {
+      const hit = queryAllObstacleHit(entry.x, entry.z, entry.radius, this.extraObstacles);
+      if (!hit) break;
+      entry.x += hit.nx * (hit.penetration + 0.035);
+      entry.z += hit.nz * (hit.penetration + 0.035);
+    }
+
+    if (entry.isSubterraneanActor) {
+      if (queryAllObstacleHit(entry.x, entry.z, entry.radius, this.extraObstacles)) {
+        entry.x = entry.prevSafeX;
+        entry.z = entry.prevSafeZ;
+      }
+      entry.prevSafeX = entry.x;
+      entry.prevSafeZ = entry.z;
+      entry._wasDormant = false;
+      entry._needsReentryGrounding = false;
+      entry._groundDirty = false;
+      entry.reentrySnapCount = (entry.reentrySnapCount || 0) + 1;
+      this._telemetry.stepCounts.reentryGroundSnaps += 1;
+      this._syncActorBackref(entry);
+      return;
+    }
+
+    const blockedByZoneOrObs =
+      isInsideSunbendHomesteadZone(entry.x, entry.z, entry.radius + 0.05) ||
+      Boolean(queryAllObstacleHit(entry.x, entry.z, entry.radius, this.extraObstacles)) ||
+      isMacroWallBlockedWithRadius(this.macroGraph, entry.x, entry.z, entry.radius);
+
+    const ts = this._sampleGroundCached(entry.x, entry.z, entry.activeFloor || 0);
+    if (blockedByZoneOrObs || ts.isWaterBlocked || ts.isLavaBlocked || ts.slopeDelta > 0.95) {
+      if (this._canOccupy(entry, entry.prevSafeX, entry.prevSafeZ)) {
+        entry.x = entry.prevSafeX;
+        entry.z = entry.prevSafeZ;
+        entry.y = this._sampleGroundCached(entry.x, entry.z, entry.activeFloor || 0).walkableY;
+      } else {
+        const safe = resolveSafeActorSpawnPosition(entry.x, entry.z, {
+          macroGraph: this.macroGraph,
+          getWalkableY: this.getWalkableY,
+          groundCache: this._groundCache,
+          activeFloor: entry.activeFloor || 0,
+          extraObstacles: this.extraObstacles,
+          corridorBox: entry.corridorBox,
+          radius: entry.radius,
+          seed: this.seed,
+        });
+        entry.x = safe.x;
+        entry.y = safe.y;
+        entry.z = safe.z;
+      }
+    } else {
+      entry.y = ts.walkableY;
+    }
+
+    entry.prevSafeX = entry.x;
+    entry.prevSafeZ = entry.z;
+    entry._wasDormant = false;
+    entry._needsReentryGrounding = false;
+    entry._groundDirty = false;
+    entry.reentrySnapCount = (entry.reentrySnapCount || 0) + 1;
+    this._telemetry.stepCounts.reentryGroundSnaps += 1;
+    this._syncActorBackref(entry);
+  }
+
+  _syncRoutineMetadataToEntry(entry, rSnap, rtState, allowTargetProbe = true) {
+    if (!rSnap || !entry.ref) return;
+    entry.ref.liveRoutineSnapshot = rSnap;
+    entry.ref.currentRoutineStateId = rSnap.routineStateId;
+    entry.ref.ambientBubbleZh = rSnap.ambientBubbleZh || null;
+    if (entry.scheduleState && !entry.skirmishLockState) {
+      entry.scheduleState = {
+        ...entry.scheduleState,
+        routineStateId: rSnap.routineStateId,
+        routinePoseId: rSnap.poseAnimationId,
+        isTakingShelter: Boolean(rSnap.isShelteringFromWeather),
+        isIndoorsRest: Boolean(rSnap.isAsleepInBed || entry.scheduleState.isIndoorsRest),
+        lanternLit: Boolean(rSnap.oilLanternLit || entry.scheduleState.lanternLit),
+      };
+      entry.activityState = rSnap.routineStateId || entry.scheduleState.activityId;
+    }
+    const tPos = rtState?.targetPos || rSnap.targetPos;
+    if (tPos && Number.isFinite(tPos.x) && Number.isFinite(tPos.z)) {
+      if (!allowTargetProbe) {
+        entry.scheduleAnchorX = tPos.x;
+        entry.scheduleAnchorZ = tPos.z;
+        entry.roamTargetX = tPos.x;
+        entry.roamTargetZ = tPos.z;
+      } else {
+        const movedTarget =
+          entry._lastRoutineTargetX === null ||
+          Math.hypot(tPos.x - entry._lastRoutineTargetX, tPos.z - entry._lastRoutineTargetZ) > 0.12;
+        if (movedTarget) {
+          entry._lastRoutineTargetX = tPos.x;
+          entry._lastRoutineTargetZ = tPos.z;
+          if (this._canOccupy(entry, tPos.x, tPos.z)) {
+            entry.roamTargetX = tPos.x;
+            entry.roamTargetZ = tPos.z;
+            entry.scheduleAnchorX = tPos.x;
+            entry.scheduleAnchorZ = tPos.z;
+            entry.stateTimer = Math.max(entry.stateTimer, 1.5);
+          }
+        }
+      }
+    }
+    const chatSec = rtState?.chatRemainingSec ?? (rSnap.chatPartnerNpcId ? 1.0 : 0);
+    if (rSnap.chatPartnerNpcId && chatSec > 0) {
+      entry.conversePartnerId = rSnap.chatPartnerNpcId;
+      entry.pauseTimer = Math.max(entry.pauseTimer, Math.min(1.2, chatSec));
+    }
+  }
+
+  _stepActorThink(entry, thinkDt, rSnap, rtState) {
+    this._syncRoutineMetadataToEntry(entry, rSnap, rtState, true);
+    entry._activeScheduleGoal = null;
+
+    if (entry.skirmishLockState) return;
+
+    const sched = entry.scheduleState;
+    if (
+      sched &&
+      !entry.formationLeaderId &&
+      entry.behaviorMode !== 'guild_porch_station' &&
+      entry.behaviorMode !== 'guild_forecourt_mentor' &&
+      entry.behaviorMode !== 'guild_quest_board_duo'
+    ) {
+      const rSnapLive = entry.ref?.liveRoutineSnapshot || null;
+      if (rSnapLive && rSnapLive.routineStateId === 'holding_head_shelter_jog') {
+        entry.speed = Math.max(entry.speed, 3.2);
+      } else if (
+        rSnapLive &&
+        (rSnapLive.routineStateId === 'returning_home_for_curfew' ||
+          String(rSnapLive.routineStateId || '').includes('commut'))
+      ) {
+        entry.speed = Math.max(entry.speed, 2.1);
+      }
+      const rStateStr = String(rSnapLive?.routineStateId || '');
+      if (
+        sched.isTakingShelter ||
+        sched.isIndoorsRest ||
+        sched.isStationaryWork ||
+        (rSnapLive &&
+          (rStateStr === 'holding_head_shelter_jog' ||
+            rStateStr === 'returning_home_for_curfew' ||
+            rStateStr.includes('commut') ||
+            rStateStr.includes('tavern') ||
+            rStateStr.includes('campfire') ||
+            rStateStr.includes('working_at_station') ||
+            rStateStr.includes('closing_stall')))
+      ) {
+        const goalX = (sched.isIndoorsRest && !entry.ref?.homeAnchor) ? entry.homeX : entry.scheduleAnchorX;
+        const goalZ = (sched.isIndoorsRest && !entry.ref?.homeAnchor) ? entry.homeZ : entry.scheduleAnchorZ;
+        entry._activeScheduleGoal = { x: goalX, z: goalZ };
+        entry.roamTargetX = goalX;
+        entry.roamTargetZ = goalZ;
+        entry.stateTimer = Math.max(entry.stateTimer, 1.5);
+        return;
+      }
+      if ((sched.activityId === 'dusk_tavern_bonfire_gathering' || sched.periodId === 'dusk') && entry.stateTimer <= 0.6) {
+        entry.roamTargetX = entry.scheduleAnchorX;
+        entry.roamTargetZ = entry.scheduleAnchorZ;
+        entry.stateTimer = Math.max(entry.stateTimer, 1.5);
+      }
+    }
+
+    if (
+      entry.behaviorMode === 'guild_porch_station' ||
+      entry.behaviorMode === 'guild_forecourt_mentor' ||
+      entry.behaviorMode === 'guild_quest_board_duo' ||
+      entry.formationLeaderId
+    ) {
+      return;
+    }
+
+    if (entry.pauseTimer > 0) {
+      entry.pauseTimer = Math.max(0, entry.pauseTimer - thinkDt);
+      return;
+    }
+
+    entry.stateTimer -= thinkDt;
+    const distT = Math.hypot(entry.roamTargetX - entry.x, entry.roamTargetZ - entry.z);
+    if (entry.stateTimer <= 0 || distT < 0.36) {
+      this._pickNextTarget(entry);
+    }
+  }
+
+  _stepActorMove(entry, dt, tier = NPC_SIMULATION_LOD_TIERS.near) {
     const clampLim = entry.isSubterraneanActor ? 4096 : (EXPANDED_CONTINENT_ACTOR_BOUND_M - 4);
 
-    // -1. Dynamic Road Faction Patrol Standoff / Active Skirmish / Routed Retreat Override
     if (entry.skirmishLockState && entry.skirmishGoalX !== null && entry.skirmishGoalZ !== null) {
       const dxS = entry.skirmishGoalX - entry.x;
       const dzS = entry.skirmishGoalZ - entry.z;
@@ -2716,89 +3865,30 @@ export class NpcAndCaravanPatrolSolver3D {
       } else {
         entry.activityState = 'faction_skirmish_combat';
       }
-
-      if (entry.ref?.mesh) {
-        const combatPoseId =
-          entry.skirmishLockState === 'tactical_standoff'
-            ? 'combat_standoff_brace'
-            : entry.skirmishLockState === 'active_skirmish_ranged'
-              ? 'skirmish_ranged_volley'
-              : 'skirmish_melee_strike';
-        applyNpcSchedulePoseAndLighting3D(
-          entry.ref.mesh,
-          {
-            ...(entry.scheduleState || {}),
-            activityId: entry.activityState,
-            poseId: combatPoseId,
-            poseAngles: NPC_SCHEDULE_POSE_PRESETS[combatPoseId],
-          },
-          this._elapsed,
-          entry
-        );
-      }
       return;
     }
 
-    // -0.5. 24-Hour Living Daily Schedule Shelter / Deep-Night Sleep / Stationary Artisanship Steering
-    const sched = entry.scheduleState;
-    if (
-      sched &&
-      !entry.formationLeaderId &&
-      entry.behaviorMode !== 'guild_porch_station' &&
-      entry.behaviorMode !== 'guild_forecourt_mentor' &&
-      entry.behaviorMode !== 'guild_quest_board_duo'
-    ) {
-      const rSnapLive = entry.ref?.liveRoutineSnapshot || null;
-      if (rSnapLive && rSnapLive.routineStateId === 'holding_head_shelter_jog') {
-        entry.speed = Math.max(entry.speed, 3.2);
-      } else if (rSnapLive && (rSnapLive.routineStateId === 'returning_home_for_curfew' || String(rSnapLive.routineStateId || '').includes('commut'))) {
-        entry.speed = Math.max(entry.speed, 2.1);
-      }
-      const rStateStr = String(rSnapLive?.routineStateId || '');
-      if (
-        sched.isTakingShelter ||
-        sched.isIndoorsRest ||
-        sched.isStationaryWork ||
-        (rSnapLive && (
-          rStateStr === 'holding_head_shelter_jog' ||
-          rStateStr === 'returning_home_for_curfew' ||
-          rStateStr.includes('commut') ||
-          rStateStr.includes('tavern') ||
-          rStateStr.includes('campfire') ||
-          rStateStr.includes('working_at_station') ||
-          rStateStr.includes('closing_stall')
-        ))
-      ) {
-        const goalX = (sched.isIndoorsRest && !entry.ref?.homeAnchor) ? entry.homeX : entry.scheduleAnchorX;
-        const goalZ = (sched.isIndoorsRest && !entry.ref?.homeAnchor) ? entry.homeZ : entry.scheduleAnchorZ;
-        const dGoal = Math.hypot(goalX - entry.x, goalZ - entry.z);
-        if (dGoal <= 0.42) {
-          if (dGoal > 0.01 && this._canOccupy(entry, goalX, goalZ)) {
-            entry.x = goalX;
-            entry.z = goalZ;
-          }
-          entry.vx = 0;
-          entry.vz = 0;
-          entry.activityState = sched.routineStateId || sched.activityId;
-          if (entry.stationYaw !== null) {
-            entry.yaw += wrapAngleRad(entry.stationYaw - entry.yaw) * Math.min(1, dt * 4.5);
-          }
-          if (entry.ref?.mesh) {
-            applyNpcSchedulePoseAndLighting3D(entry.ref.mesh, sched, this._elapsed, entry);
-          }
-          return;
+    if (entry._activeScheduleGoal && entry.scheduleState) {
+      const goalX = entry._activeScheduleGoal.x;
+      const goalZ = entry._activeScheduleGoal.z;
+      const dGoal = Math.hypot(goalX - entry.x, goalZ - entry.z);
+      if (dGoal <= 0.42) {
+        if (dGoal > 0.01 && this._canOccupy(entry, goalX, goalZ)) {
+          entry.x = goalX;
+          entry.z = goalZ;
         }
-        entry.roamTargetX = goalX;
-        entry.roamTargetZ = goalZ;
-        entry.stateTimer = Math.max(entry.stateTimer, 1.5);
-      } else if ((sched.activityId === 'dusk_tavern_bonfire_gathering' || sched.periodId === 'dusk') && entry.stateTimer <= 0.6) {
-        entry.roamTargetX = entry.scheduleAnchorX;
-        entry.roamTargetZ = entry.scheduleAnchorZ;
-        entry.stateTimer = Math.max(entry.stateTimer, 1.5);
+        entry.vx = 0;
+        entry.vz = 0;
+        entry.activityState = entry.scheduleState.routineStateId || entry.scheduleState.activityId;
+        if (entry.stationYaw !== null) {
+          entry.yaw += wrapAngleRad(entry.stationYaw - entry.yaw) * Math.min(1, dt * 4.5);
+        }
+        return;
       }
+      entry.roamTargetX = goalX;
+      entry.roamTargetZ = goalZ;
     }
 
-    // 0. Stationed 3D Adventurers' Guild Hall Receptionist, Forecourt Mentor & Quest-Board Adventurer Duo
     if (
       entry.behaviorMode === 'guild_porch_station' ||
       entry.behaviorMode === 'guild_forecourt_mentor' ||
@@ -2838,7 +3928,6 @@ export class NpcAndCaravanPatrolSolver3D {
       return;
     }
 
-    // 1. Disciplined formation wingman tracking (e.g. Dual Silver Royal Guard Patrols & Camel Convoys)
     if (entry.formationLeaderId) {
       const leader = this.actorById.get(entry.formationLeaderId);
       if (leader) {
@@ -2867,9 +3956,7 @@ export class NpcAndCaravanPatrolSolver3D {
       }
     }
 
-    // 2. Conversational / Fountain sightseeing pause state
     if (entry.pauseTimer > 0) {
-      entry.pauseTimer -= dt;
       entry.vx = 0;
       entry.vz = 0;
       entry.activityState = entry.conversePartnerId ? 'conversing' : 'admiring_plaza';
@@ -2886,13 +3973,12 @@ export class NpcAndCaravanPatrolSolver3D {
       return;
     }
 
-    entry.activityState = 'strolling';
-    entry.stateTimer -= dt;
+    entry.activityState = entry.scheduleState?.routineStateId || entry.scheduleState?.activityId || 'strolling';
     const dxT = entry.roamTargetX - entry.x;
     const dzT = entry.roamTargetZ - entry.z;
     const distT = Math.hypot(dxT, dzT);
 
-    if (!entry.formationLeaderId && (entry.stateTimer <= 0 || distT < 0.36)) {
+    if (!entry.formationLeaderId && distT < 0.36) {
       this._pickNextTarget(entry);
       return;
     }
@@ -2901,10 +3987,23 @@ export class NpcAndCaravanPatrolSolver3D {
     const dirX = dxT / distT;
     const dirZ = dzT / distT;
     const stepDist = Math.min(distT, entry.speed * dt);
-    const probeDist = Math.max(stepDist, entry.radius * 0.5 + 0.18);
-
     const candX = clampScalar(entry.x + dirX * stepDist, -clampLim, clampLim);
     const candZ = clampScalar(entry.z + dirZ * stepDist, -clampLim, clampLim);
+
+    if (tier.id === 'far') {
+      if (this._canOccupy(entry, candX, candZ)) {
+        entry.x = candX;
+        entry.z = candZ;
+        entry.vx = dirX * entry.speed;
+        entry.vz = dirZ * entry.speed;
+        entry.yaw = Math.atan2(dirX, dirZ);
+      } else if (!entry.formationLeaderId) {
+        this._pickNextTarget(entry);
+      }
+      return;
+    }
+
+    const probeDist = Math.max(stepDist, entry.radius * 0.5 + 0.18);
     const probeX = clampScalar(entry.x + dirX * probeDist, -clampLim, clampLim);
     const probeZ = clampScalar(entry.z + dirZ * probeDist, -clampLim, clampLim);
 
@@ -2917,8 +4016,16 @@ export class NpcAndCaravanPatrolSolver3D {
       return;
     }
 
-    // Smooth tangent sliding deflection around architectural walls, market stalls, rivers & Homestead fences
-    const norm = estimateActorBlockingNormal(probeX, probeZ, entry.radius, this.macroGraph, this.getWalkableY, this.extraObstacles);
+    const norm = estimateActorBlockingNormal(
+      probeX,
+      probeZ,
+      entry.radius,
+      this.macroGraph,
+      this.getWalkableY,
+      this.extraObstacles,
+      this._groundCache,
+      entry.activeFloor || 0
+    );
     const t1x = -norm.nz;
     const t1z = norm.nx;
     const t2x = norm.nz;
@@ -2961,15 +4068,76 @@ export class NpcAndCaravanPatrolSolver3D {
     }
   }
 
-  _resolveSpatialGridCapsuleSeparation() {
+  _advanceActorWithWallSliding(entry, dt) {
+    const rSnap = this._cachedRoutineById.get(entry.id) || null;
+    const rtState = this.lifeRoutineDirector?._runtimeStates?.get?.(entry.id) || null;
+    this._stepActorThink(entry, dt, rSnap, rtState);
+    this._stepActorMove(entry, dt, NPC_SIMULATION_LOD_TIERS.combat_active);
+    this._stepActorAnimation(entry, dt, NPC_SIMULATION_LOD_TIERS.combat_active, rSnap);
+  }
+
+  _stepActorAnimation(entry, animDt, tier, rSnap) {
+    if (tier.id === 'dormant') return;
+    entry.skeletalUpdateCount = (entry.skeletalUpdateCount || 0) + 1;
+    const simplified = Boolean(tier.simplifiedRigidPose);
+    if (simplified) {
+      this._telemetry.stepCounts.simplifiedRigidPoseUpdates += 1;
+    } else {
+      this._telemetry.stepCounts.fullSkeletalAnimUpdates += 1;
+    }
+
+    const mesh = entry.ref?.mesh;
+    if (!mesh) return;
+
+    if (entry.skirmishLockState) {
+      const combatPoseId =
+        entry.skirmishLockState === 'tactical_standoff'
+          ? 'combat_standoff_brace'
+          : entry.skirmishLockState === 'active_skirmish_ranged'
+            ? 'skirmish_ranged_volley'
+            : 'skirmish_melee_strike';
+      applyNpcSchedulePoseAndLighting3D(
+        mesh,
+        {
+          ...(entry.scheduleState || {}),
+          activityId: entry.activityState,
+          poseId: combatPoseId,
+          poseAngles: NPC_SCHEDULE_POSE_PRESETS[combatPoseId],
+        },
+        this._elapsed,
+        entry,
+        { simplifiedRigidPose: simplified, animDt }
+      );
+      return;
+    }
+
+    if (entry.scheduleState) {
+      applyNpcSchedulePoseAndLighting3D(
+        mesh,
+        entry.scheduleState,
+        this._elapsed,
+        entry,
+        { simplifiedRigidPose: simplified, animDt }
+      );
+      if (!simplified && rSnap) {
+        applyNpcLifeRoutineToActor3D(mesh, rSnap, this._elapsed);
+      }
+    }
+  }
+
+  _resolveSpatialGridCapsuleSeparation(subsetActors = null, displacedSet = null) {
+    const pool = Array.isArray(subsetActors) ? subsetActors : this.actors;
+    if (pool.length <= 1) return;
     const invCell = 1.0 / this.cellSize;
-    for (let pass = 0; pass < 3; pass++) {
+    const passes = Array.isArray(subsetActors) ? 2 : 3;
+
+    for (let pass = 0; pass < passes; pass++) {
       this._grid.clear();
-      for (let i = 0; i < this.actors.length; i++) {
-        const a = this.actors[i];
+      for (let i = 0; i < pool.length; i++) {
+        const a = pool[i];
         const cx = Math.floor(a.x * invCell);
         const cz = Math.floor(a.z * invCell);
-        const key = `${cx}:${cz}`;
+        const key = `${a.activeFloor || 0}:${cx}:${cz}`;
         let bucket = this._grid.get(key);
         if (!bucket) {
           bucket = [];
@@ -2978,20 +4146,21 @@ export class NpcAndCaravanPatrolSolver3D {
         bucket.push(i);
       }
 
-      for (let i = 0; i < this.actors.length; i++) {
-        const a = this.actors[i];
+      for (let i = 0; i < pool.length; i++) {
+        const a = pool[i];
         const cx = Math.floor(a.x * invCell);
         const cz = Math.floor(a.z * invCell);
+        const floorPrefix = a.activeFloor || 0;
 
         for (let dzCell = -1; dzCell <= 1; dzCell++) {
           for (let dxCell = -1; dxCell <= 1; dxCell++) {
-            const bucket = this._grid.get(`${cx + dxCell}:${cz + dzCell}`);
+            const bucket = this._grid.get(`${floorPrefix}:${cx + dxCell}:${cz + dzCell}`);
             if (!bucket) continue;
 
             for (let k = 0; k < bucket.length; k++) {
               const j = bucket[k];
               if (j <= i) continue;
-              const b = this.actors[j];
+              const b = pool[j];
               const minSep = a.radius + b.radius;
               const dx = b.x - a.x;
               const dz = b.z - a.z;
@@ -3005,7 +4174,7 @@ export class NpcAndCaravanPatrolSolver3D {
                 nx = dx / dist;
                 nz = dz / dist;
               } else {
-                const ang = ((i * 2.399963) + (j * 1.13)) % (Math.PI * 2);
+                const ang = ((hashStringFNV1a(a.id) % 6283) * 0.001 + (hashStringFNV1a(b.id) % 3141) * 0.001) % (Math.PI * 2);
                 nx = Math.cos(ang);
                 nz = Math.sin(ang);
               }
@@ -3026,12 +4195,17 @@ export class NpcAndCaravanPatrolSolver3D {
                 a.z = nextAz;
                 b.x = nextBx;
                 b.z = nextBz;
+                if (displacedSet) {
+                  displacedSet.add(a);
+                  displacedSet.add(b);
+                }
               } else if (!aFree && bFree) {
                 const fullBx = b.x + nx * overlap;
                 const fullBz = b.z + nz * overlap;
                 if (this._canOccupy(b, fullBx, fullBz)) {
                   b.x = fullBx;
                   b.z = fullBz;
+                  if (displacedSet) displacedSet.add(b);
                 }
               } else if (aFree && !bFree) {
                 const fullAx = a.x - nx * overlap;
@@ -3039,9 +4213,9 @@ export class NpcAndCaravanPatrolSolver3D {
                 if (this._canOccupy(a, fullAx, fullAz)) {
                   a.x = fullAx;
                   a.z = fullAz;
+                  if (displacedSet) displacedSet.add(a);
                 }
               } else {
-                // Both constrained laterally by curbs: test full +/- tangent directions to slide cleanly apart along the street
                 const tx = -nz;
                 const tz = nx;
                 const escapeStep = Math.max(overlap, 0.22);
@@ -3061,6 +4235,7 @@ export class NpcAndCaravanPatrolSolver3D {
                   if (this._canOccupy(b, candBx, candBz)) {
                     b.x = candBx;
                     b.z = candBz;
+                    if (displacedSet) displacedSet.add(b);
                     break;
                   }
                   const candAx = a.x - ux * escapeStep;
@@ -3068,6 +4243,7 @@ export class NpcAndCaravanPatrolSolver3D {
                   if (this._canOccupy(a, candAx, candAz)) {
                     a.x = candAx;
                     a.z = candAz;
+                    if (displacedSet) displacedSet.add(a);
                     break;
                   }
                 }
@@ -3079,9 +4255,10 @@ export class NpcAndCaravanPatrolSolver3D {
     }
   }
 
-  _clampGroundAndEjectObstacles(dt) {
-    for (let i = 0; i < this.actors.length; i++) {
-      const a = this.actors[i];
+  _clampGroundAndEjectObstacles(dt, subsetActors = null) {
+    const pool = Array.isArray(subsetActors) ? subsetActors : this.actors;
+    for (let i = 0; i < pool.length; i++) {
+      const a = pool[i];
       for (let iter = 0; iter < 4; iter++) {
         const hit = queryAllObstacleHit(a.x, a.z, a.radius, this.extraObstacles);
         if (!hit) break;
@@ -3100,6 +4277,8 @@ export class NpcAndCaravanPatrolSolver3D {
           const safe = resolveSafeActorSpawnPosition(a.homeX, a.homeZ, {
             macroGraph: this.macroGraph,
             getWalkableY: this.getWalkableY,
+            groundCache: this._groundCache,
+            activeFloor: a.activeFloor || 0,
             extraObstacles: this.extraObstacles,
             corridorBox: a.corridorBox,
             radius: a.radius,
@@ -3114,19 +4293,23 @@ export class NpcAndCaravanPatrolSolver3D {
       if (a.isSubterraneanActor) {
         a.prevSafeX = a.x;
         a.prevSafeZ = a.z;
+        a._groundDirty = false;
         this._syncActorBackref(a);
         continue;
       }
-      const ts = sampleGroundAndSlopeAt(this.macroGraph, a.x, a.z, this.getWalkableY);
+
+      const ts = this._sampleGroundCached(a.x, a.z, a.activeFloor || 0);
       if (ts.isWaterBlocked || isMacroWallBlockedWithRadius(this.macroGraph, a.x, a.z, a.radius)) {
         if (this._canOccupy(a, a.prevSafeX, a.prevSafeZ)) {
           a.x = a.prevSafeX;
           a.z = a.prevSafeZ;
-          a.y = sampleGroundAndSlopeAt(this.macroGraph, a.x, a.z, this.getWalkableY).walkableY;
+          a.y = this._sampleGroundCached(a.x, a.z, a.activeFloor || 0).walkableY;
         } else {
           const safe = resolveSafeActorSpawnPosition(a.x, a.z, {
             macroGraph: this.macroGraph,
             getWalkableY: this.getWalkableY,
+            groundCache: this._groundCache,
+            activeFloor: a.activeFloor || 0,
             extraObstacles: this.extraObstacles,
             corridorBox: a.corridorBox,
             radius: a.radius,
@@ -3142,13 +4325,14 @@ export class NpcAndCaravanPatrolSolver3D {
 
       a.prevSafeX = a.x;
       a.prevSafeZ = a.z;
+      a._groundDirty = false;
 
-      if (a.isCaravanWagon || a.isPackCamel) {
+      if ((a.isCaravanWagon || a.isPackCamel) && a.lodTier !== 'far') {
         const fwdStep = a.isCaravanWagon ? 0.75 : 0.55;
         const sinY = Math.sin(a.yaw);
         const cosY = Math.cos(a.yaw);
-        const fY = sampleGroundAndSlopeAt(this.macroGraph, a.x + sinY * fwdStep, a.z + cosY * fwdStep, this.getWalkableY).walkableY;
-        const bY = sampleGroundAndSlopeAt(this.macroGraph, a.x - sinY * fwdStep, a.z - cosY * fwdStep, this.getWalkableY).walkableY;
+        const fY = this._sampleGroundCached(a.x + sinY * fwdStep, a.z + cosY * fwdStep, a.activeFloor || 0).walkableY;
+        const bY = this._sampleGroundCached(a.x - sinY * fwdStep, a.z - cosY * fwdStep, a.activeFloor || 0).walkableY;
         const targetPitch = clampScalar(-Math.atan2(fY - bY, fwdStep * 2), -0.32, 0.32);
         a.pitch += (targetPitch - a.pitch) * Math.min(1, dt * 8.0);
       }
@@ -3156,19 +4340,64 @@ export class NpcAndCaravanPatrolSolver3D {
     }
   }
 
-  update(dtSeconds = 0.016, envContext = null) {
-    const dt = clampScalar(Number(dtSeconds) || 0.016, 0.001, 0.1);
-    this._elapsed += dt;
+  _advanceNextTimestamp(currentNextAt, now, intervalSec, phaseOffset) {
+    if (!Number.isFinite(intervalSec) || intervalSec <= 0) return Infinity;
+    if (!Number.isFinite(currentNextAt)) {
+      return now + phaseOffset * intervalSec;
+    }
+    if (now - currentNextAt < intervalSec) {
+      return currentNextAt + intervalSec;
+    }
+    return now + intervalSec * (0.25 + 0.5 * phaseOffset);
+  }
 
-    if (envContext && typeof envContext === 'object') {
+  update(dtSeconds = 0.016, envContext = null) {
+    _LAST_ACTIVE_PATROL_SOLVER = this;
+    const hasContext = envContext !== null && typeof envContext === 'object';
+    const frameId = hasContext ? (envContext.frameId ?? envContext.tickId ?? null) : null;
+    const strictDup = Boolean(
+      hasContext ? (envContext.strictDuplicateTick ?? this.strictDuplicateTick) : this.strictDuplicateTick
+    );
+
+    if (frameId !== null && frameId !== undefined) {
+      if (this.lastFrameId === frameId) {
+        this._telemetry.duplicateTicksSkipped += 1;
+        if (strictDup) {
+          throw new Error(`DUPLICATE_NPC_SOLVER_TICK: frameId=${String(frameId)}`);
+        }
+        return this.actors;
+      }
+      this.lastFrameId = frameId;
+    }
+
+    const rawDt = Number(dtSeconds);
+    const dt = Number.isFinite(rawDt) ? Math.min(Math.max(0, rawDt), 0.25) : 0.016;
+    this._elapsed += dt;
+    this._telemetry.framesUpdated += 1;
+
+    let clockOrWeatherChanged = false;
+    let activeCombatSet = null;
+    if (hasContext) {
+      const fx = envContext.focusX ?? envContext.focusPos?.x ?? envContext.playerPos?.x ?? envContext.cameraPos?.x;
+      const fz = envContext.focusZ ?? envContext.focusPos?.z ?? envContext.playerPos?.z ?? envContext.cameraPos?.z;
+      if (Number.isFinite(Number(fx)) && Number.isFinite(Number(fz))) {
+        this.focusX = Number(fx);
+        this.focusZ = Number(fz);
+      }
+      if (Number.isFinite(Number(envContext.activeFloor))) {
+        this.activeFloor = Number(envContext.activeFloor);
+      }
+      if (Array.isArray(envContext.combatEntityIds) && envContext.combatEntityIds.length > 0) {
+        activeCombatSet = new Set(envContext.combatEntityIds.map(String));
+      }
+
       const incomingHour = envContext.hourOfDay ?? envContext.timeOfDay ?? envContext.worldHour;
       const incomingWeather = envContext.weatherState ?? envContext.weather ?? envContext.weatherId;
-      let changed = false;
       if (incomingHour !== undefined && incomingHour !== null) {
         const normH = normalizeNpcScheduleHour(incomingHour);
         if (Math.abs(normH - this.hourOfDay) > 0.01 || typeof incomingHour === 'string') {
           this.hourOfDay = normH;
-          changed = true;
+          clockOrWeatherChanged = true;
         }
       }
       if (incomingWeather !== undefined && incomingWeather !== null) {
@@ -3176,10 +4405,10 @@ export class NpcAndCaravanPatrolSolver3D {
         if (normW.weatherId !== this.weatherState) {
           this.weatherInfo = normW;
           this.weatherState = normW.weatherId;
-          changed = true;
+          clockOrWeatherChanged = true;
         }
       }
-      if (changed) {
+      if (clockOrWeatherChanged) {
         this._refreshAllActorSchedules(false);
       }
     }
@@ -3190,113 +4419,295 @@ export class NpcAndCaravanPatrolSolver3D {
       this._refreshAllActorSchedules(false);
     }
 
-    // Sync real-time 3D coordinates into V19 NpcDailyLifeRoutineDirector before advancing schedules & <3.2m neighbor chats
-    if (this.lifeRoutineDirector && this.lifeRoutineDirector._runtimeStates) {
-      for (let sIdx = 0; sIdx < this.actors.length; sIdx++) {
-        const aSync = this.actors[sIdx];
-        const rtState = this.lifeRoutineDirector._runtimeStates.get(aSync.id);
-        if (rtState && rtState.position) {
-          rtState.position.x = aSync.x;
-          rtState.position.y = aSync.y;
-          rtState.position.z = aSync.z;
+    this._lifeRoutineAccumDt += dt;
+    const shouldTickLifeRoutines =
+      this.disableDistanceLod ||
+      !this._lifeRoutineInitialized ||
+      clockOrWeatherChanged ||
+      this._lifeRoutineAccumDt >= 0.25;
+
+    if (this.lifeRoutineDirector && shouldTickLifeRoutines) {
+      const runFullContinentRoutines =
+        this.disableDistanceLod || !this._lifeRoutineInitialized || clockOrWeatherChanged;
+      const routineDt = this._lifeRoutineInitialized ? Math.min(this._lifeRoutineAccumDt, 1.0) : dt;
+      this._lifeRoutineAccumDt = 0;
+      this._lifeRoutineInitialized = true;
+
+      const fullPersonas = this.lifeRoutineDirector._personas;
+      let scopedPersonas = null;
+      const maxActiveSq =
+        (NPC_SIMULATION_LOD_TIERS.far.maxDistM + 5.0) * (NPC_SIMULATION_LOD_TIERS.far.maxDistM + 5.0);
+
+      if (this.lifeRoutineDirector._runtimeStates) {
+        if (!runFullContinentRoutines && fullPersonas instanceof Map) {
+          scopedPersonas = new Map();
+        }
+        for (let sIdx = 0; sIdx < this.actors.length; sIdx++) {
+          const aSync = this.actors[sIdx];
+          const dxF = aSync.x - this.focusX;
+          const dzF = aSync.z - this.focusZ;
+          const isNearActive = runFullContinentRoutines || (dxF * dxF + dzF * dzF <= maxActiveSq);
+          if (!isNearActive) continue;
+          const rtState = this.lifeRoutineDirector._runtimeStates.get(aSync.id);
+          if (rtState && rtState.position) {
+            rtState.position.x = aSync.x;
+            rtState.position.y = aSync.y;
+            rtState.position.z = aSync.z;
+          }
+          if (scopedPersonas) {
+            const pObj = fullPersonas.get(aSync.id);
+            if (pObj) scopedPersonas.set(aSync.id, pObj);
+          }
+        }
+      }
+
+      let routineFrame = null;
+      try {
+        if (scopedPersonas) {
+          this.lifeRoutineDirector._personas = scopedPersonas;
+        }
+        routineFrame = this.lifeRoutineDirector.tickNpcLifeRoutines(
+          routineDt,
+          this.hourOfDay,
+          this.weatherInfo?.isSnow
+            ? 'winter_snowfall_flurry'
+            : this.weatherInfo?.isRain
+              ? 'monsoon_downpour_storm'
+              : 'clear_radiant_breeze',
+          hasContext ? (envContext.playerPos || null) : null
+        );
+      } finally {
+        if (scopedPersonas) {
+          this.lifeRoutineDirector._personas = fullPersonas;
+        }
+      }
+
+      const routineList = Array.isArray(routineFrame)
+        ? routineFrame
+        : Array.isArray(routineFrame?.npcStates)
+          ? routineFrame.npcStates
+          : null;
+      if (runFullContinentRoutines) {
+        this._cachedRoutineById.clear();
+      }
+      if (routineList) {
+        for (let r = 0; r < routineList.length; r++) {
+          this._cachedRoutineById.set(routineList[r].npcId, routineList[r]);
         }
       }
     }
-    const routineFrame = this.lifeRoutineDirector
-      ? this.lifeRoutineDirector.tickNpcLifeRoutines(
-          dt,
-          this.hourOfDay,
-          this.weatherInfo?.isSnow ? 'winter_snowfall_flurry' : this.weatherInfo?.isRain ? 'monsoon_downpour_storm' : 'clear_radiant_breeze',
-          envContext?.playerPos || null
-        )
-      : null;
-    const routineList = Array.isArray(routineFrame)
-      ? routineFrame
-      : Array.isArray(routineFrame?.npcStates)
-        ? routineFrame.npcStates
-        : null;
-    const routineById = new Map();
-    if (routineList) {
-      for (let r = 0; r < routineList.length; r++) {
-        routineById.set(routineList[r].npcId, routineList[r]);
-      }
+
+    this._skirmishAccumDt += dt;
+    if (this.disableDistanceLod || !this._skirmishesInitialized || this._skirmishAccumDt >= 0.10) {
+      const skDt = this._skirmishesInitialized ? Math.min(this._skirmishAccumDt, 0.25) : dt;
+      this._skirmishAccumDt = 0;
+      this._skirmishesInitialized = true;
+      this._updateDynamicPatrolSkirmishes(skDt);
     }
 
-    // Evaluate dynamic Royal / Neutral vs Hostile frontier road patrol standoffs & skirmishes
-    this._updateDynamicPatrolSkirmishes(dt);
+    const evalContext = hasContext
+      ? { ...envContext, _activeCombatSet: activeCombatSet }
+      : { _activeCombatSet: null };
+
+    const tierCounts = {
+      combat_active: 0,
+      near: 0,
+      transition: 0,
+      far: 0,
+      dormant: 0,
+    };
+
+    if (this.disableDistanceLod) {
+      for (let i = 0; i < this.actors.length; i++) {
+        const entry = this.actors[i];
+        entry.lodTier = 'combat_active';
+        tierCounts.combat_active += 1;
+        this._advanceActorWithWallSliding(entry, dt);
+        entry.thinkCount += 1;
+        entry.moveCount += 1;
+        entry.animCount += 1;
+        this._telemetry.stepCounts.think += 1;
+        this._telemetry.stepCounts.move += 1;
+        this._telemetry.stepCounts.anim += 1;
+        this._telemetry.thinkByTier.combat_active += 1;
+        this._telemetry.moveByTier.combat_active += 1;
+        this._telemetry.animByTier.combat_active += 1;
+      }
+      this._resolveSpatialGridCapsuleSeparation();
+      this._clampGroundAndEjectObstacles(dt);
+      this._resolveSpatialGridCapsuleSeparation();
+      for (let i = 0; i < this.actors.length; i++) {
+        this._syncActorBackref(this.actors[i]);
+      }
+      this._telemetry.tierCounts = tierCounts;
+      return this.actors;
+    }
+
+    const now = this._elapsed;
+    const separationCandidates = [];
+    const groundClampSet = new Set();
+    let anySeparationTriggered = false;
+    let frameThinkWakeups = 0;
+    let frameMoveWakeups = 0;
+    let frameAnimWakeups = 0;
 
     for (let i = 0; i < this.actors.length; i++) {
       const entry = this.actors[i];
-      const rSnap = routineById.get(entry.id) || null;
+      if (frameId !== null && frameId !== undefined) {
+        if (entry.lastUpdatedFrameId === frameId) continue;
+        entry.lastUpdatedFrameId = frameId;
+      }
+
+      const prevTierId = entry.lodTier;
+      const tier = this.classifyActorLodTier(entry, this.focusX, this.focusZ, evalContext);
+      entry.lodTier = tier.id;
+      tierCounts[tier.id] = (tierCounts[tier.id] || 0) + 1;
+
+      const rSnap = this._cachedRoutineById.get(entry.id) || null;
       const rtState = this.lifeRoutineDirector?._runtimeStates?.get?.(entry.id) || null;
-      if (rSnap && entry.ref) {
-        entry.ref.liveRoutineSnapshot = rSnap;
-        entry.ref.currentRoutineStateId = rSnap.routineStateId;
-        entry.ref.ambientBubbleZh = rSnap.ambientBubbleZh || null;
-        if (entry.scheduleState && !entry.skirmishLockState) {
-          entry.scheduleState = {
-            ...entry.scheduleState,
-            routineStateId: rSnap.routineStateId,
-            routinePoseId: rSnap.poseAnimationId,
-            isTakingShelter: Boolean(rSnap.isShelteringFromWeather),
-            isIndoorsRest: Boolean(rSnap.isAsleepInBed),
-            lanternLit: Boolean(rSnap.oilLanternLit || entry.scheduleState.lanternLit),
-          };
+
+      if (tier.id === 'dormant') {
+        entry._wasDormant = true;
+        entry._needsReentryGrounding = true;
+        if (rSnap) {
+          this._syncRoutineMetadataToEntry(entry, rSnap, rtState, false);
         }
-        const tPos = rtState?.targetPos || rSnap.targetPos;
-        if (tPos && Number.isFinite(tPos.x) && Number.isFinite(tPos.z)) {
-          if (this._canOccupy(entry, tPos.x, tPos.z)) {
-            entry.roamTargetX = tPos.x;
-            entry.roamTargetZ = tPos.z;
-            entry.scheduleAnchorX = tPos.x;
-            entry.scheduleAnchorZ = tPos.z;
-            entry.stateTimer = Math.max(entry.stateTimer, 1.5);
+        if (clockOrWeatherChanged || now >= (entry._nextAnalyticUpdateAt ?? (entry._lastAnalyticUpdateAt + 1.5))) {
+          const analyticDt = Math.max(0, now - entry._lastAnalyticUpdateAt);
+          this._advanceDormantActorAnalytically(entry, analyticDt);
+          entry._lastAnalyticUpdateAt = now;
+          entry._nextAnalyticUpdateAt = now + 1.5;
+          this._telemetry.stepCounts.dormantAnalyticUpdates += 1;
+          this._syncActorBackref(entry);
+        }
+        continue;
+      }
+
+      if (entry._wasDormant || entry._needsReentryGrounding) {
+        const pendingAnalyticDt = Math.max(0, now - entry._lastAnalyticUpdateAt);
+        if (pendingAnalyticDt > 0) {
+          this._advanceDormantActorAnalytically(entry, pendingAnalyticDt);
+        }
+        entry._lastAnalyticUpdateAt = now;
+        this._reenterActiveFieldAndSnapGround(entry);
+        entry.lastThinkAt = now;
+        entry.lastMoveAt = now;
+        entry.lastAnimAt = now;
+        entry.nextThinkAt = now + entry.phaseOffset * tier.thinkIntervalSec;
+        entry.nextMoveAt = now + entry.movePhaseOffset * tier.moveIntervalSec;
+        entry.nextAnimAt = now + entry.animPhaseOffset * tier.animIntervalSec;
+      } else if (prevTierId && prevTierId !== tier.id) {
+        entry.nextThinkAt = Math.min(entry.nextThinkAt, now + entry.phaseOffset * tier.thinkIntervalSec);
+        entry.nextMoveAt = Math.min(entry.nextMoveAt, now + entry.movePhaseOffset * tier.moveIntervalSec);
+        entry.nextAnimAt = Math.min(entry.nextAnimAt, now + entry.animPhaseOffset * tier.animIntervalSec);
+      }
+      entry._lastAnalyticUpdateAt = now;
+
+      if (tier.enablePairwiseSeparation) {
+        separationCandidates.push(entry);
+      }
+      if (entry._groundDirty) {
+        groundClampSet.add(entry);
+      }
+
+      let actorTouched = false;
+
+      if (now >= entry.nextThinkAt) {
+        const thinkDt = Math.min(Math.max(dt, now - entry.lastThinkAt), 0.25);
+        this._stepActorThink(entry, thinkDt, rSnap, rtState);
+        entry.lastThinkAt = now;
+        entry.nextThinkAt = this._advanceNextTimestamp(
+          entry.nextThinkAt,
+          now,
+          tier.thinkIntervalSec,
+          entry.phaseOffset
+        );
+        entry.thinkCount += 1;
+        frameThinkWakeups += 1;
+        this._telemetry.stepCounts.think += 1;
+        this._telemetry.thinkByTier[tier.id] += 1;
+        actorTouched = true;
+      }
+
+      if (now >= entry.nextMoveAt) {
+        const moveDt = Math.min(Math.max(dt, now - entry.lastMoveAt), 0.25);
+        const beforeX = entry.x;
+        const beforeZ = entry.z;
+        this._stepActorMove(entry, moveDt, tier);
+        entry.lastMoveAt = now;
+        entry.nextMoveAt = this._advanceNextTimestamp(
+          entry.nextMoveAt,
+          now,
+          tier.moveIntervalSec,
+          entry.movePhaseOffset
+        );
+        entry.moveCount += 1;
+        frameMoveWakeups += 1;
+        this._telemetry.stepCounts.move += 1;
+        this._telemetry.moveByTier[tier.id] += 1;
+        actorTouched = true;
+
+        if (Math.abs(entry.x - beforeX) > 1e-5 || Math.abs(entry.z - beforeZ) > 1e-5) {
+          groundClampSet.add(entry);
+          if (tier.enablePairwiseSeparation) {
+            anySeparationTriggered = true;
           }
         }
-        const chatSec = rtState?.chatRemainingSec ?? (rSnap.chatPartnerNpcId ? 1.0 : 0);
-        if (rSnap.chatPartnerNpcId && chatSec > 0) {
-          entry.conversePartnerId = rSnap.chatPartnerNpcId;
-          entry.pauseTimer = Math.max(entry.pauseTimer, Math.min(1.2, chatSec));
-        }
       }
-      this._advanceActorWithWallSliding(entry, dt);
-      if (entry.scheduleState && !entry.skirmishLockState) {
-        if (rSnap) {
-          entry.activityState = rSnap.routineStateId || entry.scheduleState.activityId;
-          entry.scheduleState = {
-            ...entry.scheduleState,
-            routineStateId: rSnap.routineStateId,
-            routinePoseId: rSnap.poseAnimationId,
-            isTakingShelter: Boolean(rSnap.isShelteringFromWeather),
-            isIndoorsRest: Boolean(rSnap.isAsleepInBed || entry.scheduleState.isIndoorsRest),
-            lanternLit: Boolean(rSnap.oilLanternLit || entry.scheduleState.lanternLit),
-          };
-        } else if (entry.activityState === 'strolling') {
-          entry.activityState = entry.scheduleState.activityId;
-        }
+
+      if (now >= entry.nextAnimAt) {
+        const animDt = Math.min(Math.max(dt, now - entry.lastAnimAt), 0.25);
+        this._stepActorAnimation(entry, animDt, tier, rSnap);
+        entry.lastAnimAt = now;
+        entry.nextAnimAt = this._advanceNextTimestamp(
+          entry.nextAnimAt,
+          now,
+          tier.animIntervalSec,
+          entry.animPhaseOffset
+        );
+        entry.animCount += 1;
+        frameAnimWakeups += 1;
+        this._telemetry.stepCounts.anim += 1;
+        this._telemetry.animByTier[tier.id] += 1;
+        actorTouched = true;
       }
-      if (entry.ref?.mesh && entry.scheduleState && !entry.skirmishLockState) {
-        applyNpcSchedulePoseAndLighting3D(entry.ref.mesh, entry.scheduleState, this._elapsed, entry);
-        if (rSnap) {
-          applyNpcLifeRoutineToActor3D(entry.ref.mesh, rSnap, this._elapsed);
-        }
+
+      if (actorTouched && !groundClampSet.has(entry)) {
+        this._syncActorBackref(entry);
       }
     }
-    this._resolveSpatialGridCapsuleSeparation();
-    this._clampGroundAndEjectObstacles(dt);
-    this._resolveSpatialGridCapsuleSeparation();
-    if (this.meshStreamGroup && envContext && typeof envContext === 'object') {
-      const fx = envContext.focusX ?? envContext.playerPos?.x ?? envContext.cameraPos?.x;
-      const fz = envContext.focusZ ?? envContext.playerPos?.z ?? envContext.cameraPos?.z;
-      if (Number.isFinite(Number(fx)) && Number.isFinite(Number(fz))) {
-        this.streamActorMeshesAroundFocus(Number(fx), Number(fz), {
-          activeFloor: envContext.activeFloor ?? this.activeFloor,
-        });
-      }
+
+    if (anySeparationTriggered && separationCandidates.length > 1) {
+      this._resolveSpatialGridCapsuleSeparation(separationCandidates, groundClampSet);
     }
-    for (let i = 0; i < this.actors.length; i++) {
-      this._syncActorBackref(this.actors[i]);
+    if (groundClampSet.size > 0) {
+      const dirtyActors = Array.from(groundClampSet);
+      this._clampGroundAndEjectObstacles(dt, dirtyActors);
     }
+
+    if (this.meshStreamGroup) {
+      this.streamActorMeshesAroundFocus(this.focusX, this.focusZ, {
+        activeFloor: this.activeFloor,
+      });
+    }
+
+    this._telemetry.tierCounts = tierCounts;
+    if (frameThinkWakeups > this._telemetry.maxThinkWakeupsInSingleFrame) {
+      this._telemetry.maxThinkWakeupsInSingleFrame = frameThinkWakeups;
+    }
+    if (frameMoveWakeups > this._telemetry.maxMoveWakeupsInSingleFrame) {
+      this._telemetry.maxMoveWakeupsInSingleFrame = frameMoveWakeups;
+    }
+    if (frameAnimWakeups > this._telemetry.maxAnimWakeupsInSingleFrame) {
+      this._telemetry.maxAnimWakeupsInSingleFrame = frameAnimWakeups;
+    }
+    if (this._telemetry.frameThinkWakeupsHistory.length >= 240) {
+      this._telemetry.frameThinkWakeupsHistory.shift();
+      this._telemetry.frameMoveWakeupsHistory.shift();
+    }
+    this._telemetry.frameThinkWakeupsHistory.push(frameThinkWakeups);
+    this._telemetry.frameMoveWakeupsHistory.push(frameMoveWakeups);
+
     return this.actors;
   }
 
@@ -3330,6 +4741,15 @@ export class NpcAndCaravanPatrolSolver3D {
           ref.mesh = mesh;
           mesh.position.set(entry.x, entry.y, entry.z);
           mesh.rotation.y = entry.yaw;
+          if (entry.scheduleState && entry.lodTier !== 'dormant') {
+            applyNpcSchedulePoseAndLighting3D(
+              mesh,
+              entry.scheduleState,
+              this._elapsed,
+              entry,
+              { simplifiedRigidPose: entry.lodTier === 'far', animDt: 0.016 }
+            );
+          }
           if (targetGroup && typeof targetGroup.add === 'function') {
             targetGroup.add(mesh);
           }
@@ -3344,6 +4764,26 @@ export class NpcAndCaravanPatrolSolver3D {
     }
     return activeMeshesCount;
   }
+}
+
+export function getSimulationTelemetry(solverOrPopulation = null) {
+  const solver =
+    solverOrPopulation instanceof NpcAndCaravanPatrolSolver3D
+      ? solverOrPopulation
+      : solverOrPopulation?.patrolSolver instanceof NpcAndCaravanPatrolSolver3D
+        ? solverOrPopulation.patrolSolver
+        : _LAST_ACTIVE_PATROL_SOLVER;
+  return solver ? solver.getSimulationTelemetry() : null;
+}
+
+export function resetSimulationTelemetry(solverOrPopulation = null) {
+  const solver =
+    solverOrPopulation instanceof NpcAndCaravanPatrolSolver3D
+      ? solverOrPopulation
+      : solverOrPopulation?.patrolSolver instanceof NpcAndCaravanPatrolSolver3D
+        ? solverOrPopulation.patrolSolver
+        : _LAST_ACTIVE_PATROL_SOLVER;
+  if (solver) solver.resetSimulationTelemetry();
 }
 
 export function updateNpcAndCaravanPatrols(actorsOrSolver, dtSeconds = 0.016, options = {}) {
@@ -10750,6 +12190,10 @@ export function generateAdaptiveSettlementCrowd(context = {}) {
         seed: `${seed}::solver::${settlementId}`,
         macroGraph,
         getWalkableY,
+        focusPos: context.focusPos || livePos,
+        disableDistanceLod: Boolean(context.disableDistanceLod),
+        disableGroundCache: Boolean(context.disableGroundCache),
+        strictDuplicateTick: Boolean(context.strictDuplicateTick),
         extraObstacles: mergedExtraObstacles,
         actors: allActors,
       });
@@ -10782,8 +12226,8 @@ export function generateAdaptiveSettlementCrowd(context = {}) {
     allActors,
     patrolSolver,
     roleCounts,
-    update(dtSeconds = 0.016) {
-      return patrolSolver ? patrolSolver.update(dtSeconds) : allActors;
+    update(dtSeconds = 0.016, envContext = null) {
+      return patrolSolver ? patrolSolver.update(dtSeconds, envContext) : allActors;
     },
   };
 }
@@ -12040,6 +13484,12 @@ export function populateContinentNpcsAndEnemies(seed = 'cinder_crown_continent_2
     seed,
     macroGraph,
     getWalkableY,
+    focusX: options.focusX ?? options.focusPos?.x ?? 0,
+    focusZ: options.focusZ ?? options.focusPos?.z ?? 5,
+    disableDistanceLod: Boolean(options.disableDistanceLod),
+    disableGroundCache: Boolean(options.disableGroundCache),
+    strictDuplicateTick: Boolean(options.strictDuplicateTick),
+    groundCacheCellM: options.groundCacheCellM ?? 0.5,
     hourOfDay: options.hourOfDay ?? 12.0,
     weatherState: options.weatherState ?? 'clear',
     meshStreamGroup: options.meshStreamGroup || options.sceneGroup || options.parentGroup || null,
@@ -12104,6 +13554,15 @@ export function populateContinentNpcsAndEnemies(seed = 'cinder_crown_continent_2
     },
     registerCollisionObstacle(spec) {
       return registerCollisionObstacle(spec);
+    },
+    invalidateGroundCache(regionOrRevision = null) {
+      return patrolSolver.invalidateGroundCache(regionOrRevision);
+    },
+    getSimulationTelemetry() {
+      return patrolSolver.getSimulationTelemetry();
+    },
+    resetSimulationTelemetry() {
+      return patrolSolver.resetSimulationTelemetry();
     },
     hostileCatalogVariantCount: Object.keys(HOSTILE_HUMANOID_CATALOG).length,
     summaryStats: {
@@ -19649,6 +21108,10 @@ export function generateLivingSettlementScene3D(options = {}) {
   const solver = new NpcAndCaravanPatrolSolver3D({
     seed: `${seed}::solver`,
     activeFloor,
+    focusPos: options.focusPos || options.playerPos || options.cameraPos || origin,
+    disableDistanceLod: Boolean(options.disableDistanceLod),
+    disableGroundCache: Boolean(options.disableGroundCache),
+    strictDuplicateTick: Boolean(options.strictDuplicateTick),
     hourOfDay: options.hourOfDay ?? 10.5,
     weatherState: options.weatherState ?? 'clear',
     meshStreamGroup: instantiateMeshes ? sceneGroup : null,
@@ -19768,4 +21231,9 @@ export default {
   getRegisteredInteractiveLiveNpcs,
   findNearestInteractiveLiveNpc,
   generateLivingSettlementScene3D,
+  NPC_SIMULATION_LOD_TIERS,
+  GroundHeightAndSlopeSpatialCache,
+  invalidateGroundCache,
+  getSimulationTelemetry,
+  resetSimulationTelemetry,
 };

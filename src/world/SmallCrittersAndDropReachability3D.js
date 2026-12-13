@@ -2696,8 +2696,29 @@ export function buildSmallEcologyEntity3D(entityId, options = {}) {
     }
   }
 
+  const instanceUid = String(
+    options.instanceUid || options.uid || `${ent.id}_inst_${++_smallCritterInstanceSeq}`
+  );
+  const phaseOffset = Number.isFinite(Number(options.phaseOffset))
+    ? ((Number(options.phaseOffset) % 1) + 1) % 1
+    : (_hashSmallCritterFNV1a(instanceUid) >>> 0) / 4294967296;
+
+  group.userData.instanceUid = instanceUid;
+  group.userData.phaseOffset = phaseOffset;
   group.userData.behaviorState = {
     elapsedSec: 0,
+    clockSec: 0,
+    lastStepAt: 0,
+    nextStepAt: 0,
+    phaseOffset,
+    lodTier: 'near',
+    lastFrameId: null,
+    stepCount: 0,
+    throttledSkips: 0,
+    duplicateTicksSkipped: 0,
+    lastAppliedDtSec: 0,
+    _initializedTick: false,
+    _lastEnvSignature: '',
     mode: 'idle_forage',
     autotomyTailDetached: false,
     retractedIntoShell: false,
@@ -2712,6 +2733,13 @@ export function buildSmallEcologyEntity3D(entityId, options = {}) {
     followingVesselId: null,
     repelledByMugwort: false,
     guidingBearingRad: 0,
+  };
+
+  group.update = function updateSmallCritterGroup(dtSec = 0.016, context = {}) {
+    if (arguments.length >= 3) {
+      return stepSmallCritterMicroBehavior3D(group, arguments[0], arguments[1], arguments[2]);
+    }
+    return stepSmallCritterMicroBehavior3D(group, dtSec, context);
   };
 
   return group;
@@ -2740,25 +2768,287 @@ function _isHeavyRainOrStormWeather(weatherRaw) {
   );
 }
 
+let _smallCritterInstanceSeq = 0;
+
+function _hashSmallCritterFNV1a(str) {
+  const s = String(str ?? 'small_critter');
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b) >>> 0;
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35) >>> 0;
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
+export const SMALL_CRITTER_LOD_TIERS = Object.freeze({
+  near: Object.freeze({ id: 'near', minDistM: 0, maxDistM: 16.0, hz: 30, intervalSec: 1 / 30 }),
+  transition: Object.freeze({ id: 'transition', minDistM: 16.0, maxDistM: 32.0, hz: 12, intervalSec: 1 / 12 }),
+  far: Object.freeze({ id: 'far', minDistM: 32.0, maxDistM: 48.0, hz: 4, intervalSec: 0.25 }),
+  dormant: Object.freeze({ id: 'dormant', minDistM: 48.0, maxDistM: Infinity, hz: 0, intervalSec: Infinity }),
+});
+
+const _smallCritterTelemetry = {
+  totalCalls: 0,
+  executedSteps: 0,
+  throttledSkips: 0,
+  duplicateTicksSkipped: 0,
+  legacySignatureCalls: 0,
+  clampedDtCalls: 0,
+  stepsByTier: {
+    near: 0,
+    transition: 0,
+    far: 0,
+    dormant: 0,
+  },
+};
+
+export function getSmallCritterSimulationTelemetry() {
+  return {
+    totalCalls: _smallCritterTelemetry.totalCalls,
+    executedSteps: _smallCritterTelemetry.executedSteps,
+    throttledSkips: _smallCritterTelemetry.throttledSkips,
+    duplicateTicksSkipped: _smallCritterTelemetry.duplicateTicksSkipped,
+    legacySignatureCalls: _smallCritterTelemetry.legacySignatureCalls,
+    clampedDtCalls: _smallCritterTelemetry.clampedDtCalls,
+    stepsByTier: { ..._smallCritterTelemetry.stepsByTier },
+  };
+}
+
+export function resetSmallCritterSimulationTelemetry() {
+  _smallCritterTelemetry.totalCalls = 0;
+  _smallCritterTelemetry.executedSteps = 0;
+  _smallCritterTelemetry.throttledSkips = 0;
+  _smallCritterTelemetry.duplicateTicksSkipped = 0;
+  _smallCritterTelemetry.legacySignatureCalls = 0;
+  _smallCritterTelemetry.clampedDtCalls = 0;
+  _smallCritterTelemetry.stepsByTier.near = 0;
+  _smallCritterTelemetry.stepsByTier.transition = 0;
+  _smallCritterTelemetry.stepsByTier.far = 0;
+  _smallCritterTelemetry.stepsByTier.dormant = 0;
+}
+
+/**
+ * Normalizes update arguments across canonical (dtSec, context = {}) and legacy
+ * (elapsedSec, dtSec, context) invocation signatures, clamping dtSec to [0, 0.25].
+ */
+export function normalizeSmallCritterUpdateArgs(arg1 = 0.016, arg2 = {}, arg3 = undefined, rawArgCount = 2) {
+  let rawDtSec = 0.016;
+  let rawElapsedSec = null;
+  let resolvedContext = {};
+  let legacySignatureDetected = false;
+
+  const thirdIsObject = arg3 !== null && typeof arg3 === 'object';
+  const secondIsNumber = typeof arg2 === 'number' && Number.isFinite(arg2);
+  const firstNum = Number(arg1);
+  const hasThreeArgs = rawArgCount >= 3 || arg3 !== undefined;
+
+  if (hasThreeArgs || secondIsNumber || (thirdIsObject && Number.isFinite(firstNum))) {
+    legacySignatureDetected = true;
+    rawElapsedSec = Number.isFinite(firstNum) ? firstNum : 0;
+    const secondNum = Number(arg2);
+    rawDtSec = Number.isFinite(secondNum) ? secondNum : 0.016;
+    resolvedContext = thirdIsObject ? arg3 : {};
+  } else {
+    rawDtSec = arg1 !== undefined && arg1 !== null && Number.isFinite(firstNum) ? firstNum : 0.016;
+    resolvedContext = arg2 !== null && typeof arg2 === 'object' ? arg2 : {};
+  }
+
+  const clamped = clamp(rawDtSec, 0, 0.25);
+  if (clamped !== rawDtSec) {
+    _smallCritterTelemetry.clampedDtCalls += 1;
+  }
+  if (legacySignatureDetected) {
+    _smallCritterTelemetry.legacySignatureCalls += 1;
+  }
+
+  return {
+    dtSec: clamped,
+    rawDtSec,
+    rawElapsedSec,
+    context: resolvedContext,
+    legacySignatureDetected,
+  };
+}
+
+function _resolveCritterHorizontalDistanceM(critterGroup, targetPos, fallbackOrigin = null) {
+  if (!targetPos || typeof targetPos !== 'object') return null;
+  const tx = Number(targetPos.x);
+  const tz = Number(targetPos.z);
+  if (!Number.isFinite(tx) || !Number.isFinite(tz)) return null;
+  const gx = Number(critterGroup?.position?.x ?? fallbackOrigin?.x ?? 0);
+  const gz = Number(critterGroup?.position?.z ?? fallbackOrigin?.z ?? 0);
+  return Math.hypot(tx - gx, tz - gz);
+}
+
+function _classifySmallCritterLodTier(focusDistM, isAlertClose = false) {
+  if (!Number.isFinite(focusDistM) || focusDistM <= SMALL_CRITTER_LOD_TIERS.near.maxDistM) {
+    return isAlertClose
+      ? { id: 'near', intervalSec: 1 / 60 }
+      : SMALL_CRITTER_LOD_TIERS.near;
+  }
+  if (focusDistM <= SMALL_CRITTER_LOD_TIERS.transition.maxDistM) {
+    return SMALL_CRITTER_LOD_TIERS.transition;
+  }
+  if (focusDistM <= SMALL_CRITTER_LOD_TIERS.far.maxDistM) {
+    return SMALL_CRITTER_LOD_TIERS.far;
+  }
+  return SMALL_CRITTER_LOD_TIERS.dormant;
+}
+
 /**
  * Steps the bespoke micro-voxel skeletal/part animation and cross-species ecological micro-AI
  * for any instantiated small critter THREE.Group across dawn/day/night/downpour states.
+ * Canonical signature: (critterGroup, dtSec = 0.016, context = {}).
+ * Backward-compatible with legacy 4-arg calls: (critterGroup, elapsedSec, dtSec, context).
  */
 export function stepSmallCritterMicroBehavior3D(critterGroup, dtSec = 0.016, context = {}) {
   if (!critterGroup || !critterGroup.userData) return null;
-  const dt = clamp(Number(dtSec) || 0.016, 0.001, 0.25);
-  const st = critterGroup.userData.behaviorState || (critterGroup.userData.behaviorState = { elapsedSec: 0, mode: 'idle' });
-  st.elapsedSec += dt;
-  const t = st.elapsedSec;
-  const parts = critterGroup.userData.animParts || {};
-  const arch = critterGroup.userData.behaviorArchetype;
-  const distToPlayer = Number(context.distanceToPlayerM ?? 9.5);
+  _smallCritterTelemetry.totalCalls += 1;
+
+  const updateArgCount = Math.max(0, arguments.length - 1);
+  const norm = normalizeSmallCritterUpdateArgs(
+    arguments[1],
+    arguments[2],
+    arguments[3],
+    updateArgCount
+  );
+  const frameDt = norm.dtSec;
+  context = norm.context;
+
+  const st =
+    critterGroup.userData.behaviorState ||
+    (critterGroup.userData.behaviorState = {
+      elapsedSec: 0,
+      clockSec: 0,
+      lastStepAt: 0,
+      nextStepAt: 0,
+      mode: 'idle',
+    });
+
+  if (typeof st.phaseOffset !== 'number' || !Number.isFinite(st.phaseOffset)) {
+    const uid =
+      critterGroup.userData.instanceUid ||
+      critterGroup.name ||
+      critterGroup.uuid ||
+      critterGroup.userData.entityId ||
+      'critter';
+    st.phaseOffset = (_hashSmallCritterFNV1a(uid) >>> 0) / 4294967296;
+  }
+
+  const incomingFrameId = context.frameId ?? context.tickId ?? null;
+  if (incomingFrameId !== null && incomingFrameId !== undefined) {
+    if (st.lastFrameId === incomingFrameId) {
+      st.duplicateTicksSkipped = (st.duplicateTicksSkipped || 0) + 1;
+      _smallCritterTelemetry.duplicateTicksSkipped += 1;
+      if (context.strictDuplicateTick === true) {
+        throw new Error(
+          `DUPLICATE_SMALL_CRITTER_TICK: entityId=${String(critterGroup.userData.entityId || 'unknown')} frameId=${String(incomingFrameId)}`
+        );
+      }
+      return { ...st, skippedDuplicateTick: true };
+    }
+    st.lastFrameId = incomingFrameId;
+  }
+
+  const computedPlayerDist = _resolveCritterHorizontalDistanceM(
+    critterGroup,
+    context.playerPos,
+    context.originPos
+  );
+  const distToPlayer = Number.isFinite(Number(context.distanceToPlayerM))
+    ? Number(context.distanceToPlayerM)
+    : (computedPlayerDist ?? 9.5);
+
+  const computedFocusDist = _resolveCritterHorizontalDistanceM(
+    critterGroup,
+    context.focusPos || context.cameraPos || context.playerPos,
+    context.originPos
+  );
+  const focusDistM = Number.isFinite(Number(context.distanceToFocusM))
+    ? Number(context.distanceToFocusM)
+    : Number.isFinite(Number(context.distanceToCameraM))
+      ? Number(context.distanceToCameraM)
+      : (computedFocusDist ?? distToPlayer);
 
   const rawHour = context.hourOfDay !== undefined ? Number(context.hourOfDay) : (context.isDaytime === false ? 22.0 : 12.0);
   const hour = Number.isFinite(rawHour) ? ((rawHour % 24) + 24) % 24 : 12.0;
   const isDaytime = context.isDaytime !== undefined ? Boolean(context.isDaytime) : (hour >= 5.5 && hour < 18.5);
   const isDawn = hour >= 5.5 && hour < 8.5;
   const isHeavyRain = Boolean(context.isPrecipitation || context.isHeavyRain) || _isHeavyRainOrStormWeather(context.weatherState);
+
+  const isAlertClose =
+    distToPlayer < 4.5 ||
+    Boolean(context.startledOrHit) ||
+    Boolean(context.spottedOrShoutedAt) ||
+    Boolean(context.petted) ||
+    Boolean(context.fedNuts) ||
+    Boolean(context.suppressedByCat);
+  const vesselWakeActive =
+    critterGroup.userData.behaviorArchetype === 'pier_gull_hop_and_beg' &&
+    Boolean(context.nearestSailingVessel);
+
+  const tier = _classifySmallCritterLodTier(vesselWakeActive ? Math.min(focusDistM, 30.0) : focusDistM, isAlertClose);
+  const prevTierId = st.lodTier || 'near';
+  st.lodTier = tier.id;
+
+  const envSig = `${isDaytime ? 1 : 0}:${isDawn ? 1 : 0}:${isHeavyRain ? 1 : 0}:${isAlertClose ? 1 : 0}`;
+  const envChanged = envSig !== st._lastEnvSignature;
+  const firstTick = !st._initializedTick;
+  const throttleEnabled = context.enableDistanceThrottle !== false && !context.forceImmediateStep;
+
+  st.clockSec = (Number(st.clockSec) || 0) + frameDt;
+
+  if (throttleEnabled && !firstTick && !envChanged) {
+    if (tier.id === 'dormant') {
+      st.throttledSkips = (st.throttledSkips || 0) + 1;
+      _smallCritterTelemetry.throttledSkips += 1;
+      _smallCritterTelemetry.stepsByTier.dormant += 1;
+      return { ...st, throttled: true };
+    }
+    if (prevTierId !== tier.id && Number.isFinite(tier.intervalSec)) {
+      st.nextStepAt = st.clockSec + st.phaseOffset * tier.intervalSec;
+    }
+    if (st.clockSec < (Number(st.nextStepAt) || 0)) {
+      st.throttledSkips = (st.throttledSkips || 0) + 1;
+      _smallCritterTelemetry.throttledSkips += 1;
+      return { ...st, throttled: true };
+    }
+  }
+
+  let dt = frameDt;
+  if (!firstTick && Number.isFinite(st.lastStepAt) && st.clockSec >= st.lastStepAt) {
+    dt = clamp(st.clockSec - st.lastStepAt, 0, 0.25);
+  }
+  st._initializedTick = true;
+  st._lastEnvSignature = envSig;
+  st.lastStepAt = st.clockSec;
+  if (Number.isFinite(tier.intervalSec)) {
+    if (firstTick) {
+      st.nextStepAt = st.clockSec + st.phaseOffset * tier.intervalSec;
+    } else if (st.clockSec - (Number(st.nextStepAt) || 0) < tier.intervalSec) {
+      st.nextStepAt = (Number(st.nextStepAt) || st.clockSec) + tier.intervalSec;
+    } else {
+      st.nextStepAt = st.clockSec + tier.intervalSec;
+    }
+  } else {
+    st.nextStepAt = Infinity;
+  }
+
+  st.elapsedSec += dt;
+  st.lastAppliedDtSec = dt;
+  st.legacySignatureDetected = norm.legacySignatureDetected;
+  st.stepCount = (st.stepCount || 0) + 1;
+  _smallCritterTelemetry.executedSteps += 1;
+  _smallCritterTelemetry.stepsByTier[tier.id] = (_smallCritterTelemetry.stepsByTier[tier.id] || 0) + 1;
+
+  const t = st.elapsedSec;
+  const parts = critterGroup.userData.animParts || {};
+  const arch = critterGroup.userData.behaviorArchetype;
 
   st.isShelteredFromDownpour = false;
 
@@ -3173,7 +3463,161 @@ export function stepSmallCritterMicroBehavior3D(critterGroup, dtSec = 0.016, con
     }
   }
 
-  return { ...st };
+  return { ...st, throttled: false, skippedDuplicateTick: false };
+}
+
+/**
+ * Unified Distance-Scheduled & Duplicate-Tick-Safe Small Critter Controller.
+ * Canonical signature: update(dtSec, context = {}), backward-compatible with
+ * legacy update(elapsedSec, dtSec, context).
+ */
+export class SmallCritterSimulationScheduler3D {
+  constructor(options = {}) {
+    this.critters = [];
+    this.critterById = new Map();
+    this.maxActiveRadiusM = Number(options.maxActiveRadiusM ?? 48.0);
+    this.strictDuplicateTick = Boolean(options.strictDuplicateTick);
+    this.lastFrameId = null;
+    this.duplicateTicksSkipped = 0;
+    this.framesUpdated = 0;
+    if (Array.isArray(options.critters)) {
+      for (let i = 0; i < options.critters.length; i++) {
+        this.register(options.critters[i]);
+      }
+    }
+  }
+
+  register(critterOrRecord) {
+    if (!critterOrRecord) return null;
+    const isGroup = Boolean(critterOrRecord.isObject3D || critterOrRecord.userData);
+    const mesh = isGroup ? critterOrRecord : (critterOrRecord.mesh || null);
+    const id = String(
+      critterOrRecord.uid ||
+        critterOrRecord.id ||
+        mesh?.userData?.instanceUid ||
+        mesh?.name ||
+        `critter_slot_${this.critters.length + 1}`
+    );
+    if (this.critterById.has(id)) return this.critterById.get(id);
+    const entry = {
+      id,
+      record: isGroup ? null : critterOrRecord,
+      mesh,
+      phaseOffset: (_hashSmallCritterFNV1a(id) >>> 0) / 4294967296,
+    };
+    if (mesh?.userData?.behaviorState) {
+      mesh.userData.behaviorState.phaseOffset = entry.phaseOffset;
+    }
+    this.critters.push(entry);
+    this.critterById.set(id, entry);
+    return entry;
+  }
+
+  unregister(idOrMesh) {
+    const key = typeof idOrMesh === 'string'
+      ? idOrMesh
+      : String(idOrMesh?.uid || idOrMesh?.id || idOrMesh?.userData?.instanceUid || idOrMesh?.name || '');
+    const found = this.critterById.get(key);
+    if (!found) return false;
+    this.critterById.delete(key);
+    const idx = this.critters.indexOf(found);
+    if (idx >= 0) this.critters.splice(idx, 1);
+    return true;
+  }
+
+  clear() {
+    this.critters.length = 0;
+    this.critterById.clear();
+    this.lastFrameId = null;
+  }
+
+  update(dtSec = 0.016, context = {}) {
+    const norm = normalizeSmallCritterUpdateArgs(
+      arguments[0],
+      arguments[1],
+      arguments[2],
+      arguments.length
+    );
+    const dt = norm.dtSec;
+    const ctx = norm.context;
+    const frameId = ctx.frameId ?? ctx.tickId ?? null;
+    const strictDup = Boolean(ctx.strictDuplicateTick ?? this.strictDuplicateTick);
+
+    if (frameId !== null && frameId !== undefined) {
+      if (this.lastFrameId === frameId) {
+        this.duplicateTicksSkipped += 1;
+        _smallCritterTelemetry.duplicateTicksSkipped += 1;
+        if (strictDup) {
+          throw new Error(`DUPLICATE_SMALL_CRITTER_SCHEDULER_TICK: frameId=${String(frameId)}`);
+        }
+        return {
+          updatedCount: 0,
+          skippedDuplicateTick: true,
+          dtSec: dt,
+          legacySignatureDetected: norm.legacySignatureDetected,
+        };
+      }
+      this.lastFrameId = frameId;
+    }
+
+    this.framesUpdated += 1;
+    const sourceList = Array.isArray(ctx.critters) ? ctx.critters : this.critters;
+    const focusPos = ctx.focusPos || ctx.cameraPos || ctx.playerPos || null;
+    let updatedCount = 0;
+    let throttledCount = 0;
+
+    for (let i = 0; i < sourceList.length; i++) {
+      const item = sourceList[i];
+      if (!item) continue;
+      const rec = item.record || (item.isObject3D ? null : item);
+      const mesh = item.mesh || (item.isObject3D ? item : null);
+      if (!mesh || rec?.removed || (rec && rec._v19MeshMaterialized === false)) continue;
+
+      const pos = rec?.position || rec?.worldPos || mesh.position;
+      const distFocus =
+        focusPos && pos && Number.isFinite(Number(focusPos.x)) && Number.isFinite(Number(pos.x))
+          ? Math.hypot(Number(focusPos.x) - Number(pos.x), Number(focusPos.z) - Number(pos.z))
+          : undefined;
+
+      const res = stepSmallCritterMicroBehavior3D(mesh, dt, {
+        ...ctx,
+        originPos: rec?.originPos || ctx.originPos || null,
+        distanceToFocusM: distFocus,
+        frameId,
+        strictDuplicateTick: strictDup,
+      });
+      if (res && !res.throttled && !res.skippedDuplicateTick) {
+        updatedCount += 1;
+      } else {
+        throttledCount += 1;
+      }
+    }
+
+    return {
+      updatedCount,
+      throttledCount,
+      skippedDuplicateTick: false,
+      dtSec: dt,
+      legacySignatureDetected: norm.legacySignatureDetected,
+    };
+  }
+
+  getSimulationTelemetry() {
+    return {
+      registeredCritters: this.critters.length,
+      framesUpdated: this.framesUpdated,
+      duplicateTicksSkipped: this.duplicateTicksSkipped,
+      lastFrameId: this.lastFrameId,
+      global: getSmallCritterSimulationTelemetry(),
+    };
+  }
+
+  resetSimulationTelemetry() {
+    this.duplicateTicksSkipped = 0;
+    this.framesUpdated = 0;
+    this.lastFrameId = null;
+    resetSmallCritterSimulationTelemetry();
+  }
 }
 
 export function resolveSmallCritterInteractionOrDrop(entityId, actionType = 'non_lethal_interact', options = {}) {
@@ -3852,6 +4296,7 @@ export function evaluateCrossSpeciesEcologicalInteractions(input = {}) {
           hourOfDay: hour,
           weatherState: input.weatherState,
           distanceToPlayerM: dPlayer,
+          forceImmediateStep: true,
         });
       } else if (playerPos) {
         const ax = frPos.x - playerPos.x;
@@ -3880,6 +4325,7 @@ export function evaluateCrossSpeciesEcologicalInteractions(input = {}) {
         isDaytime,
         isPrecipitation: isHeavyRain,
         weatherState: input.weatherState,
+        forceImmediateStep: true,
       });
     } else {
       ff.active = activeGlow;
@@ -3915,6 +4361,7 @@ export function evaluateCrossSpeciesEcologicalInteractions(input = {}) {
           isDaytime,
           isPrecipitation: true,
           weatherState: input.weatherState,
+          forceImmediateStep: true,
         });
       }
       shelteredFromRainCount++;
@@ -3929,6 +4376,7 @@ export function evaluateCrossSpeciesEcologicalInteractions(input = {}) {
           isDaytime: true,
           isPrecipitation: false,
           weatherState: input.weatherState,
+          forceImmediateStep: true,
         });
       }
       morningActiveForagerCount++;
