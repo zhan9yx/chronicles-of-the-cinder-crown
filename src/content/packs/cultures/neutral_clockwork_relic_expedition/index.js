@@ -1,0 +1,110 @@
+/**
+ * @file src/content/packs/cultures/neutral_clockwork_relic_expedition/index.js
+ * Track C3-09 Lazy Cultural Asset Pack: `pack_c3_culture_clockwork_relic_expedition`
+ * Domain: `cultures`
+ * Polity: `neutral_clockwork_relic_expedition` (发条遗迹考工学会)
+ *
+ * Exports 12 cross-category cultural micro-voxel assets:
+ *   1-2. 2 Buildings (`ArchitecturalMassingAndDecayBase`, `T_junction` & `turret_gable`)
+ *   3-4. 2 Interior Furnishings (`PlaceableInteriorFurnishingBase`, 3x1 workbench & 2x1 vitrine)
+ *   5-6. 2 Cultural Garments (`IsekaiRelicAndGuildArtifactBase`, `upper_outfit` & `waist_ornament`)
+ *   7-8. 2 Artificer Weapon & Instrument (`IsekaiRelicAndGuildArtifactBase`, crossbow & portative organ)
+ *   9-10. 2 Tea-Break Culinary Dishes (`MonsterCulinaryIngredientAndDishBase`, siphon coffee & beef pie)
+ *   11-12. 1 Clockwork Survey Automaton (`ArticulatedCreatureSculptBase`, AC 17) & 1 S-Rank Relic (`IsekaiRelicAndGuildArtifactBase`)
+ */
+
+import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import {
+  ARCHITECTURE_ENTRIES,
+  FURNISHING_ENTRIES,
+  CULINARY_ENTRIES,
+} from './architectureAndLiving.js';
+import {
+  ClockworkCulturalArtifact,
+  ClockworkConstructSculpt,
+  GARMENT_ENTRIES,
+  WEAPON_AND_INSTRUMENT_ENTRIES,
+  AUTOMATON_AND_RELIC_ENTRIES,
+} from './gearAutomatonAndRelics.js';
+
+export {
+  ARCHITECTURE_ENTRIES,
+  FURNISHING_ENTRIES,
+  CULINARY_ENTRIES,
+  ClockworkCulturalArtifact,
+  ClockworkConstructSculpt,
+  GARMENT_ENTRIES,
+  WEAPON_AND_INSTRUMENT_ENTRIES,
+  AUTOMATON_AND_RELIC_ENTRIES,
+};
+
+const ALL_ENTRIES = Object.freeze([
+  ...ARCHITECTURE_ENTRIES,
+  ...FURNISHING_ENTRIES,
+  ...GARMENT_ENTRIES,
+  ...WEAPON_AND_INSTRUMENT_ENTRIES,
+  ...CULINARY_ENTRIES,
+  ...AUTOMATON_AND_RELIC_ENTRIES,
+]);
+
+export const pack = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: 'pack_c3_culture_clockwork_relic_expedition',
+  packVersion: '1.0.0',
+  domain: 'cultures',
+  polityIds: Object.freeze(['neutral_clockwork_relic_expedition']),
+  baseClassesUsed: Object.freeze([
+    'ArchitecturalMassingAndDecayBase',
+    'PlaceableInteriorFurnishingBase',
+    'IsekaiRelicAndGuildArtifactBase',
+    'MonsterCulinaryIngredientAndDishBase',
+    'ArticulatedCreatureSculptBase',
+  ]),
+  lazyLoadable: true,
+  entries: ALL_ENTRIES,
+
+  async load(scope = null) {
+    const instances = ALL_ENTRIES.map((entry) => entry.createInstance());
+    let disposed = false;
+    const disposeLoaded = () => {
+      if (disposed) return;
+      disposed = true;
+    };
+    if (scope && typeof scope.onDispose === 'function') {
+      scope.onDispose(disposeLoaded);
+    }
+    return Object.freeze({
+      packId: 'pack_c3_culture_clockwork_relic_expedition',
+      entries: ALL_ENTRIES,
+      instances: Object.freeze(instances),
+      dispose: disposeLoaded,
+    });
+  },
+
+  registerInto(registry) {
+    if (!registry || typeof registry !== 'object') {
+      throw new TypeError('registerInto requires a WorldContentRegistry instance');
+    }
+    let count = 0;
+    for (const entry of ALL_ENTRIES) {
+      const inst = entry.createInstance();
+      if (entry.baseClass === 'ArchitecturalMassingAndDecayBase') {
+        registry.registerArchitecturalMassingArchetype(inst);
+      } else if (entry.baseClass === 'PlaceableInteriorFurnishingBase') {
+        registry.registerPlaceableInteriorFurnishing(inst);
+      } else if (entry.baseClass === 'IsekaiRelicAndGuildArtifactBase') {
+        registry.registerIsekaiRelicOrArtifact(inst);
+      } else if (entry.baseClass === 'MonsterCulinaryIngredientAndDishBase') {
+        registry.registerMonsterCulinaryEntry(inst);
+      } else if (entry.baseClass === 'ArticulatedCreatureSculptBase') {
+        registry.registerCreatureSculpt(inst);
+      }
+      count += 1;
+    }
+    return count;
+  },
+
+  dispose() {},
+});
+
+export default pack;
