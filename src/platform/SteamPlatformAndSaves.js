@@ -56,6 +56,21 @@ import {
   extractRuntimeRestoreBundle,
   toCanonicalSaveEnvelope,
 } from '../save/LegacySaveAdapter.js';
+import {
+  SaveSlotManager as CanonicalSaveSlotManager,
+  createSaveSlotManager,
+  sanitizeCampaignId,
+} from '../save/SaveSlotManager.js';
+import {
+  SaveMigrationRegistry,
+  registerMigration,
+  migrateSaveEnvelope,
+} from '../save/SaveMigrationRegistry.js';
+import {
+  IndexedDbSaveStore,
+  createIndexedDbSaveStore,
+  createMemoryIndexedDbFactory,
+} from '../save/IndexedDbSaveStore.js';
 
 const STORAGE_PREFIX = 'cinder_crown_v7';
 const ACHIEVEMENT_STORAGE_KEY = `${STORAGE_PREFIX}_achievements_v1`;
@@ -3761,11 +3776,85 @@ export class SaveSlotManager {
     this.allowMemoryFallback = options.allowMemoryFallback === true;
     this._memorySlots = new Map();
     this.lastLoadError = null;
+    this.activeCampaignId = options.campaignId ? sanitizeCampaignId(options.campaignId) : null;
+    this._canonicalOptions = options.canonicalOptions || null;
+    this._canonicalManager =
+      options.canonicalManager instanceof CanonicalSaveSlotManager
+        ? options.canonicalManager
+        : null;
     this.sessionStartedAt = Date.now();
     this.accumulatedPlaySeconds = Math.max(
       0,
       finiteNumberOr(options.initialPlayTimeSeconds, 0)
     );
+  }
+
+  setActiveCampaignId(campaignId) {
+    this.activeCampaignId = campaignId ? sanitizeCampaignId(campaignId) : null;
+    return this.activeCampaignId;
+  }
+
+  getActiveCampaignId() {
+    return this.activeCampaignId;
+  }
+
+  /**
+   * Returns (lazily instantiating) the WP-02-05 canonical multi-campaign atomic
+   * V20 SaveSlotManager (src/save/SaveSlotManager.js) bridged to this suite.
+   */
+  getCanonicalSaveSlotManager(overrides = {}) {
+    if (!this._canonicalManager || (overrides && Object.keys(overrides).length > 0)) {
+      const created = createSaveSlotManager({
+        allowMemoryFallback: this.allowMemoryFallback,
+        ...(this._canonicalOptions || {}),
+        ...(overrides || {}),
+      });
+      if (!overrides || Object.keys(overrides).length === 0) {
+        this._canonicalManager = created;
+      }
+      return created;
+    }
+    return this._canonicalManager;
+  }
+
+  async saveCampaignScopedSlot(campaignId, slotId, stateOrEnvelope, options = {}) {
+    const mgr = this.getCanonicalSaveSlotManager();
+    const targetCampaign = sanitizeCampaignId(campaignId || this.activeCampaignId || 'default_campaign');
+    const normalizedInput =
+      stateOrEnvelope && typeof stateOrEnvelope === 'object' && stateOrEnvelope.contractVersion === 1
+        ? stateOrEnvelope
+        : this.buildNormalizedSnapshot(stateOrEnvelope || {}, slotId);
+    return mgr.saveCampaignState(targetCampaign, slotId, normalizedInput, options);
+  }
+
+  async loadCampaignScopedSlot(campaignId, slotId, options = {}) {
+    const mgr = this.getCanonicalSaveSlotManager();
+    const targetCampaign = campaignId
+      ? sanitizeCampaignId(campaignId)
+      : this.activeCampaignId || undefined;
+    return mgr.load(slotId, targetCampaign, options);
+  }
+
+  async autoSaveCampaign(campaignId, stateOrEnvelope, options = {}) {
+    const mgr = this.getCanonicalSaveSlotManager();
+    const targetCampaign = sanitizeCampaignId(campaignId || this.activeCampaignId || 'default_campaign');
+    return mgr.autoSave(targetCampaign, stateOrEnvelope, options);
+  }
+
+  async quickSaveCampaign(campaignId, stateOrEnvelope, options = {}) {
+    const mgr = this.getCanonicalSaveSlotManager();
+    const targetCampaign = sanitizeCampaignId(campaignId || this.activeCampaignId || 'default_campaign');
+    return mgr.quickSave(targetCampaign, stateOrEnvelope, options);
+  }
+
+  async listCampaignSummaries(campaignId = undefined) {
+    const mgr = this.getCanonicalSaveSlotManager();
+    return mgr.listSummaries(campaignId ?? this.activeCampaignId ?? undefined);
+  }
+
+  async getMostRecentValidCampaignSummary(campaignId = undefined) {
+    const mgr = this.getCanonicalSaveSlotManager();
+    return mgr.getMostRecentValidSummary(campaignId ?? this.activeCampaignId ?? undefined);
   }
 
   _inspectExistingSlotForFutureVersion(safeSlot) {
@@ -5314,6 +5403,14 @@ export {
   adaptLegacyCapturePayload,
   extractRuntimeRestoreBundle,
   toCanonicalSaveEnvelope,
+  CanonicalSaveSlotManager,
+  createSaveSlotManager,
+  SaveMigrationRegistry,
+  registerMigration,
+  migrateSaveEnvelope,
+  IndexedDbSaveStore,
+  createIndexedDbSaveStore,
+  createMemoryIndexedDbFactory,
 };
 
 /* ==========================================================================

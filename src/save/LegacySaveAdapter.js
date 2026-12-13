@@ -412,6 +412,143 @@ function computeStableHexHash(text) {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
+/**
+ * Deterministic CRC32 checksum matching SteamPlatformAndSaves.js.
+ */
+export function computeCrc32Checksum(text) {
+  let crc = 0xffffffff;
+  const str = String(text ?? '');
+  for (let i = 0; i < str.length; i += 1) {
+    crc ^= str.charCodeAt(i) & 0xff;
+    for (let b = 0; b < 8; b += 1) {
+      const mask = -(crc & 1);
+      crc = (crc >>> 1) ^ (0xedb88320 & mask);
+    }
+  }
+  return ((crc ^ 0xffffffff) >>> 0).toString(16).padStart(8, '0');
+}
+
+/**
+ * Deterministic FNV-1a 32-bit checksum matching SteamPlatformAndSaves.js.
+ */
+export function computeFnv1aChecksum(text) {
+  return computeStableHexHash(text);
+}
+
+/**
+ * Computes and attaches canonical crc32Signature and FNV-1a checksum to a
+ * serializable save object without mutating the input.
+ */
+export function signSavePayload(payload) {
+  if (!isPlainObject(payload)) {
+    throw new TypeError('signSavePayload expects a plain object');
+  }
+  const { checksum: _oldChecksum, crc32Signature: _oldCrc, _loadedFromBackend: _backend, ...core } = payload;
+  const crc32Signature = computeCrc32Checksum(JSON.stringify(core));
+  const withCrc = {
+    ...core,
+    crc32Signature,
+  };
+  const checksum = computeFnv1aChecksum(JSON.stringify(withCrc));
+  return {
+    ...withCrc,
+    checksum,
+  };
+}
+
+/**
+ * Verifies JSON syntax, CRC32 signature, and FNV-1a checksum of a save payload
+ * or serialized JSON string, returning a contract-compliant SaveIntegrityReport.
+ */
+export function verifySavePayloadIntegrity(envelopeOrJson) {
+  let parsed = envelopeOrJson;
+  if (typeof envelopeOrJson === 'string') {
+    if (envelopeOrJson.trim().length === 0) {
+      return {
+        validJson: false,
+        hasChecksum: false,
+        checksumVerified: false,
+        crc32Verified: false,
+        tamperDetected: true,
+        expectedChecksum: null,
+        providedChecksum: null,
+        expectedCrc32: null,
+        providedCrc32: null,
+      };
+    }
+    try {
+      parsed = JSON.parse(envelopeOrJson);
+    } catch (_err) {
+      return {
+        validJson: false,
+        hasChecksum: false,
+        checksumVerified: false,
+        crc32Verified: false,
+        tamperDetected: true,
+        expectedChecksum: null,
+        providedChecksum: null,
+        expectedCrc32: null,
+        providedCrc32: null,
+      };
+    }
+  }
+
+  if (!isPlainObject(parsed)) {
+    return {
+      validJson: false,
+      hasChecksum: false,
+      checksumVerified: false,
+      crc32Verified: false,
+      tamperDetected: true,
+      expectedChecksum: null,
+      providedChecksum: null,
+      expectedCrc32: null,
+      providedCrc32: null,
+    };
+  }
+
+  const hasFnv = typeof parsed.checksum === 'string' && parsed.checksum.length > 0;
+  const hasCrc = typeof parsed.crc32Signature === 'string' && parsed.crc32Signature.length > 0;
+  if (!hasFnv && !hasCrc) {
+    return {
+      validJson: true,
+      hasChecksum: false,
+      checksumVerified: true,
+      crc32Verified: true,
+      tamperDetected: false,
+      expectedChecksum: null,
+      providedChecksum: null,
+      expectedCrc32: null,
+      providedCrc32: null,
+    };
+  }
+
+  const { checksum, _loadedFromBackend, ...restWithCrc } = parsed;
+  const expectedChecksum = hasFnv ? computeFnv1aChecksum(JSON.stringify(restWithCrc)) : null;
+  const fnvOk = !hasFnv || expectedChecksum === checksum;
+
+  let expectedCrc32 = null;
+  let crcOk = true;
+  if (hasCrc) {
+    const { crc32Signature, ...restWithoutCrc } = restWithCrc;
+    expectedCrc32 = computeCrc32Checksum(JSON.stringify(restWithoutCrc));
+    crcOk = expectedCrc32 === crc32Signature;
+  }
+
+  const checksumVerified = fnvOk && crcOk;
+  return {
+    validJson: true,
+    hasChecksum: true,
+    checksumVerified,
+    crc32Verified: crcOk,
+    tamperDetected: !checksumVerified,
+    expectedChecksum,
+    providedChecksum: hasFnv ? checksum : null,
+    expectedCrc32,
+    providedCrc32: hasCrc ? parsed.crc32Signature : null,
+  };
+}
+
 function createFailureResult(code, message, extra = {}) {
   return {
     ok: false,
@@ -1134,9 +1271,11 @@ export function adaptV19WardrobeBidirectional(
       : null;
     const plPlayerSlots = isPlainObject(platformRaw.equippedSlots7)
       ? platformRaw.equippedSlots7
-      : isPlainObject(platformRaw.equippedByActor?.player)
-        ? platformRaw.equippedByActor.player
-        : null;
+      : isPlainObject(platformRaw.equippedSlots)
+        ? platformRaw.equippedSlots
+        : isPlainObject(platformRaw.equippedByActor?.player)
+          ? platformRaw.equippedByActor.player
+          : null;
     if (rtPlayerSlots && plPlayerSlots) {
       for (const slotId of FASHION_SLOT_IDS) {
         const a = rtPlayerSlots[slotId] ?? null;
@@ -1515,9 +1654,12 @@ export function adaptV19MaritimeBidirectional(
     const rtIslands = Array.isArray(runtimeRaw.discoveredIslandIds)
       ? runtimeRaw.discoveredIslandIds.map(mapIslandIdToRuntime).sort()
       : null;
-    const plIslands = Array.isArray(platformRaw.discoveredOffshoreIslandIds)
-      ? platformRaw.discoveredOffshoreIslandIds.map(mapIslandIdToRuntime).sort()
-      : null;
+    const rawPlIslands = Array.isArray(platformRaw.discoveredOffshoreIslandIds)
+      ? platformRaw.discoveredOffshoreIslandIds
+      : Array.isArray(platformRaw.discoveredOffshoreIslands)
+        ? platformRaw.discoveredOffshoreIslands
+        : null;
+    const plIslands = rawPlIslands ? rawPlIslands.map(mapIslandIdToRuntime).sort() : null;
     if (rtIslands && plIslands && JSON.stringify(rtIslands) !== JSON.stringify(plIslands)) {
       conflicts.push(
         `maritime.discoveredIslands: v19MaritimeState=${JSON.stringify(rtIslands)} vs maritimeSeafaringState=${JSON.stringify(plIslands)} (kept v19MaritimeState)`
@@ -2248,7 +2390,9 @@ export function adaptV19LeasedPremisesBidirectional(
       ? platformRaw.leasedPremises
       : Array.isArray(platformRaw.leases)
         ? platformRaw.leases
-        : [];
+        : Array.isArray(platformRaw.activeLeaseIds)
+          ? platformRaw.activeLeaseIds.map((id) => ({ premisesId: id }))
+          : [];
     const plIds = plList
       .map((l) => String(l?.premisesId || l?.leaseId || ''))
       .filter(Boolean)
@@ -2650,8 +2794,86 @@ export function toCanonicalSaveEnvelope(v19Snapshot = {}, options = {}) {
         )
       );
     }
-    const pos = isPlainObject(u.position) ? u.position : { x: 0, y: 0, z: 0 };
-    return {
+    const pos = isPlainObject(u.spawnWorldPos)
+      ? u.spawnWorldPos
+      : isPlainObject(u.position)
+        ? u.position
+        : { x: 0, y: 0, z: 0 };
+
+    const rawBody = isPlainObject(u.bodyProfile) ? u.bodyProfile : {};
+    const bodyProfile = {
+      raceId: nonEmptyStringOr(rawBody.raceId, raceId),
+      stature: Math.max(0.5, finiteNumberOr(rawBody.stature, 1.74)),
+      shoulderWidth: Math.max(0.1, finiteNumberOr(rawBody.shoulderWidth, 0.44)),
+      chestDepth: Math.max(0.1, finiteNumberOr(rawBody.chestDepth, 0.24)),
+      waistWidth: Math.max(0.1, finiteNumberOr(rawBody.waistWidth, 0.31)),
+      hipWidth: Math.max(0.1, finiteNumberOr(rawBody.hipWidth, 0.35)),
+      armLength: Math.max(0.1, finiteNumberOr(rawBody.armLength, 0.64)),
+      legLength: Math.max(0.1, finiteNumberOr(rawBody.legLength, 0.86)),
+      headScale: Math.max(0.5, finiteNumberOr(rawBody.headScale, 1.0)),
+      footPlaneY: 0,
+    };
+
+    const extraAppearance = {};
+    const skipAppearanceMeta = new Set([
+      'gold',
+      'balance',
+      'money',
+      'backgroundOriginId',
+    ]);
+    const morphSource = isHero
+      ? face
+      : isPlainObject(u.appearanceMorph)
+        ? u.appearanceMorph
+        : face;
+    for (const [k, v] of Object.entries(morphSource)) {
+      if (!skipAppearanceMeta.has(k) && v !== undefined) {
+        extraAppearance[k] = safeCloneValue(v, v);
+      }
+    }
+
+    const appearanceMorph = {
+      ...extraAppearance,
+      faceShapeId: nonEmptyStringOr(morphSource.faceShapeId, face.faceShapeId),
+      hairstyleId: nonEmptyStringOr(morphSource.hairstyleId, face.hairstyleId),
+      hairColorId: nonEmptyStringOr(morphSource.hairColorId, face.hairColorId),
+      eyeStyleId: nonEmptyStringOr(morphSource.eyeStyleId, face.eyeStyleId),
+      facialMarkId: nonEmptyStringOr(morphSource.facialMarkId, face.facialMarkId),
+      skinToneId: nonEmptyStringOr(morphSource.skinToneId, face.skinToneId),
+      bodyBuildId:
+        BODY_BUILD_TO_CONTRACT[morphSource.bodyBuildId ?? morphSource.bodyBuild] ||
+        BODY_BUILD_TO_CONTRACT[face.bodyBuild] ||
+        'balanced',
+      heightScale: Number(
+        Math.min(
+          HEIGHT_SCALE_MAX,
+          Math.max(HEIGHT_SCALE_MIN, finiteNumberOr(morphSource.heightScale, face.heightScale))
+        ).toFixed(3)
+      ),
+      morphHash: nonEmptyStringOr(morphSource.morphHash, face.morphHash),
+    };
+
+    const rawInventory = isHero
+      ? Array.isArray(snap.inventory)
+        ? snap.inventory
+        : Array.isArray(u.inventory)
+          ? u.inventory
+          : []
+      : Array.isArray(u.inventory)
+        ? u.inventory
+        : [];
+
+    const resolvedGoldGp = isHero
+      ? Math.max(
+          0,
+          finiteNumberOr(
+            u.goldGp ?? snap.goldGp ?? snap.gold,
+            0
+          )
+        )
+      : Math.max(0, finiteNumberOr(u.goldGp, 0));
+
+    const record = {
       id: nonEmptyStringOr(u.id, isHero ? 'hero_0' : 'party_member'),
       name: nonEmptyStringOr(u.name, '艾尔文·星烬'),
       level: Math.max(1, Math.floor(finiteNumberOr(u.level, 1))),
@@ -2665,59 +2887,270 @@ export function toCanonicalSaveEnvelope(v19Snapshot = {}, options = {}) {
       ),
       allegianceFactionId: u.allegianceFactionId ?? (isHero ? face.allegianceFactionId : null),
       abilities,
-      bodyProfile: {
-        raceId,
-        stature: 1.74,
-        shoulderWidth: 0.44,
-        chestDepth: 0.24,
-        waistWidth: 0.31,
-        hipWidth: 0.35,
-        armLength: 0.64,
-        legLength: 0.86,
-        headScale: 1.0,
-        footPlaneY: 0,
-      },
-      appearanceMorph: {
-        faceShapeId: face.faceShapeId,
-        hairstyleId: face.hairstyleId,
-        hairColorId: face.hairColorId,
-        eyeStyleId: face.eyeStyleId,
-        facialMarkId: face.facialMarkId,
-        skinToneId: face.skinToneId,
-        bodyBuildId: BODY_BUILD_TO_CONTRACT[face.bodyBuild] || 'balanced',
-        heightScale: face.heightScale,
-        morphHash: face.morphHash,
-      },
+      bodyProfile,
+      appearanceMorph,
       spawnWorldPos: {
         x: finiteNumberOr(pos.x, 0),
         y: finiteNumberOr(pos.y, 0),
         z: finiteNumberOr(pos.z, 0),
       },
-      goldGp: isHero
-        ? Math.max(0, finiteNumberOr(snap.gold ?? snap.goldGp, 0))
-        : 0,
-      inventory: isHero && Array.isArray(snap.inventory)
-        ? snap.inventory.map(normalizeInventoryEntry)
-        : [],
-      equipped: isPlainObject(u.equipped) ? safeCloneValue(u.equipped, {}) : {},
+      goldGp: resolvedGoldGp,
+      inventory: rawInventory.map(normalizeInventoryEntry),
+      equipped: isPlainObject(u.equipped)
+        ? safeCloneValue(u.equipped, {})
+        : isHero && isPlainObject(snap.equipped)
+          ? safeCloneValue(snap.equipped, {})
+          : {},
     };
+
+    // Preserve falsy-safe combat & vitality fields (including hp: 0, isAlive: false, xp: 0)
+    if (u.hp !== undefined && Number.isFinite(Number(u.hp))) {
+      record.hp = Math.max(0, Number(u.hp));
+    }
+    if (u.maxHp !== undefined && Number.isFinite(Number(u.maxHp))) {
+      record.maxHp = Math.max(1, Number(u.maxHp));
+    }
+    if (u.tempHp !== undefined && Number.isFinite(Number(u.tempHp))) {
+      record.tempHp = Math.max(0, Number(u.tempHp));
+    }
+    if (u.xp !== undefined && Number.isFinite(Number(u.xp))) {
+      record.xp = Math.max(0, Number(u.xp));
+    }
+    if (u.poise !== undefined && Number.isFinite(Number(u.poise))) {
+      record.poise = Math.max(0, Number(u.poise));
+    }
+    if (u.maxPoise !== undefined && Number.isFinite(Number(u.maxPoise))) {
+      record.maxPoise = Math.max(0, Number(u.maxPoise));
+    }
+    if (u.ac !== undefined && Number.isFinite(Number(u.ac))) {
+      record.ac = Number(u.ac);
+    }
+    if (typeof u.isAlive === 'boolean') record.isAlive = u.isAlive;
+    if (typeof u.isDead === 'boolean') record.isDead = u.isDead;
+    if (typeof u.isDowned === 'boolean') record.isDowned = u.isDowned;
+    if (Array.isArray(u.feats)) record.feats = safeCloneValue(u.feats, []);
+    if (Array.isArray(u.knownActions)) record.knownActions = safeCloneValue(u.knownActions, []);
+    if (Array.isArray(u.conditions)) record.conditions = safeCloneValue(u.conditions, []);
+    if (isPlainObject(u.deathSaves)) record.deathSaves = safeCloneValue(u.deathSaves, {});
+
+    return record;
   };
 
-  const companions = Array.isArray(snap.party)
-    ? snap.party.slice(1).map((m) => makeContractCharacter(m, false))
-    : [];
+  const heroSource = isPlainObject(snap.character) ? snap.character : hero;
+  const companions = isPlainObject(snap.character) && Array.isArray(snap.party)
+    ? snap.party.map((m) => makeContractCharacter(m, false))
+    : Array.isArray(snap.party)
+      ? snap.party.slice(1).map((m) => makeContractCharacter(m, false))
+      : [];
 
   const targetSchemaVersion = options.schemaVersion === 20 ? 20 : 19;
+  const rawSlotId = nonEmptyStringOr(options.slotId ?? snap.slotId, 'slot_1')
+    .toLowerCase()
+    .replace(/[^a-z0-9_/-]/g, '');
+  const canonicalSlotId = /^[a-z0-9][a-z0-9_/-]{0,63}$/.test(rawSlotId)
+    ? rawSlotId
+    : 'slot_1';
 
-  return {
+  const heroRecord = makeContractCharacter(heroSource, true);
+  const rawDayCount =
+    snap.dayCount !== undefined && snap.dayCount !== null && Number.isFinite(Number(snap.dayCount))
+      ? Math.max(0, Math.floor(Number(snap.dayCount)))
+      : snap.clock && Number.isInteger(snap.clock.epochDay)
+        ? snap.clock.epochDay + 1
+        : 1;
+
+  const existingClock = isPlainObject(snap.clock) ? snap.clock : null;
+  const clock = existingClock
+    ? {
+        schemaVersion: 1,
+        totalGameSeconds: Math.max(0, finiteNumberOr(existingClock.totalGameSeconds, 0)),
+        fractionalSecond:
+          finiteNumberOr(existingClock.fractionalSecond, 0) >= 0 &&
+          finiteNumberOr(existingClock.fractionalSecond, 0) < 1
+            ? finiteNumberOr(existingClock.fractionalSecond, 0)
+            : 0,
+        epochDay: Math.max(0, Math.floor(finiteNumberOr(existingClock.epochDay, 0))),
+        calendarId: nonEmptyStringOr(existingClock.calendarId, 'cinder_imperial'),
+        baseRate: Math.max(1, finiteNumberOr(existingClock.baseRate, 60)),
+        lastEventSequence: Math.max(0, Math.floor(finiteNumberOr(existingClock.lastEventSequence, 0))),
+      }
+    : {
+        schemaVersion: 1,
+        totalGameSeconds: Math.max(0, finiteNumberOr(snap.playTimeSeconds, 0)),
+        fractionalSecond: 0,
+        epochDay: Math.max(0, rawDayCount > 0 ? rawDayCount - 1 : 0),
+        calendarId: 'cinder_imperial',
+        baseRate: 60,
+        lastEventSequence: 0,
+      };
+
+  const mergedWardrobeSystem = {
+    ...safeCloneValue(adapted.wardrobeFashionAndDyes, {}),
+    ...safeCloneValue(adapted.v19WardrobeState, {}),
+    equippedSlots7: safeCloneValue(adapted.wardrobeFashionAndDyes.equippedSlots7, {}),
+    dyePasteInventory: safeCloneValue(adapted.wardrobeFashionAndDyes.dyePasteInventory, {}),
+    unlockedGarmentIds: safeCloneValue(adapted.wardrobeFashionAndDyes.unlockedGarmentIds, []),
+    garmentDyeOverrides: safeCloneValue(adapted.wardrobeFashionAndDyes.garmentDyeOverrides, {}),
+  };
+
+  const mergedMaritimeSystem = {
+    ...safeCloneValue(adapted.maritimeSeafaringState, {}),
+    ...safeCloneValue(adapted.v19MaritimeState, {}),
+    ownedOrCharteredVessels: safeCloneValue(adapted.maritimeSeafaringState.ownedOrCharteredVessels, []),
+    discoveredOffshoreIslandIds: safeCloneValue(adapted.maritimeSeafaringState.discoveredOffshoreIslandIds, []),
+    navigationStatus: adapted.maritimeSeafaringState.navigationStatus,
+    currentHarborId: adapted.maritimeSeafaringState.currentHarborId,
+    openSeaCoordinates: safeCloneValue(adapted.maritimeSeafaringState.openSeaCoordinates, {}),
+    cargoHoldManifest: safeCloneValue(adapted.maritimeSeafaringState.cargoHoldManifest, []),
+  };
+
+  const mergedLeasesSystem = {
+    ...safeCloneValue(adapted.leasedPremisesAndStaff, {}),
+    ...safeCloneValue(adapted.v19LeasedPremisesState, {}),
+    leasedPremises: safeCloneValue(adapted.leasedPremisesAndStaff.leasedPremises, []),
+    totalPendingCashboxGold: adapted.leasedPremisesAndStaff.totalPendingCashboxGold,
+  };
+
+  const existingSystems = isPlainObject(snap.systems) ? snap.systems : {};
+  const combatSystem = isPlainObject(existingSystems.combat)
+    ? safeCloneValue(existingSystems.combat, null)
+    : {
+        ...(isPlainObject(snap.logHorizonEncounterState)
+          ? safeCloneValue(snap.logHorizonEncounterState, {})
+          : {}),
+        ...(heroRecord.hp !== undefined ? { heroHp: heroRecord.hp } : {}),
+        ...(heroRecord.maxHp !== undefined ? { heroMaxHp: heroRecord.maxHp } : {}),
+      };
+
+  const economySystem = isPlainObject(existingSystems.economy)
+    ? safeCloneValue(existingSystems.economy, null)
+    : {
+        ...(isPlainObject(snap.tradeState) ? safeCloneValue(snap.tradeState, {}) : {}),
+        currencyUnit: 'gp',
+        balanceGp: heroRecord.goldGp,
+        balanceCp: Math.round(heroRecord.goldGp * 100),
+        ...(snap.mithrilOre !== undefined && Number.isFinite(Number(snap.mithrilOre))
+          ? { mithrilOre: Math.max(0, Number(snap.mithrilOre)) }
+          : {}),
+      };
+
+  const companionsSystem = isPlainObject(existingSystems.companions)
+    ? safeCloneValue(existingSystems.companions, null)
+    : isPlainObject(snap.companionPetsState)
+      ? safeCloneValue(snap.companionPetsState, null)
+      : null;
+
+  const mergedExtensions = safeCloneValue(adapted.extensions, {});
+  const preservedOptionalDomains = [
+    'hiddenNpcAffinityCipherBlob',
+    'productionAndEcologyState',
+    'multiplayerSessionPrefs',
+    'guildState',
+    'fishingCookingState',
+    'labyrinthState',
+    'seasonWeatherState',
+    'kingdomSettlementsState',
+    'mountStableState',
+    'homesteadFarmingState',
+    'learnedOverskills',
+    'neutralEnclaveDiplomacyState',
+    'mountBondAndPackState',
+    'armorSetAwakeningState',
+    'worldEvolutionState',
+    'dungeonMeshiCulinaryState',
+    'isekaiGuildAndAppraisalState',
+    'interconnectedSagaSnapshot',
+    'subterraneanLabyrinthState',
+    'ecologyAndHomesteadV18',
+    'unlockedAchievements',
+    'deductionBoardExhibits',
+  ];
+  for (const key of preservedOptionalDomains) {
+    if (snap[key] !== undefined && snap[key] !== null && mergedExtensions[key] === undefined) {
+      mergedExtensions[key] = scrubForbiddenAffinityKeysDeep(safeCloneValue(snap[key], snap[key]));
+    }
+  }
+  mergedExtensions._v19Meta = {
+    ...(isPlainObject(mergedExtensions._v19Meta) ? mergedExtensions._v19Meta : {}),
+    dayCount: rawDayCount,
+    timeOfDay: nonEmptyStringOr(snap.timeOfDay, 'golden_hour'),
+    currentRegionIdx: Math.max(0, finiteNumberOr(snap.currentRegionIdx, 0)),
+    ...(snap.mithrilOre !== undefined && Number.isFinite(Number(snap.mithrilOre))
+      ? { mithrilOre: Math.max(0, Number(snap.mithrilOre)) }
+      : {}),
+  };
+
+  const worldDeltas = isPlainObject(snap.world?.worldDeltas)
+    ? safeCloneValue(snap.world.worldDeltas, {})
+    : {
+        defeatedEnemyIds: Array.isArray(snap.defeatedEnemyIds)
+          ? [...snap.defeatedEnemyIds]
+          : Array.isArray(snap.defeatedEnemies)
+            ? [...snap.defeatedEnemies]
+            : [],
+        lootedChestIds: Array.isArray(snap.lootedChestIds)
+          ? [...snap.lootedChestIds]
+          : Array.isArray(snap.lootedChests)
+            ? [...snap.lootedChests]
+            : [],
+        visitedLocations: Array.isArray(snap.visitedLocations) ? [...snap.visitedLocations] : [],
+        worldFlags: isPlainObject(snap.worldFlags)
+          ? scrubForbiddenAffinityKeysDeep(safeCloneValue(snap.worldFlags, {}))
+          : {},
+      };
+
+  const canonicalFidelity = {
+    ...safeCloneValue(adapted.v19Fidelity, {}),
+    legacySourceVersion: Math.min(
+      targetSchemaVersion,
+      Math.max(
+        1,
+        Math.floor(
+          finiteNumberOr(
+            options.legacySourceVersion ??
+              snap.v19Fidelity?.legacySourceVersion ??
+              snap.legacySourceVersion ??
+              snap.schemaVersion ??
+              snap.version,
+            19
+          )
+        )
+      )
+    ),
+    migratedFromLegacy:
+      typeof options.migratedFromLegacy === 'boolean'
+        ? options.migratedFromLegacy
+        : finiteNumberOr(
+            snap.v19Fidelity?.legacySourceVersion ??
+              snap.legacySourceVersion ??
+              snap.schemaVersion ??
+              snap.version,
+            19
+          ) < targetSchemaVersion,
+    forbiddenAffinityNumbersScrubbed: true,
+    canonicalCounts: {
+      vesselClasses: 4,
+      offshoreIslands: 8,
+      oreVeinTypes: 24,
+      homesteadCrops: 38,
+      bardicScores: 36,
+      musicalInstruments: 12,
+      ...(isPlainObject(snap.v19Fidelity?.canonicalCounts) ? snap.v19Fidelity.canonicalCounts : {}),
+    },
+  };
+
+  const envelopeCore = {
     contractVersion: 1,
     schemaVersion: targetSchemaVersion,
-    gameVersion: nonEmptyStringOr(options.gameVersion, '1.0.0-v19'),
+    gameVersion: nonEmptyStringOr(
+      options.gameVersion ?? snap.gameVersion,
+      targetSchemaVersion === 20 ? '1.0.0-v20' : '1.0.0-v19'
+    ),
     campaignId: nonEmptyStringOr(
       options.campaignId ?? snap.campaignId,
-      `camp_${computeStableHexHash(String(snap.worldSeed || snap.seed || 'CINDER-7042-GORGE'))}`
+      `camp_${computeStableHexHash(String(snap.world?.seed || snap.worldSeed || snap.seed || 'CINDER-7042-GORGE'))}`
     ),
-    slotId: nonEmptyStringOr(snap.slotId, 'slot_1').toLowerCase(),
+    slotId: canonicalSlotId,
     revision: Math.max(0, Math.floor(finiteNumberOr(options.revision ?? snap.revision, 1))),
     savedAtUtc,
     units: {
@@ -2729,55 +3162,67 @@ export function toCanonicalSaveEnvelope(v19Snapshot = {}, options = {}) {
       currencyMinorPerMajor: 100,
     },
     world: {
-      seed: nonEmptyStringOr(snap.worldSeed ?? snap.seed, 'CINDER-7042-GORGE'),
-      generatorVersion: 1,
-      regionId: nonEmptyStringOr(snap.visitedLocations?.[0], 'anchor_mill_gorge'),
-      regionName: nonEmptyStringOr(snap.currentRegionName ?? snap.regionName, '碎石水车峡谷驿'),
-      difficultyId: nonEmptyStringOr(snap.difficultyMode, 'balanced'),
-      worldDeltas: {
-        defeatedEnemyIds: Array.isArray(snap.defeatedEnemyIds) ? [...snap.defeatedEnemyIds] : [],
-        lootedChestIds: Array.isArray(snap.lootedChestIds) ? [...snap.lootedChestIds] : [],
-        worldFlags: isPlainObject(snap.worldFlags) ? safeCloneValue(snap.worldFlags, {}) : {},
-      },
+      seed: nonEmptyStringOr(snap.world?.seed ?? snap.worldSeed ?? snap.seed, 'CINDER-7042-GORGE'),
+      generatorVersion: Math.max(1, Math.floor(finiteNumberOr(snap.world?.generatorVersion, 1))),
+      regionId: nonEmptyStringOr(
+        snap.world?.regionId ?? snap.visitedLocations?.[0],
+        'anchor_mill_gorge'
+      ),
+      regionName: nonEmptyStringOr(
+        snap.world?.regionName ?? snap.currentRegionName ?? snap.regionName,
+        '碎石水车峡谷驿'
+      ),
+      difficultyId: nonEmptyStringOr(
+        snap.world?.difficultyId ?? snap.difficultyMode,
+        'balanced'
+      ),
+      worldDeltas,
     },
-    character: makeContractCharacter(hero, true),
+    character: heroRecord,
     party: companions,
-    clock: {
-      schemaVersion: 1,
-      totalGameSeconds: Math.max(0, finiteNumberOr(snap.playTimeSeconds, 0)),
-      fractionalSecond: 0,
-      epochDay: Math.max(0, Math.floor(finiteNumberOr(snap.dayCount, 1)) - 1),
-      calendarId: 'cinder_imperial',
-      baseRate: 60,
-      lastEventSequence: 0,
-    },
+    clock,
     systems: {
-      combat: isPlainObject(snap.logHorizonEncounterState)
-        ? safeCloneValue(snap.logHorizonEncounterState, null)
-        : null,
-      quests: {
-        sideQuestStates: isPlainObject(snap.sideQuestStates)
-          ? safeCloneValue(snap.sideQuestStates, {})
-          : {},
-        completedQuests: Array.isArray(snap.completedQuests) ? [...snap.completedQuests] : [],
-      },
-      inventory: {
-        affixItems: Array.isArray(snap.affixItems) ? safeCloneValue(snap.affixItems, []) : [],
-        craftingMaterials: isPlainObject(snap.craftingMaterials)
-          ? safeCloneValue(snap.craftingMaterials, {})
-          : {},
-      },
-      wardrobe: safeCloneValue(adapted.wardrobeFashionAndDyes, null),
-      maritime: safeCloneValue(adapted.maritimeSeafaringState, null),
-      leasedPremises: safeCloneValue(adapted.leasedPremisesAndStaff, null),
-      economy: isPlainObject(snap.tradeState) ? safeCloneValue(snap.tradeState, null) : null,
-      companions: isPlainObject(snap.companionPetsState)
-        ? safeCloneValue(snap.companionPetsState, null)
-        : null,
+      combat: Object.keys(combatSystem || {}).length > 0 ? combatSystem : null,
+      quests: isPlainObject(existingSystems.quests)
+        ? safeCloneValue(existingSystems.quests, null)
+        : {
+            sideQuestStates: isPlainObject(snap.sideQuestStates)
+              ? safeCloneValue(snap.sideQuestStates, {})
+              : {},
+            completedQuests: Array.isArray(snap.completedQuests) ? [...snap.completedQuests] : [],
+          },
+      inventory: isPlainObject(existingSystems.inventory)
+        ? safeCloneValue(existingSystems.inventory, null)
+        : {
+            affixItems: Array.isArray(snap.affixItems) ? safeCloneValue(snap.affixItems, []) : [],
+            craftingMaterials: isPlainObject(snap.craftingMaterials)
+              ? safeCloneValue(snap.craftingMaterials, {})
+              : {},
+          },
+      wardrobe: mergedWardrobeSystem,
+      maritime: mergedMaritimeSystem,
+      leasedPremises: mergedLeasesSystem,
+      economy: economySystem,
+      companions: companionsSystem,
     },
-    rngState: null,
-    v19Fidelity: safeCloneValue(adapted.v19Fidelity, {}),
-    extensions: safeCloneValue(adapted.extensions, {}),
+    rngState: isPlainObject(snap.rngState) ? safeCloneValue(snap.rngState, null) : null,
+    v19Fidelity: canonicalFidelity,
+    extensions: mergedExtensions,
+  };
+
+  const shouldSign =
+    options.recomputeChecksum === true ||
+    !snap.checksum ||
+    snap.checksum === '00000000' ||
+    !snap.crc32Signature ||
+    snap.crc32Signature === '00000000';
+
+  if (shouldSign) {
+    return signSavePayload(envelopeCore);
+  }
+
+  return {
+    ...envelopeCore,
     checksum: nonEmptyStringOr(snap.checksum, '00000000'),
     crc32Signature: nonEmptyStringOr(snap.crc32Signature, '00000000'),
   };

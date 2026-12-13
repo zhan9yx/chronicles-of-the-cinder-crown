@@ -30,6 +30,16 @@ import {
   resolveEffectiveDpr,
   computeViewportBudget,
 } from './RenderBudget.js';
+import {
+  CAMERA_PROFILE_NAMES,
+  CAMERA_PROFILES,
+  createCameraProfile,
+  normalizeWheelDelta,
+  computeHorizontalBasisFromYaw,
+  dampScalar,
+  shortestAngleDelta,
+  CameraOrbitController,
+} from '../controllers/CameraOrbitController.js';
 
 const {
   updateShaderUniforms,
@@ -62,6 +72,9 @@ export {
   getBudgetProfile,
   resolveEffectiveDpr,
   computeViewportBudget,
+  CAMERA_PROFILE_NAMES,
+  CAMERA_PROFILES,
+  CameraOrbitController,
 };
 
 /**
@@ -1188,9 +1201,151 @@ export class BG3CameraController {
 
     this._forwardXZ = new THREE.Vector3();
     this._rightXZ = new THREE.Vector3();
+    this._basisView = { forward: this._forwardXZ, right: this._rightXZ };
+    this._desiredCamPos = new THREE.Vector3();
+    this._resolvedCamPos = new THREE.Vector3();
+    this._collisionResolver =
+      typeof options.collisionResolver === 'function' ? options.collisionResolver : null;
+
+    // WP-02-02 Camera profile registry (disjoint exploration/dialogue/tactical clamps)
+    this._profiles = new Map();
+    for (const [name, cfg] of Object.entries(CAMERA_PROFILES)) {
+      this._profiles.set(name, cfg);
+    }
+    this._profiles.set(
+      CAMERA_PROFILE_NAMES.EXPLORATION,
+      createCameraProfile(CAMERA_PROFILES.exploration, {
+        name: CAMERA_PROFILE_NAMES.EXPLORATION,
+        minPitch: this.minPitch,
+        maxPitch: this.maxPitch,
+        minDistance: this.minDistance,
+        maxDistance: this.maxDistance,
+        defaultDistance: this.distance,
+        defaultPitch: this.pitch,
+        fov: this.baseFov,
+        orbitDampingTau: Number.isFinite(options.orbitDampingTau)
+          ? options.orbitDampingTau
+          : 1 / Math.max(0.01, this.damping),
+        zoomDampingTau: Number.isFinite(options.zoomDampingTau)
+          ? options.zoomDampingTau
+          : Math.max(0.12, 1 / Math.max(0.01, this.damping)),
+        targetDampingTau: Number.isFinite(options.targetDampingTau)
+          ? options.targetDampingTau
+          : 1 / Math.max(0.01, this.damping),
+      })
+    );
+    this._activeProfileName = CAMERA_PROFILE_NAMES.EXPLORATION;
+    this._activeProfile = this._profiles.get(this._activeProfileName);
+    this.dragThresholdPx = Number.isFinite(options.dragThresholdPx) ? options.dragThresholdPx : 5;
+    this.orbitDragYawSensitivity = Number.isFinite(options.orbitDragYawSensitivity)
+      ? options.orbitDragYawSensitivity
+      : 0.0065;
+    this.orbitDragPitchSensitivity = Number.isFinite(options.orbitDragPitchSensitivity)
+      ? options.orbitDragPitchSensitivity
+      : 0.0052;
 
     this._bindEvents();
     this._syncCameraTransform();
+  }
+
+  /**
+   * Zero-allocation horizontal XZ basis for camera-relative movement (`camForwardXZ`, `camRightXZ`).
+   */
+  getHorizontalBasis(outForward = null, outRight = null) {
+    const fwd = outForward || this._forwardXZ;
+    const right = outRight || this._rightXZ;
+    computeHorizontalBasisFromYaw(this.currentYaw, fwd, right);
+    this._basisView.forward = fwd;
+    this._basisView.right = right;
+    return this._basisView;
+  }
+
+  /**
+   * Switch active camera profile (`exploration`, `dialogue`, `tactical`, `mounted`, `ship`)
+   * without conflicting distance or pitch clamps across modes.
+   */
+  setCameraProfile(profileName, overrides = null, opts = {}) {
+    const base = this._profiles.get(profileName) || CAMERA_PROFILES[profileName];
+    if (!base) {
+      throw new Error(`Unknown camera profile: "${profileName}"`);
+    }
+    const nextProfile = overrides
+      ? createCameraProfile(base, { ...overrides, name: profileName })
+      : base;
+    this._profiles.set(profileName, nextProfile);
+    this._activeProfileName = profileName;
+    this._activeProfile = nextProfile;
+    this.minPitch = nextProfile.minPitch;
+    this.maxPitch = nextProfile.maxPitch;
+    this.minDistance = nextProfile.minDistance;
+    this.maxDistance = nextProfile.maxDistance;
+    if (opts.applyDefaults) {
+      this.pitch = nextProfile.defaultPitch;
+      this.distance = nextProfile.defaultDistance;
+      this.targetFov = nextProfile.fov;
+    } else {
+      this.pitch = THREE.MathUtils.clamp(this.pitch, this.minPitch, this.maxPitch);
+      this.distance = THREE.MathUtils.clamp(this.distance, this.minDistance, this.maxDistance);
+    }
+    if (opts.immediate) {
+      this.currentPitch = this.pitch;
+      this.currentDistance = this.distance;
+      this._syncCameraTransform();
+    }
+    return this._activeProfile;
+  }
+
+  getCameraProfile() {
+    return this._activeProfile;
+  }
+
+  getCameraProfileName() {
+    return this._activeProfileName;
+  }
+
+  setCameraCollisionResolver(resolverFn) {
+    this._collisionResolver = typeof resolverFn === 'function' ? resolverFn : null;
+  }
+
+  applyOrbitDelta(deltaX, deltaY = 0, opts = {}) {
+    if ((this.inDialogue || !this._activeProfile.allowOrbit) && !opts.force) return false;
+    const yawSens = Number.isFinite(opts.yawSensitivity)
+      ? opts.yawSensitivity
+      : this.orbitDragYawSensitivity;
+    const pitchSens = Number.isFinite(opts.pitchSensitivity)
+      ? opts.pitchSensitivity
+      : this.orbitDragPitchSensitivity;
+    this.yaw -= (Number(deltaX) || 0) * yawSens;
+    this.pitch = THREE.MathUtils.clamp(
+      this.pitch + (Number(deltaY) || 0) * pitchSens,
+      this.minPitch,
+      this.maxPitch
+    );
+    return true;
+  }
+
+  applyOrbitYawRate(rateRadPerSec, dt) {
+    if (this.inDialogue || !this._activeProfile.allowOrbit) return false;
+    if (!Number.isFinite(rateRadPerSec) || !Number.isFinite(dt) || dt <= 0) return false;
+    this.yaw += rateRadPerSec * dt;
+    return true;
+  }
+
+  applyWheelZoom(rawDeltaY, deltaMode = 0) {
+    if (this.inDialogue || !this._activeProfile.allowZoom) return this.distance;
+    const zoomStep = this.computeWheelZoomStep(rawDeltaY, this.distance, deltaMode);
+    this.distance = THREE.MathUtils.clamp(
+      this.distance + zoomStep,
+      this.minDistance,
+      this.maxDistance
+    );
+    return this.distance;
+  }
+
+  resetTransientInput() {
+    this.keys.clear();
+    this._dragMode = null;
+    this._dragAccumPx = 0;
   }
 
   setBounds(bounds) {
@@ -1246,12 +1401,18 @@ export class BG3CameraController {
 
     if (!this.inDialogue) {
       this._savedTacticalState = {
+        profileName: this._activeProfileName,
+        minPitch: this.minPitch,
+        maxPitch: this.maxPitch,
+        minDistance: this.minDistance,
+        maxDistance: this.maxDistance,
         target: this.target.clone(),
         yaw: this.yaw,
         pitch: this.pitch,
         distance: this.distance,
         fov: this.baseFov,
       };
+      this.setCameraProfile(CAMERA_PROFILE_NAMES.DIALOGUE);
     }
 
     this.inDialogue = true;
@@ -1272,16 +1433,17 @@ export class BG3CameraController {
       desiredYaw = this.currentYaw + THREE.MathUtils.degToRad(12);
     }
 
-    const deltaYaw = Math.atan2(
-      Math.sin(desiredYaw - this.currentYaw),
-      Math.cos(desiredYaw - this.currentYaw)
-    );
+    const deltaYaw = shortestAngleDelta(this.currentYaw, desiredYaw);
 
     this.target.copy(lookPoint);
     this.yaw = this.currentYaw + deltaYaw;
-    this.pitch = THREE.MathUtils.degToRad(17);
-    this.distance = 3.9;
-    this.targetFov = 29;
+    this.pitch = THREE.MathUtils.clamp(
+      THREE.MathUtils.degToRad(17),
+      this.minPitch,
+      this.maxPitch
+    );
+    this.distance = THREE.MathUtils.clamp(3.9, this.minDistance, this.maxDistance);
+    this.targetFov = this._activeProfile.fov;
   }
 
   /**
@@ -1292,27 +1454,23 @@ export class BG3CameraController {
     this.inDialogue = false;
 
     if (this._savedTacticalState) {
-      this.target.copy(this._savedTacticalState.target);
-      const savedYaw = this._savedTacticalState.yaw;
-      const deltaYaw = Math.atan2(
-        Math.sin(savedYaw - this.currentYaw),
-        Math.cos(savedYaw - this.currentYaw)
-      );
+      const saved = this._savedTacticalState;
+      this.setCameraProfile(saved.profileName || CAMERA_PROFILE_NAMES.EXPLORATION, {
+        minPitch: saved.minPitch,
+        maxPitch: saved.maxPitch,
+        minDistance: saved.minDistance,
+        maxDistance: saved.maxDistance,
+      });
+      this.target.copy(saved.target);
+      const deltaYaw = shortestAngleDelta(this.currentYaw, saved.yaw);
       this.yaw = this.currentYaw + deltaYaw;
-      this.pitch = THREE.MathUtils.clamp(
-        this._savedTacticalState.pitch,
-        this.minPitch,
-        this.maxPitch
-      );
-      this.distance = THREE.MathUtils.clamp(
-        this._savedTacticalState.distance,
-        this.minDistance,
-        this.maxDistance
-      );
-      this.targetFov = this._savedTacticalState.fov ?? this.baseFov;
+      this.pitch = THREE.MathUtils.clamp(saved.pitch, this.minPitch, this.maxPitch);
+      this.distance = THREE.MathUtils.clamp(saved.distance, this.minDistance, this.maxDistance);
+      this.targetFov = saved.fov ?? this.baseFov;
       this._savedTacticalState = null;
     } else {
-      this.pitch = THREE.MathUtils.degToRad(44);
+      this.setCameraProfile(CAMERA_PROFILE_NAMES.EXPLORATION);
+      this.pitch = THREE.MathUtils.clamp(THREE.MathUtils.degToRad(44), this.minPitch, this.maxPitch);
       this.distance = THREE.MathUtils.clamp(24.0, this.minDistance, this.maxDistance);
       this.targetFov = this.baseFov;
     }
@@ -1327,11 +1485,7 @@ export class BG3CameraController {
 
   _panGroundPlane(rightUnits, forwardUnits) {
     if (this.inDialogue) return;
-    const sinY = Math.sin(this.currentYaw);
-    const cosY = Math.cos(this.currentYaw);
-
-    this._forwardXZ.set(-sinY, 0, -cosY);
-    this._rightXZ.set(cosY, 0, -sinY);
+    this.getHorizontalBasis(this._forwardXZ, this._rightXZ);
 
     this.target.addScaledVector(this._rightXZ, rightUnits);
     this.target.addScaledVector(this._forwardXZ, forwardUnits);
@@ -1410,12 +1564,16 @@ export class BG3CameraController {
     }
 
     const smoothLambda = this.inDialogue ? this.damping * 0.72 : this.damping;
-    this.currentTarget.x = damp(this.currentTarget.x, this.target.x, smoothLambda, clampedDt);
-    this.currentTarget.y = damp(this.currentTarget.y, this.target.y, smoothLambda, clampedDt);
-    this.currentTarget.z = damp(this.currentTarget.z, this.target.z, smoothLambda, clampedDt);
-    this.currentYaw = damp(this.currentYaw, this.yaw, smoothLambda, clampedDt);
-    this.currentPitch = damp(this.currentPitch, this.pitch, smoothLambda, clampedDt);
-    this.currentDistance = damp(this.currentDistance, this.distance, smoothLambda, clampedDt);
+    const targetTau = this._activeProfile?.targetDampingTau ?? 1 / Math.max(0.01, smoothLambda);
+    const orbitTau = this._activeProfile?.orbitDampingTau ?? 1 / Math.max(0.01, smoothLambda);
+    const zoomTau = this._activeProfile?.zoomDampingTau ?? 1 / Math.max(0.01, smoothLambda);
+
+    this.currentTarget.x = dampScalar(this.currentTarget.x, this.target.x, targetTau, clampedDt);
+    this.currentTarget.y = dampScalar(this.currentTarget.y, this.target.y, targetTau, clampedDt);
+    this.currentTarget.z = dampScalar(this.currentTarget.z, this.target.z, targetTau, clampedDt);
+    this.currentYaw = dampScalar(this.currentYaw, this.yaw, orbitTau, clampedDt);
+    this.currentPitch = dampScalar(this.currentPitch, this.pitch, orbitTau, clampedDt);
+    this.currentDistance = dampScalar(this.currentDistance, this.distance, zoomTau, clampedDt);
 
     const desiredEffectiveFov = this.targetFov + this._fovPunch;
     if (Math.abs(this.camera.fov - desiredEffectiveFov) > 0.015) {
@@ -1429,9 +1587,10 @@ export class BG3CameraController {
   /**
    * Computes non-linear progressive wheel zoom delta: ultra-fine micro-stepping at close range
    * (6.5m..16m for characters & 3D cookware) and smooth panoramic glide at high altitude (40m..125m).
+   * Normalizes DOM wheel deltaMode (pixel/line/page) to prevent trackpad or stepped-mouse spikes.
    */
-  computeWheelZoomStep(rawDeltaY, refDistance = this.distance) {
-    const clampedDelta = THREE.MathUtils.clamp(rawDeltaY, -180, 180);
+  computeWheelZoomStep(rawDeltaY, refDistance = this.distance, deltaMode = 0) {
+    const clampedDelta = normalizeWheelDelta(rawDeltaY, deltaMode, 180);
     const span = Math.max(1.0, this.maxDistance - this.minDistance);
     const zoomT = THREE.MathUtils.clamp((refDistance - this.minDistance) / span, 0, 1);
     const proportionalRate = THREE.MathUtils.lerp(0.00062, 0.00112, Math.sqrt(zoomT));
@@ -1449,7 +1608,21 @@ export class BG3CameraController {
     const camZ = this.currentTarget.z + Math.cos(this.currentYaw) * horizDist + this._shakeOffset.z;
 
     this._lookTargetWithShake.copy(this.currentTarget).addScaledVector(this._shakeOffset, 0.55);
-    this.camera.position.set(camX, camY, camZ);
+    if (this._collisionResolver) {
+      this._desiredCamPos.set(camX, camY, camZ);
+      this._resolvedCamPos.copy(this._desiredCamPos);
+      const resolved = this._collisionResolver(
+        this._lookTargetWithShake,
+        this._desiredCamPos,
+        this._resolvedCamPos
+      );
+      if (resolved && resolved !== this._resolvedCamPos) {
+        this._resolvedCamPos.set(resolved.x, resolved.y, resolved.z);
+      }
+      this.camera.position.copy(this._resolvedCamPos);
+    } else {
+      this.camera.position.set(camX, camY, camZ);
+    }
     this.camera.lookAt(this._lookTargetWithShake);
   }
 
@@ -1476,8 +1649,7 @@ export class BG3CameraController {
     };
 
     this._onBlur = () => {
-      this.keys.clear();
-      this._dragMode = null;
+      this.resetTransientInput();
       this._pointerInside = false;
     };
 
@@ -1514,19 +1686,14 @@ export class BG3CameraController {
       this._lastPointerY = e.clientY;
 
       this._dragAccumPx += Math.hypot(dx, dy);
-      if (this._dragAccumPx > 6) {
+      if (this._dragAccumPx > this.dragThresholdPx) {
         this._lastInteractionWasDrag = true;
-      } else if (this._dragMode === 'pan') {
+      } else {
         return;
       }
 
       if (this._dragMode === 'orbit') {
-        this.yaw -= dx * 0.0065;
-        this.pitch = THREE.MathUtils.clamp(
-          this.pitch + dy * 0.0052,
-          this.minPitch,
-          this.maxPitch
-        );
+        this.applyOrbitDelta(dx, dy);
       } else if (this._dragMode === 'pan') {
         const panFactor = this.currentDistance * 0.00145;
         this._panGroundPlane(-dx * panFactor, dy * panFactor);
@@ -1549,15 +1716,10 @@ export class BG3CameraController {
       e.preventDefault();
       if (this.inDialogue) return;
       if (this.tacticalDirector?.isInCombat) {
-        this.tacticalDirector.applyTacticalWheelZoom(e.deltaY);
+        this.tacticalDirector.applyTacticalWheelZoom(normalizeWheelDelta(e.deltaY, e.deltaMode, 180));
         return;
       }
-      const zoomStep = this.computeWheelZoomStep(e.deltaY, this.distance);
-      this.distance = THREE.MathUtils.clamp(
-        this.distance + zoomStep,
-        this.minDistance,
-        this.maxDistance
-      );
+      this.applyWheelZoom(e.deltaY, e.deltaMode);
     };
 
     this._onTouchStart = (e) => {
@@ -7702,6 +7864,35 @@ export class SceneRenderer3D {
 
   exitDialogueCamera() {
     this.cameraController.exitDialogueCamera();
+  }
+
+  // WP-02-02 Camera horizontal basis, profile, orbit/zoom, and collision hooks
+  getCameraHorizontalBasis(outForward = null, outRight = null) {
+    return this.cameraController.getHorizontalBasis(outForward, outRight);
+  }
+
+  setCameraProfile(profileName, overrides = null, opts = {}) {
+    return this.cameraController.setCameraProfile(profileName, overrides, opts);
+  }
+
+  getCameraProfile() {
+    return this.cameraController.getCameraProfile();
+  }
+
+  applyCameraOrbitDelta(deltaX, deltaY = 0, opts = {}) {
+    return this.cameraController.applyOrbitDelta(deltaX, deltaY, opts);
+  }
+
+  applyCameraWheelZoom(rawDeltaY, deltaMode = 0) {
+    return this.cameraController.applyWheelZoom(rawDeltaY, deltaMode);
+  }
+
+  resetCameraTransientInput() {
+    this.cameraController.resetTransientInput();
+  }
+
+  setCameraCollisionResolver(resolverFn) {
+    this.cameraController.setCameraCollisionResolver(resolverFn);
   }
 
   enterTacticalCombatCamera(combatCenterOrOptions = {}) {
