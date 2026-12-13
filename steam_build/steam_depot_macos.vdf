@@ -1,0 +1,15 @@
+"DepotBuildConfig"
+{
+	"DepotID" "3289412"
+	"ContentRoot" "macos"
+	"FileMapping"
+	{
+		"LocalPath" "烬冠之门.app/*"
+		"DepotPath" "烬冠之门.app"
+		"recursive" "1"
+	}
+	"FileExclusion" "*.dSYM"
+	"FileExclusion" ".DS_Store"
+	"FileExclusion" "steam_appid.txt"
+	"FileExclusion" "saves/*"
+}

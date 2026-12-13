@@ -1,0 +1,15 @@
+"DepotBuildConfig"
+{
+	"DepotID" "3289413"
+	"ContentRoot" "linux"
+	"FileMapping"
+	{
+		"LocalPath" "*"
+		"DepotPath" "."
+		"recursive" "1"
+	}
+	"FileExclusion" "*.debug"
+	"FileExclusion" "*.tmp"
+	"FileExclusion" "steam_appid.txt"
+	"FileExclusion" "saves/*"
+}

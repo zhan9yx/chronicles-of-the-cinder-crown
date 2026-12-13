@@ -1,0 +1,16 @@
+"AppBuild"
+{
+	"AppID" "3289410"
+	"Desc" "Chronicles of the Cinder Crown (Jin Guan Zhi Men) v1.0.0 Multi-Platform Release"
+	"Preview" "0"
+	"Local" ""
+	"SetLive" ""
+	"ContentRoot" "../steam_content"
+	"BuildOutput" "../steam_output"
+	"Depots"
+	{
+		"3289411" "steam_depot_windows.vdf"
+		"3289412" "steam_depot_macos.vdf"
+		"3289413" "steam_depot_linux.vdf"
+	}
+}
