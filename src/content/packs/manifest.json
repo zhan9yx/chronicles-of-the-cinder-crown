@@ -1,5 +1,211 @@
 {
   "schemaVersion": 1,
   "contractVersion": 1,
-  "packs": []
+  "packs": [
+    {
+      "packId": "pack_c1_biomes_surface_wonders",
+      "domain": "biomes",
+      "packVersion": "1.0.0",
+      "modulePath": "./biomes/index.js",
+      "baseClassesUsed": [
+        "BiomeAndLandformBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c1_flora_instanced_botany",
+      "domain": "flora",
+      "packVersion": "1.0.0",
+      "modulePath": "./flora/index.js",
+      "baseClassesUsed": [
+        "BiomeAndLandformBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c1_subterranean_six_strata",
+      "domain": "subterranean",
+      "packVersion": "1.0.0",
+      "modulePath": "./subterranean/index.js",
+      "baseClassesUsed": [
+        "SubterraneanStratumBiomeBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_astral_monastic_order",
+        "marches_ironthorn"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c1_buildings_rural_massing",
+      "domain": "buildings_rural",
+      "packVersion": "1.0.0",
+      "modulePath": "./buildings_rural/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalMassingAndDecayBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "domain": "buildings_civic",
+      "packVersion": "1.0.0",
+      "modulePath": "./buildings_civic/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalBuildingBase",
+        "ArchitecturalComplexBase",
+        "ArchitecturalMassingAndDecayBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c1_labyrinth_structures_enclaves",
+      "domain": "labyrinth_structures",
+      "packVersion": "1.0.0",
+      "modulePath": "./labyrinth_structures/index.js",
+      "baseClassesUsed": [
+        "LabyrinthInhabitedStructureBase",
+        "SubterraneanSparseEnclaveBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "neutral_mistfen_apothecary_coven",
+        "kingdom_morningstar",
+        "marches_ironthorn"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "domain": "furnishings",
+      "packVersion": "1.0.0",
+      "modulePath": "./furnishings/index.js",
+      "baseClassesUsed": [
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "domain": "premises",
+      "packVersion": "1.0.0",
+      "modulePath": "./premises/index.js",
+      "baseClassesUsed": [
+        "LeasablePremisesArchetypeBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c1_settlement_layouts_landmarks",
+      "domain": "settlement_layouts",
+      "packVersion": "1.0.0",
+      "modulePath": "./settlement_layouts/index.js",
+      "baseClassesUsed": [
+        "PolityNationArchetype",
+        "SettlementLayoutPlannerBase",
+        "ArchitecturalBuildingBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c1_weather_curtains_volumetric",
+      "domain": "weather_curtains",
+      "packVersion": "1.0.0",
+      "modulePath": "./weather_curtains/index.js",
+      "baseClassesUsed": [
+        "VolumetricWeatherCurtainProfileBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    }
+  ]
 }

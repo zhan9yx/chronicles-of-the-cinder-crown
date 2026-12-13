@@ -1,0 +1,1466 @@
+/**
+ * @file src/content/packs/settlement_layouts/planners.js
+ * Section B: Five Settlement Urban & Defensive Topology Planners
+ * (`SettlementLayoutPlannerBase`, `category: 'complex'`, `allowSubmergedBelowZero: true`).
+ *
+ * Implements:
+ *   10. c1_settle_planner_pastoral_hamlet       (village, Tier 1)
+ *   11. c1_settle_planner_crossroad_market_town (market_town, Tier 3)
+ *   12. c1_settle_planner_concentric_royal_capital (grand_city, Tier 5)
+ *   13. c1_settle_planner_coastal_harbor_port   (market_town, Tier 4)
+ *   14. c1_settle_planner_mountain_bastion_citadel (border_citadel, Tier 5)
+ */
+
+import {
+  SettlementLayoutPlannerBase,
+  PROSPERITY_STATES,
+  normalizeProsperityState,
+} from '../../../registry/PolymorphicBaseClasses.js';
+import {
+  MicroVoxelGrid,
+  MAT_BUCKET_MATTE,
+  MAT_BUCKET_METAL,
+  MAT_BUCKET_EMISSIVE,
+  buildGreedyVoxelAssetHandle,
+  hashCoords3,
+  makeAabbCollider,
+  makeIconRecipe,
+  makeInteractionSocket,
+  makeSurfaceSpan,
+} from './voxelMesher.js';
+import { resolvePolityArchetype } from './polities.js';
+
+function getResolvedPolityFromCtx(ctx) {
+  const resolved = resolvePolityArchetype(ctx.polity || ctx.polityId);
+  ctx.polity = resolved;
+  ctx.polityId = resolved.id;
+  return resolved;
+}
+
+/**
+ * Splits a proposed axis-aligned solid defense wall box around all gate corridors
+ * so solid wall segments NEVER obstruct any gate passage corridor.
+ */
+function pushSafeSolidWallSegments(ctx, rawWallBox, extraProps = {}, gateMargin = 0.65) {
+  let segments = [
+    {
+      minX: Math.min(rawWallBox.minX, rawWallBox.maxX),
+      maxX: Math.max(rawWallBox.minX, rawWallBox.maxX),
+      minZ: Math.min(rawWallBox.minZ, rawWallBox.maxZ),
+      maxZ: Math.max(rawWallBox.minZ, rawWallBox.maxZ),
+    },
+  ];
+
+  const isHorizontalAlongX =
+    segments[0].maxX - segments[0].minX >= segments[0].maxZ - segments[0].minZ;
+
+  for (const gate of ctx.gateCorridors) {
+    const nextSegments = [];
+    for (const seg of segments) {
+      if (!SettlementLayoutPlannerBase.boxesOverlap2D(seg, gate, gateMargin)) {
+        nextSegments.push(seg);
+        continue;
+      }
+      if (isHorizontalAlongX) {
+        const cutLeft = gate.minX - gateMargin;
+        const cutRight = gate.maxX + gateMargin;
+        if (cutLeft - seg.minX >= 1.2) {
+          nextSegments.push({ ...seg, maxX: cutLeft });
+        }
+        if (seg.maxX - cutRight >= 1.2) {
+          nextSegments.push({ ...seg, minX: cutRight });
+        }
+      } else {
+        const cutNorth = gate.minZ - gateMargin;
+        const cutSouth = gate.maxZ + gateMargin;
+        if (cutNorth - seg.minZ >= 1.2) {
+          nextSegments.push({ ...seg, maxZ: cutNorth });
+        }
+        if (seg.maxZ - cutSouth >= 1.2) {
+          nextSegments.push({ ...seg, minZ: cutSouth });
+        }
+      }
+    }
+    segments = nextSegments;
+  }
+
+  const added = [];
+  for (let i = 0; i < segments.length; i += 1) {
+    const seg = segments[i];
+    const blocked = ctx.gateCorridors.some((g) =>
+      SettlementLayoutPlannerBase.boxesOverlap2D(seg, g, 0.25)
+    );
+    if (blocked) continue;
+    const rec = {
+      id: `${rawWallBox.id || 'wall'}_seg_${ctx.defenses.length + 1}`,
+      kind: extraProps.kind || 'curtain_wall',
+      minX: seg.minX,
+      maxX: seg.maxX,
+      minZ: seg.minZ,
+      maxZ: seg.maxZ,
+      elevationY: Number(extraProps.elevationY ?? 0),
+      heightM: Number(extraProps.heightM ?? 5.5),
+      isGatePassage: false,
+      allowsPassage: false,
+      ...extraProps,
+    };
+    ctx.defenses.push(rec);
+    added.push(rec);
+  }
+  return added;
+}
+
+function pushSafeBastionTower(ctx, towerBox, extraProps = {}) {
+  const box = {
+    minX: Math.min(towerBox.minX, towerBox.maxX),
+    maxX: Math.max(towerBox.minX, towerBox.maxX),
+    minZ: Math.min(towerBox.minZ, towerBox.maxZ),
+    maxZ: Math.max(towerBox.minZ, towerBox.maxZ),
+  };
+  if (ctx.gateCorridors.some((g) => SettlementLayoutPlannerBase.boxesOverlap2D(box, g, 0.35))) {
+    return null;
+  }
+  const rec = {
+    id: towerBox.id || `tower_${ctx.defenses.length + 1}`,
+    kind: 'bastion_tower',
+    ...box,
+    elevationY: Number(extraProps.elevationY ?? 0),
+    heightM: Number(extraProps.heightM ?? 8.5),
+    isGatePassage: false,
+    allowsPassage: false,
+    ...extraProps,
+  };
+  ctx.defenses.push(rec);
+  return rec;
+}
+
+function pushGatehousePassage(ctx, gateCorridor, extraProps = {}) {
+  const rec = {
+    id: `gatehouse_${gateCorridor.id}`,
+    kind: 'gatehouse_arch',
+    direction: gateCorridor.direction,
+    minX: gateCorridor.minX,
+    maxX: gateCorridor.maxX,
+    minZ: gateCorridor.minZ,
+    maxZ: gateCorridor.maxZ,
+    elevationY: Number(gateCorridor.y ?? 0),
+    clearWidthM: Math.min(
+      gateCorridor.maxX - gateCorridor.minX,
+      gateCorridor.maxZ - gateCorridor.minZ
+    ),
+    isGatePassage: true,
+    allowsPassage: true,
+    ...extraProps,
+  };
+  ctx.defenses.push(rec);
+  return rec;
+}
+
+function pushSafeDecorProp(ctx, candidateProp) {
+  const hw = Number(candidateProp.halfExtent ?? 0.75);
+  const box = {
+    minX: candidateProp.x - hw,
+    maxX: candidateProp.x + hw,
+    minZ: candidateProp.z - hw,
+    maxZ: candidateProp.z + hw,
+  };
+  if (ctx.gateCorridors.some((g) => SettlementLayoutPlannerBase.boxesOverlap2D(box, g, 0.2))) {
+    return null;
+  }
+  if (
+    !candidateProp.allowOnPlaza &&
+    ctx.roadCorridors.some((r) => SettlementLayoutPlannerBase.boxesOverlap2D(box, r, 0.1))
+  ) {
+    return null;
+  }
+  if (ctx.lots.some((l) => SettlementLayoutPlannerBase.boxesOverlap2D(box, l, 0.15))) {
+    return null;
+  }
+  const prop = {
+    id: candidateProp.id || `decor_${ctx.decorProps.length + 1}`,
+    ...candidateProp,
+    ...box,
+  };
+  ctx.decorProps.push(prop);
+  return prop;
+}
+
+/* ============================================================================
+ * 10. Pastoral Hamlet Layout Planner (`village`, Tier 1)
+ * ========================================================================== */
+export class PastoralHamletLayoutPlanner extends SettlementLayoutPlannerBase {
+  constructor(config = {}) {
+    super({
+      id: 'c1_settle_planner_pastoral_hamlet',
+      name: '河谷田园农牧村落规划模板',
+      nameEn: 'Pastoral River-Valley Hamlet Planner',
+      settlementType: 'village',
+      tier: 1,
+      footprintRadius: 28,
+      concentricRings: 1,
+      gateDirections: ['+z', '-z'],
+      mainStreetWidthM: 4.5,
+      minParcelClearanceM: 1.2,
+      ...config,
+    });
+  }
+
+  planCoreZone(ctx) {
+    const polity = getResolvedPolityFromCtx(ctx);
+    const core = {
+      id: 'hamlet_village_green_well',
+      label: '村心古井草坪集市坪',
+      minX: -5.5,
+      maxX: 5.5,
+      minZ: -5.5,
+      maxZ: 5.5,
+      elevationY: 0,
+      polityStyleId: polity.canonicalPolityId || polity.id,
+    };
+    ctx.coreZone = core;
+    this.reserveCorridor(ctx, core, 'reserved');
+    ctx.walkableFloors.push({
+      id: 'floor_hamlet_green',
+      minX: -5.5,
+      maxX: 5.5,
+      minZ: -5.5,
+      maxZ: 5.5,
+      y: 0,
+      label: 'village_green',
+    });
+  }
+
+  planStreetNetwork(ctx) {
+    const r = ctx.footprintRadius;
+    const hw = ctx.mainStreetWidthM * 0.5;
+
+    // South & North rural timber-arch gate corridors
+    this.reserveCorridor(
+      ctx,
+      { id: 'gate_south_lane', minX: -hw - 0.6, maxX: hw + 0.6, minZ: r - 4, maxZ: r + 3, y: 0, direction: '+z' },
+      'gate'
+    );
+    this.reserveCorridor(
+      ctx,
+      { id: 'gate_north_lane', minX: -hw - 0.6, maxX: hw + 0.6, minZ: -r - 3, maxZ: -r + 4, y: 0, direction: '-z' },
+      'gate'
+    );
+
+    // Main North-South country lane & East-West farmstead footpath
+    const nsRoad = this.reserveCorridor(
+      ctx,
+      { id: 'road_ns_main', minX: -hw, maxX: hw, minZ: -r + 4, maxZ: r - 4, y: 0, direction: 'ns' },
+      'road'
+    );
+    const ewLane = this.reserveCorridor(
+      ctx,
+      { id: 'road_ew_farm', minX: -r + 5, maxX: r - 5, minZ: -2.0, maxZ: 2.0, y: 0, direction: 'ew' },
+      'road'
+    );
+    ctx.streets.push(nsRoad, ewLane);
+  }
+
+  planFunctionalDistrictLots(ctx) {
+    const polity = getResolvedPolityFromCtx(ctx);
+    const roofType = polity.roofStyle?.profileType || 'tudor_steep';
+    const specs = [
+      { id: 'lot_elder_hearth', role: 'village_elder_cottage', district: 'civic', minX: 7.0, maxX: 14.5, minZ: 4.0, maxZ: 11.0, facing: '-x' },
+      { id: 'lot_barter_barn', role: 'village_barter_stall', district: 'market', minX: -14.5, maxX: -7.0, minZ: 4.0, maxZ: 11.0, facing: '+x' },
+      { id: 'lot_smithy_shed', role: 'rural_smithy', district: 'artisan', minX: 7.0, maxX: 14.0, minZ: -11.5, maxZ: -4.5, facing: '-x' },
+      { id: 'lot_herb_cottage', role: 'herbalist_hut', district: 'artisan', minX: -14.0, maxX: -7.0, minZ: -11.5, maxZ: -4.5, facing: '+x' },
+      { id: 'lot_granary_mill', role: 'grain_barn', district: 'agrarian', minX: 16.0, maxX: 23.0, minZ: 4.5, maxZ: 13.0, facing: '-z' },
+      { id: 'lot_shepherd_fold', role: 'livestock_croft', district: 'agrarian', minX: -23.0, maxX: -16.0, minZ: 4.5, maxZ: 13.0, facing: '-z' },
+      { id: 'lot_east_farmhouse', role: 'yeoman_cottage', district: 'residential', minX: 7.5, maxX: 15.0, minZ: 14.0, maxZ: 21.0, facing: '-x' },
+      { id: 'lot_west_farmhouse', role: 'yeoman_cottage', district: 'residential', minX: -15.0, maxX: -7.5, minZ: 14.0, maxZ: 21.0, facing: '+x' },
+      { id: 'lot_north_orchard_hut', role: 'orchard_cottage', district: 'residential', minX: 15.5, maxX: 22.5, minZ: -14.0, maxZ: -6.5, facing: '+z' },
+      { id: 'lot_northwest_cot', role: 'woodcutter_cottage', district: 'residential', minX: -22.5, maxX: -15.5, minZ: -14.0, maxZ: -6.5, facing: '+z' },
+    ];
+    for (const s of specs) {
+      this.allocateParcel(ctx, {
+        ...s,
+        elevationY: 0,
+        polityId: polity.id,
+        roofProfileType: roofType,
+      });
+    }
+  }
+
+  planPerimeterDefensesAndGates(ctx) {
+    const polity = getResolvedPolityFromCtx(ctx);
+    const r = ctx.footprintRadius - 1.5;
+    const thick = 1.2;
+    const fenceMeta = {
+      kind: 'rustic_fieldstone_timber_fence',
+      heightM: 2.2,
+      outerBarrierType: polity.fortificationStyle?.outerBarrierType || 'fieldstone_hedge',
+    };
+
+    pushSafeSolidWallSegments(ctx, { id: 'hamlet_fence_south', minX: -r, maxX: r, minZ: r - thick, maxZ: r }, fenceMeta);
+    pushSafeSolidWallSegments(ctx, { id: 'hamlet_fence_north', minX: -r, maxX: r, minZ: -r, maxZ: -r + thick }, fenceMeta);
+    pushSafeSolidWallSegments(ctx, { id: 'hamlet_fence_east', minX: r - thick, maxX: r, minZ: -r + thick, maxZ: r - thick }, fenceMeta);
+    pushSafeSolidWallSegments(ctx, { id: 'hamlet_fence_west', minX: -r, maxX: -r + thick, minZ: -r + thick, maxZ: r - thick }, fenceMeta);
+
+    for (const gate of ctx.gateCorridors) {
+      pushGatehousePassage(ctx, gate, {
+        kind: 'village_timber_archway',
+        heightM: 4.0,
+      });
+    }
+  }
+
+  planProsperityDecorAndDecayDebris(ctx) {
+    const state = normalizeProsperityState(ctx.prosperityState);
+    // Central stone well sits inside reserved village green
+    pushSafeDecorProp(ctx, { id: 'hamlet_stone_well', kind: 'stone_well', x: 0, z: 0, y: 0, halfExtent: 1.1, allowOnPlaza: true });
+
+    if (state === PROSPERITY_STATES.PROSPEROUS) {
+      pushSafeDecorProp(ctx, { id: 'hamlet_maypole_garland', kind: 'festival_floral_post', x: 3.6, z: 3.6, y: 0, halfExtent: 0.6, allowOnPlaza: true });
+      pushSafeDecorProp(ctx, { id: 'hamlet_harvest_cart', kind: 'harvest_grain_cart', x: -3.8, z: 3.6, y: 0, halfExtent: 0.7, allowOnPlaza: true });
+    } else if (state === PROSPERITY_STATES.FLOURISHING) {
+      pushSafeDecorProp(ctx, { id: 'hamlet_water_trough', kind: 'oak_water_trough', x: 3.6, z: -3.5, y: 0, halfExtent: 0.6, allowOnPlaza: true });
+    } else if (state === PROSPERITY_STATES.WEATHERED) {
+      pushSafeDecorProp(ctx, { id: 'hamlet_repair_timber_pile', kind: 'repair_lumber_stack', x: -3.6, z: -3.6, y: 0, halfExtent: 0.7, allowOnPlaza: true });
+    } else {
+      pushSafeDecorProp(ctx, { id: 'hamlet_burnt_wagon_debris', kind: 'charred_cart_rubble', x: 3.5, z: -3.5, y: 0, halfExtent: 0.8, allowOnPlaza: true });
+    }
+  }
+}
+
+/* ============================================================================
+ * 11. Crossroad Market Town Layout Planner (`market_town`, Tier 3)
+ * ========================================================================== */
+export class CrossroadMarketTownLayoutPlanner extends SettlementLayoutPlannerBase {
+  constructor(config = {}) {
+    super({
+      id: 'c1_settle_planner_crossroad_market_town',
+      name: '十字通衢商贸集镇规划模板',
+      nameEn: 'Crossroad Market Town Planner',
+      settlementType: 'market_town',
+      tier: 3,
+      footprintRadius: 46,
+      concentricRings: 1,
+      gateDirections: ['+z', '-z', '+x', '-x'],
+      mainStreetWidthM: 6.0,
+      minParcelClearanceM: 1.25,
+      ...config,
+    });
+  }
+
+  planCoreZone(ctx) {
+    const polity = getResolvedPolityFromCtx(ctx);
+    const core = {
+      id: 'market_town_fountain_square',
+      label: '十字商衢涌泉市政广场',
+      minX: -9.5,
+      maxX: 9.5,
+      minZ: -9.5,
+      maxZ: 9.5,
+      elevationY: 0.25,
+      polityStyleId: polity.canonicalPolityId || polity.id,
+    };
+    ctx.coreZone = core;
+    this.reserveCorridor(ctx, core, 'reserved');
+    ctx.terraces.push({ ...core, y: 0.25 });
+    ctx.walkableFloors.push({
+      id: 'floor_market_plaza',
+      minX: -9.5,
+      maxX: 9.5,
+      minZ: -9.5,
+      maxZ: 9.5,
+      y: 0.25,
+      label: 'central_market_square',
+    });
+  }
+
+  planStreetNetwork(ctx) {
+    const r = ctx.footprintRadius;
+    const hw = ctx.mainStreetWidthM * 0.5;
+    const gHalf = hw + 0.8;
+
+    // 4 Cardinal Gate Corridors
+    this.reserveCorridor(ctx, { id: 'gate_south', minX: -gHalf, maxX: gHalf, minZ: r - 5, maxZ: r + 3, y: 0, direction: '+z' }, 'gate');
+    this.reserveCorridor(ctx, { id: 'gate_north', minX: -gHalf, maxX: gHalf, minZ: -r - 3, maxZ: -r + 5, y: 0, direction: '-z' }, 'gate');
+    this.reserveCorridor(ctx, { id: 'gate_east', minX: r - 5, maxX: r + 3, minZ: -gHalf, maxZ: gHalf, y: 0, direction: '+x' }, 'gate');
+    this.reserveCorridor(ctx, { id: 'gate_west', minX: -r - 3, maxX: -r + 5, minZ: -gHalf, maxZ: gHalf, y: 0, direction: '-x' }, 'gate');
+
+    // Orthogonal Cross Thoroughfares
+    const nsAve = this.reserveCorridor(ctx, { id: 'ave_ns', minX: -hw, maxX: hw, minZ: -r + 5, maxZ: r - 5, y: 0, direction: 'ns' }, 'road');
+    const ewAve = this.reserveCorridor(ctx, { id: 'ave_ew', minX: -r + 5, maxX: r - 5, minZ: -hw, maxZ: hw, y: 0, direction: 'ew' }, 'road');
+
+    // Secondary merchant ring lanes at +/- 25m
+    const ringDist = 25.0;
+    const subHw = 1.6;
+    const ringN = this.reserveCorridor(ctx, { id: 'ring_lane_n', minX: -ringDist, maxX: ringDist, minZ: -ringDist - subHw, maxZ: -ringDist + subHw, y: 0 }, 'road');
+    const ringS = this.reserveCorridor(ctx, { id: 'ring_lane_s', minX: -ringDist, maxX: ringDist, minZ: ringDist - subHw, maxZ: ringDist + subHw, y: 0 }, 'road');
+    const ringE = this.reserveCorridor(ctx, { id: 'ring_lane_e', minX: ringDist - subHw, maxX: ringDist + subHw, minZ: -ringDist, maxZ: ringDist, y: 0 }, 'road');
+    const ringW = this.reserveCorridor(ctx, { id: 'ring_lane_w', minX: -ringDist - subHw, maxX: -ringDist + subHw, minZ: -ringDist, maxZ: ringDist, y: 0 }, 'road');
+
+    ctx.streets.push(nsAve, ewAve, ringN, ringS, ringE, ringW);
+  }
+
+  planFunctionalDistrictLots(ctx) {
+    const polity = getResolvedPolityFromCtx(ctx);
+    const roofType = polity.roofStyle?.profileType || 'tudor_steep';
+    const specs = [
+      // Inner 4 commercial & civic quadrants (between 11m and 22m)
+      { id: 'lot_merchant_guildhall', role: 'merchant_guildhall', district: 'civic', minX: 11.0, maxX: 21.5, minZ: 11.0, maxZ: 21.5, facing: '-x' },
+      { id: 'lot_banquet_tavern', role: 'banquet_restaurant', district: 'commercial', minX: -21.5, maxX: -11.0, minZ: 11.0, maxZ: 21.5, facing: '+x' },
+      { id: 'lot_armory_smithy', role: 'armory_shop', district: 'artisan', minX: 11.0, maxX: 21.5, minZ: -21.5, maxZ: -11.0, facing: '-x' },
+      { id: 'lot_apothecary_florist', role: 'florist_apothecary', district: 'commercial', minX: -21.5, maxX: -11.0, minZ: -21.5, maxZ: -11.0, facing: '+x' },
+
+      // Outer 12 district blocks (between 28.5m and 39.5m)
+      { id: 'lot_coaching_inn_se', role: 'coaching_post', district: 'logistics', minX: 28.5, maxX: 38.5, minZ: 6.0, maxZ: 16.5, facing: '-z' },
+      { id: 'lot_fashion_tailor_se', role: 'fashion_boutique', district: 'commercial', minX: 6.0, maxX: 17.0, minZ: 28.5, maxZ: 38.0, facing: '-x' },
+      { id: 'lot_townhouse_se_corner', role: 'burgher_townhouse', district: 'residential', minX: 28.5, maxX: 38.0, minZ: 28.5, maxZ: 38.0, facing: '-x' },
+
+      { id: 'lot_general_emporium_sw', role: 'general_store', district: 'commercial', minX: -17.0, maxX: -6.0, minZ: 28.5, maxZ: 38.0, facing: '+x' },
+      { id: 'lot_pet_feed_shop_sw', role: 'pet_emporium', district: 'commercial', minX: -38.5, maxX: -28.5, minZ: 6.0, maxZ: 16.5, facing: '-z' },
+      { id: 'lot_townhouse_sw_corner', role: 'burgher_townhouse', district: 'residential', minX: -38.0, maxX: -28.5, minZ: 28.5, maxZ: 38.0, facing: '+x' },
+
+      { id: 'lot_material_yard_ne', role: 'material_yard', district: 'artisan', minX: 28.5, maxX: 38.5, minZ: -16.5, maxZ: -6.0, facing: '+z' },
+      { id: 'lot_carpentry_hall_ne', role: 'furniture_hall', district: 'artisan', minX: 6.0, maxX: 17.0, minZ: -38.0, maxZ: -28.5, facing: '-x' },
+      { id: 'lot_watch_barracks_ne', role: 'town_watch_barracks', district: 'military', minX: 28.5, maxX: 38.0, minZ: -38.0, maxZ: -28.5, facing: '-x' },
+
+      { id: 'lot_granary_store_nw', role: 'civic_granary', district: 'logistics', minX: -17.0, maxX: -6.0, minZ: -38.0, maxZ: -28.5, facing: '+x' },
+      { id: 'lot_luthier_chapel_nw', role: 'luthier_conservatory', district: 'cultural', minX: -38.5, maxX: -28.5, minZ: -16.5, maxZ: -6.0, facing: '+z' },
+      { id: 'lot_townhouse_nw_corner', role: 'burgher_townhouse', district: 'residential', minX: -38.0, maxX: -28.5, minZ: -38.0, maxZ: -28.5, facing: '+x' },
+    ];
+
+    for (const s of specs) {
+      this.allocateParcel(ctx, {
+        ...s,
+        elevationY: 0,
+        polityId: polity.id,
+        roofProfileType: roofType,
+      });
+    }
+  }
+
+  planPerimeterDefensesAndGates(ctx) {
+    const polity = getResolvedPolityFromCtx(ctx);
+    const r = ctx.footprintRadius - 2.0;
+    const thick = polity.fortificationStyle?.wallThicknessM || 2.5;
+    const wallMeta = {
+      kind: 'masonry_curtain_wall',
+      heightM: polity.fortificationStyle?.parapetHeightM || 5.5,
+      merlonStyle: polity.fortificationStyle?.merlonStyle || 'crenellated_coped',
+    };
+
+    pushSafeSolidWallSegments(ctx, { id: 'town_wall_south', minX: -r, maxX: r, minZ: r - thick, maxZ: r }, wallMeta);
+    pushSafeSolidWallSegments(ctx, { id: 'town_wall_north', minX: -r, maxX: r, minZ: -r, maxZ: -r + thick }, wallMeta);
+    pushSafeSolidWallSegments(ctx, { id: 'town_wall_east', minX: r - thick, maxX: r, minZ: -r + thick, maxZ: r - thick }, wallMeta);
+    pushSafeSolidWallSegments(ctx, { id: 'town_wall_west', minX: -r, maxX: -r + thick, minZ: -r + thick, maxZ: r - thick }, wallMeta);
+
+    // 4 Corner Octagonal Watchtowers
+    for (const [sx, sz, label] of [[1, 1, 'se'], [-1, 1, 'sw'], [1, -1, 'ne'], [-1, -1, 'nw']]) {
+      pushSafeBastionTower(
+        ctx,
+        {
+          id: `town_corner_tower_${label}`,
+          minX: sx * (r - 1.5) - 2.8,
+          maxX: sx * (r - 1.5) + 2.8,
+          minZ: sz * (r - 1.5) - 2.8,
+          maxZ: sz * (r - 1.5) + 2.8,
+        },
+        {
+          towerShape: polity.fortificationStyle?.towerShape || 'octagonal_stepped',
+          heightM: 9.0,
+        }
+      );
+    }
+
+    for (const gate of ctx.gateCorridors) {
+      pushGatehousePassage(ctx, gate, {
+        kind: 'market_town_gatehouse',
+        hasPortcullis: Boolean(polity.fortificationStyle?.hasPortcullis),
+        heightM: 7.5,
+      });
+    }
+  }
+
+  planProsperityDecorAndDecayDebris(ctx) {
+    const state = normalizeProsperityState(ctx.prosperityState);
+    pushSafeDecorProp(ctx, { id: 'town_plaza_fountain', kind: 'stepped_plaza_fountain', x: 0, z: 0, y: 0.25, halfExtent: 2.2, allowOnPlaza: true });
+
+    const plazaCorners = [
+      [6.5, 6.5],
+      [-6.5, 6.5],
+      [6.5, -6.5],
+      [-6.5, -6.5],
+    ];
+    for (let i = 0; i < plazaCorners.length; i += 1) {
+      const [px, pz] = plazaCorners[i];
+      const kind =
+        state === PROSPERITY_STATES.PROSPEROUS
+          ? 'silk_canopy_bazaar_stall'
+          : state === PROSPERITY_STATES.FLOURISHING
+            ? 'merchant_market_stall'
+            : state === PROSPERITY_STATES.WEATHERED
+              ? 'repair_masonry_scaffold'
+              : 'collapsed_stall_rubble';
+      pushSafeDecorProp(ctx, {
+        id: `town_plaza_corner_${i}`,
+        kind,
+        x: px,
+        z: pz,
+        y: 0.25,
+        halfExtent: 1.2,
+        allowOnPlaza: true,
+      });
+    }
+  }
+}
+
+/* ============================================================================
+ * 12. Concentric Royal Capital Layout Planner (`grand_city`, Tier 5)
+ * ========================================================================== */
+export class ConcentricRoyalCapitalLayoutPlanner extends SettlementLayoutPlannerBase {
+  constructor(config = {}) {
+    super({
+      id: 'c1_settle_planner_concentric_royal_capital',
+      name: '同心环城王都首府规划模板',
+      nameEn: 'Concentric Royal Capital City Planner',
+      settlementType: 'grand_city',
+      tier: 5,
+      footprintRadius: 76,
+      concentricRings: 3,
+      gateDirections: ['+z', '-z', '+x', '-x'],
+      mainStreetWidthM: 7.5,
+      minParcelClearanceM: 1.5,
+      ...config,
+    });
+  }
+
+  planCoreZone(ctx) {
+    const polity = getResolvedPolityFromCtx(ctx);
+    const core = {
+      id: 'royal_citadel_crown_keep_plaza',
+      label: '内城王冠堡与枢密圣殿高台',
+      minX: -14.0,
+      maxX: 14.0,
+      minZ: -14.0,
+      maxZ: 14.0,
+      elevationY: 3.0,
+      polityStyleId: polity.canonicalPolityId || polity.id,
+    };
+    ctx.coreZone = core;
+    this.reserveCorridor(ctx, core, 'reserved');
+    ctx.terraces.push(
+      { id: 'terrace_inner_citadel', minX: -25, maxX: 25, minZ: -25, maxZ: 25, y: 3.0 },
+      { id: 'terrace_middle_noble_ring', minX: -50, maxX: 50, minZ: -50, maxZ: 50, y: 1.5 },
+      { id: 'terrace_outer_commons_ring', minX: -74, maxX: 74, minZ: -74, maxZ: 74, y: 0.0 }
+    );
+    ctx.walkableFloors.push(
+      { id: 'floor_capital_keep_core', minX: -14, maxX: 14, minZ: -14, maxZ: 14, y: 3.0, label: 'citadel_plaza' },
+      { id: 'floor_capital_mid_ring', minX: -50, maxX: 50, minZ: -50, maxZ: 50, y: 1.5, label: 'noble_guild_ring' }
+    );
+    ctx.stairsAndRamps.push(
+      { id: 'stair_citadel_south', minX: -3.5, maxX: 3.5, minZ: 24.0, maxZ: 28.5, fromY: 1.5, toY: 3.0 },
+      { id: 'stair_mid_south', minX: -3.5, maxX: 3.5, minZ: 48.0, maxZ: 52.5, fromY: 0.0, toY: 1.5 }
+    );
+  }
+
+  planStreetNetwork(ctx) {
+    const r = ctx.footprintRadius;
+    const hw = ctx.mainStreetWidthM * 0.5;
+    const gHalf = hw + 1.0;
+
+    // 4 Outer Grand Barbican Gate Corridors + 4 Inner Citadel Ring Gate Corridors
+    this.reserveCorridor(ctx, { id: 'gate_outer_south', minX: -gHalf, maxX: gHalf, minZ: r - 6, maxZ: r + 3, y: 0, direction: '+z' }, 'gate');
+    this.reserveCorridor(ctx, { id: 'gate_outer_north', minX: -gHalf, maxX: gHalf, minZ: -r - 3, maxZ: -r + 6, y: 0, direction: '-z' }, 'gate');
+    this.reserveCorridor(ctx, { id: 'gate_outer_east', minX: r - 6, maxX: r + 3, minZ: -gHalf, maxZ: gHalf, y: 0, direction: '+x' }, 'gate');
+    this.reserveCorridor(ctx, { id: 'gate_outer_west', minX: -r - 3, maxX: -r + 6, minZ: -gHalf, maxZ: gHalf, y: 0, direction: '-x' }, 'gate');
+
+    const innerR = 26.0;
+    this.reserveCorridor(ctx, { id: 'gate_inner_south', minX: -gHalf, maxX: gHalf, minZ: innerR - 2.5, maxZ: innerR + 2.5, y: 1.5, direction: '+z' }, 'gate');
+    this.reserveCorridor(ctx, { id: 'gate_inner_north', minX: -gHalf, maxX: gHalf, minZ: -innerR - 2.5, maxZ: -innerR + 2.5, y: 1.5, direction: '-z' }, 'gate');
+    this.reserveCorridor(ctx, { id: 'gate_inner_east', minX: innerR - 2.5, maxX: innerR + 2.5, minZ: -gHalf, maxZ: gHalf, y: 1.5, direction: '+x' }, 'gate');
+    this.reserveCorridor(ctx, { id: 'gate_inner_west', minX: -innerR - 2.5, maxX: -innerR + 2.5, minZ: -gHalf, maxZ: gHalf, y: 1.5, direction: '-x' }, 'gate');
+
+    // 4 Processional Cardinal Boulevards
+    const nsGrand = this.reserveCorridor(ctx, { id: 'blvd_royal_ns', minX: -hw, maxX: hw, minZ: -r + 6, maxZ: r - 6, y: 0 }, 'road');
+    const ewGrand = this.reserveCorridor(ctx, { id: 'blvd_royal_ew', minX: -r + 6, maxX: r - 6, minZ: -hw, maxZ: hw, y: 0 }, 'road');
+    ctx.streets.push(nsGrand, ewGrand);
+
+    // Concentric Ring Boulevards at +/- 29.5m and +/- 51.0m
+    for (const [ringId, dist, rh] of [['ring_inner', 29.5, 2.0], ['ring_outer', 51.0, 2.2]]) {
+      ctx.streets.push(
+        this.reserveCorridor(ctx, { id: `${ringId}_n`, minX: -dist, maxX: dist, minZ: -dist - rh, maxZ: -dist + rh, y: 0 }, 'road'),
+        this.reserveCorridor(ctx, { id: `${ringId}_s`, minX: -dist, maxX: dist, minZ: dist - rh, maxZ: dist + rh, y: 0 }, 'road'),
+        this.reserveCorridor(ctx, { id: `${ringId}_e`, minX: dist - rh, maxX: dist + rh, minZ: -dist, maxZ: dist, y: 0 }, 'road'),
+        this.reserveCorridor(ctx, { id: `${ringId}_w`, minX: -dist - rh, maxX: -dist + rh, minZ: -dist, maxZ: dist, y: 0 }, 'road')
+      );
+    }
+  }
+
+  planFunctionalDistrictLots(ctx) {
+    const polity = getResolvedPolityFromCtx(ctx);
+    const roofType = polity.roofStyle?.profileType || 'tudor_steep';
+
+    const specs = [
+      // Ring 1: Inner Citadel Sanctum & Chancery (15.5m .. 23.5m, elevationY = 3.0)
+      { id: 'lot_royal_chancery', role: 'royal_chancery', district: 'citadel', minX: 15.0, maxX: 23.5, minZ: 15.0, maxZ: 23.5, elevationY: 3.0, facing: '-x' },
+      { id: 'lot_high_cathedral', role: 'grand_sanctum', district: 'citadel', minX: -23.5, maxX: -15.0, minZ: 15.0, maxZ: 23.5, elevationY: 3.0, facing: '+x' },
+      { id: 'lot_crown_treasury', role: 'royal_treasury', district: 'citadel', minX: 15.0, maxX: 23.5, minZ: -23.5, maxZ: -15.0, elevationY: 3.0, facing: '-x' },
+      { id: 'lot_arcane_archives', role: 'astral_archive', district: 'citadel', minX: -23.5, maxX: -15.0, minZ: -23.5, maxZ: -15.0, elevationY: 3.0, facing: '+x' },
+
+      // Ring 2: Noble, Grand Auction & Guild Quarter (33.5m .. 46.5m, elevationY = 1.5)
+      { id: 'lot_grand_auction_house', role: 'auction_podium', district: 'noble_commercial', minX: 33.5, maxX: 46.5, minZ: 8.0, maxZ: 21.0, elevationY: 1.5, facing: '-z' },
+      { id: 'lot_royal_banquet_hall', role: 'banquet_restaurant', district: 'noble_commercial', minX: 8.0, maxX: 21.0, minZ: 33.5, maxZ: 46.5, elevationY: 1.5, facing: '-x' },
+      { id: 'lot_noble_estate_se', role: 'patrician_manor', district: 'noble_residential', minX: 33.5, maxX: 46.5, minZ: 33.5, maxZ: 46.5, elevationY: 1.5, facing: '-x' },
+
+      { id: 'lot_silk_fashion_salon', role: 'fashion_boutique', district: 'noble_commercial', minX: -21.0, maxX: -8.0, minZ: 33.5, maxZ: 46.5, elevationY: 1.5, facing: '+x' },
+      { id: 'lot_luthier_conservatory', role: 'luthier_shop', district: 'cultural', minX: -46.5, maxX: -33.5, minZ: 8.0, maxZ: 21.0, elevationY: 1.5, facing: '-z' },
+      { id: 'lot_noble_estate_sw', role: 'patrician_manor', district: 'noble_residential', minX: -46.5, maxX: -33.5, minZ: 33.5, maxZ: 46.5, elevationY: 1.5, facing: '+x' },
+
+      { id: 'lot_master_armory_guild', role: 'armory_shop', district: 'guild_artisan', minX: 33.5, maxX: 46.5, minZ: -21.0, maxZ: -8.0, elevationY: 1.5, facing: '+z' },
+      { id: 'lot_furniture_guild', role: 'furniture_hall', district: 'guild_artisan', minX: 8.0, maxX: 21.0, minZ: -46.5, maxZ: -33.5, elevationY: 1.5, facing: '-x' },
+      { id: 'lot_adventurer_grand_hall', role: 'guild_reception_hall', district: 'civic', minX: 33.5, maxX: 46.5, minZ: -46.5, maxZ: -33.5, elevationY: 1.5, facing: '-x' },
+
+      { id: 'lot_royal_florist_sunroom', role: 'florist_shop', district: 'noble_commercial', minX: -21.0, maxX: -8.0, minZ: -46.5, maxZ: -33.5, elevationY: 1.5, facing: '+x' },
+      { id: 'lot_royal_menagerie_pets', role: 'pet_emporium', district: 'noble_commercial', minX: -46.5, maxX: -33.5, minZ: -21.0, maxZ: -8.0, elevationY: 1.5, facing: '+z' },
+      { id: 'lot_embassy_manor_nw', role: 'diplomatic_embassy', district: 'civic', minX: -46.5, maxX: -33.5, minZ: -46.5, maxZ: -33.5, elevationY: 1.5, facing: '+x' },
+
+      // Ring 3: Outer Garrison, Prison, Coaching & Commons (55.5m .. 68.0m, elevationY = 0.0)
+      { id: 'lot_coaching_hub_south', role: 'coaching_post', district: 'outer_logistics', minX: 10.0, maxX: 24.0, minZ: 55.5, maxZ: 67.5, elevationY: 0, facing: '-x' },
+      { id: 'lot_commons_housing_sw', role: 'artisan_tenement', district: 'outer_commons', minX: -24.0, maxX: -10.0, minZ: 55.5, maxZ: 67.5, elevationY: 0, facing: '+x' },
+      { id: 'lot_royal_bastion_prison', role: 'prison_warden', district: 'outer_military', minX: 55.5, maxX: 67.5, minZ: -24.0, maxZ: -10.0, elevationY: 0, facing: '-x' },
+      { id: 'lot_legion_barracks_north', role: 'legion_garrison_barracks', district: 'outer_military', minX: 10.0, maxX: 24.0, minZ: -67.5, maxZ: -55.5, elevationY: 0, facing: '-x' },
+      { id: 'lot_timber_stone_yard_nw', role: 'material_yard', district: 'outer_artisan', minX: -24.0, maxX: -10.0, minZ: -67.5, maxZ: -55.5, elevationY: 0, facing: '+x' },
+      { id: 'lot_caravan_warehouse_west', role: 'bonded_warehouse', district: 'outer_logistics', minX: -67.5, maxX: -55.5, minZ: 10.0, maxZ: 24.0, elevationY: 0, facing: '+z' },
+    ];
+
+    for (const s of specs) {
+      this.allocateParcel(ctx, {
+        ...s,
+        polityId: polity.id,
+        roofProfileType: roofType,
+      });
+    }
+  }
+
+  planPerimeterDefensesAndGates(ctx) {
+    const polity = getResolvedPolityFromCtx(ctx);
+    const outerR = ctx.footprintRadius - 2.0;
+    const innerR = 26.0;
+    const thick = polity.fortificationStyle?.wallThicknessM || 3.0;
+    const wallMeta = {
+      kind: 'capital_ashlar_curtain_wall',
+      heightM: (polity.fortificationStyle?.parapetHeightM || 5.5) + 1.5,
+      merlonStyle: polity.fortificationStyle?.merlonStyle || 'crenellated_coped',
+    };
+
+    // Inner Citadel Ring Curtain Wall (at +/- 26m)
+    pushSafeSolidWallSegments(ctx, { id: 'inner_wall_s', minX: -innerR, maxX: innerR, minZ: innerR - 1.5, maxZ: innerR + 0.5 }, { ...wallMeta, elevationY: 1.5 });
+    pushSafeSolidWallSegments(ctx, { id: 'inner_wall_n', minX: -innerR, maxX: innerR, minZ: -innerR - 0.5, maxZ: -innerR + 1.5 }, { ...wallMeta, elevationY: 1.5 });
+    pushSafeSolidWallSegments(ctx, { id: 'inner_wall_e', minX: innerR - 1.5, maxX: innerR + 0.5, minZ: -innerR + 1.5, maxZ: innerR - 1.5 }, { ...wallMeta, elevationY: 1.5 });
+    pushSafeSolidWallSegments(ctx, { id: 'inner_wall_w', minX: -innerR - 0.5, maxX: -innerR + 1.5, minZ: -innerR + 1.5, maxZ: innerR - 1.5 }, { ...wallMeta, elevationY: 1.5 });
+
+    // Outer Capital Curtain Wall (at +/- 74m)
+    pushSafeSolidWallSegments(ctx, { id: 'outer_wall_s', minX: -outerR, maxX: outerR, minZ: outerR - thick, maxZ: outerR }, wallMeta);
+    pushSafeSolidWallSegments(ctx, { id: 'outer_wall_n', minX: -outerR, maxX: outerR, minZ: -outerR, maxZ: -outerR + thick }, wallMeta);
+    pushSafeSolidWallSegments(ctx, { id: 'outer_wall_e', minX: outerR - thick, maxX: outerR, minZ: -outerR + thick, maxZ: outerR - thick }, wallMeta);
+    pushSafeSolidWallSegments(ctx, { id: 'outer_wall_w', minX: -outerR, maxX: -outerR + thick, minZ: -outerR + thick, maxZ: outerR - thick }, wallMeta);
+
+    // 4 Inner + 4 Outer Corner Octagonal Bastion Towers
+    for (const [rad, prefix, elev] of [[innerR, 'inner', 1.5], [outerR - 1.5, 'outer', 0.0]]) {
+      for (const [sx, sz, tag] of [[1, 1, 'se'], [-1, 1, 'sw'], [1, -1, 'ne'], [-1, -1, 'nw']]) {
+        pushSafeBastionTower(
+          ctx,
+          {
+            id: `capital_${prefix}_tower_${tag}`,
+            minX: sx * rad - 3.2,
+            maxX: sx * rad + 3.2,
+            minZ: sz * rad - 3.2,
+            maxZ: sz * rad + 3.2,
+          },
+          {
+            elevationY: elev,
+            heightM: 12.0,
+            towerShape: polity.fortificationStyle?.towerShape || 'octagonal_stepped',
+          }
+        );
+      }
+    }
+
+    for (const gate of ctx.gateCorridors) {
+      pushGatehousePassage(ctx, gate, {
+        kind: 'royal_barbican_gatehouse',
+        hasPortcullis: true,
+        heightM: 10.5,
+      });
+    }
+  }
+
+  planProsperityDecorAndDecayDebris(ctx) {
+    const state = normalizeProsperityState(ctx.prosperityState);
+    pushSafeDecorProp(ctx, {
+      id: 'capital_crown_obelisk_fountain',
+      kind: 'royal_fountain_obelisk',
+      x: 0,
+      z: 0,
+      y: 3.0,
+      halfExtent: 3.0,
+      allowOnPlaza: true,
+    });
+
+    for (const [sx, sz, idx] of [[1, 1, 1], [-1, 1, 2], [1, -1, 3], [-1, -1, 4]]) {
+      const kind =
+        state === PROSPERITY_STATES.PROSPEROUS
+          ? 'triumphal_silk_banner_pylon'
+          : state === PROSPERITY_STATES.FLOURISHING
+            ? 'royal_guard_brazier_stand'
+            : state === PROSPERITY_STATES.WEATHERED
+              ? 'stonemason_hoist_scaffold'
+              : 'shattered_statue_rubble';
+      pushSafeDecorProp(ctx, {
+        id: `capital_core_monument_${idx}`,
+        kind,
+        x: sx * 9.5,
+        z: sz * 9.5,
+        y: 3.0,
+        halfExtent: 1.4,
+        allowOnPlaza: true,
+      });
+    }
+  }
+}
+
+/* ============================================================================
+ * 13. Coastal Harbor Port Layout Planner (`market_town`, Tier 4)
+ * ========================================================================== */
+export class CoastalHarborPortLayoutPlanner extends SettlementLayoutPlannerBase {
+  constructor(config = {}) {
+    super({
+      id: 'c1_settle_planner_coastal_harbor_port',
+      name: '新月海湾深水商港规划模板',
+      nameEn: 'Crescent Bay Deepwater Harbor Port Planner',
+      settlementType: 'market_town',
+      tier: 4,
+      footprintRadius: 58,
+      concentricRings: 2,
+      gateDirections: ['-z', '+x', '-x', '+z'],
+      mainStreetWidthM: 6.5,
+      minParcelClearanceM: 1.35,
+      ...config,
+    });
+  }
+
+  planCoreZone(ctx) {
+    const polity = getResolvedPolityFromCtx(ctx);
+    const core = {
+      id: 'harbor_admiralty_customs_esplanade',
+      label: '海政司税关与深水石砌码头广场',
+      minX: -11.0,
+      maxX: 11.0,
+      minZ: -6.0,
+      maxZ: 9.0,
+      elevationY: 1.5,
+      polityStyleId: polity.canonicalPolityId || polity.id,
+    };
+    ctx.coreZone = core;
+    this.reserveCorridor(ctx, core, 'reserved');
+    // Reserve the southern deepwater harbor basin (z in [16.5, 56]) so land parcels stay on solid quays
+    this.reserveCorridor(
+      ctx,
+      { id: 'harbor_deepwater_basin', minX: -48.0, maxX: 48.0, minZ: 16.5, maxZ: 56.0, y: -2.5 },
+      'reserved'
+    );
+
+    ctx.terraces.push(
+      { id: 'terrace_upper_port_hill', minX: -54, maxX: 54, minZ: -54, maxZ: -16, y: 2.5 },
+      { id: 'terrace_quay_waterfront', minX: -54, maxX: 54, minZ: -16, maxZ: 16.0, y: 1.5 }
+    );
+    ctx.walkableFloors.push(
+      { id: 'floor_harbor_quay_deck', minX: -50, maxX: 50, minZ: 9.5, maxZ: 16.0, y: 1.5, label: 'stone_quay_promenade' },
+      { id: 'floor_harbor_center_jetty', minX: -2.5, maxX: 2.5, minZ: 16.0, maxZ: 43.0, y: 1.25, label: 'central_deepwater_jetty' },
+      { id: 'floor_harbor_west_jetty', minX: -24.5, maxX: -19.5, minZ: 16.0, maxZ: 39.0, y: 1.25, label: 'west_cargo_jetty' },
+      { id: 'floor_harbor_east_jetty', minX: 19.5, maxX: 24.5, minZ: 16.0, maxZ: 39.0, y: 1.25, label: 'east_cargo_jetty' }
+    );
+    ctx.stairsAndRamps.push({
+      id: 'ramp_upper_port_to_quay',
+      minX: -3.2,
+      maxX: 3.2,
+      minZ: -18.0,
+      maxZ: -13.0,
+      fromY: 1.5,
+      toY: 2.5,
+    });
+  }
+
+  planStreetNetwork(ctx) {
+    const r = ctx.footprintRadius;
+    const hw = ctx.mainStreetWidthM * 0.5;
+    const gHalf = hw + 0.85;
+
+    // 3 Landward Gates (North, East, West) + 1 Seaward Harbor Chain-Boom Ship Channel (+z)
+    this.reserveCorridor(ctx, { id: 'gate_land_north', minX: -gHalf, maxX: gHalf, minZ: -r - 3, maxZ: -r + 5, y: 2.5, direction: '-z' }, 'gate');
+    this.reserveCorridor(ctx, { id: 'gate_coast_east', minX: r - 5, maxX: r + 3, minZ: -6.0 - gHalf, maxZ: -6.0 + gHalf, y: 1.5, direction: '+x' }, 'gate');
+    this.reserveCorridor(ctx, { id: 'gate_coast_west', minX: -r - 3, maxX: -r + 5, minZ: -6.0 - gHalf, maxZ: -6.0 + gHalf, y: 1.5, direction: '-x' }, 'gate');
+    this.reserveCorridor(ctx, { id: 'gate_sea_channel', minX: -8.5, maxX: 8.5, minZ: r - 6, maxZ: r + 3, y: 0, direction: '+z' }, 'gate');
+
+    // North-South Landward Admiralty Road, East-West Coastal Road, and Waterfront Quay Esplanade
+    const northRoad = this.reserveCorridor(ctx, { id: 'road_north_admiralty', minX: -hw, maxX: hw, minZ: -r + 5, maxZ: -6.5, y: 2.0 }, 'road');
+    const coastRoad = this.reserveCorridor(ctx, { id: 'road_ew_coastal', minX: -r + 5, maxX: r - 5, minZ: -9.2, maxZ: -2.8, y: 1.5 }, 'road');
+    const quayPromenade = this.reserveCorridor(ctx, { id: 'road_quay_esplanade', minX: -49.0, maxX: 49.0, minZ: 10.0, maxZ: 16.0, y: 1.5 }, 'road');
+    const upperTerraceAve = this.reserveCorridor(ctx, { id: 'road_upper_terrace_ew', minX: -44.0, maxX: 44.0, minZ: -31.0, maxZ: -26.5, y: 2.5 }, 'road');
+
+    ctx.streets.push(northRoad, coastRoad, quayPromenade, upperTerraceAve);
+  }
+
+  planFunctionalDistrictLots(ctx) {
+    const polity = getResolvedPolityFromCtx(ctx);
+    const roofType = polity.roofStyle?.profileType || 'tudor_steep';
+
+    const specs = [
+      // Waterfront Quay Warehouses, Shipwrights & Tavern (z in [-0.5, 8.5], elevationY = 1.5)
+      { id: 'lot_harbor_dockmaster_hall', role: 'harbor_dockmaster_office', district: 'waterfront', minX: 13.0, maxX: 24.5, minZ: -0.5, maxZ: 8.5, elevationY: 1.5, facing: '+z' },
+      { id: 'lot_shipwright_yard', role: 'material_yard', district: 'waterfront', minX: 27.0, maxX: 40.0, minZ: -0.5, maxZ: 8.5, elevationY: 1.5, facing: '+z' },
+      { id: 'lot_seafood_banquet_tavern', role: 'banquet_restaurant', district: 'waterfront', minX: -24.5, maxX: -13.0, minZ: -0.5, maxZ: 8.5, elevationY: 1.5, facing: '+z' },
+      { id: 'lot_bonded_spice_warehouse', role: 'port_warehouse', district: 'waterfront', minX: -40.0, maxX: -27.0, minZ: -0.5, maxZ: 8.5, elevationY: 1.5, facing: '+z' },
+
+      // Eastern Breakwater Promontory Lighthouse Keep (allowInsideCore = true to sit on headland flank)
+      { id: 'lot_headland_lighthouse', role: 'coastal_lighthouse', district: 'navigation', minX: 49.0, maxX: 54.5, minZ: 28.0, maxZ: 35.5, elevationY: 2.0, facing: '-x' },
+
+      // Middle Port Merchant Tier (z in [-24.5, -11.5], elevationY = 2.0)
+      { id: 'lot_maritime_auction_exchange', role: 'auction_podium', district: 'commercial', minX: 6.5, maxX: 19.5, minZ: -24.0, maxZ: -12.0, elevationY: 2.0, facing: '-x' },
+      { id: 'lot_navigator_chart_guild', role: 'navigator_guildhall', district: 'civic', minX: 22.5, maxX: 35.0, minZ: -24.0, maxZ: -12.0, elevationY: 2.0, facing: '+z' },
+      { id: 'lot_captain_tailor_boutique', role: 'fashion_boutique', district: 'commercial', minX: -19.5, maxX: -6.5, minZ: -24.0, maxZ: -12.0, elevationY: 2.0, facing: '+x' },
+      { id: 'lot_sailmaker_chandlery', role: 'general_store', district: 'artisan', minX: -35.0, maxX: -22.5, minZ: -24.0, maxZ: -12.0, elevationY: 2.0, facing: '+z' },
+
+      // Upper Hillside Quarters & Marine Garrison (z in [-47.5, -33.5], elevationY = 2.5)
+      { id: 'lot_marine_garrison_ne', role: 'naval_barracks', district: 'military', minX: 6.5, maxX: 19.5, minZ: -46.5, maxZ: -33.5, elevationY: 2.5, facing: '-x' },
+      { id: 'lot_naval_armory_ne', role: 'armory_shop', district: 'artisan', minX: 22.5, maxX: 35.5, minZ: -46.5, maxZ: -33.5, elevationY: 2.5, facing: '+z' },
+      { id: 'lot_port_coaching_post_nw', role: 'coaching_post', district: 'logistics', minX: -19.5, maxX: -6.5, minZ: -46.5, maxZ: -33.5, elevationY: 2.5, facing: '+x' },
+      { id: 'lot_merchant_townhouse_nw', role: 'harbor_townhouse', district: 'residential', minX: -35.5, maxX: -22.5, minZ: -46.5, maxZ: -33.5, elevationY: 2.5, facing: '+z' },
+      { id: 'lot_harbor_brig_prison', role: 'prison_warden', district: 'military', minX: 38.0, maxX: 48.0, minZ: -46.5, maxZ: -34.5, elevationY: 2.5, facing: '-x' },
+      { id: 'lot_sailor_chapel_luthier', role: 'luthier_shop', district: 'cultural', minX: -48.0, maxX: -38.0, minZ: -46.5, maxZ: -34.5, elevationY: 2.5, facing: '+x' },
+    ];
+
+    for (const s of specs) {
+      this.allocateParcel(
+        ctx,
+        {
+          ...s,
+          polityId: polity.id,
+          roofProfileType: roofType,
+        },
+        { allowInsideCore: s.id === 'lot_headland_lighthouse' }
+      );
+    }
+  }
+
+  planPerimeterDefensesAndGates(ctx) {
+    const polity = getResolvedPolityFromCtx(ctx);
+    const r = ctx.footprintRadius - 2.0;
+    const thick = polity.fortificationStyle?.wallThicknessM || 2.8;
+    const wallMeta = {
+      kind: 'harbor_seawall_curtain',
+      heightM: polity.fortificationStyle?.parapetHeightM || 5.6,
+      merlonStyle: polity.fortificationStyle?.merlonStyle || 'crenellated_coped',
+    };
+
+    // Landward North, East, West Curtain Walls + Seaward Breakwater Mole Arms flanking the ship channel
+    pushSafeSolidWallSegments(ctx, { id: 'port_wall_north', minX: -r, maxX: r, minZ: -r, maxZ: -r + thick }, { ...wallMeta, elevationY: 2.5 });
+    pushSafeSolidWallSegments(ctx, { id: 'port_wall_east', minX: r - thick, maxX: r, minZ: -r + thick, maxZ: r - thick }, wallMeta);
+    pushSafeSolidWallSegments(ctx, { id: 'port_wall_west', minX: -r, maxX: -r + thick, minZ: -r + thick, maxZ: r - thick }, wallMeta);
+    pushSafeSolidWallSegments(
+      ctx,
+      { id: 'port_sea_breakwater', minX: -r, maxX: r, minZ: r - thick, maxZ: r },
+      { ...wallMeta, kind: 'granite_sea_breakwater', heightM: 4.2 },
+      1.2
+    );
+
+    // Twin Chain-Boom Sea Towers flanking the harbor mouth channel (`x = +/- 12.5`)
+    for (const [sx, tag] of [[-1, 'west'], [1, 'east']]) {
+      pushSafeBastionTower(
+        ctx,
+        {
+          id: `port_chain_boom_tower_${tag}`,
+          minX: sx * 13.0 - 2.8,
+          maxX: sx * 13.0 + 2.8,
+          minZ: r - 4.5,
+          maxZ: r + 1.0,
+        },
+        {
+          towerShape: 'octagonal_stepped',
+          heightM: 10.0,
+        }
+      );
+    }
+
+    for (const gate of ctx.gateCorridors) {
+      pushGatehousePassage(ctx, gate, {
+        kind: gate.id === 'gate_sea_channel' ? 'harbor_chain_boom_channel' : 'port_barbican_gatehouse',
+        heightM: 8.0,
+      });
+    }
+  }
+
+  planProsperityDecorAndDecayDebris(ctx) {
+    const state = normalizeProsperityState(ctx.prosperityState);
+    pushSafeDecorProp(ctx, {
+      id: 'harbor_admiralty_compass_monument',
+      kind: 'compass_capstan_obelisk',
+      x: 0,
+      z: 1.5,
+      y: 1.5,
+      halfExtent: 1.8,
+      allowOnPlaza: true,
+    });
+
+    const craneKind =
+      state === PROSPERITY_STATES.RUINED ? 'broken_derrick_rubble' : 'timber_wharf_cargo_crane';
+    pushSafeDecorProp(ctx, { id: 'harbor_crane_west', kind: craneKind, x: -7.5, z: 6.5, y: 1.5, halfExtent: 1.2, allowOnPlaza: true });
+    pushSafeDecorProp(ctx, { id: 'harbor_crane_east', kind: craneKind, x: 7.5, z: 6.5, y: 1.5, halfExtent: 1.2, allowOnPlaza: true });
+  }
+}
+
+/* ============================================================================
+ * 14. Mountain Bastion Citadel Layout Planner (`border_citadel`, Tier 5)
+ * ========================================================================== */
+export class MountainBastionCitadelLayoutPlanner extends SettlementLayoutPlannerBase {
+  constructor(config = {}) {
+    super({
+      id: 'c1_settle_planner_mountain_bastion_citadel',
+      name: '山岳关隘棱堡巨塞规划模板',
+      nameEn: 'Mountain Pass Angular Bastion Citadel Planner',
+      settlementType: 'border_citadel',
+      tier: 5,
+      footprintRadius: 64,
+      concentricRings: 2,
+      gateDirections: ['+z', '-z'],
+      mainStreetWidthM: 6.5,
+      minParcelClearanceM: 1.5,
+      ...config,
+    });
+  }
+
+  planCoreZone(ctx) {
+    const polity = getResolvedPolityFromCtx(ctx);
+    const core = {
+      id: 'citadel_high_command_donjon_bailey',
+      label: '关隘内瓮城主帅棱堡与军械校场',
+      minX: -12.5,
+      maxX: 12.5,
+      minZ: -12.5,
+      maxZ: 12.5,
+      elevationY: 4.5,
+      polityStyleId: polity.canonicalPolityId || polity.id,
+    };
+    ctx.coreZone = core;
+    this.reserveCorridor(ctx, core, 'reserved');
+
+    // Reserve steep mountain gorge cliff shoulders on far East & West flanks (`|x| > 48`)
+    this.reserveCorridor(ctx, { id: 'cliff_east_wall', minX: 49.0, maxX: 63.0, minZ: -62.0, maxZ: 62.0, y: 9.0 }, 'reserved');
+    this.reserveCorridor(ctx, { id: 'cliff_west_wall', minX: -63.0, maxX: -49.0, minZ: -62.0, maxZ: 62.0, y: 9.0 }, 'reserved');
+
+    ctx.terraces.push(
+      { id: 'terrace_citadel_donjon', minX: -27, maxX: 27, minZ: -27, maxZ: 27, y: 4.5 },
+      { id: 'terrace_citadel_outer_ward', minX: -48, maxX: 48, minZ: -60, maxZ: 60, y: 1.5 }
+    );
+    ctx.walkableFloors.push(
+      { id: 'floor_citadel_upper_ward', minX: -27, maxX: 27, minZ: -27, maxZ: 27, y: 4.5, label: 'inner_donjon_bailey' },
+      { id: 'floor_citadel_outer_ward', minX: -48, maxX: 48, minZ: -58, maxZ: 58, y: 1.5, label: 'outer_garrison_ward' }
+    );
+    ctx.stairsAndRamps.push(
+      { id: 'ramp_donjon_south', minX: -3.5, maxX: 3.5, minZ: 25.0, maxZ: 31.0, fromY: 1.5, toY: 4.5 },
+      { id: 'ramp_donjon_north', minX: -3.5, maxX: 3.5, minZ: -31.0, maxZ: -25.0, fromY: 1.5, toY: 4.5 }
+    );
+  }
+
+  planStreetNetwork(ctx) {
+    const r = ctx.footprintRadius;
+    const hw = ctx.mainStreetWidthM * 0.5;
+    const gHalf = hw + 1.1;
+
+    // Double-layered North & South Mountain Pass Barbican Gate Corridors (Outer at +/-60m, Inner at +/-28m)
+    this.reserveCorridor(ctx, { id: 'gate_pass_south_outer', minX: -gHalf, maxX: gHalf, minZ: r - 6, maxZ: r + 3, y: 0, direction: '+z' }, 'gate');
+    this.reserveCorridor(ctx, { id: 'gate_pass_north_outer', minX: -gHalf, maxX: gHalf, minZ: -r - 3, maxZ: -r + 6, y: 0, direction: '-z' }, 'gate');
+    this.reserveCorridor(ctx, { id: 'gate_bailey_south_inner', minX: -gHalf, maxX: gHalf, minZ: 25.5, maxZ: 30.5, y: 2.5, direction: '+z' }, 'gate');
+    this.reserveCorridor(ctx, { id: 'gate_bailey_north_inner', minX: -gHalf, maxX: gHalf, minZ: -30.5, maxZ: -25.5, y: 2.5, direction: '-z' }, 'gate');
+
+    // Armored North-South Pass Highway + Transverse Garrison Muster Roads
+    const passSpine = this.reserveCorridor(ctx, { id: 'road_pass_military_spine', minX: -hw, maxX: hw, minZ: -r + 6, maxZ: r - 6, y: 1.5 }, 'road');
+    const innerMusterEw = this.reserveCorridor(ctx, { id: 'road_inner_muster_ew', minX: -25.0, maxX: 25.0, minZ: -2.5, maxZ: 2.5, y: 4.5 }, 'road');
+    const southWardEw = this.reserveCorridor(ctx, { id: 'road_south_ward_ew', minX: -45.0, maxX: 45.0, minZ: 39.0, maxZ: 43.5, y: 1.5 }, 'road');
+    const northWardEw = this.reserveCorridor(ctx, { id: 'road_north_ward_ew', minX: -45.0, maxX: 45.0, minZ: -43.5, maxZ: -39.0, y: 1.5 }, 'road');
+
+    ctx.streets.push(passSpine, innerMusterEw, southWardEw, northWardEw);
+  }
+
+  planFunctionalDistrictLots(ctx) {
+    const polity = getResolvedPolityFromCtx(ctx);
+    const roofType = polity.roofStyle?.profileType || 'ironthorn_bastion_pitched';
+
+    const specs = [
+      // Inner Donjon Terrace (14.5m .. 24.5m, elevationY = 4.5)
+      { id: 'lot_command_war_keep', role: 'warden_command_keep', district: 'inner_citadel', minX: 14.0, maxX: 24.5, minZ: 14.0, maxZ: 23.5, elevationY: 4.5, facing: '-x' },
+      { id: 'lot_siege_foundry_hall', role: 'armory_shop', district: 'inner_citadel', minX: -24.5, maxX: -14.0, minZ: 14.0, maxZ: 23.5, elevationY: 4.5, facing: '+x' },
+      { id: 'lot_signal_beacon_spire', role: 'watch_beacon_tower', district: 'inner_citadel', minX: 14.0, maxX: 24.5, minZ: -23.5, maxZ: -14.0, elevationY: 4.5, facing: '-x' },
+      { id: 'lot_rock_cistern_vault', role: 'fortified_granary_cistern', district: 'inner_citadel', minX: -24.5, maxX: -14.0, minZ: -23.5, maxZ: -14.0, elevationY: 4.5, facing: '+x' },
+
+      // Outer South Bailey Mustering Wards (z in [32..37] and [45.5..55.5], elevationY = 1.5)
+      { id: 'lot_vanguard_barracks_se', role: 'heavy_infantry_barracks', district: 'south_ward', minX: 8.0, maxX: 23.0, minZ: 45.5, maxZ: 55.5, elevationY: 1.5, facing: '-z' },
+      { id: 'lot_ballista_arsenal_sw', role: 'siege_engine_shed', district: 'south_ward', minX: -23.0, maxX: -8.0, minZ: 45.5, maxZ: 55.5, elevationY: 1.5, facing: '-z' },
+      { id: 'lot_cavalry_stables_se', role: 'coaching_post', district: 'south_ward', minX: 26.0, maxX: 43.0, minZ: 45.5, maxZ: 55.5, elevationY: 1.5, facing: '-z' },
+      { id: 'lot_mess_banquet_hall_sw', role: 'banquet_restaurant', district: 'south_ward', minX: -43.0, maxX: -26.0, minZ: 45.5, maxZ: 55.5, elevationY: 1.5, facing: '-z' },
+      { id: 'lot_field_infirmary_east', role: 'military_apothecary', district: 'flank_ward', minX: 30.5, maxX: 44.5, minZ: 14.0, maxZ: 28.0, elevationY: 1.5, facing: '-x' },
+      { id: 'lot_military_dungeon_west', role: 'prison_warden', district: 'flank_ward', minX: -44.5, maxX: -30.5, minZ: 14.0, maxZ: 28.0, elevationY: 1.5, facing: '+x' },
+
+      // Outer North Bailey Mustering Wards (z in [-55.5..-45.5], elevationY = 1.5)
+      { id: 'lot_rear_guard_barracks_ne', role: 'crossbow_garrison_barracks', district: 'north_ward', minX: 8.0, maxX: 23.0, minZ: -55.5, maxZ: -45.5, elevationY: 1.5, facing: '+z' },
+      { id: 'lot_engineer_yard_nw', role: 'material_yard', district: 'north_ward', minX: -23.0, maxX: -8.0, minZ: -55.5, maxZ: -45.5, elevationY: 1.5, facing: '+z' },
+      { id: 'lot_quartermaster_depot_ne', role: 'supply_commissary', district: 'north_ward', minX: 26.0, maxX: 43.0, minZ: -55.5, maxZ: -45.5, elevationY: 1.5, facing: '+z' },
+      { id: 'lot_warhound_kennels_nw', role: 'pet_emporium', district: 'north_ward', minX: -43.0, maxX: -26.0, minZ: -55.5, maxZ: -45.5, elevationY: 1.5, facing: '+z' },
+      { id: 'lot_east_flank_casemate', role: 'artillery_casemate', district: 'flank_ward', minX: 30.5, maxX: 44.5, minZ: -28.0, maxZ: -14.0, elevationY: 1.5, facing: '-x' },
+      { id: 'lot_west_flank_casemate', role: 'artillery_casemate', district: 'flank_ward', minX: -44.5, maxX: -30.5, minZ: -28.0, maxZ: -14.0, elevationY: 1.5, facing: '+x' },
+    ];
+
+    for (const s of specs) {
+      this.allocateParcel(ctx, {
+        ...s,
+        polityId: polity.id,
+        roofProfileType: roofType,
+      });
+    }
+  }
+
+  planPerimeterDefensesAndGates(ctx) {
+    const polity = getResolvedPolityFromCtx(ctx);
+    const outerZ = ctx.footprintRadius - 2.0;
+    const outerX = 48.0;
+    const innerR = 28.0;
+    const thick = Math.max(3.2, polity.fortificationStyle?.wallThicknessM || 3.2);
+    const wallMeta = {
+      kind: 'bastion_battered_curtain_wall',
+      heightM: 7.5,
+      merlonStyle: polity.fortificationStyle?.merlonStyle || 'ironthorn_spiked_angular',
+    };
+
+    // Inner Donjon Curtain Walls
+    pushSafeSolidWallSegments(ctx, { id: 'citadel_inner_s', minX: -innerR, maxX: innerR, minZ: innerR - 2.0, maxZ: innerR + 0.5 }, { ...wallMeta, elevationY: 4.5 });
+    pushSafeSolidWallSegments(ctx, { id: 'citadel_inner_n', minX: -innerR, maxX: innerR, minZ: -innerR - 0.5, maxZ: -innerR + 2.0 }, { ...wallMeta, elevationY: 4.5 });
+    pushSafeSolidWallSegments(ctx, { id: 'citadel_inner_e', minX: innerR - 2.0, maxX: innerR + 0.5, minZ: -innerR + 2.0, maxZ: innerR - 2.0 }, { ...wallMeta, elevationY: 4.5 });
+    pushSafeSolidWallSegments(ctx, { id: 'citadel_inner_w', minX: -innerR - 0.5, maxX: -innerR + 2.0, minZ: -innerR + 2.0, maxZ: innerR - 2.0 }, { ...wallMeta, elevationY: 4.5 });
+
+    // Outer Gorge Cross-Walls & Cliff-Tie Flank Walls
+    pushSafeSolidWallSegments(ctx, { id: 'citadel_outer_s', minX: -outerX, maxX: outerX, minZ: outerZ - thick, maxZ: outerZ }, { ...wallMeta, elevationY: 1.5 });
+    pushSafeSolidWallSegments(ctx, { id: 'citadel_outer_n', minX: -outerX, maxX: outerX, minZ: -outerZ, maxZ: -outerZ + thick }, { ...wallMeta, elevationY: 1.5 });
+    pushSafeSolidWallSegments(ctx, { id: 'citadel_flank_e', minX: outerX - thick, maxX: outerX, minZ: -outerZ + thick, maxZ: outerZ - thick }, { ...wallMeta, elevationY: 1.5 });
+    pushSafeSolidWallSegments(ctx, { id: 'citadel_flank_w', minX: -outerX, maxX: -outerX + thick, minZ: -outerZ + thick, maxZ: outerZ - thick }, { ...wallMeta, elevationY: 1.5 });
+
+    // 4 Projecting Angular Star-Bastion Salients at Outer Corners + 4 flanking Barbican Towers
+    for (const [sx, sz, tag] of [[1, 1, 'se'], [-1, 1, 'sw'], [1, -1, 'ne'], [-1, -1, 'nw']]) {
+      pushSafeBastionTower(
+        ctx,
+        {
+          id: `citadel_angular_salient_${tag}`,
+          minX: sx * (outerX - 1.5) - 4.0,
+          maxX: sx * (outerX - 1.5) + 4.0,
+          minZ: sz * (outerZ - 1.5) - 4.0,
+          maxZ: sz * (outerZ - 1.5) + 4.0,
+        },
+        {
+          elevationY: 1.5,
+          heightM: 13.5,
+          towerShape: 'angular_bastion',
+        }
+      );
+    }
+
+    for (const gate of ctx.gateCorridors) {
+      pushGatehousePassage(ctx, gate, {
+        kind: 'twin_portcullis_gorge_barbican',
+        hasPortcullis: true,
+        hasMachicolations: true,
+        heightM: 11.0,
+      });
+    }
+  }
+
+  planProsperityDecorAndDecayDebris(ctx) {
+    const state = normalizeProsperityState(ctx.prosperityState);
+    pushSafeDecorProp(ctx, {
+      id: 'citadel_command_signal_brazier',
+      kind: 'great_iron_signal_brazier',
+      x: 0,
+      z: 0,
+      y: 4.5,
+      halfExtent: 2.0,
+      allowOnPlaza: true,
+    });
+
+    for (const [sx, sz, idx] of [[1, 1, 1], [-1, 1, 2], [1, -1, 3], [-1, -1, 4]]) {
+      const kind =
+        state === PROSPERITY_STATES.RUINED
+          ? 'shattered_ballista_chevaux_rubble'
+          : state === PROSPERITY_STATES.WEATHERED
+            ? 'iron_chevaux_de_frise_barricade'
+            : 'mounted_garrison_ballista_emplacement';
+      pushSafeDecorProp(ctx, {
+        id: `citadel_bailey_defense_prop_${idx}`,
+        kind,
+        x: sx * 8.5,
+        z: sz * 8.5,
+        y: 4.5,
+        halfExtent: 1.3,
+        allowOnPlaza: true,
+      });
+    }
+  }
+}
+
+/**
+ * Projects a live generated SettlementLayoutPlannerBase layout onto a 3D stepped
+ * micro-voxel Architectural Sand-Table Diorama (`36x22x36` at 0.25m = 9.0m x 5.5m x 9.0m,
+ * submerged masonry skirt down to y = -1.5m).
+ */
+function buildSettlementSandTableDioramaHandle(planner, ctx = {}) {
+  const polity = resolvePolityArchetype(ctx?.polityId || 'kingdom_morningstar');
+  const state = normalizeProsperityState(ctx?.prosperityState || PROSPERITY_STATES.FLOURISHING);
+  const pal = polity.resolveMaterialPalette(state);
+  const seedStr = `sandtable_${planner.id}_${ctx?.variantSeed ?? 0}`;
+  const plan = planner.generateLayout(polity, state, seedStr);
+
+  const SX = 36;
+  const SY = 22;
+  const SZ = 36;
+  const grid = new MicroVoxelGrid(SX, SY, SZ, 0.25);
+
+  // 1. Submerged masonry table plinth & corner piers (vy = 0..5 -> y = -1.5m .. 0.0m)
+  grid.box(1, 0, 1, SX - 2, 4, SZ - 2, (vx, vy, vz) =>
+    (((vx + vy + vz) & 1) === 0 ? pal.foundationStone : pal.cobbleSecondary),
+    MAT_BUCKET_MATTE
+  );
+  // Carved table border molding & brass corner brackets at vy = 5..6 (y = -0.25m .. +0.25m)
+  grid.box(0, 5, 0, SX - 1, 6, SZ - 1, pal.foundationTrim, MAT_BUCKET_MATTE);
+  for (const cx of [0, SX - 2]) {
+    for (const cz of [0, SZ - 2]) {
+      grid.box(cx, 0, cz, cx + 1, 7, cz + 1, pal.wallQuoin, MAT_BUCKET_MATTE);
+      grid.box(cx, 7, cz, cx + 1, 7, cz + 1, pal.metalAccent, MAT_BUCKET_METAL);
+    }
+  }
+
+  // Terrain interior bed at vy = 6 (y = 0.0m .. 0.25m)
+  const isHarbor = planner.id === 'c1_settle_planner_coastal_harbor_port';
+  const isMountain = planner.id === 'c1_settle_planner_mountain_bastion_citadel';
+  grid.box(2, 6, 2, SX - 3, 6, SZ - 3, (vx, _vy, vz) => {
+    if (isHarbor && vz >= 22) {
+      return ((vx + vz) & 1) === 0 ? 0x2c596e : 0x366980;
+    }
+    return ((hashCoords3(vx, 6, vz) & 1) === 0) ? pal.mossHex : pal.cobbleSecondary;
+  }, MAT_BUCKET_MATTE);
+
+  // Coordinate mapper from layout meters [-R, +R] into sand-table interior [2, SX-3]
+  const R = Math.max(10, plan.footprintRadius);
+  const toVox = (coordM, maxSpan) => {
+    const norm = (coordM + R) / (2 * R);
+    return Math.max(2, Math.min(maxSpan - 3, Math.round(2 + norm * (maxSpan - 5))));
+  };
+
+  // Mountain gorge flank ridges
+  if (isMountain) {
+    grid.box(2, 7, 2, 5, 13, SZ - 3, pal.foundationStone, MAT_BUCKET_MATTE);
+    grid.box(SX - 6, 7, 2, SX - 3, 13, SZ - 3, pal.foundationStone, MAT_BUCKET_MATTE);
+  }
+
+  // 2. Elevated terraces
+  for (const ter of plan.terraces) {
+    const x0 = toVox(ter.minX, SX);
+    const x1 = toVox(ter.maxX, SX);
+    const z0 = toVox(ter.minZ, SZ);
+    const z1 = toVox(ter.maxZ, SZ);
+    const hSteps = Math.max(0, Math.min(3, Math.round((ter.y || 0) / 1.5)));
+    if (hSteps > 0) {
+      grid.box(x0, 7, z0, x1, 6 + hSteps, z1, pal.foundationStone, MAT_BUCKET_MATTE);
+    }
+  }
+
+  // Harbor wooden jetties extending over southern water basin
+  if (isHarbor) {
+    for (const jx of [11, 17, 23]) {
+      grid.box(jx, 7, 22, jx + 1, 7, 31, pal.timberPlank, MAT_BUCKET_MATTE);
+    }
+  }
+
+  // 3. Cobble road corridors
+  for (const road of plan.roadCorridors) {
+    const x0 = toVox(road.minX, SX);
+    const x1 = toVox(road.maxX, SX);
+    const z0 = toVox(road.minZ, SZ);
+    const z1 = toVox(road.maxZ, SZ);
+    for (let vz = z0; vz <= z1; vz += 1) {
+      for (let vx = x0; vx <= x1; vx += 1) {
+        let topVy = 6;
+        while (topVy + 1 < 12 && grid.get(vx, topVy + 1, vz) !== 0) topVy += 1;
+        grid.set(vx, topVy, vz, pal.cobblePrimary, MAT_BUCKET_MATTE);
+      }
+    }
+  }
+
+  // 4. Central Core Zone Monument / Keep
+  if (plan.coreZone) {
+    const cx0 = toVox(plan.coreZone.minX, SX);
+    const cx1 = toVox(plan.coreZone.maxX, SX);
+    const cz0 = toVox(plan.coreZone.minZ, SZ);
+    const cz1 = toVox(plan.coreZone.maxZ, SZ);
+    const midX = (cx0 + cx1) >> 1;
+    const midZ = (cz0 + cz1) >> 1;
+    const baseY = 7 + Math.min(3, Math.round((plan.coreZone.elevationY || 0) / 1.5));
+    grid.box(cx0, baseY - 1, cz0, cx1, baseY - 1, cz1, pal.foundationTrim, MAT_BUCKET_MATTE);
+
+    if (planner.tier >= 5) {
+      // Miniature keep spire in core
+      grid.box(midX - 2, baseY, midZ - 2, midX + 2, baseY + 5, midZ + 2, pal.wallPrimary, MAT_BUCKET_MATTE);
+      grid.box(midX - 2, baseY + 6, midZ - 2, midX + 2, baseY + 6, midZ + 2, pal.roofPrimary, MAT_BUCKET_MATTE);
+      grid.box(midX - 1, baseY + 7, midZ - 1, midX + 1, baseY + 8, midZ + 1, pal.metalAccent, MAT_BUCKET_METAL);
+      grid.set(midX, baseY + 9, midZ, pal.sanctumGlow, MAT_BUCKET_EMISSIVE);
+    } else {
+      // Miniature civic fountain / village well
+      grid.box(midX - 1, baseY, midZ - 1, midX + 1, baseY + 1, midZ + 1, pal.foundationTrim, MAT_BUCKET_MATTE);
+      grid.set(midX, baseY + 2, midZ, pal.sanctumGlow, MAT_BUCKET_EMISSIVE);
+    }
+  }
+
+  // 5. Miniature District Buildings on Allocated Lots
+  for (let i = 0; i < plan.lots.length; i += 1) {
+    const lot = plan.lots[i];
+    const lx0 = toVox(lot.minX, SX);
+    const lx1 = Math.max(lx0 + 1, toVox(lot.maxX, SX));
+    const lz0 = toVox(lot.minZ, SZ);
+    const lz1 = Math.max(lz0 + 1, toVox(lot.maxZ, SZ));
+    const baseY = 7 + Math.min(3, Math.round((lot.elevationY || 0) / 1.5));
+    const wallH = lot.role === 'coastal_lighthouse' ? 6 : (2 + ((i + planner.tier) % 3));
+
+    grid.box(lx0, baseY, lz0, lx1, baseY + wallH - 1, lz1, pal.wallPrimary, MAT_BUCKET_MATTE);
+    grid.box(lx0, baseY + wallH, lz0, lx1, baseY + wallH, lz1, pal.roofPrimary, MAT_BUCKET_MATTE);
+    if (lx1 - lx0 >= 2 && lz1 - lz0 >= 2) {
+      grid.box(lx0 + 1, baseY + wallH + 1, lz0 + 1, lx1 - 1, baseY + wallH + 1, lz1 - 1, pal.roofSecondary, MAT_BUCKET_MATTE);
+    }
+    if (lot.role === 'coastal_lighthouse' || (state !== PROSPERITY_STATES.RUINED && (i & 1) === 0)) {
+      const glowHex = lot.role === 'coastal_lighthouse' ? pal.sanctumGlow : pal.windowGlow;
+      grid.set(lx0, baseY + Math.max(0, wallH - 1), lz1, glowHex, MAT_BUCKET_EMISSIVE);
+    }
+  }
+
+  // 6. Perimeter Walls, Towers & Unobstructed Gate Arches
+  for (const def of plan.defenses) {
+    const dx0 = toVox(def.minX, SX);
+    const dx1 = toVox(def.maxX, SX);
+    const dz0 = toVox(def.minZ, SZ);
+    const dz1 = toVox(def.maxZ, SZ);
+    const baseY = 7 + Math.min(3, Math.round((def.elevationY || 0) / 1.5));
+
+    if (def.isGatePassage) {
+      // Clear ground passage with overhead lintel arch bridge
+      grid.box(dx0, baseY, dz0, dx1, baseY + 1, dz1, pal.cobblePrimary, MAT_BUCKET_MATTE);
+      grid.box(dx0, baseY + 1, dz0, dx1, baseY + 2, dz1, 0);
+      grid.box(dx0, baseY + 3, dz0, dx1, baseY + 3, dz1, pal.wallQuoin, MAT_BUCKET_MATTE);
+    } else if (def.kind === 'bastion_tower') {
+      grid.box(dx0, baseY, dz0, dx1, Math.min(SY - 2, baseY + 4), dz1, pal.wallQuoin, MAT_BUCKET_MATTE);
+      grid.set((dx0 + dx1) >> 1, Math.min(SY - 1, baseY + 5), (dz0 + dz1) >> 1, pal.metalAccent, MAT_BUCKET_METAL);
+    } else {
+      const wH = planner.tier === 1 ? 1 : 2;
+      grid.box(dx0, baseY, dz0, dx1, baseY + wH, dz1, pal.foundationStone, MAT_BUCKET_MATTE);
+    }
+  }
+
+  // Ruined decay fracture on one corner if ruined
+  if (state === PROSPERITY_STATES.RUINED) {
+    grid.box(SX - 9, 10, SZ - 9, SX - 3, SY - 1, SZ - 3, 0);
+    grid.set(SX - 6, 7, SZ - 6, pal.emberGlow, MAT_BUCKET_EMISSIVE);
+  }
+
+  grid.pruneFloatingVoxels();
+
+  return buildGreedyVoxelAssetHandle(planner.id, grid, ctx, {
+    yOffset: -1.5,
+    maxBuckets: 3,
+    materialKeys: {
+      matte: 'mat_c1_settle_diorama_matte',
+      metal: 'mat_c1_settle_diorama_metal',
+      emissive: 'mat_c1_settle_emissive',
+    },
+  });
+}
+
+const PLANNER_SPECS = Object.freeze([
+  {
+    id: 'c1_settle_planner_pastoral_hamlet',
+    ClassRef: PastoralHamletLayoutPlanner,
+    name: '河谷田园农牧村落规划模板',
+    nameEn: 'Pastoral River-Valley Hamlet Layout Planner',
+    lore: '围绕村心青石古井草坪展开的第一级农牧聚落拓扑模板，包含南北村口木牌坊通道、十字乡间土石路、铁匠棚、粮仓与低矮干砌石篱。',
+    buildingRole: 'settlement_planner_village_tier1',
+    stories: 2,
+    tags: ['planner', 'settlement_layout', 'village', 'tier_1', 'pastoral_hamlet', 'sand_table'],
+    ownerNumericId: 101,
+  },
+  {
+    id: 'c1_settle_planner_crossroad_market_town',
+    ClassRef: CrossroadMarketTownLayoutPlanner,
+    name: '十字通衢商贸集镇规划模板',
+    nameEn: 'Crossroad Market Town Layout Planner',
+    lore: '四门正交大道交汇于中央阶梯喷泉广场的第三级商贸集镇拓扑模板，外设副环街巷、四大职能街区、砌石城垣与四角八角瞭望塔。',
+    buildingRole: 'settlement_planner_market_town_tier3',
+    stories: 3,
+    tags: ['planner', 'settlement_layout', 'market_town', 'tier_3', 'crossroad_town', 'sand_table'],
+    ownerNumericId: 102,
+  },
+  {
+    id: 'c1_settle_planner_concentric_royal_capital',
+    ClassRef: ConcentricRoyalCapitalLayoutPlanner,
+    name: '同心环城王都首府规划模板',
+    nameEn: 'Concentric Royal Capital Layout Planner',
+    lore: '采用三层台地与内外双层同心环城防卫体系的第五级王都首府拓扑模板，统合内城王冠高台、贵族行会中环与兵营工坊外郭。',
+    buildingRole: 'settlement_planner_grand_city_tier5',
+    stories: 5,
+    tags: ['planner', 'settlement_layout', 'grand_city', 'tier_5', 'royal_capital', 'sand_table'],
+    ownerNumericId: 103,
+  },
+  {
+    id: 'c1_settle_planner_coastal_harbor_port',
+    ClassRef: CoastalHarborPortLayoutPlanner,
+    name: '新月海湾深水商港规划模板',
+    nameEn: 'Crescent Bay Deepwater Harbor Port Layout Planner',
+    lore: '依山面海的新月形第四级深水海商大港拓扑模板，区分山坡上城商馆、石砌海政码头长廊、三座深水栈桥、防波堤铁链海门与岬角灯塔。',
+    buildingRole: 'settlement_planner_coastal_port_tier4',
+    stories: 4,
+    tags: ['planner', 'settlement_layout', 'market_town', 'tier_4', 'coastal_harbor', 'sand_table'],
+    ownerNumericId: 104,
+  },
+  {
+    id: 'c1_settle_planner_mountain_bastion_citadel',
+    ClassRef: MountainBastionCitadelLayoutPlanner,
+    name: '山岳关隘棱堡巨塞规划模板',
+    nameEn: 'Mountain Pass Bastion Citadel Layout Planner',
+    lore: '锁钥南北险峻峡谷通道的第五级国家级边防棱堡巨塞拓扑模板，依托两侧峭壁布置南北双重吊闸瓮城、突出星形棱堡角楼与抬升主帅内城。',
+    buildingRole: 'settlement_planner_border_citadel_tier5',
+    stories: 5,
+    tags: ['planner', 'settlement_layout', 'border_citadel', 'tier_5', 'mountain_citadel', 'sand_table'],
+    ownerNumericId: 105,
+  },
+]);
+
+export const PLANNER_ENTRIES = Object.freeze(
+  PLANNER_SPECS.map((spec) => {
+    const bounds = {
+      min: { x: -4.5, y: -1.5, z: -4.5 },
+      max: { x: 4.5, y: 4.0, z: 4.5 },
+    };
+    const tableCollider = makeAabbCollider(
+      `${spec.id}_col_sandtable`,
+      spec.id,
+      { x: -4.5, y: -1.5, z: -4.5 },
+      { x: 4.5, y: 0.25, z: 4.5 },
+      0,
+      false
+    );
+    const floors = [
+      makeSurfaceSpan(1, spec.ownerNumericId, 0, -1.5, 0.25, 1),
+      makeSurfaceSpan(2, spec.ownerNumericId, 1, 0.25, 1.0, 1),
+    ];
+    const portals = [
+      {
+        id: `${spec.id}_portal_south_gate`,
+        fromRoom: 0,
+        toRoom: 1,
+        center: { x: 0, y: 1.0, z: 4.25 },
+        normal: { x: 0, y: 0, z: 1 },
+        width: 2.0,
+        height: 2.5,
+        thresholdY: 0.25,
+        doorState: 'open',
+      },
+    ];
+    const rooms = [
+      {
+        roomId: 1,
+        floorId: 0,
+        bounds: {
+          center: { x: 0, y: 1.5, z: 0 },
+          halfExtents: { x: 4.0, y: 1.5, z: 4.0 },
+          orientation: { x: 0, y: 0, z: 0, w: 1 },
+        },
+        roofIds: [1],
+        wallIds: [1, 2, 3, 4],
+        adjacentPortals: [`${spec.id}_portal_south_gate`],
+      },
+    ];
+
+    return Object.freeze({
+      id: spec.id,
+      name: spec.name,
+      nameEn: spec.nameEn,
+      lore: spec.lore,
+      category: 'complex',
+      domain: 'settlement_layouts',
+      baseClass: 'SettlementLayoutPlannerBase',
+      tags: [...spec.tags],
+      units: 'meter',
+      upAxis: '+Y',
+      forwardAxis: '+Z',
+      pivotOrigin: 'feet_bottom_center',
+      pivot: { x: 0, y: 0, z: 0 },
+      allowSubmergedBelowZero: true,
+      bounds,
+      colliders: [tableCollider],
+      interactionSockets: [
+        makeInteractionSocket({
+          id: `${spec.id}_sock_strategist_table`,
+          entityId: spec.id,
+          floorId: 0,
+          actionId: 'inspect_settlement_plan',
+          approachPos: { x: 0, y: 0, z: 5.2 },
+          contactPos: { x: 0, y: 0, z: 4.7 },
+          exitPos: { x: 0, y: 0, z: 5.4 },
+          approachRadius: 1.4,
+        }),
+      ],
+      budget: {
+        category: 'complex',
+        geometryMode: 'greedy_micro_voxel',
+        maxPrimitives: 640,
+        declaredPrimitives: 380,
+        maxVertices: 48000,
+        declaredVertices: 18000,
+        maxDrawCalls: 12,
+        declaredDrawCalls: 3,
+        sharedMaterialKeys: [
+          'mat_c1_settle_diorama_matte',
+          'mat_c1_settle_diorama_metal',
+          'mat_c1_settle_emissive',
+        ],
+        instanced: false,
+        voxelSizeMeters: 0.25,
+        usesSmoothPrimitives: false,
+        geometryPrimitives: ['greedy_voxel_quads', 'stepped_micro_voxel_boxes'],
+      },
+      iconRecipe: makeIconRecipe(
+        spec.id,
+        'mat_c1_settle_diorama_matte',
+        'mat_c1_settle_diorama_metal',
+        { elevationDeg: 38, azimuthDeg: 45, outputSizePx: 128, bakeResolutionPx: 512 }
+      ),
+      buildingMeta: {
+        buildingRole: spec.buildingRole,
+        polityId: 'kingdom_morningstar',
+        stories: spec.stories,
+        prosperityStatesSupported: ['ruined', 'weathered', 'flourishing', 'prosperous'],
+        doorClearWidthM: 2.0,
+        doorClearHeightM: 2.5,
+        floors,
+        colliders: [tableCollider],
+        portals,
+        rooms,
+        zeroFloatingVoxelsVerified: true,
+      },
+      createInstance: () => new spec.ClassRef({ icon: `icon_${spec.id}`, lore: spec.lore }),
+      buildVisual: (ctx = {}) => {
+        const inst = new spec.ClassRef({ icon: `icon_${spec.id}`, lore: spec.lore });
+        return buildSettlementSandTableDioramaHandle(inst, ctx);
+      },
+    });
+  })
+);
