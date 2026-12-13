@@ -1229,7 +1229,46 @@ test('WP-03-09: handles CompoundCollider, CapsuleCollider, raycast-only spatialW
 });
 
 // ============================================================================
-// 8. Syntax Verification (`node --check`) across all WP-03-09 Files
+// 8. Regression: Ground-Level Exploration Target & Voxel Cliff-Lip Drop-Offs
+// ============================================================================
+
+test('WP-03-09: ascending exploration camera emerges cleanly from ground-level feet target and ignores phantom cliff-lip slopeSecant spikes', () => {
+  // Simulates Mill Gorge riverbank: hero stands on 5.5m bank beside a sharp 3.5m drop-off to 2.0m river channel.
+  const riverbankTerrain = (x, z) => (x < -4.2 && z < 6.5 ? 5.5 : 2.0);
+  const cc = new CameraCollision({
+    near: 0.35,
+    fovDeg: 36,
+    aspect: 16 / 10,
+    terrainHeightSampler: riverbankTerrain,
+  });
+
+  const target = { x: -5.0, y: 5.5, z: 5.0 }; // Ground-level feet anchor
+  const desired = { x: 7.41, y: 20.64, z: 25.71 }; // 28.5m ascending exploration arm
+  const report = cc.resolve(target, desired, { dt: 1 / 60 });
+
+  assert.equal(report.collided, false, 'Ascending exploration arm over riverbank drop-off must not falsely collide');
+  assert.equal(report.startedPenetrating, false, 'Ground-level feet target must emerge cleanly along ascending arm');
+  assert.ok(
+    Math.abs(report.appliedDistance - report.desiredDistance) < 1e-3,
+    `Expected full 28.5m arm, got appliedDistance=${report.appliedDistance}`
+  );
+  assert.ok(report.clearance.clear, 'Final camera position must maintain full terrain clearance');
+
+  // Verify a genuine high cliff wall intersecting the arm STILL triggers inward collision properly.
+  const cliffWallTerrain = (x, z) => (x > 0 && z > 10 ? 25.0 : 5.5);
+  const ccCliff = new CameraCollision({
+    near: 0.35,
+    fovDeg: 36,
+    aspect: 16 / 10,
+    terrainHeightSampler: cliffWallTerrain,
+  });
+  const cliffReport = ccCliff.resolve(target, desired, { dt: 1 / 60 });
+  assert.equal(cliffReport.collided, true, 'Genuine 25m cliff wall intersecting arm must still collide');
+  assert.ok(cliffReport.appliedDistance < 18.0 && cliffReport.appliedDistance > 4.0, 'Arm must stop cleanly before cliff wall');
+});
+
+// ============================================================================
+// 9. Syntax Verification (`node --check`) across all WP-03-09 Files
 // ============================================================================
 
 test('WP-03-09: node --check passes cleanly on CameraCollision.js, CutawayController.js, and SceneRenderer3D.js', () => {

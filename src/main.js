@@ -1012,10 +1012,18 @@ class CinderCrownSteamApp {
       emissiveMaterial: createVoxelEmissiveMaterial()
     };
     this.sharedPropMats.solidMaterial = this.sharedPropMats.pbrMaterial;
-    this.gpuResourceRegistry?.registerShared?.('shared_voxel_pbr_mat', this.sharedPropMats.pbrMaterial, 'material');
-    this.gpuResourceRegistry?.registerShared?.('shared_voxel_water_mat', this.sharedPropMats.waterMaterial, 'material');
-    this.gpuResourceRegistry?.registerShared?.('shared_voxel_waterfall_mat', this.sharedPropMats.waterfallMaterial, 'material');
-    this.gpuResourceRegistry?.registerShared?.('shared_voxel_emissive_mat', this.sharedPropMats.emissiveMaterial, 'material');
+    if (this.sharedPropMats.pbrMaterial) {
+      this.gpuResourceRegistry?.registerShared?.(this.sharedPropMats.pbrMaterial, { sharedKey: 'shared_voxel_pbr_mat', kind: 'material' });
+    }
+    if (this.sharedPropMats.waterMaterial) {
+      this.gpuResourceRegistry?.registerShared?.(this.sharedPropMats.waterMaterial, { sharedKey: 'shared_voxel_water_mat', kind: 'material' });
+    }
+    if (this.sharedPropMats.waterfallMaterial) {
+      this.gpuResourceRegistry?.registerShared?.(this.sharedPropMats.waterfallMaterial, { sharedKey: 'shared_voxel_waterfall_mat', kind: 'material' });
+    }
+    if (this.sharedPropMats.emissiveMaterial) {
+      this.gpuResourceRegistry?.registerShared?.(this.sharedPropMats.emissiveMaterial, { sharedKey: 'shared_voxel_emissive_mat', kind: 'material' });
+    }
 
     // 2. Mount V10 PerformanceAndCullingOptimizer3D + [F3] Forged-Bronze Telemetry Pill
     this.perfOptimizer = new PerformanceAndCullingOptimizer3D({
@@ -8732,10 +8740,12 @@ class CinderCrownSteamApp {
     this._syncBootCoordinatorEnterGame(form, { skipCreatorRecordApply: true });
 
     const hero = this._getSelectedUnit();
+    this.cameraCollision?.reset?.();
     this.renderer3d.focusOn(hero.position, {
       distance: 28.5,
       yaw: 0.54,
-      pitch: 0.56
+      pitch: 0.56,
+      immediate: true
     });
     this.steam.achievements.setRichPresence('探索碎石水车峡谷驿（灰星冒险者公会驻点）');
     if (!this._isHeadless) {

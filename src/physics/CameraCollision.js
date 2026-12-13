@@ -905,12 +905,13 @@ function resolveTerrainSampler(spatialWorld, explicitSampler) {
 }
 
 /**
- * Computes terrain height + local slope factor at `(x, z)` for sphere clearance on steep slopes.
+ * Computes terrain height, bounded local footprint ceiling, and local slope factor at `(x, z)`
+ * for sphere clearance without phantom spikes above discontinuous voxel cliff/riverbank edges.
  */
-function sampleTerrainWithSlope(terrainSampler, x, z) {
+function sampleTerrainWithSlope(terrainSampler, x, z, radius = 0.25) {
   const h = Number(terrainSampler(x, z));
   if (!Number.isFinite(h)) return null;
-  const hStep = 0.2;
+  const hStep = Math.max(0.15, Math.min(0.35, Number.isFinite(radius) && radius > 0 ? radius : 0.25));
   const hxPos = Number(terrainSampler(x + hStep, z));
   const hxNeg = Number(terrainSampler(x - hStep, z));
   const hzPos = Number(terrainSampler(x, z + hStep));
@@ -918,7 +919,35 @@ function sampleTerrainWithSlope(terrainSampler, x, z) {
   const gx = Number.isFinite(hxPos) && Number.isFinite(hxNeg) ? (hxPos - hxNeg) / (2 * hStep) : 0;
   const gz = Number.isFinite(hzPos) && Number.isFinite(hzNeg) ? (hzPos - hzNeg) / (2 * hStep) : 0;
   const slopeSecant = Math.sqrt(1 + gx * gx + gz * gz);
-  return { height: h, slopeSecant, gx, gz };
+
+  let localMaxHeight = h;
+  let upX = 0;
+  let upZ = 0;
+  if (Number.isFinite(hxPos)) {
+    if (hxPos > localMaxHeight) localMaxHeight = hxPos;
+    if (hxPos - h > upX) upX = hxPos - h;
+  }
+  if (Number.isFinite(hxNeg)) {
+    if (hxNeg > localMaxHeight) localMaxHeight = hxNeg;
+    if (hxNeg - h > upX) upX = hxNeg - h;
+  }
+  if (Number.isFinite(hzPos)) {
+    if (hzPos > localMaxHeight) localMaxHeight = hzPos;
+    if (hzPos - h > upZ) upZ = hzPos - h;
+  }
+  if (Number.isFinite(hzNeg)) {
+    if (hzNeg > localMaxHeight) localMaxHeight = hzNeg;
+    if (hzNeg - h > upZ) upZ = hzNeg - h;
+  }
+  const diagonalRiseCeiling = h + Math.hypot(upX, upZ);
+  const footprintMaxHeight = Math.max(localMaxHeight, diagonalRiseCeiling);
+  return { height: h, slopeSecant, gx, gz, footprintMaxHeight };
+}
+
+function computeRequiredTerrainY(sample, radius, extraClearance = 0.03) {
+  const tangentY = sample.height + radius * sample.slopeSecant;
+  const footprintCapY = (Number.isFinite(sample.footprintMaxHeight) ? sample.footprintMaxHeight : sample.height) + radius;
+  return Math.min(tangentY, footprintCapY) + extraClearance;
 }
 
 /**
@@ -929,8 +958,8 @@ function sweepArmAgainstTerrain(from, to, radius, terrainSampler, extraClearance
   const delta = vecSub(to, from);
   const totalDist = vecLen(delta);
   if (totalDist <= EPS) {
-    const s = sampleTerrainWithSlope(terrainSampler, from.x, from.z);
-    if (s && from.y < s.height + radius * s.slopeSecant + extraClearance) {
+    const s = sampleTerrainWithSlope(terrainSampler, from.x, from.z, radius);
+    if (s && from.y < computeRequiredTerrainY(s, radius, extraClearance)) {
       return {
         toi: 0,
         distance: 0,
@@ -948,27 +977,55 @@ function sweepArmAgainstTerrain(from, to, radius, terrainSampler, extraClearance
     const px = from.x + delta.x * t;
     const py = from.y + delta.y * t;
     const pz = from.z + delta.z * t;
-    const s = sampleTerrainWithSlope(terrainSampler, px, pz);
+    const s = sampleTerrainWithSlope(terrainSampler, px, pz, radius);
     if (!s) return Infinity;
-    return py - (s.height + radius * s.slopeSecant + extraClearance);
+    return py - computeRequiredTerrainY(s, radius, extraClearance);
   };
 
+  const steps = Math.max(16, Math.ceil(totalDist / 0.25));
+  let startIdx = 1;
+  let prevT = 0;
+
   if (evalClearance(0) <= 0) {
-    const s = sampleTerrainWithSlope(terrainSampler, from.x, from.z);
-    return {
-      toi: 0,
-      distance: 0,
-      point: { x: from.x, y: s ? s.height : from.y, z: from.z },
-      normal: s ? vecNormalize({ x: -s.gx, y: 1, z: -s.gz }, { x: 0, y: 1, z: 0 }) : { x: 0, y: 1, z: 0 },
-      colliderId: '__terrain__',
-      startedPenetrating: true,
-      isTerrain: true,
-    };
+    const s0 = sampleTerrainWithSlope(terrainSampler, from.x, from.z, radius);
+    // An exploration/isometric camera often targets a character's ground-level feet anchor
+    // (from.y ~= terrainHeight) while the spring arm ascends into open sky (delta.y > 0).
+    // Allow clean emergence from the ground target instead of collapsing the arm to distance 0,
+    // while still catching any downstream hill/cliff intersections along the arm.
+    const canEmergeFromGroundTarget = Boolean(
+      s0 &&
+        delta.y > EPS &&
+        from.y >= s0.height - 0.5
+    );
+    let emerged = false;
+    if (canEmergeFromGroundTarget) {
+      const reqOffset = Math.max(radius, computeRequiredTerrainY(s0, radius, extraClearance) - from.y);
+      const emergeMaxT = Math.min(0.25, Math.max(0.06, (reqOffset + 0.35) / Math.max(delta.y, 0.001)));
+      const emergeMaxIdx = Math.max(1, Math.min(steps - 1, Math.ceil(emergeMaxT * steps)));
+      for (let i = 1; i <= emergeMaxIdx; i += 1) {
+        const t = i / steps;
+        if (evalClearance(t) > 0) {
+          prevT = t;
+          startIdx = i + 1;
+          emerged = true;
+          break;
+        }
+      }
+    }
+    if (!emerged) {
+      return {
+        toi: 0,
+        distance: 0,
+        point: { x: from.x, y: s0 ? s0.height : from.y, z: from.z },
+        normal: s0 ? vecNormalize({ x: -s0.gx, y: 1, z: -s0.gz }, { x: 0, y: 1, z: 0 }) : { x: 0, y: 1, z: 0 },
+        colliderId: '__terrain__',
+        startedPenetrating: true,
+        isTerrain: true,
+      };
+    }
   }
 
-  const steps = Math.max(16, Math.ceil(totalDist / 0.25));
-  let prevT = 0;
-  for (let i = 1; i <= steps; i += 1) {
+  for (let i = startIdx; i <= steps; i += 1) {
     const t = i / steps;
     if (evalClearance(t) <= 0) {
       // Binary search exact terrain contact on [prevT, t]
@@ -982,7 +1039,7 @@ function sweepArmAgainstTerrain(from, to, radius, terrainSampler, extraClearance
       const hitT = lo;
       const hx = from.x + delta.x * hitT;
       const hz = from.z + delta.z * hitT;
-      const s = sampleTerrainWithSlope(terrainSampler, hx, hz);
+      const s = sampleTerrainWithSlope(terrainSampler, hx, hz, radius);
       return {
         toi: hitT,
         distance: hitT * totalDist,
