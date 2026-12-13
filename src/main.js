@@ -23,9 +23,12 @@ import {
   createVoxelPBRMaterial,
   createVoxelEmissiveMaterial,
   GLOBAL_SEASON_SHADER_UNIFORMS,
+  GLOBAL_VOXEL_LIGHTING_UNIFORMS,
+  GLOBAL_WATER_SHADER_UNIFORMS,
   syncGlobalSeasonShaderUniforms,
   getGlobalSeasonShaderSnapshot,
   injectDynamicWaterRippleImpulse,
+  unregisterAnimatedShaderMaterial,
   MAT_MATTE,
   MAT_METAL,
   MAT_EMISSIVE
@@ -50,6 +53,35 @@ import {
   isShowcaseEnabled,
   resolveShowcaseGate
 } from './dev/showcase/ShowcaseGate.js';
+import { BootCoordinator, BOOT_STATES } from './app/BootCoordinator.js';
+import { TITLE_STAGE_MODES } from './title/index.js';
+import {
+  createShaderSystem,
+  TERRAIN_MATERIAL_ROLES,
+  applyBloomPolicyToRenderer,
+  normalizeShaderQualityTier
+} from './engine/shaders/index.js';
+import {
+  detectWebGLCapabilityProfile,
+  formatCapabilitySummary,
+  createGpuResourceRegistry,
+  createLifecycleGuard
+} from './resources/index.js';
+import {
+  createInputRouter,
+  InputContextPriority,
+  INPUT_ACTIONS
+} from './input/index.js';
+import {
+  createCameraOrbitController,
+  createPlayerMovementController,
+  createApproachInteractController,
+  CAMERA_PROFILE_NAMES,
+  MOVEMENT_MODES
+} from './controllers/index.js';
+import { CameraCollision } from './physics/CameraCollision.js';
+import { CutawayController } from './engine/CutawayController.js';
+import { sanitizeCampaignId } from './save/index.js';
 import {
   UnifiedOpenWorldDirector,
   V19_SHOWCASE_PRESETS_16,
@@ -756,6 +788,111 @@ class CinderCrownSteamApp {
     this.audio = new ProceduralFantasyAudio();
     this.viewportEl = document.getElementById('webgl-viewport');
     this.renderer3d = new SceneRenderer3D(this.viewportEl, { highQuality: true });
+
+    // Track A Wave 1 (WP-01-02 / WP-01-03 / WP-01-08): Capability Profile, GPU Registry, Shader Quality Tiers & Lifecycle Guard
+    this.webglCapabilityProfile = detectWebGLCapabilityProfile({
+      renderer: this.renderer3d?.renderer || null
+    });
+    this._capabilitySummary = formatCapabilitySummary(this.webglCapabilityProfile);
+    const recommendedRenderTier = this.webglCapabilityProfile?.recommendedQualityTier || 'standard';
+    const recommendedShaderTier = normalizeShaderQualityTier(
+      this.webglCapabilityProfile?.recommendedShaderQuality?.tier || recommendedRenderTier
+    );
+    if (typeof this.renderer3d?.setRenderQualityTier === 'function') {
+      this.renderer3d.setRenderQualityTier(recommendedRenderTier);
+    }
+
+    this.gpuResourceRegistry = createGpuResourceRegistry({
+      scene: this.renderer3d?.scene || null,
+      onShaderUnregister: unregisterAnimatedShaderMaterial
+    });
+    this._sessionCounter = 0;
+    this._activeSessionId = null;
+
+    this._frameSeq = 0;
+    this._pendingQualityTier = null;
+    this.shaderSystem = createShaderSystem({
+      tier: recommendedShaderTier,
+      sharedSeasonUniforms: GLOBAL_SEASON_SHADER_UNIFORMS,
+      sharedLightingUniforms: GLOBAL_VOXEL_LIGHTING_UNIFORMS,
+      sharedWaterUniforms: GLOBAL_WATER_SHADER_UNIFORMS
+    });
+
+    // Track A Wave 3 (WP-03-09): Camera Spring-Arm Collision & Visual-Only Room Cutaway Controller
+    this.cameraCollision = new CameraCollision({
+      near: this.renderer3d?.camera?.near ?? 0.35,
+      fovDeg: this.renderer3d?.camera?.fov ?? 36,
+      aspect: this.renderer3d?.camera?.aspect ?? (16 / 9),
+      terrainHeightSampler: (x, z) => {
+        if (this.labyrinthController?.isInsideLabyrinth?.()) {
+          return this.labyrinthController?.activeFloorData?.floorY ?? 0;
+        }
+        if (this.worldDirector && typeof this.worldDirector.getWalkableY === 'function') {
+          const y = this.worldDirector.getWalkableY(x, z, 0);
+          if (Number.isFinite(y)) return y;
+        }
+        return null;
+      }
+    });
+    this.cutawayController = new CutawayController({
+      targetCutawayOpacity: 0.05,
+      cloneMaterials: true
+    });
+    this.renderer3d?.setCameraCollision?.(this.cameraCollision);
+    this.renderer3d?.setCutawayController?.(this.cutawayController);
+
+    // Detach SceneRenderer3D's raw resize listeners so LifecycleGuard owns debounced resize & DPR display switches
+    if (typeof window !== 'undefined' && this.renderer3d?._onWindowResize) {
+      window.removeEventListener('resize', this.renderer3d._onWindowResize);
+    }
+    this.renderer3d?._resizeObserver?.disconnect?.();
+
+    this.lifecycleGuard = createLifecycleGuard({
+      window: typeof window !== 'undefined' ? window : null,
+      document: typeof document !== 'undefined' ? document : null,
+      renderer: this.renderer3d?.renderer || null,
+      resizeContainer: this.viewportEl || null,
+      onResize: (vp) => {
+        if (vp && vp.width > 0 && vp.height > 0) {
+          this.renderer3d?.resizeViewport?.(vp.width, vp.height, vp.dpr);
+          this.cameraCollision?.setCameraIntrinsics?.({
+            aspect: vp.width / Math.max(1, vp.height),
+            near: this.renderer3d?.camera?.near ?? 0.35,
+            fovDeg: this.renderer3d?.camera?.fov ?? 36
+          });
+          this.bootCoordinator?.titleStage?.resize?.(vp.width, vp.height);
+        }
+      },
+      onBlur: () => {
+        this.inputRouter?.resetTransientInput?.('window_blur');
+        this.renderer3d?.resetCameraTransientInput?.();
+      },
+      onFocus: () => {
+        this.perfOptimizer?.resetWallClock?.();
+      },
+      onVisibilityChange: (state) => {
+        if (state?.isHidden) {
+          this.inputRouter?.resetTransientInput?.('visibility_hidden');
+          this.renderer3d?.resetCameraTransientInput?.();
+        } else {
+          this.perfOptimizer?.resetWallClock?.();
+        }
+      },
+      onContextLost: () => {
+        this.inputRouter?.resetTransientInput?.('webgl_context_lost');
+        this.renderer3d?.resetCameraTransientInput?.();
+      },
+      onContextRestored: () => {
+        this.perfOptimizer?.resetWallClock?.();
+        const vp = this.lifecycleGuard?.measureViewport?.();
+        if (vp && vp.width > 0 && vp.height > 0) {
+          this.renderer3d?.resizeViewport?.(vp.width, vp.height, vp.dpr);
+          this.bootCoordinator?.titleStage?.resize?.(vp.width, vp.height);
+        }
+        this.renderer3d?.markShadowsDirty?.('webgl_context_restored');
+      }
+    });
+
     this.weather3d = new AtmosphereAndWeather3D(this.renderer3d);
     this.weather3d.setTimeOfDay('golden_hour', true);
     this.weather3d.setWeather('falling_leaves');
@@ -777,11 +914,22 @@ class CinderCrownSteamApp {
     });
 
     this.sharedPropMats = {
-      pbrMaterial: createVoxelPBRMaterial(),
+      pbrMaterial: this.shaderSystem.getTerrainMaterial({
+        materialRole: TERRAIN_MATERIAL_ROLES.VOXEL_PBR
+      }),
+      distantTerrainMaterial: this.shaderSystem.getTerrainMaterial({
+        materialRole: TERRAIN_MATERIAL_ROLES.DISTANT_CHUNK
+      }),
+      waterMaterial: this.shaderSystem.getWaterMaterial(),
+      waterfallMaterial: this.shaderSystem.getWaterfallMaterial(),
       solidMaterial: null,
       emissiveMaterial: createVoxelEmissiveMaterial()
     };
     this.sharedPropMats.solidMaterial = this.sharedPropMats.pbrMaterial;
+    this.gpuResourceRegistry?.registerShared?.('shared_voxel_pbr_mat', this.sharedPropMats.pbrMaterial, 'material');
+    this.gpuResourceRegistry?.registerShared?.('shared_voxel_water_mat', this.sharedPropMats.waterMaterial, 'material');
+    this.gpuResourceRegistry?.registerShared?.('shared_voxel_waterfall_mat', this.sharedPropMats.waterfallMaterial, 'material');
+    this.gpuResourceRegistry?.registerShared?.('shared_voxel_emissive_mat', this.sharedPropMats.emissiveMaterial, 'material');
 
     // 2. Mount V10 PerformanceAndCullingOptimizer3D + [F3] Forged-Bronze Telemetry Pill
     this.perfOptimizer = new PerformanceAndCullingOptimizer3D({
@@ -790,7 +938,7 @@ class CinderCrownSteamApp {
       showTelemetryByDefault: false,
       telemetry: {
         hotkey: 'F3',
-        enableHotkey: true,
+        enableHotkey: Boolean(this._showcaseGate?.enabled),
         onVisibilityChange: (visible) => {
           this.hud?.syncSettingsState?.({ telemetryVisible: visible });
         }
@@ -806,7 +954,8 @@ class CinderCrownSteamApp {
       capacity: 3600
     });
 
-    // 3. Steamworks Platform Suite (30 Achievements, V10 5-Slot Cloud Saves, Steam Deck Gamepad)
+    // 3. Steamworks Platform Suite (30 Achievements, WP-02-05 Multi-Campaign Atomic Saves)
+    //    Gamepad polling & actions are routed strictly via InputRouter + GamepadAdapter (WP-02-01).
     this.steam = createSteamPlatformSuite({
       onUnlockToast: (ach) => {
         this.audio.playAchievementUnlock();
@@ -816,28 +965,17 @@ class CinderCrownSteamApp {
           category: 'clue',
           icon: ach.icon || ach.iconKey || 'icon_crown'
         });
-      },
-      gamepadCallbacks: {
-        onMoveStick: (lx, lz, dt) => this._onGamepadMoveStick(lx, lz, dt),
-        onCameraStick: (rx, ry, dt) => this._onGamepadCameraStick(rx, ry, dt),
-        onCycleParty: (dir) => this._cyclePartySelection(dir),
-        onCycleHotbar: (dir) => this._cycleHotbarSlot(dir),
-        onConfirm: () => this._onGamepadConfirm(),
-        onCancel: () => this._onGamepadCancel(),
-        onToggleLog: () => this.hud?.toggleCombatLog(),
-        onEndTurnOrRest: () => (this.combat?.inCombat ? this._endCurrentCombatTurn() : this._performRest('short')),
-        onToggleCodex: () => this.hud?.toggleCodex('map', this._buildCodexData()),
-        onToggleSettings: () => this.hud?.toggleSettingsPopover()
       }
     });
 
-    // 4. Campaign & V10 Subsystem State Initialization
+    // 4. Campaign & V10 Subsystem State Initialization (defer heavy open-world construction until campaign start!)
     this.seed = 'CINDER-7042-GORGE';
-    this.macroWorldGraph =
-      typeof MacroWorldGraph.getShared === 'function'
-        ? MacroWorldGraph.getShared(this.seed)
-        : new MacroWorldGraph(this.seed);
-    this.macroGraph = this.macroWorldGraph;
+    this.activeCampaignId = this._deriveCampaignId(this.seed);
+    this.steam?.saves?.setActiveCampaignId?.(this.activeCampaignId);
+    this.macroWorldGraph = null;
+    this.macroGraph = null;
+    this._worldBuiltFormKey = null;
+    this._navRevision = 0;
     this.inTitleFlythrough = true;
     this.flythroughAngle = 0.52;
     this.elapsed = 0;
@@ -1106,11 +1244,9 @@ class CinderCrownSteamApp {
     this.hoveredEntity = null;
     this._hotbarCursorIdx = 0;
     this._altHighlightHeld = false;
-    window.addEventListener('keydown', (ev) => { if (ev.key === 'Alt') this._altHighlightHeld = true; });
-    window.addEventListener('keyup', (ev) => { if (ev.key === 'Alt') this._altHighlightHeld = false; });
-    window.addEventListener('blur', () => { this._altHighlightHeld = false; });
 
-    // 7. Boot Open World Diorama & All V10 Systems for Initial Seed
+    // 7. Track A Wave 1 (WP-01-01): Phased BootCoordinator & Lightweight TitleDioramaStage
+    //    NEVER synchronously construct the open world behind the title screen!
     const defaultCreatorForm = {
       heroName: '艾尔文·星烬',
       originId: 'elf',
@@ -1120,25 +1256,91 @@ class CinderCrownSteamApp {
       relicId: 'monastery_scribe',
       seed: this.seed
     };
+    this._defaultCreatorForm = { ...defaultCreatorForm };
     if (this.hud?.state?.creatorForm) {
       Object.assign(this.hud.state.creatorForm, defaultCreatorForm);
     }
-    this._rebuildWorldForSeed(this.seed, defaultCreatorForm);
 
-    // Bind F5 QuickSave / F9 QuickLoad + Viewport Pointer & V10 Keyboard Controls ([G]/[T]/[K]/[F]/[F3])
-    this.steam.saves.bindQuickSaveHotkeys({
-      onQuickSave: () => this._manualSaveToSlot('quicksave'),
-      onQuickLoad: () => this._loadFromSlot('quicksave')
+    this.bootCoordinator = new BootCoordinator({
+      titleStageOptions: {
+        mode: this.renderer3d?.isSoftwareRenderer
+          ? TITLE_STAGE_MODES.STATIC
+          : TITLE_STAGE_MODES.DIORAMA,
+        targetFps: 30,
+        width: (typeof window !== 'undefined' && window.innerWidth) || 1280,
+        height: (typeof window !== 'undefined' && window.innerHeight) || 720,
+        renderer: this.renderer3d?.renderer || null
+      },
+      shellLoaders: {
+        loadSaveIndex: async () => this.steam?.saves?.listSlots?.() || []
+      },
+      campaignHooks: {
+        validateRequest: async ({ request }) => ({
+          seed: request?.seed || this.seed,
+          form: request?.form || this.hud?.state?.creatorForm || this._defaultCreatorForm,
+          slotId: request?.slotId || null,
+          campaignId: request?.campaignId || this.activeCampaignId || null
+        }),
+        loadRuntimeModules: async ({ artifacts, signal }) => {
+          if (signal.aborted) return null;
+          const targetSeed = artifacts?.validate_request?.seed || this.seed;
+          if (!this.macroWorldGraph || this.macroWorldGraph.seed !== targetSeed) {
+            this.macroWorldGraph =
+              typeof MacroWorldGraph.getShared === 'function'
+                ? MacroWorldGraph.getShared(targetSeed)
+                : new MacroWorldGraph(targetSeed);
+            this.macroGraph = this.macroWorldGraph;
+          }
+          return { macroReady: true, seed: targetSeed };
+        },
+        buildSpawnWorld: async ({ artifacts, signal }) => {
+          if (signal.aborted) return null;
+          const { seed, form } = artifacts.validate_request;
+          const desiredKey = this._makeFormBuildKey(seed, form);
+          if (this._worldBuiltFormKey !== desiredKey) {
+            this._rebuildWorldForSeed(seed, form);
+          }
+          return { worldKey: desiredKey };
+        },
+        hydrateActorsAndUi: async ({ artifacts, signal }) => {
+          if (signal.aborted) return null;
+          const form = artifacts?.validate_request?.form || this._defaultCreatorForm;
+          if (!artifacts?.validate_request?.skipCreatorRecordApply) {
+            this._applyV19CharacterCreationRecord?.(form, {
+              skipRebuild: true,
+              playAdmirePose: true
+            });
+          }
+          this._syncHud?.();
+          return { hydrated: true };
+        },
+        activateSession: async ({ signal }) => {
+          if (signal.aborted) return null;
+          this.inTitleFlythrough = false;
+          this.hud?.hideTitleScreen?.();
+          this.minimap?.setVisible?.(true);
+          return {
+            dispose: () => {
+              this.inTitleFlythrough = true;
+              this.minimap?.setVisible?.(false);
+            }
+          };
+        }
+      }
     });
-    this._bindViewportPointerEvents();
-    this._bindExtraHotkeys();
+
+    // Track A Wave 2 (WP-02-01 / WP-02-02): Authoritative InputRouter, InputContextStack,
+    // CameraOrbitController, PlayerMovementController & ApproachInteractController
+    this._initInputAndMovementControllers();
 
     // Optional URL parameter `?autostart=1` or `__QA_AUTOSTART__` for automated headless inspection
+    let willAutoStart = false;
     try {
       const params = new URLSearchParams(window.location.search);
       const qaMode = typeof window !== 'undefined' ? window.__QA_AUTOSTART__ : null;
       const v19PresetQuery = this._showcaseGate.enabled ? this._showcaseGate.requestedPreset : null;
       if (params.get('autostart') === '1' || qaMode || v19PresetQuery) {
+        willAutoStart = true;
         this._startCampaignFromCreator(this.hud.state.creatorForm);
         if (qaMode === 'combat') {
           const nearHostiles = this.worldEntities
@@ -1162,6 +1364,24 @@ class CinderCrownSteamApp {
       }
     } catch (_e) {
       // Ignore URL parse issues
+    }
+
+    if (!willAutoStart) {
+      this._bootPromise = this.bootCoordinator
+        .preloadShell()
+        .then((shell) => {
+          if (shell?.settings) this.graphicsSettings = shell.settings;
+          if (shell?.saveSlots) {
+            this.cachedSaveSlots = shell.saveSlots;
+            this.hasSaveSlot = Boolean(shell.hasValidSave);
+          }
+          if (!this.inTitleFlythrough || this.bootCoordinator.disposed) return null;
+          return this.bootCoordinator.showTitle({
+            renderer: this.renderer3d?.renderer || null,
+            renderInitialFrame: true
+          });
+        })
+        .catch(() => null);
     }
 
     this._headlessFramesRendered = 0;
@@ -1225,10 +1445,11 @@ class CinderCrownSteamApp {
       difficultyMode: this.difficultyMode,
       onStartGame: (form) => this._startCampaignFromCreator(form),
       onCreateCharacter: (opts = {}) => this.openCharacterCreationWizardFlow(opts),
-      onContinueGame: () => this._loadFromSlot('autosave'),
+      onContinueGame: () => this._continueMostRecentCampaign(),
       onSeedChange: (newSeed) => {
         this.seed = newSeed || 'CINDER-7042-GORGE';
-        this._rebuildWorldForSeed(this.seed, this.hud.state.creatorForm);
+        this.setActiveCampaignId(this._deriveCampaignId(this.seed));
+        this.bootCoordinator?.titleStage?.markDirty?.();
       }
     };
   }
@@ -1252,7 +1473,7 @@ class CinderCrownSteamApp {
       onStartGame: (form) => this._startCampaignFromCreator(form),
       onCreateCharacter: (opts = {}) => this.openCharacterCreationWizardFlow(opts),
       onOpenCharacterCreator: (opts = {}) => this.openCharacterCreationWizardFlow(opts),
-      onContinueGame: () => this._loadFromSlot('autosave'),
+      onContinueGame: () => this._continueMostRecentCampaign(),
       onSelectPartyMember: (memberId) => this._selectPartyMember(memberId),
       onUseAbility: (ability, idx, isArmed) => this._onHotbarAbilityClicked(ability, idx, isArmed),
       onEndTurn: () => this._endCurrentCombatTurn(),
@@ -1277,10 +1498,12 @@ class CinderCrownSteamApp {
         this.hud.showRegionBanner(muted ? '音律已静默' : '多利亚室内古乐已开启', muted ? '环境瀑布与管弦配乐已静音' : '随探索、交战与营火动态混音');
       },
       onToggleQuality: () => {
-        const nextHq = !this.renderer3d.highQuality;
-        this.renderer3d.setHighQuality(nextHq);
+        const currentTier = this.renderer3d?.getRenderQualityTier?.() || (this.renderer3d?.highQuality ? 'high' : 'standard');
+        const nextTier = currentTier === 'high' ? 'standard' : 'high';
+        this.setQualityTier(nextTier);
+        const nextHq = nextTier === 'high';
         this.hud.syncSettingsState?.({ qualityMode: nextHq ? 'cinematic' : 'performance' });
-        this.hud.showRegionBanner(nextHq ? '电影级全局辉光与软阴影' : '高帧率疾速渲染模式', nextHq ? 'ACES 色调映射与实时阴影已开启' : '已切换为低开销直通光栅管线');
+        this.hud.showRegionBanner(nextHq ? '电影级全局辉光与软阴影' : '均衡标准渲染模式', nextHq ? 'ACES 色调映射与 2048 实时阴影已开启' : '已切换为标准 Retina 像素预算与单通道水体');
       },
       // V10, V11 & Wave-5 Distant Horizons Graphics + 3D Guild Hall Callbacks
       onUpdateGraphicsSettings: (nextGfx, changedKey) =>
@@ -1387,6 +1610,20 @@ class CinderCrownSteamApp {
         this._closeAllV10Modals();
         this.inTitleFlythrough = true;
         this.minimap?.setVisible?.(false);
+        this.inputRouter?.resetTransientInput?.('return_to_title');
+        this.playerMovementController?.resetTransientInput?.('return_to_title');
+        this.approachInteractController?.cancel?.('RETURN_TO_TITLE');
+        this.cutawayController?.restoreAll?.();
+        if (this._activeSessionId) {
+          this.gpuResourceRegistry?.disposeSession?.(this._activeSessionId, {
+            scene: this.renderer3d?.scene || null
+          });
+          this._activeSessionId = null;
+        }
+        this.bootCoordinator?.returnToTitle?.({
+          renderer: this.renderer3d?.renderer || null,
+          renderInitialFrame: true
+        });
         this.audio.setMusicMood('title');
       },
       onSynthesizeClues: (clueIds) => this._handleDeductionSynthesize(clueIds),
@@ -1440,6 +1677,993 @@ class CinderCrownSteamApp {
     if (this._fishingOverlayOpen) {
       this._closeFishingOverlaySession();
     }
+    this.popModalInputContext?.();
+    this.popDialogueInputContext?.();
+  }
+
+  /* ==========================================================================
+   * TRACK A LOCAL RUNTIME INTEGRATION: QUALITY TIERS, INPUT/MOVEMENT,
+   * CAMERA COLLISION/CUTAWAY, MULTI-CAMPAIGN ATOMIC SAVES & CLEAN TEARDOWN
+   * ========================================================================== */
+
+  _deriveCampaignId(seedStr = 'CINDER-7042-GORGE') {
+    const raw = String(seedStr || 'CINDER-7042-GORGE').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '_');
+    return sanitizeCampaignId(`camp_${raw || 'cinder_7042_gorge'}`);
+  }
+
+  setActiveCampaignId(campaignId) {
+    const safe = sanitizeCampaignId(campaignId || this._deriveCampaignId(this.seed));
+    this.activeCampaignId = safe;
+    this.steam?.saves?.setActiveCampaignId?.(safe);
+    return safe;
+  }
+
+  getCapabilityProfileSummary() {
+    return this._capabilitySummary || formatCapabilitySummary(this.webglCapabilityProfile);
+  }
+
+  /**
+   * Synchronizes SceneRenderer3D RenderBudget quality tier (`low|standard|high`)
+   * with ShaderQualityController (`LOW|MEDIUM|HIGH`) without per-frame define mutations.
+   */
+  setQualityTier(tier) {
+    const raw = String(tier || 'standard').trim().toLowerCase();
+    const renderTier =
+      raw === 'low' || raw === 'performance'
+        ? 'low'
+        : raw === 'high' || raw === 'cinematic' || raw === 'ultra'
+          ? 'high'
+          : 'standard';
+
+    if (this.shaderSystem?.thrashGuard?.inFrame) {
+      this._pendingQualityTier = renderTier;
+      return { queued: true, renderTier, shaderTier: normalizeShaderQualityTier(renderTier) };
+    }
+    return this._applyQualityTierImmediate(renderTier);
+  }
+
+  _applyQualityTierImmediate(renderTier) {
+    const normalizedRenderTier =
+      renderTier === 'low' ? 'low' : renderTier === 'high' ? 'high' : 'standard';
+    const nextShaderTier = normalizeShaderQualityTier(normalizedRenderTier);
+    const prevShaderTier = this.shaderSystem?.getConfig?.()?.tier || null;
+
+    if (typeof this.renderer3d?.setRenderQualityTier === 'function') {
+      this.renderer3d.setRenderQualityTier(normalizedRenderTier);
+    }
+
+    if (this.shaderSystem) {
+      this.shaderSystem.setTier(nextShaderTier, { disposePreviousTier: false });
+      const nextPbr = this.shaderSystem.getTerrainMaterial({
+        materialRole: TERRAIN_MATERIAL_ROLES.VOXEL_PBR
+      });
+      const nextDistant = this.shaderSystem.getTerrainMaterial({
+        materialRole: TERRAIN_MATERIAL_ROLES.DISTANT_CHUNK
+      });
+      const nextWater = this.shaderSystem.getWaterMaterial();
+      const nextWaterfall = this.shaderSystem.getWaterfallMaterial();
+
+      if (this.sharedPropMats) {
+        this.sharedPropMats.pbrMaterial = nextPbr;
+        this.sharedPropMats.distantTerrainMaterial = nextDistant;
+        this.sharedPropMats.waterMaterial = nextWater;
+        this.sharedPropMats.waterfallMaterial = nextWaterfall;
+        this.sharedPropMats.solidMaterial = nextPbr;
+      }
+
+      if (prevShaderTier && prevShaderTier !== nextShaderTier) {
+        this.shaderSystem.disposeTierCache(prevShaderTier);
+      }
+    }
+
+    return {
+      queued: false,
+      renderTier: normalizedRenderTier,
+      shaderTier: nextShaderTier
+    };
+  }
+
+  getActiveCameraHorizontalBasis(outForward = null, outRight = null) {
+    if (typeof this.renderer3d?.getCameraHorizontalBasis === 'function') {
+      return this.renderer3d.getCameraHorizontalBasis(outForward, outRight);
+    }
+    if (typeof this.cameraOrbitController?.getHorizontalBasis === 'function') {
+      return this.cameraOrbitController.getHorizontalBasis(outForward, outRight);
+    }
+    const fwd = outForward || { x: 0, y: 0, z: -1 };
+    const right = outRight || { x: 1, y: 0, z: 0 };
+    const yaw = this.renderer3d?.cameraController?.currentYaw ?? this.renderer3d?.cameraController?.yaw ?? 0;
+    fwd.x = -Math.sin(yaw);
+    fwd.y = 0;
+    fwd.z = -Math.cos(yaw);
+    right.x = Math.cos(yaw);
+    right.y = 0;
+    right.z = -Math.sin(yaw);
+    return { forward: fwd, right };
+  }
+
+  _createRuntimePhysicsMotor() {
+    const app = this;
+    const state = {
+      position: { x: 0, y: 0, z: 0 },
+      velocity: { x: 0, y: 0, z: 0 },
+      yaw: 0,
+      floorId: 0,
+      domainId: 0,
+      grounded: true,
+      stepCount: 0
+    };
+
+    const isWalkableAt = (x, z, curY) => {
+      if (app.labyrinthController?.isInsideLabyrinth?.()) {
+        return typeof app.labyrinthController.isWalkable === 'function'
+          ? Boolean(app.labyrinthController.isWalkable(x, z))
+          : true;
+      }
+      if (app.worldDirector && typeof app.worldDirector.isWalkable === 'function') {
+        return Boolean(app.worldDirector.isWalkable(x, z, curY));
+      }
+      return true;
+    };
+
+    const resolveGroundY = (x, z, curY) => {
+      if (app.labyrinthController?.isInsideLabyrinth?.()) {
+        const floorY = app.labyrinthController?.activeFloorData?.floorY;
+        return Number.isFinite(floorY) ? floorY : curY;
+      }
+      if (app.worldDirector && typeof app.worldDirector.getWalkableY === 'function') {
+        const wy = app.worldDirector.getWalkableY(x, z, curY);
+        if (Number.isFinite(wy)) return wy;
+      }
+      return curY;
+    };
+
+    return {
+      getPosition(out = null) {
+        if (out) {
+          out.x = state.position.x;
+          out.y = state.position.y;
+          out.z = state.position.z;
+          return out;
+        }
+        return { x: state.position.x, y: state.position.y, z: state.position.z };
+      },
+      getVelocity(out = null) {
+        if (out) {
+          out.x = state.velocity.x;
+          out.y = state.velocity.y;
+          out.z = state.velocity.z;
+          return out;
+        }
+        return { x: state.velocity.x, y: state.velocity.y, z: state.velocity.z };
+      },
+      getYaw() {
+        return state.yaw;
+      },
+      getFloorId() {
+        return state.floorId;
+      },
+      getDomainId() {
+        return state.domainId;
+      },
+      isGrounded() {
+        return state.grounded;
+      },
+      getStepCount() {
+        return state.stepCount;
+      },
+      setPosition(pos, opts = {}) {
+        if (!pos) return;
+        state.position.x = Number.isFinite(pos.x) ? pos.x : state.position.x;
+        state.position.y = Number.isFinite(pos.y) ? pos.y : state.position.y;
+        state.position.z = Number.isFinite(pos.z) ? pos.z : state.position.z;
+        if (Number.isFinite(opts.yaw)) state.yaw = opts.yaw;
+        if (Number.isFinite(opts.floorId)) state.floorId = opts.floorId;
+        if (Number.isFinite(opts.domainId)) state.domainId = opts.domainId;
+        if (opts.resetVelocity !== false) {
+          state.velocity.x = 0;
+          state.velocity.y = 0;
+          state.velocity.z = 0;
+        }
+      },
+      setYaw(yawRad) {
+        if (Number.isFinite(yawRad)) state.yaw = yawRad;
+      },
+      step(request) {
+        const dt = Number.isFinite(request?.dt) && request.dt > 0 ? request.dt : 1 / 60;
+        const dx = Number.isFinite(request?.desiredDelta?.x) ? request.desiredDelta.x : 0;
+        const dy = Number.isFinite(request?.desiredDelta?.y) ? request.desiredDelta.y : 0;
+        const dz = Number.isFinite(request?.desiredDelta?.z) ? request.desiredDelta.z : 0;
+
+        const curX = state.position.x;
+        const curY = state.position.y;
+        const curZ = state.position.z;
+
+        let nextX = curX + dx;
+        let nextZ = curZ + dz;
+        let blocked = false;
+
+        if (Math.hypot(dx, dz) > 1e-6) {
+          if (!isWalkableAt(nextX, nextZ, curY)) {
+            if (Math.abs(dx) > 1e-6 && isWalkableAt(curX + dx, curZ, curY)) {
+              nextX = curX + dx;
+              nextZ = curZ;
+            } else if (Math.abs(dz) > 1e-6 && isWalkableAt(curX, curZ + dz, curY)) {
+              nextX = curX;
+              nextZ = curZ + dz;
+            } else {
+              nextX = curX;
+              nextZ = curZ;
+              blocked = true;
+            }
+          }
+        }
+
+        const nextY = resolveGroundY(nextX, nextZ, curY + dy);
+        state.velocity.x = (nextX - curX) / dt;
+        state.velocity.y = (nextY - curY) / dt;
+        state.velocity.z = (nextZ - curZ) / dt;
+        state.position.x = nextX;
+        state.position.y = nextY;
+        state.position.z = nextZ;
+        if (Number.isFinite(request?.yaw)) state.yaw = request.yaw;
+        state.grounded = true;
+        state.stepCount += 1;
+
+        return {
+          position: { x: nextX, y: nextY, z: nextZ },
+          velocity: { x: state.velocity.x, y: state.velocity.y, z: state.velocity.z },
+          yaw: state.yaw,
+          grounded: true,
+          blocked,
+          floorId: state.floorId,
+          domainId: state.domainId
+        };
+      }
+    };
+  }
+
+  _createRuntimeNavProvider() {
+    const app = this;
+    return {
+      getNavRevision: () => app._navRevision || 0,
+      findPath: (start, goal, opts = {}) => {
+        if (!start || !goal) return null;
+        if (app.labyrinthController?.isInsideLabyrinth?.()) {
+          const snapped = app._snapPos ? app._snapPos(goal.x, goal.z, goal.y) : goal;
+          const labPath = app._findLabyrinthPath?.(start, snapped);
+          return Array.isArray(labPath) && labPath.length >= 2
+            ? { waypoints: labPath, reachable: true, truncated: false }
+            : { waypoints: [], reachable: false, truncated: false };
+        }
+        if (app.navGrid && typeof app.navGrid.findPath === 'function') {
+          const snapped = app._snapPos ? app._snapPos(goal.x, goal.z, goal.y) : goal;
+          const path = app.navGrid.findPath(start, snapped, { maxNodes: opts.maxNodes || 440 });
+          if (Array.isArray(path) && path.length >= 2) {
+            return { waypoints: path, reachable: true, truncated: false };
+          }
+          return { waypoints: [], reachable: false, truncated: false };
+        }
+        return { waypoints: [start, goal], reachable: true, truncated: false };
+      }
+    };
+  }
+
+  _syncMovementControllerFromHero(hero = null) {
+    const unit = hero || this._getSelectedUnit?.() || this.party?.[0] || null;
+    if (!unit?.position || !this._runtimePhysicsMotor) return;
+    const ent = this.worldEntities?.find?.((e) => e.id === unit.id);
+    this._runtimePhysicsMotor.setPosition(unit.position, {
+      yaw: ent?.mesh?.rotation?.y ?? 0,
+      resetVelocity: true
+    });
+  }
+
+  _applyMovementVisualSync(snapshot) {
+    if (!snapshot?.position) return;
+    const hero = this._getSelectedUnit?.() || this.party?.[0] || null;
+    if (!hero) return;
+    const prevX = hero.position?.x ?? snapshot.position.x;
+    const prevZ = hero.position?.z ?? snapshot.position.z;
+    const movedDist = Math.hypot(snapshot.position.x - prevX, snapshot.position.z - prevZ);
+
+    hero.position = {
+      x: snapshot.position.x,
+      y: snapshot.position.y,
+      z: snapshot.position.z
+    };
+
+    const ent = this.worldEntities?.find?.((e) => e.id === hero.id);
+    if (ent?.mesh?.position) {
+      ent.mesh.position.set(snapshot.position.x, snapshot.position.y, snapshot.position.z);
+      if (Number.isFinite(snapshot.yaw) && snapshot.moving) {
+        ent.mesh.rotation.y = snapshot.yaw;
+      }
+    }
+    if (ent) {
+      if (snapshot.moving) {
+        ent.animState = 'walk';
+        ent.animTimer = 0.12;
+      } else if (ent.animState === 'walk' && !this.activePaths?.has?.(hero.id)) {
+        ent.animState = 'idle';
+      }
+    }
+
+    this.renderer3d?.setShadowSubjectAnchor?.(snapshot.position);
+
+    if (movedDist > 1e-4 && !this._v19ShowcaseCameraLocked && !this.renderer3d?.cameraController?.inDialogue) {
+      this.renderer3d?.focusOn?.(hero.position);
+      if (typeof this._sampleSurfaceMaterialAt === 'function') {
+        const surf = this._sampleSurfaceMaterialAt(snapshot.position.x, snapshot.position.z);
+        this.audio?.setSurfaceMaterial?.(surf);
+        if (typeof this.audio?.playSurfaceFootstep === 'function') {
+          this.audio.playSurfaceFootstep(surf, { isClimbing: false });
+        } else {
+          this.audio?.playFootstep?.(false, surf);
+        }
+      }
+    }
+  }
+
+  _initInputAndMovementControllers() {
+    if (this.inputRouter && !this.inputRouter.disposed) return;
+
+    // Detach legacy direct DOM listeners on BG3CameraController so InputRouter is the sole authoritative hub
+    this.renderer3d?.cameraController?.dispose?.();
+
+    this.inputRouter = createInputRouter({
+      windowTarget: typeof window !== 'undefined' ? window : null,
+      documentTarget: typeof document !== 'undefined' ? document : null,
+      viewportElement: this.renderer3d?.renderer?.domElement || null,
+      gamepadOptions: {
+        getCameraForwardXZ: () => {
+          const basis = this.getActiveCameraHorizontalBasis();
+          return { x: basis.forward.x, z: basis.forward.z };
+        }
+      }
+    });
+    this.inputStack = this.inputRouter.stack;
+    this.keyBindings = this.inputRouter.keyBindings;
+    this.gamepadAdapter = this.inputRouter.gamepad;
+
+    this.cameraOrbitController = createCameraOrbitController({
+      camera: null, // SceneRenderer3D performs the single final camera commit per frame (WP-03-09)
+      profile: CAMERA_PROFILE_NAMES.EXPLORATION,
+      initialYaw: this.renderer3d?.cameraController?.yaw ?? 0.50,
+      initialPitch: this.renderer3d?.cameraController?.pitch ?? 0.56,
+      initialDistance: this.renderer3d?.cameraController?.distance ?? 24.0,
+      collisionResolver: this.cameraCollision?.createResolver?.() || null
+    });
+
+    this._runtimePhysicsMotor = this._createRuntimePhysicsMotor();
+    this._runtimeNavProvider = this._createRuntimeNavProvider();
+    this.playerMovementController = createPlayerMovementController({
+      actorId: 'hero_0',
+      sessionId: this._activeSessionId,
+      camera: {
+        getHorizontalBasis: (outFwd, outRight) => this.getActiveCameraHorizontalBasis(outFwd, outRight)
+      },
+      physicsMotor: this._runtimePhysicsMotor,
+      navProvider: this._runtimeNavProvider,
+      onPathCancelled: () => {
+        const hero = this._getSelectedUnit?.() || this.party?.[0];
+        if (hero && this.activePaths?.has?.(hero.id)) {
+          this.activePaths.delete(hero.id);
+        }
+      },
+      onVisualSync: (snapshot) => {
+        if (!this.inTitleFlythrough && !this.mountController?.isMounted && !this._isV19SeafaringActive?.()) {
+          this._applyMovementVisualSync(snapshot);
+        }
+      }
+    });
+
+    this.approachInteractController = createApproachInteractController({
+      movementController: this.playerMovementController,
+      resolveTarget: (targetOrId) => {
+        if (targetOrId && typeof targetOrId === 'object') {
+          if (targetOrId.removed || (targetOrId.unit && targetOrId.unit.hp <= 0)) return null;
+          return targetOrId;
+        }
+        const found = this.worldEntities?.find?.((e) => e.id === targetOrId) || null;
+        if (!found || found.removed || (found.unit && found.unit.hp <= 0)) return null;
+        return found;
+      },
+      isReachable: (_actorPos, target, meta = {}) => {
+        const targetPos = meta?.targetPosition || target?.position || target?.mesh?.position || null;
+        if (!targetPos) return false;
+        if (target?.unreachable === true || target?.reachable === false) return false;
+        if (this.labyrinthController?.isInsideLabyrinth?.()) {
+          return typeof this.labyrinthController.isWalkable === 'function'
+            ? Boolean(this.labyrinthController.isWalkable(targetPos.x, targetPos.z))
+            : true;
+        }
+        if (this.worldDirector && typeof this.worldDirector.isWalkable === 'function') {
+          return Boolean(this.worldDirector.isWalkable(targetPos.x, targetPos.z, targetPos.y ?? 0));
+        }
+        return true;
+      },
+      hasLineOfSight: (fromPos, toPos, target) => {
+        if (target?.occluded === true) return false;
+        if (this.spatialWorld && typeof this.spatialWorld.hasLineOfSight === 'function') {
+          return Boolean(this.spatialWorld.hasLineOfSight(fromPos, toPos));
+        }
+        return true;
+      },
+      onInteract: (info) => {
+        if (info?.target) {
+          this._interactWithEntityNow?.(info.target);
+        }
+      }
+    });
+
+    this._modalInputTokens = [];
+    this._dialogueInputToken = null;
+    this._autoHudModalToken = null;
+
+    this._unsubInputReset = this.inputStack.onReset((reason) => {
+      this.playerMovementController?.resetTransientInput?.(reason);
+      this.cameraOrbitController?.resetTransientInput?.();
+      this.renderer3d?.resetCameraTransientInput?.();
+      this._altHighlightHeld = false;
+    });
+
+    this._explorationInputToken = this.inputStack.push({
+      id: 'exploration_runtime',
+      priority: InputContextPriority.EXPLORATION,
+      blocking: false,
+      owner: 'CinderCrownSteamApp',
+      handle: (action) => this._handleExplorationInputAction(action),
+      onExit: () => {
+        this.playerMovementController?.resetTransientInput?.('context_exit');
+        this.cameraOrbitController?.resetTransientInput?.();
+        this._altHighlightHeld = false;
+      }
+    });
+  }
+
+  pushModalInputContext(id = 'modal_ui', options = {}) {
+    if (!this.inputStack || this.inputStack.disposed) return null;
+    const onEscape = typeof options.onEscape === 'function' ? options.onEscape : null;
+    const token = this.inputStack.push({
+      id,
+      priority: InputContextPriority.MODAL_UI,
+      blocking: true,
+      owner: options.owner || id,
+      handle: (action) => {
+        if (!action) return false;
+        if (action.id === INPUT_ACTIONS.CANCEL_OR_MENU && action.phase === 'pressed') {
+          if (onEscape) {
+            onEscape(action);
+          } else {
+            this._closeAllV10Modals?.();
+          }
+          token.release();
+          return true;
+        }
+        return false; // blocking: true suppresses all lower world layers cleanly!
+      },
+      onExit: () => {
+        this._modalInputTokens = (this._modalInputTokens || []).filter((t) => t !== token);
+      }
+    });
+    this._modalInputTokens = this._modalInputTokens || [];
+    this._modalInputTokens.push(token);
+    this.playerMovementController?.resetTransientInput?.('modal_open');
+    this.cameraOrbitController?.resetTransientInput?.();
+    return token;
+  }
+
+  popModalInputContext(tokenOrId = null) {
+    if (!this._modalInputTokens || this._modalInputTokens.length === 0) return false;
+    if (tokenOrId && typeof tokenOrId.release === 'function') {
+      const ok = tokenOrId.release();
+      this._modalInputTokens = this._modalInputTokens.filter((t) => t !== tokenOrId);
+      return ok;
+    }
+    if (typeof tokenOrId === 'string') {
+      const idx = this._modalInputTokens.findLastIndex((t) => t.id === tokenOrId);
+      if (idx >= 0) {
+        const [tok] = this._modalInputTokens.splice(idx, 1);
+        return tok.release();
+      }
+      return false;
+    }
+    let released = false;
+    while (this._modalInputTokens.length > 0) {
+      const tok = this._modalInputTokens.pop();
+      if (tok?.release?.()) released = true;
+    }
+    return released;
+  }
+
+  pushDialogueInputContext(id = 'dialogue_active', options = {}) {
+    if (!this.inputStack || this.inputStack.disposed) return null;
+    if (this._dialogueInputToken) {
+      this._dialogueInputToken.release();
+      this._dialogueInputToken = null;
+    }
+    const onClose = typeof options.onClose === 'function' ? options.onClose : () => this._exitDialogue?.();
+    this._dialogueInputToken = this.inputStack.push({
+      id,
+      priority: InputContextPriority.CUTSCENE_DIALOGUE,
+      blocking: true,
+      owner: options.owner || 'dialogue',
+      handle: (action) => {
+        if (!action) return false;
+        if (action.id === INPUT_ACTIONS.CANCEL_OR_MENU && action.phase === 'pressed') {
+          onClose(action);
+          return true;
+        }
+        return false; // blocking: true guarantees zero world input leaks during dialogue!
+      },
+      onExit: () => {
+        this._dialogueInputToken = null;
+      }
+    });
+    return this._dialogueInputToken;
+  }
+
+  popDialogueInputContext() {
+    if (!this._dialogueInputToken) return false;
+    const tok = this._dialogueInputToken;
+    this._dialogueInputToken = null;
+    return tok.release();
+  }
+
+  _isAnyRuntimeModalOpen() {
+    return Boolean(
+      this.hud?.state?.codexOpen ||
+      this._guildModalActive ||
+      this._cookingModalActive ||
+      this._tradeModalActive ||
+      this._labyrinthModalActive ||
+      this._seasonWeatherPopoverActive ||
+      this._mountStableModalActive ||
+      this._homesteadModalActive ||
+      this._encounterModalActive ||
+      this._fishingOverlayOpen
+    );
+  }
+
+  _syncDynamicInputContexts() {
+    if (!this.inputStack || this.inputStack.disposed) return;
+
+    // Synchronize HUD/legacy modals into blocking MODAL_UI priority context
+    const modalOpen = this._isAnyRuntimeModalOpen();
+    if (modalOpen && !this._autoHudModalToken && !(this._modalInputTokens?.length > 0)) {
+      this._autoHudModalToken = this.inputStack.push({
+        id: 'hud_modal_sync',
+        priority: InputContextPriority.MODAL_UI,
+        blocking: true,
+        owner: 'hud_modal_sync',
+        handle: (action) => {
+          if (action?.id === INPUT_ACTIONS.CANCEL_OR_MENU && action.phase === 'pressed') {
+            if (this._fishingOverlayOpen) this._closeFishingOverlaySession?.();
+            else if (this.hud?.state?.codexOpen) this.hud.closeCodex?.();
+            else this._closeAllV10Modals?.();
+            return true;
+          }
+          return false;
+        }
+      });
+    } else if (!modalOpen && this._autoHudModalToken) {
+      this._autoHudModalToken.release();
+      this._autoHudModalToken = null;
+    }
+
+    // Synchronize dialogue state into blocking CUTSCENE_DIALOGUE priority context
+    const dialogueOpen = Boolean(
+      this.interactiveDialogueUi?._isOpen || this.hud?.state?.mode === 'dialogue'
+    );
+    if (dialogueOpen && !this._dialogueInputToken) {
+      this.pushDialogueInputContext('dialogue_sync');
+    } else if (!dialogueOpen && this._dialogueInputToken) {
+      this.popDialogueInputContext();
+    }
+  }
+
+  _applyOrbitActionAndSyncRenderer(action) {
+    if (!this.cameraOrbitController) return false;
+    const prevYaw = this.cameraOrbitController.targetYaw;
+    const prevPitch = this.cameraOrbitController.targetPitch;
+    const prevDist = this.cameraOrbitController.targetDistance;
+
+    let handled = false;
+    if (action.id === INPUT_ACTIONS.CAMERA_ORBIT_AXIS) {
+      this.cameraOrbitController.setRightStick(action.axisX ?? 0, action.axisY ?? 0);
+      handled = true;
+    } else {
+      handled = this.cameraOrbitController.handleAction(action);
+    }
+
+    const cc = this.renderer3d?.cameraController;
+    if (handled && cc && !cc.inDialogue) {
+      const dYaw = this.cameraOrbitController.targetYaw - prevYaw;
+      const dPitch = this.cameraOrbitController.targetPitch - prevPitch;
+      const dDist = this.cameraOrbitController.targetDistance - prevDist;
+      if (Math.abs(dYaw) > 1e-7) cc.yaw += dYaw;
+      if (Math.abs(dPitch) > 1e-7) cc.pitch = clamp(cc.pitch + dPitch, cc.minPitch, cc.maxPitch);
+      if (Math.abs(dDist) > 1e-7) cc.distance = clamp(cc.distance + dDist, cc.minDistance, cc.maxDistance);
+    }
+    return handled;
+  }
+
+  _syncCameraOrbitToRenderer(dt) {
+    if (!this.cameraOrbitController) return;
+    const prevYaw = this.cameraOrbitController.targetYaw;
+    const prevPitch = this.cameraOrbitController.targetPitch;
+    const prevDist = this.cameraOrbitController.targetDistance;
+
+    this.cameraOrbitController.update(dt);
+
+    const dYaw = this.cameraOrbitController.targetYaw - prevYaw;
+    const dPitch = this.cameraOrbitController.targetPitch - prevPitch;
+    const dDist = this.cameraOrbitController.targetDistance - prevDist;
+    const cc = this.renderer3d?.cameraController;
+    if (!cc || cc.inDialogue) return;
+
+    if (Math.abs(dYaw) > 1e-7) cc.yaw += dYaw;
+    if (Math.abs(dPitch) > 1e-7) cc.pitch = clamp(cc.pitch + dPitch, cc.minPitch, cc.maxPitch);
+    if (Math.abs(dDist) > 1e-7) cc.distance = clamp(cc.distance + dDist, cc.minDistance, cc.maxDistance);
+
+    if (Math.abs(dYaw) <= 1e-7 && Math.abs(dPitch) <= 1e-7 && Math.abs(dDist) <= 1e-7) {
+      this.cameraOrbitController.setYaw(cc.yaw, true);
+      this.cameraOrbitController.setPitch(cc.pitch, true);
+      this.cameraOrbitController.setDistance(cc.distance, true);
+    }
+  }
+
+  _handleExplorationInputAction(action) {
+    if (!action) return false;
+    const { id, phase } = action;
+    const active = phase === 'pressed' || phase === 'held';
+
+    // Title screen only accepts gamepad/keyboard confirm to start campaign
+    if (this.inTitleFlythrough) {
+      if ((id === INPUT_ACTIONS.CONFIRM || (id === INPUT_ACTIONS.INTERACT && action.device === 'gamepad')) && phase === 'pressed') {
+        this._startCampaignFromCreator?.(this.hud?.state?.creatorForm || this._defaultCreatorForm);
+        return true;
+      }
+      if (id === INPUT_ACTIONS.CANCEL_OR_MENU && phase === 'pressed' && this.bootCoordinator?.state === BOOT_STATES.LOADING_CAMPAIGN) {
+        this.cancelCampaignLoading('USER_CANCELLED');
+        return true;
+      }
+      return false;
+    }
+
+    // Highlight interactables ([Alt])
+    if (id === INPUT_ACTIONS.HIGHLIGHT_INTERACTABLES) {
+      this._altHighlightHeld = active;
+      return true;
+    }
+
+    // Mounted movement pass-through when riding
+    if (this.mountController?.isMounted && !this.combat?.inCombat) {
+      const mountCodeMap = {
+        [INPUT_ACTIONS.MOVE_FORWARD]: 'KeyW',
+        [INPUT_ACTIONS.MOVE_BACKWARD]: 'KeyS',
+        [INPUT_ACTIONS.MOVE_LEFT]: 'KeyA',
+        [INPUT_ACTIONS.MOVE_RIGHT]: 'KeyD',
+        [INPUT_ACTIONS.MOVE_SPRINT]: 'ShiftLeft',
+        [INPUT_ACTIONS.PAUSE_TOGGLE]: 'Space'
+      };
+      const code = mountCodeMap[id];
+      if (code) {
+        if (active) {
+          this.mountController.handleKeyDown?.({ code, preventDefault() {} }, this.mountController.activeRiderEntity);
+        } else if (phase === 'released') {
+          this.mountController.handleKeyUp?.({ code });
+        }
+        return true;
+      }
+    }
+
+    // Active seafaring helm pass-through
+    if (this._isV19SeafaringActive?.() && !this.combat?.inCombat) {
+      const shipCodeMap = {
+        [INPUT_ACTIONS.MOVE_FORWARD]: 'KeyW',
+        [INPUT_ACTIONS.MOVE_BACKWARD]: 'KeyS',
+        [INPUT_ACTIONS.MOVE_LEFT]: 'KeyA',
+        [INPUT_ACTIONS.MOVE_RIGHT]: 'KeyD',
+        [INPUT_ACTIONS.QUICK_REST]: 'KeyR',
+        [INPUT_ACTIONS.INTERACT]: 'KeyF'
+      };
+      const code = shipCodeMap[id];
+      if (code) {
+        if (active) {
+          this._handleV19SeafaringHotkey?.({ code, key: code.slice(-1), preventDefault() {} });
+        } else if (phase === 'released' && (code === 'KeyA' || code === 'KeyD')) {
+          this.maritimeDirector?.setHelmControls?.({ rudderAngle: 0, rudderInput: 0 });
+        }
+        return true;
+      }
+    }
+
+    // Camera-relative WASD + Sprint + Gamepad Left-Stick locomotion via PlayerMovementController
+    if (
+      id === INPUT_ACTIONS.MOVE_FORWARD ||
+      id === INPUT_ACTIONS.MOVE_BACKWARD ||
+      id === INPUT_ACTIONS.MOVE_LEFT ||
+      id === INPUT_ACTIONS.MOVE_RIGHT
+    ) {
+      if (this.combat?.inCombat) {
+        const keyMap = {
+          [INPUT_ACTIONS.MOVE_FORWARD]: 'KeyW',
+          [INPUT_ACTIONS.MOVE_BACKWARD]: 'KeyS',
+          [INPUT_ACTIONS.MOVE_LEFT]: 'KeyA',
+          [INPUT_ACTIONS.MOVE_RIGHT]: 'KeyD'
+        };
+        if (active) {
+          this._handleV19TacticalCombatCameraHotkey?.({ code: keyMap[id], preventDefault() {} });
+        }
+        return true;
+      }
+      if (this.playerMovementController) {
+        const hero = this._getSelectedUnit?.() || this.party?.[0];
+        if (active && hero && this.activePaths?.has?.(hero.id)) {
+          this.activePaths.delete(hero.id);
+        }
+        return this.playerMovementController.setKeyInput(id, active);
+      }
+      return false;
+    }
+
+    if (id === INPUT_ACTIONS.MOVE_SPRINT) {
+      return Boolean(this.playerMovementController?.setKeyInput('sprint', active));
+    }
+
+    if (id === INPUT_ACTIONS.MOVE_AXIS) {
+      if (this.combat?.inCombat) return false;
+      if (this.playerMovementController) {
+        const fwd = phase === 'released' ? 0 : (action.axisY ?? 0);
+        const right = phase === 'released' ? 0 : (action.axisX ?? 0);
+        if (Math.hypot(fwd, right) > 1e-4) {
+          const hero = this._getSelectedUnit?.() || this.party?.[0];
+          if (hero && this.activePaths?.has?.(hero.id)) {
+            this.activePaths.delete(hero.id);
+          }
+        }
+        this.playerMovementController.setMoveAxes(fwd, right);
+        return true;
+      }
+      return false;
+    }
+
+    // Camera orbit, right-drag, right-stick & wheel zoom
+    if (
+      id === INPUT_ACTIONS.CAMERA_ORBIT_LEFT ||
+      id === INPUT_ACTIONS.CAMERA_ORBIT_RIGHT ||
+      id === INPUT_ACTIONS.CAMERA_ORBIT_DRAG ||
+      id === INPUT_ACTIONS.CAMERA_ORBIT_AXIS
+    ) {
+      return this._applyOrbitActionAndSyncRenderer(action);
+    }
+
+    if (id === INPUT_ACTIONS.CAMERA_ZOOM) {
+      if (this.combat?.inCombat && this.renderer3d?.tacticalCombatCamera) {
+        this.renderer3d.tacticalCombatCamera.applyTacticalWheelZoom?.(action.axisY ?? action.value ?? 0);
+        return true;
+      }
+      return this._applyOrbitActionAndSyncRenderer(action);
+    }
+
+    if (id === INPUT_ACTIONS.CAMERA_TACTICAL_TOGGLE && phase === 'pressed') {
+      if (this.combat?.inCombat && this.renderer3d?.tacticalCombatCamera) {
+        this.renderer3d.tacticalCombatCamera.toggleTacticalTopDownOView?.();
+        return true;
+      }
+      return false;
+    }
+
+    if (id === INPUT_ACTIONS.CAMERA_RESET && phase === 'pressed') {
+      const hero = this._getSelectedUnit?.() || this.party?.[0];
+      if (hero?.position) {
+        this.renderer3d?.focusOn?.(hero.position, { distance: 24.0, pitch: 0.56, immediate: false });
+      }
+      return true;
+    }
+
+    // Viewport hover & primary click raycasting
+    if (id === INPUT_ACTIONS.POINTER_HOVER) {
+      if (Number.isFinite(action.pointerX) && Number.isFinite(action.pointerY)) {
+        this._handleViewportPointerHover(action.pointerX, action.pointerY);
+        return true;
+      }
+      return false;
+    }
+
+    if (id === INPUT_ACTIONS.PRIMARY_CLICK && phase === 'released') {
+      if (action.isDrag) return false;
+      if (Number.isFinite(action.pointerX) && Number.isFinite(action.pointerY)) {
+        this._handleViewportPrimaryClick(action.pointerX, action.pointerY);
+        return true;
+      }
+      return false;
+    }
+
+    // Contextual interaction ([F] / Gamepad A)
+    if (id === INPUT_ACTIONS.INTERACT && phase === 'pressed') {
+      if (action.device === 'gamepad') {
+        this._onGamepadConfirm?.();
+        return true;
+      }
+      if (!this._fishingOverlayOpen && this._triggerV19DiegeticInteractionHotkeyF?.()) {
+        return true;
+      }
+      if (!this._fishingOverlayOpen && this._tryTriggerProximityContextHotkeyF?.()) {
+        return true;
+      }
+      this.startOrToggleNearestFishing?.();
+      return true;
+    }
+
+    // Mount toggle ([V])
+    if (id === INPUT_ACTIONS.MOUNT_TOGGLE && phase === 'pressed') {
+      this.toggleQuickMount?.();
+      return true;
+    }
+
+    // Quick Save ([F5]) / Quick Load ([F9])
+    if (id === INPUT_ACTIONS.QUICK_SAVE && phase === 'pressed') {
+      this._manualSaveToSlot?.('quicksave');
+      return true;
+    }
+    if (id === INPUT_ACTIONS.QUICK_LOAD && phase === 'pressed') {
+      this._loadFromSlot?.('quicksave');
+      return true;
+    }
+
+    // Pause / End Combat Turn ([Space] / [P])
+    if (id === INPUT_ACTIONS.PAUSE_TOGGLE && phase === 'pressed') {
+      if (this.combat?.inCombat) {
+        this._endCurrentCombatTurn?.();
+        return true;
+      }
+      return false;
+    }
+
+    // Quick Rest ([R])
+    if (id === INPUT_ACTIONS.QUICK_REST && phase === 'pressed') {
+      if (!this.combat?.inCombat) {
+        this._performRest?.('short');
+        return true;
+      }
+      return false;
+    }
+
+    // Panels ([I], [C], [M], [J], [Tab], [L])
+    if (phase === 'pressed') {
+      if (id === INPUT_ACTIONS.PANEL_CHARACTER) {
+        this.hud?.toggleCodex?.('character', this._buildCodexData?.());
+        return true;
+      }
+      if (id === INPUT_ACTIONS.PANEL_INVENTORY) {
+        this.hud?.toggleCodex?.('inventory', this._buildCodexData?.());
+        return true;
+      }
+      if (id === INPUT_ACTIONS.PANEL_MAP) {
+        this.hud?.toggleCodex?.('map', this._buildCodexData?.());
+        return true;
+      }
+      if (id === INPUT_ACTIONS.PANEL_JOURNAL) {
+        this.hud?.toggleCodex?.('journal', this._buildCodexData?.());
+        return true;
+      }
+      if (id === INPUT_ACTIONS.COMBAT_LOG_TOGGLE) {
+        this.hud?.toggleCombatLog?.();
+        return true;
+      }
+      if (id === INPUT_ACTIONS.PARTY_CYCLE_PREV) {
+        this._cyclePartySelection?.(-1);
+        return true;
+      }
+      if (id === INPUT_ACTIONS.PARTY_CYCLE_NEXT) {
+        this._cyclePartySelection?.(1);
+        return true;
+      }
+      if (id === INPUT_ACTIONS.CANCEL_OR_MENU) {
+        if (this.armedAbility) {
+          this._clearArmedState?.();
+          return true;
+        }
+        if (this.approachInteractController?.isActive?.()) {
+          this.approachInteractController.cancel('USER_CANCELLED');
+          return true;
+        }
+        if (this.playerMovementController?.isPathActive?.() || this.playerMovementController?.isPathPending?.()) {
+          this.playerMovementController.cancelPath('USER_CANCELLED');
+          return true;
+        }
+        this._onGamepadCancel?.();
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  async startCampaignAsync(form = {}, options = {}) {
+    if (!this.bootCoordinator || this.bootCoordinator.disposed) {
+      this._startCampaignFromCreator(form);
+      return { ok: true, state: BOOT_STATES.IN_GAME };
+    }
+    const seed = form?.seed || this.seed;
+    const campaignId = form?.campaignId || this._deriveCampaignId(seed);
+    this.setActiveCampaignId(campaignId);
+    return this.bootCoordinator.loadCampaign(
+      { seed, form, campaignId },
+      {
+        onProgress: (p) => {
+          this.hud?.updateLoadingProgress?.(p);
+          options.onProgress?.(p);
+        },
+        signal: options.signal
+      }
+    );
+  }
+
+  async cancelCampaignLoading(reason = 'USER_CANCELLED') {
+    if (!this.bootCoordinator || this.bootCoordinator.disposed) {
+      return { ok: true, cancelled: false };
+    }
+    const res = await this.bootCoordinator.cancelLoading(reason);
+    this.inTitleFlythrough = true;
+    this.minimap?.setVisible?.(false);
+    return res;
+  }
+
+  _syncBootCoordinatorEnterGame(form = {}, extra = {}) {
+    if (!this.bootCoordinator || this.bootCoordinator.disposed) return null;
+    if (this.bootCoordinator.state === BOOT_STATES.IN_GAME) return null;
+    return this.bootCoordinator
+      .loadCampaign(
+        {
+          seed: form?.seed || this.seed,
+          form,
+          campaignId: this.activeCampaignId,
+          skipCreatorRecordApply: Boolean(extra.skipCreatorRecordApply)
+        },
+        {
+          disposeTitleOnEnter: true,
+          keepTitleDuringLoad: false
+        }
+      )
+      .catch(() => null);
+  }
+
+  dispose() {
+    if (this._disposed) return;
+    this._disposed = true;
+    if (this._rafId && typeof cancelAnimationFrame === 'function') {
+      try {
+        cancelAnimationFrame(this._rafId);
+      } catch (_e) {}
+      this._rafId = null;
+    }
+    this.lifecycleGuard?.dispose?.();
+    if (this._unsubInputReset) {
+      this._unsubInputReset();
+      this._unsubInputReset = null;
+    }
+    this.inputRouter?.dispose?.();
+    this.approachInteractController?.dispose?.();
+    this.playerMovementController?.dispose?.();
+    this.cameraOrbitController?.dispose?.();
+    this.cutawayController?.dispose?.();
+    this.bootCoordinator?.dispose?.();
+    this.shaderSystem?.disposeTierCache?.();
+    this.perfOptimizer?.dispose?.();
+    if (this._activeSessionId) {
+      this.gpuResourceRegistry?.disposeSession?.(this._activeSessionId, {
+        scene: this.renderer3d?.scene || null
+      });
+      this._activeSessionId = null;
+    }
+    this.gpuResourceRegistry?.disposeAll?.({
+      scene: this.renderer3d?.scene || null,
+      includeProtected: true
+    });
   }
 
   setDifficultyMode(modeId = 'balanced') {
@@ -1672,6 +2896,21 @@ class CinderCrownSteamApp {
   _rebuildWorldForSeed(seedStr, creatorForm = {}) {
     this.seed = String(seedStr || 'CINDER-7042-GORGE').trim() || 'CINDER-7042-GORGE';
     this._worldBuiltFormKey = this._makeFormBuildKey(this.seed, creatorForm);
+    this._navRevision = (this._navRevision || 0) + 1;
+
+    // Cleanly tear down previous gameplay session GPU resources & restore cutaway visuals
+    this.approachInteractController?.cancel?.('SESSION_TEARDOWN');
+    this.playerMovementController?.resetTransientInput?.('SESSION_TEARDOWN');
+    this.cameraCollision?.reset?.();
+    this.cutawayController?.restoreAll?.();
+    if (this._activeSessionId) {
+      this.gpuResourceRegistry?.disposeSession?.(this._activeSessionId, {
+        scene: this.renderer3d?.scene || null
+      });
+    }
+    this._sessionCounter = (this._sessionCounter || 0) + 1;
+    this._activeSessionId = `session_${this._sessionCounter}`;
+    this.playerMovementController?.setSessionId?.(this._activeSessionId);
 
     this._disposeV19WorldSubsystems?.();
     if (this.mountController) {
@@ -1729,6 +2968,8 @@ class CinderCrownSteamApp {
       bootChunkRadius: 1,
       fastBoot: true,
       materials: this.sharedPropMats,
+      pbrMaterial: this.sharedPropMats?.pbrMaterial,
+      waterMaterial: this.sharedPropMats?.waterMaterial,
       onSettlementProsperityChanged: (evt) => {
         this._refreshTerrainRaycastCache();
         if (
@@ -2106,6 +3347,9 @@ class CinderCrownSteamApp {
       chunkStreamer: this.worldDirector?.chunkStreamer
     });
     this._installCinderCrownDebugTourApi();
+    this._syncMovementControllerFromHero(hero);
+    this.renderer3d?.setShadowSubjectAnchor?.(hero?.position || null);
+    this.renderer3d?.markShadowsDirty?.('world_rebuilt');
     this._syncHud();
   }
 
@@ -5868,14 +7112,22 @@ class CinderCrownSteamApp {
       this.difficultyMode = form.difficultyMode;
     }
 
-    const desiredKey = this._makeFormBuildKey(form.seed || this.seed, form);
+    const resolvedSeed = form.seed || this.seed;
+    if (form.campaignId) {
+      this.setActiveCampaignId(form.campaignId);
+    } else if (!this.activeCampaignId) {
+      this.setActiveCampaignId(this._deriveCampaignId(resolvedSeed));
+    }
+
+    const desiredKey = this._makeFormBuildKey(resolvedSeed, form);
     if (this._worldBuiltFormKey !== desiredKey) {
-      this._rebuildWorldForSeed(form.seed || this.seed, form);
+      this._rebuildWorldForSeed(resolvedSeed, form);
     }
     this._applyV19CharacterCreationRecord(form, { skipRebuild: true, playAdmirePose: true });
     this.inTitleFlythrough = false;
     this.hud.hideTitleScreen();
     this.minimap?.setVisible?.(true);
+    this._syncBootCoordinatorEnterGame(form, { skipCreatorRecordApply: true });
 
     const hero = this._getSelectedUnit();
     this.renderer3d.focusOn(hero.position, {
@@ -5976,7 +7228,22 @@ class CinderCrownSteamApp {
   }
 
   _refreshSaveSlotsCache() {
-    Promise.resolve(this.steam?.saves?.listSlots?.())
+    const campaignId = this.activeCampaignId || null;
+    const listPromise =
+      campaignId && typeof this.steam?.saves?.listCampaignSummaries === 'function'
+        ? Promise.resolve(this.steam.saves.listCampaignSummaries(campaignId)).then(async (campSlots) => {
+            const legacySlots = (await Promise.resolve(this.steam?.saves?.listSlots?.()).catch(() => [])) || [];
+            if (Array.isArray(campSlots) && campSlots.length > 0) {
+              const hasCampValid = campSlots.some((sl) => sl && sl.exists && !sl.corrupted);
+              if (hasCampValid) return campSlots;
+              const hasLegacyValid = legacySlots.some((sl) => sl && sl.exists && !sl.corrupted);
+              return hasLegacyValid ? legacySlots : campSlots;
+            }
+            return legacySlots;
+          })
+        : Promise.resolve(this.steam?.saves?.listSlots?.());
+
+    listPromise
       .then((slots) => {
         if (Array.isArray(slots)) {
           this.cachedSaveSlots = slots;
@@ -5986,9 +7253,194 @@ class CinderCrownSteamApp {
       .catch(() => {});
   }
 
-  async _manualSaveToSlot(slotId = 'slot_1', silent = false) {
+  _normalizeEnvelopeToRuntimeSnapshot(envelope) {
+    if (!envelope || typeof envelope !== 'object') return null;
+    const world = envelope.world || {};
+    const hero = envelope.character || {};
+    const systems = envelope.systems || {};
+    const ext = envelope.extensions || {};
+    const meta = ext._v19Meta || {};
+    const deltas = world.worldDeltas || {};
+
+    const toRuntimeUnit = (u, isHero) => {
+      const morph = u.appearanceMorph || {};
+      const unit = {
+        id: u.id || (isHero ? 'hero_0' : 'party_member'),
+        name: u.name || '艾尔文·星烬',
+        raceId: u.raceId || 'human',
+        subraceId: u.subraceId ?? null,
+        classId: u.classId || 'fighter',
+        subclassId: u.subclassId ?? null,
+        originId: u.originId || 'origin_border_hunter',
+        allegianceFactionId: u.allegianceFactionId ?? null,
+        level: Number.isFinite(Number(u.level)) ? Number(u.level) : 1,
+        xp: Number.isFinite(Number(u.xp)) ? Number(u.xp) : 0,
+        hp: u.hp !== undefined && Number.isFinite(Number(u.hp)) ? Number(u.hp) : (Number.isFinite(Number(u.maxHp)) ? Number(u.maxHp) : 1),
+        maxHp: Number.isFinite(Number(u.maxHp)) ? Number(u.maxHp) : 38,
+        tempHp: Number.isFinite(Number(u.tempHp)) ? Number(u.tempHp) : 0,
+        poise: Number.isFinite(Number(u.poise)) ? Number(u.poise) : 0,
+        maxPoise: Number.isFinite(Number(u.maxPoise)) ? Number(u.maxPoise) : 20,
+        abilities: u.abilities ? { ...u.abilities } : undefined,
+        feats: Array.isArray(u.feats) ? [...u.feats] : [],
+        knownActions: Array.isArray(u.knownActions) ? [...u.knownActions] : [],
+        position: u.spawnWorldPos ? { ...u.spawnWorldPos } : { x: 0, y: 0, z: 0 },
+        v19AppearanceSpec: {
+          ...morph,
+          bodyBuild: morph.bodyBuildId ?? morph.bodyBuild ?? 'balanced',
+          originId: u.originId || 'origin_border_hunter',
+          allegianceFactionId: u.allegianceFactionId ?? null
+        }
+      };
+      if (typeof u.isAlive === 'boolean') unit.isAlive = u.isAlive;
+      if (typeof u.isDead === 'boolean') unit.isDead = u.isDead;
+      if (typeof u.isDowned === 'boolean') unit.isDowned = u.isDowned;
+      return unit;
+    };
+
+    const heroUnit = toRuntimeUnit(hero, true);
+    const companionUnits = Array.isArray(envelope.party)
+      ? envelope.party.map((m) => toRuntimeUnit(m, false))
+      : [];
+
+    const resolvedDayCount =
+      meta.dayCount !== undefined && Number.isFinite(Number(meta.dayCount))
+        ? Math.max(0, Math.floor(Number(meta.dayCount)))
+        : envelope.clock && Number.isFinite(Number(envelope.clock.epochDay))
+          ? Math.max(0, Math.floor(Number(envelope.clock.epochDay)) + 1)
+          : 1;
+
+    const resolvedGold =
+      hero.goldGp !== undefined && Number.isFinite(Number(hero.goldGp))
+        ? Math.max(0, Number(hero.goldGp))
+        : systems.economy?.balanceGp !== undefined && Number.isFinite(Number(systems.economy.balanceGp))
+          ? Math.max(0, Number(systems.economy.balanceGp))
+          : 0;
+
+    const resolvedMithril =
+      meta.mithrilOre !== undefined && Number.isFinite(Number(meta.mithrilOre))
+        ? Math.max(0, Number(meta.mithrilOre))
+        : systems.economy?.mithrilOre !== undefined && Number.isFinite(Number(systems.economy.mithrilOre))
+          ? Math.max(0, Number(systems.economy.mithrilOre))
+          : 0;
+
+    return {
+      schemaVersion: envelope.schemaVersion ?? 20,
+      version: envelope.schemaVersion ?? 20,
+      campaignId: envelope.campaignId,
+      slotId: envelope.slotId,
+      revision: envelope.revision,
+      seed: world.seed || 'CINDER-7042-GORGE',
+      worldSeed: world.seed || 'CINDER-7042-GORGE',
+      difficultyMode: world.difficultyId || 'balanced',
+      dayCount: resolvedDayCount,
+      currentRegionIdx: Number.isFinite(Number(meta.currentRegionIdx)) ? Math.max(0, Number(meta.currentRegionIdx)) : 0,
+      currentRegionName: world.regionName || '碎石水车峡谷驿',
+      timeOfDay: meta.timeOfDay || 'golden_hour',
+      gold: resolvedGold,
+      goldGp: resolvedGold,
+      mithrilOre: resolvedMithril,
+      hero: heroUnit,
+      party: [heroUnit, ...companionUnits],
+      inventory: Array.isArray(hero.inventory) ? hero.inventory.map((it) => ({ ...it })) : [],
+      equipped: hero.equipped && typeof hero.equipped === 'object' ? { ...hero.equipped } : {},
+      affixItems: Array.isArray(systems.inventory?.affixItems) ? systems.inventory.affixItems : [],
+      craftingMaterials: systems.inventory?.craftingMaterials || {},
+      tradeState: systems.economy || null,
+      guildState: ext.guildState || null,
+      fishingCookingState: ext.fishingCookingState || null,
+      labyrinthState: ext.labyrinthState || null,
+      seasonWeatherState: ext.seasonWeatherState || null,
+      kingdomSettlementsState: ext.kingdomSettlementsState || null,
+      mountStableState: ext.mountStableState || null,
+      homesteadFarmingState: ext.homesteadFarmingState || null,
+      logHorizonEncounterState: systems.combat || null,
+      learnedOverskills: ext.learnedOverskills || [],
+      worldFlags: deltas.worldFlags && typeof deltas.worldFlags === 'object' ? { ...deltas.worldFlags } : {},
+      visitedLocations: Array.isArray(deltas.visitedLocations) ? [...deltas.visitedLocations] : [],
+      lootedChestIds: Array.isArray(deltas.lootedChestIds) ? [...deltas.lootedChestIds] : [],
+      defeatedEnemyIds: Array.isArray(deltas.defeatedEnemyIds) ? [...deltas.defeatedEnemyIds] : [],
+      clues: Array.isArray(ext.deductionBoardExhibits) ? ext.deductionBoardExhibits : [],
+      v19AppearanceSpec: heroUnit.v19AppearanceSpec,
+      characterFaceMorphAndOrigin: heroUnit.v19AppearanceSpec,
+      v19WardrobeState: systems.wardrobe || null,
+      wardrobeFashionAndDyes: systems.wardrobe || null,
+      v19MaritimeState: systems.maritime || null,
+      maritimeSeafaringState: systems.maritime || null,
+      v19LeasedPremisesState: systems.leasedPremises || null,
+      leasedPremisesAndStaff: systems.leasedPremises || null,
+      v19Fidelity: envelope.v19Fidelity || null
+    };
+  }
+
+  async _continueMostRecentCampaign() {
+    const canonicalMgr =
+      typeof this.steam?.saves?.getCanonicalSaveSlotManager === 'function'
+        ? this.steam.saves.getCanonicalSaveSlotManager()
+        : null;
+    if (canonicalMgr && typeof canonicalMgr.getMostRecentValidSummary === 'function') {
+      try {
+        const latest = await canonicalMgr.getMostRecentValidSummary();
+        if (latest && latest.exists && !latest.corrupted && latest.slotId) {
+          if (latest.campaignId) {
+            this.setActiveCampaignId(latest.campaignId);
+          }
+          return this._loadFromSlot(latest.slotId, { campaignId: latest.campaignId });
+        }
+      } catch (_err) {
+        // Fall back to standard autosave load
+      }
+    } else if (typeof this.steam?.saves?.getMostRecentValidCampaignSummary === 'function') {
+      try {
+        const latest = await this.steam.saves.getMostRecentValidCampaignSummary();
+        if (latest && latest.exists && !latest.corrupted && latest.slotId) {
+          if (latest.campaignId) {
+            this.setActiveCampaignId(latest.campaignId);
+          }
+          return this._loadFromSlot(latest.slotId, { campaignId: latest.campaignId });
+        }
+      } catch (_err) {
+        // Fall back to standard autosave load
+      }
+    }
+    return this._loadFromSlot('autosave');
+  }
+
+  async _manualSaveToSlot(slotId = 'slot_1', silent = false, options = {}) {
     const payload = this._captureSavePayload();
-    const saveResult = await this.steam.saves.saveSlot(slotId, payload);
+    const useAtomicCampaignBridge = Boolean(
+      (options.campaignId || this.activeCampaignId) &&
+        typeof this.steam?.saves?.saveCampaignScopedSlot === 'function'
+    );
+
+    let saveResult;
+    if (useAtomicCampaignBridge) {
+      const targetCampaign = sanitizeCampaignId(options.campaignId || this.activeCampaignId);
+      const rawSlot = String(slotId || 'slot_1').trim().toLowerCase();
+      let atomicRes;
+      if (rawSlot === 'autosave' && typeof this.steam.saves.autoSaveCampaign === 'function') {
+        atomicRes = await this.steam.saves.autoSaveCampaign(targetCampaign, payload, options);
+      } else if (rawSlot === 'quicksave' && typeof this.steam.saves.quickSaveCampaign === 'function') {
+        atomicRes = await this.steam.saves.quickSaveCampaign(targetCampaign, payload, options);
+      } else {
+        atomicRes = await this.steam.saves.saveCampaignScopedSlot(targetCampaign, slotId, payload, options);
+      }
+      saveResult = atomicRes?.ok
+        ? {
+            ...atomicRes,
+            ok: true,
+            slotId: atomicRes.slotId || slotId,
+            campaignId: atomicRes.campaignId || targetCampaign
+          }
+        : {
+            ...(atomicRes || {}),
+            ok: false,
+            errorCode: atomicRes?.errorCode || atomicRes?.code || 'STORAGE_ERROR',
+            errorMessage: atomicRes?.errorMessage || atomicRes?.message || 'Atomic save failed'
+          };
+    } else {
+      saveResult = await this.steam.saves.saveSlot(slotId, payload);
+    }
+
     if (!saveResult?.ok) {
       this._refreshSaveSlotsCache();
       if (!silent) {
@@ -6004,15 +7456,64 @@ class CinderCrownSteamApp {
     this._refreshSaveSlotsCache();
     if (!silent) {
       this.audio.playUiClick();
-      this.hud.showRegionBanner('卷宗铭刻完毕', `已保存至档位 [${slotId.toUpperCase()}]`);
+      const displaySlot = String(saveResult.slotId || slotId).toUpperCase();
+      this.hud.showRegionBanner('卷宗铭刻完毕', `已保存至档位 [${displaySlot}]`);
       this._syncHud();
     }
     return saveResult;
   }
 
-  async _loadFromSlot(slotId = 'autosave') {
+  async _loadFromSlot(slotId = 'autosave', options = {}) {
     this.audio.unlock();
-    const loadResult = await this.steam.saves.loadSlotDetailed(slotId);
+    const targetCampaign = options?.campaignId || this.activeCampaignId || null;
+    const useAtomicCampaignBridge = Boolean(
+      targetCampaign && typeof this.steam?.saves?.loadCampaignScopedSlot === 'function'
+    );
+
+    let loadResult = null;
+    if (useAtomicCampaignBridge) {
+      const rawSlot = String(slotId || 'autosave').trim().toLowerCase();
+      let atomicRes = null;
+      if (rawSlot === 'quicksave' && typeof this.steam.saves.getCanonicalSaveSlotManager === 'function') {
+        atomicRes = await this.steam.saves.getCanonicalSaveSlotManager().quickLoad(targetCampaign);
+      } else if (rawSlot === 'autosave') {
+        const summaries = await this.steam.saves.listCampaignSummaries(targetCampaign).catch(() => []);
+        const validAutos = (Array.isArray(summaries) ? summaries : [])
+          .filter((s) => s && s.exists && !s.corrupted && String(s.slotId || '').startsWith('autosave'))
+          .sort((a, b) => (Date.parse(b.savedAtUtc || '') || 0) - (Date.parse(a.savedAtUtc || '') || 0) || (b.revision || 0) - (a.revision || 0));
+        if (validAutos.length > 0) {
+          atomicRes = await this.steam.saves.loadCampaignScopedSlot(targetCampaign, validAutos[0].slotId, options);
+        } else {
+          atomicRes = await this.steam.saves.loadCampaignScopedSlot(targetCampaign, 'autosave', options);
+        }
+      } else {
+        atomicRes = await this.steam.saves.loadCampaignScopedSlot(targetCampaign, slotId, options);
+      }
+
+      if (atomicRes?.ok && atomicRes.envelope) {
+        if (atomicRes.campaignId) this.setActiveCampaignId(atomicRes.campaignId);
+        loadResult = {
+          ok: true,
+          slotId: atomicRes.slotId || slotId,
+          campaignId: atomicRes.campaignId || targetCampaign,
+          recoveredFromBackup: Boolean(atomicRes.recoveredFromBackup),
+          storageBackend: atomicRes.storageBackend || 'localStorage',
+          envelope: atomicRes.envelope,
+          snapshot: this._normalizeEnvelopeToRuntimeSnapshot(atomicRes.envelope)
+        };
+      } else if (atomicRes && (atomicRes.code || atomicRes.errorCode) !== 'SLOT_NOT_FOUND') {
+        loadResult = {
+          ok: false,
+          errorCode: atomicRes.errorCode || atomicRes.code || 'LOAD_FAILED',
+          errorMessage: atomicRes.errorMessage || atomicRes.message || `档位 [${slotId.toUpperCase()}] 无法读取`
+        };
+      }
+    }
+
+    if (!loadResult) {
+      loadResult = await this.steam.saves.loadSlotDetailed(slotId);
+    }
+
     if (!loadResult?.ok) {
       if (loadResult?.errorCode === 'SLOT_NOT_FOUND') {
         this._startCampaignFromCreator(this.hud.state.creatorForm);
@@ -6045,7 +7546,7 @@ class CinderCrownSteamApp {
     this.gold = restoreBundle.gold;
     this.tradeSystem.gold = this.gold;
     this.mithrilOre = restoreBundle.mithrilOre;
-    this.dayCount = Math.max(1, restoreBundle.dayCount);
+    this.dayCount = Math.max(0, restoreBundle.dayCount);
     this.currentRegionIdx = restoreBundle.currentRegionIdx;
 
     if (Array.isArray(restoreBundle.inventory)) this.inventory = restoreBundle.inventory;
@@ -6195,14 +7696,17 @@ class CinderCrownSteamApp {
     this.inTitleFlythrough = false;
     this.hud.hideTitleScreen();
     this.minimap?.setVisible?.(true);
+    this._syncBootCoordinatorEnterGame({ seed: resolvedSeed }, { skipCreatorRecordApply: true });
+    this._syncMovementControllerFromHero(this.party[0]);
     if (!this._isHeadless) this.audio.setMusicMood('explore');
     this.worldDirector.primeLocationImmediate(this.party[0].position.x, this.party[0].position.z);
     this._syncFaunaWorldEntities();
     this._refreshTerrainRaycastCache();
     this._rebuildInteractableCache();
     this.renderer3d.focusOn(this.party[0].position, { distance: 19.5, immediate: true });
-    this.hud.showRegionBanner('旧卷重续', `已载入 [${slotId.toUpperCase()}]（第 ${this.dayCount} 日纪事）`);
+    this.hud.showRegionBanner('旧卷重续', `已载入 [${String(loadResult.slotId || slotId).toUpperCase()}]（第 ${this.dayCount} 日纪事）`);
     this._syncHud();
+    return loadResult;
   }
 
   _cycleTimeAndWeather() {
@@ -6723,109 +8227,121 @@ class CinderCrownSteamApp {
    * 24HZ THROTTLED 3D POINTER RAYCASTING & INTERACTION ROUTER
    * ========================================================================== */
 
+  _handleViewportPointerHover(clientX, clientY) {
+    if (this.inTitleFlythrough || this.hud?.state?.mode === 'dialogue' || this.hud?.state?.codexOpen) return;
+    const dom = this.renderer3d?.renderer?.domElement;
+    const camTarget = this.renderer3d?.cameraController?.target;
+    const needsExactGround = Boolean(
+      (this.armedAbility && (this.armedAbility.aoeRadius || this.armedAbility.targetType === 'point')) ||
+      this.combat?.inCombat
+    );
+
+    const tRay = this.frameProbe ? this.frameProbe.start() : 0;
+    const hit = needsExactGround
+      ? this.renderer3d.raycastWorld(clientX, clientY, this.interactableMeshes, this.terrainMeshes)
+      : (this.perfOptimizer?.raycastHover(
+          clientX,
+          clientY,
+          this.interactableMeshes,
+          null,
+          camTarget
+        ) || null);
+    if (this.frameProbe) this.frameProbe.end('raycast', tRay);
+
+    const resolvedHoverEnt = this._resolveGuildHallEntityFromRaycastHit(hit);
+    if (hit && resolvedHoverEnt) hit.entity = resolvedHoverEnt;
+    this.hoveredEntity = resolvedHoverEnt || null;
+    if (dom?.style) {
+      dom.style.cursor = this.armedAbility ? 'crosshair' : this.hoveredEntity ? 'pointer' : 'default';
+    }
+
+    this._updateHoverTargetPlaque(this.hoveredEntity);
+
+    if (!hit || !hit.point) {
+      this.renderer3d.hideMovementPath3D();
+      this.renderer3d.hideAoeIndicator3D();
+      return;
+    }
+
+    const actor = this._getSelectedUnit();
+    if (!actor) return;
+
+    if (this.armedAbility && (this.armedAbility.aoeRadius || this.armedAbility.targetType === 'point')) {
+      const radius = this.armedAbility.aoeRadius || 1.5;
+      const col =
+        this.armedAbility.damageType === 'Fire'
+          ? 0xff6b2b
+          : this.armedAbility.damageType === 'Cold'
+            ? 0x7be3ff
+            : this.armedAbility.damageType === 'Lightning' || this.armedAbility.damageType === 'Thunder'
+              ? 0x5bc0ff
+              : 0x9ef0b8;
+      this.renderer3d.drawAoeIndicator3D(hit.point, radius, col);
+      this.renderer3d.hideMovementPath3D();
+      return;
+    }
+
+    this.renderer3d.hideAoeIndicator3D();
+
+    if (this.combat?.inCombat && hit.isTerrain && !hit.entity && this.combat.getActiveCombatant()?.id === actor.id) {
+      const path = this.navGrid.findPath(actor.position, hit.point, { maxNodes: 260 });
+      if (path && path.length > 1) {
+        this.renderer3d.drawMovementPath3D(path, actor.moveRemaining);
+      } else {
+        this.renderer3d.hideMovementPath3D();
+      }
+    } else if (!this.combat?.inCombat) {
+      this.renderer3d.hideMovementPath3D();
+    }
+  }
+
+  _handleViewportPrimaryClick(clientX, clientY) {
+    this.audio?.unlock?.();
+    if (this.inTitleFlythrough || this.hud?.state?.mode === 'dialogue' || this.hud?.state?.codexOpen) return;
+    if (this.cameraOrbitController?.wasLastPointerDrag?.() || this.renderer3d?.cameraController?.wasPointerDrag?.()) return;
+
+    const camTarget = this.renderer3d?.cameraController?.target;
+    const tRay = this.frameProbe ? this.frameProbe.start() : 0;
+    const fastEntHit = this.perfOptimizer?.raycastClick(
+      clientX,
+      clientY,
+      this.interactableMeshes,
+      null,
+      camTarget
+    );
+    const hit =
+      fastEntHit?.entity && !this.armedAbility
+        ? fastEntHit
+        : this.renderer3d.raycastWorld(clientX, clientY, this.interactableMeshes, this.terrainMeshes);
+    if (this.frameProbe) this.frameProbe.end('raycast', tRay);
+    if (!hit) return;
+
+    if (this.armedAbility) {
+      this._executeArmedAbilityAtHit(hit);
+      return;
+    }
+    const clickedEnt = this._resolveGuildHallEntityFromRaycastHit(hit);
+    if (clickedEnt) {
+      this._handleEntityClicked(clickedEnt);
+      return;
+    }
+    if (hit.isTerrain && hit.point) {
+      this._commandMoveToPoint(hit.point);
+    }
+  }
+
   _bindViewportPointerEvents() {
+    // Guarded when InputRouter (WP-02-01) is active so pointer/wheel/contextmenu are NEVER double-handled!
+    if (this.inputRouter && !this.inputRouter.disposed) return;
     const dom = this.renderer3d.renderer.domElement;
 
     dom.addEventListener('pointermove', (e) => {
-      if (this.inTitleFlythrough || this.hud.state.mode === 'dialogue' || this.hud.state.codexOpen) return;
-
-      const camTarget = this.renderer3d.cameraController?.target;
-      const needsExactGround = Boolean(
-        (this.armedAbility && (this.armedAbility.aoeRadius || this.armedAbility.targetType === 'point')) ||
-        this.combat?.inCombat
-      );
-
-      const tRay = this.frameProbe ? this.frameProbe.start() : 0;
-      const hit = needsExactGround
-        ? this.renderer3d.raycastWorld(e.clientX, e.clientY, this.interactableMeshes, this.terrainMeshes)
-        : (this.perfOptimizer?.raycastHover(
-            e.clientX,
-            e.clientY,
-            this.interactableMeshes,
-            null,
-            camTarget
-          ) || null);
-      if (this.frameProbe) this.frameProbe.end('raycast', tRay);
-
-      const resolvedHoverEnt = this._resolveGuildHallEntityFromRaycastHit(hit);
-      if (hit && resolvedHoverEnt) hit.entity = resolvedHoverEnt;
-      this.hoveredEntity = resolvedHoverEnt || null;
-      dom.style.cursor = this.armedAbility ? 'crosshair' : this.hoveredEntity ? 'pointer' : 'default';
-
-      this._updateHoverTargetPlaque(this.hoveredEntity);
-
-      if (!hit || !hit.point) {
-        this.renderer3d.hideMovementPath3D();
-        this.renderer3d.hideAoeIndicator3D();
-        return;
-      }
-
-      const actor = this._getSelectedUnit();
-      if (!actor) return;
-
-      if (this.armedAbility && (this.armedAbility.aoeRadius || this.armedAbility.targetType === 'point')) {
-        const radius = this.armedAbility.aoeRadius || 1.5;
-        const col =
-          this.armedAbility.damageType === 'Fire'
-            ? 0xff6b2b
-            : this.armedAbility.damageType === 'Cold'
-              ? 0x7be3ff
-              : this.armedAbility.damageType === 'Lightning' || this.armedAbility.damageType === 'Thunder'
-                ? 0x5bc0ff
-                : 0x9ef0b8;
-        this.renderer3d.drawAoeIndicator3D(hit.point, radius, col);
-        this.renderer3d.hideMovementPath3D();
-        return;
-      }
-
-      this.renderer3d.hideAoeIndicator3D();
-
-      if (this.combat?.inCombat && hit.isTerrain && !hit.entity && this.combat.getActiveCombatant()?.id === actor.id) {
-        const path = this.navGrid.findPath(actor.position, hit.point, { maxNodes: 260 });
-        if (path && path.length > 1) {
-          this.renderer3d.drawMovementPath3D(path, actor.moveRemaining);
-        } else {
-          this.renderer3d.hideMovementPath3D();
-        }
-      } else if (!this.combat?.inCombat) {
-        this.renderer3d.hideMovementPath3D();
-      }
+      this._handleViewportPointerHover(e.clientX, e.clientY);
     });
 
     dom.addEventListener('pointerup', (e) => {
       if (e.button !== 0) return;
-      this.audio.unlock();
-      if (this.inTitleFlythrough || this.hud.state.mode === 'dialogue' || this.hud.state.codexOpen) return;
-      if (this.renderer3d.cameraController.wasPointerDrag()) return;
-
-      const camTarget = this.renderer3d.cameraController?.target;
-      const tRay = this.frameProbe ? this.frameProbe.start() : 0;
-      const fastEntHit = this.perfOptimizer?.raycastClick(
-        e.clientX,
-        e.clientY,
-        this.interactableMeshes,
-        null,
-        camTarget
-      );
-      const hit =
-        fastEntHit?.entity && !this.armedAbility
-          ? fastEntHit
-          : this.renderer3d.raycastWorld(e.clientX, e.clientY, this.interactableMeshes, this.terrainMeshes);
-      if (this.frameProbe) this.frameProbe.end('raycast', tRay);
-      if (!hit) return;
-
-      if (this.armedAbility) {
-        this._executeArmedAbilityAtHit(hit);
-        return;
-      }
-      const clickedEnt = this._resolveGuildHallEntityFromRaycastHit(hit);
-      if (clickedEnt) {
-        this._handleEntityClicked(clickedEnt);
-        return;
-      }
-      if (hit.isTerrain && hit.point) {
-        this._commandMoveToPoint(hit.point);
-      }
+      this._handleViewportPrimaryClick(e.clientX, e.clientY);
     });
 
     dom.addEventListener('wheel', (e) => {
@@ -7013,6 +8529,8 @@ class CinderCrownSteamApp {
   }
 
   _bindExtraHotkeys() {
+    // Guarded when InputRouter (WP-02-01) is active so legacy conflicting W/E/N/F/Space listeners are NEVER bound!
+    if (this.inputRouter && !this.inputRouter.disposed) return;
     this._v19HeldKeys = new Set();
     window.addEventListener('keyup', (e) => {
       this._v19HeldKeys?.delete(e.code);
@@ -7237,6 +8755,40 @@ class CinderCrownSteamApp {
     }
 
     const snapped = this._snapPos(targetPoint.x, targetPoint.z, targetPoint.y);
+
+    // Track A Wave 2 (WP-02-02): route exploration click-to-move through PlayerMovementController
+    // so WASD / gamepad stick overrides cancel active click navigation within <= 1 tick with monotonic seq.
+    if (!this.combat?.inCombat && this.playerMovementController && !this.playerMovementController._disposed) {
+      this._syncMovementControllerFromHero(actor);
+      this.activePaths?.delete?.(actor.id);
+      const navRes = this.playerMovementController.requestMoveTo(snapped, {
+        mode: MOVEMENT_MODES.CLICK_PATH,
+        allowClampToBoundary: true,
+        onArrive: () => {
+          this.mechanisms?.scanTrapsWithPerception?.(actor, 8.5);
+          this._checkProximityCombatTrigger?.();
+        }
+      });
+      if (navRes && navRes.accepted === false && !navRes.stale) {
+        this.hud?.spawnFloatingCallout?.(targetPoint, '地形阻隔无法直达', 'info');
+        return;
+      }
+      const followers = this.party.filter((p) => p.id !== actor.id && p.hp > 0);
+      const offsets = [
+        { dx: -1.4, dz: 1.2 },
+        { dx: 1.4, dz: 1.2 },
+        { dx: 0.0, dz: 2.2 },
+        { dx: -2.2, dz: 2.1 }
+      ];
+      followers.forEach((f, idx) => {
+        const off = offsets[idx % offsets.length];
+        const fGoal = this._snapPos(snapped.x + off.dx, snapped.z + off.dz, snapped.y);
+        const fPath = this.navGrid?.findPath?.(f.position, fGoal, { maxNodes: 300 });
+        if (fPath && fPath.length >= 2) this._startEntityPathFollow(f.id, fPath);
+      });
+      return;
+    }
+
     const path = this.navGrid.findPath(actor.position, snapped, { maxNodes: 440 });
     if (!path || path.length < 2) {
       this.hud.spawnFloatingCallout(targetPoint, '地形阻隔无法直达', 'info');
@@ -7363,6 +8915,17 @@ class CinderCrownSteamApp {
       return;
     }
 
+    // Track A Wave 2 (WP-02-02): Approach-then-interact state machine with strict post-arrival
+    // 3D distance, reachability, and line-of-sight verification (never execute on failed approach!).
+    if (!this.combat?.inCombat && this.approachInteractController && !this.approachInteractController._disposed) {
+      this._syncMovementControllerFromHero(actor);
+      this.approachInteractController.requestInteract(ent, {
+        interactionRadius: 4.2,
+        approachDistance: 1.9
+      });
+      return;
+    }
+
     const dist = distXZ(actor.position, ent.mesh.position);
     if (dist > 4.2 && !this.combat?.inCombat) {
       const dirX = (actor.position.x - ent.mesh.position.x) / Math.max(0.1, dist);
@@ -7373,6 +8936,7 @@ class CinderCrownSteamApp {
         this._startEntityPathFollow(actor.id, path, () => this._interactWithEntityNow(ent));
         return;
       }
+      return;
     }
     this._interactWithEntityNow(ent);
   }
@@ -7953,6 +9517,7 @@ class CinderCrownSteamApp {
     if (this.interactiveDialogueUi?._isOpen) {
       this.interactiveDialogueUi.closeDialogue();
     }
+    this.popDialogueInputContext?.();
     this.hud.closeCinematicDialogue();
     this.renderer3d.exitDialogueCamera();
     this._syncHud();
@@ -10201,39 +11766,24 @@ class CinderCrownSteamApp {
     this._syncHud();
   }
 
-  // Steam Deck / Xbox / DualSense Gamepad Handlers
-  _onGamepadMoveStick(lx, lz, dt) {
-    if (this.inTitleFlythrough || this.combat?.inCombat || this.hud.state.codexOpen || this.hud.state.mode === 'dialogue') return;
-    const hero = this._getSelectedUnit();
-    const ent = this.worldEntities.find((e) => e.id === hero?.id);
-    if (!hero || !ent) return;
-    const yaw = this.renderer3d.cameraController?.currentYaw || 0;
-    const cos = Math.cos(yaw);
-    const sin = Math.sin(yaw);
-    const roadSlopeMul = this._computeFootRoadAndSlopeSpeedMultiplier(hero.position.x, hero.position.z, false);
-    const moveSpeed = 5.2 * roadSlopeMul;
-    const wx = hero.position.x + (lx * cos + lz * sin) * moveSpeed * dt;
-    const wz = hero.position.z + (-lx * sin + lz * cos) * moveSpeed * dt;
-    if (this.worldDirector.isWalkable(wx, wz, hero.position.y)) {
-      const wy = this.worldDirector.getWalkableY(wx, wz, hero.position.y);
-      hero.position = { x: wx, y: wy, z: wz };
-      ent.mesh.position.set(wx, wy, wz);
-      this.worldDirector.sculptor.faceDirection(ent.mesh, wx - ent.mesh.position.x + lx * 0.1, wz - ent.mesh.position.z + lz * 0.1, 14, dt);
-      ent.animState = 'walk';
-      ent.animTimer = 0.15;
-      const gpSurf = this._sampleSurfaceMaterialAt(wx, wz);
-      this.audio?.setSurfaceMaterial?.(gpSurf);
-      if (typeof this.audio?.playSurfaceFootstep === 'function') {
-        this.audio.playSurfaceFootstep(gpSurf, { isClimbing: false });
-      } else {
-        this.audio?.playFootstep?.(false, gpSurf);
+  // Steam Deck / Xbox / DualSense Gamepad Handlers (WP-02-01 & WP-02-02: NEVER directly mutate Mesh.position!)
+  _onGamepadMoveStick(lx, lz, _dt) {
+    if (this.inTitleFlythrough || this.combat?.inCombat || this.hud?.state?.codexOpen || this.hud?.state?.mode === 'dialogue') return;
+    if (this.playerMovementController && !this.playerMovementController._disposed) {
+      const hero = this._getSelectedUnit?.() || this.party?.[0];
+      if (hero && this.activePaths?.has?.(hero.id) && Math.hypot(lx, lz) > 0.16) {
+        this.activePaths.delete(hero.id);
       }
-      this.renderer3d.focusOn(hero.position);
+      this.playerMovementController.setMoveAxes(-lz, lx);
     }
   }
 
   _onGamepadCameraStick(rx, ry, dt) {
-    const cam = this.renderer3d.cameraController;
+    if (this.cameraOrbitController && !this.cameraOrbitController._disposed) {
+      this.cameraOrbitController.setRightStick(rx, ry);
+      return;
+    }
+    const cam = this.renderer3d?.cameraController;
     if (!cam) return;
     cam.yaw -= rx * 2.1 * dt;
     cam.pitch = clamp(cam.pitch + ry * 1.4 * dt, cam.minPitch, cam.maxPitch);
@@ -10297,14 +11847,48 @@ class CinderCrownSteamApp {
     const probe = this.frameProbe;
     probe?.begin(nowMs);
 
-    const dt = clamp((nowMs - this._lastTime) / 1000, 0.001, 0.05);
+    const prevTime = Number.isFinite(this._lastTime) ? this._lastTime : nowMs;
+    const rawFrameMs = Math.max(0.001, nowMs - prevTime);
+    const dt = clamp(rawFrameMs / 1000, 0.001, 0.05);
     this._lastTime = nowMs;
     this.elapsed += dt;
 
-    // 1. Poll Steam Deck / HTML5 Gamepad
-    this.steam.gamepad.poll?.(dt);
+    // 0. WKWebView LifecycleGuard: honor hidden pause, context-lost pause & blur FPS throttle (WP-01-08)
+    if (this.lifecycleGuard && !this.lifecycleGuard.shouldRunFrame(nowMs)) {
+      return;
+    }
 
-    // 2. Title Screen 3D Waterfall Gorge Camera Flythrough
+    // 1. Poll Gamepad strictly through InputRouter -> InputContextStack (WP-02-01)
+    if (this.inputRouter && !this.inputRouter.disposed) {
+      this.inputRouter.pollGamepad(dt, nowMs);
+    } else {
+      this.steam?.gamepad?.poll?.(dt);
+    }
+
+    // 2. Title Screen Performance Stop-Bleeding (WP-01-01):
+    //    While on Title Screen or Loading Campaign, step ONLY lightweight TitleDioramaStage and
+    //    NEVER tick the 600-NPC world simulation, AI, physics, weather, or chunk director!
+    const isTitleOrLoadingPhase = Boolean(
+      this.bootCoordinator &&
+        !this.bootCoordinator.disposed &&
+        (this.inTitleFlythrough === true ||
+          this.bootCoordinator.state === BOOT_STATES.PRELOADING_SHELL ||
+          this.bootCoordinator.state === BOOT_STATES.SHELL_READY ||
+          this.bootCoordinator.state === BOOT_STATES.TITLE ||
+          this.bootCoordinator.state === BOOT_STATES.LOADING_CAMPAIGN)
+    );
+    if (isTitleOrLoadingPhase) {
+      const glRenderer = this.renderer3d?.renderer || null;
+      const tRender = probe ? probe.start() : 0;
+      this.bootCoordinator.stepFrame(glRenderer, nowMs);
+      if (probe) {
+        probe.end('renderSubmit', tRender);
+        probe.finish(glRenderer, 0);
+      }
+      return;
+    }
+
+    // Legacy title flythrough fallback (only when BootCoordinator is absent, e.g. synthetic Wave 0 harness)
     if (this.inTitleFlythrough) {
       this.flythroughAngle += dt * 0.10;
       const camCtrl = this.renderer3d.cameraController;
@@ -10318,6 +11902,22 @@ class CinderCrownSteamApp {
           }
         );
       }
+    }
+
+    // 2B. Synchronize InputContextStack modal/dialogue state, damped CameraOrbitController,
+    //     camera-relative PlayerMovementController & ApproachInteractController (WP-02-01 / WP-02-02)
+    this._syncDynamicInputContexts?.();
+    this._syncCameraOrbitToRenderer?.(dt);
+    if (
+      !this.inTitleFlythrough &&
+      this.playerMovementController &&
+      !this.playerMovementController._disposed &&
+      !this.mountController?.isMounted &&
+      !this._isV19SeafaringActive?.()
+    ) {
+      this.playerMovementController.setCombatMode(Boolean(this.combat?.inCombat));
+      this.playerMovementController.update(dt);
+      this.approachInteractController?.update?.(dt);
     }
 
     // 3. Step V11/V15 Skyriding, Terrestrial Gallop (2.15x Royal Highway) & Co-Screen Gray-Eared Pack Donkey (+90kg)
@@ -10411,6 +12011,10 @@ class CinderCrownSteamApp {
         nextStats.loadedWonders !== prevStats.loadedWonders)
     ) {
       this._refreshTerrainRaycastCache();
+      this.renderer3d?.markShadowsDirty?.('chunk_stream');
+    }
+    if (hero?.position) {
+      this.renderer3d?.setShadowSubjectAnchor?.(hero.position);
     }
     if (probe) probe.end('world', tWorld);
 
@@ -10654,6 +12258,8 @@ class CinderCrownSteamApp {
     const tAnim = probe ? probe.start() : 0;
     this.perfOptimizer.update({
       dt,
+      rawFrameMs,
+      nowMs,
       elapsed: this.elapsed,
       camera: this.renderer3d.camera,
       entities: this._perfSchedulableEntities,
@@ -10710,11 +12316,40 @@ class CinderCrownSteamApp {
     }
     if (probe) probe.end('ui', tUi);
 
-    // 10. Render WebGL2 3D Frame
+    // 10. Render WebGL2 3D Frame (WP-01-03 zero-thrash shader bracket + WP-03-09 visual-only cutaway)
+    if (this._pendingQualityTier && this.shaderSystem) {
+      const queuedTier = this._pendingQualityTier;
+      this._pendingQualityTier = null;
+      this._applyQualityTierImmediate(queuedTier);
+    }
+    if (!this.inTitleFlythrough && this.cutawayController) {
+      this.renderer3d?.updateCutawayForFocus?.(hero?.position || camTarget, { dt });
+    }
     const glRenderer = this.renderer3d?.renderer || null;
     const tRender = probe ? probe.start() : 0;
     probe?.beginGpuQuery(glRenderer);
-    this.renderer3d.render(dt);
+    if (this.shaderSystem) {
+      this.shaderSystem.beginFrame(this._frameSeq++);
+    }
+    try {
+      if (this.shaderSystem) {
+        const effectsPolicy = this.shaderSystem.evaluateEffects({
+          weatherId: this.weather3d?.calendar?.weatherId || this.weather3d?.calendar?.currentWeather || 'clear',
+          sunElevationDeg: this.renderer3d?.currentSunElevationDeg ?? 24,
+          cloudCover: this.weather3d?.calendar?.cloudCover ?? 0.25,
+          hostileGloom: GLOBAL_VOXEL_LIGHTING_UNIFORMS?.uHostileSurfaceGloom?.value ?? 0,
+          isSoftwareRenderer: Boolean(this.renderer3d?.isSoftwareRenderer),
+          hasExistingComposer: Boolean(this.renderer3d?.composer),
+          cameraTrauma: this.renderer3d?._traumaBloomKick || 0
+        });
+        applyBloomPolicyToRenderer(this.renderer3d, effectsPolicy.bloom);
+      }
+      this.renderer3d.render(dt);
+    } finally {
+      if (this.shaderSystem) {
+        this.shaderSystem.endFrame();
+      }
+    }
     probe?.endGpuQuery();
     if (probe) {
       probe.end('renderSubmit', tRender);
@@ -20826,8 +22461,18 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
     };
 
     const camPose = computeDialogueOverShoulderCameraPose(hero.position, npcPos, {});
-    this._applyV19DialogueCameraPose(camPose, npcPos, hero.position);
+    if (this.cameraCollision && this.renderer3d?.enterDialogueCamera) {
+      this.renderer3d.enterDialogueCamera(
+        { x: npcPos.x, y: (npcPos.y || 0) + 1.25, z: npcPos.z },
+        { x: hero.position.x, y: (hero.position.y || 0) + 1.25, z: hero.position.z }
+      );
+    } else {
+      this._applyV19DialogueCameraPose(camPose, npcPos, hero.position);
+    }
     this._activeV19DialogueEntity = ent;
+    this.pushDialogueInputContext?.('v19_over_shoulder_dialogue', {
+      onClose: () => this.closeV19OverShoulderNpcDialogue()
+    });
     this.interactiveDialogueUi.openDialogue(npcId, playerContext);
     return true;
   }
@@ -20858,6 +22503,7 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
       this.interactiveDialogueUi.closeDialogue();
     }
     this._activeV19DialogueEntity = null;
+    this.popDialogueInputContext?.();
     this.renderer3d?.exitDialogueCamera?.();
   }
 
