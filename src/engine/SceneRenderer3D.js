@@ -40,6 +40,14 @@ import {
   shortestAngleDelta,
   CameraOrbitController,
 } from '../controllers/CameraOrbitController.js';
+import {
+  CameraCollision,
+  computeCameraSphereRadius,
+  computeNearPlaneHalfExtents,
+  computeNearPlanePoints,
+  selectDialogueCameraShot,
+} from '../physics/CameraCollision.js';
+import { CutawayController, CUTAWAY_ROLES } from './CutawayController.js';
 
 const {
   updateShaderUniforms,
@@ -75,6 +83,13 @@ export {
   CAMERA_PROFILE_NAMES,
   CAMERA_PROFILES,
   CameraOrbitController,
+  CameraCollision,
+  computeCameraSphereRadius,
+  computeNearPlaneHalfExtents,
+  computeNearPlanePoints,
+  selectDialogueCameraShot,
+  CutawayController,
+  CUTAWAY_ROLES,
 };
 
 /**
@@ -1206,6 +1221,10 @@ export class BG3CameraController {
     this._resolvedCamPos = new THREE.Vector3();
     this._collisionResolver =
       typeof options.collisionResolver === 'function' ? options.collisionResolver : null;
+    this._cameraCollision = options.cameraCollision || null;
+    this._lastUpdateDt = 1 / 60;
+    this._cameraCommitCount = 0;
+    this._lastDialogueShot = null;
 
     // WP-02-02 Camera profile registry (disjoint exploration/dialogue/tactical clamps)
     this._profiles = new Map();
@@ -1307,6 +1326,77 @@ export class BG3CameraController {
     this._collisionResolver = typeof resolverFn === 'function' ? resolverFn : null;
   }
 
+  setCameraCollision(cameraCollision) {
+    this._cameraCollision = cameraCollision || null;
+    return this._cameraCollision;
+  }
+
+  getCameraCollision() {
+    return this._cameraCollision;
+  }
+
+  getCameraCommitCount() {
+    return this._cameraCommitCount;
+  }
+
+  resetCameraCommitCount() {
+    this._cameraCommitCount = 0;
+  }
+
+  resolveCameraCollision(targetPos, desiredCamPos, options = {}) {
+    const out = options.out || this._resolvedCamPos;
+    if (this._cameraCollision && typeof this._cameraCollision.resolve === 'function') {
+      const report = this._cameraCollision.resolve(targetPos, desiredCamPos, {
+        near: this.camera?.near ?? 0.35,
+        fovDeg: this.camera?.fov ?? this.baseFov ?? 36,
+        aspect: this.camera?.aspect ?? 16 / 9,
+        dt: Number.isFinite(options.dt) ? options.dt : this._lastUpdateDt,
+        ...options,
+        out,
+      });
+      return report;
+    }
+    if (this._collisionResolver) {
+      out.set(desiredCamPos.x, desiredCamPos.y, desiredCamPos.z);
+      const resolved = this._collisionResolver(targetPos, desiredCamPos, out);
+      if (resolved && resolved !== out) {
+        out.set(resolved.x, resolved.y, resolved.z);
+      }
+      const desiredDist = Math.hypot(
+        desiredCamPos.x - targetPos.x,
+        desiredCamPos.y - targetPos.y,
+        desiredCamPos.z - targetPos.z
+      );
+      const appliedDist = Math.hypot(
+        out.x - targetPos.x,
+        out.y - targetPos.y,
+        out.z - targetPos.z
+      );
+      return {
+        position: { x: out.x, y: out.y, z: out.z },
+        desiredDistance: desiredDist,
+        safeDistance: appliedDist,
+        appliedDistance: appliedDist,
+        collided: Math.abs(appliedDist - desiredDist) > 1e-4,
+        nearPlaneAdjusted: false,
+      };
+    }
+    out.set(desiredCamPos.x, desiredCamPos.y, desiredCamPos.z);
+    const dist = Math.hypot(
+      desiredCamPos.x - targetPos.x,
+      desiredCamPos.y - targetPos.y,
+      desiredCamPos.z - targetPos.z
+    );
+    return {
+      position: { x: out.x, y: out.y, z: out.z },
+      desiredDistance: dist,
+      safeDistance: dist,
+      appliedDistance: dist,
+      collided: false,
+      nearPlaneAdjusted: false,
+    };
+  }
+
   applyOrbitDelta(deltaX, deltaY = 0, opts = {}) {
     if ((this.inDialogue || !this._activeProfile.allowOrbit) && !opts.force) return false;
     const yawSens = Number.isFinite(opts.yawSensitivity)
@@ -1394,7 +1484,7 @@ export class BG3CameraController {
   /**
    * Smoothly dollies the 3D camera down to an over-the-shoulder close-up framing the speaker.
    */
-  enterDialogueCamera(speakerWorldPos, listenerWorldPos) {
+  enterDialogueCamera(speakerWorldPos, listenerWorldPos, options = {}) {
     const speaker = toVec3(speakerWorldPos, 0);
     const hasListener = Boolean(listenerWorldPos);
     const listener = hasListener ? toVec3(listenerWorldPos, speaker.y) : null;
@@ -1416,6 +1506,63 @@ export class BG3CameraController {
     }
 
     this.inDialogue = true;
+
+    const hasCollisionWorld = Boolean(
+      options?.useShotScorer ||
+        options?.spatialWorld ||
+        options?.colliders ||
+        (this._cameraCollision &&
+          (this._cameraCollision.spatialWorld ||
+            (Array.isArray(this._cameraCollision.colliders) &&
+              this._cameraCollision.colliders.length > 0) ||
+            this._cameraCollision.terrainHeightSampler))
+    );
+
+    if (hasCollisionWorld && listener) {
+      const shotParams = {
+        npc: { position: speaker, ...(options?.npc || {}) },
+        player: { position: listener, ...(options?.player || {}) },
+        spatialWorld: options?.spatialWorld,
+        colliders: options?.colliders,
+        terrainHeightSampler: options?.terrainHeightSampler,
+        foregroundOccluders: options?.foregroundOccluders,
+        camera: {
+          near: this.camera?.near ?? 0.35,
+          fovDeg: this._activeProfile?.fov ?? 29,
+          aspect: this.camera?.aspect ?? 16 / 9,
+        },
+        previousShot: options?.previousShot ?? this._lastDialogueShot,
+      };
+      const shotResult =
+        this._cameraCollision && typeof this._cameraCollision.selectDialogueShot === 'function'
+          ? this._cameraCollision.selectDialogueShot(shotParams)
+          : selectDialogueCameraShot(shotParams);
+
+      if (shotResult?.selected) {
+        const chosen = shotResult.selected;
+        this._lastDialogueShot = {
+          id: chosen.id,
+          position: { ...chosen.position },
+          lookAt: { ...chosen.lookAt },
+        };
+        const dx = chosen.position.x - chosen.lookAt.x;
+        const dy = chosen.position.y - chosen.lookAt.y;
+        const dz = chosen.position.z - chosen.lookAt.z;
+        const dist = Math.max(0.25, Math.hypot(dx, dy, dz));
+        const horiz = Math.max(1e-4, Math.hypot(dx, dz));
+        const desiredYaw = Math.atan2(dx, dz);
+        const desiredPitch = Math.atan2(dy, horiz);
+        const deltaYaw = shortestAngleDelta(this.currentYaw, desiredYaw);
+
+        this.target.set(chosen.lookAt.x, chosen.lookAt.y, chosen.lookAt.z);
+        this.yaw = this.currentYaw + deltaYaw;
+        this.pitch = THREE.MathUtils.clamp(desiredPitch, THREE.MathUtils.degToRad(-10), THREE.MathUtils.degToRad(65));
+        // Physical clearance overrides composition minDistance when walls are close
+        this.distance = Math.min(dist, this.maxDistance);
+        this.targetFov = this._activeProfile.fov;
+        return shotResult;
+      }
+    }
 
     const lookPoint = new THREE.Vector3(speaker.x, speaker.y + 1.28, speaker.z);
     let desiredYaw = this.yaw;
@@ -1444,6 +1591,7 @@ export class BG3CameraController {
     );
     this.distance = THREE.MathUtils.clamp(3.9, this.minDistance, this.maxDistance);
     this.targetFov = this._activeProfile.fov;
+    return null;
   }
 
   /**
@@ -1452,6 +1600,8 @@ export class BG3CameraController {
   exitDialogueCamera() {
     if (!this.inDialogue) return;
     this.inDialogue = false;
+    this._lastDialogueShot = null;
+    this._cameraCollision?.resetDialogueContinuity?.();
 
     if (this._savedTacticalState) {
       const saved = this._savedTacticalState;
@@ -1492,8 +1642,9 @@ export class BG3CameraController {
     this._clampTarget();
   }
 
-  update(dt) {
+  update(dt, opts = {}) {
     const clampedDt = Math.min(0.1, Math.max(0.0001, dt));
+    this._lastUpdateDt = clampedDt;
 
     if (!this.inDialogue) {
       let moveRight = 0;
@@ -1581,7 +1732,9 @@ export class BG3CameraController {
       this.camera.updateProjectionMatrix();
     }
 
-    this._syncCameraTransform();
+    if (!opts?.deferCameraCommit) {
+      this._syncCameraTransform(clampedDt);
+    }
   }
 
   /**
@@ -1597,7 +1750,7 @@ export class BG3CameraController {
     return clampedDelta * refDistance * proportionalRate;
   }
 
-  _syncCameraTransform() {
+  _syncCameraTransform(dt = this._lastUpdateDt) {
     const cosPitch = Math.cos(this.currentPitch);
     const sinPitch = Math.sin(this.currentPitch);
     const horizDist = this.currentDistance * cosPitch;
@@ -1608,22 +1761,18 @@ export class BG3CameraController {
     const camZ = this.currentTarget.z + Math.cos(this.currentYaw) * horizDist + this._shakeOffset.z;
 
     this._lookTargetWithShake.copy(this.currentTarget).addScaledVector(this._shakeOffset, 0.55);
-    if (this._collisionResolver) {
+    if (this._cameraCollision || this._collisionResolver) {
       this._desiredCamPos.set(camX, camY, camZ);
-      this._resolvedCamPos.copy(this._desiredCamPos);
-      const resolved = this._collisionResolver(
-        this._lookTargetWithShake,
-        this._desiredCamPos,
-        this._resolvedCamPos
-      );
-      if (resolved && resolved !== this._resolvedCamPos) {
-        this._resolvedCamPos.set(resolved.x, resolved.y, resolved.z);
-      }
+      this.resolveCameraCollision(this._lookTargetWithShake, this._desiredCamPos, {
+        dt,
+        out: this._resolvedCamPos,
+      });
       this.camera.position.copy(this._resolvedCamPos);
     } else {
       this.camera.position.set(camX, camY, camZ);
     }
     this.camera.lookAt(this._lookTargetWithShake);
+    this._cameraCommitCount += 1;
   }
 
   _bindEvents() {
@@ -2069,6 +2218,24 @@ export class BG3TacticalCombatCameraDirector {
     this._scratchLookAt = new THREE.Vector3();
     this._lastSyncedCtrlTarget = this.cameraController.target.clone();
     this._lastSyncedCtrlYaw = this.cameraController.yaw;
+    this._cutawayController = opts.cutawayController || null;
+  }
+
+  setCutawayController(controller) {
+    this._cutawayController = controller || null;
+    return this._cutawayController;
+  }
+
+  getCutawayController() {
+    return this._cutawayController;
+  }
+
+  ownsCameraTransform() {
+    return Boolean(
+      this.isInCombat ||
+      this._modeTransition.active ||
+      this._actionCutIn.active
+    );
   }
 
   isActiveOrTransitioning() {
@@ -3551,7 +3718,12 @@ export class BG3TacticalCombatCameraDirector {
     return outVec;
   }
 
-  _syncToCameraAndController(overrideCamPos = null, overrideLookAt = null, overrideFov = null) {
+  _syncToCameraAndController(
+    overrideCamPos = null,
+    overrideLookAt = null,
+    overrideFov = null,
+    dt = 1 / 60
+  ) {
     const cc = this.cameraController;
     const shake = cc._shakeOffset || new THREE.Vector3();
     const fovPunch = Number.isFinite(cc._fovPunch) ? cc._fovPunch : 0;
@@ -3572,7 +3744,7 @@ export class BG3TacticalCombatCameraDirector {
     }
 
     if (overrideCamPos && overrideLookAt) {
-      this.camera.position.set(
+      this._scratchCamPos.set(
         overrideCamPos.x + shake.x,
         overrideCamPos.y + shake.y,
         overrideCamPos.z + shake.z
@@ -3582,7 +3754,6 @@ export class BG3TacticalCombatCameraDirector {
         overrideLookAt.y + shake.y * 0.5,
         overrideLookAt.z + shake.z * 0.5
       );
-      this.camera.lookAt(this._scratchLookAt);
     } else {
       this._computeSphericalCameraPos(
         this.currentTarget,
@@ -3591,20 +3762,27 @@ export class BG3TacticalCombatCameraDirector {
         this.currentDistance,
         this._scratchCamPos
       );
-      this.camera.position.set(
-        this._scratchCamPos.x + shake.x,
-        this._scratchCamPos.y + shake.y,
-        this._scratchCamPos.z + shake.z
-      );
+      this._scratchCamPos.x += shake.x;
+      this._scratchCamPos.y += shake.y;
+      this._scratchCamPos.z += shake.z;
       this._scratchLookAt.set(
         this.currentTarget.x + shake.x * 0.55,
         this.currentTarget.y + shake.y * 0.55,
         this.currentTarget.z + shake.z * 0.55
       );
-      this.camera.lookAt(this._scratchLookAt);
     }
 
+    if (cc._cameraCollision || cc._collisionResolver) {
+      cc.resolveCameraCollision(this._scratchLookAt, this._scratchCamPos, {
+        dt,
+        out: this._scratchCamPos,
+      });
+    }
+
+    this.camera.position.copy(this._scratchCamPos);
+    this.camera.lookAt(this._scratchLookAt);
     this.camera.updateMatrixWorld(true);
+    cc._cameraCommitCount = (cc._cameraCommitCount || 0) + 1;
   }
 
   /**
@@ -3671,7 +3849,7 @@ export class BG3TacticalCombatCameraDirector {
         }
       }
 
-      this._syncToCameraAndController();
+      this._syncToCameraAndController(null, null, null, clampedDt);
       if (!opts.skipOcclusion) {
         this.updateTacticalOcclusionCutaway(this.camera.position, null, { dt: clampedDt });
       }
@@ -3724,9 +3902,9 @@ export class BG3TacticalCombatCameraDirector {
 
       if (ci.elapsed >= ci.duration) {
         ci.active = false;
-        this._syncToCameraAndController();
+        this._syncToCameraAndController(null, null, null, clampedDt);
       } else {
-        this._syncToCameraAndController(blendedPos, blendedLook, blendedFov);
+        this._syncToCameraAndController(blendedPos, blendedLook, blendedFov, clampedDt);
       }
 
       if (!opts.skipOcclusion) {
@@ -3736,7 +3914,7 @@ export class BG3TacticalCombatCameraDirector {
     }
 
     if (this.isInCombat) {
-      this._syncToCameraAndController();
+      this._syncToCameraAndController(null, null, null, clampedDt);
     }
 
     if (!opts.skipOcclusion && (this.isInCombat || this._cutawayMeshRecords.size > 0)) {
@@ -5607,6 +5785,17 @@ export class SceneRenderer3D {
       this.cameraController,
       options.tacticalCamera || {}
     );
+
+    // WP-03-09 Camera Collision & Multi-Story Room Cutaway Controller hooks
+    this.cameraCollision = null;
+    this.cutawayController = null;
+    this._lastFrameCameraCommitCount = 0;
+    if (options.cameraCollision) {
+      this.setCameraCollision(options.cameraCollision);
+    }
+    if (options.cutawayController) {
+      this.setCutawayController(options.cutawayController);
+    }
 
     this._syncShaderLightingContrastParams(
       this.lightingContrastMode,
@@ -7858,8 +8047,8 @@ export class SceneRenderer3D {
     }
   }
 
-  enterDialogueCamera(speakerWorldPos, listenerWorldPos) {
-    this.cameraController.enterDialogueCamera(speakerWorldPos, listenerWorldPos);
+  enterDialogueCamera(speakerWorldPos, listenerWorldPos, options = {}) {
+    return this.cameraController.enterDialogueCamera(speakerWorldPos, listenerWorldPos, options);
   }
 
   exitDialogueCamera() {
@@ -7893,6 +8082,59 @@ export class SceneRenderer3D {
 
   setCameraCollisionResolver(resolverFn) {
     this.cameraController.setCameraCollisionResolver(resolverFn);
+  }
+
+  // WP-03-09 Spring Arm Sphere Sweep CameraCollision & Visual-Only CutawayController hooks
+  setCameraCollision(cameraCollision) {
+    this.cameraCollision = cameraCollision || null;
+    this.cameraController.setCameraCollision(this.cameraCollision);
+    return this.cameraCollision;
+  }
+
+  getCameraCollision() {
+    return this.cameraCollision;
+  }
+
+  resolveCameraCollision(targetPos, desiredCamPos, options = {}) {
+    return this.cameraController.resolveCameraCollision(targetPos, desiredCamPos, options);
+  }
+
+  setCutawayController(controller) {
+    this.cutawayController = controller || null;
+    this.tacticalCombatCamera?.setCutawayController?.(this.cutawayController);
+    return this.cutawayController;
+  }
+
+  getCutawayController() {
+    return this.cutawayController;
+  }
+
+  updateCutawayForFocus(focusPos = null, options = {}) {
+    const resolvedFocus = focusPos || this.cameraController?.currentTarget || null;
+    const camPos = options.cameraPos || this.camera?.position || null;
+    if (this.cutawayController && typeof this.cutawayController.update === 'function') {
+      return this.cutawayController.update(resolvedFocus, camPos, options);
+    }
+    if (this.tacticalCombatCamera) {
+      return this.tacticalCombatCamera.updateTacticalOcclusionCutaway(camPos, resolvedFocus, {
+        forceDetect: true,
+        ...options,
+      });
+    }
+    return {
+      insideRoom: false,
+      activeBuildingId: null,
+      activeRoomId: null,
+      activeFloorId: null,
+      cutawayIds: [],
+      activeCutawayCount: 0,
+      restoredCount: 0,
+      colliderMutationCount: 0,
+    };
+  }
+
+  getLastFrameCameraCommitCount() {
+    return this._lastFrameCameraCommitCount;
   }
 
   enterTacticalCombatCamera(combatCenterOrOptions = {}) {
@@ -8086,11 +8328,16 @@ export class SceneRenderer3D {
   update(dt) {
     const rawClampedDt = Math.min(0.1, Math.max(0.0001, dt ?? 1 / 60));
 
-    // Camera always updates at full frame rate so trauma vibration feels crisp during Hit-Stop
-    this.cameraController.update(rawClampedDt);
+    // Camera always updates at full frame rate so trauma vibration feels crisp during Hit-Stop.
+    // Single final camera position commit per frame (eliminates duplicate tactical overwrites).
+    const commitsBefore = this.cameraController.getCameraCommitCount();
+    const tacticalOwnsCamera = Boolean(this.tacticalCombatCamera?.ownsCameraTransform?.());
+    this.cameraController.update(rawClampedDt, { deferCameraCommit: tacticalOwnsCamera });
     if (this.tacticalCombatCamera?.isActiveOrTransitioning()) {
       this.tacticalCombatCamera.update(rawClampedDt);
     }
+    this._lastFrameCameraCommitCount =
+      this.cameraController.getCameraCommitCount() - commitsBefore;
 
     let worldDt = rawClampedDt;
     if (this._hitStopRemaining > 0) {
@@ -8613,6 +8860,9 @@ export class SceneRenderer3D {
     this._pmremGenerator?.dispose?.();
     this._pmremGenerator = null;
     this._hasProceduralEnvironmentProbe = false;
+    this.cutawayController?.restoreAll?.(true);
+    this.cutawayController = null;
+    this.cameraCollision = null;
     this.tacticalCombatCamera?.dispose?.();
     this.cameraController.dispose();
     this.vfx.dispose();
