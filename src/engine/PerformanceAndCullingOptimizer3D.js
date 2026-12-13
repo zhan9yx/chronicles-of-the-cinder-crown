@@ -686,6 +686,16 @@ export class DistanceTieredEntityScheduler3D {
       st.visibleSetPieces = 0;
       st.culledSetPieces = 0;
       st.setPieceShadowCasters = 0;
+      st.aiTicksExecutedThisFrame = 0;
+      st.aiTicksSkippedThisFrame = 0;
+      st.particleEmittersActiveThisFrame = 0;
+      st.particleEmittersThrottledThisFrame = 0;
+      st.clustersTotal = 0;
+      st.clustersActiveDomainTested = 0;
+      st.clustersDormantDomainSkipped = 0;
+      st.clustersVisible = 0;
+      st.clustersCulled = 0;
+      st.entitiesClusterSkipped = 0;
       st.lastBroadphaseCpuMs = 0;
       st.lastScheduleCpuMs = nowPerfMs() - t0;
       return st;
@@ -1166,6 +1176,46 @@ export class DistanceTieredEntityScheduler3D {
     st.lastScheduleCpuMs = nowPerfMs() - t0;
     return st;
   }
+
+  resetStats() {
+    const st = this.stats;
+    st.frameIndex = 0;
+    st.totalEntities = 0;
+    st.tier0Count = 0;
+    st.tier1Count = 0;
+    st.tier2Count = 0;
+    st.tier3Count = 0;
+    st.animatedThisFrame = 0;
+    st.lowFreqSyncedThisFrame = 0;
+    st.visibleEntities = 0;
+    st.culledEntities = 0;
+    st.shadowCastersActive = 0;
+    st.totalSetPieces = 0;
+    st.visibleSetPieces = 0;
+    st.culledSetPieces = 0;
+    st.setPieceShadowCasters = 0;
+    st.aiTicksExecutedThisFrame = 0;
+    st.aiTicksSkippedThisFrame = 0;
+    st.particleEmittersActiveThisFrame = 0;
+    st.particleEmittersThrottledThisFrame = 0;
+    st.clustersTotal = 0;
+    st.clustersActiveDomainTested = 0;
+    st.clustersDormantDomainSkipped = 0;
+    st.clustersVisible = 0;
+    st.clustersCulled = 0;
+    st.entitiesClusterSkipped = 0;
+    st.lastBroadphaseCpuMs = 0;
+    st.lastScheduleCpuMs = 0;
+  }
+
+  dispose() {
+    this.animateFn = null;
+    this._culledClusterIds.clear();
+    this._entityMeta = new WeakMap();
+    this._setPieceMeta = new WeakMap();
+    this._frameCounter = 0;
+    this.resetStats();
+  }
 }
 
 /**
@@ -1196,13 +1246,32 @@ export class AdaptiveQualityGovernor3D {
     this.pixelRatioStep = options.pixelRatioStep ?? 0.25;
     this.currentPixelRatio = this.nativePixelRatio;
 
+    this._customNow = typeof options.now === 'function';
+    this._now = this._customNow ? options.now : nowPerfMs;
+    this.longFrameThresholdMs =
+      typeof options.longFrameThresholdMs === 'number' &&
+      Number.isFinite(options.longFrameThresholdMs) &&
+      options.longFrameThresholdMs > 0
+        ? options.longFrameThresholdMs
+        : 50.0;
+
     this._ringMs = new Float32Array(32);
-    this._ringMs.fill(16.67);
     this._ringCursor = 0;
-    this._ringSumMs = 16.67 * 32;
-    this.frameTimeEmaMs = 16.67;
-    this.slidingWindowAvgMs = 16.67;
-    this.currentFps = 60.0;
+    this._ringSumMs = 0;
+    this._sampleCount = 0;
+    this._totalSamples = 0;
+    this._lastWallNowMs = null;
+
+    this.lastRawFrameMs = null;
+    this.lastSimDtSec = 0;
+    this.lastSimStepMs = 0;
+    this.dtWasClamped = false;
+    this.frameTimeEmaMs = null;
+    this.slidingWindowAvgMs = null;
+    this.currentFps = null;
+    this.emaFps = null;
+    this.maxRawFrameMs = 0;
+    this.longFrameCount = 0;
 
     this._lowDurationSec = 0;
     this._highDurationSec = 0;
@@ -1392,60 +1461,161 @@ export class AdaptiveQualityGovernor3D {
     }
   }
 
-  update(dtSec, camera = null) {
-    const validSec = typeof dtSec === 'number' && dtSec > 0 ? dtSec : 1 / 60;
-    const clampedSec = validSec > 0.25 ? 1 / 60 : Math.max(0.001, validSec);
-    const frameMs = clampedSec * 1000;
+  get sampleCount() {
+    return this._totalSamples;
+  }
 
-    const oldSample = this._ringMs[this._ringCursor];
-    this._ringMs[this._ringCursor] = frameMs;
-    this._ringCursor = (this._ringCursor + 1) & 31;
-    this._ringSumMs += frameMs - oldSample;
-    this.slidingWindowAvgMs = this._ringSumMs / 32;
+  resetWallClock() {
+    this._lastWallNowMs = null;
+    return this;
+  }
 
-    this.frameTimeEmaMs = this.frameTimeEmaMs * 0.88 + frameMs * 0.12;
-    this.currentFps = 1000 / Math.max(1.0, this.frameTimeEmaMs);
+  reset() {
+    this._ringMs.fill(0);
+    this._ringCursor = 0;
+    this._ringSumMs = 0;
+    this._sampleCount = 0;
+    this._totalSamples = 0;
+    this._lastWallNowMs = null;
+    this.lastRawFrameMs = null;
+    this.lastSimDtSec = 0;
+    this.lastSimStepMs = 0;
+    this.dtWasClamped = false;
+    this.frameTimeEmaMs = null;
+    this.slidingWindowAvgMs = null;
+    this.currentFps = null;
+    this.emaFps = null;
+    this.maxRawFrameMs = 0;
+    this.longFrameCount = 0;
+    this._lowDurationSec = 0;
+    this._highDurationSec = 0;
+    this._cooldownSec = 0;
+    return this;
+  }
 
-    if (this._cooldownSec > 0) {
-      this._cooldownSec = Math.max(0, this._cooldownSec - clampedSec);
+  update(dtSec, camera = null, timingOptions = null) {
+    const opts = timingOptions && typeof timingOptions === 'object' ? timingOptions : null;
+    const rawSimDt = opts?.simDtSec !== undefined ? opts.simDtSec : dtSec;
+    const simDtSec =
+      typeof rawSimDt === 'number' && Number.isFinite(rawSimDt) && rawSimDt > 0
+        ? rawSimDt
+        : 1 / 60;
+    this.lastSimDtSec = simDtSec;
+    this.lastSimStepMs = simDtSec * 1000;
+
+    if (opts?.resetWallClock === true) {
+      this._lastWallNowMs = null;
     }
 
-    if (this.frameTimeEmaMs > this.lowFpsFrameMs) {
-      this._lowDurationSec += clampedSec;
-      this._highDurationSec = 0;
-
-      if (this._lowDurationSec >= this.stepDownHoldSec && this._cooldownSec <= 0) {
-        this._lowDurationSec = 0;
-        this._cooldownSec = this.stepCooldownSec;
-
-        if (this.currentPixelRatio > this.minPixelRatio || this.qualityTier < 2) {
-          this.qualityTier = Math.min(2, this.qualityTier + 1);
-          this._syncBudgetForTier();
-          const nextDpr = Math.max(this.minPixelRatio, this.currentPixelRatio - this.pixelRatioStep);
-          this._applyPixelRatio(nextDpr);
+    // Separate real unclamped wall-clock frame duration from clamped physics/sim dt.
+    // Never silently rewrite >250ms hitches to 16.67ms and never clamp 100ms frames to 50ms.
+    let rawFrameMs = null;
+    const explicitRawMs = opts?.rawFrameMs ?? opts?.realFrameMs ?? opts?.wallFrameMs;
+    if (typeof explicitRawMs === 'number' && Number.isFinite(explicitRawMs) && explicitRawMs > 0) {
+      rawFrameMs = explicitRawMs;
+      if (typeof opts?.nowMs === 'number' && Number.isFinite(opts.nowMs)) {
+        this._lastWallNowMs = opts.nowMs;
+      }
+    } else if (typeof opts?.nowMs === 'number' && Number.isFinite(opts.nowMs)) {
+      if (this._lastWallNowMs !== null) {
+        const deltaMs = opts.nowMs - this._lastWallNowMs;
+        if (deltaMs > 0) {
+          rawFrameMs = deltaMs;
         }
       }
-    } else if (this.frameTimeEmaMs <= this.highFpsFrameMs) {
-      this._highDurationSec += clampedSec;
-      this._lowDurationSec = Math.max(0, this._lowDurationSec - clampedSec * 2.0);
-
-      if (this._highDurationSec >= this.stepUpHoldSec && this._cooldownSec <= 0) {
-        this._highDurationSec = 0;
-        this._cooldownSec = this.stepCooldownSec;
-
-        if (this.currentPixelRatio < this.nativePixelRatio || this.qualityTier > 0) {
-          this.qualityTier = Math.max(0, this.qualityTier - 1);
-          this._syncBudgetForTier();
-          const nextDpr =
-            this.qualityTier === 0
-              ? this.nativePixelRatio
-              : Math.min(this.nativePixelRatio, this.currentPixelRatio + this.pixelRatioStep);
-          this._applyPixelRatio(nextDpr);
-        }
+      this._lastWallNowMs = opts.nowMs;
+    } else if (this._customNow) {
+      const now = this._now();
+      if (this._lastWallNowMs !== null) {
+        const deltaMs = now - this._lastWallNowMs;
+        rawFrameMs = deltaMs > 0 ? deltaMs : simDtSec * 1000;
       }
+      this._lastWallNowMs = now;
     } else {
-      this._lowDurationSec = Math.max(0, this._lowDurationSec - clampedSec * 0.5);
-      this._highDurationSec = Math.max(0, this._highDurationSec - clampedSec * 0.5);
+      const now = this._now();
+      if (this._lastWallNowMs !== null) {
+        const wallDeltaMs = now - this._lastWallNowMs;
+        // Real browser/async frames are >= 0.5ms apart; tight synchronous loops fall back to unclamped dtSec*1000.
+        rawFrameMs = wallDeltaMs >= 0.5 ? wallDeltaMs : simDtSec * 1000;
+      }
+      this._lastWallNowMs = now;
+    }
+
+    if (rawFrameMs !== null && Number.isFinite(rawFrameMs) && rawFrameMs > 0) {
+      this.lastRawFrameMs = rawFrameMs;
+      this.dtWasClamped = rawFrameMs > this.lastSimStepMs + 1.0;
+      if (rawFrameMs > this.maxRawFrameMs) {
+        this.maxRawFrameMs = rawFrameMs;
+      }
+      if (rawFrameMs > this.longFrameThresholdMs) {
+        this.longFrameCount += 1;
+      }
+
+      if (this._sampleCount < 32) {
+        this._ringMs[this._ringCursor] = rawFrameMs;
+        this._ringCursor = (this._ringCursor + 1) & 31;
+        this._ringSumMs += rawFrameMs;
+        this._sampleCount += 1;
+      } else {
+        const oldSample = this._ringMs[this._ringCursor];
+        this._ringMs[this._ringCursor] = rawFrameMs;
+        this._ringCursor = (this._ringCursor + 1) & 31;
+        this._ringSumMs += rawFrameMs - oldSample;
+      }
+      this._totalSamples += 1;
+      this.slidingWindowAvgMs = this._ringSumMs / this._sampleCount;
+
+      if (this.frameTimeEmaMs === null) {
+        this.frameTimeEmaMs = rawFrameMs;
+      } else {
+        this.frameTimeEmaMs = this.frameTimeEmaMs * 0.88 + rawFrameMs * 0.12;
+      }
+
+      this.currentFps = 1000 / Math.max(0.001, this.slidingWindowAvgMs);
+      this.emaFps = 1000 / Math.max(0.001, this.frameTimeEmaMs);
+
+      const hysteresisSec = Math.min(rawFrameMs / 1000, 0.5);
+      if (this._cooldownSec > 0) {
+        this._cooldownSec = Math.max(0, this._cooldownSec - hysteresisSec);
+      }
+
+      if (this.frameTimeEmaMs > this.lowFpsFrameMs) {
+        this._lowDurationSec += hysteresisSec;
+        this._highDurationSec = 0;
+
+        if (this._lowDurationSec >= this.stepDownHoldSec && this._cooldownSec <= 0) {
+          this._lowDurationSec = 0;
+          this._cooldownSec = this.stepCooldownSec;
+
+          if (this.currentPixelRatio > this.minPixelRatio || this.qualityTier < 2) {
+            this.qualityTier = Math.min(2, this.qualityTier + 1);
+            this._syncBudgetForTier();
+            const nextDpr = Math.max(this.minPixelRatio, this.currentPixelRatio - this.pixelRatioStep);
+            this._applyPixelRatio(nextDpr);
+          }
+        }
+      } else if (this.frameTimeEmaMs <= this.highFpsFrameMs) {
+        this._highDurationSec += hysteresisSec;
+        this._lowDurationSec = Math.max(0, this._lowDurationSec - hysteresisSec * 2.0);
+
+        if (this._highDurationSec >= this.stepUpHoldSec && this._cooldownSec <= 0) {
+          this._highDurationSec = 0;
+          this._cooldownSec = this.stepCooldownSec;
+
+          if (this.currentPixelRatio < this.nativePixelRatio || this.qualityTier > 0) {
+            this.qualityTier = Math.max(0, this.qualityTier - 1);
+            this._syncBudgetForTier();
+            const nextDpr =
+              this.qualityTier === 0
+                ? this.nativePixelRatio
+                : Math.min(this.nativePixelRatio, this.currentPixelRatio + this.pixelRatioStep);
+            this._applyPixelRatio(nextDpr);
+          }
+        }
+      } else {
+        this._lowDurationSec = Math.max(0, this._lowDurationSec - hysteresisSec * 0.5);
+        this._highDurationSec = Math.max(0, this._highDurationSec - hysteresisSec * 0.5);
+      }
     }
 
     if (camera) {
@@ -1453,6 +1623,15 @@ export class AdaptiveQualityGovernor3D {
     }
 
     return this;
+  }
+
+  dispose() {
+    this._managedLights.length = 0;
+    this.renderer = null;
+    this.composer = null;
+    this.scene = null;
+    this.onResize = null;
+    this.reset();
   }
 }
 
@@ -1802,6 +1981,22 @@ export class ThrottledRaycastHelper3D {
     this._boundDom = null;
     this._onBoundPointerMove = null;
   }
+
+  dispose() {
+    this.detachPointerMove();
+    this._filteredInteractables.length = 0;
+    this._filteredTerrain.length = 0;
+    this._interactHits.length = 0;
+    this._terrainHits.length = 0;
+    this._lastHoverResult = null;
+    this._boundsCache = new WeakMap();
+    this.stats.totalHoverCalls = 0;
+    this.stats.throttledSkips = 0;
+    this.stats.executedRaycasts = 0;
+    this.stats.broadphaseCandidatesTested = 0;
+    this.stats.triangleMeshesTested = 0;
+    this.stats.lastRaycastCpuMs = 0;
+  }
 }
 
 /**
@@ -1834,11 +2029,13 @@ export class PerformanceTelemetryBadge {
     this._textSpan = null;
     this._settingsButtonEl = null;
     this._lastDomRefreshMs = -1e9;
-    this._lastFormattedText = '60 FPS | 16.7 ms | 0 DrawCalls | 0 三角面 | 0 区块';
+    this._lastFormattedText = '-- FPS | -- ms | 0 DrawCalls | 0 三角面 | 0 区块';
 
     this.snapshot = {
-      fps: 60,
-      frameTimeMs: 16.67,
+      fps: null,
+      frameTimeMs: null,
+      rawFrameMs: null,
+      simStepMs: null,
       drawCalls: 0,
       triangles: 0,
       loadedChunks: 0,
@@ -2036,26 +2233,41 @@ export class PerformanceTelemetryBadge {
 
   update(metrics = {}) {
     const nowMs = nowPerfMs();
-    if (nowMs - this._lastDomRefreshMs < this.refreshIntervalMs) {
+    if (metrics.forceRefresh !== true && nowMs - this._lastDomRefreshMs < this.refreshIntervalMs) {
       return this._lastFormattedText;
     }
     this._lastDomRefreshMs = nowMs;
 
     const renderInfo = metrics.renderer?.info?.render;
-    const fps = Math.max(0, Math.round(metrics.fps ?? 60));
-    const frameTimeMs = Math.max(0, Number(metrics.frameTimeMs ?? 16.67));
+    const hasFps = typeof metrics.fps === 'number' && Number.isFinite(metrics.fps) && metrics.fps >= 0;
+    const hasFrameTime =
+      typeof metrics.frameTimeMs === 'number' && Number.isFinite(metrics.frameTimeMs) && metrics.frameTimeMs >= 0;
+    const fps = hasFps ? Math.max(0, Math.round(metrics.fps)) : null;
+    const frameTimeMs = hasFrameTime ? Math.max(0, Number(metrics.frameTimeMs)) : null;
+    const rawFrameMs =
+      typeof metrics.rawFrameMs === 'number' && Number.isFinite(metrics.rawFrameMs) && metrics.rawFrameMs >= 0
+        ? Number(metrics.rawFrameMs)
+        : frameTimeMs;
+    const simStepMs =
+      typeof metrics.simStepMs === 'number' && Number.isFinite(metrics.simStepMs) && metrics.simStepMs >= 0
+        ? Number(metrics.simStepMs)
+        : null;
     const drawCalls = Math.max(0, (metrics.drawCalls ?? renderInfo?.calls ?? 0) | 0);
     const triangles = Math.max(0, (metrics.triangles ?? renderInfo?.triangles ?? 0) | 0);
     const loadedChunks = Math.max(0, (metrics.loadedChunks ?? 0) | 0);
 
     this.snapshot.fps = fps;
     this.snapshot.frameTimeMs = frameTimeMs;
+    this.snapshot.rawFrameMs = rawFrameMs;
+    this.snapshot.simStepMs = simStepMs;
     this.snapshot.drawCalls = drawCalls;
     this.snapshot.triangles = triangles;
     this.snapshot.loadedChunks = loadedChunks;
 
     const triStr = this._formatTriangleCount(triangles);
-    const text = `${fps} FPS | ${frameTimeMs.toFixed(1)} ms | ${drawCalls} DrawCalls | ${triStr} 三角面 | ${loadedChunks} 区块`;
+    const fpsLabel = fps !== null ? `${fps} FPS` : '-- FPS';
+    const msLabel = frameTimeMs !== null ? `${frameTimeMs.toFixed(1)} ms` : '-- ms';
+    const text = `${fpsLabel} | ${msLabel} | ${drawCalls} DrawCalls | ${triStr} 三角面 | ${loadedChunks} 区块`;
     this._lastFormattedText = text;
 
     if (this.visible && this._textSpan) {
@@ -2643,6 +2855,20 @@ export class VelocityPredictiveChunkStreamScheduler3D {
     const cz = this.worldToChunkIndex(worldZ);
     return this._getLoadedMap().has(VelocityPredictiveChunkStreamScheduler3D.chunkKey(cx, cz));
   }
+
+  dispose() {
+    this.standaloneLoadedChunks.clear();
+    this.standalonePendingQueue.length = 0;
+    this.standalonePendingSet.clear();
+    this.uploadStagingQueue.length = 0;
+    this.chunkStreamer = null;
+    this.buildChunkFn = null;
+    this.unloadChunkFn = null;
+    this.stats.pendingBuildCount = 0;
+    this.stats.stagedUploadCount = 0;
+    this.stats.builtLastFrame = 0;
+    this.stats.uploadedLastFrame = 0;
+  }
 }
 
 export const PredictiveChunkStreamer3D = VelocityPredictiveChunkStreamScheduler3D;
@@ -3208,6 +3434,16 @@ export class WorldClusterBroadphaseCuller3D {
     this._subterraneanClusters.length = 0;
     this._partitionsDirty = false;
     this.clusterById.clear();
+  }
+
+  dispose() {
+    this.clear();
+    this.lastCullStats.totalRegistered = 0;
+    this.lastCullStats.activeDomainTested = 0;
+    this.lastCullStats.dormantDomainSkipped = 0;
+    this.lastCullStats.visibleCount = 0;
+    this.lastCullStats.culledCount = 0;
+    this.lastCullStats.cpuTimeMs = 0;
   }
 }
 
@@ -4282,6 +4518,25 @@ export class DomainIsolationAndStratumMemoryGuard {
     if (rendererOverride) this.renderer = rendererOverride;
     return this._refreshMemoryCounters(false);
   }
+
+  dispose() {
+    this._surfaceRoots.clear();
+    this._mountedStratumRoots.clear();
+    this._liveOrphanGeometryUuids.clear();
+    this._liveOrphanMaterialUuids.clear();
+    this._liveOrphanTextureUuids.clear();
+    this.geometriesInMemoryHistory.length = 0;
+    this.renderer = null;
+    this.scheduler = null;
+    this.clusterCuller = null;
+    this.chunkStreamScheduler = null;
+    this.weatherBudgeter = null;
+    this.stats.registeredSurfaceRootsCount = 0;
+    this.stats.hibernatedSurfaceRootsCount = 0;
+    this.stats.activeOrphanGeometries = 0;
+    this.stats.activeOrphanMaterials = 0;
+    this.stats.activeOrphanTextures = 0;
+  }
 }
 
 /* ============================================================================
@@ -4750,6 +5005,16 @@ export class AdaptiveWeatherCurtainBudgeter {
     }
 
     return snap;
+  }
+
+  dispose() {
+    this.weatherCurtain = null;
+    this.budgetSnapshot.activeInstanceCount = 0;
+    this.budgetSnapshot.activeSplashCount = 0;
+    this.budgetSnapshot.activeGodRayCount = 0;
+    this.budgetSnapshot.activeRainbowCount = 0;
+    this.budgetSnapshot.activeLightningSegmentCount = 0;
+    this.budgetSnapshot.totalActiveInstances = 0;
   }
 }
 
@@ -5287,6 +5552,11 @@ export class FiveDomainSpatialIsolationController3D {
     this.lastMaskReport = report;
     return report;
   }
+
+  dispose() {
+    this.sceneBundle = {};
+    this.lastMaskReport = null;
+  }
 }
 
 /**
@@ -5595,6 +5865,21 @@ export class V19MicroEntityAndAvatarTickScheduler {
           if (cloth.skirtPivot) cloth.skirtPivot.rotation.z = 0;
         }
       }
+    }
+  }
+
+  dispose() {
+    this._entityMeta = new WeakMap();
+    this._frame = 0;
+    if (this.stats) {
+      this.stats.totalEntities = 0;
+      this.stats.nearRingCount = 0;
+      this.stats.midRingCount = 0;
+      this.stats.farRingCount = 0;
+      this.stats.dormantCount = 0;
+      this.stats.updatedThisFrame = 0;
+      this.stats.clothSimulatedThisFrame = 0;
+      this.stats.lastCpuMs = 0;
     }
   }
 }
@@ -5922,6 +6207,15 @@ export class V19ZeroGpuAndLightLeakAuditor3D {
 
     return report;
   }
+
+  dispose() {
+    this.spellLightRigs.clear();
+    this._activeFashionRecords.clear();
+    this._activeDiningRecords.clear();
+    this.renderer = null;
+    this.domainGuard = null;
+    this.vramPool = null;
+  }
 }
 
 export function auditV19ZeroGpuAndLightLeak(auditorOrOptimizerOrOptions = {}, options = {}) {
@@ -6008,6 +6302,12 @@ export class PerformanceAndCullingOptimizer3D {
     if (options.surfaceRoots || options.worldDirector) {
       this.domainGuard.registerSurfaceDomainRoots(options.surfaceRoots || options.worldDirector);
     }
+    this.disposed = false;
+  }
+
+  resetWallClock() {
+    this.governor.resetWallClock();
+    return this;
   }
 
   registerFiveDomainSceneBundle(bundle) {
@@ -6184,6 +6484,9 @@ export class PerformanceAndCullingOptimizer3D {
    * 4) Refreshes the 500ms zero-reflow forged-bronze live telemetry badge
    */
   update(params = {}) {
+    if (this.disposed) {
+      return this.scheduler.stats;
+    }
     const dt = params.dt ?? 1 / 60;
     const elapsed = params.elapsed ?? 0;
     const camera = params.camera || this.camera;
@@ -6236,10 +6539,18 @@ export class PerformanceAndCullingOptimizer3D {
       animateFn: params.animateFn,
     });
 
-    this.governor.update(dt, camera);
+    this.governor.update(dt, camera, {
+      rawFrameMs: params.rawFrameMs ?? params.realFrameMs ?? params.wallFrameMs,
+      nowMs: params.nowMs ?? params.timestampMs,
+      simDtSec: params.simDtSec ?? dt,
+      resetWallClock: params.resetWallClock,
+    });
+
+    const honestFrameMs =
+      this.governor.frameTimeEmaMs ?? this.governor.lastRawFrameMs ?? dt * 1000;
 
     this.weatherBudgeter.update({
-      frameTimeMs: this.governor.frameTimeEmaMs,
+      frameTimeMs: honestFrameMs,
       weatherState: params.weatherState,
       weatherIntensity: params.weatherIntensity,
       weatherCurtain: params.weatherCurtain || params.weatherSystem,
@@ -6260,7 +6571,7 @@ export class PerformanceAndCullingOptimizer3D {
           camera,
           velocity: params.velocity || null,
           chunkStreamer: params.chunkStreamer || undefined,
-          frameTimeEmaMs: this.governor.frameTimeEmaMs,
+          frameTimeEmaMs: honestFrameMs,
         });
       }
     }
@@ -6271,7 +6582,9 @@ export class PerformanceAndCullingOptimizer3D {
 
     this.telemetryBadge.update({
       fps: this.governor.currentFps,
-      frameTimeMs: this.governor.frameTimeEmaMs,
+      frameTimeMs: this.governor.slidingWindowAvgMs ?? this.governor.frameTimeEmaMs,
+      rawFrameMs: this.governor.lastRawFrameMs,
+      simStepMs: this.governor.lastSimStepMs,
       drawCalls: params.drawCalls,
       triangles: params.triangles,
       loadedChunks,
@@ -6307,11 +6620,19 @@ export class PerformanceAndCullingOptimizer3D {
 
   getStats() {
     return {
+      disposed: this.disposed,
       scheduler: this.scheduler.stats,
       governor: {
         fps: this.governor.currentFps,
+        emaFps: this.governor.emaFps,
+        rawFrameMs: this.governor.lastRawFrameMs,
+        simStepMs: this.governor.lastSimStepMs,
+        dtWasClamped: this.governor.dtWasClamped,
         frameTimeEmaMs: this.governor.frameTimeEmaMs,
         slidingWindowAvgMs: this.governor.slidingWindowAvgMs,
+        maxRawFrameMs: this.governor.maxRawFrameMs,
+        longFrameCount: this.governor.longFrameCount,
+        sampleCount: this.governor.sampleCount,
         currentPixelRatio: this.governor.currentPixelRatio,
         nativePixelRatio: this.governor.nativePixelRatio,
         qualityTier: this.governor.qualityTier,
@@ -6335,9 +6656,29 @@ export class PerformanceAndCullingOptimizer3D {
     };
   }
 
-  dispose() {
-    this.raycastHelper.detachPointerMove();
+  dispose(options = {}) {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.raycastHelper.dispose();
     this.telemetryBadge.dispose();
+    this.governor.dispose();
+    this.scheduler.dispose();
+    this.chunkStreamScheduler.dispose();
+    this.clusterCuller.dispose();
+    this.domainGuard.dispose();
+    this.weatherBudgeter.dispose();
+    this.fiveDomainMask.dispose();
+    this.microEntityScheduler.dispose();
+    this.leakAuditor.dispose();
+    if (options.disposeSharedPool === true) {
+      this.vramPool.evictUnused();
+    }
+    this.renderer = null;
+    this.composer = null;
+    this.scene = null;
+    this.camera = null;
+    this.domElement = null;
+    this.getLoadedChunkCount = null;
   }
 }
 

@@ -21,11 +21,17 @@
         "minHeight": 640,
         "resizable": true,
         "fullscreen": false,
-        "center": true
+        "center": true,
+        "backgroundColor": "#0d0b09",
+        "zoomHotkeysEnabled": false,
+        "allowLinkPreview": false,
+        "dragDropEnabled": false,
+        "backgroundThrottling": "throttle"
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+      "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost blob: data:",
+      "devCsp": "default-src 'self' http://localhost:1420; img-src 'self' data: blob: http://localhost:1420; style-src 'self' 'unsafe-inline' http://localhost:1420; script-src 'self' 'unsafe-inline' http://localhost:1420; worker-src 'self' blob: http://localhost:1420; child-src 'self' blob: http://localhost:1420; font-src 'self' data: http://localhost:1420; media-src 'self' blob: data: http://localhost:1420; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost http://localhost:1420 ws://localhost:1420 ws://localhost:1421 blob: data:"
     }
   },
   "bundle": {
@@ -40,6 +46,9 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "macOS": {
+      "minimumSystemVersion": "13.0"
+    }
   }
 }

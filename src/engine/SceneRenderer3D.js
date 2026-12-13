@@ -16,6 +16,20 @@ import {
   SPELL_LIGHT_ENCLOSURE_PROFILES_V19,
   sanitizeSpellLightChromaColor,
 } from './KinematicCombatAndSpellVfx3D.js';
+import {
+  RenderBudget,
+  DirtyShadowTracker,
+  RENDER_QUALITY_TIER,
+  RENDER_QUALITY_TIERS,
+  BUDGET_PROFILES,
+  DEFAULT_RENDER_QUALITY_TIER,
+  normalizeRenderQualityTier,
+  resolveInitialQualityTier,
+  getRenderQualityPreset,
+  getBudgetProfile,
+  resolveEffectiveDpr,
+  computeViewportBudget,
+} from './RenderBudget.js';
 
 const {
   updateShaderUniforms,
@@ -36,6 +50,18 @@ export {
   sanitizeSpellLightChromaColor,
   updateVoxelWeatherShaderUniforms,
   getVoxelWeatherShaderUniforms,
+  RenderBudget,
+  DirtyShadowTracker,
+  RENDER_QUALITY_TIER,
+  RENDER_QUALITY_TIERS,
+  BUDGET_PROFILES,
+  DEFAULT_RENDER_QUALITY_TIER,
+  normalizeRenderQualityTier,
+  resolveInitialQualityTier,
+  getRenderQualityPreset,
+  getBudgetProfile,
+  resolveEffectiveDpr,
+  computeViewportBudget,
 };
 
 /**
@@ -4952,19 +4978,68 @@ export class SceneRenderer3D {
     this.renderDistanceChunks = Math.max(12, Math.round(this.renderDistanceViewMeters / 16));
 
     const initWidth =
+      options.cssWidth ||
+      options.width ||
       container?.clientWidth ||
       canvas?.clientWidth ||
+      options.renderer?.domElement?.clientWidth ||
       (typeof window !== 'undefined' ? window.innerWidth : 1280) ||
       1280;
     const initHeight =
+      options.cssHeight ||
+      options.height ||
       container?.clientHeight ||
       canvas?.clientHeight ||
+      options.renderer?.domElement?.clientHeight ||
       (typeof window !== 'undefined' ? window.innerHeight : 720) ||
       720;
 
+    // 0. Deterministic GPU RenderBudget (defaults to STANDARD on macOS Retina & standard startup)
+    const initialTier = resolveInitialQualityTier(options);
+    const initialPreset = getRenderQualityPreset(initialTier);
+    this._pixelBudgetOverride =
+      typeof options.pixelBudget === 'number' &&
+      Number.isFinite(options.pixelBudget) &&
+      options.pixelBudget > 0
+        ? options.pixelBudget
+        : null;
+    this.renderBudget = new RenderBudget({
+      tier: initialTier,
+      pixelBudget: this._pixelBudgetOverride,
+      shadowThresholds: options.shadowThresholds,
+    });
+    this.renderQualityTier = initialTier;
+    this.highQuality = Boolean(initialPreset.bloomEnabled);
+    this.maxDrawCalls = initialPreset.maxDrawCalls;
+    this.maxShadowCalls = initialPreset.maxShadowCalls;
+    this.maxTransparentPasses = initialPreset.maxTransparentPasses;
+    this._viewportCssWidth = Math.max(1, Math.floor(initWidth));
+    this._viewportCssHeight = Math.max(1, Math.floor(initHeight));
+    this._lastDevicePixelRatio =
+      typeof options.devicePixelRatio === 'number' &&
+      Number.isFinite(options.devicePixelRatio) &&
+      options.devicePixelRatio > 0
+        ? options.devicePixelRatio
+        : (typeof window !== 'undefined' && window.devicePixelRatio
+            ? window.devicePixelRatio
+            : 1);
+    this._lastViewportMetrics = null;
+    this._createComposerFn =
+      typeof options.createComposer === 'function' ? options.createComposer : null;
+    this._injectedComposerBundle = null;
+    this._shadowSubjectAnchor = new THREE.Vector3();
+    this._hasShadowSubjectAnchor = false;
+    this._gpuDisposalCounters = {
+      shadowMapsDisposed: 0,
+      renderTargetsDisposed: 0,
+      composersDisposed: 0,
+      passesDisposed: 0,
+    };
+
     // 1. WebGLRenderer setup + Software-WebGL (SwiftShader / llvmpipe / Mesa) detection
     const rendererParams = {
-      antialias: true,
+      antialias:
+        typeof options.antialias === 'boolean' ? options.antialias : initialPreset.antialias,
       powerPreference: 'high-performance',
       stencil: false,
     };
@@ -4989,13 +5064,11 @@ export class SceneRenderer3D {
     this.webglRendererString = glRendererStr;
     this.isSoftwareRenderer = /swiftshader|llvmpipe|software|mesa/i.test(glRendererStr);
 
-    // Hardware Rolling-FPS Watchdog state (< 29 FPS / > 34ms for 45 consecutive frames -> 1.25 DPR)
+    // Rolling frame duration EMA (adaptive DPR scaling is owned by PerformanceAndCullingOptimizer3D)
     this._frameDtAvg = 1 / 60;
     this._slowFrameStreak = 0;
     this._fpsWatchdogSteppedDown = false;
     this._lastRenderWallMs = 0;
-
-    this.highQuality = options.highQuality ?? true;
 
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -5005,15 +5078,29 @@ export class SceneRenderer3D {
         ? options.baseToneMappingExposure
         : 1.06;
     this.renderer.toneMappingExposure = this._baseToneMappingExposure;
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-    const initPixelRatio = this.isSoftwareRenderer
-      ? 1.0
-      : Math.min(dpr, this.highQuality ? 2.0 : 1.25);
-    this.renderer.setPixelRatio(initPixelRatio);
-    this.renderer.setSize(initWidth, initHeight, false);
+    if (this.renderer.info) {
+      this.renderer.info.autoReset = false;
+    }
+
+    const maxTexSizeInit = this.renderer.capabilities?.maxTextureSize || 4096;
+    const initViewport = this.renderBudget.computeViewport(
+      this._viewportCssWidth,
+      this._viewportCssHeight,
+      this._lastDevicePixelRatio,
+      { maxTextureSize: maxTexSizeInit }
+    );
+    this._lastViewportMetrics = initViewport;
+
+    if (this.renderer.shadowMap) {
+      this.renderer.shadowMap.enabled = initViewport.shadowEnabled;
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      this.renderer.shadowMap.autoUpdate = initialPreset.shadowUpdatePolicy !== 'dirty';
+      this.renderer.shadowMap.needsUpdate = initViewport.shadowEnabled;
+    }
+
+    this.renderer.setPixelRatio(initViewport.effectiveDpr);
+    this.renderer.setSize(initViewport.cssWidth, initViewport.cssHeight, false);
 
     if (container && !canvas) {
       this.domElement.style.width = '100%';
@@ -5140,7 +5227,9 @@ export class SceneRenderer3D {
     };
 
     const maxTexSize = this.renderer.capabilities?.maxTextureSize || 4096;
-    const shadowMapRes = Math.min(maxTexSize, this.isSoftwareRenderer ? 1536 : 4096);
+    const shadowMapRes = initViewport.shadowEnabled
+      ? Math.min(maxTexSize, initViewport.shadowMapSize || 1024)
+      : 0;
     const explicitFixedExtent = options.shadowExtent ?? options.shadowFrustumSize;
     this.adaptiveShadowFrustum =
       options.adaptiveShadowFrustum ?? (explicitFixedExtent === undefined);
@@ -5160,7 +5249,8 @@ export class SceneRenderer3D {
     this.shadowHalfExtent = shadowHalfExtent;
     this.shadowFrustumSize = shadowHalfExtent;
     this.shadowMapWidth = shadowMapRes;
-    this.shadowTexelSize = (shadowHalfExtent * 2.0) / shadowMapRes;
+    this.shadowTexelSize =
+      shadowMapRes > 0 ? (shadowHalfExtent * 2.0) / shadowMapRes : shadowHalfExtent * 2.0;
     this._surfaceShadowDistance = this._computeSurfaceShadowStandoff(shadowHalfExtent);
     this._undergroundShadowDistance = 32.0;
     this._isUndergroundShadowMode = false;
@@ -5185,8 +5275,10 @@ export class SceneRenderer3D {
 
     // Primary Warm-Gold Sun (#fff0d4, 2.65 in 2.45..2.85) + Knife-Sharp Contact Shadow Bias
     this.sunLight = new THREE.DirectionalLight(0xfff0d4, this._baseSunIntensity);
-    this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(shadowMapRes, shadowMapRes);
+    this.sunLight.castShadow = shadowMapRes > 0;
+    if (shadowMapRes > 0) {
+      this.sunLight.shadow.mapSize.set(shadowMapRes, shadowMapRes);
+    }
     this.sunLight.shadow.camera.near = 2.5;
     this.sunLight.shadow.camera.far = Math.max(
       268.0,
@@ -5294,37 +5386,39 @@ export class SceneRenderer3D {
     this.updateShadowFrustumTracking(true);
     this._updateDiurnalHeightFogAndShaderBounce(true);
 
-    // 5. Post-Processing Pipeline (RenderPass -> High-Threshold Restrained UnrealBloomPass -> OutputPass)
+    // 5. Post-Processing Pipeline (lazy-allocated only when active tier enables Bloom; zero idle RTs on STANDARD/LOW)
+    this.composer = null;
+    this.renderPass = null;
+    this.bloomPass = null;
+    this.outputPass = null;
     if (options.composer) {
-      this.composer = options.composer;
-      this.renderPass = options.renderPass || null;
-      this.bloomPass = options.bloomPass || {
-        enabled: true,
-        threshold: 0.93,
-        strength: 0.17,
-        radius: 0.34,
-        resolution: new THREE.Vector2(initWidth, initHeight),
+      const injectedBundle = {
+        composer: options.composer,
+        renderPass: options.renderPass || null,
+        bloomPass: options.bloomPass || {
+          enabled: initialPreset.bloomEnabled,
+          threshold: 0.93,
+          strength: 0.17,
+          radius: 0.34,
+          resolution: new THREE.Vector2(
+            initViewport.bloomWidth || initViewport.internalWidth,
+            initViewport.bloomHeight || initViewport.internalHeight
+          ),
+        },
+        outputPass: options.outputPass || null,
       };
-      this.outputPass = options.outputPass || null;
-    } else {
-      this.composer = new EffectComposer(this.renderer);
-      this.composer.setPixelRatio?.(initPixelRatio);
-      this.renderPass = new RenderPass(this.scene, this.camera);
-      this.bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(initWidth, initHeight),
-        0.17, // strength
-        0.34, // radius
-        0.93  // threshold
-      );
-      this.bloomPass.threshold = 0.93;
-      this.bloomPass.strength = 0.17;
-      this.bloomPass.radius = 0.34;
-      this.outputPass = new OutputPass();
+      if (initialPreset.bloomEnabled) {
+        this.composer = injectedBundle.composer;
+        this.renderPass = injectedBundle.renderPass;
+        this.bloomPass = injectedBundle.bloomPass;
+        this.outputPass = injectedBundle.outputPass;
+      } else {
+        this._injectedComposerBundle = injectedBundle;
+      }
+    }
 
-      this.composer.addPass(this.renderPass);
-      this.composer.addPass(this.bloomPass);
-      this.composer.addPass(this.outputPass);
-      this.composer.setSize(initWidth, initHeight);
+    if (options.subjectAnchor || options.playerAnchor) {
+      this.setShadowSubjectAnchor(options.subjectAnchor || options.playerAnchor);
     }
 
     // 6. Tactical 3D Overlays, Pooled 22-Spell VFX, Slash Ribbons, Choreographer & Fishing VFX
@@ -5356,7 +5450,7 @@ export class SceneRenderer3D {
       this.lightingContrastMode,
       LIGHTING_CONTRAST_PROFILES[this.lightingContrastMode]
     );
-    this.setHighQuality(this.highQuality);
+    this.setRenderQualityTier(initialTier, { force: true });
     this._bindResize();
   }
 
@@ -5633,6 +5727,7 @@ export class SceneRenderer3D {
       this.applySpatialMoodGrading(0, true);
       this.updateAerialFogAndCameraFar(0, true);
       this.updateShadowFrustumTracking(true);
+      this.markShadowsDirty('subterranean_exit');
       this._updateDiurnalHeightFogAndShaderBounce(true);
       updateShaderUniforms(this._elapsedSec, this._shaderEnvState);
 
@@ -5737,6 +5832,7 @@ export class SceneRenderer3D {
 
     this.updateAerialFogAndCameraFar(0, true);
     this.updateShadowFrustumTracking(true);
+    this.markShadowsDirty('subterranean_enter');
     this._updateDiurnalHeightFogAndShaderBounce(true);
     updateShaderUniforms(this._elapsedSec, this._shaderEnvState);
 
@@ -7076,44 +7172,462 @@ export class SceneRenderer3D {
   }
 
   /**
-   * Toggles High-Quality Post-Processing (EffectComposer + Selective HDR Bloom + Soft Shadows).
+   * Disposes superseded directional shadow map RenderTargets (`shadow.map`, `shadow.mapPass`)
+   * and nulls references so Three.js allocates a clean buffer at the new resolution with zero VRAM leaks.
    */
-  setHighQuality(enabled) {
-    this.highQuality = Boolean(enabled);
+  _disposeSunShadowMap() {
+    const shadow = this.sunLight?.shadow;
+    if (!shadow) return 0;
+    const hadMap = Boolean(shadow.map);
+    const hadMapPass = Boolean(shadow.mapPass);
+    if (!hadMap && !hadMapPass) return 0;
+
+    if (typeof shadow.dispose === 'function') {
+      shadow.dispose();
+    } else {
+      shadow.map?.dispose?.();
+      shadow.mapPass?.dispose?.();
+    }
+    shadow.map = null;
+    shadow.mapPass = null;
+
+    const disposed = (hadMap ? 1 : 0) + (hadMapPass ? 1 : 0);
+    this._gpuDisposalCounters.shadowMapsDisposed += disposed;
+    this._gpuDisposalCounters.renderTargetsDisposed += disposed;
+    return disposed;
+  }
+
+  /**
+   * Synchronizes bounded half-resolution bloom RenderTargets and resolution metadata.
+   */
+  _syncBloomPassResolution(viewport) {
+    if (!this.bloomPass || !viewport) return;
+    const bw = Math.max(
+      32,
+      Math.floor(viewport.bloomWidth || Math.round((viewport.internalWidth || viewport.cssWidth) * 0.5))
+    );
+    const bh = Math.max(
+      32,
+      Math.floor(viewport.bloomHeight || Math.round((viewport.internalHeight || viewport.cssHeight) * 0.5))
+    );
+    // UnrealBloomPass.setSize(w, h) allocates renderTargetBright at round(w/2) x round(h/2),
+    // so passing (bw*2, bh*2) yields an exact bounded half-res (bw x bh) bright target & mip pyramid.
+    if (typeof this.bloomPass.setSize === 'function') {
+      this.bloomPass.setSize(bw * 2, bh * 2);
+    }
+    if (this.bloomPass.resolution?.set) {
+      this.bloomPass.resolution.set(bw, bh);
+    }
+  }
+
+  /**
+   * Lazily allocates the EffectComposer + bounded half-res UnrealBloomPass + OutputPass pipeline
+   * when entering a Bloom-enabled quality tier (`HIGH`).
+   */
+  _createPostProcessingPipeline() {
+    const maxTextureSize = this.renderer?.capabilities?.maxTextureSize || 4096;
+    const vp =
+      this._lastViewportMetrics ||
+      this.renderBudget.computeViewport(
+        this._viewportCssWidth,
+        this._viewportCssHeight,
+        this._lastDevicePixelRatio,
+        {
+          pixelBudget: this._pixelBudgetOverride ?? undefined,
+          maxTextureSize,
+        }
+      );
+
+    if (this._injectedComposerBundle) {
+      const bundle = this._injectedComposerBundle;
+      this._injectedComposerBundle = null;
+      this.composer = bundle.composer;
+      this.renderPass = bundle.renderPass;
+      this.bloomPass = bundle.bloomPass;
+      this.outputPass = bundle.outputPass;
+      this.composer?.setPixelRatio?.(vp.effectiveDpr);
+      this.composer?.setSize?.(vp.cssWidth, vp.cssHeight);
+      if (this.bloomPass) {
+        this.bloomPass.enabled = true;
+        this._syncBloomPassResolution(vp);
+      }
+      return;
+    }
+
+    if (this._createComposerFn) {
+      const created = this._createComposerFn({
+        renderer: this.renderer,
+        scene: this.scene,
+        camera: this.camera,
+        viewport: vp,
+      });
+      if (created) {
+        this.composer = created.composer || null;
+        this.renderPass = created.renderPass || null;
+        this.bloomPass = created.bloomPass || null;
+        this.outputPass = created.outputPass || null;
+        this.composer?.setPixelRatio?.(vp.effectiveDpr);
+        this.composer?.setSize?.(vp.cssWidth, vp.cssHeight);
+        if (this.bloomPass) {
+          this.bloomPass.enabled = true;
+          this._syncBloomPassResolution(vp);
+        }
+        return;
+      }
+    }
+
+    const bw = Math.max(32, Math.floor(vp.bloomWidth || Math.round(vp.internalWidth * 0.5)));
+    const bh = Math.max(32, Math.floor(vp.bloomHeight || Math.round(vp.internalHeight * 0.5)));
+
+    this.renderer.setPixelRatio?.(vp.effectiveDpr);
+    this.renderer.setSize?.(vp.cssWidth, vp.cssHeight, false);
+
+    if (typeof this.renderer.getSize === 'function') {
+      this.composer = new EffectComposer(this.renderer);
+    } else {
+      const fallbackRt = new THREE.WebGLRenderTarget(vp.internalWidth, vp.internalHeight, {
+        type: THREE.HalfFloatType,
+      });
+      this.composer = new EffectComposer(this.renderer, fallbackRt);
+    }
+    this.composer.setPixelRatio?.(vp.effectiveDpr);
+
+    this.renderPass = new RenderPass(this.scene, this.camera);
+    this.bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(bw, bh),
+      0.17, // strength
+      0.34, // radius
+      0.93  // threshold
+    );
+    this.bloomPass.threshold = 0.93;
+    this.bloomPass.strength = 0.17;
+    this.bloomPass.radius = 0.34;
+    this.bloomPass.enabled = true;
+    this.outputPass = new OutputPass();
+
+    this.composer.addPass(this.renderPass);
+    this.composer.addPass(this.bloomPass);
+    this.composer.addPass(this.outputPass);
+    this.composer.setSize(vp.cssWidth, vp.cssHeight);
+    this._syncBloomPassResolution(vp);
+  }
+
+  /**
+   * Disposes all EffectComposer ping-pong RenderTargets and pass resources (UnrealBloomPass
+   * bright/mip targets + shader materials + OutputPass + RenderPass) with zero GPU memory leaks.
+   */
+  _disposePostProcessingPipeline() {
+    let rtCount = 0;
+    let passCount = 0;
+    let composerCount = 0;
+
+    if (this.bloomPass) {
+      const bp = this.bloomPass;
+      if (bp.renderTargetBright) rtCount += 1;
+      if (Array.isArray(bp.renderTargetsHorizontal)) rtCount += bp.renderTargetsHorizontal.length;
+      if (Array.isArray(bp.renderTargetsVertical)) rtCount += bp.renderTargetsVertical.length;
+      bp.dispose?.();
+      // Three.js r170 UnrealBloomPass.dispose() omits materialHighPassFilter
+      bp.materialHighPassFilter?.dispose?.();
+      passCount += 1;
+      this.bloomPass = null;
+    }
+
+    if (this.outputPass) {
+      this.outputPass.dispose?.();
+      passCount += 1;
+      this.outputPass = null;
+    }
+
+    if (this.renderPass) {
+      this.renderPass.dispose?.();
+      passCount += 1;
+      this.renderPass = null;
+    }
+
+    if (this.composer) {
+      const comp = this.composer;
+      if (comp.renderTarget1) rtCount += 1;
+      if (comp.renderTarget2) rtCount += 1;
+      if (typeof comp.dispose === 'function') {
+        comp.dispose();
+      } else {
+        comp.renderTarget1?.dispose?.();
+        comp.renderTarget2?.dispose?.();
+        comp.copyPass?.dispose?.();
+      }
+      composerCount += 1;
+      this.composer = null;
+    }
+
+    this._gpuDisposalCounters.renderTargetsDisposed += rtCount;
+    this._gpuDisposalCounters.passesDisposed += passCount;
+    this._gpuDisposalCounters.composersDisposed += composerCount;
+
+    return {
+      renderTargetsDisposed: rtCount,
+      passesDisposed: passCount,
+      composersDisposed: composerCount,
+    };
+  }
+
+  /**
+   * Switches deterministic GPU RenderBudget quality tier (`LOW`, `STANDARD`, `HIGH`),
+   * cleanly disposing superseded shadow maps and EffectComposer/Bloom RenderTargets.
+   *
+   * @param {'low' | 'standard' | 'high' | 'LOW' | 'STANDARD' | 'HIGH'} tier
+   * @param {{ force?: boolean, cssWidth?: number, cssHeight?: number, devicePixelRatio?: number }} [options={}]
+   */
+  setRenderQualityTier(tier, options = {}) {
+    const { changed, previousTier, tier: nextTier, preset } = this.renderBudget.setTier(tier);
+    const force = Boolean(options.force);
+
+    this.renderQualityTier = nextTier;
+    this.highQuality = Boolean(preset.bloomEnabled);
+    this.maxDrawCalls = preset.maxDrawCalls;
+    this.maxShadowCalls = preset.maxShadowCalls;
+    this.maxTransparentPasses = preset.maxTransparentPasses;
     this._fpsWatchdogSteppedDown = false;
     this._slowFrameStreak = 0;
 
-    if (this.isSoftwareRenderer) {
-      this.renderer.shadowMap.enabled = this.highQuality;
-      if (this.sunLight) this.sunLight.castShadow = this.highQuality;
-      this.renderer.setPixelRatio(1.0);
-      this.composer.setPixelRatio?.(1.0);
-      if (this.bloomPass) this.bloomPass.enabled = this.highQuality;
-    } else {
-      const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-      const targetDpr = Math.min(dpr, this.highQuality ? 2.0 : 1.25);
-      this.renderer.shadowMap.enabled = true;
-      if (this.sunLight) this.sunLight.castShadow = true;
-      this.renderer.setPixelRatio(targetDpr);
-      this.composer.setPixelRatio?.(targetDpr);
-      if (this.bloomPass) this.bloomPass.enabled = this.highQuality;
+    const maxTextureSize = this.renderer?.capabilities?.maxTextureSize || 4096;
+    const targetShadowSize =
+      preset.shadowEnabled && preset.shadowMapSize > 0
+        ? Math.min(maxTextureSize, preset.shadowMapSize)
+        : 0;
+
+    // 1. Reconfigure shadow map & dispose superseded shadow RenderTargets on size/enabled change
+    if (this.sunLight?.shadow) {
+      const prevMapW = this.sunLight.shadow.mapSize?.x ?? this.shadowMapWidth ?? 0;
+      const prevMapH = this.sunLight.shadow.mapSize?.y ?? this.shadowMapWidth ?? 0;
+      const shadowResChanged = prevMapW !== targetShadowSize || prevMapH !== targetShadowSize;
+      const shadowDisabled = targetShadowSize <= 0;
+
+      if (shadowResChanged || shadowDisabled) {
+        this._disposeSunShadowMap();
+      }
+
+      if (shadowDisabled) {
+        this.sunLight.castShadow = false;
+        if (this.renderer?.shadowMap) {
+          this.renderer.shadowMap.enabled = false;
+          this.renderer.shadowMap.autoUpdate = false;
+          this.renderer.shadowMap.needsUpdate = false;
+        }
+        this.shadowMapWidth = 0;
+      } else {
+        this.sunLight.castShadow = true;
+        this.sunLight.shadow.mapSize.set(targetShadowSize, targetShadowSize);
+        this.shadowMapWidth = targetShadowSize;
+        this.shadowTexelSize = (this.shadowHalfExtent * 2.0) / targetShadowSize;
+        if (this.renderer?.shadowMap) {
+          this.renderer.shadowMap.enabled = true;
+          this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+          this.renderer.shadowMap.autoUpdate = preset.shadowUpdatePolicy !== 'dirty';
+        }
+      }
     }
 
-    const w = this.domElement?.clientWidth || this.container?.clientWidth || 1280;
-    const h = this.domElement?.clientHeight || this.container?.clientHeight || 720;
-    this.resize(w, h);
+    // 2. Reconfigure post-processing pipeline: allocate on HIGH, dispose completely on STANDARD/LOW
+    if (preset.bloomEnabled) {
+      if (!this.composer) {
+        this._createPostProcessingPipeline();
+      }
+      if (this.bloomPass) {
+        this.bloomPass.enabled = true;
+      }
+    } else if (this.composer || this.bloomPass || this.outputPass || this.renderPass) {
+      this._disposePostProcessingPipeline();
+    }
+
+    // 3. Unified viewport/DPR resize across WebGLRenderer, EffectComposer, and Bloom RenderTargets
+    const cssW =
+      (typeof options.cssWidth === 'number' && options.cssWidth > 0 ? options.cssWidth : 0) ||
+      this._viewportCssWidth ||
+      this.domElement?.clientWidth ||
+      this.container?.clientWidth ||
+      1280;
+    const cssH =
+      (typeof options.cssHeight === 'number' && options.cssHeight > 0 ? options.cssHeight : 0) ||
+      this._viewportCssHeight ||
+      this.domElement?.clientHeight ||
+      this.container?.clientHeight ||
+      720;
+    const dprArg =
+      typeof options.devicePixelRatio === 'number' &&
+      Number.isFinite(options.devicePixelRatio) &&
+      options.devicePixelRatio > 0
+        ? options.devicePixelRatio
+        : this._lastDevicePixelRatio;
+    const viewport = this.resizeViewport(cssW, cssH, dprArg);
+
+    // 4. Sync shadow frustum texel snapping and force one-shot shadow refresh on tier switch
+    if (changed || force) {
+      this.updateShadowFrustumTracking?.(true);
+      if (targetShadowSize > 0) {
+        this.markShadowsDirty('tier_change');
+      }
+    }
+
+    return {
+      changed,
+      previousTier,
+      tier: nextTier,
+      preset,
+      viewport,
+    };
   }
 
-  resize(width, height) {
-    const w = Math.max(1, Math.floor(width));
-    const h = Math.max(1, Math.floor(height));
+  /**
+   * Returns the active canonical quality tier (`'low' | 'standard' | 'high'`).
+   */
+  getRenderQualityTier() {
+    return this.renderBudget.getTier();
+  }
 
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+  /**
+   * Returns the active RenderBudget controller instance.
+   */
+  getRenderBudget() {
+    return this.renderBudget;
+  }
 
-    this.renderer.setSize(w, h, false);
-    this.composer.setSize?.(w, h);
-    this.bloomPass?.resolution?.set?.(w, h);
+  /**
+   * Returns a full diagnostic snapshot of active RenderBudget tier, viewport pixels,
+   * dirty shadow scheduler telemetry, and GPU RenderTarget disposal counters.
+   */
+  getRenderBudgetSnapshot() {
+    return {
+      ...this.renderBudget.getSnapshot(),
+      hasComposer: Boolean(this.composer),
+      hasBloomPass: Boolean(this.bloomPass),
+      gpuDisposalCounters: { ...this._gpuDisposalCounters },
+    };
+  }
+
+  /**
+   * Explicitly marks the shadow map dirty so the next render refreshes it once.
+   */
+  markShadowsDirty(reason = 'manual') {
+    this.renderBudget.markShadowsDirty(reason);
+    if (this.renderer?.shadowMap && this.renderer.shadowMap.enabled) {
+      this.renderer.shadowMap.needsUpdate = true;
+    }
+  }
+
+  /**
+   * Updates the player / primary subject world anchor tracked by the dirty shadow policy.
+   */
+  setShadowSubjectAnchor(worldPos) {
+    if (!worldPos || typeof worldPos !== 'object') {
+      this._hasShadowSubjectAnchor = false;
+      return;
+    }
+    const x = Number(worldPos.x);
+    const y = Number(worldPos.y ?? 0);
+    const z = Number(worldPos.z);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
+      return;
+    }
+    this._shadowSubjectAnchor.set(x, y, z);
+    this._hasShadowSubjectAnchor = true;
+  }
+
+  clearShadowSubjectAnchor() {
+    this._hasShadowSubjectAnchor = false;
+  }
+
+  /**
+   * Updates directional sun offset/direction used by shadow frustum tracking and dirty shadow checks.
+   */
+  setSunDirection(dirOrX, y, z) {
+    if (!this._sunOffset) return;
+    if (dirOrX && typeof dirOrX === 'object') {
+      const x = Number(dirOrX.x);
+      const yy = Number(dirOrX.y);
+      const zz = Number(dirOrX.z);
+      if (Number.isFinite(x) && Number.isFinite(yy) && Number.isFinite(zz)) {
+        this._sunOffset.set(x, yy, zz);
+      }
+    } else if (Number.isFinite(dirOrX) && Number.isFinite(y) && Number.isFinite(z)) {
+      this._sunOffset.set(dirOrX, y, z);
+    }
+  }
+
+  getShadowUpdateStats() {
+    return this.renderBudget.getShadowStats();
+  }
+
+  canRunTransparentPass(passIndex = 0) {
+    return this.renderBudget.canRunTransparentPass(passIndex);
+  }
+
+  requestTransparentPass() {
+    return this.renderBudget.requestTransparentPass();
+  }
+
+  /**
+   * Legacy boolean toggle wrapper mapping cleanly onto RenderBudget quality tiers:
+   * `true` -> `HIGH` (bounded half-res Bloom + 2048 shadow), `false` -> `STANDARD` (direct raster + 1024 shadow).
+   */
+  setHighQuality(enabled) {
+    const nextTier = Boolean(enabled) ? RENDER_QUALITY_TIER.HIGH : RENDER_QUALITY_TIER.STANDARD;
+    return this.setRenderQualityTier(nextTier);
+  }
+
+  /**
+   * Unified viewport resize controller governing WebGLRenderer, EffectComposer, and Bloom RenderTargets.
+   * Preserves CSS layout size (`updateStyle = false`) so DOM/UI text stays native Retina crisp.
+   *
+   * @param {number} cssWidth
+   * @param {number} cssHeight
+   * @param {number} [devicePixelRatio]
+   */
+  resizeViewport(cssWidth, cssHeight, devicePixelRatio) {
+    const w = Math.max(1, Math.floor(Number(cssWidth) || this._viewportCssWidth || 1280));
+    const h = Math.max(1, Math.floor(Number(cssHeight) || this._viewportCssHeight || 720));
+    const dpr =
+      typeof devicePixelRatio === 'number' &&
+      Number.isFinite(devicePixelRatio) &&
+      devicePixelRatio > 0
+        ? devicePixelRatio
+        : (typeof window !== 'undefined' && window.devicePixelRatio
+            ? window.devicePixelRatio
+            : this._lastDevicePixelRatio || 1);
+
+    this._viewportCssWidth = w;
+    this._viewportCssHeight = h;
+    this._lastDevicePixelRatio = dpr;
+
+    const maxTextureSize = this.renderer?.capabilities?.maxTextureSize || 4096;
+    const vp = this.renderBudget.computeViewport(w, h, dpr, {
+      pixelBudget: this._pixelBudgetOverride ?? undefined,
+      maxTextureSize,
+    });
+    this._lastViewportMetrics = vp;
+
+    if (this.camera) {
+      this.camera.aspect = vp.cssWidth / vp.cssHeight;
+      this.camera.updateProjectionMatrix();
+    }
+
+    // Apply internal DPR strictly to WebGL drawing buffer; NEVER shrink CSS width/height!
+    this.renderer.setPixelRatio?.(vp.effectiveDpr);
+    this.renderer.setSize?.(vp.cssWidth, vp.cssHeight, false);
+
+    if (this.composer) {
+      this.composer.setPixelRatio?.(vp.effectiveDpr);
+      this.composer.setSize?.(vp.cssWidth, vp.cssHeight);
+    }
+    if (this.bloomPass) {
+      this._syncBloomPassResolution(vp);
+    }
+
+    return vp;
+  }
+
+  resize(width, height, devicePixelRatio) {
+    return this.resizeViewport(width, height, devicePixelRatio);
   }
 
   _bindResize() {
@@ -7122,7 +7636,7 @@ export class SceneRenderer3D {
       const targetEl = this.container || this.domElement;
       const w = targetEl?.clientWidth || window.innerWidth;
       const h = targetEl?.clientHeight || window.innerHeight;
-      if (w > 0 && h > 0) this.resize(w, h);
+      if (w > 0 && h > 0) this.resizeViewport(w, h, window.devicePixelRatio || 1);
     };
     window.addEventListener('resize', this._onWindowResize);
 
@@ -7131,7 +7645,7 @@ export class SceneRenderer3D {
         for (const entry of entries) {
           const { width, height } = entry.contentRect;
           if (width > 0 && height > 0) {
-            this.resize(width, height);
+            this.resizeViewport(width, height, window.devicePixelRatio || 1);
           }
         }
       });
@@ -7178,6 +7692,7 @@ export class SceneRenderer3D {
       this.applySpatialMoodGrading(0, true);
       this.updateAerialFogAndCameraFar(0, true);
       this.updateShadowFrustumTracking(true);
+      this.markShadowsDirty('camera_focus');
     }
   }
 
@@ -7724,7 +8239,7 @@ export class SceneRenderer3D {
     const right = this._shadowLightRight.crossVectors(upRef, dir).normalize();
     const up = this._shadowLightUp.crossVectors(dir, right).normalize();
 
-    const mapW = Math.max(1, this.sunLight.shadow.mapSize.x || this.shadowMapWidth || 4096);
+    const mapW = Math.max(1, this.sunLight.shadow.mapSize.x || this.shadowMapWidth || 1024);
     const frustumHalf = Math.abs(shadowCam.right) || desiredHalfExtent || 42.0;
     const texelSize = (frustumHalf * 2.0) / mapW;
     this.shadowHalfExtent = frustumHalf;
@@ -7773,8 +8288,63 @@ export class SceneRenderer3D {
   }
 
   /**
+   * Evaluates dirty-triggered shadow map update policy with zero per-frame allocations.
+   * Sets `renderer.shadowMap.autoUpdate = false` and raises `renderer.shadowMap.needsUpdate = true`
+   * ONLY when sun direction, camera position/target, player anchor, frustum, or explicit dirty flag changes.
+   */
+  _evaluateDirtyShadowUpdate() {
+    const shadowMap = this.renderer?.shadowMap;
+    if (!shadowMap) return false;
+    const preset = this.renderBudget.getPreset();
+    if (!preset.shadowEnabled || !this.sunLight?.castShadow || this.shadowMapWidth <= 0) {
+      shadowMap.enabled = false;
+      shadowMap.autoUpdate = false;
+      shadowMap.needsUpdate = false;
+      return false;
+    }
+
+    shadowMap.enabled = true;
+    if (preset.shadowUpdatePolicy === 'always') {
+      shadowMap.autoUpdate = true;
+      shadowMap.needsUpdate = true;
+      return true;
+    }
+
+    shadowMap.autoUpdate = false;
+
+    const sunDir = this._shadowLightDir || this._shaderSunDir;
+    const camPos = this.camera?.position;
+    const camTarget = this.cameraController?.currentTarget;
+    const sub = this._shadowSubjectAnchor;
+    const hasSub = Boolean(this._hasShadowSubjectAnchor);
+
+    const shouldUpdate = this.renderBudget.shadowTracker.evaluateAndCommit(
+      sunDir ? sunDir.x : 0,
+      sunDir ? sunDir.y : 1,
+      sunDir ? sunDir.z : 0,
+      camPos ? camPos.x : 0,
+      camPos ? camPos.y : 0,
+      camPos ? camPos.z : 0,
+      camTarget ? camTarget.x : 0,
+      camTarget ? camTarget.y : 0,
+      camTarget ? camTarget.z : 0,
+      hasSub,
+      hasSub && sub ? sub.x : 0,
+      hasSub && sub ? sub.y : 0,
+      hasSub && sub ? sub.z : 0,
+      this.shadowHalfExtent || 42.0,
+      this.shadowMapWidth || preset.shadowMapSize,
+      Boolean(this._isUndergroundShadowMode || this._activeSubterraneanStratumIndex > 0)
+    );
+
+    shadowMap.needsUpdate = shouldUpdate;
+    return shouldUpdate;
+  }
+
+  /**
    * Updates (if dt is provided), synchronizes continent-wide texel-snapped shadow camera matrices,
-   * tracks rolling hardware frame time (_frameDtAvg), and renders the 3D scene.
+   * evaluates dirty-triggered shadow map invalidation, preserves manual multi-pass renderer.info
+   * stats for FrameProbe, and renders the 3D scene within active RenderBudget constraints.
    */
   render(dt) {
     const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -7790,25 +8360,6 @@ export class SceneRenderer3D {
     this._lastRenderWallMs = nowMs;
     this._frameDtAvg = this._frameDtAvg * 0.88 + sampleDt * 0.12;
 
-    if (!this.isSoftwareRenderer && !this._fpsWatchdogSteppedDown) {
-      if (sampleDt > 0.034) {
-        this._slowFrameStreak += 1;
-        if (this._slowFrameStreak >= 45) {
-          this._fpsWatchdogSteppedDown = true;
-          this._slowFrameStreak = 0;
-          if (this.renderer.getPixelRatio() > 1.25) {
-            this.renderer.setPixelRatio(1.25);
-            this.composer.setPixelRatio?.(1.25);
-            const w = this.domElement?.clientWidth || this.container?.clientWidth || 1280;
-            const h = this.domElement?.clientHeight || this.container?.clientHeight || 720;
-            this.resize(w, h);
-          }
-        }
-      } else {
-        this._slowFrameStreak = 0;
-      }
-    }
-
     if (typeof dt === 'number') {
       this.update(dt);
     } else {
@@ -7822,11 +8373,24 @@ export class SceneRenderer3D {
     if (this._activeSubterraneanStratumIndex > 0 && this._activeSubterraneanProfile) {
       this._enforceActiveSubterraneanStratumLights();
     }
+
+    // Reset per-frame budget counters and apply dirty-triggered shadow update policy
+    this.renderBudget.beginFrame();
+    this._evaluateDirtyShadowUpdate();
+
+    // Preserve renderer.info.autoReset = false & manual reset before render pass so FrameProbe
+    // captures complete multi-pass draw/triangle statistics (shadow + scene + optional composer).
     if (this.renderer.info) {
       this.renderer.info.autoReset = false;
       this.renderer.info.reset?.();
     }
-    if (this.highQuality && this.bloomPass?.enabled !== false && this.composer?.render) {
+
+    const useComposer =
+      this.renderBudget.getPreset().bloomEnabled &&
+      this.bloomPass?.enabled !== false &&
+      typeof this.composer?.render === 'function';
+
+    if (useComposer) {
       this.composer.render();
     } else {
       this.renderer.render(this.scene, this.camera);
@@ -7861,7 +8425,15 @@ export class SceneRenderer3D {
     this.tacticalCombatCamera?.dispose?.();
     this.cameraController.dispose();
     this.vfx.dispose();
-    this.composer?.dispose?.();
+    this._disposePostProcessingPipeline();
+    if (this._injectedComposerBundle) {
+      this._injectedComposerBundle.bloomPass?.dispose?.();
+      this._injectedComposerBundle.outputPass?.dispose?.();
+      this._injectedComposerBundle.renderPass?.dispose?.();
+      this._injectedComposerBundle.composer?.dispose?.();
+      this._injectedComposerBundle = null;
+    }
+    this._disposeSunShadowMap();
     this.renderer.dispose?.();
     if (this.domElement && this.container && this.domElement.parentElement === this.container) {
       this.container.removeChild(this.domElement);
