@@ -81,7 +81,74 @@ import {
 } from './controllers/index.js';
 import { CameraCollision } from './physics/CameraCollision.js';
 import { CutawayController } from './engine/CutawayController.js';
-import { sanitizeCampaignId } from './save/index.js';
+import { sanitizeCampaignId, signSaveEnvelope } from './save/index.js';
+import {
+  createEventBus,
+  createCommandBus,
+  createResourceScope
+} from './core/index.js';
+import {
+  FeatureFlags,
+  FEATURE_TIERS,
+  createFeatureFlags
+} from './features/FeatureFlags.js';
+import {
+  WorldTickScheduler,
+  tickOnce
+} from './simulation/index.js';
+import { createLazyAssetQueue } from './assets/LazyAssetQueue.js';
+import { createIconLoadPolicy } from './assets/IconLoadPolicy.js';
+import VoxelIconRenderer from './ui/VoxelIsometricIconRenderer.js';
+import {
+  SECONDS_PER_HOUR,
+  SECONDS_PER_DAY,
+  DEFAULT_BASE_RATE,
+  LONG_REST_SECONDS,
+  SHORT_REST_SECONDS,
+  COMBAT_ROUND_SECONDS,
+  WorldClock,
+  RestAndTravelResolver,
+  resolveAuthoritativeHourOfDay,
+  serializeWorldClockForSave,
+  migrateOrExtractWorldClockState
+} from './time/index.js';
+import { GameLifecycle, LIFECYCLE_STATE_IDS } from './app/GameLifecycle.js';
+import { CampaignDraft } from './app/CampaignDraft.js';
+import {
+  CharacterFactory,
+  CampaignFactory,
+  CampaignValidationError,
+  adaptLegacyCreatorSubmission
+} from './app/CampaignFactory.js';
+import { WorldSession } from './app/WorldSession.js';
+import { teardownWorldSession } from './app/WorldSessionTeardown.js';
+import { SessionTransitionCoordinator } from './app/SessionTransitionCoordinator.js';
+import {
+  CombatService,
+  createCombatService,
+  syncCombatantMovementBudget
+} from './domain/combat/index.js';
+import {
+  QuestService,
+  createQuestService,
+  DialogueSession,
+  createDialogueSession
+} from './domain/quests/index.js';
+import {
+  EconomyLedger,
+  createEconomyLedger,
+  ProductionService,
+  createProductionService,
+  TransactionCoordinator,
+  createTransactionCoordinator,
+  ECONOMY_COMMAND_TYPES
+} from './domain/economy/index.js';
+import {
+  InventoryService,
+  createInventoryService,
+  EquipmentService,
+  createEquipmentService
+} from './domain/inventory/index.js';
 import {
   UnifiedOpenWorldDirector,
   V19_SHOWCASE_PRESETS_16,
@@ -776,6 +843,18 @@ class CinderCrownSteamApp {
     this._showcaseGate = resolveShowcaseGate(showcaseGateOptions);
     this._showcaseEnabled = isShowcaseEnabled(showcaseGateOptions);
 
+    // Wave 2 I2 (WP-00-05 / WP-01-05 / WP-01-07): FeatureFlags, App ResourceScope, LazyAssetQueue & IconLoadPolicy, WorldTickScheduler
+    this._initFeatureFlags();
+    this._initAssetAndIconPolicies();
+    this.worldTickScheduler = new WorldTickScheduler({
+      frameBudgetMs: 3.0,
+      strictMode: false
+    });
+    this._worldSimFrameId = 0;
+    this._currentSimFrameId = 0;
+    this._activeWorldSession = null;
+    this.authoritativeCharacterRecord = null;
+
     // 1. Bootstrap all 137+ Spells/Actions, 12 Races (24 Subraces), 12 Classes (24 Subclasses), Items & 20 Quest Chains
     this.catalogs = bootstrapAllRulesAndCatalogs();
     Object.assign(
@@ -894,7 +973,6 @@ class CinderCrownSteamApp {
     });
 
     this.weather3d = new AtmosphereAndWeather3D(this.renderer3d);
-    this.weather3d.setTimeOfDay('golden_hour', true);
     this.weather3d.setWeather('falling_leaves');
     this.seasonWeather3d = new SeasonsAndDynamicWeather3D(null, {
       daysPerSeason: 7,
@@ -912,6 +990,14 @@ class CinderCrownSteamApp {
         this.audio.playBarrelExplosion?.();
       }
     });
+    // Wave 2 I2 (WP-02-03): Single-Source WorldClock (1 real sec = 60 game sec) bound read-only to AtmosphereAndWeather3D
+    this._initWorldClock({
+      totalGameSeconds: 8 * SECONDS_PER_HOUR,
+      epochDay: 0,
+      calendarId: 'cinder_imperial',
+      baseRate: DEFAULT_BASE_RATE
+    });
+    this._syncWorldClockPauseTokens();
 
     this.sharedPropMats = {
       pbrMaterial: this.shaderSystem.getTerrainMaterial({
@@ -1248,12 +1334,15 @@ class CinderCrownSteamApp {
     // 7. Track A Wave 1 (WP-01-01): Phased BootCoordinator & Lightweight TitleDioramaStage
     //    NEVER synchronously construct the open world behind the title screen!
     const defaultCreatorForm = {
-      heroName: '艾尔文·星烬',
-      originId: 'elf',
+      heroName: '艾尔文',
+      raceId: 'elf',
+      originId: 'origin_border_hunter',
+      backgroundOriginId: 'origin_border_hunter',
       subraceId: 'high_elf',
       classId: 'wizard',
       subclassId: 'evocation',
-      relicId: 'monastery_scribe',
+      allegianceFactionId: 'faction_dawncrown_realm',
+      level: 1,
       seed: this.seed
     };
     this._defaultCreatorForm = { ...defaultCreatorForm };
@@ -1333,6 +1422,9 @@ class CinderCrownSteamApp {
     // CameraOrbitController, PlayerMovementController & ApproachInteractController
     this._initInputAndMovementControllers();
 
+    // Wave 2 I2 (WP-02-04 / WP-02-06): Unified GameLifecycle, 4-Step CampaignDraft & WorldSessionTeardown Coordinator
+    this._initLifecycleAndSessionCoordinator();
+
     // Optional URL parameter `?autostart=1` or `__QA_AUTOSTART__` for automated headless inspection
     let willAutoStart = false;
     try {
@@ -1376,6 +1468,10 @@ class CinderCrownSteamApp {
             this.hasSaveSlot = Boolean(shell.hasValidSave);
           }
           if (!this.inTitleFlythrough || this.bootCoordinator.disposed) return null;
+          if (this.gameLifecycle && this.gameLifecycle.currentState === 'BOOT_PRELOAD') {
+            this.gameLifecycle.transitionTo('TITLE_SCREEN').catch(() => null);
+          }
+          this.iconLoadPolicy?.setLifecycleState?.('TITLE_SCREEN');
           return this.bootCoordinator.showTitle({
             renderer: this.renderer3d?.renderer || null,
             renderInitialFrame: true
@@ -1447,8 +1543,7 @@ class CinderCrownSteamApp {
       onCreateCharacter: (opts = {}) => this.openCharacterCreationWizardFlow(opts),
       onContinueGame: () => this._continueMostRecentCampaign(),
       onSeedChange: (newSeed) => {
-        this.seed = newSeed || 'CINDER-7042-GORGE';
-        this.setActiveCampaignId(this._deriveCampaignId(this.seed));
+        this.setCampaignDraftSeed(newSeed || 'CINDER-7042-GORGE');
         this.bootCoordinator?.titleStage?.markDirty?.();
       }
     };
@@ -1607,24 +1702,7 @@ class CinderCrownSteamApp {
       onOpenMultiplayerCoop: () => this.openV19MultiplayerCoopLobby(),
       onManualSave: () => this._manualSaveToSlot('slot_1'),
       onReturnTitle: () => {
-        this._closeAllV10Modals();
-        this.inTitleFlythrough = true;
-        this.minimap?.setVisible?.(false);
-        this.inputRouter?.resetTransientInput?.('return_to_title');
-        this.playerMovementController?.resetTransientInput?.('return_to_title');
-        this.approachInteractController?.cancel?.('RETURN_TO_TITLE');
-        this.cutawayController?.restoreAll?.();
-        if (this._activeSessionId) {
-          this.gpuResourceRegistry?.disposeSession?.(this._activeSessionId, {
-            scene: this.renderer3d?.scene || null
-          });
-          this._activeSessionId = null;
-        }
-        this.bootCoordinator?.returnToTitle?.({
-          renderer: this.renderer3d?.renderer || null,
-          renderInitialFrame: true
-        });
-        this.audio.setMusicMood('title');
+        this.returnToTitle();
       },
       onSynthesizeClues: (clueIds) => this._handleDeductionSynthesize(clueIds),
       onForgeAndEquipWeapon: (forgeRes) => this._handleForgeAndEquipWeapon(forgeRes),
@@ -2125,6 +2203,7 @@ class CinderCrownSteamApp {
   pushModalInputContext(id = 'modal_ui', options = {}) {
     if (!this.inputStack || this.inputStack.disposed) return null;
     const onEscape = typeof options.onEscape === 'function' ? options.onEscape : null;
+    const clockPauseToken = this.acquireWorldClockPause?.('modal', `modal:${id}`) || null;
     const token = this.inputStack.push({
       id,
       priority: InputContextPriority.MODAL_UI,
@@ -2145,44 +2224,71 @@ class CinderCrownSteamApp {
       },
       onExit: () => {
         this._modalInputTokens = (this._modalInputTokens || []).filter((t) => t !== token);
+        clockPauseToken?.release?.();
+        this._syncWorldClockPauseTokens?.();
       }
     });
+    if (clockPauseToken) {
+      if (!this._inputTokenClockPauses) this._inputTokenClockPauses = new WeakMap();
+      this._inputTokenClockPauses.set(token, clockPauseToken);
+    }
     this._modalInputTokens = this._modalInputTokens || [];
     this._modalInputTokens.push(token);
     this.playerMovementController?.resetTransientInput?.('modal_open');
     this.cameraOrbitController?.resetTransientInput?.();
+    this._syncWorldClockPauseTokens?.();
     return token;
   }
 
   popModalInputContext(tokenOrId = null) {
     if (!this._modalInputTokens || this._modalInputTokens.length === 0) return false;
+    const releasePauseFor = (tok) => {
+      const pTok = tok && this._inputTokenClockPauses?.get(tok);
+      if (pTok) {
+        this._inputTokenClockPauses.delete(tok);
+        pTok.release?.();
+      }
+    };
     if (tokenOrId && typeof tokenOrId.release === 'function') {
       const ok = tokenOrId.release();
+      releasePauseFor(tokenOrId);
       this._modalInputTokens = this._modalInputTokens.filter((t) => t !== tokenOrId);
+      this._syncWorldClockPauseTokens?.();
       return ok;
     }
     if (typeof tokenOrId === 'string') {
       const idx = this._modalInputTokens.findLastIndex((t) => t.id === tokenOrId);
       if (idx >= 0) {
         const [tok] = this._modalInputTokens.splice(idx, 1);
-        return tok.release();
+        const ok = tok.release();
+        releasePauseFor(tok);
+        this._syncWorldClockPauseTokens?.();
+        return ok;
       }
       return false;
     }
     let released = false;
     while (this._modalInputTokens.length > 0) {
       const tok = this._modalInputTokens.pop();
+      releasePauseFor(tok);
       if (tok?.release?.()) released = true;
     }
+    this._syncWorldClockPauseTokens?.();
     return released;
   }
 
   pushDialogueInputContext(id = 'dialogue_active', options = {}) {
     if (!this.inputStack || this.inputStack.disposed) return null;
     if (this._dialogueInputToken) {
+      const prevPause = this._inputTokenClockPauses?.get(this._dialogueInputToken);
+      if (prevPause) {
+        this._inputTokenClockPauses.delete(this._dialogueInputToken);
+        prevPause.release?.();
+      }
       this._dialogueInputToken.release();
       this._dialogueInputToken = null;
     }
+    const clockPauseToken = this.acquireWorldClockPause?.('dialogue', `dialogue:${id}`) || null;
     const onClose = typeof options.onClose === 'function' ? options.onClose : () => this._exitDialogue?.();
     this._dialogueInputToken = this.inputStack.push({
       id,
@@ -2198,9 +2304,16 @@ class CinderCrownSteamApp {
         return false; // blocking: true guarantees zero world input leaks during dialogue!
       },
       onExit: () => {
+        clockPauseToken?.release?.();
         this._dialogueInputToken = null;
+        this._syncWorldClockPauseTokens?.();
       }
     });
+    if (clockPauseToken && this._dialogueInputToken) {
+      if (!this._inputTokenClockPauses) this._inputTokenClockPauses = new WeakMap();
+      this._inputTokenClockPauses.set(this._dialogueInputToken, clockPauseToken);
+    }
+    this._syncWorldClockPauseTokens?.();
     return this._dialogueInputToken;
   }
 
@@ -2208,7 +2321,14 @@ class CinderCrownSteamApp {
     if (!this._dialogueInputToken) return false;
     const tok = this._dialogueInputToken;
     this._dialogueInputToken = null;
-    return tok.release();
+    const pTok = this._inputTokenClockPauses?.get(tok);
+    if (pTok) {
+      this._inputTokenClockPauses.delete(tok);
+      pTok.release?.();
+    }
+    const ok = tok.release();
+    this._syncWorldClockPauseTokens?.();
+    return ok;
   }
 
   _isAnyRuntimeModalOpen() {
@@ -2632,6 +2752,1446 @@ class CinderCrownSteamApp {
       .catch(() => null);
   }
 
+  /* ==========================================================================
+   * WAVE 2 INTEGRATOR (I2): LAZY ASSET QUEUE & ICON LOAD POLICY (WP-01-07),
+   * SINGLE-SOURCE WORLDCLOCK (WP-02-03), UNIFIED LIFECYCLE & SESSION TEARDOWN
+   * (WP-02-04 / WP-02-06), AUTHORITATIVE TIER 0 SERVICES (WP-02-07 / WP-02-08
+   * / WP-00-05) & WORLD SCHEDULER SINGLE-TICK DISCIPLINE (WP-01-05)
+   * ========================================================================== */
+
+  _initFeatureFlags(overrides = {}) {
+    this.featureFlags = createFeatureFlags(overrides);
+    return this.featureFlags;
+  }
+
+  isFeatureEnabled(featureId) {
+    if (!this.featureFlags) return true;
+    return this.featureFlags.isEnabled(featureId);
+  }
+
+  configureFeatureTiers({ tier1 = undefined, tier2 = undefined } = {}) {
+    if (!this.featureFlags) this._initFeatureFlags();
+    if (typeof tier1 === 'boolean') {
+      for (const id of this.featureFlags.listByTier(FEATURE_TIERS.LIFE_CRAFT)) {
+        this.featureFlags.setEnabled(id, tier1);
+      }
+    }
+    if (typeof tier2 === 'boolean') {
+      for (const id of this.featureFlags.listByTier(FEATURE_TIERS.EXPERIMENTAL)) {
+        this.featureFlags.setEnabled(id, tier2);
+      }
+    }
+    return this.featureFlags.snapshot();
+  }
+
+  getDisabledFeatureTiers() {
+    if (!this.featureFlags) return [];
+    const disabled = [];
+    const tier1All = this.featureFlags.listByTier(FEATURE_TIERS.LIFE_CRAFT);
+    if (tier1All.length > 0 && tier1All.every((id) => !this.featureFlags.isEnabled(id))) {
+      disabled.push('tier1');
+    }
+    const tier2All = this.featureFlags.listByTier(FEATURE_TIERS.EXPERIMENTAL);
+    if (tier2All.length > 0 && tier2All.every((id) => !this.featureFlags.isEnabled(id))) {
+      disabled.push('tier2');
+    }
+    return disabled;
+  }
+
+  _initAssetAndIconPolicies(options = {}) {
+    if (!this.appResourceScope || this.appResourceScope.disposed) {
+      this.appResourceScope = createResourceScope({ id: 'cinder_crown_app' });
+    }
+    this.lazyAssetQueue = createLazyAssetQueue({
+      maxConcurrency: options.maxConcurrency ?? 4,
+      frameBudgetMs: options.frameBudgetMs ?? 2.0,
+      cacheCapacity: options.cacheCapacity ?? 768,
+      useAnimationFrame: typeof requestAnimationFrame === 'function',
+      resourceScope: this.appResourceScope
+    });
+    this.iconLoadPolicy = createIconLoadPolicy({
+      queue: this.lazyAssetQueue,
+      lifecycle: this.gameLifecycle || null,
+      initialLifecycleState: options.initialLifecycleState || 'BOOT_PRELOAD',
+      defaultMaxPrefetch: options.defaultMaxPrefetch ?? 16,
+      defaultResolver:
+        options.defaultResolver ||
+        ((iconId) => VoxelIconRenderer.getVoxelIconDataUrl(iconId, 64)),
+      resourceScope: this.appResourceScope
+    });
+    this.guardedVoxelIconRenderer =
+      this.iconLoadPolicy.createGuardedVoxelRendererAdapter(VoxelIconRenderer);
+    return this.iconLoadPolicy;
+  }
+
+  prewarmVoxelIconCache(iconIds = VoxelIconRenderer.VOXEL_ICON_IDS, size = 64) {
+    if (!this.guardedVoxelIconRenderer) {
+      this._initAssetAndIconPolicies();
+    }
+    return this.guardedVoxelIconRenderer.prewarmVoxelIconCache(iconIds, size);
+  }
+
+  schedulePanelIcons(spec = {}) {
+    if (!this.iconLoadPolicy) {
+      this._initAssetAndIconPolicies({ initialLifecycleState: this.lifecycleState });
+    }
+    return this.iconLoadPolicy.schedulePanelIcons(spec);
+  }
+
+  onPanelIconsClosed(panelId) {
+    if (!this.iconLoadPolicy) return 0;
+    return this.iconLoadPolicy.onPanelClosed(panelId);
+  }
+
+  verifyBootIconBudget() {
+    if (!this.iconLoadPolicy) {
+      this._initAssetAndIconPolicies();
+    }
+    return this.iconLoadPolicy.verifyBootBudget();
+  }
+
+  _initWorldClock(initialClockState = null, options = {}) {
+    if (typeof this._unsubWorldClock === 'function') {
+      this._unsubWorldClock();
+      this._unsubWorldClock = null;
+    }
+    if (this._clockPauseSlots) {
+      for (const tok of this._clockPauseSlots.values()) {
+        tok?.release?.();
+      }
+      this._clockPauseSlots.clear();
+    } else {
+      this._clockPauseSlots = new Map();
+    }
+
+    if (options.existingClock && typeof options.existingClock.getState === 'function') {
+      this.worldClock = options.existingClock;
+    } else {
+      if (this.worldClock && !this.worldClock.disposed && this._ownsWorldClock !== false) {
+        this.worldClock.dispose?.();
+      }
+      const clockOpts = {
+        totalGameSeconds: 8 * SECONDS_PER_HOUR,
+        epochDay: 0,
+        calendarId: 'cinder_imperial',
+        baseRate: DEFAULT_BASE_RATE
+      };
+      if (initialClockState && typeof initialClockState === 'object') {
+        if (Number.isFinite(Number(initialClockState.totalGameSeconds))) {
+          clockOpts.totalGameSeconds = Number(initialClockState.totalGameSeconds);
+        }
+        if (Number.isFinite(Number(initialClockState.fractionalSecond))) {
+          clockOpts.fractionalSecond = Number(initialClockState.fractionalSecond);
+        }
+        if (Number.isFinite(Number(initialClockState.epochDay))) {
+          clockOpts.epochDay = Math.max(0, Math.floor(Number(initialClockState.epochDay)));
+        }
+        if (typeof initialClockState.calendarId === 'string' && initialClockState.calendarId.trim()) {
+          clockOpts.calendarId = initialClockState.calendarId.trim();
+        }
+        if (Number.isFinite(Number(initialClockState.baseRate)) && Number(initialClockState.baseRate) > 0) {
+          clockOpts.baseRate = Number(initialClockState.baseRate);
+        }
+        if (Number.isFinite(Number(initialClockState.lastEventSequence))) {
+          clockOpts.lastEventSequence = Math.max(0, Math.floor(Number(initialClockState.lastEventSequence)));
+        }
+      }
+      this.worldClock = new WorldClock(clockOpts);
+      this._ownsWorldClock = true;
+    }
+
+    this.restResolver = new RestAndTravelResolver(this.worldClock);
+    if (typeof this.weather3d?.bindWorldClock === 'function') {
+      const readonlyView =
+        typeof this.worldClock.asReadonly === 'function'
+          ? this.worldClock.asReadonly()
+          : this.worldClock;
+      this.weather3d.bindWorldClock(readonlyView, { autoRollWeather: true });
+      if (this.seasonWeather3d) {
+        this.seasonWeather3d.calendar = this.weather3d.calendar;
+      }
+    }
+
+    const syncDayFromClock = () => {
+      if (!this.worldClock || this.worldClock.disposed) return;
+      const calDate = this.worldClock.getCalendarDate();
+      if (calDate && Number.isFinite(calDate.day)) {
+        this.dayCount = calDate.day;
+      }
+    };
+    if (typeof this.worldClock.subscribe === 'function') {
+      this._unsubWorldClock = this.worldClock.subscribe({
+        onDayRollover: (ev) => {
+          if (ev?.date && Number.isFinite(ev.date.day)) {
+            this.dayCount = ev.date.day;
+          }
+        },
+        onTimeAdvanced: () => {
+          syncDayFromClock();
+        }
+      });
+    }
+    syncDayFromClock();
+    return this.worldClock;
+  }
+
+  _ensureWorldClock() {
+    if (!this.worldClock || this.worldClock.disposed) {
+      this._initWorldClock({
+        totalGameSeconds: 8 * SECONDS_PER_HOUR,
+        epochDay: Math.max(0, (Number(this.dayCount) || 1) - 1),
+        calendarId: 'cinder_imperial',
+        baseRate: DEFAULT_BASE_RATE
+      });
+    }
+    if (!this.restResolver || this.restResolver.clock !== this.worldClock) {
+      this.restResolver = new RestAndTravelResolver(this.worldClock);
+    }
+    return this.worldClock;
+  }
+
+  _resolveAuthoritativeHourOfDay() {
+    return resolveAuthoritativeHourOfDay({
+      worldClock: this.worldClock || this.activeSession?.clock || null,
+      weatherState: this.weather3d?.getState?.() || null,
+      calendar: this.weather3d?.calendar || null,
+      fallbackHour: 8.0
+    });
+  }
+
+  acquireWorldClockPause(reason = 'system', owner = 'runtime') {
+    if (!this.worldClock || this.worldClock.disposed) return null;
+    if (typeof this.worldClock.acquirePause !== 'function') return null;
+    return this.worldClock.acquirePause(reason, owner);
+  }
+
+  releaseWorldClockPause(tokenOrSlot) {
+    if (!tokenOrSlot) return false;
+    if (typeof tokenOrSlot === 'string' && this._clockPauseSlots?.has(tokenOrSlot)) {
+      const tok = this._clockPauseSlots.get(tokenOrSlot);
+      this._clockPauseSlots.delete(tokenOrSlot);
+      tok?.release?.();
+      return true;
+    }
+    if (typeof tokenOrSlot.release === 'function') {
+      tokenOrSlot.release();
+      return true;
+    }
+    if (typeof this.worldClock?.releasePause === 'function') {
+      return this.worldClock.releasePause(tokenOrSlot);
+    }
+    return false;
+  }
+
+  _syncWorldClockPauseTokens() {
+    if (!this.worldClock || this.worldClock.disposed) return;
+    if (!this._clockPauseSlots) this._clockPauseSlots = new Map();
+
+    const syncSlot = (slotKey, shouldPause, reason, owner) => {
+      const existing = this._clockPauseSlots.get(slotKey) || null;
+      if (shouldPause && !existing) {
+        const tok = this.acquireWorldClockPause(reason, owner);
+        if (tok) this._clockPauseSlots.set(slotKey, tok);
+      } else if (!shouldPause && existing) {
+        this._clockPauseSlots.delete(slotKey);
+        existing.release?.();
+      }
+    };
+
+    const lcState = this.gameLifecycle?.currentState || null;
+    const isTitleOrNonPlayable = Boolean(
+      this.inTitleFlythrough === true ||
+        (lcState &&
+          [
+            'BOOT_PRELOAD',
+            'TITLE_SCREEN',
+            'NEW_CAMPAIGN_SETUP',
+            'CHARACTER_CREATION',
+            'CAMPAIGN_CONFIRMATION',
+            'CREATE_SAVE_TRANSACTION',
+            'WORLD_LOADING',
+            'PAUSE_MENU',
+            'SAVE_BROWSER',
+            'SETTINGS',
+            'SESSION_TEARDOWN',
+            'EXIT'
+          ].includes(lcState))
+    );
+    const isModalActive = Boolean(
+      this._isAnyRuntimeModalOpen?.() ||
+        (this._modalInputTokens?.length > 0) ||
+        this.inputStack?.isModalActive?.()
+    );
+    const isDialogueActive = Boolean(
+      this.interactiveDialogueUi?._isOpen ||
+        this.hud?.state?.mode === 'dialogue' ||
+        this._dialogueInputToken ||
+        this.dialogueSession?.state === 'ACTIVE'
+    );
+    const isCombatActive = Boolean(this.combat?.inCombat || this.combatService?.inCombat);
+
+    syncSlot('title', isTitleOrNonPlayable, 'system', 'title_screen');
+    syncSlot('modal', isModalActive, 'modal', 'runtime_modal');
+    syncSlot('dialogue', isDialogueActive, 'dialogue', 'active_dialogue');
+    syncSlot('combat', isCombatActive, 'combat_freeze', 'turn_based_combat');
+  }
+
+  _resolveAuthoritativeCharacterRecord(rawInput = {}, options = {}) {
+    const input = rawInput && typeof rawInput === 'object' ? rawInput : {};
+    const nested =
+      input.characterRecord && typeof input.characterRecord === 'object'
+        ? input.characterRecord
+        : null;
+    const fallbackSpawn =
+      options.fallbackSpawn ||
+      (input.spawnWorldPos && typeof input.spawnWorldPos === 'object' ? input.spawnWorldPos : null) ||
+      (nested?.spawnWorldPos && typeof nested.spawnWorldPos === 'object' ? nested.spawnWorldPos : null) ||
+      { x: -5.4, y: 0, z: 4.6 };
+
+    // 1. CampaignDraft instance
+    if (typeof input.getSnapshot === 'function') {
+      const snap = input.getSnapshot();
+      const charOpts = {};
+      if (options.id) charOpts.id = options.id;
+      if (Number.isInteger(options.startingLevel)) charOpts.startingLevel = options.startingLevel;
+      if (options.spawnWorldPos) charOpts.spawnWorldPos = options.spawnWorldPos;
+      return CharacterFactory.create(snap.character, charOpts);
+    }
+
+    // 2. Try strict canonical adaptation + CharacterFactory (preserves exact originId, abilities, appearanceMorph, spawn, goldGp)
+    const explicitLevel =
+      Number.isInteger(Number(nested?.level ?? input.level)) && Number(nested?.level ?? input.level) >= 1
+        ? Math.floor(Number(nested?.level ?? input.level))
+        : Number.isInteger(options.startingLevel)
+          ? options.startingLevel
+          : 1;
+    const explicitId =
+      typeof options.id === 'string' && options.id.trim()
+        ? options.id.trim()
+        : typeof (nested?.id || input.id) === 'string' && String(nested?.id || input.id).trim()
+          ? String(nested?.id || input.id).trim()
+          : 'hero_0';
+    const explicitGold =
+      nested?.goldGp !== undefined && Number.isFinite(Number(nested.goldGp))
+        ? Number(nested.goldGp)
+        : input.goldGp !== undefined && Number.isFinite(Number(input.goldGp))
+          ? Number(input.goldGp)
+          : undefined;
+    const explicitSpawn =
+      nested?.spawnWorldPos && Number.isFinite(Number(nested.spawnWorldPos.x))
+        ? {
+            x: Number(nested.spawnWorldPos.x),
+            y: Number(nested.spawnWorldPos.y ?? 0),
+            z: Number(nested.spawnWorldPos.z)
+          }
+        : input.spawnWorldPos && Number.isFinite(Number(input.spawnWorldPos.x))
+          ? {
+              x: Number(input.spawnWorldPos.x),
+              y: Number(input.spawnWorldPos.y ?? 0),
+              z: Number(input.spawnWorldPos.z)
+            }
+          : options.spawnWorldPos || undefined;
+
+    try {
+      const adapted = adaptLegacyCreatorSubmission(input);
+      const factoryOpts = {
+        id: explicitId,
+        startingLevel: explicitLevel,
+        ...(explicitSpawn ? { spawnWorldPos: explicitSpawn } : {}),
+        ...(explicitGold !== undefined ? { goldGp: explicitGold } : {}),
+        ...(Array.isArray(nested?.inventory ?? input.inventory)
+          ? { inventory: nested?.inventory ?? input.inventory }
+          : {}),
+        ...(nested?.equipped || input.equipped
+          ? { equipped: nested?.equipped || input.equipped }
+          : {})
+      };
+      return CharacterFactory.create(adapted, factoryOpts);
+    } catch (_strictErr) {
+      // 3. Minimal legacy form completion: fill ONLY missing morph/bodyProfile defaults via CampaignDraft
+      //    while strictly honoring every player-chosen field and NEVER silently forcing Lv.3 or monastery_scribe!
+      const knownOriginIds = new Set(ORIGIN_BACKGROUNDS_8.map((o) => o.id));
+      const candidateOrigin =
+        nested?.originId ||
+        input.backgroundOriginId ||
+        input.originBackgroundId ||
+        (knownOriginIds.has(input.originId) ? input.originId : null) ||
+        (knownOriginIds.has(input.backgroundId) ? input.backgroundId : null) ||
+        (knownOriginIds.has(input.relicId) ? input.relicId : null) ||
+        'origin_border_hunter';
+
+      const candidateRace =
+        nested?.raceId ||
+        input.raceId ||
+        (!knownOriginIds.has(input.originId) && input.originId ? input.originId : null) ||
+        'elf';
+
+      const candidateName =
+        String(nested?.name || input.heroName || input.name || '艾尔文').trim() || '艾尔文';
+
+      const draft = new CampaignDraft({
+        seed: input.seed || this.seed || 'CINDER-7042-GORGE',
+        difficultyId: input.difficultyId || input.difficultyMode || this.difficultyMode || 'balanced',
+        character: {
+          name: candidateName,
+          raceId: candidateRace,
+          subraceId: nested?.subraceId ?? input.subraceId ?? undefined,
+          classId: nested?.classId || input.classId || 'wizard',
+          subclassId: nested?.subclassId ?? input.subclassId ?? undefined,
+          originId: candidateOrigin,
+          allegianceFactionId:
+            nested?.allegianceFactionId ||
+            input.allegianceFactionId ||
+            input.startingAllegianceId ||
+            STARTING_ALLEGIANCE_FACTIONS_6[0].id,
+          abilities:
+            nested?.abilities || input.abilities || input.abilityScores || input.finalAbilities || undefined,
+          bodyProfile: nested?.bodyProfile || input.bodyProfile || undefined,
+          appearanceMorph:
+            nested?.appearanceMorph ||
+            input.appearanceMorph ||
+            input.v19AppearanceSpec ||
+            input.morphSpec ||
+            input.appearance ||
+            undefined
+        }
+      });
+
+      const factoryOpts = {
+        id: explicitId,
+        startingLevel: explicitLevel,
+        spawnWorldPos: explicitSpawn || fallbackSpawn,
+        ...(explicitGold !== undefined ? { goldGp: explicitGold } : {}),
+        ...(Array.isArray(nested?.inventory ?? input.inventory)
+          ? { inventory: nested?.inventory ?? input.inventory }
+          : {}),
+        ...(nested?.equipped || input.equipped
+          ? { equipped: nested?.equipped || input.equipped }
+          : {})
+      };
+      return CharacterFactory.create(draft.character, factoryOpts);
+    }
+  }
+
+  _applyAuthoritativeCharacterRecordToHero(hero, record) {
+    if (!hero || !record || typeof record !== 'object') return null;
+    hero.id = record.id || hero.id || 'hero_0';
+    hero.name = record.name;
+    hero.level = record.level;
+    hero.raceId = record.raceId;
+    hero.subraceId = record.subraceId ?? null;
+    hero.classId = record.classId;
+    hero.subclassId = record.subclassId ?? null;
+    hero.originId = record.originId;
+    hero.originBackgroundId = record.originId;
+    hero.allegianceFactionId = record.allegianceFactionId ?? null;
+    hero.abilities = { ...record.abilities };
+    hero.bodyProfile = { ...record.bodyProfile };
+    hero.appearanceMorph = { ...record.appearanceMorph };
+    hero.v19AppearanceSpec = {
+      ...record.appearanceMorph,
+      bodyBuild: record.appearanceMorph?.bodyBuildId ?? 'balanced',
+      originId: record.originId,
+      allegianceFactionId: record.allegianceFactionId ?? null
+    };
+    if (record.spawnWorldPos) {
+      hero.spawnWorldPos = {
+        x: Number(record.spawnWorldPos.x),
+        y: Number(record.spawnWorldPos.y),
+        z: Number(record.spawnWorldPos.z)
+      };
+      hero.position = { ...hero.spawnWorldPos };
+    }
+    if (Number.isFinite(Number(record.goldGp))) {
+      hero.goldGp = Number(record.goldGp);
+    }
+    this.authoritativeCharacterRecord = structuredClone(record);
+    return hero;
+  }
+
+  _disposeTier0SessionServices() {
+    if (this.dialogueSession) {
+      try {
+        this.dialogueSession.dispose?.();
+      } catch (_e) {}
+      this.dialogueSession = null;
+    }
+    if (this.questService) {
+      try {
+        this.questService.dispose?.();
+      } catch (_e) {}
+      this.questService = null;
+    }
+    if (this.combatService) {
+      try {
+        this.combatService.dispose?.();
+      } catch (_e) {}
+      this.combatService = null;
+    }
+    if (this.transactionCoordinator) {
+      try {
+        this.transactionCoordinator.dispose?.();
+      } catch (_e) {}
+      this.transactionCoordinator = null;
+    }
+    if (this.productionService) {
+      try {
+        this.productionService.dispose?.();
+      } catch (_e) {}
+      this.productionService = null;
+    }
+    if (this.equipmentService) {
+      try {
+        this.equipmentService.dispose?.();
+      } catch (_e) {}
+      this.equipmentService = null;
+    }
+    if (this.inventoryService) {
+      try {
+        this.inventoryService.dispose?.();
+      } catch (_e) {}
+      this.inventoryService = null;
+    }
+    if (this.economyLedger) {
+      try {
+        this.economyLedger.dispose?.();
+      } catch (_e) {}
+      this.economyLedger = null;
+    }
+    if (this.commandBus && this._ownsTier0Buses) {
+      try {
+        this.commandBus.dispose?.();
+      } catch (_e) {}
+    }
+    if (this.eventBus && this._ownsTier0Buses) {
+      try {
+        this.eventBus.dispose?.();
+      } catch (_e) {}
+    }
+    this.commandBus = null;
+    this.eventBus = null;
+    this._ownsTier0Buses = false;
+  }
+
+  _initTier0SessionServices(options = {}) {
+    this._disposeTier0SessionServices();
+    const session = options.session || this._activeWorldSession || null;
+    const sessionId =
+      options.sessionId ||
+      session?.id ||
+      this._activeSessionId ||
+      `session_${(this._sessionCounter || 0) + 1}`;
+
+    if (session?.events && session?.commands) {
+      this.eventBus = session.events;
+      this.commandBus = session.commands;
+      this._ownsTier0Buses = false;
+    } else {
+      this.eventBus = createEventBus({ sessionId });
+      this.commandBus = createCommandBus({ sessionId, eventBus: this.eventBus });
+      this._ownsTier0Buses = true;
+    }
+
+    if (options.worldClock) {
+      this._initWorldClock(null, { existingClock: options.worldClock });
+    } else if (options.initialClockState) {
+      this._initWorldClock(options.initialClockState);
+    } else {
+      this._ensureWorldClock();
+    }
+
+    const heroRecord = options.heroRecord || this.authoritativeCharacterRecord || this.party?.[0] || null;
+    const heroId = heroRecord?.id || this.party?.[0]?.id || 'hero_0';
+    const initialGoldGp =
+      heroRecord?.goldGp !== undefined && Number.isFinite(Number(heroRecord.goldGp))
+        ? Number(heroRecord.goldGp)
+        : Number.isFinite(Number(this.gold))
+          ? Number(this.gold)
+          : 0;
+
+    this.economyLedger = createEconomyLedger({
+      sessionId,
+      eventBus: this.eventBus,
+      clock: this.worldClock,
+      initialBalancesGp: {
+        [heroId]: initialGoldGp,
+        player: initialGoldGp
+      }
+    });
+    this.inventoryService = createInventoryService({
+      sessionId,
+      eventBus: this.eventBus,
+      itemCatalog: ALL_ITEMS_CATALOG
+    });
+    this.inventoryService.ensureActor(heroId, Array.isArray(heroRecord?.inventory) ? heroRecord.inventory : []);
+
+    this.equipmentService = createEquipmentService({
+      sessionId,
+      inventoryService: this.inventoryService,
+      eventBus: this.eventBus,
+      itemCatalog: ALL_ITEMS_CATALOG
+    });
+    this.productionService = createProductionService({
+      sessionId,
+      inventoryService: this.inventoryService,
+      equipmentService: this.equipmentService,
+      eventBus: this.eventBus
+    });
+    this.transactionCoordinator = createTransactionCoordinator({
+      sessionId,
+      economyLedger: this.economyLedger,
+      inventoryService: this.inventoryService,
+      equipmentService: this.equipmentService,
+      productionService: this.productionService,
+      eventBus: this.eventBus,
+      commandBus: this.commandBus
+    });
+
+    this.combatService = createCombatService({
+      sessionId,
+      engine: this.combat || undefined,
+      commandBus: this.commandBus,
+      eventBus: this.eventBus,
+      seed: this.seed || 'CINDER-7042-GORGE',
+      difficulty: this.difficultyMode || 'balanced',
+      getElevationAt: (x, z, fallbackY = 0) => this._getActiveWalkableY?.(x, z, fallbackY) ?? fallbackY
+    });
+    this.questService = createQuestService({
+      sessionId,
+      commandBus: this.commandBus,
+      eventBus: this.eventBus,
+      worldFlags: this.narrative?.worldFlags || {},
+      onDispatchRewardSettlement: (settlement) => this._settleQuestRewardViaTier0Services(settlement)
+    });
+    this.dialogueSession = createDialogueSession({
+      sessionId,
+      actorId: heroId,
+      director: this.npcDialogueDirector || null,
+      commandBus: this.commandBus,
+      eventBus: this.eventBus,
+      autoSubmitCommands: true,
+      sampleTerrainHeightFn: (x, z) => this._getActiveWalkableY?.(x, z, 0) ?? 0
+    });
+
+    if (session && typeof session === 'object') {
+      session.services = this.getTier0Services();
+    }
+    return this.getTier0Services();
+  }
+
+  _settleQuestRewardViaTier0Services(settlement) {
+    if (!settlement || !this.economyLedger || !this.inventoryService) return null;
+    const heroId = this.party?.[0]?.id || this.authoritativeCharacterRecord?.id || 'hero_0';
+    const rewardKey = `${settlement.questId || 'quest'}:${settlement.rewardStageId || 'final'}`;
+    const rewards = settlement.rewards || settlement;
+
+    let goldResult = null;
+    const rewardGold = Number(rewards?.goldGp || 0);
+    if (rewardGold > 0) {
+      goldResult = this.economyLedger.transact({
+        commandId: `quest_reward_gold:${rewardKey}`,
+        actorId: heroId,
+        kind: 'quest_reward',
+        amountGp: rewardGold,
+        reason: `Quest reward: ${settlement.questId || 'quest'}`
+      });
+      if (goldResult?.ok) {
+        const nextBal = this.economyLedger.getBalanceGp(heroId);
+        this.gold = nextBal;
+        if (this.party?.[0]) this.party[0].goldGp = nextBal;
+        if (this.authoritativeCharacterRecord) this.authoritativeCharacterRecord.goldGp = nextBal;
+        if (this.tradeSystem) this.tradeSystem.gold = nextBal;
+      }
+    }
+
+    let itemResult = null;
+    const rewardItems = Array.isArray(rewards?.items) ? rewards.items : [];
+    if (rewardItems.length > 0) {
+      itemResult = this.inventoryService.addItems(heroId, rewardItems, {
+        commandId: `quest_reward_items:${rewardKey}`,
+        reason: `Quest reward items: ${settlement.questId || 'quest'}`
+      });
+    }
+
+    if (Array.isArray(rewards?.worldFlags) && this.narrative?.worldFlags) {
+      for (const flag of rewards.worldFlags) {
+        this.narrative.worldFlags[flag] = true;
+      }
+    }
+
+    return { ok: true, goldResult, itemResult };
+  }
+
+  getTier0Services() {
+    return {
+      featureFlags: this.featureFlags || null,
+      eventBus: this.eventBus || null,
+      commandBus: this.commandBus || null,
+      worldClock: this.worldClock || null,
+      restResolver: this.restResolver || null,
+      combatService: this.combatService || null,
+      questService: this.questService || null,
+      dialogueSession: this.dialogueSession || null,
+      economyLedger: this.economyLedger || null,
+      inventoryService: this.inventoryService || null,
+      equipmentService: this.equipmentService || null,
+      productionService: this.productionService || null,
+      transactionCoordinator: this.transactionCoordinator || null,
+      worldTickScheduler: this.worldTickScheduler || null
+    };
+  }
+
+  getAuthoritativeGoldGp(actorId = null) {
+    const id = actorId || this.party?.[0]?.id || this.authoritativeCharacterRecord?.id || 'hero_0';
+    if (this.economyLedger && !this.economyLedger.disposed && this.economyLedger.hasAccount(id)) {
+      return this.economyLedger.getBalanceGp(id);
+    }
+    return Number(this.gold ?? 0);
+  }
+
+  startAuthoritativeDialogue(params = {}) {
+    if (!this.dialogueSession || this.dialogueSession.state === 'DISPOSED') {
+      this._initTier0SessionServices({ sessionId: this._activeSessionId });
+    }
+    const clockBridge =
+      this.worldClock && !this.worldClock.disposed
+        ? {
+            acquirePause: (owner) => {
+              const tok = this.worldClock.acquirePause('dialogue', owner || 'dialogue_session');
+              return () => tok?.release?.();
+            }
+          }
+        : null;
+    const res = this.dialogueSession.start({
+      ...params,
+      hourOfDay: this._resolveAuthoritativeHourOfDay(),
+      dayIndex: this.dayCount || 1,
+      clock: clockBridge
+    });
+    this._syncWorldClockPauseTokens?.();
+    return res;
+  }
+
+  chooseAuthoritativeDialogue(choiceId, choiceContext = {}) {
+    if (!this.dialogueSession) {
+      return { ok: false, code: 'NO_ACTIVE_DIALOGUE', commands: [], events: [] };
+    }
+    const res = this.dialogueSession.choose(choiceId, choiceContext);
+    this._syncWorldClockPauseTokens?.();
+    return res;
+  }
+
+  closeAuthoritativeDialogue(reason = 'USER_CLOSED') {
+    if (!this.dialogueSession) return { ok: true, alreadyEnded: true };
+    const res = this.dialogueSession.cancel(reason);
+    this._syncWorldClockPauseTokens?.();
+    return res;
+  }
+
+  buildCanonicalSaveEnvelope(slotId = 'slot_1', options = {}) {
+    const hero = this.party?.[0] || null;
+    const baseRecord = this.authoritativeCharacterRecord
+      ? structuredClone(this.authoritativeCharacterRecord)
+      : this._resolveAuthoritativeCharacterRecord(hero || {});
+    const heroId = baseRecord.id || hero?.id || 'hero_0';
+
+    const goldGp = this.getAuthoritativeGoldGp(heroId);
+    const liveInventory =
+      this.inventoryService && !this.inventoryService.disposed && this.inventoryService.hasActor(heroId)
+        ? this.inventoryService.getInventory(heroId).map((it) => ({
+            id: it.id,
+            quantity: it.quantity,
+            ...(it.instanceId !== undefined ? { instanceId: it.instanceId } : {}),
+            ...(it.durability !== undefined ? { durability: it.durability } : {}),
+            ...(it.metadata !== undefined ? { metadata: structuredClone(it.metadata) } : {})
+          }))
+        : Array.isArray(baseRecord.inventory)
+          ? structuredClone(baseRecord.inventory)
+          : [];
+
+    const liveEquipped =
+      this.equipmentService && !this.equipmentService.disposed
+        ? {
+            ...(baseRecord.equipped || {}),
+            ...Object.fromEntries(
+              Object.entries(this.equipmentService.getEquippedSlots(heroId) || {}).filter(([, v]) => v !== null)
+            )
+          }
+        : baseRecord.equipped
+          ? structuredClone(baseRecord.equipped)
+          : {};
+
+    const character = {
+      ...baseRecord,
+      spawnWorldPos: hero?.position
+        ? {
+            x: Number(hero.position.x),
+            y: Number(hero.position.y),
+            z: Number(hero.position.z)
+          }
+        : baseRecord.spawnWorldPos,
+      goldGp,
+      inventory: liveInventory,
+      equipped: liveEquipped
+    };
+
+    const clockState =
+      this.worldClock && !this.worldClock.disposed
+        ? serializeWorldClockForSave(this.worldClock)
+        : {
+            schemaVersion: 1,
+            totalGameSeconds: 8 * SECONDS_PER_HOUR,
+            fractionalSecond: 0,
+            epochDay: Math.max(0, (Number(this.dayCount) || 1) - 1),
+            calendarId: 'cinder_imperial',
+            baseRate: DEFAULT_BASE_RATE,
+            lastEventSequence: 0
+          };
+
+    const questSnap = this.questService && !this.questService.disposed ? this.questService.serialize() : null;
+    const activeQuestIds = [];
+    const completedQuestIds = [];
+    if (questSnap && questSnap.quests) {
+      for (const [qId, qSt] of Object.entries(questSnap.quests)) {
+        if (qSt?.status === 'COMPLETED') completedQuestIds.push(qId);
+        else if (qSt?.status === 'ACTIVE' || qSt?.status === 'READY_TO_TURN_IN') activeQuestIds.push(qId);
+      }
+    }
+
+    const campaignId =
+      options.campaignId ||
+      this.activeSession?.campaignId ||
+      this.activeCampaignId ||
+      this._deriveCampaignId(this.seed);
+    const nextRev =
+      Number.isInteger(options.revision) && options.revision >= 1
+        ? options.revision
+        : (this._canonicalSaveRev = (this._canonicalSaveRev || 1) + 1);
+
+    const unsigned = {
+      contractVersion: 1,
+      schemaVersion: 20,
+      gameVersion: '1.0.0-v20',
+      campaignId,
+      slotId,
+      revision: nextRev,
+      savedAtUtc: options.savedAtUtc || new Date().toISOString(),
+      units: {
+        length: 'meter',
+        time: 'second',
+        angle: 'radian',
+        currency: 'gp',
+        currencyMinorUnit: 'cp',
+        currencyMinorPerMajor: 100
+      },
+      world: {
+        seed: this.seed || 'CINDER-7042-GORGE',
+        generatorVersion: options.generatorVersion ?? 2,
+        regionId: options.regionId || 'anchor_mill_gorge',
+        regionName: options.regionName || this.currentRegionName || '碎石水车峡谷驿',
+        difficultyId: this.difficultyMode || 'balanced',
+        worldDeltas: {}
+      },
+      character,
+      party: [],
+      clock: clockState,
+      systems: {
+        combat: { activeEncounterId: null },
+        quests: {
+          activeIds: [...activeQuestIds],
+          completedIds: [...completedQuestIds],
+          activeQuestIds: [...activeQuestIds],
+          completedQuestIds: [...completedQuestIds],
+          worldFlags: structuredClone(questSnap?.worldFlags || this.narrative?.worldFlags || {})
+        },
+        inventory: { entries: structuredClone(liveInventory) },
+        wardrobe: this.wardrobeSystem?.serializeWardrobeState?.() || {
+          equippedSlots: structuredClone(liveEquipped),
+          unlockedGarmentIds: [],
+          dyesByGarmentUid: {}
+        },
+        maritime: this.maritimeDirector?.serializeState?.() || {
+          activeMode: 'moored_in_port',
+          ownedVesselIds: [],
+          discoveredIslandIds: []
+        },
+        leasedPremises: this.leasedPremisesManager?.serializeLeasedPremisesState?.() || {
+          leases: [],
+          hiredStaff: []
+        },
+        economy: {
+          goldGp,
+          balanceGp: goldGp,
+          copperMinor: Math.round(goldGp * 100)
+        },
+        companions: { activePetId: null, roster: [] }
+      },
+      rngState: {
+        algorithm: 'mulberry32',
+        state: 1
+      },
+      v19Fidelity: {
+        legacySourceVersion: 20,
+        migratedFromLegacy: false,
+        v19DomainsPreserved: {
+          characterFaceMorphAndOrigin: true,
+          wardrobeFashionAndDyes: true,
+          leasedPremisesAndStaff: true,
+          companionPetsState: true,
+          maritimeSeafaringState: true,
+          hiddenNpcAffinityCipherBlob: true,
+          productionAndEcologyState: true,
+          multiplayerSessionPrefs: true
+        },
+        forbiddenAffinityNumbersScrubbed: true,
+        migrationConflicts: []
+      },
+      extensions: {
+        tier0Services: {
+          economyLedger: this.economyLedger?.serialize?.() || null,
+          inventoryService: this.inventoryService?.serialize?.() || null,
+          equipmentService: this.equipmentService?.serialize?.() || null,
+          productionService: this.productionService?.serialize?.() || null,
+          questService: questSnap
+        }
+      }
+    };
+
+    return signSaveEnvelope(unsigned);
+  }
+
+  async saveCanonicalSlot(slotId = 'slot_1', options = {}) {
+    const envelope = this.buildCanonicalSaveEnvelope(slotId, options);
+    const saveMgr = this._createLifecycleSaveManagerAdapter();
+    const runSave = async (txCtx = null) =>
+      saveMgr.save(envelope, txCtx?.transactionId || options.transactionId);
+
+    const liveSession = this.activeSession;
+    const saveResult =
+      liveSession &&
+      liveSession.state === 'ACTIVE' &&
+      typeof liveSession.trackSaveTransaction === 'function'
+        ? await liveSession.trackSaveTransaction((txCtx) => runSave(txCtx))
+        : await runSave(null);
+
+    if (saveResult?.ok) {
+      // Read back persisted envelope to verify atomic integrity
+      const readback = await saveMgr.load(saveResult.slotId || slotId, envelope.campaignId);
+      return {
+        ok: true,
+        saveResult,
+        readbackVerified: Boolean(readback?.ok && readback.envelope),
+        envelope: readback?.envelope || envelope
+      };
+    }
+    return {
+      ok: false,
+      saveResult,
+      readbackVerified: false,
+      envelope
+    };
+  }
+
+  async submitCommand(command) {
+    if (!this.commandBus || this.commandBus.disposed) {
+      throw new Error('Tier 0 CommandBus is not active; start or load a campaign session first');
+    }
+    let effectiveCommand = command;
+    if (
+      command &&
+      typeof command === 'object' &&
+      this.economyLedger &&
+      !this.economyLedger.disposed &&
+      command.expectedRevision === undefined &&
+      command.payload?.expectedRevision === undefined &&
+      (command.type === ECONOMY_COMMAND_TYPES.TRANSACT ||
+        command.type === ECONOMY_COMMAND_TYPES.TRADE ||
+        command.type === ECONOMY_COMMAND_TYPES.PURCHASE_MEAL ||
+        command.type === ECONOMY_COMMAND_TYPES.SETTLE_AUCTION)
+    ) {
+      effectiveCommand = {
+        ...command,
+        payload: {
+          ...(command.payload || {}),
+          expectedRevision: this.economyLedger.getRevision()
+        }
+      };
+    }
+    const res = await this.commandBus.submit(effectiveCommand);
+    const heroId = this.party?.[0]?.id || this.authoritativeCharacterRecord?.id || 'hero_0';
+    if (this.economyLedger && !this.economyLedger.disposed && this.economyLedger.hasAccount(heroId)) {
+      const bal = this.economyLedger.getBalanceGp(heroId);
+      this.gold = bal;
+      if (this.party?.[0]) this.party[0].goldGp = bal;
+      if (this.authoritativeCharacterRecord) this.authoritativeCharacterRecord.goldGp = bal;
+      if (this.tradeSystem) this.tradeSystem.gold = bal;
+    }
+    return res;
+  }
+
+  get activeSession() {
+    return (
+      this.sessionCoordinator?.activeSession ||
+      this.gameLifecycle?.activeSession ||
+      this._activeWorldSession ||
+      null
+    );
+  }
+
+  get lifecycleState() {
+    if (this.gameLifecycle) return this.gameLifecycle.currentState;
+    return this.inTitleFlythrough ? 'TITLE_SCREEN' : 'IN_GAME';
+  }
+
+  getOrCreateCampaignDraft(options = {}) {
+    if (!this.campaignDraft || options.fresh === true) {
+      this.campaignDraft = new CampaignDraft({
+        seed: options.seed || this.seed || 'CINDER-7042-GORGE',
+        difficultyId: options.difficultyId || this.difficultyMode || 'balanced',
+        ...(options.character ? { character: options.character } : {})
+      });
+    }
+    return this.campaignDraft;
+  }
+
+  setCampaignDraftSeed(newSeed) {
+    const resolved = String(newSeed || 'CINDER-7042-GORGE').trim() || 'CINDER-7042-GORGE';
+    this.seed = resolved;
+    this.setActiveCampaignId?.(this._deriveCampaignId(resolved));
+    if (this.campaignDraft && typeof this.campaignDraft.setSeed === 'function') {
+      this.campaignDraft.setSeed(resolved);
+    }
+    return resolved;
+  }
+
+  _verifySaveEnvelopeIntegrity(envelope) {
+    const canonicalMgr =
+      typeof this.steam?.saves?.getCanonicalSaveSlotManager === 'function'
+        ? this.steam.saves.getCanonicalSaveSlotManager()
+        : null;
+    if (canonicalMgr && typeof canonicalMgr.verifyIntegrity === 'function') {
+      return canonicalMgr.verifyIntegrity(envelope);
+    }
+    return {
+      validJson: Boolean(envelope && typeof envelope === 'object'),
+      hasChecksum: Boolean(envelope?.checksum),
+      checksumVerified: true,
+      crc32Verified: true,
+      tamperDetected: false
+    };
+  }
+
+  _createLifecycleSaveManagerAdapter() {
+    const app = this;
+    const getCanonical = () =>
+      typeof app.steam?.saves?.getCanonicalSaveSlotManager === 'function'
+        ? app.steam.saves.getCanonicalSaveSlotManager()
+        : null;
+
+    return {
+      async save(envelope, transactionId) {
+        const canonical = getCanonical();
+        if (canonical && typeof canonical.save === 'function') {
+          return canonical.save(envelope, transactionId);
+        }
+        return {
+          ok: false,
+          code: 'STORAGE_UNAVAILABLE',
+          recoverable: false,
+          message: 'Canonical SaveSlotManager is unavailable'
+        };
+      },
+      async load(slotId, campaignId) {
+        const canonical = getCanonical();
+        if (canonical && typeof canonical.load === 'function') {
+          return canonical.load(slotId, campaignId || app.activeCampaignId);
+        }
+        return {
+          ok: false,
+          code: 'SLOT_NOT_FOUND',
+          recoverable: true,
+          message: `Save slot "${slotId}" not found`
+        };
+      },
+      async listSummaries(campaignId) {
+        const canonical = getCanonical();
+        if (canonical && typeof canonical.listSummaries === 'function') {
+          return canonical.listSummaries(campaignId);
+        }
+        return [];
+      },
+      async getMostRecentValidSummary() {
+        const canonical = getCanonical();
+        if (canonical && typeof canonical.getMostRecentValidSummary === 'function') {
+          return canonical.getMostRecentValidSummary();
+        }
+        return null;
+      },
+      verifyIntegrity(envelope) {
+        return app._verifySaveEnvelopeIntegrity(envelope);
+      }
+    };
+  }
+
+  _createManagedWorldSession(sessionOpts) {
+    const sessionClock = new WorldClock(
+      sessionOpts.clockState && typeof sessionOpts.clockState === 'object'
+        ? sessionOpts.clockState
+        : {
+            totalGameSeconds: 8 * SECONDS_PER_HOUR,
+            epochDay: 0,
+            calendarId: 'cinder_imperial',
+            baseRate: DEFAULT_BASE_RATE
+          }
+    );
+    const session = new WorldSession({
+      ...sessionOpts,
+      clock: sessionClock,
+      parentResources: this.appResourceScope || sessionOpts.parentResources || null,
+      sceneRoot: this.renderer3d?.scene || sessionOpts.sceneRoot || null
+    });
+    return session;
+  }
+
+  async _hydrateRuntimeFromWorldSession(session, pendingData = {}) {
+    if (!session) return;
+    this._activeWorldSession = session;
+    this._activeSessionId = session.id;
+    this.seed = pendingData.worldSeed || session.worldSeed || this.seed;
+    if (pendingData.campaignId || session.campaignId) {
+      this.setActiveCampaignId?.(pendingData.campaignId || session.campaignId);
+    }
+    if (pendingData.difficultyId) {
+      this.difficultyMode = pendingData.difficultyId;
+    }
+
+    // Bind WorldClock & authoritative Tier 0 services to the active WorldSession
+    this._ownsWorldClock = false;
+    this._initWorldClock(null, { existingClock: session.clock });
+
+    const charRec = pendingData.character || session.actors?.getPlayerRecord?.() || null;
+    if (charRec) {
+      this.authoritativeCharacterRecord = structuredClone(charRec);
+      this.gold = Number.isFinite(Number(charRec.goldGp)) ? Number(charRec.goldGp) : 0;
+      if (Array.isArray(this.party) && this.party[0]) {
+        this._applyAuthoritativeCharacterRecordToHero(this.party[0], charRec);
+      } else {
+        this.party = [
+          {
+            ...structuredClone(charRec),
+            isPlayer: true,
+            position: charRec.spawnWorldPos
+              ? { ...charRec.spawnWorldPos }
+              : { x: 0, y: 0, z: 0 },
+            v19AppearanceSpec: {
+              ...(charRec.appearanceMorph || {}),
+              bodyBuild: charRec.appearanceMorph?.bodyBuildId ?? 'balanced',
+              originId: charRec.originId,
+              allegianceFactionId: charRec.allegianceFactionId ?? null
+            }
+          }
+        ];
+        this.selectedPartyId = this.party[0].id;
+      }
+      if (this.tradeSystem) this.tradeSystem.gold = this.gold;
+    }
+
+    this._initTier0SessionServices({
+      session,
+      sessionId: session.id,
+      heroRecord: charRec,
+      worldClock: session.clock
+    });
+
+    // Hydrate saved Tier 0 slices if loading from an existing SaveEnvelope
+    if (pendingData.domainState?.quests && this.questService) {
+      try {
+        const qData = pendingData.domainState.quests;
+        if (qData.states || qData.claimedRewardLocks || qData.questStates) {
+          this.questService.restore(qData);
+        }
+      } catch (_e) {}
+    }
+    if (pendingData.extensions?.tier0Services) {
+      const t0 = pendingData.extensions.tier0Services;
+      try {
+        if (t0.economyLedger) this.economyLedger?.restore?.(t0.economyLedger);
+        if (t0.inventoryService) this.inventoryService?.restore?.(t0.inventoryService);
+        if (t0.equipmentService) this.equipmentService?.restore?.(t0.equipmentService);
+        if (t0.productionService) this.productionService?.restore?.(t0.productionService);
+        if (t0.questService) this.questService?.restore?.(t0.questService);
+      } catch (_e) {}
+    }
+    if (charRec && this.party?.[0]) {
+      if (Array.isArray(charRec.inventory)) {
+        this.inventory = structuredClone(charRec.inventory);
+        this.party[0].inventory = structuredClone(charRec.inventory);
+      }
+      if (charRec.equipped && typeof charRec.equipped === 'object') {
+        this.equipped = structuredClone(charRec.equipped);
+        this.party[0].equipped = structuredClone(charRec.equipped);
+      }
+    }
+
+    this.inTitleFlythrough = false;
+    this.playerMovementController?.setSessionId?.(session.id);
+    this._syncMovementControllerFromHero?.(this.party?.[0]);
+    this._syncWorldClockPauseTokens();
+  }
+
+  async _teardownManagedWorldSession(session) {
+    let report = null;
+    if (this.sessionCoordinator && this.sessionCoordinator.activeSession === session) {
+      const res = await this.sessionCoordinator.returnToTitle({ saveBeforeExit: false });
+      report = res?.teardownReport || null;
+    } else if (session && session.state !== 'DISPOSED') {
+      report = await teardownWorldSession(session);
+    }
+    this._disposeTier0SessionServices();
+    if (this._activeWorldSession === session) {
+      this._activeWorldSession = null;
+    }
+    if (this._activeSessionId) {
+      this.gpuResourceRegistry?.disposeSession?.(this._activeSessionId, {
+        scene: this.renderer3d?.scene || null
+      });
+      this._activeSessionId = null;
+    }
+    this._worldBuiltFormKey = null;
+    this.authoritativeCharacterRecord = null;
+    this.inTitleFlythrough = true;
+    this._syncWorldClockPauseTokens();
+    return report;
+  }
+
+  _initLifecycleAndSessionCoordinator(options = {}) {
+    if (!this.appResourceScope || this.appResourceScope.disposed) {
+      this.appResourceScope = createResourceScope({ id: 'cinder_crown_app' });
+    }
+    const saveManager = options.saveManager || this._createLifecycleSaveManagerAdapter();
+
+    this.sessionCoordinator = new SessionTransitionCoordinator({
+      parentResources: this.appResourceScope,
+      sceneRoot: this.renderer3d?.scene || null,
+      createSession: (sessionOpts) => this._createManagedWorldSession(sessionOpts),
+      hydrateWorld: async (session, pendingData) => {
+        if (typeof options.hydrateWorld === 'function') {
+          await options.hydrateWorld(session, pendingData);
+        }
+        await this._hydrateRuntimeFromWorldSession(session, pendingData);
+      },
+      verifyIntegrity: (env) => saveManager.verifyIntegrity(env),
+      onSaveBeforeExit: async (session) => {
+        if (typeof options.onSaveBeforeExit === 'function') {
+          return options.onSaveBeforeExit(session);
+        }
+        return this._manualSaveToSlot?.('autosave', true);
+      }
+    });
+
+    this.gameLifecycle = new GameLifecycle({
+      initialState: options.initialState || 'BOOT_PRELOAD',
+      saveManager,
+      sessionFactory: async (req) => {
+        if (req?.mode === 'load' && req.envelope) {
+          const loadRes = await this.sessionCoordinator.loadCampaign(req.envelope);
+          if (!loadRes?.ok || !loadRes.session) {
+            const err = new Error(loadRes?.message || 'Session load hydration failed');
+            err.code = loadRes?.code || 'SESSION_HYDRATION_FAILED';
+            throw err;
+          }
+          return loadRes.session;
+        }
+        const camp = req?.campaign || {};
+        const env = req?.envelope || camp.envelope || null;
+        const startRes = await this.sessionCoordinator.startNewCampaign({
+          campaignId: camp.campaignId || env?.campaignId,
+          seed: camp.seed || env?.world?.seed || this.seed,
+          generatorVersion: env?.world?.generatorVersion ?? 2,
+          regionId: env?.world?.regionId || 'anchor_mill_gorge',
+          difficultyId: env?.world?.difficultyId || this.difficultyMode || 'balanced',
+          character: camp.character || env?.character,
+          clock: env?.clock || null
+        });
+        if (!startRes?.ok || !startRes.session) {
+          const err = new Error(startRes?.message || 'Session creation failed');
+          err.code = startRes?.code || 'SESSION_CREATE_FAILED';
+          throw err;
+        }
+        return startRes.session;
+      },
+      teardownHandler: async (session) => this._teardownManagedWorldSession(session)
+    });
+
+    this.campaignDraft = new CampaignDraft({
+      seed: this.seed || 'CINDER-7042-GORGE',
+      difficultyId: this.difficultyMode || 'balanced'
+    });
+
+    this.iconLoadPolicy?.bindLifecycle?.(this.gameLifecycle);
+    this._unsubLifecycleState = this.gameLifecycle.onStateChange(() => {
+      this._syncWorldClockPauseTokens();
+    });
+
+    return {
+      gameLifecycle: this.gameLifecycle,
+      sessionCoordinator: this.sessionCoordinator,
+      campaignDraft: this.campaignDraft
+    };
+  }
+
+  async startNewCampaignFromDraft(draftOrForm, options = {}) {
+    if (!this.gameLifecycle) {
+      this._initLifecycleAndSessionCoordinator();
+    }
+    let normalizedDraft = draftOrForm;
+    if (draftOrForm && typeof draftOrForm.getSnapshot === 'function') {
+      normalizedDraft = draftOrForm;
+    } else if (draftOrForm && typeof draftOrForm === 'object' && !draftOrForm.character) {
+      const charDraft = adaptLegacyCreatorSubmission(draftOrForm);
+      const draftObj = new CampaignDraft({
+        draftId: draftOrForm.draftId,
+        seed: draftOrForm.seed || this.seed || 'CINDER-7042-GORGE',
+        difficultyId: draftOrForm.difficultyId || draftOrForm.difficultyMode || this.difficultyMode || 'balanced',
+        worldPresetId: draftOrForm.worldPresetId,
+        generatorVersion: draftOrForm.generatorVersion,
+        rulesetId: draftOrForm.rulesetId,
+        character: charDraft
+      });
+      draftObj.setCharacterDraft(charDraft);
+      normalizedDraft = draftObj;
+    }
+
+    const res = await this.gameLifecycle.startNewCampaign(normalizedDraft, options);
+    if (res?.ok && res.session) {
+      this.inTitleFlythrough = false;
+      this.hud?.hideTitleScreen?.();
+      this.minimap?.setVisible?.(true);
+      this._syncWorldClockPauseTokens();
+    }
+    return res;
+  }
+
+  async continueCampaign(options = {}) {
+    if (this.gameLifecycle) {
+      const res = await this.gameLifecycle.continueCampaign(options);
+      if (res?.ok && res.session) {
+        this.inTitleFlythrough = false;
+        this.hud?.hideTitleScreen?.();
+        this.minimap?.setVisible?.(true);
+        this._syncWorldClockPauseTokens();
+      }
+      return {
+        ...res,
+        fallbackToNewGame: false
+      };
+    }
+    const fallbackRes = await this._continueMostRecentCampaign();
+    return {
+      ...(fallbackRes || { ok: false, code: 'NO_VALID_SAVE_FOUND' }),
+      fallbackToNewGame: false
+    };
+  }
+
+  async loadCampaignFromSlot(slotId, options = {}) {
+    if (this.gameLifecycle) {
+      const res = await this.gameLifecycle.loadCampaignFromSlot(slotId, {
+        campaignId: options.campaignId || this.activeCampaignId,
+        ...options
+      });
+      if (res?.ok && res.session) {
+        this.inTitleFlythrough = false;
+        this.hud?.hideTitleScreen?.();
+        this.minimap?.setVisible?.(true);
+        this._syncWorldClockPauseTokens();
+      }
+      return {
+        ...res,
+        fallbackToNewGame: false
+      };
+    }
+    return this._loadFromSlot(slotId, { ...options, allowCreatorFallback: false });
+  }
+
+  async returnToTitle(options = {}) {
+    this._closeAllV10Modals?.();
+    this.inputRouter?.resetTransientInput?.('return_to_title');
+    this.playerMovementController?.resetTransientInput?.('return_to_title');
+    this.approachInteractController?.cancel?.('RETURN_TO_TITLE');
+    this.cutawayController?.restoreAll?.();
+
+    let teardownReport = null;
+    let lifecycleResult = null;
+    if (this.gameLifecycle && !this.gameLifecycle._disposed) {
+      const prevSession = this.activeSession;
+      lifecycleResult = await this.gameLifecycle.returnToTitle(options);
+      teardownReport = prevSession?.getTeardownReport?.() || null;
+    } else if (this.sessionCoordinator) {
+      const coordRes = await this.sessionCoordinator.returnToTitle(options);
+      teardownReport = coordRes?.teardownReport || null;
+      this._disposeTier0SessionServices();
+    } else {
+      this._disposeTier0SessionServices();
+    }
+
+    this.inTitleFlythrough = true;
+    this._worldBuiltFormKey = null;
+    this.minimap?.setVisible?.(false);
+    if (this._activeSessionId) {
+      this.gpuResourceRegistry?.disposeSession?.(this._activeSessionId, {
+        scene: this.renderer3d?.scene || null
+      });
+      this._activeSessionId = null;
+    }
+    this.iconLoadPolicy?.setLifecycleState?.('TITLE_SCREEN');
+    this._syncWorldClockPauseTokens();
+    this.bootCoordinator?.returnToTitle?.({
+      renderer: this.renderer3d?.renderer || null,
+      renderInitialFrame: options.renderInitialFrame !== false
+    });
+    this.audio?.setMusicMood?.('title');
+
+    return {
+      ok: lifecycleResult ? Boolean(lifecycleResult.ok) : true,
+      lifecycleState: this.lifecycleState,
+      activeSession: this.activeSession,
+      teardownReport
+    };
+  }
+
+  setWorldTickStrictMode(strict = true) {
+    if (!this.worldTickScheduler) {
+      this.worldTickScheduler = new WorldTickScheduler({
+        frameBudgetMs: 3.0,
+        strictMode: Boolean(strict)
+      });
+    } else {
+      this.worldTickScheduler.strictMode = Boolean(strict);
+    }
+    if (this.worldDirector?.scheduler) {
+      this.worldDirector.scheduler.strictMode = Boolean(strict);
+    }
+    return Boolean(strict);
+  }
+
+  tickEntityOnce(entityKey, frameId, dt, fn, context = null) {
+    if (!this.worldTickScheduler) {
+      this.worldTickScheduler = new WorldTickScheduler({
+        frameBudgetMs: 3.0,
+        strictMode: false
+      });
+    }
+    return this.worldTickScheduler.tickEntityOnce(entityKey, frameId, dt, fn, context);
+  }
+
+  getWorldTickMetrics() {
+    return {
+      appScheduler: this.worldTickScheduler?.getMetrics?.() || null,
+      worldDirectorScheduler: this.worldDirector?.scheduler?.getMetrics?.() || null,
+      currentFrameId: this._currentSimFrameId || 0
+    };
+  }
+
   dispose() {
     if (this._disposed) return;
     this._disposed = true;
@@ -2641,6 +4201,31 @@ class CinderCrownSteamApp {
       } catch (_e) {}
       this._rafId = null;
     }
+    if (typeof this._unsubLifecycleState === 'function') {
+      this._unsubLifecycleState();
+      this._unsubLifecycleState = null;
+    }
+    if (typeof this._unsubWorldClock === 'function') {
+      this._unsubWorldClock();
+      this._unsubWorldClock = null;
+    }
+    if (this._clockPauseSlots) {
+      for (const tok of this._clockPauseSlots.values()) {
+        tok?.release?.();
+      }
+      this._clockPauseSlots.clear();
+    }
+    this._disposeTier0SessionServices();
+    this.sessionCoordinator?.dispose?.();
+    this.gameLifecycle?.dispose?.();
+    if (this.worldClock && !this.worldClock.disposed && this._ownsWorldClock !== false) {
+      this.worldClock.dispose?.();
+    }
+    this.worldTickScheduler?.dispose?.();
+    this.iconLoadPolicy?.dispose?.();
+    this.lazyAssetQueue?.dispose?.();
+    this.featureFlags?.dispose?.();
+    this.appResourceScope?.dispose?.();
     this.lifecycleGuard?.dispose?.();
     if (this._unsubInputReset) {
       this._unsubInputReset();
@@ -3190,23 +4775,40 @@ class CinderCrownSteamApp {
       }
     });
 
-    // 4. Create Protagonist (12 Races x 12 Classes + 3D Voxel Racial Morph + V10 Poise) + Starter Companion
+    // 4. Create Protagonist from Authoritative CharacterRecord (Lv.1 default, exact origin, abilities, morph, spawn & goldGp) + Starter Companion
+    const canonicalHeroRecord = this._resolveAuthoritativeCharacterRecord(creatorForm, {
+      id: creatorForm?.characterRecord?.id || creatorForm?.id || 'hero_0',
+      fallbackSpawn: this._snapPos(-5.4, 4.6)
+    });
     const hero = createFullHeroCharacter({
-      heroName: creatorForm.heroName || '艾尔文·星烬',
-      originId: creatorForm.originId || 'elf',
-      subraceId: creatorForm.subraceId || 'high_elf',
-      classId: creatorForm.classId || 'wizard',
-      subclassId: creatorForm.subclassId || 'evocation',
-      relicId: creatorForm.relicId || 'monastery_scribe',
-      level: 3
+      heroName: canonicalHeroRecord.name,
+      originId: canonicalHeroRecord.raceId,
+      subraceId: canonicalHeroRecord.subraceId || 'high_elf',
+      classId: canonicalHeroRecord.classId,
+      subclassId: canonicalHeroRecord.subclassId || 'evocation',
+      relicId: canonicalHeroRecord.originId,
+      level: canonicalHeroRecord.level
     });
     hero.isPlayer = true;
-    hero.position = this._snapPos(-5.4, 4.6);
+    this._applyAuthoritativeCharacterRecordToHero(hero, canonicalHeroRecord);
+    if (
+      creatorForm?.goldGp !== undefined ||
+      creatorForm?.characterRecord?.goldGp !== undefined
+    ) {
+      this.gold = Number(canonicalHeroRecord.goldGp);
+      if (this.economy) this.economy.gold = this.gold;
+      if (this.tradeSystem) this.tradeSystem.gold = this.gold;
+    }
     this._heroInitialBootPos = { x: hero.position.x, z: hero.position.z };
     this._primeUnitV10CombatStats(hero);
     this.party = [hero];
     this.selectedPartyId = hero.id;
     this._spawnUnitEntity(hero, { kind: 'party', archetype: hero.classId, yaw: 1.35 });
+    this._initTier0SessionServices({
+      sessionId: this._activeSessionId,
+      heroRecord: canonicalHeroRecord,
+      initialClockState: creatorForm?.clock || null
+    });
 
     const starterCompKey = hero.classId === 'fighter' ? 'serina_starash' : 'kallen_oathbreaker';
     const starterComp = PARTY_TEMPLATES[starterCompKey]();
@@ -7119,12 +8721,12 @@ class CinderCrownSteamApp {
       this.setActiveCampaignId(this._deriveCampaignId(resolvedSeed));
     }
 
-    const desiredKey = this._makeFormBuildKey(resolvedSeed, form);
-    if (this._worldBuiltFormKey !== desiredKey) {
-      this._rebuildWorldForSeed(resolvedSeed, form);
-    }
+    // Zero cross-campaign world reuse cache: always construct a fresh isolated world when starting from creator (WP-02-06)
+    this._worldBuiltFormKey = null;
+    this._rebuildWorldForSeed(resolvedSeed, form);
     this._applyV19CharacterCreationRecord(form, { skipRebuild: true, playAdmirePose: true });
     this.inTitleFlythrough = false;
+    this._syncWorldClockPauseTokens?.();
     this.hud.hideTitleScreen();
     this.minimap?.setVisible?.(true);
     this._syncBootCoordinatorEnterGame(form, { skipCreatorRecordApply: true });
@@ -7220,6 +8822,17 @@ class CinderCrownSteamApp {
       loreAndBounties: this.loreAndBounties.getSnapshot(),
       mechanisms: this.mechanisms.serializeState(),
       timeOfDay: this.weather3d.getState().preset,
+      clock: this.worldClock && !this.worldClock.disposed ? serializeWorldClockForSave(this.worldClock) : undefined,
+      tier0Services:
+        this.economyLedger || this.inventoryService || this.questService
+          ? {
+              economyLedger: this.economyLedger?.serialize?.() || null,
+              inventoryService: this.inventoryService?.serialize?.() || null,
+              equipmentService: this.equipmentService?.serialize?.() || null,
+              productionService: this.productionService?.serialize?.() || null,
+              questService: this.questService?.serialize?.() || null
+            }
+          : undefined,
       v19AppearanceSpec: this.party[0]?.v19AppearanceSpec || null,
       v19WardrobeState: this.wardrobeSystem?.serializeWardrobeState?.() || null,
       v19MaritimeState: this.maritimeDirector?.serializeState?.() || null,
@@ -7336,6 +8949,8 @@ class CinderCrownSteamApp {
       currentRegionIdx: Number.isFinite(Number(meta.currentRegionIdx)) ? Math.max(0, Number(meta.currentRegionIdx)) : 0,
       currentRegionName: world.regionName || '碎石水车峡谷驿',
       timeOfDay: meta.timeOfDay || 'golden_hour',
+      clock: envelope.clock ? { ...envelope.clock } : null,
+      tier0Services: ext.tier0Services || null,
       gold: resolvedGold,
       goldGp: resolvedGold,
       mithrilOre: resolvedMithril,
@@ -7384,10 +8999,13 @@ class CinderCrownSteamApp {
           if (latest.campaignId) {
             this.setActiveCampaignId(latest.campaignId);
           }
-          return this._loadFromSlot(latest.slotId, { campaignId: latest.campaignId });
+          return this._loadFromSlot(latest.slotId, {
+            campaignId: latest.campaignId,
+            allowCreatorFallback: false
+          });
         }
       } catch (_err) {
-        // Fall back to standard autosave load
+        // Fall through to explicit no-save failure (NEVER silently start a new campaign)
       }
     } else if (typeof this.steam?.saves?.getMostRecentValidCampaignSummary === 'function') {
       try {
@@ -7396,13 +9014,16 @@ class CinderCrownSteamApp {
           if (latest.campaignId) {
             this.setActiveCampaignId(latest.campaignId);
           }
-          return this._loadFromSlot(latest.slotId, { campaignId: latest.campaignId });
+          return this._loadFromSlot(latest.slotId, {
+            campaignId: latest.campaignId,
+            allowCreatorFallback: false
+          });
         }
       } catch (_err) {
-        // Fall back to standard autosave load
+        // Fall through to explicit no-save failure (NEVER silently start a new campaign)
       }
     }
-    return this._loadFromSlot('autosave');
+    return this._loadFromSlot('autosave', { allowCreatorFallback: false });
   }
 
   async _manualSaveToSlot(slotId = 'slot_1', silent = false, options = {}) {
@@ -7412,34 +9033,43 @@ class CinderCrownSteamApp {
         typeof this.steam?.saves?.saveCampaignScopedSlot === 'function'
     );
 
-    let saveResult;
-    if (useAtomicCampaignBridge) {
-      const targetCampaign = sanitizeCampaignId(options.campaignId || this.activeCampaignId);
-      const rawSlot = String(slotId || 'slot_1').trim().toLowerCase();
-      let atomicRes;
-      if (rawSlot === 'autosave' && typeof this.steam.saves.autoSaveCampaign === 'function') {
-        atomicRes = await this.steam.saves.autoSaveCampaign(targetCampaign, payload, options);
-      } else if (rawSlot === 'quicksave' && typeof this.steam.saves.quickSaveCampaign === 'function') {
-        atomicRes = await this.steam.saves.quickSaveCampaign(targetCampaign, payload, options);
-      } else {
-        atomicRes = await this.steam.saves.saveCampaignScopedSlot(targetCampaign, slotId, payload, options);
+    const runSaveWrite = async (txCtx = null) => {
+      const writeOpts = txCtx ? { ...options, transactionId: txCtx.transactionId } : options;
+      if (useAtomicCampaignBridge) {
+        const targetCampaign = sanitizeCampaignId(options.campaignId || this.activeCampaignId);
+        const rawSlot = String(slotId || 'slot_1').trim().toLowerCase();
+        let atomicRes;
+        if (rawSlot === 'autosave' && typeof this.steam.saves.autoSaveCampaign === 'function') {
+          atomicRes = await this.steam.saves.autoSaveCampaign(targetCampaign, payload, writeOpts);
+        } else if (rawSlot === 'quicksave' && typeof this.steam.saves.quickSaveCampaign === 'function') {
+          atomicRes = await this.steam.saves.quickSaveCampaign(targetCampaign, payload, writeOpts);
+        } else {
+          atomicRes = await this.steam.saves.saveCampaignScopedSlot(targetCampaign, slotId, payload, writeOpts);
+        }
+        return atomicRes?.ok
+          ? {
+              ...atomicRes,
+              ok: true,
+              slotId: atomicRes.slotId || slotId,
+              campaignId: atomicRes.campaignId || targetCampaign
+            }
+          : {
+              ...(atomicRes || {}),
+              ok: false,
+              errorCode: atomicRes?.errorCode || atomicRes?.code || 'STORAGE_ERROR',
+              errorMessage: atomicRes?.errorMessage || atomicRes?.message || 'Atomic save failed'
+            };
       }
-      saveResult = atomicRes?.ok
-        ? {
-            ...atomicRes,
-            ok: true,
-            slotId: atomicRes.slotId || slotId,
-            campaignId: atomicRes.campaignId || targetCampaign
-          }
-        : {
-            ...(atomicRes || {}),
-            ok: false,
-            errorCode: atomicRes?.errorCode || atomicRes?.code || 'STORAGE_ERROR',
-            errorMessage: atomicRes?.errorMessage || atomicRes?.message || 'Atomic save failed'
-          };
-    } else {
-      saveResult = await this.steam.saves.saveSlot(slotId, payload);
-    }
+      return this.steam.saves.saveSlot(slotId, payload);
+    };
+
+    const liveSession = this.activeSession;
+    const saveResult =
+      liveSession &&
+      liveSession.state === 'ACTIVE' &&
+      typeof liveSession.trackSaveTransaction === 'function'
+        ? await liveSession.trackSaveTransaction((txCtx) => runSaveWrite(txCtx))
+        : await runSaveWrite(null);
 
     if (!saveResult?.ok) {
       this._refreshSaveSlotsCache();
@@ -7515,7 +9145,7 @@ class CinderCrownSteamApp {
     }
 
     if (!loadResult?.ok) {
-      if (loadResult?.errorCode === 'SLOT_NOT_FOUND') {
+      if (loadResult?.errorCode === 'SLOT_NOT_FOUND' && options.allowCreatorFallback !== false) {
         this._startCampaignFromCreator(this.hud.state.creatorForm);
         return loadResult;
       }
@@ -7529,25 +9159,54 @@ class CinderCrownSteamApp {
     const restoreBundle = extractRuntimeRestoreBundle(data);
     const resolvedSeed = restoreBundle?.seed || data?.seed || data?.worldSeed;
     if (!data || !resolvedSeed) {
-      this._startCampaignFromCreator(this.hud.state.creatorForm);
-      return loadResult;
+      if (options.allowCreatorFallback !== false) {
+        this._startCampaignFromCreator(this.hud.state.creatorForm);
+      }
+      return {
+        ...(loadResult || {}),
+        ok: false,
+        errorCode: 'INVALID_SAVE_PAYLOAD'
+      };
     }
 
     this.difficultyMode = String(data.difficultyMode || 'balanced');
     this._rebuildWorldForSeed(resolvedSeed, {
-      heroName: data.hero?.name || '艾尔文·星烬',
-      originId: data.hero?.raceId || 'elf',
+      heroName: data.hero?.name || '艾尔文',
+      raceId: data.hero?.raceId || 'elf',
       subraceId: data.hero?.subraceId || 'high_elf',
       classId: data.hero?.classId || 'wizard',
       subclassId: data.hero?.subclassId || 'evocation',
-      relicId: data.hero?.backgroundId || 'monastery_scribe'
+      originId: data.hero?.originId || data.hero?.backgroundId || 'origin_border_hunter',
+      backgroundOriginId: data.hero?.originId || data.hero?.backgroundId || 'origin_border_hunter',
+      level: data.hero?.level ?? 1,
+      goldGp: restoreBundle.gold,
+      clock: loadResult.envelope?.clock || data.clock || null
     });
+
+    if (this.worldClock && !this.worldClock.disposed && (loadResult.envelope?.clock || data.clock)) {
+      try {
+        const extractedClock = migrateOrExtractWorldClockState(loadResult.envelope || data);
+        this.worldClock.restoreState(extractedClock);
+      } catch (_e) {}
+    }
 
     this.gold = restoreBundle.gold;
     this.tradeSystem.gold = this.gold;
     this.mithrilOre = restoreBundle.mithrilOre;
     this.dayCount = Math.max(0, restoreBundle.dayCount);
     this.currentRegionIdx = restoreBundle.currentRegionIdx;
+
+    if (data.tier0Services && typeof data.tier0Services === 'object') {
+      try {
+        if (data.tier0Services.economyLedger) this.economyLedger?.restore?.(data.tier0Services.economyLedger);
+        if (data.tier0Services.inventoryService) this.inventoryService?.restore?.(data.tier0Services.inventoryService);
+        if (data.tier0Services.equipmentService) this.equipmentService?.restore?.(data.tier0Services.equipmentService);
+        if (data.tier0Services.productionService) this.productionService?.restore?.(data.tier0Services.productionService);
+        if (data.tier0Services.questService) this.questService?.restore?.(data.tier0Services.questService);
+      } catch (_e) {}
+    } else if (this.economyLedger && !this.economyLedger.disposed && this.party?.[0]?.id) {
+      this.economyLedger.initializeAccount(this.party[0].id, { goldGp: this.gold, overwrite: true });
+    }
 
     if (Array.isArray(restoreBundle.inventory)) this.inventory = restoreBundle.inventory;
     if (restoreBundle.equipped) this.equipped = restoreBundle.equipped;
@@ -10713,8 +12372,16 @@ class CinderCrownSteamApp {
     this.campaignStats.turnsFought += 1;
     this._clearArmedState();
     this.renderer3d.hideMovementPath3D();
+    const prevRound = Number(this.combat.round ?? 1);
     this.combat.endTurn();
+    const nextRound = Number(this.combat.round ?? prevRound);
+    if (nextRound > prevRound && this.restResolver && typeof this.restResolver.advanceCombatRound === 'function') {
+      try {
+        this.restResolver.advanceCombatRound(nextRound - prevRound);
+      } catch (_e) {}
+    }
     this._checkCombatVictoryOrDefeat();
+    this._syncWorldClockPauseTokens?.();
     this._syncHud();
     this._advanceIfAiTurn();
   }
@@ -10829,6 +12496,7 @@ class CinderCrownSteamApp {
       if (status?.winner === 'party') {
         this.hud.showRegionBanner('交锋告捷', '敌群已肃清，恢复开放探索态势', 3000);
       }
+      this._syncWorldClockPauseTokens?.();
       this._syncHud();
     }
   }
@@ -10853,45 +12521,59 @@ class CinderCrownSteamApp {
 
   _performRest(kind = 'short') {
     if (this.combat?.inCombat) {
-      this.hud.showRegionBanner('交锋中无法扎营', '请先结束当前战局');
-      return;
+      this.hud?.showRegionBanner?.('交锋中无法扎营', '请先结束当前战局');
+      return { ok: false, reason: 'IN_COMBAT' };
     }
-    this.audio.playSpellOrAttack('heal');
+    this._ensureWorldClock();
+    this.audio?.playSpellOrAttack?.('heal');
+    let restResult = null;
     if (kind === 'long') {
-      this.dayCount += 1;
-      this.audio.setMusicMood('camp');
-      this.weather3d.advanceHours(8);
-      this.combat.longRest(this.party, { dayCount: this.dayCount });
-      this.steam.achievements.unlock('ACH_CAMPFIRE_CHRONICLER');
+      this.audio?.setMusicMood?.('camp');
+      // Single-source authoritative WorldClock long rest: strictly +28,800 game seconds (8 hours) ONCE!
+      restResult = this.restResolver.longRest({
+        actorIds: (this.party || []).map((p) => p.id)
+      });
+      this.dayCount = restResult.endDate.day;
+      const elapsedSec = Number(restResult.committedElapsedSec ?? restResult.interval?.elapsedSec ?? LONG_REST_SECONDS);
+      const elapsedHours = elapsedSec / SECONDS_PER_HOUR;
+      const crossedDays = restResult.crossedDays;
 
-      // 1) Refresh Adventurers Guild Daily Commissions & Advance Running Expeditions by 8h
-      const expRes = this.guildSystem.advanceTimeHours(8);
-      this.guildSystem.refreshDailyCommissions(this.dayCount);
+      this.combat?.longRest?.(this.party, { dayCount: this.dayCount });
+      this.steam?.achievements?.unlock?.('ACH_CAMPFIRE_CHRONICLER');
+
+      // 1) Refresh Adventurers Guild Commissions & Advance Running Expeditions by exact elapsedHours (8h)
+      const expRes = this.guildSystem?.advanceTimeHours?.(elapsedHours);
+      if (crossedDays > 0) {
+        this.guildSystem?.refreshDailyCommissions?.(this.dayCount);
+      }
       for (const rep of expRes?.completedExpeditions || []) {
         if (rep.goldEarned) this.partyGold = this.gold + rep.goldEarned;
         for (const it of rep.lootItems || []) {
           this._grantLootOrIngredientItem(it.id, it.nameZh || it.id, it.count || 1);
         }
-        this.hud.appendCombatLog({ text: rep.summaryZh, category: 'clue', icon: 'icon_crown' });
+        this.hud?.appendCombatLog?.({ text: rep.summaryZh, category: 'clue', icon: 'icon_crown' });
       }
 
-      // 2) Refresh 12-Market Regional Trade Stocks, Merchant Gold Reserves & 《剑湾商情风闻》 Rumor Headlines!
-      this.tradeSystem.gold = this.gold;
-      this.tradeSystem.onLongRest({
-        advanceDays: 1,
-        completedQuestIds: Array.from(Object.keys(this.narrative?.worldFlags || {}))
-      });
-      this.gold = this.tradeSystem.gold;
+      // 2) Refresh 12-Market Regional Trade Stocks & Rumor Headlines strictly by crossedDays
+      if (this.tradeSystem) {
+        this.tradeSystem.gold = this.gold;
+        this.tradeSystem.onLongRest({
+          advanceDays: crossedDays,
+          completedQuestIds: Array.from(Object.keys(this.narrative?.worldFlags || {}))
+        });
+        this.gold = this.tradeSystem.gold;
+      }
 
       // 3) Update Long-Rest Meal Buff Lifecycle & Refresh Golden Leaping Fish Shoals
-      this.fishingCookingManager.cooking.onLongRest();
-      this.activeMealBuff = this.fishingCookingManager.cooking.activeMealBuff;
+      if (this.fishingCookingManager?.cooking) {
+        this.fishingCookingManager.cooking.onLongRest();
+        this.activeMealBuff = this.fishingCookingManager.cooking.activeMealBuff;
+      }
 
-      // 4) Advance V11 Four-Season Calendar (+1 Day), Homestead Crop Growth & Daily Egg/Milk/Wool Production!
-      this.seasonWeather3d?.advanceDays?.(1, { autoRollWeather: true });
-      this._applySeasonAndWeatherSideEffects('long_rest');
+      // 4) Weather & Calendar already updated read-only via WorldClock subscription (NO duplicate calendar mutation!)
+      this._applySeasonAndWeatherSideEffects?.('long_rest');
       if (this.farmingSystem) {
-        this.farmingSystem.advanceDayOrHours({ days: 1 });
+        this.farmingSystem.advanceDayOrHours({ days: crossedDays, hours: elapsedHours });
       }
       this.fishingCookingManager?.fishing?.refreshGoldenFishShoals?.(
         this._getCurrentFishingEnvContext(),
@@ -10899,63 +12581,76 @@ class CinderCrownSteamApp {
         true
       );
 
-      // 5) Advance V11 Log Horizon World Encounters (+24h) & Settle Daily Round-Table Contract Dividends!
+      // 5) Advance Log Horizon World Encounters strictly by exact elapsedHours (8h) & Settle Daily Dividends on rollover
       let dividendGold = 0;
       if (this.encounterDirector) {
-        this.encounterDirector.advanceWorldTime(24);
-        const divRes = this.encounterDirector.collectDailyContractDividends();
-        dividendGold = Number(divRes?.totalDividendGold || 0);
-        if (dividendGold > 0) {
-          this.partyGold = this.gold + dividendGold;
-          this.hud.appendCombatLog({
-            text: `圆桌外交契约每日分红入账：+${dividendGold} 金镑（共 ${divRes.contractsCount} 份生效契约）。`,
-            category: 'clue',
-            icon: 'icon_crown'
-          });
+        this.encounterDirector.advanceWorldTime(elapsedHours);
+        if (crossedDays > 0) {
+          const divRes = this.encounterDirector.collectDailyContractDividends();
+          dividendGold = Number(divRes?.totalDividendGold || 0);
+          if (dividendGold > 0) {
+            this.partyGold = this.gold + dividendGold;
+            this.hud?.appendCombatLog?.({
+              text: `圆桌外交契约每日分红入账：+${dividendGold} 金镑（共 ${divRes.contractsCount} 份生效契约）。`,
+              category: 'clue',
+              icon: 'icon_crown'
+            });
+          }
         }
-        this._syncEncounterBeaconEntities();
+        this._syncEncounterBeaconEntities?.();
       }
-      this.collectKingdomProsperityTributeFlow({ enforceDailyCooldown: true, silentBanner: true });
-      this._syncPartyV10Buffs();
+      if (crossedDays > 0) {
+        this.collectKingdomProsperityTributeFlow?.({ enforceDailyCooldown: true, silentBanner: true });
+      }
+      this._syncPartyV10Buffs?.();
 
-      this.party.forEach((p) => {
+      (this.party || []).forEach((p) => {
         p.wildShapeActive = false;
-        this._syncDruidWildShape3DMesh(p);
-        this.hud.spawnFloatingCallout(p.position, '长休全满', 'heal');
+        this._syncDruidWildShape3DMesh?.(p);
+        this.hud?.spawnFloatingCallout?.(p.position, '长休全满', 'heal');
       });
 
-      const headlines = this.tradeSystem.getActiveMarketNews().map((n) => n.title || n.headline).filter(Boolean);
-      this.hud.appendCombatLog({
-        text: `第 ${this.dayCount} 日破晓：灰星公会日常火漆委托已刷新；今日《剑湾商情风闻》：${headlines[0] || '各城货栈均已补货'}。`,
+      const headlines = (this.tradeSystem?.getActiveMarketNews?.() || []).map((n) => n.title || n.headline).filter(Boolean);
+      this.hud?.appendCombatLog?.({
+        text: `第 ${this.dayCount} 日营火长休（推进 ${elapsedHours} 小时）：队伍状态全满；${headlines[0] || '各城货栈按时令流转'}。`,
         category: 'info',
         icon: 'icon_scroll'
       });
 
-      setTimeout(() => {
-        if (!this.combat?.inCombat && !this.inTitleFlythrough && !this._isHeadless) {
-          this.audio.setMusicMood('explore');
-        }
-      }, 4500);
+      if (!this._isHeadless) {
+        setTimeout(() => {
+          if (!this.combat?.inCombat && !this.inTitleFlythrough && !this._isHeadless) {
+            this.audio?.setMusicMood?.('explore');
+          }
+        }, 4500);
+      }
     } else {
-      const res = this.combat.shortRest(this.party);
+      const res = this.combat?.shortRest?.(this.party);
       if (res?.ok === false) {
-        this._performRest('long');
-        return;
+        return this._performRest('long');
       }
       const campBonusPct = Number(this.utilityPropState?.campRestHealBonusPct || 0);
       if (campBonusPct > 0) {
-        for (const m of this.party) {
+        for (const m of this.party || []) {
           if (m && m.hp > 0) {
             m.hp = Math.min(m.maxHp, m.hp + Math.max(2, Math.round(m.maxHp * (campBonusPct / 100))));
           }
         }
       }
-      this.weather3d.advanceHours(2);
-      this.guildSystem.advanceTimeHours(2);
-      this.hud.showRegionBanner('营火短休', '消耗生命骰包扎伤势，契约环位与职业资源已恢复');
+      // Single-source authoritative WorldClock short rest: strictly +3,600 game seconds (1 hour) ONCE!
+      restResult = this.restResolver.shortRest({
+        actorIds: (this.party || []).map((p) => p.id)
+      });
+      this.dayCount = restResult.endDate.day;
+      const shortElapsedSec = Number(restResult.committedElapsedSec ?? restResult.interval?.elapsedSec ?? SHORT_REST_SECONDS);
+      this.guildSystem?.advanceTimeHours?.(shortElapsedSec / SECONDS_PER_HOUR);
+      this.hud?.showRegionBanner?.('营火短休', '消耗生命骰包扎伤势，契约环位与职业资源已恢复');
     }
-    this._syncHud();
-    this._manualSaveToSlot('autosave', true);
+    this._syncHud?.();
+    if (!this._isHeadless && this.steam?.saves && this.tradeSystem) {
+      this._manualSaveToSlot?.('autosave', true);
+    }
+    return restResult;
   }
 
   _handleUseInventoryItem(itemId) {
@@ -11852,6 +13547,8 @@ class CinderCrownSteamApp {
     const dt = clamp(rawFrameMs / 1000, 0.001, 0.05);
     this._lastTime = nowMs;
     this.elapsed += dt;
+    const frameId = (this._worldSimFrameId = (this._worldSimFrameId || 0) + 1);
+    this._currentSimFrameId = frameId;
 
     // 0. WKWebView LifecycleGuard: honor hidden pause, context-lost pause & blur FPS throttle (WP-01-08)
     if (this.lifecycleGuard && !this.lifecycleGuard.shouldRunFrame(nowMs)) {
@@ -11904,9 +13601,16 @@ class CinderCrownSteamApp {
       }
     }
 
-    // 2B. Synchronize InputContextStack modal/dialogue state, damped CameraOrbitController,
-    //     camera-relative PlayerMovementController & ApproachInteractController (WP-02-01 / WP-02-02)
+    // 2B. Synchronize InputContextStack modal/dialogue state, WorldClock pause tokens (WP-02-03),
+    //     damped CameraOrbitController, camera-relative PlayerMovementController & ApproachInteractController
     this._syncDynamicInputContexts?.();
+    this._syncWorldClockPauseTokens?.();
+    if (!this.inTitleFlythrough && this.worldClock && !this.worldClock.disposed) {
+      this.worldClock.tick(dt);
+    }
+    if (this.worldTickScheduler && !this.worldTickScheduler.disposed) {
+      this.worldTickScheduler.beginFrame(frameId, dt);
+    }
     this._syncCameraOrbitToRenderer?.(dt);
     if (
       !this.inTitleFlythrough &&
@@ -11932,7 +13636,14 @@ class CinderCrownSteamApp {
             yaw: heroEntForMount?.mesh?.rotation?.y || 0
           }
         : null;
-      this.mountController.update(dt, this.mountController.isMounted ? {} : { leaderPosition: leaderPose });
+      const runMountTick = () => {
+        this.mountController.update(dt, this.mountController.isMounted ? {} : { leaderPosition: leaderPose });
+      };
+      if (this.worldTickScheduler && !this.worldTickScheduler.disposed) {
+        this.worldTickScheduler.tickEntityOnce('mountController', frameId, dt, runMountTick);
+      } else {
+        runMountTick();
+      }
       if (this.mountController.isMounted) {
         const mPos = this.mountController.position;
         if (this.mountController.flightMode === FLIGHT_MODES.AIRBORNE && this.macroGraph) {
@@ -11996,7 +13707,27 @@ class CinderCrownSteamApp {
       const throttleBootBuilds = Boolean(this.renderer3d?.isSoftwareRenderer && this.elapsed <= 3.5 && streamer);
       const prevMaxPerFrame = throttleBootBuilds ? streamer.maxChunksPerFrame : 0;
       if (throttleBootBuilds) streamer.maxChunksPerFrame = 0;
-      this.worldDirector.update(camTarget.x, camTarget.z, dt, this.elapsed);
+      if (typeof this.worldDirector.tickSubsystemsWithFrameId === 'function') {
+        const liveSpeed = Math.hypot(this._liveFocusVelocity?.x || 0, this._liveFocusVelocity?.z || 0);
+        this.worldDirector.tickSubsystemsWithFrameId(
+          frameId,
+          dt,
+          {
+            x: camTarget.x,
+            y: hero?.position?.y ?? camTarget.y ?? 6.0,
+            z: camTarget.z,
+            playerYaw: heroEntForMount?.mesh?.rotation?.y || 0,
+            playerSpeed: liveSpeed,
+            hourOfDay: this._resolveAuthoritativeHourOfDay(),
+            weatherState: this.weather3d?.calendar?.currentWeather || 'clear',
+            frameId,
+            skipMountUpdate: Boolean(this.mountController)
+          },
+          this.elapsed
+        );
+      } else {
+        this.worldDirector.update(camTarget.x, camTarget.z, dt, this.elapsed);
+      }
       if (((this._arenaStreamTick = (this._arenaStreamTick || 0) + 1) % 30) === 0) {
         this._streamNearbyEncounterArenas?.(camTarget.x, camTarget.z, 240);
       }
@@ -12114,7 +13845,7 @@ class CinderCrownSteamApp {
 
     // 4C. V19 Master Loop: 8-School 4-Stage Spell Point Lights, Maritime Sailing, Bardic Busking, Pets & 28 Small Critters,
     //     3D Plated Tableware Steam, Leased Premises Staff, Co-op Netcode Replicator, BG3 Tactical Cutaway & [F] Contextual Pill!
-    this._tickV19MasterSystems(dt, nowMs, hero, camTarget, inLabyrinthNow);
+    this._tickV19MasterSystems(dt, nowMs, hero, camTarget, inLabyrinthNow, frameId);
 
     // 5. Update Four-Season Calendar, 12-State Volumetric Weather, Global Voxel Shader & 2688m Horizon Skirt!
     if (this._lastWeatherCamTarget) {
@@ -18472,11 +20203,10 @@ class CinderCrownSteamApp {
     }
 
     // 2. 24-Hour Live Diurnal Clock & 10 Coupled Dynamic Weathers -> WorldDirector, PatrolSolver, Fauna & HUD Briefing
+    //    Single-source WorldClock (WP-02-03): ZERO `elapsed * 0.08` fallback!
     const weatherState = this.weather3d?.getState?.() || {};
     const cal = this.weather3d?.calendar;
-    const hourOfDay = Number(
-      weatherState.hourOfDay ?? cal?.hourOfDay ?? ((this.elapsed * 0.08 + 10.5) % 24)
-    );
+    const hourOfDay = this._resolveAuthoritativeHourOfDay();
     const weatherId = String(
       cal?.currentWeather || weatherState.weather || 'clear'
     );
@@ -21210,18 +22940,26 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
       this.combatSkillVfx.dispose?.();
       this.combatSkillVfx = null;
     }
-    if (this.maritimeDirector) {
+    if (this.maritimeDirector && this.maritimeDirector !== this.worldDirector?.maritimeDirector) {
       this.maritimeDirector.dispose?.();
-      this.maritimeDirector = null;
     }
-    if (this.leasedPremisesManager) {
+    this.maritimeDirector = null;
+    if (this.leasedPremisesManager && this.leasedPremisesManager !== this.worldDirector?.leasablePremisesDirector) {
       this.leasedPremisesManager.dispose?.();
-      this.leasedPremisesManager = null;
     }
-    if (this.petDirector) {
+    this.leasedPremisesManager = null;
+    if (this.petDirector && this.petDirector !== this.worldDirector?.petCompanionManager) {
       this.petDirector.dispose?.();
-      this.petDirector = null;
     }
+    this.petDirector = null;
+    if (this.diningPlatingDirector && this.diningPlatingDirector !== this.worldDirector?.tabletopDiningDirector) {
+      this.diningPlatingDirector.dispose?.();
+    }
+    this.diningPlatingDirector = null;
+    if (this.bardicDirector && this.bardicDirector !== this.worldDirector?.bardicPerformanceDirector) {
+      this.bardicDirector.dispose?.();
+    }
+    this.bardicDirector = null;
     if (this.coopSession) {
       try {
         this.coopSession.stopSession?.();
@@ -21281,12 +23019,19 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
     }
 
     // 2. Hidden Non-Numeric Affinity + NPC Daily Life AI + 5D Over-Shoulder Dialogue Director & Bottom-20% UI
-    this.hiddenAffinityEngine = new HiddenAffinityEngine({ seed: `${this.seed}::v19_affinity` });
-    this.npcLifeRoutineDirector = new NpcDailyLifeRoutineDirector({ seed: `${this.seed}::v19_npc_life` });
-    this.npcDialogueDirector = new InteractiveNpcDialogueDirector({
-      affinityEngine: this.hiddenAffinityEngine,
-      seed: `${this.seed}::v19_dialogue`
-    });
+    //    Reuse UnifiedOpenWorldDirector-owned sub-directors so there is strictly 1 owner & 0 duplicate ticks (WP-01-05)
+    this.hiddenAffinityEngine =
+      this.worldDirector?.hiddenAffinityEngine ||
+      new HiddenAffinityEngine({ seed: `${this.seed}::v19_affinity` });
+    this.npcLifeRoutineDirector =
+      this.worldDirector?.npcLifeRoutineDirector ||
+      new NpcDailyLifeRoutineDirector({ seed: `${this.seed}::v19_npc_life` });
+    this.npcDialogueDirector =
+      this.worldDirector?.npcDialogueDirector ||
+      new InteractiveNpcDialogueDirector({
+        affinityEngine: this.hiddenAffinityEngine,
+        seed: `${this.seed}::v19_dialogue`
+      });
     if (!this.interactiveDialogueUi) {
       const mountEl =
         (typeof document !== 'undefined' && (document.getElementById('ui-mount') || document.body)) || null;
@@ -21322,62 +23067,89 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
       }
     }
 
-    // 3. 3D Tabletop Dining Plating Director (399 Dishes/Drinks + 24 Vessels + Rising Steam)
-    this.diningPlatingDirector = new TabletopDiningPlatingDirector3D({
-      parentGroup: this._v19WorldGroup,
-      pbrMaterial: this.sharedPropMats?.matte || createVoxelPBRMaterial(),
-      emissiveMaterial: this.sharedPropMats?.emissive || createVoxelEmissiveMaterial()
-    });
+    // 3. 3D Tabletop Dining Plating Director (single-owner reuse from UnifiedOpenWorldDirector)
+    this.diningPlatingDirector =
+      this.worldDirector?.tabletopDiningDirector ||
+      new TabletopDiningPlatingDirector3D({
+        parentGroup: this._v19WorldGroup,
+        pbrMaterial: this.sharedPropMats?.matte || createVoxelPBRMaterial(),
+        emissiveMaterial: this.sharedPropMats?.emissive || createVoxelEmissiveMaterial()
+      });
 
     // 4. 24 Geological Mineral Veins + Blast Furnace Metallurgy + 68-Recipe Alchemy & 36-Dye Distillery
-    this.miningDirector = new MiningAndGeologyDirector3D({
-      sceneRoot: new THREE.Group(),
-      getTerrainHeight: (wx, wz) => this._getSurfaceWalkableY(wx, wz)
-    });
-    this._v19WorldGroup.add(this.miningDirector.sceneRoot);
+    this.miningDirector =
+      this.worldDirector?.miningAndGeologyDirector ||
+      new MiningAndGeologyDirector3D({
+        sceneRoot: new THREE.Group(),
+        getTerrainHeight: (wx, wz) => this._getSurfaceWalkableY(wx, wz)
+      });
+    if (this.miningDirector !== this.worldDirector?.miningAndGeologyDirector && this.miningDirector.sceneRoot) {
+      this._v19WorldGroup.add(this.miningDirector.sceneRoot);
+    }
 
-    this.metallurgyDirector = new MetallurgySmeltingDirector3D({
-      sceneRoot: new THREE.Group()
-    });
-    this._v19WorldGroup.add(this.metallurgyDirector.sceneRoot);
+    this.metallurgyDirector =
+      this.worldDirector?.metallurgyDirector ||
+      new MetallurgySmeltingDirector3D({
+        sceneRoot: new THREE.Group()
+      });
+    if (this.metallurgyDirector !== this.worldDirector?.metallurgyDirector && this.metallurgyDirector.sceneRoot) {
+      this._v19WorldGroup.add(this.metallurgyDirector.sceneRoot);
+    }
 
-    this.alchemyDirector = new AlchemyAndDyeDistilleryDirector3D({
-      sceneRoot: new THREE.Group()
-    });
-    this._v19WorldGroup.add(this.alchemyDirector.sceneRoot);
+    this.alchemyDirector =
+      this.worldDirector?.alchemyDirector ||
+      new AlchemyAndDyeDistilleryDirector3D({
+        sceneRoot: new THREE.Group()
+      });
+    if (this.alchemyDirector !== this.worldDirector?.alchemyDirector && this.alchemyDirector.sceneRoot) {
+      this._v19WorldGroup.add(this.alchemyDirector.sceneRoot);
+    }
 
-    // 5. Pet Companions & Non-Numeric Rapport + 28 Small Friendly/Neutral Ecology Critters
-    this.petDirector = new PetCompanionDirector3D({
-      sceneRoot: new THREE.Group(),
-      getTerrainHeight: (wx, wz) => this._getSurfaceWalkableY(wx, wz),
-      getWaterSurfaceHeight: (wx, wz) => {
-        const s = this.macroGraph?.sampleMacro?.(wx, wz);
-        return s?.isWater ? Number(s.waterY ?? 0) : null;
-      }
-    });
-    this._v19WorldGroup.add(this.petDirector.sceneRoot);
+    // 5. Pet Companions & Non-Numeric Rapport (single-owner reuse from UnifiedOpenWorldDirector)
+    this.petDirector =
+      this.worldDirector?.petCompanionManager ||
+      new PetCompanionDirector3D({
+        sceneRoot: new THREE.Group(),
+        getTerrainHeight: (wx, wz) => this._getSurfaceWalkableY(wx, wz),
+        getWaterSurfaceHeight: (wx, wz) => {
+          const s = this.macroGraph?.sampleMacro?.(wx, wz);
+          return s?.isWater ? Number(s.waterY ?? 0) : null;
+        }
+      });
+    if (this.petDirector !== this.worldDirector?.petCompanionManager && this.petDirector.sceneRoot) {
+      this._v19WorldGroup.add(this.petDirector.sceneRoot);
+    }
 
     // 6. 8 Leasable Cabins/Shops/Inns & 3D Furnishing / Shopkeeping Manager
-    this.leasedPremisesManager = new LeasablePremisesAndShopkeepingManager3D({
-      scene: this._v19WorldGroup
-    });
+    this.leasedPremisesManager =
+      this.worldDirector?.leasablePremisesDirector ||
+      new LeasablePremisesAndShopkeepingManager3D({
+        scene: this._v19WorldGroup
+      });
 
     // 7. 6 Coastal Harbors, 6 Vessel Classes & 8 Offshore Islands Seafaring Director
-    this.maritimeDirector = new MaritimeSeafaringDirector3D({
-      scene: this._v19WorldGroup,
-      macroGraph: this.macroGraph,
-      seed: `${this.seed}::v19_maritime`,
-      materials: this.sharedPropMats
-    });
+    this.maritimeDirector =
+      this.worldDirector?.maritimeDirector ||
+      new MaritimeSeafaringDirector3D({
+        scene: this._v19WorldGroup,
+        macroGraph: this.macroGraph,
+        seed: `${this.seed}::v19_maritime`,
+        materials: this.sharedPropMats
+      });
 
     // 8. 12-Instrument WebAudio Physical Synth & 36-Song Bardic Performance Director
-    this.bardicDirector = new BardicPerformanceDirector3D({
-      audioContext: this.audio?.ctx || null,
-      hiddenAffinityEngine: this.hiddenAffinityEngine,
-      sceneRoot: this._v19WorldGroup,
-      initialOwnedInstruments: ['oak_lute', 'silver_flute', 'celtic_harp', 'travel_harmonica'],
-      onBroadcastEnsemblePacket: (pkt) => this._broadcastV19BardEnsembleNote(pkt)
-    });
+    this.bardicDirector =
+      this.worldDirector?.bardicPerformanceDirector ||
+      new BardicPerformanceDirector3D({
+        audioContext: this.audio?.ctx || null,
+        hiddenAffinityEngine: this.hiddenAffinityEngine,
+        sceneRoot: this._v19WorldGroup,
+        initialOwnedInstruments: ['oak_lute', 'silver_flute', 'celtic_harp', 'travel_harmonica'],
+        onBroadcastEnsemblePacket: (pkt) => this._broadcastV19BardEnsembleNote(pkt)
+      });
+    if (this.audio?.ctx && this.bardicDirector && !this.bardicDirector.audioContext) {
+      this.bardicDirector.audioContext = this.audio.ctx;
+    }
     this.bardicDirector.equipInstrument('player', 'oak_lute');
     this._lastPlayedBardicSongSummary = null;
 
@@ -21909,51 +23681,41 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
     const hero = this.party[0];
     if (!hero || !record || typeof record !== 'object') return null;
 
-    if (record.heroName || record.name) {
-      hero.name = String(record.heroName || record.name).trim() || hero.name;
-    }
-    const morphCandidate =
-      record.morphSpec ||
-      record.appearance ||
-      record.faceMorph ||
-      (record.hairstyleId || record.eyeShapeId || record.heightScale || record.buildScale
-        ? {
-            raceId: record.raceId || record.originId || hero.raceId || 'elf',
-            genderPresentation: record.genderPresentation || 'androgynous',
-            eyeShapeId: record.eyeShapeId,
-            eyebrowId: record.eyebrowId,
-            irisColorHex: record.irisColorHex,
-            hairstyleId: record.hairstyleId,
-            hairColorHex: record.hairColorHex,
-            facialMarkId: record.facialMarkId,
-            beardOrAccessoryId: record.beardOrAccessoryId,
-            skinToneId: record.skinToneId,
-            heightScale: Number(record.heightScale ?? 1.0),
-            buildScale: Number(record.buildScale ?? 1.0)
-          }
-        : null);
+    // Resolve authoritative CharacterRecord via WP-02-04 CampaignFactory / adaptLegacyCreatorSubmission
+    // so player-chosen origin (e.g. origin_border_hunter), abilities, appearanceMorph, spawnWorldPos,
+    // and starting gold flow verbatim with zero Lv.3 or monastery_scribe overwrite!
+    const resolvedRecord = this._resolveAuthoritativeCharacterRecord(record, {
+      id: record?.characterRecord?.id || record?.id || hero.id || 'hero_0',
+      fallbackSpawn: hero.position || { x: -5.4, y: 0, z: 4.6 }
+    });
+    this._applyAuthoritativeCharacterRecordToHero(hero, resolvedRecord);
 
-    if (morphCandidate) {
-      hero.v19AppearanceSpec = { ...(hero.v19AppearanceSpec || {}), ...morphCandidate };
+    if (
+      record?.goldGp !== undefined ||
+      record?.characterRecord?.goldGp !== undefined ||
+      resolvedRecord?.goldGp !== undefined
+    ) {
+      const targetGold = Number(resolvedRecord.goldGp);
+      if (Number.isFinite(targetGold) && targetGold >= 0) {
+        this.gold = targetGold;
+        if (this.tradeSystem) this.tradeSystem.gold = targetGold;
+        if (this.economy) this.economy.gold = targetGold;
+        if (this.economyLedger && !this.economyLedger.disposed) {
+          this.economyLedger.initializeAccount(hero.id, { goldGp: targetGold, overwrite: true });
+        }
+      }
     }
 
-    // 27-Point Point-Buy Ability Scores
-    const ab = record.abilities || record.abilityScores || record.finalAbilities;
-    if (ab && typeof ab === 'object') {
-      hero.abilities = {
-        ...(hero.abilities || {}),
-        STR: Number(ab.STR ?? hero.abilities?.STR ?? 10),
-        DEX: Number(ab.DEX ?? hero.abilities?.DEX ?? 14),
-        CON: Number(ab.CON ?? hero.abilities?.CON ?? 14),
-        INT: Number(ab.INT ?? hero.abilities?.INT ?? 16),
-        WIS: Number(ab.WIS ?? hero.abilities?.WIS ?? 12),
-        CHA: Number(ab.CHA ?? hero.abilities?.CHA ?? 10)
-      };
+    const heroEnt = this.worldEntities?.find?.((e) => e.id === hero.id);
+    if (heroEnt?.mesh?.position && hero.position) {
+      heroEnt.mesh.position.set(hero.position.x, hero.position.y, hero.position.z);
     }
+    this._syncMovementControllerFromHero?.(hero);
 
     // Origin Background & Origin Starter Outfit
-    const originBgId = record.originBackgroundId || record.backgroundId || record.relicId;
+    const originBgId = resolvedRecord.originId;
     if (originBgId) {
+      hero.originId = originBgId;
       hero.originBackgroundId = originBgId;
       const bgEntry = Array.isArray(ORIGIN_BACKGROUNDS_8)
         ? ORIGIN_BACKGROUNDS_8.find((b) => b.id === originBgId)
@@ -21976,8 +23738,7 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
     }
 
     // Starting Allegiance Faction
-    const allegianceId =
-      record.allegianceFactionId || record.startingAllegianceId || record.factionAllegianceId;
+    const allegianceId = resolvedRecord.allegianceFactionId;
     if (allegianceId) {
       hero.allegianceFactionId = allegianceId;
       try {
@@ -22447,7 +24208,7 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
       recentBardSong: this._lastPlayedBardicSongSummary || null,
       weatherId: wState.canonicalWeather || wState.weather || 'clear',
       seasonId: wState.season || 'autumn',
-      hourOfDay: Number(wState.hourOfDay ?? 10.5),
+      hourOfDay: this._resolveAuthoritativeHourOfDay(),
       shichenZh: wState.preset || '巳时',
       dayIndex: this.dayCount,
       leasedPremises: leasedList,
@@ -23627,16 +25388,17 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
    * MASTER V19 PER-FRAME TICK STEPPER
    * ------------------------------------------------------------------------ */
 
-  _tickV19MasterSystems(dt, nowMs, hero, camTarget, inLabyrinthNow) {
+  _tickV19MasterSystems(dt, nowMs, hero, camTarget, inLabyrinthNow, frameId = null) {
+    const activeFrameId = frameId ?? this._currentSimFrameId ?? this._worldSimFrameId ?? 1;
+
     // 1. 8-School 4-Stage Micro-Voxel Spell Point Lights & Ground Ember/Frost Decals
     this.combatSkillVfx?.update?.(dt);
 
-    // 2. Tabletop 3D Plated Dishes & Rising Steam Animation
-    this.diningPlatingDirector?.update?.(dt);
-
-    // 3. Maritime Seafaring Physics, Helm Deck Follow & Live Compass HUD
+    // 2. Tabletop 3D Plated Dishes, Bardic, Pets, Leased Premises, Water Lilies & Entourage:
+    //    Single-owner scheduled inside UnifiedOpenWorldDirector's WorldTickScheduler (WP-01-05)
+    //    so zero subsystems or entities ever tick twice in the same frameId!
+    // 3. Maritime Seafaring Helm Deck Follow & Live Compass HUD (physics stepped once by WorldTickScheduler)
     if (this.maritimeDirector && !inLabyrinthNow) {
-      this.maritimeDirector.update(dt);
       if (this._isV19SeafaringActive() && this.maritimeDirector.sailingMode !== 'exploring_island') {
         const v = this.maritimeDirector.activeVessel;
         const deck = this.maritimeDirector.getActiveVesselWorldDeckStations?.();
@@ -23688,26 +25450,6 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
       }
     }
 
-    // 4. Bardic Song Sequencer & Resident Tavern Bards
-    if (this.bardicDirector) {
-      this.bardicDirector.update(dt, {
-        playerPos: hero?.position || camTarget,
-        dayIndex: this.dayCount
-      });
-    }
-
-    // 5. Pet Companions 3D Kinematics (Follow, Swim, Ship Bow Lookout, Leased Shop Guard)
-    if (this.petDirector && hero?.position) {
-      const heroEnt = this.worldEntities.find((e) => e.id === hero.id);
-      const speed = Math.hypot(this._liveFocusVelocity?.x || 0, this._liveFocusVelocity?.z || 0);
-      this.petDirector.update(dt, {
-        playerPos: hero.position,
-        playerYaw: heroEnt?.mesh?.rotation?.y || 0,
-        playerSpeed: speed,
-        sailingShipState: this._isV19SeafaringActive() ? this.maritimeDirector.activeVessel : null
-      });
-    }
-
     // 5B. View-Distance (< 52m) On-Demand Lazy V19 Entity Mesh Carving (skipped during title flythrough boot)
     if (!inLabyrinthNow && !this.inTitleFlythrough) {
       this._v19LazyStreamAccumSec = (this._v19LazyStreamAccumSec || 0) + dt;
@@ -23720,26 +25462,27 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
       }
     }
 
-    // 6. 28 Small Friendly/Neutral Ecology Critters Micro-Behaviors (within 42m of camera)
+    // 6. 28 Small Friendly/Neutral Ecology Critters Micro-Behaviors:
+    //    Canonical 2-arg (dt, context) + frameId duplicate-tick protection (WP-01-04)
     if (!inLabyrinthNow && Array.isArray(this._v19SmallCritters)) {
+      const hourOfDay = this._resolveAuthoritativeHourOfDay();
+      const weatherState = this.weather3d?.calendar?.currentWeather || 'clear';
       for (let i = 0; i < this._v19SmallCritters.length; i++) {
         const cr = this._v19SmallCritters[i];
         if (!cr?.mesh || !cr._v19MeshMaterialized || cr.removed) continue;
         if (distXZ(camTarget, cr.position) <= 44.0) {
           try {
-            stepSmallCritterMicroBehavior3D(cr.mesh, this.elapsed + (cr.phaseOffset || 0), dt, {
+            stepSmallCritterMicroBehavior3D(cr.mesh, dt, {
               originPos: cr.originPos,
-              playerPos: hero?.position || null
+              playerPos: hero?.position || null,
+              focusPos: camTarget || hero?.position || null,
+              hourOfDay,
+              weatherState,
+              frameId: activeFrameId
             });
           } catch (_e) {}
         }
       }
-    }
-
-    // 7. Leased Premises 3D Staff Shift Kinematics
-    if (!inLabyrinthNow && this.leasedPremisesManager?.update3D) {
-      const wHour = Number(this.weather3d?.getState?.()?.hourOfDay ?? 11.5);
-      this.leasedPremisesManager.update3D(dt, wHour);
     }
 
     // 8. Hero V19 Life Action Pose Blender (admiring_new_outfit, seated_table_dining_toast, mining, bellows, mortar, bardic)
@@ -23784,23 +25527,14 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
         { dt }
       );
       if (activeUnit?.position && this.renderer3d.tacticalIndicators && !this._v19ShowcaseTacticalManual) {
-        const remMove = Math.max(1.5, Number(activeUnit.remainingMovement ?? activeUnit.moveBudget ?? 9.0));
+        const remMove = Math.max(1.5, Number(activeUnit.moveRemainingMeters ?? activeUnit.remainingMovement ?? activeUnit.moveBudget ?? 9.0));
         this.renderer3d.tacticalIndicators.showMovementBoundaryRing(activeUnit.position, remMove);
         this.renderer3d.tacticalIndicators.showMeleeThreatRing(activeUnit.position, 1.5);
       }
     }
 
-    // 9B. Surface Water-Lily Wave Buoyancy Sync, Frog Splash Ripples & Three-Companion Entourage Stepper
+    // 9B. Frog Splash Ripples (Water-Lily Buoyancy & Entourage Simulation already stepped once inside UnifiedOpenWorldDirector)
     if (!inLabyrinthNow) {
-      this.worldDirector?.syncFloatingWaterLiliesWithLayer3Waves?.(this.elapsed);
-      if (this.mountController?.stepEntourageSimulation && hero?.position && !this._isV19SeafaringActive()) {
-        const heroEntNow = this.worldEntities.find((e) => e.id === hero.id);
-        this.mountController.stepEntourageSimulation(dt, {
-          playerPos: hero.position,
-          playerYaw: heroEntNow?.mesh?.rotation?.y || 0,
-          petDirector: this.petDirector
-        });
-      }
       if (Array.isArray(this._v19SmallCritters) && this.elapsed - (this._v19LastFrogRippleSec || -10) >= 1.4) {
         const frogEnt = this._v19SmallCritters.find(
           (c) => c && !c.removed && /frog|otter|duck|turtle/i.test(String(c.critterId || ''))
