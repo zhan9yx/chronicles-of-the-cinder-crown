@@ -297,6 +297,13 @@ import {
 import {
   InteractiveNpcDialogueDirector,
 } from '../systems/InteractiveNpcDialogueDirector.js';
+import {
+  WorldTickScheduler,
+  SpatialHeightCache,
+  DeferredTaskQueue,
+  SPATIAL_DOMAIN_IDS,
+  DEFAULT_WORLD_FRAME_BUDGET_MS,
+} from '../simulation/index.js';
 
 export const V18_SHOWCASE_PRESET_IDS = Object.freeze([
   'v18_01_f2_mushroom_watermill_village',
@@ -1614,6 +1621,46 @@ function disposeGroupGeometries(group) {
   });
 }
 
+function disposeObject3DSubtreeComplete(root, protectedMaterials = null) {
+  if (!root) return;
+  if (typeof root.traverse === 'function') {
+    root.traverse((node) => {
+      if (!node) return;
+      if (
+        node.geometry &&
+        !node.userData?.sharedCachedGeometry &&
+        typeof node.geometry.dispose === 'function'
+      ) {
+        node.geometry.dispose();
+      }
+      const mat = node.material;
+      if (Array.isArray(mat)) {
+        for (let i = 0; i < mat.length; i++) {
+          const m = mat[i];
+          if (
+            m &&
+            !m.userData?.sharedCachedMaterial &&
+            (!protectedMaterials || !protectedMaterials.has(m)) &&
+            typeof m.dispose === 'function'
+          ) {
+            m.dispose();
+          }
+        }
+      } else if (
+        mat &&
+        !mat.userData?.sharedCachedMaterial &&
+        (!protectedMaterials || !protectedMaterials.has(mat)) &&
+        typeof mat.dispose === 'function'
+      ) {
+        mat.dispose();
+      }
+    });
+  }
+  if (root.parent && typeof root.parent.remove === 'function') {
+    root.parent.remove(root);
+  }
+}
+
 /**
  * Evaluates ramp/stair interpolation or floor elevation inside a single ArchitecturalComplexBase
  * with full referenceY disambiguation for multi-story overlapping decks, balconies, and piers.
@@ -1942,6 +1989,13 @@ export class UnifiedOpenWorldDirector {
     }
 
     this.scene = scene;
+    this._preExistingSceneChildren = new Set(
+      Array.isArray(this.scene?.children) ? this.scene.children : []
+    );
+    this._ownedSceneRoots = new Set();
+    this._ownsPbrMaterial = !Boolean(options.materials?.pbrMaterial || options.materials?.solidMaterial);
+    this._ownsEmissiveMaterial = !Boolean(options.materials?.emissiveMaterial);
+    this._lastOutdoorCurtainsVisibleState = null;
     this.renderer3d = options.renderer3d || options.sceneRenderer || null;
     this.sceneRenderer = options.sceneRenderer || this.renderer3d || null;
     this.atmosphere = options.atmosphere || options.weather3d || this.renderer3d?.atmosphere || null;
@@ -2277,6 +2331,7 @@ export class UnifiedOpenWorldDirector {
                 forceSettlementId: evt?.settlementId || evt?.id || null,
               });
               this._raycastCacheDirty = true;
+              this.spatialHeightCache?.notifyStructureChanged();
               if (typeof options.onSettlementProsperityChanged === 'function') {
                 options.onSettlementProsperityChanged(evt);
               }
@@ -2673,6 +2728,26 @@ export class UnifiedOpenWorldDirector {
 
     // 13. V19 Five-Domain & Eight-Sub-Director Open World Convergence Assembly
     this._initV19UnifiedFiveDomainsAndSubDirectors(options);
+
+    // 14. WP-01-05 Single World Tick Scheduler & Spatial Height Cache Finalization
+    this.spatialHeightCache?.notifyStructureChanged();
+    this._autoSchedulerFrameId = 0;
+    this._activeTickContext = null;
+    this.scheduler =
+      options.scheduler ||
+      options.tickScheduler ||
+      new WorldTickScheduler({
+        frameBudgetMs: Number.isFinite(Number(options.worldBudgetMs))
+          ? Number(options.worldBudgetMs)
+          : DEFAULT_WORLD_FRAME_BUDGET_MS,
+        strictMode:
+          options.strictScheduler !== undefined
+            ? Boolean(options.strictScheduler)
+            : undefined,
+      });
+    this.tickScheduler = this.scheduler;
+    this._registerWorldSubsystemsWithScheduler();
+    this._captureOwnedSceneChildren();
   }
 
   /* ==========================================================================
@@ -3315,6 +3390,7 @@ export class UnifiedOpenWorldDirector {
         maxInstances: this.fastBoot ? 320 : 1200,
       });
       this._ownsInternalSeasonDirector = true;
+      this._captureOwnedSceneChildren();
     }
 
     if (this.seasonDirector && typeof this.seasonDirector.setWeatherStateImmediate === 'function') {
@@ -3574,7 +3650,7 @@ export class UnifiedOpenWorldDirector {
     }
   }
 
-  _syncWeatherCurtainAndVoxelShaders(dt = 0.016, focusPos3D = null, immediate = false) {
+  _syncWeatherCurtainAndVoxelShaders(dt = 0.016, focusPos3D = null, immediate = false, extraOpts = null) {
     const safeDt = clamp(Number(dt) || 0.016, 0.001, 0.25);
     const fx = Number.isFinite(Number(focusPos3D?.x)) ? Number(focusPos3D.x) : this._focusX;
     const fy = Number.isFinite(Number(focusPos3D?.y))
@@ -3644,7 +3720,7 @@ export class UnifiedOpenWorldDirector {
     // Surface mode: ensure outdoor volumetric weather curtains are visible and advancing
     this._setOutdoorWeatherCurtainsVisible(true);
 
-    if (this._ownsInternalSeasonDirector && this.seasonDirector && !immediate) {
+    if (this._ownsInternalSeasonDirector && this.seasonDirector && !immediate && !extraOpts?.skipCurtainStep) {
       this.seasonDirector.update(
         safeDt,
         { x: fx, y: fy, z: fz },
@@ -4036,6 +4112,7 @@ export class UnifiedOpenWorldDirector {
    * ======================================================================== */
 
   _supplementCausalScenicPlacements() {
+    this.spatialHeightCache?.notifyStructureChanged();
     const dir = this.scenicArchitectureDirector;
     if (!dir || typeof dir._registerPlacement !== 'function') return;
 
@@ -8203,6 +8280,7 @@ export class UnifiedOpenWorldDirector {
   }
 
   flushImmediateAround(wx = this._focusX, wz = this._focusZ) {
+    this.spatialHeightCache?.notifyChunkLoadChanged();
     let fx = this._focusX;
     let fz = this._focusZ;
     if (wx && typeof wx === 'object') {
@@ -9141,6 +9219,7 @@ export class UnifiedOpenWorldDirector {
    * regional facilities, and re-anchors FarHorizonTerrainSkirt3D around (wx, wz).
    */
   ensureChunksAround(wx = 0, wz = 0, radius = 3, options = {}) {
+    this.spatialHeightCache?.notifyChunkLoadChanged();
     let targetX = wx;
     let targetZ = wz;
     let reqRadius = radius;
@@ -10222,22 +10301,35 @@ export class UnifiedOpenWorldDirector {
     return null;
   }
 
-  getWalkableY(wx, wz, refY = null) {
-    if (
-      !this._inLabyrinthWalkableYGuard &&
-      this.isInsideSubterraneanLabyrinth() &&
-      this.labyrinthInstanceController
-    ) {
-      const off = this.labyrinthInstanceController.instanceOffset;
-      if (Math.hypot((Number(wx) || 0) - off.x, (Number(wz) || 0) - off.z) < 580) {
-        this._inLabyrinthWalkableYGuard = true;
-        try {
-          return this.labyrinthInstanceController.getWalkableY(wx, wz, refY);
-        } finally {
-          this._inLabyrinthWalkableYGuard = false;
-        }
-      }
+  _resolveSpatialDomainId() {
+    if (this.isInsideSubterraneanLabyrinth()) {
+      const fl = Number(
+        this._activeSubterraneanState?.floorIndex ?? this._activeSubterraneanState?.floorNumber ?? 1
+      ) || 1;
+      return SPATIAL_DOMAIN_IDS.SUBTERRANEAN * 100 + fl;
     }
+    const dom = this._currentWorldDomain;
+    if (dom === V19_WORLD_DOMAINS.SUBTERRANEAN_FACTIONS) {
+      const fl = Number(
+        this._activeSubterraneanState?.floorIndex ?? this._activeSubterraneanState?.floorNumber ?? 2
+      ) || 2;
+      return SPATIAL_DOMAIN_IDS.SUBTERRANEAN * 100 + fl;
+    }
+    if (dom === V19_WORLD_DOMAINS.SKYBOUND_FLOATING_ISLANDS) return SPATIAL_DOMAIN_IDS.FLOATING_ISLAND;
+    if (dom === V19_WORLD_DOMAINS.MARITIME_SEAFARING) return SPATIAL_DOMAIN_IDS.VESSEL_DECK;
+    if (dom === V19_WORLD_DOMAINS.LEASED_PREMISES_INTERIOR) return SPATIAL_DOMAIN_IDS.INTERIOR_INSTANCE;
+    return SPATIAL_DOMAIN_IDS.OVERWORLD;
+  }
+
+  invalidateSpatialHeightCache(reason = 'manual') {
+    return this.spatialHeightCache ? this.spatialHeightCache.invalidate(reason) : 0;
+  }
+
+  getSpatialHeightCacheMetrics() {
+    return this.spatialHeightCache ? this.spatialHeightCache.getMetrics() : null;
+  }
+
+  _computeUncachedWalkableY(wx, wz, refY = null) {
     const baseTerrainY = this._rawNavGetWalkableY(wx, wz, refY);
     const complexY = this.queryExpansionComplexFloorY(wx, wz, refY);
     const kingdomY = this.kingdomDirector
@@ -10321,17 +10413,33 @@ export class UnifiedOpenWorldDirector {
     return bestEntry.y;
   }
 
+  getWalkableY(wx, wz, refY = null) {
+    if (
+      !this._inLabyrinthWalkableYGuard &&
+      this.isInsideSubterraneanLabyrinth() &&
+      this.labyrinthInstanceController
+    ) {
+      const off = this.labyrinthInstanceController.instanceOffset;
+      if (Math.hypot((Number(wx) || 0) - off.x, (Number(wz) || 0) - off.z) < 580) {
+        this._inLabyrinthWalkableYGuard = true;
+        try {
+          return this.labyrinthInstanceController.getWalkableY(wx, wz, refY);
+        } finally {
+          this._inLabyrinthWalkableYGuard = false;
+        }
+      }
+    }
+    if (this.spatialHeightCache && !this.spatialHeightCache._disposed) {
+      return this.spatialHeightCache.getWalkableY(wx, wz, refY, this._resolveSpatialDomainId());
+    }
+    return this._computeUncachedWalkableY(wx, wz, refY);
+  }
+
   sampleHeight(wx, wz, refY = null) {
     return this.getWalkableY(wx, wz, refY);
   }
 
-  isWalkable(wx, wz, refY = null) {
-    if (this.isInsideSubterraneanLabyrinth() && this.labyrinthInstanceController) {
-      const off = this.labyrinthInstanceController.instanceOffset;
-      if (Math.hypot((Number(wx) || 0) - off.x, (Number(wz) || 0) - off.z) < 580) {
-        return this.labyrinthInstanceController.isWalkable(wx, wz, { allowSubterraneanTerrain: true });
-      }
-    }
+  _computeUncachedIsWalkable(wx, wz, refY = null) {
     const complexY = this.queryExpansionComplexFloorY(wx, wz, refY);
     if (complexY !== null) return true;
     if (this.kingdomDirector && this.kingdomDirector.queryWalkableFloorY(wx, wz) !== null) {
@@ -10363,10 +10471,35 @@ export class UnifiedOpenWorldDirector {
     return this._rawNavIsWalkable(wx, wz, refY);
   }
 
+  isWalkable(wx, wz, refY = null) {
+    if (this.isInsideSubterraneanLabyrinth() && this.labyrinthInstanceController) {
+      const off = this.labyrinthInstanceController.instanceOffset;
+      if (Math.hypot((Number(wx) || 0) - off.x, (Number(wz) || 0) - off.z) < 580) {
+        return this.labyrinthInstanceController.isWalkable(wx, wz, { allowSubterraneanTerrain: true });
+      }
+    }
+    if (this.spatialHeightCache && !this.spatialHeightCache._disposed) {
+      return this.spatialHeightCache.isWalkable(wx, wz, refY, this._resolveSpatialDomainId());
+    }
+    return this._computeUncachedIsWalkable(wx, wz, refY);
+  }
+
   _installUnifiedNavGridHooks() {
     const nav = this.baseNavGrid;
+    this._origNavGetWalkableY = nav.getWalkableY;
+    this._origNavGetWalkableHeight = nav.getWalkableHeight;
+    this._origNavSampleHeight = nav.sampleHeight;
+    this._origNavIsWalkable = nav.isWalkable;
     this._rawNavGetWalkableY = nav.getWalkableY.bind(nav);
     this._rawNavIsWalkable = nav.isWalkable.bind(nav);
+
+    this.spatialHeightCache = new SpatialHeightCache({
+      director: this,
+      macroGraph: this.macroGraph,
+      rawGetWalkableY: this._rawNavGetWalkableY,
+      rawIsWalkable: this._rawNavIsWalkable,
+      wonders: this.wonders,
+    });
 
     nav.getWalkableY = (wx, wz, refY = null) => this.getWalkableY(wx, wz, refY);
     nav.getWalkableHeight = (wx, wz, refY = null) => this.getWalkableY(wx, wz, refY);
@@ -10434,6 +10567,7 @@ export class UnifiedOpenWorldDirector {
     this.loadedComplexes.set(complex.id, rec);
     this.discoveredLocationIds.add(complex.id);
     this._raycastCacheDirty = true;
+    this.spatialHeightCache?.notifyStructureChanged();
     return rec;
   }
 
@@ -10444,6 +10578,7 @@ export class UnifiedOpenWorldDirector {
     disposeGroupGeometries(rec.group);
     this.loadedComplexes.delete(complexId);
     this._raycastCacheDirty = true;
+    this.spatialHeightCache?.notifyStructureChanged();
     return true;
   }
 
@@ -10459,6 +10594,7 @@ export class UnifiedOpenWorldDirector {
     const rec = { id: wonder.id, wonder, group };
     this.loadedWonders.set(wonder.id, rec);
     this._raycastCacheDirty = true;
+    this.spatialHeightCache?.notifyStructureChanged();
     return rec;
   }
 
@@ -10469,6 +10605,7 @@ export class UnifiedOpenWorldDirector {
     disposeGroupGeometries(rec.group);
     this.loadedWonders.delete(wonderId);
     this._raycastCacheDirty = true;
+    this.spatialHeightCache?.notifyStructureChanged();
     return true;
   }
 
@@ -10720,6 +10857,8 @@ export class UnifiedOpenWorldDirector {
     this._syncNeutralEnclaveInhabitantRigsNearFocus(this._focusX, this._focusZ, 0.016, this._elapsed);
     this._syncLoadedWorldClusterRootGroups();
     this._raycastCacheDirty = true;
+    this.spatialHeightCache?.notifyStructureChanged();
+    this._captureOwnedSceneChildren();
     const hzAnchor = this.horizonSkirt?.getAnchorState?.() || null;
 
     return {
@@ -10772,143 +10911,55 @@ export class UnifiedOpenWorldDirector {
    * pack-donkey caravan traffic, 8-morphology kingdom settlement streaming, Distant Horizons LOD1..4,
    * faction patrols & living wilderness fauna AI.
    */
-  update(arg0, arg1, arg2, arg3) {
-    let focusX = this._focusX;
-    let focusZ = this._focusZ;
-    let dt = 0.016;
-    let elapsed = null;
+  _runFarStreamingPass(stepDt, focusX, focusZ) {
+    let structureMutated = false;
 
-    if (arg0 && typeof arg0 === 'object' && typeof arg0.x === 'number') {
-      focusX = arg0.x;
-      focusZ = arg0.z ?? 0;
-      if (typeof arg1 === 'number') dt = arg1;
-      if (typeof arg2 === 'number') elapsed = arg2;
-    } else if (typeof arg0 === 'number' && arg1 && typeof arg1 === 'object' && typeof arg1.x === 'number') {
-      dt = arg0;
-      focusX = arg1.x;
-      focusZ = arg1.z ?? 0;
-      if (typeof arg2 === 'number') elapsed = arg2;
-    } else if (typeof arg0 === 'number' && typeof arg1 === 'number') {
-      focusX = arg0;
-      focusZ = arg1;
-      if (typeof arg2 === 'number') dt = arg2;
-      if (typeof arg3 === 'number') elapsed = arg3;
-    } else if (typeof arg0 === 'number') {
-      dt = arg0;
-    }
-
-    const safeDt = clamp(Number(dt) || 0.016, 0.001, 0.25);
-    const focusJumpDist = Math.hypot(focusX - (this._focusX || 0), focusZ - (this._focusZ || 0));
-    this._elapsed = typeof elapsed === 'number' && Number.isFinite(elapsed) ? elapsed : this._elapsed + safeDt;
-    this._focusX = focusX;
-    this._focusZ = focusZ;
-
-    // 0A. Real-time 24-Hour Ecology Clock & Dynamic Weather Sync to NPC Daily Schedules & Fauna Ecology
-    const liveClock = this._resolveLiveClockAndWeather(arg0 && typeof arg0 === 'object' ? arg0 : null);
-    this._syncWorldClockAndWeatherTick(liveClock.hourOfDay, liveClock.weatherState, false, safeDt);
-
-    // 0B. V18 12-State Volumetric Weather Curtain & Micro-Voxel Wetness/Snow/Mana Shader Closed-Loop
-    const focusY =
-      arg0 && typeof arg0 === 'object' && Number.isFinite(Number(arg0.y))
-        ? Number(arg0.y)
-        : Number(this._playerPos?.y ?? 6.0);
-    this._playerPos = { x: focusX, y: focusY, z: focusZ };
-    this._syncWeatherCurtainAndVoxelShaders(safeDt, this._playerPos, false);
-    if (focusJumpDist >= 48.0 && !this.isInsideSubterraneanLabyrinth()) {
-      this.primeWeatherCurtainAroundCamera(this._playerPos, {
-        weatherId: this._weatherState,
-        immediate: true,
-      });
-    }
-
-    const v19Context =
-      arg1 && typeof arg1 === 'object' && !Array.isArray(arg1)
-        ? arg1
-        : arg0 && typeof arg0 === 'object' && !Array.isArray(arg0)
-          ? arg0
-          : null;
-    if (v19Context?.domain) {
-      this._currentWorldDomain = normalizeV19WorldDomain(v19Context.domain, this);
-    }
-
-    // 0C-1. V19 Leased Premises Interior Domain Isolation Fast-Path
-    if (this._currentWorldDomain === V19_WORLD_DOMAINS.LEASED_PREMISES_INTERIOR && this._activeLeasedPremisesInteriorId) {
-      this._updateV19FiveDomainsTick(safeDt, this._elapsed, v19Context);
-      return this.getStreamingStats();
-    }
-
-    // 0C. Subterranean F1~F6 Dungeon Meshi & Sparse 4-Faction Stratum Isolation Fast-Path
-    if (this.isInsideSubterraneanLabyrinth() || this._currentWorldDomain === V19_WORLD_DOMAINS.SUBTERRANEAN_FACTIONS) {
-      this._updateSubterraneanStratumTick(safeDt, this._elapsed);
-      return this.getStreamingStats();
-    }
-
-    // 0. Adaptive wide-area city/stronghold streaming window
-    if (!this.strictRenderRadius) {
-      const cityProfile = this._resolveAdaptiveCityStreamingProfile(focusX, focusZ, this._baseRenderRadius);
-      if (cityProfile.chunkRadius > this.chunkStreamer.renderRadius) {
-        this.chunkStreamer.renderRadius = cityProfile.chunkRadius;
-        this.chunkStreamer.unloadRadius = Math.max(
-          this.chunkStreamer.unloadRadius || 4,
-          cityProfile.chunkRadius + 1
-        );
-      }
-    }
-
-    // 1. Stream 8-morphology procedural kingdom settlements FIRST so building exclusion zones register ahead of chunks
     if (this.kingdomDirector) {
       const prevK = this.kingdomDirector.loadedInstances.size;
-      this.kingdomDirector.update(focusX, focusZ, safeDt);
-      this._syncLoadedKingdomExclusionZones();
+      this.kingdomDirector.update(focusX, focusZ, stepDt);
       if (this.kingdomDirector.loadedInstances.size !== prevK) {
+        this._syncLoadedKingdomExclusionZones();
         for (const id of this.kingdomDirector.loadedInstances.keys()) {
           this.discoveredLocationIds.add(id);
         }
         this._lastKingdomLoadedCount = this.kingdomDirector.loadedInstances.size;
         this._raycastCacheDirty = true;
+        structureMutated = true;
       }
     }
 
-    // 1B. Stream & animate 16 Hostile Dark Strongholds, Siege Encampments & Roadblocks + evaluate dark atmosphere override
     if (this.hostileDomainDirector) {
       const prevH = this.hostileDomainDirector.loadedSites.size;
       this.hostileDomainDirector.updateStreamingAt(focusX, focusZ);
-      this.hostileDomainDirector.update(safeDt, focusX, focusZ);
+      this.hostileDomainDirector.update(stepDt, focusX, focusZ);
       if (this.hostileDomainDirector.loadedSites.size !== prevH) {
         this._lastHostileLoadedCount = this.hostileDomainDirector.loadedSites.size;
         this._raycastCacheDirty = true;
+        structureMutated = true;
       }
     }
-    this._updateHostileAtmosphereAndMood(focusX, focusZ, safeDt, false);
+    this._updateHostileAtmosphereAndMood(focusX, focusZ, stepDt, false);
 
-    // 1C. Stream & animate 18 Causal Scenic Architecture Landmarks (Windmills, Lighthouses, Schooners, Bridges, Inns, Aqueducts)
     if (this.scenicArchitectureDirector) {
       const prevS = this.scenicArchitectureDirector.loadedRecords.size;
-      this.scenicArchitectureDirector.update(safeDt, focusX, focusZ);
+      this.scenicArchitectureDirector.update(stepDt, focusX, focusZ);
       if (this.scenicArchitectureDirector.loadedRecords.size !== prevS) {
         this._lastScenicLoadedCount = this.scenicArchitectureDirector.loadedRecords.size;
         this._raycastCacheDirty = true;
+        structureMutated = true;
       }
     }
 
-    // 1D. Stream & animate 18 Neutral Faction Enclaves + 24 Creature 3D Habitat Dens (prayer banners, armillary spheres, bronze bells, firefly lanterns)
     if (this.neutralEnclaveDirector) {
       const prevN = this.neutralEnclaveDirector.loadedSites.size;
-      this.neutralEnclaveDirector.update(safeDt, focusX, focusZ);
+      this.neutralEnclaveDirector.update(stepDt, focusX, focusZ);
       if (this.neutralEnclaveDirector.loadedSites.size !== prevN) {
         this._lastNeutralLoadedCount = this.neutralEnclaveDirector.loadedSites.size;
         this._raycastCacheDirty = true;
+        structureMutated = true;
       }
     }
 
-    // 2. Stream 16m x 16m base 0.25m micro-voxel terrain chunks across [-88..87]
-    const prevChunks = this.chunkStreamer.loadedChunks.size;
-    this.chunkStreamer.update(focusX, focusZ, safeDt, this._elapsed);
-    if (this.chunkStreamer.loadedChunks.size !== prevChunks) {
-      this._raycastCacheDirty = true;
-    }
-
-    // 3. Stream expansion complexes, geological wonders, regional piers/forges/waystations, 180+ outskirts/enclave props & roadside POIs
     this._unloadDistantExpansions(focusX, focusZ);
     const builtExp = this._streamTimeSlicedExpansions(focusX, focusZ, this.maxExpansionsPerFrame);
     const builtFac = this._streamRegionalFacilitiesAround(focusX, focusZ);
@@ -10916,10 +10967,11 @@ export class UnifiedOpenWorldDirector {
     const builtOutskirtsProps = this._streamOutskirtsAndEnclavePropsAround(focusX, focusZ);
     const builtMonuments = this._streamLabyrinthMonumentsAround(focusX, focusZ);
     const builtRoosts = this._streamGriffonRoostsAround(focusX, focusZ);
-    this._updateLoadedRegionalFacilities(safeDt, this._elapsed);
     const builtRoad = this.proceduralRoadside ? this.proceduralRoadside.update(focusX, focusZ) : false;
+
     if (builtRoad || builtFac > 0 || builtMonuments > 0 || builtRoosts > 0) {
       this._raycastCacheDirty = true;
+      structureMutated = true;
     }
     if (
       builtExp > 0 ||
@@ -10934,89 +10986,683 @@ export class UnifiedOpenWorldDirector {
       this._enforceLoadedArchitectureVisibility();
       this._syncLoadedWorldClusterRootGroups();
     }
-    this._evaluateWorldClusterBroadphaseCulling(focusX, focusZ);
 
-    // 4. Stream Distant Horizons Stepped Voxel LOD1..LOD4 chunks around loaded near-field window
-    if (this.horizonSkirt) {
-      if (typeof this.horizonSkirt.syncLoadedSettlementIds === 'function') {
-        this.horizonSkirt.syncLoadedSettlementIds(this._collectLoadedSettlementIds());
-      }
-      this.horizonSkirt.update(
-        focusX,
-        focusZ,
-        this.chunkStreamer.loadedChunks,
-        this.chunkStreamer.renderRadius,
-        this._elapsed
-      );
-    }
-
-    // 5. Animate active expansion settlement rotors
-    for (const rec of this.loadedComplexes.values()) {
-      updateSettlementGroupAnimations(rec.group, safeDt, this._elapsed);
-    }
-
-    // 5B. Progressive idle-frame warmup after fastBoot (deferred caravans, population & nearby V19 veins/harbors)
-    this._fastBootIdleFrameCount = (this._fastBootIdleFrameCount || 0) + 1;
     this._maybeMaterializeNearbyV19DomainAssets(focusX, focusZ);
-    if (this._fastBootIdleFrameCount >= 8 && !this._liveCaravansSpawned) {
-      this._ensureLiveCaravansSpawned();
-    }
-    if (this._fastBootIdleFrameCount >= 14 && !this._continentPopulation) {
-      this._ensureContinentPopulationLoaded();
-    }
 
-    // 6. Advance Live 4-Polity Horse-Drawn Wagons & 2~3 Grey-Eared Pack Donkey Merchant Trains along 4-Tier Road Network
-    if (this.liveCaravanDirector && this._liveCaravansSpawned) {
-      const liveFocusPlayer =
-        this._playerPos && Number.isFinite(this._playerPos.x)
-          ? this._playerPos
-          : { x: focusX, y: this.getWalkableY(focusX, focusZ), z: focusZ };
-      this.liveCaravanDirector.update(safeDt, liveFocusPlayer);
+    if (structureMutated) {
+      this.spatialHeightCache?.notifyStructureChanged();
     }
+  }
 
-    // 7. Advance 14 live Faction Road Patrols along continent roads (with Sunbend Homestead southern ancient-road detour)
-    this._sanitizePatrolRoutesAroundSunbendHomestead();
-    this.factionSimulator.updatePatrols(safeDt, this._boundGetWalkableY);
-    for (let i = 0; i < this.factionSimulator.patrolSquads.length; i++) {
-      this._enforceSunbendHomesteadSouthernDetour(this.factionSimulator.patrolSquads[i]);
-    }
-    this._syncPatrolRigsNearFocus(focusX, focusZ, safeDt, this._elapsed);
-    this._syncNeutralEnclaveInhabitantRigsNearFocus(focusX, focusZ, safeDt, this._elapsed);
+  getSchedulerMetrics() {
+    return this.scheduler ? this.scheduler.getMetrics() : null;
+  }
 
-    // 7B. Advance Continent NPC Daily Schedule Roaming & Road Faction Patrol Standoff/Skirmish Solver
-    const liveWorldPop = this._worldPop || this._continentPopulation || null;
-    if (liveWorldPop) {
-      try {
-        liveWorldPop.update?.(safeDt, {
+  _registerWorldSubsystemsWithScheduler() {
+    if (!this.scheduler) return;
+
+    // 1. Critical Clock, Weather Shader Uniforms & Domain State Sync (every frame, critical: true)
+    this.scheduler.register({
+      id: 'clock_weather',
+      category: 'core',
+      critical: true,
+      priority: 100,
+      interval: 0,
+      budgetMs: 0.30,
+      update: (stepDt, ctx) => {
+        const liveClock = this._resolveLiveClockAndWeather(ctx?.clockSource || null);
+        this._syncWorldClockAndWeatherTick(liveClock.hourOfDay, liveClock.weatherState, false, stepDt);
+        this._syncWeatherCurtainAndVoxelShaders(stepDt, this._playerPos, false, { skipCurtainStep: true });
+        if (ctx?.focusJumpDist >= 48.0 && !this.isInsideSubterraneanLabyrinth()) {
+          this.primeWeatherCurtainAroundCamera(this._playerPos, {
+            weatherId: this._weatherState,
+            immediate: true,
+          });
+        }
+      },
+    });
+
+    // 2. Critical Near-Field Terrain Chunk Streaming & Cluster Broadphase Culling (every frame, critical: true)
+    this.scheduler.register({
+      id: 'near_streaming',
+      category: 'streaming',
+      critical: true,
+      priority: 95,
+      interval: 0,
+      budgetMs: 0.65,
+      update: (stepDt, ctx) => {
+        if (ctx?.isInteriorIsolated || ctx?.isSubterraneanIsolated) {
+          return;
+        }
+        const focusX = this._focusX;
+        const focusZ = this._focusZ;
+
+        if (!this.strictRenderRadius && (ctx?.focusJumpDist >= 8.0 || !this._adaptiveCityProfileChecked)) {
+          this._adaptiveCityProfileChecked = true;
+          const cityProfile = this._resolveAdaptiveCityStreamingProfile(focusX, focusZ, this._baseRenderRadius);
+          if (cityProfile.chunkRadius > this.chunkStreamer.renderRadius) {
+            this.chunkStreamer.renderRadius = cityProfile.chunkRadius;
+            this.chunkStreamer.unloadRadius = Math.max(
+              this.chunkStreamer.unloadRadius || 4,
+              cityProfile.chunkRadius + 1
+            );
+          }
+        }
+
+        const prevChunks = this.chunkStreamer.loadedChunks.size;
+        this.chunkStreamer.update(focusX, focusZ, stepDt, this._elapsed);
+        if (this.chunkStreamer.loadedChunks.size !== prevChunks) {
+          this._raycastCacheDirty = true;
+          this.spatialHeightCache?.notifyChunkLoadChanged();
+        }
+
+        this._evaluateWorldClusterBroadphaseCulling(focusX, focusZ);
+
+        // Progressive idle-frame warmup after fastBoot (preserves full 600-NPC & caravan activation)
+        this._fastBootIdleFrameCount = (this._fastBootIdleFrameCount || 0) + 1;
+        if (this._fastBootIdleFrameCount <= 8) {
+          this._runFarStreamingPass(stepDt, focusX, focusZ);
+        }
+        if (this._fastBootIdleFrameCount === 1 || ctx?.focusJumpDist >= 16.0) {
+          this._maybeMaterializeNearbyV19DomainAssets(focusX, focusZ);
+        }
+        if (this._fastBootIdleFrameCount >= 8 && !this._liveCaravansSpawned) {
+          this._ensureLiveCaravansSpawned();
+        }
+        if (this._fastBootIdleFrameCount >= 14 && !this._continentPopulation) {
+          this._ensureContinentPopulationLoaded();
+        }
+      },
+    });
+
+    // 3. Critical Maritime Vessel Buoyancy & Active Domain Physics (critical: true)
+    this.scheduler.register({
+      id: 'maritime',
+      category: 'physics',
+      critical: true,
+      priority: 92,
+      interval: 0,
+      budgetMs: 0.30,
+      update: (stepDt, ctx) => {
+        if (ctx?.isSubterraneanIsolated) return;
+        const activeShipNow = Boolean(
+          this._currentWorldDomain === V19_WORLD_DOMAINS.MARITIME_SEAFARING ||
+            this.maritimeDirector?.activeVessel
+        );
+        if (!activeShipNow) {
+          this._maritimeIdleAccum = (this._maritimeIdleAccum || 0) + stepDt;
+          if (this._maritimeIdleAccum < 0.1) return;
+          stepDt = this._maritimeIdleAccum;
+          this._maritimeIdleAccum = 0;
+        }
+        ctx.sailingShipState = this._stepV19MaritimePhysicsAndWake(stepDt, this._elapsed, ctx?.v19Context);
+      },
+    });
+
+    // 4. Critical Single-Authority Mount Controller Step (critical: true, <= 1 tick per frameId)
+    this.scheduler.register({
+      id: 'mounts',
+      category: 'entourage',
+      critical: true,
+      priority: 90,
+      interval: 0,
+      budgetMs: 0.25,
+      update: (stepDt, ctx) => {
+        if (ctx?.isInteriorIsolated || ctx?.isSubterraneanIsolated) return;
+        const mc = this._boundMountController;
+        if (!mc || ctx?.v19Context?.skipMountUpdate === true) return;
+        if (typeof mc.update === 'function' && typeof mc.getEntourageSpatialTelemetry === 'function') {
+          const mountStepOpts = mc.isMounted
+            ? {}
+            : {
+                leaderPosition: this._playerPos
+                  ? {
+                      x: this._playerPos.x,
+                      y: this._playerPos.y,
+                      z: this._playerPos.z,
+                      yaw: Number(ctx?.v19Context?.playerYaw || 0),
+                    }
+                  : null,
+              };
+          mc.update(stepDt, mountStepOpts);
+        }
+      },
+    });
+
+    // 5. Critical Single-Authority Companion Pets Kinematics (critical: true, <= 1 tick per frameId)
+    this.scheduler.register({
+      id: 'pets',
+      category: 'entourage',
+      critical: true,
+      priority: 88,
+      interval: 0,
+      budgetMs: 0.25,
+      update: (stepDt, ctx) => {
+        if (!this.petCompanionManager || ctx?.v19Context?.skipPetUpdate === true) return;
+        const mc = this._boundMountController;
+        const playerYaw = Number(ctx?.v19Context?.playerYaw || (mc?.isMounted ? mc.yaw : 0) || 0);
+        const playerSpeed = Number(ctx?.v19Context?.playerSpeed || (mc?.isMounted ? mc.currentSpeed : 0) || 0);
+        const playerPos =
+          mc?.isMounted && mc.position
+            ? { x: mc.position.x, y: mc.position.y, z: mc.position.z }
+            : this._playerPos;
+
+        this.petCompanionManager.update?.(stepDt, {
+          playerPos,
+          playerYaw,
+          playerSpeed,
+          isMounted: Boolean(mc?.isMounted),
+          mountPos: mc?.isMounted && mc.position ? { x: mc.position.x, y: mc.position.y, z: mc.position.z } : null,
+          packDonkeyPos:
+            mc?.packCompanionEnabled && mc.packCompanionPosition
+              ? {
+                  x: mc.packCompanionPosition.x,
+                  y: mc.packCompanionPosition.y,
+                  z: mc.packCompanionPosition.z,
+                }
+              : null,
+          doorwayKeepout: mc?.activeDoorwayKeepout || null,
+          sailingShipState: ctx?.sailingShipState || null,
+        });
+      },
+    });
+
+    // 6. Critical Single-Authority Three-Companion Entourage Formation Telemetry (critical: true, zero double-tick!)
+    this.scheduler.register({
+      id: 'entourage',
+      category: 'entourage',
+      critical: true,
+      priority: 86,
+      interval: 0,
+      budgetMs: 0.20,
+      update: (stepDt, ctx) => {
+        if (ctx?.isInteriorIsolated || ctx?.isSubterraneanIsolated) return;
+        if (!this._playerPos || this._currentWorldDomain !== V19_WORLD_DOMAINS.SURFACE_CONTINENT) return;
+        const mc = this._boundMountController;
+        if (mc && typeof mc.getEntourageSpatialTelemetry === 'function') {
+          mc.rootGroup?.updateMatrixWorld?.(true);
+          this._lastEntourageFormationSnapshot = mc.getEntourageSpatialTelemetry(
+            this.petCompanionManager,
+            this._playerPos
+          );
+        } else if (mc && typeof mc.stepEntourageSimulation === 'function' && ctx?.v19Context?.skipMountUpdate !== true) {
+          // Fallback for mock mount controllers that only implement stepEntourageSimulation
+          this._lastEntourageFormationSnapshot = mc.stepEntourageSimulation(stepDt, {
+            playerPos: this._playerPos,
+            playerYaw: Number(ctx?.v19Context?.playerYaw || 0),
+            petDirector: null,
+          });
+        } else {
+          this._lastEntourageFormationSnapshot = solveCompanionEntourageFormation3D({
+            leaderPos: this._playerPos,
+            leaderYaw: Number(ctx?.v19Context?.playerYaw || 0),
+            getGroundHeight: this._boundGetWalkableY,
+          });
+        }
+      },
+    });
+
+    // 7. Critical Subterranean / Leased Premises Active Domain & Shop Ledger Stepping (critical: true)
+    this.scheduler.register({
+      id: 'active_domain_and_premises',
+      category: 'economy_and_domain',
+      critical: true,
+      priority: 84,
+      interval: 0,
+      budgetMs: 0.30,
+      update: (stepDt, ctx) => {
+        if (ctx?.isSubterraneanIsolated) {
+          this._updateSubterraneanStratumTick(stepDt, this._elapsed, { skipPetsAndCritters: true });
+          return;
+        }
+        const curHour = Number(this._hourOfDay ?? 9.0);
+        if (curHour < this._v19LastGeologicalHour - 12.0) {
+          this.miningAndGeologyDirector?.advanceGeologicalDayTime?.(1.0);
+        }
+        this._v19LastGeologicalHour = curHour;
+
+        if (ctx?.isInteriorIsolated) {
+          this.leasablePremisesDirector?.update3D?.(stepDt, curHour);
+          this.tabletopDiningDirector?.update?.(stepDt, { autoAdvanceConsumption: false });
+        } else {
+          this._premisesOuterAccum = (this._premisesOuterAccum || 0) + stepDt;
+          if (this._premisesOuterAccum >= 0.05) {
+            this.leasablePremisesDirector?.update3D?.(this._premisesOuterAccum, curHour);
+            this._premisesOuterAccum = 0;
+          }
+        }
+      },
+    });
+
+    // 8. Continent 600-NPC Schedule Roaming & 12-Shichen Life Routines (10Hz decimated, budgetMs: 1.2ms)
+    this.scheduler.register({
+      id: 'npc',
+      category: 'ai',
+      critical: false,
+      priority: 70,
+      interval: 0.10,
+      phaseOffset: 0.016,
+      budgetMs: 1.20,
+      maxAgeFrames: 6,
+      update: (stepDt, ctx) => {
+        if (ctx?.isInteriorIsolated || ctx?.isSubterraneanIsolated) return;
+        const focusX = this._focusX;
+        const focusZ = this._focusZ;
+        const liveWorldPop = this._worldPop || this._continentPopulation || null;
+        if (liveWorldPop) {
+          try {
+            liveWorldPop.update?.(stepDt, {
+              focusX,
+              focusZ,
+              playerPos: this._playerPos || { x: focusX, z: focusZ },
+              hourOfDay: this._hourOfDay,
+              weatherState: this._weatherState,
+            });
+          } catch (_worldPopTickErr) {
+            // Resilient isolation
+          }
+        }
+
+        const curHour = Number(this._hourOfDay ?? 9.0);
+        const activeNpcs =
+          this.npcLifeRoutineDirector?.tickNpcLifeRoutines?.(
+            stepDt,
+            { hour: curHour, day: Math.floor(this._elapsed / 86400) },
+            this._weatherState,
+            this._playerPos
+          ) || [];
+        this._cachedActiveRoutineNpcs = activeNpcs;
+
+        const hazard = classifyRoutineWeatherHazard(this._weatherState);
+        if (hazard && hazard !== 'clear' && hazard !== 'none') {
+          for (let i = 0; i < Math.min(8, activeNpcs.length); i++) {
+            const npcSt = activeNpcs[i];
+            if (npcSt?.position) {
+              const shelter = this.findNearestRoofShelterVolume(npcSt.position.x, npcSt.position.z, 48.0);
+              if (shelter) {
+                npcSt.nearestRoofShelter = shelter;
+              }
+            }
+          }
+        }
+      },
+    });
+
+    // 9. Living Wilderness Fauna & Isekai Monster Kinematics (12.5Hz decimated, budgetMs: 0.8ms)
+    this.scheduler.register({
+      id: 'fauna',
+      category: 'ecology',
+      critical: false,
+      priority: 65,
+      interval: 0.08,
+      phaseOffset: 0.048,
+      budgetMs: 0.80,
+      maxAgeFrames: 6,
+      update: (stepDt, ctx) => {
+        if (ctx?.isInteriorIsolated || ctx?.isSubterraneanIsolated || !this.faunaManager) return;
+        const focusX = this._focusX;
+        const focusZ = this._focusZ;
+        try {
+          this.faunaManager.update(stepDt, {
+            focusPos: { x: focusX, z: focusZ },
+            playerPos: this._playerPos || { x: focusX, z: focusZ },
+            combatActive: this._combatActive,
+          });
+        } catch (_faunaTickErr) {
+          // Resilient isolation
+        }
+        this._updateVisibleIsekaiMonstersKinematics(focusX, focusZ, stepDt, this._elapsed);
+      },
+    });
+
+    // 10. Faction Road Patrols & Neutral Enclave Inhabitant Rigs (20Hz decimated, budgetMs: 0.45ms)
+    this.scheduler.register({
+      id: 'patrols',
+      category: 'ai',
+      critical: false,
+      priority: 62,
+      interval: 0.05,
+      phaseOffset: 0.032,
+      budgetMs: 0.45,
+      maxAgeFrames: 6,
+      update: (stepDt, ctx) => {
+        if (ctx?.isInteriorIsolated || ctx?.isSubterraneanIsolated) return;
+        const focusX = this._focusX;
+        const focusZ = this._focusZ;
+        this._sanitizePatrolRoutesAroundSunbendHomestead();
+        this.factionSimulator.updatePatrols(stepDt, this._boundGetWalkableY);
+        for (let i = 0; i < this.factionSimulator.patrolSquads.length; i++) {
+          this._enforceSunbendHomesteadSouthernDetour(this.factionSimulator.patrolSquads[i]);
+        }
+        this._syncPatrolRigsNearFocus(focusX, focusZ, stepDt, this._elapsed);
+        this._syncNeutralEnclaveInhabitantRigsNearFocus(focusX, focusZ, stepDt, this._elapsed);
+      },
+    });
+
+    // 11. 28 Small Ecological Critters & Water-Lily Buoyancy (20Hz decimated, strictly stepDt in seconds!)
+    this.scheduler.register({
+      id: 'critters',
+      category: 'ecology',
+      critical: false,
+      priority: 58,
+      interval: 0.05,
+      phaseOffset: 0.012,
+      budgetMs: 0.30,
+      maxAgeFrames: 6,
+      update: (stepDt, ctx) => {
+        if (ctx?.isInteriorIsolated) return;
+        if (ctx?.isSubterraneanIsolated) {
+          const activeFloor = Number(this._activeSubterraneanState?.floorNumber || 2);
+          this.smallCrittersDirector?.update?.(stepDt, {
+            playerPos: this._playerPos,
+            domain: V19_WORLD_DOMAINS.SUBTERRANEAN_FACTIONS,
+            floorNumber: activeFloor,
+            hourOfDay: this._hourOfDay,
+          });
+          return;
+        }
+
+        this.smallCrittersDirector?.update?.(stepDt, {
+          playerPos: this._playerPos,
+          domain: this._currentWorldDomain,
+          hourOfDay: Number(this._hourOfDay ?? 9.0),
+        });
+
+        if (this._currentWorldDomain === V19_WORLD_DOMAINS.SURFACE_CONTINENT) {
+          const weatherShNow = this.getActiveWeatherShaderState?.() || {};
+          this.syncFloatingWaterLiliesWithLayer3Waves(this._elapsed, {
+            windStrength: weatherShNow.windStrength ?? 0.35,
+          });
+          if (
+            this.smallCrittersDirector?.spawns?.length &&
+            this._elapsed - (this._v19LastCritterSplashRippleSec || -10) >= 1.35
+          ) {
+            const focusPt = this._playerPos || { x: this._focusX || 0, z: this._focusZ || 0 };
+            for (let i = 0; i < this.smallCrittersDirector.spawns.length; i++) {
+              const sp = this.smallCrittersDirector.spawns[i];
+              const eid = String(sp?.entityId || '');
+              if (!/frog|otter|duck|kingfisher|turtle|crab/i.test(eid)) continue;
+              if (Math.hypot((sp.worldPos?.x || 0) - focusPt.x, (sp.worldPos?.z || 0) - focusPt.z) <= 45.0) {
+                this._v19LastCritterSplashRippleSec = this._elapsed;
+                injectDynamicWaterRippleImpulse({
+                  kind: 'frog_dive',
+                  position: { x: sp.worldPos.x, z: sp.worldPos.z },
+                  timeSec: this._elapsed,
+                  amplitude: 0.052,
+                  radiusM: 7.4,
+                });
+                break;
+              }
+            }
+          }
+        }
+      },
+    });
+
+    // 12. Live 4-Polity Caravan Traffic (20Hz decimated, budgetMs: 0.40ms)
+    this.scheduler.register({
+      id: 'caravans',
+      category: 'ai',
+      critical: false,
+      priority: 54,
+      interval: 0.05,
+      phaseOffset: 0.024,
+      budgetMs: 0.40,
+      maxAgeFrames: 8,
+      update: (stepDt, ctx) => {
+        if (ctx?.isInteriorIsolated || ctx?.isSubterraneanIsolated) return;
+        if (this.liveCaravanDirector && this._liveCaravansSpawned) {
+          const liveFocusPlayer =
+            this._playerPos && Number.isFinite(this._playerPos.x)
+              ? this._playerPos
+              : { x: this._focusX, y: this.getWalkableY(this._focusX, this._focusZ), z: this._focusZ };
+          this.liveCaravanDirector.update(stepDt, liveFocusPlayer);
+        }
+      },
+    });
+
+    // 13. Mid/Far-Field Architecture, Settlements, Props & Domain Asset Streaming (10Hz, forced on focus jumps)
+    this.scheduler.register({
+      id: 'far_streaming',
+      category: 'streaming',
+      critical: false,
+      priority: 50,
+      interval: 0.10,
+      phaseOffset: 0.064,
+      fireOnFirstFrame: true,
+      budgetMs: 0.75,
+      maxAgeFrames: 6,
+      update: (stepDt, ctx) => {
+        if (ctx?.isInteriorIsolated || ctx?.isSubterraneanIsolated) return;
+        if ((this._fastBootIdleFrameCount || 0) <= 8 && !ctx?.forceStreaming) return;
+        this._runFarStreamingPass(stepDt, this._focusX, this._focusZ);
+      },
+    });
+
+    // 14. Distant Horizons Quad-Ring LOD1..LOD4 Skirt Streaming (5Hz steady, forced on focus jumps/chunk changes)
+    this.scheduler.register({
+      id: 'horizon_lod',
+      category: 'streaming',
+      critical: false,
+      priority: 44,
+      interval: 0.20,
+      phaseOffset: 0.080,
+      fireOnFirstFrame: true,
+      budgetMs: 0.60,
+      maxAgeFrames: 8,
+      update: (_stepDt, ctx) => {
+        if (ctx?.isInteriorIsolated || ctx?.isSubterraneanIsolated || !this.horizonSkirt) return;
+        const focusX = this._focusX;
+        const focusZ = this._focusZ;
+        const chunkCount = this.chunkStreamer.loadedChunks.size;
+        const kCount = this.kingdomDirector?.loadedInstances?.size ?? 0;
+        const movedFromLastHorizon = Math.hypot(
+          focusX - (this._lastHorizonCheckX ?? -99999),
+          focusZ - (this._lastHorizonCheckZ ?? -99999)
+        );
+
+        if (
+          !ctx?.forceStreaming &&
+          movedFromLastHorizon < 4.0 &&
+          chunkCount === this._lastHorizonChunkCount &&
+          kCount === this._lastHorizonKingdomCount &&
+          !this.horizonSkirt._deferredFlushPending
+        ) {
+          return;
+        }
+
+        this._lastHorizonCheckX = focusX;
+        this._lastHorizonCheckZ = focusZ;
+        this._lastHorizonChunkCount = chunkCount;
+        this._lastHorizonKingdomCount = kCount;
+
+        if (typeof this.horizonSkirt.syncLoadedSettlementIds === 'function') {
+          this.horizonSkirt.syncLoadedSettlementIds(this._collectLoadedSettlementIds());
+        }
+        this.horizonSkirt.update(
           focusX,
           focusZ,
-          playerPos: this._playerPos || { x: focusX, z: focusZ },
-          hourOfDay: this._hourOfDay,
-          weatherState: this._weatherState,
+          this.chunkStreamer.loadedChunks,
+          this.chunkStreamer.renderRadius,
+          this._elapsed
+        );
+      },
+    });
+
+    // 15. Decorative Rotors, Weather Curtain Particles, Tabletop Steam, Bardic Songs & Floating Islands (20Hz)
+    this.scheduler.register({
+      id: 'ambient_decor',
+      category: 'decor',
+      critical: false,
+      priority: 36,
+      interval: 0.05,
+      phaseOffset: 0.040,
+      budgetMs: 0.35,
+      maxAgeFrames: 10,
+      update: (stepDt, ctx) => {
+        if (ctx?.isSubterraneanIsolated) return;
+
+        if (!ctx?.isInteriorIsolated) {
+          if (this._ownsInternalSeasonDirector && this.seasonDirector) {
+            const p = this._playerPos || { x: this._focusX, y: 6.0, z: this._focusZ };
+            this.seasonDirector.update(stepDt, p, {
+              daylightFactor: this._computeDaylightFactorFromHour(this._hourOfDay),
+              groundY: p.y,
+            });
+          }
+          for (const rec of this.loadedComplexes.values()) {
+            updateSettlementGroupAnimations(rec.group, stepDt, this._elapsed);
+          }
+          this._updateLoadedRegionalFacilities(stepDt, this._elapsed);
+          this.tabletopDiningDirector?.update?.(stepDt, { autoAdvanceConsumption: false });
+          if (this.floatingArchipelago && typeof this.floatingArchipelago.update === 'function') {
+            this.floatingArchipelago.update(stepDt, this._elapsed, this._playerPos);
+          }
+        }
+
+        const curHour = Number(this._hourOfDay ?? 9.0);
+        this.bardicPerformanceDirector?.update?.(stepDt, {
+          npcs: this._cachedActiveRoutineNpcs || [],
+          dayIndex: Math.floor(this._elapsed / 1440),
         });
-      } catch (_worldPopTickErr) {
-        // Resilient isolation if peer population module is mid-reload
-      }
+        this.bardicPerformanceDirector?.updateResidentTavernBards?.(stepDt, curHour);
+      },
+    });
+  }
+
+  /**
+   * Canonical WP-01-05 single-authority world tick entry point with explicit frameId deduplication.
+   * Within the same frameId, every registered subsystem executes AT MOST ONCE.
+   *
+   * @param {number | string} frameId
+   * @param {number} [dt=0.016]
+   * @param {object | number | null} [focusOrContext=null]
+   * @param {number | object | null} [maybeZOrElapsed=null]
+   * @param {number | null} [maybeElapsed=null]
+   */
+  tickSubsystemsWithFrameId(
+    frameId,
+    dt = 0.016,
+    focusOrContext = null,
+    maybeZOrElapsed = null,
+    maybeElapsed = null
+  ) {
+    let focusX = this._focusX;
+    let focusZ = this._focusZ;
+    let focusY = Number(this._playerPos?.y ?? 6.0);
+    let elapsed = null;
+    let v19Context = null;
+
+    if (focusOrContext && typeof focusOrContext === 'object' && !Array.isArray(focusOrContext)) {
+      v19Context = focusOrContext;
+      if (typeof focusOrContext.x === 'number') focusX = focusOrContext.x;
+      else if (typeof focusOrContext.focusX === 'number') focusX = focusOrContext.focusX;
+      if (typeof focusOrContext.z === 'number') focusZ = focusOrContext.z;
+      else if (typeof focusOrContext.focusZ === 'number') focusZ = focusOrContext.focusZ;
+      if (Number.isFinite(Number(focusOrContext.y))) focusY = Number(focusOrContext.y);
+      if (typeof maybeZOrElapsed === 'number') elapsed = maybeZOrElapsed;
+      else if (typeof focusOrContext.elapsed === 'number') elapsed = focusOrContext.elapsed;
+    } else if (typeof focusOrContext === 'number') {
+      focusX = focusOrContext;
+      if (typeof maybeZOrElapsed === 'number') focusZ = maybeZOrElapsed;
+      if (typeof maybeElapsed === 'number') elapsed = maybeElapsed;
     }
 
-    // 8. Advance Living Wilderness Fauna, Figure-8 Underwater Fish Schools & Bouncing Slimes
-    if (this.faunaManager) {
-      try {
-        this.faunaManager.update(safeDt, {
-          focusPos: { x: focusX, z: focusZ },
-          playerPos: this._playerPos || { x: focusX, z: focusZ },
-          combatActive: this._combatActive,
-        });
-      } catch (_faunaTickErr) {
-        // Resilient isolation if peer ecology module is mid-reload or encounters transient herd step error
-      }
-      this._updateVisibleIsekaiMonstersKinematics(focusX, focusZ, safeDt, this._elapsed);
+    const safeDt = clamp(Number(dt) || 0.016, 0.001, 0.25);
+    const prevFocusX = this._focusX || 0;
+    const prevFocusZ = this._focusZ || 0;
+    const focusJumpDist = Math.hypot(focusX - prevFocusX, focusZ - prevFocusZ);
+
+    this._elapsed =
+      typeof elapsed === 'number' && Number.isFinite(elapsed) ? elapsed : this._elapsed + safeDt;
+    this._focusX = focusX;
+    this._focusZ = focusZ;
+    this._playerPos = { x: focusX, y: focusY, z: focusZ };
+
+    if (v19Context?.domain) {
+      this._currentWorldDomain = normalizeV19WorldDomain(v19Context.domain, this);
     }
 
-    // 9. V19 Five-Domain & Eight-Sub-Director Frame Synchronization (Maritime, Premises, Pets/NPC Life, Veins/Critters, Dining/Bardic, Skybound)
-    this._updateV19FiveDomainsTick(safeDt, this._elapsed, v19Context);
+    const isInteriorIsolated = Boolean(
+      this._currentWorldDomain === V19_WORLD_DOMAINS.LEASED_PREMISES_INTERIOR &&
+        this._activeLeasedPremisesInteriorId
+    );
+    const isSubterraneanIsolated = Boolean(
+      !isInteriorIsolated &&
+        (this.isInsideSubterraneanLabyrinth() ||
+          this._currentWorldDomain === V19_WORLD_DOMAINS.SUBTERRANEAN_FACTIONS)
+    );
+
+    const tickCtx = {
+      focusX,
+      focusZ,
+      focusY,
+      focusJumpDist,
+      clockSource: v19Context,
+      v19Context,
+      isInteriorIsolated,
+      isSubterraneanIsolated,
+      forceStreaming: focusJumpDist >= 12.0,
+      forceAllSystems: Boolean(v19Context?.forceAllSystems),
+      sailingShipState: null,
+    };
+
+    this._activeTickContext = tickCtx;
+    this.scheduler.runFrame(frameId, safeDt, tickCtx);
+    this._activeTickContext = null;
 
     return this.getStreamingStats();
+  }
+
+  update(arg0, arg1, arg2, arg3) {
+    let focusX = this._focusX;
+    let focusZ = this._focusZ;
+    let focusY = Number(this._playerPos?.y ?? 6.0);
+    let dt = 0.016;
+    let elapsed = null;
+    let v19Context = null;
+
+    if (arg0 && typeof arg0 === 'object' && typeof arg0.x === 'number') {
+      focusX = arg0.x;
+      focusZ = arg0.z ?? 0;
+      if (Number.isFinite(Number(arg0.y))) focusY = Number(arg0.y);
+      v19Context = arg0;
+      if (typeof arg1 === 'number') dt = arg1;
+      else if (arg1 && typeof arg1 === 'object' && !Array.isArray(arg1)) v19Context = { ...arg0, ...arg1 };
+      if (typeof arg2 === 'number') elapsed = arg2;
+    } else if (typeof arg0 === 'number' && arg1 && typeof arg1 === 'object' && typeof arg1.x === 'number') {
+      dt = arg0;
+      focusX = arg1.x;
+      focusZ = arg1.z ?? 0;
+      if (Number.isFinite(Number(arg1.y))) focusY = Number(arg1.y);
+      v19Context = arg1;
+      if (typeof arg2 === 'number') elapsed = arg2;
+    } else if (typeof arg0 === 'number' && typeof arg1 === 'number') {
+      focusX = arg0;
+      focusZ = arg1;
+      if (typeof arg2 === 'number') dt = arg2;
+      if (typeof arg3 === 'number') elapsed = arg3;
+    } else if (typeof arg0 === 'number') {
+      dt = arg0;
+      if (arg1 && typeof arg1 === 'object' && !Array.isArray(arg1)) {
+        v19Context = arg1;
+      }
+    } else if (arg0 && typeof arg0 === 'object' && !Array.isArray(arg0)) {
+      v19Context = arg0;
+      if (typeof arg0.dt === 'number') dt = arg0.dt;
+      if (typeof arg0.elapsed === 'number') elapsed = arg0.elapsed;
+    }
+
+    const explicitFrameId =
+      v19Context && v19Context.frameId !== undefined && v19Context.frameId !== null
+        ? v19Context.frameId
+        : ++this._autoSchedulerFrameId;
+
+    const mergedContext = v19Context
+      ? { ...v19Context, x: focusX, y: focusY, z: focusZ }
+      : { x: focusX, y: focusY, z: focusZ };
+
+    return this.tickSubsystemsWithFrameId(explicitFrameId, dt, mergedContext, elapsed);
   }
 
   collectTerrainRaycastMeshes() {
@@ -11685,7 +12331,34 @@ export class UnifiedOpenWorldDirector {
    * Cleanup & Resource Disposal
    * ======================================================================== */
 
+  _captureOwnedSceneChildren() {
+    if (!this.scene || !Array.isArray(this.scene.children)) return;
+    for (let i = 0; i < this.scene.children.length; i++) {
+      const child = this.scene.children[i];
+      if (child && !this._preExistingSceneChildren?.has(child)) {
+        this._ownedSceneRoots?.add(child);
+      }
+    }
+  }
+
   dispose() {
+    const protectedSharedMats = new Set();
+    if (this.sharedMaterials?.pbrMaterial) protectedSharedMats.add(this.sharedMaterials.pbrMaterial);
+    if (this.sharedMaterials?.emissiveMaterial) protectedSharedMats.add(this.sharedMaterials.emissiveMaterial);
+
+    // 1. Stop simulation scheduler & release spatial height cache first
+    this.scheduler?.dispose?.();
+    this.spatialHeightCache?.dispose?.();
+
+    // 2. Restore baseNavGrid hooks so closures do not retain disposed UnifiedOpenWorldDirector
+    if (this.baseNavGrid) {
+      if (this._origNavGetWalkableY) this.baseNavGrid.getWalkableY = this._origNavGetWalkableY;
+      if (this._origNavGetWalkableHeight) this.baseNavGrid.getWalkableHeight = this._origNavGetWalkableHeight;
+      if (this._origNavSampleHeight) this.baseNavGrid.sampleHeight = this._origNavSampleHeight;
+      if (this._origNavIsWalkable) this.baseNavGrid.isWalkable = this._origNavIsWalkable;
+    }
+
+    // 3. Unload & dispose streamed world layers
     for (const id of Array.from(this.loadedComplexes.keys())) {
       this._unloadComplexNow(id);
     }
@@ -11694,45 +12367,45 @@ export class UnifiedOpenWorldDirector {
     }
     for (const rec of this.loadedRegionalFacilities.values()) {
       this.regionalFacilitiesGroup.remove(rec.mesh);
-      disposeGroupGeometries(rec.mesh);
+      disposeObject3DSubtreeComplete(rec.mesh, protectedSharedMats);
     }
     this.loadedRegionalFacilities.clear();
 
     for (const rec of this.loadedCausalRoadProps.values()) {
       this.causalRoadPropsGroup.remove(rec.mesh);
+      disposeObject3DSubtreeComplete(rec.mesh, protectedSharedMats);
     }
     this.loadedCausalRoadProps.clear();
 
     for (const rec of this.loadedOutskirtsProps.values()) {
       this.outskirtsAndEnclavePropsGroup.remove(rec.mesh);
+      disposeObject3DSubtreeComplete(rec.mesh, protectedSharedMats);
     }
     this.loadedOutskirtsProps.clear();
 
     for (const rec of this._neutralInhabitantRigPool.values()) {
       this.neutralInhabitantsGroup.remove(rec.group);
+      disposeObject3DSubtreeComplete(rec.group, protectedSharedMats);
     }
     this.activeNeutralInhabitantRigs.clear();
     this._neutralInhabitantRigPool.clear();
 
     for (const rec of this.loadedLabyrinthMonuments.values()) {
       this.labyrinthMonumentsGroup.remove(rec.mesh);
-      disposeGroupGeometries(rec.mesh);
+      disposeObject3DSubtreeComplete(rec.mesh, protectedSharedMats);
     }
     this.loadedLabyrinthMonuments.clear();
     this._externalLabyrinthMeshes.clear();
 
     for (const rec of this.loadedGriffonRoosts.values()) {
       this.griffonRoostsGroup.remove(rec.mesh);
+      disposeObject3DSubtreeComplete(rec.mesh, protectedSharedMats);
     }
     this.loadedGriffonRoosts.clear();
 
     for (const rec of this._patrolRigPool.values()) {
       this.patrolGroup.remove(rec.rootGroup);
-      rec.rootGroup.traverse((node) => {
-        if (node.name === 'racialVoxelMorphGroup') {
-          disposeGroupGeometries(node);
-        }
-      });
+      disposeObject3DSubtreeComplete(rec.rootGroup, protectedSharedMats);
     }
     this.activePatrolRigs.clear();
     this._patrolRigPool.clear();
@@ -11770,29 +12443,27 @@ export class UnifiedOpenWorldDirector {
       GLOBAL_VOXEL_LIGHTING_UNIFORMS.uHostileSurfaceGloom.value = 0.0;
     }
 
-    if (this.scene && typeof this.scene.remove === 'function') {
-      this.scene.remove(this.complexGroup);
-      this.scene.remove(this.wonderGroup);
-      this.scene.remove(this.patrolGroup);
-      this.scene.remove(this.regionalFacilitiesGroup);
-      this.scene.remove(this.causalRoadPropsGroup);
-      this.scene.remove(this.outskirtsAndEnclavePropsGroup);
-      this.scene.remove(this.neutralInhabitantsGroup);
-      this.scene.remove(this.labyrinthMonumentsGroup);
-      this.scene.remove(this.griffonRoostsGroup);
+    const directLayerGroups = [
+      this.complexGroup,
+      this.wonderGroup,
+      this.patrolGroup,
+      this.regionalFacilitiesGroup,
+      this.causalRoadPropsGroup,
+      this.outskirtsAndEnclavePropsGroup,
+      this.neutralInhabitantsGroup,
+      this.labyrinthMonumentsGroup,
+      this.griffonRoostsGroup,
+    ];
+    for (let i = 0; i < directLayerGroups.length; i++) {
+      disposeObject3DSubtreeComplete(directLayerGroups[i], protectedSharedMats);
     }
 
     this._clearSubterraneanEcologyOverlay();
     if (this.labyrinthInstanceController) {
       this.labyrinthInstanceController._unmountActiveFloorMesh?.();
-      if (this.scene && typeof this.scene.remove === 'function') {
-        if (this.labyrinthInstanceController.worldGateRoot) {
-          this.scene.remove(this.labyrinthInstanceController.worldGateRoot);
-        }
-        if (this.labyrinthInstanceController.instanceSceneRoot) {
-          this.scene.remove(this.labyrinthInstanceController.instanceSceneRoot);
-        }
-      }
+      this.labyrinthInstanceController.dispose?.();
+      disposeObject3DSubtreeComplete(this.labyrinthInstanceController.worldGateRoot, protectedSharedMats);
+      disposeObject3DSubtreeComplete(this.labyrinthInstanceController.instanceSceneRoot, protectedSharedMats);
     }
     this._activeSubterraneanState = null;
 
@@ -11802,23 +12473,59 @@ export class UnifiedOpenWorldDirector {
     }
 
     if (this._monsoonCliffWaterfallGroup) {
-      if (this._monsoonCliffWaterfallGroup.parent) {
-        this._monsoonCliffWaterfallGroup.parent.remove(this._monsoonCliffWaterfallGroup);
-      }
-      this._monsoonCliffWaterfallGroup.traverse((node) => {
-        if (node.geometry && typeof node.geometry.dispose === 'function') {
-          node.geometry.dispose();
-        }
-      });
+      disposeObject3DSubtreeComplete(this._monsoonCliffWaterfallGroup, protectedSharedMats);
       this._monsoonCliffWaterfallGroup = null;
     }
     this._restoreClearedWaterfallViewTrees?.();
+    this.restoreTemporarilyClearedShowcaseOccluders?.();
 
     this._clearDirectorShowcaseStagingGroup();
-    this._disposeV19UnifiedSubDirectors();
+    this._disposeV19UnifiedSubDirectors(protectedSharedMats);
 
     if (this.chunkStreamer && typeof this.chunkStreamer.dispose === 'function') {
       this.chunkStreamer.dispose();
+    }
+
+    // 4. Sweep any remaining Director-owned scene roots (guarantees 0 residual scene nodes)
+    if (this._ownedSceneRoots) {
+      for (const root of Array.from(this._ownedSceneRoots)) {
+        if (root && root.parent) {
+          disposeObject3DSubtreeComplete(root, protectedSharedMats);
+        }
+      }
+      this._ownedSceneRoots.clear();
+    }
+
+    if (this.scene && Array.isArray(this.scene.children)) {
+      const residualKnownNames = new Set([
+        'pet_companions_director_root',
+        'mining_and_geology_root',
+        'metallurgy_smelting_root',
+        'alchemy_and_dye_distillery_root',
+        'TabletopDiningPlatingDirector3DRoot',
+        'v19_bardic_performance_root',
+        'V19SmallCrittersEcologyRoot3D',
+        'V19SparseSubterraneanFactionsOverlay3D',
+        'V19WorldDirectorShowcaseStagingGroup',
+      ]);
+      for (let i = this.scene.children.length - 1; i >= 0; i--) {
+        const ch = this.scene.children[i];
+        if (
+          ch &&
+          !this._preExistingSceneChildren?.has(ch) &&
+          residualKnownNames.has(ch.name)
+        ) {
+          disposeObject3DSubtreeComplete(ch, protectedSharedMats);
+        }
+      }
+    }
+
+    // 5. Release Director-created shared PBR & emissive materials last
+    if (this._ownsPbrMaterial && this.sharedMaterials?.pbrMaterial) {
+      this.sharedMaterials.pbrMaterial.dispose?.();
+    }
+    if (this._ownsEmissiveMaterial && this.sharedMaterials?.emissiveMaterial) {
+      this.sharedMaterials.emissiveMaterial.dispose?.();
     }
   }
 
@@ -11937,10 +12644,15 @@ export class UnifiedOpenWorldDirector {
         pbrMaterial: this.sharedMaterials?.pbrMaterial,
         emissiveMaterial: this.sharedMaterials?.emissiveMaterial,
       });
+    this._v19BardicRootGroup = new THREE.Group();
+    this._v19BardicRootGroup.name = 'v19_bardic_performance_root';
+    if (this.scene && typeof this.scene.add === 'function' && !options.bardicPerformanceDirector) {
+      this.scene.add(this._v19BardicRootGroup);
+    }
     this.bardicPerformanceDirector =
       options.bardicPerformanceDirector ||
       new BardicPerformanceDirector3D({
-        sceneRoot: this.scene,
+        sceneRoot: this._v19BardicRootGroup,
         hiddenAffinityEngine: this.hiddenAffinityEngine,
       });
 
@@ -12831,17 +13543,19 @@ export class UnifiedOpenWorldDirector {
       gb.mesh.rotation.y = Math.atan2(gb.targetX - gb.baseX, gb.targetZ - gb.baseZ);
     }
 
-    this.smallCrittersDirector?.update?.(dt, {
-      playerPos: this._playerPos,
-      domain: V19_WORLD_DOMAINS.SUBTERRANEAN_FACTIONS,
-      floorNumber: activeFloor,
-      hourOfDay: this._hourOfDay,
-    });
-    this.petCompanionManager?.update?.(dt, {
-      playerPos: this._playerPos,
-      playerYaw: 0,
-      playerSpeed: 0,
-    });
+    if (!this._activeTickContext) {
+      this.smallCrittersDirector?.update?.(dt, {
+        playerPos: this._playerPos,
+        domain: V19_WORLD_DOMAINS.SUBTERRANEAN_FACTIONS,
+        floorNumber: activeFloor,
+        hourOfDay: this._hourOfDay,
+      });
+      this.petCompanionManager?.update?.(dt, {
+        playerPos: this._playerPos,
+        playerYaw: 0,
+        playerSpeed: 0,
+      });
+    }
   }
 
   /**
@@ -13103,6 +13817,85 @@ export class UnifiedOpenWorldDirector {
     return normalizeV19WorldDomain(this._currentWorldDomain, this);
   }
 
+  _stepV19MaritimePhysicsAndWake(safeDt, elapsed, context = null) {
+    let sailingShipState = null;
+    if (!this.maritimeDirector) return null;
+    const weatherSh = this.getActiveWeatherShaderState?.() || {};
+    const windSpeed = Number.isFinite(Number(context?.windSpeedMps))
+      ? Number(context.windSpeedMps)
+      : 6.5 + Number(weatherSh.windStrength ?? 0.35) * 8.5;
+    const windAzimuth = Number.isFinite(Number(context?.windAzimuthRad))
+      ? Number(context.windAzimuthRad)
+      : 0.65 + Math.sin(elapsed * 0.025) * 0.22;
+    this.maritimeDirector.setOceanWind(windAzimuth, windSpeed);
+    this.maritimeDirector.update(safeDt);
+
+    const ship = this.maritimeDirector.activeVessel;
+    const shipX = ship ? (ship.x ?? ship.position?.x) : undefined;
+    const shipZ = ship ? (ship.z ?? ship.position?.z) : undefined;
+    if (ship && Number.isFinite(shipX) && Number.isFinite(shipZ)) {
+      const yaw = Number(ship.headingYaw) || 0;
+      const sinY = Math.sin(yaw);
+      const cosY = Math.cos(yaw);
+      const halfL = 3.2;
+      const halfB = 1.35;
+
+      const wBow = sampleMultiLayerWaterSurfaceAt(shipX + sinY * halfL, shipZ + cosY * halfL, elapsed);
+      const wStern = sampleMultiLayerWaterSurfaceAt(shipX - sinY * halfL, shipZ - cosY * halfL, elapsed);
+      const wPort = sampleMultiLayerWaterSurfaceAt(shipX + cosY * halfB, shipZ - sinY * halfB, elapsed);
+      const wStbd = sampleMultiLayerWaterSurfaceAt(shipX - cosY * halfB, shipZ + sinY * halfB, elapsed);
+
+      const meanWaveY = 0.25 * ((wBow.surfaceY || 0) + (wStern.surfaceY || 0) + (wPort.surfaceY || 0) + (wStbd.surfaceY || 0));
+      const pitchRad = clamp(Math.atan2((wBow.surfaceY || 0) - (wStern.surfaceY || 0), halfL * 2.0), -0.22, 0.22);
+      const rollRad = clamp(Math.atan2((wPort.surfaceY || 0) - (wStbd.surfaceY || 0), halfB * 2.0), -0.26, 0.26);
+
+      if (ship.meshGroup && Number.isFinite(pitchRad) && Number.isFinite(rollRad)) {
+        ship.meshGroup.position.y = SEA_LEVEL_Y + meanWaveY;
+        ship.meshGroup.rotation.x = pitchRad;
+        ship.meshGroup.rotation.z = rollRad;
+        ship.meshGroup.updateMatrixWorld?.(true);
+      }
+
+      if (this._currentWorldDomain === V19_WORLD_DOMAINS.MARITIME_SEAFARING) {
+        this._focusX = shipX;
+        this._focusZ = shipZ;
+        this._playerPos = { x: shipX, y: SEA_LEVEL_Y + meanWaveY + 1.4, z: shipZ };
+      }
+
+      sailingShipState = {
+        x: shipX,
+        deckY: SEA_LEVEL_Y + meanWaveY + 1.35,
+        z: shipZ,
+        bowX: shipX + sinY * halfL,
+        bowY: SEA_LEVEL_Y + (wBow.surfaceY || 0) + 1.38,
+        bowZ: shipZ + cosY * halfL,
+        headingYaw: yaw,
+      };
+
+      updateMaritimeShipCabinShelterPose(ship.instanceId || ship.id || 'active_vessel', {
+        x: shipX,
+        y: SEA_LEVEL_Y + meanWaveY,
+        z: shipZ,
+        yaw,
+        archetypeId: ship.archetypeId,
+      });
+      const shipSpd = Number(ship.speedMps ?? ship.speedKnots ?? 1.8);
+      if (shipSpd > 0.2 && elapsed - (this._v19LastShipWakeRippleSec || -10) >= 0.28) {
+        this._v19LastShipWakeRippleSec = elapsed;
+        injectDynamicWaterRippleImpulse({
+          kind: 'ship_wake',
+          position: { x: shipX + sinY * (halfL * 0.85), z: shipZ + cosY * (halfL * 0.85) },
+          dirX: sinY,
+          dirZ: cosY,
+          timeSec: elapsed,
+          amplitude: 0.095,
+          radiusM: 18.8,
+        });
+      }
+    }
+    return sailingShipState;
+  }
+
   _updateV19FiveDomainsTick(safeDt, elapsed, context = null) {
     // 1. Advance geological multi-day regeneration timer when world clock wraps midnight
     const curHour = Number(this._hourOfDay ?? 9.0);
@@ -13112,83 +13905,7 @@ export class UnifiedOpenWorldDirector {
     this._v19LastGeologicalHour = curHour;
 
     // 2. Maritime Seafaring + 4-Layer Wave Pitch/Roll/Heave Coupling + Pet Ship-Bow Lookout
-    let sailingShipState = null;
-    if (this.maritimeDirector) {
-      const weatherSh = this.getActiveWeatherShaderState?.() || {};
-      const windSpeed = Number.isFinite(Number(context?.windSpeedMps))
-        ? Number(context.windSpeedMps)
-        : 6.5 + Number(weatherSh.windStrength ?? 0.35) * 8.5;
-      const windAzimuth = Number.isFinite(Number(context?.windAzimuthRad))
-        ? Number(context.windAzimuthRad)
-        : 0.65 + Math.sin(elapsed * 0.025) * 0.22;
-      this.maritimeDirector.setOceanWind(windAzimuth, windSpeed);
-      this.maritimeDirector.update(safeDt);
-
-      const ship = this.maritimeDirector.activeVessel;
-      const shipX = ship ? (ship.x ?? ship.position?.x) : undefined;
-      const shipZ = ship ? (ship.z ?? ship.position?.z) : undefined;
-      if (ship && Number.isFinite(shipX) && Number.isFinite(shipZ)) {
-        const yaw = Number(ship.headingYaw) || 0;
-        const sinY = Math.sin(yaw);
-        const cosY = Math.cos(yaw);
-        const halfL = 3.2;
-        const halfB = 1.35;
-
-        const wBow = sampleMultiLayerWaterSurfaceAt(shipX + sinY * halfL, shipZ + cosY * halfL, elapsed);
-        const wStern = sampleMultiLayerWaterSurfaceAt(shipX - sinY * halfL, shipZ - cosY * halfL, elapsed);
-        const wPort = sampleMultiLayerWaterSurfaceAt(shipX + cosY * halfB, shipZ - sinY * halfB, elapsed);
-        const wStbd = sampleMultiLayerWaterSurfaceAt(shipX - cosY * halfB, shipZ + sinY * halfB, elapsed);
-
-        const meanWaveY = 0.25 * ((wBow.surfaceY || 0) + (wStern.surfaceY || 0) + (wPort.surfaceY || 0) + (wStbd.surfaceY || 0));
-        const pitchRad = clamp(Math.atan2((wBow.surfaceY || 0) - (wStern.surfaceY || 0), halfL * 2.0), -0.22, 0.22);
-        const rollRad = clamp(Math.atan2((wPort.surfaceY || 0) - (wStbd.surfaceY || 0), halfB * 2.0), -0.26, 0.26);
-
-        if (ship.meshGroup && Number.isFinite(pitchRad) && Number.isFinite(rollRad)) {
-          ship.meshGroup.position.y = SEA_LEVEL_Y + meanWaveY;
-          ship.meshGroup.rotation.x = pitchRad;
-          ship.meshGroup.rotation.z = rollRad;
-          ship.meshGroup.updateMatrixWorld?.(true);
-        }
-
-        if (this._currentWorldDomain === V19_WORLD_DOMAINS.MARITIME_SEAFARING) {
-          this._focusX = shipX;
-          this._focusZ = shipZ;
-          this._playerPos = { x: shipX, y: SEA_LEVEL_Y + meanWaveY + 1.4, z: shipZ };
-        }
-
-        sailingShipState = {
-          x: shipX,
-          deckY: SEA_LEVEL_Y + meanWaveY + 1.35,
-          z: shipZ,
-          bowX: shipX + sinY * halfL,
-          bowY: SEA_LEVEL_Y + (wBow.surfaceY || 0) + 1.38,
-          bowZ: shipZ + cosY * halfL,
-          headingYaw: yaw,
-        };
-
-        // R8 Dynamic Ship Cabin Rain Shelter & Kelvin Bow Wake Ripple Impulse
-        updateMaritimeShipCabinShelterPose(ship.instanceId || ship.id || 'active_vessel', {
-          x: shipX,
-          y: SEA_LEVEL_Y + meanWaveY,
-          z: shipZ,
-          yaw,
-          archetypeId: ship.archetypeId,
-        });
-        const shipSpd = Number(ship.speedMps ?? ship.speedKnots ?? 1.8);
-        if (shipSpd > 0.2 && elapsed - (this._v19LastShipWakeRippleSec || -10) >= 0.28) {
-          this._v19LastShipWakeRippleSec = elapsed;
-          injectDynamicWaterRippleImpulse({
-            kind: 'ship_wake',
-            position: { x: shipX + sinY * (halfL * 0.85), z: shipZ + cosY * (halfL * 0.85) },
-            dirX: sinY,
-            dirZ: cosY,
-            timeSec: elapsed,
-            amplitude: 0.095,
-            radiusM: 18.8,
-          });
-        }
-      }
-    }
+    const sailingShipState = this._stepV19MaritimePhysicsAndWake(safeDt, elapsed, context);
 
     // 2B. R8-05 Floating Water Lilies Buoyancy Sync & Frog/Waterfowl Splash Ripples
     if (this._currentWorldDomain === V19_WORLD_DOMAINS.SURFACE_CONTINENT) {
@@ -13274,16 +13991,23 @@ export class UnifiedOpenWorldDirector {
       this.floatingArchipelago.update(safeDt, elapsed, this._playerPos);
     }
 
-    // 7. Three-Companion Entourage Staggered Formation Solver (Mount + Pack-Donkey + Companion Pet >= 1.18m)
+    // 7. Three-Companion Entourage Staggered Formation Solver (single-tick safe: pets already stepped in step 5)
     if (this._playerPos && this._currentWorldDomain === V19_WORLD_DOMAINS.SURFACE_CONTINENT) {
-      if (
-        this._boundMountController &&
-        typeof this._boundMountController.stepEntourageSimulation === 'function'
-      ) {
-        this._lastEntourageFormationSnapshot = this._boundMountController.stepEntourageSimulation(safeDt, {
+      const mc = this._boundMountController;
+      if (mc && typeof mc.getEntourageSpatialTelemetry === 'function') {
+        if (typeof mc.update === 'function' && context?.skipMountUpdate !== true) {
+          mc.update(safeDt, mc.isMounted ? {} : { leaderPosition: this._playerPos });
+        }
+        mc.rootGroup?.updateMatrixWorld?.(true);
+        this._lastEntourageFormationSnapshot = mc.getEntourageSpatialTelemetry(
+          this.petCompanionManager,
+          this._playerPos
+        );
+      } else if (mc && typeof mc.stepEntourageSimulation === 'function') {
+        this._lastEntourageFormationSnapshot = mc.stepEntourageSimulation(safeDt, {
           playerPos: this._playerPos,
           playerYaw: Number(context?.playerYaw || 0),
-          petDirector: this.petCompanionManager,
+          petDirector: null,
         });
       } else {
         this._lastEntourageFormationSnapshot = solveCompanionEntourageFormation3D({
@@ -13584,20 +14308,88 @@ export class UnifiedOpenWorldDirector {
     };
   }
 
-  _disposeV19UnifiedSubDirectors() {
+  _disposeV19UnifiedSubDirectors(protectedSharedMats = null) {
     this._unmountV19SubterraneanSparseOverlay();
-    if (this.scene && this._v19SubterraneanOverlayGroup?.parent === this.scene) {
-      this.scene.remove(this._v19SubterraneanOverlayGroup);
+    if (this._v19SubterraneanOverlayGroup) {
+      disposeObject3DSubtreeComplete(this._v19SubterraneanOverlayGroup, protectedSharedMats);
     }
+
+    // 1. Maritime Seafaring Director & Root
     this.maritimeDirector?.dispose?.();
+    if (this.maritimeDirector?.rootGroup) {
+      disposeObject3DSubtreeComplete(this.maritimeDirector.rootGroup, protectedSharedMats);
+    }
+    if (this.maritimeDirector?.sceneRoot) {
+      disposeObject3DSubtreeComplete(this.maritimeDirector.sceneRoot, protectedSharedMats);
+    }
+
+    // 2. Leasable Premises Exterior & Interior Roots
     this.leasablePremisesDirector?.dispose?.();
+    if (this.leasablePremisesDirector?.exteriorRootGroup) {
+      disposeObject3DSubtreeComplete(this.leasablePremisesDirector.exteriorRootGroup, protectedSharedMats);
+    }
+    if (this.leasablePremisesDirector?.interiorRootGroup) {
+      disposeObject3DSubtreeComplete(this.leasablePremisesDirector.interiorRootGroup, protectedSharedMats);
+    }
+    if (this.leasablePremisesDirector?.sceneRoot) {
+      disposeObject3DSubtreeComplete(this.leasablePremisesDirector.sceneRoot, protectedSharedMats);
+    }
+
+    // 3. Pet Companions Director & pet_companions_director_root (P0-10 fix)
     this.petCompanionManager?.dispose?.();
+    if (this.petCompanionManager?.sceneRoot) {
+      disposeObject3DSubtreeComplete(this.petCompanionManager.sceneRoot, protectedSharedMats);
+    }
+
+    // 4. Mining, Metallurgy & Alchemy Directors + mining_and_geology_root (P0-10 fix)
+    this.miningAndGeologyDirector?.dispose?.();
+    if (this.miningAndGeologyDirector?.veinNodes?.clear) {
+      this.miningAndGeologyDirector.veinNodes.clear();
+    }
+    if (this.miningAndGeologyDirector?.sceneRoot) {
+      disposeObject3DSubtreeComplete(this.miningAndGeologyDirector.sceneRoot, protectedSharedMats);
+    }
+    this.metallurgyDirector?.dispose?.();
+    if (this.metallurgyDirector?.sceneRoot) {
+      disposeObject3DSubtreeComplete(this.metallurgyDirector.sceneRoot, protectedSharedMats);
+    }
+    this.alchemyDirector?.dispose?.();
+    if (this.alchemyDirector?.sceneRoot) {
+      disposeObject3DSubtreeComplete(this.alchemyDirector.sceneRoot, protectedSharedMats);
+    }
+
+    // 5. Small Ecological Critters Director
     this.smallCrittersDirector?.dispose?.();
-    this.tabletopDiningDirector?.clearFinishedTableware3D?.({ forceClearUnfinished: true });
+    if (this.smallCrittersDirector?.rootGroup) {
+      disposeObject3DSubtreeComplete(this.smallCrittersDirector.rootGroup, protectedSharedMats);
+    }
+
+    // 6. Tabletop Dining Plating Director + TabletopDiningPlatingDirector3DRoot (P0-10 fix)
+    if (typeof this.tabletopDiningDirector?.dispose === 'function') {
+      this.tabletopDiningDirector.dispose();
+    } else {
+      this.tabletopDiningDirector?.clearFinishedTableware3D?.({ forceClearUnfinished: true });
+    }
+    if (this.tabletopDiningDirector?.rootGroup) {
+      disposeObject3DSubtreeComplete(this.tabletopDiningDirector.rootGroup, protectedSharedMats);
+    }
+
+    // 7. Bardic Performance Director & dedicated root group
+    this.bardicPerformanceDirector?.dispose?.();
+    if (this._v19BardicRootGroup) {
+      disposeObject3DSubtreeComplete(this._v19BardicRootGroup, protectedSharedMats);
+      this._v19BardicRootGroup = null;
+    }
+
+    // 8. Skybound Floating Islands Archipelago
     if (this._ownsInternalFloatingArchipelago && this.floatingArchipelago) {
       this.floatingArchipelago.dispose?.();
+      if (this.floatingArchipelago.rootGroup) {
+        disposeObject3DSubtreeComplete(this.floatingArchipelago.rootGroup, protectedSharedMats);
+      }
       this._ownsInternalFloatingArchipelago = false;
     }
+
     this._v19DiegeticSpatialIndex?.clear?.();
   }
 
@@ -13894,6 +14686,7 @@ export class UnifiedOpenWorldDirector {
     grp.add(foamAnchor);
 
     this.scene.add(grp);
+    this._ownedSceneRoots?.add(grp);
     this._monsoonCliffWaterfallGroup = grp;
     return grp;
   }
@@ -15753,6 +16546,7 @@ export class UnifiedOpenWorldDirector {
     stageGroup.name = 'V19WorldDirectorShowcaseStagingGroup';
     this._v19DirectorShowcaseGroup = stageGroup;
     this.scene?.add?.(stageGroup);
+    this._ownedSceneRoots?.add(stageGroup);
 
     if (preset.domain === 'subterranean_factions') {
       this.enterSubterraneanLabyrinthStratum(2, { sizeTier: 'medium' });

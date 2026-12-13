@@ -2009,7 +2009,15 @@ export class MacroWorldGraph {
     this.lavaChannelSegments = [];
     this.ladders = [];
     this.structures = [];
-    this.collisionBoxes = [];
+    this._collisionHashCellSizeM = 8.0;
+    this._collisionHashBuckets = null;
+    this._collisionHashOversized = [];
+    this._collisionHashDirty = true;
+    this._collisionHashSource = null;
+    this._collisionHashIndexedCount = -1;
+    this._collisionHashBuildCount = 0;
+    this._collisionQueryStamp = 1;
+    this.collisionBoxes = this._wrapCollisionBoxesArray([]);
 
     this._StringTablesInit();
 
@@ -9827,15 +9835,163 @@ export class MacroWorldGraph {
     });
   }
 
-  isBlockedByWall(wx, wz, y = null) {
-    for (let i = 0; i < this.collisionBoxes.length; i++) {
-      const b = this.collisionBoxes[i];
-      if (wx >= b.minX && wx <= b.maxX && wz >= b.minZ && wz <= b.maxZ) {
-        if (y === null || (y >= b.minY - 0.3 && y <= b.maxY)) {
-          return true;
+  _wrapCollisionBoxesArray(arr) {
+    const target = Array.isArray(arr) ? arr : [];
+    const self = this;
+    return new Proxy(target, {
+      set(obj, prop, value, receiver) {
+        self._collisionHashDirty = true;
+        return Reflect.set(obj, prop, value, receiver);
+      },
+      deleteProperty(obj, prop) {
+        self._collisionHashDirty = true;
+        return Reflect.deleteProperty(obj, prop);
+      },
+    });
+  }
+
+  _collisionBucketKey(gx, gz) {
+    if (gx >= -32768 && gx <= 32767 && gz >= -32768 && gz <= 32767) {
+      return (((gx + 32768) << 16) | ((gz + 32768) & 0xffff)) >>> 0;
+    }
+    return `${gx},${gz}`;
+  }
+
+  invalidateCollisionSpatialHash() {
+    this._collisionHashDirty = true;
+    this._collisionHashBuckets = null;
+  }
+
+  _ensureCollisionSpatialHash() {
+    const boxes = Array.isArray(this.collisionBoxes) ? this.collisionBoxes : [];
+    if (
+      !this._collisionHashDirty &&
+      this._collisionHashBuckets !== null &&
+      this._collisionHashSource === this.collisionBoxes &&
+      this._collisionHashIndexedCount === boxes.length
+    ) {
+      return this._collisionHashBuckets;
+    }
+
+    const buckets = new Map();
+    const oversized = [];
+    const invCell = 0.125; // 1 / 8.0m exact IEEE-754 power-of-two reciprocal
+
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i];
+      if (!b) continue;
+      const minX = Number(b.minX);
+      const maxX = Number(b.maxX);
+      const minZ = Number(b.minZ);
+      const maxZ = Number(b.maxZ);
+      if (
+        !Number.isFinite(minX) ||
+        !Number.isFinite(maxX) ||
+        !Number.isFinite(minZ) ||
+        !Number.isFinite(maxZ) ||
+        minX > maxX ||
+        minZ > maxZ
+      ) {
+        continue;
+      }
+      const gx0 = Math.floor(minX * invCell);
+      const gx1 = Math.floor(maxX * invCell);
+      const gz0 = Math.floor(minZ * invCell);
+      const gz1 = Math.floor(maxZ * invCell);
+      const spanCells = (gx1 - gx0 + 1) * (gz1 - gz0 + 1);
+      if (spanCells > 4096) {
+        oversized.push(b);
+        continue;
+      }
+      for (let gz = gz0; gz <= gz1; gz++) {
+        for (let gx = gx0; gx <= gx1; gx++) {
+          const key = this._collisionBucketKey(gx, gz);
+          let list = buckets.get(key);
+          if (list === undefined) {
+            list = [b];
+            buckets.set(key, list);
+          } else {
+            list.push(b);
+          }
         }
       }
     }
+
+    if (this._collisionHashSource !== this.collisionBoxes && Array.isArray(this.collisionBoxes)) {
+      this.collisionBoxes = this._wrapCollisionBoxesArray(this.collisionBoxes);
+    }
+    this._collisionHashBuckets = buckets;
+    this._collisionHashOversized = oversized;
+    this._collisionHashSource = this.collisionBoxes;
+    this._collisionHashIndexedCount = boxes.length;
+    this._collisionHashDirty = false;
+    this._collisionHashBuildCount += 1;
+    return buckets;
+  }
+
+  getCollisionSpatialHashStats() {
+    const buckets = this._ensureCollisionSpatialHash();
+    let maxBucketSize = 0;
+    let totalEntries = 0;
+    for (const list of buckets.values()) {
+      totalEntries += list.length;
+      if (list.length > maxBucketSize) maxBucketSize = list.length;
+    }
+    return {
+      cellSizeM: this._collisionHashCellSizeM,
+      boxCount: this._collisionHashIndexedCount,
+      bucketCount: buckets.size,
+      totalBucketRefs: totalEntries,
+      maxBucketSize,
+      oversizedCount: this._collisionHashOversized.length,
+      buildCount: this._collisionHashBuildCount,
+    };
+  }
+
+  queryCollisionBoxesNear(wx, wz, radiusM = 0, out = []) {
+    out.length = 0;
+    if (!Number.isFinite(wx) || !Number.isFinite(wz)) return out;
+    const r = Math.max(0, Number(radiusM) || 0);
+    const buckets = this._ensureCollisionSpatialHash();
+    const invCell = 0.125;
+    const gx0 = Math.floor((wx - r) * invCell);
+    const gx1 = Math.floor((wx + r) * invCell);
+    const gz0 = Math.floor((wz - r) * invCell);
+    const gz1 = Math.floor((wz + r) * invCell);
+
+    if (gx0 === gx1 && gz0 === gz1 && this._collisionHashOversized.length === 0) {
+      const single = buckets.get(this._collisionBucketKey(gx0, gz0));
+      if (single !== undefined) {
+        for (let i = 0; i < single.length; i++) out.push(single[i]);
+      }
+      return out;
+    }
+
+    const seen = new Set();
+    for (let gz = gz0; gz <= gz1; gz++) {
+      for (let gx = gx0; gx <= gx1; gx++) {
+        const list = buckets.get(this._collisionBucketKey(gx, gz));
+        if (list === undefined) continue;
+        for (let i = 0; i < list.length; i++) {
+          const b = list[i];
+          if (!seen.has(b)) {
+            seen.add(b);
+            out.push(b);
+          }
+        }
+      }
+    }
+    for (let i = 0; i < this._collisionHashOversized.length; i++) {
+      const b = this._collisionHashOversized[i];
+      if (!seen.has(b)) {
+        seen.add(b);
+        out.push(b);
+      }
+    }
+    return out;
+  }
+
+  _isBlockedByChapelShell(wx, wz, y = null) {
     const town = this.anchorMap.get('anchor_high_town');
     if (town) {
       const lx = wx - town.x;
@@ -9848,6 +10004,47 @@ export class MacroWorldGraph {
       }
     }
     return false;
+  }
+
+  isBlockedByWallLinearScan(wx, wz, y = null) {
+    if (!Number.isFinite(wx) || !Number.isFinite(wz)) return false;
+    for (let i = 0; i < this.collisionBoxes.length; i++) {
+      const b = this.collisionBoxes[i];
+      if (wx >= b.minX && wx <= b.maxX && wz >= b.minZ && wz <= b.maxZ) {
+        if (y === null || (y >= b.minY - 0.3 && y <= b.maxY)) {
+          return true;
+        }
+      }
+    }
+    return this._isBlockedByChapelShell(wx, wz, y);
+  }
+
+  isBlockedByWall(wx, wz, y = null) {
+    if (!Number.isFinite(wx) || !Number.isFinite(wz)) return false;
+    const buckets = this._ensureCollisionSpatialHash();
+    const gx = Math.floor(wx * 0.125);
+    const gz = Math.floor(wz * 0.125);
+    const bucket = buckets.get(this._collisionBucketKey(gx, gz));
+    if (bucket !== undefined) {
+      for (let i = 0; i < bucket.length; i++) {
+        const b = bucket[i];
+        if (wx >= b.minX && wx <= b.maxX && wz >= b.minZ && wz <= b.maxZ) {
+          if (y === null || (y >= b.minY - 0.3 && y <= b.maxY)) {
+            return true;
+          }
+        }
+      }
+    }
+    const oversized = this._collisionHashOversized;
+    for (let i = 0; i < oversized.length; i++) {
+      const b = oversized[i];
+      if (wx >= b.minX && wx <= b.maxX && wz >= b.minZ && wz <= b.maxZ) {
+        if (y === null || (y >= b.minY - 0.3 && y <= b.maxY)) {
+          return true;
+        }
+      }
+    }
+    return this._isBlockedByChapelShell(wx, wz, y);
   }
 
   getSpawnPoints() {

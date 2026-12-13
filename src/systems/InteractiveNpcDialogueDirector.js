@@ -1933,16 +1933,58 @@ export function verifyUiPayloadZeroAffinityLeak(payload, path = 'root') {
 // 4. Face-to-Face Orientation & Non-Clipping 3D Over-the-Shoulder Camera Solver
 // ============================================================================
 
-function _segmentHitsAabbXZ(ox, oy, oz, tx, ty, tz, box, pad = 0.22) {
-  const minX = Number(box.minX ?? box.min?.x) - pad;
-  const maxX = Number(box.maxX ?? box.max?.x) + pad;
-  const minY = Number(box.minY ?? box.min?.y ?? -10) - pad;
-  const maxY = Number(box.maxY ?? box.max?.y ?? 20) + pad;
-  const minZ = Number(box.minZ ?? box.min?.z) - pad;
-  const maxZ = Number(box.maxZ ?? box.max?.z) + pad;
+function _normalizeAabbBox(rawBox) {
+  if (!rawBox || typeof rawBox !== 'object') return null;
+  if (rawBox.isTrigger === true) return null;
+  const b = rawBox.bounds && typeof rawBox.bounds === 'object' ? rawBox.bounds : rawBox;
+  const minX = Number(b.minX ?? b.min?.x);
+  const maxX = Number(b.maxX ?? b.max?.x);
+  const minY = Number(b.minY ?? b.min?.y ?? -10);
+  const maxY = Number(b.maxY ?? b.max?.y ?? 20);
+  const minZ = Number(b.minZ ?? b.min?.z);
+  const maxZ = Number(b.maxZ ?? b.max?.z);
   if (!Number.isFinite(minX) || !Number.isFinite(maxX) || !Number.isFinite(minZ) || !Number.isFinite(maxZ)) {
     return null;
   }
+  return {
+    minX: Math.min(minX, maxX),
+    maxX: Math.max(minX, maxX),
+    minY: Math.min(minY, maxY),
+    maxY: Math.max(minY, maxY),
+    minZ: Math.min(minZ, maxZ),
+    maxZ: Math.max(minZ, maxZ)
+  };
+}
+
+function _pointInsideExpandedAabb(px, py, pz, normBox, pad = 0) {
+  if (!normBox) return false;
+  return (
+    px >= normBox.minX - pad &&
+    px <= normBox.maxX + pad &&
+    py >= normBox.minY - pad &&
+    py <= normBox.maxY + pad &&
+    pz >= normBox.minZ - pad &&
+    pz <= normBox.maxZ + pad
+  );
+}
+
+function _pointToAabbDistance(px, py, pz, normBox) {
+  if (!normBox) return Infinity;
+  const dx = Math.max(normBox.minX - px, 0, px - normBox.maxX);
+  const dy = Math.max(normBox.minY - py, 0, py - normBox.maxY);
+  const dz = Math.max(normBox.minZ - pz, 0, pz - normBox.maxZ);
+  return Math.hypot(dx, dy, dz);
+}
+
+function _segmentHitsAabbXZ(ox, oy, oz, tx, ty, tz, box, pad = 0.22) {
+  const norm = _normalizeAabbBox(box);
+  if (!norm) return null;
+  const minX = norm.minX - pad;
+  const maxX = norm.maxX + pad;
+  const minY = norm.minY - pad;
+  const maxY = norm.maxY + pad;
+  const minZ = norm.minZ - pad;
+  const maxZ = norm.maxZ + pad;
 
   let tMin = 0.0;
   let tMax = 1.0;
@@ -1975,10 +2017,85 @@ function _segmentHitsAabbXZ(ox, oy, oz, tx, ty, tz, box, pad = 0.22) {
   return tMin >= 0 && tMin <= 1 ? tMin : null;
 }
 
+function _segmentBlockedByActorCylinder(ox, oy, oz, tx, ty, tz, actorX, actorFeetY, actorZ, radius, height) {
+  const dx = tx - ox;
+  const dz = tz - oz;
+  const segLenSq = dx * dx + dz * dz;
+  if (segLenSq < 1e-6) return false;
+  const fx = actorX - ox;
+  const fz = actorZ - oz;
+  const t = _clampNum((fx * dx + fz * dz) / segLenSq, 0.08, 0.92);
+  const closestX = ox + dx * t;
+  const closestY = oy + (ty - oy) * t;
+  const closestZ = oz + dz * t;
+  if (closestY < actorFeetY || closestY > actorFeetY + height) return false;
+  return Math.hypot(closestX - actorX, closestZ - actorZ) < radius;
+}
+
+function _buildNearPlaneCorners(cam, lookAt, fovDeg, aspect, nearPlane) {
+  let fx = lookAt.x - cam.x;
+  let fy = lookAt.y - cam.y;
+  let fz = lookAt.z - cam.z;
+  const fLen = Math.hypot(fx, fy, fz) || 1;
+  fx /= fLen;
+  fy /= fLen;
+  fz /= fLen;
+
+  // Cross(forward, worldUp(0,1,0)) = (fz, 0, -fx) in right-handed space; normalize
+  let rx = -fz;
+  let ry = 0;
+  let rz = fx;
+  const rLen = Math.hypot(rx, rz);
+  if (rLen > 1e-5) {
+    rx /= rLen;
+    rz /= rLen;
+  } else {
+    rx = 1;
+    rz = 0;
+  }
+  // up = Cross(right, forward)
+  const ux = ry * fz - rz * fy;
+  const uy = rz * fx - rx * fz;
+  const uz = rx * fy - ry * fx;
+
+  const fovRad = (fovDeg * Math.PI) / 180;
+  const halfH = nearPlane * Math.tan(fovRad * 0.5);
+  const halfW = halfH * aspect;
+  const cameraRadius = Math.hypot(halfW, halfH) + 0.03;
+
+  const center = {
+    x: cam.x + fx * nearPlane,
+    y: cam.y + fy * nearPlane,
+    z: cam.z + fz * nearPlane
+  };
+
+  const corners = [center];
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      corners.push({
+        x: center.x + rx * halfW * sx + ux * halfH * sy,
+        y: center.y + ry * halfW * sx + uy * halfH * sy,
+        z: center.z + rz * halfW * sx + uz * halfH * sy
+      });
+    }
+  }
+  return { corners, halfW, halfH, cameraRadius, right: { x: rx, y: ry, z: rz }, up: { x: ux, y: uy, z: uz } };
+}
+
 /**
  * Solves a smooth, non-clipping 3D Over-the-Shoulder dialogue camera pose that frames
  * the NPC's micro-voxel expression, attire, and living workshop/street background without
  * obstructing the 3D scene behind a giant modal box.
+ *
+ * Evaluates >= 4 candidate camera archetypes (right_shoulder, left_shoulder, front_lateral,
+ * elevated_overlook) using the V19 weighted visibility and clearance formula:
+ *   score = npcFaceVisibility * 0.45
+ *         + playerFaceVisibility * 0.15
+ *         + compositionQuality * 0.20
+ *         + cameraClearance * 0.15
+ *         + continuity * 0.05
+ * Penetrating or occluded rigs are strictly eliminated, and continuous dialogue preserves
+ * camera side continuity unless occlusion degrades.
  */
 export function computeDialogueOverShoulderCameraPose(playerPos = {}, npcPos = {}, options = {}) {
   const px = Number.isFinite(Number(playerPos?.x)) ? Number(playerPos.x) : 0;
@@ -2006,91 +2123,473 @@ export function computeDialogueOverShoulderCameraPose(playerPos = {}, npcPos = {
 
   const npcEyeHeight = Number.isFinite(Number(options.npcEyeHeightM)) ? Number(options.npcEyeHeightM) : 1.52;
   const playerEyeHeight = Number.isFinite(Number(options.playerEyeHeightM)) ? Number(options.playerEyeHeightM) : 1.54;
+  const playerBodyRadius = Number.isFinite(Number(options.playerBodyRadiusM)) ? Number(options.playerBodyRadiusM) : 0.26;
+  const npcBodyRadius = Number.isFinite(Number(options.npcBodyRadiusM)) ? Number(options.npcBodyRadiusM) : 0.26;
+  const fovDeg = Number.isFinite(Number(options.fovDeg)) ? Number(options.fovDeg) : 38;
+  const aspect = Number.isFinite(Number(options.aspect)) && Number(options.aspect) > 0.2 ? Number(options.aspect) : 16 / 9;
+  const nearPlane = Number.isFinite(Number(options.nearPlaneM)) && Number(options.nearPlaneM) > 0.01 ? Number(options.nearPlaneM) : 0.12;
   const idealStandDist = _clampNum(horizDist, 1.45, 2.65);
 
-  const anchorFocusX = nx + rightX * -0.16;
-  const anchorFocusY = ny + npcEyeHeight - 0.08;
-  const anchorFocusZ = nz + rightZ * -0.16;
+  const spatialWorld = options.spatialWorld && typeof options.spatialWorld === 'object' ? options.spatialWorld : null;
+  const explicitRaycastFn = typeof options.raycastDistanceFn === 'function' ? options.raycastDistanceFn : null;
+  const explicitTerrainFn = typeof options.sampleTerrainHeightFn === 'function' ? options.sampleTerrainHeightFn : null;
+  const explicitLosFn =
+    typeof options.hasLineOfSight === 'function'
+      ? options.hasLineOfSight
+      : typeof options.hasLineOfSightFn === 'function'
+        ? options.hasLineOfSightFn
+        : null;
 
-  const wallBoxes = Array.isArray(options.wallColliders) ? options.wallColliders : [];
-  const raycastFn = typeof options.raycastDistanceFn === 'function' ? options.raycastDistanceFn : null;
-  const terrainHeightFn = typeof options.sampleTerrainHeightFn === 'function' ? options.sampleTerrainHeightFn : null;
+  // Collect AABB wall colliders from options.wallColliders AND spatialWorld.queryCollidersInAabb if available
+  const rawBoxes = Array.isArray(options.wallColliders) ? [...options.wallColliders] : [];
+  if (spatialWorld && typeof spatialWorld.queryCollidersInAabb === 'function') {
+    const midX = (px + nx) * 0.5;
+    const midY = (py + ny) * 0.5 + 1.0;
+    const midZ = (pz + nz) * 0.5;
+    const queried = spatialWorld.queryCollidersInAabb({
+      min: { x: midX - 5.0, y: midY - 3.0, z: midZ - 5.0 },
+      max: { x: midX + 5.0, y: midY + 4.0, z: midZ + 5.0 }
+    });
+    if (Array.isArray(queried)) {
+      for (const col of queried) {
+        if (col && !col.isTrigger && col.ownerId !== options.playerActorId && col.ownerId !== options.npcActorId) {
+          rawBoxes.push(col);
+        }
+      }
+    }
+  }
+  const wallBoxes = rawBoxes.map(_normalizeAabbBox).filter(Boolean);
 
-  const candidates = [
-    { sideTag: 'right_shoulder', backDist: idealStandDist + 0.78, sideOffset: 0.62, liftY: 0.16 },
-    { sideTag: 'left_shoulder', backDist: idealStandDist + 0.78, sideOffset: -0.62, liftY: 0.16 },
-    { sideTag: 'close_elevated_center', backDist: Math.max(1.18, idealStandDist * 0.72), sideOffset: 0.28, liftY: 0.34 }
+  const sampleTerrainHeight = (x, z) => {
+    if (explicitTerrainFn) {
+      const h = Number(explicitTerrainFn(x, z));
+      if (Number.isFinite(h)) return h;
+    }
+    if (spatialWorld && typeof spatialWorld.querySupport === 'function') {
+      const hit = spatialWorld.querySupport({
+        x,
+        z,
+        feetY: Math.min(py, ny),
+        radius: 0.2,
+        height: 1.6,
+        currentFloorId: Number.isInteger(options.floorId) ? options.floorId : 0,
+        domainId: 0,
+        maxStepUp: 2.0,
+        maxSnapDown: 4.0,
+        locomotion: 'walk'
+      });
+      if (hit && Number.isFinite(hit.surfaceY)) return Number(hit.surfaceY);
+    }
+    return null;
+  };
+
+  const querySegmentHitDistance = (origin, target) => {
+    const dx = target.x - origin.x;
+    const dy = target.y - origin.y;
+    const dz = target.z - origin.z;
+    const segLen = Math.hypot(dx, dy, dz);
+    if (segLen < 1e-4) return null;
+    const dir = { x: dx / segLen, y: dy / segLen, z: dz / segLen };
+
+    let minHitDist = null;
+    for (const box of wallBoxes) {
+      const hitT = _segmentHitsAabbXZ(origin.x, origin.y, origin.z, target.x, target.y, target.z, box, 0.04);
+      if (hitT !== null) {
+        const d = hitT * segLen;
+        minHitDist = minHitDist === null ? d : Math.min(minHitDist, d);
+      }
+    }
+
+    if (explicitRaycastFn) {
+      const rawHit = explicitRaycastFn(origin, dir, segLen);
+      const hitDist = typeof rawHit === 'object' && rawHit !== null ? Number(rawHit.distance) : Number(rawHit);
+      if (Number.isFinite(hitDist) && hitDist >= 0 && hitDist < segLen - 0.02) {
+        minHitDist = minHitDist === null ? hitDist : Math.min(minHitDist, hitDist);
+      }
+    }
+
+    if (spatialWorld && typeof spatialWorld.raycast === 'function') {
+      const hit = spatialWorld.raycast(origin, dir, segLen);
+      if (hit && Number.isFinite(Number(hit.distance)) && Number(hit.distance) < segLen - 0.02) {
+        const d = Number(hit.distance);
+        minHitDist = minHitDist === null ? d : Math.min(minHitDist, d);
+      }
+    }
+
+    return minHitDist;
+  };
+
+  const checkLineOfSight = (fromPt, toPt) => {
+    const hitDist = querySegmentHitDistance(fromPt, toPt);
+    if (hitDist !== null) return false;
+    if (explicitLosFn && !explicitLosFn(fromPt, toPt)) return false;
+    if (spatialWorld && typeof spatialWorld.hasLineOfSight === 'function') {
+      if (!spatialWorld.hasLineOfSight(fromPt, toPt)) return false;
+    }
+    return true;
+  };
+
+  const npcFacePoint = { x: nx, y: ny + npcEyeHeight, z: nz };
+  const playerFacePoint = { x: px, y: py + playerEyeHeight - 0.04, z: pz };
+  const previousPreset = typeof options.previousFramingPreset === 'string' ? options.previousFramingPreset : '';
+  const prevSideSign = previousPreset.includes('left') ? -1 : previousPreset ? 1 : 0;
+
+  // At least 4 distinct candidate archetypes: right_shoulder, left_shoulder, front_lateral, elevated_overlook
+  const candidateSpecs = [
+    {
+      sideTag: 'right_shoulder',
+      archetype: 'right_shoulder',
+      sideSign: 1,
+      backDist: _clampNum(idealStandDist + 0.78, 1.85, 3.45),
+      sideOffset: 0.62,
+      liftY: 0.16,
+      focusLeadLateral: -0.16,
+      baseComposition: 1.0
+    },
+    {
+      sideTag: 'left_shoulder',
+      archetype: 'left_shoulder',
+      sideSign: -1,
+      backDist: _clampNum(idealStandDist + 0.78, 1.85, 3.45),
+      sideOffset: -0.62,
+      liftY: 0.16,
+      focusLeadLateral: 0.16,
+      baseComposition: 0.98
+    },
+    {
+      sideTag: 'front_lateral_right',
+      archetype: 'front_lateral',
+      sideSign: 1,
+      backDist: _clampNum(idealStandDist * 0.56, 0.95, 1.85),
+      sideOffset: 1.24,
+      liftY: 0.14,
+      focusLeadLateral: -0.08,
+      baseComposition: 0.91
+    },
+    {
+      sideTag: 'front_lateral_left',
+      archetype: 'front_lateral',
+      sideSign: -1,
+      backDist: _clampNum(idealStandDist * 0.56, 0.95, 1.85),
+      sideOffset: -1.24,
+      liftY: 0.14,
+      focusLeadLateral: 0.08,
+      baseComposition: 0.9
+    },
+    {
+      sideTag: 'elevated_overlook',
+      archetype: 'elevated_overlook',
+      sideSign: 1,
+      backDist: _clampNum(idealStandDist + 0.4, 1.55, 3.1),
+      sideOffset: 0.46,
+      liftY: 0.72,
+      focusLeadLateral: -0.1,
+      baseComposition: 0.85
+    },
+    {
+      sideTag: 'elevated_overlook_left',
+      archetype: 'elevated_overlook',
+      sideSign: -1,
+      backDist: _clampNum(idealStandDist + 0.4, 1.55, 3.1),
+      sideOffset: -0.46,
+      liftY: 0.72,
+      focusLeadLateral: 0.1,
+      baseComposition: 0.84
+    }
   ];
 
-  let chosenCam = null;
-  let chosenTag = 'right_shoulder';
-  let wallAdjusted = false;
+  const evaluatedCandidates = [];
 
-  for (const cand of candidates) {
-    let cx = nx + dirToPlayerX * cand.backDist + rightX * cand.sideOffset;
+  for (const cand of candidateSpecs) {
+    const cx = nx + dirToPlayerX * cand.backDist + rightX * cand.sideOffset;
     let cy = Math.max(ny + npcEyeHeight, py + playerEyeHeight) + cand.liftY;
-    let cz = nz + dirToPlayerZ * cand.backDist + rightZ * cand.sideOffset;
+    const cz = nz + dirToPlayerZ * cand.backDist + rightZ * cand.sideOffset;
 
-    if (terrainHeightFn) {
-      const gY = Number(terrainHeightFn(cx, cz));
-      if (Number.isFinite(gY) && cy < gY + 0.6) {
-        cy = gY + 0.6;
+    const lookAt = {
+      x: nx + rightX * cand.focusLeadLateral,
+      y: ny + npcEyeHeight - 0.08,
+      z: nz + rightZ * cand.focusLeadLateral
+    };
+
+    const gY = sampleTerrainHeight(cx, cz);
+    if (gY !== null && cy < gY + 0.55) {
+      // Only lift gently if not an overhead terrain bury; severe terrain bury is caught below
+      if (gY - cy <= 0.45) {
+        cy = gY + 0.58;
       }
     }
 
-    let earliestHitT = 1.0;
-    for (const box of wallBoxes) {
-      const hitT = _segmentHitsAabbXZ(anchorFocusX, anchorFocusY, anchorFocusZ, cx, cy, cz, box, 0.22);
-      if (hitT !== null && hitT < earliestHitT) {
-        earliestHitT = hitT;
+    const camPos = { x: cx, y: cy, z: cz };
+    const nearInfo = _buildNearPlaneCorners(camPos, lookAt, fovDeg, aspect, nearPlane);
+    const camRadius = nearInfo.cameraRadius;
+
+    let eliminated = false;
+    let eliminationReason = '';
+
+    // 1. Direct entity / wall volume penetration & near-plane 5-point guard
+    if (gY !== null && cy < gY + camRadius + 0.15) {
+      eliminated = true;
+      eliminationReason = 'TERRAIN_PENETRATION';
+    }
+
+    if (!eliminated) {
+      for (const box of wallBoxes) {
+        if (_pointInsideExpandedAabb(cx, cy, cz, box, camRadius + 0.02)) {
+          eliminated = true;
+          eliminationReason = 'WALL_VOLUME_PENETRATION';
+          break;
+        }
+        for (const corner of nearInfo.corners) {
+          if (_pointInsideExpandedAabb(corner.x, corner.y, corner.z, box, 0.03)) {
+            eliminated = true;
+            eliminationReason = 'NEAR_PLANE_CORNER_PENETRATION';
+            break;
+          }
+        }
+        if (eliminated) break;
       }
     }
 
-    if (raycastFn) {
-      const segDx = cx - anchorFocusX;
-      const segDy = cy - anchorFocusY;
-      const segDz = cz - anchorFocusZ;
-      const segLen = Math.hypot(segDx, segDy, segDz);
-      if (segLen > 1e-4) {
-        const hitDist = Number(
-          raycastFn(
-            { x: anchorFocusX, y: anchorFocusY, z: anchorFocusZ },
-            { x: segDx / segLen, y: segDy / segLen, z: segDz / segLen },
-            segLen
-          )
-        );
-        if (Number.isFinite(hitDist) && hitDist > 0 && hitDist < segLen) {
-          earliestHitT = Math.min(earliestHitT, Math.max(0.32, (hitDist - 0.22) / segLen));
+    if (!eliminated && gY !== null) {
+      for (const corner of nearInfo.corners) {
+        const cornerGround = sampleTerrainHeight(corner.x, corner.z);
+        if (cornerGround !== null && corner.y < cornerGround + 0.06) {
+          eliminated = true;
+          eliminationReason = 'NEAR_PLANE_TERRAIN_CLIP';
+          break;
         }
       }
     }
 
-    if (earliestHitT >= 0.999) {
-      chosenCam = { x: cx, y: cy, z: cz };
-      chosenTag = cand.sideTag;
-      break;
+    // Check actor torso penetration
+    if (!eliminated) {
+      const distToPlayer2D = Math.hypot(cx - px, cz - pz);
+      const distToNpc2D = Math.hypot(cx - nx, cz - nz);
+      if (distToPlayer2D < playerBodyRadius + camRadius && cy >= py && cy <= py + playerEyeHeight + 0.22) {
+        eliminated = true;
+        eliminationReason = 'PLAYER_BODY_CLIP';
+      } else if (distToNpc2D < npcBodyRadius + camRadius && cy >= ny && cy <= ny + npcEyeHeight + 0.22) {
+        eliminated = true;
+        eliminationReason = 'NPC_BODY_CLIP';
+      }
     }
 
-    if (!chosenCam && earliestHitT >= 0.38) {
-      const safeT = Math.max(0.35, earliestHitT - 0.06);
-      chosenCam = {
-        x: anchorFocusX + (cx - anchorFocusX) * safeT,
-        y: anchorFocusY + (cy - anchorFocusY) * safeT,
-        z: anchorFocusZ + (cz - anchorFocusZ) * safeT
-      };
-      chosenTag = `${cand.sideTag}_deoccluded`;
-      wallAdjusted = true;
+    // Check volumetric sweep if spatialWorld provides sweepSphere
+    if (!eliminated && spatialWorld && typeof spatialWorld.sweepSphere === 'function') {
+      const sweepHit = spatialWorld.sweepSphere(npcFacePoint, camPos, camRadius);
+      const totalDist = Math.hypot(cx - npcFacePoint.x, cy - npcFacePoint.y, cz - npcFacePoint.z);
+      if (sweepHit && Number.isFinite(Number(sweepHit.distance)) && Number(sweepHit.distance) < totalDist - 0.04) {
+        eliminated = true;
+        eliminationReason = 'SPHERE_SWEEP_BLOCKED';
+      }
+    }
+
+    // 2. Multi-sample NPC Face Visibility (center + left/right/top offsets around camera)
+    const sampleOrigins = [
+      camPos,
+      {
+        x: camPos.x + nearInfo.right.x * 0.14,
+        y: camPos.y + nearInfo.right.y * 0.14,
+        z: camPos.z + nearInfo.right.z * 0.14
+      },
+      {
+        x: camPos.x - nearInfo.right.x * 0.14,
+        y: camPos.y - nearInfo.right.y * 0.14,
+        z: camPos.z - nearInfo.right.z * 0.14
+      },
+      {
+        x: camPos.x + nearInfo.up.x * 0.12,
+        y: camPos.y + nearInfo.up.y * 0.12,
+        z: camPos.z + nearInfo.up.z * 0.12
+      }
+    ];
+
+    let npcVisibleSamples = 0;
+    for (const sOrig of sampleOrigins) {
+      const worldClear = checkLineOfSight(sOrig, npcFacePoint);
+      const blockedByPlayerBack = _segmentBlockedByActorCylinder(
+        sOrig.x,
+        sOrig.y,
+        sOrig.z,
+        npcFacePoint.x,
+        npcFacePoint.y,
+        npcFacePoint.z,
+        px,
+        py,
+        pz,
+        playerBodyRadius,
+        playerEyeHeight + 0.16
+      );
+      if (worldClear && !blockedByPlayerBack) {
+        npcVisibleSamples += 1;
+      }
+    }
+    const npcFaceVisibility = npcVisibleSamples / sampleOrigins.length;
+
+    if (!eliminated && npcFaceVisibility <= 0.01) {
+      eliminated = true;
+      eliminationReason = 'NPC_FACE_OCCLUDED';
+    }
+
+    // 3. Player Face / Profile Visibility
+    const playerLosClear = checkLineOfSight(camPos, playerFacePoint) &&
+      !_segmentBlockedByActorCylinder(
+        camPos.x,
+        camPos.y,
+        camPos.z,
+        playerFacePoint.x,
+        playerFacePoint.y,
+        playerFacePoint.z,
+        nx,
+        ny,
+        nz,
+        npcBodyRadius,
+        npcEyeHeight + 0.16
+      );
+    const lateralAngleScore =
+      cand.archetype === 'front_lateral' ? 1.0 : cand.archetype === 'elevated_overlook' ? 0.88 : 0.92;
+    const playerFaceVisibility = playerLosClear ? lateralAngleScore : 0.0;
+
+    // 4. Composition Quality (optimal 1.4m - 3.8m OTS distance band & rule-of-thirds framing)
+    const camToNpcDist = Math.hypot(cx - npcFacePoint.x, cy - npcFacePoint.y, cz - npcFacePoint.z);
+    let distBandFactor = 1.0;
+    if (camToNpcDist < 1.4) {
+      distBandFactor = _clampNum(camToNpcDist / 1.4, 0.35, 1.0);
+    } else if (camToNpcDist > 3.8) {
+      distBandFactor = _clampNum(1.0 - (camToNpcDist - 3.8) / 2.5, 0.35, 1.0);
+    }
+    const compositionQuality = Number((cand.baseComposition * distBandFactor).toFixed(4));
+
+    // 5. Camera Clearance (distance to nearest wall AABB, back-probe ray, and terrain floor)
+    let minWallClearance = 1.2;
+    for (const box of wallBoxes) {
+      const d = _pointToAabbDistance(cx, cy, cz, box) - camRadius;
+      if (d < minWallClearance) minWallClearance = d;
+    }
+    // Short probe rays outward behind and sideways from camera to penalize tight wall grazing
+    const probeDirs = [
+      { x: dirToPlayerX, y: 0, z: dirToPlayerZ },
+      { x: rightX * cand.sideSign, y: 0, z: rightZ * cand.sideSign }
+    ];
+    for (const pDir of probeDirs) {
+      const probeEnd = { x: cx + pDir.x * 0.75, y: cy, z: cz + pDir.z * 0.75 };
+      const probeHit = querySegmentHitDistance(camPos, probeEnd);
+      if (probeHit !== null) {
+        minWallClearance = Math.min(minWallClearance, Math.max(0, probeHit - camRadius));
+      }
+    }
+    const terrainClearance = gY !== null ? Math.max(0, cy - gY - camRadius) : 1.0;
+    const cameraClearance = _clampNum(Math.min(minWallClearance / 0.65, terrainClearance / 0.55, 1.0), 0, 1);
+
+    // 6. Continuity (prevents 180-degree axis jumping during multi-turn conversations)
+    let continuity = 0.9;
+    if (previousPreset) {
+      if (cand.sideTag === previousPreset) {
+        continuity = 1.0;
+      } else if (prevSideSign !== 0 && cand.sideSign === prevSideSign) {
+        continuity = 0.65;
+      } else {
+        continuity = 0.0;
+      }
+    } else if (cand.sideTag === 'right_shoulder') {
+      continuity = 1.0;
+    }
+
+    const score = eliminated
+      ? -1
+      : Number(
+          (
+            npcFaceVisibility * 0.45 +
+            playerFaceVisibility * 0.15 +
+            compositionQuality * 0.2 +
+            cameraClearance * 0.15 +
+            continuity * 0.05
+          ).toFixed(4)
+        );
+
+    evaluatedCandidates.push({
+      sideTag: cand.sideTag,
+      archetype: cand.archetype,
+      sideSign: cand.sideSign,
+      cameraPosition: camPos,
+      lookAtTarget: lookAt,
+      cameraRadius: Number(camRadius.toFixed(4)),
+      eliminated,
+      eliminationReason,
+      npcFaceVisibility: Number(npcFaceVisibility.toFixed(4)),
+      playerFaceVisibility: Number(playerFaceVisibility.toFixed(4)),
+      compositionQuality,
+      cameraClearance: Number(cameraClearance.toFixed(4)),
+      continuity: Number(continuity.toFixed(4)),
+      score
+    });
+  }
+
+  const viable = evaluatedCandidates
+    .filter((c) => !c.eliminated)
+    .sort((a, b) => b.score - a.score);
+
+  let selected = viable[0] || null;
+  const hysteresis = Number.isFinite(Number(options.continuityHysteresis))
+    ? Math.max(0, Number(options.continuityHysteresis))
+    : 0.06;
+
+  // Anti-axis-jump hysteresis: keep active framing preset when it remains clear and unoccluded
+  if (selected && previousPreset && selected.sideTag !== previousPreset) {
+    const prevViable = viable.find((c) => c.sideTag === previousPreset);
+    if (
+      prevViable &&
+      prevViable.npcFaceVisibility >= 0.85 &&
+      prevViable.cameraClearance >= 0.45 &&
+      selected.score - prevViable.score <= hysteresis
+    ) {
+      selected = prevViable;
     }
   }
 
-  if (!chosenCam) {
-    chosenCam = {
-      x: nx + dirToPlayerX * 1.25 + rightX * 0.22,
-      y: ny + npcEyeHeight + 0.28,
-      z: nz + dirToPlayerZ * 1.25 + rightZ * 0.22
+  let chosenCam;
+  let chosenLookAt;
+  let chosenTag;
+  let wallAdjusted = false;
+  let selectedScore = 0;
+
+  if (selected) {
+    chosenCam = selected.cameraPosition;
+    chosenLookAt = selected.lookAtTarget;
+    chosenTag = selected.sideTag;
+    selectedScore = selected.score;
+    wallAdjusted =
+      chosenTag !== 'right_shoulder' &&
+      evaluatedCandidates.some((c) => c.sideTag === 'right_shoulder' && (c.eliminated || c.npcFaceVisibility < 0.75));
+  } else {
+    // Emergency spring-arm pull-in fallback along clearest short ray when fully enclosed in ultra-tight space
+    const fallbackLook = {
+      x: nx + rightX * -0.1,
+      y: ny + npcEyeHeight - 0.06,
+      z: nz + rightZ * -0.1
     };
+    const desiredEmergency = {
+      x: nx + dirToPlayerX * 1.4 + rightX * 0.28,
+      y: ny + npcEyeHeight + 0.3,
+      z: nz + dirToPlayerZ * 1.4 + rightZ * 0.28
+    };
+    const hitDist = querySegmentHitDistance(fallbackLook, desiredEmergency);
+    const fullDist = Math.hypot(
+      desiredEmergency.x - fallbackLook.x,
+      desiredEmergency.y - fallbackLook.y,
+      desiredEmergency.z - fallbackLook.z
+    );
+    const safeRatio =
+      hitDist !== null && fullDist > 1e-4 ? _clampNum((hitDist - 0.16) / fullDist, 0.25, 1.0) : 1.0;
+    chosenCam = {
+      x: fallbackLook.x + (desiredEmergency.x - fallbackLook.x) * safeRatio,
+      y: fallbackLook.y + (desiredEmergency.y - fallbackLook.y) * safeRatio,
+      z: fallbackLook.z + (desiredEmergency.z - fallbackLook.z) * safeRatio
+    };
+    chosenLookAt = fallbackLook;
     chosenTag = 'tight_alley_safe_closeup';
     wallAdjusted = true;
+    selectedScore = 0;
   }
 
   const npcFacingYawRad = Math.atan2(px - nx, pz - nz);
@@ -2098,10 +2597,30 @@ export function computeDialogueOverShoulderCameraPose(playerPos = {}, npcPos = {
   const eyeDeltaY = (py + playerEyeHeight) - (ny + npcEyeHeight);
   const npcHeadPitchRad = _clampNum(Math.atan2(eyeDeltaY, Math.max(0.8, horizDist)), -0.32, 0.32);
 
+  const candidateSummaries = Object.freeze(
+    evaluatedCandidates.map((c) =>
+      Object.freeze({
+        sideTag: c.sideTag,
+        archetype: c.archetype,
+        eliminated: c.eliminated,
+        eliminationReason: c.eliminationReason,
+        npcFaceVisibility: c.npcFaceVisibility,
+        playerFaceVisibility: c.playerFaceVisibility,
+        compositionQuality: c.compositionQuality,
+        cameraClearance: c.cameraClearance,
+        continuity: c.continuity,
+        score: c.score
+      })
+    )
+  );
+
   return Object.freeze({
     framingPreset: chosenTag,
     occludedWallAdjusted: wallAdjusted,
-    fovDeg: 38,
+    selectedScore,
+    eliminatedCount: evaluatedCandidates.filter((c) => c.eliminated).length,
+    candidateScores: candidateSummaries,
+    fovDeg,
     blendDurationSec: 0.42,
     bottomHudMaxViewportRatio: 0.22,
     cameraPosition: Object.freeze({
@@ -2110,9 +2629,9 @@ export function computeDialogueOverShoulderCameraPose(playerPos = {}, npcPos = {
       z: Number(chosenCam.z.toFixed(4))
     }),
     lookAtTarget: Object.freeze({
-      x: Number(anchorFocusX.toFixed(4)),
-      y: Number(anchorFocusY.toFixed(4)),
-      z: Number(anchorFocusZ.toFixed(4))
+      x: Number(chosenLookAt.x.toFixed(4)),
+      y: Number(chosenLookAt.y.toFixed(4)),
+      z: Number(chosenLookAt.z.toFixed(4))
     }),
     npcFacingYawRad: Number(npcFacingYawRad.toFixed(4)),
     npcHeadPitchRad: Number(npcHeadPitchRad.toFixed(4)),
@@ -2739,12 +3258,90 @@ export class InteractiveNpcDialogueDirector {
     this._activeSessions = new Map();
     this._chipRenderCache = null;
     this._playerMasteredTechniques = new Map();
+    this._spatialQueryConfig = {
+      spatialWorld: options.spatialWorld || null,
+      raycastDistanceFn: typeof options.raycastDistanceFn === 'function' ? options.raycastDistanceFn : null,
+      sampleTerrainHeightFn: typeof options.sampleTerrainHeightFn === 'function' ? options.sampleTerrainHeightFn : null,
+      hasLineOfSight:
+        typeof options.hasLineOfSight === 'function'
+          ? options.hasLineOfSight
+          : typeof options.hasLineOfSightFn === 'function'
+            ? options.hasLineOfSightFn
+            : null,
+      wallColliders: Array.isArray(options.wallColliders) ? [...options.wallColliders] : null
+    };
 
     if (Array.isArray(options.initialNpcs)) {
       for (const npc of options.initialNpcs) {
         this.registerNpc(npc);
       }
     }
+  }
+
+  /**
+   * Injects or updates spatial collision providers used by the over-the-shoulder dialogue camera solver.
+   */
+  setSpatialQueryProvider(provider = {}) {
+    if (!provider || typeof provider !== 'object') return this._spatialQueryConfig;
+    if ('spatialWorld' in provider) this._spatialQueryConfig.spatialWorld = provider.spatialWorld || null;
+    if ('raycastDistanceFn' in provider) {
+      this._spatialQueryConfig.raycastDistanceFn =
+        typeof provider.raycastDistanceFn === 'function' ? provider.raycastDistanceFn : null;
+    }
+    if ('sampleTerrainHeightFn' in provider) {
+      this._spatialQueryConfig.sampleTerrainHeightFn =
+        typeof provider.sampleTerrainHeightFn === 'function' ? provider.sampleTerrainHeightFn : null;
+    }
+    if ('hasLineOfSight' in provider || 'hasLineOfSightFn' in provider) {
+      const fn = provider.hasLineOfSight || provider.hasLineOfSightFn;
+      this._spatialQueryConfig.hasLineOfSight = typeof fn === 'function' ? fn : null;
+    }
+    if ('wallColliders' in provider) {
+      this._spatialQueryConfig.wallColliders = Array.isArray(provider.wallColliders)
+        ? [...provider.wallColliders]
+        : null;
+    }
+    return this._spatialQueryConfig;
+  }
+
+  _buildMergedCameraOptions(playerContext = {}, previousFramingPreset = '') {
+    return {
+      spatialWorld: playerContext.spatialWorld || this._spatialQueryConfig.spatialWorld || null,
+      wallColliders: playerContext.wallColliders || this._spatialQueryConfig.wallColliders || [],
+      raycastDistanceFn: playerContext.raycastDistanceFn || this._spatialQueryConfig.raycastDistanceFn || null,
+      sampleTerrainHeightFn:
+        playerContext.sampleTerrainHeightFn || this._spatialQueryConfig.sampleTerrainHeightFn || null,
+      hasLineOfSight:
+        playerContext.hasLineOfSight ||
+        playerContext.hasLineOfSightFn ||
+        this._spatialQueryConfig.hasLineOfSight ||
+        null,
+      previousFramingPreset: playerContext.previousFramingPreset || previousFramingPreset || '',
+      continuityHysteresis: playerContext.continuityHysteresis
+    };
+  }
+
+  /**
+   * Re-evaluates the over-the-shoulder camera pose during an active conversation while
+   * maintaining continuity to prevent axis jumping unless occlusion worsens.
+   */
+  resolveSessionCameraPose(npcIdOrSpec, playerContext = {}) {
+    const rec = this._ensureNpcRecord(npcIdOrSpec);
+    const existing = this._activeSessions.get(rec.npcId);
+    const mergedCtx = existing ? { ...existing.lastPlayerContext, ...playerContext } : playerContext;
+    const npcPos = mergedCtx.npcPosition || rec.actor3D?.position || rec.position || { x: 0, y: 0, z: 0 };
+    const playerPos = mergedCtx.playerPosition || { x: npcPos.x, y: npcPos.y, z: npcPos.z + 1.85 };
+    const prevPreset = existing?.activeCameraPose?.framingPreset || '';
+    const pose = computeDialogueOverShoulderCameraPose(
+      playerPos,
+      npcPos,
+      this._buildMergedCameraOptions(mergedCtx, prevPreset)
+    );
+    if (existing) {
+      existing.activeCameraPose = pose;
+      existing.lastPlayerContext = mergedCtx;
+    }
+    return pose;
   }
 
   registerNpc(npcSpec = {}) {
@@ -2867,11 +3464,12 @@ export class InteractiveNpcDialogueDirector {
       rec.profile.pauseWorkActionZh
     );
 
-    const cameraPose = computeDialogueOverShoulderCameraPose(playerPos, npcPos, {
-      wallColliders: playerContext.wallColliders,
-      raycastDistanceFn: playerContext.raycastDistanceFn,
-      sampleTerrainHeightFn: playerContext.sampleTerrainHeightFn
-    });
+    const priorSession = this._activeSessions.get(rec.npcId);
+    const cameraPose = computeDialogueOverShoulderCameraPose(
+      playerPos,
+      npcPos,
+      this._buildMergedCameraOptions(playerContext, priorSession?.activeCameraPose?.framingPreset || '')
+    );
 
     const perceptionBundle = composeContextAwareOpeningPerceptions(rec.profile, demeanorEval, playerContext);
     const chips = this.buildTopicChipsUiList(rec, playerContext);
@@ -2883,6 +3481,7 @@ export class InteractiveNpcDialogueDirector {
       rumorTurnCursor: 0,
       mentorStepCursor: 0,
       hiredPremisesId: null,
+      activeCameraPose: cameraPose,
       lastPlayerContext: { ...playerContext }
     };
     this._activeSessions.set(rec.npcId, sessionState);

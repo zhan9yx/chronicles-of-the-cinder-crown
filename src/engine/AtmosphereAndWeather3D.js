@@ -80,6 +80,17 @@ import {
   buildCelestialSkyVaultBufferGeometry,
   computeHorizonHazeHeightForAtmosphere,
 } from './CelestialSkyAndAuroraDome3D.js';
+import {
+  deriveHourOfDayFloat,
+  deriveSeasonalBlendWeights,
+  resolveDayPhase,
+} from '../time/CalendarRules.js';
+import {
+  assertReadonlyWorldClock,
+  createReadonlyWorldClockView,
+  createReadonlyCalendarProxy,
+  projectCalendarViewFromClock,
+} from '../time/WorldTimeAdapters.js';
 
 export {
   SEASON_IDS,
@@ -805,12 +816,34 @@ export class AtmosphereAndWeather3D {
     this.timeTransitionSpeed = 2.6;
 
     // Four-Season Calendar & V18 12-State Isekai Dynamic Weather Controller
-    this.calendar = new SeasonAndWeatherCalendar({
+    this._internalCalendar = new SeasonAndWeatherCalendar({
       daysPerSeason: options.daysPerSeason ?? 7,
       initialSeason: options.initialSeason ?? 'autumn',
       initialWeather: options.initialWeather ?? 'falling_leaves',
       onThunderStrike: options.onThunderStrike ?? null,
     });
+    Object.defineProperties(this._internalCalendar, {
+      hourOfDay: {
+        get: () => this.hourOfDay,
+        enumerable: true,
+        configurable: true,
+      },
+      day: {
+        get: () =>
+          this._boundWorldClock
+            ? this._boundWorldClock.getCalendarDate().day
+            : Math.floor(this._internalCalendar.totalDaysElapsed),
+        enumerable: true,
+        configurable: true,
+      },
+    });
+    this.calendar = this._internalCalendar;
+    this._boundWorldClock = null;
+    this._unbindWorldClockSubscription = null;
+    this._boundAutoRollWeather = false;
+    this._lastSyncedClockTotalSec = -1;
+    this._lastSyncedClockFracSec = -1;
+    this._lastSyncedClockEpochDay = -1;
 
     this.weatherKind = options.initialWeather ?? 'clear_autumn';
     this.currentWeather = this.calendar.v18WeatherId;
@@ -936,7 +969,11 @@ export class AtmosphereAndWeather3D {
     this._lastSceneChildCount = -1;
     this._emissiveScanCooldown = 0;
 
-    this._applyAtmosphereForHours(this.timeOfDayHours);
+    if (options.worldClock) {
+      this.bindWorldClock(options.worldClock, options.worldClockOptions || {});
+    } else {
+      this._applyAtmosphereForHours(this.timeOfDayHours);
+    }
   }
 
   notifyCameraTeleportSnap(newFocusPos = null) {
@@ -1369,7 +1406,138 @@ export class AtmosphereAndWeather3D {
     return directionalKey / shadowFill;
   }
 
+  get hourOfDay() {
+    if (this._boundWorldClock) {
+      const st = this._boundWorldClock.getState();
+      return Number(
+        wrapHours(deriveHourOfDayFloat(st.totalGameSeconds, st.fractionalSecond)).toFixed(3)
+      );
+    }
+    return Number(wrapHours(this.timeOfDayHours).toFixed(3));
+  }
+
+  isWorldClockBound() {
+    return this._boundWorldClock !== null;
+  }
+
+  getBoundWorldClock() {
+    return this._boundWorldClock;
+  }
+
+  bindWorldClock(readonlyClock, options = {}) {
+    if (!readonlyClock) {
+      return this.unbindWorldClock();
+    }
+    assertReadonlyWorldClock(readonlyClock, 'AtmosphereAndWeather3D.bindWorldClock');
+    this.unbindWorldClock({ skipApply: true });
+
+    const view = createReadonlyWorldClockView(readonlyClock);
+    this._boundWorldClock = view;
+    this._boundAutoRollWeather = Boolean(options.autoRollWeather);
+    this._internalCalendar.advanceDays = () => this.calendar.getCalendarState();
+    this._internalCalendar.setSeason = () => this.calendar.getCalendarState();
+    this._internalCalendar.cycleSeason = () => this.getSeason();
+    this.calendar = createReadonlyCalendarProxy(view, this._internalCalendar, {
+      throwOnBlockedMethod: Boolean(options.throwOnCalendarMutation),
+    });
+
+    this._syncFromBoundWorldClock({ immediate: true, force: true });
+
+    if (typeof view.subscribe === 'function') {
+      this._unbindWorldClockSubscription = view.subscribe({
+        onDayRollover: (dayEvent) => {
+          if (this._boundAutoRollWeather) {
+            const nextWeather = this._internalCalendar.rollSeasonalWeather(dayEvent.date.season);
+            this._internalCalendar.setWeather(nextWeather, { immediate: false });
+            this.weatherKind = this._internalCalendar.currentWeather;
+            this.currentWeather = this._internalCalendar.v18WeatherId;
+            this.currentWeatherNameZh = getV18WeatherDisplayNameZh(this.currentWeather);
+          }
+          this._syncFromBoundWorldClock({ immediate: true, force: true });
+        },
+        onTimeAdvanced: () => {
+          this._syncFromBoundWorldClock({
+            immediate: options.applyOnClockEvent !== false,
+            force: true,
+          });
+        },
+      });
+    }
+
+    return this.getState();
+  }
+
+  unbindWorldClock(options = {}) {
+    if (typeof this._unbindWorldClockSubscription === 'function') {
+      this._unbindWorldClockSubscription();
+    }
+    this._unbindWorldClockSubscription = null;
+    this._boundWorldClock = null;
+    this._boundAutoRollWeather = false;
+    this._lastSyncedClockTotalSec = -1;
+    this._lastSyncedClockFracSec = -1;
+    this._lastSyncedClockEpochDay = -1;
+    delete this._internalCalendar.advanceDays;
+    delete this._internalCalendar.setSeason;
+    delete this._internalCalendar.cycleSeason;
+    this.calendar = this._internalCalendar;
+    if (!options.skipApply) {
+      this._applyAtmosphereForHours(this.timeOfDayHours);
+    }
+    return this.getState();
+  }
+
+  _syncFromBoundWorldClock(options = {}) {
+    if (!this._boundWorldClock) return false;
+    const st = this._boundWorldClock.getState();
+    const unchanged =
+      !options.force &&
+      st.totalGameSeconds === this._lastSyncedClockTotalSec &&
+      st.fractionalSecond === this._lastSyncedClockFracSec &&
+      st.epochDay === this._lastSyncedClockEpochDay;
+    if (unchanged) return false;
+
+    const calDate = this._boundWorldClock.getCalendarDate();
+    const exactHours = wrapHours(deriveHourOfDayFloat(st.totalGameSeconds, st.fractionalSecond));
+    const prevSeason = this._internalCalendar.currentSeason;
+
+    this._lastSyncedClockTotalSec = st.totalGameSeconds;
+    this._lastSyncedClockFracSec = st.fractionalSecond;
+    this._lastSyncedClockEpochDay = st.epochDay;
+
+    this.targetHours = exactHours;
+    this.timeOfDayHours = exactHours;
+    this.activePreset = nearestPresetForHours(exactHours);
+
+    const weights = deriveSeasonalBlendWeights(calDate, st.calendarId);
+    this._internalCalendar.currentSeason = calDate.season;
+    this._internalCalendar._targetSeasonWeights.set(
+      weights.spring,
+      weights.summer,
+      weights.autumn,
+      weights.winter
+    );
+
+    if (options.immediate || prevSeason !== calDate.season) {
+      this._internalCalendar.seasonWeights.copy(this._internalCalendar._targetSeasonWeights);
+      this._internalCalendar.snowAccumulation = this._internalCalendar._computeTargetSnow();
+      this._internalCalendar.wetnessGloss = this._internalCalendar._computeTargetWetness();
+      this._internalCalendar.frostRimIntensity = this._internalCalendar._computeTargetFrost();
+      this._internalCalendar.sakuraBloomRatio = this._internalCalendar._computeTargetSakuraRatio();
+      this._internalCalendar.syncToGlobalUniforms();
+    }
+
+    if (options.immediate) {
+      this._applyAtmosphereForHours(this.timeOfDayHours);
+    }
+    return true;
+  }
+
   setTimeOfDay(presetOrHours, immediate = false) {
+    if (this.isWorldClockBound()) {
+      this._syncFromBoundWorldClock({ immediate: Boolean(immediate) });
+      return this.getState();
+    }
     if (typeof presetOrHours === 'string') {
       const key = presetOrHours.toLowerCase().trim();
       if (Object.prototype.hasOwnProperty.call(PRESET_TO_HOURS, key)) {
@@ -1395,12 +1563,16 @@ export class AtmosphereAndWeather3D {
   }
 
   advanceHours(deltaHours, options = {}) {
+    if (this.isWorldClockBound()) {
+      this._syncFromBoundWorldClock({ immediate: false });
+      return this.getState();
+    }
     const delta = Number(deltaHours);
     if (!Number.isFinite(delta)) return this.getState();
     this.targetHours = wrapHours(this.targetHours + delta);
     this.activePreset = nearestPresetForHours(this.targetHours);
     if (delta > 0 && options.advanceCalendar !== false) {
-      this.calendar.advanceDays(delta / 24, {
+      this._internalCalendar.advanceDays(delta / 24, {
         autoRollWeather: Boolean(options.autoRollWeather),
       });
     }
@@ -1408,32 +1580,47 @@ export class AtmosphereAndWeather3D {
   }
 
   advanceDays(deltaDays = 1, options = {}) {
-    this.calendar.advanceDays(deltaDays, options);
+    if (this.isWorldClockBound()) {
+      this._syncFromBoundWorldClock({ immediate: false });
+      return this.getState();
+    }
+    this._internalCalendar.advanceDays(deltaDays, options);
     if (options.autoRollWeather !== false) {
-      this.weatherKind = this.calendar.currentWeather;
+      this.weatherKind = this._internalCalendar.currentWeather;
     }
     this._applyAtmosphereForHours(this.timeOfDayHours);
     return this.getState();
   }
 
   setSeason(seasonId, options = {}) {
+    if (this.isWorldClockBound()) {
+      this._syncFromBoundWorldClock({ immediate: true });
+      return this.getState();
+    }
     const normSeason = normalizeSeasonId(seasonId);
-    this.calendar.setSeason(normSeason, options);
+    this._internalCalendar.setSeason(normSeason, options);
     if (options.syncRecommendedWeather) {
-      this.weatherKind = this.calendar.currentWeather;
+      this.weatherKind = this._internalCalendar.currentWeather;
     }
     this._applyAtmosphereForHours(this.timeOfDayHours);
     return this.getState();
   }
 
   getSeason() {
-    return this.calendar.currentSeason;
+    if (this.isWorldClockBound()) {
+      return this._boundWorldClock.getCalendarDate().season;
+    }
+    return this._internalCalendar.currentSeason;
   }
 
   cycleSeason(options = {}) {
-    const next = this.calendar.cycleSeason(options);
+    if (this.isWorldClockBound()) {
+      this._syncFromBoundWorldClock({ immediate: true });
+      return this.getSeason();
+    }
+    const next = this._internalCalendar.cycleSeason(options);
     if (options.syncRecommendedWeather) {
-      this.weatherKind = this.calendar.currentWeather;
+      this.weatherKind = this._internalCalendar.currentWeather;
     }
     this._applyAtmosphereForHours(this.timeOfDayHours);
     return next;
@@ -1520,6 +1707,10 @@ export class AtmosphereAndWeather3D {
   }
 
   cycleTimePreset() {
+    if (this.isWorldClockBound()) {
+      this._syncFromBoundWorldClock({ immediate: false });
+      return this.activePreset;
+    }
     const idx = TIME_OF_DAY_PRESETS.indexOf(this.activePreset);
     const nextPreset = TIME_OF_DAY_PRESETS[(idx + 1) % TIME_OF_DAY_PRESETS.length];
     this.setTimeOfDay(nextPreset, false);
@@ -1654,16 +1845,28 @@ export class AtmosphereAndWeather3D {
   }
 
   getState() {
+    if (this.isWorldClockBound()) {
+      this._syncFromBoundWorldClock({ immediate: true });
+    }
     const h = wrapHours(this.timeOfDayHours);
+    const roundedHours = Number(h.toFixed(3));
     const isNight = h >= 20.5 || h <= 5.0;
     const isDuskOrNight = h >= 18.2 || h <= 5.5;
-    const calState = this.calendar.getCalendarState();
+    const calState = this._internalCalendar.getCalendarState();
+    const boundView = this._boundWorldClock
+      ? projectCalendarViewFromClock(this._boundWorldClock)
+      : null;
+    const effectiveSeason = boundView ? boundView.season : calState.season;
+    const effectiveSeasonNameZh =
+      SEASON_DEFINITIONS[effectiveSeason]?.nameZh || calState.seasonNameZh;
     const regSnap = this._regionalBlender.getSnapshot();
-    return {
+    const stateObj = {
       preset: this.activePreset,
-      timeOfDayHours: Number(h.toFixed(3)),
+      timeOfDayHours: roundedHours,
       targetHours: Number(wrapHours(this.targetHours).toFixed(3)),
       formattedTime: formatClockHours(h),
+      phase: boundView ? boundView.phase : resolveDayPhase(Math.floor(h * 3600)),
+      worldClockBound: Boolean(boundView),
       weather: this.weatherKind,
       weatherId: calState.v18WeatherId,
       canonicalWeather: calState.weather,
@@ -1675,11 +1878,12 @@ export class AtmosphereAndWeather3D {
       weatherNameZh: calState.weatherNameZh,
       currentWeatherNameZh: calState.currentWeatherNameZh,
       shortWeatherNameZh: calState.shortWeatherNameZh,
-      season: calState.season,
-      seasonNameZh: calState.seasonNameZh,
-      year: calState.year,
-      dayOfYear: calState.dayOfYear,
-      dayOfSeason: calState.dayOfSeason,
+      season: effectiveSeason,
+      seasonNameZh: effectiveSeasonNameZh,
+      day: boundView ? boundView.day : Math.floor(calState.totalDaysElapsed),
+      year: boundView ? boundView.year : calState.year,
+      dayOfYear: boundView ? boundView.dayOfYear : calState.dayOfYear,
+      dayOfSeason: boundView ? boundView.dayOfSeason : calState.dayOfSeason,
       snowAccumulation: calState.snowAccumulation,
       wetnessGloss: calState.wetnessGloss,
       wetness: calState.wetnessGloss,
@@ -1695,7 +1899,7 @@ export class AtmosphereAndWeather3D {
       lightningFlashIntensity: calState.lightningFlash,
       windSpeedMps: calState.windSpeedMps,
       auroraIntensity: Number(this._auroraStrength.toFixed(3)),
-      seasonWeights: calState.seasonWeights,
+      seasonWeights: boundView ? boundView.seasonWeights : calState.seasonWeights,
       resolvedParticleMode: this._resolvedParticleMode,
       activeParticles: this.activeInstanceCount,
       totalActiveCurtainInstances: this.volumetricCurtain.totalActiveInstances,
@@ -1729,6 +1933,13 @@ export class AtmosphereAndWeather3D {
           ? SUBTERRANEAN_STRATUM_PARTICLE_PROFILES_V18[this.volumetricCurtain._subterraneanFloorIndex]?.id || null
           : null,
     };
+    Object.defineProperty(stateObj, 'hourOfDay', {
+      value: roundedHours,
+      writable: false,
+      enumerable: true,
+      configurable: false,
+    });
+    return stateObj;
   }
 
   update(dt, focusPos) {
@@ -1753,16 +1964,20 @@ export class AtmosphereAndWeather3D {
     this._prevFocusXZ.x = this._focusPos.x;
     this._prevFocusXZ.z = this._focusPos.z;
 
-    const hourDiff = shortestHourDelta(this.timeOfDayHours, this.targetHours);
-    if (Math.abs(hourDiff) > 0.0005) {
-      const alpha = 1 - Math.exp(-this.timeTransitionSpeed * clampedDt);
-      const step = THREE.MathUtils.clamp(hourDiff * alpha * 1.8, -9.5 * clampedDt, 9.5 * clampedDt);
-      this.timeOfDayHours = wrapHours(this.timeOfDayHours + step);
+    if (this.isWorldClockBound()) {
+      this._syncFromBoundWorldClock({ immediate: false });
     } else {
-      this.timeOfDayHours = this.targetHours;
+      const hourDiff = shortestHourDelta(this.timeOfDayHours, this.targetHours);
+      if (Math.abs(hourDiff) > 0.0005) {
+        const alpha = 1 - Math.exp(-this.timeTransitionSpeed * clampedDt);
+        const step = THREE.MathUtils.clamp(hourDiff * alpha * 1.8, -9.5 * clampedDt, 9.5 * clampedDt);
+        this.timeOfDayHours = wrapHours(this.timeOfDayHours + step);
+      } else {
+        this.timeOfDayHours = this.targetHours;
+      }
     }
 
-    this.calendar.update(clampedDt);
+    this._internalCalendar.update(clampedDt);
     if (teleportJumpDetected) {
       this._snapRegionalBlenderImmediate();
     } else {
@@ -2637,6 +2852,7 @@ export class AtmosphereAndWeather3D {
   }
 
   dispose() {
+    this.unbindWorldClock({ skipApply: true });
     if (this.sceneRenderer && this.sceneRenderer.atmosphere === this) {
       this.sceneRenderer.atmosphere = null;
     }
