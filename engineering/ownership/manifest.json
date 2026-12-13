@@ -1,0 +1,1575 @@
+{
+  "schemaVersion": 1,
+  "contractVersion": 1,
+  "description": "Canonical 54-WP (WP-00-01..WP-05-09 + I0..I5) and 3-track branch exclusive write-ownership manifest for Chronicles of the Cinder Crown.",
+  "autoOwnedTemplates": [
+    "tests/wp/{WP_ID}/**",
+    "docs/engineering/handoffs/{WP_ID}.md",
+    "artifacts/{WP_ID}/**"
+  ],
+  "resolvedLegacyAliases": {
+    "world/AtmosphereAndWeather3D.js": "src/engine/AtmosphereAndWeather3D.js",
+    "VoxelIsometricIconRenderer.js": "src/ui/VoxelIsometricIconRenderer.js",
+    "BakedFantasyArtAtlases.js": "src/ui/BakedFantasyArtAtlases.js",
+    "CartographicAtlasAndPortraits.js": "src/ui/CartographicAtlasAndPortraits.js",
+    "systems/MultiplayerNetcodeAndSync.js": "src/platform/MultiplayerNetcodeAndSync.js"
+  },
+  "tracks": {
+    "track/local-runtime": {
+      "label": "Track A (Local macOS Runtime, GPU/WKWebView, Input/Save & Pre-Branch Wave 0)",
+      "branch": "track/local-runtime",
+      "workPackages": [
+        "WP-00-01",
+        "WP-00-02",
+        "WP-00-03",
+        "WP-00-04",
+        "WP-00-05",
+        "WP-00-06",
+        "WP-00-07",
+        "WP-01-01",
+        "WP-01-02",
+        "WP-01-03",
+        "WP-01-08",
+        "WP-02-01",
+        "WP-02-02",
+        "WP-02-05",
+        "WP-03-09"
+      ],
+      "integrators": [
+        "I0",
+        "I1",
+        "I2",
+        "I3",
+        "I4",
+        "I5"
+      ],
+      "write": [
+        "src/main.js",
+        "index.html",
+        "vite.config.js",
+        "package.json",
+        "src/contracts/**",
+        "scripts/engineering/**",
+        "engineering/**",
+        "src/diagnostics/**",
+        "scripts/perf/**",
+        "src/core/**",
+        "src/features/**",
+        "src/dev/showcase/**",
+        "src/dev/HeadlessPolicy.js",
+        "tests/fixtures/**",
+        "scripts/regression/**",
+        "src/content/packs/PackLoader.js",
+        "src/content/packs/PackRegistry.js",
+        "src/content/packs/index.js",
+        "src/app/BootCoordinator.js",
+        "src/title/**",
+        "src/engine/SceneRenderer3D.js",
+        "src/engine/RenderBudget.js",
+        "src/engine/shaders/**",
+        "src/engine/ShaderQuality.js",
+        "src/engine/PerformanceAndCullingOptimizer3D.js",
+        "src/engine/CutawayController.js",
+        "src/resources/**",
+        "src/input/**",
+        "src/controllers/**",
+        "src/save/**",
+        "src/platform/SteamPlatformAndSaves.js",
+        "src/physics/CameraCollision.js",
+        "src-tauri/**"
+      ],
+      "readOnly": [
+        "src/registry/PolymorphicBaseClasses.js",
+        "src/content/packs/manifest.json"
+      ]
+    },
+    "track/web-systems-refactor": {
+      "label": "Track B (Gemini Web Systems Refactor: CPU/Workers, Clock/Lifecycle, Physics, UI/Icons, Extensions)",
+      "branch": "track/web-systems-refactor",
+      "workPackages": [
+        "WP-01-04",
+        "WP-01-05",
+        "WP-01-06",
+        "WP-01-07",
+        "WP-02-03",
+        "WP-02-04",
+        "WP-02-06",
+        "WP-02-07",
+        "WP-02-08",
+        "WP-03-01",
+        "WP-03-02",
+        "WP-03-03",
+        "WP-03-04",
+        "WP-03-05",
+        "WP-03-06",
+        "WP-03-07",
+        "WP-03-08",
+        "WP-04-01",
+        "WP-04-02",
+        "WP-04-03",
+        "WP-04-04",
+        "WP-04-05",
+        "WP-04-06",
+        "WP-04-07",
+        "WP-05-01",
+        "WP-05-02",
+        "WP-05-03",
+        "WP-05-04",
+        "WP-05-05",
+        "WP-05-06",
+        "WP-05-07",
+        "WP-05-08",
+        "WP-05-09"
+      ],
+      "write": [
+        "src/world/**",
+        "src/simulation/**",
+        "src/workers/**",
+        "src/assets/**",
+        "src/time/**",
+        "src/engine/AtmosphereAndWeather3D.js",
+        "src/app/GameLifecycle.js",
+        "src/app/CampaignDraft.js",
+        "src/app/CampaignFactory.js",
+        "src/app/WorldSession.js",
+        "src/app/WorldSessionTeardown.js",
+        "src/app/SessionTransitionCoordinator.js",
+        "src/systems/**",
+        "src/rules/**",
+        "src/domain/**",
+        "src/physics/SurfaceRegistry.js",
+        "src/physics/BuildingPhysics.js",
+        "src/physics/SpatialWorld.js",
+        "src/physics/KinematicCapsule.js",
+        "src/physics/CharacterGrounding.js",
+        "src/physics/RigAttachmentResolver.js",
+        "src/physics/GarmentFitResolver.js",
+        "src/physics/InteractionSocket.js",
+        "src/physics/LocalAvoidance.js",
+        "src/physics/HullCollision.js",
+        "src/ui/**",
+        "src/audio/**",
+        "src/migration/legacy/**",
+        "src/quests/**",
+        "src/narrative/**",
+        "src/factions/**",
+        "src/data/WorldLoreAndDialogue.js",
+        "src/dungeons/**",
+        "src/extensions/**",
+        "src/platform/MultiplayerNetcodeAndSync.js",
+        "src/network/**",
+        "art/glyphs/**",
+        "art/recipes/**",
+        "scripts/art/validate-glyphs.mjs",
+        "scripts/art/atlas/**",
+        "public/art/atlas/**",
+        "scripts/visual/**",
+        "scripts/network/**",
+        "scripts/release/**",
+        "tests/release/**",
+        "docs/release/**"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "index.html",
+        "vite.config.js",
+        "package.json",
+        "src/contracts/**",
+        "src/registry/PolymorphicBaseClasses.js",
+        "src/engine/SceneRenderer3D.js",
+        "src/engine/RenderBudget.js",
+        "src/engine/ShaderQuality.js",
+        "src/engine/PerformanceAndCullingOptimizer3D.js",
+        "src/input/**",
+        "src/controllers/**",
+        "src/save/**",
+        "src/platform/SteamPlatformAndSaves.js",
+        "src-tauri/**",
+        "src/content/packs/**"
+      ]
+    },
+    "track/web-asset-factory": {
+      "label": "Track C (Gemini Web Isolated Procedural Micro-Voxel Asset Pack Factory)",
+      "branch": "track/web-asset-factory",
+      "workPackages": [],
+      "write": [
+        "src/content/packs/manifest.json",
+        "src/content/packs/biomes/**",
+        "src/content/packs/flora/**",
+        "src/content/packs/subterranean/**",
+        "src/content/packs/buildings_rural/**",
+        "src/content/packs/buildings_civic/**",
+        "src/content/packs/labyrinth_structures/**",
+        "src/content/packs/furnishings/**",
+        "src/content/packs/premises/**",
+        "src/content/packs/settlement_layouts/**",
+        "src/content/packs/weather_curtains/**",
+        "src/content/packs/races_classes/**",
+        "src/content/packs/monsters/**",
+        "src/content/packs/fauna/**",
+        "src/content/packs/pets/**",
+        "src/content/packs/wardrobe/**",
+        "src/content/packs/weapons_tools/**",
+        "src/content/packs/culinary_tableware/**",
+        "src/content/packs/relics_artifacts/**",
+        "src/content/packs/maritime/**",
+        "src/content/packs/quests_factions/**",
+        "src/content/packs/cultures/**",
+        "tests/packs/**",
+        "docs/engineering/packs/**"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "index.html",
+        "vite.config.js",
+        "package.json",
+        "src/contracts/**",
+        "src/registry/PolymorphicBaseClasses.js",
+        "src/content/packs/PackLoader.js",
+        "src/content/packs/PackRegistry.js",
+        "src/content/packs/index.js",
+        "src/engine/**",
+        "src/world/**",
+        "src/systems/**",
+        "src/ui/**",
+        "src/physics/**",
+        "src/save/**",
+        "src/platform/**",
+        "src-tauri/**"
+      ]
+    }
+  },
+  "parallelRounds": {
+    "B1": [
+      "WP-01-04",
+      "WP-01-05",
+      "WP-01-06",
+      "WP-01-07",
+      "WP-02-03",
+      "WP-02-04",
+      "WP-02-06",
+      "WP-02-07",
+      "WP-02-08"
+    ],
+    "B2": [
+      "WP-03-01",
+      "WP-03-02",
+      "WP-03-03",
+      "WP-03-04",
+      "WP-03-05",
+      "WP-03-06",
+      "WP-03-07",
+      "WP-03-08"
+    ],
+    "B3": [
+      "WP-04-01",
+      "WP-04-02",
+      "WP-04-03",
+      "WP-04-04",
+      "WP-04-05",
+      "WP-04-06",
+      "WP-04-07"
+    ],
+    "B4": [
+      "WP-05-01",
+      "WP-05-02",
+      "WP-05-03",
+      "WP-05-04",
+      "WP-05-05",
+      "WP-05-06",
+      "WP-05-07",
+      "WP-05-08",
+      "WP-05-09"
+    ]
+  },
+  "workPackages": [
+    {
+      "id": "WP-00-01",
+      "wave": 0,
+      "priority": "P0",
+      "domain": "contracts",
+      "mode": "serial",
+      "role": "wp",
+      "track": "track/local-runtime",
+      "dependsOn": [],
+      "write": [
+        "src/contracts/**"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/registry/PolymorphicBaseClasses.js"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-00-02",
+      "wave": 0,
+      "priority": "P0",
+      "domain": "engineering-audit",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/local-runtime",
+      "dependsOn": ["WP-00-01"],
+      "write": [
+        "scripts/engineering/**",
+        "engineering/**"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-00-03",
+      "wave": 0,
+      "priority": "P0",
+      "domain": "performance-probe",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/local-runtime",
+      "dependsOn": ["WP-00-01"],
+      "write": [
+        "src/diagnostics/**",
+        "scripts/perf/**"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-00-04",
+      "wave": 0,
+      "priority": "P0",
+      "domain": "save-stabilization",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/local-runtime",
+      "dependsOn": ["WP-00-01"],
+      "write": [
+        "src/platform/SteamPlatformAndSaves.js",
+        "src/save/LegacySaveAdapter.js"
+      ],
+      "existingFiles": [
+        "src/platform/SteamPlatformAndSaves.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-00-05",
+      "wave": 0,
+      "priority": "P0",
+      "domain": "service-skeleton",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/local-runtime",
+      "dependsOn": ["WP-00-01"],
+      "write": [
+        "src/core/**",
+        "src/features/**",
+        "src/content/packs/PackLoader.js",
+        "src/content/packs/PackRegistry.js",
+        "src/content/packs/index.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-00-06",
+      "wave": 0,
+      "priority": "P0",
+      "domain": "showcase-isolation",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/local-runtime",
+      "dependsOn": ["WP-00-01"],
+      "write": [
+        "src/dev/showcase/**",
+        "src/dev/HeadlessPolicy.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-00-07",
+      "wave": 0,
+      "priority": "P0",
+      "domain": "regression-fixtures",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/local-runtime",
+      "dependsOn": ["WP-00-01"],
+      "write": [
+        "tests/fixtures/**",
+        "scripts/regression/**"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "I0",
+      "wave": 0,
+      "priority": "P0",
+      "domain": "wave-0-integration",
+      "mode": "serial",
+      "role": "integrator",
+      "track": "integration-gate",
+      "dependsOn": [
+        "WP-00-01",
+        "WP-00-02",
+        "WP-00-03",
+        "WP-00-04",
+        "WP-00-05",
+        "WP-00-06",
+        "WP-00-07"
+      ],
+      "write": [
+        "src/main.js",
+        "package.json",
+        "vite.config.js",
+        "index.html"
+      ],
+      "existingFiles": [
+        "src/main.js",
+        "package.json",
+        "vite.config.js",
+        "index.html"
+      ],
+      "readOnly": [
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-01-01",
+      "wave": 1,
+      "priority": "P0",
+      "domain": "boot-and-title",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/local-runtime",
+      "dependsOn": ["I0"],
+      "write": [
+        "src/app/BootCoordinator.js",
+        "src/title/**"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-01-02",
+      "wave": 1,
+      "priority": "P0",
+      "domain": "renderer-budget",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/local-runtime",
+      "dependsOn": ["I0"],
+      "write": [
+        "src/engine/SceneRenderer3D.js",
+        "src/engine/RenderBudget.js"
+      ],
+      "existingFiles": [
+        "src/engine/SceneRenderer3D.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-01-03",
+      "wave": 1,
+      "priority": "P1",
+      "domain": "shader-quality",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/local-runtime",
+      "dependsOn": ["I0"],
+      "write": [
+        "src/engine/shaders/**",
+        "src/engine/ShaderQuality.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-01-04",
+      "wave": 1,
+      "priority": "P0",
+      "domain": "npc-lod-ai",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I0"],
+      "write": [
+        "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+        "src/world/SmallCrittersAndDropReachability3D.js"
+      ],
+      "existingFiles": [
+        "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+        "src/world/SmallCrittersAndDropReachability3D.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-01-05",
+      "wave": 1,
+      "priority": "P0",
+      "domain": "world-scheduler",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I0"],
+      "write": [
+        "src/world/UnifiedOpenWorldDirector.js",
+        "src/simulation/**"
+      ],
+      "existingFiles": [
+        "src/world/UnifiedOpenWorldDirector.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-01-06",
+      "wave": 1,
+      "priority": "P0",
+      "domain": "chunk-workers",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I0"],
+      "write": [
+        "src/world/MicroVoxelDioramaBuilder.js",
+        "src/world/MacroWorldGraph.js",
+        "src/workers/**"
+      ],
+      "existingFiles": [
+        "src/world/MicroVoxelDioramaBuilder.js",
+        "src/world/MacroWorldGraph.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-01-07",
+      "wave": 1,
+      "priority": "P0",
+      "domain": "lazy-asset-queue",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I0"],
+      "write": [
+        "src/assets/LazyAssetQueue.js",
+        "src/assets/IconLoadPolicy.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-01-08",
+      "wave": 1,
+      "priority": "P0",
+      "domain": "resources-and-tauri",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/local-runtime",
+      "dependsOn": ["I0"],
+      "write": [
+        "src/resources/**",
+        "src/engine/PerformanceAndCullingOptimizer3D.js",
+        "src-tauri/tauri.conf.json"
+      ],
+      "existingFiles": [
+        "src/engine/PerformanceAndCullingOptimizer3D.js",
+        "src-tauri/tauri.conf.json"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "I1",
+      "wave": 1,
+      "priority": "P0",
+      "domain": "wave-1-integration",
+      "mode": "serial",
+      "role": "integrator",
+      "track": "integration-gate",
+      "dependsOn": [
+        "WP-01-01",
+        "WP-01-02",
+        "WP-01-03",
+        "WP-01-04",
+        "WP-01-05",
+        "WP-01-06",
+        "WP-01-07",
+        "WP-01-08"
+      ],
+      "write": [
+        "src/main.js",
+        "index.html",
+        "vite.config.js"
+      ],
+      "existingFiles": [
+        "src/main.js",
+        "index.html",
+        "vite.config.js"
+      ],
+      "readOnly": [
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-02-01",
+      "wave": 2,
+      "priority": "P0",
+      "domain": "input-stack",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/local-runtime",
+      "dependsOn": ["I1"],
+      "write": [
+        "src/input/**"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-02-02",
+      "wave": 2,
+      "priority": "P0",
+      "domain": "movement-and-camera",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/local-runtime",
+      "dependsOn": ["I1"],
+      "write": [
+        "src/controllers/**",
+        "src/engine/SceneRenderer3D.js"
+      ],
+      "existingFiles": [
+        "src/engine/SceneRenderer3D.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-02-03",
+      "wave": 2,
+      "priority": "P0",
+      "domain": "world-clock-and-weather",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I1"],
+      "write": [
+        "src/time/**",
+        "src/engine/AtmosphereAndWeather3D.js"
+      ],
+      "existingFiles": [
+        "src/engine/AtmosphereAndWeather3D.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-02-04",
+      "wave": 2,
+      "priority": "P0",
+      "domain": "lifecycle-and-char-creation",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I1"],
+      "write": [
+        "src/app/GameLifecycle.js",
+        "src/app/CampaignDraft.js",
+        "src/app/CampaignFactory.js",
+        "src/systems/CharacterCreationAndFaceMorph3D.js"
+      ],
+      "existingFiles": [
+        "src/systems/CharacterCreationAndFaceMorph3D.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-02-05",
+      "wave": 2,
+      "priority": "P0",
+      "domain": "save-slots-and-rust",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/local-runtime",
+      "dependsOn": ["I1"],
+      "write": [
+        "src/save/**",
+        "src/platform/SteamPlatformAndSaves.js",
+        "src-tauri/src/main.rs"
+      ],
+      "existingFiles": [
+        "src/platform/SteamPlatformAndSaves.js",
+        "src-tauri/src/main.rs"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-02-06",
+      "wave": 2,
+      "priority": "P0",
+      "domain": "world-session-teardown",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I1"],
+      "write": [
+        "src/app/WorldSession.js",
+        "src/app/WorldSessionTeardown.js",
+        "src/app/SessionTransitionCoordinator.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-02-07",
+      "wave": 2,
+      "priority": "P0",
+      "domain": "combat-quests-dialogue",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I1"],
+      "write": [
+        "src/rules/DnD5eCombatAndSpells.js",
+        "src/systems/InteractiveNpcDialogueDirector.js",
+        "src/domain/combat/**",
+        "src/domain/quests/**"
+      ],
+      "existingFiles": [
+        "src/rules/DnD5eCombatAndSpells.js",
+        "src/systems/InteractiveNpcDialogueDirector.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-02-08",
+      "wave": 2,
+      "priority": "P0",
+      "domain": "economy-and-inventory",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I1"],
+      "write": [
+        "src/domain/economy/**",
+        "src/domain/inventory/**"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "I2",
+      "wave": 2,
+      "priority": "P0",
+      "domain": "wave-2-integration",
+      "mode": "serial",
+      "role": "integrator",
+      "track": "integration-gate",
+      "dependsOn": [
+        "WP-02-01",
+        "WP-02-02",
+        "WP-02-03",
+        "WP-02-04",
+        "WP-02-05",
+        "WP-02-06",
+        "WP-02-07",
+        "WP-02-08"
+      ],
+      "write": [
+        "src/main.js",
+        "src/ui/DiegeticHudController.js",
+        "src/ui/InteractiveDialogueModalUI.js"
+      ],
+      "existingFiles": [
+        "src/main.js",
+        "src/ui/DiegeticHudController.js",
+        "src/ui/InteractiveDialogueModalUI.js"
+      ],
+      "readOnly": [
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-03-01",
+      "wave": 3,
+      "priority": "P0",
+      "domain": "terrain-surface-registry",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I2"],
+      "write": [
+        "src/world/MicroVoxelDioramaBuilder.js",
+        "src/physics/SurfaceRegistry.js"
+      ],
+      "existingFiles": [
+        "src/world/MicroVoxelDioramaBuilder.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-03-02",
+      "wave": 3,
+      "priority": "P0",
+      "domain": "building-physics",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I2"],
+      "write": [
+        "src/world/ProceduralKingdomsAndSettlements3D.js",
+        "src/world/RoadsideAndScenicArchitecture3D.js",
+        "src/physics/BuildingPhysics.js"
+      ],
+      "existingFiles": [
+        "src/world/ProceduralKingdomsAndSettlements3D.js",
+        "src/world/RoadsideAndScenicArchitecture3D.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-03-03",
+      "wave": 3,
+      "priority": "P0",
+      "domain": "kinematic-capsule-grounding",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I2"],
+      "write": [
+        "src/physics/SpatialWorld.js",
+        "src/physics/KinematicCapsule.js",
+        "src/physics/CharacterGrounding.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ],
+      "existingFiles": [
+        "src/world/UnifiedOpenWorldDirector.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-03-04",
+      "wave": 3,
+      "priority": "P1",
+      "domain": "rig-attachment-resolver",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I2"],
+      "write": [
+        "src/world/HeroicMiniatureSculptor3D.js",
+        "src/physics/RigAttachmentResolver.js"
+      ],
+      "existingFiles": [
+        "src/world/HeroicMiniatureSculptor3D.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-03-05",
+      "wave": 3,
+      "priority": "P1",
+      "domain": "garment-fit-resolver",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I2"],
+      "write": [
+        "src/systems/WardrobeFashionAndDyeSystem3D.js",
+        "src/physics/GarmentFitResolver.js"
+      ],
+      "existingFiles": [
+        "src/systems/WardrobeFashionAndDyeSystem3D.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-03-06",
+      "wave": 3,
+      "priority": "P0",
+      "domain": "interaction-sockets",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I2"],
+      "write": [
+        "src/physics/InteractionSocket.js",
+        "src/world/FloatingIslandsAndMounts3D.js",
+        "src/systems/BardicMusicAndInstruments3D.js"
+      ],
+      "existingFiles": [
+        "src/world/FloatingIslandsAndMounts3D.js",
+        "src/systems/BardicMusicAndInstruments3D.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-03-07",
+      "wave": 3,
+      "priority": "P1",
+      "domain": "local-avoidance-pets",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I2"],
+      "write": [
+        "src/physics/LocalAvoidance.js",
+        "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+        "src/systems/PetCompanionsAndBonding3D.js"
+      ],
+      "existingFiles": [
+        "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+        "src/systems/PetCompanionsAndBonding3D.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-03-08",
+      "wave": 3,
+      "priority": "P1",
+      "domain": "maritime-hull-collision",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I2"],
+      "write": [
+        "src/systems/MaritimeSeafaringAndShips3D.js",
+        "src/physics/HullCollision.js"
+      ],
+      "existingFiles": [
+        "src/systems/MaritimeSeafaringAndShips3D.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-03-09",
+      "wave": 3,
+      "priority": "P0",
+      "domain": "camera-collision-cutaway",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/local-runtime",
+      "dependsOn": ["I2"],
+      "write": [
+        "src/engine/SceneRenderer3D.js",
+        "src/physics/CameraCollision.js",
+        "src/engine/CutawayController.js"
+      ],
+      "existingFiles": [
+        "src/engine/SceneRenderer3D.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "I3",
+      "wave": 3,
+      "priority": "P0",
+      "domain": "wave-3-integration",
+      "mode": "serial",
+      "role": "integrator",
+      "track": "integration-gate",
+      "dependsOn": [
+        "WP-03-01",
+        "WP-03-02",
+        "WP-03-03",
+        "WP-03-04",
+        "WP-03-05",
+        "WP-03-06",
+        "WP-03-07",
+        "WP-03-08",
+        "WP-03-09"
+      ],
+      "write": [
+        "src/main.js",
+        "src/controllers/PlayerMovementController.js"
+      ],
+      "existingFiles": [
+        "src/main.js"
+      ],
+      "readOnly": [
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-04-01",
+      "wave": 4,
+      "priority": "P1",
+      "domain": "ui-design-system",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I3"],
+      "write": [
+        "src/ui/SvgIconsAndTheme.css",
+        "src/ui/design/**"
+      ],
+      "existingFiles": [
+        "src/ui/SvgIconsAndTheme.css"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-04-02",
+      "wave": 4,
+      "priority": "P0",
+      "domain": "ui-runtime-modals",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I3"],
+      "write": [
+        "src/ui/runtime/**",
+        "src/ui/InteractiveDialogueModalUI.js"
+      ],
+      "existingFiles": [
+        "src/ui/InteractiveDialogueModalUI.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-04-03",
+      "wave": 4,
+      "priority": "P0",
+      "domain": "ui-hud-and-wardrobe",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I3"],
+      "write": [
+        "src/ui/DiegeticHudController.js",
+        "src/ui/hud/**"
+      ],
+      "existingFiles": [
+        "src/ui/DiegeticHudController.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-04-04",
+      "wave": 4,
+      "priority": "P1",
+      "domain": "svg-crest-glyphs",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I3"],
+      "write": [
+        "src/ui/PolychromeIconLibrary.js",
+        "src/ui/glyphs/**",
+        "art/glyphs/**",
+        "scripts/art/validate-glyphs.mjs"
+      ],
+      "existingFiles": [
+        "src/ui/PolychromeIconLibrary.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-04-05",
+      "wave": 4,
+      "priority": "P1",
+      "domain": "offline-voxel-atlases",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I3"],
+      "write": [
+        "src/ui/VoxelIsometricIconRenderer.js",
+        "src/ui/BakedFantasyArtAtlases.js",
+        "src/assets/atlas/**",
+        "art/recipes/**",
+        "scripts/art/atlas/**",
+        "public/art/atlas/**"
+      ],
+      "existingFiles": [
+        "src/ui/VoxelIsometricIconRenderer.js",
+        "src/ui/BakedFantasyArtAtlases.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-04-06",
+      "wave": 4,
+      "priority": "P0",
+      "domain": "expansion-ui-adapters",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I3"],
+      "write": [
+        "src/ui/GuildFishingCookingTradeUI.js",
+        "src/ui/V11ExpansionPanelsUI.js",
+        "src/ui/adapters/**"
+      ],
+      "existingFiles": [
+        "src/ui/GuildFishingCookingTradeUI.js",
+        "src/ui/V11ExpansionPanelsUI.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-04-07",
+      "wave": 4,
+      "priority": "P1",
+      "domain": "maps-portraits-visual-qa",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I3"],
+      "write": [
+        "src/ui/CartographicAtlasAndPortraits.js",
+        "src/ui/maps/**",
+        "scripts/visual/**"
+      ],
+      "existingFiles": [
+        "src/ui/CartographicAtlasAndPortraits.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "I4",
+      "wave": 4,
+      "priority": "P0",
+      "domain": "wave-4-integration",
+      "mode": "serial",
+      "role": "integrator",
+      "track": "integration-gate",
+      "dependsOn": [
+        "WP-04-01",
+        "WP-04-02",
+        "WP-04-03",
+        "WP-04-04",
+        "WP-04-05",
+        "WP-04-06",
+        "WP-04-07"
+      ],
+      "write": [
+        "src/main.js",
+        "index.html",
+        "vite.config.js"
+      ],
+      "existingFiles": [
+        "src/main.js",
+        "index.html",
+        "vite.config.js"
+      ],
+      "readOnly": [
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-05-01",
+      "wave": 5,
+      "priority": "P1",
+      "domain": "audio-trade-dedup",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I4"],
+      "write": [
+        "src/audio/**",
+        "src/systems/RegionalEconomyAndTradeGoods.js",
+        "src/systems/RegionalTradeAndCaravans.js",
+        "src/systems/SwordCoastTradeAndCaravanSystem.js",
+        "src/migration/legacy/**"
+      ],
+      "existingFiles": [
+        "src/systems/RegionalEconomyAndTradeGoods.js",
+        "src/systems/RegionalTradeAndCaravans.js",
+        "src/systems/SwordCoastTradeAndCaravanSystem.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-05-02",
+      "wave": 5,
+      "priority": "P1",
+      "domain": "quests-narrative-factions",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I4"],
+      "write": [
+        "src/quests/**",
+        "src/narrative/**",
+        "src/factions/**",
+        "src/rules/expansions/**",
+        "src/rules/ItemReachabilityGraphAuditor.js",
+        "src/rules/UnifiedRulesAndNarrativeBridge.js",
+        "src/rules/ProgressionLootAndMerchants.js",
+        "src/rules/CombatMathAndAffixLootV10.js",
+        "src/rules/WeaponBuildsAndSmithingSystem.js",
+        "src/data/WorldLoreAndDialogue.js"
+      ],
+      "existingFiles": [
+        "src/rules/ItemReachabilityGraphAuditor.js",
+        "src/rules/UnifiedRulesAndNarrativeBridge.js",
+        "src/rules/ProgressionLootAndMerchants.js",
+        "src/rules/CombatMathAndAffixLootV10.js",
+        "src/rules/WeaponBuildsAndSmithingSystem.js",
+        "src/data/WorldLoreAndDialogue.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-05-03",
+      "wave": 5,
+      "priority": "P1",
+      "domain": "life-gameplay-loop",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I4"],
+      "write": [
+        "src/systems/TablewareAndDiningPlating3D.js",
+        "src/systems/FarmingAndHusbandry3D.js",
+        "src/systems/FishingAndCookingSystem.js",
+        "src/systems/AdventurersGuildSystem.js",
+        "src/extensions/life/**"
+      ],
+      "existingFiles": [
+        "src/systems/TablewareAndDiningPlating3D.js",
+        "src/systems/FarmingAndHusbandry3D.js",
+        "src/systems/FishingAndCookingSystem.js",
+        "src/systems/AdventurersGuildSystem.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-05-04",
+      "wave": 5,
+      "priority": "P1",
+      "domain": "crafting-mining-alchemy",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I4"],
+      "write": [
+        "src/systems/MiningMetallurgyAndAlchemy3D.js",
+        "src/extensions/crafting/**"
+      ],
+      "existingFiles": [
+        "src/systems/MiningMetallurgyAndAlchemy3D.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-05-05",
+      "wave": 5,
+      "priority": "P1",
+      "domain": "commerce-premises-auction",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I4"],
+      "write": [
+        "src/systems/LeasablePremisesAndShopkeeping3D.js",
+        "src/extensions/commerce/**"
+      ],
+      "existingFiles": [
+        "src/systems/LeasablePremisesAndShopkeeping3D.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-05-06",
+      "wave": 5,
+      "priority": "P1",
+      "domain": "world-expansions-dungeons",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I4"],
+      "write": [
+        "src/systems/MaritimeSeafaringAndShips3D.js",
+        "src/systems/SubterraneanWorldAndFactions3D.js",
+        "src/dungeons/**",
+        "src/world/expansions/**",
+        "src/extensions/exploration/**"
+      ],
+      "existingFiles": [
+        "src/systems/MaritimeSeafaringAndShips3D.js",
+        "src/systems/SubterraneanWorldAndFactions3D.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-05-07",
+      "wave": 5,
+      "priority": "P1",
+      "domain": "companions-mounts-music",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I4"],
+      "write": [
+        "src/systems/PetCompanionsAndBonding3D.js",
+        "src/systems/BardicMusicAndInstruments3D.js",
+        "src/systems/MountingAndAerialFlight3D.js",
+        "src/systems/HiddenAffinityAndNpcLifeAI.js",
+        "src/extensions/companions/**"
+      ],
+      "existingFiles": [
+        "src/systems/PetCompanionsAndBonding3D.js",
+        "src/systems/BardicMusicAndInstruments3D.js",
+        "src/systems/MountingAndAerialFlight3D.js",
+        "src/systems/HiddenAffinityAndNpcLifeAI.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-05-08",
+      "wave": 5,
+      "priority": "P1",
+      "domain": "multiplayer-netcode",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I4"],
+      "write": [
+        "src/platform/MultiplayerNetcodeAndSync.js",
+        "src/network/**",
+        "scripts/network/**"
+      ],
+      "existingFiles": [
+        "src/platform/MultiplayerNetcodeAndSync.js"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "WP-05-09",
+      "wave": 5,
+      "priority": "P0",
+      "domain": "release-qa-matrix",
+      "mode": "parallel",
+      "role": "wp",
+      "track": "track/web-systems-refactor",
+      "dependsOn": ["I4"],
+      "write": [
+        "scripts/release/**",
+        "tests/release/**",
+        "docs/release/**"
+      ],
+      "readOnly": [
+        "src/main.js",
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    },
+    {
+      "id": "I5",
+      "wave": 5,
+      "priority": "P0",
+      "domain": "wave-5-release-integration",
+      "mode": "serial",
+      "role": "integrator",
+      "track": "integration-gate",
+      "dependsOn": [
+        "WP-05-01",
+        "WP-05-02",
+        "WP-05-03",
+        "WP-05-04",
+        "WP-05-05",
+        "WP-05-06",
+        "WP-05-07",
+        "WP-05-08",
+        "WP-05-09"
+      ],
+      "write": [
+        "src/main.js",
+        "src/features/**",
+        "index.html",
+        "vite.config.js",
+        "package.json",
+        "src-tauri/tauri.conf.json"
+      ],
+      "existingFiles": [
+        "src/main.js",
+        "index.html",
+        "vite.config.js",
+        "package.json",
+        "src-tauri/tauri.conf.json"
+      ],
+      "readOnly": [
+        "src/contracts/**"
+      ],
+      "contractVersion": 1
+    }
+  ]
+}

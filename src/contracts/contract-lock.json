@@ -1,0 +1,220 @@
+{
+  "contractVersion": 1,
+  "compatibleRange": {
+    "min": 1,
+    "max": 1
+  },
+  "frozenAtUtc": "2026-12-13T17:10:00Z",
+  "units": {
+    "length": "meter",
+    "time": "second",
+    "angle": "radian",
+    "currency": "gp",
+    "currencyMinorUnit": "cp",
+    "currencyMinorPerMajor": 100
+  },
+  "coordinates": {
+    "handedness": "right-handed",
+    "up": "+Y",
+    "characterForward": "+Z",
+    "actorOrigin": "feet",
+    "assetPivotOrigin": "feet_bottom_center",
+    "pivotY": 0,
+    "floorIndexing": "explicit_integer_floor_id"
+  },
+  "stateOwnership": {
+    "money": "EconomyLedger",
+    "inventory": "InventoryService",
+    "combat": "CombatService",
+    "movement": "CharacterMotor",
+    "time": "WorldClock",
+    "relationships": "RelationshipService",
+    "quests": "QuestService",
+    "equipment": "EquipmentService",
+    "save": "SaveSlotManager",
+    "modalUi": "ModalManager",
+    "multiplayer": "MultiplayerRuntime",
+    "lifecycle": "GameLifecycle"
+  },
+  "hygieneRules": {
+    "zeroEmoji": true,
+    "zeroSpacedMiddleDot": true,
+    "noSmoothPrimitives": true,
+    "forbiddenSmoothPrimitives": [
+      "SphereGeometry",
+      "CylinderGeometry",
+      "ConeGeometry",
+      "TorusGeometry",
+      "TorusKnotGeometry",
+      "IcosahedronGeometry",
+      "DodecahedronGeometry",
+      "OctahedronGeometry",
+      "TetrahedronGeometry",
+      "CapsuleGeometry",
+      "LatheGeometry",
+      "TubeGeometry",
+      "RingGeometry",
+      "CircleGeometry"
+    ]
+  },
+  "assetBudgets": {
+    "flora": {
+      "maxPrimitives": 48,
+      "maxVertices": 2400,
+      "maxDrawCalls": 1
+    },
+    "prop": {
+      "maxPrimitives": 64,
+      "maxVertices": 3200,
+      "maxDrawCalls": 2
+    },
+    "furnishing": {
+      "maxPrimitives": 96,
+      "maxVertices": 4800,
+      "maxDrawCalls": 2
+    },
+    "garment": {
+      "maxPrimitives": 84,
+      "maxVertices": 4200,
+      "maxDrawCalls": 2
+    },
+    "weapon_tool": {
+      "maxPrimitives": 64,
+      "maxVertices": 3000,
+      "maxDrawCalls": 2
+    },
+    "dish_tableware": {
+      "maxPrimitives": 48,
+      "maxVertices": 2400,
+      "maxDrawCalls": 1
+    },
+    "relic": {
+      "maxPrimitives": 72,
+      "maxVertices": 3600,
+      "maxDrawCalls": 2
+    },
+    "creature": {
+      "maxPrimitives": 160,
+      "maxVertices": 8000,
+      "maxDrawCalls": 4
+    },
+    "fauna": {
+      "maxPrimitives": 120,
+      "maxVertices": 6000,
+      "maxDrawCalls": 3
+    },
+    "pet": {
+      "maxPrimitives": 110,
+      "maxVertices": 5400,
+      "maxDrawCalls": 2
+    },
+    "building": {
+      "maxPrimitives": 320,
+      "maxVertices": 24000,
+      "maxDrawCalls": 6
+    },
+    "complex": {
+      "maxPrimitives": 640,
+      "maxVertices": 48000,
+      "maxDrawCalls": 12
+    },
+    "vessel": {
+      "maxPrimitives": 280,
+      "maxVertices": 20000,
+      "maxDrawCalls": 6
+    },
+    "biome_wonder": {
+      "maxPrimitives": 240,
+      "maxVertices": 18000,
+      "maxDrawCalls": 4
+    },
+    "weather_curtain": {
+      "maxPrimitives": 32,
+      "maxVertices": 1600,
+      "maxDrawCalls": 2
+    },
+    "narrative": {
+      "maxPrimitives": 0,
+      "maxVertices": 0,
+      "maxDrawCalls": 0
+    }
+  },
+  "files": {
+    "AssetPackContract.d.ts": {
+      "sha256": "d02ec77c0a33fdf0096557ac2345ce0279721e1510e7b7bedac6d5db204c5699",
+      "bytes": 9273
+    },
+    "Assets.d.ts": {
+      "sha256": "3121c8f9bc8d4f472b96cb176bd23056cbb4e1676e34bc04c21a0860003b30e7",
+      "bytes": 3119
+    },
+    "Character.d.ts": {
+      "sha256": "d31ee5dcb6783de064f014dab1be3d7c6474d42a5b89b64dbdf4628378f994c1",
+      "bytes": 3298
+    },
+    "Combat.d.ts": {
+      "sha256": "43efe7fe607ea841fd7ee8cb9286116fffe00ae6743ba7411b3e5c95fa33baba",
+      "bytes": 3949
+    },
+    "Commands.d.ts": {
+      "sha256": "40476b2ae4b3273ef8dd49bf2b8f5307ff8181a49532153a2839b7a4308e8875",
+      "bytes": 2600
+    },
+    "Economy.d.ts": {
+      "sha256": "a8d560bc9f6e7e508426a626d65054010f6685913491255253507f3c12ae9594",
+      "bytes": 4317
+    },
+    "Events.d.ts": {
+      "sha256": "355450417131ef95c8164df0c329f4f4eea69c659ffa6e7b202d4f467279a4e0",
+      "bytes": 1938
+    },
+    "Features.d.ts": {
+      "sha256": "b1b039ae9389524c16375ce3983643c0c1c8299a2fa2691c9c7f96eec6cc881c",
+      "bytes": 3373
+    },
+    "Input.d.ts": {
+      "sha256": "0ae12947b5026efc3cc4c536609ef03f2864b01ee4987c6afd321b492962da1c",
+      "bytes": 2254
+    },
+    "Interaction.d.ts": {
+      "sha256": "1e88a915e703330d9190c31a77e272ffcf8d5db877429f8760d5793adc1c0be9",
+      "bytes": 3098
+    },
+    "Lifecycle.d.ts": {
+      "sha256": "6864a529885951bd4ab67ff2725a94a223fee9b21993c100b2da9ec602b67227",
+      "bytes": 4916
+    },
+    "Multiplayer.d.ts": {
+      "sha256": "5c19cae116a58160716150270bc2548d92accb2bfb43f16320464768858c4dc6",
+      "bytes": 3807
+    },
+    "Performance.d.ts": {
+      "sha256": "e568ee3e89fe4b86594c74d640d8e49ca866c78d2672e86fc6346b768aa8a0aa",
+      "bytes": 3647
+    },
+    "Rig.d.ts": {
+      "sha256": "6d6c0cdcda69fabb67b38b4a0117c942dcab133925fb991f5f175e17cea4f529",
+      "bytes": 3631
+    },
+    "Save.d.ts": {
+      "sha256": "1af25fe39b97591a3e50854f29f963876b8b5019acfe0367809f8cdda391b457",
+      "bytes": 5680
+    },
+    "Spatial.d.ts": {
+      "sha256": "0bca1b885d04be26dd9e80747efe20ccce967e132ccc85506e21584c0da9c3b7",
+      "bytes": 6008
+    },
+    "Time.d.ts": {
+      "sha256": "d4c9ccaf74d543fbbadb2ef42bcab981457fc3323c0d8edf9a8b34b3da6c6907",
+      "bytes": 4007
+    },
+    "UI.d.ts": {
+      "sha256": "871fd85232ad3d88c34b8bd556ae051e90ab0d25e8fd63652ed4f5b97dcc0689",
+      "bytes": 2895
+    },
+    "validators.js": {
+      "sha256": "d6d9e9518832400b346964be0370692da8a2d6dd77de31680cb4350329df0d49",
+      "bytes": 66390
+    }
+  }
+}

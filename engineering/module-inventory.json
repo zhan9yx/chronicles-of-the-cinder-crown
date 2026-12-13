@@ -1,0 +1,4829 @@
+{
+  "schemaVersion": 1,
+  "contractVersion": 1,
+  "generatedBy": "scripts/engineering/scan-modules.mjs",
+  "entryPoint": "src/main.js",
+  "summary": {
+    "totalJsFiles": 102,
+    "totalLines": 684042,
+    "totalBytes": 29696168,
+    "uniqueStaticLocalEdges": 433,
+    "dynamicImportCount": 24,
+    "staticReachableFromEntry": 87,
+    "allReachableFromEntry": 87,
+    "unreachableStaticCount": 15,
+    "unreachableAllCount": 15,
+    "circularStaticSccCount": 0,
+    "circularAllSccCount": 1,
+    "unresolvedImportCount": 0,
+    "byDomain": {
+      "audio": 2,
+      "content": 3,
+      "contracts": 1,
+      "core": 4,
+      "data": 1,
+      "dev": 4,
+      "diagnostics": 2,
+      "dungeons": 2,
+      "engine": 7,
+      "factions": 1,
+      "features": 4,
+      "root": 1,
+      "narrative": 3,
+      "platform": 2,
+      "quests": 2,
+      "registry": 1,
+      "rules": 9,
+      "save": 1,
+      "systems": 20,
+      "ui": 8,
+      "world": 24
+    }
+  },
+  "legacyV19BaselineReference": {
+    "note": "Read-only comparison excluding post-freeze Wave 0 scaffolding directories; full summary above never hides any module.",
+    "excludedGlobs": [
+      "src/contracts/**",
+      "src/content/**",
+      "src/core/**",
+      "src/features/**",
+      "src/diagnostics/**",
+      "src/dev/**",
+      "src/save/**"
+    ],
+    "jsFiles": 83,
+    "uniqueStaticLocalEdges": 404,
+    "staticReachableFromEntry": 82,
+    "unreachableStatic": [
+      "src/systems/RegionalEconomyAndTradeGoods.js"
+    ]
+  },
+  "unreachableStatic": [
+    "src/content/packs/PackLoader.js",
+    "src/content/packs/PackRegistry.js",
+    "src/content/packs/index.js",
+    "src/contracts/validators.js",
+    "src/core/CommandBus.js",
+    "src/core/EventBus.js",
+    "src/core/ResourceScope.js",
+    "src/core/index.js",
+    "src/dev/showcase/ShowcaseManifest.js",
+    "src/dev/showcase/index.js",
+    "src/features/FeatureFlags.js",
+    "src/features/FeatureLoader.js",
+    "src/features/FeatureRegistry.js",
+    "src/features/index.js",
+    "src/systems/RegionalEconomyAndTradeGoods.js"
+  ],
+  "unreachableAll": [
+    "src/content/packs/PackLoader.js",
+    "src/content/packs/PackRegistry.js",
+    "src/content/packs/index.js",
+    "src/contracts/validators.js",
+    "src/core/CommandBus.js",
+    "src/core/EventBus.js",
+    "src/core/ResourceScope.js",
+    "src/core/index.js",
+    "src/dev/showcase/ShowcaseManifest.js",
+    "src/dev/showcase/index.js",
+    "src/features/FeatureFlags.js",
+    "src/features/FeatureLoader.js",
+    "src/features/FeatureRegistry.js",
+    "src/features/index.js",
+    "src/systems/RegionalEconomyAndTradeGoods.js"
+  ],
+  "circularDependencies": {
+    "static": {
+      "stronglyConnectedComponents": [],
+      "cycles": []
+    },
+    "includingDynamic": {
+      "stronglyConnectedComponents": [
+        [
+          "src/systems/FishingAndCookingSystem.js",
+          "src/systems/TablewareAndDiningPlating3D.js"
+        ]
+      ],
+      "cycles": [
+        [
+          "src/systems/FishingAndCookingSystem.js",
+          "src/systems/TablewareAndDiningPlating3D.js",
+          "src/systems/FishingAndCookingSystem.js"
+        ]
+      ]
+    }
+  },
+  "unresolvedImports": [],
+  "byBasename": {
+    "unique": {
+      "AdventurersGuildSystem.js": "src/systems/AdventurersGuildSystem.js",
+      "AtmosphereAndWeather3D.js": "src/engine/AtmosphereAndWeather3D.js",
+      "BakedFantasyArtAtlases.js": "src/ui/BakedFantasyArtAtlases.js",
+      "BardicMusicAndInstruments3D.js": "src/systems/BardicMusicAndInstruments3D.js",
+      "BooksRumorsAndBounties.js": "src/narrative/BooksRumorsAndBounties.js",
+      "CartographicAtlasAndPortraits.js": "src/ui/CartographicAtlasAndPortraits.js",
+      "CelestialSkyAndAuroraDome3D.js": "src/engine/CelestialSkyAndAuroraDome3D.js",
+      "CharacterCreationAndFaceMorph3D.js": "src/systems/CharacterCreationAndFaceMorph3D.js",
+      "ClassesSubclassesAndFeats.js": "src/rules/expansions/ClassesSubclassesAndFeats.js",
+      "CombatAndSkillVFX3D.js": "src/systems/CombatAndSkillVFX3D.js",
+      "CombatMathAndAffixLootV10.js": "src/rules/CombatMathAndAffixLootV10.js",
+      "CommandBus.js": "src/core/CommandBus.js",
+      "ContinuousHorizonAndRoadside3D.js": "src/world/ContinuousHorizonAndRoadside3D.js",
+      "CorrelatedNpcAndEnemyGenerator3D.js": "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+      "CreatureAndMonsterSculpts.js": "src/world/expansions/CreatureAndMonsterSculpts.js",
+      "DiegeticHudController.js": "src/ui/DiegeticHudController.js",
+      "DnD5eCombatAndSpells.js": "src/rules/DnD5eCombatAndSpells.js",
+      "DungeonFortressMechanisms.js": "src/world/expansions/DungeonFortressMechanisms.js",
+      "EmergentQuestsAndLore.js": "src/narrative/EmergentQuestsAndLore.js",
+      "EventBus.js": "src/core/EventBus.js",
+      "ExpandedGrimoireSpells.js": "src/rules/expansions/ExpandedGrimoireSpells.js",
+      "FactionTerritoriesAndDiplomacy.js": "src/factions/FactionTerritoriesAndDiplomacy.js",
+      "FarmingAndHusbandry3D.js": "src/systems/FarmingAndHusbandry3D.js",
+      "FeatureFlags.js": "src/features/FeatureFlags.js",
+      "FeatureLoader.js": "src/features/FeatureLoader.js",
+      "FeatureRegistry.js": "src/features/FeatureRegistry.js",
+      "FishingAndCookingSystem.js": "src/systems/FishingAndCookingSystem.js",
+      "FloatingIslandsAndMounts3D.js": "src/world/FloatingIslandsAndMounts3D.js",
+      "FrameProbe.js": "src/diagnostics/FrameProbe.js",
+      "GuildFishingCookingTradeUI.js": "src/ui/GuildFishingCookingTradeUI.js",
+      "HeadlessPolicy.js": "src/dev/HeadlessPolicy.js",
+      "HeroicMiniatureSculptor3D.js": "src/world/HeroicMiniatureSculptor3D.js",
+      "HiddenAffinityAndNpcLifeAI.js": "src/systems/HiddenAffinityAndNpcLifeAI.js",
+      "HostileFactionsAndDarkDomains3D.js": "src/world/HostileFactionsAndDarkDomains3D.js",
+      "InstancedMicroFoliage3D.js": "src/world/InstancedMicroFoliage3D.js",
+      "InteractiveDialogueModalUI.js": "src/ui/InteractiveDialogueModalUI.js",
+      "InteractiveNpcDialogueDirector.js": "src/systems/InteractiveNpcDialogueDirector.js",
+      "InteractivePuzzlesAndTraps.js": "src/dungeons/InteractivePuzzlesAndTraps.js",
+      "ItemReachabilityGraphAuditor.js": "src/rules/ItemReachabilityGraphAuditor.js",
+      "KinematicCombatAndSpellVfx3D.js": "src/engine/KinematicCombatAndSpellVfx3D.js",
+      "LeasablePremisesAndShopkeeping3D.js": "src/systems/LeasablePremisesAndShopkeeping3D.js",
+      "LegacySaveAdapter.js": "src/save/LegacySaveAdapter.js",
+      "LivingWorldAndEndings.js": "src/narrative/LivingWorldAndEndings.js",
+      "LogHorizonEncountersAndWorldEvents.js": "src/systems/LogHorizonEncountersAndWorldEvents.js",
+      "MacroWorldGraph.js": "src/world/MacroWorldGraph.js",
+      "main.js": "src/main.js",
+      "MaritimeSeafaringAndShips3D.js": "src/systems/MaritimeSeafaringAndShips3D.js",
+      "MicroVoxelDioramaBuilder.js": "src/world/MicroVoxelDioramaBuilder.js",
+      "MiningMetallurgyAndAlchemy3D.js": "src/systems/MiningMetallurgyAndAlchemy3D.js",
+      "MountingAndAerialFlight3D.js": "src/systems/MountingAndAerialFlight3D.js",
+      "MultiplayerNetcodeAndSync.js": "src/platform/MultiplayerNetcodeAndSync.js",
+      "MultiStageQuestChainsA.js": "src/quests/MultiStageQuestChainsA.js",
+      "MultiStageQuestChainsB.js": "src/quests/MultiStageQuestChainsB.js",
+      "NaturalBiomesAndWonders.js": "src/world/expansions/NaturalBiomesAndWonders.js",
+      "NeutralFactionsAndEnclaves3D.js": "src/world/NeutralFactionsAndEnclaves3D.js",
+      "PackLoader.js": "src/content/packs/PackLoader.js",
+      "PackRegistry.js": "src/content/packs/PackRegistry.js",
+      "PerformanceAndCullingOptimizer3D.js": "src/engine/PerformanceAndCullingOptimizer3D.js",
+      "PetCompanionsAndBonding3D.js": "src/systems/PetCompanionsAndBonding3D.js",
+      "PlayableRacesAndMorphs.js": "src/rules/expansions/PlayableRacesAndMorphs.js",
+      "PolychromeIconLibrary.js": "src/ui/PolychromeIconLibrary.js",
+      "PolymorphicBaseClasses.js": "src/registry/PolymorphicBaseClasses.js",
+      "ProceduralAincradLabyrinth3D.js": "src/dungeons/ProceduralAincradLabyrinth3D.js",
+      "ProceduralAudio3D.js": "src/audio/ProceduralAudio3D.js",
+      "ProceduralBotanicalTrees3D.js": "src/world/ProceduralBotanicalTrees3D.js",
+      "ProceduralFantasyAudio.js": "src/audio/ProceduralFantasyAudio.js",
+      "ProceduralKingdomsAndSettlements3D.js": "src/world/ProceduralKingdomsAndSettlements3D.js",
+      "ProgressionLootAndMerchants.js": "src/rules/ProgressionLootAndMerchants.js",
+      "RegionalEconomyAndTradeGoods.js": "src/systems/RegionalEconomyAndTradeGoods.js",
+      "RegionalTradeAndCaravans.js": "src/systems/RegionalTradeAndCaravans.js",
+      "ResourceScope.js": "src/core/ResourceScope.js",
+      "RoadsideAndScenicArchitecture3D.js": "src/world/RoadsideAndScenicArchitecture3D.js",
+      "SceneRenderer3D.js": "src/engine/SceneRenderer3D.js",
+      "SeasonsAndDynamicWeather3D.js": "src/engine/SeasonsAndDynamicWeather3D.js",
+      "SettlementsAndArchitectureA.js": "src/world/expansions/SettlementsAndArchitectureA.js",
+      "ShowcaseGate.js": "src/dev/showcase/ShowcaseGate.js",
+      "ShowcaseManifest.js": "src/dev/showcase/ShowcaseManifest.js",
+      "SmallCrittersAndDropReachability3D.js": "src/world/SmallCrittersAndDropReachability3D.js",
+      "SpecializedCivicAndCommercialBuildings3D.js": "src/world/SpecializedCivicAndCommercialBuildings3D.js",
+      "SteamPlatformAndSaves.js": "src/platform/SteamPlatformAndSaves.js",
+      "StrongholdsAndDungeonsB.js": "src/world/expansions/StrongholdsAndDungeonsB.js",
+      "SubterraneanWorldAndFactions3D.js": "src/systems/SubterraneanWorldAndFactions3D.js",
+      "SwordCoastTradeAndCaravanSystem.js": "src/systems/SwordCoastTradeAndCaravanSystem.js",
+      "TablewareAndDiningPlating3D.js": "src/systems/TablewareAndDiningPlating3D.js",
+      "UnifiedOpenWorldDirector.js": "src/world/UnifiedOpenWorldDirector.js",
+      "UnifiedRulesAndNarrativeBridge.js": "src/rules/UnifiedRulesAndNarrativeBridge.js",
+      "V11ExpansionPanelsUI.js": "src/ui/V11ExpansionPanelsUI.js",
+      "validators.js": "src/contracts/validators.js",
+      "VoxelIsometricIconRenderer.js": "src/ui/VoxelIsometricIconRenderer.js",
+      "VoxelMesherAndShaders.js": "src/engine/VoxelMesherAndShaders.js",
+      "WardrobeFashionAndDyeSystem3D.js": "src/systems/WardrobeFashionAndDyeSystem3D.js",
+      "WeaponBuildsAndSmithingSystem.js": "src/rules/WeaponBuildsAndSmithingSystem.js",
+      "WeaponryAndForge12Classes.js": "src/world/expansions/WeaponryAndForge12Classes.js",
+      "WildernessFaunaAndEcology3D.js": "src/world/WildernessFaunaAndEcology3D.js",
+      "WorldLoreAndDialogue.js": "src/data/WorldLoreAndDialogue.js"
+    },
+    "ambiguous": {
+      "index.js": [
+        "src/content/packs/index.js",
+        "src/core/index.js",
+        "src/dev/showcase/index.js",
+        "src/diagnostics/index.js",
+        "src/features/index.js"
+      ],
+      "InteriorPropsAndMicroDetails.js": [
+        "src/world/InteriorPropsAndMicroDetails.js",
+        "src/world/expansions/InteriorPropsAndMicroDetails.js"
+      ]
+    }
+  },
+  "externalImports": {
+    "three": [
+      "src/dungeons/InteractivePuzzlesAndTraps.js",
+      "src/dungeons/ProceduralAincradLabyrinth3D.js",
+      "src/engine/AtmosphereAndWeather3D.js",
+      "src/engine/CelestialSkyAndAuroraDome3D.js",
+      "src/engine/KinematicCombatAndSpellVfx3D.js",
+      "src/engine/PerformanceAndCullingOptimizer3D.js",
+      "src/engine/SceneRenderer3D.js",
+      "src/engine/SeasonsAndDynamicWeather3D.js",
+      "src/engine/VoxelMesherAndShaders.js",
+      "src/main.js",
+      "src/platform/MultiplayerNetcodeAndSync.js",
+      "src/rules/WeaponBuildsAndSmithingSystem.js",
+      "src/systems/AdventurersGuildSystem.js",
+      "src/systems/BardicMusicAndInstruments3D.js",
+      "src/systems/CharacterCreationAndFaceMorph3D.js",
+      "src/systems/CombatAndSkillVFX3D.js",
+      "src/systems/FarmingAndHusbandry3D.js",
+      "src/systems/FishingAndCookingSystem.js",
+      "src/systems/LeasablePremisesAndShopkeeping3D.js",
+      "src/systems/LogHorizonEncountersAndWorldEvents.js",
+      "src/systems/MaritimeSeafaringAndShips3D.js",
+      "src/systems/MiningMetallurgyAndAlchemy3D.js",
+      "src/systems/MountingAndAerialFlight3D.js",
+      "src/systems/PetCompanionsAndBonding3D.js",
+      "src/systems/SubterraneanWorldAndFactions3D.js",
+      "src/systems/SwordCoastTradeAndCaravanSystem.js",
+      "src/systems/TablewareAndDiningPlating3D.js",
+      "src/systems/WardrobeFashionAndDyeSystem3D.js",
+      "src/ui/DiegeticHudController.js",
+      "src/ui/GuildFishingCookingTradeUI.js",
+      "src/world/ContinuousHorizonAndRoadside3D.js",
+      "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+      "src/world/FloatingIslandsAndMounts3D.js",
+      "src/world/HeroicMiniatureSculptor3D.js",
+      "src/world/HostileFactionsAndDarkDomains3D.js",
+      "src/world/InstancedMicroFoliage3D.js",
+      "src/world/InteriorPropsAndMicroDetails.js",
+      "src/world/MicroVoxelDioramaBuilder.js",
+      "src/world/NeutralFactionsAndEnclaves3D.js",
+      "src/world/ProceduralBotanicalTrees3D.js",
+      "src/world/ProceduralKingdomsAndSettlements3D.js",
+      "src/world/RoadsideAndScenicArchitecture3D.js",
+      "src/world/SmallCrittersAndDropReachability3D.js",
+      "src/world/SpecializedCivicAndCommercialBuildings3D.js",
+      "src/world/UnifiedOpenWorldDirector.js",
+      "src/world/WildernessFaunaAndEcology3D.js",
+      "src/world/expansions/CreatureAndMonsterSculpts.js",
+      "src/world/expansions/DungeonFortressMechanisms.js",
+      "src/world/expansions/InteriorPropsAndMicroDetails.js",
+      "src/world/expansions/NaturalBiomesAndWonders.js",
+      "src/world/expansions/SettlementsAndArchitectureA.js",
+      "src/world/expansions/StrongholdsAndDungeonsB.js",
+      "src/world/expansions/WeaponryAndForge12Classes.js"
+    ],
+    "three/examples/jsm/postprocessing/EffectComposer.js": [
+      "src/engine/SceneRenderer3D.js"
+    ],
+    "three/examples/jsm/postprocessing/OutputPass.js": [
+      "src/engine/SceneRenderer3D.js"
+    ],
+    "three/examples/jsm/postprocessing/RenderPass.js": [
+      "src/engine/SceneRenderer3D.js"
+    ],
+    "three/examples/jsm/postprocessing/UnrealBloomPass.js": [
+      "src/engine/SceneRenderer3D.js"
+    ]
+  },
+  "staticEdges": [
+    {
+      "from": "src/audio/ProceduralFantasyAudio.js",
+      "to": "src/audio/ProceduralAudio3D.js"
+    },
+    {
+      "from": "src/content/packs/index.js",
+      "to": "src/content/packs/PackLoader.js"
+    },
+    {
+      "from": "src/content/packs/index.js",
+      "to": "src/content/packs/PackRegistry.js"
+    },
+    {
+      "from": "src/content/packs/PackLoader.js",
+      "to": "src/content/packs/PackRegistry.js"
+    },
+    {
+      "from": "src/content/packs/PackLoader.js",
+      "to": "src/contracts/validators.js"
+    },
+    {
+      "from": "src/content/packs/PackLoader.js",
+      "to": "src/core/ResourceScope.js"
+    },
+    {
+      "from": "src/content/packs/PackRegistry.js",
+      "to": "src/contracts/validators.js"
+    },
+    {
+      "from": "src/core/CommandBus.js",
+      "to": "src/contracts/validators.js"
+    },
+    {
+      "from": "src/core/EventBus.js",
+      "to": "src/contracts/validators.js"
+    },
+    {
+      "from": "src/core/index.js",
+      "to": "src/core/CommandBus.js"
+    },
+    {
+      "from": "src/core/index.js",
+      "to": "src/core/EventBus.js"
+    },
+    {
+      "from": "src/core/index.js",
+      "to": "src/core/ResourceScope.js"
+    },
+    {
+      "from": "src/dev/showcase/index.js",
+      "to": "src/dev/showcase/ShowcaseGate.js"
+    },
+    {
+      "from": "src/dev/showcase/index.js",
+      "to": "src/dev/showcase/ShowcaseManifest.js"
+    },
+    {
+      "from": "src/dev/showcase/ShowcaseManifest.js",
+      "to": "src/dev/showcase/ShowcaseGate.js"
+    },
+    {
+      "from": "src/diagnostics/index.js",
+      "to": "src/diagnostics/FrameProbe.js"
+    },
+    {
+      "from": "src/dungeons/InteractivePuzzlesAndTraps.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/dungeons/InteractivePuzzlesAndTraps.js",
+      "to": "src/narrative/EmergentQuestsAndLore.js"
+    },
+    {
+      "from": "src/dungeons/InteractivePuzzlesAndTraps.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/dungeons/InteractivePuzzlesAndTraps.js",
+      "to": "src/rules/DnD5eCombatAndSpells.js"
+    },
+    {
+      "from": "src/dungeons/InteractivePuzzlesAndTraps.js",
+      "to": "src/rules/expansions/ClassesSubclassesAndFeats.js"
+    },
+    {
+      "from": "src/dungeons/InteractivePuzzlesAndTraps.js",
+      "to": "src/rules/expansions/PlayableRacesAndMorphs.js"
+    },
+    {
+      "from": "src/dungeons/ProceduralAincradLabyrinth3D.js",
+      "to": "src/dungeons/InteractivePuzzlesAndTraps.js"
+    },
+    {
+      "from": "src/dungeons/ProceduralAincradLabyrinth3D.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/dungeons/ProceduralAincradLabyrinth3D.js",
+      "to": "src/rules/CombatMathAndAffixLootV10.js"
+    },
+    {
+      "from": "src/dungeons/ProceduralAincradLabyrinth3D.js",
+      "to": "src/systems/SubterraneanWorldAndFactions3D.js"
+    },
+    {
+      "from": "src/engine/AtmosphereAndWeather3D.js",
+      "to": "src/engine/CelestialSkyAndAuroraDome3D.js"
+    },
+    {
+      "from": "src/engine/AtmosphereAndWeather3D.js",
+      "to": "src/engine/SeasonsAndDynamicWeather3D.js"
+    },
+    {
+      "from": "src/engine/AtmosphereAndWeather3D.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/engine/CelestialSkyAndAuroraDome3D.js",
+      "to": "src/engine/SeasonsAndDynamicWeather3D.js"
+    },
+    {
+      "from": "src/engine/SceneRenderer3D.js",
+      "to": "src/engine/KinematicCombatAndSpellVfx3D.js"
+    },
+    {
+      "from": "src/engine/SceneRenderer3D.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/engine/SeasonsAndDynamicWeather3D.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/factions/FactionTerritoriesAndDiplomacy.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/features/FeatureLoader.js",
+      "to": "src/core/ResourceScope.js"
+    },
+    {
+      "from": "src/features/FeatureLoader.js",
+      "to": "src/features/FeatureFlags.js"
+    },
+    {
+      "from": "src/features/FeatureLoader.js",
+      "to": "src/features/FeatureRegistry.js"
+    },
+    {
+      "from": "src/features/FeatureRegistry.js",
+      "to": "src/features/FeatureFlags.js"
+    },
+    {
+      "from": "src/features/index.js",
+      "to": "src/features/FeatureFlags.js"
+    },
+    {
+      "from": "src/features/index.js",
+      "to": "src/features/FeatureLoader.js"
+    },
+    {
+      "from": "src/features/index.js",
+      "to": "src/features/FeatureRegistry.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/audio/ProceduralFantasyAudio.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/data/WorldLoreAndDialogue.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/dev/HeadlessPolicy.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/dev/showcase/ShowcaseGate.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/diagnostics/index.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/dungeons/InteractivePuzzlesAndTraps.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/dungeons/ProceduralAincradLabyrinth3D.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/engine/AtmosphereAndWeather3D.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/engine/PerformanceAndCullingOptimizer3D.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/engine/SceneRenderer3D.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/engine/SeasonsAndDynamicWeather3D.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/factions/FactionTerritoriesAndDiplomacy.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/narrative/BooksRumorsAndBounties.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/narrative/EmergentQuestsAndLore.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/platform/MultiplayerNetcodeAndSync.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/platform/SteamPlatformAndSaves.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/rules/CombatMathAndAffixLootV10.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/rules/DnD5eCombatAndSpells.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/rules/ProgressionLootAndMerchants.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/rules/UnifiedRulesAndNarrativeBridge.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/rules/WeaponBuildsAndSmithingSystem.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/save/LegacySaveAdapter.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/systems/AdventurersGuildSystem.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/systems/BardicMusicAndInstruments3D.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/systems/CharacterCreationAndFaceMorph3D.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/systems/CombatAndSkillVFX3D.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/systems/FarmingAndHusbandry3D.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/systems/FishingAndCookingSystem.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/systems/HiddenAffinityAndNpcLifeAI.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/systems/InteractiveNpcDialogueDirector.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/systems/LeasablePremisesAndShopkeeping3D.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/systems/LogHorizonEncountersAndWorldEvents.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/systems/MaritimeSeafaringAndShips3D.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/systems/MiningMetallurgyAndAlchemy3D.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/systems/PetCompanionsAndBonding3D.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/systems/RegionalTradeAndCaravans.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/systems/SwordCoastTradeAndCaravanSystem.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/systems/TablewareAndDiningPlating3D.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/systems/WardrobeFashionAndDyeSystem3D.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/ui/CartographicAtlasAndPortraits.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/ui/DiegeticHudController.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/ui/InteractiveDialogueModalUI.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/world/CorrelatedNpcAndEnemyGenerator3D.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/world/expansions/CreatureAndMonsterSculpts.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/world/expansions/InteriorPropsAndMicroDetails.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/world/FloatingIslandsAndMounts3D.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/world/HeroicMiniatureSculptor3D.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/world/MacroWorldGraph.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/world/NeutralFactionsAndEnclaves3D.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/world/ProceduralBotanicalTrees3D.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/world/ProceduralKingdomsAndSettlements3D.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/world/SmallCrittersAndDropReachability3D.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/world/SpecializedCivicAndCommercialBuildings3D.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/world/UnifiedOpenWorldDirector.js"
+    },
+    {
+      "from": "src/main.js",
+      "to": "src/world/WildernessFaunaAndEcology3D.js"
+    },
+    {
+      "from": "src/narrative/BooksRumorsAndBounties.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/narrative/EmergentQuestsAndLore.js",
+      "to": "src/factions/FactionTerritoriesAndDiplomacy.js"
+    },
+    {
+      "from": "src/narrative/EmergentQuestsAndLore.js",
+      "to": "src/narrative/BooksRumorsAndBounties.js"
+    },
+    {
+      "from": "src/narrative/EmergentQuestsAndLore.js",
+      "to": "src/rules/DnD5eCombatAndSpells.js"
+    },
+    {
+      "from": "src/narrative/LivingWorldAndEndings.js",
+      "to": "src/data/WorldLoreAndDialogue.js"
+    },
+    {
+      "from": "src/narrative/LivingWorldAndEndings.js",
+      "to": "src/factions/FactionTerritoriesAndDiplomacy.js"
+    },
+    {
+      "from": "src/narrative/LivingWorldAndEndings.js",
+      "to": "src/narrative/EmergentQuestsAndLore.js"
+    },
+    {
+      "from": "src/narrative/LivingWorldAndEndings.js",
+      "to": "src/rules/DnD5eCombatAndSpells.js"
+    },
+    {
+      "from": "src/platform/SteamPlatformAndSaves.js",
+      "to": "src/save/LegacySaveAdapter.js"
+    },
+    {
+      "from": "src/platform/SteamPlatformAndSaves.js",
+      "to": "src/systems/CharacterCreationAndFaceMorph3D.js"
+    },
+    {
+      "from": "src/platform/SteamPlatformAndSaves.js",
+      "to": "src/systems/HiddenAffinityAndNpcLifeAI.js"
+    },
+    {
+      "from": "src/platform/SteamPlatformAndSaves.js",
+      "to": "src/systems/WardrobeFashionAndDyeSystem3D.js"
+    },
+    {
+      "from": "src/quests/MultiStageQuestChainsA.js",
+      "to": "src/factions/FactionTerritoriesAndDiplomacy.js"
+    },
+    {
+      "from": "src/quests/MultiStageQuestChainsA.js",
+      "to": "src/narrative/EmergentQuestsAndLore.js"
+    },
+    {
+      "from": "src/quests/MultiStageQuestChainsA.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/quests/MultiStageQuestChainsA.js",
+      "to": "src/rules/DnD5eCombatAndSpells.js"
+    },
+    {
+      "from": "src/quests/MultiStageQuestChainsB.js",
+      "to": "src/factions/FactionTerritoriesAndDiplomacy.js"
+    },
+    {
+      "from": "src/quests/MultiStageQuestChainsB.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/rules/CombatMathAndAffixLootV10.js",
+      "to": "src/factions/FactionTerritoriesAndDiplomacy.js"
+    },
+    {
+      "from": "src/rules/CombatMathAndAffixLootV10.js",
+      "to": "src/quests/MultiStageQuestChainsB.js"
+    },
+    {
+      "from": "src/rules/CombatMathAndAffixLootV10.js",
+      "to": "src/systems/BardicMusicAndInstruments3D.js"
+    },
+    {
+      "from": "src/rules/CombatMathAndAffixLootV10.js",
+      "to": "src/systems/FarmingAndHusbandry3D.js"
+    },
+    {
+      "from": "src/rules/CombatMathAndAffixLootV10.js",
+      "to": "src/systems/FishingAndCookingSystem.js"
+    },
+    {
+      "from": "src/rules/CombatMathAndAffixLootV10.js",
+      "to": "src/systems/LeasablePremisesAndShopkeeping3D.js"
+    },
+    {
+      "from": "src/rules/CombatMathAndAffixLootV10.js",
+      "to": "src/systems/MaritimeSeafaringAndShips3D.js"
+    },
+    {
+      "from": "src/rules/CombatMathAndAffixLootV10.js",
+      "to": "src/systems/MiningMetallurgyAndAlchemy3D.js"
+    },
+    {
+      "from": "src/rules/CombatMathAndAffixLootV10.js",
+      "to": "src/systems/PetCompanionsAndBonding3D.js"
+    },
+    {
+      "from": "src/rules/CombatMathAndAffixLootV10.js",
+      "to": "src/systems/SubterraneanWorldAndFactions3D.js"
+    },
+    {
+      "from": "src/rules/CombatMathAndAffixLootV10.js",
+      "to": "src/systems/TablewareAndDiningPlating3D.js"
+    },
+    {
+      "from": "src/rules/CombatMathAndAffixLootV10.js",
+      "to": "src/systems/WardrobeFashionAndDyeSystem3D.js"
+    },
+    {
+      "from": "src/rules/CombatMathAndAffixLootV10.js",
+      "to": "src/world/SpecializedCivicAndCommercialBuildings3D.js"
+    },
+    {
+      "from": "src/rules/DnD5eCombatAndSpells.js",
+      "to": "src/rules/CombatMathAndAffixLootV10.js"
+    },
+    {
+      "from": "src/rules/DnD5eCombatAndSpells.js",
+      "to": "src/rules/expansions/ExpandedGrimoireSpells.js"
+    },
+    {
+      "from": "src/rules/expansions/ClassesSubclassesAndFeats.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/rules/expansions/ClassesSubclassesAndFeats.js",
+      "to": "src/rules/DnD5eCombatAndSpells.js"
+    },
+    {
+      "from": "src/rules/expansions/ClassesSubclassesAndFeats.js",
+      "to": "src/rules/expansions/ExpandedGrimoireSpells.js"
+    },
+    {
+      "from": "src/rules/expansions/ClassesSubclassesAndFeats.js",
+      "to": "src/rules/ProgressionLootAndMerchants.js"
+    },
+    {
+      "from": "src/rules/expansions/ExpandedGrimoireSpells.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/rules/expansions/PlayableRacesAndMorphs.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/rules/ItemReachabilityGraphAuditor.js",
+      "to": "src/quests/MultiStageQuestChainsA.js"
+    },
+    {
+      "from": "src/rules/ItemReachabilityGraphAuditor.js",
+      "to": "src/quests/MultiStageQuestChainsB.js"
+    },
+    {
+      "from": "src/rules/ItemReachabilityGraphAuditor.js",
+      "to": "src/rules/CombatMathAndAffixLootV10.js"
+    },
+    {
+      "from": "src/rules/ItemReachabilityGraphAuditor.js",
+      "to": "src/rules/ProgressionLootAndMerchants.js"
+    },
+    {
+      "from": "src/rules/ItemReachabilityGraphAuditor.js",
+      "to": "src/rules/WeaponBuildsAndSmithingSystem.js"
+    },
+    {
+      "from": "src/rules/ItemReachabilityGraphAuditor.js",
+      "to": "src/systems/BardicMusicAndInstruments3D.js"
+    },
+    {
+      "from": "src/rules/ItemReachabilityGraphAuditor.js",
+      "to": "src/systems/FarmingAndHusbandry3D.js"
+    },
+    {
+      "from": "src/rules/ItemReachabilityGraphAuditor.js",
+      "to": "src/systems/FishingAndCookingSystem.js"
+    },
+    {
+      "from": "src/rules/ItemReachabilityGraphAuditor.js",
+      "to": "src/systems/LeasablePremisesAndShopkeeping3D.js"
+    },
+    {
+      "from": "src/rules/ItemReachabilityGraphAuditor.js",
+      "to": "src/systems/MaritimeSeafaringAndShips3D.js"
+    },
+    {
+      "from": "src/rules/ItemReachabilityGraphAuditor.js",
+      "to": "src/systems/MiningMetallurgyAndAlchemy3D.js"
+    },
+    {
+      "from": "src/rules/ItemReachabilityGraphAuditor.js",
+      "to": "src/systems/PetCompanionsAndBonding3D.js"
+    },
+    {
+      "from": "src/rules/ItemReachabilityGraphAuditor.js",
+      "to": "src/systems/SubterraneanWorldAndFactions3D.js"
+    },
+    {
+      "from": "src/rules/ItemReachabilityGraphAuditor.js",
+      "to": "src/systems/TablewareAndDiningPlating3D.js"
+    },
+    {
+      "from": "src/rules/ItemReachabilityGraphAuditor.js",
+      "to": "src/systems/WardrobeFashionAndDyeSystem3D.js"
+    },
+    {
+      "from": "src/rules/ItemReachabilityGraphAuditor.js",
+      "to": "src/world/expansions/WeaponryAndForge12Classes.js"
+    },
+    {
+      "from": "src/rules/ItemReachabilityGraphAuditor.js",
+      "to": "src/world/SmallCrittersAndDropReachability3D.js"
+    },
+    {
+      "from": "src/rules/ItemReachabilityGraphAuditor.js",
+      "to": "src/world/SpecializedCivicAndCommercialBuildings3D.js"
+    },
+    {
+      "from": "src/rules/ItemReachabilityGraphAuditor.js",
+      "to": "src/world/WildernessFaunaAndEcology3D.js"
+    },
+    {
+      "from": "src/rules/ProgressionLootAndMerchants.js",
+      "to": "src/rules/DnD5eCombatAndSpells.js"
+    },
+    {
+      "from": "src/rules/ProgressionLootAndMerchants.js",
+      "to": "src/systems/BardicMusicAndInstruments3D.js"
+    },
+    {
+      "from": "src/rules/ProgressionLootAndMerchants.js",
+      "to": "src/systems/FarmingAndHusbandry3D.js"
+    },
+    {
+      "from": "src/rules/ProgressionLootAndMerchants.js",
+      "to": "src/systems/FishingAndCookingSystem.js"
+    },
+    {
+      "from": "src/rules/ProgressionLootAndMerchants.js",
+      "to": "src/systems/HiddenAffinityAndNpcLifeAI.js"
+    },
+    {
+      "from": "src/rules/ProgressionLootAndMerchants.js",
+      "to": "src/systems/LeasablePremisesAndShopkeeping3D.js"
+    },
+    {
+      "from": "src/rules/ProgressionLootAndMerchants.js",
+      "to": "src/systems/MaritimeSeafaringAndShips3D.js"
+    },
+    {
+      "from": "src/rules/ProgressionLootAndMerchants.js",
+      "to": "src/systems/MiningMetallurgyAndAlchemy3D.js"
+    },
+    {
+      "from": "src/rules/ProgressionLootAndMerchants.js",
+      "to": "src/systems/PetCompanionsAndBonding3D.js"
+    },
+    {
+      "from": "src/rules/ProgressionLootAndMerchants.js",
+      "to": "src/systems/SubterraneanWorldAndFactions3D.js"
+    },
+    {
+      "from": "src/rules/ProgressionLootAndMerchants.js",
+      "to": "src/systems/TablewareAndDiningPlating3D.js"
+    },
+    {
+      "from": "src/rules/ProgressionLootAndMerchants.js",
+      "to": "src/systems/WardrobeFashionAndDyeSystem3D.js"
+    },
+    {
+      "from": "src/rules/ProgressionLootAndMerchants.js",
+      "to": "src/world/SpecializedCivicAndCommercialBuildings3D.js"
+    },
+    {
+      "from": "src/rules/UnifiedRulesAndNarrativeBridge.js",
+      "to": "src/data/WorldLoreAndDialogue.js"
+    },
+    {
+      "from": "src/rules/UnifiedRulesAndNarrativeBridge.js",
+      "to": "src/dungeons/InteractivePuzzlesAndTraps.js"
+    },
+    {
+      "from": "src/rules/UnifiedRulesAndNarrativeBridge.js",
+      "to": "src/factions/FactionTerritoriesAndDiplomacy.js"
+    },
+    {
+      "from": "src/rules/UnifiedRulesAndNarrativeBridge.js",
+      "to": "src/narrative/BooksRumorsAndBounties.js"
+    },
+    {
+      "from": "src/rules/UnifiedRulesAndNarrativeBridge.js",
+      "to": "src/narrative/EmergentQuestsAndLore.js"
+    },
+    {
+      "from": "src/rules/UnifiedRulesAndNarrativeBridge.js",
+      "to": "src/narrative/LivingWorldAndEndings.js"
+    },
+    {
+      "from": "src/rules/UnifiedRulesAndNarrativeBridge.js",
+      "to": "src/platform/MultiplayerNetcodeAndSync.js"
+    },
+    {
+      "from": "src/rules/UnifiedRulesAndNarrativeBridge.js",
+      "to": "src/platform/SteamPlatformAndSaves.js"
+    },
+    {
+      "from": "src/rules/UnifiedRulesAndNarrativeBridge.js",
+      "to": "src/quests/MultiStageQuestChainsA.js"
+    },
+    {
+      "from": "src/rules/UnifiedRulesAndNarrativeBridge.js",
+      "to": "src/quests/MultiStageQuestChainsB.js"
+    },
+    {
+      "from": "src/rules/UnifiedRulesAndNarrativeBridge.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/rules/UnifiedRulesAndNarrativeBridge.js",
+      "to": "src/rules/CombatMathAndAffixLootV10.js"
+    },
+    {
+      "from": "src/rules/UnifiedRulesAndNarrativeBridge.js",
+      "to": "src/rules/DnD5eCombatAndSpells.js"
+    },
+    {
+      "from": "src/rules/UnifiedRulesAndNarrativeBridge.js",
+      "to": "src/rules/expansions/ClassesSubclassesAndFeats.js"
+    },
+    {
+      "from": "src/rules/UnifiedRulesAndNarrativeBridge.js",
+      "to": "src/rules/expansions/ExpandedGrimoireSpells.js"
+    },
+    {
+      "from": "src/rules/UnifiedRulesAndNarrativeBridge.js",
+      "to": "src/rules/expansions/PlayableRacesAndMorphs.js"
+    },
+    {
+      "from": "src/rules/UnifiedRulesAndNarrativeBridge.js",
+      "to": "src/rules/ItemReachabilityGraphAuditor.js"
+    },
+    {
+      "from": "src/rules/UnifiedRulesAndNarrativeBridge.js",
+      "to": "src/rules/ProgressionLootAndMerchants.js"
+    },
+    {
+      "from": "src/rules/UnifiedRulesAndNarrativeBridge.js",
+      "to": "src/rules/WeaponBuildsAndSmithingSystem.js"
+    },
+    {
+      "from": "src/rules/UnifiedRulesAndNarrativeBridge.js",
+      "to": "src/systems/AdventurersGuildSystem.js"
+    },
+    {
+      "from": "src/rules/UnifiedRulesAndNarrativeBridge.js",
+      "to": "src/systems/FishingAndCookingSystem.js"
+    },
+    {
+      "from": "src/rules/UnifiedRulesAndNarrativeBridge.js",
+      "to": "src/systems/LeasablePremisesAndShopkeeping3D.js"
+    },
+    {
+      "from": "src/rules/UnifiedRulesAndNarrativeBridge.js",
+      "to": "src/systems/LogHorizonEncountersAndWorldEvents.js"
+    },
+    {
+      "from": "src/rules/UnifiedRulesAndNarrativeBridge.js",
+      "to": "src/world/expansions/WeaponryAndForge12Classes.js"
+    },
+    {
+      "from": "src/rules/UnifiedRulesAndNarrativeBridge.js",
+      "to": "src/world/WildernessFaunaAndEcology3D.js"
+    },
+    {
+      "from": "src/rules/WeaponBuildsAndSmithingSystem.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/rules/WeaponBuildsAndSmithingSystem.js",
+      "to": "src/systems/MiningMetallurgyAndAlchemy3D.js"
+    },
+    {
+      "from": "src/rules/WeaponBuildsAndSmithingSystem.js",
+      "to": "src/world/HeroicMiniatureSculptor3D.js"
+    },
+    {
+      "from": "src/save/LegacySaveAdapter.js",
+      "to": "src/systems/CharacterCreationAndFaceMorph3D.js"
+    },
+    {
+      "from": "src/save/LegacySaveAdapter.js",
+      "to": "src/systems/WardrobeFashionAndDyeSystem3D.js"
+    },
+    {
+      "from": "src/systems/AdventurersGuildSystem.js",
+      "to": "src/data/WorldLoreAndDialogue.js"
+    },
+    {
+      "from": "src/systems/AdventurersGuildSystem.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/systems/AdventurersGuildSystem.js",
+      "to": "src/rules/ProgressionLootAndMerchants.js"
+    },
+    {
+      "from": "src/systems/BardicMusicAndInstruments3D.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/systems/BardicMusicAndInstruments3D.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/systems/CharacterCreationAndFaceMorph3D.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/systems/CharacterCreationAndFaceMorph3D.js",
+      "to": "src/rules/expansions/ClassesSubclassesAndFeats.js"
+    },
+    {
+      "from": "src/systems/CharacterCreationAndFaceMorph3D.js",
+      "to": "src/rules/expansions/PlayableRacesAndMorphs.js"
+    },
+    {
+      "from": "src/systems/CharacterCreationAndFaceMorph3D.js",
+      "to": "src/ui/VoxelIsometricIconRenderer.js"
+    },
+    {
+      "from": "src/systems/FarmingAndHusbandry3D.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/systems/FishingAndCookingSystem.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/systems/FishingAndCookingSystem.js",
+      "to": "src/world/MacroWorldGraph.js"
+    },
+    {
+      "from": "src/systems/InteractiveNpcDialogueDirector.js",
+      "to": "src/data/WorldLoreAndDialogue.js"
+    },
+    {
+      "from": "src/systems/InteractiveNpcDialogueDirector.js",
+      "to": "src/systems/HiddenAffinityAndNpcLifeAI.js"
+    },
+    {
+      "from": "src/systems/InteractiveNpcDialogueDirector.js",
+      "to": "src/systems/WardrobeFashionAndDyeSystem3D.js"
+    },
+    {
+      "from": "src/systems/InteractiveNpcDialogueDirector.js",
+      "to": "src/ui/VoxelIsometricIconRenderer.js"
+    },
+    {
+      "from": "src/systems/LeasablePremisesAndShopkeeping3D.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/systems/LeasablePremisesAndShopkeeping3D.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/systems/LogHorizonEncountersAndWorldEvents.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/systems/LogHorizonEncountersAndWorldEvents.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/systems/LogHorizonEncountersAndWorldEvents.js",
+      "to": "src/world/expansions/DungeonFortressMechanisms.js"
+    },
+    {
+      "from": "src/systems/LogHorizonEncountersAndWorldEvents.js",
+      "to": "src/world/MacroWorldGraph.js"
+    },
+    {
+      "from": "src/systems/MaritimeSeafaringAndShips3D.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/systems/MaritimeSeafaringAndShips3D.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/systems/MaritimeSeafaringAndShips3D.js",
+      "to": "src/systems/BardicMusicAndInstruments3D.js"
+    },
+    {
+      "from": "src/systems/MaritimeSeafaringAndShips3D.js",
+      "to": "src/world/MacroWorldGraph.js"
+    },
+    {
+      "from": "src/systems/MiningMetallurgyAndAlchemy3D.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/systems/MountingAndAerialFlight3D.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/systems/PetCompanionsAndBonding3D.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/systems/PetCompanionsAndBonding3D.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/systems/PetCompanionsAndBonding3D.js",
+      "to": "src/systems/MountingAndAerialFlight3D.js"
+    },
+    {
+      "from": "src/systems/RegionalEconomyAndTradeGoods.js",
+      "to": "src/systems/SwordCoastTradeAndCaravanSystem.js"
+    },
+    {
+      "from": "src/systems/RegionalTradeAndCaravans.js",
+      "to": "src/factions/FactionTerritoriesAndDiplomacy.js"
+    },
+    {
+      "from": "src/systems/RegionalTradeAndCaravans.js",
+      "to": "src/rules/DnD5eCombatAndSpells.js"
+    },
+    {
+      "from": "src/systems/RegionalTradeAndCaravans.js",
+      "to": "src/rules/ProgressionLootAndMerchants.js"
+    },
+    {
+      "from": "src/systems/SubterraneanWorldAndFactions3D.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/systems/SubterraneanWorldAndFactions3D.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/systems/SwordCoastTradeAndCaravanSystem.js",
+      "to": "src/data/WorldLoreAndDialogue.js"
+    },
+    {
+      "from": "src/systems/SwordCoastTradeAndCaravanSystem.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/systems/SwordCoastTradeAndCaravanSystem.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/systems/SwordCoastTradeAndCaravanSystem.js",
+      "to": "src/rules/ItemReachabilityGraphAuditor.js"
+    },
+    {
+      "from": "src/systems/SwordCoastTradeAndCaravanSystem.js",
+      "to": "src/rules/ProgressionLootAndMerchants.js"
+    },
+    {
+      "from": "src/systems/SwordCoastTradeAndCaravanSystem.js",
+      "to": "src/systems/BardicMusicAndInstruments3D.js"
+    },
+    {
+      "from": "src/systems/SwordCoastTradeAndCaravanSystem.js",
+      "to": "src/systems/FarmingAndHusbandry3D.js"
+    },
+    {
+      "from": "src/systems/SwordCoastTradeAndCaravanSystem.js",
+      "to": "src/systems/FishingAndCookingSystem.js"
+    },
+    {
+      "from": "src/systems/SwordCoastTradeAndCaravanSystem.js",
+      "to": "src/systems/HiddenAffinityAndNpcLifeAI.js"
+    },
+    {
+      "from": "src/systems/SwordCoastTradeAndCaravanSystem.js",
+      "to": "src/systems/LeasablePremisesAndShopkeeping3D.js"
+    },
+    {
+      "from": "src/systems/SwordCoastTradeAndCaravanSystem.js",
+      "to": "src/systems/MaritimeSeafaringAndShips3D.js"
+    },
+    {
+      "from": "src/systems/SwordCoastTradeAndCaravanSystem.js",
+      "to": "src/systems/MiningMetallurgyAndAlchemy3D.js"
+    },
+    {
+      "from": "src/systems/SwordCoastTradeAndCaravanSystem.js",
+      "to": "src/systems/PetCompanionsAndBonding3D.js"
+    },
+    {
+      "from": "src/systems/SwordCoastTradeAndCaravanSystem.js",
+      "to": "src/systems/RegionalTradeAndCaravans.js"
+    },
+    {
+      "from": "src/systems/SwordCoastTradeAndCaravanSystem.js",
+      "to": "src/systems/SubterraneanWorldAndFactions3D.js"
+    },
+    {
+      "from": "src/systems/SwordCoastTradeAndCaravanSystem.js",
+      "to": "src/systems/TablewareAndDiningPlating3D.js"
+    },
+    {
+      "from": "src/systems/SwordCoastTradeAndCaravanSystem.js",
+      "to": "src/systems/WardrobeFashionAndDyeSystem3D.js"
+    },
+    {
+      "from": "src/systems/SwordCoastTradeAndCaravanSystem.js",
+      "to": "src/world/expansions/WeaponryAndForge12Classes.js"
+    },
+    {
+      "from": "src/systems/SwordCoastTradeAndCaravanSystem.js",
+      "to": "src/world/FloatingIslandsAndMounts3D.js"
+    },
+    {
+      "from": "src/systems/SwordCoastTradeAndCaravanSystem.js",
+      "to": "src/world/MacroWorldGraph.js"
+    },
+    {
+      "from": "src/systems/SwordCoastTradeAndCaravanSystem.js",
+      "to": "src/world/SmallCrittersAndDropReachability3D.js"
+    },
+    {
+      "from": "src/systems/SwordCoastTradeAndCaravanSystem.js",
+      "to": "src/world/SpecializedCivicAndCommercialBuildings3D.js"
+    },
+    {
+      "from": "src/systems/TablewareAndDiningPlating3D.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/systems/TablewareAndDiningPlating3D.js",
+      "to": "src/systems/FishingAndCookingSystem.js"
+    },
+    {
+      "from": "src/systems/WardrobeFashionAndDyeSystem3D.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/ui/BakedFantasyArtAtlases.js",
+      "to": "src/ui/VoxelIsometricIconRenderer.js"
+    },
+    {
+      "from": "src/ui/CartographicAtlasAndPortraits.js",
+      "to": "src/ui/BakedFantasyArtAtlases.js"
+    },
+    {
+      "from": "src/ui/CartographicAtlasAndPortraits.js",
+      "to": "src/ui/PolychromeIconLibrary.js"
+    },
+    {
+      "from": "src/ui/CartographicAtlasAndPortraits.js",
+      "to": "src/ui/VoxelIsometricIconRenderer.js"
+    },
+    {
+      "from": "src/ui/CartographicAtlasAndPortraits.js",
+      "to": "src/world/HostileFactionsAndDarkDomains3D.js"
+    },
+    {
+      "from": "src/ui/CartographicAtlasAndPortraits.js",
+      "to": "src/world/MacroWorldGraph.js"
+    },
+    {
+      "from": "src/ui/DiegeticHudController.js",
+      "to": "src/rules/WeaponBuildsAndSmithingSystem.js"
+    },
+    {
+      "from": "src/ui/DiegeticHudController.js",
+      "to": "src/systems/CharacterCreationAndFaceMorph3D.js"
+    },
+    {
+      "from": "src/ui/DiegeticHudController.js",
+      "to": "src/systems/WardrobeFashionAndDyeSystem3D.js"
+    },
+    {
+      "from": "src/ui/DiegeticHudController.js",
+      "to": "src/ui/BakedFantasyArtAtlases.js"
+    },
+    {
+      "from": "src/ui/DiegeticHudController.js",
+      "to": "src/ui/CartographicAtlasAndPortraits.js"
+    },
+    {
+      "from": "src/ui/DiegeticHudController.js",
+      "to": "src/ui/GuildFishingCookingTradeUI.js"
+    },
+    {
+      "from": "src/ui/DiegeticHudController.js",
+      "to": "src/ui/PolychromeIconLibrary.js"
+    },
+    {
+      "from": "src/ui/DiegeticHudController.js",
+      "to": "src/ui/V11ExpansionPanelsUI.js"
+    },
+    {
+      "from": "src/ui/DiegeticHudController.js",
+      "to": "src/ui/VoxelIsometricIconRenderer.js"
+    },
+    {
+      "from": "src/ui/DiegeticHudController.js",
+      "to": "src/world/HeroicMiniatureSculptor3D.js"
+    },
+    {
+      "from": "src/ui/GuildFishingCookingTradeUI.js",
+      "to": "src/rules/CombatMathAndAffixLootV10.js"
+    },
+    {
+      "from": "src/ui/GuildFishingCookingTradeUI.js",
+      "to": "src/rules/ItemReachabilityGraphAuditor.js"
+    },
+    {
+      "from": "src/ui/GuildFishingCookingTradeUI.js",
+      "to": "src/rules/ProgressionLootAndMerchants.js"
+    },
+    {
+      "from": "src/ui/GuildFishingCookingTradeUI.js",
+      "to": "src/systems/AdventurersGuildSystem.js"
+    },
+    {
+      "from": "src/ui/GuildFishingCookingTradeUI.js",
+      "to": "src/systems/FarmingAndHusbandry3D.js"
+    },
+    {
+      "from": "src/ui/GuildFishingCookingTradeUI.js",
+      "to": "src/systems/FishingAndCookingSystem.js"
+    },
+    {
+      "from": "src/ui/GuildFishingCookingTradeUI.js",
+      "to": "src/systems/MiningMetallurgyAndAlchemy3D.js"
+    },
+    {
+      "from": "src/ui/GuildFishingCookingTradeUI.js",
+      "to": "src/systems/RegionalTradeAndCaravans.js"
+    },
+    {
+      "from": "src/ui/GuildFishingCookingTradeUI.js",
+      "to": "src/systems/SwordCoastTradeAndCaravanSystem.js"
+    },
+    {
+      "from": "src/ui/GuildFishingCookingTradeUI.js",
+      "to": "src/systems/TablewareAndDiningPlating3D.js"
+    },
+    {
+      "from": "src/ui/GuildFishingCookingTradeUI.js",
+      "to": "src/ui/BakedFantasyArtAtlases.js"
+    },
+    {
+      "from": "src/ui/GuildFishingCookingTradeUI.js",
+      "to": "src/ui/CartographicAtlasAndPortraits.js"
+    },
+    {
+      "from": "src/ui/GuildFishingCookingTradeUI.js",
+      "to": "src/ui/PolychromeIconLibrary.js"
+    },
+    {
+      "from": "src/ui/GuildFishingCookingTradeUI.js",
+      "to": "src/ui/VoxelIsometricIconRenderer.js"
+    },
+    {
+      "from": "src/ui/GuildFishingCookingTradeUI.js",
+      "to": "src/world/expansions/WeaponryAndForge12Classes.js"
+    },
+    {
+      "from": "src/ui/InteractiveDialogueModalUI.js",
+      "to": "src/systems/InteractiveNpcDialogueDirector.js"
+    },
+    {
+      "from": "src/ui/InteractiveDialogueModalUI.js",
+      "to": "src/ui/PolychromeIconLibrary.js"
+    },
+    {
+      "from": "src/ui/InteractiveDialogueModalUI.js",
+      "to": "src/ui/VoxelIsometricIconRenderer.js"
+    },
+    {
+      "from": "src/ui/PolychromeIconLibrary.js",
+      "to": "src/ui/VoxelIsometricIconRenderer.js"
+    },
+    {
+      "from": "src/ui/V11ExpansionPanelsUI.js",
+      "to": "src/dungeons/ProceduralAincradLabyrinth3D.js"
+    },
+    {
+      "from": "src/ui/V11ExpansionPanelsUI.js",
+      "to": "src/engine/SeasonsAndDynamicWeather3D.js"
+    },
+    {
+      "from": "src/ui/V11ExpansionPanelsUI.js",
+      "to": "src/factions/FactionTerritoriesAndDiplomacy.js"
+    },
+    {
+      "from": "src/ui/V11ExpansionPanelsUI.js",
+      "to": "src/narrative/EmergentQuestsAndLore.js"
+    },
+    {
+      "from": "src/ui/V11ExpansionPanelsUI.js",
+      "to": "src/platform/MultiplayerNetcodeAndSync.js"
+    },
+    {
+      "from": "src/ui/V11ExpansionPanelsUI.js",
+      "to": "src/rules/CombatMathAndAffixLootV10.js"
+    },
+    {
+      "from": "src/ui/V11ExpansionPanelsUI.js",
+      "to": "src/rules/WeaponBuildsAndSmithingSystem.js"
+    },
+    {
+      "from": "src/ui/V11ExpansionPanelsUI.js",
+      "to": "src/systems/AdventurersGuildSystem.js"
+    },
+    {
+      "from": "src/ui/V11ExpansionPanelsUI.js",
+      "to": "src/systems/BardicMusicAndInstruments3D.js"
+    },
+    {
+      "from": "src/ui/V11ExpansionPanelsUI.js",
+      "to": "src/systems/FarmingAndHusbandry3D.js"
+    },
+    {
+      "from": "src/ui/V11ExpansionPanelsUI.js",
+      "to": "src/systems/FishingAndCookingSystem.js"
+    },
+    {
+      "from": "src/ui/V11ExpansionPanelsUI.js",
+      "to": "src/systems/LeasablePremisesAndShopkeeping3D.js"
+    },
+    {
+      "from": "src/ui/V11ExpansionPanelsUI.js",
+      "to": "src/systems/LogHorizonEncountersAndWorldEvents.js"
+    },
+    {
+      "from": "src/ui/V11ExpansionPanelsUI.js",
+      "to": "src/systems/MaritimeSeafaringAndShips3D.js"
+    },
+    {
+      "from": "src/ui/V11ExpansionPanelsUI.js",
+      "to": "src/systems/MountingAndAerialFlight3D.js"
+    },
+    {
+      "from": "src/ui/V11ExpansionPanelsUI.js",
+      "to": "src/systems/PetCompanionsAndBonding3D.js"
+    },
+    {
+      "from": "src/ui/V11ExpansionPanelsUI.js",
+      "to": "src/ui/CartographicAtlasAndPortraits.js"
+    },
+    {
+      "from": "src/ui/V11ExpansionPanelsUI.js",
+      "to": "src/ui/GuildFishingCookingTradeUI.js"
+    },
+    {
+      "from": "src/ui/V11ExpansionPanelsUI.js",
+      "to": "src/ui/PolychromeIconLibrary.js"
+    },
+    {
+      "from": "src/ui/V11ExpansionPanelsUI.js",
+      "to": "src/ui/VoxelIsometricIconRenderer.js"
+    },
+    {
+      "from": "src/ui/V11ExpansionPanelsUI.js",
+      "to": "src/world/CorrelatedNpcAndEnemyGenerator3D.js"
+    },
+    {
+      "from": "src/ui/V11ExpansionPanelsUI.js",
+      "to": "src/world/FloatingIslandsAndMounts3D.js"
+    },
+    {
+      "from": "src/ui/V11ExpansionPanelsUI.js",
+      "to": "src/world/NeutralFactionsAndEnclaves3D.js"
+    },
+    {
+      "from": "src/ui/V11ExpansionPanelsUI.js",
+      "to": "src/world/ProceduralKingdomsAndSettlements3D.js"
+    },
+    {
+      "from": "src/ui/V11ExpansionPanelsUI.js",
+      "to": "src/world/SpecializedCivicAndCommercialBuildings3D.js"
+    },
+    {
+      "from": "src/world/ContinuousHorizonAndRoadside3D.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/world/ContinuousHorizonAndRoadside3D.js",
+      "to": "src/world/MacroWorldGraph.js"
+    },
+    {
+      "from": "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+      "to": "src/factions/FactionTerritoriesAndDiplomacy.js"
+    },
+    {
+      "from": "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+      "to": "src/rules/expansions/PlayableRacesAndMorphs.js"
+    },
+    {
+      "from": "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+      "to": "src/systems/HiddenAffinityAndNpcLifeAI.js"
+    },
+    {
+      "from": "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+      "to": "src/systems/WardrobeFashionAndDyeSystem3D.js"
+    },
+    {
+      "from": "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+      "to": "src/world/HeroicMiniatureSculptor3D.js"
+    },
+    {
+      "from": "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+      "to": "src/world/MacroWorldGraph.js"
+    },
+    {
+      "from": "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+      "to": "src/world/SpecializedCivicAndCommercialBuildings3D.js"
+    },
+    {
+      "from": "src/world/expansions/CreatureAndMonsterSculpts.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/world/expansions/CreatureAndMonsterSculpts.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/world/expansions/DungeonFortressMechanisms.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/world/expansions/DungeonFortressMechanisms.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/world/expansions/InteriorPropsAndMicroDetails.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/world/expansions/InteriorPropsAndMicroDetails.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/world/expansions/NaturalBiomesAndWonders.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/world/expansions/NaturalBiomesAndWonders.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/world/expansions/NaturalBiomesAndWonders.js",
+      "to": "src/world/MacroWorldGraph.js"
+    },
+    {
+      "from": "src/world/expansions/NaturalBiomesAndWonders.js",
+      "to": "src/world/ProceduralBotanicalTrees3D.js"
+    },
+    {
+      "from": "src/world/expansions/SettlementsAndArchitectureA.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/world/expansions/SettlementsAndArchitectureA.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/world/expansions/StrongholdsAndDungeonsB.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/world/expansions/StrongholdsAndDungeonsB.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/world/expansions/WeaponryAndForge12Classes.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/world/expansions/WeaponryAndForge12Classes.js",
+      "to": "src/rules/WeaponBuildsAndSmithingSystem.js"
+    },
+    {
+      "from": "src/world/FloatingIslandsAndMounts3D.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/world/FloatingIslandsAndMounts3D.js",
+      "to": "src/systems/MaritimeSeafaringAndShips3D.js"
+    },
+    {
+      "from": "src/world/FloatingIslandsAndMounts3D.js",
+      "to": "src/systems/MountingAndAerialFlight3D.js"
+    },
+    {
+      "from": "src/world/FloatingIslandsAndMounts3D.js",
+      "to": "src/world/MacroWorldGraph.js"
+    },
+    {
+      "from": "src/world/HeroicMiniatureSculptor3D.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/world/HeroicMiniatureSculptor3D.js",
+      "to": "src/systems/BardicMusicAndInstruments3D.js"
+    },
+    {
+      "from": "src/world/HeroicMiniatureSculptor3D.js",
+      "to": "src/systems/CharacterCreationAndFaceMorph3D.js"
+    },
+    {
+      "from": "src/world/HeroicMiniatureSculptor3D.js",
+      "to": "src/systems/WardrobeFashionAndDyeSystem3D.js"
+    },
+    {
+      "from": "src/world/HostileFactionsAndDarkDomains3D.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/world/HostileFactionsAndDarkDomains3D.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/world/HostileFactionsAndDarkDomains3D.js",
+      "to": "src/world/expansions/StrongholdsAndDungeonsB.js"
+    },
+    {
+      "from": "src/world/HostileFactionsAndDarkDomains3D.js",
+      "to": "src/world/MacroWorldGraph.js"
+    },
+    {
+      "from": "src/world/InstancedMicroFoliage3D.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/world/InstancedMicroFoliage3D.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/world/InstancedMicroFoliage3D.js",
+      "to": "src/world/MacroWorldGraph.js"
+    },
+    {
+      "from": "src/world/InteriorPropsAndMicroDetails.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/world/InteriorPropsAndMicroDetails.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/world/InteriorPropsAndMicroDetails.js",
+      "to": "src/world/expansions/InteriorPropsAndMicroDetails.js"
+    },
+    {
+      "from": "src/world/MicroVoxelDioramaBuilder.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/world/MicroVoxelDioramaBuilder.js",
+      "to": "src/world/InstancedMicroFoliage3D.js"
+    },
+    {
+      "from": "src/world/MicroVoxelDioramaBuilder.js",
+      "to": "src/world/MacroWorldGraph.js"
+    },
+    {
+      "from": "src/world/MicroVoxelDioramaBuilder.js",
+      "to": "src/world/ProceduralBotanicalTrees3D.js"
+    },
+    {
+      "from": "src/world/NeutralFactionsAndEnclaves3D.js",
+      "to": "src/factions/FactionTerritoriesAndDiplomacy.js"
+    },
+    {
+      "from": "src/world/NeutralFactionsAndEnclaves3D.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/world/NeutralFactionsAndEnclaves3D.js",
+      "to": "src/world/MacroWorldGraph.js"
+    },
+    {
+      "from": "src/world/ProceduralBotanicalTrees3D.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/world/ProceduralBotanicalTrees3D.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/world/ProceduralKingdomsAndSettlements3D.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/world/ProceduralKingdomsAndSettlements3D.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/world/ProceduralKingdomsAndSettlements3D.js",
+      "to": "src/world/MacroWorldGraph.js"
+    },
+    {
+      "from": "src/world/ProceduralKingdomsAndSettlements3D.js",
+      "to": "src/world/SpecializedCivicAndCommercialBuildings3D.js"
+    },
+    {
+      "from": "src/world/RoadsideAndScenicArchitecture3D.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/world/RoadsideAndScenicArchitecture3D.js",
+      "to": "src/world/MacroWorldGraph.js"
+    },
+    {
+      "from": "src/world/SmallCrittersAndDropReachability3D.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/world/SmallCrittersAndDropReachability3D.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/world/SmallCrittersAndDropReachability3D.js",
+      "to": "src/rules/ProgressionLootAndMerchants.js"
+    },
+    {
+      "from": "src/world/SpecializedCivicAndCommercialBuildings3D.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/world/SpecializedCivicAndCommercialBuildings3D.js",
+      "to": "src/registry/PolymorphicBaseClasses.js"
+    },
+    {
+      "from": "src/world/SpecializedCivicAndCommercialBuildings3D.js",
+      "to": "src/world/MacroWorldGraph.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/dungeons/ProceduralAincradLabyrinth3D.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/engine/PerformanceAndCullingOptimizer3D.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/engine/SeasonsAndDynamicWeather3D.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/factions/FactionTerritoriesAndDiplomacy.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/rules/expansions/PlayableRacesAndMorphs.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/rules/WeaponBuildsAndSmithingSystem.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/systems/AdventurersGuildSystem.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/systems/BardicMusicAndInstruments3D.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/systems/FarmingAndHusbandry3D.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/systems/FishingAndCookingSystem.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/systems/HiddenAffinityAndNpcLifeAI.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/systems/InteractiveNpcDialogueDirector.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/systems/LeasablePremisesAndShopkeeping3D.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/systems/LogHorizonEncountersAndWorldEvents.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/systems/MaritimeSeafaringAndShips3D.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/systems/MiningMetallurgyAndAlchemy3D.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/systems/PetCompanionsAndBonding3D.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/systems/SubterraneanWorldAndFactions3D.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/systems/SwordCoastTradeAndCaravanSystem.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/systems/TablewareAndDiningPlating3D.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/systems/WardrobeFashionAndDyeSystem3D.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/world/ContinuousHorizonAndRoadside3D.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/world/CorrelatedNpcAndEnemyGenerator3D.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/world/expansions/CreatureAndMonsterSculpts.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/world/expansions/NaturalBiomesAndWonders.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/world/expansions/SettlementsAndArchitectureA.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/world/expansions/StrongholdsAndDungeonsB.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/world/FloatingIslandsAndMounts3D.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/world/HeroicMiniatureSculptor3D.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/world/HostileFactionsAndDarkDomains3D.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/world/InteriorPropsAndMicroDetails.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/world/MacroWorldGraph.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/world/MicroVoxelDioramaBuilder.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/world/NeutralFactionsAndEnclaves3D.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/world/ProceduralBotanicalTrees3D.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/world/ProceduralKingdomsAndSettlements3D.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/world/RoadsideAndScenicArchitecture3D.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/world/SmallCrittersAndDropReachability3D.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/world/SpecializedCivicAndCommercialBuildings3D.js"
+    },
+    {
+      "from": "src/world/UnifiedOpenWorldDirector.js",
+      "to": "src/world/WildernessFaunaAndEcology3D.js"
+    },
+    {
+      "from": "src/world/WildernessFaunaAndEcology3D.js",
+      "to": "src/engine/VoxelMesherAndShaders.js"
+    },
+    {
+      "from": "src/world/WildernessFaunaAndEcology3D.js",
+      "to": "src/world/expansions/CreatureAndMonsterSculpts.js"
+    },
+    {
+      "from": "src/world/WildernessFaunaAndEcology3D.js",
+      "to": "src/world/expansions/NaturalBiomesAndWonders.js"
+    },
+    {
+      "from": "src/world/WildernessFaunaAndEcology3D.js",
+      "to": "src/world/MacroWorldGraph.js"
+    },
+    {
+      "from": "src/world/WildernessFaunaAndEcology3D.js",
+      "to": "src/world/SmallCrittersAndDropReachability3D.js"
+    }
+  ],
+  "dynamicImports": [
+    {
+      "from": "src/content/packs/PackLoader.js",
+      "specifier": null,
+      "resolved": null,
+      "isLiteral": false,
+      "expression": "entry . resolvedUrl",
+      "line": 312,
+      "kind": "dynamic-expression",
+      "exists": false
+    },
+    {
+      "from": "src/features/FeatureRegistry.js",
+      "specifier": "../systems/FarmingAndHusbandry3D.js",
+      "resolved": "src/systems/FarmingAndHusbandry3D.js",
+      "isLiteral": true,
+      "expression": "\"../systems/FarmingAndHusbandry3D.js\"",
+      "line": 94,
+      "kind": "local-js",
+      "exists": true
+    },
+    {
+      "from": "src/features/FeatureRegistry.js",
+      "specifier": "../systems/FarmingAndHusbandry3D.js",
+      "resolved": "src/systems/FarmingAndHusbandry3D.js",
+      "isLiteral": true,
+      "expression": "\"../systems/FarmingAndHusbandry3D.js\"",
+      "line": 99,
+      "kind": "local-js",
+      "exists": true
+    },
+    {
+      "from": "src/features/FeatureRegistry.js",
+      "specifier": "../systems/FishingAndCookingSystem.js",
+      "resolved": "src/systems/FishingAndCookingSystem.js",
+      "isLiteral": true,
+      "expression": "\"../systems/FishingAndCookingSystem.js\"",
+      "line": 104,
+      "kind": "local-js",
+      "exists": true
+    },
+    {
+      "from": "src/features/FeatureRegistry.js",
+      "specifier": "../systems/FishingAndCookingSystem.js",
+      "resolved": "src/systems/FishingAndCookingSystem.js",
+      "isLiteral": true,
+      "expression": "\"../systems/FishingAndCookingSystem.js\"",
+      "line": 109,
+      "kind": "local-js",
+      "exists": true
+    },
+    {
+      "from": "src/features/FeatureRegistry.js",
+      "specifier": "../systems/TablewareAndDiningPlating3D.js",
+      "resolved": "src/systems/TablewareAndDiningPlating3D.js",
+      "isLiteral": true,
+      "expression": "\"../systems/TablewareAndDiningPlating3D.js\"",
+      "line": 114,
+      "kind": "local-js",
+      "exists": true
+    },
+    {
+      "from": "src/features/FeatureRegistry.js",
+      "specifier": "../systems/MiningMetallurgyAndAlchemy3D.js",
+      "resolved": "src/systems/MiningMetallurgyAndAlchemy3D.js",
+      "isLiteral": true,
+      "expression": "\"../systems/MiningMetallurgyAndAlchemy3D.js\"",
+      "line": 119,
+      "kind": "local-js",
+      "exists": true
+    },
+    {
+      "from": "src/features/FeatureRegistry.js",
+      "specifier": "../systems/MiningMetallurgyAndAlchemy3D.js",
+      "resolved": "src/systems/MiningMetallurgyAndAlchemy3D.js",
+      "isLiteral": true,
+      "expression": "\"../systems/MiningMetallurgyAndAlchemy3D.js\"",
+      "line": 124,
+      "kind": "local-js",
+      "exists": true
+    },
+    {
+      "from": "src/features/FeatureRegistry.js",
+      "specifier": "../systems/MiningMetallurgyAndAlchemy3D.js",
+      "resolved": "src/systems/MiningMetallurgyAndAlchemy3D.js",
+      "isLiteral": true,
+      "expression": "\"../systems/MiningMetallurgyAndAlchemy3D.js\"",
+      "line": 129,
+      "kind": "local-js",
+      "exists": true
+    },
+    {
+      "from": "src/features/FeatureRegistry.js",
+      "specifier": "../systems/AdventurersGuildSystem.js",
+      "resolved": "src/systems/AdventurersGuildSystem.js",
+      "isLiteral": true,
+      "expression": "\"../systems/AdventurersGuildSystem.js\"",
+      "line": 134,
+      "kind": "local-js",
+      "exists": true
+    },
+    {
+      "from": "src/features/FeatureRegistry.js",
+      "specifier": "../systems/WardrobeFashionAndDyeSystem3D.js",
+      "resolved": "src/systems/WardrobeFashionAndDyeSystem3D.js",
+      "isLiteral": true,
+      "expression": "\"../systems/WardrobeFashionAndDyeSystem3D.js\"",
+      "line": 139,
+      "kind": "local-js",
+      "exists": true
+    },
+    {
+      "from": "src/features/FeatureRegistry.js",
+      "specifier": "../systems/MountingAndAerialFlight3D.js",
+      "resolved": "src/systems/MountingAndAerialFlight3D.js",
+      "isLiteral": true,
+      "expression": "\"../systems/MountingAndAerialFlight3D.js\"",
+      "line": 144,
+      "kind": "local-js",
+      "exists": true
+    },
+    {
+      "from": "src/features/FeatureRegistry.js",
+      "specifier": "../systems/RegionalTradeAndCaravans.js",
+      "resolved": "src/systems/RegionalTradeAndCaravans.js",
+      "isLiteral": true,
+      "expression": "\"../systems/RegionalTradeAndCaravans.js\"",
+      "line": 149,
+      "kind": "local-js",
+      "exists": true
+    },
+    {
+      "from": "src/features/FeatureRegistry.js",
+      "specifier": "../systems/MaritimeSeafaringAndShips3D.js",
+      "resolved": "src/systems/MaritimeSeafaringAndShips3D.js",
+      "isLiteral": true,
+      "expression": "\"../systems/MaritimeSeafaringAndShips3D.js\"",
+      "line": 156,
+      "kind": "local-js",
+      "exists": true
+    },
+    {
+      "from": "src/features/FeatureRegistry.js",
+      "specifier": "../systems/MaritimeSeafaringAndShips3D.js",
+      "resolved": "src/systems/MaritimeSeafaringAndShips3D.js",
+      "isLiteral": true,
+      "expression": "\"../systems/MaritimeSeafaringAndShips3D.js\"",
+      "line": 161,
+      "kind": "local-js",
+      "exists": true
+    },
+    {
+      "from": "src/features/FeatureRegistry.js",
+      "specifier": "../systems/LeasablePremisesAndShopkeeping3D.js",
+      "resolved": "src/systems/LeasablePremisesAndShopkeeping3D.js",
+      "isLiteral": true,
+      "expression": "\"../systems/LeasablePremisesAndShopkeeping3D.js\"",
+      "line": 166,
+      "kind": "local-js",
+      "exists": true
+    },
+    {
+      "from": "src/features/FeatureRegistry.js",
+      "specifier": "../systems/RegionalEconomyAndTradeGoods.js",
+      "resolved": "src/systems/RegionalEconomyAndTradeGoods.js",
+      "isLiteral": true,
+      "expression": "\"../systems/RegionalEconomyAndTradeGoods.js\"",
+      "line": 171,
+      "kind": "local-js",
+      "exists": true
+    },
+    {
+      "from": "src/features/FeatureRegistry.js",
+      "specifier": "../systems/PetCompanionsAndBonding3D.js",
+      "resolved": "src/systems/PetCompanionsAndBonding3D.js",
+      "isLiteral": true,
+      "expression": "\"../systems/PetCompanionsAndBonding3D.js\"",
+      "line": 176,
+      "kind": "local-js",
+      "exists": true
+    },
+    {
+      "from": "src/features/FeatureRegistry.js",
+      "specifier": "../systems/BardicMusicAndInstruments3D.js",
+      "resolved": "src/systems/BardicMusicAndInstruments3D.js",
+      "isLiteral": true,
+      "expression": "\"../systems/BardicMusicAndInstruments3D.js\"",
+      "line": 181,
+      "kind": "local-js",
+      "exists": true
+    },
+    {
+      "from": "src/features/FeatureRegistry.js",
+      "specifier": "../world/FloatingIslandsAndMounts3D.js",
+      "resolved": "src/world/FloatingIslandsAndMounts3D.js",
+      "isLiteral": true,
+      "expression": "\"../world/FloatingIslandsAndMounts3D.js\"",
+      "line": 186,
+      "kind": "local-js",
+      "exists": true
+    },
+    {
+      "from": "src/features/FeatureRegistry.js",
+      "specifier": "../dungeons/ProceduralAincradLabyrinth3D.js",
+      "resolved": "src/dungeons/ProceduralAincradLabyrinth3D.js",
+      "isLiteral": true,
+      "expression": "\"../dungeons/ProceduralAincradLabyrinth3D.js\"",
+      "line": 191,
+      "kind": "local-js",
+      "exists": true
+    },
+    {
+      "from": "src/features/FeatureRegistry.js",
+      "specifier": "../platform/MultiplayerNetcodeAndSync.js",
+      "resolved": "src/platform/MultiplayerNetcodeAndSync.js",
+      "isLiteral": true,
+      "expression": "\"../platform/MultiplayerNetcodeAndSync.js\"",
+      "line": 196,
+      "kind": "local-js",
+      "exists": true
+    },
+    {
+      "from": "src/systems/FishingAndCookingSystem.js",
+      "specifier": "./TablewareAndDiningPlating3D.js",
+      "resolved": "src/systems/TablewareAndDiningPlating3D.js",
+      "isLiteral": false,
+      "expression": "modPath",
+      "line": 20001,
+      "kind": "local-js",
+      "exists": true
+    },
+    {
+      "from": "src/ui/DiegeticHudController.js",
+      "specifier": "../world/HeroicMiniatureSculptor3D.js",
+      "resolved": "src/world/HeroicMiniatureSculptor3D.js",
+      "isLiteral": true,
+      "expression": "\"../world/HeroicMiniatureSculptor3D.js\"",
+      "line": 11509,
+      "kind": "local-js",
+      "exists": true
+    }
+  ],
+  "modules": {
+    "src/audio/ProceduralAudio3D.js": {
+      "path": "src/audio/ProceduralAudio3D.js",
+      "basename": "ProceduralAudio3D.js",
+      "domain": "audio",
+      "lineCount": 7860,
+      "byteSize": 297717,
+      "exportCount": 19,
+      "staticImports": [],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/audio/ProceduralFantasyAudio.js"
+      ]
+    },
+    "src/audio/ProceduralFantasyAudio.js": {
+      "path": "src/audio/ProceduralFantasyAudio.js",
+      "basename": "ProceduralFantasyAudio.js",
+      "domain": "audio",
+      "lineCount": 2473,
+      "byteSize": 100889,
+      "exportCount": 7,
+      "staticImports": [
+        "src/audio/ProceduralAudio3D.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/main.js"
+      ]
+    },
+    "src/content/packs/PackLoader.js": {
+      "path": "src/content/packs/PackLoader.js",
+      "basename": "PackLoader.js",
+      "domain": "content",
+      "lineCount": 478,
+      "byteSize": 16629,
+      "exportCount": 6,
+      "staticImports": [
+        "src/content/packs/PackRegistry.js",
+        "src/contracts/validators.js",
+        "src/core/ResourceScope.js"
+      ],
+      "dynamicImports": [
+        {
+          "specifier": null,
+          "resolved": null,
+          "isLiteral": false,
+          "expression": "entry . resolvedUrl",
+          "line": 312
+        }
+      ],
+      "externalImports": [],
+      "importedBy": [
+        "src/content/packs/index.js"
+      ]
+    },
+    "src/content/packs/PackRegistry.js": {
+      "path": "src/content/packs/PackRegistry.js",
+      "basename": "PackRegistry.js",
+      "domain": "content",
+      "lineCount": 264,
+      "byteSize": 7701,
+      "exportCount": 4,
+      "staticImports": [
+        "src/contracts/validators.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/content/packs/PackLoader.js",
+        "src/content/packs/index.js"
+      ]
+    },
+    "src/content/packs/index.js": {
+      "path": "src/content/packs/index.js",
+      "basename": "index.js",
+      "domain": "content",
+      "lineCount": 21,
+      "byteSize": 416,
+      "exportCount": 2,
+      "staticImports": [
+        "src/content/packs/PackLoader.js",
+        "src/content/packs/PackRegistry.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": []
+    },
+    "src/contracts/validators.js": {
+      "path": "src/contracts/validators.js",
+      "basename": "validators.js",
+      "domain": "contracts",
+      "lineCount": 2038,
+      "byteSize": 66390,
+      "exportCount": 39,
+      "staticImports": [],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/content/packs/PackLoader.js",
+        "src/content/packs/PackRegistry.js",
+        "src/core/CommandBus.js",
+        "src/core/EventBus.js"
+      ]
+    },
+    "src/core/CommandBus.js": {
+      "path": "src/core/CommandBus.js",
+      "basename": "CommandBus.js",
+      "domain": "core",
+      "lineCount": 500,
+      "byteSize": 16219,
+      "exportCount": 2,
+      "staticImports": [
+        "src/contracts/validators.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/core/index.js"
+      ]
+    },
+    "src/core/EventBus.js": {
+      "path": "src/core/EventBus.js",
+      "basename": "EventBus.js",
+      "domain": "core",
+      "lineCount": 348,
+      "byteSize": 9819,
+      "exportCount": 2,
+      "staticImports": [
+        "src/contracts/validators.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/core/index.js"
+      ]
+    },
+    "src/core/ResourceScope.js": {
+      "path": "src/core/ResourceScope.js",
+      "basename": "ResourceScope.js",
+      "domain": "core",
+      "lineCount": 674,
+      "byteSize": 20707,
+      "exportCount": 2,
+      "staticImports": [],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/content/packs/PackLoader.js",
+        "src/core/index.js",
+        "src/features/FeatureLoader.js"
+      ]
+    },
+    "src/core/index.js": {
+      "path": "src/core/index.js",
+      "basename": "index.js",
+      "domain": "core",
+      "lineCount": 9,
+      "byteSize": 314,
+      "exportCount": 3,
+      "staticImports": [
+        "src/core/CommandBus.js",
+        "src/core/EventBus.js",
+        "src/core/ResourceScope.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": []
+    },
+    "src/data/WorldLoreAndDialogue.js": {
+      "path": "src/data/WorldLoreAndDialogue.js",
+      "basename": "WorldLoreAndDialogue.js",
+      "domain": "data",
+      "lineCount": 10672,
+      "byteSize": 638794,
+      "exportCount": 35,
+      "staticImports": [],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/main.js",
+        "src/narrative/LivingWorldAndEndings.js",
+        "src/rules/UnifiedRulesAndNarrativeBridge.js",
+        "src/systems/AdventurersGuildSystem.js",
+        "src/systems/InteractiveNpcDialogueDirector.js",
+        "src/systems/SwordCoastTradeAndCaravanSystem.js"
+      ]
+    },
+    "src/dev/HeadlessPolicy.js": {
+      "path": "src/dev/HeadlessPolicy.js",
+      "basename": "HeadlessPolicy.js",
+      "domain": "dev",
+      "lineCount": 318,
+      "byteSize": 10815,
+      "exportCount": 10,
+      "staticImports": [],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/main.js"
+      ]
+    },
+    "src/dev/showcase/ShowcaseGate.js": {
+      "path": "src/dev/showcase/ShowcaseGate.js",
+      "basename": "ShowcaseGate.js",
+      "domain": "dev",
+      "lineCount": 755,
+      "byteSize": 27379,
+      "exportCount": 20,
+      "staticImports": [],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/dev/showcase/ShowcaseManifest.js",
+        "src/dev/showcase/index.js",
+        "src/main.js"
+      ]
+    },
+    "src/dev/showcase/ShowcaseManifest.js": {
+      "path": "src/dev/showcase/ShowcaseManifest.js",
+      "basename": "ShowcaseManifest.js",
+      "domain": "dev",
+      "lineCount": 894,
+      "byteSize": 30421,
+      "exportCount": 10,
+      "staticImports": [
+        "src/dev/showcase/ShowcaseGate.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/dev/showcase/index.js"
+      ]
+    },
+    "src/dev/showcase/index.js": {
+      "path": "src/dev/showcase/index.js",
+      "basename": "index.js",
+      "domain": "dev",
+      "lineCount": 198,
+      "byteSize": 5777,
+      "exportCount": 3,
+      "staticImports": [
+        "src/dev/showcase/ShowcaseGate.js",
+        "src/dev/showcase/ShowcaseManifest.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": []
+    },
+    "src/diagnostics/FrameProbe.js": {
+      "path": "src/diagnostics/FrameProbe.js",
+      "basename": "FrameProbe.js",
+      "domain": "diagnostics",
+      "lineCount": 1052,
+      "byteSize": 32746,
+      "exportCount": 9,
+      "staticImports": [],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/diagnostics/index.js"
+      ]
+    },
+    "src/diagnostics/index.js": {
+      "path": "src/diagnostics/index.js",
+      "basename": "index.js",
+      "domain": "diagnostics",
+      "lineCount": 16,
+      "byteSize": 354,
+      "exportCount": 1,
+      "staticImports": [
+        "src/diagnostics/FrameProbe.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/main.js"
+      ]
+    },
+    "src/dungeons/InteractivePuzzlesAndTraps.js": {
+      "path": "src/dungeons/InteractivePuzzlesAndTraps.js",
+      "basename": "InteractivePuzzlesAndTraps.js",
+      "domain": "dungeons",
+      "lineCount": 5596,
+      "byteSize": 275488,
+      "exportCount": 33,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/narrative/EmergentQuestsAndLore.js",
+        "src/registry/PolymorphicBaseClasses.js",
+        "src/rules/DnD5eCombatAndSpells.js",
+        "src/rules/expansions/ClassesSubclassesAndFeats.js",
+        "src/rules/expansions/PlayableRacesAndMorphs.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/dungeons/ProceduralAincradLabyrinth3D.js",
+        "src/main.js",
+        "src/rules/UnifiedRulesAndNarrativeBridge.js"
+      ]
+    },
+    "src/dungeons/ProceduralAincradLabyrinth3D.js": {
+      "path": "src/dungeons/ProceduralAincradLabyrinth3D.js",
+      "basename": "ProceduralAincradLabyrinth3D.js",
+      "domain": "dungeons",
+      "lineCount": 23059,
+      "byteSize": 933676,
+      "exportCount": 102,
+      "staticImports": [
+        "src/dungeons/InteractivePuzzlesAndTraps.js",
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/rules/CombatMathAndAffixLootV10.js",
+        "src/systems/SubterraneanWorldAndFactions3D.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/ui/V11ExpansionPanelsUI.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/engine/AtmosphereAndWeather3D.js": {
+      "path": "src/engine/AtmosphereAndWeather3D.js",
+      "basename": "AtmosphereAndWeather3D.js",
+      "domain": "engine",
+      "lineCount": 2656,
+      "byteSize": 103302,
+      "exportCount": 16,
+      "staticImports": [
+        "src/engine/CelestialSkyAndAuroraDome3D.js",
+        "src/engine/SeasonsAndDynamicWeather3D.js",
+        "src/engine/VoxelMesherAndShaders.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js"
+      ]
+    },
+    "src/engine/CelestialSkyAndAuroraDome3D.js": {
+      "path": "src/engine/CelestialSkyAndAuroraDome3D.js",
+      "basename": "CelestialSkyAndAuroraDome3D.js",
+      "domain": "engine",
+      "lineCount": 1804,
+      "byteSize": 78550,
+      "exportCount": 5,
+      "staticImports": [
+        "src/engine/SeasonsAndDynamicWeather3D.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/engine/AtmosphereAndWeather3D.js"
+      ]
+    },
+    "src/engine/KinematicCombatAndSpellVfx3D.js": {
+      "path": "src/engine/KinematicCombatAndSpellVfx3D.js",
+      "basename": "KinematicCombatAndSpellVfx3D.js",
+      "domain": "engine",
+      "lineCount": 10309,
+      "byteSize": 378151,
+      "exportCount": 28,
+      "staticImports": [],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/engine/SceneRenderer3D.js"
+      ]
+    },
+    "src/engine/PerformanceAndCullingOptimizer3D.js": {
+      "path": "src/engine/PerformanceAndCullingOptimizer3D.js",
+      "basename": "PerformanceAndCullingOptimizer3D.js",
+      "domain": "engine",
+      "lineCount": 6345,
+      "byteSize": 231389,
+      "exportCount": 37,
+      "staticImports": [],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/engine/SceneRenderer3D.js": {
+      "path": "src/engine/SceneRenderer3D.js",
+      "basename": "SceneRenderer3D.js",
+      "domain": "engine",
+      "lineCount": 7871,
+      "byteSize": 307008,
+      "exportCount": 24,
+      "staticImports": [
+        "src/engine/KinematicCombatAndSpellVfx3D.js",
+        "src/engine/VoxelMesherAndShaders.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three",
+        "three/examples/jsm/postprocessing/EffectComposer.js",
+        "three/examples/jsm/postprocessing/OutputPass.js",
+        "three/examples/jsm/postprocessing/RenderPass.js",
+        "three/examples/jsm/postprocessing/UnrealBloomPass.js"
+      ],
+      "importedBy": [
+        "src/main.js"
+      ]
+    },
+    "src/engine/SeasonsAndDynamicWeather3D.js": {
+      "path": "src/engine/SeasonsAndDynamicWeather3D.js",
+      "basename": "SeasonsAndDynamicWeather3D.js",
+      "domain": "engine",
+      "lineCount": 8508,
+      "byteSize": 341535,
+      "exportCount": 65,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/engine/AtmosphereAndWeather3D.js",
+        "src/engine/CelestialSkyAndAuroraDome3D.js",
+        "src/main.js",
+        "src/ui/V11ExpansionPanelsUI.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/engine/VoxelMesherAndShaders.js": {
+      "path": "src/engine/VoxelMesherAndShaders.js",
+      "basename": "VoxelMesherAndShaders.js",
+      "domain": "engine",
+      "lineCount": 7549,
+      "byteSize": 331192,
+      "exportCount": 45,
+      "staticImports": [],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/dungeons/InteractivePuzzlesAndTraps.js",
+        "src/dungeons/ProceduralAincradLabyrinth3D.js",
+        "src/engine/AtmosphereAndWeather3D.js",
+        "src/engine/SceneRenderer3D.js",
+        "src/engine/SeasonsAndDynamicWeather3D.js",
+        "src/main.js",
+        "src/rules/WeaponBuildsAndSmithingSystem.js",
+        "src/systems/AdventurersGuildSystem.js",
+        "src/systems/BardicMusicAndInstruments3D.js",
+        "src/systems/CharacterCreationAndFaceMorph3D.js",
+        "src/systems/FarmingAndHusbandry3D.js",
+        "src/systems/FishingAndCookingSystem.js",
+        "src/systems/LeasablePremisesAndShopkeeping3D.js",
+        "src/systems/LogHorizonEncountersAndWorldEvents.js",
+        "src/systems/MaritimeSeafaringAndShips3D.js",
+        "src/systems/MiningMetallurgyAndAlchemy3D.js",
+        "src/systems/MountingAndAerialFlight3D.js",
+        "src/systems/PetCompanionsAndBonding3D.js",
+        "src/systems/SubterraneanWorldAndFactions3D.js",
+        "src/systems/SwordCoastTradeAndCaravanSystem.js",
+        "src/systems/TablewareAndDiningPlating3D.js",
+        "src/systems/WardrobeFashionAndDyeSystem3D.js",
+        "src/world/ContinuousHorizonAndRoadside3D.js",
+        "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+        "src/world/FloatingIslandsAndMounts3D.js",
+        "src/world/HeroicMiniatureSculptor3D.js",
+        "src/world/HostileFactionsAndDarkDomains3D.js",
+        "src/world/InstancedMicroFoliage3D.js",
+        "src/world/InteriorPropsAndMicroDetails.js",
+        "src/world/MicroVoxelDioramaBuilder.js",
+        "src/world/ProceduralBotanicalTrees3D.js",
+        "src/world/ProceduralKingdomsAndSettlements3D.js",
+        "src/world/RoadsideAndScenicArchitecture3D.js",
+        "src/world/SmallCrittersAndDropReachability3D.js",
+        "src/world/SpecializedCivicAndCommercialBuildings3D.js",
+        "src/world/UnifiedOpenWorldDirector.js",
+        "src/world/WildernessFaunaAndEcology3D.js",
+        "src/world/expansions/CreatureAndMonsterSculpts.js",
+        "src/world/expansions/DungeonFortressMechanisms.js",
+        "src/world/expansions/InteriorPropsAndMicroDetails.js",
+        "src/world/expansions/NaturalBiomesAndWonders.js",
+        "src/world/expansions/SettlementsAndArchitectureA.js",
+        "src/world/expansions/StrongholdsAndDungeonsB.js",
+        "src/world/expansions/WeaponryAndForge12Classes.js"
+      ]
+    },
+    "src/factions/FactionTerritoriesAndDiplomacy.js": {
+      "path": "src/factions/FactionTerritoriesAndDiplomacy.js",
+      "basename": "FactionTerritoriesAndDiplomacy.js",
+      "domain": "factions",
+      "lineCount": 5880,
+      "byteSize": 238595,
+      "exportCount": 37,
+      "staticImports": [
+        "src/registry/PolymorphicBaseClasses.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/main.js",
+        "src/narrative/EmergentQuestsAndLore.js",
+        "src/narrative/LivingWorldAndEndings.js",
+        "src/quests/MultiStageQuestChainsA.js",
+        "src/quests/MultiStageQuestChainsB.js",
+        "src/rules/CombatMathAndAffixLootV10.js",
+        "src/rules/UnifiedRulesAndNarrativeBridge.js",
+        "src/systems/RegionalTradeAndCaravans.js",
+        "src/ui/V11ExpansionPanelsUI.js",
+        "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+        "src/world/NeutralFactionsAndEnclaves3D.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/features/FeatureFlags.js": {
+      "path": "src/features/FeatureFlags.js",
+      "basename": "FeatureFlags.js",
+      "domain": "features",
+      "lineCount": 482,
+      "byteSize": 14482,
+      "exportCount": 4,
+      "staticImports": [],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/features/FeatureLoader.js",
+        "src/features/FeatureRegistry.js",
+        "src/features/index.js"
+      ]
+    },
+    "src/features/FeatureLoader.js": {
+      "path": "src/features/FeatureLoader.js",
+      "basename": "FeatureLoader.js",
+      "domain": "features",
+      "lineCount": 729,
+      "byteSize": 23279,
+      "exportCount": 3,
+      "staticImports": [
+        "src/core/ResourceScope.js",
+        "src/features/FeatureFlags.js",
+        "src/features/FeatureRegistry.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/features/index.js"
+      ]
+    },
+    "src/features/FeatureRegistry.js": {
+      "path": "src/features/FeatureRegistry.js",
+      "basename": "FeatureRegistry.js",
+      "domain": "features",
+      "lineCount": 484,
+      "byteSize": 14893,
+      "exportCount": 5,
+      "staticImports": [
+        "src/features/FeatureFlags.js"
+      ],
+      "dynamicImports": [
+        {
+          "specifier": "../systems/FarmingAndHusbandry3D.js",
+          "resolved": "src/systems/FarmingAndHusbandry3D.js",
+          "isLiteral": true,
+          "expression": "\"../systems/FarmingAndHusbandry3D.js\"",
+          "line": 94
+        },
+        {
+          "specifier": "../systems/FarmingAndHusbandry3D.js",
+          "resolved": "src/systems/FarmingAndHusbandry3D.js",
+          "isLiteral": true,
+          "expression": "\"../systems/FarmingAndHusbandry3D.js\"",
+          "line": 99
+        },
+        {
+          "specifier": "../systems/FishingAndCookingSystem.js",
+          "resolved": "src/systems/FishingAndCookingSystem.js",
+          "isLiteral": true,
+          "expression": "\"../systems/FishingAndCookingSystem.js\"",
+          "line": 104
+        },
+        {
+          "specifier": "../systems/FishingAndCookingSystem.js",
+          "resolved": "src/systems/FishingAndCookingSystem.js",
+          "isLiteral": true,
+          "expression": "\"../systems/FishingAndCookingSystem.js\"",
+          "line": 109
+        },
+        {
+          "specifier": "../systems/TablewareAndDiningPlating3D.js",
+          "resolved": "src/systems/TablewareAndDiningPlating3D.js",
+          "isLiteral": true,
+          "expression": "\"../systems/TablewareAndDiningPlating3D.js\"",
+          "line": 114
+        },
+        {
+          "specifier": "../systems/MiningMetallurgyAndAlchemy3D.js",
+          "resolved": "src/systems/MiningMetallurgyAndAlchemy3D.js",
+          "isLiteral": true,
+          "expression": "\"../systems/MiningMetallurgyAndAlchemy3D.js\"",
+          "line": 119
+        },
+        {
+          "specifier": "../systems/MiningMetallurgyAndAlchemy3D.js",
+          "resolved": "src/systems/MiningMetallurgyAndAlchemy3D.js",
+          "isLiteral": true,
+          "expression": "\"../systems/MiningMetallurgyAndAlchemy3D.js\"",
+          "line": 124
+        },
+        {
+          "specifier": "../systems/MiningMetallurgyAndAlchemy3D.js",
+          "resolved": "src/systems/MiningMetallurgyAndAlchemy3D.js",
+          "isLiteral": true,
+          "expression": "\"../systems/MiningMetallurgyAndAlchemy3D.js\"",
+          "line": 129
+        },
+        {
+          "specifier": "../systems/AdventurersGuildSystem.js",
+          "resolved": "src/systems/AdventurersGuildSystem.js",
+          "isLiteral": true,
+          "expression": "\"../systems/AdventurersGuildSystem.js\"",
+          "line": 134
+        },
+        {
+          "specifier": "../systems/WardrobeFashionAndDyeSystem3D.js",
+          "resolved": "src/systems/WardrobeFashionAndDyeSystem3D.js",
+          "isLiteral": true,
+          "expression": "\"../systems/WardrobeFashionAndDyeSystem3D.js\"",
+          "line": 139
+        },
+        {
+          "specifier": "../systems/MountingAndAerialFlight3D.js",
+          "resolved": "src/systems/MountingAndAerialFlight3D.js",
+          "isLiteral": true,
+          "expression": "\"../systems/MountingAndAerialFlight3D.js\"",
+          "line": 144
+        },
+        {
+          "specifier": "../systems/RegionalTradeAndCaravans.js",
+          "resolved": "src/systems/RegionalTradeAndCaravans.js",
+          "isLiteral": true,
+          "expression": "\"../systems/RegionalTradeAndCaravans.js\"",
+          "line": 149
+        },
+        {
+          "specifier": "../systems/MaritimeSeafaringAndShips3D.js",
+          "resolved": "src/systems/MaritimeSeafaringAndShips3D.js",
+          "isLiteral": true,
+          "expression": "\"../systems/MaritimeSeafaringAndShips3D.js\"",
+          "line": 156
+        },
+        {
+          "specifier": "../systems/MaritimeSeafaringAndShips3D.js",
+          "resolved": "src/systems/MaritimeSeafaringAndShips3D.js",
+          "isLiteral": true,
+          "expression": "\"../systems/MaritimeSeafaringAndShips3D.js\"",
+          "line": 161
+        },
+        {
+          "specifier": "../systems/LeasablePremisesAndShopkeeping3D.js",
+          "resolved": "src/systems/LeasablePremisesAndShopkeeping3D.js",
+          "isLiteral": true,
+          "expression": "\"../systems/LeasablePremisesAndShopkeeping3D.js\"",
+          "line": 166
+        },
+        {
+          "specifier": "../systems/RegionalEconomyAndTradeGoods.js",
+          "resolved": "src/systems/RegionalEconomyAndTradeGoods.js",
+          "isLiteral": true,
+          "expression": "\"../systems/RegionalEconomyAndTradeGoods.js\"",
+          "line": 171
+        },
+        {
+          "specifier": "../systems/PetCompanionsAndBonding3D.js",
+          "resolved": "src/systems/PetCompanionsAndBonding3D.js",
+          "isLiteral": true,
+          "expression": "\"../systems/PetCompanionsAndBonding3D.js\"",
+          "line": 176
+        },
+        {
+          "specifier": "../systems/BardicMusicAndInstruments3D.js",
+          "resolved": "src/systems/BardicMusicAndInstruments3D.js",
+          "isLiteral": true,
+          "expression": "\"../systems/BardicMusicAndInstruments3D.js\"",
+          "line": 181
+        },
+        {
+          "specifier": "../world/FloatingIslandsAndMounts3D.js",
+          "resolved": "src/world/FloatingIslandsAndMounts3D.js",
+          "isLiteral": true,
+          "expression": "\"../world/FloatingIslandsAndMounts3D.js\"",
+          "line": 186
+        },
+        {
+          "specifier": "../dungeons/ProceduralAincradLabyrinth3D.js",
+          "resolved": "src/dungeons/ProceduralAincradLabyrinth3D.js",
+          "isLiteral": true,
+          "expression": "\"../dungeons/ProceduralAincradLabyrinth3D.js\"",
+          "line": 191
+        },
+        {
+          "specifier": "../platform/MultiplayerNetcodeAndSync.js",
+          "resolved": "src/platform/MultiplayerNetcodeAndSync.js",
+          "isLiteral": true,
+          "expression": "\"../platform/MultiplayerNetcodeAndSync.js\"",
+          "line": 196
+        }
+      ],
+      "externalImports": [],
+      "importedBy": [
+        "src/features/FeatureLoader.js",
+        "src/features/index.js"
+      ]
+    },
+    "src/features/index.js": {
+      "path": "src/features/index.js",
+      "basename": "index.js",
+      "domain": "features",
+      "lineCount": 28,
+      "byteSize": 589,
+      "exportCount": 3,
+      "staticImports": [
+        "src/features/FeatureFlags.js",
+        "src/features/FeatureLoader.js",
+        "src/features/FeatureRegistry.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": []
+    },
+    "src/main.js": {
+      "path": "src/main.js",
+      "basename": "main.js",
+      "domain": "root",
+      "lineCount": 24401,
+      "byteSize": 1023124,
+      "exportCount": 3,
+      "staticImports": [
+        "src/audio/ProceduralFantasyAudio.js",
+        "src/data/WorldLoreAndDialogue.js",
+        "src/dev/HeadlessPolicy.js",
+        "src/dev/showcase/ShowcaseGate.js",
+        "src/diagnostics/index.js",
+        "src/dungeons/InteractivePuzzlesAndTraps.js",
+        "src/dungeons/ProceduralAincradLabyrinth3D.js",
+        "src/engine/AtmosphereAndWeather3D.js",
+        "src/engine/PerformanceAndCullingOptimizer3D.js",
+        "src/engine/SceneRenderer3D.js",
+        "src/engine/SeasonsAndDynamicWeather3D.js",
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/factions/FactionTerritoriesAndDiplomacy.js",
+        "src/narrative/BooksRumorsAndBounties.js",
+        "src/narrative/EmergentQuestsAndLore.js",
+        "src/platform/MultiplayerNetcodeAndSync.js",
+        "src/platform/SteamPlatformAndSaves.js",
+        "src/registry/PolymorphicBaseClasses.js",
+        "src/rules/CombatMathAndAffixLootV10.js",
+        "src/rules/DnD5eCombatAndSpells.js",
+        "src/rules/ProgressionLootAndMerchants.js",
+        "src/rules/UnifiedRulesAndNarrativeBridge.js",
+        "src/rules/WeaponBuildsAndSmithingSystem.js",
+        "src/save/LegacySaveAdapter.js",
+        "src/systems/AdventurersGuildSystem.js",
+        "src/systems/BardicMusicAndInstruments3D.js",
+        "src/systems/CharacterCreationAndFaceMorph3D.js",
+        "src/systems/CombatAndSkillVFX3D.js",
+        "src/systems/FarmingAndHusbandry3D.js",
+        "src/systems/FishingAndCookingSystem.js",
+        "src/systems/HiddenAffinityAndNpcLifeAI.js",
+        "src/systems/InteractiveNpcDialogueDirector.js",
+        "src/systems/LeasablePremisesAndShopkeeping3D.js",
+        "src/systems/LogHorizonEncountersAndWorldEvents.js",
+        "src/systems/MaritimeSeafaringAndShips3D.js",
+        "src/systems/MiningMetallurgyAndAlchemy3D.js",
+        "src/systems/PetCompanionsAndBonding3D.js",
+        "src/systems/RegionalTradeAndCaravans.js",
+        "src/systems/SwordCoastTradeAndCaravanSystem.js",
+        "src/systems/TablewareAndDiningPlating3D.js",
+        "src/systems/WardrobeFashionAndDyeSystem3D.js",
+        "src/ui/CartographicAtlasAndPortraits.js",
+        "src/ui/DiegeticHudController.js",
+        "src/ui/InteractiveDialogueModalUI.js",
+        "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+        "src/world/FloatingIslandsAndMounts3D.js",
+        "src/world/HeroicMiniatureSculptor3D.js",
+        "src/world/MacroWorldGraph.js",
+        "src/world/NeutralFactionsAndEnclaves3D.js",
+        "src/world/ProceduralBotanicalTrees3D.js",
+        "src/world/ProceduralKingdomsAndSettlements3D.js",
+        "src/world/SmallCrittersAndDropReachability3D.js",
+        "src/world/SpecializedCivicAndCommercialBuildings3D.js",
+        "src/world/UnifiedOpenWorldDirector.js",
+        "src/world/WildernessFaunaAndEcology3D.js",
+        "src/world/expansions/CreatureAndMonsterSculpts.js",
+        "src/world/expansions/InteriorPropsAndMicroDetails.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": []
+    },
+    "src/narrative/BooksRumorsAndBounties.js": {
+      "path": "src/narrative/BooksRumorsAndBounties.js",
+      "basename": "BooksRumorsAndBounties.js",
+      "domain": "narrative",
+      "lineCount": 8325,
+      "byteSize": 429298,
+      "exportCount": 22,
+      "staticImports": [
+        "src/registry/PolymorphicBaseClasses.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/main.js",
+        "src/narrative/EmergentQuestsAndLore.js",
+        "src/rules/UnifiedRulesAndNarrativeBridge.js"
+      ]
+    },
+    "src/narrative/EmergentQuestsAndLore.js": {
+      "path": "src/narrative/EmergentQuestsAndLore.js",
+      "basename": "EmergentQuestsAndLore.js",
+      "domain": "narrative",
+      "lineCount": 6604,
+      "byteSize": 379459,
+      "exportCount": 23,
+      "staticImports": [
+        "src/factions/FactionTerritoriesAndDiplomacy.js",
+        "src/narrative/BooksRumorsAndBounties.js",
+        "src/rules/DnD5eCombatAndSpells.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/dungeons/InteractivePuzzlesAndTraps.js",
+        "src/main.js",
+        "src/narrative/LivingWorldAndEndings.js",
+        "src/quests/MultiStageQuestChainsA.js",
+        "src/rules/UnifiedRulesAndNarrativeBridge.js",
+        "src/ui/V11ExpansionPanelsUI.js"
+      ]
+    },
+    "src/narrative/LivingWorldAndEndings.js": {
+      "path": "src/narrative/LivingWorldAndEndings.js",
+      "basename": "LivingWorldAndEndings.js",
+      "domain": "narrative",
+      "lineCount": 7160,
+      "byteSize": 335591,
+      "exportCount": 18,
+      "staticImports": [
+        "src/data/WorldLoreAndDialogue.js",
+        "src/factions/FactionTerritoriesAndDiplomacy.js",
+        "src/narrative/EmergentQuestsAndLore.js",
+        "src/rules/DnD5eCombatAndSpells.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/rules/UnifiedRulesAndNarrativeBridge.js"
+      ]
+    },
+    "src/platform/MultiplayerNetcodeAndSync.js": {
+      "path": "src/platform/MultiplayerNetcodeAndSync.js",
+      "basename": "MultiplayerNetcodeAndSync.js",
+      "domain": "platform",
+      "lineCount": 4666,
+      "byteSize": 169685,
+      "exportCount": 47,
+      "staticImports": [],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/rules/UnifiedRulesAndNarrativeBridge.js",
+        "src/ui/V11ExpansionPanelsUI.js"
+      ]
+    },
+    "src/platform/SteamPlatformAndSaves.js": {
+      "path": "src/platform/SteamPlatformAndSaves.js",
+      "basename": "SteamPlatformAndSaves.js",
+      "domain": "platform",
+      "lineCount": 5759,
+      "byteSize": 223750,
+      "exportCount": 51,
+      "staticImports": [
+        "src/save/LegacySaveAdapter.js",
+        "src/systems/CharacterCreationAndFaceMorph3D.js",
+        "src/systems/HiddenAffinityAndNpcLifeAI.js",
+        "src/systems/WardrobeFashionAndDyeSystem3D.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/main.js",
+        "src/rules/UnifiedRulesAndNarrativeBridge.js"
+      ]
+    },
+    "src/quests/MultiStageQuestChainsA.js": {
+      "path": "src/quests/MultiStageQuestChainsA.js",
+      "basename": "MultiStageQuestChainsA.js",
+      "domain": "quests",
+      "lineCount": 9653,
+      "byteSize": 487641,
+      "exportCount": 9,
+      "staticImports": [
+        "src/factions/FactionTerritoriesAndDiplomacy.js",
+        "src/narrative/EmergentQuestsAndLore.js",
+        "src/registry/PolymorphicBaseClasses.js",
+        "src/rules/DnD5eCombatAndSpells.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/rules/ItemReachabilityGraphAuditor.js",
+        "src/rules/UnifiedRulesAndNarrativeBridge.js"
+      ]
+    },
+    "src/quests/MultiStageQuestChainsB.js": {
+      "path": "src/quests/MultiStageQuestChainsB.js",
+      "basename": "MultiStageQuestChainsB.js",
+      "domain": "quests",
+      "lineCount": 9285,
+      "byteSize": 484974,
+      "exportCount": 8,
+      "staticImports": [
+        "src/factions/FactionTerritoriesAndDiplomacy.js",
+        "src/registry/PolymorphicBaseClasses.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/rules/CombatMathAndAffixLootV10.js",
+        "src/rules/ItemReachabilityGraphAuditor.js",
+        "src/rules/UnifiedRulesAndNarrativeBridge.js"
+      ]
+    },
+    "src/registry/PolymorphicBaseClasses.js": {
+      "path": "src/registry/PolymorphicBaseClasses.js",
+      "basename": "PolymorphicBaseClasses.js",
+      "domain": "registry",
+      "lineCount": 5728,
+      "byteSize": 246289,
+      "exportCount": 96,
+      "staticImports": [],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/dungeons/InteractivePuzzlesAndTraps.js",
+        "src/factions/FactionTerritoriesAndDiplomacy.js",
+        "src/main.js",
+        "src/narrative/BooksRumorsAndBounties.js",
+        "src/quests/MultiStageQuestChainsA.js",
+        "src/quests/MultiStageQuestChainsB.js",
+        "src/rules/UnifiedRulesAndNarrativeBridge.js",
+        "src/rules/expansions/ClassesSubclassesAndFeats.js",
+        "src/rules/expansions/ExpandedGrimoireSpells.js",
+        "src/rules/expansions/PlayableRacesAndMorphs.js",
+        "src/systems/BardicMusicAndInstruments3D.js",
+        "src/systems/LeasablePremisesAndShopkeeping3D.js",
+        "src/systems/LogHorizonEncountersAndWorldEvents.js",
+        "src/systems/MaritimeSeafaringAndShips3D.js",
+        "src/systems/PetCompanionsAndBonding3D.js",
+        "src/systems/SubterraneanWorldAndFactions3D.js",
+        "src/systems/SwordCoastTradeAndCaravanSystem.js",
+        "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+        "src/world/HostileFactionsAndDarkDomains3D.js",
+        "src/world/InstancedMicroFoliage3D.js",
+        "src/world/InteriorPropsAndMicroDetails.js",
+        "src/world/NeutralFactionsAndEnclaves3D.js",
+        "src/world/ProceduralBotanicalTrees3D.js",
+        "src/world/ProceduralKingdomsAndSettlements3D.js",
+        "src/world/SmallCrittersAndDropReachability3D.js",
+        "src/world/SpecializedCivicAndCommercialBuildings3D.js",
+        "src/world/expansions/CreatureAndMonsterSculpts.js",
+        "src/world/expansions/DungeonFortressMechanisms.js",
+        "src/world/expansions/InteriorPropsAndMicroDetails.js",
+        "src/world/expansions/NaturalBiomesAndWonders.js",
+        "src/world/expansions/SettlementsAndArchitectureA.js",
+        "src/world/expansions/StrongholdsAndDungeonsB.js"
+      ]
+    },
+    "src/rules/CombatMathAndAffixLootV10.js": {
+      "path": "src/rules/CombatMathAndAffixLootV10.js",
+      "basename": "CombatMathAndAffixLootV10.js",
+      "domain": "rules",
+      "lineCount": 6013,
+      "byteSize": 247236,
+      "exportCount": 59,
+      "staticImports": [
+        "src/factions/FactionTerritoriesAndDiplomacy.js",
+        "src/quests/MultiStageQuestChainsB.js",
+        "src/systems/BardicMusicAndInstruments3D.js",
+        "src/systems/FarmingAndHusbandry3D.js",
+        "src/systems/FishingAndCookingSystem.js",
+        "src/systems/LeasablePremisesAndShopkeeping3D.js",
+        "src/systems/MaritimeSeafaringAndShips3D.js",
+        "src/systems/MiningMetallurgyAndAlchemy3D.js",
+        "src/systems/PetCompanionsAndBonding3D.js",
+        "src/systems/SubterraneanWorldAndFactions3D.js",
+        "src/systems/TablewareAndDiningPlating3D.js",
+        "src/systems/WardrobeFashionAndDyeSystem3D.js",
+        "src/world/SpecializedCivicAndCommercialBuildings3D.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/dungeons/ProceduralAincradLabyrinth3D.js",
+        "src/main.js",
+        "src/rules/DnD5eCombatAndSpells.js",
+        "src/rules/ItemReachabilityGraphAuditor.js",
+        "src/rules/UnifiedRulesAndNarrativeBridge.js",
+        "src/ui/GuildFishingCookingTradeUI.js",
+        "src/ui/V11ExpansionPanelsUI.js"
+      ]
+    },
+    "src/rules/DnD5eCombatAndSpells.js": {
+      "path": "src/rules/DnD5eCombatAndSpells.js",
+      "basename": "DnD5eCombatAndSpells.js",
+      "domain": "rules",
+      "lineCount": 9087,
+      "byteSize": 369903,
+      "exportCount": 56,
+      "staticImports": [
+        "src/rules/CombatMathAndAffixLootV10.js",
+        "src/rules/expansions/ExpandedGrimoireSpells.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/dungeons/InteractivePuzzlesAndTraps.js",
+        "src/main.js",
+        "src/narrative/EmergentQuestsAndLore.js",
+        "src/narrative/LivingWorldAndEndings.js",
+        "src/quests/MultiStageQuestChainsA.js",
+        "src/rules/ProgressionLootAndMerchants.js",
+        "src/rules/UnifiedRulesAndNarrativeBridge.js",
+        "src/rules/expansions/ClassesSubclassesAndFeats.js",
+        "src/systems/RegionalTradeAndCaravans.js"
+      ]
+    },
+    "src/rules/ItemReachabilityGraphAuditor.js": {
+      "path": "src/rules/ItemReachabilityGraphAuditor.js",
+      "basename": "ItemReachabilityGraphAuditor.js",
+      "domain": "rules",
+      "lineCount": 3401,
+      "byteSize": 148739,
+      "exportCount": 18,
+      "staticImports": [
+        "src/quests/MultiStageQuestChainsA.js",
+        "src/quests/MultiStageQuestChainsB.js",
+        "src/rules/CombatMathAndAffixLootV10.js",
+        "src/rules/ProgressionLootAndMerchants.js",
+        "src/rules/WeaponBuildsAndSmithingSystem.js",
+        "src/systems/BardicMusicAndInstruments3D.js",
+        "src/systems/FarmingAndHusbandry3D.js",
+        "src/systems/FishingAndCookingSystem.js",
+        "src/systems/LeasablePremisesAndShopkeeping3D.js",
+        "src/systems/MaritimeSeafaringAndShips3D.js",
+        "src/systems/MiningMetallurgyAndAlchemy3D.js",
+        "src/systems/PetCompanionsAndBonding3D.js",
+        "src/systems/SubterraneanWorldAndFactions3D.js",
+        "src/systems/TablewareAndDiningPlating3D.js",
+        "src/systems/WardrobeFashionAndDyeSystem3D.js",
+        "src/world/SmallCrittersAndDropReachability3D.js",
+        "src/world/SpecializedCivicAndCommercialBuildings3D.js",
+        "src/world/WildernessFaunaAndEcology3D.js",
+        "src/world/expansions/WeaponryAndForge12Classes.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/rules/UnifiedRulesAndNarrativeBridge.js",
+        "src/systems/SwordCoastTradeAndCaravanSystem.js",
+        "src/ui/GuildFishingCookingTradeUI.js"
+      ]
+    },
+    "src/rules/ProgressionLootAndMerchants.js": {
+      "path": "src/rules/ProgressionLootAndMerchants.js",
+      "basename": "ProgressionLootAndMerchants.js",
+      "domain": "rules",
+      "lineCount": 7588,
+      "byteSize": 293141,
+      "exportCount": 57,
+      "staticImports": [
+        "src/rules/DnD5eCombatAndSpells.js",
+        "src/systems/BardicMusicAndInstruments3D.js",
+        "src/systems/FarmingAndHusbandry3D.js",
+        "src/systems/FishingAndCookingSystem.js",
+        "src/systems/HiddenAffinityAndNpcLifeAI.js",
+        "src/systems/LeasablePremisesAndShopkeeping3D.js",
+        "src/systems/MaritimeSeafaringAndShips3D.js",
+        "src/systems/MiningMetallurgyAndAlchemy3D.js",
+        "src/systems/PetCompanionsAndBonding3D.js",
+        "src/systems/SubterraneanWorldAndFactions3D.js",
+        "src/systems/TablewareAndDiningPlating3D.js",
+        "src/systems/WardrobeFashionAndDyeSystem3D.js",
+        "src/world/SpecializedCivicAndCommercialBuildings3D.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/main.js",
+        "src/rules/ItemReachabilityGraphAuditor.js",
+        "src/rules/UnifiedRulesAndNarrativeBridge.js",
+        "src/rules/expansions/ClassesSubclassesAndFeats.js",
+        "src/systems/AdventurersGuildSystem.js",
+        "src/systems/RegionalTradeAndCaravans.js",
+        "src/systems/SwordCoastTradeAndCaravanSystem.js",
+        "src/ui/GuildFishingCookingTradeUI.js",
+        "src/world/SmallCrittersAndDropReachability3D.js"
+      ]
+    },
+    "src/rules/UnifiedRulesAndNarrativeBridge.js": {
+      "path": "src/rules/UnifiedRulesAndNarrativeBridge.js",
+      "basename": "UnifiedRulesAndNarrativeBridge.js",
+      "domain": "rules",
+      "lineCount": 5377,
+      "byteSize": 213435,
+      "exportCount": 29,
+      "staticImports": [
+        "src/data/WorldLoreAndDialogue.js",
+        "src/dungeons/InteractivePuzzlesAndTraps.js",
+        "src/factions/FactionTerritoriesAndDiplomacy.js",
+        "src/narrative/BooksRumorsAndBounties.js",
+        "src/narrative/EmergentQuestsAndLore.js",
+        "src/narrative/LivingWorldAndEndings.js",
+        "src/platform/MultiplayerNetcodeAndSync.js",
+        "src/platform/SteamPlatformAndSaves.js",
+        "src/quests/MultiStageQuestChainsA.js",
+        "src/quests/MultiStageQuestChainsB.js",
+        "src/registry/PolymorphicBaseClasses.js",
+        "src/rules/CombatMathAndAffixLootV10.js",
+        "src/rules/DnD5eCombatAndSpells.js",
+        "src/rules/ItemReachabilityGraphAuditor.js",
+        "src/rules/ProgressionLootAndMerchants.js",
+        "src/rules/WeaponBuildsAndSmithingSystem.js",
+        "src/rules/expansions/ClassesSubclassesAndFeats.js",
+        "src/rules/expansions/ExpandedGrimoireSpells.js",
+        "src/rules/expansions/PlayableRacesAndMorphs.js",
+        "src/systems/AdventurersGuildSystem.js",
+        "src/systems/FishingAndCookingSystem.js",
+        "src/systems/LeasablePremisesAndShopkeeping3D.js",
+        "src/systems/LogHorizonEncountersAndWorldEvents.js",
+        "src/world/WildernessFaunaAndEcology3D.js",
+        "src/world/expansions/WeaponryAndForge12Classes.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/main.js"
+      ]
+    },
+    "src/rules/WeaponBuildsAndSmithingSystem.js": {
+      "path": "src/rules/WeaponBuildsAndSmithingSystem.js",
+      "basename": "WeaponBuildsAndSmithingSystem.js",
+      "domain": "rules",
+      "lineCount": 9945,
+      "byteSize": 423200,
+      "exportCount": 67,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/systems/MiningMetallurgyAndAlchemy3D.js",
+        "src/world/HeroicMiniatureSculptor3D.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/rules/ItemReachabilityGraphAuditor.js",
+        "src/rules/UnifiedRulesAndNarrativeBridge.js",
+        "src/ui/DiegeticHudController.js",
+        "src/ui/V11ExpansionPanelsUI.js",
+        "src/world/UnifiedOpenWorldDirector.js",
+        "src/world/expansions/WeaponryAndForge12Classes.js"
+      ]
+    },
+    "src/rules/expansions/ClassesSubclassesAndFeats.js": {
+      "path": "src/rules/expansions/ClassesSubclassesAndFeats.js",
+      "basename": "ClassesSubclassesAndFeats.js",
+      "domain": "rules",
+      "lineCount": 4634,
+      "byteSize": 196638,
+      "exportCount": 23,
+      "staticImports": [
+        "src/registry/PolymorphicBaseClasses.js",
+        "src/rules/DnD5eCombatAndSpells.js",
+        "src/rules/ProgressionLootAndMerchants.js",
+        "src/rules/expansions/ExpandedGrimoireSpells.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/dungeons/InteractivePuzzlesAndTraps.js",
+        "src/rules/UnifiedRulesAndNarrativeBridge.js",
+        "src/systems/CharacterCreationAndFaceMorph3D.js"
+      ]
+    },
+    "src/rules/expansions/ExpandedGrimoireSpells.js": {
+      "path": "src/rules/expansions/ExpandedGrimoireSpells.js",
+      "basename": "ExpandedGrimoireSpells.js",
+      "domain": "rules",
+      "lineCount": 4384,
+      "byteSize": 149386,
+      "exportCount": 22,
+      "staticImports": [
+        "src/registry/PolymorphicBaseClasses.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/rules/DnD5eCombatAndSpells.js",
+        "src/rules/UnifiedRulesAndNarrativeBridge.js",
+        "src/rules/expansions/ClassesSubclassesAndFeats.js"
+      ]
+    },
+    "src/rules/expansions/PlayableRacesAndMorphs.js": {
+      "path": "src/rules/expansions/PlayableRacesAndMorphs.js",
+      "basename": "PlayableRacesAndMorphs.js",
+      "domain": "rules",
+      "lineCount": 2248,
+      "byteSize": 82687,
+      "exportCount": 10,
+      "staticImports": [
+        "src/registry/PolymorphicBaseClasses.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/dungeons/InteractivePuzzlesAndTraps.js",
+        "src/rules/UnifiedRulesAndNarrativeBridge.js",
+        "src/systems/CharacterCreationAndFaceMorph3D.js",
+        "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/save/LegacySaveAdapter.js": {
+      "path": "src/save/LegacySaveAdapter.js",
+      "basename": "LegacySaveAdapter.js",
+      "domain": "save",
+      "lineCount": 2785,
+      "byteSize": 98401,
+      "exportCount": 27,
+      "staticImports": [
+        "src/systems/CharacterCreationAndFaceMorph3D.js",
+        "src/systems/WardrobeFashionAndDyeSystem3D.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/main.js",
+        "src/platform/SteamPlatformAndSaves.js"
+      ]
+    },
+    "src/systems/AdventurersGuildSystem.js": {
+      "path": "src/systems/AdventurersGuildSystem.js",
+      "basename": "AdventurersGuildSystem.js",
+      "domain": "systems",
+      "lineCount": 10114,
+      "byteSize": 410698,
+      "exportCount": 40,
+      "staticImports": [
+        "src/data/WorldLoreAndDialogue.js",
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/rules/ProgressionLootAndMerchants.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/rules/UnifiedRulesAndNarrativeBridge.js",
+        "src/ui/GuildFishingCookingTradeUI.js",
+        "src/ui/V11ExpansionPanelsUI.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/systems/BardicMusicAndInstruments3D.js": {
+      "path": "src/systems/BardicMusicAndInstruments3D.js",
+      "basename": "BardicMusicAndInstruments3D.js",
+      "domain": "systems",
+      "lineCount": 3985,
+      "byteSize": 162828,
+      "exportCount": 31,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/registry/PolymorphicBaseClasses.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/rules/CombatMathAndAffixLootV10.js",
+        "src/rules/ItemReachabilityGraphAuditor.js",
+        "src/rules/ProgressionLootAndMerchants.js",
+        "src/systems/MaritimeSeafaringAndShips3D.js",
+        "src/systems/SwordCoastTradeAndCaravanSystem.js",
+        "src/ui/V11ExpansionPanelsUI.js",
+        "src/world/HeroicMiniatureSculptor3D.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/systems/CharacterCreationAndFaceMorph3D.js": {
+      "path": "src/systems/CharacterCreationAndFaceMorph3D.js",
+      "basename": "CharacterCreationAndFaceMorph3D.js",
+      "domain": "systems",
+      "lineCount": 3008,
+      "byteSize": 131921,
+      "exportCount": 37,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/rules/expansions/ClassesSubclassesAndFeats.js",
+        "src/rules/expansions/PlayableRacesAndMorphs.js",
+        "src/ui/VoxelIsometricIconRenderer.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/platform/SteamPlatformAndSaves.js",
+        "src/save/LegacySaveAdapter.js",
+        "src/ui/DiegeticHudController.js",
+        "src/world/HeroicMiniatureSculptor3D.js"
+      ]
+    },
+    "src/systems/CombatAndSkillVFX3D.js": {
+      "path": "src/systems/CombatAndSkillVFX3D.js",
+      "basename": "CombatAndSkillVFX3D.js",
+      "domain": "systems",
+      "lineCount": 5653,
+      "byteSize": 214344,
+      "exportCount": 26,
+      "staticImports": [],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js"
+      ]
+    },
+    "src/systems/FarmingAndHusbandry3D.js": {
+      "path": "src/systems/FarmingAndHusbandry3D.js",
+      "basename": "FarmingAndHusbandry3D.js",
+      "domain": "systems",
+      "lineCount": 11395,
+      "byteSize": 485234,
+      "exportCount": 97,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/rules/CombatMathAndAffixLootV10.js",
+        "src/rules/ItemReachabilityGraphAuditor.js",
+        "src/rules/ProgressionLootAndMerchants.js",
+        "src/systems/SwordCoastTradeAndCaravanSystem.js",
+        "src/ui/GuildFishingCookingTradeUI.js",
+        "src/ui/V11ExpansionPanelsUI.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/systems/FishingAndCookingSystem.js": {
+      "path": "src/systems/FishingAndCookingSystem.js",
+      "basename": "FishingAndCookingSystem.js",
+      "domain": "systems",
+      "lineCount": 20543,
+      "byteSize": 849113,
+      "exportCount": 86,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/world/MacroWorldGraph.js"
+      ],
+      "dynamicImports": [
+        {
+          "specifier": "./TablewareAndDiningPlating3D.js",
+          "resolved": "src/systems/TablewareAndDiningPlating3D.js",
+          "isLiteral": false,
+          "expression": "modPath",
+          "line": 20001
+        }
+      ],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/rules/CombatMathAndAffixLootV10.js",
+        "src/rules/ItemReachabilityGraphAuditor.js",
+        "src/rules/ProgressionLootAndMerchants.js",
+        "src/rules/UnifiedRulesAndNarrativeBridge.js",
+        "src/systems/SwordCoastTradeAndCaravanSystem.js",
+        "src/systems/TablewareAndDiningPlating3D.js",
+        "src/ui/GuildFishingCookingTradeUI.js",
+        "src/ui/V11ExpansionPanelsUI.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/systems/HiddenAffinityAndNpcLifeAI.js": {
+      "path": "src/systems/HiddenAffinityAndNpcLifeAI.js",
+      "basename": "HiddenAffinityAndNpcLifeAI.js",
+      "domain": "systems",
+      "lineCount": 3181,
+      "byteSize": 137894,
+      "exportCount": 19,
+      "staticImports": [],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/main.js",
+        "src/platform/SteamPlatformAndSaves.js",
+        "src/rules/ProgressionLootAndMerchants.js",
+        "src/systems/InteractiveNpcDialogueDirector.js",
+        "src/systems/SwordCoastTradeAndCaravanSystem.js",
+        "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/systems/InteractiveNpcDialogueDirector.js": {
+      "path": "src/systems/InteractiveNpcDialogueDirector.js",
+      "basename": "InteractiveNpcDialogueDirector.js",
+      "domain": "systems",
+      "lineCount": 3270,
+      "byteSize": 161676,
+      "exportCount": 13,
+      "staticImports": [
+        "src/data/WorldLoreAndDialogue.js",
+        "src/systems/HiddenAffinityAndNpcLifeAI.js",
+        "src/systems/WardrobeFashionAndDyeSystem3D.js",
+        "src/ui/VoxelIsometricIconRenderer.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/main.js",
+        "src/ui/InteractiveDialogueModalUI.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/systems/LeasablePremisesAndShopkeeping3D.js": {
+      "path": "src/systems/LeasablePremisesAndShopkeeping3D.js",
+      "basename": "LeasablePremisesAndShopkeeping3D.js",
+      "domain": "systems",
+      "lineCount": 5034,
+      "byteSize": 201445,
+      "exportCount": 56,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/registry/PolymorphicBaseClasses.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/rules/CombatMathAndAffixLootV10.js",
+        "src/rules/ItemReachabilityGraphAuditor.js",
+        "src/rules/ProgressionLootAndMerchants.js",
+        "src/rules/UnifiedRulesAndNarrativeBridge.js",
+        "src/systems/SwordCoastTradeAndCaravanSystem.js",
+        "src/ui/V11ExpansionPanelsUI.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/systems/LogHorizonEncountersAndWorldEvents.js": {
+      "path": "src/systems/LogHorizonEncountersAndWorldEvents.js",
+      "basename": "LogHorizonEncountersAndWorldEvents.js",
+      "domain": "systems",
+      "lineCount": 21293,
+      "byteSize": 1044852,
+      "exportCount": 98,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/registry/PolymorphicBaseClasses.js",
+        "src/world/MacroWorldGraph.js",
+        "src/world/expansions/DungeonFortressMechanisms.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/rules/UnifiedRulesAndNarrativeBridge.js",
+        "src/ui/V11ExpansionPanelsUI.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/systems/MaritimeSeafaringAndShips3D.js": {
+      "path": "src/systems/MaritimeSeafaringAndShips3D.js",
+      "basename": "MaritimeSeafaringAndShips3D.js",
+      "domain": "systems",
+      "lineCount": 5560,
+      "byteSize": 217690,
+      "exportCount": 38,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/registry/PolymorphicBaseClasses.js",
+        "src/systems/BardicMusicAndInstruments3D.js",
+        "src/world/MacroWorldGraph.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/rules/CombatMathAndAffixLootV10.js",
+        "src/rules/ItemReachabilityGraphAuditor.js",
+        "src/rules/ProgressionLootAndMerchants.js",
+        "src/systems/SwordCoastTradeAndCaravanSystem.js",
+        "src/ui/V11ExpansionPanelsUI.js",
+        "src/world/FloatingIslandsAndMounts3D.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/systems/MiningMetallurgyAndAlchemy3D.js": {
+      "path": "src/systems/MiningMetallurgyAndAlchemy3D.js",
+      "basename": "MiningMetallurgyAndAlchemy3D.js",
+      "domain": "systems",
+      "lineCount": 3059,
+      "byteSize": 134638,
+      "exportCount": 34,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/rules/CombatMathAndAffixLootV10.js",
+        "src/rules/ItemReachabilityGraphAuditor.js",
+        "src/rules/ProgressionLootAndMerchants.js",
+        "src/rules/WeaponBuildsAndSmithingSystem.js",
+        "src/systems/SwordCoastTradeAndCaravanSystem.js",
+        "src/ui/GuildFishingCookingTradeUI.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/systems/MountingAndAerialFlight3D.js": {
+      "path": "src/systems/MountingAndAerialFlight3D.js",
+      "basename": "MountingAndAerialFlight3D.js",
+      "domain": "systems",
+      "lineCount": 8200,
+      "byteSize": 321914,
+      "exportCount": 50,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/systems/PetCompanionsAndBonding3D.js",
+        "src/ui/V11ExpansionPanelsUI.js",
+        "src/world/FloatingIslandsAndMounts3D.js"
+      ]
+    },
+    "src/systems/PetCompanionsAndBonding3D.js": {
+      "path": "src/systems/PetCompanionsAndBonding3D.js",
+      "basename": "PetCompanionsAndBonding3D.js",
+      "domain": "systems",
+      "lineCount": 3063,
+      "byteSize": 115856,
+      "exportCount": 18,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/registry/PolymorphicBaseClasses.js",
+        "src/systems/MountingAndAerialFlight3D.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/rules/CombatMathAndAffixLootV10.js",
+        "src/rules/ItemReachabilityGraphAuditor.js",
+        "src/rules/ProgressionLootAndMerchants.js",
+        "src/systems/SwordCoastTradeAndCaravanSystem.js",
+        "src/ui/V11ExpansionPanelsUI.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/systems/RegionalEconomyAndTradeGoods.js": {
+      "path": "src/systems/RegionalEconomyAndTradeGoods.js",
+      "basename": "RegionalEconomyAndTradeGoods.js",
+      "domain": "systems",
+      "lineCount": 1911,
+      "byteSize": 89564,
+      "exportCount": 17,
+      "staticImports": [
+        "src/systems/SwordCoastTradeAndCaravanSystem.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": []
+    },
+    "src/systems/RegionalTradeAndCaravans.js": {
+      "path": "src/systems/RegionalTradeAndCaravans.js",
+      "basename": "RegionalTradeAndCaravans.js",
+      "domain": "systems",
+      "lineCount": 5991,
+      "byteSize": 253191,
+      "exportCount": 34,
+      "staticImports": [
+        "src/factions/FactionTerritoriesAndDiplomacy.js",
+        "src/rules/DnD5eCombatAndSpells.js",
+        "src/rules/ProgressionLootAndMerchants.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/main.js",
+        "src/systems/SwordCoastTradeAndCaravanSystem.js",
+        "src/ui/GuildFishingCookingTradeUI.js"
+      ]
+    },
+    "src/systems/SubterraneanWorldAndFactions3D.js": {
+      "path": "src/systems/SubterraneanWorldAndFactions3D.js",
+      "basename": "SubterraneanWorldAndFactions3D.js",
+      "domain": "systems",
+      "lineCount": 2292,
+      "byteSize": 102949,
+      "exportCount": 27,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/registry/PolymorphicBaseClasses.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/dungeons/ProceduralAincradLabyrinth3D.js",
+        "src/rules/CombatMathAndAffixLootV10.js",
+        "src/rules/ItemReachabilityGraphAuditor.js",
+        "src/rules/ProgressionLootAndMerchants.js",
+        "src/systems/SwordCoastTradeAndCaravanSystem.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/systems/SwordCoastTradeAndCaravanSystem.js": {
+      "path": "src/systems/SwordCoastTradeAndCaravanSystem.js",
+      "basename": "SwordCoastTradeAndCaravanSystem.js",
+      "domain": "systems",
+      "lineCount": 8580,
+      "byteSize": 356639,
+      "exportCount": 50,
+      "staticImports": [
+        "src/data/WorldLoreAndDialogue.js",
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/registry/PolymorphicBaseClasses.js",
+        "src/rules/ItemReachabilityGraphAuditor.js",
+        "src/rules/ProgressionLootAndMerchants.js",
+        "src/systems/BardicMusicAndInstruments3D.js",
+        "src/systems/FarmingAndHusbandry3D.js",
+        "src/systems/FishingAndCookingSystem.js",
+        "src/systems/HiddenAffinityAndNpcLifeAI.js",
+        "src/systems/LeasablePremisesAndShopkeeping3D.js",
+        "src/systems/MaritimeSeafaringAndShips3D.js",
+        "src/systems/MiningMetallurgyAndAlchemy3D.js",
+        "src/systems/PetCompanionsAndBonding3D.js",
+        "src/systems/RegionalTradeAndCaravans.js",
+        "src/systems/SubterraneanWorldAndFactions3D.js",
+        "src/systems/TablewareAndDiningPlating3D.js",
+        "src/systems/WardrobeFashionAndDyeSystem3D.js",
+        "src/world/FloatingIslandsAndMounts3D.js",
+        "src/world/MacroWorldGraph.js",
+        "src/world/SmallCrittersAndDropReachability3D.js",
+        "src/world/SpecializedCivicAndCommercialBuildings3D.js",
+        "src/world/expansions/WeaponryAndForge12Classes.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/systems/RegionalEconomyAndTradeGoods.js",
+        "src/ui/GuildFishingCookingTradeUI.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/systems/TablewareAndDiningPlating3D.js": {
+      "path": "src/systems/TablewareAndDiningPlating3D.js",
+      "basename": "TablewareAndDiningPlating3D.js",
+      "domain": "systems",
+      "lineCount": 3402,
+      "byteSize": 228503,
+      "exportCount": 33,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/systems/FishingAndCookingSystem.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/rules/CombatMathAndAffixLootV10.js",
+        "src/rules/ItemReachabilityGraphAuditor.js",
+        "src/rules/ProgressionLootAndMerchants.js",
+        "src/systems/SwordCoastTradeAndCaravanSystem.js",
+        "src/ui/GuildFishingCookingTradeUI.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/systems/WardrobeFashionAndDyeSystem3D.js": {
+      "path": "src/systems/WardrobeFashionAndDyeSystem3D.js",
+      "basename": "WardrobeFashionAndDyeSystem3D.js",
+      "domain": "systems",
+      "lineCount": 3897,
+      "byteSize": 229088,
+      "exportCount": 51,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/platform/SteamPlatformAndSaves.js",
+        "src/rules/CombatMathAndAffixLootV10.js",
+        "src/rules/ItemReachabilityGraphAuditor.js",
+        "src/rules/ProgressionLootAndMerchants.js",
+        "src/save/LegacySaveAdapter.js",
+        "src/systems/InteractiveNpcDialogueDirector.js",
+        "src/systems/SwordCoastTradeAndCaravanSystem.js",
+        "src/ui/DiegeticHudController.js",
+        "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+        "src/world/HeroicMiniatureSculptor3D.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/ui/BakedFantasyArtAtlases.js": {
+      "path": "src/ui/BakedFantasyArtAtlases.js",
+      "basename": "BakedFantasyArtAtlases.js",
+      "domain": "ui",
+      "lineCount": 1160,
+      "byteSize": 401923,
+      "exportCount": 9,
+      "staticImports": [
+        "src/ui/VoxelIsometricIconRenderer.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/ui/CartographicAtlasAndPortraits.js",
+        "src/ui/DiegeticHudController.js",
+        "src/ui/GuildFishingCookingTradeUI.js"
+      ]
+    },
+    "src/ui/CartographicAtlasAndPortraits.js": {
+      "path": "src/ui/CartographicAtlasAndPortraits.js",
+      "basename": "CartographicAtlasAndPortraits.js",
+      "domain": "ui",
+      "lineCount": 13925,
+      "byteSize": 637030,
+      "exportCount": 76,
+      "staticImports": [
+        "src/ui/BakedFantasyArtAtlases.js",
+        "src/ui/PolychromeIconLibrary.js",
+        "src/ui/VoxelIsometricIconRenderer.js",
+        "src/world/HostileFactionsAndDarkDomains3D.js",
+        "src/world/MacroWorldGraph.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/main.js",
+        "src/ui/DiegeticHudController.js",
+        "src/ui/GuildFishingCookingTradeUI.js",
+        "src/ui/V11ExpansionPanelsUI.js"
+      ]
+    },
+    "src/ui/DiegeticHudController.js": {
+      "path": "src/ui/DiegeticHudController.js",
+      "basename": "DiegeticHudController.js",
+      "domain": "ui",
+      "lineCount": 18145,
+      "byteSize": 709881,
+      "exportCount": 53,
+      "staticImports": [
+        "src/rules/WeaponBuildsAndSmithingSystem.js",
+        "src/systems/CharacterCreationAndFaceMorph3D.js",
+        "src/systems/WardrobeFashionAndDyeSystem3D.js",
+        "src/ui/BakedFantasyArtAtlases.js",
+        "src/ui/CartographicAtlasAndPortraits.js",
+        "src/ui/GuildFishingCookingTradeUI.js",
+        "src/ui/PolychromeIconLibrary.js",
+        "src/ui/V11ExpansionPanelsUI.js",
+        "src/ui/VoxelIsometricIconRenderer.js",
+        "src/world/HeroicMiniatureSculptor3D.js"
+      ],
+      "dynamicImports": [
+        {
+          "specifier": "../world/HeroicMiniatureSculptor3D.js",
+          "resolved": "src/world/HeroicMiniatureSculptor3D.js",
+          "isLiteral": true,
+          "expression": "\"../world/HeroicMiniatureSculptor3D.js\"",
+          "line": 11509
+        }
+      ],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js"
+      ]
+    },
+    "src/ui/GuildFishingCookingTradeUI.js": {
+      "path": "src/ui/GuildFishingCookingTradeUI.js",
+      "basename": "GuildFishingCookingTradeUI.js",
+      "domain": "ui",
+      "lineCount": 11984,
+      "byteSize": 465941,
+      "exportCount": 71,
+      "staticImports": [
+        "src/rules/CombatMathAndAffixLootV10.js",
+        "src/rules/ItemReachabilityGraphAuditor.js",
+        "src/rules/ProgressionLootAndMerchants.js",
+        "src/systems/AdventurersGuildSystem.js",
+        "src/systems/FarmingAndHusbandry3D.js",
+        "src/systems/FishingAndCookingSystem.js",
+        "src/systems/MiningMetallurgyAndAlchemy3D.js",
+        "src/systems/RegionalTradeAndCaravans.js",
+        "src/systems/SwordCoastTradeAndCaravanSystem.js",
+        "src/systems/TablewareAndDiningPlating3D.js",
+        "src/ui/BakedFantasyArtAtlases.js",
+        "src/ui/CartographicAtlasAndPortraits.js",
+        "src/ui/PolychromeIconLibrary.js",
+        "src/ui/VoxelIsometricIconRenderer.js",
+        "src/world/expansions/WeaponryAndForge12Classes.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/ui/DiegeticHudController.js",
+        "src/ui/V11ExpansionPanelsUI.js"
+      ]
+    },
+    "src/ui/InteractiveDialogueModalUI.js": {
+      "path": "src/ui/InteractiveDialogueModalUI.js",
+      "basename": "InteractiveDialogueModalUI.js",
+      "domain": "ui",
+      "lineCount": 1440,
+      "byteSize": 49176,
+      "exportCount": 14,
+      "staticImports": [
+        "src/systems/InteractiveNpcDialogueDirector.js",
+        "src/ui/PolychromeIconLibrary.js",
+        "src/ui/VoxelIsometricIconRenderer.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/main.js"
+      ]
+    },
+    "src/ui/PolychromeIconLibrary.js": {
+      "path": "src/ui/PolychromeIconLibrary.js",
+      "basename": "PolychromeIconLibrary.js",
+      "domain": "ui",
+      "lineCount": 2533,
+      "byteSize": 125373,
+      "exportCount": 18,
+      "staticImports": [
+        "src/ui/VoxelIsometricIconRenderer.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/ui/CartographicAtlasAndPortraits.js",
+        "src/ui/DiegeticHudController.js",
+        "src/ui/GuildFishingCookingTradeUI.js",
+        "src/ui/InteractiveDialogueModalUI.js",
+        "src/ui/V11ExpansionPanelsUI.js"
+      ]
+    },
+    "src/ui/V11ExpansionPanelsUI.js": {
+      "path": "src/ui/V11ExpansionPanelsUI.js",
+      "basename": "V11ExpansionPanelsUI.js",
+      "domain": "ui",
+      "lineCount": 12619,
+      "byteSize": 544639,
+      "exportCount": 19,
+      "staticImports": [
+        "src/dungeons/ProceduralAincradLabyrinth3D.js",
+        "src/engine/SeasonsAndDynamicWeather3D.js",
+        "src/factions/FactionTerritoriesAndDiplomacy.js",
+        "src/narrative/EmergentQuestsAndLore.js",
+        "src/platform/MultiplayerNetcodeAndSync.js",
+        "src/rules/CombatMathAndAffixLootV10.js",
+        "src/rules/WeaponBuildsAndSmithingSystem.js",
+        "src/systems/AdventurersGuildSystem.js",
+        "src/systems/BardicMusicAndInstruments3D.js",
+        "src/systems/FarmingAndHusbandry3D.js",
+        "src/systems/FishingAndCookingSystem.js",
+        "src/systems/LeasablePremisesAndShopkeeping3D.js",
+        "src/systems/LogHorizonEncountersAndWorldEvents.js",
+        "src/systems/MaritimeSeafaringAndShips3D.js",
+        "src/systems/MountingAndAerialFlight3D.js",
+        "src/systems/PetCompanionsAndBonding3D.js",
+        "src/ui/CartographicAtlasAndPortraits.js",
+        "src/ui/GuildFishingCookingTradeUI.js",
+        "src/ui/PolychromeIconLibrary.js",
+        "src/ui/VoxelIsometricIconRenderer.js",
+        "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+        "src/world/FloatingIslandsAndMounts3D.js",
+        "src/world/NeutralFactionsAndEnclaves3D.js",
+        "src/world/ProceduralKingdomsAndSettlements3D.js",
+        "src/world/SpecializedCivicAndCommercialBuildings3D.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/ui/DiegeticHudController.js"
+      ]
+    },
+    "src/ui/VoxelIsometricIconRenderer.js": {
+      "path": "src/ui/VoxelIsometricIconRenderer.js",
+      "basename": "VoxelIsometricIconRenderer.js",
+      "domain": "ui",
+      "lineCount": 7429,
+      "byteSize": 402627,
+      "exportCount": 22,
+      "staticImports": [],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/systems/CharacterCreationAndFaceMorph3D.js",
+        "src/systems/InteractiveNpcDialogueDirector.js",
+        "src/ui/BakedFantasyArtAtlases.js",
+        "src/ui/CartographicAtlasAndPortraits.js",
+        "src/ui/DiegeticHudController.js",
+        "src/ui/GuildFishingCookingTradeUI.js",
+        "src/ui/InteractiveDialogueModalUI.js",
+        "src/ui/PolychromeIconLibrary.js",
+        "src/ui/V11ExpansionPanelsUI.js"
+      ]
+    },
+    "src/world/ContinuousHorizonAndRoadside3D.js": {
+      "path": "src/world/ContinuousHorizonAndRoadside3D.js",
+      "basename": "ContinuousHorizonAndRoadside3D.js",
+      "domain": "world",
+      "lineCount": 8797,
+      "byteSize": 365128,
+      "exportCount": 22,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/world/MacroWorldGraph.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/world/CorrelatedNpcAndEnemyGenerator3D.js": {
+      "path": "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+      "basename": "CorrelatedNpcAndEnemyGenerator3D.js",
+      "domain": "world",
+      "lineCount": 19772,
+      "byteSize": 822082,
+      "exportCount": 89,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/factions/FactionTerritoriesAndDiplomacy.js",
+        "src/registry/PolymorphicBaseClasses.js",
+        "src/rules/expansions/PlayableRacesAndMorphs.js",
+        "src/systems/HiddenAffinityAndNpcLifeAI.js",
+        "src/systems/WardrobeFashionAndDyeSystem3D.js",
+        "src/world/HeroicMiniatureSculptor3D.js",
+        "src/world/MacroWorldGraph.js",
+        "src/world/SpecializedCivicAndCommercialBuildings3D.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/ui/V11ExpansionPanelsUI.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/world/FloatingIslandsAndMounts3D.js": {
+      "path": "src/world/FloatingIslandsAndMounts3D.js",
+      "basename": "FloatingIslandsAndMounts3D.js",
+      "domain": "world",
+      "lineCount": 11818,
+      "byteSize": 492206,
+      "exportCount": 83,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/systems/MaritimeSeafaringAndShips3D.js",
+        "src/systems/MountingAndAerialFlight3D.js",
+        "src/world/MacroWorldGraph.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/systems/SwordCoastTradeAndCaravanSystem.js",
+        "src/ui/V11ExpansionPanelsUI.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/world/HeroicMiniatureSculptor3D.js": {
+      "path": "src/world/HeroicMiniatureSculptor3D.js",
+      "basename": "HeroicMiniatureSculptor3D.js",
+      "domain": "world",
+      "lineCount": 14312,
+      "byteSize": 603644,
+      "exportCount": 49,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/systems/BardicMusicAndInstruments3D.js",
+        "src/systems/CharacterCreationAndFaceMorph3D.js",
+        "src/systems/WardrobeFashionAndDyeSystem3D.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/rules/WeaponBuildsAndSmithingSystem.js",
+        "src/ui/DiegeticHudController.js",
+        "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/world/HostileFactionsAndDarkDomains3D.js": {
+      "path": "src/world/HostileFactionsAndDarkDomains3D.js",
+      "basename": "HostileFactionsAndDarkDomains3D.js",
+      "domain": "world",
+      "lineCount": 8414,
+      "byteSize": 315524,
+      "exportCount": 74,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/registry/PolymorphicBaseClasses.js",
+        "src/world/MacroWorldGraph.js",
+        "src/world/expansions/StrongholdsAndDungeonsB.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/ui/CartographicAtlasAndPortraits.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/world/InstancedMicroFoliage3D.js": {
+      "path": "src/world/InstancedMicroFoliage3D.js",
+      "basename": "InstancedMicroFoliage3D.js",
+      "domain": "world",
+      "lineCount": 8336,
+      "byteSize": 348661,
+      "exportCount": 42,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/registry/PolymorphicBaseClasses.js",
+        "src/world/MacroWorldGraph.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/world/MicroVoxelDioramaBuilder.js"
+      ]
+    },
+    "src/world/InteriorPropsAndMicroDetails.js": {
+      "path": "src/world/InteriorPropsAndMicroDetails.js",
+      "basename": "InteriorPropsAndMicroDetails.js",
+      "domain": "world",
+      "lineCount": 6642,
+      "byteSize": 333215,
+      "exportCount": 30,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/registry/PolymorphicBaseClasses.js",
+        "src/world/expansions/InteriorPropsAndMicroDetails.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/world/MacroWorldGraph.js": {
+      "path": "src/world/MacroWorldGraph.js",
+      "basename": "MacroWorldGraph.js",
+      "domain": "world",
+      "lineCount": 11716,
+      "byteSize": 467094,
+      "exportCount": 61,
+      "staticImports": [],
+      "dynamicImports": [],
+      "externalImports": [],
+      "importedBy": [
+        "src/main.js",
+        "src/systems/FishingAndCookingSystem.js",
+        "src/systems/LogHorizonEncountersAndWorldEvents.js",
+        "src/systems/MaritimeSeafaringAndShips3D.js",
+        "src/systems/SwordCoastTradeAndCaravanSystem.js",
+        "src/ui/CartographicAtlasAndPortraits.js",
+        "src/world/ContinuousHorizonAndRoadside3D.js",
+        "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+        "src/world/FloatingIslandsAndMounts3D.js",
+        "src/world/HostileFactionsAndDarkDomains3D.js",
+        "src/world/InstancedMicroFoliage3D.js",
+        "src/world/MicroVoxelDioramaBuilder.js",
+        "src/world/NeutralFactionsAndEnclaves3D.js",
+        "src/world/ProceduralKingdomsAndSettlements3D.js",
+        "src/world/RoadsideAndScenicArchitecture3D.js",
+        "src/world/SpecializedCivicAndCommercialBuildings3D.js",
+        "src/world/UnifiedOpenWorldDirector.js",
+        "src/world/WildernessFaunaAndEcology3D.js",
+        "src/world/expansions/NaturalBiomesAndWonders.js"
+      ]
+    },
+    "src/world/MicroVoxelDioramaBuilder.js": {
+      "path": "src/world/MicroVoxelDioramaBuilder.js",
+      "basename": "MicroVoxelDioramaBuilder.js",
+      "domain": "world",
+      "lineCount": 11992,
+      "byteSize": 539212,
+      "exportCount": 6,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/world/InstancedMicroFoliage3D.js",
+        "src/world/MacroWorldGraph.js",
+        "src/world/ProceduralBotanicalTrees3D.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/world/NeutralFactionsAndEnclaves3D.js": {
+      "path": "src/world/NeutralFactionsAndEnclaves3D.js",
+      "basename": "NeutralFactionsAndEnclaves3D.js",
+      "domain": "world",
+      "lineCount": 6582,
+      "byteSize": 282728,
+      "exportCount": 64,
+      "staticImports": [
+        "src/factions/FactionTerritoriesAndDiplomacy.js",
+        "src/registry/PolymorphicBaseClasses.js",
+        "src/world/MacroWorldGraph.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/ui/V11ExpansionPanelsUI.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/world/ProceduralBotanicalTrees3D.js": {
+      "path": "src/world/ProceduralBotanicalTrees3D.js",
+      "basename": "ProceduralBotanicalTrees3D.js",
+      "domain": "world",
+      "lineCount": 8059,
+      "byteSize": 312517,
+      "exportCount": 76,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/registry/PolymorphicBaseClasses.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/world/MicroVoxelDioramaBuilder.js",
+        "src/world/UnifiedOpenWorldDirector.js",
+        "src/world/expansions/NaturalBiomesAndWonders.js"
+      ]
+    },
+    "src/world/ProceduralKingdomsAndSettlements3D.js": {
+      "path": "src/world/ProceduralKingdomsAndSettlements3D.js",
+      "basename": "ProceduralKingdomsAndSettlements3D.js",
+      "domain": "world",
+      "lineCount": 23718,
+      "byteSize": 1042594,
+      "exportCount": 144,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/registry/PolymorphicBaseClasses.js",
+        "src/world/MacroWorldGraph.js",
+        "src/world/SpecializedCivicAndCommercialBuildings3D.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/ui/V11ExpansionPanelsUI.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/world/RoadsideAndScenicArchitecture3D.js": {
+      "path": "src/world/RoadsideAndScenicArchitecture3D.js",
+      "basename": "RoadsideAndScenicArchitecture3D.js",
+      "domain": "world",
+      "lineCount": 11009,
+      "byteSize": 472935,
+      "exportCount": 65,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/world/MacroWorldGraph.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/world/SmallCrittersAndDropReachability3D.js": {
+      "path": "src/world/SmallCrittersAndDropReachability3D.js",
+      "basename": "SmallCrittersAndDropReachability3D.js",
+      "domain": "world",
+      "lineCount": 3978,
+      "byteSize": 169722,
+      "exportCount": 25,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/registry/PolymorphicBaseClasses.js",
+        "src/rules/ProgressionLootAndMerchants.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/rules/ItemReachabilityGraphAuditor.js",
+        "src/systems/SwordCoastTradeAndCaravanSystem.js",
+        "src/world/UnifiedOpenWorldDirector.js",
+        "src/world/WildernessFaunaAndEcology3D.js"
+      ]
+    },
+    "src/world/SpecializedCivicAndCommercialBuildings3D.js": {
+      "path": "src/world/SpecializedCivicAndCommercialBuildings3D.js",
+      "basename": "SpecializedCivicAndCommercialBuildings3D.js",
+      "domain": "world",
+      "lineCount": 2558,
+      "byteSize": 115361,
+      "exportCount": 33,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/registry/PolymorphicBaseClasses.js",
+        "src/world/MacroWorldGraph.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/rules/CombatMathAndAffixLootV10.js",
+        "src/rules/ItemReachabilityGraphAuditor.js",
+        "src/rules/ProgressionLootAndMerchants.js",
+        "src/systems/SwordCoastTradeAndCaravanSystem.js",
+        "src/ui/V11ExpansionPanelsUI.js",
+        "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+        "src/world/ProceduralKingdomsAndSettlements3D.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/world/UnifiedOpenWorldDirector.js": {
+      "path": "src/world/UnifiedOpenWorldDirector.js",
+      "basename": "UnifiedOpenWorldDirector.js",
+      "domain": "world",
+      "lineCount": 16015,
+      "byteSize": 642941,
+      "exportCount": 33,
+      "staticImports": [
+        "src/dungeons/ProceduralAincradLabyrinth3D.js",
+        "src/engine/PerformanceAndCullingOptimizer3D.js",
+        "src/engine/SeasonsAndDynamicWeather3D.js",
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/factions/FactionTerritoriesAndDiplomacy.js",
+        "src/rules/WeaponBuildsAndSmithingSystem.js",
+        "src/rules/expansions/PlayableRacesAndMorphs.js",
+        "src/systems/AdventurersGuildSystem.js",
+        "src/systems/BardicMusicAndInstruments3D.js",
+        "src/systems/FarmingAndHusbandry3D.js",
+        "src/systems/FishingAndCookingSystem.js",
+        "src/systems/HiddenAffinityAndNpcLifeAI.js",
+        "src/systems/InteractiveNpcDialogueDirector.js",
+        "src/systems/LeasablePremisesAndShopkeeping3D.js",
+        "src/systems/LogHorizonEncountersAndWorldEvents.js",
+        "src/systems/MaritimeSeafaringAndShips3D.js",
+        "src/systems/MiningMetallurgyAndAlchemy3D.js",
+        "src/systems/PetCompanionsAndBonding3D.js",
+        "src/systems/SubterraneanWorldAndFactions3D.js",
+        "src/systems/SwordCoastTradeAndCaravanSystem.js",
+        "src/systems/TablewareAndDiningPlating3D.js",
+        "src/systems/WardrobeFashionAndDyeSystem3D.js",
+        "src/world/ContinuousHorizonAndRoadside3D.js",
+        "src/world/CorrelatedNpcAndEnemyGenerator3D.js",
+        "src/world/FloatingIslandsAndMounts3D.js",
+        "src/world/HeroicMiniatureSculptor3D.js",
+        "src/world/HostileFactionsAndDarkDomains3D.js",
+        "src/world/InteriorPropsAndMicroDetails.js",
+        "src/world/MacroWorldGraph.js",
+        "src/world/MicroVoxelDioramaBuilder.js",
+        "src/world/NeutralFactionsAndEnclaves3D.js",
+        "src/world/ProceduralBotanicalTrees3D.js",
+        "src/world/ProceduralKingdomsAndSettlements3D.js",
+        "src/world/RoadsideAndScenicArchitecture3D.js",
+        "src/world/SmallCrittersAndDropReachability3D.js",
+        "src/world/SpecializedCivicAndCommercialBuildings3D.js",
+        "src/world/WildernessFaunaAndEcology3D.js",
+        "src/world/expansions/CreatureAndMonsterSculpts.js",
+        "src/world/expansions/NaturalBiomesAndWonders.js",
+        "src/world/expansions/SettlementsAndArchitectureA.js",
+        "src/world/expansions/StrongholdsAndDungeonsB.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js"
+      ]
+    },
+    "src/world/WildernessFaunaAndEcology3D.js": {
+      "path": "src/world/WildernessFaunaAndEcology3D.js",
+      "basename": "WildernessFaunaAndEcology3D.js",
+      "domain": "world",
+      "lineCount": 14278,
+      "byteSize": 604660,
+      "exportCount": 48,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/world/MacroWorldGraph.js",
+        "src/world/SmallCrittersAndDropReachability3D.js",
+        "src/world/expansions/CreatureAndMonsterSculpts.js",
+        "src/world/expansions/NaturalBiomesAndWonders.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/rules/ItemReachabilityGraphAuditor.js",
+        "src/rules/UnifiedRulesAndNarrativeBridge.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/world/expansions/CreatureAndMonsterSculpts.js": {
+      "path": "src/world/expansions/CreatureAndMonsterSculpts.js",
+      "basename": "CreatureAndMonsterSculpts.js",
+      "domain": "world",
+      "lineCount": 21139,
+      "byteSize": 922167,
+      "exportCount": 40,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/registry/PolymorphicBaseClasses.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/world/UnifiedOpenWorldDirector.js",
+        "src/world/WildernessFaunaAndEcology3D.js"
+      ]
+    },
+    "src/world/expansions/DungeonFortressMechanisms.js": {
+      "path": "src/world/expansions/DungeonFortressMechanisms.js",
+      "basename": "DungeonFortressMechanisms.js",
+      "domain": "world",
+      "lineCount": 3646,
+      "byteSize": 162964,
+      "exportCount": 56,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/registry/PolymorphicBaseClasses.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/systems/LogHorizonEncountersAndWorldEvents.js"
+      ]
+    },
+    "src/world/expansions/InteriorPropsAndMicroDetails.js": {
+      "path": "src/world/expansions/InteriorPropsAndMicroDetails.js",
+      "basename": "InteriorPropsAndMicroDetails.js",
+      "domain": "world",
+      "lineCount": 5166,
+      "byteSize": 232381,
+      "exportCount": 33,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/registry/PolymorphicBaseClasses.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/main.js",
+        "src/world/InteriorPropsAndMicroDetails.js"
+      ]
+    },
+    "src/world/expansions/NaturalBiomesAndWonders.js": {
+      "path": "src/world/expansions/NaturalBiomesAndWonders.js",
+      "basename": "NaturalBiomesAndWonders.js",
+      "domain": "world",
+      "lineCount": 6659,
+      "byteSize": 272195,
+      "exportCount": 22,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/registry/PolymorphicBaseClasses.js",
+        "src/world/MacroWorldGraph.js",
+        "src/world/ProceduralBotanicalTrees3D.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/world/UnifiedOpenWorldDirector.js",
+        "src/world/WildernessFaunaAndEcology3D.js"
+      ]
+    },
+    "src/world/expansions/SettlementsAndArchitectureA.js": {
+      "path": "src/world/expansions/SettlementsAndArchitectureA.js",
+      "basename": "SettlementsAndArchitectureA.js",
+      "domain": "world",
+      "lineCount": 3606,
+      "byteSize": 186208,
+      "exportCount": 18,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/registry/PolymorphicBaseClasses.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/world/expansions/StrongholdsAndDungeonsB.js": {
+      "path": "src/world/expansions/StrongholdsAndDungeonsB.js",
+      "basename": "StrongholdsAndDungeonsB.js",
+      "domain": "world",
+      "lineCount": 3161,
+      "byteSize": 121072,
+      "exportCount": 26,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/registry/PolymorphicBaseClasses.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/world/HostileFactionsAndDarkDomains3D.js",
+        "src/world/UnifiedOpenWorldDirector.js"
+      ]
+    },
+    "src/world/expansions/WeaponryAndForge12Classes.js": {
+      "path": "src/world/expansions/WeaponryAndForge12Classes.js",
+      "basename": "WeaponryAndForge12Classes.js",
+      "domain": "world",
+      "lineCount": 3090,
+      "byteSize": 124537,
+      "exportCount": 22,
+      "staticImports": [
+        "src/engine/VoxelMesherAndShaders.js",
+        "src/rules/WeaponBuildsAndSmithingSystem.js"
+      ],
+      "dynamicImports": [],
+      "externalImports": [
+        "three"
+      ],
+      "importedBy": [
+        "src/rules/ItemReachabilityGraphAuditor.js",
+        "src/rules/UnifiedRulesAndNarrativeBridge.js",
+        "src/systems/SwordCoastTradeAndCaravanSystem.js",
+        "src/ui/GuildFishingCookingTradeUI.js"
+      ]
+    }
+  }
+}

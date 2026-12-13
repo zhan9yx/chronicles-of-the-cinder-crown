@@ -17,7 +17,13 @@
     "cap:init": "cap init \"烬冠之门\" com.cindercrown.chronicles --web-dir dist",
     "cap:sync": "vite build && cap sync",
     "cap:ios": "cap open ios",
-    "cap:android": "cap open android"
+    "cap:android": "cap open android",
+    "eng:scan": "node scripts/engineering/scan-modules.mjs",
+    "eng:contracts": "node scripts/engineering/check-contracts.mjs",
+    "eng:ownership": "node scripts/engineering/check-ownership.mjs --check-matrix",
+    "eng:packs": "node scripts/engineering/validate-asset-packs.mjs",
+    "eng:wave0": "node scripts/engineering/run-wave.mjs 0 --strict --with-gates",
+    "perf:bench-world": "node scripts/perf/baseline-world-bench.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.1.1",

@@ -47,6 +47,15 @@ import {
   FASHION_DYE_IDS,
   getFashionGarmentById,
 } from '../systems/WardrobeFashionAndDyeSystem3D.js';
+import {
+  validateSaveSchemaVersion,
+  validateSavePayloadSerializability,
+  classifyStorageError,
+  adaptAllFourV19Domains,
+  adaptLegacyCapturePayload,
+  extractRuntimeRestoreBundle,
+  toCanonicalSaveEnvelope,
+} from '../save/LegacySaveAdapter.js';
 
 const STORAGE_PREFIX = 'cinder_crown_v7';
 const ACHIEVEMENT_STORAGE_KEY = `${STORAGE_PREFIX}_achievements_v1`;
@@ -408,7 +417,7 @@ function safeStorageGet(key) {
       if (val !== null) return val;
     }
   } catch (_err) {
-    // Sandbox or private browsing restriction; fall back to memory map
+    // Sandbox or private browsing restriction; fall back to memory map for non-critical metadata
   }
   return memoryStorageFallback.has(key) ? memoryStorageFallback.get(key) : null;
 }
@@ -422,7 +431,7 @@ function safeStorageSet(key, value) {
       return true;
     }
   } catch (_err) {
-    // Quota exceeded or restricted storage; retained in memory fallback
+    // Quota exceeded or restricted storage; retained in memory fallback for non-critical metadata
   }
   return false;
 }
@@ -440,6 +449,141 @@ function safeStorageRemove(key) {
   return false;
 }
 
+function getLocalStorageHandle() {
+  try {
+    if (
+      typeof localStorage !== 'undefined' &&
+      localStorage !== null &&
+      typeof localStorage.getItem === 'function' &&
+      typeof localStorage.setItem === 'function'
+    ) {
+      return localStorage;
+    }
+  } catch (err) {
+    return { _accessError: err };
+  }
+  return null;
+}
+
+function readDurableLocalStorage(key) {
+  const store = getLocalStorageHandle();
+  if (!store) {
+    return {
+      ok: false,
+      code: 'STORAGE_UNAVAILABLE',
+      errorCode: 'STORAGE_UNAVAILABLE',
+      message: 'localStorage is unavailable or disabled',
+      errorMessage: 'localStorage is unavailable or disabled',
+      value: null,
+    };
+  }
+  if (store._accessError) {
+    return {
+      ...classifyStorageError(store._accessError, 'STORAGE_UNAVAILABLE'),
+      value: null,
+    };
+  }
+  try {
+    const val = store.getItem(key);
+    return { ok: true, value: val };
+  } catch (err) {
+    return {
+      ...classifyStorageError(err, 'STORAGE_UNAVAILABLE'),
+      value: null,
+    };
+  }
+}
+
+function writeDurableLocalStorage(key, jsonStr) {
+  const store = getLocalStorageHandle();
+  if (!store) {
+    return {
+      ok: false,
+      code: 'STORAGE_UNAVAILABLE',
+      errorCode: 'STORAGE_UNAVAILABLE',
+      message: 'localStorage is unavailable or disabled',
+      errorMessage: 'localStorage is unavailable or disabled',
+      error: 'localStorage is unavailable or disabled',
+      recoverable: false,
+    };
+  }
+  if (store._accessError) {
+    return classifyStorageError(store._accessError, 'STORAGE_UNAVAILABLE');
+  }
+
+  let previousValue = null;
+  let hadPrevious = false;
+  try {
+    previousValue = store.getItem(key);
+    hadPrevious = previousValue !== null;
+  } catch (_err) {
+    // Best effort pre-read for rollback on readback mismatch
+  }
+
+  try {
+    store.setItem(key, jsonStr);
+  } catch (err) {
+    return classifyStorageError(err, 'ATOMIC_WRITE_FAILED');
+  }
+
+  try {
+    const readBack = store.getItem(key);
+    if (readBack !== jsonStr) {
+      try {
+        if (hadPrevious) {
+          store.setItem(key, previousValue);
+        } else if (typeof store.removeItem === 'function') {
+          store.removeItem(key);
+        }
+      } catch (_rollbackErr) {
+        // Best-effort rollback
+      }
+      const msg = 'Saved payload failed readback verification in localStorage';
+      return {
+        ok: false,
+        code: 'READBACK_VERIFICATION_FAILED',
+        errorCode: 'READBACK_VERIFICATION_FAILED',
+        message: msg,
+        errorMessage: msg,
+        error: msg,
+        recoverable: true,
+      };
+    }
+  } catch (err) {
+    return classifyStorageError(err, 'READBACK_VERIFICATION_FAILED');
+  }
+
+  return {
+    ok: true,
+    storageBackend: 'localStorage',
+    bytesWritten: jsonStr.length,
+  };
+}
+
+function removeDurableLocalStorage(key) {
+  const store = getLocalStorageHandle();
+  if (!store) {
+    return {
+      ok: false,
+      code: 'STORAGE_UNAVAILABLE',
+      errorCode: 'STORAGE_UNAVAILABLE',
+      message: 'localStorage is unavailable or disabled',
+      errorMessage: 'localStorage is unavailable or disabled',
+    };
+  }
+  if (store._accessError) {
+    return classifyStorageError(store._accessError, 'STORAGE_UNAVAILABLE');
+  }
+  try {
+    if (typeof store.removeItem === 'function') {
+      store.removeItem(key);
+    }
+    return { ok: true };
+  } catch (err) {
+    return classifyStorageError(err, 'ATOMIC_WRITE_FAILED');
+  }
+}
+
 export function isTauriRuntime() {
   if (typeof window === 'undefined') return false;
   return Boolean(
@@ -448,18 +592,45 @@ export function isTauriRuntime() {
   );
 }
 
-export async function invokeTauriCommand(command, args = {}) {
-  if (typeof window === 'undefined') return null;
+async function invokeTauriCommandDetailed(command, args = {}) {
+  if (typeof window === 'undefined') {
+    return {
+      ok: false,
+      code: 'STORAGE_UNAVAILABLE',
+      errorCode: 'STORAGE_UNAVAILABLE',
+      errorMessage: 'Tauri runtime is not available',
+      value: null,
+    };
+  }
   try {
     const invokeFn =
       window.__TAURI__?.core?.invoke || window.__TAURI_INTERNALS__?.invoke;
     if (typeof invokeFn !== 'function') {
-      return null;
+      return {
+        ok: false,
+        code: 'STORAGE_UNAVAILABLE',
+        errorCode: 'STORAGE_UNAVAILABLE',
+        errorMessage: 'Tauri invoke bridge is missing',
+        value: null,
+      };
     }
-    return await invokeFn(command, args);
-  } catch (_err) {
-    return null;
+    const value = await invokeFn(command, args);
+    return { ok: true, value };
+  } catch (err) {
+    const msg = err?.message || String(err);
+    return {
+      ok: false,
+      code: 'ATOMIC_WRITE_FAILED',
+      errorCode: 'ATOMIC_WRITE_FAILED',
+      errorMessage: `Tauri command "${command}" failed: ${msg}`,
+      value: null,
+    };
   }
+}
+
+export async function invokeTauriCommand(command, args = {}) {
+  const res = await invokeTauriCommandDetailed(command, args);
+  return res.ok ? res.value : null;
 }
 
 export async function toggleNativeFullscreen() {
@@ -1796,9 +1967,20 @@ function resolveCanonicalMountIdV18(rawId) {
   return MOUNT_ID_ALIAS_MAP_V18[key] || key;
 }
 
+function finiteNumberOr(value, fallback) {
+  if (value === undefined || value === null || value === '') return fallback;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
 function normalizePartyMember(unit, index = 0) {
   if (!unit || typeof unit !== 'object') return null;
-  return {
+  const maxHp = Math.max(1, finiteNumberOr(unit.maxHp, Math.max(1, finiteNumberOr(unit.hp, 12))));
+  const hp = Math.max(0, finiteNumberOr(unit.hp, maxHp));
+  const maxPoise = Math.max(0, finiteNumberOr(unit.maxPoise, 45));
+  const poise = Math.max(0, finiteNumberOr(unit.poise, maxPoise));
+
+  const member = {
     id: String(unit.id || `party_${index}`),
     name: String(unit.name || '无名远征者'),
     raceId: String(unit.raceId || unit.originId || 'human'),
@@ -1808,14 +1990,14 @@ function normalizePartyMember(unit, index = 0) {
     subclassId: unit.subclassId ? String(unit.subclassId) : null,
     className: unit.className ? String(unit.className) : '',
     backgroundId: String(unit.backgroundId || unit.relicId || 'wayfarer'),
-    level: Math.min(12, Math.max(1, Number(unit.level ?? 1))),
-    xp: Math.max(0, Number(unit.xp ?? 0)),
-    hp: Number(unit.hp ?? unit.maxHp ?? 12),
-    maxHp: Math.max(1, Number(unit.maxHp ?? unit.hp ?? 12)),
-    tempHp: Math.max(0, Number(unit.tempHp ?? 0)),
-    ac: Number(unit.ac ?? unit.baseAC ?? 13),
-    poise: Number(unit.poise ?? unit.maxPoise ?? 45),
-    maxPoise: Math.max(10, Number(unit.maxPoise ?? 45)),
+    level: Math.min(12, Math.max(1, Math.floor(finiteNumberOr(unit.level, 1)))),
+    xp: Math.max(0, finiteNumberOr(unit.xp, 0)),
+    hp,
+    maxHp,
+    tempHp: Math.max(0, finiteNumberOr(unit.tempHp, 0)),
+    ac: finiteNumberOr(unit.ac ?? unit.baseAC, 13),
+    poise,
+    maxPoise,
     weaknesses: Array.isArray(unit.weaknesses) ? [...unit.weaknesses] : [],
     abilities:
       unit.abilities && typeof unit.abilities === 'object'
@@ -1842,9 +2024,9 @@ function normalizePartyMember(unit, index = 0) {
         ? { ...unit.maxSpellSlots }
         : {},
     isPactMagic: Boolean(unit.isPactMagic),
-    pactSlots: Number(unit.pactSlots ?? 0),
-    maxPactSlots: Number(unit.maxPactSlots ?? 0),
-    pactSlotLevel: Number(unit.pactSlotLevel ?? 1),
+    pactSlots: Math.max(0, finiteNumberOr(unit.pactSlots, 0)),
+    maxPactSlots: Math.max(0, finiteNumberOr(unit.maxPactSlots, 0)),
+    pactSlotLevel: Math.max(0, finiteNumberOr(unit.pactSlotLevel, 1)),
     mysticArcanumLv6: unit.mysticArcanumLv6 ? safeCloneJson(unit.mysticArcanumLv6) : null,
     activeMealBuff: unit.activeMealBuff ? safeCloneJson(unit.activeMealBuff) : null,
     activeMonsterCuisineBuff: unit.activeMonsterCuisineBuff
@@ -1876,6 +2058,40 @@ function normalizePartyMember(unit, index = 0) {
     conditions: Array.isArray(unit.conditions) ? safeCloneJson(unit.conditions, []) : [],
     position: clonePosition(unit.position)
   };
+
+  if (unit.v19AppearanceSpec && typeof unit.v19AppearanceSpec === 'object') {
+    member.v19AppearanceSpec = scrubForbiddenAffinityNumbersDeep(
+      safeCloneJson(unit.v19AppearanceSpec, {})
+    );
+  }
+  if (unit.appearanceMorph && typeof unit.appearanceMorph === 'object') {
+    member.appearanceMorph = scrubForbiddenAffinityNumbersDeep(
+      safeCloneJson(unit.appearanceMorph, {})
+    );
+  }
+  if (typeof unit.originId === 'string' && unit.originId.trim()) {
+    member.originId = unit.originId.trim();
+  }
+  if (typeof unit.originBackgroundId === 'string' && unit.originBackgroundId.trim()) {
+    member.originBackgroundId = unit.originBackgroundId.trim();
+  }
+  if (typeof unit.allegianceFactionId === 'string' && unit.allegianceFactionId.trim()) {
+    member.allegianceFactionId = unit.allegianceFactionId.trim();
+  }
+  if (typeof unit.isAlive === 'boolean') {
+    member.isAlive = unit.isAlive;
+  }
+  if (typeof unit.isDead === 'boolean') {
+    member.isDead = unit.isDead;
+  }
+  if (typeof unit.isDowned === 'boolean') {
+    member.isDowned = unit.isDowned;
+  }
+  if (unit.deathSaves && typeof unit.deathSaves === 'object') {
+    member.deathSaves = safeCloneJson(unit.deathSaves, null);
+  }
+
+  return member;
 }
 
 function normalizeNeutralEnclaveDiplomacyState(rawDiplomacy = null) {
@@ -2858,9 +3074,9 @@ const LEGACY_BACKGROUND_TO_V19_ORIGIN = Object.freeze({
 });
 
 function pickValidCatalogId(catalogList, rawId, fallbackIndex = 0) {
-  if (!Array.isArray(catalogList) || catalogList.length === 0) return String(rawId || '');
-  const str = String(rawId || '').trim();
-  if (str && catalogList.some((e) => e.id === str)) return str;
+  const str = typeof rawId === 'string' ? rawId.trim() : '';
+  if (str) return str;
+  if (!Array.isArray(catalogList) || catalogList.length === 0) return '';
   return catalogList[Math.max(0, Math.min(catalogList.length - 1, fallbackIndex))].id;
 }
 
@@ -2978,8 +3194,8 @@ const ORIGIN_STARTER_OUTFIT_PRESETS_V19 = Object.freeze({
 });
 
 function resolveValidDyeIdV19(rawDyeId, fallback = 'dye_raw_flax_oat') {
-  const key = String(rawDyeId || '').trim();
-  if (key && FASHION_DYES_36_CATALOG[key]) return key;
+  const key = typeof rawDyeId === 'string' ? rawDyeId.trim() : '';
+  if (key) return key;
   return FASHION_DYES_36_CATALOG[fallback] ? fallback : FASHION_DYE_IDS[0];
 }
 
@@ -3542,11 +3758,46 @@ export class SaveSlotManager {
   constructor(options = {}) {
     this.storagePrefix = options.storagePrefix || `${STORAGE_PREFIX}_slot_`;
     this.achievementManager = options.achievementManager || null;
+    this.allowMemoryFallback = options.allowMemoryFallback === true;
+    this._memorySlots = new Map();
+    this.lastLoadError = null;
     this.sessionStartedAt = Date.now();
     this.accumulatedPlaySeconds = Math.max(
       0,
-      Number(options.initialPlayTimeSeconds || 0)
+      finiteNumberOr(options.initialPlayTimeSeconds, 0)
     );
+  }
+
+  _inspectExistingSlotForFutureVersion(safeSlot) {
+    const readRes = readDurableLocalStorage(this._localKey(safeSlot));
+    if (!readRes.ok || typeof readRes.value !== 'string' || readRes.value.trim().length === 0) {
+      return null;
+    }
+    try {
+      const existing = JSON.parse(readRes.value);
+      if (existing && typeof existing === 'object' && !Array.isArray(existing)) {
+        const verCheck = validateSaveSchemaVersion(existing, {
+          maxVersion: SAVE_SCHEMA_VERSION,
+        });
+        if (!verCheck.ok && verCheck.code === 'FUTURE_SCHEMA_VERSION') {
+          return {
+            ok: false,
+            slotId: safeSlot,
+            code: 'FUTURE_SCHEMA_VERSION',
+            errorCode: 'FUTURE_SCHEMA_VERSION',
+            message: `Slot "${safeSlot}" holds a newer schemaVersion (${verCheck.detectedVersion}); refusing downgrade-overwrite`,
+            errorMessage: `Slot "${safeSlot}" holds a newer schemaVersion (${verCheck.detectedVersion}); refusing downgrade-overwrite`,
+            error: `Slot "${safeSlot}" holds a newer schemaVersion (${verCheck.detectedVersion}); refusing downgrade-overwrite`,
+            detectedVersion: verCheck.detectedVersion,
+            recoverable: false,
+            storageBackend: 'none',
+          };
+        }
+      }
+    } catch (_err) {
+      // Existing slot is not valid future JSON; safe to overwrite
+    }
+    return null;
   }
 
   _localKey(slotId) {
@@ -3577,9 +3828,12 @@ export class SaveSlotManager {
   buildNormalizedSnapshot(rawState = {}, slotId = 'slot_1') {
     const safeSlot = sanitizeSlotId(slotId);
     const now = Date.now();
-    const detectedSourceVersion =
-      Number(rawState.schemaVersion ?? rawState.version ?? SAVE_SCHEMA_VERSION) ||
-      SAVE_SCHEMA_VERSION;
+    const versionProbe = validateSaveSchemaVersion(rawState, {
+      maxVersion: SAVE_SCHEMA_VERSION,
+    });
+    const detectedSourceVersion = versionProbe.ok
+      ? versionProbe.sourceVersion
+      : SAVE_SCHEMA_VERSION;
 
     const partyList = Array.isArray(rawState.party)
       ? rawState.party.map((u, idx) => normalizePartyMember(u, idx)).filter(Boolean)
@@ -3620,7 +3874,9 @@ export class SaveSlotManager {
     const currentPosition = clonePosition(
       rawState.currentPosition || heroNormalized.position
     );
-    const worldSeed = String(rawState.worldSeed ?? rawState.seed ?? 'CINDER-7042-GORGE');
+    const worldSeed = String(
+      rawState.worldSeed ?? rawState.seed ?? rawState.world?.seed ?? 'CINDER-7042-GORGE'
+    );
     const deductionExhibits = Array.isArray(rawState.deductionBoardExhibits)
       ? [...rawState.deductionBoardExhibits]
       : Array.isArray(rawState.clues)
@@ -3773,22 +4029,40 @@ export class SaveSlotManager {
           .filter(([, status]) => status === 'completed')
           .map(([id]) => id);
 
-    const characterFaceMorphAndOrigin = normalizeCharacterFaceMorphAndOriginV19(
-      rawState.characterFaceMorphAndOrigin ?? null,
-      heroNormalized
-    );
-    const wardrobeFashionAndDyes = normalizeWardrobeFashionAndDyesV19(
-      rawState.wardrobeFashionAndDyes ?? null,
-      characterFaceMorphAndOrigin
-    );
-    const leasedPremisesAndStaff = normalizeLeasedPremisesAndStaffV19(
-      rawState.leasedPremisesAndStaff ?? null
-    );
+    // Bidirectional WP-00-04 adaptation of the 4 V19 fidelity marker domains
+    // (Appearance, Wardrobe, Maritime, Leased Premises) supporting BOTH legacy
+    // main.js field names (v19*) and canonical platform/contract field names.
+    const adaptedV19 = adaptAllFourV19Domains(rawState, heroNormalized, {
+      detectedSourceVersion,
+    });
+    const {
+      characterFaceMorphAndOrigin,
+      v19AppearanceSpec,
+      wardrobeFashionAndDyes,
+      v19WardrobeState,
+      leasedPremisesAndStaff,
+      v19LeasedPremisesState,
+      maritimeSeafaringState,
+      v19MaritimeState,
+      v19Fidelity,
+      extensions,
+    } = adaptedV19;
+
+    // Keep heroNormalized.v19AppearanceSpec synchronized when explicit appearance data exists
+    if (
+      rawState.v19AppearanceSpec ||
+      rawState.hero?.v19AppearanceSpec ||
+      rawState.characterFaceMorphAndOrigin ||
+      rawState.character?.appearanceMorph
+    ) {
+      heroNormalized.v19AppearanceSpec = safeCloneJson(v19AppearanceSpec, {});
+      if (finalParty[0] && finalParty[0].id === heroNormalized.id) {
+        finalParty[0].v19AppearanceSpec = safeCloneJson(v19AppearanceSpec, {});
+      }
+    }
+
     const companionPetsState = normalizeCompanionPetsStateV19(
       rawState.companionPetsState ?? null
-    );
-    const maritimeSeafaringState = normalizeMaritimeSeafaringStateV19(
-      rawState.maritimeSeafaringState ?? null
     );
     const hiddenNpcAffinityCipherBlob = normalizeHiddenNpcAffinityCipherBlobV19(
       rawState,
@@ -3814,6 +4088,29 @@ export class SaveSlotManager {
         ? this.achievementManager.getUnlockedIds()
         : [];
 
+    const resolvedSavedAt = finiteNumberOr(rawState.savedAt, now);
+    const resolvedDayCount =
+      rawState.dayCount !== undefined &&
+      rawState.dayCount !== null &&
+      Number.isFinite(Number(rawState.dayCount))
+        ? Math.max(0, Number(rawState.dayCount))
+        : 1;
+    const resolvedGold = Math.max(
+      0,
+      finiteNumberOr(
+        rawState.gold ?? rawState.goldGp ?? rawState.character?.goldGp,
+        180
+      )
+    );
+    const resolvedMithrilOre = Math.max(0, finiteNumberOr(rawState.mithrilOre, 3));
+    const resolvedPlayTime = Math.max(
+      0,
+      Math.floor(
+        finiteNumberOr(rawState.playTimeSeconds, this.getElapsedPlayTimeSeconds())
+      )
+    );
+    const resolvedRegionIdx = Math.max(0, finiteNumberOr(rawState.currentRegionIdx, 0));
+
     const corePayload = {
       version: SAVE_SCHEMA_VERSION,
       schemaVersion: SAVE_SCHEMA_VERSION,
@@ -3821,20 +4118,15 @@ export class SaveSlotManager {
       migratedFromLegacy: detectedSourceVersion < SAVE_SCHEMA_VERSION,
       slotId: safeSlot,
       slotLabel: getSlotLabel(safeSlot),
-      savedAt: Number(rawState.savedAt || now),
-      savedAtIso: new Date(Number(rawState.savedAt || now)).toISOString(),
+      savedAt: resolvedSavedAt,
+      savedAtIso: new Date(resolvedSavedAt).toISOString(),
       worldSeed,
       seed: worldSeed,
-      dayCount: Math.max(1, Number(rawState.dayCount ?? 1)),
+      dayCount: resolvedDayCount,
       timeOfDay: String(rawState.timeOfDay || 'golden_hour'),
       difficultyMode,
-      playTimeSeconds: Math.max(
-        0,
-        Math.floor(
-          Number(rawState.playTimeSeconds ?? this.getElapsedPlayTimeSeconds())
-        )
-      ),
-      currentRegionIdx: Math.max(0, Number(rawState.currentRegionIdx ?? 0)),
+      playTimeSeconds: resolvedPlayTime,
+      currentRegionIdx: resolvedRegionIdx,
       currentRegionName: String(
         rawState.currentRegionName || rawState.regionName || '碎石水车峡谷驿'
       ),
@@ -3842,8 +4134,8 @@ export class SaveSlotManager {
         rawState.regionName || rawState.currentRegionName || '碎石水车峡谷驿'
       ),
       currentPosition,
-      gold: Math.max(0, Number(rawState.gold ?? 180)),
-      mithrilOre: Math.max(0, Number(rawState.mithrilOre ?? 3)),
+      gold: resolvedGold,
+      mithrilOre: resolvedMithrilOre,
       hero: heroNormalized,
       party: finalParty,
       inventory: normalizedInventory,
@@ -3876,7 +4168,7 @@ export class SaveSlotManager {
       interconnectedSagaSnapshot,
       subterraneanLabyrinthState,
       ecologyAndHomesteadV18,
-      // V19 Eight Persisted Subsystems
+      // V19 Eight Persisted Subsystems (Canonical Platform Fields)
       characterFaceMorphAndOrigin,
       wardrobeFashionAndDyes,
       leasedPremisesAndStaff,
@@ -3885,6 +4177,13 @@ export class SaveSlotManager {
       hiddenNpcAffinityCipherBlob,
       productionAndEcologyState,
       multiplayerSessionPrefs,
+      // V19 Runtime Mirror Fields (Lossless Bidirectional Fidelity with src/main.js)
+      v19AppearanceSpec,
+      v19WardrobeState,
+      v19MaritimeState,
+      v19LeasedPremisesState,
+      v19Fidelity,
+      extensions,
       xpAndProgression,
       defeatedEnemyIds: defeatedList,
       defeatedEnemies: defeatedList,
@@ -3977,15 +4276,26 @@ export class SaveSlotManager {
             captured.characterFaceMorphAndOrigin ??
             gameApp.characterFaceMorphAndOrigin ??
             null,
+          v19AppearanceSpec:
+            captured.v19AppearanceSpec ??
+            gameApp.party?.[0]?.v19AppearanceSpec ??
+            null,
           wardrobeFashionAndDyes:
             captured.wardrobeFashionAndDyes ??
-            gameApp.wardrobeSystem?.serializeWardrobeState?.() ??
             gameApp.wardrobeFashionAndDyes ??
+            null,
+          v19WardrobeState:
+            captured.v19WardrobeState ??
+            gameApp.wardrobeSystem?.serializeWardrobeState?.() ??
             null,
           leasedPremisesAndStaff:
             captured.leasedPremisesAndStaff ??
             gameApp.premisesSystem?.serialize?.() ??
             gameApp.leasedPremisesAndStaff ??
+            null,
+          v19LeasedPremisesState:
+            captured.v19LeasedPremisesState ??
+            gameApp.leasedPremisesManager?.serializeLeasedPremisesState?.() ??
             null,
           companionPetsState:
             captured.companionPetsState ??
@@ -3996,6 +4306,10 @@ export class SaveSlotManager {
             captured.maritimeSeafaringState ??
             gameApp.maritimeSystem?.serialize?.() ??
             gameApp.maritimeSeafaringState ??
+            null,
+          v19MaritimeState:
+            captured.v19MaritimeState ??
+            gameApp.maritimeDirector?.serializeState?.() ??
             null,
           hiddenNpcAffinityCipherBlob:
             captured.hiddenNpcAffinityCipherBlob ??
@@ -4115,32 +4429,34 @@ export class SaveSlotManager {
           gameApp.ecologyAndHomesteadV18 ||
           gameApp.farmingSystem?.serializeEcologyV18?.() ||
           null,
-        characterFaceMorphAndOrigin: gameApp.characterFaceMorphAndOrigin || null,
-        wardrobeFashionAndDyes:
-          gameApp.wardrobeSystem?.serializeWardrobeState?.() ||
-          gameApp.wardrobeFashionAndDyes ||
-          null,
+        characterFaceMorphAndOrigin: gameApp.characterFaceMorphAndOrigin ?? null,
+        v19AppearanceSpec: gameApp.party?.[0]?.v19AppearanceSpec ?? null,
+        wardrobeFashionAndDyes: gameApp.wardrobeFashionAndDyes ?? null,
+        v19WardrobeState: gameApp.wardrobeSystem?.serializeWardrobeState?.() ?? null,
         leasedPremisesAndStaff:
-          gameApp.premisesSystem?.serialize?.() ||
-          gameApp.leasedPremisesAndStaff ||
+          gameApp.premisesSystem?.serialize?.() ??
+          gameApp.leasedPremisesAndStaff ??
           null,
+        v19LeasedPremisesState:
+          gameApp.leasedPremisesManager?.serializeLeasedPremisesState?.() ?? null,
         companionPetsState:
-          gameApp.petSystem?.serialize?.() ||
-          gameApp.companionPetsState ||
+          gameApp.petSystem?.serialize?.() ??
+          gameApp.companionPetsState ??
           null,
         maritimeSeafaringState:
-          gameApp.maritimeSystem?.serialize?.() ||
-          gameApp.maritimeSeafaringState ||
+          gameApp.maritimeSystem?.serialize?.() ??
+          gameApp.maritimeSeafaringState ??
           null,
+        v19MaritimeState: gameApp.maritimeDirector?.serializeState?.() ?? null,
         hiddenNpcAffinityCipherBlob:
-          gameApp.hiddenAffinityEngine?.serializeOpaqueBondSnapshot?.() ||
-          gameApp.npcLifeDirector?.affinityEngine?.serializeOpaqueBondSnapshot?.() ||
-          gameApp.hiddenNpcAffinityCipherBlob ||
+          gameApp.hiddenAffinityEngine?.serializeOpaqueBondSnapshot?.() ??
+          gameApp.npcLifeDirector?.affinityEngine?.serializeOpaqueBondSnapshot?.() ??
+          gameApp.hiddenNpcAffinityCipherBlob ??
           null,
-        productionAndEcologyState: gameApp.productionAndEcologyState || null,
+        productionAndEcologyState: gameApp.productionAndEcologyState ?? null,
         multiplayerSessionPrefs:
-          gameApp.multiplayerCoordinator?.serializeSessionPrefs?.() ||
-          gameApp.multiplayerSessionPrefs ||
+          gameApp.multiplayerCoordinator?.serializeSessionPrefs?.() ??
+          gameApp.multiplayerSessionPrefs ??
           null,
         defeatedEnemyIds,
         lootedChestIds,
@@ -4151,13 +4467,17 @@ export class SaveSlotManager {
     );
   }
 
-  _extractSummary(snapshot, slotId, storageBackend = 'localStorage') {
+  _extractSummary(snapshot, slotId, storageBackend = 'localStorage', extra = {}) {
     const safeSlot = sanitizeSlotId(slotId);
     if (!snapshot || typeof snapshot !== 'object') {
       return {
         slotId: safeSlot,
         slotLabel: getSlotLabel(safeSlot),
-        exists: false,
+        exists: Boolean(extra.exists),
+        corrupted: Boolean(extra.corrupted),
+        checksumVerified: extra.checksumVerified ?? false,
+        errorCode: extra.errorCode ?? null,
+        errorMessage: extra.errorMessage ?? null,
         savedAt: null,
         heroName: '',
         heroClass: '',
@@ -4172,7 +4492,7 @@ export class SaveSlotManager {
         playTimeSeconds: 0,
         gold: 0,
         worldSeed: '',
-        storageBackend: 'none'
+        storageBackend: extra.exists ? storageBackend : 'none'
       };
     }
 
@@ -4184,24 +4504,43 @@ export class SaveSlotManager {
           ? snapshot.guildState.currentRank
           : 'UNREGISTERED';
 
-    const mountCarryKg = Number(snapshot.mountBondAndPackState?.totalCarryCapacityBonusKg || 0);
-    const spatialCarryKg = Number(
-      snapshot.isekaiGuildAndAppraisalState?.spatialCarryCapacityBonusKg || 0
+    const mountCarryKg = finiteNumberOr(snapshot.mountBondAndPackState?.totalCarryCapacityBonusKg, 0);
+    const spatialCarryKg = finiteNumberOr(
+      snapshot.isekaiGuildAndAppraisalState?.spatialCarryCapacityBonusKg,
+      0
     );
+
+    const leasedPremisesCount = Array.isArray(snapshot.leasedPremisesAndStaff?.leasedPremises)
+      ? snapshot.leasedPremisesAndStaff.leasedPremises.length
+      : Array.isArray(snapshot.v19LeasedPremisesState?.leases)
+        ? snapshot.v19LeasedPremisesState.leases.length
+        : 0;
+    const ownedVesselsCount = Array.isArray(snapshot.maritimeSeafaringState?.ownedOrCharteredVessels)
+      ? snapshot.maritimeSeafaringState.ownedOrCharteredVessels.length
+      : Array.isArray(snapshot.v19MaritimeState?.ownedVesselIds)
+        ? snapshot.v19MaritimeState.ownedVesselIds.length
+        : 0;
+    const discoveredIslandsCount = Array.isArray(snapshot.maritimeSeafaringState?.discoveredOffshoreIslandIds)
+      ? snapshot.maritimeSeafaringState.discoveredOffshoreIslandIds.length
+      : Array.isArray(snapshot.v19MaritimeState?.discoveredIslandIds)
+        ? snapshot.v19MaritimeState.discoveredIslandIds.length
+        : 0;
 
     return {
       slotId: safeSlot,
       slotLabel: snapshot.slotLabel || getSlotLabel(safeSlot),
       exists: true,
-      savedAt: Number(snapshot.savedAt || 0),
+      corrupted: Boolean(extra.corrupted),
+      checksumVerified: extra.checksumVerified ?? true,
+      savedAt: finiteNumberOr(snapshot.savedAt, 0),
       savedAtIso: snapshot.savedAtIso || '',
       heroName: String(snapshot.hero?.name || '艾尔文·星烬'),
       heroClass: String(snapshot.hero?.classId || 'wizard'),
-      level: Number(snapshot.hero?.level || 1),
+      level: finiteNumberOr(snapshot.hero?.level, 1),
       guildRank,
       difficultyMode: String(snapshot.difficultyMode || 'balanced'),
       regionName: String(snapshot.currentRegionName || snapshot.regionName || '碎石水车峡谷驿'),
-      dayCount: Number(snapshot.dayCount || 1),
+      dayCount: finiteNumberOr(snapshot.dayCount, 1),
       timeOfDay: String(snapshot.timeOfDay || 'golden_hour'),
       season: String(snapshot.seasonWeatherState?.season || 'autumn'),
       weather: String(
@@ -4209,8 +4548,8 @@ export class SaveSlotManager {
           snapshot.seasonWeatherState?.weather ||
           'falling_leaves'
       ),
-      playTimeSeconds: Number(snapshot.playTimeSeconds || 0),
-      gold: Number(snapshot.gold || 0),
+      playTimeSeconds: finiteNumberOr(snapshot.playTimeSeconds, 0),
+      gold: finiteNumberOr(snapshot.gold ?? snapshot.goldGp, 0),
       worldSeed: String(snapshot.worldSeed || snapshot.seed || ''),
       partySize: Array.isArray(snapshot.party) ? snapshot.party.length : 1,
       carryCapacityBonusKg: mountCarryKg,
@@ -4236,75 +4575,210 @@ export class SaveSlotManager {
       deepestStratumId: String(
         snapshot.subterraneanLabyrinthState?.deepestStratumId || 'surface'
       ),
-      originId: String(snapshot.characterFaceMorphAndOrigin?.originId || 'origin_border_hunter'),
+      originId: String(
+        snapshot.characterFaceMorphAndOrigin?.originId ||
+          snapshot.v19AppearanceSpec?.originId ||
+          'origin_border_hunter'
+      ),
       unlockedFashionCount: Array.isArray(snapshot.wardrobeFashionAndDyes?.unlockedGarmentIds)
         ? snapshot.wardrobeFashionAndDyes.unlockedGarmentIds.length
         : 0,
-      leasedPremisesCount: Array.isArray(snapshot.leasedPremisesAndStaff?.leasedPremises)
-        ? snapshot.leasedPremisesAndStaff.leasedPremises.length
-        : 0,
+      leasedPremisesCount,
       adoptedPetsCount: Array.isArray(snapshot.companionPetsState?.adoptedPets)
         ? snapshot.companionPetsState.adoptedPets.length
         : 0,
-      ownedVesselsCount: Array.isArray(snapshot.maritimeSeafaringState?.ownedOrCharteredVessels)
-        ? snapshot.maritimeSeafaringState.ownedOrCharteredVessels.length
-        : 0,
-      discoveredIslandsCount: Array.isArray(snapshot.maritimeSeafaringState?.discoveredOffshoreIslandIds)
-        ? snapshot.maritimeSeafaringState.discoveredOffshoreIslandIds.length
-        : 0,
+      ownedVesselsCount,
+      discoveredIslandsCount,
       learnedBardicScoresCount: Array.isArray(snapshot.productionAndEcologyState?.learnedBardicScoreIds)
         ? snapshot.productionAndEcologyState.learnedBardicScoreIds.length
         : 0,
-      schemaVersion: Number(snapshot.schemaVersion || snapshot.version || SAVE_SCHEMA_VERSION),
+      schemaVersion: finiteNumberOr(snapshot.schemaVersion ?? snapshot.version, SAVE_SCHEMA_VERSION),
       storageBackend
     };
   }
 
   async saveSlot(slotId, campaignState) {
     const safeSlot = sanitizeSlotId(slotId);
-    const snapshot = this.buildNormalizedSnapshot(campaignState, safeSlot);
-    const jsonStr = JSON.stringify(snapshot, null, 2);
 
-    safeStorageSet(this._localKey(safeSlot), jsonStr);
-    if (safeSlot === 'slot_1' || safeSlot === 'autosave') {
-      safeStorageSet(LEGACY_SAVE_STORAGE_KEY, jsonStr);
+    // 1. Pre-validate serializability BEFORE touching any storage (prevents silent data loss / clobber)
+    const serialCheck = validateSavePayloadSerializability(campaignState);
+    if (!serialCheck.ok) {
+      return {
+        ...serialCheck,
+        slotId: safeSlot,
+        storageBackend: 'none',
+      };
     }
 
+    // 2. Validate source schema version (reject future >19 or invalid/unknown versions)
+    const verCheck = validateSaveSchemaVersion(campaignState, {
+      maxVersion: SAVE_SCHEMA_VERSION,
+    });
+    if (!verCheck.ok) {
+      return {
+        ...verCheck,
+        slotId: safeSlot,
+        storageBackend: 'none',
+      };
+    }
+
+    // 3. Protect existing future-schema slots from accidental downgrade-overwrite
+    const futureProtection = this._inspectExistingSlotForFutureVersion(safeSlot);
+    if (futureProtection) {
+      return futureProtection;
+    }
+
+    // 4. Build normalized snapshot and serialize cleanly
+    let snapshot = null;
+    let jsonStr = '';
+    try {
+      snapshot = this.buildNormalizedSnapshot(campaignState, safeSlot);
+      jsonStr = JSON.stringify(snapshot, null, 2);
+    } catch (err) {
+      const msg = `Save snapshot serialization failed: ${err?.message || String(err)}`;
+      return {
+        ok: false,
+        slotId: safeSlot,
+        code: 'VALIDATION_FAILED',
+        errorCode: 'VALIDATION_FAILED',
+        message: msg,
+        errorMessage: msg,
+        error: msg,
+        recoverable: false,
+        storageBackend: 'none',
+      };
+    }
+
+    // 5. Attempt durable persistence (Tauri Steam Cloud and/or localStorage with readback check)
+    //    NEVER destructively overwrite LEGACY_SAVE_STORAGE_KEY!
+    const inTauri = isTauriRuntime();
+    let nativeOk = false;
     let nativePath = null;
-    if (isTauriRuntime()) {
-      const nativeRes = await invokeTauriCommand('save_campaign_slot', {
+    let nativeError = null;
+
+    if (inTauri) {
+      const tauriRes = await invokeTauriCommandDetailed('save_campaign_slot', {
         slotName: safeSlot,
-        payloadJson: jsonStr
+        payloadJson: jsonStr,
       });
-      if (nativeRes && typeof nativeRes === 'object' && nativeRes.path) {
-        nativePath = nativeRes.path;
-      } else if (typeof nativeRes === 'string') {
-        nativePath = nativeRes;
+      if (tauriRes.ok) {
+        const nativeRes = tauriRes.value;
+        if (nativeRes && typeof nativeRes === 'object' && nativeRes.ok !== false && (nativeRes.path || nativeRes.saved || nativeRes.ok === true)) {
+          nativeOk = true;
+          nativePath = nativeRes.path || null;
+        } else if (typeof nativeRes === 'string' && nativeRes.trim().length > 0) {
+          nativeOk = true;
+          nativePath = nativeRes;
+        } else {
+          nativeError =
+            (nativeRes && typeof nativeRes === 'object' && (nativeRes.error || nativeRes.message)) ||
+            'Native Tauri save returned an empty or failed response';
+        }
+      } else {
+        nativeError = tauriRes.errorMessage;
       }
     }
 
-    return {
-      ok: true,
-      slotId: safeSlot,
-      nativePath,
-      storageBackend: nativePath ? 'tauri_steam_cloud' : 'localStorage',
-      summary: this._extractSummary(
+    const localWrite = writeDurableLocalStorage(this._localKey(safeSlot), jsonStr);
+
+    if (inTauri) {
+      if (nativeOk) {
+        return {
+          ok: true,
+          slotId: safeSlot,
+          nativePath,
+          storageBackend: 'tauri_steam_cloud',
+          checksum: snapshot.checksum,
+          crc32Signature: snapshot.crc32Signature,
+          summary: this._extractSummary(snapshot, safeSlot, 'tauri_steam_cloud'),
+          snapshot,
+        };
+      }
+      if (localWrite.ok) {
+        return {
+          ok: true,
+          slotId: safeSlot,
+          nativePath: null,
+          storageBackend: 'localStorage',
+          nativeFallbackUsed: true,
+          nativeError,
+          checksum: snapshot.checksum,
+          crc32Signature: snapshot.crc32Signature,
+          summary: this._extractSummary(snapshot, safeSlot, 'localStorage'),
+          snapshot,
+        };
+      }
+      const failCode =
+        localWrite.code === 'STORAGE_QUOTA_EXCEEDED'
+          ? 'STORAGE_QUOTA_EXCEEDED'
+          : 'ATOMIC_WRITE_FAILED';
+      const failMsg = `Native Tauri save failed (${nativeError || 'unknown error'}) and localStorage fallback failed (${localWrite.errorMessage})`;
+      return {
+        ok: false,
+        slotId: safeSlot,
+        code: failCode,
+        errorCode: failCode,
+        message: failMsg,
+        errorMessage: failMsg,
+        error: failMsg,
+        recoverable: localWrite.recoverable ?? true,
+        storageBackend: 'none',
+        nativeError,
+        localError: localWrite.errorMessage,
+      };
+    }
+
+    if (localWrite.ok) {
+      return {
+        ok: true,
+        slotId: safeSlot,
+        nativePath: null,
+        storageBackend: 'localStorage',
+        checksum: snapshot.checksum,
+        crc32Signature: snapshot.crc32Signature,
+        summary: this._extractSummary(snapshot, safeSlot, 'localStorage'),
         snapshot,
-        safeSlot,
-        nativePath ? 'tauri_steam_cloud' : 'localStorage'
-      ),
-      snapshot
+      };
+    }
+
+    if (this.allowMemoryFallback === true) {
+      this._memorySlots.set(this._localKey(safeSlot), jsonStr);
+      return {
+        ok: true,
+        ephemeralMemoryOnly: true,
+        storageWarning: localWrite.errorMessage,
+        slotId: safeSlot,
+        nativePath: null,
+        storageBackend: 'memory',
+        checksum: snapshot.checksum,
+        crc32Signature: snapshot.crc32Signature,
+        summary: this._extractSummary(snapshot, safeSlot, 'memory'),
+        snapshot,
+      };
+    }
+
+    return {
+      ok: false,
+      slotId: safeSlot,
+      code: localWrite.code,
+      errorCode: localWrite.errorCode,
+      message: localWrite.errorMessage,
+      errorMessage: localWrite.errorMessage,
+      error: localWrite.errorMessage,
+      recoverable: Boolean(localWrite.recoverable),
+      storageBackend: 'none',
     };
   }
 
-  async loadSlot(slotId) {
+  async loadSlotDetailed(slotId, options = {}) {
     const safeSlot = sanitizeSlotId(slotId);
     let rawJson = null;
     let backend = 'localStorage';
+    let readError = null;
 
     if (isTauriRuntime()) {
       const nativePayload = await invokeTauriCommand('load_campaign_slot', {
-        slotName: safeSlot
+        slotName: safeSlot,
       });
       if (typeof nativePayload === 'string' && nativePayload.trim().length > 0) {
         rawJson = nativePayload;
@@ -4312,21 +4786,74 @@ export class SaveSlotManager {
       }
     }
 
-    if (!rawJson) {
-      rawJson = safeStorageGet(this._localKey(safeSlot));
-      if (!rawJson && (safeSlot === 'slot_1' || safeSlot === 'autosave')) {
-        rawJson = safeStorageGet(LEGACY_SAVE_STORAGE_KEY);
+    if (rawJson === null) {
+      const primaryRead = readDurableLocalStorage(this._localKey(safeSlot));
+      if (primaryRead.ok) {
+        rawJson = primaryRead.value;
+        backend = 'localStorage';
+        // Read-only legacy fallback ONLY when primary slot_1 key is genuinely absent (null)
+        if (rawJson === null && safeSlot === 'slot_1') {
+          const legacyRead = readDurableLocalStorage(LEGACY_SAVE_STORAGE_KEY);
+          if (legacyRead.ok && legacyRead.value !== null) {
+            rawJson = legacyRead.value;
+            backend = 'localStorage';
+          }
+        }
+      } else {
+        readError = primaryRead;
+        if (this.allowMemoryFallback === true && this._memorySlots.has(this._localKey(safeSlot))) {
+          rawJson = this._memorySlots.get(this._localKey(safeSlot));
+          backend = 'memory';
+          readError = null;
+        }
       }
     }
 
-    if (!rawJson) {
-      return null;
+    if (readError && rawJson === null) {
+      const fail = {
+        ok: false,
+        slotId: safeSlot,
+        code: readError.code || 'STORAGE_UNAVAILABLE',
+        errorCode: readError.errorCode || readError.code || 'STORAGE_UNAVAILABLE',
+        message: readError.errorMessage || 'Storage unavailable',
+        errorMessage: readError.errorMessage || 'Storage unavailable',
+        error: readError.errorMessage || 'Storage unavailable',
+        recoverable: false,
+        storageBackend: 'none',
+      };
+      this.lastLoadError = fail;
+      return fail;
     }
 
-    const parsedResult = this.importSaveFromJsonString(rawJson, null);
-    if (!parsedResult.ok) {
-      return null;
+    if (rawJson === null) {
+      const notFoundMsg = `Save slot "${safeSlot}" does not exist`;
+      const fail = {
+        ok: false,
+        slotId: safeSlot,
+        code: 'SLOT_NOT_FOUND',
+        errorCode: 'SLOT_NOT_FOUND',
+        message: notFoundMsg,
+        errorMessage: notFoundMsg,
+        error: notFoundMsg,
+        recoverable: true,
+        storageBackend: backend,
+      };
+      this.lastLoadError = fail;
+      return fail;
     }
+
+    const parsedResult = this.importSaveFromJsonString(rawJson, null, options);
+    if (!parsedResult.ok) {
+      const fail = {
+        ...parsedResult,
+        slotId: safeSlot,
+        storageBackend: backend,
+      };
+      this.lastLoadError = fail;
+      return fail;
+    }
+
+    this.lastLoadError = null;
 
     if (
       this.achievementManager &&
@@ -4339,15 +4866,36 @@ export class SaveSlotManager {
       );
     }
 
-    this.setBasePlayTimeSeconds(parsedResult.snapshot.playTimeSeconds || 0);
+    this.setBasePlayTimeSeconds(parsedResult.snapshot.playTimeSeconds ?? 0);
     const loadedSnap = { ...parsedResult.snapshot };
     Object.defineProperty(loadedSnap, '_loadedFromBackend', {
       value: backend,
       enumerable: false,
       configurable: true,
-      writable: true
+      writable: true,
     });
-    return loadedSnap;
+
+    return {
+      ok: true,
+      slotId: safeSlot,
+      storageBackend: backend,
+      checksumVerified: parsedResult.checksumVerified,
+      migratedFromVersion: parsedResult.migratedFromVersion,
+      snapshot: loadedSnap,
+      envelope: toCanonicalSaveEnvelope(loadedSnap),
+    };
+  }
+
+  async load(slotId, options = {}) {
+    return this.loadSlotDetailed(slotId, options);
+  }
+
+  async loadSlot(slotId, options = {}) {
+    const detailed = await this.loadSlotDetailed(slotId, options);
+    if (!detailed.ok) {
+      return null;
+    }
+    return detailed.snapshot;
   }
 
   async listSlots() {
@@ -4371,38 +4919,68 @@ export class SaveSlotManager {
           slotId: def.id,
           slotLabel: def.label,
           exists: true,
-          savedAt: Number(nativeMeta.savedAt || 0),
+          corrupted: false,
+          checksumVerified: true,
+          savedAt: finiteNumberOr(nativeMeta.savedAt, 0),
           savedAtIso: nativeMeta.savedAt
             ? new Date(Number(nativeMeta.savedAt)).toISOString()
             : '',
           heroName: String(nativeMeta.heroName || '艾尔文·星烬'),
           heroClass: String(nativeMeta.heroClass || 'wizard'),
-          level: Number(nativeMeta.level || 1),
+          level: finiteNumberOr(nativeMeta.level, 1),
           guildRank: String(nativeMeta.guildRank || 'UNREGISTERED'),
           difficultyMode: String(nativeMeta.difficultyMode || 'balanced'),
           regionName: String(nativeMeta.regionName || '碎石水车峡谷驿'),
-          dayCount: Number(nativeMeta.dayCount || 1),
+          dayCount: finiteNumberOr(nativeMeta.dayCount, 1),
           timeOfDay: String(nativeMeta.timeOfDay || 'golden_hour'),
           season: String(nativeMeta.season || 'autumn'),
           weather: String(nativeMeta.weather || 'falling_leaves'),
-          playTimeSeconds: Number(nativeMeta.playTimeSeconds || 0),
-          gold: Number(nativeMeta.gold || 0),
+          playTimeSeconds: finiteNumberOr(nativeMeta.playTimeSeconds, 0),
+          gold: finiteNumberOr(nativeMeta.gold, 0),
           worldSeed: String(nativeMeta.worldSeed || ''),
-          fileSizeBytes: Number(nativeMeta.fileSizeBytes || 0),
+          fileSizeBytes: finiteNumberOr(nativeMeta.fileSizeBytes, 0),
           storageBackend: 'tauri_steam_cloud'
         });
         continue;
       }
 
-      const localRaw = safeStorageGet(this._localKey(def.id));
-      if (localRaw) {
-        try {
-          const parsed = JSON.parse(localRaw);
-          summaries.push(this._extractSummary(parsed, def.id, 'localStorage'));
-          continue;
-        } catch (_err) {
-          // Corrupted local entry treated as empty
+      let localRaw = null;
+      let localBackend = 'localStorage';
+      const primaryRead = readDurableLocalStorage(this._localKey(def.id));
+      if (primaryRead.ok) {
+        localRaw = primaryRead.value;
+        if (localRaw === null && def.id === 'slot_1') {
+          const legacyRead = readDurableLocalStorage(LEGACY_SAVE_STORAGE_KEY);
+          if (legacyRead.ok && legacyRead.value !== null) {
+            localRaw = legacyRead.value;
+          }
         }
+      } else if (this.allowMemoryFallback === true && this._memorySlots.has(this._localKey(def.id))) {
+        localRaw = this._memorySlots.get(this._localKey(def.id));
+        localBackend = 'memory';
+      }
+
+      if (localRaw !== null) {
+        const probe = this.importSaveFromJsonString(localRaw, null);
+        if (probe.ok) {
+          summaries.push(
+            this._extractSummary(probe.snapshot, def.id, localBackend, {
+              corrupted: false,
+              checksumVerified: probe.checksumVerified,
+            })
+          );
+          continue;
+        }
+        summaries.push(
+          this._extractSummary(null, def.id, localBackend, {
+            exists: true,
+            corrupted: true,
+            checksumVerified: false,
+            errorCode: probe.errorCode || probe.code,
+            errorMessage: probe.errorMessage || probe.message,
+          })
+        );
+        continue;
       }
 
       summaries.push(this._extractSummary(null, def.id, 'none'));
@@ -4413,9 +4991,26 @@ export class SaveSlotManager {
 
   async deleteSlot(slotId) {
     const safeSlot = sanitizeSlotId(slotId);
-    safeStorageRemove(this._localKey(safeSlot));
+    const localDel = removeDurableLocalStorage(this._localKey(safeSlot));
+    const memHad = this._memorySlots.delete(this._localKey(safeSlot));
+    let nativeOk = false;
     if (isTauriRuntime()) {
-      await invokeTauriCommand('delete_campaign_slot', { slotName: safeSlot });
+      const tauriRes = await invokeTauriCommandDetailed('delete_campaign_slot', {
+        slotName: safeSlot,
+      });
+      nativeOk = tauriRes.ok;
+    }
+    if (!localDel.ok && !nativeOk && !memHad && !this.allowMemoryFallback) {
+      return {
+        ok: false,
+        slotId: safeSlot,
+        code: localDel.code || 'STORAGE_UNAVAILABLE',
+        errorCode: localDel.errorCode || localDel.code || 'STORAGE_UNAVAILABLE',
+        message: localDel.errorMessage || 'Storage unavailable',
+        errorMessage: localDel.errorMessage || 'Storage unavailable',
+        error: localDel.errorMessage || 'Storage unavailable',
+        recoverable: false,
+      };
     }
     return { ok: true, slotId: safeSlot };
   }
@@ -4539,27 +5134,75 @@ export class SaveSlotManager {
 
   importSaveFromJsonString(jsonStr, targetSlotId = null, options = {}) {
     if (typeof jsonStr !== 'string' || jsonStr.trim().length === 0) {
-      return { ok: false, error: '导入的存档内容为空' };
+      const msg = '导入的存档内容为空';
+      return {
+        ok: false,
+        code: 'CORRUPTED_JSON',
+        errorCode: 'CORRUPTED_JSON',
+        message: msg,
+        errorMessage: msg,
+        error: msg,
+        recoverable: false,
+      };
     }
 
     let parsed = null;
     try {
       parsed = JSON.parse(jsonStr);
     } catch (_err) {
-      return { ok: false, error: '存档 JSON 语法解析失败，文件可能已损坏' };
+      const msg = '存档 JSON 语法解析失败，文件可能已损坏或被截断';
+      return {
+        ok: false,
+        code: 'CORRUPTED_JSON',
+        errorCode: 'CORRUPTED_JSON',
+        message: msg,
+        errorMessage: msg,
+        error: msg,
+        recoverable: false,
+      };
     }
 
-    if (!parsed || typeof parsed !== 'object') {
-      return { ok: false, error: '存档结构无效：根对象不存在' };
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      const msg = '存档结构无效：根对象不存在';
+      return {
+        ok: false,
+        code: 'CORRUPTED_JSON',
+        errorCode: 'CORRUPTED_JSON',
+        message: msg,
+        errorMessage: msg,
+        error: msg,
+        recoverable: false,
+      };
+    }
+
+    const verCheck = validateSaveSchemaVersion(parsed, {
+      maxVersion: SAVE_SCHEMA_VERSION,
+    });
+    if (!verCheck.ok) {
+      return {
+        ...verCheck,
+        slotId: targetSlotId ? sanitizeSlotId(targetSlotId) : sanitizeSlotId(parsed.slotId || 'slot_1'),
+      };
     }
 
     const hasValidIdentity = Boolean(
-      parsed.seed || parsed.worldSeed || parsed.hero || Array.isArray(parsed.party)
+      parsed.seed ||
+        parsed.worldSeed ||
+        parsed.world?.seed ||
+        parsed.hero ||
+        parsed.character ||
+        Array.isArray(parsed.party)
     );
     if (!hasValidIdentity) {
+      const msg = '非《烬冠之门》有效战役卷宗：缺少世界界铭或远征队字段';
       return {
         ok: false,
-        error: '非《烬冠之门》有效战役卷宗：缺少世界界铭或远征队字段'
+        code: 'VALIDATION_FAILED',
+        errorCode: 'VALIDATION_FAILED',
+        message: msg,
+        errorMessage: msg,
+        error: msg,
+        recoverable: false,
       };
     }
 
@@ -4568,30 +5211,59 @@ export class SaveSlotManager {
       ? sanitizeSlotId(targetSlotId)
       : sanitizeSlotId(parsed.slotId || 'slot_1');
 
-    if ((options?.strictChecksum || options?.rejectOnTamper) && integrity.tamperDetected) {
+    if (integrity.tamperDetected && options?.allowTampered !== true) {
+      const msg = '存档 FNV-1a/CRC32 校验和不匹配，检测到存档数据损坏或篡改';
       return {
         ok: false,
         slotId: resolvedSlot,
+        code: 'CHECKSUM_MISMATCH',
+        errorCode: 'CHECKSUM_MISMATCH',
+        message: msg,
+        errorMessage: msg,
+        error: msg,
+        recoverable: false,
         checksumVerified: false,
         tamperDetected: true,
         expectedChecksum: integrity.expectedChecksum,
         providedChecksum: integrity.providedChecksum,
-        error: '存档 FNV-1a 校验和不匹配，检测到存档数据篡改'
       };
     }
 
     const normalized = this.buildNormalizedSnapshot(parsed, resolvedSlot);
+    let persistedBackend = 'none';
 
     if (targetSlotId) {
-      const serialized = JSON.stringify(normalized, null, 2);
-      safeStorageSet(this._localKey(resolvedSlot), serialized);
-      if (resolvedSlot === 'slot_1' || resolvedSlot === 'autosave') {
-        safeStorageSet(LEGACY_SAVE_STORAGE_KEY, serialized);
+      const futureProtection = this._inspectExistingSlotForFutureVersion(resolvedSlot);
+      if (futureProtection) {
+        return futureProtection;
       }
+
+      const serialized = JSON.stringify(normalized, null, 2);
+      const localWrite = writeDurableLocalStorage(this._localKey(resolvedSlot), serialized);
+
+      if (localWrite.ok) {
+        persistedBackend = 'localStorage';
+      } else if (this.allowMemoryFallback === true) {
+        this._memorySlots.set(this._localKey(resolvedSlot), serialized);
+        persistedBackend = 'memory';
+      } else {
+        return {
+          ok: false,
+          slotId: resolvedSlot,
+          code: localWrite.code,
+          errorCode: localWrite.errorCode,
+          message: localWrite.errorMessage,
+          errorMessage: localWrite.errorMessage,
+          error: localWrite.errorMessage,
+          recoverable: Boolean(localWrite.recoverable),
+          storageBackend: 'none',
+        };
+      }
+
       if (isTauriRuntime()) {
         invokeTauriCommand('save_campaign_slot', {
           slotName: resolvedSlot,
-          payloadJson: serialized
+          payloadJson: serialized,
         });
       }
       if (this.achievementManager && Array.isArray(normalized.unlockedAchievements)) {
@@ -4605,6 +5277,7 @@ export class SaveSlotManager {
     return {
       ok: true,
       slotId: resolvedSlot,
+      storageBackend: persistedBackend,
       checksumVerified: integrity.checksumVerified,
       tamperDetected: integrity.tamperDetected,
       expectedChecksum: integrity.expectedChecksum,
@@ -4636,6 +5309,12 @@ export function migrateSavePayloadToV19(rawState = {}, slotId = 'slot_1') {
 export function migrateLegacySaveToV18(rawState = {}, slotId = 'slot_1') {
   return migrateSavePayloadToV19(rawState, slotId);
 }
+
+export {
+  adaptLegacyCapturePayload,
+  extractRuntimeRestoreBundle,
+  toCanonicalSaveEnvelope,
+};
 
 /* ==========================================================================
  * 3. STEAM DECK / XBOX / DUALSENSE HTML5 GAMEPAD CONTROLLER

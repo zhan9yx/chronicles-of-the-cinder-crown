@@ -1,0 +1,667 @@
+{
+  "schemaVersion": 1,
+  "contractVersion": 1,
+  "auditBaseline": {
+    "version": "V19",
+    "gitCommit": "1f9604198cf0042491d91e7c4d5693892a1ef40e",
+    "blueprintSource": "docs/V19_DEEP_AUDIT_AND_REMEDIATION_PLAN.md#section-3.4.2",
+    "redline": "Original 16 V19 audit PNG files in docs/screenshots/ are strictly immutable; never delete, overwrite, or use showcase branches as proof of real player reachability."
+  },
+  "summary": {
+    "totalIndexedSlots": 17,
+    "titleScreenSlots": 1,
+    "sceneScreenshotCount": 16,
+    "showcaseBranchSource": "src/main.js:22897-24153"
+  },
+  "entries": [
+    {
+      "index": 0,
+      "id": "title_screen",
+      "slotKind": "title_screen",
+      "filename": null,
+      "relativePath": null,
+      "existsOnDisk": false,
+      "captureStatus": "reserved_title_baseline_slot",
+      "immutable": false,
+      "titleZh": "实时标题主菜单",
+      "titleEn": "Live Title Screen",
+      "featureTier": "tier0",
+      "showcaseOnlyWarning": false,
+      "auditedIssues": [
+        {
+          "severity": "P0",
+          "category": "performance_isolation",
+          "summaryZh": "标题页持续执行世界模拟，呈现高密度城镇、河流、瀑布、桥梁与NPC，未隔离WorldSession",
+          "rootCauseRef": "src/main.js:10254-10652"
+        },
+        {
+          "severity": "P0",
+          "category": "ui_hierarchy",
+          "summaryZh": "五个入口拥挤，文字偏暗，长文案争夺视觉焦点，功能动词关系不明确",
+          "rootCauseRef": "docs/V19_DEEP_AUDIT_AND_REMEDIATION_PLAN.md:3483"
+        },
+        {
+          "severity": "P0",
+          "category": "save_lifecycle",
+          "summaryZh": "异步存档扫描完成前固定初始化hasSave=false，继续游戏硬编码autosave且失败可能转向新局",
+          "rootCauseRef": "src/main.js:949-957,1192-1209,5982-5985"
+        }
+      ],
+      "remediationRequirements": [
+        "重构为标准标题菜单（继续游戏、新游戏、读取存档、设置、退出），增加背景暗化遮罩与单一主操作焦点",
+        "标题阶段World Tick、NPC Tick、地形Chunk构建严格为0，首包JS gzip不超过250KB",
+        "等待异步存档索引就绪后再启用继续游戏，禁止读取失败后静默新建战役"
+      ],
+      "targetWorkPackages": [
+        "WP-01-01",
+        "WP-02-04",
+        "WP-04-03"
+      ]
+    },
+    {
+      "index": 1,
+      "id": "v19_01",
+      "slotKind": "scene_baseline",
+      "filename": "v19_01_four_layer_water_and_double_rainbow.png",
+      "relativePath": "docs/screenshots/v19_01_four_layer_water_and_double_rainbow.png",
+      "existsOnDisk": true,
+      "immutable": true,
+      "bytes": 2047331,
+      "width": 1440,
+      "height": 900,
+      "sha256": "c7d9cf06d7efdc6754bfb50982a662cdac3c59ff60b3bfe68b6f85691e122763",
+      "titleZh": "01 四层水体与双彩虹瀑布",
+      "titleEn": "Four-Layer Water and Double Rainbow",
+      "featureTier": "tier0",
+      "showcaseOnlyWarning": true,
+      "auditedIssues": [
+        {
+          "severity": "P1",
+          "category": "visual_contrast",
+          "summaryZh": "两条高亮白带、高频体素地形与双彩虹同时抢占视觉注意力",
+          "rootCauseRef": "docs/V19_DEEP_AUDIT_AND_REMEDIATION_PLAN.md:3484"
+        },
+        {
+          "severity": "P0",
+          "category": "shader_budget",
+          "summaryZh": "四层水体着色器叠加导致高分辨率帧耗时压力",
+          "rootCauseRef": "docs/V19_DEEP_AUDIT_AND_REMEDIATION_PLAN.md:6506"
+        }
+      ],
+      "remediationRequirements": [
+        "收敛水体高光与白带亮度，按雨后日照条件触发彩虹而非全时常驻",
+        "降低远景高频体素噪点并确保瀑布水体渲染满足帧预算"
+      ],
+      "targetWorkPackages": [
+        "WP-01-03",
+        "WP-04-07"
+      ]
+    },
+    {
+      "index": 2,
+      "id": "v19_02",
+      "slotKind": "scene_baseline",
+      "filename": "v19_02_shabby_hamlet_and_non_box_cottages.png",
+      "relativePath": "docs/screenshots/v19_02_shabby_hamlet_and_non_box_cottages.png",
+      "existsOnDisk": true,
+      "immutable": true,
+      "bytes": 1748110,
+      "width": 1440,
+      "height": 900,
+      "sha256": "15299cc4c87ff062faa8ed5e3e58f204f968ef35aaa819496cf432cbd1bbc36c",
+      "titleZh": "02 寒村农舍与非方盒建筑远景",
+      "titleEn": "Shabby Hamlet and Non-Box Cottages",
+      "featureTier": "tier0",
+      "showcaseOnlyWarning": true,
+      "auditedIssues": [
+        {
+          "severity": "P1",
+          "category": "terrain_grounding",
+          "summaryZh": "大面积平直裸露台基，建筑与自然坡地地表连接突兀",
+          "rootCauseRef": "docs/V19_DEEP_AUDIT_AND_REMEDIATION_PLAN.md:3485"
+        }
+      ],
+      "remediationRequirements": [
+        "增加建筑基座坡脚过渡、挡土结构支撑与地表材质融合，消除裸露悬浮或生硬切面"
+      ],
+      "targetWorkPackages": [
+        "WP-03-01",
+        "WP-03-02"
+      ]
+    },
+    {
+      "index": 3,
+      "id": "v19_03",
+      "slotKind": "scene_baseline",
+      "filename": "v19_03_royal_capital_specialized_shops_boulevard.png",
+      "relativePath": "docs/screenshots/v19_03_royal_capital_specialized_shops_boulevard.png",
+      "existsOnDisk": true,
+      "immutable": true,
+      "bytes": 1854093,
+      "width": 1440,
+      "height": 900,
+      "sha256": "1b2eed40927ab3e0dc2d62dcde1fbcc0a30e0bd3b7f4fce401410fffb4f1b4f5",
+      "titleZh": "03 王都特种商铺大道",
+      "titleEn": "Royal Capital Specialized Shops Boulevard",
+      "featureTier": "tier0",
+      "showcaseOnlyWarning": true,
+      "auditedIssues": [
+        {
+          "severity": "P0",
+          "category": "geometry_clipping",
+          "summaryZh": "城镇街道存在草木穿插路面，远景建筑LOD切换突兀",
+          "rootCauseRef": "docs/V19_DEEP_AUDIT_AND_REMEDIATION_PLAN.md:3486"
+        }
+      ],
+      "remediationRequirements": [
+        "建立道路与建筑占地植被排斥区，补齐平滑LOD过渡与建筑严格落地检查"
+      ],
+      "targetWorkPackages": [
+        "WP-03-01",
+        "WP-03-02"
+      ]
+    },
+    {
+      "index": 4,
+      "id": "v19_04",
+      "slotKind": "scene_baseline",
+      "filename": "v19_04_character_creation_3d_turntable_wizard.png",
+      "relativePath": "docs/screenshots/v19_04_character_creation_3d_turntable_wizard.png",
+      "existsOnDisk": true,
+      "immutable": true,
+      "bytes": 1073004,
+      "width": 1440,
+      "height": 900,
+      "sha256": "f7193a8f7b6ea8403eb288eb0963af745d5be3c1bef21a39c71d7f8ecc576b38",
+      "titleZh": "04 精细创角3D转台向导",
+      "titleEn": "Character Creation 3D Turntable Wizard",
+      "featureTier": "tier0",
+      "showcaseOnlyWarning": true,
+      "auditedIssues": [
+        {
+          "severity": "P1",
+          "category": "ui_layout",
+          "summaryZh": "转台按钮竖排压缩、人物面部照明偏平、右侧面板底部空白较大",
+          "rootCauseRef": "src/ui/DiegeticHudController.js:15459-15463"
+        },
+        {
+          "severity": "P0",
+          "category": "state_contract",
+          "summaryZh": "创角提交的originId、自选能力值与外观参数在主程序开局时被monastery_scribe与默认Lv.3覆盖",
+          "rootCauseRef": "src/main.js:1930-1945,20200-20287"
+        }
+      ],
+      "remediationRequirements": [
+        "重做全身预览舞台与表单分区、固定底部导航并增加面部轮廓补光",
+        "统一四步创角CharacterDraft与CampaignFactory，严格验收预览模型、身世、能力值与开局角色一致"
+      ],
+      "targetWorkPackages": [
+        "WP-02-04",
+        "WP-04-03"
+      ]
+    },
+    {
+      "index": 5,
+      "id": "v19_05",
+      "slotKind": "scene_baseline",
+      "filename": "v19_05_wardrobe_7slot_fashion_and_36_dye_studio.png",
+      "relativePath": "docs/screenshots/v19_05_wardrobe_7slot_fashion_and_36_dye_studio.png",
+      "existsOnDisk": true,
+      "immutable": true,
+      "bytes": 1149934,
+      "width": 1440,
+      "height": 900,
+      "sha256": "57ce33aa6953ef57b7c2a8590667bcc20daf87271615a95c70c61e1bde25166b",
+      "titleZh": "05 七部位衣橱与36色染坊工坊",
+      "titleEn": "Wardrobe 7-Slot Fashion and 36-Dye Studio",
+      "featureTier": "tier1",
+      "showcaseOnlyWarning": true,
+      "auditedIssues": [
+        {
+          "severity": "P0",
+          "category": "icon_contract",
+          "summaryZh": "140款服饰实际仅映射到9张重复图标（6.43%唯一率），无法凭缩略图区分剪裁与款式",
+          "rootCauseRef": "src/ui/DiegeticHudController.js:15793-15814"
+        },
+        {
+          "severity": "P1",
+          "category": "camera_occlusion",
+          "summaryZh": "室内墙体遮挡左侧试衣画面",
+          "rootCauseRef": "docs/V19_DEEP_AUDIT_AND_REMEDIATION_PLAN.md:3488"
+        },
+        {
+          "severity": "P0",
+          "category": "save_fidelity",
+          "summaryZh": "主程序v19WardrobeState与平台wardrobeFashionAndDyes字段名不匹配导致存档往返丢失",
+          "rootCauseRef": "src/main.js:5949,6080-6084"
+        }
+      ],
+      "remediationRequirements": [
+        "建立独立试衣舞台消除墙体遮挡，按真实140款几何与双色遮罩离线烘焙独立缩略图",
+        "统一衣橱系统存档契约并隔离跨局复用污染"
+      ],
+      "targetWorkPackages": [
+        "WP-02-05",
+        "WP-03-05",
+        "WP-04-03",
+        "WP-04-05"
+      ]
+    },
+    {
+      "index": 6,
+      "id": "v19_06",
+      "slotKind": "scene_baseline",
+      "filename": "v19_06_banquet_restaurant_3d_table_plating.png",
+      "relativePath": "docs/screenshots/v19_06_banquet_restaurant_3d_table_plating.png",
+      "existsOnDisk": true,
+      "immutable": true,
+      "bytes": 1159596,
+      "width": 1440,
+      "height": 900,
+      "sha256": "cfa9ae8f18565cdc433d56d73401e758a336163059b61a64a0d1c23cab359fa8",
+      "titleZh": "06 宴席餐馆3D桌面摆盘",
+      "titleEn": "Banquet Restaurant 3D Table Plating",
+      "featureTier": "tier1",
+      "showcaseOnlyWarning": true,
+      "auditedIssues": [
+        {
+          "severity": "P0",
+          "category": "data_contract_mismatch",
+          "summaryZh": "界面出现九个重复「奇珍」，源于UI读取polityNameZh/labelZh而领域模型提供nameZh/speciesNameZh",
+          "rootCauseRef": "src/ui/GuildFishingCookingTradeUI.js:265-273,9988-10006"
+        },
+        {
+          "severity": "P0",
+          "category": "economy_ownership",
+          "summaryZh": "餐馆UI自行扣款与摆盘并发送回调，存在重复结算与账实分裂风险",
+          "rootCauseRef": "src/ui/GuildFishingCookingTradeUI.js:9841-9869"
+        },
+        {
+          "severity": "P1",
+          "category": "geometry_grounding",
+          "summaryZh": "桌椅与草地接触关系生硬",
+          "rootCauseRef": "docs/V19_DEEP_AUDIT_AND_REMEDIATION_PLAN.md:3489"
+        }
+      ],
+      "remediationRequirements": [
+        "通过DisplayItem适配层修正菜品展示字段与餐具图标映射，禁止使用「奇珍」掩盖字段错误",
+        "全部点餐扣款统一经由EconomyLedger原子结算，并修正餐桌椅脚接地接触"
+      ],
+      "targetWorkPackages": [
+        "WP-02-08",
+        "WP-03-06",
+        "WP-04-06"
+      ]
+    },
+    {
+      "index": 7,
+      "id": "v19_07",
+      "slotKind": "scene_baseline",
+      "filename": "v19_07_bardic_instrument_playbar_and_crowd.png",
+      "relativePath": "docs/screenshots/v19_07_bardic_instrument_playbar_and_crowd.png",
+      "existsOnDisk": true,
+      "immutable": true,
+      "bytes": 1386656,
+      "width": 1440,
+      "height": 900,
+      "sha256": "c9212be31024ae4de41cd17535d280f50f3c08b445afeef67720f7ccb9100435",
+      "titleZh": "07 吟游乐器演奏条与围观人群",
+      "titleEn": "Bardic Instrument Playbar and Crowd",
+      "featureTier": "tier2",
+      "showcaseOnlyWarning": true,
+      "auditedIssues": [
+        {
+          "severity": "P1",
+          "category": "ui_density",
+          "summaryZh": "演奏键位过于密集，前景角色阻挡主要观察目标与围观反馈",
+          "rootCauseRef": "docs/V19_DEEP_AUDIT_AND_REMEDIATION_PLAN.md:3490"
+        }
+      ],
+      "remediationRequirements": [
+        "设计独立精简演奏HUD、清晰键位分组与近景乐器构图，确保双手持握Socket准确贴合"
+      ],
+      "targetWorkPackages": [
+        "WP-03-06",
+        "WP-04-03",
+        "WP-05-06"
+      ]
+    },
+    {
+      "index": 8,
+      "id": "v19_08",
+      "slotKind": "scene_baseline",
+      "filename": "v19_08_leased_premises_interior_and_staff.png",
+      "relativePath": "docs/screenshots/v19_08_leased_premises_interior_and_staff.png",
+      "existsOnDisk": true,
+      "immutable": true,
+      "bytes": 658975,
+      "width": 1440,
+      "height": 900,
+      "sha256": "183986825c311cd88302ae709f182d598ceff09515a6606896498877bb648007",
+      "titleZh": "08 租赁商铺室内布置与雇员",
+      "titleEn": "Leased Premises Interior and Staff",
+      "featureTier": "tier1",
+      "showcaseOnlyWarning": true,
+      "auditedIssues": [
+        {
+          "severity": "P1",
+          "category": "ui_clipping",
+          "summaryZh": "多层厚重卡片嵌套叠压，底部操作与内容区域被裁切",
+          "rootCauseRef": "docs/V19_DEEP_AUDIT_AND_REMEDIATION_PLAN.md:3491"
+        },
+        {
+          "severity": "P0",
+          "category": "save_fidelity",
+          "summaryZh": "主程序v19LeasedPremisesState与平台leasedPremisesAndStaff字段名断裂导致租约存档丢失",
+          "rootCauseRef": "src/main.js:5951,6090-6094"
+        }
+      ],
+      "remediationRequirements": [
+        "重构为单层主面板、固定底部操作栏与独立可滚动内容区",
+        "完成租约、家具摆放与雇员契约的规范V20持久化往返验收"
+      ],
+      "targetWorkPackages": [
+        "WP-02-05",
+        "WP-04-01",
+        "WP-04-06",
+        "WP-05-05"
+      ]
+    },
+    {
+      "index": 9,
+      "id": "v19_09",
+      "slotKind": "scene_baseline",
+      "filename": "v19_09_maritime_caravel_sailing_and_pelagic_island.png",
+      "relativePath": "docs/screenshots/v19_09_maritime_caravel_sailing_and_pelagic_island.png",
+      "existsOnDisk": true,
+      "immutable": true,
+      "bytes": 1724361,
+      "width": 1440,
+      "height": 900,
+      "sha256": "800e82e25f332e64cef0312bf8163a146daa76649e6490236190529c6b71b6df",
+      "titleZh": "09 远洋双桅帆船航行与外海孤岛",
+      "titleEn": "Maritime Caravel Sailing and Pelagic Island",
+      "featureTier": "tier2",
+      "showcaseOnlyWarning": true,
+      "auditedIssues": [
+        {
+          "severity": "P1",
+          "category": "camera_and_water",
+          "summaryZh": "水面高光白带明显，船帆角度遮挡舵手与前方航道视野",
+          "rootCauseRef": "docs/V19_DEEP_AUDIT_AND_REMEDIATION_PLAN.md:3492"
+        },
+        {
+          "severity": "P0",
+          "category": "save_id_divergence",
+          "summaryZh": "平台定义的八岛ID与MaritimeSeafaringAndShips3D实际八岛ID零重合，且主程序与平台存档字段名不一致",
+          "rootCauseRef": "src/platform/SteamPlatformAndSaves.js:70-79,src/systems/MaritimeSeafaringAndShips3D.js:2026-2210"
+        }
+      ],
+      "remediationRequirements": [
+        "增加航海镜头专用构图并收敛水面高光反射",
+        "建立经人工确认的八岛与四船型权威映射表并通过真实航海存档往返验证"
+      ],
+      "targetWorkPackages": [
+        "WP-02-05",
+        "WP-03-08",
+        "WP-05-06"
+      ]
+    },
+    {
+      "index": 10,
+      "id": "v19_10",
+      "slotKind": "scene_baseline",
+      "filename": "v19_10_sparse_underground_myconid_and_lantern_bazaar.png",
+      "relativePath": "docs/screenshots/v19_10_sparse_underground_myconid_and_lantern_bazaar.png",
+      "existsOnDisk": true,
+      "immutable": true,
+      "bytes": 1639320,
+      "width": 1440,
+      "height": 900,
+      "sha256": "3a72d12a340af23c6c1cbd3ebff5b8c4ae5afedb82cbb0a75f0709edbcfed1e5",
+      "titleZh": "10 稀疏地下蕈人聚落与提灯墟市",
+      "titleEn": "Sparse Underground Myconid and Lantern Bazaar",
+      "featureTier": "tier1",
+      "showcaseOnlyWarning": true,
+      "auditedIssues": [
+        {
+          "severity": "P0",
+          "category": "minimap_datasource",
+          "summaryZh": "处于地下洞窟环境时右上小地图仍错误显示地表地形数据源",
+          "rootCauseRef": "docs/V19_DEEP_AUDIT_AND_REMEDIATION_PLAN.md:3493"
+        }
+      ],
+      "remediationRequirements": [
+        "按当前所在世界层/楼层自动切换小地图数据源，正确渲染地下楼层轮廓与已探索迷雾区域"
+      ],
+      "targetWorkPackages": [
+        "WP-04-07",
+        "WP-05-04"
+      ]
+    },
+    {
+      "index": 11,
+      "id": "v19_11",
+      "slotKind": "scene_baseline",
+      "filename": "v19_11_mining_vein_blast_furnace_and_anvil_smithing.png",
+      "relativePath": "docs/screenshots/v19_11_mining_vein_blast_furnace_and_anvil_smithing.png",
+      "existsOnDisk": true,
+      "immutable": true,
+      "bytes": 1267621,
+      "width": 1440,
+      "height": 900,
+      "sha256": "06cf3a12a50057685c9acdbe5889d7f799969768a9a09001bb46603650caab8b",
+      "titleZh": "11 矿脉采集高炉冶炼与铁砧锻造",
+      "titleEn": "Mining Vein Blast Furnace and Anvil Smithing",
+      "featureTier": "tier1",
+      "showcaseOnlyWarning": true,
+      "auditedIssues": [
+        {
+          "severity": "P1",
+          "category": "ui_readability",
+          "summaryZh": "配方与说明文字过密，角色锻造姿势与加工进度反馈不够清晰",
+          "rootCauseRef": "docs/V19_DEEP_AUDIT_AND_REMEDIATION_PLAN.md:3494"
+        },
+        {
+          "severity": "P0",
+          "category": "production_ownership",
+          "summaryZh": "加工UI直接执行部分结算并回传回调，存在重复产出或销毁后矿脉节点残留问题",
+          "rootCauseRef": "src/ui/GuildFishingCookingTradeUI.js:10399-10458"
+        }
+      ],
+      "remediationRequirements": [
+        "按配方分级展示材料差额与明确加工进度条，所有采矿冶炼经ProductionResult原子结算并在Session销毁时彻底释放矿脉Mesh"
+      ],
+      "targetWorkPackages": [
+        "WP-02-06",
+        "WP-02-08",
+        "WP-04-06"
+      ]
+    },
+    {
+      "index": 12,
+      "id": "v19_12",
+      "slotKind": "scene_baseline",
+      "filename": "v19_12_alchemy_36_dye_and_oak_cask_brewing.png",
+      "relativePath": "docs/screenshots/v19_12_alchemy_36_dye_and_oak_cask_brewing.png",
+      "existsOnDisk": true,
+      "immutable": true,
+      "bytes": 1711698,
+      "width": 1440,
+      "height": 900,
+      "sha256": "992d4371bedc00179e8a454b46524aebdd37a28dacd9371e7da0340c9c1aa535",
+      "titleZh": "12 炼药36色染剂与橡木桶酿造",
+      "titleEn": "Alchemy 36-Dye and Oak Cask Brewing",
+      "featureTier": "tier1",
+      "showcaseOnlyWarning": true,
+      "auditedIssues": [
+        {
+          "severity": "P1",
+          "category": "geometry_overlap_and_reachability",
+          "summaryZh": "鹿群与建筑屋檐存在交叠穿模风险，且截图未能清晰呈现真实炼药交互面板",
+          "rootCauseRef": "docs/V19_DEEP_AUDIT_AND_REMEDIATION_PLAN.md:3495"
+        }
+      ],
+      "remediationRequirements": [
+        "清理人工展示脚本干扰，修正野生动物与建筑碰撞排斥，补齐普通玩家可到达的炼药交互与面板验收"
+      ],
+      "targetWorkPackages": [
+        "WP-03-07",
+        "WP-04-06",
+        "WP-05-03"
+      ]
+    },
+    {
+      "index": 13,
+      "id": "v19_13",
+      "slotKind": "scene_baseline",
+      "filename": "v19_13_coaching_post_entourage_and_meadow_critters.png",
+      "relativePath": "docs/screenshots/v19_13_coaching_post_entourage_and_meadow_critters.png",
+      "existsOnDisk": true,
+      "immutable": true,
+      "bytes": 2181752,
+      "width": 1440,
+      "height": 900,
+      "sha256": "908bea3aa8a4861bc0b2a6669c7dbde03ba6bf7e8778fc6c042d2f265d5be90a",
+      "titleZh": "13 驿站骑乘随行队伍与草甸生灵",
+      "titleEn": "Coaching Post Entourage and Meadow Critters",
+      "featureTier": "tier1",
+      "showcaseOnlyWarning": true,
+      "auditedIssues": [
+        {
+          "severity": "P1",
+          "category": "hud_overlap",
+          "summaryZh": "骑乘状态与步行操作提示等多套HUD同时堆叠占据画面",
+          "rootCauseRef": "docs/V19_DEEP_AUDIT_AND_REMEDIATION_PLAN.md:3496"
+        },
+        {
+          "severity": "P0",
+          "category": "duplicate_simulation",
+          "summaryZh": "草甸生灵与随行队伍存在主循环重复Tick与全量模拟开销",
+          "rootCauseRef": "docs/V19_DEEP_AUDIT_AND_REMEDIATION_PLAN.md:5776"
+        }
+      ],
+      "remediationRequirements": [
+        "骑乘上下文独占替换步行操作提示条，消除草甸动物与随行队伍重复更新并确保鞍座Socket贴合"
+      ],
+      "targetWorkPackages": [
+        "WP-01-04",
+        "WP-03-06",
+        "WP-04-03"
+      ]
+    },
+    {
+      "index": 14,
+      "id": "v19_14",
+      "slotKind": "scene_baseline",
+      "filename": "v19_14_over_shoulder_contextual_npc_dialogue.png",
+      "relativePath": "docs/screenshots/v19_14_over_shoulder_contextual_npc_dialogue.png",
+      "existsOnDisk": true,
+      "immutable": true,
+      "bytes": 915851,
+      "width": 1440,
+      "height": 900,
+      "sha256": "4639be9922ff5805f4a22231df0164f0c74ad24d52ae0e19b92eb35eb1964a51",
+      "titleZh": "14 过肩情境NPC对话",
+      "titleEn": "Over-Shoulder Contextual NPC Dialogue",
+      "featureTier": "tier0",
+      "showcaseOnlyWarning": true,
+      "auditedIssues": [
+        {
+          "severity": "P0",
+          "category": "camera_framing",
+          "summaryZh": "过肩镜头中玩家后背遮挡目标NPC，视觉焦点错位",
+          "rootCauseRef": "docs/V19_DEEP_AUDIT_AND_REMEDIATION_PLAN.md:3497"
+        },
+        {
+          "severity": "P0",
+          "category": "modal_input_hijack",
+          "summaryZh": "对话弹窗存在高层级z-index:4200截断风险与独立键盘事件监听冲突",
+          "rootCauseRef": "src/ui/InteractiveDialogueModalUI.js:182-301,982-996"
+        }
+      ],
+      "remediationRequirements": [
+        "实现多候选过肩镜头防遮挡优选与独立克制对话HUD，统一接入ModalManager和InputContextStack"
+      ],
+      "targetWorkPackages": [
+        "WP-02-01",
+        "WP-02-07",
+        "WP-03-09",
+        "WP-04-02"
+      ]
+    },
+    {
+      "index": 15,
+      "id": "v19_15",
+      "slotKind": "scene_baseline",
+      "filename": "v19_15_bg3_tactical_combat_cutaway_and_spell_vfx.png",
+      "relativePath": "docs/screenshots/v19_15_bg3_tactical_combat_cutaway_and_spell_vfx.png",
+      "existsOnDisk": true,
+      "immutable": true,
+      "bytes": 2051766,
+      "width": 1440,
+      "height": 900,
+      "sha256": "4616feed355c525d066352bcbd1fd18e4ae2f4487008ba3371e1fe14d8401d90",
+      "titleZh": "15 回合制战术战斗室内剖切与法术特效",
+      "titleEn": "Tactical Combat Cutaway and Spell VFX",
+      "featureTier": "tier0",
+      "showcaseOnlyWarning": true,
+      "showcaseEvidenceDisclaimer": "src/main.js:23908-23920对战斗展示场景执行了手动剖切处理，本截图不得直接作为自动室内剖切验收通过证据。",
+      "auditedIssues": [
+        {
+          "severity": "P0",
+          "category": "cutaway_and_vfx",
+          "summaryZh": "法术呈现明显彩色方块感，室内墙体剖切仍有残留且展示场景依赖手动剖切分支",
+          "rootCauseRef": "src/main.js:23908-23920"
+        }
+      ],
+      "remediationRequirements": [
+        "统一战术技能纹章与目标反馈，由CutawayController驱动真实自动室内剖切并移除手动展示假剖切依赖"
+      ],
+      "targetWorkPackages": [
+        "WP-02-07",
+        "WP-03-09",
+        "WP-04-04"
+      ]
+    },
+    {
+      "index": 16,
+      "id": "v19_16",
+      "slotKind": "scene_baseline",
+      "filename": "v19_16_multiplayer_4peer_coop_and_royal_prison.png",
+      "relativePath": "docs/screenshots/v19_16_multiplayer_4peer_coop_and_royal_prison.png",
+      "existsOnDisk": true,
+      "immutable": true,
+      "bytes": 1214875,
+      "width": 1440,
+      "height": 900,
+      "sha256": "89f0a27cb4b95ee29a412816cbc80f0fef97def2ad65f280ac6cbfeae3e42833",
+      "titleZh": "16 四人联机协作与王室地牢监狱",
+      "titleEn": "Multiplayer 4-Peer Co-op and Royal Prison",
+      "featureTier": "tier2",
+      "showcaseOnlyWarning": true,
+      "showcaseEvidenceDisclaimer": "src/main.js:24006-24126存在联机展示硬编码远端Peer数据，本截图不得直接作为真实四人联机验收通过证据。",
+      "auditedIssues": [
+        {
+          "severity": "P0",
+          "category": "multiplayer_authenticity",
+          "summaryZh": "远端角色呈现简陋方块形态、名条信息不足，且展示画面使用硬编码假Peer数据而非真实双端连接",
+          "rootCauseRef": "src/main.js:24006-24126"
+        },
+        {
+          "severity": "P0",
+          "category": "connection_state_ownership",
+          "summaryZh": "UI自行组织联机状态，存在未完成握手即过早显示已连接的风险",
+          "rootCauseRef": "src/ui/V11ExpansionPanelsUI.js:11668-11736"
+        }
+      ],
+      "remediationRequirements": [
+        "实现真实Peer外观同步、规范名条与延迟状态显示，由NetworkRuntime独占连接状态机并通过真实双端握手回归验收"
+      ],
+      "targetWorkPackages": [
+        "WP-04-06",
+        "WP-05-07"
+      ]
+    }
+  ]
+}

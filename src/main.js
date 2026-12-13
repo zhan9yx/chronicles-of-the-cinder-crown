@@ -41,6 +41,15 @@ import {
   PerformanceTelemetryBadge,
   VelocityPredictiveChunkStreamScheduler3D
 } from './engine/PerformanceAndCullingOptimizer3D.js';
+import { createGlobalFrameProbe } from './diagnostics/index.js';
+import {
+  resolveHeadlessPolicy,
+  shouldStopAtFrame
+} from './dev/HeadlessPolicy.js';
+import {
+  isShowcaseEnabled,
+  resolveShowcaseGate
+} from './dev/showcase/ShowcaseGate.js';
 import {
   UnifiedOpenWorldDirector,
   V19_SHOWCASE_PRESETS_16,
@@ -386,6 +395,10 @@ import {
   SAVE_SCHEMA_VERSION
 } from './platform/SteamPlatformAndSaves.js';
 import {
+  adaptLegacyCapturePayload,
+  extractRuntimeRestoreBundle
+} from './save/LegacySaveAdapter.js';
+import {
   LabyrinthInstanceController3D,
   WORLD_LABYRINTH_ENTRANCES,
   WORLD_LABYRINTH_ENTRANCES_BY_ID,
@@ -717,11 +730,19 @@ const CORE_COMPANION_PLACEMENTS = {
 
 class CinderCrownSteamApp {
   constructor() {
-    this._isHeadless = Boolean(
-      (typeof navigator !== 'undefined' &&
-        (navigator.webdriver || /HeadlessChrome/i.test(navigator.userAgent || ''))) ||
-      (typeof location !== 'undefined' && location.hostname === 'unused.url')
-    );
+    this._headlessPolicy = resolveHeadlessPolicy({
+      search: typeof location !== 'undefined' ? location.search : '',
+      userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+      webdriver: typeof navigator !== 'undefined' ? Boolean(navigator.webdriver) : false,
+      hostname: typeof location !== 'undefined' ? location.hostname : ''
+    });
+    this._isHeadless = this._headlessPolicy.isHeadless;
+    const showcaseGateOptions = {
+      search: typeof location !== 'undefined' ? location.search : '',
+      isDev: Boolean(typeof import.meta !== 'undefined' && import.meta.env?.DEV)
+    };
+    this._showcaseGate = resolveShowcaseGate(showcaseGateOptions);
+    this._showcaseEnabled = isShowcaseEnabled(showcaseGateOptions);
 
     // 1. Bootstrap all 137+ Spells/Actions, 12 Races (24 Subraces), 12 Classes (24 Subclasses), Items & 20 Quest Chains
     this.catalogs = bootstrapAllRulesAndCatalogs();
@@ -780,6 +801,9 @@ class CinderCrownSteamApp {
       if (this.mountController?.isMounted && mesh === this.mountController.activeRiderMesh) return;
       const arch = ent?.archetype || mesh.userData?.creatureId || mesh.userData?.archetype || 'fighter';
       this.worldDirector?.animateActor3D?.(arch, mesh, animState || 'idle', elapsed, stepDt);
+    });
+    this.frameProbe = createGlobalFrameProbe({
+      capacity: 3600
     });
 
     // 3. Steamworks Platform Suite (30 Achievements, V10 5-Slot Cloud Saves, Steam Deck Gamepad)
@@ -1113,7 +1137,7 @@ class CinderCrownSteamApp {
     try {
       const params = new URLSearchParams(window.location.search);
       const qaMode = typeof window !== 'undefined' ? window.__QA_AUTOSTART__ : null;
-      const v19PresetQuery = params.get('v19preset') || params.get('showcase');
+      const v19PresetQuery = this._showcaseGate.enabled ? this._showcaseGate.requestedPreset : null;
       if (params.get('autostart') === '1' || qaMode || v19PresetQuery) {
         this._startCampaignFromCreator(this.hud.state.creatorForm);
         if (qaMode === 'combat') {
@@ -1141,10 +1165,11 @@ class CinderCrownSteamApp {
     }
 
     this._headlessFramesRendered = 0;
-    if (this._isHeadless) {
+    if (this._headlessPolicy.hasExplicitFrameCap) {
       const resumeLoop = () => {
         if (this._headlessPaused) {
           this._headlessPaused = false;
+          this._headlessFramesRendered = 0;
           this._lastTime = performance.now();
           this._rafId = requestAnimationFrame((t) => this._tick(t));
         }
@@ -1152,14 +1177,12 @@ class CinderCrownSteamApp {
       window.addEventListener('pointerdown', resumeLoop, { passive: true });
       window.addEventListener('keydown', resumeLoop, { passive: true });
     }
-    this._installCinderCrownDebugTourApi();
-    try {
-      const bootParams = typeof window !== 'undefined' ? new URLSearchParams(window.location?.search || '') : null;
-      const bootPreset = bootParams?.get('v19preset') || bootParams?.get('showcase');
-      if (bootPreset) {
-        this.applyV19ShowcasePreset(bootPreset);
+    if (this._showcaseGate.enabled) {
+      this._installCinderCrownDebugTourApi();
+      if (this._showcaseGate.requestedPreset) {
+        this.applyV19ShowcasePreset(this._showcaseGate.requestedPreset);
       }
-    } catch (_e) {}
+    }
     this._lastTime = performance.now();
     this._rafId = requestAnimationFrame((t) => this._tick(t));
   }
@@ -5881,7 +5904,7 @@ class CinderCrownSteamApp {
   _captureSavePayload() {
     const snap = this.narrative.getNarrativeSnapshot();
     this.tradeSystem.gold = this.gold;
-    return {
+    return adaptLegacyCapturePayload({
       version: SAVE_SCHEMA_VERSION,
       schemaVersion: SAVE_SCHEMA_VERSION,
       seed: this.seed,
@@ -5907,7 +5930,7 @@ class CinderCrownSteamApp {
         xp: p.xp,
         hp: p.hp,
         maxHp: p.maxHp,
-        tempHp: p.tempHp || 0,
+        tempHp: p.tempHp ?? 0,
         poise: p.poise,
         maxPoise: p.maxPoise,
         abilities: p.abilities ? { ...p.abilities } : undefined,
@@ -5949,7 +5972,7 @@ class CinderCrownSteamApp {
       v19WardrobeState: this.wardrobeSystem?.serializeWardrobeState?.() || null,
       v19MaritimeState: this.maritimeDirector?.serializeState?.() || null,
       v19LeasedPremisesState: this.leasedPremisesManager?.serializeLeasedPremisesState?.() || null
-    };
+    }, this);
   }
 
   _refreshSaveSlotsCache() {
@@ -5957,7 +5980,7 @@ class CinderCrownSteamApp {
       .then((slots) => {
         if (Array.isArray(slots)) {
           this.cachedSaveSlots = slots;
-          this.hasSaveSlot = slots.some((sl) => sl.exists);
+          this.hasSaveSlot = slots.some((sl) => sl.exists && !sl.corrupted);
         }
       })
       .catch(() => {});
@@ -5965,7 +5988,18 @@ class CinderCrownSteamApp {
 
   async _manualSaveToSlot(slotId = 'slot_1', silent = false) {
     const payload = this._captureSavePayload();
-    await this.steam.saves.saveSlot(slotId, payload);
+    const saveResult = await this.steam.saves.saveSlot(slotId, payload);
+    if (!saveResult?.ok) {
+      this._refreshSaveSlotsCache();
+      if (!silent) {
+        this.hud.showRegionBanner(
+          '卷宗铭刻失败',
+          saveResult?.errorMessage || `档位 [${slotId.toUpperCase()}] 写入失败 (${saveResult?.errorCode || 'STORAGE_ERROR'})`
+        );
+        this._syncHud();
+      }
+      return saveResult;
+    }
     this.hasSaveSlot = true;
     this._refreshSaveSlotsCache();
     if (!silent) {
@@ -5973,16 +6007,29 @@ class CinderCrownSteamApp {
       this.hud.showRegionBanner('卷宗铭刻完毕', `已保存至档位 [${slotId.toUpperCase()}]`);
       this._syncHud();
     }
+    return saveResult;
   }
 
   async _loadFromSlot(slotId = 'autosave') {
     this.audio.unlock();
-    const loaded = await this.steam.saves.loadSlot(slotId);
-    const data = loaded || null;
-    const resolvedSeed = data?.seed || data?.worldSeed;
+    const loadResult = await this.steam.saves.loadSlotDetailed(slotId);
+    if (!loadResult?.ok) {
+      if (loadResult?.errorCode === 'SLOT_NOT_FOUND') {
+        this._startCampaignFromCreator(this.hud.state.creatorForm);
+        return loadResult;
+      }
+      this.hud.showRegionBanner(
+        '卷宗读取受阻',
+        loadResult?.errorMessage || `档位 [${slotId.toUpperCase()}] 无法读取 (${loadResult?.errorCode || 'LOAD_FAILED'})`
+      );
+      return loadResult;
+    }
+    const data = loadResult.snapshot;
+    const restoreBundle = extractRuntimeRestoreBundle(data);
+    const resolvedSeed = restoreBundle?.seed || data?.seed || data?.worldSeed;
     if (!data || !resolvedSeed) {
       this._startCampaignFromCreator(this.hud.state.creatorForm);
-      return;
+      return loadResult;
     }
 
     this.difficultyMode = String(data.difficultyMode || 'balanced');
@@ -5995,14 +6042,14 @@ class CinderCrownSteamApp {
       relicId: data.hero?.backgroundId || 'monastery_scribe'
     });
 
-    this.gold = Number(data.gold ?? 260);
+    this.gold = restoreBundle.gold;
     this.tradeSystem.gold = this.gold;
-    this.mithrilOre = Number(data.mithrilOre ?? 3);
-    this.dayCount = Math.max(1, Number(data.dayCount ?? 1));
-    this.currentRegionIdx = Math.max(0, Number(data.currentRegionIdx ?? 0));
+    this.mithrilOre = restoreBundle.mithrilOre;
+    this.dayCount = Math.max(1, restoreBundle.dayCount);
+    this.currentRegionIdx = restoreBundle.currentRegionIdx;
 
-    if (Array.isArray(data.inventory) && data.inventory.length > 0) this.inventory = data.inventory;
-    if (data.equipped) this.equipped = data.equipped;
+    if (Array.isArray(restoreBundle.inventory)) this.inventory = restoreBundle.inventory;
+    if (restoreBundle.equipped) this.equipped = restoreBundle.equipped;
     if (Array.isArray(data.affixItems)) {
       this.affixItems = data.affixItems;
       for (const a of this.affixItems) this.tradeSystem.registerCustomItem(a);
@@ -6074,22 +6121,22 @@ class CinderCrownSteamApp {
         this._enterLabyrinthCameraAndEntityMode();
       }
     }
-    if (data.v19AppearanceSpec && this.party[0]) {
-      this.party[0].v19AppearanceSpec = { ...data.v19AppearanceSpec };
+    if (restoreBundle.v19AppearanceSpec && this.party[0]) {
+      this.party[0].v19AppearanceSpec = { ...restoreBundle.v19AppearanceSpec };
     }
-    if (data.v19WardrobeState && this.wardrobeSystem?.deserializeWardrobeState) {
+    if (restoreBundle.v19WardrobeState && this.wardrobeSystem?.deserializeWardrobeState) {
       try {
-        this.wardrobeSystem.deserializeWardrobeState(data.v19WardrobeState);
+        this.wardrobeSystem.deserializeWardrobeState(restoreBundle.v19WardrobeState);
       } catch (_err) {}
     }
-    if (data.v19MaritimeState && this.maritimeDirector?.deserializeState) {
+    if (restoreBundle.v19MaritimeState && this.maritimeDirector?.deserializeState) {
       try {
-        this.maritimeDirector.deserializeState(data.v19MaritimeState);
+        this.maritimeDirector.deserializeState(restoreBundle.v19MaritimeState);
       } catch (_err) {}
     }
-    if (data.v19LeasedPremisesState && this.leasedPremisesManager?.restoreLeasedPremisesState) {
+    if (restoreBundle.v19LeasedPremisesState && this.leasedPremisesManager?.restoreLeasedPremisesState) {
       try {
-        this.leasedPremisesManager.restoreLeasedPremisesState(data.v19LeasedPremisesState);
+        this.leasedPremisesManager.restoreLeasedPremisesState(restoreBundle.v19LeasedPremisesState);
       } catch (_err) {}
     }
     this.syncHeroV19AppearanceAndFashion3D?.({ playAdmirePose: false });
@@ -6123,7 +6170,7 @@ class CinderCrownSteamApp {
         live.level = Math.min(MAX_LEVEL_V10, Math.max(1, Number(savedMember.level ?? live.level)));
         live.xp = Number(savedMember.xp ?? live.xp ?? 0);
         live.maxHp = Math.max(1, Number(savedMember.maxHp ?? live.maxHp));
-        live.hp = clamp(Number(savedMember.hp ?? live.hp), 1, live.maxHp);
+        live.hp = restoreBundle.resolveMemberHp(savedMember, live.hp, live.maxHp);
         if (Array.isArray(savedMember.knownActions) && savedMember.knownActions.length > 0) {
           for (const actId of savedMember.knownActions) {
             if (!live.knownActions.includes(actId)) live.knownActions.push(actId);
@@ -6688,6 +6735,7 @@ class CinderCrownSteamApp {
         this.combat?.inCombat
       );
 
+      const tRay = this.frameProbe ? this.frameProbe.start() : 0;
       const hit = needsExactGround
         ? this.renderer3d.raycastWorld(e.clientX, e.clientY, this.interactableMeshes, this.terrainMeshes)
         : (this.perfOptimizer?.raycastHover(
@@ -6697,6 +6745,7 @@ class CinderCrownSteamApp {
             null,
             camTarget
           ) || null);
+      if (this.frameProbe) this.frameProbe.end('raycast', tRay);
 
       const resolvedHoverEnt = this._resolveGuildHallEntityFromRaycastHit(hit);
       if (hit && resolvedHoverEnt) hit.entity = resolvedHoverEnt;
@@ -6750,6 +6799,7 @@ class CinderCrownSteamApp {
       if (this.renderer3d.cameraController.wasPointerDrag()) return;
 
       const camTarget = this.renderer3d.cameraController?.target;
+      const tRay = this.frameProbe ? this.frameProbe.start() : 0;
       const fastEntHit = this.perfOptimizer?.raycastClick(
         e.clientX,
         e.clientY,
@@ -6761,6 +6811,7 @@ class CinderCrownSteamApp {
         fastEntHit?.entity && !this.armedAbility
           ? fastEntHit
           : this.renderer3d.raycastWorld(e.clientX, e.clientY, this.interactableMeshes, this.terrainMeshes);
+      if (this.frameProbe) this.frameProbe.end('raycast', tRay);
       if (!hit) return;
 
       if (this.armedAbility) {
@@ -10230,9 +10281,9 @@ class CinderCrownSteamApp {
    * ========================================================================== */
 
   _tick(nowMs) {
-    if (this._isHeadless) {
+    if (this._headlessPolicy?.isHeadless || this._headlessPolicy?.hasExplicitFrameCap) {
       this._headlessFramesRendered = (this._headlessFramesRendered || 0) + 1;
-      if (this._headlessFramesRendered >= 3) {
+      if (shouldStopAtFrame(this._headlessFramesRendered, this._headlessPolicy)) {
         this._headlessPaused = true;
       } else {
         this._rafId = requestAnimationFrame((t) => this._tick(t));
@@ -10242,6 +10293,9 @@ class CinderCrownSteamApp {
     } else {
       this._rafId = requestAnimationFrame((t) => this._tick(t));
     }
+
+    const probe = this.frameProbe;
+    probe?.begin(nowMs);
 
     const dt = clamp((nowMs - this._lastTime) / 1000, 0.001, 0.05);
     this._lastTime = nowMs;
@@ -10329,6 +10383,7 @@ class CinderCrownSteamApp {
 
     // 3B. Stream Open-World Chunks (driving V12 GPU Instanced micro-grass & leaf wind sway every frame),
     //     18 Fixed + 20 Procedural Kingdom Settlements, 24 Wonders & 84 Fauna!
+    const tWorld = probe ? probe.start() : 0;
     const inLabyrinthNow = Boolean(this.labyrinthController?.isInsideLabyrinth?.());
     this.worldDirector.setLivePlayerContext({
       playerPos: hero?.position || null,
@@ -10357,8 +10412,10 @@ class CinderCrownSteamApp {
     ) {
       this._refreshTerrainRaycastCache();
     }
+    if (probe) probe.end('world', tWorld);
 
     // 3C. Step V11 Aincrad Labyrinth Traps, 8-Brazier Ignition, Boss Kinematics & Homestead Grazing Herd!
+    const tSim = probe ? probe.start() : 0;
     if (this.labyrinthController) {
       const prevLocked = this.labyrinthController._isPartyTrappedByAntiCrystal?.() || false;
       this.labyrinthController.update(dt, this.elapsed, this.party);
@@ -10570,6 +10627,7 @@ class CinderCrownSteamApp {
         this.forcedMotions.splice(i, 1);
       }
     }
+    if (probe) probe.end('simulation', tSim);
 
     // 8. Rotate Lightweight Floating Quest/Lore Beacons & Run V10 4-Tier Skeletal LOD + Frustum Culling!
     for (const ent of this.worldEntities) {
@@ -10593,6 +10651,7 @@ class CinderCrownSteamApp {
       z: clamp(rawVz, -95, 95)
     };
 
+    const tAnim = probe ? probe.start() : 0;
     this.perfOptimizer.update({
       dt,
       elapsed: this.elapsed,
@@ -10605,8 +10664,10 @@ class CinderCrownSteamApp {
       velocity: !inLabyrinthNow ? this._liveFocusVelocity : null,
       chunkStreamer: !inLabyrinthNow ? this.worldDirector?.chunkStreamer : null
     });
+    if (probe) probe.end('animation', tAnim);
 
     // 9. Update Live Compass Yaw, Projected 3D Labels & Radar Minimap (with Guild, Docks, Cauldrons & Fauna!)
+    const tUi = probe ? probe.start() : 0;
     if (!this.inTitleFlythrough) {
       const yaw = this.renderer3d.cameraController?.currentYaw || 0;
       const domFaction = hero ? this.factionSim?.getDominantFactionAt?.(hero.position.x, hero.position.z) : null;
@@ -10647,9 +10708,18 @@ class CinderCrownSteamApp {
     } else if (this.minimap) {
       this.minimap.setVisible(false);
     }
+    if (probe) probe.end('ui', tUi);
 
     // 10. Render WebGL2 3D Frame
+    const glRenderer = this.renderer3d?.renderer || null;
+    const tRender = probe ? probe.start() : 0;
+    probe?.beginGpuQuery(glRenderer);
     this.renderer3d.render(dt);
+    probe?.endGpuQuery();
+    if (probe) {
+      probe.end('renderSubmit', tRender);
+      probe.finish(glRenderer, dt * 1000);
+    }
   }
 
   _shortTagTitle(rawName) {
@@ -18689,6 +18759,9 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
    * then advances 4 deterministic world/shader/particle frames and returns full telemetry.
    */
   stageV18ShowcaseScene(presetId = 'v18_01_f2_mushroom_watermill_village', options = {}) {
+    if (!this._showcaseGate?.enabled) {
+      return { ok: false, blocked: true, reason: 'SHOWCASE_DISABLED' };
+    }
     if (this.inTitleFlythrough) {
       this._startCampaignFromCreator(this.hud?.state?.creatorForm || {});
     }
@@ -22214,6 +22287,7 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
   }
 
   _applyV19ShowcasePanelDockingLayout(presetId = '') {
+    if (!this._showcaseGate?.enabled) return;
     if (typeof document === 'undefined') return;
 
     // #04: Left 42% eye-level 3D hero turntable, Right 56% 4-step creator wizard
@@ -22768,6 +22842,9 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
    * Accepts preset number (1..16 / '01'..'16') or canonical preset ID ('v19_01_...'..'v19_16_...').
    */
   applyV19ShowcasePreset(presetIdOrNumber = 1, options = {}) {
+    if (!this._showcaseGate?.enabled) {
+      return { ok: false, blocked: true, reason: 'SHOWCASE_DISABLED' };
+    }
     const preset = resolveCanonicalV19ShowcasePreset(presetIdOrNumber);
     if (!preset) {
       return {
@@ -24062,48 +24139,50 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
           }
         ];
 
-        const nowTs = Date.now();
-        for (const rp of remotePeers) {
-          const ry = this._getSurfaceWalkableY(rp.x, rp.z, py);
-          const appearance = {
-            displayNameZh: rp.displayNameZh,
-            backSlungInstrumentId: rp.instrumentId,
-            faceMorphSpec: {
-              skinToneHex: rp.skinToneHex,
-              hairColorHex: rp.hairColorHex,
-              eyeColorHex: rp.eyeColorHex,
-              physiqueBuild: rp.physiqueBuild,
-              heightScale: rp.heightScale,
-              jawWidth: rp.physiqueBuild === 'stout' ? 0.85 : 0.42
-            },
-            fashionSlots: {
-              chest_tunic: { primaryDyeHex: rp.primaryDyeHex, secondaryDyeHex: rp.secondaryDyeHex },
-              cloak_cape: { primaryDyeHex: rp.cloakDyeHex },
-              boots: { primaryDyeHex: '#271c16' }
+        if (this._showcaseGate?.allowFakeRemotePeers) {
+          const nowTs = Date.now();
+          for (const rp of remotePeers) {
+            const ry = this._getSurfaceWalkableY(rp.x, rp.z, py);
+            const appearance = {
+              displayNameZh: rp.displayNameZh,
+              backSlungInstrumentId: rp.instrumentId,
+              faceMorphSpec: {
+                skinToneHex: rp.skinToneHex,
+                hairColorHex: rp.hairColorHex,
+                eyeColorHex: rp.eyeColorHex,
+                physiqueBuild: rp.physiqueBuild,
+                heightScale: rp.heightScale,
+                jawWidth: rp.physiqueBuild === 'stout' ? 0.85 : 0.42
+              },
+              fashionSlots: {
+                chest_tunic: { primaryDyeHex: rp.primaryDyeHex, secondaryDyeHex: rp.secondaryDyeHex },
+                cloak_cape: { primaryDyeHex: rp.cloakDyeHex },
+                boots: { primaryDyeHex: '#271c16' }
+              }
+            };
+            this.remotePeerReplicator?.ingestAuthoritativePose?.({
+              peerId: rp.peerId,
+              timestampMs: nowTs,
+              x: rp.x,
+              y: ry,
+              z: rp.z,
+              yawRad: rp.yaw,
+              actionId: 'bard_quartet_ensemble',
+              appearance
+            });
+            const track = this.remotePeerReplicator?.remoteAvatars?.get?.(rp.peerId);
+            if (track?.rootGroup) {
+              track.rootGroup.visible = true;
+              track.rootGroup.position.set(rp.x, ry, rp.z);
+              track.rootGroup.rotation.y = rp.yaw;
             }
-          };
-          this.remotePeerReplicator?.ingestAuthoritativePose?.({
-            peerId: rp.peerId,
-            timestampMs: nowTs,
-            x: rp.x,
-            y: ry,
-            z: rp.z,
-            yawRad: rp.yaw,
-            actionId: 'bard_quartet_ensemble',
-            appearance
-          });
-          const track = this.remotePeerReplicator?.remoteAvatars?.get?.(rp.peerId);
-          if (track?.rootGroup) {
-            track.rootGroup.visible = true;
-            track.rootGroup.position.set(rp.x, ry, rp.z);
-            track.rootGroup.rotation.y = rp.yaw;
+            this.bardicDirector?.receiveRemoteEnsemblePacket?.({
+              peerId: rp.peerId,
+              instrumentId: rp.instrumentId,
+              midi: 60 + remotePeers.indexOf(rp) * 4,
+              velocity: 0.85
+            });
           }
-          this.bardicDirector?.receiveRemoteEnsemblePacket?.({
-            peerId: rp.peerId,
-            instrumentId: rp.instrumentId,
-            midi: 60 + remotePeers.indexOf(rp) * 4,
-            velocity: 0.85
-          });
         }
 
         // Open full 4-peer co-op lobby docked in the Lower Half while framing the 4 peers + stone prison gate in the Upper Half
@@ -24185,6 +24264,7 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
   }
 
   _installCinderCrownDebugTourApi() {
+    if (!this._showcaseGate?.enabled) return null;
     if (typeof window === 'undefined') return null;
     const self = this;
     const api = {
@@ -24311,8 +24391,10 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
     const appInstance = new CinderCrownSteamApp();
     window.__cinderCrownApp = appInstance;
     window.__CINDER_CROWN_APP__ = appInstance;
-    window.__listV19ShowcasePresets = () => appInstance.listV19ShowcasePresets();
-    window.__applyV19ShowcasePreset = (presetIdOrNumber = 1, opts = {}) =>
-      appInstance.applyV19ShowcasePreset(presetIdOrNumber, opts);
+    if (appInstance._showcaseGate?.enabled) {
+      window.__listV19ShowcasePresets = () => appInstance.listV19ShowcasePresets();
+      window.__applyV19ShowcasePreset = (presetIdOrNumber = 1, opts = {}) =>
+        appInstance.applyV19ShowcasePreset(presetIdOrNumber, opts);
+    }
   });
 }
