@@ -58,3 +58,12 @@ export {
   HeightFogAtmosphereController,
   createHeightFogAtmosphereController,
 } from './HeightFogAndAtmosphereUpgrade.js';
+
+export {
+  ROUTE_C_C7_PACK_IDS,
+  C7_EMOTION_TO_CANONICAL_STATE,
+  CANONICAL_STATE_TO_C7_EMOTION,
+  ROUTE_C_V2_ANCHOR_BONE_MAP,
+  RouteCPackAdapter,
+  createRouteCPackAdapter,
+} from './RouteCPackAdapter.js';
