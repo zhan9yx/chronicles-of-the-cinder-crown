@@ -12,8 +12,9 @@
  */
 
 import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
-import { BRIDGES_AND_ROADWAYS_ENTRIES } from './bridgesAndRoadways.js';
-import { WAYSTATIONS_AND_WATERWORKS_ENTRIES } from './waystationsAndWaterworks.js';
+import { BRIDGES_AND_ROADWAYS_ENTRIES as RAW_BRIDGES_AND_ROADWAYS_ENTRIES } from './bridgesAndRoadways.js';
+import { WAYSTATIONS_AND_WATERWORKS_ENTRIES as RAW_WAYSTATIONS_AND_WATERWORKS_ENTRIES } from './waystationsAndWaterworks.js';
+import { upgradePart1RoadwayEntry } from './mastercraftPart1.js';
 import { pruneAndCountFloatingRoadVoxels } from './roadWaystationVoxelEngine.js';
 
 export const PACK_ID = 'pack_c10_roads_bridges_and_waystations';
@@ -37,6 +38,9 @@ export const PACK_BASE_CLASSES_USED = Object.freeze([
   'ArchitecturalBuildingBase',
   'IsekaiRelicAndGuildArtifactBase',
 ]);
+
+export const BRIDGES_AND_ROADWAYS_ENTRIES = Object.freeze(RAW_BRIDGES_AND_ROADWAYS_ENTRIES.map(upgradePart1RoadwayEntry));
+export const WAYSTATIONS_AND_WATERWORKS_ENTRIES = Object.freeze(RAW_WAYSTATIONS_AND_WATERWORKS_ENTRIES.map(upgradePart1RoadwayEntry));
 
 export const ROADS_BRIDGES_WAYSTATIONS_ENTRIES = Object.freeze([
   ...BRIDGES_AND_ROADWAYS_ENTRIES,
@@ -101,8 +105,6 @@ export const pack = Object.freeze({
 });
 
 export {
-  BRIDGES_AND_ROADWAYS_ENTRIES,
-  WAYSTATIONS_AND_WATERWORKS_ENTRIES,
   pruneAndCountFloatingRoadVoxels,
 };
 
