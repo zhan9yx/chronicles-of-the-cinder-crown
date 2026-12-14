@@ -22,6 +22,7 @@ import {
   computeGuildFacilityLayout,
   inspectFacilityMeshReliefMetrics,
 } from './guildFrontierVoxelBuilder.js';
+import { upgradeGuildFrontierEntry } from './mastercraftPart1.js';
 
 const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
@@ -543,7 +544,7 @@ function createGuildFacilityEntryDescriptor(spec, indexSeed) {
 }
 
 export const GUILD_AND_FRONTIER_HALL_ENTRIES = Object.freeze(
-  GUILD_FRONTIER_SPECS.map((spec, idx) => createGuildFacilityEntryDescriptor(spec, idx + 1))
+  GUILD_FRONTIER_SPECS.map((spec, idx) => upgradeGuildFrontierEntry(createGuildFacilityEntryDescriptor(spec, idx + 1)))
 );
 
 export const pack = Object.freeze({
