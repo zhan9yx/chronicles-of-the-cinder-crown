@@ -22,6 +22,14 @@ import {
   shortestAngleDelta,
   computeCameraHorizontalBasis,
 } from './CameraOrbitController.js';
+import {
+  KinematicCapsule,
+  DEFAULT_CAPSULE_CONFIG,
+} from '../physics/KinematicCapsule.js';
+import {
+  CharacterGrounding,
+  createCapsuleState,
+} from '../physics/CharacterGrounding.js';
 
 export const MOVEMENT_MODES = Object.freeze({
   IDLE: 'idle',
@@ -392,6 +400,221 @@ export function createDefaultPhysicsMotor(options = {}) {
 }
 
 /**
+ * Wave-3 authoritative KinematicCapsule + CharacterGrounding physics motor adapter.
+ * Strictly data-only (never touches Three.js Mesh.position, pivotY === 0).
+ * Provides micro-substepped 4-iteration sweep-and-slide, KKT dual-wall crease resolution,
+ * 3-stage <= 0.30m step-up with >= 1.75m headroom, > 42 deg steep-slope deflection,
+ * and <= 0.35m multi-floor snap-down via SpatialWorld.
+ */
+export class KinematicCapsulePhysicsMotorAdapter {
+  constructor(options = {}) {
+    const initPos = toFinitePoint(options.initialPosition);
+    this._yaw = Number.isFinite(options.initialYaw) ? normalizeAngleRad(options.initialYaw) : 0;
+    this.spatialWorld = options.spatialWorld || null;
+
+    const baseCfg = {
+      ...DEFAULT_CAPSULE_CONFIG,
+      ...(options.capsuleConfig || {}),
+    };
+    if (Number.isFinite(options.capsule?.radius)) baseCfg.radius = options.capsule.radius;
+    if (Number.isFinite(options.capsule?.height)) baseCfg.height = options.capsule.height;
+    if (Number.isFinite(options.capsule?.skinWidth)) baseCfg.skinWidth = options.capsule.skinWidth;
+    if (Number.isFinite(options.maxStepUp)) baseCfg.maxStepUp = options.maxStepUp;
+    if (Number.isFinite(options.maxSnapDown)) baseCfg.maxSnapDown = options.maxSnapDown;
+
+    this.capsuleConfig = Object.freeze(baseCfg);
+    this.kinematicCapsule = options.kinematicCapsule || new KinematicCapsule(this.capsuleConfig);
+    this.characterGrounding =
+      options.characterGrounding ||
+      new CharacterGrounding({
+        capsuleConfig: this.capsuleConfig,
+        capsuleSolver: this.kinematicCapsule,
+      });
+
+    this._capsuleState = createCapsuleState({
+      position: { x: initPos.x, y: initPos.y, z: initPos.z },
+      floorId: Number.isInteger(options.initialFloorId) ? options.initialFloorId : 0,
+      domainId: Number.isInteger(options.initialDomainId) ? options.initialDomainId : 0,
+      grounded: options.grounded !== false,
+      verticalVelocity: 0,
+    });
+    this._velocity = { x: 0, y: 0, z: 0 };
+    this._scratchVel = { x: 0, y: 0, z: 0 };
+    this._stepCount = 0;
+  }
+
+  setSpatialWorld(spatialWorld) {
+    this.spatialWorld = spatialWorld || null;
+  }
+
+  getCapsuleState() {
+    return this._capsuleState;
+  }
+
+  getPosition(out = null) {
+    const p = this._capsuleState.position;
+    if (out) {
+      out.x = p.x;
+      out.y = p.y;
+      out.z = p.z;
+      return out;
+    }
+    return { x: p.x, y: p.y, z: p.z };
+  }
+
+  getVelocity(out = null) {
+    if (out) {
+      out.x = this._velocity.x;
+      out.y = this._velocity.y;
+      out.z = this._velocity.z;
+      return out;
+    }
+    return { x: this._velocity.x, y: this._velocity.y, z: this._velocity.z };
+  }
+
+  getYaw() {
+    return this._yaw;
+  }
+
+  getFloorId() {
+    return this._capsuleState.floorId;
+  }
+
+  getDomainId() {
+    return this._capsuleState.domainId;
+  }
+
+  isGrounded() {
+    return Boolean(this._capsuleState.grounded);
+  }
+
+  getStepCount() {
+    return this._stepCount;
+  }
+
+  setPosition(pos, opts = {}) {
+    const p = toFinitePoint(pos, this._capsuleState.position);
+    this._capsuleState.position.x = p.x;
+    this._capsuleState.position.y = p.y;
+    this._capsuleState.position.z = p.z;
+    if (Number.isInteger(opts.floorId)) this._capsuleState.floorId = opts.floorId;
+    if (Number.isInteger(opts.domainId)) this._capsuleState.domainId = opts.domainId;
+    if (typeof opts.grounded === 'boolean') this._capsuleState.grounded = opts.grounded;
+    if (Number.isFinite(opts.yaw)) this._yaw = normalizeAngleRad(opts.yaw);
+    if (opts.resetVelocity !== false) {
+      this._velocity.x = 0;
+      this._velocity.y = 0;
+      this._velocity.z = 0;
+      this._capsuleState.verticalVelocity = 0;
+    }
+  }
+
+  setYaw(yawRad) {
+    if (Number.isFinite(yawRad)) {
+      this._yaw = normalizeAngleRad(yawRad);
+    }
+  }
+
+  step(request) {
+    const dt = Number.isFinite(request?.dt) && request.dt > 0 ? request.dt : 0;
+    const rawDelta = request?.desiredDelta || { x: 0, y: 0, z: 0 };
+    const dx = Number.isFinite(rawDelta.x) ? rawDelta.x : 0;
+    const dy = Number.isFinite(rawDelta.y) ? rawDelta.y : 0;
+    const dz = Number.isFinite(rawDelta.z) ? rawDelta.z : 0;
+
+    const prevX = this._capsuleState.position.x;
+    const prevY = this._capsuleState.position.y;
+    const prevZ = this._capsuleState.position.z;
+
+    let collided = false;
+    let hitNormal = null;
+    let blockedByHeadroom = false;
+    let steepSlopeBlocked = false;
+    let steppedUp = false;
+    let snappedDown = false;
+    let supportSpanId = this._capsuleState.supportSpanId ?? null;
+
+    if (this.spatialWorld && typeof this.spatialWorld.sweepCapsule === 'function' && dt > 0) {
+      const invDt = 1 / dt;
+      this._scratchVel.x = dx * invDt;
+      this._scratchVel.y = 0;
+      this._scratchVel.z = dz * invDt;
+      const res = this.characterGrounding.stepCharacter(
+        this._capsuleState,
+        this._scratchVel,
+        dt,
+        this.spatialWorld,
+        {
+          locomotion: request?.locomotion || 'walk',
+        }
+      );
+      collided = Boolean(res.collided);
+      hitNormal = res.hitNormal || null;
+      blockedByHeadroom = Boolean(res.blockedByHeadroom);
+      steepSlopeBlocked = Boolean(res.steepSlopeBlocked);
+      steppedUp = Boolean(res.steppedUp);
+      snappedDown = Boolean(res.snappedDown);
+      supportSpanId = res.supportSpanId ?? supportSpanId;
+    } else {
+      this._capsuleState.position.x += dx;
+      this._capsuleState.position.y += dy;
+      this._capsuleState.position.z += dz;
+    }
+
+    if (Number.isFinite(request?.yaw)) {
+      this._yaw = normalizeAngleRad(request.yaw);
+    }
+
+    if (dt > 0) {
+      const invDt = 1 / dt;
+      this._velocity.x = (this._capsuleState.position.x - prevX) * invDt;
+      this._velocity.y = (this._capsuleState.position.y - prevY) * invDt;
+      this._velocity.z = (this._capsuleState.position.z - prevZ) * invDt;
+    } else {
+      this._velocity.x = 0;
+      this._velocity.y = 0;
+      this._velocity.z = 0;
+    }
+
+    this._stepCount += 1;
+
+    return {
+      position: {
+        x: this._capsuleState.position.x,
+        y: this._capsuleState.position.y,
+        z: this._capsuleState.position.z,
+      },
+      velocity: { x: this._velocity.x, y: this._velocity.y, z: this._velocity.z },
+      yaw: this._yaw,
+      grounded: Boolean(this._capsuleState.grounded),
+      floorId: this._capsuleState.floorId,
+      domainId: this._capsuleState.domainId,
+      collided,
+      hitNormal,
+      blockedByHeadroom,
+      steepSlopeBlocked,
+      steppedUp,
+      snappedDown,
+      supportSpanId,
+    };
+  }
+
+  move(desiredDelta, dt, context = {}) {
+    return this.step({
+      desiredDelta,
+      dt,
+      yaw: context.yaw,
+      locomotion: context.locomotion,
+      mode: context.mode,
+    });
+  }
+}
+
+export function createKinematicCapsulePhysicsMotor(options = {}) {
+  return new KinematicCapsulePhysicsMotorAdapter(options);
+}
+
+/**
  * Dual-mode PlayerMovementController:
  * - Camera-relative WASD & analog stick
  * - Click-to-move path navigation with monotonic `pathRequestSeq` & stale rejection
@@ -414,22 +637,36 @@ export class PlayerMovementController {
 
     // Injectable authoritative physics motor (Wave 3 KinematicCapsule plug-in point).
     // NEVER stores or writes to any Three.js Mesh.
+    const preferKinematicCapsule = Boolean(
+      options.useKinematicCapsule || options.kinematicCapsule || options.characterGrounding
+    );
     this.physicsMotor =
       options.physicsMotor ||
-      new DefaultPhysicsMotorAdapter({
-        initialPosition: options.initialPosition,
-        initialYaw: options.initialYaw,
-        initialFloorId: options.initialFloorId,
-        initialDomainId: options.initialDomainId,
-        spatialWorld: this.spatialWorld,
-        capsule: {
-          radius: this.config.capsuleRadius,
-          height: this.config.capsuleHeight,
-          skin: this.config.capsuleSkin,
-        },
-        maxStepUp: this.config.maxStepUp,
-        maxSnapDown: this.config.maxSnapDown,
-      });
+      (preferKinematicCapsule
+        ? new KinematicCapsulePhysicsMotorAdapter({
+            initialPosition: options.initialPosition,
+            initialYaw: options.initialYaw,
+            initialFloorId: options.initialFloorId,
+            initialDomainId: options.initialDomainId,
+            spatialWorld: this.spatialWorld,
+            kinematicCapsule: options.kinematicCapsule,
+            characterGrounding: options.characterGrounding,
+            capsuleConfig: options.capsuleConfig,
+          })
+        : new DefaultPhysicsMotorAdapter({
+            initialPosition: options.initialPosition,
+            initialYaw: options.initialYaw,
+            initialFloorId: options.initialFloorId,
+            initialDomainId: options.initialDomainId,
+            spatialWorld: this.spatialWorld,
+            capsule: {
+              radius: this.config.capsuleRadius,
+              height: this.config.capsuleHeight,
+              skin: this.config.capsuleSkin,
+            },
+            maxStepUp: this.config.maxStepUp,
+            maxSnapDown: this.config.maxSnapDown,
+          }));
 
     // Callbacks / telemetry hooks
     this._onModeChange = typeof options.onModeChange === 'function' ? options.onModeChange : null;
@@ -602,8 +839,12 @@ export class PlayerMovementController {
 
   setSpatialWorld(spatialWorld) {
     this.spatialWorld = spatialWorld || null;
-    if (this.physicsMotor && 'spatialWorld' in this.physicsMotor) {
-      this.physicsMotor.spatialWorld = this.spatialWorld;
+    if (this.physicsMotor) {
+      if (typeof this.physicsMotor.setSpatialWorld === 'function') {
+        this.physicsMotor.setSpatialWorld(this.spatialWorld);
+      } else if ('spatialWorld' in this.physicsMotor) {
+        this.physicsMotor.spatialWorld = this.spatialWorld;
+      }
     }
   }
 

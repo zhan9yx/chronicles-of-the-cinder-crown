@@ -79,8 +79,26 @@ import {
   CAMERA_PROFILE_NAMES,
   MOVEMENT_MODES
 } from './controllers/index.js';
+import { KinematicCapsulePhysicsMotorAdapter } from './controllers/PlayerMovementController.js';
 import { CameraCollision } from './physics/CameraCollision.js';
 import { CutawayController } from './engine/CutawayController.js';
+import { BuildingPhysicsRegistry } from './physics/BuildingPhysics.js';
+import { SpatialDomainId } from './physics/SpatialWorld.js';
+import { createCapsuleState } from './physics/CharacterGrounding.js';
+import {
+  createInteractionSocketRegistry,
+  createInteractionSocket,
+  dispatchActorActionTransition,
+  resolveCanonicalActionId,
+  solveHeightAdaptiveContactPose,
+  composeRigidMat4,
+  quatFromYaw
+} from './physics/InteractionSocket.js';
+import { SHARED_GARMENT_FIT_RESOLVER } from './physics/GarmentFitResolver.js';
+import {
+  RigAttachmentResolver,
+  extractRigDefinition
+} from './physics/RigAttachmentResolver.js';
 import { sanitizeCampaignId, signSaveEnvelope } from './save/index.js';
 import {
   createEventBus,
@@ -1870,14 +1888,21 @@ class CinderCrownSteamApp {
 
   _createRuntimePhysicsMotor() {
     const app = this;
+    const capsuleAdapter = new KinematicCapsulePhysicsMotorAdapter({
+      initialPosition: { x: 0, y: 0, z: 0 },
+      initialFloorId: 0,
+      initialDomainId: SpatialDomainId.OVERWORLD,
+      spatialWorld: this.spatialWorld || null
+    });
     const state = {
       position: { x: 0, y: 0, z: 0 },
       velocity: { x: 0, y: 0, z: 0 },
       yaw: 0,
       floorId: 0,
-      domainId: 0,
+      domainId: SpatialDomainId.OVERWORLD,
       grounded: true,
-      stepCount: 0
+      stepCount: 0,
+      spatialWorld: this.spatialWorld || null
     };
 
     const isWalkableAt = (x, z, curY) => {
@@ -1905,6 +1930,20 @@ class CinderCrownSteamApp {
     };
 
     return {
+      get spatialWorld() {
+        return state.spatialWorld;
+      },
+      set spatialWorld(sw) {
+        state.spatialWorld = sw || null;
+        capsuleAdapter.setSpatialWorld(state.spatialWorld);
+      },
+      setSpatialWorld(sw) {
+        state.spatialWorld = sw || null;
+        capsuleAdapter.setSpatialWorld(state.spatialWorld);
+      },
+      getCapsuleState() {
+        return capsuleAdapter.getCapsuleState();
+      },
       getPosition(out = null) {
         if (out) {
           out.x = state.position.x;
@@ -1944,16 +1983,27 @@ class CinderCrownSteamApp {
         state.position.y = Number.isFinite(pos.y) ? pos.y : state.position.y;
         state.position.z = Number.isFinite(pos.z) ? pos.z : state.position.z;
         if (Number.isFinite(opts.yaw)) state.yaw = opts.yaw;
-        if (Number.isFinite(opts.floorId)) state.floorId = opts.floorId;
-        if (Number.isFinite(opts.domainId)) state.domainId = opts.domainId;
+        if (Number.isInteger(opts.floorId)) state.floorId = opts.floorId;
+        if (Number.isInteger(opts.domainId)) state.domainId = opts.domainId;
+        if (typeof opts.grounded === 'boolean') state.grounded = opts.grounded;
         if (opts.resetVelocity !== false) {
           state.velocity.x = 0;
           state.velocity.y = 0;
           state.velocity.z = 0;
         }
+        capsuleAdapter.setPosition(state.position, {
+          yaw: state.yaw,
+          floorId: state.floorId,
+          domainId: state.domainId,
+          grounded: state.grounded,
+          resetVelocity: opts.resetVelocity !== false
+        });
       },
       setYaw(yawRad) {
-        if (Number.isFinite(yawRad)) state.yaw = yawRad;
+        if (Number.isFinite(yawRad)) {
+          state.yaw = yawRad;
+          capsuleAdapter.setYaw(yawRad);
+        }
       },
       step(request) {
         const dt = Number.isFinite(request?.dt) && request.dt > 0 ? request.dt : 1 / 60;
@@ -1964,6 +2014,89 @@ class CinderCrownSteamApp {
         const curX = state.position.x;
         const curY = state.position.y;
         const curZ = state.position.z;
+        const inLabyrinth = Boolean(app.labyrinthController?.isInsideLabyrinth?.());
+
+        // Wave 3 I3: Prefer unified KinematicCapsule + CharacterGrounding via UnifiedOpenWorldDirector
+        if (!inLabyrinth && app.worldDirector && typeof app.worldDirector.moveCharacterCapsule === 'function') {
+          const capState = capsuleAdapter.getCapsuleState();
+          capState.position.x = curX;
+          capState.position.y = curY;
+          capState.position.z = curZ;
+          capState.floorId = state.floorId;
+          capState.domainId = state.domainId;
+          capState.grounded = state.grounded;
+
+          const invDt = 1 / dt;
+          const moveRes = app.worldDirector.moveCharacterCapsule(
+            capState,
+            { x: dx * invDt, y: 0, z: dz * invDt },
+            dt,
+            {
+              locomotion: request?.locomotion || 'walk',
+              persistGroundingContext: true
+            }
+          );
+
+          const nextX = Number.isFinite(moveRes?.position?.x) ? moveRes.position.x : curX;
+          const nextY = Number.isFinite(moveRes?.position?.y) ? moveRes.position.y : curY;
+          const nextZ = Number.isFinite(moveRes?.position?.z) ? moveRes.position.z : curZ;
+          state.velocity.x = (nextX - curX) * invDt;
+          state.velocity.y = (nextY - curY) * invDt;
+          state.velocity.z = (nextZ - curZ) * invDt;
+          state.position.x = nextX;
+          state.position.y = nextY;
+          state.position.z = nextZ;
+          if (Number.isFinite(request?.yaw)) state.yaw = request.yaw;
+          if (Number.isInteger(moveRes?.floorId)) state.floorId = moveRes.floorId;
+          if (Number.isInteger(moveRes?.domainId)) state.domainId = moveRes.domainId;
+          state.grounded = moveRes?.grounded !== undefined ? Boolean(moveRes.grounded) : true;
+          state.stepCount += 1;
+
+          const movedXZ = Math.hypot(nextX - curX, nextZ - curZ);
+          const collided = Boolean(moveRes?.collided);
+          return {
+            position: { x: nextX, y: nextY, z: nextZ },
+            velocity: { x: state.velocity.x, y: state.velocity.y, z: state.velocity.z },
+            yaw: state.yaw,
+            grounded: state.grounded,
+            blocked: collided && movedXZ < 1e-4 && Math.hypot(dx, dz) > 1e-5,
+            collided,
+            hitNormal: moveRes?.hitNormal || null,
+            blockedByHeadroom: Boolean(moveRes?.blockedByHeadroom),
+            steepSlopeBlocked: Boolean(moveRes?.steepSlopeBlocked),
+            supportSpanId: moveRes?.supportSpanId ?? null,
+            floorId: state.floorId,
+            domainId: state.domainId
+          };
+        }
+
+        // Wave 3 I3: Standalone SpatialWorld KinematicCapsule fallback (when worldDirector is absent/minimal)
+        if (!inLabyrinth && state.spatialWorld && typeof state.spatialWorld.sweepCapsule === 'function') {
+          capsuleAdapter.setPosition(state.position, {
+            yaw: state.yaw,
+            floorId: state.floorId,
+            domainId: state.domainId,
+            grounded: state.grounded,
+            resetVelocity: false
+          });
+          const res = capsuleAdapter.step(request);
+          state.position.x = res.position.x;
+          state.position.y = res.position.y;
+          state.position.z = res.position.z;
+          state.velocity.x = res.velocity.x;
+          state.velocity.y = res.velocity.y;
+          state.velocity.z = res.velocity.z;
+          state.yaw = res.yaw;
+          state.floorId = res.floorId;
+          state.domainId = res.domainId;
+          state.grounded = res.grounded;
+          state.stepCount += 1;
+          const movedXZ = Math.hypot(res.position.x - curX, res.position.z - curZ);
+          return {
+            ...res,
+            blocked: Boolean(res.collided) && movedXZ < 1e-4 && Math.hypot(dx, dz) > 1e-5
+          };
+        }
 
         let nextX = curX + dx;
         let nextZ = curZ + dz;
@@ -2002,6 +2135,7 @@ class CinderCrownSteamApp {
           yaw: state.yaw,
           grounded: true,
           blocked,
+          collided: blocked,
           floorId: state.floorId,
           domainId: state.domainId
         };
@@ -2039,10 +2173,29 @@ class CinderCrownSteamApp {
     const unit = hero || this._getSelectedUnit?.() || this.party?.[0] || null;
     if (!unit?.position || !this._runtimePhysicsMotor) return;
     const ent = this.worldEntities?.find?.((e) => e.id === unit.id);
+    const floorId = Number.isInteger(unit.floorId) ? unit.floorId : 0;
+    const domainId = Number.isInteger(unit.domainId)
+      ? unit.domainId
+      : (this.labyrinthController?.isInsideLabyrinth?.() ? SpatialDomainId.LABYRINTH : SpatialDomainId.OVERWORLD);
     this._runtimePhysicsMotor.setPosition(unit.position, {
       yaw: ent?.mesh?.rotation?.y ?? 0,
+      floorId,
+      domainId,
       resetVelocity: true
     });
+    if (ent) {
+      ent.capsuleState = ent.capsuleState || createCapsuleState({
+        position: { ...unit.position },
+        floorId,
+        domainId,
+        grounded: true
+      });
+      ent.capsuleState.position.x = unit.position.x;
+      ent.capsuleState.position.y = unit.position.y;
+      ent.capsuleState.position.z = unit.position.z;
+      ent.capsuleState.floorId = floorId;
+      ent.capsuleState.domainId = domainId;
+    }
   }
 
   _applyMovementVisualSync(snapshot) {
@@ -2058,6 +2211,9 @@ class CinderCrownSteamApp {
       y: snapshot.position.y,
       z: snapshot.position.z
     };
+    if (Number.isInteger(snapshot.floorId)) hero.floorId = snapshot.floorId;
+    if (Number.isInteger(snapshot.domainId)) hero.domainId = snapshot.domainId;
+    if (typeof snapshot.grounded === 'boolean') hero.grounded = snapshot.grounded;
 
     const ent = this.worldEntities?.find?.((e) => e.id === hero.id);
     if (ent?.mesh?.position) {
@@ -2067,6 +2223,13 @@ class CinderCrownSteamApp {
       }
     }
     if (ent) {
+      if (ent.capsuleState) {
+        ent.capsuleState.position.x = snapshot.position.x;
+        ent.capsuleState.position.y = snapshot.position.y;
+        ent.capsuleState.position.z = snapshot.position.z;
+        if (Number.isInteger(snapshot.floorId)) ent.capsuleState.floorId = snapshot.floorId;
+        if (Number.isInteger(snapshot.domainId)) ent.capsuleState.domainId = snapshot.domainId;
+      }
       if (snapshot.moving) {
         ent.animState = 'walk';
         ent.animTimer = 0.12;
@@ -2502,7 +2665,7 @@ class CinderCrownSteamApp {
         if (active) {
           this._handleV19SeafaringHotkey?.({ code, key: code.slice(-1), preventDefault() {} });
         } else if (phase === 'released' && (code === 'KeyA' || code === 'KeyD')) {
-          this.maritimeDirector?.setHelmControls?.({ rudderAngle: 0, rudderInput: 0 });
+          this.maritimeDirector?.setHelmControls?.({ rudder: 0 });
         }
         return true;
       }
@@ -2529,8 +2692,13 @@ class CinderCrownSteamApp {
       }
       if (this.playerMovementController) {
         const hero = this._getSelectedUnit?.() || this.party?.[0];
-        if (active && hero && this.activePaths?.has?.(hero.id)) {
-          this.activePaths.delete(hero.id);
+        if (active) {
+          if (hero && this.activePaths?.has?.(hero.id)) {
+            this.activePaths.delete(hero.id);
+          }
+          if (this.interactionSockets?.getActiveCount?.() > 0) {
+            this._cancelActiveHeroInteraction?.('USER_CANCELLED');
+          }
         }
         return this.playerMovementController.setKeyInput(id, active);
       }
@@ -4126,6 +4294,7 @@ class CinderCrownSteamApp {
     this.inputRouter?.resetTransientInput?.('return_to_title');
     this.playerMovementController?.resetTransientInput?.('return_to_title');
     this.approachInteractController?.cancel?.('RETURN_TO_TITLE');
+    this._disposeUnifiedSpatialPhysicsChain?.('RETURN_TO_TITLE');
     this.cutawayController?.restoreAll?.();
 
     let teardownReport = null;
@@ -4223,6 +4392,7 @@ class CinderCrownSteamApp {
       }
       this._clockPauseSlots.clear();
     }
+    this._disposeUnifiedSpatialPhysicsChain?.('APP_DISPOSE');
     this._disposeTier0SessionServices();
     this.sessionCoordinator?.dispose?.();
     this.gameLifecycle?.dispose?.();
@@ -4491,9 +4661,10 @@ class CinderCrownSteamApp {
     this._worldBuiltFormKey = this._makeFormBuildKey(this.seed, creatorForm);
     this._navRevision = (this._navRevision || 0) + 1;
 
-    // Cleanly tear down previous gameplay session GPU resources & restore cutaway visuals
+    // Cleanly tear down previous gameplay session GPU resources, spatial physics chain & restore cutaway visuals
     this.approachInteractController?.cancel?.('SESSION_TEARDOWN');
     this.playerMovementController?.resetTransientInput?.('SESSION_TEARDOWN');
+    this._disposeUnifiedSpatialPhysicsChain?.('SESSION_TEARDOWN');
     this.cameraCollision?.reset?.();
     this.cutawayController?.restoreAll?.();
     if (this._activeSessionId) {
@@ -4600,6 +4771,7 @@ class CinderCrownSteamApp {
         this.worldDirector.chunkStreamer?.primeInitialChunks?.(0, 0, bootChunkRadius, { fastBoot: true });
       }
     }
+    this._bindUnifiedSpatialPhysicsChain();
     this._refreshTerrainRaycastCache();
 
     // 2. Initialize Core Rules + V10 Loot, Runeforge/Alchemy, Fishing/Cooking, Guild & 12-Market Regional Trade
@@ -5928,7 +6100,305 @@ class CinderCrownSteamApp {
     }
   }
 
+  /* ==========================================================================
+   * WAVE 3 I3: UNIFIED SPATIAL PHYSICS CHAIN
+   * SurfaceRegistry -> BuildingPhysics -> SpatialWorld -> KinematicCapsule
+   * -> CharacterGrounding -> Rig/Garment -> InteractionSocket -> NPC/Pet/Hull
+   * -> CameraCollision / Cutaway
+   * ========================================================================== */
+
+  _bindUnifiedSpatialPhysicsChain() {
+    this._registeredBuildingIds = this._registeredBuildingIds || new Set();
+    this._registeredCutawayRooms = this._registeredCutawayRooms || [];
+    this._registeredDynamicFurnitureIds = this._registeredDynamicFurnitureIds || new Map();
+
+    // 1. SurfaceRegistry (WP-03-01)
+    this.surfaceRegistry = this.worldDirector?.chunkStreamer?.surfaceRegistry || null;
+
+    // 2. BuildingPhysicsRegistry (WP-03-02)
+    this.buildingPhysicsRegistry = new BuildingPhysicsRegistry({ cellSizeM: 8.0 });
+
+    // 3. SpatialWorld (WP-03-03)
+    this.spatialWorld =
+      this.worldDirector?.getSpatialWorld?.() ||
+      this.worldDirector?.spatialWorld ||
+      null;
+
+    if (this.spatialWorld) {
+      if (this.surfaceRegistry && typeof this.spatialWorld.attachSurfaceProvider === 'function') {
+        this.spatialWorld.attachSurfaceProvider(this.surfaceRegistry);
+      }
+      if (typeof this.spatialWorld.attachColliderProvider === 'function') {
+        this.spatialWorld.attachColliderProvider(this.buildingPhysicsRegistry);
+      }
+      // Attach moving vessel deck SurfaceSpan provider (domainId = SpatialDomainId.VESSEL_DECK = 3, WP-03-08)
+      this._vesselDeckSurfaceProvider = {
+        querySupport: (q) => {
+          if (!q || q.domainId !== SpatialDomainId.VESSEL_DECK) return null;
+          if (!this.maritimeDirector?.activeVessel) return null;
+          return this.maritimeDirector.queryActiveVesselDeckSupport?.(q) || null;
+        },
+        querySpansAt: (_x, _z, domainId) => {
+          if (domainId !== SpatialDomainId.VESSEL_DECK) return [];
+          if (!this.maritimeDirector?.activeVessel) return [];
+          const deck = this.maritimeDirector.getActiveVesselWorldDeckStations?.();
+          return Array.isArray(deck?.deckFloorsWorld) ? deck.deckFloorsWorld : [];
+        }
+      };
+      if (typeof this.spatialWorld.attachSurfaceProvider === 'function') {
+        this.spatialWorld.attachSurfaceProvider(this._vesselDeckSurfaceProvider);
+      }
+    }
+
+    // 4. Bind SpatialWorld into Movement, Mounts, InteractionSocket & CameraCollision (preserving terrainHeightSampler!)
+    this._runtimePhysicsMotor?.setSpatialWorld?.(this.spatialWorld);
+    this.playerMovementController?.setSpatialWorld?.(this.spatialWorld);
+    this.mountController?.setSpatialWorld?.(this.spatialWorld);
+
+    if (this.interactionSockets && !this.interactionSockets._disposed) {
+      this.interactionSockets.dispose();
+    }
+    this.interactionSockets = createInteractionSocketRegistry({
+      sessionId: this._activeSessionId || 'session_0',
+      spatialWorld: this.spatialWorld
+    });
+
+    if (this.cameraCollision) {
+      this.cameraCollision.setSpatialWorld(this.spatialWorld);
+      this.cameraCollision.reset?.();
+    }
+
+    // 5. Populate initial loaded settlement & roadside building physics + visual-only RoomVolume cutaways
+    this._syncBuildingPhysicsAndCutaway();
+  }
+
+  _syncBuildingPhysicsAndCutaway() {
+    if (!this.buildingPhysicsRegistry || !this.worldDirector) return;
+    this._registeredBuildingIds = this._registeredBuildingIds || new Set();
+    this._registeredCutawayRooms = this._registeredCutawayRooms || [];
+
+    const newlyRegistered = [];
+    const collectRegistered = (list) => {
+      if (!Array.isArray(list)) return;
+      for (let i = 0; i < list.length; i += 1) {
+        const payload = list[i];
+        if (!payload?.buildingId) continue;
+        if (!this._registeredBuildingIds.has(payload.buildingId)) {
+          this._registeredBuildingIds.add(payload.buildingId);
+          newlyRegistered.push(payload);
+        }
+      }
+    };
+
+    try {
+      const kPayloads = this.worldDirector.kingdomDirector?.registerIntoBuildingPhysics?.(
+        this.buildingPhysicsRegistry,
+        { loadedOnly: true }
+      );
+      collectRegistered(kPayloads);
+    } catch (_e) {}
+
+    try {
+      const sPayloads = this.worldDirector.scenicArchitectureDirector?.registerIntoBuildingPhysics?.(
+        this.buildingPhysicsRegistry,
+        { loadedOnly: true }
+      );
+      collectRegistered(sPayloads);
+    } catch (_e) {}
+
+    if (newlyRegistered.length > 0) {
+      this.spatialWorld?._bumpRevision?.();
+      this.worldDirector?.invalidateSpatialHeightCache?.('building_physics_sync');
+      const petMgr = this.petDirector || this.worldDirector?.petCompanionManager || null;
+      if (petMgr) {
+        const doorwayList = Array.isArray(petMgr.doorways) ? petMgr.doorways : [];
+        const seenDoorIds = new Set(doorwayList.map((d) => d?.id).filter(Boolean));
+        for (let i = 0; i < newlyRegistered.length; i += 1) {
+          const payload = newlyRegistered[i];
+          if (!Array.isArray(payload.portals)) continue;
+          for (let p = 0; p < payload.portals.length; p += 1) {
+            const pt = payload.portals[p];
+            if (!pt?.id || seenDoorIds.has(pt.id)) continue;
+            seenDoorIds.add(pt.id);
+            const c = pt.worldCenter || pt.center || pt.bounds?.center || null;
+            if (!c) continue;
+            doorwayList.push({
+              id: pt.id,
+              x: Number(c.x) || 0,
+              y: Number(c.y) || 0,
+              z: Number(c.z) || 0,
+              width: Number(pt.clearWidth ?? pt.width ?? 1.4)
+            });
+          }
+        }
+        petMgr.doorways = doorwayList;
+      }
+      if (this.cutawayController && !this.cutawayController._disposed) {
+        for (let i = 0; i < newlyRegistered.length; i += 1) {
+          const payload = newlyRegistered[i];
+          if (!Array.isArray(payload.rooms) || payload.rooms.length === 0) continue;
+          try {
+            // Visual-only cutaway registration: NEVER pass payload.colliders!
+            this.cutawayController.registerBuilding({
+              buildingId: payload.buildingId,
+              rooms: payload.rooms
+            });
+            for (let r = 0; r < payload.rooms.length; r += 1) {
+              this._registeredCutawayRooms.push({
+                buildingId: payload.buildingId,
+                roomId: payload.rooms[r].roomId
+              });
+            }
+          } catch (_e) {}
+        }
+      }
+    }
+  }
+
+  _disposeUnifiedSpatialPhysicsChain(reason = 'SESSION_TEARDOWN') {
+    try {
+      this.bardicDirector?.cancelPerformance?.('player', reason);
+    } catch (_e) {}
+    if (this.interactionSockets && !this.interactionSockets._disposed) {
+      try {
+        this.interactionSockets.cancelAllSync(reason);
+        this.interactionSockets.dispose();
+      } catch (_e) {}
+    }
+    this.interactionSockets = null;
+    this._activeHeroInteractionDriver = null;
+
+    if (this.cutawayController && !this.cutawayController._disposed) {
+      if (Array.isArray(this._registeredCutawayRooms)) {
+        for (let i = 0; i < this._registeredCutawayRooms.length; i += 1) {
+          const rec = this._registeredCutawayRooms[i];
+          try {
+            this.cutawayController.unregisterRoom?.(rec.roomId, rec.buildingId);
+          } catch (_e) {}
+        }
+      }
+      this.cutawayController.restoreAll?.(true);
+    }
+    this._registeredCutawayRooms = [];
+    this._registeredBuildingIds?.clear?.();
+    this._registeredDynamicFurnitureIds?.clear?.();
+
+    if (this.spatialWorld && !this.spatialWorld._disposed) {
+      if (this.surfaceRegistry) {
+        this.spatialWorld.detachSurfaceProvider?.(this.surfaceRegistry);
+      }
+      if (this._vesselDeckSurfaceProvider) {
+        this.spatialWorld.detachSurfaceProvider?.(this._vesselDeckSurfaceProvider);
+      }
+      if (this.buildingPhysicsRegistry) {
+        this.spatialWorld.detachColliderProvider?.(this.buildingPhysicsRegistry);
+      }
+    }
+    this._vesselDeckSurfaceProvider = null;
+    this.buildingPhysicsRegistry = null;
+    this.surfaceRegistry = null;
+    this.spatialWorld = null;
+
+    this._runtimePhysicsMotor?.setSpatialWorld?.(null);
+    this.playerMovementController?.setSpatialWorld?.(null);
+    this.mountController?.setSpatialWorld?.(null);
+    if (this.cameraCollision) {
+      this.cameraCollision.setSpatialWorld(null);
+      this.cameraCollision.reset?.();
+    }
+  }
+
+  setBuildingPortalState(portalId, nextState) {
+    let changed = false;
+    if (this.buildingPhysicsRegistry?.setPortalState) {
+      changed = Boolean(this.buildingPhysicsRegistry.setPortalState(portalId, nextState)) || changed;
+    }
+    if (this.spatialWorld?.setPortalDoorState) {
+      changed = Boolean(this.spatialWorld.setPortalDoorState(portalId, nextState)) || changed;
+    }
+    if (changed) {
+      this._navRevision = (this._navRevision || 0) + 1;
+      this.worldDirector?.invalidateSpatialHeightCache?.('portal_state_changed');
+    }
+    return changed;
+  }
+
+  registerDynamicFurnitureCollider(buildingId, furnitureSpec = {}) {
+    if (!this.buildingPhysicsRegistry?.registerFurnitureCollider || !buildingId) return null;
+    const rec = this.buildingPhysicsRegistry.registerFurnitureCollider(buildingId, furnitureSpec);
+    if (rec) {
+      this.spatialWorld?._bumpRevision?.();
+      this._navRevision = (this._navRevision || 0) + 1;
+    }
+    return rec;
+  }
+
+  removeDynamicFurnitureCollider(buildingId, colliderId) {
+    if (!this.buildingPhysicsRegistry?.removeFurnitureCollider || !buildingId || !colliderId) return false;
+    const ok = Boolean(this.buildingPhysicsRegistry.removeFurnitureCollider(buildingId, colliderId));
+    if (ok) {
+      this.spatialWorld?._bumpRevision?.();
+      this._navRevision = (this._navRevision || 0) + 1;
+    }
+    return ok;
+  }
+
+  _queryUnifiedSupport(wx, wz, refY = null, opts = {}) {
+    const hasRef = typeof refY === 'number' && Number.isFinite(refY);
+    const domainId = Number.isInteger(opts.domainId)
+      ? opts.domainId
+      : (this._isV19SeafaringActive?.() && this.maritimeDirector?.sailingMode !== 'exploring_island'
+          ? SpatialDomainId.VESSEL_DECK
+          : SpatialDomainId.OVERWORLD);
+    const floorId = Number.isInteger(opts.floorId) ? opts.floorId : 0;
+    const maxStepUp = Number.isFinite(opts.maxStepUp) ? opts.maxStepUp : 0.65;
+    const maxSnapDown = Number.isFinite(opts.maxSnapDown) ? opts.maxSnapDown : 0.85;
+    const headroom = Number.isFinite(opts.headroom) ? opts.headroom : 1.75;
+
+    // 1. Authoritative SpatialWorld multi-layer support (SurfaceRegistry + BuildingPhysics + VesselDeck)
+    if (this.spatialWorld && typeof this.spatialWorld.querySupport === 'function' && hasRef) {
+      const swHit = this.spatialWorld.querySupport({
+        x: wx,
+        z: wz,
+        feetY: refY,
+        radius: 0.30,
+        height: headroom,
+        currentFloorId: floorId,
+        domainId,
+        maxStepUp,
+        maxSnapDown,
+        locomotion: opts.locomotion || 'walk'
+      });
+      if (swHit && Number.isFinite(swHit.surfaceY)) {
+        return swHit;
+      }
+    }
+
+    // 2. Direct SurfaceRegistry query (exact 0.25m micro-voxel spans with refY continuity & headroom >= 1.75m)
+    if (this.surfaceRegistry && typeof this.surfaceRegistry.querySupport === 'function') {
+      const srHit = this.surfaceRegistry.querySupport({
+        x: wx,
+        z: wz,
+        refY: hasRef ? refY : null,
+        maxStepUp,
+        maxSnapDown,
+        headroom
+      });
+      if (srHit && Number.isFinite(srHit.surfaceY)) {
+        if (!opts.avoidWater || srHit.kind !== 'water_surface') {
+          return srHit;
+        }
+      }
+    }
+
+    return null;
+  }
+
   _getSurfaceWalkableY(wx, wz, refY = null) {
+    const hit = this._queryUnifiedSupport(wx, wz, refY);
+    if (hit && Number.isFinite(hit.surfaceY)) {
+      return hit.surfaceY;
+    }
     return this.worldDirector ? this.worldDirector.getWalkableY(wx, wz, refY) : (refY ?? 0);
   }
 
@@ -5946,13 +6416,20 @@ class CinderCrownSteamApp {
         return skyFloorY;
       }
     }
+    const surfY = this._getSurfaceWalkableY(wx, wz, refY);
     const enclaveFloorY =
       this.worldDirector?.neutralEnclaveDirector?.queryWalkableFloorY?.(wx, wz) ??
       this._fallbackNeutralEnclaveDirector?.queryWalkableFloorY?.(wx, wz) ??
       null;
-    const surfY = this._getSurfaceWalkableY(wx, wz, refY);
-    if (typeof enclaveFloorY === 'number' && Number.isFinite(enclaveFloorY) && enclaveFloorY >= surfY - 0.35) {
-      return Math.max(surfY, enclaveFloorY);
+    if (typeof enclaveFloorY === 'number' && Number.isFinite(enclaveFloorY)) {
+      if (typeof refY === 'number' && Number.isFinite(refY)) {
+        // Vertical continuity: never snap lower-floor / under-bridge actors upward onto higher decks
+        if (Math.abs(enclaveFloorY - refY) < Math.abs(surfY - refY) && enclaveFloorY <= refY + 0.65) {
+          return enclaveFloorY;
+        }
+      } else if (enclaveFloorY >= surfY - 0.35 && enclaveFloorY <= surfY + 1.35) {
+        return Math.max(surfY, enclaveFloorY);
+      }
     }
     return surfY;
   }
@@ -5981,14 +6458,22 @@ class CinderCrownSteamApp {
         return { x: wx, y: skyFloorY, z: wz };
       }
     }
-    if (avoidWater && this.macroGraph) {
-      const s0 = this.macroGraph.sampleMacro(wx, wz);
-      if ((s0.isWater && !s0.bridgeY) || this.macroGraph.isBlockedByWall(wx, wz)) {
+    if (avoidWater) {
+      const isDryAndUnblocked = (tx, tz) => {
+        if (this.macroGraph) {
+          const st = this.macroGraph.sampleMacro(tx, tz);
+          if ((st.isWater && !st.bridgeY) || this.macroGraph.isBlockedByWall(tx, tz)) return false;
+        }
+        if (this.worldDirector && typeof this.worldDirector.isWalkable === 'function') {
+          if (!this.worldDirector.isWalkable(tx, tz, refY)) return false;
+        }
+        return true;
+      };
+      if (!isDryAndUnblocked(wx, wz)) {
         for (let r = 2; r <= 14; r += 2) {
           let found = null;
           for (const [dx, dz] of [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, r], [r, -r], [-r, -r]]) {
-            const st = this.macroGraph.sampleMacro(wx + dx, wz + dz);
-            if ((!st.isWater || st.bridgeY) && !this.macroGraph.isBlockedByWall(wx + dx, wz + dz)) {
+            if (isDryAndUnblocked(wx + dx, wz + dz)) {
               found = { x: wx + dx, z: wz + dz };
               break;
             }
@@ -6001,8 +6486,127 @@ class CinderCrownSteamApp {
         }
       }
     }
-    const wy = this.worldDirector.getWalkableY(wx, wz, refY);
+    const supportHit = this._queryUnifiedSupport(wx, wz, refY, { avoidWater });
+    const wy =
+      supportHit && Number.isFinite(supportHit.surfaceY)
+        ? supportHit.surfaceY
+        : (this.worldDirector ? this.worldDirector.getWalkableY(wx, wz, refY) : (refY ?? 0));
     return { x: wx, y: wy, z: wz };
+  }
+
+  _stepActivePathWithCapsule(ent, wp, speed, dt) {
+    const safeDt = Math.max(1 / 240, Math.min(0.1, Number(dt) || 1 / 60));
+    const pos = ent.mesh.position;
+    const dx = wp.x - pos.x;
+    const dz = wp.z - pos.z;
+    const distXZ = Math.hypot(dx, dz);
+
+    if (distXZ <= 0.14) {
+      return { reached: true, stalled: false, collided: false };
+    }
+
+    const maxStepDist = Math.max(0.001, speed * safeDt);
+    const stepFrac = Math.min(1, maxStepDist / distXZ);
+    const stepDx = dx * stepFrac;
+    const stepDz = dz * stepFrac;
+    const invDt = 1 / safeDt;
+
+    const floorId = Number.isInteger(ent.unit?.floorId) ? ent.unit.floorId : (ent.floorId ?? 0);
+    const domainId = Number.isInteger(ent.unit?.domainId) ? ent.unit.domainId : SpatialDomainId.OVERWORLD;
+    if (!ent.capsuleState) {
+      ent.capsuleState = createCapsuleState({
+        position: { x: pos.x, y: pos.y, z: pos.z },
+        floorId,
+        domainId,
+        grounded: true
+      });
+    } else {
+      ent.capsuleState.position.x = pos.x;
+      ent.capsuleState.position.y = pos.y;
+      ent.capsuleState.position.z = pos.z;
+      ent.capsuleState.floorId = floorId;
+      ent.capsuleState.domainId = domainId;
+    }
+
+    const prevX = pos.x;
+    const prevZ = pos.z;
+    let nextPos = null;
+    let nextFloorId = floorId;
+    let nextDomainId = domainId;
+    let collided = false;
+
+    if (this.worldDirector && typeof this.worldDirector.moveCharacterCapsule === 'function') {
+      const moveRes = this.worldDirector.moveCharacterCapsule(
+        ent.capsuleState,
+        { x: stepDx * invDt, y: 0, z: stepDz * invDt },
+        safeDt,
+        { persistGroundingContext: ent.id === this.selectedPartyId }
+      );
+      if (moveRes?.position) {
+        nextPos = moveRes.position;
+        if (Number.isInteger(moveRes.floorId)) nextFloorId = moveRes.floorId;
+        if (Number.isInteger(moveRes.domainId)) nextDomainId = moveRes.domainId;
+        collided = Boolean(moveRes.collided);
+      }
+    } else if (this.spatialWorld && typeof this.spatialWorld.sweepCapsule === 'function' && this._runtimePhysicsMotor) {
+      this._runtimePhysicsMotor.setPosition({ x: pos.x, y: pos.y, z: pos.z }, {
+        floorId,
+        domainId,
+        resetVelocity: false
+      });
+      const stepRes = this._runtimePhysicsMotor.step({
+        desiredDelta: { x: stepDx, y: 0, z: stepDz },
+        dt: safeDt
+      });
+      if (stepRes?.position) {
+        nextPos = stepRes.position;
+        if (Number.isInteger(stepRes.floorId)) nextFloorId = stepRes.floorId;
+        if (Number.isInteger(stepRes.domainId)) nextDomainId = stepRes.domainId;
+        collided = Boolean(stepRes.collided || stepRes.blocked);
+      }
+    }
+
+    if (!nextPos) {
+      const candX = pos.x + stepDx;
+      const candZ = pos.z + stepDz;
+      const walkable = this._isActiveWalkable(candX, candZ, pos.y);
+      if (walkable) {
+        nextPos = {
+          x: candX,
+          y: this._getActiveWalkableY(candX, candZ, pos.y),
+          z: candZ
+        };
+      } else {
+        nextPos = { x: pos.x, y: pos.y, z: pos.z };
+        collided = true;
+      }
+    }
+
+    pos.set(nextPos.x, nextPos.y, nextPos.z);
+    if (ent.unit) {
+      ent.unit.position = { x: nextPos.x, y: nextPos.y, z: nextPos.z };
+      ent.unit.floorId = nextFloorId;
+      ent.unit.domainId = nextDomainId;
+    }
+    ent.floorId = nextFloorId;
+
+    if (ent.id === this.selectedPartyId && this._runtimePhysicsMotor) {
+      this._runtimePhysicsMotor.setPosition(nextPos, {
+        floorId: nextFloorId,
+        domainId: nextDomainId,
+        resetVelocity: false
+      });
+    }
+
+    const movedXZ = Math.hypot(nextPos.x - prevX, nextPos.z - prevZ);
+    if (movedXZ > 1e-4) {
+      this.worldDirector?.sculptor?.faceDirection?.(ent.mesh, nextPos.x - prevX, nextPos.z - prevZ, 15.0, safeDt);
+    }
+
+    const remDistXZ = Math.hypot(wp.x - nextPos.x, wp.z - nextPos.z);
+    const reached = remDistXZ <= 0.18 && (!collided || remDistXZ <= 0.14);
+    const stalled = !reached && collided && movedXZ < 0.002;
+    return { reached, stalled, collided };
   }
 
   _clearEntityGroups() {
@@ -6029,6 +6633,18 @@ class CinderCrownSteamApp {
     });
     mesh.position.set(unit.position.x, unit.position.y, unit.position.z);
     mesh.rotation.y = yaw;
+    if (mesh.userData) {
+      if (unit.originId && !mesh.userData.raceId) mesh.userData.raceId = unit.originId;
+      if (Number.isFinite(unit.heightScale)) mesh.userData.heightScale = unit.heightScale;
+      if (unit.bodyBuildId) mesh.userData.bodyBuildId = unit.bodyBuildId;
+      if (!mesh.userData.attachmentResolver) {
+        mesh.userData.attachmentResolver = new RigAttachmentResolver();
+      }
+      try {
+        const rigDef = extractRigDefinition(mesh);
+        if (rigDef?.bodyProfile) mesh.userData.bodyProfile = rigDef.bodyProfile;
+      } catch (_e) {}
+    }
 
     const ringGeo = buildSteppedVoxelHollowRingGeometry(0.42, 0.55, 0.032, 0.02);
     const ringColor = kind === 'enemy' ? 0xc93b2b : kind === 'party' ? 0xd7b472 : 0x58a6ff;
@@ -10205,7 +10821,7 @@ class CinderCrownSteamApp {
       this._v19HeldKeys?.delete(e.code);
       this.mountController?.handleKeyUp?.(e);
       if (this._isV19SeafaringActive() && (e.code === 'KeyA' || e.code === 'KeyD')) {
-        this.maritimeDirector?.setHelmControls?.({ rudderAngle: 0, rudderInput: 0 });
+        this.maritimeDirector?.setHelmControls?.({ rudder: 0 });
       }
     });
     window.addEventListener('blur', () => {
@@ -11246,6 +11862,10 @@ class CinderCrownSteamApp {
 
   _beginCombatEncounterWithNearby(centerPos, radius = 24.0) {
     if (this._fishingOverlayOpen) this._closeFishingOverlaySession();
+    this._cancelActiveHeroInteraction?.('COMBAT_INTERRUPTED');
+    try {
+      this.bardicDirector?.cancelPerformance?.('player', 'COMBAT_INTERRUPTED');
+    } catch (_e) {}
     if (this.mountController?.isMounted) {
       this.mountController.onEnterTurnBasedCombat();
       this.hud?.updateMountFlightHud?.(this._buildMountStableViewData(), this._buildMountStableCallbacks());
@@ -12305,7 +12925,7 @@ class CinderCrownSteamApp {
       const rimHex = isFire ? 0xb91c1c : isIce ? 0x0284c7 : isElec ? 0x3b82f6 : isNature ? 0x3f6212 : 0x292018;
 
       const holder = new THREE.Group();
-      const wy = this.worldDirector.getWalkableY(s.x, s.z, s.y || 5.5) + 0.04;
+      const wy = this._getActiveWalkableY(s.x, s.z, s.y ?? null);
       holder.position.set(s.x, wy, s.z);
 
       const geo = new THREE.PlaneGeometry(radius * 2.15, radius * 2.15, 1, 1);
@@ -13719,6 +14339,12 @@ class CinderCrownSteamApp {
       if (throttleBootBuilds) streamer.maxChunksPerFrame = 0;
       if (typeof this.worldDirector.tickSubsystemsWithFrameId === 'function') {
         const liveSpeed = Math.hypot(this._liveFocusVelocity?.x || 0, this._liveFocusVelocity?.z || 0);
+        const activeFloorId = Number.isInteger(hero?.floorId) ? hero.floorId : (this.activeInteriorFloor ?? 0);
+        const activeDomainId = inLabyrinthNow
+          ? SpatialDomainId.LABYRINTH
+          : (this._isV19SeafaringActive?.() && this.maritimeDirector?.sailingMode !== 'exploring_island'
+              ? SpatialDomainId.VESSEL_DECK
+              : SpatialDomainId.OVERWORLD);
         this.worldDirector.tickSubsystemsWithFrameId(
           frameId,
           dt,
@@ -13726,6 +14352,14 @@ class CinderCrownSteamApp {
             x: camTarget.x,
             y: hero?.position?.y ?? camTarget.y ?? 6.0,
             z: camTarget.z,
+            playerPos: hero?.position ? { x: hero.position.x, y: hero.position.y, z: hero.position.z } : null,
+            playerVel: this._liveFocusVelocity
+              ? { x: this._liveFocusVelocity.x, z: this._liveFocusVelocity.z }
+              : { x: 0, z: 0 },
+            playerFloorId: activeFloorId,
+            activeFloor: activeFloorId,
+            domainId: activeDomainId,
+            spatialWorld: this.spatialWorld || null,
             playerYaw: heroEntForMount?.mesh?.rotation?.y || 0,
             playerSpeed: liveSpeed,
             hourOfDay: this._resolveAuthoritativeHourOfDay(),
@@ -13749,8 +14383,10 @@ class CinderCrownSteamApp {
       (nextStats.loadedChunks !== prevStats.loadedChunks ||
         nextStats.loadedComplexes !== prevStats.loadedComplexes ||
         nextStats.loadedKingdomSettlements !== prevStats.loadedKingdomSettlements ||
+        nextStats.loadedScenicLandmarks !== prevStats.loadedScenicLandmarks ||
         nextStats.loadedWonders !== prevStats.loadedWonders)
     ) {
+      this._syncBuildingPhysicsAndCutaway?.();
       this._refreshTerrainRaycastCache();
       this.renderer3d?.markShadowsDirty?.('chunk_stream');
     }
@@ -13910,7 +14546,7 @@ class CinderCrownSteamApp {
       this.narrativeHub.tickCompanionBanter(dt, this.party);
     }
 
-    // 6. Advance 3D Pathfinding & Ladder Climbing
+    // 6. Advance 3D Pathfinding & Ladder Climbing via Unified KinematicCapsule + CharacterGrounding (Wave 3 I3)
     for (const [entId, track] of this.activePaths.entries()) {
       const ent = this.worldEntities.find((e) => e.id === entId);
       if (!ent || track.index >= track.waypoints.length) {
@@ -13924,28 +14560,47 @@ class CinderCrownSteamApp {
       const dx = wp.x - pos.x;
       const dy = wp.y - pos.y;
       const dz = wp.z - pos.z;
+      const distXZToWp = Math.hypot(dx, dz);
       const dist3 = Math.hypot(dx, dy, dz);
-      const isClimbing = wp.action === 'climb' || (Math.abs(dy) > 0.45 && Math.hypot(dx, dz) < 0.85);
+      const isClimbing = wp.action === 'climb' || (Math.abs(dy) > 0.45 && distXZToWp < 0.85);
       const roadSlopeMul =
         !this.combat?.inCombat && !inLabyrinthNow
           ? this._computeFootRoadAndSlopeSpeedMultiplier(pos.x, pos.z, isClimbing)
           : 1.0;
       const speed = (isClimbing ? 3.3 : 5.6) * roadSlopeMul;
 
-      if (dist3 <= speed * dt + 0.05) {
-        pos.set(wp.x, wp.y, wp.z);
-        if (ent.unit) ent.unit.position = { x: wp.x, y: wp.y, z: wp.z };
-        track.index += 1;
+      if (isClimbing || inLabyrinthNow) {
+        if (dist3 <= speed * dt + 0.05) {
+          pos.set(wp.x, wp.y, wp.z);
+          if (ent.unit) ent.unit.position = { x: wp.x, y: wp.y, z: wp.z };
+          track.index += 1;
+        } else {
+          const step = (speed * dt) / Math.max(1e-5, dist3);
+          pos.x += dx * step;
+          pos.y += dy * step;
+          pos.z += dz * step;
+          if (ent.unit) ent.unit.position = { x: pos.x, y: pos.y, z: pos.z };
+          if (!isClimbing && distXZToWp > 0.02) {
+            this.worldDirector?.sculptor?.faceDirection?.(ent.mesh, dx, dz, 15.0, dt);
+          }
+        }
       } else {
-        const step = (speed * dt) / dist3;
-        pos.x += dx * step;
-        pos.y += dy * step;
-        pos.z += dz * step;
-        if (ent.unit) ent.unit.position = { x: pos.x, y: pos.y, z: pos.z };
-        if (!isClimbing && Math.hypot(dx, dz) > 0.02) {
-          this.worldDirector.sculptor.faceDirection(ent.mesh, dx, dz, 15.0, dt);
+        const stepOutcome = this._stepActivePathWithCapsule(ent, wp, speed, dt);
+        if (stepOutcome.reached) {
+          track._stallFrames = 0;
+          track.index += 1;
+        } else if (stepOutcome.stalled) {
+          track._stallFrames = (track._stallFrames || 0) + 1;
+          if (track._stallFrames >= 8) {
+            this.activePaths.delete(entId);
+            ent.animState = 'idle';
+            continue;
+          }
+        } else {
+          track._stallFrames = 0;
         }
       }
+
       ent.animState = isClimbing ? 'climb' : 'walk';
       if (ent.id === this.selectedPartyId) {
         const stepSurf = this._sampleSurfaceMaterialAt(pos.x, pos.z);
@@ -14063,8 +14718,18 @@ class CinderCrownSteamApp {
       this._pendingQualityTier = null;
       this._applyQualityTierImmediate(queuedTier);
     }
+    if (!this.inTitleFlythrough && heroEntForMount?.mesh) {
+      try {
+        SHARED_GARMENT_FIT_RESOLVER.onAnimationTick(heroEntForMount.mesh, dt);
+      } catch (_e) {}
+    }
     if (!this.inTitleFlythrough && this.cutawayController) {
-      this.renderer3d?.updateCutawayForFocus?.(hero?.position || camTarget, { dt });
+      const activeFloorId = Number.isInteger(hero?.floorId) ? hero.floorId : (this.activeInteriorFloor ?? 0);
+      this.renderer3d?.updateCutawayForFocus?.(hero?.position || camTarget, {
+        dt,
+        activeFloor: activeFloorId,
+        floorId: activeFloorId
+      });
     }
     const glRenderer = this.renderer3d?.renderer || null;
     const tRender = probe ? probe.start() : 0;
@@ -14502,6 +15167,9 @@ class CinderCrownSteamApp {
       onFloatingIslandChestOpened: (evt) => this._onFloatingIslandChestOpened(evt),
       onStarPlumeCollected: (evt) => this._onFloatingIslandStarPlumeCollected(evt)
     });
+    if (this.spatialWorld) {
+      this.mountController.setSpatialWorld?.(this.spatialWorld);
+    }
     for (const starterUtilityMountId of [
       'travel_horse',
       'nomad_steppe_courser',
@@ -23201,6 +23869,19 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
       } else {
         this.mountController.boundPetCompanionDirector = this.petDirector;
       }
+      if (this.spatialWorld) {
+        this.mountController.setSpatialWorld?.(this.spatialWorld);
+      }
+    }
+    if (this.spatialWorld && Array.isArray(this.maritimeDirector?.harbors)) {
+      for (let i = 0; i < this.maritimeDirector.harbors.length; i += 1) {
+        const pierCol = this.maritimeDirector.harbors[i]?.pierCollider;
+        if (pierCol && typeof this.spatialWorld.registerCollider === 'function') {
+          try {
+            this.spatialWorld.registerCollider(pierCol);
+          } catch (_e) {}
+        }
+      }
     }
     this.worldDirector?.bindMountController?.(this.mountController);
 
@@ -23772,6 +24453,27 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
     const heroEnt = this.worldEntities.find((e) => e.id === hero.id);
     if (!heroEnt?.mesh) return null;
 
+    // Ensure GarmentFitResolver (WP-03-05) & RigAttachmentResolver (WP-03-04) metadata is synchronized on hero rig
+    if (heroEnt.mesh.userData) {
+      const morphSpec = hero.v19AppearanceSpec || {};
+      heroEnt.mesh.userData.raceId = hero.originId || morphSpec.raceId || heroEnt.mesh.userData.raceId || 'human';
+      if (Number.isFinite(hero.heightScale ?? morphSpec.heightScale)) {
+        heroEnt.mesh.userData.heightScale = Number(hero.heightScale ?? morphSpec.heightScale);
+      }
+      if (hero.bodyBuildId || morphSpec.bodyBuildId) {
+        heroEnt.mesh.userData.bodyBuildId = hero.bodyBuildId || morphSpec.bodyBuildId;
+      }
+      if (!heroEnt.mesh.userData.attachmentResolver) {
+        heroEnt.mesh.userData.attachmentResolver = new RigAttachmentResolver();
+      }
+      try {
+        const rigDef = extractRigDefinition(heroEnt.mesh);
+        if (rigDef?.bodyProfile) {
+          heroEnt.mesh.userData.bodyProfile = rigDef.bodyProfile;
+        }
+      } catch (_e) {}
+    }
+
     const outfitSummary = this.wardrobeSystem?.getActorOutfitSummary?.('player') || null;
     const equippedInstrumentId =
       this.bardicDirector?.equippedByActorId?.get?.('player') || 'oak_lute';
@@ -23790,7 +24492,7 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
     } catch (_err) {}
 
     if (options.playAdmirePose) {
-      this._triggerHeroActionPoseV19('admiring_new_outfit', 2.1);
+      this._triggerHeroActionPoseV19('social_chat_gesture', 2.1, { poseVariantId: 'admiring_new_outfit' });
     }
     this._broadcastLocalV19AppearanceAndFashion();
     return syncRes;
@@ -23800,25 +24502,213 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
     const hero = this._getSelectedUnit() || this.party[0];
     const heroEnt = hero ? this.worldEntities.find((e) => e.id === hero.id) : null;
     if (!heroEnt?.mesh) return false;
-    this._v19HeroActionPoseState = {
+
+    const resolvedCheck = resolveCanonicalActionId(actionId);
+    if (!resolvedCheck.ok) {
+      this._lastHeroActionTransitionResult = resolvedCheck;
+      return false;
+    }
+
+    const blender = getOrCreateCharacterPoseBlender(heroEnt.mesh);
+    const transitionSec = clamp(
+      Number(params?.transitionSec ?? 0.22),
+      0.15,
+      0.35
+    );
+    const transitionRes = dispatchActorActionTransition(
+      blender || heroEnt.mesh,
       actionId,
+      {
+        durationSec: transitionSec,
+        params: params && typeof params === 'object' ? params : {},
+        enableLifeProps: params?.enableLifeProps,
+        poseClamp: params?.poseClamp
+      }
+    );
+    this._lastHeroActionTransitionResult = transitionRes;
+    if (!transitionRes?.ok) {
+      return false;
+    }
+
+    const activeParams = {
+      ...(params && typeof params === 'object' ? params : {}),
+      ...(transitionRes.params || {})
+    };
+    this._v19HeroActionPoseState = {
+      actionId: transitionRes.canonicalActionId,
+      requestedActionId: transitionRes.requestedActionId,
+      poseVariantId: transitionRes.poseVariantId,
       remainingSec: Math.max(0.25, Number(durationSec) || 2.0),
       elapsedSec: 0,
-      params
+      params: activeParams
     };
-    try {
-      const blender = getOrCreateCharacterPoseBlender(heroEnt.mesh);
-      if (blender?.transitionTo) {
-        blender.transitionTo(actionId, 0.22, params);
-      } else {
-        applyCharacterActionPose3D(heroEnt.mesh, actionId, 0, 1.0, params);
-      }
-    } catch (_e) {
+
+    if (!blender?.transitionTo) {
       try {
-        applyCharacterActionPose3D(heroEnt.mesh, actionId, 0, 1.0, params);
-      } catch (_e2) {}
+        applyCharacterActionPose3D(heroEnt.mesh, transitionRes.canonicalActionId, 0, 1.0, activeParams);
+      } catch (_e) {}
     }
     return true;
+  }
+
+  _beginSocketInteraction(socketSpec = {}, requestSpec = {}) {
+    const hero = this._getSelectedUnit() || this.party[0];
+    const heroEnt = hero ? this.worldEntities.find((e) => e.id === hero.id) : null;
+    if (!hero || !heroEnt) {
+      return { ok: false, code: 'NO_HERO' };
+    }
+    if (!this.interactionSockets || this.interactionSockets._disposed) {
+      this.interactionSockets = createInteractionSocketRegistry({
+        sessionId: this._activeSessionId || 'session_0',
+        spatialWorld: this.spatialWorld || null
+      });
+    }
+
+    const actionId = requestSpec.actionId || socketSpec.actionId || 'idle_breathing_look';
+    const actionCheck = resolveCanonicalActionId(actionId);
+    if (!actionCheck.ok) {
+      return {
+        ok: false,
+        code: actionCheck.code || 'UNKNOWN_ACTION_ID',
+        errorCode: actionCheck.errorCode || 'UNKNOWN_ACTION_ID',
+        cancelReason: 'UNKNOWN_ACTION'
+      };
+    }
+
+    const entityPos = socketSpec.entityPos || { x: hero.position.x, y: hero.position.y, z: hero.position.z };
+    const entityYaw = Number.isFinite(socketSpec.entityYaw) ? socketSpec.entityYaw : 0;
+    const entityWorldMatrix = composeRigidMat4(
+      { x: Number(entityPos.x) || 0, y: Number(entityPos.y) || 0, z: Number(entityPos.z) || 0 },
+      quatFromYaw(entityYaw)
+    );
+
+    const entityId = String(socketSpec.entityId || 'interactable_0');
+    const socketId = String(socketSpec.id || `${entityId}::${socketSpec.kind || 'socket'}`);
+    let socket = this.interactionSockets.getSocket(socketId);
+    if (!socket || socket.disposed) {
+      socket = this.interactionSockets.registerSocket(
+        createInteractionSocket({
+          id: socketId,
+          entityId,
+          kind: socketSpec.kind || 'seat',
+          actionId: actionCheck.canonicalActionId,
+          actorAnchor: socketSpec.actorAnchor || (socketSpec.kind === 'seat' ? 'pelvis' : 'feet'),
+          floorId: Number.isInteger(socketSpec.floorId) ? socketSpec.floorId : (hero.floorId ?? 0),
+          contactLocal: socketSpec.contactLocal,
+          approachLocal: socketSpec.approachLocal,
+          exitPoints: socketSpec.exitPoints,
+          seatHeight: socketSpec.seatHeight
+        })
+      );
+    }
+
+    const heightScale = Number(
+      hero.heightScale ?? heroEnt.mesh?.userData?.heightScale ?? hero.v19AppearanceSpec?.heightScale ?? 1.0
+    );
+    const bodyProfile = heroEnt.mesh?.userData?.bodyProfile || null;
+    const blender = heroEnt.mesh ? getOrCreateCharacterPoseBlender(heroEnt.mesh) : null;
+
+    const beginRes = this.interactionSockets.beginInteraction(
+      {
+        actorId: String(hero.id || 'player'),
+        targetEntityId: entityId,
+        socketId: socket.id,
+        actionId: actionCheck.canonicalActionId,
+        cancelPrevious: true,
+        ...(requestSpec || {})
+      },
+      {
+        actor: heroEnt.mesh || hero,
+        actorController: blender || heroEnt.mesh || hero,
+        entityObject3D: socketSpec.entityObject3D || null,
+        entityWorldMatrix,
+        spatialWorld: this.spatialWorld || null,
+        heightScale,
+        bodyProfile,
+        getGroundHeight: (gx, gz, refY) => this._getActiveWalkableY(gx, gz, refY ?? entityPos.y),
+        moveCapsuleTo: (targetPos, targetYaw) => {
+          if (!targetPos) return;
+          const groundedPos = {
+            x: Number(targetPos.x) || 0,
+            y: Number(targetPos.y) || 0,
+            z: Number(targetPos.z) || 0
+          };
+          hero.position = { ...groundedPos };
+          if (heroEnt.mesh?.position) {
+            heroEnt.mesh.position.set(groundedPos.x, groundedPos.y, groundedPos.z);
+            if (Number.isFinite(targetYaw)) heroEnt.mesh.rotation.y = targetYaw;
+          }
+          this._runtimePhysicsMotor?.setPosition?.(groundedPos, {
+            yaw: Number.isFinite(targetYaw) ? targetYaw : undefined,
+            floorId: socket.floorId ?? hero.floorId ?? 0,
+            resetVelocity: true
+          });
+        }
+      }
+    );
+
+    if (!beginRes?.ok || !beginRes.driver) {
+      return beginRes;
+    }
+
+    const solvedPose = solveHeightAdaptiveContactPose({
+      socket,
+      entityWorldMatrix,
+      actionId: actionCheck.canonicalActionId,
+      heightScale,
+      bodyProfile
+    });
+
+    const alignedPos = solvedPose?.actorRootWorldPos
+      ? {
+          x: Number(solvedPose.actorRootWorldPos.x),
+          y: Number(solvedPose.actorRootWorldPos.y),
+          z: Number(solvedPose.actorRootWorldPos.z)
+        }
+      : { x: entityPos.x, y: entityPos.y, z: entityPos.z };
+    const alignedYaw = Number.isFinite(solvedPose?.actorYaw) ? solvedPose.actorYaw : entityYaw;
+
+    this.activePaths?.delete?.(hero.id);
+    hero.position = { ...alignedPos };
+    if (heroEnt.mesh?.position) {
+      heroEnt.mesh.position.set(alignedPos.x, alignedPos.y, alignedPos.z);
+      heroEnt.mesh.rotation.y = alignedYaw;
+    }
+    this._runtimePhysicsMotor?.setPosition?.(alignedPos, {
+      yaw: alignedYaw,
+      floorId: socket.floorId ?? hero.floorId ?? 0,
+      resetVelocity: true
+    });
+
+    this._activeHeroInteractionDriver = beginRes.driver;
+    const poseDuration = Number(requestSpec.durationSec ?? socketSpec.durationSec ?? 10.0);
+    this._triggerHeroActionPoseV19(actionCheck.canonicalActionId, poseDuration, {
+      ...(requestSpec.params || {}),
+      poseClamp: solvedPose?.poseClamp || undefined,
+      socketId: socket.id
+    });
+
+    return {
+      ok: true,
+      code: 'OK',
+      socket,
+      driver: beginRes.driver,
+      reservation: beginRes.reservation,
+      solvedPose,
+      alignedPos,
+      alignedYaw
+    };
+  }
+
+  _cancelActiveHeroInteraction(reason = 'USER_CANCELLED') {
+    let cancelled = 0;
+    if (this.interactionSockets && !this.interactionSockets._disposed) {
+      try {
+        cancelled = this.interactionSockets.cancelAllSync(reason);
+      } catch (_e) {}
+    }
+    this._activeHeroInteractionDriver = null;
+    return cancelled;
   }
 
   /* --------------------------------------------------------------------------
@@ -24187,6 +25077,10 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
     if (!ent || !this.npcDialogueDirector || !this.interactiveDialogueUi) return false;
     const hero = actor || this._getSelectedUnit() || this.party[0];
     if (!hero?.position) return false;
+    this._cancelActiveHeroInteraction?.('DIALOGUE_STARTED');
+    try {
+      this.bardicDirector?.cancelPerformance?.('player', 'DIALOGUE_STARTED');
+    } catch (_e) {}
 
     const npcPos = ent.mesh?.position || ent.position || { x: hero.position.x, y: hero.position.y, z: hero.position.z - 1.8 };
     const npcId = String(ent.id || ent.name || 'npc_villager');
@@ -24338,19 +25232,53 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
     const hero = this._getSelectedUnit() || this.party[0];
     const heroEnt = hero ? this.worldEntities.find((e) => e.id === hero.id) : null;
     const tablePos = raw?.position || raw?.mesh?.position || (hero?.position ? { x: hero.position.x + 0.9, y: hero.position.y, z: hero.position.z } : { x: -6.8, y: 5.5, z: 8.8 });
-    const seatBesidePos = { x: tablePos.x - 1.15, y: tablePos.y, z: tablePos.z + 0.35 };
+    const tableId = String(raw?.id || 'v19_showcase_banquet_table');
+    const tableYaw = Number(raw?.mesh?.rotation?.y ?? raw?.yaw ?? 0);
+
+    // Wave 3 I3 (WP-03-06): Align dining chair strictly through InteractionSocket (zero hardcoded seat offsets!)
+    const seatRes = this._beginSocketInteraction(
+      {
+        id: `${tableId}::dining_seat_0`,
+        entityId: tableId,
+        kind: 'seat',
+        actionId: 'seated_table_dining_toast',
+        actorAnchor: 'pelvis',
+        floorId: hero?.floorId ?? 0,
+        entityPos: tablePos,
+        entityYaw: tableYaw,
+        entityObject3D: raw?.mesh || null,
+        seatHeight: 0.48,
+        contactLocal: composeRigidMat4({ x: 0, y: 0.48, z: 0.88 }, quatFromYaw(Math.PI)),
+        approachLocal: { x: 0, y: 0, z: 1.48 },
+        exitPoints: [
+          { x: 0, y: 0, z: 1.55 },
+          { x: -1.15, y: 0, z: 1.15 },
+          { x: 1.15, y: 0, z: 1.15 },
+          { x: 0, y: 0, z: -1.55 }
+        ],
+        durationSec: 14.0
+      },
+      {
+        actionId: 'seated_table_dining_toast',
+        durationSec: 14.0
+      }
+    );
+    const seatWorldPos = seatRes?.alignedPos || (hero?.position ? { ...hero.position } : { ...tablePos });
+
     try {
       this.mountController?.enterIndoorVenueWithEntourage?.({
         venueId: raw?.id || 'grand_banquet_hall_01',
         venueKind: 'grand_banquet_hall',
         doorwayPos: { x: tablePos.x, y: tablePos.y, z: tablePos.z + 4.2 },
-        interiorPos: seatBesidePos,
+        interiorPos: seatWorldPos,
         tablePos,
         riderEntity: heroEnt || hero,
         petDirector: this.petDirector
       });
     } catch (_e) {}
-    this._triggerHeroActionPoseV19('seated_table_dining_toast', 14.0);
+    if (!seatRes?.ok) {
+      this._triggerHeroActionPoseV19('seated_table_dining_toast', 14.0);
+    }
 
     const serveHandler = (orderSpec = {}) => {
       const priceGp = Math.max(2, Number(orderSpec.totalPriceGp ?? orderSpec.priceGp ?? 12));
@@ -24366,7 +25294,9 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
         dishVesselId: orderSpec.dishVesselId || orderSpec.vesselId,
         drinkVesselId: orderSpec.drinkVesselId
       });
-      this._triggerHeroActionPoseV19('seated_table_dining_toast', 6.0);
+      this._triggerHeroActionPoseV19('seated_table_dining_toast', 6.0, {
+        poseClamp: seatRes?.solvedPose?.poseClamp || undefined
+      });
       this.audio?.playUiClick?.();
       this.hud?.showRegionBanner?.(
         '热菜美酒已上桌',
@@ -24380,14 +25310,15 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
     return this.hud?.v10Ui?.openRestaurantTableOrderingModal?.(
       {
         venueNameZh: raw?.name || '溪畔酒馆橡木餐桌',
-        tableId: raw?.id || 'v19_showcase_banquet_table',
+        tableId,
         gold: Math.max(360, this.gold),
         isSeated: true,
         onSite: true,
         isRemote: false,
         distanceM: 1.1,
-        playerPos: seatBesidePos,
+        playerPos: seatWorldPos,
         tableWorldPos: tablePos,
+        diningSocketId: seatRes?.socket?.id || null,
         diningDirector: this.diningPlatingDirector,
         menuItems: Array.isArray(V19_EXPANDED_FOOD_AND_DRINK_399)
           ? V19_EXPANDED_FOOD_AND_DRINK_399.slice(0, 36)
@@ -24416,9 +25347,30 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
       if (lazyFurnace) this._materializeV19LazyEntity3D(lazyFurnace);
     }
     const hero = this._getSelectedUnit() || this.party[0];
-    this._triggerHeroActionPoseV19('pumping_furnace_bellows', 8.0);
     const facId = raw?.facilityId || Array.from(this.metallurgyDirector?.facilities?.keys?.() || [])[0];
-    const actorPos = hero?.position || raw?.position || { x: 0, y: 0, z: 0 };
+    const furnacePos = raw?.position || hero?.position || { x: 0, y: 0, z: 0 };
+    const forgeSockRes = this._beginSocketInteraction(
+      {
+        id: `${facId || 'blast_furnace'}::bellows_station`,
+        entityId: String(facId || raw?.id || 'blast_furnace'),
+        kind: 'workstation',
+        actionId: 'pumping_furnace_bellows',
+        actorAnchor: 'feet',
+        floorId: hero?.floorId ?? 0,
+        entityPos: furnacePos,
+        entityYaw: Number(raw?.mesh?.rotation?.y ?? 0),
+        entityObject3D: raw?.mesh || null,
+        contactLocal: composeRigidMat4({ x: 0, y: 0, z: 1.05 }, quatFromYaw(Math.PI)),
+        approachLocal: { x: 0, y: 0, z: 1.55 },
+        exitPoints: [{ x: 0, y: 0, z: 1.65 }, { x: -1.1, y: 0, z: 1.2 }, { x: 1.1, y: 0, z: 1.2 }],
+        durationSec: 8.0
+      },
+      { actionId: 'pumping_furnace_bellows', durationSec: 8.0 }
+    );
+    if (!forgeSockRes?.ok) {
+      this._triggerHeroActionPoseV19('pumping_furnace_bellows', 8.0);
+    }
+    const actorPos = forgeSockRes?.alignedPos || hero?.position || furnacePos;
 
     return this.hud?.v10Ui?.openBlastFurnaceMetallurgyModal?.(
       {
@@ -24462,10 +25414,30 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
       const lazyBench = (this._v19LazyEntityAnchors || []).find((e) => e.kind === 'v19_alchemy_bench');
       if (lazyBench) this._materializeV19LazyEntity3D(lazyBench);
     }
-    this._triggerHeroActionPoseV19('grinding_alchemy_mortar_pestle', 8.0);
+    const hero = this._getSelectedUnit() || this.party[0];
     const benchId = raw?.benchId || Array.from(this.alchemyDirector?.facilities?.keys?.() || [])[0];
-
-    const alchPos = raw?.position || this.party?.[0]?.position || { x: 0, y: 0, z: 0 };
+    const alchPos = raw?.position || hero?.position || { x: 0, y: 0, z: 0 };
+    const alchSockRes = this._beginSocketInteraction(
+      {
+        id: `${benchId || 'alchemy_bench'}::mortar_station`,
+        entityId: String(benchId || raw?.id || 'alchemy_bench'),
+        kind: 'workstation',
+        actionId: 'grinding_alchemy_mortar_pestle',
+        actorAnchor: 'feet',
+        floorId: hero?.floorId ?? 0,
+        entityPos: alchPos,
+        entityYaw: Number(raw?.mesh?.rotation?.y ?? 0),
+        entityObject3D: raw?.mesh || null,
+        contactLocal: composeRigidMat4({ x: 0, y: 0, z: 0.92 }, quatFromYaw(Math.PI)),
+        approachLocal: { x: 0, y: 0, z: 1.45 },
+        exitPoints: [{ x: 0, y: 0, z: 1.55 }, { x: -1.0, y: 0, z: 1.1 }, { x: 1.0, y: 0, z: 1.1 }],
+        durationSec: 8.0
+      },
+      { actionId: 'grinding_alchemy_mortar_pestle', durationSec: 8.0 }
+    );
+    if (!alchSockRes?.ok) {
+      this._triggerHeroActionPoseV19('grinding_alchemy_mortar_pestle', 8.0);
+    }
     return this.hud?.v10Ui?.openAlchemyAndDyeDistilleryModal?.(
       {
         benchId,
@@ -24591,7 +25563,7 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
     const hero = actor || this._getSelectedUnit() || this.party[0];
     if (!ent || !hero) return null;
     if (ent._v19LazySpec) this._materializeV19LazyEntity3D(ent);
-    this._triggerHeroActionPoseV19('feeding_pet_crouch', 2.4);
+    this._triggerHeroActionPoseV19('crouch_pet_and_feed_animal', 2.4);
 
     if (ent.kind === 'v19_wild_pet' && this.petDirector) {
       const enc = this.petDirector.wildEncounters.get(ent.encounterId);
@@ -24765,7 +25737,7 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
       },
       {
         onPetFeedAndStroke: (petId) => {
-          this._triggerHeroActionPoseV19('feeding_pet_crouch', 2.2);
+          this._triggerHeroActionPoseV19('crouch_pet_and_feed_animal', 2.2);
           this.petDirector?.interactAffectionatelyWithAdoptedPet?.(petId, 'pet_jerky');
         },
         onPetFollowParty: (petId) => {
@@ -24844,7 +25816,26 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
           });
         }
         this.hud?.v11Panels?.closeHarborDockmasterModal?.();
-        this._triggerHeroActionPoseV19('steering_ship_helm', 999);
+        const castOffDeck = this.maritimeDirector.getActiveVesselWorldDeckStations?.();
+        const castOffHelmPos = castOffDeck?.helmSocket?.feetWorldPos || castOffDeck?.helm || null;
+        const castOffYaw = Number(castOffDeck?.helmSocket?.headingRad ?? castOffDeck?.headingRad ?? this.maritimeDirector.activeVessel?.headingRad ?? 0);
+        if (hero && castOffHelmPos) {
+          hero.position = { x: castOffHelmPos.x, y: castOffHelmPos.y, z: castOffHelmPos.z };
+          hero.domainId = SpatialDomainId.VESSEL_DECK;
+          if (heroEnt?.mesh) {
+            heroEnt.mesh.position.set(castOffHelmPos.x, castOffHelmPos.y, castOffHelmPos.z);
+            heroEnt.mesh.rotation.y = castOffYaw;
+          }
+          this._runtimePhysicsMotor?.setPosition?.(castOffHelmPos, {
+            yaw: castOffYaw,
+            domainId: SpatialDomainId.VESSEL_DECK,
+            resetVelocity: true
+          });
+        }
+        this._triggerHeroActionPoseV19('ship_steer_wheel', 999, {
+          handTargetsWorld: castOffDeck?.helmSocket?.handTargetsWorld || null,
+          wheelRotationZ: castOffDeck?.helmSocket?.wheelRotationZ || 0
+        });
         this.hud?.v11Panels?.updateActiveSeafaringCompassHud?.(
           this.maritimeDirector.getMaritimeAudioTelemetry?.() || { active: true },
           { onAnchorOrMoor: () => this._toggleV19ShipAnchorOrMoor() }
@@ -24942,7 +25933,17 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
           this._syncHud();
         },
         onPlaceFurnishing: (furnishingId, gridSpec = {}) => {
-          this.leasedPremisesManager?.placeFurnishingInPremises?.(premisesId, furnishingId, gridSpec);
+          const placeRes = this.leasedPremisesManager?.placeFurnishingInPremises?.(premisesId, furnishingId, gridSpec);
+          if (placeRes?.ok !== false && this.buildingPhysicsRegistry?.getBuilding?.(premisesId)) {
+            const fp = placeRes?.worldPos || gridSpec?.worldPos || doorPos;
+            this.registerDynamicFurnitureCollider(premisesId, {
+              id: `${premisesId}::furn::${furnishingId}::${Date.now()}`,
+              center: { x: Number(fp.x) || 0, y: (Number(fp.y) || 0) + 0.45, z: Number(fp.z) || 0 },
+              halfExtents: { x: 0.45, y: 0.45, z: 0.45 },
+              yawRad: Number(gridSpec?.yawRad ?? 0),
+              floorId: Number.isInteger(gridSpec?.floorId) ? gridSpec.floorId : 0
+            });
+          }
         },
         onStockMerchandise: (itemSpec = {}) => {
           this.leasedPremisesManager?.stockMerchandiseInPremises?.(premisesId, itemSpec);
@@ -25045,13 +26046,13 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
       return 'playing_flute_harmonica';
     }
     if (id.includes('harp') || id.includes('guzheng') || id.includes('lyre')) {
-      return 'playing_harp_guzheng';
+      return 'playing_harp_glockenspiel';
     }
     if (id.includes('drum') || id.includes('tambourine')) {
-      return 'playing_frame_drum';
+      return 'tapping_tambourine_dance';
     }
     if (id.includes('violin') || id.includes('fiddle') || id.includes('erhu')) {
-      return 'playing_violin_fiddle';
+      return 'playing_fiddle_morin_bow';
     }
     return 'playing_lute_pipa';
   }
@@ -25102,10 +26103,19 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
           this._attractNearbyTownsfolkToBardicPerformance({ songId, instrumentId: instId });
         },
         onStopSongPerformance: () => {
-          this.bardicDirector?.stopPerformance?.('player');
+          if (typeof this.bardicDirector?.cancelPerformance === 'function') {
+            this.bardicDirector.cancelPerformance('player', 'USER_CANCELLED');
+          } else {
+            this.bardicDirector?.stopPerformance?.('player');
+          }
         },
         onCoopEnsembleNoteSync: (pkt) => this._broadcastV19BardEnsembleNote(pkt),
         onCloseBardicPlaybar: () => {
+          if (typeof this.bardicDirector?.cancelPerformance === 'function') {
+            this.bardicDirector.cancelPerformance('player', 'USER_CANCELLED');
+          } else {
+            this.bardicDirector?.stopPerformance?.('player');
+          }
           if (heroEnt?.mesh) {
             setRigMusicalInstrumentCarryMode3D(heroEnt.mesh, 'back_holstered');
           }
@@ -25116,7 +26126,11 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
   }
 
   closeV19BardicPlaybarHud() {
-    this.bardicDirector?.stopPerformance?.('player');
+    if (typeof this.bardicDirector?.cancelPerformance === 'function') {
+      this.bardicDirector.cancelPerformance('player', 'USER_CANCELLED');
+    } else {
+      this.bardicDirector?.stopPerformance?.('player');
+    }
     this.hud?.v11Panels?.closeBardicInstrumentPlaybarHud?.();
     const hero = this._getSelectedUnit() || this.party[0];
     const heroEnt = hero ? this.worldEntities.find((e) => e.id === hero.id) : null;
@@ -25183,7 +26197,7 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
           0.16
         );
         try {
-          applyCharacterActionPose3D(ent.mesh, 'npc_listening_applause', nowSec, 0.9);
+          applyCharacterActionPose3D(ent.mesh, 'npc_listening_applause', nowSec, 0.9, {});
         } catch (_e) {}
         if (listeners === 1) {
           this.hud?.spawnFloatingCallout?.(
@@ -25283,24 +26297,35 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
 
     if (e.code === 'KeyW') {
       e.preventDefault();
-      const cur = Number(md.activeVessel.sailTrim ?? 0.5);
-      md.setHelmControls?.({ sailTrim: Math.min(1.0, cur + 0.15) });
+      const cur = Number(md.activeVessel.throttle ?? md.activeVessel.sailTrim ?? 0.5);
+      const nextThrottle = Math.min(1.0, cur + 0.15);
+      md.setHelmControls?.({
+        throttle: nextThrottle,
+        sailTrim: Math.max(0.0, nextThrottle),
+        brake: false,
+        anchor: false
+      });
       return true;
     }
     if (e.code === 'KeyS') {
       e.preventDefault();
-      const cur = Number(md.activeVessel.sailTrim ?? 0.5);
-      md.setHelmControls?.({ sailTrim: Math.max(0.0, cur - 0.15) });
+      const cur = Number(md.activeVessel.throttle ?? md.activeVessel.sailTrim ?? 0.5);
+      const nextThrottle = Math.max(-0.45, cur - 0.15);
+      md.setHelmControls?.({
+        throttle: nextThrottle,
+        sailTrim: Math.max(0.0, nextThrottle),
+        brake: nextThrottle <= 0
+      });
       return true;
     }
     if (e.code === 'KeyA') {
       e.preventDefault();
-      md.setHelmControls?.({ rudderAngle: 0.65, rudderInput: 1 });
+      md.setHelmControls?.({ rudder: 1 });
       return true;
     }
     if (e.code === 'KeyD') {
       e.preventDefault();
-      md.setHelmControls?.({ rudderAngle: -0.65, rudderInput: -1 });
+      md.setHelmControls?.({ rudder: -1 });
       return true;
     }
     return false;
@@ -25407,26 +26432,49 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
     // 2. Tabletop 3D Plated Dishes, Bardic, Pets, Leased Premises, Water Lilies & Entourage:
     //    Single-owner scheduled inside UnifiedOpenWorldDirector's WorldTickScheduler (WP-01-05)
     //    so zero subsystems or entities ever tick twice in the same frameId!
-    // 3. Maritime Seafaring Helm Deck Follow & Live Compass HUD (physics stepped once by WorldTickScheduler)
+
+    // 3. Maritime Seafaring Helm Deck Follow & Live Compass HUD (WP-03-08 helmSocket <= 2cm precision + headingRad)
     if (this.maritimeDirector && !inLabyrinthNow) {
       if (this._isV19SeafaringActive() && this.maritimeDirector.sailingMode !== 'exploring_island') {
         const v = this.maritimeDirector.activeVessel;
         const deck = this.maritimeDirector.getActiveVesselWorldDeckStations?.();
-        const helmPos = deck?.helm || (v ? { x: v.x, y: (v.y || 0) + 1.4, z: v.z } : null);
+        const helmSocket = deck?.helmSocket || null;
+        const helmPos = helmSocket?.feetWorldPos || deck?.helm || deck?.helmsmanPos || null;
+        const helmYaw = Number.isFinite(helmSocket?.headingRad)
+          ? helmSocket.headingRad
+          : (Number.isFinite(deck?.headingRad)
+              ? deck.headingRad
+              : (Number.isFinite(v?.headingRad) ? v.headingRad : Number(v?.headingYaw ?? 0)));
         if (hero && helmPos) {
           this.activePaths.delete(hero.id);
           hero.position = { x: helmPos.x, y: helmPos.y, z: helmPos.z };
+          hero.floorId = Number.isInteger(helmSocket?.floorId) ? helmSocket.floorId : 0;
+          hero.domainId = SpatialDomainId.VESSEL_DECK;
           const heroEnt = this.worldEntities.find((e) => e.id === hero.id);
           if (heroEnt?.mesh) {
             heroEnt.mesh.position.set(helmPos.x, helmPos.y, helmPos.z);
-            if (Number.isFinite(v?.headingRad)) heroEnt.mesh.rotation.y = v.headingRad;
+            heroEnt.mesh.rotation.y = helmYaw;
+          }
+          this._runtimePhysicsMotor?.setPosition?.(helmPos, {
+            yaw: helmYaw,
+            floorId: hero.floorId,
+            domainId: SpatialDomainId.VESSEL_DECK,
+            resetVelocity: true
+          });
+          if (this._v19HeroActionPoseState && this._v19HeroActionPoseState.actionId === 'ship_steer_wheel' && helmSocket) {
+            this._v19HeroActionPoseState.params = {
+              ...(this._v19HeroActionPoseState.params || {}),
+              handTargetsWorld: helmSocket.handTargetsWorld || null,
+              wheelHubWorldPos: helmSocket.wheelHubWorldPos || null,
+              wheelRotationZ: Number(helmSocket.wheelRotationZ || 0)
+            };
           }
           if (!this._v19ShowcaseCameraLocked) {
             this.renderer3d?.focusOn?.(helmPos, { distance: 26.0, pitch: 0.48, immediate: false });
           }
         }
         if (v) {
-          const vYaw = Number(v.headingRad ?? v.headingYaw ?? 0);
+          const vYaw = Number.isFinite(v.headingRad) ? v.headingRad : Number(v.headingYaw ?? helmYaw);
           updateMaritimeShipCabinShelterPose(v.instanceId || v.id || 'active_vessel', {
             x: Number(v.x) || 0,
             y: Number(v.y) || 0,
@@ -25451,8 +26499,9 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
           this.maritimeDirector.getMaritimeAudioTelemetry?.() || {
             active: true,
             speedKnots: v?.speedKnots || 0,
+            throttle: v?.throttle ?? v?.sailTrim ?? 0,
             sailTrim: v?.sailTrim || 0,
-            headingRad: v?.headingRad || 0,
+            headingRad: helmYaw,
             isAnchored: Boolean(v?.isAnchored)
           },
           { onAnchorOrMoor: () => this._toggleV19ShipAnchorOrMoor() }
@@ -25495,7 +26544,7 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
       }
     }
 
-    // 8. Hero V19 Life Action Pose Blender (admiring_new_outfit, seated_table_dining_toast, mining, bellows, mortar, bardic)
+    // 8. Hero V19 Life Action Pose Blender (canonical 42-action update with full params forwarding)
     if (this._v19HeroActionPoseState && hero) {
       const st = this._v19HeroActionPoseState;
       st.elapsedSec += dt;
@@ -25505,9 +26554,9 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
         try {
           const blender = getOrCreateCharacterPoseBlender(heroEnt.mesh);
           if (blender?.update) {
-            blender.update(dt, this.elapsed);
+            blender.update(dt, this.elapsed, st.params || {});
           } else {
-            applyCharacterActionPose3D(heroEnt.mesh, st.actionId, st.elapsedSec, 1.0, st.params);
+            applyCharacterActionPose3D(heroEnt.mesh, st.actionId, st.elapsedSec, 1.0, st.params || {});
           }
         } catch (_e) {}
       }
@@ -26772,7 +27821,7 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
             rig.position.set(lx, ly, lz);
             rig.rotation.y = Math.atan2(subjectPos.x - lx, subjectPos.z - lz);
             try {
-              applyCharacterActionPose3D(rig, 'npc_listening_applause', 0.5 + i * 0.2, 1.0);
+              applyCharacterActionPose3D(rig, 'npc_listening_applause', 0.5 + i * 0.2, 1.0, {});
             } catch (_e) {}
             this._v19ShowcaseStagingGroup.add(rig);
           }
@@ -26897,14 +27946,23 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
         }
         const sinY = Math.sin(headingYaw);
         const cosY = Math.cos(headingYaw);
+        const showcaseDeck = this.maritimeDirector?.getActiveVesselWorldDeckStations?.();
+        const showcaseHelmPos = showcaseDeck?.helmSocket?.feetWorldPos || showcaseDeck?.helm || {
+          x: subjectPos.x - sinY * 1.6,
+          y: subjectPos.y + 1.48,
+          z: subjectPos.z - cosY * 1.6
+        };
         moveHeroAndParty(
-          subjectPos.x - sinY * 1.6,
-          subjectPos.y + 1.48,
-          subjectPos.z - cosY * 1.6,
+          showcaseHelmPos.x,
+          showcaseHelmPos.y,
+          showcaseHelmPos.z,
           headingYaw,
           false
         );
-        this._triggerHeroActionPoseV19('steering_ship_helm', 999);
+        this._triggerHeroActionPoseV19('ship_steer_wheel', 999, {
+          handTargetsWorld: showcaseDeck?.helmSocket?.handTargetsWorld || null,
+          wheelRotationZ: showcaseDeck?.helmSocket?.wheelRotationZ || 0
+        });
 
         // Inject Kelvin V-wake ripples along the bow & stern wake trail
         for (let w = 0; w < 4; w++) {
