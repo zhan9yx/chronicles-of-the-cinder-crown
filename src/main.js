@@ -121,14 +121,48 @@ import {
   RigAttachmentResolver,
   extractRigDefinition
 } from './physics/RigAttachmentResolver.js';
+import { t } from './i18n/index.js';
 import { sanitizeCampaignId, signSaveEnvelope } from './save/index.js';
+import {
+  ProfileRosterStore,
+  DEFAULT_LOCAL_PROFILE_ID,
+  WORLD_MODES,
+  OFFICIAL_STANDARD_PRESETS
+} from './save/ProfileRosterStore.js';
 import {
   createEventBus,
   createCommandBus,
   createResourceScope,
   createPeerId,
+  createPassportId,
+  createWorldId,
+  computeDeterministicHash128,
   isValidIdentityId
 } from './core/index.js';
+import {
+  getPublicFortuneView,
+  createInitialHiddenFortune
+} from './core/HiddenLuckService.js';
+import {
+  DEFAULT_RARITY_TUNING_PROFILE,
+  createRarityTuningProfile
+} from './core/RarityTuningConfig.js';
+import {
+  HubTopologyRegistry,
+  deriveWorldDeepwellId,
+  listHubAnchors
+} from './world/HubTopology.js';
+import { RegionDeltaStore } from './world/regions/RegionDeltaStore.js';
+import { WorldRarityBudgetManager } from './domain/encounters/WorldRarityBudgetManager.js';
+import { RareEncounterEngine } from './domain/encounters/RareEncounterEngine.js';
+import { ClaimBoxService } from './domain/rewards/ClaimBoxService.js';
+import { RewardGrantService } from './domain/rewards/RewardGrantService.js';
+import {
+  PlotLayoutService,
+  PortableBlueprintService,
+  EstateVisitCoordinator
+} from './domain/territory/index.js';
+import { LivingPopulationRegistry } from './domain/population/index.js';
 import {
   FeatureFlags,
   FEATURE_TIERS,
@@ -163,7 +197,9 @@ import {
 } from './rules/expansions/index.js';
 import {
   createMultiplayerRuntime,
-  MULTIPLAYER_EXPERIMENTAL_DEFAULT_ENABLED
+  MULTIPLAYER_EXPERIMENTAL_DEFAULT_ENABLED,
+  createDefaultWorldDescriptor,
+  normalizePassportAdmissionPolicy
 } from './network/index.js';
 import {
   WorldTickScheduler,
@@ -1328,9 +1364,11 @@ class CinderCrownSteamApp {
     this._readHouseJournalIds = new Set();
     this._spawnedIsekaiCastIds = new Set();
 
-    // 5. Mount Zero-Emoji Diegetic HUD with 12-Race / 12-Class Creator & Wave 4 Visual/UI Systems
+    // 5. Mount Zero-Emoji Diegetic HUD with 12-Race / 12-Class Creator & Wave 4/8 Runtime Services
     this._appDomCleanupFns = [];
     this._initWave4VisualAndMapProviders();
+    this._initWave8Services();
+    this._refreshWave8RosterSummaryCache().catch(() => null);
     this.cachedSaveSlots = (SAVE_SLOT_DEFINITIONS || []).map((d) => ({
       slotId: d.slotId || d.id,
       slotLabel: d.slotLabel || d.label || d.slotId,
@@ -1350,6 +1388,7 @@ class CinderCrownSteamApp {
       worldClock: this.worldClock
     });
     this._bindHudCallbacks();
+    this._syncWave8HudViewData();
     if (typeof document !== 'undefined') {
       const onAtlasEnterLabyrinth = (ev) => {
         const det = ev?.detail || {};
@@ -1629,7 +1668,8 @@ class CinderCrownSteamApp {
     if (!willAutoStart) {
       this._bootPromise = this.bootCoordinator
         .preloadShell()
-        .then((shell) => {
+        .then(async (shell) => {
+          await this._refreshWave8RosterSummaryCache().catch(() => null);
           if (shell?.settings) this.graphicsSettings = shell.settings;
           if (shell?.saveSlots) {
             this.cachedSaveSlots = shell.saveSlots;
@@ -1704,7 +1744,7 @@ class CinderCrownSteamApp {
     if (this.labyrinthController?.isInsideLabyrinth?.()) {
       const s = this.labyrinthController.activeSession;
       const fl = this.labyrinthController.activeFloorData?.floorNumber || 1;
-      return `${s?.labyrinthNameZh || '艾恩葛朗特迷宫'}（第 ${fl} 层）`;
+      return `${s?.labyrinthNameZh || '百层深井迷宫'}（第 ${fl} 层）`;
     }
     return this.worldDirector?.getAllWorldLocations(true)?.[this.currentRegionIdx]?.nameZh || '碎石水车峡谷驿';
   }
@@ -1714,7 +1754,8 @@ class CinderCrownSteamApp {
     return {
       seed: this.seed,
       hasSave: this.hasSaveSlot,
-      epigraph: '冬至夜裂冠坠渊后，你仅揣着一纸寻常的灰铁行商催货契踏入碎石水车峡谷。十八座边塞城镇与灰星冒险者公会分亭灯火通明，河湾栈桥游鱼跃水、营火铁锅浓汤翻滚，十二处区域集市商队在古道交错；唯有亲手勘验散落荒野的物证，真正的宿命主线才会浮出水面。',
+      epigraph: t('title.epigraph_open_world', {}, '四城一港定其经纬，万境异途任君行旅。'),
+      rosterSummary: this._getTitleRosterSummary(),
       origins: uiCat.origins,
       classes: uiCat.classes,
       relics: uiCat.relics,
@@ -1749,6 +1790,7 @@ class CinderCrownSteamApp {
     const mountCbs = stripClose(this._buildMountStableCallbacks());
     const homesteadCbs = stripClose(this._buildHomesteadCallbacks());
     const encounterCbs = stripClose(this._buildEncounterCallbacks());
+    const wave8ModalCbs = stripClose(this._buildWave8ModalCallbacks());
 
     this.hud.setCallbacks({
       onStartGame: (form) => this._startCampaignFromCreator(form),
@@ -1867,6 +1909,7 @@ class CinderCrownSteamApp {
       ...mountCbs,
       ...homesteadCbs,
       ...encounterCbs,
+      ...wave8ModalCbs,
       onContextualPlaceInteract: (entry) => this._handleHudContextualPlaceCallback(entry),
       onOpenSmithy: (raw) => this.openWeaponSmithyWorkshop(raw?.forgeId || 'forge_mill_gorge'),
       onInspectRentSign: (raw, entry) => this.openV19LeasedPremisesOnSite(raw, entry, 'lease'),
@@ -1918,6 +1961,24 @@ class CinderCrownSteamApp {
         this.hud.showRegionBanner('卷宗已导出', 'V11 存档 JSON 已生成供跨设备备份与迁移');
       }
     });
+
+    if (this.hud && typeof this.hud.openWave8RosterAndCodexModal === 'function' && !this.hud._wave8RuntimeWrapped) {
+      const origOpenWave8 = this.hud.openWave8RosterAndCodexModal.bind(this.hud);
+      this.hud.openWave8RosterAndCodexModal = (tabId = 'roster', viewData = null, callbacks = {}) => {
+        const baseView = this._buildWave8ModalViewData();
+        const mergedView =
+          viewData && typeof viewData === 'object'
+            ? { ...baseView, ...viewData }
+            : baseView;
+        const mergedCallbacks = {
+          ...this._buildWave8ModalCallbacks(),
+          ...(callbacks && typeof callbacks === 'object' ? callbacks : {})
+        };
+        return origOpenWave8(tabId, mergedView, mergedCallbacks);
+      };
+      this.hud._wave8RuntimeWrapped = true;
+    }
+    this._syncWave8HudViewData();
   }
 
   _closeAllV10Modals() {
@@ -1939,6 +2000,7 @@ class CinderCrownSteamApp {
     this.hud?.closeMountStableModal?.();
     this.hud?.closeHomesteadModal?.();
     this.hud?.closeEncounterModal?.();
+    this.hud?.closeWave8RosterAndCodexModal?.();
     this._closeAllV19Modals?.();
     if (wasCookingOpen) {
       this._restorePreCookingCamera();
@@ -4124,26 +4186,71 @@ class CinderCrownSteamApp {
       createPeerId();
     this._localCoopPeerId = localPeerId;
 
-    // Wave 6/8 I6 (Astra P0-2 & P0-5): Inject live authoritative WorldSession domain services
-    // so MultiplayerRuntime shares the single source of truth instead of creating shadow ledgers.
+    // Wave 6/8 I6 & I8 (Astra P0-2, P0-3 & P0-5): Inject live authoritative WorldSession & Wave 8
+    // domain services so MultiplayerRuntime shares the single source of truth instead of creating shadow ledgers.
     const liveWorldClock = this.worldClock && !this.worldClock.disposed ? this.worldClock : undefined;
     const liveEconomyLedger = this.economyLedger && !this.economyLedger.disposed ? this.economyLedger : undefined;
     const liveInventoryService =
       this.inventoryService && !this.inventoryService.disposed ? this.inventoryService : undefined;
+    const liveTransactionCoordinator =
+      this.transactionCoordinator && !this.transactionCoordinator.disposed ? this.transactionCoordinator : undefined;
     const liveCombatService = this.combatService && !this.combatService.disposed ? this.combatService : undefined;
     const liveQuestService = this.questService && !this.questService.disposed ? this.questService : undefined;
+    const liveRegionDeltaStore = options.regionDeltaStore || this.regionDeltaStore || undefined;
+    const liveRewardGrantService = options.rewardGrantService || this.rewardGrantService || undefined;
+    const livePassport = options.passport || this._getActivePassportRecord?.() || undefined;
+    const liveProfileId =
+      options.profileId ||
+      (this.activeProfileId && isValidIdentityId(this.activeProfileId, 'profile') ? this.activeProfileId : undefined);
+    const livePassportId =
+      options.passportId ||
+      (this.activePassportId && isValidIdentityId(this.activePassportId, 'passport') ? this.activePassportId : undefined) ||
+      (livePassport?.passportId && isValidIdentityId(livePassport.passportId, 'passport') ? livePassport.passportId : undefined);
+    const liveWorldDescriptor =
+      options.worldDescriptor ||
+      createDefaultWorldDescriptor({
+        worldId:
+          this.activeWorldId && isValidIdentityId(this.activeWorldId, 'world')
+            ? this.activeWorldId
+            : undefined,
+        worldName:
+          this.activeWorldMode === WORLD_MODES.OFFICIAL_STANDARD
+            ? (OFFICIAL_STANDARD_PRESETS[this.activeWorldPresetId || 'standard_01']?.worldNameZh || '官方精选大陆')
+            : '自由随机大陆',
+        worldSeed: this.seed || 'CINDER-7042-GORGE',
+        worldMode: this.activeWorldMode || WORLD_MODES.FREE_RANDOM,
+        presetId: this.activeWorldPresetId || undefined,
+        generatorVersion: 2,
+        hubTopologyVersion: this.hubTopology?.listHubs?.()?.[0]?.anchor?.topologyVersion || 1,
+        rarityPlanVersion: this.rarityTuningProfile?.planVersion || 1,
+        rarityTuningProfileId: this.rarityTuningProfile?.profileId || DEFAULT_RARITY_TUNING_PROFILE.profileId
+      });
+    const liveAdmissionPolicy = normalizePassportAdmissionPolicy(
+      options.admissionPolicy || {
+        carryMode: this._wave8SelectedCarryMode || 'level_sync'
+      }
+    );
 
     const runtime = createMultiplayerRuntime({
       localPeerId,
       localActorId: options.localActorId || hero?.id || 'player',
+      displayName: options.displayName || hero?.name || localPeerId,
       sceneRoot: options.sceneRoot || this.remotePeerReplicator?.sceneRoot || null,
       experimental: options.experimental ?? MULTIPLAYER_EXPERIMENTAL_DEFAULT_ENABLED,
       roomId: options.roomId || null,
       worldClock: liveWorldClock,
       economyLedger: liveEconomyLedger,
       inventoryService: liveInventoryService,
+      transactionCoordinator: liveTransactionCoordinator,
       combatService: liveCombatService,
       questService: liveQuestService,
+      regionDeltaStore: liveRegionDeltaStore,
+      rewardGrantService: liveRewardGrantService,
+      worldDescriptor: liveWorldDescriptor,
+      admissionPolicy: liveAdmissionPolicy,
+      profileId: liveProfileId,
+      passportId: livePassportId,
+      passport: livePassport,
       externalServicesOwnedByCaller: true
     });
     if (this._activeWorldSession) {
@@ -4213,6 +4320,1110 @@ class CinderCrownSteamApp {
       serialActivationStages: SERIAL_ACTIVATION_STAGES.length,
       serialActivationReport: this.serialFeatureActivator?.getLastReport?.() || []
     };
+  }
+
+  /* ==========================================================================
+   * WAVE 8 SERIAL INTEGRATION (I8): ROSTER, DUAL-WORLD, HUB TOPOLOGY,
+   * REGION DELTAS, RARITY ENGINE, CLAIMBOX, TERRITORY, POPULATION & HUD
+   * ========================================================================== */
+
+  _createFallbackHubTopology(options = {}) {
+    const seed = String(options.seed || this.seed || 'CINDER-7042-GORGE');
+    const worldMode =
+      options.worldMode === WORLD_MODES.OFFICIAL_STANDARD
+        ? WORLD_MODES.OFFICIAL_STANDARD
+        : WORLD_MODES.FREE_RANDOM;
+    const presetId =
+      worldMode === WORLD_MODES.OFFICIAL_STANDARD ? (options.presetId || 'standard_01') : null;
+    const deepwellId = deriveWorldDeepwellId(presetId || seed);
+    const defaultOrigins = {
+      hub_grand_freeport: { x: 45, y: 2.5, z: 620 },
+      capital_morningstar_dawncrest: { x: 238, y: 8.5, z: 396 },
+      capital_emeraldbough_whitebirch: { x: 922, y: 14.0, z: 79 },
+      capital_copperanvil_ironvein: { x: -631, y: 18.0, z: 100 },
+      capital_ironthorn_frostgate: { x: -84, y: 22.0, z: -730 }
+    };
+    const anchors = listHubAnchors();
+    const placements = anchors.map((anchor) => ({
+      hubId: anchor.hubId,
+      worldOrigin: defaultOrigins[anchor.hubId] || { x: 0, y: 4, z: 0 },
+      worldYawRad: 0
+    }));
+    return new HubTopologyRegistry({
+      seed,
+      presetId,
+      worldMode,
+      deepwellId,
+      placements
+    });
+  }
+
+  _initWave8Services(options = {}) {
+    let safeLocalStorage = null;
+    if (options.localStorage !== undefined) {
+      safeLocalStorage = options.localStorage;
+    } else {
+      try {
+        if (
+          typeof globalThis !== 'undefined' &&
+          globalThis.localStorage &&
+          typeof globalThis.localStorage.getItem === 'function'
+        ) {
+          safeLocalStorage = globalThis.localStorage;
+        }
+      } catch (_e) {
+        safeLocalStorage = null;
+      }
+    }
+
+    if (options.profileRosterStore instanceof ProfileRosterStore) {
+      this.profileRosterStore = options.profileRosterStore;
+    } else if (!this.profileRosterStore || options.recreateRosterStore === true) {
+      this.profileRosterStore = new ProfileRosterStore({
+        localStorage: safeLocalStorage,
+        allowMemoryFallback: true,
+        ...(options.rosterStoreOptions || {})
+      });
+    }
+
+    const requestedMode = String(options.worldMode || this.activeWorldMode || WORLD_MODES.FREE_RANDOM)
+      .trim()
+      .toLowerCase();
+    const resolvedWorldMode =
+      requestedMode === WORLD_MODES.OFFICIAL_STANDARD || options.presetId === 'standard_01'
+        ? WORLD_MODES.OFFICIAL_STANDARD
+        : WORLD_MODES.FREE_RANDOM;
+    const resolvedPresetId =
+      resolvedWorldMode === WORLD_MODES.OFFICIAL_STANDARD
+        ? (options.presetId || this.activeWorldPresetId || 'standard_01')
+        : null;
+    const officialPreset = resolvedPresetId
+      ? OFFICIAL_STANDARD_PRESETS[resolvedPresetId] || OFFICIAL_STANDARD_PRESETS.standard_01
+      : null;
+
+    const resolvedSeed = officialPreset
+      ? officialPreset.worldSeed
+      : String(options.seed || this.seed || 'CINDER-7042-GORGE');
+    const resolvedWorldName =
+      options.worldName ||
+      (officialPreset ? officialPreset.worldNameZh : `自由随机大陆-${resolvedSeed.slice(-4).toUpperCase()}`);
+
+    const resolvedProfileId =
+      options.profileId && isValidIdentityId(options.profileId, 'profile')
+        ? options.profileId
+        : this.activeProfileId && isValidIdentityId(this.activeProfileId, 'profile')
+          ? this.activeProfileId
+          : DEFAULT_LOCAL_PROFILE_ID;
+
+    const seedChangedForWorld = Boolean(
+      this._wave8BoundSeed && this._wave8BoundSeed !== resolvedSeed
+    );
+    const modeChangedForWorld = Boolean(
+      this._wave8BoundWorldMode && this._wave8BoundWorldMode !== resolvedWorldMode
+    );
+    const resolvedWorldId =
+      options.worldId && isValidIdentityId(options.worldId, 'world')
+        ? options.worldId
+        : !options.forceNewWorldId &&
+            !seedChangedForWorld &&
+            !modeChangedForWorld &&
+            this.activeWorldId &&
+            isValidIdentityId(this.activeWorldId, 'world')
+          ? this.activeWorldId
+          : createWorldId({
+              deterministicSeed: `${resolvedProfileId}|${resolvedWorldMode}|${resolvedPresetId || 'free'}|${resolvedSeed}`
+            });
+
+    this.activeProfileId = resolvedProfileId;
+    this.activeWorldId = resolvedWorldId;
+    this.activeWorldMode = resolvedWorldMode;
+    this.activeWorldPresetId = resolvedPresetId;
+    if (options.passportId && isValidIdentityId(options.passportId, 'passport')) {
+      this.activePassportId = options.passportId;
+    }
+    this._wave8BoundSeed = resolvedSeed;
+    this._wave8BoundWorldMode = resolvedWorldMode;
+
+    const liveMacroTopology =
+      options.hubTopology ||
+      this.worldDirector?.macroGraph?.getHubTopology?.() ||
+      this.macroGraph?.getHubTopology?.() ||
+      null;
+    if (liveMacroTopology) {
+      this.hubTopology = liveMacroTopology;
+    } else if (!this.hubTopology || options.forceRefreshHubTopology || seedChangedForWorld || modeChangedForWorld) {
+      this.hubTopology = this._createFallbackHubTopology({
+        seed: resolvedSeed,
+        worldMode: resolvedWorldMode,
+        presetId: resolvedPresetId
+      });
+    }
+
+    const rawRarityPreset = String(options.rarityPresetId || 'default').trim();
+    const resolvedRarityPreset =
+      !rawRarityPreset || rawRarityPreset.toLowerCase() === 'default'
+        ? 'STANDARD_BALANCED'
+        : rawRarityPreset;
+    try {
+      this.rarityTuningProfile = createRarityTuningProfile(
+        resolvedRarityPreset,
+        options.rarityOverrides || null
+      );
+    } catch (_e) {
+      this.rarityTuningProfile = DEFAULT_RARITY_TUNING_PROFILE;
+    }
+
+    const needsWorldScopedRebuild =
+      !this.regionDeltaStore ||
+      this.regionDeltaStore.worldId !== resolvedWorldId ||
+      options.forceRebuildWorldServices === true;
+
+    if (needsWorldScopedRebuild) {
+      this.regionDeltaStore = new RegionDeltaStore({
+        worldId: resolvedWorldId
+      });
+      this.regionDeltaStore.ensureRegion(this.currentRegionId || 'hub_grand_freeport');
+
+      this.worldRarityBudgetManager = new WorldRarityBudgetManager({
+        worldId: resolvedWorldId,
+        worldSeed: resolvedSeed,
+        presetId: resolvedPresetId,
+        tuningProfile: this.rarityTuningProfile
+      });
+
+      this.rareEncounterEngine = new RareEncounterEngine({
+        budgetManager: this.worldRarityBudgetManager,
+        worldName: resolvedWorldName
+      });
+
+      this.livingPopulationRegistry = new LivingPopulationRegistry({
+        worldId: resolvedWorldId,
+        worldSeed: resolvedSeed
+      });
+    }
+
+    if (!this.claimBoxService || options.recreateClaimBox === true) {
+      this.claimBoxService = new ClaimBoxService();
+    }
+
+    const liveInvSvc =
+      this.inventoryService && !this.inventoryService.disposed ? this.inventoryService : null;
+    const liveEventBus =
+      this.eventBus && !this.eventBus.disposed ? this.eventBus : null;
+    if (needsWorldScopedRebuild || !this.rewardGrantService) {
+      this.rewardGrantService = new RewardGrantService({
+        claimBoxService: this.claimBoxService,
+        inventoryService: liveInvSvc,
+        eventBus: liveEventBus,
+        defaultWorldId: resolvedWorldId,
+        defaultWorldName: resolvedWorldName,
+        defaultWorldSeed: resolvedSeed
+      });
+    }
+
+    if (!this.plotLayoutService) {
+      this.plotLayoutService = new PlotLayoutService();
+    }
+    if (!this.portableBlueprintService) {
+      this.portableBlueprintService = new PortableBlueprintService({
+        plotLayoutService: this.plotLayoutService
+      });
+    }
+    if (!this.estateVisitCoordinator) {
+      this.estateVisitCoordinator = new EstateVisitCoordinator();
+    }
+
+    if (!this._wave8VisitorPermissions || typeof this._wave8VisitorPermissions !== 'object') {
+      this._wave8VisitorPermissions = {
+        visit: true,
+        interact: true,
+        harvest: false,
+        build: false,
+        manage: false
+      };
+    }
+    if (this._wave8AllowOfflineSnapshotVisit === undefined) {
+      this._wave8AllowOfflineSnapshotVisit = true;
+    }
+    if (!this._wave8SelectedCarryMode) {
+      this._wave8SelectedCarryMode = 'level_sync';
+    }
+    if (!this._wave8PrivateFortuneFallback) {
+      this._wave8PrivateFortuneFallback = createInitialHiddenFortune(
+        `${resolvedProfileId}:${resolvedSeed}`
+      );
+    }
+
+    return {
+      profileRosterStore: this.profileRosterStore,
+      hubTopology: this.hubTopology,
+      regionDeltaStore: this.regionDeltaStore,
+      rarityTuningProfile: this.rarityTuningProfile,
+      worldRarityBudgetManager: this.worldRarityBudgetManager,
+      rareEncounterEngine: this.rareEncounterEngine,
+      claimBoxService: this.claimBoxService,
+      rewardGrantService: this.rewardGrantService,
+      plotLayoutService: this.plotLayoutService,
+      portableBlueprintService: this.portableBlueprintService,
+      estateVisitCoordinator: this.estateVisitCoordinator,
+      livingPopulationRegistry: this.livingPopulationRegistry
+    };
+  }
+
+  _buildSaveSliceRef(kind, id, revision = 1, checksumSeed = '') {
+    if (!isValidIdentityId(id, kind)) return null;
+    const safeRev = Number.isInteger(revision) && revision >= 0 ? revision : 1;
+    const rawHex =
+      typeof checksumSeed === 'string' && /^[a-f0-9]{8,64}$/i.test(checksumSeed.trim())
+        ? checksumSeed.trim().toLowerCase()
+        : computeDeterministicHash128(`cinder:slice_ref:v1|${kind}|${id}|rev=${safeRev}`).slice(0, 16);
+    return {
+      id,
+      revision: safeRev,
+      checksum: rawHex,
+      storageFormatVersion: 1
+    };
+  }
+
+  _getTitleRosterSummary() {
+    if (this._wave8RosterSummaryCache && typeof this._wave8RosterSummaryCache === 'object') {
+      return { ...this._wave8RosterSummaryCache };
+    }
+    const profile = this._activeProfileRecord || null;
+    const passports = Array.isArray(this._wave8PassportsCache) ? this._wave8PassportsCache : [];
+    const worlds = Array.isArray(this._wave8WorldsCache) ? this._wave8WorldsCache : [];
+    const characterCount = Array.isArray(profile?.passportIds)
+      ? profile.passportIds.length
+      : passports.length;
+    const worldCount = Array.isArray(profile?.worldIds)
+      ? profile.worldIds.length
+      : worlds.length;
+    const profileId = this.activeProfileId || profile?.profileId || DEFAULT_LOCAL_PROFILE_ID;
+    return {
+      profileId,
+      displayName: profile?.displayName || '本地旅人档案',
+      characterCount,
+      worldCount,
+      activePassportId: this.activePassportId || profile?.activePassportId || null,
+      activeWorldId: this.activeWorldId || null,
+      worldMode: this.activeWorldMode || WORLD_MODES.FREE_RANDOM,
+      hasRoster: characterCount > 0 || worldCount > 0
+    };
+  }
+
+  async _refreshWave8RosterSummaryCache() {
+    if (!this.profileRosterStore) return this._getTitleRosterSummary();
+    const targetProfileId = this.activeProfileId || DEFAULT_LOCAL_PROFILE_ID;
+    try {
+      let profile = null;
+      const directRes = await this.profileRosterStore.getProfile(targetProfileId);
+      if (directRes?.ok && directRes.profile) {
+        profile = directRes.profile;
+      } else {
+        const listed = await this.profileRosterStore.listProfiles();
+        if (listed?.ok && Array.isArray(listed.profiles) && listed.profiles.length > 0) {
+          profile = listed.profiles[0];
+        }
+      }
+
+      if (!profile) {
+        this._wave8RosterSummaryCache = {
+          profileId: targetProfileId,
+          displayName: '本地旅人档案',
+          characterCount: Array.isArray(this._wave8PassportsCache) ? this._wave8PassportsCache.length : 0,
+          worldCount: Array.isArray(this._wave8WorldsCache) ? this._wave8WorldsCache.length : 0,
+          activePassportId: this.activePassportId || null,
+          activeWorldId: this.activeWorldId || null,
+          worldMode: this.activeWorldMode || WORLD_MODES.FREE_RANDOM,
+          hasRoster: Boolean(this._wave8PassportsCache?.length || this._wave8WorldsCache?.length)
+        };
+        return { ...this._wave8RosterSummaryCache };
+      }
+
+      this._activeProfileRecord = profile;
+      this.activeProfileId = profile.profileId || targetProfileId;
+
+      const [passRes, worldRes, stashRes, codexRes] = await Promise.all([
+        this.profileRosterStore.listCharacterPassports(this.activeProfileId).catch(() => null),
+        this.profileRosterStore.listWorldInstances(this.activeProfileId).catch(() => null),
+        this.profileRosterStore.getHeirloomStash(this.activeProfileId).catch(() => null),
+        this.profileRosterStore.getDiscoveryCodex(this.activeProfileId).catch(() => null)
+      ]);
+
+      const passports = Array.isArray(passRes?.passports) ? passRes.passports : [];
+      const worlds = Array.isArray(worldRes?.worlds) ? worldRes.worlds : [];
+      this._wave8PassportsCache = passports;
+      this._wave8WorldsCache = worlds;
+      this._wave8HeirloomStashCache = stashRes?.heirloomStash || profile.heirloomStash || null;
+      this._wave8DiscoveryCodexCache = codexRes?.codex || profile.discoveryCodex || null;
+
+      if (!this.activePassportId && profile.activePassportId && isValidIdentityId(profile.activePassportId, 'passport')) {
+        this.activePassportId = profile.activePassportId;
+      }
+      const activePass =
+        passports.find((p) => p && p.passportId === this.activePassportId) || passports[0] || null;
+      if (activePass) {
+        this._activePassportRecord = activePass;
+        if (!this.activePassportId && isValidIdentityId(activePass.passportId, 'passport')) {
+          this.activePassportId = activePass.passportId;
+        }
+      }
+
+      this._wave8RosterSummaryCache = {
+        profileId: this.activeProfileId,
+        displayName: profile.displayName || '本地旅人档案',
+        characterCount: passports.length || (Array.isArray(profile.passportIds) ? profile.passportIds.length : 0),
+        worldCount: worlds.length || (Array.isArray(profile.worldIds) ? profile.worldIds.length : 0),
+        activePassportId: this.activePassportId || profile.activePassportId || null,
+        activeWorldId: this.activeWorldId || worlds[0]?.worldId || null,
+        worldMode: this.activeWorldMode || WORLD_MODES.FREE_RANDOM,
+        hasRoster: passports.length > 0 || worlds.length > 0
+      };
+      this._syncWave8HudViewData();
+      return { ...this._wave8RosterSummaryCache };
+    } catch (_e) {
+      return this._getTitleRosterSummary();
+    }
+  }
+
+  _sanitizePassportForUi(rawPassport) {
+    if (!rawPassport || typeof rawPassport !== 'object') return null;
+    const forbiddenKeys = new Set([
+      'hiddenFortune',
+      'baseLuck',
+      'effectiveLuck',
+      'karmaStreak',
+      'karmaEcho',
+      'blessingShift',
+      'fateTurbulence',
+      'misfortuneDebt',
+      'pityCounters',
+      'explorationAttunement',
+      'craftSerendipity',
+      'ecologicalHarmony',
+      'socialResonance'
+    ]);
+    const scrubDeep = (val) => {
+      if (val === null || val === undefined || typeof val !== 'object') return val;
+      if (Array.isArray(val)) return val.map(scrubDeep);
+      const out = {};
+      for (const [k, v] of Object.entries(val)) {
+        if (forbiddenKeys.has(k)) continue;
+        if (typeof v === 'function' || typeof v === 'symbol') continue;
+        out[k] = scrubDeep(v);
+      }
+      return out;
+    };
+    return scrubDeep(rawPassport);
+  }
+
+  _getActivePassportRecord() {
+    if (this._activePassportRecord && typeof this._activePassportRecord === 'object') {
+      return this._activePassportRecord;
+    }
+    if (Array.isArray(this._wave8PassportsCache) && this._wave8PassportsCache.length > 0) {
+      return (
+        this._wave8PassportsCache.find((p) => p && p.passportId === this.activePassportId) ||
+        this._wave8PassportsCache[0]
+      );
+    }
+    return null;
+  }
+
+  _countDiscoveryCodexEntries(codex) {
+    if (!codex || typeof codex !== 'object') return 0;
+    const ids = new Set();
+    if (codex.entriesById && typeof codex.entriesById === 'object') {
+      for (const k of Object.keys(codex.entriesById)) ids.add(`entry:${k}`);
+    }
+    for (const arrKey of [
+      'discoveredEncounterFamilyIds',
+      'discoveredCreatureFamilyIds',
+      'discoveredBiomeIds',
+      'discoveredRecipeIds',
+      'discoveredRewardDefinitionIds'
+    ]) {
+      const arr = codex[arrKey];
+      if (Array.isArray(arr)) {
+        for (const item of arr) {
+          if (typeof item === 'string' && item.trim()) ids.add(`${arrKey}:${item.trim()}`);
+        }
+      }
+    }
+    return ids.size;
+  }
+
+  _registerActiveCampaignInWave8Roster(form = {}, options = {}) {
+    if (!this.profileRosterStore) {
+      this._initWave8Services(form);
+    }
+
+    const hero = this.party?.[0] || this.authoritativeCharacterRecord || null;
+    const requestedMode = String(form.worldMode || this.activeWorldMode || WORLD_MODES.FREE_RANDOM)
+      .trim()
+      .toLowerCase();
+    const resolvedPresetId =
+      requestedMode === WORLD_MODES.OFFICIAL_STANDARD || form.presetId === 'standard_01'
+        ? (form.presetId || 'standard_01')
+        : null;
+    const resolvedWorldMode = resolvedPresetId
+      ? WORLD_MODES.OFFICIAL_STANDARD
+      : WORLD_MODES.FREE_RANDOM;
+    const officialPreset = resolvedPresetId
+      ? OFFICIAL_STANDARD_PRESETS[resolvedPresetId] || OFFICIAL_STANDARD_PRESETS.standard_01
+      : null;
+    const resolvedSeed = officialPreset
+      ? officialPreset.worldSeed
+      : String(form.seed || this.seed || 'CINDER-7042-GORGE');
+
+    const profileId =
+      form.profileId && isValidIdentityId(form.profileId, 'profile')
+        ? form.profileId
+        : this.activeProfileId && isValidIdentityId(this.activeProfileId, 'profile')
+          ? this.activeProfileId
+          : DEFAULT_LOCAL_PROFILE_ID;
+
+    const worldId =
+      form.worldId && isValidIdentityId(form.worldId, 'world')
+        ? form.worldId
+        : createWorldId({
+            deterministicSeed: `${profileId}|${resolvedWorldMode}|${resolvedPresetId || 'free'}|${resolvedSeed}`
+          });
+
+    const heroName = String(
+      hero?.name || form.heroName || form.name || '行旅者'
+    ).trim() || '行旅者';
+    const raceId = String(hero?.raceId || form.raceId || 'human');
+    const classId = String(hero?.classId || form.classId || 'fighter');
+    const originId = String(hero?.originId || form.originId || 'origin_border_hunter');
+
+    const requestedPassportId =
+      form.passportId ||
+      form.selectedPassportId ||
+      form.existingPassport?.passportId ||
+      null;
+    const passportId =
+      requestedPassportId && isValidIdentityId(requestedPassportId, 'passport')
+        ? requestedPassportId
+        : createPassportId({
+            deterministicSeed: `${profileId}|${heroName}|${raceId}|${classId}|${originId}|${resolvedSeed}`
+          });
+
+    this.activeProfileId = profileId;
+    this.activePassportId = passportId;
+    this.activeWorldId = worldId;
+    this.activeWorldMode = resolvedWorldMode;
+    this.activeWorldPresetId = resolvedPresetId;
+
+    this._initWave8Services({
+      profileId,
+      passportId,
+      worldId,
+      worldMode: resolvedWorldMode,
+      presetId: resolvedPresetId,
+      seed: resolvedSeed,
+      hubTopology: this.worldDirector?.macroGraph?.getHubTopology?.() || this.hubTopology || null
+    });
+
+    this.activePassportRef = this._buildSaveSliceRef('passport', passportId, 1);
+    this.activeWorldInstanceRef = this._buildSaveSliceRef('world', worldId, 1);
+
+    const resolvedWorldName =
+      form.worldName ||
+      (officialPreset ? officialPreset.worldNameZh : `自由随机大陆-${resolvedSeed.slice(-4).toUpperCase()}`);
+    const resolvedRegionId =
+      this.currentRegionId ||
+      this.startingRegionContext?.settlementId ||
+      this.startingRegionContext?.homelandId ||
+      'hub_grand_freeport';
+    const resolvedRegionName =
+      this.currentRegionName ||
+      this.startingRegionContext?.settlementNameZh ||
+      '自由港';
+
+    const syncPromise = (async () => {
+      try {
+        const profRes = await this.profileRosterStore.getOrCreateDefaultProfile({
+          profileId,
+          displayName: form.profileDisplayName || '本地旅人档案'
+        });
+        if (!profRes?.ok) return profRes;
+        this._activeProfileRecord = profRes.profile;
+
+        let worldInstance = null;
+        const existingWorld = await this.profileRosterStore.getWorldInstance(worldId);
+        if (existingWorld?.ok && existingWorld.worldInstance) {
+          worldInstance = existingWorld.worldInstance;
+        } else {
+          const createdWorld = await this.profileRosterStore.createWorldInstance(profileId, {
+            worldId,
+            worldMode: resolvedWorldMode,
+            presetId: resolvedPresetId,
+            worldSeed: resolvedSeed,
+            worldName: resolvedWorldName,
+            campaignId: this.activeCampaignId || this._deriveCampaignId(resolvedSeed),
+            difficultyId: this.difficultyMode || 'balanced',
+            regionId: resolvedRegionId,
+            regionName: resolvedRegionName
+          });
+          if (createdWorld?.ok && createdWorld.worldInstance) {
+            worldInstance = createdWorld.worldInstance;
+          }
+        }
+
+        let passport = null;
+        const existingPass = await this.profileRosterStore.getCharacterPassport(passportId);
+        if (existingPass?.ok && existingPass.passport) {
+          passport = existingPass.passport;
+        } else {
+          const createdPass = await this.profileRosterStore.createCharacterPassport(profileId, {
+            passportId,
+            name: heroName,
+            raceId,
+            subraceId: hero?.subraceId ?? form.subraceId ?? null,
+            classId,
+            subclassId: hero?.subclassId ?? form.subclassId ?? null,
+            originId,
+            allegianceFactionId: hero?.allegianceFactionId ?? form.allegianceFactionId ?? null,
+            level: Number(hero?.level || 1),
+            goldGp: Number(this.gold ?? hero?.goldGp ?? 0),
+            abilities: hero?.abilities || undefined,
+            appearance: hero?.v19AppearanceSpec || hero?.appearanceMorph || undefined,
+            bodyProfile: hero?.bodyProfile || undefined,
+            legacyActorId: hero?.id || 'hero_0'
+          });
+          if (createdPass?.ok && createdPass.passport) {
+            passport = createdPass.passport;
+          }
+        }
+
+        if (passport) {
+          await this.profileRosterStore.setActiveCharacterPassport(profileId, passport.passportId);
+          if (worldInstance) {
+            const bindRes = await this.profileRosterStore.bindCharacterToWorld(
+              passport.passportId,
+              worldInstance.worldId,
+              { regionId: resolvedRegionId }
+            );
+            if (bindRes?.ok && bindRes.passport) passport = bindRes.passport;
+            if (bindRes?.ok && bindRes.worldInstance) worldInstance = bindRes.worldInstance;
+          }
+          this._activePassportRecord = passport;
+          this.activePassportRef = this._buildSaveSliceRef(
+            'passport',
+            passport.passportId,
+            passport.revision || 1,
+            passport.checksum || ''
+          );
+          if (this.rewardGrantService && typeof this.rewardGrantService.registerPassport === 'function') {
+            try {
+              this.rewardGrantService.registerPassport(passport);
+            } catch (_e) {}
+          }
+        }
+
+        if (worldInstance) {
+          this.activeWorldInstanceRef = this._buildSaveSliceRef(
+            'world',
+            worldInstance.worldId,
+            worldInstance.revision || 1,
+            worldInstance.checksum || ''
+          );
+        }
+
+        await this._refreshWave8RosterSummaryCache();
+        return {
+          ok: true,
+          profile: this._activeProfileRecord,
+          passport,
+          worldInstance
+        };
+      } catch (err) {
+        return { ok: false, error: String(err?.message || err) };
+      }
+    })();
+
+    this._wave8RosterSyncPromise = syncPromise;
+    return syncPromise;
+  }
+
+  getWave8RuntimeSummary() {
+    const activePassport = this._getActivePassportRecord();
+    const rawFortune =
+      activePassport?.hiddenFortune ||
+      this._wave8PrivateFortuneFallback ||
+      null;
+    const publicFortuneView = getPublicFortuneView(rawFortune, { sourceTone: 'shrine' });
+    const activePassportId =
+      this.activePassportId ||
+      (activePassport?.passportId && isValidIdentityId(activePassport.passportId, 'passport')
+        ? activePassport.passportId
+        : null);
+
+    let pendingClaimCount = 0;
+    if (activePassportId && this.claimBoxService && isValidIdentityId(activePassportId, 'passport')) {
+      try {
+        pendingClaimCount = this.claimBoxService.listEntries(activePassportId, {
+          status: 'pending',
+          targetPassport: activePassport || undefined
+        }).length;
+      } catch (_e) {
+        pendingClaimCount = 0;
+      }
+    } else if (Array.isArray(activePassport?.claimBox)) {
+      pendingClaimCount = activePassport.claimBox.filter((e) => e && e.status === 'pending').length;
+    }
+
+    const codex = this._wave8DiscoveryCodexCache || this._activeProfileRecord?.discoveryCodex || null;
+    const codexDiscoveryCount = this._countDiscoveryCodexEntries(codex);
+    const hubs = this.hubTopology?.listHubs?.() || [];
+    const deepwellId =
+      this.hubTopology?.deepwellId ||
+      this.worldDirector?.macroGraph?.getDeepwellTopology?.()?.deepwellId ||
+      deriveWorldDeepwellId(this.activeWorldPresetId || this.seed || 'CINDER-7042-GORGE');
+
+    return {
+      profileId: this.activeProfileId || DEFAULT_LOCAL_PROFILE_ID,
+      passportId: activePassportId,
+      worldId: this.activeWorldId || null,
+      worldMode: this.activeWorldMode || WORLD_MODES.FREE_RANDOM,
+      presetId: this.activeWorldPresetId || null,
+      hubCount: hubs.length,
+      deepwellId,
+      pendingClaimCount,
+      codexDiscoveryCount,
+      publicFortuneView,
+      regionDeltaVersion: this.regionDeltaStore?.currentWorldRevision ?? 0,
+      packHydratorStats: this.worldDirector?.packWorldHydrator?.getStats?.() || null,
+      rarityTuningProfileId: this.rarityTuningProfile?.profileId || DEFAULT_RARITY_TUNING_PROFILE.profileId,
+      servicesReady: {
+        profileRosterStore: Boolean(this.profileRosterStore),
+        hubTopology: Boolean(this.hubTopology),
+        regionDeltaStore: Boolean(this.regionDeltaStore),
+        worldRarityBudgetManager: Boolean(this.worldRarityBudgetManager),
+        rareEncounterEngine: Boolean(this.rareEncounterEngine),
+        claimBoxService: Boolean(this.claimBoxService),
+        rewardGrantService: Boolean(this.rewardGrantService),
+        plotLayoutService: Boolean(this.plotLayoutService),
+        portableBlueprintService: Boolean(this.portableBlueprintService),
+        estateVisitCoordinator: Boolean(this.estateVisitCoordinator),
+        livingPopulationRegistry: Boolean(this.livingPopulationRegistry)
+      }
+    };
+  }
+
+  _buildWave8ModalViewData(overrides = {}) {
+    const rawActivePassport = this._getActivePassportRecord();
+    const activePassport = this._sanitizePassportForUi(rawActivePassport);
+    const activePassportId =
+      this.activePassportId || activePassport?.passportId || null;
+    const rawFortune =
+      rawActivePassport?.hiddenFortune ||
+      this._wave8PrivateFortuneFallback ||
+      null;
+    const publicFortuneView = getPublicFortuneView(rawFortune, {
+      sourceTone: 'fortune_teller'
+    });
+
+    const sanitizedPassports = Array.isArray(this._wave8PassportsCache)
+      ? this._wave8PassportsCache.map((p) => this._sanitizePassportForUi(p)).filter(Boolean)
+      : activePassport
+        ? [activePassport]
+        : [];
+
+    const worlds =
+      Array.isArray(this._wave8WorldsCache) && this._wave8WorldsCache.length > 0
+        ? this._wave8WorldsCache.map((w) => ({ ...w }))
+        : this.activeWorldId
+          ? [
+              {
+                worldId: this.activeWorldId,
+                worldName:
+                  this.activeWorldMode === WORLD_MODES.OFFICIAL_STANDARD
+                    ? (OFFICIAL_STANDARD_PRESETS[this.activeWorldPresetId || 'standard_01']?.worldNameZh || '官方精选大陆')
+                    : '自由随机大陆',
+                worldMode: this.activeWorldMode || WORLD_MODES.FREE_RANDOM,
+                presetId: this.activeWorldPresetId || null,
+                worldSeed: this.seed || 'CINDER-7042-GORGE',
+                worldDescriptor: {
+                  worldId: this.activeWorldId,
+                  worldMode: this.activeWorldMode || WORLD_MODES.FREE_RANDOM,
+                  presetId: this.activeWorldPresetId || null,
+                  worldSeed: this.seed || 'CINDER-7042-GORGE'
+                }
+              }
+            ]
+          : [];
+
+    let liveClaimBox = [];
+    if (activePassportId && this.claimBoxService && isValidIdentityId(activePassportId, 'passport')) {
+      try {
+        liveClaimBox = this.claimBoxService.listEntries(activePassportId, {
+          targetPassport: rawActivePassport || undefined
+        });
+      } catch (_e) {
+        liveClaimBox = [];
+      }
+    } else if (Array.isArray(activePassport?.claimBox)) {
+      liveClaimBox = activePassport.claimBox;
+    }
+
+    const ownedPlots = Array.isArray(activePassport?.ownedPlotRefs)
+      ? activePassport.ownedPlotRefs.map((p) => ({ ...p }))
+      : [];
+    const packedBlueprints = Array.isArray(activePassport?.possessions?.packedBlueprints)
+      ? activePassport.possessions.packedBlueprints.map((bp) => ({ ...bp }))
+      : [];
+
+    const rawProfile = this._activeProfileRecord || null;
+    const sanitizedProfile = {
+      profileId: this.activeProfileId || rawProfile?.profileId || DEFAULT_LOCAL_PROFILE_ID,
+      displayName: rawProfile?.displayName || '本地旅人档案',
+      activePassportId,
+      passportIds: Array.isArray(rawProfile?.passportIds)
+        ? [...rawProfile.passportIds]
+        : sanitizedPassports.map((p) => p.passportId),
+      worldIds: Array.isArray(rawProfile?.worldIds)
+        ? [...rawProfile.worldIds]
+        : worlds.map((w) => w.worldId)
+    };
+
+    const heirloomStash = this._wave8HeirloomStashCache
+      ? {
+          stashId: this._wave8HeirloomStashCache.stashId || 'stash_account_shared',
+          capacity: Number(this._wave8HeirloomStashCache.capacity || 64),
+          items: Array.isArray(this._wave8HeirloomStashCache.items)
+            ? this._wave8HeirloomStashCache.items.map((it) => ({ ...it }))
+            : [],
+          revision: Number(this._wave8HeirloomStashCache.revision || 0)
+        }
+      : {
+          stashId: 'stash_account_shared',
+          capacity: 64,
+          items: [],
+          revision: 0
+        };
+
+    const discoveryCodex = this._wave8DiscoveryCodexCache
+      ? structuredClone(this._wave8DiscoveryCodexCache)
+      : {
+          entriesById: {},
+          discoveredEncounterFamilyIds: [],
+          discoveredCreatureFamilyIds: [],
+          discoveredBiomeIds: [],
+          discoveredRecipeIds: [],
+          discoveredRewardDefinitionIds: []
+        };
+
+    const visitorPermissions = {
+      visit: Boolean(this._wave8VisitorPermissions?.visit ?? true),
+      interact: Boolean(this._wave8VisitorPermissions?.interact ?? true),
+      harvest: Boolean(this._wave8VisitorPermissions?.harvest ?? false),
+      build: Boolean(this._wave8VisitorPermissions?.build ?? false),
+      manage: Boolean(this._wave8VisitorPermissions?.manage ?? false)
+    };
+
+    const friendEstates = Array.isArray(this._wave8FriendEstates)
+      ? this._wave8FriendEstates.map((fe) => ({ ...fe }))
+      : [];
+
+    return {
+      profileId: sanitizedProfile.profileId,
+      profile: sanitizedProfile,
+      activePassportId,
+      activePassport,
+      passport: activePassport,
+      passports: sanitizedPassports,
+      worlds,
+      activeWorldId: this.activeWorldId || null,
+      activeWorldMode: this.activeWorldMode || WORLD_MODES.FREE_RANDOM,
+      heirloomStash,
+      selectedCarryMode: this._wave8SelectedCarryMode || 'level_sync',
+      discoveryCodex,
+      claimBox: Array.isArray(liveClaimBox) ? liveClaimBox.map((c) => ({ ...c })) : [],
+      publicFortuneView,
+      omenSourceTone: 'fortune_teller',
+      inspectedInstanceId: this._wave8InspectedInstanceId || null,
+      estateTier: Math.max(1, Math.min(3, Number(ownedPlots[0]?.tier || 1))),
+      ownedPlots,
+      packedBlueprints,
+      visitorPermissions,
+      allowOfflineSnapshotVisit: Boolean(this._wave8AllowOfflineSnapshotVisit),
+      friendEstates,
+      hubTopologySummary: {
+        hubCount: this.hubTopology?.listHubs?.()?.length || 0,
+        deepwellId: this.hubTopology?.deepwellId || null,
+        worldMode: this.activeWorldMode || WORLD_MODES.FREE_RANDOM
+      },
+      ...(overrides && typeof overrides === 'object' ? overrides : {})
+    };
+  }
+
+  _buildWave8ModalCallbacks() {
+    return {
+      onOpenWave8Modal: (tabId = 'codex') => this.openWave8RosterAndCodexModal(tabId),
+      onToggleWave8Modal: (tabId = 'codex') => this.toggleWave8RosterAndCodexModal(tabId),
+      onSwitchCharacterPassport: async (passportId) => {
+        if (!passportId || !this.profileRosterStore) return { ok: false };
+        const profileId = this.activeProfileId || DEFAULT_LOCAL_PROFILE_ID;
+        const res = await this.profileRosterStore.setActiveCharacterPassport(profileId, passportId);
+        if (res?.ok) {
+          this.activePassportId = passportId;
+          const pRead = await this.profileRosterStore.getCharacterPassport(passportId);
+          if (pRead?.ok && pRead.passport) {
+            this._activePassportRecord = pRead.passport;
+            this.activePassportRef = this._buildSaveSliceRef(
+              'passport',
+              pRead.passport.passportId,
+              pRead.passport.revision || 1,
+              pRead.passport.checksum || ''
+            );
+          }
+          await this._refreshWave8RosterSummaryCache();
+          if (this.hud?.isWave8RosterAndCodexModalOpen?.()) {
+            this.hud.renderWave8RosterAndCodexModal('roster', this._buildWave8ModalViewData());
+          }
+        }
+        return res;
+      },
+      onBindPassportToWorld: async (passportId, worldId) => {
+        if (!passportId || !worldId || !this.profileRosterStore) return { ok: false };
+        const res = await this.profileRosterStore.bindCharacterToWorld(passportId, worldId);
+        if (res?.ok) {
+          this.activeWorldId = worldId;
+          if (res.passport) this._activePassportRecord = res.passport;
+          await this._refreshWave8RosterSummaryCache();
+          if (this.hud?.isWave8RosterAndCodexModalOpen?.()) {
+            this.hud.renderWave8RosterAndCodexModal('roster', this._buildWave8ModalViewData());
+          }
+        }
+        return res;
+      },
+      onDepositHeirloom: async ({ profileId, passportId, instanceId } = {}) => {
+        if (!this.profileRosterStore || !passportId || !instanceId) return { ok: false };
+        const pid = profileId || this.activeProfileId || DEFAULT_LOCAL_PROFILE_ID;
+        const res = await this.profileRosterStore.depositHeirloomItem(pid, passportId, instanceId);
+        await this._refreshWave8RosterSummaryCache();
+        if (this.hud?.isWave8RosterAndCodexModalOpen?.()) {
+          this.hud.renderWave8RosterAndCodexModal('roster', this._buildWave8ModalViewData());
+        }
+        return res;
+      },
+      onWithdrawHeirloom: async ({ profileId, targetPassportId, instanceId } = {}) => {
+        if (!this.profileRosterStore || !instanceId) return { ok: false };
+        const pid = profileId || this.activeProfileId || DEFAULT_LOCAL_PROFILE_ID;
+        const destPassId = targetPassportId || this.activePassportId;
+        if (!destPassId) return { ok: false };
+        const res = await this.profileRosterStore.withdrawHeirloomItem(pid, destPassId, instanceId);
+        await this._refreshWave8RosterSummaryCache();
+        if (this.hud?.isWave8RosterAndCodexModalOpen?.()) {
+          this.hud.renderWave8RosterAndCodexModal('roster', this._buildWave8ModalViewData());
+        }
+        return res;
+      },
+      onSelectFriendCarryMode: (carryMode) => {
+        this._wave8SelectedCarryMode = String(carryMode || 'level_sync');
+        this._syncWave8HudViewData();
+        return { ok: true, carryMode: this._wave8SelectedCarryMode };
+      },
+      onInspectProvenance: (instanceId) => {
+        this._wave8InspectedInstanceId = String(instanceId || '');
+        return { ok: true, instanceId: this._wave8InspectedInstanceId };
+      },
+      onClaimBoxEntry: async (claimEntryId) => {
+        if (!claimEntryId || !this.claimBoxService) return { ok: false };
+        const activePass = this._getActivePassportRecord();
+        const passportId = this.activePassportId || activePass?.passportId || null;
+        if (!passportId || !isValidIdentityId(passportId, 'passport')) return { ok: false };
+        const heroId = this.party?.[0]?.id || 'hero_0';
+        const liveInvSvc =
+          this.inventoryService && !this.inventoryService.disposed && this.inventoryService.hasActor?.(heroId)
+            ? this.inventoryService
+            : null;
+        const claimRes = this.claimBoxService.claimEntry({
+          recipientPassportId: passportId,
+          claimEntryId,
+          targetPassport: activePass || undefined,
+          inventoryService: liveInvSvc,
+          targetActorId: heroId
+        });
+        if (claimRes?.ok && activePass && this.profileRosterStore) {
+          await this.profileRosterStore.updateCharacterPassport(passportId, {
+            possessions: activePass.possessions,
+            claimBox: activePass.claimBox
+          }).catch(() => null);
+          await this._refreshWave8RosterSummaryCache();
+        }
+        if (this.hud?.isWave8RosterAndCodexModalOpen?.()) {
+          this.hud.renderWave8RosterAndCodexModal('codex', this._buildWave8ModalViewData());
+        }
+        return claimRes;
+      },
+      onToggleEstatePermission: (level, nextVal) => {
+        const canonical = level === 'operate' ? 'manage' : String(level || '');
+        if (!['visit', 'interact', 'harvest', 'build', 'manage'].includes(canonical)) {
+          return { ok: false };
+        }
+        this._wave8VisitorPermissions = {
+          ...(this._wave8VisitorPermissions || { visit: true, interact: true, harvest: false, build: false, manage: false }),
+          [canonical]: Boolean(nextVal)
+        };
+        const activePass = this._getActivePassportRecord();
+        const ownerPassId = this.activePassportId || activePass?.passportId || null;
+        if (this.estateVisitCoordinator && ownerPassId && Array.isArray(activePass?.ownedPlotRefs)) {
+          const enabledLevels = Object.entries(this._wave8VisitorPermissions)
+            .filter(([, on]) => Boolean(on))
+            .map(([lvl]) => lvl);
+          for (const ref of activePass.ownedPlotRefs) {
+            if (ref?.plotId && this.estateVisitCoordinator.getPlot(ref.plotId)) {
+              try {
+                this.estateVisitCoordinator.setExplicitPermissions(
+                  ref.plotId,
+                  ownerPassId,
+                  ownerPassId,
+                  enabledLevels
+                );
+              } catch (_e) {}
+            }
+          }
+        }
+        this._syncWave8HudViewData();
+        return { ok: true, permissions: { ...this._wave8VisitorPermissions } };
+      },
+      onToggleOfflineSnapshotVisit: (allowOffline) => {
+        this._wave8AllowOfflineSnapshotVisit = Boolean(allowOffline);
+        const activePass = this._getActivePassportRecord();
+        if (this._wave8AllowOfflineSnapshotVisit && this.estateVisitCoordinator && Array.isArray(activePass?.ownedPlotRefs)) {
+          for (const ref of activePass.ownedPlotRefs) {
+            if (ref?.plotId && this.estateVisitCoordinator.getPlot(ref.plotId)) {
+              try {
+                this.estateVisitCoordinator.publishOfflineSnapshot(ref.plotId);
+              } catch (_e) {}
+            }
+          }
+        }
+        this._syncWave8HudViewData();
+        return { ok: true, allowOfflineSnapshotVisit: this._wave8AllowOfflineSnapshotVisit };
+      },
+      onVisitFriendEstate: ({ plotId, hostWorldId, visitMode = 'live_online' } = {}) => {
+        const visitorPassportId = this.activePassportId || this._getActivePassportRecord()?.passportId || null;
+        let visitResult = { ok: true, plotId, hostWorldId, visitMode };
+        if (plotId && this.estateVisitCoordinator && this.estateVisitCoordinator.getPlot(plotId)) {
+          try {
+            if (visitMode === 'offline_readonly_snapshot') {
+              visitResult = this.estateVisitCoordinator.exportOfflineReadonlySnapshot(plotId);
+            } else if (visitorPassportId && isValidIdentityId(visitorPassportId, 'passport')) {
+              visitResult = this.estateVisitCoordinator.startVisitSession({
+                plotId,
+                visitorPassportId,
+                mode: visitMode
+              });
+            }
+          } catch (_e) {}
+        }
+        this.hud?.showRegionBanner?.(
+          visitMode === 'offline_readonly_snapshot' ? '参访离线领地快照' : '登门拜访好友领地',
+          '领地访问会话已建立，严格遵循五级访客权限与只读安全隔离。',
+          3200
+        );
+        return visitResult;
+      },
+      onPackTerritoryBlueprint: async (plotId, bpOptions = {}) => {
+        if (!this.portableBlueprintService || !this.estateVisitCoordinator) return { ok: false };
+        const plot = plotId ? this.estateVisitCoordinator.getPlot(plotId) : null;
+        const activePass = this._getActivePassportRecord();
+        const authorPassportId = this.activePassportId || activePass?.passportId || null;
+        if (!plot || !authorPassportId || !isValidIdentityId(authorPassportId, 'passport')) {
+          return { ok: false, code: 'PLOT_OR_PASSPORT_UNAVAILABLE' };
+        }
+        if (this.plotLayoutService) {
+          const valid = this.plotLayoutService.validatePlotInstance(plot);
+          if (!valid?.ok) return valid;
+        }
+        const packRes = this.portableBlueprintService.packBlueprint(plot, {
+          authorPassportId,
+          name: bpOptions.name || '领地建筑蓝图'
+        });
+        const bp = packRes?.blueprint || packRes;
+        if (!packRes?.ok || !bp) {
+          return { ok: false, code: packRes?.code || 'BLUEPRINT_PACK_FAILED' };
+        }
+        if (activePass) {
+          const storeRes = this.portableBlueprintService.storeBlueprintOnPassport(activePass, bp);
+          if (!storeRes?.ok) {
+            return storeRes;
+          }
+          if (this.profileRosterStore) {
+            await this.profileRosterStore.updateCharacterPassport(authorPassportId, {
+              possessions: activePass.possessions
+            }).catch(() => null);
+            await this._refreshWave8RosterSummaryCache();
+          }
+        }
+        return {
+          ok: true,
+          blueprint: bp,
+          strippedLiveFields: packRes.strippedLiveFields || []
+        };
+      }
+    };
+  }
+
+  _syncWave8HudViewData() {
+    if (!this.hud?.state) return null;
+    const vd = this._buildWave8ModalViewData();
+    this.hud.state.wave8ViewData = vd;
+    return vd;
+  }
+
+  openWave8RosterAndCodexModal(tabId = 'codex', overrides = null) {
+    if (!this.hud || typeof this.hud.openWave8RosterAndCodexModal !== 'function') return null;
+    const viewData = this._buildWave8ModalViewData(overrides || {});
+    const callbacks = this._buildWave8ModalCallbacks();
+    return this.hud.openWave8RosterAndCodexModal(tabId, viewData, callbacks);
+  }
+
+  toggleWave8RosterAndCodexModal(tabId = 'codex', overrides = null) {
+    if (!this.hud) return false;
+    if (this.hud.isWave8RosterAndCodexModalOpen?.()) {
+      this.hud.closeWave8RosterAndCodexModal?.();
+      return false;
+    }
+    this.openWave8RosterAndCodexModal(tabId, overrides);
+    return true;
+  }
+
+  _resolvePackHydrationContextForPos(wx, wz, explicitBirthCtx = null) {
+    const x = Number(wx);
+    const z = Number(wz);
+    if (this.hubTopology && Number.isFinite(x) && Number.isFinite(z)) {
+      const hubs = this.hubTopology.listHubs?.() || [];
+      for (let i = 0; i < hubs.length; i += 1) {
+        const hub = hubs[i];
+        const ox = Number(hub?.worldOrigin?.x);
+        const oz = Number(hub?.worldOrigin?.z);
+        if (!Number.isFinite(ox) || !Number.isFinite(oz)) continue;
+        if (Math.hypot(x - ox, z - oz) <= 135) {
+          return {
+            settlementId: hub.hubId,
+            polityId: hub.polityId || null,
+            isGrandFreeport: hub.hubId === 'hub_grand_freeport',
+            plazaCenterX: ox,
+            plazaCenterZ: oz,
+            ...(explicitBirthCtx && typeof explicitBirthCtx === 'object'
+              ? {
+                  raceId: explicitBirthCtx.raceId || null,
+                  homelandId: explicitBirthCtx.homelandId || null
+                }
+              : {})
+          };
+        }
+      }
+    }
+    if (explicitBirthCtx && typeof explicitBirthCtx === 'object') {
+      return { ...explicitBirthCtx };
+    }
+    return null;
   }
 
   _initAssetAndIconPolicies(options = {}) {
@@ -5196,6 +6407,48 @@ class CinderCrownSteamApp {
         ? structuredClone(this._preservedEnvelopeExtensions)
         : {};
 
+    const candidateProfileId = options.profileId || this.activeProfileId || null;
+    const validProfileId =
+      candidateProfileId && isValidIdentityId(candidateProfileId, 'profile')
+        ? candidateProfileId
+        : null;
+    const candidatePassportId =
+      options.passportId ||
+      this.activePassportId ||
+      this.activePassportRef?.id ||
+      null;
+    const validPassportId =
+      candidatePassportId && isValidIdentityId(candidatePassportId, 'passport')
+        ? candidatePassportId
+        : null;
+    const candidateWorldId =
+      options.worldId ||
+      this.activeWorldId ||
+      this.activeWorldInstanceRef?.id ||
+      null;
+    const validWorldId =
+      candidateWorldId && isValidIdentityId(candidateWorldId, 'world')
+        ? candidateWorldId
+        : null;
+    const candidateWorldMode = options.worldMode || this.activeWorldMode || null;
+    const validWorldMode =
+      candidateWorldMode === WORLD_MODES.OFFICIAL_STANDARD ||
+      candidateWorldMode === WORLD_MODES.FREE_RANDOM
+        ? candidateWorldMode
+        : null;
+    const validPassportRef =
+      options.passportRef && isValidIdentityId(options.passportRef.id, 'passport')
+        ? structuredClone(options.passportRef)
+        : this.activePassportRef && isValidIdentityId(this.activePassportRef.id, 'passport')
+          ? structuredClone(this.activePassportRef)
+          : null;
+    const validWorldInstanceRef =
+      options.worldInstanceRef && isValidIdentityId(options.worldInstanceRef.id, 'world')
+        ? structuredClone(options.worldInstanceRef)
+        : this.activeWorldInstanceRef && isValidIdentityId(this.activeWorldInstanceRef.id, 'world')
+          ? structuredClone(this.activeWorldInstanceRef)
+          : null;
+
     const unsigned = {
       contractVersion: 1,
       schemaVersion: 20,
@@ -5204,14 +6457,13 @@ class CinderCrownSteamApp {
       slotId,
       revision: nextRev,
       savedAtUtc: options.savedAtUtc || new Date().toISOString(),
-      ...(this.activeProfileId || options.profileId ? { profileId: options.profileId || this.activeProfileId } : {}),
-      ...(this.activePassportRef || options.passportRef
-        ? { passportRef: structuredClone(options.passportRef || this.activePassportRef) }
-        : {}),
-      ...(this.activeWorldInstanceRef || options.worldInstanceRef
-        ? { worldInstanceRef: structuredClone(options.worldInstanceRef || this.activeWorldInstanceRef) }
-        : {}),
-      ...(this.activePassportRef || this.activeWorldInstanceRef || options.dualSliceVersion
+      ...(validProfileId ? { profileId: validProfileId } : {}),
+      ...(validPassportId ? { passportId: validPassportId } : {}),
+      ...(validWorldId ? { worldId: validWorldId } : {}),
+      ...(validWorldMode ? { worldMode: validWorldMode } : {}),
+      ...(validPassportRef ? { passportRef: validPassportRef } : {}),
+      ...(validWorldInstanceRef ? { worldInstanceRef: validWorldInstanceRef } : {}),
+      ...(validPassportRef || validWorldInstanceRef || options.dualSliceVersion
         ? { dualSliceVersion: Number(options.dualSliceVersion || 1) }
         : {}),
       units: {
@@ -5228,6 +6480,8 @@ class CinderCrownSteamApp {
         regionId: resolvedRegionId,
         regionName: resolvedRegionName,
         difficultyId: this.difficultyMode || 'balanced',
+        ...(validWorldMode ? { worldMode: validWorldMode } : {}),
+        ...(this.activeWorldPresetId ? { presetId: this.activeWorldPresetId } : {}),
         worldDeltas: liveWorldDeltas
       },
       character,
@@ -5294,7 +6548,19 @@ class CinderCrownSteamApp {
         wave5Extensions: {
           featureSlices: this.serializeWave5ExtensionSlices(),
           activationReport: this.serialFeatureActivator?.getLastReport?.() || []
-        }
+        },
+        ...(validProfileId || validPassportId || validWorldId || validWorldMode
+          ? {
+              wave8Refs: {
+                ...(validProfileId ? { profileId: validProfileId } : {}),
+                ...(validPassportId ? { passportId: validPassportId } : {}),
+                ...(validWorldId ? { worldId: validWorldId } : {}),
+                ...(validWorldMode ? { worldMode: validWorldMode } : {}),
+                ...(this.activeWorldPresetId ? { presetId: this.activeWorldPresetId } : {}),
+                regionDeltaVersion: this.regionDeltaStore?.currentWorldRevision ?? 0
+              }
+            }
+          : {})
       }
     };
 
@@ -6282,6 +7548,15 @@ class CinderCrownSteamApp {
     this.factionSim = this.worldDirector.factionSimulator;
     this.faunaManager = this.worldDirector.faunaManager;
 
+    // Wave 8 I8: Bind live MacroWorldGraph L0 HubTopology & refresh world-scoped Wave 8 services
+    this._initWave8Services({
+      seed: this.seed,
+      worldMode: creatorForm?.worldMode || this.activeWorldMode || WORLD_MODES.FREE_RANDOM,
+      presetId: creatorForm?.presetId ?? this.activeWorldPresetId ?? null,
+      hubTopology: this.macroGraph?.getHubTopology?.() || null,
+      forceRefreshHubTopology: true
+    });
+
     this.perfOptimizer?.attachChunkStreamer?.(this.worldDirector.chunkStreamer);
     if (this._velocityChunkScheduler && this._velocityChunkScheduler !== this.perfOptimizer?.chunkStreamScheduler) {
       this._velocityChunkScheduler.attachStreamer?.(this.worldDirector.chunkStreamer);
@@ -6345,12 +7620,28 @@ class CinderCrownSteamApp {
         preResolvedBirth.startingRegionContext.settlementNameZh ||
         preResolvedBirth.startingRegionContext.regionNameZh ||
         this.currentRegionName;
+      if (this.worldDirector) {
+        this.worldDirector._activeBirthHydrationContext = preResolvedBirth.startingRegionContext;
+      }
     }
 
+    const bootHydrationContext = this._resolvePackHydrationContextForPos(
+      primeCenterX,
+      primeCenterZ,
+      this.startingRegionContext || null
+    );
     const bootChunkRadius = 1;
     if ((this.worldDirector.chunkStreamer?.loadedChunks?.size ?? 0) === 0) {
       if (typeof this.worldDirector.primeAround === 'function') {
-        this.worldDirector.primeAround(primeCenterX, primeCenterZ, bootChunkRadius, { fastBoot: true });
+        this.worldDirector.primeAround(primeCenterX, primeCenterZ, bootChunkRadius, {
+          fastBoot: true,
+          ...(bootHydrationContext
+            ? {
+                startingRegionContext: this.startingRegionContext || bootHydrationContext,
+                hydrationContext: bootHydrationContext
+              }
+            : {})
+        });
       } else {
         this.worldDirector.chunkStreamer?.primeInitialChunks?.(primeCenterX, primeCenterZ, bootChunkRadius, { fastBoot: true });
       }
@@ -10945,7 +12236,27 @@ class CinderCrownSteamApp {
       this.difficultyMode = targetDifficulty;
     }
 
-    const resolvedSeed = form.seed || this.seed;
+    const rawWorldMode = String(form.worldMode || '').trim().toLowerCase();
+    const resolvedPresetId =
+      rawWorldMode === WORLD_MODES.OFFICIAL_STANDARD || form.presetId === 'standard_01'
+        ? (form.presetId || 'standard_01')
+        : null;
+    const resolvedWorldMode = resolvedPresetId
+      ? WORLD_MODES.OFFICIAL_STANDARD
+      : WORLD_MODES.FREE_RANDOM;
+    const officialPreset = resolvedPresetId
+      ? OFFICIAL_STANDARD_PRESETS[resolvedPresetId] || OFFICIAL_STANDARD_PRESETS.standard_01
+      : null;
+    const resolvedSeed = officialPreset ? officialPreset.worldSeed : (form.seed || this.seed);
+    this.activeWorldMode = resolvedWorldMode;
+    this.activeWorldPresetId = officialPreset ? officialPreset.presetId : null;
+    const normalizedCreatorForm = {
+      ...form,
+      seed: resolvedSeed,
+      worldMode: resolvedWorldMode,
+      presetId: this.activeWorldPresetId
+    };
+
     if (form.campaignId) {
       this.setActiveCampaignId(form.campaignId);
     } else if (!this.activeCampaignId) {
@@ -10954,8 +12265,10 @@ class CinderCrownSteamApp {
 
     // Zero cross-campaign world reuse cache: always construct a fresh isolated world when starting from creator (WP-02-06)
     this._worldBuiltFormKey = null;
-    this._rebuildWorldForSeed(resolvedSeed, form);
-    this._applyV19CharacterCreationRecord(form, { skipRebuild: true, playAdmirePose: true });
+    this._rebuildWorldForSeed(resolvedSeed, normalizedCreatorForm);
+    this._applyV19CharacterCreationRecord(normalizedCreatorForm, { skipRebuild: true, playAdmirePose: true });
+    this._registerActiveCampaignInWave8Roster(normalizedCreatorForm);
+    this._syncWave8HudViewData();
     this.inTitleFlythrough = false;
     this._syncIconLifecyclePhase('IN_GAME');
     this._syncWorldClockPauseTokens?.();
@@ -11221,7 +12534,16 @@ class CinderCrownSteamApp {
       maritimeSeafaringState: systems.maritime || null,
       v19LeasedPremisesState: systems.leasedPremises || null,
       leasedPremisesAndStaff: systems.leasedPremises || null,
-      v19Fidelity: envelope.v19Fidelity || null
+      v19Fidelity: envelope.v19Fidelity || null,
+      wave8Refs: {
+        profileId: envelope.profileId || ext.wave8Refs?.profileId || null,
+        passportId: envelope.passportId || envelope.passportRef?.id || ext.wave8Refs?.passportId || null,
+        worldId: envelope.worldId || envelope.worldInstanceRef?.id || ext.wave8Refs?.worldId || null,
+        worldMode: envelope.worldMode || world.worldMode || ext.wave8Refs?.worldMode || null,
+        presetId: world.presetId || ext.wave8Refs?.presetId || null,
+        passportRef: envelope.passportRef || null,
+        worldInstanceRef: envelope.worldInstanceRef || null
+      }
     };
   }
 
@@ -11408,6 +12730,33 @@ class CinderCrownSteamApp {
     }
 
     this.difficultyMode = String(data.difficultyMode || 'balanced');
+    const restoredWave8Refs = data.wave8Refs && typeof data.wave8Refs === 'object' ? data.wave8Refs : null;
+    if (restoredWave8Refs) {
+      if (restoredWave8Refs.profileId && isValidIdentityId(restoredWave8Refs.profileId, 'profile')) {
+        this.activeProfileId = restoredWave8Refs.profileId;
+      }
+      if (restoredWave8Refs.passportId && isValidIdentityId(restoredWave8Refs.passportId, 'passport')) {
+        this.activePassportId = restoredWave8Refs.passportId;
+      }
+      if (restoredWave8Refs.worldId && isValidIdentityId(restoredWave8Refs.worldId, 'world')) {
+        this.activeWorldId = restoredWave8Refs.worldId;
+      }
+      if (
+        restoredWave8Refs.worldMode === WORLD_MODES.OFFICIAL_STANDARD ||
+        restoredWave8Refs.worldMode === WORLD_MODES.FREE_RANDOM
+      ) {
+        this.activeWorldMode = restoredWave8Refs.worldMode;
+      }
+      if (restoredWave8Refs.presetId !== undefined) {
+        this.activeWorldPresetId = restoredWave8Refs.presetId || null;
+      }
+      if (restoredWave8Refs.passportRef) {
+        this.activePassportRef = structuredClone(restoredWave8Refs.passportRef);
+      }
+      if (restoredWave8Refs.worldInstanceRef) {
+        this.activeWorldInstanceRef = structuredClone(restoredWave8Refs.worldInstanceRef);
+      }
+    }
     this._rebuildWorldForSeed(resolvedSeed, {
       heroName: data.hero?.name || '艾尔文',
       raceId: data.hero?.raceId || 'elf',
@@ -11418,8 +12767,12 @@ class CinderCrownSteamApp {
       backgroundOriginId: data.hero?.originId || data.hero?.backgroundId || 'origin_border_hunter',
       level: data.hero?.level ?? 1,
       goldGp: restoreBundle.gold,
-      clock: loadResult.envelope?.clock || data.clock || null
+      clock: loadResult.envelope?.clock || data.clock || null,
+      worldMode: this.activeWorldMode || WORLD_MODES.FREE_RANDOM,
+      presetId: this.activeWorldPresetId || null
     });
+    this._refreshWave8RosterSummaryCache().catch(() => null);
+    this._syncWave8HudViewData();
 
     if (this.worldClock && !this.worldClock.disposed && (loadResult.envelope?.clock || data.clock)) {
       try {
@@ -12444,7 +13797,7 @@ class CinderCrownSteamApp {
         fishing_spot: '左键点击挥动 3D 鱼竿垂钓 [F]',
         cooking_cauldron: '左键点击在沸腾铁锅烹调料理 [K]',
         wild_fauna: '左键点击进行【自然交谈投喂】或【远程狩猎采集食材】',
-        labyrinth_gate: '左键点击开启【艾恩葛朗特随机迷宫传送门】 [U]',
+        labyrinth_gate: '左键点击开启【百层深井迷宫传送门】 [U]',
         labyrinth_boss_door: '左键点击推开双扇青铜巨门，点燃八座圣火盆迎战阶层主宰',
         labyrinth_safe_haven: '左键点击在结界灵泉与篝火锅休整全队',
         labyrinth_chest: '左键点击开启迷宫黄金宝库宝箱（警惕伪装宝箱怪）',
@@ -12607,8 +13960,18 @@ class CinderCrownSteamApp {
           return;
         }
         this.startOrToggleNearestFishing();
-      } else if (e.key === 'n' || e.key === 'N') {
-        this._cycleTimeAndWeather();
+      } else if ((e.key === 'n' || e.key === 'N') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.target?.isContentEditable) return;
+        const hasBlockingModal = Boolean(
+          this.hud?.state?.ccWizardOpen ||
+          this.interactiveDialogueUi?._isOpen ||
+          this.hud?.v11Panels?.isBardicInstrumentPlaybarOpen?.() ||
+          this.modalManager?.hasOpenModal?.()
+        );
+        if (!hasBlockingModal) {
+          e.preventDefault();
+          this.toggleWave8RosterAndCodexModal('codex');
+        }
       } else if (['m', 'M', 'j', 'J', 'i', 'I', 'c', 'C'].includes(e.key)) {
         this.hud.state.codexData = this._buildCodexData();
         if (e.key === 'c' || e.key === 'C') {
@@ -15506,7 +16869,11 @@ class CinderCrownSteamApp {
           : 3;
 
     if (typeof this.worldDirector?.primeAround === 'function') {
-      this.worldDirector.primeAround(tx, tz, chunkRadius, { fastBoot: false });
+      const travelHydrationCtx = this._resolvePackHydrationContextForPos(tx, tz, null);
+      this.worldDirector.primeAround(tx, tz, chunkRadius, {
+        fastBoot: false,
+        ...(travelHydrationCtx ? { hydrationContext: travelHydrationCtx } : {})
+      });
     } else {
       this.worldDirector?.primeLocationImmediate?.(tx, tz);
     }
@@ -17886,7 +19253,7 @@ class CinderCrownSteamApp {
     const res = lab.exitLabyrinth(this.party, { forceEmergency });
     if (res?.ok) {
       this._restoreOpenWorldAfterLabyrinthExit();
-      this.hud?.showRegionBanner?.('脱离艾恩葛朗特迷宫', '已安全返回地表世界裂隙石门入口', 3400);
+      this.hud?.showRegionBanner?.('脱离百层深井迷宫', '已安全返回地表世界裂隙石门入口', 3400);
       this._syncHud();
     } else if (res?.reason) {
       this.hud?.showRegionBanner?.('转移水晶失效', res.reason, 3400);
@@ -18017,7 +19384,7 @@ class CinderCrownSteamApp {
       this._addItemToInventory(swordTome.id || `itm_sword_tome_f${lab.activeFloorData?.floorNumber || 1}`, 1, {
         name: swordTome.nameZh || '古剑士秘传剑技手札',
         type: 'consumable',
-        desc: swordTome.effectZh || '记载艾恩葛朗特上古剑技奥义的羊皮秘卷',
+        desc: swordTome.effectZh || '记载百层深井上古剑技奥义的羊皮秘卷',
         icon: 'icon_scroll'
       });
     }
@@ -18393,7 +19760,7 @@ class CinderCrownSteamApp {
       return { ok: false, reason: 'in_combat' };
     }
     if (this.labyrinthController?.isInsideLabyrinth?.()) {
-      this.hud?.showRegionBanner?.('室内迷宫禁骑区域', '脱离艾恩葛朗特迷宫回到地表后即可召唤坐骑翱翔');
+      this.hud?.showRegionBanner?.('室内迷宫禁骑区域', '脱离百层深井迷宫回到地表后即可召唤坐骑翱翔');
       return { ok: false, reason: 'in_labyrinth' };
     }
     const resolvedId = this._resolveMountIdAlias(mountId);
@@ -22642,7 +24009,7 @@ class CinderCrownSteamApp {
       null;
     const domFaction = this.factionSim?.getDominantFactionAt?.(focusPt.x, focusPt.z);
     const regionLabel = inLabyrinth
-      ? '艾恩葛朗特迷宫阶层'
+      ? '百层深井迷宫阶层'
       : this._liveNeutralEnclaveStatus?.inEnclave
         ? (this._liveNeutralEnclaveStatus?.enclaveNameZh || '中立盟邦栖居地')
         : this._liveHostileDomainStatus?.inDomain
@@ -30765,6 +32132,8 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
       toggleBardicPlaybar: () => self.toggleV19BardicPlaybarHud(),
       openMultiplayerCoopLobby: (opts = {}) => self.openV19MultiplayerCoopLobby(opts),
       getV19RuntimeTelemetry: () => self.getV19RuntimeTelemetry(),
+      getWave8RuntimeSummary: () => self.getWave8RuntimeSummary(),
+      toggleWave8RosterAndCodexModal: (tabId = 'codex') => self.toggleWave8RosterAndCodexModal(tabId),
       // V19 R9-05 16-Preset Live & Headless Showcase Bridge
       presetsV19: V19_SHOWCASE_PRESETS_16,
       listV19ShowcasePresets: () => self.listV19ShowcasePresets(),
