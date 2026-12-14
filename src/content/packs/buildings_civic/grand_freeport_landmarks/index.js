@@ -1,6 +1,7 @@
 /**
  * @file src/content/packs/buildings_civic/grand_freeport_landmarks/index.js
- * Wave 8 Track C Round C9 Subagent 1 (Resculpt Wave R4-01 V2): `pack_c9_grand_freeport_landmarks`
+ * Wave 8 Track C Round C9 Subagent 1 (Session 2 Voxel V3 Mastercraft Wave 02 Carbon-09):
+ * `pack_c9_grand_freeport_landmarks`
  * 24 Monumental Multi-Story Landmarks & Plaza Structures for Greysail Grand Freeport
  * (`hub_grand_freeport`, 220m x 180m 3-Terrace 9-District Harbor Metropolis).
  */
@@ -22,6 +23,7 @@ import {
   FREEPORT_VOXEL_M,
   buildFreeportCraftLandmarkHandle,
 } from './freeportVoxelEngine.js';
+import { upgradeFreeportLandmarkEntry } from './mastercraftPart1.js';
 
 const PACK_ID = 'pack_c9_grand_freeport_landmarks';
 const PACK_DOMAIN = 'buildings_civic';
@@ -467,7 +469,9 @@ function createFreeportLandmarkEntry(spec) {
 }
 
 export const FREEPORT_LANDMARK_ENTRIES = Object.freeze(
-  GRAND_FREEPORT_LANDMARK_SPECS.map((spec) => createFreeportLandmarkEntry(spec))
+  GRAND_FREEPORT_LANDMARK_SPECS.map((spec) =>
+    upgradeFreeportLandmarkEntry(createFreeportLandmarkEntry(spec), spec)
+  )
 );
 
 export const pack = Object.freeze({
