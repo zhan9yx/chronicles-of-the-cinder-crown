@@ -18,6 +18,7 @@ import {
   normalizeProsperityState,
 } from '../../../registry/PolymorphicBaseClasses.js';
 import { resolveCivicPolityPalette } from './palettes.js';
+import { upgradeCivicMastercraftEntry } from './mastercraftPart1.js';
 import {
   CIVIC_VOXEL_SIZE,
   CIVIC_FOUNDATION_MIN_Y,
@@ -461,7 +462,7 @@ export function createCivicLandmarkDescriptor(spec) {
     });
   }
 
-  return Object.freeze({
+  return upgradeCivicMastercraftEntry(Object.freeze({
     id: spec.id,
     name: spec.name,
     nameEn: spec.nameEn,
@@ -488,5 +489,5 @@ export function createCivicLandmarkDescriptor(spec) {
     buildingMeta,
     createInstance,
     buildVisual,
-  });
+  }));
 }
