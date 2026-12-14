@@ -1,0 +1,266 @@
+.v14-quick-settings-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  background: linear-gradient(180deg, #271b12 0%, #17100a 100%);
+  border: 1px solid rgba(201, 157, 86, 0.58);
+  border-radius: 4px;
+  color: #efe0c4;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.52);
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.v14-quick-settings-chip:hover,
+    .v14-quick-settings-chip.is-active {
+  background: linear-gradient(180deg, #562614 0%, #32150a 100%);
+  border-color: #e6ac50;
+  color: #fff6e4;
+}
+.bg3-settings-popover.v14-walnut-settings-drawer {
+  width: min(428px, calc(100vw - 28px));
+  max-height: calc(100vh - 122px);
+  overflow-y: auto;
+  padding: 14px 16px;
+  background: linear-gradient(120deg,var(--cc-sea),var(--cc-night));
+  border: 1px solid var(--cc-hairline);
+  box-shadow: var(--cc-lift);
+  color: var(--cc-salt);
+}
+.v14-walnut-settings-drawer .settings-popover-header {
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid rgba(186, 143, 76, 0.34);
+}
+.v14-walnut-settings-drawer .settings-header-title {
+  color: #f3dfb9;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.v14-settings-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.v14-settings-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid rgba(186, 143, 76, 0.22);
+}
+.v14-settings-sec:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+.v14-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.v14-sec-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #ebd19e;
+  letter-spacing: 0.03em;
+}
+.v14-sec-readout {
+  font-size: 12px;
+  font-weight: 700;
+  color: #f6e4be;
+  padding: 1px 7px;
+  background: rgba(12, 8, 5, 0.72);
+  border: 1px solid rgba(186, 143, 76, 0.34);
+  border-radius: 3px;
+}
+.v14-pill-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.v14-pill-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.v14-pill-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.v14-capsule-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 5px 8px;
+  background: rgba(39, 27, 18, 0.86);
+  border: 1px solid rgba(138, 102, 54, 0.52);
+  border-radius: 4px;
+  color: #e4d2b4;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.v14-capsule-btn:hover {
+  background: rgba(68, 41, 22, 0.92);
+  border-color: #d79e47;
+  color: #fff4df;
+}
+.v14-capsule-btn.is-active {
+  background: linear-gradient(180deg, #652715 0%, #3d160b 100%);
+  border-color: #eab357;
+  color: #fff7e6;
+  box-shadow: inset 0 1px 0 rgba(255, 226, 168, 0.24);
+}
+.v14-capsule-btn.is-crimson {
+  border-color: rgba(176, 65, 58, 0.62);
+  color: #f3c6bf;
+}
+.v14-capsule-btn.is-crimson:hover {
+  background: linear-gradient(180deg, #6e1d1b 0%, #42100f 100%);
+  border-color: #eb7a70;
+  color: #fff2ef;
+}
+.v14-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.v14-slider-label {
+  font-size: 12px;
+  color: #d6c19e;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.v14-brass-slider {
+  flex: 1;
+  height: 5px;
+  accent-color: #daa044;
+  cursor: pointer;
+}
+.v14-check-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #e7d5b6;
+  cursor: pointer;
+  user-select: none;
+}
+.v14-check-toggle input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: #daa044;
+  cursor: pointer;
+}
+.v14-dh-status-plaque {
+  padding: 6px 10px;
+  background: rgba(11, 8, 5, 0.84);
+  border: 1px solid rgba(197, 155, 87, 0.38);
+  border-radius: 4px;
+  color: #eccd90;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.v14-guild-inspect-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(180deg, #4b3119 0%, #2a1a0c 100%);
+  border: 1px solid #dfa64c;
+  color: #fff3d9;
+  font-weight: 800;
+}
+.v14-guild-inspect-btn:hover {
+  background: linear-gradient(180deg, #683b1a 0%, #3d210d 100%);
+  border-color: #f6c976;
+}
+#crpg-ui-layer.mode-title .v14-guild-hall-inspect-bar,
+    #crpg-ui-layer.mode-dialogue .v14-guild-hall-inspect-bar {
+  display: none;
+}
+.v14-guild-hall-inspect-bar {
+  position: fixed;
+  top: calc(54px + var(--safe-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 64;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: calc(100vw - 360px);
+  padding: 7px 12px;
+  background: linear-gradient(180deg, rgba(27, 19, 13, 0.96) 0%, rgba(16, 11, 7, 0.98) 100%);
+  border: 1px solid rgba(209, 164, 90, 0.68);
+  border-radius: 6px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.76), inset 0 1px 0 rgba(252, 219, 157, 0.18);
+  pointer-events: auto;
+}
+.v14-guild-hall-inspect-bar.is-hidden {
+  display: none;
+}
+.v14-guild-bar-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #f5e2bc;
+  font-size: 12.5px;
+  font-weight: 800;
+  padding-right: 6px;
+  border-right: 1px solid rgba(186, 143, 76, 0.34);
+  white-space: nowrap;
+}
+.v14-guild-cam-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.v14-guild-bar-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  background: linear-gradient(180deg, #682615 0%, #3e150b 100%);
+  border: 1px solid #eab357;
+  border-radius: 4px;
+  color: #fff6e4;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.v14-guild-bar-cta:hover {
+  background: linear-gradient(180deg, #82301a 0%, #501b0e 100%);
+  border-color: #ffd382;
+}
+@media (max-width: 1120px) {
+  .v14-guild-hall-inspect-bar {
+    top: auto;
+    bottom: calc(88px + var(--safe-bottom, 0px));
+    max-width: calc(100vw - 24px);
+  }
+}

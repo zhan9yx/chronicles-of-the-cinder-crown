@@ -331,6 +331,7 @@ export class HudModeController {
     if (els.hudRealmCrest?.classList) {
       els.hudRealmCrest.classList.toggle('is-hidden', !allowRealmCrest);
     }
+    els.uiLayer?.classList?.toggle('cc-overlay-open', modalOpen);
     return modalOpen;
   }
 
@@ -350,16 +351,14 @@ export class HudModeController {
       uiLayer.setAttribute?.('data-hud-mode', this._currentMode);
     }
 
-    const visibleSet = new Set(rule.visibleHooks);
-    const optionalSet = new Set(rule.optionalHooks);
 
     for (const hookId of ALL_MANAGED_HUD_HOOKS) {
       const el = els[hookId];
       if (!el?.classList) continue;
 
-      if (visibleSet.has(hookId)) {
+      if (rule.visibleHooks.includes(hookId)) {
         el.classList.remove('is-hidden');
-      } else if (optionalSet.has(hookId)) {
+      } else if (rule.optionalHooks.includes(hookId)) {
         if (!options.preserveOptionalHooks) {
           // Keep current explicit state of optional hooks unless forced closed
           if (options.hideOptionalHooks === true) {

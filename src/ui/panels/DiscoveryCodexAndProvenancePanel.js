@@ -58,7 +58,7 @@ function normalizeCodexCategoryId(rawCat) {
   if (k === 'ecology' || k === 'fauna' || k === 'flora') return 'ecology';
   if (k === 'landmark' || k === 'landmarks' || k === 'lore') return 'landmarks';
   if (k === 'culinary' || k === 'cuisine' || k === 'dish' || k === 'dishes') return 'culinary';
-  if (k === 'craft' || k === 'crafts' || k === 'handicraft') return 'crafts';
+  if (k === 'craft' || k === 'crafts' || k === 'handicraft' || k === 'artisan') return 'crafts';
   return 'encounters';
 }
 
@@ -67,9 +67,12 @@ function buildDefaultCodexEntriesFromSummary(codexSummary = {}) {
   if (codexSummary && typeof codexSummary.entriesById === 'object' && codexSummary.entriesById) {
     for (const rec of Object.values(codexSummary.entriesById)) {
       if (!rec || typeof rec !== 'object') continue;
+      if (rec.discovered === false || rec.witnessed === false) continue;
       const cat = normalizeCodexCategoryId(rec.category);
       const originLabel = rec.firstOriginWorldName || rec.metadata?.originWorldName || '';
       entries.push({
+        witnessPassportId: rec.witnessPassportId || rec.firstDiscoveredByPassportId || rec.discoveredByPassportId || rec.passportId,
+        discoveringPassportIds: rec.discoveringPassportIds,
         entryId: rec.discoveryId || rec.entryId || rec.titleZh || 'entry',
         category: cat,
         titleZh: rec.titleZh || rec.titleKey || rec.discoveryId || '行旅笔记',
@@ -148,13 +151,18 @@ export function renderProvenanceInspectionCardHtml(stamp, options = {}) {
     `;
   }
 
-  const summary = formatProvenanceSummary(stamp, {
+  const firstOwner = stamp.firstOwnerDisplayName || stamp.originalOwnerName;
+  const summary = formatProvenanceSummary({
+    ...stamp,
+    itemDisplayName: stamp.itemDisplayName || stamp.itemNameZh || options.itemTitle,
+    firstOwnerDisplayName: firstOwner,
+  }, {
     i18n: options.i18n,
     definition: options.definition || null,
   });
 
   const currentOwnerDisplay =
-    stamp.currentOwnerDisplayName || stamp.firstOwnerDisplayName || '当前行者';
+    stamp.currentOwnerDisplayName || options.owner || firstOwner;
 
   return `
     <article class="w8-provenance-card" data-provenance-instance="${escapeHtml(stamp.instanceId)}">
@@ -167,15 +175,15 @@ export function renderProvenanceInspectionCardHtml(stamp, options = {}) {
       </header>
 
       <div class="w8-provenance-traits">
-        <span class="w8-parchment-chip">${escapeHtml(summary.originLine)}</span>
-        <span class="w8-parchment-chip">首持·${escapeHtml(stamp.firstOwnerDisplayName)}</span>
-        <span class="w8-parchment-chip">现持·${escapeHtml(currentOwnerDisplay)}</span>
+        ${stamp.originWorldName ? `<span class="w8-parchment-chip">${escapeHtml(stamp.originSeedDigest ? summary.originLine : stamp.originWorldName)}</span>` : ''}
+        ${firstOwner ? `<span class="w8-parchment-chip">首持·${escapeHtml(firstOwner)}</span>` : ''}
+        ${currentOwnerDisplay ? `<span class="w8-parchment-chip">现持·${escapeHtml(currentOwnerDisplay)}</span>` : ''}
       </div>
 
       <dl class="w8-provenance-dl">
         <div class="w8-dl-row">
           <dt>所得纪事</dt>
-          <dd>${escapeHtml(summary.acquiredLine)} | ${escapeHtml(summary.sourceLine)}</dd>
+          <dd>${escapeHtml(summary.acquiredLine)}<br>${escapeHtml(stamp.acquisitionContextZh || summary.sourceLine)}</dd>
         </div>
         ${
           summary.lineageLine
@@ -204,7 +212,20 @@ export function renderDiscoveryCodexAndProvenancePanelHtml(input = {}) {
   // 2. Experienced-only travel journal entries (STRICT ZERO-CHECKLIST RENDERING)
   const customEntries = Array.isArray(input.codexEntries) ? input.codexEntries : [];
   const summaryEntries = buildDefaultCodexEntriesFromSummary(input.discoveryCodex || {});
-  const mergedEntries = [...customEntries, ...summaryEntries];
+  const journal = input.personalTravelJournal?.entries;
+  const scopedEntries = Array.isArray(journal) ? journal : [];
+  const activeId = passport?.passportId || input.activePassportId;
+  const unique = new Map();
+  for (const entry of [...summaryEntries, ...scopedEntries, ...customEntries]) {
+    if (!entry || entry.discovered === false || entry.witnessed === false) continue;
+    const witness = entry.witnessPassportId || entry.firstDiscoveredByPassportId || entry.discoveredByPassportId || entry.passportId;
+    const witnesses = entry.discoveringPassportIds;
+    if (activeId && (witness || witnesses?.length) && witness !== activeId && !witnesses?.includes(activeId)) continue;
+    const category = normalizeCodexCategoryId(entry.category);
+    const key = entry.entryId || entry.discoveryId || entry.titleZh;
+    if (key && category !== 'all') unique.set(key, { ...entry, category });
+  }
+  const mergedEntries = Array.from(unique.values());
 
   const populatedCategories = CODEX_DISCOVERY_CATEGORIES_5.filter(
     (cat) => cat.id !== 'all' && mergedEntries.some((e) => e.category === cat.id)
@@ -262,7 +283,7 @@ export function renderDiscoveryCodexAndProvenancePanelHtml(input = {}) {
             const catMeta = CATEGORY_SEAL_META[entry.category] || CATEGORY_SEAL_META.encounters;
             const catLabel =
               CODEX_DISCOVERY_CATEGORIES_5.find((c) => c.id === entry.category)?.labelZh || '手札';
-            const noteLine = entry.summaryZh || entry.originNoteZh || '行旅亲历';
+            const noteLine = entry.summaryZh || entry.noteZh || entry.originLabelZh || entry.originNoteZh || '行旅亲历';
             return `
               <article class="w8-codex-entry-card" data-codex-entry="${escapeHtml(entry.entryId || entry.titleZh)}">
                 <div class="w8-codex-note-head">
@@ -388,7 +409,7 @@ export function renderDiscoveryCodexAndProvenancePanelHtml(input = {}) {
         <p class="w8-omen-reading">${escapeHtml(publicOmen.readingText)}</p>
       </section>
 
-      <section class="w8-panel-section crpg-parchment-folio">
+      <section class="w8-panel-section crpg-parchment-folio cc-notes">
         <header class="w8-section-header">
           <div class="w8-section-title">
             <span class="w8-glyph-wrap">${renderGlyphSvg('ui.journal', { size: 18, className: 'w8-inline-glyph' })}</span>
@@ -399,7 +420,7 @@ export function renderDiscoveryCodexAndProvenancePanelHtml(input = {}) {
         ${codexEntriesHtml}
       </section>
 
-      <section class="w8-panel-section crpg-parchment-folio">
+      <section class="w8-panel-section crpg-parchment-folio cc-imprint">
         <header class="w8-section-header">
           <div class="w8-section-title">
             <span class="w8-glyph-wrap">${renderGlyphSvg('tab.keys_relics', { size: 18, className: 'w8-inline-glyph' })}</span>
@@ -410,6 +431,8 @@ export function renderDiscoveryCodexAndProvenancePanelHtml(input = {}) {
         ${renderProvenanceInspectionCardHtml(activeStamp, {
           i18n: input.i18n,
           definition: activeDefinition,
+          itemTitle: invItemsWithProvenance.find(it => it.instanceId === activeStamp?.instanceId)?.nameZh,
+          owner: passport?.identity?.name,
           materialTraitZh: input.materialTraitZh,
         })}
       </section>

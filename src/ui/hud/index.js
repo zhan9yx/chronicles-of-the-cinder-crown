@@ -7,6 +7,7 @@
 export {
   CANONICAL_VIEWPORT_PRESETS,
   HUD_COVERAGE_BUDGETS,
+  LIVE_HUD_BUDGETS,
   EXPLORATION_AND_COMBAT_BAR_HOOKS,
   computeRectanglesUnionAreaPx2,
   computePairwiseOverlaps,

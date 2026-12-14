@@ -1,3 +1,5 @@
+import { THEME_IMPORT } from '../design/ThemeLink.js';
+import { crownMark } from '../design/CrownMark.js';
 /**
  * @file src/ui/hud/TitleMenuView.js
  * Commercial CRPG 5-Item Title Screen Menu View (WP-04-03 / W6-B7a / W8-B6-04 / L10-1).
@@ -348,10 +350,7 @@ function renderTitleCrestSvg(iconKey) {
   return `<svg class="v20-title-glyph" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 }
 
-function renderHeraldicCrestDividerSvg(position = 'bottom') {
-  if (position === 'top') {
-    return '<svg class="crpg-title-crest-svg" viewBox="0 0 220 22" width="220" height="22" fill="none" aria-hidden="true"><path d="M6 11H82M138 11H214" stroke="currentColor" stroke-width="1.15" stroke-opacity="0.72" /><path d="M110 3L118 11L110 19L102 11L110 3Z" stroke="currentColor" stroke-width="1.4" /><path d="M90 11L96 7L102 11L96 15L90 11ZM118 11L124 7L130 11L124 15L118 11Z" stroke="currentColor" stroke-width="1.1" stroke-opacity="0.82" /><circle cx="110" cy="11" r="2.2" fill="currentColor" /><circle cx="6" cy="11" r="1.8" fill="currentColor" /><circle cx="214" cy="11" r="1.8" fill="currentColor" /></svg>';
-  }
+function renderHeraldicCrestDividerSvg() {
   return '<svg class="crpg-title-crest-svg" viewBox="0 0 260 16" width="260" height="16" fill="none" aria-hidden="true"><path d="M8 8H106M154 8H252" stroke="currentColor" stroke-width="1.2" stroke-opacity="0.75" /><path d="M130 2L140 8L130 14L120 8L130 2Z" stroke="currentColor" stroke-width="1.35" /><path d="M111 8L116 5L120 8L116 11L111 8ZM140 8L144 5L149 8L144 11L140 8Z" fill="currentColor" fill-opacity="0.72" /><circle cx="130" cy="8" r="2" fill="currentColor" /><circle cx="8" cy="8" r="1.6" fill="currentColor" /><circle cx="252" cy="8" r="1.6" fill="currentColor" /></svg>';
 }
 
@@ -513,28 +512,30 @@ export function renderStandardTitleMenuHtml(config = {}, options = {}) {
 
   return `
     <div class="title-left-column v20-title-standard-shell crpg-title-heraldic-shell" data-title-menu-root="1" data-continue-enabled="${menuState.continueEnabled ? 'true' : 'false'}">
+      <div class="cc-sunwash" aria-hidden="true"></div>
+      <div class="cc-sparks" aria-hidden="true"><i></i><i></i><i></i></div>
       ${optionalCloseHtml}
       <div class="crpg-title-heraldic-header">
         <div class="crpg-title-crest-divider crpg-title-crest-divider--top" data-title-crest-divider="top" aria-hidden="true">
-          ${renderHeraldicCrestDividerSvg('top')}
+          ${crownMark()}
         </div>
         <div class="title-crest-row crpg-title-subtitle-row">
-          <span class="crpg-title-crown-badge" aria-hidden="true">${renderIcon('icon_crown')}</span>
+
           <span class="crpg-title-sub-en">${escapeHtml(gameSubtitle)}</span>
-          <span class="title-crest-line"></span>
+
         </div>
         <h1 class="title-main-zh crpg-title-wordmark">${escapeHtml(gameTitle)}</h1>
         <div class="crpg-title-crest-divider crpg-title-crest-divider--bottom" data-title-crest-divider="bottom" aria-hidden="true">
-          ${renderHeraldicCrestDividerSvg('bottom')}
+          ${renderHeraldicCrestDividerSvg()}
         </div>
       </div>
       ${epigraphHtml}
-      ${rosterBadgeHtml}
       ${errorBannerHtml}
       <nav class="title-menu-blades v20-standard-five-menu" aria-label="${escapeHtml(navAriaLabel)}">
         ${buttonsHtml}
       </nav>
       <div class="crpg-title-footer-row">
+        ${rosterBadgeHtml}
         <span class="crpg-title-footer-rule" aria-hidden="true"></span>
         <div class="title-version-mark crpg-title-version-plaque tabular-nums" data-title-version-badge="1">${escapeHtml(versionLabel)}</div>
       </div>
@@ -542,421 +543,9 @@ export function renderStandardTitleMenuHtml(config = {}, options = {}) {
   `;
 }
 
+// Legacy standalone consumers load the same theme as the client.
 export function getTitleMenuStylesCss() {
-  return `
-    :where(.crpg-close-medallion) {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 36px;
-      height: 36px;
-      min-width: 36px;
-      min-height: 36px;
-      padding: 0;
-      border-radius: 50%;
-      background: radial-gradient(circle at 32% 26%, #563e23 0%, #2c1e13 56%, #160f09 100%);
-      border: 2px solid var(--cc-bronze-burnished, #b98f4d);
-      color: var(--cc-bronze-gleam, #e8c47a);
-      box-shadow:
-        inset 0 0 0 2px #140e09,
-        inset 0 1px 0 rgba(255, 232, 180, 0.4),
-        0 3px 10px rgba(0, 0, 0, 0.72);
-      cursor: pointer;
-      flex-shrink: 0;
-      transition: transform 130ms ease, border-color 140ms ease, color 140ms ease, background 140ms ease;
-    }
-    :where(.crpg-close-medallion:hover) {
-      background: radial-gradient(circle at 34% 28%, #9f2e2b 0%, #631817 65%, #370c0b 100%);
-      border-color: #f3ce82;
-      color: #fff6e2;
-      transform: translateY(-1px) scale(1.04);
-    }
-    .v20-title-standard-shell.crpg-title-heraldic-shell {
-      position: relative;
-      width: min(444px, 92vw);
-      max-width: 444px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      padding: 24px 26px 20px 26px;
-      box-sizing: border-box;
-      color: var(--cc-text-primary, #efe6d3);
-      background:
-        radial-gradient(ellipse at 50% 0%, rgba(212, 165, 84, 0.14) 0%, transparent 56%),
-        repeating-linear-gradient(
-          45deg,
-          rgba(255, 224, 168, 0.018) 0px,
-          rgba(255, 224, 168, 0.018) 2px,
-          transparent 2px,
-          transparent 9px
-        ),
-        repeating-linear-gradient(
-          -45deg,
-          rgba(0, 0, 0, 0.18) 0px,
-          rgba(0, 0, 0, 0.18) 2px,
-          transparent 2px,
-          transparent 9px
-        ),
-        linear-gradient(180deg, var(--cc-walnut-raised, #241a13) 0%, var(--cc-walnut-leather, #18120d) 54%, var(--cc-walnut-deep, #120d09) 100%);
-      border: 2px solid var(--cc-bronze-burnished, #b98f4d);
-      clip-path: polygon(
-        14px 0,
-        calc(100% - 14px) 0,
-        100% 14px,
-        100% calc(100% - 14px),
-        calc(100% - 14px) 100%,
-        14px 100%,
-        0 calc(100% - 14px),
-        0 14px
-      );
-      box-shadow:
-        inset 0 0 0 3px var(--cc-walnut-deep, #120d09),
-        inset 0 0 0 4px rgba(212, 169, 98, 0.42),
-        inset 0 1px 0 rgba(255, 236, 190, 0.22),
-        0 20px 44px rgba(0, 0, 0, 0.82);
-    }
-    .v20-title-standard-shell.crpg-title-heraldic-shell::before,
-    .v20-title-standard-shell.crpg-title-heraldic-shell::after {
-      content: "";
-      position: absolute;
-      left: 11px;
-      right: 11px;
-      height: 7px;
-      pointer-events: none;
-      background:
-        radial-gradient(circle at 4px 3.5px, #e8c47a 0%, #9b7338 52%, #291c0e 78%, transparent 82%),
-        radial-gradient(circle at calc(100% - 4px) 3.5px, #e8c47a 0%, #9b7338 52%, #291c0e 78%, transparent 82%);
-    }
-    .v20-title-standard-shell.crpg-title-heraldic-shell::before {
-      top: 9px;
-    }
-    .v20-title-standard-shell.crpg-title-heraldic-shell::after {
-      bottom: 9px;
-    }
-    .crpg-title-close-anchor {
-      position: absolute;
-      top: 14px;
-      right: 14px;
-      z-index: 3;
-    }
-    .crpg-title-heraldic-header {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .crpg-title-crest-divider {
-      display: flex;
-      align-items: center;
-      justify-content: flex-start;
-      color: var(--cc-bronze-burnished, #b98f4d);
-      line-height: 0;
-    }
-    .crpg-title-crest-svg {
-      width: 100%;
-      max-width: 280px;
-      height: auto;
-      display: block;
-    }
-    .crpg-title-subtitle-row {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      margin: 2px 0 0 0;
-      color: var(--cc-bronze-gleam, #e8c47a);
-      font-family: var(--cc-font-mono, Georgia, serif);
-      font-size: 11.5px;
-      letter-spacing: 0.22em;
-      text-transform: uppercase;
-    }
-    .crpg-title-crown-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      flex-shrink: 0;
-      background: radial-gradient(circle at 34% 28%, #523b20 0%, #24190f 70%, #140d08 100%);
-      border: 1px solid var(--cc-bronze-burnished, #b98f4d);
-      color: var(--cc-bronze-gleam, #e8c47a);
-    }
-    .crpg-title-sub-en {
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .crpg-title-wordmark {
-      margin: 2px 0;
-      font-family: var(--cc-font-heading, "Songti SC", "STSong", Georgia, serif);
-      font-size: clamp(36px, 4.4vw, 52px);
-      font-weight: 700;
-      letter-spacing: 0.24em;
-      line-height: 1.12;
-      color: #f9ebd0;
-      text-shadow:
-        0 2px 0 #120c07,
-        0 4px 12px rgba(0, 0, 0, 0.86);
-    }
-    .crpg-title-epigraph {
-      margin: 0;
-      padding: 6px 0 6px 12px;
-      border-left: 2px solid var(--cc-bronze-burnished, #b98f4d);
-      color: #dfd0b2;
-      font-family: var(--cc-font-heading, Georgia, serif);
-      font-size: 13.5px;
-      line-height: 1.5;
-      letter-spacing: 0.06em;
-      max-width: 100%;
-    }
-    .v20-title-roster-badge.crpg-title-roster-medallion {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      align-self: flex-start;
-      padding: 4px 14px 4px 5px;
-      border: 1px solid var(--cc-bronze-burnished, #b98f4d);
-      background: linear-gradient(180deg, #281d14 0%, #17110c 100%);
-      color: #f4dfae;
-      font-size: 12px;
-      font-weight: 700;
-      line-height: 1.3;
-      box-sizing: border-box;
-      clip-path: polygon(
-        18px 0,
-        calc(100% - 7px) 0,
-        100% 50%,
-        calc(100% - 7px) 100%,
-        18px 100%,
-        0 50%
-      );
-      box-shadow:
-        inset 0 1px 0 rgba(255, 228, 174, 0.22),
-        0 3px 10px rgba(0, 0, 0, 0.56);
-    }
-    .crpg-title-roster-seal {
-      width: 26px;
-      height: 26px;
-      border-radius: 50%;
-      flex-shrink: 0;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      background: radial-gradient(circle at 34% 28%, #b33834 0%, var(--cc-wax-crimson, #8b2626) 62%, var(--cc-wax-crimson-deep, #5e1616) 100%);
-      border: 1.5px solid #591414;
-      color: var(--cc-wax-ivory, #fbf1dc);
-      box-shadow:
-        inset 0 0 0 1.5px rgba(248, 212, 182, 0.28),
-        0 2px 5px rgba(0, 0, 0, 0.54);
-    }
-    .crpg-title-roster-seal .v20-title-glyph {
-      width: 14px;
-      height: 14px;
-    }
-    .crpg-title-roster-counts {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      white-space: nowrap;
-    }
-    .crpg-title-roster-chip {
-      white-space: nowrap;
-    }
-    .crpg-title-roster-sep {
-      width: 4px;
-      height: 4px;
-      transform: rotate(45deg);
-      background: var(--cc-bronze-gleam, #e8c47a);
-      flex-shrink: 0;
-    }
-    .v20-standard-five-menu {
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-      width: 100%;
-    }
-    .v20-title-standard-shell .brass-menu-blade.v20-title-menu-btn.crpg-title-blade {
-      position: relative;
-      display: flex;
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      width: 100%;
-      min-height: 46px;
-      padding: 8px 14px 8px 11px;
-      border: 1px solid rgba(185, 143, 77, 0.72);
-      background:
-        linear-gradient(180deg, #2b2017 0%, #1d150f 56%, #140f0b 100%);
-      color: #f3e6cb;
-      font-family: var(--cc-font-heading, Georgia, serif);
-      font-size: 15px;
-      letter-spacing: 0.12em;
-      text-align: left;
-      cursor: pointer;
-      box-sizing: border-box;
-      clip-path: polygon(
-        9px 0,
-        calc(100% - 9px) 0,
-        100% 9px,
-        100% calc(100% - 9px),
-        calc(100% - 9px) 100%,
-        9px 100%,
-        0 calc(100% - 9px),
-        0 9px
-      );
-      box-shadow:
-        inset 0 0 0 2px #130d09,
-        inset 0 1px 0 rgba(250, 222, 166, 0.24),
-        0 4px 12px rgba(0, 0, 0, 0.54);
-      transition: transform 140ms ease, border-color 140ms ease, background 140ms ease, color 140ms ease, box-shadow 140ms ease;
-    }
-    .v20-title-standard-shell .brass-menu-blade.v20-title-menu-btn.crpg-title-blade::before {
-      display: none;
-    }
-    .v20-title-standard-shell .brass-menu-blade.v20-title-menu-btn.crpg-title-blade.is-default-focus:not(.is-disabled) {
-      border-color: var(--cc-bronze-gleam, #e8c47a);
-      background:
-        linear-gradient(90deg, rgba(139, 38, 38, 0.42) 0%, rgba(72, 46, 22, 0.35) 38%, transparent 100%),
-        linear-gradient(180deg, #3c291b 0%, #271a11 60%, #1a120c 100%);
-      color: var(--cc-wax-ivory, #fbf1dc);
-      box-shadow:
-        inset 0 0 0 2px #1a0f0a,
-        inset 0 0 0 3px rgba(232, 196, 122, 0.26),
-        inset 0 1px 0 rgba(255, 236, 188, 0.36),
-        0 6px 16px rgba(0, 0, 0, 0.68);
-    }
-    .v20-title-standard-shell .brass-menu-blade.v20-title-menu-btn.crpg-title-blade:hover:not(.is-disabled):not(:disabled) {
-      transform: translateX(4px);
-      border-color: #f4d084;
-      background:
-        linear-gradient(90deg, rgba(168, 120, 48, 0.24) 0%, transparent 72%),
-        linear-gradient(180deg, #43301f 0%, #2a1d13 58%, #1d140d 100%);
-      color: #fff6e0;
-      box-shadow:
-        inset 0 0 0 2px #19110a,
-        inset 0 0 0 3px rgba(244, 208, 132, 0.38),
-        inset 0 1px 0 rgba(255, 240, 196, 0.44),
-        0 6px 16px rgba(0, 0, 0, 0.72);
-    }
-    .v20-title-standard-shell .brass-menu-blade.v20-title-menu-btn.crpg-title-blade:focus-visible {
-      outline: 2px solid #f4d084;
-      outline-offset: 2px;
-    }
-    .v20-title-standard-shell .brass-menu-blade.v20-title-menu-btn.crpg-title-blade.is-disabled,
-    .v20-title-standard-shell .brass-menu-blade.v20-title-menu-btn.crpg-title-blade:disabled {
-      opacity: 0.46;
-      border-color: #4a3d2d;
-      background: linear-gradient(180deg, #191410 0%, #120e0b 100%);
-      color: #8b8070;
-      cursor: not-allowed;
-      transform: none;
-      box-shadow: inset 0 0 0 2px #0f0b08;
-    }
-    .v20-title-btn-main {
-      display: inline-flex;
-      align-items: center;
-      gap: 11px;
-      min-width: 0;
-      flex: 1 1 auto;
-    }
-    .crpg-title-btn-emblem {
-      width: 30px;
-      height: 30px;
-      border-radius: 50%;
-      flex-shrink: 0;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      background: radial-gradient(circle at 34% 28%, #47331c 0%, #20160d 72%, #130d08 100%);
-      border: 1px solid rgba(185, 143, 77, 0.78);
-      color: var(--cc-bronze-gleam, #e8c47a);
-      box-shadow:
-        inset 0 0 0 1.5px #140e09,
-        0 2px 4px rgba(0, 0, 0, 0.55);
-      transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
-    }
-    .crpg-title-blade.is-default-focus:not(.is-disabled) .crpg-title-btn-emblem {
-      background: radial-gradient(circle at 34% 28%, #a1302d 0%, #681a18 68%, #3c0d0c 100%);
-      border-color: #e8c47a;
-      color: #fbf1dc;
-    }
-    .crpg-title-blade:hover:not(.is-disabled):not(:disabled) .crpg-title-btn-emblem {
-      border-color: #f6d58b;
-      color: #fff6e0;
-    }
-    .crpg-title-blade.is-disabled .crpg-title-btn-emblem,
-    .crpg-title-blade:disabled .crpg-title-btn-emblem {
-      border-color: #463b2d;
-      color: #776c5e;
-      background: #14100d;
-    }
-    .crpg-title-btn-text-col {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      min-width: 0;
-    }
-    .v20-title-btn-label {
-      font-size: 15px;
-      font-weight: 700;
-      line-height: 1.25;
-      white-space: nowrap;
-    }
-    .v20-title-continue-meta {
-      font-family: var(--cc-font-body, system-ui, sans-serif);
-      font-size: 11.5px;
-      font-weight: 500;
-      letter-spacing: 0.03em;
-      color: #cbb998;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .crpg-title-btn-chevron {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      color: rgba(185, 143, 77, 0.65);
-      transition: transform 140ms ease, color 140ms ease;
-    }
-    .crpg-title-blade:hover:not(.is-disabled):not(:disabled) .crpg-title-btn-chevron {
-      color: #f4d084;
-      transform: translateX(3px);
-    }
-    .v20-title-load-error.crpg-title-error-plaque {
-      padding: 8px 12px;
-      border: 1px solid #d46d5f;
-      border-left: 3px solid var(--cc-wax-crimson, #8b2626);
-      background: linear-gradient(180deg, #301715 0%, #21100e 100%);
-      color: #fae8dc;
-      font-size: 12.5px;
-      line-height: 1.45;
-    }
-    .crpg-title-footer-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-top: 2px;
-    }
-    .crpg-title-footer-rule {
-      flex: 1;
-      height: 1px;
-      background: linear-gradient(90deg, rgba(185, 143, 77, 0.45), rgba(185, 143, 77, 0.08));
-    }
-    .crpg-title-version-plaque {
-      margin: 0;
-      padding: 2px 9px;
-      border: 1px solid rgba(154, 118, 64, 0.5);
-      background: #140f0b;
-      color: #c2ae89;
-      font-family: var(--cc-font-mono, Georgia, serif);
-      font-size: 11px;
-      letter-spacing: 0.14em;
-      white-space: nowrap;
-    }
-  `;
+  return THEME_IMPORT;
 }
 
 export default {

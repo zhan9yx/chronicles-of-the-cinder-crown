@@ -174,3 +174,29 @@
   --cc-wax-amber-deep: #7a4f14;
   --cc-wax-ivory: #fbf1dc;
 }
+
+/* Freeport at sundown. Dark surfaces, printed pages and active ink are distinct roles. */
+:root {
+  --cc-night: #091c25;
+  --cc-sea: #12303a;
+  --cc-shoal: #21434a;
+  --cc-salt: #fff4d9;
+  --cc-mist: #b2c9ca;
+  --cc-verdigris: #8de1cf;
+  --cc-flame: #ff855e;
+  --cc-ochre: #ffcf8c;
+  --cc-paper: #f1e6ca;
+  --cc-ink: #213338;
+  --cc-rust: #943826;
+  --cc-hairline: rgba(180,222,212,.23);
+  --cc-rule: rgba(47,67,62,.24);
+  --cc-display: "Songti SC","STSong","Noto Serif CJK SC",serif;
+  --cc-copy: "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --cc-label: 12px;
+  --cc-reading: clamp(14px,1.02vw,17px);
+  --cc-heading: clamp(20px,1.7vw,29px);
+  --cc-scene: url("../../title/freeport.webp");
+  --cc-overlay: linear-gradient(110deg, #061820ef, #11252cd6);
+  --cc-lift: 0 12px 34px #03111766;
+  --cc-ease: 170ms cubic-bezier(.22,.86,.32,1);
+}

@@ -1,3 +1,4 @@
+import { bakeLampAnchors, bindLanternReceiver, collectLampMesh, patchLanternReceiver } from './WarmLightPool.js';
 import * as THREE from 'three';
 
 /**
@@ -250,7 +251,7 @@ function syncRegisteredVoxelMaterialShaderUniforms() {
  *   sunDirection?: THREE.Vector3 | { x: number, y: number, z: number } | number[] | null
  * }} [params]
  */
-export function setVoxelLightingAndMaterialParams(params) {
+export function setVoxelLightingAndMaterialParams(params, snapshot = true) {
   if (params === undefined) {
     GLOBAL_VOXEL_LIGHTING_UNIFORMS.uShadowContrast.value = 1.0;
     GLOBAL_VOXEL_LIGHTING_UNIFORMS.uMicroTextureStrength.value = 1.0;
@@ -352,20 +353,24 @@ export function setVoxelLightingAndMaterialParams(params) {
     if (typeof hp.w === 'number') dst.w = clampRange(hp.w, 0.0001, 0.02, 0.00064);
   }
 
-  if (params.sunDirection === null) {
+  const direction = params.sunDirection === undefined ? params.sunDir : params.sunDirection;
+  if (direction === null) {
     GLOBAL_VOXEL_LIGHTING_UNIFORMS.uSunDirection.value.copy(DEFAULT_VOXEL_SUN_DIRECTION);
     GLOBAL_VOXEL_LIGHTING_UNIFORMS.uHasCustomSunDir.value = 0.0;
-  } else if (params.sunDirection !== undefined) {
+  } else if (direction !== undefined) {
     if (
       copyNormalizedSunDirection(
         GLOBAL_VOXEL_LIGHTING_UNIFORMS.uSunDirection.value,
-        params.sunDirection
+        direction
       )
     ) {
       GLOBAL_VOXEL_LIGHTING_UNIFORMS.uHasCustomSunDir.value = 1.0;
     }
   }
 
+  // Live PBR uniforms alias the slots above. Only explicit public snapshots
+  // need to synchronize foreign material copies and allocate telemetry.
+  if (!snapshot) return;
   syncRegisteredVoxelMaterialShaderUniforms();
   return getVoxelLightingAndMaterialParams();
 }
@@ -430,7 +435,7 @@ export function getVoxelLightingAndMaterialParams() {
  *   uTime?: number,
  * }} [state={}]
  */
-export function syncGlobalSeasonShaderUniforms(state = {}) {
+export function syncGlobalSeasonShaderUniforms(state = {}, snapshot = true) {
   if (!state || typeof state !== 'object') {
     return getGlobalSeasonShaderSnapshot();
   }
@@ -497,20 +502,19 @@ export function syncGlobalSeasonShaderUniforms(state = {}) {
         const idxA = Math.floor(wrapped) % 4;
         const idxB = (idxA + 1) % 4;
         const frac = wrapped - Math.floor(wrapped);
-        const arr = [0, 0, 0, 0];
-        arr[idxA] = 1 - frac;
-        arr[idxB] = frac;
-        weightsVec.set(arr[0], arr[1], arr[2], arr[3]);
+        weightsVec.set(0, 0, 0, 0);
+        weightsVec.setComponent(idxA, 1 - frac);
+        weightsVec.setComponent(idxB, frac);
       }
     }
   } else if (explicitWeightsApplied) {
     // Derive dominant season index if only weights were supplied
-    const arr = [weightsVec.x, weightsVec.y, weightsVec.z, weightsVec.w];
     let bestIdx = 2;
     let bestW = -1;
     for (let i = 0; i < 4; i++) {
-      if (arr[i] > bestW) {
-        bestW = arr[i];
+      const weight = weightsVec.getComponent(i);
+      if (weight > bestW) {
+        bestW = weight;
         bestIdx = i;
       }
     }
@@ -673,6 +677,7 @@ export function syncGlobalSeasonShaderUniforms(state = {}) {
     needMatSync = true;
   }
 
+  if (!snapshot) return;
   if (needMatSync || wetIn !== undefined) {
     syncRegisteredVoxelMaterialShaderUniforms();
   }
@@ -847,15 +852,21 @@ for (let i = 0; i < 256; i++) {
 
 // Animated custom shaders updated each frame via updateShaderUniforms(timeSec)
 
+function forgetAnimatedMaterial(event) {
+  unregisterAnimatedShaderMaterial(event.target);
+}
+
 export function registerAnimatedShaderMaterial(material) {
   if (material && material.uniforms && material.uniforms.uTime) {
     animatedShaderMaterials.add(material);
+    material.addEventListener?.('dispose', forgetAnimatedMaterial);
   }
   return material;
 }
 
 export function unregisterAnimatedShaderMaterial(material) {
   animatedShaderMaterials.delete(material);
+  material?.removeEventListener?.('dispose', forgetAnimatedMaterial);
 }
 
 /**
@@ -903,7 +914,7 @@ export function updateShaderUniforms(timeSec, envState) {
     }
   }
   if (envState && (envState.waterParams || envState.causticsIntensity !== undefined || envState.shoreFoamDepthThresholdM !== undefined || envState.subsurfaceOffsetM !== undefined || envState.waveAmplitudeScale !== undefined)) {
-    updateVoxelWaterShaderUniforms(envState.waterParams || envState);
+    updateVoxelWaterShaderUniforms(envState.waterParams || envState, false);
   }
   if (envState) {
     if (
@@ -934,7 +945,7 @@ export function updateShaderUniforms(timeSec, envState) {
       envState.uSubterraneanHearthColor !== undefined ||
       envState.subterraneanHearthColor !== undefined
     ) {
-      syncGlobalSeasonShaderUniforms(envState);
+      syncGlobalSeasonShaderUniforms(envState, false);
     }
 
     const incomingSun = envState.sunDirection || envState.sunDir;
@@ -957,21 +968,7 @@ export function updateShaderUniforms(timeSec, envState) {
       envState.heightFogColor !== undefined ||
       envState.heightFogParams !== undefined
     ) {
-      setVoxelLightingAndMaterialParams({
-        shadowContrast: envState.shadowContrast,
-        microTextureStrength: envState.microTextureStrength,
-        ambientShadowFloor: envState.ambientShadowFloor,
-        hostileSurfaceGloom: incomingGloom,
-        sunDirection: incomingSun,
-        skyBounceColor: envState.skyBounceColor,
-        groundBounceColor: envState.groundBounceColor,
-        hemiWrapStrength: envState.hemiWrapStrength,
-        horizonBounceStrength: envState.horizonBounceStrength,
-        groundBounceStrength: envState.groundBounceStrength,
-        shadowedAlbedoFloor: envState.shadowedAlbedoFloor,
-        heightFogColor: envState.heightFogColor,
-        heightFogParams: envState.heightFogParams,
-      });
+      setVoxelLightingAndMaterialParams(envState, false);
     }
   }
 
@@ -2158,6 +2155,7 @@ export function buildGreedyVoxelGeometry(volume, voxelSize = DEFAULT_VOXEL_SIZE,
     const geometry = solidBuf.toBufferGeometry();
     const hasEmissive = emissiveQuads > 0;
     const emissiveGeometry = hasEmissive ? emissiveBuf.toBufferGeometry() : undefined;
+    if (emissiveGeometry) bakeLampAnchors(emissiveGeometry);
     const totalMergedQuads = solidQuads + emissiveQuads;
 
     return {
@@ -2216,8 +2214,8 @@ export function createVoxelPBRMaterial(overrides = {}) {
     registeredVoxelPBRMaterials.delete(material);
   });
 
-  material.customProgramCacheKey = () =>
-    'cinder-crown-subvoxel-pbr-v18-r503-subterranean-biolum-weather12';
+  const fires = bindLanternReceiver(material);
+  material.customProgramCacheKey = () => 'cinder-voxel-pbr-lantern-1';
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uSeasonId = GLOBAL_SEASON_SHADER_UNIFORMS.uSeasonId;
     shader.uniforms.uSeasonWeights = GLOBAL_SEASON_SHADER_UNIFORMS.uSeasonWeights;
@@ -2434,9 +2432,9 @@ vec3 mvxWN = normalize( vWorldNormal );
 // Multi-Band Procedural Mipmap LOD (keeps stone plaza masonry & roof tiles crisp across Royal Capital views):
 float mvxTexStr = clamp( uMicroTextureStrength, 0.0, 2.5 );
 float mvxCamDist = distance( cameraPosition, vWorldPos );
-float mvxMacroLod = ( 1.0 - smoothstep( 115.0, 205.0, mvxCamDist ) ) * mvxTexStr;
-float mvxMidLod = ( 1.0 - smoothstep( 58.0, 122.0, mvxCamDist ) ) * mvxTexStr;
-float mvxDistLod = ( 1.0 - smoothstep( 36.0, 84.0, mvxCamDist ) ) * mvxTexStr;
+float mvxMacroLod = ( 1.0 - smoothstep( 68.0, 125.0, mvxCamDist ) ) * mvxTexStr;
+float mvxMidLod = ( 1.0 - smoothstep( 32.0, 72.0, mvxCamDist ) ) * mvxTexStr;
+float mvxDistLod = ( 1.0 - smoothstep( 18.0, 44.0, mvxCamDist ) ) * mvxTexStr;
 float mvxVoxelKerf = 0.0;
 
 // Lock static world terrain, walls, plazas & buildings to vWorldPos (seamless Triplanar 3D world projection),
@@ -2736,7 +2734,7 @@ if ( mvxEvergreenPine > 0.005 ) {
     float blockTone = ( blockHash - 0.5 ) * 0.11 * archMasonryW * clamp( mvxMacroFade, 0.0, 1.2 );
     float strataBand = ( mvxNoise3( vec3( mvxPos.x * 2.4, mvxPos.y * 9.5 + mvxGrain6cm * 1.2, mvxPos.z * 2.4 ) ) - 0.5 )
       * ( 1.0 - isHorizPlaza ) * ( 1.0 - archMasonryW * 0.45 );
-    float triSandPore = ( mvxTriplanarNoise2( mvxPos, mvxTriW, vec2( 26.0, 26.0 ) ) - 0.5 ) * clamp( mvxMidFade, 0.0, 1.25 );
+    float triSandPore = mvxMidFade < .01 ? 0. : ( mvxTriplanarNoise2( mvxPos, mvxTriW, vec2( 26.0, 26.0 ) ) - 0.5 ) * clamp( mvxMidFade, 0.0, 1.25 );
     float graniteSpeck = mvxGrain2cm * 0.78 + mvxGrain6cm * 0.52 + triSandPore * 0.42 + mvxMacroNoise * 0.22 * clamp( mvxMacroFade, 0.0, 1.0 );
 
     float stoneAlbedoMod = 1.0
@@ -3813,7 +3811,7 @@ if ( mvxMacroLod > 0.002 && ( abs( mvxDhdX ) + abs( mvxDhdY ) ) > 1e-7 ) {
     mvxBaseFogF = smoothstep( fogNear, fogFar, vFogDepth );
   #endif
   float mvxValleyBand = exp( -max( vWorldPos.y - uHeightFogParams.x, 0.0 ) * uHeightFogParams.y );
-  float mvxDistGate = smoothstep( 18.0, 170.0, vFogDepth ) * ( 1.0 - mvxBaseFogF * 0.84 );
+  float mvxDistGate = smoothstep( 32.0, 155.0, vFogDepth ) * ( 1.0 - mvxBaseFogF * 0.84 );
   float mvxHeightMistF = clamp( mvxValleyBand * mvxDistGate * uHeightFogParams.z, 0.0, 0.56 );
   vec3 mvxEclFogTint = mix( uHeightFogColor, uEclipseCrimsonColor * 0.42, clamp( uEclipseTint, 0.0, 1.0 ) * 0.65 );
   vec3 mvxMistTint = mix( fogColor, mvxEclFogTint, clamp( ( 1.0 - mvxBaseFogF ) * 0.70, 0.0, 0.70 ) );
@@ -3822,6 +3820,7 @@ if ( mvxMacroLod > 0.002 && ( abs( mvxDhdX ) + abs( mvxDhdY ) ) > 1e-7 ) {
   gl_FragColor.rgb = mix( gl_FragColor.rgb, mvxFinalFogCol, mvxCombinedFogF );
 #endif`
       );
+    patchLanternReceiver(shader, fires);
   };
 
   return material;
@@ -4064,7 +4063,8 @@ export function createVoxelEmissiveMaterial(overrides = {}) {
     `,
   });
 
-  registerAnimatedShaderMaterial(material);
+  // All animated uniforms here already reference shared slots, no per-lamp update.
+  material.onBeforeRender = collectLampMesh;
   return material;
 }
 
@@ -5278,7 +5278,7 @@ function sampleBathymetricDepthM(x, z, profile, domainConfig = null) {
 /**
  * Synchronizes global & per-material 4-layer volumetric water shader uniforms in real time.
  */
-export function updateVoxelWaterShaderUniforms(waterParams = {}) {
+export function updateVoxelWaterShaderUniforms(waterParams = {}, snapshot = true) {
   if (waterParams && typeof waterParams === 'object') {
     const tVal = waterParams.time ?? waterParams.timeSec ?? waterParams.uTime;
     if (typeof tVal === 'number' && Number.isFinite(tVal)) {
@@ -5450,7 +5450,7 @@ export function updateVoxelWaterShaderUniforms(waterParams = {}) {
       }
     }
   }
-  return getVoxelWaterShaderUniforms();
+  if (snapshot) return getVoxelWaterShaderUniforms();
 }
 
 export function getVoxelWaterShaderUniforms() {

@@ -1,3 +1,4 @@
+import { WarmLightPool } from './WarmLightPool.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -1229,6 +1230,7 @@ export class BG3CameraController {
     this._basisView = { forward: this._forwardXZ, right: this._rightXZ };
     this._desiredCamPos = new THREE.Vector3();
     this._resolvedCamPos = new THREE.Vector3();
+    this._collisionFrame = { dt: 0, out: this._resolvedCamPos };
     this._collisionResolver =
       typeof options.collisionResolver === 'function' ? options.collisionResolver : null;
     this._cameraCollision = options.cameraCollision || null;
@@ -1351,6 +1353,22 @@ export class BG3CameraController {
 
   resetCameraCommitCount() {
     this._cameraCommitCount = 0;
+  }
+
+  _resolveFrameCollision(target, desired, dt, out) {
+    const frame = this._collisionFrame;
+    frame.dt = dt;
+    frame.out = out;
+    if (this._cameraCollision?.resolve) {
+      frame.near = this.camera?.near ?? .35;
+      frame.fovDeg = this.camera?.fov ?? this.baseFov ?? 36;
+      frame.aspect = this.camera?.aspect ?? 16/9;
+      this._cameraCollision.resolve(target, desired, frame);
+    } else if (this._collisionResolver) {
+      out.copy(desired);
+      const resolved = this._collisionResolver(target, desired, out);
+      if (resolved && resolved !== out) out.copy(resolved);
+    }
   }
 
   resolveCameraCollision(targetPos, desiredCamPos, options = {}) {
@@ -1773,10 +1791,7 @@ export class BG3CameraController {
     this._lookTargetWithShake.copy(this.currentTarget).addScaledVector(this._shakeOffset, 0.55);
     if (this._cameraCollision || this._collisionResolver) {
       this._desiredCamPos.set(camX, camY, camZ);
-      this.resolveCameraCollision(this._lookTargetWithShake, this._desiredCamPos, {
-        dt,
-        out: this._resolvedCamPos,
-      });
+      this._resolveFrameCollision(this._lookTargetWithShake, this._desiredCamPos, dt, this._resolvedCamPos);
       this.camera.position.copy(this._resolvedCamPos);
     } else {
       this.camera.position.set(camX, camY, camZ);
@@ -2225,6 +2240,11 @@ export class BG3TacticalCombatCameraDirector {
     this._scratchCenter = new THREE.Vector3();
     this._scratchDir = new THREE.Vector3();
     this._scratchCamPos = new THREE.Vector3();
+    this._cutFrom = new THREE.Vector3();
+    this._cutTo = new THREE.Vector3();
+    this._cutLook = new THREE.Vector3();
+    this._noShake = new THREE.Vector3();
+    this._occlusionFrame = { dt: 0 };
     this._scratchLookAt = new THREE.Vector3();
     this._lastSyncedCtrlTarget = this.cameraController.target.clone();
     this._lastSyncedCtrlYaw = this.cameraController.yaw;
@@ -3735,7 +3755,7 @@ export class BG3TacticalCombatCameraDirector {
     dt = 1 / 60
   ) {
     const cc = this.cameraController;
-    const shake = cc._shakeOffset || new THREE.Vector3();
+    const shake = cc._shakeOffset || this._noShake;
     const fovPunch = Number.isFinite(cc._fovPunch) ? cc._fovPunch : 0;
 
     cc.currentTarget.copy(this.currentTarget);
@@ -3783,10 +3803,7 @@ export class BG3TacticalCombatCameraDirector {
     }
 
     if (cc._cameraCollision || cc._collisionResolver) {
-      cc.resolveCameraCollision(this._scratchLookAt, this._scratchCamPos, {
-        dt,
-        out: this._scratchCamPos,
-      });
+      cc._resolveFrameCollision(this._scratchLookAt, this._scratchCamPos, dt, this._scratchCamPos);
     }
 
     this.camera.position.copy(this._scratchCamPos);
@@ -3801,6 +3818,7 @@ export class BG3TacticalCombatCameraDirector {
    */
   update(dt = 1 / 60, opts = {}) {
     const clampedDt = THREE.MathUtils.clamp(Number(dt) || 1 / 60, 0.0001, 0.1);
+    this._occlusionFrame.dt = clampedDt;
     const cc = this.cameraController;
 
     // Absorb any user WASD / mouse-drag pan & Q/E / mouse-orbit deltas accumulated on BG3CameraController
@@ -3861,7 +3879,7 @@ export class BG3TacticalCombatCameraDirector {
 
       this._syncToCameraAndController(null, null, null, clampedDt);
       if (!opts.skipOcclusion) {
-        this.updateTacticalOcclusionCutaway(this.camera.position, null, { dt: clampedDt });
+        this.updateTacticalOcclusionCutaway(this.camera.position, null, this._occlusionFrame);
       }
       return;
     }
@@ -3893,10 +3911,10 @@ export class BG3TacticalCombatCameraDirector {
         this.currentYaw,
         this.currentPitch,
         this.currentDistance,
-        new THREE.Vector3()
+        this._cutFrom
       );
       const holdProgress = THREE.MathUtils.clamp(ci.elapsed / Math.max(0.01, ci.duration), 0, 1);
-      const cutCamPos = new THREE.Vector3().lerpVectors(ci.camPosStart, ci.camPosHoldEnd, holdProgress);
+      const cutCamPos = this._cutTo.lerpVectors(ci.camPosStart, ci.camPosHoldEnd, holdProgress);
 
       let weight = 1.0;
       if (ci.elapsed < ci.blendInSec) {
@@ -3907,7 +3925,7 @@ export class BG3TacticalCombatCameraDirector {
       }
 
       const blendedPos = baseTacticalCamPos.lerp(cutCamPos, weight);
-      const blendedLook = this.currentTarget.clone().lerp(ci.lookAtPos, weight);
+      const blendedLook = this._cutLook.copy(this.currentTarget).lerp(ci.lookAtPos, weight);
       const blendedFov = THREE.MathUtils.lerp(this.currentFov, ci.fov, weight);
 
       if (ci.elapsed >= ci.duration) {
@@ -3918,7 +3936,7 @@ export class BG3TacticalCombatCameraDirector {
       }
 
       if (!opts.skipOcclusion) {
-        this.updateTacticalOcclusionCutaway(this.camera.position, null, { dt: clampedDt });
+        this.updateTacticalOcclusionCutaway(this.camera.position, null, this._occlusionFrame);
       }
       return;
     }
@@ -3928,7 +3946,7 @@ export class BG3TacticalCombatCameraDirector {
     }
 
     if (!opts.skipOcclusion && (this.isInCombat || this._cutawayMeshRecords.size > 0)) {
-      this.updateTacticalOcclusionCutaway(this.camera.position, null, { dt: clampedDt });
+      this.updateTacticalOcclusionCutaway(this.camera.position, null, this._occlusionFrame);
     }
   }
 
@@ -5271,13 +5289,25 @@ export class VfxSystem3D {
  * - Tier 4 (94m..125m): +-118m full metropolis & grand skyline frustum (~5.76cm texel @ 4096)
  */
 const SHADOW_ZOOM_TIERS = Object.freeze([
-  Object.freeze({ tier: 0, maxDistance: 28.0, halfExtent: 42.0 }),
-  Object.freeze({ tier: 1, maxDistance: 46.0, halfExtent: 68.0 }),
-  Object.freeze({ tier: 2, maxDistance: 66.0, halfExtent: 96.0 }),
-  Object.freeze({ tier: 3, maxDistance: 94.0, halfExtent: 112.0 }),
+  Object.freeze({ tier: 0, maxDistance: 28.0, halfExtent: 28.0 }),
+  Object.freeze({ tier: 1, maxDistance: 46.0, halfExtent: 46.0 }),
+  Object.freeze({ tier: 2, maxDistance: 66.0, halfExtent: 70.0 }),
+  Object.freeze({ tier: 3, maxDistance: 94.0, halfExtent: 94.0 }),
   Object.freeze({ tier: 4, maxDistance: Infinity, halfExtent: 118.0 }),
 ]);
 const SHADOW_TIER_HYSTERESIS_M = 1.5;
+
+function stepToward(cur, target, blend, minLinear) {
+  const diff = target - cur;
+  if (Math.abs(diff) <= 1e-5) return target;
+  const mag = Math.max(Math.abs(diff) * blend, minLinear);
+  return mag >= Math.abs(diff) ? target : cur + Math.sign(diff) * mag;
+}
+
+function distHour(hour, center) {
+  const d = Math.abs(hour - center);
+  return d > 12 ? 24 - d : d;
+}
 
 /**
  * Primary Next-Gen 3D Micro-Voxel PBR Scene Renderer (V14 Natural Physical Key-to-Fill & Distant Horizons 64-Chunk Aerial Perspective).
@@ -5429,7 +5459,7 @@ export class SceneRenderer3D {
       typeof options.baseToneMappingExposure === 'number' &&
       Number.isFinite(options.baseToneMappingExposure)
         ? options.baseToneMappingExposure
-        : 1.06;
+        : 1.00;
     this.renderer.toneMappingExposure = this._baseToneMappingExposure;
 
     if (this.renderer.info) {
@@ -5471,6 +5501,8 @@ export class SceneRenderer3D {
     const initEffectiveFog = initWeatherFogDensity * initViewFogScale;
 
     this.scene = new THREE.Scene();
+    this.warmLights = new WarmLightPool(this.scene);
+    this._cameraUpdateOptions = { deferCameraCommit: false };
     this.scene.background = new THREE.Color(0x6990b7);
     this.scene.fog = new THREE.FogExp2(0x6990b7, initEffectiveFog);
     this._weatherBaseFogDensity = initWeatherFogDensity;
@@ -6541,11 +6573,11 @@ export class SceneRenderer3D {
    * without compounding across frames or double-crushing sunlight when AtmosphereAndWeather3D is active,
    * strictly enforcing Key:Fill >= 6.5:1 in all 5 hostile dark domains.
    */
-  applySpatialMoodGrading(dtOrOptions = 1 / 60, immediateFlag = false) {
-    if (!this._regionalMoodState || !this._ungradedBaseline) return this.getRegionalMoodGrading();
+  applySpatialMoodGrading(dtOrOptions = 1 / 60, immediateFlag = false, snapshot = true) {
+    if (!this._regionalMoodState || !this._ungradedBaseline) return snapshot ? this.getRegionalMoodGrading() : undefined;
     if (this._activeSubterraneanStratumIndex > 0 && this._activeSubterraneanProfile) {
       this._enforceActiveSubterraneanStratumLights();
-      return this.getRegionalMoodGrading();
+      return snapshot ? this.getRegionalMoodGrading() : undefined;
     }
     let dt = 1 / 60;
     let immediate = Boolean(immediateFlag);
@@ -6561,13 +6593,7 @@ export class SceneRenderer3D {
     const st = this._regionalMoodState;
     const lambda = st.dampingLambda || 2.68;
     const minLinear = (dt / (st.transitionDurationSec || 1.8)) * 0.24;
-    const stepToward = (cur, target) => {
-      const diff = target - cur;
-      if (Math.abs(diff) <= 1e-5) return target;
-      const expStep = diff * (1.0 - Math.exp(-lambda * dt));
-      const mag = Math.max(Math.abs(expStep), minLinear);
-      return mag >= Math.abs(diff) ? target : cur + Math.sign(diff) * mag;
-    };
+    const blend = 1 - Math.exp(-lambda * dt);
 
     if (immediate || dt <= 0) {
       st.currentHostileWeight = st.targetHostileWeight;
@@ -6575,10 +6601,10 @@ export class SceneRenderer3D {
       st.currentAlpineWeight = st.targetAlpineWeight;
       st.currentVolcanoWeight = st.targetVolcanoWeight;
     } else {
-      st.currentHostileWeight = stepToward(st.currentHostileWeight, st.targetHostileWeight);
-      st.currentOceanWeight = stepToward(st.currentOceanWeight, st.targetOceanWeight);
-      st.currentAlpineWeight = stepToward(st.currentAlpineWeight, st.targetAlpineWeight);
-      st.currentVolcanoWeight = stepToward(st.currentVolcanoWeight, st.targetVolcanoWeight);
+      st.currentHostileWeight = stepToward(st.currentHostileWeight, st.targetHostileWeight, blend, minLinear);
+      st.currentOceanWeight = stepToward(st.currentOceanWeight, st.targetOceanWeight, blend, minLinear);
+      st.currentAlpineWeight = stepToward(st.currentAlpineWeight, st.targetAlpineWeight, blend, minLinear);
+      st.currentVolcanoWeight = stepToward(st.currentVolcanoWeight, st.targetVolcanoWeight, blend, minLinear);
     }
 
     const hw = THREE.MathUtils.clamp(st.currentHostileWeight, 0.0, 1.0);
@@ -6765,7 +6791,7 @@ export class SceneRenderer3D {
     const rawBaseExp = base.exposure;
     const peacefulExp =
       this.atmosphere && rawBaseExp < 1.04
-        ? THREE.MathUtils.clamp(rawBaseExp * (1.05 / 0.96) + landExpDelta, 0.92, 1.08)
+        ? THREE.MathUtils.clamp(rawBaseExp * (1.00 / 0.96) + landExpDelta, 0.90, 1.04)
         : THREE.MathUtils.clamp(Math.max(0.95, rawBaseExp) + landExpDelta, 0.92, 1.09);
     const hostileTargetExp = THREE.MathUtils.clamp(hostileP.targetExposure, 0.88, 0.94);
     const gradedExposure = THREE.MathUtils.lerp(
@@ -6798,11 +6824,7 @@ export class SceneRenderer3D {
     if (this.renderer && typeof this.renderer.toneMappingExposure === 'number') {
       this.renderer.toneMappingExposure = gradedExposure;
     }
-    if (typeof VoxelMesherModule.setVoxelLightingAndMaterialParams === 'function') {
-      VoxelMesherModule.setVoxelLightingAndMaterialParams({
-        hostileSurfaceGloom: Math.max(hw, atmoHostileMix),
-      });
-    }
+    this._shaderEnvState.hostileSurfaceGloom = Math.max(hw, atmoHostileMix);
 
     if (this.scene?.fog?.color && (!this.atmosphere || atmoHostileMix <= 0.01)) {
       const fogCol = this._moodScratchFogColor.copy(base.fogColor);
@@ -6835,8 +6857,9 @@ export class SceneRenderer3D {
     this._lastGradedApplied.rimIntensity = this.rimLight?.intensity ?? gradedRimI;
     this._lastGradedApplied.exposure = gradedExposure;
 
+    // The main frame commits once after camera, fog and sun tracking have settled.
+    if (!snapshot) return;
     this._updateDiurnalHeightFogAndShaderBounce(true);
-
     return this.getRegionalMoodGrading();
   }
 
@@ -7132,6 +7155,7 @@ export class SceneRenderer3D {
       this._shaderEnvState.shadowedAlbedoFloor = prof.shadowedAlbedoFloor;
       this._shaderEnvState.heightFogColor = this._shaderHeightFogColor;
       this._shaderEnvState.heightFogParams = this._shaderHeightFogParams;
+      this._shaderEnvState.hostileSurfaceGloom = 0;
       this._shaderEnvState.sunGlintIntensity = subSunGlint;
       this._shaderEnvState.shoreSwashStrength = subSwash;
 
@@ -7139,17 +7163,7 @@ export class SceneRenderer3D {
         commitToVoxelRegistry &&
         typeof VoxelMesherModule.setVoxelLightingAndMaterialParams === 'function'
       ) {
-        VoxelMesherModule.setVoxelLightingAndMaterialParams({
-          sunDirection: this._shaderSunDir,
-          skyBounceColor: this._shaderSkyBounceColor,
-          groundBounceColor: this._shaderGroundBounceColor,
-          hemiWrapStrength: prof.hemiWrapStrength,
-          horizonBounceStrength: prof.horizonBounceStrength,
-          groundBounceStrength: prof.groundBounceStrength,
-          shadowedAlbedoFloor: prof.shadowedAlbedoFloor,
-          heightFogColor: this._shaderHeightFogColor,
-          heightFogParams: this._shaderHeightFogParams,
-        });
+        VoxelMesherModule.setVoxelLightingAndMaterialParams(this._shaderEnvState, false);
       }
       return;
     }
@@ -7194,11 +7208,6 @@ export class SceneRenderer3D {
     } else if (this._timeOfDayPhaseHint === 'night') {
       wNight = 1.0;
     } else if (Number.isFinite(resolvedHour)) {
-      const distHour = (h, center) => {
-        let d = Math.abs(h - center);
-        if (d > 12.0) d = 24.0 - d;
-        return d;
-      };
       wDawn = Math.max(0.0, 1.0 - distHour(resolvedHour, 6.5) / 3.4);
       wNoon = Math.max(0.0, 1.0 - distHour(resolvedHour, 12.5) / 4.8);
       wDusk = Math.max(0.0, 1.0 - distHour(resolvedHour, 18.4) / 3.2);
@@ -7363,7 +7372,7 @@ export class SceneRenderer3D {
       1.65
     );
     const shadowedAlbedoFloor = THREE.MathUtils.clamp(
-      0.22 + 0.03 * (wDawn + wDusk) + 0.02 * liveSnow,
+      0.18 + 0.03 * (wDawn + wDusk) + 0.02 * liveSnow,
       0.16,
       0.34
     );
@@ -7478,17 +7487,7 @@ export class SceneRenderer3D {
       commitToVoxelRegistry &&
       typeof VoxelMesherModule.setVoxelLightingAndMaterialParams === 'function'
     ) {
-      VoxelMesherModule.setVoxelLightingAndMaterialParams({
-        sunDirection: this._shaderSunDir,
-        skyBounceColor: this._shaderSkyBounceColor,
-        groundBounceColor: this._shaderGroundBounceColor,
-        hemiWrapStrength,
-        horizonBounceStrength,
-        groundBounceStrength,
-        shadowedAlbedoFloor,
-        heightFogColor: this._shaderHeightFogColor,
-        heightFogParams: this._shaderHeightFogParams,
-      });
+      VoxelMesherModule.setVoxelLightingAndMaterialParams(this._shaderEnvState, false);
     }
   }
 
@@ -8868,7 +8867,8 @@ export class SceneRenderer3D {
     // Single final camera position commit per frame (eliminates duplicate tactical overwrites).
     const commitsBefore = this.cameraController.getCameraCommitCount();
     const tacticalOwnsCamera = Boolean(this.tacticalCombatCamera?.ownsCameraTransform?.());
-    this.cameraController.update(rawClampedDt, { deferCameraCommit: tacticalOwnsCamera });
+    this._cameraUpdateOptions.deferCameraCommit = tacticalOwnsCamera;
+    this.cameraController.update(rawClampedDt, this._cameraUpdateOptions);
     if (this.tacticalCombatCamera?.isActiveOrTransitioning()) {
       this.tacticalCombatCamera.update(rawClampedDt);
     }
@@ -8913,7 +8913,7 @@ export class SceneRenderer3D {
 
     const snapNow = singleFrameCameraJump || this._pendingCameraJumpSnapFrames > 0;
     // Spatial mood grading + View-distance/Griffon-flight Rayleigh aerial perspective & smooth camera.far (>= 3800m)
-    this.applySpatialMoodGrading(rawClampedDt, snapNow);
+    this.applySpatialMoodGrading(rawClampedDt, snapNow, false);
     this.updateAerialFogAndCameraFar(rawClampedDt, snapNow);
     this.updateShadowFrustumTracking(snapNow);
 
@@ -9243,7 +9243,8 @@ export class SceneRenderer3D {
 
     this.sunLight.target.updateMatrixWorld(true);
     this.sunLight.updateMatrixWorld(true);
-    this.sunLight.shadow.updateMatrices(this.sunLight);
+    // Changing the lookup matrix without updating its depth map makes stationary
+    // geometry swim. Commit both in _evaluateDirtyShadowUpdate, immediately before draw.
 
     this._shaderSunDir.copy(dir);
 
@@ -9267,6 +9268,18 @@ export class SceneRenderer3D {
    * Sets `renderer.shadowMap.autoUpdate = false` and raises `renderer.shadowMap.needsUpdate = true`
    * ONLY when sun direction, camera position/target, player anchor, frustum, or explicit dirty flag changes.
    */
+  _commitSunShadow() {
+    const shadow = this.sunLight.shadow;
+    if (!this._isUndergroundShadowMode) {
+      const slope = 1 - Math.abs(this._shadowLightDir.y);
+      const texel = this.shadowTexelSize;
+      shadow.normalBias = THREE.MathUtils.clamp(texel * (.27 + .23 * slope), .009, .049);
+      shadow.bias = -THREE.MathUtils.clamp(texel * (.23 + .16 * slope) /
+        (shadow.camera.far - shadow.camera.near), .000025, .00019);
+    }
+    shadow.updateMatrices(this.sunLight);
+  }
+
   _evaluateDirtyShadowUpdate() {
     const shadowMap = this.renderer?.shadowMap;
     if (!shadowMap) return false;
@@ -9281,6 +9294,7 @@ export class SceneRenderer3D {
     shadowMap.enabled = true;
     if (preset.shadowUpdatePolicy === 'always') {
       shadowMap.autoUpdate = true;
+      this._commitSunShadow();
       shadowMap.needsUpdate = true;
       return true;
     }
@@ -9309,9 +9323,11 @@ export class SceneRenderer3D {
       hasSub && sub ? sub.z : 0,
       this.shadowHalfExtent || 42.0,
       this.shadowMapWidth || preset.shadowMapSize,
-      Boolean(this._isUndergroundShadowMode || this._activeSubterraneanStratumIndex > 0)
+      Boolean(this._isUndergroundShadowMode || this._activeSubterraneanStratumIndex > 0),
+      this._frameDtAvg > .024 ? 3 : this._frameDtAvg > .018 || preset.shadowMapSize <= 1024 ? 2 : 1
     );
 
+    if (shouldUpdate) this._commitSunShadow();
     shadowMap.needsUpdate = shouldUpdate;
     return shouldUpdate;
   }
@@ -9338,7 +9354,7 @@ export class SceneRenderer3D {
     if (typeof dt === 'number') {
       this.update(dt);
     } else {
-      this.applySpatialMoodGrading(sampleDt, false);
+      this.applySpatialMoodGrading(sampleDt, false, false);
       this.updateAerialFogAndCameraFar(sampleDt, false);
       this.updateShadowFrustumTracking();
       this._updateDiurnalHeightFogAndShaderBounce(false);
@@ -9350,6 +9366,11 @@ export class SceneRenderer3D {
     }
 
     // Reset per-frame budget counters and apply dirty-triggered shadow update policy
+    const sky = this._atmosphericPerspectiveState;
+    const glow = this._isUndergroundShadowMode ? .84 :
+      Math.min(1, sky.nightWeight + .78 * sky.duskWeight + .42 * sky.dawnWeight);
+    this.warmLights.beginFrame(this.cameraController.currentTarget, this.camera.position,
+      glow, this._elapsedSec, Math.min(sampleDt, .1));
     this.renderBudget.beginFrame();
     this._evaluateDirtyShadowUpdate();
 

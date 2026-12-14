@@ -277,8 +277,11 @@ test('L10-01.4 TitleDioramaStage dusk-hearth visual polish obeys <= 30 meshes, B
 });
 
 test('L10-01.5 Strict CSS & Source Hygiene: zero blur()/backdrop-filter/!important, balanced braces, zero Emoji/spaced middle-dots, zero Copy/IP issues', () => {
-  const titleCss = getTitleMenuStylesCss();
-  const creatorCss = getCreatorWizardStylesCss();
+  // Both views now share a static sheet. Apply the same hygiene checks to its actual sources.
+  const readStyle = (name) => fs.readFileSync(path.join(REPO_ROOT, 'src/ui/design', name), 'utf8');
+  const shared = readStyle('crpg-tactile-craft.css');
+  const titleCss = getTitleMenuStylesCss() + shared + readStyle('opening.css');
+  const creatorCss = getCreatorWizardStylesCss() + shared + readStyle('creator.css');
 
   for (const [label, css] of [
     ['TitleMenuView CSS', titleCss],
@@ -289,7 +292,7 @@ test('L10-01.5 Strict CSS & Source Hygiene: zero blur()/backdrop-filter/!importa
     assert.equal(/!important/i.test(css), false, `Forbidden !important in ${label}`);
     assert.ok(css.includes('clip-path: polygon('), `${label} should use chamfered/pennant tactile geometry`);
     assert.ok(css.includes('.crpg-close-medallion'), `${label} should include standalone close medallion rule`);
-    assert.ok(css.includes('--cc-bronze-'), `${label} should reference tactile craft bronze tokens`);
+    assert.ok(css.includes('--cc-ochre'), `${label} should reference the shared accent token`);
 
     const clean = stripCssComments(css);
     const openBraces = (clean.match(/\{/g) || []).length;

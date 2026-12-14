@@ -349,8 +349,8 @@ export function resolveEffectiveDpr(
   const budgetMaxDpr = pixelBudget > 0 ? Math.sqrt(pixelBudget / cssPixels) : Infinity;
 
   if (budgetMaxDpr < dprByDevice) {
-    const floorDpr = Math.min(preset.minDpr, dprByDevice);
-    const clamped = Math.max(floorDpr, budgetMaxDpr);
+    // The quality floor cannot override a hard pixel ceiling on 5K/6K displays.
+    const clamped = budgetMaxDpr;
     // Floor to 4 decimal places so internalWidth * internalHeight never exceeds pixelBudget
     return Math.floor(clamped * 10000) / 10000;
   }
@@ -636,7 +636,8 @@ export class DirtyShadowTracker {
     subZ,
     frustumHalfExtent,
     shadowMapSize,
-    underground
+    underground,
+    movementInterval = 1
   ) {
     this.totalEvaluations += 1;
 
@@ -723,7 +724,18 @@ export class DirtyShadowTracker {
       }
     }
 
+    // Defer continuous tracking only. Never consume the baseline on a skipped frame.
+    // Structural changes, large jumps, new anchors and explicit invalidations are immediate.
+    if (reason && !this._forceDirty && this._hasRendered && hasSub === this._hasSubject &&
+        (reason === 'camera_target' || reason === 'camera_move' || reason === 'subject_anchor') &&
+        this.totalEvaluations - this._lastCommitFrame < movementInterval &&
+        (cX-this._camX)**2 + (cY-this._camY)**2 + (cZ-this._camZ)**2 < 4 &&
+        (tX-this._targetX)**2 + (tY-this._targetY)**2 + (tZ-this._targetZ)**2 < 4 &&
+        (sX-this._subX)**2 + (sY-this._subY)**2 + (sZ-this._subZ)**2 < 4) {
+      reason = null;
+    }
     if (reason !== null) {
+      this._lastCommitFrame = this.totalEvaluations;
       this._hasRendered = true;
       this._forceDirty = false;
       this._pendingReason = null;

@@ -1566,11 +1566,8 @@ class CinderCrownSteamApp {
 
     this.bootCoordinator = new BootCoordinator({
       titleStageOptions: {
-        // Always use the ultra-lightweight 3D voxel diorama (<= 28 BoxGeometry meshes, <= 30 draw calls,
-        // 0 shadows, 0 world ticks) on both hardware and software WebGL so SwiftShader/headless never
-        // falls back to a flat static slab; throttle software WebGL gently to 20 FPS.
-        mode: TITLE_STAGE_MODES.DIORAMA,
-        targetFps: this.renderer3d?.isSoftwareRenderer ? 20 : 30,
+        // The opaque illustrated title animates in CSS. Leave the hidden GL stage idle.
+        mode: TITLE_STAGE_MODES.STATIC,
         width: initTitleWidth,
         height: initTitleHeight,
         renderer: this.renderer3d?.renderer || null
@@ -1764,6 +1761,8 @@ class CinderCrownSteamApp {
       hasSave: this.hasSaveSlot,
       epigraph: t('title.epigraph_open_world', {}, '四城一港定其经纬，万境异途任君行旅。'),
       rosterSummary: this._getTitleRosterSummary(),
+      enableMultiplayer: true,
+      onOpenMultiplayerCoop: () => this.openV19MultiplayerCoopLobby(),
       origins: uiCat.origins,
       classes: uiCat.classes,
       relics: uiCat.relics,
@@ -21060,7 +21059,7 @@ class CinderCrownSteamApp {
             echoSummaryZh:
               advRes.intertextualEchoes?.[0]?.echoTextZh ||
               advRes.dynamicIntertextEchoZh ||
-              `已点亮节点「${advRes.nodeTitle || nodeId}」，草蛇灰线跨层共鸣已铭刻。`,
+              `「${advRes.nodeTitle || nodeId}」的回响已铭刻。`,
             autoHideMs: 9000
           });
         }

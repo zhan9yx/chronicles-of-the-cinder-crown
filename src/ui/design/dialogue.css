@@ -1,0 +1,256 @@
+.v19-ots-dialogue-anchor {
+  position: fixed;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  width: min(1020px, 96vw);
+  max-height: 172px;
+  height: auto;
+  z-index: var(--z-modal, var(--cc-z-modal));
+  pointer-events: auto;
+  box-sizing: border-box;
+  font-family: "Noto Serif SC", "Source Han Serif SC", Georgia, serif;
+  padding: 8px 13px 8px 13px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  overflow: hidden;
+  user-select: none;
+}
+.v19-ots-dialogue-anchor.v19-ots-dialogue-anchor[hidden] {
+  display: none;
+}
+.v19-ots-top-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+  max-height: 52px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+.v19-ots-speaker-badge {
+  flex: 0 0 184px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: 10px;
+  overflow: hidden;
+}
+.v19-ots-speaker-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  min-width: 0;
+}
+.v19-ots-speaker-name {
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--cc-ochre);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.v19-ots-demeanor-pill {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--cc-ochre);
+  background: var(--cc-sea);
+  border: 1px solid var(--cc-hairline);
+  border-radius: 4px;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+.v19-ots-speaker-role {
+  font-size: 11.5px;
+  color: var(--cc-mist);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.v19-ots-line-stage {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  overflow: hidden;
+}
+.v19-ots-gesture-cue {
+  font-size: 11.5px;
+  color: var(--cc-mist);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.v19-ots-spoken-line {
+  font:600 clamp(16px,1.24vw,22px)/1.45 var(--cc-display);
+  color:var(--cc-salt);
+  white-space:normal;
+  overflow:auto;
+  max-height:3em;
+  scrollbar-width:thin;
+}
+.v19-ots-unlock-toast-pill {
+  flex: 0 0 auto;
+  max-width: 228px;
+  height: 26px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--cc-sea);
+  border: 1px solid var(--cc-hairline);
+  border-radius: 5px;
+  color: var(--cc-salt);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.v19-ots-dialogue-anchor .v19-ots-unlock-toast-pill[hidden] {
+  display: none;
+}
+.v19-ots-next-prompt {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--cc-mist);
+  padding: 2px 7px;
+  border: 1px solid var(--cc-hairline);
+  border-radius: 4px;
+  background: var(--cc-sea);
+  white-space: nowrap;
+}
+.v19-ots-inline-subdrawer {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 7px;
+  height: 48px;
+  max-height: 48px;
+  padding: 1px 8px;
+  background: var(--cc-sea);
+  border: 1px solid var(--cc-hairline);
+  border-radius: 7px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.v19-ots-dialogue-anchor .v19-ots-inline-subdrawer[hidden] {
+  display: none;
+}
+.v19-ots-subdrawer-label {
+  font-size: 12px;
+  color: var(--cc-ochre);
+  font-weight: 600;
+  white-space: nowrap;
+  margin-right: 2px;
+  flex-shrink: 0;
+}
+.v19-ots-gift-slot-btn {
+  width: 46px;
+  height: 46px;
+  padding: 1px;
+  background: var(--cc-shoal);
+  border: 1px solid #8e6939;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.v19-ots-gift-slot-btn:hover {
+  border-color: #ecc074;
+  background: var(--cc-shoal);
+}
+.v19-ots-hire-premises-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 5px;
+  padding-right: 8px;
+  border-right: 1px solid var(--cc-hairline);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.v19-ots-hire-role-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  background: var(--cc-shoal);
+  border: 1px solid #99723f;
+  border-radius: 5px;
+  color: var(--cc-salt);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.v19-ots-hire-role-btn:hover {
+  border-color: #efc47a;
+  background: var(--cc-shoal);
+}
+.v19-ots-chips-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 6px;
+  min-height: 34px;
+  max-height: 36px;
+  overflow: hidden;
+}
+.v19-ots-topic-chip-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 33px;
+  padding: 0 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.v19-ots-topic-chip-btn:hover,
+.v19-ots-topic-chip-btn[data-active="true"] {
+  background: var(--cc-shoal);
+  border-color: var(--cc-hairline);
+  color: var(--cc-salt);
+}
+.v19-ots-topic-chip-btn[disabled] {
+  opacity: 0.46;
+  cursor: not-allowed;
+}
+@media (max-width: 1366px) {
+  .v19-ots-dialogue-anchor {
+    width: min(980px, 96vw);
+    padding: 7px 11px 7px 11px;
+    gap: 4px;
+  }
+  .v19-ots-speaker-badge {
+    flex: 0 0 168px;
+    padding-right: 8px;
+  }
+  .v19-ots-spoken-line {
+    font-size: 15px;
+  }
+  .v19-ots-topic-chip-btn {
+    height: 32px;
+    padding: 0 5px;
+    font-size: 12px;
+    gap: 4px;
+  }
+}

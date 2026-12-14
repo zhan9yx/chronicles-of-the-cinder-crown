@@ -1,109 +1,33 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>烬冠之门 - UI 视觉预览台</title>
-  <style>
-    * { box-sizing: border-box; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background:
-        radial-gradient(ellipse at 50% 34%, #2d3842 0%, #1c2228 46%, #111316 100%);
-      color: #efe5cf;
-      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-    }
-    #preview-stage {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-    }
-    /* Subtle atmospheric painted dusk backdrop simulating live 3D scene behind HUD/modals */
-    .stage-backdrop {
-      position: absolute;
-      inset: 0;
-      background:
-        radial-gradient(circle at 68% 28%, rgba(235, 174, 96, 0.22) 0%, transparent 42%),
-        radial-gradient(circle at 26% 74%, rgba(74, 126, 134, 0.18) 0%, transparent 48%),
-        linear-gradient(180deg, #1b2430 0%, #262b30 42%, #24211c 74%, #171411 100%);
-      pointer-events: none;
-    }
-    .preview-switcher {
-      position: fixed;
-      top: 10px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 900;
-      display: flex;
-      gap: 6px;
-      padding: 5px 8px;
-      background: #17110c;
-      border: 1px solid #8a6635;
-      border-radius: 5px;
-    }
-    .preview-switcher.is-hidden { display: none; }
-    .preview-switcher a {
-      color: #d6c8ad;
-      text-decoration: none;
-      font-size: 12px;
-      padding: 3px 8px;
-      border-radius: 3px;
-      border: 1px solid transparent;
-    }
-    .preview-switcher a.active {
-      background: #3a2716;
-      border-color: #d8af64;
-      color: #f4dca0;
-      font-weight: 600;
-    }
-    /* Ensure modal preview centers nicely inside standalone viewport */
-    #preview-root {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      z-index: 10;
-    }
-    #preview-root .v10-fullscreen-modal {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      background: rgba(10, 7, 5, 0.62);
-    }
-    #preview-root .v12-leather-tome-modal,
-    #preview-root .v12-coop-lobby-modal {
-      position: relative;
-      top: auto;
-      bottom: auto;
-      left: auto;
-      right: auto;
-      transform: none;
-      margin: auto;
-      max-height: 92vh;
-      overflow-y: auto;
-    }
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>烬冠之门 | 界面试映</title>
+  <link rel="stylesheet" href="/src/ui/SvgIconsAndTheme.css">
+  <link rel="stylesheet" href="/src/ui/design/preview.css">
 </head>
 <body>
-  <div id="preview-stage">
-    <div class="stage-backdrop" aria-hidden="true"></div>
-    <nav id="preview-switcher" class="preview-switcher" aria-label="UI 预览切换">
-      <a href="?view=title" data-view="title">标题页</a>
-      <a href="?view=creator" data-view="creator">创角向导</a>
-      <a href="?view=hud" data-view="hud">实机 HUD</a>
+  <main id="preview-root"></main>
+  <details id="preview-switcher">
+    <summary>界面试映</summary>
+    <nav aria-label="预览切换">
+      <a href="?view=title" data-view="title">标题</a>
+      <a href="?view=creator" data-view="creator">创角</a>
+      <a href="?view=hud" data-view="hud">探索</a>
+      <a href="?view=hud&amp;realm=wild">个人异境</a>
+      <a href="?view=combat" data-view="combat">战斗</a>
       <a href="?view=journal" data-view="journal">行旅手札</a>
       <a href="?view=roster" data-view="roster">行者名册</a>
-      <a href="?view=coop" data-view="coop">双位面联机厅</a>
+      <a href="?view=estate" data-view="estate">领地</a>
+      <a href="?view=coop" data-view="coop">联机厅</a>
+      <a href="?view=dialogue" data-view="dialogue">对话</a>
+      <a href="?view=guild" data-view="guild">公会</a>
+      <a href="?view=fishing" data-view="fishing">垂钓</a>
+      <a href="?view=cooking" data-view="cooking">烹饪</a>
+      <a href="?view=trade" data-view="trade">商铺</a>
     </nav>
-    <div id="preview-root"></div>
-  </div>
+  </details>
   <script type="module" src="/src/dev/uiPreviewApp.js"></script>
 </body>
 </html>

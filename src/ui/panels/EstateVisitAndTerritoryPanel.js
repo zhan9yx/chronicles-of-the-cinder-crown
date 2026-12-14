@@ -148,10 +148,10 @@ export function renderEstateVisitAndTerritoryPanelHtml(input = {}) {
           <div class="w8-plot-row" data-plot-id="${escapeHtml(plot.plotId)}">
             <div class="w8-plot-info">
               <span class="w8-glyph-wrap">${renderGlyphSvg('ui.map', { size: 15, className: 'w8-inline-glyph' })}</span>
-              <strong>${escapeHtml(plot.estateName || plot.plotNameZh || '河湾领地')}</strong>
+              <strong>${escapeHtml(plot.estateName || plot.nameZh || plot.plotNameZh || '河湾领地')}</strong>
               <span class="w8-pill-badge is-gold">${Math.max(1, Number(plot.tier || currentTier))}阶</span>
             </div>
-            <span class="w8-pill-badge">plot_local</span>
+            <span class="w8-pill-badge" data-coordinates="plot_local">本地地契</span>
           </div>
         `
           )

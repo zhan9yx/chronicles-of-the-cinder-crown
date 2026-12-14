@@ -1,0 +1,64 @@
+.v10-fullscreen-modal.v19-cc-wizard-modal { padding:0; }
+.v19-cc-wizard-backdrop { position:absolute; inset:0; pointer-events:auto; color:var(--cc-salt); font:var(--cc-reading)/1.48 var(--cc-copy); }
+.v19-cc-wizard-split { display:grid; grid-template-columns: minmax(0,1fr) clamp(560px,49vw,850px); height:100%; }
+.v19-cc-left-3d-stage { position:relative; display:grid; grid-template-rows:auto minmax(0,1fr) auto; justify-items:center; padding:5vh 1vw; background:radial-gradient(ellipse at 50% 41%,#29474e9e 10%,#05191ef5 86%),var(--cc-scene) 80% center / cover; }
+.v19-cc-stage-canvas-mount { position:relative; display:grid; place-items:center; width:100%; height:100%; min-height:0; }
+.v19-cc-stage-canvas-mount canvas { position:absolute; inset:0; width:100%; height:100%; cursor:grab; touch-action:none; }
+.v19-cc-stage-canvas-mount canvas:active { cursor:grabbing; }
+.cc-static-portrait .cc-studio-portrait { width:min(30vw,45vh); aspect-ratio:4/5; object-fit:cover; border-radius:50% 50% 5px 5px; outline:1px solid var(--cc-ochre); outline-offset:8px; }
+.cc-static-portrait :is([data-cc-wiz-rot],[data-cc-wiz-cam]) { display:none; }
+.v19-cc-stage-badge,.v19-cc-stage-orbit-bar { display:flex; align-items:center; gap:12px; padding:8px 16px; background:#091c25ed; }
+.v19-cc-stage-badge { font:600 19px var(--cc-display); border-bottom:1px solid var(--cc-ochre); }
+.v19-cc-right-control-panel { min-height:0; display:grid; grid-template-rows:auto auto minmax(0,1fr) auto; background:linear-gradient(135deg,var(--cc-sea),var(--cc-night) 64%); box-shadow:-12px 0 44px #01172050; }
+.v19-wiz-header,.v19-wiz-footer,.v20-wiz-adv-toggle,.crpg-world-mode-head,.v19-wiz-ability-capsule,.v20-wiz-official-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.v19-wiz-header,.v19-wiz-footer { padding:16px 5%; border-bottom:1px solid var(--cc-hairline); }
+.v19-wiz-steps-nav { display:flex; gap:1.45vw; }
+.v19-cc-wizard-backdrop button:not(.crpg-close-medallion) { font:inherit; border:0; color:var(--cc-mist); cursor:pointer; padding:8px 12px; background:#bed8da0d; border-radius:2px; transition:background var(--cc-ease),color var(--cc-ease); }
+.v19-cc-wizard-backdrop button:disabled { opacity:.52; cursor:default; }
+.v19-cc-wizard-backdrop .v19-wiz-steps-nav button { display:flex; align-items:center; gap:8px; padding:9px 0; background:none; white-space:nowrap; }
+.crpg-ribbon-step-num { font-family:Georgia,serif; color:var(--cc-ochre); }
+.v19-cc-wizard-backdrop button:is(.is-selected,.is-active,:enabled:hover),.v19-cc-wizard-backdrop .is-selected>.v19-wiz-origin-pick { color:var(--cc-salt); box-shadow:inset 0 -2px var(--cc-flame); background:var(--cc-shoal); }
+.v19-cc-wizard-backdrop button.is-done { color:var(--cc-verdigris); }
+.cc-chapter { margin:2.6vh 5% 1.5vh; font:600 clamp(25px,2.1vw,38px) var(--cc-display); letter-spacing:.12em; }
+.cc-chapter small { font:italic 20px Georgia; color:var(--cc-flame); margin-right:.9em; }
+.v19-wiz-body-host { overflow:auto; padding:0 5% 20px; scrollbar-color:var(--cc-verdigris) transparent; scrollbar-width:thin; }
+.v19-wiz-footer { border-top:1px solid var(--cc-hairline); background:var(--cc-night); }
+.v19-wiz-footer .v20-wiz-footer-right button { background:var(--cc-ochre); color:var(--cc-night); min-width:140px; font-weight:600; padding:12px; }
+.v19-wiz-sec-lbl { font-size:13px; color:var(--cc-ochre); margin:16px 0 8px; letter-spacing:.08em; }
+.v19-wiz-chip-wrap,.v19-wiz-swatch-strip,.v20-wiz-roster-strip,.v19-wiz-eye-grid,.crpg-parchment-card-head,.crpg-parchment-chip-row,.v19-wiz-ab-stepper,.v19-wiz-depart-box,.v20-wiz-seed-row,.v20-wiz-footer-left,.crpg-birthplace-folio,.crpg-carryover-head { display:flex; flex-wrap:wrap; gap:7px; align-items:center; }
+.v20-wiz-roster-strip { flex-wrap:nowrap; overflow-x:auto; }
+.v20-wiz-roster-strip button { flex:none; }
+.v20-wiz-roster-card small,.v20-wiz-world-mode-card small,.v19-wiz-class-copy small { display:block; color:var(--cc-mist); font-size:12px; }
+.v20-wiz-roster-empty,.v19-wiz-card-tagline,.v19-wiz-ab-meta small { color:var(--cc-mist); font-size:13px; }
+.v19-wiz-step-pane .crpg-parchment-folio,.v20-wiz-carryover-banner { background:var(--cc-paper); color:var(--cc-ink); margin-top:14px; padding:14px; }
+.crpg-parchment-card-title { font:600 19px var(--cc-display); }
+.crpg-parchment-chip-row { margin-top:6px; font-size:13px; gap:16px; }
+.v19-wiz-race-grid,.v19-wiz-class-grid,.v19-wiz-origin-grid,.v20-wiz-world-mode-grid,.crpg-dual-realm-strip { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+.v19-wiz-race-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.v19-wiz-origin-grid,.v20-wiz-world-mode-grid,.crpg-dual-realm-strip { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.crpg-dual-realm-strip { margin-block:12px; }
+.v19-wiz-badge-chip,.v19-wiz-class-chip,.v19-wiz-origin-pick,.v19-wiz-stage-btn,.v19-wiz-slider-bar,.v19-wiz-eye-chip,.v19-wiz-name-field { display:flex; align-items:center; gap:8px; text-align:left; }
+.v19-wiz-name-field,.v19-wiz-slider-bar input { flex:1; accent-color:var(--cc-flame); }
+.v19-wiz-slider-bar,.v19-wiz-depart-box { margin:16px 0; }
+.v19-wiz-origin-pick,.v20-wiz-adv-toggle { width:100%; }
+.v19-wiz-ability-capsule { border-bottom:1px solid var(--cc-hairline); padding:5px; }
+.v19-wiz-color-swatch,.v19-wiz-iris-pip { width:32px; height:32px; border-radius:50%; }
+.v19-wiz-color-swatch.is-selected { outline:2px solid var(--cc-salt); }
+.v19-wiz-iris-pip { width:14px; height:14px; }
+.v19-wiz-name-input { color:var(--cc-salt); padding:10px; background:#04171d; border:1px solid var(--cc-hairline); min-width:0; flex:1; }
+.v19-wiz-stage-btn { flex-direction:column; }
+.v19-wiz-stage-btn svg { width:20px; height:20px; }
+@media (max-width:1050px) {
+  .v19-cc-wizard-split { grid-template-columns:40% 60%; }
+  .v19-cc-stage-orbit-bar,.v19-wiz-steps-nav { gap:4px; }
+  .v19-wiz-race-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media (max-width:780px) {
+  .v19-cc-wizard-split { display:flex; flex-direction:column; }
+  .v19-cc-left-3d-stage { height:24%; padding:4px; }
+  .v19-cc-stage-orbit-bar { position:absolute; bottom:0; padding:0; }
+  .v19-cc-right-control-panel { flex:1; }
+  .v19-wiz-header,.v19-wiz-footer { padding:6px; }
+  .v19-wiz-steps-nav { overflow:auto; }
+  .v19-wiz-race-grid,.v19-wiz-class-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}

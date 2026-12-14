@@ -563,6 +563,7 @@ export class HeightFogAtmosphereController {
     this.sunShaftGroup = new THREE.Group();
     this.sunShaftGroup.name = 'SunShaftRig';
 
+    this._frameState = { time: 0, shaftOpacity: 0, activeWeatherInstances: 0 };
     this._shaftUniforms = {
       uShaftColor: { value: new THREE.Color(0xffe8bd) },
       uShaftOpacity: { value: 0.16 },
@@ -768,8 +769,9 @@ export class HeightFogAtmosphereController {
     }
 
     if (state.sunDir && typeof state.sunDir === 'object') {
-      const [sx, sy, sz] = safeNormalizedVec3(state.sunDir, 0.45, 0.72, 0.52);
-      this.uniforms.uSunDir.value.set(sx, sy, sz);
+      const dir = this.uniforms.uSunDir.value.copy(state.sunDir);
+      if (!(dir.lengthSq() > 1e-12) || !Number.isFinite(dir.lengthSq())) dir.set(.45, .72, .52);
+      dir.normalize();
     }
 
     if (state.sunColor !== undefined) {
@@ -810,11 +812,11 @@ export class HeightFogAtmosphereController {
       }
     }
 
-    return {
-      time: this._elapsedSec,
-      shaftOpacity,
-      activeWeatherInstances: this.weatherFieldMesh.visible ? this.weatherFieldMesh.count : 0,
-    };
+    const frame = this._frameState;
+    frame.time = this._elapsedSec;
+    frame.shaftOpacity = shaftOpacity;
+    frame.activeWeatherInstances = this.weatherFieldMesh.visible ? this.weatherFieldMesh.count : 0;
+    return frame;
   }
 
   getState() {

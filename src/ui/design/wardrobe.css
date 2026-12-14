@@ -1,0 +1,356 @@
+.v19-portable-wardrobe-pane {
+  display: grid;
+  grid-template-columns: 165px 1fr 230px;
+  gap: 12px;
+  align-items: start;
+}
+.v19-wardrobe-7slots-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.v19-wardrobe-slot-cell, .v19-wardrobe-garment-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px;
+  border-radius: 8px;
+  border: 1px solid #665030;
+  background: #1f1914;
+  color: #eadac0;
+  cursor: pointer;
+}
+.v19-wardrobe-slot-cell.is-selected, .v19-wardrobe-garment-tile.is-selected {
+  border-color: #ecc06c;
+  background: #3b2c1a;
+}
+.v19-wslot-label {
+  font-size: 11px;
+  color: #d6b679;
+}
+.v19-wslot-dye-pips {
+  display: inline-flex;
+  gap: 3px;
+}
+.v19-wslot-dye-pips i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 245, 224, 0.6);
+}
+.v19-wardrobe-owned-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(66px, 1fr));
+  gap: 7px;
+}
+.v19-worn-tag {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  font-size: 10px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: #6b4b1e;
+  color: #fff3d4;
+}
+.v19-wardrobe-focus-card {
+  padding: 12px;
+  border-radius: 9px;
+  border: 1px solid #7d6139;
+  background: #1d1712;
+  color: #efe1c6;
+}
+.v19-wfocus-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.v19-wfocus-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+}
+.v19-wfocus-slot {
+  font-size: 11px;
+  color: #cfa968;
+}
+.v19-wfocus-note {
+  font-size: 12px;
+  color: #d7c5a4;
+  margin: 6px 0 10px;
+}
+.v19-wfocus-diegetic-hint {
+  margin-top: 8px;
+  font-size: 11px;
+  color: #a99574;
+}
+.v10-fullscreen-modal.v19-boutique-dye-modal {
+  justify-content: flex-end;
+  align-items: center;
+  padding: 16px 0;
+}
+.v19-boutique-modal-shell {
+  width: min(680px, calc(100vw - 56px));
+  max-width: 680px;
+  max-height: min(668px, calc(100vh - 36px));
+  margin-top: auto;
+  margin-bottom: auto;
+  margin-left: auto;
+  margin-right: 28px;
+  padding: 14px 16px;
+  background: #191511;
+  border: 2px solid #9e7b44;
+  border-radius: 12px;
+  color: #f0e2c8;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+.v19-boutique-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(188, 148, 84, 0.32);
+  padding-bottom: 8px;
+}
+.v19-boutique-title-cluster {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+}
+.v19-boutique-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 216px;
+  gap: 12px;
+  align-items: start;
+}
+.v19-boutique-rack-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 8px;
+  max-height: 52vh;
+  overflow-y: auto;
+}
+.v19-boutique-rack-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid #614b2d;
+  background: #231d17;
+  color: #efe1c6;
+  text-align: left;
+  cursor: pointer;
+}
+.v19-boutique-rack-card.is-selected {
+  border-color: #ecc06b;
+  background: #3c2d1b;
+}
+.v19-boutique-card-meta {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+}
+.v19-physical-dyevat-pane {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr) 206px;
+  gap: 10px;
+  align-items: start;
+}
+.v19-dyevat-channel-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.v19-dyevat-ch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #6b5331;
+  background: #231c16;
+  color: #e6d5b6;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.v19-dyevat-ch-btn.is-active {
+  border-color: #eec16c;
+  background: #43321d;
+  color: #fff5dc;
+}
+.v19-dye-36-grid {
+  display: grid;
+  grid-template-columns: repeat(9, 24px);
+  gap: 6px;
+  padding: 8px;
+  justify-content: center;
+  border-radius: 10px;
+  border: 1px solid #5d482b;
+  background: #15120f;
+}
+.v19-dyevat-paste-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: #d8b574;
+}
+.v19-portable-wardrobe-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.v19-lookbook-preset-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #6b5331;
+  background: #1a1510;
+}
+.v19-lookbook-slots-row,
+    .v19-lookbook-actions-row,
+    .v19-workshop-mode-tabs,
+    .v19-boutique-slot-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.v19-lookbook-slot-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid #5a4629;
+  background: #221c16;
+  color: #cbb796;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.v19-lookbook-slot-chip.is-occupied {
+  color: #f3dfb8;
+  border-color: #8a6c3e;
+}
+.v19-lookbook-slot-chip.is-selected {
+  border-color: #eec06b;
+  background: #3d2e1b;
+  color: #fff6df;
+}
+.v19-wfocus-impression-pill {
+  display: inline-block;
+  padding: 3px 8px;
+  margin-bottom: 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(218, 174, 98, 0.45);
+  background: #14100c;
+  color: #eed49f;
+  font-size: 11px;
+  font-weight: 700;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.v19-loom-mat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+.v19-loom-mat-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #17130f;
+  border: 1px solid rgba(196, 156, 88, 0.35);
+  font-size: 10.5px;
+  color: #dfd0b4;
+}
+.v19-loom-mat-mini.is-lack,
+    .v19-loom-req-chip.is-lack {
+  border-color: rgba(224, 102, 85, 0.65);
+  color: #fecaca;
+}
+.v19-loom-req-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.v19-loom-req-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #15110d;
+  border: 1px solid rgba(196, 156, 88, 0.36);
+  font-size: 11.5px;
+  color: #eadac0;
+}
+.v20-maritime-nav-hud,
+    .v20-bardic-perf-hud {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: 1px solid #96734B;
+  background: #191D20;
+  color: #EFE6D3;
+  pointer-events: auto;
+  z-index: 42;
+}
+.v20-garment-atlas-thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 6px;
+  border: 1px solid rgba(150, 115, 75, 0.55);
+  background: #14171a;
+  box-sizing: border-box;
+}
+.v19-wardrobe-owned-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+}
+.v19-wardrobe-garment-tile {
+  min-width: 84px;
+  min-height: 82px;
+  white-space: nowrap;
+  writing-mode: horizontal-tb;
+}
+.v19-wgarment-name-short {
+  max-width: 100%;
+  font-size: 11.5px;
+  color: #EFE6D3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  writing-mode: horizontal-tb;
+}

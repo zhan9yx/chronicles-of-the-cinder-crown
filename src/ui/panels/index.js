@@ -1,3 +1,4 @@
+import { crownMark } from '../design/CrownMark.js';
 /**
  * @file src/ui/panels/index.js
  * Public barrel & unified Hand-Bound Leather, Hammered Bronze & Aged Parchment
@@ -75,118 +76,11 @@ export function renderCloseMedallionSvgHtml() {
   return '<svg class="crpg-close-cross" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>';
 }
 
-/**
- * Zero-specificity `:where()` fallback styles so `src/ui/design/crpg-tactile-craft.css`
- * always governs live styling while standalone/headless renders remain tactile and legible.
- */
-export const WAVE8_PANELS_SOLID_BRONZE_CSS = `
-:where(.v20-wave8-panels-modal) {
-  position: fixed;
-  inset: 0;
-  z-index: 500;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(12, 9, 7, 0.88);
-  padding: 20px;
-}
-:where(.v20-wave8-panels-modal.is-hidden) {
-  display: none;
-}
-:where(.w8-modal-shell) {
-  width: min(1140px, 95vw);
-  max-height: 89vh;
-  display: flex;
-  flex-direction: column;
-  background: #1b140f;
-  color: #efe2c6;
-  border: 2px solid #b98f4d;
-  overflow: hidden;
-}
-:where(.w8-modal-topbar) {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 22px;
-  background: #251b14;
-  border-bottom: 1px solid #8a6635;
-}
-:where(.w8-modal-tabs) {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-:where(.w8-tab-btn) {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 16px;
-  background: #2b2017;
-  color: #d9c7a3;
-  border: 1px solid #7a5a2f;
-  font-size: 13.5px;
-  font-weight: 700;
-  cursor: pointer;
-}
-:where(.w8-tab-btn.is-active) {
-  background: #7d2220;
-  color: #fbf1dc;
-  border-color: #e8c47a;
-}
-:where(.crpg-close-medallion) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: #2c1e13;
-  color: #e8c47a;
-  border: 2px solid #b98f4d;
-  cursor: pointer;
-}
-:where(.w8-modal-body) {
-  padding: 18px 22px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-:where(.w8-panel-root) {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-:where(.w8-panel-section) {
-  background: #201812;
-  border: 1px solid #6b4f2a;
-  padding: 14px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-:where(.crpg-parchment-folio) {
-  background: #eadcc0;
-  color: #2a1d13;
-  border: 1px solid #9b7a46;
-}
-`;
-
-export function injectWave8PanelsStyles(doc = typeof document !== 'undefined' ? document : null) {
-  if (!doc || typeof doc.getElementById !== 'function' || typeof doc.createElement !== 'function') {
-    return false;
-  }
-  if (doc.getElementById('w8-solid-bronze-panels-css')) return true;
-  const styleEl = doc.createElement('style');
-  styleEl.id = 'w8-solid-bronze-panels-css';
-  styleEl.textContent = WAVE8_PANELS_SOLID_BRONZE_CSS;
-  if (doc.head && typeof doc.head.appendChild === 'function') {
-    doc.head.appendChild(styleEl);
-    return true;
-  }
-  return false;
-}
+// Standalone compatibility. Both app entries already link this theme.
+export {
+  THEME_IMPORT as WAVE8_PANELS_SOLID_BRONZE_CSS,
+  ensureThemeLink as injectWave8PanelsStyles,
+} from '../design/ThemeLink.js';
 
 export function renderWave8RosterCodexEstateModalHtml(tabId = 'roster', viewData = {}) {
   const resolvedTab = normalizeWave8ModalTabId(tabId);
@@ -205,7 +99,7 @@ export function renderWave8RosterCodexEstateModalHtml(tabId = 'roster', viewData
       <button
         type="button"
         class="w8-tab-btn ${isActive ? 'is-active' : ''}"
-        data-w8-modal-tab="${t.id}"
+        aria-pressed="${isActive}" data-w8-modal-tab="${t.id}"
       >
         <span class="w8-glyph-wrap">${renderGlyphSvg(t.glyphId, { size: 16, className: 'w8-tab-glyph' })}</span>
         <span>${t.labelZh}</span>
@@ -214,8 +108,9 @@ export function renderWave8RosterCodexEstateModalHtml(tabId = 'roster', viewData
   }).join('');
 
   return `
-    <div class="w8-modal-shell brass-etched-frame" data-w8-active-tab="${resolvedTab}">
+    <div class="w8-modal-shell" data-w8-active-tab="${resolvedTab}">
       <header class="w8-modal-topbar">
+        <div class="cc-page-mark" aria-hidden="true">${crownMark()}</div>
         <nav class="w8-modal-tabs" aria-label="行者手札与领地分栏">
           ${tabsHtml}
         </nav>
@@ -280,6 +175,8 @@ export async function hydrateWave8ViewDataFromStore(rosterStore, profileId, targ
   if (Array.isArray(out.passports) && out.passports.length > 0) {
     out.activePassport =
       out.passports.find((p) => p.passportId === out.activePassportId) || out.passports[0];
+    out.passport = out.activePassport;
+    out.claimBox = out.activePassport.claimBox || [];
   }
   return out;
 }

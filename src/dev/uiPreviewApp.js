@@ -1,37 +1,14 @@
-/**
- * src/dev/uiPreviewApp.js
- * Lightweight 0-3D-world standalone showcase for verifying L9/L10 CRPG tactile UI screens.
- */
-import '../ui/SvgIconsAndTheme.css';
+// The same controller, events, and stylesheet as the client. No world, transport or save writer.
 import { applyRootDesignTokens } from '../ui/design/index.js';
 import { mountGlyphSpriteSheet } from '../ui/glyphs/index.js';
-import {
-  renderStandardTitleMenuHtml,
-  getTitleMenuStylesCss,
-} from '../ui/hud/TitleMenuView.js';
-import {
-  renderCreatorWizardHtml,
-  getCreatorWizardStylesCss,
-} from '../ui/hud/CreatorWizardView.js';
-import {
-  injectWave8PanelsStyles,
-  renderWave8RosterCodexEstateModalHtml,
-} from '../ui/panels/index.js';
 import { DiegeticHudController } from '../ui/DiegeticHudController.js';
-import { renderMultiplayerCoopLobbyModal } from '../ui/V11ExpansionPanelsUI.js';
+import { LiveWorldMinimapWidget } from '../ui/CartographicAtlasAndPortraits.js';
+import { InteractiveDialogueModalUI } from '../ui/InteractiveDialogueModalUI.js';
 import { resolveZoneRealmPolicy } from '../core/RealmVisibilityPolicy.js';
 import { buildPersonalTravelJournalView } from '../core/DiscoveryJournalRules.js';
 import { getPublicFortuneView } from '../core/HiddenLuckService.js';
 
-function injectStyleTag(id, css) {
-  if (!css || document.getElementById(id)) return;
-  const s = document.createElement('style');
-  s.id = id;
-  s.textContent = css;
-  document.head.appendChild(s);
-}
-
-function buildSampleWave8ViewData() {
+export function buildSampleWave8ViewData() {
   const worlds = [
     {
       worldId: 'world_std01_chronicle',
@@ -56,6 +33,7 @@ function buildSampleWave8ViewData() {
     originWorldId: 'world_std01_chronicle',
     originWorldName: '官方精选大陆',
     originSeedDigest: 'STD1',
+    acquiredGameDay: 27,
     acquiredAt: '2026-12-14T08:15:00Z',
     originalOwnerPassportId: 'pass_thorin_01',
     originalOwnerName: '索林·铜砧',
@@ -74,6 +52,7 @@ function buildSampleWave8ViewData() {
     originWorldId: 'world_free_birch_9a3f',
     originWorldName: '翠环白桦自由星海',
     originSeedDigest: '9A3F',
+    acquiredGameDay: 31,
     acquiredAt: '2026-12-14T09:00:00Z',
     originalOwnerPassportId: 'pass_elira_02',
     originalOwnerName: '艾琳·银叶',
@@ -204,7 +183,7 @@ function buildSampleWave8ViewData() {
       worldId: 'world_free_birch_9a3f',
       worldLabelZh: '翠环白桦自由星海',
       firstWitnessedAt: '2026-12-14T09:10:00Z',
-      witnessPassportId: 'pass_elira_02',
+      witnessPassportId: 'pass_thorin_01',
     },
     {
       entryId: 'disc_saltpan_tracks',
@@ -215,7 +194,7 @@ function buildSampleWave8ViewData() {
       worldId: 'world_std01_chronicle',
       worldLabelZh: '官方精选大陆',
       firstWitnessedAt: '2026-12-14T09:20:00Z',
-      witnessPassportId: 'pass_kael_03',
+      witnessPassportId: 'pass_thorin_01',
     },
   ];
 
@@ -294,51 +273,7 @@ function buildSampleWave8ViewData() {
   };
 }
 
-function renderTitleView(root) {
-  injectStyleTag('preview-title-css', getTitleMenuStylesCss());
-  root.innerHTML = renderStandardTitleMenuHtml({
-    hasSave: true,
-    versionLabel: 'v1.0',
-    rosterSummary: { characterCount: 3, worldCount: 2, activeCharacterName: '索林·铜砧' },
-  });
-}
-
-function renderCreatorView(root) {
-  injectStyleTag('preview-creator-css', getCreatorWizardStylesCss());
-  root.innerHTML = renderCreatorWizardHtml({
-    stepIndex: 3,
-    activeDraft: {
-      name: '索林·铜砧',
-      raceId: 'dwarf',
-      originId: 'copperanvil_smith',
-      classId: 'fighter',
-      homelandId: 'copperanvil_ironvein',
-      birthMode: 'homeland_recommended',
-      worldMode: 'free_random',
-      characterSourceMode: 'create_new_character',
-      difficultyMode: 'balanced',
-      seed: 'CINDER-7042-GORGE',
-    },
-    races: [
-      { id: 'human', name: '晨星人类', summary: '均衡适应' },
-      { id: 'elf', name: '林地精灵', summary: '林境敏捷' },
-      { id: 'dwarf', name: '铜砧盾矮人', summary: '坚毅锻造' },
-    ],
-    classes: [
-      { id: 'fighter', name: '铁壁战士', role: '前锋守御' },
-      { id: 'ranger', name: '巡林游侠', role: '远程狩猎' },
-      { id: 'wizard', name: '奥术学者', role: '元素施法' },
-    ],
-    origins: [
-      { id: 'copperanvil_smith', name: '铜砧炉匠', summary: '铁脉赤砧王都出身' },
-    ],
-  });
-}
-
-function renderHudView(root) {
-  const hud = new DiegeticHudController({ rootEl: root });
-  hud.hideTitleScreen();
-
+function renderHudView(hud, combat, wild) {
   const sampleParty = [
     {
       id: 'p1',
@@ -389,8 +324,10 @@ function renderHudView(root) {
   ];
 
   hud.renderPartyRail(sampleParty, 'p1', 'p1');
-  hud.renderActionDeck(sampleParty[0], null);
-  hud.updateCompassYaw(0.42, '灰帆自由港 (124, 713)');
+  const battle = combat ? { active:true, currentActorId:'p1', round:2, order:sampleParty } : null;
+  hud.renderActionDeck(sampleParty[0], battle);
+  const place = wild ? '白桦林·盐风小径' : '灰帆自由港·钟楼大道';
+  hud.updateCompassYaw(0.42, place);
   hud.updateSeasonWeatherBadge({
     seasonId: 'spring',
     seasonNameZh: '初春',
@@ -398,67 +335,73 @@ function renderHudView(root) {
     phaseZh: '晨间',
     clockText: '09:20',
   });
-  hud.updateRealmBadge(
-    resolveZoneRealmPolicy({
-      hubId: 'hub_grand_freeport',
-      topologyLayer: 'L0_fixed_core',
-      networkOnline: true,
-    })
-  );
-
-  // Set bottom-left location ribbon text if present
-  const locEl = root.querySelector('[data-hook="locationBannerText"], .crpg-location-ribbon-plaque span');
-  if (locEl) locEl.textContent = '灰帆自由港·钟楼大道';
-}
-
-function renderWave8TabView(root, tabId) {
-  injectWave8PanelsStyles(document);
-  const data = buildSampleWave8ViewData();
-  const modalHtml = renderWave8RosterCodexEstateModalHtml(tabId, data);
-  root.innerHTML = `<section class="v10-fullscreen-modal v20-wave8-panels-modal" role="dialog">${modalHtml}</section>`;
-}
-
-function renderCoopView(root) {
-  const html = renderMultiplayerCoopLobbyModal({
-    connectionState: 'CONNECTED',
-    roomCode: 'FREEPORT-07',
-    role: 'host',
-    activeRealmScope: 'shared_hub_public',
-    verifiedPeers: [
-      { peerId: 'peer_elira', displayName: '艾琳·银叶', connected: true, roleZh: '巡林游侠' },
-      { peerId: 'peer_kael', displayName: '凯尔·悬渡', connected: true, roleZh: '吟游诗人' },
-    ],
+  hud.updateRealmBadge(resolveZoneRealmPolicy(wild
+    ? { topologyLayer:'L1', networkOnline:false }
+    : { hubId:'hub_grand_freeport', topologyLayer:'L0_fixed_core', networkOnline:true }));
+  hud.updateRegionalEcologyBriefing({ regionNameZh:place, folded:true });
+  new LiveWorldMinimapWidget({
+    parent:hud.els.uiLayer,
+    initialState:{ playerPos:{ x:124, z:713 }, cameraYaw:.42, seed:'CINDER-PREVIEW' }
   });
-  root.innerHTML = `<section class="v10-fullscreen-modal" role="dialog">${html}</section>`;
 }
 
-function boot() {
-  applyRootDesignTokens?.();
-  mountGlyphSpriteSheet?.();
-
-  const params = new URLSearchParams(window.location.search);
-  const view = params.get('view') || 'journal';
-  const hideChrome = params.get('chrome') === '0';
-
-  const switcher = document.getElementById('preview-switcher');
-  if (switcher) {
-    if (hideChrome) switcher.classList.add('is-hidden');
-    switcher.querySelectorAll('a[data-view]').forEach((a) => {
-      a.classList.toggle('active', a.dataset.view === view);
+export function mountPreview(root, view, params = new URLSearchParams()) {
+  const navigate = (next) => {
+    params.set('view', next);
+    window.location.search = params.toString();
+  };
+  const hud = new DiegeticHudController({ rootEl:root, titleConfig:{
+    hasSave:true, enableMultiplayer:true, hideExitButton:true,
+    rosterSummary:{ characterCount:3, worldCount:2, activeCharacterName:'索林·铜砧' },
+    onContinueGame:() => navigate('hud'), onCreateCharacter:() => navigate('hud'),
+    onOpenMultiplayerCoop:() => hud.v11Panels.openMultiplayerCoopLobbyModal({connectionState:'DISCONNECTED'})
+  } });
+  if (view === 'title' || view === 'creator') {
+    hud.showTitleScreen();
+    if (view === 'creator') hud.openCharacterCreationWizard({
+      step:Number(params.get('step')) || 4, raceId:'dwarf', classId:'fighter',
+      name:'索林·铜砧', seed:'CINDER-7042', onConfirm:() => navigate('hud')
     });
+    return hud;
   }
+  hud.hideTitleScreen();
+  switch (view) {
+    case 'hud':
+    case 'combat':
+      renderHudView(hud, view === 'combat', params.get('realm') === 'wild');
+      break;
+    case 'coop':
+      hud.v11Panels.openMultiplayerCoopLobbyModal({ connectionState:'DISCONNECTED' });
+      break;
+    case 'dialogue':
+      hud.setHudMode('dialogue');
+      new InteractiveDialogueModalUI({ mountParent:root }).openDialogue(
+        { npcId:'dockmaster_hawke', nameZh:'老霍克', occupationId:'harbor_dockmaster' },
+        { hourOfDay:14, weather:'clear' });
+      break;
+    case 'guild': hud.openGuildBoardModal({}); break;
+    case 'cooking': hud.openCookingModal({}); break;
+    case 'fishing': hud.openFishingOverlay({}); break;
+    case 'trade': hud.openRegionalTradeModal({ onSite:true, distanceM:1.5, partyGold:240 }); break;
+    default:
+      hud.openWave8RosterAndCodexModal(['estate','roster'].includes(view) ? view : 'codex', buildSampleWave8ViewData());
+  }
+  return hud;
+}
 
-  const root = document.getElementById('preview-root');
-  if (!root) return;
-
-  if (view === 'title') renderTitleView(root);
-  else if (view === 'creator') renderCreatorView(root);
-  else if (view === 'hud') renderHudView(root);
-  else if (view === 'roster') renderWave8TabView(root, 'roster');
-  else if (view === 'coop') renderCoopView(root);
-  else renderWave8TabView(root, 'codex');
-
+function boot(root) {
+  applyRootDesignTokens();
+  mountGlyphSpriteSheet();
+  const params = new URLSearchParams(window.location.search);
+  const view = params.get('view') || 'title';
+  const nav = document.getElementById('preview-switcher');
+  nav.hidden = params.get('chrome') === '0';
+  for (const link of nav.querySelectorAll('a[data-view]')) {
+    if (link.dataset.view === view) link.setAttribute('aria-current', 'page');
+  }
+  mountPreview(root, view, params);
   window.__UI_PREVIEW_READY__ = view;
 }
 
-boot();
+const root = typeof document !== 'undefined' && document.getElementById('preview-root');
+if (root) boot(root);

@@ -1,3 +1,4 @@
+import { THEME_IMPORT } from '../design/ThemeLink.js';
 /**
  * @file src/ui/hud/WardrobeCatalogAdapter.js
  * 140-Garment Canonical Atlas Key Adapter & Dual-Channel Dye Preview Renderer (WP-04-03).
@@ -232,39 +233,9 @@ export function auditAll140WardrobeAtlasMappings() {
   };
 }
 
+// Legacy standalone consumers load the same theme as the client.
 export function getWardrobeGridStylesCss() {
-  return `
-    .v20-garment-atlas-thumb {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      border-radius: 6px;
-      border: 1px solid rgba(150, 115, 75, 0.55);
-      background: #14171a;
-      box-sizing: border-box;
-    }
-    .v19-wardrobe-owned-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
-      gap: 8px;
-    }
-    .v19-wardrobe-garment-tile {
-      min-width: 84px;
-      min-height: 82px;
-      white-space: nowrap;
-      writing-mode: horizontal-tb;
-    }
-    .v19-wgarment-name-short {
-      max-width: 100%;
-      font-size: 11.5px;
-      color: #EFE6D3;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      writing-mode: horizontal-tb;
-    }
-  `;
+  return THEME_IMPORT;
 }
 
 export default {

@@ -325,14 +325,14 @@ test('L10-02.3 Global Tactile Craft CSS Structure, Zero Blur/!important & Z-Inde
     '.crpg-close-medallion',
     '.v10-fullscreen-modal .v10-modal-panel.v19-counter-shell',
     '.v10-fullscreen-modal .v10-modal-panel.v12-leather-tome-modal',
-    '.v19-counter-shell .v19-detail-card.v19-detail-card',
-    '.v19-counter-shell .v19-focus-card.v19-focus-card',
+    '.v19-counter-shell .v19-detail-card',
+    '.v19-counter-shell .v19-focus-card',
     '.v12-leather-tome-modal .v19-reading-drawer',
     '.v19-counter-shell .v19-tab-btn.is-active',
     '.v12-diegetic-shell .v10-subtab-btn.is-active',
     '.v19-coop-realm-strip',
     '.v19-coop-realm-badge.w8-realm-chip',
-    'section.v19-ots-dialogue-anchor.v19-ots-dialogue-anchor',
+    'section.v19-ots-dialogue-anchor',
     'clip-path: polygon(',
   ]) {
     assert.ok(

@@ -173,10 +173,7 @@ function buildProfessionChipsHtml(professionProgress = []) {
   const list =
     Array.isArray(professionProgress) && professionProgress.length > 0
       ? professionProgress.slice(0, 3)
-      : [
-          { professionId: 'farming', rank: 1 },
-          { professionId: 'cooking', rank: 1 },
-        ];
+      : [];
   return list
     .map((p) => {
       const label = PROFESSION_LABELS_ZH[p.professionId] || p.professionId;
@@ -268,8 +265,9 @@ export function renderRosterAndWorldModePanelHtml(input = {}) {
             const isActive = p.passportId === vm.activePassportId;
             const name = p.identity?.name || '无名旅人';
             const raceZh = resolveRaceLabel(p.identity?.raceId);
-            const classZh = resolvePrimaryClassLabel(p.progression?.classLevels);
-            const crestGlyphId = resolveClassCrestGlyphId(p.progression?.classLevels);
+            const levels = p.progression?.classLevels || { [p.identity?.classId || 'fighter']: 1 };
+            const classZh = resolvePrimaryClassLabel(levels);
+            const crestGlyphId = resolveClassCrestGlyphId(levels);
             const level = Math.max(1, Number(p.progression?.level || 1));
             const craftChipsHtml = buildProfessionChipsHtml(p.progression?.professionProgress);
             const boundWorld = p.homeWorldId ? worldsById.get(p.homeWorldId) : null;
@@ -278,7 +276,7 @@ export function renderRosterAndWorldModePanelHtml(input = {}) {
               boundWorld?.worldDescriptor?.worldName ||
               (p.homeWorldId ? '独立世界' : '未定母界');
             const boundModeBadge =
-              boundWorld?.worldDescriptor?.worldMode === 'official_standard'
+              (boundWorld?.worldDescriptor?.worldMode || boundWorld?.worldMode) === 'official_standard'
                 ? '精选界'
                 : '随机界';
             const travelLabel = TRAVEL_STATE_LABELS_ZH[p.travelState] || '母界';

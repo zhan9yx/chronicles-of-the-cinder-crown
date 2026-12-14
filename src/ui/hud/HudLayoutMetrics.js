@@ -4,8 +4,8 @@
  * creator wizard clipping/wrapping layout calculator for WP-04-03.
  *
  * Budgets enforced across 1280x800, 1440x900, and 1920x1080:
- * - Exploration HUD persistent coverage <= 15% (0.15)
- * - Combat HUD persistent coverage <= 25% (0.25)
+ * - Exploration HUD persistent coverage <= 14%
+ * - Combat HUD persistent coverage <= 22%
  * - Central 50% observation zone clear of permanent Exploration HUD occlusion
  * - Dialogue, Title, and Creator modes strictly hide Exploration & Combat bars
  * - 4-Step Creator Wizard at 1280x800 keeps pinned bottom action bar strictly inside
@@ -31,6 +31,11 @@ export const HUD_COVERAGE_BUDGETS = Object.freeze({
   dialogue: 0.28,
   title: 1.0,
   creator: 1.0,
+});
+
+// Preserve the exported platform limits above. Both live audits use the stricter art targets.
+export const LIVE_HUD_BUDGETS = Object.freeze({
+  ...HUD_COVERAGE_BUDGETS, exploration: 0.14, combat: 0.22,
 });
 
 export const EXPLORATION_AND_COMBAT_BAR_HOOKS = Object.freeze([
@@ -403,8 +408,20 @@ export function computeHudModeLayoutMetrics({
     });
   }
 
+  const measureLive = els && typeof window !== 'undefined' && typeof window.getComputedStyle === 'function' &&
+    window.innerWidth === vw &&
+    window.innerHeight === vh && hud.getHudMode?.() === resolvedMode;
   const widgets = activeIds
-    .map((id) => rects[id])
+    .map((id) => {
+      if (measureLive) {
+        const node = id === 'liveMinimap' ? hud.rootEl?.querySelector?.('.crpg-live-minimap') : els[id];
+        const bounds = node?.getBoundingClientRect?.();
+        if (bounds?.width > 0 && bounds.height > 0 && Number.isFinite(bounds.left + bounds.top)) {
+          return makeBox(id,bounds.left,bounds.top,bounds.width,bounds.height);
+        }
+      }
+      return rects[id];
+    })
     .filter(Boolean);
 
   const rawSumAreaPx2 = Number(
@@ -413,7 +430,7 @@ export function computeHudModeLayoutMetrics({
   const unionAreaPx2 = computeRectanglesUnionAreaPx2(widgets, vw, vh);
   const rawSumCoverageRatio = Number((rawSumAreaPx2 / viewportAreaPx2).toFixed(6));
   const unionCoverageRatio = Number((unionAreaPx2 / viewportAreaPx2).toFixed(6));
-  const budgetRatio = HUD_COVERAGE_BUDGETS[resolvedMode] ?? 0.25;
+  const budgetRatio = LIVE_HUD_BUDGETS[resolvedMode] ?? 0.25;
 
   const { pairOverlaps, totalHudOverlapPx2 } = computePairwiseOverlaps(widgets);
 

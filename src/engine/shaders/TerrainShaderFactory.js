@@ -1,3 +1,4 @@
+import { bindLanternReceiver, patchLanternReceiver } from '../WarmLightPool.js';
 /**
  * @file src/engine/shaders/TerrainShaderFactory.js
  * WP-01-03 Tiered Voxel Terrain PBR Material Factory.
@@ -479,8 +480,10 @@ export class TerrainShaderFactory {
         });
 
         mat.customProgramCacheKey = () => `wp0103-terrain-${key}`;
+        const fires = bindLanternReceiver(mat);
         mat.onBeforeCompile = (shader) => {
           applyTerrainShaderPatch(shader, uniforms, defines);
+          if (materialRole !== TERRAIN_MATERIAL_ROLES.DISTANT_CHUNK) patchLanternReceiver(shader, fires);
           mat.userData.compiledShader = shader;
         };
 

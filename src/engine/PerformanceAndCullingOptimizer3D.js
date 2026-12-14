@@ -723,6 +723,8 @@ export class DistanceTieredEntityScheduler3D {
 
     const t0Sq = this.tier0DistSq;
     const t1Sq = this.tier1DistSq;
+    const holdFullSq = (this.tier0Dist + 1.25) ** 2;
+    const holdMediumSq = (this.tier1Dist + 2) ** 2;
     const t2Sq = this.tier2DistSq;
     const cullOffscreen = this.cullOutOfFrustumActors;
     const shadowGuardSq = this.actorShadowGuardSq;
@@ -939,9 +941,9 @@ export class DistanceTieredEntityScheduler3D {
 
         let tier;
         if (inFrustum) {
-          if (distSq < t0Sq) {
+          if (distSq < (rec.tier === LOD_TIER_0_FULL ? holdFullSq : t0Sq)) {
             tier = LOD_TIER_0_FULL;
-          } else if (distSq <= t1Sq) {
+          } else if (distSq <= (rec.tier === LOD_TIER_1_MEDIUM ? holdMediumSq : t1Sq)) {
             tier = LOD_TIER_1_MEDIUM;
           } else {
             tier = LOD_TIER_2_LOW;
@@ -1138,7 +1140,9 @@ export class DistanceTieredEntityScheduler3D {
           if (!piece.matrixAutoUpdate) piece.matrixAutoUpdate = true;
           if (!piece.visible) piece.visible = true;
 
-          const shadowRangeWithRad = spShadowDist + radius * 0.5;
+          // A bollard should not cost a full building shadow pass at street distance.
+          const limit = radius < 2 ? Math.min(spShadowDist, 14 + 9 * radius) : spShadowDist;
+          const shadowRangeWithRad = limit + radius * .5 + (rec.shadowEnabled ? 1.5 : 0);
           const castShadow = centerDistSq <= shadowRangeWithRad * shadowRangeWithRad;
           if (rec.shadowEnabled !== castShadow) applyShadowState(rec, castShadow);
           if (castShadow && rec.shadowEnabled) {
@@ -1226,6 +1230,7 @@ export class AdaptiveQualityGovernor3D {
     this.renderer = options.renderer || null;
     this.composer = options.composer || null;
     this.scene = options.scene || null;
+    this._lightTraversal = [];
     this.onResize = typeof options.onResize === 'function' ? options.onResize : null;
 
     this.lowFpsThreshold = options.lowFpsThreshold ?? 42;
@@ -1331,7 +1336,8 @@ export class AdaptiveQualityGovernor3D {
   _discoverScenePointLights() {
     if (!this.scene) return;
     this._managedLights.length = 0;
-    const stack = [this.scene];
+    const stack = this._lightTraversal;
+    stack.push(this.scene);
     while (stack.length > 0) {
       const node = stack.pop();
       if (!node) continue;
@@ -6234,6 +6240,8 @@ export function auditV19ZeroGpuAndLightLeak(auditorOrOptimizerOrOptions = {}, op
 
 export class PerformanceAndCullingOptimizer3D {
   constructor(options = {}) {
+    // Synchronous consumers only. Keep packet identities stable across frames.
+    this._packets = { schedule: {}, timing: {}, weather: {}, stream: {}, badge: {}, mask: {}, micro: {} };
     this.renderer = options.renderer || options.sceneRenderer?.renderer || null;
     this.composer = options.composer || options.sceneRenderer?.composer || null;
     this.scene = options.scene || options.sceneRenderer?.scene || null;
@@ -6528,35 +6536,35 @@ export class PerformanceAndCullingOptimizer3D {
       }
     }
 
-    const scheduleStats = this.scheduler.updateFrame({
-      dt,
-      elapsed,
-      camera,
-      entities: params.entities,
-      setPieceGroup: params.setPieceGroup,
-      clusters: params.clusters || this.clusterCuller.clusters,
-      clusterCuller: params.clusters ? null : this.clusterCuller,
-      animateFn: params.animateFn,
-    });
+    const schedulePacket = this._packets.schedule;
+    schedulePacket.dt = dt;
+    schedulePacket.elapsed = elapsed;
+    schedulePacket.camera = camera;
+    schedulePacket.entities = params.entities;
+    schedulePacket.setPieceGroup = params.setPieceGroup;
+    schedulePacket.clusters = params.clusters || this.clusterCuller.clusters;
+    schedulePacket.clusterCuller = params.clusters ? null : this.clusterCuller;
+    schedulePacket.animateFn = params.animateFn;
+    const scheduleStats = this.scheduler.updateFrame(schedulePacket);
 
-    this.governor.update(dt, camera, {
-      rawFrameMs: params.rawFrameMs ?? params.realFrameMs ?? params.wallFrameMs,
-      nowMs: params.nowMs ?? params.timestampMs,
-      simDtSec: params.simDtSec ?? dt,
-      resetWallClock: params.resetWallClock,
-    });
+    const timingPacket = this._packets.timing;
+    timingPacket.rawFrameMs = params.rawFrameMs ?? params.realFrameMs ?? params.wallFrameMs;
+    timingPacket.nowMs = params.nowMs ?? params.timestampMs;
+    timingPacket.simDtSec = params.simDtSec ?? dt;
+    timingPacket.resetWallClock = params.resetWallClock;
+    this.governor.update(dt, camera, timingPacket);
 
     const honestFrameMs =
       this.governor.frameTimeEmaMs ?? this.governor.lastRawFrameMs ?? dt * 1000;
 
-    this.weatherBudgeter.update({
-      frameTimeMs: honestFrameMs,
-      weatherState: params.weatherState,
-      weatherIntensity: params.weatherIntensity,
-      weatherCurtain: params.weatherCurtain || params.weatherSystem,
-      rainbowArcStrength: params.rainbowArcStrength,
-      lightningFlash: params.lightningFlash,
-    });
+    const weatherPacket = this._packets.weather;
+    weatherPacket.frameTimeMs = honestFrameMs;
+    weatherPacket.weatherState = params.weatherState;
+    weatherPacket.weatherIntensity = params.weatherIntensity;
+    weatherPacket.weatherCurtain = params.weatherCurtain || params.weatherSystem;
+    weatherPacket.rainbowArcStrength = params.rainbowArcStrength;
+    weatherPacket.lightningFlash = params.lightningFlash;
+    this.weatherBudgeter.update(weatherPacket);
 
     if (
       this.domainGuard.activeDomain === WORLD_SPACE_DOMAINS.SURFACE_CONTINENT &&
@@ -6564,15 +6572,15 @@ export class PerformanceAndCullingOptimizer3D {
     ) {
       const fp = params.focusPosition || camera?.position;
       if (fp && typeof fp.x === 'number') {
-        this.chunkStreamScheduler.update({
-          focusX: fp.x,
-          focusZ: fp.z,
-          dt,
-          camera,
-          velocity: params.velocity || null,
-          chunkStreamer: params.chunkStreamer || undefined,
-          frameTimeEmaMs: honestFrameMs,
-        });
+        const streamPacket = this._packets.stream;
+        streamPacket.focusX = fp.x;
+        streamPacket.focusZ = fp.z;
+        streamPacket.dt = dt;
+        streamPacket.camera = camera;
+        streamPacket.velocity = params.velocity || null;
+        streamPacket.chunkStreamer = params.chunkStreamer || undefined;
+        streamPacket.frameTimeEmaMs = honestFrameMs;
+        this.chunkStreamScheduler.update(streamPacket);
       }
     }
 
@@ -6580,39 +6588,39 @@ export class PerformanceAndCullingOptimizer3D {
       params.loadedChunks ??
       (this.getLoadedChunkCount ? this.getLoadedChunkCount() : 0);
 
-    this.telemetryBadge.update({
-      fps: this.governor.currentFps,
-      frameTimeMs: this.governor.slidingWindowAvgMs ?? this.governor.frameTimeEmaMs,
-      rawFrameMs: this.governor.lastRawFrameMs,
-      simStepMs: this.governor.lastSimStepMs,
-      drawCalls: params.drawCalls,
-      triangles: params.triangles,
-      loadedChunks,
-      renderer: params.renderer || this.renderer,
-    });
+    const badgePacket = this._packets.badge;
+    badgePacket.fps = this.governor.currentFps;
+    badgePacket.frameTimeMs = this.governor.slidingWindowAvgMs ?? this.governor.frameTimeEmaMs;
+    badgePacket.rawFrameMs = this.governor.lastRawFrameMs;
+    badgePacket.simStepMs = this.governor.lastSimStepMs;
+    badgePacket.drawCalls = params.drawCalls;
+    badgePacket.triangles = params.triangles;
+    badgePacket.loadedChunks = loadedChunks;
+    badgePacket.renderer = params.renderer || this.renderer;
+    this.telemetryBadge.update(badgePacket);
 
     if (params.fiveDomainBundle || params.v19Domain) {
-      this.fiveDomainMask.applyMask({
-        sceneBundle: params.fiveDomainBundle || undefined,
-        domain: params.v19Domain || params.activeDomain || this.fiveDomainMask.activeDomain,
-        stratumFloor: params.activeStratumFloor ?? this.domainGuard.activeStratumFloor,
-        shoreDistanceMeters: params.shoreDistanceMeters,
-        camera,
-        focusPosition: params.focusPosition,
-      });
+      const maskPacket = this._packets.mask;
+      maskPacket.sceneBundle = params.fiveDomainBundle || undefined;
+      maskPacket.domain = params.v19Domain || params.activeDomain || this.fiveDomainMask.activeDomain;
+      maskPacket.stratumFloor = params.activeStratumFloor ?? this.domainGuard.activeStratumFloor;
+      maskPacket.shoreDistanceMeters = params.shoreDistanceMeters;
+      maskPacket.camera = camera;
+      maskPacket.focusPosition = params.focusPosition;
+      this.fiveDomainMask.applyMask(maskPacket);
     }
 
     if (params.microEntities && params.microEntities.length > 0) {
-      this.microEntityScheduler.stepFrame({
-        dt,
-        elapsed,
-        camera,
-        focusPosition: params.focusPosition,
-        domain: params.v19Domain || params.activeDomain || this.fiveDomainMask.activeDomain,
-        stratumFloor: params.activeStratumFloor ?? this.domainGuard.activeStratumFloor,
-        shoreDistanceMeters: params.shoreDistanceMeters ?? this.fiveDomainMask.shoreDistanceMeters,
-        entities: params.microEntities,
-      });
+      const microPacket = this._packets.micro;
+      microPacket.dt = dt;
+      microPacket.elapsed = elapsed;
+      microPacket.camera = camera;
+      microPacket.focusPosition = params.focusPosition;
+      microPacket.domain = params.v19Domain || params.activeDomain || this.fiveDomainMask.activeDomain;
+      microPacket.stratumFloor = params.activeStratumFloor ?? this.domainGuard.activeStratumFloor;
+      microPacket.shoreDistanceMeters = params.shoreDistanceMeters ?? this.fiveDomainMask.shoreDistanceMeters;
+      microPacket.entities = params.microEntities;
+      this.microEntityScheduler.stepFrame(microPacket);
     }
 
     return scheduleStats;
