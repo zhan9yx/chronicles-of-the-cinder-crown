@@ -7,6 +7,7 @@
  */
 
 import { houseEntry } from '../../../core/VoxelV3Architecture.js';
+import { upgradeLabyrinthV3Entry } from './mastercraftPart1.js';
 import { LabyrinthInhabitedStructureBase } from '../../../registry/PolymorphicBaseClasses.js';
 import {
   buildDwellingSpatialPackage,
@@ -771,5 +772,5 @@ export const LABYRINTH_INHABITED_STRUCTURE_ENTRIES = Object.freeze(
 
 function masterEntry(entry) {
   if (entry.id === 'c1_lab_monster_chef_ironpot_safehouse') return houseEntry(entry, 'refuge', [192, 158, 162]);
-  return entry;
+  return upgradeLabyrinthV3Entry(entry);
 }

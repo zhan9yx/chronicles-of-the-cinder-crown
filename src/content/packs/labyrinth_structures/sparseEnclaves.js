@@ -14,6 +14,7 @@ import {
   makeAabbCollider,
 } from './spatialHelpers.js';
 import { buildSubterraneanEnclaveVisual } from './voxelMeshBuilder.js';
+import { upgradeLabyrinthV3Entry } from './mastercraftPart1.js';
 
 const PROSPERITY_STATES_ALL = Object.freeze([
   'ruined',
@@ -643,5 +644,5 @@ function createEnclaveDescriptor(spec) {
 }
 
 export const SUBTERRANEAN_SPARSE_ENCLAVE_ENTRIES = Object.freeze(
-  ENCLAVE_SPECS.map((spec) => createEnclaveDescriptor(spec))
+  ENCLAVE_SPECS.map((spec) => upgradeLabyrinthV3Entry(createEnclaveDescriptor(spec)))
 );
