@@ -38,6 +38,7 @@ import {
   HOMELAND_ZONE_PALETTES,
   SEVEN_HOMELAND_POLITY_IDS,
 } from './homelandSpecs.js';
+import { upgradeHomelandPart1Entry } from './mastercraftPart1.js';
 
 const PACK_ID = 'pack_c6_homeland_spawns_villages';
 const PACK_DOMAIN = 'buildings_rural';
@@ -1987,7 +1988,7 @@ function createHomelandEntry(spec, entryIndex) {
 function buildAllHomelandEntries() {
   const list = [];
   for (let i = 0; i < HOMELAND_SPAWN_SPECS.length; i += 1) {
-    list.push(createHomelandEntry(HOMELAND_SPAWN_SPECS[i], i));
+    list.push(upgradeHomelandPart1Entry(createHomelandEntry(HOMELAND_SPAWN_SPECS[i], i)));
   }
   return Object.freeze(list);
 }
