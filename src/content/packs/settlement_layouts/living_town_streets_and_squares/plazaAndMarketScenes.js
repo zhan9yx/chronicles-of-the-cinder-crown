@@ -10,6 +10,7 @@
  * - Zero smooth primitives; 100% V2 VoxelCraftKernel Baked-AO stepped micro-voxel meshes
  */
 
+import { upgradeStreetPart1Entry } from './mastercraftPart1.js';
 import {
   MAT_MATTE,
   MAT_METAL,
@@ -901,5 +902,5 @@ export const PLAZA_AND_MARKET_SCENE_SPECS = [
 ];
 
 export const PLAZA_AND_MARKET_SCENE_ENTRIES = Object.freeze(
-  PLAZA_AND_MARKET_SCENE_SPECS.map((spec) => createStreetSceneDescriptor(spec))
+  PLAZA_AND_MARKET_SCENE_SPECS.map((spec) => upgradeStreetPart1Entry(createStreetSceneDescriptor(spec)))
 );

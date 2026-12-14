@@ -9,6 +9,7 @@
  * - Zero smooth primitives; 100% V2 VoxelCraftKernel Baked-AO stepped micro-voxel meshes
  */
 
+import { upgradeStreetPart1Entry } from './mastercraftPart1.js';
 import {
   MAT_MATTE,
   MAT_METAL,
@@ -479,5 +480,5 @@ export const ALLEYWAY_CORNER_SPECS = [
 ];
 
 export const ALLEYWAY_CORNER_ENTRIES = Object.freeze(
-  ALLEYWAY_CORNER_SPECS.map((spec) => createStreetSceneDescriptor(spec))
+  ALLEYWAY_CORNER_SPECS.map((spec) => upgradeStreetPart1Entry(createStreetSceneDescriptor(spec)))
 );
