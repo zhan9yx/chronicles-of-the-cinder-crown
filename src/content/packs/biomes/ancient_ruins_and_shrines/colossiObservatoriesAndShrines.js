@@ -17,6 +17,7 @@ import {
   stampShrineOfferings,
   createRuinOrShrineDescriptor,
 } from './ruinVoxelEngine.js';
+import { upgradePart1Entry } from './mastercraftPart1.js';
 
 /* ============================================================================
  * Group 2: 10 Summit Observatories, Ancient Works & Colossus Guardians
@@ -780,5 +781,5 @@ const COLOSSI_OBSERVATORY_AND_SHRINE_SPECS = [
 ];
 
 export const COLOSSI_OBSERVATORY_AND_SHRINE_ENTRIES = Object.freeze(
-  COLOSSI_OBSERVATORY_AND_SHRINE_SPECS.map((spec) => createRuinOrShrineDescriptor(spec))
+  COLOSSI_OBSERVATORY_AND_SHRINE_SPECS.map((spec) => upgradePart1Entry(createRuinOrShrineDescriptor(spec)))
 );
