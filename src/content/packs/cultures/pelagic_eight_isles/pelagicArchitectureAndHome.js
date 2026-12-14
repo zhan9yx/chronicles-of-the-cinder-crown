@@ -1,0 +1,595 @@
+/**
+ * @file src/content/packs/cultures/pelagic_eight_isles/pelagicArchitectureAndHome.js
+ * Buildings (2, ArchitecturalMassingAndDecayBase) and Interior Furnishings
+ * (2, PlaceableInteriorFurnishingBase) for Track C Subagent C3-10 (`cultures/pelagic_eight_isles`).
+ */
+
+import {
+  ARCHITECTURAL_CONDITION_GRADES,
+  ARCHITECTURAL_MASSING_TOPOLOGIES,
+  ArchitecturalMassingAndDecayBase,
+  PlaceableInteriorFurnishingBase,
+} from '../../../../registry/PolymorphicBaseClasses.js';
+import { ASSET_BUDGETS } from '../../../../contracts/validators.js';
+import {
+  PELAGIC_MATERIAL_KEYS,
+  buildPelagicVisual,
+} from './pelagicVoxelMesher.js';
+
+const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
+const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
+
+function makeIconRecipe(id) {
+  return Object.freeze({
+    recipeId: `icon_${id}`,
+    assetId: id,
+    track: 'atlas',
+    projection: 'orthographic',
+    geometryId: `geo_${id}`,
+    azimuthDeg: 35,
+    elevationDeg: 28,
+    bakeResolutionPx: 256,
+    outputSizePx: 96,
+    cameraFramingRatio: 0.85,
+    safePaddingRatio: 0.08,
+    tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
+  });
+}
+
+function makeSocketTransform(socketId, parentBoneId, x, y, z, qx = 0, qy = 0, qz = 0, qw = 1) {
+  return Object.freeze({
+    socketId,
+    parentBoneId,
+    position: Object.freeze({ x, y, z }),
+    rotation: Object.freeze({ x: qx, y: qy, z: qz, w: qw }),
+    scale: UNIT_SCALE,
+    inheritScale: false,
+  });
+}
+
+/* ============================================================================
+ * 1. Two Pelagic Eight Isles Buildings (ArchitecturalMassingAndDecayBase)
+ *    allowSubmergedBelowZero: true | bounds.min.y = -2.4 | doorClearWidthM >= 1.35 | 6-BFS 0 floating
+ * ========================================================================== */
+
+function createPelagicBuildingEntry(spec) {
+  const iconRecipe = makeIconRecipe(spec.id);
+  const budgetCap = ASSET_BUDGETS.building;
+
+  const budget = Object.freeze({
+    category: 'building',
+    geometryMode: 'greedy_micro_voxel',
+    maxPrimitives: budgetCap.maxPrimitives,
+    declaredPrimitives: spec.declaredPrimitives,
+    maxVertices: budgetCap.maxVertices,
+    declaredVertices: spec.declaredVertices,
+    maxDrawCalls: budgetCap.maxDrawCalls,
+    declaredDrawCalls: 2,
+    sharedMaterialKeys: Object.freeze([
+      PELAGIC_MATERIAL_KEYS.OBSIDIAN_CORAL_MASONRY,
+      PELAGIC_MATERIAL_KEYS.THATCH_DRIFTWOOD_TIMBER,
+    ]),
+    instanced: false,
+    voxelSizeMeters: 0.2,
+    usesSmoothPrimitives: false,
+    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
+  });
+
+  const buildingMeta = Object.freeze({
+    buildingRole: spec.buildingRole,
+    polityId: 'kingdom_greyharbor_south',
+    stories: spec.stories,
+    prosperityStatesSupported: Object.freeze(['ruined', 'weathered', 'flourishing', 'prosperous']),
+    doorClearWidthM: spec.doorClearWidthM,
+    doorClearHeightM: spec.doorClearHeightM,
+    floors: Object.freeze(spec.floors),
+    colliders: Object.freeze(spec.colliders),
+    portals: Object.freeze(spec.portals),
+    zeroFloatingVoxelsVerified: true,
+  });
+
+  const entry = Object.freeze({
+    id: spec.id,
+    name: spec.name,
+    nameEn: spec.nameEn,
+    lore: spec.lore,
+    category: 'building',
+    domain: 'cultures',
+    baseClass: 'ArchitecturalMassingAndDecayBase',
+    tags: Object.freeze([...spec.tags]),
+    units: 'meter',
+    upAxis: '+Y',
+    forwardAxis: '+Z',
+    pivotOrigin: 'feet_bottom_center',
+    pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+    allowSubmergedBelowZero: true,
+    bounds: spec.bounds,
+    colliders: buildingMeta.colliders,
+    budget,
+    iconRecipe,
+    buildingMeta,
+    createInstance() {
+      return new ArchitecturalMassingAndDecayBase({
+        id: spec.id,
+        name: spec.name,
+        nameEn: spec.nameEn,
+        lore: spec.lore,
+        icon: iconRecipe.recipeId,
+        tags: [...spec.tags],
+        voxelSize: 0.2,
+        stories: spec.stories,
+        massingTopology: spec.massingTopology,
+        defaultConditionGrade: ARCHITECTURAL_CONDITION_GRADES.PROSPEROUS_DRESSED_STONE,
+        primaryWidthM: spec.primaryWidthM,
+        primaryDepthM: spec.primaryDepthM,
+        primaryWallHeightM: spec.primaryWallHeightM,
+        foundationSkirtDepthM: 2.4,
+        doorSide: '+z',
+        diegeticAnchors: spec.diegeticAnchors,
+      });
+    },
+    buildVisual(ctx = {}) {
+      return buildPelagicVisual(entry, ctx);
+    },
+  });
+
+  return entry;
+}
+
+export const PELAGIC_BUILDING_ENTRIES = Object.freeze([
+  // 1A. c3_pi_bld_obsidian_coral_navigator_shrine (turret_gable)
+  createPelagicBuildingEntry({
+    id: 'c3_pi_bld_obsidian_coral_navigator_shrine',
+    name: '外海黑曜珊瑚海盘引航祠',
+    nameEn: 'Pelagic Obsidian-Coral Sea-Compass Navigator Shrine',
+    lore:
+      '外海八秘岛领航祭司观星测浪的海岬圣祠。底层以火山黑曜石与洁白珊瑚礁条石混砌抗浪阶梯深基座（下探 -2.4 米防悬空），主殿覆漂流船肋与椰棕陡坡顶，东北隅拔起八岛星盘引航角塔，门楣高悬珍珠母贝与海龟甲护航图腾。',
+    buildingRole: 'sacred_navigator_shrine',
+    massingTopology: ARCHITECTURAL_MASSING_TOPOLOGIES.TURRET_GABLE,
+    stories: 2,
+    primaryWidthM: 6.4,
+    primaryDepthM: 4.8,
+    primaryWallHeightM: 5.0,
+    doorClearWidthM: 1.6,
+    doorClearHeightM: 2.4,
+    declaredPrimitives: 19,
+    declaredVertices: 508,
+    tags: [
+      'culture_pelagic_eight_isles',
+      'building',
+      'turret_gable',
+      'navigator_shrine',
+      'obsidian_coral',
+      'greyharbor_south',
+    ],
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -3.0, y: -2.4, z: -2.0 }),
+      max: Object.freeze({ x: 3.6, y: 6.2, z: 2.8 }),
+    }),
+    floors: [
+      Object.freeze({
+        id: 1,
+        domainId: 0,
+        floorId: 0,
+        ownerId: 301,
+        bottomY: -2.4,
+        topY: 0.0,
+        normalX: 0,
+        normalY: 1,
+        normalZ: 0,
+        flags: 17,
+        revision: 1,
+      }),
+      Object.freeze({
+        id: 2,
+        domainId: 0,
+        floorId: 1,
+        ownerId: 301,
+        bottomY: 4.2,
+        topY: 4.4,
+        normalX: 0,
+        normalY: 1,
+        normalZ: 0,
+        flags: 1,
+        revision: 1,
+      }),
+    ],
+    colliders: [
+      Object.freeze({
+        id: 'col_c3_pi_shrine_plinth',
+        kind: 'aabb',
+        layerMask: 1,
+        isTrigger: false,
+        ownerId: 'c3_pi_bld_obsidian_coral_navigator_shrine',
+        floorId: 0,
+        revision: 1,
+        bounds: Object.freeze({
+          min: Object.freeze({ x: -2.8, y: -2.4, z: -2.0 }),
+          max: Object.freeze({ x: 3.6, y: 0.0, z: 2.8 }),
+        }),
+      }),
+      Object.freeze({
+        id: 'col_c3_pi_shrine_rear_wall',
+        kind: 'aabb',
+        layerMask: 1,
+        isTrigger: false,
+        ownerId: 'c3_pi_bld_obsidian_coral_navigator_shrine',
+        floorId: 0,
+        revision: 1,
+        bounds: Object.freeze({
+          min: Object.freeze({ x: -2.6, y: 0.0, z: -1.8 }),
+          max: Object.freeze({ x: 2.2, y: 3.0, z: -1.4 }),
+        }),
+      }),
+      Object.freeze({
+        id: 'col_c3_pi_shrine_turret',
+        kind: 'aabb',
+        layerMask: 1,
+        isTrigger: false,
+        ownerId: 'c3_pi_bld_obsidian_coral_navigator_shrine',
+        floorId: 1,
+        revision: 1,
+        bounds: Object.freeze({
+          min: Object.freeze({ x: 2.2, y: 0.0, z: 0.6 }),
+          max: Object.freeze({ x: 3.4, y: 5.0, z: 2.2 }),
+        }),
+      }),
+    ],
+    portals: [
+      Object.freeze({
+        id: 'portal_c3_pi_shrine_front_entry',
+        fromRoom: 0,
+        toRoom: 1,
+        center: Object.freeze({ x: 0.0, y: 1.2, z: 1.6 }),
+        normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+        width: 1.6,
+        height: 2.4,
+        thresholdY: 0.0,
+        doorState: 'open',
+      }),
+    ],
+    diegeticAnchors: [
+      {
+        anchorId: 'c3_pi_shrine_star_compass_altar',
+        anchorType: 'counter',
+        labelZh: '黑曜石海盘定星祭坛',
+        localOffset: { x: 0.0, y: 0.0, z: -0.4 },
+        yawRad: 0.0,
+        linkedInteraction: 'navigator_star_chart_altar',
+      },
+      {
+        anchorId: 'c3_pi_shrine_beacon_watch',
+        anchorType: 'lease_signboard',
+        labelZh: '角塔珍珠引航火盆位',
+        localOffset: { x: 2.8, y: 4.4, z: 1.4 },
+        yawRad: 0.0,
+        linkedInteraction: 'turret_beacon_brazier',
+      },
+    ],
+  }),
+
+  // 1B. c3_pi_bld_palm_thatch_pearl_diver_lodge (L_wing)
+  createPelagicBuildingEntry({
+    id: 'c3_pi_bld_palm_thatch_pearl_diver_lodge',
+    name: '珍珠湾椰棕高脚采珠人长屋',
+    nameEn: 'Pearl-Bay Palm-Thatch Stilt Diver Longhouse',
+    lore:
+      '八秘岛浅滩采珠氏族聚居的 L 型高脚通风长屋。水下以黑曜珊瑚防浪堤与粗壮铁木桩柱直抵 -2.4 米礁床，架空柚木地板隔绝潮气，前廊悬挂晒珠蚌架与双舷外浮舟修船索具，双坡椰棕顶兼具遮阳与泄雨之效。',
+    buildingRole: 'pearl_diver_stilt_lodge',
+    massingTopology: ARCHITECTURAL_MASSING_TOPOLOGIES.L_WING,
+    stories: 1,
+    primaryWidthM: 6.4,
+    primaryDepthM: 4.8,
+    primaryWallHeightM: 3.2,
+    doorClearWidthM: 1.6,
+    doorClearHeightM: 2.4,
+    declaredPrimitives: 24,
+    declaredVertices: 632,
+    tags: [
+      'culture_pelagic_eight_isles',
+      'building',
+      'L_wing',
+      'pearl_diver_lodge',
+      'palm_thatch',
+      'greyharbor_south',
+    ],
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -3.4, y: -2.4, z: -2.0 }),
+      max: Object.freeze({ x: 3.2, y: 3.8, z: 2.8 }),
+    }),
+    floors: [
+      Object.freeze({
+        id: 1,
+        domainId: 0,
+        floorId: 0,
+        ownerId: 302,
+        bottomY: -0.2,
+        topY: 0.0,
+        normalX: 0,
+        normalY: 1,
+        normalZ: 0,
+        flags: 17,
+        revision: 1,
+      }),
+    ],
+    colliders: [
+      Object.freeze({
+        id: 'col_c3_pi_lodge_stilts_and_deck',
+        kind: 'aabb',
+        layerMask: 1,
+        isTrigger: false,
+        ownerId: 'c3_pi_bld_palm_thatch_pearl_diver_lodge',
+        floorId: 0,
+        revision: 1,
+        bounds: Object.freeze({
+          min: Object.freeze({ x: -3.2, y: -2.4, z: -2.0 }),
+          max: Object.freeze({ x: 3.2, y: 0.0, z: 2.8 }),
+        }),
+      }),
+      Object.freeze({
+        id: 'col_c3_pi_lodge_rear_wall',
+        kind: 'aabb',
+        layerMask: 1,
+        isTrigger: false,
+        ownerId: 'c3_pi_bld_palm_thatch_pearl_diver_lodge',
+        floorId: 0,
+        revision: 1,
+        bounds: Object.freeze({
+          min: Object.freeze({ x: -3.0, y: 0.0, z: -1.8 }),
+          max: Object.freeze({ x: 2.6, y: 2.6, z: -1.4 }),
+        }),
+      }),
+    ],
+    portals: [
+      Object.freeze({
+        id: 'portal_c3_pi_lodge_veranda_door',
+        fromRoom: 0,
+        toRoom: 1,
+        center: Object.freeze({ x: -0.2, y: 1.2, z: 0.6 }),
+        normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+        width: 1.6,
+        height: 2.4,
+        thresholdY: 0.0,
+        doorState: 'open',
+      }),
+    ],
+    diegeticAnchors: [
+      {
+        anchorId: 'c3_pi_lodge_pearl_sorting_counter',
+        anchorType: 'counter',
+        labelZh: '采珠分拣易物长案',
+        localOffset: { x: -0.6, y: 0.0, z: -0.4 },
+        yawRad: 0.0,
+        linkedInteraction: 'shop_or_inn_counter',
+      },
+      {
+        anchorId: 'c3_pi_lodge_hammock_bunk',
+        anchorType: 'bed_rest',
+        labelZh: '侧翼藤编凉席歇脚位',
+        localOffset: { x: 1.8, y: 0.0, z: 1.4 },
+        yawRad: 1.5708,
+        linkedInteraction: 'rest_recovery_bed',
+      },
+    ],
+  }),
+]);
+
+/* ============================================================================
+ * 2. Two Pelagic Interior Furnishings (PlaceableInteriorFurnishingBase)
+ *    bounds.min.y = 0 | complete furnishingMeta & interactionSockets
+ * ========================================================================== */
+
+function createPelagicFurnishingEntry(spec) {
+  const iconRecipe = makeIconRecipe(spec.id);
+  const budgetCap = ASSET_BUDGETS.furnishing;
+
+  const colliders = Object.freeze([
+    Object.freeze({
+      id: `col_${spec.id}_solid`,
+      kind: 'aabb',
+      layerMask: 1,
+      isTrigger: false,
+      ownerId: spec.id,
+      floorId: 0,
+      revision: 1,
+      bounds: spec.bounds,
+    }),
+  ]);
+
+  const interactionSockets = Object.freeze([
+    Object.freeze({
+      id: `sock_${spec.id}_primary`,
+      entityId: spec.id,
+      floorId: 0,
+      actionId: spec.actionId,
+      approachLocal: makeSocketTransform(
+        `sock_${spec.id}_approach`,
+        'root',
+        spec.approachPos.x,
+        0,
+        spec.approachPos.z
+      ),
+      contactLocal: makeSocketTransform(
+        `sock_${spec.id}_contact`,
+        'root',
+        spec.contactPos.x,
+        spec.contactPos.y,
+        spec.contactPos.z
+      ),
+      exitLocal: makeSocketTransform(
+        `sock_${spec.id}_exit`,
+        'root',
+        spec.approachPos.x,
+        0,
+        spec.approachPos.z
+      ),
+      actorAnchor: 'root',
+      approachRadius: 0.85,
+      facingTolerance: 0.55,
+      alignDuration: 0.25,
+      occupancy: 'free',
+      occupantId: null,
+      revision: 1,
+    }),
+  ]);
+
+  const furnishingMeta = Object.freeze({
+    functionalSlotType: spec.functionalSlotType,
+    footprintW: spec.footprintW,
+    footprintD: spec.footprintD,
+    heightM: spec.heightM,
+    requiresFrontAccessClearance: true,
+    colliders,
+    interactionSockets,
+    contributionSpec: Object.freeze({ ...spec.contributionSpec }),
+    iconRecipe,
+  });
+
+  const budget = Object.freeze({
+    category: 'furnishing',
+    geometryMode: 'greedy_micro_voxel',
+    maxPrimitives: budgetCap.maxPrimitives,
+    declaredPrimitives: spec.declaredPrimitives,
+    maxVertices: budgetCap.maxVertices,
+    declaredVertices: spec.declaredVertices,
+    maxDrawCalls: budgetCap.maxDrawCalls,
+    declaredDrawCalls: 2,
+    sharedMaterialKeys: Object.freeze([...spec.sharedMaterialKeys]),
+    instanced: false,
+    voxelSizeMeters: 0.05,
+    usesSmoothPrimitives: false,
+    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
+  });
+
+  const entry = Object.freeze({
+    id: spec.id,
+    name: spec.name,
+    nameEn: spec.nameEn,
+    lore: spec.lore,
+    category: 'furnishing',
+    domain: 'cultures',
+    baseClass: 'PlaceableInteriorFurnishingBase',
+    tags: Object.freeze([...spec.tags]),
+    units: 'meter',
+    upAxis: '+Y',
+    forwardAxis: '+Z',
+    pivotOrigin: 'feet_bottom_center',
+    pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+    bounds: spec.bounds,
+    colliders,
+    interactionSockets,
+    budget,
+    iconRecipe,
+    furnishingMeta,
+    createInstance() {
+      return new PlaceableInteriorFurnishingBase({
+        id: spec.id,
+        name: spec.name,
+        nameEn: spec.nameEn,
+        lore: spec.lore,
+        icon: iconRecipe.recipeId,
+        tags: [...spec.tags],
+        functionalSlotType: spec.functionalSlotType,
+        footprintW: spec.footprintW,
+        footprintD: spec.footprintD,
+        heightM: spec.heightM,
+        voxelSize: 0.05,
+        purchaseCostGp: spec.purchaseCostGp,
+        requiresFrontAccessClearance: true,
+        contributionSpec: spec.contributionSpec,
+        voxelPalette: spec.voxelPalette,
+      });
+    },
+    buildVisual(ctx = {}) {
+      return buildPelagicVisual(entry, ctx);
+    },
+  });
+
+  return entry;
+}
+
+export const PELAGIC_FURNISHING_ENTRIES = Object.freeze([
+  // 2A. c3_pi_furn_driftwood_pearl_barter_counter (counter, 3x1)
+  createPelagicFurnishingEntry({
+    id: 'c3_pi_furn_driftwood_pearl_barter_counter',
+    name: '漂流柚木镶珍珠母贝易物台',
+    nameEn: 'Driftwood Teak and Mother-of-Pearl Barter Counter',
+    lore:
+      '以远洋退役古船漂流厚柚木拼合、四角包镶磨光黑曜石的海岛三格易物柜台。正面嵌有海龟甲纹与虹彩珍珠母贝拼花，台面陈列砗磲分珠盘与贝壳天平。',
+    functionalSlotType: 'counter',
+    footprintW: 3,
+    footprintD: 1,
+    heightM: 1.2,
+    purchaseCostGp: 42,
+    declaredPrimitives: 10,
+    declaredVertices: 256,
+    actionId: 'trade_or_manage_counter',
+    approachPos: { x: 0.0, z: 0.78 },
+    contactPos: { x: 0.0, y: 0.0, z: 0.52 },
+    sharedMaterialKeys: [
+      PELAGIC_MATERIAL_KEYS.THATCH_DRIFTWOOD_TIMBER,
+      PELAGIC_MATERIAL_KEYS.PEARL_TURTLE_INLAY,
+    ],
+    tags: ['culture_pelagic_eight_isles', 'furnishing', 'counter', 'driftwood', 'mother_of_pearl'],
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -1.1, y: 0, z: -0.35 }),
+      max: Object.freeze({ x: 1.1, y: 1.2, z: 0.35 }),
+    }),
+    contributionSpec: {
+      comfortScoreDelta: 4,
+      displaySlotCapacity: 3,
+      storageSlotCapacity: 4,
+      customerSeatCapacity: 0,
+      lightRadiusM: 0,
+    },
+    voxelPalette: {
+      primaryHex: 0x75553c,
+      secondaryHex: 0x383c45,
+      accentHex: 0xdfeee8,
+      emissiveHex: 0xb59148,
+    },
+  }),
+
+  // 2B. c3_pi_furn_woven_rattan_hammock_daybed (bed_rest, 1x3)
+  createPelagicFurnishingEntry({
+    id: 'c3_pi_furn_woven_rattan_hammock_daybed',
+    name: '海风藤编椰木凉席歇脚榻',
+    nameEn: 'Sea-Breeze Woven Rattan and Palm-Timber Hammock Daybed',
+    lore:
+      '八岛采珠人午后避暑歇脚的低矮悬空藤编凉榻。两端以白珊瑚石墩与椰木立柱承托微弧阶梯凉席，配露兜树叶编织凉枕与海龟纹床屏，透气清爽。',
+    functionalSlotType: 'bed_rest',
+    footprintW: 1,
+    footprintD: 3,
+    heightM: 0.85,
+    purchaseCostGp: 36,
+    declaredPrimitives: 11,
+    declaredVertices: 312,
+    actionId: 'rest_on_daybed',
+    approachPos: { x: 0.75, z: 0.0 },
+    contactPos: { x: 0.0, y: 0.35, z: 0.0 },
+    sharedMaterialKeys: [
+      PELAGIC_MATERIAL_KEYS.THATCH_DRIFTWOOD_TIMBER,
+      PELAGIC_MATERIAL_KEYS.WOVEN_FIBER_CLOTH,
+    ],
+    tags: ['culture_pelagic_eight_isles', 'furnishing', 'bed_rest', 'rattan_hammock', 'palm_wood'],
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -0.4, y: 0, z: -1.1 }),
+      max: Object.freeze({ x: 0.4, y: 0.85, z: 1.1 }),
+    }),
+    contributionSpec: {
+      comfortScoreDelta: 8,
+      displaySlotCapacity: 0,
+      storageSlotCapacity: 0,
+      customerSeatCapacity: 1,
+      lightRadiusM: 0,
+    },
+    voxelPalette: {
+      primaryHex: 0x6b4e35,
+      secondaryHex: 0xd4cfc2,
+      accentHex: 0xc9b386,
+      emissiveHex: 0x4f7868,
+    },
+  }),
+]);
+
+export { IDENTITY_QUAT, UNIT_SCALE, makeIconRecipe, makeSocketTransform };

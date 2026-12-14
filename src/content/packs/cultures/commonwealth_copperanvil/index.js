@@ -1,0 +1,453 @@
+/**
+ * @file src/content/packs/cultures/commonwealth_copperanvil/index.js
+ * Track C Carbon Subagent C3-02 (`cultures/commonwealth_copperanvil`):
+ * `pack_c3_culture_commonwealth_copperanvil` — 12 Copperanvil Dwarven Mountain
+ * Commonwealth cultural micro-voxel assets conforming to AssetPackContract v1.
+ */
+
+import {
+  ArchitecturalMassingAndDecayBase,
+  IsekaiRelicAndGuildArtifactBase,
+  MonsterCulinaryIngredientAndDishBase,
+  PlaceableInteriorFurnishingBase,
+  QuestChainGraphBase,
+} from '../../../../registry/PolymorphicBaseClasses.js';
+import { ASSET_BUDGETS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import {
+  buildGreedyMicroVoxelMesh,
+  buildLazyCopperanvilVisualHandle,
+  computeSteppedBounds,
+} from './copperanvilMesher.js';
+import { COPPERANVIL_ASSET_SPECS } from './copperanvilCatalog.js';
+
+export const COPPERANVIL_POLITY_IDS = Object.freeze(['commonwealth_copperanvil']);
+
+export const COPPERANVIL_BASE_CLASSES_USED = Object.freeze([
+  'ArchitecturalMassingAndDecayBase',
+  'PlaceableInteriorFurnishingBase',
+  'IsekaiRelicAndGuildArtifactBase',
+  'MonsterCulinaryIngredientAndDishBase',
+  'QuestChainGraphBase',
+]);
+
+const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
+const STOW_DIAG_QUAT = Object.freeze({
+  x: 0,
+  y: 0,
+  z: Math.SQRT1_2,
+  w: Math.SQRT1_2,
+});
+
+function makeSocketTransform(socketId, parentBoneId, position, rotation = IDENTITY_QUAT) {
+  return Object.freeze({
+    socketId,
+    parentBoneId,
+    position: Object.freeze({ ...position }),
+    rotation,
+    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
+    inheritScale: false,
+  });
+}
+
+function buildBuildingMeta(spec, bounds, colliders) {
+  const mc = spec.massingConfig;
+  const floors = Object.freeze([
+    Object.freeze({
+      id: 1,
+      domainId: 0,
+      floorId: 0,
+      ownerId: 1,
+      bottomY: bounds.min.y,
+      topY: 0,
+      normalX: 0,
+      normalY: 1,
+      normalZ: 0,
+      flags: 17,
+      revision: 1,
+    }),
+    Object.freeze({
+      id: 2,
+      domainId: 0,
+      floorId: 1,
+      ownerId: 1,
+      bottomY: 3.0,
+      topY: 3.2,
+      normalX: 0,
+      normalY: 1,
+      normalZ: 0,
+      flags: 17,
+      revision: 1,
+    }),
+  ]);
+
+  const portalId = `portal_front_${spec.id}`;
+  const portals = Object.freeze([
+    Object.freeze({
+      id: portalId,
+      fromRoom: 0,
+      toRoom: 1,
+      center: Object.freeze({ ...mc.doorPortalCenter }),
+      normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+      width: mc.doorClearWidthM,
+      height: mc.doorClearHeightM,
+      thresholdY: 0,
+      doorState: 'open',
+    }),
+  ]);
+
+  const rooms = Object.freeze([
+    Object.freeze({
+      roomId: 1,
+      floorId: 0,
+      bounds: Object.freeze({
+        center: Object.freeze({ x: 0, y: 1.5, z: 0 }),
+        halfExtents: Object.freeze({
+          x: mc.primaryWidthM * 0.45,
+          y: 1.5,
+          z: mc.primaryDepthM * 0.45,
+        }),
+        orientation: IDENTITY_QUAT,
+      }),
+      roofIds: Object.freeze([101]),
+      wallIds: Object.freeze([201, 202, 203, 204]),
+      adjacentPortals: Object.freeze([portalId]),
+    }),
+  ]);
+
+  return Object.freeze({
+    buildingRole: mc.buildingRole,
+    polityId: 'commonwealth_copperanvil',
+    stories: mc.stories,
+    prosperityStatesSupported: Object.freeze([
+      'ruined',
+      'weathered',
+      'flourishing',
+      'prosperous',
+    ]),
+    doorClearWidthM: mc.doorClearWidthM,
+    doorClearHeightM: mc.doorClearHeightM,
+    floors,
+    colliders,
+    portals,
+    rooms,
+    zeroFloatingVoxelsVerified: true,
+  });
+}
+
+function buildFurnishingMeta(spec, colliders, iconRecipe) {
+  const fc = spec.furnishingConfig;
+  const socketId = `sock_${spec.id}_front`;
+  const interactionSockets = Object.freeze([
+    Object.freeze({
+      id: socketId,
+      entityId: spec.id,
+      floorId: 0,
+      actionId: fc.interactionActionId,
+      approachLocal: makeSocketTransform(socketId, 'root', { x: 0, y: 0, z: 0.85 }),
+      contactLocal: makeSocketTransform(socketId, 'root', { x: 0, y: 0, z: 0.52 }),
+      exitLocal: makeSocketTransform(socketId, 'root', { x: 0, y: 0, z: 0.95 }),
+      actorAnchor: 'feet',
+      approachRadius: 1.35,
+      facingTolerance: 0.65,
+      alignDuration: 0.22,
+      occupancy: 'free',
+      occupantId: null,
+      revision: 1,
+    }),
+  ]);
+
+  return Object.freeze({
+    functionalSlotType: fc.functionalSlotType,
+    footprintW: fc.footprintW,
+    footprintD: fc.footprintD,
+    heightM: fc.heightM,
+    requiresFrontAccessClearance: fc.requiresFrontAccessClearance,
+    colliders,
+    interactionSockets,
+    contributionSpec: Object.freeze({ ...fc.contributionSpec }),
+    iconRecipe,
+  });
+}
+
+function buildGarmentMeta(spec, iconRecipe) {
+  const gc = spec.garmentConfig;
+  return Object.freeze({
+    slot: gc.slot,
+    shellLayer: gc.shellLayer,
+    shellOffsetMeters: gc.shellOffsetMeters,
+    bodyMask: Object.freeze([...gc.bodyMask]),
+    preserveMask: Object.freeze([...gc.preserveMask]),
+    requiredBones: Object.freeze([...gc.requiredBones]),
+    clearanceByRegion: Object.freeze({ ...gc.clearanceByRegion }),
+    incompatibleTags: Object.freeze([...gc.incompatibleTags]),
+    dyeChannels: Object.freeze({
+      primary: true,
+      secondary: true,
+      hardwareFixed: true,
+    }),
+    defaultPrimaryDyeId: gc.defaultPrimaryDyeId,
+    defaultSecondaryDyeId: gc.defaultSecondaryDyeId,
+    collectionId: gc.collectionId,
+    acquisitionChannels: Object.freeze([...gc.acquisitionChannels]),
+    iconRecipe,
+  });
+}
+
+function buildAttachmentProfile(spec, colliders) {
+  const ac = spec.attachmentConfig;
+  return Object.freeze({
+    primarySocket: ac.primarySocket,
+    primaryGrip: makeSocketTransform(ac.primarySocket, 'hand.R', ac.primaryPos, IDENTITY_QUAT),
+    secondarySocket: ac.secondarySocket,
+    secondaryGrip: makeSocketTransform(
+      ac.secondarySocket,
+      'hand.L',
+      ac.secondaryPos,
+      IDENTITY_QUAT
+    ),
+    stowSocket: ac.stowSocket,
+    stowGrip: makeSocketTransform(
+      ac.stowSocket,
+      ac.stowParentBone,
+      ac.stowPos,
+      STOW_DIAG_QUAT
+    ),
+    inheritScale: false,
+    clearanceShapes: colliders,
+    exclusiveChannels: Object.freeze(['HAND_R', 'HAND_L', 'BACK_CENTER']),
+  });
+}
+
+function createCopperanvilInstance(entry, spec) {
+  const basePayload = {
+    id: entry.id,
+    name: entry.name,
+    nameEn: entry.nameEn,
+    lore: entry.lore,
+    tags: entry.tags,
+    icon: entry.iconRecipe.recipeId,
+  };
+
+  if (spec.baseClass === 'ArchitecturalMassingAndDecayBase') {
+    const mc = spec.massingConfig;
+    return new ArchitecturalMassingAndDecayBase({
+      ...basePayload,
+      buildingRole: mc.buildingRole,
+      voxelSize: spec.voxelSizeMeters,
+      stories: mc.stories,
+      massingTopology: mc.massingTopology,
+      primaryWidthM: mc.primaryWidthM,
+      primaryDepthM: mc.primaryDepthM,
+      primaryWallHeightM: mc.primaryWallHeightM,
+      foundationSkirtDepthM: mc.foundationSkirtDepthM,
+    });
+  }
+
+  if (spec.baseClass === 'PlaceableInteriorFurnishingBase') {
+    const fc = spec.furnishingConfig;
+    return new PlaceableInteriorFurnishingBase({
+      ...basePayload,
+      functionalSlotType: fc.functionalSlotType,
+      footprintW: fc.footprintW,
+      footprintD: fc.footprintD,
+      heightM: fc.heightM,
+      voxelSize: spec.voxelSizeMeters,
+      purchaseCostGp: fc.purchaseCostGp,
+      requiresFrontAccessClearance: fc.requiresFrontAccessClearance,
+      contributionSpec: fc.contributionSpec,
+      buildVoxelMeshFn(variantSeed = 0) {
+        return buildGreedyMicroVoxelMesh(spec.boxes, spec.voxelSizeMeters, { variantSeed });
+      },
+    });
+  }
+
+  if (spec.baseClass === 'MonsterCulinaryIngredientAndDishBase') {
+    return new MonsterCulinaryIngredientAndDishBase({
+      ...basePayload,
+      ...spec.culinaryConfig,
+    });
+  }
+
+  if (spec.baseClass === 'QuestChainGraphBase') {
+    return new QuestChainGraphBase({
+      ...basePayload,
+      ...spec.questConfig,
+    });
+  }
+
+  // IsekaiRelicAndGuildArtifactBase (garments, weapons/instruments, S-rank ancestral relic)
+  const inst = new IsekaiRelicAndGuildArtifactBase({
+    ...basePayload,
+    ...spec.relicConfig,
+  });
+  if (entry.garmentMeta) {
+    inst.garmentMeta = entry.garmentMeta;
+  }
+  if (entry.attachmentProfile) {
+    inst.attachmentProfile = entry.attachmentProfile;
+  }
+  return inst;
+}
+
+function createCopperanvilEntryDescriptor(spec) {
+  const categoryCap = ASSET_BUDGETS[spec.category];
+  const bounds = computeSteppedBounds(spec.boxes, spec.voxelSizeMeters);
+
+  const collider = Object.freeze({
+    id: `col_${spec.id}`,
+    kind: 'aabb',
+    layerMask: spec.category === 'garment' || spec.category === 'dish_tableware' ? 2 : 1,
+    isTrigger: spec.category === 'garment' || spec.category === 'dish_tableware',
+    ownerId: spec.id,
+    floorId: 0,
+    revision: 1,
+    tag: `copperanvil_${spec.category}_aabb`,
+    bounds: Object.freeze({
+      min: Object.freeze({
+        x: bounds.min.x,
+        y: spec.allowSubmergedBelowZero ? 0 : bounds.min.y,
+        z: bounds.min.z,
+      }),
+      max: Object.freeze({ ...bounds.max }),
+    }),
+  });
+
+  const colliders = Object.freeze([collider]);
+
+  const iconRecipe = Object.freeze({
+    recipeId: `icon_${spec.id}`,
+    assetId: spec.id,
+    track: 'atlas',
+    projection: 'orthographic',
+    geometryId: `geo_${spec.id}`,
+    azimuthDeg: 38,
+    elevationDeg: 28,
+    bakeResolutionPx: 256,
+    outputSizePx: spec.category === 'building' ? 128 : 96,
+    cameraFramingRatio: 0.85,
+    safePaddingRatio: 0.08,
+    tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
+  });
+
+  const budget = Object.freeze({
+    category: spec.category,
+    geometryMode: 'greedy_micro_voxel',
+    maxPrimitives: categoryCap.maxPrimitives,
+    declaredPrimitives: spec.boxes.length,
+    maxVertices: categoryCap.maxVertices,
+    declaredVertices: spec.declaredVertices,
+    maxDrawCalls: categoryCap.maxDrawCalls,
+    declaredDrawCalls: spec.declaredDrawCalls,
+    sharedMaterialKeys: Object.freeze([...spec.sharedMaterialKeys]),
+    instanced: false,
+    voxelSizeMeters: spec.voxelSizeMeters,
+    usesSmoothPrimitives: false,
+    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
+  });
+
+  const entry = {
+    id: spec.id,
+    name: spec.name,
+    nameEn: spec.nameEn,
+    lore: spec.lore,
+    category: spec.category,
+    domain: 'cultures',
+    baseClass: spec.baseClass,
+    tags: Object.freeze([...spec.tags]),
+    units: 'meter',
+    upAxis: '+Y',
+    forwardAxis: '+Z',
+    pivotOrigin: 'feet_bottom_center',
+    pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+    bounds: Object.freeze({
+      min: Object.freeze({ ...bounds.min }),
+      max: Object.freeze({ ...bounds.max }),
+    }),
+    colliders,
+    budget,
+    iconRecipe,
+    createInstance() {
+      return createCopperanvilInstance(entry, spec);
+    },
+    buildVisual(ctx = {}) {
+      return buildLazyCopperanvilVisualHandle(entry, spec, ctx);
+    },
+  };
+
+  if (spec.allowSubmergedBelowZero === true) {
+    entry.allowSubmergedBelowZero = true;
+  }
+  if (spec.category === 'building') {
+    entry.buildingMeta = buildBuildingMeta(spec, bounds, colliders);
+  }
+  if (spec.category === 'furnishing') {
+    const fm = buildFurnishingMeta(spec, colliders, iconRecipe);
+    entry.furnishingMeta = fm;
+    entry.interactionSockets = fm.interactionSockets;
+  }
+  if (spec.category === 'garment') {
+    entry.garmentMeta = buildGarmentMeta(spec, iconRecipe);
+  }
+  if (spec.attachmentConfig) {
+    entry.attachmentProfile = buildAttachmentProfile(spec, colliders);
+  }
+
+  return Object.freeze(entry);
+}
+
+const COPPERANVIL_ENTRIES = Object.freeze(
+  COPPERANVIL_ASSET_SPECS.map(createCopperanvilEntryDescriptor)
+);
+
+export const pack = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: 'pack_c3_culture_commonwealth_copperanvil',
+  packVersion: '1.0.0',
+  domain: 'cultures',
+  polityIds: COPPERANVIL_POLITY_IDS,
+  baseClassesUsed: COPPERANVIL_BASE_CLASSES_USED,
+  lazyLoadable: true,
+  entries: COPPERANVIL_ENTRIES,
+  async load(scope = null) {
+    const instances = COPPERANVIL_ENTRIES.map((entry) => entry.createInstance());
+    let disposed = false;
+    const loadedRecord = Object.freeze({
+      packId: 'pack_c3_culture_commonwealth_copperanvil',
+      entries: COPPERANVIL_ENTRIES,
+      instances: Object.freeze(instances),
+      dispose() {
+        if (disposed) return;
+        disposed = true;
+      },
+    });
+    if (scope && typeof scope.onDispose === 'function' && !scope.disposed) {
+      scope.onDispose(() => loadedRecord.dispose());
+    }
+    return loadedRecord;
+  },
+  registerInto(registry) {
+    if (!registry || typeof registry !== 'object') {
+      throw new TypeError('WorldContentRegistry instance is required');
+    }
+    let count = 0;
+    for (const entry of COPPERANVIL_ENTRIES) {
+      const inst = entry.createInstance();
+      if (entry.baseClass === 'ArchitecturalMassingAndDecayBase') {
+        registry.registerArchitecturalMassingArchetype(inst);
+      } else if (entry.baseClass === 'PlaceableInteriorFurnishingBase') {
+        registry.registerPlaceableInteriorFurnishing(inst);
+      } else if (entry.baseClass === 'MonsterCulinaryIngredientAndDishBase') {
+        registry.registerMonsterCulinaryEntry(inst);
+      } else if (entry.baseClass === 'QuestChainGraphBase') {
+        registry.registerQuestChain(inst);
+      } else {
+        registry.registerIsekaiRelicOrArtifact(inst);
+      }
+      count += 1;
+    }
+    return count;
+  },
+  dispose() {},
+});
+
+export default pack;
