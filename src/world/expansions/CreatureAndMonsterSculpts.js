@@ -1630,7 +1630,7 @@ function animatePhaseSpiderRig(group, rawState = 'idle', elapsed = 0, dt = 0.016
 /**
  * Animator D: Floating Spectator Beholder Animator
  */
-function animateBeholderRig(group, rawState = 'idle', elapsed = 0, dt = 0.016) {
+function animateGlassbackRig(group, rawState = 'idle', elapsed = 0, dt = 0.016) {
   const rig = group?.userData?.rig;
   if (!rig) return;
   const state = normalizeAnimState(rawState);
@@ -2275,7 +2275,7 @@ function buildMyconidSproutRig(materials, vs, variantSeed = 0) {
 /* ----------------------------------------------------------------------------
  * 6. spectator_beholder (浮空眼魔守卫)
  * -------------------------------------------------------------------------- */
-function buildSpectatorBeholderRig(materials, vs, variantSeed = 0) {
+function buildSpectatorGlassbackRig(materials, vs, variantSeed = 0) {
   const id = 'spectator_beholder';
   const mats = resolveRigMaterials(materials);
 
@@ -2364,7 +2364,7 @@ function buildSpectatorBeholderRig(materials, vs, variantSeed = 0) {
       limbBR: eyestalks[3],
       baseHoverY,
     },
-    animateBeholderRig
+    animateGlassbackRig
   );
 }
 
@@ -11775,7 +11775,7 @@ const animateIsekaiManaSlimeRig = boundIsekaiRigAnimator;
 const animateHermitChestMimicRig = boundIsekaiRigAnimator;
 const animateScreamingMandrakeRig = boundIsekaiRigAnimator;
 const animateBarometzPodLambRig = boundIsekaiRigAnimator;
-const animateAppraisalGrimoireBeholderRig = boundIsekaiRigAnimator;
+const animateAppraisalGrimoireGlassbackRig = boundIsekaiRigAnimator;
 const animateDullahanCommanderRig = boundIsekaiRigAnimator;
 
 /* 1. gelatinous_mana_slime (异界魔核凝胶史莱姆) */
@@ -12943,7 +12943,7 @@ function buildDungeonCleanerBeetleRig(materials, vs = 0.048, variantSeed = 0) {
 }
 
 /* 12. appraisal_grimoire_beholder (异界禁忌魔导书凝视魔) */
-function buildAppraisalGrimoireBeholderRig(materials, vs = 0.048, variantSeed = 0) {
+function buildAppraisalGrimoireGlassbackRig(materials, vs = 0.048, variantSeed = 0) {
   const id = 'appraisal_grimoire_beholder';
   const mats = resolveRigMaterials(materials);
   const pheno = resolveCreatureGeneticPhenotype(id, variantSeed);
@@ -15591,8 +15591,8 @@ const RAW_CREATURE_DEFINITIONS = [
   },
   {
     id: 'spectator_beholder',
-    name: '浮空眼魔守卫',
-    nameEn: 'Spectator Beholder',
+    name: '镜壳兽守卫',
+    nameEn: 'Glassback Sentinel',
     rigCategory: 'floating',
     voxelSize: 0.08,
     icon: 'icon_eye',
@@ -15607,8 +15607,8 @@ const RAW_CREATURE_DEFINITIONS = [
       actions: ['eldritch_blast', 'ray_of_frost', 'guiding_bolt', 'basic_melee'],
       xpReward: 460,
     },
-    buildRigFn: buildSpectatorBeholderRig,
-    animateRigFn: animateBeholderRig,
+    buildRigFn: buildSpectatorGlassbackRig,
+    animateRigFn: animateGlassbackRig,
   },
   {
     id: 'quicksilver_golem',
@@ -16083,7 +16083,7 @@ const RAW_CREATURE_DEFINITIONS = [
     voxelSize: 0.042,
     icon: 'icon_boot',
     tags: ['beast', 'wildlife', 'poultry', 'huntable', 'speak_with_animals', 'meadow'],
-    lore: '拖着斑斓修长尾翎与金绿冠羽的林间山鸡，是剑湾酒馆炉烤野禽料理最推崇的上等食材。',
+    lore: '拖着斑斓修长尾翎与金绿冠羽的林间山鸡，是四国酒馆炉烤野禽料理最推崇的上等食材。',
     combatStats: {
       level: 1,
       maxHp: 8,
@@ -16207,7 +16207,7 @@ const RAW_CREATURE_DEFINITIONS = [
   {
     id: 'metal_king_slime',
     name: '秘银皇冠金属史莱姆',
-    nameEn: 'Mithril-Crowned Metal King Slime',
+    nameEn: 'Veinsilver-Crowned Coinclam',
     rigCategory: 'slime',
     voxelSize: 0.05,
     icon: 'icon_crown',
@@ -17050,14 +17050,14 @@ const RAW_CREATURE_DEFINITIONS = [
   {
     id: 'appraisal_grimoire_beholder',
     name: '异界禁忌魔导书凝视魔',
-    nameEn: 'Forbidden Grimoire Cyclops Beholder',
+    nameEn: 'Forbidden Grimoire Cyclops Glassback',
     rigCategory: 'beholder',
     voxelSize: 0.048,
     icon: 'icon_book',
     tags: ['aberration', 'construct', 'isekai', 'grimoire', 'arcane'],
     lore: '游荡于古代地下书库的烫金魔导书魔物，书页如双翼扇动，中央符文独眼可看穿并反射低阶咒文。',
     combatStats: { level: 5, maxHp: 58, ac: 15, speed: 9.5, xpReward: 230 },
-    buildRigFn: buildAppraisalGrimoireBeholderRig,
+    buildRigFn: buildAppraisalGrimoireGlassbackRig,
     animateRigFn: boundIsekaiRigAnimator,
   },
   {
@@ -20880,7 +20880,7 @@ export const ISEKAI_AND_DUNGEON_MONSTER_CATALOG = Object.freeze([
   Object.freeze({
     id: 'appraisal_grimoire_beholder',
     nameZh: '异界禁忌魔导书凝视魔',
-    nameEn: 'Forbidden Grimoire Cyclops Beholder',
+    nameEn: 'Forbidden Grimoire Cyclops Glassback',
     family: 'aberration_construct',
     habitatFloors: [5, 8],
     habitatBiomes: ['forbidden_library', 'starfall_scriptorium'],

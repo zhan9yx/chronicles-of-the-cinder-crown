@@ -569,7 +569,7 @@ export const V18_WEATHER_PROFILES = Object.freeze({
     nameZh: '盛夏太阳雨双虹',
     shortNameZh: '盛夏太阳雨',
     nameEn: 'Golden Sunshower & Double Rainbow Mist',
-    gameplaySummaryZh: '金阳穿透稀疏银雨并在远空凝成微体素双彩虹弧带，农田自动灌溉生长 +40%，心情与垂钓咬钩率大幅提升',
+    gameplaySummaryZh: '金阳穿透稀疏银雨并在远空凝成双虹弧带，农田自动灌溉生长 +40%，心情与垂钓咬钩率大幅提升',
     sunMultiplier: 0.96,
     hemiMultiplier: 0.90,
     ambientMultiplier: 0.86,
@@ -7815,7 +7815,7 @@ export class SeasonAndWeatherCalendar {
       activeEffectsZh.push('异界春樱与灵花漫舞风：旅途心情士气 +1，游说与交涉检定 +1');
     }
     if (isSunshower) {
-      activeEffectsZh.push('盛夏太阳雨与虹彩水雾：微体素双彩虹悬空，农田自动灌溉生长 +40%，垂钓咬钩率 +28%');
+      activeEffectsZh.push('盛夏太阳雨与虹彩水雾：双虹悬空，农田自动灌溉生长 +40%，垂钓咬钩率 +28%');
     }
     if (isRainOrStorm) {
       activeEffectsZh.push(

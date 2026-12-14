@@ -3102,7 +3102,7 @@ export const INQUISITOR_CLIFF_GAOL = new ArchitecturalComplexBase({
       id: 'enc_inquisitor_gaol_warden',
       name: '黑狱断桥与冷焰档案塔之战',
       recommendedLevel: 5,
-      tacticalNotes: '利用跳跃动作（act_jump）或迷踪步（misty_step）越过 Z=+6.5..+9.5m 断桥裂口直取中庭，再登 Y=12.0m 档案塔压制冷焰司祭。',
+      tacticalNotes: '利用跳跃动作或迷踪步越过 Z=+6.5..+9.5m 断桥裂口直取中庭，再登 Y=12.0m 档案塔压制冷焰司祭。',
       spawns: [
         { templateId: 'sanctum_quicksilver_acolyte', count: 2, pos: { x: 262.5, y: 12.0, z: 188.0 } },
         { templateId: 'false_seal_pikeman', count: 2, pos: { x: 255.0, y: 8.5, z: 198.5 } },

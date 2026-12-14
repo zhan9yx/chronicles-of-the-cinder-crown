@@ -88,12 +88,14 @@ test('static hygiene, 4-level import isolation, 0 middle-dot, 0 smooth primitive
     '../../../../registry/PolymorphicBaseClasses.js',
     '../../../../contracts/validators.js',
     '../../../../core/VoxelCraftKernel.js',
+    '../../../../core/VoxelV3SurfaceCraft.js',
+    '../../../../core/VoxelV3RigKernel.js',
   ]);
   const forbiddenWordRe = /\b(?:sphere|cylinder|cone|torus|capsule|ring|circle|mithril|githyanki)\b/i;
   const forbiddenZhRe = /\u5409斯洋基|吉普赛|\u8ff7宫饭|\u5fae体素模型/;
 
   const jsFiles = collectJsFiles(SUBPACK_DIR);
-  assert.equal(jsFiles.length, 5);
+  assert.equal(jsFiles.length, 6);
 
   for (const absPath of jsFiles) {
     const source = fs.readFileSync(absPath, 'utf8');
@@ -227,7 +229,9 @@ test('registerIntoWorldContentRegistry registers all 28 vehicles across Seafarin
 test('all 28 vehicles enforce >= 12 exposed colors, 6-BFS 0 floating voxels, grounded/waterline bounds alignment, budget compliance, and 0-leak dispose()', () => {
   const seafaringSet = new Set(SEAFARING_VESSEL_ENTRIES.map((e) => e.id));
 
-  for (const entry of pack.entries) {
+  // Exercise every original budget renderer, including the dual-tier entries.
+  for (const asset of pack.entries) {
+    const entry = asset.budgetVariant ?? asset;
     const cap = ASSET_BUDGETS[entry.category];
     assert.deepEqual(entry.pivot, { x: 0, y: 0, z: 0 });
     assert.equal(entry.budget.usesSmoothPrimitives, false);

@@ -7,6 +7,7 @@
  */
 
 import * as THREE from 'three';
+import {standard} from '../core/VoxelV3Standards.js';
 import manifest from '../content/packs/manifest.json' with { type: 'json' };
 
 let PACK_MODULES = {};
@@ -176,6 +177,7 @@ export const AUDIT_12_BY_ID = Object.freeze(
 
 export const CRAFT_FILTER_OPTIONS = Object.freeze([
   Object.freeze({ id: 'all', label: '全部' }),
+  Object.freeze({ id: 'v3_mastercraft', label: '精雕 v3' }),
   Object.freeze({ id: 'v2_sculpted', label: '仅精雕 v2' }),
   Object.freeze({ id: 'v1_legacy', label: '待重雕 v1' }),
 ]);
@@ -313,6 +315,7 @@ export function detectStaticCraftTier(entry, pack = null, manifestRec = null) {
     pack?.craftMeta?.craftTier,
     manifestRec?.craftTier,
   ];
+  if (candidates.includes('v3_mastercraft')) return 'v3_mastercraft';
   for (const val of candidates) {
     if (typeof val === 'string' && val.toLowerCase() === 'v2_sculpted') {
       return 'v2_sculpted';
@@ -370,6 +373,7 @@ export function parseViewerUrlParams(search = '') {
 
   const rawCraft = String(qs.get('craft') || '').trim().toLowerCase();
   const craft =
+    rawCraft === 'v3' || rawCraft === 'v3_mastercraft' ? 'v3_mastercraft' :
     rawCraft === 'v2_sculpted' || rawCraft === 'v2'
       ? 'v2_sculpted'
       : rawCraft === 'v1_legacy' || rawCraft === 'v1'
@@ -599,7 +603,7 @@ export function detectCraftTelemetry({
   );
 
   const aoAnalysis = converted?.aoAnalysis || analyzeVertexColorAO(converted?.geometries || []);
-  const craftTier = explicitV2 || explicitBakedAO ? 'v2_sculpted' : 'v1_legacy';
+  const craftTier = explicitTierCandidates.includes('v3_mastercraft') ? 'v3_mastercraft' : explicitV2 || explicitBakedAO ? 'v2_sculpted' : 'v1_legacy';
 
   const hasBakedAO = explicitBakedAO || aoAnalysis.inferredBakedAO;
   const bakedAoSource = explicitBakedAO
@@ -632,9 +636,10 @@ export function detectCraftTelemetry({
   const triangles = converted?.stats?.totalTriangles ?? 0;
   const drawCalls = converted?.stats?.drawCalls ?? 0;
 
-  const vertexBudget = Number(entry?.budget?.maxVertices || catRule.maxVertices || 6000);
+  const budget = craftTier === 'v3_mastercraft' ? standard(entry) : entry?.budget;
+  const vertexBudget = Number(budget?.maxVertices || catRule.maxVertices || 6000);
   const triangleBudget = Number(entry?.budget?.maxTriangles || Math.round(vertexBudget * 0.5));
-  const drawCallBudget = Number(entry?.budget?.maxDrawCalls || catRule.maxDrawCalls || 3);
+  const drawCallBudget = Number(budget?.maxDrawCalls || catRule.maxDrawCalls || 3);
   const vertexBudgetRatio = vertexBudget > 0 ? vertices / vertexBudget : 0;
   const triangleBudgetRatio = triangleBudget > 0 ? triangles / triangleBudget : 0;
 
@@ -789,7 +794,7 @@ function makeMaterialForKey(materialKey = '', hasVertexColors = true, wireframe 
     metalness = 0.15;
     emissive = 0xffb84d;
     emissiveIntensity = 0.24;
-  } else if (key.includes('water') || key.includes('glass') || key.includes('ice') || key.includes('mist')) {
+  } else if (key.includes('frost_web') || key.includes('water') || key.includes('glass') || key.includes('ice') || key.includes('mist')) {
     roughness = 0.18;
     metalness = 0.05;
     transparent = true;
@@ -907,6 +912,7 @@ function applyNodeTransform(targetObj, srcNode) {
 export function convertHandleToThreeGroup(builtHandle, wireframe = false, lodLevel = 0) {
   const group = new THREE.Group();
   const seen = new Set();
+  const bindings = [];
   const createdGeos = [];
   const createdMats = [];
   let totalVertices = 0;
@@ -936,6 +942,19 @@ export function convertHandleToThreeGroup(builtHandle, wireframe = false, lodLev
   function walk(node, parent) {
     if (!node || typeof node !== 'object' || seen.has(node)) return;
     seen.add(node);
+    if (node.isSubmergedFoundation) return;
+    const joint = node.isBone || node.pivotLocal || node.pivot || node.rotation || node.position;
+    if (joint) {
+      const pivot = new THREE.Group();
+      pivot.name = node.name || node.id || '';
+      applyNodeTransform(pivot, node.position ? node : { ...node, position: node.pivotLocal || node.pivot });
+      parent.add(pivot);
+      parent = pivot;
+      if (Object.isExtensible(node) && !node.isMesh) {
+        node.object3D = pivot;
+        bindings.push(node);
+      }
+    }
 
     if (node.positions && node.positions.length >= 9) {
       addRawGeo(node, node.materialKey || node.sharedMaterialKey || node.material?.key || '', parent, null);
@@ -950,7 +969,7 @@ export function convertHandleToThreeGroup(builtHandle, wireframe = false, lodLev
         node.material?.name ||
         node.channelRole ||
         '';
-      addRawGeo(node.geometry, mKey, parent, node);
+      addRawGeo(node.geometry, mKey, parent, joint ? null : node);
     }
 
     // Guard against double-rendering when a pack populates BOTH buffers and children
@@ -985,12 +1004,12 @@ export function convertHandleToThreeGroup(builtHandle, wireframe = false, lodLev
       }
     }
 
-    if (!hasBuffers && !hasSubMeshes && Array.isArray(node.children) && node.children.length > 0) {
-      const subGroup = new THREE.Group();
-      applyNodeTransform(subGroup, node);
-      parent.add(subGroup);
+    if (!hasSubMeshes && Array.isArray(node.children)) {
       for (const child of node.children) {
-        walk(child, subGroup);
+        // The legacy kernel exposes the same typed arrays through both representations.
+        if (hasBuffers && child.geometry && node.buffers.some(b =>
+          b.positions === child.geometry.attributes?.position?.array)) continue;
+        walk(child, parent);
       }
     }
   }
@@ -1026,7 +1045,11 @@ export function convertHandleToThreeGroup(builtHandle, wireframe = false, lodLev
     geometries: createdGeos,
     aoAnalysis,
     stats: { totalVertices, totalTriangles, drawCalls },
+    syncPose() {
+      for (let i = 0; i < bindings.length; i++) applyNodeTransform(bindings[i].object3D, bindings[i]);
+    },
     dispose() {
+      for (const node of bindings) node.object3D = null;
       for (const g of createdGeos) g.dispose();
       for (const m of createdMats) m.dispose();
     },
@@ -1197,7 +1220,7 @@ export class AssetMuseumViewer {
     const valid = CRAFT_FILTER_OPTIONS.some((o) => o.id === tierId) ? tierId : 'all';
     this.selectedCraftFilter = valid;
     this._syncCraftFilterUi();
-    if (valid !== 'all' && !this._craftProbeDone && !this._craftProbing) {
+    if (valid !== 'all' && valid !== 'v3_mastercraft' && !this._craftProbeDone && !this._craftProbing) {
       await this._probePackCraftTiers();
     }
     this._applyFilter(true);
@@ -1683,7 +1706,7 @@ export class AssetMuseumViewer {
                 'v2_sculpted' ||
               Boolean(h?.stats?.hasBakedAO || root?.stats?.hasBakedAO || root?.userData?.hasBakedAO);
             if (isV2) {
-              t.craftTier = 'v2_sculpted';
+              t.craftTier = h.craftTier === 'v3_mastercraft' ? h.craftTier : 'v2_sculpted';
               t.hasBakedAO = true;
               if (!AUDIT_12_BY_ID[t.entry.id]) packDetectedV2 = true;
             }
@@ -1697,7 +1720,7 @@ export class AssetMuseumViewer {
         if (packDetectedV2) {
           for (const it of items) {
             if (typeof it.entry?.buildVisual === 'function' && !AUDIT_12_BY_ID[it.entry.id]) {
-              it.craftTier = 'v2_sculpted';
+              if (it.craftTier !== 'v3_mastercraft') it.craftTier = 'v2_sculpted';
               it.hasBakedAO = true;
             }
           }
@@ -1783,7 +1806,7 @@ export class AssetMuseumViewer {
             manifestRec: rec,
             entry,
             craftTier: staticTier,
-            hasBakedAO: staticTier === 'v2_sculpted',
+            hasBakedAO: staticTier !== 'v1_legacy',
             searchText: `${entry.name || ''} ${entry.nameEn || ''} ${entry.id || ''} ${rec.packId} ${entry.category || ''} ${(entry.tags || []).join(' ')}`.toLowerCase(),
           });
           totalEntries += 1;
@@ -1827,7 +1850,7 @@ export class AssetMuseumViewer {
         this._selectFilteredIndex(Math.min(this._requestedAuditIndex, this.filteredEntries.length - 1));
       }
     } else {
-      if (this.selectedCraftFilter !== 'all') {
+      if (this.selectedCraftFilter !== 'all' && this.selectedCraftFilter !== 'v3_mastercraft') {
         await this._probePackCraftTiers();
       }
       this._applyFilter(true);
@@ -1877,7 +1900,7 @@ export class AssetMuseumViewer {
     for (let i = 0; i < renderLimit; i += 1) {
       const item = this.filteredEntries[i];
       const auditMeta = AUDIT_12_BY_ID[item.entry.id] || null;
-      const isV2 = item.craftTier === 'v2_sculpted';
+      const isV2 = item.craftTier !== 'v1_legacy';
       const el = document.createElement('button');
       el.type = 'button';
       el.className = 'asset-item';
@@ -1888,7 +1911,8 @@ export class AssetMuseumViewer {
         this.audit12Mode && auditMeta
           ? `<span class="audit-idx">#${String(auditMeta.index + 1).padStart(2, '0')}</span>`
           : '';
-      const tierBadgeHtml = isV2
+      const tierBadgeHtml = item.craftTier === 'v3_mastercraft'
+        ? '<span class="tier-pill tier-pill--v2">v3</span>' : isV2
         ? '<span class="tier-pill tier-pill--v2">v2</span>'
         : '<span class="tier-pill tier-pill--v1">v1</span>';
       const metaSub =
@@ -1957,9 +1981,9 @@ export class AssetMuseumViewer {
     if (!row) return;
     const pill = row.querySelector('.tier-pill');
     if (!pill) return;
-    const isV2 = item.craftTier === 'v2_sculpted';
+    const isV2 = item.craftTier !== 'v1_legacy';
     pill.className = `tier-pill ${isV2 ? 'tier-pill--v2' : 'tier-pill--v1'}`;
-    pill.textContent = isV2 ? 'v2' : 'v1';
+    pill.textContent = item.craftTier === 'v3_mastercraft' ? 'v3' : isV2 ? 'v2' : 'v1';
   }
 
   _stepSelection(delta) {
@@ -2025,9 +2049,13 @@ export class AssetMuseumViewer {
 
     converted.group.position.x -= center.x;
     converted.group.position.z -= center.z;
-    if (Number.isFinite(box.min.y)) {
-      converted.group.position.y -= box.min.y;
-    }
+    const handle = this.activeBuiltHandle;
+    const building = entry.buildingMeta || handle?.buildingMeta || handle?.interiorMeta ||
+      entry.category === 'building' || entry.category === 'complex' || handle?.isSubmergedFoundation ||
+      handle?.groundOffsetY != null;
+    converted.group.position.y = building ? (handle?.groundOffsetY ?? 0) : -box.min.y;
+    if (building) size.y = Math.max(0.1, box.max.y + converted.group.position.y);
+    this._configurePreview(handle, building, size, box.min.y);
 
     // Compute bounding radius BEFORE fitting shadow frustum & camera
     const radius = Math.max(0.18, size.length() * 0.5);
@@ -2099,10 +2127,11 @@ export class AssetMuseumViewer {
     if (subEl) subEl.textContent = `${entry.nameEn || entry.id} | ${packId}`;
 
     if (badgeEl) {
-      const isV2 = telemetry.craftTier === 'v2_sculpted';
+      const isV2 = telemetry.craftTier !== 'v1_legacy';
       badgeEl.className = `craft-seal ${isV2 ? 'craft-seal--v2' : 'craft-seal--v1'}`;
       badgeEl.dataset.craftTier = telemetry.craftTier;
-      badgeEl.innerHTML = isV2
+      badgeEl.innerHTML = telemetry.craftTier === 'v3_mastercraft'
+        ? '<span>精雕 v3</span><span class="seal-code">v3_mastercraft</span>' : isV2
         ? '<span>精雕 v2</span><span class="seal-code">v2_sculpted</span>'
         : '<span>待重雕 v1</span><span class="seal-code">v1_legacy</span>';
     }
@@ -2191,7 +2220,7 @@ export class AssetMuseumViewer {
 
     if (tagsEl) {
       const tags = [];
-      if (telemetry.craftTier === 'v2_sculpted') {
+      if (telemetry.craftTier !== 'v1_legacy') {
         tags.push({ text: 'VoxelCraftKernel 精雕', cls: 'emerald' });
       }
       if (this.activeConverted?.isDataOnly) {
@@ -2215,8 +2244,86 @@ export class AssetMuseumViewer {
     }
   }
 
+  _configurePreview(handle, building, size, minY) {
+    const bar = document.getElementById('preview-controls');
+    bar.replaceChildren();
+    this.activeClip = 'idle';
+    this.paused = false;
+    this.clipTime = 0;
+    this.lastTick = performance.now();
+    const add = (label, action, selected = false) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn';
+      button.textContent = label;
+      button.classList.toggle('active', selected);
+      button.setAttribute('aria-pressed', String(selected));
+      button.onclick = () => {
+        if (action(button) === false) return;
+        for (const other of bar.children) {
+          other.classList.toggle('active', other === button);
+          other.setAttribute('aria-pressed', String(other === button));
+        }
+      };
+      bar.appendChild(button);
+      return button;
+    };
+    if (building) {
+      this.renderer.localClippingEnabled = true;
+      const lower = minY < -.3 ? [new THREE.Plane(new THREE.Vector3(0,1,0), .01)] : [];
+      const clip = height => {
+        const planes = height ? [...lower, new THREE.Plane(new THREE.Vector3(0,-1,0), height)] : lower;
+        this.activeConverted.group.traverse(mesh => {
+          if (!mesh.material) return;
+          mesh.material.clippingPlanes = planes;
+          mesh.material.clipShadows = true;
+          mesh.material.needsUpdate = true;
+        });
+        if (height) {
+          this.pitch = 1.05;
+          this.target.y = height * .45;
+        } else if (this.defaultView) {
+          this.pitch = this.defaultView.pitch;
+          this.target.y = size.y * .46;
+        }
+      };
+      const [first, second] = handle?.interiorMeta?.storyHeightsMeters || [size.y*.45, size.y*.34];
+      clip(0);
+      add('外观', () => clip(0), true);
+      add('二层剖切', () => clip(first + second - .55));
+      add('一层剖切', () => clip(first - .48));
+    }
+    if (typeof handle?.animate === 'function') {
+      const names = ['待机','行走','奔跑','攻击','特技'];
+      const clips = handle.clips || ['idle','walk','run','attack','special'];
+      names.forEach((label, i) => add(label, () => {
+        this.activeClip = clips[i] || 'special';
+        this.clipTime = 0;
+        this.paused = false;
+        pause.textContent = '暂停';
+      }, i === 0));
+      const pause = add('暂停', button => {
+        this.paused = !this.paused;
+        button.textContent = this.paused ? '继续' : '暂停';
+        button.setAttribute('aria-pressed', String(this.paused));
+        return false;
+      });
+    }
+    bar.hidden = !bar.childElementCount;
+  }
+
   _animate() {
-    requestAnimationFrame(() => this._animate());
+    this.nextFrame ??= this._animate.bind(this);
+    requestAnimationFrame(this.nextFrame);
+    const now = performance.now();
+    const handle = this.activeBuiltHandle;
+    if (!this.paused && typeof handle?.animate === 'function') {
+      this.clipTime += Math.min(.1, (now - this.lastTick) / 1000);
+      if (handle.craftTier === 'v2_sculpted') handle.animate(this.activeClip, this.clipTime);
+      else handle.animate(this.clipTime, this.activeClip);
+      if (!handle.rigSchema) this.activeConverted.syncPose();
+    }
+    this.lastTick = now;
     if (this.autoSpin) {
       this.turntableGroup.rotation.y += 0.005;
     }

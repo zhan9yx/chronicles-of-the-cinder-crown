@@ -626,7 +626,7 @@ const RAW_FACTION_CONFIGS = [
     tags: ['mercantile', 'logistics', 'roads', 'sword_coast_council'],
     allies: ['copperanvil_dwarves', 'border_wardens'],
     rivals: ['blackwake_syndicate', 'cinder_crown_cabal'],
-    lore: '执掌剑湾内陆干道货运契约与骡马驿站的商贾同盟，以铁秤与复式账本维系碎石峡谷至鸦冠边城的命脉。',
+    lore: '执掌四国内陆干道货运契约与骡马驿站的商贾同盟，以铁秤与复式账本维系碎石峡谷至鸦冠边城的命脉。',
     philosophy: '商路与账本高于王旗。谁敢用掺铅假银掏空同盟货栈、截断冷铁货运，谁就是行商同盟不死不休的死敌。',
     rankRewards: [
       {
@@ -861,7 +861,7 @@ const RAW_FACTION_CONFIGS = [
     tags: ['defectors', 'abyssal_mint', 'sabotage', 'clandestine'],
     allies: ['blackwake_syndicate'],
     rivals: ['silver_dawn_inquisition', 'wayfarer_guild', 'sunken_bell_abbey'],
-    lore: '从裂冠深渊地下铸币厂逃出的炼金匠师与监炉官，深知大告解官维萨里奥正以魂铸银币献祭整座剑湾，企图暗中炸毁主熔炉自救。',
+    lore: '从裂冠深渊地下铸币厂逃出的炼金匠师与监炉官，深知大告解官维萨里奥正以魂铸银币献祭整座四国，企图暗中炸毁主熔炉自救。',
     philosophy: '我们铸造了喂养深渊的假银，如今唯有亲手将冷铁楔入维萨里奥的炉心，才能在灰烬降临前赎回残命。',
     rankRewards: [
       {
@@ -1094,7 +1094,7 @@ const RAW_FACTION_CONFIGS = [
     tags: ['dwarves', 'cold_iron_smiths', 'mining_guild', 'anti_duergar_goblin'],
     allies: ['wayfarer_guild', 'border_wardens'],
     rivals: ['blackwake_syndicate', 'cinder_crown_cabal'],
-    lore: '世代开采剑湾西北部深层冷铁矿脉的盾矮人工匠公会，正与灰矮人窃矿团伙及断桥地精劫掠者展开激烈血战。',
+    lore: '世代开采四国西北部深层冷铁矿脉的盾矮人工匠公会，正与灰矮人窃矿团伙及断桥地精劫掠者展开激烈血战。',
     philosophy: '好铁不入邪炉！每一块被偷运去铸造深渊假币的铜砧冷铁，都得用窃贼的骨头在砧台上敲回来！',
     rankRewards: [
       {

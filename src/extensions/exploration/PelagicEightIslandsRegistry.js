@@ -53,7 +53,7 @@ export const EXPLICIT_LEGACY_ISLAND_EVIDENCE_CATALOG = Object.freeze([
     legacyId: 'island_03_basalt_guano_crag',
     canonicalIslandId: 'island_06_chalk_cliff_seabird_roost',
     sourceRef: 'src/platform/SteamPlatformAndSaves.js:82',
-    evidenceZh: '信天翁与远洋海鸟筑巢沉积灵肥（maritime_albatross_guano_sack）的唯一海鸟崖岛（旧序号03对应运行态06）。',
+    evidenceZh: '信天翁与远洋海鸟筑巢沉积灵肥的唯一海鸟崖岛（旧序号03对应运行态06）。',
   }),
   Object.freeze({
     legacyId: 'island_04_sunken_galleon_shoal',

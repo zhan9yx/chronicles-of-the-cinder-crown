@@ -343,7 +343,7 @@ function buildCanonicalEntityCatalog() {
   const minorQuestFactions = [
     { id: 'goblin_raiders', nameZh: '断桥劫掠地精部族', defaultStanding: -40, rivals: ['border_wardens', 'wayfarer_guild'] },
     { id: 'duergar_deepforge_clan', nameZh: '灰矮人深炉氏族', defaultStanding: -10, rivals: ['copperanvil_dwarves'] },
-    { id: 'githyanki_astral_vanguard', nameZh: '吉斯洋基星界先遣队', defaultStanding: 0, rivals: [] },
+    { id: 'githyanki_astral_vanguard', nameZh: '崖渡人星界先遣队', defaultStanding: 0, rivals: [] },
   ];
   for (const mf of minorQuestFactions) {
     if (!map.has(mf.id)) {

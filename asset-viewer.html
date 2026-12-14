@@ -227,7 +227,7 @@
 
     .craft-filter-bar {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(2, 1fr);
       gap: 4px;
     }
 
@@ -437,6 +437,8 @@
       z-index: 300;
     }
 
+    #preview-controls { bottom: 64px; white-space: nowrap; overflow-x: auto; }
+    #preview-controls[hidden] { display: none; }
     .dock-title {
       font-family: var(--font-heading);
       font-size: 13.5px;
@@ -687,6 +689,7 @@
             </button>
             <div id="craft-filter-bar" class="craft-filter-bar" role="group" aria-label="工艺分级">
               <button class="craft-filter-btn active" type="button" data-craft-filter="all">全部</button>
+              <button class="craft-filter-btn" type="button" data-craft-filter="v3_mastercraft">精雕 v3</button>
               <button class="craft-filter-btn" type="button" data-craft-filter="v2_sculpted">仅精雕 v2</button>
               <button class="craft-filter-btn" type="button" data-craft-filter="v1_legacy">待重雕 v1</button>
             </div>
@@ -754,7 +757,7 @@
         <div class="tags" id="insp-tags"></div>
       </div>
 
-      <!-- Clean Minimal Gallery Dock -->
+      <div id="preview-controls" class="gallery-dock" role="toolbar" aria-label="模型预览" hidden></div>
       <div class="gallery-dock" role="toolbar" aria-label="画廊快捷控制">
         <button id="btn-prev" class="btn" type="button" title="上一项">←</button>
         <span id="dock-asset-title" class="dock-title">选择左侧资产预览</span>

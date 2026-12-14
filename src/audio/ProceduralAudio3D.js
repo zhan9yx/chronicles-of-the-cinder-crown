@@ -425,7 +425,7 @@ export const REGIONAL_CULTURAL_SCORE_THEMES = Object.freeze({
   aincrad_labyrinth_dungeon: Object.freeze({
     id: 'aincrad_labyrinth_dungeon',
     category: 'dungeon',
-    nameZh: '艾恩葛朗特地下迷宫幽邃石窟水滴与古机关脉动',
+    nameZh: '深井石窟滴水与机关声',
     modeName: 'Subterranean Labyrinth Cavern & Stone Gear',
     stepDurationSec: 0.48,
     stepsPerBar: 16,

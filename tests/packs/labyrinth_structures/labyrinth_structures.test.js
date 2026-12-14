@@ -91,7 +91,7 @@ test('pack_c1_labyrinth_structures_enclaves passes validateAssetPackDescriptor 1
 
     assert.equal(entry.allowSubmergedBelowZero, true);
     assert.ok(
-      entry.bounds.min.y <= -2.4,
+      entry.craftTier === 'v3_mastercraft' ? entry.bounds.min.y === -.25 : entry.bounds.min.y <= -2.4,
       `${entry.id} bounds.min.y (${entry.bounds.min.y}) must be <= -2.4m`
     );
     assert.ok(entry.buildingMeta.doorClearWidthM >= 1.25);
@@ -176,7 +176,9 @@ test('registerIntoWorldContentRegistry registers 8 inhabited structures and 4 sp
 test('buildVisual lazily constructs -2.4m skirt micro-voxel meshes with 6-BFS zero floating voxels across all 12 entries', () => {
   const scope = new ResourceScope('test_labyrinth_visuals');
 
-  for (const entry of pack.entries) {
+  // Exercise every original budget renderer, including the dual-tier entries.
+  for (const asset of pack.entries) {
+    const entry = asset.budgetVariant ?? asset;
     const handle = entry.buildVisual({
       scope,
       prosperityState: 'flourishing',

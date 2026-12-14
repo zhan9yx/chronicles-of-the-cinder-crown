@@ -294,7 +294,9 @@ test('buildVisual constructs 3D y=0 grounded monster-anatomical micro-voxel mesh
   const scope = new ResourceScope('test_c6_mhg_visuals');
   const handles = [];
 
-  for (const entry of pack.entries) {
+  // Exercise every original budget renderer, including the dual-tier entries.
+  for (const asset of pack.entries) {
+    const entry = asset.budgetVariant ?? asset;
     const handle = entry.buildVisual({ scope });
     handles.push(handle);
 

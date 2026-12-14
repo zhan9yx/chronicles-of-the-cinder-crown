@@ -2384,7 +2384,7 @@ export class AtmosphereAndWeather3D {
       const walk = (node) => {
         if (!node) return;
         if (
-          node.name === 'IsolatedAincradLabyrinthInstanceRoot' ||
+          node.name === 'IsolatedDeepwellLabyrinthInstanceRoot' ||
           node.name === 'atmosphere_microvoxel_weather' ||
           node.name === 'atmosphere_celestial_sky_aurora_dome'
         ) {

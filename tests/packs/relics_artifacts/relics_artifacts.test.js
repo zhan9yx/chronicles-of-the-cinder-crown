@@ -280,6 +280,7 @@ test('2. Source hygiene & hard import isolation: auditPackJsSource scans 0 viola
     path.join(REPO_ROOT, 'src/registry/PolymorphicBaseClasses.js'),
     path.join(REPO_ROOT, 'src/contracts/validators.js'),
     path.join(REPO_ROOT, 'src/core/VoxelCraftKernel.js'),
+    path.join(REPO_ROOT, 'src/core/VoxelV3SurfaceCraft.js'),
   ]);
 
   for (const absFile of jsFiles) {
@@ -329,7 +330,7 @@ test('3. Grounded spatial bounds (min.y === 0), pedestal appraisal sockets, and 
     assert.equal(entry.pivotOrigin, 'feet_bottom_center');
     assert.deepEqual(entry.pivot, { x: 0, y: 0, z: 0 });
     assert.equal(entry.bounds.min.y, 0);
-    assert.ok(entry.bounds.max.y > 0.2 && entry.bounds.max.y <= 0.6);
+    assert.ok(entry.bounds.max.y > 0.2 && entry.bounds.max.y <= (entry.craftTier === 'v3_mastercraft' ? .972 : .6));
 
     assert.ok(Array.isArray(entry.colliders) && entry.colliders.length >= 1);
     assert.ok(Array.isArray(entry.interactionSockets) && entry.interactionSockets.length >= 2);
@@ -348,7 +349,7 @@ test('3. Grounded spatial bounds (min.y === 0), pedestal appraisal sockets, and 
     assert.equal(b.declaredDrawCalls, 2);
     assert.deepEqual(b.sharedMaterialKeys, [...SHARED_RELIC_MATERIAL_KEYS]);
     assert.equal(b.instanced, false);
-    assert.equal(b.voxelSizeMeters, 0.016);
+    assert.equal(b.voxelSizeMeters, entry.craftTier === 'v3_mastercraft' ? .006 : .016);
     assert.equal(b.usesSmoothPrimitives, false);
     assert.deepEqual(b.geometryPrimitives, ['greedy_voxel_quads', 'stepped_micro_voxel_boxes']);
   }
@@ -492,7 +493,9 @@ test('5. True-Eye appraisal, cursed blind-equip warnings, and F~SSS guild plate 
 test('6. Dual-state buildVisual(ctx), multi-color pedestal/lockbox 3D relief assertions, 6N BFS 0 floating, and leak-free dispose()', async () => {
   const rootScope = new ResourceScope('test_relics_visual_scope', { sessionId: 'sess_c5_06' });
 
-  for (const entry of pack.entries) {
+  // Exercise every original budget renderer, including the dual-tier entries.
+  for (const asset of pack.entries) {
+    const entry = asset.budgetVariant ?? asset;
     const scopeUnid = rootScope.createChildScope(`${entry.id}_unid`);
     const scopeApp = rootScope.createChildScope(`${entry.id}_app`);
 

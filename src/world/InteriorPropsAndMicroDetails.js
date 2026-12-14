@@ -2593,8 +2593,8 @@ const RAW_WORLD_OUTSKIRTS_ARCHETYPE_DEFS = [
   {
     id: 'dungeon_meshi_cast_iron_hotpot',
     className: 'DungeonMeshiCastIronHotpot',
-    nameZh: '迷宫饭三角铁架黑铁蝎子走路菇浓汤大锅',
-    nameEn: 'Dungeon Meshi Wrought-Iron Tripod Black Cauldron Simmering Creamy Scorpion and Walking-Mushroom Hotpot',
+    nameZh: '铁架蝎菇浓汤锅',
+    nameEn: 'Wrought-Iron Tripod Black Cauldron Simmering Creamy Scorpion and Walking-Mushroom Hotpot',
     group: 'enclave_camp_battlefield',
     v18Domain: 'dungeon_meshi_ecology',
     isV18Expansion: true,

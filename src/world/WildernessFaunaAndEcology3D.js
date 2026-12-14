@@ -616,7 +616,7 @@ export const FAUNA_LOOT_AND_INGREDIENT_TABLE = Object.freeze({
         chance: 0.58,
         minQty: 1,
         maxQty: 2,
-        culinaryBuffZh: '剑湾主厨梦寐以求的钻石级菌菇香料，大幅提升任意炖菜与煎排品质！',
+        culinaryBuffZh: '四国主厨梦寐以求的钻石级菌菇香料，大幅提升任意炖菜与煎排品质！',
       },
     ],
     materialsAndTrophies: [
@@ -1137,7 +1137,7 @@ export const FAUNA_LOOT_AND_INGREDIENT_TABLE = Object.freeze({
   metal_king_slime: Object.freeze({
     creatureId: 'metal_king_slime',
     nameZh: '秘银皇冠金属史莱姆',
-    nameEn: 'Mithril-Crowned Metal King Slime',
+    nameEn: 'Veinsilver-Crowned Coinclam',
     ecologicalRole: 'jrpg_rare_slime',
     temperament: 'elusive_metal_slime',
     nativeBiomes: ['alpine_snow_ridge', 'myconid_sinkhole', 'obsidian_fumarole_rift', 'dragon_fossil_wastes'],
@@ -2655,7 +2655,7 @@ export const FAUNA_LOOT_AND_INGREDIENT_TABLE = Object.freeze({
   spectator_beholder: Object.freeze({
     creatureId: 'spectator_beholder',
     nameZh: '古遗迹守望眼魔',
-    nameEn: 'Arcane Vault Spectator Beholder',
+    nameEn: 'Arcane Vault Glassback Sentinel',
     ecologicalRole: 'dungeon_threshold_sentinel',
     temperament: 'territorial_guardian',
     nativeBiomes: ['myconid_sinkhole', 'dragon_fossil_wastes'],
@@ -2931,7 +2931,7 @@ export const FAUNA_LOOT_AND_INGREDIENT_TABLE = Object.freeze({
     manaStoneGrade: 'E',
     sagaThreadId: 'saga_09_slime_aqueduct_purification_project',
     ingredients: [
-      { itemId: 'ing_dried_slime_gelatin_strips', nameZh: '晾干史莱姆凝胶粉条', nameEn: 'Dried Slime Gelatin Strips', category: 'cooking_dungeon_meshi', rarity: 'uncommon', chance: 1.0, minQty: 1, maxQty: 3, culinaryBuffZh: '烹制《迷宫饭》招牌【大蝎走路菇史莱姆宽粉锅】：全队毒素与酸蚀抗性提升，恢复 2d6+4 生命！' },
+      { itemId: 'ing_dried_slime_gelatin_strips', nameZh: '晾干史莱姆凝胶粉条', nameEn: 'Dried Slime Gelatin Strips', category: 'cooking_dungeon_meshi', rarity: 'uncommon', chance: 1.0, minQty: 1, maxQty: 3, culinaryBuffZh: '烹制《地下食材手册》招牌【大蝎走路菇史莱姆宽粉锅】：全队毒素与酸蚀抗性提升，恢复 2d6+4 生命！' },
       { itemId: 'item_purified_spring_water', nameZh: '史莱姆滤净甘泉水', nameEn: 'Slime-Purified Sweet Spring Water', category: 'cooking_liquid', rarity: 'common', chance: 0.9, minQty: 1, maxQty: 2, culinaryBuffZh: '任何汤锅料理品质提升一阶，解除轻度疲劳。' },
     ],
     materialsAndTrophies: [
@@ -2993,7 +2993,7 @@ export const FAUNA_LOOT_AND_INGREDIENT_TABLE = Object.freeze({
     manaStoneGrade: 'C',
     sagaThreadId: 'saga_01_golden_country_chef',
     ingredients: [
-      { itemId: 'ing_mimic_chela_crab_meat', nameZh: '宝箱怪雪白巨螯蟹肉', nameEn: 'Hermit-Mimic Sweet Chela Crab Meat', category: 'cooking_dungeon_meshi', rarity: 'epic', chance: 1.0, minQty: 1, maxQty: 2, culinaryBuffZh: '烹制《迷宫饭》【盐水清蒸宝箱怪巨螯配蒜香黄油】：全队察觉与解除陷阱检定 +3，最大生命值 +14！' },
+      { itemId: 'ing_mimic_chela_crab_meat', nameZh: '宝箱怪雪白巨螯蟹肉', nameEn: 'Hermit-Mimic Sweet Chela Crab Meat', category: 'cooking_dungeon_meshi', rarity: 'epic', chance: 1.0, minQty: 1, maxQty: 2, culinaryBuffZh: '烹制《地下食材手册》【盐水清蒸宝箱怪巨螯配蒜香黄油】：全队察觉与解除陷阱检定 +3，最大生命值 +14！' },
     ],
     materialsAndTrophies: [
       { itemId: 'mana_stone_grade_c_mimic_prism', nameZh: '赤甲拟态棱魔石(C级)', nameEn: 'Crimson-Shell Mimic Mana Stone (Grade C)', category: 'mana_stone', rarity: 'rare', chance: 0.95, minQty: 1, maxQty: 1 },
@@ -3036,7 +3036,7 @@ export const FAUNA_LOOT_AND_INGREDIENT_TABLE = Object.freeze({
     manaStoneGrade: 'B',
     sagaThreadId: 'saga_01_golden_country_chef',
     ingredients: [
-      { itemId: 'ing_living_armor_abalone_muscle', nameZh: '活动铠甲鲜弹软体贝柱肉', nameEn: 'Living-Armor Plump Mollusk Adductor', category: 'cooking_dungeon_meshi', rarity: 'epic', chance: 1.0, minQty: 1, maxQty: 2, culinaryBuffZh: '烹制《迷宫饭》【蒜香黄油铁板炙烤铠甲贝肉 / 铠甲酒蒸蛤蜊】：护甲 AC +1，物理钝击抗性提升！' },
+      { itemId: 'ing_living_armor_abalone_muscle', nameZh: '活动铠甲鲜弹软体贝柱肉', nameEn: 'Living-Armor Plump Mollusk Adductor', category: 'cooking_dungeon_meshi', rarity: 'epic', chance: 1.0, minQty: 1, maxQty: 2, culinaryBuffZh: '烹制《地下食材手册》【蒜香黄油铁板炙烤铠甲贝肉 / 铠甲酒蒸蛤蜊】：护甲 AC +1，物理钝击抗性提升！' },
     ],
     materialsAndTrophies: [
       { itemId: 'mana_stone_grade_b_colonial_pearl', nameZh: '群生琥珀贝核魔石(B级)', nameEn: 'Colonial Mollusk Pearl Mana Stone (Grade B)', category: 'mana_stone', rarity: 'epic', chance: 0.92, minQty: 1, maxQty: 1 },
@@ -3078,7 +3078,7 @@ export const FAUNA_LOOT_AND_INGREDIENT_TABLE = Object.freeze({
     manaStoneGrade: 'C',
     sagaThreadId: 'saga_01_golden_country_chef',
     ingredients: [
-      { itemId: 'ing_dungeon_scorpion_broth_chela', nameZh: '迷宫大蝎高汤壳髓与雪白螯肉', nameEn: 'Dungeon Scorpion Broth-Shell & Chela Meat', category: 'cooking_dungeon_meshi', rarity: 'rare', chance: 1.0, minQty: 1, maxQty: 2, culinaryBuffZh: '熬制《迷宫饭》第一道经典【大蝎子走路菇史莱姆火锅】：全队生命恢复 +18，毒素豁免获得优势！' },
+      { itemId: 'ing_dungeon_scorpion_broth_chela', nameZh: '迷宫大蝎高汤壳髓与雪白螯肉', nameEn: 'Dungeon Scorpion Broth-Shell & Chela Meat', category: 'cooking_dungeon_meshi', rarity: 'rare', chance: 1.0, minQty: 1, maxQty: 2, culinaryBuffZh: '熬制《地下食材手册》第一道经典【大蝎子走路菇史莱姆火锅】：全队生命恢复 +18，毒素豁免获得优势！' },
     ],
     materialsAndTrophies: [
       { itemId: 'mana_stone_grade_c_scorpion_stinger', nameZh: '琥珀毒晶魔石(C级)', nameEn: 'Amber Stinger Mana Stone (Grade C)', category: 'mana_stone', rarity: 'rare', chance: 0.92, minQty: 1, maxQty: 1 },
@@ -3129,7 +3129,7 @@ export const FAUNA_LOOT_AND_INGREDIENT_TABLE = Object.freeze({
     manaStoneGrade: 'C',
     sagaThreadId: 'saga_01_golden_country_chef',
     ingredients: [
-      { itemId: 'ing_barometz_succulent_lamb_cutlet', nameZh: '植物羊巴罗梅茨果肉排', nameEn: 'Barometz Fruity Crab-Lamb Cutlet', category: 'cooking_dungeon_meshi', rarity: 'epic', chance: 1.0, minQty: 1, maxQty: 2, culinaryBuffZh: '香煎《迷宫饭》梦幻珍馐【巴罗梅茨果香羊排】：兼具帝王蟹鲜甜与蜜果清香，全属性豁免 +1，恢复 3d6 生命！' },
+      { itemId: 'ing_barometz_succulent_lamb_cutlet', nameZh: '植物羊巴罗梅茨果肉排', nameEn: 'Barometz Fruity Crab-Lamb Cutlet', category: 'cooking_dungeon_meshi', rarity: 'epic', chance: 1.0, minQty: 1, maxQty: 2, culinaryBuffZh: '香煎《地下食材手册》梦幻珍馐【巴罗梅茨果香羊排】：兼具帝王蟹鲜甜与蜜果清香，全属性豁免 +1，恢复 3d6 生命！' },
     ],
     materialsAndTrophies: [
       { itemId: 'mana_stone_grade_c_barometz', nameZh: '金荚绵绒魔石(C级)', nameEn: 'Golden-Pod Fleece Mana Stone (Grade C)', category: 'mana_stone', rarity: 'rare', chance: 0.88, minQty: 1, maxQty: 1 },
@@ -3158,7 +3158,7 @@ export const FAUNA_LOOT_AND_INGREDIENT_TABLE = Object.freeze({
     manaStoneGrade: 'S',
     sagaThreadId: 'saga_01_golden_country_chef',
     ingredients: [
-      { itemId: 'ing_aged_red_dragon_roast_sirloin', nameZh: '熟成深渊炎龙厚切里脊排', nameEn: 'Aged Crimson-Dragon Prime Sirloin', category: 'cooking_dungeon_meshi', rarity: 'legendary', chance: 1.0, minQty: 2, maxQty: 3, culinaryBuffZh: '烹制《迷宫饭》终极盛宴【红酒炖炎龙肉排与龙骨烤披萨】：全队最大生命值 +25，攻击与法术伤害 +4，免疫火焰！' },
+      { itemId: 'ing_aged_red_dragon_roast_sirloin', nameZh: '熟成深渊炎龙厚切里脊排', nameEn: 'Aged Crimson-Dragon Prime Sirloin', category: 'cooking_dungeon_meshi', rarity: 'legendary', chance: 1.0, minQty: 2, maxQty: 3, culinaryBuffZh: '烹制《地下食材手册》终极盛宴【红酒炖炎龙肉排与龙骨烤披萨】：全队最大生命值 +25，攻击与法术伤害 +4，免疫火焰！' },
     ],
     materialsAndTrophies: [
       { itemId: 'mana_stone_grade_s_crimson_dragon_heart', nameZh: '深渊炎龙熔炉逆鳞大魔核(S级)', nameEn: 'Crimson Dragon Furnace Mana-Heart (Grade S)', category: 'mana_stone', rarity: 'legendary', chance: 1.0, minQty: 1, maxQty: 1 },
@@ -3200,7 +3200,7 @@ export const FAUNA_LOOT_AND_INGREDIENT_TABLE = Object.freeze({
   appraisal_grimoire_beholder: Object.freeze({
     creatureId: 'appraisal_grimoire_beholder',
     nameZh: '异界禁忌魔导书凝视魔',
-    nameEn: 'Forbidden Appraisal-Grimoire Beholder',
+    nameEn: 'Forbidden Appraisal-Grimoire Glassback',
     ecologicalRole: 'eclipse_arcane_anomaly',
     temperament: 'eclipse_nocturnal_elite',
     nativeBiomes: ['dragon_fossil_wastes', 'willow_reed_marsh', 'myconid_sinkhole'],
@@ -3325,7 +3325,7 @@ export const FAUNA_LOOT_AND_INGREDIENT_TABLE = Object.freeze({
     manaStoneGrade: 'B',
     sagaThreadId: 'saga_01_golden_country_chef',
     ingredients: [
-      { itemId: 'ing_dryad_blossom_nectar_gourd', nameZh: '花灵蜜露甜瓜与糖渍花瓣', nameEn: 'Dryad Blossom Nectar-Gourd & Candied Petals', category: 'cooking_dungeon_meshi', rarity: 'epic', chance: 1.0, minQty: 1, maxQty: 2, culinaryBuffZh: '烹制《迷宫饭》【奶香浓汤炖花灵甜瓜盅】：恢复法术专注并立刻回复 1 个一环/二环法术位！' },
+      { itemId: 'ing_dryad_blossom_nectar_gourd', nameZh: '花灵蜜露甜瓜与糖渍花瓣', nameEn: 'Dryad Blossom Nectar-Gourd & Candied Petals', category: 'cooking_dungeon_meshi', rarity: 'epic', chance: 1.0, minQty: 1, maxQty: 2, culinaryBuffZh: '烹制《地下食材手册》【奶香浓汤炖花灵甜瓜盅】：恢复法术专注并立刻回复 1 个一环/二环法术位！' },
     ],
     materialsAndTrophies: [
       { itemId: 'mana_stone_grade_b_blossom_amber', nameZh: '繁花木灵琥珀魔石(B级)', nameEn: 'Blossom-Spirit Amber Mana Stone (Grade B)', category: 'mana_stone', rarity: 'epic', chance: 0.9, minQty: 1, maxQty: 1 },
@@ -3355,7 +3355,7 @@ export const FAUNA_LOOT_AND_INGREDIENT_TABLE = Object.freeze({
     manaStoneGrade: 'A',
     sagaThreadId: 'saga_01_golden_country_chef',
     ingredients: [
-      { itemId: 'ing_dullahan_chill_soulflame_salt', nameZh: '圣水净化冥火急冻灵盐', nameEn: 'Purified Soulflame Instant-Chill Culinary Salt', category: 'cooking_dungeon_meshi', rarity: 'epic', chance: 1.0, minQty: 1, maxQty: 2, culinaryBuffZh: '调制《迷宫饭》深层奇珍【冥盐急冻花灵蜜果雪葩冰激凌】：全队士气大振，暗蚀与寒冷豁免 +3！' },
+      { itemId: 'ing_dullahan_chill_soulflame_salt', nameZh: '圣水净化冥火急冻灵盐', nameEn: 'Purified Soulflame Instant-Chill Culinary Salt', category: 'cooking_dungeon_meshi', rarity: 'epic', chance: 1.0, minQty: 1, maxQty: 2, culinaryBuffZh: '调制《地下食材手册》深层奇珍【冥盐急冻花灵蜜果雪葩冰激凌】：全队士气大振，暗蚀与寒冷豁免 +3！' },
     ],
     materialsAndTrophies: [
       { itemId: 'mana_stone_grade_a_dullahan_core', nameZh: '魔王军干部冥焰暗金大魔核(A级)', nameEn: 'Demon-General Soulflame Great Mana-Core (Grade A)', category: 'mana_stone', rarity: 'legendary', chance: 1.0, minQty: 1, maxQty: 1 },
@@ -13247,7 +13247,7 @@ export class WildernessFaunaManager3D {
       hostileFactionId: entity.hostileFactionId,
       unlockedMountId: null,
       unlockedPackBeastId: null,
-      message: `${entity.nameZh}充满敌意与野性，无法直接投喂驯服。可尝试远距执行【study_monster_ecology】撰写魔物生态观察笔记以洞察其弱点！`,
+      message: `${entity.nameZh}充满敌意与野性，无法直接投喂驯服。可尝试远距执行【观察生态】记录魔物习性以洞察其弱点！`,
     };
   }
 
@@ -13351,7 +13351,7 @@ export class WildernessFaunaManager3D {
       const harvestedItems = [
         {
           itemId: 'ing_mandrake_plump_tuber_root',
-          nameZh: '高品质《迷宫饭》甜脆曼德拉块根',
+          nameZh: '高品质《地下食材手册》甜脆曼德拉块根',
           category: 'cooking_dungeon_meshi',
           rarity: 'rare',
           qty: hasWarmHoneyTea ? 3 : 2,
@@ -13395,7 +13395,7 @@ export class WildernessFaunaManager3D {
         sagaEcho,
         unlockedMountId: null,
         unlockedPackBeastId: null,
-        message: `你通过${protectionMethodZh}，毫发无伤地采获了白胖饱满的【高品质《迷宫饭》甜脆曼德拉块根 x${harvestedItems[0].qty}】与【催眠草灵棱魔石(D级)】，触发故事线回响（${sagaEcho.shortSagaId}）！`,
+        message: `你通过${protectionMethodZh}，毫发无伤地采获了白胖饱满的【高品质《地下食材手册》甜脆曼德拉块根 x${harvestedItems[0].qty}】与【催眠草灵棱魔石(D级)】，触发故事线回响（${sagaEcho.shortSagaId}）！`,
       };
     }
 

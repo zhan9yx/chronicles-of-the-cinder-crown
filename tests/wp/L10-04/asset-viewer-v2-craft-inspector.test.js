@@ -240,7 +240,7 @@ test('L10-04.3 Craft Telemetry Detects v2_sculpted, Baked Vertex AO, Metric WxDx
 test('L10-04.4 Craft Tier Filter & Audit-12 Curated Playlist Filtering Work Deterministically', () => {
   assert.deepEqual(
     CRAFT_FILTER_OPTIONS.map((o) => o.label),
-    ['全部', '仅精雕 v2', '待重雕 v1']
+    ['全部', '精雕 v3', '仅精雕 v2', '待重雕 v1']
   );
 
   // Build synthetic catalog containing all 12 audit items (with 3 upgraded to v2_sculpted) + 2 extra items

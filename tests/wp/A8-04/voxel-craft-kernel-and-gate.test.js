@@ -124,7 +124,7 @@ test('A8-04-3: Tapered blade sculptor & check-asset-craft gate detect legacy v1 
   assert.ok(bladeHandle.stats.vertexCount >= CRAFT_CATEGORY_RULES.weapon_tool.minVertices);
   bladeHandle.dispose();
 
-  // Verify craft audit gate runs on a real legacy pack and accurately flags missing baked AO
+  // The production crop pack now has baked AO. Exercise it and inject a missing-AO regression separately.
   const audit = await runAssetCraftAudit({
     packId: 'pack_c7_seasonal_crops_orchards_fish',
     samplePerPack: 2,
@@ -132,8 +132,22 @@ test('A8-04-3: Tapered blade sculptor & check-asset-craft gate detect legacy v1 
   });
   assert.equal(audit.summary.packsAudited, 1);
   assert.ok(audit.summary.entriesSampled >= 2);
+  assert.equal(audit.summary.bakedAoCount, 2);
+  const legacy = await runAssetCraftAudit({
+    packId: 'pack_c7_seasonal_crops_orchards_fish',
+    samplePerPack: 2,
+    strictV2: true,
+    async loadModule(url) {
+      const {pack} = await import(url);
+      return {pack:{...pack, entries:pack.entries.map(e=>({...e, buildVisual(ctx){
+        const h=e.buildVisual(ctx);
+        return {object3D:{buffers:h.object3D.buffers},dispose:()=>h.dispose()};
+      }}))}};
+    },
+  });
+  assert.equal(legacy.ok, false);
   assert.ok(
-    audit.summary.violations.some((v) => v.issues.some((i) => i.code === 'MISSING_BAKED_AO')),
+    legacy.summary.violations.some((v) => v.issues.some((i) => i.code === 'MISSING_BAKED_AO')),
     'Craft gate must flag legacy v1 packs missing 26-neighbor baked AO'
   );
 

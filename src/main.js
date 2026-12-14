@@ -1979,7 +1979,7 @@ class CinderCrownSteamApp {
       onLoadSlot: (slotId) => this._loadFromSlot(slotId),
       onExportSave: (slotId) => {
         this.steam.saves.exportSaveToJsonFile(slotId || 'slot_1', this._captureSavePayload());
-        this.hud.showRegionBanner('卷宗已导出', 'V11 存档 JSON 已生成供跨设备备份与迁移');
+        this.hud.showRegionBanner('卷宗已导出', '存档已导出，可在其他设备上导入');
       }
     });
 
@@ -9256,7 +9256,7 @@ class CinderCrownSteamApp {
           id: wp.placementId,
           marketId: wp.marketId,
           settlementId: wp.settlementId,
-          name: wp.nameZh || '剑湾商贸行会货栈驿站',
+          name: wp.nameZh || '四国商贸行会货栈驿站',
           title: '悬臂滑轮吊装楼 | 敞轩算盘柜台 | 四方政体行商贸易 [T]',
           kind: 'trade_waystation',
           is3DTradeWaystationBuilding: true,
@@ -9326,7 +9326,7 @@ class CinderCrownSteamApp {
       const ent = {
         id: `dock_${spot.id}`,
         name: spot.name,
-        title: `${mesh.userData?.pierArchetypeNameZh || '地域多态垂钓栈桥渔屋'}（点击挥竿或按 [F]）`,
+        title: `${mesh.userData?.pierArchetypeNameZh || '垂钓栈桥'}（点击挥竿或按 [F]）`,
         kind: 'fishing_spot',
         spotId: spot.id,
         spot,
@@ -11581,7 +11581,7 @@ class CinderCrownSteamApp {
       category: 'fish',
       baseValue: Number(catchResult.goldValue || fishDef.marketPriceGp || 18),
       icon: 'icon_fish_hook',
-      description: fishDef.flavorDesc || '剑湾水域鲜活渔获'
+      description: fishDef.flavorDesc || '四国水域鲜活渔获'
     };
     this.tradeSystem.addItemToParty(fishItemObj, 1);
     this._addItemToInventory(catchResult.fishId, 1, {
@@ -12708,7 +12708,7 @@ class CinderCrownSteamApp {
 
     this.hud.openCinematicDialogue({
       speakerName: fauna.nameZh,
-      speakerTitle: fauna.creatureId === 'metal_king_slime' ? '稀有传奇魔物奇遇' : '剑湾野外生态生灵',
+      speakerTitle: fauna.creatureId === 'metal_king_slime' ? '稀有传奇魔物奇遇' : '四国野外生态生灵',
       text:
         fauna.creatureId === 'metal_king_slime'
           ? '林间草叶上正跳跃着一只头顶秘银微缩王冠的【秘银皇冠金属史莱姆】！它全身折射着镜面寒光，随时可能溜之大吉！'
@@ -14341,7 +14341,7 @@ class CinderCrownSteamApp {
         guild_hall: '左键点击对焦【灰星冒险者公会大楼】并查阅火漆悬赏榜 [G]',
         guild_npc: '左键点击对焦公会门廊，办理冒险者铭牌、委托盖印与魔物料理 [G]',
         blacksmith_forge: '左键点击踏入【百兵炉火铁匠锻造工坊】开炉铸造 12 系实战兵刃',
-        trade_waystation: '左键点击进入【剑湾商贸行会货栈驿站】跨区贸易与押镖 [T]',
+        trade_waystation: '左键点击进入【四国商贸行会货栈驿站】跨区贸易与押镖 [T]',
         trade_caravan_vehicle: '左键点击核验四方政体行商镖车货单与护航契约 [T]',
         fishing_spot: '左键点击挥动 3D 鱼竿垂钓 [F]',
         cooking_cauldron: '左键点击在沸腾铁锅烹调料理 [K]',
@@ -14354,7 +14354,7 @@ class CinderCrownSteamApp {
         labyrinth_next_portal: '左键点击踏入飞升传送阵前往下一阶层',
         labyrinth_exit_pad: '左键点击打开迷宫传送门面板或脱离迷宫 [U]',
         homestead_farm: '左键点击管理【向阳河湾 12 垄农田与畜牧牧场】 [H]',
-        log_horizon_encounter: '左键点击展开【记录的地平线：动态世界奇遇卷轴】 [E]',
+        log_horizon_encounter: '左键点击展开【地方见闻】 [E]',
         loot_chest: '左键点击开启搜刮随机词缀装备',
         hazard_barrel: '可被火焰或重击引爆 (3.5m 爆轰)',
         dungeon_mech: '左键点击操作机关 / 法术破拆'
@@ -15260,7 +15260,7 @@ class CinderCrownSteamApp {
     const introText =
       comp.introScene ||
       comp.recruitmentScene ||
-      `${ent.name}审视着你手中的灰铁货契：“整条剑湾北道都在暗中调运冷铁与水银。带上我，我们一起把藏在幕后的铸冠人揪出来。”`;
+      `${ent.name}审视着你手中的灰铁货契：“整条四国北道都在暗中调运冷铁与水银。带上我，我们一起把藏在幕后的铸冠人揪出来。”`;
     const skillName = comp.recruitCheck?.skill || '游说';
     const dc = comp.recruitCheck?.dc || 12;
 
@@ -18366,7 +18366,7 @@ class CinderCrownSteamApp {
             cookingStations: isOverworldDomain ? minimapFeatures.cookingStations : [],
             fauna: isOverworldDomain ? minimapFeatures.fauna : [],
             regionName: isOverworldDomain
-              ? curLoc?.nameZh || '剑湾北境'
+              ? curLoc?.nameZh || '四国北境'
               : domainCtx.dungeonNameZh || this.currentRegionName || '幽暗地域迷宫',
             seed: this.seed,
             mapDomainResolver: this.mapDomainResolver || null
@@ -19699,7 +19699,7 @@ class CinderCrownSteamApp {
           id: `lab_gourmet_pot_${house.id}`,
           houseId: house.id,
           name: `${house.nameZh || '铁锅安全屋'}：沸腾魔物料理锅`,
-          title: `左键点击起锅炖煮【${house.campPotAnchor.recipeNameZh || '魔物什锦浓汤'}】或开启《迷宫饭》食谱手札 [K]`,
+          title: `左键点击起锅炖煮【${house.campPotAnchor.recipeNameZh || '魔物什锦浓汤'}】或开启《地下食材手册》食谱手札 [K]`,
           kind: 'labyrinth_gourmet_pot',
           position: { ...house.campPotAnchor },
           mesh: potMesh
@@ -23348,7 +23348,7 @@ class CinderCrownSteamApp {
         }
       },
       {
-        label: '【展开剑湾跨城商贸与32秘器总账 [T]】核验各地集市行情、中立盟邦秘器与护镖契约',
+        label: '【展开四国跨城商贸与32秘器总账 [T]】核验各地集市行情、中立盟邦秘器与护镖契约',
         onSelect: () => {
           this._exitDialogue();
           this.openRegionalTrade(marketId);
@@ -26491,7 +26491,7 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
       v18_06_monsoon_rain_cliff_skybounce_waterfall: '高落差多色沉积岩断崖瀑布古石桥与季风斜雨背光三色天光回补',
       v18_07_crimson_eclipse_demon_vanguard_citadel: '魔王军第七将军杜拉汉六芒前哨暗堡与魔王蚀日绯红天穹对峙',
       v18_08_mana_aurora_spore_tide_labyrinth_gate: '地表下沉迷宫巨石拱门遗迹与苍翠三色魔素极光六芒星轨',
-      v18_09_dungeon_meshi_culinary_theater_ui: '迷宫饭36种魔物食材庖丁去毒与28道大餐铸铁锅料理面板',
+      v18_09_dungeon_meshi_culinary_theater_ui: '地下料理手册（36 种食材、28 道菜）',
       v18_10_isekai_guild_rank_and_true_eye_appraisal_ui: '异界公会F至SSS八阶金属铭牌、魔石天平与真眼金色六芒鉴定柜台',
       v18_11_interconnected_12_saga_tapestry_ui: '12长歌60节点双向互文回响与SVG万象因果线谱面板',
       v18_12_strata_almanac_and_113_zero_overlap_atlas_ui: '113+标签0.00px2零重叠大陆舆图与跨大陆鎏金因果连线'
@@ -27179,7 +27179,7 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
       }
 
       case 'v18_09_dungeon_meshi_culinary_theater_ui': {
-        titleZh = '迷宫饭36食材庖丁去毒与28道大餐铸铁锅料理面板';
+        titleZh = '地下料理手册（36 种食材、28 道菜）';
         const cook = this.fishingCookingManager?.cooking;
         if (cook) {
           for (const ing of MONSTER_CULINARY_INGREDIENT_LIST || []) {
@@ -29055,7 +29055,7 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
       this.audio?.playUiClick?.();
       this.hud?.showRegionBanner?.(
         '热菜美酒已上桌',
-        '侍者已将微体素佳肴与器皿端上餐桌，热气正袅袅升腾',
+        '侍者已将佳肴端上餐桌，热气正袅袅升腾',
         3000
       );
       this._syncHud();

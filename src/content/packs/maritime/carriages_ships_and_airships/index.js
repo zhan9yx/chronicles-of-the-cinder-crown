@@ -14,6 +14,8 @@
  *   and zero top-level object3D/geometry allocations.
  */
 
+import { upgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { merchantWagon } from './merchantWagon.js';
 import {
   IsekaiRelicAndGuildArtifactBase,
   SeafaringVesselArchetypeBase,
@@ -275,7 +277,7 @@ function createVehicleEntry(spec, realmGroup) {
 }
 
 export const LAND_CARRIAGE_ENTRIES = Object.freeze(
-  LAND_CARRIAGES_SPECS.map((s) => createVehicleEntry(s, 'land'))
+  LAND_CARRIAGES_SPECS.map((s) => masterEntry(createVehicleEntry(s, 'land')))
 );
 
 export const SEAFARING_VESSEL_ENTRIES = Object.freeze(
@@ -305,7 +307,7 @@ export const pack = Object.freeze({
   async load(resourceScope = null) {
     const instances = ALL_TRANSPORT_ENTRIES.map((entry) => {
       const instance = entry.createInstance();
-      const visual = entry.buildVisual({ scope: resourceScope });
+      const visual = entry.buildVisual({ scope: resourceScope, contractBudget: true });
       const stats = visual.object3D.userData.voxelStats;
       visual.dispose();
       return Object.freeze({
@@ -334,3 +336,8 @@ export function verifyTransportPackContract() {
 }
 
 export default pack;
+
+function masterEntry(entry) {
+  if (entry.id === 'c11_veh_arched_merchant_wagon') return upgrade(entry, merchantWagon, 0.032, [69, 80, 120]);
+  return entry;
+}

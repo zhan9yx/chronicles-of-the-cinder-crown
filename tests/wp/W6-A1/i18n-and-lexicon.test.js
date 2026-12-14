@@ -97,3 +97,18 @@ test('W6-A1.3: check-copy-and-ip scanner catches high-risk IP leaks, shader unif
 
   assert.equal(fs.existsSync(path.join(REPO_ROOT, 'LICENSE_SRD51_CC_BY_4.md')), true);
 });
+
+test('uniform bindings and module paths stay separate from player-facing copy', () => {
+  const source = [
+    'uniform float uSnowAccumulation;',
+    'shader.uniforms.uSnowAccumulation = state.uSnowAccumulation;',
+    'float mask = clamp(uSnowAccumulation, 0., 1.);',
+    "} from './ProceduralAincradLabyrinth3D.js';",
+    "const load = () => import('../ProceduralAincradLabyrinth3D.js');",
+    "const label = 'uSnowAccumulation';",
+    "const text = '积雪（uSnowAccumulation）';",
+    "const title = 'Aincrad';",
+    "const hint = import('./module.js') && 'Sword Coast';",
+  ].join('\n');
+  assert.deepEqual(scanSourceForCopyAndIp(source, 'fixture.js').map(i=>i.line), [6,7,8,9]);
+});

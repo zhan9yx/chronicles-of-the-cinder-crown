@@ -213,6 +213,7 @@ test('auditPackJsSource and strict import isolation pass with 0 violations acros
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
     'src/core/VoxelCraftKernel.js',
+    'src/core/VoxelV3SurfaceCraft.js',
     ...jsFiles.map((f) => `src/content/packs/flora/${f}`),
   ]);
 
@@ -295,7 +296,9 @@ test('all 28 entries buildVisual pass V2 Baked AO, 6-BFS zero-floating-voxel aud
   const sharedScope = new ResourceScope('flora_batch_scope');
   const activeHandles = [];
 
-  for (const entry of pack.entries) {
+  // Exercise every original budget renderer, including the dual-tier entries.
+  for (const asset of pack.entries) {
+    const entry = asset.budgetVariant ?? asset;
     const scope = new ResourceScope(`scope_${entry.id}`);
     const handle = entry.buildVisual({
       scope,

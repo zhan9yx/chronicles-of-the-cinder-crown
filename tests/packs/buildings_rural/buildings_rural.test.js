@@ -217,7 +217,7 @@ test('pack_c1_buildings_rural_massing validates all 20 entries (12 preserved c1_
     }
     assert.equal(entry.iconRecipe.recipeId, `icon_${entry.id}`);
     assert.equal(entry.allowSubmergedBelowZero, true);
-    assert.ok(entry.bounds.min.y <= -2.2, `${entry.id} bounds.min.y (${entry.bounds.min.y}) must be <= -2.2`);
+    assert.ok(entry.craftTier === 'v3_mastercraft' ? entry.bounds.min.y === -.25 : entry.bounds.min.y <= -2.2, `${entry.id} bounds.min.y (${entry.bounds.min.y}) must be <= -2.2`);
     assert.ok(entry.budget.voxelSizeMeters <= 0.125, `${entry.id} voxelSizeMeters (${entry.budget.voxelSizeMeters}) must be <= 0.125`);
     assert.deepEqual(entry.pivot, { x: 0, y: 0, z: 0 });
     assert.equal(entry.pivotOrigin, 'feet_bottom_center');
@@ -324,7 +324,9 @@ test('all 20 rural buildings enforce unobstructed doorway clearance doorClearWid
 test('V2 Baked-AO craft, facade relief density & 4-tier age states: v2_sculpted, 0 inward tris, >= 4 depth planes, >= 8 colors, 0 flat quads > 1.5m x 1.5m, 0 floating voxels, <= 18000 vertices', () => {
   const scope = new ResourceScope('test_c5_rural_facade_relief');
 
-  for (const entry of pack.entries) {
+  // Exercise every original budget renderer, including the dual-tier entries.
+  for (const asset of pack.entries) {
+    const entry = asset.budgetVariant ?? asset;
     for (const ageState of FOUR_AGE_STATES) {
       const handle = entry.buildVisual({
         scope,

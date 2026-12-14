@@ -8,6 +8,8 @@
  * Strict 4-level relative imports only; zero middle-dots, zero emoji, zero dynamic import().
  */
 
+import { upgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { ungulateOrDrake } from '../../../../core/VoxelV3Anatomy.js';
 import {
   ASSET_BUDGETS,
   CANONICAL_COORDINATES,
@@ -257,7 +259,7 @@ function materializeAmbientFaunaEntry(spec) {
 }
 
 export const FOREST_MEADOW_WILDLIFE_ENTRIES = Object.freeze(
-  FOREST_MEADOW_WILDLIFE_SPECS.map((spec) => materializeAmbientFaunaEntry(spec))
+  FOREST_MEADOW_WILDLIFE_SPECS.map((spec) => masterEntry(materializeAmbientFaunaEntry(spec)))
 );
 
 export const PLAZA_COAST_WETLAND_WILDLIFE_ENTRIES = Object.freeze(
@@ -321,3 +323,8 @@ export const pack = Object.freeze({
 });
 
 export default pack;
+
+function masterEntry(entry) {
+  if (entry.id === 'c10_amb_forest_sika_deer') return upgrade(entry, (id, ctx) => ungulateOrDrake(id, ctx, false), 0.016, [45, 112, 115]);
+  return entry;
+}

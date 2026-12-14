@@ -5,6 +5,8 @@
  * `pack_c4_culture_emerald_bough_starlight_sanctum` (12 assets across 7 base classes).
  */
 
+import { upgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wisteria } from './wisteria.js';
 import {
   CANONICAL_COORDINATES,
   CANONICAL_UNITS,
@@ -120,7 +122,7 @@ function createSanctumEntryDescriptor(spec) {
   return Object.freeze(descriptor);
 }
 
-const ENTRIES = Object.freeze(STARLIGHT_SANCTUM_ASSET_SPECS.map(createSanctumEntryDescriptor));
+const ENTRIES = Object.freeze(STARLIGHT_SANCTUM_ASSET_SPECS.map(createSanctumEntryDescriptor).map(masterEntry));
 
 const BASE_CLASSES_USED = Object.freeze([
   'ArchitecturalMassingAndDecayBase',
@@ -181,3 +183,8 @@ export const pack = Object.freeze({
 });
 
 export default pack;
+
+function masterEntry(entry) {
+  if (entry.id === 'c4_eb_furn_moss_canopy_cradle_daybed') return upgrade(entry, wisteria, 0.018, [100, 132, 132]);
+  return entry;
+}

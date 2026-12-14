@@ -7148,7 +7148,7 @@ export class FarHorizonTerrainSkirt3D {
     }
 
     const aincradSpecs = [
-      { id: 'aincrad_hundred_floor_colossus', nameZh: '艾恩葛朗特百层通天迷宫巨塔', x: -58, z: -920, scale: 1.35, liftY: 8.0 },
+      { id: 'aincrad_hundred_floor_colossus', nameZh: '深井百层通天迷宫巨塔', x: -58, z: -920, scale: 1.35, liftY: 8.0 },
       { id: 'aincrad_west_sky_pylon', nameZh: '通天迷宫西翼浮空副塔', x: -178, z: -960, scale: 0.70, liftY: 14.0 },
       { id: 'aincrad_east_sky_pylon', nameZh: '通天迷宫东翼浮空副塔', x: 68, z: -955, scale: 0.68, liftY: 12.0 },
     ];

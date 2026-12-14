@@ -134,6 +134,7 @@ test('all JS files under src/content/packs/cultures/emerald_bough_starlight_sanc
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
     'src/core/VoxelCraftKernel.js',
+    'src/core/VoxelV3SurfaceCraft.js',
   ]);
 
   for (const absFile of jsFiles) {
@@ -356,7 +357,9 @@ test('registerIntoWorldContentRegistry registers all 12 Starlight Sanctum entrie
 test('buildVisual(ctx) verifies V2 Baked AO, 6-BFS zero floating voxels on buildings/premises, exact grounded min.y, 1-draw-call dishes, LOD, and leak-free dispose()', () => {
   const scope = new ResourceScope('test_starlight_sanctum_visuals');
 
-  for (const entry of pack.entries) {
+  // Exercise every original budget renderer, including the dual-tier entries.
+  for (const asset of pack.entries) {
+    const entry = asset.budgetVariant ?? asset;
     const catCap = ASSET_BUDGETS[entry.category];
     const handle = entry.buildVisual({ scope, variantSeed: 5, lod: 0 });
     assert.equal(handle.assetId, entry.id);

@@ -9,6 +9,8 @@
  * Total: 48 grounded micro-voxel assets under `domain: 'monsters'`.
  */
 
+import { upgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { ungulateOrDrake } from '../../../../core/VoxelV3Anatomy.js';
 import {
   ASSET_BUDGETS,
   CANONICAL_COORDINATES,
@@ -482,7 +484,7 @@ function createApexGearEntry(spec) {
   return Object.freeze(descriptor);
 }
 
-export const APEX_MONSTER_ENTRIES = Object.freeze(APEX_MONSTER_SPECS.map(createApexMonsterEntry));
+export const APEX_MONSTER_ENTRIES = Object.freeze(APEX_MONSTER_SPECS.map(createApexMonsterEntry).map(masterEntry));
 export const APEX_PART_ENTRIES = Object.freeze(APEX_PART_SPECS.map(createApexPartEntry));
 export const APEX_GEAR_ENTRIES = Object.freeze(APEX_GEAR_SPECS.map(createApexGearEntry));
 
@@ -545,3 +547,8 @@ export const pack = Object.freeze({
 });
 
 export default pack;
+
+function masterEntry(entry) {
+  if (entry.id === 'c7_apex_frostwing_icedrake') return upgrade(entry, (id, ctx) => ungulateOrDrake(id, ctx, true), 0.032, [271, 87, 258]);
+  return entry;
+}

@@ -8,6 +8,8 @@
  * strictly conforming to AssetPackContract (contractVersion = 1) and VoxelCraftKernel V2.
  */
 
+import { upgrade } from '../../../core/VoxelV3SurfaceCraft.js';
+import { cherry } from './cherry.js';
 import { BiomeAndLandformBase } from '../../../registry/PolymorphicBaseClasses.js';
 import { ASSET_BUDGETS, CONTRACT_VERSION } from '../../../contracts/validators.js';
 import {
@@ -155,7 +157,7 @@ function createFloraEntryDescriptor(spec) {
   return Object.freeze(entry);
 }
 
-const FLORA_ENTRIES = Object.freeze(FLORA_SCULPT_SPECS.map(createFloraEntryDescriptor));
+const FLORA_ENTRIES = Object.freeze(FLORA_SCULPT_SPECS.map(createFloraEntryDescriptor).map(masterEntry));
 
 export const pack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
@@ -198,3 +200,8 @@ export const pack = Object.freeze({
 });
 
 export default pack;
+
+function masterEntry(entry) {
+  if (entry.id === 'c1_flora_spring_blossom_cherry_tree') return upgrade(entry, cherry, 0.04, [164, 145, 146]);
+  return entry;
+}

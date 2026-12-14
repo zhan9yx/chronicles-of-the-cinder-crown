@@ -164,6 +164,8 @@ test('auditPackJsSource, 4-level import isolation, and check-copy-and-ip scan al
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
     'src/core/VoxelCraftKernel.js',
+    'src/core/VoxelV3SurfaceCraft.js',
+    'src/core/VoxelV3Anatomy.js',
   ]);
 
   for (const absFile of jsFiles) {
@@ -359,7 +361,9 @@ test('5 extreme ecological zones, 16 1:1:1 monster-part-gear closed loops, and 6
 test('buildVisual(ctx) constructs V2 sculpted Baked-AO meshes within budget for all 48 entries (including #6 Frostwing 6.7m wingspan) and disposes with 0 leaks', () => {
   const scope = new ResourceScope('test_c7_apex_visuals');
 
-  for (const entry of pack.entries) {
+  // Exercise every original budget renderer, including the dual-tier entries.
+  for (const asset of pack.entries) {
+    const entry = asset.budgetVariant ?? asset;
     const handle = entry.buildVisual({ scope, variantSeed: 5, lod: 0 });
     assert.equal(handle.assetId, entry.id);
     assert.equal(handle.craftTier, 'v2_sculpted', `${entry.id} must report craftTier='v2_sculpted'`);

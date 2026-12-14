@@ -1,0 +1,38 @@
+# 生物与骨骼制作与验收
+
+`creatures_fauna_and_pets` 以 1.75 m 人像为尺。格距上限 0.025，colossal_megafauna 0.036 m。实际 X×Y×Z 至少 16×22×20 格。可见基色 ≥12 种，LOD0 ≤360,000 顶点、≤36 次绘制。高 ≥0.08 m，最长边 ≤25 m。四足鹿含角高 1.792 m，巨龙翼展 8.672 m。
+
+参照 `src/core/VoxelV3Anatomy.js` 与 `VoxelV3RigKernel.js`。先以 +Z 为正面排布绑定姿态。bone(name,parent,origin,dims,anchor,sculpt) 的 origin 是全身统一格坐标，anchor 是局部画布格坐标。内核计算 pivotLocal 米制父级偏移。每个非根节点有独立连通表面，面接触父节点。不可对 LOD0 二次降采样。
+
+| archetype | 最少节点含根 | 特技 |
+|---|---:|---|
+| quadruped |16|graze|
+| biped |12|roar|
+| winged_drake |18|fly|
+| avian |10|fly|
+| serpentine_aquatic |7|swim|
+| arachnid |18|scuttle|
+| slime_elemental |3|pulse|
+
+用 pelvis、torso、neck_0、head、jaw、ear_L/R、leg_FL_upper/lower、tail_0/1/2 等标准名。飞翼内外段分开。传入可选 solve(node,t,clip,params) 定制关节。实测 idle、walk、run、attack、特技在 0.13 和 0.74 秒的有限增量，并和同一时间待机比对。headLook 使用 yaw、pitch 弧度。检查头转时角跟随，跑动时四足交错，飞行时翼端滞后。
+
+fur 顺躯干排斑点，scale 强调脊线，feather 沿翼肋分区。图 4 的小网格和图 6 的悬空条同样会破坏肢端与翼膜。
+
+## 生产接法
+
+路径相对 `src/content/packs/`，共享内核相对仓库根。用 [核心规范](00_CORE_VOXEL_V3_AND_ADMISSION_STANDARD.md) 的 API。在现有工厂中仅替换命中 ID 的描述符。下面的尺寸属于样板，其他 ID 要重新量取。
+
+```js
+return upgrade(entry, (id, ctx) => ungulateOrDrake(id, ctx, false), .016, [45, 112, 115])
+```
+
+## 验证
+
+```sh
+node scripts/engineering/check-voxel-v3-admission.mjs --entry c7_apex_frostwing_icedrake --strict-v3
+node scripts/engineering/check-voxel-v3-admission.mjs --entry c10_amb_forest_sika_deer --strict-v3
+npm run eng:packs
+```
+
+- `c7_apex_frostwing_icedrake` 实测 8.672×2.784×8.256 m，271×87×258 格。
+- `c10_amb_forest_sika_deer` 实测 0.72×1.792×1.84 m，45×112×115 格。

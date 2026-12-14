@@ -12,6 +12,8 @@
  * - 100% stepped micro-voxel boxes and greedy-merged quads (zero smooth primitives)
  */
 
+import { upgrade } from '../../../core/VoxelV3SurfaceCraft.js';
+import { paella } from './paella.js';
 import { MonsterCulinaryIngredientAndDishBase } from '../../../registry/PolymorphicBaseClasses.js';
 import { CONTRACT_VERSION } from '../../../contracts/validators.js';
 import { CULINARY_RECIPE_MAP } from './culinaryRecipes.js';
@@ -1147,7 +1149,7 @@ const CULINARY_SPECS = [
 ];
 
 export const CULINARY_ENTRIES = Object.freeze(
-  [...CULINARY_SPECS, ...C5_CULINARY_SPECS].map((spec) => createCulinaryEntry(spec))
+  [...CULINARY_SPECS, ...C5_CULINARY_SPECS].map((spec) => masterEntry(createCulinaryEntry(spec)))
 );
 
 export const pack = Object.freeze({
@@ -1182,3 +1184,8 @@ export const pack = Object.freeze({
 });
 
 export default pack;
+
+function masterEntry(entry) {
+  if (entry.id === 'c2_dish_feast_greyharbor_seafood_paella_pan') return upgrade(entry, paella, 0.006, [67, 21, 53]);
+  return entry;
+}

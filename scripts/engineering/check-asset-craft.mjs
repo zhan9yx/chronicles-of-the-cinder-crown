@@ -13,6 +13,7 @@
  */
 
 import fs from 'node:fs';
+import {standard} from '../../src/core/VoxelV3Standards.js';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -154,6 +155,7 @@ function inspectBuiltGeometry(handle) {
     const hasBuffers = Array.isArray(node.buffers) && node.buffers.length > 0;
     if (hasBuffers) {
       for (const b of node.buffers) sampleRawGeo(b);
+      if (node.isBone) for (const child of node.children) walk(child);
       return;
     }
     if (node.lod0) walk(node.lod0);
@@ -207,7 +209,7 @@ export async function runAssetCraftAudit(options = {}) {
 
   for (const rec of packs) {
     const absPath = path.join(REPO_ROOT, 'src/content/packs', rec.modulePath.replace(/^\.\//, ''));
-    const mod = await import(pathToFileURL(absPath).href);
+    const mod = await (options.loadModule ?? (url => import(url)))(pathToFileURL(absPath).href);
     const pack = mod.pack || mod.default;
     if (!pack || !Array.isArray(pack.entries)) continue;
     summary.packsAudited += 1;
@@ -226,10 +228,13 @@ export async function runAssetCraftAudit(options = {}) {
         packReport.sampled += 1;
 
         const bucket = inferCraftBucket(entry, rec.domain);
-        const rule = CRAFT_CATEGORY_RULES[bucket] || CRAFT_CATEGORY_RULES.prop;
+        const original = CRAFT_CATEGORY_RULES[bucket] || CRAFT_CATEGORY_RULES.prop;
+        const rule = geo.craftTier === 'v3_mastercraft'
+          ? {...original, maxVertices:standard(entry).maxVertices,maxVoxelSizeM:standard(entry).ceiling}
+          : original;
         const entryIssues = [];
 
-        if (geo.craftTier === 'v2_sculpted') {
+        if (geo.craftTier === 'v2_sculpted' || geo.craftTier === 'v3_mastercraft') {
           summary.v2SculptedCount += 1;
           packReport.v2Count += 1;
         }

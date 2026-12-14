@@ -5,6 +5,8 @@
  * paired 1-to-1 with Agent 4's 24 original monsters + 8 Route-C monster armors = 32 assets).
  */
 
+import { upgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { frosthorn } from './frosthorn.js';
 import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import { IsekaiRelicAndGuildArtifactBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { MONSTER_FORGED_ARMOR_SPECS } from './armorSpecs.js';
@@ -255,7 +257,7 @@ function materializeMonsterGearEntry(spec) {
 }
 
 export const MONSTER_WEAPON_ENTRIES = Object.freeze(
-  MONSTER_FORGED_WEAPON_SPECS.map((spec) => materializeMonsterGearEntry(spec))
+  MONSTER_FORGED_WEAPON_SPECS.map((spec) => masterEntry(materializeMonsterGearEntry(spec)))
 );
 
 export const MONSTER_ARMOR_ENTRIES = Object.freeze(
@@ -297,3 +299,8 @@ export const pack = Object.freeze({
 });
 
 export default pack;
+
+function masterEntry(entry) {
+  if (entry.id === 'c6_mhg_wep_frosthorn_greatsword') return upgrade(entry, frosthorn, 0.008, [59, 211, 19]);
+  return entry;
+}

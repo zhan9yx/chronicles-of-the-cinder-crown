@@ -2460,7 +2460,7 @@ export class MeadowGrassTuftArchetype extends FoliageTuftArchetypeBase {
       palette: [0x4c7438, 0x5c8641, 0x456b34, 0x678d44],
       heightRangeM: [0.18, 0.32],
       tags: ['foliage', 'grass', 'river_meadow'],
-      lore: '剑湾河谷与林缘草甸最繁茂的八叶弯垂野草簇，根部深沉遮蔽，叶尖轻迎微风。',
+      lore: '四国河谷与林缘草甸最繁茂的八叶弯垂野草簇，根部深沉遮蔽，叶尖轻迎微风。',
       buildGeometryFn: buildTaperedGrassTuftGeometry,
       ...config,
     });

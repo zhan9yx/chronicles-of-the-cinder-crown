@@ -124,7 +124,7 @@ export class DomainTransitionAndSaveCoordinator {
       mapDomainKey: 'overworld',
       subKind: 'overworld_surface',
       zoneId: 'continent_sword_bay_overworld',
-      zoneNameZh: '剑湾四国地表大陆',
+      zoneNameZh: '四国地表',
       floorIndex: 0,
       floorNumber: 0,
       localPos: cleanPos,
@@ -280,7 +280,7 @@ export class DomainTransitionAndSaveCoordinator {
 
   enterSubterraneanDomain(options = {}) {
     const dungeonId = String(options.dungeonId || options.entranceId || 'aincrad_labyrinth_main');
-    const dungeonNameZh = String(options.dungeonNameZh || '艾恩葛朗特深渊迷宫');
+    const dungeonNameZh = String(options.dungeonNameZh || '深井迷宫');
     const floorIndex =
       options.floorIndex !== undefined
         ? toNegativeSubterraneanFloorIndex(options.floorIndex)
@@ -982,7 +982,7 @@ export class DomainTransitionAndSaveCoordinator {
           mapDomainKey: 'subterranean',
           subKind: savedDom.subKind || 'aincrad_labyrinth',
           zoneId: String(savedDom.zoneId || 'aincrad_labyrinth_main'),
-          zoneNameZh: String(savedDom.zoneNameZh || '艾恩葛朗特深渊迷宫'),
+          zoneNameZh: String(savedDom.zoneNameZh || '深井迷宫'),
           floorIndex: fIdx,
           floorNumber: fNum,
           localPos: cleanSubPos,

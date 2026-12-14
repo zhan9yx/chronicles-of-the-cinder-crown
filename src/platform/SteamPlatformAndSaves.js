@@ -871,7 +871,7 @@ export const V18_STEAM_ACHIEVEMENTS = Object.freeze([
     id: 'ach_v18_golden_country_banquet_master',
     title: '黄金乡的百魔圆桌盛宴',
     bookTitleZh: '《黄金乡的百魔圆桌盛宴》',
-    description: '深入地下五层田园村落并完成全部二十八道《迷宫饭》魔物名菜品鉴，摆出跨越地上与深渊的百魔圆桌盛宴。',
+    description: '深入地下五层田园村落并完成全部二十八道《地下食材手册》魔物名菜品鉴，摆出跨越地上与深渊的百魔圆桌盛宴。',
     iconKey: 'icon_v18_golden_banquet_roundtable',
     category: 'culinary',
     hidden: false
@@ -1192,14 +1192,14 @@ export const STEAM_ACHIEVEMENTS = Object.freeze([
   Object.freeze({
     id: 'ACH_LORE_SCHOLAR',
     title: '博古抄书人',
-    description: '翻阅并收录散落于剑湾聚落与古墓地城中的古老典籍与密信残卷。',
+    description: '翻阅并收录散落于四国聚落与古墓地城中的古老典籍与密信残卷。',
     iconKey: 'icon_book',
     hidden: false
   }),
   Object.freeze({
     id: 'ACH_FACTION_ALLY',
     title: '生死盟誓',
-    description: '周旋于剑湾十方势力之间，与一方边塞阵营建立深厚信任与盟约声望。',
+    description: '周旋于四国十方势力之间，与一方边塞阵营建立深厚信任与盟约声望。',
     iconKey: 'icon_medal',
     hidden: false
   }),
@@ -1222,13 +1222,13 @@ export const STEAM_ACHIEVEMENTS = Object.freeze([
   Object.freeze({
     id: 'ach_first_catch',
     title: '碧波初钓',
-    description: '在剑湾水域亲手钓起第一尾鲜鱼。',
+    description: '在四国水域亲手钓起第一尾鲜鱼。',
     iconKey: 'icon_fish_hook',
     hidden: false
   }),
   Object.freeze({
     id: 'ach_crown_fish_king',
-    title: '剑湾钓神',
+    title: '四国钓神',
     description: '钓获金冠尺寸记录大鱼或传说级鱼王。',
     iconKey: 'icon_crown_fish',
     hidden: false
@@ -1279,7 +1279,7 @@ export const STEAM_ACHIEVEMENTS = Object.freeze([
   // --- 10 V11 Aincrad Labyrinth & Pastoral Kingdoms Achievements (40 Cumulative) ---
   Object.freeze({
     id: 'ach_labyrinth_floor_clear',
-    title: '艾恩葛朗特破层先锋',
+    title: '深井破层先锋',
     description: '踏入随机裂隙迷宫，推开王座青铜巨门点燃八座圣火盆并讨伐阶层守关主宰。',
     iconKey: 'icon_labyrinth_gate',
     hidden: false
@@ -1287,7 +1287,7 @@ export const STEAM_ACHIEVEMENTS = Object.freeze([
   Object.freeze({
     id: 'ach_aincrad_phase2_slayer',
     title: '拔刀觉醒讨伐者',
-    description: '在伊尔方格或闪耀魔眼等阶层主宰进入半血二阶段拔野太刀觉醒后将其正面击溃。',
+    description: '在钟背猪或玻璃鳐等阶层主宰进入半血二阶段拔野太刀觉醒后将其正面击溃。',
     iconKey: 'icon_dual_odachi',
     hidden: false
   }),
@@ -1301,7 +1301,7 @@ export const STEAM_ACHIEVEMENTS = Object.freeze([
   Object.freeze({
     id: 'ach_skyriding_griffon_apex',
     title: '苍穹巡天羽翼',
-    description: '驾驭皇家巡天白羽狮鹫或飞行坐骑振翼拔地升空，翱翔高空俯瞰剑湾山河。',
+    description: '驾驭皇家巡天白羽狮鹫或飞行坐骑振翼拔地升空，翱翔高空俯瞰四国山河。',
     iconKey: 'icon_griffon_wing',
     hidden: false
   }),
@@ -1352,7 +1352,7 @@ export const STEAM_ACHIEVEMENTS = Object.freeze([
   Object.freeze({
     id: 'ach_v17_ninety_six_towns_wayfarer',
     title: '九十六城踏勘使',
-    description: '足迹遍及剑湾大陆四大王国与边疆山河的城镇聚落，点亮广域舆图巡览版图。',
+    description: '足迹遍及四国与边疆山河的城镇聚落，点亮广域舆图巡览版图。',
     iconKey: 'icon_ninety_six_towns',
     category: 'exploration',
     hidden: false
@@ -1391,7 +1391,7 @@ export const STEAM_ACHIEVEMENTS = Object.freeze([
   }),
   Object.freeze({
     id: 'ach_v17_continent_grand_concord',
-    title: '剑湾万邦共荣录',
+    title: '四国万邦共荣录',
     description: '在四大王国与十八座中立盟邦镇寨均赢得崇敬声望，促成跨大陆守望互助同盟。',
     iconKey: 'icon_grand_concord',
     category: 'diplomacy',
@@ -1440,7 +1440,7 @@ export const STEAM_ACHIEVEMENTS = Object.freeze([
   Object.freeze({
     id: 'ach_v17_eighty_four_fauna_chronicler',
     title: '八十四灵博物志',
-    description: '在剑湾山川河海间观察、驯抚或记录八十四种野生动物与奇幻生灵习性。',
+    description: '在四国山川河海间观察、驯抚或记录八十四种野生动物与奇幻生灵习性。',
     iconKey: 'icon_fauna_codex',
     category: 'taming',
     hidden: false

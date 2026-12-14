@@ -3326,7 +3326,7 @@ export class SubterraneanCottageHearthStewpotStationMechanism extends FortressMe
   constructor() {
     super({
       id: 'mech_subterranean_cottage_hearth_stewpot_station',
-      nameZh: '地下民居石壁炉与迷宫饭铁锅安全屋炊事台',
+      nameZh: '地下民居石壁炉与猎人安全屋炊事台',
       nameEn: 'Subterranean Cottage Stone Hearth & Monster-Stewpot Cooking Station',
       category: 'subterranean_hearth',
       minFoundationSkirtM: 1.35,

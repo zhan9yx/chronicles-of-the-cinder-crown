@@ -215,6 +215,8 @@ test('all JS modules in ambient_wildlife_and_critters pass auditPackJsSource, ch
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
     'src/core/VoxelCraftKernel.js',
+    'src/core/VoxelV3SurfaceCraft.js',
+    'src/core/VoxelV3Anatomy.js',
   ]);
 
   for (const fileName of jsFiles) {
@@ -269,7 +271,9 @@ test('all 32 wildlife and micro-ecology cluster visuals satisfy >=10 distinct ex
   const scope = new ResourceScope('test_c10_amb_visuals');
   const handles = [];
 
-  for (const entry of pack.entries) {
+  // Exercise every original budget renderer, including the dual-tier entries.
+  for (const asset of pack.entries) {
+    const entry = asset.budgetVariant ?? asset;
     const handle = entry.buildVisual({ scope });
     handles.push(handle);
 

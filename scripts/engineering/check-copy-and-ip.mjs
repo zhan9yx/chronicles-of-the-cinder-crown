@@ -60,9 +60,21 @@ export function scanSourceForCopyAndIp(content, relPath) {
       continue;
     }
 
+    // A module specifier is an internal path, including the final line of a
+    // multiline import. Preserve any adjacent strings on the same line.
+    const copyLine = line
+      .replace(/^\s*}\s*from\s*['"][^'"]+['"]/, '')
+      .replace(/\bimport\(\s*['"]\.\.?\/[^'"]+['"]\s*\)/g, '');
     for (const rule of [...HIGH_RISK_IP_RULES, ...DEV_JARGON_RULES]) {
+      // Check the literal uniform name in player copy, not its JS binding or
+      // GLSL declaration / arithmetic. Quoted labels and prose still fail.
+      if (rule.id === 'jargon_shader_uniform' &&
+          !/['"`\p{Script=Han}]/u.test(copyLine) &&
+          /(?:\buniform\s+float\s+|\.u[A-Z]|^\s*u\w+\s*:|\b(?:smoothstep|clamp|if)\s*\(|[\d.]\s*[-+*/]\s*u[A-Z])/.test(copyLine)) {
+        continue;
+      }
       rule.pattern.lastIndex = 0;
-      const m = rule.pattern.exec(line);
+      const m = rule.pattern.exec(copyLine);
       if (m) {
         issues.push({
           file: relPath,

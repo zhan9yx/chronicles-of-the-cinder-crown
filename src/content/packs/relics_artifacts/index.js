@@ -6,6 +6,8 @@
  * Guild Plate Ranks (F~SSS) across all 9 canonical polities.
  */
 
+import { upgrade } from '../../../core/VoxelV3SurfaceCraft.js';
+import { wheatScepter } from './wheatScepter.js';
 import { CONTRACT_VERSION } from '../../../contracts/validators.js';
 import { IsekaiRelicAndGuildArtifactBase } from '../../../registry/PolymorphicBaseClasses.js';
 import {
@@ -212,7 +214,7 @@ function createRelicEntryDescriptor(spec) {
 }
 
 const RELIC_ENTRIES = Object.freeze(
-  RELIC_ARTIFACT_SPECS.map((spec) => createRelicEntryDescriptor(spec))
+  RELIC_ARTIFACT_SPECS.map((spec) => masterEntry(createRelicEntryDescriptor(spec)))
 );
 
 export const pack = Object.freeze({
@@ -264,3 +266,8 @@ export {
 };
 
 export default pack;
+
+function masterEntry(entry) {
+  if (entry.id === 'c2_relic_ss_golden_kingdom_sunken_scepter') return upgrade(entry, wheatScepter, 0.006, [48, 162, 42]);
+  return entry;
+}

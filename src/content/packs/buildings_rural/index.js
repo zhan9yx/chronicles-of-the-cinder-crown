@@ -20,6 +20,7 @@
  *   `-2.25m` stone foundation skirt (`bounds.min.y <= -2.2`, `allowSubmergedBelowZero: true`).
  */
 
+import { houseEntry } from '../../../core/VoxelV3Architecture.js';
 import {
   ArchitecturalMassingAndDecayBase,
   PolityNationArchetype,
@@ -1588,7 +1589,7 @@ function createRuralBuildingEntry(spec, entryIndex) {
 function buildAllRuralEntries() {
   const list = [];
   for (let i = 0; i < RURAL_BUILDING_SPECS.length; i += 1) {
-    list.push(createRuralBuildingEntry(RURAL_BUILDING_SPECS[i], i));
+    list.push(masterEntry(createRuralBuildingEntry(RURAL_BUILDING_SPECS[i], i)));
   }
   return Object.freeze(list);
 }
@@ -1639,3 +1640,9 @@ export const pack = Object.freeze({
 });
 
 export default pack;
+
+function masterEntry(entry) {
+  if (entry.id === 'c1_rural_shanty_thatch_lean_to_hovel') return houseEntry(entry, 'thatch', [163, 158, 139]);
+  if (entry.id === 'c1_rural_emeraldbough_apiary_curved_lodge') return houseEntry(entry, 'apiary', [231, 175, 150]);
+  return entry;
+}

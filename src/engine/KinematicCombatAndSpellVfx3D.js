@@ -87,7 +87,7 @@ export const ISEKAI_AND_CULINARY_VFX_SPECS_8 = Object.freeze({
   }),
   vfx_dungeon_meshi_hotpot_aroma_burst: Object.freeze({
     vfxId: 'vfx_dungeon_meshi_hotpot_aroma_burst',
-    nameZh: '迷宫饭开锅奶白蒸汽云与金色美食星芒',
+    nameZh: '开锅蒸汽与金色星芒',
     category: 'dungeon_meshi_culinary',
     primaryHex: 0xfff8eb,
     secondaryHex: 0xf59e0b,

@@ -206,7 +206,7 @@ test('all 26 entries match exact IDs, dish_tableware single-draw-call budget, an
     assert.equal(b.declaredDrawCalls, 1);
     assert.deepEqual(b.sharedMaterialKeys, ['voxel_culinary_tableware_shared']);
     assert.equal(b.instanced, false);
-    assert.equal(b.voxelSizeMeters, 0.016);
+    assert.equal(b.voxelSizeMeters, entry.craftTier === 'v3_mastercraft' ? .006 : .016);
     assert.equal(b.usesSmoothPrimitives, false);
     assert.deepEqual(b.geometryPrimitives, [
       'greedy_voxel_quads',
@@ -329,7 +329,9 @@ test('buildVisual(ctx) builds 26 single-draw-call 6-BFS zero-floating lower tabl
 
   const handlesById = new Map();
 
-  for (const entry of pack.entries) {
+  // Exercise every original budget renderer, including the dual-tier entries.
+  for (const asset of pack.entries) {
+    const entry = asset.budgetVariant ?? asset;
     const handle = entry.buildVisual({
       scope,
       variantSeed: 0,
