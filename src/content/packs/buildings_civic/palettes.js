@@ -1,7 +1,7 @@
 /**
  * @file src/content/packs/buildings_civic/palettes.js
- * Polity cultural architectural palettes for Track C buildings_civic landmarks.
- * Muted, historically grounded stone, timber, slate, brass, and lantern pigments.
+ * Polity cultural architectural palettes for Track C buildings_civic landmarks and streetscape facilities.
+ * Muted, historically grounded stone, timber, slate, weathered tile, brick, shutter, brass, and lantern pigments.
  * Zero emoji, zero spaced middle-dot, zero top-level Three.js instantiation.
  */
 
@@ -43,8 +43,13 @@ const BASE_POLITY_PALETTES = Object.freeze({
     timberLight: 0x705139,
     roofMain: 0x4d5661,
     roofAlt: 0x404852,
+    roofWeather: 0x5e6875,
     roofRidge: 0x78726a,
     roofAccent: 0x6e5b52,
+    brickChimney: 0x7d4c3b,
+    shutterHex: 0x43576b,
+    crateWood: 0x8a6748,
+    ironSign: 0x353b45,
     metalPrimary: 0x4a525d,
     metalBrass: 0xb89348,
     bannerMain: 0x8a6d3b,
@@ -75,8 +80,13 @@ const BASE_POLITY_PALETTES = Object.freeze({
     timberLight: 0x6b4f3a,
     roofMain: 0x474b52,
     roofAlt: 0x3b3f45,
+    roofWeather: 0x595e66,
     roofRidge: 0x7d7163,
     roofAccent: 0x66584d,
+    brickChimney: 0x704233,
+    shutterHex: 0x6e442f,
+    crateWood: 0x826046,
+    ironSign: 0x2d3138,
     metalPrimary: 0x3d424a,
     metalBrass: 0xc48c42,
     bannerMain: 0x854d32,
@@ -107,8 +117,13 @@ const BASE_POLITY_PALETTES = Object.freeze({
     timberLight: 0x7a5e43,
     roofMain: 0x4c5e54,
     roofAlt: 0x3f4f46,
+    roofWeather: 0x61786b,
     roofRidge: 0x788775,
     roofAccent: 0x5b7061,
+    brickChimney: 0x7a5240,
+    shutterHex: 0x3d634d,
+    crateWood: 0x8f7051,
+    ironSign: 0x36453c,
     metalPrimary: 0x495950,
     metalBrass: 0x9eb89c,
     bannerMain: 0x466e56,
@@ -139,8 +154,13 @@ const BASE_POLITY_PALETTES = Object.freeze({
     timberLight: 0x594536,
     roofMain: 0x3c424a,
     roofAlt: 0x31363d,
+    roofWeather: 0x4c545e,
     roofRidge: 0x5c626b,
     roofAccent: 0x544a48,
+    brickChimney: 0x694139,
+    shutterHex: 0x593434,
+    crateWood: 0x705845,
+    ironSign: 0x282c33,
     metalPrimary: 0x363b42,
     metalBrass: 0x9c8456,
     bannerMain: 0x6b3a3a,
@@ -171,8 +191,13 @@ const BASE_POLITY_PALETTES = Object.freeze({
     timberLight: 0x785236,
     roofMain: 0x6b5644,
     roofAlt: 0x594738,
+    roofWeather: 0x7d6550,
     roofRidge: 0x8c7355,
     roofAccent: 0x7a523e,
+    brickChimney: 0x824c36,
+    shutterHex: 0x734a2d,
+    crateWood: 0x916746,
+    ironSign: 0x3b3631,
     metalPrimary: 0x4f4a44,
     metalBrass: 0xc79846,
     bannerMain: 0x8c5832,
@@ -203,8 +228,13 @@ const BASE_POLITY_PALETTES = Object.freeze({
     timberLight: 0x6b523f,
     roofMain: 0x4a5963,
     roofAlt: 0x3d4a52,
+    roofWeather: 0x5b6d78,
     roofRidge: 0x737c82,
     roofAccent: 0x6b574e,
+    brickChimney: 0x7a4a3c,
+    shutterHex: 0x38576b,
+    crateWood: 0x85674f,
+    ironSign: 0x333c44,
     metalPrimary: 0x455059,
     metalBrass: 0xb5924c,
     bannerMain: 0x3f6278,
@@ -235,8 +265,13 @@ const BASE_POLITY_PALETTES = Object.freeze({
     timberLight: 0x63514a,
     roofMain: 0x495063,
     roofAlt: 0x3c4252,
+    roofWeather: 0x5a6278,
     roofRidge: 0x828799,
     roofAccent: 0x5e586e,
+    brickChimney: 0x734b46,
+    shutterHex: 0x454c6b,
+    crateWood: 0x7d675e,
+    ironSign: 0x363b4a,
     metalPrimary: 0x4a5061,
     metalBrass: 0xc9a252,
     bannerMain: 0x4f5678,
@@ -267,8 +302,13 @@ const BASE_POLITY_PALETTES = Object.freeze({
     timberLight: 0x66523e,
     roofMain: 0x4b594e,
     roofAlt: 0x3e4a40,
+    roofWeather: 0x5c6e60,
     roofRidge: 0x6e7a6b,
     roofAccent: 0x5c6652,
+    brickChimney: 0x734e3e,
+    shutterHex: 0x425947,
+    crateWood: 0x80684f,
+    ironSign: 0x343d36,
     metalPrimary: 0x465249,
     metalBrass: 0x9ca673,
     bannerMain: 0x4d6652,
@@ -299,8 +339,13 @@ const BASE_POLITY_PALETTES = Object.freeze({
     timberLight: 0x6b4e38,
     roofMain: 0x4f5459,
     roofAlt: 0x41464a,
+    roofWeather: 0x61676e,
     roofRidge: 0x877a66,
     roofAccent: 0x6b5c4d,
+    brickChimney: 0x7c4a38,
+    shutterHex: 0x664d36,
+    crateWood: 0x876447,
+    ironSign: 0x353b42,
     metalPrimary: 0x484f57,
     metalBrass: 0xc99648,
     bannerMain: 0x7a5c3c,
@@ -326,11 +371,15 @@ export function resolveCivicPolityPalette(
 ) {
   const base = BASE_POLITY_PALETTES[polityId] || BASE_POLITY_PALETTES.kingdom_morningstar;
   const state = normalizeProsperityState(prosperityState);
+  const rainStainHex = scaleHex(base.wallSecondary, 0.78);
+  const waterGlow = base.glassGlow;
 
   if (state === PROSPERITY_STATES.PROSPEROUS) {
     return {
       ...base,
       state,
+      rainStainHex,
+      waterGlow,
       wallPrimary: scaleHex(base.wallPrimary, 1.03),
       metalBrass: scaleHex(base.metalBrass, 1.06),
     };
@@ -339,10 +388,13 @@ export function resolveCivicPolityPalette(
     return {
       ...base,
       state,
+      rainStainHex: scaleHex(rainStainHex, 0.88),
+      waterGlow,
       wallPrimary: scaleHex(base.wallPrimary, 0.88),
       wallSecondary: scaleHex(base.wallSecondary, 0.86),
       roofMain: scaleHex(base.roofMain, 0.88),
       roofAlt: scaleHex(base.roofAlt, 0.86),
+      roofWeather: scaleHex(base.roofWeather, 0.88),
       bannerMain: scaleHex(base.bannerMain, 0.78),
     };
   }
@@ -350,16 +402,22 @@ export function resolveCivicPolityPalette(
     return {
       ...base,
       state,
+      rainStainHex: scaleHex(rainStainHex, 0.68),
+      waterGlow: scaleHex(waterGlow, 0.65),
       wallPrimary: scaleHex(base.wallPrimary, 0.68),
       wallSecondary: scaleHex(base.wallSecondary, 0.65),
       roofMain: scaleHex(base.roofMain, 0.60),
       roofAlt: scaleHex(base.roofAlt, 0.58),
+      roofWeather: scaleHex(base.roofWeather, 0.62),
       bannerMain: scaleHex(base.bannerMain, 0.52),
+      shutterHex: scaleHex(base.shutterHex, 0.64),
       windowGlow: base.emberGlow,
     };
   }
   return {
     ...base,
     state,
+    rainStainHex,
+    waterGlow,
   };
 }

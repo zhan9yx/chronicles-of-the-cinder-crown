@@ -472,3 +472,51 @@ test('3D Micro-Voxel Visual Build & Zero-Leak Lifecycle Gate: exact budget parit
   scope.dispose();
   assert.equal(scope.disposed, true);
 });
+
+test('Round C5 10-Layer MagicaVoxel Facade & Atoll Relief Gate: 2400..16000 greedy vertices, >=1.6m doors, >=12 tones, multi-depth relief planes, and 0 floating voxels', () => {
+  for (const targetId of [
+    'c3_pi_bld_obsidian_coral_navigator_shrine',
+    'c3_pi_bld_palm_thatch_pearl_diver_lodge',
+    'c3_pi_island_sunken_navigator_monolith_atoll',
+  ]) {
+    const entry = pack.entries.find((e) => e.id === targetId);
+    const bfs = verifyZeroFloatingVoxels6Bfs(targetId);
+    assert.equal(bfs.ok, true);
+    assert.equal(bfs.floatingVoxelCount, 0);
+
+    if (entry.category === 'building') {
+      assert.ok(entry.buildingMeta.doorClearWidthM >= 1.6);
+      assert.ok(entry.buildingMeta.portals.every((p) => p.width >= 1.6));
+    }
+
+    const handle = entry.buildVisual({ prosperityState: 'flourishing', variantSeed: 19 });
+    const stats = handle.object3D.userData.stats;
+    assert.ok(
+      stats.vertexCount >= 2400 && stats.vertexCount <= 16000,
+      `${targetId} vertexCount ${stats.vertexCount} must be within 2400..16000`
+    );
+
+    const xPlanes = new Set();
+    const zPlanes = new Set();
+    const tones = new Set();
+    for (const child of handle.object3D.children) {
+      const bb = child.geometry.boundingBox;
+      assert.ok(bb.min.x >= entry.bounds.min.x - 1e-4 && bb.max.x <= entry.bounds.max.x + 1e-4);
+      assert.ok(bb.min.y >= entry.bounds.min.y - 1e-4 && bb.max.y <= entry.bounds.max.y + 1e-4);
+      assert.ok(bb.min.z >= entry.bounds.min.z - 1e-4 && bb.max.z <= entry.bounds.max.z + 1e-4);
+
+      const pos = child.geometry.attributes.position.array;
+      const nrm = child.geometry.attributes.normal.array;
+      const col = child.geometry.attributes.color.array;
+      for (let i = 0; i < pos.length; i += 3) {
+        if (Math.abs(nrm[i]) > 0.9) xPlanes.add(Math.round(pos[i] * 100) / 100);
+        if (Math.abs(nrm[i + 2]) > 0.9) zPlanes.add(Math.round(pos[i + 2] * 100) / 100);
+        tones.add(`${Math.round(col[i] * 255)},${Math.round(col[i + 1] * 255)},${Math.round(col[i + 2] * 255)}`);
+      }
+    }
+    assert.ok(xPlanes.size >= 14, `${targetId} expected >= 14 X relief planes, got ${xPlanes.size}`);
+    assert.ok(zPlanes.size >= 14, `${targetId} expected >= 14 Z relief planes, got ${zPlanes.size}`);
+    assert.ok(tones.size >= 12, `${targetId} expected >= 12 distinct cultural tones, got ${tones.size}`);
+    handle.dispose();
+  }
+});

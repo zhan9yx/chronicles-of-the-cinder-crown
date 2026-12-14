@@ -1,7 +1,9 @@
 /**
  * @file src/content/packs/buildings_civic/index.js
- * Track C C1-05 Lazy-Loadable Asset Pack: pack_c1_buildings_civic_landmarks
- * 12 Royal-Capital and Harbor Specialized Civic and Commercial Micro-Voxel Landmarks.
+ * Track C C1-05 + Round C5-07 Lazy-Loadable Asset Pack: pack_c1_buildings_civic_landmarks
+ * 20 Royal-Capital, Harbor, Fortification, and Urban Streetscape Civic Micro-Voxel Buildings:
+ * - 12 preserved `c1_civic_*` civic/commercial landmarks upgraded with 10-layer facade relief
+ * - 8 new `c5_civ_*` city defense and streetscape civic facilities
  *
  * Strict isolation & hygiene compliance:
  * - Zero Unicode emoji, zero spaced middle-dot strings.
@@ -11,14 +13,22 @@
 
 import { CONTRACT_VERSION } from '../../../contracts/validators.js';
 import { CIVIC_POLITY_IDS, resolveCivicPolityPalette } from './palettes.js';
-import { CIVIC_LANDMARK_ENTRIES } from './civicLandmarks.js';
-import { countUnsupportedFloatingVoxels } from './voxelMesher.js';
+import { CIVIC_ORIGINAL_LANDMARK_ENTRIES } from './civicLandmarks.js';
+import { CIVIC_STREET_FACILITY_ENTRIES } from './civicStreetFacilities.js';
+import { countUnsupportedFloatingVoxels, computeFacadeReliefStats } from './voxelMesher.js';
+
+export const CIVIC_LANDMARK_ENTRIES = Object.freeze([
+  ...CIVIC_ORIGINAL_LANDMARK_ENTRIES,
+  ...CIVIC_STREET_FACILITY_ENTRIES,
+]);
 
 export {
   CIVIC_POLITY_IDS,
-  CIVIC_LANDMARK_ENTRIES,
+  CIVIC_ORIGINAL_LANDMARK_ENTRIES,
+  CIVIC_STREET_FACILITY_ENTRIES,
   resolveCivicPolityPalette,
   countUnsupportedFloatingVoxels,
+  computeFacadeReliefStats,
 };
 
 export const BASE_CLASSES_USED = Object.freeze([
@@ -30,7 +40,7 @@ export const BASE_CLASSES_USED = Object.freeze([
 export const pack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c1_buildings_civic_landmarks',
-  packVersion: '1.0.0',
+  packVersion: '1.1.0',
   domain: 'buildings_civic',
   polityIds: CIVIC_POLITY_IDS,
   baseClassesUsed: BASE_CLASSES_USED,

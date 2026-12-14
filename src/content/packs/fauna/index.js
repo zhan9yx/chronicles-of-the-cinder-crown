@@ -1,8 +1,9 @@
 /**
  * @file src/content/packs/fauna/index.js
- * Track C Carbon Subagent C2-03 (`fauna`) isolated asset pack:
- * `pack_c2_fauna_natural_wildlife` — 18 grounded plain natural wildlife species
- * spanning all 5 size tiers (`tiny_critter`, `small_fauna`, `medium_herd_predator`,
+ * Track C Carbon Subagent C5-05 (`fauna`) isolated asset pack:
+ * `pack_c2_fauna_natural_wildlife` — 26 grounded plain natural wildlife species
+ * (18 C2 baseline + 8 C5 high-frequency common ecological species) spanning all
+ * 5 size tiers (`tiny_critter`, `small_fauna`, `medium_herd_predator`,
  * `large_beast`, `colossal_megafauna`).
  */
 

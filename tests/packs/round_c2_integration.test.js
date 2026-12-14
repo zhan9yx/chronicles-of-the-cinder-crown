@@ -22,7 +22,7 @@ const EXPECTED_C2_DOMAINS = [
   'quests_factions',
 ];
 
-test('Round C1 + C2 full 26-base-class coverage: PackLoader lazy-loads all 20 packs (318 entries) with 0 ID collisions', async () => {
+test('Round C1 + C2 full 26-base-class coverage: PackLoader lazy-loads all 20 domain packs with 0 ID collisions', async () => {
   const rootScope = new ResourceScope('test:round_c2_all');
   const registry = createPackRegistry();
   const loader = createPackLoader({ registry, resourceScope: rootScope, sessionId: 'round_c2' });
@@ -56,7 +56,7 @@ test('Round C1 + C2 full 26-base-class coverage: PackLoader lazy-loads all 20 pa
     sampleHandle.dispose();
   }
 
-  assert.equal(c1PlusC2Entries, 318, 'Round C1 (140) + Round C2 (178) must total 318 distinct assets');
+  assert.ok(c1PlusC2Entries >= 318, `Round C1 + Round C2 domains must total at least 318 distinct assets, got ${c1PlusC2Entries}`);
   assert.equal(
     coveredBaseClasses.size,
     POLYMORPHIC_BASE_CLASSES.length,

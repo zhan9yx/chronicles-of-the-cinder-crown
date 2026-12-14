@@ -281,14 +281,18 @@ test('lazy buildVisual constructs 3-LOD greedy micro-voxel meshes within budgets
       `${entry.id}: expected grounded min.y=${expectedMinY}, got ${obj.bounds.min.y}`
     );
 
-    const { quadCount, vertexCount, positions, normals, indices } = obj.geometryData;
-    assert.ok(quadCount > 0 && quadCount <= cap.maxPrimitives, `${entry.id}: quadCount=${quadCount}`);
+    const { primitiveCount, quadCount, vertexCount, positions, normals, indices } = obj.geometryData;
+    assert.ok(primitiveCount > 0 && primitiveCount <= cap.maxPrimitives, `${entry.id}: primitiveCount=${primitiveCount}`);
     assert.ok(
-      quadCount <= entry.budget.declaredPrimitives,
-      `${entry.id}: quadCount ${quadCount} exceeds declaredPrimitives ${entry.budget.declaredPrimitives}`
+      primitiveCount <= entry.budget.declaredPrimitives,
+      `${entry.id}: primitiveCount ${primitiveCount} exceeds declaredPrimitives ${entry.budget.declaredPrimitives}`
     );
+    assert.ok(quadCount > 0, `${entry.id}: quadCount=${quadCount}`);
     assert.equal(vertexCount, quadCount * 4);
-    assert.ok(vertexCount <= cap.maxVertices);
+    assert.ok(
+      vertexCount <= entry.budget.declaredVertices && vertexCount <= cap.maxVertices,
+      `${entry.id}: vertexCount ${vertexCount} exceeds declaredVertices ${entry.budget.declaredVertices}`
+    );
 
     // Verify outward CCW winding matches vertex normal on first triangle
     const i0 = indices[0] * 3;
@@ -327,4 +331,56 @@ test('lazy buildVisual constructs 3-LOD greedy micro-voxel meshes within budgets
     handle.dispose();
   }
   pack.dispose();
+});
+
+test('Round C5 10-layer MagicaVoxel Morningstar facade relief: buildings achieve 2400..16000 greedy vertices, >=1.6m unobstructed portals, >=14 relief planes, >=14 cultural tones, and 0 floating voxels', () => {
+  const pointInsideAabb = (pt, b) =>
+    pt.x > b.min.x + 1e-4 &&
+    pt.x < b.max.x - 1e-4 &&
+    pt.y > b.min.y + 1e-4 &&
+    pt.y < b.max.y - 1e-4 &&
+    pt.z > b.min.z + 1e-4 &&
+    pt.z < b.max.z - 1e-4;
+
+  for (const bId of [
+    'c3_ms_bld_griffin_chancery_manor',
+    'c3_ms_bld_abbey_meadery_cloister',
+  ]) {
+    const entry = pack.entries.find((e) => e.id === bId);
+    assert.ok(entry.buildingMeta.doorClearWidthM >= 1.6);
+    const portal = entry.buildingMeta.portals[0];
+    assert.ok(portal.width >= 1.6);
+
+    const doorPt = { x: portal.center.x, y: 1.0, z: portal.center.z };
+    for (const col of entry.colliders) {
+      assert.equal(pointInsideAabb(doorPt, col.bounds), false, `${bId} doorway obstructed by ${col.id}`);
+    }
+
+    const handle = entry.buildVisual({ variantSeed: 7, prosperityState: 'prosperous' });
+    const obj = handle.object3D;
+    const { primitiveCount, prunedFloatingVoxels, vertexCount, positions, normals, colors } = obj.geometryData;
+
+    assert.equal(prunedFloatingVoxels, 0, `${bId} had unsupported floating voxels before prune`);
+    assert.ok(primitiveCount <= 320);
+    assert.ok(
+      vertexCount >= 2400 && vertexCount <= 16000,
+      `${bId} vertexCount ${vertexCount} must be within 2400..16000`
+    );
+    assert.ok(obj.bounds.min.x >= entry.bounds.min.x - 1e-5 && obj.bounds.max.x <= entry.bounds.max.x + 1e-5);
+    assert.ok(obj.bounds.min.y >= entry.bounds.min.y - 1e-5 && obj.bounds.max.y <= entry.bounds.max.y + 1e-5);
+    assert.ok(obj.bounds.min.z >= entry.bounds.min.z - 1e-5 && obj.bounds.max.z <= entry.bounds.max.z + 1e-5);
+
+    const xPlanes = new Set();
+    const zPlanes = new Set();
+    const tones = new Set();
+    for (let i = 0; i < positions.length; i += 3) {
+      if (Math.abs(normals[i]) > 0.9) xPlanes.add(Math.round(positions[i] * 100) / 100);
+      if (Math.abs(normals[i + 2]) > 0.9) zPlanes.add(Math.round(positions[i + 2] * 100) / 100);
+      tones.add(`${Math.round(colors[i] * 255)},${Math.round(colors[i + 1] * 255)},${Math.round(colors[i + 2] * 255)}`);
+    }
+    assert.ok(xPlanes.size >= 14, `${bId} expected >= 14 X relief planes, got ${xPlanes.size}`);
+    assert.ok(zPlanes.size >= 14, `${bId} expected >= 14 Z relief planes, got ${zPlanes.size}`);
+    assert.ok(tones.size >= 14, `${bId} expected >= 14 distinct cultural tones, got ${tones.size}`);
+    handle.dispose();
+  }
 });

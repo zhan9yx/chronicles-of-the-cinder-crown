@@ -1,8 +1,9 @@
 /**
  * @file src/content/packs/relics_artifacts/index.js
- * Track C C2-08 Asset Pack: pack_c2_relics_artifacts_curios
- * 16 Isekai relics, monster magic cores, dimensional satchels, cursed heirlooms,
- * and regional trade curios spanning all 9 Adventurer Guild Plate Ranks (F~SSS).
+ * Track C C2-08 / C5-06 Asset Pack: pack_c2_relics_artifacts_curios
+ * 21 Isekai relics, monster magic cores, dimensional satchels, cursed heirlooms,
+ * guild investigation exhibits, and regional trade curios spanning all 9 Adventurer
+ * Guild Plate Ranks (F~SSS) across all 9 canonical polities.
  */
 
 import { CONTRACT_VERSION } from '../../../contracts/validators.js';

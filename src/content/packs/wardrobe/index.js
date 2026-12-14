@@ -1,9 +1,9 @@
 /**
  * @file src/content/packs/wardrobe/index.js
- * Track C C2-05 Lazy-Loadable Asset Pack: pack_c2_wardrobe_fashion_dyes
- * 21 Cross-Civilization Micro-Voxel Garments (7 FASHION_SLOTS x 3 Cultural Outfits)
- * with Anti-Clipping Layered Shell Clearance, Dual-Channel Dynamic Dyeing, Fixed
- * Hardware Channels, and Unique Orthographic Atlas IconRecipes.
+ * Track C C2-05 / C5-10 Lazy-Loadable Asset Pack: pack_c2_wardrobe_fashion_dyes
+ * 35 Cross-Civilization & Everyday Adventurer Micro-Voxel Garments
+ * (7 FASHION_SLOTS x 5 Balanced Outfits) with Anti-Clipping Layered Shell Clearance,
+ * Dual-Channel Dynamic Dyeing, Fixed Hardware Channels, and Orthographic Atlas IconRecipes.
  *
  * Strict isolation & hygiene compliance:
  * - Zero Unicode emoji and zero spaced middle-dot strings.
@@ -14,8 +14,10 @@
 import { CONTRACT_VERSION } from '../../../contracts/validators.js';
 import {
   SHELL_OFFSET_BY_LAYER,
+  SHELL_LAYER_BANDS,
   WARDROBE_SHARED_MATERIAL_KEYS,
   parseDyeHex,
+  resolveSpecShellOffset,
 } from './garmentVoxelMesher.js';
 import {
   WARDROBE_POLITY_IDS,
@@ -26,8 +28,10 @@ export {
   WARDROBE_POLITY_IDS,
   WARDROBE_GARMENT_ENTRIES,
   SHELL_OFFSET_BY_LAYER,
+  SHELL_LAYER_BANDS,
   WARDROBE_SHARED_MATERIAL_KEYS,
   parseDyeHex,
+  resolveSpecShellOffset,
 };
 
 export const BASE_CLASSES_USED = Object.freeze([

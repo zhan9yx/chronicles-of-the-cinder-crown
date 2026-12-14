@@ -98,98 +98,329 @@ function makeVoxelBudget(category, maxP, decP, maxV, decV, maxDC, decDC, matKeys
 
 /* ============================================================================
  * GROUP 1: 2 Steppe Nomad Buildings (-2.2m plinth, voxelSize = 0.22m, 10 foundation layers)
+ * Deep 10-Layer MagicaVoxel Steppe Facade Relief Grammar (Round C5)
  * ========================================================================== */
 
 function stampSteppeStonePlinth(vol, x0, z0, x1, z1, p) {
   const fTop = vol.foundationVoxels - 1; // vy = 9 -> top face y = 0.0m, vy = 0 -> bottom y = -2.2m
-  vol.box(x0 - 2, 0, z0 - 2, x1 + 2, 3, z1 + 2, (vx, vy, vz) =>
-    ((hashSteppe3(vx >> 2, vy, vz >> 2) & 1) === 0 ? p.stoneBaseB : p.stoneBaseA)
-  );
-  vol.box(x0 - 1, 4, z0 - 1, x1 + 1, fTop - 1, z1 + 1, (vx, vy, vz) =>
-    ((hashSteppe3(vx >> 2, vy, vz >> 2) & 1) === 0 ? p.stoneBaseA : p.stoneTrim)
-  );
+  // Dressed stepped steppe-stone plinth courses + projecting corner quoin footings
+  vol.box(x0 - 2, 0, z0 - 2, x1 + 2, 3, z1 + 2, p.stoneBaseB);
+  vol.box(x0 - 1, 4, z0 - 1, x1 + 1, fTop - 1, z1 + 1, p.stoneBaseA);
+  for (const cx of [x0 - 2, x1 + 1]) {
+    for (const cz of [z0 - 2, z1 + 1]) {
+      vol.box(cx, 0, cz, cx + 1, fTop, cz + 1, p.stoneBaseB);
+      vol.box(cx, fTop, cz, cx + 1, fTop, cz + 1, p.stoneTrim);
+    }
+  }
   vol.box(x0 - 1, fTop, z0 - 1, x1 + 1, fTop, z1 + 1, p.stoneTrim);
-  vol.box(x0, fTop, z0, x1, fTop, z1, (vx, _vy, vz) =>
-    ((((vx >> 2) + (vz >> 2)) & 1) === 0 ? p.earthFloorA : p.earthFloorB)
-  );
+  vol.box(x0, fTop, z0, x1, fTop, z1, p.earthFloorA);
 }
 
 function carveBirchPortal(vol, side, wallCoord, centerU, bVy, halfSpanV, clearHeightV, p) {
   if (side === '+z') {
-    vol.box(centerU - halfSpanV - 1, bVy, wallCoord - 2, centerU + halfSpanV + 1, bVy + clearHeightV + 1, wallCoord + 1, p.cedarDark);
-    vol.box(centerU - halfSpanV + 1, bVy, wallCoord - 3, centerU + halfSpanV, bVy + clearHeightV - 1, wallCoord + 2, 0);
-    vol.box(centerU - 2, bVy + clearHeightV + 1, wallCoord, centerU + 2, bVy + clearHeightV + 2, wallCoord + 1, p.gildedGold, MAT_METAL);
+    // Stepped carved-birch twin jamb pilasters + madder wool trim + gilded horn lintel canopy
+    vol.box(centerU - halfSpanV - 2, bVy, wallCoord - 2, centerU + halfSpanV + 2, bVy + clearHeightV + 2, wallCoord + 1, p.cedarDark);
+    vol.box(centerU - halfSpanV - 2, bVy, wallCoord + 1, centerU - halfSpanV - 1, bVy + clearHeightV + 1, wallCoord + 2, p.birchCarved);
+    vol.box(centerU + halfSpanV + 1, bVy, wallCoord + 1, centerU + halfSpanV + 2, bVy + clearHeightV + 1, wallCoord + 2, p.birchCarved);
+    vol.box(centerU - halfSpanV - 3, bVy + clearHeightV + 1, wallCoord + 1, centerU + halfSpanV + 3, bVy + clearHeightV + 2, wallCoord + 3, p.cedarDark);
+    vol.box(centerU - halfSpanV - 2, bVy + clearHeightV + 2, wallCoord + 1, centerU + halfSpanV + 2, bVy + clearHeightV + 3, wallCoord + 2, p.madderRed);
+    vol.box(centerU - halfSpanV + 1, bVy, wallCoord - 3, centerU + halfSpanV, bVy + clearHeightV - 1, wallCoord + 3, 0);
+    vol.box(centerU - 2, bVy + clearHeightV + 2, wallCoord + 2, centerU + 2, bVy + clearHeightV + 3, wallCoord + 3, p.gildedGold, MAT_METAL);
   } else {
-    vol.box(wallCoord - 2, bVy, centerU - halfSpanV - 1, wallCoord + 1, bVy + clearHeightV + 1, centerU + halfSpanV + 1, p.cedarDark);
-    vol.box(wallCoord - 3, bVy, centerU - halfSpanV + 1, wallCoord + 2, bVy + clearHeightV - 1, centerU + halfSpanV, 0);
-    vol.box(wallCoord, bVy + clearHeightV + 1, centerU - 2, wallCoord + 1, bVy + clearHeightV + 2, centerU + 2, p.gildedGold, MAT_METAL);
+    vol.box(wallCoord - 2, bVy, centerU - halfSpanV - 2, wallCoord + 1, bVy + clearHeightV + 2, centerU + halfSpanV + 2, p.cedarDark);
+    vol.box(wallCoord + 1, bVy, centerU - halfSpanV - 2, wallCoord + 2, bVy + clearHeightV + 1, centerU - halfSpanV - 1, p.birchCarved);
+    vol.box(wallCoord + 1, bVy, centerU + halfSpanV + 1, wallCoord + 2, bVy + clearHeightV + 1, centerU + halfSpanV + 2, p.birchCarved);
+    vol.box(wallCoord + 1, bVy + clearHeightV + 1, centerU - halfSpanV - 3, wallCoord + 3, bVy + clearHeightV + 2, centerU + halfSpanV + 3, p.cedarDark);
+    vol.box(wallCoord + 1, bVy + clearHeightV + 2, centerU - halfSpanV - 2, wallCoord + 2, bVy + clearHeightV + 3, centerU + halfSpanV + 2, p.madderRed);
+    vol.box(wallCoord - 3, bVy, centerU - halfSpanV + 1, wallCoord + 3, bVy + clearHeightV - 1, centerU + halfSpanV, 0);
+    vol.box(wallCoord + 2, bVy + clearHeightV + 2, centerU - 2, wallCoord + 3, bVy + clearHeightV + 3, centerU + 2, p.gildedGold, MAT_METAL);
   }
+}
+
+/**
+ * L4: Recessed steppe felt-curtain & carved-wood mullion window with projecting bone sill.
+ */
+function stampSteppeRecessedWindow(vol, axis, wallCoord, outSign, uCenter, y0, p, winCol, winMat) {
+  if (axis === 'z') {
+    const zFrame = wallCoord;
+    const zOut = wallCoord + outSign;
+    const zIn = wallCoord - outSign;
+    // Outer carved cedar surround & rolled madder/safflower felt curtain header
+    vol.box(uCenter - 2, y0, zFrame, uCenter + 2, y0 + 5, zFrame, p.cedarDark);
+    vol.box(uCenter - 2, y0 + 5, zOut, uCenter + 2, y0 + 5, zOut, p.madderRed);
+    vol.box(uCenter - 1, y0 + 4, zOut, uCenter + 1, y0 + 4, zOut, p.safflowerRust);
+    // Projecting carved animal-bone / white-jade sill + birch corbels
+    vol.box(uCenter - 2, y0 - 1, zFrame, uCenter + 2, y0 - 1, zOut, p.whiteJade);
+    vol.set(uCenter - 2, y0 - 2, zOut, p.birchCarved);
+    vol.set(uCenter + 2, y0 - 2, zOut, p.birchCarved);
+    // Recessed glowing pane + wooden cross mullion
+    vol.box(uCenter - 1, y0 + 1, zFrame, uCenter + 1, y0 + 4, zFrame, 0);
+    vol.box(uCenter - 1, y0 + 1, zIn, uCenter + 1, y0 + 4, zIn, winCol, winMat);
+    vol.box(uCenter, y0 + 1, zFrame, uCenter, y0 + 4, zFrame, p.birchCarved);
+    vol.box(uCenter - 1, y0 + 2, zFrame, uCenter + 1, y0 + 2, zFrame, p.birchCarved);
+  } else {
+    const xFrame = wallCoord;
+    const xOut = wallCoord + outSign;
+    const xIn = wallCoord - outSign;
+    vol.box(xFrame, y0, uCenter - 2, xFrame, y0 + 5, uCenter + 2, p.cedarDark);
+    vol.box(xOut, y0 + 5, uCenter - 2, xOut, y0 + 5, uCenter + 2, p.madderRed);
+    vol.box(xOut, y0 + 4, uCenter - 1, xOut, y0 + 4, uCenter + 1, p.safflowerRust);
+    vol.box(xFrame, y0 - 1, uCenter - 2, xOut, y0 - 1, uCenter + 2, p.whiteJade);
+    vol.set(xOut, y0 - 2, uCenter - 2, p.birchCarved);
+    vol.set(xOut, y0 - 2, uCenter + 2, p.birchCarved);
+    vol.box(xFrame, y0 + 1, uCenter - 1, xFrame, y0 + 4, uCenter + 1, 0);
+    vol.box(xIn, y0 + 1, uCenter - 1, xIn, y0 + 4, uCenter + 1, winCol, winMat);
+    vol.box(xFrame, y0 + 1, uCenter, xFrame, y0 + 4, uCenter, p.birchCarved);
+    vol.box(xFrame, y0 + 2, uCenter - 1, xFrame, y0 + 2, uCenter + 1, p.birchCarved);
+  }
+}
+
+/**
+ * L6: Exposed projecting birch & cedar rafter tails around octagonal ger eave ring.
+ */
+function stampOctagonalEaveRafterTails(vol, cx, cz, vy, radiusV, p) {
+  const outerCut = Math.round(radiusV * 1.44);
+  for (let dz = -radiusV; dz <= radiusV; dz += 1) {
+    for (let dx = -radiusV; dx <= radiusV; dx += 1) {
+      const adx = Math.abs(dx);
+      const adz = Math.abs(dz);
+      const onRim =
+        (adx === radiusV && adz <= radiusV - 4 && (adz % 4 === 0)) ||
+        (adz === radiusV && adx <= radiusV - 4 && (adx % 4 === 0)) ||
+        (adx + adz === outerCut && ((dx + dz) % 4 === 0));
+      if (onRim) {
+        vol.set(cx + dx, vy, cz + dz, p.cedarDark);
+        if ((adx + adz) % 4 === 0) {
+          vol.set(cx + dx, vy - 1, cz + dz, p.birchCarved);
+        }
+      }
+    }
+  }
+}
+
+/**
+ * L7: Hanging Sky-Wolf totem banner (madder wool pennant with silver wolf crest & turquoise eye).
+ */
+function stampWolfTotemBanner(vol, x, topVy, z, facingAxis, outSign, p) {
+  if (facingAxis === 'z') {
+    const bz = z + outSign;
+    vol.box(x - 1, topVy, z, x + 1, topVy, bz + outSign, p.cedarDark);
+    vol.set(x, topVy + 1, bz + outSign, p.gildedGold, MAT_METAL);
+    vol.box(x - 1, topVy - 6, bz, x + 1, topVy - 1, bz, p.madderRed);
+    vol.box(x, topVy - 4, bz, x, topVy - 2, bz, p.sterlingSilver, MAT_METAL);
+    vol.set(x, topVy - 3, bz, p.turquoiseInlay);
+    vol.set(x - 1, topVy - 7, bz, p.steppeOchre);
+    vol.set(x + 1, topVy - 7, bz, p.steppeOchre);
+  } else {
+    const bx = x + outSign;
+    vol.box(x, topVy, z - 1, bx + outSign, topVy, z + 1, p.cedarDark);
+    vol.set(bx + outSign, topVy + 1, z, p.gildedGold, MAT_METAL);
+    vol.box(bx, topVy - 6, z - 1, bx, topVy - 1, z + 1, p.madderRed);
+    vol.box(bx, topVy - 4, z, bx, topVy - 2, z, p.sterlingSilver, MAT_METAL);
+    vol.set(bx, topVy - 3, z, p.turquoiseInlay);
+    vol.set(bx, topVy - 7, z - 1, p.steppeOchre);
+    vol.set(bx, topVy - 7, z + 1, p.steppeOchre);
+  }
+}
+
+/**
+ * L8: Warm ox-horn tallow wall sconce anchored to wall pilaster.
+ */
+function stampHornWallSconce(vol, x, vy, z, axis, outSign, p, isRuined) {
+  const dx = axis === 'x' ? outSign : 0;
+  const dz = axis === 'z' ? outSign : 0;
+  vol.set(x, vy, z, p.cedarDark);
+  vol.set(x + dx, vy, z + dz, p.whiteJade);
+  vol.set(x + dx, vy + 2, z + dz, p.agedBronze, MAT_METAL);
+  if (isRuined) {
+    vol.set(x + dx, vy + 1, z + dz, p.charredWood);
+  } else {
+    vol.set(x + dx, vy + 1, z + dz, p.hearthGlow, MAT_EMISSIVE);
+  }
+}
+
+/**
+ * L10: Wall-adjacent steppe livelihood props (saddle rack, coopered mare-milk pails, hay bales, hitching post).
+ */
+function stampSteppeSaddleRack(vol, x0, bVy, z0, p) {
+  vol.box(x0, bVy, z0, x0, bVy + 3, z0 + 3, p.cedarDark);
+  vol.box(x0 + 3, bVy, z0, x0 + 3, bVy + 3, z0 + 3, p.cedarDark);
+  vol.box(x0, bVy + 3, z0 + 1, x0 + 3, bVy + 3, z0 + 2, p.birchCarved);
+  // Draped madder saddle blanket + oxhide saddle + gilded stirrups
+  vol.box(x0 + 1, bVy + 2, z0, x0 + 2, bVy + 4, z0 + 3, p.madderRed);
+  vol.box(x0 + 1, bVy + 4, z0 + 1, x0 + 2, bVy + 5, z0 + 2, p.oxhideLeather);
+  vol.set(x0 + 1, bVy + 1, z0, p.gildedGold, MAT_METAL);
+  vol.set(x0 + 2, bVy + 1, z0 + 3, p.gildedGold, MAT_METAL);
+}
+
+function stampSteppeMilkPailsAndHay(vol, x0, bVy, z0, p) {
+  // Golden steppe hay bales with herb-green fodder layer & cedar cord
+  vol.box(x0, bVy, z0, x0 + 3, bVy + 2, z0 + 2, (vx, vy, vz) =>
+    (((vx + vy + vz) & 1) === 0 ? p.steppeOchre : p.herbGreen)
+  );
+  vol.box(x0 + 1, bVy + 3, z0, x0 + 2, bVy + 4, z0 + 1, p.steppeOchre);
+  // Coopered white-birch mare-milk pails with silver hoops & white kumis froth
+  vol.box(x0 + 4, bVy, z0, x0 + 5, bVy + 2, z0 + 1, p.birchWhite);
+  vol.box(x0 + 4, bVy + 1, z0, x0 + 5, bVy + 1, z0 + 1, p.sterlingSilver, MAT_METAL);
+  vol.box(x0 + 4, bVy + 3, z0, x0 + 5, bVy + 3, z0 + 1, p.kumisCream);
+}
+
+function stampSteppeHitchingPost(vol, x0, bVy, z0, spanZ, p) {
+  const z1 = z0 + spanZ;
+  for (const pz of [z0, z1]) {
+    vol.box(x0, bVy, pz, x0, bVy + 5, pz, p.cedarDark);
+    vol.set(x0, bVy + 6, pz, p.birchCarved);
+    vol.set(x0, bVy + 4, pz, p.agedBronze, MAT_METAL);
+  }
+  vol.box(x0, bVy + 4, z0 + 1, x0, bVy + 4, z1 - 1, p.birchWhite);
 }
 
 function sculptGoldenHornCouncilPavilion(p, prosperityState) {
   // 64 * 0.22 = 14.08m wide, 60 * 0.22 = 13.2m deep, foundationVoxels = 10 (-2.2m)
   const vol = new SteppeVoxelVolume(64, 56, 60, 0.22, 10);
   const bVy = 10;
+  const isRuined = prosperityState === PROSPERITY_STATES.RUINED;
+  const winCol = isRuined ? p.charredWood : p.hearthGlow;
+  const winMat = isRuined ? MAT_MATTE : MAT_EMISSIVE;
+
+  // L1: Dressed steppe-stone plinth (-2.2m to 0.0m)
   stampSteppeStonePlinth(vol, 7, 7, 56, 52, p);
 
-  // Central octagonal grand council ger wall (2 stories: 1F at y=0, 2F gallery at vy = bVy + 14 = 3.08m)
-  vol.octagonalWall(32, 26, bVy, bVy + 24, 17, 16, 2, (vx, vy, vz) => {
-    if (vy === bVy + 13 || vy === bVy + 23) return p.madderRed;
-    if (vy === bVy + 14) return p.steppeOchre;
-    return (((vx + vz) >> 2) & 1) === 0 ? p.feltCream : p.feltWarm;
+  // L1-L3: Central octagonal grand council ger wall with madder wool plinth skirt,
+  // birch khana diamond lattice relief, oxhide toggle straps, and inter-story cornice
+  vol.octagonalWall(32, 26, bVy, bVy + 24, 17, 16, 0, (vx, vy, vz, dx, dz) => {
+    const dy = vy - bVy;
+    const adx = Math.abs(dx);
+    const adz = Math.abs(dz);
+    if (dy === 0) return p.madderRed;
+    if (dy === 13 || dy === 23) return p.madderRed;
+    if (dy === 14) return p.steppeOchre;
+    const isCardinalOuter = (adx === 17 && adz <= 8) || (adz === 16 && adx <= 9);
+    if (isCardinalOuter) {
+      const u = adx === 17 ? vz : vx;
+      if (dy === 7 || dy === 19) return p.safflowerRust;
+      if (u % 5 === 0) return p.birchCarved;
+    }
+    return (dy < 14) ? p.feltCream : p.feltWarm;
   });
 
-  // 2F interior carved-birch mezzanine gallery ring around central hearth opening
-  for (let dz = -14; dz <= 14; dz += 1) {
-    for (let dx = -15; dx <= 15; dx += 1) {
-      const adx = Math.abs(dx);
-      const adz = Math.abs(dz);
-      if (adx + adz <= 21 && (adx >= 7 || adz >= 7)) {
-        vol.set(32 + dx, bVy + 14, 26 + dz, p.birchCarved);
-      }
-    }
+  // L2: Exterior projecting carved-birch vertical compression ribs & bronze toggle buckles on octagonal drum
+  for (const [px, pz] of [
+    [15, 21], [15, 31], [49, 21], [49, 31],
+    [25, 10], [39, 10], [25, 42], [39, 42],
+  ]) {
+    vol.box(px, bVy, pz, px, bVy + 24, pz, p.cedarDark);
+    vol.set(px, bVy + 7, pz, p.agedBronze, MAT_METAL);
+    vol.set(px, bVy + 14, pz, p.gildedGold, MAT_METAL);
+    vol.set(px, bVy + 21, pz, p.turquoiseInlay);
   }
+  // Projecting inter-story cornice ring at vy = bVy + 14
+  vol.octagonalWall(32, 26, bVy + 14, bVy + 14, 18, 17, 1, p.cedarDark);
+
+  // Hollow clean rectangular council chamber + 2F carved-birch mezzanine gallery around central hearth
+  vol.box(21, bVy, 15, 43, bVy + 23, 37, 0);
+  vol.box(21, bVy + 14, 15, 43, bVy + 14, 37, p.birchCarved);
+  vol.box(27, bVy + 14, 21, 37, bVy + 14, 31, 0);
   // Central golden council brazier hearth on 1F
   vol.box(30, bVy, 24, 34, bVy + 1, 28, p.stoneTrim);
-  if (prosperityState !== PROSPERITY_STATES.RUINED) {
+  if (!isRuined) {
     vol.box(31, bVy + 2, 25, 33, bVy + 3, 27, p.hearthGlow, MAT_EMISSIVE);
   }
 
-  // Crowning heavy-felt stepped_octagonal_ger_roof with gilded bull-horn ridge finial!
+  // L6: Double-eave heavy-felt stepped_octagonal_ger_roof + exposed projecting rafter tails + gilded bull-horn crown
+  stampOctagonalEaveRafterTails(vol, 32, 26, bVy + 24, 19, p);
   stampSteppedOctagonalGerRoof(vol, 32, 26, bVy + 25, 18, 12, p, { hornFinial: true });
+  stampOctagonalEaveRafterTails(vol, 32, 26, bVy + 30, 14, p);
 
-  // Courtyard-compound carved white-birch covered veranda colonnade & flanking tapestry screen wings
+  // L2 & L9: Courtyard-compound carved white-birch veranda wings with khana lattice panels & tapestry friezes
   for (const sideX of [9, 52]) {
     const xEnd = sideX + 3;
-    vol.box(sideX, bVy, 14, xEnd, bVy + 13, 47, p.birchWhite);
-    vol.box(sideX, bVy + 6, 14, xEnd, bVy + 9, 47, p.madderRed);
-    vol.box(sideX - 1, bVy + 13, 13, xEnd + 1, bVy + 15, 48, p.cedarDark);
+    const outX = sideX === 9 ? sideX - 1 : xEnd + 1;
+    const outSign = sideX === 9 ? -1 : 1;
+    const outerFace = sideX === 9 ? sideX : xEnd;
+
+    vol.box(sideX, bVy, 14, xEnd, bVy + 13, 47, (vx, vy, vz) => {
+      const dy = vy - bVy;
+      if (vx !== outerFace) return p.birchWhite;
+      if (dy === 0) return p.madderRed;
+      if (dy === 12) return p.steppeOchre;
+      if (dy === 7) return p.madderRed;
+      if ((vz - 14) % 6 === 0) return p.birchCarved;
+      return p.birchWhite;
+    });
+    // Projecting outer pilaster buttresses & rafter tails along wing eave
+    for (let pz = 14; pz <= 47; pz += 5) {
+      vol.box(outX, bVy, pz, outX, bVy + 13, pz, p.cedarDark);
+      vol.set(outX, bVy + 7, pz, p.turquoiseInlay);
+    }
+    vol.box(sideX - 1, bVy + 13, 13, xEnd + 1, bVy + 15, 48, (_vx, vy, _vz) =>
+      (vy === bVy + 14 ? p.madderRed : p.cedarDark)
+    );
+    for (let rz = 14; rz <= 47; rz += 4) {
+      vol.set(outX + outSign, bVy + 13, rz, p.cedarDark);
+    }
+
+    // L4: Recessed windows with wooden mullions, felt curtains, and bone sills on outer wing walls
+    for (const wz of [20, 38]) {
+      stampSteppeRecessedWindow(vol, 'x', outerFace, outSign, wz, bVy + 4, p, winCol, winMat);
+    }
+    // L7: Hanging Sky-Wolf totem banners on wing facades
+    stampWolfTotemBanner(vol, outerFace, bVy + 13, 30, 'x', outSign, p);
   }
-  // Front (+Z) carved white-birch portico pillars & golden-horn lintel gateway (z = 42..49)
+
+  // L5: Front (+Z) carved white-birch portico pillars, stepped canopy rafters & golden-horn lintel gateway
   for (const px of [18, 25, 39, 46]) {
-    vol.box(px, bVy, 48, px + 1, bVy + 15, 49, p.birchWhite);
+    vol.box(px, bVy, 48, px + 1, bVy + 15, 49, (vx, vy, _vz) =>
+      ((vy - bVy) % 4 === 0 ? p.cedarWarm : p.birchWhite)
+    );
+    vol.box(px, bVy, 48, px + 1, bVy + 1, 50, p.stoneTrim);
     vol.box(px, bVy + 14, 48, px + 1, bVy + 15, 49, p.gildedGold, MAT_METAL);
   }
-  vol.box(16, bVy + 16, 41, 48, bVy + 18, 50, p.cedarDark);
-  vol.box(17, bVy + 17, 50, 47, bVy + 18, 50, p.madderRed);
-  // Gilded bull-horn & sun disc emblem above front council portico
+  vol.box(16, bVy + 16, 41, 48, bVy + 18, 50, (vx, vy, _vz) => {
+    if (vy === bVy + 17) return ((vx >> 1) & 1) === 0 ? p.madderRed : p.steppeOchre;
+    return p.cedarDark;
+  });
+  for (let rx = 16; rx <= 48; rx += 2) {
+    vol.set(rx, bVy + 16, 51, p.birchCarved);
+  }
+  // Gilded bull-horn & turquoise sun disc emblem above front council portico
   vol.box(30, bVy + 19, 50, 34, bVy + 21, 51, p.gildedGold, MAT_METAL);
+  vol.set(32, bVy + 20, 51, p.turquoiseInlay);
   vol.box(28, bVy + 20, 50, 29, bVy + 23, 51, p.gildedGold, MAT_METAL);
   vol.box(35, bVy + 20, 50, 36, bVy + 23, 51, p.gildedGold, MAT_METAL);
 
-  // Carve wide unobstructed main portal (+Z at z=42, 8 voxels = 1.76m >= 1.35m) & East portal (+X)
+  // L7: Flanking Sky-Wolf totem banners hung from front portico canopy
+  stampWolfTotemBanner(vol, 21, bVy + 16, 50, 'z', 1, p);
+  stampWolfTotemBanner(vol, 43, bVy + 16, 50, 'z', 1, p);
+
+  // L5: Carve wide unobstructed main portal (+Z at z=42, 8 voxels = 1.76m >= 1.6m) & East portal (+X, 8 voxels = 1.76m >= 1.6m)
   carveBirchPortal(vol, '+z', 42, 32, bVy, 4, 12, p);
   carveBirchPortal(vol, '+x', 49, 26, bVy, 4, 12, p);
-  vol.box(48, bVy, 23, 56, bVy + 11, 29, 0);
+  vol.box(48, bVy, 22, 57, bVy + 11, 29, 0);
 
-  // Glowing carved-lattice windows
-  const winCol = prosperityState === PROSPERITY_STATES.RUINED ? p.charredWood : p.hearthGlow;
-  const winMat = prosperityState === PROSPERITY_STATES.RUINED ? MAT_MATTE : MAT_EMISSIVE;
-  for (const wx of [23, 41]) {
-    vol.box(wx, bVy + 5, 42, wx + 1, bVy + 9, 42, winCol, winMat);
-    vol.box(wx, bVy + 17, 41, wx + 1, bVy + 20, 41, winCol, winMat);
-    vol.box(wx, bVy + 5, 10, wx + 1, bVy + 9, 10, winCol, winMat);
+  // L4: Recessed carved-mullion windows with bone sills on front (+Z) & rear (-Z) drum faces
+  for (const wx of [22, 42]) {
+    stampSteppeRecessedWindow(vol, 'z', 42, 1, wx, bVy + 5, p, winCol, winMat);
+    stampSteppeRecessedWindow(vol, 'z', 41, 1, wx, bVy + 16, p, winCol, winMat);
   }
+  for (const wx of [24, 32, 40]) {
+    stampSteppeRecessedWindow(vol, 'z', 10, -1, wx, bVy + 5, p, winCol, winMat);
+    if (wx !== 32) {
+      stampSteppeRecessedWindow(vol, 'z', 10, -1, wx, bVy + 16, p, winCol, winMat);
+    }
+  }
+
+  // L8: Warm ox-horn tallow wall sconces flanking front portal, portico, and rear gallery
+  stampHornWallSconce(vol, 26, bVy + 8, 49, 'z', 1, p, isRuined);
+  stampHornWallSconce(vol, 38, bVy + 8, 49, 'z', 1, p, isRuined);
+  stampHornWallSconce(vol, 28, bVy + 8, 10, 'z', -1, p, isRuined);
+  stampHornWallSconce(vol, 36, bVy + 8, 10, 'z', -1, p, isRuined);
+
+  // L10: Wall-adjacent steppe cultural props on plinth deck (clear of +Z and +X doorways!)
+  stampSteppeSaddleRack(vol, 13, bVy, 44, p);
+  stampSteppeMilkPailsAndHay(vol, 43, bVy, 44, p);
+  stampSteppeHitchingPost(vol, 7, bVy, 18, 6, p);
+  stampSteppeSaddleRack(vol, 13, bVy, 8, p);
 
   return { vol, metaSpec: { x0: 9, x1: 55, z0: 10, z1: 49, wallTopVy: bVy + 24 } };
 }
@@ -198,51 +429,140 @@ function sculptFalconerRelayStation(p, prosperityState) {
   // L-wing steppe relay horse station & 2F falconry tower (60 x 52 x 56 at 0.22m, -2.2m plinth)
   const vol = new SteppeVoxelVolume(60, 52, 56, 0.22, 10);
   const bVy = 10;
+  const isRuined = prosperityState === PROSPERITY_STATES.RUINED;
+  const winCol = isRuined ? p.charredWood : p.hearthGlow;
+  const winMat = isRuined ? MAT_MATTE : MAT_EMISSIVE;
+
+  // L1: Dressed steppe-stone plinth (-2.2m to 0.0m)
   stampSteppeStonePlinth(vol, 6, 6, 53, 49, p);
 
-  // Main rear relay lodge & 2F falconer loft (x = 8..40, z = 9..34)
+  // L1-L3: Main rear relay lodge & 2F falconer loft (x = 8..40, z = 9..34) with khana diamond lattice,
+  // madder plinth skirt, crisscrossing felt toggle straps, and projecting story stringcourse
   vol.box(8, bVy, 9, 40, bVy + 22, 34, (vx, vy, vz) => {
-    if (vy === bVy + 13 || vy === bVy + 21) return p.madderRed;
-    return (((vx >> 2) + (vz >> 2)) & 1) === 0 ? p.feltCream : p.birchWhite;
+    const dy = vy - bVy;
+    const isOuter = vx === 8 || vx === 40 || vz === 9 || vz === 34;
+    if (!isOuter) return p.feltWarm;
+    if (dy === 0 || dy === 13 || dy === 21) return p.madderRed;
+    if (dy === 14) return p.steppeOchre;
+    if (dy === 7 || dy === 18) return p.safflowerRust;
+    const u = (vx === 8 || vx === 40) ? vz : vx;
+    if (u % 5 === 0) return p.birchCarved;
+    return (dy < 14) ? p.feltCream : p.birchWhite;
   });
   vol.box(10, bVy, 11, 38, bVy + 21, 32, 0);
   // 2F floor slab at vy = bVy + 14 (y = 3.08m)
   vol.box(10, bVy + 14, 11, 38, bVy + 14, 32, p.birchCarved);
 
-  // Crowning stepped octagonal ger cupola over relay lodge + Northwest 2F gyrfalcon roost tower
+  // Exterior corner & mid-wall cedar pilasters + projecting inter-story cornice molding
+  for (const px of [8, 16, 24, 32, 40]) {
+    vol.box(px, bVy, 8, px, bVy + 22, 8, p.cedarDark);
+    if (px <= 32) {
+      vol.box(px, bVy, 35, px, bVy + 22, 35, p.cedarDark);
+      vol.set(px, bVy + 14, 35, p.gildedGold, MAT_METAL);
+    }
+  }
+  for (const pz of [9, 17, 25, 34]) {
+    vol.box(7, bVy, pz, 7, bVy + 22, pz, p.cedarDark);
+    vol.set(7, bVy + 14, pz, p.turquoiseInlay);
+  }
+  vol.box(7, bVy + 14, 8, 40, bVy + 14, 35, (vx, _vy, vz) =>
+    (vx === 7 || vz === 8 || vz === 35 ? p.cedarDark : 0)
+  );
+  // Ensure interior stays hollow after cornice band
+  vol.box(10, bVy + 14, 11, 38, bVy + 14, 32, p.birchCarved);
+
+  // L6: Stepped octagonal ger cupola over relay lodge + Northwest 2F gyrfalcon roost tower with rafter tails
+  stampOctagonalEaveRafterTails(vol, 24, 21, bVy + 22, 14, p);
   stampSteppedOctagonalGerRoof(vol, 24, 21, bVy + 23, 13, 9, p, { hornFinial: false });
-  vol.octagonalWall(14, 15, bVy + 22, bVy + 31, 6, 6, 2, p.birchWhite);
+  vol.octagonalWall(14, 15, bVy + 22, bVy + 31, 6, 6, 2, (_vx, vy, _vz) => {
+    const dy = vy - (bVy + 22);
+    if (dy === 4 || dy === 8) return p.madderRed;
+    return (dy & 2) === 0 ? p.birchWhite : p.birchCarved;
+  });
+  stampOctagonalEaveRafterTails(vol, 14, 15, bVy + 31, 8, p);
   stampSteppedOctagonalGerRoof(vol, 14, 15, bVy + 32, 7, 6, p, { hornFinial: true });
-  // Projecting gilded falcon roosting perches anchored to falcon tower
+  // Projecting gilded falcon roosting perches & windchime bells anchored to falcon tower
   vol.box(6, bVy + 28, 15, 8, bVy + 29, 15, p.cedarDark);
   vol.set(6, bVy + 30, 15, p.gildedGold, MAT_METAL);
+  vol.box(14, bVy + 28, 7, 14, bVy + 29, 9, p.cedarDark);
+  vol.set(14, bVy + 30, 7, p.gildedGold, MAT_METAL);
 
-  // Intersecting East L-wing covered white-birch relay horse-stall arcade (x = 36..52, z = 14..47)
-  vol.box(36, bVy, 14, 52, bVy + 13, 47, p.birchWhite);
+  // L2 & L6: Intersecting East L-wing covered white-birch relay horse-stall arcade (x = 36..52, z = 14..47)
+  vol.box(36, bVy, 14, 52, bVy + 13, 47, (vx, vy, vz) => {
+    const dy = vy - bVy;
+    const isOuter = vx === 36 || vx === 52 || vz === 14 || vz === 47;
+    if (!isOuter) return p.birchWhite;
+    if (dy <= 1) return p.madderRed;
+    if (dy === 12) return p.steppeOchre;
+    const u = (vx === 36 || vx === 52) ? vz : vx;
+    if ((u % 5 === 0) || dy === 5 || dy === 9) return p.birchCarved;
+    return p.birchWhite;
+  });
   vol.box(38, bVy, 16, 50, bVy + 12, 45, 0);
   // Open courtyard colonnade along West face of horse-stall wing (x = 36..37) + timber feed troughs
   vol.box(36, bVy, 20, 37, bVy + 10, 43, 0);
   for (const sz of [24, 31, 38]) {
-    vol.box(36, bVy, sz, 37, bVy + 12, sz, p.cedarDark);
+    vol.box(35, bVy, sz, 37, bVy + 12, sz, p.cedarDark);
+    vol.set(35, bVy + 11, sz, p.agedBronze, MAT_METAL);
     vol.box(44, bVy, sz - 2, 49, bVy + 3, sz, p.cedarWarm);
     vol.box(45, bVy + 3, sz - 2, 48, bVy + 3, sz - 1, p.steppeOchre);
   }
-  // Stepped pitched felt-and-timber roof over L-wing stable arcade
+  // Stepped pitched felt-and-timber double-eave roof over L-wing stable arcade + projecting rafter tails
+  for (let rz = 14; rz <= 47; rz += 4) {
+    vol.set(34, bVy + 13, rz, p.cedarDark);
+    vol.set(53, bVy + 13, rz, p.cedarDark);
+  }
   for (let i = 0; i <= 5; i += 1) {
-    vol.box(35 + i, bVy + 14 + i, 13, 53 - i, bVy + 14 + i, 48, (i & 1) === 0 ? p.feltWarm : p.cedarDark);
+    vol.box(35 + i, bVy + 14 + i, 13, 53 - i, bVy + 14 + i, 48, (_vx, _vy, vz) => {
+      if (vz === 13 || vz === 48) return p.cedarDark;
+      if (((vz - 13) % 6) === 0) return p.birchCarved;
+      return (i & 1) === 0 ? p.feltWarm : p.feltCream;
+    });
   }
   vol.box(43, bVy + 19, 13, 45, bVy + 20, 48, p.madderRed);
+  vol.box(44, bVy + 21, 13, 44, bVy + 22, 15, p.gildedGold, MAT_METAL);
+  vol.box(44, bVy + 21, 46, 44, bVy + 22, 48, p.gildedGold, MAT_METAL);
 
-  // Unobstructed portals (+Z main lodge entrance 1.76m clear width & +X stableyard entrance)
-  carveBirchPortal(vol, '+z', 34, 24, bVy, 4, 12, p);
-  carveBirchPortal(vol, '+x', 52, 30, bVy, 4, 11, p);
-
-  const winCol = prosperityState === PROSPERITY_STATES.RUINED ? p.charredWood : p.hearthGlow;
-  const winMat = prosperityState === PROSPERITY_STATES.RUINED ? MAT_MATTE : MAT_EMISSIVE;
-  for (const wx of [15, 33]) {
-    vol.box(wx, bVy + 5, 34, wx + 1, bVy + 9, 34, winCol, winMat);
-    vol.box(wx, bVy + 16, 34, wx + 1, bVy + 19, 34, winCol, winMat);
+  // L5: Front porch canopy over main lodge entrance (+Z at z = 34..38)
+  for (const px of [19, 29]) {
+    vol.box(px, bVy, 37, px, bVy + 13, 38, p.birchWhite);
+    vol.set(px, bVy + 13, 38, p.gildedGold, MAT_METAL);
   }
+  vol.box(18, bVy + 14, 34, 30, bVy + 15, 39, p.cedarDark);
+  vol.box(19, bVy + 15, 39, 29, bVy + 15, 39, p.madderRed);
+
+  // Unobstructed portals (+Z main lodge entrance 1.76m clear width & +X stableyard entrance 1.76m clear width)
+  carveBirchPortal(vol, '+z', 34, 24, bVy, 4, 12, p);
+  carveBirchPortal(vol, '+x', 52, 28, bVy, 4, 11, p);
+
+  // L4: Recessed carved-mullion windows with felt curtains & bone sills on front, rear, west, and east walls
+  for (const wx of [14, 32]) {
+    stampSteppeRecessedWindow(vol, 'z', 34, 1, wx, bVy + 5, p, winCol, winMat);
+    stampSteppeRecessedWindow(vol, 'z', 34, 1, wx, bVy + 16, p, winCol, winMat);
+  }
+  for (const wx of [16, 28]) {
+    stampSteppeRecessedWindow(vol, 'z', 9, -1, wx, bVy + 5, p, winCol, winMat);
+    stampSteppeRecessedWindow(vol, 'z', 9, -1, wx, bVy + 16, p, winCol, winMat);
+  }
+  for (const wz of [16, 27]) {
+    stampSteppeRecessedWindow(vol, 'x', 8, -1, wz, bVy + 5, p, winCol, winMat);
+  }
+  stampSteppeRecessedWindow(vol, 'x', 52, 1, 19, bVy + 5, p, winCol, winMat);
+  stampSteppeRecessedWindow(vol, 'x', 52, 1, 41, bVy + 5, p, winCol, winMat);
+
+  // L7 & L8: Hanging wolf/falcon totem banners & warm ox-horn wall sconces
+  stampWolfTotemBanner(vol, 18, bVy + 14, 38, 'z', 1, p);
+  stampWolfTotemBanner(vol, 44, bVy + 13, 47, 'z', 1, p);
+  stampHornWallSconce(vol, 20, bVy + 8, 37, 'z', 1, p, isRuined);
+  stampHornWallSconce(vol, 28, bVy + 8, 37, 'z', 1, p, isRuined);
+  stampHornWallSconce(vol, 52, bVy + 8, 22, 'x', 1, p, isRuined);
+  stampHornWallSconce(vol, 52, bVy + 8, 34, 'x', 1, p, isRuined);
+
+  // L10: Wall-adjacent steppe relay props in courtyard & plinth (saddle rack, milk pails, hay bales, hitching post)
+  stampSteppeSaddleRack(vol, 11, bVy, 37, p);
+  stampSteppeMilkPailsAndHay(vol, 30, bVy, 38, p);
+  stampSteppeHitchingPost(vol, 15, bVy, 42, 6, p);
+  stampSteppeMilkPailsAndHay(vol, 38, bVy, 48, p);
 
   return { vol, metaSpec: { x0: 8, x1: 52, z0: 9, z1: 47, wallTopVy: bVy + 22 } };
 }
@@ -252,7 +572,7 @@ function createSteppeBuildingEntry(spec) {
   const halfD = spec.halfD;
   const wallT = 0.44;
   const hDoor = spec.doorClearWidthM * 0.5;
-  const sideHalf = 0.75;
+  const sideHalf = spec.doorClearWidthM * 0.5;
 
   const floors = Object.freeze(
     spec.floorElevationsM.map((topY, idx) =>
@@ -306,7 +626,7 @@ function createSteppeBuildingEntry(spec) {
       toRoom: 1,
       center: Object.freeze({ x: halfW, y: 1.32, z: 0 }),
       normal: Object.freeze({ x: 1, y: 0, z: 0 }),
-      width: 1.5,
+      width: spec.doorClearWidthM,
       height: 2.64,
       thresholdY: 0,
       doorState: 'open',
@@ -1129,7 +1449,7 @@ export const STEPPE_KHANATE_ENTRIES = Object.freeze([
     doorClearWidthM: 1.76,
     doorClearHeightM: 2.64,
     decP: 230,
-    decV: 15500,
+    decV: 16000,
     tags: ['cultures', 'steppe_nomad', 'building', 'ger_pavilion', 'stepped_octagonal_ger_roof', 'courtyard_compound'],
     sculptFn: sculptGoldenHornCouncilPavilion,
     interactionSockets: Object.freeze([
@@ -1153,7 +1473,7 @@ export const STEPPE_KHANATE_ENTRIES = Object.freeze([
     doorClearWidthM: 1.76,
     doorClearHeightM: 2.64,
     decP: 215,
-    decV: 14500,
+    decV: 15800,
     tags: ['cultures', 'steppe_nomad', 'building', 'relay_station', 'falconry_tower', 'L_wing'],
     sculptFn: sculptFalconerRelayStation,
     interactionSockets: Object.freeze([

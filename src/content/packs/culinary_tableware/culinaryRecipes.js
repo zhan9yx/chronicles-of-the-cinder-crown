@@ -9,6 +9,7 @@
  */
 
 import { createCulinaryVoxelCollector } from './voxelCulinaryMesher.js';
+import { C5_CULINARY_RECIPE_MAP } from './c5CulinaryRecipes.js';
 
 /**
  * 1. c2_dish_ing_deshelled_armor_abalone_tray (ingredient)
@@ -609,4 +610,5 @@ export const CULINARY_RECIPE_MAP = Object.freeze({
   c2_dish_casserole_mistfen_lotus_duck_soup: buildCasseroleMistfenLotusDuckSoupRecipe,
   c2_dish_tankard_copperanvil_peat_malt_ale: buildTankardCopperanvilPeatMaltAleRecipe,
   c2_dish_flagon_emeraldbough_elderflower_mead: buildFlagonEmeraldboughElderflowerMeadRecipe,
+  ...C5_CULINARY_RECIPE_MAP,
 });

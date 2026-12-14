@@ -1,13 +1,13 @@
 /**
  * @file src/content/packs/fauna/voxelFaunaMesher.js
- * Isomorphic stepped micro-voxel creature sculptor and 6-face 2D greedy quad mesher
- * for Track C Natural Wildlife Fauna assets (C2-03 `fauna`).
+ * Isomorphic stepped micro-voxel anatomical creature sculptor, 6-neighbor BFS
+ * grounding verifier, and 6-face 2D greedy quad mesher for Track C C5-05 (`fauna`, 26 species).
  *
  * Enforces:
  * - Zero top-level geometry or rendering allocations (100% lazy inside buildVisual).
  * - Zero smooth geometry primitives (100% stepped micro-voxel boxes & greedy quads).
  * - Feet / ventral bottom-center grounded at local y = 0 (+Y up, +Z head-forward).
- * - Dual shared material channels (coat + detail) with LOD coarsening & clean disposal.
+ * - Rich multi-layer anatomical detail (>= 5 distinct anatomical shades per species).
  */
 
 export const CHANNEL_EMPTY = 0;
@@ -83,10 +83,6 @@ export function createFaunaVoxelGrid(nx, ny, nz, voxelSizeMeters) {
     }
   }
 
-  /**
-   * Mirrors a stepped box bilaterally across the grid X-midplane `(sx - 1)`.
-   * `dx0..dx1` are offsets on one side of center; emits both left and right limbs/ears/wings/antlers.
-   */
   function fillMirroredBoxPair(xLeft0, y0, z0, xLeft1, y1, z1, colorHex, channel = CHANNEL_COAT) {
     fillSteppedBox(xLeft0, y0, z0, xLeft1, y1, z1, colorHex, channel);
     const mx0 = sx - 1 - Math.max(xLeft0, xLeft1);
@@ -114,8 +110,9 @@ export function createFaunaVoxelGrid(nx, ny, nz, voxelSizeMeters) {
 }
 
 /**
- * Reusable anatomical builders for quadrupeds, avians, arachnid crabs, and marine fauna
- * using 100% stepped axis-aligned micro-voxel boxes grounded at y = 0.
+ * Sculpts an articulated quadruped body with distinct hooves/claws, hock/knee joints,
+ * underbelly, dorsal spine marking, neck ruff/mane, dual-tone eyes, 3D inner/outer ear pinnae,
+ * and layered multi-segment tail.
  */
 export function sculptQuadrupedCore(grid, spec) {
   const {
@@ -129,6 +126,7 @@ export function sculptQuadrupedCore(grid, spec) {
     legTopY,
     hoofHex,
     legHex,
+    jointHex = null,
     torsoX0,
     torsoX1,
     torsoY0,
@@ -138,6 +136,7 @@ export function sculptQuadrupedCore(grid, spec) {
     coatHex,
     bellyHex = null,
     backHex = null,
+    maneHex = null,
     neckX0,
     neckX1,
     neckY0,
@@ -158,45 +157,252 @@ export function sculptQuadrupedCore(grid, spec) {
     snoutZ0 = null,
     snoutZ1 = null,
     snoutHex = null,
+    noseTipHex = 0x18181b,
     eyeY,
     eyeZ,
     eyeXLeft,
     eyeHex = 0x18181b,
+    eyeHighlightHex = 0xfef3c7,
+    innerEarHex = null,
   } = spec;
 
-  // Grounded hooves / paws at y = 0
+  // Grounded hooves / claws with slightly wider anterior toe pad at y = 0
+  const toeZFore = Math.min(grid.nz - 1, foreZ1 + 1);
+  const toeZHind = Math.min(grid.nz - 1, hindZ1 + 1);
   if (hoofHeight > 0) {
-    grid.fillMirroredBoxPair(legX0, 0, hindZ0, legX1, hoofHeight - 1, hindZ1, hoofHex, CHANNEL_DETAIL);
-    grid.fillMirroredBoxPair(legX0, 0, foreZ0, legX1, hoofHeight - 1, foreZ1, hoofHex, CHANNEL_DETAIL);
-  }
-  if (legTopY >= hoofHeight) {
-    grid.fillMirroredBoxPair(legX0, hoofHeight, hindZ0, legX1, legTopY, hindZ1, legHex, CHANNEL_COAT);
-    grid.fillMirroredBoxPair(legX0, hoofHeight, foreZ0, legX1, legTopY, foreZ1, legHex, CHANNEL_COAT);
+    grid.fillMirroredBoxPair(legX0, 0, hindZ0, legX1, hoofHeight - 1, toeZHind, hoofHex, CHANNEL_DETAIL);
+    grid.fillMirroredBoxPair(legX0, 0, foreZ0, legX1, hoofHeight - 1, toeZFore, hoofHex, CHANNEL_DETAIL);
   }
 
-  // Main stepped torso + underbelly + dorsal saddle
+  // Lower shank + articulated hock/knee joint + upper thigh/shoulder
+  if (legTopY >= hoofHeight) {
+    const midJointY = Math.max(hoofHeight, Math.floor((hoofHeight + legTopY) * 0.5));
+    grid.fillMirroredBoxPair(legX0, hoofHeight, hindZ0, legX1, midJointY, hindZ1, legHex, CHANNEL_COAT);
+    grid.fillMirroredBoxPair(legX0, hoofHeight, foreZ0, legX1, midJointY, foreZ1, legHex, CHANNEL_COAT);
+
+    // Stepped hock (shifted -Z) & fore-knee/shoulder joint thickening
+    const hockZ0 = Math.max(0, hindZ0 - 1);
+    const jHex = jointHex ?? (backHex ?? legHex);
+    grid.fillMirroredBoxPair(legX0, midJointY, hockZ0, legX1, legTopY, hindZ1, jHex, CHANNEL_COAT);
+    grid.fillMirroredBoxPair(legX0, midJointY, foreZ0, legX1, legTopY, foreZ1, legHex, CHANNEL_COAT);
+    if (midJointY + 1 <= legTopY) {
+      grid.fillMirroredBoxPair(legX0, midJointY, foreZ1, legX1, midJointY, Math.min(grid.nz - 1, foreZ1 + 1), jHex, CHANNEL_COAT);
+    }
+  }
+
+  // Main torso + contoured underbelly + dorsal saddle/spine ridge
   grid.fillSteppedBox(torsoX0, torsoY0, torsoZ0, torsoX1, torsoY1, torsoZ1, coatHex, CHANNEL_COAT);
   if (bellyHex !== null) {
-    grid.fillSteppedBox(torsoX0 + 1, torsoY0, torsoZ0 + 1, torsoX1 - 1, torsoY0, torsoZ1 - 1, bellyHex, CHANNEL_COAT);
+    grid.fillSteppedBox(torsoX0 + 1, torsoY0, torsoZ0 + 1, torsoX1 - 1, Math.min(torsoY1, torsoY0 + 1), torsoZ1 - 1, bellyHex, CHANNEL_COAT);
   }
   if (backHex !== null) {
     grid.fillSteppedBox(torsoX0 + 1, torsoY1, torsoZ0 + 1, torsoX1 - 1, torsoY1, torsoZ1 - 1, backHex, CHANNEL_COAT);
   }
 
-  // Neck & head (+Z forward)
+  // Neck + dorsal mane / chest ruff
   grid.fillSteppedBox(neckX0, neckY0, neckZ0, neckX1, neckY1, neckZ1, coatHex, CHANNEL_COAT);
-  grid.fillSteppedBox(headX0, headY0, headZ0, headX1, headY1, headZ1, headHex ?? coatHex, CHANNEL_COAT);
-
-  if (snoutX0 !== null) {
-    grid.fillSteppedBox(snoutX0, snoutY0, snoutZ0, snoutX1, snoutY1, snoutZ1, snoutHex ?? coatHex, CHANNEL_DETAIL);
+  if (maneHex !== null) {
+    const midX0 = Math.floor((neckX0 + neckX1) * 0.5);
+    const midX1 = Math.ceil((neckX0 + neckX1) * 0.5);
+    grid.fillSteppedBox(midX0, neckY0 + 1, Math.max(0, neckZ0 - 1), midX1, neckY1, neckZ0, maneHex, CHANNEL_COAT);
+  } else if (bellyHex !== null) {
+    grid.fillSteppedBox(neckX0 + 1, neckY0, neckZ1, neckX1 - 1, Math.max(neckY0, neckY1 - 1), neckZ1, bellyHex, CHANNEL_COAT);
   }
 
-  // Bilateral eyes
+  // Head & tapered snout + wet nose tip
+  grid.fillSteppedBox(headX0, headY0, headZ0, headX1, headY1, headZ1, headHex ?? coatHex, CHANNEL_COAT);
+  if (snoutX0 !== null) {
+    grid.fillSteppedBox(snoutX0, snoutY0, snoutZ0, snoutX1, snoutY1, snoutZ1, snoutHex ?? coatHex, CHANNEL_COAT);
+    const noseMidX0 = Math.floor((snoutX0 + snoutX1) * 0.5);
+    const noseMidX1 = Math.ceil((snoutX0 + snoutX1) * 0.5);
+    grid.fillSteppedBox(noseMidX0, snoutY1, snoutZ1, noseMidX1, snoutY1, snoutZ1, noseTipHex, CHANNEL_DETAIL);
+  }
+
+  // Dual-tone eyes (pupil/iris + upper/posterior brow highlight)
   grid.fillMirroredBoxPair(eyeXLeft, eyeY, eyeZ, eyeXLeft, eyeY, eyeZ, eyeHex, CHANNEL_DETAIL);
+  if (eyeZ - 1 >= headZ0) {
+    grid.fillMirroredBoxPair(eyeXLeft, eyeY, eyeZ - 1, eyeXLeft, eyeY, eyeZ - 1, eyeHighlightHex, CHANNEL_DETAIL);
+  }
+
+  // Optional 3D inner ear pinna highlight when innerEarHex is supplied
+  if (innerEarHex !== null) {
+    grid.fillMirroredBoxPair(headX0, headY1, headZ0 + 1, headX0, headY1, headZ0 + 1, innerEarHex, CHANNEL_DETAIL);
+  }
 }
 
 /**
- * Downsamples a fauna voxel grid for LOD 1 / LOD 2 while strictly preserving y = 0 foot grounding.
+ * Sculpts an articulated avian body with 3-toed talons, tarsus shank + feathered hock,
+ * underbelly, layered wing covert bars, crown/crest plumage, dual-tone eyes, stepped beak,
+ * and graduated multi-tier tail feathers.
+ */
+export function sculptAvianCore(grid, spec) {
+  const {
+    legXLeft,
+    footZ0,
+    footZ1,
+    shankTopY = 2,
+    footHex = 0xd97706,
+    torsoX0,
+    torsoX1,
+    torsoY0,
+    torsoY1,
+    torsoZ0,
+    torsoZ1,
+    plumageHex,
+    breastHex,
+    mantleHex,
+    wingCovertHex,
+    wingBarHex,
+    neckX0,
+    neckX1,
+    neckY0,
+    neckY1,
+    neckZ0,
+    neckZ1,
+    collarHex = null,
+    headX0,
+    headX1,
+    headY0,
+    headY1,
+    headZ0,
+    headZ1,
+    headHex,
+    crestHex = null,
+    eyeXLeft,
+    eyeY,
+    eyeZ,
+    eyeHex = 0x18181b,
+    eyeRingHex = 0xfef3c7,
+    beakX0,
+    beakX1,
+    beakY0,
+    beakY1,
+    beakZ0,
+    beakZ1,
+    beakHex = 0xeab308,
+    tailRootY,
+    tailZ0 = 0,
+    tailZ1 = 2,
+    tailBaseHex,
+    tailTipHex,
+  } = spec;
+
+  // Grounded talons + rear hallux & tarsus shanks + feathered hock cuff
+  grid.fillMirroredBoxPair(legXLeft, 0, footZ0, legXLeft, 0, footZ1, footHex, CHANNEL_DETAIL);
+  const midFootZ = Math.floor((footZ0 + footZ1) * 0.5);
+  if (shankTopY >= 1) {
+    grid.fillMirroredBoxPair(legXLeft, 1, midFootZ, legXLeft, shankTopY, midFootZ, footHex, CHANNEL_DETAIL);
+  }
+  grid.fillMirroredBoxPair(legXLeft, shankTopY, midFootZ, legXLeft, shankTopY + 1, midFootZ, breastHex, CHANNEL_COAT);
+
+  // Breast, torso & dorsal mantle
+  grid.fillSteppedBox(torsoX0, torsoY0, torsoZ0, torsoX1, torsoY1, torsoZ1, plumageHex, CHANNEL_COAT);
+  grid.fillSteppedBox(torsoX0, torsoY0, torsoZ1 - 2, torsoX1, torsoY1 - 1, torsoZ1, breastHex, CHANNEL_COAT);
+  grid.fillSteppedBox(torsoX0, torsoY1, torsoZ0 + 1, torsoX1, torsoY1, torsoZ1 - 1, mantleHex, CHANNEL_COAT);
+
+  // Folded bilateral wings with layered covert bar & primary flight-feather tips
+  const wingX = Math.max(0, torsoX0 - 1);
+  grid.fillMirroredBoxPair(wingX, torsoY0 + 1, torsoZ0, wingX, torsoY1, torsoZ1 - 1, wingCovertHex, CHANNEL_COAT);
+  const midWingZ = Math.floor((torsoZ0 + torsoZ1) * 0.5);
+  grid.fillMirroredBoxPair(wingX, torsoY0 + 1, midWingZ, wingX, torsoY1 - 1, midWingZ + 1, wingBarHex, CHANNEL_DETAIL);
+
+  // Neck & optional neck collar ring
+  grid.fillSteppedBox(neckX0, neckY0, neckZ0, neckX1, neckY1, neckZ1, headHex, CHANNEL_COAT);
+  if (collarHex !== null) {
+    grid.fillSteppedBox(neckX0, neckY0, neckZ0, neckX1, neckY0, neckZ1, collarHex, CHANNEL_COAT);
+  }
+
+  // Head, crown crest, dual-tone eyes & stepped beak
+  grid.fillSteppedBox(headX0, headY0, headZ0, headX1, headY1, headZ1, headHex, CHANNEL_COAT);
+  if (crestHex !== null) {
+    const cx0 = Math.floor((headX0 + headX1) * 0.5);
+    const cx1 = Math.ceil((headX0 + headX1) * 0.5);
+    grid.fillSteppedBox(cx0, headY1 + 1, headZ0, cx1, headY1 + 1, headZ1 - 1, crestHex, CHANNEL_DETAIL);
+  }
+  grid.fillMirroredBoxPair(eyeXLeft, eyeY, eyeZ, eyeXLeft, eyeY, eyeZ, eyeHex, CHANNEL_DETAIL);
+  if (eyeZ - 1 >= headZ0) {
+    grid.fillMirroredBoxPair(eyeXLeft, eyeY, eyeZ - 1, eyeXLeft, eyeY, eyeZ - 1, eyeRingHex, CHANNEL_DETAIL);
+  }
+  grid.fillSteppedBox(beakX0, beakY0, beakZ0, beakX1, beakY1, beakZ1, beakHex, CHANNEL_DETAIL);
+
+  // Layered graduated tail feathers (base coverts + contrasting tip band)
+  const tx0 = torsoX0 + 1;
+  const tx1 = torsoX1 - 1;
+  const midTailZ = Math.floor((tailZ0 + tailZ1) * 0.5);
+  grid.fillSteppedBox(tx0, tailRootY, midTailZ, tx1, tailRootY + 1, tailZ1, tailBaseHex, CHANNEL_COAT);
+  grid.fillSteppedBox(tx0, tailRootY, tailZ0, tx1, tailRootY, midTailZ, tailTipHex, CHANNEL_DETAIL);
+}
+
+/**
+ * 6-neighbor BFS check verifying all solid voxels connect cleanly to ground `iy = 0`.
+ */
+export function verifyFauna6BfsGrounding(grid) {
+  const { nx, ny, nz, channels } = grid;
+  const total = nx * ny * nz;
+  const visited = new Uint8Array(total);
+  const queue = new Int32Array(total);
+  let head = 0;
+  let tail = 0;
+  let solidCount = 0;
+
+  for (let i = 0; i < total; i += 1) {
+    if (channels[i] !== CHANNEL_EMPTY) solidCount += 1;
+  }
+
+  for (let iz = 0; iz < nz; iz += 1) {
+    for (let ix = 0; ix < nx; ix += 1) {
+      const idx = iz * nx + ix;
+      if (channels[idx] !== CHANNEL_EMPTY) {
+        visited[idx] = 1;
+        queue[tail++] = idx;
+      }
+    }
+  }
+
+  const strideZ = nx;
+  const strideY = nx * nz;
+  while (head < tail) {
+    const curr = queue[head++];
+    const iy = (curr / strideY) | 0;
+    const rem = curr - iy * strideY;
+    const iz = (rem / strideZ) | 0;
+    const ix = rem - iz * strideZ;
+
+    if (ix > 0 && channels[curr - 1] !== CHANNEL_EMPTY && !visited[curr - 1]) {
+      visited[curr - 1] = 1;
+      queue[tail++] = curr - 1;
+    }
+    if (ix + 1 < nx && channels[curr + 1] !== CHANNEL_EMPTY && !visited[curr + 1]) {
+      visited[curr + 1] = 1;
+      queue[tail++] = curr + 1;
+    }
+    if (iy > 0 && channels[curr - strideY] !== CHANNEL_EMPTY && !visited[curr - strideY]) {
+      visited[curr - strideY] = 1;
+      queue[tail++] = curr - strideY;
+    }
+    if (iy + 1 < ny && channels[curr + strideY] !== CHANNEL_EMPTY && !visited[curr + strideY]) {
+      visited[curr + strideY] = 1;
+      queue[tail++] = curr + strideY;
+    }
+    if (iz > 0 && channels[curr - strideZ] !== CHANNEL_EMPTY && !visited[curr - strideZ]) {
+      visited[curr - strideZ] = 1;
+      queue[tail++] = curr - strideZ;
+    }
+    if (iz + 1 < nz && channels[curr + strideZ] !== CHANNEL_EMPTY && !visited[curr + strideZ]) {
+      visited[curr + strideZ] = 1;
+      queue[tail++] = curr + strideZ;
+    }
+  }
+
+  return {
+    solidCount,
+    groundedCount: tail,
+    floatingCount: solidCount - tail,
+  };
+}
+
+/**
+ * Modal (majority-vote) LOD downsampler that preserves dominant coat shading and y = 0 grounding.
  */
 function downsampleFaunaGrid(grid, step) {
   if (step <= 1) return grid;
@@ -215,33 +421,34 @@ function downsampleFaunaGrid(grid, step) {
         const x0 = cx * step;
         const x1 = Math.min(grid.nx, x0 + step);
 
-        let coatHits = 0;
-        let detailHits = 0;
-        let coatHex = 0;
-        let detailHex = 0;
+        const counts = new Map();
+        let bestKey = null;
+        let bestCount = 0;
+        let bestCh = CHANNEL_EMPTY;
+        let bestHex = 0;
 
         for (let iy = y0; iy < y1; iy += 1) {
           for (let iz = z0; iz < z1; iz += 1) {
             for (let ix = x0; ix < x1; ix += 1) {
               const idx = grid.indexOf(ix, iy, iz);
               const ch = grid.channels[idx];
-              if (ch === CHANNEL_COAT) {
-                coatHits += 1;
-                coatHex = grid.colors[idx];
-              } else if (ch === CHANNEL_DETAIL) {
-                detailHits += 1;
-                detailHex = grid.colors[idx];
+              if (ch === CHANNEL_EMPTY) continue;
+              const hex = grid.colors[idx] >>> 0;
+              const key = ch * 0x1000000 + hex;
+              const next = (counts.get(key) || 0) + 1;
+              counts.set(key, next);
+              if (next > bestCount || (next === bestCount && ch === CHANNEL_COAT && bestCh !== CHANNEL_COAT)) {
+                bestCount = next;
+                bestKey = key;
+                bestCh = ch;
+                bestHex = hex;
               }
             }
           }
         }
 
-        if (detailHits > 0 && detailHits >= coatHits) {
-          coarse.setVoxel(cx, cy, cz, detailHex, CHANNEL_DETAIL);
-        } else if (coatHits > 0) {
-          coarse.setVoxel(cx, cy, cz, coatHex, CHANNEL_COAT);
-        } else if (detailHits > 0) {
-          coarse.setVoxel(cx, cy, cz, detailHex, CHANNEL_DETAIL);
+        if (bestKey !== null) {
+          coarse.setVoxel(cx, cy, cz, bestHex, bestCh);
         }
       }
     }
@@ -345,7 +552,6 @@ export function greedyMeshFaunaChannel(grid, targetChannel, geometryName) {
             nCoord[2] < nz
           ) {
             const nIdx = (nCoord[1] * nz + nCoord[2]) * nx + nCoord[0];
-            // Both coat and detail channels are opaque micro-voxels, so any solid neighbor occludes the shared face
             occluded = channels[nIdx] !== CHANNEL_EMPTY;
           }
 
@@ -477,7 +683,7 @@ function createFaunaMaterialDescriptor(sharedKey, isDetail) {
 
 /**
  * Lazily builds the grounded micro-voxel visual handle for a natural fauna species,
- * supporting LOD switching and deterministic ResourceScope disposal.
+ * exposing anatomical color hierarchy metrics, 6-BFS grounding verification, LOD switching, and clean disposal.
  */
 export function buildNaturalFaunaVisual(spec, ctx = {}) {
   const scope = ctx && typeof ctx === 'object' ? ctx.scope || null : null;
@@ -492,11 +698,20 @@ export function buildNaturalFaunaVisual(spec, ctx = {}) {
   );
   spec.sculptFauna(baseGrid, variantSeed);
 
+  const bfsCheck = verifyFauna6BfsGrounding(baseGrid);
+
   let coatVoxelCount = 0;
   let detailVoxelCount = 0;
+  const distinctColorSet = new Set();
   for (let i = 0; i < baseGrid.channels.length; i += 1) {
-    if (baseGrid.channels[i] === CHANNEL_COAT) coatVoxelCount += 1;
-    else if (baseGrid.channels[i] === CHANNEL_DETAIL) detailVoxelCount += 1;
+    const ch = baseGrid.channels[i];
+    if (ch === CHANNEL_COAT) {
+      coatVoxelCount += 1;
+      distinctColorSet.add(baseGrid.colors[i] >>> 0);
+    } else if (ch === CHANNEL_DETAIL) {
+      detailVoxelCount += 1;
+      distinctColorSet.add(baseGrid.colors[i] >>> 0);
+    }
   }
 
   let disposed = false;
@@ -557,6 +772,8 @@ export function buildNaturalFaunaVisual(spec, ctx = {}) {
       habitatMedium: spec.habitatMedium,
       rigCategory: spec.rigCategory,
       lodLevel: currentLod,
+      distinctColorCount: distinctColorSet.size,
+      floatingVoxelCount: bfsCheck.floatingCount,
       usesSmoothPrimitives: false,
     },
     disposed: false,
@@ -695,6 +912,8 @@ export function buildNaturalFaunaVisual(spec, ctx = {}) {
       solidVoxelCount: coatVoxelCount + detailVoxelCount,
       coatVoxelCount,
       detailVoxelCount,
+      distinctColorCount: distinctColorSet.size,
+      floatingVoxelCount: bfsCheck.floatingCount,
       steppedPrimitives: baseGrid.getSteppedPrimitives(),
       quadCount: coatGeo.quadCount + detailGeo.quadCount,
       vertexCount: coatGeo.vertexCount + detailGeo.vertexCount,

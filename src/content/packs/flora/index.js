@@ -1,9 +1,11 @@
 /**
  * @file src/content/packs/flora/index.js
- * Track C Carbon Subagent C1-02 (`flora`): `pack_c1_flora_instanced_botany`.
+ * Track C Carbon Subagent C1-02 / C5-09 (`flora`): `pack_c1_flora_instanced_botany`.
  *
- * Exports 16 low-poly instanced micro-voxel botanical, fungal, mineral-crystal,
- * and agricultural assets strictly conforming to AssetPackContract (contractVersion = 1).
+ * Exports 28 low-poly single-draw-call instanced micro-voxel botanical, fungal,
+ * mineral-crystal, woodland-relic, aquatic, pergola, and agricultural assets
+ * (16 C1 canonical + 12 C5 seasonal canopy & woodland/waterside/rural micro-flora)
+ * strictly conforming to AssetPackContract (contractVersion = 1).
  */
 
 import { BiomeAndLandformBase } from '../../../registry/PolymorphicBaseClasses.js';

@@ -64,10 +64,11 @@ function createPelagicBuildingEntry(spec) {
     maxVertices: budgetCap.maxVertices,
     declaredVertices: spec.declaredVertices,
     maxDrawCalls: budgetCap.maxDrawCalls,
-    declaredDrawCalls: 2,
+    declaredDrawCalls: 3,
     sharedMaterialKeys: Object.freeze([
       PELAGIC_MATERIAL_KEYS.OBSIDIAN_CORAL_MASONRY,
       PELAGIC_MATERIAL_KEYS.THATCH_DRIFTWOOD_TIMBER,
+      PELAGIC_MATERIAL_KEYS.ATOLL_STAR_EMISSIVE,
     ]),
     instanced: false,
     voxelSizeMeters: 0.2,
@@ -152,8 +153,8 @@ export const PELAGIC_BUILDING_ENTRIES = Object.freeze([
     primaryWallHeightM: 5.0,
     doorClearWidthM: 1.6,
     doorClearHeightM: 2.4,
-    declaredPrimitives: 19,
-    declaredVertices: 508,
+    declaredPrimitives: 121,
+    declaredVertices: 13792,
     tags: [
       'culture_pelagic_eight_isles',
       'building',
@@ -163,8 +164,8 @@ export const PELAGIC_BUILDING_ENTRIES = Object.freeze([
       'greyharbor_south',
     ],
     bounds: Object.freeze({
-      min: Object.freeze({ x: -3.0, y: -2.4, z: -2.0 }),
-      max: Object.freeze({ x: 3.6, y: 6.2, z: 2.8 }),
+      min: Object.freeze({ x: -3.2, y: -2.4, z: -2.2 }),
+      max: Object.freeze({ x: 3.8, y: 6.4, z: 3.2 }),
     }),
     floors: [
       Object.freeze({
@@ -283,8 +284,8 @@ export const PELAGIC_BUILDING_ENTRIES = Object.freeze([
     primaryWallHeightM: 3.2,
     doorClearWidthM: 1.6,
     doorClearHeightM: 2.4,
-    declaredPrimitives: 24,
-    declaredVertices: 632,
+    declaredPrimitives: 135,
+    declaredVertices: 15024,
     tags: [
       'culture_pelagic_eight_isles',
       'building',
@@ -294,8 +295,8 @@ export const PELAGIC_BUILDING_ENTRIES = Object.freeze([
       'greyharbor_south',
     ],
     bounds: Object.freeze({
-      min: Object.freeze({ x: -3.4, y: -2.4, z: -2.0 }),
-      max: Object.freeze({ x: 3.2, y: 3.8, z: 2.8 }),
+      min: Object.freeze({ x: -3.4, y: -2.4, z: -2.2 }),
+      max: Object.freeze({ x: 3.2, y: 4.8, z: 2.8 }),
     }),
     floors: [
       Object.freeze({

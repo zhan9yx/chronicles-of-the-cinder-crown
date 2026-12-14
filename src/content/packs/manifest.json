@@ -84,7 +84,7 @@
     {
       "packId": "pack_c1_buildings_civic_landmarks",
       "domain": "buildings_civic",
-      "packVersion": "1.0.0",
+      "packVersion": "1.1.0",
       "modulePath": "./buildings_civic/index.js",
       "baseClassesUsed": [
         "ArchitecturalBuildingBase",

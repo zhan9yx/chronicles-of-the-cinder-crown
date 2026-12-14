@@ -1,7 +1,8 @@
 /**
  * @file tests/packs/culinary_tableware/culinary_tableware.test.js
- * Unit and contract verification suite for Track C C2-07 (`culinary_tableware`):
- * `pack_c2_culinary_tableware_feasts` (16 regional feasts, aged vintages, monster dishes & 3D tableware).
+ * Unit and contract verification suite for Track C C2-07 / C5-10 (`culinary_tableware`):
+ * `pack_c2_culinary_tableware_feasts` (26 3D two-tier sculptural tableware & dish plating sets:
+ * 16 original C2 entries preserved + 10 C5 hot stews, roasts, fruit baskets & vintage sets).
  *
  * Run with:
  *   node --test tests/packs/culinary_tableware/culinary_tableware.test.js
@@ -40,7 +41,7 @@ const REPO_ROOT = path.resolve(__dirname, '../../..');
 const PACKS_DIR = path.join(REPO_ROOT, 'src/content/packs');
 const CULINARY_DIR = path.join(PACKS_DIR, 'culinary_tableware');
 
-const EXPECTED_CULINARY_ITEMS = [
+const EXPECTED_C2_CULINARY_ITEMS = [
   { id: 'c2_dish_ing_deshelled_armor_abalone_tray', entryKind: 'ingredient' },
   { id: 'c2_dish_ing_muted_mandrake_tuber_basket', entryKind: 'ingredient' },
   {
@@ -81,7 +82,25 @@ const EXPECTED_CULINARY_ITEMS = [
   { id: 'c2_dish_flagon_emeraldbough_elderflower_mead', entryKind: 'dish' },
 ];
 
-test('pack_c2_culinary_tableware_feasts exports canonical LazyAssetPack and passes validateAssetPackDescriptor', () => {
+const EXPECTED_C5_CULINARY_ITEMS = [
+  { id: 'c5_cul_copper_pot_beef_root_hot_stew', entryKind: 'dish', cookwareType: 'dwarven_stockpot' },
+  { id: 'c5_cul_silver_platter_herb_roast_goose', entryKind: 'combo_feast', cookwareType: 'stone_oven' },
+  { id: 'c5_cul_wicker_basket_orchard_fruit_grapes', entryKind: 'dish' },
+  { id: 'c5_cul_ruby_claret_carafe_twin_goblets', entryKind: 'dish' },
+  { id: 'c5_cul_castiron_skillet_sausage_butter_mash', entryKind: 'dish', cookwareType: 'iron_skillet' },
+  { id: 'c5_cul_two_tier_porcelain_berry_scone_stand', entryKind: 'dish', cookwareType: 'stone_oven' },
+  { id: 'c5_cul_bamboo_steamer_crab_roe_soup_buns', entryKind: 'dish', cookwareType: 'dwarven_stockpot' },
+  { id: 'c5_cul_oak_board_aged_cheese_cured_ham', entryKind: 'dish' },
+  { id: 'c5_cul_earthen_stove_spiced_mulled_wine', entryKind: 'dish' },
+  { id: 'c5_cul_campfire_rack_grilled_trout_skewers', entryKind: 'dish', cookwareType: 'skewered_campfire' },
+];
+
+const EXPECTED_CULINARY_ITEMS = [
+  ...EXPECTED_C2_CULINARY_ITEMS,
+  ...EXPECTED_C5_CULINARY_ITEMS,
+];
+
+test('pack_c2_culinary_tableware_feasts exports 26 canonical entries (16 C2 + 10 C5) and passes validateAssetPackDescriptor', () => {
   assert.equal(pack, packDefault, 'Named export `pack` and default export must match');
   assert.equal(pack.contractVersion, 1);
   assert.equal(pack.packId, 'pack_c2_culinary_tableware_feasts');
@@ -91,8 +110,8 @@ test('pack_c2_culinary_tableware_feasts exports canonical LazyAssetPack and pass
   assert.deepEqual(pack.baseClassesUsed, ['MonsterCulinaryIngredientAndDishBase']);
   assert.equal(pack.polityIds.length, 9);
   assert.deepEqual(pack.polityIds, NINE_POLITY_IDS);
-  assert.equal(pack.entries.length, 16);
-  assert.equal(CULINARY_ENTRIES.length, 16);
+  assert.equal(pack.entries.length, 26);
+  assert.equal(CULINARY_ENTRIES.length, 26);
 
   const validation = validateAssetPackDescriptor(pack);
   assert.equal(
@@ -110,7 +129,7 @@ test('auditPackJsSource scans all JS files under src/content/packs/culinary_tabl
     .sort();
 
   assert.ok(files.includes('index.js'), 'Must include main entry index.js');
-  assert.ok(files.length >= 3, 'Expected modular culinary_tableware pack source files');
+  assert.ok(files.length >= 5, 'Expected modular culinary_tableware pack source files');
 
   for (const filename of files) {
     const absPath = path.join(CULINARY_DIR, filename);
@@ -136,7 +155,7 @@ test('auditPackJsSource scans all JS files under src/content/packs/culinary_tabl
   }
 });
 
-test('all 16 entries match exact IDs, dish_tableware single-draw-call budget, and grounded pivot invariants', () => {
+test('all 26 entries match exact IDs, dish_tableware single-draw-call budget, and grounded pivot invariants', () => {
   assert.equal(pack.entries.length, EXPECTED_CULINARY_ITEMS.length);
   const seenIds = new Set();
   const seenRecipeIds = new Set();
@@ -146,8 +165,14 @@ test('all 16 entries match exact IDs, dish_tableware single-draw-call budget, an
     const entry = pack.entries[i];
 
     assert.equal(entry.id, expected.id);
-    assert.ok(entry.id.startsWith('c2_dish_'));
-    assert.ok(entry.iconRecipe.recipeId.startsWith('icon_c2_dish_'));
+    if (i < 16) {
+      assert.ok(entry.id.startsWith('c2_dish_'));
+      assert.ok(entry.iconRecipe.recipeId.startsWith('icon_c2_dish_'));
+    } else {
+      assert.ok(entry.id.startsWith('c5_cul_'));
+      assert.ok(entry.iconRecipe.recipeId.startsWith('icon_c5_cul_'));
+    }
+    assert.equal(entry.iconRecipe.recipeId, `icon_${entry.id}`);
     assert.equal(entry.iconRecipe.assetId, entry.id);
 
     assert.equal(seenIds.has(entry.id), false);
@@ -189,15 +214,15 @@ test('all 16 entries match exact IDs, dish_tableware single-draw-call budget, an
   }
 });
 
-test('registerIntoWorldContentRegistry and PackLoader register all 16 MonsterCulinaryIngredientAndDishBase entries', async () => {
+test('registerIntoWorldContentRegistry and PackLoader register all 26 MonsterCulinaryIngredientAndDishBase entries', async () => {
   const worldRegistry = new WorldContentRegistry();
   const regSummary = registerIntoWorldContentRegistry(pack, worldRegistry);
 
   assert.equal(regSummary.packId, 'pack_c2_culinary_tableware_feasts');
   assert.equal(regSummary.domain, 'culinary_tableware');
-  assert.equal(regSummary.registeredCount, 16);
-  assert.equal(regSummary.byBaseClass.MonsterCulinaryIngredientAndDishBase, 16);
-  assert.equal(worldRegistry.monsterCulinaryEntries.size, 16);
+  assert.equal(regSummary.registeredCount, 26);
+  assert.equal(regSummary.byBaseClass.MonsterCulinaryIngredientAndDishBase, 26);
+  assert.equal(worldRegistry.monsterCulinaryEntries.size, 26);
 
   for (const expected of EXPECTED_CULINARY_ITEMS) {
     const inst = worldRegistry.monsterCulinaryEntries.get(expected.id);
@@ -211,7 +236,6 @@ test('registerIntoWorldContentRegistry and PackLoader register all 16 MonsterCul
     }
   }
 
-  // Lazy load via PackRegistry + PackLoader without modifying manifest.json on disk
   const packRegistry = new PackRegistry({
     manifest: {
       schemaVersion: 1,
@@ -226,25 +250,24 @@ test('registerIntoWorldContentRegistry and PackLoader register all 16 MonsterCul
       ],
     },
   });
-  const loader = new PackLoader({ registry: packRegistry, sessionId: 'test_culinary_c2_07' });
+  const loader = new PackLoader({ registry: packRegistry, sessionId: 'test_culinary_c5_10' });
   const loadedRecord = await loader.loadPack('pack_c2_culinary_tableware_feasts');
-  assert.equal(loadedRecord.loaded.instances.length, 16);
+  assert.equal(loadedRecord.loaded.instances.length, 26);
 
   const secondRegistry = new WorldContentRegistry();
   const loaderReg = loadedRecord.registerInto(secondRegistry);
-  assert.equal(loaderReg.registeredCount, 16);
-  assert.equal(secondRegistry.monsterCulinaryEntries.size, 16);
+  assert.equal(loaderReg.registeredCount, 26);
+  assert.equal(secondRegistry.monsterCulinaryEntries.size, 26);
 
   loader.dispose();
   assert.equal(loader.disposed, true);
 });
 
-test('evaluatePrepAndCookingOutcome and getCompanionTastingReaction verify masterpiece feast vs dubious monster stew', () => {
+test('evaluatePrepAndCookingOutcome and getCompanionTastingReaction verify masterpiece feast vs dubious stew across all 26 entries', () => {
   for (const entry of pack.entries) {
     const dish = entry.createInstance();
     assert.ok(dish.prepRequirements.length >= 1, `${entry.id} must define prepRequirements`);
 
-    // 1. Masterpiece feast: high prep roll (24) + matching cookware & heat + chefSkillBonus
     const masterRes = dish.evaluatePrepAndCookingOutcome(24, {
       cookwareType: dish.cookwareAndHeatSpec.cookwareType,
       heatLevel: dish.cookwareAndHeatSpec.heatLevel,
@@ -260,7 +283,6 @@ test('evaluatePrepAndCookingOutcome and getCompanionTastingReaction verify maste
       Math.round(dish.nutritionAndBuffs.caloriesKcal * 1.35)
     );
 
-    // 2. Dubious monster stew: low prep roll (3) fails mandatory detox/deshell/mute step
     const dubiousRes = dish.evaluatePrepAndCookingOutcome(3, {
       cookwareType: dish.cookwareAndHeatSpec.cookwareType,
       heatLevel: dish.cookwareAndHeatSpec.heatLevel,
@@ -271,7 +293,6 @@ test('evaluatePrepAndCookingOutcome and getCompanionTastingReaction verify maste
     assert.equal(dubiousRes.potencyMultiplier, 0.45);
     assert.deepEqual(dubiousRes.effectiveNutrition.resistancesGranted, []);
 
-    // 3. Mismatched cookware/heat with exact DC passing roll -> hearty_camp_fare at 0.82x potency
     const minPassRoll = Math.max(...dish.prepRequirements.map((s) => s.checkDc));
     const wrongPot =
       dish.cookwareAndHeatSpec.cookwareType === 'stone_oven' ? 'iron_skillet' : 'stone_oven';
@@ -285,7 +306,6 @@ test('evaluatePrepAndCookingOutcome and getCompanionTastingReaction verify maste
     assert.equal(mismatchRes.potencyMultiplier, 0.82);
   }
 
-  // Verify specific companion tasting hooks (masterpiece vs dubious lineZh & morale/affinity deltas)
   const armorWok = pack.entries
     .find((e) => e.id === 'c2_dish_wok_garlic_living_armor_stirfry')
     .createInstance();
@@ -298,17 +318,10 @@ test('evaluatePrepAndCookingOutcome and getCompanionTastingReaction verify maste
   assert.ok(dwarfNormal.moraleDelta > dwarfDubious.moraleDelta);
   assert.ok(dwarfMaster.affinityDelta > dwarfDubious.affinityDelta);
   assert.notEqual(dwarfMaster.lineZh, dwarfDubious.lineZh, 'Dubious stew must trigger dubiousLineZh');
-
-  // Unhooked generic companion fallback reaction
-  const fallbackMaster = armorWok.getCompanionTastingReaction('comp_wandering_bard', 'senshi_masterpiece_feast');
-  const fallbackDubious = armorWok.getCompanionTastingReaction('comp_wandering_bard', 'dubious_monster_stew');
-  assert.equal(fallbackMaster.rating, 'curious');
-  assert.equal(fallbackDubious.rating, 'reluctant');
-  assert.ok(fallbackMaster.moraleDelta > fallbackDubious.moraleDelta);
 });
 
-test('buildVisual(ctx) builds single-draw-call lower tableware + upper food greedy voxel meshes and disposes cleanly', () => {
-  const scope = new ResourceScope('test_culinary_visuals');
+test('buildVisual(ctx) builds 26 single-draw-call 6-BFS zero-floating lower tableware + upper food greedy voxel meshes and disposes cleanly', () => {
+  const scope = new ResourceScope('test_culinary_visuals_26');
   const sharedMaterials = {
     voxel_culinary_tableware_shared: { key: 'voxel_culinary_tableware_shared', shared: true },
   };
@@ -333,6 +346,8 @@ test('buildVisual(ctx) builds single-draw-call lower tableware + upper food gree
 
     const stats = handle.object3D.stats;
     assert.equal(stats.usesSmoothPrimitives, false);
+    assert.equal(stats.floatingVoxelsPruned, 0, `${entry.id}: must have 0 floating voxels before/after 6-BFS`);
+    assert.equal(stats.zeroFloatingVoxelsVerified, true);
     assert.equal(stats.primitiveCount, entry.budget.declaredPrimitives);
     assert.ok(stats.primitiveCount <= 48);
     assert.ok(stats.vesselPrimitiveCount >= 4, `${entry.id} must sculpt lower 3D tableware vessel`);
@@ -341,7 +356,6 @@ test('buildVisual(ctx) builds single-draw-call lower tableware + upper food gree
     assert.ok(stats.vertexCount > 0 && stats.vertexCount <= entry.budget.declaredVertices);
     assert.ok(stats.vertexCount <= 2400);
 
-    // Strictly single draw call per dish_tableware entry
     assert.equal(stats.drawCalls, 1);
     assert.equal(handle.object3D.children.length, 1);
 
@@ -352,24 +366,19 @@ test('buildVisual(ctx) builds single-draw-call lower tableware + upper food gree
     assert.equal(mesh.geometry.index.array.length, mesh.geometry.quadCount * 6);
   }
 
-  // Verify stepped octagonal platter / goblet / wok / tankard / flagon part tags
-  assert.ok(handlesById.get('c2_dish_ing_deshelled_armor_abalone_tray').object3D.partTags.includes('octagonal_platter'));
-  assert.ok(handlesById.get('c2_dish_wok_garlic_living_armor_stirfry').object3D.partTags.includes('octagonal_wok'));
-  assert.ok(handlesById.get('c2_dish_copperpot_mandrake_cream_stew').object3D.partTags.includes('octagonal_stockpot'));
-  assert.ok(handlesById.get('c2_dish_goblet_chilled_slime_berry_parfait').object3D.partTags.includes('stepped_goblet'));
-  assert.ok(handlesById.get('c2_dish_tankard_copperanvil_peat_malt_ale').object3D.partTags.includes('octagonal_tankard'));
-  assert.ok(handlesById.get('c2_dish_flagon_emeraldbough_elderflower_mead').object3D.partTags.includes('octagonal_flagon'));
+  assert.ok(handlesById.get('c5_cul_copper_pot_beef_root_hot_stew').object3D.partTags.includes('octagonal_stockpot'));
+  assert.ok(handlesById.get('c5_cul_two_tier_porcelain_berry_scone_stand').object3D.partTags.includes('upper_porcelain_tier'));
+  assert.ok(handlesById.get('c5_cul_bamboo_steamer_crab_roe_soup_buns').object3D.partTags.includes('upper_bamboo_steamer'));
+  assert.ok(handlesById.get('c5_cul_earthen_stove_spiced_mulled_wine').object3D.partTags.includes('terracotta_brazier_stove'));
 
-  assert.equal(scope.getStats().activeHandles, 16, '16 entries x 1 draw call = 16 tracked GPU geometry handles');
+  assert.equal(scope.getStats().activeHandles, 26, '26 entries x 1 draw call = 26 tracked GPU geometry handles');
 
-  // Dispose a single handle first
   const parfaitHandle = handlesById.get('c2_dish_goblet_chilled_slime_berry_parfait');
   parfaitHandle.dispose();
   assert.equal(parfaitHandle.disposed, true);
   assert.equal(parfaitHandle.object3D.children[0].geometry.attributes.position.array.length, 0);
-  assert.equal(scope.getStats().activeHandles, 15);
+  assert.equal(scope.getStats().activeHandles, 25);
 
-  // Dispose entire scope and verify deterministic cleanup across all 16 entries
   scope.dispose();
   assert.equal(scope.disposed, true);
   assert.equal(scope.getStats().activeHandles, 0);

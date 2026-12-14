@@ -1,8 +1,9 @@
 /**
  * @file src/content/packs/quests_factions/questsAndSagaData.js
- * Group A (5 Multi-Stage Branching Quest Chains, QuestChainGraphBase, D&D 5e DC <= 19)
- * and Group B (5 Cross-Stratum Ensemble Saga Thread Nodes, InterconnectedSagaThreadNodeBase,
- * Chapters 1-5 of `saga_cinder_golden_echoes`) for Track C Subagent C2-10 (`quests_factions`).
+ * Group A (7 Multi-Stage Branching Quest Chains: 5 preserved `c2_qf_quest_*` + 2 new `c5_qf_quest_*`,
+ * QuestChainGraphBase, D&D 5e DC <= 19 <= 21) and Group B (6 Cross-Stratum / Crossroads Saga Thread Nodes:
+ * 5 preserved `c2_qf_saga_*` + 1 new `c5_qf_saga_weathered_crossroads_oath_stele`,
+ * InterconnectedSagaThreadNodeBase) for Track C C2-10 & Round C5 C5-06 (`quests_factions`).
  */
 
 import {
@@ -14,6 +15,7 @@ import {
   PROP_VOXEL_SIZE_METERS,
   PROP_SCULPT_BLUEPRINTS,
   buildPropVisual,
+  getBlueprintDeclaredBudget,
 } from './voxelPropSculptors.js';
 
 const PROP_BUDGET_CAP = ASSET_BUDGETS.prop;
@@ -26,14 +28,13 @@ function createGroundedPropDescriptor({
   baseClass,
   tags,
   blueprintKey,
-  declaredPrimitives,
-  declaredVertices,
-  declaredDrawCalls,
   palette,
   createInstance,
 }) {
   const blueprint = PROP_SCULPT_BLUEPRINTS[blueprintKey];
   const bounds = blueprint.bounds;
+  const { declaredPrimitives, declaredVertices, declaredDrawCalls } =
+    getBlueprintDeclaredBudget(blueprintKey);
 
   const colliders = Object.freeze([
     Object.freeze({
@@ -110,7 +111,7 @@ function createGroundedPropDescriptor({
 }
 
 /* ============================================================================
- * Group A: 5 Multi-Stage Branching Quest Chains (QuestChainGraphBase, DC <= 19)
+ * Group A: 7 Multi-Stage Branching Quest Chains (QuestChainGraphBase, DC <= 19)
  * ========================================================================== */
 
 const RAW_QUEST_CHAIN_SPECS = Object.freeze([
@@ -120,7 +121,8 @@ const RAW_QUEST_CHAIN_SPECS = Object.freeze([
     name: '《沉没黄金乡磨坊的未寄家书》',
     nameEn: 'The Unmailed Letter of the Sunken Golden Belfry Mill',
     lore:
-      '碎石水车峡谷驿的旧邮筒夹缝里卡着一封火漆半融的百年家书，收信地址指向早已陷落地底第三层的沉没黄金乡水车磨坊。顺着暗河闸道寻访遗族，在封存真相与鸣钟归乡之间做出抉择。',
+      '碎石水车峡谷驿木瓦披檐悬赏板旁的旧邮筒夹缝里卡着一封火漆半融的百年家书，收信地址指向早已陷落地底第三层的沉没黄金乡水车磨坊。顺着暗河闸道寻访遗族，在封存真相与鸣钟归乡之间做出抉择。',
+    blueprintKey: 'quest_bounty_board',
     regionId: 'anchor_mill_gorge',
     factionId: 'c2_qf_faction_wayfarer_cartographer_guild',
     recommendedLevel: 2,
@@ -131,8 +133,12 @@ const RAW_QUEST_CHAIN_SPECS = Object.freeze([
     palette: {
       layer0PrimaryHex: 0x6b4c35,
       layer0SecondaryHex: 0x737982,
+      layer0TrimHex: 0x473121,
+      layer0MossHex: 0x4c6b42,
       layer1PrimaryHex: 0xefe3c8,
-      layer1SecondaryHex: 0xb8893a,
+      layer1SecondaryHex: 0xc9963e,
+      layer1WaxHex: 0xc42026,
+      layer1DetailHex: 0xf7d377,
     },
     startStageId: 'gb_stage_1_gorge_postbox',
     stages: [
@@ -290,6 +296,7 @@ const RAW_QUEST_CHAIN_SPECS = Object.freeze([
     nameEn: 'The Stolen Mithril Blast-Bellows Blueprint of Copperanvil',
     lore:
       '铜砧山城三号深炉的《双联秘银增压风箱母图》在交班夜不翼而飞，锻炉气压骤降危及整条矿脉。勘查耐火砖烟道中的机油脚印，追回图纸并裁定考工学会学徒的去留。',
+    blueprintKey: 'quest_bounty_board',
     regionId: 'settlement_copperanvil_hold',
     factionId: 'c2_qf_faction_deepforge_artificer_consortium',
     recommendedLevel: 3,
@@ -298,10 +305,14 @@ const RAW_QUEST_CHAIN_SPECS = Object.freeze([
     linkedQuestIds: ['c2_qf_quest_astral_clockwork_eclipse_orrery'],
     yieldsExhibitIds: ['exhibit_slag_grease_caliper', 'exhibit_mithril_bellows_draft'],
     palette: {
-      layer0PrimaryHex: 0x4f4c54,
-      layer0SecondaryHex: 0x3b3e45,
+      layer0PrimaryHex: 0x5c4738,
+      layer0SecondaryHex: 0x464a52,
+      layer0TrimHex: 0x362a22,
+      layer0MossHex: 0x4b5e47,
       layer1PrimaryHex: 0xe6d6b8,
-      layer1SecondaryHex: 0xc28b42,
+      layer1SecondaryHex: 0xc99242,
+      layer1WaxHex: 0xbd2226,
+      layer1DetailHex: 0xf7c96d,
     },
     startStageId: 'ca_stage_1_furnace_gallery',
     stages: [
@@ -368,7 +379,7 @@ const RAW_QUEST_CHAIN_SPECS = Object.freeze([
             dc: 17,
             requiredTag: null,
             nextStageId: 'ca_stage_3_anvil_tribunal',
-            setWorldFlags: ['copperanvil_apprentice_改良_verified'],
+            setWorldFlags: ['copperanvil_apprentice_improvement_verified'],
             factionDeltas: { c2_qf_faction_deepforge_artificer_consortium: 7 },
             xpReward: 165,
             goldReward: 45,
@@ -456,6 +467,7 @@ const RAW_QUEST_CHAIN_SPECS = Object.freeze([
     nameEn: 'The Black-Pearl Wreck and Greyharbor Privateer Mutiny Ledger',
     lore:
       '南洋灰港拍卖行惊现十年前失踪旗舰“南十字号”的黑珍珠冠残片。顺着潮汐珊瑚礁与黑浪暗湾追查当年哗变真相，起获浸盐私掠分赃总账。',
+    blueprintKey: 'quest_bounty_board',
     regionId: 'settlement_greyhaven_port',
     factionId: 'c2_qf_faction_southern_free_maritime_syndicate',
     recommendedLevel: 3,
@@ -464,10 +476,14 @@ const RAW_QUEST_CHAIN_SPECS = Object.freeze([
     linkedQuestIds: ['c2_qf_quest_mistfen_plague_antidote_feast'],
     yieldsExhibitIds: ['exhibit_salt_corroded_logbook', 'exhibit_black_pearl_cipher_coin'],
     palette: {
-      layer0PrimaryHex: 0x57412f,
-      layer0SecondaryHex: 0x56666e,
-      layer1PrimaryHex: 0xe8e2d3,
-      layer1SecondaryHex: 0x2f5f73,
+      layer0PrimaryHex: 0x59422f,
+      layer0SecondaryHex: 0x566870,
+      layer0TrimHex: 0x3b2b1e,
+      layer0MossHex: 0x41695c,
+      layer1PrimaryHex: 0xeae3d2,
+      layer1SecondaryHex: 0xc99c47,
+      layer1WaxHex: 0xbd2028,
+      layer1DetailHex: 0xf7d888,
     },
     startStageId: 'gh_stage_1_harbor_auction',
     stages: [
@@ -622,6 +638,7 @@ const RAW_QUEST_CHAIN_SPECS = Object.freeze([
     nameEn: 'Crimson Miasma of Mistfen and the Hundred-Herb Medicinal Feast',
     lore:
       '腐化裂隙外溢的绯红瘴雾顺南风侵入雾沼边缘村寨，寻常汤药难以拔除肺腑寒毒。协同百草药师采集幽兰灵菌，熬制驱瘴药膳大锅宴并净除污染源泉。',
+    blueprintKey: 'quest_bounty_board',
     regionId: 'settlement_emerald_grove',
     factionId: 'c2_qf_faction_emerald_mist_wardens',
     recommendedLevel: 2,
@@ -630,10 +647,14 @@ const RAW_QUEST_CHAIN_SPECS = Object.freeze([
     linkedQuestIds: ['c2_qf_quest_greyharbor_pearl_mutiny_ledger'],
     yieldsExhibitIds: ['exhibit_blighted_reed_sample', 'exhibit_apothecary_decoction_notes'],
     palette: {
-      layer0PrimaryHex: 0x4f5c4c,
-      layer0SecondaryHex: 0x5c6960,
-      layer1PrimaryHex: 0xdde8d5,
-      layer1SecondaryHex: 0x4d8c68,
+      layer0PrimaryHex: 0x4f5e4b,
+      layer0SecondaryHex: 0x5f6b63,
+      layer0TrimHex: 0x354233,
+      layer0MossHex: 0x4c7a4e,
+      layer1PrimaryHex: 0xe6eedb,
+      layer1SecondaryHex: 0xc29b48,
+      layer1WaxHex: 0xb8242c,
+      layer1DetailHex: 0xd2f59b,
     },
     startStageId: 'mf_stage_1_apothecary_ward',
     stages: [
@@ -791,6 +812,7 @@ const RAW_QUEST_CHAIN_SPECS = Object.freeze([
     nameEn: 'The Starfall Solar-Eclipse Clockwork Orrery Calibration',
     lore:
       '星陨观星修会与发条考工学会合建的巨型黄铜浑天仪在日全食前夕发生岁差错位。寻回散落高塔的擒纵摆轮，于日冕交汇瞬间完成精密校准（最高检定 DC 19）。',
+    blueprintKey: 'quest_bounty_board',
     regionId: 'anchor_high_town',
     factionId: 'c2_qf_faction_wayfarer_cartographer_guild',
     recommendedLevel: 4,
@@ -802,10 +824,14 @@ const RAW_QUEST_CHAIN_SPECS = Object.freeze([
     ],
     yieldsExhibitIds: ['exhibit_astral_escapement_gear', 'exhibit_eclipse_ephemeris_scroll'],
     palette: {
-      layer0PrimaryHex: 0x4b505e,
-      layer0SecondaryHex: 0x757b8f,
-      layer1PrimaryHex: 0xebe0b5,
-      layer1SecondaryHex: 0xc9a34e,
+      layer0PrimaryHex: 0x4e5263,
+      layer0SecondaryHex: 0x72798f,
+      layer0TrimHex: 0x343746,
+      layer0MossHex: 0x4b6358,
+      layer1PrimaryHex: 0xefe5c0,
+      layer1SecondaryHex: 0xd4ab4e,
+      layer1WaxHex: 0xbf2232,
+      layer1DetailHex: 0xffe48f,
     },
     startStageId: 'as_stage_1_observatory_plaza',
     stages: [
@@ -955,6 +981,354 @@ const RAW_QUEST_CHAIN_SPECS = Object.freeze([
       },
     ],
   }),
+
+  // A6 (Round C5 New). 《失踪秋粮车队辙印追查》
+  Object.freeze({
+    id: 'c5_qf_quest_missing_grain_convoy_audit',
+    name: '《失踪秋粮车队辙印追查》',
+    nameEn: 'The Missing Autumn-Grain Convoy Wheel-Rut Audit',
+    lore:
+      '金穗风车庄园运往峡谷驿的三辆秋粮大车在柳林坡道离奇失联，现场仅余一只倾覆焦黑、铁锁被撬的橡木粮箱与半截断轮。勘验重车辙印吃水深度，揭开税吏监守自盗或山匪劫掠的真相。',
+    blueprintKey: 'overturned_convoy_crate',
+    regionId: 'settlement_goldensheaf_windmill',
+    factionId: 'c5_qf_faction_free_road_wardens_banner',
+    recommendedLevel: 2,
+    tags: ['quest_chain', 'field_evidence', 'convoy_crate', 'investigation', 'free_road_wardens'],
+    prerequisiteFlags: [],
+    linkedQuestIds: ['c5_qf_quest_guild_roofed_bounty_noticeboard'],
+    yieldsExhibitIds: ['exhibit_charred_iron_padlock', 'exhibit_doctored_toll_waybill'],
+    palette: {
+      layer0PrimaryHex: 0x735032,
+      layer0SecondaryHex: 0x5c574f,
+      layer0TrimHex: 0x4a3523,
+      layer0MossHex: 0x262322,
+      layer1PrimaryHex: 0xf2e6c9,
+      layer1SecondaryHex: 0xd9a843,
+      layer1WaxHex: 0xc42026,
+      layer1DetailHex: 0x454b54,
+    },
+    startStageId: 'gc_stage_1_ambush_wheel_ruts',
+    stages: [
+      {
+        id: 'gc_stage_1_ambush_wheel_ruts',
+        title: '柳林坡道的焦黑粮箱与空车辙',
+        settlementId: 'settlement_goldensheaf_windmill',
+        worldPos: { x: 64.0, z: -18.0 },
+        npcSpeaker: '巡路游侠队长罗兰',
+        propKind: 'convoy_crate',
+        sceneText:
+          '泥泞坡道旁翻倒着一只被松明火熏黑的铁锁粮箱，箱口散落少许金黄秋麦。游侠队长罗兰蹲在车辙旁皱眉：现场虽似匪徒劫车纵火，但铁锁撬痕却是从内栓卡口顺开的。',
+        choices: [
+          {
+            id: 'gc_c1_investigate_padlock_and_ruts',
+            label: '比对泥地车辙压痕深浅与焦黑铁锁锁芯划痕，核实大车遇袭前是否早已卸空。',
+            skill: '调查',
+            dc: 13,
+            requiredTag: null,
+            nextStageId: 'gc_stage_2_abandoned_mill_cellar',
+            setWorldFlags: ['grain_convoy_empty_rut_proven'],
+            factionDeltas: { c5_qf_faction_free_road_wardens_banner: 6 },
+            xpReward: 115,
+            goldReward: 25,
+            itemRewardId: null,
+            yieldsExhibitId: 'exhibit_charred_iron_padlock',
+            spawnCombatArchetypes: [],
+            outcomeText:
+              '上坡车辙极浅，证明粮袋早在两里外的旧河湾便被转运，所谓劫车大火只是掩人耳目的苦肉计！',
+          },
+          {
+            id: 'gc_c1_survival_track_mule_hooves',
+            label: '追踪林间偏离主道的重载骡蹄印与洒落麦糠，直扑藏粮暗窖。',
+            skill: '求生',
+            dc: 14,
+            requiredTag: null,
+            nextStageId: 'gc_stage_2_abandoned_mill_cellar',
+            setWorldFlags: ['grain_convoy_mule_trail_followed'],
+            factionDeltas: { c5_qf_faction_free_road_wardens_banner: 6 },
+            xpReward: 120,
+            goldReward: 25,
+            itemRewardId: null,
+            yieldsExhibitId: 'exhibit_charred_iron_padlock',
+            spawnCombatArchetypes: [],
+            outcomeText:
+              '沉重蹄印穿过芦苇浅滩，径直通往河湾废弃染坊的地下干爽砖窖。',
+          },
+        ],
+      },
+      {
+        id: 'gc_stage_2_abandoned_mill_cellar',
+        title: '废弃染坊地窖的双本路引',
+        settlementId: 'settlement_goldensheaf_windmill',
+        worldPos: { x: 76.0, z: -8.0 },
+        npcSpeaker: '押粮管事葛雷',
+        propKind: 'smuggler_ledger',
+        sceneText:
+          '废弃砖窖内整整齐齐码着六十袋秋收新麦，押粮管事葛雷正欲篡改火漆税单将公粮谎报战损转卖私枭。见行迹败露，他慌忙捧出钱袋企图买通你放他南逃。',
+        choices: [
+          {
+            id: 'gc_c2_sleight_seize_waybill',
+            label: '疾步扣住葛雷手腕夺下涂改路引与买主密信，人赃并获押送农庄公堂。',
+            skill: '巧手',
+            dc: 15,
+            requiredTag: null,
+            nextStageId: 'gc_stage_3_granary_magistrate_hearing',
+            setWorldFlags: ['grain_convoy_waybill_seized'],
+            factionDeltas: { c5_qf_faction_free_road_wardens_banner: 7 },
+            xpReward: 150,
+            goldReward: 40,
+            itemRewardId: null,
+            yieldsExhibitId: 'exhibit_doctored_toll_waybill',
+            spawnCombatArchetypes: [],
+            outcomeText:
+              '阴阳路引与私枭定金凭条悉数落入证物囊中，六十袋秋粮分毫不差被游侠团封存看管。',
+          },
+          {
+            id: 'gc_c2_intimidate_confession',
+            label: '以王道巡路军法震慑葛雷招出囤积居奇的幕后粮商，令其立字画押。',
+            skill: '威吓',
+            dc: 14,
+            requiredTag: null,
+            nextStageId: 'gc_stage_3_granary_magistrate_hearing',
+            setWorldFlags: ['grain_convoy_syndicate_named', 'grain_convoy_waybill_seized'],
+            factionDeltas: { c5_qf_faction_free_road_wardens_banner: 7 },
+            xpReward: 145,
+            goldReward: 40,
+            itemRewardId: null,
+            yieldsExhibitId: 'exhibit_doctored_toll_waybill',
+            spawnCombatArchetypes: [],
+            outcomeText:
+              '葛雷面如土色，供出城中奸商企图制造秋粮断供哄抬面价的阴谋，并乖乖交出原版火漆税单。',
+          },
+        ],
+      },
+      {
+        id: 'gc_stage_3_granary_magistrate_hearing',
+        title: '金穗粮仓前的秋粮发落',
+        settlementId: 'settlement_goldensheaf_windmill',
+        worldPos: { x: 88.0, z: -28.0 },
+        npcSpeaker: '风车庄园农会老庄头',
+        propKind: 'bounty_board',
+        sceneText:
+          '追回的秋粮重归风车庄园晒场。老庄头与巡路游侠队长罗兰商议：既可立即发车平抑峡谷驿粮价，亦可留出两成充作沿途驿亭冬日救济义仓。',
+        choices: [
+          {
+            id: 'gc_c3_persuade_relief_granary',
+            label: '倡议将追缴罚没的私枭定金折充义仓冬粮，由巡路游侠团沿驿道护送放粮。',
+            skill: '游说',
+            dc: 15,
+            requiredTag: null,
+            nextStageId: null,
+            setWorldFlags: ['autumn_grain_relief_granary_established'],
+            factionDeltas: {
+              c5_qf_faction_free_road_wardens_banner: 12,
+              c2_qf_faction_wayfarer_cartographer_guild: 6,
+            },
+            xpReward: 220,
+            goldReward: 95,
+            itemRewardId: 'reward_wardens_wayfarer_ration_kit',
+            yieldsExhibitId: null,
+            spawnCombatArchetypes: [],
+            outcomeText:
+              '峡谷驿与农庄百姓夹道称赞，沿途驿亭义仓充盈，罗兰向你颁授巡路游侠荣誉火漆徽记。',
+          },
+          {
+            id: 'gc_c3_insight_audit_reform',
+            label: '替农会拟定双联火漆铅封押运新规，彻查税卡内鬼并领取行会缉案赏金。',
+            skill: '洞悉',
+            dc: 16,
+            requiredTag: null,
+            nextStageId: null,
+            setWorldFlags: ['autumn_grain_double_seal_audit_enacted'],
+            factionDeltas: {
+              c2_qf_faction_wayfarer_cartographer_guild: 10,
+              c5_qf_faction_free_road_wardens_banner: 8,
+            },
+            xpReward: 230,
+            goldReward: 120,
+            itemRewardId: 'reward_brass_cargo_seal_pliers',
+            yieldsExhibitId: null,
+            spawnCombatArchetypes: [],
+            outcomeText:
+              '双联铅封制彻底杜绝半途掉包，农会以重金酬谢你的明察秋毫。',
+          },
+        ],
+      },
+    ],
+  }),
+
+  // A7 (Round C5 New). 《冒险者行会治安清剿联单》
+  Object.freeze({
+    id: 'c5_qf_quest_guild_roofed_bounty_noticeboard',
+    name: '《冒险者行会治安清剿联单》',
+    nameEn: 'Adventurers Guild Joint Road-Security Bounty Slate',
+    lore:
+      '冒险者行会木瓦披檐橡木告示板上用朱红火漆钉出三联急募悬赏令：商道涵洞潜伏劫道豺狼人斥候、古桥路灯屡遭破坏、夜行货郎频频受惊。揭榜统筹巡防清剿，恢复王道商旅畅通。',
+    blueprintKey: 'quest_bounty_board',
+    regionId: 'anchor_mill_gorge',
+    factionId: 'c5_qf_faction_free_road_wardens_banner',
+    recommendedLevel: 2,
+    tags: ['quest_chain', 'bounty_board', 'roofed_noticeboard', 'road_security', 'guild_commission'],
+    prerequisiteFlags: [],
+    linkedQuestIds: ['c5_qf_quest_missing_grain_convoy_audit'],
+    yieldsExhibitIds: ['exhibit_wax_pinned_joint_warrant', 'exhibit_bandit_signal_whistle'],
+    palette: {
+      layer0PrimaryHex: 0x6e4b30,
+      layer0SecondaryHex: 0x676f78,
+      layer0TrimHex: 0x452e1d,
+      layer0MossHex: 0x4d6e44,
+      layer1PrimaryHex: 0xf5ead0,
+      layer1SecondaryHex: 0xd4a244,
+      layer1WaxHex: 0xc91e24,
+      layer1DetailHex: 0xffe082,
+    },
+    startStageId: 'gb_slate_1_noticeboard_triage',
+    stages: [
+      {
+        id: 'gb_slate_1_noticeboard_triage',
+        title: '木瓦披檐告示板下的三联火漆榜',
+        settlementId: 'anchor_mill_gorge',
+        worldPos: { x: -4.0, z: 6.0 },
+        npcSpeaker: '行会接待员克拉拉',
+        propKind: 'bounty_board',
+        sceneText:
+          '木瓦小披檐下挂灯摇曳，三张盖着朱红火漆印的羊皮悬赏令并排钉在橡木板中央。接待员克拉拉递来炭笔：三桩滋扰案均发生在石拱古桥南北五里之内，背后极可能系同一伙流寇所为。',
+        choices: [
+          {
+            id: 'gb_s1_investigate_map_pins',
+            label: '在舆图上标绘三起劫案的发案时辰与熄灭路灯位置，推算流寇潜伏涵洞。',
+            skill: '调查',
+            dc: 12,
+            requiredTag: null,
+            nextStageId: 'gb_slate_2_culvert_ambush_clear',
+            setWorldFlags: ['bounty_slate_culvert_lair_mapped'],
+            factionDeltas: { c2_qf_faction_wayfarer_cartographer_guild: 5 },
+            xpReward: 110,
+            goldReward: 25,
+            itemRewardId: null,
+            yieldsExhibitId: 'exhibit_wax_pinned_joint_warrant',
+            spawnCombatArchetypes: [],
+            outcomeText:
+              '被砸毁的挂灯恰好围出一片视觉盲区，正对古石桥北侧干涸的泄洪石涵洞！',
+          },
+          {
+            id: 'gb_s1_perception_watchman_testimony',
+            label: '询问夜间巡更人与过路货郎，辨识黑夜里传来的骨哨联络音调。',
+            skill: '察觉',
+            dc: 13,
+            requiredTag: null,
+            nextStageId: 'gb_slate_2_culvert_ambush_clear',
+            setWorldFlags: ['bounty_slate_whistle_pattern_learned'],
+            factionDeltas: { c5_qf_faction_free_road_wardens_banner: 5 },
+            xpReward: 115,
+            goldReward: 25,
+            itemRewardId: null,
+            yieldsExhibitId: 'exhibit_wax_pinned_joint_warrant',
+            spawnCombatArchetypes: [],
+            outcomeText:
+              '两短一长的骨哨回音来自古桥桥腹石拱下方，匪首正借涵洞水声掩护分赃。',
+          },
+        ],
+      },
+      {
+        id: 'gb_slate_2_culvert_ambush_clear',
+        title: '古桥石涵洞的夜袭清剿',
+        settlementId: 'anchor_mill_gorge',
+        worldPos: { x: 26.0, z: 18.0 },
+        npcSpeaker: '游侠斥候艾登',
+        propKind: 'waystone_lantern',
+        sceneText:
+          '石拱涵洞出口堆着荆棘拒马，几名流寇斥候正擦拭吹箭与骨哨，地上散落着从驿道指路碑偷拆下来的黄铜防风油灯。',
+        choices: [
+          {
+            id: 'gb_s2_stealth_smoke_flush',
+            label: '借夜色封住涵洞上风透气孔并投掷湿松枝烟束，兵不血刃逼流寇缴械出洞。',
+            skill: '隐匿',
+            dc: 15,
+            requiredTag: null,
+            nextStageId: 'gb_slate_3_guildhall_seal_settlement',
+            setWorldFlags: ['bounty_slate_culvert_cleared_bloodlessly'],
+            factionDeltas: { c5_qf_faction_free_road_wardens_banner: 7 },
+            xpReward: 150,
+            goldReward: 45,
+            itemRewardId: null,
+            yieldsExhibitId: 'exhibit_bandit_signal_whistle',
+            spawnCombatArchetypes: [],
+            outcomeText:
+              '浓烟灌入涵洞，流寇涕泪横流丢下骨哨与赃物束手就擒，被盗路灯完好找回。',
+          },
+          {
+            id: 'gb_s2_athletics_breach_barricade',
+            label: '正面劈开荆棘拒马突入石拱涵洞，夺下匪首骨哨并击溃负隅顽抗之徒。',
+            skill: '运动',
+            dc: 15,
+            requiredTag: null,
+            nextStageId: 'gb_slate_3_guildhall_seal_settlement',
+            setWorldFlags: ['bounty_slate_culvert_stormed'],
+            factionDeltas: { c5_qf_faction_free_road_wardens_banner: 8 },
+            xpReward: 155,
+            goldReward: 45,
+            itemRewardId: null,
+            yieldsExhibitId: 'exhibit_bandit_signal_whistle',
+            spawnCombatArchetypes: [],
+            outcomeText:
+              '拒马应声崩裂，流寇四散溃逃，你缴获匪首雕花骨哨与整箱失窃路灯铜芯。',
+          },
+        ],
+      },
+      {
+        id: 'gb_slate_3_guildhall_seal_settlement',
+        title: '行会柜台的火漆销榜与路灯重明',
+        settlementId: 'anchor_mill_gorge',
+        worldPos: { x: -4.0, z: 6.0 },
+        npcSpeaker: '行会接待员克拉拉',
+        propKind: 'bounty_board',
+        sceneText:
+          '古桥沿线指路石碑重新挂起彻夜不熄的防风黄铜灯。克拉拉在三联悬赏令上加盖“清剿完结”朱红火漆大印，请你选择赏金结算与后续治安安排。',
+        choices: [
+          {
+            id: 'gb_s3_persuade_joint_lantern_fund',
+            label: '拨出部分赏金设立驿道长明灯巡护基金，换取行会与游侠团双料嘉奖。',
+            skill: '游说',
+            dc: 14,
+            requiredTag: null,
+            nextStageId: null,
+            setWorldFlags: ['road_security_lantern_network_funded'],
+            factionDeltas: {
+              c5_qf_faction_free_road_wardens_banner: 12,
+              c2_qf_faction_wayfarer_cartographer_guild: 8,
+            },
+            xpReward: 215,
+            goldReward: 90,
+            itemRewardId: 'reward_guild_wax_commendation_medal',
+            yieldsExhibitId: null,
+            spawnCombatArchetypes: [],
+            outcomeText:
+              '商道夜行遇袭率骤降，你的名字被郑重写入告示板顶部的行会功勋铜牌。',
+          },
+          {
+            id: 'gb_s3_full_bounty_payout',
+            label: '凭三联火漆榜文与匪首骨哨全额兑领行会加急悬赏金袋。',
+            skill: '威吓',
+            dc: 13,
+            requiredTag: null,
+            nextStageId: null,
+            setWorldFlags: ['road_security_bounty_cashed_in_full'],
+            factionDeltas: {
+              c2_qf_faction_wayfarer_cartographer_guild: 8,
+              c5_qf_faction_free_road_wardens_banner: 6,
+            },
+            xpReward: 205,
+            goldReward: 135,
+            itemRewardId: 'reward_heavy_bounty_coin_pouch',
+            yieldsExhibitId: null,
+            spawnCombatArchetypes: [],
+            outcomeText:
+              '克拉拉爽快点清沉甸甸的金镑赏袋，过往商队亦纷纷向你脱帽致敬。',
+          },
+        ],
+      },
+    ],
+  }),
 ]);
 
 export const QUEST_CHAIN_ENTRIES = Object.freeze(
@@ -966,10 +1340,7 @@ export const QUEST_CHAIN_ENTRIES = Object.freeze(
       lore: spec.lore,
       baseClass: 'QuestChainGraphBase',
       tags: spec.tags,
-      blueprintKey: 'quest_bounty_board',
-      declaredPrimitives: 18,
-      declaredVertices: 472,
-      declaredDrawCalls: 2,
+      blueprintKey: spec.blueprintKey || 'quest_bounty_board',
       palette: spec.palette,
       createInstance() {
         return new QuestChainGraphBase({
@@ -994,10 +1365,11 @@ export const QUEST_CHAIN_ENTRIES = Object.freeze(
 );
 
 /* ============================================================================
- * Group B: 5 Cross-Stratum Ensemble Saga Nodes (`saga_cinder_golden_echoes`, Acts 1-5)
+ * Group B: 6 Cross-Stratum & Crossroads Saga Nodes (InterconnectedSagaThreadNodeBase)
  * ========================================================================== */
 
 export const SAGA_ARC_ID_CINDER_GOLDEN_ECHOES = 'saga_cinder_golden_echoes';
+export const SAGA_ARC_ID_POST_ROAD_WARDENS_COMPACT = 'saga_post_road_wardens_compact';
 
 const RAW_SAGA_NODE_SPECS = Object.freeze([
   // Act 1: Tavern Miller Rumor (Surface Gorge)
@@ -1006,7 +1378,8 @@ const RAW_SAGA_NODE_SPECS = Object.freeze([
     name: '长歌第一幕：峡谷酒馆的磨坊古谣',
     nameEn: 'Saga Act I: The Tavern Miller Lullaby Rumor',
     lore:
-      '《烬冠黄金回响》群像长歌第一幕记忆石碑。碎石水车峡谷驿夜雨酒馆内，年迈磨坊主微醺哼唱起三拍子古钟摇篮曲，首次揭示地底第三层沉没黄金乡仍有水轮回响。',
+      '《烬冠黄金回响》群像长歌第一幕风化挂灯指路石碑。碎石水车峡谷驿夜雨酒馆内，年迈磨坊主微醺哼唱起三拍子古钟摇篮曲，首次揭示地底第三层沉没黄金乡仍有水轮回响。',
+    sagaArcId: SAGA_ARC_ID_CINDER_GOLDEN_ECHOES,
     chapterOrder: 1,
     anchorMedium: 'settlement_npc_dialogue',
     regionOrStratumId: 'anchor_mill_gorge',
@@ -1015,8 +1388,12 @@ const RAW_SAGA_NODE_SPECS = Object.freeze([
     palette: {
       layer0PrimaryHex: 0x737982,
       layer0SecondaryHex: 0x565c66,
+      layer0TrimHex: 0x3b4048,
+      layer0MossHex: 0x4d6b45,
       layer1PrimaryHex: 0xfbbf24,
       layer1SecondaryHex: 0xfde68a,
+      layer1WaxHex: 0xd97706,
+      layer1DetailHex: 0xfef3c7,
     },
     echoPrerequisites: {
       requiredFlags: [],
@@ -1057,7 +1434,8 @@ const RAW_SAGA_NODE_SPECS = Object.freeze([
     name: '长歌第二幕：地底黄金乡磨坊防潮手札',
     nameEn: 'Saga Act II: Sunken Labyrinth Watermill Journal',
     lore:
-      '《烬冠黄金回响》群像长歌第二幕记忆石碑。藏于地下第三层半沉石木水车阁楼的油布手札，详述先代守钟人与异界勇者小队结伴下潜第四层荧光菌林寻找调音怀表的往事。',
+      '《烬冠黄金回响》群像长歌第二幕青苔挂灯指路石碑。藏于地下第三层半沉石木水车阁楼的油布手札，详述先代守钟人与异界勇者小队结伴下潜第四层荧光菌林寻找调音怀表的往事。',
+    sagaArcId: SAGA_ARC_ID_CINDER_GOLDEN_ECHOES,
     chapterOrder: 2,
     anchorMedium: 'labyrinth_house_journal',
     regionOrStratumId: 'stratum_3_sunken_golden_village',
@@ -1066,8 +1444,12 @@ const RAW_SAGA_NODE_SPECS = Object.freeze([
     palette: {
       layer0PrimaryHex: 0x6e685c,
       layer0SecondaryHex: 0x524d43,
+      layer0TrimHex: 0x3b3730,
+      layer0MossHex: 0x4c6b47,
       layer1PrimaryHex: 0xf59e0b,
       layer1SecondaryHex: 0xfef08a,
+      layer1WaxHex: 0xd97706,
+      layer1DetailHex: 0xfef9c3,
     },
     echoPrerequisites: {
       requiredFlags: ['saga_miller_lullaby_heard'],
@@ -1108,7 +1490,8 @@ const RAW_SAGA_NODE_SPECS = Object.freeze([
     name: '长歌第三幕：经鉴定的先代勇者调音怀表',
     nameEn: 'Saga Act III: Appraised Otherworld Hero Tuning Chronometer',
     lore:
-      '《烬冠黄金回响》群像长歌第三幕记忆石碑。在地下第四层荧光菌根下寻获并经公会鉴定的黄铜双盖音叉怀表，弹开内盖后露出一张沾有汤渍的露营食谱残笺。',
+      '《烬冠黄金回响》群像长歌第三幕青苔挂灯石碑。在地下第四层荧光菌根下寻获并经公会鉴定的黄铜双盖音叉怀表，弹开内盖后露出一张沾有汤渍的露营食谱残笺。',
+    sagaArcId: SAGA_ARC_ID_CINDER_GOLDEN_ECHOES,
     chapterOrder: 3,
     anchorMedium: 'appraised_hero_relic',
     regionOrStratumId: 'stratum_4_giant_fungal_glowforest',
@@ -1117,8 +1500,12 @@ const RAW_SAGA_NODE_SPECS = Object.freeze([
     palette: {
       layer0PrimaryHex: 0x586662,
       layer0SecondaryHex: 0x414d49,
+      layer0TrimHex: 0x2d3633,
+      layer0MossHex: 0x3e7358,
       layer1PrimaryHex: 0x34d399,
       layer1SecondaryHex: 0xa7f3d0,
+      layer1WaxHex: 0x10b981,
+      layer1DetailHex: 0xfef08a,
     },
     echoPrerequisites: {
       requiredFlags: ['saga_sunken_mill_journal_decoded'],
@@ -1159,7 +1546,8 @@ const RAW_SAGA_NODE_SPECS = Object.freeze([
     name: '长歌第四幕：暗河篝火曼德拉浓汤追忆',
     nameEn: 'Saga Act IV: Underground River Campfire Mandrake Stew Memory',
     lore:
-      '《烬冠黄金回响》群像长歌第四幕记忆石碑。在地下第二层钟乳暗河畔架锅慢煨曼德拉根与岩羊奶酪浓汤，温热蒸汽与怀表音叉共鸣，拼合出失传的地表古钟三段敲击律。',
+      '《烬冠黄金回响》群像长歌第四幕青苔挂灯石碑。在地下第二层钟乳暗河畔架锅慢煨曼德拉根与岩羊奶酪浓汤，温热蒸汽与怀表音叉共鸣，拼合出失传的地表古钟三段敲击律。',
+    sagaArcId: SAGA_ARC_ID_CINDER_GOLDEN_ECHOES,
     chapterOrder: 4,
     anchorMedium: 'campfire_dish_memory',
     regionOrStratumId: 'stratum_2_stalactite_underground_river',
@@ -1168,8 +1556,12 @@ const RAW_SAGA_NODE_SPECS = Object.freeze([
     palette: {
       layer0PrimaryHex: 0x5c5869,
       layer0SecondaryHex: 0x43404f,
+      layer0TrimHex: 0x2e2c38,
+      layer0MossHex: 0x486657,
       layer1PrimaryHex: 0x60a5fa,
       layer1SecondaryHex: 0xbae6fd,
+      layer1WaxHex: 0x38bdf8,
+      layer1DetailHex: 0xfde68a,
     },
     echoPrerequisites: {
       requiredFlags: ['saga_hero_chronometer_awakened'],
@@ -1210,7 +1602,8 @@ const RAW_SAGA_NODE_SPECS = Object.freeze([
     name: '长歌第五幕：地表古钟楼的天地共鸣终章',
     nameEn: 'Saga Act V: Overworld Golden Belfry Resonance Finale',
     lore:
-      '《烬冠黄金回响》群像长歌第五幕终章石碑。依循四层地底汇聚的音律敲响峡谷铜钟，钟声顺竖井直抵沉没黄金乡，涤散阴霾并令两岸聚落再度繁荣互通。',
+      '《烬冠黄金回响》群像长歌第五幕终章挂灯石碑。依循四层地底汇聚的音律敲响峡谷铜钟，钟声顺竖井直抵沉没黄金乡，涤散阴霾并令两岸聚落再度繁荣互通。',
+    sagaArcId: SAGA_ARC_ID_CINDER_GOLDEN_ECHOES,
     chapterOrder: 5,
     anchorMedium: 'overworld_event',
     regionOrStratumId: 'surface_overworld',
@@ -1219,8 +1612,12 @@ const RAW_SAGA_NODE_SPECS = Object.freeze([
     palette: {
       layer0PrimaryHex: 0x7c7568,
       layer0SecondaryHex: 0x5c564c,
+      layer0TrimHex: 0x403b34,
+      layer0MossHex: 0x4f6e46,
       layer1PrimaryHex: 0xfacc15,
       layer1SecondaryHex: 0xfef9c3,
+      layer1WaxHex: 0xeab308,
+      layer1DetailHex: 0xfffbeb,
     },
     echoPrerequisites: {
       requiredFlags: ['saga_mandrake_camp_chord_remembered'],
@@ -1264,6 +1661,70 @@ const RAW_SAGA_NODE_SPECS = Object.freeze([
       },
     ],
   }),
+
+  // B6 (Round C5 New): 《古驿道分岔口的风化界碑》
+  Object.freeze({
+    id: 'c5_qf_saga_weathered_crossroads_oath_stele',
+    name: '《古驿道分岔口的风化界碑》',
+    nameEn: 'Weathered Oath Waystone Stele at the Ancient Post-Road Crossroads',
+    lore:
+      '矗立于金穗农庄、峡谷驿与铁荆边道三岔路口的青苔风化指路界碑，碑肩凿有石雕指路箭头并伸出锻铁横臂悬挂长明防风路灯，凹陷碑心镌刻着初代王道巡路游侠与九邦行商共立的互助盟约古铭。',
+    sagaArcId: SAGA_ARC_ID_POST_ROAD_WARDENS_COMPACT,
+    chapterOrder: 1,
+    anchorMedium: 'overworld_event',
+    regionOrStratumId: 'surface_overworld',
+    actorOrObjectId: 'landmark_crossroads_lantern_oath_stele',
+    tags: ['saga_node', 'waystone_stele', 'lantern_arm', 'crossroads_oath', 'free_road_wardens'],
+    palette: {
+      layer0PrimaryHex: 0x767a75,
+      layer0SecondaryHex: 0x565b57,
+      layer0TrimHex: 0x393d3a,
+      layer0MossHex: 0x4b7042,
+      layer1PrimaryHex: 0xf5b942,
+      layer1SecondaryHex: 0xfde68a,
+      layer1WaxHex: 0xd97706,
+      layer1DetailHex: 0xfff3c4,
+    },
+    echoPrerequisites: {
+      requiredFlags: [],
+      forbiddenFlags: ['crossroads_waystone_toppled'],
+      requiredPriorNodeIds: [],
+      anyOfNodeIds: [],
+      requiredExhibitIds: [],
+      requiredAppraisedRelicIds: [],
+      requiredDishTastedIds: [],
+      minEchoResonanceScore: 0,
+    },
+    worldEchoMutations: {
+      setFlags: {
+        saga_crossroads_oath_stele_lit: true,
+        free_road_lantern_beacon_active: true,
+      },
+      clearFlags: ['post_road_night_fog_hazard'],
+      factionStandingDeltas: {
+        c5_qf_faction_free_road_wardens_banner: 8,
+        c2_qf_faction_wayfarer_cartographer_guild: 5,
+      },
+      settlementProsperityDeltas: {
+        settlement_goldensheaf_windmill: 1,
+      },
+      unlockLabyrinthShortcuts: ['shortcut_crossroads_old_culvert_postway'],
+      spawnEchoEncounters: ['echo_encounter_crossroads_veteran_warden'],
+      yieldsExhibitId: 'exhibit_weathered_oath_stele_rubbing',
+      rumorBroadcastZh:
+        '古驿道三岔口的风化指路碑挂灯重燃，碑文拓片印证了王道巡路游侠团护商免税的百年旧约。',
+      echoResonanceGain: 2,
+    },
+    clueCrossReferences: [
+      {
+        targetNodeId: 'c2_qf_saga_node_1_tavern_miller_rumor',
+        targetMedium: 'settlement_npc_dialogue',
+        targetLocationZh: '碎石水车峡谷驿酒馆与驿站告示板',
+        connectionSummaryZh: '界碑背面的里程刻线标出了通往峡谷驿泄洪暗道的古驿捷径。',
+        deductionExhibitId: 'exhibit_weathered_oath_stele_rubbing',
+      },
+    ],
+  }),
 ]);
 
 export const SAGA_NODE_ENTRIES = Object.freeze(
@@ -1276,9 +1737,6 @@ export const SAGA_NODE_ENTRIES = Object.freeze(
       baseClass: 'InterconnectedSagaThreadNodeBase',
       tags: spec.tags,
       blueprintKey: 'saga_echo_stele',
-      declaredPrimitives: 15,
-      declaredVertices: 436,
-      declaredDrawCalls: 2,
       palette: spec.palette,
       createInstance() {
         return new InterconnectedSagaThreadNodeBase({
@@ -1288,7 +1746,7 @@ export const SAGA_NODE_ENTRIES = Object.freeze(
           lore: spec.lore,
           icon: `icon_${spec.id}`,
           tags: [...spec.tags],
-          sagaArcId: SAGA_ARC_ID_CINDER_GOLDEN_ECHOES,
+          sagaArcId: spec.sagaArcId || SAGA_ARC_ID_CINDER_GOLDEN_ECHOES,
           chapterOrder: spec.chapterOrder,
           anchorMedium: spec.anchorMedium,
           regionOrStratumId: spec.regionOrStratumId,

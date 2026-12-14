@@ -1,13 +1,15 @@
 /**
  * @file src/content/packs/weapons_tools/index.js
- * Track C C2-06 Isolated Polymorphic Asset Pack:
- * pack_c2_weapons_tools_instruments (6 multi-civilization weapons & shields +
- * 6 artisan workshop tools + 6 playable ethnic musical instruments = 18 assets).
+ * Track C C5-04 Isolated Polymorphic Asset Pack (Deep Micro-Voxel Rework + Expansion):
+ * pack_c2_weapons_tools_instruments (12 multi-civilization weapons & shields +
+ * 12 daily artisan workshop tools + 6 playable ethnic musical instruments = 30 assets).
  */
 
 import { CONTRACT_VERSION } from '../../../contracts/validators.js';
 import { IsekaiRelicAndGuildArtifactBase } from '../../../registry/PolymorphicBaseClasses.js';
 import {
+  C2_ORIGINAL_WEAPON_TOOL_SPECS,
+  C5_EXPANSION_WEAPON_TOOL_SPECS,
   NINE_CANONICAL_POLITY_IDS,
   WEAPON_TOOL_INSTRUMENT_SPECS,
 } from './catalogSpecs.js';
@@ -127,7 +129,8 @@ function materializeEntryDescriptor(spec) {
         requiresTrueSightEye: false,
         unidentifiedMask: {
           maskedNameZh: dnd.maskedNameZh,
-          maskedLoreZh: '器身覆有历战包浆与工坊火印封蜡，经冒险者公会军械师或鉴定术查验即可确认政体铭文与附魔阶位。',
+          maskedLoreZh:
+            '器身覆有历战包浆与工坊火印封蜡，经冒险者公会军械师或鉴定术查验即可确认政体铭文与附魔阶位。',
           apparentRarity: 'uncommon',
           disguisedStats: {
             weightKg: dnd.weightKg,
@@ -188,6 +191,15 @@ export const ARTISAN_TOOL_ENTRIES = Object.freeze(
 );
 export const MUSICAL_INSTRUMENT_ENTRIES = Object.freeze(
   entries.filter((e) => e.subGroup === 'musical_instruments')
+);
+export const C2_REWORKED_ENTRIES = Object.freeze(
+  entries.slice(0, C2_ORIGINAL_WEAPON_TOOL_SPECS.length)
+);
+export const C5_EXPANSION_ENTRIES = Object.freeze(
+  entries.slice(
+    C2_ORIGINAL_WEAPON_TOOL_SPECS.length,
+    C2_ORIGINAL_WEAPON_TOOL_SPECS.length + C5_EXPANSION_WEAPON_TOOL_SPECS.length
+  )
 );
 
 export const pack = Object.freeze({

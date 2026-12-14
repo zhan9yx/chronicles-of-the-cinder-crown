@@ -1,7 +1,8 @@
 /**
  * @file tests/packs/flora/flora.test.js
- * Contract, source hygiene, registry integration, and micro-voxel geometry verification
- * for Track C Carbon Subagent C1-02 (`pack_c1_flora_instanced_botany`).
+ * Contract, source hygiene, registry integration, multi-shade organic palette,
+ * 6-BFS zero-floating-voxel, single-batch instancing, and ResourceScope lifecycle
+ * verification for Track C Carbon Subagent C1-02 / C5-09 (`pack_c1_flora_instanced_botany`).
  */
 
 import test from 'node:test';
@@ -31,48 +32,85 @@ const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '../../..');
 const FLORA_PACK_DIR = path.join(REPO_ROOT, 'src/content/packs/flora');
 
-const EXPECTED_TREE_IDS = [
+const EXPECTED_C1_TREE_IDS = [
   'c1_flora_spring_blossom_cherry_tree',
   'c1_flora_summer_canopy_white_oak',
   'c1_flora_autumn_crimson_maple_tree',
   'c1_flora_winter_snowladen_larch',
 ];
 
-const EXPECTED_SHRUB_FLOWER_IDS = [
+const EXPECTED_C1_SHRUB_FLOWER_IDS = [
   'c1_flora_moonlight_orchid_clump',
   'c1_flora_dawn_briar_rose_bush',
   'c1_flora_frostspine_edelweiss_tuft',
   'c1_flora_mistfen_glow_cattail_reed',
 ];
 
-const EXPECTED_FUNGI_CRYSTAL_IDS = [
+const EXPECTED_C1_FUNGI_CRYSTAL_IDS = [
   'c1_flora_amber_chanterelle_cluster',
   'c1_flora_azure_spore_parasol_fungus',
   'c1_flora_mithril_quartz_crystal_spire',
   'c1_flora_cinnabar_ember_crystal_node',
 ];
 
-const EXPECTED_CROP_IDS = [
+const EXPECTED_C1_CROP_IDS = [
   'c1_flora_golden_wheat_ridge_row',
   'c1_flora_trellis_wine_grape_vine',
   'c1_flora_highland_barley_sheaf_patch',
   'c1_flora_apothecary_sage_herb_bed',
 ];
 
-const EXPECTED_ALL_16_IDS = [
-  ...EXPECTED_TREE_IDS,
-  ...EXPECTED_SHRUB_FLOWER_IDS,
-  ...EXPECTED_FUNGI_CRYSTAL_IDS,
-  ...EXPECTED_CROP_IDS,
+const EXPECTED_C5_TREE_IDS = [
+  'c5_flr_autumn_crimson_maple_tree',
+  'c5_flr_golden_ginkgo_fan_canopy',
+  'c5_flr_spring_blossom_cherry_tree',
+  'c5_flr_winter_rime_snow_spruce',
 ];
 
-const SOLID_COLLIDER_IDS = new Set([
-  ...EXPECTED_TREE_IDS,
-  'c1_flora_mithril_quartz_crystal_spire',
-  'c1_flora_cinnabar_ember_crystal_node',
+const EXPECTED_C5_UNDERSTORY_IDS = [
+  'c5_flr_mossy_buttress_ancient_stump',
+  'c5_flr_hollow_fallen_log_bracket_fungi',
+  'c5_flr_streamside_cattail_reed_bed',
+  'c5_flr_pond_lotus_leaf_bloom_patch',
+  'c5_flr_wisteria_vine_pergola_trellis',
+  'c5_flr_farmland_sunflower_pumpkin_ridge',
+  'c5_flr_alpine_edelweiss_moss_outcrop',
+  'c5_flr_wild_blackberry_bramble_hedge',
+];
+
+const EXPECTED_C1_16_IDS = [
+  ...EXPECTED_C1_TREE_IDS,
+  ...EXPECTED_C1_SHRUB_FLOWER_IDS,
+  ...EXPECTED_C1_FUNGI_CRYSTAL_IDS,
+  ...EXPECTED_C1_CROP_IDS,
+];
+
+const EXPECTED_C5_12_IDS = [
+  ...EXPECTED_C5_TREE_IDS,
+  ...EXPECTED_C5_UNDERSTORY_IDS,
+];
+
+const EXPECTED_ALL_28_IDS = [
+  ...EXPECTED_C1_16_IDS,
+  ...EXPECTED_C5_12_IDS,
+];
+
+const SEASONAL_TREE_IDS = new Set([
+  ...EXPECTED_C1_TREE_IDS,
+  ...EXPECTED_C5_TREE_IDS,
 ]);
 
-test('validateAssetPackDescriptor passes 100% with 16 canonical flora entries', () => {
+const SOLID_COLLIDER_IDS = new Set([
+  ...EXPECTED_C1_TREE_IDS,
+  ...EXPECTED_C5_TREE_IDS,
+  'c1_flora_mithril_quartz_crystal_spire',
+  'c1_flora_cinnabar_ember_crystal_node',
+  'c5_flr_mossy_buttress_ancient_stump',
+  'c5_flr_hollow_fallen_log_bracket_fungi',
+  'c5_flr_wisteria_vine_pergola_trellis',
+]);
+
+test('validateAssetPackDescriptor passes 100% with 28 flora entries (16 C1 preserved + 12 C5 expanded)', () => {
   assert.equal(pack, defaultPack, 'Named pack export and default export must be identical');
   assert.equal(pack.contractVersion, 1);
   assert.equal(pack.packId, 'pack_c1_flora_instanced_botany');
@@ -87,12 +125,18 @@ test('validateAssetPackDescriptor passes 100% with 16 canonical flora entries', 
   assert.equal(validation.ok, true, JSON.stringify(validation.errors, null, 2));
   assert.equal(validation.errors.length, 0);
 
-  assert.equal(pack.entries.length, 16);
+  assert.equal(pack.entries.length, 28);
   const actualIds = pack.entries.map((e) => e.id);
-  assert.deepEqual(actualIds, EXPECTED_ALL_16_IDS);
+  assert.deepEqual(actualIds.slice(0, 16), EXPECTED_C1_16_IDS, 'Original 16 C1 entry IDs must remain 100% unchanged');
+  assert.deepEqual(actualIds.slice(16), EXPECTED_C5_12_IDS, '12 C5 entry IDs must match specification');
+  assert.deepEqual(actualIds, EXPECTED_ALL_28_IDS);
 
   for (const entry of pack.entries) {
-    assert.ok(entry.id.startsWith('c1_flora_'));
+    const isC5 = entry.id.startsWith('c5_flr_');
+    assert.ok(
+      entry.id.startsWith('c1_flora_') || isC5,
+      `Unexpected flora entry ID prefix on ${entry.id}`
+    );
     assert.equal(entry.category, 'flora');
     assert.equal(entry.domain, 'flora');
     assert.equal(entry.baseClass, 'BiomeAndLandformBase');
@@ -103,12 +147,15 @@ test('validateAssetPackDescriptor passes 100% with 16 canonical flora entries', 
     assert.deepEqual(entry.pivot, { x: 0, y: 0, z: 0 });
     assert.equal(Object.is(entry.bounds.min.y, 0), true, `${entry.id} bounds.min.y must be 0`);
 
-    // Budget verification
+    // Single-batch GPU instancing & low-poly flora budget verification
     const b = entry.budget;
     assert.equal(b.category, 'flora');
     assert.equal(b.geometryMode, 'instanced_micro_voxel');
     assert.equal(b.maxPrimitives, ASSET_BUDGETS.flora.maxPrimitives);
-    assert.ok(b.declaredPrimitives >= 8 && b.declaredPrimitives <= 46);
+    assert.ok(
+      b.declaredPrimitives >= 8 && b.declaredPrimitives <= 48,
+      `${entry.id} declaredPrimitives (${b.declaredPrimitives}) must stay within [8, 48]`
+    );
     assert.equal(b.maxVertices, ASSET_BUDGETS.flora.maxVertices);
     assert.ok(b.declaredVertices > 0 && b.declaredVertices <= 2400);
     assert.equal(b.maxDrawCalls, 1);
@@ -122,7 +169,11 @@ test('validateAssetPackDescriptor passes 100% with 16 canonical flora entries', 
     // IconRecipe verification
     const ir = entry.iconRecipe;
     assert.equal(ir.recipeId, `icon_${entry.id}`);
-    assert.ok(ir.recipeId.startsWith('icon_c1_flora_'));
+    if (isC5) {
+      assert.ok(ir.recipeId.startsWith('icon_c5_flr_'));
+    } else {
+      assert.ok(ir.recipeId.startsWith('icon_c1_flora_'));
+    }
     assert.equal(ir.assetId, entry.id);
     assert.equal(ir.track, 'atlas');
     assert.equal(ir.projection, 'orthographic');
@@ -133,7 +184,7 @@ test('validateAssetPackDescriptor passes 100% with 16 canonical flora entries', 
     assert.equal(ir.safePaddingRatio, 0.08);
     assert.deepEqual(ir.tintChannels, ['primary', 'secondary', 'fixed']);
 
-    // Collider verification: trees & crystals solid; shrubs/flowers, fungi & crops trigger
+    // Collider verification
     assert.equal(entry.colliders.length, 1);
     const col = entry.colliders[0];
     assert.equal(col.kind, 'aabb');
@@ -193,17 +244,17 @@ test('auditPackJsSource and strict import isolation pass with 0 violations acros
   }
 });
 
-test('registerIntoWorldContentRegistry registers all 16 BiomeAndLandformBase instances cleanly', async () => {
+test('registerIntoWorldContentRegistry registers all 28 BiomeAndLandformBase instances cleanly', async () => {
   const registry = new WorldContentRegistry();
   const result = registerIntoWorldContentRegistry(pack, registry);
 
   assert.equal(result.packId, 'pack_c1_flora_instanced_botany');
   assert.equal(result.domain, 'flora');
-  assert.equal(result.registeredCount, 16);
-  assert.equal(result.byBaseClass.BiomeAndLandformBase, 16);
-  assert.equal(registry.biomes.size, 16);
+  assert.equal(result.registeredCount, 28);
+  assert.equal(result.byBaseClass.BiomeAndLandformBase, 28);
+  assert.equal(registry.biomes.size, 28);
 
-  for (const id of EXPECTED_ALL_16_IDS) {
+  for (const id of EXPECTED_ALL_28_IDS) {
     const inst = registry.biomes.get(id);
     assert.ok(inst instanceof BiomeAndLandformBase, `${id} must be an instance of BiomeAndLandformBase`);
 
@@ -233,12 +284,13 @@ test('registerIntoWorldContentRegistry registers all 16 BiomeAndLandformBase ins
   const scope = new ResourceScope('flora_pack_load_test');
   const loaded = await pack.load(scope);
   assert.equal(loaded.packId, 'pack_c1_flora_instanced_botany');
-  assert.equal(loaded.instances.length, 16);
+  assert.equal(loaded.instances.length, 28);
   scope.dispose();
 });
 
-test('all 16 entries buildVisual produce grounded greedy micro-voxel buffers within flora budget and dispose cleanly', () => {
-  const treeIdSet = new Set(EXPECTED_TREE_IDS);
+test('all 28 entries buildVisual pass 6-BFS zero-floating-voxel audit, multi-shade organic gradation, single-batch budget, and zero-leak ResourceScope.dispose()', () => {
+  const sharedScope = new ResourceScope('flora_batch_scope');
+  const activeHandles = [];
 
   for (const entry of pack.entries) {
     const scope = new ResourceScope(`scope_${entry.id}`);
@@ -257,12 +309,30 @@ test('all 16 entries buildVisual produce grounded greedy micro-voxel buffers wit
     assert.equal(obj.drawCalls, 1);
     assert.equal(obj.materialKey, 'voxel_flora_foliage_instanced');
 
-    // Shadow gate: ONLY the 4 seasonal trees cast shadows
-    if (treeIdSet.has(entry.id)) {
+    // Shadow gate: ONLY the 8 seasonal trees cast shadows
+    if (SEASONAL_TREE_IDS.has(entry.id)) {
       assert.equal(obj.castShadow, true, `Seasonal tree ${entry.id} must have castShadow: true`);
+      assert.ok(
+        obj.distinctColorCount >= 10,
+        `Seasonal tree ${entry.id} must feature multi-shade bark/root/canopy gradation (got ${obj.distinctColorCount})`
+      );
     } else {
       assert.equal(obj.castShadow, false, `Non-tree flora ${entry.id} must have castShadow: false`);
+      assert.ok(
+        obj.distinctColorCount >= 6,
+        `Flora ${entry.id} must feature multi-shade organic color gradation (got ${obj.distinctColorCount})`
+      );
     }
+
+    // 3D 6-BFS zero-floating-voxel verification
+    assert.ok(obj.floatingVoxelAudit, `${entry.id} must expose 6-BFS floatingVoxelAudit`);
+    assert.equal(
+      obj.floatingVoxelAudit.floatingVoxelCount,
+      0,
+      `${entry.id} must have 0 floating voxels in 3D 6-BFS`
+    );
+    assert.equal(obj.floatingVoxelAudit.ok, true, `${entry.id} 6-BFS grounded check must be ok`);
+    assert.equal(handle.stats.floatingVoxelCount, 0);
 
     // Grounded bounds & budget verification on LOD0
     const { lod0, lod1, instanceTemplate } = obj;
@@ -326,5 +396,21 @@ test('all 16 entries buildVisual produce grounded greedy micro-voxel buffers wit
     handle.dispose();
     scope.dispose();
     assert.equal(scope.disposed, true);
+    assert.equal(scope.getStats().activeCallbacks, 0);
+
+    // Also attach a live handle to sharedScope to verify bulk scope-driven disposal
+    activeHandles.push(entry.buildVisual({ scope: sharedScope, variantSeed: 202 }));
   }
+
+  assert.equal(sharedScope.getStats().activeCallbacks, 28);
+  const bulkReport = sharedScope.dispose();
+  assert.equal(bulkReport.errors.length, 0);
+  for (const h of activeHandles) {
+    assert.equal(h.disposed, true);
+    assert.equal(h.object3D.lod0.attributes, null);
+  }
+  const finalStats = sharedScope.getStats();
+  assert.equal(finalStats.activeCallbacks, 0);
+  assert.equal(finalStats.activeHandles, 0);
+  assert.equal(finalStats.errorsCount, 0);
 });

@@ -1,9 +1,11 @@
 /**
  * @file src/content/packs/premises/index.js
- * Track C C1-08 Asset Pack: pack_c1_premises_leasable_blueprints
- * 12 leasable commercial shops, riverside taverns, blast smithies, apothecary labs,
- * residential courtyard cottages, harbor fish warehouses, coaching inns, subterranean
- * river posts, and suburban vineyard manors built on LeasablePremisesArchetypeBase.
+ * Track C Round C5-02 Asset Pack: pack_c1_premises_leasable_blueprints
+ * 18 artisan micro-voxel leasable commercial shops, specialty shops (bookshop, alchemy
+ * apothecarion, brick-oven bakery, silk dyeworks, clockmaker atelier, glasshouse florist),
+ * riverside taverns, blast smithies, residential courtyard cottages, harbor warehouses,
+ * coaching inns, subterranean river posts, and suburban vineyard manors built on
+ * LeasablePremisesArchetypeBase with 10-layer MagicaVoxel facade relief grammar.
  */
 
 import { CONTRACT_VERSION } from '../../../contracts/validators.js';
@@ -72,12 +74,13 @@ function makeAabbCollider(id, ownerId, floorId, tag, minX, minY, minZ, maxX, max
 }
 
 function buildPremisesColliders(spec, layout) {
-  const { halfW, halfD, doorVoxW, partitionIz } = layout;
+  const { halfW, halfD, doorHalfVox, partitionIz } = layout;
   const wallT = VOXEL_SIZE_METERS;
+  const frontWallT = VOXEL_SIZE_METERS * 2;
   const wallTopY = Math.round(spec.stories * spec.ceilingH * 1000) / 1000;
-  const doorHalfM = (doorVoxW * VOXEL_SIZE_METERS) * 0.5;
+  const doorHalfM = Math.round(doorHalfVox * VOXEL_SIZE_METERS * 1000) / 1000;
   const partZ = partitionIz * VOXEL_SIZE_METERS;
-  const innerDoorHalfM = 0.75; // 1.50m interior doorway clearance
+  const innerDoorHalfM = 0.75; // 1.50m interior partition doorway clearance
 
   const colliders = [
     makeAabbCollider(
@@ -102,7 +105,7 @@ function buildPremisesColliders(spec, layout) {
       -halfD + wallT,
       -halfW + wallT,
       wallTopY,
-      halfD - wallT
+      halfD - frontWallT
     ),
     makeAabbCollider(
       `${spec.id}_col_wall_right`,
@@ -114,7 +117,7 @@ function buildPremisesColliders(spec, layout) {
       -halfD + wallT,
       halfW,
       wallTopY,
-      halfD - wallT
+      halfD - frontWallT
     ),
     makeAabbCollider(
       `${spec.id}_col_wall_front_left`,
@@ -123,7 +126,7 @@ function buildPremisesColliders(spec, layout) {
       'exterior_wall_front_left',
       -halfW,
       0,
-      halfD - wallT,
+      halfD - frontWallT,
       -doorHalfM,
       wallTopY,
       halfD
@@ -135,7 +138,7 @@ function buildPremisesColliders(spec, layout) {
       'exterior_wall_front_right',
       doorHalfM,
       0,
-      halfD - wallT,
+      halfD - frontWallT,
       halfW,
       wallTopY,
       halfD
@@ -147,7 +150,7 @@ function buildPremisesColliders(spec, layout) {
       'exterior_door_lintel',
       -doorHalfM,
       spec.doorClearHeightM,
-      halfD - wallT,
+      halfD - frontWallT,
       doorHalfM,
       wallTopY,
       halfD
@@ -253,8 +256,9 @@ function buildPremisesFloors(spec, indexSeed) {
 }
 
 function buildPremisesPortalsAndRooms(spec, layout) {
-  const { halfW, halfD, partitionIz } = layout;
+  const { halfW, halfD, doorVoxW, partitionIz } = layout;
   const partZ = partitionIz * VOXEL_SIZE_METERS;
+  const clearDoorWidthM = Math.round(doorVoxW * VOXEL_SIZE_METERS * 1000) / 1000;
   const mainPortalId = `${spec.id}_portal_main_entrance`;
   const innerPortalId = `${spec.id}_portal_interior_partition`;
   const stairPortalId = `${spec.id}_portal_upper_landing`;
@@ -266,7 +270,7 @@ function buildPremisesPortalsAndRooms(spec, layout) {
       toRoom: 1,
       center: Object.freeze({ x: 0, y: spec.doorClearHeightM * 0.5, z: halfD }),
       normal: Object.freeze({ x: 0, y: 0, z: 1 }),
-      width: spec.doorClearWidthM,
+      width: clearDoorWidthM,
       height: spec.doorClearHeightM,
       thresholdY: 0,
       doorState: 'open',
@@ -284,8 +288,8 @@ function buildPremisesPortalsAndRooms(spec, layout) {
     }),
   ];
 
-  const frontDepth = halfD - (partZ + 0.25);
-  const frontCenterZ = (halfD + partZ + 0.25) * 0.5;
+  const frontDepth = halfD - 0.5 - (partZ + 0.25);
+  const frontCenterZ = (halfD - 0.5 + partZ + 0.25) * 0.5;
   const rearDepth = partZ - (-halfD + 0.25);
   const rearCenterZ = (partZ + (-halfD + 0.25)) * 0.5;
 
@@ -367,7 +371,7 @@ function buildPremisesPortalsAndRooms(spec, layout) {
           halfExtents: Object.freeze({
             x: Math.round((halfW - 0.25) * 1000) / 1000,
             y: Math.round(spec.ceilingH * 0.5 * 1000) / 1000,
-            z: Math.round((halfD - 0.25) * 1000) / 1000,
+            z: Math.round((halfD - 0.5) * 1000) / 1000,
           }),
           orientation: IDENTITY_QUAT,
         }),
@@ -464,7 +468,7 @@ function buildPremisesInteractionSockets(spec, layout) {
       actionId: 'enter_or_exit_premises_portal',
       approachLocal: makeSocketTransform(
         `${entranceSocketId}_approach`,
-        { x: 0, y: 0, z: halfD + 0.9 },
+        { x: 0, y: 0, z: halfD + 1.1 },
         Math.PI
       ),
       contactLocal: makeSocketTransform(
@@ -478,7 +482,7 @@ function buildPremisesInteractionSockets(spec, layout) {
         Math.PI
       ),
       actorAnchor: 'root',
-      approachRadius: 1.2,
+      approachRadius: 1.25,
       facingTolerance: 0.75,
       alignDuration: 0.18,
       occupancy: 'free',
@@ -494,6 +498,7 @@ function createPremisesEntryDescriptor(spec, indexSeed) {
   const floors = buildPremisesFloors(spec, indexSeed);
   const { portals, rooms } = buildPremisesPortalsAndRooms(spec, layout);
   const interactionSockets = buildPremisesInteractionSockets(spec, layout);
+  const actualDoorClearWidthM = Math.round(layout.doorVoxW * VOXEL_SIZE_METERS * 1000) / 1000;
 
   const iconRecipe = Object.freeze({
     recipeId: `icon_${spec.id}`,
@@ -510,7 +515,10 @@ function createPremisesEntryDescriptor(spec, indexSeed) {
     tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
     primaryMaterialIds: Object.freeze([SHARED_PREMISES_MATERIAL_KEYS[0]]),
     secondaryMaterialIds: Object.freeze([SHARED_PREMISES_MATERIAL_KEYS[1]]),
-    fixedMaterialIds: Object.freeze([SHARED_PREMISES_MATERIAL_KEYS[2]]),
+    fixedMaterialIds: Object.freeze([
+      SHARED_PREMISES_MATERIAL_KEYS[2],
+      SHARED_PREMISES_MATERIAL_KEYS[3],
+    ]),
   });
 
   const budget = Object.freeze({
@@ -533,13 +541,14 @@ function createPremisesEntryDescriptor(spec, indexSeed) {
     buildingRole: spec.premisesCategory,
     polityId: spec.polityId,
     stories: spec.stories,
+    massingTopology: spec.massingTopology,
     prosperityStatesSupported: Object.freeze([
       'ruined',
       'weathered',
       'flourishing',
       'prosperous',
     ]),
-    doorClearWidthM: spec.doorClearWidthM,
+    doorClearWidthM: actualDoorClearWidthM,
     doorClearHeightM: spec.doorClearHeightM,
     floors,
     colliders,

@@ -317,3 +317,53 @@ test('all 12 entries buildVisual fit strictly within category budgets and dispos
     assert.equal(scope.disposed, true);
   }
 });
+
+test('Round C5 10-layer MagicaVoxel dwarven facade relief: Copperanvil buildings achieve 2400..16000 greedy vertices, >=1.6m unobstructed doors, >=12 tones, multi-depth relief planes, and 0 floating voxels', () => {
+  const pointInsideAabb = (pt, b) =>
+    pt.x > b.min.x + 1e-4 &&
+    pt.x < b.max.x - 1e-4 &&
+    pt.y > b.min.y + 1e-4 &&
+    pt.y < b.max.y - 1e-4 &&
+    pt.z > b.min.z + 1e-4 &&
+    pt.z < b.max.z - 1e-4;
+
+  for (const bId of [
+    'c3_ca_bld_stepped_gable_assay_guildhall',
+    'c3_ca_bld_geothermal_malt_brewhouse',
+  ]) {
+    const entry = pack.entries.find((e) => e.id === bId);
+    assert.ok(entry.buildingMeta.doorClearWidthM >= 1.6);
+    const portal = entry.buildingMeta.portals[0];
+    assert.ok(portal.width >= 1.6);
+
+    const doorPt = { x: portal.center.x, y: 1.0, z: portal.center.z };
+    for (const col of entry.colliders) {
+      assert.equal(pointInsideAabb(doorPt, col.bounds), false, `${bId} doorway obstructed by ${col.id}`);
+    }
+
+    const handle = entry.buildVisual({ prosperityState: 'flourishing', variantSeed: 33 });
+    const obj = handle.object3D;
+    assert.equal(obj.floatingVoxelAudit.ok, true);
+    assert.equal(obj.floatingVoxelAudit.floatingVoxelCount, 0);
+    assert.ok(
+      obj.vertexCount >= 2400 && obj.vertexCount <= 16000,
+      `${bId} vertexCount ${obj.vertexCount} must be within 2400..16000`
+    );
+
+    const pos = obj.lod0.attributes.position;
+    const nrm = obj.lod0.attributes.normal;
+    const col = obj.lod0.attributes.color;
+    const xPlanes = new Set();
+    const zPlanes = new Set();
+    const tones = new Set();
+    for (let i = 0; i < pos.length; i += 3) {
+      if (Math.abs(nrm[i]) > 0.9) xPlanes.add(Math.round(pos[i] * 100) / 100);
+      if (Math.abs(nrm[i + 2]) > 0.9) zPlanes.add(Math.round(pos[i + 2] * 100) / 100);
+      tones.add(`${Math.round(col[i] * 255)},${Math.round(col[i + 1] * 255)},${Math.round(col[i + 2] * 255)}`);
+    }
+    assert.ok(xPlanes.size >= 14, `${bId} expected >= 14 X relief planes, got ${xPlanes.size}`);
+    assert.ok(zPlanes.size >= 14, `${bId} expected >= 14 Z relief planes, got ${zPlanes.size}`);
+    assert.ok(tones.size >= 12, `${bId} expected >= 12 cultural tones, got ${tones.size}`);
+    handle.dispose();
+  }
+});

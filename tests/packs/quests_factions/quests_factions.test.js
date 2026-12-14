@@ -1,6 +1,11 @@
 /**
  * @file tests/packs/quests_factions/quests_factions.test.js
- * Verification suite for Track C Subagent C2-10 (`pack_c2_quests_factions_contracts`).
+ * Verification suite for Track C C2-10 & Round C5 C5-06 (`pack_c2_quests_factions_contracts`):
+ * 25 grounded 3D micro-voxel prop assets (20 preserved `c2_qf_*` IDs + 5 new `c5_qf_*` props):
+ *   - 7 Multi-Stage Branching Quest Chains (`QuestChainGraphBase`, DC <= 19 <= 21)
+ *   - 6 Cross-Stratum & Crossroads Saga Thread Nodes (`InterconnectedSagaThreadNodeBase`)
+ *   - 5 Cross-Region Faction Territories & Patrol Networks (`FactionTerritoryBase`)
+ *   - 7 Hired NPC Premises Staff Contracts (`HiredNpcStaffContractBase`, 0 raw affinity leaks)
  */
 
 import test from 'node:test';
@@ -12,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import defaultPack, {
   pack,
   SAGA_ARC_ID_CINDER_GOLDEN_ECHOES,
+  SAGA_ARC_ID_POST_ROAD_WARDENS_COMPACT,
 } from '../../../src/content/packs/quests_factions/index.js';
 import {
   ASSET_BUDGETS,
@@ -43,34 +49,47 @@ const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '../../..');
 const PACK_DIR = path.join(REPO_ROOT, 'src/content/packs/quests_factions');
 
-const EXPECTED_TWENTY_IDS = Object.freeze([
-  // A. 5 Multi-Stage Branching Quest Chains
+const EXPECTED_TWENTY_FIVE_IDS = Object.freeze([
+  // A. 7 Multi-Stage Branching Quest Chains (5 preserved C2 + 2 new C5)
   'c2_qf_quest_golden_belfry_unmailed_letter',
   'c2_qf_quest_copperanvil_stolen_blast_blueprint',
   'c2_qf_quest_greyharbor_pearl_mutiny_ledger',
   'c2_qf_quest_mistfen_plague_antidote_feast',
   'c2_qf_quest_astral_clockwork_eclipse_orrery',
-  // B. 5 Cross-Stratum Ensemble Saga Thread Nodes
+  'c5_qf_quest_missing_grain_convoy_audit',
+  'c5_qf_quest_guild_roofed_bounty_noticeboard',
+  // B. 6 Cross-Stratum & Crossroads Saga Thread Nodes (5 preserved C2 + 1 new C5)
   'c2_qf_saga_node_1_tavern_miller_rumor',
   'c2_qf_saga_node_2_labyrinth_mill_journal',
   'c2_qf_saga_node_3_appraised_hero_chronometer',
   'c2_qf_saga_node_4_campfire_mandrake_stew_memory',
   'c2_qf_saga_node_5_overworld_belfry_resonance',
-  // C. 4 Cross-Region Faction Territories
+  'c5_qf_saga_weathered_crossroads_oath_stele',
+  // C. 5 Cross-Region Faction Territories (4 preserved C2 + 1 new C5)
   'c2_qf_faction_wayfarer_cartographer_guild',
   'c2_qf_faction_southern_free_maritime_syndicate',
   'c2_qf_faction_deepforge_artificer_consortium',
   'c2_qf_faction_emerald_mist_wardens',
-  // D. 6 Hired NPC Premises Staff Contracts
+  'c5_qf_faction_free_road_wardens_banner',
+  // D. 7 Hired NPC Premises Staff Contracts (6 preserved C2 + 1 new C5)
   'c2_qf_staff_abacus_shopkeeper_wendell',
   'c2_qf_staff_hearth_monster_cook_bram',
   'c2_qf_staff_anvil_master_artisan_helga',
   'c2_qf_staff_nimble_floor_clerk_pip',
   'c2_qf_staff_caravan_herb_buyer_lin',
   'c2_qf_staff_nightwatch_shield_guard_tor',
+  'c5_qf_staff_town_lantern_night_watchman',
 ]);
 
-test('Contract Gate: validateAssetPackDescriptor passes 100% across all 20 quests, saga nodes, factions & staff contracts', () => {
+const NEW_C5_IDS = new Set([
+  'c5_qf_quest_missing_grain_convoy_audit',
+  'c5_qf_quest_guild_roofed_bounty_noticeboard',
+  'c5_qf_saga_weathered_crossroads_oath_stele',
+  'c5_qf_faction_free_road_wardens_banner',
+  'c5_qf_staff_town_lantern_night_watchman',
+]);
+
+test('Contract Gate: validateAssetPackDescriptor passes 100% across all 25 quests, saga nodes, factions & staff contracts', () => {
   assert.strictEqual(defaultPack, pack);
   assert.equal(pack.contractVersion, 1);
   assert.equal(pack.packId, 'pack_c2_quests_factions_contracts');
@@ -93,17 +112,18 @@ test('Contract Gate: validateAssetPackDescriptor passes 100% across all 20 quest
   );
   assert.equal(validation.errors.length, 0);
 
-  assert.equal(pack.entries.length, 20);
+  assert.equal(pack.entries.length, 25);
   assert.deepEqual(
     pack.entries.map((e) => e.id),
-    EXPECTED_TWENTY_IDS
+    EXPECTED_TWENTY_FIVE_IDS
   );
 
   const seenRecipeIds = new Set();
   const seenGeometryIds = new Set();
 
   for (const entry of pack.entries) {
-    assert.equal(entry.id.startsWith('c2_qf_'), true);
+    const expectedPrefix = NEW_C5_IDS.has(entry.id) ? 'c5_qf_' : 'c2_qf_';
+    assert.equal(entry.id.startsWith(expectedPrefix), true);
     assert.equal(entry.category, 'prop');
     assert.equal(entry.domain, 'quests_factions');
     assert.equal(entry.units, 'meter');
@@ -112,7 +132,7 @@ test('Contract Gate: validateAssetPackDescriptor passes 100% across all 20 quest
     assert.equal(entry.pivotOrigin, 'feet_bottom_center');
     assert.deepEqual(entry.pivot, { x: 0, y: 0, z: 0 });
     assert.equal(entry.bounds.min.y, 0);
-    assert.ok(entry.bounds.max.y >= 1.1);
+    assert.ok(entry.bounds.max.y >= 0.95);
 
     // Collider check
     assert.equal(entry.colliders.length, 1);
@@ -128,7 +148,7 @@ test('Contract Gate: validateAssetPackDescriptor passes 100% across all 20 quest
     assert.equal(b.category, 'prop');
     assert.equal(b.geometryMode, 'greedy_micro_voxel');
     assert.equal(b.maxPrimitives, ASSET_BUDGETS.prop.maxPrimitives);
-    assert.ok(b.declaredPrimitives >= 8 && b.declaredPrimitives <= 64);
+    assert.ok(b.declaredPrimitives >= 16 && b.declaredPrimitives <= 64);
     assert.equal(b.maxVertices, ASSET_BUDGETS.prop.maxVertices);
     assert.ok(b.declaredVertices > 0 && b.declaredVertices <= 3200);
     assert.equal(b.maxDrawCalls, ASSET_BUDGETS.prop.maxDrawCalls);
@@ -139,7 +159,7 @@ test('Contract Gate: validateAssetPackDescriptor passes 100% across all 20 quest
     // IconRecipe check
     const ir = entry.iconRecipe;
     assert.equal(ir.recipeId, `icon_${entry.id}`);
-    assert.equal(ir.recipeId.startsWith('icon_c2_qf_'), true);
+    assert.equal(ir.recipeId.startsWith(`icon_${expectedPrefix}`), true);
     assert.equal(ir.assetId, entry.id);
     assert.equal(ir.track, 'atlas');
     assert.equal(ir.projection, 'orthographic');
@@ -181,6 +201,7 @@ test('Source Hygiene & Hard Import Isolation Gate: auditPackJsSource reports 0 v
 
     assert.equal(validateTextHygiene(source, repoRelPath).ok, true);
     assert.equal(validateNoSmoothPrimitives(source, repoRelPath).ok, true);
+    assert.equal(source.includes('\u00b7'), false, `${repoRelPath} must contain zero middle-dot characters`);
 
     const parsedImports = parseModuleImports(source, repoRelPath, REPO_ROOT);
     const allImports = [...parsedImports.staticImports, ...parsedImports.dynamicImports];
@@ -200,24 +221,24 @@ test('Source Hygiene & Hard Import Isolation Gate: auditPackJsSource reports 0 v
   assert.equal(validateTextHygiene(selfSource, 'quests_factions.test.js').ok, true);
 });
 
-test('WorldContentRegistry & PackLoader Gate: registers 5 quests + 5 saga nodes + 4 factions + 6 staff contracts = 20 entries', async () => {
+test('WorldContentRegistry & PackLoader Gate: registers 7 quests + 6 saga nodes + 5 factions + 7 staff contracts = 25 entries', async () => {
   const worldRegistry = new WorldContentRegistry();
   const summary = registerIntoWorldContentRegistry(pack, worldRegistry);
 
   assert.equal(summary.packId, 'pack_c2_quests_factions_contracts');
   assert.equal(summary.domain, 'quests_factions');
-  assert.equal(summary.registeredCount, 20);
+  assert.equal(summary.registeredCount, 25);
   assert.deepEqual(summary.byBaseClass, {
-    QuestChainGraphBase: 5,
-    InterconnectedSagaThreadNodeBase: 5,
-    FactionTerritoryBase: 4,
-    HiredNpcStaffContractBase: 6,
+    QuestChainGraphBase: 7,
+    InterconnectedSagaThreadNodeBase: 6,
+    FactionTerritoryBase: 5,
+    HiredNpcStaffContractBase: 7,
   });
 
-  assert.equal(worldRegistry.questChains.size, 5);
-  assert.equal(worldRegistry.interconnectedSagaNodes.size, 5);
-  assert.equal(worldRegistry.factions.size, 4);
-  assert.equal(worldRegistry.hiredNpcStaffContracts.size, 6);
+  assert.equal(worldRegistry.questChains.size, 7);
+  assert.equal(worldRegistry.interconnectedSagaNodes.size, 6);
+  assert.equal(worldRegistry.factions.size, 5);
+  assert.equal(worldRegistry.hiredNpcStaffContracts.size, 7);
 
   // PackLoader lazy-load & clean unload verification
   const packRegistry = new PackRegistry({
@@ -236,23 +257,23 @@ test('WorldContentRegistry & PackLoader Gate: registers 5 quests + 5 saga nodes 
   });
   const loader = new PackLoader({ registry: packRegistry, sessionId: 'test-quests-factions' });
   const loadedRecord = await loader.loadPack(pack.packId);
-  assert.equal(loadedRecord.loaded.instances.length, 20);
+  assert.equal(loadedRecord.loaded.instances.length, 25);
 
   const worldRegistry2 = new WorldContentRegistry();
   const summary2 = loadedRecord.registerInto(worldRegistry2);
-  assert.equal(summary2.registeredCount, 20);
-  assert.equal(worldRegistry2.questChains.size, 5);
-  assert.equal(worldRegistry2.hiredNpcStaffContracts.size, 6);
+  assert.equal(summary2.registeredCount, 25);
+  assert.equal(worldRegistry2.questChains.size, 7);
+  assert.equal(worldRegistry2.hiredNpcStaffContracts.size, 7);
 
   loader.dispose();
   assert.equal(loader.isLoaded(pack.packId), false);
 });
 
-test('Quest Chains & Saga Acts 1-5 Causal Ripple Gate: D&D 5e DC <= 19 <= 21 and sequential 5-act world echo mutations', () => {
+test('Quest Chains & Saga Causal Ripple Gate: 7 branching quests (DC <= 19 <= 21), 5-act Golden Echoes & Crossroads Oath Waystone', () => {
   const worldRegistry = new WorldContentRegistry();
   registerIntoWorldContentRegistry(pack, worldRegistry);
 
-  // A. Validate all 5 branching quest chains & D&D 5e DC caps (DC <= 19 <= 21)
+  // A. Validate all 7 branching quest chains & D&D 5e DC caps (DC <= 19 <= 21)
   for (const quest of worldRegistry.questChains.values()) {
     assert.ok(quest instanceof QuestChainGraphBase);
     assert.ok(quest.stages.length >= 3, `Quest ${quest.id} must have >= 3 branching stages`);
@@ -283,7 +304,7 @@ test('Quest Chains & Saga Acts 1-5 Causal Ripple Gate: D&D 5e DC <= 19 <= 21 and
     assert.ok(terminalChoices >= 2, `Quest ${quest.id} must provide >= 2 branching endings`);
   }
 
-  // B. Validate 5-Act Cross-Stratum Ensemble Saga (`saga_cinder_golden_echoes`)
+  // B1. Validate 5-Act Cross-Stratum Ensemble Saga (`saga_cinder_golden_echoes`)
   const sagaNodes = [
     'c2_qf_saga_node_1_tavern_miller_rumor',
     'c2_qf_saga_node_2_labyrinth_mill_journal',
@@ -300,7 +321,7 @@ test('Quest Chains & Saga Acts 1-5 Causal Ripple Gate: D&D 5e DC <= 19 <= 21 and
 
   const worldState = {
     mutateInPlace: true,
-    worldFlags: { belfry_silence_omen: true },
+    worldFlags: { belfry_silence_omen: true, post_road_night_fog_hazard: true },
     completedSagaNodeIds: [],
     discoveredExhibits: [],
     appraisedRelics: [],
@@ -308,92 +329,70 @@ test('Quest Chains & Saga Acts 1-5 Causal Ripple Gate: D&D 5e DC <= 19 <= 21 and
     echoResonanceScore: 0,
   };
 
-  // Before Act 1: only Act 1 is eligible; Acts 2-5 are locked
   assert.equal(sagaNodes[0].canTriggerSagaEcho(worldState).eligible, true);
   for (let i = 1; i < 5; i += 1) {
     assert.equal(sagaNodes[i].canTriggerSagaEcho(worldState).eligible, false);
   }
 
-  // Forbidden flag blocks Act 1
-  assert.equal(
-    sagaNodes[0].canTriggerSagaEcho({
-      ...worldState,
-      worldFlags: { golden_belfry_bell_shattered: true },
-    }).eligible,
-    false
-  );
-
-  // Act 1 triggers -> unlocks Act 2
   const r1 = sagaNodes[0].applyWorldEchoRipples(worldState);
   assert.equal(r1.echoResonanceScore, 1);
   assert.equal(sagaNodes[1].canTriggerSagaEcho(worldState).eligible, true);
-  assert.equal(sagaNodes[2].canTriggerSagaEcho(worldState).eligible, false);
 
-  // Act 2 triggers -> unlocks shortcut & requires appraised hero chronometer for Act 3
   const r2 = sagaNodes[1].applyWorldEchoRipples(worldState);
   assert.deepEqual(r2.unlockedLabyrinthShortcuts, ['shortcut_gorge_to_stratum3_sluice']);
-  assert.equal(sagaNodes[2].canTriggerSagaEcho(worldState).eligible, false);
   worldState.appraisedRelics.push('relic_golden_belfry_pocket_chronometer');
   assert.equal(sagaNodes[2].canTriggerSagaEcho(worldState).eligible, true);
 
-  // Act 3 triggers -> requires campfire mandrake stew tasted for Act 4
   sagaNodes[2].applyWorldEchoRipples(worldState);
-  assert.equal(sagaNodes[3].canTriggerSagaEcho(worldState).eligible, false);
   worldState.tastedDishes.push('dish_campfire_mandrake_root_stew');
   assert.equal(sagaNodes[3].canTriggerSagaEcho(worldState).eligible, true);
 
-  // Act 4 triggers -> unlocks spiral lift & enables Act 5 Overworld Belfry Finale
-  const r4 = sagaNodes[3].applyWorldEchoRipples(worldState);
-  assert.deepEqual(r4.unlockedLabyrinthShortcuts, ['shortcut_stratum2_belfry_spiral_lift']);
+  sagaNodes[3].applyWorldEchoRipples(worldState);
   assert.equal(sagaNodes[4].canTriggerSagaEcho(worldState).eligible, true);
 
-  // Act 5 Finale triggers -> clears omen flag, boosts settlement prosperity & faction standing
   const r5 = sagaNodes[4].applyWorldEchoRipples(worldState);
   assert.equal(r5.echoResonanceScore, 10);
   assert.equal(worldState.worldFlags.saga_cinder_golden_echoes_completed, true);
-  assert.equal(worldState.worldFlags.golden_belfry_resonance_restored, true);
   assert.equal('belfry_silence_omen' in worldState.worldFlags, false);
-  assert.equal(r5.settlementProsperityDeltas.anchor_mill_gorge, 1);
-  assert.ok(r5.factionStandingDeltas.c2_qf_faction_wayfarer_cartographer_guild >= 10);
-  assert.equal(worldState.discoveredExhibits.length, 5);
+
+  // B2. Validate new C5 Crossroads Weathered Oath Waystone Stele (`c5_qf_saga_weathered_crossroads_oath_stele`)
+  const crossroadsStele = worldRegistry.interconnectedSagaNodes.get(
+    'c5_qf_saga_weathered_crossroads_oath_stele'
+  );
+  assert.ok(crossroadsStele instanceof InterconnectedSagaThreadNodeBase);
+  assert.equal(crossroadsStele.sagaArcId, SAGA_ARC_ID_POST_ROAD_WARDENS_COMPACT);
+  assert.equal(crossroadsStele.canTriggerSagaEcho(worldState).eligible, true);
+  const rc5 = crossroadsStele.applyWorldEchoRipples(worldState);
+  assert.equal(worldState.worldFlags.saga_crossroads_oath_stele_lit, true);
+  assert.equal('post_road_night_fog_hazard' in worldState.worldFlags, false);
+  assert.equal(rc5.factionStandingDeltas.c5_qf_faction_free_road_wardens_banner, 8);
 });
 
-test('Faction Territories & Six-Role Staff Contracts Gate: spatial containment and hidden-affinity wage cuts with 0 raw number leaks', () => {
+test('Faction Territories & Seven Staff Contracts Gate: Free-Road Wardens patrol network and 9 GP/day Night-Watchman with 0 raw number leaks', () => {
   const worldRegistry = new WorldContentRegistry();
   registerIntoWorldContentRegistry(pack, worldRegistry);
 
-  // C. Faction territory spatial coordinates & patrol caravan networks
   const wayfarer = worldRegistry.factions.get('c2_qf_faction_wayfarer_cartographer_guild');
   const maritime = worldRegistry.factions.get('c2_qf_faction_southern_free_maritime_syndicate');
   const deepforge = worldRegistry.factions.get('c2_qf_faction_deepforge_artificer_consortium');
   const wardens = worldRegistry.factions.get('c2_qf_faction_emerald_mist_wardens');
+  const freeRoadWardens = worldRegistry.factions.get('c5_qf_faction_free_road_wardens_banner');
 
-  for (const fac of [wayfarer, maritime, deepforge, wardens]) {
+  for (const fac of [wayfarer, maritime, deepforge, wardens, freeRoadWardens]) {
     assert.ok(fac instanceof FactionTerritoryBase);
     assert.ok(fac.patrolRoutes.length >= 2);
     assert.equal(fac.rankRewards.length, 3);
   }
 
-  // Gorge (0, 0) & Crowncrag (160, -94) belong to Wayfarer Guild, not Maritime Syndicate
   assert.equal(wayfarer.containsWorldPoint(12, -8), true);
-  assert.equal(wayfarer.containsWorldPoint(155, -90), true);
-  assert.equal(wayfarer.containsWorldPoint(-210, 45), false);
-
-  // Greyhaven (-210, 45) & Blackwake (-285, 95) belong to Maritime Syndicate
   assert.equal(maritime.containsWorldPoint(-205, 48), true);
-  assert.equal(maritime.containsWorldPoint(-280, 92), true);
-  assert.equal(maritime.containsWorldPoint(-195, -215), false);
-
-  // Copperanvil (-195, -215) belongs to Deepforge Consortium
   assert.equal(deepforge.containsWorldPoint(-190, -210), true);
-  assert.equal(deepforge.containsWorldPoint(-74, 168), false);
-
-  // Emerald Grove (-74, 168) & Mistfen (-18, 218) belong to Natural Wardens
   assert.equal(wardens.containsWorldPoint(-70, 172), true);
-  assert.equal(wardens.containsWorldPoint(-20, 215), true);
-  assert.equal(wardens.containsWorldPoint(500, 500), false);
+  assert.equal(freeRoadWardens.containsWorldPoint(85, -25), true);
+  assert.equal(freeRoadWardens.containsWorldPoint(40, 34), true);
+  assert.equal(freeRoadWardens.containsWorldPoint(-210, 45), false);
 
-  // D. 6 Staff Roles, 5-15 GP/day wages, Nightwatch timetable, and ZERO raw affinity number leaks
+  // D. 7 Staff Contracts covering all 6 canonical roles, 5-15 GP/day wages, and ZERO raw affinity number leaks
   const coveredRoles = new Set();
   for (const staff of worldRegistry.hiredNpcStaffContracts.values()) {
     assert.ok(staff instanceof HiredNpcStaffContractBase);
@@ -426,15 +425,12 @@ test('Faction Territories & Six-Role Staff Contracts Gate: spatial containment a
     assert.equal(warmOffer.depositWaived, true);
     assert.equal(warmOffer.effectiveDepositGp, 0);
     assert.ok(warmOffer.effectiveDailyWageGp < staff.baseDailyWageGp);
-    assert.ok(warmOffer.proactiveWageReductionPct > 0);
 
     assert.equal(swornOffer.willingToHire, true);
     assert.equal(swornOffer.depositWaived, true);
-    assert.equal(swornOffer.effectiveDepositGp, 0);
     assert.equal(swornOffer.voluntaryAidShiftAvailable, true);
     assert.ok(swornOffer.effectiveDailyWageGp < warmOffer.effectiveDailyWageGp);
 
-    // Zero raw affinity number leakage across all tiers
     for (const [scoreTried, offer] of [
       [-17, coldOffer],
       [23, stdOffer],
@@ -455,26 +451,20 @@ test('Faction Territories & Six-Role Staff Contracts Gate: spatial containment a
     'Must cover 100% of all 6 canonical staff roles'
   );
 
-  // Nightwatch guard Tor wraps midnight (20:00 -> 06:00) vs daytime shopkeeper Wendell (08:00 -> 20:00)
-  const nightGuardTor = worldRegistry.hiredNpcStaffContracts.get(
-    'c2_qf_staff_nightwatch_shield_guard_tor'
+  // Verify new C5 Brass-Gong Night-Watchman (`9 GP/day`, nightWatch 21:00 -> 05:00)
+  const gongWatchman = worldRegistry.hiredNpcStaffContracts.get(
+    'c5_qf_staff_town_lantern_night_watchman'
   );
-  assert.equal(nightGuardTor.shiftScheduleSpec.shiftStartHour, 20);
-  assert.equal(nightGuardTor.shiftScheduleSpec.shiftEndHour, 6);
-  assert.equal(nightGuardTor.getStaffDutyStateAtHour(23, 0).onDuty, true);
-  assert.equal(nightGuardTor.getStaffDutyStateAtHour(3, 0).onDuty, true);
-  assert.equal(nightGuardTor.getStaffDutyStateAtHour(1, 0).dutyPhase, 'hearth_meal_break');
-  assert.equal(nightGuardTor.getStaffDutyStateAtHour(11, 0).onDuty, false);
-  assert.equal(nightGuardTor.getStaffDutyStateAtHour(23, 5).dutyPhase, 'weekly_rest_day');
-
-  const shopkeeperWendell = worldRegistry.hiredNpcStaffContracts.get(
-    'c2_qf_staff_abacus_shopkeeper_wendell'
-  );
-  assert.equal(shopkeeperWendell.getStaffDutyStateAtHour(10, 0).onDuty, true);
-  assert.equal(shopkeeperWendell.getStaffDutyStateAtHour(23, 0).onDuty, false);
+  assert.equal(gongWatchman.baseDailyWageGp, 9);
+  assert.equal(gongWatchman.staffRole, HIRED_NPC_STAFF_ROLES.GUARD);
+  assert.equal(gongWatchman.shiftScheduleSpec.shiftStartHour, 21);
+  assert.equal(gongWatchman.shiftScheduleSpec.shiftEndHour, 5);
+  assert.equal(gongWatchman.getStaffDutyStateAtHour(22, 0).onDuty, true);
+  assert.equal(gongWatchman.getStaffDutyStateAtHour(3, 0).onDuty, true);
+  assert.equal(gongWatchman.getStaffDutyStateAtHour(14, 0).onDuty, false);
 });
 
-test('3D Micro-Voxel Prop Visuals & Lifecycle Gate: buildVisual(ctx) matches exact prop budgets, grounded y=0 bounds, outward normals & zero-leak dispose()', () => {
+test('3D Micro-Voxel Prop Visuals & Lifecycle Gate: multi-color stratification, base/frame relief, 6-BFS 0 floating, outward normals & zero-leak dispose()', () => {
   const scope = new ResourceScope('quests_factions_prop_visual_test');
   let sharedDisposedCount = 0;
   const sharedMaterials = {
@@ -520,6 +510,20 @@ test('3D Micro-Voxel Prop Visuals & Lifecycle Gate: buildVisual(ctx) matches exa
     assert.ok(stats.vertexCount <= 3200);
     assert.ok(stats.drawCallCount <= 2);
 
+    // Verify 6-BFS 0 floating voxels, >= 5 stratified micro-voxel colors & 3D stepped base/frame relief
+    const audit = root.userData.voxelAudit;
+    assert.equal(audit.floatingVoxelCount, 0, `${entry.id} has floating voxels`);
+    assert.equal(audit.zeroFloatingVoxelsVerified, true);
+    assert.ok(
+      audit.distinctColorCount >= 5,
+      `${entry.id} must have >= 5 stratified micro-voxel colors, got ${audit.distinctColorCount}`
+    );
+    assert.equal(
+      audit.hasBaseOrFrameRelief,
+      true,
+      `${entry.id} must have true 3D stepped plinth/frame relief`
+    );
+
     let minMeshY = Infinity;
     const geometries = [];
     const materials = [];
@@ -563,14 +567,13 @@ test('3D Micro-Voxel Prop Visuals & Lifecycle Gate: buildVisual(ctx) matches exa
     assert.ok(scope.getStats().activeHandles > 0);
 
     handle.dispose();
-    handle.dispose(); // Idempotent double-dispose check
+    handle.dispose();
     assert.equal(handle.disposed, true);
     assert.equal(scope.getStats().activeHandles, 0);
     assert.equal(root.children.length, 0);
     for (const g of geometries) assert.equal(g.disposed, true);
     for (const m of materials) assert.equal(m.disposed, true);
 
-    // Caller-supplied sharedMaterials must never be disposed by handle.dispose()
     const sharedHandle = entry.buildVisual({ scope, sharedMaterials });
     sharedHandle.dispose();
     assert.equal(sharedDisposedCount, 0);

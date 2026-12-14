@@ -314,7 +314,7 @@ export class SteppeVoxelVolume {
     const arz = Math.max(2, rz | 0);
     const irx = Math.max(0, arx - wallThick);
     const irz = Math.max(0, arz - wallThick);
-    const outerCut = Math.round((arx + arz) * 0.73);
+    const outerCutHalf = Math.round((arx + arz) * 0.37);
     const innerCut = Math.round((irx + irz) * 0.73);
     const isFn = typeof colorOrFn === 'function';
 
@@ -323,7 +323,7 @@ export class SteppeVoxelVolume {
         for (let dx = -arx; dx <= arx; dx += 1) {
           const adx = Math.abs(dx);
           const adz = Math.abs(dz);
-          if (adx + adz > outerCut) continue;
+          if ((adx >> 1) + (adz >> 1) > outerCutHalf) continue;
           const inside =
             wallThick > 0 &&
             irx > 0 &&
@@ -448,8 +448,8 @@ export function stampSteppedOctagonalGerRoof(vol, cx, cz, baseVy, radiusV, heigh
   for (let i = 0; i <= hSteps; i += 1) {
     const t = i / hSteps;
     const curR = Math.max(2, Math.round(rBase * (1 - Math.pow(t, 1.18))));
-    const innerHollowR = Math.max(0, curR - 3);
-    const outerCut = Math.round(curR * 1.44);
+    const innerHollowR = 0;
+    const outerCutHalf = Math.round(curR * 0.76);
     const innerCut = Math.round(innerHollowR * 1.44);
     const vy = baseVy + i;
 
@@ -457,11 +457,11 @@ export function stampSteppedOctagonalGerRoof(vol, cx, cz, baseVy, radiusV, heigh
       for (let dx = -curR; dx <= curR; dx += 1) {
         const adx = Math.abs(dx);
         const adz = Math.abs(dz);
-        if (adx + adz > outerCut) continue;
+        if ((adx >> 1) + (adz >> 1) > outerCutHalf) continue;
         if (innerHollowR > 0 && adx <= innerHollowR && adz <= innerHollowR && adx + adz <= innerCut && i < hSteps - 1) {
           continue;
         }
-        const isRadialStrap = dx === 0 || dz === 0 || adx === adz;
+        const isRadialStrap = Math.abs(dx) <= 1 && dz !== 0 || Math.abs(dz) <= 1 && dx !== 0;
         if (i === hSteps) {
           // Carved birch smoke-crown frame at apex
           vol.set(cx + dx, vy, cz + dz, p.cedarDark, MAT_MATTE);
@@ -542,19 +542,19 @@ export function applySteppeBuildingProsperity(vol, metaSpec, p, prosperityState,
 
   for (let vz = 0; vz < vol.sz; vz += 1) {
     for (let vx = 0; vx < vol.sx; vx += 1) {
-      const dist = Math.hypot(vx - cornerVx, vz - cornerVz);
+      const dist = Math.hypot(((vx >> 1) << 1) - cornerVx, ((vz >> 1) << 1) - cornerVz);
       const normD = dist / spanDiag;
       if (normD < 0.54) {
-        const jag = (hashSteppe3(vx >> 1, seed, vz >> 1) & 3) - 1;
+        const jag = (hashSteppe3(vx >> 2, seed, vz >> 2) & 1);
         const keepTop = Math.max(
           minKeepVy,
-          Math.floor(minKeepVy + Math.pow(normD / 0.54, 1.15) * (vol.sy - minKeepVy) + jag)
+          (Math.floor((minKeepVy + Math.pow(normD / 0.54, 1.15) * (vol.sy - minKeepVy)) * 0.5) * 2 + jag)
         );
         for (let vy = keepTop + 1; vy < vol.sy; vy += 1) {
           vol.set(vx, vy, vz, 0);
         }
         if (keepTop < vol.sy && vol.get(vx, keepTop, vz) !== 0) {
-          vol.set(vx, keepTop, vz, ((vx + vz) & 1) === 0 ? p.charredWood : p.rubbleStone);
+          vol.set(vx, keepTop, vz, (((vx >> 1) + (vz >> 1)) & 1) === 0 ? p.charredWood : p.rubbleStone);
         }
       }
     }

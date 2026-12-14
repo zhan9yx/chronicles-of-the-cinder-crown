@@ -386,3 +386,53 @@ test('all 12 steppe assets buildVisual respect runtime vertex/drawCall budgets a
     scope.dispose();
   }
 });
+
+test('Round C5 10-layer MagicaVoxel facade relief: steppe buildings achieve 2400..16000 greedy vertices, >=1.6m doors, >=10 relief planes, >=12 tones, and 0 floating voxels', () => {
+  for (const bId of [
+    'c3_sk_bld_golden_horn_council_pavilion',
+    'c3_sk_bld_falconer_relay_horse_station',
+  ]) {
+    const entry = pack.entries.find((e) => e.id === bId);
+    assert.ok(entry.buildingMeta.doorClearWidthM >= 1.6);
+    for (const portal of entry.buildingMeta.portals) {
+      assert.ok(portal.width >= 1.6, `${portal.id} width must be >= 1.6m`);
+    }
+
+    for (const state of PROSPERITY_STATE_ORDER) {
+      const handle = entry.buildVisual({ prosperityState: state, variantSeed: 33 });
+      const stats = handle.object3D.voxelStats;
+      assert.equal(stats.floatingVoxelsAfterPrune, 0);
+      assert.equal(stats.boundsMinY, -2.2);
+      assert.ok(
+        stats.vertexCount >= 2400 && stats.vertexCount <= 16000,
+        `${bId} (${state}) vertexCount ${stats.vertexCount} must be within 2400..16000`
+      );
+      assert.ok(stats.vertexCount <= entry.budget.declaredVertices);
+
+      const xPlanes = new Set();
+      const zPlanes = new Set();
+      const distinctColors = new Set();
+      for (const child of handle.object3D.children) {
+        const bb = child.geometry.boundingBox;
+        assert.ok(bb.min.x >= entry.bounds.min.x - 1e-4 && bb.max.x <= entry.bounds.max.x + 1e-4);
+        assert.ok(bb.min.y >= entry.bounds.min.y - 1e-4 && bb.max.y <= entry.bounds.max.y + 1e-4);
+        assert.ok(bb.min.z >= entry.bounds.min.z - 1e-4 && bb.max.z <= entry.bounds.max.z + 1e-4);
+
+        const pos = child.geometry.attributes.position.array;
+        const nrm = child.geometry.attributes.normal.array;
+        const col = child.geometry.attributes.color.array;
+        for (let i = 0; i < pos.length; i += 3) {
+          if (Math.abs(nrm[i]) > 0.9) xPlanes.add(Math.round(pos[i] * 100) / 100);
+          if (Math.abs(nrm[i + 2]) > 0.9) zPlanes.add(Math.round(pos[i + 2] * 100) / 100);
+          distinctColors.add(
+            `${Math.round(col[i] * 255)},${Math.round(col[i + 1] * 255)},${Math.round(col[i + 2] * 255)}`
+          );
+        }
+      }
+      assert.ok(xPlanes.size >= 12, `${bId} expected >= 12 X facade relief planes, got ${xPlanes.size}`);
+      assert.ok(zPlanes.size >= 12, `${bId} expected >= 12 Z facade relief planes, got ${zPlanes.size}`);
+      assert.ok(distinctColors.size >= 12, `${bId} expected >= 12 cultural tones, got ${distinctColors.size}`);
+      handle.dispose();
+    }
+  }
+});

@@ -1,7 +1,8 @@
 /**
  * @file src/content/packs/biomes/voxelWonderBuilder.js
  * Pure JavaScript 3D micro-voxel volume stamper, 6-connected ground-support pruner,
- * multi-LOD downsampler, and 2D-slice greedy quad mesher for Track C surface biome wonders.
+ * multi-shade palette auditor, instanced scatter matrix builder, multi-LOD downsampler,
+ * and 2D-slice greedy quad mesher for Track C surface biome wonders & rural transitions.
  *
  * Strictly zero Three.js runtime instantiation at module top level, zero smooth primitives,
  * zero external loaders, and 100% deterministic Float32Array / Uint32Array buffer generation.
@@ -222,6 +223,17 @@ export class MicroVoxelVolume {
     }
     return count;
   }
+
+  countDistinctColors() {
+    const colors = new Set();
+    for (let i = 0; i < this.data.length; i += 1) {
+      const tok = this.data[i];
+      if (tok !== 0) {
+        colors.add(tok & RGB_MASK);
+      }
+    }
+    return colors.size;
+  }
 }
 
 /**
@@ -388,18 +400,6 @@ export function downsampleVolumeForLod(src, factor) {
  * merging contiguous coplanar faces of identical RGB color into maximal quads.
  *
  * @param {MicroVoxelVolume} vol
- * @returns {{
- *   positions: Float32Array,
- *   normals: Float32Array,
- *   colors: Float32Array,
- *   indices: Uint32Array,
- *   quadCount: number,
- *   vertexCount: number,
- *   indexCount: number,
- *   solidVoxelCount: number,
- *   voxelSizeMeters: number,
- *   bounds: { min: { x: number, y: number, z: number }, max: { x: number, y: number, z: number } }
- * }}
  */
 export function greedyMeshMicroVoxelVolume(vol) {
   const dims = [vol.sx, vol.sy, vol.sz];
@@ -419,10 +419,6 @@ export function greedyMeshMicroVoxelVolume(vol) {
   let maxZ = -Infinity;
   let quadCount = 0;
 
-  // Axis definitions: [d, u, v, eU_cross_eV_sign]
-  // d=0 (X): u=2 (Z), v=1 (Y), Z x Y = -X (-1)
-  // d=1 (Y): u=0 (X), v=2 (Z), X x Z = -Y (-1)
-  // d=2 (Z): u=0 (X), v=1 (Y), X x Y = +Z (+1)
   const axisSpecs = [
     [0, 2, 1, -1],
     [1, 0, 2, -1],
@@ -517,7 +513,6 @@ export function greedyMeshMicroVoxelVolume(vol) {
             const v0 = origin[v] + iv * vs;
             const v1 = origin[v] + (iv + h) * vs;
 
-            // Ensure right-handed counter-clockwise outward winding
             if (crossSign * dirSign > 0) {
               c0[d] = planeD; c0[u] = u0; c0[v] = v0;
               c1[d] = planeD; c1[u] = u1; c1[v] = v0;
@@ -580,6 +575,7 @@ export function greedyMeshMicroVoxelVolume(vol) {
     vertexCount: quadCount * 4,
     indexCount: quadCount * 6,
     solidVoxelCount: vol.countSolidVoxels(),
+    distinctColorCount: vol.countDistinctColors(),
     voxelSizeMeters: vs,
     bounds: {
       min: { x: minX, y: minY, z: minZ },
@@ -589,17 +585,63 @@ export function greedyMeshMicroVoxelVolume(vol) {
 }
 
 /**
+ * Builds deterministic column-major 4x4 affine matrices grounded at y = 0 for
+ * single-batch instanced roadside / field-boundary surface transition segments.
+ */
+export function buildBiomeInstancedScatterTemplate(scatterSpec = {}, variantSeed = 0) {
+  const count = Math.max(1, Number(scatterSpec.defaultInstanceCount ?? 6));
+  const spacingM = Math.max(2.0, Number(scatterSpec.segmentSpacingM ?? 5.2));
+  const instanceMatrices = new Float32Array(count * 16);
+  const instanceSeeds = new Uint32Array(count);
+
+  for (let i = 0; i < count; i += 1) {
+    const h = hashGrid2D(i * 17 + 3, variantSeed, 0x5c11a);
+    const jitterZ = i === 0 ? 0 : (((h & 0xff) / 255) - 0.5) * 0.4;
+    const yawStep = i === 0 ? 0 : (((h >>> 8) & 3) === 3 ? 0.08 : 0);
+    const scale = i === 0 ? 1 : 0.96 + (((h >>> 12) & 0xff) / 255) * 0.08;
+    const c = Math.cos(yawStep) * scale;
+    const s = Math.sin(yawStep) * scale;
+    const tx = i === 0 ? 0 : Math.round((i - Math.floor(count / 2)) * spacingM * 1000) / 1000;
+    const tz = Math.round(jitterZ * 1000) / 1000;
+
+    const base = i * 16;
+    instanceMatrices[base + 0] = c;
+    instanceMatrices[base + 1] = 0;
+    instanceMatrices[base + 2] = -s;
+    instanceMatrices[base + 3] = 0;
+
+    instanceMatrices[base + 4] = 0;
+    instanceMatrices[base + 5] = scale;
+    instanceMatrices[base + 6] = 0;
+    instanceMatrices[base + 7] = 0;
+
+    instanceMatrices[base + 8] = s;
+    instanceMatrices[base + 9] = 0;
+    instanceMatrices[base + 10] = c;
+    instanceMatrices[base + 11] = 0;
+
+    instanceMatrices[base + 12] = tx;
+    instanceMatrices[base + 13] = 0;
+    instanceMatrices[base + 14] = tz;
+    instanceMatrices[base + 15] = 1;
+
+    instanceSeeds[i] = h >>> 0;
+  }
+
+  return {
+    maxBatchCount: Number(scatterSpec.maxBatchCount ?? 128),
+    defaultScatterCount: count,
+    matrixStride: 16,
+    instanceMatrices,
+    instanceSeeds,
+  };
+}
+
+/**
  * Builds the lazy 3-LOD greedy micro-voxel construct and registers deterministic disposal
  * with `ctx?.scope?.onDispose`.
  *
  * @param {object} spec
- * @param {string} spec.assetId
- * @param {string} spec.category
- * @param {string} spec.domain
- * @param {string} spec.defaultPolityId
- * @param {string[]} spec.sharedMaterialKeys
- * @param {{ sx: number, sy: number, sz: number, voxelSizeMeters?: number }} spec.grid
- * @param {(painter: object, wx: number, wy: number, wz: number, variantSeed: number) => void} spec.stampWonderFn
  * @param {object} [ctx]
  */
 export function buildBiomeWonderVisual(spec, ctx = {}) {
@@ -617,13 +659,18 @@ export function buildBiomeWonderVisual(spec, ctx = {}) {
   const cz = vol0.sz >> 1;
 
   spec.stampWonderFn(vol0, cx, 0, cz, variantSeed);
-  pruneFloatingVoxels(vol0);
+  const prunedFloatingVoxelCount = pruneFloatingVoxels(vol0);
 
   const mesh0 = greedyMeshMicroVoxelVolume(vol0);
   const vol1 = downsampleVolumeForLod(vol0, 4);
   const mesh1 = greedyMeshMicroVoxelVolume(vol1);
   const vol2 = downsampleVolumeForLod(vol0, 8);
   const mesh2 = greedyMeshMicroVoxelVolume(vol2);
+
+  const isInstanced = Boolean(spec.instanced);
+  const instanceTemplate = isInstanced
+    ? buildBiomeInstancedScatterTemplate(spec.scatter, variantSeed)
+    : null;
 
   const lodLevels = [
     {
@@ -664,6 +711,8 @@ export function buildBiomeWonderVisual(spec, ctx = {}) {
     prosperityState,
     variantSeed,
     isMicroVoxelConstruct: true,
+    isInstancedMicroVoxel: isInstanced,
+    drawCalls: spec.declaredDrawCalls ?? 2,
     castShadow: true,
     receiveShadow: true,
     units: 'meter',
@@ -675,6 +724,9 @@ export function buildBiomeWonderVisual(spec, ctx = {}) {
       max: { ...mesh0.bounds.max },
     },
     sharedMaterialKeys: [...spec.sharedMaterialKeys],
+    prunedFloatingVoxelCount,
+    distinctColorCount: mesh0.distinctColorCount,
+    instanceTemplate,
     lodLevels,
     geometryData: {
       positions: mesh0.positions,
@@ -711,6 +763,10 @@ export function buildBiomeWonderVisual(spec, ctx = {}) {
       quadCount: 0,
       vertexCount: 0,
     };
+    if (object3D.instanceTemplate) {
+      object3D.instanceTemplate.instanceMatrices = null;
+      object3D.instanceTemplate.instanceSeeds = null;
+    }
     for (let i = 0; i < object3D.lodLevels.length; i += 1) {
       object3D.lodLevels[i].geometryData = null;
     }

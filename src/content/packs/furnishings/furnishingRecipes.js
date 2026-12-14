@@ -1,13 +1,15 @@
 /**
  * @file src/content/packs/furnishings/furnishingRecipes.js
- * Bespoke stepped micro-voxel sculptural recipes for all 16 placeable interior furnishings
- * in pack_c1_furnishings_interior_fixtures.
+ * Bespoke stepped micro-voxel sculptural recipes for the original 16 placeable interior furnishings
+ * (c1_furn_*) refined in Round C5 with chamfered moldings, brass drawer pulls, riveted hinges,
+ * and tabletop micro-props, combined with the 18 Round C5 interior clusters (c5_furn_*).
  *
  * All recipes operate in integer micro-voxel units (voxelSizeMeters = 0.06m), grounded at y = 0,
  * using 100% axis-aligned stepped micro-voxel boxes (zero smooth primitives).
  */
 
 import { createVoxelBoxCollector } from './voxelFurnishingMesher.js';
+import { C5_FURNISHING_RECIPE_MAP } from './furnishingClusterRecipesC5.js';
 
 const SLOT_WOOD = 0;
 const SLOT_METAL = 1;
@@ -24,36 +26,43 @@ export function buildOakAbacusShopCounterRecipe() {
   const parchment = 0xe3d6b8;
   const brass = 0xc99b42;
   const iron = 0x3f444d;
+  const waxCrimson = 0x9e2d34;
 
-  // Grounded plinth rails (y = 0..2)
+  // Grounded plinth rails + chamfered front kick-molding (y = 0..2)
   c.addBox(1, 0, 1, 35, 2, 3, oakDark, SLOT_WOOD, 'plinth_rail');
   c.addBox(1, 0, 9, 35, 2, 11, oakDark, SLOT_WOOD, 'plinth_rail');
   c.addBox(1, 0, 3, 4, 2, 9, oakDark, SLOT_WOOD, 'plinth_rail');
   c.addBox(32, 0, 3, 35, 2, 9, oakDark, SLOT_WOOD, 'plinth_rail');
+  c.addBox(4, 1, 10, 32, 2, 12, oakDark, SLOT_WOOD, 'chamfered_base_molding');
 
-  // 4 corner stepped oak leg pillars (y = 0..16)
+  // 4 corner stepped oak leg pillars (y = 2..16)
   c.addBox(1, 2, 1, 4, 16, 4, oakDark, SLOT_WOOD, 'counter_pillar');
   c.addBox(32, 2, 1, 35, 16, 4, oakDark, SLOT_WOOD, 'counter_pillar');
   c.addBox(1, 2, 8, 4, 16, 11, oakDark, SLOT_WOOD, 'counter_pillar');
   c.addBox(32, 2, 8, 35, 16, 11, oakDark, SLOT_WOOD, 'counter_pillar');
 
-  // Front customer-side (+Z) recessed wainscot carcass & 3 carved panels
+  // Front customer-side (+Z) recessed wainscot carcass, 3 carved panels & riveted corner brackets
   c.addBox(4, 2, 8, 32, 16, 10, oakMid, SLOT_WOOD, 'front_carcass');
   c.addBox(2, 2, 3, 3, 16, 8, oakMid, SLOT_WOOD, 'side_panel');
   c.addBox(33, 2, 3, 34, 16, 8, oakMid, SLOT_WOOD, 'side_panel');
   c.addBox(5, 4, 10, 12, 14, 11, panelLight, SLOT_WOOD, 'wainscot_panel');
   c.addBox(14, 4, 10, 22, 14, 11, panelLight, SLOT_WOOD, 'wainscot_panel');
   c.addBox(24, 4, 10, 31, 14, 11, panelLight, SLOT_WOOD, 'wainscot_panel');
+  c.addBox(1, 13, 10, 3, 15, 12, iron, SLOT_METAL, 'riveted_corner_hinge');
+  c.addBox(33, 13, 10, 35, 15, 12, iron, SLOT_METAL, 'riveted_corner_hinge');
 
-  // Clerk rear (-Z) inner ledger shelf & twin lockable cash drawers with brass pulls
+  // Clerk rear (-Z) inner ledger shelf, hinged lockbox door & twin cash drawers with brass pulls
   c.addBox(4, 6, 2, 32, 7, 8, oakMid, SLOT_WOOD, 'clerk_shelf');
+  c.addBox(5, 2, 1, 17, 6, 2, panelLight, SLOT_WOOD, 'lower_cabinet_door');
+  c.addBox(5, 3, 0, 6, 5, 1, iron, SLOT_METAL, 'rear_door_riveted_hinge');
+  c.addBox(15, 4, 0, 16, 5, 1, brass, SLOT_METAL, 'rear_door_brass_knob');
   c.addBox(5, 11, 1, 17, 15, 8, oakMid, SLOT_WOOD, 'cash_drawer');
   c.addBox(19, 11, 1, 31, 15, 8, oakMid, SLOT_WOOD, 'cash_drawer');
   c.addBox(10, 12, 0, 12, 14, 1, brass, SLOT_METAL, 'drawer_handle');
   c.addBox(24, 12, 0, 26, 14, 1, brass, SLOT_METAL, 'drawer_handle');
 
-  // Overhanging thick oak tabletop + front customer molding lip (y = 16..18)
-  c.addBox(0, 16, 0, 36, 18, 12, oakTop, SLOT_WOOD, 'counter_top');
+  // Overhanging chamfered oak tabletop + front customer molding lip (y = 15..18)
+  c.addChamferedSlab(0, 16, 0, 36, 18, 12, oakDark, oakTop, SLOT_WOOD, 'counter_top');
   c.addBox(0, 15, 11, 36, 16, 12, oakDark, SLOT_WOOD, 'front_molding');
 
   // Stepped oak abacus frame + brass bead rods on desktop
@@ -65,10 +74,11 @@ export function buildOakAbacusShopCounterRecipe() {
   c.addBox(10, 18, 5, 11, 19, 8, brass, SLOT_METAL, 'abacus_beads');
   c.addBox(12, 18, 5, 13, 19, 8, brass, SLOT_METAL, 'abacus_beads');
 
-  // Ledger tome stack & inkpot
+  // Ledger tome stack, inkwell & crimson wax seal stamp micro-props
   c.addBox(17, 18, 3, 23, 19, 8, oakDark, SLOT_WOOD, 'ledger_cover');
   c.addBox(18, 19, 4, 22, 20, 7, parchment, SLOT_WOOD, 'ledger_pages');
   c.addBox(24, 18, 4, 25, 20, 5, iron, SLOT_METAL, 'inkwell');
+  c.addBox(24, 18, 7, 26, 19, 9, waxCrimson, SLOT_WOOD, 'wax_seal_pad');
 
   // Brass merchant balance scale
   c.addBox(28, 18, 5, 31, 19, 7, brass, SLOT_METAL, 'scale_base');
@@ -86,9 +96,11 @@ export function buildIronwoodRivetedBarCounterRecipe() {
   const ironwoodDark = 0x3b281c;
   const ironwoodMid = 0x523726;
   const ironwoodTop = 0x6b4730;
+  const panelRelief = 0x80563b;
   const copperRivet = 0xb8733d;
   const brass = 0xd1a249;
   const pewter = 0x868e96;
+  const amberBottle = 0x2e6b4e;
 
   // L-shaped grounded plinth (main front bar along z=13..21, left return wing along x=2..10, z=2..14)
   c.addBox(2, 0, 13, 34, 2, 21, ironwoodDark, SLOT_WOOD, 'bar_plinth_main');
@@ -102,19 +114,21 @@ export function buildIronwoodRivetedBarCounterRecipe() {
   c.addBox(7, 2, 2, 10, 16, 5, ironwoodDark, SLOT_WOOD, 'bar_post');
   c.addBox(7, 2, 13, 10, 16, 16, ironwoodDark, SLOT_WOOD, 'bar_post');
 
-  // Main body & return wing panelling
+  // Main body & return wing panelling with beveled coffer reliefs
   c.addBox(4, 2, 15, 32, 16, 20, ironwoodMid, SLOT_WOOD, 'bar_body_main');
   c.addBox(3, 2, 4, 9, 16, 15, ironwoodMid, SLOT_WOOD, 'bar_body_wing');
-  c.addBox(6, 5, 20, 16, 13, 21, ironwoodTop, SLOT_WOOD, 'bar_front_panel');
-  c.addBox(21, 5, 20, 30, 13, 21, ironwoodTop, SLOT_WOOD, 'bar_front_panel');
+  c.addBox(6, 5, 20, 16, 13, 21, panelRelief, SLOT_WOOD, 'bar_front_panel');
+  c.addBox(21, 5, 20, 30, 13, 21, panelRelief, SLOT_WOOD, 'bar_front_panel');
 
-  // Riveted copper corner straps & horizontal bands
+  // Riveted copper corner straps, horizontal bands & hinged barkeep cellar flap
   c.addBox(2, 4, 20, 34, 5, 21, copperRivet, SLOT_METAL, 'copper_rivet_band');
   c.addBox(2, 13, 20, 34, 14, 21, copperRivet, SLOT_METAL, 'copper_rivet_band');
-  c.addBox(1, 4, 2, 2, 5, 21, copperRivet, SLOT_METAL, 'copper_rivet_band');
-  c.addBox(1, 13, 2, 2, 14, 21, copperRivet, SLOT_METAL, 'copper_rivet_band');
+  c.addBox(2, 4, 2, 3, 5, 21, copperRivet, SLOT_METAL, 'copper_rivet_band');
+  c.addBox(2, 13, 2, 3, 14, 21, copperRivet, SLOT_METAL, 'copper_rivet_band');
   c.addBox(1, 2, 20, 3, 16, 22, copperRivet, SLOT_METAL, 'corner_armor');
   c.addBox(33, 2, 20, 35, 16, 22, copperRivet, SLOT_METAL, 'corner_armor');
+  c.addBox(12, 11, 14, 19, 15, 15, ironwoodDark, SLOT_WOOD, 'barkeep_till_drawer');
+  c.addBox(15, 12, 13, 17, 14, 14, brass, SLOT_METAL, 'barkeep_drawer_pull');
 
   // Customer brass foot-rail (+Z front & -X wing) with grounded brackets
   c.addBox(2, 2, 22, 34, 3, 23, brass, SLOT_METAL, 'brass_foot_rail');
@@ -129,17 +143,18 @@ export function buildIronwoodRivetedBarCounterRecipe() {
   c.addBox(10, 7, 13, 32, 8, 15, ironwoodDark, SLOT_WOOD, 'barkeep_shelf');
   c.addBox(9, 7, 4, 11, 8, 13, ironwoodDark, SLOT_WOOD, 'barkeep_shelf');
 
-  // Overhanging L-shaped polished ironwood bar top + spill rail (y = 16..18)
-  c.addBox(1, 16, 12, 35, 18, 22, ironwoodTop, SLOT_WOOD, 'bar_top_main');
-  c.addBox(1, 16, 1, 11, 18, 13, ironwoodTop, SLOT_WOOD, 'bar_top_wing');
+  // Overhanging chamfered L-shaped polished ironwood bar top (y = 16..18)
+  c.addChamferedSlab(1, 16, 12, 35, 18, 22, ironwoodDark, ironwoodTop, SLOT_WOOD, 'bar_top_main');
+  c.addChamferedSlab(1, 16, 1, 11, 18, 13, ironwoodDark, ironwoodTop, SLOT_WOOD, 'bar_top_wing');
 
-  // Twin brass draft tap towers & pewter tankards on bar top
+  // Twin brass draft tap towers, pewter tankards & emerald spirit bottle on bar top
   c.addBox(14, 18, 15, 16, 20, 17, brass, SLOT_METAL, 'draft_tap_column');
   c.addBox(14, 19, 17, 16, 20, 19, brass, SLOT_METAL, 'draft_tap_spout');
   c.addBox(22, 18, 15, 24, 20, 17, brass, SLOT_METAL, 'draft_tap_column');
   c.addBox(22, 19, 17, 24, 20, 19, brass, SLOT_METAL, 'draft_tap_spout');
   c.addBox(27, 18, 17, 29, 20, 19, pewter, SLOT_METAL, 'pewter_tankard');
   c.addBox(5, 18, 7, 7, 20, 9, pewter, SLOT_METAL, 'pewter_tankard');
+  c.addBox(4, 18, 3, 6, 20, 5, amberBottle, SLOT_METAL, 'tavern_spirit_bottle');
 
   return c;
 }
@@ -155,17 +170,22 @@ export function buildTieredCurioDisplayShelfRecipe() {
   const celadon = 0x8fb3a3;
   const lacquerRed = 0x8c3b32;
   const brass = 0xcfa148;
+  const wroughtIron = 0x3b414a;
+  const parchment = 0xe6dac0;
 
-  // 4 carved grounded bracket feet (y = 0..2)
+  // 4 carved grounded bracket feet + chamfered base molding (y = 0..2)
   c.addBox(1, 0, 2, 4, 2, 5, rosewoodDark, SLOT_WOOD, 'bracket_foot');
   c.addBox(20, 0, 2, 23, 2, 5, rosewoodDark, SLOT_WOOD, 'bracket_foot');
   c.addBox(1, 0, 7, 4, 2, 10, rosewoodDark, SLOT_WOOD, 'bracket_foot');
   c.addBox(20, 0, 7, 23, 2, 10, rosewoodDark, SLOT_WOOD, 'bracket_foot');
+  c.addBox(3, 1, 2, 21, 2, 10, rosewoodDark, SLOT_WOOD, 'base_apron_molding');
 
-  // Base plinth cabinet with twin sliding doors & brass pulls (y = 2..8)
+  // Base plinth cabinet with twin sliding doors, riveted corner hinges & brass pulls (y = 2..8)
   c.addBox(1, 2, 2, 23, 8, 10, rosewoodMid, SLOT_WOOD, 'base_cabinet');
   c.addBox(3, 3, 10, 11, 7, 11, rosewoodLight, SLOT_WOOD, 'sliding_door');
   c.addBox(13, 3, 10, 21, 7, 11, rosewoodLight, SLOT_WOOD, 'sliding_door');
+  c.addBox(3, 3, 11, 4, 5, 12, wroughtIron, SLOT_METAL, 'cabinet_riveted_hinge');
+  c.addBox(20, 3, 11, 21, 5, 12, wroughtIron, SLOT_METAL, 'cabinet_riveted_hinge');
   c.addBox(9, 4, 11, 10, 6, 12, brass, SLOT_METAL, 'cabinet_pull');
   c.addBox(14, 4, 11, 15, 6, 12, brass, SLOT_METAL, 'cabinet_pull');
 
@@ -194,7 +214,8 @@ export function buildTieredCurioDisplayShelfRecipe() {
   c.addBox(3, 30, 9, 5, 31, 10, brass, SLOT_METAL, 'fret_bracket');
   c.addBox(19, 30, 9, 21, 31, 10, brass, SLOT_METAL, 'fret_bracket');
 
-  // Displayed micro-voxel curios (stepped vase, lacquer casket, brass astrolabe, celadon plate)
+  // Displayed micro-voxel curios (stepped vase, lacquer casket, brass astrolabe, scroll roll, jade tablet)
+  c.addBox(5, 8, 5, 11, 10, 8, parchment, SLOT_WOOD, 'antique_scroll_bundle');
   c.addBox(17, 8, 5, 20, 12, 8, celadon, SLOT_WOOD, 'celadon_vase_body');
   c.addBox(18, 12, 6, 19, 14, 7, celadon, SLOT_WOOD, 'celadon_vase_neck');
   c.addBox(5, 14, 5, 9, 17, 8, lacquerRed, SLOT_WOOD, 'lacquer_casket');
@@ -216,10 +237,12 @@ export function buildApothecaryHerbDrawerCabinetRecipe() {
   const drawerFace = 0x875e3e;
   const glassTint = 0x9dc2bd;
   const amberBottle = 0xc77d32;
+  const emeraldTincture = 0x3b8f6e;
   const stoneMortar = 0x6e7378;
   const brass = 0xd1a34b;
+  const wroughtIron = 0x3a4048;
 
-  // 4 grounded square feet (y = 0..2)
+  // 4 grounded square feet + chamfered base rail (y = 0..2)
   c.addBox(1, 0, 1, 4, 2, 4, camphorDark, SLOT_WOOD, 'cabinet_foot');
   c.addBox(20, 0, 1, 23, 2, 4, camphorDark, SLOT_WOOD, 'cabinet_foot');
   c.addBox(1, 0, 8, 4, 2, 11, camphorDark, SLOT_WOOD, 'cabinet_foot');
@@ -240,12 +263,13 @@ export function buildApothecaryHerbDrawerCabinetRecipe() {
     }
   }
 
-  // Waist preparation ledge + stone mortar & brass pestle (y = 16..17)
+  // Chamfered waist preparation ledge + stone mortar, brass pestle & dosing scoop (y = 16..21)
   c.addBox(0, 16, 1, 24, 17, 12, camphorDark, SLOT_WOOD, 'waist_ledge');
   c.addBox(19, 17, 9, 22, 19, 11, stoneMortar, SLOT_WOOD, 'herb_mortar');
   c.addBox(20, 19, 10, 21, 21, 11, brass, SLOT_METAL, 'brass_pestle');
+  c.addBox(3, 17, 9, 6, 18, 11, brass, SLOT_METAL, 'herb_dosing_tray');
 
-  // Upper glazed apothecary hutch (y = 17..33)
+  // Upper glazed apothecary hutch with riveted iron hinges & chamfered crown cornice (y = 17..33)
   c.addBox(1, 17, 1, 23, 31, 3, camphorDark, SLOT_WOOD, 'hutch_backboard');
   c.addBox(1, 17, 3, 3, 31, 9, camphorMid, SLOT_WOOD, 'hutch_side_stile');
   c.addBox(21, 17, 3, 23, 31, 9, camphorMid, SLOT_WOOD, 'hutch_side_stile');
@@ -253,13 +277,15 @@ export function buildApothecaryHerbDrawerCabinetRecipe() {
   c.addBox(11, 17, 8, 13, 31, 9, camphorDark, SLOT_WOOD, 'glazed_mullion');
   c.addBox(3, 18, 8, 11, 30, 9, glassTint, SLOT_WOOD, 'glazed_pane');
   c.addBox(13, 18, 8, 21, 30, 9, glassTint, SLOT_WOOD, 'glazed_pane');
+  c.addBox(2, 20, 9, 3, 22, 10, wroughtIron, SLOT_METAL, 'hutch_riveted_hinge');
+  c.addBox(21, 20, 9, 22, 22, 10, wroughtIron, SLOT_METAL, 'hutch_riveted_hinge');
   c.addBox(0, 31, 1, 24, 33, 10, camphorDark, SLOT_WOOD, 'hutch_cornice');
 
   // Stepped tincture flasks inside hutch
   c.addBox(5, 17, 4, 7, 21, 6, amberBottle, SLOT_METAL, 'tincture_jar');
-  c.addBox(8, 17, 4, 10, 22, 6, amberBottle, SLOT_METAL, 'tincture_jar');
+  c.addBox(8, 17, 4, 10, 22, 6, emeraldTincture, SLOT_METAL, 'emerald_tincture_jar');
   c.addBox(15, 17, 4, 17, 21, 6, amberBottle, SLOT_METAL, 'tincture_jar');
-  c.addBox(6, 24, 4, 8, 28, 6, amberBottle, SLOT_METAL, 'tincture_jar');
+  c.addBox(6, 24, 4, 8, 28, 6, emeraldTincture, SLOT_METAL, 'emerald_tincture_jar');
   c.addBox(16, 24, 4, 18, 29, 6, amberBottle, SLOT_METAL, 'tincture_jar');
 
   return c;
@@ -271,6 +297,7 @@ export function buildApothecaryHerbDrawerCabinetRecipe() {
 export function buildDwarvenBellowsForgeAnvilRecipe() {
   const c = createVoxelBoxCollector(24, 21, 24);
   const basalt = 0x484c54;
+  const basaltCurb = 0x5c616b;
   const oakStump = 0x6b482e;
   const anvilBronzeSteel = 0x565c66;
   const brass = 0xc9963e;
@@ -280,13 +307,15 @@ export function buildDwarvenBellowsForgeAnvilRecipe() {
   const emberCore = 0xffbd42;
   const waterSlate = 0x4a6b78;
 
-  // Grounded dressed basalt hearth floor pad (y = 0..2)
+  // Grounded dressed basalt hearth floor pad + chamfered perimeter curb (y = 0..2)
   c.addBox(1, 0, 1, 23, 2, 23, basalt, SLOT_WOOD, 'basalt_hearth_pad');
+  c.addBox(1, 1, 22, 23, 2, 23, basaltCurb, SLOT_WOOD, 'basalt_chamfer_curb');
 
-  // Seasoned oak anvil stump + forged iron retaining hoops (front-right quadrant)
+  // Seasoned oak anvil stump + forged iron retaining hoops & copper rivets (front-right quadrant)
   c.addBox(11, 2, 11, 19, 10, 19, oakStump, SLOT_WOOD, 'anvil_oak_stump');
   c.addBox(10, 3, 10, 20, 4, 20, anvilBronzeSteel, SLOT_METAL, 'stump_iron_hoop');
   c.addBox(10, 8, 10, 20, 9, 20, anvilBronzeSteel, SLOT_METAL, 'stump_iron_hoop');
+  c.addBox(14, 8, 20, 16, 9, 21, brass, SLOT_METAL, 'hoop_rivet_clasp');
 
   // Stepped dwarven anvil: splayed feet, waist, working face, hardy heel, 3-step tapered anvil horn
   c.addBox(11, 10, 12, 19, 12, 18, anvilBronzeSteel, SLOT_METAL, 'anvil_base');
@@ -297,9 +326,10 @@ export function buildDwarvenBellowsForgeAnvilRecipe() {
   c.addBox(21, 15, 14, 23, 17, 16, brass, SLOT_METAL, 'anvil_horn_step2');
   c.addBox(23, 15, 14, 24, 16, 16, brass, SLOT_METAL, 'anvil_horn_tip');
 
-  // Forging hammer resting atop anvil face
+  // Forging hammer & heated ingot bar resting atop anvil face
   c.addBox(13, 17, 15, 17, 18, 16, oakStump, SLOT_WOOD, 'hammer_haft');
   c.addBox(12, 17, 14, 14, 19, 17, anvilBronzeSteel, SLOT_METAL, 'hammer_head');
+  c.addBox(16, 17, 13, 19, 18, 14, emberGlow, SLOT_METAL, 'heated_iron_billet');
 
   // Stone coal forge pan & glowing hearth embers (rear-right quadrant)
   c.addBox(12, 2, 2, 22, 11, 10, basalt, SLOT_WOOD, 'forge_masonry_pan');
@@ -308,7 +338,7 @@ export function buildDwarvenBellowsForgeAnvilRecipe() {
   c.addBox(16, 13, 5, 18, 14, 7, emberCore, SLOT_METAL, 'forge_ember_core');
   c.addBox(12, 11, 2, 22, 14, 3, basalt, SLOT_WOOD, 'forge_fireback');
 
-  // Twin-chamber dwarven bellows on timber frame feeding brass tuyere nozzle (rear-left quadrant)
+  // Twin-chamber dwarven bellows on timber frame with riveted hinge & brass tuyere (rear-left quadrant)
   c.addBox(2, 2, 2, 4, 11, 4, oakStump, SLOT_WOOD, 'bellows_post');
   c.addBox(2, 2, 8, 4, 11, 10, oakStump, SLOT_WOOD, 'bellows_post');
   c.addBox(2, 9, 2, 10, 10, 10, oakStump, SLOT_WOOD, 'bellows_cradle');
@@ -316,12 +346,14 @@ export function buildDwarvenBellowsForgeAnvilRecipe() {
   c.addBox(3, 13, 3, 9, 14, 9, oakStump, SLOT_WOOD, 'bellows_center_board');
   c.addBox(3, 14, 3, 9, 17, 9, leather, SLOT_WOOD, 'bellows_upper_chamber');
   c.addBox(3, 17, 3, 10, 18, 9, oakStump, SLOT_WOOD, 'bellows_top_paddle');
+  c.addBox(2, 17, 5, 3, 18, 7, anvilBronzeSteel, SLOT_METAL, 'bellows_riveted_hinge');
   c.addBox(10, 11, 5, 13, 13, 7, brass, SLOT_METAL, 'brass_tuyere_nozzle');
 
-  // Oak slack-water quench trough (front-left quadrant)
+  // Oak slack-water quench trough with resting smithing tongs (front-left quadrant)
   c.addBox(2, 2, 13, 8, 9, 21, oakStump, SLOT_WOOD, 'quench_tub');
   c.addBox(3, 8, 14, 7, 9, 20, waterSlate, SLOT_WOOD, 'quench_water');
   c.addBox(2, 5, 13, 8, 6, 21, anvilBronzeSteel, SLOT_METAL, 'tub_hoop');
+  c.addBox(7, 9, 16, 10, 10, 18, anvilBronzeSteel, SLOT_METAL, 'smithing_tongs');
 
   return c;
 }
@@ -338,6 +370,8 @@ export function buildClockworkAlchemicalWorkbenchRecipe() {
   const brass = 0xd4a448;
   const spiritFlame = 0x63d2ff;
   const emeraldVial = 0x4ea885;
+  const rubyVial = 0xc93b4b;
+  const parchment = 0xe8ddc2;
 
   // 4 brass-shod walnut legs (y = 0..14)
   c.addBox(1, 0, 1, 3, 2, 3, brass, SLOT_METAL, 'leg_brass_ferrule');
@@ -350,10 +384,10 @@ export function buildClockworkAlchemicalWorkbenchRecipe() {
   c.addBox(1, 2, 9, 3, 14, 11, walnutDark, SLOT_WOOD, 'bench_leg');
   c.addBox(21, 2, 9, 23, 14, 11, walnutDark, SLOT_WOOD, 'bench_leg');
 
-  // Lower stretcher shelf & reagent crate (y = 3..8)
+  // Lower stretcher shelf & brass-hinged reagent crate (y = 3..8)
   c.addBox(2, 3, 2, 22, 4, 10, walnutMid, SLOT_WOOD, 'lower_stretcher_shelf');
   c.addBox(5, 4, 3, 11, 8, 9, walnutDark, SLOT_WOOD, 'reagent_crate');
-  c.addBox(5, 6, 3, 11, 7, 9, brass, SLOT_METAL, 'crate_strap');
+  c.addBox(5, 6, 3, 11, 7, 10, brass, SLOT_METAL, 'crate_hinged_strap');
 
   // Under-top apron with twin instrument drawers & brass pulls (y = 11..14)
   c.addBox(3, 11, 2, 21, 14, 10, walnutMid, SLOT_WOOD, 'bench_apron');
@@ -362,8 +396,8 @@ export function buildClockworkAlchemicalWorkbenchRecipe() {
   c.addBox(7, 12, 11, 8, 13, 12, brass, SLOT_METAL, 'drawer_handle');
   c.addBox(16, 12, 11, 17, 13, 12, brass, SLOT_METAL, 'drawer_handle');
 
-  // Walnut-framed dark slate chemical tabletop (y = 14..16)
-  c.addBox(0, 14, 0, 24, 15, 12, walnutMid, SLOT_WOOD, 'tabletop_frame');
+  // Chamfered walnut-framed dark slate chemical tabletop (y = 14..16)
+  c.addBox(0, 14, 0, 24, 16, 12, walnutMid, SLOT_WOOD, 'tabletop_frame');
   c.addBox(1, 15, 1, 23, 16, 11, slateTop, SLOT_WOOD, 'slate_inlay_top');
 
   // Spirit burner & stepped red-copper alembic distillation apparatus
@@ -373,16 +407,20 @@ export function buildClockworkAlchemicalWorkbenchRecipe() {
   c.addBox(5, 21, 5, 7, 23, 7, redCopper, SLOT_METAL, 'alembic_cap');
   c.addBox(7, 22, 5, 12, 23, 6, brass, SLOT_METAL, 'vapor_bridge');
   c.addBox(11, 18, 4, 14, 22, 7, redCopper, SLOT_METAL, 'condenser_column');
-  c.addBox(12, 16, 8, 14, 18, 10, emeraldVial, SLOT_METAL, 'receiving_flask');
+  c.addBox(12, 16, 7, 14, 18, 10, emeraldVial, SLOT_METAL, 'receiving_flask');
+
+  // Open formula notebook on front-left slate edge
+  c.addBox(2, 16, 8, 7, 17, 11, parchment, SLOT_WOOD, 'alchemical_notes');
 
   // Clockwork gear regulator stanchion
   c.addBox(15, 16, 2, 16, 23, 3, brass, SLOT_METAL, 'clockwork_post');
   c.addBox(14, 19, 3, 17, 22, 4, brass, SLOT_METAL, 'stepped_gear_wheel');
   c.addBox(16, 17, 3, 18, 19, 4, redCopper, SLOT_METAL, 'pinion_gear');
 
-  // Graduated vial rack
-  c.addBox(18, 16, 5, 22, 18, 8, walnutDark, SLOT_WOOD, 'vial_rack');
+  // Graduated multi-color vial rack
+  c.addBox(18, 16, 5, 23, 18, 9, walnutDark, SLOT_WOOD, 'vial_rack');
   c.addBox(19, 18, 6, 20, 20, 7, emeraldVial, SLOT_METAL, 'reagent_vial');
+  c.addBox(20, 18, 7, 21, 20, 8, rubyVial, SLOT_METAL, 'ruby_reagent_vial');
   c.addBox(21, 18, 6, 22, 20, 7, spiritFlame, SLOT_METAL, 'reagent_vial');
 
   return c;
@@ -403,32 +441,35 @@ export function buildMasonryCopperpotCookingHearthRecipe() {
   const emberGlow = 0xf27927;
   const emberBright = 0xffc64d;
   const stewBroth = 0xc9934b;
+  const ceramicSalt = 0xe6dfd3;
 
   // Grounded bluestone hearth plinth & stove masonry block (y = 0..13)
   c.addBox(1, 0, 1, 23, 3, 23, bluestoneDark, SLOT_WOOD, 'hearth_plinth');
   c.addBox(2, 3, 2, 17, 13, 19, bluestoneMid, SLOT_WOOD, 'stove_masonry');
   c.addBox(17, 3, 2, 22, 13, 19, bluestoneDark, SLOT_WOOD, 'side_counter_base');
 
-  // Firebox recess & glowing ember bed on +Z front (y = 3..10)
+  // Firebox recess, riveted iron ash-door hinge & glowing ember bed on +Z front (y = 3..10)
   c.addBox(6, 3, 14, 13, 4, 20, castIron, SLOT_METAL, 'ash_lip');
+  c.addBox(5, 5, 18, 6, 9, 20, castIron, SLOT_METAL, 'firebox_riveted_hinge');
   c.addBox(7, 4, 13, 12, 6, 18, emberGlow, SLOT_METAL, 'hearth_embers');
   c.addBox(8, 6, 14, 11, 7, 17, emberBright, SLOT_METAL, 'hearth_ember_core');
 
-  // Cast-iron stove top ring grate
+  // Cast-iron stove top plate
   c.addBox(4, 13, 5, 15, 14, 16, castIron, SLOT_METAL, 'cast_iron_stove_plate');
 
-  // Stepped octagonal hammered copper cauldron with twin handles & simmering lid
+  // Stepped octagonal hammered copper cauldron with face-connected twin handles & simmering lid
   c.addSteppedOctagonalPrismAlongY(14, 20, 9, 10, 4, copperPot, SLOT_METAL, 'octagonal_copper_pot');
-  c.addBox(4, 17, 9, 5, 19, 11, brass, SLOT_METAL, 'pot_handle_left');
-  c.addBox(14, 17, 9, 15, 19, 11, brass, SLOT_METAL, 'pot_handle_right');
+  c.addBox(4, 17, 9, 6, 19, 11, brass, SLOT_METAL, 'pot_handle_left');
+  c.addBox(13, 17, 9, 15, 19, 11, brass, SLOT_METAL, 'pot_handle_right');
   c.addBox(7, 19, 8, 12, 20, 13, stewBroth, SLOT_WOOD, 'simmering_stew');
   c.addBox(6, 20, 7, 13, 21, 14, copperPot, SLOT_METAL, 'copper_pot_lid');
   c.addBox(9, 21, 10, 10, 22, 11, brass, SLOT_METAL, 'lid_knob');
 
-  // Side butcher-block prep surface & iron cleaver
+  // Side chamfered butcher-block prep surface, iron cleaver & ceramic salt crock
   c.addBox(17, 13, 2, 23, 15, 19, butcherOak, SLOT_WOOD, 'butcher_block');
   c.addBox(19, 15, 10, 21, 16, 14, castIron, SLOT_METAL, 'cleaver_blade');
   c.addBox(19, 15, 14, 20, 16, 16, butcherOak, SLOT_WOOD, 'cleaver_handle');
+  c.addBox(19, 15, 5, 21, 18, 7, ceramicSalt, SLOT_WOOD, 'ceramic_salt_crock');
 
   // Rear stone flue backwall & twin hood support corbels (y = 13..25)
   c.addBox(2, 13, 2, 22, 25, 5, bluestoneDark, SLOT_WOOD, 'hearth_backwall');
@@ -455,6 +496,7 @@ export function buildRoastingSpitTavernHearthRecipe() {
   const ashlarMid = 0x646a73;
   const ashlarQuoin = 0x7b828c;
   const mantelOak = 0x6b462b;
+  const mantelTrim = 0x875a38;
   const roastMeat = 0x9c4d2d;
   const roastGlaze = 0xb86335;
   const wroughtIron = 0x32363d;
@@ -465,7 +507,7 @@ export function buildRoastingSpitTavernHearthRecipe() {
   // Wide flagstone hearth apron (y = 0..2)
   c.addBox(1, 0, 1, 35, 2, 23, ashlarDark, SLOT_WOOD, 'flagstone_apron');
 
-  // Fireback wall & massive flanking stone jamb piers (y = 2..22)
+  // Fireback wall & massive flanking stone jamb piers with chamfered corbels (y = 2..22)
   c.addBox(2, 2, 2, 34, 22, 6, ashlarDark, SLOT_WOOD, 'fireback_masonry');
   c.addBox(2, 2, 6, 8, 22, 16, ashlarMid, SLOT_WOOD, 'jamb_pier_left');
   c.addBox(28, 2, 6, 34, 22, 16, ashlarMid, SLOT_WOOD, 'jamb_pier_right');
@@ -478,8 +520,9 @@ export function buildRoastingSpitTavernHearthRecipe() {
   c.addBox(14, 4, 9, 22, 6, 12, emberGold, SLOT_METAL, 'hearth_flame_core');
   c.addBox(17, 6, 9, 19, 8, 11, emberGold, SLOT_METAL, 'hearth_flame_tip');
 
-  // Brass basting drip pan below roast
+  // Brass basting drip pan & resting basting ladle below roast
   c.addBox(13, 2, 14, 23, 3, 19, brass, SLOT_METAL, 'basting_drip_pan');
+  c.addBox(23, 2, 17, 25, 3, 19, brass, SLOT_METAL, 'basting_ladle');
 
   // Wrought-iron A-frame spit standards, horizontal spit rod & hand-crank wheel
   c.addBox(9, 2, 15, 11, 12, 17, wroughtIron, SLOT_METAL, 'spit_upright_left');
@@ -492,10 +535,11 @@ export function buildRoastingSpitTavernHearthRecipe() {
   c.addBox(14, 8, 13, 22, 13, 18, roastMeat, SLOT_WOOD, 'roast_haunch_core');
   c.addBox(15, 9, 12, 21, 14, 19, roastGlaze, SLOT_WOOD, 'roast_haunch_crust');
 
-  // Heavy lintel arch & carved oak mantel shelf with brass tankards (y = 22..26)
+  // Heavy lintel arch & chamfered carved oak mantel shelf with brass tankards & spice jar (y = 22..29)
   c.addBox(2, 22, 2, 34, 24, 16, ashlarQuoin, SLOT_WOOD, 'stone_lintel');
-  c.addBox(1, 24, 5, 35, 26, 19, mantelOak, SLOT_WOOD, 'oak_mantel_shelf');
+  c.addChamferedSlab(1, 24, 5, 35, 26, 19, mantelOak, mantelTrim, SLOT_WOOD, 'oak_mantel_shelf');
   c.addBox(6, 26, 14, 8, 29, 16, brass, SLOT_METAL, 'mantel_tankard_left');
+  c.addBox(17, 26, 15, 19, 29, 17, roastGlaze, SLOT_WOOD, 'mantel_spice_crock');
   c.addBox(28, 26, 14, 30, 29, 16, brass, SLOT_METAL, 'mantel_tankard_right');
 
   // Stepped ashlar chimney breast rising to y = 42
@@ -514,10 +558,12 @@ export function buildMorningstarCanopyFourPosterBedRecipe() {
   const c = createVoxelBoxCollector(24, 39, 36);
   const oakDark = 0x4c3320;
   const oakCarved = 0x6b482e;
+  const oakPanel = 0x855a3a;
   const linenCream = 0xe8dfc8;
   const brocadeBurgundy = 0x7d3238;
   const curtainDusk = 0x662930;
   const goldTrim = 0xd6a84b;
+  const wroughtIron = 0x3b4048;
 
   // 4 grounded carved post plinths (y = 0..3)
   c.addBox(1, 0, 1, 4, 3, 4, oakDark, SLOT_WOOD, 'post_plinth');
@@ -536,12 +582,18 @@ export function buildMorningstarCanopyFourPosterBedRecipe() {
   c.addBox(1, 36, 33, 3, 39, 35, goldTrim, SLOT_METAL, 'post_finial');
   c.addBox(21, 36, 33, 23, 39, 35, goldTrim, SLOT_METAL, 'post_finial');
 
-  // Bedstead side rails, stepped arched headboard (-Z) with gilded crest, and footboard (+Z)
+  // Chamfered bedstead side rails, under-bed linen drawer with brass pull, headboard & footboard
   c.addBox(2, 5, 3, 22, 9, 33, oakCarved, SLOT_WOOD, 'bedstead_box_frame');
+  c.addBox(8, 5, 14, 16, 8, 23, oakPanel, SLOT_WOOD, 'underbed_trundle_drawer');
+  c.addBox(22, 6, 18, 23, 7, 20, goldTrim, SLOT_METAL, 'trundle_brass_pull');
+  c.addBox(3, 7, 34, 5, 9, 35, wroughtIron, SLOT_METAL, 'footboard_riveted_bracket');
+  c.addBox(19, 7, 34, 21, 9, 35, wroughtIron, SLOT_METAL, 'footboard_riveted_bracket');
+
   c.addBox(3, 9, 2, 21, 20, 4, oakCarved, SLOT_WOOD, 'carved_headboard');
   c.addBox(6, 20, 2, 18, 23, 4, oakDark, SLOT_WOOD, 'headboard_arch_crest');
   c.addBox(10, 14, 4, 14, 18, 5, goldTrim, SLOT_METAL, 'morningstar_sun_medallion');
   c.addBox(3, 9, 32, 21, 14, 34, oakCarved, SLOT_WOOD, 'panelled_footboard');
+  c.addBox(6, 10, 34, 18, 13, 35, oakPanel, SLOT_WOOD, 'footboard_relief_panel');
 
   // Thick linen mattress, twin plumped pillows & folded gold-trimmed burgundy brocade duvet
   c.addBox(3, 9, 4, 21, 12, 32, linenCream, SLOT_WOOD, 'linen_mattress');
@@ -587,6 +639,8 @@ export function buildPineTravelerBunkBedRecipe() {
   const mattressLinen = 0xdcd3be;
   const woolBlanket = 0x4b5866;
   const wroughtIron = 0x3d424a;
+  const brass = 0xd4a448;
+  const leatherPack = 0x874b2b;
 
   // 4 iron-shod grounded pine corner posts (y = 0..34)
   c.addBox(1, 0, 1, 3, 2, 3, wroughtIron, SLOT_METAL, 'iron_post_shoe');
@@ -599,16 +653,20 @@ export function buildPineTravelerBunkBedRecipe() {
   c.addBox(1, 2, 33, 3, 34, 35, pineDark, SLOT_WOOD, 'bunk_corner_post');
   c.addBox(11, 2, 33, 13, 34, 35, pineDark, SLOT_WOOD, 'bunk_corner_post');
 
-  // Lower bunk deck, headboard, mattress, pillow & frontier wool blanket (y = 5..11)
+  // Lower bunk deck, under-bunk gear drawer with brass pull, headboard, mattress & wool blanket
   c.addBox(1, 5, 2, 13, 7, 34, pineMid, SLOT_WOOD, 'lower_bunk_frame');
+  c.addBox(3, 2, 13, 12, 5, 23, pineLight, SLOT_WOOD, 'underbunk_gear_drawer');
+  c.addBox(12, 3, 17, 13, 4, 19, brass, SLOT_METAL, 'gear_drawer_pull');
   c.addBox(3, 7, 1, 11, 13, 3, pineLight, SLOT_WOOD, 'lower_headboard');
   c.addBox(3, 7, 33, 11, 11, 35, pineLight, SLOT_WOOD, 'lower_footboard');
   c.addBox(2, 7, 3, 12, 9, 33, mattressLinen, SLOT_WOOD, 'lower_mattress');
   c.addBox(3, 9, 4, 11, 11, 9, mattressLinen, SLOT_WOOD, 'lower_pillow');
   c.addBox(2, 9, 11, 12, 10, 33, woolBlanket, SLOT_WOOD, 'lower_wool_blanket');
 
-  // Upper bunk deck, headboard, safety guardrails, mattress, pillow & blanket (y = 20..30)
+  // Upper bunk deck, riveted iron corner gussets, guardrails, mattress, pillow & blanket
   c.addBox(1, 20, 2, 13, 22, 34, pineMid, SLOT_WOOD, 'upper_bunk_frame');
+  c.addBox(1, 19, 33, 3, 21, 35, wroughtIron, SLOT_METAL, 'riveted_bunk_gusset');
+  c.addBox(11, 19, 33, 13, 21, 35, wroughtIron, SLOT_METAL, 'riveted_bunk_gusset');
   c.addBox(3, 22, 1, 11, 29, 3, pineLight, SLOT_WOOD, 'upper_headboard');
   c.addBox(3, 22, 33, 11, 27, 35, pineLight, SLOT_WOOD, 'upper_footboard');
   c.addBox(1, 26, 3, 2, 28, 33, pineDark, SLOT_WOOD, 'upper_guardrail_west');
@@ -616,6 +674,10 @@ export function buildPineTravelerBunkBedRecipe() {
   c.addBox(2, 22, 3, 12, 24, 33, mattressLinen, SLOT_WOOD, 'upper_mattress');
   c.addBox(3, 24, 4, 11, 26, 9, mattressLinen, SLOT_WOOD, 'upper_pillow');
   c.addBox(2, 24, 11, 12, 25, 33, woolBlanket, SLOT_WOOD, 'upper_wool_blanket');
+
+  // Hanging traveler pouch on post peg (+Z footboard)
+  c.addBox(5, 14, 34, 9, 19, 35, leatherPack, SLOT_WOOD, 'footboard_travel_satchel');
+  c.addBox(6, 19, 33, 8, 22, 35, brass, SLOT_METAL, 'satchel_brass_hook');
 
   // Side boarding ladder (+X side, z = 25..32, grounded at y = 0) with iron top hooks
   c.addBox(12, 0, 25, 14, 24, 26, pineDark, SLOT_WOOD, 'ladder_stile');
@@ -638,23 +700,32 @@ export function buildMithrilClaspedCamphorChestRecipe() {
   const camphorWarm = 0x805132;
   const camphorLid = 0x94603c;
   const wroughtIron = 0x3b4048;
+  const brassStud = 0xd6a648;
   const mithrilSilver = 0xc8e2f5;
   const mithrilCore = 0x8ec5eb;
+  const waxSeal = 0xa32c34;
 
-  // 4 grounded moisture-proof bracket feet (y = 0..2)
+  // 4 grounded moisture-proof bracket feet + chamfered base molding apron (y = 0..2)
   c.addBox(2, 0, 2, 5, 2, 5, camphorDark, SLOT_WOOD, 'chest_foot');
   c.addBox(19, 0, 2, 22, 2, 5, camphorDark, SLOT_WOOD, 'chest_foot');
   c.addBox(2, 0, 7, 5, 2, 10, camphorDark, SLOT_WOOD, 'chest_foot');
   c.addBox(19, 0, 7, 22, 2, 10, camphorDark, SLOT_WOOD, 'chest_foot');
+  c.addBox(4, 1, 2, 20, 2, 10, camphorDark, SLOT_WOOD, 'chamfered_chest_base');
 
   // Dovetailed aromatic camphorwood chest box (y = 2..9)
   c.addBox(2, 2, 2, 22, 9, 10, camphorWarm, SLOT_WOOD, 'camphor_chest_body');
 
-  // Forged iron corner angle bindings
+  // Forged iron corner angle bindings & brass rivet studs
   c.addBox(1, 2, 1, 3, 9, 3, wroughtIron, SLOT_METAL, 'iron_corner_binding');
   c.addBox(21, 2, 1, 23, 9, 3, wroughtIron, SLOT_METAL, 'iron_corner_binding');
   c.addBox(1, 2, 9, 3, 9, 11, wroughtIron, SLOT_METAL, 'iron_corner_binding');
   c.addBox(21, 2, 9, 23, 9, 11, wroughtIron, SLOT_METAL, 'iron_corner_binding');
+  c.addBox(2, 8, 10, 3, 9, 11, brassStud, SLOT_METAL, 'corner_brass_rivet');
+  c.addBox(21, 8, 10, 22, 9, 11, brassStud, SLOT_METAL, 'corner_brass_rivet');
+
+  // Rear forged-iron riveted lid hinges (-Z face)
+  c.addBox(5, 7, 1, 6, 10, 2, wroughtIron, SLOT_METAL, 'rear_riveted_lid_hinge');
+  c.addBox(18, 7, 1, 19, 10, 2, wroughtIron, SLOT_METAL, 'rear_riveted_lid_hinge');
 
   // Stepped vaulted coffer lid (y = 9..13)
   c.addBox(1, 9, 1, 23, 11, 11, camphorLid, SLOT_WOOD, 'vaulted_lid_lower');
@@ -669,10 +740,11 @@ export function buildMithrilClaspedCamphorChestRecipe() {
   c.addBox(0, 5, 4, 2, 7, 8, wroughtIron, SLOT_METAL, 'side_carry_handle');
   c.addBox(22, 5, 4, 24, 7, 8, wroughtIron, SLOT_METAL, 'side_carry_handle');
 
-  // Luminous silver-blue mithril escutcheon lock plate & hinged clasp on +Z front
+  // Luminous silver-blue mithril escutcheon lock plate, clasp & crimson wax customs tag
   c.addBox(10, 6, 10, 14, 10, 11, mithrilSilver, SLOT_METAL, 'mithril_escutcheon');
   c.addBox(11, 8, 11, 13, 11, 12, mithrilCore, SLOT_METAL, 'mithril_clasp_hasp');
   c.addBox(11, 6, 11, 13, 7, 12, mithrilSilver, SLOT_METAL, 'mithril_lock_bolt');
+  c.addBox(14, 5, 10, 16, 7, 11, waxSeal, SLOT_WOOD, 'customs_wax_tag');
 
   return c;
 }
@@ -687,7 +759,9 @@ export function buildOctagonalOakAleCaskRackRecipe() {
   const caskOak = 0x785032;
   const caskHead = 0x8f623e;
   const ironHoop = 0x3b4047;
+  const copperRivet = 0xb86f3d;
   const brassTap = 0xd4a448;
+  const pewterMug = 0x8a929a;
 
   // 4 grounded cellar trestle legs (y = 0..7)
   c.addBox(2, 0, 2, 4, 7, 4, cradleDark, SLOT_WOOD, 'rack_trestle_leg');
@@ -700,11 +774,10 @@ export function buildOctagonalOakAleCaskRackRecipe() {
   c.addBox(1, 5, 8, 23, 7, 10, cradleDark, SLOT_WOOD, 'cradle_beam_front');
   c.addBox(11, 2, 2, 13, 7, 10, cradleDark, SLOT_WOOD, 'center_trestle_brace');
 
-  // Floor oak drip tray beneath spigots (+Z front, y = 0..2)
+  // Floor oak drip tray beneath spigots + pewter tasting mug (+Z front, y = 0..4)
   c.addBox(4, 0, 10, 20, 2, 12, cradleDark, SLOT_WOOD, 'ale_drip_tray');
+  c.addBox(11, 2, 10, 13, 4, 12, pewterMug, SLOT_METAL, 'cellar_tasting_mug');
 
-  // Left & Right horizontal stepped octagonal oak ale casks (along Z axis, centered at x=6 and x=18, y=11)
-  // Built from overlapping stepped orthogonal box slabs forming an 8-sided profile
   // Left octagonal_cask (x around 6, y around 11, z = 1..10)
   c.addBox(4, 7, 1, 9, 15, 10, caskOak, SLOT_WOOD, 'octagonal_cask');
   c.addBox(3, 8, 1, 10, 14, 10, caskOak, SLOT_WOOD, 'octagonal_cask');
@@ -717,11 +790,13 @@ export function buildOctagonalOakAleCaskRackRecipe() {
   c.addBox(13, 9, 1, 22, 13, 10, caskOak, SLOT_WOOD, 'octagonal_cask');
   c.addBox(15, 8, 10, 20, 14, 11, caskHead, SLOT_WOOD, 'octagonal_cask_head');
 
-  // Stepped forged iron barrel hoops & top bung plugs
+  // Stepped forged iron barrel hoops, copper rivet studs & top bung plugs
   c.addBox(3, 7, 2, 10, 15, 3, ironHoop, SLOT_METAL, 'octagonal_cask_hoop');
   c.addBox(3, 7, 8, 10, 15, 9, ironHoop, SLOT_METAL, 'octagonal_cask_hoop');
   c.addBox(14, 7, 2, 21, 15, 3, ironHoop, SLOT_METAL, 'octagonal_cask_hoop');
   c.addBox(14, 7, 8, 21, 15, 9, ironHoop, SLOT_METAL, 'octagonal_cask_hoop');
+  c.addBox(6, 14, 8, 7, 15, 10, copperRivet, SLOT_METAL, 'hoop_copper_rivet');
+  c.addBox(17, 14, 8, 18, 15, 10, copperRivet, SLOT_METAL, 'hoop_copper_rivet');
   c.addBox(6, 15, 5, 7, 17, 6, caskHead, SLOT_WOOD, 'bung_stopper');
   c.addBox(17, 15, 5, 18, 17, 6, caskHead, SLOT_WOOD, 'bung_stopper');
 
@@ -736,7 +811,6 @@ export function buildOctagonalOakAleCaskRackRecipe() {
 
 /**
  * 13. c1_furn_trestle_feast_dining_table (3x2, dining_table, 36x18x24 voxels -> 2.16m x 1.08m x 1.44m)
- * Includes parquetry oak trestle table + 4 individual dining benches aligned with 4 seat InteractionSockets.
  */
 export function buildTrestleFeastDiningTableRecipe() {
   const c = createVoxelBoxCollector(36, 18, 24);
@@ -749,8 +823,9 @@ export function buildTrestleFeastDiningTableRecipe() {
   const candleWax = 0xf2ead5;
   const flameGlow = 0xffbd42;
   const pewter = 0x8a929a;
+  const wineJug = 0x8c3034;
 
-  // Twin H-frame grounded trestle floor skids, vertical posts & longitudinal stretcher beam
+  // Twin H-frame grounded trestle floor skids, vertical posts & pegged stretcher beam
   c.addBox(5, 0, 7, 8, 2, 17, oakDark, SLOT_WOOD, 'trestle_floor_skid');
   c.addBox(28, 0, 7, 31, 2, 17, oakDark, SLOT_WOOD, 'trestle_floor_skid');
   c.addBox(6, 2, 9, 8, 12, 11, oakDark, SLOT_WOOD, 'trestle_post');
@@ -761,39 +836,40 @@ export function buildTrestleFeastDiningTableRecipe() {
   c.addBox(5, 11, 7, 9, 12, 17, oakDark, SLOT_WOOD, 'trestle_upper_bearer');
   c.addBox(27, 11, 7, 31, 12, 17, oakDark, SLOT_WOOD, 'trestle_upper_bearer');
 
-  // Thick beveled oak tabletop with herringbone parquetry center inlay (y = 12..14, z = 6..18)
+  // Chamfered oak tabletop with herringbone parquetry center inlay & brass corner rivets
   c.addBox(2, 12, 6, 34, 14, 18, oakParquetA, SLOT_WOOD, 'tabletop_slab');
   c.addBox(6, 13, 8, 17, 14, 16, oakParquetB, SLOT_WOOD, 'parquetry_inlay');
   c.addBox(19, 13, 8, 30, 14, 16, oakParquetB, SLOT_WOOD, 'parquetry_inlay');
+  c.addBox(2, 13, 6, 4, 14, 8, brass, SLOT_METAL, 'table_corner_clasp');
+  c.addBox(32, 13, 6, 34, 14, 8, brass, SLOT_METAL, 'table_corner_clasp');
+  c.addBox(2, 13, 16, 4, 14, 18, brass, SLOT_METAL, 'table_corner_clasp');
+  c.addBox(32, 13, 16, 34, 14, 18, brass, SLOT_METAL, 'table_corner_clasp');
 
-  // 4 grounded oak dining benches positioned cleanly at the 4 seat stations:
-  // Station 1: South-West (+Z front-left, x = 6..15, z = 19..23, y = 0..8)
+  // 4 grounded oak dining benches positioned at the 4 seat stations
   c.addBox(6, 0, 19, 8, 7, 23, oakDark, SLOT_WOOD, 'dining_bench_leg');
   c.addBox(13, 0, 19, 15, 7, 23, oakDark, SLOT_WOOD, 'dining_bench_leg');
   c.addBox(5, 7, 19, 16, 8, 23, benchSeat, SLOT_WOOD, 'dining_bench_seat');
 
-  // Station 2: South-East (+Z front-right, x = 21..30, z = 19..23, y = 0..8)
   c.addBox(21, 0, 19, 23, 7, 23, oakDark, SLOT_WOOD, 'dining_bench_leg');
   c.addBox(28, 0, 19, 30, 7, 23, oakDark, SLOT_WOOD, 'dining_bench_leg');
   c.addBox(20, 7, 19, 31, 8, 23, benchSeat, SLOT_WOOD, 'dining_bench_seat');
 
-  // Station 3: North-West (-Z rear-left, x = 6..15, z = 1..5, y = 0..8)
   c.addBox(6, 0, 1, 8, 7, 5, oakDark, SLOT_WOOD, 'dining_bench_leg');
   c.addBox(13, 0, 1, 15, 7, 5, oakDark, SLOT_WOOD, 'dining_bench_leg');
   c.addBox(5, 7, 1, 16, 8, 5, benchSeat, SLOT_WOOD, 'dining_bench_seat');
 
-  // Station 4: North-East (-Z rear-right, x = 21..30, z = 1..5, y = 0..8)
   c.addBox(21, 0, 1, 23, 7, 5, oakDark, SLOT_WOOD, 'dining_bench_leg');
   c.addBox(28, 0, 1, 30, 7, 5, oakDark, SLOT_WOOD, 'dining_bench_leg');
   c.addBox(20, 7, 1, 31, 8, 5, benchSeat, SLOT_WOOD, 'dining_bench_seat');
 
-  // Centerpiece brass twin-candle holder & 4 pewter feast trenchers
+  // Centerpiece brass twin-candle holder, glazed wine pitcher & 4 pewter feast trenchers
   c.addBox(17, 14, 11, 19, 16, 13, brass, SLOT_METAL, 'table_candelabrum');
   c.addBox(16, 15, 11, 20, 16, 13, brass, SLOT_METAL, 'candelabrum_arms');
   c.addBox(16, 16, 11, 17, 17, 12, candleWax, SLOT_WOOD, 'feast_candle');
   c.addBox(19, 16, 12, 20, 17, 13, candleWax, SLOT_WOOD, 'feast_candle');
   c.addBox(16, 17, 11, 17, 18, 12, flameGlow, SLOT_METAL, 'candle_flame');
   c.addBox(19, 17, 12, 20, 18, 13, flameGlow, SLOT_METAL, 'candle_flame');
+  c.addBox(14, 14, 11, 16, 17, 13, wineJug, SLOT_WOOD, 'glazed_wine_pitcher');
 
   c.addBox(9, 14, 14, 12, 15, 17, pewter, SLOT_METAL, 'pewter_trencher');
   c.addBox(24, 14, 14, 27, 15, 17, pewter, SLOT_METAL, 'pewter_trencher');
@@ -809,36 +885,36 @@ export function buildTrestleFeastDiningTableRecipe() {
  */
 export function buildBrassSixArmCandelabraRecipe() {
   const c = createVoxelBoxCollector(12, 29, 12);
+  const ironFoot = 0x3b414a;
   const bronzeBase = 0x8f6b2e;
+  const copperCollar = 0xb86d3c;
   const brassBright = 0xd4a448;
+  const rubyKnop = 0xa82e3c;
   const beeswax = 0xf2ead5;
   const warmFlame = 0xffc64d;
 
-  // 4 stepped grounded claw feet & stepped octagonal weighted pedestal (y = 0..4)
-  c.addBox(2, 0, 2, 4, 2, 4, bronzeBase, SLOT_METAL, 'candelabra_claw_foot');
-  c.addBox(8, 0, 2, 10, 2, 4, bronzeBase, SLOT_METAL, 'candelabra_claw_foot');
-  c.addBox(2, 0, 8, 4, 2, 10, bronzeBase, SLOT_METAL, 'candelabra_claw_foot');
-  c.addBox(8, 0, 8, 10, 2, 10, bronzeBase, SLOT_METAL, 'candelabra_claw_foot');
+  // 4 stepped grounded claw feet & chamfered octagonal weighted pedestal (y = 0..5)
+  c.addBox(2, 0, 2, 4, 2, 4, ironFoot, SLOT_METAL, 'candelabra_claw_foot');
+  c.addBox(8, 0, 2, 10, 2, 4, ironFoot, SLOT_METAL, 'candelabra_claw_foot');
+  c.addBox(2, 0, 8, 4, 2, 10, ironFoot, SLOT_METAL, 'candelabra_claw_foot');
+  c.addBox(8, 0, 8, 10, 2, 10, ironFoot, SLOT_METAL, 'candelabra_claw_foot');
   c.addBox(3, 1, 3, 9, 3, 9, bronzeBase, SLOT_METAL, 'stepped_pedestal_lower');
-  c.addBox(4, 3, 4, 8, 5, 8, brassBright, SLOT_METAL, 'stepped_pedestal_upper');
+  c.addBox(4, 3, 4, 8, 5, 8, copperCollar, SLOT_METAL, 'stepped_pedestal_upper');
 
-  // Fluted-stepped central shaft & 2 turned-stepped knops (y = 5..23)
+  // Fluted-stepped central shaft, ruby glass knop & bronze collar (y = 5..23)
   c.addBox(5, 5, 5, 7, 23, 7, brassBright, SLOT_METAL, 'central_brass_shaft');
   c.addBox(4, 10, 4, 8, 12, 8, bronzeBase, SLOT_METAL, 'shaft_knop_lower');
-  c.addBox(4, 17, 4, 8, 19, 8, bronzeBase, SLOT_METAL, 'shaft_knop_upper');
+  c.addBox(4, 16, 4, 8, 18, 8, rubyKnop, SLOT_METAL, 'shaft_ruby_knop');
 
-  // 6 radiating stepped scroll arms (stepped_chandelier arm topology)
-  // Arm 1 & 2: West (-X) and East (+X) lower tier (y = 19..22)
+  // 6 radiating face-connected stepped scroll arms (stepped_chandelier arm topology)
   c.addBox(1, 19, 5, 5, 20, 7, brassBright, SLOT_METAL, 'stepped_chandelier_arm');
   c.addBox(7, 19, 5, 11, 20, 7, brassBright, SLOT_METAL, 'stepped_chandelier_arm');
-  // Arm 3 & 4: North (-Z) and South (+Z) mid tier (y = 20..23)
   c.addBox(5, 20, 1, 7, 21, 5, brassBright, SLOT_METAL, 'stepped_chandelier_arm');
   c.addBox(5, 20, 7, 7, 21, 11, brassBright, SLOT_METAL, 'stepped_chandelier_arm');
-  // Arm 5 & 6: NW diagonal & SE diagonal upper tier (y = 22..24)
-  c.addBox(2, 22, 2, 5, 23, 5, brassBright, SLOT_METAL, 'stepped_chandelier_arm');
-  c.addBox(7, 22, 7, 10, 23, 10, brassBright, SLOT_METAL, 'stepped_chandelier_arm');
+  c.addBox(2, 22, 2, 6, 23, 6, brassBright, SLOT_METAL, 'stepped_chandelier_arm');
+  c.addBox(6, 22, 6, 10, 23, 10, brassBright, SLOT_METAL, 'stepped_chandelier_arm');
 
-  // 6 square drip bobeche cups, 6 beeswax pillar candles, and 6 warm-glow flame voxels
+  // 6 square drip bobeche cups, 6 beeswax pillar candles & 6 warm-glow flame voxels
   const armTips = [
     { x: 1, z: 5, y: 20 },
     { x: 9, z: 5, y: 20 },
@@ -850,7 +926,7 @@ export function buildBrassSixArmCandelabraRecipe() {
 
   for (let i = 0; i < armTips.length; i += 1) {
     const t = armTips[i];
-    c.addBox(t.x, t.y, t.z, t.x + 2, t.y + 1, t.z + 2, bronzeBase, SLOT_METAL, 'drip_bobeche');
+    c.addBox(t.x, t.y, t.z, t.x + 2, t.y + 1, t.z + 2, copperCollar, SLOT_METAL, 'drip_bobeche');
     c.addBox(t.x, t.y + 1, t.z, t.x + 2, t.y + 4, t.z + 2, beeswax, SLOT_WOOD, 'beeswax_candle');
     c.addBox(t.x, t.y + 4, t.z, t.x + 1, t.y + 6, t.z + 1, warmFlame, SLOT_METAL, 'candle_flame_tip');
   }
@@ -864,25 +940,31 @@ export function buildBrassSixArmCandelabraRecipe() {
 export function buildEmbroideredCompanionPetBedRecipe() {
   const c = createVoxelBoxCollector(12, 7, 12);
   const cedarFrame = 0x6e482e;
+  const cedarDark = 0x4d311e;
   const velvetRim = 0x7d2e38;
   const velvetHighlight = 0x963b46;
   const cushionCream = 0xe3d2b4;
   const goldEmbroidery = 0xd9a848;
   const linenToy = 0xd6ccb8;
+  const waterDishBlue = 0x5696ad;
 
-  // 4 grounded cedar corner pads & low cedar tray base (y = 0..2)
-  c.addBox(1, 0, 1, 3, 1, 3, cedarFrame, SLOT_WOOD, 'pet_bed_foot');
-  c.addBox(9, 0, 1, 11, 1, 3, cedarFrame, SLOT_WOOD, 'pet_bed_foot');
-  c.addBox(1, 0, 9, 3, 1, 11, cedarFrame, SLOT_WOOD, 'pet_bed_foot');
-  c.addBox(9, 0, 9, 11, 1, 11, cedarFrame, SLOT_WOOD, 'pet_bed_foot');
+  // 4 grounded chamfered cedar corner pads & low cedar tray base (y = 0..2)
+  c.addBox(1, 0, 1, 3, 1, 3, cedarDark, SLOT_WOOD, 'pet_bed_foot');
+  c.addBox(9, 0, 1, 11, 1, 3, cedarDark, SLOT_WOOD, 'pet_bed_foot');
+  c.addBox(1, 0, 9, 3, 1, 11, cedarDark, SLOT_WOOD, 'pet_bed_foot');
+  c.addBox(9, 0, 9, 11, 1, 11, cedarDark, SLOT_WOOD, 'pet_bed_foot');
   c.addBox(1, 1, 1, 11, 2, 11, cedarFrame, SLOT_WOOD, 'cedar_tray_base');
 
-  // 4 brass corner tacks & engraved front nameplate (+Z low threshold)
+  // 4 riveted brass corner clasps & engraved front nameplate (+Z low threshold)
   c.addBox(1, 1, 10, 2, 3, 11, goldEmbroidery, SLOT_METAL, 'brass_corner_tack');
   c.addBox(10, 1, 10, 11, 3, 11, goldEmbroidery, SLOT_METAL, 'brass_corner_tack');
   c.addBox(1, 1, 1, 2, 3, 2, goldEmbroidery, SLOT_METAL, 'brass_corner_tack');
   c.addBox(10, 1, 1, 11, 3, 2, goldEmbroidery, SLOT_METAL, 'brass_corner_tack');
   c.addBox(4, 1, 11, 8, 2, 12, goldEmbroidery, SLOT_METAL, 'pet_brass_nameplate');
+
+  // Side miniature glazed water dish docked to front-right corner pad
+  c.addBox(8, 0, 10, 11, 2, 12, cedarFrame, SLOT_WOOD, 'pet_dish_coaster');
+  c.addBox(9, 2, 10, 11, 3, 12, waterDishBlue, SLOT_WOOD, 'pet_water_bowl');
 
   // Three-sided plush velvet bolster rim + front low entry cheeks (y = 2..6)
   c.addBox(1, 2, 1, 11, 6, 3, velvetRim, SLOT_WOOD, 'velvet_bolster_back');
@@ -914,16 +996,19 @@ export function buildCarvedGuildStandingSignboardRecipe() {
   const ballastStone = 0x626870;
   const wroughtIron = 0x3a3f47;
   const gildedBrass = 0xd6a74a;
+  const bannerCrimson = 0x8f2c34;
 
-  // Grounded cross-footed oak sled skids & stone ballast blocks (y = 0..3)
+  // Grounded cross-footed oak sled skids & chamfered stone ballast blocks (y = 0..4)
   c.addBox(1, 0, 2, 3, 2, 10, oakPost, SLOT_WOOD, 'sign_sled_skid');
   c.addBox(9, 0, 2, 11, 2, 10, oakPost, SLOT_WOOD, 'sign_sled_skid');
   c.addBox(1, 2, 5, 11, 4, 7, oakPost, SLOT_WOOD, 'sign_base_crossbeam');
   c.addBox(3, 0, 4, 9, 2, 8, ballastStone, SLOT_WOOD, 'ballast_stone_block');
 
-  // Forged iron base corner gussets
+  // Forged iron base corner gussets & brass rivet heads
   c.addBox(1, 2, 4, 3, 6, 8, wroughtIron, SLOT_METAL, 'iron_base_gusset');
   c.addBox(9, 2, 4, 11, 6, 8, wroughtIron, SLOT_METAL, 'iron_base_gusset');
+  c.addBox(1, 4, 8, 2, 5, 9, gildedBrass, SLOT_METAL, 'gusset_rivet_stud');
+  c.addBox(10, 4, 8, 11, 5, 9, gildedBrass, SLOT_METAL, 'gusset_rivet_stud');
 
   // Twin mortised oak upright posts & overhead hanging beam (y = 4..27)
   c.addBox(1, 4, 5, 3, 27, 7, oakPost, SLOT_WOOD, 'sign_upright_post');
@@ -936,20 +1021,22 @@ export function buildCarvedGuildStandingSignboardRecipe() {
   c.addBox(1, 28, 4, 11, 30, 8, slateRoof, SLOT_WOOD, 'weather_hood_slope');
   c.addBox(1, 30, 5, 11, 31, 7, gildedBrass, SLOT_METAL, 'weather_hood_ridge');
 
-  // Twin brass hanging shackles & double-sided carved walnut guild plaque (y = 11..25)
-  c.addBox(4, 23, 5, 5, 25, 7, gildedBrass, SLOT_METAL, 'hanging_brass_shackle');
-  c.addBox(7, 23, 5, 8, 25, 7, gildedBrass, SLOT_METAL, 'hanging_brass_shackle');
+  // Twin riveted iron-and-brass hanging shackles, double-sided carved walnut plaque & crimson pennant
+  c.addBox(4, 23, 5, 5, 25, 7, wroughtIron, SLOT_METAL, 'hanging_iron_shackle');
+  c.addBox(7, 23, 5, 8, 25, 7, wroughtIron, SLOT_METAL, 'hanging_iron_shackle');
 
   c.addBox(3, 11, 5, 9, 23, 7, walnutPlaque, SLOT_WOOD, 'double_sided_plaque');
   c.addBox(3, 11, 4, 9, 12, 8, gildedBrass, SLOT_METAL, 'plaque_gilded_border');
   c.addBox(3, 22, 4, 9, 23, 8, gildedBrass, SLOT_METAL, 'plaque_gilded_border');
-  c.addBox(4, 15, 7, 8, 19, 8, gildedBrass, SLOT_METAL, 'front_relief_crest');
-  c.addBox(4, 15, 4, 8, 19, 5, gildedBrass, SLOT_METAL, 'back_relief_crest');
+  c.addBox(4, 14, 7, 8, 20, 8, bannerCrimson, SLOT_WOOD, 'front_crimson_escutcheon');
+  c.addBox(5, 15, 7, 7, 19, 8, gildedBrass, SLOT_METAL, 'front_relief_crest');
+  c.addBox(4, 14, 4, 8, 20, 5, bannerCrimson, SLOT_WOOD, 'back_crimson_escutcheon');
+  c.addBox(5, 15, 4, 7, 19, 5, gildedBrass, SLOT_METAL, 'back_relief_crest');
 
   return c;
 }
 
-export const FURNISHING_RECIPE_MAP = Object.freeze({
+export const C1_FURNISHING_RECIPE_MAP = Object.freeze({
   c1_furn_oak_abacus_shop_counter: buildOakAbacusShopCounterRecipe,
   c1_furn_ironwood_riveted_bar_counter: buildIronwoodRivetedBarCounterRecipe,
   c1_furn_tiered_curio_display_shelf: buildTieredCurioDisplayShelfRecipe,
@@ -966,4 +1053,9 @@ export const FURNISHING_RECIPE_MAP = Object.freeze({
   c1_furn_brass_six_arm_candelabra: buildBrassSixArmCandelabraRecipe,
   c1_furn_embroidered_companion_pet_bed: buildEmbroideredCompanionPetBedRecipe,
   c1_furn_carved_guild_standing_signboard: buildCarvedGuildStandingSignboardRecipe,
+});
+
+export const FURNISHING_RECIPE_MAP = Object.freeze({
+  ...C1_FURNISHING_RECIPE_MAP,
+  ...C5_FURNISHING_RECIPE_MAP,
 });

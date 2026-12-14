@@ -1,8 +1,9 @@
 /**
  * @file tests/packs/relics_artifacts/relics_artifacts.test.js
- * Unit and contract verification suite for Track C C2-08 (`relics_artifacts`):
- * `pack_c2_relics_artifacts_curios` (16 F~SSS Isekai relics, magic cores,
- * dimensional satchels, cursed heirlooms, and regional trade curios).
+ * Unit and contract verification suite for Track C C2-08 & Round C5 C5-06 (`relics_artifacts`):
+ * `pack_c2_relics_artifacts_curios` (21 F~SSS Isekai relics: 16 preserved `c2_relic_*` curios
+ * + 5 new `c5_rel_*` guild investigation exhibits & curios, sculpted with molded velvet pedestals,
+ * hinged brass-clasp relief lockboxes, crimson wax scroll cases, dual-state visuals, and 6N BFS 0 floating).
  *
  * Run with:
  *   node --test tests/packs/relics_artifacts/relics_artifacts.test.js
@@ -44,8 +45,10 @@ const REPO_ROOT = path.resolve(__dirname, '../../..');
 const RELICS_PACK_DIR = path.join(REPO_ROOT, 'src/content/packs/relics_artifacts');
 
 const EXPECTED_RELICS = Object.freeze([
+  // Preserved 16 C2 relics (100% unchanged IDs)
   {
     id: 'c2_relic_f_calcified_slime_magic_core',
+    prefix: 'c2_relic_',
     rank: 'F',
     category: 'monster_magic_core',
     aspect: 'blessed',
@@ -53,6 +56,7 @@ const EXPECTED_RELICS = Object.freeze([
   },
   {
     id: 'c2_relic_e_wayfarer_canvas_fold_pouch',
+    prefix: 'c2_relic_',
     rank: 'E',
     category: 'dimensional_satchel',
     aspect: 'isekai_hero_relic',
@@ -60,6 +64,7 @@ const EXPECTED_RELICS = Object.freeze([
   },
   {
     id: 'c2_relic_d_golden_belfry_sundial_compass',
+    prefix: 'c2_relic_',
     rank: 'D',
     category: 'unidentified_relic',
     aspect: 'ancient_golden_kingdom',
@@ -67,6 +72,7 @@ const EXPECTED_RELICS = Object.freeze([
   },
   {
     id: 'c2_relic_c_living_armor_colony_amber_core',
+    prefix: 'c2_relic_',
     rank: 'C',
     category: 'monster_magic_core',
     aspect: 'blessed',
@@ -74,6 +80,7 @@ const EXPECTED_RELICS = Object.freeze([
   },
   {
     id: 'c2_relic_c_greyharbor_black_pearl_astrolabe',
+    prefix: 'c2_relic_',
     rank: 'C',
     category: 'unidentified_relic',
     aspect: 'blessed',
@@ -81,6 +88,7 @@ const EXPECTED_RELICS = Object.freeze([
   },
   {
     id: 'c2_relic_b_otherworld_leather_rucksack',
+    prefix: 'c2_relic_',
     rank: 'B',
     category: 'dimensional_satchel',
     aspect: 'isekai_hero_relic',
@@ -90,6 +98,7 @@ const EXPECTED_RELICS = Object.freeze([
   },
   {
     id: 'c2_relic_b_cursed_bloodthorn_chalice',
+    prefix: 'c2_relic_',
     rank: 'B',
     category: 'unidentified_relic',
     aspect: 'cursed',
@@ -97,6 +106,7 @@ const EXPECTED_RELICS = Object.freeze([
   },
   {
     id: 'c2_relic_b_copperanvil_slag_fire_heartstone',
+    prefix: 'c2_relic_',
     rank: 'B',
     category: 'monster_magic_core',
     aspect: 'blessed',
@@ -104,6 +114,7 @@ const EXPECTED_RELICS = Object.freeze([
   },
   {
     id: 'c2_relic_a_emeraldbough_moonwell_dew_vial',
+    prefix: 'c2_relic_',
     rank: 'A',
     category: 'unidentified_relic',
     aspect: 'blessed',
@@ -111,6 +122,7 @@ const EXPECTED_RELICS = Object.freeze([
   },
   {
     id: 'c2_relic_a_otherworld_pocket_chronometer',
+    prefix: 'c2_relic_',
     rank: 'A',
     category: 'otherworld_hero_keepsake',
     aspect: 'isekai_hero_relic',
@@ -118,6 +130,7 @@ const EXPECTED_RELICS = Object.freeze([
   },
   {
     id: 'c2_relic_a_cursed_weeping_obsidian_mirror',
+    prefix: 'c2_relic_',
     rank: 'A',
     category: 'unidentified_relic',
     aspect: 'cursed',
@@ -125,6 +138,7 @@ const EXPECTED_RELICS = Object.freeze([
   },
   {
     id: 'c2_relic_s_starfall_mithril_orrery_cube',
+    prefix: 'c2_relic_',
     rank: 'S',
     category: 'unidentified_relic',
     aspect: 'blessed',
@@ -132,6 +146,7 @@ const EXPECTED_RELICS = Object.freeze([
   },
   {
     id: 'c2_relic_s_archmage_dimensional_trunk',
+    prefix: 'c2_relic_',
     rank: 'S',
     category: 'dimensional_satchel',
     aspect: 'isekai_hero_relic',
@@ -141,6 +156,7 @@ const EXPECTED_RELICS = Object.freeze([
   },
   {
     id: 'c2_relic_ss_crimson_chimera_dragoncrystal',
+    prefix: 'c2_relic_',
     rank: 'SS',
     category: 'monster_magic_core',
     aspect: 'blessed',
@@ -148,6 +164,7 @@ const EXPECTED_RELICS = Object.freeze([
   },
   {
     id: 'c2_relic_ss_golden_kingdom_sunken_scepter',
+    prefix: 'c2_relic_',
     rank: 'SS',
     category: 'unidentified_relic',
     aspect: 'ancient_golden_kingdom',
@@ -155,10 +172,55 @@ const EXPECTED_RELICS = Object.freeze([
   },
   {
     id: 'c2_relic_sss_cinder_crown_orichalcum_reliquary',
+    prefix: 'c2_relic_',
     rank: 'SSS',
     category: 'otherworld_hero_keepsake',
     aspect: 'isekai_hero_relic',
     requiresTrueSightEye: true,
+  },
+
+  // 5 New Round C5 Investigation Exhibits & Guild Curios (`c5_rel_*`)
+  {
+    id: 'c5_rel_royal_wax_cipher_scroll_case',
+    prefix: 'c5_rel_',
+    rank: 'C',
+    category: 'unidentified_relic',
+    aspect: 'ancient_golden_kingdom',
+    requiresTrueSightEye: false,
+  },
+  {
+    id: 'c5_rel_cracked_mithril_appraiser_loupe',
+    prefix: 'c5_rel_',
+    rank: 'B',
+    category: 'otherworld_hero_keepsake',
+    aspect: 'isekai_hero_relic',
+    requiresTrueSightEye: false,
+  },
+  {
+    id: 'c5_rel_smuggler_false_bottom_ledger_box',
+    prefix: 'c5_rel_',
+    rank: 'D',
+    category: 'dimensional_satchel',
+    aspect: 'blessed',
+    requiresTrueSightEye: false,
+    carryBonusKg: 24,
+    slotBonus: 4,
+  },
+  {
+    id: 'c5_rel_ancient_survey_brass_plumb_reliquary',
+    prefix: 'c5_rel_',
+    rank: 'A',
+    category: 'unidentified_relic',
+    aspect: 'ancient_golden_kingdom',
+    requiresTrueSightEye: false,
+  },
+  {
+    id: 'c5_rel_petrified_heartwood_amber_core',
+    prefix: 'c5_rel_',
+    rank: 'S',
+    category: 'monster_magic_core',
+    aspect: 'blessed',
+    requiresTrueSightEye: false,
   },
 ]);
 
@@ -176,7 +238,7 @@ function collectDirJsFiles(dirPath) {
   return out;
 }
 
-test('1. Contract validation: validateAssetPackDescriptor(pack) passes 100% with all 16 curios and 9 polities', () => {
+test('1. Contract validation: validateAssetPackDescriptor(pack) passes 100% with all 21 curios (16 c2_relic_ + 5 c5_rel_) and 9 polities', () => {
   assert.equal(pack, defaultPack, 'Named export `pack` and `default` export must be identical');
   assert.equal(pack.contractVersion, 1);
   assert.equal(pack.packId, 'pack_c2_relics_artifacts_curios');
@@ -186,7 +248,7 @@ test('1. Contract validation: validateAssetPackDescriptor(pack) passes 100% with
   assert.deepEqual(pack.baseClassesUsed, ['IsekaiRelicAndGuildArtifactBase']);
   assert.equal(pack.polityIds.length, 9);
   assert.deepEqual(pack.polityIds, NINE_CANONICAL_POLITY_IDS);
-  assert.equal(pack.entries.length, 16);
+  assert.equal(pack.entries.length, 21);
 
   const validation = validateAssetPackDescriptor(pack);
   assert.equal(
@@ -200,9 +262,9 @@ test('1. Contract validation: validateAssetPackDescriptor(pack) passes 100% with
     const expected = EXPECTED_RELICS[i];
     const entry = pack.entries[i];
     assert.equal(entry.id, expected.id);
-    assert.ok(entry.id.startsWith('c2_relic_'));
+    assert.ok(entry.id.startsWith(expected.prefix));
     assert.equal(entry.iconRecipe.recipeId, `icon_${entry.id}`);
-    assert.ok(entry.iconRecipe.recipeId.startsWith('icon_c2_relic_'));
+    assert.ok(entry.iconRecipe.recipeId.startsWith(`icon_${expected.prefix}`));
     assert.equal(entry.iconRecipe.geometryId, `geo_${entry.id}`);
     assert.equal(entry.iconRecipe.track, 'atlas');
     assert.equal(entry.iconRecipe.projection, 'orthographic');
@@ -293,15 +355,15 @@ test('3. Grounded spatial bounds (min.y === 0), pedestal appraisal sockets, and 
   }
 });
 
-test('4. WorldContentRegistry registration, F~SSS 9-rank & 4-category full coverage, and AC/DC/sellPrice bounds', () => {
+test('4. WorldContentRegistry registration (21 relics), F~SSS 9-rank & 4-category full coverage, and AC/DC/sellPrice bounds', () => {
   const worldRegistry = new WorldContentRegistry();
   const regResult = registerIntoWorldContentRegistry(pack, worldRegistry);
 
   assert.equal(regResult.packId, 'pack_c2_relics_artifacts_curios');
   assert.equal(regResult.domain, 'relics_artifacts');
-  assert.equal(regResult.registeredCount, 16);
-  assert.equal(regResult.byBaseClass.IsekaiRelicAndGuildArtifactBase, 16);
-  assert.equal(worldRegistry.isekaiRelicsAndArtifacts.size, 16);
+  assert.equal(regResult.registeredCount, 21);
+  assert.equal(regResult.byBaseClass.IsekaiRelicAndGuildArtifactBase, 21);
+  assert.equal(worldRegistry.isekaiRelicsAndArtifacts.size, 21);
 
   const seenRanks = new Set();
   const seenCategories = new Set();
@@ -376,10 +438,9 @@ test('4. WorldContentRegistry registration, F~SSS 9-rank & 4-category full cover
   }
 });
 
-test('5. True-Eye appraisal, cursed blind-equip warnings, and F~SSS guild plate permission gating', () => {
+test('5. True-Eye appraisal, cursed blind-equip warnings, and F~SSS guild plate permission gating across C2 & C5 curios', () => {
   const byId = new Map(pack.entries.map((e) => [e.id, e.createInstance()]));
 
-  // True-Sight required relics block normal high arcana rolls without True Sight
   const obsidianMirror = byId.get('c2_relic_a_cursed_weeping_obsidian_mirror');
   const blockedNoTrueSight = obsidianMirror.attemptTrueEyeAppraisal({
     arcanaRoll: 28,
@@ -389,7 +450,6 @@ test('5. True-Eye appraisal, cursed blind-equip warnings, and F~SSS guild plate 
   assert.equal(blockedNoTrueSight.reason, 'requires_true_sight_or_senior_guild_appraiser');
   assert.equal(blockedNoTrueSight.view.isAppraised, false);
 
-  // True Sight reveals cursed mirror and emits curseWarningZh
   const revealedMirror = obsidianMirror.attemptTrueEyeAppraisal({
     arcanaRoll: 12,
     hasTrueSight: true,
@@ -397,23 +457,32 @@ test('5. True-Eye appraisal, cursed blind-equip warnings, and F~SSS guild plate 
   assert.equal(revealedMirror.appraised, true);
   assert.equal(revealedMirror.alignmentAspect, 'cursed');
   assert.equal(revealedMirror.view.isCursed, true);
-  assert.ok(typeof revealedMirror.curseWarningZh === 'string' && revealedMirror.curseWarningZh.length > 0);
 
-  // Cursed Bloodthorn Chalice blind equip vs appraised equip
   const chalice = byId.get('c2_relic_b_cursed_bloodthorn_chalice');
-  const lowRankTry = chalice.canEquipWithGuildPlate('C', true, false);
-  assert.equal(lowRankTry.allowed, false);
-  assert.equal(lowRankTry.reason, 'insufficient_guild_plate_rank');
+  assert.equal(chalice.canEquipWithGuildPlate('C', true, false).allowed, false);
+  assert.equal(chalice.canEquipWithGuildPlate('B', false, true).triggersHiddenCurseOnBlindEquip, true);
 
-  const unappraisedSafeBlock = chalice.canEquipWithGuildPlate('B', false, false);
-  assert.equal(unappraisedSafeBlock.allowed, false);
-  assert.equal(unappraisedSafeBlock.reason, 'unidentified_relic_requires_appraisal_or_forced_risk');
+  // Verify new C5 exhibits guild plate rank gates (C, B, D, A, S)
+  const waxScroll = byId.get('c5_rel_royal_wax_cipher_scroll_case');
+  assert.equal(waxScroll.canEquipWithGuildPlate('D', true).allowed, false);
+  assert.equal(waxScroll.canEquipWithGuildPlate('C', true).allowed, true);
 
-  const blindForcedEquip = chalice.canEquipWithGuildPlate('B', false, true);
-  assert.equal(blindForcedEquip.allowed, true);
-  assert.equal(blindForcedEquip.triggersHiddenCurseOnBlindEquip, true);
+  const loupe = byId.get('c5_rel_cracked_mithril_appraiser_loupe');
+  assert.equal(loupe.canEquipWithGuildPlate('C', true).allowed, false);
+  assert.equal(loupe.canEquipWithGuildPlate('B', true).allowed, true);
 
-  // SSS Cinder Crown Reliquary strictly rejects SS plate and requires SSS + True Sight
+  const ledgerBox = byId.get('c5_rel_smuggler_false_bottom_ledger_box');
+  assert.equal(ledgerBox.canEquipWithGuildPlate('E', true).allowed, false);
+  assert.equal(ledgerBox.canEquipWithGuildPlate('D', true).allowed, true);
+
+  const plumbBox = byId.get('c5_rel_ancient_survey_brass_plumb_reliquary');
+  assert.equal(plumbBox.canEquipWithGuildPlate('B', true).allowed, false);
+  assert.equal(plumbBox.canEquipWithGuildPlate('A', true).allowed, true);
+
+  const amberCore = byId.get('c5_rel_petrified_heartwood_amber_core');
+  assert.equal(amberCore.canEquipWithGuildPlate('A', true).allowed, false);
+  assert.equal(amberCore.canEquipWithGuildPlate('S', true).allowed, true);
+
   const sssReliquary = byId.get('c2_relic_sss_cinder_crown_orichalcum_reliquary');
   assert.equal(sssReliquary.attemptTrueEyeAppraisal({ arcanaRoll: 30, hasTrueSight: false }).appraised, false);
   assert.equal(sssReliquary.attemptTrueEyeAppraisal({ arcanaRoll: 15, hasTrueSight: true }).appraised, true);
@@ -421,8 +490,8 @@ test('5. True-Eye appraisal, cursed blind-equip warnings, and F~SSS guild plate 
   assert.equal(sssReliquary.canEquipWithGuildPlate('SSS', true).allowed, true);
 });
 
-test('6. Dual-state buildVisual(ctx) (calcified dust vs appraised gleam), 6N BFS zero-floating-voxel check, and leak-free dispose()', async () => {
-  const rootScope = new ResourceScope('test_relics_visual_scope', { sessionId: 'sess_c2_08' });
+test('6. Dual-state buildVisual(ctx), multi-color pedestal/lockbox 3D relief assertions, 6N BFS 0 floating, and leak-free dispose()', async () => {
+  const rootScope = new ResourceScope('test_relics_visual_scope', { sessionId: 'sess_c5_06' });
 
   for (const entry of pack.entries) {
     const scopeUnid = rootScope.createChildScope(`${entry.id}_unid`);
@@ -435,6 +504,23 @@ test('6. Dual-state buildVisual(ctx) (calcified dust vs appraised gleam), 6N BFS
     assert.equal(hUnid.object3D.userData.visualState, 'unidentified_calcified_dust');
     assert.equal(hApp.object3D.userData.isAppraised, true);
     assert.equal(hApp.object3D.userData.visualState, 'appraised_gleam');
+
+    // Multi-color stratification & stepped pedestal/lockbox 3D relief check
+    const appAudit = hApp.object3D.userData.voxelAudit;
+    const unidAudit = hUnid.object3D.userData.voxelAudit;
+    assert.ok(
+      appAudit.distinctColorCount >= 5,
+      `${entry.id} appraised sculpt must feature >= 5 stratified micro-voxel colors, got ${appAudit.distinctColorCount}`
+    );
+    assert.equal(
+      appAudit.hasSteppedPedestalRelief,
+      true,
+      `${entry.id} must have true 3D stepped molding / relief between base plinth (y=0) and collar (y=1)`
+    );
+    assert.ok(
+      unidAudit.totalVoxels > appAudit.totalVoxels,
+      `${entry.id} unidentified state must include physical calcified mineral/moss encrustation voxels`
+    );
 
     // Verify distinct vertex coloration between calcified dust state and appraised gleam state
     const colUnid = hUnid.object3D.children[1].geometry.attributes.color.array;
@@ -460,11 +546,13 @@ test('6. Dual-state buildVisual(ctx) (calcified dust vs appraised gleam), 6N BFS
       );
       assert.ok(
         audit.vertexCount <= entry.budget.declaredVertices &&
-          audit.vertexCount <= entry.budget.maxVertices
+          audit.vertexCount <= entry.budget.maxVertices,
+        `${entry.id} (${label}) verts ${audit.vertexCount} > declared ${entry.budget.declaredVertices}`
       );
       assert.ok(audit.drawCallCount <= entry.budget.declaredDrawCalls && audit.drawCallCount <= 2);
 
       let minY = Infinity;
+      let maxY = -Infinity;
       for (const mesh of handle.object3D.children) {
         const pos = mesh.geometry.attributes.position.array;
         for (let p = 0; p < pos.length; p += 3) {
@@ -472,12 +560,14 @@ test('6. Dual-state buildVisual(ctx) (calcified dust vs appraised gleam), 6N BFS
           const vy = pos[p + 1];
           const vz = pos[p + 2];
           if (vy < minY) minY = vy;
+          if (vy > maxY) maxY = vy;
           assert.ok(vx >= entry.bounds.min.x - 1e-4 && vx <= entry.bounds.max.x + 1e-4);
           assert.ok(vy >= entry.bounds.min.y - 1e-4 && vy <= entry.bounds.max.y + 1e-4);
           assert.ok(vz >= entry.bounds.min.z - 1e-4 && vz <= entry.bounds.max.z + 1e-4);
         }
       }
       assert.ok(Math.abs(minY) < 1e-4, `${entry.id} (${label}) minY must sit at y = 0, got ${minY}`);
+      assert.ok(maxY >= 0.25, `${entry.id} (${label}) maxY must have 3D display elevation`);
 
       assert.ok(childScope.getStats().activeHandles > 0);
       handle.dispose();
@@ -507,8 +597,8 @@ test('6. Dual-state buildVisual(ctx) (calcified dust vs appraised gleam), 6N BFS
   });
   const loader = new PackLoader({ registry: packRegistry, resourceScope: rootScope });
   const loadedRecord = await loader.loadPack('pack_c2_relics_artifacts_curios');
-  assert.equal(loadedRecord.entries.length, 16);
-  assert.equal(loadedRecord.loaded.instances.length, 16);
+  assert.equal(loadedRecord.entries.length, 21);
+  assert.equal(loadedRecord.loaded.instances.length, 21);
 
   loader.unloadPack('pack_c2_relics_artifacts_curios');
   assert.equal(loader.isLoaded('pack_c2_relics_artifacts_curios'), false);

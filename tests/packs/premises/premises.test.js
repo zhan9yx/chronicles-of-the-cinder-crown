@@ -1,8 +1,9 @@
 /**
  * @file tests/packs/premises/premises.test.js
- * Unit and contract verification suite for Track C C1-08 (`premises`):
- * `pack_c1_premises_leasable_blueprints` (12 leasable commercial, workshop, residential,
- * harbor, coaching inn, subterranean, and suburban manor blueprints).
+ * Unit, architectural relief, and contract verification suite for Track C Round C5-02 (`premises`):
+ * `pack_c1_premises_leasable_blueprints` (18 artisan micro-voxel leasable commercial shops,
+ * 6 specialty shops, riverside taverns, blast smithies, residential courtyard cottages,
+ * harbor warehouses, coaching inns, subterranean river posts, and suburban vineyard manors).
  *
  * Run with:
  *   node --test tests/packs/premises/premises.test.js
@@ -39,8 +40,10 @@ import { auditPackJsSource } from '../../../scripts/engineering/validate-asset-p
 import defaultPack, {
   pack,
   NINE_CANONICAL_POLITY_IDS,
+  PREMISES_BLUEPRINT_SPECS,
   SHARED_PREMISES_MATERIAL_KEYS,
 } from '../../../src/content/packs/premises/index.js';
+import { stampPremisesVoxelGrid } from '../../../src/content/packs/premises/premisesGreedyVoxelBuilder.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -48,88 +51,168 @@ const REPO_ROOT = path.resolve(__dirname, '../../..');
 const PREMISES_PACK_DIR = path.join(REPO_ROOT, 'src/content/packs/premises');
 
 const EXPECTED_BLUEPRINTS = Object.freeze([
+  // 1-12: Preserved & deep-refactored C1 blueprints
   {
     id: 'c1_prem_bridgehead_stone_general_shop',
+    prefix: 'c1_prem_',
     category: 'street_general_shop',
     weeklyRentGp: 46,
     stories: 1,
+    topology: 'L_wing',
     isCommercialAllowed: true,
   },
   {
     id: 'c1_prem_canal_hearth_two_story_tavern',
+    prefix: 'c1_prem_',
     category: 'riverside_tavern',
     weeklyRentGp: 88,
     stories: 2,
+    topology: 'jettied_upper',
     isCommercialAllowed: true,
   },
   {
     id: 'c1_prem_copperanvil_blast_smithy_workshop',
+    prefix: 'c1_prem_',
     category: 'smithy_workshop',
     weeklyRentGp: 76,
     stories: 1,
+    topology: 'L_wing',
     isCommercialAllowed: true,
   },
   {
     id: 'c1_prem_mistfen_skylight_apothecary_lab',
+    prefix: 'c1_prem_',
     category: 'apothecary_lab',
     weeklyRentGp: 68,
     stories: 1,
+    topology: 'L_wing',
     isCommercialAllowed: true,
   },
   {
     id: 'c1_prem_sunmeadow_walled_courtyard_cottage',
+    prefix: 'c1_prem_',
     category: 'courtyard_cottage',
     weeklyRentGp: 28,
     stories: 1,
+    topology: 'courtyard_cloister',
     isCommercialAllowed: false,
   },
   {
     id: 'c1_prem_greyharbor_teak_fish_warehouse',
+    prefix: 'c1_prem_',
     category: 'harbor_fish_warehouse',
     weeklyRentGp: 64,
     stories: 1,
+    topology: 'T_junction',
     isCommercialAllowed: true,
   },
   {
     id: 'c1_prem_royal_road_coaching_inn_yard',
+    prefix: 'c1_prem_',
     category: 'roadside_coaching_inn',
     weeklyRentGp: 112,
     stories: 2,
+    topology: 'L_wing',
     isCommercialAllowed: true,
   },
   {
     id: 'c1_prem_karst_wharf_subterranean_post',
+    prefix: 'c1_prem_',
     category: 'subterranean_river_post',
     weeklyRentGp: 54,
     stories: 1,
+    topology: 'L_wing',
     isCommercialAllowed: true,
   },
   {
     id: 'c1_prem_emeraldbough_silk_florist_pavilion',
+    prefix: 'c1_prem_',
     category: 'street_general_shop',
     weeklyRentGp: 82,
     stories: 1,
+    topology: 'T_junction',
     isCommercialAllowed: true,
   },
   {
     id: 'c1_prem_ironthorn_fur_armory_trading_hall',
+    prefix: 'c1_prem_',
     category: 'smithy_workshop',
     weeklyRentGp: 72,
     stories: 1,
+    topology: 'T_junction',
     isCommercialAllowed: true,
   },
   {
     id: 'c1_prem_astral_vellum_scriptorium_shop',
+    prefix: 'c1_prem_',
     category: 'apothecary_lab',
     weeklyRentGp: 58,
     stories: 1,
+    topology: 'L_wing',
     isCommercialAllowed: true,
   },
   {
     id: 'c1_prem_vineyard_cellar_suburban_manor',
+    prefix: 'c1_prem_',
     category: 'riverside_tavern',
     weeklyRentGp: 148,
     stories: 2,
+    topology: 'T_junction',
+    isCommercialAllowed: true,
+  },
+  // 13-18: New Round C5 high-recognizability specialty shop blueprints (28~120 GP/week)
+  {
+    id: 'c5_prem_antiquarian_vellum_bookshop',
+    prefix: 'c5_prem_',
+    category: 'street_general_shop',
+    weeklyRentGp: 62,
+    stories: 2,
+    topology: 'jettied_upper',
+    isCommercialAllowed: true,
+  },
+  {
+    id: 'c5_prem_emerald_retort_alchemy_apothecarion',
+    prefix: 'c5_prem_',
+    category: 'apothecary_lab',
+    weeklyRentGp: 78,
+    stories: 1,
+    topology: 'L_wing',
+    isCommercialAllowed: true,
+  },
+  {
+    id: 'c5_prem_golden_crust_brick_oven_bakery',
+    prefix: 'c5_prem_',
+    category: 'street_general_shop',
+    weeklyRentGp: 52,
+    stories: 1,
+    topology: 'L_wing',
+    isCommercialAllowed: true,
+  },
+  {
+    id: 'c5_prem_indigo_loom_silk_dyeworks',
+    prefix: 'c5_prem_',
+    category: 'street_general_shop',
+    weeklyRentGp: 94,
+    stories: 2,
+    topology: 'T_junction',
+    isCommercialAllowed: true,
+  },
+  {
+    id: 'c5_prem_brass_pendulum_clockmaker_shop',
+    prefix: 'c5_prem_',
+    category: 'smithy_workshop',
+    weeklyRentGp: 108,
+    stories: 2,
+    topology: 'jettied_upper',
+    isCommercialAllowed: true,
+  },
+  {
+    id: 'c5_prem_sunlit_bay_florist_conservatory',
+    prefix: 'c5_prem_',
+    category: 'street_general_shop',
+    weeklyRentGp: 44,
+    stories: 1,
+    topology: 'L_wing',
     isCommercialAllowed: true,
   },
 ]);
@@ -159,7 +242,7 @@ function pointInsideAabb(pt, bounds) {
   );
 }
 
-test('1. Contract validation: validateAssetPackDescriptor(pack) passes 100% with all 12 blueprints and 9 polities', () => {
+test('1. Contract validation: validateAssetPackDescriptor(pack) passes 100% with all 18 blueprints and 9 polities', () => {
   assert.equal(pack, defaultPack, 'Named export `pack` and `default` export must be identical');
   assert.equal(pack.contractVersion, 1);
   assert.equal(pack.packId, 'pack_c1_premises_leasable_blueprints');
@@ -169,7 +252,7 @@ test('1. Contract validation: validateAssetPackDescriptor(pack) passes 100% with
   assert.deepEqual(pack.baseClassesUsed, ['LeasablePremisesArchetypeBase']);
   assert.equal(pack.polityIds.length, 9);
   assert.deepEqual(pack.polityIds, NINE_CANONICAL_POLITY_IDS);
-  assert.equal(pack.entries.length, 12);
+  assert.equal(pack.entries.length, 18);
 
   const validation = validateAssetPackDescriptor(pack);
   assert.equal(
@@ -183,9 +266,9 @@ test('1. Contract validation: validateAssetPackDescriptor(pack) passes 100% with
     const expected = EXPECTED_BLUEPRINTS[i];
     const entry = pack.entries[i];
     assert.equal(entry.id, expected.id);
-    assert.ok(entry.id.startsWith('c1_prem_'), `Entry id "${entry.id}" must start with c1_prem_`);
+    assert.ok(entry.id.startsWith(expected.prefix), `Entry id "${entry.id}" must start with ${expected.prefix}`);
     assert.equal(entry.iconRecipe.recipeId, `icon_${entry.id}`);
-    assert.ok(entry.iconRecipe.recipeId.startsWith('icon_c1_prem_'));
+    assert.ok(entry.iconRecipe.recipeId.startsWith(`icon_${expected.prefix}`));
     assert.equal(entry.iconRecipe.geometryId, `geo_${entry.id}`);
     assert.equal(entry.iconRecipe.track, 'atlas');
     assert.equal(entry.iconRecipe.projection, 'orthographic');
@@ -240,7 +323,7 @@ test('2. Source hygiene & hard import isolation: auditPackJsSource scans 0 viola
   }
 });
 
-test('3. Spatial, foundation skirt (-2.2m), doorway clearance (>= 1.25m), interaction sockets, and budget gates', () => {
+test('3. Spatial, foundation skirt (-2.2m), doorway clearance (>= 1.6m unobstructed), interaction sockets, and budget gates', () => {
   for (let i = 0; i < pack.entries.length; i += 1) {
     const entry = pack.entries[i];
     const expected = EXPECTED_BLUEPRINTS[i];
@@ -260,9 +343,10 @@ test('3. Spatial, foundation skirt (-2.2m), doorway clearance (>= 1.25m), intera
     const bm = entry.buildingMeta;
     assert.ok(bm);
     assert.equal(bm.stories, expected.stories);
+    assert.equal(bm.massingTopology, expected.topology);
     assert.ok(
-      bm.doorClearWidthM >= 1.25,
-      `${entry.id} doorClearWidthM (${bm.doorClearWidthM}) must be >= 1.25m`
+      bm.doorClearWidthM >= 1.6,
+      `${entry.id} doorClearWidthM (${bm.doorClearWidthM}) must be >= 1.6m`
     );
     assert.ok(bm.doorClearHeightM >= 2.25);
     assert.equal(bm.zeroFloatingVoxelsVerified, true);
@@ -271,17 +355,23 @@ test('3. Spatial, foundation skirt (-2.2m), doorway clearance (>= 1.25m), intera
     assert.ok(bm.rooms.length >= 2);
 
     const mainPortal = bm.portals[0];
-    const testDoorPoint = {
-      x: mainPortal.center.x,
-      y: 1.0,
-      z: mainPortal.center.z - 0.125,
-    };
-    for (const col of entry.colliders) {
-      assert.equal(
-        pointInsideAabb(testDoorPoint, col.bounds),
-        false,
-        `Entrance passage point in ${entry.id} collided with ${col.id}`
-      );
+    assert.ok(mainPortal.width >= 1.6, `${entry.id} main portal width must be >= 1.6m`);
+    // Sweep across full >= 1.6m clear doorway corridor to ensure zero collider blockage
+    for (const offsetX of [-0.75, 0, 0.75]) {
+      for (const offsetZ of [-0.35, -0.1, 0.35, 0.8]) {
+        const testDoorPoint = {
+          x: mainPortal.center.x + offsetX,
+          y: 1.1,
+          z: mainPortal.center.z + offsetZ,
+        };
+        for (const col of entry.colliders) {
+          assert.equal(
+            pointInsideAabb(testDoorPoint, col.bounds),
+            false,
+            `Entrance passage point (${testDoorPoint.x}, ${testDoorPoint.z}) in ${entry.id} collided with ${col.id}`
+          );
+        }
+      }
     }
 
     assert.ok(Array.isArray(entry.interactionSockets) && entry.interactionSockets.length >= 3);
@@ -294,11 +384,11 @@ test('3. Spatial, foundation skirt (-2.2m), doorway clearance (>= 1.25m), intera
     assert.equal(b.category, 'building');
     assert.equal(b.geometryMode, 'greedy_micro_voxel');
     assert.equal(b.maxPrimitives, 320);
-    assert.ok(b.declaredPrimitives >= 110 && b.declaredPrimitives <= 280);
+    assert.ok(b.declaredPrimitives >= 200 && b.declaredPrimitives <= 320);
     assert.equal(b.maxVertices, 24000);
     assert.ok(b.declaredVertices > 0 && b.declaredVertices <= 24000);
     assert.equal(b.maxDrawCalls, 6);
-    assert.ok(b.declaredDrawCalls >= 2 && b.declaredDrawCalls <= 4);
+    assert.ok(b.declaredDrawCalls >= 4 && b.declaredDrawCalls <= 6);
     assert.deepEqual(b.sharedMaterialKeys, [...SHARED_PREMISES_MATERIAL_KEYS]);
     assert.equal(b.instanced, false);
     assert.equal(b.voxelSizeMeters, 0.25);
@@ -307,16 +397,16 @@ test('3. Spatial, foundation skirt (-2.2m), doorway clearance (>= 1.25m), intera
   }
 });
 
-test('4. WorldContentRegistry registration & full 8-category coverage', () => {
+test('4. WorldContentRegistry registration (18 entries) & full 8-category coverage', () => {
   const worldRegistry = new WorldContentRegistry();
   const regResult = registerIntoWorldContentRegistry(pack, worldRegistry);
 
   assert.equal(regResult.packId, 'pack_c1_premises_leasable_blueprints');
   assert.equal(regResult.domain, 'premises');
-  assert.equal(regResult.registeredCount, 12);
-  assert.equal(regResult.entryIds.length, 12);
-  assert.equal(regResult.byBaseClass.LeasablePremisesArchetypeBase, 12);
-  assert.equal(worldRegistry.leasablePremisesArchetypes.size, 12);
+  assert.equal(regResult.registeredCount, 18);
+  assert.equal(regResult.entryIds.length, 18);
+  assert.equal(regResult.byBaseClass.LeasablePremisesArchetypeBase, 18);
+  assert.equal(worldRegistry.leasablePremisesArchetypes.size, 18);
 
   const observedCategories = new Set();
   for (const expected of EXPECTED_BLUEPRINTS) {
@@ -336,7 +426,7 @@ test('4. WorldContentRegistry registration & full 8-category coverage', () => {
   }
 });
 
-test('5. Lease terms (18~160 GP/week, zero raw affinity leak), signboard toggle, and footfall simulation', () => {
+test('5. Lease terms (18~160 GP/week overall, 28~120 GP/week for C5 shops, zero raw affinity leak), signboard plaque state, and footfall', () => {
   const sampleFurnishings = [
     new PlaceableInteriorFurnishingBase({
       id: 'test_furn_counter',
@@ -415,6 +505,12 @@ test('5. Lease terms (18~160 GP/week, zero raw affinity leak), signboard toggle,
       rent >= LEASABLE_PREMISES_MIN_WEEKLY_RENT_GP && rent <= LEASABLE_PREMISES_MAX_WEEKLY_RENT_GP,
       `${entry.id} rent ${rent} out of [18, 160]`
     );
+    if (expected.prefix === 'c5_prem_') {
+      assert.ok(
+        rent >= 28 && rent <= 120,
+        `New C5 specialty shop ${entry.id} rent ${rent} must be in [28, 120] GP/week`
+      );
+    }
     assert.ok(inst.leaseEconomySpec.securityDepositGp >= rent);
 
     const lowTerms = inst.evaluateLeaseTerms({ weeks: 2, landlordHiddenAffinity: 15 });
@@ -472,8 +568,162 @@ test('5. Lease terms (18~160 GP/week, zero raw affinity leak), signboard toggle,
   }
 });
 
-test('6. buildVisual(ctx), 6-neighborhood BFS zero-floating-voxel verification, cutaway roof, and leak-free dispose()', async () => {
-  const rootScope = new ResourceScope('test_premises_visual_scope', { sessionId: 'sess_c1_08' });
+test('6. Ten-layer MagicaVoxel facade relief depth, zero >1.5mx1.5m blank wall patches, >=8 vertex colors, and signboard/roof toggles', () => {
+  const validTopologies = new Set([
+    'jettied_upper',
+    'L_wing',
+    'T_junction',
+    'courtyard_cloister',
+  ]);
+
+  for (let i = 0; i < pack.entries.length; i += 1) {
+    const entry = pack.entries[i];
+    const spec = PREMISES_BLUEPRINT_SPECS[i];
+    assert.ok(
+      validTopologies.has(spec.massingTopology),
+      `${entry.id} must use a non-boxy multi-wing topology, got ${spec.massingTopology}`
+    );
+
+    // A. Direct 3D voxel surface scan across all 4 exterior walls for > 1.5m x 1.5m (7x7 voxel) flat blank patches
+    const { grid, layout } = stampPremisesVoxelGrid(spec, { prosperityState: 'flourishing' });
+    const { halfVoxX, halfVoxZ, totalWallVox } = layout;
+
+    function assertZeroBlank7x7Patches(uMin, uMax, vMin, vMax, sampleFn, wallLabel) {
+      const win = 7; // 7 * 0.25m = 1.75m (> 1.5m)
+      for (let u0 = uMin; u0 + win - 1 <= uMax; u0 += 1) {
+        for (let v0 = vMin; v0 + win - 1 <= vMax; v0 += 1) {
+          const first = sampleFn(u0, v0);
+          if (!first) continue;
+          let allIdentical = true;
+          for (let du = 0; du < win && allIdentical; du += 1) {
+            for (let dv = 0; dv < win && allIdentical; dv += 1) {
+              if (sampleFn(u0 + du, v0 + dv) !== first) {
+                allIdentical = false;
+              }
+            }
+          }
+          assert.equal(
+            allIdentical,
+            false,
+            `${entry.id} ${wallLabel} facade contains a blank flat wall patch > 1.5m x 1.5m at (${u0}, ${v0})`
+          );
+        }
+      }
+    }
+
+    assertZeroBlank7x7Patches(-halfVoxX, halfVoxX - 1, 0, totalWallVox - 1, (ix, vy) => {
+      for (let iz = grid.maxZ; iz >= halfVoxZ - 3; iz -= 1) {
+        if (grid.getPart(ix, vy, iz) !== 0) return `${iz}:${grid.getColor(ix, vy, iz)}`;
+      }
+      return null;
+    }, 'FRONT');
+
+    assertZeroBlank7x7Patches(-halfVoxX, halfVoxX - 1, 0, totalWallVox - 1, (ix, vy) => {
+      for (let iz = grid.minZ; iz <= -halfVoxZ + 2; iz += 1) {
+        if (grid.getPart(ix, vy, iz) !== 0) return `${iz}:${grid.getColor(ix, vy, iz)}`;
+      }
+      return null;
+    }, 'BACK');
+
+    assertZeroBlank7x7Patches(-halfVoxZ, halfVoxZ - 1, 0, totalWallVox - 1, (iz, vy) => {
+      for (let ix = grid.minX; ix <= -halfVoxX + 2; ix += 1) {
+        if (grid.getPart(ix, vy, iz) !== 0) return `${ix}:${grid.getColor(ix, vy, iz)}`;
+      }
+      return null;
+    }, 'LEFT');
+
+    assertZeroBlank7x7Patches(-halfVoxZ, halfVoxZ - 1, 0, totalWallVox - 1, (iz, vy) => {
+      for (let ix = grid.maxX; ix >= halfVoxX - 3; ix -= 1) {
+        if (grid.getPart(ix, vy, iz) !== 0) return `${ix}:${grid.getColor(ix, vy, iz)}`;
+      }
+      return null;
+    }, 'RIGHT');
+
+    // B. Build visual and verify actual rendered BufferGeometry relief planes, >= 8 distinct vertex colors & toggles
+    const handle = entry.buildVisual({ prosperityState: 'flourishing' });
+    const ud = handle.object3D.userData;
+    const fa = ud.facadeAudit;
+
+    assert.ok(fa, `${entry.id} must expose userData.facadeAudit`);
+    assert.equal(fa.entranceBlockedVoxels, 0, `${entry.id} entrance corridor must have 0 blocking voxels`);
+    assert.ok(fa.entranceClearWidthMeters >= 1.6);
+    assert.ok(
+      fa.frontFacadeDepthPlanesZ.length >= 5,
+      `${entry.id} front facade must have >= 5 distinct Z relief depth planes, got ${fa.frontFacadeDepthPlanesZ.length}`
+    );
+    assert.ok(
+      fa.sideFacadeDepthPlanesX.length >= 6,
+      `${entry.id} side facades must have >= 6 distinct X relief depth planes, got ${fa.sideFacadeDepthPlanesX.length}`
+    );
+
+    const observedVertexRgbKeys = new Set();
+    const frontFacingQuadZPlanes = new Set();
+    const sideFacingQuadXPlanes = new Set();
+
+    for (const mesh of handle.object3D.children) {
+      const posArr = mesh.geometry.attributes.position.array;
+      const normArr = mesh.geometry.attributes.normal.array;
+      const colArr = mesh.geometry.attributes.color.array;
+      for (let v = 0; v < posArr.length; v += 3) {
+        const vx = Math.round(posArr[v] * 100) / 100;
+        const vy = posArr[v + 1];
+        const vz = Math.round(posArr[v + 2] * 100) / 100;
+        const nx = normArr[v];
+        const nz = normArr[v + 2];
+        const rgbKey = `${Math.round(colArr[v] * 255)},${Math.round(colArr[v + 1] * 255)},${Math.round(colArr[v + 2] * 255)}`;
+        observedVertexRgbKeys.add(rgbKey);
+
+        if (vy >= 0 && nz > 0.9) {
+          frontFacingQuadZPlanes.add(vz);
+        }
+        if (vy >= 0 && Math.abs(nx) > 0.9) {
+          sideFacingQuadXPlanes.add(vx);
+        }
+      }
+    }
+
+    assert.ok(
+      observedVertexRgbKeys.size >= 8,
+      `${entry.id} must exhibit >= 8 distinct vertex color layers, got ${observedVertexRgbKeys.size}`
+    );
+    assert.ok(
+      frontFacingQuadZPlanes.size >= 5,
+      `${entry.id} rendered +Z quads must span >= 5 relief depth planes, got ${frontFacingQuadZPlanes.size}`
+    );
+    assert.ok(
+      sideFacingQuadXPlanes.size >= 6,
+      `${entry.id} rendered +/-X quads must span >= 6 relief depth planes, got ${sideFacingQuadXPlanes.size}`
+    );
+
+    // C. Verify independent wrought-iron signboard toggle & roof cutaway toggle
+    const signboardMesh = ud.signboardMesh;
+    assert.ok(signboardMesh && signboardMesh.userData.isSignboard === true);
+    assert.ok(signboardMesh.geometry.attributes.position.count > 0);
+    assert.equal(signboardMesh.visible, true);
+    assert.equal(ud.toggleSignboard(false), false);
+    assert.equal(signboardMesh.visible, false);
+    assert.equal(ud.signboardVisible, false);
+    assert.equal(ud.toggleSignboard(), true);
+    assert.equal(signboardMesh.visible, true);
+    ud.setSignboardVisible(false);
+    assert.equal(signboardMesh.visible, false);
+    ud.setSignboardVisible(true);
+    assert.equal(signboardMesh.visible, true);
+
+    const roofMesh = ud.roofMesh;
+    assert.ok(roofMesh && roofMesh.userData.detachableRoof === true);
+    assert.equal(roofMesh.visible, true);
+    ud.setRoofCutaway(true);
+    assert.equal(roofMesh.visible, false);
+    ud.toggleRoofCutaway();
+    assert.equal(roofMesh.visible, true);
+
+    handle.dispose();
+  }
+});
+
+test('7. buildVisual(ctx), 6-neighborhood BFS zero-floating-voxel verification across 72 builds, PackLoader, and leak-free dispose()', async () => {
+  const rootScope = new ResourceScope('test_premises_visual_scope', { sessionId: 'sess_c5_02' });
 
   for (const entry of pack.entries) {
     for (const prosperityState of ['ruined', 'weathered', 'flourishing', 'prosperous']) {
@@ -486,24 +736,27 @@ test('6. buildVisual(ctx), 6-neighborhood BFS zero-floating-voxel verification, 
 
       assert.equal(handle.assetId, entry.id);
       assert.ok(handle.object3D && handle.object3D.isObject3D === true);
-      assert.equal(handle.object3D.children.length, 4);
+      assert.equal(handle.object3D.children.length, 5);
 
       const audit = handle.object3D.userData.voxelAudit;
       assert.ok(audit);
       assert.equal(audit.floatingVoxelCount, 0, `${entry.id} (${prosperityState}) must have 0 floating voxels`);
       assert.equal(audit.zeroFloatingVoxelsVerified, true);
-      assert.ok(audit.totalVoxels > 4000);
+      assert.ok(audit.totalVoxels > 8000);
       assert.ok(
         audit.mergedPrimitiveCount <= entry.budget.declaredPrimitives &&
           audit.mergedPrimitiveCount <= entry.budget.maxPrimitives,
-        `${entry.id} primitives ${audit.mergedPrimitiveCount} exceeded declared ${entry.budget.declaredPrimitives}`
+        `${entry.id} primitives ${audit.mergedPrimitiveCount} exceeded declared ${entry.budget.declaredPrimitives} / max 320`
       );
       assert.ok(
         audit.vertexCount <= entry.budget.declaredVertices &&
           audit.vertexCount <= entry.budget.maxVertices,
         `${entry.id} vertices ${audit.vertexCount} exceeded declared ${entry.budget.declaredVertices}`
       );
-      assert.ok(audit.drawCallCount <= entry.budget.declaredDrawCalls);
+      assert.ok(
+        audit.drawCallCount <= entry.budget.declaredDrawCalls &&
+          audit.drawCallCount <= entry.budget.maxDrawCalls
+      );
 
       if (prosperityState === 'flourishing') {
         let minY = Infinity;
@@ -516,22 +769,23 @@ test('6. buildVisual(ctx), 6-neighborhood BFS zero-floating-voxel verification, 
             const vz = posArr[p + 2];
             if (vy < minY) minY = vy;
             if (vy > maxY) maxY = vy;
-            assert.ok(vx >= entry.bounds.min.x - 1e-3 && vx <= entry.bounds.max.x + 1e-3);
-            assert.ok(vy >= entry.bounds.min.y - 1e-3 && vy <= entry.bounds.max.y + 1e-3);
-            assert.ok(vz >= entry.bounds.min.z - 1e-3 && vz <= entry.bounds.max.z + 1e-3);
+            assert.ok(
+              vx >= entry.bounds.min.x - 1e-3 && vx <= entry.bounds.max.x + 1e-3,
+              `${entry.id} vertex X ${vx} out of bounds [${entry.bounds.min.x}, ${entry.bounds.max.x}]`
+            );
+            assert.ok(
+              vy >= entry.bounds.min.y - 1e-3 && vy <= entry.bounds.max.y + 1e-3,
+              `${entry.id} vertex Y ${vy} out of bounds [${entry.bounds.min.y}, ${entry.bounds.max.y}]`
+            );
+            assert.ok(
+              vz >= entry.bounds.min.z - 1e-3 && vz <= entry.bounds.max.z + 1e-3,
+              `${entry.id} vertex Z ${vz} out of bounds [${entry.bounds.min.z}, ${entry.bounds.max.z}]`
+            );
           }
         }
         assert.ok(Math.abs(minY - -2.2) < 1e-3, `${entry.id} foundation skirt must reach y = -2.2m, got ${minY}`);
-        assert.ok(maxY > 3.5);
+        assert.ok(maxY > 4.0);
       }
-
-      const roofMesh = handle.object3D.userData.roofMesh;
-      assert.ok(roofMesh && roofMesh.userData.detachableRoof === true);
-      assert.equal(roofMesh.visible, true);
-      handle.object3D.userData.setRoofCutaway(true);
-      assert.equal(roofMesh.visible, false);
-      handle.object3D.userData.setRoofCutaway(false);
-      assert.equal(roofMesh.visible, true);
 
       const statsBefore = childScope.getStats();
       assert.ok(statsBefore.activeHandles > 0);
@@ -566,8 +820,8 @@ test('6. buildVisual(ctx), 6-neighborhood BFS zero-floating-voxel verification, 
   });
   const loader = new PackLoader({ registry: packRegistry, resourceScope: rootScope });
   const loadedRecord = await loader.loadPack('pack_c1_premises_leasable_blueprints');
-  assert.equal(loadedRecord.entries.length, 12);
-  assert.equal(loadedRecord.loaded.instances.length, 12);
+  assert.equal(loadedRecord.entries.length, 18);
+  assert.equal(loadedRecord.loaded.instances.length, 18);
 
   loader.unloadPack('pack_c1_premises_leasable_blueprints');
   assert.equal(loader.isLoaded('pack_c1_premises_leasable_blueprints'), false);

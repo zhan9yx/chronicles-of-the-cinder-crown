@@ -1,11 +1,12 @@
 /**
  * @file src/content/packs/pets/petVoxelMesher.js
- * Lazy micro-voxel grid, 6-connected ground-paw support filter, and 6-face greedy
- * quad mesher for Track C C2-04 companion pets (pack_c2_pets_companions).
+ * Lazy micro-voxel grid, mirrored anatomical box sculptor, 6-connected ground-paw
+ * support filter, anatomical color hierarchy counter, and 6-face greedy quad mesher
+ * for Track C C5-05 companion pets (`pack_c2_pets_companions`).
  *
  * Isolation & Hygiene:
  * - Zero top-level Three.js objects, zero smooth geometry primitives, zero external loaders.
- * - Strictly 2 shared material buckets (matte fur/feather/scale + collar/harness trim)
+ * - Strictly 2 shared material buckets (matte fur/feather/scale + collar/harness/bell trim)
  *   satisfying ASSET_BUDGETS.pet.maxDrawCalls === 2 and maxVertices === 5400.
  */
 
@@ -44,6 +45,7 @@ export class PetMicroVoxelGrid {
     const total = this.sx * this.sy * this.sz;
     this.data = new Uint32Array(total);
     this.mat = new Uint8Array(total);
+    this.primitiveCount = 0;
   }
 
   get(vx, vy, vz) {
@@ -81,6 +83,15 @@ export class PetMicroVoxelGrid {
     } else {
       this.data[idx] = col;
       this.mat[idx] = matBucket ? 1 : 0;
+      this.primitiveCount += 1;
+    }
+  }
+
+  mirroredSet(vx, vy, vz, colorHex, matBucket = 0) {
+    this.set(vx, vy, vz, colorHex, matBucket);
+    const mx = this.sx - 1 - Math.trunc(vx);
+    if (mx !== Math.trunc(vx)) {
+      this.set(mx, vy, vz, colorHex, matBucket);
     }
   }
 
@@ -97,6 +108,7 @@ export class PetMicroVoxelGrid {
     const isFn = typeof colorOrFn === 'function';
     const fixedCol = isFn ? 0 : (Number(colorOrFn) >>> 0);
     const mByte = matBucket ? 1 : 0;
+    let wroteSolid = false;
 
     for (let vy = minY; vy <= maxY; vy += 1) {
       const yBase = vy * this.strideY;
@@ -111,9 +123,23 @@ export class PetMicroVoxelGrid {
           } else {
             this.data[idx] = col;
             this.mat[idx] = mByte;
+            wroteSolid = true;
           }
         }
       }
+    }
+
+    if (wroteSolid) {
+      this.primitiveCount += 1;
+    }
+  }
+
+  mirroredBox(x0, y0, z0, x1, y1, z1, colorOrFn, matBucket = 0) {
+    this.box(x0, y0, z0, x1, y1, z1, colorOrFn, matBucket);
+    const mx0 = this.sx - 1 - Math.trunc(Math.max(x0, x1));
+    const mx1 = this.sx - 1 - Math.trunc(Math.min(x0, x1));
+    if (mx0 !== Math.trunc(Math.min(x0, x1)) || mx1 !== Math.trunc(Math.max(x0, x1))) {
+      this.box(mx0, y0, z0, mx1, y1, z1, colorOrFn, matBucket);
     }
   }
 
@@ -123,6 +149,19 @@ export class PetMicroVoxelGrid {
       if (this.data[i] !== 0) count += 1;
     }
     return count;
+  }
+
+  countDistinctColors() {
+    const seen = new Set();
+    for (let i = 0; i < this.data.length; i += 1) {
+      const col = this.data[i];
+      if (col !== 0) seen.add(col >>> 0);
+    }
+    return seen.size;
+  }
+
+  getSteppedPrimitives() {
+    return Math.max(1, this.primitiveCount);
   }
 }
 
@@ -245,6 +284,12 @@ export function greedyMeshPetVoxelGrid(vol, options) {
 
   const coord = [0, 0, 0];
   const nCoord = [0, 0, 0];
+  let minX = Infinity;
+  let minY = Infinity;
+  let minZ = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let maxZ = -Infinity;
 
   for (let f = 0; f < FACE_AXES.length; f += 1) {
     const face = FACE_AXES[f];
@@ -352,13 +397,18 @@ export function greedyMeshPetVoxelGrid(vol, options) {
           const b = (col & 0xff) / 255;
 
           for (let c = 0; c < 4; c += 1) {
-            bucket.positions.push(
-              ox + corners[c][0] * vs,
-              oy + corners[c][1] * vs,
-              oz + corners[c][2] * vs
-            );
+            const px = Math.round((ox + corners[c][0] * vs) * 10000) / 10000;
+            const py = Math.round((oy + corners[c][1] * vs) * 10000) / 10000;
+            const pz = Math.round((oz + corners[c][2] * vs) * 10000) / 10000;
+            bucket.positions.push(px, py, pz);
             bucket.normals.push(face.nx, face.ny, face.nz);
             bucket.colors.push(r, g, b);
+            if (px < minX) minX = px;
+            if (py < minY) minY = py;
+            if (pz < minZ) minZ = pz;
+            if (px > maxX) maxX = px;
+            if (py > maxY) maxY = py;
+            if (pz > maxZ) maxZ = pz;
           }
 
           if (face.flipWinding) {
@@ -409,6 +459,16 @@ export function greedyMeshPetVoxelGrid(vol, options) {
     });
   }
 
+  const meshBounds = totalVertices > 0
+    ? {
+        min: { x: minX, y: minY, z: minZ },
+        max: { x: maxX, y: maxY, z: maxZ },
+      }
+    : {
+        min: { x: 0, y: 0, z: 0 },
+        max: { x: 0, y: 0, z: 0 },
+      };
+
   return {
     geometryMode: 'greedy_micro_voxel',
     usesSmoothPrimitives: false,
@@ -416,6 +476,8 @@ export function greedyMeshPetVoxelGrid(vol, options) {
     totalQuads,
     totalVertices,
     drawCallCount: subMeshes.length,
+    distinctColorCount: vol.countDistinctColors(),
+    bounds: meshBounds,
     subMeshes,
   };
 }
