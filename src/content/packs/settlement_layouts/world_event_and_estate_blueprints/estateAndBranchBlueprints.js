@@ -29,6 +29,7 @@ import {
   stampBlueprintCourtyardRelief,
   createEstateOrRenewalDescriptor,
 } from './blueprintVoxelEngine.js';
+import { upgradePart1BlueprintEntry } from './mastercraftPart1.js';
 
 /* ============================================================================
  * A. 6 Pastoral & Estate Manors
@@ -1406,5 +1407,5 @@ const ESTATE_AND_BRANCH_SPECS = [
 ];
 
 export const ESTATE_AND_BRANCH_ENTRIES = Object.freeze(
-  ESTATE_AND_BRANCH_SPECS.map((spec) => createEstateOrRenewalDescriptor(spec))
+  ESTATE_AND_BRANCH_SPECS.map((spec) => upgradePart1BlueprintEntry(createEstateOrRenewalDescriptor(spec)))
 );
