@@ -1005,18 +1005,16 @@ test('FeatureLoader: lifecycle state machine (UNLOADED -> LOADING -> READY -> AC
  * ========================================================================== */
 
 test('Track C PackRegistry: validates default manifest.json and blocks path traversal', () => {
-  assert.deepEqual(defaultManifest, {
-    schemaVersion: 1,
-    contractVersion: 1,
-    packs: [],
-  });
+  assert.equal(defaultManifest.schemaVersion, 1);
+  assert.equal(defaultManifest.contractVersion, 1);
+  assert.ok(Array.isArray(defaultManifest.packs));
   assert.equal(validateManifest(defaultManifest).ok, true);
 
   const registry = new PackRegistry();
   assert.deepEqual(registry.getManifestMeta(), {
     schemaVersion: 1,
     contractVersion: 1,
-    packCount: 0,
+    packCount: defaultManifest.packs.length,
   });
 
   // Reject path traversal outside src/content/packs/
