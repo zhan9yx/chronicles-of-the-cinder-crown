@@ -1,3 +1,4 @@
+import { upgradePart1Entry } from './mastercraftPart1.js';
 /**
  * @file src/content/packs/settlement_layouts/territory_town_building_kits/manorProductionKits.js
  * 18 V2-sculpted (0.10m micro-voxel, zero speckle noise, 26-neighbor Baked AO) Tier 1-to-3
@@ -1000,5 +1001,5 @@ export const MANOR_PRODUCTION_KIT_SPECS = [
 ];
 
 export const MANOR_PRODUCTION_KIT_ENTRIES = Object.freeze(
-  MANOR_PRODUCTION_KIT_SPECS.map((spec) => createTerritoryKitDescriptor(spec))
+  MANOR_PRODUCTION_KIT_SPECS.map((spec) => upgradePart1Entry(createTerritoryKitDescriptor(spec)))
 );
