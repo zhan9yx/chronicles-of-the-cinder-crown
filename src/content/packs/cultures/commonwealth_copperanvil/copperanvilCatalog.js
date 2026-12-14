@@ -8,9 +8,259 @@
  *   [gx, gy, gz, sx, sy, sz, colorHex, tintChannel, keepInLod1]
  */
 
+function buildAssayGuildhallBoxes() {
+  const b = [];
+  // L1: -2.6m (-13 * 0.2m) deep-grey basalt foundation & projecting outer plinth skirt + interlocking corner quoins
+  b.push([-22, -13, -1, 44, 13, 20, 0x1e293b, 'fixed', true, 'basalt_ashlar', 0x334155]);
+  b.push([-12, -13, -19, 24, 13, 18, 0x1e293b, 'fixed', true, 'basalt_ashlar', 0x334155]);
+  // Projecting basalt base water-table plinth (gy = 0..3) around T-junction perimeter (leaving front portal gx=-4..4 clear above gy=0)
+  b.push([-21, 0, 0, 42, 1, 18, 0x334155, 'fixed', true]);
+  b.push([-11, 0, -18, 22, 1, 18, 0x334155, 'fixed', true]);
+  b.push([-21, 1, 16, 17, 3, 1, 0x334155, 'primary', true, 'basalt_ashlar', 0x475569]);
+  b.push([4, 1, 16, 17, 3, 1, 0x334155, 'primary', true, 'basalt_ashlar', 0x475569]);
+  b.push([-21, 1, -1, 1, 3, 18, 0x334155, 'primary', true, 'basalt_ashlar', 0x475569]);
+  b.push([20, 1, -1, 1, 3, 18, 0x334155, 'primary', true, 'basalt_ashlar', 0x475569]);
+
+  // L2: Main transverse hall & rear T-wing dressed basalt walls (1.6m x 2.4m open portal at gx = -4..4, gy = 1..13!)
+  b.push([-20, 1, 14, 16, 28, 2, 0x475569, 'primary', true, 'basalt_ashlar', 0x64748b]);
+  b.push([4, 1, 14, 16, 28, 2, 0x475569, 'primary', true, 'basalt_ashlar', 0x64748b]);
+  b.push([-4, 13, 14, 8, 16, 2, 0x475569, 'primary', true, 'basalt_ashlar', 0x64748b]);
+  b.push([-20, 1, 0, 2, 28, 14, 0x475569, 'primary', true, 'basalt_ashlar', 0x334155]);
+  b.push([18, 1, 0, 2, 28, 14, 0x475569, 'primary', true, 'basalt_ashlar', 0x334155]);
+  b.push([-20, 1, 0, 9, 28, 2, 0x475569, 'primary', true, 'basalt_ashlar', 0x64748b]);
+  b.push([11, 1, 0, 9, 28, 2, 0x475569, 'primary', true, 'basalt_ashlar', 0x64748b]);
+  b.push([-11, 1, -18, 2, 26, 18, 0x475569, 'primary', true, 'basalt_ashlar', 0x334155]);
+  b.push([9, 1, -18, 2, 26, 18, 0x475569, 'primary', true, 'basalt_ashlar', 0x334155]);
+  b.push([-9, 1, -18, 18, 26, 2, 0x475569, 'primary', true, 'basalt_ashlar', 0x334155]);
+
+  // Stepped corbie-gable wall buttresses & corner quoin pilasters (< 1.4m bay spacing)
+  for (const bx of [-20, -12, -6, 5, 11, 19]) {
+    b.push([bx, 1, 16, 1, 27, 1, 0x1e293b, 'primary', true, 'basalt_ashlar', 0x94a3b8]);
+  }
+  for (const bz of [0, 6, 12]) {
+    b.push([-22, -13, bz, 2, 34, 2, 0x334155, 'primary', true, 'basalt_ashlar', 0x94a3b8]);
+    b.push([20, -13, bz, 2, 34, 2, 0x334155, 'primary', true, 'basalt_ashlar', 0x94a3b8]);
+  }
+  for (const bz of [-18, -12, -6]) {
+    b.push([-12, 1, bz, 1, 25, 2, 0x334155, 'primary', false, 'basalt_ashlar', 0x94a3b8]);
+    b.push([11, 1, bz, 1, 25, 2, 0x334155, 'primary', false, 'basalt_ashlar', 0x94a3b8]);
+  }
+
+  // Second-story walkable mezzanine slabs & brass-riveted horizontal girdle bands
+  b.push([-18, 15, 2, 36, 1, 12, 0x78350f, 'fixed', true]);
+  b.push([-9, 15, -16, 18, 1, 16, 0x78350f, 'fixed', true]);
+  b.push([-21, 14, 16, 42, 2, 1, 0xb45309, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
+  b.push([-21, 14, -1, 1, 2, 18, 0xb45309, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
+  b.push([20, 14, -1, 1, 2, 18, 0xb45309, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
+  b.push([-12, 14, -19, 24, 2, 1, 0xb45309, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
+
+  // L3: Dwarven anvil-and-gear geometric stone relief panels above front portal & side gables
+  b.push([-4, 16, 16, 8, 5, 1, 0x334155, 'secondary', false, 'anvil_relief', 0xd97706]);
+  b.push([-3, 22, 16, 6, 4, 1, 0x94a3b8, 'secondary', false, 'anvil_relief', 0x1e293b]);
+  b.push([-21, 18, 5, 1, 6, 6, 0x334155, 'secondary', false, 'anvil_relief', 0x94a3b8]);
+  b.push([20, 18, 5, 1, 6, 6, 0x334155, 'secondary', false, 'anvil_relief', 0x94a3b8]);
+
+  // L4: Exterior climbing brass-riveted copper pipes & geothermal steam exhaust flues
+  b.push([-16, 1, 16, 2, 14, 2, 0xb45309, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
+  b.push([-16, 15, 15, 2, 16, 2, 0xc2410c, 'secondary', false, 'rivet_pipe', 0xd97706]);
+  b.push([14, 1, -10, 2, 26, 2, 0xb45309, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
+  b.push([11, 20, -10, 3, 2, 2, 0xd97706, 'secondary', false]);
+  // Rear geothermal blast assay flue chimney + brass pressure rings + glowing forge-ember crown
+  b.push([-3, 1, -17, 6, 41, 6, 0x1e293b, 'fixed', true, 'basalt_ashlar', 0x475569]);
+  b.push([-4, 26, -18, 8, 2, 8, 0xb45309, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
+  b.push([-4, 36, -18, 8, 2, 8, 0xb45309, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
+  b.push([-2, 42, -16, 4, 2, 4, 0xf97316, 'secondary', false, 'diamond_grille', 0xfde047]);
+  b.push([-3, 44, -17, 6, 1, 6, 0x115e59, 'secondary', false]);
+
+  // L5: Stepped basalt doorway arch piers, brass anvil keystone & bronze-slate porch hood (gx=-4..4 clear!)
+  b.push([-6, 1, 16, 2, 13, 2, 0x1e293b, 'primary', true, 'basalt_ashlar', 0x94a3b8]);
+  b.push([4, 1, 16, 2, 13, 2, 0x1e293b, 'primary', true, 'basalt_ashlar', 0x94a3b8]);
+  b.push([-6, 13, 16, 12, 2, 3, 0x115e59, 'secondary', true, 'bronze_slate', 0x0f766e]);
+  b.push([-1, 13, 19, 2, 3, 1, 0xfbbf24, 'fixed', false]);
+
+  // L6: Recessed iron-lattice diamond windows with hinged steel shutters & basalt sills (1F & 2F)
+  for (const [wx, wy] of [[-11, 6], [8, 6], [-11, 19], [8, 19]]) {
+    b.push([wx, wy, 15, 3, 5, 1, 0xf59e0b, 'secondary', false, 'diamond_grille', 0x1e293b]);
+    b.push([wx - 1, wy, 16, 1, 5, 1, 0x475569, 'primary', false, 'oak_stave', 0x1e293b]);
+    b.push([wx + 3, wy, 16, 1, 5, 1, 0x475569, 'primary', false, 'oak_stave', 0x1e293b]);
+    b.push([wx - 1, wy - 1, 16, 5, 1, 2, 0x94a3b8, 'primary', false]);
+  }
+  for (const wz of [-15, -7]) {
+    b.push([-11, 7, wz, 1, 5, 3, 0xf59e0b, 'secondary', false, 'diamond_grille', 0x1e293b]);
+    b.push([-12, 6, wz - 1, 1, 1, 5, 0x94a3b8, 'primary', false]);
+    b.push([10, 7, wz, 1, 5, 3, 0xf59e0b, 'secondary', false, 'diamond_grille', 0x1e293b]);
+    b.push([11, 6, wz - 1, 1, 1, 5, 0x94a3b8, 'primary', false]);
+  }
+
+  // L7: Aged-bronze verdigris slate overhanging eaves, carved stone corbel brackets & stepped corbie-gables
+  for (let cx = -19; cx <= 19; cx += 4) {
+    b.push([cx, 27, 16, 1, 2, 2, 0x64748b, 'primary', false]);
+    b.push([cx, 27, -2, 1, 2, 2, 0x64748b, 'primary', false]);
+  }
+  b.push([-22, 29, -2, 44, 2, 21, 0x115e59, 'secondary', true, 'bronze_slate', 0x0f766e]);
+  b.push([-19, 31, 0, 38, 2, 17, 0x0f766e, 'secondary', true, 'bronze_slate', 0x134e4a]);
+  b.push([-16, 33, 2, 32, 2, 13, 0x115e59, 'secondary', true, 'bronze_slate', 0x0f766e]);
+  b.push([-13, 35, 4, 26, 2, 9, 0x134e4a, 'secondary', true, 'bronze_slate', 0x115e59]);
+  b.push([-10, 37, 6, 20, 2, 5, 0x0f766e, 'secondary', false, 'bronze_slate', 0x2dd4bf]);
+  b.push([-11, 39, 8, 22, 1, 1, 0xd97706, 'fixed', false, 'rivet_pipe', 0xfbbf24]);
+  // Stepped corbie-gable stone merlons on West & East gable ends
+  for (let s = 0; s < 4; s += 1) {
+    const gy = 29 + s * 2;
+    const z0 = 1 + s * 2;
+    const dz = 15 - s * 4;
+    b.push([-21, gy, z0, 1, 3, dz, 0x334155, 'primary', false, 'basalt_ashlar', 0x94a3b8]);
+    b.push([20, gy, z0, 1, 3, dz, 0x334155, 'primary', false, 'basalt_ashlar', 0x94a3b8]);
+  }
+  // Rear T-wing stepped bronze-slate roof
+  b.push([-13, 27, -20, 26, 2, 21, 0x115e59, 'secondary', true, 'bronze_slate', 0x0f766e]);
+  b.push([-10, 29, -19, 20, 2, 19, 0x0f766e, 'secondary', true, 'bronze_slate', 0x134e4a]);
+  b.push([-7, 31, -18, 14, 2, 17, 0x134e4a, 'secondary', false, 'bronze_slate', 0x115e59]);
+
+  // L8: Wrought-iron cantilever assay balance-scale guild signboard on front-right pilaster
+  b.push([5, 11, 17, 1, 1, 4, 0x1e293b, 'fixed', false]);
+  b.push([5, 8, 18, 1, 3, 3, 0xfbbf24, 'secondary', false, 'anvil_relief', 0xb45309]);
+
+  // L9: Amber miner-lamp wall sconces flanking portal & side corners
+  for (const lx of [-7, 6]) {
+    b.push([lx, 7, 17, 1, 1, 1, 0x1e293b, 'fixed', false]);
+    b.push([lx, 8, 17, 1, 2, 1, 0xfbbf24, 'secondary', false, 'diamond_grille', 0xfef047]);
+  }
+
+  // L10: Wall-adjacent ore crates, brass-hooped malt casks & dwarven anvil on ironwood stump (clear of gx=-4..4!)
+  b.push([-13, 1, 16, 3, 3, 2, 0x78350f, 'primary', false, 'oak_stave', 0x4a2e1b]);
+  b.push([-13, 4, 16, 3, 1, 2, 0x38bdf8, 'secondary', false, 'diamond_grille', 0xfbbf24]);
+  b.push([8, 1, 16, 3, 3, 2, 0x5c3a21, 'primary', false, 'oak_stave', 0xb45309]);
+  b.push([12, 1, 16, 2, 2, 2, 0x4a2e1b, 'fixed', false]);
+  b.push([12, 3, 16, 3, 2, 2, 0x94a3b8, 'primary', false, 'anvil_relief', 0x334155]);
+
+  return b;
+}
+
+function buildGeothermalBrewhouseBoxes() {
+  const b = [];
+  // L1: -2.6m (-13 * 0.2m) deep-grey basalt foundation & projecting plinth skirt (L-wing + porch + copper kettle pad)
+  b.push([-19, -13, -15, 38, 13, 20, 0x1e293b, 'fixed', true, 'basalt_ashlar', 0x334155]);
+  b.push([1, -13, 5, 18, 13, 14, 0x1e293b, 'fixed', true, 'basalt_ashlar', 0x334155]);
+  b.push([-15, -13, 5, 16, 13, 6, 0x334155, 'fixed', true, 'basalt_ashlar', 0x475569]);
+  b.push([-24, -13, -11, 5, 14, 10, 0x1e293b, 'fixed', true, 'basalt_ashlar', 0x334155]);
+
+  // Ground floor slabs & projecting basalt plinth molding
+  b.push([-19, 0, -15, 38, 1, 20, 0x334155, 'primary', true]);
+  b.push([1, 0, 5, 18, 1, 14, 0x334155, 'primary', true]);
+  b.push([-15, 0, 5, 16, 1, 6, 0x475569, 'primary', true]);
+  b.push([2, 1, 18, 16, 3, 1, 0x334155, 'primary', true, 'basalt_ashlar', 0x475569]);
+  b.push([-19, 1, -15, 38, 3, 1, 0x334155, 'primary', true, 'basalt_ashlar', 0x475569]);
+
+  // L2: Main nave walls with 1.6m x 2.4m unobstructed +Z doorway (gx: -10..-2, gy: 1..13 clear!)
+  b.push([-18, 1, 2, 8, 26, 2, 0x475569, 'primary', true, 'basalt_ashlar', 0x64748b]);
+  b.push([-10, 13, 2, 8, 14, 2, 0x475569, 'primary', true, 'basalt_ashlar', 0x64748b]);
+  b.push([-2, 1, 2, 4, 26, 2, 0x475569, 'primary', true, 'basalt_ashlar', 0x64748b]);
+  b.push([-18, 1, -14, 2, 26, 16, 0x475569, 'primary', true, 'basalt_ashlar', 0x334155]);
+  b.push([-16, 1, -14, 32, 26, 2, 0x475569, 'primary', true, 'basalt_ashlar', 0x334155]);
+  b.push([16, 1, -14, 2, 26, 18, 0x475569, 'primary', true, 'basalt_ashlar', 0x334155]);
+
+  // Front-right L-wing taproom walls (gx = 2..18, gz = 4..18)
+  b.push([2, 1, 4, 2, 24, 14, 0x475569, 'primary', true, 'basalt_ashlar', 0x64748b]);
+  b.push([16, 1, 4, 2, 24, 14, 0x475569, 'primary', true, 'basalt_ashlar', 0x64748b]);
+  b.push([4, 1, 16, 12, 24, 2, 0x475569, 'primary', true, 'basalt_ashlar', 0x64748b]);
+
+  // Stepped corbie-gable buttresses & interlocking corner quoins (< 1.4m bay spacing)
+  for (const bx of [-18, -12, -5, 2, 9, 17]) {
+    b.push([bx, 1, -15, 1, 25, 1, 0x1e293b, 'primary', false, 'basalt_ashlar', 0x94a3b8]);
+  }
+  for (const bz of [-14, -7, 0, 6, 12, 17]) {
+    b.push([18, 1, bz, 1, 23, 1, 0x1e293b, 'primary', false, 'basalt_ashlar', 0x94a3b8]);
+  }
+  for (const bx of [2, 7, 12, 17]) {
+    b.push([bx, 1, 18, 1, 23, 1, 0x1e293b, 'primary', false, 'basalt_ashlar', 0x94a3b8]);
+  }
+
+  // Second-story malt-drying loft slabs & brass-riveted structural girdle bands
+  b.push([-16, 14, -12, 32, 1, 14, 0x78350f, 'fixed', true]);
+  b.push([4, 14, 4, 12, 1, 12, 0x78350f, 'fixed', true]);
+  b.push([2, 14, 18, 16, 2, 1, 0xb45309, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
+  b.push([-19, 14, -15, 38, 2, 1, 0xb45309, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
+
+  // L3: Dwarven anvil-and-barley geometric stone relief panels on taproom gable & nave front
+  b.push([6, 17, 18, 8, 5, 1, 0x334155, 'secondary', false, 'anvil_relief', 0xd97706]);
+  b.push([-8, 17, 4, 5, 5, 1, 0x334155, 'secondary', false, 'anvil_relief', 0x94a3b8]);
+
+  // L4: Giant exterior riveted burnished-copper mash kettle + climbing geothermal brass pipes & steam exhaust chimney
+  b.push([-23, 1, -10, 5, 12, 8, 0xb45309, 'secondary', true, 'rivet_pipe', 0xd97706]);
+  b.push([-22, 13, -9, 3, 3, 6, 0xc2410c, 'secondary', true, 'rivet_pipe', 0xfbbf24]);
+  b.push([-21, 16, -7, 2, 6, 2, 0xd97706, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
+  b.push([-19, 20, -7, 2, 2, 2, 0xfbbf24, 'secondary', false]);
+  // Secondary climbing copper steam pipe along L-wing inner courtyard & front corner
+  b.push([1, 1, 5, 1, 22, 2, 0xb45309, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
+  b.push([10, 1, -12, 5, 38, 5, 0x1e293b, 'fixed', true, 'basalt_ashlar', 0x475569]);
+  b.push([9, 26, -13, 7, 2, 7, 0xb45309, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
+  b.push([9, 35, -13, 7, 2, 7, 0xb45309, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
+  b.push([11, 39, -11, 3, 2, 3, 0xf97316, 'secondary', false, 'diamond_grille', 0xfde047]);
+  b.push([10, 41, -12, 5, 1, 5, 0x115e59, 'secondary', false]);
+
+  // L5: Entry porch stone corner pier, stepped basalt doorway arch & riveted bronze-slate porch canopy (gx=-10..-2 open!)
+  b.push([-14, 1, 8, 2, 13, 2, 0x334155, 'primary', true, 'basalt_ashlar', 0x94a3b8]);
+  b.push([-12, 1, 4, 2, 13, 1, 0x1e293b, 'primary', true, 'basalt_ashlar', 0x94a3b8]);
+  b.push([-2, 1, 4, 2, 13, 1, 0x1e293b, 'primary', true, 'basalt_ashlar', 0x94a3b8]);
+  b.push([-15, 14, 4, 17, 2, 7, 0x115e59, 'secondary', true, 'bronze_slate', 0xb45309]);
+
+  // L6: Recessed iron-lattice diamond windows with steel shutters & basalt sills
+  for (const [wx, wy, wz, outZ] of [
+    [8, 6, 17, 18],
+    [-16, 6, 3, 4],
+    [-15, 18, 3, 4],
+    [-10, 7, -14, -15],
+    [2, 7, -14, -15],
+  ]) {
+    b.push([wx, wy, wz, 3, 5, 1, 0xf59e0b, 'secondary', false, 'diamond_grille', 0x1e293b]);
+    b.push([wx - 1, wy, outZ, 1, 5, 1, 0x475569, 'primary', false, 'oak_stave', 0x1e293b]);
+    b.push([wx + 3, wy, outZ, 1, 5, 1, 0x475569, 'primary', false, 'oak_stave', 0x1e293b]);
+    b.push([wx - 1, wy - 1, outZ, 5, 1, 1, 0x94a3b8, 'primary', false]);
+  }
+  for (const wz of [-8, 8]) {
+    b.push([17, 7, wz, 1, 5, 3, 0xf59e0b, 'secondary', false, 'diamond_grille', 0x1e293b]);
+    b.push([18, 6, wz - 1, 1, 1, 5, 0x94a3b8, 'primary', false]);
+  }
+
+  // L7: Aged-bronze verdigris slate overhanging eaves, stone corbels & stepped corbie-gable roofs
+  for (let cx = -18; cx <= 16; cx += 4) {
+    b.push([cx, 25, -15, 1, 2, 2, 0x64748b, 'primary', false]);
+  }
+  b.push([-20, 27, -16, 40, 2, 22, 0x115e59, 'secondary', true, 'bronze_slate', 0x0f766e]);
+  b.push([-17, 29, -14, 34, 2, 18, 0x0f766e, 'secondary', true, 'bronze_slate', 0x134e4a]);
+  b.push([-14, 31, -12, 28, 2, 14, 0x115e59, 'secondary', true, 'bronze_slate', 0x0f766e]);
+  b.push([-11, 33, -10, 22, 2, 10, 0x134e4a, 'secondary', true, 'bronze_slate', 0x2dd4bf]);
+  b.push([-12, 35, -7, 24, 1, 2, 0xd97706, 'fixed', false, 'rivet_pipe', 0xfbbf24]);
+  // L-wing stepped gable roof + stone corbels
+  b.push([1, 25, 3, 18, 2, 17, 0x115e59, 'secondary', true, 'bronze_slate', 0x0f766e]);
+  b.push([4, 27, 4, 12, 2, 15, 0x0f766e, 'secondary', true, 'bronze_slate', 0x134e4a]);
+  b.push([7, 29, 5, 6, 2, 13, 0x134e4a, 'secondary', false, 'bronze_slate', 0x2dd4bf]);
+  b.push([9, 31, 5, 2, 1, 13, 0xd97706, 'fixed', false]);
+
+  // L8: Wrought-iron cantilever malt-barrel tavern signboard on L-wing front corner
+  b.push([2, 12, 18, 1, 1, 4, 0x1e293b, 'fixed', false]);
+  b.push([2, 9, 19, 2, 3, 3, 0x78350f, 'secondary', false, 'oak_stave', 0xfbbf24]);
+
+  // L9: Amber miner-lamp wall sconces on porch pier & L-wing taproom facade
+  for (const [lx, lz] of [[-13, 10], [5, 18], [14, 18]]) {
+    b.push([lx, 7, lz, 1, 1, 1, 0x1e293b, 'fixed', false]);
+    b.push([lx, 8, lz, 1, 2, 1, 0xfbbf24, 'secondary', false, 'diamond_grille', 0xfef047]);
+  }
+
+  // L10: Wall-adjacent malt oak casks, iron-strapped ore/coal crate & cooper's anvil stump (clear of gx=-10..-2 doorway!)
+  b.push([-15, 1, 5, 3, 3, 3, 0x5c3a21, 'primary', false, 'oak_stave', 0xb45309]);
+  b.push([-15, 4, 5, 2, 2, 2, 0x78350f, 'primary', false, 'oak_stave', 0xfbbf24]);
+  b.push([12, 1, 18, 3, 2, 2, 0x4a2e1b, 'primary', false, 'oak_stave', 0x1e293b]);
+  b.push([-1, 1, 6, 2, 2, 2, 0x4a2e1b, 'fixed', false]);
+  b.push([-1, 3, 6, 2, 2, 2, 0x94a3b8, 'primary', false, 'anvil_relief', 0x334155]);
+
+  return b;
+}
+
 export const COPPERANVIL_ASSET_SPECS = Object.freeze([
   // =========================================================================
   // 1. 建筑 (2 ArchitecturalMassingAndDecayBase entries, bounds.min.y === -2.6)
+  // Deep 10-Layer MagicaVoxel Copperanvil Dwarven Facade Relief (Round C5)
   // =========================================================================
   {
     id: 'c3_ca_bld_stepped_gable_assay_guildhall',
@@ -22,7 +272,7 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
     tags: ['culture', 'commonwealth_copperanvil', 'building', 'assay_guildhall', 'stepped_gable'],
     voxelSizeMeters: 0.2,
     allowSubmergedBelowZero: true,
-    declaredVertices: 804,
+    declaredVertices: 15976,
     declaredDrawCalls: 3,
     sharedMaterialKeys: [
       'voxel_copperanvil_basalt_ashlar',
@@ -33,53 +283,15 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
       buildingRole: 'assay_guildhall',
       massingTopology: 'T_junction',
       stories: 2,
-      primaryWidthM: 8.0,
-      primaryDepthM: 6.8,
+      primaryWidthM: 8.8,
+      primaryDepthM: 7.6,
       primaryWallHeightM: 5.8,
       foundationSkirtDepthM: 2.6,
       doorClearWidthM: 1.6,
       doorClearHeightM: 2.4,
       doorPortalCenter: { x: 0, y: 1.2, z: 3.0 },
     },
-    boxes: [
-      // -2.6m (-13 * 0.2m) anti-floating basalt foundation skirts (T-junction footprint)
-      [-20, -13, 0, 40, 13, 16, 0x334155, 'fixed', true],
-      [-11, -13, -18, 22, 13, 18, 0x334155, 'fixed', true],
-      [-22, -13, 4, 2, 30, 6, 0x475569, 'primary', true],
-      [20, -13, 4, 2, 30, 6, 0x475569, 'primary', true],
-      // Ground floor basalt ashlar slabs (gy = 0..1)
-      [-20, 0, 0, 40, 1, 16, 0x475569, 'primary', true],
-      [-11, 0, -18, 22, 1, 18, 0x475569, 'primary', true],
-      // Front hall walls with 1.6m x 2.4m unobstructed +Z portal (gx: -4..4, gy: 1..13 open)
-      [-20, 1, 14, 16, 28, 2, 0x64748b, 'primary', true],
-      [4, 1, 14, 16, 28, 2, 0x64748b, 'primary', true],
-      [-4, 13, 14, 8, 16, 2, 0x64748b, 'primary', true],
-      [-20, 1, 0, 2, 28, 14, 0x475569, 'primary', true],
-      [18, 1, 0, 2, 28, 14, 0x475569, 'primary', true],
-      [-20, 1, 0, 9, 28, 2, 0x475569, 'primary', true],
-      [11, 1, 0, 9, 28, 2, 0x475569, 'primary', true],
-      // Rear T-stem assay hall walls
-      [-11, 1, -18, 2, 26, 18, 0x475569, 'primary', true],
-      [9, 1, -18, 2, 26, 18, 0x475569, 'primary', true],
-      [-9, 1, -18, 18, 26, 2, 0x475569, 'primary', true],
-      // Second-story walkable mezzanine slabs (y = 3.2m) & brass-riveted girdle band
-      [-18, 15, 2, 36, 1, 12, 0x78350f, 'fixed', true],
-      [-9, 15, -16, 18, 1, 16, 0x78350f, 'fixed', true],
-      [-20, 15, 16, 40, 2, 1, 0xd97706, 'secondary', false],
-      // Forge-amber stained lancet windows embedded in front & side walls
-      [-14, 18, 16, 4, 5, 1, 0xf59e0b, 'secondary', false],
-      [10, 18, 16, 4, 5, 1, 0xf59e0b, 'secondary', false],
-      // Oxidized verdigris-bronze stepped gable roof over front transverse hall
-      [-21, 29, -1, 42, 3, 18, 0x115e59, 'secondary', true],
-      [-18, 32, 2, 36, 3, 12, 0x0f766e, 'secondary', true],
-      [-15, 35, 5, 30, 3, 6, 0x134e4a, 'secondary', true],
-      [-12, 38, 7, 24, 2, 2, 0xd97706, 'fixed', false],
-      // Stepped gable roof over rear T-wing + geothermal assay blast chimney
-      [-12, 27, -19, 24, 3, 20, 0x115e59, 'secondary', true],
-      [-8, 30, -17, 16, 3, 17, 0x0f766e, 'secondary', true],
-      [-3, 1, -16, 6, 41, 6, 0x334155, 'fixed', true],
-      [-2, 42, -15, 4, 2, 4, 0xf97316, 'secondary', false],
-    ],
+    boxes: buildAssayGuildhallBoxes(),
   },
 
   {
@@ -92,7 +304,7 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
     tags: ['culture', 'commonwealth_copperanvil', 'building', 'brewhouse', 'geothermal'],
     voxelSizeMeters: 0.2,
     allowSubmergedBelowZero: true,
-    declaredVertices: 784,
+    declaredVertices: 13324,
     declaredDrawCalls: 3,
     sharedMaterialKeys: [
       'voxel_copperanvil_basalt_ashlar',
@@ -103,55 +315,15 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
       buildingRole: 'malt_brewhouse',
       massingTopology: 'L_wing',
       stories: 2,
-      primaryWidthM: 7.6,
-      primaryDepthM: 6.4,
+      primaryWidthM: 8.6,
+      primaryDepthM: 7.4,
       primaryWallHeightM: 5.4,
       foundationSkirtDepthM: 2.6,
       doorClearWidthM: 1.6,
       doorClearHeightM: 2.4,
       doorPortalCenter: { x: -1.2, y: 1.2, z: 0.6 },
     },
-    boxes: [
-      // -2.6m (-13 * 0.2m) basalt foundation skirts (L-wing + porch + copper kettle pier)
-      [-18, -13, -14, 36, 13, 18, 0x334155, 'fixed', true],
-      [2, -13, 4, 16, 13, 14, 0x334155, 'fixed', true],
-      [-14, -13, 4, 16, 13, 6, 0x475569, 'fixed', true],
-      [-22, -13, -10, 4, 14, 8, 0x334155, 'fixed', true],
-      // Ground floor slabs (gy = 0..1)
-      [-18, 0, -14, 36, 1, 18, 0x475569, 'primary', true],
-      [2, 0, 4, 16, 1, 14, 0x475569, 'primary', true],
-      [-14, 0, 4, 16, 1, 6, 0x64748b, 'primary', true],
-      // Main nave walls with 1.6m x 2.4m open +Z doorway (gx: -10..-2, gy: 1..13 clear)
-      [-18, 1, 2, 8, 26, 2, 0x64748b, 'primary', true],
-      [-10, 13, 2, 8, 14, 2, 0x64748b, 'primary', true],
-      [-2, 1, 2, 4, 26, 2, 0x64748b, 'primary', true],
-      [-18, 1, -14, 2, 26, 16, 0x475569, 'primary', true],
-      [-16, 1, -14, 32, 26, 2, 0x475569, 'primary', true],
-      [16, 1, -14, 2, 26, 18, 0x475569, 'primary', true],
-      // Front-right L-wing taproom walls
-      [2, 1, 4, 2, 24, 14, 0x64748b, 'primary', true],
-      [16, 1, 4, 2, 24, 14, 0x64748b, 'primary', true],
-      [4, 1, 16, 12, 24, 2, 0x64748b, 'primary', true],
-      [8, 6, 18, 4, 5, 1, 0xfbbf24, 'secondary', false],
-      // Entry porch stone corner pier & lean-to brass-trimmed roof
-      [-14, 1, 8, 2, 13, 2, 0x475569, 'primary', true],
-      [-14, 14, 4, 16, 2, 6, 0xb45309, 'secondary', true],
-      // Second-story malt-drying loft slabs
-      [-16, 14, -12, 32, 1, 14, 0x78350f, 'fixed', true],
-      [4, 14, 4, 12, 1, 12, 0x78350f, 'fixed', true],
-      // Exterior riveted burnished-copper mash kettle & brass steam conduit
-      [-22, 1, -9, 4, 12, 6, 0xb45309, 'secondary', true],
-      [-20, 13, -7, 2, 5, 2, 0xd97706, 'secondary', false],
-      [-18, 16, -7, 2, 2, 2, 0xd97706, 'secondary', false],
-      // Stepped verdigris-bronze roofs over main nave and L-wing + geothermal chimney
-      [-19, 27, -15, 38, 3, 20, 0x115e59, 'secondary', true],
-      [-15, 30, -12, 30, 3, 14, 0x0f766e, 'secondary', true],
-      [-11, 33, -9, 22, 3, 8, 0x134e4a, 'secondary', true],
-      [1, 25, 3, 18, 3, 16, 0x115e59, 'secondary', true],
-      [5, 28, 5, 10, 3, 12, 0x0f766e, 'secondary', false],
-      [10, 1, -12, 4, 38, 4, 0x334155, 'fixed', true],
-      [11, 39, -11, 2, 2, 2, 0xf97316, 'secondary', false],
-    ],
+    boxes: buildGeothermalBrewhouseBoxes(),
   },
 
   // =========================================================================

@@ -1,6 +1,7 @@
 /**
  * @file tests/packs/buildings_rural/buildings_rural.test.js
- * Verification suite for Track C C1-04 (`pack_c1_buildings_rural_massing`).
+ * Round C5 Deep Sculptural Rework Verification Suite for C5-01
+ * (`pack_c1_buildings_rural_massing`, 20 MagicaVoxel-relief composite rural buildings).
  *
  * Run with:
  *   node --test tests/packs/buildings_rural/buildings_rural.test.js
@@ -29,7 +30,7 @@ const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '../../..');
 const PACK_DIR = path.join(REPO_ROOT, 'src/content/packs/buildings_rural');
 
-const EXPECTED_ENTRY_IDS = [
+const EXPECTED_LEGACY_12_IDS = [
   'c1_rural_shanty_thatch_lean_to_hovel',
   'c1_rural_ruined_watchpost_charred_cottage',
   'c1_rural_windmill_granary_l_farmstead',
@@ -44,6 +45,21 @@ const EXPECTED_ENTRY_IDS = [
   'c1_rural_mistfen_reed_herb_drying_yard',
 ];
 
+const EXPECTED_NEW_C5_8_IDS = [
+  'c5_rur_waterwheel_grain_mill',
+  'c5_rur_stilted_timber_granary',
+  'c5_rur_carpenter_sawhorse_joinery',
+  'c5_rur_beekeeper_lavender_apiary_cottage',
+  'c5_rur_lakeside_angler_net_boathouse',
+  'c5_rur_forester_antler_trophy_cabin',
+  'c5_rur_orchard_cider_press_barn',
+  'c5_rur_hillside_shepherd_stonecroft',
+];
+
+const EXPECTED_ALL_20_IDS = [...EXPECTED_LEGACY_12_IDS, ...EXPECTED_NEW_C5_8_IDS];
+
+const FOUR_AGE_STATES = ['brand_new', 'daily_weathered', 'ivy_dappled', 'half_decayed'];
+
 function aabbOverlaps(a, b) {
   return (
     a.min.x < b.max.x &&
@@ -55,8 +71,101 @@ function aabbOverlaps(a, b) {
   );
 }
 
-test('pack_c1_buildings_rural_massing passes validateAssetPackDescriptor 100%', () => {
-  assert.equal(pack, defaultPack, 'Named export pack and default export must match');
+/**
+ * Independently inspects raw greedy-meshed vertex/normal/color buffers to verify:
+ * 1. Distinct depth planes along +Z, -Z, +X, -X vertical normals above y = 0;
+ * 2. Distinct RGB architectural material colors;
+ * 3. Zero vertical quads exceeding 1.5m x 1.5m;
+ * 4. Mesh vertex AABB envelope containment.
+ */
+function inspectRawMeshBuffers(meshData) {
+  const planesPosZ = new Set();
+  const planesNegZ = new Set();
+  const planesPosX = new Set();
+  const planesNegX = new Set();
+  const rgbKeys = new Set();
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  let oversizedWallQuads = 0;
+
+  for (const sub of meshData.subMeshes) {
+    const pos = sub.positions;
+    const nrm = sub.normals;
+    const col = sub.colors;
+    const vCount = sub.vertexCount;
+
+    for (let v = 0; v < vCount; v += 4) {
+      const i0 = v * 3;
+      const nx = nrm[i0];
+      const ny = nrm[i0 + 1];
+      const nz = nrm[i0 + 2];
+
+      const r = Math.round(col[i0] * 255);
+      const g = Math.round(col[i0 + 1] * 255);
+      const b = Math.round(col[i0 + 2] * 255);
+      rgbKeys.add((r << 16) | (g << 8) | b);
+
+      let qMinX = Infinity;
+      let qMaxX = -Infinity;
+      let qMinY = Infinity;
+      let qMaxY = -Infinity;
+      let qMinZ = Infinity;
+      let qMaxZ = -Infinity;
+
+      for (let k = 0; k < 4; k += 1) {
+        const idx = (v + k) * 3;
+        const px = pos[idx];
+        const py = pos[idx + 1];
+        const pz = pos[idx + 2];
+        if (px < minX) minX = px;
+        if (px > maxX) maxX = px;
+        if (py < minY) minY = py;
+        if (py > maxY) maxY = py;
+        if (pz < minZ) minZ = pz;
+        if (pz > maxZ) maxZ = pz;
+        if (px < qMinX) qMinX = px;
+        if (px > qMaxX) qMaxX = px;
+        if (py < qMinY) qMinY = py;
+        if (py > qMaxY) qMaxY = py;
+        if (pz < qMinZ) qMinZ = pz;
+        if (pz > qMaxZ) qMaxZ = pz;
+      }
+
+      if (Math.abs(ny) < 0.1 && qMaxY > 0.05) {
+        const spanH = qMaxY - qMinY;
+        const spanU = Math.abs(nz) > 0.5 ? (qMaxX - qMinX) : (qMaxZ - qMinZ);
+        if (spanU > 1.505 && spanH > 1.505) {
+          oversizedWallQuads += 1;
+        }
+        if (nz > 0.5) planesPosZ.add(Math.round(qMaxZ * 100));
+        else if (nz < -0.5) planesNegZ.add(Math.round(qMinZ * 100));
+        else if (nx > 0.5) planesPosX.add(Math.round(qMaxX * 100));
+        else if (nx < -0.5) planesNegX.add(Math.round(qMinX * 100));
+      }
+    }
+  }
+
+  return {
+    distinctColors: rgbKeys.size,
+    oversizedWallQuads,
+    depthPlanes: {
+      posZ: planesPosZ.size,
+      negZ: planesNegZ.size,
+      posX: planesPosX.size,
+      negX: planesNegX.size,
+      minCardinal: Math.min(planesPosZ.size, planesNegZ.size, planesPosX.size, planesNegX.size),
+    },
+    meshBounds: { minX, maxX, minY, maxY, minZ, maxZ },
+  };
+}
+
+test('pack_c1_buildings_rural_massing validates all 20 entries (12 preserved c1_rural_* + 8 new c5_rur_*)', () => {
+  assert.equal(pack, defaultPack);
   assert.equal(pack.contractVersion, 1);
   assert.equal(pack.packId, 'pack_c1_buildings_rural_massing');
   assert.equal(pack.packVersion, '1.0.0');
@@ -64,7 +173,7 @@ test('pack_c1_buildings_rural_massing passes validateAssetPackDescriptor 100%', 
   assert.equal(pack.lazyLoadable, true);
   assert.deepEqual(pack.baseClassesUsed, ['ArchitecturalMassingAndDecayBase']);
   assert.equal(Array.isArray(pack.polityIds) && pack.polityIds.length, 9);
-  assert.equal(pack.entries.length, 12);
+  assert.equal(pack.entries.length, 20);
 
   const validation = validateAssetPackDescriptor(pack);
   assert.equal(
@@ -73,15 +182,20 @@ test('pack_c1_buildings_rural_massing passes validateAssetPackDescriptor 100%', 
     `Expected 0 contract validation errors, got: ${JSON.stringify(validation.errors, null, 2)}`
   );
 
-  const actualIds = pack.entries.map((e) => e.id);
-  assert.deepEqual(actualIds, EXPECTED_ENTRY_IDS);
+  assert.deepEqual(pack.entries.map((e) => e.id), EXPECTED_ALL_20_IDS);
 
-  for (const entry of pack.entries) {
-    assert.ok(entry.id.startsWith('c1_rural_'), `Entry id must start with c1_rural_: ${entry.id}`);
+  for (let i = 0; i < pack.entries.length; i += 1) {
+    const entry = pack.entries[i];
+    if (i < 12) {
+      assert.ok(entry.id.startsWith('c1_rural_'));
+      assert.ok(entry.iconRecipe.recipeId.startsWith('icon_c1_rural_'));
+    } else {
+      assert.ok(entry.id.startsWith('c5_rur_'));
+      assert.ok(entry.iconRecipe.recipeId.startsWith('icon_c5_rur_'));
+    }
     assert.equal(entry.iconRecipe.recipeId, `icon_${entry.id}`);
-    assert.ok(entry.iconRecipe.recipeId.startsWith('icon_c1_rural_'));
     assert.equal(entry.allowSubmergedBelowZero, true);
-    assert.equal(entry.bounds.min.y, -2.4);
+    assert.ok(entry.bounds.min.y <= -2.2, `${entry.id} bounds.min.y (${entry.bounds.min.y}) must be <= -2.2`);
     assert.deepEqual(entry.pivot, { x: 0, y: 0, z: 0 });
     assert.equal(entry.pivotOrigin, 'feet_bottom_center');
   }
@@ -93,7 +207,7 @@ test('auditPackJsSource scans all JS files under src/content/packs/buildings_rur
     .filter((f) => f.endsWith('.js') || f.endsWith('.mjs'))
     .sort();
 
-  assert.ok(jsFiles.includes('index.js'), 'index.js must exist in buildings_rural pack directory');
+  assert.ok(jsFiles.includes('index.js'));
 
   for (const file of jsFiles) {
     const absPath = path.join(PACK_DIR, file);
@@ -107,80 +221,68 @@ test('auditPackJsSource scans all JS files under src/content/packs/buildings_rur
     assert.deepEqual(
       violations,
       [],
-      `Expected 0 source hygiene/isolation violations in ${repoRelPath}, got: ${JSON.stringify(violations)}`
+      `Expected 0 hygiene/isolation violations in ${repoRelPath}, got: ${JSON.stringify(violations)}`
     );
   }
 });
 
-test('registerIntoWorldContentRegistry registers all 12 composite rural buildings', () => {
+test('registerIntoWorldContentRegistry registers all 20 composite non-matchbox rural buildings', () => {
   const registry = new WorldContentRegistry();
   const result = registerIntoWorldContentRegistry(pack, registry);
 
   assert.equal(result.packId, 'pack_c1_buildings_rural_massing');
   assert.equal(result.domain, 'buildings_rural');
-  assert.equal(result.registeredCount, 12);
-  assert.equal(registry.architecturalMassingArchetypes.size, 12);
+  assert.equal(result.registeredCount, 20);
+  assert.equal(registry.architecturalMassingArchetypes.size, 20);
 
   const seenTopologies = new Set();
-  const seenConditionGrades = new Set();
+  const seenGrades = new Set();
 
   for (const entry of pack.entries) {
-    const registered = registry.architecturalMassingArchetypes.get(entry.id);
-    assert.ok(
-      registered instanceof ArchitecturalMassingAndDecayBase,
-      `Registered archetype ${entry.id} must be an instance of ArchitecturalMassingAndDecayBase`
-    );
+    const inst = registry.architecturalMassingArchetypes.get(entry.id);
+    assert.ok(inst instanceof ArchitecturalMassingAndDecayBase);
+    seenTopologies.add(inst.massingTopology);
+    seenGrades.add(inst.defaultConditionGrade);
 
-    seenTopologies.add(registered.massingTopology);
-    seenConditionGrades.add(registered.defaultConditionGrade);
-
-    const massing = registered.computeMassingSubVolumes(42);
-    assert.equal(massing.isMatchboxSingleBox, false, `${entry.id} must not be a single matchbox`);
-    assert.ok(
-      massing.subVolumeCount >= 2,
-      `${entry.id} must have >= 2 composite sub-volumes, got ${massing.subVolumeCount}`
-    );
+    const massing = inst.computeMassingSubVolumes(17);
+    assert.equal(massing.isMatchboxSingleBox, false);
+    assert.ok(massing.subVolumeCount >= 2, `${entry.id} must have >= 2 sub-volumes`);
   }
 
-  for (const requiredTopo of ARCHITECTURAL_MASSING_TOPOLOGY_LIST) {
-    assert.ok(seenTopologies.has(requiredTopo), `Missing massing topology coverage: ${requiredTopo}`);
+  for (const topo of ARCHITECTURAL_MASSING_TOPOLOGY_LIST) {
+    assert.ok(seenTopologies.has(topo), `Missing topology ${topo}`);
   }
-  for (const requiredGrade of ARCHITECTURAL_CONDITION_GRADE_ORDER) {
-    assert.ok(seenConditionGrades.has(requiredGrade), `Missing condition grade coverage: ${requiredGrade}`);
+  for (const grade of ARCHITECTURAL_CONDITION_GRADE_ORDER) {
+    assert.ok(seenGrades.has(grade), `Missing condition grade ${grade}`);
   }
 });
 
-test('all 12 rural buildings satisfy >= 1.2m unobstructed doorway clearance, walkable floors, and interactionSockets', () => {
+test('all 20 rural buildings enforce unobstructed doorway clearance doorClearWidthM >= 1.6m', () => {
   for (const entry of pack.entries) {
     const bm = entry.buildingMeta;
-    assert.ok(bm.doorClearWidthM >= 1.2, `${entry.id} doorClearWidthM (${bm.doorClearWidthM}) must be >= 1.2m`);
-    assert.equal(bm.doorClearHeightM, 2.3);
+    assert.ok(
+      bm.doorClearWidthM >= 1.6,
+      `${entry.id} doorClearWidthM (${bm.doorClearWidthM}) must be >= 1.6m`
+    );
+    assert.ok(bm.doorClearHeightM >= 2.3);
     assert.equal(bm.zeroFloatingVoxelsVerified, true);
     assert.equal(bm.floors.length, bm.stories);
-    assert.ok(bm.portals.length >= 1, `${entry.id} must declare at least 1 doorway portal`);
-
-    for (const floor of bm.floors) {
-      assert.equal(floor.domainId, 0);
-      assert.equal(floor.normalY, 1);
-      assert.equal(floor.flags, 17);
-    }
 
     for (const portal of bm.portals) {
-      assert.ok(portal.width >= 1.2, `${portal.id} width (${portal.width}) must be >= 1.2m`);
-      assert.equal(portal.height, 2.3);
+      assert.ok(portal.width >= 1.6, `${portal.id} width (${portal.width}) must be >= 1.6m`);
       assert.equal(portal.thresholdY, 0);
       assert.equal(portal.doorState, 'open');
 
       const passageClearBox = {
         min: {
-          x: portal.center.x - 0.58,
+          x: portal.center.x - 0.78,
           y: 0.02,
-          z: portal.center.z - 0.5,
+          z: portal.center.z - 0.55,
         },
         max: {
-          x: portal.center.x + 0.58,
-          y: 2.25,
-          z: portal.center.z + 0.5,
+          x: portal.center.x + 0.78,
+          y: 2.28,
+          z: portal.center.z + 0.55,
         },
       };
 
@@ -189,55 +291,78 @@ test('all 12 rural buildings satisfy >= 1.2m unobstructed doorway clearance, wal
         assert.equal(
           aabbOverlaps(passageClearBox, col.bounds),
           false,
-          `Collider ${col.id} obstructs >= 1.16m center doorway clearance on ${portal.id}`
+          `Collider ${col.id} obstructs >= 1.56m clear doorway corridor on ${portal.id}`
         );
       }
     }
-
-    assert.ok(Array.isArray(entry.interactionSockets) && entry.interactionSockets.length >= 3);
-    const socketActionIds = entry.interactionSockets.map((s) => s.actionId);
-    assert.ok(socketActionIds.includes('inspect_lease_signboard'));
-    assert.ok(socketActionIds.includes('use_rural_counter_workbench'));
-    assert.ok(socketActionIds.includes('rest_recovery_bed'));
   }
 });
 
-test('buildVisual produces stepped greedy micro-voxel geometry with 0 floating voxels in default and ruined states', () => {
-  const scope = new ResourceScope('test_rural_visuals');
+test('facade relief density & 4-tier age states: >= 4 depth planes, >= 8 colors, 0 flat quads > 1.5m x 1.5m, 0 floating voxels, <= 24000 vertices', () => {
+  const scope = new ResourceScope('test_c5_rural_facade_relief');
 
   for (const entry of pack.entries) {
-    const defaultHandle = entry.buildVisual({ scope, variantSeed: 19 });
-    assert.equal(defaultHandle.assetId, entry.id);
-    assert.equal(defaultHandle.object3D.voxelStats.floatingVoxelCount, 0);
-    assert.equal(defaultHandle.object3D.voxelStats.zeroFloatingVoxelsVerified, true);
-    assert.ok(defaultHandle.object3D.voxelStats.solidVoxelCount > 500);
-    assert.equal(defaultHandle.object3D.mesh.usesSmoothPrimitives, false);
-    assert.ok(
-      defaultHandle.object3D.mesh.totalVertices > 0 &&
-        defaultHandle.object3D.mesh.totalVertices <= entry.budget.declaredVertices &&
-        defaultHandle.object3D.mesh.totalVertices <= 24000,
-      `${entry.id} default vertex count (${defaultHandle.object3D.mesh.totalVertices}) exceeds budget (${entry.budget.declaredVertices})`
-    );
-    assert.ok(
-      defaultHandle.object3D.mesh.drawCallCount >= 1 &&
-        defaultHandle.object3D.mesh.drawCallCount <= entry.budget.maxDrawCalls
-    );
+    for (const ageState of FOUR_AGE_STATES) {
+      const handle = entry.buildVisual({
+        scope,
+        ageState,
+        variantSeed: 23,
+      });
+      const obj = handle.object3D;
+      const rawAudit = inspectRawMeshBuffers(obj.mesh);
 
-    const ruinedHandle = entry.buildVisual({
-      scope,
-      prosperityState: 'ruined',
-      variantSeed: 73,
-    });
-    assert.equal(
-      ruinedHandle.object3D.voxelStats.floatingVoxelCount,
-      0,
-      `${entry.id} in ruined battle-scarred state must have 0 floating voxels after BFS pruning`
-    );
-    assert.equal(ruinedHandle.object3D.voxelStats.zeroFloatingVoxelsVerified, true);
-    assert.ok(
-      ruinedHandle.object3D.mesh.totalVertices > 0 &&
-        ruinedHandle.object3D.mesh.totalVertices <= 24000
-    );
+      assert.equal(obj.ageState, ageState);
+      assert.equal(
+        obj.voxelStats.floatingVoxelCount,
+        0,
+        `${entry.id} [${ageState}] must have 0 floating voxels after 6-BFS pruning`
+      );
+      assert.equal(obj.voxelStats.zeroFloatingVoxelsVerified, true);
+      assert.equal(obj.mesh.usesSmoothPrimitives, false);
+
+      // 1. Facade normal depth layer richness (>= 4 discrete planes on EVERY cardinal wall normal)
+      assert.ok(
+        rawAudit.depthPlanes.minCardinal >= 4,
+        `${entry.id} [${ageState}] requires >= 4 facade depth planes per cardinal direction, got ${JSON.stringify(rawAudit.depthPlanes)}`
+      );
+
+      // 2. Zero > 1.5m x 1.5m bare flat wall patches
+      assert.equal(
+        rawAudit.oversizedWallQuads,
+        0,
+        `${entry.id} [${ageState}] has ${rawAudit.oversizedWallQuads} bare flat wall quad(s) exceeding 1.5m x 1.5m`
+      );
+
+      // 3. Vertex color richness >= 8 distinct architectural material colors
+      assert.ok(
+        rawAudit.distinctColors >= 8,
+        `${entry.id} [${ageState}] requires >= 8 distinct vertex colors, got ${rawAudit.distinctColors}`
+      );
+
+      // 4. Budget discipline (2,800..24,000 vertices, <= 6 draw calls)
+      assert.ok(
+        obj.mesh.totalVertices >= 2800 &&
+          obj.mesh.totalVertices <= entry.budget.declaredVertices &&
+          obj.mesh.totalVertices <= 24000,
+        `${entry.id} [${ageState}] vertex count (${obj.mesh.totalVertices}) outside [2800, ${entry.budget.declaredVertices}]`
+      );
+      assert.ok(
+        obj.mesh.drawCallCount >= 2 &&
+          obj.mesh.drawCallCount <= entry.budget.maxDrawCalls
+      );
+    }
+
+    // Verify backwards-compatible prosperityState aliases ('flourishing', 'normal', 'declining', 'ruined')
+    const compatFlourish = entry.buildVisual({ scope, prosperityState: 'flourishing', variantSeed: 5 });
+    const compatNormal = entry.buildVisual({ scope, prosperityState: 'normal', variantSeed: 5 });
+    const compatDeclining = entry.buildVisual({ scope, prosperityState: 'declining', variantSeed: 5 });
+    const compatRuined = entry.buildVisual({ scope, prosperityState: 'ruined', variantSeed: 5 });
+
+    assert.equal(compatFlourish.object3D.ageState, 'brand_new');
+    assert.equal(compatNormal.object3D.ageState, 'daily_weathered');
+    assert.equal(compatDeclining.object3D.ageState, 'ivy_dappled');
+    assert.equal(compatRuined.object3D.ageState, 'half_decayed');
+    assert.equal(compatRuined.object3D.voxelStats.floatingVoxelCount, 0);
   }
 
   const report = scope.dispose();

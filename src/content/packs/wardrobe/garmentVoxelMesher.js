@@ -2,7 +2,7 @@
  * @file src/content/packs/wardrobe/garmentVoxelMesher.js
  * Zero-dependency micro-voxel garment shell grid, dual-channel dynamic dye resolver,
  * fixed hardware metal channel separator, and 2-bucket 2D greedy quad mesher for
- * Track C C2-05 (`pack_c2_wardrobe_fashion_dyes`).
+ * Track C C2-05 / C5-10 (`pack_c2_wardrobe_fashion_dyes`).
  *
  * Strict hygiene:
  * - Zero external package imports and zero core engine/world/systems/ui imports.
@@ -26,8 +26,13 @@ export const WARDROBE_SHARED_MATERIAL_KEYS = Object.freeze([
 ]);
 
 /**
- * Canonical monotonic shell clearance offset (in meters) indexed by GarmentShellLayer (1..4).
- * Strictly within (0, 0.12]m and aligned with src/contracts/Rig.d.ts shell layer bands.
+ * Canonical default shell clearance offset (in meters) indexed by GarmentShellLayer (1..4).
+ * Individual garments may specify fine-grained `spec.shellOffsetMeters` strictly within
+ * their layer's non-overlapping clearance band from src/contracts/Rig.d.ts:
+ * - Layer 1: [0.008, 0.015]m
+ * - Layer 2: [0.018, 0.030]m
+ * - Layer 3: (0.030, 0.050]m
+ * - Layer 4: (0.050, 0.090]m
  */
 export const SHELL_OFFSET_BY_LAYER = Object.freeze({
   1: 0.012,
@@ -35,6 +40,20 @@ export const SHELL_OFFSET_BY_LAYER = Object.freeze({
   3: 0.038,
   4: 0.068,
 });
+
+export const SHELL_LAYER_BANDS = Object.freeze({
+  1: Object.freeze({ min: 0.008, max: 0.015 }),
+  2: Object.freeze({ min: 0.018, max: 0.030 }),
+  3: Object.freeze({ min: 0.030, max: 0.050 }),
+  4: Object.freeze({ min: 0.050, max: 0.090 }),
+});
+
+export function resolveSpecShellOffset(spec) {
+  if (spec && typeof spec.shellOffsetMeters === 'number' && Number.isFinite(spec.shellOffsetMeters)) {
+    return spec.shellOffsetMeters;
+  }
+  return SHELL_OFFSET_BY_LAYER[spec.shellLayer];
+}
 
 const NEG_FACE_BIT = 0x40000000;
 const BUCKET_BIT_SHIFT = 28;
@@ -54,8 +73,8 @@ export function parseDyeHex(rawHex, fallbackHex) {
 
 export function modulateHexShade(hex, shadeTier = SHADE_BASE) {
   let factor = 1.0;
-  if (shadeTier === SHADE_DARK) factor = 0.82;
-  else if (shadeTier === SHADE_LIGHT) factor = 1.14;
+  if (shadeTier === SHADE_DARK) factor = 0.80;
+  else if (shadeTier === SHADE_LIGHT) factor = 1.16;
   else return (hex & 0xffffff) >>> 0;
 
   const r = Math.max(2, Math.min(255, Math.round(((hex >>> 16) & 0xff) * factor)));
@@ -191,6 +210,38 @@ export class GarmentMicroVoxelGrid {
   }
 
   /**
+   * Stamps alternating embroidered piping stitches along an octagonal perimeter ring at height vy.
+   */
+  embroideredPipingRing(cx, cz, vy, rx, rz, channel = CH_SECONDARY) {
+    const arx = Math.max(2, rx | 0);
+    const arz = Math.max(2, rz | 0);
+    const outerCut = Math.round((arx + arz) * 0.74);
+    for (let dz = -arz; dz <= arz; dz += 1) {
+      for (let dx = -arx; dx <= arx; dx += 1) {
+        const adx = Math.abs(dx);
+        const adz = Math.abs(dz);
+        if (adx + adz > outerCut) continue;
+        const onEdge = adx === arx || adz === arz || adx + adz === outerCut;
+        if (!onEdge) continue;
+        const shade = ((dx + dz + vy) & 1) === 0 ? SHADE_LIGHT : SHADE_DARK;
+        if (channel === CH_PRIMARY) {
+          this.setPrimary(cx + dx, vy, cz + dz, shade);
+        } else {
+          this.setSecondary(cx + dx, vy, cz + dz, shade);
+        }
+      }
+    }
+  }
+
+  /**
+   * Stamps a 3D stepped metal buckle frame with contrasting center pin/tongue.
+   */
+  buckleClaspZ(cx, vy, vz, halfW, frameHex, pinHex = frameHex) {
+    this.box(cx - halfW, vy, vz, cx + halfW, vy + 2, vz, CH_FIXED, frameHex);
+    this.setFixed(cx, vy + 1, vz, pinHex);
+  }
+
+  /**
    * Shifts all solid voxels vertically so the lowest occupied voxel rests at vy === 0
    * (guaranteeing grounded localY === 0.0m matching bounds.min.y === 0).
    */
@@ -241,11 +292,11 @@ export class GarmentMicroVoxelGrid {
 
     if (ch === CH_FIXED) {
       const col = this.fixedColors[idx] & 0xffffff;
-      return ((2 << BUCKET_BIT_SHIFT) | col) >>> 0; // Bucket 1 (value 2 -> matIdx 1)
+      return ((2 << BUCKET_BIT_SHIFT) | col) >>> 0;
     }
     const baseHex = ch === CH_SECONDARY ? secondaryHex : primaryHex;
     const shaded = modulateHexShade(baseHex, this.shades[idx]);
-    return ((1 << BUCKET_BIT_SHIFT) | shaded) >>> 0; // Bucket 0 (value 1 -> matIdx 0)
+    return ((1 << BUCKET_BIT_SHIFT) | shaded) >>> 0;
   }
 
   countChannels() {
@@ -437,6 +488,7 @@ export function buildGarmentGreedyBuckets(grid, primaryHex, secondaryHex) {
  */
 export function buildGarmentVisualHandle(spec, grid, ctx = {}) {
   grid.normalizeGroundBase();
+  const resolvedShellOffset = resolveSpecShellOffset(spec);
   const primaryDyeHex = parseDyeHex(ctx && ctx.primaryDyeHex, spec.defaultPrimaryHex);
   const secondaryDyeHex = parseDyeHex(ctx && ctx.secondaryDyeHex, spec.defaultSecondaryHex);
   const channelCounts = grid.countChannels();
@@ -612,7 +664,7 @@ export function buildGarmentVisualHandle(spec, grid, ctx = {}) {
     assetId: spec.id,
     slot: spec.slot,
     shellLayer: spec.shellLayer,
-    shellOffsetMeters: SHELL_OFFSET_BY_LAYER[spec.shellLayer],
+    shellOffsetMeters: resolvedShellOffset,
     domain: 'wardrobe',
     position: { x: 0, y: 0, z: 0 },
     rotation: { x: 0, y: 0, z: 0 },
@@ -634,7 +686,7 @@ export function buildGarmentVisualHandle(spec, grid, ctx = {}) {
       assetId: spec.id,
       slot: spec.slot,
       shellLayer: spec.shellLayer,
-      shellOffsetMeters: SHELL_OFFSET_BY_LAYER[spec.shellLayer],
+      shellOffsetMeters: resolvedShellOffset,
       polityId: (ctx && ctx.polityId) || spec.polityId,
       dyeState,
       voxelStats,

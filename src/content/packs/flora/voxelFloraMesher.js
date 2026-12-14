@@ -1,7 +1,8 @@
 /**
  * @file src/content/packs/flora/voxelFloraMesher.js
- * Pure-JS lazy greedy micro-voxel mesher and instanced matrix template builder
- * for Track C botanical, fungal, mineral-crystal, and agricultural flora assets.
+ * Pure-JS lazy greedy micro-voxel mesher, 3D 6-BFS zero-floating-voxel verifier,
+ * multi-shade organic palette auditor, and single-draw-call instanced transform
+ * template builder for Track C botanical, fungal, crystal, and crop flora assets.
  *
  * Guarantees:
  * - Zero top-level geometry allocation and zero external Three.js dependency.
@@ -54,9 +55,6 @@ function modulateHexForProsperity(hex, prosperityState) {
 /**
  * Computes exact AABB bounds in meters from integer stepped micro-voxel boxes.
  * Each box tuple is [gx, gy, gz, sx, sy, sz, colorHex, tintChannelName, lod1Keep].
- *
- * @param {ReadonlyArray<readonly [number, number, number, number, number, number, number, string?, boolean?]>} boxes
- * @param {number} voxelSizeMeters
  */
 export function computeSteppedBoxBounds(boxes, voxelSizeMeters) {
   if (!Array.isArray(boxes) || boxes.length === 0) {
@@ -94,6 +92,142 @@ export function computeSteppedBoxBounds(boxes, voxelSizeMeters) {
       y: cleanZero(maxGy * voxelSizeMeters),
       z: cleanZero(maxGz * voxelSizeMeters),
     },
+  };
+}
+
+/**
+ * Verifies via 3D 6-connected Breadth-First Search (+X, -X, +Y, -Y, +Z, -Z) that
+ * 100% of occupied micro-voxels above ground (gy > 0) connect continuously to the
+ * ground plane (gy === 0), proving 0 floating voxels.
+ */
+export function verifyZeroFloatingVoxels6Bfs(boxes) {
+  if (!Array.isArray(boxes) || boxes.length === 0) {
+    return { ok: false, totalOccupiedVoxels: 0, floatingVoxelCount: 0, distinctColorCount: 0 };
+  }
+
+  let minGx = Infinity;
+  let minGy = Infinity;
+  let minGz = Infinity;
+  let maxGx = -Infinity;
+  let maxGy = -Infinity;
+  let maxGz = -Infinity;
+  const colorSet = new Set();
+
+  for (let i = 0; i < boxes.length; i += 1) {
+    const [gx, gy, gz, sx, sy, sz, colorHex] = boxes[i];
+    if (gx < minGx) minGx = gx;
+    if (gy < minGy) minGy = gy;
+    if (gz < minGz) minGz = gz;
+    if (gx + sx > maxGx) maxGx = gx + sx;
+    if (gy + sy > maxGy) maxGy = gy + sy;
+    if (gz + sz > maxGz) maxGz = gz + sz;
+    colorSet.add(colorHex >>> 0);
+  }
+
+  const dimX = maxGx - minGx;
+  const dimY = maxGy - minGy;
+  const dimZ = maxGz - minGz;
+  const strideY = dimX;
+  const strideZ = dimX * dimY;
+  const totalCells = dimX * dimY * dimZ;
+
+  const occupied = new Uint8Array(totalCells);
+  for (let i = 0; i < boxes.length; i += 1) {
+    const [gx, gy, gz, sx, sy, sz] = boxes[i];
+    const x0 = gx - minGx;
+    const y0 = gy - minGy;
+    const z0 = gz - minGz;
+    for (let dz = 0; dz < sz; dz += 1) {
+      const zOff = (z0 + dz) * strideZ;
+      for (let dy = 0; dy < sy; dy += 1) {
+        const yOff = zOff + (y0 + dy) * strideY;
+        for (let dx = 0; dx < sx; dx += 1) {
+          occupied[yOff + x0 + dx] = 1;
+        }
+      }
+    }
+  }
+
+  let totalOccupiedVoxels = 0;
+  const visited = new Uint8Array(totalCells);
+  const queue = new Int32Array(totalCells);
+  let head = 0;
+  let tail = 0;
+
+  for (let iz = 0; iz < dimZ; iz += 1) {
+    for (let iy = 0; iy < dimY; iy += 1) {
+      const worldGy = minGy + iy;
+      for (let ix = 0; ix < dimX; ix += 1) {
+        const idx = iz * strideZ + iy * strideY + ix;
+        if (occupied[idx] === 1) {
+          totalOccupiedVoxels += 1;
+          if (worldGy <= 0) {
+            visited[idx] = 1;
+            queue[tail++] = idx;
+          }
+        }
+      }
+    }
+  }
+
+  while (head < tail) {
+    const cur = queue[head++];
+    const iz = Math.floor(cur / strideZ);
+    const rem = cur - iz * strideZ;
+    const iy = Math.floor(rem / strideY);
+    const ix = rem - iy * strideY;
+
+    if (ix + 1 < dimX) {
+      const n = cur + 1;
+      if (occupied[n] === 1 && visited[n] === 0) {
+        visited[n] = 1;
+        queue[tail++] = n;
+      }
+    }
+    if (ix - 1 >= 0) {
+      const n = cur - 1;
+      if (occupied[n] === 1 && visited[n] === 0) {
+        visited[n] = 1;
+        queue[tail++] = n;
+      }
+    }
+    if (iy + 1 < dimY) {
+      const n = cur + strideY;
+      if (occupied[n] === 1 && visited[n] === 0) {
+        visited[n] = 1;
+        queue[tail++] = n;
+      }
+    }
+    if (iy - 1 >= 0) {
+      const n = cur - strideY;
+      if (occupied[n] === 1 && visited[n] === 0) {
+        visited[n] = 1;
+        queue[tail++] = n;
+      }
+    }
+    if (iz + 1 < dimZ) {
+      const n = cur + strideZ;
+      if (occupied[n] === 1 && visited[n] === 0) {
+        visited[n] = 1;
+        queue[tail++] = n;
+      }
+    }
+    if (iz - 1 >= 0) {
+      const n = cur - strideZ;
+      if (occupied[n] === 1 && visited[n] === 0) {
+        visited[n] = 1;
+        queue[tail++] = n;
+      }
+    }
+  }
+
+  const floatingVoxelCount = totalOccupiedVoxels - tail;
+  return {
+    ok: minGy === 0 && totalOccupiedVoxels > 0 && floatingVoxelCount === 0,
+    totalOccupiedVoxels,
+    reachableCount: tail,
+    floatingVoxelCount,
+    distinctColorCount: colorSet.size,
   };
 }
 
@@ -296,32 +430,14 @@ export function buildGreedyMicroVoxelMesh(boxes, voxelSizeMeters, options = {}) 
         const x1 = x0 + w;
         const z0 = minGz + v;
         const z1 = z0 + h;
-        emitQuad(
-          [x0, wyTop, z1],
-          [x1, wyTop, z1],
-          [x1, wyTop, z0],
-          [x0, wyTop, z0],
-          [0, 1, 0],
-          w,
-          h,
-          token
-        );
+        emitQuad([x0, wyTop, z1], [x1, wyTop, z1], [x1, wyTop, z0], [x0, wyTop, z0], [0, 1, 0], w, h, token);
       });
       sweepGreedyMask(maskNeg, dimX, dimZ, (u, v, w, h, token) => {
         const x0 = minGx + u;
         const x1 = x0 + w;
         const z0 = minGz + v;
         const z1 = z0 + h;
-        emitQuad(
-          [x0, wyBot, z0],
-          [x1, wyBot, z0],
-          [x1, wyBot, z1],
-          [x0, wyBot, z1],
-          [0, -1, 0],
-          w,
-          h,
-          token
-        );
+        emitQuad([x0, wyBot, z0], [x1, wyBot, z0], [x1, wyBot, z1], [x0, wyBot, z1], [0, -1, 0], w, h, token);
       });
     }
   }
@@ -352,32 +468,14 @@ export function buildGreedyMicroVoxelMesh(boxes, voxelSizeMeters, options = {}) 
         const x1 = x0 + w;
         const y0 = minGy + v;
         const y1 = y0 + h;
-        emitQuad(
-          [x0, y0, wzFront],
-          [x1, y0, wzFront],
-          [x1, y1, wzFront],
-          [x0, y1, wzFront],
-          [0, 0, 1],
-          w,
-          h,
-          token
-        );
+        emitQuad([x0, y0, wzFront], [x1, y0, wzFront], [x1, y1, wzFront], [x0, y1, wzFront], [0, 0, 1], w, h, token);
       });
       sweepGreedyMask(maskNeg, dimX, dimY, (u, v, w, h, token) => {
         const x0 = minGx + u;
         const x1 = x0 + w;
         const y0 = minGy + v;
         const y1 = y0 + h;
-        emitQuad(
-          [x1, y0, wzBack],
-          [x0, y0, wzBack],
-          [x0, y1, wzBack],
-          [x1, y1, wzBack],
-          [0, 0, -1],
-          w,
-          h,
-          token
-        );
+        emitQuad([x1, y0, wzBack], [x0, y0, wzBack], [x0, y1, wzBack], [x1, y1, wzBack], [0, 0, -1], w, h, token);
       });
     }
   }
@@ -408,32 +506,14 @@ export function buildGreedyMicroVoxelMesh(boxes, voxelSizeMeters, options = {}) 
         const z1 = z0 + w;
         const y0 = minGy + v;
         const y1 = y0 + h;
-        emitQuad(
-          [wxRight, y0, z1],
-          [wxRight, y0, z0],
-          [wxRight, y1, z0],
-          [wxRight, y1, z1],
-          [1, 0, 0],
-          w,
-          h,
-          token
-        );
+        emitQuad([wxRight, y0, z1], [wxRight, y0, z0], [wxRight, y1, z0], [wxRight, y1, z1], [1, 0, 0], w, h, token);
       });
       sweepGreedyMask(maskNeg, dimZ, dimY, (u, v, w, h, token) => {
         const z0 = minGz + u;
         const z1 = z0 + w;
         const y0 = minGy + v;
         const y1 = y0 + h;
-        emitQuad(
-          [wxLeft, y0, z0],
-          [wxLeft, y0, z1],
-          [wxLeft, y1, z1],
-          [wxLeft, y1, z0],
-          [-1, 0, 0],
-          w,
-          h,
-          token
-        );
+        emitQuad([wxLeft, y0, z0], [wxLeft, y0, z1], [wxLeft, y1, z1], [wxLeft, y1, z0], [-1, 0, 0], w, h, token);
       });
     }
   }
@@ -484,6 +564,7 @@ export function buildGreedyMicroVoxelMesh(boxes, voxelSizeMeters, options = {}) 
     vertexCount: positions.length / 3,
     triangleCount: indices.length / 3,
     indexCount: indices.length,
+    distinctColorCount: paletteColors.length - 1,
     bounds,
     attributes: {
       position: positions,
@@ -523,7 +604,6 @@ export function buildInstancedMatrixTemplate(scatterSpec, variantSeed = 0) {
     const s = Math.sin(yaw) * scale;
 
     const base = i * 16;
-    // Column-major 4x4 matrix (matches Spatial.d.ts Mat4Tuple)
     instanceMatrices[base + 0] = cleanZero(c);
     instanceMatrices[base + 1] = 0;
     instanceMatrices[base + 2] = cleanZero(-s);
@@ -560,8 +640,8 @@ export function buildInstancedMatrixTemplate(scatterSpec, variantSeed = 0) {
 
 /**
  * Lazily constructs a pure-JS BuiltAssetHandle with LOD0 + LOD1 greedy micro-voxel
- * geometry buffers, single-draw-call instanced transform templates, shadow flags,
- * and deterministic ResourceScope disposal.
+ * geometry buffers, single-draw-call instanced transform templates, 6-BFS audit,
+ * shadow flags, and deterministic ResourceScope disposal.
  */
 export function buildLazyFloraVisualHandle(entry, sculptSpec, ctx = {}) {
   const variantSeed = Number(ctx?.variantSeed ?? 0);
@@ -579,6 +659,7 @@ export function buildLazyFloraVisualHandle(entry, sculptSpec, ctx = {}) {
     prosperityState,
   });
   const instanceTemplate = buildInstancedMatrixTemplate(sculptSpec.scatter, variantSeed);
+  const floatingVoxelAudit = verifyZeroFloatingVoxels6Bfs(lod0Boxes);
 
   const sharedMaterial =
     (ctx?.sharedMaterials && ctx.sharedMaterials[FLORA_SHARED_MATERIAL_KEY]) ||
@@ -592,8 +673,8 @@ export function buildLazyFloraVisualHandle(entry, sculptSpec, ctx = {}) {
       emissiveIntensity: sculptSpec.emissiveIntensity ?? 0,
     });
 
-  // Strict shadow rule: ONLY major seasonal trees cast shadows; shrubs, wildflowers,
-  // fungi, crystal nodes, and crops disable shadow casting to protect frame budget.
+  // Strict shadow rule: ONLY major seasonal trees cast shadows; low undergrowth,
+  // stumps, logs, aquatic flora, trellises, and crops skip shadow casting.
   const castShadow = sculptSpec.floraGroup === 'seasonal_tree';
 
   const object3D = {
@@ -616,6 +697,8 @@ export function buildLazyFloraVisualHandle(entry, sculptSpec, ctx = {}) {
     quadCount: lod0.quadCount,
     vertexCount: lod0.vertexCount,
     indexCount: lod0.indexCount,
+    distinctColorCount: lod0.distinctColorCount,
+    floatingVoxelAudit,
     lod0: {
       level: 0,
       switchDistanceM: 0,
@@ -695,6 +778,8 @@ export function buildLazyFloraVisualHandle(entry, sculptSpec, ctx = {}) {
         primitiveCount: lod0.primitiveCount,
         quadCount: lod0.quadCount,
         vertexCount: lod0.vertexCount,
+        distinctColorCount: lod0.distinctColorCount,
+        floatingVoxelCount: floatingVoxelAudit.floatingVoxelCount,
         lod1PrimitiveCount: lod1.primitiveCount,
         lod1VertexCount: lod1.vertexCount,
         drawCalls: 1,

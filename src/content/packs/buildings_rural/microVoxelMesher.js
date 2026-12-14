@@ -1,7 +1,8 @@
 /**
  * @file src/content/packs/buildings_rural/microVoxelMesher.js
- * Pure lazy micro-voxel volume, 6-connected ground support verifier, and 6-face
- * greedy quad mesher for Track C C1-04 rural composite buildings.
+ * Lazy micro-voxel grid, 4-tier age/prosperity state resolver, 6-connected ground
+ * support auditor, facade relief plane analyzer, and 6-face greedy quad mesher for
+ * Track C C5-01 (`pack_c1_buildings_rural_massing`, 20 MagicaVoxel-relief rural buildings).
  *
  * Isolation & Hygiene:
  * - Zero top-level Three.js objects, zero smooth geometry primitives, zero external loaders.
@@ -15,6 +16,13 @@ export const SHARED_BUILDING_MATERIAL_KEYS = Object.freeze([
   'voxel_window_emissive_shared',
 ]);
 
+export const RURAL_AGE_STATES = Object.freeze([
+  'brand_new',
+  'daily_weathered',
+  'ivy_dappled',
+  'half_decayed',
+]);
+
 const FACE_AXES = Object.freeze([
   Object.freeze({ d: 0, u: 2, v: 1, step: 1, offset: 1, nx: 1, ny: 0, nz: 0, flipWinding: true }),
   Object.freeze({ d: 0, u: 2, v: 1, step: -1, offset: 0, nx: -1, ny: 0, nz: 0, flipWinding: false }),
@@ -23,6 +31,116 @@ const FACE_AXES = Object.freeze([
   Object.freeze({ d: 2, u: 0, v: 1, step: 1, offset: 1, nx: 0, ny: 0, nz: 1, flipWinding: false }),
   Object.freeze({ d: 2, u: 0, v: 1, step: -1, offset: 0, nx: 0, ny: 0, nz: -1, flipWinding: true }),
 ]);
+
+export function hashVoxel3(x, y, z, salt = 0) {
+  let h = (
+    Math.imul(x | 0, 374761393) +
+    Math.imul(y | 0, 668265263) +
+    Math.imul(z | 0, 2147483647) +
+    Math.imul(salt | 0, 1597334677)
+  ) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+export function darkenHex(hex, factor = 0.82) {
+  const r = Math.max(4, Math.min(255, Math.round(((hex >>> 16) & 0xff) * factor)));
+  const g = Math.max(4, Math.min(255, Math.round(((hex >>> 8) & 0xff) * factor)));
+  const b = Math.max(4, Math.min(255, Math.round((hex & 0xff) * factor)));
+  return ((r << 16) | (g << 8) | b) >>> 0;
+}
+
+export function lightenHex(hex, boost = 0.14) {
+  const r0 = (hex >>> 16) & 0xff;
+  const g0 = (hex >>> 8) & 0xff;
+  const b0 = hex & 0xff;
+  const r = Math.max(0, Math.min(255, Math.round(r0 + (255 - r0) * boost)));
+  const g = Math.max(0, Math.min(255, Math.round(g0 + (255 - g0) * boost)));
+  const b = Math.max(0, Math.min(255, Math.round(b0 + (255 - b0) * boost)));
+  return ((r << 16) | (g << 8) | b) >>> 0;
+}
+
+/**
+ * Normalizes both `ctx.ageState` (`brand_new` | `daily_weathered` | `ivy_dappled` | `half_decayed`)
+ * and `ctx.prosperityState` (`flourishing` | `prosperous` | `normal` | `weathered` | `declining` | `ruined`)
+ * into a unified age + prosperity profile.
+ */
+export function resolveRuralAgeProfile(ctx = {}, defaultConditionGrade = 'weathered_commoner') {
+  const rawInput = String(ctx.ageState || ctx.prosperityState || '').trim().toLowerCase();
+
+  let ageState;
+  let prosperityState;
+
+  if (
+    rawInput === 'brand_new' ||
+    rawInput === 'flourishing' ||
+    rawInput === 'prosperous' ||
+    rawInput === 'prosperous_dressed_stone'
+  ) {
+    ageState = 'brand_new';
+    prosperityState = rawInput === 'flourishing' ? 'flourishing' : 'prosperous';
+  } else if (
+    rawInput === 'daily_weathered' ||
+    rawInput === 'normal' ||
+    rawInput === 'weathered' ||
+    rawInput === 'weathered_commoner'
+  ) {
+    ageState = 'daily_weathered';
+    prosperityState = 'weathered';
+  } else if (
+    rawInput === 'ivy_dappled' ||
+    rawInput === 'declining' ||
+    rawInput === 'ramshackle_shanty'
+  ) {
+    ageState = 'ivy_dappled';
+    prosperityState = 'weathered';
+  } else if (
+    rawInput === 'half_decayed' ||
+    rawInput === 'ruined' ||
+    rawInput === 'battle_scarred_ruin'
+  ) {
+    ageState = 'half_decayed';
+    prosperityState = 'ruined';
+  } else {
+    if (defaultConditionGrade === 'prosperous_dressed_stone') {
+      ageState = 'brand_new';
+      prosperityState = 'prosperous';
+    } else if (defaultConditionGrade === 'battle_scarred_ruin') {
+      ageState = 'half_decayed';
+      prosperityState = 'ruined';
+    } else if (defaultConditionGrade === 'ramshackle_shanty') {
+      ageState = 'ivy_dappled';
+      prosperityState = 'weathered';
+    } else {
+      ageState = 'daily_weathered';
+      prosperityState = 'weathered';
+    }
+  }
+
+  return Object.freeze({
+    ageState,
+    prosperityState,
+    hasLushFlowerboxes: ageState === 'brand_new' || ageState === 'daily_weathered',
+    ivyDensity:
+      ageState === 'ivy_dappled'
+        ? 0.92
+        : ageState === 'daily_weathered'
+          ? 0.36
+          : ageState === 'half_decayed'
+            ? 0.58
+            : 0.14,
+    rainStainRate:
+      ageState === 'brand_new'
+        ? 0.04
+        : ageState === 'daily_weathered'
+          ? 0.24
+          : ageState === 'ivy_dappled'
+            ? 0.42
+            : 0.56,
+    isHalfDecayed: ageState === 'half_decayed',
+    lanternGlowActive: ageState !== 'half_decayed',
+  });
+}
 
 export class MicroVoxelGrid {
   /**
@@ -93,6 +211,12 @@ export class MicroVoxelGrid {
     }
   }
 
+  setIfEmpty(vx, vy, vz, colorHex, matIndex = 0) {
+    if (this.get(vx, vy, vz) === 0) {
+      this.set(vx, vy, vz, colorHex, matIndex);
+    }
+  }
+
   box(x0, y0, z0, x1, y1, z1, colorOrFn, matIndex = 0) {
     const ax0 = Math.trunc(Math.min(x0, x1));
     const ax1 = Math.trunc(Math.max(x0, x1));
@@ -156,10 +280,6 @@ export class MicroVoxelGrid {
 
 /**
  * Independent read-only 6-connected BFS ground support audit starting from slice vy === 0.
- * Returns the exact number of solid voxels disconnected from the ground base slice.
- *
- * @param {MicroVoxelGrid} vol
- * @returns {number}
  */
 export function countUnsupportedFloatingVoxels(vol) {
   const { sx, sy, sz, strideZ, strideY, data } = vol;
@@ -245,13 +365,6 @@ export function countUnsupportedFloatingVoxels(vol) {
   return floating;
 }
 
-/**
- * Classifies timber colors into material bucket 1 ('voxel_timber_matte_shared') so
- * masonry (0), timber/metal (1), and emissive window/ember (2) partition cleanly.
- *
- * @param {MicroVoxelGrid} vol
- * @param {object} palette
- */
 export function tagTimberMaterialChannel(vol, palette) {
   const timberColors = new Set(
     [
@@ -259,6 +372,8 @@ export function tagTimberMaterialChannel(vol, palette) {
       palette.timberPlank,
       palette.roofRidge,
       palette.charredTimber,
+      palette.shutterHex,
+      palette.barrelWoodHex,
     ]
       .filter((v) => typeof v === 'number' && v > 0)
       .map((v) => v >>> 0)
@@ -280,20 +395,16 @@ function resolveMaterialBucket(matByte) {
 }
 
 /**
- * Greedy 6-face micro-voxel quad mesher producing stepped micro-voxel geometry buffers
- * partitioned across the 3 shared building material keys.
- *
- * @param {MicroVoxelGrid} vol
- * @param {object} options
- * @param {number} options.voxelSizeMeters
- * @param {{ x: number, y: number, z: number }} options.origin
- * @returns {object}
+ * Greedy 6-face micro-voxel quad mesher with vertical-facade relief plane & quad-size telemetry.
+ * Enforces `maxQuadSpanVox` cap on vertical faces (`nx !== 0 || nz !== 0`) above ground y = 0
+ * so no greedy-merged exterior wall quad ever exceeds 1.5m x 1.5m.
  */
 export function greedyMeshMicroVoxelGrid(vol, options) {
   const vs = Number(options.voxelSizeMeters);
   const ox = Number(options.origin.x);
   const oy = Number(options.origin.y);
   const oz = Number(options.origin.z);
+  const maxWallQuadVox = Math.max(2, Math.floor(1.48 / vs));
   const dims = [vol.sx, vol.sy, vol.sz];
 
   const buckets = SHARED_BUILDING_MATERIAL_KEYS.map((materialKey, bucketIdx) => ({
@@ -306,11 +417,19 @@ export function greedyMeshMicroVoxelGrid(vol, options) {
     quadCount: 0,
   }));
 
+  const distinctColors = new Set();
+  const depthPlanesPosZ = new Set();
+  const depthPlanesNegZ = new Set();
+  const depthPlanesPosX = new Set();
+  const depthPlanesNegX = new Set();
+  let oversizedFlatWallQuads = 0;
+
   const coord = [0, 0, 0];
   const nCoord = [0, 0, 0];
 
   for (let f = 0; f < FACE_AXES.length; f += 1) {
     const face = FACE_AXES[f];
+    const isVerticalWall = face.ny === 0;
     const dLen = dims[face.d];
     const uLen = dims[face.u];
     const vLen = dims[face.v];
@@ -339,11 +458,14 @@ export function greedyMeshMicroVoxelGrid(vol, options) {
           const mIdx = v * uLen + u;
           maskCol[mIdx] = col;
           maskMat[mIdx] = resolveMaterialBucket(vol.getMat(coord[0], coord[1], coord[2]));
+          distinctColors.add(col);
           hasFace = true;
         }
       }
 
       if (!hasFace) continue;
+
+      const planeD = d + face.offset;
 
       for (let v = 0; v < vLen; v += 1) {
         for (let u = 0; u < uLen; ) {
@@ -354,10 +476,12 @@ export function greedyMeshMicroVoxelGrid(vol, options) {
             continue;
           }
           const matBucket = maskMat[mIdx];
+          const uCap = isVerticalWall ? Math.min(uLen - u, maxWallQuadVox) : (uLen - u);
+          const vCap = isVerticalWall ? Math.min(vLen - v, maxWallQuadVox) : (vLen - v);
 
           let w = 1;
           while (
-            u + w < uLen &&
+            w < uCap &&
             maskCol[mIdx + w] === col &&
             maskMat[mIdx + w] === matBucket
           ) {
@@ -366,7 +490,7 @@ export function greedyMeshMicroVoxelGrid(vol, options) {
 
           let h = 1;
           let canExpand = true;
-          while (v + h < vLen && canExpand) {
+          while (h < vCap && canExpand) {
             const rowOffset = (v + h) * uLen + u;
             for (let k = 0; k < w; k += 1) {
               if (maskCol[rowOffset + k] !== col || maskMat[rowOffset + k] !== matBucket) {
@@ -384,7 +508,19 @@ export function greedyMeshMicroVoxelGrid(vol, options) {
             }
           }
 
-          const planeD = d + face.offset;
+          if (isVerticalWall) {
+            const topWorldY = oy + (v + h) * vs;
+            if (topWorldY > 0.05) {
+              if (w * vs > 1.501 && h * vs > 1.501) {
+                oversizedFlatWallQuads += 1;
+              }
+              if (face.nz === 1) depthPlanesPosZ.add(Math.round((oz + planeD * vs) * 100));
+              else if (face.nz === -1) depthPlanesNegZ.add(Math.round((oz + planeD * vs) * 100));
+              else if (face.nx === 1) depthPlanesPosX.add(Math.round((ox + planeD * vs) * 100));
+              else if (face.nx === -1) depthPlanesNegX.add(Math.round((ox + planeD * vs) * 100));
+            }
+          }
+
           const corners = [
             [0, 0, 0],
             [0, 0, 0],
@@ -472,6 +608,19 @@ export function greedyMeshMicroVoxelGrid(vol, options) {
     });
   }
 
+  const facadeDepthPlanes = {
+    posZ: depthPlanesPosZ.size,
+    negZ: depthPlanesNegZ.size,
+    posX: depthPlanesPosX.size,
+    negX: depthPlanesNegX.size,
+    minCardinalDepthPlanes: Math.min(
+      depthPlanesPosZ.size,
+      depthPlanesNegZ.size,
+      depthPlanesPosX.size,
+      depthPlanesNegX.size
+    ),
+  };
+
   return {
     geometryMode: 'greedy_micro_voxel',
     usesSmoothPrimitives: false,
@@ -479,6 +628,9 @@ export function greedyMeshMicroVoxelGrid(vol, options) {
     totalQuads,
     totalVertices,
     drawCallCount: subMeshes.length,
+    distinctColorCount: distinctColors.size,
+    oversizedFlatWallQuads,
+    facadeDepthPlanes,
     subMeshes,
   };
 }

@@ -489,3 +489,50 @@ test('5. buildVisual(ctx), 6-neighborhood BFS zero-floating-voxel verification, 
   rootScope.dispose();
   assert.equal(rootScope.disposed, true);
 });
+
+test('6. Round C5 10-Layer MagicaVoxel Mistfen Facade Relief: >=1.6m unobstructed doors, 2400..16000 greedy vertices, >=14 relief planes, >=12 cultural tones, and 0 floating voxels across all prosperity states', () => {
+  for (const bId of [
+    'c3_mf_bld_stilted_bamboo_apothecary_hall',
+    'c3_mf_bld_indigo_dyeworks_drying_pavilion',
+  ]) {
+    const entry = pack.entries.find((e) => e.id === bId);
+    assert.ok(entry.buildingMeta.doorClearWidthM >= 1.6, `${bId} doorClearWidthM must be >= 1.6m`);
+    const portal = entry.buildingMeta.portals[0];
+    assert.ok(portal.width >= 1.6);
+
+    const doorPassagePt = { x: portal.center.x, y: 1.0, z: portal.center.z - 0.125 };
+    for (const col of entry.colliders) {
+      assert.equal(pointInsideAabb(doorPassagePt, col.bounds), false, `${bId} doorway obstructed by ${col.id}`);
+    }
+
+    for (const state of ['ruined', 'weathered', 'flourishing', 'prosperous']) {
+      const handle = entry.buildVisual({ prosperityState: state, isAppraised: true });
+      const audit = handle.object3D.userData.voxelAudit;
+      assert.equal(audit.floatingVoxelCount, 0);
+      assert.equal(audit.zeroFloatingVoxelsVerified, true);
+      assert.ok(audit.mergedPrimitiveCount <= 320);
+      assert.ok(
+        audit.vertexCount >= 2400 && audit.vertexCount <= 16000,
+        `${bId} (${state}) vertexCount ${audit.vertexCount} must be within 2400..16000`
+      );
+
+      const xPlanes = new Set();
+      const zPlanes = new Set();
+      const tones = new Set();
+      for (const mesh of handle.object3D.children) {
+        const pos = mesh.geometry.attributes.position.array;
+        const nrm = mesh.geometry.attributes.normal.array;
+        const col = mesh.geometry.attributes.color.array;
+        for (let i = 0; i < pos.length; i += 3) {
+          if (Math.abs(nrm[i]) > 0.9) xPlanes.add(Math.round(pos[i] * 100) / 100);
+          if (Math.abs(nrm[i + 2]) > 0.9) zPlanes.add(Math.round(pos[i + 2] * 100) / 100);
+          tones.add(`${Math.round(col[i] * 255)},${Math.round(col[i + 1] * 255)},${Math.round(col[i + 2] * 255)}`);
+        }
+      }
+      assert.ok(xPlanes.size >= 14, `${bId} expected >= 14 X relief planes, got ${xPlanes.size}`);
+      assert.ok(zPlanes.size >= 14, `${bId} expected >= 14 Z relief planes, got ${zPlanes.size}`);
+      assert.ok(tones.size >= 12, `${bId} expected >= 12 cultural tones, got ${tones.size}`);
+      handle.dispose();
+    }
+  }
+});

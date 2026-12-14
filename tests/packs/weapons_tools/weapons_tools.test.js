@@ -1,7 +1,8 @@
 /**
  * @file tests/packs/weapons_tools/weapons_tools.test.js
- * Unit, contract, rig-socket, D&D numerical bound, and micro-voxel visual verification
- * suite for Track C C2-06 (`pack_c2_weapons_tools_instruments`).
+ * Unit, contract, rig-socket, D&D numerical bound, and C5 micro-voxel anatomical
+ * hierarchy verification suite for Track C C5-04 (`pack_c2_weapons_tools_instruments`,
+ * 18 re-sculpted C2 items + 12 new C5 artisan tools & cultural weapons = 30 assets).
  */
 
 import assert from 'node:assert/strict';
@@ -14,6 +15,8 @@ import { auditPackJsSource } from '../../../scripts/engineering/validate-asset-p
 import { registerIntoWorldContentRegistry } from '../../../src/content/packs/PackLoader.js';
 import defaultPack, {
   ARTISAN_TOOL_ENTRIES,
+  C2_REWORKED_ENTRIES,
+  C5_EXPANSION_ENTRIES,
   MUSICAL_INSTRUMENT_ENTRIES,
   PACK_POLITY_IDS,
   WEAPON_AND_SHIELD_ENTRIES,
@@ -31,15 +34,15 @@ const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '../../..');
 const PACK_DIR = path.join(REPO_ROOT, 'src/content/packs/weapons_tools');
 
-const EXPECTED_IDS = [
-  // A. Weapons & Shields (6)
+const EXPECTED_C2_ORIGINAL_IDS = [
+  // A. Original Weapons & Shields (6)
   'c2_wep_morningstar_fluted_longsword',
   'c2_wep_copperanvil_runic_warhammer',
   'c2_wep_emeraldbough_heartwood_longbow',
   'c2_wep_ironthorn_bastion_tower_pavise',
   'c2_wep_steppe_horn_cavalry_recurve_bow',
   'c2_wep_greyharbor_brass_guard_cutlass',
-  // B. Artisan Tools (6)
+  // B. Original Artisan Tools (6)
   'c2_wep_tool_mithril_tip_mining_pickaxe',
   'c2_wep_tool_blast_furnace_smith_hammer',
   'c2_wep_tool_dungeon_chef_butcher_cleaver',
@@ -53,6 +56,28 @@ const EXPECTED_IDS = [
   'c2_wep_inst_steppe_carved_morin_khuur',
   'c2_wep_inst_greyharbor_pearl_concertina',
   'c2_wep_inst_clockwork_polyphonic_hurdy_gurdy',
+];
+
+const EXPECTED_C5_NEW_IDS = [
+  // D. Round C5 Daily Artisan Tools (6)
+  'c5_wt_tool_joiner_tension_frame_saw',
+  'c5_wt_tool_forgesmith_tongs_crosspeen_set',
+  'c5_wt_tool_apothecary_brass_herb_shears',
+  'c5_wt_tool_prospector_compass_geode_pick',
+  'c5_wt_tool_baker_carved_oak_oven_peel',
+  'c5_wt_tool_clockmaker_archimedes_hand_drill',
+  // E. Round C5 Cultural Signature Weapons & Shields (6)
+  'c5_wt_wep_morningstar_flanged_sun_mace',
+  'c5_wt_wep_emerald_twin_crescent_glaive',
+  'c5_wt_wep_ironthorn_bearded_breach_axe',
+  'c5_wt_shd_greyharbor_compass_brass_buckler',
+  'c5_wt_wep_steppe_wolfhead_recurved_chakram_whip',
+  'c5_wt_wep_astral_starchart_scribe_rapier',
+];
+
+const EXPECTED_ALL_30_IDS = [
+  ...EXPECTED_C2_ORIGINAL_IDS,
+  ...EXPECTED_C5_NEW_IDS,
 ];
 
 const CANONICAL_SOCKETS = new Set([
@@ -95,7 +120,10 @@ function assertUnitQuaternion(quat, label) {
 function assertValidSocketTransform(st, label) {
   assert.ok(st && typeof st === 'object', `${label}: missing SocketTransform`);
   assert.ok(typeof st.socketId === 'string' && st.socketId.length > 0);
-  assert.ok(CANONICAL_BONES.has(st.parentBoneId), `${label}: invalid parentBoneId ${st.parentBoneId}`);
+  assert.ok(
+    CANONICAL_BONES.has(st.parentBoneId),
+    `${label}: invalid parentBoneId ${st.parentBoneId}`
+  );
   assert.equal(st.inheritScale, false, `${label}: inheritScale must be false`);
   assert.deepEqual(st.scale, { x: 1, y: 1, z: 1 });
   assertUnitQuaternion(st.rotation, `${label}.rotation`);
@@ -103,7 +131,7 @@ function assertValidSocketTransform(st, label) {
   assert.equal(st.localMatrix[15], 1);
 }
 
-test('pack_c2_weapons_tools_instruments passes validateAssetPackDescriptor 100%', () => {
+test('pack_c2_weapons_tools_instruments (30 entries) passes validateAssetPackDescriptor 100%', () => {
   assert.equal(defaultPack, pack);
   assert.equal(pack.contractVersion, 1);
   assert.equal(pack.packId, 'pack_c2_weapons_tools_instruments');
@@ -114,13 +142,25 @@ test('pack_c2_weapons_tools_instruments passes validateAssetPackDescriptor 100%'
   assert.deepEqual(pack.polityIds, PACK_POLITY_IDS);
   assert.deepEqual(pack.baseClassesUsed, ['IsekaiRelicAndGuildArtifactBase']);
 
-  assert.equal(pack.entries.length, 18);
-  assert.equal(WEAPON_AND_SHIELD_ENTRIES.length, 6);
-  assert.equal(ARTISAN_TOOL_ENTRIES.length, 6);
+  assert.equal(pack.entries.length, 30);
+  assert.equal(C2_REWORKED_ENTRIES.length, 18);
+  assert.equal(C5_EXPANSION_ENTRIES.length, 12);
+  assert.equal(WEAPON_AND_SHIELD_ENTRIES.length, 12);
+  assert.equal(ARTISAN_TOOL_ENTRIES.length, 12);
   assert.equal(MUSICAL_INSTRUMENT_ENTRIES.length, 6);
+
+  // Original 18 C2 IDs remain 100% preserved in order, followed by 12 C5 IDs
+  assert.deepEqual(
+    C2_REWORKED_ENTRIES.map((e) => e.id),
+    EXPECTED_C2_ORIGINAL_IDS
+  );
+  assert.deepEqual(
+    C5_EXPANSION_ENTRIES.map((e) => e.id),
+    EXPECTED_C5_NEW_IDS
+  );
   assert.deepEqual(
     pack.entries.map((e) => e.id),
-    EXPECTED_IDS
+    EXPECTED_ALL_30_IDS
   );
 
   const validation = validateAssetPackDescriptor(pack);
@@ -134,9 +174,15 @@ test('pack_c2_weapons_tools_instruments passes validateAssetPackDescriptor 100%'
   const seenRecipes = new Set();
   const coveredPolities = new Set();
 
-  for (const entry of pack.entries) {
-    assert.ok(entry.id.startsWith('c2_wep_'));
-    assert.ok(entry.iconRecipe.recipeId.startsWith('icon_c2_wep_'));
+  for (let i = 0; i < pack.entries.length; i += 1) {
+    const entry = pack.entries[i];
+    if (i < 18) {
+      assert.ok(entry.id.startsWith('c2_wep_'));
+      assert.ok(entry.iconRecipe.recipeId.startsWith('icon_c2_wep_'));
+    } else {
+      assert.ok(entry.id.startsWith('c5_wt_'));
+      assert.ok(entry.iconRecipe.recipeId.startsWith('icon_c5_wt_'));
+    }
     assert.equal(seenRecipes.has(entry.iconRecipe.recipeId), false);
     seenRecipes.add(entry.iconRecipe.recipeId);
     coveredPolities.add(entry.polityId);
@@ -156,7 +202,7 @@ test('pack_c2_weapons_tools_instruments passes validateAssetPackDescriptor 100%'
     ]);
   }
 
-  // All 9 canonical polities are represented across the 18 entries
+  // All 9 canonical polities are represented across the 30 entries
   assert.deepEqual([...coveredPolities].sort(), [...PACK_POLITY_IDS].sort());
 });
 
@@ -167,7 +213,8 @@ test('auditPackJsSource scans all JS files in src/content/packs/weapons_tools wi
     .sort();
 
   assert.ok(jsFiles.includes('index.js'));
-  assert.ok(jsFiles.length >= 4);
+  assert.ok(jsFiles.includes('c5ExpansionSpecs.js'));
+  assert.ok(jsFiles.length >= 5);
 
   for (const fileName of jsFiles) {
     const absPath = path.join(PACK_DIR, fileName);
@@ -183,11 +230,15 @@ test('auditPackJsSource scans all JS files in src/content/packs/weapons_tools wi
       [],
       `Expected 0 source hygiene violations in ${repoRelPath}, got: ${JSON.stringify(errors)}`
     );
-    assert.equal(source.includes('\u00b7'), false, `${repoRelPath} must contain zero middle-dot characters`);
+    assert.equal(
+      source.includes('\u00b7'),
+      false,
+      `${repoRelPath} must contain zero middle-dot characters`
+    );
   }
 });
 
-test('attachmentProfile, gripSockets, and interactionSockets enforce unit quaternions and two-hand/stow channels', () => {
+test('attachmentProfile, gripSockets, and interactionSockets enforce unit quaternions and two-hand/stow channels across all 30 items', () => {
   const twoHandRequiredIds = new Set([
     'c2_wep_emeraldbough_heartwood_longbow',
     'c2_wep_steppe_horn_cavalry_recurve_bow',
@@ -195,14 +246,27 @@ test('attachmentProfile, gripSockets, and interactionSockets enforce unit quater
     'c2_wep_tool_mistfen_jade_pestle_alembic',
     'c2_wep_tool_pelagic_bamboo_angler_rod',
     'c2_wep_tool_brocade_loom_shuttle_shears',
+    'c5_wt_tool_joiner_tension_frame_saw',
+    'c5_wt_tool_forgesmith_tongs_crosspeen_set',
+    'c5_wt_tool_prospector_compass_geode_pick',
+    'c5_wt_tool_baker_carved_oak_oven_peel',
+    'c5_wt_tool_clockmaker_archimedes_hand_drill',
+    'c5_wt_wep_emerald_twin_crescent_glaive',
+    'c5_wt_wep_ironthorn_bearded_breach_axe',
     ...MUSICAL_INSTRUMENT_ENTRIES.map((e) => e.id),
   ]);
 
   for (const entry of pack.entries) {
     const ap = entry.attachmentProfile;
     assert.ok(ap && typeof ap === 'object', `${entry.id}: missing attachmentProfile`);
-    assert.ok(CANONICAL_SOCKETS.has(ap.primarySocket), `${entry.id}: invalid primarySocket ${ap.primarySocket}`);
-    assert.ok(CANONICAL_SOCKETS.has(ap.stowSocket), `${entry.id}: invalid stowSocket ${ap.stowSocket}`);
+    assert.ok(
+      CANONICAL_SOCKETS.has(ap.primarySocket),
+      `${entry.id}: invalid primarySocket ${ap.primarySocket}`
+    );
+    assert.ok(
+      CANONICAL_SOCKETS.has(ap.stowSocket),
+      `${entry.id}: invalid stowSocket ${ap.stowSocket}`
+    );
     assert.equal(ap.inheritScale, false);
     assert.ok(Array.isArray(ap.clearanceShapes) && ap.clearanceShapes.length >= 1);
     assert.ok(Array.isArray(ap.exclusiveChannels) && ap.exclusiveChannels.length >= 1);
@@ -221,7 +285,7 @@ test('attachmentProfile, gripSockets, and interactionSockets enforce unit quater
     if (twoHandRequiredIds.has(entry.id)) {
       assert.ok(
         CANONICAL_SOCKETS.has(ap.secondarySocket),
-        `${entry.id}: two-handed bow/tool/instrument requires secondarySocket`
+        `${entry.id}: two-handed weapon/tool/instrument requires secondarySocket`
       );
       assert.notEqual(ap.secondarySocket, ap.primarySocket);
       assertValidSocketTransform(ap.secondaryGrip, `${entry.id}.secondaryGrip`);
@@ -238,30 +302,35 @@ test('attachmentProfile, gripSockets, and interactionSockets enforce unit quater
     }
   }
 
-  // Tower pavise is left-hand shield + back stow
+  // Both shields equip on left hand (grip.L)
   const pavise = pack.entries.find((e) => e.id === 'c2_wep_ironthorn_bastion_tower_pavise');
   assert.equal(pavise.attachmentProfile.primarySocket, 'grip.L');
   assert.equal(pavise.attachmentProfile.stowSocket, 'back.high');
+
+  const buckler = pack.entries.find(
+    (e) => e.id === 'c5_wt_shd_greyharbor_compass_brass_buckler'
+  );
+  assert.equal(buckler.attachmentProfile.primarySocket, 'grip.L');
+  assert.equal(buckler.attachmentProfile.stowSocket, 'belt.L');
 });
 
-test('registerIntoWorldContentRegistry registers 18 IsekaiRelicAndGuildArtifactBase items within D&D enchantment and price caps', async () => {
+test('registerIntoWorldContentRegistry registers all 30 IsekaiRelicAndGuildArtifactBase items within D&D enchantment and price caps', async () => {
   const registry = new WorldContentRegistry();
   const report = registerIntoWorldContentRegistry(pack, registry);
 
   assert.equal(report.packId, 'pack_c2_weapons_tools_instruments');
   assert.equal(report.domain, 'weapons_tools');
-  assert.equal(report.registeredCount, 18);
-  assert.equal(report.byBaseClass.IsekaiRelicAndGuildArtifactBase, 18);
-  assert.equal(registry.isekaiRelicsAndArtifacts.size, 18);
+  assert.equal(report.registeredCount, 30);
+  assert.equal(report.byBaseClass.IsekaiRelicAndGuildArtifactBase, 30);
+  assert.equal(registry.isekaiRelicsAndArtifacts.size, 30);
 
   for (const entry of pack.entries) {
     const meta = entry.equipmentMeta;
     assert.ok(
       Number.isInteger(meta.enchantmentBonus) &&
         meta.enchantmentBonus >= 0 &&
-        meta.enchantmentBonus <= 3 &&
-        meta.enchantmentBonus <= 5,
-      `${entry.id}: enchantmentBonus (${meta.enchantmentBonus}) must be in [0, 3] <= +5`
+        meta.enchantmentBonus <= 3,
+      `${entry.id}: enchantmentBonus (${meta.enchantmentBonus}) must be in [0, 3]`
     );
     assert.ok(meta.buyPrice > 0, `${entry.id}: buyPrice must be > 0`);
     assert.ok(
@@ -287,14 +356,14 @@ test('registerIntoWorldContentRegistry registers 18 IsekaiRelicAndGuildArtifactB
     assert.equal(equipHighRank.allowed, true);
   }
 
-  const loadScope = new ResourceScope('test_c2_wep_load');
+  const loadScope = new ResourceScope('test_c5_wep_load');
   const loaded = await pack.load(loadScope);
-  assert.equal(loaded.instances.length, 18);
+  assert.equal(loaded.instances.length, 30);
   loadScope.dispose();
 });
 
-test('buildVisual lazily constructs y=0 grounded micro-voxel greedy meshes within weapon_tool budget and disposes cleanly', () => {
-  const scope = new ResourceScope('test_c2_wep_visuals');
+test('buildVisual lazily constructs y=0 grounded 3D anatomical micro-voxel meshes (>=4 color strata, 3 texture tiers in <=2 DrawCalls, variable cross-section relief) within weapon_tool budget', () => {
+  const scope = new ResourceScope('test_c5_wep_visuals');
   const handles = [];
 
   for (const entry of pack.entries) {
@@ -307,27 +376,95 @@ test('buildVisual lazily constructs y=0 grounded micro-voxel greedy meshes withi
     const ud = handle.object3D.userData;
     assert.equal(ud.zeroFloatingVoxelsVerified, true);
     assert.equal(ud.floatingVoxelCount, 0);
-    assert.equal(ud.computedBounds.min.y, 0, `${entry.id} mesh min.y must sit exactly at y = 0`);
+    assert.equal(
+      ud.computedBounds.min.y,
+      0,
+      `${entry.id} mesh min.y must sit exactly at y = 0`
+    );
 
+    // Exact computed AABB alignment with declared entry.bounds
+    for (const corner of ['min', 'max']) {
+      for (const axis of ['x', 'y', 'z']) {
+        assert.ok(
+          Math.abs(ud.computedBounds[corner][axis] - entry.bounds[corner][axis]) <= 1e-3,
+          `${entry.id}: computedBounds.${corner}.${axis} (${ud.computedBounds[corner][axis]}) != declared (${entry.bounds[corner][axis]})`
+        );
+      }
+    }
+
+    // Strict weapon_tool budget compliance
     assert.ok(
-      ud.primitiveCount >= 8 &&
+      ud.primitiveCount >= 20 &&
         ud.primitiveCount <= entry.budget.declaredPrimitives &&
         ud.primitiveCount <= 64,
-      `${entry.id}: primitiveCount ${ud.primitiveCount} exceeded declared ${entry.budget.declaredPrimitives} or cap 64`
+      `${entry.id}: primitiveCount ${ud.primitiveCount} outside [20, min(${entry.budget.declaredPrimitives}, 64)]`
     );
     assert.ok(
-      ud.vertexCount >= 60 &&
+      ud.vertexCount >= 240 &&
         ud.vertexCount <= entry.budget.declaredVertices &&
         ud.vertexCount <= 3000,
-      `${entry.id}: vertexCount ${ud.vertexCount} exceeded declared ${entry.budget.declaredVertices} or cap 3000`
+      `${entry.id}: vertexCount ${ud.vertexCount} outside [240, min(${entry.budget.declaredVertices}, 3000)]`
     );
-    assert.ok(
-      ud.drawCallCount >= 1 &&
-        ud.drawCallCount <= entry.budget.declaredDrawCalls &&
-        ud.drawCallCount <= 2,
-      `${entry.id}: drawCallCount ${ud.drawCallCount} exceeded cap 2`
+    assert.equal(
+      ud.drawCallCount,
+      2,
+      `${entry.id}: drawCallCount (${ud.drawCallCount}) must merge 3 material tiers into exactly 2 DrawCalls (<= 2)`
     );
     assert.equal(handle.object3D.children.length, ud.drawCallCount);
+
+    // Micro-voxel anatomical color stratification (>= 4 distinct hex colors across metal/wood-leather/rune)
+    assert.ok(
+      ud.distinctColorCount >= 4,
+      `${entry.id}: expected >= 4 distinct anatomical hex colors, got ${ud.distinctColorCount}`
+    );
+    assert.ok(
+      Array.isArray(ud.distinctPaletteHexes) && ud.distinctPaletteHexes.length >= 4
+    );
+
+    // Verify vertex colors inside compiled mesh buffers also span >= 4 unique RGB triplets
+    const meshRgbTriplets = new Set();
+    for (const child of handle.object3D.children) {
+      const colArr = child.geometry.attributes.color.array;
+      for (let i = 0; i < colArr.length; i += 3) {
+        const key = `${Math.round(colArr[i] * 255)},${Math.round(colArr[i + 1] * 255)},${Math.round(colArr[i + 2] * 255)}`;
+        meshRgbTriplets.add(key);
+      }
+    }
+    assert.ok(
+      meshRgbTriplets.size >= 4,
+      `${entry.id}: compiled mesh vertex buffer must contain >= 4 distinct RGB colors, got ${meshRgbTriplets.size}`
+    );
+
+    // All 3 visual texture tiers present (matte wood/leather + forged metal + rune/string/temper glow)
+    assert.ok(
+      ud.tierVoxelCounts.matteWoodLeatherVoxels > 0,
+      `${entry.id}: missing matte hardwood / wrapped leather tier voxels`
+    );
+    assert.ok(
+      ud.tierVoxelCounts.forgedMetalVoxels > 0,
+      `${entry.id}: missing forged metal / brass tier voxels`
+    );
+    assert.ok(
+      ud.tierVoxelCounts.runeStringTemperGlowVoxels > 0,
+      `${entry.id}: missing rune inlay / string sheen / temper glow tier voxels`
+    );
+
+    // Non-flat 3D stepped cross-section relief (proves guards, fullers, bevels, grips, bosses)
+    const csp = ud.crossSectionProfile;
+    assert.equal(
+      csp.hasSteppedThreeDimensionalRelief,
+      true,
+      `${entry.id}: item lacks 3D stepped cross-section relief (${JSON.stringify(csp)})`
+    );
+    assert.ok(csp.maxSpanZ >= 3, `${entry.id}: maxSpanZ (${csp.maxSpanZ}) must be >= 3 voxels`);
+    assert.ok(
+      csp.distinctZSpans >= 2,
+      `${entry.id}: distinctZSpans (${csp.distinctZSpans}) must vary across height slices`
+    );
+    assert.ok(
+      csp.distinctXSpans >= 3,
+      `${entry.id}: distinctXSpans (${csp.distinctXSpans}) must vary across height slices`
+    );
   }
 
   const disposeReport = scope.dispose();

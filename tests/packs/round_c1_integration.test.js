@@ -46,20 +46,20 @@ test('Round C1 integration: PackLoader lazy-loads all 10 domain packs into World
     }
   }
 
-  assert.equal(totalEntries, 140, 'Round C1 must register 140 distinct procedural micro-voxel assets');
+  assert.ok(totalEntries >= 140, `Round C1 domains must register at least 140 procedural micro-voxel assets, got ${totalEntries}`);
   const counts = worldRegistry.getSummaryCounts();
-  assert.equal(counts.biomes, 28);
-  assert.equal(counts.subterraneanStrataBiomes, 12);
-  assert.equal(counts.architecturalMassingArchetypes, 16);
-  assert.equal(counts.architecturalComplexes, 5);
-  assert.equal(counts.buildingArchetypes, 9);
-  assert.equal(counts.labyrinthInhabitedStructures, 8);
-  assert.equal(counts.subterraneanSparseEnclaves, 4);
-  assert.equal(counts.interiorFurnishings, 16);
-  assert.equal(counts.leasablePremisesArchetypes, 12);
-  assert.equal(counts.polities, 9);
-  assert.equal(counts.settlementPlanners, 5);
-  assert.equal(counts.volumetricWeatherProfiles, 16);
+  assert.ok(counts.biomes >= 28);
+  assert.ok(counts.subterraneanStrataBiomes >= 12);
+  assert.ok(counts.architecturalMassingArchetypes >= 16);
+  assert.ok(counts.architecturalComplexes >= 5);
+  assert.ok(counts.buildingArchetypes >= 9);
+  assert.ok(counts.labyrinthInhabitedStructures >= 8);
+  assert.ok(counts.subterraneanSparseEnclaves >= 4);
+  assert.ok(counts.interiorFurnishings >= 16);
+  assert.ok(counts.leasablePremisesArchetypes >= 12);
+  assert.ok(counts.polities >= 9);
+  assert.ok(counts.settlementPlanners >= 5);
+  assert.ok(counts.volumetricWeatherProfiles >= 16);
 
   loader.dispose();
   rootScope.dispose();

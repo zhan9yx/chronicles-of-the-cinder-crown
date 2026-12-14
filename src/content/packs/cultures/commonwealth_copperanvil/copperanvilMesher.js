@@ -273,17 +273,41 @@ export function buildGreedyMicroVoxelMesh(boxes, voxelSizeMeters, options = {}) 
     return token;
   }
 
+  const enablePatterns = options.lodLevel !== 1;
   for (let i = 0; i < boxes.length; i += 1) {
-    const [gx, gy, gz, sx, sy, sz, rawHex, tintName = 'primary'] = boxes[i];
-    const token = getPaletteToken(rawHex, tintName);
+    const [gx, gy, gz, sx, sy, sz, rawHex, tintName = 'primary', _keep, pattern, altHex] = boxes[i];
+    const baseToken = getPaletteToken(rawHex, tintName);
+    const altToken =
+      enablePatterns && typeof altHex === 'number'
+        ? getPaletteToken(altHex, tintName)
+        : baseToken;
     const x0 = gx - minGx;
     const y0 = gy - minGy;
     const z0 = gz - minGz;
     for (let dz = 0; dz < sz; dz += 1) {
+      const wz = gz + dz;
       const zOff = (z0 + dz) * strideZ;
       for (let dy = 0; dy < sy; dy += 1) {
+        const wy = gy + dy;
         const yOff = zOff + (y0 + dy) * strideY;
         for (let dx = 0; dx < sx; dx += 1) {
+          const wx = gx + dx;
+          let token = baseToken;
+          if (pattern && altToken !== baseToken) {
+            if (pattern === 'basalt_ashlar') {
+              if ((((wx >> 2) + (wy >> 1) + (wz >> 2)) & 1) === 1) token = altToken;
+            } else if (pattern === 'anvil_relief') {
+              if (((wx + wy) % 3 === 0) || ((wz + wy) % 3 === 0)) token = altToken;
+            } else if (pattern === 'diamond_grille') {
+              if (((wx + wy + wz) & 1) === 1) token = altToken;
+            } else if (pattern === 'rivet_pipe') {
+              if ((wy % 3) === 0) token = altToken;
+            } else if (pattern === 'bronze_slate') {
+              if ((((wx >> 2) + (wz >> 2) + dy) % 3) === 0) token = altToken;
+            } else if (pattern === 'oak_stave') {
+              if ((wy & 1) === 1) token = altToken;
+            }
+          }
           grid[yOff + x0 + dx] = token;
         }
       }
@@ -544,6 +568,7 @@ export function buildLazyCopperanvilVisualHandle(entry, spec, ctx = {}) {
   const lod1Boxes = deriveSimplifiedLod1Boxes(spec.boxes);
   const lod1 = buildGreedyMicroVoxelMesh(lod1Boxes, entry.budget.voxelSizeMeters, {
     prosperityState,
+    lodLevel: 1,
   });
 
   const bfsCheck =

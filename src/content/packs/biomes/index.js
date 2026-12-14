@@ -15,6 +15,7 @@ import {
   quantizeStep,
   wrapVoxelPainter,
 } from './voxelWonderBuilder.js';
+import { RURAL_TRANSITION_BIOME_SPECS } from './ruralTransitionSculpts.js';
 
 export const NINE_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -964,6 +965,7 @@ const BIOME_WONDER_SPECS = Object.freeze([
     sampleElevationFn: sampleHighlandTorElevation,
     stampWonderFn: stampHighlandTorWonder,
   },
+  ...RURAL_TRANSITION_BIOME_SPECS,
 ]);
 
 /**
@@ -1011,16 +1013,16 @@ function createBiomeEntryDescriptor(spec) {
     colliders: Object.freeze(colliders),
     budget: Object.freeze({
       category: 'biome_wonder',
-      geometryMode: 'greedy_micro_voxel',
-      maxPrimitives: 240,
+      geometryMode: spec.geometryMode ?? 'greedy_micro_voxel',
+      maxPrimitives: spec.maxPrimitives ?? 240,
       declaredPrimitives: spec.declaredPrimitives,
-      maxVertices: 18000,
+      maxVertices: spec.maxVertices ?? 18000,
       declaredVertices: spec.declaredVertices,
-      maxDrawCalls: 4,
+      maxDrawCalls: spec.maxDrawCalls ?? 4,
       declaredDrawCalls: spec.declaredDrawCalls,
-      sharedMaterialKeys: SHARED_BIOME_MATERIAL_KEYS,
-      instanced: false,
-      voxelSizeMeters: 0.25,
+      sharedMaterialKeys: spec.sharedMaterialKeys ?? SHARED_BIOME_MATERIAL_KEYS,
+      instanced: Boolean(spec.instanced),
+      voxelSizeMeters: spec.voxelSizeMeters ?? spec.grid.voxelSizeMeters ?? 0.25,
       usesSmoothPrimitives: false,
       geometryPrimitives: ALLOWED_GEOMETRY_PRIMITIVES,
     }),
@@ -1058,7 +1060,10 @@ function createBiomeEntryDescriptor(spec) {
           category: 'biome_wonder',
           domain: 'biomes',
           defaultPolityId: spec.defaultPolityId,
-          sharedMaterialKeys: SHARED_BIOME_MATERIAL_KEYS,
+          sharedMaterialKeys: spec.sharedMaterialKeys ?? SHARED_BIOME_MATERIAL_KEYS,
+          instanced: Boolean(spec.instanced),
+          declaredDrawCalls: spec.declaredDrawCalls,
+          scatter: spec.scatter,
           grid: spec.grid,
           stampWonderFn: spec.stampWonderFn,
         },

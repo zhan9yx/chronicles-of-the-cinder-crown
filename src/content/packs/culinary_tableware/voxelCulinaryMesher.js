@@ -1,10 +1,12 @@
 /**
  * @file src/content/packs/culinary_tableware/voxelCulinaryMesher.js
- * Pure-ESM single-draw-call stepped micro-voxel volume builder and 6-face 2D greedy
- * quad mesher for Track C culinary & 3D tableware plating assets (domain: culinary_tableware).
+ * Pure-ESM single-draw-call stepped micro-voxel volume builder, 6-connected BFS
+ * grounded connectivity verifier, and 6-face 2D greedy quad mesher for Track C
+ * culinary & 3D tableware plating assets (domain: culinary_tableware).
  *
  * Enforces:
  * - Feet / bottom-center pivot at (0, 0, 0) with grounded bounds.min.y === 0.
+ * - 6-connected BFS from base layer iy === 0 guaranteeing 0 floating voxels.
  * - Single vertex-colored shared material batch (maxDrawCalls = 1, declaredDrawCalls = 1).
  * - Lower 3D sculptural vessel + upper 3D food/drink anatomy tracking.
  * - 100% stepped micro-voxel boxes and greedy-merged quads (zero smooth primitives).
@@ -117,6 +119,75 @@ export function createCulinaryVoxelCollector(nx, ny, nz) {
 }
 
 /**
+ * 6-connected BFS seeded from the ground slice iy === 0. Removes any disconnected
+ * floating voxels and returns the number of pruned cells.
+ */
+export function pruneFloatingCulinaryGrid(grid, nx, ny, nz) {
+  const strideY = nx;
+  const strideZ = nx * ny;
+  const total = nx * ny * nz;
+  const visited = new Uint8Array(total);
+  const queue = new Int32Array(total);
+  let head = 0;
+  let tail = 0;
+
+  for (let iz = 0; iz < nz; iz += 1) {
+    const zOff = iz * strideZ;
+    for (let ix = 0; ix < nx; ix += 1) {
+      const idx = zOff + ix;
+      if (grid[idx] !== 0) {
+        visited[idx] = 1;
+        queue[tail] = idx;
+        tail += 1;
+      }
+    }
+  }
+
+  while (head < tail) {
+    const curr = queue[head];
+    head += 1;
+    const iz = (curr / strideZ) | 0;
+    const rem = curr - iz * strideZ;
+    const iy = (rem / strideY) | 0;
+    const ix = rem - iy * strideY;
+
+    if (ix > 0) {
+      const n = curr - 1;
+      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+    }
+    if (ix + 1 < nx) {
+      const n = curr + 1;
+      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+    }
+    if (iy > 0) {
+      const n = curr - strideY;
+      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+    }
+    if (iy + 1 < ny) {
+      const n = curr + strideY;
+      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+    }
+    if (iz > 0) {
+      const n = curr - strideZ;
+      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+    }
+    if (iz + 1 < nz) {
+      const n = curr + strideZ;
+      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+    }
+  }
+
+  let pruned = 0;
+  for (let i = 0; i < total; i += 1) {
+    if (grid[i] !== 0 && !visited[i]) {
+      grid[i] = 0;
+      pruned += 1;
+    }
+  }
+  return pruned;
+}
+
+/**
  * Rasterizes all vessel and food boxes into a single 3D micro-voxel volume and produces
  * a single-draw-call greedy-merged vertex-colored BufferGeometry-compatible payload.
  */
@@ -127,7 +198,6 @@ export function buildSingleBatchGreedyCulinaryGeometry(collector, options = {}) 
   const variantSeed = Number(options.variantSeed ?? 0);
 
   const totalCells = nx * ny * nz;
-  // Packed int32 cell: 0 = empty, non-zero = 0x01000000 | rgb24
   const grid = new Int32Array(totalCells);
   const strideY = nx;
   const strideZ = nx * ny;
@@ -157,6 +227,8 @@ export function buildSingleBatchGreedyCulinaryGeometry(collector, options = {}) 
       }
     }
   }
+
+  const floatingVoxelsPruned = pruneFloatingCulinaryGrid(grid, nx, ny, nz);
 
   let filledVoxelCount = 0;
   let minVx = nx;
@@ -463,6 +535,8 @@ export function buildSingleBatchGreedyCulinaryGeometry(collector, options = {}) 
     vesselPrimitiveCount,
     foodPrimitiveCount,
     filledVoxelCount,
+    floatingVoxelsPruned,
+    zeroFloatingVoxelsVerified: floatingVoxelsPruned === 0,
     totalVertices: vertexCount,
     totalQuads: quadCount,
     totalTriangles: quadCount * 2,
@@ -531,6 +605,8 @@ export function buildCulinaryVisualHandle(entryId, recipeFn, ctx = {}) {
       vesselPrimitiveCount: meshData.vesselPrimitiveCount,
       foodPrimitiveCount: meshData.foodPrimitiveCount,
       filledVoxelCount: meshData.filledVoxelCount,
+      floatingVoxelsPruned: meshData.floatingVoxelsPruned,
+      zeroFloatingVoxelsVerified: meshData.zeroFloatingVoxelsVerified,
       vertexCount: meshData.totalVertices,
       quadCount: meshData.totalQuads,
       triangleCount: meshData.totalTriangles,

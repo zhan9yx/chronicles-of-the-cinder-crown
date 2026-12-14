@@ -1,0 +1,130 @@
+/**
+ * @file src/content/packs/quests_factions/random_encounters_and_copy_audit/index.js
+ * Round C6 Agent 10 (`pack_c6_random_encounters_and_copy_audit`) lazy-loadable polymorphic
+ * random world encounter pool asset pack (`domain: 'quests_factions'`).
+ *
+ * Exports 32 high-replayability roadside encounters, bounty stakes, and narrative choices:
+ * - 16 grounded 3D micro-voxel roadside encounter & bounty props/relics
+ *   (`category: 'prop' | 'relic'`, bounds.min.y = 0, 6-BFS 0 floating voxels)
+ * - 16 pure-data multi-branch narrative encounter graphs (`category: 'narrative'`)
+ * - Every entry has a 2-6 character plain Chinese title, 25-60 character crisp roadside lore,
+ *   zero external IP terms, zero AI cliches, and >= 3 distinct human-spoken approach branches.
+ */
+
+import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import { PROP_ENCOUNTER_ENTRIES } from './propEncounterEntries.js';
+import { NARRATIVE_ENCOUNTER_ENTRIES } from './narrativeEncounterEntries.js';
+
+export const PACK_ID = 'pack_c6_random_encounters_and_copy_audit';
+
+export const NINE_CANONICAL_POLITY_IDS = Object.freeze([
+  'kingdom_morningstar',
+  'commonwealth_copperanvil',
+  'concord_emerald_bough',
+  'marches_ironthorn',
+  'neutral_steppe_nomad_khanate',
+  'kingdom_greyharbor_south',
+  'neutral_astral_monastic_order',
+  'neutral_mistfen_apothecary_coven',
+  'neutral_clockwork_relic_expedition',
+]);
+
+export const RANDOM_ENCOUNTER_ENTRIES = Object.freeze([
+  ...PROP_ENCOUNTER_ENTRIES,
+  ...NARRATIVE_ENCOUNTER_ENTRIES,
+]);
+
+const BASE_CLASS_TO_REGISTRY_METHOD = Object.freeze({
+  QuestChainGraphBase: 'registerQuestChain',
+  InterconnectedSagaThreadNodeBase: 'registerInterconnectedSagaNode',
+  FactionTerritoryBase: 'registerFaction',
+  IsekaiRelicAndGuildArtifactBase: 'registerIsekaiRelicOrArtifact',
+});
+
+export function filterEligibleRandomEncounters({
+  biomeTag = null,
+  partyLevel = 1,
+  cooldownMap = null,
+  currentDay = 0,
+} = {}) {
+  return RANDOM_ENCOUNTER_ENTRIES.filter((entry) => {
+    const tpl = entry.encounterTemplate;
+    if (!tpl || partyLevel < tpl.minPartyLevel) return false;
+    if (biomeTag && !tpl.biomeTags.includes(biomeTag)) return false;
+    if (cooldownMap && typeof cooldownMap === 'object' && entry.id in cooldownMap) {
+      const lastDay = Number(cooldownMap[entry.id]);
+      if (Number.isFinite(lastDay) && currentDay - lastDay < tpl.cooldownDays) {
+        return false;
+      }
+    }
+    return true;
+  });
+}
+
+export const pack = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: PACK_ID,
+  packVersion: '1.0.0',
+  domain: 'quests_factions',
+  polityIds: NINE_CANONICAL_POLITY_IDS,
+  baseClassesUsed: Object.freeze([
+    'QuestChainGraphBase',
+    'InterconnectedSagaThreadNodeBase',
+    'FactionTerritoryBase',
+    'IsekaiRelicAndGuildArtifactBase',
+  ]),
+  lazyLoadable: true,
+  entries: RANDOM_ENCOUNTER_ENTRIES,
+
+  async load(scope = null) {
+    const instances = Object.freeze(
+      RANDOM_ENCOUNTER_ENTRIES.map((entry) => entry.createInstance())
+    );
+    let disposed = false;
+
+    const loadedHandle = Object.freeze({
+      packId: PACK_ID,
+      entries: RANDOM_ENCOUNTER_ENTRIES,
+      instances,
+      get disposed() {
+        return disposed;
+      },
+      dispose() {
+        disposed = true;
+      },
+    });
+
+    if (scope && !scope.disposed && typeof scope.onDispose === 'function') {
+      scope.onDispose(() => {
+        loadedHandle.dispose();
+      });
+    }
+
+    return loadedHandle;
+  },
+
+  registerInto(registry) {
+    if (!registry || typeof registry !== 'object') {
+      throw new TypeError('Valid WorldContentRegistry instance is required');
+    }
+    let count = 0;
+    for (let i = 0; i < RANDOM_ENCOUNTER_ENTRIES.length; i += 1) {
+      const entry = RANDOM_ENCOUNTER_ENTRIES[i];
+      const methodName = BASE_CLASS_TO_REGISTRY_METHOD[entry.baseClass];
+      if (!methodName || typeof registry[methodName] !== 'function') {
+        throw new Error(
+          `WorldContentRegistry is missing method "${methodName}" for baseClass "${entry.baseClass}"`
+        );
+      }
+      registry[methodName](entry.createInstance());
+      count += 1;
+    }
+    return count;
+  },
+
+  dispose() {
+    // Stateless descriptor; runtime visual meshes dispose via BuiltAssetHandle.dispose().
+  },
+});
+
+export default pack;

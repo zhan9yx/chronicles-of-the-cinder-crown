@@ -84,7 +84,7 @@
     {
       "packId": "pack_c1_buildings_civic_landmarks",
       "domain": "buildings_civic",
-      "packVersion": "1.0.0",
+      "packVersion": "1.1.0",
       "modulePath": "./buildings_civic/index.js",
       "baseClassesUsed": [
         "ArchitecturalBuildingBase",
@@ -591,6 +591,411 @@
       ],
       "polityIds": [
         "kingdom_greyharbor_south"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c4_culture_morningstar_harvest_tourney",
+      "domain": "cultures",
+      "packVersion": "1.0.0",
+      "modulePath": "./cultures/morningstar_harvest_tourney/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalMassingAndDecayBase",
+        "LeasablePremisesArchetypeBase",
+        "PlaceableInteriorFurnishingBase",
+        "IsekaiRelicAndGuildArtifactBase",
+        "MonsterCulinaryIngredientAndDishBase",
+        "InterconnectedSagaThreadNodeBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c4_culture_copperanvil_deepforge_railworks",
+      "domain": "cultures",
+      "packVersion": "1.0.0",
+      "modulePath": "./cultures/copperanvil_deepforge_railworks/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalMassingAndDecayBase",
+        "LabyrinthInhabitedStructureBase",
+        "PlaceableInteriorFurnishingBase",
+        "IsekaiRelicAndGuildArtifactBase",
+        "MonsterCulinaryIngredientAndDishBase",
+        "ArticulatedCreatureSculptBase",
+        "HiredNpcStaffContractBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c4_culture_emerald_bough_starlight_sanctum",
+      "domain": "cultures",
+      "packVersion": "1.0.0",
+      "modulePath": "./cultures/emerald_bough_starlight_sanctum/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalMassingAndDecayBase",
+        "LeasablePremisesArchetypeBase",
+        "PlaceableInteriorFurnishingBase",
+        "IsekaiRelicAndGuildArtifactBase",
+        "MonsterCulinaryIngredientAndDishBase",
+        "TameablePetArchetypeBase",
+        "VolumetricWeatherCurtainProfileBase"
+      ],
+      "polityIds": [
+        "concord_emerald_bough"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c4_culture_ironthorn_frostpass_garrison",
+      "domain": "cultures",
+      "packVersion": "1.0.0",
+      "modulePath": "./cultures/ironthorn_frostpass_garrison/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalMassingAndDecayBase",
+        "PlaceableInteriorFurnishingBase",
+        "IsekaiRelicAndGuildArtifactBase",
+        "MonsterCulinaryIngredientAndDishBase",
+        "FactionTerritoryBase",
+        "IsekaiMonsterEcologyArchetypeBase"
+      ],
+      "polityIds": [
+        "marches_ironthorn"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c4_culture_steppe_naadam_caravan_bazaar",
+      "domain": "cultures",
+      "packVersion": "1.0.0",
+      "modulePath": "./cultures/steppe_naadam_caravan_bazaar/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalMassingAndDecayBase",
+        "LeasablePremisesArchetypeBase",
+        "PlaceableInteriorFurnishingBase",
+        "IsekaiRelicAndGuildArtifactBase",
+        "MonsterCulinaryIngredientAndDishBase",
+        "NaturalFaunaSizeTierArchetypeBase",
+        "QuestChainGraphBase"
+      ],
+      "polityIds": [
+        "neutral_steppe_nomad_khanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c4_culture_greyharbor_shipyard_admiralty",
+      "domain": "cultures",
+      "packVersion": "1.0.0",
+      "modulePath": "./cultures/greyharbor_shipyard_admiralty/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalMassingAndDecayBase",
+        "ArchitecturalBuildingBase",
+        "PlaceableInteriorFurnishingBase",
+        "IsekaiRelicAndGuildArtifactBase",
+        "MonsterCulinaryIngredientAndDishBase",
+        "SeafaringVesselArchetypeBase",
+        "TameablePetArchetypeBase"
+      ],
+      "polityIds": [
+        "kingdom_greyharbor_south"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c4_culture_astral_order_scriptorium_sanctuary",
+      "domain": "cultures",
+      "packVersion": "1.0.0",
+      "modulePath": "./cultures/astral_order_scriptorium_sanctuary/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalMassingAndDecayBase",
+        "SubterraneanSparseEnclaveBase",
+        "PlaceableInteriorFurnishingBase",
+        "IsekaiRelicAndGuildArtifactBase",
+        "MonsterCulinaryIngredientAndDishBase",
+        "BiomeAndLandformBase",
+        "HiredNpcStaffContractBase"
+      ],
+      "polityIds": [
+        "neutral_astral_monastic_order"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c4_culture_mistfen_spore_alchemists_market",
+      "domain": "cultures",
+      "packVersion": "1.0.0",
+      "modulePath": "./cultures/mistfen_spore_alchemists_market/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalMassingAndDecayBase",
+        "LeasablePremisesArchetypeBase",
+        "PlaceableInteriorFurnishingBase",
+        "IsekaiRelicAndGuildArtifactBase",
+        "MonsterCulinaryIngredientAndDishBase",
+        "SeafaringVesselArchetypeBase",
+        "IsekaiMonsterEcologyArchetypeBase"
+      ],
+      "polityIds": [
+        "neutral_mistfen_apothecary_coven"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c4_culture_clockwork_grand_orrery_foundry",
+      "domain": "cultures",
+      "packVersion": "1.0.0",
+      "modulePath": "./cultures/clockwork_grand_orrery_foundry/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalBuildingBase",
+        "LeasablePremisesArchetypeBase",
+        "PlaceableInteriorFurnishingBase",
+        "IsekaiRelicAndGuildArtifactBase",
+        "MonsterCulinaryIngredientAndDishBase",
+        "TameablePetArchetypeBase",
+        "QuestChainGraphBase"
+      ],
+      "polityIds": [
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c4_culture_pelagic_coral_sanctuary_regatta",
+      "domain": "cultures",
+      "packVersion": "1.0.0",
+      "modulePath": "./cultures/pelagic_coral_sanctuary_regatta/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalMassingAndDecayBase",
+        "PlaceableInteriorFurnishingBase",
+        "IsekaiRelicAndGuildArtifactBase",
+        "MonsterCulinaryIngredientAndDishBase",
+        "SeafaringVesselArchetypeBase",
+        "OffshoreIslandAndSeaEncounterBase"
+      ],
+      "polityIds": [
+        "kingdom_greyharbor_south"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c6_homeland_spawns_villages",
+      "domain": "buildings_rural",
+      "packVersion": "1.0.0",
+      "modulePath": "./buildings_rural/homeland_spawns_villages/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalMassingAndDecayBase",
+        "ArchitecturalBuildingBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "neutral_steppe_nomad_khanate",
+        "marches_ironthorn",
+        "neutral_mistfen_apothecary_coven",
+        "kingdom_greyharbor_south"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "domain": "buildings_civic",
+      "packVersion": "1.0.0",
+      "modulePath": "./buildings_civic/guild_and_frontier_halls/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalBuildingBase",
+        "ArchitecturalComplexBase",
+        "LeasablePremisesArchetypeBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c6_route_c_cloaks_hair_expressions",
+      "domain": "wardrobe",
+      "packVersion": "1.0.0",
+      "modulePath": "./wardrobe/route_c_cloaks_hair_expressions/index.js",
+      "baseClassesUsed": [
+        "IsekaiRelicAndGuildArtifactBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c6_mh_monster_ecology_parts",
+      "domain": "monsters",
+      "packVersion": "1.0.0",
+      "modulePath": "./monsters/mh_monster_ecology_parts/index.js",
+      "baseClassesUsed": [
+        "IsekaiMonsterEcologyArchetypeBase",
+        "IsekaiRelicAndGuildArtifactBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "domain": "weapons_tools",
+      "packVersion": "1.0.0",
+      "modulePath": "./weapons_tools/mh_monster_forged_gear/index.js",
+      "baseClassesUsed": [
+        "IsekaiRelicAndGuildArtifactBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "domain": "furnishings",
+      "packVersion": "1.0.0",
+      "modulePath": "./furnishings/isekai_slow_life_homestead/index.js",
+      "baseClassesUsed": [
+        "BiomeAndLandformBase",
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c6_camp_feasts_and_tavern_dishes",
+      "domain": "culinary_tableware",
+      "packVersion": "1.0.0",
+      "modulePath": "./culinary_tableware/camp_feasts_and_tavern_dishes/index.js",
+      "baseClassesUsed": [
+        "MonsterCulinaryIngredientAndDishBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c6_wow_mounts_caravans_companions",
+      "domain": "pets",
+      "packVersion": "1.0.0",
+      "modulePath": "./pets/wow_mounts_caravans_companions/index.js",
+      "baseClassesUsed": [
+        "NaturalFaunaSizeTierArchetypeBase",
+        "TameablePetArchetypeBase",
+        "ArticulatedCreatureSculptBase",
+        "SeafaringVesselArchetypeBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c6_labyrinth_floors_and_ff_crystals",
+      "domain": "labyrinth_structures",
+      "packVersion": "1.0.0",
+      "modulePath": "./labyrinth_structures/labyrinth_floors_and_ff_crystals/index.js",
+      "baseClassesUsed": [
+        "SubterraneanStratumBiomeBase",
+        "LabyrinthInhabitedStructureBase",
+        "IsekaiRelicAndGuildArtifactBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "neutral_clockwork_relic_expedition",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "kingdom_morningstar",
+        "marches_ironthorn"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c6_random_encounters_and_copy_audit",
+      "domain": "quests_factions",
+      "packVersion": "1.0.0",
+      "modulePath": "./quests_factions/random_encounters_and_copy_audit/index.js",
+      "baseClassesUsed": [
+        "QuestChainGraphBase",
+        "InterconnectedSagaThreadNodeBase",
+        "FactionTerritoryBase",
+        "IsekaiRelicAndGuildArtifactBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
       ],
       "enabled": true
     }

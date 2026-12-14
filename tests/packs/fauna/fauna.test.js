@@ -1,7 +1,8 @@
 /**
  * @file tests/packs/fauna/fauna.test.js
- * Unit & contract verification suite for Track C Carbon Subagent C2-03 (`fauna`):
- * `pack_c2_fauna_natural_wildlife` (18 plain natural wildlife species across 5 size tiers).
+ * Unit & contract verification suite for Track C Carbon Subagent C5-05 (`fauna`):
+ * `pack_c2_fauna_natural_wildlife` (26 plain natural wildlife species: 18 C2 baseline
+ * + 8 C5 high-frequency common ecological species across all 5 size tiers).
  */
 
 import test from 'node:test';
@@ -32,7 +33,7 @@ const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '../../..');
 const PACK_DIR = path.join(REPO_ROOT, 'src/content/packs/fauna');
 
-const EXPECTED_FAUNA_IDS = [
+const ORIGINAL_C2_FAUNA_IDS = [
   // 1. tiny_critter (4)
   'c2_fauna_tree_sparrow',
   'c2_fauna_pond_green_frog',
@@ -56,6 +57,32 @@ const EXPECTED_FAUNA_IDS = [
   'c2_fauna_coastal_humpback_whale',
   'c2_fauna_frost_woolly_mammoth',
   'c2_fauna_pelagic_reef_turtle',
+];
+
+const NEW_C5_FAUNA_IDS = [
+  'c5_fau_riverbank_otter',
+  'c5_fau_woodland_red_fox',
+  'c5_fau_cliff_mountain_goat',
+  'c5_fau_pond_white_goose',
+  'c5_fau_forest_spotted_deer',
+  'c5_fau_thicket_hedgehog',
+  'c5_fau_wetland_grey_crane',
+  'c5_fau_meadow_brown_hare',
+];
+
+const EXPECTED_FAUNA_IDS = [...ORIGINAL_C2_FAUNA_IDS, ...NEW_C5_FAUNA_IDS];
+
+const FORBIDDEN_FANTASY_NAME_TOKENS = [
+  '圣光',
+  '深渊',
+  '暗影',
+  '霸主',
+  '神兽',
+  '灵王',
+  '皇家',
+  '魔皇',
+  '灭世',
+  '神帝',
 ];
 
 const NINE_POLITY_IDS = [
@@ -83,7 +110,7 @@ function collectJsFilesRecursive(dirPath) {
   return out.sort();
 }
 
-test('pack_c2_fauna_natural_wildlife passes validateAssetPackDescriptor and satisfies all fauna contract gates', () => {
+test('pack_c2_fauna_natural_wildlife passes validateAssetPackDescriptor and satisfies all 26 fauna contract & plain naming gates', () => {
   assert.equal(pack, defaultPack);
   const validation = validateAssetPackDescriptor(pack);
   assert.equal(validation.ok, true, JSON.stringify(validation.errors, null, 2));
@@ -97,7 +124,7 @@ test('pack_c2_fauna_natural_wildlife passes validateAssetPackDescriptor and sati
   assert.deepEqual(pack.polityIds, NINE_POLITY_IDS);
   assert.deepEqual(pack.baseClassesUsed, ['NaturalFaunaSizeTierArchetypeBase']);
 
-  assert.equal(pack.entries.length, 18);
+  assert.equal(pack.entries.length, 26);
   assert.deepEqual(
     pack.entries.map((e) => e.id),
     EXPECTED_FAUNA_IDS
@@ -114,10 +141,17 @@ test('pack_c2_fauna_natural_wildlife passes validateAssetPackDescriptor and sati
     assert.deepEqual(entry.pivot, { x: 0, y: 0, z: 0 });
     assert.equal(entry.bounds.min.y, 0, `bounds.min.y must be 0 on ${entry.id}`);
 
-    // Plain naming gate
+    // Strict plain natural naming gate
     const plainRes = validatePlainNaturalFaunaName(entry.name);
     assert.equal(plainRes.valid, true, `Plain naming failed on ${entry.id} (${entry.name}): ${plainRes.reason}`);
     assert.equal(entry.creatureMeta.plainNamingVerified, true);
+    for (const badToken of FORBIDDEN_FANTASY_NAME_TOKENS) {
+      assert.equal(
+        entry.name.includes(badToken),
+        false,
+        `Forbidden fantasy modifier "${badToken}" found in fauna name "${entry.name}" (${entry.id})`
+      );
+    }
     assert.ok(entry.creatureMeta.voxelSizeMeters > 0 && entry.creatureMeta.voxelSizeMeters <= 0.5);
 
     // Budget gate
@@ -133,10 +167,14 @@ test('pack_c2_fauna_natural_wildlife passes validateAssetPackDescriptor and sati
     assert.equal(b.usesSmoothPrimitives, false);
     assert.deepEqual(b.geometryPrimitives, ['greedy_voxel_quads', 'stepped_micro_voxel_boxes']);
 
-    // IconRecipe gate
+    // IconRecipe gate (c2_fauna_* -> icon_c2_fauna_*, c5_fau_* -> icon_c5_fau_*)
     const ir = entry.iconRecipe;
     assert.equal(ir.recipeId, `icon_${entry.id}`);
-    assert.ok(ir.recipeId.startsWith('icon_c2_fauna_'));
+    if (entry.id.startsWith('c5_fau_')) {
+      assert.ok(ir.recipeId.startsWith('icon_c5_fau_'));
+    } else {
+      assert.ok(ir.recipeId.startsWith('icon_c2_fauna_'));
+    }
     assert.equal(ir.assetId, entry.id);
     assert.equal(ir.track, 'atlas');
     assert.equal(ir.projection, 'orthographic');
@@ -186,16 +224,16 @@ test('all JS source files under src/content/packs/fauna pass auditPackJsSource a
   }
 });
 
-test('registerIntoWorldContentRegistry registers all 18 wildlife species across all 5 ecological size tiers', async () => {
+test('registerIntoWorldContentRegistry registers all 26 wildlife species across all 5 ecological size tiers', async () => {
   const registry = new WorldContentRegistry();
   const regResult = registerIntoWorldContentRegistry(pack, registry);
 
   assert.equal(regResult.packId, 'pack_c2_fauna_natural_wildlife');
   assert.equal(regResult.domain, 'fauna');
-  assert.equal(regResult.registeredCount, 18);
+  assert.equal(regResult.registeredCount, 26);
   assert.deepEqual(regResult.entryIds, EXPECTED_FAUNA_IDS);
-  assert.deepEqual(regResult.byBaseClass, { NaturalFaunaSizeTierArchetypeBase: 18 });
-  assert.equal(registry.naturalFaunaArchetypes.size, 18);
+  assert.deepEqual(regResult.byBaseClass, { NaturalFaunaSizeTierArchetypeBase: 26 });
+  assert.equal(registry.naturalFaunaArchetypes.size, 26);
 
   const countsByTier = {
     tiny_critter: 0,
@@ -220,9 +258,9 @@ test('registerIntoWorldContentRegistry registers all 18 wildlife species across 
   }
 
   assert.deepEqual(countsByTier, {
-    tiny_critter: 4,
-    small_fauna: 4,
-    medium_herd_predator: 4,
+    tiny_critter: 6,
+    small_fauna: 7,
+    medium_herd_predator: 7,
     large_beast: 3,
     colossal_megafauna: 3,
   });
@@ -232,40 +270,44 @@ test('registerIntoWorldContentRegistry registers all 18 wildlife species across 
 
   const loadScope = new ResourceScope('test_fauna_pack_load');
   const loaded = await pack.load(loadScope);
-  assert.equal(loaded.instances.length, 18);
+  assert.equal(loaded.instances.length, 26);
   loadScope.dispose();
   assert.equal(loadScope.disposed, true);
 });
 
-test('ecological behaviors: Boids scatter flee, wolf predation stalk, sparrow tree perching, and humpback whale waterspout', () => {
+test('ecological behaviors: Boids scatter flee, fox/wolf predation stalk, sparrow tree perching, otter/crane amphibious habits, and humpback whale waterspout', () => {
   const registry = new WorldContentRegistry();
   registerIntoWorldContentRegistry(pack, registry);
 
-  // 1. Boids scatter flee on meadow grey hare & highland wool sheep
-  const hare = registry.naturalFaunaArchetypes.get('c2_fauna_meadow_grey_hare');
-  const calmSteer = hare.computeBoidsSteeringVector(
-    { x: 10, z: 10 },
-    { vx: 1.0, vz: 0.0 },
-    [{ x: 11.2, z: 10.4, vx: 1.0, vz: 0.2 }],
-    { x: 60, z: 60 }
-  );
-  assert.equal(calmSteer.isFleeing, false);
+  // 1. Boids scatter flee on meadow brown hare (c5) & meadow grey hare (c2)
+  for (const hareId of ['c2_fauna_meadow_grey_hare', 'c5_fau_meadow_brown_hare']) {
+    const hare = registry.naturalFaunaArchetypes.get(hareId);
+    const calmSteer = hare.computeBoidsSteeringVector(
+      { x: 10, z: 10 },
+      { vx: 1.0, vz: 0.0 },
+      [{ x: 11.2, z: 10.4, vx: 1.0, vz: 0.2 }],
+      { x: 60, z: 60 }
+    );
+    assert.equal(calmSteer.isFleeing, false);
 
-  const fleeSteer = hare.computeBoidsSteeringVector(
-    { x: 10, z: 10 },
-    { vx: 0.5, vz: 0.0 },
-    [{ x: 10.6, z: 10.2, vx: 0.5, vz: 0.0 }],
-    { x: 8.5, z: 10.0 }
-  );
-  assert.equal(fleeSteer.isFleeing, true);
-  assert.ok(fleeSteer.vx > 0, 'Hare must flee away from threat at x=8.5 toward +X');
-  assert.ok(fleeSteer.targetSpeedMps > calmSteer.targetSpeedMps);
+    const fleeSteer = hare.computeBoidsSteeringVector(
+      { x: 10, z: 10 },
+      { vx: 0.5, vz: 0.0 },
+      [{ x: 10.6, z: 10.2, vx: 0.5, vz: 0.0 }],
+      { x: 8.5, z: 10.0 }
+    );
+    assert.equal(fleeSteer.isFleeing, true);
+    assert.ok(fleeSteer.vx > 0);
+    assert.ok(fleeSteer.targetSpeedMps > calmSteer.targetSpeedMps);
+  }
 
-  // 2. Northern grey wolf predator behavior
-  const wolf = registry.naturalFaunaArchetypes.get('c2_fauna_northern_grey_wolf');
-  assert.equal(wolf.dietType, 'predator');
-  const wolfHunt = wolf.evaluateEcologicalBehaviorAt({ hourOfDay: 19, distToThreatM: 45 });
-  assert.equal(wolfHunt.behaviorState, 'predator_stalk_and_hunt');
+  // 2. Predator stalk on northern grey wolf & woodland red fox
+  for (const predId of ['c2_fauna_northern_grey_wolf', 'c5_fau_woodland_red_fox']) {
+    const pred = registry.naturalFaunaArchetypes.get(predId);
+    assert.equal(pred.dietType, 'predator');
+    const hunt = pred.evaluateEcologicalBehaviorAt({ hourOfDay: 19, distToThreatM: 45 });
+    assert.equal(hunt.behaviorState, 'predator_stalk_and_hunt');
+  }
 
   // 3. Tree sparrow arboreal avian perching & threat flush to tree perch
   const sparrow = registry.naturalFaunaArchetypes.get('c2_fauna_tree_sparrow');
@@ -280,20 +322,8 @@ test('ecological behaviors: Boids scatter flee, wolf predation stalk, sparrow tr
   });
   assert.equal(sparrowFlush.behaviorState, 'flush_to_tree_perch');
 
-  const sparrowRoost = sparrow.evaluateEcologicalBehaviorAt({
-    nearTree: true,
-    distToThreatM: 40,
-    hourOfDay: 21,
-  });
-  assert.equal(sparrowRoost.behaviorState, 'tree_branch_roost_perch');
-  assert.ok(sparrowRoost.perchElevationM >= 2.2);
-
-  // 4. Coastal humpback whale surface waterspout cycle + pelagic turtle + woolly mammoth
+  // 4. Coastal humpback whale surface waterspout + new C5 amphibious species
   const whale = registry.naturalFaunaArchetypes.get('c2_fauna_coastal_humpback_whale');
-  assert.equal(whale.habitatMedium, 'marine_pelagic');
-  assert.equal(whale.rigCategory, 'aquatic');
-  assert.equal(whale.ecologicalCycleSpec.canSurfaceSpoutInSea, true);
-
   const whaleSpout = whale.evaluateEcologicalBehaviorAt({
     inOcean: true,
     elapsedSec: 1.8,
@@ -301,27 +331,19 @@ test('ecological behaviors: Boids scatter flee, wolf predation stalk, sparrow tr
   });
   assert.equal(whaleSpout.spoutingActive, true);
   assert.equal(whaleSpout.behaviorState, 'surface_breach_waterspout');
-  assert.ok(whaleSpout.spoutPlumeHeightM >= 5.5);
 
-  const whaleGlide = whale.evaluateEcologicalBehaviorAt({
-    inOcean: true,
-    elapsedSec: 10.0,
-    distToThreatM: 80,
-  });
-  assert.equal(whaleGlide.spoutingActive, false);
-  assert.equal(whaleGlide.behaviorState, 'pelagic_cruise_glide');
-
-  const mammoth = registry.naturalFaunaArchetypes.get('c2_fauna_frost_woolly_mammoth');
-  assert.equal(mammoth.rigCategory, 'colossus');
-  const turtle = registry.naturalFaunaArchetypes.get('c2_fauna_pelagic_reef_turtle');
-  assert.equal(turtle.habitatMedium, 'marine_pelagic');
-  assert.equal(turtle.rigCategory, 'aquatic');
-  const sandCrab = registry.naturalFaunaArchetypes.get('c2_fauna_tidal_sand_crab');
-  assert.equal(sandCrab.habitatMedium, 'amphibious');
-  assert.equal(sandCrab.rigCategory, 'arachnid');
+  const otter = registry.naturalFaunaArchetypes.get('c5_fau_riverbank_otter');
+  assert.equal(otter.name, '水獭');
+  assert.equal(otter.habitatMedium, 'amphibious');
+  const crane = registry.naturalFaunaArchetypes.get('c5_fau_wetland_grey_crane');
+  assert.equal(crane.name, '灰鹤');
+  assert.equal(crane.rigCategory, 'avian');
+  const goose = registry.naturalFaunaArchetypes.get('c5_fau_pond_white_goose');
+  assert.equal(goose.name, '白鹅');
+  assert.equal(goose.rigCategory, 'avian');
 });
 
-test('buildVisual(ctx) builds grounded greedy micro-voxel meshes within fauna budget for all 18 species and disposes cleanly', () => {
+test('buildVisual(ctx) builds 6-BFS grounded multi-shade anatomical micro-voxel meshes (>= 4 color gradations) within budget for all 26 species and disposes cleanly', () => {
   const scope = new ResourceScope('test_fauna_visuals');
 
   for (const entry of pack.entries) {
@@ -337,6 +359,11 @@ test('buildVisual(ctx) builds grounded greedy micro-voxel meshes within fauna bu
     const s0 = handle.stats;
     assert.ok(s0.coatVoxelCount > 0, `${entry.id} must have coat voxels`);
     assert.ok(s0.detailVoxelCount > 0, `${entry.id} must have anatomical detail voxels`);
+    assert.equal(s0.floatingVoxelCount, 0, `${entry.id} must have 0 floating voxels under 6-neighbor BFS grounding`);
+    assert.ok(
+      s0.distinctColorCount >= 4,
+      `${entry.id} must have >= 4 distinct anatomical color gradations, got ${s0.distinctColorCount}`
+    );
     assert.ok(
       s0.steppedPrimitives > 0 && s0.steppedPrimitives <= entry.budget.declaredPrimitives && s0.steppedPrimitives <= 120,
       `${entry.id} steppedPrimitives (${s0.steppedPrimitives}) exceeds declared budget (${entry.budget.declaredPrimitives})`

@@ -1,9 +1,10 @@
 /**
  * @file src/content/packs/quests_factions/factionsAndStaffData.js
- * Group C (4 Cross-Region Faction Territories & Patrol Caravan Networks, FactionTerritoryBase)
- * and Group D (6 Hired NPC Premises Staff Contracts, HiredNpcStaffContractBase, covering all
- * 6 shop/homestead roles with 5-15 GP/day wages and zero raw affinity number exposure)
- * for Track C Subagent C2-10 (`quests_factions`).
+ * Group C (5 Cross-Region Faction Territories & Patrol Caravan Networks: 4 preserved `c2_qf_faction_*`
+ * + 1 new `c5_qf_faction_free_road_wardens_banner`, FactionTerritoryBase) and Group D (7 Hired NPC
+ * Premises Staff Contracts: 6 preserved `c2_qf_staff_*` + 1 new `c5_qf_staff_town_lantern_night_watchman`
+ * at 9 GP/day with brass gong stand, HiredNpcStaffContractBase, zero raw affinity number exposure)
+ * for Track C C2-10 & Round C5 C5-06 (`quests_factions`).
  */
 
 import {
@@ -26,7 +27,7 @@ export const NINE_CANONICAL_POLITY_IDS = Object.freeze([
 ]);
 
 /* ============================================================================
- * Group C: 4 Cross-Region Faction Territories & Patrol Caravan Networks
+ * Group C: 5 Cross-Region Faction Territories & Patrol Caravan Networks
  * ========================================================================== */
 
 const RAW_FACTION_TERRITORY_SPECS = Object.freeze([
@@ -53,6 +54,7 @@ const RAW_FACTION_TERRITORY_SPECS = Object.freeze([
     allies: [
       'c2_qf_faction_deepforge_artificer_consortium',
       'c2_qf_faction_emerald_mist_wardens',
+      'c5_qf_faction_free_road_wardens_banner',
     ],
     rivals: ['cinder_crown_cabal'],
     patrolRoutes: [
@@ -100,8 +102,12 @@ const RAW_FACTION_TERRITORY_SPECS = Object.freeze([
     palette: {
       layer0PrimaryHex: 0x614730,
       layer0SecondaryHex: 0x6b7280,
+      layer0TrimHex: 0x3d2e20,
+      layer0MossHex: 0x4b6943,
       layer1PrimaryHex: 0x8a6d3b,
-      layer1SecondaryHex: 0xe6cf95,
+      layer1SecondaryHex: 0xd4aa50,
+      layer1WaxHex: 0xc22226,
+      layer1DetailHex: 0xf5e2a8,
     },
   }),
 
@@ -168,8 +174,12 @@ const RAW_FACTION_TERRITORY_SPECS = Object.freeze([
     palette: {
       layer0PrimaryHex: 0x573e2b,
       layer0SecondaryHex: 0x58666e,
-      layer1PrimaryHex: 0x3b6e7d,
-      layer1SecondaryHex: 0xe3d5b3,
+      layer0TrimHex: 0x38281c,
+      layer0MossHex: 0x3f6659,
+      layer1PrimaryHex: 0x2f687a,
+      layer1SecondaryHex: 0xd4a64a,
+      layer1WaxHex: 0xbf2228,
+      layer1DetailHex: 0xf2e4bf,
     },
   }),
 
@@ -236,8 +246,12 @@ const RAW_FACTION_TERRITORY_SPECS = Object.freeze([
     palette: {
       layer0PrimaryHex: 0x523e2e,
       layer0SecondaryHex: 0x4c5059,
-      layer1PrimaryHex: 0x854d32,
-      layer1SecondaryHex: 0xd4a15a,
+      layer0TrimHex: 0x33271d,
+      layer0MossHex: 0x4d6147,
+      layer1PrimaryHex: 0x8a482d,
+      layer1SecondaryHex: 0xd9a14e,
+      layer1WaxHex: 0xc22224,
+      layer1DetailHex: 0xf7d794,
     },
   }),
 
@@ -304,8 +318,87 @@ const RAW_FACTION_TERRITORY_SPECS = Object.freeze([
     palette: {
       layer0PrimaryHex: 0x5e4732,
       layer0SecondaryHex: 0x58665e,
-      layer1PrimaryHex: 0x466e56,
-      layer1SecondaryHex: 0xd9e5c3,
+      layer0TrimHex: 0x3b2d1f,
+      layer0MossHex: 0x4b784a,
+      layer1PrimaryHex: 0x3f7054,
+      layer1SecondaryHex: 0xc9b062,
+      layer1WaxHex: 0xb82430,
+      layer1DetailHex: 0xe6f2c9,
+    },
+  }),
+
+  // C5 (Round C5 New). 王道巡路游侠团 — c5_qf_faction_free_road_wardens_banner
+  Object.freeze({
+    id: 'c5_qf_faction_free_road_wardens_banner',
+    name: '王道巡路游侠团',
+    nameEn: 'Free-Road Outrider Wardens Fellowship',
+    lore:
+      '驻守金穗农庄、古石拱桥与三岔驿亭沿线的轻骑护路游侠结社，战旗台悬挂金穗流苏与立体双剑交辉浮雕纹章。日夜巡查涵洞暗哨、维护指路碑长明灯并护送秋粮车队免遭流寇劫掠。',
+    philosophy: '灯火不熄，驿路不断，凡持牌行商与农夫皆受双剑庇护。',
+    bannerColorHex: 0x9c2c2c,
+    capitalSettlementId: 'settlement_goldensheaf_windmill',
+    controlledSettlementIds: ['settlement_goldensheaf_windmill', 'anchor_mill_gorge'],
+    territoryCenters: [
+      { x: 88.0, z: -28.0, radius: 78.0 },
+      { x: 42.0, z: 36.0, radius: 64.0 },
+    ],
+    initialStanding: 14,
+    allies: [
+      'c2_qf_faction_wayfarer_cartographer_guild',
+      'c2_qf_faction_emerald_mist_wardens',
+    ],
+    rivals: ['culvert_gnoll_marauders'],
+    patrolRoutes: [
+      {
+        id: 'patrol_free_road_windmill_to_crossroads',
+        label: '金穗风车庄园至三岔古界碑护粮骑巡线',
+        waypoints: [
+          { x: 88.0, z: -28.0 },
+          { x: 64.0, z: 4.0 },
+          { x: 42.0, z: 36.0 },
+        ],
+        archetype: 'free_road_twinblade_outrider',
+        unitCount: 4,
+      },
+      {
+        id: 'patrol_free_road_crossroads_to_gorge_bridge',
+        label: '三岔界碑至峡谷石桥夜灯巡检线',
+        waypoints: [
+          { x: 42.0, z: 36.0 },
+          { x: 22.0, z: 18.0 },
+          { x: 4.0, z: 2.0 },
+        ],
+        archetype: 'free_road_lantern_warden',
+        unitCount: 4,
+      },
+    ],
+    rankRewards: [
+      {
+        standingThreshold: 25,
+        rankTitleZh: '巡路引灯义士',
+        rewardItemId: 'free_road_brass_whistle_cord',
+      },
+      {
+        standingThreshold: 50,
+        rankTitleZh: '双剑护商游骑',
+        rewardItemId: 'free_road_tasseled_surcoat',
+      },
+      {
+        standingThreshold: 75,
+        rankTitleZh: '王道总巡守望官',
+        rewardItemId: 'free_road_twinblade_signet_horn',
+      },
+    ],
+    tags: ['faction_territory', 'banner_stand', 'free_road_wardens', 'tasseled_banner', 'patrol_network'],
+    palette: {
+      layer0PrimaryHex: 0x5c4028,
+      layer0SecondaryHex: 0x636970,
+      layer0TrimHex: 0x3b2919,
+      layer0MossHex: 0x4c6e42,
+      layer1PrimaryHex: 0x8f282c,
+      layer1SecondaryHex: 0xd9a846,
+      layer1WaxHex: 0xc92024,
+      layer1DetailHex: 0xfce6a6,
     },
   }),
 ]);
@@ -320,9 +413,6 @@ export const FACTION_TERRITORY_ENTRIES = Object.freeze(
       baseClass: 'FactionTerritoryBase',
       tags: spec.tags,
       blueprintKey: 'faction_banner_stand',
-      declaredPrimitives: 16,
-      declaredVertices: 404,
-      declaredDrawCalls: 2,
       palette: spec.palette,
       createInstance() {
         return new FactionTerritoryBase({
@@ -349,7 +439,7 @@ export const FACTION_TERRITORY_ENTRIES = Object.freeze(
 );
 
 /* ============================================================================
- * Group D: 6 Hired NPC Premises Staff Contracts (HiredNpcStaffContractBase)
+ * Group D: 7 Hired NPC Premises Staff Contracts (HiredNpcStaffContractBase)
  *          100% 6 Roles Covered | Daily Wage 5-15 GP/day | 0 Raw Affinity Leaks
  * ========================================================================== */
 
@@ -360,7 +450,8 @@ const RAW_HIRED_STAFF_CONTRACT_SPECS = Object.freeze([
     name: '金算盘掌柜温德尔雇佣契',
     nameEn: 'Abacus Master Shopkeeper Wendell Employment Contract',
     lore:
-      '曾在晨星王都与灰港商行执掌总账的老练掌柜温德尔雇佣火漆账册。精通柜台收银、防伪验币与熟客议价，若平日多有街坊互助情分，会主动免去契约押金并自愿折减日薪。',
+      '置于配齐鹅毛笔、墨水瓶与火漆铜印签押案上的老练掌柜温德尔雇佣账册。精通柜台收银、防伪验币与熟客议价，若平日多有街坊互助情分，会主动免去契约押金并自愿折减日薪。',
+    blueprintKey: 'staff_contract_ledger',
     staffRole: HIRED_NPC_STAFF_ROLES.SHOPKEEPER,
     npcActorId: 'npc_staff_shopkeeper_wendell',
     baseDailyWageGp: 12,
@@ -376,9 +467,12 @@ const RAW_HIRED_STAFF_CONTRACT_SPECS = Object.freeze([
     tags: ['staff_contract', 'ledger_prop', 'shopkeeper', 'counter', 'premises_staff'],
     palette: {
       layer0PrimaryHex: 0x6b4c35,
-      layer0SecondaryHex: 0x523c2a,
+      layer0SecondaryHex: 0x575d66,
+      layer0TrimHex: 0x453021,
       layer1PrimaryHex: 0xf2e7ce,
-      layer1SecondaryHex: 0xb8893a,
+      layer1SecondaryHex: 0xc4943d,
+      layer1WaxHex: 0xc22026,
+      layer1DetailHex: 0xfaf7f0,
     },
   }),
 
@@ -388,7 +482,8 @@ const RAW_HIRED_STAFF_CONTRACT_SPECS = Object.freeze([
     name: '灶火魔物庖厨布拉姆雇佣契',
     nameEn: 'Hearth Monster-Cuisine Chef Bram Employment Contract',
     lore:
-      '游历过浅层迷宫猎人安全屋的豪爽庖厨布拉姆雇佣火漆账册。擅长在石砌炉灶上料理魔物食材、慢炖药膳浓汤与麦芽陈酿，熟络之后常不计报酬留在后厨加菜犒劳同伴。',
+      '置于配齐鹅毛笔、墨水瓶与火漆印签押案上的豪爽庖厨布拉姆雇佣账册。擅长在石砌炉灶上料理魔物食材、慢炖药膳浓汤与麦芽陈酿，熟络之后常不计报酬留在后厨加菜犒劳同伴。',
+    blueprintKey: 'staff_contract_ledger',
     staffRole: HIRED_NPC_STAFF_ROLES.COOK,
     npcActorId: 'npc_staff_monster_cook_bram',
     baseDailyWageGp: 11,
@@ -404,9 +499,12 @@ const RAW_HIRED_STAFF_CONTRACT_SPECS = Object.freeze([
     tags: ['staff_contract', 'ledger_prop', 'cook', 'cooking_hearth', 'premises_staff'],
     palette: {
       layer0PrimaryHex: 0x5e402c,
-      layer0SecondaryHex: 0x4a3323,
+      layer0SecondaryHex: 0x54504c,
+      layer0TrimHex: 0x3d281b,
       layer1PrimaryHex: 0xf0e2c4,
-      layer1SecondaryHex: 0xa84332,
+      layer1SecondaryHex: 0xbf893b,
+      layer1WaxHex: 0xbd2228,
+      layer1DetailHex: 0xf7f4eb,
     },
   }),
 
@@ -416,7 +514,8 @@ const RAW_HIRED_STAFF_CONTRACT_SPECS = Object.freeze([
     name: '铁砧锻造宗师海尔嘉雇佣契',
     nameEn: 'Anvil Master Artisan Helga Employment Contract',
     lore:
-      '出身铜砧山城炉匠世家的锻造与木作双修宗师海尔嘉雇佣火漆账册。驻守铁砧工坊台期间可高水准修缮兵甲、打造精工陈设；看待过命挚友重义轻利，绝不计较死板行规押金。',
+      '出身铜砧山城炉匠世家的锻造与木作双修宗师海尔嘉雇佣签押案。驻守铁砧工坊台期间可高水准修缮兵甲、打造精工陈设；看待过命挚友重义轻利，绝不计较死板行规押金。',
+    blueprintKey: 'staff_contract_ledger',
     staffRole: HIRED_NPC_STAFF_ROLES.ARTISAN,
     npcActorId: 'npc_staff_master_artisan_helga',
     baseDailyWageGp: 15,
@@ -431,10 +530,13 @@ const RAW_HIRED_STAFF_CONTRACT_SPECS = Object.freeze([
     },
     tags: ['staff_contract', 'ledger_prop', 'artisan', 'workbench_anvil', 'premises_staff'],
     palette: {
-      layer0PrimaryHex: 0x4f4a52,
-      layer0SecondaryHex: 0x3b383f,
+      layer0PrimaryHex: 0x544b54,
+      layer0SecondaryHex: 0x636870,
+      layer0TrimHex: 0x363138,
       layer1PrimaryHex: 0xeadcc2,
-      layer1SecondaryHex: 0xc28b42,
+      layer1SecondaryHex: 0xc99242,
+      layer1WaxHex: 0xc22226,
+      layer1DetailHex: 0xf7f5f0,
     },
   }),
 
@@ -444,7 +546,8 @@ const RAW_HIRED_STAFF_CONTRACT_SPECS = Object.freeze([
     name: '伶俐跑堂理货员皮普雇佣契',
     nameEn: 'Nimble Floor Clerk Pip Employment Contract',
     lore:
-      '手脚麻利、熟记百种货架陈列规矩的年轻跑堂理货员皮普雇佣火漆账册。负责博古展架补货、迎宾引座与茶水招呼，日薪亲民勤快可靠，最感念平日肯替街坊出头的东家。',
+      '手脚麻利、熟记百种货架陈列规矩的年轻跑堂理货员皮普雇佣签押案。负责博古展架补货、迎宾引座与茶水招呼，日薪亲民勤快可靠，最感念平日肯替街坊出头的东家。',
+    blueprintKey: 'staff_contract_ledger',
     staffRole: HIRED_NPC_STAFF_ROLES.CLERK,
     npcActorId: 'npc_staff_floor_clerk_pip',
     baseDailyWageGp: 5,
@@ -460,9 +563,12 @@ const RAW_HIRED_STAFF_CONTRACT_SPECS = Object.freeze([
     tags: ['staff_contract', 'ledger_prop', 'clerk', 'display_shelf', 'premises_staff'],
     palette: {
       layer0PrimaryHex: 0x75553c,
-      layer0SecondaryHex: 0x59402d,
+      layer0SecondaryHex: 0x63605c,
+      layer0TrimHex: 0x4d3726,
       layer1PrimaryHex: 0xf5ebd6,
-      layer1SecondaryHex: 0x9c4a3b,
+      layer1SecondaryHex: 0xc49545,
+      layer1WaxHex: 0xbf2228,
+      layer1DetailHex: 0xfcfaf2,
     },
   }),
 
@@ -472,7 +578,8 @@ const RAW_HIRED_STAFF_CONTRACT_SPECS = Object.freeze([
     name: '行商百草采买货郎阿琳雇佣契',
     nameEn: 'Caravan Herb and Goods Buyer Lin Employment Contract',
     lore:
-      '熟稔雾沼药市、草原皮货与灰港船期行情的采买货郎阿琳雇佣火漆账册。依托储物大箱统筹原料进货与特产调拨，总能赶在涨价前替铺面备齐紧俏草药与染膏。',
+      '熟稔雾沼药市、草原皮货与灰港船期行情的采买货郎阿琳雇佣签押案。依托储物大箱统筹原料进货与特产调拨，总能赶在涨价前替铺面备齐紧俏草药与染膏。',
+    blueprintKey: 'staff_contract_ledger',
     staffRole: HIRED_NPC_STAFF_ROLES.BUYER,
     npcActorId: 'npc_staff_caravan_buyer_lin',
     baseDailyWageGp: 9,
@@ -487,10 +594,13 @@ const RAW_HIRED_STAFF_CONTRACT_SPECS = Object.freeze([
     },
     tags: ['staff_contract', 'ledger_prop', 'buyer', 'storage_chest', 'premises_staff'],
     palette: {
-      layer0PrimaryHex: 0x545e4f,
-      layer0SecondaryHex: 0x40473c,
+      layer0PrimaryHex: 0x54614f,
+      layer0SecondaryHex: 0x5c635e,
+      layer0TrimHex: 0x374034,
       layer1PrimaryHex: 0xebe5cf,
-      layer1SecondaryHex: 0x4d7c5e,
+      layer1SecondaryHex: 0xc29a46,
+      layer1WaxHex: 0xb8242c,
+      layer1DetailHex: 0xf7f5eb,
     },
   }),
 
@@ -500,7 +610,8 @@ const RAW_HIRED_STAFF_CONTRACT_SPECS = Object.freeze([
     name: '守夜重盾护院托尔雇佣契',
     nameEn: 'Nightwatch Heavy-Shield Guard Tor Employment Contract',
     lore:
-      '退役自铁荆北境边塞巡防营的重盾护院托尔雇佣火漆账册。专职晚八时至次日晨六时的跨子夜守夜值勤，严防宵小撬锁与夜袭惊扰，与东家结下深厚袍泽情谊后愿无押金护院。',
+      '退役自铁荆北境边塞巡防营的重盾护院托尔雇佣签押案。专职晚八时至次日晨六时的跨子夜守夜值勤，严防宵小撬锁与夜袭惊扰，与东家结下深厚袍泽情谊后愿无押金护院。',
+    blueprintKey: 'staff_contract_ledger',
     staffRole: HIRED_NPC_STAFF_ROLES.GUARD,
     npcActorId: 'npc_staff_nightwatch_guard_tor',
     baseDailyWageGp: 10,
@@ -516,10 +627,46 @@ const RAW_HIRED_STAFF_CONTRACT_SPECS = Object.freeze([
     },
     tags: ['staff_contract', 'ledger_prop', 'guard', 'night_watch', 'premises_staff'],
     palette: {
-      layer0PrimaryHex: 0x4a5059,
-      layer0SecondaryHex: 0x383d45,
-      layer1PrimaryHex: 0xe6dfd1,
-      layer1SecondaryHex: 0x8c3b3b,
+      layer0PrimaryHex: 0x4c525c,
+      layer0SecondaryHex: 0x636873,
+      layer0TrimHex: 0x32363d,
+      layer1PrimaryHex: 0xe8e0d1,
+      layer1SecondaryHex: 0xc49544,
+      layer1WaxHex: 0xbd2026,
+      layer1DetailHex: 0xf7f4ed,
+    },
+  }),
+
+  // D7 (Round C5 New). guard (nightWatch: true, 9 GP/day) — c5_qf_staff_town_lantern_night_watchman
+  Object.freeze({
+    id: 'c5_qf_staff_town_lantern_night_watchman',
+    name: '商铺夜间巡更护院铜锣更夫雇佣契约台',
+    nameEn: 'Town Lantern and Brass-Gong Night-Watchman Employment Contract Desk',
+    lore:
+      '集成八角锻打黄铜巡更锣架、防风提灯、羽毛笔墨水与火漆名册的夜间护院更夫老韩雇佣契约台。日薪九金，每逢夜九时至次晨五时提灯执槌巡视街巷门锁、鸣锣示警防火防盗，邻里交厚后主动减免押金。',
+    blueprintKey: 'watchman_gong_contract_desk',
+    staffRole: HIRED_NPC_STAFF_ROLES.GUARD,
+    npcActorId: 'npc_staff_lantern_watchman_han',
+    baseDailyWageGp: 9,
+    baseHiringDepositGp: 27,
+    requiredFurnishingSlotType: 'counter',
+    shiftScheduleSpec: {
+      nightWatch: true,
+      shiftStartHour: 21,
+      shiftEndHour: 5,
+      mealBreakHour: 1,
+      weeklyRestDayIndex: 3,
+      skillProficiencyTier: 3,
+    },
+    tags: ['staff_contract', 'watchman_gong_desk', 'guard', 'night_watch', 'premises_staff'],
+    palette: {
+      layer0PrimaryHex: 0x63462e,
+      layer0SecondaryHex: 0x5a6069,
+      layer0TrimHex: 0x3d2b1c,
+      layer1PrimaryHex: 0xf0e4ca,
+      layer1SecondaryHex: 0xd9a441,
+      layer1WaxHex: 0xc42026,
+      layer1DetailHex: 0xffe28a,
     },
   }),
 ]);
@@ -533,10 +680,7 @@ export const HIRED_STAFF_CONTRACT_ENTRIES = Object.freeze(
       lore: spec.lore,
       baseClass: 'HiredNpcStaffContractBase',
       tags: spec.tags,
-      blueprintKey: 'staff_contract_ledger',
-      declaredPrimitives: 15,
-      declaredVertices: 376,
-      declaredDrawCalls: 2,
+      blueprintKey: spec.blueprintKey || 'staff_contract_ledger',
       palette: spec.palette,
       createInstance() {
         return new HiredNpcStaffContractBase({

@@ -872,9 +872,9 @@ function createPelagicNavigatorAtollEntry() {
     category: 'biome_wonder',
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: budgetCap.maxPrimitives,
-    declaredPrimitives: 14,
+    declaredPrimitives: 53,
     maxVertices: budgetCap.maxVertices,
-    declaredVertices: 392,
+    declaredVertices: 9492,
     maxDrawCalls: budgetCap.maxDrawCalls,
     declaredDrawCalls: 2,
     sharedMaterialKeys: Object.freeze([

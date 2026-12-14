@@ -15,6 +15,7 @@
 import { MonsterCulinaryIngredientAndDishBase } from '../../../registry/PolymorphicBaseClasses.js';
 import { CONTRACT_VERSION } from '../../../contracts/validators.js';
 import { CULINARY_RECIPE_MAP } from './culinaryRecipes.js';
+import { C5_CULINARY_SPECS } from './c5CulinarySpecs.js';
 import {
   CULINARY_SHARED_MATERIAL_KEYS,
   CULINARY_VOXEL_SIZE_M,
@@ -1146,7 +1147,7 @@ const CULINARY_SPECS = [
 ];
 
 export const CULINARY_ENTRIES = Object.freeze(
-  CULINARY_SPECS.map((spec) => createCulinaryEntry(spec))
+  [...CULINARY_SPECS, ...C5_CULINARY_SPECS].map((spec) => createCulinaryEntry(spec))
 );
 
 export const pack = Object.freeze({

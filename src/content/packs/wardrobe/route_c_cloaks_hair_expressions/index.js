@@ -1,0 +1,297 @@
+/**
+ * @file src/content/packs/wardrobe/route_c_cloaks_hair_expressions/index.js
+ * Round C6 Agent 3 Lazy-Loadable Asset Pack:
+ * `pack_c6_route_c_cloaks_hair_expressions` (domain: 'wardrobe').
+ *
+ * Exports 36 high-recognizability layered garments, scarves, hems, pauldrons,
+ * travel hats, packs, ear/horn/facial accessories, and multi-style 3D hair clusters
+ * pre-equipped with Route C hybrid rendering metadata (`hybridRenderHints`) and
+ * dual-channel dye masks (`dyeMaskChannels`).
+ */
+
+import { IsekaiRelicAndGuildArtifactBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import {
+  ROUTE_C_SHARED_MATERIAL_KEYS,
+  buildRouteCVisualHandle,
+  parseDyeHex,
+} from './routeCVoxelMesher.js';
+import { CLOAKS_AND_GEAR_SPECS } from './sculptorsCloaksAndGear.js';
+import { FACE_AND_HAIR_SPECS } from './sculptorsFaceAndHair.js';
+
+export const ROUTE_C_POLITY_IDS = Object.freeze([
+  'kingdom_morningstar',
+  'commonwealth_copperanvil',
+  'concord_emerald_bough',
+  'marches_ironthorn',
+  'neutral_steppe_nomad_khanate',
+  'kingdom_greyharbor_south',
+  'neutral_astral_monastic_order',
+  'neutral_mistfen_apothecary_coven',
+  'neutral_clockwork_relic_expedition',
+]);
+
+export const BASE_CLASSES_USED = Object.freeze([
+  'IsekaiRelicAndGuildArtifactBase',
+]);
+
+function freezeHybridRenderHints(raw) {
+  return Object.freeze({
+    routeVersion: raw.routeVersion,
+    softClothZones: Object.freeze(
+      raw.softClothZones.map((zone) =>
+        Object.freeze({
+          zoneId: zone.zoneId,
+          anchorBoneId: zone.anchorBoneId,
+          swingWeightRange: Object.freeze([zone.swingWeightRange[0], zone.swingWeightRange[1]]),
+          stiffness: zone.stiffness,
+          damping: zone.damping,
+          windResponse: zone.windResponse,
+        })
+      )
+    ),
+    anchorSockets: Object.freeze([...raw.anchorSockets]),
+    expressionBlendTags: Object.freeze([...raw.expressionBlendTags]),
+    expressionSlotMask: Object.freeze([...raw.expressionSlotMask]),
+    materialFinish: raw.materialFinish,
+    dualDyeMaskReady: Boolean(raw.dualDyeMaskReady),
+  });
+}
+
+function createRouteCWardrobeEntry(spec) {
+  const clearanceByRegion = {};
+  for (const region of spec.bodyMask) {
+    clearanceByRegion[region] = spec.shellOffsetMeters;
+  }
+
+  const iconRecipe = Object.freeze({
+    recipeId: `icon_${spec.id}`,
+    assetId: spec.id,
+    track: 'atlas',
+    projection: 'orthographic',
+    geometryId: `geo_${spec.id}`,
+    azimuthDeg: spec.slot === 'cloak_backpiece' ? 146 : 34,
+    elevationDeg: 24,
+    bakeResolutionPx: 256,
+    outputSizePx: 128,
+    cameraFramingRatio: 0.84,
+    safePaddingRatio: 0.08,
+    tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
+    primaryMaterialIds: Object.freeze([ROUTE_C_SHARED_MATERIAL_KEYS[0]]),
+    secondaryMaterialIds: Object.freeze([ROUTE_C_SHARED_MATERIAL_KEYS[0]]),
+    fixedMaterialIds: Object.freeze([ROUTE_C_SHARED_MATERIAL_KEYS[1]]),
+    canonicalBodyProfile: 'human_balanced_v1',
+  });
+
+  const dyeMaskChannels = Object.freeze({
+    primaryChannel: spec.defaultPrimaryDyeId,
+    secondaryChannel: spec.defaultSecondaryDyeId,
+    fixedTrimChannel: ROUTE_C_SHARED_MATERIAL_KEYS[1],
+  });
+
+  const garmentMeta = Object.freeze({
+    slot: spec.slot,
+    shellLayer: spec.shellLayer,
+    shellOffsetMeters: spec.shellOffsetMeters,
+    bodyMask: Object.freeze([...spec.bodyMask]),
+    preserveMask: Object.freeze([...spec.preserveMask]),
+    requiredBones: Object.freeze([...spec.requiredBones]),
+    clearanceByRegion: Object.freeze(clearanceByRegion),
+    incompatibleTags: Object.freeze([...spec.incompatibleTags]),
+    dyeChannels: Object.freeze({
+      primary: true,
+      secondary: true,
+      hardwareFixed: true,
+    }),
+    dyeMaskChannels,
+    defaultPrimaryDyeId: spec.defaultPrimaryDyeId,
+    defaultSecondaryDyeId: spec.defaultSecondaryDyeId,
+    collectionId: spec.collectionId,
+    acquisitionChannels: Object.freeze([...spec.acquisitionChannels]),
+    iconRecipe,
+  });
+
+  const hybridRenderHints = freezeHybridRenderHints(spec.hybridRenderHints);
+
+  const bounds = Object.freeze({
+    min: Object.freeze({ x: -spec.boundsHalfW, y: 0, z: -spec.boundsHalfD }),
+    max: Object.freeze({ x: spec.boundsHalfW, y: spec.boundsHeight, z: spec.boundsHalfD }),
+  });
+
+  const colliders = Object.freeze([
+    Object.freeze({
+      id: `${spec.id}_col_pickup`,
+      kind: 'aabb',
+      layerMask: 0,
+      isTrigger: true,
+      ownerId: spec.id,
+      floorId: 0,
+      revision: 1,
+      tag: `garment_${spec.slot}`,
+      bounds,
+    }),
+  ]);
+
+  const budget = Object.freeze({
+    category: 'garment',
+    geometryMode: 'greedy_micro_voxel',
+    maxPrimitives: 84,
+    declaredPrimitives: spec.declaredPrimitives,
+    maxVertices: 4200,
+    declaredVertices: spec.declaredVertices,
+    maxDrawCalls: 2,
+    declaredDrawCalls: 2,
+    sharedMaterialKeys: ROUTE_C_SHARED_MATERIAL_KEYS,
+    instanced: false,
+    voxelSizeMeters: spec.voxelSizeMeters,
+    usesSmoothPrimitives: false,
+    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
+  });
+
+  const frozenSpec = Object.freeze({
+    ...spec,
+    hybridRenderHints,
+  });
+
+  function createInstance() {
+    return new IsekaiRelicAndGuildArtifactBase({
+      id: spec.id,
+      name: spec.name,
+      nameEn: spec.nameEn,
+      lore: spec.lore,
+      icon: iconRecipe.recipeId,
+      tags: [...spec.tags],
+      artifactCategory: 'otherworld_hero_keepsake',
+      requiredGuildPlateRank: spec.guildRank,
+      appraisalDifficultyDc: 10,
+      requiresTrueSightEye: false,
+      unidentifiedMask: {
+        maskedNameZh: `未整理的${spec.name}`,
+        maskedLoreZh: '收纳在旅人行囊里的穿戴物件，拂去浮尘即可看清针脚与扣件做工。',
+        apparentRarity: 'common',
+        disguisedStats: { slot: spec.slot, shellLayer: spec.shellLayer },
+        suspiciousAuraHintZh: '走线扎实平整，扣件磨损自然',
+      },
+      revealedTrueState: {
+        trueNameZh: spec.name,
+        trueLoreZh: spec.lore,
+        alignmentAspect: 'blessed',
+        trueRarity: spec.guildRank === 'D' ? 'rare' : 'uncommon',
+        trueStats: {
+          slot: spec.slot,
+          shellLayer: spec.shellLayer,
+          shellOffsetMeters: spec.shellOffsetMeters,
+          polityId: spec.polityId,
+        },
+        passivePowers: [`route_c_ready_${spec.slot}`],
+      },
+    });
+  }
+
+  function buildVisual(ctx = {}) {
+    const grid = spec.sculptFn();
+    return buildRouteCVisualHandle(frozenSpec, grid, ctx);
+  }
+
+  return Object.freeze({
+    id: spec.id,
+    name: spec.name,
+    nameEn: spec.nameEn,
+    lore: spec.lore,
+    category: 'garment',
+    domain: 'wardrobe',
+    baseClass: 'IsekaiRelicAndGuildArtifactBase',
+    tags: Object.freeze([...spec.tags]),
+    units: 'meter',
+    upAxis: '+Y',
+    forwardAxis: '+Z',
+    pivotOrigin: 'feet_bottom_center',
+    pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+    bounds,
+    colliders,
+    budget,
+    iconRecipe,
+    garmentMeta,
+    hybridRenderHints,
+    createInstance,
+    buildVisual,
+  });
+}
+
+const ALL_ROUTE_C_SPECS = [...CLOAKS_AND_GEAR_SPECS, ...FACE_AND_HAIR_SPECS];
+
+export const ROUTE_C_ENTRIES = Object.freeze(
+  ALL_ROUTE_C_SPECS.map((spec) => createRouteCWardrobeEntry(spec))
+);
+
+export { ROUTE_C_SHARED_MATERIAL_KEYS, parseDyeHex };
+
+const activePackDisposers = new Set();
+
+export const pack = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: 'pack_c6_route_c_cloaks_hair_expressions',
+  packVersion: '1.0.0',
+  domain: 'wardrobe',
+  polityIds: ROUTE_C_POLITY_IDS,
+  baseClassesUsed: BASE_CLASSES_USED,
+  lazyLoadable: true,
+  entries: ROUTE_C_ENTRIES,
+
+  async load(scope) {
+    const instances = ROUTE_C_ENTRIES.map((entry) => entry.createInstance());
+    let disposed = false;
+    let cancelHook = null;
+
+    const disposeLoaded = () => {
+      if (disposed) return;
+      disposed = true;
+      activePackDisposers.delete(disposeLoaded);
+      if (typeof cancelHook === 'function') {
+        const fn = cancelHook;
+        cancelHook = null;
+        fn();
+      }
+      instances.length = 0;
+    };
+
+    activePackDisposers.add(disposeLoaded);
+    if (scope && typeof scope.onDispose === 'function' && !scope.disposed) {
+      cancelHook = scope.onDispose(() => {
+        cancelHook = null;
+        disposeLoaded();
+      });
+    }
+
+    return Object.freeze({
+      packId: 'pack_c6_route_c_cloaks_hair_expressions',
+      entries: ROUTE_C_ENTRIES,
+      instances: Object.freeze([...instances]),
+      get disposed() {
+        return disposed;
+      },
+      dispose: disposeLoaded,
+    });
+  },
+
+  registerInto(registry) {
+    if (!registry || typeof registry !== 'object') {
+      throw new TypeError('registerInto requires a valid WorldContentRegistry instance');
+    }
+    let count = 0;
+    for (const entry of ROUTE_C_ENTRIES) {
+      registry.registerIsekaiRelicOrArtifact(entry.createInstance());
+      count += 1;
+    }
+    return count;
+  },
+
+  dispose() {
+    for (const fn of Array.from(activePackDisposers)) {
+      fn();
+    }
+    activePackDisposers.clear();
+  },
+});
+
+export default pack;

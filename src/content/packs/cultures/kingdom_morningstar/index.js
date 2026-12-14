@@ -114,8 +114,12 @@ const ENTRY_BLD_CHANCERY = (() => {
   const id = 'c3_ms_bld_griffin_chancery_manor';
   const grid = Object.freeze({ sx: 48, sy: 62, sz: 44, voxelSizeMeters: 0.20, originY: -2.4 });
   const colliders = Object.freeze([
-    makeAabbCollider(id, 'ground_hall', { x: -3.4, y: -2.4, z: -2.8 }, { x: 4.4, y: 3.0, z: 2.8 }, 0),
-    makeAabbCollider(id, 'jettied_upper', { x: -3.8, y: 3.0, z: -3.2 }, { x: 3.8, y: 9.2, z: 3.4 }, 1),
+    makeAabbCollider(id, 'plinth', { x: -3.8, y: -2.4, z: -3.2 }, { x: 4.8, y: 0.0, z: 3.8 }, 0),
+    makeAabbCollider(id, 'rear_hall', { x: -3.8, y: 0.0, z: -3.2 }, { x: 4.8, y: 3.0, z: 2.2 }, 0),
+    makeAabbCollider(id, 'front_left_pier', { x: -3.8, y: 0.0, z: 2.2 }, { x: -0.8, y: 3.0, z: 3.2 }, 0),
+    makeAabbCollider(id, 'front_right_pier', { x: 0.8, y: 0.0, z: 2.2 }, { x: 4.8, y: 3.0, z: 3.2 }, 0),
+    makeAabbCollider(id, 'door_lintel', { x: -0.8, y: 2.4, z: 2.2 }, { x: 0.8, y: 3.0, z: 3.2 }, 0),
+    makeAabbCollider(id, 'jettied_upper', { x: -3.8, y: 3.0, z: -3.2 }, { x: 4.8, y: 9.2, z: 3.8 }, 1),
   ]);
   const floors = Object.freeze([
     Object.freeze({
@@ -175,17 +179,17 @@ const ENTRY_BLD_CHANCERY = (() => {
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
     allowSubmergedBelowZero: true,
     bounds: Object.freeze({
-      min: Object.freeze({ x: -4.8, y: -2.4, z: -4.4 }),
-      max: Object.freeze({ x: 4.8, y: 9.4, z: 4.4 }),
+      min: Object.freeze({ x: -3.8, y: -2.4, z: -3.2 }),
+      max: Object.freeze({ x: 4.8, y: 9.2, z: 3.8 }),
     }),
     colliders,
     budget: Object.freeze({
       category: 'building',
       geometryMode: 'greedy_micro_voxel',
       maxPrimitives: 320,
-      declaredPrimitives: 240,
+      declaredPrimitives: 160,
       maxVertices: 24000,
-      declaredVertices: 960,
+      declaredVertices: 15200,
       maxDrawCalls: 6,
       declaredDrawCalls: 2,
       sharedMaterialKeys: Object.freeze([
@@ -252,8 +256,13 @@ const ENTRY_BLD_CLOISTER = (() => {
   const id = 'c3_ms_bld_abbey_meadery_cloister';
   const grid = Object.freeze({ sx: 52, sy: 56, sz: 52, voxelSizeMeters: 0.20, originY: -2.4 });
   const colliders = Object.freeze([
-    makeAabbCollider(id, 'abbey_nave', { x: -4.2, y: -2.4, z: -4.2 }, { x: 4.2, y: 6.8, z: -1.0 }, 0),
-    makeAabbCollider(id, 'cloister_court', { x: -4.2, y: -2.4, z: -1.0 }, { x: 4.2, y: 3.4, z: 4.2 }, 0),
+    makeAabbCollider(id, 'plinth', { x: -4.6, y: -2.4, z: -4.6 }, { x: 4.8, y: 0.0, z: 4.8 }, 0),
+    makeAabbCollider(id, 'abbey_nave', { x: -4.6, y: 0.0, z: -4.6 }, { x: 4.8, y: 7.2, z: -1.0 }, 0),
+    makeAabbCollider(id, 'cloister_west_wing', { x: -4.6, y: 0.0, z: -1.0 }, { x: -2.4, y: 3.4, z: 4.2 }, 0),
+    makeAabbCollider(id, 'cloister_east_wing', { x: 2.4, y: 0.0, z: -1.0 }, { x: 4.8, y: 3.4, z: 4.2 }, 0),
+    makeAabbCollider(id, 'gatehouse_left', { x: -2.4, y: 0.0, z: 3.0 }, { x: -0.8, y: 3.0, z: 4.2 }, 0),
+    makeAabbCollider(id, 'gatehouse_right', { x: 0.8, y: 0.0, z: 3.0 }, { x: 2.4, y: 3.0, z: 4.2 }, 0),
+    makeAabbCollider(id, 'gatehouse_lintel', { x: -0.8, y: 2.0, z: 3.0 }, { x: 0.8, y: 3.0, z: 4.2 }, 0),
   ]);
   const floors = Object.freeze([
     Object.freeze({
@@ -300,17 +309,17 @@ const ENTRY_BLD_CLOISTER = (() => {
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
     allowSubmergedBelowZero: true,
     bounds: Object.freeze({
-      min: Object.freeze({ x: -5.2, y: -2.4, z: -5.2 }),
-      max: Object.freeze({ x: 5.2, y: 8.2, z: 5.2 }),
+      min: Object.freeze({ x: -4.6, y: -2.4, z: -4.6 }),
+      max: Object.freeze({ x: 4.8, y: 7.2, z: 4.8 }),
     }),
     colliders,
     budget: Object.freeze({
       category: 'building',
       geometryMode: 'greedy_micro_voxel',
       maxPrimitives: 320,
-      declaredPrimitives: 179,
+      declaredPrimitives: 150,
       maxVertices: 24000,
-      declaredVertices: 716,
+      declaredVertices: 13600,
       maxDrawCalls: 6,
       declaredDrawCalls: 2,
       sharedMaterialKeys: Object.freeze([

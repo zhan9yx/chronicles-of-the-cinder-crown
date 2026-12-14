@@ -293,26 +293,55 @@ function createCopperanvilEntryDescriptor(spec) {
   const categoryCap = ASSET_BUDGETS[spec.category];
   const bounds = computeSteppedBounds(spec.boxes, spec.voxelSizeMeters);
 
-  const collider = Object.freeze({
-    id: `col_${spec.id}`,
-    kind: 'aabb',
-    layerMask: spec.category === 'garment' || spec.category === 'dish_tableware' ? 2 : 1,
-    isTrigger: spec.category === 'garment' || spec.category === 'dish_tableware',
-    ownerId: spec.id,
-    floorId: 0,
-    revision: 1,
-    tag: `copperanvil_${spec.category}_aabb`,
-    bounds: Object.freeze({
-      min: Object.freeze({
-        x: bounds.min.x,
-        y: spec.allowSubmergedBelowZero ? 0 : bounds.min.y,
-        z: bounds.min.z,
+  let colliders;
+  if (spec.category === 'building' && spec.massingConfig) {
+    const mc = spec.massingConfig;
+    const dHalf = mc.doorClearWidthM * 0.5;
+    const dCx = mc.doorPortalCenter.x;
+    const dCz = mc.doorPortalCenter.z;
+    const mkCol = (suffix, tag, minX, minY, minZ, maxX, maxY, maxZ) =>
+      Object.freeze({
+        id: `col_${spec.id}_${suffix}`,
+        kind: 'aabb',
+        layerMask: 1,
+        isTrigger: false,
+        ownerId: spec.id,
+        floorId: 0,
+        revision: 1,
+        tag,
+        bounds: Object.freeze({
+          min: Object.freeze({ x: minX, y: minY, z: minZ }),
+          max: Object.freeze({ x: maxX, y: maxY, z: maxZ }),
+        }),
+      });
+    colliders = Object.freeze([
+      mkCol('plinth', 'foundation_plinth', bounds.min.x, bounds.min.y, bounds.min.z, bounds.max.x, 0, bounds.max.z),
+      mkCol('rear_body', 'wall_rear_body', bounds.min.x, 0, bounds.min.z, bounds.max.x, mc.primaryWallHeightM, dCz - 0.6),
+      mkCol('front_left', 'wall_front_left', bounds.min.x, 0, dCz - 0.6, dCx - dHalf, mc.primaryWallHeightM, bounds.max.z),
+      mkCol('front_right', 'wall_front_right', dCx + dHalf, 0, dCz - 0.6, bounds.max.x, mc.primaryWallHeightM, bounds.max.z),
+      mkCol('door_lintel', 'wall_door_lintel', dCx - dHalf, mc.doorClearHeightM, dCz - 0.6, dCx + dHalf, mc.primaryWallHeightM, dCz + 0.4),
+    ]);
+  } else {
+    const collider = Object.freeze({
+      id: `col_${spec.id}`,
+      kind: 'aabb',
+      layerMask: spec.category === 'garment' || spec.category === 'dish_tableware' ? 2 : 1,
+      isTrigger: spec.category === 'garment' || spec.category === 'dish_tableware',
+      ownerId: spec.id,
+      floorId: 0,
+      revision: 1,
+      tag: `copperanvil_${spec.category}_aabb`,
+      bounds: Object.freeze({
+        min: Object.freeze({
+          x: bounds.min.x,
+          y: spec.allowSubmergedBelowZero ? 0 : bounds.min.y,
+          z: bounds.min.z,
+        }),
+        max: Object.freeze({ ...bounds.max }),
       }),
-      max: Object.freeze({ ...bounds.max }),
-    }),
-  });
-
-  const colliders = Object.freeze([collider]);
+    });
+    colliders = Object.freeze([collider]);
+  }
 
   const iconRecipe = Object.freeze({
     recipeId: `icon_${spec.id}`,

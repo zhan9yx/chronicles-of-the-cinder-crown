@@ -563,7 +563,7 @@ export function sculptRacialCharacterVolume(vol, morph, variantSeed = 0) {
     vol.box(cx - 4, headY1 + 4, cz - 2, cx - 3, headY1 + 4, cz + 2, haloHex);
     vol.box(cx + 3, headY1 + 4, cz - 2, cx + 4, headY1 + 4, cz + 2, haloHex);
     vol.box(cx - 3, headY1 + 4, cz + 2, cx + 3, headY1 + 4, cz + 2, haloHex);
-  } else if (morph.auraType === 'gith_psionic') {
+  } else if (morph.auraType === 'astral_psionic') {
     const psiHex = 0x38bdf8;
     vol.box(cx - 3, headY1 + 2, cz, cx + 3, headY1 + 3, cz, psiHex);
     vol.box(cx, headY1 + 2, cz, cx, headY1 + 5, cz, psiHex);

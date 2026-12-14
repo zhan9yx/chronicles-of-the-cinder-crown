@@ -48,7 +48,7 @@ const EXPECTED_RACE_IDS = [
   'c2_rc_race_cinder_tiefling',
   'c2_rc_race_ancient_dragonborn',
   'c2_rc_race_frostspine_goliath',
-  'c2_rc_race_astral_githyanki',
+  'c2_rc_race_astral_bladekin',
   'c2_rc_race_sporelight_myconid_kin',
 ];
 
@@ -208,7 +208,7 @@ test('registerIntoWorldContentRegistry registers 17 races and 12 classes with wo
     ['c2_rc_race_cinder_tiefling', 'hornType', 'tiefling_swept'],
     ['c2_rc_race_ancient_dragonborn', 'snoutType', 'dragonborn'],
     ['c2_rc_race_ancient_dragonborn', 'hornType', 'dragon_crest'],
-    ['c2_rc_race_astral_githyanki', 'auraType', 'gith_psionic'],
+    ['c2_rc_race_astral_bladekin', 'auraType', 'astral_psionic'],
     ['c2_rc_race_sporelight_myconid_kin', 'auraType', 'spore_glow'],
   ];
 

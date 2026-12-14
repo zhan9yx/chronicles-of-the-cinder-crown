@@ -1,13 +1,18 @@
 /**
  * @file src/content/packs/relics_artifacts/relicsGreedyVoxelBuilder.js
- * Lazy micro-voxel greedy geometry builder for 16 F~SSS relics, magic cores, dimensional
- * satchels, cursed heirlooms, and regional curios.
+ * Lazy micro-voxel greedy geometry builder for 21 F~SSS relics, magic cores, dimensional
+ * satchels, cursed heirlooms, guild investigation exhibits, and regional curios (Round C5 C5-06).
  *
- * Supports dual diegetic visual states inside buildVisual(ctx):
- *   1. Unidentified calcified dust-and-moss encrusted state (`ctx.isAppraised === false`)
- *   2. Appraised true radiant / ominous cursed gleam state (`ctx.isAppraised !== false`)
- * Every generated mesh passes 6-neighborhood BFS zero-floating-voxel verification and
- * tracks all GPU buffers/materials in ResourceScope for zero-leak deterministic disposal.
+ * Sculpting highlights:
+ *   - Molded stepped wood/stone pedestals with brass corner shoes, recessed inscription grooves,
+ *     front engraved brass plaques, and tufted velvet cushions (`stampMoldedVelvetPedestal`).
+ *   - Hinged brass-clasp relief lockboxes with rear twin barrel hinges, recessed side friezes,
+ *     false-bottom secret ledger drawers, and crimson wax security seals.
+ *   - Crimson wax-sealed parchment scroll cases, cracked mithril appraiser loupes, suspended
+ *     survey brass plumb-bob reliquaries, and amber-entombed crystal-beetle cores.
+ *   - Dual diegetic visual states (`ctx.isAppraised === false` calcified dust/moss encrustation vs
+ *     `ctx.isAppraised !== false` radiant gemstone/metal gleam), 6-neighborhood BFS zero-floating-voxel
+ *     guarantee, and ResourceScope zero-leak deterministic disposal.
  */
 
 import { SHARED_RELIC_MATERIAL_KEYS } from './relicsArtifactsData.js';
@@ -17,8 +22,9 @@ export const PART_RELIC_BODY = 1;
 export const PART_RELIC_GLEAM = 2;
 
 const CALCIFIED_ASH_HEX = 0x747670;
-const CALCIFIED_MOSS_HEX = 0x576154;
-const CALCIFIED_SEAL_HEX = 0x5d6069;
+const CALCIFIED_MOSS_HEX = 0x535f4f;
+const CALCIFIED_SILT_HEX = 0x696358;
+const CALCIFIED_SEAL_HEX = 0x5c6069;
 
 function blendHex(hexA, hexB, weightB) {
   const wA = 1 - weightB;
@@ -34,6 +40,13 @@ function blendHex(hexA, hexB, weightB) {
     255,
     Math.max(0, Math.round((hexA & 0xff) * wA + (hexB & 0xff) * weightB))
   );
+  return (r << 16) | (g << 8) | b;
+}
+
+function darkenHex(hex, factor = 0.75) {
+  const r = Math.max(0, Math.min(255, Math.round(((hex >> 16) & 0xff) * factor)));
+  const g = Math.max(0, Math.min(255, Math.round(((hex >> 8) & 0xff) * factor)));
+  const b = Math.max(0, Math.min(255, Math.round((hex & 0xff) * factor)));
   return (r << 16) | (g << 8) | b;
 }
 
@@ -91,6 +104,11 @@ class RelicVoxelGrid3D {
     return this.parts[this.index(ix, iy, iz)];
   }
 
+  getColor(ix, iy, iz) {
+    if (!this.inBounds(ix, iy, iz)) return 0;
+    return this.colors[this.index(ix, iy, iz)];
+  }
+
   fillBox(ix0, iy0, iz0, ix1, iy1, iz1, part, colorHex) {
     const xStart = Math.max(this.minX, Math.min(ix0, ix1));
     const xEnd = Math.min(this.maxX, Math.max(ix0, ix1));
@@ -129,18 +147,23 @@ class RelicVoxelGrid3D {
 }
 
 const MOTIF_VOXEL_ENVELOPES = Object.freeze({
-  faceted_voxel_orb: Object.freeze({ halfX: 5, topY: 12, halfZ: 5 }),
-  buckled_satchel: Object.freeze({ halfX: 7, topY: 13, halfZ: 5 }),
-  stepped_astrolabe: Object.freeze({ halfX: 6, topY: 15, halfZ: 4 }),
-  stepped_chalice: Object.freeze({ halfX: 5, topY: 15, halfZ: 5 }),
-  anvil_crystal_cluster: Object.freeze({ halfX: 6, topY: 16, halfZ: 6 }),
-  faceted_phial: Object.freeze({ halfX: 4, topY: 15, halfZ: 4 }),
-  stepped_chronometer: Object.freeze({ halfX: 5, topY: 14, halfZ: 3 }),
-  obsidian_standing_mirror: Object.freeze({ halfX: 6, topY: 17, halfZ: 4 }),
-  orrery_hollow_cube: Object.freeze({ halfX: 6, topY: 14, halfZ: 6 }),
-  mythril_banded_trunk: Object.freeze({ halfX: 9, topY: 13, halfZ: 6 }),
-  upright_display_scepter: Object.freeze({ halfX: 5, topY: 19, halfZ: 5 }),
-  crowned_orichalcum_reliquary: Object.freeze({ halfX: 8, topY: 16, halfZ: 6 }),
+  faceted_voxel_orb: Object.freeze({ halfX: 6, topY: 15, halfZ: 6 }),
+  buckled_satchel: Object.freeze({ halfX: 8, topY: 15, halfZ: 6 }),
+  stepped_astrolabe: Object.freeze({ halfX: 7, topY: 17, halfZ: 5 }),
+  stepped_chalice: Object.freeze({ halfX: 6, topY: 17, halfZ: 6 }),
+  anvil_crystal_cluster: Object.freeze({ halfX: 7, topY: 18, halfZ: 7 }),
+  faceted_phial: Object.freeze({ halfX: 5, topY: 17, halfZ: 5 }),
+  stepped_chronometer: Object.freeze({ halfX: 6, topY: 16, halfZ: 5 }),
+  obsidian_standing_mirror: Object.freeze({ halfX: 7, topY: 19, halfZ: 5 }),
+  orrery_hollow_cube: Object.freeze({ halfX: 7, topY: 17, halfZ: 7 }),
+  mythril_banded_trunk: Object.freeze({ halfX: 9, topY: 15, halfZ: 6 }),
+  upright_display_scepter: Object.freeze({ halfX: 6, topY: 21, halfZ: 6 }),
+  crowned_orichalcum_reliquary: Object.freeze({ halfX: 9, topY: 18, halfZ: 7 }),
+  wax_sealed_scroll_case: Object.freeze({ halfX: 8, topY: 12, halfZ: 5 }),
+  mithril_appraiser_loupe: Object.freeze({ halfX: 6, topY: 16, halfZ: 5 }),
+  false_bottom_ledger_lockbox: Object.freeze({ halfX: 8, topY: 14, halfZ: 6 }),
+  brass_plumb_reliquary: Object.freeze({ halfX: 7, topY: 18, halfZ: 5 }),
+  heartwood_amber_core: Object.freeze({ halfX: 7, topY: 17, halfZ: 6 }),
 });
 
 /**
@@ -166,22 +189,99 @@ export function computeRelicSpatialEnvelope(spec) {
 
 function resolveRelicPalette(spec, isAppraised) {
   const p = spec.palette;
+  const pedestalWood = p.pedestalWoodHex ?? darkenHex(p.bodySecondaryHex, 0.8);
+  const velvet = p.velvetHex ?? 0x781e2d;
+  const brassTrim = p.brassTrimHex ?? 0xd1a249;
+  const waxSeal = p.waxSealHex ?? 0xc22226;
+  const parchment = 0xefe3c6;
+
   if (isAppraised) {
     return {
       bodyPrimary: p.bodyPrimaryHex,
       bodySecondary: p.bodySecondaryHex,
+      pedestalBase: darkenHex(pedestalWood, 0.78),
+      pedestalMid: pedestalWood,
+      grooveDark: darkenHex(p.bodySecondaryHex, 0.58),
+      velvetCushion: velvet,
+      velvetPiping: blendHex(velvet, brassTrim, 0.38),
+      brassTrim,
+      waxSeal,
+      parchment,
       gleamPrimary: p.gleamPrimaryHex,
       gleamAccent: p.gleamAccentHex,
       crust: CALCIFIED_MOSS_HEX,
     };
   }
   return {
-    bodyPrimary: blendHex(p.bodyPrimaryHex, CALCIFIED_ASH_HEX, 0.72),
-    bodySecondary: blendHex(p.bodySecondaryHex, CALCIFIED_MOSS_HEX, 0.68),
-    gleamPrimary: blendHex(p.gleamPrimaryHex, CALCIFIED_SEAL_HEX, 0.76),
-    gleamAccent: blendHex(p.gleamAccentHex, CALCIFIED_ASH_HEX, 0.74),
+    bodyPrimary: blendHex(p.bodyPrimaryHex, CALCIFIED_ASH_HEX, 0.74),
+    bodySecondary: blendHex(p.bodySecondaryHex, CALCIFIED_MOSS_HEX, 0.7),
+    pedestalBase: blendHex(pedestalWood, CALCIFIED_SILT_HEX, 0.76),
+    pedestalMid: blendHex(pedestalWood, CALCIFIED_ASH_HEX, 0.72),
+    grooveDark: darkenHex(CALCIFIED_MOSS_HEX, 0.72),
+    velvetCushion: blendHex(velvet, CALCIFIED_SILT_HEX, 0.78),
+    velvetPiping: blendHex(brassTrim, CALCIFIED_ASH_HEX, 0.75),
+    brassTrim: blendHex(brassTrim, CALCIFIED_SEAL_HEX, 0.76),
+    waxSeal: blendHex(waxSeal, CALCIFIED_SILT_HEX, 0.72),
+    parchment: blendHex(parchment, CALCIFIED_ASH_HEX, 0.68),
+    gleamPrimary: blendHex(p.gleamPrimaryHex, CALCIFIED_SEAL_HEX, 0.78),
+    gleamAccent: blendHex(p.gleamAccentHex, CALCIFIED_ASH_HEX, 0.76),
     crust: CALCIFIED_MOSS_HEX,
   };
+}
+
+/**
+ * Stamps a 3-tier molded architectural pedestal (`iy = 0..2`) with corner plinth moldings,
+ * recessed side inscription grooves, front engraved brass nameplate, and tufted velvet cushion.
+ */
+function stampMoldedVelvetPedestal(grid, pal, halfW, halfD, options = {}) {
+  const x0 = -halfW;
+  const x1 = halfW - 1;
+  const z0 = -halfD;
+  const z1 = halfD - 1;
+
+  // Tier 0 (iy = 0): Moulded base plinth with recessed side skirt channels (true 3D concavity)
+  grid.fillBox(x0, 0, z0, x1, 0, z1, PART_RELIC_BODY, pal.pedestalBase);
+  if (x1 - x0 >= 7 && z1 - z0 >= 5) {
+    grid.carveBox(x0 + 2, 0, z0, x1 - 2, 0, z0);
+    grid.carveBox(x0, 0, z0 + 2, x0, 0, z1 - 2);
+    grid.carveBox(x1, 0, z0 + 2, x1, 0, z1 - 2);
+  }
+  // Brass corner plinth shoes on front two corners
+  grid.set(x0, 0, z1, PART_RELIC_GLEAM, pal.brassTrim);
+  grid.set(x1, 0, z1, PART_RELIC_GLEAM, pal.brassTrim);
+
+  // Tier 1 (iy = 1): Stepped-in cornice collar + recessed inscription grooves + front brass plaque
+  grid.fillBox(x0 + 1, 1, z0 + 1, x1 - 1, 1, z1 - 1, PART_RELIC_BODY, pal.pedestalMid);
+  if (z1 - z0 >= 5) {
+    grid.fillBox(x0 + 1, 1, z0 + 2, x0 + 1, 1, z1 - 2, PART_RELIC_BODY, pal.grooveDark);
+    grid.fillBox(x1 - 1, 1, z0 + 2, x1 - 1, 1, z1 - 2, PART_RELIC_BODY, pal.grooveDark);
+  }
+  if (options.frontPlaque !== false) {
+    const px0 = Math.max(x0 + 2, -2);
+    const px1 = Math.min(x1 - 2, 1);
+    grid.fillBox(px0, 1, z1, px1, 1, z1, PART_RELIC_GLEAM, pal.brassTrim);
+  }
+
+  // Tier 2 (iy = 2): Plush velvet cushion with piping border
+  if (options.withVelvet !== false) {
+    const vx0 = x0 + 1;
+    const vx1 = x1 - 1;
+    const vz0 = z0 + 1;
+    const vz1 = z1 - 1;
+    grid.fillBox(vx0, 2, vz0, vx1, 2, vz1, PART_RELIC_BODY, pal.velvetPiping);
+    if (vx1 - vx0 >= 3 && vz1 - vz0 >= 3) {
+      grid.fillBox(vx0 + 1, 2, vz0 + 1, vx1 - 1, 2, vz1 - 1, PART_RELIC_BODY, pal.velvetCushion);
+    }
+  }
+}
+
+/**
+ * Stamps a small wax-sealed guild authentication scroll tube beside a pedestal relic.
+ */
+function stampSideWaxScrollTag(grid, pal, x0, x1, iy, iz) {
+  grid.fillBox(x0, iy, iz, x1, iy, iz, PART_RELIC_BODY, pal.parchment);
+  const sealX = Math.floor((x0 + x1) * 0.5);
+  grid.set(sealX, iy, iz, PART_RELIC_GLEAM, pal.waxSeal);
 }
 
 /**
@@ -206,118 +306,133 @@ export function stampRelicVoxelGrid(spec, options = {}) {
 
   switch (spec.sculptMotif) {
     case 'faceted_voxel_orb': {
-      grid.fillBox(-3, 0, -3, 2, 1, 2, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(-4, 0, -1, 3, 2, 0, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(-1, 0, -4, 0, 2, 3, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(-4, 2, -1, -4, 6, 0, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(3, 2, -1, 3, 6, 0, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(-1, 2, -4, 0, 6, -4, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(-1, 2, 3, 0, 6, 3, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(-2, 2, -2, 1, 10, 1, PART_RELIC_GLEAM, pal.gleamPrimary);
-      grid.fillBox(-3, 4, -2, 2, 8, 1, PART_RELIC_GLEAM, pal.gleamPrimary);
-      grid.fillBox(-2, 4, -3, 1, 8, 2, PART_RELIC_GLEAM, pal.gleamPrimary);
-      grid.fillBox(-1, 5, -3, 0, 7, 2, PART_RELIC_GLEAM, pal.gleamAccent);
-      grid.fillBox(-1, 10, -1, 0, 11, 0, PART_RELIC_GLEAM, pal.gleamAccent);
+      stampMoldedVelvetPedestal(grid, pal, 5, 5);
+      grid.fillBox(-3, 3, -1, -3, 7, 0, PART_RELIC_GLEAM, pal.brassTrim);
+      grid.fillBox(2, 3, -1, 2, 7, 0, PART_RELIC_GLEAM, pal.brassTrim);
+      grid.fillBox(-1, 3, -3, 0, 7, -3, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(-1, 3, 2, 0, 7, 2, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(-2, 3, -2, 1, 12, 1, PART_RELIC_GLEAM, pal.gleamPrimary);
+      grid.fillBox(-3, 5, -2, 2, 10, 1, PART_RELIC_GLEAM, pal.gleamPrimary);
+      grid.fillBox(-2, 5, -3, 1, 10, 2, PART_RELIC_GLEAM, pal.gleamPrimary);
+      grid.fillBox(-1, 6, -3, 0, 9, 2, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.fillBox(-1, 12, -1, 0, 14, 0, PART_RELIC_GLEAM, pal.gleamAccent);
+      stampSideWaxScrollTag(grid, pal, -2, 1, 2, 4);
       break;
     }
 
     case 'buckled_satchel': {
-      grid.fillBox(-5, 0, -3, 4, 1, 2, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(-5, 2, -3, 4, 10, 2, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(-6, 1, -2, -6, 6, 1, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(5, 1, -2, 5, 6, 1, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(-5, 10, -3, 4, 11, 3, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(-2, 12, -1, 1, 12, 0, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(-3, 2, 3, -3, 9, 3, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(2, 2, 3, 2, 9, 3, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(-3, 5, 3, -3, 6, 3, PART_RELIC_GLEAM, pal.gleamPrimary);
-      grid.fillBox(2, 5, 3, 2, 6, 3, PART_RELIC_GLEAM, pal.gleamPrimary);
-      grid.fillBox(-1, 7, 3, 0, 8, 3, PART_RELIC_GLEAM, pal.gleamAccent);
+      stampMoldedVelvetPedestal(grid, pal, 7, 5);
+      grid.fillBox(-5, 3, -3, 4, 11, 2, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(-6, 3, -2, -6, 8, 1, PART_RELIC_BODY, pal.bodySecondary);
+      grid.fillBox(5, 3, -2, 5, 8, 1, PART_RELIC_BODY, pal.bodySecondary);
+      grid.carveBox(-3, 5, -3, 2, 9, -3);
+      grid.fillBox(-3, 5, -2, 2, 9, -2, PART_RELIC_BODY, pal.grooveDark);
+      grid.fillBox(-5, 11, -2, 4, 12, 3, PART_RELIC_BODY, pal.bodySecondary);
+      grid.fillBox(-2, 13, -1, 1, 14, 0, PART_RELIC_BODY, pal.bodySecondary);
+      grid.carveBox(-1, 13, -1, 0, 13, 0);
+      grid.fillBox(-4, 4, 3, -3, 11, 3, PART_RELIC_BODY, pal.bodySecondary);
+      grid.fillBox(2, 4, 3, 3, 11, 3, PART_RELIC_BODY, pal.bodySecondary);
+      grid.fillBox(-4, 6, 3, -3, 7, 3, PART_RELIC_GLEAM, pal.gleamPrimary);
+      grid.fillBox(2, 6, 3, 3, 7, 3, PART_RELIC_GLEAM, pal.gleamPrimary);
+      grid.fillBox(-1, 8, 3, 0, 9, 3, PART_RELIC_GLEAM, pal.gleamAccent);
+      stampSideWaxScrollTag(grid, pal, -2, 2, 3, 3);
       break;
     }
 
     case 'stepped_astrolabe': {
-      grid.fillBox(-4, 0, -2, 3, 1, 1, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(-2, 2, -1, 1, 3, 0, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(-3, 3, -1, 2, 4, 0, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(-5, 4, -1, -4, 11, 0, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(3, 4, -1, 4, 11, 0, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(-4, 11, -1, 3, 12, 0, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(-1, 13, -1, 0, 14, 0, PART_RELIC_GLEAM, pal.gleamAccent);
-      grid.fillBox(-3, 7, -1, 2, 8, 0, PART_RELIC_GLEAM, pal.gleamAccent);
-      grid.fillBox(-1, 5, -1, 0, 10, 0, PART_RELIC_GLEAM, pal.gleamAccent);
-      grid.fillBox(-2, 6, -2, 1, 9, 1, PART_RELIC_GLEAM, pal.gleamPrimary);
+      stampMoldedVelvetPedestal(grid, pal, 6, 4);
+      grid.fillBox(-2, 3, -1, 1, 4, 0, PART_RELIC_BODY, pal.bodySecondary);
+      grid.fillBox(-4, 5, -1, 3, 5, 0, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(-5, 6, -1, -4, 13, 0, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(3, 6, -1, 4, 13, 0, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(-4, 13, -1, 3, 14, 0, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.set(-5, 9, 0, PART_RELIC_BODY, pal.grooveDark);
+      grid.set(4, 9, 0, PART_RELIC_BODY, pal.grooveDark);
+      grid.fillBox(-1, 15, -1, 0, 16, 0, PART_RELIC_GLEAM, pal.brassTrim);
+      grid.fillBox(-3, 9, -1, 2, 10, 0, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.fillBox(-1, 6, -1, 0, 12, 0, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.fillBox(-2, 8, -2, 1, 11, 1, PART_RELIC_GLEAM, pal.gleamPrimary);
       break;
     }
 
     case 'stepped_chalice': {
-      grid.fillBox(-4, 0, -4, 3, 0, 3, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(-3, 1, -3, 2, 1, 2, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(-1, 2, -1, 0, 7, 0, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(-2, 4, -1, 1, 5, 0, PART_RELIC_GLEAM, pal.gleamPrimary);
-      grid.fillBox(-1, 4, -2, 0, 5, 1, PART_RELIC_GLEAM, pal.gleamPrimary);
-      grid.fillBox(-3, 7, -3, 2, 9, 2, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(-4, 9, -4, 3, 13, 3, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.carveBox(-3, 11, -3, 2, 13, 2);
-      grid.fillBox(-3, 10, -3, 2, 11, 2, PART_RELIC_GLEAM, pal.gleamPrimary);
-      grid.set(-4, 12, 0, PART_RELIC_GLEAM, pal.gleamAccent);
-      grid.set(3, 12, -1, PART_RELIC_GLEAM, pal.gleamAccent);
+      stampMoldedVelvetPedestal(grid, pal, 5, 5);
+      grid.fillBox(-3, 3, -3, 2, 3, 2, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(-1, 4, -1, 0, 9, 0, PART_RELIC_BODY, pal.bodySecondary);
+      grid.fillBox(-2, 6, -1, 1, 7, 0, PART_RELIC_GLEAM, pal.gleamPrimary);
+      grid.fillBox(-1, 6, -2, 0, 7, 1, PART_RELIC_GLEAM, pal.gleamPrimary);
+      grid.fillBox(-3, 9, -3, 2, 11, 2, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(-4, 11, -4, 3, 15, 3, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.carveBox(-3, 13, -3, 2, 15, 2);
+      grid.fillBox(-4, 12, -1, -4, 13, 0, PART_RELIC_BODY, pal.grooveDark);
+      grid.fillBox(3, 12, -1, 3, 13, 0, PART_RELIC_BODY, pal.grooveDark);
+      grid.fillBox(-3, 12, -3, 2, 12, 2, PART_RELIC_GLEAM, pal.gleamPrimary);
+      grid.set(-4, 15, 0, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.set(3, 15, -1, PART_RELIC_GLEAM, pal.gleamAccent);
       break;
     }
 
     case 'anvil_crystal_cluster': {
-      grid.fillBox(-5, 0, -5, 4, 1, 4, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(-4, 2, -4, 3, 3, 3, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(-2, 3, -2, 1, 11, 1, PART_RELIC_GLEAM, pal.gleamPrimary);
-      grid.fillBox(-1, 11, -1, 0, 15, 0, PART_RELIC_GLEAM, pal.gleamAccent);
-      grid.fillBox(-4, 3, -1, -3, 9, 1, PART_RELIC_GLEAM, pal.gleamPrimary);
-      grid.fillBox(-4, 9, 0, -3, 10, 0, PART_RELIC_GLEAM, pal.gleamAccent);
-      grid.fillBox(2, 3, -2, 3, 10, 0, PART_RELIC_GLEAM, pal.gleamPrimary);
-      grid.fillBox(2, 10, -1, 3, 11, -1, PART_RELIC_GLEAM, pal.gleamAccent);
-      grid.fillBox(-4, 3, 2, -2, 4, 3, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(1, 3, -4, 3, 4, -3, PART_RELIC_BODY, pal.bodySecondary);
+      stampMoldedVelvetPedestal(grid, pal, 6, 6);
+      grid.fillBox(-4, 3, -4, 3, 4, 3, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.carveBox(-2, 4, -2, 1, 4, 1);
+      grid.fillBox(-2, 4, -2, 1, 13, 1, PART_RELIC_GLEAM, pal.gleamPrimary);
+      grid.fillBox(-1, 13, -1, 0, 17, 0, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.fillBox(-4, 5, -1, -3, 11, 1, PART_RELIC_GLEAM, pal.gleamPrimary);
+      grid.fillBox(-4, 11, 0, -3, 13, 0, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.fillBox(2, 5, -2, 3, 12, 0, PART_RELIC_GLEAM, pal.gleamPrimary);
+      grid.fillBox(2, 12, -1, 3, 14, -1, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.fillBox(-4, 4, 2, -2, 5, 3, PART_RELIC_GLEAM, pal.brassTrim);
+      grid.fillBox(1, 4, -4, 3, 5, -3, PART_RELIC_GLEAM, pal.brassTrim);
       break;
     }
 
     case 'faceted_phial': {
-      grid.fillBox(-3, 0, -3, 2, 1, 2, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(-2, 2, -2, 1, 9, 1, PART_RELIC_GLEAM, pal.gleamPrimary);
-      grid.fillBox(-3, 3, -1, 2, 8, 0, PART_RELIC_GLEAM, pal.gleamAccent);
-      grid.fillBox(-1, 3, -3, 0, 8, 2, PART_RELIC_GLEAM, pal.gleamAccent);
-      grid.fillBox(-1, 9, -1, 0, 11, 0, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(-2, 11, -1, 1, 12, 0, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(-1, 12, -1, 0, 14, 0, PART_RELIC_GLEAM, pal.gleamAccent);
+      stampMoldedVelvetPedestal(grid, pal, 4, 4);
+      grid.fillBox(-2, 3, -2, 1, 4, 1, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(-2, 5, -2, 1, 11, 1, PART_RELIC_GLEAM, pal.gleamPrimary);
+      grid.fillBox(-3, 6, -1, 2, 10, 0, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.fillBox(-1, 6, -3, 0, 10, 2, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.fillBox(-1, 11, -1, 0, 13, 0, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(-2, 13, -1, 1, 13, 0, PART_RELIC_GLEAM, pal.brassTrim);
+      grid.set(1, 12, 1, PART_RELIC_GLEAM, pal.waxSeal);
+      grid.fillBox(-1, 14, -1, 0, 16, 0, PART_RELIC_GLEAM, pal.gleamAccent);
       break;
     }
 
     case 'stepped_chronometer': {
-      grid.fillBox(-4, 0, -2, 3, 1, 1, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(-3, 2, -1, 2, 10, 1, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(-4, 3, -1, 3, 9, 1, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(-3, 3, 1, 2, 9, 1, PART_RELIC_GLEAM, pal.gleamPrimary);
-      grid.fillBox(-1, 5, 1, -1, 8, 1, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(-1, 5, 1, 1, 5, 1, PART_RELIC_GLEAM, pal.gleamAccent);
-      grid.fillBox(-1, 10, -1, 0, 12, 0, PART_RELIC_GLEAM, pal.gleamAccent);
-      grid.fillBox(-2, 12, -1, 1, 13, 0, PART_RELIC_BODY, pal.bodyPrimary);
+      stampMoldedVelvetPedestal(grid, pal, 5, 4);
+      grid.fillBox(-3, 3, -2, 2, 9, -2, PART_RELIC_BODY, pal.pedestalMid);
+      grid.fillBox(-3, 3, -1, 2, 11, 1, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(-4, 4, -1, 3, 10, 1, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(-2, 5, -1, 1, 9, -1, PART_RELIC_BODY, pal.grooveDark);
+      grid.fillBox(-3, 4, 1, 2, 10, 1, PART_RELIC_GLEAM, pal.gleamPrimary);
+      grid.fillBox(-1, 6, 1, -1, 9, 1, PART_RELIC_BODY, pal.bodySecondary);
+      grid.fillBox(-1, 6, 1, 1, 6, 1, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.fillBox(-1, 11, -1, 0, 13, 0, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.fillBox(-2, 13, -1, 1, 14, 0, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(3, 3, 1, 3, 5, 2, PART_RELIC_GLEAM, pal.brassTrim);
       break;
     }
 
     case 'obsidian_standing_mirror': {
-      grid.fillBox(-5, 0, -3, 4, 1, 2, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(-4, 2, -1, 3, 3, 0, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(-5, 2, -1, -4, 14, 0, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(3, 2, -1, 4, 14, 0, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(-4, 14, -1, 3, 15, 0, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(-2, 15, -1, 1, 16, 0, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(-3, 3, -1, 2, 13, 0, PART_RELIC_GLEAM, pal.gleamPrimary);
-      grid.fillBox(-2, 6, 0, -2, 11, 0, PART_RELIC_GLEAM, pal.gleamAccent);
-      grid.fillBox(1, 5, 0, 1, 10, 0, PART_RELIC_GLEAM, pal.gleamAccent);
+      stampMoldedVelvetPedestal(grid, pal, 6, 4);
+      grid.fillBox(-4, 3, -1, 3, 4, 0, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(-5, 3, -1, -4, 15, 0, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(3, 3, -1, 4, 15, 0, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(-5, 6, 0, -5, 12, 0, PART_RELIC_BODY, pal.grooveDark);
+      grid.fillBox(4, 6, 0, 4, 12, 0, PART_RELIC_BODY, pal.grooveDark);
+      grid.fillBox(-4, 15, -1, 3, 16, 0, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(-2, 16, -1, 1, 18, 0, PART_RELIC_BODY, pal.bodySecondary);
+      grid.fillBox(-3, 4, -1, 2, 14, -1, PART_RELIC_GLEAM, pal.gleamPrimary);
+      grid.fillBox(-2, 7, -1, -2, 12, 0, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.fillBox(1, 6, -1, 1, 11, 0, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.fillBox(3, 13, 1, 4, 14, 1, PART_RELIC_GLEAM, pal.waxSeal);
       break;
     }
 
     case 'orrery_hollow_cube': {
-      grid.fillBox(-5, 0, -5, 4, 1, 4, PART_RELIC_BODY, pal.bodySecondary);
-      grid.carveBox(-3, 1, -3, 2, 1, 2);
+      stampMoldedVelvetPedestal(grid, pal, 6, 6);
       const corners = [
         [-5, -5, -4, -4],
         [3, -5, 4, -4],
@@ -325,80 +440,194 @@ export function stampRelicVoxelGrid(spec, options = {}) {
         [3, 3, 4, 4],
       ];
       for (const [x0, z0, x1, z1] of corners) {
-        grid.fillBox(x0, 1, z0, x1, 12, z1, PART_RELIC_BODY, pal.bodyPrimary);
+        grid.fillBox(x0, 3, z0, x1, 14, z1, PART_RELIC_BODY, pal.bodyPrimary);
+        grid.set(x0, 3, z0, PART_RELIC_GLEAM, pal.brassTrim);
+        grid.set(x0, 14, z0, PART_RELIC_GLEAM, pal.brassTrim);
       }
-      grid.fillBox(-5, 12, -5, 4, 13, -4, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(-5, 12, 3, 4, 13, 4, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(-5, 12, -4, -4, 13, 3, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(3, 12, -4, 4, 13, 3, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(-1, 0, -1, 0, 13, 0, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(-2, 5, -2, 1, 8, 1, PART_RELIC_GLEAM, pal.gleamPrimary);
-      grid.fillBox(-3, 6, -1, 2, 7, 0, PART_RELIC_GLEAM, pal.gleamAccent);
-      grid.fillBox(-1, 6, -3, 0, 7, 2, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.fillBox(-5, 14, -5, 4, 15, -4, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(-5, 14, 3, 4, 15, 4, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(-5, 14, -4, -4, 15, 3, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(3, 14, -4, 4, 15, 3, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(-1, 3, -1, 0, 15, 0, PART_RELIC_BODY, pal.bodySecondary);
+      grid.fillBox(-2, 7, -2, 1, 10, 1, PART_RELIC_GLEAM, pal.gleamPrimary);
+      grid.fillBox(-3, 8, -1, 2, 9, 0, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.fillBox(-1, 8, -3, 0, 9, 2, PART_RELIC_GLEAM, pal.gleamAccent);
       break;
     }
 
     case 'mythril_banded_trunk': {
-      grid.fillBox(-8, 0, -5, 7, 9, 4, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(-8, 0, -5, 7, 1, 4, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(-8, 9, -5, 7, 10, 4, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(-7, 11, -4, 6, 12, 3, PART_RELIC_BODY, pal.bodyPrimary);
-      for (const bx of [-7, -1, 5]) {
-        grid.fillBox(bx, 0, -5, bx + 1, 11, -5, PART_RELIC_GLEAM, pal.gleamPrimary);
-        grid.fillBox(bx, 0, 4, bx + 1, 11, 4, PART_RELIC_GLEAM, pal.gleamPrimary);
-        grid.fillBox(bx, 11, -4, bx + 1, 12, 3, PART_RELIC_GLEAM, pal.gleamPrimary);
+      grid.fillBox(-8, 0, -5, -6, 1, -3, PART_RELIC_BODY, pal.pedestalBase);
+      grid.fillBox(5, 0, -5, 7, 1, -3, PART_RELIC_BODY, pal.pedestalBase);
+      grid.fillBox(-8, 0, 2, -6, 1, 4, PART_RELIC_BODY, pal.pedestalBase);
+      grid.fillBox(5, 0, 2, 7, 1, 4, PART_RELIC_BODY, pal.pedestalBase);
+      grid.fillBox(-8, 1, -5, 7, 10, 4, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.carveBox(-8, 3, -3, -8, 8, 2);
+      grid.carveBox(7, 3, -3, 7, 8, 2);
+      grid.fillBox(-7, 3, -3, -7, 8, 2, PART_RELIC_BODY, pal.grooveDark);
+      grid.fillBox(6, 3, -3, 6, 8, 2, PART_RELIC_BODY, pal.grooveDark);
+      grid.fillBox(-8, 10, -5, 7, 11, 4, PART_RELIC_BODY, pal.bodySecondary);
+      grid.fillBox(-7, 12, -4, 6, 13, 3, PART_RELIC_BODY, pal.bodyPrimary);
+      for (const bx of [-6, -1, 4]) {
+        grid.fillBox(bx, 1, -5, bx + 1, 12, -5, PART_RELIC_GLEAM, pal.gleamPrimary);
+        grid.fillBox(bx, 1, 4, bx + 1, 12, 4, PART_RELIC_GLEAM, pal.gleamPrimary);
+        grid.fillBox(bx, 12, -4, bx + 1, 14, 3, PART_RELIC_GLEAM, pal.gleamPrimary);
       }
-      grid.fillBox(-2, 5, 4, 1, 8, 4, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.fillBox(-5, 9, -5, -4, 11, -5, PART_RELIC_GLEAM, pal.brassTrim);
+      grid.fillBox(3, 9, -5, 4, 11, -5, PART_RELIC_GLEAM, pal.brassTrim);
+      grid.fillBox(-2, 6, 4, 1, 10, 4, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.set(2, 7, 4, PART_RELIC_GLEAM, pal.waxSeal);
       break;
     }
 
     case 'upright_display_scepter': {
-      grid.fillBox(-4, 0, -4, 3, 1, 3, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(-3, 2, -3, 2, 2, 2, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(-1, 3, -1, 0, 16, 0, PART_RELIC_GLEAM, pal.gleamPrimary);
-      grid.fillBox(-2, 7, -1, 1, 8, 0, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(-3, 12, -1, 2, 14, 0, PART_RELIC_GLEAM, pal.gleamAccent);
-      grid.fillBox(-4, 14, -1, -2, 16, 0, PART_RELIC_GLEAM, pal.gleamAccent);
-      grid.fillBox(1, 14, -1, 3, 16, 0, PART_RELIC_GLEAM, pal.gleamAccent);
-      grid.fillBox(-1, 16, -1, 0, 18, 0, PART_RELIC_GLEAM, pal.gleamAccent);
+      stampMoldedVelvetPedestal(grid, pal, 5, 5);
+      grid.fillBox(-2, 3, -2, 1, 4, 1, PART_RELIC_BODY, pal.bodyPrimary);
+      stampSideWaxScrollTag(grid, pal, -3, 2, 3, 3);
+      grid.fillBox(-1, 5, -1, 0, 17, 0, PART_RELIC_GLEAM, pal.gleamPrimary);
+      grid.fillBox(-2, 9, -1, 1, 10, 0, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(-3, 14, -1, 2, 15, 0, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.fillBox(-4, 15, -1, -2, 18, 0, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.fillBox(1, 15, -1, 3, 18, 0, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.fillBox(-1, 17, -1, 0, 20, 0, PART_RELIC_GLEAM, pal.gleamAccent);
+      break;
+    }
+
+    case 'wax_sealed_scroll_case': {
+      stampMoldedVelvetPedestal(grid, pal, 7, 4);
+      grid.fillBox(-5, 3, -2, -4, 4, 1, PART_RELIC_BODY, pal.pedestalMid);
+      grid.fillBox(3, 3, -2, 4, 4, 1, PART_RELIC_BODY, pal.pedestalMid);
+      grid.fillBox(-6, 4, -2, 5, 8, 1, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(-7, 5, -1, -7, 7, 0, PART_RELIC_GLEAM, pal.brassTrim);
+      grid.fillBox(6, 5, -1, 6, 7, 0, PART_RELIC_GLEAM, pal.brassTrim);
+      grid.fillBox(-3, 4, -2, -3, 8, 1, PART_RELIC_BODY, pal.grooveDark);
+      grid.fillBox(2, 4, -2, 2, 8, 1, PART_RELIC_BODY, pal.grooveDark);
+      grid.fillBox(-2, 3, 2, 2, 8, 2, PART_RELIC_GLEAM, pal.gleamPrimary);
+      grid.fillBox(-1, 4, 3, 1, 6, 3, PART_RELIC_GLEAM, pal.waxSeal);
+      grid.set(0, 5, 3, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.fillBox(-1, 9, -1, 0, 10, 0, PART_RELIC_GLEAM, pal.gleamAccent);
+      break;
+    }
+
+    case 'mithril_appraiser_loupe': {
+      stampMoldedVelvetPedestal(grid, pal, 5, 4);
+      grid.fillBox(-4, 3, -1, -3, 10, 0, PART_RELIC_GLEAM, pal.brassTrim);
+      grid.fillBox(-2, 5, -1, 2, 6, 0, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(-2, 13, -1, 2, 14, 0, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(-3, 7, -1, -2, 12, 0, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(2, 7, -1, 3, 12, 0, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(-1, 7, -1, 1, 12, 0, PART_RELIC_GLEAM, pal.gleamPrimary);
+      grid.set(-1, 8, 0, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.set(0, 9, 0, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.set(1, 11, 0, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.fillBox(3, 9, 0, 4, 11, 1, PART_RELIC_GLEAM, pal.brassTrim);
+      grid.set(4, 10, 1, PART_RELIC_GLEAM, pal.gleamAccent);
+      break;
+    }
+
+    case 'false_bottom_ledger_lockbox': {
+      grid.fillBox(-7, 0, -5, 6, 1, 3, PART_RELIC_BODY, pal.pedestalBase);
+      grid.fillBox(-5, 1, 2, 4, 3, 5, PART_RELIC_BODY, pal.pedestalMid);
+      grid.fillBox(-4, 3, 3, 3, 3, 4, PART_RELIC_GLEAM, pal.gleamPrimary);
+      grid.fillBox(1, 3, 4, 2, 3, 4, PART_RELIC_GLEAM, pal.waxSeal);
+      grid.fillBox(-1, 2, 5, 0, 2, 5, PART_RELIC_GLEAM, pal.brassTrim);
+      grid.fillBox(-7, 4, -5, 6, 10, 3, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.carveBox(-7, 6, -3, -7, 8, 1);
+      grid.carveBox(6, 6, -3, 6, 8, 1);
+      grid.fillBox(-6, 6, -3, -6, 8, 1, PART_RELIC_BODY, pal.grooveDark);
+      grid.fillBox(5, 6, -3, 5, 8, 1, PART_RELIC_BODY, pal.grooveDark);
+      grid.fillBox(-7, 11, -5, 6, 11, 3, PART_RELIC_BODY, pal.bodySecondary);
+      grid.fillBox(-6, 12, -4, 5, 13, 2, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(-5, 10, -5, -4, 11, -5, PART_RELIC_GLEAM, pal.brassTrim);
+      grid.fillBox(3, 10, -5, 4, 11, -5, PART_RELIC_GLEAM, pal.brassTrim);
+      grid.fillBox(-2, 7, 3, 1, 11, 3, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.set(-4, 8, 3, PART_RELIC_GLEAM, pal.brassTrim);
+      grid.set(3, 8, 3, PART_RELIC_GLEAM, pal.brassTrim);
+      break;
+    }
+
+    case 'brass_plumb_reliquary': {
+      stampMoldedVelvetPedestal(grid, pal, 6, 4);
+      grid.fillBox(-2, 2, -1, 1, 2, 1, PART_RELIC_GLEAM, pal.brassTrim);
+      grid.fillBox(-5, 3, -3, 4, 15, -2, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(-3, 5, -2, -3, 13, -2, PART_RELIC_BODY, pal.grooveDark);
+      grid.fillBox(2, 5, -2, 2, 13, -2, PART_RELIC_BODY, pal.grooveDark);
+      grid.fillBox(-5, 3, -1, -4, 15, 1, PART_RELIC_BODY, pal.bodySecondary);
+      grid.fillBox(3, 3, -1, 4, 15, 1, PART_RELIC_BODY, pal.bodySecondary);
+      grid.set(-5, 6, 1, PART_RELIC_GLEAM, pal.brassTrim);
+      grid.set(-5, 12, 1, PART_RELIC_GLEAM, pal.brassTrim);
+      grid.set(4, 6, 1, PART_RELIC_GLEAM, pal.brassTrim);
+      grid.set(4, 12, 1, PART_RELIC_GLEAM, pal.brassTrim);
+      grid.fillBox(-5, 15, -3, 4, 16, 1, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(-3, 16, -2, 2, 17, 0, PART_RELIC_GLEAM, pal.brassTrim);
+      grid.fillBox(-1, 11, -1, 0, 14, 0, PART_RELIC_GLEAM, pal.brassTrim);
+      grid.fillBox(-2, 7, -1, 1, 10, 1, PART_RELIC_GLEAM, pal.gleamPrimary);
+      grid.fillBox(-1, 4, 0, 0, 6, 0, PART_RELIC_GLEAM, pal.gleamAccent);
+      break;
+    }
+
+    case 'heartwood_amber_core': {
+      stampMoldedVelvetPedestal(grid, pal, 6, 5);
+      grid.fillBox(-4, 3, -2, -3, 8, 1, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(2, 3, -2, 3, 8, 1, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(-2, 3, -3, 1, 6, -3, PART_RELIC_BODY, pal.bodySecondary);
+      grid.fillBox(-3, 3, -2, 2, 13, 2, PART_RELIC_GLEAM, pal.gleamPrimary);
+      grid.fillBox(-2, 13, -1, 1, 16, 1, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.fillBox(-1, 7, 2, 0, 11, 2, PART_RELIC_BODY, pal.grooveDark);
+      grid.fillBox(-2, 8, 2, 1, 10, 2, PART_RELIC_GLEAM, pal.gleamAccent);
+      stampSideWaxScrollTag(grid, pal, -2, 1, 2, 4);
       break;
     }
 
     case 'crowned_orichalcum_reliquary':
     default: {
-      grid.fillBox(-7, 0, -5, 6, 1, 4, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(-6, 2, -4, 5, 8, 3, PART_RELIC_BODY, pal.bodyPrimary);
-      grid.fillBox(-7, 1, -5, -6, 9, -4, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(5, 1, -5, 6, 9, -4, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(-7, 1, 3, -6, 9, 4, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(5, 1, 3, 6, 9, 4, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(-3, 4, 3, 2, 7, 3, PART_RELIC_GLEAM, pal.gleamPrimary);
-      grid.fillBox(-2, 5, -4, 1, 6, -4, PART_RELIC_GLEAM, pal.gleamPrimary);
-      grid.fillBox(-6, 9, -4, 5, 10, 3, PART_RELIC_BODY, pal.bodySecondary);
-      grid.fillBox(-4, 11, -3, 3, 12, 2, PART_RELIC_GLEAM, pal.gleamPrimary);
-      grid.carveBox(-2, 12, -1, 1, 12, 0);
-      grid.fillBox(-4, 13, 1, -3, 14, 2, PART_RELIC_GLEAM, pal.gleamAccent);
-      grid.fillBox(2, 13, 1, 3, 14, 2, PART_RELIC_GLEAM, pal.gleamAccent);
-      grid.fillBox(-4, 13, -3, -3, 14, -2, PART_RELIC_GLEAM, pal.gleamAccent);
-      grid.fillBox(2, 13, -3, 3, 14, -2, PART_RELIC_GLEAM, pal.gleamAccent);
-      grid.fillBox(-1, 12, 1, 0, 15, 2, PART_RELIC_GLEAM, pal.gleamAccent);
+      stampMoldedVelvetPedestal(grid, pal, 8, 6);
+      grid.fillBox(-6, 3, -4, 5, 10, 3, PART_RELIC_BODY, pal.bodyPrimary);
+      grid.fillBox(-7, 3, -5, -6, 11, -4, PART_RELIC_BODY, pal.bodySecondary);
+      grid.fillBox(5, 3, -5, 6, 11, -4, PART_RELIC_BODY, pal.bodySecondary);
+      grid.fillBox(-7, 3, 3, -6, 11, 4, PART_RELIC_BODY, pal.bodySecondary);
+      grid.fillBox(5, 3, 3, 6, 11, 4, PART_RELIC_BODY, pal.bodySecondary);
+      grid.carveBox(-6, 5, -2, -6, 8, 1);
+      grid.carveBox(5, 5, -2, 5, 8, 1);
+      grid.fillBox(-5, 5, -2, -5, 8, 1, PART_RELIC_BODY, pal.grooveDark);
+      grid.fillBox(4, 5, -2, 4, 8, 1, PART_RELIC_BODY, pal.grooveDark);
+      grid.fillBox(-4, 9, -4, -3, 11, -4, PART_RELIC_GLEAM, pal.brassTrim);
+      grid.fillBox(2, 9, -4, 3, 11, -4, PART_RELIC_GLEAM, pal.brassTrim);
+      grid.fillBox(-2, 5, 3, 1, 9, 4, PART_RELIC_GLEAM, pal.gleamPrimary);
+      grid.set(2, 6, 3, PART_RELIC_GLEAM, pal.waxSeal);
+      grid.fillBox(-6, 11, -4, 5, 12, 3, PART_RELIC_BODY, pal.bodySecondary);
+      grid.fillBox(-4, 13, -3, 3, 14, 2, PART_RELIC_GLEAM, pal.gleamPrimary);
+      grid.carveBox(-2, 14, -1, 1, 14, 0);
+      grid.fillBox(-4, 15, 1, -3, 16, 2, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.fillBox(2, 15, 1, 3, 16, 2, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.fillBox(-4, 15, -3, -3, 16, -2, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.fillBox(2, 15, -3, 3, 16, -2, PART_RELIC_GLEAM, pal.gleamAccent);
+      grid.fillBox(-1, 14, 1, 0, 17, 2, PART_RELIC_GLEAM, pal.gleamAccent);
       break;
     }
   }
 
-  // In unidentified state, add contiguous grounded calcified limestone-and-moss crust slabs
+  // In unidentified state, accrete grounded 6-connected calcified limestone & damp moss barnacles
+  // into adjacent empty ground perimeter cells so unidentified geometry physically encrusts the relic
   if (!isAppraised) {
-    let crustLeftX = null;
-    let crustRightX = null;
-    for (let ix = grid.minX; ix <= grid.maxX; ix += 1) {
-      if (grid.getPart(ix, 0, 0) !== 0) {
-        if (crustLeftX === null) crustLeftX = ix;
-        crustRightX = ix;
+    const candidates = [];
+    for (let iz = grid.minZ; iz <= grid.maxZ; iz += 1) {
+      for (let ix = grid.minX; ix <= grid.maxX; ix += 1) {
+        if (grid.getPart(ix, 0, iz) !== 0) continue;
+        const hasGroundedNeighbor =
+          grid.getPart(ix - 1, 0, iz) !== 0 ||
+          grid.getPart(ix + 1, 0, iz) !== 0 ||
+          grid.getPart(ix, 0, iz - 1) !== 0 ||
+          grid.getPart(ix, 0, iz + 1) !== 0;
+        if (hasGroundedNeighbor) {
+          candidates.push([ix, iz]);
+        }
       }
     }
-    if (crustLeftX !== null && crustRightX !== null) {
-      grid.fillBox(crustLeftX, 0, -1, Math.min(crustRightX, crustLeftX + 1), 2, 0, PART_RELIC_BODY, pal.crust);
-      grid.fillBox(Math.max(crustLeftX, crustRightX - 1), 0, 0, crustRightX, 1, 1, PART_RELIC_BODY, CALCIFIED_ASH_HEX);
+    if (candidates.length > 0) {
+      const [lx, lz] = candidates[0];
+      grid.fillBox(lx, 0, lz, lx, 2, lz, PART_RELIC_BODY, pal.crust);
+      const [rx, rz] = candidates[candidates.length - 1];
+      grid.fillBox(rx, 0, rz, rx, 1, rz, PART_RELIC_BODY, CALCIFIED_ASH_HEX);
     }
   }
 
@@ -503,7 +732,7 @@ export function verifyRelicZeroFloatingVoxels6N(grid) {
 }
 
 /**
- * Greedily merges contiguous voxels of identical (part, colorHex) into maximal 3D boxes.
+ * Greedily merges contiguous voxels of identical `targetPart` into maximal 3D stepped boxes.
  */
 export function greedyMergeRelicBoxes(grid, targetPart) {
   const consumed = new Uint8Array(grid.parts.length);
@@ -521,11 +750,7 @@ export function greedyMergeRelicBoxes(grid, targetPart) {
         let ix1 = ix;
         while (ix1 + 1 <= grid.maxX) {
           const nextIdx = grid.index(ix1 + 1, iy, iz);
-          if (
-            consumed[nextIdx] !== 0 ||
-            grid.parts[nextIdx] !== targetPart ||
-            grid.colors[nextIdx] !== colorHex
-          ) {
+          if (consumed[nextIdx] !== 0 || grid.parts[nextIdx] !== targetPart) {
             break;
           }
           ix1 += 1;
@@ -535,11 +760,7 @@ export function greedyMergeRelicBoxes(grid, targetPart) {
         outerZ: while (iz1 + 1 <= grid.maxZ) {
           for (let tx = ix; tx <= ix1; tx += 1) {
             const nextIdx = grid.index(tx, iy, iz1 + 1);
-            if (
-              consumed[nextIdx] !== 0 ||
-              grid.parts[nextIdx] !== targetPart ||
-              grid.colors[nextIdx] !== colorHex
-            ) {
+            if (consumed[nextIdx] !== 0 || grid.parts[nextIdx] !== targetPart) {
               break outerZ;
             }
           }
@@ -551,11 +772,7 @@ export function greedyMergeRelicBoxes(grid, targetPart) {
           for (let tz = iz; tz <= iz1; tz += 1) {
             for (let tx = ix; tx <= ix1; tx += 1) {
               const nextIdx = grid.index(tx, iy1 + 1, tz);
-              if (
-                consumed[nextIdx] !== 0 ||
-                grid.parts[nextIdx] !== targetPart ||
-                grid.colors[nextIdx] !== colorHex
-              ) {
+              if (consumed[nextIdx] !== 0 || grid.parts[nextIdx] !== targetPart) {
                 break outerY;
               }
             }
@@ -588,73 +805,23 @@ export function greedyMergeRelicBoxes(grid, targetPart) {
   return boxes;
 }
 
-function isBoxFaceOccluded(grid, box, dir) {
-  if (dir === '+Y') {
-    const ny = box.iy1 + 1;
-    for (let tz = box.iz0; tz <= box.iz1; tz += 1) {
-      for (let tx = box.ix0; tx <= box.ix1; tx += 1) {
-        if (grid.getPart(tx, ny, tz) === 0) return false;
-      }
-    }
-    return true;
-  }
-  if (dir === '-Y') {
-    const ny = box.iy0 - 1;
-    for (let tz = box.iz0; tz <= box.iz1; tz += 1) {
-      for (let tx = box.ix0; tx <= box.ix1; tx += 1) {
-        if (grid.getPart(tx, ny, tz) === 0) return false;
-      }
-    }
-    return true;
-  }
-  if (dir === '+X') {
-    const nx = box.ix1 + 1;
-    for (let ty = box.iy0; ty <= box.iy1; ty += 1) {
-      for (let tz = box.iz0; tz <= box.iz1; tz += 1) {
-        if (grid.getPart(nx, ty, tz) === 0) return false;
-      }
-    }
-    return true;
-  }
-  if (dir === '-X') {
-    const nx = box.ix0 - 1;
-    for (let ty = box.iy0; ty <= box.iy1; ty += 1) {
-      for (let tz = box.iz0; tz <= box.iz1; tz += 1) {
-        if (grid.getPart(nx, ty, tz) === 0) return false;
-      }
-    }
-    return true;
-  }
-  if (dir === '+Z') {
-    const nz = box.iz1 + 1;
-    for (let ty = box.iy0; ty <= box.iy1; ty += 1) {
-      for (let tx = box.ix0; tx <= box.ix1; tx += 1) {
-        if (grid.getPart(tx, ty, nz) === 0) return false;
-      }
-    }
-    return true;
-  }
-  if (dir === '-Z') {
-    const nz = box.iz0 - 1;
-    for (let ty = box.iy0; ty <= box.iy1; ty += 1) {
-      for (let tx = box.ix0; tx <= box.ix1; tx += 1) {
-        if (grid.getPart(tx, ty, nz) === 0) return false;
-      }
-    }
-    return true;
-  }
-  return false;
-}
-
-function buildRelicBuffers(grid, boxes) {
+/**
+ * 2D slice greedy coplanar quad mesher for `targetPart` preserving exact per-voxel colorHex
+ * while culling any internal face occluded by an adjacent solid voxel.
+ */
+function buildRelicBuffers(grid, targetPart) {
   const positions = [];
   const normals = [];
   const colors = [];
   const indices = [];
   let vertexCursor = 0;
   let quadCount = 0;
+  const distinctColors = new Set();
+  const v = RELIC_VOXEL_SIZE_METERS;
 
-  function emitQuad(v0, v1, v2, v3, nx, ny, nz, rgb) {
+  function emitQuad(v0, v1, v2, v3, nx, ny, nz, colorHex) {
+    distinctColors.add(colorHex >>> 0);
+    const rgb = hexToRgbNormalized(colorHex);
     positions.push(
       v0[0], v0[1], v0[2],
       v1[0], v1[1], v1[2],
@@ -677,33 +844,174 @@ function buildRelicBuffers(grid, boxes) {
     quadCount += 1;
   }
 
-  const v = RELIC_VOXEL_SIZE_METERS;
-  for (const box of boxes) {
-    const x0 = box.ix0 * v;
-    const x1 = (box.ix1 + 1) * v;
-    const y0 = box.iy0 * v;
-    const y1 = (box.iy1 + 1) * v;
-    const z0 = box.iz0 * v;
-    const z1 = (box.iz1 + 1) * v;
-    const rgb = hexToRgbNormalized(box.colorHex);
+  function greedySweep2D(maskColor, maskActive, uSize, vSize, onRect) {
+    for (let vv = 0; vv < vSize; vv += 1) {
+      for (let uu = 0; uu < uSize; uu += 1) {
+        const base = vv * uSize + uu;
+        if (maskActive[base] === 0) continue;
+        const cHex = maskColor[base];
 
-    if (!isBoxFaceOccluded(grid, box, '+Y')) {
-      emitQuad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], 0, 1, 0, rgb);
+        let rw = 1;
+        while (
+          uu + rw < uSize &&
+          maskActive[vv * uSize + uu + rw] !== 0 &&
+          maskColor[vv * uSize + uu + rw] === cHex
+        ) {
+          rw += 1;
+        }
+
+        let rh = 1;
+        growH: while (vv + rh < vSize) {
+          for (let du = 0; du < rw; du += 1) {
+            const mIdx = (vv + rh) * uSize + uu + du;
+            if (maskActive[mIdx] === 0 || maskColor[mIdx] !== cHex) {
+              break growH;
+            }
+          }
+          rh += 1;
+        }
+
+        for (let dv = 0; dv < rh; dv += 1) {
+          for (let du = 0; du < rw; du += 1) {
+            maskActive[(vv + dv) * uSize + uu + du] = 0;
+          }
+        }
+
+        onRect(uu, vv, rw, rh, cHex);
+      }
     }
-    if (!isBoxFaceOccluded(grid, box, '-Y')) {
-      emitQuad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], 0, -1, 0, rgb);
+  }
+
+  const sx = grid.sizeX;
+  const sy = grid.sizeY;
+  const sz = grid.sizeZ;
+
+  // +Y and -Y slices
+  {
+    const actPos = new Uint8Array(sx * sz);
+    const colPos = new Uint32Array(sx * sz);
+    const actNeg = new Uint8Array(sx * sz);
+    const colNeg = new Uint32Array(sx * sz);
+    for (let iy = grid.minY; iy <= grid.maxY; iy += 1) {
+      actPos.fill(0);
+      actNeg.fill(0);
+      for (let iz = grid.minZ; iz <= grid.maxZ; iz += 1) {
+        for (let ix = grid.minX; ix <= grid.maxX; ix += 1) {
+          if (grid.getPart(ix, iy, iz) !== targetPart) continue;
+          const cHex = grid.getColor(ix, iy, iz);
+          const mIdx = (iz - grid.minZ) * sx + (ix - grid.minX);
+          if (grid.getPart(ix, iy + 1, iz) === 0) {
+            actPos[mIdx] = 1;
+            colPos[mIdx] = cHex;
+          }
+          if (grid.getPart(ix, iy - 1, iz) === 0) {
+            actNeg[mIdx] = 1;
+            colNeg[mIdx] = cHex;
+          }
+        }
+      }
+      const yTop = (iy + 1) * v;
+      const yBot = iy * v;
+      greedySweep2D(colPos, actPos, sx, sz, (uu, vv, rw, rh, cHex) => {
+        const x0 = (grid.minX + uu) * v;
+        const x1 = (grid.minX + uu + rw) * v;
+        const z0 = (grid.minZ + vv) * v;
+        const z1 = (grid.minZ + vv + rh) * v;
+        emitQuad([x0, yTop, z1], [x1, yTop, z1], [x1, yTop, z0], [x0, yTop, z0], 0, 1, 0, cHex);
+      });
+      greedySweep2D(colNeg, actNeg, sx, sz, (uu, vv, rw, rh, cHex) => {
+        const x0 = (grid.minX + uu) * v;
+        const x1 = (grid.minX + uu + rw) * v;
+        const z0 = (grid.minZ + vv) * v;
+        const z1 = (grid.minZ + vv + rh) * v;
+        emitQuad([x0, yBot, z0], [x1, yBot, z0], [x1, yBot, z1], [x0, yBot, z1], 0, -1, 0, cHex);
+      });
     }
-    if (!isBoxFaceOccluded(grid, box, '+X')) {
-      emitQuad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], 1, 0, 0, rgb);
+  }
+
+  // +X and -X slices
+  {
+    const actPos = new Uint8Array(sz * sy);
+    const colPos = new Uint32Array(sz * sy);
+    const actNeg = new Uint8Array(sz * sy);
+    const colNeg = new Uint32Array(sz * sy);
+    for (let ix = grid.minX; ix <= grid.maxX; ix += 1) {
+      actPos.fill(0);
+      actNeg.fill(0);
+      for (let iy = grid.minY; iy <= grid.maxY; iy += 1) {
+        for (let iz = grid.minZ; iz <= grid.maxZ; iz += 1) {
+          if (grid.getPart(ix, iy, iz) !== targetPart) continue;
+          const cHex = grid.getColor(ix, iy, iz);
+          const mIdx = (iy - grid.minY) * sz + (iz - grid.minZ);
+          if (grid.getPart(ix + 1, iy, iz) === 0) {
+            actPos[mIdx] = 1;
+            colPos[mIdx] = cHex;
+          }
+          if (grid.getPart(ix - 1, iy, iz) === 0) {
+            actNeg[mIdx] = 1;
+            colNeg[mIdx] = cHex;
+          }
+        }
+      }
+      const xRight = (ix + 1) * v;
+      const xLeft = ix * v;
+      greedySweep2D(colPos, actPos, sz, sy, (uu, vv, rw, rh, cHex) => {
+        const z0 = (grid.minZ + uu) * v;
+        const z1 = (grid.minZ + uu + rw) * v;
+        const y0 = (grid.minY + vv) * v;
+        const y1 = (grid.minY + vv + rh) * v;
+        emitQuad([xRight, y0, z1], [xRight, y0, z0], [xRight, y1, z0], [xRight, y1, z1], 1, 0, 0, cHex);
+      });
+      greedySweep2D(colNeg, actNeg, sz, sy, (uu, vv, rw, rh, cHex) => {
+        const z0 = (grid.minZ + uu) * v;
+        const z1 = (grid.minZ + uu + rw) * v;
+        const y0 = (grid.minY + vv) * v;
+        const y1 = (grid.minY + vv + rh) * v;
+        emitQuad([xLeft, y0, z0], [xLeft, y0, z1], [xLeft, y1, z1], [xLeft, y1, z0], -1, 0, 0, cHex);
+      });
     }
-    if (!isBoxFaceOccluded(grid, box, '-X')) {
-      emitQuad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], -1, 0, 0, rgb);
-    }
-    if (!isBoxFaceOccluded(grid, box, '+Z')) {
-      emitQuad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], 0, 0, 1, rgb);
-    }
-    if (!isBoxFaceOccluded(grid, box, '-Z')) {
-      emitQuad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], 0, 0, -1, rgb);
+  }
+
+  // +Z and -Z slices
+  {
+    const actPos = new Uint8Array(sx * sy);
+    const colPos = new Uint32Array(sx * sy);
+    const actNeg = new Uint8Array(sx * sy);
+    const colNeg = new Uint32Array(sx * sy);
+    for (let iz = grid.minZ; iz <= grid.maxZ; iz += 1) {
+      actPos.fill(0);
+      actNeg.fill(0);
+      for (let iy = grid.minY; iy <= grid.maxY; iy += 1) {
+        for (let ix = grid.minX; ix <= grid.maxX; ix += 1) {
+          if (grid.getPart(ix, iy, iz) !== targetPart) continue;
+          const cHex = grid.getColor(ix, iy, iz);
+          const mIdx = (iy - grid.minY) * sx + (ix - grid.minX);
+          if (grid.getPart(ix, iy, iz + 1) === 0) {
+            actPos[mIdx] = 1;
+            colPos[mIdx] = cHex;
+          }
+          if (grid.getPart(ix, iy, iz - 1) === 0) {
+            actNeg[mIdx] = 1;
+            colNeg[mIdx] = cHex;
+          }
+        }
+      }
+      const zFront = (iz + 1) * v;
+      const zBack = iz * v;
+      greedySweep2D(colPos, actPos, sx, sy, (uu, vv, rw, rh, cHex) => {
+        const x0 = (grid.minX + uu) * v;
+        const x1 = (grid.minX + uu + rw) * v;
+        const y0 = (grid.minY + vv) * v;
+        const y1 = (grid.minY + vv + rh) * v;
+        emitQuad([x0, y0, zFront], [x1, y0, zFront], [x1, y1, zFront], [x0, y1, zFront], 0, 0, 1, cHex);
+      });
+      greedySweep2D(colNeg, actNeg, sx, sy, (uu, vv, rw, rh, cHex) => {
+        const x0 = (grid.minX + uu) * v;
+        const x1 = (grid.minX + uu + rw) * v;
+        const y0 = (grid.minY + vv) * v;
+        const y1 = (grid.minY + vv + rh) * v;
+        emitQuad([x1, y0, zBack], [x0, y0, zBack], [x0, y1, zBack], [x1, y1, zBack], 0, 0, -1, cHex);
+      });
     }
   }
 
@@ -720,6 +1028,7 @@ function buildRelicBuffers(grid, boxes) {
     idxArray,
     vertexCount: vertexCursor,
     quadCount,
+    distinctColorCount: distinctColors.size,
     estimatedGpuBytes:
       posArray.byteLength + normArray.byteLength + colArray.byteLength + idxArray.byteLength,
   };
@@ -755,8 +1064,8 @@ function createIsomorphicBufferGeometry(threeNs, buffers, name) {
 }
 
 function createIsomorphicSharedMaterial(threeNs, key, isGleamLayer) {
-  const roughness = isGleamLayer ? 0.34 : 0.82;
-  const metalness = isGleamLayer ? 0.38 : 0.12;
+  const roughness = isGleamLayer ? 0.32 : 0.8;
+  const metalness = isGleamLayer ? 0.42 : 0.12;
   if (threeNs && typeof threeNs.MeshStandardMaterial === 'function') {
     return new threeNs.MeshStandardMaterial({
       name: key,
@@ -886,6 +1195,21 @@ export function buildRelicVisual(spec, ctx = {}) {
     );
   }
 
+  const allColors = new Set();
+  for (let i = 0; i < grid.parts.length; i += 1) {
+    if (grid.parts[i] !== 0) {
+      allColors.add(grid.colors[i]);
+    }
+  }
+  let baseFootprintCount = 0;
+  let midCollarCount = 0;
+  for (let iz = grid.minZ; iz <= grid.maxZ; iz += 1) {
+    for (let ix = grid.minX; ix <= grid.maxX; ix += 1) {
+      if (grid.getPart(ix, 0, iz) !== 0) baseFootprintCount += 1;
+      if (grid.getPart(ix, 1, iz) !== 0) midCollarCount += 1;
+    }
+  }
+
   const retainedHandles = [];
   const ownedFallbackDisposables = [];
 
@@ -914,7 +1238,7 @@ export function buildRelicVisual(spec, ctx = {}) {
     {
       part: PART_RELIC_BODY,
       name: `${spec.id}_structural_body`,
-      layerRole: isAppraised ? 'appraised_casing' : 'calcified_dust_crust',
+      layerRole: isAppraised ? 'appraised_pedestal_and_casing' : 'calcified_dust_crust',
       material: matBody,
     },
     {
@@ -934,7 +1258,8 @@ export function buildRelicVisual(spec, ctx = {}) {
   for (const layer of layers) {
     const boxes = greedyMergeRelicBoxes(grid, layer.part);
     if (boxes.length === 0) continue;
-    const buffers = buildRelicBuffers(grid, boxes);
+    const buffers = buildRelicBuffers(grid, layer.part);
+    if (buffers.quadCount === 0) continue;
     totalPrimitives += boxes.length;
     totalVertices += buffers.vertexCount;
     totalQuads += buffers.quadCount;
@@ -960,6 +1285,7 @@ export function buildRelicVisual(spec, ctx = {}) {
       mergedBoxCount: boxes.length,
       quadCount: buffers.quadCount,
       vertexCount: buffers.vertexCount,
+      distinctColorCount: buffers.distinctColorCount,
     };
 
     if (scope && typeof scope.retain === 'function') {
@@ -980,6 +1306,7 @@ export function buildRelicVisual(spec, ctx = {}) {
   rootGroup.userData = {
     assetId: spec.id,
     domain: 'relics_artifacts',
+    sculptMotif: spec.sculptMotif,
     artifactCategory: spec.artifactCategory,
     requiredGuildPlateRank: spec.requiredGuildPlateRank,
     isAppraised,
@@ -995,6 +1322,8 @@ export function buildRelicVisual(spec, ctx = {}) {
       quadCount: totalQuads,
       vertexCount: totalVertices,
       drawCallCount: drawCalls,
+      distinctColorCount: allColors.size,
+      hasSteppedPedestalRelief: baseFootprintCount !== midCollarCount && baseFootprintCount > 0,
     }),
   };
 

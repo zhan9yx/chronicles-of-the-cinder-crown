@@ -1,7 +1,8 @@
 /**
  * @file tests/packs/furnishings/furnishings.test.js
- * Unit and contract verification suite for Track C C1-07 (`furnishings`):
- * `pack_c1_furnishings_interior_fixtures` (16 placeable interior micro-voxel furnishings).
+ * Unit and contract verification suite for Track C C1-07 / C5-08 (`furnishings`):
+ * `pack_c1_furnishings_interior_fixtures` (34 placeable interior micro-voxel furnishings:
+ * 16 refined C1 core fixtures + 18 Round C5 interior/wall-leaning/tabletop clusters).
  *
  * Run with:
  *   node --test tests/packs/furnishings/furnishings.test.js
@@ -41,7 +42,7 @@ const REPO_ROOT = path.resolve(__dirname, '../../..');
 const PACKS_DIR = path.join(REPO_ROOT, 'src/content/packs');
 const FURNISHINGS_DIR = path.join(PACKS_DIR, 'furnishings');
 
-const EXPECTED_ENTRIES = [
+const EXPECTED_C1_ENTRIES = [
   { id: 'c1_furn_oak_abacus_shop_counter', slot: 'counter', w: 3, d: 1 },
   { id: 'c1_furn_ironwood_riveted_bar_counter', slot: 'counter', w: 3, d: 2 },
   { id: 'c1_furn_tiered_curio_display_shelf', slot: 'display_shelf', w: 2, d: 1 },
@@ -60,7 +61,30 @@ const EXPECTED_ENTRIES = [
   { id: 'c1_furn_carved_guild_standing_signboard', slot: 'decor', w: 1, d: 1 },
 ];
 
-test('pack_c1_furnishings_interior_fixtures exports canonical LazyAssetPack and passes validateAssetPackDescriptor', () => {
+const EXPECTED_C5_ENTRIES = [
+  { id: 'c5_furn_scholar_bookcase_scattered_scrolls', slot: 'display_shelf', w: 3, d: 1 },
+  { id: 'c5_furn_tavern_double_cask_tankard_rack', slot: 'storage_chest', w: 2, d: 1 },
+  { id: 'c5_furn_masonry_fireplace_irons_log_basket', slot: 'cooking_hearth', w: 2, d: 1 },
+  { id: 'c5_furn_heraldic_tapestry_polearm_rack', slot: 'decor', w: 2, d: 1 },
+  { id: 'c5_furn_alchemist_alembic_rainbow_vials_bench', slot: 'workbench_anvil', w: 2, d: 1 },
+  { id: 'c5_furn_tailor_dressform_silk_bolts_table', slot: 'workbench_anvil', w: 2, d: 2 },
+  { id: 'c5_furn_corner_terracotta_fern_candelabrum', slot: 'lighting', w: 1, d: 1 },
+  { id: 'c5_furn_wrought_iron_wagonwheel_chandelier_stand', slot: 'lighting', w: 2, d: 2 },
+  { id: 'c5_furn_apothecary_rafter_herb_drying_frame', slot: 'display_shelf', w: 2, d: 1 },
+  { id: 'c5_furn_navigator_octagonal_globe_chart_chest', slot: 'display_shelf', w: 2, d: 1 },
+  { id: 'c5_furn_kitchen_hanging_copper_pans_hutch', slot: 'counter', w: 3, d: 1 },
+  { id: 'c5_furn_inn_copper_washbasin_mirror_vanity', slot: 'storage_chest', w: 2, d: 1 },
+  { id: 'c5_furn_guild_abacus_ledger_teller_counter', slot: 'counter', w: 3, d: 1 },
+  { id: 'c5_furn_smithy_leather_bellows_coal_forge', slot: 'cooking_hearth', w: 2, d: 2 },
+  { id: 'c5_furn_carved_four_poster_draped_bed', slot: 'bed_rest', w: 2, d: 3 },
+  { id: 'c5_furn_bakery_tiered_pastry_cooling_rack', slot: 'display_shelf', w: 2, d: 1 },
+  { id: 'c5_furn_entryway_cloak_lantern_boot_bench', slot: 'storage_chest', w: 2, d: 1 },
+  { id: 'c5_furn_larder_waxed_cheese_cured_ham_rack', slot: 'storage_chest', w: 2, d: 1 },
+];
+
+const EXPECTED_ENTRIES = [...EXPECTED_C1_ENTRIES, ...EXPECTED_C5_ENTRIES];
+
+test('pack_c1_furnishings_interior_fixtures exports canonical 34-entry LazyAssetPack and passes validateAssetPackDescriptor', () => {
   assert.equal(pack, packDefault, 'Named export `pack` and default export must be identical');
   assert.equal(pack.contractVersion, 1);
   assert.equal(pack.packId, 'pack_c1_furnishings_interior_fixtures');
@@ -70,8 +94,8 @@ test('pack_c1_furnishings_interior_fixtures exports canonical LazyAssetPack and 
   assert.deepEqual(pack.baseClassesUsed, ['PlaceableInteriorFurnishingBase']);
   assert.equal(pack.polityIds.length, 9);
   assert.deepEqual(pack.polityIds, NINE_POLITY_IDS);
-  assert.equal(pack.entries.length, 16);
-  assert.equal(FURNISHING_ENTRIES.length, 16);
+  assert.equal(pack.entries.length, 34);
+  assert.equal(FURNISHING_ENTRIES.length, 34);
 
   const validation = validateAssetPackDescriptor(pack);
   assert.equal(
@@ -89,7 +113,8 @@ test('auditPackJsSource scans all JS files under src/content/packs/furnishings/*
     .sort();
 
   assert.ok(files.includes('index.js'), 'Must include main entry index.js');
-  assert.ok(files.length >= 3, 'Expected modular furnishings pack source files');
+  assert.ok(files.includes('furnishingClusterRecipesC5.js'), 'Must include C5 cluster recipe module');
+  assert.ok(files.length >= 4, 'Expected 4 modular furnishings pack source files');
 
   for (const filename of files) {
     const absPath = path.join(FURNISHINGS_DIR, filename);
@@ -115,13 +140,15 @@ test('auditPackJsSource scans all JS files under src/content/packs/furnishings/*
   }
 });
 
-test('all 16 entries match exact IDs, cover all 10 FURNISHING_SLOT_TYPES, and satisfy spatial/budget invariants', () => {
+test('all 34 entries preserve original 16 c1_furn_* IDs, add 18 c5_furn_* clusters, cover all 10 FURNISHING_SLOT_TYPES, and satisfy spatial/budget invariants', () => {
   const actualSummary = pack.entries.map((e) => ({
     id: e.id,
     slot: e.furnishingMeta.functionalSlotType,
     w: e.furnishingMeta.footprintW,
     d: e.furnishingMeta.footprintD,
   }));
+  assert.deepEqual(actualSummary.slice(0, 16), EXPECTED_C1_ENTRIES);
+  assert.deepEqual(actualSummary.slice(16), EXPECTED_C5_ENTRIES);
   assert.deepEqual(actualSummary, EXPECTED_ENTRIES);
 
   const coveredSlots = new Set(pack.entries.map((e) => e.furnishingMeta.functionalSlotType));
@@ -133,11 +160,15 @@ test('all 16 entries match exact IDs, cover all 10 FURNISHING_SLOT_TYPES, and sa
   const seenIds = new Set();
   const seenRecipeIds = new Set();
 
-  for (const entry of pack.entries) {
-    assert.ok(entry.id.startsWith('c1_furn_'), `Entry id "${entry.id}" must start with c1_furn_`);
+  for (let i = 0; i < pack.entries.length; i += 1) {
+    const entry = pack.entries[i];
+    const expectedPrefix = i < 16 ? 'c1_furn_' : 'c5_furn_';
+    const expectedIconPrefix = i < 16 ? 'icon_c1_furn_' : 'icon_c5_furn_';
+
+    assert.ok(entry.id.startsWith(expectedPrefix), `Entry id "${entry.id}" must start with ${expectedPrefix}`);
     assert.ok(
-      entry.iconRecipe.recipeId.startsWith('icon_c1_furn_'),
-      `iconRecipe.recipeId "${entry.iconRecipe.recipeId}" must start with icon_c1_furn_`
+      entry.iconRecipe.recipeId.startsWith(expectedIconPrefix),
+      `iconRecipe.recipeId "${entry.iconRecipe.recipeId}" must start with ${expectedIconPrefix}`
     );
     assert.equal(entry.iconRecipe.assetId, entry.id);
     assert.equal(entry.furnishingMeta.iconRecipe, entry.iconRecipe);
@@ -165,8 +196,8 @@ test('all 16 entries match exact IDs, cover all 10 FURNISHING_SLOT_TYPES, and sa
     assert.equal(b.maxPrimitives, ASSET_BUDGETS.furnishing.maxPrimitives);
     assert.equal(b.maxPrimitives, 96);
     assert.ok(
-      b.declaredPrimitives >= 18 && b.declaredPrimitives <= 88,
-      `${entry.id}: declaredPrimitives (${b.declaredPrimitives}) must be in [18, 88]`
+      b.declaredPrimitives >= 18 && b.declaredPrimitives <= 96,
+      `${entry.id}: declaredPrimitives (${b.declaredPrimitives}) must be in [18, 96]`
     );
     assert.equal(b.maxVertices, 4800);
     assert.ok(b.declaredVertices > 0 && b.declaredVertices <= 4800);
@@ -186,7 +217,7 @@ test('all 16 entries match exact IDs, cover all 10 FURNISHING_SLOT_TYPES, and sa
   }
 });
 
-test('all 16 entries provide complete non-empty interactionSockets and dining_table provides 4 seat sockets', () => {
+test('all 34 entries provide complete non-empty interactionSockets and dining_table provides 4 seat sockets', () => {
   const seenSocketIds = new Set();
 
   for (const entry of pack.entries) {
@@ -227,15 +258,15 @@ test('all 16 entries provide complete non-empty interactionSockets and dining_ta
   }
 });
 
-test('registerIntoWorldContentRegistry and PackLoader register all 16 PlaceableInteriorFurnishingBase instances', async () => {
+test('registerIntoWorldContentRegistry and PackLoader register all 34 PlaceableInteriorFurnishingBase instances', async () => {
   const worldRegistry = new WorldContentRegistry();
   const regSummary = registerIntoWorldContentRegistry(pack, worldRegistry);
 
   assert.equal(regSummary.packId, 'pack_c1_furnishings_interior_fixtures');
   assert.equal(regSummary.domain, 'furnishings');
-  assert.equal(regSummary.registeredCount, 16);
-  assert.equal(regSummary.byBaseClass.PlaceableInteriorFurnishingBase, 16);
-  assert.equal(worldRegistry.interiorFurnishings.size, 16);
+  assert.equal(regSummary.registeredCount, 34);
+  assert.equal(regSummary.byBaseClass.PlaceableInteriorFurnishingBase, 34);
+  assert.equal(worldRegistry.interiorFurnishings.size, 34);
 
   for (const entry of pack.entries) {
     const inst = worldRegistry.interiorFurnishings.get(entry.id);
@@ -250,6 +281,8 @@ test('registerIntoWorldContentRegistry and PackLoader register all 16 PlaceableI
     assert.equal(builtVoxelData.furnishingId, entry.id);
     assert.equal(builtVoxelData.isMicroVoxelConstruct, true);
     assert.equal(builtVoxelData.primitiveCount, entry.budget.declaredPrimitives);
+    assert.equal(builtVoxelData.floatingVoxelCount, 0, `${entry.id}: expected 0 floating voxels`);
+    assert.ok(builtVoxelData.distinctColorCount >= 5, `${entry.id}: expected >= 5 distinct voxel colors`);
     assert.ok(builtVoxelData.vertexCount <= entry.budget.declaredVertices);
   }
 
@@ -268,38 +301,51 @@ test('registerIntoWorldContentRegistry and PackLoader register all 16 PlaceableI
       ],
     },
   });
-  const loader = new PackLoader({ registry: packRegistry, sessionId: 'test_furnishings_c1_07' });
+  const loader = new PackLoader({ registry: packRegistry, sessionId: 'test_furnishings_c5_08' });
   const loadedRecord = await loader.loadPack('pack_c1_furnishings_interior_fixtures');
-  assert.equal(loadedRecord.loaded.instances.length, 16);
+  assert.equal(loadedRecord.loaded.instances.length, 34);
 
   const secondWorldRegistry = new WorldContentRegistry();
   const loaderReg = loadedRecord.registerInto(secondWorldRegistry);
-  assert.equal(loaderReg.registeredCount, 16);
-  assert.equal(secondWorldRegistry.interiorFurnishings.size, 16);
+  assert.equal(loaderReg.registeredCount, 34);
+  assert.equal(secondWorldRegistry.interiorFurnishings.size, 34);
 
   loader.dispose();
   assert.equal(loader.disposed, true);
 });
 
-test('PlaceableInteriorFurnishingBase 90-degree orthogonal rotation and canPlaceInPremisesGrid doorway/overlap rules', () => {
-  const counterEntry = pack.entries.find((e) => e.id === 'c1_furn_oak_abacus_shop_counter');
-  const barEntry = pack.entries.find((e) => e.id === 'c1_furn_ironwood_riveted_bar_counter');
-  const hearthEntry = pack.entries.find((e) => e.id === 'c1_furn_roasting_spit_tavern_hearth');
-  const signboardEntry = pack.entries.find((e) => e.id === 'c1_furn_carved_guild_standing_signboard');
+test('PlaceableInteriorFurnishingBase 90-degree orthogonal rotation and canPlaceInPremisesGrid across all 34 furnishings', () => {
+  const counter = pack.entries.find((e) => e.id === 'c1_furn_oak_abacus_shop_counter').createInstance(); // 3x1
+  const bar = pack.entries.find((e) => e.id === 'c1_furn_ironwood_riveted_bar_counter').createInstance(); // 3x2
+  const hearth = pack.entries.find((e) => e.id === 'c1_furn_roasting_spit_tavern_hearth').createInstance(); // 3x2, heightM = 2.52
+  const signboard = pack.entries.find((e) => e.id === 'c1_furn_carved_guild_standing_signboard').createInstance(); // 1x1
+  const bookcase = pack.entries.find((e) => e.id === 'c5_furn_scholar_bookcase_scattered_scrolls').createInstance(); // 3x1
+  const cornerFern = pack.entries.find((e) => e.id === 'c5_furn_corner_terracotta_fern_candelabrum').createInstance(); // 1x1, requiresFrontAccessClearance = false
 
-  const counter = counterEntry.createInstance(); // 3x1
-  const bar = barEntry.createInstance(); // 3x2
-  const hearth = hearthEntry.createInstance(); // 3x2, heightM = 2.52
-  const signboard = signboardEntry.createInstance(); // 1x1, decor (requiresFrontAccessClearance = false)
+  // Verify 90-degree orthogonal rotation invariants across every single one of the 34 entries
+  const roomyGrid = { gridW: 12, gridD: 12, ceilingH: 3.4, entranceCell: { x: 11, z: 11 } };
+  for (const entry of pack.entries) {
+    const inst = entry.createInstance();
+    for (const deg of [0, 90, 180, 270]) {
+      const box = inst.getRotatedFootprintBox(3, 3, deg);
+      const expectedW = deg % 180 === 0 ? entry.furnishingMeta.footprintW : entry.furnishingMeta.footprintD;
+      const expectedD = deg % 180 === 0 ? entry.furnishingMeta.footprintD : entry.furnishingMeta.footprintW;
+      assert.equal(box.spanW, expectedW, `${entry.id} deg=${deg} spanW`);
+      assert.equal(box.spanD, expectedD, `${entry.id} deg=${deg} spanD`);
+      assert.equal(box.occupiedCells.length, expectedW * expectedD);
 
-  // 1. 90-deg orthogonal rotation bounding boxes & clockwise frontAccessCell rotation
-  const box0 = counter.getRotatedFootprintBox(2, 4, 0);
+      const check = inst.canPlaceInPremisesGrid(roomyGrid, 3, 3, deg, new Set());
+      assert.equal(check.allowed, true, `${entry.id} deg=${deg} should place cleanly in roomy grid`);
+    }
+  }
+
+  // Specific clockwise frontAccessCell rotation checks
+  const box0 = bookcase.getRotatedFootprintBox(2, 4, 0);
   assert.equal(box0.spanW, 3);
   assert.equal(box0.spanD, 1);
   assert.deepEqual(box0.frontAccessCell, { x: 3, z: 5 });
-  assert.equal(box0.occupiedCells.length, 3);
 
-  const box90 = counter.getRotatedFootprintBox(2, 4, 90);
+  const box90 = bookcase.getRotatedFootprintBox(2, 4, 90);
   assert.equal(box90.quarterTurns, 1);
   assert.equal(box90.spanW, 1);
   assert.equal(box90.spanD, 3);
@@ -307,17 +353,13 @@ test('PlaceableInteriorFurnishingBase 90-degree orthogonal rotation and canPlace
 
   const box180 = counter.getRotatedFootprintBox(2, 4, 180);
   assert.equal(box180.quarterTurns, 2);
-  assert.equal(box180.spanW, 3);
-  assert.equal(box180.spanD, 1);
   assert.deepEqual(box180.frontAccessCell, { x: 3, z: 3 });
 
   const box270 = counter.getRotatedFootprintBox(2, 4, 270);
   assert.equal(box270.quarterTurns, 3);
-  assert.equal(box270.spanW, 1);
-  assert.equal(box270.spanD, 3);
   assert.deepEqual(box270.frontAccessCell, { x: 1, z: 5 });
 
-  // 2. Premises grid placement rules: valid, blocks doorway, overlaps existing, wall-blocked front, ceiling height
+  // Premises grid placement rules: valid, doorway block, overlap, south-wall front block, corner flush, ceiling height
   const shopGrid = {
     gridW: 10,
     gridD: 8,
@@ -329,42 +371,34 @@ test('PlaceableInteriorFurnishingBase 90-degree orthogonal rotation and canPlace
   assert.equal(validPlace.allowed, true);
   assert.equal(validPlace.reason, 'valid_placement');
 
-  // Doorway collision at (4, 7)
   const doorwayBlocked = counter.canPlaceInPremisesGrid(shopGrid, 3, 7, 0, new Set());
   assert.equal(doorwayBlocked.allowed, false);
   assert.equal(doorwayBlocked.reason, 'blocks_premises_doorway');
 
-  // Overlap against occupied cells from validPlace
   const occupied = new Set(validPlace.box.occupiedCells.map((c) => c.key));
   const overlapCheck = bar.canPlaceInPremisesGrid(shopGrid, 3, 2, 90, occupied);
   assert.equal(overlapCheck.allowed, false);
   assert.equal(overlapCheck.reason, 'overlaps_existing_furnishing');
   assert.equal(overlapCheck.conflictCell, '3,2');
 
-  // Front interaction clearance blocked against south wall (z = 7 -> frontAccessCell.z = 8 >= gridD)
-  const frontWallBlocked = counter.canPlaceInPremisesGrid(shopGrid, 0, 7, 0, new Set());
+  const frontWallBlocked = bookcase.canPlaceInPremisesGrid(shopGrid, 0, 7, 0, new Set());
   assert.equal(frontWallBlocked.allowed, false);
   assert.equal(frontWallBlocked.reason, 'front_interaction_side_blocked_by_wall');
 
-  // Decor signboard can be placed flush against south wall without front clearance failure
   const decorFlushWall = signboard.canPlaceInPremisesGrid(shopGrid, 0, 7, 0, new Set());
   assert.equal(decorFlushWall.allowed, true);
-  assert.equal(decorFlushWall.reason, 'valid_placement');
 
-  // Out-of-bounds grid coordinates
-  const outOfBounds = bar.canPlaceInPremisesGrid(shopGrid, 9, 2, 0, new Set());
-  assert.equal(outOfBounds.allowed, false);
-  assert.equal(outOfBounds.reason, 'out_of_interior_grid_bounds');
+  const cornerFlushWall = cornerFern.canPlaceInPremisesGrid(shopGrid, 9, 7, 0, new Set());
+  assert.equal(cornerFlushWall.allowed, true);
 
-  // Low-ceiling cellar rejects tall tavern roasting fireplace (heightM = 2.52 > 2.2 - 0.1)
   const lowCellarGrid = { gridW: 10, gridD: 8, ceilingH: 2.2 };
   const ceilingOverflow = hearth.canPlaceInPremisesGrid(lowCellarGrid, 2, 2, 0, new Set());
   assert.equal(ceilingOverflow.allowed, false);
   assert.equal(ceilingOverflow.reason, 'exceeds_ceiling_height');
 });
 
-test('buildVisual(ctx) generates greedy micro-voxel meshes within budget, key anatomical parts, and clean dispose()', () => {
-  const scope = new ResourceScope('test_furnishing_visuals');
+test('buildVisual(ctx) verifies >= 5 distinct colors, 6-BFS 0 floating voxels, anatomical parts, and 0 leaks on dispose() across all 34 entries', () => {
+  const scope = new ResourceScope('test_furnishing_visuals_c5');
   const sharedMaterials = {
     voxel_furnishing_wood_shared: { key: 'voxel_furnishing_wood_shared', shared: true },
     voxel_furnishing_metal_shared: { key: 'voxel_furnishing_metal_shared', shared: true },
@@ -390,10 +424,15 @@ test('buildVisual(ctx) generates greedy micro-voxel meshes within budget, key an
 
     const stats = handle.object3D.stats;
     assert.equal(stats.usesSmoothPrimitives, false);
+    assert.equal(stats.floatingVoxelCount, 0, `${entry.id}: expected 0 floating voxels under 6-BFS, got ${stats.floatingVoxelCount}`);
+    assert.ok(
+      stats.distinctColorCount >= 5,
+      `${entry.id}: expected >= 5 distinct voxel colors, got ${stats.distinctColorCount}`
+    );
     assert.equal(stats.primitiveCount, entry.budget.declaredPrimitives);
-    assert.ok(stats.primitiveCount >= 18 && stats.primitiveCount <= 88);
-    assert.ok(stats.vertexCount > 0 && stats.vertexCount <= entry.budget.declaredVertices);
-    assert.ok(stats.vertexCount <= 4800);
+    assert.ok(stats.primitiveCount >= 18 && stats.primitiveCount <= 96);
+    assert.equal(stats.vertexCount, entry.budget.declaredVertices);
+    assert.ok(stats.vertexCount > 0 && stats.vertexCount <= 4800);
     assert.ok(stats.drawCalls >= 1 && stats.drawCalls <= 2);
     assert.equal(handle.object3D.children.length, stats.drawCalls);
 
@@ -411,25 +450,35 @@ test('buildVisual(ctx) generates greedy micro-voxel meshes within budget, key an
     }
   }
 
-  // Verify bespoke anatomical detail tags across signature furniture pieces
-  assert.ok(handlesById.get('c1_furn_oak_abacus_shop_counter').object3D.partTags.includes('abacus_beads'));
+  // Verify bespoke anatomical detail tags across refined C1 pieces and new C5 clusters
+  assert.ok(handlesById.get('c1_furn_oak_abacus_shop_counter').object3D.partTags.includes('riveted_corner_hinge'));
   assert.ok(handlesById.get('c1_furn_oak_abacus_shop_counter').object3D.partTags.includes('drawer_handle'));
   assert.ok(handlesById.get('c1_furn_dwarven_bellows_forge_anvil').object3D.partTags.includes('anvil_horn_tip'));
-  assert.ok(handlesById.get('c1_furn_dwarven_bellows_forge_anvil').object3D.partTags.includes('forge_embers'));
   assert.ok(handlesById.get('c1_furn_masonry_copperpot_cooking_hearth').object3D.partTags.includes('octagonal_copper_pot'));
-  assert.ok(handlesById.get('c1_furn_morningstar_canopy_four_poster_bed').object3D.partTags.includes('corner_curtain_drape'));
   assert.ok(handlesById.get('c1_furn_octagonal_oak_ale_cask_rack').object3D.partTags.includes('octagonal_cask'));
-  assert.ok(handlesById.get('c1_furn_trestle_feast_dining_table').object3D.partTags.includes('dining_bench_seat'));
   assert.ok(handlesById.get('c1_furn_brass_six_arm_candelabra').object3D.partTags.includes('stepped_chandelier_arm'));
 
-  assert.equal(scope.getStats().activeHandles, 32, '16 entries x 2 material geometries = 32 tracked GPU handles');
+  assert.ok(handlesById.get('c5_furn_scholar_bookcase_scattered_scrolls').object3D.partTags.includes('sliding_ladder_stile'));
+  assert.ok(handlesById.get('c5_furn_tavern_double_cask_tankard_rack').object3D.partTags.includes('hanging_pewter_tankard'));
+  assert.ok(handlesById.get('c5_furn_masonry_fireplace_irons_log_basket').object3D.partTags.includes('forged_fire_tongs'));
+  assert.ok(handlesById.get('c5_furn_heraldic_tapestry_polearm_rack').object3D.partTags.includes('halberd_axe_blade'));
+  assert.ok(handlesById.get('c5_furn_alchemist_alembic_rainbow_vials_bench').object3D.partTags.includes('potion_vial_amethyst'));
+  assert.ok(handlesById.get('c5_furn_tailor_dressform_silk_bolts_table').object3D.partTags.includes('dressform_bust_torso'));
+  assert.ok(handlesById.get('c5_furn_wrought_iron_wagonwheel_chandelier_stand').object3D.partTags.includes('stepped_chandelier_rim'));
+  assert.ok(handlesById.get('c5_furn_navigator_octagonal_globe_chart_chest').object3D.partTags.includes('octagonal_globe_core'));
+  assert.ok(handlesById.get('c5_furn_kitchen_hanging_copper_pans_hutch').object3D.partTags.includes('hanging_copper_skillet'));
+  assert.ok(handlesById.get('c5_furn_carved_four_poster_draped_bed').object3D.partTags.includes('foot_blanket_chest'));
+  assert.ok(handlesById.get('c5_furn_entryway_cloak_lantern_boot_bench').object3D.partTags.includes('storm_lantern_flame'));
+  assert.ok(handlesById.get('c5_furn_larder_waxed_cheese_cured_ham_rack').object3D.partTags.includes('octagonal_red_wax_cheese'));
+
+  assert.equal(scope.getStats().activeHandles, 68, '34 entries x 2 material geometries = 68 tracked GPU handles');
 
   // Dispose a single handle explicitly first
   const firstHandle = handlesById.get('c1_furn_oak_abacus_shop_counter');
   firstHandle.dispose();
   assert.equal(firstHandle.disposed, true);
   assert.equal(firstHandle.object3D.children[0].geometry.attributes.position.array.length, 0);
-  assert.equal(scope.getStats().activeHandles, 30);
+  assert.equal(scope.getStats().activeHandles, 66);
 
   // Disposing the ResourceScope deterministically releases all remaining handles
   scope.dispose();

@@ -1,27 +1,30 @@
 /**
  * @file src/content/packs/flora/floraSculpts.js
- * Sixteen morphologically distinct micro-voxel botanical, fungal, mineral-crystal,
- * and agricultural sculpt definitions for pack_c1_flora_instanced_botany.
+ * Twenty-eight morphologically distinct micro-voxel botanical, fungal, mineral-crystal,
+ * woodland-relic, aquatic, pergola, and agricultural sculpt definitions for
+ * `pack_c1_flora_instanced_botany` (16 C1 canonical entries + 12 C5 refined seasonal
+ * canopy, exposed-root woodland, waterside, and rural hedgerow expansions).
  *
  * Box tuple schema:
  *   [gx, gy, gz, sx, sy, sz, colorHex, tintChannel, keepInLod1]
  * All sculpts are grounded on y = 0 (min gy === 0) around bottom-center pivot (0, 0, 0),
- * and stay strictly within 8..46 stepped micro-voxel box primitives (cap <= 48).
+ * pass 3D 6-BFS connectivity with 0 floating voxels, employ multi-shade organic color
+ * layering, and stay strictly within 8..46 stepped micro-voxel box primitives (cap <= 48).
  */
 
 export const FLORA_SCULPT_SPECS = Object.freeze([
   // =========================================================================
-  // 1. 四季乔木 (Seasonal Trees - 4) -> castShadow: true, solid trunk collider
+  // 1. C1 四季乔木 (Seasonal Trees - 4) -> refined bark & exposed root buttresses
   // =========================================================================
   {
     id: 'c1_flora_spring_blossom_cherry_tree',
     name: '春樱曲枝古乔木',
     nameEn: 'Spring Blossom Curved-Bough Cherry Tree',
-    lore: '晨辉王冠领溪谷与古道两侧常见的百年春樱乔木，黑褐色苍劲曲干向阳斜展，层叠粉白花冠随春风飘落细碎花瓣。',
+    lore: '晨辉王冠领溪谷与古道两侧常见的百年春樱乔木，盘曲露根抓握青苔沃土，黑褐横纹曲干向阳斜展，层叠粉白花冠随春风飘落细碎花瓣。',
     floraGroup: 'seasonal_tree',
     tags: ['flora', 'tree', 'spring', 'cherry_blossom', 'deciduous', 'instanced'],
     voxelSizeMeters: 0.16,
-    declaredVertices: 764,
+    declaredVertices: 932,
     lod1SwitchDistanceM: 36,
     colliderSpec: {
       isTrigger: false,
@@ -54,24 +57,32 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windPhaseSpeed: 1.25,
     },
     boxes: [
-      // Root flare & fallen petal tufts grounded at gy = 0
-      [-3, 0, -2, 6, 2, 4, 0x3b261d, 'fixed', true],
-      [-2, 0, -3, 4, 2, 6, 0x472f24, 'fixed', true],
+      // Exposed buttress root flare, moss collar & fallen petal drifts grounded at gy = 0
+      [-4, 0, -2, 8, 2, 4, 0x331f18, 'fixed', true],
+      [-2, 0, -4, 4, 2, 8, 0x472f24, 'fixed', true],
+      [-6, 0, -1, 2, 1, 2, 0x3b261d, 'fixed', false],
+      [4, 0, 0, 2, 1, 2, 0x3b261d, 'fixed', false],
+      [-1, 0, 4, 2, 1, 2, 0x3f6212, 'fixed', false],
+      [-3, 2, -2, 2, 1, 2, 0x4d7c0f, 'fixed', false],
       [-5, 0, 2, 2, 1, 2, 0xfbcfe8, 'secondary', false],
       [3, 0, -4, 2, 1, 2, 0xf9a8d4, 'secondary', false],
-      // Gnarled S-curved trunk segments
+      // Gnarled S-curved striated bark trunk segments
       [-2, 2, -2, 4, 5, 4, 0x3b261d, 'fixed', true],
+      [1, 3, -2, 1, 4, 3, 0x593b2d, 'fixed', false],
       [-1, 7, -2, 4, 5, 4, 0x472f24, 'fixed', true],
+      [-1, 8, 1, 3, 3, 1, 0x593b2d, 'fixed', false],
       [0, 12, -1, 3, 4, 3, 0x3b261d, 'fixed', true],
-      // Three spreading structural boughs
+      // Four spreading structural boughs
       [-5, 11, -1, 5, 2, 3, 0x472f24, 'fixed', true],
       [2, 13, 0, 5, 2, 3, 0x472f24, 'fixed', true],
       [-1, 13, -5, 3, 2, 4, 0x3b261d, 'fixed', true],
       [-1, 14, 2, 3, 2, 4, 0x3b261d, 'fixed', false],
-      // Layered sakura blossom canopy tiers
-      [-9, 13, -5, 8, 4, 8, 0xf472b6, 'primary', true],
-      [-8, 17, -4, 6, 2, 6, 0xfbcfe8, 'secondary', true],
-      [2, 15, -3, 8, 4, 8, 0xf472b6, 'primary', true],
+      // Five-shade layered sakura blossom canopy tiers
+      [-9, 13, -5, 8, 3, 8, 0xdb2777, 'primary', true],
+      [-9, 16, -5, 8, 2, 8, 0xf472b6, 'primary', true],
+      [-8, 18, -4, 6, 2, 6, 0xfbcfe8, 'secondary', true],
+      [2, 15, -3, 8, 2, 8, 0xec4899, 'primary', true],
+      [2, 17, -3, 8, 2, 8, 0xf472b6, 'primary', true],
       [3, 19, -2, 6, 2, 6, 0xfce7f3, 'secondary', true],
       [-4, 15, -9, 8, 4, 7, 0xec4899, 'primary', true],
       [-3, 16, 2, 8, 4, 7, 0xf472b6, 'primary', true],
@@ -79,7 +90,7 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       [-5, 17, -5, 11, 4, 10, 0xf9a8d4, 'primary', true],
       [-4, 21, -4, 9, 3, 8, 0xfbcfe8, 'secondary', true],
       [-2, 24, -2, 5, 2, 5, 0xfdf2f8, 'secondary', false],
-      // Pendulous blossom fringe clusters
+      // Pendulous blossom fringe clusters face-joined to lower canopy
       [-9, 11, -2, 2, 2, 3, 0xf9a8d4, 'secondary', false],
       [8, 13, 1, 2, 2, 3, 0xf9a8d4, 'secondary', false],
       [-2, 13, -9, 3, 2, 2, 0xfbcfe8, 'secondary', false],
@@ -91,11 +102,11 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     id: 'c1_flora_summer_canopy_white_oak',
     name: '盛夏浓荫白橡树',
     nameEn: 'High-Summer Broad-Canopy White Oak',
-    lore: '树龄逾两百载的宽冠白橡树，银灰纵裂粗干稳立沃土，浓密翠绿与橄榄金交织的阶梯树冠可为整支商队遮蔽盛夏烈日。',
+    lore: '树龄逾两百载的宽冠白橡树，盘结板状露根深扎苔壤，银灰纵裂粗干稳立沃土，浓密翠绿与橄榄金交织的阶梯树冠可为商队遮蔽盛夏烈日。',
     floraGroup: 'seasonal_tree',
     tags: ['flora', 'tree', 'summer', 'white_oak', 'broadleaf', 'instanced'],
     voxelSizeMeters: 0.18,
-    declaredVertices: 760,
+    declaredVertices: 928,
     lod1SwitchDistanceM: 40,
     colliderSpec: {
       isTrigger: false,
@@ -128,20 +139,29 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windPhaseSpeed: 1.1,
     },
     boxes: [
-      // Four-way buttress roots grounded at gy = 0
-      [-4, 0, -2, 8, 2, 4, 0x6b5b4d, 'fixed', true],
-      [-2, 0, -4, 4, 2, 8, 0x7c6a5a, 'fixed', true],
+      // Stepped four-way buttress roots & mossy root spurs grounded at gy = 0
+      [-5, 0, -2, 10, 2, 4, 0x54463b, 'fixed', true],
+      [-2, 0, -5, 4, 2, 10, 0x6b5b4d, 'fixed', true],
+      [-7, 0, -1, 2, 1, 2, 0x473b31, 'fixed', false],
+      [5, 0, -1, 2, 1, 2, 0x473b31, 'fixed', false],
+      [-1, 0, -7, 2, 1, 2, 0x473b31, 'fixed', false],
+      [-1, 0, 5, 2, 1, 2, 0x3f6212, 'fixed', false],
       [-3, 2, -3, 6, 3, 6, 0x6b5b4d, 'fixed', true],
-      // Heavy furrowed white-oak trunk
+      [-3, 2, 2, 2, 2, 1, 0x4d7c0f, 'fixed', false],
+      // Heavy furrowed white-oak trunk with vertical silver-ash bark ridges
       [-2, 5, -2, 4, 9, 4, 0x7c6a5a, 'fixed', true],
+      [-2, 5, -2, 1, 8, 2, 0x54463b, 'fixed', false],
+      [1, 6, 0, 1, 7, 2, 0x948270, 'fixed', false],
       // Four sturdy lateral oak boughs
       [-7, 12, -2, 5, 2, 4, 0x6b5b4d, 'fixed', true],
       [2, 12, -2, 5, 2, 4, 0x6b5b4d, 'fixed', true],
       [-2, 12, -7, 4, 2, 5, 0x6b5b4d, 'fixed', true],
       [-2, 12, 2, 4, 2, 5, 0x6b5b4d, 'fixed', true],
       // Broad lower shade foliage lobes
-      [-11, 14, -6, 8, 5, 12, 0x275e2b, 'primary', true],
-      [3, 14, -6, 8, 5, 12, 0x275e2b, 'primary', true],
+      [-11, 14, -6, 8, 3, 12, 0x1e4d22, 'primary', true],
+      [-11, 17, -6, 8, 2, 12, 0x275e2b, 'primary', true],
+      [3, 14, -6, 8, 3, 12, 0x1e4d22, 'primary', true],
+      [3, 17, -6, 8, 2, 12, 0x275e2b, 'primary', true],
       [-6, 14, -11, 12, 5, 8, 0x2f6f31, 'primary', true],
       [-6, 14, 3, 12, 5, 8, 0x2f6f31, 'primary', true],
       // Mid canopy dense emerald core
@@ -164,11 +184,11 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     id: 'c1_flora_autumn_crimson_maple_tree',
     name: '深秋丹枫层冠树',
     nameEn: 'Deep-Autumn Layered Crimson Maple',
-    lore: '霜降时节染遍山谷的层冠丹枫，双叉褐色枝干托起五重错落有致的朱红、赤橙与琥珀金水平叶层。',
+    lore: '霜降时节染遍山谷的层冠丹枫，外露虬根半覆青苔与落叶，双叉纵纹褐干托起五重错落有致的深红、朱红、赤橙与琥珀金水平叶层。',
     floraGroup: 'seasonal_tree',
     tags: ['flora', 'tree', 'autumn', 'crimson_maple', 'deciduous', 'instanced'],
     voxelSizeMeters: 0.16,
-    declaredVertices: 752,
+    declaredVertices: 872,
     lod1SwitchDistanceM: 36,
     colliderSpec: {
       isTrigger: false,
@@ -201,23 +221,28 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windPhaseSpeed: 1.35,
     },
     boxes: [
-      // Root base & fallen crimson leaf carpet slabs at gy = 0
-      [-2, 0, -2, 4, 2, 4, 0x4a3123, 'fixed', true],
-      [-3, 0, -1, 6, 1, 2, 0x3d281c, 'fixed', true],
+      // Exposed flared root spurs, moss pocket & fallen crimson leaf slabs at gy = 0
+      [-3, 0, -2, 6, 2, 4, 0x3d281c, 'fixed', true],
+      [-2, 0, -3, 4, 2, 6, 0x4a3123, 'fixed', true],
+      [-5, 0, -1, 2, 1, 2, 0x332016, 'fixed', false],
+      [3, 0, 0, 2, 1, 2, 0x3f6212, 'fixed', false],
       [-5, 0, -4, 2, 1, 2, 0xb91c1c, 'primary', false],
       [3, 0, 3, 2, 1, 2, 0xea580c, 'secondary', false],
-      // Slender twin-fork trunk
+      // Slender twin-fork trunk with multi-tone bark ribs
       [-1, 2, -1, 3, 8, 3, 0x4a3123, 'fixed', true],
+      [-1, 3, -1, 1, 6, 2, 0x332016, 'fixed', false],
+      [1, 4, 0, 1, 5, 2, 0x634432, 'fixed', false],
       [-4, 10, -1, 4, 5, 2, 0x4a3123, 'fixed', true],
       [1, 10, 0, 4, 6, 2, 0x573b2a, 'fixed', true],
       [-1, 10, -4, 2, 7, 4, 0x4a3123, 'fixed', true],
       [0, 12, 1, 2, 6, 4, 0x573b2a, 'fixed', false],
       // Five distinct horizontal pagoda-like autumn maple foliage strata
-      [-10, 13, -4, 8, 2, 7, 0x991b1b, 'primary', true],
+      [-10, 13, -4, 8, 1, 7, 0x7f1d1d, 'primary', true],
+      [-10, 14, -4, 8, 1, 7, 0x991b1b, 'primary', true],
       [-9, 15, -3, 6, 2, 5, 0xdc2626, 'primary', true],
       [2, 15, -3, 8, 2, 7, 0xb91c1c, 'primary', true],
       [3, 17, -2, 6, 2, 5, 0xea580c, 'secondary', true],
-      [-5, 16, -9, 8, 2, 7, 0xb91c1c, 'primary', true],
+      [-5, 16, -9, 8, 2, 7, 0x991b1b, 'primary', true],
       [-4, 18, -8, 6, 2, 5, 0xdc2626, 'primary', false],
       [-4, 17, 2, 8, 2, 7, 0xc2410c, 'primary', true],
       // Upper glowing crimson-amber crown tiers
@@ -232,11 +257,11 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     id: 'c1_flora_winter_snowladen_larch',
     name: '覆雪霜脊落叶松',
     nameEn: 'Snow-Laden Frostspine Larch',
-    lore: '铁荆北境与高寒山口挺立的耐寒针叶松，笔直深褐主干挂满五层下垂墨绿松枝，每层枝顶皆覆着厚实皑皑积雪。',
+    lore: '铁荆北境与高寒山口挺立的耐寒针叶松，粗壮露根破雪抓岩，笔直鳞皮主干挂满五层下垂墨绿松枝，每层枝顶皆覆着厚实皑皑积雪。',
     floraGroup: 'seasonal_tree',
     tags: ['flora', 'tree', 'winter', 'snowladen_larch', 'evergreen_needle', 'instanced'],
     voxelSizeMeters: 0.16,
-    declaredVertices: 744,
+    declaredVertices: 840,
     lod1SwitchDistanceM: 38,
     colliderSpec: {
       isTrigger: false,
@@ -269,17 +294,20 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windPhaseSpeed: 0.95,
     },
     boxes: [
-      // Snow-drifted root collar at gy = 0
-      [-3, 0, -2, 6, 1, 4, 0xe2e8f0, 'secondary', true],
+      // Exposed timber root spurs & snow-drifted root collar at gy = 0
+      [-4, 0, -1, 8, 1, 2, 0x3b281e, 'fixed', true],
+      [-1, 0, -4, 2, 1, 8, 0x3b281e, 'fixed', true],
+      [-3, 0, -2, 6, 1, 4, 0xcbd5e1, 'secondary', true],
       [-2, 0, -3, 4, 1, 6, 0xf1f5f9, 'secondary', true],
-      // Tall straight vertical timber mast trunk
+      // Tall straight vertical timber mast trunk with scaly bark plates
       [-1, 0, -1, 2, 28, 2, 0x3b281e, 'fixed', true],
       [-2, 1, -1, 4, 4, 2, 0x4a3326, 'fixed', true],
-      [-1, 1, -2, 2, 4, 4, 0x4a3326, 'fixed', true],
+      [-1, 1, -2, 2, 4, 4, 0x5c3f2e, 'fixed', true],
       // Tier 1 lowest wide drooping pine needle skirt + snow cap slab
       [-7, 6, -7, 14, 2, 14, 0x1b4332, 'primary', true],
       [-8, 5, -3, 16, 1, 6, 0x143628, 'primary', false],
       [-3, 5, -8, 6, 1, 16, 0x143628, 'primary', false],
+      [-7, 8, -7, 14, 1, 14, 0xcbd5e1, 'secondary', false],
       [-6, 8, -6, 12, 1, 12, 0xf1f5f9, 'secondary', true],
       // Tier 2 needle layer + snow cap slab
       [-6, 11, -6, 12, 2, 12, 0x1f4e3b, 'primary', true],
@@ -298,7 +326,7 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
   },
 
   // =========================================================================
-  // 2. 灌木与野生花卉 (Shrubs & Wildflowers - 4) -> castShadow: false, trigger
+  // 2. C1 灌木与野生花卉 (Shrubs & Wildflowers - 4) -> castShadow: false
   // =========================================================================
   {
     id: 'c1_flora_moonlight_orchid_clump',
@@ -364,7 +392,7 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       [2, 13, -2, 3, 3, 3, 0xa5f3fc, 'secondary', true],
       [3, 15, -1, 2, 2, 1, 0xf0f9ff, 'secondary', true],
       [3, 12, -1, 1, 1, 1, 0xfef08a, 'fixed', false],
-      [-5, 10, 0, 2, 3, 3, 0xbae6fd, 'secondary', true],
+      [-5, 10, 0, 2, 3, 3, 0xbae6fd, 'secondary', false],
       [-4, 9, 1, 1, 1, 1, 0xfef08a, 'fixed', false],
       [1, 9, -4, 3, 3, 2, 0xe0f2fe, 'secondary', true],
     ],
@@ -511,7 +539,7 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     floraGroup: 'shrub_wildflower',
     tags: ['flora', 'reed', 'cattail', 'wetland', 'mistfen', 'bioluminescent', 'instanced'],
     voxelSizeMeters: 0.07,
-    declaredVertices: 536,
+    declaredVertices: 576,
     lod1SwitchDistanceM: 26,
     emissiveIntensity: 0.24,
     colliderSpec: {
@@ -545,8 +573,9 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windPhaseSpeed: 1.55,
     },
     boxes: [
-      // Grounded peat-mud root rhizome clump at gy = 0
-      [-4, 0, -4, 8, 2, 8, 0x3f3728, 'fixed', true],
+      // Grounded peat-mud root rhizome clump & mossy marsh hummock at gy = 0
+      [-5, 0, -5, 11, 2, 11, 0x3f3728, 'fixed', true],
+      [-4, 1, -4, 8, 1, 8, 0x2d4a2b, 'fixed', true],
       // Four tall cattail stalks with velvety brown seed spikes & glowing teal tips
       [-1, 2, -1, 1, 15, 1, 0x4b7738, 'primary', true],
       [-2, 17, -2, 3, 5, 3, 0x6b3410, 'fixed', true],
@@ -559,19 +588,19 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       [-3, 17, 2, 1, 2, 1, 0x2dd4bf, 'secondary', false],
       [2, 2, -3, 1, 10, 1, 0x3f6830, 'primary', false],
       [1, 12, -4, 3, 3, 3, 0x7c3d12, 'fixed', false],
-      // Stepped narrow arching reed leaf blades surrounding stalks
+      // Face-connected stepped narrow arching reed leaf blades surrounding stalks
       [-5, 2, -1, 2, 8, 1, 0x365c28, 'primary', true],
-      [-6, 10, -1, 1, 5, 1, 0x558240, 'primary', false],
+      [-6, 9, -1, 2, 6, 1, 0x558240, 'primary', false],
       [4, 2, -1, 2, 9, 1, 0x365c28, 'primary', true],
-      [5, 11, -1, 1, 4, 1, 0x558240, 'primary', false],
+      [5, 10, -1, 1, 5, 1, 0x558240, 'primary', false],
       [0, 2, -5, 1, 8, 2, 0x365c28, 'primary', true],
       [0, 2, 4, 1, 9, 2, 0x365c28, 'primary', true],
-      [0, 11, 5, 1, 4, 1, 0x558240, 'primary', false],
+      [0, 10, 5, 1, 5, 1, 0x558240, 'primary', false],
     ],
   },
 
   // =========================================================================
-  // 3. 菌类与矿晶簇 (Fungi & Mineral Crystal Clusters - 4) -> castShadow: false
+  // 3. C1 菌类与矿晶簇 (Fungi & Mineral Crystal Clusters - 4)
   // =========================================================================
   {
     id: 'c1_flora_amber_chanterelle_cluster',
@@ -617,7 +646,7 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       // Damp moss & decaying bark base pad at gy = 0
       [-4, 0, -4, 8, 1, 8, 0x3b2d1f, 'fixed', true],
       [-5, 0, -2, 2, 1, 4, 0x365314, 'fixed', false],
-      // Tall primary trumpet chanterelle (stipe -> stepped fluted gills -> concave wavy rim)
+      // Tall primary trumpet chanterelle
       [-2, 1, -2, 3, 5, 3, 0xd97706, 'primary', true],
       [-3, 6, -3, 5, 2, 5, 0xf59e0b, 'primary', true],
       [-5, 8, -5, 9, 2, 9, 0xfbbf24, 'secondary', true],
@@ -684,7 +713,7 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       // Dark slate mycelial mat grounded at gy = 0
       [-4, 0, -4, 8, 1, 8, 0x1e293b, 'fixed', true],
       [-3, 1, -3, 6, 1, 6, 0x164e63, 'fixed', true],
-      // Tallest central parasol mushroom (stipe + collar skirt + glowing gills + stepped pagoda cap)
+      // Tallest central parasol mushroom
       [-1, 2, -1, 2, 11, 2, 0x38bdf8, 'secondary', true],
       [-2, 9, -2, 4, 1, 4, 0x67e8f9, 'secondary', false],
       [-4, 13, -4, 8, 1, 8, 0x22d3ee, 'secondary', true],
@@ -755,11 +784,11 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       [-2, 4, -2, 4, 10, 4, 0xcbd5e1, 'primary', true],
       [-2, 14, -1, 3, 5, 3, 0xe2e8f0, 'primary', true],
       [-1, 19, -1, 2, 3, 2, 0xf8fafc, 'secondary', true],
-      // Oblique leaning crystal column (+X, stepped outward along X as Y rises)
+      // Oblique leaning crystal column (+X)
       [2, 3, -1, 3, 4, 3, 0x94a3b8, 'primary', true],
       [3, 7, -1, 3, 4, 3, 0xcbd5e1, 'primary', true],
       [4, 11, 0, 2, 4, 2, 0xf1f5f9, 'secondary', true],
-      // Oblique leaning crystal column (-X, stepped outward along -X)
+      // Oblique leaning crystal column (-X)
       [-5, 3, 0, 3, 4, 3, 0x94a3b8, 'primary', true],
       [-6, 7, 0, 3, 4, 3, 0xe2e8f0, 'primary', true],
       [-6, 11, 1, 2, 3, 2, 0xf8fafc, 'secondary', false],
@@ -847,7 +876,7 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
   },
 
   // =========================================================================
-  // 4. 农作物 (Agricultural Crops - 4) -> castShadow: false, trigger collider
+  // 4. C1 农作物 (Agricultural Crops - 4) -> castShadow: false
   // =========================================================================
   {
     id: 'c1_flora_golden_wheat_ridge_row',
@@ -857,7 +886,7 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     floraGroup: 'agricultural_crop',
     tags: ['flora', 'crop', 'wheat', 'farmland', 'harvest', 'instanced'],
     voxelSizeMeters: 0.07,
-    declaredVertices: 536,
+    declaredVertices: 520,
     lod1SwitchDistanceM: 26,
     colliderSpec: {
       isTrigger: true,
@@ -890,9 +919,10 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windPhaseSpeed: 1.75,
     },
     boxes: [
-      // Plowed dark-loam furrow ridge grounded at gy = 0
+      // Plowed dark-loam furrow ridge grounded at gy = 0 supporting all 10 culms
       [-8, 0, -5, 16, 1, 10, 0x4a3328, 'fixed', true],
-      [-7, 1, -4, 14, 1, 8, 0x5c4033, 'fixed', true],
+      [-7, 1, -4, 15, 1, 8, 0x5c4033, 'fixed', true],
+      [-6, 1, -2, 13, 1, 4, 0x6e4e3e, 'fixed', false],
       // Front row: 5 upright golden straw culms + nodding plump wheat ears
       [-6, 2, 2, 1, 9, 1, 0xca8a04, 'primary', true],
       [-6, 11, 2, 1, 4, 2, 0xfacc15, 'secondary', true],
@@ -992,7 +1022,7 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     floraGroup: 'agricultural_crop',
     tags: ['flora', 'crop', 'barley', 'rye', 'highland', 'brewing_grain', 'instanced'],
     voxelSizeMeters: 0.07,
-    declaredVertices: 512,
+    declaredVertices: 576,
     lod1SwitchDistanceM: 24,
     colliderSpec: {
       isTrigger: true,
@@ -1031,19 +1061,19 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       // Central upright bronze-amber rye & barley sheaf core
       [-1, 4, -1, 2, 7, 2, 0xb45309, 'primary', true],
       [-1, 11, -1, 2, 4, 2, 0xf59e0b, 'secondary', true],
-      // Four cardinal fanning stalks + bearded barley heads
+      // Four cardinal fanning stalks + face-connected bearded barley heads
       [-4, 3, -1, 2, 5, 2, 0x92400e, 'primary', true],
       [-5, 8, -1, 2, 4, 2, 0xd97706, 'secondary', true],
-      [-6, 12, 0, 1, 2, 1, 0xfcd34d, 'secondary', false],
+      [-6, 11, 0, 2, 3, 1, 0xfcd34d, 'secondary', false],
       [2, 3, -1, 2, 5, 2, 0x92400e, 'primary', true],
       [3, 8, -1, 2, 4, 2, 0xd97706, 'secondary', true],
-      [5, 12, 0, 1, 2, 1, 0xfcd34d, 'secondary', false],
+      [4, 11, 0, 2, 3, 1, 0xfcd34d, 'secondary', false],
       [-1, 3, -4, 2, 5, 2, 0x92400e, 'primary', true],
       [-1, 8, -5, 2, 4, 2, 0xd97706, 'secondary', true],
-      [0, 12, -6, 1, 2, 1, 0xfcd34d, 'secondary', false],
+      [0, 11, -6, 1, 3, 2, 0xfcd34d, 'secondary', false],
       [-1, 3, 2, 2, 5, 2, 0x92400e, 'primary', true],
       [-1, 8, 3, 2, 4, 2, 0xd97706, 'secondary', true],
-      [0, 12, 5, 1, 2, 1, 0xfcd34d, 'secondary', false],
+      [0, 11, 4, 1, 3, 2, 0xfcd34d, 'secondary', false],
       // Diagonal filler stalks
       [-3, 4, -3, 1, 6, 1, 0xb45309, 'primary', false],
       [2, 4, 2, 1, 6, 1, 0xb45309, 'primary', false],
@@ -1115,6 +1145,902 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       [-3, 8, 2, 1, 3, 1, 0x8b5cf6, 'secondary', false],
       [3, 7, 2, 1, 4, 1, 0x7c3aed, 'secondary', true],
       [4, 8, 2, 1, 3, 1, 0xa78bfa, 'secondary', false],
+    ],
+  },
+
+  // =========================================================================
+  // 5. C5 高频四季树冠与林间水畔微景扩展 (12 New Sculpt Families)
+  // =========================================================================
+  {
+    id: 'c5_flr_autumn_crimson_maple_tree',
+    name: '深秋绯红错层古枫树',
+    nameEn: 'Ancient Windswept Tiered Crimson Maple',
+    lore: '扎根溪崖青苔磐石之上的数百年错层古枫，四爪苍劲露根紧扣岩缝，斜倚主干伸出悬挑横枝，托起深绛、绯红、赤金七重云片枫冠。',
+    floraGroup: 'seasonal_tree',
+    tags: ['flora', 'tree', 'autumn', 'ancient_maple', 'crimson_canopy', 'instanced'],
+    voxelSizeMeters: 0.16,
+    declaredVertices: 908,
+    lod1SwitchDistanceM: 38,
+    colliderSpec: {
+      isTrigger: false,
+      layerMask: 1,
+      tag: 'flora_solid_trunk',
+      bounds: {
+        min: { x: -0.56, y: 0, z: -0.48 },
+        max: { x: 0.56, y: 2.72, z: 0.48 },
+      },
+    },
+    biomeProfile: {
+      biomeKey: 'autumn_crimson_ravine_terrace',
+      elevationRange: [3.0, 24.0],
+      moistureRange: [0.38, 0.72],
+      temperatureRange: [0.25, 0.54],
+      topTurfPalette: [0x7f1d1d, 0xc2410c, 0x4d7c0f],
+      subSoilPalette: [0x4a3123, 0x332016],
+      cliffStrataPalette: [0x64748b, 0x475569],
+      weatherPreference: 'clear_autumn',
+      ambientMood: 'autumn_wander',
+      companionFloraIds: ['c5_flr_mossy_buttress_ancient_stump', 'c1_flora_amber_chanterelle_cluster'],
+    },
+    scatter: {
+      defaultInstanceCount: 7,
+      maxBatchCount: 256,
+      colonyRadiusM: 10.5,
+      minScale: 0.9,
+      maxScale: 1.15,
+      windSwayAmplitudeM: 0.06,
+      windPhaseSpeed: 1.28,
+    },
+    boxes: [
+      // Mossy cliff-stone foothold, 4 clawed exposed buttress roots & fallen leaf drifts at gy = 0
+      [-5, 0, -3, 10, 2, 6, 0x3b261a, 'fixed', true],
+      [-3, 0, -5, 6, 2, 10, 0x4d3324, 'fixed', true],
+      [-7, 0, -2, 2, 1, 3, 0x2e1d14, 'fixed', false],
+      [5, 0, 0, 3, 1, 2, 0x57534e, 'fixed', true],
+      [4, 1, -1, 3, 1, 3, 0x4d7c0f, 'fixed', false],
+      [-2, 0, 5, 3, 1, 2, 0x2e1d14, 'fixed', false],
+      [-6, 0, 3, 2, 1, 2, 0x991b1b, 'primary', false],
+      [4, 0, -4, 2, 1, 2, 0xea580c, 'secondary', false],
+      // Furrowed leaning trunk with dark bark crevices & moss bark patches
+      [-3, 2, -2, 5, 5, 4, 0x3b261a, 'fixed', true],
+      [-3, 3, 2, 3, 3, 1, 0x3f6212, 'fixed', false],
+      [-2, 7, -2, 4, 5, 4, 0x4d3324, 'fixed', true],
+      [1, 7, -1, 1, 5, 2, 0x664532, 'fixed', false],
+      [-1, 12, -1, 3, 5, 3, 0x3b261a, 'fixed', true],
+      // Asymmetric cantilevered boughs
+      [-8, 11, -1, 6, 2, 3, 0x4d3324, 'fixed', true],
+      [2, 13, -1, 6, 2, 3, 0x4d3324, 'fixed', true],
+      [-1, 14, -7, 3, 2, 6, 0x3b261a, 'fixed', true],
+      [-1, 15, 2, 3, 2, 5, 0x4d3324, 'fixed', true],
+      // Seven stepped crimson-scarlet-persimmon cloud canopy strata
+      [-12, 13, -5, 9, 2, 8, 0x7f1d1d, 'primary', true],
+      [-11, 15, -4, 8, 2, 6, 0xb91c1c, 'primary', true],
+      [-9, 17, -3, 5, 1, 4, 0xef4444, 'secondary', false],
+      [3, 15, -4, 9, 2, 8, 0x9f1239, 'primary', true],
+      [4, 17, -3, 7, 2, 6, 0xdc2626, 'primary', true],
+      [5, 19, -2, 4, 1, 4, 0xf97316, 'secondary', false],
+      [-5, 16, -10, 9, 2, 7, 0x991b1b, 'primary', true],
+      [-4, 18, -9, 7, 2, 5, 0xea580c, 'secondary', true],
+      [-4, 17, 3, 8, 2, 7, 0xb91c1c, 'primary', true],
+      // Central tiered crown pavilion
+      [-6, 17, -5, 12, 3, 10, 0xdc2626, 'primary', true],
+      [-5, 20, -4, 10, 2, 8, 0xea580c, 'secondary', true],
+      [-3, 22, -3, 7, 2, 6, 0xf97316, 'secondary', true],
+      [-2, 24, -2, 4, 2, 4, 0xf59e0b, 'secondary', false],
+    ],
+  },
+
+  {
+    id: 'c5_flr_golden_ginkgo_fan_canopy',
+    name: '金秋黄叶银杏乔木',
+    nameEn: 'Golden Autumn Fan-Canopy Ginkgo Tree',
+    lore: '古刹庭院与王城书院大道旁巍然耸立的百年银杏，灰褐纵裂柱干挺拔向天，扇形枝桠层层擎起灿若纯金的秋叶华盖，树下铺满金黄落叶。',
+    floraGroup: 'seasonal_tree',
+    tags: ['flora', 'tree', 'autumn', 'ginkgo', 'golden_canopy', 'instanced'],
+    voxelSizeMeters: 0.16,
+    declaredVertices: 948,
+    lod1SwitchDistanceM: 40,
+    colliderSpec: {
+      isTrigger: false,
+      layerMask: 1,
+      tag: 'flora_solid_trunk',
+      bounds: {
+        min: { x: -0.48, y: 0, z: -0.48 },
+        max: { x: 0.48, y: 3.04, z: 0.48 },
+      },
+    },
+    biomeProfile: {
+      biomeKey: 'monastic_courtyard_golden_ginkgo',
+      elevationRange: [2.0, 28.0],
+      moistureRange: [0.35, 0.7],
+      temperatureRange: [0.28, 0.58],
+      topTurfPalette: [0xca8a04, 0xeab308, 0x65a30d],
+      subSoilPalette: [0x574c43, 0x42382f],
+      cliffStrataPalette: [0x78716c, 0x57534e],
+      weatherPreference: 'clear_autumn',
+      ambientMood: 'scholarly_serenity',
+      companionFloraIds: ['c1_flora_apothecary_sage_herb_bed', 'c5_flr_autumn_crimson_maple_tree'],
+    },
+    scatter: {
+      defaultInstanceCount: 7,
+      maxBatchCount: 256,
+      colonyRadiusM: 10.0,
+      minScale: 0.9,
+      maxScale: 1.16,
+      windSwayAmplitudeM: 0.05,
+      windPhaseSpeed: 1.2,
+    },
+    boxes: [
+      // Flared grey-walnut buttress roots & golden fan-leaf carpet patches at gy = 0
+      [-4, 0, -2, 8, 2, 4, 0x4e433a, 'fixed', true],
+      [-2, 0, -4, 4, 2, 8, 0x615348, 'fixed', true],
+      [-6, 0, -3, 2, 1, 3, 0xeab308, 'secondary', false],
+      [4, 0, 2, 3, 1, 2, 0xfacc15, 'secondary', false],
+      [-2, 0, 4, 3, 1, 2, 0xca8a04, 'primary', false],
+      // Tall columnar furrowed trunk with vertical ash-bark ribs
+      [-2, 2, -2, 4, 12, 4, 0x615348, 'fixed', true],
+      [-3, 2, -1, 1, 6, 2, 0x4e433a, 'fixed', false],
+      [2, 2, -1, 1, 5, 2, 0x75665a, 'fixed', false],
+      [-1, 14, -1, 2, 8, 2, 0x4e433a, 'fixed', true],
+      // Upward-angled V-shaped structural boughs supporting fan lobes
+      [-6, 12, -1, 4, 3, 2, 0x615348, 'fixed', true],
+      [2, 12, -1, 4, 3, 2, 0x615348, 'fixed', true],
+      [-1, 13, -6, 2, 3, 5, 0x4e433a, 'fixed', true],
+      [-1, 13, 1, 2, 3, 5, 0x4e433a, 'fixed', true],
+      // Lower fan-shaped golden leaf lobes (bronze-ochre under-shade -> harvest gold)
+      [-9, 14, -4, 6, 3, 8, 0xa16207, 'primary', true],
+      [-10, 17, -5, 7, 3, 10, 0xca8a04, 'primary', true],
+      [3, 14, -4, 6, 3, 8, 0xa16207, 'primary', true],
+      [3, 17, -5, 7, 3, 10, 0xca8a04, 'primary', true],
+      [-4, 15, -9, 8, 3, 6, 0xb45309, 'primary', true],
+      [-5, 18, -10, 10, 3, 7, 0xeab308, 'primary', true],
+      [-4, 15, 3, 8, 3, 6, 0xb45309, 'primary', true],
+      [-5, 18, 3, 10, 3, 7, 0xeab308, 'primary', true],
+      // Rising flame-fan central spire canopy tiers
+      [-6, 19, -6, 12, 4, 12, 0xeab308, 'primary', true],
+      [-5, 23, -5, 10, 4, 10, 0xfacc15, 'secondary', true],
+      [-4, 27, -3, 8, 3, 6, 0xfde047, 'secondary', true],
+      [-2, 30, -2, 4, 2, 4, 0xfef08a, 'secondary', false],
+    ],
+  },
+
+  {
+    id: 'c5_flr_spring_blossom_cherry_tree',
+    name: '春樱粉白繁花曲干树',
+    nameEn: 'Weeping Pink-White Sakura Crooked-Trunk Tree',
+    lore: '水榭石桥边斜卧探水的古种垂枝春樱，紫褐皮孔曲干盘旋而上，繁密如云的绯粉与雪白双色花瀑自枝头垂落。',
+    floraGroup: 'seasonal_tree',
+    tags: ['flora', 'tree', 'spring', 'weeping_sakura', 'cherry_blossom', 'instanced'],
+    voxelSizeMeters: 0.16,
+    declaredVertices: 920,
+    lod1SwitchDistanceM: 36,
+    colliderSpec: {
+      isTrigger: false,
+      layerMask: 1,
+      tag: 'flora_solid_trunk',
+      bounds: {
+        min: { x: -0.56, y: 0, z: -0.48 },
+        max: { x: 0.56, y: 2.56, z: 0.48 },
+      },
+    },
+    biomeProfile: {
+      biomeKey: 'streamside_weeping_sakura_garden',
+      elevationRange: [1.5, 18.0],
+      moistureRange: [0.48, 0.82],
+      temperatureRange: [0.42, 0.7],
+      topTurfPalette: [0x65a30d, 0xf9a8d4, 0xfdf2f8],
+      subSoilPalette: [0x4a3128, 0x36221c],
+      cliffStrataPalette: [0x78716c, 0x57534e],
+      weatherPreference: 'spring_sakura_breeze',
+      ambientMood: 'pastoral_bloom',
+      companionFloraIds: ['c5_flr_pond_lotus_leaf_bloom_patch', 'c5_flr_wisteria_vine_pergola_trellis'],
+    },
+    scatter: {
+      defaultInstanceCount: 7,
+      maxBatchCount: 256,
+      colonyRadiusM: 9.8,
+      minScale: 0.9,
+      maxScale: 1.14,
+      windSwayAmplitudeM: 0.07,
+      windPhaseSpeed: 1.3,
+    },
+    boxes: [
+      // Twisted exposed root base, mossy root collar & fallen sakura petal drifts at gy = 0
+      [-4, 0, -3, 8, 2, 6, 0x2e1d18, 'fixed', true],
+      [-6, 0, -1, 2, 1, 3, 0x452b24, 'fixed', true],
+      [4, 0, -2, 2, 1, 3, 0x452b24, 'fixed', false],
+      [-2, 0, 3, 3, 2, 2, 0x3f6212, 'fixed', false],
+      [3, 0, 3, 3, 1, 2, 0xfdf2f8, 'secondary', false],
+      [-6, 0, -4, 3, 1, 2, 0xfbcfe8, 'secondary', false],
+      // Sweeping crooked dark-cherry bark trunk leaning +X then arching back -X
+      [-2, 2, -2, 4, 4, 4, 0x3d251e, 'fixed', true],
+      [0, 6, -2, 4, 4, 4, 0x4f3229, 'fixed', true],
+      [3, 7, -1, 1, 3, 2, 0x694438, 'fixed', false],
+      [-1, 10, -1, 4, 4, 3, 0x3d251e, 'fixed', true],
+      [-3, 14, -1, 4, 3, 3, 0x4f3229, 'fixed', true],
+      // Spreading weeping bough arms
+      [-8, 13, -2, 5, 2, 3, 0x3d251e, 'fixed', true],
+      [1, 13, -1, 6, 2, 3, 0x4f3229, 'fixed', true],
+      [-2, 14, -7, 3, 2, 6, 0x3d251e, 'fixed', true],
+      [-2, 14, 2, 3, 2, 5, 0x4f3229, 'fixed', true],
+      // Billowing five-tone blossom domes (rose-carmine core -> blush pink -> snow-white crest)
+      [-11, 14, -5, 8, 3, 8, 0xec4899, 'primary', true],
+      [-10, 17, -4, 7, 2, 6, 0xf9a8d4, 'primary', true],
+      [3, 14, -4, 8, 3, 8, 0xf472b6, 'primary', true],
+      [4, 17, -3, 6, 2, 6, 0xfbcfe8, 'secondary', true],
+      [-5, 15, -10, 8, 3, 7, 0xdb2777, 'primary', true],
+      [-5, 15, 3, 8, 3, 7, 0xf472b6, 'primary', true],
+      [-6, 17, -5, 12, 3, 10, 0xf9a8d4, 'primary', true],
+      [-5, 20, -4, 10, 2, 8, 0xfbcfe8, 'secondary', true],
+      [-3, 22, -3, 6, 2, 6, 0xfdf2f8, 'secondary', true],
+      // Face-connected weeping sakura blossom curtains hanging below outer boughs
+      [-11, 10, -3, 2, 4, 2, 0xfbcfe8, 'secondary', false],
+      [-9, 9, 1, 2, 5, 2, 0xfdf2f8, 'secondary', false],
+      [9, 10, -2, 2, 4, 2, 0xf9a8d4, 'secondary', false],
+      [7, 9, 2, 2, 5, 2, 0xfdf2f8, 'secondary', false],
+      [-2, 11, -10, 2, 4, 2, 0xfbcfe8, 'secondary', false],
+      [1, 10, 8, 2, 5, 2, 0xfdf2f8, 'secondary', false],
+    ],
+  },
+
+  {
+    id: 'c5_flr_winter_rime_snow_spruce',
+    name: '寒冬覆雪雾凇塔松',
+    nameEn: 'Winter Rime-Frosted Snow-Hooded Spruce',
+    lore: '凛冬冰风雕琢的高山雾凇云杉，深褐根爪破开冻雪紧咬寒岩，十字层叠的墨绿松针上覆满皑皑厚雪与冰蓝雾凇晶挂。',
+    floraGroup: 'seasonal_tree',
+    tags: ['flora', 'tree', 'winter', 'rime_spruce', 'evergreen_needle', 'instanced'],
+    voxelSizeMeters: 0.16,
+    declaredVertices: 1020,
+    lod1SwitchDistanceM: 38,
+    colliderSpec: {
+      isTrigger: false,
+      layerMask: 1,
+      tag: 'flora_solid_trunk',
+      bounds: {
+        min: { x: -0.48, y: 0, z: -0.48 },
+        max: { x: 0.48, y: 3.36, z: 0.48 },
+      },
+    },
+    biomeProfile: {
+      biomeKey: 'ironthorn_rime_spruce_snowfield',
+      elevationRange: [12.0, 46.0],
+      moistureRange: [0.32, 0.72],
+      temperatureRange: [0.0, 0.22],
+      topTurfPalette: [0xf8fafc, 0xcbd5e1, 0xbae6fd],
+      subSoilPalette: [0x334155, 0x1e293b],
+      cliffStrataPalette: [0x64748b, 0x475569],
+      weatherPreference: 'winter_heavy_snowfall',
+      ambientMood: 'alpine_solitude',
+      companionFloraIds: ['c5_flr_alpine_edelweiss_moss_outcrop', 'c1_flora_winter_snowladen_larch'],
+    },
+    scatter: {
+      defaultInstanceCount: 10,
+      maxBatchCount: 256,
+      colonyRadiusM: 10.5,
+      minScale: 0.88,
+      maxScale: 1.18,
+      windSwayAmplitudeM: 0.035,
+      windPhaseSpeed: 0.9,
+    },
+    boxes: [
+      // Exposed dark root spurs gripping frost-slate & drifted snow mound at gy = 0
+      [-5, 0, -1, 10, 1, 2, 0x362218, 'fixed', true],
+      [-1, 0, -5, 2, 1, 10, 0x362218, 'fixed', true],
+      [-4, 0, -3, 8, 1, 6, 0xcbd5e1, 'secondary', true],
+      [-3, 0, -4, 6, 2, 8, 0xf1f5f9, 'secondary', true],
+      // Sturdy resin-bark central spruce trunk mast
+      [-1, 0, -1, 2, 29, 2, 0x3b261b, 'fixed', true],
+      [-2, 2, -2, 4, 3, 4, 0x4f3526, 'fixed', true],
+      // Tier 1 cruciform spruce boughs + thick snow hood + rime-ice icicle fringes
+      [-8, 5, -4, 16, 2, 8, 0x112e24, 'primary', true],
+      [-4, 5, -8, 8, 2, 16, 0x163a2d, 'primary', true],
+      [-7, 7, -3, 14, 1, 6, 0xe2e8f0, 'secondary', true],
+      [-3, 7, -7, 6, 1, 14, 0xf8fafc, 'secondary', true],
+      [-8, 4, -2, 1, 1, 4, 0xbae6fd, 'secondary', false],
+      [7, 4, -2, 1, 1, 4, 0xbae6fd, 'secondary', false],
+      // Tier 2 cruciform spruce boughs + snow hood + rime fringe
+      [-7, 10, -3, 14, 2, 6, 0x1b4332, 'primary', true],
+      [-3, 10, -7, 6, 2, 14, 0x1b4332, 'primary', true],
+      [-6, 12, -3, 12, 1, 6, 0xf1f5f9, 'secondary', true],
+      [-3, 12, -6, 6, 1, 12, 0xf8fafc, 'secondary', true],
+      [-2, 9, -7, 4, 1, 1, 0xbae6fd, 'secondary', false],
+      [-2, 9, 6, 4, 1, 1, 0xbae6fd, 'secondary', false],
+      // Tier 3 spruce boughs + snow hood
+      [-5, 15, -5, 10, 2, 10, 0x22543d, 'primary', true],
+      [-4, 17, -4, 8, 2, 8, 0xe2e8f0, 'secondary', true],
+      [-5, 14, -2, 1, 1, 4, 0xe0f2fe, 'secondary', false],
+      // Tier 4 spruce boughs + snow hood
+      [-4, 20, -4, 8, 2, 8, 0x285e48, 'primary', true],
+      [-3, 22, -3, 6, 2, 6, 0xf8fafc, 'secondary', true],
+      // Tier 5 alpine rime spire apex
+      [-2, 25, -2, 4, 2, 4, 0x285e48, 'primary', true],
+      [-2, 27, -2, 4, 2, 4, 0xe0f2fe, 'secondary', true],
+      [-1, 29, -1, 2, 4, 2, 0xf8fafc, 'secondary', true],
+    ],
+  },
+
+  {
+    id: 'c5_flr_mossy_buttress_ancient_stump',
+    name: '盘根露根青苔老树桩',
+    nameEn: 'Moss-Draped Buttress-Root Ancient Stump',
+    lore: '古林雷击或百年采伐留下的巨型古橡树桩，六道板状盘根如龙爪探入腐殖土，浅褐年轮截面上覆满绒绿青苔，根缝簇生琥珀小蕈。',
+    floraGroup: 'woodland_relic',
+    tags: ['flora', 'stump', 'buttress_roots', 'moss', 'woodland_micro_scene', 'instanced'],
+    voxelSizeMeters: 0.08,
+    declaredVertices: 656,
+    lod1SwitchDistanceM: 26,
+    colliderSpec: {
+      isTrigger: false,
+      layerMask: 1,
+      tag: 'flora_solid_stump',
+      bounds: {
+        min: { x: -0.64, y: 0, z: -0.64 },
+        max: { x: 0.64, y: 0.96, z: 0.64 },
+      },
+    },
+    biomeProfile: {
+      biomeKey: 'emerald_bough_mossy_oldgrowth_floor',
+      elevationRange: [2.0, 24.0],
+      moistureRange: [0.52, 0.88],
+      temperatureRange: [0.34, 0.68],
+      topTurfPalette: [0x365314, 0x4d7c0f, 0x4a3525],
+      subSoilPalette: [0x3b281d, 0x291c14],
+      cliffStrataPalette: [0x57534e, 0x44403c],
+      weatherPreference: 'after_autumn_rain',
+      ambientMood: 'sunlit_woodland',
+      companionFloraIds: ['c5_flr_hollow_fallen_log_bracket_fungi', 'c1_flora_amber_chanterelle_cluster'],
+    },
+    scatter: {
+      defaultInstanceCount: 9,
+      maxBatchCount: 256,
+      colonyRadiusM: 6.5,
+      minScale: 0.88,
+      maxScale: 1.16,
+      windSwayAmplitudeM: 0.005,
+      windPhaseSpeed: 0.8,
+    },
+    boxes: [
+      // Forest humus pad & 6 radiating stepped buttress root claws grounded at gy = 0
+      [-6, 0, -6, 12, 1, 12, 0x2e2016, 'fixed', true],
+      [-9, 0, -2, 4, 2, 3, 0x3b281d, 'fixed', true],
+      [-7, 2, -2, 3, 2, 3, 0x4f3728, 'fixed', true],
+      [5, 0, -1, 4, 2, 3, 0x3b281d, 'fixed', true],
+      [4, 2, -1, 3, 2, 3, 0x4f3728, 'fixed', true],
+      [-2, 0, -9, 3, 2, 4, 0x3b281d, 'fixed', true],
+      [-2, 2, -7, 3, 2, 3, 0x4f3728, 'fixed', true],
+      [-1, 0, 5, 3, 2, 4, 0x3b281d, 'fixed', true],
+      [-1, 2, 4, 3, 2, 3, 0x4f3728, 'fixed', true],
+      [-7, 0, 4, 3, 2, 3, 0x3b281d, 'fixed', false],
+      [4, 0, -6, 3, 2, 3, 0x3b281d, 'fixed', false],
+      // Main furrowed bark stump body & jagged splintered outer bark rim
+      [-5, 1, -5, 10, 7, 10, 0x4f3728, 'fixed', true],
+      [-6, 1, -3, 1, 5, 6, 0x3b281d, 'fixed', false],
+      [5, 1, -3, 1, 5, 6, 0x634634, 'fixed', false],
+      [-5, 8, -5, 3, 3, 4, 0x4f3728, 'fixed', true],
+      [-5, 11, -4, 2, 2, 2, 0x9a6b43, 'fixed', false],
+      // Exposed sapwood & darker aged heartwood cut face
+      [-4, 8, -4, 8, 1, 8, 0xb88758, 'secondary', true],
+      [-2, 9, -2, 4, 1, 4, 0x855836, 'secondary', true],
+      // Velvet green moss cushions creeping up root flank onto cut rim
+      [1, 1, 4, 4, 4, 2, 0x365314, 'primary', true],
+      [1, 5, 3, 4, 4, 2, 0x4d7c0f, 'primary', true],
+      [1, 9, 0, 4, 1, 4, 0x65a30d, 'primary', true],
+      [-4, 1, -6, 3, 3, 1, 0x3f6212, 'primary', false],
+      // Small amber woodland mushrooms nestled in root hollow
+      [-6, 1, 2, 2, 2, 2, 0xd97706, 'secondary', false],
+      [-7, 3, 1, 3, 1, 3, 0xfbbf24, 'secondary', false],
+    ],
+  },
+
+  {
+    id: 'c5_flr_hollow_fallen_log_bracket_fungi',
+    name: '森林空心倒木与层叠云芝菌簇',
+    nameEn: 'Hollow Fallen Forest Log with Tiered Bracket Fungi',
+    lore: '横卧林间阴湿苔地的百年空心倒木，中空树腹露出棕红腐木纹理，树背披覆厚实翠苔，两侧树皮层叠簇生橙褐镶白边的云芝扇菌。',
+    floraGroup: 'woodland_relic',
+    tags: ['flora', 'fallen_log', 'hollow_trunk', 'bracket_fungi', 'moss', 'instanced'],
+    voxelSizeMeters: 0.08,
+    declaredVertices: 564,
+    lod1SwitchDistanceM: 26,
+    colliderSpec: {
+      isTrigger: false,
+      layerMask: 1,
+      tag: 'flora_solid_fallen_log',
+      bounds: {
+        min: { x: -0.88, y: 0, z: -0.4 },
+        max: { x: 0.88, y: 0.72, z: 0.4 },
+      },
+    },
+    biomeProfile: {
+      biomeKey: 'oldgrowth_moss_fallen_timber_floor',
+      elevationRange: [2.0, 24.0],
+      moistureRange: [0.55, 0.9],
+      temperatureRange: [0.32, 0.68],
+      topTurfPalette: [0x365314, 0x4d7c0f, 0x5c3a21],
+      subSoilPalette: [0x3b281d, 0x291c14],
+      cliffStrataPalette: [0x57534e, 0x44403c],
+      weatherPreference: 'after_autumn_rain',
+      ambientMood: 'sunlit_woodland',
+      companionFloraIds: ['c5_flr_mossy_buttress_ancient_stump', 'c1_flora_moonlight_orchid_clump'],
+    },
+    scatter: {
+      defaultInstanceCount: 8,
+      maxBatchCount: 256,
+      colonyRadiusM: 6.8,
+      minScale: 0.9,
+      maxScale: 1.14,
+      windSwayAmplitudeM: 0.004,
+      windPhaseSpeed: 0.8,
+    },
+    boxes: [
+      // Damp humus & fern-moss bedding grounding the fallen trunk along X at gy = 0
+      [-10, 0, -4, 20, 1, 8, 0x2e2016, 'fixed', true],
+      [-11, 0, -3, 22, 2, 6, 0x3b271b, 'fixed', true],
+      // Hollowed log lower heartwood trough + left/right outer bark walls (open hollow core along X)
+      [-11, 2, -3, 22, 1, 6, 0x7c4f2b, 'fixed', true],
+      [-11, 3, -4, 22, 4, 2, 0x4e3526, 'fixed', true],
+      [-11, 3, 2, 22, 4, 2, 0x4e3526, 'fixed', true],
+      // Arched upper bark roof spanning most of the log, leaving fractured hollow openings at ends
+      [-9, 7, -3, 17, 2, 6, 0x3b271b, 'fixed', true],
+      [8, 7, -3, 3, 1, 2, 0x634532, 'fixed', false],
+      [-11, 7, 1, 2, 1, 2, 0x634532, 'fixed', false],
+      // Broken branch stub rising from mid-log
+      [2, 9, -2, 3, 2, 2, 0x4e3526, 'fixed', true],
+      // Multi-shade emerald & chartreuse moss blanket along upper spine & damp flank
+      [-7, 9, -2, 9, 1, 4, 0x365314, 'primary', true],
+      [-5, 10, -1, 6, 1, 3, 0x4d7c0f, 'primary', true],
+      [-3, 10, 0, 3, 1, 2, 0x84cc16, 'primary', false],
+      [-8, 3, 4, 5, 3, 1, 0x3f6212, 'primary', false],
+      // Five stepped turkey-tail / cloud bracket fungi shelves fanning from bark sides
+      [-4, 5, 4, 4, 1, 2, 0x9a3412, 'secondary', true],
+      [-3, 5, 6, 3, 1, 1, 0xfef3c7, 'secondary', false],
+      [1, 4, 4, 4, 1, 2, 0xc2410c, 'secondary', true],
+      [2, 4, 6, 3, 1, 1, 0xfde68a, 'secondary', false],
+      [5, 6, 4, 3, 1, 2, 0xea580c, 'secondary', true],
+      [-6, 4, -6, 4, 1, 2, 0x9a3412, 'secondary', true],
+      [-5, 4, -7, 2, 1, 1, 0xfef3c7, 'secondary', false],
+      [2, 6, -6, 4, 1, 2, 0xea580c, 'secondary', true],
+    ],
+  },
+
+  {
+    id: 'c5_flr_streamside_cattail_reed_bed',
+    name: '溪边香蒲棒与摇曳芦苇群',
+    nameEn: 'Streamside Cattail Spike and Swaying Reed Bed',
+    lore: '清澈溪湾卵石浅滩丛生的野生香蒲与秋芦苇群，圆润褐绒香蒲棒与鹅黄芦花穗随水风轻摆，根际错落青灰鹅卵石与水苔。',
+    floraGroup: 'aquatic_wetland',
+    tags: ['flora', 'cattail', 'reed_bed', 'streamside', 'wetland', 'instanced'],
+    voxelSizeMeters: 0.07,
+    declaredVertices: 688,
+    lod1SwitchDistanceM: 26,
+    colliderSpec: {
+      isTrigger: true,
+      layerMask: 2,
+      tag: 'flora_foliage_sway_sensor',
+      bounds: {
+        min: { x: -0.49, y: 0, z: -0.42 },
+        max: { x: 0.49, y: 1.68, z: 0.42 },
+      },
+    },
+    biomeProfile: {
+      biomeKey: 'brook_pebble_cattail_shallows',
+      elevationRange: [0.0, 12.0],
+      moistureRange: [0.72, 1.0],
+      temperatureRange: [0.36, 0.76],
+      topTurfPalette: [0x3f6830, 0x65a30d, 0x57534e],
+      subSoilPalette: [0x3f3728, 0x292524],
+      cliffStrataPalette: [0x64748b, 0x475569],
+      weatherPreference: 'clear_morning_dew',
+      ambientMood: 'streamside_breeze',
+      companionFloraIds: ['c5_flr_pond_lotus_leaf_bloom_patch', 'c1_flora_mistfen_glow_cattail_reed'],
+    },
+    scatter: {
+      defaultInstanceCount: 16,
+      maxBatchCount: 384,
+      colonyRadiusM: 5.8,
+      minScale: 0.88,
+      maxScale: 1.18,
+      windSwayAmplitudeM: 0.075,
+      windPhaseSpeed: 1.6,
+    },
+    boxes: [
+      // Wet streamside silt bank, shallow water-moss & river pebbles grounded at gy = 0
+      [-7, 0, -6, 14, 1, 12, 0x3b352c, 'fixed', true],
+      [-6, 1, -5, 12, 1, 10, 0x2d4f38, 'fixed', true],
+      [-7, 1, 3, 3, 1, 3, 0x64748b, 'fixed', false],
+      [4, 1, -4, 3, 1, 3, 0x78716c, 'fixed', false],
+      // Five staggered cattail stalks with dark velvety seed spikes & pale fluff tips
+      [-3, 2, -1, 1, 15, 1, 0x3f6830, 'primary', true],
+      [-4, 17, -2, 3, 5, 3, 0x5c2d16, 'fixed', true],
+      [-3, 22, -1, 1, 2, 1, 0xfef3c7, 'secondary', true],
+      [1, 2, 1, 1, 14, 1, 0x4d7c0f, 'primary', true],
+      [0, 16, 0, 3, 5, 3, 0x78350f, 'fixed', true],
+      [1, 21, 1, 1, 2, 1, 0xfde68a, 'secondary', true],
+      [4, 2, -1, 1, 12, 1, 0x3f6830, 'primary', true],
+      [3, 14, -2, 3, 4, 3, 0x5c2d16, 'fixed', true],
+      [-1, 2, -3, 1, 11, 1, 0x4d7c0f, 'primary', false],
+      [-2, 13, -4, 3, 4, 3, 0x78350f, 'fixed', false],
+      // Tall swaying reed culms topped with feathery golden-buff reed plumes
+      [-5, 2, 2, 1, 14, 1, 0x65a30d, 'primary', true],
+      [-6, 16, 2, 2, 4, 1, 0xd9be7a, 'secondary', true],
+      [-7, 19, 2, 2, 3, 1, 0xfef3c7, 'secondary', false],
+      [3, 2, 3, 1, 13, 1, 0x65a30d, 'primary', true],
+      [3, 15, 3, 2, 4, 1, 0xd9be7a, 'secondary', true],
+      // Arching sword-like basal reed leaves (all 6-face joined)
+      [-6, 2, -2, 2, 8, 1, 0x2f5a28, 'primary', true],
+      [-7, 9, -2, 2, 4, 1, 0x4d7c0f, 'primary', false],
+      [5, 2, 1, 1, 8, 2, 0x2f5a28, 'primary', true],
+      [5, 9, 2, 1, 4, 2, 0x4d7c0f, 'primary', false],
+      [0, 2, 4, 2, 7, 1, 0x2f5a28, 'primary', false],
+    ],
+  },
+
+  {
+    id: 'c5_flr_pond_lotus_leaf_bloom_patch',
+    name: '浅水碧绿荷叶与盛放粉荷群',
+    nameEn: 'Shallow-Pond Emerald Lotus Pad and Pink Bloom Patch',
+    lore: '水乡陂塘与园林浅池中亭亭净植的夏荷群落，肥厚碧绿荷叶高低错落承托晶莹水珠，盛放粉白荷花中露出金黄莲蓬，旁立含苞娇蕊。',
+    floraGroup: 'aquatic_wetland',
+    tags: ['flora', 'lotus', 'water_lily', 'pond', 'aquatic_bloom', 'instanced'],
+    voxelSizeMeters: 0.06,
+    declaredVertices: 664,
+    lod1SwitchDistanceM: 22,
+    colliderSpec: {
+      isTrigger: true,
+      layerMask: 2,
+      tag: 'flora_foliage_sway_sensor',
+      bounds: {
+        min: { x: -0.54, y: 0, z: -0.54 },
+        max: { x: 0.54, y: 0.9, z: 0.54 },
+      },
+    },
+    biomeProfile: {
+      biomeKey: 'greyharbor_lotus_courtyard_pond',
+      elevationRange: [0.0, 10.0],
+      moistureRange: [0.82, 1.0],
+      temperatureRange: [0.48, 0.84],
+      topTurfPalette: [0x15803d, 0x22c55e, 0xf472b6],
+      subSoilPalette: [0x1e3a3a, 0x164e63],
+      cliffStrataPalette: [0x64748b, 0x475569],
+      weatherPreference: 'clear_summer_breeze',
+      ambientMood: 'tranquil_waters',
+      companionFloraIds: ['c5_flr_streamside_cattail_reed_bed', 'c5_flr_spring_blossom_cherry_tree'],
+    },
+    scatter: {
+      defaultInstanceCount: 14,
+      maxBatchCount: 384,
+      colonyRadiusM: 5.2,
+      minScale: 0.88,
+      maxScale: 1.16,
+      windSwayAmplitudeM: 0.03,
+      windPhaseSpeed: 1.15,
+    },
+    boxes: [
+      // Shallow pond-silt & water-surface ripple base grounded at gy = 0
+      [-7, 0, -7, 14, 1, 14, 0x164e63, 'fixed', true],
+      // Low floating stepped octagonal emerald lotus pad (-X/-Z) + silver dewdrop
+      [-8, 1, -6, 7, 1, 5, 0x166534, 'primary', true],
+      [-7, 1, -7, 5, 1, 7, 0x15803d, 'primary', true],
+      [-5, 2, -5, 1, 1, 1, 0xe0f2fe, 'secondary', false],
+      // Mid-height emergent umbrella lotus pad (+X/+Z) on sturdy green petiole stem
+      [3, 1, 3, 2, 5, 2, 0x166534, 'primary', true],
+      [0, 6, 1, 8, 1, 6, 0x15803d, 'primary', true],
+      [1, 6, 0, 6, 1, 8, 0x22c55e, 'primary', true],
+      [2, 7, 2, 4, 1, 4, 0x4ade80, 'primary', false],
+      // Secondary low lotus pad (+X/-Z)
+      [2, 1, -7, 6, 1, 5, 0x166534, 'primary', true],
+      [3, 1, -8, 4, 1, 7, 0x22c55e, 'primary', false],
+      // Tall central-west blooming pink lotus flower + golden seed-pod receptacle
+      [-2, 1, 1, 2, 9, 2, 0x15803d, 'primary', true],
+      [-4, 10, 0, 6, 1, 4, 0xdb2777, 'secondary', true],
+      [-3, 10, -1, 4, 1, 6, 0xdb2777, 'secondary', true],
+      [-5, 11, 0, 8, 2, 4, 0xf472b6, 'secondary', true],
+      [-3, 11, -2, 4, 2, 8, 0xf9a8d4, 'secondary', true],
+      [-3, 13, 0, 4, 1, 4, 0xfdf2f8, 'secondary', false],
+      [-2, 11, 1, 2, 3, 2, 0xeab308, 'fixed', true],
+      // Slender pointed crimson-pink lotus bud rising on -X/+Z
+      [-6, 1, 4, 1, 10, 1, 0x15803d, 'primary', true],
+      [-7, 11, 3, 3, 2, 3, 0xec4899, 'secondary', true],
+      [-6, 13, 4, 1, 2, 1, 0xfbcfe8, 'secondary', true],
+    ],
+  },
+
+  {
+    id: 'c5_flr_wisteria_vine_pergola_trellis',
+    name: '紫藤垂花木格拱廊花架',
+    nameEn: 'Wisteria-Draped Timber Lattice Pergola Trellis',
+    lore: '庄园步道与茶亭入口搭建的榫卯杉木格栅花廊，苍劲紫藤老蔓顺立柱盘绕棚顶，浓密翠叶间垂落八串如紫云流瀑般的馥郁花穗。',
+    floraGroup: 'pergola_flora',
+    tags: ['flora', 'wisteria', 'pergola', 'trellis', 'hanging_blossom', 'instanced'],
+    voxelSizeMeters: 0.09,
+    declaredVertices: 1032,
+    lod1SwitchDistanceM: 32,
+    colliderSpec: {
+      isTrigger: false,
+      layerMask: 1,
+      tag: 'flora_solid_pergola_frame',
+      bounds: {
+        min: { x: -0.81, y: 0, z: -0.54 },
+        max: { x: 0.81, y: 2.16, z: 0.54 },
+      },
+    },
+    biomeProfile: {
+      biomeKey: 'morningstar_estate_wisteria_walk',
+      elevationRange: [1.5, 24.0],
+      moistureRange: [0.42, 0.76],
+      temperatureRange: [0.44, 0.78],
+      topTurfPalette: [0x4d7c0f, 0x7e22ce, 0xc084fc],
+      subSoilPalette: [0x5c3a21, 0x44403c],
+      cliffStrataPalette: [0x78716c, 0x57534e],
+      weatherPreference: 'spring_sakura_breeze',
+      ambientMood: 'pastoral_bloom',
+      companionFloraIds: ['c5_flr_spring_blossom_cherry_tree', 'c1_flora_dawn_briar_rose_bush'],
+    },
+    scatter: {
+      defaultInstanceCount: 6,
+      maxBatchCount: 192,
+      colonyRadiusM: 8.5,
+      minScale: 0.96,
+      maxScale: 1.05,
+      windSwayAmplitudeM: 0.045,
+      windPhaseSpeed: 1.35,
+    },
+    boxes: [
+      // Four grounded cut-stone post plinths at gy = 0
+      [-9, 0, -6, 3, 2, 3, 0x57534e, 'fixed', true],
+      [6, 0, -6, 3, 2, 3, 0x57534e, 'fixed', true],
+      [-9, 0, 3, 3, 2, 3, 0x57534e, 'fixed', true],
+      [6, 0, 3, 3, 2, 3, 0x57534e, 'fixed', true],
+      // Four mortised cedar pergola corner posts
+      [-8, 2, -5, 2, 18, 2, 0x5c3a21, 'fixed', true],
+      [6, 2, -5, 2, 18, 2, 0x5c3a21, 'fixed', true],
+      [-8, 2, 3, 2, 18, 2, 0x5c3a21, 'fixed', true],
+      [6, 2, 3, 2, 18, 2, 0x5c3a21, 'fixed', true],
+      // Overhead longitudinal beams & transverse lattice rafters
+      [-10, 20, -5, 20, 1, 2, 0x784c2c, 'fixed', true],
+      [-10, 20, 3, 20, 1, 2, 0x784c2c, 'fixed', true],
+      [-8, 21, -6, 2, 1, 12, 0x8c5a36, 'fixed', true],
+      [-3, 21, -6, 2, 1, 12, 0x8c5a36, 'fixed', true],
+      [1, 21, -6, 2, 1, 12, 0x8c5a36, 'fixed', true],
+      [6, 21, -6, 2, 1, 12, 0x8c5a36, 'fixed', true],
+      // Twisting woody wisteria vine trunks climbing two posts onto canopy
+      [-6, 0, -5, 1, 21, 2, 0x3f2818, 'fixed', true],
+      [5, 0, 3, 1, 21, 2, 0x3f2818, 'fixed', false],
+      // Lush multi-shade wisteria compound-leaf canopy mat atop rafters
+      [-9, 22, -6, 18, 2, 12, 0x275e2b, 'primary', true],
+      [-7, 24, -4, 14, 1, 8, 0x4d9a3f, 'primary', true],
+      // Eight tiered pendulous violet-lavender-pearl wisteria flower racemes hanging below canopy
+      [-6, 16, -4, 2, 6, 2, 0x6b21a8, 'secondary', true],
+      [-6, 13, -4, 1, 3, 1, 0xc084fc, 'secondary', true],
+      [-2, 15, -3, 2, 7, 2, 0x7e22ce, 'secondary', true],
+      [-2, 12, -3, 1, 3, 1, 0xe9d5ff, 'secondary', false],
+      [3, 16, -4, 2, 6, 2, 0x581c87, 'secondary', true],
+      [3, 13, -4, 1, 3, 1, 0xa855f7, 'secondary', false],
+      [-5, 15, 2, 2, 7, 2, 0x7e22ce, 'secondary', true],
+      [-5, 12, 2, 1, 3, 1, 0xf3e8ff, 'secondary', false],
+      [0, 14, 1, 2, 8, 2, 0x6b21a8, 'secondary', true],
+      [0, 11, 1, 1, 3, 1, 0xd8b4fe, 'secondary', true],
+      [4, 16, 2, 2, 6, 2, 0x7e22ce, 'secondary', true],
+      [-9, 17, -1, 2, 5, 2, 0x9333ea, 'secondary', false],
+      [7, 17, -1, 2, 5, 2, 0x9333ea, 'secondary', false],
+    ],
+  },
+
+  {
+    id: 'c5_flr_farmland_sunflower_pumpkin_ridge',
+    name: '田垄向日葵与金黄南瓜藤丛',
+    nameEn: 'Farmland Sunflower Stalks and Golden Pumpkin Vine Ridge',
+    lore: '农庄向阳田垄经典的立体混种作物群，高挑翠秆托起三朵朝南盛放的金黄向日葵花盘，垄下阔叶蔓藤间卧着两颗棱瓣饱满的橘金大南瓜。',
+    floraGroup: 'agricultural_crop',
+    tags: ['flora', 'crop', 'sunflower', 'pumpkin', 'farmland_ridge', 'instanced'],
+    voxelSizeMeters: 0.07,
+    declaredVertices: 760,
+    lod1SwitchDistanceM: 28,
+    colliderSpec: {
+      isTrigger: true,
+      layerMask: 2,
+      tag: 'flora_foliage_sway_sensor',
+      bounds: {
+        min: { x: -0.63, y: 0, z: -0.42 },
+        max: { x: 0.63, y: 1.54, z: 0.42 },
+      },
+    },
+    biomeProfile: {
+      biomeKey: 'morningstar_harvest_sunflower_patch',
+      elevationRange: [1.5, 18.0],
+      moistureRange: [0.36, 0.7],
+      temperatureRange: [0.48, 0.82],
+      topTurfPalette: [0x5c4033, 0xea580c, 0xfacc15],
+      subSoilPalette: [0x422d20, 0x332218],
+      cliffStrataPalette: [0x78716c, 0x57534e],
+      weatherPreference: 'clear_autumn',
+      ambientMood: 'rural_harvest',
+      companionFloraIds: ['c1_flora_golden_wheat_ridge_row', 'c5_flr_wild_blackberry_bramble_hedge'],
+    },
+    scatter: {
+      defaultInstanceCount: 12,
+      maxBatchCount: 320,
+      colonyRadiusM: 6.5,
+      minScale: 0.92,
+      maxScale: 1.1,
+      windSwayAmplitudeM: 0.05,
+      windPhaseSpeed: 1.45,
+    },
+    boxes: [
+      // Raised plowed dark-loam ridge grounded at gy = 0
+      [-9, 0, -6, 18, 1, 12, 0x422d20, 'fixed', true],
+      [-8, 1, -5, 16, 1, 10, 0x5c4033, 'fixed', true],
+      // Sprawling pumpkin vine runners & broad lobed green pumpkin leaves
+      [-7, 2, -2, 14, 1, 4, 0x275e2b, 'primary', true],
+      [-8, 2, 1, 4, 2, 3, 0x3f7d32, 'primary', false],
+      [4, 2, -4, 4, 2, 3, 0x3f7d32, 'primary', false],
+      [-1, 2, 2, 3, 2, 3, 0x275e2b, 'primary', false],
+      // Plump ribbed orange-gold harvest pumpkin #1 (-X/-Z) + woody green stem
+      [-6, 2, -4, 5, 4, 3, 0xc2410c, 'secondary', true],
+      [-5, 2, -5, 3, 4, 5, 0xea580c, 'secondary', true],
+      [-4, 6, -3, 1, 2, 1, 0x365314, 'primary', true],
+      // Medium golden-amber harvest pumpkin #2 (+X/+Z) + stem
+      [3, 2, 1, 4, 3, 3, 0xea580c, 'secondary', true],
+      [4, 2, 0, 2, 3, 5, 0xf59e0b, 'secondary', true],
+      [4, 5, 2, 1, 2, 1, 0x365314, 'primary', false],
+      // Tall central sunflower stalk + stem leaves + stepped golden ray petals & dark seed disc
+      [-1, 2, -1, 2, 16, 2, 0x4d7c0f, 'primary', true],
+      [-4, 8, -1, 3, 1, 2, 0x3f7d32, 'primary', false],
+      [1, 11, -1, 3, 1, 2, 0x3f7d32, 'primary', false],
+      [-3, 17, 1, 6, 5, 1, 0xeab308, 'secondary', true],
+      [-4, 18, 1, 8, 3, 1, 0xfacc15, 'secondary', true],
+      [-2, 18, 2, 4, 3, 1, 0x451a03, 'fixed', true],
+      // Secondary sunflower (-X)
+      [-6, 2, 0, 1, 13, 1, 0x4d7c0f, 'primary', true],
+      [-8, 14, 1, 5, 4, 1, 0xfacc15, 'secondary', true],
+      [-7, 15, 2, 3, 2, 1, 0x451a03, 'fixed', true],
+      // Tertiary sunflower (+X)
+      [6, 2, -1, 1, 12, 1, 0x4d7c0f, 'primary', true],
+      [4, 13, 0, 5, 4, 1, 0xeab308, 'secondary', true],
+      [5, 14, 1, 3, 2, 1, 0x451a03, 'fixed', true],
+    ],
+  },
+
+  {
+    id: 'c5_flr_alpine_edelweiss_moss_outcrop',
+    name: '高山雪绒花与苔衣碎石簇',
+    nameEn: 'Alpine Edelweiss and Moss-Lichen Scree Outcrop',
+    lore: '高寒山脊风化板岩裂隙间的微缩高山花园，错落青灰碎石披着橄榄绿垫状苔衣与残雪，岩缝间簇生四朵白绒星芒雪绒花。',
+    floraGroup: 'alpine_rock_flora',
+    tags: ['flora', 'edelweiss', 'alpine_outcrop', 'moss_lichen', 'scree', 'instanced'],
+    voxelSizeMeters: 0.05,
+    declaredVertices: 724,
+    lod1SwitchDistanceM: 20,
+    colliderSpec: {
+      isTrigger: true,
+      layerMask: 2,
+      tag: 'flora_foliage_sway_sensor',
+      bounds: {
+        min: { x: -0.4, y: 0, z: -0.35 },
+        max: { x: 0.4, y: 0.65, z: 0.35 },
+      },
+    },
+    biomeProfile: {
+      biomeKey: 'frostspine_lichen_scree_garden',
+      elevationRange: [15.0, 50.0],
+      moistureRange: [0.22, 0.58],
+      temperatureRange: [0.02, 0.3],
+      topTurfPalette: [0x475569, 0x6b8e4e, 0xf8fafc],
+      subSoilPalette: [0x334155, 0x1e293b],
+      cliffStrataPalette: [0x64748b, 0x94a3b8],
+      weatherPreference: 'crisp_mountain_gale',
+      ambientMood: 'alpine_solitude',
+      companionFloraIds: ['c5_flr_winter_rime_snow_spruce', 'c1_flora_frostspine_edelweiss_tuft'],
+    },
+    scatter: {
+      defaultInstanceCount: 16,
+      maxBatchCount: 384,
+      colonyRadiusM: 4.2,
+      minScale: 0.86,
+      maxScale: 1.18,
+      windSwayAmplitudeM: 0.02,
+      windPhaseSpeed: 1.7,
+    },
+    boxes: [
+      // Stepped fractured alpine slate outcrop & lingering snow pocket grounded at gy = 0
+      [-8, 0, -7, 16, 2, 14, 0x334155, 'fixed', true],
+      [-7, 2, -6, 9, 3, 8, 0x475569, 'fixed', true],
+      [-5, 5, -5, 5, 2, 5, 0x64748b, 'fixed', true],
+      [2, 2, -4, 5, 2, 7, 0x475569, 'fixed', true],
+      [-7, 2, 3, 5, 1, 3, 0xe2e8f0, 'secondary', false],
+      // Cushion moss & pale sage lichen pads wedged across slate ledges
+      [-3, 2, 0, 7, 2, 5, 0x4d6b3c, 'primary', true],
+      [-2, 4, 1, 5, 1, 3, 0x6b8e4e, 'primary', true],
+      [3, 4, -3, 3, 1, 4, 0x84a98c, 'primary', true],
+      [-6, 7, -4, 3, 1, 3, 0x6b8e4e, 'primary', true],
+      // Silvery woolly edelweiss stems rising from moss cushions
+      [0, 5, 2, 1, 6, 1, 0x8da38a, 'primary', true],
+      [-4, 8, -3, 1, 4, 1, 0x8da38a, 'primary', true],
+      [4, 5, -1, 1, 5, 1, 0x8da38a, 'primary', true],
+      [-2, 4, 4, 1, 4, 1, 0x8da38a, 'primary', false],
+      // Four star-crossed felt-white edelweiss bract blossoms + warm gold stamen hearts
+      [-2, 11, 2, 5, 1, 1, 0xf8fafc, 'secondary', true],
+      [0, 11, 0, 1, 1, 5, 0xf1f5f9, 'secondary', true],
+      [0, 12, 2, 1, 1, 1, 0xeab308, 'fixed', true],
+      [-6, 12, -3, 5, 1, 1, 0xf8fafc, 'secondary', true],
+      [-4, 12, -5, 1, 1, 5, 0xf1f5f9, 'secondary', false],
+      [-4, 13, -3, 1, 1, 1, 0xfacc15, 'fixed', true],
+      [2, 10, -1, 5, 1, 1, 0xf1f5f9, 'secondary', true],
+      [4, 10, -3, 1, 1, 5, 0xf8fafc, 'secondary', false],
+      [4, 11, -1, 1, 1, 1, 0xeab308, 'fixed', true],
+      [-3, 8, 4, 3, 1, 1, 0xf8fafc, 'secondary', false],
+      [-2, 9, 4, 1, 1, 1, 0xfacc15, 'fixed', false],
+    ],
+  },
+
+  {
+    id: 'c5_flr_wild_blackberry_bramble_hedge',
+    name: '野黑莓与蔷薇荆棘田埂绿篱',
+    nameEn: 'Wild Blackberry and Briar-Rose Field Bramble Hedge',
+    lore: '乡野田埂与牧场边界自然盘结的带刺黑莓绿篱，拱曲荆条覆盖墨绿与秋铜色锯齿叶，枝间缀满紫黑熟莓、红润青果与粉白野蔷薇。',
+    floraGroup: 'shrub_wildflower',
+    tags: ['flora', 'shrub', 'blackberry', 'bramble_hedge', 'field_margin', 'instanced'],
+    voxelSizeMeters: 0.08,
+    declaredVertices: 588,
+    lod1SwitchDistanceM: 26,
+    colliderSpec: {
+      isTrigger: true,
+      layerMask: 2,
+      tag: 'flora_foliage_sway_sensor',
+      bounds: {
+        min: { x: -0.72, y: 0, z: -0.48 },
+        max: { x: 0.72, y: 1.12, z: 0.48 },
+      },
+    },
+    biomeProfile: {
+      biomeKey: 'morningstar_bramble_field_boundary',
+      elevationRange: [1.5, 20.0],
+      moistureRange: [0.36, 0.74],
+      temperatureRange: [0.38, 0.78],
+      topTurfPalette: [0x2d632e, 0x43853d, 0x4c1d95],
+      subSoilPalette: [0x4a3325, 0x38251a],
+      cliffStrataPalette: [0x78716c, 0x57534e],
+      weatherPreference: 'clear_autumn',
+      ambientMood: 'rural_harvest',
+      companionFloraIds: ['c5_flr_farmland_sunflower_pumpkin_ridge', 'c1_flora_dawn_briar_rose_bush'],
+    },
+    scatter: {
+      defaultInstanceCount: 12,
+      maxBatchCount: 320,
+      colonyRadiusM: 6.0,
+      minScale: 0.9,
+      maxScale: 1.14,
+      windSwayAmplitudeM: 0.03,
+      windPhaseSpeed: 1.4,
+    },
+    boxes: [
+      // Raised earthen field bank & gnarled thorny cane bases grounded at gy = 0
+      [-8, 0, -4, 16, 2, 8, 0x3d281c, 'fixed', true],
+      [-6, 2, -2, 3, 3, 4, 0x523626, 'fixed', true],
+      [3, 2, -2, 3, 3, 4, 0x523626, 'fixed', true],
+      // Interlocking multi-shade bramble hedgerow foliage mounds + autumn-bronze cane tips
+      [-9, 2, -5, 18, 5, 10, 0x1e4620, 'primary', true],
+      [-8, 7, -4, 16, 3, 8, 0x2d632e, 'primary', true],
+      [-6, 10, -3, 5, 3, 6, 0x43853d, 'primary', true],
+      [1, 10, -3, 6, 2, 6, 0x43853d, 'primary', true],
+      [-2, 10, -2, 4, 2, 4, 0x7c4a27, 'primary', false],
+      [-10, 4, -2, 1, 3, 4, 0x2d632e, 'primary', false],
+      [9, 4, -2, 1, 3, 4, 0x2d632e, 'primary', false],
+      // Glossy purple-black ripe blackberries & ruby unripe berry clusters
+      [-7, 6, 5, 2, 2, 1, 0x1e1b4b, 'secondary', true],
+      [-3, 8, 4, 2, 2, 1, 0x3b0764, 'secondary', true],
+      [2, 7, 4, 2, 2, 1, 0x1e1b4b, 'secondary', true],
+      [6, 5, 5, 2, 2, 1, 0x9f1239, 'secondary', false],
+      [-5, 7, -5, 2, 2, 1, 0x3b0764, 'secondary', true],
+      [4, 8, -5, 2, 2, 1, 0x1e1b4b, 'secondary', true],
+      [-4, 13, -1, 2, 1, 2, 0x3b0764, 'secondary', false],
+      // Pale blush-pink wild dog-rose blossoms with golden pollen hearts
+      [-1, 12, 1, 2, 2, 2, 0xf9a8d4, 'secondary', true],
+      [0, 14, 1, 1, 1, 1, 0xfacc15, 'fixed', false],
+      [4, 12, -1, 2, 2, 2, 0xfce7f3, 'secondary', true],
+      [5, 14, -1, 1, 1, 1, 0xfacc15, 'fixed', false],
+      [-8, 9, -2, 2, 2, 2, 0xf472b6, 'secondary', false],
     ],
   },
 ]);

@@ -1,11 +1,12 @@
 /**
  * @file src/content/packs/furnishings/voxelFurnishingMesher.js
- * Pure-ESM stepped micro-voxel volume builder and 6-face 2D greedy quad mesher
- * for Track C placeable interior furnishings (domain: furnishings).
+ * Pure-ESM stepped micro-voxel volume builder, 6-neighbor grounded connectivity auditor,
+ * and 6-face 2D greedy quad mesher for Track C placeable interior furnishings (domain: furnishings).
  *
  * Enforces:
  * - Feet / bottom-center pivot at (0, 0, 0) with grounded bounds.min.y === 0.
  * - Strictly stepped micro-voxel boxes and greedy-merged quads (zero smooth primitives).
+ * - 6-neighbor BFS floating-voxel verification (0 unsupported floating voxels) and rich palette tracking.
  * - At most 2 draw calls mapped to shared material keys:
  *   0 -> voxel_furnishing_wood_shared
  *   1 -> voxel_furnishing_metal_shared
@@ -43,7 +44,7 @@ export function modulateVoxelHex(hexColor, prosperityState = 'flourishing', vari
   const base = Number(hexColor) & 0xffffff;
   const lumScale = PROSPERITY_LUMINANCE_SCALE[prosperityState] ?? 1.0;
   const seedInt = Math.abs(Math.trunc(Number(variantSeed) || 0));
-  const seedShift = seedInt === 0 ? 1.0 : 0.96 + ((seedInt * 2654435761) >>> 24) / 255 * 0.08;
+  const seedShift = seedInt === 0 ? 1.0 : 0.96 + (((seedInt * 2654435761) >>> 24) / 255) * 0.08;
   const factor = lumScale * seedShift;
   if (Math.abs(factor - 1.0) < 1e-4) {
     return base;
@@ -60,6 +61,95 @@ function unpackRgbNormalized(hex) {
     ((hex >> 8) & 0xff) / 255,
     (hex & 0xff) / 255,
   ];
+}
+
+/**
+ * Counts unsupported floating filled voxels in a 3D grid using strict 6-neighbor face-adjacency BFS
+ * seeded from all occupied grounded cells at iy === 0.
+ */
+export function countUnsupportedFloatingVoxelsInGrid(grid, nx, ny, nz, filledVoxelCount) {
+  if (filledVoxelCount <= 0) {
+    return 0;
+  }
+  const totalCells = nx * ny * nz;
+  const strideY = nx;
+  const strideZ = nx * ny;
+  const visited = new Uint8Array(totalCells);
+  const queue = new Int32Array(filledVoxelCount);
+  let head = 0;
+  let tail = 0;
+
+  for (let iz = 0; iz < nz; iz += 1) {
+    const zOff = iz * strideZ;
+    for (let ix = 0; ix < nx; ix += 1) {
+      const idx = zOff + ix;
+      if (grid[idx] !== 0 && visited[idx] === 0) {
+        visited[idx] = 1;
+        queue[tail] = idx;
+        tail += 1;
+      }
+    }
+  }
+
+  while (head < tail) {
+    const cur = queue[head];
+    head += 1;
+    const iz = Math.floor(cur / strideZ);
+    const rem = cur - iz * strideZ;
+    const iy = Math.floor(rem / strideY);
+    const ix = rem - iy * strideY;
+
+    if (ix + 1 < nx) {
+      const nIdx = cur + 1;
+      if (grid[nIdx] !== 0 && visited[nIdx] === 0) {
+        visited[nIdx] = 1;
+        queue[tail] = nIdx;
+        tail += 1;
+      }
+    }
+    if (ix - 1 >= 0) {
+      const nIdx = cur - 1;
+      if (grid[nIdx] !== 0 && visited[nIdx] === 0) {
+        visited[nIdx] = 1;
+        queue[tail] = nIdx;
+        tail += 1;
+      }
+    }
+    if (iy + 1 < ny) {
+      const nIdx = cur + strideY;
+      if (grid[nIdx] !== 0 && visited[nIdx] === 0) {
+        visited[nIdx] = 1;
+        queue[tail] = nIdx;
+        tail += 1;
+      }
+    }
+    if (iy - 1 >= 0) {
+      const nIdx = cur - strideY;
+      if (grid[nIdx] !== 0 && visited[nIdx] === 0) {
+        visited[nIdx] = 1;
+        queue[tail] = nIdx;
+        tail += 1;
+      }
+    }
+    if (iz + 1 < nz) {
+      const nIdx = cur + strideZ;
+      if (grid[nIdx] !== 0 && visited[nIdx] === 0) {
+        visited[nIdx] = 1;
+        queue[tail] = nIdx;
+        tail += 1;
+      }
+    }
+    if (iz - 1 >= 0) {
+      const nIdx = cur - strideZ;
+      if (grid[nIdx] !== 0 && visited[nIdx] === 0) {
+        visited[nIdx] = 1;
+        queue[tail] = nIdx;
+        tail += 1;
+      }
+    }
+  }
+
+  return filledVoxelCount - tail;
 }
 
 /**
@@ -99,13 +189,11 @@ export function createVoxelBoxCollector(nx, ny, nz) {
   }
 
   /**
-   * Builds a stepped octagonal barrel/column approximation from 3 overlapping orthogonal boxes.
-   * Uses 100% axis-aligned stepped micro-voxel boxes (zero smooth primitives).
+   * Builds a stepped octagonal barrel/cask approximation along X from overlapping orthogonal boxes.
    */
   function addSteppedOctagonalPrismAlongX(x0, x1, cy, cz, radiusVox, hexColor, materialSlot = 0, partTag = 'octagonal_cask') {
     const r = Math.max(2, Math.round(radiusVox));
     const inner = Math.max(1, r - 1);
-    // Horizontal core slab, vertical core slab, and diagonal bevel core slab
     addBox(x0, cy - inner, cz - r, x1, cy + inner, cz + r, hexColor, materialSlot, partTag);
     addBox(x0, cy - r, cz - inner, x1, cy + r, cz + inner, hexColor, materialSlot, partTag);
     if (r >= 3) {
@@ -114,11 +202,35 @@ export function createVoxelBoxCollector(nx, ny, nz) {
     }
   }
 
+  /**
+   * Builds a stepped octagonal urn/vessel approximation along Y from overlapping orthogonal boxes.
+   */
   function addSteppedOctagonalPrismAlongY(y0, y1, cx, cz, radiusVox, hexColor, materialSlot = 0, partTag = 'octagonal_pot') {
     const r = Math.max(2, Math.round(radiusVox));
     const inner = Math.max(1, r - 1);
     addBox(cx - inner, y0, cz - r, cx + inner, y1, cz + r, hexColor, materialSlot, partTag);
     addBox(cx - r, y0, cz - inner, cx + r, y1, cz + inner, hexColor, materialSlot, partTag);
+  }
+
+  /**
+   * Builds a stepped octagonal cask/mirror/wheel solid along Z from overlapping orthogonal boxes.
+   */
+  function addSteppedOctagonalPrismAlongZ(z0, z1, cx, cy, radiusVox, hexColor, materialSlot = 0, partTag = 'octagonal_cask') {
+    const r = Math.max(2, Math.round(radiusVox));
+    const inner = Math.max(1, r - 1);
+    addBox(cx - inner, cy - r, z0, cx + inner, cy + r, z1, hexColor, materialSlot, partTag);
+    addBox(cx - r, cy - inner, z0, cx + r, cy + inner, z1, hexColor, materialSlot, partTag);
+  }
+
+  /**
+   * Adds a stepped chamfered molding slab (beveled outer rim + slightly raised or inlaid top center)
+   * to avoid flat featureless cabinet or tabletop surfaces.
+   */
+  function addChamferedSlab(x0, y0, z0, x1, y0Top, z1, rimHex, centerHex, materialSlot = 0, partTag = 'chamfered_molding') {
+    addBox(x0, y0, z0, x1, y0Top, z1, rimHex, materialSlot, partTag);
+    if (x1 - x0 >= 4 && z1 - z0 >= 4) {
+      addBox(x0 + 1, y0Top - 1, z0 + 1, x1 - 1, y0Top, z1 - 1, centerHex, materialSlot, `${partTag}_inlay`);
+    }
   }
 
   return {
@@ -130,6 +242,8 @@ export function createVoxelBoxCollector(nx, ny, nz) {
     addBox,
     addSteppedOctagonalPrismAlongX,
     addSteppedOctagonalPrismAlongY,
+    addSteppedOctagonalPrismAlongZ,
+    addChamferedSlab,
   };
 }
 
@@ -173,14 +287,17 @@ export function buildGreedyMicroVoxelGeometryData(collector, options = {}) {
   let maxVx = 0;
   let maxVy = 0;
   let maxVz = 0;
+  const distinctColorSet = new Set();
 
   for (let iz = 0; iz < nz; iz += 1) {
     const zOff = iz * strideZ;
     for (let iy = 0; iy < ny; iy += 1) {
       const yOff = zOff + iy * strideY;
       for (let ix = 0; ix < nx; ix += 1) {
-        if (grid[yOff + ix] !== 0) {
+        const cell = grid[yOff + ix];
+        if (cell !== 0) {
           filledVoxelCount += 1;
+          distinctColorSet.add(cell & 0xffffff);
           if (ix < minVx) minVx = ix;
           if (iy < minVy) minVy = iy;
           if (iz < minVz) minVz = iz;
@@ -197,6 +314,9 @@ export function buildGreedyMicroVoxelGeometryData(collector, options = {}) {
     minVy = 0;
     minVz = 0;
   }
+
+  const floatingVoxelCount = countUnsupportedFloatingVoxelsInGrid(grid, nx, ny, nz, filledVoxelCount);
+  const distinctColorCount = distinctColorSet.size;
 
   const originOffsetX = -nx * 0.5 * voxelSize;
   const originOffsetZ = -nz * 0.5 * voxelSize;
@@ -501,6 +621,8 @@ export function buildGreedyMicroVoxelGeometryData(collector, options = {}) {
   return {
     primitiveCount: boxes.length,
     filledVoxelCount,
+    floatingVoxelCount,
+    distinctColorCount,
     totalVertices,
     totalQuads,
     totalTriangles: totalQuads * 2,
@@ -525,9 +647,10 @@ export function buildFurnishingVisualHandle(entryId, recipeFn, ctx = {}) {
     variantSeed: safeCtx.variantSeed ?? 0,
   });
 
-  const sharedMats = safeCtx.sharedMaterials && typeof safeCtx.sharedMaterials === 'object'
-    ? safeCtx.sharedMaterials
-    : {};
+  const sharedMats =
+    safeCtx.sharedMaterials && typeof safeCtx.sharedMaterials === 'object'
+      ? safeCtx.sharedMaterials
+      : {};
 
   const children = meshData.subMeshes.map((sm, idx) => {
     const sharedMat = sharedMats[sm.materialKey] || {
@@ -570,6 +693,8 @@ export function buildFurnishingVisualHandle(entryId, recipeFn, ctx = {}) {
     stats: Object.freeze({
       primitiveCount: meshData.primitiveCount,
       filledVoxelCount: meshData.filledVoxelCount,
+      floatingVoxelCount: meshData.floatingVoxelCount,
+      distinctColorCount: meshData.distinctColorCount,
       vertexCount: meshData.totalVertices,
       quadCount: meshData.totalQuads,
       triangleCount: meshData.totalTriangles,
