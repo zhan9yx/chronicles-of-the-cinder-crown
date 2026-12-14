@@ -1,0 +1,132 @@
+/* ============================================================================
+ * @file src/ui/design/legacy-overrides.css
+ * Layer 6: Scoped Transitional Compatibility Mapping for Legacy V7-V19 Selectors
+ * (WP-04-01)
+ *
+ * Rules:
+ * - Maps legacy CSS variables (--slate-*, --brass-*, --text-*) to canonical --cc-* tokens.
+ * - Provides zero-forced-priority structural compatibility for legacy `.hud-*`, `.v10-*`,
+ *   `.v11-*`, `.v18-*`, `.v19-*`, `.gfc-*`, `.modal-*`, `.bg3-*`, and `.crpg-*` classes.
+ * - Fixes Screenshot 04 character-creator turntable button vertical text squeeze via
+ *   horizontal writing-mode and non-shrinking nowrap flex rules.
+ * - Never wraps or overrides new `.cc-*` components with higher-specificity hacks.
+ * ============================================================================ */
+
+:root {
+  /* Legacy V7-V19 variable aliases mapped directly to authoritative --cc-* tokens */
+  --slate-void: var(--cc-surface-0);
+  --slate-obsidian: var(--cc-surface-1);
+  --slate-deep: var(--cc-surface-0);
+  --slate-panel: var(--cc-surface-1);
+  --slate-raised: var(--cc-surface-2);
+  --slate-slot: var(--cc-surface-slot);
+
+  --brass-shadow: #3D2E18;
+  --brass-dim: #735736;
+  --brass-mid: var(--cc-border-bronze);
+  --brass-bright: var(--cc-border-bronze-strong);
+  --brass-gleam: var(--cc-accent-ember);
+  --brass-border-outer: var(--cc-border-bronze);
+  --brass-border-inner: rgba(226, 184, 108, 0.2);
+
+  --parchment-light: var(--cc-surface-parchment-light);
+  --parchment-base: var(--cc-surface-parchment);
+  --parchment-aged: var(--cc-surface-parchment-aged);
+  --parchment-edge: var(--cc-border-parchment);
+  --parchment-ink: var(--cc-text-parchment-primary);
+  --parchment-muted: var(--cc-text-parchment-secondary);
+  --parchment-rubric: var(--cc-text-parchment-rubric);
+
+  --text-ivory: var(--cc-text-primary);
+  --text-warm: var(--cc-text-secondary);
+  --text-dim: var(--cc-text-muted);
+  --text-gold: var(--cc-accent-ember);
+
+  --safe-top: var(--cc-safe-top);
+  --safe-right: var(--cc-safe-right);
+  --safe-bottom: var(--cc-safe-bottom);
+  --safe-left: var(--cc-safe-left);
+}
+
+/* Transitional Compatibility: Legacy `.gfc-*` (Guild/Fishing/Cooking/Trade) & `.modal-*` / `.hud-*` hooks */
+.hud-panel,
+.gfc-panel,
+.modal-panel {
+  background-color: var(--cc-surface-1);
+  border: var(--cc-border-width) solid var(--cc-border-bronze);
+  border-radius: var(--cc-radius-md);
+  box-shadow: var(--cc-shadow-panel);
+  color: var(--cc-text-primary);
+}
+
+.modal-backdrop,
+.gfc-modal-backdrop {
+  background-color: var(--cc-surface-scrim);
+  z-index: var(--cc-z-modal-backdrop);
+}
+
+.modal-dialog,
+.modal-container,
+.gfc-modal {
+  background-color: var(--cc-surface-1);
+  border: var(--cc-border-width-strong) solid var(--cc-border-bronze);
+  border-radius: var(--cc-radius-lg);
+  box-shadow: var(--cc-shadow-modal);
+  color: var(--cc-text-primary);
+  z-index: var(--cc-z-modal);
+}
+
+.hud-btn,
+.gfc-btn,
+.modal-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cc-space-2);
+  min-height: var(--cc-control-height);
+  padding: 0 var(--cc-space-4);
+  background-color: var(--cc-surface-2);
+  border: var(--cc-border-width) solid var(--cc-border-bronze);
+  border-radius: var(--cc-radius-md);
+  color: var(--cc-text-primary);
+  font-family: var(--cc-font-body);
+  font-size: var(--cc-text-ui-size);
+  white-space: nowrap;
+  writing-mode: horizontal-tb;
+  cursor: pointer;
+}
+
+.hud-btn:hover:not(:disabled),
+.gfc-btn:hover:not(:disabled),
+.modal-btn:hover:not(:disabled) {
+  background-color: var(--cc-surface-elevated);
+  border-color: var(--cc-accent-ember);
+}
+
+/* Over-the-shoulder Dialogue Overlay (InteractiveDialogueModalUI.js `.v19-ots-*`) z-index normalization */
+.v19-ots-dialogue-anchor,
+#v19-ots-dialogue-root {
+  z-index: var(--cc-z-modal);
+}
+
+.v19-ots-topic-chip-btn,
+.v19-ots-leave-btn,
+.v19-ots-gift-slot-btn,
+.v19-ots-hire-role-btn {
+  min-height: var(--cc-control-height);
+  white-space: nowrap;
+  writing-mode: horizontal-tb;
+}
+
+/* Screenshot 04 Regression Fix: Prevent Character Creator Turntable & Action Buttons from Vertical Text Squeeze */
+.v19-cc-stage-toolbar button,
+.v19-cc-turntable-controls button,
+.v19-cc-left-3d-stage button,
+.v19-cc-wizard-footer button,
+.forge-actions-footer button {
+  writing-mode: horizontal-tb;
+  white-space: nowrap;
+  word-break: keep-all;
+  flex-shrink: 0;
+  min-width: max-content;
+}

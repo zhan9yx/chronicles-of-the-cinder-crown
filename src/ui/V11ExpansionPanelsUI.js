@@ -11,6 +11,11 @@
 
 import { renderPolychromeIcon, renderPolychromeUiIcon } from './PolychromeIconLibrary.js';
 import {
+  CANONICAL_CONNECTION_STATES,
+  extractVerifiedPeers,
+  toNetworkStateView
+} from './adapters/index.js';
+import {
   CANONICAL_ATLAS_GUILD_HALLS,
   CANONICAL_COLOSSAL_BOSS_BATTLEGROUNDS,
   CANONICAL_TEN_FLOATING_ISLANDS,
@@ -4013,10 +4018,11 @@ export class V11ExpansionPanelsUI {
     this._coopTransportMode = 'broadcast_local';
     this._coopRoomCode = 'CIND19';
     this._coopJoinInputCode = '';
-    this._coopLobbyData = {};
+    this._coopLobbyData = { connectionState: 'DISCONNECTED', connected: false, peers: [] };
     this._coopLobbyCallbacks = {};
     this._coopFeedbackMsg = '';
     this._coopSessionBundle = null;
+    this._v11PriorFocusByModal = new Map();
 
     this._royalPrisonData = {};
     this._royalPrisonCallbacks = {};
@@ -4294,7 +4300,50 @@ export class V11ExpansionPanelsUI {
       this.closeRegionalCoachingPostModal();
       closed = true;
     }
+    if (this._bardicPlaybarOpen) {
+      this.closeBardicInstrumentPlaybarHud();
+      closed = true;
+    }
     return closed;
+  }
+
+  _captureModalEntryFocus(modalKey, containerEl) {
+    if (typeof document !== 'undefined' && document.activeElement) {
+      this._v11PriorFocusByModal.set(modalKey, document.activeElement);
+    }
+    if (containerEl && typeof containerEl.querySelector === 'function') {
+      const target =
+        containerEl.querySelector('button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])') ||
+        containerEl;
+      if (target && typeof target.focus === 'function') {
+        try {
+          target.focus({ preventScroll: true });
+        } catch (_err) {
+          target.focus();
+        }
+      }
+    }
+  }
+
+  _restoreModalExitFocus(modalKey) {
+    const prev = this._v11PriorFocusByModal.get(modalKey);
+    this._v11PriorFocusByModal.delete(modalKey);
+    if (prev && typeof prev.focus === 'function') {
+      try {
+        prev.focus({ preventScroll: true });
+      } catch (_err) {
+        prev.focus();
+      }
+    }
+  }
+
+  dispose() {
+    this.closeAllModals();
+    if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function' && this._boundBardicWindowKeyDown) {
+      window.removeEventListener('keydown', this._boundBardicWindowKeyDown);
+    }
+    this.stopCoopPartyRoom();
+    this._v11PriorFocusByModal.clear();
   }
 
   _closeSiblingFullscreenModals(exceptKey = '') {
@@ -11214,11 +11263,12 @@ export class V11ExpansionPanelsUI {
         (onShipDeck && (isSeaShantySong || shantyResonance?.active || raw?.seaShantyActive))
     );
 
+    const coopNetView = toNetworkStateView(this._coopLobbyData);
     const showQuartetSyncBadge = Boolean(
       raw?.quartetSyncBadge === true ||
         raw?.coopEnsembleActive === true ||
         Number(raw?.ensemblePeerCount || 0) >= 2 ||
-        this._coopSessionBundle?.session?.joinedRoom
+        (coopNetView.isConnected && coopNetView.onlineCount >= 2)
     );
 
     return {
@@ -11610,6 +11660,7 @@ export class V11ExpansionPanelsUI {
     if (this.dom.multiplayerCoopModal) {
       this.dom.multiplayerCoopModal.classList.remove('is-hidden');
       this.dom.multiplayerCoopModal.innerHTML = html;
+      this._captureModalEntryFocus('coop', this.dom.multiplayerCoopModal);
     }
     return html;
   }
@@ -11619,6 +11670,7 @@ export class V11ExpansionPanelsUI {
     if (this.dom.multiplayerCoopModal) {
       this.dom.multiplayerCoopModal.classList.add('is-hidden');
     }
+    this._restoreModalExitFocus('coop');
     this._cb(this._coopLobbyCallbacks, 'onCloseCoopLobbyModal')?.();
   }
 
@@ -11665,6 +11717,24 @@ export class V11ExpansionPanelsUI {
     return Promise.resolve();
   }
 
+  applyAuthoritativeCoopNetworkState(networkSnapshot = {}) {
+    if (!networkSnapshot || typeof networkSnapshot !== 'object') return this._normalizeMultiplayerCoopView(this._coopLobbyData);
+    this._coopLobbyData = {
+      ...this._coopLobbyData,
+      ...networkSnapshot,
+      pendingHandshake: networkSnapshot.pendingHandshake ?? false
+    };
+    if (networkSnapshot.roomCode || networkSnapshot.roomId) {
+      this._coopRoomCode = this._sanitizeSixCharRoomCode(networkSnapshot.roomCode || networkSnapshot.roomId);
+    }
+    const view = this._normalizeMultiplayerCoopView(this._coopLobbyData);
+    this._coopFeedbackMsg = view.statusDetailZh;
+    if (this._multiplayerCoopModalOpen) {
+      this.renderMultiplayerCoopLobbyModal();
+    }
+    return view;
+  }
+
   createCoopPartyRoom(options = {}) {
     const roomCode = options.roomCode
       ? this._sanitizeSixCharRoomCode(options.roomCode)
@@ -11674,67 +11744,84 @@ export class V11ExpansionPanelsUI {
       : 'broadcast_local';
 
     this.stopCoopPartyRoom();
-    const bundle = createCoopMultiplayerSession({
-      roomId: roomCode,
-      localPeerId: options.localPeerId || 'peer_host_1',
-      displayNameZh: options.displayNameZh || '领队凯恩',
-      role: 'host',
-      isHost: true,
-      transportMode
-    });
-    bundle.session._registerOrUpdatePeerInWorld(bundle.session.localPeerId, {
-      displayNameZh: options.displayNameZh || '领队凯恩',
-      role: 'host',
-      slotIndex: 0
-    });
-    const startPromise = Promise.resolve(bundle.session.startSession())
-      .then((r) => {
-        bundle.transport?._bc?.unref?.();
-        return r;
-      })
-      .catch(() => {});
-    this._coopStartPromise = startPromise;
-
-    this._coopSessionBundle = bundle;
     this._coopRoomCode = roomCode;
     this._coopTransportMode = transportMode;
-    this._coopLobbyData = { ...this._coopLobbyData, roomCode, transportMode, connected: true };
-    this._coopFeedbackMsg = `已创建同行房间 [${roomCode}]`;
-    this._cb(this._coopLobbyCallbacks, 'onCreateCoopRoom')?.(roomCode, bundle);
-    return { roomCode, bundle };
+    this._coopLobbyData = {
+      ...this._coopLobbyData,
+      roomCode,
+      transportMode,
+      connectionState: 'SIGNALING',
+      connected: false,
+      pendingHandshake: true,
+      peers: [],
+      verifiedPeers: []
+    };
+    this._coopFeedbackMsg = `正在向信令通道请求创建房间 [${roomCode}]，等待握手确认...`;
+    this._cb(this._coopLobbyCallbacks, 'onCreateCoopRoom')?.(roomCode, transportMode);
+    if (this._multiplayerCoopModalOpen) {
+      this.renderMultiplayerCoopLobbyModal();
+    }
+    return {
+      roomCode,
+      transportMode,
+      connectionState: 'CONNECTING',
+      viewState: 'signaling',
+      connected: false
+    };
   }
 
   joinCoopPartyRoom(inputRoomCode = '', options = {}) {
-    const roomCode = this._sanitizeSixCharRoomCode(inputRoomCode || this._coopJoinInputCode || this._coopRoomCode);
+    const cleanedInput = String(inputRoomCode || this._coopJoinInputCode || '')
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '')
+      .slice(0, 6);
+    if (!cleanedInput) {
+      this._coopLobbyData = {
+        ...this._coopLobbyData,
+        connectionState: 'FAILED',
+        connected: false,
+        errorReasonZh: '请输入有效的6位房间短码后再发起连接。',
+        peers: [],
+        verifiedPeers: []
+      };
+      this._coopFeedbackMsg = '请输入有效的6位房间短码后再发起连接。';
+      if (this._multiplayerCoopModalOpen) {
+        this.renderMultiplayerCoopLobbyModal();
+      }
+      return { roomCode: '', connected: false, connectionState: 'FAILED', viewState: 'error' };
+    }
+
+    const roomCode = this._sanitizeSixCharRoomCode(cleanedInput);
     const transportMode = COOP_TRANSPORT_MODES_3.some((m) => m.id === (options.transportMode || this._coopTransportMode))
       ? options.transportMode || this._coopTransportMode
       : 'broadcast_local';
 
     this.stopCoopPartyRoom();
-    const bundle = createCoopMultiplayerSession({
-      roomId: roomCode,
-      localPeerId: options.localPeerId || 'peer_guest_2',
-      displayNameZh: options.displayNameZh || '同行旅伴',
-      role: 'client',
-      isHost: false,
-      transportMode
-    });
-    const startPromise = Promise.resolve(bundle.session.startSession())
-      .then((r) => {
-        bundle.transport?._bc?.unref?.();
-        return r;
-      })
-      .catch(() => {});
-    this._coopStartPromise = startPromise;
-
-    this._coopSessionBundle = bundle;
     this._coopRoomCode = roomCode;
     this._coopJoinInputCode = roomCode;
     this._coopTransportMode = transportMode;
-    this._coopLobbyData = { ...this._coopLobbyData, roomCode, transportMode, connected: true };
-    this._coopFeedbackMsg = `已连入同行房间 [${roomCode}]`;
-    this._cb(this._coopLobbyCallbacks, 'onJoinCoopRoom')?.(roomCode, bundle);
-    return { roomCode, bundle };
+    this._coopLobbyData = {
+      ...this._coopLobbyData,
+      roomCode,
+      transportMode,
+      connectionState: 'CONNECTING',
+      connected: false,
+      pendingHandshake: true,
+      peers: [],
+      verifiedPeers: []
+    };
+    this._coopFeedbackMsg = `正在连接同行房间 [${roomCode}]，等待信令与身份握手...`;
+    this._cb(this._coopLobbyCallbacks, 'onJoinCoopRoom')?.(roomCode, transportMode);
+    if (this._multiplayerCoopModalOpen) {
+      this.renderMultiplayerCoopLobbyModal();
+    }
+    return {
+      roomCode,
+      transportMode,
+      connectionState: 'CONNECTING',
+      viewState: 'connecting',
+      connected: false
+    };
   }
 
   _normalizeMultiplayerCoopView(raw = {}) {
@@ -11742,84 +11829,29 @@ export class V11ExpansionPanelsUI {
       ? raw?.transportMode || this._coopTransportMode
       : 'broadcast_local';
     const activeTransport = COOP_TRANSPORT_MODES_3.find((m) => m.id === modeId) || COOP_TRANSPORT_MODES_3[0];
-    const roomCode = this._sanitizeSixCharRoomCode(
-      raw?.roomCode || raw?.roomId || this._coopSessionBundle?.session?.roomId || this._coopRoomCode || 'CIND19'
-    );
+    const netView = toNetworkStateView(raw, { maxPeers: MAX_COOP_PARTY_PEERS });
 
-    const defaultPresets = [
-      {
-        peerId: 'peer_1',
-        nameZh: '凯恩（房主）',
-        pingMs: 12,
-        dyeLabelZh: '绯金王冠染',
-        dyeHex: '#dc2626',
-        instrumentId: 'oak_lute',
-        roleId: 'captain_helm',
-        summaryZh: '执掌舵轮领航船队'
-      },
-      {
-        peerId: 'peer_2',
-        nameZh: '艾琳娜',
-        pingMs: 24,
-        dyeLabelZh: '苍海潮汐染',
-        dyeHex: '#2563eb',
-        instrumentId: 'bamboo_transverse_flute',
-        roleId: 'sail_rigger',
-        summaryZh: '控帆抢风值守索具'
-      },
-      {
-        peerId: 'peer_3',
-        nameZh: '巴尔托',
-        pingMs: 31,
-        dyeLabelZh: '琥珀麦穗染',
-        dyeHex: '#d97706',
-        instrumentId: 'sailor_button_accordion',
-        roleId: 'cottage_cobuilder',
-        summaryZh: '合摆街铺共管货架'
-      },
-      {
-        peerId: 'peer_4',
-        nameZh: '薇奥拉',
-        pingMs: 19,
-        dyeLabelZh: '翠林星辉染',
-        dyeHex: '#059669',
-        instrumentId: 'elven_gilded_harp',
-        roleId: 'ensemble_bard',
-        summaryZh: '同拍拨弦鼓舞士气'
-      }
-    ];
+    const roomCode =
+      netView.roomCode !== '--'
+        ? netView.roomCode
+        : raw?.roomCode || raw?.roomId
+          ? this._sanitizeSixCharRoomCode(raw.roomCode || raw.roomId)
+          : '--';
 
-    const sessionPeersMap =
-      raw?.session?.worldState?.peers ||
-      this._coopSessionBundle?.session?.worldState?.peers ||
-      null;
-    let sourcePeers = [];
-    if (Array.isArray(raw?.peers) && raw.peers.length > 0) {
-      sourcePeers = raw.peers;
-    } else if (sessionPeersMap && Object.keys(sessionPeersMap).length > 0) {
-      sourcePeers = Object.values(sessionPeersMap);
-    } else {
-      sourcePeers = defaultPresets.slice(0, 4);
-    }
-
-    const peers = sourcePeers.slice(0, MAX_COOP_PARTY_PEERS).map((p, idx) => {
-      const preset = defaultPresets[idx % defaultPresets.length];
+    const peers = netView.peers.map((p) => {
       const roleSpec =
-        COOP_SYNERGY_ROLES_5.find((r) => r.id === p.roleId || r.labelZh === p.synergyRoleZh || r.labelZh === p.roleZh) ||
-        COOP_SYNERGY_ROLES_5.find((r) => r.id === preset.roleId) ||
+        COOP_SYNERGY_ROLES_5.find((r) => r.id === p.synergyRoleId) ||
         COOP_SYNERGY_ROLES_5[0];
-      const instId = MUSICAL_INSTRUMENTS_BY_ID[p.instrumentId] ? p.instrumentId : preset.instrumentId;
+      const instId = MUSICAL_INSTRUMENTS_BY_ID[p.instrumentId] ? p.instrumentId : 'oak_lute';
       const instShortZh = INSTRUMENT_SHORT_LABEL_ZH[instId] || '鲁特琴';
-      const pingMs = Math.max(1, Math.round(Number(p.pingMs ?? p.latencyMs ?? preset.pingMs) || 18));
-      const dyeLabelZh = capCharsZh(p.dyeLabelZh || p.fashionDyeZh || p.appearance?.primaryDyeNameZh || preset.dyeLabelZh, 8);
-      const dyeHex = /^#[0-9a-f]{3,8}$/i.test(String(p.dyeHex || '')) ? p.dyeHex : preset.dyeHex;
-      const cardBriefZh = capCharsZh(p.summaryZh || p.cardTextZh || roleSpec.briefZh, 24);
+      const cardBriefZh = capCharsZh(p.summaryZh || roleSpec.briefZh, 24);
       return {
-        peerId: String(p.peerId || preset.peerId),
-        nameZh: capCharsZh(p.nameZh || p.displayNameZh || preset.nameZh, 10),
-        pingMs,
-        dyeLabelZh,
-        dyeHex,
+        peerId: p.peerId,
+        nameZh: capCharsZh(p.nameZh, 10),
+        pingMs: p.latencyMs,
+        pingLabelZh: p.pingLabelZh,
+        dyeLabelZh: capCharsZh(p.dyeLabelZh, 8),
+        dyeHex: p.dyeHex,
         instrumentId: instId,
         instShortZh,
         roleSpec,
@@ -11831,7 +11863,16 @@ export class V11ExpansionPanelsUI {
       modeId,
       activeTransport,
       roomCode,
-      connected: Boolean(raw?.connected ?? (this._coopSessionBundle?.session?.joinedRoom || true)),
+      canonicalState: netView.canonicalState,
+      connectionState: netView.connectionState,
+      viewState: netView.viewState,
+      connected: netView.isConnected,
+      isConnected: netView.isConnected,
+      isExperimental: netView.isExperimental,
+      onlineCount: netView.onlineCount,
+      statusBadgeZh: netView.statusBadgeZh,
+      statusDetailZh: netView.statusDetailZh,
+      errorReasonZh: netView.errorReasonZh,
       peers
     };
   }
@@ -11850,50 +11891,69 @@ export class V11ExpansionPanelsUI {
       `
     ).join('');
 
-    const peerCardsHtml = cv.peers
-      .map(
-        (peer) => `
-          <article class="v19-coop-peer-card" data-coop-peer-card="${esc(peer.peerId)}">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-              <div style="display:flex;align-items:center;gap:8px;">
-                ${voxImg(peer.roleSpec.iconKey, 32)}
-                <strong>${esc(peer.nameZh)}</strong>
+    const peerCardsHtml =
+      cv.peers.length > 0
+        ? cv.peers
+            .map(
+              (peer) => `
+                <article class="v19-coop-peer-card" data-coop-peer-card="${esc(peer.peerId)}">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                    <div style="display:flex;align-items:center;gap:8px;">
+                      ${voxImg(peer.roleSpec.iconKey, 32)}
+                      <strong>${esc(peer.nameZh)}</strong>
+                    </div>
+                    <span class="v19-progress-tag tabular-nums">${esc(peer.pingLabelZh)}</span>
+                  </div>
+
+                  <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;">
+                    <span class="v19-dye-swatch-pill">
+                      <span class="v19-dye-dot" style="background:${esc(peer.dyeHex)};"></span>
+                      <span>${esc(peer.dyeLabelZh)}</span>
+                    </span>
+                    <span class="v19-dye-swatch-pill">
+                      ${voxImg(peer.instrumentId, 20)}
+                      <span>${esc(peer.instShortZh)}</span>
+                    </span>
+                    <button
+                      type="button"
+                      class="crpg-brass-btn v10-xs-btn"
+                      data-coop-action="cycle-peer-role"
+                      data-peer-id="${esc(peer.peerId)}"
+                    >
+                      <span>${esc(peer.roleSpec.labelZh)}</span>
+                    </button>
+                  </div>
+
+                  <p class="v19-slim-digest" data-coop-card-body="true">${esc(peer.cardBriefZh)}</p>
+                </article>
+              `
+            )
+            .join('')
+        : `
+            <article class="v19-clean-panel-card" data-coop-empty-state="${esc(cv.viewState)}">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <span class="v19-voxel-badge-box">${voxImg(cv.activeTransport.iconKey, 44)}</span>
+                <div>
+                  <div class="v19-slim-title-row">
+                    <strong>${esc(cv.statusBadgeZh)}</strong>
+                    <span class="v19-progress-tag">Experimental</span>
+                  </div>
+                  <p class="v19-slim-digest" data-coop-status-detail="true">${esc(cv.statusDetailZh)}</p>
+                </div>
               </div>
-              <span class="v19-progress-tag tabular-nums">${peer.pingMs} ms</span>
-            </div>
+            </article>
+          `;
 
-            <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;">
-              <span class="v19-dye-swatch-pill">
-                <span class="v19-dye-dot" style="background:${esc(peer.dyeHex)};"></span>
-                <span>${esc(peer.dyeLabelZh)}</span>
-              </span>
-              <span class="v19-dye-swatch-pill">
-                ${voxImg(peer.instrumentId, 20)}
-                <span>${esc(peer.instShortZh)}</span>
-              </span>
-              <button
-                type="button"
-                class="crpg-brass-btn v10-xs-btn"
-                data-coop-action="cycle-peer-role"
-                data-peer-id="${esc(peer.peerId)}"
-              >
-                <span>${esc(peer.roleSpec.labelZh)}</span>
-              </button>
-            </div>
-
-            <p class="v19-slim-digest" data-coop-card-body="true">${esc(peer.cardBriefZh)}</p>
-          </article>
-        `
-      )
-      .join('');
+    const inputRoomValue = this._coopJoinInputCode || (cv.roomCode !== '--' ? cv.roomCode : '');
 
     return `
-      <div class="v19-coop-status-strip">
+      <div class="v19-coop-status-strip" data-coop-connection-state="${esc(cv.canonicalState)}" data-coop-view-state="${esc(cv.viewState)}">
         <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;">
           ${voxImg(cv.activeTransport.iconKey, 28)}
+          <span class="v19-progress-tag" data-coop-status-badge="true">${esc(cv.statusBadgeZh)}</span>
           <span class="v19-progress-tag">协议 ${esc(NETCODE_PROTOCOL_VERSION)}</span>
           <span class="v19-progress-tag tabular-nums">房号 <strong>${esc(cv.roomCode)}</strong></span>
-          <span class="v19-progress-tag tabular-nums">同行 ${cv.peers.length}/${MAX_COOP_PARTY_PEERS}</span>
+          <span class="v19-progress-tag tabular-nums">同行 ${cv.onlineCount}/${MAX_COOP_PARTY_PEERS}</span>
         </div>
 
         <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;">
@@ -11910,7 +11970,7 @@ export class V11ExpansionPanelsUI {
             maxlength="6"
             class="v19-coop-room-input"
             data-coop-room-input="true"
-            value="${esc(this._coopJoinInputCode || cv.roomCode)}"
+            value="${esc(inputRoomValue)}"
             aria-label="输入6位短房号"
             placeholder="6位房号"
           />
@@ -11998,7 +12058,7 @@ export class V11ExpansionPanelsUI {
     }
     if (act === 'join-room') {
       const inp = containerEl?.querySelector?.('[data-coop-room-input]');
-      const typed = inp?.value || this._coopJoinInputCode || this._coopRoomCode;
+      const typed = inp !== null && inp !== undefined ? inp.value : this._coopJoinInputCode;
       this.joinCoopPartyRoom(typed, { transportMode: this._coopTransportMode });
       return;
     }

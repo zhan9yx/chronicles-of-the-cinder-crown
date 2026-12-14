@@ -21,6 +21,14 @@
  * =============================================================================
  */
 
+import {
+  TRANSPARENT_GLYPH_PLACEHOLDER_SVG,
+  ZERO_RASTER_LIFECYCLE_STATES
+} from '../assets/IconLoadPolicy.js';
+import {
+  SHARED_ATLAS_MANIFEST_LOADER
+} from '../assets/atlas/AtlasManifestLoader.js';
+
 export const MAT_MATTE = 0;
 export const MAT_GLOSSY_BROTH = 1;
 export const MAT_SPECULAR_METAL = 2;
@@ -5773,15 +5781,166 @@ export function encodeRgbaToPngDataUrl(rgba, width = 64, height = 64) {
 
 const _dataUrlCache = new Map();
 let _sharedBakeCanvas = null;
+const _TRANSPARENT_1PX_GIF = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
-export function getVoxelIconDataUrl(iconIdOrItem, size = 64) {
-  const canonicalId = resolveItemOrDishToVoxelIconId(iconIdOrItem);
+const _runtimePolicy = {
+  lifecyclePhase: 'IN_GAME',
+  allowDevFallbackRasterize: false,
+  atlasLoader: SHARED_ATLAS_MANIFEST_LOADER
+};
+
+const _runtimeStats = {
+  bootRasterizations: 0,
+  runtimeVoxelRasterizations: 0,
+  atlasManifestResolutions: 0,
+  blockedBootCalls: 0,
+  blockedPrewarmCalls: 0
+};
+
+export function setVoxelIconRuntimePolicy(options = {}) {
+  if (typeof options.lifecyclePhase === 'string' && options.lifecyclePhase.trim()) {
+    _runtimePolicy.lifecyclePhase = options.lifecyclePhase.trim();
+    if (_runtimePolicy.atlasLoader && typeof _runtimePolicy.atlasLoader.setLifecycleState === 'function') {
+      _runtimePolicy.atlasLoader.setLifecycleState(_runtimePolicy.lifecyclePhase);
+    }
+  }
+  if (typeof options.allowDevFallbackRasterize === 'boolean') {
+    _runtimePolicy.allowDevFallbackRasterize = options.allowDevFallbackRasterize;
+  }
+  if (options.atlasLoader) {
+    _runtimePolicy.atlasLoader = options.atlasLoader;
+  }
+  return getVoxelIconRuntimeStats();
+}
+
+export function getVoxelIconRuntimeStats() {
+  return {
+    ..._runtimeStats,
+    lifecyclePhase: _runtimePolicy.lifecyclePhase,
+    allowDevFallbackRasterize: _runtimePolicy.allowDevFallbackRasterize
+  };
+}
+
+export function resetVoxelIconRuntimeStats() {
+  _runtimeStats.bootRasterizations = 0;
+  _runtimeStats.runtimeVoxelRasterizations = 0;
+  _runtimeStats.atlasManifestResolutions = 0;
+  _runtimeStats.blockedBootCalls = 0;
+  _runtimeStats.blockedPrewarmCalls = 0;
+  return getVoxelIconRuntimeStats();
+}
+
+function _isZeroRasterPhase(loader) {
+  if (ZERO_RASTER_LIFECYCLE_STATES.includes(_runtimePolicy.lifecyclePhase)) {
+    return true;
+  }
+  if (loader && typeof loader.isZeroRasterPhase === 'function' && loader.isZeroRasterPhase()) {
+    return true;
+  }
+  return false;
+}
+
+function _extractGarmentRequest(iconIdOrItem, loader, options = {}) {
+  if (!loader || typeof loader.isGarmentAsset !== 'function') return null;
+  if (typeof iconIdOrItem === 'string') {
+    const trimmed = iconIdOrItem.trim();
+    if (loader.isGarmentAsset(trimmed)) {
+      return {
+        garmentId: trimmed,
+        primaryHex: options.primaryHex || options.primaryDyeId || null,
+        secondaryHex: options.secondaryHex || options.secondaryDyeId || options.accentHex || options.accentDyeId || null
+      };
+    }
+    return null;
+  }
+  if (iconIdOrItem && typeof iconIdOrItem === 'object') {
+    const rawRef = iconIdOrItem.rawSourceRef && typeof iconIdOrItem.rawSourceRef === 'object' ? iconIdOrItem.rawSourceRef : null;
+    const candidateId = iconIdOrItem.garmentId || rawRef?.garmentId || iconIdOrItem.id;
+    if (typeof candidateId === 'string' && loader.isGarmentAsset(candidateId.trim())) {
+      return {
+        garmentId: candidateId.trim(),
+        primaryHex:
+          iconIdOrItem.primaryHex ||
+          iconIdOrItem.primaryDyeId ||
+          rawRef?.primaryDyeId ||
+          options.primaryHex ||
+          options.primaryDyeId ||
+          null,
+        secondaryHex:
+          iconIdOrItem.secondaryHex ||
+          iconIdOrItem.accentHex ||
+          iconIdOrItem.secondaryDyeId ||
+          iconIdOrItem.accentDyeId ||
+          rawRef?.accentDyeId ||
+          options.secondaryHex ||
+          options.secondaryDyeId ||
+          null
+      };
+    }
+  }
+  return null;
+}
+
+export function getVoxelIconDataUrl(iconIdOrItem, size = 64, options = {}) {
+  const loader = _runtimePolicy.atlasLoader || SHARED_ATLAS_MANIFEST_LOADER;
   const bakeSize = clamp(Math.round(Number(size) || 64), 16, 128);
+
+  if (_isZeroRasterPhase(loader)) {
+    if (typeof iconIdOrItem === 'string' && loader && typeof loader.resolveGlyph === 'function') {
+      const glyph = loader.resolveGlyph(iconIdOrItem);
+      if (glyph && glyph.source) {
+        return `data:image/svg+xml;utf8,${encodeURIComponent(glyph.source)}`;
+      }
+    }
+    _runtimeStats.blockedBootCalls += 1;
+    return TRANSPARENT_GLYPH_PLACEHOLDER_SVG;
+  }
+
+  const garmentReq = _extractGarmentRequest(iconIdOrItem, loader, options);
+  if (garmentReq) {
+    const gUrl = loader.getTileDataUrlSync(garmentReq.garmentId, bakeSize, {
+      primaryHex: garmentReq.primaryHex,
+      secondaryHex: garmentReq.secondaryHex
+    });
+    if (gUrl) {
+      _runtimeStats.atlasManifestResolutions += 1;
+      return gUrl;
+    }
+  }
+
+  const isExplicitUnmappedString =
+    typeof iconIdOrItem === 'string' &&
+    iconIdOrItem.trim().length > 0 &&
+    !VOXEL_ICON_CATALOG[iconIdOrItem.trim()] &&
+    !(loader && loader.resolveAssetEntry(iconIdOrItem.trim()));
+
+  const canonicalId = resolveItemOrDishToVoxelIconId(iconIdOrItem);
   const cacheKey = `${canonicalId}@${bakeSize}`;
-  if (_dataUrlCache.has(cacheKey)) {
+  if (!isExplicitUnmappedString && _dataUrlCache.has(cacheKey)) {
+    _runtimeStats.atlasManifestResolutions += 1;
     return _dataUrlCache.get(cacheKey);
   }
 
+  if (loader && typeof loader.getTileDataUrlSync === 'function') {
+    const targetAtlasId =
+      options.strictAssetLookup && typeof iconIdOrItem === 'string'
+        ? iconIdOrItem.trim()
+        : canonicalId;
+    const atlasDataUrl = loader.getTileDataUrlSync(targetAtlasId, bakeSize);
+    if (atlasDataUrl) {
+      _dataUrlCache.set(cacheKey, atlasDataUrl);
+      _runtimeStats.atlasManifestResolutions += 1;
+      return atlasDataUrl;
+    }
+  }
+
+  const allowDevRaster =
+    Boolean(options.devFallbackRasterize) || Boolean(_runtimePolicy.allowDevFallbackRasterize);
+  if (!allowDevRaster) {
+    return TRANSPARENT_GLYPH_PLACEHOLDER_SVG;
+  }
+
+  _runtimeStats.runtimeVoxelRasterizations += 1;
   const rgba = rasterizeVoxelIconRGBA(canonicalId, bakeSize);
   let dataUrl = '';
 
@@ -5816,15 +5975,28 @@ export function getVoxelIconDataUrl(iconIdOrItem, size = 64) {
   return dataUrl;
 }
 
-export function renderVoxelIconCanvas(iconIdOrItem, sizePx = 64) {
+export function renderVoxelIconCanvas(iconIdOrItem, sizePx = 64, options = {}) {
   if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
     return null;
   }
+  const loader = _runtimePolicy.atlasLoader || SHARED_ATLAS_MANIFEST_LOADER;
+  if (_isZeroRasterPhase(loader)) {
+    _runtimeStats.blockedBootCalls += 1;
+    return null;
+  }
   const s = clamp(Math.round(Number(sizePx) || 64), 16, 128);
-  const rgba = rasterizeVoxelIconRGBA(iconIdOrItem, s);
   const canvas = document.createElement('canvas');
   canvas.width = s;
   canvas.height = s;
+
+  const allowDevRaster =
+    Boolean(options.devFallbackRasterize) || Boolean(_runtimePolicy.allowDevFallbackRasterize);
+  if (!allowDevRaster) {
+    return canvas;
+  }
+
+  _runtimeStats.runtimeVoxelRasterizations += 1;
+  const rgba = rasterizeVoxelIconRGBA(iconIdOrItem, s);
   const ctx = canvas.getContext('2d');
   if (ctx && typeof ctx.createImageData === 'function') {
     ctx.imageSmoothingEnabled = false;
@@ -5836,27 +6008,60 @@ export function renderVoxelIconCanvas(iconIdOrItem, sizePx = 64) {
 }
 
 export function renderVoxelIconImgHtml(iconIdOrItem, sizePx = 32, extraClass = '', extraAttrs = '') {
-  const canonicalId = resolveItemOrDishToVoxelIconId(iconIdOrItem);
+  const loader = _runtimePolicy.atlasLoader || SHARED_ATLAS_MANIFEST_LOADER;
   const px = clamp(Math.round(Number(sizePx) || 32), 12, 160);
-  const bakeRes = px > 64 ? 96 : 64;
-  const src = getVoxelIconDataUrl(canonicalId, bakeRes);
   const cls = extraClass ? ` ${String(extraClass).trim()}` : '';
   const attrs = extraAttrs ? ` ${String(extraAttrs).trim()}` : '';
-  return `<img class="voxel-iso-icon${cls}" data-voxel-icon="${canonicalId}" src="${src}" width="${px}" height="${px}" style="width:${px}px;height:${px}px;image-rendering:pixelated;object-fit:contain;vertical-align:middle;flex-shrink:0;" alt="" decoding="sync"${attrs} />`;
-}
 
-export function prewarmVoxelIconCache(iconIds = VOXEL_ICON_IDS, size = 64) {
-  let baked = 0;
-  for (const id of iconIds) {
-    getVoxelIconDataUrl(id, size);
-    baked++;
+  if (_isZeroRasterPhase(loader)) {
+    _runtimeStats.blockedBootCalls += 1;
+    return `<img class="voxel-iso-icon${cls}" data-voxel-icon="boot_deferred" src="${TRANSPARENT_GLYPH_PLACEHOLDER_SVG}" width="${px}" height="${px}" style="width:${px}px;height:${px}px;vertical-align:middle;flex-shrink:0;" alt="" decoding="async"${attrs} />`;
   }
-  return baked;
+
+  const garmentReq = _extractGarmentRequest(iconIdOrItem, loader);
+  if (garmentReq) {
+    const sprite = loader.resolveGarmentAtlasSprite(
+      garmentReq.garmentId,
+      garmentReq.primaryHex,
+      garmentReq.secondaryHex,
+      { displaySizePx: px, compositeSync: Boolean(garmentReq.primaryHex || garmentReq.secondaryHex) }
+    );
+    _runtimeStats.atlasManifestResolutions += 1;
+    if (sprite.tintedDataUrl) {
+      return `<img class="voxel-iso-icon${cls}" data-voxel-icon="${sprite.garmentId}" data-atlas-page="${sprite.pageId}" data-atlas-rect="${sprite.rect.join(',')}" src="${sprite.tintedDataUrl}" width="${px}" height="${px}" style="width:${px}px;height:${px}px;image-rendering:pixelated;object-fit:contain;vertical-align:middle;flex-shrink:0;" alt="" decoding="async"${attrs} />`;
+    }
+    return `<img class="voxel-iso-icon${cls}" data-voxel-icon="${sprite.garmentId}" data-atlas-page="${sprite.pageId}" data-atlas-rect="${sprite.rect.join(',')}" src="${_TRANSPARENT_1PX_GIF}" width="${px}" height="${px}" style="${sprite.cssStyle}vertical-align:middle;flex-shrink:0;" alt="" decoding="async"${attrs} />`;
+  }
+
+  const canonicalId = resolveItemOrDishToVoxelIconId(iconIdOrItem);
+  const sprite = loader.resolveItemAtlasSprite(canonicalId, { displaySizePx: px });
+  _runtimeStats.atlasManifestResolutions += 1;
+  return `<img class="voxel-iso-icon${cls}" data-voxel-icon="${canonicalId}" data-atlas-page="${sprite.pageId}" data-atlas-rect="${sprite.rect.join(',')}" src="${_TRANSPARENT_1PX_GIF}" width="${px}" height="${px}" style="${sprite.cssStyle}vertical-align:middle;flex-shrink:0;" alt="" decoding="async"${attrs} />`;
 }
 
-export function clearVoxelIconCache() {
+export function prewarmVoxelIconCache(_iconIds = VOXEL_ICON_IDS, _size = 64, options = {}) {
+  if (options && options.forceOfflineBuildPrewarm === true && !_isZeroRasterPhase(_runtimePolicy.atlasLoader)) {
+    let baked = 0;
+    for (const id of _iconIds) {
+      getVoxelIconDataUrl(id, _size, { devFallbackRasterize: true });
+      baked += 1;
+    }
+    return baked;
+  }
+  _runtimeStats.blockedPrewarmCalls += 1;
+  return 0;
+}
+
+export function clearVoxelIconCache(options = {}) {
   _dataUrlCache.clear();
   _rgbaCache64.clear();
+  if (_runtimePolicy.atlasLoader) {
+    if (options && options.evictPages === true && typeof _runtimePolicy.atlasLoader.clearCaches === 'function') {
+      _runtimePolicy.atlasLoader.clearCaches();
+    } else if (typeof _runtimePolicy.atlasLoader.clearTileCaches === 'function') {
+      _runtimePolicy.atlasLoader.clearTileCaches();
+    }
+  }
 }
 
 /* =============================================================================
@@ -7424,5 +7629,8 @@ export default {
   renderVoxelIconImgHtml,
   prewarmVoxelIconCache,
   clearVoxelIconCache,
-  resolveItemOrDishToVoxelIconId
+  resolveItemOrDishToVoxelIconId,
+  setVoxelIconRuntimePolicy,
+  getVoxelIconRuntimeStats,
+  resetVoxelIconRuntimeStats
 };

@@ -1,0 +1,152 @@
+/* ============================================================================
+ * @file src/ui/design/tokens.css
+ * Layer 1: Authoritative Graphite-Bronze & Warm-Parchment Design Tokens
+ * Chronicles of the Cinder Crown (WP-04-01)
+ *
+ * Invariants:
+ * - High-opacity solid dark graphite surfaces; ZERO glass-backdrop-haze or gaussian-haze.
+ * - All text tokens meet WCAG 2.1 AA (>= 4.5:1) against all 4 graphite surfaces.
+ * - Strict 4px / 8px spatial rhythm and UI.d.ts 0..800 Z-Index budget.
+ * - Zero forced-priority declarations.
+ * ============================================================================ */
+
+:root {
+  /* 1. Graphite & Wrought-Iron Opaque Surface Hierarchy (Zero Glass Blur) */
+  --cc-surface-0: #101316;
+  --cc-surface-1: #191D20;
+  --cc-surface-2: #22272C;
+  --cc-surface-elevated: #282E34;
+  --cc-surface-slot: #13171B;
+  --cc-surface-scrim: rgba(10, 12, 15, 0.74);
+
+  /* Scoped Aged-Parchment Surfaces (strictly for codex, lore books, maps) */
+  --cc-surface-parchment: #D9C6A1;
+  --cc-surface-parchment-light: #EAE0C8;
+  --cc-surface-parchment-aged: #C5AF87;
+
+  /* 2. Wrought-Bronze Borders & Ember-Gold / Crimson Accents */
+  --cc-border-subtle: #3A3631;
+  --cc-border-bronze: #96734B;
+  --cc-border-bronze-strong: #B68F60;
+  --cc-border-parchment: #8C744E;
+
+  --cc-accent-ember: #E2B86C;
+  --cc-accent-ember-hover: #F0CA82;
+  --cc-accent-ember-muted: rgba(226, 184, 108, 0.16);
+  --cc-accent-crimson: #A8382B;
+  --cc-accent-crimson-hover: #C04536;
+
+  /* 3. Combat & Vital Resource Semantics (Always paired with labels/glyphs) */
+  --cc-status-hp: #E28073;
+  --cc-status-hp-fill: #B94438;
+  --cc-status-mp: #7FB6DC;
+  --cc-status-mp-fill: #3B76A8;
+  --cc-status-stamina: #DDB762;
+  --cc-status-stamina-fill: #B38A34;
+  --cc-status-success: #93BD8C;
+  --cc-status-warning: #E5B45B;
+  --cc-status-danger: #E68576;
+
+  /* 4. Warm Parchment-Ink Text Hierarchy (WCAG 2.1 AA >= 4.5:1 across surface-0..elevated) */
+  --cc-text-primary: #EFE6D3;
+  --cc-text-secondary: #C6BBA8;
+  --cc-text-muted: #9E9484;
+  --cc-text-on-ember: #16120C;
+  --cc-text-on-crimson: #FAF1E2;
+  --cc-text-parchment-primary: #221911;
+  --cc-text-parchment-secondary: #4A3A28;
+  --cc-text-parchment-rubric: #781F1C;
+
+  /* 5. 4px / 8px Spatial Rhythm Scale */
+  --cc-space-0: 0px;
+  --cc-space-1: 4px;
+  --cc-space-2: 8px;
+  --cc-space-3: 12px;
+  --cc-space-4: 16px;
+  --cc-space-5: 20px;
+  --cc-space-6: 24px;
+  --cc-space-7: 28px;
+  --cc-space-8: 32px;
+  --cc-space-9: 36px;
+  --cc-space-10: 40px;
+  --cc-space-11: 44px;
+  --cc-space-12: 48px;
+
+  /* 6. Classical Chamfered Corner Radii & Structural Stroke Widths */
+  --cc-radius-sm: 2px;
+  --cc-radius-md: 4px;
+  --cc-radius-lg: 6px;
+  --cc-border-width: 1px;
+  --cc-border-width-strong: 2px;
+
+  /* 7. Interactive Target Floor (>= 40px standard control, >= 44px primary/gamepad) */
+  --cc-control-height: 40px;
+  --cc-control-height-primary: 44px;
+  --cc-touch-target-min: 44px;
+
+  /* 8. Canonical Z-Index Ladder (0..800, strictly aligned with src/contracts/UI.d.ts) */
+  --cc-z-canvas: 0;
+  --cc-z-world-markers: 100;
+  --cc-z-hud: 200;
+  --cc-z-panel: 300;
+  --cc-z-modal-backdrop: 400;
+  --cc-z-modal: 500;
+  --cc-z-popover: 600;
+  --cc-z-toast: 700;
+  --cc-z-system-overlay: 800;
+
+  /* 9. Typography Stacks & Scale */
+  --cc-font-heading: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", Georgia, "Times New Roman", serif;
+  --cc-font-body: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, -apple-system, sans-serif;
+  --cc-font-mono: "Palatino Linotype", "Book Antiqua", Georgia, ui-monospace, SFMono-Regular, monospace;
+
+  --cc-text-display-size: 40px;
+  --cc-text-display-leading: 50px;
+  --cc-text-h1-size: 28px;
+  --cc-text-h1-leading: 36px;
+  --cc-text-h2-size: 21px;
+  --cc-text-h2-leading: 30px;
+  --cc-text-h3-size: 17px;
+  --cc-text-h3-leading: 26px;
+  --cc-text-body-size: 16px;
+  --cc-text-body-leading: 25px;
+  --cc-text-ui-size: 14px;
+  --cc-text-ui-leading: 21px;
+  --cc-text-caption-size: 12px;
+  --cc-text-caption-leading: 18px;
+
+  /* 10. Low-Cost Elevation Shadows (1-2 crisp layers, zero GPU-heavy glow blur) */
+  --cc-shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.58);
+  --cc-shadow-panel: 0 8px 20px rgba(0, 0, 0, 0.74);
+  --cc-shadow-modal: 0 14px 28px rgba(0, 0, 0, 0.84);
+  --cc-shadow-popover: 0 6px 16px rgba(0, 0, 0, 0.78);
+  --cc-inset-edge: inset 0 1px 0 rgba(239, 230, 211, 0.08);
+
+  /* 11. GPU-Composited Micro-Motion Timing (120ms-220ms) */
+  --cc-motion-fast: 120ms;
+  --cc-motion-normal: 160ms;
+  --cc-motion-panel: 220ms;
+  --cc-ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* 12. Safe-Area Viewport Insets */
+  --cc-safe-top: env(safe-area-inset-top, 0px);
+  --cc-safe-right: env(safe-area-inset-right, 0px);
+  --cc-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --cc-safe-left: env(safe-area-inset-left, 0px);
+
+  /* Blueprint Section 3.4.4 Semantic Shorthand Aliases */
+  --surface-world: var(--cc-surface-0);
+  --surface-panel: var(--cc-surface-1);
+  --surface-raised: var(--cc-surface-2);
+  --surface-hover: var(--cc-surface-elevated);
+  --ink-primary: var(--cc-text-primary);
+  --ink-secondary: var(--cc-text-secondary);
+  --ink-muted: var(--cc-text-muted);
+  --bronze: var(--cc-border-bronze);
+  --ember: var(--cc-accent-ember);
+  --health: var(--cc-status-hp);
+  --mana: var(--cc-status-mp);
+  --success: var(--cc-status-success);
+  --danger: var(--cc-status-danger);
+  --parchment: var(--cc-surface-parchment);
+}

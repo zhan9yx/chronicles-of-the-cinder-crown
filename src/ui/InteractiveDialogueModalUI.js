@@ -1,13 +1,14 @@
 /**
  * src/ui/InteractiveDialogueModalUI.js
- * Chronicles of the Cinder Crown (《烬冠之门》) — V19 R9-03
+ * Chronicles of the Cinder Crown (《烬冠之门》) - V19 R9-03 / WP-04-02
  * Low-Density Bottom-20% Over-the-Shoulder Interactive NPC Dialogue View Controller.
  *
  * Design Principles:
  *   1. Unobstructed 80%+ 3D Viewport (1920x1080 & 1280x720 Safe):
  *      Compact dark-walnut and wrought-copper bottom strip (`max-height: 172px`,
  *      solid warm-dark surface `rgba(20, 16, 13, 0.94)` with zero glass-haze filters
- *      and zero full-screen dark scrims).
+ *      and zero full-screen dark scrims), managed within canonical z-index 400..599
+ *      by ModalManager Portal.
  *   2. Crisp Single-Line Pacing, Specialist Unlock Whisper & Zero Numeric Affinity UI:
  *      Left column displays NPC name, occupation tag, and qualitative demeanor phrase
  *      (`略显疏离` / `神色温和` / `熟络点头` / `莫逆知交`). Center displays a single
@@ -15,9 +16,11 @@
  *      plus subtle inline unlock prompt when any of the 14 specialist shopkeepers,
  *      artisans, or bards teaches an exclusive recipe or musical score.
  *      Zero hearts, zero numeric scores, zero percentages, and zero progress bars.
- *   3. 100% 3D Micro-Voxel Isometric PNG Icons:
- *      Six topic chips (`24x24` voxel PNG), inline inventory gift strip (`44x44` voxel PNG),
- *      inline leased-premises hireling role chips (`18x18` voxel PNG), and Esc farewell button.
+ *   3. Incremental DOM & Routed Input (WP-04-02):
+ *      Zero private global window/document keydown listeners; keyboard/gamepad actions
+ *      route through ModalManager / handleDialogueKeyAction(action).
+ *      Updates header text, unlock badges, topic chips, and sub-drawers incrementally
+ *      via ViewBinding.patch and KeyedList.reconcile with zero full-panel innerHTML rebuilds.
  */
 
 import {
@@ -36,9 +39,16 @@ import {
 } from './VoxelIsometricIconRenderer.js';
 
 import {
-  getPolychromeIconDataUrl,
-  renderPolychromeIcon
+  getPolychromeIconDataUrl
 } from './PolychromeIconLibrary.js';
+
+import {
+  ModalManager,
+  ViewBinding,
+  KeyedList,
+  createHeadlessUiDom,
+  MODAL_Z_INDEX_MIN
+} from './runtime/index.js';
 
 // ============================================================================
 // 1. Constants: CSS Stylesheet, Demeanor Phrase Map, Gift Filter & Role Presets
@@ -182,7 +192,7 @@ export const INTERACTIVE_DIALOGUE_MODAL_CSS = `
   width: min(1020px, 96vw);
   max-height: 172px;
   height: auto;
-  z-index: 4200;
+  z-index: var(--z-modal, ${MODAL_Z_INDEX_MIN});
   pointer-events: auto;
   box-sizing: border-box;
   background: rgba(20, 16, 13, 0.94);
@@ -509,7 +519,7 @@ function _resolveSafeVoxelIconId(iconKeyOrItem, fallback = 'hud_chronicle_codex'
   return VOXEL_ICON_CATALOG[fallback] ? fallback : 'hud_chronicle_codex';
 }
 
-export function renderVoxelPngImgTag(iconKeyOrItem, sizePx = 24, extraClass = '', titleText = '') {
+function _resolveVoxelIconMeta(iconKeyOrItem, sizePx = 24) {
   const px = Math.max(14, Math.round(Number(sizePx) || 24));
   const isCustomChrome = String(iconKeyOrItem || '').startsWith('chrome_voxel_');
   const voxelKey = isCustomChrome
@@ -518,6 +528,48 @@ export function renderVoxelPngImgTag(iconKeyOrItem, sizePx = 24, extraClass = ''
   const dataUrl = isCustomChrome
     ? getPolychromeIconDataUrl(voxelKey, 64)
     : getVoxelIconDataUrl(voxelKey, 64);
+  return { px, voxelKey, dataUrl };
+}
+
+function _createVoxelIconElement(doc, iconKeyOrItem, sizePx = 24, extraClass = '', titleText = '') {
+  const { px, voxelKey, dataUrl } = _resolveVoxelIconMeta(iconKeyOrItem, sizePx);
+  const img = doc.createElement('img');
+  img.className = extraClass ? `voxel-iso-icon ${extraClass}` : 'voxel-iso-icon';
+  img.setAttribute('data-voxel-icon', voxelKey);
+  img.setAttribute('src', dataUrl);
+  img.setAttribute('width', String(px));
+  img.setAttribute('height', String(px));
+  img.setAttribute(
+    'style',
+    `width:${px}px;height:${px}px;image-rendering:pixelated;object-fit:contain;vertical-align:middle;flex-shrink:0;`
+  );
+  img.setAttribute('alt', '');
+  if (titleText) img.setAttribute('title', titleText);
+  img.setAttribute('decoding', 'sync');
+  img.setAttribute('draggable', 'false');
+  return img;
+}
+
+function _patchVoxelIconElement(imgEl, iconKeyOrItem, sizePx = 24, titleText = '') {
+  if (!imgEl) return;
+  const { px, voxelKey, dataUrl } = _resolveVoxelIconMeta(iconKeyOrItem, sizePx);
+  if (imgEl.getAttribute('data-voxel-icon') !== voxelKey) {
+    imgEl.setAttribute('data-voxel-icon', voxelKey);
+    imgEl.setAttribute('src', dataUrl);
+  }
+  if (imgEl.getAttribute('width') !== String(px)) {
+    imgEl.setAttribute('width', String(px));
+    imgEl.setAttribute('height', String(px));
+  }
+  if (titleText) {
+    if (imgEl.getAttribute('title') !== titleText) imgEl.setAttribute('title', titleText);
+  } else if (imgEl.hasAttribute?.('title')) {
+    imgEl.removeAttribute('title');
+  }
+}
+
+export function renderVoxelPngImgTag(iconKeyOrItem, sizePx = 24, extraClass = '', titleText = '') {
+  const { px, voxelKey, dataUrl } = _resolveVoxelIconMeta(iconKeyOrItem, sizePx);
   const cls = extraClass ? ` ${_escHtml(extraClass)}` : '';
   const titleAttr = titleText ? ` title="${_escHtml(titleText)}"` : '';
   return `<img class="voxel-iso-icon${cls}" data-voxel-icon="${_escHtml(voxelKey)}" src="${dataUrl}" width="${px}" height="${px}" style="width:${px}px;height:${px}px;image-rendering:pixelated;object-fit:contain;vertical-align:middle;flex-shrink:0;" alt=""${titleAttr} decoding="sync" draggable="false" />`;
@@ -542,13 +594,15 @@ export function formatSpecialistUnlockWhisperHtml(outcome = {}) {
   const assetHint = String(outcome.learnedAssetId || outcome.learnedTechniqueId || '').trim();
   const mappedIcon =
     SPECIALIST_UNLOCK_CATEGORY_ICONS[catKey] ||
-    (assetHint.startsWith('song_') ? 'wpn_lute_instrument' : _resolveSafeVoxelIconId(assetHint, 'item_wax_sealed_scroll'));
+    (assetHint.startsWith('song_')
+      ? 'wpn_lute_instrument'
+      : _resolveSafeVoxelIconId(assetHint, 'item_wax_sealed_scroll'));
   const conciseTitle = _trimSingleScreenLine(_stripQuotesAndNumericLeak(rawTitle), 14);
   const isScore =
     catKey === 'bardic_song_score' ||
     catKey === 'seafaring_navigation_and_chantey' ||
     assetHint.startsWith('song_') ||
-    String( outcome.learnedTechniqueId || '').startsWith('song_');
+    String(outcome.learnedTechniqueId || '').startsWith('song_');
   const labelPrefix = outcome.masteredComplete === false ? '指点要诀' : (isScore ? '传授古谱' : '传授秘方');
   const textZh = `${labelPrefix}：${conciseTitle}`;
   const html = `${renderVoxelPngImgTag(mappedIcon, 18, 'v19-ots-unlock-icon')}<span>${_escHtml(textZh)}</span>`;
@@ -639,7 +693,7 @@ export function filterGiftableInventoryItems(inventoryInput = null) {
 }
 
 // ============================================================================
-// 3. Pure HTML Builders for the 6 Topic Chips, 44x44 Gift Strip & Hireling Strip
+// 3. Pure HTML Builders (preserved 100% for backwards-compatible static callers)
 // ============================================================================
 
 export function renderSixTopicChipsBar(topicChips = [], activeSubDrawer = '') {
@@ -700,146 +754,15 @@ export function renderInlineHirelingRoleStripHtml(leasedPremises = []) {
 }
 
 // ============================================================================
-// 4. Lightweight Headless DOM Fallback (enables full Node ESM DOM testing)
+// 4. Lightweight Headless DOM Fallback (delegates to runtime createHeadlessUiDom)
 // ============================================================================
-
-class _HeadlessElementStub {
-  constructor(tagName, ownerDoc) {
-    this.tagName = String(tagName || 'DIV').toUpperCase();
-    this.ownerDocument = ownerDoc;
-    this.id = '';
-    this.className = '';
-    this.hidden = false;
-    this.style = { maxHeight: '' };
-    this.dataset = {};
-    this.attributes = new Map();
-    this.children = [];
-    this.parentNode = null;
-    this._innerHTML = '';
-    this._textContent = '';
-    this._listeners = new Map();
-  }
-
-  setAttribute(k, v) {
-    const val = String(v);
-    this.attributes.set(k, val);
-    if (k === 'id') this.id = val;
-    if (k === 'class') this.className = val;
-    if (k === 'hidden') this.hidden = true;
-    if (k.startsWith('data-')) {
-      const camel = k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
-      this.dataset[camel] = val;
-    }
-  }
-
-  getAttribute(k) {
-    return this.attributes.has(k) ? this.attributes.get(k) : null;
-  }
-
-  removeAttribute(k) {
-    this.attributes.delete(k);
-    if (k === 'hidden') this.hidden = false;
-  }
-
-  appendChild(child) {
-    if (child) {
-      child.parentNode = this;
-      this.children.push(child);
-    }
-    return child;
-  }
-
-  remove() {
-    if (this.parentNode) {
-      this.parentNode.children = this.parentNode.children.filter((c) => c !== this);
-      this.parentNode = null;
-    }
-  }
-
-  set innerHTML(val) {
-    this._innerHTML = String(val ?? '');
-    this._textContent = this._innerHTML.replace(/<[^>]+>/g, '');
-  }
-
-  get innerHTML() {
-    if (this._innerHTML) return this._innerHTML;
-    return this.children.map((c) => c.outerHTML || c.innerHTML || '').join('');
-  }
-
-  set textContent(val) {
-    const s = String(val ?? '');
-    this._textContent = s;
-    this._innerHTML = _escHtml(s);
-  }
-
-  get textContent() {
-    if (this.children.length > 0 && !this._textContent) {
-      return this.children.map((c) => c.textContent).join('');
-    }
-    return this._textContent;
-  }
-
-  addEventListener(type, fn) {
-    if (!this._listeners.has(type)) this._listeners.set(type, new Set());
-    this._listeners.get(type).add(fn);
-  }
-
-  removeEventListener(type, fn) {
-    this._listeners.get(type)?.delete(fn);
-  }
-
-  dispatchEvent(evt) {
-    const set = this._listeners.get(evt?.type);
-    if (set) {
-      for (const fn of set) fn(evt);
-    }
-    return true;
-  }
-
-  querySelector(sel) {
-    for (const ch of this.children) {
-      if (sel.startsWith('#') && ch.id === sel.slice(1)) return ch;
-      if (sel.startsWith('.') && ch.className.split(/\s+/).includes(sel.slice(1))) return ch;
-      const nested = ch.querySelector?.(sel);
-      if (nested) return nested;
-    }
-    return null;
-  }
-}
 
 export function createHeadlessDialogueDomEnvironment() {
-  const docListeners = new Map();
-  const doc = {
-    head: null,
-    body: null,
-    createElement(tag) {
-      return new _HeadlessElementStub(tag, doc);
-    },
-    getElementById(id) {
-      return doc.head?.querySelector(`#${id}`) || doc.body?.querySelector(`#${id}`) || null;
-    },
-    addEventListener(type, fn) {
-      if (!docListeners.has(type)) docListeners.set(type, new Set());
-      docListeners.get(type).add(fn);
-    },
-    removeEventListener(type, fn) {
-      docListeners.get(type)?.delete(fn);
-    },
-    dispatchEvent(evt) {
-      const set = docListeners.get(evt?.type);
-      if (set) {
-        for (const fn of set) fn(evt);
-      }
-      return true;
-    }
-  };
-  doc.head = new _HeadlessElementStub('HEAD', doc);
-  doc.body = new _HeadlessElementStub('BODY', doc);
-  return doc;
+  return createHeadlessUiDom();
 }
 
 // ============================================================================
-// 5. InteractiveDialogueModalUI — Main Bottom-20% View Controller
+// 5. InteractiveDialogueModalUI - ModalManager + ViewBinding + KeyedList Controller
 // ============================================================================
 
 export class InteractiveDialogueModalUI {
@@ -861,21 +784,46 @@ export class InteractiveDialogueModalUI {
     this.onCameraPoseUpdated = typeof options.onCameraPoseUpdated === 'function' ? options.onCameraPoseUpdated : null;
     this.onDialogueClosed = typeof options.onDialogueClosed === 'function' ? options.onDialogueClosed : null;
 
+    this._modalId = typeof options.modalId === 'string' && options.modalId.trim()
+      ? options.modalId.trim()
+      : 'interactive_npc_dialogue';
+    this._ownerId = typeof options.owner === 'string' && options.owner.trim()
+      ? options.owner.trim()
+      : 'InteractiveDialogueModalUI';
+    this._pauseWorld = Boolean(options.pauseWorld ?? options.pausesWorld ?? true);
+    this._blockWorldInput = options.blockWorldInput !== undefined ? Boolean(options.blockWorldInput) : true;
+
+    this._ownsModalManager = !(options.modalManager instanceof ModalManager);
+    this.modalManager =
+      options.modalManager instanceof ModalManager
+        ? options.modalManager
+        : new ModalManager({
+            documentRef: this.doc,
+            portalParent: this.mountParent,
+            worldClock: options.worldClock || options.clock || null,
+            inputRouter: options.inputRouter || options.inputContextStack || null,
+            focusManager: options.focusManager || null
+          });
+
     this._isOpen = false;
+    this._closingInProgress = false;
     this._activeNpcId = null;
     this._playerContext = {};
     this._queuedLinesZh = [];
+    this._currentSpeakerNameZh = '';
+    this._currentSpeakerTitleZh = '';
     this._currentSpokenLineZh = '';
     this._currentGestureCueZh = '';
     this._currentDemeanorBadgeZh = '神色温和';
     this._lastUnlockWhisperZh = '';
+    this._lastUnlockIconId = 'item_wax_sealed_scroll';
     this._activeSubDrawer = '';
     this._currentTopicChips = [];
     this._lastCameraPose = null;
+    this._activeModalHandle = null;
 
     this._ensureStylesInjected();
     this._buildDomTree();
-    this._bindKeyHandler();
   }
 
   _ensureStylesInjected() {
@@ -907,13 +855,17 @@ export class InteractiveDialogueModalUI {
 
     const nameEl = this.doc.createElement('span');
     nameEl.className = 'v19-ots-speaker-name';
+    nameEl.setAttribute('data-bind-text', 'speakerNameZh');
+
     const demeanorEl = this.doc.createElement('span');
     demeanorEl.className = 'v19-ots-demeanor-pill';
+    demeanorEl.setAttribute('data-bind-text', 'demeanorBadgeZh');
     titleRow.appendChild(nameEl);
     titleRow.appendChild(demeanorEl);
 
     const roleEl = this.doc.createElement('span');
     roleEl.className = 'v19-ots-speaker-role';
+    roleEl.setAttribute('data-bind-text', 'speakerTitleZh');
     speakerCol.appendChild(titleRow);
     speakerCol.appendChild(roleEl);
 
@@ -923,18 +875,29 @@ export class InteractiveDialogueModalUI {
 
     const gestureEl = this.doc.createElement('div');
     gestureEl.className = 'v19-ots-gesture-cue';
+    gestureEl.setAttribute('data-bind-text', 'gestureCueZh');
+    gestureEl.setAttribute('data-bind-visible', 'showGesture');
+
     const spokenEl = this.doc.createElement('div');
     spokenEl.className = 'v19-ots-spoken-line';
+    spokenEl.setAttribute('data-bind-text', 'spokenLineZh');
     lineStage.appendChild(gestureEl);
     lineStage.appendChild(spokenEl);
 
     const unlockToastEl = this.doc.createElement('span');
     unlockToastEl.className = 'v19-ots-unlock-toast-pill';
     unlockToastEl.setAttribute('data-hook', 'specialistUnlockToast');
+    unlockToastEl.setAttribute('data-bind-visible', 'hasUnlockWhisper');
     unlockToastEl.hidden = true;
+    const unlockIconEl = _createVoxelIconElement(this.doc, 'item_wax_sealed_scroll', 18, 'v19-ots-unlock-icon');
+    const unlockTextEl = this.doc.createElement('span');
+    unlockTextEl.setAttribute('data-bind-text', 'unlockWhisperZh');
+    unlockToastEl.appendChild(unlockIconEl);
+    unlockToastEl.appendChild(unlockTextEl);
 
     const nextHintEl = this.doc.createElement('span');
     nextHintEl.className = 'v19-ots-next-prompt';
+    nextHintEl.setAttribute('data-bind-visible', 'hasQueuedNextBeat');
     nextHintEl.textContent = '空格继续';
     nextHintEl.hidden = true;
     nextHintEl.addEventListener('click', () => this.advanceSpokenBeat());
@@ -946,6 +909,7 @@ export class InteractiveDialogueModalUI {
 
     const subDrawer = this.doc.createElement('div');
     subDrawer.className = 'v19-ots-inline-subdrawer';
+    subDrawer.setAttribute('data-bind-visible', 'hasActiveSubDrawer');
     subDrawer.hidden = true;
     subDrawer.addEventListener('click', (evt) => this._handleSubDrawerClick(evt));
 
@@ -970,36 +934,93 @@ export class InteractiveDialogueModalUI {
       gestureEl,
       spokenEl,
       unlockToastEl,
+      unlockIconEl,
+      unlockTextEl,
       nextHintEl,
       subDrawer,
       chipsBar
     };
   }
 
-  _bindKeyHandler() {
-    this._onKeyDown = (evt) => {
-      if (!this._isOpen) return;
-      const key = String(evt?.key || '');
-      if (key === 'Escape') {
-        if (this._activeSubDrawer) {
-          this._closeSubDrawer();
-        } else {
-          this.closeDialogue();
-        }
-      } else if (key === ' ' || key === 'Spacebar' || key === 'Enter') {
-        if (this._queuedLinesZh.length > 0) {
-          evt?.preventDefault?.();
-          this.advanceSpokenBeat();
-        }
+  /**
+   * Controlled keyboard / semantic action handler invoked by ModalManager / InputRouter.
+   * Zero private window or document keydown listeners are registered.
+   *
+   * @param {string | { id?: string, key?: string, phase?: string }} actionOrKey
+   * @returns {boolean} True if the action was consumed.
+   */
+  handleDialogueKeyAction(actionOrKey) {
+    if (!this._isOpen) return false;
+    if (typeof actionOrKey === 'object' && actionOrKey !== null && actionOrKey.phase && actionOrKey.phase !== 'pressed') {
+      return false;
+    }
+
+    const rawToken =
+      typeof actionOrKey === 'string'
+        ? actionOrKey
+        : String(actionOrKey?.id || actionOrKey?.key || '');
+
+    if (
+      rawToken === 'Escape' ||
+      rawToken === 'escape' ||
+      rawToken === 'ui_cancel' ||
+      rawToken === 'cancel'
+    ) {
+      if (this._activeSubDrawer) {
+        this._closeSubDrawer();
+      } else {
+        this.closeDialogue();
       }
-    };
-    this.doc?.addEventListener?.('keydown', this._onKeyDown);
+      return true;
+    }
+
+    if (
+      rawToken === ' ' ||
+      rawToken === 'Space' ||
+      rawToken === 'Spacebar' ||
+      rawToken === 'Enter' ||
+      rawToken === 'ui_confirm' ||
+      rawToken === 'dialogue_advance' ||
+      rawToken === 'advance'
+    ) {
+      if (this._queuedLinesZh.length > 0) {
+        this.advanceSpokenBeat();
+        return true;
+      }
+      return false;
+    }
+
+    const digitMatch = rawToken.match(/^(?:dialogue_choice_|Digit)?([1-6])$/);
+    if (digitMatch) {
+      const chipIdx = Number.parseInt(digitMatch[1], 10) - 1;
+      const chip = this._currentTopicChips[chipIdx];
+      if (chip && chip.enabled !== false) {
+        this.triggerTopicChip(chip.chipId);
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  _patchBoundView() {
+    ViewBinding.patch(this.elements.root, {
+      speakerNameZh: this._currentSpeakerNameZh,
+      speakerTitleZh: this._currentSpeakerTitleZh,
+      demeanorBadgeZh: this._currentDemeanorBadgeZh,
+      gestureCueZh: this._currentGestureCueZh,
+      showGesture: this._activeSubDrawer === '',
+      spokenLineZh: this._currentSpokenLineZh,
+      hasUnlockWhisper: this._lastUnlockWhisperZh.length > 0,
+      unlockWhisperZh: this._lastUnlockWhisperZh,
+      hasQueuedNextBeat: this._queuedLinesZh.length > 0,
+      hasActiveSubDrawer: this._activeSubDrawer !== ''
+    });
   }
 
   _clearUnlockToast() {
     this._lastUnlockWhisperZh = '';
-    this.elements.unlockToastEl.hidden = true;
-    this.elements.unlockToastEl.innerHTML = '';
+    this._patchBoundView();
   }
 
   _applySpecialistUnlockToastIfAny(outcome = {}) {
@@ -1009,8 +1030,9 @@ export class InteractiveDialogueModalUI {
       return null;
     }
     this._lastUnlockWhisperZh = formatted.textZh;
-    this.elements.unlockToastEl.innerHTML = formatted.html;
-    this.elements.unlockToastEl.hidden = false;
+    this._lastUnlockIconId = formatted.iconId || 'item_wax_sealed_scroll';
+    _patchVoxelIconElement(this.elements.unlockIconEl, this._lastUnlockIconId, 18);
+    this._patchBoundView();
 
     const payload = {
       npcId: this._activeNpcId,
@@ -1024,7 +1046,8 @@ export class InteractiveDialogueModalUI {
   }
 
   /**
-   * Opens the bottom-20% over-the-shoulder dialogue strip for the target NPC.
+   * Opens the bottom-20% over-the-shoulder dialogue strip for the target NPC
+   * inside the unified ModalManager Portal stack.
    */
   openDialogue(npcIdOrSpec, playerContext = {}) {
     this._playerContext = { ...playerContext };
@@ -1038,7 +1061,7 @@ export class InteractiveDialogueModalUI {
     this._currentTopicChips = session.uiCard.topicChips;
     this._currentDemeanorBadgeZh =
       QUALITATIVE_DEMEANOR_BADGES_ZH[session.uiCard.greetingGestureId] || '神色温和';
-    this._clearUnlockToast();
+    this._lastUnlockWhisperZh = '';
 
     this._queuedLinesZh = [];
     if (Array.isArray(session.perceptionCandidates) && session.perceptionCandidates.length > 1) {
@@ -1048,13 +1071,45 @@ export class InteractiveDialogueModalUI {
       }
     }
 
+    this._currentSpeakerNameZh = _stripQuotesAndNumericLeak(session.uiCard.speakerNameZh);
+    this._currentSpeakerTitleZh = _stripQuotesAndNumericLeak(session.uiCard.speakerTitleZh);
     this._currentGestureCueZh = _trimSingleScreenLine(_stripQuotesAndNumericLeak(session.uiCard.workPauseCueZh), 34);
     this._currentSpokenLineZh = _trimSingleScreenLine(_stripQuotesAndNumericLeak(session.uiCard.spokenLineZh), 38);
 
-    this._syncHeaderAndLine(session.uiCard.speakerNameZh, session.uiCard.speakerTitleZh);
-    this._closeSubDrawer();
-    this._renderChipsRow();
     this.elements.root.hidden = false;
+    this._reconcileSubDrawerItems([]);
+    this._renderChipsRow();
+    this._patchBoundView();
+
+    this._activeModalHandle = this.modalManager.open({
+      id: this._modalId,
+      owner: this._ownerId,
+      layer: 'modal',
+      pauseWorld: this._pauseWorld,
+      pauseReason: 'dialogue',
+      inputContext: 'dialogue',
+      blockWorldInput: this._blockWorldInput,
+      closeOnEscape: true,
+      restoreFocus: true,
+      initialFocusSelector: '.v19-ots-topic-chip-btn:not([disabled])',
+      ariaLabel: 'NPC 当面交谈底栏',
+      element: this.elements.root,
+      preserveElement: true,
+      triggerElement: playerContext.triggerElement || null,
+      onEscape: () => {
+        if (this._activeSubDrawer) {
+          this._closeSubDrawer();
+          return true;
+        }
+        return false;
+      },
+      onAction: (action) => this.handleDialogueKeyAction(action),
+      onClose: () => {
+        if (this._isOpen && !this._closingInProgress) {
+          this._finalizeDialogueClose();
+        }
+      }
+    });
 
     if (this.onCameraPoseUpdated) {
       this.onCameraPoseUpdated(session.cameraPose);
@@ -1065,30 +1120,162 @@ export class InteractiveDialogueModalUI {
 
   _syncHeaderAndLine(speakerNameZh, speakerTitleZh) {
     if (speakerNameZh !== undefined) {
-      this.elements.nameEl.textContent = _stripQuotesAndNumericLeak(speakerNameZh);
+      this._currentSpeakerNameZh = _stripQuotesAndNumericLeak(speakerNameZh);
     }
     if (speakerTitleZh !== undefined) {
-      this.elements.roleEl.textContent = _stripQuotesAndNumericLeak(speakerTitleZh);
+      this._currentSpeakerTitleZh = _stripQuotesAndNumericLeak(speakerTitleZh);
     }
-    this.elements.demeanorEl.textContent = _stripQuotesAndNumericLeak(this._currentDemeanorBadgeZh);
-    this.elements.gestureEl.textContent = this._currentGestureCueZh;
-    this.elements.spokenEl.textContent = this._currentSpokenLineZh;
-    this.elements.nextHintEl.hidden = this._queuedLinesZh.length === 0;
+    this._currentDemeanorBadgeZh = _stripQuotesAndNumericLeak(this._currentDemeanorBadgeZh);
+    this._patchBoundView();
   }
 
   _renderChipsRow() {
-    this.elements.chipsBar.innerHTML = renderSixTopicChipsBar(
-      this._currentTopicChips,
-      this._activeSubDrawer
-    );
+    const sourceChips =
+      Array.isArray(this._currentTopicChips) && this._currentTopicChips.length > 0
+        ? this._currentTopicChips
+        : SIX_DIALOGUE_TOPIC_CHIPS;
+
+    const barItems = [
+      ...sourceChips.map((ch) => ({
+        key: ch.chipId,
+        isLeave: false,
+        chipId: ch.chipId,
+        labelZh: ch.labelZh,
+        subtitleZh: ch.subtitleZh || ch.labelZh,
+        voxelIconId: ch.voxelIconId || ch.chipId,
+        enabled: ch.enabled !== false,
+        active: this._activeSubDrawer === ch.chipId
+      })),
+      {
+        key: '__dialogue_leave__',
+        isLeave: true,
+        labelZh: '告辞 (Esc)',
+        voxelIconId: 'chrome_voxel_close'
+      }
+    ];
+
+    KeyedList.reconcile(this.elements.chipsBar, barItems, {
+      documentRef: this.doc,
+      virtual: false,
+      keyFn: (item) => item.key,
+      createRow: (item, _idx, d) => {
+        const btn = d.createElement('button');
+        btn.setAttribute('type', 'button');
+        if (item.isLeave) {
+          btn.className = 'v19-ots-leave-btn';
+          btn.setAttribute('data-dialogue-action', 'leave');
+          const icon = _createVoxelIconElement(d, 'chrome_voxel_close', 20, 'v19-ots-close-icon');
+          const span = d.createElement('span');
+          span.textContent = item.labelZh;
+          btn.appendChild(icon);
+          btn.appendChild(span);
+        } else {
+          btn.className = 'v19-ots-topic-chip-btn';
+          btn.setAttribute('data-chip-id', item.chipId);
+          const icon = _createVoxelIconElement(d, item.voxelIconId, 24, 'v19-ots-chip-icon');
+          const span = d.createElement('span');
+          span.setAttribute('data-bind-text', 'labelZh');
+          btn.appendChild(icon);
+          btn.appendChild(span);
+        }
+        return btn;
+      },
+      patchRow: (btn, item) => {
+        if (item.isLeave) return;
+        const activeStr = item.active ? 'true' : 'false';
+        if (btn.getAttribute('data-active') !== activeStr) {
+          btn.setAttribute('data-active', activeStr);
+        }
+        if (btn.getAttribute('title') !== item.subtitleZh) {
+          btn.setAttribute('title', item.subtitleZh);
+        }
+        if (!item.enabled) {
+          if (!btn.hasAttribute('disabled')) {
+            btn.setAttribute('disabled', '');
+            btn.disabled = true;
+          }
+        } else if (btn.hasAttribute('disabled') || btn.disabled) {
+          btn.removeAttribute('disabled');
+          btn.disabled = false;
+        }
+        const img = btn.children[0];
+        _patchVoxelIconElement(img, item.voxelIconId, 24);
+        ViewBinding.patch(btn, { labelZh: item.labelZh });
+      }
+    });
+  }
+
+  _reconcileSubDrawerItems(drawerDescriptors = []) {
+    KeyedList.reconcile(this.elements.subDrawer, drawerDescriptors, {
+      documentRef: this.doc,
+      virtual: false,
+      keyFn: (d) => d.key,
+      createRow: (desc, _idx, d) => {
+        if (desc.kind === 'label') {
+          const span = d.createElement('span');
+          span.className = 'v19-ots-subdrawer-label';
+          span.setAttribute('data-bind-text', 'textZh');
+          return span;
+        }
+        if (desc.kind === 'gift_slot') {
+          const btn = d.createElement('button');
+          btn.setAttribute('type', 'button');
+          btn.className = 'v19-ots-gift-slot-btn';
+          const img = _createVoxelIconElement(d, desc.voxelIconId, 44, 'v19-ots-gift-voxel', desc.nameZh);
+          btn.appendChild(img);
+          return btn;
+        }
+        // hire_premises_group
+        const group = d.createElement('div');
+        group.className = 'v19-ots-hire-premises-group';
+        const label = d.createElement('span');
+        label.className = 'v19-ots-subdrawer-label';
+        label.setAttribute('data-bind-text', 'premisesHeaderZh');
+        group.appendChild(label);
+        for (const role of desc.roles) {
+          const rBtn = d.createElement('button');
+          rBtn.setAttribute('type', 'button');
+          rBtn.className = 'v19-ots-hire-role-btn';
+          rBtn.setAttribute('data-hire-premises-id', desc.premisesId);
+          rBtn.setAttribute('data-hire-premises-name', desc.premisesName);
+          rBtn.setAttribute('data-hire-role-id', role.roleId);
+          rBtn.setAttribute('data-hire-role-label', role.labelZh);
+          rBtn.appendChild(
+            _createVoxelIconElement(d, role.voxelIconId, 18, 'v19-ots-role-icon')
+          );
+          const rSpan = d.createElement('span');
+          rSpan.textContent = role.labelZh;
+          rBtn.appendChild(rSpan);
+          group.appendChild(rBtn);
+        }
+        return group;
+      },
+      patchRow: (el, desc) => {
+        if (desc.kind === 'label') {
+          ViewBinding.patch(el, { textZh: desc.textZh });
+        } else if (desc.kind === 'gift_slot') {
+          if (el.getAttribute('data-gift-item-id') !== desc.itemId) {
+            el.setAttribute('data-gift-item-id', desc.itemId);
+          }
+          if (el.getAttribute('data-gift-name') !== desc.nameZh) {
+            el.setAttribute('data-gift-name', desc.nameZh);
+          }
+          if (el.getAttribute('title') !== desc.nameZh) {
+            el.setAttribute('title', desc.nameZh);
+          }
+          _patchVoxelIconElement(el.children[0], desc.voxelIconId, 44, desc.nameZh);
+        } else if (desc.kind === 'hire_group') {
+          ViewBinding.patch(el, { premisesHeaderZh: `${desc.premisesName}：` });
+        }
+      }
+    });
   }
 
   _closeSubDrawer() {
     this._activeSubDrawer = '';
-    this.elements.subDrawer.hidden = true;
-    this.elements.subDrawer.innerHTML = '';
-    this.elements.gestureEl.hidden = false;
+    this._reconcileSubDrawerItems([]);
     this._renderChipsRow();
+    this._patchBoundView();
   }
 
   /**
@@ -1099,8 +1286,7 @@ export class InteractiveDialogueModalUI {
       return this.getUiSnapshot();
     }
     this._currentSpokenLineZh = _trimSingleScreenLine(_stripQuotesAndNumericLeak(this._queuedLinesZh.shift()), 38);
-    this.elements.spokenEl.textContent = this._currentSpokenLineZh;
-    this.elements.nextHintEl.hidden = this._queuedLinesZh.length === 0;
+    this._patchBoundView();
     return this.getUiSnapshot();
   }
 
@@ -1146,7 +1332,11 @@ export class InteractiveDialogueModalUI {
 
     if (res.outcome?.gestureId && QUALITATIVE_DEMEANOR_BADGES_ZH[res.outcome.gestureId]) {
       this._currentDemeanorBadgeZh = QUALITATIVE_DEMEANOR_BADGES_ZH[res.outcome.gestureId];
-    } else if (res.outcome?.giftReactionTone === 'delighted_favorite' || res.outcome?.hireAccepted === true || res.outcome?.lessonGranted === true) {
+    } else if (
+      res.outcome?.giftReactionTone === 'delighted_favorite' ||
+      res.outcome?.hireAccepted === true ||
+      res.outcome?.lessonGranted === true
+    ) {
       this._currentDemeanorBadgeZh = '熟络点头';
     }
     this._applySpecialistUnlockToastIfAny(res.outcome);
@@ -1175,10 +1365,22 @@ export class InteractiveDialogueModalUI {
     const gifts = filterGiftableInventoryItems(
       this._playerContext.inventory ?? this._playerContext.playerInventory ?? null
     );
-    this.elements.gestureEl.hidden = true;
-    this.elements.subDrawer.innerHTML = renderInlineGiftStripHtml(gifts);
-    this.elements.subDrawer.hidden = false;
+    const descriptors =
+      gifts.length === 0
+        ? [{ key: 'gift_empty_label', kind: 'label', textZh: '行囊暂无可赠花束或酒食' }]
+        : [
+            { key: 'gift_prefix_label', kind: 'label', textZh: '赠礼：' },
+            ...gifts.map((item) => ({
+              key: `gift_${item.itemId}`,
+              kind: 'gift_slot',
+              itemId: item.itemId,
+              nameZh: item.nameZh,
+              voxelIconId: item.voxelIconId || item.itemId
+            }))
+          ];
+    this._reconcileSubDrawerItems(descriptors);
     this._renderChipsRow();
+    this._patchBoundView();
     return gifts;
   }
 
@@ -1187,10 +1389,32 @@ export class InteractiveDialogueModalUI {
     const premises = Array.isArray(this._playerContext.leasedPremises)
       ? this._playerContext.leasedPremises
       : [];
-    this.elements.gestureEl.hidden = true;
-    this.elements.subDrawer.innerHTML = renderInlineHirelingRoleStripHtml(premises);
-    this.elements.subDrawer.hidden = false;
+    const descriptors =
+      premises.length === 0
+        ? [{ key: 'hire_empty_label', kind: 'label', textZh: '尚无租契铺面，可先赴街铺木牌承租' }]
+        : premises.slice(0, 3).map((prem) => {
+            const premId = String(prem.id || prem.premisesId || 'leased_riverside_tavern');
+            const premName = _trimSingleScreenLine(String(prem.nameZh || prem.titleZh || '临河小酒馆'), 10);
+            const rawRoles =
+              Array.isArray(prem.availableRoles) && prem.availableRoles.length > 0
+                ? prem.availableRoles
+                : DEFAULT_LEASED_PREMISES_ROLE_CHIPS;
+            const roles = rawRoles.map((r) => ({
+              roleId: String(r.roleId || r.id || 'shopkeeper'),
+              labelZh: _trimSingleScreenLine(String(r.labelZh || '掌柜'), 6),
+              voxelIconId: r.voxelIconId || 'item_ornate_brass_key'
+            }));
+            return {
+              key: `hire_group_${premId}`,
+              kind: 'hire_group',
+              premisesId: premId,
+              premisesName: premName,
+              roles
+            };
+          });
+    this._reconcileSubDrawerItems(descriptors);
     this._renderChipsRow();
+    this._patchBoundView();
     return premises;
   }
 
@@ -1372,10 +1596,7 @@ export class InteractiveDialogueModalUI {
     });
   }
 
-  /**
-   * Closes the dialogue bar, triggers farewell line, and restores unobstructed 100% 3D view.
-   */
-  closeDialogue() {
+  _finalizeDialogueClose() {
     if (!this._isOpen) return null;
     const npcId = this._activeNpcId;
     const farewell = npcId ? this.director.endDialogueSession(npcId) : null;
@@ -1384,14 +1605,37 @@ export class InteractiveDialogueModalUI {
     this._isOpen = false;
     this._activeNpcId = null;
     this._queuedLinesZh = [];
-    this._clearUnlockToast();
-    this._closeSubDrawer();
+    this._lastUnlockWhisperZh = '';
+    this._activeSubDrawer = '';
+    this._activeModalHandle = null;
+    this._reconcileSubDrawerItems([]);
+    this._renderChipsRow();
+    this._patchBoundView();
     this.elements.root.hidden = true;
 
     if (this.onDialogueClosed) {
       this.onDialogueClosed(farewell);
     }
     this._emitCustomDomEvent('cinder:npc-dialogue-closed', farewell);
+    return farewell;
+  }
+
+  /**
+   * Closes the dialogue bar through ModalManager, triggers farewell line, releases
+   * PauseToken/InputContext, restores prior focus, and restores unobstructed 3D view.
+   */
+  closeDialogue() {
+    if (!this._isOpen) return null;
+    this._closingInProgress = true;
+    let farewell = null;
+    try {
+      farewell = this._finalizeDialogueClose();
+      if (this.modalManager && this.modalManager.isOpen(this._modalId)) {
+        this.modalManager.close(this._modalId, 'cancelled');
+      }
+    } finally {
+      this._closingInProgress = false;
+    }
     return farewell;
   }
 
@@ -1425,12 +1669,17 @@ export class InteractiveDialogueModalUI {
     const gestureAttr = e.gestureEl.hidden ? ' hidden' : '';
     const unlockAttr = e.unlockToastEl.hidden ? ' hidden' : '';
     const nextAttr = e.nextHintEl.hidden ? ' hidden' : '';
-    return `<section id="v19-ots-dialogue-bar" class="v19-ots-dialogue-anchor" style="max-height:${INTERACTIVE_DIALOGUE_BAR_MAX_HEIGHT_PX}px;"${rootAttr}><div class="v19-ots-top-row"><div class="v19-ots-speaker-badge"><div class="v19-ots-speaker-title-row"><span class="v19-ots-speaker-name">${_escHtml(e.nameEl.textContent)}</span><span class="v19-ots-demeanor-pill">${_escHtml(e.demeanorEl.textContent)}</span></div><span class="v19-ots-speaker-role">${_escHtml(e.roleEl.textContent)}</span></div><div class="v19-ots-line-stage"><div class="v19-ots-gesture-cue"${gestureAttr}>${_escHtml(e.gestureEl.textContent)}</div><div class="v19-ots-spoken-line">${_escHtml(e.spokenEl.textContent)}</div></div><span class="v19-ots-unlock-toast-pill" data-hook="specialistUnlockToast"${unlockAttr}>${e.unlockToastEl.innerHTML}</span><span class="v19-ots-next-prompt"${nextAttr}>${_escHtml(e.nextHintEl.textContent)}</span></div><div class="v19-ots-inline-subdrawer"${subAttr}>${e.subDrawer.innerHTML}</div><div class="v19-ots-chips-bar">${e.chipsBar.innerHTML}</div></section>`;
+    const unlockInner = e.unlockToastEl.hidden ? '' : e.unlockToastEl.innerHTML;
+    return `<section id="v19-ots-dialogue-bar" class="v19-ots-dialogue-anchor" style="max-height:${INTERACTIVE_DIALOGUE_BAR_MAX_HEIGHT_PX}px;"${rootAttr}><div class="v19-ots-top-row"><div class="v19-ots-speaker-badge"><div class="v19-ots-speaker-title-row"><span class="v19-ots-speaker-name">${_escHtml(e.nameEl.textContent)}</span><span class="v19-ots-demeanor-pill">${_escHtml(e.demeanorEl.textContent)}</span></div><span class="v19-ots-speaker-role">${_escHtml(e.roleEl.textContent)}</span></div><div class="v19-ots-line-stage"><div class="v19-ots-gesture-cue"${gestureAttr}>${_escHtml(e.gestureEl.textContent)}</div><div class="v19-ots-spoken-line">${_escHtml(e.spokenEl.textContent)}</div></div><span class="v19-ots-unlock-toast-pill" data-hook="specialistUnlockToast"${unlockAttr}>${unlockInner}</span><span class="v19-ots-next-prompt"${nextAttr}>${_escHtml(e.nextHintEl.textContent)}</span></div><div class="v19-ots-inline-subdrawer"${subAttr}>${e.subDrawer.innerHTML}</div><div class="v19-ots-chips-bar">${e.chipsBar.innerHTML}</div></section>`;
   }
 
   destroy() {
     this.closeDialogue();
-    this.doc?.removeEventListener?.('keydown', this._onKeyDown);
+    if (this._ownsModalManager && this.modalManager) {
+      this.modalManager.dispose();
+    } else if (this.modalManager) {
+      this.modalManager.disposeByOwner(this._ownerId);
+    }
     this.elements?.root?.remove?.();
   }
 }

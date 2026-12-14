@@ -1,0 +1,2128 @@
+{
+  "version": 1,
+  "contractVersion": 1,
+  "glyphs": {
+    "ui.map": {
+      "id": "ui.map",
+      "semantic": "Folded three-panel cartographer map",
+      "category": "navigation",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/ui.map.svg",
+      "spriteSymbolId": "cc-glyph-ui-map",
+      "labelKey": "glyph.ui.map",
+      "aliases": [
+        "icon_map",
+        "map",
+        "hud_world_map_scroll",
+        "sys_overskill_scroll"
+      ],
+      "revision": 1
+    },
+    "ui.compass": {
+      "id": "ui.compass",
+      "semantic": "Four-point directional mariner compass rose",
+      "category": "navigation",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/ui.compass.svg",
+      "spriteSymbolId": "cc-glyph-ui-compass",
+      "labelKey": "glyph.ui.compass",
+      "aliases": [
+        "icon_compass",
+        "compass",
+        "tool_brass_compass",
+        "sys_world_compass",
+        "icon_expedition"
+      ],
+      "revision": 1
+    },
+    "ui.journal": {
+      "id": "ui.journal",
+      "semantic": "Bound chronicle codex tome with ribbon bookmark",
+      "category": "navigation",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/ui.journal.svg",
+      "spriteSymbolId": "cc-glyph-ui-journal",
+      "labelKey": "glyph.ui.journal",
+      "aliases": [
+        "icon_book",
+        "book",
+        "lore",
+        "journal",
+        "codex",
+        "hud_chronicle_codex",
+        "sys_chronicle_tome"
+      ],
+      "revision": 1
+    },
+    "ui.quest_scroll": {
+      "id": "ui.quest_scroll",
+      "semantic": "Unrolled parchment decree scroll with wax seal",
+      "category": "navigation",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/ui.quest_scroll.svg",
+      "spriteSymbolId": "cc-glyph-ui-quest-scroll",
+      "labelKey": "glyph.ui.quest_scroll",
+      "aliases": [
+        "icon_scroll",
+        "scroll",
+        "item_wax_sealed_scroll",
+        "sys_guild_scroll",
+        "icon_encounter_scroll",
+        "encounter"
+      ],
+      "revision": 1
+    },
+    "ui.inventory": {
+      "id": "ui.inventory",
+      "semantic": "Buckled adventurer leather knapsack",
+      "category": "navigation",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/ui.inventory.svg",
+      "spriteSymbolId": "cc-glyph-ui-inventory",
+      "labelKey": "glyph.ui.inventory",
+      "aliases": [
+        "icon_pack",
+        "pack",
+        "bag",
+        "inventory",
+        "hud_backpack_knapsack",
+        "item_dimensional_bag",
+        "icon_dimensional_storage_pouch"
+      ],
+      "revision": 1
+    },
+    "ui.save": {
+      "id": "ui.save",
+      "semantic": "Royal wax seal stamp and inscribed tablet",
+      "category": "navigation",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/ui.save.svg",
+      "spriteSymbolId": "cc-glyph-ui-save",
+      "labelKey": "glyph.ui.save",
+      "aliases": [
+        "icon_save",
+        "save",
+        "hud_save_wax_tablet",
+        "icon_wax_seal",
+        "icon_wax_seal_gold"
+      ],
+      "revision": 1
+    },
+    "ui.settings": {
+      "id": "ui.settings",
+      "semantic": "Eight-tooth precision brass clockwork cogwheel",
+      "category": "navigation",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/ui.settings.svg",
+      "spriteSymbolId": "cc-glyph-ui-settings",
+      "labelKey": "glyph.ui.settings",
+      "aliases": [
+        "icon_gear",
+        "gear",
+        "settings",
+        "hud_gear_settings"
+      ],
+      "revision": 1
+    },
+    "ui.close": {
+      "id": "ui.close",
+      "semantic": "Heraldic saltire cross close emblem",
+      "category": "navigation",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/ui.close.svg",
+      "spriteSymbolId": "cc-glyph-ui-close",
+      "labelKey": "glyph.ui.close",
+      "aliases": [
+        "icon_close",
+        "close",
+        "x",
+        "chrome_voxel_close"
+      ],
+      "revision": 1
+    },
+    "ui.back": {
+      "id": "ui.back",
+      "semantic": "Leftward notched return spear-chevron",
+      "category": "navigation",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/ui.back.svg",
+      "spriteSymbolId": "cc-glyph-ui-back",
+      "labelKey": "glyph.ui.back",
+      "aliases": [
+        "icon_back",
+        "back",
+        "return"
+      ],
+      "revision": 1
+    },
+    "ui.chevron_down": {
+      "id": "ui.chevron_down",
+      "semantic": "Collapsible section double-bevel downward chevron",
+      "category": "navigation",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/ui.chevron_down.svg",
+      "spriteSymbolId": "cc-glyph-ui-chevron-down",
+      "labelKey": "glyph.ui.chevron_down",
+      "aliases": [
+        "icon_chevron_down",
+        "chevron_down",
+        "chevron",
+        "chrome_voxel_chevron_down"
+      ],
+      "revision": 1
+    },
+    "ui.rotate_left": {
+      "id": "ui.rotate_left",
+      "semantic": "Counter-clockwise stage rotation arc arrow",
+      "category": "navigation",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/ui.rotate_left.svg",
+      "spriteSymbolId": "cc-glyph-ui-rotate-left",
+      "labelKey": "glyph.ui.rotate_left",
+      "aliases": [
+        "icon_rotate_l",
+        "rotate_l",
+        "cam_left",
+        "chrome_voxel_rotate_l"
+      ],
+      "revision": 1
+    },
+    "ui.rotate_right": {
+      "id": "ui.rotate_right",
+      "semantic": "Clockwise stage rotation arc arrow",
+      "category": "navigation",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/ui.rotate_right.svg",
+      "spriteSymbolId": "cc-glyph-ui-rotate-right",
+      "labelKey": "glyph.ui.rotate_right",
+      "aliases": [
+        "icon_rotate_r",
+        "rotate_r",
+        "cam_right",
+        "chrome_voxel_rotate_r"
+      ],
+      "revision": 1
+    },
+    "ui.recenter": {
+      "id": "ui.recenter",
+      "semantic": "Surveyor sighting reticle crosshair",
+      "category": "navigation",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/ui.recenter.svg",
+      "spriteSymbolId": "cc-glyph-ui-recenter",
+      "labelKey": "glyph.ui.recenter",
+      "aliases": [
+        "icon_recenter",
+        "recenter",
+        "home",
+        "chrome_voxel_recenter",
+        "icon_target"
+      ],
+      "revision": 1
+    },
+    "ui.deduction": {
+      "id": "ui.deduction",
+      "semantic": "Interlocking celestial armillary astrolabe rings",
+      "category": "navigation",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/ui.deduction.svg",
+      "spriteSymbolId": "cc-glyph-ui-deduction",
+      "labelKey": "glyph.ui.deduction",
+      "aliases": [
+        "icon_deduction",
+        "deduction",
+        "astrolabe",
+        "hud_astrolabe_deduction",
+        "icon_round_table",
+        "round_table"
+      ],
+      "revision": 1
+    },
+    "ability.str": {
+      "id": "ability.str",
+      "semantic": "Plated iron war-gauntlet crest for Strength",
+      "category": "ability",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/ability.str.svg",
+      "spriteSymbolId": "cc-glyph-ability-str",
+      "labelKey": "glyph.ability.str",
+      "aliases": [
+        "attr_str",
+        "str",
+        "strength"
+      ],
+      "revision": 1
+    },
+    "ability.dex": {
+      "id": "ability.dex",
+      "semantic": "Fletched swiftness wind-arrow crest for Dexterity",
+      "category": "ability",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/ability.dex.svg",
+      "spriteSymbolId": "cc-glyph-ability-dex",
+      "labelKey": "glyph.ability.dex",
+      "aliases": [
+        "attr_dex",
+        "dex",
+        "dexterity"
+      ],
+      "revision": 1
+    },
+    "ability.con": {
+      "id": "ability.con",
+      "semantic": "Oak-heart ironclad bastion shield for Constitution",
+      "category": "ability",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/ability.con.svg",
+      "spriteSymbolId": "cc-glyph-ability-con",
+      "labelKey": "glyph.ability.con",
+      "aliases": [
+        "attr_con",
+        "con",
+        "constitution"
+      ],
+      "revision": 1
+    },
+    "ability.int": {
+      "id": "ability.int",
+      "semantic": "Open arcane grimoire and astral spark for Intelligence",
+      "category": "ability",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/ability.int.svg",
+      "spriteSymbolId": "cc-glyph-ability-int",
+      "labelKey": "glyph.ability.int",
+      "aliases": [
+        "attr_int",
+        "int",
+        "intelligence"
+      ],
+      "revision": 1
+    },
+    "ability.wis": {
+      "id": "ability.wis",
+      "semantic": "All-seeing inner lantern eye for Wisdom",
+      "category": "ability",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/ability.wis.svg",
+      "spriteSymbolId": "cc-glyph-ability-wis",
+      "labelKey": "glyph.ability.wis",
+      "aliases": [
+        "attr_wis",
+        "wis",
+        "wisdom",
+        "icon_eye",
+        "hud_eye_perception",
+        "icon_true_eye_appraisal_orb",
+        "clue"
+      ],
+      "revision": 1
+    },
+    "ability.cha": {
+      "id": "ability.cha",
+      "semantic": "Three-spire sovereign diadem crown for Charisma",
+      "category": "ability",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/ability.cha.svg",
+      "spriteSymbolId": "cc-glyph-ability-cha",
+      "labelKey": "glyph.ability.cha",
+      "aliases": [
+        "attr_cha",
+        "cha",
+        "charisma",
+        "icon_crown",
+        "crown",
+        "hud_crown_sovereign",
+        "icon_crown_size",
+        "icon_sao_boss_crown",
+        "achievement",
+        "icon_leaderboard"
+      ],
+      "revision": 1
+    },
+    "class.fighter": {
+      "id": "class.fighter",
+      "semantic": "Heater war-shield crossed by knightly broadsword",
+      "category": "class_crest",
+      "viewBox": 32,
+      "source": "art/glyphs/svg/class.fighter.svg",
+      "spriteSymbolId": "cc-glyph-class-fighter",
+      "labelKey": "glyph.class.fighter",
+      "aliases": [
+        "class_fighter",
+        "fighter"
+      ],
+      "revision": 1
+    },
+    "class.wizard": {
+      "id": "class.wizard",
+      "semantic": "Crowned arcane orb cradled atop runic archmage staff",
+      "category": "class_crest",
+      "viewBox": 32,
+      "source": "art/glyphs/svg/class.wizard.svg",
+      "spriteSymbolId": "cc-glyph-class-wizard",
+      "labelKey": "glyph.class.wizard",
+      "aliases": [
+        "class_wizard",
+        "wizard",
+        "wpn_archmage_staff"
+      ],
+      "revision": 1
+    },
+    "class.ranger": {
+      "id": "class.ranger",
+      "semantic": "Drawn recurve hunting bow with nocked twin arrows",
+      "category": "class_crest",
+      "viewBox": 32,
+      "source": "art/glyphs/svg/class.ranger.svg",
+      "spriteSymbolId": "cc-glyph-class-ranger",
+      "labelKey": "glyph.class.ranger",
+      "aliases": [
+        "class_ranger",
+        "ranger"
+      ],
+      "revision": 1
+    },
+    "class.cleric": {
+      "id": "class.cleric",
+      "semantic": "Radiant sun-burst chalice cross and flanged censer",
+      "category": "class_crest",
+      "viewBox": 32,
+      "source": "art/glyphs/svg/class.cleric.svg",
+      "spriteSymbolId": "cc-glyph-class-cleric",
+      "labelKey": "glyph.class.cleric",
+      "aliases": [
+        "class_cleric",
+        "cleric",
+        "wpn_holy_censer_mace"
+      ],
+      "revision": 1
+    },
+    "class.rogue": {
+      "id": "class.rogue",
+      "semantic": "Crossed stiletto daggers framing a shadow lozenge",
+      "category": "class_crest",
+      "viewBox": 32,
+      "source": "art/glyphs/svg/class.rogue.svg",
+      "spriteSymbolId": "cc-glyph-class-rogue",
+      "labelKey": "glyph.class.rogue",
+      "aliases": [
+        "class_rogue",
+        "rogue",
+        "twin_daggers",
+        "wpn_dagger_twin"
+      ],
+      "revision": 1
+    },
+    "class.warlock": {
+      "id": "class.warlock",
+      "semantic": "Eldritch pact horns encircling an abyssal hex-eye",
+      "category": "class_crest",
+      "viewBox": 32,
+      "source": "art/glyphs/svg/class.warlock.svg",
+      "spriteSymbolId": "cc-glyph-class-warlock",
+      "labelKey": "glyph.class.warlock",
+      "aliases": [
+        "class_warlock",
+        "warlock",
+        "wpn_grimoire_tome"
+      ],
+      "revision": 1
+    },
+    "class.paladin": {
+      "id": "class.paladin",
+      "semantic": "Winged templar kite shield and vertical oath greatsword",
+      "category": "class_crest",
+      "viewBox": 32,
+      "source": "art/glyphs/svg/class.paladin.svg",
+      "spriteSymbolId": "cc-glyph-class-paladin",
+      "labelKey": "glyph.class.paladin",
+      "aliases": [
+        "class_paladin",
+        "paladin"
+      ],
+      "revision": 1
+    },
+    "class.barbarian": {
+      "id": "class.barbarian",
+      "semantic": "Double-bitted crescent berserker greataxe",
+      "category": "class_crest",
+      "viewBox": 32,
+      "source": "art/glyphs/svg/class.barbarian.svg",
+      "spriteSymbolId": "cc-glyph-class-barbarian",
+      "labelKey": "glyph.class.barbarian",
+      "aliases": [
+        "class_barbarian",
+        "barbarian",
+        "wpn_battleaxe"
+      ],
+      "revision": 1
+    },
+    "class.bard": {
+      "id": "class.bard",
+      "semantic": "Carved minstrel pear-body lute with rosette sound-hole",
+      "category": "class_crest",
+      "viewBox": 32,
+      "source": "art/glyphs/svg/class.bard.svg",
+      "spriteSymbolId": "cc-glyph-class-bard",
+      "labelKey": "glyph.class.bard",
+      "aliases": [
+        "class_bard",
+        "bard",
+        "wpn_lute_instrument"
+      ],
+      "revision": 1
+    },
+    "class.druid": {
+      "id": "class.druid",
+      "semantic": "Silver crescent moon embracing an antlered oak leaf",
+      "category": "class_crest",
+      "viewBox": 32,
+      "source": "art/glyphs/svg/class.druid.svg",
+      "spriteSymbolId": "cc-glyph-class-druid",
+      "labelKey": "glyph.class.druid",
+      "aliases": [
+        "class_druid",
+        "druid",
+        "wpn_druid_living_staff"
+      ],
+      "revision": 1
+    },
+    "class.monk": {
+      "id": "class.monk",
+      "semantic": "Serene open lotus palm encircled by inner-ki beads",
+      "category": "class_crest",
+      "viewBox": 32,
+      "source": "art/glyphs/svg/class.monk.svg",
+      "spriteSymbolId": "cc-glyph-class-monk",
+      "labelKey": "glyph.class.monk",
+      "aliases": [
+        "class_monk",
+        "monk"
+      ],
+      "revision": 1
+    },
+    "class.sorcerer": {
+      "id": "class.sorcerer",
+      "semantic": "Twin ascending dragon-flame spirals around a bloodline crystal",
+      "category": "class_crest",
+      "viewBox": 32,
+      "source": "art/glyphs/svg/class.sorcerer.svg",
+      "spriteSymbolId": "cc-glyph-class-sorcerer",
+      "labelKey": "glyph.class.sorcerer",
+      "aliases": [
+        "class_sorcerer",
+        "sorcerer"
+      ],
+      "revision": 1
+    },
+    "class.artificer": {
+      "id": "class.artificer",
+      "semantic": "Precision brass calipers crossed over an alchemical gear ring",
+      "category": "class_crest",
+      "viewBox": 32,
+      "source": "art/glyphs/svg/class.artificer.svg",
+      "spriteSymbolId": "cc-glyph-class-artificer",
+      "labelKey": "glyph.class.artificer",
+      "aliases": [
+        "class_artificer",
+        "artificer"
+      ],
+      "revision": 1
+    },
+    "polity.morningstar": {
+      "id": "polity.morningstar",
+      "semantic": "Eight-rayed Morningstar sun-crown over royal escutcheon",
+      "category": "polity_crest",
+      "viewBox": 32,
+      "source": "art/glyphs/svg/polity.morningstar.svg",
+      "spriteSymbolId": "cc-glyph-polity-morningstar",
+      "labelKey": "glyph.polity.morningstar",
+      "aliases": [
+        "kingdom_morningstar",
+        "morningstar",
+        "icon_kingdom_banner",
+        "kingdom",
+        "race_human",
+        "race_aasimar"
+      ],
+      "revision": 1
+    },
+    "polity.copperanvil": {
+      "id": "polity.copperanvil",
+      "semantic": "Dwarven horned forge-anvil beneath crossed smithing hammers",
+      "category": "polity_crest",
+      "viewBox": 32,
+      "source": "art/glyphs/svg/polity.copperanvil.svg",
+      "spriteSymbolId": "cc-glyph-polity-copperanvil",
+      "labelKey": "glyph.polity.copperanvil",
+      "aliases": [
+        "kingdom_copperanvil",
+        "copperanvil",
+        "race_dwarf",
+        "race_gnome",
+        "race_goliath"
+      ],
+      "revision": 1
+    },
+    "polity.emerald_bough": {
+      "id": "polity.emerald_bough",
+      "semantic": "Elven world-tree twin boughs cradling a starlight gem",
+      "category": "polity_crest",
+      "viewBox": 32,
+      "source": "art/glyphs/svg/polity.emerald_bough.svg",
+      "spriteSymbolId": "cc-glyph-polity-emerald-bough",
+      "labelKey": "glyph.polity.emerald_bough",
+      "aliases": [
+        "kingdom_emerald_bough",
+        "emerald_bough",
+        "race_elf",
+        "race_half_elf",
+        "race_drow",
+        "race_halfling"
+      ],
+      "revision": 1
+    },
+    "polity.ironthorn": {
+      "id": "polity.ironthorn",
+      "semantic": "Crenellated obsidian bastion flanked by iron thorn-pikes",
+      "category": "polity_crest",
+      "viewBox": 32,
+      "source": "art/glyphs/svg/polity.ironthorn.svg",
+      "spriteSymbolId": "cc-glyph-polity-ironthorn",
+      "labelKey": "glyph.polity.ironthorn",
+      "aliases": [
+        "kingdom_ironthorn",
+        "ironthorn",
+        "race_tiefling",
+        "race_dragonborn",
+        "race_half_orc",
+        "race_githyanki"
+      ],
+      "revision": 1
+    },
+    "polity.adventurer_guild": {
+      "id": "polity.adventurer_guild",
+      "semantic": "Adventurer Guild winged compass star and heraldic banner",
+      "category": "polity_crest",
+      "viewBox": 32,
+      "source": "art/glyphs/svg/polity.adventurer_guild.svg",
+      "spriteSymbolId": "cc-glyph-polity-adventurer-guild",
+      "labelKey": "glyph.polity.adventurer_guild",
+      "aliases": [
+        "icon_guild_crest",
+        "guild",
+        "guild_crest",
+        "hud_party_banner",
+        "sys_mercenary_banner",
+        "icon_mercenary",
+        "mercenary",
+        "faction"
+      ],
+      "revision": 1
+    },
+    "polity.free_harbor": {
+      "id": "polity.free_harbor",
+      "semantic": "Maritime trident rising through harbor wave-scroll",
+      "category": "polity_crest",
+      "viewBox": 32,
+      "source": "art/glyphs/svg/polity.free_harbor.svg",
+      "spriteSymbolId": "cc-glyph-polity-free-harbor",
+      "labelKey": "glyph.polity.free_harbor",
+      "aliases": [
+        "free_harbor",
+        "maritime_league",
+        "icon_lighthouse",
+        "ship_harbor_lighthouse"
+      ],
+      "revision": 1
+    },
+    "rank.guild_f": {
+      "id": "rank.guild_f",
+      "semantic": "Iron rookie guild tag engraved with single bar F",
+      "category": "guild_rank",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/rank.guild_f.svg",
+      "spriteSymbolId": "cc-glyph-rank-guild-f",
+      "labelKey": "glyph.rank.guild_f",
+      "aliases": [
+        "icon_guild_rank_f",
+        "guild_rank_f",
+        "guild_plate_f",
+        "item_guild_plaque_f"
+      ],
+      "revision": 1
+    },
+    "rank.guild_e": {
+      "id": "rank.guild_e",
+      "semantic": "Copper guild plaque engraved with E rune",
+      "category": "guild_rank",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/rank.guild_e.svg",
+      "spriteSymbolId": "cc-glyph-rank-guild-e",
+      "labelKey": "glyph.rank.guild_e",
+      "aliases": [
+        "icon_guild_rank_e",
+        "guild_rank_e",
+        "guild_plate_e",
+        "item_guild_plaque_e"
+      ],
+      "revision": 1
+    },
+    "rank.guild_d": {
+      "id": "rank.guild_d",
+      "semantic": "Bronze guild plaque engraved with D arch",
+      "category": "guild_rank",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/rank.guild_d.svg",
+      "spriteSymbolId": "cc-glyph-rank-guild-d",
+      "labelKey": "glyph.rank.guild_d",
+      "aliases": [
+        "icon_guild_rank_d",
+        "guild_rank_d",
+        "guild_plate_d",
+        "item_guild_plaque_d"
+      ],
+      "revision": 1
+    },
+    "rank.guild_c": {
+      "id": "rank.guild_c",
+      "semantic": "Tempered steel guild plaque with crescent C",
+      "category": "guild_rank",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/rank.guild_c.svg",
+      "spriteSymbolId": "cc-glyph-rank-guild-c",
+      "labelKey": "glyph.rank.guild_c",
+      "aliases": [
+        "icon_guild_rank_c",
+        "guild_rank_c",
+        "guild_plate_c",
+        "item_guild_plaque_c"
+      ],
+      "revision": 1
+    },
+    "rank.guild_b": {
+      "id": "rank.guild_b",
+      "semantic": "Silvered guild plaque with twin-loop B",
+      "category": "guild_rank",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/rank.guild_b.svg",
+      "spriteSymbolId": "cc-glyph-rank-guild-b",
+      "labelKey": "glyph.rank.guild_b",
+      "aliases": [
+        "icon_guild_rank_b",
+        "guild_rank_b",
+        "guild_plate_b",
+        "item_guild_plaque_b"
+      ],
+      "revision": 1
+    },
+    "rank.guild_a": {
+      "id": "rank.guild_a",
+      "semantic": "Electrum guild plaque crowned with chevron A",
+      "category": "guild_rank",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/rank.guild_a.svg",
+      "spriteSymbolId": "cc-glyph-rank-guild-a",
+      "labelKey": "glyph.rank.guild_a",
+      "aliases": [
+        "icon_guild_rank_a",
+        "guild_rank_a",
+        "guild_plate_a",
+        "item_guild_plaque_a",
+        "icon_guild_metal_dogtag_set",
+        "guild_dogtag",
+        "icon_license_card"
+      ],
+      "revision": 1
+    },
+    "rank.guild_s": {
+      "id": "rank.guild_s",
+      "semantic": "Gilded S-rank shield plaque with upper star",
+      "category": "guild_rank",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/rank.guild_s.svg",
+      "spriteSymbolId": "cc-glyph-rank-guild-s",
+      "labelKey": "glyph.rank.guild_s",
+      "aliases": [
+        "icon_guild_rank_s",
+        "guild_rank_s",
+        "guild_plate_s",
+        "item_guild_plaque_s"
+      ],
+      "revision": 1
+    },
+    "rank.guild_ss": {
+      "id": "rank.guild_ss",
+      "semantic": "Winged mithril SS-rank crest plaque",
+      "category": "guild_rank",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/rank.guild_ss.svg",
+      "spriteSymbolId": "cc-glyph-rank-guild-ss",
+      "labelKey": "glyph.rank.guild_ss",
+      "aliases": [
+        "icon_guild_rank_ss",
+        "guild_rank_ss",
+        "guild_plate_ss",
+        "item_guild_plaque_ss"
+      ],
+      "revision": 1
+    },
+    "rank.guild_sss": {
+      "id": "rank.guild_sss",
+      "semantic": "Crowned adamantine SSS-rank sovereign guild medallion",
+      "category": "guild_rank",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/rank.guild_sss.svg",
+      "spriteSymbolId": "cc-glyph-rank-guild-sss",
+      "labelKey": "glyph.rank.guild_sss",
+      "aliases": [
+        "icon_guild_rank_sss",
+        "guild_rank_sss",
+        "guild_plate_sss",
+        "item_guild_plaque_sss"
+      ],
+      "revision": 1
+    },
+    "combat.move": {
+      "id": "combat.move",
+      "semantic": "Striding armored greave boot with motion wake",
+      "category": "combat",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/combat.move.svg",
+      "spriteSymbolId": "cc-glyph-combat-move",
+      "labelKey": "glyph.combat.move",
+      "aliases": [
+        "icon_boot",
+        "winged_jump",
+        "act_jump",
+        "jump",
+        "jump_maneuver",
+        "icon_jump"
+      ],
+      "revision": 1
+    },
+    "combat.main_attack": {
+      "id": "combat.main_attack",
+      "semantic": "Diagonal striking knightly arming sword",
+      "category": "combat",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/combat.main_attack.svg",
+      "spriteSymbolId": "cc-glyph-combat-main-attack",
+      "labelKey": "glyph.combat.main_attack",
+      "aliases": [
+        "icon_sword",
+        "sword",
+        "melee_slash",
+        "basic_melee",
+        "melee_strike",
+        "flame_cleave",
+        "hud_attack_crossed_swords",
+        "combat"
+      ],
+      "revision": 1
+    },
+    "combat.ranged_attack": {
+      "id": "combat.ranged_attack",
+      "semantic": "Drawn warbow launching a bodkin arrow",
+      "category": "combat",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/combat.ranged_attack.svg",
+      "spriteSymbolId": "cc-glyph-combat-ranged-attack",
+      "labelKey": "glyph.combat.ranged_attack",
+      "aliases": [
+        "icon_bow",
+        "bow",
+        "ranged_bow",
+        "basic_ranged",
+        "ranged_shot",
+        "wpn_longbow"
+      ],
+      "revision": 1
+    },
+    "combat.spell": {
+      "id": "combat.spell",
+      "semantic": "Eight-point arcane weave star sigil",
+      "category": "combat",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/combat.spell.svg",
+      "spriteSymbolId": "cc-glyph-combat-spell",
+      "labelKey": "glyph.combat.spell",
+      "aliases": [
+        "spell_magic_missile",
+        "magic_missile",
+        "hud_spell_arcane_burst",
+        "spell",
+        "icon_eldritch",
+        "eldritch_blast",
+        "item_hexagram_mana_core",
+        "icon_hexagram_summoning_array",
+        "summoning_hexagram",
+        "icon_runestone",
+        "runestone",
+        "rune"
+      ],
+      "revision": 1
+    },
+    "combat.bonus_action": {
+      "id": "combat.bonus_action",
+      "semantic": "Twin ascending triangular quick-spark pips",
+      "category": "combat",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/combat.bonus_action.svg",
+      "spriteSymbolId": "cc-glyph-combat-bonus-action",
+      "labelKey": "glyph.combat.bonus_action",
+      "aliases": [
+        "bonus_action",
+        "cunning_action",
+        "act_dip",
+        "dip",
+        "icon_dip"
+      ],
+      "revision": 1
+    },
+    "combat.reaction": {
+      "id": "combat.reaction",
+      "semantic": "Counter-spark kite buckler with riposte bolt",
+      "category": "combat",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/combat.reaction.svg",
+      "spriteSymbolId": "cc-glyph-combat-reaction",
+      "labelKey": "glyph.combat.reaction",
+      "aliases": [
+        "reaction",
+        "shield_reaction",
+        "counterspell",
+        "shield_bash",
+        "icon_shield",
+        "shield",
+        "hud_defend_aegis_shield",
+        "icon_poise_shield",
+        "icon_silver_mirror_aegis_shield"
+      ],
+      "revision": 1
+    },
+    "combat.dash": {
+      "id": "combat.dash",
+      "semantic": "Triple forward gale-chevrons for Sprint/Dash",
+      "category": "combat",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/combat.dash.svg",
+      "spriteSymbolId": "cc-glyph-combat-dash",
+      "labelKey": "glyph.combat.dash",
+      "aliases": [
+        "sprint_dash",
+        "act_dash",
+        "dash",
+        "dash_action",
+        "icon_dash",
+        "hud_boot_sprint_dash"
+      ],
+      "revision": 1
+    },
+    "combat.disengage": {
+      "id": "combat.disengage",
+      "semantic": "Curved backstep evasion arc away from blade point",
+      "category": "combat",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/combat.disengage.svg",
+      "spriteSymbolId": "cc-glyph-combat-disengage",
+      "labelKey": "glyph.combat.disengage",
+      "aliases": [
+        "act_disengage",
+        "disengage",
+        "disengage_action",
+        "icon_disengage",
+        "icon_misty",
+        "misty_step",
+        "spell_misty_step"
+      ],
+      "revision": 1
+    },
+    "combat.shove": {
+      "id": "combat.shove",
+      "semantic": "Forceful open gauntlet shockwave push",
+      "category": "combat",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/combat.shove.svg",
+      "spriteSymbolId": "cc-glyph-combat-shove",
+      "labelKey": "glyph.combat.shove",
+      "aliases": [
+        "gauntlet_shove",
+        "act_shove",
+        "shove",
+        "shove_maneuver",
+        "icon_shove",
+        "hud_gauntlet_shove",
+        "icon_poise_break"
+      ],
+      "revision": 1
+    },
+    "combat.hide": {
+      "id": "combat.hide",
+      "semantic": "Shadowed ranger cowl hood and crescent veil",
+      "category": "combat",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/combat.hide.svg",
+      "spriteSymbolId": "cc-glyph-combat-hide",
+      "labelKey": "glyph.combat.hide",
+      "aliases": [
+        "stealth_hood",
+        "act_hide",
+        "hide",
+        "hide_action",
+        "icon_hide",
+        "hud_stealth_cloak_shadow"
+      ],
+      "revision": 1
+    },
+    "combat.short_rest": {
+      "id": "combat.short_rest",
+      "semantic": "Crackling campfire flame over crossed hearth logs",
+      "category": "combat",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/combat.short_rest.svg",
+      "spriteSymbolId": "cc-glyph-combat-short-rest",
+      "labelKey": "glyph.combat.short_rest",
+      "aliases": [
+        "campfire_rest",
+        "short_rest",
+        "rest",
+        "hud_campfire_rest",
+        "icon_safe_haven"
+      ],
+      "revision": 1
+    },
+    "combat.long_rest": {
+      "id": "combat.long_rest",
+      "semantic": "Pitched expedition ridge-tent beneath night star",
+      "category": "combat",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/combat.long_rest.svg",
+      "spriteSymbolId": "cc-glyph-combat-long-rest",
+      "labelKey": "glyph.combat.long_rest",
+      "aliases": [
+        "long_rest",
+        "icon_camp",
+        "camp",
+        "tool_camping_tent",
+        "sys_camp_tent"
+      ],
+      "revision": 1
+    },
+    "combat.turn_hourglass": {
+      "id": "combat.turn_hourglass",
+      "semantic": "Framed brass sand-hourglass measuring turn initiative",
+      "category": "combat",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/combat.turn_hourglass.svg",
+      "spriteSymbolId": "cc-glyph-combat-turn-hourglass",
+      "labelKey": "glyph.combat.turn_hourglass",
+      "aliases": [
+        "icon_hourglass",
+        "hourglass",
+        "tool_hourglass_timer",
+        "sys_turn_hourglass",
+        "action_surge",
+        "act_action_surge",
+        "icon_hoshino_silver_pocketwatch"
+      ],
+      "revision": 1
+    },
+    "combat.healing_spell": {
+      "id": "combat.healing_spell",
+      "semantic": "Blooming three-petal sanctuary lotus and cross",
+      "category": "combat",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/combat.healing_spell.svg",
+      "spriteSymbolId": "cc-glyph-combat-healing-spell",
+      "labelKey": "glyph.combat.healing_spell",
+      "aliases": [
+        "icon_heal",
+        "spell_healing_lotus",
+        "hud_spell_healing_lotus",
+        "healing_word",
+        "cure_wounds",
+        "divine_smite",
+        "hud_spell_divine_smite"
+      ],
+      "revision": 1
+    },
+    "status.poisoned": {
+      "id": "status.poisoned",
+      "semantic": "Venom droplet rising over bubbling toxin alembic",
+      "category": "condition",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/status.poisoned.svg",
+      "spriteSymbolId": "cc-glyph-status-poisoned",
+      "labelKey": "glyph.status.poisoned",
+      "aliases": [
+        "poisoned",
+        "poison_spray",
+        "acid_splash",
+        "icon_slime_emerald"
+      ],
+      "revision": 1
+    },
+    "status.burning": {
+      "id": "status.burning",
+      "semantic": "Triple-tongue roaring cinder wildfire flame",
+      "category": "condition",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/status.burning.svg",
+      "spriteSymbolId": "cc-glyph-status-burning",
+      "labelKey": "glyph.status.burning",
+      "aliases": [
+        "burning",
+        "icon_fireball",
+        "spell_fireball",
+        "fireball",
+        "hud_spell_fireball",
+        "icon_runestone_fire"
+      ],
+      "revision": 1
+    },
+    "status.frozen": {
+      "id": "status.frozen",
+      "semantic": "Six-axis faceted glacial frost crystal",
+      "category": "condition",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/status.frozen.svg",
+      "spriteSymbolId": "cc-glyph-status-frozen",
+      "labelKey": "glyph.status.frozen",
+      "aliases": [
+        "frozen",
+        "icon_frost",
+        "spell_ice_cone",
+        "cone_of_cold",
+        "hud_spell_ice_crystal",
+        "sys_winter_frost"
+      ],
+      "revision": 1
+    },
+    "status.shocked": {
+      "id": "status.shocked",
+      "semantic": "Forked high-voltage thunderbolt slash",
+      "category": "condition",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/status.shocked.svg",
+      "spriteSymbolId": "cc-glyph-status-shocked",
+      "labelKey": "glyph.status.shocked",
+      "aliases": [
+        "shocked",
+        "icon_lightning",
+        "spell_lightning",
+        "lightning_bolt",
+        "hud_spell_lightning"
+      ],
+      "revision": 1
+    },
+    "status.bleeding": {
+      "id": "status.bleeding",
+      "semantic": "Diagonal laceration slash and twin crimson drops",
+      "category": "condition",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/status.bleeding.svg",
+      "spriteSymbolId": "cc-glyph-status-bleeding",
+      "labelKey": "glyph.status.bleeding",
+      "aliases": [
+        "bleeding",
+        "lacerate"
+      ],
+      "revision": 1
+    },
+    "status.blessed": {
+      "id": "status.blessed",
+      "semantic": "Haloed four-arm solar benediction cross",
+      "category": "condition",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/status.blessed.svg",
+      "spriteSymbolId": "cc-glyph-status-blessed",
+      "labelKey": "glyph.status.blessed",
+      "aliases": [
+        "blessed",
+        "bless",
+        "guidance",
+        "icon_medal",
+        "medal",
+        "feat",
+        "arm_amulet_sun_medallion"
+      ],
+      "revision": 1
+    },
+    "status.cursed": {
+      "id": "status.cursed",
+      "semantic": "Hollow cranium skull and hex brow mark",
+      "category": "condition",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/status.cursed.svg",
+      "spriteSymbolId": "cc-glyph-status-cursed",
+      "labelKey": "glyph.status.cursed",
+      "aliases": [
+        "cursed",
+        "hex",
+        "bane",
+        "icon_skull",
+        "spell_necromancy",
+        "hud_spell_necromancy_skull"
+      ],
+      "revision": 1
+    },
+    "status.shielded": {
+      "id": "status.shielded",
+      "semantic": "Hexagonal abjuration ward dome around inner core",
+      "category": "condition",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/status.shielded.svg",
+      "spriteSymbolId": "cc-glyph-status-shielded",
+      "labelKey": "glyph.status.shielded",
+      "aliases": [
+        "shielded",
+        "spell_arcane_shield",
+        "arcane_ward",
+        "sanctuary"
+      ],
+      "revision": 1
+    },
+    "status.stunned": {
+      "id": "status.stunned",
+      "semantic": "Tilted orbit ring with twin concussion stars",
+      "category": "condition",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/status.stunned.svg",
+      "spriteSymbolId": "cc-glyph-status-stunned",
+      "labelKey": "glyph.status.stunned",
+      "aliases": [
+        "stunned",
+        "stunning_strike",
+        "sleep"
+      ],
+      "revision": 1
+    },
+    "status.blinded": {
+      "id": "status.blinded",
+      "semantic": "Closed eyelid struck by diagonal occlusion bar",
+      "category": "condition",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/status.blinded.svg",
+      "spriteSymbolId": "cc-glyph-status-blinded",
+      "labelKey": "glyph.status.blinded",
+      "aliases": [
+        "blinded",
+        "blindness",
+        "darkness",
+        "icon_beeswax_earmuffs",
+        "silence"
+      ],
+      "revision": 1
+    },
+    "status.encumbered": {
+      "id": "status.encumbered",
+      "semantic": "Trapezoid iron kettlebell weight with shackle ring",
+      "category": "condition",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/status.encumbered.svg",
+      "spriteSymbolId": "cc-glyph-status-encumbered",
+      "labelKey": "glyph.status.encumbered",
+      "aliases": [
+        "encumbered",
+        "slow",
+        "hold_person",
+        "spell_entangle",
+        "entangle",
+        "hud_spell_nature_vines"
+      ],
+      "revision": 1
+    },
+    "status.concentrating": {
+      "id": "status.concentrating",
+      "semantic": "Focused mind-prism diamond within twin brackets",
+      "category": "condition",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/status.concentrating.svg",
+      "spriteSymbolId": "cc-glyph-status-concentrating",
+      "labelKey": "glyph.status.concentrating",
+      "aliases": [
+        "concentrating",
+        "concentration",
+        "hunters_mark",
+        "spell_hunters_mark"
+      ],
+      "revision": 1
+    },
+    "weather.clear_sun": {
+      "id": "weather.clear_sun",
+      "semantic": "Radiant solar disk with eight cardinal rays",
+      "category": "weather_time",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/weather.clear_sun.svg",
+      "spriteSymbolId": "cc-glyph-weather-clear-sun",
+      "labelKey": "glyph.weather.clear_sun",
+      "aliases": [
+        "icon_weather",
+        "weather",
+        "time_weather",
+        "icon_sun",
+        "icon_weather_clear",
+        "icon_season_summer",
+        "hud_seasons_sun_wheel",
+        "sys_seasons_wheel",
+        "icon_sky_01_clear_radiant",
+        "sky_clear_radiant"
+      ],
+      "revision": 1
+    },
+    "weather.night_moon": {
+      "id": "weather.night_moon",
+      "semantic": "Crescent night moon accompanied by twin stars",
+      "category": "weather_time",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/weather.night_moon.svg",
+      "spriteSymbolId": "cc-glyph-weather-night-moon",
+      "labelKey": "glyph.weather.night_moon",
+      "aliases": [
+        "night",
+        "moon",
+        "icon_sky_08_summer_fireflies",
+        "sky_summer_fireflies",
+        "icon_weather_fireflies",
+        "icon_sky_14_starfall_meteor_shower",
+        "sky_starfall_meteor_shower"
+      ],
+      "revision": 1
+    },
+    "weather.dawn_dusk": {
+      "id": "weather.dawn_dusk",
+      "semantic": "Rising half-sun cresting over horizon line",
+      "category": "weather_time",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/weather.dawn_dusk.svg",
+      "spriteSymbolId": "cc-glyph-weather-dawn-dusk",
+      "labelKey": "glyph.weather.dawn_dusk",
+      "aliases": [
+        "dawn",
+        "dusk",
+        "icon_season_spring",
+        "icon_weather_sakura",
+        "icon_sky_02_spring_sakura",
+        "sky_spring_sakura",
+        "icon_sky_03_sunshower_rainbow",
+        "sky_sunshower_rainbow"
+      ],
+      "revision": 1
+    },
+    "weather.rain": {
+      "id": "weather.rain",
+      "semantic": "Billowing storm cloud shedding diagonal rain streaks",
+      "category": "weather_time",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/weather.rain.svg",
+      "spriteSymbolId": "cc-glyph-weather-rain",
+      "labelKey": "glyph.weather.rain",
+      "aliases": [
+        "icon_weather_rain",
+        "rain",
+        "icon_sky_04_monsoon_downpour",
+        "sky_monsoon_downpour"
+      ],
+      "revision": 1
+    },
+    "weather.thunderstorm": {
+      "id": "weather.thunderstorm",
+      "semantic": "Dark anvil cloud discharging a jagged lightning bolt",
+      "category": "weather_time",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/weather.thunderstorm.svg",
+      "spriteSymbolId": "cc-glyph-weather-thunderstorm",
+      "labelKey": "glyph.weather.thunderstorm",
+      "aliases": [
+        "icon_weather_thunderstorm",
+        "thunderstorm",
+        "icon_sky_05_thunder_tempest",
+        "sky_thunder_tempest"
+      ],
+      "revision": 1
+    },
+    "weather.snow": {
+      "id": "weather.snow",
+      "semantic": "Winter cloud releasing crystalline snow stars",
+      "category": "weather_time",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/weather.snow.svg",
+      "spriteSymbolId": "cc-glyph-weather-snow",
+      "labelKey": "glyph.weather.snow",
+      "aliases": [
+        "icon_weather_snow",
+        "icon_weather_blizzard",
+        "icon_season_winter",
+        "winter",
+        "icon_sky_09_winter_snow_flurry",
+        "sky_winter_snow_flurry",
+        "icon_sky_10_alpine_blizzard",
+        "sky_alpine_blizzard"
+      ],
+      "revision": 1
+    },
+    "weather.fog": {
+      "id": "weather.fog",
+      "semantic": "Three-tier drifting valley mist bands",
+      "category": "weather_time",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/weather.fog.svg",
+      "spriteSymbolId": "cc-glyph-weather-fog",
+      "labelKey": "glyph.weather.fog",
+      "aliases": [
+        "fog",
+        "icon_sky_07_spirit_valley_fog",
+        "sky_spirit_valley_fog",
+        "icon_sky_12_mana_aurora_spore",
+        "sky_mana_aurora_spore"
+      ],
+      "revision": 1
+    },
+    "weather.wind_gale": {
+      "id": "weather.wind_gale",
+      "semantic": "Curling autumn gale ribbons",
+      "category": "weather_time",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/weather.wind_gale.svg",
+      "spriteSymbolId": "cc-glyph-weather-wind-gale",
+      "labelKey": "glyph.weather.wind_gale",
+      "aliases": [
+        "wind",
+        "gale",
+        "icon_season_autumn",
+        "icon_weather_maple",
+        "icon_sky_06_autumn_maple_gale",
+        "sky_autumn_maple_gale"
+      ],
+      "revision": 1
+    },
+    "weather.cinder_ash": {
+      "id": "weather.cinder_ash",
+      "semantic": "Smoking volcanic caldera spire and falling ash sparks",
+      "category": "weather_time",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/weather.cinder_ash.svg",
+      "spriteSymbolId": "cc-glyph-weather-cinder-ash",
+      "labelKey": "glyph.weather.cinder_ash",
+      "aliases": [
+        "icon_weather_cinder",
+        "icon_sky_11_volcanic_cinder_ash",
+        "sky_volcanic_cinder_ash"
+      ],
+      "revision": 1
+    },
+    "weather.solar_eclipse": {
+      "id": "weather.solar_eclipse",
+      "semantic": "Occluded solar eclipse disk with four coronal flares",
+      "category": "weather_time",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/weather.solar_eclipse.svg",
+      "spriteSymbolId": "cc-glyph-weather-solar-eclipse",
+      "labelKey": "glyph.weather.solar_eclipse",
+      "aliases": [
+        "eclipse",
+        "icon_sky_13_crimson_solar_eclipse",
+        "sky_crimson_solar_eclipse"
+      ],
+      "revision": 1
+    },
+    "tab.all_items": {
+      "id": "tab.all_items",
+      "semantic": "Four-lozenge category overview mosaic grid",
+      "category": "inventory_tab",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/tab.all_items.svg",
+      "spriteSymbolId": "cc-glyph-tab-all-items",
+      "labelKey": "glyph.tab.all_items",
+      "aliases": [
+        "tab_all",
+        "all_items",
+        "item"
+      ],
+      "revision": 1
+    },
+    "tab.weapons": {
+      "id": "tab.weapons",
+      "semantic": "Vertical knightly longsword with cruciform guard",
+      "category": "inventory_tab",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/tab.weapons.svg",
+      "spriteSymbolId": "cc-glyph-tab-weapons",
+      "labelKey": "glyph.tab.weapons",
+      "aliases": [
+        "weapon",
+        "mainhand",
+        "offhand",
+        "wpn_longsword",
+        "wpn_greatsword",
+        "wpn_rapier",
+        "item_mace",
+        "item_staff",
+        "item_crossbow"
+      ],
+      "revision": 1
+    },
+    "tab.armor": {
+      "id": "tab.armor",
+      "semantic": "Sculpted steel breastplate cuirass with pauldrons",
+      "category": "inventory_tab",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/tab.armor.svg",
+      "spriteSymbolId": "cc-glyph-tab-armor",
+      "labelKey": "glyph.tab.armor",
+      "aliases": [
+        "armor",
+        "helmet",
+        "boots",
+        "gloves",
+        "arm_plate_cuirass",
+        "item_armor_plate",
+        "item_armor_leather",
+        "icon_monster_living_armor",
+        "living_armor"
+      ],
+      "revision": 1
+    },
+    "tab.wardrobe": {
+      "id": "tab.wardrobe",
+      "semantic": "Tailored noble doublet coat with lapel collar",
+      "category": "inventory_tab",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/tab.wardrobe.svg",
+      "spriteSymbolId": "cc-glyph-tab-wardrobe",
+      "labelKey": "glyph.tab.wardrobe",
+      "aliases": [
+        "fashion",
+        "wardrobe",
+        "headwear_hat",
+        "face_accessory",
+        "upper_outfit",
+        "lower_outfit",
+        "footwear_shoes",
+        "cloak_backpiece",
+        "waist_ornament",
+        "cloak",
+        "item_armor_robe",
+        "item_cloak",
+        "dye",
+        "garment_dye"
+      ],
+      "revision": 1
+    },
+    "tab.consumables": {
+      "id": "tab.consumables",
+      "semantic": "Stoppered round-belly healing potion vial",
+      "category": "inventory_tab",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/tab.consumables.svg",
+      "spriteSymbolId": "cc-glyph-tab-consumables",
+      "labelKey": "glyph.tab.consumables",
+      "aliases": [
+        "icon_potion",
+        "potion",
+        "consumable",
+        "healing_potion",
+        "item_potion_ruby_red",
+        "item_potion_sapphire_blue",
+        "item_potion_emerald_green",
+        "alchemist_bomb",
+        "item_bomb"
+      ],
+      "revision": 1
+    },
+    "tab.materials": {
+      "id": "tab.materials",
+      "semantic": "Hexagonal cut crystal gem over forged metal ingot",
+      "category": "inventory_tab",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/tab.materials.svg",
+      "spriteSymbolId": "cc-glyph-tab-materials",
+      "labelKey": "glyph.tab.materials",
+      "aliases": [
+        "ingredient",
+        "ore",
+        "mineral_vein",
+        "metallurgy",
+        "ingot",
+        "item_ingot",
+        "icon_monster_azure_core_slime",
+        "azure_core_slime",
+        "slime_core",
+        "monster_core"
+      ],
+      "revision": 1
+    },
+    "tab.culinary": {
+      "id": "tab.culinary",
+      "semantic": "Domed silver banquet cloche atop serving platter",
+      "category": "inventory_tab",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/tab.culinary.svg",
+      "spriteSymbolId": "cc-glyph-tab-culinary",
+      "labelKey": "glyph.tab.culinary",
+      "aliases": [
+        "food",
+        "dish",
+        "culinary",
+        "icon_banquet_cloche",
+        "banquet",
+        "sys_banquet_platter",
+        "icon_meal_buff",
+        "icon_dish_stew",
+        "icon_dish_boiled_mimic_claw",
+        "icon_dish_roast_dragon_steak",
+        "tableware",
+        "drinkware",
+        "beverage",
+        "icon_chalice"
+      ],
+      "revision": 1
+    },
+    "tab.valuables": {
+      "id": "tab.valuables",
+      "semantic": "Stamped sovereign gold coin and treasury chest",
+      "category": "inventory_tab",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/tab.valuables.svg",
+      "spriteSymbolId": "cc-glyph-tab-valuables",
+      "labelKey": "glyph.tab.valuables",
+      "aliases": [
+        "icon_coin",
+        "coin",
+        "gold",
+        "item_gold_coin_pouch",
+        "icon_treasure_chest",
+        "sys_treasure_chest",
+        "furn_ironbound_treasure_chest"
+      ],
+      "revision": 1
+    },
+    "tab.keys_relics": {
+      "id": "tab.keys_relics",
+      "semantic": "Ornate gothic skeleton ward-key with bow trefoil",
+      "category": "inventory_tab",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/tab.keys_relics.svg",
+      "spriteSymbolId": "cc-glyph-tab-keys-relics",
+      "labelKey": "glyph.tab.keys_relics",
+      "aliases": [
+        "relic",
+        "unidentified_relic",
+        "ring",
+        "amulet",
+        "item_amulet",
+        "item_ring",
+        "thieves_tools",
+        "lockpick",
+        "tool_lockpick_piton_kit",
+        "icon_chilchuck_piton_lockpicks"
+      ],
+      "revision": 1
+    },
+    "economy.trade_scales": {
+      "id": "economy.trade_scales",
+      "semantic": "Balanced twin-pan merchant apothecary scales",
+      "category": "inventory_tab",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/economy.trade_scales.svg",
+      "spriteSymbolId": "cc-glyph-economy-trade-scales",
+      "labelKey": "glyph.economy.trade_scales",
+      "aliases": [
+        "icon_trade_scale",
+        "trade",
+        "trade_scale",
+        "tool_merchant_balance_scales",
+        "sys_trade_scales",
+        "commodity",
+        "trade_commodity",
+        "auction",
+        "civic_building"
+      ],
+      "revision": 1
+    },
+    "economy.arbitrage_trend": {
+      "id": "economy.arbitrage_trend",
+      "semantic": "Ascending market price bars and profit arrow",
+      "category": "inventory_tab",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/economy.arbitrage_trend.svg",
+      "spriteSymbolId": "cc-glyph-economy-arbitrage-trend",
+      "labelKey": "glyph.economy.arbitrage_trend",
+      "aliases": [
+        "icon_arbitrage_up",
+        "arbitrage_up",
+        "trend_up",
+        "chrome_voxel_arbitrage_up",
+        "icon_arbitrage_low",
+        "arbitrage_low",
+        "trend_down",
+        "chrome_voxel_arbitrage_low"
+      ],
+      "revision": 1
+    },
+    "craft.smithing": {
+      "id": "craft.smithing",
+      "semantic": "Heavy horned blacksmith iron anvil",
+      "category": "crafting_station",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/craft.smithing.svg",
+      "spriteSymbolId": "cc-glyph-craft-smithing",
+      "labelKey": "glyph.craft.smithing",
+      "aliases": [
+        "icon_anvil",
+        "anvil",
+        "smithy",
+        "forge",
+        "furn_blacksmith_iron_anvil",
+        "artisan_station",
+        "tool",
+        "practical_tool"
+      ],
+      "revision": 1
+    },
+    "craft.alchemy": {
+      "id": "craft.alchemy",
+      "semantic": "Curved swan-neck alembic retort and distillation drop",
+      "category": "crafting_station",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/craft.alchemy.svg",
+      "spriteSymbolId": "cc-glyph-craft-alchemy",
+      "labelKey": "glyph.craft.alchemy",
+      "aliases": [
+        "icon_alchemy_flask",
+        "alchemy",
+        "sys_alchemy_flask",
+        "tool_alchemy_mortar_pestle",
+        "blade_oil",
+        "tactical_alchemy",
+        "icon_wormwood_incense_censer"
+      ],
+      "revision": 1
+    },
+    "craft.cooking": {
+      "id": "craft.cooking",
+      "semantic": "Eared tripod cast-iron cauldron with rising aroma",
+      "category": "crafting_station",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/craft.cooking.svg",
+      "spriteSymbolId": "cc-glyph-craft-cooking",
+      "labelKey": "glyph.craft.cooking",
+      "aliases": [
+        "icon_cauldron",
+        "cauldron",
+        "cooking",
+        "cooking_cauldron",
+        "icon_tripod_iron_hotpot",
+        "tripod_hotpot",
+        "monster_hotpot",
+        "furn_cooking_iron_hearth",
+        "icon_adamantine_wok_shield"
+      ],
+      "revision": 1
+    },
+    "craft.fishing": {
+      "id": "craft.fishing",
+      "semantic": "Barbed angler J-hook suspended below float bobber",
+      "category": "crafting_station",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/craft.fishing.svg",
+      "spriteSymbolId": "cc-glyph-craft-fishing",
+      "labelKey": "glyph.craft.fishing",
+      "aliases": [
+        "icon_fishing_rod",
+        "fishing",
+        "fishing_rod",
+        "icon_bobber",
+        "fish",
+        "bait",
+        "icon_fish_trout",
+        "icon_fish_king",
+        "sys_golden_fish"
+      ],
+      "revision": 1
+    },
+    "craft.farming": {
+      "id": "craft.farming",
+      "semantic": "Ripened golden wheat sheaf stalk with paired grains",
+      "category": "crafting_station",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/craft.farming.svg",
+      "spriteSymbolId": "cc-glyph-craft-farming",
+      "labelKey": "glyph.craft.farming",
+      "aliases": [
+        "icon_homestead_barn",
+        "homestead",
+        "barn",
+        "farm",
+        "sys_homestead_barn",
+        "crop",
+        "livestock",
+        "florist",
+        "bouquet",
+        "icon_crop_wheat",
+        "icon_watering_can"
+      ],
+      "revision": 1
+    },
+    "craft.seafaring": {
+      "id": "craft.seafaring",
+      "semantic": "Heavy iron mariner anchor with stock and twin flukes",
+      "category": "crafting_station",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/craft.seafaring.svg",
+      "spriteSymbolId": "cc-glyph-craft-seafaring",
+      "labelKey": "glyph.craft.seafaring",
+      "aliases": [
+        "icon_ship_anchor",
+        "ship_iron_anchor",
+        "maritime",
+        "ship",
+        "vessel",
+        "cargo",
+        "maritime_specialty_cargo"
+      ],
+      "revision": 1
+    },
+    "craft.ship_helm": {
+      "id": "craft.ship_helm",
+      "semantic": "Eight-spoked wooden quarterdeck steering helm wheel",
+      "category": "crafting_station",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/craft.ship_helm.svg",
+      "spriteSymbolId": "cc-glyph-craft-ship-helm",
+      "labelKey": "glyph.craft.ship_helm",
+      "aliases": [
+        "icon_ship_helm",
+        "ship_wooden_helm_wheel"
+      ],
+      "revision": 1
+    },
+    "craft.music": {
+      "id": "craft.music",
+      "semantic": "Classical bardic U-frame lyre harp with three strings",
+      "category": "crafting_station",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/craft.music.svg",
+      "spriteSymbolId": "cc-glyph-craft-music",
+      "labelKey": "glyph.craft.music",
+      "aliases": [
+        "instrument",
+        "musical_instrument",
+        "song",
+        "music_score",
+        "inst_oak_lute"
+      ],
+      "revision": 1
+    },
+    "craft.carpentry": {
+      "id": "craft.carpentry",
+      "semantic": "Joiner hand-saw crossed with right-angle framing square",
+      "category": "crafting_station",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/craft.carpentry.svg",
+      "spriteSymbolId": "cc-glyph-craft-carpentry",
+      "labelKey": "glyph.craft.carpentry",
+      "aliases": [
+        "carpentry",
+        "furnishing",
+        "counter_bar",
+        "display_rack",
+        "bed_storage",
+        "table_seating",
+        "warm_lighting",
+        "carpet_decor"
+      ],
+      "revision": 1
+    },
+    "craft.shopkeeping": {
+      "id": "craft.shopkeeping",
+      "semantic": "Wrought-iron hanging tavern & shop shingle signboard",
+      "category": "crafting_station",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/craft.shopkeeping.svg",
+      "spriteSymbolId": "cc-glyph-craft-shopkeeping",
+      "labelKey": "glyph.craft.shopkeeping",
+      "aliases": [
+        "premises",
+        "lease",
+        "merchant",
+        "icon_shop_counter",
+        "icon_for_rent",
+        "furn_for_rent_wooden_sign",
+        "furn_oak_shop_counter",
+        "coaching_post"
+      ],
+      "revision": 1
+    },
+    "sys.sound_on": {
+      "id": "sys.sound_on",
+      "semantic": "Heraldic brass horn speaker emitting twin sound arcs",
+      "category": "system_network",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/sys.sound_on.svg",
+      "spriteSymbolId": "cc-glyph-sys-sound-on",
+      "labelKey": "glyph.sys.sound_on",
+      "aliases": [
+        "icon_sound",
+        "sound",
+        "audio_on",
+        "chrome_voxel_sound"
+      ],
+      "revision": 1
+    },
+    "sys.sound_mute": {
+      "id": "sys.sound_mute",
+      "semantic": "Brass horn speaker silenced by cross-mark",
+      "category": "system_network",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/sys.sound_mute.svg",
+      "spriteSymbolId": "cc-glyph-sys-sound-mute",
+      "labelKey": "glyph.sys.sound_mute",
+      "aliases": [
+        "icon_mute",
+        "mute",
+        "audio_off",
+        "chrome_voxel_mute"
+      ],
+      "revision": 1
+    },
+    "sys.telemetry": {
+      "id": "sys.telemetry",
+      "semantic": "Four stepped frame-timing diagnostic telemetry columns",
+      "category": "system_network",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/sys.telemetry.svg",
+      "spriteSymbolId": "cc-glyph-sys-telemetry",
+      "labelKey": "glyph.sys.telemetry",
+      "aliases": [
+        "icon_telemetry",
+        "telemetry",
+        "fps",
+        "chrome_voxel_telemetry"
+      ],
+      "revision": 1
+    },
+    "sys.link_share": {
+      "id": "sys.link_share",
+      "semantic": "Two interlocked forged iron chain links",
+      "category": "system_network",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/sys.link_share.svg",
+      "spriteSymbolId": "cc-glyph-sys-link-share",
+      "labelKey": "glyph.sys.link_share",
+      "aliases": [
+        "icon_link",
+        "link",
+        "share",
+        "chrome_voxel_link"
+      ],
+      "revision": 1
+    },
+    "net.online": {
+      "id": "net.online",
+      "semantic": "Connected twin relay crystal beacon with active wave arcs",
+      "category": "system_network",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/net.online.svg",
+      "spriteSymbolId": "cc-glyph-net-online",
+      "labelKey": "glyph.net.online",
+      "aliases": [
+        "online",
+        "connected",
+        "multiplayer_online",
+        "icon_transfer_crystal"
+      ],
+      "revision": 1
+    },
+    "net.reconnecting": {
+      "id": "net.reconnecting",
+      "semantic": "Opposing synchronization cycle arrows around beacon node",
+      "category": "system_network",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/net.reconnecting.svg",
+      "spriteSymbolId": "cc-glyph-net-reconnecting",
+      "labelKey": "glyph.net.reconnecting",
+      "aliases": [
+        "reconnecting",
+        "syncing",
+        "handshaking"
+      ],
+      "revision": 1
+    },
+    "net.offline": {
+      "id": "net.offline",
+      "semantic": "Disconnected relay node with diagonal break slash",
+      "category": "system_network",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/net.offline.svg",
+      "spriteSymbolId": "cc-glyph-net-offline",
+      "labelKey": "glyph.net.offline",
+      "aliases": [
+        "offline",
+        "disconnected",
+        "icon_anti_crystal"
+      ],
+      "revision": 1
+    },
+    "dice.d20": {
+      "id": "dice.d20",
+      "semantic": "Faceted hexagonal icosahedron D20 fate die",
+      "category": "input_prompt",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/dice.d20.svg",
+      "spriteSymbolId": "cc-glyph-dice-d20",
+      "labelKey": "glyph.dice.d20",
+      "aliases": [
+        "icon_d20",
+        "d20",
+        "item_d20_icosahedron_die",
+        "sys_rune_stone",
+        "icon_labyrinth_gate",
+        "labyrinth",
+        "labyrinth_gate",
+        "hud_labyrinth_stone_gate",
+        "icon_boss_throne_door"
+      ],
+      "revision": 1
+    },
+    "input.mouse_lmb": {
+      "id": "input.mouse_lmb",
+      "semantic": "Two-button mouse prompt with left button active",
+      "category": "input_prompt",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/input.mouse_lmb.svg",
+      "spriteSymbolId": "cc-glyph-input-mouse-lmb",
+      "labelKey": "glyph.input.mouse_lmb",
+      "aliases": [
+        "mouse_left",
+        "lmb"
+      ],
+      "revision": 1
+    },
+    "input.mouse_rmb": {
+      "id": "input.mouse_rmb",
+      "semantic": "Two-button mouse prompt with right button active",
+      "category": "input_prompt",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/input.mouse_rmb.svg",
+      "spriteSymbolId": "cc-glyph-input-mouse-rmb",
+      "labelKey": "glyph.input.mouse_rmb",
+      "aliases": [
+        "mouse_right",
+        "rmb"
+      ],
+      "revision": 1
+    },
+    "input.mouse_wheel": {
+      "id": "input.mouse_wheel",
+      "semantic": "Mouse silhouette with highlighted central scroll wheel",
+      "category": "input_prompt",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/input.mouse_wheel.svg",
+      "spriteSymbolId": "cc-glyph-input-mouse-wheel",
+      "labelKey": "glyph.input.mouse_wheel",
+      "aliases": [
+        "mouse_wheel",
+        "mmb",
+        "scroll_wheel"
+      ],
+      "revision": 1
+    },
+    "input.key_prompt": {
+      "id": "input.key_prompt",
+      "semantic": "Beveled mechanical keyboard keycap frame",
+      "category": "input_prompt",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/input.key_prompt.svg",
+      "spriteSymbolId": "cc-glyph-input-key-prompt",
+      "labelKey": "glyph.input.key_prompt",
+      "aliases": [
+        "keycap",
+        "keyboard_key",
+        "hotkey"
+      ],
+      "revision": 1
+    },
+    "input.dpad": {
+      "id": "input.dpad",
+      "semantic": "Four-way controller directional cross D-pad",
+      "category": "input_prompt",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/input.dpad.svg",
+      "spriteSymbolId": "cc-glyph-input-dpad",
+      "labelKey": "glyph.input.dpad",
+      "aliases": [
+        "gamepad_dpad",
+        "dpad"
+      ],
+      "revision": 1
+    },
+    "input.pad_south": {
+      "id": "input.pad_south",
+      "semantic": "Gamepad four-button diamond with South confirm active",
+      "category": "input_prompt",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/input.pad_south.svg",
+      "spriteSymbolId": "cc-glyph-input-pad-south",
+      "labelKey": "glyph.input.pad_south",
+      "aliases": [
+        "gamepad_a",
+        "pad_south",
+        "gamepad_confirm"
+      ],
+      "revision": 1
+    },
+    "input.pad_east": {
+      "id": "input.pad_east",
+      "semantic": "Gamepad four-button diamond with East cancel active",
+      "category": "input_prompt",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/input.pad_east.svg",
+      "spriteSymbolId": "cc-glyph-input-pad-east",
+      "labelKey": "glyph.input.pad_east",
+      "aliases": [
+        "gamepad_b",
+        "pad_east",
+        "gamepad_cancel"
+      ],
+      "revision": 1
+    },
+    "input.pad_west": {
+      "id": "input.pad_west",
+      "semantic": "Gamepad four-button diamond with West action active",
+      "category": "input_prompt",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/input.pad_west.svg",
+      "spriteSymbolId": "cc-glyph-input-pad-west",
+      "labelKey": "glyph.input.pad_west",
+      "aliases": [
+        "gamepad_x",
+        "pad_west"
+      ],
+      "revision": 1
+    },
+    "input.pad_north": {
+      "id": "input.pad_north",
+      "semantic": "Gamepad four-button diamond with North menu active",
+      "category": "input_prompt",
+      "viewBox": 24,
+      "source": "art/glyphs/svg/input.pad_north.svg",
+      "spriteSymbolId": "cc-glyph-input-pad-north",
+      "labelKey": "glyph.input.pad_north",
+      "aliases": [
+        "gamepad_y",
+        "pad_north",
+        "pet",
+        "pet_companion",
+        "mount",
+        "icon_mount_griffon",
+        "griffon",
+        "icon_heart_bond"
+      ],
+      "revision": 1
+    }
+  },
+  "assets": {},
+  "pages": {}
+}

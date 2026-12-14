@@ -1,0 +1,147 @@
+/* ============================================================================
+ * @file src/ui/design/typography.css
+ * Layer 2: Classical CJK/Latin Serif Headings, High-Legibility Body Scale,
+ * Tabular Numerals & Anti-Vertical-Squeeze Rules (WP-04-01)
+ *
+ * Invariants:
+ * - Zero forced-priority declarations.
+ * - Tabular numerals prevent layout jitter on live HP, gold, timer, and roll counters.
+ * - Horizontal writing-mode and nowrap guards prevent narrow flex items from stacking
+ *   Chinese labels vertically (Screenshot 04 turntable button regression fix).
+ * ============================================================================ */
+
+.cc-ui-root,
+.cc-panel,
+.cc-modal-shell,
+.cc-popover,
+.cc-toast {
+  font-family: var(--cc-font-body);
+  font-size: var(--cc-text-ui-size);
+  line-height: var(--cc-text-ui-leading);
+  color: var(--cc-text-primary);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.cc-display {
+  margin: 0;
+  font-family: var(--cc-font-heading);
+  font-size: var(--cc-text-display-size);
+  line-height: var(--cc-text-display-leading);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--cc-text-primary);
+}
+
+.cc-h1 {
+  margin: 0;
+  font-family: var(--cc-font-heading);
+  font-size: var(--cc-text-h1-size);
+  line-height: var(--cc-text-h1-leading);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--cc-text-primary);
+}
+
+.cc-h2 {
+  margin: 0;
+  font-family: var(--cc-font-heading);
+  font-size: var(--cc-text-h2-size);
+  line-height: var(--cc-text-h2-leading);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--cc-text-primary);
+}
+
+.cc-h3 {
+  margin: 0;
+  font-family: var(--cc-font-heading);
+  font-size: var(--cc-text-h3-size);
+  line-height: var(--cc-text-h3-leading);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--cc-text-primary);
+}
+
+.cc-body {
+  margin: 0;
+  font-family: var(--cc-font-body);
+  font-size: var(--cc-text-body-size);
+  line-height: var(--cc-text-body-leading);
+  font-weight: 400;
+  color: var(--cc-text-primary);
+}
+
+.cc-body-secondary {
+  font-family: var(--cc-font-body);
+  font-size: var(--cc-text-ui-size);
+  line-height: var(--cc-text-ui-leading);
+  color: var(--cc-text-secondary);
+}
+
+.cc-caption {
+  font-family: var(--cc-font-body);
+  font-size: var(--cc-text-caption-size);
+  line-height: var(--cc-text-caption-leading);
+  letter-spacing: 0.03em;
+  color: var(--cc-text-muted);
+}
+
+.cc-kicker {
+  font-family: var(--cc-font-heading);
+  font-size: var(--cc-text-caption-size);
+  line-height: var(--cc-text-caption-leading);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cc-accent-ember);
+}
+
+/* Tabular numeral alignment for counters, prices, dice rolls, coordinates, and clocks */
+.cc-num,
+.cc-tabular-nums,
+.tabular-nums,
+.cc-kv-row__value,
+.cc-progress__value,
+.cc-slot__qty {
+  font-family: var(--cc-font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+/* Anti-vertical-crush & single-line flex protection for interactive controls and badges */
+.cc-nowrap,
+.cc-btn,
+.cc-tab,
+.cc-badge {
+  writing-mode: horizontal-tb;
+  white-space: nowrap;
+  word-break: keep-all;
+}
+
+.cc-truncate {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Parchment reading surface typography */
+.cc-parchment-sheet {
+  color: var(--cc-text-parchment-primary);
+  font-family: var(--cc-font-heading);
+  font-size: var(--cc-text-body-size);
+  line-height: var(--cc-text-body-leading);
+}
+
+.cc-parchment-sheet .cc-h1,
+.cc-parchment-sheet .cc-h2,
+.cc-parchment-sheet .cc-h3 {
+  color: var(--cc-text-parchment-rubric);
+}
+
+.cc-parchment-sheet .cc-body-secondary,
+.cc-parchment-sheet .cc-caption {
+  color: var(--cc-text-parchment-secondary);
+}

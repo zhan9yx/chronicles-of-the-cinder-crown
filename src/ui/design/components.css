@@ -1,0 +1,502 @@
+/* ============================================================================
+ * @file src/ui/design/components.css
+ * Layer 3: Wrought-Bronze & Graphite CRPG Base Components (WP-04-01)
+ *
+ * Invariants:
+ * - Standard controls >= 40px height; primary / gamepad targets >= 44px x 44px.
+ * - Single bronze structural frame per panel (1px body, 2px primary outer shell).
+ * - Zero default outer button glow; zero glass-backdrop-haze or gaussian-haze.
+ * - Strictly ZERO forced-priority declarations.
+ * ============================================================================ */
+
+/* ----------------------------------------------------------------------------
+ * 1. Buttons (.cc-btn)
+ * ---------------------------------------------------------------------------- */
+.cc-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cc-space-2);
+  min-height: var(--cc-control-height);
+  min-width: max-content;
+  padding: 0 var(--cc-space-4);
+  background-color: var(--cc-surface-2);
+  border: var(--cc-border-width) solid var(--cc-border-bronze);
+  border-radius: var(--cc-radius-md);
+  box-shadow: var(--cc-inset-edge);
+  color: var(--cc-text-primary);
+  font-family: var(--cc-font-body);
+  font-size: var(--cc-text-ui-size);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.cc-btn:hover:not(:disabled):not([aria-disabled="true"]) {
+  background-color: var(--cc-surface-elevated);
+  border-color: var(--cc-accent-ember);
+}
+
+.cc-btn:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: translateY(1px);
+}
+
+.cc-btn:disabled,
+.cc-btn[aria-disabled="true"] {
+  opacity: 0.46;
+  cursor: not-allowed;
+}
+
+/* Primary action button (>= 44px height & width for mouse/gamepad comfort; max 1 per panel) */
+.cc-btn--primary {
+  min-height: var(--cc-control-height-primary);
+  min-width: var(--cc-touch-target-min);
+  padding: 0 var(--cc-space-5);
+  background-color: var(--cc-accent-ember);
+  border-color: var(--cc-border-bronze-strong);
+  color: var(--cc-text-on-ember);
+  font-family: var(--cc-font-heading);
+  font-weight: 700;
+}
+
+.cc-btn--primary:hover:not(:disabled):not([aria-disabled="true"]) {
+  background-color: var(--cc-accent-ember-hover);
+  border-color: var(--cc-text-primary);
+}
+
+/* Destructive / Crimson Seal action button (>= 44px target) */
+.cc-btn--crimson,
+.cc-btn--danger {
+  min-height: var(--cc-control-height-primary);
+  min-width: var(--cc-touch-target-min);
+  padding: 0 var(--cc-space-5);
+  background-color: var(--cc-accent-crimson);
+  border-color: var(--cc-border-bronze-strong);
+  color: var(--cc-text-on-crimson);
+  font-weight: 700;
+}
+
+.cc-btn--crimson:hover:not(:disabled):not([aria-disabled="true"]),
+.cc-btn--danger:hover:not(:disabled):not([aria-disabled="true"]) {
+  background-color: var(--cc-accent-crimson-hover);
+  border-color: var(--cc-accent-ember);
+}
+
+.cc-btn--ghost {
+  background-color: transparent;
+  border-color: var(--cc-border-subtle);
+  box-shadow: none;
+  color: var(--cc-text-secondary);
+}
+
+.cc-btn--ghost:hover:not(:disabled):not([aria-disabled="true"]) {
+  background-color: var(--cc-surface-2);
+  border-color: var(--cc-border-bronze);
+  color: var(--cc-text-primary);
+}
+
+.cc-btn--icon {
+  min-width: var(--cc-control-height);
+  min-height: var(--cc-control-height);
+  padding: 0 var(--cc-space-2);
+}
+
+.cc-btn--gamepad {
+  min-width: var(--cc-touch-target-min);
+  min-height: var(--cc-touch-target-min);
+}
+
+/* ----------------------------------------------------------------------------
+ * 2. Panels, Modal Shells & Popovers (0..800 Z-Index Ladder, Single Bronze Frame)
+ * ---------------------------------------------------------------------------- */
+.cc-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--cc-surface-1);
+  border: var(--cc-border-width) solid var(--cc-border-bronze);
+  border-radius: var(--cc-radius-md);
+  box-shadow: var(--cc-inset-edge), var(--cc-shadow-panel);
+  color: var(--cc-text-primary);
+  z-index: var(--cc-z-panel);
+}
+
+.cc-panel--elevated {
+  background-color: var(--cc-surface-elevated);
+}
+
+.cc-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cc-space-3);
+  padding: var(--cc-space-3) var(--cc-space-4);
+  border-bottom: var(--cc-border-width) solid var(--cc-border-subtle);
+  flex-shrink: 0;
+}
+
+.cc-panel__title {
+  margin: 0;
+  font-family: var(--cc-font-heading);
+  font-size: var(--cc-text-h2-size);
+  line-height: var(--cc-text-h2-leading);
+  font-weight: 700;
+  color: var(--cc-text-primary);
+}
+
+.cc-panel__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--cc-space-4);
+  overflow-y: auto;
+}
+
+.cc-panel__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--cc-space-3);
+  padding: var(--cc-space-3) var(--cc-space-4);
+  border-top: var(--cc-border-width) solid var(--cc-border-subtle);
+  flex-shrink: 0;
+}
+
+/* Scoped reading surface for codex entries, letters, and maps */
+.cc-parchment-sheet {
+  padding: var(--cc-space-4) var(--cc-space-5);
+  background-color: var(--cc-surface-parchment);
+  border: var(--cc-border-width) solid var(--cc-border-parchment);
+  border-radius: var(--cc-radius-sm);
+}
+
+/* Modal Backdrop & Shell (UI.d.ts ModalLayer: 'modal' | 'confirm' | 'popover') */
+.cc-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--cc-space-6);
+  background-color: var(--cc-surface-scrim);
+  z-index: var(--cc-z-modal-backdrop);
+  pointer-events: auto;
+}
+
+.cc-modal-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(920px, calc(100vw - var(--cc-space-8)));
+  max-height: calc(100dvh - var(--cc-space-8));
+  background-color: var(--cc-surface-1);
+  border: var(--cc-border-width-strong) solid var(--cc-border-bronze);
+  border-radius: var(--cc-radius-lg);
+  box-shadow: var(--cc-inset-edge), var(--cc-shadow-modal);
+  color: var(--cc-text-primary);
+  overflow: hidden;
+  z-index: var(--cc-z-modal);
+}
+
+.cc-modal-shell--confirm {
+  width: min(460px, calc(100vw - var(--cc-space-8)));
+}
+
+.cc-popover {
+  position: fixed;
+  background-color: var(--cc-surface-elevated);
+  border: var(--cc-border-width) solid var(--cc-border-bronze);
+  border-radius: var(--cc-radius-md);
+  box-shadow: var(--cc-shadow-popover);
+  padding: var(--cc-space-3);
+  color: var(--cc-text-primary);
+  z-index: var(--cc-z-popover);
+  pointer-events: auto;
+}
+
+.cc-toast {
+  position: fixed;
+  background-color: var(--cc-surface-1);
+  border: var(--cc-border-width) solid var(--cc-border-bronze-strong);
+  border-radius: var(--cc-radius-md);
+  box-shadow: var(--cc-shadow-popover);
+  padding: var(--cc-space-2) var(--cc-space-4);
+  color: var(--cc-text-primary);
+  z-index: var(--cc-z-toast);
+  pointer-events: auto;
+}
+
+.cc-system-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--cc-z-system-overlay);
+}
+
+/* ----------------------------------------------------------------------------
+ * 3. Tab Bar (.cc-tab-bar / .cc-tab)
+ * ---------------------------------------------------------------------------- */
+.cc-tab-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--cc-space-1);
+  padding: 0 var(--cc-space-4);
+  background-color: var(--cc-surface-0);
+  border-bottom: var(--cc-border-width) solid var(--cc-border-subtle);
+  overflow-x: auto;
+}
+
+.cc-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cc-space-2);
+  min-height: var(--cc-control-height);
+  min-width: max-content;
+  padding: 0 var(--cc-space-4);
+  background-color: transparent;
+  border: none;
+  border-bottom: var(--cc-border-width-strong) solid transparent;
+  color: var(--cc-text-secondary);
+  font-family: var(--cc-font-heading);
+  font-size: var(--cc-text-ui-size);
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.cc-tab:hover:not(:disabled) {
+  color: var(--cc-text-primary);
+  background-color: var(--cc-surface-1);
+}
+
+.cc-tab.is-active,
+.cc-tab[aria-selected="true"] {
+  color: var(--cc-accent-ember);
+  border-bottom-color: var(--cc-accent-ember);
+  background-color: var(--cc-surface-1);
+}
+
+/* ----------------------------------------------------------------------------
+ * 4. Key-Value Stat & Attribute Rows (.cc-kv-row)
+ * ---------------------------------------------------------------------------- */
+.cc-kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-kv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cc-space-3);
+  min-height: var(--cc-space-8);
+  padding: var(--cc-space-1) var(--cc-space-3);
+  background-color: var(--cc-surface-2);
+  border: var(--cc-border-width) solid var(--cc-border-subtle);
+  border-radius: var(--cc-radius-sm);
+}
+
+.cc-kv-row__key {
+  color: var(--cc-text-secondary);
+  font-size: var(--cc-text-ui-size);
+}
+
+.cc-kv-row__value {
+  color: var(--cc-text-primary);
+  font-size: var(--cc-text-ui-size);
+  font-weight: 700;
+}
+
+/* ----------------------------------------------------------------------------
+ * 5. Item / Equipment / Action Slots (.cc-slot-grid / .cc-slot)
+ * ---------------------------------------------------------------------------- */
+.cc-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  gap: var(--cc-space-2);
+}
+
+.cc-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--cc-space-12);
+  min-height: var(--cc-space-12);
+  aspect-ratio: 1 / 1;
+  padding: var(--cc-space-1);
+  background-color: var(--cc-surface-slot);
+  border: var(--cc-border-width) solid var(--cc-border-subtle);
+  border-radius: var(--cc-radius-md);
+  color: var(--cc-text-primary);
+  cursor: pointer;
+}
+
+.cc-slot:hover:not(:disabled) {
+  background-color: var(--cc-surface-2);
+  border-color: var(--cc-border-bronze-strong);
+}
+
+.cc-slot.is-selected,
+.cc-slot[aria-selected="true"] {
+  background-color: var(--cc-surface-elevated);
+  border-color: var(--cc-accent-ember);
+  box-shadow: inset 0 0 0 1px var(--cc-accent-ember);
+}
+
+.cc-slot__qty {
+  position: absolute;
+  right: var(--cc-space-1);
+  bottom: 2px;
+  padding: 0 var(--cc-space-1);
+  background-color: var(--cc-surface-0);
+  border-radius: var(--cc-radius-sm);
+  font-size: var(--cc-text-caption-size);
+  line-height: 16px;
+  font-weight: 700;
+  color: var(--cc-text-primary);
+}
+
+/* ----------------------------------------------------------------------------
+ * 6. Progress & Vital Resource Bars (.cc-progress)
+ * ---------------------------------------------------------------------------- */
+.cc-progress {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: var(--cc-space-4);
+  background-color: var(--cc-surface-0);
+  border: var(--cc-border-width) solid var(--cc-border-bronze);
+  border-radius: var(--cc-radius-sm);
+  overflow: hidden;
+}
+
+.cc-progress__fill {
+  height: 100%;
+  background-color: var(--cc-accent-ember);
+}
+
+.cc-progress--hp .cc-progress__fill {
+  background-color: var(--cc-status-hp-fill);
+}
+
+.cc-progress--mp .cc-progress__fill {
+  background-color: var(--cc-status-mp-fill);
+}
+
+.cc-progress--stamina .cc-progress__fill {
+  background-color: var(--cc-status-stamina-fill);
+}
+
+.cc-progress__label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--cc-space-2);
+  font-size: var(--cc-text-caption-size);
+  font-weight: 700;
+  color: var(--cc-text-primary);
+  pointer-events: none;
+}
+
+/* ----------------------------------------------------------------------------
+ * 7. Badges & Explicit Diagnostic Missing-Name Fallback (.cc-badge)
+ * ---------------------------------------------------------------------------- */
+.cc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cc-space-1);
+  min-height: var(--cc-space-6);
+  padding: 0 var(--cc-space-2);
+  background-color: var(--cc-surface-2);
+  border: var(--cc-border-width) solid var(--cc-border-subtle);
+  border-radius: var(--cc-radius-sm);
+  font-size: var(--cc-text-caption-size);
+  line-height: var(--cc-text-caption-leading);
+  font-weight: 600;
+  color: var(--cc-text-secondary);
+}
+
+.cc-badge--ember {
+  background-color: var(--cc-accent-ember-muted);
+  border-color: var(--cc-border-bronze-strong);
+  color: var(--cc-accent-ember);
+}
+
+.cc-badge--crimson {
+  background-color: var(--cc-accent-crimson);
+  border-color: var(--cc-border-bronze-strong);
+  color: var(--cc-text-on-crimson);
+}
+
+.cc-badge--success {
+  border-color: var(--cc-status-success);
+  color: var(--cc-status-success);
+}
+
+/* Explicit UI.d.ts DisplayItem.isFallbackMissingName diagnostic highlight */
+.cc-badge--missing-name {
+  background-color: var(--cc-surface-0);
+  border: var(--cc-border-width) dashed var(--cc-status-danger);
+  color: var(--cc-status-danger);
+  font-family: var(--cc-font-mono);
+}
+
+/* ----------------------------------------------------------------------------
+ * 8. Form Controls (.cc-input, .cc-select, .cc-field)
+ * ---------------------------------------------------------------------------- */
+.cc-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cc-space-1);
+}
+
+.cc-field__label {
+  font-size: var(--cc-text-caption-size);
+  line-height: var(--cc-text-caption-leading);
+  font-weight: 700;
+  color: var(--cc-text-secondary);
+}
+
+.cc-input,
+.cc-select {
+  min-height: var(--cc-control-height);
+  width: 100%;
+  padding: 0 var(--cc-space-3);
+  background-color: var(--cc-surface-0);
+  border: var(--cc-border-width) solid var(--cc-border-bronze);
+  border-radius: var(--cc-radius-md);
+  color: var(--cc-text-primary);
+  font-family: var(--cc-font-body);
+  font-size: var(--cc-text-ui-size);
+}
+
+.cc-input::placeholder {
+  color: var(--cc-text-muted);
+}
+
+.cc-input:hover:not(:disabled),
+.cc-select:hover:not(:disabled) {
+  border-color: var(--cc-border-bronze-strong);
+}
+
+.cc-checkbox-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cc-space-2);
+  min-height: var(--cc-control-height);
+  color: var(--cc-text-primary);
+  cursor: pointer;
+}

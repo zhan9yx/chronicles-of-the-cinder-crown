@@ -155,6 +155,17 @@ import {
   EQUIPMENT_SET_BONUSES_V10,
   RUNESTONE_RECIPES_V10
 } from '../rules/CombatMathAndAffixLootV10.js';
+import {
+  UNRESOLVED_ITEM_PREFIX,
+  toDisplayItem,
+  toDisplayItemList,
+  formatShortDisplayNameZh,
+  resolveAuthoritativeBalanceGp,
+  buildPurchaseMealCommand,
+  submitPurchaseMealIntent,
+  consumeProductionResult,
+  submitAuctionSettlementIntent
+} from './adapters/index.js';
 
 const EMOJI_STRIP_RE =
   /\p{Extended_Pictographic}|\p{Emoji_Presentation}|[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}]/gu;
@@ -263,14 +274,7 @@ export function renderAcquisitionGuideHintHtml(itemId) {
 }
 
 export function trimShortTileNameZh(rawName, maxChars = 6) {
-  const clean = stripBookQuotes(rawName || '奇珍')
-    .replace(/（[^）]*）/g, '')
-    .replace(/\([^)]*\)/g, '')
-    .replace(/^(?:迷宫|深渊|灰港|鸦冠|碎石峡谷|风车村|敕勒|异界|沾满青苔的)/, '')
-    .trim();
-  if (!clean) return '奇珍';
-  if (clean.length <= maxChars) return clean;
-  return clean.slice(0, maxChars);
+  return formatShortDisplayNameZh(rawName, maxChars);
 }
 
 /* ============================================================================
@@ -653,13 +657,16 @@ export function resolveShortIngredientNameZh(ingOrId) {
   if (id && COOKING_INGREDIENT_SHORT_NAMES_ZH[id]) {
     return COOKING_INGREDIENT_SHORT_NAMES_ZH[id];
   }
-  const catEntry =
-    (id && (COOKING_INGREDIENTS[id] || MONSTER_CULINARY_INGREDIENTS[id])) ||
-    (typeof ingOrId === 'object' ? ingOrId : {});
-  const raw = sanitizeDiegeticProse(catEntry?.shortNameZh || catEntry?.name || id || '山野食材')
-    .replace(/^(?:迷宫|深渊|灰港|鸦冠|风车农庄|碎石林|铜砧|翠峡|翠环|古橡林|清晨|晨露|秋收|向日葵|山泉凝脂)/, '');
-  if (raw.length >= 4 && raw.length <= 6) return raw;
-  return raw.slice(-5);
+  const display = toDisplayItem(ingOrId);
+  if (!display.isResolved) {
+    return display.displayNameZh;
+  }
+  const raw = sanitizeDiegeticProse(display.displayNameZh)
+    .replace(/^(?:迷宫|深渊|灰港|鸦冠|风车农庄|碎石林|铜砧|翠峡|翠环|古橡林|清晨|晨露|秋收|向日葵|山泉凝脂)/, '')
+    .trim();
+  const base = raw || display.displayNameZh;
+  if (base.length >= 4 && base.length <= 6) return base;
+  return base.length > 6 ? base.slice(-5) : base;
 }
 
 export const COOKING_INGREDIENT_OIL_ICON_SPECS = Object.freeze(
@@ -6186,9 +6193,11 @@ export class GuildFishingCookingTradeUI {
     this._v19AuctionCallbacks = {};
     this._v19BrewFarmState = null;
     this._v19BrewFarmCallbacks = {};
+    this._modalPriorFocusMap = new Map();
+    this._fishingKeyListenersAttached = false;
 
     this._bindContainers();
-    this._bindGlobalFishingSpacebar();
+    this._initFishingKeyHandlers();
   }
 
   _cb(localMap, name) {
@@ -6236,8 +6245,7 @@ export class GuildFishingCookingTradeUI {
     }
   }
 
-  _bindGlobalFishingSpacebar() {
-    if (typeof window === 'undefined') return;
+  _initFishingKeyHandlers() {
     this._onKeyDown = (e) => {
       if (!this._fishingOpen) return;
       if (e.code === 'Space') {
@@ -6259,8 +6267,60 @@ export class GuildFishingCookingTradeUI {
         this._setReelingHold(false);
       }
     };
+  }
+
+  _attachFishingKeyListeners() {
+    if (this._fishingKeyListenersAttached) return;
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    if (!this._onKeyDown || !this._onKeyUp) this._initFishingKeyHandlers();
     window.addEventListener('keydown', this._onKeyDown);
     window.addEventListener('keyup', this._onKeyUp);
+    this._fishingKeyListenersAttached = true;
+  }
+
+  _detachFishingKeyListeners() {
+    if (!this._fishingKeyListenersAttached) return;
+    if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+      if (this._onKeyDown) window.removeEventListener('keydown', this._onKeyDown);
+      if (this._onKeyUp) window.removeEventListener('keyup', this._onKeyUp);
+    }
+    this._fishingKeyListenersAttached = false;
+  }
+
+  _enterModalFocus(modalKey, containerEl) {
+    if (typeof document !== 'undefined' && document.activeElement) {
+      this._modalPriorFocusMap.set(modalKey, document.activeElement);
+    }
+    if (containerEl && typeof containerEl.querySelector === 'function') {
+      const target =
+        containerEl.querySelector('button:not([disabled]), [tabindex]:not([tabindex="-1"])') ||
+        containerEl;
+      if (target && typeof target.focus === 'function') {
+        try {
+          target.focus({ preventScroll: true });
+        } catch (_err) {
+          target.focus();
+        }
+      }
+    }
+  }
+
+  _exitModalFocus(modalKey) {
+    const prev = this._modalPriorFocusMap.get(modalKey);
+    this._modalPriorFocusMap.delete(modalKey);
+    if (prev && typeof prev.focus === 'function') {
+      try {
+        prev.focus({ preventScroll: true });
+      } catch (_err) {
+        prev.focus();
+      }
+    }
+  }
+
+  dispose() {
+    this.closeAllModals();
+    this._detachFishingKeyListeners();
+    this._modalPriorFocusMap.clear();
   }
 
   _setReelingHold(active) {
@@ -6324,6 +6384,7 @@ export class GuildFishingCookingTradeUI {
     this._guildOpen = true;
     this.dom.guildModal.classList.remove('is-hidden');
     this.renderGuildBoardModal();
+    this._enterModalFocus('guild', this.dom.guildModal);
   }
 
   closeGuildBoardModal() {
@@ -6331,6 +6392,7 @@ export class GuildFishingCookingTradeUI {
     if (this.dom.guildModal) {
       this.dom.guildModal.classList.add('is-hidden');
     }
+    this._exitModalFocus('guild');
     const fn = this._cb(this._guildCallbacks, 'onCloseGuildBoard');
     if (fn) fn();
   }
@@ -7297,17 +7359,21 @@ export class GuildFishingCookingTradeUI {
       this._fishingCallbacks = { ...this._fishingCallbacks, ...callbacks };
     }
     this._fishingOpen = true;
+    this._attachFishingKeyListeners();
     this.dom.fishingOverlay.classList.remove('is-hidden');
     this._buildFishingOverlaySkeleton();
     this.updateFishingOverlay(this._fishingData);
+    this._enterModalFocus('fishing', this.dom.fishingOverlay);
   }
 
   closeFishingOverlay() {
     if (this._isReelingHeld) this._setReelingHold(false);
     this._fishingOpen = false;
+    this._detachFishingKeyListeners();
     if (this.dom.fishingOverlay) {
       this.dom.fishingOverlay.classList.add('is-hidden');
     }
+    this._exitModalFocus('fishing');
     const fn = this._cb(this._fishingCallbacks, 'onCloseFishing');
     if (fn) fn();
   }
@@ -7609,9 +7675,10 @@ export class GuildFishingCookingTradeUI {
 
     // Hero Size & Quality Catch Poster + Minimalist 3-Stat Row
     if (s.lastResult && (s.lastResult.fish || s.lastResult.fishId) && refs.catchCard) {
-      const fishObj = s.lastResult.fish || FISH_BY_ID[s.lastResult.fishId] || {};
+      const fishObj = s.lastResult.fish || FISH_BY_ID[s.lastResult.fishId] || s.lastResult || {};
+      const fishDisplay = toDisplayItem(fishObj);
       const lenCm = Number(s.lastResult.lengthCm ?? s.lastResult.sizeCm ?? fishObj.maxLengthCm ?? 42);
-      const sig = `${fishObj.id || 'fish'}_${lenCm}_${s.lastResult.timestamp || s.state}`;
+      const sig = `${fishDisplay.itemId}_${lenCm}_${s.lastResult.timestamp || s.state}`;
       if (sig !== this._lastShownCatchSignature) {
         this._lastShownCatchSignature = sig;
         const isCrown = Boolean(
@@ -7623,9 +7690,9 @@ export class GuildFishingCookingTradeUI {
           fishObj.rarityLabelZh || resolveItemRarityLabelZh(fishObj)
         ).replace(/(?:白装|翠装|湛蓝|紫装|金装)$/, '');
         const qualityHeadline = isCrown ? '金冠巨物' : `${rarityShort}品质`;
-        const marketPrice = Number(fishObj.marketPriceGp || 15);
+        const marketPrice = fishDisplay.hasExplicitPrice ? fishDisplay.unitPriceGp : Number(fishObj.marketPriceGp || 0);
         const fishOilBadgeHtml = renderCookingIngredientOilIconHtml(
-          fishObj.cookingIngredientId || 'ing_rainbow_trout_fillet',
+          fishObj.cookingIngredientId || fishDisplay.itemId,
           52
         );
 
@@ -7636,7 +7703,7 @@ export class GuildFishingCookingTradeUI {
               <div class="v13-catch-poster-headline">
                 <div class="v13-catch-name-cluster">
                   <span class="v13-catch-quality-stamp">${esc(qualityHeadline)}</span>
-                  <strong class="v13-catch-fish-title">${esc(fishObj.name || '剑湾鲜鳞')}</strong>
+                  <strong class="v13-catch-fish-title">${esc(fishDisplay.displayNameZh)}</strong>
                 </div>
                 <span class="v13-catch-size-hero tabular-nums">${lenCm.toFixed(1)}<small>cm</small></span>
               </div>
@@ -7799,6 +7866,7 @@ export class GuildFishingCookingTradeUI {
     this._cookingOpen = true;
     this.dom.cookingModal.classList.remove('is-hidden');
     this.renderCookingModal();
+    this._enterModalFocus('cooking', this.dom.cookingModal);
   }
 
   closeCookingModal() {
@@ -7816,6 +7884,7 @@ export class GuildFishingCookingTradeUI {
     if (this.dom.cookingModal) {
       this.dom.cookingModal.classList.add('is-hidden');
     }
+    this._exitModalFocus('cooking');
     const fn = this._cb(this._cookingCallbacks, 'onCloseCooking');
     if (fn) fn();
   }
@@ -8059,7 +8128,7 @@ export class GuildFishingCookingTradeUI {
     const gridTilesHtml = pageRecipes
       .map((rec) => {
         const isSel = selected && rec.id === selected.id;
-        const shortName = trimShortTileNameZh(rec.name, 6);
+        const shortName = trimShortTileNameZh(rec, 6);
         return `
           <button type="button" class="v19-voxel-tile ${isSel ? 'is-selected' : ''}" data-cook-select-recipe="${esc(rec.id)}">
             ${renderDomainVoxelIconHtml(rec, 56)}
@@ -8168,7 +8237,7 @@ export class GuildFishingCookingTradeUI {
             <div class="v19-focus-top">
               ${renderDomainVoxelIconHtml(selected, 76)}
               <div class="v19-focus-title-col">
-                <h3>${esc(stripBookQuotes(selected?.name || '营火热汤'))}</h3>
+                <h3>${esc(selected ? toDisplayItem(selected).displayNameZh : '')}</h3>
                 <div class="v19-ing-slot-row">${ingSlotsHtml}</div>
               </div>
             </div>
@@ -8217,7 +8286,7 @@ export class GuildFishingCookingTradeUI {
           <button type="button" class="v19-voxel-tile ${isSel ? 'is-selected' : ''}" data-cook-select-dm-ing="${esc(ing.id)}">
             ${prepped ? '<span class="v19-regular-tag">已净制</span>' : ''}
             ${renderDomainVoxelIconHtml(ing.id, 56)}
-            <span class="v19-tile-name">${esc(trimShortTileNameZh(ing.name, 6))}</span>
+            <span class="v19-tile-name">${esc(trimShortTileNameZh(ing, 6))}</span>
           </button>
         `;
       })
@@ -8357,18 +8426,21 @@ export class GuildFishingCookingTradeUI {
     if (act === 'preprocess-monster-ing') {
       const ingId = actBtn.getAttribute('data-ing-id') || this._selectedMonsterIngId;
       if (!ingId) return;
-      if (Number(c.pantryCounts[ingId] || 0) <= 0 && c.sys?.addIngredient) {
-        c.sys.addIngredient(ingId, 2);
-      }
       const cbPrep = this._cb(this._cookingCallbacks, 'onPreprocessMonsterIngredient');
-      const res = cbPrep
-        ? cbPrep(ingId)
-        : c.sys && typeof c.sys.preprocessMonsterIngredient === 'function'
-          ? c.sys.preprocessMonsterIngredient(ingId, { autoSuccess: true, hasChefKnife: true, hasCottonEarmuffs: true, count: 2 })
-          : preprocessMonsterIngredient(ingId, { autoSuccess: true, hasChefKnife: true, hasCottonEarmuffs: true, count: 1 });
+      let res = null;
+      if (cbPrep) {
+        res = cbPrep(ingId);
+      } else if (Number(c.pantryCounts[ingId] || 0) <= 0) {
+        res = { ok: false, code: 'MISSING_MATERIALS', reason: '行囊缺少该生材，无法去毒净制。' };
+      } else if (c.sys && typeof c.sys.preprocessMonsterIngredient === 'function') {
+        res = c.sys.preprocessMonsterIngredient(ingId, { autoSuccess: true, hasChefKnife: true, hasCottonEarmuffs: true, count: 1 });
+      } else {
+        res = preprocessMonsterIngredient(ingId, { autoSuccess: true, hasChefKnife: true, hasCottonEarmuffs: true, count: 1 });
+      }
       if (c.sys) this._syncCookingSnapshotFromSys(c.sys);
+      const ingDisplay = toDisplayItem(MONSTER_CULINARY_INGREDIENTS[ingId] || ingId);
       this._dmFeedbackMsg = trimConciseGameDescZh(
-        res?.ok ? `已净制「${MONSTER_CULINARY_INGREDIENTS[ingId]?.name || ingId}」，无毒鲜度翻倍。` : res?.messageZh,
+        res?.ok ? `已净制「${ingDisplay.displayNameZh}」，无毒鲜度翻倍。` : (res?.reason || res?.messageZh || '原料不足，未产出净制食材。'),
         28
       );
       this._notify(this._dmFeedbackMsg);
@@ -8381,38 +8453,52 @@ export class GuildFishingCookingTradeUI {
       const rec =
         CULINARY_RECIPES.find((r) => r.id === recId) ||
         DUNGEON_MESHI_RECIPES_BY_ID?.[recId] ||
-        CULINARY_RECIPES[0];
-      if (!rec) return;
-      for (const ingId of rec.ingredients || []) {
-        if (Number(c.pantryCounts[ingId] || 0) <= 0 && c.sys?.addIngredient) {
-          c.sys.addIngredient(ingId, 2);
-        }
+        null;
+      if (!rec) {
+        this._revealedCookResult = null;
+        this._dmFeedbackMsg = '未找到有效食谱，未产出菜肴。';
+        this.renderCookingModal();
+        return;
       }
+      const fnProduceCmd = this._cb(this._cookingCallbacks, 'onSubmitProduceCommand');
       const fnRecipe = this._cb(this._cookingCallbacks, 'onCookRecipe');
-      const res = fnRecipe
-        ? fnRecipe(rec.id)
-        : c.sys && typeof c.sys.cookByRecipe === 'function'
-          ? c.sys.cookByRecipe(rec.id)
+      let rawRes = null;
+      if (fnProduceCmd) {
+        rawRes = fnProduceCmd({
+          stationId: this._cookingStationKind === 'kitchen' ? 'cooking_iron_hearth' : 'field_campfire',
+          recipeId: rec.id,
+        });
+      } else if (fnRecipe) {
+        rawRes = fnRecipe(rec.id);
+      } else if (c.sys && typeof c.sys.cookByRecipe === 'function') {
+        rawRes = c.sys.cookByRecipe(rec.id);
+      } else {
+        rawRes = { ok: false, code: 'INVALID_STATION', produced: [], reason: '未绑定权威烹饪产出服务，未发放入袋。' };
+      }
+
+      const prodView = consumeProductionResult(rawRes);
+      if (prodView.ok && !prodView.isZeroOutput) {
+        const firstProduced = prodView.producedDisplayItems[0];
+        const dish = rawRes?.dish
+          ? { ...rawRes.dish, displayName: firstProduced.displayNameZh, name: firstProduced.displayNameZh }
           : {
-              ok: true,
-              recipe: rec,
-              dish: {
-                uid: `dish_${Date.now()}`,
-                recipeId: rec.id,
-                name: rec.name,
-                displayName: rec.name,
-                buffSummaryZh: rec.buffSummaryZh,
-                buffEffects: rec.buffEffects
-              }
+              uid: String(firstProduced.instanceId || firstProduced.id),
+              recipeId: rec.id,
+              itemId: firstProduced.itemId,
+              name: firstProduced.displayNameZh,
+              displayName: firstProduced.displayNameZh,
+              quantity: firstProduced.quantity
             };
-      if (res?.ok !== false) {
-        const dish = res?.dish || { uid: `dish_${Date.now()}`, recipeId: rec.id, name: rec.name, displayName: rec.name };
-        this._revealedCookResult = { ...res, dish };
+        this._revealedCookResult = { ...rawRes, dish, produced: prodView.produced };
         if (c.sys) this._syncCookingSnapshotFromSys(c.sys);
-        this._dmFeedbackMsg = `热气出锅：「${stripBookQuotes(dish.displayName || dish.name || rec.name)}」。`;
+        this._dmFeedbackMsg = `热气出锅：「${stripBookQuotes(firstProduced.displayNameZh)}」。`;
         this._notify(this._dmFeedbackMsg);
       } else {
-        this._dmFeedbackMsg = trimConciseGameDescZh(res?.messageZh || '食材不足，暂无法生火烹制。', 26);
+        this._revealedCookResult = null;
+        this._dmFeedbackMsg = trimConciseGameDescZh(
+          prodView.feedbackZh || '本次烹饪无产出。',
+          26
+        );
         this._notify(this._dmFeedbackMsg);
       }
       this.renderCookingModal();
@@ -8479,6 +8565,7 @@ export class GuildFishingCookingTradeUI {
     this._tradeOpen = true;
     this.dom.tradeModal.classList.remove('is-hidden');
     this.renderRegionalTradeModal();
+    this._enterModalFocus('trade', this.dom.tradeModal);
   }
 
   closeRegionalTradeModal() {
@@ -8486,6 +8573,7 @@ export class GuildFishingCookingTradeUI {
     if (this.dom.tradeModal) {
       this.dom.tradeModal.classList.add('is-hidden');
     }
+    this._exitModalFocus('trade');
     const fn = this._cb(this._tradeCallbacks, 'onCloseTrade') || this._cb(this._tradeCallbacks, 'onClose');
     if (fn) fn();
   }
@@ -8705,10 +8793,16 @@ export class GuildFishingCookingTradeUI {
       };
     }
 
-    const shelfItems = (inspection.shelfStock || []).map((it) => ({
-      ...it,
-      isUnderCounterSecret: false
-    }));
+    const shelfItems = (inspection.shelfStock || []).map((it) => {
+      const disp = toDisplayItem(it);
+      return {
+        ...it,
+        itemId: disp.itemId,
+        nameZh: disp.displayNameZh,
+        displayItem: disp,
+        isUnderCounterSecret: false
+      };
+    });
 
     const underCounterList =
       inspection.underCounterStock && inspection.underCounterStock.length > 0
@@ -8739,6 +8833,8 @@ export class GuildFishingCookingTradeUI {
       }
     }
 
+    const explicitCallerBagProvided =
+      Array.isArray(raw.sellableInventory) || Array.isArray(ctx.bagItems);
     const rawBag = Array.isArray(raw.sellableInventory)
       ? raw.sellableInventory
       : Array.isArray(ctx.bagItems)
@@ -8749,30 +8845,42 @@ export class GuildFishingCookingTradeUI {
 
     const bagItems = rawBag
       .map((b) => {
-        const itemId = b.itemId || b.id;
-        const qty = Math.max(0, Number(b.quantity ?? b.count ?? b.qty ?? 0));
+        const disp = toDisplayItem(b);
+        const itemId = disp.itemId;
+        const qty = Math.max(0, Number(b?.quantity ?? b?.count ?? b?.qty ?? disp.quantity ?? 0));
         if (!itemId || qty <= 0) return null;
         const cat =
           ON_SITE_COUNTER_COMMERCE_GOODS_CATALOG[itemId] ||
           FIELD_UTILITY_AND_FACTION_PROPS_CATALOG?.[itemId] ||
           TRADE_COMMODITIES_CATALOG?.[itemId] ||
-          b;
+          b ||
+          {};
         const qSell = merchant.barterOnlyNoGold
           ? null
           : tradeSys.quoteOnSiteMerchantItem(merchant.merchantId, itemId, { action: 'sell', quantity: 1 });
         return {
           itemId,
-          nameZh: cat.nameZh || cat.name || b.name || itemId,
+          nameZh: disp.displayNameZh,
+          displayItem: disp,
           quantity: qty,
           sellUnitGold: merchant.barterOnlyNoGold
             ? null
-            : Math.max(1, Math.round(Number(qSell?.unitPriceGold ?? b.sellPrice ?? 4))),
+            : Math.max(
+                1,
+                Math.round(
+                  Number(
+                    qSell?.unitPriceGold ??
+                      b?.sellPrice ??
+                      (disp.hasExplicitPrice ? disp.unitPriceGp : 1)
+                  )
+                )
+              ),
           isMyconidAcceptedBarter: Boolean(cat.isMyconidAcceptedBarter)
         };
       })
       .filter(Boolean);
 
-    if (bagItems.length === 0) {
+    if (bagItems.length === 0 && !explicitCallerBagProvided) {
       const seedIds = merchant.barterOnlyNoGold
         ? ['barter_pure_spring_water_cask', 'barter_fertile_forest_humus_sack']
         : ['good_daily_fresh_carrots_bundle', 'good_daily_raw_fleece_bundle', 'tool_pine_resin_torch'];
@@ -9116,9 +9224,10 @@ export class GuildFishingCookingTradeUI {
       });
       if (res?.ok) {
         tradeSys.recordMerchantHiddenRapportDeed(merchant.merchantId, 'fair_repeat_patronage');
-        if (typeof res.remainingPlayerGold === 'number' && this._tradeData && typeof this._tradeData === 'object') {
-          this._tradeData.partyGold = res.remainingPlayerGold;
-          this._tradeData.gold = res.remainingPlayerGold;
+        const authBalBuy = Number(res.balanceAfterGp ?? res.remainingPlayerGold);
+        if (Number.isFinite(authBalBuy) && this._tradeData && typeof this._tradeData === 'object') {
+          this._tradeData.balanceAfterGp = authBalBuy;
+          this._tradeData.partyGold = authBalBuy;
         }
         const cbBuy = this._cb(this._tradeCallbacks, 'onOnSiteMerchantTrade');
         if (cbBuy) cbBuy(res);
@@ -9144,9 +9253,10 @@ export class GuildFishingCookingTradeUI {
       });
       if (res?.ok) {
         tradeSys.recordMerchantHiddenRapportDeed(merchant.merchantId, 'fair_repeat_patronage');
-        if (typeof res.remainingPlayerGold === 'number' && this._tradeData && typeof this._tradeData === 'object') {
-          this._tradeData.partyGold = res.remainingPlayerGold;
-          this._tradeData.gold = res.remainingPlayerGold;
+        const authBalSell = Number(res.balanceAfterGp ?? res.remainingPlayerGold);
+        if (Number.isFinite(authBalSell) && this._tradeData && typeof this._tradeData === 'object') {
+          this._tradeData.balanceAfterGp = authBalSell;
+          this._tradeData.partyGold = authBalSell;
         }
         const cbSell = this._cb(this._tradeCallbacks, 'onOnSiteMerchantTrade');
         if (cbSell) cbSell(res);
@@ -9185,9 +9295,10 @@ export class GuildFishingCookingTradeUI {
     if (act === 'repair-on-site') {
       const gearTarget = this._tradeData?.damagedEquipment || { id: 'equipped_arms', durability: 58, maxDurability: 100 };
       const res = tradeSys.repairEquipmentOnSite(merchant.merchantId, gearTarget, effectivePlayerState, clockHour);
-      if (res?.ok && typeof effectivePlayerState.gold === 'number' && this._tradeData && typeof this._tradeData === 'object') {
-        this._tradeData.partyGold = effectivePlayerState.gold;
-        this._tradeData.gold = effectivePlayerState.gold;
+      const authBalRepair = Number(res?.balanceAfterGp ?? effectivePlayerState.gold);
+      if (res?.ok && Number.isFinite(authBalRepair) && this._tradeData && typeof this._tradeData === 'object') {
+        this._tradeData.balanceAfterGp = authBalRepair;
+        this._tradeData.partyGold = authBalRepair;
       }
       this._tradeFeedbackMsg = trimConciseGameDescZh(
         res?.shopkeeperLineZh || res?.hint || '铁匠已当场锤修受损兵甲耐久。',
@@ -9200,9 +9311,10 @@ export class GuildFishingCookingTradeUI {
 
     if (act === 'rent-bed-on-site') {
       const res = tradeSys.rentTavernRoomBedOnSite(merchant.merchantId, effectivePlayerState, clockHour);
-      if (res?.ok && typeof effectivePlayerState.gold === 'number' && this._tradeData && typeof this._tradeData === 'object') {
-        this._tradeData.partyGold = effectivePlayerState.gold;
-        this._tradeData.gold = effectivePlayerState.gold;
+      const authBalRent = Number(res?.balanceAfterGp ?? effectivePlayerState.gold);
+      if (res?.ok && Number.isFinite(authBalRent) && this._tradeData && typeof this._tradeData === 'object') {
+        this._tradeData.balanceAfterGp = authBalRent;
+        this._tradeData.partyGold = authBalRent;
       }
       this._tradeFeedbackMsg = trimConciseGameDescZh(
         res?.shopkeeperLineZh || res?.hint || '已在酒馆二楼暖炕歇息恢复。',
@@ -9215,9 +9327,10 @@ export class GuildFishingCookingTradeUI {
 
     if (act === 'settle-tab-on-site') {
       const res = tradeSys.settleMerchantFriendlyTabOnSite(merchant.merchantId, effectivePlayerState, clockHour, 1);
-      if (res?.ok && typeof effectivePlayerState.gold === 'number' && this._tradeData && typeof this._tradeData === 'object') {
-        this._tradeData.partyGold = effectivePlayerState.gold;
-        this._tradeData.gold = effectivePlayerState.gold;
+      const authBalTab = Number(res?.balanceAfterGp ?? effectivePlayerState.gold);
+      if (res?.ok && Number.isFinite(authBalTab) && this._tradeData && typeof this._tradeData === 'object') {
+        this._tradeData.balanceAfterGp = authBalTab;
+        this._tradeData.partyGold = authBalTab;
       }
       this._tradeFeedbackMsg = trimConciseGameDescZh(
         res?.shopkeeperLineZh || res?.messageZh || '已结清木牌人情账。',
@@ -9371,6 +9484,7 @@ export class GuildFishingCookingTradeUI {
       host.classList.add('is-hidden');
       host.classList.remove('v19-right-drawer-backdrop');
     }
+    if (prevKind) this._exitModalFocus(`v19_${prevKind}`);
     if (prevKind === 'restaurant') this._cb(this._v19RestaurantCallbacks, 'onClose')?.();
     if (prevKind === 'metallurgy') this._cb(this._v19MetallurgyCallbacks, 'onClose')?.();
     if (prevKind === 'alchemy') this._cb(this._v19AlchemyCallbacks, 'onClose')?.();
@@ -9388,7 +9502,9 @@ export class GuildFishingCookingTradeUI {
       host.classList.add('v19-right-drawer-backdrop');
       host.classList.remove('is-hidden');
     }
-    return this.renderRestaurantTableOrderingModal();
+    const html = this.renderRestaurantTableOrderingModal();
+    this._enterModalFocus('v19_restaurant', host);
+    return html;
   }
 
   closeRestaurantTableOrderingModal() {
@@ -9752,12 +9868,15 @@ const TABLESIDE_PET_PROFILE_LIST = Object.values(TABLESIDE_PET_MORSEL_PROFILES |
 
 function matchesEstablishmentSpecialty(entry, polityHint = '晨辉王都', activeTerroirId = 'ALL') {
   if (activeTerroirId && activeTerroirId !== 'ALL') {
-    const ter = NINE_POLITY_CULINARY_TERROIRS?.[activeTerroirId];
+    const ter =
+      NINE_POLITY_CULINARY_TERROIRS?.[activeTerroirId] ||
+      NINE_POLITY_TERROIR_LIST.find((t) => (t.id || t.polityId) === activeTerroirId);
     if (ter) {
       const origin = String(entry?.originRegionZh || '');
       if (Array.isArray(ter.signatureFoodIds) && ter.signatureFoodIds.includes(entry.id)) return true;
       if (Array.isArray(ter.signatureDrinkIds) && ter.signatureDrinkIds.includes(entry.id)) return true;
-      if (Array.isArray(ter.originKeywordsZh) && ter.originKeywordsZh.some((kw) => origin.includes(kw))) return true;
+      const regions = Array.isArray(ter.matchRegionsZh) ? ter.matchRegionsZh : ter.originKeywordsZh;
+      if (Array.isArray(regions) && regions.some((kw) => origin.includes(kw))) return true;
       return false;
     }
   }
@@ -9787,6 +9906,18 @@ function buildConciseDishCardLineZh(entry = {}) {
 const _SHARED_UI_DINING_DIRECTOR_3D = new TabletopDiningPlatingDirector3D();
 const _DOM_MODAL_BINDINGS = new WeakMap();
 
+function resolveDiningCatalogOrMenuEntry(state = {}, itemId = '') {
+  const cleanId = String(itemId || '').trim();
+  if (!cleanId) return null;
+  if (Array.isArray(state.customMenuEntries)) {
+    const customHit = state.customMenuEntries.find(
+      (it) => it && (it.id === cleanId || it.itemId === cleanId || it.recipeId === cleanId)
+    );
+    if (customHit) return customHit;
+  }
+  return resolveFoodOrDrinkEntry(cleanId);
+}
+
 export function dispatchRestaurantOrderingAction(state = {}, action = '', payload = {}, callbacks = {}) {
   const gate = verifyOnSiteFacilityGate(state, 4.5, { requireSeated: true });
   if (!gate.ok && (action === 'serve-order' || action === 'savor-order' || action === 'share-pet-morsel')) {
@@ -9799,7 +9930,6 @@ export function dispatchRestaurantOrderingAction(state = {}, action = '', payloa
     state.companionPetSpeciesId = TABLESIDE_PET_PROFILE_LIST[0]?.speciesId || 'pastoral_hound';
   }
   if (!Number.isFinite(state.page)) state.page = 0;
-  if (!Number.isFinite(state.gold)) state.gold = 360;
   const director =
     state.diningDirector && typeof state.diningDirector.serveOrderOntoDiningTable3D === 'function'
       ? state.diningDirector
@@ -9814,7 +9944,11 @@ export function dispatchRestaurantOrderingAction(state = {}, action = '', payloa
   }
   if (action === 'select-polity-terroir') {
     const tid = String(payload.terroirId || 'ALL');
-    state.activeTerroirId = tid === 'ALL' || NINE_POLITY_CULINARY_TERROIRS?.[tid] ? tid : 'ALL';
+    const validTerroir =
+      tid === 'ALL' ||
+      Boolean(NINE_POLITY_CULINARY_TERROIRS?.[tid]) ||
+      NINE_POLITY_TERROIR_LIST.some((t) => (t.id || t.polityId) === tid);
+    state.activeTerroirId = validTerroir ? tid : 'ALL';
     state.page = 0;
     state.focusedItemId = '';
     return { ok: true, state };
@@ -9830,49 +9964,114 @@ export function dispatchRestaurantOrderingAction(state = {}, action = '', payloa
     return { ok: true, state };
   }
   if (action === 'pick-item') {
-    const entry = resolveFoodOrDrinkEntry(payload.itemId);
+    const entry = resolveDiningCatalogOrMenuEntry(state, payload.itemId);
     if (entry) {
-      state.focusedItemId = entry.id;
-      if (entry.isBeverage) state.selectedDrinkId = entry.id;
-      else state.selectedDishId = entry.id;
+      const entryId = entry.id || entry.itemId || entry.recipeId;
+      state.focusedItemId = entryId;
+      if (entry.isBeverage) state.selectedDrinkId = entryId;
+      else state.selectedDishId = entryId;
     }
     return { ok: true, state };
   }
   if (action === 'serve-order') {
-    const focused = resolveFoodOrDrinkEntry(payload.itemId || state.focusedItemId) || V19_EXPANDED_FOOD_AND_DRINK_399[0];
-    if (focused.isBeverage) state.selectedDrinkId = focused.id;
-    else state.selectedDishId = focused.id;
-
-    const dishEntry = resolveFoodOrDrinkEntry(state.selectedDishId) || V19_EXPANDED_FOOD_AND_DRINK_399.find((x) => !x.isBeverage);
-    const drinkEntry = resolveFoodOrDrinkEntry(state.selectedDrinkId) || V19_EXPANDED_FOOD_AND_DRINK_399.find((x) => x.isBeverage);
-    const price = Number(focused.priceGp || 6);
-    if (state.gold < price) {
-      state.feedbackZh = '囊中金币不足点此佳肴。';
-      return { ok: false, reason: 'insufficient_gold', state };
+    const targetId = payload.itemId || state.focusedItemId;
+    const focused = targetId
+      ? resolveDiningCatalogOrMenuEntry(state, targetId)
+      : V19_EXPANDED_FOOD_AND_DRINK_399[0];
+    if (!focused) {
+      state.feedbackZh = '未找到所选菜品记录，未扣款。';
+      return { ok: false, code: 'UNKNOWN_RECIPE', reason: 'unknown_recipe', state };
     }
-    state.gold = Math.max(0, state.gold - price);
-    const record = director.serveOrderOntoDiningTable3D({
-      tableId: state.tableId || 'tavern_main_table_01',
-      seatIndex: Number(state.seatIndex ?? 0) | 0,
-      tableWorldPos: state.tableWorldPos || { x: 0, y: 0, z: 0 },
-      customerId: state.customerId || 'player_leader',
-      polityId: state.activeTerroirId !== 'ALL' ? state.activeTerroirId : state.polityId,
-      dishId: dishEntry.id,
-      drinkId: drinkEntry.id,
-      dishVesselId: dishEntry.vesselId,
-      drinkVesselId: drinkEntry.vesselId
-    });
-    state.activeServedOrder = record;
+    const focusedId = focused.id || focused.itemId || focused.recipeId;
+    if (focused.isBeverage) state.selectedDrinkId = focusedId;
+    else state.selectedDishId = focusedId;
+
+    const dishEntry =
+      resolveDiningCatalogOrMenuEntry(state, state.selectedDishId) ||
+      V19_EXPANDED_FOOD_AND_DRINK_399.find((x) => !x.isBeverage);
+    const drinkEntry =
+      resolveDiningCatalogOrMenuEntry(state, state.selectedDrinkId) ||
+      V19_EXPANDED_FOOD_AND_DRINK_399.find((x) => x.isBeverage);
+
+    const purchaseOutcome = submitPurchaseMealIntent(
+      state,
+      {
+        recipeEntry: focused,
+        recipeId: focusedId,
+        commandId: payload.commandId,
+        debounceKey: payload.debounceKey,
+        quantity: payload.quantity ?? 1,
+        expectedRevision: payload.expectedRevision,
+        distanceMeters: computeEffectiveFacilityDistanceM(state),
+        maxDistanceMeters: 4.5,
+        plateVisualOnce: (mealRes) =>
+          director.serveOrderOntoDiningTable3D({
+            tableId: state.tableId || 'tavern_main_table_01',
+            seatIndex: Number(state.seatIndex ?? 0) | 0,
+            tableWorldPos: state.tableWorldPos || { x: 0, y: 0, z: 0 },
+            customerId: state.customerId || state.actorId || 'player_leader',
+            polityId: state.activeTerroirId !== 'ALL' ? state.activeTerroirId : state.polityId,
+            dishId: dishEntry.id || dishEntry.itemId,
+            drinkId: drinkEntry.id || drinkEntry.itemId,
+            dishVesselId: dishEntry.vesselId,
+            drinkVesselId: drinkEntry.vesselId,
+            orderId: mealRes.servingIds?.[0]
+          })
+      },
+      callbacks
+    );
+
+    if (!purchaseOutcome.ok) {
+      const code = purchaseOutcome.code || 'PURCHASE_MEAL_REJECTED';
+      const reasonMap = {
+        INSUFFICIENT_FUNDS: '囊中金币不足点此佳肴。',
+        OUT_OF_RANGE: '请落座餐桌旁再点单。',
+        INVALID_RECIPE_PRICE: '菜牌标价缺失，已拒绝扣款。',
+        COMMAND_IN_FLIGHT: '点单处理中，请勿连点。'
+      };
+      state.feedbackZh = clampStrictCharsZh(
+        reasonMap[code] || purchaseOutcome.reason || '点单未通过账本校验。',
+        25
+      );
+      return {
+        ok: false,
+        code,
+        reason: code === 'INSUFFICIENT_FUNDS' ? 'insufficient_gold' : String(code).toLowerCase(),
+        command: purchaseOutcome.command,
+        result: purchaseOutcome.result,
+        state
+      };
+    }
+
+    if (purchaseOutcome.servedRecord) {
+      state.activeServedOrder = purchaseOutcome.servedRecord;
+    } else if (!state.activeServedOrder && purchaseOutcome.result?.servingIds?.[0]) {
+      state.activeServedOrder = {
+        orderId: purchaseOutcome.result.servingIds[0],
+        tableId: state.tableId || 'tavern_main_table_01',
+        remainingRatio: 1
+      };
+    }
+
     const vesselDef = TABLEWARE_VESSELS_24_CATALOG[focused.vesselId] || TABLEWARE_VESSELS_24_LIST[0];
-    state.feedbackZh = clampStrictCharsZh(`伙计托盘上桌：${vesselDef.nameZh}盛满佳肴`, 25);
-    if (typeof callbacks.onOrderServedOntoTable3D === 'function') callbacks.onOrderServedOntoTable3D(record);
-    if (typeof callbacks.onServeOrder === 'function') callbacks.onServeOrder(record);
-    return { ok: true, servedRecord: record, state };
+    const focusedDisplay = toDisplayItem(focused);
+    state.feedbackZh = clampStrictCharsZh(
+      `伙计托盘上桌：${vesselDef.nameZh}盛${focusedDisplay.displayNameZh}`,
+      25
+    );
+    return {
+      ok: true,
+      command: purchaseOutcome.command,
+      mealResult: purchaseOutcome.result,
+      servedRecord: state.activeServedOrder,
+      idempotentReplay: Boolean(purchaseOutcome.idempotentReplay),
+      state
+    };
   }
   if (action === 'savor-order') {
     if (!state.activeServedOrder) {
-      const autoServe = dispatchRestaurantOrderingAction(state, 'serve-order', payload, callbacks);
-      if (!autoServe.ok) return autoServe;
+      state.feedbackZh = '请先点单上桌后再举箸品尝。';
+      return { ok: false, reason: 'no_active_served_order', state };
     }
     const updated = director.advanceSeatConsumption3D(state.activeServedOrder.orderId, 0.35);
     if (updated) state.activeServedOrder = updated;
@@ -9885,8 +10084,8 @@ export function dispatchRestaurantOrderingAction(state = {}, action = '', payloa
   }
   if (action === 'share-pet-morsel') {
     if (!state.activeServedOrder) {
-      const autoServe = dispatchRestaurantOrderingAction(state, 'serve-order', payload, callbacks);
-      if (!autoServe.ok) return autoServe;
+      state.feedbackZh = '请先点单上桌后再分食爱宠。';
+      return { ok: false, reason: 'no_active_served_order', state };
     }
     const petSpeciesId = payload.petSpeciesId || state.companionPetSpeciesId || 'pastoral_hound';
     const petRes = shareTabletopMorselWithCompanionPet(
@@ -9931,10 +10130,19 @@ export function renderRestaurantTableOrderingModal(stateOrContainer = {}, maybeO
     if (!state.companionPetSpeciesId) {
       state.companionPetSpeciesId = TABLESIDE_PET_PROFILE_LIST[0]?.speciesId || 'pastoral_hound';
     }
-    if (!Number.isFinite(state.gold)) state.gold = 360;
+    const balanceView = resolveAuthoritativeBalanceGp(state);
 
-    let categoryEntries = V19_EXPANDED_FOOD_AND_DRINK_399
-      .filter((item) => matchesRestaurantTabFilter(item, activeCat))
+    const baseMenuPool =
+      Array.isArray(state.customMenuEntries) && state.customMenuEntries.length > 0
+        ? state.customMenuEntries
+        : V19_EXPANDED_FOOD_AND_DRINK_399;
+
+    let categoryEntries = baseMenuPool
+      .filter((item) =>
+        Array.isArray(state.customMenuEntries) && state.customMenuEntries.length > 0
+          ? true
+          : matchesRestaurantTabFilter(item, activeCat)
+      )
       .slice();
 
     if (state.activeTerroirId !== 'ALL') {
@@ -9957,13 +10165,15 @@ export function renderRestaurantTableOrderingModal(stateOrContainer = {}, maybeO
     const pageItems = categoryEntries.slice(page * pageSize, (page + 1) * pageSize);
 
     const focused =
-      categoryEntries.find((e) => e.id === state.focusedItemId) ||
+      categoryEntries.find((e) => (e.id || e.itemId) === state.focusedItemId) ||
       pageItems[0] ||
       categoryEntries[0] ||
       V19_EXPANDED_FOOD_AND_DRINK_399[0];
-    state.focusedItemId = focused.id;
-    if (focused.isBeverage && !state.selectedDrinkId) state.selectedDrinkId = focused.id;
-    if (!focused.isBeverage && !state.selectedDishId) state.selectedDishId = focused.id;
+    const focusedDisplay = toDisplayItem(focused);
+    const focusedId = focused.id || focused.itemId || focusedDisplay.itemId;
+    state.focusedItemId = focusedId;
+    if (focused.isBeverage && !state.selectedDrinkId) state.selectedDrinkId = focusedId;
+    if (!focused.isBeverage && !state.selectedDishId) state.selectedDishId = focusedId;
 
     const vesselSpec =
       TABLEWARE_VESSELS_24_CATALOG[focused.vesselId] ||
@@ -9971,7 +10181,7 @@ export function renderRestaurantTableOrderingModal(stateOrContainer = {}, maybeO
     const isSpecialty = matchesEstablishmentSpecialty(focused, polityNameZh, state.activeTerroirId);
     const conciseLineZh = buildConciseDishCardLineZh(focused);
     const fullDishLoreZh = stripAffinityNumbersAndCleanZh(
-      `${focused.nameZh || focused.name}（${focused.originRegionZh || polityNameZh}，器皿：${vesselSpec.nameZh}）：${focused.shortDescZh || focused.flavorDesc || conciseLineZh}`
+      `${focusedDisplay.displayNameZh}（${focused.originRegionZh || polityNameZh}，器皿：${vesselSpec.nameZh}）：${focusedDisplay.descriptionZh || conciseLineZh}`
     );
 
     const activeFourTabId = classifyFoodOrDrinkInto4Tab(focused);
@@ -9988,36 +10198,47 @@ export function renderRestaurantTableOrderingModal(stateOrContainer = {}, maybeO
     const terroirChipsHtml = [
       `<button type="button" class="v19-subchip-btn ${state.activeTerroirId === 'ALL' ? 'is-active' : ''}" data-v19-dining-polity="ALL"><span>九邦全谱(399)</span></button>`,
       ...NINE_POLITY_TERROIR_LIST.map((ter) => {
-        const shortPolity = trimShortTileNameZh(ter.polityNameZh, 4);
-        return `<button type="button" class="v19-subchip-btn ${state.activeTerroirId === ter.polityId ? 'is-active' : ''}" data-v19-dining-polity="${esc(ter.polityId)}" title="${esc(ter.culinaryStyleZh)}"><span>${esc(shortPolity)}</span></button>`;
+        const terId = ter.id || ter.polityId;
+        const terDisplay = toDisplayItem(ter);
+        const shortPolity = formatShortDisplayNameZh(terDisplay.displayNameZh, 4);
+        const terTitle = Array.isArray(ter.matchRegionsZh)
+          ? ter.matchRegionsZh.join('、')
+          : ter.culinaryStyleZh || terDisplay.displayNameZh;
+        return `<button type="button" class="v19-subchip-btn ${state.activeTerroirId === terId ? 'is-active' : ''}" data-v19-dining-polity="${esc(terId)}" title="${esc(terTitle)}"><span>${esc(shortPolity)}</span></button>`;
       })
     ].join('');
 
     const petProfile =
       TABLESIDE_PET_MORSEL_PROFILES?.[state.companionPetSpeciesId] ||
       TABLESIDE_PET_PROFILE_LIST[0] ||
-      { speciesId: 'pastoral_hound', labelZh: '田园猎犬' };
+      { speciesId: 'pastoral_hound', speciesNameZh: '田园猎犬' };
+    const petProfileDisplay = toDisplayItem(petProfile);
     const petChipsHtml = TABLESIDE_PET_PROFILE_LIST.slice(0, 5)
-      .map(
-        (p) => `
-          <button type="button" class="v19-subchip-btn ${p.speciesId === petProfile.speciesId ? 'is-active' : ''}" data-v19-dining-pet="${esc(p.speciesId)}" title="${esc(p.morselZh)}">
+      .map((p) => {
+        const pDisplay = toDisplayItem(p);
+        const pMorsel = p.morselNameZh || p.morselZh || pDisplay.descriptionZh;
+        return `
+          <button type="button" class="v19-subchip-btn ${p.speciesId === petProfile.speciesId ? 'is-active' : ''}" data-v19-dining-pet="${esc(p.speciesId)}" title="${esc(pMorsel)}">
             ${renderDomainVoxelIconHtml(p.speciesId, 16)}
-            <span>${esc(trimShortTileNameZh(p.labelZh, 4))}</span>
+            <span>${esc(formatShortDisplayNameZh(pDisplay.displayNameZh, 4))}</span>
           </button>
-        `
-      )
+        `;
+      })
       .join('');
 
     const tilesHtml = pageItems
       .map((entry) => {
-        const sel = entry.id === focused.id;
+        const disp = toDisplayItem(entry);
+        const entryId = entry.id || entry.itemId || disp.itemId;
+        const sel = entryId === focusedId;
         const specFlag = matchesEstablishmentSpecialty(entry, polityNameZh, state.activeTerroirId);
+        const tilePriceText = disp.hasExplicitPrice ? `${disp.unitPriceGp} GP` : '--';
         return `
-          <button type="button" class="v19-voxel-tile ${sel ? 'is-selected' : ''}" data-v19-dining-pick="${esc(entry.id)}" title="${esc(entry.nameZh || entry.name)}">
+          <button type="button" class="v19-voxel-tile ${sel ? 'is-selected' : ''}" data-v19-dining-pick="${esc(entryId)}" title="${esc(disp.displayNameZh)}">
             ${specFlag ? '<span class="v19-regular-tag">招牌</span>' : ''}
             ${renderDomainVoxelIconHtml(entry, 48)}
-            <span class="v19-tile-name">${esc(trimShortTileNameZh(entry.nameZh || entry.name, 6))}</span>
-            <span class="v19-tile-sub tabular-nums">${Number(entry.priceGp || 5)} GP</span>
+            <span class="v19-tile-name">${esc(formatShortDisplayNameZh(entry, 6))}</span>
+            <span class="v19-tile-sub tabular-nums">${esc(tilePriceText)}</span>
           </button>
         `;
       })
@@ -10026,6 +10247,7 @@ export function renderRestaurantTableOrderingModal(stateOrContainer = {}, maybeO
     const servedBadgeHtml = state.activeServedOrder
       ? `<span class="v19-stat-pill">已摆盘（余${Math.round(Number(state.activeServedOrder.remainingRatio ?? 1) * 100)}%）</span>`
       : '';
+    const focusedPriceLabel = focusedDisplay.hasExplicitPrice ? `${focusedDisplay.unitPriceGp} GP` : '--';
 
     html = `
       <div class="v10-modal-panel v19-counter-shell v19-right-docked-drawer v19-pure-corner-frame" role="dialog" aria-label="${esc(venueNameZh)}入座点单">
@@ -10038,7 +10260,7 @@ export function renderRestaurantTableOrderingModal(stateOrContainer = {}, maybeO
             </div>
           </div>
           <div class="v19-header-right">
-            <span class="v19-purse-pill">${renderDomainVoxelIconHtml('item_gold_coin_pouch', 20)}<span class="tabular-nums">${Math.round(state.gold)} GP</span></span>
+            <span class="v19-purse-pill">${renderDomainVoxelIconHtml('item_gold_coin_pouch', 20)}<span class="tabular-nums">${esc(balanceView.displayBalanceZh)}</span></span>
             <button type="button" class="crpg-brass-btn v10-xs-btn" data-v19-dining-action="close"><span>离席</span></button>
           </div>
         </header>
@@ -10060,34 +10282,34 @@ export function renderRestaurantTableOrderingModal(stateOrContainer = {}, maybeO
             </div>
           </section>
 
-          <article class="v19-focus-card" data-dining-focus-id="${esc(focused.id)}">
+          <article class="v19-focus-card" data-dining-focus-id="${esc(focusedId)}">
             <div class="v19-focus-top">
               ${renderDomainVoxelIconHtml(focused, 64)}
               <div class="v19-focus-title-col">
                 ${isSpecialty ? `<span class="v19-kicker-tag">${esc(focused.originRegionZh || polityNameZh)}招牌</span>` : ''}
-                <h3>${esc(stripBookQuotes(focused.nameZh || focused.name))}</h3>
+                <h3>${esc(focusedDisplay.displayNameZh)}</h3>
                 <div class="v19-ing-slot-row">
                   <span class="v19-ing-mini-slot" data-vessel-id="${esc(vesselSpec.id)}">
                     ${renderDomainVoxelIconHtml(vesselSpec.id, 24)}
                     <span>${esc(vesselSpec.nameZh)}</span>
                   </span>
-                  <span class="v19-stat-pill tabular-nums">${Number(focused.priceGp || 5)} GP</span>
+                  <span class="v19-stat-pill tabular-nums">${esc(focusedPriceLabel)}</span>
                   ${servedBadgeHtml}
                 </div>
               </div>
             </div>
             <p class="v19-concise-desc" data-inspector-desc="restaurant" title="${esc(fullDishLoreZh)}">${esc(conciseLineZh)}</p>
-            ${renderAcquisitionGuideHintHtml(focused.id)}
+            ${renderAcquisitionGuideHintHtml(focusedId)}
             <div class="v19-subchip-strip" aria-label="桌边随行萌宠">${petChipsHtml}</div>
             <div class="v19-cta-row">
-              <button type="button" class="crpg-brass-btn btn-crimson" data-v19-dining-action="serve-order" data-item-id="${esc(focused.id)}">
+              <button type="button" class="crpg-brass-btn btn-crimson" data-v19-dining-action="serve-order" data-item-id="${esc(focusedId)}">
                 <span>点单上桌</span>
               </button>
               <button type="button" class="crpg-brass-btn" data-v19-dining-action="savor-order">
                 <span>举杯慢享</span>
               </button>
               <button type="button" class="crpg-brass-btn v10-xs-btn" data-v19-dining-action="share-pet-morsel">
-                <span>分食${esc(trimShortTileNameZh(petProfile.labelZh, 3))}</span>
+                <span>分食${esc(formatShortDisplayNameZh(petProfileDisplay.displayNameZh, 4))}</span>
               </button>
             </div>
           </article>
@@ -10445,19 +10667,33 @@ export function dispatchBlastFurnaceAction(state = {}, action = '', payload = {}
     return { ok: res.ok, result: res, step: 3, state };
   }
   if (action === 'step4-pour') {
-    const res = state.metallurgyDirector.pourCrucibleIntoSandMold(
-      state.facilityId,
-      benchReachPos,
-      state.inventory,
-      recipe.id
-    );
-    state.feedbackZh = clampStrictCharsZh(res.messageZh, 25);
-    if (res.ok) {
+    const res =
+      typeof callbacks.onSubmitProduceCommand === 'function'
+        ? callbacks.onSubmitProduceCommand({ stationId: state.facilityId, recipeId: recipe.id })
+        : state.productionService && typeof state.productionService.commit === 'function'
+          ? state.productionService.commit({
+              commandId: payload.commandId,
+              actorId: state.actorId || 'player_leader',
+              stationId: state.facilityId,
+              recipeId: recipe.id,
+              produced: payload.produced
+            })
+          : state.metallurgyDirector.pourCrucibleIntoSandMold(
+              state.facilityId,
+              benchReachPos,
+              state.inventory,
+              recipe.id
+            );
+    const prodView = consumeProductionResult(res);
+    state.feedbackZh = clampStrictCharsZh(prodView.feedbackZh, 25);
+    if (prodView.ok && !prodView.isZeroOutput) {
       state.stepCompleted = 4;
-      state.lastCastOutput = res;
-      callbacks.onCastComplete?.(res);
+      state.lastCastOutput = { ...res, produced: prodView.produced, displayItems: prodView.producedDisplayItems };
+      callbacks.onCastComplete?.(state.lastCastOutput);
+    } else {
+      state.lastCastOutput = null;
     }
-    return { ok: res.ok, result: res, step: 4, state };
+    return { ok: prodView.ok, isZeroOutput: prodView.isZeroOutput, productionView: prodView, result: res, step: 4, state };
   }
   return { ok: true, state };
 }
@@ -10941,20 +11177,34 @@ export function dispatchAlchemyDistilleryAction(state = {}, action = '', payload
   }
   if (action === 'step3-distill') {
     const solventId = payload.solventId || state.chosenSolventId || recipe.solventId;
-    const res = state.alchemyDirector.distillOrSimmerRecipe(
-      state.benchId,
-      benchReachPos,
-      state.inventory,
-      recipe.id,
-      solventId
-    );
-    state.feedbackZh = clampStrictCharsZh(res.messageZh, 25);
-    if (res.ok) {
+    const res =
+      typeof callbacks.onSubmitProduceCommand === 'function'
+        ? callbacks.onSubmitProduceCommand({ stationId: state.benchId, recipeId: recipe.id, solventId })
+        : state.productionService && typeof state.productionService.commit === 'function'
+          ? state.productionService.commit({
+              commandId: payload.commandId,
+              actorId: state.actorId || 'player_leader',
+              stationId: state.benchId,
+              recipeId: recipe.id,
+              produced: payload.produced
+            })
+          : state.alchemyDirector.distillOrSimmerRecipe(
+              state.benchId,
+              benchReachPos,
+              state.inventory,
+              recipe.id,
+              solventId
+            );
+    const prodView = consumeProductionResult(res);
+    state.feedbackZh = clampStrictCharsZh(prodView.feedbackZh, 25);
+    if (prodView.ok && !prodView.isZeroOutput) {
       state.stepCompleted = 3;
-      state.lastDistilledOutput = res;
-      callbacks.onDistillComplete?.(res);
+      state.lastDistilledOutput = { ...res, produced: prodView.produced, displayItems: prodView.producedDisplayItems };
+      callbacks.onDistillComplete?.(state.lastDistilledOutput);
+    } else {
+      state.lastDistilledOutput = null;
     }
-    return { ok: res.ok, result: res, step: 3, state };
+    return { ok: prodView.ok, isZeroOutput: prodView.isZeroOutput, productionView: prodView, result: res, step: 3, state };
   }
   return { ok: true, state };
 }
@@ -11189,13 +11439,13 @@ const AUCTION_RIVAL_REACTIONS_SHORT_ZH = Object.freeze([
 ]);
 
 function ensureRoyalAuctionSession(state = {}) {
-  if (!Number.isFinite(state.gold)) state.gold = 2400;
   if (!Array.isArray(state.lots) || state.lots.length === 0) {
     state.lots = ROYAL_AUCTION_SIGNATURE_LOTS_CATALOG.map((lot) => ({
       ...lot,
       currentBidGp: lot.startingBidGp,
       highestBidder: 'rival',
       soldToPlayer: false,
+      finalPriceGp: null,
       bidRounds: 0,
       rivalLineZh: clampStrictCharsZh(`${lot.rivalNameZh}举牌应价`, 18)
     }));
@@ -11208,7 +11458,7 @@ function ensureRoyalAuctionSession(state = {}) {
 
 export function dispatchRoyalAuctionAction(state = {}, action = '', payload = {}, callbacks = {}) {
   const gate = verifyOnSiteFacilityGate(state, 4.5, { requireRoyalCapital: true });
-  if (!gate.ok && (action === 'bid-plus-10' || action === 'buyout')) {
+  if (!gate.ok && (action === 'bid-plus-10' || action === 'buyout' || action === 'settle')) {
     state.feedbackZh = gate.hintZh;
     return { ok: false, reason: 'out_of_auction_hall_reach', state };
   }
@@ -11221,60 +11471,123 @@ export function dispatchRoyalAuctionAction(state = {}, action = '', payload = {}
   }
   const lot = state.lots.find((l) => l.id === (payload.lotId || state.selectedLotId)) || state.lots[0];
   state.selectedLotId = lot.id;
+  const bal = resolveAuthoritativeBalanceGp(state);
 
   if (action === 'bid-plus-10') {
     if (lot.soldToPlayer) {
       state.feedbackZh = '此拍品已落槌归入您的行囊。';
       return { ok: false, reason: 'already_won', state };
     }
-    const nextBid = Math.min(lot.buyoutGp, Math.max(lot.currentBidGp + 10, Math.round(lot.currentBidGp * 1.1)));
-    if (state.gold < nextBid) {
+    const nextBid = Number.isFinite(Number(payload.bidGp))
+      ? Number(payload.bidGp)
+      : Math.min(lot.buyoutGp, Math.max(lot.currentBidGp + 10, Math.round(lot.currentBidGp * 1.1)));
+    if (bal.hasAuthoritativeBalance && bal.balanceGp < nextBid) {
       state.feedbackZh = '随身金币不足以举牌加价。';
       return { ok: false, reason: 'insufficient_gold', state };
     }
-    lot.bidRounds = (Number(lot.bidRounds) || 0) + 1;
+    const nextRound = (Number(lot.bidRounds) || 0) + 1;
+
+    if (nextBid >= lot.buyoutGp || nextRound >= 2) {
+      const settleOutcome = submitAuctionSettlementIntent(
+        state,
+        {
+          lot,
+          finalPriceGp: nextBid,
+          commandId: payload.commandId,
+          expectedRevision: payload.expectedRevision,
+          via: 'bid'
+        },
+        callbacks
+      );
+      if (!settleOutcome.ok) {
+        state.feedbackZh = clampStrictCharsZh(settleOutcome.reason || '落槌结算失败，未扣款。', 25);
+        return {
+          ok: false,
+          code: settleOutcome.code,
+          reason: settleOutcome.code === 'INSUFFICIENT_FUNDS' ? 'insufficient_gold' : String(settleOutcome.code || 'settlement_failed').toLowerCase(),
+          command: settleOutcome.command,
+          state
+        };
+      }
+      lot.bidRounds = nextRound;
+      lot.rivalLineZh = clampStrictCharsZh(`${lot.rivalNameZh || '竞买席'}颔首礼让`, 18);
+      state.feedbackZh = clampStrictCharsZh(
+        `金槌落定，以${settleOutcome.settlement.finalPriceGp}GP竞得孤品`,
+        25
+      );
+      return {
+        ok: true,
+        lot,
+        settlement: settleOutcome.settlement,
+        command: settleOutcome.command,
+        state
+      };
+    }
+
+    lot.bidRounds = nextRound;
     lot.currentBidGp = nextBid;
     lot.highestBidder = 'player';
-
-    if (nextBid >= lot.buyoutGp || lot.bidRounds >= 2) {
-      lot.soldToPlayer = true;
-      state.gold = Math.max(0, state.gold - nextBid);
-      lot.rivalLineZh = clampStrictCharsZh(`${lot.rivalNameZh}颔首礼让`, 18);
-      state.feedbackZh = clampStrictCharsZh(`金槌落定，以${nextBid}GP竞得孤品`, 25);
-      callbacks.onAuctionLotWon?.({ lot, finalPriceGp: nextBid, via: 'bid' });
+    const counterBid = Math.min(lot.buyoutGp - 10, Math.round(nextBid * 1.05));
+    if (counterBid > nextBid) {
+      lot.currentBidGp = counterBid;
+      lot.highestBidder = 'rival';
+      const react = AUCTION_RIVAL_REACTIONS_SHORT_ZH[lot.bidRounds % AUCTION_RIVAL_REACTIONS_SHORT_ZH.length];
+      lot.rivalLineZh = clampStrictCharsZh(`${lot.rivalNameZh}${react}`, 18);
     } else {
-      const counterBid = Math.min(lot.buyoutGp - 10, Math.round(nextBid * 1.05));
-      if (counterBid > nextBid) {
-        lot.currentBidGp = counterBid;
-        lot.highestBidder = 'rival';
-        const react = AUCTION_RIVAL_REACTIONS_SHORT_ZH[lot.bidRounds % AUCTION_RIVAL_REACTIONS_SHORT_ZH.length];
-        lot.rivalLineZh = clampStrictCharsZh(`${lot.rivalNameZh}${react}`, 18);
-      } else {
-        lot.rivalLineZh = clampStrictCharsZh(`${lot.rivalNameZh}迟疑未举牌`, 18);
-      }
-      state.feedbackZh = clampStrictCharsZh(`您举牌叫价${nextBid}GP`, 24);
-      callbacks.onAuctionBidPlaced?.({ lot, playerBidGp: nextBid, currentBidGp: lot.currentBidGp });
+      lot.rivalLineZh = clampStrictCharsZh(`${lot.rivalNameZh}迟疑未举牌`, 18);
     }
+    state.feedbackZh = clampStrictCharsZh(`您举牌叫价${nextBid}GP`, 24);
+    callbacks.onAuctionBidPlaced?.({ lot, playerBidGp: nextBid, currentBidGp: lot.currentBidGp });
     return { ok: true, lot, state };
   }
 
-  if (action === 'buyout') {
+  if (action === 'buyout' || action === 'settle') {
     if (lot.soldToPlayer) {
       state.feedbackZh = '此拍品已落槌归入您的行囊。';
       return { ok: false, reason: 'already_won', state };
     }
-    if (state.gold < lot.buyoutGp) {
-      state.feedbackZh = '金币不足一口价拍下此珍品。';
-      return { ok: false, reason: 'insufficient_gold', state };
+    const targetPriceGp =
+      payload.finalPriceGp !== undefined ? payload.finalPriceGp : lot.buyoutGp;
+    const settleOutcome = submitAuctionSettlementIntent(
+      state,
+      {
+        lot,
+        finalPriceGp: targetPriceGp,
+        commandId: payload.commandId,
+        expectedRevision: payload.expectedRevision,
+        via: action === 'settle' ? 'settle' : 'buyout'
+      },
+      callbacks
+    );
+    if (!settleOutcome.ok) {
+      state.feedbackZh = clampStrictCharsZh(
+        settleOutcome.code === 'INSUFFICIENT_FUNDS'
+          ? '金币不足一口价拍下此珍品。'
+          : settleOutcome.reason || '拍卖结算未通过校验，未扣款。',
+        25
+      );
+      return {
+        ok: false,
+        code: settleOutcome.code,
+        reason: settleOutcome.code === 'INSUFFICIENT_FUNDS' ? 'insufficient_gold' : String(settleOutcome.code || 'settlement_failed').toLowerCase(),
+        command: settleOutcome.command,
+        state
+      };
     }
-    state.gold = Math.max(0, state.gold - lot.buyoutGp);
-    lot.currentBidGp = lot.buyoutGp;
-    lot.highestBidder = 'player';
-    lot.soldToPlayer = true;
+    const settledPriceGp = settleOutcome.settlement.finalPriceGp;
     lot.rivalLineZh = clampStrictCharsZh('满座惊叹，金槌一锤定音', 18);
-    state.feedbackZh = clampStrictCharsZh(`一口价${lot.buyoutGp}GP拍下${lot.categoryZh}`, 25);
-    callbacks.onAuctionLotWon?.({ lot, finalPriceGp: lot.buyoutGp, via: 'buyout' });
-    return { ok: true, lot, state };
+    const lotDisplay = toDisplayItem(lot);
+    state.feedbackZh = clampStrictCharsZh(
+      `成交价${settledPriceGp}GP拍下${lot.categoryZh || lotDisplay.categoryLabelZh}`,
+      25
+    );
+    return {
+      ok: true,
+      lot,
+      settlement: settleOutcome.settlement,
+      command: settleOutcome.command,
+      state
+    };
   }
   return { ok: true, state };
 }
@@ -11294,25 +11607,41 @@ export function renderRoyalAuctionHouseModal(stateOrContainer = {}, maybeOptions
     html = renderV19GateBlockedCardHtml(gate, 'data-v19-auction-action');
   } else {
     const activeLot = ensureRoyalAuctionSession(state);
-    const rivalReactionZh = clampStrictCharsZh(activeLot.rivalLineZh || `${activeLot.rivalNameZh}凝神观望`, 18);
-    const conciseDescZh = clampStrictCharsZh(activeLot.descZh, 25);
+    const activeLotDisplay = toDisplayItem(activeLot);
+    const balanceView = resolveAuthoritativeBalanceGp(state);
+    const rivalReactionZh = clampStrictCharsZh(activeLot.rivalLineZh || `${activeLot.rivalNameZh || '竞买席'}凝神观望`, 18);
+    const conciseDescZh = clampStrictCharsZh(activeLot.descZh || activeLotDisplay.descriptionZh, 25);
+    const displayedHammerOrBidGp =
+      activeLot.soldToPlayer && Number.isFinite(Number(activeLot.finalPriceGp))
+        ? Number(activeLot.finalPriceGp)
+        : Number(activeLot.currentBidGp);
     const nextBidPreview = Math.min(
-      activeLot.buyoutGp,
-      Math.max(activeLot.currentBidGp + 10, Math.round(activeLot.currentBidGp * 1.1))
+      Number(activeLot.buyoutGp || displayedHammerOrBidGp),
+      Math.max(displayedHammerOrBidGp + 10, Math.round(displayedHammerOrBidGp * 1.1))
     );
 
     const lotTilesHtml = state.lots
-      .map(
-        (lot) => `
+      .map((lot) => {
+        const lotDisp = toDisplayItem(lot);
+        const tilePrice =
+          lot.soldToPlayer && Number.isFinite(Number(lot.finalPriceGp))
+            ? Number(lot.finalPriceGp)
+            : Number(lot.currentBidGp);
+        return `
           <button type="button" class="v19-voxel-tile ${lot.id === activeLot.id ? 'is-selected' : ''}" data-v19-auction-pick="${esc(lot.id)}">
             ${lot.soldToPlayer ? '<span class="v19-regular-tag">已拍得</span>' : ''}
             ${renderDomainVoxelIconHtml(lot.iconId || lot.id, 48)}
-            <span class="v19-tile-name">${esc(lot.categoryZh)}</span>
-            <span class="v19-tile-sub tabular-nums">${lot.currentBidGp} GP</span>
+            <span class="v19-tile-name">${esc(lot.categoryZh || lotDisp.displayNameZh)}</span>
+            <span class="v19-tile-sub tabular-nums">${Number.isFinite(tilePrice) ? `${tilePrice} GP` : '--'}</span>
           </button>
-        `
-      )
+        `;
+      })
       .join('');
+
+    const settledPillHtml =
+      activeLot.soldToPlayer && Number.isFinite(Number(activeLot.finalPriceGp))
+        ? `<span class="v19-stat-pill" data-auction-final-price="${Number(activeLot.finalPriceGp)}">成交价 ${Number(activeLot.finalPriceGp)} GP</span>`
+        : `<span class="v19-stat-pill">当前叫价 ${displayedHammerOrBidGp} GP</span>`;
 
     html = `
       <div class="v10-modal-panel v19-counter-shell v19-pure-corner-frame" role="dialog" aria-label="皇家八角穹顶大拍卖行">
@@ -11325,7 +11654,7 @@ export function renderRoyalAuctionHouseModal(stateOrContainer = {}, maybeOptions
             </div>
           </div>
           <div class="v19-header-right">
-            <span class="v19-purse-pill">${renderDomainVoxelIconHtml('item_gold_coin_pouch', 20)}<span class="tabular-nums">${Math.round(state.gold)} GP</span></span>
+            <span class="v19-purse-pill" data-auction-balance="true">${renderDomainVoxelIconHtml('item_gold_coin_pouch', 20)}<span class="tabular-nums">${esc(balanceView.displayBalanceZh)}</span></span>
             <button type="button" class="crpg-brass-btn v10-xs-btn" data-v19-auction-action="close"><span>退场</span></button>
           </div>
         </header>
@@ -11339,11 +11668,11 @@ export function renderRoyalAuctionHouseModal(stateOrContainer = {}, maybeOptions
             <div class="v19-focus-top">
               ${renderDomainVoxelIconHtml(activeLot.iconId || activeLot.id, 64)}
               <div class="v19-focus-title-col">
-                <span class="v19-kicker-tag">${esc(activeLot.categoryZh)}</span>
-                <h3>${esc(activeLot.nameZh)}</h3>
+                <span class="v19-kicker-tag">${esc(activeLot.categoryZh || activeLotDisplay.categoryLabelZh)}</span>
+                <h3>${esc(activeLotDisplay.displayNameZh)}</h3>
                 <div class="v19-pill-row tabular-nums">
                   <span class="v19-stat-pill">起拍 ${activeLot.startingBidGp} GP</span>
-                  <span class="v19-stat-pill">当前叫价 ${activeLot.currentBidGp} GP</span>
+                  ${settledPillHtml}
                   <span class="v19-stat-pill">一口价 ${activeLot.buyoutGp} GP</span>
                 </div>
               </div>
@@ -11979,5 +12308,16 @@ function bindDelegatedFacilityEvents(containerEl, initialMode, state, callbacks)
   }
 }
 
-export { DIFFICULTY_MODES };
+export {
+  DIFFICULTY_MODES,
+  UNRESOLVED_ITEM_PREFIX,
+  toDisplayItem,
+  toDisplayItemList,
+  formatShortDisplayNameZh,
+  resolveAuthoritativeBalanceGp,
+  buildPurchaseMealCommand,
+  submitPurchaseMealIntent,
+  consumeProductionResult,
+  submitAuctionSettlementIntent
+};
 export default GuildFishingCookingTradeUI;

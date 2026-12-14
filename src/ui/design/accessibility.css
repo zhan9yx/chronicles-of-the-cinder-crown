@@ -1,0 +1,118 @@
+/* ============================================================================
+ * @file src/ui/design/accessibility.css
+ * Layer 5: Keyboard & Gamepad Dual-Ring Focus, [inert] Background Lock,
+ * Screen-Reader Utilities & High-Contrast Mode Adaptation (WP-04-01)
+ * ============================================================================ */
+
+/* Suppress focus ring on mouse click while keeping crisp ring on keyboard/gamepad */
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* High-contrast Ember-Gold dual-ring focus indicator for keyboard & gamepad navigation */
+.cc-btn:focus-visible,
+.cc-tab:focus-visible,
+.cc-slot:focus-visible,
+.cc-input:focus-visible,
+.cc-select:focus-visible,
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[role="button"]:focus-visible,
+[role="tab"]:focus-visible,
+[role="menuitem"]:focus-visible,
+[role="option"]:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible,
+[data-gamepad-focus="true"] {
+  outline: 2px solid var(--cc-accent-ember);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--cc-surface-0);
+}
+
+/* ModalManager background subtree inert lock: block pointer, selection, and dim visually */
+[inert],
+[inert] * {
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+[inert] {
+  opacity: 0.56;
+  cursor: default;
+}
+
+/* Visually hidden accessible label utility for icon-only buttons and live regions */
+.cc-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* High-contrast user preference & Windows Forced Colors adaptation */
+@media (prefers-contrast: more) {
+  :root {
+    --cc-surface-0: #0A0C0E;
+    --cc-surface-1: #121518;
+    --cc-surface-2: #1A1E22;
+    --cc-surface-elevated: #20252A;
+    --cc-text-primary: #FAF5EA;
+    --cc-text-secondary: #DED5C3;
+    --cc-text-muted: #B8AE9C;
+    --cc-border-subtle: #6E583D;
+    --cc-border-bronze: #BA9262;
+    --cc-accent-ember: #F2CA7D;
+  }
+
+  .cc-panel,
+  .cc-modal-shell,
+  .cc-btn,
+  .cc-input,
+  .cc-select,
+  .cc-slot {
+    border-width: 2px;
+  }
+}
+
+@media (forced-colors: active) {
+  .cc-panel,
+  .cc-modal-shell,
+  .cc-popover,
+  .cc-toast,
+  .cc-btn,
+  .cc-slot,
+  .cc-input,
+  .cc-select {
+    forced-color-adjust: auto;
+    border: 2px solid ButtonText;
+  }
+
+  .cc-btn:focus-visible,
+  .cc-tab:focus-visible,
+  .cc-slot:focus-visible,
+  [data-gamepad-focus="true"] {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+/* Global reduced-motion safety net across all legacy and modular UI surfaces */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
