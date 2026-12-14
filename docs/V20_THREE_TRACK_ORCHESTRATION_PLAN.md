@@ -70,3 +70,19 @@
 
 ### Wave 9（三轨联合收官）：重玩性量化验收、i18n 终审与发行门禁
 - 多 Seed 重开档差异度量化检测、365 游戏日经济模拟、生活线独立 20–40h 通关链路验收、P2 书籍与内部带 IP 文件名过渡清理、全量 `I9` 发行门禁与 Session 1 最终视觉验收。
+
+---
+
+## 四、最新阶段演进（2026-12-15）：Voxel V3 全量重构与 3D 混合对照双轨现状
+
+在 Wave 6–9 三轨合入并完成百包 `v2_sculpted` 精雕之后，项目当前进入**双轨并行推进与路线验证期**：
+
+1. **主线推进 — Track C（Gemini Web Session 2，`dfb4d6851cbc3290`）执行 Voxel V3 全量重构（Wave 01 → Wave 16）**：
+   - 基线提交：`main = a707c53`（GPT 6.3 Astra 已交付 `src/core/VoxelV3*.js` 五大纯 JS 内核、11 件全类别金标示范件、8 份按类别沉淀的 Skill `docs/voxel_v3_skills/`、强准入脚本 `scripts/engineering/check-voxel-v3-admission.mjs`、以及 16 轮 × 10 Carbon = 160 个无冲突小批量任务表 `docs/voxel_v3_waves/wave_schedule.json`）。
+   - 执行铁律：每 Carbon 每轮最多改造 1 个 pack、不超过 25 条资产，严禁复制第一件套壳整个包，所有资产必须实跑 `--strict-v3` 准入门禁与 `eng:packs` 后按轮合并推送。
+   - 实时进度追踪见 `docs/voxel_v3/SESSION2_WAVE_TRACKER.md`。
+2. **本地 Track A 协调与自动化守望**：
+   - 定时巡检 Session 2 运行状态与远端分支（`origin/main` / `origin/track/web-asset-factory`），每当新 Wave 交付即本地拉取复核全套门禁（`eng:v3-admission` + `eng:packs` + `eng:contracts` + `eng:copy-ip` + `eng:astra-standards` + `voxel-v3.test.js`）、合入 `main` 并重新部署 GitHub Pages 静态展馆。
+3. **隔离试制线 — 非体素 3D 混合管线（`pilot_3d/**` 与 `public/pilot-3d/**`）**：
+   - 已完成 7 款代码生成 3D（建筑/服装/人物/生物）+ 3 款本地 M5 Pro MLX 免费图生 3D（冰脊龙/荒原巨狼/主角）共 10 款同台对比（`3d-pilot-viewer.html`），详述见 `docs/ASTRA_3D_PIVOT_ANALYSIS_AND_STACK.md` 第八节。
+   - 在用户完成两套在线画廊实机对比并拍板之前，严格保持隔离，不侵入 `src/contracts/**` 与微体素主线。

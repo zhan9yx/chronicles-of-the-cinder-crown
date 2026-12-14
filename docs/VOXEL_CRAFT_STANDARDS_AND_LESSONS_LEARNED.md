@@ -47,3 +47,35 @@ node scripts/engineering/check-copy-and-ip.mjs --strict src/content/packs
 node --test tests/packs/**/*.test.js
 ```
 且每完成一整波精雕后，本地必须用 `asset-viewer.html` 抽拍前/后对比特写图，肉眼确认确实超越 Minecraft / 星露谷精致度后才算过关。
+
+---
+
+## 四、V2 之后二次复盘：为什么必须升级到 Voxel V3 Mastercraft？
+
+在 R1–R4 跑通 `v2_sculpted` 并抽样审计全量 100 包后（详见 `docs/voxel_v3/00_100PACK_SAMPLE_AUDIT.md`），实机图检暴露出 V2 阶段仍未根治的 5 项深层缺陷：
+
+| # | V2 实机残余问题 | 根因 | Voxel V3 永久解决方案 |
+|---|---|---|---|
+| 1 | **小物件/家具/生物依然过粗、纯单色** | 美食/遗物仍落在 `14×20×14` / `19×9×16` 粗格；`cultures` 21 包把家具拉粗到 `0.125m`；`articulatedMonsterMesher.js` 甚至调用 `raw.downsample(2)` 自砍一半精度。 | 上线 `VoxelV3SurfaceCraft.js`（结构化材质微肌理，拒绝纯单色大面与随机电视噪点），按品类锁死高精格距（小物件 `≤0.008m`、武器 `≤0.010m`、家具 `≤0.020m`、生物 `≤0.025m`、建筑 `≤0.0625m`），严禁 `downsample`。 |
+| 2 | **房屋仍是单层火柴盒、墙面光秃、地基被视口抬高** | 全仓 `multiFloor = 0`；建筑净宽深过小放不下家具；不同建筑套同模板仅换屋顶色；`labyrinth_structures` 存在屋顶脱节漏缝；`assetViewerApp.js` 对 `-2.4m` 沉降地基做 `y -= min.y` 把地基抬成水泥高台。 | 上线 `VoxelV3Architecture.js`：强制 `y=0` 真实门槛台阶、双层楼面 + 真实楼梯洞口与 16 级楼梯、房间隔断、屋顶严丝合缝锁接、同色平墙跨度不得超过 `1.5m×1.5m`；画廊支持 `外观 / 二层剖切 / 一层剖切`。 |
+| 3 | **浮空百叶窗垂幔等拓扑断裂** | 垂帘、藤蔓按离散横条堆砌，缺少连续六邻域连通约束。 | 引入 `strand()` / `drape()` 双向连续织造原语，门禁逐骨六邻域连通校验。 |
+| 4 | **生物几乎零骨骼与动态动作** | 11 个生物/动物/坐骑包仅 `1/11` 带骨骼关节，画廊也未驱动动画循环。 | 上线 `VoxelV3RigKernel.js` + `VoxelV3Anatomy.js`（参考 GeckoLib / Blockbench 范式）：按解剖关节拆分独立高精体素骨骼层级，内置 0 分配五态动作求解器（`idle` / `walk` / `run` / `attack` / `special`），并在画廊直接播放验收。 |
+| 5 | **部分载具与跨类尺度崩坏** | 如 `拱篷行商车` 仅 `0.68×0.61×1.09m`（小于狗屋），且按 pack domain 粗分规则漏检混合包。 | 门禁按单条资产自动归类到 7 大类别并严格校核 `1.75m` 人像米制尺度（商车恢复至 `2.21×2.56×3.84m` 且四轮独立旋转）。 |
+
+### Voxel V3 权威规范、类别 Skill 与强制准入门禁（Session 2 重构唯一准绳）
+
+- **100 包全量审计与 11 件金标对照**：`docs/voxel_v3/00_100PACK_SAMPLE_AUDIT.md`、`docs/voxel_v3/exemplar_contact_sheet.png`
+- **按「类别」沉淀的 8 份 Skill**：
+  - `docs/voxel_v3_skills/00_CORE_VOXEL_V3_AND_ADMISSION_STANDARD.md`（核心 API + 7 类量化准入表）
+  - `01_SKILL_BUILDINGS_AND_INTERIORS.md` ~ `07_SKILL_VEHICLES_SHIPS_AND_MECHANISMS.md`
+- **Session 2 16 轮小批量防稀释重构总手册**：`docs/SESSION2_VOXEL_V3_REFACTOR_MASTER_GUIDE.md`、`docs/voxel_v3_waves/wave_schedule.json`、`docs/voxel_v3/SESSION2_WAVE_TRACKER.md`
+- **强制准入门禁命令（新改资产必须全绿）**：
+  ```bash
+  node scripts/engineering/check-voxel-v3-admission.mjs --pack <packId> --strict-v3
+  node scripts/engineering/check-voxel-v3-admission.mjs --exemplars --strict-v3
+  node --test tests/voxel-v3.test.js
+  npm run eng:packs
+  npm run eng:contracts
+  npm run eng:copy-ip
+  npm run eng:astra-standards
+  ```
