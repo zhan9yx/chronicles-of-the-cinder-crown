@@ -92,6 +92,11 @@ import {
   ROAD_TIERS,
   HOSTILE_FACTIONS,
 } from './MacroWorldGraph.js';
+import {
+  LocalAvoidanceSolver,
+  AVOIDANCE_PRIORITY,
+  areAgentsVerticallyCompatible,
+} from '../physics/LocalAvoidance.js';
 
 export const POLITY_CULTURAL_ATTIRE_PALETTES = FOUR_POLITY_CULTURAL_PALETTES;
 export {
@@ -1207,9 +1212,16 @@ export function isActorPositionBlocked(wx, wz, options = {}) {
   if (terrain.slopeDelta > maxSlope) return true;
 
   if (Array.isArray(options.existingActors)) {
+    const candY = Number.isFinite(Number(options.candidateY)) ? Number(options.candidateY) : terrain.walkableY;
+    const candProbe = {
+      y: candY,
+      floorId,
+      domainId: Number.isInteger(options.domainId) ? options.domainId : 0,
+    };
     for (let i = 0; i < options.existingActors.length; i++) {
       const other = options.existingActors[i];
       if (!other || other === options.ignoreActor) continue;
+      if (!areAgentsVerticallyCompatible(candProbe, other)) continue;
       const ox = Number(other.x ?? other.worldPos?.x ?? other.position?.x);
       const oz = Number(other.z ?? other.worldPos?.z ?? other.position?.z);
       if (!Number.isFinite(ox) || !Number.isFinite(oz)) continue;
@@ -2482,6 +2494,37 @@ export class NpcAndCaravanPatrolSolver3D {
             enabled: !this.disableGroundCache,
           });
 
+    this.doorways = Array.isArray(options.doorways) ? [...options.doorways] : [];
+    this.localAvoidance =
+      options.localAvoidance instanceof LocalAvoidanceSolver
+        ? options.localAvoidance
+        : new LocalAvoidanceSolver({
+            cellSizeM: 2.0,
+            maxVerticalSeparationM: Number(options.maxVerticalSeparationM ?? 1.20),
+            constraintIterations: 3,
+            canOccupy: (agent, wx, wz) => {
+              if (agent && agent._isPlayerAvoidanceAnchor) return true;
+              return this._canOccupy(agent, wx, wz);
+            },
+          });
+    this._playerAvoidanceAnchor = {
+      id: '__player_avoidance_anchor__',
+      _isPlayerAvoidanceAnchor: true,
+      fixed: true,
+      priority: AVOIDANCE_PRIORITY.PLAYER,
+      invMass: 0,
+      x: this.focusX,
+      y: 6.0,
+      z: this.focusZ,
+      vx: 0,
+      vz: 0,
+      radius: HUMANOID_CAPSULE_RADIUS_M,
+      softMargin: 0.28,
+      floorId: Number(options.activeFloor ?? 0),
+      activeFloor: Number(options.activeFloor ?? 0),
+      domainId: 0,
+    };
+
     this.actors = [];
     this.actorById = new Map();
     this._grid = new Map();
@@ -2566,6 +2609,7 @@ export class NpcAndCaravanPatrolSolver3D {
   resetSimulationTelemetry() {
     this._telemetry = this._createEmptyTelemetry();
     this._groundCache.resetStats();
+    this.localAvoidance.resetTelemetry();
     for (let i = 0; i < this.actors.length; i++) {
       const a = this.actors[i];
       a.thinkCount = 0;
@@ -2602,6 +2646,7 @@ export class NpcAndCaravanPatrolSolver3D {
       frameThinkWakeupsHistory: [...this._telemetry.frameThinkWakeupsHistory],
       frameMoveWakeupsHistory: [...this._telemetry.frameMoveWakeupsHistory],
       groundQueries: this._groundCache.getStatsSnapshot(),
+      localAvoidance: this.localAvoidance.getTelemetry(),
       bootstrapGroundQueries: this._bootstrapGroundQueries,
     };
   }
@@ -2658,12 +2703,19 @@ export class NpcAndCaravanPatrolSolver3D {
           getWalkableY: this.getWalkableY,
           groundCache: this._groundCache,
           activeFloor: actorFloor,
+          candidateY: Number.isFinite(Number(actorLike.elevatedDeckY))
+            ? Number(actorLike.elevatedDeckY)
+            : (Number.isFinite(Number(pos.y)) ? Number(pos.y) : undefined),
+          domainId: Number.isInteger(actorLike.domainId) ? actorLike.domainId : 0,
           extraObstacles: this.extraObstacles,
           corridorBox: actorLike.corridorBox || null,
           radius,
           existingActors: this.actors,
           seed: this.seed,
         });
+    if (!isSubterraneanActor && Number.isFinite(Number(actorLike.elevatedDeckY))) {
+      safe.y = Number(Number(actorLike.elevatedDeckY).toFixed(2));
+    }
 
     const isCaravan = radius >= 1.2 || Boolean(actorLike.isCaravanWagon);
     const isPackCamel = Boolean(actorLike.isPackCamel);
@@ -2719,6 +2771,7 @@ export class NpcAndCaravanPatrolSolver3D {
       activityState: 'strolling',
       radius,
       capsuleRadius: radius,
+      elevatedDeckY: Number.isFinite(Number(actorLike.elevatedDeckY)) ? Number(actorLike.elevatedDeckY) : null,
       homeX: safe.x,
       homeY: safe.y,
       homeZ: safe.z,
@@ -2786,6 +2839,11 @@ export class NpcAndCaravanPatrolSolver3D {
     };
 
     entry.activeFloor = actorFloor;
+    entry.floorId = actorFloor;
+    entry.domainId = Number.isInteger(actorLike.domainId) ? actorLike.domainId : (isSubterraneanActor ? 1 : 0);
+    entry.priority = entry.isProtectedNarrativeOrMerchantNpc
+      ? AVOIDANCE_PRIORITY.STORY_STATIONED
+      : AVOIDANCE_PRIORITY.NORMAL_NPC;
     entry.isSubterraneanActor = isSubterraneanActor;
     if (!actorLike.isHostile && !isCaravan && !isPackCamel && !actorLike.isPackDonkey && !actorLike.isPostHorse) {
       ensureNpcCausalLifeBindings(actorLike, {
@@ -3014,7 +3072,7 @@ export class NpcAndCaravanPatrolSolver3D {
       const entry = this.actors[i];
       const sched = evaluateNpcDailySchedule(entry.ref || entry, this.hourOfDay, this.weatherState);
       entry.scheduleState = sched;
-      entry.speed = Math.max(0.28, entry.baseSpeed * (sched.speedMultiplier ?? 1.0));
+      entry.speed = entry.baseSpeed <= 0 ? 0 : Math.max(0.28, entry.baseSpeed * (sched.speedMultiplier ?? 1.0));
       entry.roamRadius = Math.max(0.6, entry.baseRoamRadius * (sched.roamRadiusMultiplier ?? 1.0));
       if (forceAnchorRecompute || keyChanged) {
         const distM = Math.hypot(entry.x - this.focusX, entry.z - this.focusZ);
@@ -3532,6 +3590,13 @@ export class NpcAndCaravanPatrolSolver3D {
     const clampLim = entry.isSubterraneanActor ? 4096 : (EXPANDED_CONTINENT_ACTOR_BOUND_M - 4);
     const sched = entry.scheduleState;
 
+    if (entry.baseSpeed <= 0 || entry.behaviorMode === 'stationary_guard') {
+      entry.vx = 0;
+      entry.vz = 0;
+      entry.activityState = 'guard_watch';
+      return;
+    }
+
     if (
       entry.behaviorMode === 'guild_porch_station' ||
       entry.behaviorMode === 'guild_forecourt_mentor' ||
@@ -3689,7 +3754,7 @@ export class NpcAndCaravanPatrolSolver3D {
         entry.z = safe.z;
       }
     } else {
-      entry.y = ts.walkableY;
+      entry.y = entry.elevatedDeckY !== null && entry.elevatedDeckY !== undefined ? entry.elevatedDeckY : ts.walkableY;
     }
 
     entry.prevSafeX = entry.x;
@@ -3803,6 +3868,8 @@ export class NpcAndCaravanPatrolSolver3D {
     }
 
     if (
+      entry.baseSpeed <= 0 ||
+      entry.behaviorMode === 'stationary_guard' ||
       entry.behaviorMode === 'guild_porch_station' ||
       entry.behaviorMode === 'guild_forecourt_mentor' ||
       entry.behaviorMode === 'guild_quest_board_duo' ||
@@ -3984,8 +4051,46 @@ export class NpcAndCaravanPatrolSolver3D {
     }
     if (distT < 1e-4) return;
 
-    const dirX = dxT / distT;
-    const dirZ = dzT / distT;
+    let dirX = dxT / distT;
+    let dirZ = dzT / distT;
+
+    // Polite predictive avoidance around player social space (when vertically compatible and not in combat)
+    if (
+      tier.id !== 'far' &&
+      this._hasLivePlayerAnchor &&
+      !entry.ref?.inCombat &&
+      !entry.skirmishLockState &&
+      areAgentsVerticallyCompatible(entry, this._playerAvoidanceAnchor, this.localAvoidance.maxVerticalSeparationM)
+    ) {
+      const px = this._playerAvoidanceAnchor.x;
+      const pz = this._playerAvoidanceAnchor.z;
+      const rpx = px - entry.x;
+      const rpz = pz - entry.z;
+      const socialR = entry.radius + this._playerAvoidanceAnchor.radius + 0.30;
+      const lookSec = 0.48;
+      const rvx = dirX * entry.speed - this._playerAvoidanceAnchor.vx;
+      const rvz = dirZ * entry.speed - this._playerAvoidanceAnchor.vz;
+      const rvSq = rvx * rvx + rvz * rvz;
+      const tStar = rvSq > 1e-6 ? clampScalar((rpx * rvx + rpz * rvz) / rvSq, 0.0, lookSec) : 0.0;
+      const cx = rpx - rvx * tStar;
+      const cz = rpz - rvz * tStar;
+      const cDist = Math.hypot(cx, cz);
+      if (cDist < socialR) {
+        const awayX = cDist > 1e-5 ? -cx / cDist : -dirZ;
+        const awayZ = cDist > 1e-5 ? -cz / cDist : dirX;
+        const tangX = -awayZ;
+        const tangZ = awayX;
+        const weight = ((socialR - cDist) / socialR) * 1.15;
+        const steerX = dirX + (awayX * 0.65 + tangX * 0.75) * weight;
+        const steerZ = dirZ + (awayZ * 0.65 + tangZ * 0.75) * weight;
+        const sLen = Math.hypot(steerX, steerZ);
+        if (sLen > 1e-5) {
+          dirX = steerX / sLen;
+          dirZ = steerZ / sLen;
+        }
+      }
+    }
+
     const stepDist = Math.min(distT, entry.speed * dt);
     const candX = clampScalar(entry.x + dirX * stepDist, -clampLim, clampLim);
     const candZ = clampScalar(entry.z + dirZ * stepDist, -clampLim, clampLim);
@@ -4125,133 +4230,31 @@ export class NpcAndCaravanPatrolSolver3D {
     }
   }
 
-  _resolveSpatialGridCapsuleSeparation(subsetActors = null, displacedSet = null) {
-    const pool = Array.isArray(subsetActors) ? subsetActors : this.actors;
+  _resolveSpatialGridCapsuleSeparation(subsetActors = null, displacedSet = null, envContext = null) {
+    const basePool = Array.isArray(subsetActors) ? subsetActors : this.actors;
+    if (basePool.length === 0) return;
+
+    const pool = this._hasLivePlayerAnchor
+      ? [...basePool, this._playerAvoidanceAnchor]
+      : basePool;
     if (pool.length <= 1) return;
-    const invCell = 1.0 / this.cellSize;
-    const passes = Array.isArray(subsetActors) ? 2 : 3;
 
-    for (let pass = 0; pass < passes; pass++) {
-      this._grid.clear();
-      for (let i = 0; i < pool.length; i++) {
-        const a = pool[i];
-        const cx = Math.floor(a.x * invCell);
-        const cz = Math.floor(a.z * invCell);
-        const key = `${a.activeFloor || 0}:${cx}:${cz}`;
-        let bucket = this._grid.get(key);
-        if (!bucket) {
-          bucket = [];
-          this._grid.set(key, bucket);
-        }
-        bucket.push(i);
-      }
-
-      for (let i = 0; i < pool.length; i++) {
-        const a = pool[i];
-        const cx = Math.floor(a.x * invCell);
-        const cz = Math.floor(a.z * invCell);
-        const floorPrefix = a.activeFloor || 0;
-
-        for (let dzCell = -1; dzCell <= 1; dzCell++) {
-          for (let dxCell = -1; dxCell <= 1; dxCell++) {
-            const bucket = this._grid.get(`${floorPrefix}:${cx + dxCell}:${cz + dzCell}`);
-            if (!bucket) continue;
-
-            for (let k = 0; k < bucket.length; k++) {
-              const j = bucket[k];
-              if (j <= i) continue;
-              const b = pool[j];
-              const minSep = a.radius + b.radius;
-              const dx = b.x - a.x;
-              const dz = b.z - a.z;
-              const dSq = dx * dx + dz * dz;
-              if (dSq >= minSep * minSep) continue;
-
-              const dist = Math.sqrt(dSq);
-              let nx = 1;
-              let nz = 0;
-              if (dist > 1e-5) {
-                nx = dx / dist;
-                nz = dz / dist;
-              } else {
-                const ang = ((hashStringFNV1a(a.id) % 6283) * 0.001 + (hashStringFNV1a(b.id) % 3141) * 0.001) % (Math.PI * 2);
-                nx = Math.cos(ang);
-                nz = Math.sin(ang);
-              }
-
-              const overlap = minSep - dist + 0.008;
-              const weightA = b.radius / minSep;
-              const weightB = a.radius / minSep;
-              const nextAx = a.x - nx * overlap * weightA;
-              const nextAz = a.z - nz * overlap * weightA;
-              const nextBx = b.x + nx * overlap * weightB;
-              const nextBz = b.z + nz * overlap * weightB;
-
-              const aFree = this._canOccupy(a, nextAx, nextAz);
-              const bFree = this._canOccupy(b, nextBx, nextBz);
-
-              if (aFree && bFree) {
-                a.x = nextAx;
-                a.z = nextAz;
-                b.x = nextBx;
-                b.z = nextBz;
-                if (displacedSet) {
-                  displacedSet.add(a);
-                  displacedSet.add(b);
-                }
-              } else if (!aFree && bFree) {
-                const fullBx = b.x + nx * overlap;
-                const fullBz = b.z + nz * overlap;
-                if (this._canOccupy(b, fullBx, fullBz)) {
-                  b.x = fullBx;
-                  b.z = fullBz;
-                  if (displacedSet) displacedSet.add(b);
-                }
-              } else if (aFree && !bFree) {
-                const fullAx = a.x - nx * overlap;
-                const fullAz = a.z - nz * overlap;
-                if (this._canOccupy(a, fullAx, fullAz)) {
-                  a.x = fullAx;
-                  a.z = fullAz;
-                  if (displacedSet) displacedSet.add(a);
-                }
-              } else {
-                const tx = -nz;
-                const tz = nx;
-                const escapeStep = Math.max(overlap, 0.22);
-                const escapeDirs = [
-                  [tx, tz],
-                  [-tx, -tz],
-                  [nx + tx * 0.7, nz + tz * 0.7],
-                  [nx - tx * 0.7, nz - tz * 0.7],
-                ];
-                for (let e = 0; e < escapeDirs.length; e++) {
-                  const [ex, ez] = escapeDirs[e];
-                  const eLen = Math.hypot(ex, ez) || 1;
-                  const ux = ex / eLen;
-                  const uz = ez / eLen;
-                  const candBx = b.x + ux * escapeStep;
-                  const candBz = b.z + uz * escapeStep;
-                  if (this._canOccupy(b, candBx, candBz)) {
-                    b.x = candBx;
-                    b.z = candBz;
-                    if (displacedSet) displacedSet.add(b);
-                    break;
-                  }
-                  const candAx = a.x - ux * escapeStep;
-                  const candAz = a.z - uz * escapeStep;
-                  if (this._canOccupy(a, candAx, candAz)) {
-                    a.x = candAx;
-                    a.z = candAz;
-                    if (displacedSet) displacedSet.add(a);
-                    break;
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
+    const passes = Array.isArray(subsetActors) ? 3 : 4;
+    this.localAvoidance.resolveSeparationOnly(
+      pool,
+      {
+        constraintIterations: passes,
+        walls: envContext?.walls || null,
+        doorways: envContext?.doorways || this.doorways,
+        canOccupy: (agent, wx, wz) => {
+          if (agent && agent._isPlayerAvoidanceAnchor) return true;
+          return this._canOccupy(agent, wx, wz);
+        },
+      },
+      displacedSet
+    );
+    if (displacedSet && this._hasLivePlayerAnchor) {
+      displacedSet.delete(this._playerAvoidanceAnchor);
     }
   }
 
@@ -4386,6 +4389,26 @@ export class NpcAndCaravanPatrolSolver3D {
       }
       if (Number.isFinite(Number(envContext.activeFloor))) {
         this.activeFloor = Number(envContext.activeFloor);
+      }
+      if (envContext.playerPos && Number.isFinite(Number(envContext.playerPos.x)) && Number.isFinite(Number(envContext.playerPos.z))) {
+        const px = Number(envContext.playerPos.x);
+        const pz = Number(envContext.playerPos.z);
+        const pyRaw = envContext.playerPos.y;
+        const py = Number.isFinite(Number(pyRaw))
+          ? Number(pyRaw)
+          : this._sampleGroundCached(px, pz, this.activeFloor).walkableY;
+        this._playerAvoidanceAnchor.x = px;
+        this._playerAvoidanceAnchor.y = py;
+        this._playerAvoidanceAnchor.z = pz;
+        this._playerAvoidanceAnchor.vx = Number(envContext.playerVel?.x ?? 0) || 0;
+        this._playerAvoidanceAnchor.vz = Number(envContext.playerVel?.z ?? 0) || 0;
+        this._playerAvoidanceAnchor.radius = Math.max(0.25, Number(envContext.playerRadius ?? HUMANOID_CAPSULE_RADIUS_M));
+        this._playerAvoidanceAnchor.floorId = Number(envContext.playerFloorId ?? this.activeFloor);
+        this._playerAvoidanceAnchor.activeFloor = this._playerAvoidanceAnchor.floorId;
+        this._playerAvoidanceAnchor.domainId = Number.isInteger(envContext.domainId) ? envContext.domainId : 0;
+        this._hasLivePlayerAnchor = true;
+      } else {
+        this._hasLivePlayerAnchor = false;
       }
       if (Array.isArray(envContext.combatEntityIds) && envContext.combatEntityIds.length > 0) {
         activeCombatSet = new Set(envContext.combatEntityIds.map(String));
@@ -4677,8 +4700,27 @@ export class NpcAndCaravanPatrolSolver3D {
       }
     }
 
-    if (anySeparationTriggered && separationCandidates.length > 1) {
-      this._resolveSpatialGridCapsuleSeparation(separationCandidates, groundClampSet);
+    if (!anySeparationTriggered && this._hasLivePlayerAnchor && separationCandidates.length > 0) {
+      const px = this._playerAvoidanceAnchor.x;
+      const pz = this._playerAvoidanceAnchor.z;
+      const pr = this._playerAvoidanceAnchor.radius;
+      for (let s = 0; s < separationCandidates.length; s++) {
+        const cand = separationCandidates[s];
+        const minD = cand.radius + pr + 0.04;
+        const dxP = cand.x - px;
+        const dzP = cand.z - pz;
+        if (
+          dxP * dxP + dzP * dzP < minD * minD &&
+          areAgentsVerticallyCompatible(cand, this._playerAvoidanceAnchor, this.localAvoidance.maxVerticalSeparationM)
+        ) {
+          anySeparationTriggered = true;
+          break;
+        }
+      }
+    }
+
+    if (anySeparationTriggered && (separationCandidates.length > 1 || (this._hasLivePlayerAnchor && separationCandidates.length >= 1))) {
+      this._resolveSpatialGridCapsuleSeparation(separationCandidates, groundClampSet, hasContext ? envContext : null);
     }
     if (groundClampSet.size > 0) {
       const dirtyActors = Array.from(groundClampSet);

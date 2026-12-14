@@ -59,6 +59,42 @@ import {
   MUSICAL_INSTRUMENTS_BY_ID,
   MUSICAL_INSTRUMENT_IDS,
 } from '../systems/BardicMusicAndInstruments3D.js';
+import {
+  BODY_REGIONS,
+  CANONICAL_BONE_IDS,
+  CANONICAL_SOCKET_IDS,
+  EXCLUSIVE_ATTACH_CHANNELS,
+  RigAttachmentResolver,
+  compensateMountedNodeRigidWorldMatrix,
+  computeRigScaleFromBodyProfile,
+  ensureCanonicalBonesOnCharacterGroup,
+  extractRigDefinition,
+  extractRigidBoneMatrix4,
+  normalizeCanonicalBodyBuildId,
+  resolveCanonicalBoneId,
+  resolveCanonicalSocketId,
+  resolveRaceBodyProfile,
+  toMat4Tuple,
+  validateAttachmentMatrix,
+} from '../physics/RigAttachmentResolver.js';
+
+export {
+  BODY_REGIONS,
+  CANONICAL_BONE_IDS,
+  CANONICAL_SOCKET_IDS,
+  EXCLUSIVE_ATTACH_CHANNELS,
+  RigAttachmentResolver,
+  compensateMountedNodeRigidWorldMatrix,
+  computeRigScaleFromBodyProfile,
+  ensureCanonicalBonesOnCharacterGroup,
+  extractRigDefinition,
+  extractRigidBoneMatrix4,
+  normalizeCanonicalBodyBuildId,
+  resolveCanonicalBoneId,
+  resolveCanonicalSocketId,
+  resolveRaceBodyProfile,
+  validateAttachmentMatrix,
+};
 
 export const HEROIC_VOXEL_SIZE = 0.036;
 export const WEAPON_VOXEL_SIZE = 0.032;
@@ -9106,15 +9142,55 @@ export class HeroicMiniatureSculptor3D {
     const root = new THREE.Group();
     root.name = `HeroicMini_${roleId}`;
 
+    const resolvedRigRacePre = String(
+      cfgRaceId ||
+      cfg.appearanceMorph?.raceId ||
+      cfg.v19Appearance?.raceId ||
+      cfg.faceMorphSpec?.raceId ||
+      cfg.voxelMorph?.raceId ||
+      'human'
+    ).trim().toLowerCase() || 'human';
+    const rawSliderHeight =
+      cfg.heightScale ??
+      cfg.appearanceMorph?.heightScale ??
+      cfg.v19Appearance?.heightScale ??
+      cfg.faceMorphSpec?.heightScale ??
+      HEIGHT_SCALE_DEFAULT;
+    const sliderHeightScale = Math.min(
+      HEIGHT_SCALE_MAX,
+      Math.max(HEIGHT_SCALE_MIN, Number.isFinite(Number(rawSliderHeight)) ? Number(rawSliderHeight) : HEIGHT_SCALE_DEFAULT)
+    );
+    const resolvedBodyBuildId = normalizeCanonicalBodyBuildId(
+      cfg.bodyBuildId ??
+      cfg.bodyBuild ??
+      cfg.appearanceMorph?.bodyBuildId ??
+      cfg.v19Appearance?.bodyBuildId ??
+      cfg.v19Appearance?.bodyBuild ??
+      cfg.faceMorphSpec?.bodyBuild ??
+      'balanced'
+    );
+    const canonicalBodyProfile = resolveRaceBodyProfile(resolvedRigRacePre, {
+      heightScale: sliderHeightScale,
+      bodyBuildId: resolvedBodyBuildId,
+    });
+    const profileScales = computeRigScaleFromBodyProfile(canonicalBodyProfile);
+
     const baseScale = Number(cfg.scale ?? preset.scale ?? 1.0);
     const indivHeightMult = Number(cfg.individualHeightMult ?? 1.0);
     const indivWidthMult = Number(cfg.individualWidthMult ?? 1.0);
-    const heightScale = baseScale * indivHeightMult * Number(cfg.stature?.heightScale ?? morph?.heightScale ?? 1.0);
-    const widthScale = baseScale * indivWidthMult * Number(cfg.stature?.widthScale ?? morph?.widthScale ?? preset.widthScale ?? 1.0);
-    const chestDepthScale = baseScale * Number(
-      cfg.stature?.chestDepthScale ?? morph?.chestDepthScale ?? (widthScale / Math.max(0.01, baseScale))
-    );
-    const headRatio = Number(cfg.stature?.headRatio ?? morph?.headRatio ?? 1.0);
+    const useExplicitStatureOverride = Boolean(cfg.stature && typeof cfg.stature === 'object');
+    const heightScale = useExplicitStatureOverride
+      ? baseScale * indivHeightMult * Number(cfg.stature.heightScale ?? morph?.heightScale ?? 1.0)
+      : baseScale * indivHeightMult * profileScales.scaleY;
+    const widthScale = useExplicitStatureOverride
+      ? baseScale * indivWidthMult * Number(cfg.stature.widthScale ?? morph?.widthScale ?? preset.widthScale ?? 1.0)
+      : baseScale * indivWidthMult * profileScales.scaleX;
+    const chestDepthScale = useExplicitStatureOverride
+      ? baseScale * Number(cfg.stature.chestDepthScale ?? morph?.chestDepthScale ?? (widthScale / Math.max(0.01, baseScale)))
+      : baseScale * profileScales.scaleZ;
+    const headRatio = useExplicitStatureOverride
+      ? Number(cfg.stature.headRatio ?? morph?.headRatio ?? 1.0)
+      : profileScales.headRatio;
 
     if (heightScale !== 1.0 || widthScale !== 1.0 || chestDepthScale !== 1.0) {
       root.scale.set(widthScale, heightScale, chestDepthScale);
@@ -9326,9 +9402,26 @@ export class HeroicMiniatureSculptor3D {
     root.leftLegPivot = leftLegPivot;
     root.rightLegPivot = rightLegPivot;
 
+    rig.sliderHeightScale = sliderHeightScale;
+    rig.bodyBuildId = resolvedBodyBuildId;
+    rig.bodyProfile = canonicalBodyProfile;
+    rig.attachmentResolver = new RigAttachmentResolver();
+
     const ud = root.userData;
     ud.rig = rig;
     ud.raceId = resolvedRigRaceId;
+    ud.bodyBuildId = resolvedBodyBuildId;
+    ud.heightScale = sliderHeightScale;
+    ud.bodyProfile = canonicalBodyProfile;
+    ud.attachmentResolver = rig.attachmentResolver;
+
+    enforceStandingFootPlaneZeroV19(root, rig);
+    extractRigDefinition(root, {
+      raceId: resolvedRigRaceId,
+      heightScale: sliderHeightScale,
+      bodyBuildId: resolvedBodyBuildId,
+      bodyProfile: canonicalBodyProfile,
+    });
     ud.role = roleId;
     ud.archetype = roleId;
     ud.archetypeKey = prototypeKey;
@@ -9488,7 +9581,13 @@ export class HeroicMiniatureSculptor3D {
       const oldMeshName = isLeft ? 'leftArmMesh' : 'rightArmMesh';
       const toRemove = [];
       for (const child of armPivot.children) {
-        if (child !== gripPivot) toRemove.push(child);
+        if (
+          child !== gripPivot &&
+          !child.userData?.isCanonicalBoneNode &&
+          !child.userData?.isMountedFashionPart
+        ) {
+          toRemove.push(child);
+        }
       }
       for (const ch of toRemove) armPivot.remove(ch);
 
@@ -9563,6 +9662,13 @@ export class HeroicMiniatureSculptor3D {
       }
 
       calibrateGripZeroClipping(rig, gripPivot, wMesh, isLeft);
+      wMesh.userData.isRigidGripProp = true;
+      wMesh.userData.__rigidLocalOffsetMat = new THREE.Matrix4().compose(
+        wMesh.position.clone(),
+        wMesh.quaternion.clone(),
+        new THREE.Vector3(1, 1, 1)
+      );
+      refreshRigRigidGripPropsV19(rig);
     };
 
     if (rightTargetSpec) mountSideSpec(rightTargetSpec, false);
@@ -9706,8 +9812,8 @@ export class HeroicMiniatureSculptor3D {
       if (rig.headMesh && newHeadPart?.geometry) {
         rig.headMesh.geometry = newHeadPart.geometry;
       }
-      const lLegMesh = rig.leftLegPivot?.children?.[0];
-      const rLegMesh = rig.rightLegPivot?.children?.[0];
+      const lLegMesh = rig.leftLegPivot?.children?.find((c) => c.isMesh) || rig.leftLegPivot?.children?.[0];
+      const rLegMesh = rig.rightLegPivot?.children?.find((c) => c.isMesh) || rig.rightLegPivot?.children?.[0];
       if (lLegMesh && newLegPart?.geometry) lLegMesh.geometry = newLegPart.geometry;
       if (rLegMesh && newLegPart?.geometry) rLegMesh.geometry = newLegPart.geometry;
 
@@ -10234,6 +10340,8 @@ export class HeroicMiniatureSculptor3D {
           sRaw === 'mounted',
       });
     }
+    refreshRigRigidGripPropsV19(rig);
+    rig.attachmentResolver?.updateAttachments(rig.root);
   }
 
   static prewarmJIT() {
@@ -10717,6 +10825,17 @@ export const CHARACTER_ACTION_STATE_LIST_V19 = Object.freeze(
   Object.keys(CHARACTER_ACTION_STATES_V19)
 );
 
+const _canonical42Arr = [...CHARACTER_ACTION_STATE_LIST_V19];
+for (const _actKey of CHARACTER_ACTION_STATE_LIST_V19) {
+  Object.defineProperty(_canonical42Arr, _actKey, {
+    value: CHARACTER_ACTION_STATES_V19[_actKey],
+    enumerable: false,
+    configurable: false,
+    writable: false,
+  });
+}
+export const CANONICAL_42_ACTIONS = Object.freeze(_canonical42Arr);
+
 export const DAILY_LIFE_HANDHELD_PROPS_V19 = Object.freeze([
   'smith_hammer',
   'iron_tongs',
@@ -10809,20 +10928,158 @@ const ACTION_ALIAS_TO_V19_ID = Object.freeze({
   shear_sheep: 'shearing_livestock_crouch',
   table_dining: 'seated_table_dining_toast',
   banquet_toast: 'seated_table_dining_toast',
+  // Audit 2.4.1 disconnected action bindings
+  steering_ship_helm: 'ship_steer_wheel',
+  feeding_pet_crouch: 'crouch_pet_and_feed_animal',
+  playing_harp_guzheng: 'playing_harp_glockenspiel',
+  playing_frame_drum: 'tapping_tambourine_dance',
+  playing_violin_fiddle: 'playing_fiddle_morin_bow',
+  admiring_new_outfit: 'social_chat_gesture',
+  // 12 Bardic instrument playingPoseId bindings
+  upright_pipa_lunzhi: 'playing_lute_pipa',
+  plucking_lap_harp: 'playing_harp_glockenspiel',
+  striking_crystal_glockenspiel: 'playing_harp_glockenspiel',
+  pumping_sailor_accordion: 'playing_harp_glockenspiel',
+  blowing_transverse_flute: 'playing_flute_harmonica',
+  cupped_hands_harmonica: 'playing_flute_harmonica',
+  squeezing_highland_bagpipe: 'blowing_hunting_horn_bagpipe',
+  blowing_coiled_hunting_horn: 'blowing_hunting_horn_bagpipe',
+  bowing_morin_khuur: 'playing_fiddle_morin_bow',
+  bowing_shoulder_fiddle: 'playing_fiddle_morin_bow',
+  shaking_striking_tambourine: 'tapping_tambourine_dance',
+  // Locomotion, mounted, and combat pose blender aliases
+  idle: 'idle_breathing_look',
+  stand: 'idle_breathing_look',
+  walk: 'walk_natural_stride',
+  move: 'walk_natural_stride',
+  patrol: 'walk_natural_stride',
+  run: 'sprint_lean_forward',
+  sprint: 'sprint_lean_forward',
+  ride: 'sit_chair_relaxed',
+  riding: 'sit_chair_relaxed',
+  ride_mount: 'sit_chair_relaxed',
+  ride_horse: 'sit_chair_relaxed',
+  horse_riding: 'sit_chair_relaxed',
+  mounted: 'sit_chair_relaxed',
+  npc_listening_applause: 'social_wave_greeting',
+  attack: 'work_chop_firewood',
+  swing: 'work_chop_firewood',
+  cast: 'social_wave_greeting',
+  spell: 'social_wave_greeting',
 });
 
+export const CANONICAL_ACTION_ALIASES = ACTION_ALIAS_TO_V19_ID;
+
+const DEDICATED_POSE_VARIANT_IDS = new Set([
+  'admiring_new_outfit',
+  'playing_harp_guzheng',
+  'playing_frame_drum',
+  'playing_violin_fiddle',
+  'ride',
+  'riding',
+  'ride_mount',
+  'ride_horse',
+  'horse_riding',
+  'mounted',
+  'npc_listening_applause',
+  'attack',
+  'swing',
+  'cast',
+  'spell',
+]);
+
+/**
+ * Authoritative action registration lookup.
+ * Unknown/misspelled action IDs NEVER silently fall back to idle_breathing_look.
+ */
+export function resolveActionRegistration(actionInput, options = {}) {
+  const strict = Boolean(options?.strict);
+  let rawStr = '';
+  if (typeof actionInput === 'string') {
+    rawStr = actionInput;
+  } else if (actionInput && typeof actionInput === 'object' && typeof actionInput.id === 'string') {
+    rawStr = actionInput.id;
+  }
+  const key = rawStr.trim().toLowerCase();
+  if (!key) {
+    if (strict) {
+      const err = new Error('Action identifier must be a non-empty registered string');
+      err.code = 'UNKNOWN_ACTION_ID';
+      err.errorCode = 'UNKNOWN_ACTION_ID';
+      throw err;
+    }
+    return {
+      ok: false,
+      errorCode: 'UNKNOWN_ACTION_ID',
+      code: 'UNKNOWN_ACTION_ID',
+      actionId: null,
+      canonicalActionId: null,
+      requestedActionId: rawStr,
+      message: 'Empty or non-string action identifier',
+    };
+  }
+
+  if (Object.prototype.hasOwnProperty.call(CHARACTER_ACTION_STATES_V19, key)) {
+    return {
+      ok: true,
+      actionId: key,
+      canonicalActionId: key,
+      requestedActionId: key,
+      poseVariantId: key,
+      isAlias: false,
+      spec: CHARACTER_ACTION_STATES_V19[key],
+    };
+  }
+
+  if (Object.prototype.hasOwnProperty.call(ACTION_ALIAS_TO_V19_ID, key)) {
+    const canonicalId = ACTION_ALIAS_TO_V19_ID[key];
+    return {
+      ok: true,
+      actionId: canonicalId,
+      canonicalActionId: canonicalId,
+      requestedActionId: key,
+      poseVariantId: DEDICATED_POSE_VARIANT_IDS.has(key) ? key : canonicalId,
+      isAlias: true,
+      spec: CHARACTER_ACTION_STATES_V19[canonicalId],
+    };
+  }
+
+  if (strict) {
+    const err = new Error(`Unregistered character actionId "${rawStr}"`);
+    err.code = 'UNKNOWN_ACTION_ID';
+    err.errorCode = 'UNKNOWN_ACTION_ID';
+    throw err;
+  }
+  return {
+    ok: false,
+    errorCode: 'UNKNOWN_ACTION_ID',
+    code: 'UNKNOWN_ACTION_ID',
+    actionId: null,
+    canonicalActionId: null,
+    requestedActionId: rawStr,
+    message: `Unregistered character actionId "${rawStr}"`,
+  };
+}
+
+/**
+ * Resolves any canonical action ID or registered alias to one of the 42 canonical ActionIds.
+ * Returns null (or { ok: false, errorCode: 'UNKNOWN_ACTION_ID' } when options.asResult === true,
+ * or throws when options.strict === true) on unregistered action IDs.
+ */
+export function resolveCanonicalActionId(actionInput, options = {}) {
+  const res = resolveActionRegistration(actionInput, { strict: Boolean(options?.strict) });
+  if (options?.asResult === true) {
+    return res;
+  }
+  return res.ok ? res.canonicalActionId : null;
+}
+
 function normalizeActionIdV19(actionInput) {
-  const raw =
-    typeof actionInput === 'object' && actionInput !== null
-      ? String(actionInput.id || 'idle_breathing_look')
-      : String(actionInput || 'idle_breathing_look');
-  const key = raw.trim().toLowerCase();
-  if (CHARACTER_ACTION_STATES_V19[key]) return key;
-  if (ACTION_ALIAS_TO_V19_ID[key]) return ACTION_ALIAS_TO_V19_ID[key];
-  if (key === 'idle' || key === 'stand') return 'idle_breathing_look';
-  if (key === 'walk' || key === 'move' || key === 'patrol') return 'walk_natural_stride';
-  if (key === 'run' || key === 'sprint') return 'sprint_lean_forward';
-  return key;
+  if (actionInput === undefined || actionInput === null) {
+    return 'idle_breathing_look';
+  }
+  const reg = resolveActionRegistration(actionInput, { strict: false });
+  return reg.ok ? reg.canonicalActionId : null;
 }
 
 function resolveExplicitV19ActionForAnimate(sRaw, actorGroup) {
@@ -11320,27 +11577,45 @@ function commitPoseStructToRigV19(rig, p, enableLifeProps = true) {
       isMounted: Boolean(p.isMounted),
     });
   }
+  refreshRigRigidGripPropsV19(rig);
+  rig.attachmentResolver?.updateAttachments(rig.root);
 }
 
 export function computeCharacterActionTargetPoseV19(rig, actionInput, timeSec = 0, params = {}) {
   const p = createNeutralActionPoseStructV19(rig);
   if (!rig) return p;
 
-  const actionId = normalizeActionIdV19(actionInput);
+  const reg = resolveActionRegistration(
+    actionInput === undefined || actionInput === null ? 'idle_breathing_look' : actionInput,
+    { strict: Boolean(params?.strict) }
+  );
+  if (!reg.ok) {
+    p.ok = false;
+    p.errorCode = 'UNKNOWN_ACTION_ID';
+    p.actionId = null;
+    return p;
+  }
+
+  const actionId = reg.canonicalActionId;
+  const switchKey = params?.poseVariantId || reg.poseVariantId || actionId;
+  p.ok = true;
   p.actionId = actionId;
+  p.requestedActionId = reg.requestedActionId;
+  p.poseVariantId = switchKey;
   p.isMounted = Boolean(
     params.isMounted ||
-      actionId === 'ride' ||
-      actionId === 'riding' ||
-      actionId === 'ride_mount' ||
-      actionId === 'ride_horse' ||
-      actionId === 'horse_riding' ||
-      actionId === 'mounted'
+      switchKey === 'ride' ||
+      switchKey === 'riding' ||
+      switchKey === 'ride_mount' ||
+      switchKey === 'ride_horse' ||
+      switchKey === 'horse_riding' ||
+      switchKey === 'mounted'
   );
   const spec = CHARACTER_ACTION_STATES_V19[actionId] || null;
   const vs = rig.voxelSize || HEROIC_VOXEL_SIZE;
   const safeTime = Number.isFinite(Number(timeSec)) ? Number(timeSec) : 0;
-  const t = safeTime + (Number.isFinite(rig.animPhase) ? rig.animPhase : 0);
+  const phaseOffset = params?.ignoreRigAnimPhase ? 0 : (Number.isFinite(rig.animPhase) ? rig.animPhase : 0);
+  const t = safeTime + phaseOffset;
   const baseLArmZ = rig.restLArmZ ?? -0.14;
   const baseRArmZ = rig.restRArmZ ?? 0.14;
   const isRobe = rig.bodyStyle === 'layered_robe';
@@ -11363,7 +11638,7 @@ export function computeCharacterActionTargetPoseV19(rig, actionInput, timeSec = 
   p.tailYaw = Math.sin(t * 2.4) * 0.18;
   p.tailPitch = 0.05 + Math.cos(t * 1.7) * 0.07;
 
-  switch (actionId) {
+  switch (switchKey) {
     // -----------------------------------------------------------------------
     // 1. Locomotion & Maritime Transport (8 actions)
     // -----------------------------------------------------------------------
@@ -12071,6 +12346,7 @@ export function computeCharacterActionTargetPoseV19(rig, actionInput, timeSec = 
       break;
     }
 
+    case 'playing_violin_fiddle':
     case 'playing_fiddle_morin_bow': {
       const bowStroke = Math.sin(t * 4.6);
       const vibrato = Math.sin(t * 14.5);
@@ -12090,6 +12366,7 @@ export function computeCharacterActionTargetPoseV19(rig, actionInput, timeSec = 
       break;
     }
 
+    case 'playing_harp_guzheng':
     case 'playing_harp_glockenspiel': {
       const leftArp = Math.sin(t * 6.4);
       const rightArp = Math.cos(t * 6.4);
@@ -12128,6 +12405,28 @@ export function computeCharacterActionTargetPoseV19(rig, actionInput, timeSec = 
       p.lArmZ = 0.16 + bagSqueeze * 0.08;
       p.headX = rig.restHeadPitch - 0.28 - blastEnv * 0.06;
       p.capePitch = (rig.restCapePitch ?? 0.07) + 0.18 + blastEnv * 0.06;
+      break;
+    }
+
+    case 'playing_frame_drum': {
+      const beat = t * 5.2;
+      const strike = Math.sin(beat * 2.0);
+      const groove = Math.sin(beat);
+      p.bobY = Math.abs(Math.cos(beat)) * 0.72 * vs;
+      p.torsoYaw = -0.14 + groove * 0.16;
+      p.torsoRoll = groove * 0.05;
+      p.torsoPitch = rig.restTorsoPitch + 0.04;
+      p.lArmX = -1.32 + groove * 0.06;
+      p.lArmY = 0.36;
+      p.lArmZ = -0.10;
+      p.rArmX = -1.24 + strike * 0.28;
+      p.rArmY = -0.34 - strike * 0.16;
+      p.rArmZ = 0.14;
+      p.lLegX = groove * 0.14 * robeLegScale;
+      p.rLegX = -groove * 0.14 * robeLegScale;
+      p.headX = rig.restHeadPitch + 0.08 + Math.abs(strike) * 0.04;
+      p.headY = groove * 0.10;
+      p.capePitch = (rig.restCapePitch ?? 0.07) + 0.16 + Math.abs(groove) * 0.06;
       break;
     }
 
@@ -12379,6 +12678,29 @@ export function computeCharacterActionTargetPoseV19(rig, actionInput, timeSec = 
       break;
     }
 
+    case 'admiring_new_outfit': {
+      const turnWave = Math.sin(t * 2.8);
+      const sleeveLift = 0.5 + 0.5 * Math.cos(t * 2.8);
+      p.torsoYaw = turnWave * 0.36;
+      p.torsoRoll = -turnWave * 0.045;
+      p.torsoPitch = rig.restTorsoPitch + 0.05 + sleeveLift * 0.04;
+      p.lArmX = -0.74 - sleeveLift * 0.24;
+      p.rArmX = -0.78 - (1.0 - sleeveLift) * 0.24;
+      p.lArmY = -0.22 + turnWave * 0.14;
+      p.rArmY = 0.22 + turnWave * 0.14;
+      p.lArmZ = -0.34 - sleeveLift * 0.10;
+      p.rArmZ = 0.34 + (1.0 - sleeveLift) * 0.10;
+      p.lLegX = 0.10 * turnWave * robeLegScale;
+      p.rLegX = -0.10 * turnWave * robeLegScale;
+      p.headX = rig.restHeadPitch + 0.16 + sleeveLift * 0.07;
+      p.headY = -turnWave * 0.22;
+      p.headZ = turnWave * 0.05;
+      p.bobY = Math.abs(turnWave) * 0.28 * vs;
+      p.capePitch = (rig.restCapePitch ?? 0.07) + 0.20 + Math.abs(turnWave) * 0.12;
+      p.capeRoll = -turnWave * 0.10;
+      break;
+    }
+
     case 'npc_listening_applause': {
       const clap = Math.abs(Math.sin(t * 7.8));
       const sway = Math.sin(t * 2.2);
@@ -12411,6 +12733,86 @@ export function computeCharacterActionTargetPoseV19(rig, actionInput, timeSec = 
   return p;
 }
 
+/**
+ * Evaluates a registered character action at normalized phase in [0, 1] (or options.timeSec),
+ * updates the 20 canonical skeleton bone nodes, and returns validated bone matrices.
+ * Explicitly rejects unregistered/misspelled action IDs with { ok: false, errorCode: 'UNKNOWN_ACTION_ID' }
+ * (or throws when options.strict === true), NEVER silently falling back to default breathing pose.
+ */
+export function evaluateActionPose(rigOrActor, actionId, phase = 0, options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const reg = resolveActionRegistration(actionId, { strict: Boolean(opts.strict) });
+  if (!reg.ok) {
+    return reg;
+  }
+
+  const rig = resolveRigFromInputV19(rigOrActor);
+  if (!rig || !rig.root) {
+    if (opts.strict) {
+      const err = new Error('evaluateActionPose requires a valid character rig or root Object3D');
+      err.code = 'INVALID_CHARACTER_RIG';
+      err.errorCode = 'INVALID_CHARACTER_RIG';
+      throw err;
+    }
+    return {
+      ok: false,
+      errorCode: 'INVALID_CHARACTER_RIG',
+      code: 'INVALID_CHARACTER_RIG',
+      message: 'evaluateActionPose requires a valid character rig or root Object3D',
+    };
+  }
+
+  const rawPhase = Number(phase);
+  const safePhase = Number.isFinite(rawPhase) ? clampFiniteV19(rawPhase, 0.0, 1.0, 0.0) : 0.0;
+  const cyclePeriodSec = clampFiniteV19(opts.cyclePeriodSec ?? 2.0, 0.2, 30.0, 2.0);
+  const timeSec = opts.timeSec !== undefined && Number.isFinite(Number(opts.timeSec))
+    ? Number(opts.timeSec)
+    : safePhase * cyclePeriodSec;
+
+  const targetPose = computeCharacterActionTargetPoseV19(rig, reg.requestedActionId, timeSec, {
+    ...opts,
+    poseVariantId: reg.poseVariantId,
+    ignoreRigAnimPhase: opts.useRigAnimPhase !== true,
+  });
+
+  if (opts.applyToRig !== false) {
+    const enableLifeProps = opts.enableLifeProps !== false;
+    commitPoseStructToRigV19(rig, targetPose, enableLifeProps);
+  }
+
+  ensureCanonicalBonesOnCharacterGroup(rig.root);
+  rig.root.updateWorldMatrix(true, true);
+
+  const rootRigid = extractRigidBoneMatrix4(rig.root.matrixWorld, new THREE.Matrix4());
+  const rootRigidInv = rootRigid.clone().invert();
+  const boneWorldRigid = new THREE.Matrix4();
+  const boneRelMat = new THREE.Matrix4();
+  const boneMatrices = {};
+  const boneWorldMatrices = {};
+
+  for (const boneId of CANONICAL_BONE_IDS) {
+    const boneNode = rig.root.userData.canonicalBones[boneId];
+    extractRigidBoneMatrix4(boneNode.matrixWorld, boneWorldRigid);
+    boneRelMat.multiplyMatrices(rootRigidInv, boneWorldRigid);
+    boneMatrices[boneId] = toMat4Tuple(boneRelMat);
+    boneWorldMatrices[boneId] = toMat4Tuple(boneWorldRigid);
+  }
+
+  return {
+    ok: true,
+    actionId: reg.canonicalActionId,
+    canonicalActionId: reg.canonicalActionId,
+    requestedActionId: reg.requestedActionId,
+    poseVariantId: reg.poseVariantId,
+    isAlias: reg.isAlias,
+    phase: safePhase,
+    timeSec,
+    pose: targetPose,
+    boneMatrices,
+    boneWorldMatrices,
+  };
+}
+
 export function applyCharacterActionPose3D(
   rigOrActor,
   actionId,
@@ -12421,8 +12823,16 @@ export function applyCharacterActionPose3D(
   const rig = resolveRigFromInputV19(rigOrActor);
   if (!rig) return null;
 
+  const reg = resolveActionRegistration(actionId, { strict: Boolean(params?.strict) });
+  if (!reg.ok) {
+    return reg;
+  }
+
   const w = clampFiniteV19(blendWeight, 0.0, 1.0, 1.0);
-  const targetPose = computeCharacterActionTargetPoseV19(rig, actionId, timeSec, params);
+  const targetPose = computeCharacterActionTargetPoseV19(rig, reg.requestedActionId, timeSec, {
+    ...params,
+    poseVariantId: reg.poseVariantId,
+  });
   const enableLifeProps = params.enableLifeProps !== false;
 
   if (w >= 0.999) {
@@ -12433,6 +12843,7 @@ export function applyCharacterActionPose3D(
   const currentPose = captureCurrentRigPoseV19(rig);
   const blended = createNeutralActionPoseStructV19(rig);
   interpolatePoseStructsV19(blended, currentPose, targetPose, w);
+  blended.actionId = reg.canonicalActionId;
   commitPoseStructToRigV19(rig, blended, enableLifeProps);
   return blended;
 }
@@ -12447,7 +12858,12 @@ export class CharacterActionPoseBlender {
       0.22
     );
     this.enableLifeProps = options.enableLifeProps !== false;
-    this._activeActionId = normalizeActionIdV19(options.initialActionId || 'idle_breathing_look');
+    const initReg = resolveActionRegistration(options.initialActionId || 'idle_breathing_look', {
+      strict: Boolean(options.strict),
+    });
+    this._activeActionId = initReg.ok ? initReg.canonicalActionId : 'idle_breathing_look';
+    this._activePoseVariantId = initReg.ok ? initReg.poseVariantId : 'idle_breathing_look';
+    this._activeParams = {};
     this._transitionDurationSec = this.defaultTransitionSec;
     this._transitionElapsedSec = this._transitionDurationSec;
     this._fromPose = captureCurrentRigPoseV19(this.rig);
@@ -12472,18 +12888,52 @@ export class CharacterActionPoseBlender {
     return clampFiniteV19(this._transitionElapsedSec / this._transitionDurationSec, 0.0, 1.0, 1.0);
   }
 
-  transitionTo(nextActionId, options = {}) {
-    const resolvedNext = normalizeActionIdV19(nextActionId);
-    if (resolvedNext === this._activeActionId && !options.forceRestart) {
-      return this;
+  transitionTo(nextActionId, optionsOrDuration = {}, legacyParams = null) {
+    const opts = typeof optionsOrDuration === 'number'
+      ? { durationSec: optionsOrDuration, params: legacyParams || {} }
+      : (optionsOrDuration && typeof optionsOrDuration === 'object' ? optionsOrDuration : {});
+    const reg = resolveActionRegistration(nextActionId, { strict: Boolean(opts.strict) });
+    if (!reg.ok) {
+      this._lastTransitionResult = reg;
+      return reg;
     }
+
+    const resolvedNext = reg.canonicalActionId;
+    const nextVariant = reg.poseVariantId;
+    if (opts.params && typeof opts.params === 'object') {
+      this._activeParams = { ...opts.params };
+    } else if (legacyParams && typeof legacyParams === 'object') {
+      this._activeParams = { ...legacyParams };
+    }
+
+    if (resolvedNext === this._activeActionId && nextVariant === this._activePoseVariantId && !opts.forceRestart) {
+      const sameRes = {
+        ok: true,
+        actionId: resolvedNext,
+        requestedActionId: reg.requestedActionId,
+        poseVariantId: nextVariant,
+        durationSec: this._transitionDurationSec,
+      };
+      this._lastTransitionResult = sameRes;
+      return sameRes;
+    }
+
     const spec = CHARACTER_ACTION_STATES_V19[resolvedNext];
-    const requestedDur = options.durationSec ?? spec?.defaultTransitionSec ?? this.defaultTransitionSec;
+    const requestedDur = opts.durationSec ?? spec?.defaultTransitionSec ?? this.defaultTransitionSec;
     this._transitionDurationSec = clampFiniteV19(requestedDur, 0.18, 0.28, this.defaultTransitionSec);
     this._transitionElapsedSec = 0.0;
     this._fromPose = this.rig ? captureCurrentRigPoseV19(this.rig) : { ...this._livePose };
     this._activeActionId = resolvedNext;
-    return this;
+    this._activePoseVariantId = nextVariant;
+    const res = {
+      ok: true,
+      actionId: resolvedNext,
+      requestedActionId: reg.requestedActionId,
+      poseVariantId: nextVariant,
+      durationSec: this._transitionDurationSec,
+    };
+    this._lastTransitionResult = res;
+    return res;
   }
 
   update(dt = 0.016, timeSec = 0, params = {}) {
@@ -12494,13 +12944,19 @@ export class CharacterActionPoseBlender {
       this._transitionElapsedSec + safeDt
     );
 
+    const mergedParams = {
+      ...this._activeParams,
+      ...(params && typeof params === 'object' ? params : {}),
+      poseVariantId: this._activePoseVariantId || this._activeActionId,
+    };
+
     const rawU = this.getBlendProgress();
     const hermiteW = rawU * rawU * (3.0 - 2.0 * rawU);
     const targetPose = computeCharacterActionTargetPoseV19(
       this.rig,
-      this._activeActionId,
+      this._activePoseVariantId || this._activeActionId,
       timeSec,
-      params
+      mergedParams
     );
 
     interpolatePoseStructsV19(this._scratchBlended, this._fromPose, targetPose, hermiteW);
@@ -12880,23 +13336,33 @@ export function applyV19AppearanceFashionAndInstrumentToRig3D(rigOrActor, payloa
     registerRigOwnedSubtreeGeometriesV19(rig, customHead, 'face_morph');
 
     const clampedHeightMult = clampFiniteV19(
-      normSpec.heightScale ?? HEIGHT_SCALE_DEFAULT,
+      rawAppearance.heightScale ?? normSpec.heightScale ?? HEIGHT_SCALE_DEFAULT,
       HEIGHT_SCALE_MIN,
       HEIGHT_SCALE_MAX,
       1.0
     );
-    const raceFactor = clampFiniteV19(normSpec.baseHeightFactor ?? 1.0, 0.58, 1.24, 1.0);
-    const isSturdyBuild = normSpec.bodyBuild === 'sturdy' || normSpec.bodyBuild === 'muscular';
-    const isSlenderBuild = normSpec.bodyBuild === 'slender' || normSpec.bodyBuild === 'slim';
-    const buildWidthRatio = isSturdyBuild ? 1.11 : isSlenderBuild ? 0.91 : 1.0;
-    const buildDepthRatio = isSturdyBuild ? 1.09 : isSlenderBuild ? 0.93 : 1.0;
+    const canonicalBuildId = normalizeCanonicalBodyBuildId(
+      rawAppearance.bodyBuildId ?? rawAppearance.bodyBuild ?? normSpec.bodyBuildId ?? normSpec.bodyBuild ?? 'balanced'
+    );
+    const updatedBodyProfile = resolveRaceBodyProfile(normSpec.raceId, {
+      heightScale: clampedHeightMult,
+      bodyBuildId: canonicalBuildId,
+    });
+    const updatedScales = computeRigScaleFromBodyProfile(updatedBodyProfile);
 
-    const finalH = raceFactor * clampedHeightMult;
-    const finalW = raceFactor * clampedHeightMult * buildWidthRatio;
-    const finalD = raceFactor * clampedHeightMult * buildDepthRatio;
+    const finalH = updatedScales.scaleY;
+    const finalW = updatedScales.scaleX;
+    const finalD = updatedScales.scaleZ;
     rig.root.scale.set(finalW, finalH, finalD);
-    rig.raceId = normSpec.raceId;
-    rig.root.userData.raceId = normSpec.raceId;
+    rig.raceId = updatedBodyProfile.raceId;
+    rig.sliderHeightScale = clampedHeightMult;
+    rig.bodyBuildId = canonicalBuildId;
+    rig.bodyProfile = updatedBodyProfile;
+    rig.headRatio = updatedScales.headRatio;
+    rig.root.userData.raceId = updatedBodyProfile.raceId;
+    rig.root.userData.heightScale = clampedHeightMult;
+    rig.root.userData.bodyBuildId = canonicalBuildId;
+    rig.root.userData.bodyProfile = updatedBodyProfile;
     rig.heightScale = finalH;
     rig.widthScale = finalW;
     rig.chestDepthScale = finalD;
@@ -12909,6 +13375,13 @@ export function applyV19AppearanceFashionAndInstrumentToRig3D(rigOrActor, payloa
     );
     rig.v19NormalizedAppearance = normSpec;
     rig.root.userData.v19NormalizedAppearance = normSpec;
+    enforceStandingFootPlaneZeroV19(rig.root, rig);
+    extractRigDefinition(rig.root, {
+      raceId: updatedBodyProfile.raceId,
+      heightScale: clampedHeightMult,
+      bodyBuildId: canonicalBuildId,
+      bodyProfile: updatedBodyProfile,
+    });
   }
 
   // 2. 7-Slot Dual-Channel 36-Dye Fashion Real-Time Outfit Mounting & In-Place Re-Dyeing
@@ -13449,6 +13922,23 @@ export function calibrateGarmentAndInstrumentJointClearance3D(rigOrActor, contex
   let hasCloakAndBackInstrument = false;
   const instState = rig.v19MountedInstrumentState;
 
+  if (instState && instState.instrumentRoot) {
+    instState.instrumentRoot.matrixAutoUpdate = true;
+    instState.instrumentRoot.scale.set(1, 1, 1);
+    if (instState.detachedBow) {
+      instState.detachedBow.matrixAutoUpdate = true;
+      instState.detachedBow.scale.set(1, 1, 1);
+    }
+    if (instState.detachedMalletLeft) {
+      instState.detachedMalletLeft.matrixAutoUpdate = true;
+      instState.detachedMalletLeft.scale.set(1, 1, 1);
+    }
+    if (instState.detachedMalletRight) {
+      instState.detachedMalletRight.matrixAutoUpdate = true;
+      instState.detachedMalletRight.scale.set(1, 1, 1);
+    }
+  }
+
   if (instState && instState.carryMode === 'back_holstered' && instState.instrumentRoot) {
     const capePivot = ensureRigCapePivotV19(rig);
     const instRoot = instState.instrumentRoot;
@@ -13497,6 +13987,71 @@ export function calibrateGarmentAndInstrumentJointClearance3D(rigOrActor, contex
   }
 
   rig.root.updateMatrixWorld(true);
+  if (instState && instState.instrumentRoot && instState.instrumentRoot.parent) {
+    compensateMountedNodeRigidWorldMatrix(instState.instrumentRoot, 1.0);
+    if (instState.detachedBow && instState.detachedBow.parent && instState.detachedBow.parent !== instState.instrumentRoot) {
+      compensateMountedNodeRigidWorldMatrix(instState.detachedBow, 1.0);
+    }
+    if (instState.detachedMalletLeft && instState.detachedMalletLeft.parent && instState.detachedMalletLeft.parent !== instState.instrumentRoot) {
+      compensateMountedNodeRigidWorldMatrix(instState.detachedMalletLeft, 1.0);
+    }
+    if (instState.detachedMalletRight && instState.detachedMalletRight.parent && instState.detachedMalletRight.parent !== instState.instrumentRoot) {
+      compensateMountedNodeRigidWorldMatrix(instState.detachedMalletRight, 1.0);
+    }
+
+    // Re-verify cloak vs back-holstered instrument separation in rigid world meters after stripping non-uniform scale
+    if (instState.carryMode === 'back_holstered' && hasCloakAndBackInstrument) {
+      const cloakBackpieceObj =
+        cloakBackpieceMesh && cloakBackpieceMesh.visible
+          ? cloakBackpieceMesh
+          : rig.capeMesh && rig.capeMesh.visible
+            ? rig.capeMesh
+            : null;
+      if (cloakBackpieceObj) {
+        const capePivot = ensureRigCapePivotV19(rig);
+        const capeRigid = extractRigidBoneMatrix4(capePivot.matrixWorld, new THREE.Matrix4());
+        const capeRigidInv = capeRigid.clone().invert();
+        const measureInCapeRigid = (obj, outB) => {
+          outB.makeEmpty();
+          obj.traverse((n) => {
+            if (!n.isMesh || !n.visible || !n.geometry) return;
+            if (!n.geometry.boundingBox) n.geometry.computeBoundingBox();
+            if (!n.geometry.boundingBox || n.geometry.boundingBox.isEmpty()) return;
+            _CLEARANCE_REL_MAT.multiplyMatrices(capeRigidInv, n.matrixWorld);
+            _CLEARANCE_BOX_B.copy(n.geometry.boundingBox).applyMatrix4(_CLEARANCE_REL_MAT);
+            outB.union(_CLEARANCE_BOX_B);
+          });
+          return outB;
+        };
+        const cloakRigidBox = measureInCapeRigid(cloakBackpieceObj, new THREE.Box3());
+        const instRigidBox = measureInCapeRigid(instState.instrumentRoot, _CLEARANCE_BOX_A);
+        if (!cloakRigidBox.isEmpty() && !instRigidBox.isEmpty()) {
+          const currentRigidGap = cloakRigidBox.min.z - instRigidBox.max.z;
+          const targetGap = 0.038;
+          if (currentRigidGap < targetGap - 1e-4) {
+            const extraPush = targetGap - currentRigidGap;
+            const backWorldDir = new THREE.Vector3(0, 0, -1).transformDirection(capeRigid).multiplyScalar(extraPush);
+            const curW = instState.instrumentRoot.matrixWorld.clone();
+            curW.elements[12] += backWorldDir.x;
+            curW.elements[13] += backWorldDir.y;
+            curW.elements[14] += backWorldDir.z;
+            const pInv = instState.instrumentRoot.parent.matrixWorld.clone().invert();
+            instState.instrumentRoot.matrix.multiplyMatrices(pInv, curW);
+            instState.instrumentRoot.matrixWorld.copy(curW);
+            for (let c = 0; c < instState.instrumentRoot.children.length; c += 1) {
+              instState.instrumentRoot.children[c].updateMatrixWorld(true);
+            }
+            const verifiedBox = measureInCapeRigid(instState.instrumentRoot, _CLEARANCE_BOX_A);
+            cloakInstrumentWorldGapM = Number((cloakRigidBox.min.z - verifiedBox.max.z).toFixed(4));
+          } else {
+            cloakInstrumentWorldGapM = Number(currentRigidGap.toFixed(4));
+          }
+        }
+      }
+    }
+  }
+  refreshRigRigidGripPropsV19(rig);
+  rig.attachmentResolver?.updateAttachments(rig.root);
   let skirtMinWorldY = null;
   if (pelvisWaistMesh) {
     _CLEARANCE_BOX_A.setFromObject(pelvisWaistMesh);
@@ -13899,7 +14454,7 @@ export function upgradeShowcaseSceneToThreePointPortraitLighting(scene, turntabl
       // Hide any legacy low-poly flatShaded plinth cylinders on the UI turntable before mounting the physical contact-shadow pedestal
       for (let i = 0; i < turntable.children.length; i++) {
         const ch = turntable.children[i];
-        if (ch.isMesh && ch.geometry?.type === 'CylinderGeometry') {
+        if (ch.isMesh && ch.geometry?.parameters && 'radiusTop' in ch.geometry.parameters && 'radialSegments' in ch.geometry.parameters) {
           ch.visible = false;
         }
       }
@@ -13955,7 +14510,7 @@ function maybeUpgradeAttachedShowcaseTurntable(actorGroup, renderer = null, expl
   if (turntable && turntable.children) {
     for (let i = 0; i < turntable.children.length; i++) {
       const tc = turntable.children[i];
-      if (tc.isMesh && tc.geometry?.type === 'CylinderGeometry') {
+      if (tc.isMesh && tc.geometry?.parameters && 'radiusTop' in tc.geometry.parameters && 'radialSegments' in tc.geometry.parameters) {
         hasCylinderPedestal = true;
         break;
       }
@@ -14302,10 +14857,118 @@ export class HeroVoxelShowcaseStage3D {
   }
 }
 
+const _FOOT_PLANE_BOX = new THREE.Box3();
+const _FOOT_PLANE_CHILD_BOX = new THREE.Box3();
+const _FOOT_PLANE_INV = new THREE.Matrix4();
+const _FOOT_PLANE_REL = new THREE.Matrix4();
+
+function enforceStandingFootPlaneZeroV19(root, rig) {
+  if (!root || !rig || !rig.leftLegPivot || !rig.rightLegPivot) return 0;
+  const savedRootPos = root.position.clone();
+  const savedRootRot = root.rotation.clone();
+  const savedLLegRot = rig.leftLegPivot.rotation.clone();
+  const savedRLegRot = rig.rightLegPivot.rotation.clone();
+
+  root.position.set(0, 0, 0);
+  root.rotation.set(0, 0, 0);
+  rig.leftLegPivot.rotation.set(0, 0, 0);
+  rig.rightLegPivot.rotation.set(0, 0, 0);
+  root.updateWorldMatrix(true, true);
+
+  _FOOT_PLANE_BOX.makeEmpty();
+  const collectLegBounds = (legPivot) => {
+    legPivot.traverse((node) => {
+      if (!node.isMesh || !node.visible || !node.geometry) return;
+      if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
+      if (!node.geometry.boundingBox || node.geometry.boundingBox.isEmpty()) return;
+      _FOOT_PLANE_CHILD_BOX.copy(node.geometry.boundingBox).applyMatrix4(node.matrixWorld);
+      _FOOT_PLANE_BOX.union(_FOOT_PLANE_CHILD_BOX);
+    });
+  };
+  collectLegBounds(rig.leftLegPivot);
+  collectLegBounds(rig.rightLegPivot);
+
+  let appliedDeltaLocalY = 0;
+  if (!_FOOT_PLANE_BOX.isEmpty() && Number.isFinite(_FOOT_PLANE_BOX.min.y)) {
+    const worldMinY = _FOOT_PLANE_BOX.min.y;
+    const scaleY = Math.max(1e-4, Math.abs(root.scale.y || 1.0));
+    if (Math.abs(worldMinY) > 1e-5) {
+      appliedDeltaLocalY = -worldMinY / scaleY;
+      rig.baseHipY += appliedDeltaLocalY;
+      rig.baseTorsoY += appliedDeltaLocalY;
+      rig.baseShoulderY += appliedDeltaLocalY;
+      rig.baseHeadY += appliedDeltaLocalY;
+      rig.leftLegPivot.position.y = rig.baseHipY;
+      rig.rightLegPivot.position.y = rig.baseHipY;
+      if (rig.torsoMesh) rig.torsoMesh.position.y = rig.baseTorsoY;
+      if (rig.leftArmPivot) rig.leftArmPivot.position.y = rig.baseShoulderY;
+      if (rig.rightArmPivot) rig.rightArmPivot.position.y = rig.baseShoulderY;
+      if (rig.headPivot) rig.headPivot.position.y = rig.baseHeadY;
+    }
+  }
+
+  root.position.copy(savedRootPos);
+  root.rotation.copy(savedRootRot);
+  rig.leftLegPivot.rotation.copy(savedLLegRot);
+  rig.rightLegPivot.rotation.copy(savedRLegRot);
+  root.updateWorldMatrix(true, true);
+  return appliedDeltaLocalY;
+}
+
+function refreshRigRigidGripPropsV19(rig) {
+  if (!rig || !rig.root) return;
+  const processGrip = (gripPivot) => {
+    if (!gripPivot || !gripPivot.parent || gripPivot.children.length === 0) return;
+    gripPivot.updateWorldMatrix(true, false);
+    let gripRigid = null;
+    let gripWorldInv = null;
+    for (let i = 0; i < gripPivot.children.length; i += 1) {
+      const ch = gripPivot.children[i];
+      if (!ch || !ch.isObject3D) continue;
+      if (!ch.userData?.isRigidGripProp) {
+        if (ch.userData?.dailyLifePropId || ch.userData?.weaponSculptId) {
+          ch.userData.isRigidGripProp = true;
+          ch.userData.__rigidLocalOffsetMat = new THREE.Matrix4().compose(
+            ch.position.clone(),
+            ch.quaternion.clone(),
+            new THREE.Vector3(1, 1, 1)
+          );
+        } else {
+          continue;
+        }
+      }
+      if (!gripRigid) {
+        gripRigid = extractRigidBoneMatrix4(gripPivot.matrixWorld, new THREE.Matrix4());
+        gripWorldInv = gripPivot.matrixWorld.clone().invert();
+      }
+      const localOff = ch.userData.__rigidLocalOffsetMat || _FOOT_PLANE_INV.identity();
+      const targetWorld = _FOOT_PLANE_REL.multiplyMatrices(gripRigid, localOff);
+      ch.matrixAutoUpdate = false;
+      ch.matrix.multiplyMatrices(gripWorldInv, targetWorld);
+      ch.matrixWorld.copy(targetWorld);
+      ch.matrixWorldNeedsUpdate = false;
+      for (let k = 0; k < ch.children.length; k += 1) {
+        ch.children[k].updateMatrixWorld(true);
+      }
+    }
+  };
+  processGrip(rig.leftGripPivot);
+  processGrip(rig.rightGripPivot);
+}
+
+export function buildHeroicPartitionedCharacter3D(archetypeOrConfig = 'fighter', options = {}) {
+  return HeroicMiniatureSculptor3D.buildCharacter(archetypeOrConfig, options);
+}
+
 HeroicMiniatureSculptor3D.ShowcaseStage3D = HeroVoxelShowcaseStage3D;
 HeroicMiniatureSculptor3D.createShowcaseStage3D = (options = {}) => new HeroVoxelShowcaseStage3D(options);
 HeroicMiniatureSculptor3D.createCharacterTurntableStudioRig3D = createCharacterTurntableStudioRig3D;
 HeroicMiniatureSculptor3D.calibrateGarmentAndInstrumentJointClearance3D = calibrateGarmentAndInstrumentJointClearance3D;
+HeroicMiniatureSculptor3D.resolveRaceBodyProfile = resolveRaceBodyProfile;
+HeroicMiniatureSculptor3D.extractRigDefinition = extractRigDefinition;
+HeroicMiniatureSculptor3D.resolveCanonicalActionId = resolveCanonicalActionId;
+HeroicMiniatureSculptor3D.evaluateActionPose = evaluateActionPose;
+HeroicMiniatureSculptor3D.RigAttachmentResolver = RigAttachmentResolver;
 
 // V19 Wave 12: Strictly zero top-level synchronous character mesh sculpting on module load.
 export default HeroicMiniatureSculptor3D;

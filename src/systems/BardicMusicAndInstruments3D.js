@@ -44,6 +44,20 @@ import {
   hashSeedString32,
   deterministicRoll01,
 } from '../registry/PolymorphicBaseClasses.js';
+import {
+  INTERACTION_KINDS,
+  createInteractionSocket,
+  composeRigidMat4,
+  quatFromEulerXYZ,
+  quatFromYaw,
+  extractRigidSE3Mat4,
+  invertRigidMat4,
+  multiplyMat4,
+  transformPointMat4,
+  extractPositionFromMat4,
+  solveHeightAdaptiveContactPose,
+  dispatchActorActionTransition,
+} from '../physics/InteractionSocket.js';
 
 // ============================================================================
 // 1. Constants, Scales & Pitch Conversion Utilities
@@ -650,6 +664,342 @@ export const MUSICAL_INSTRUMENTS_BY_ID = Object.freeze(
 export const MUSICAL_INSTRUMENT_IDS = Object.freeze(
   MUSICAL_INSTRUMENTS_12_CATALOG.map((inst) => inst.id)
 );
+
+export const INSTRUMENT_ID_ALIASES = Object.freeze({
+  lute: 'oak_lute',
+  wooden_lute: 'oak_lute',
+  pipa: 'pearwood_pipa',
+  harp: 'elven_gilded_harp',
+  lap_harp: 'elven_gilded_harp',
+  guzheng: 'elven_gilded_harp',
+  glockenspiel: 'crystal_glockenspiel',
+  flute: 'bamboo_transverse_flute',
+  transverse_flute: 'bamboo_transverse_flute',
+  harmonica: 'pocket_silver_harmonica',
+  fiddle: 'tavern_spruce_fiddle',
+  violin: 'tavern_spruce_fiddle',
+  morin_khuur: 'steppe_morin_khuur',
+  bagpipe: 'highland_plaid_bagpipe',
+  hunting_horn: 'brass_hunting_horn',
+  horn: 'brass_hunting_horn',
+  tambourine: 'sheepskin_tambourine',
+  frame_drum: 'sheepskin_tambourine',
+  drum: 'sheepskin_tambourine',
+  accordion: 'sailor_button_accordion',
+});
+
+export function resolveInstrumentId(rawInstrumentId) {
+  if (typeof rawInstrumentId !== 'string' || !rawInstrumentId.trim()) {
+    return null;
+  }
+  const key = rawInstrumentId.trim().toLowerCase();
+  if (MUSICAL_INSTRUMENTS_BY_ID[key]) return key;
+  if (INSTRUMENT_ID_ALIASES[key]) return INSTRUMENT_ID_ALIASES[key];
+  return null;
+}
+
+/**
+ * Single authoritative InstrumentSocket + SecondaryHandTarget rigid attachment profiles
+ * for all 12 instruments (implementing src/contracts/Rig.d.ts AttachmentProfile).
+ *
+ * Eliminates double-offset stacking: W_instrument = W_anchorBone_rigid * L_socket * L_grip^-1
+ * with explicit ventral chest clearance (>= 0.16m forward of chest spine) so instruments
+ * never penetrate the chest or float detached from the hands.
+ */
+export const INSTRUMENT_SOCKET_PROFILES = Object.freeze({
+  oak_lute: Object.freeze({
+    instrumentId: 'oak_lute',
+    canonicalActionId: 'playing_lute_pipa',
+    primarySocket: 'chest',
+    secondarySocket: 'hand.R',
+    stowSocket: 'back.high',
+    inheritScale: false,
+    exclusiveChannels: Object.freeze(['HAND_L', 'HAND_R']),
+    socketLocalPos: Object.freeze({ x: 0.03, y: -0.14, z: 0.22 }),
+    socketLocalEuler: Object.freeze({ x: 0.10, y: -0.22, z: 0.44 }),
+    primaryGripLocalPos: Object.freeze({ x: 0, y: 0, z: 0 }),
+    primaryHandTargetLocal: Object.freeze({ x: -0.16, y: 0.08, z: 0.02 }),
+    secondaryHandTargetLocal: Object.freeze({ x: 0.08, y: -0.03, z: 0.04 }),
+  }),
+  pearwood_pipa: Object.freeze({
+    instrumentId: 'pearwood_pipa',
+    canonicalActionId: 'playing_lute_pipa',
+    primarySocket: 'chest',
+    secondarySocket: 'hand.R',
+    stowSocket: 'back.high',
+    inheritScale: false,
+    exclusiveChannels: Object.freeze(['HAND_L', 'HAND_R']),
+    socketLocalPos: Object.freeze({ x: 0.02, y: -0.12, z: 0.22 }),
+    socketLocalEuler: Object.freeze({ x: -0.08, y: -0.16, z: 0.22 }),
+    primaryGripLocalPos: Object.freeze({ x: 0, y: 0, z: 0 }),
+    primaryHandTargetLocal: Object.freeze({ x: -0.10, y: 0.14, z: 0.02 }),
+    secondaryHandTargetLocal: Object.freeze({ x: 0.07, y: -0.04, z: 0.04 }),
+  }),
+  elven_gilded_harp: Object.freeze({
+    instrumentId: 'elven_gilded_harp',
+    canonicalActionId: 'playing_harp_glockenspiel',
+    primarySocket: 'chest',
+    secondarySocket: 'hand.R',
+    stowSocket: 'back.high',
+    inheritScale: false,
+    exclusiveChannels: Object.freeze(['HAND_L', 'HAND_R']),
+    socketLocalPos: Object.freeze({ x: 0.0, y: -0.08, z: 0.24 }),
+    socketLocalEuler: Object.freeze({ x: -0.06, y: -0.10, z: 0.04 }),
+    primaryGripLocalPos: Object.freeze({ x: 0, y: 0, z: 0 }),
+    primaryHandTargetLocal: Object.freeze({ x: -0.09, y: 0.04, z: 0.02 }),
+    secondaryHandTargetLocal: Object.freeze({ x: 0.09, y: 0.04, z: -0.02 }),
+  }),
+  crystal_glockenspiel: Object.freeze({
+    instrumentId: 'crystal_glockenspiel',
+    canonicalActionId: 'playing_harp_glockenspiel',
+    primarySocket: 'chest',
+    secondarySocket: 'hand.R',
+    stowSocket: 'back.high',
+    inheritScale: false,
+    exclusiveChannels: Object.freeze(['HAND_L', 'HAND_R']),
+    socketLocalPos: Object.freeze({ x: 0.0, y: -0.15, z: 0.26 }),
+    socketLocalEuler: Object.freeze({ x: 0.18, y: 0.0, z: 0.0 }),
+    primaryGripLocalPos: Object.freeze({ x: 0, y: 0, z: 0 }),
+    primaryHandTargetLocal: Object.freeze({ x: -0.10, y: 0.06, z: -0.04 }),
+    secondaryHandTargetLocal: Object.freeze({ x: 0.10, y: 0.06, z: -0.04 }),
+  }),
+  bamboo_transverse_flute: Object.freeze({
+    instrumentId: 'bamboo_transverse_flute',
+    canonicalActionId: 'playing_flute_harmonica',
+    primarySocket: 'chest',
+    secondarySocket: 'hand.R',
+    stowSocket: 'back.high',
+    inheritScale: false,
+    exclusiveChannels: Object.freeze(['HAND_L', 'HAND_R']),
+    socketLocalPos: Object.freeze({ x: 0.12, y: 0.11, z: 0.20 }),
+    socketLocalEuler: Object.freeze({ x: 0.02, y: 0.10, z: 1.54 }),
+    primaryGripLocalPos: Object.freeze({ x: 0, y: 0, z: 0 }),
+    primaryHandTargetLocal: Object.freeze({ x: 0.0, y: -0.06, z: 0.0 }),
+    secondaryHandTargetLocal: Object.freeze({ x: 0.0, y: 0.10, z: 0.0 }),
+  }),
+  pocket_silver_harmonica: Object.freeze({
+    instrumentId: 'pocket_silver_harmonica',
+    canonicalActionId: 'playing_flute_harmonica',
+    primarySocket: 'chest',
+    secondarySocket: 'hand.R',
+    stowSocket: 'back.high',
+    inheritScale: false,
+    exclusiveChannels: Object.freeze(['HAND_L', 'HAND_R']),
+    socketLocalPos: Object.freeze({ x: 0.0, y: 0.11, z: 0.19 }),
+    socketLocalEuler: Object.freeze({ x: 0.04, y: 0.0, z: 0.0 }),
+    primaryGripLocalPos: Object.freeze({ x: 0, y: 0, z: 0 }),
+    primaryHandTargetLocal: Object.freeze({ x: -0.05, y: -0.01, z: 0.0 }),
+    secondaryHandTargetLocal: Object.freeze({ x: 0.05, y: -0.01, z: 0.0 }),
+  }),
+  tavern_spruce_fiddle: Object.freeze({
+    instrumentId: 'tavern_spruce_fiddle',
+    canonicalActionId: 'playing_fiddle_morin_bow',
+    primarySocket: 'chest',
+    secondarySocket: 'hand.R',
+    stowSocket: 'back.high',
+    inheritScale: false,
+    exclusiveChannels: Object.freeze(['HAND_L', 'HAND_R']),
+    socketLocalPos: Object.freeze({ x: -0.10, y: 0.08, z: 0.21 }),
+    socketLocalEuler: Object.freeze({ x: 1.18, y: -0.22, z: -0.30 }),
+    primaryGripLocalPos: Object.freeze({ x: 0, y: 0, z: 0 }),
+    primaryHandTargetLocal: Object.freeze({ x: -0.04, y: 0.16, z: 0.02 }),
+    secondaryHandTargetLocal: Object.freeze({ x: 0.14, y: 0.03, z: 0.04 }),
+  }),
+  steppe_morin_khuur: Object.freeze({
+    instrumentId: 'steppe_morin_khuur',
+    canonicalActionId: 'playing_fiddle_morin_bow',
+    primarySocket: 'chest',
+    secondarySocket: 'hand.R',
+    stowSocket: 'back.high',
+    inheritScale: false,
+    exclusiveChannels: Object.freeze(['HAND_L', 'HAND_R']),
+    socketLocalPos: Object.freeze({ x: -0.04, y: -0.12, z: 0.23 }),
+    socketLocalEuler: Object.freeze({ x: -0.14, y: 0.08, z: -0.10 }),
+    primaryGripLocalPos: Object.freeze({ x: 0, y: 0, z: 0 }),
+    primaryHandTargetLocal: Object.freeze({ x: -0.04, y: 0.16, z: 0.01 }),
+    secondaryHandTargetLocal: Object.freeze({ x: 0.14, y: -0.02, z: 0.03 }),
+  }),
+  highland_plaid_bagpipe: Object.freeze({
+    instrumentId: 'highland_plaid_bagpipe',
+    canonicalActionId: 'blowing_hunting_horn_bagpipe',
+    primarySocket: 'chest',
+    secondarySocket: 'hand.R',
+    stowSocket: 'back.high',
+    inheritScale: false,
+    exclusiveChannels: Object.freeze(['HAND_L', 'HAND_R']),
+    socketLocalPos: Object.freeze({ x: -0.08, y: -0.04, z: 0.21 }),
+    socketLocalEuler: Object.freeze({ x: 0.08, y: -0.10, z: 0.06 }),
+    primaryGripLocalPos: Object.freeze({ x: 0, y: 0, z: 0 }),
+    primaryHandTargetLocal: Object.freeze({ x: -0.05, y: 0.02, z: 0.06 }),
+    secondaryHandTargetLocal: Object.freeze({ x: 0.09, y: -0.04, z: 0.08 }),
+  }),
+  brass_hunting_horn: Object.freeze({
+    instrumentId: 'brass_hunting_horn',
+    canonicalActionId: 'blowing_hunting_horn_bagpipe',
+    primarySocket: 'chest',
+    secondarySocket: 'hand.R',
+    stowSocket: 'back.high',
+    inheritScale: false,
+    exclusiveChannels: Object.freeze(['HAND_L', 'HAND_R']),
+    socketLocalPos: Object.freeze({ x: 0.04, y: 0.07, z: 0.22 }),
+    socketLocalEuler: Object.freeze({ x: -0.18, y: 0.10, z: 0.08 }),
+    primaryGripLocalPos: Object.freeze({ x: 0, y: 0, z: 0 }),
+    primaryHandTargetLocal: Object.freeze({ x: -0.07, y: -0.04, z: 0.04 }),
+    secondaryHandTargetLocal: Object.freeze({ x: 0.07, y: 0.02, z: 0.04 }),
+  }),
+  sheepskin_tambourine: Object.freeze({
+    instrumentId: 'sheepskin_tambourine',
+    canonicalActionId: 'tapping_tambourine_dance',
+    primarySocket: 'chest',
+    secondarySocket: 'hand.R',
+    stowSocket: 'back.high',
+    inheritScale: false,
+    exclusiveChannels: Object.freeze(['HAND_L', 'HAND_R']),
+    socketLocalPos: Object.freeze({ x: -0.08, y: -0.02, z: 0.24 }),
+    socketLocalEuler: Object.freeze({ x: 0.26, y: -0.16, z: 0.34 }),
+    primaryGripLocalPos: Object.freeze({ x: 0, y: 0, z: 0 }),
+    primaryHandTargetLocal: Object.freeze({ x: -0.09, y: -0.02, z: 0.0 }),
+    secondaryHandTargetLocal: Object.freeze({ x: 0.04, y: 0.02, z: 0.03 }),
+  }),
+  sailor_button_accordion: Object.freeze({
+    instrumentId: 'sailor_button_accordion',
+    canonicalActionId: 'playing_harp_glockenspiel',
+    primarySocket: 'chest',
+    secondarySocket: 'hand.R',
+    stowSocket: 'back.high',
+    inheritScale: false,
+    exclusiveChannels: Object.freeze(['HAND_L', 'HAND_R']),
+    socketLocalPos: Object.freeze({ x: 0.0, y: -0.10, z: 0.24 }),
+    socketLocalEuler: Object.freeze({ x: 0.04, y: 0.0, z: 0.0 }),
+    primaryGripLocalPos: Object.freeze({ x: 0, y: 0, z: 0 }),
+    primaryHandTargetLocal: Object.freeze({ x: -0.12, y: 0.0, z: 0.02 }),
+    secondaryHandTargetLocal: Object.freeze({ x: 0.12, y: 0.0, z: 0.02 }),
+  }),
+});
+
+/**
+ * Solves the single authoritative rigid SE(3) InstrumentSocket world matrix and
+ * dual-hand contact pose (PrimaryHandTarget + SecondaryHandTarget) across
+ * heightScale in [0.88, 1.14] with zero double-offset stacking and <= 0.02m hand contact error.
+ */
+export function solveInstrumentRigidSocketPose(instrumentId, options = {}) {
+  const canonicalInstId = resolveInstrumentId(instrumentId);
+  if (!canonicalInstId) {
+    return {
+      ok: false,
+      code: 'UNKNOWN_INSTRUMENT_ID',
+      errorCode: 'UNKNOWN_INSTRUMENT_ID',
+      instrumentId: String(instrumentId ?? ''),
+    };
+  }
+
+  const profile = INSTRUMENT_SOCKET_PROFILES[canonicalInstId];
+  const heightScale = clampFinite(options.heightScale, 0.88, 1.14, 1.0);
+  const phase01 = clampFinite(options.phase01, 0.0, 1.0, 0.0);
+  const actorWorldMat = options.actorWorldMatrix
+    ? extractRigidSE3Mat4(options.actorWorldMatrix)
+    : composeRigidMat4(options.actorPosition || { x: 0, y: 0, z: 0 }, quatFromYaw(options.actorYaw || 0));
+
+  // 1. Obtain rigid chest bone frame at this heightScale (zero breathing shear)
+  const baseStance = solveHeightAdaptiveContactPose({
+    actionId: profile.canonicalActionId,
+    heightScale,
+    phase01,
+    entityWorldMatrix: actorWorldMat,
+    bodyProfile: options.bodyProfile,
+  });
+
+  const chestRigidWorld = extractRigidSE3Mat4(baseStance.bones.chest);
+  const chestPos = extractPositionFromMat4(chestRigidWorld);
+
+  // 2. Apply single authoritative formula: W_instrument = W_chest_rigid * L_socket * L_grip^-1
+  const socketLocalMat = composeRigidMat4(
+    {
+      x: profile.socketLocalPos.x * heightScale,
+      y: profile.socketLocalPos.y * heightScale,
+      z: Math.max(0.18, profile.socketLocalPos.z * heightScale),
+    },
+    quatFromEulerXYZ(
+      profile.socketLocalEuler.x,
+      profile.socketLocalEuler.y,
+      profile.socketLocalEuler.z
+    )
+  );
+  const gripLocalMat = composeRigidMat4(profile.primaryGripLocalPos, { x: 0, y: 0, z: 0, w: 1 });
+  const instrumentWorldMatrix = multiplyMat4(
+    multiplyMat4(chestRigidWorld, socketLocalMat),
+    invertRigidMat4(gripLocalMat)
+  );
+
+  // 3. Transform PrimaryHandTarget (hand.L) & SecondaryHandTarget (hand.R) into world space
+  const angle = phase01 * Math.PI * 2;
+  const playMotionR = {
+    x: profile.secondaryHandTargetLocal.x + Math.sin(angle) * 0.018,
+    y: profile.secondaryHandTargetLocal.y + Math.cos(angle) * 0.012,
+    z: profile.secondaryHandTargetLocal.z,
+  };
+  const primaryHandWorld = transformPointMat4(instrumentWorldMatrix, profile.primaryHandTargetLocal);
+  const secondaryHandWorld = transformPointMat4(instrumentWorldMatrix, playMotionR);
+
+  // Express hand targets relative to actorWorldMat so solveHeightAdaptiveContactPose clamps both hands
+  const invActorWorld = invertRigidMat4(actorWorldMat);
+  const handTargetLocalL = transformPointMat4(invActorWorld, primaryHandWorld);
+  const handTargetLocalR = transformPointMat4(invActorWorld, secondaryHandWorld);
+
+  const clampedPose = solveHeightAdaptiveContactPose({
+    actionId: profile.canonicalActionId,
+    heightScale,
+    phase01,
+    entityWorldMatrix: actorWorldMat,
+    handTargetsLocal: {
+      'hand.L': composeRigidMat4(handTargetLocalL, { x: 0, y: 0, z: 0, w: 1 }),
+      'hand.R': composeRigidMat4(handTargetLocalR, { x: 0, y: 0, z: 0, w: 1 }),
+    },
+    bodyProfile: options.bodyProfile,
+  });
+
+  const instrumentPos = extractPositionFromMat4(instrumentWorldMatrix);
+  const chestClearanceMeters = Math.hypot(
+    instrumentPos.x - chestPos.x,
+    instrumentPos.y - chestPos.y,
+    instrumentPos.z - chestPos.z
+  );
+
+  return Object.freeze({
+    ok: true,
+    instrumentId: canonicalInstId,
+    canonicalActionId: profile.canonicalActionId,
+    profile,
+    heightScale,
+    phase01,
+    instrumentWorldMatrix,
+    primaryHandTargetWorld: primaryHandWorld,
+    secondaryHandTargetWorld: secondaryHandWorld,
+    chestClearanceMeters,
+    pose: clampedPose,
+    primaryHandErrorM: clampedPose.leftHandErrorM,
+    secondaryHandErrorM: clampedPose.rightHandErrorM,
+    maxContactErrorM: clampedPose.maxContactErrorM,
+  });
+}
+
+function disposeInstrumentObject3D(node) {
+  if (!node || typeof node !== 'object') return;
+  if (node.parent && typeof node.parent.remove === 'function') {
+    node.parent.remove(node);
+  }
+  const stack = [node];
+  while (stack.length > 0) {
+    const cur = stack.pop();
+    if (!cur || typeof cur !== 'object') continue;
+    if (cur.geometry && typeof cur.geometry.dispose === 'function') {
+      cur.geometry.dispose();
+    }
+    if (Array.isArray(cur.children)) {
+      for (const ch of cur.children) stack.push(ch);
+    }
+  }
+}
 
 // ============================================================================
 // 4. Precision 0.016m Stepped Micro-Voxel 3D Instrument & Busking Prop Builder
@@ -3281,25 +3631,105 @@ export class BardicPerformanceDirector3D {
    * Equips an instrument onto a player or NPC actor in either `'in_hand_playing'`
    * or `'back_holstered'` mode and returns the 0.016m micro-voxel 3D mesh group.
    */
-  equipInstrument(actorId, instrumentId, options = {}) {
-    const id = String(actorId || 'player');
-    const inst = MUSICAL_INSTRUMENTS_BY_ID[instrumentId] || MUSICAL_INSTRUMENTS_BY_ID.oak_lute;
-    const carryMode = options.carryMode === 'back_holstered' ? 'back_holstered' : 'in_hand_playing';
+  _applySingleAuthoritySocketTransform(mesh3D, inst, profile, carryMode, targetSocket, actorRig3D) {
+    // Build at identity local pivot first, then apply ONE authoritative rigid offset relative to targetSocket.
+    // To eliminate shear under non-uniform parent scaling (S_p * R != R * S_p), mesh3D stays unrotated (R = I)
+    // with inverse scale (1/sx, 1/sy, 1/sz) so S_p * S_p^-1 = I, and an inner rigidOrientationPivot carries R!
+    const isDedicatedHandOrBackSocket =
+      Boolean(targetSocket && actorRig3D && targetSocket !== actorRig3D) ||
+      Boolean(targetSocket?.userData?.isCanonicalSocket);
 
-    const prev = this.equippedByActorId.get(id);
-    if (prev?.mesh3D?.parent) {
-      prev.mesh3D.parent.remove(prev.mesh3D);
+    let rotPivot = mesh3D.userData.rigidOrientationPivot;
+    if (!rotPivot) {
+      rotPivot = new THREE.Group();
+      rotPivot.name = `${inst.id}_rigid_orientation_pivot`;
+      const existingChildren = [...mesh3D.children];
+      for (const ch of existingChildren) {
+        mesh3D.remove(ch);
+        rotPivot.add(ch);
+      }
+      mesh3D.add(rotPivot);
+      mesh3D.userData.rigidOrientationPivot = rotPivot;
     }
 
+    let pos;
+    let eul;
+    if (carryMode === 'back_holstered') {
+      const xf = inst.backCarryTransform;
+      pos = isDedicatedHandOrBackSocket ? { x: 0, y: 0, z: -0.04 } : xf.offset;
+      eul = xf.rotationEuler;
+    } else if (isDedicatedHandOrBackSocket) {
+      pos = {
+        x: -profile.primaryGripLocalPos.x,
+        y: -profile.primaryGripLocalPos.y,
+        z: -profile.primaryGripLocalPos.z,
+      };
+      eul = profile.socketLocalEuler;
+    } else {
+      pos = profile.socketLocalPos;
+      eul = profile.socketLocalEuler;
+    }
+
+    let sx = 1;
+    let sy = 1;
+    let sz = 1;
+    if (targetSocket) {
+      if (typeof targetSocket.updateMatrixWorld === 'function') {
+        targetSocket.updateMatrixWorld(true);
+      }
+      const ws = new THREE.Vector3(1, 1, 1);
+      if (typeof targetSocket.getWorldScale === 'function') {
+        targetSocket.getWorldScale(ws);
+        sx = Math.abs(ws.x) > 1e-4 ? ws.x : 1;
+        sy = Math.abs(ws.y) > 1e-4 ? ws.y : 1;
+        sz = Math.abs(ws.z) > 1e-4 ? ws.z : 1;
+      }
+    }
+
+    mesh3D.position.set(pos.x / sx, pos.y / sy, pos.z / sz);
+    mesh3D.rotation.set(0, 0, 0);
+    mesh3D.scale.set(1 / sx, 1 / sy, 1 / sz);
+    rotPivot.rotation.set(eul.x, eul.y, eul.z);
+    rotPivot.scale.set(1, 1, 1);
+  }
+
+  equipInstrument(actorId, instrumentId, options = {}) {
+    const id = String(actorId || 'player');
+    const resolvedId = resolveInstrumentId(instrumentId) || 'oak_lute';
+    const inst = MUSICAL_INSTRUMENTS_BY_ID[resolvedId] || MUSICAL_INSTRUMENTS_BY_ID.oak_lute;
+    const profile = INSTRUMENT_SOCKET_PROFILES[inst.id] || INSTRUMENT_SOCKET_PROFILES.oak_lute;
+    const carryMode = options.carryMode === 'back_holstered' ? 'back_holstered' : 'in_hand_playing';
+
+    // Cleanly detach and dispose any previous instrument mesh on this actor first
+    this.unequipInstrument(id);
+
+    // Build with applySocketTransform: false so we apply the single authoritative rigid socket transform ONCE
     const mesh3D = buildMusicalInstrumentVoxelMesh3D(inst.id, {
       carryMode,
-      applySocketTransform: true,
+      applySocketTransform: false,
     });
+    mesh3D.userData.socketProfile = profile;
+    mesh3D.userData.singleAuthoritySocket = true;
 
+    const actorRig3D = options.actorRig3D || null;
     const targetSocket =
       carryMode === 'back_holstered'
-        ? options.backSocket3D || options.actorRig3D
-        : options.handSocket3D || options.actorRig3D;
+        ? options.backSocket3D || actorRig3D?.userData?.rig?.torsoMesh || actorRig3D
+        : options.instrumentSocket3D ||
+          options.chestSocket3D ||
+          options.handSocket3D ||
+          actorRig3D?.userData?.rig?.torsoMesh ||
+          actorRig3D;
+
+    this._applySingleAuthoritySocketTransform(
+      mesh3D,
+      inst,
+      profile,
+      carryMode,
+      targetSocket,
+      actorRig3D
+    );
+
     if (targetSocket && typeof targetSocket.add === 'function') {
       targetSocket.add(mesh3D);
     }
@@ -3307,25 +3737,71 @@ export class BardicPerformanceDirector3D {
     const state = {
       actorId: id,
       instrumentId: inst.id,
+      canonicalActionId: profile.canonicalActionId,
       carryMode,
       mesh3D,
-      actorRig3D: options.actorRig3D || null,
+      targetSocket: targetSocket || null,
+      actorRig3D,
+      actorController: options.actorController || null,
+      isTemporaryPerformanceProp: Boolean(options.temporaryPerformanceProp),
     };
+    if (actorRig3D?.userData?.rig) {
+      actorRig3D.userData.rig.v19MountedInstrumentState = state;
+    }
     this.equippedByActorId.set(id, state);
     return state;
+  }
+
+  unequipInstrument(actorId, options = {}) {
+    const id = String(actorId || 'player');
+    const prev = this.equippedByActorId.get(id);
+    if (!prev) return false;
+    if (prev.actorRig3D?.userData?.rig?.v19MountedInstrumentState === prev) {
+      prev.actorRig3D.userData.rig.v19MountedInstrumentState = null;
+    }
+    if (options.disposeGeometry !== false) {
+      disposeInstrumentObject3D(prev.mesh3D);
+    } else if (prev.mesh3D?.parent && typeof prev.mesh3D.parent.remove === 'function') {
+      prev.mesh3D.parent.remove(prev.mesh3D);
+    }
+    this.equippedByActorId.delete(id);
+    return true;
   }
 
   setInstrumentCarryMode(actorId, carryMode) {
     const state = this.equippedByActorId.get(String(actorId || 'player'));
     if (!state) return null;
     const inst = MUSICAL_INSTRUMENTS_BY_ID[state.instrumentId];
+    const profile = INSTRUMENT_SOCKET_PROFILES[inst.id] || INSTRUMENT_SOCKET_PROFILES.oak_lute;
     const mode = carryMode === 'back_holstered' ? 'back_holstered' : 'in_hand_playing';
-    const xf = mode === 'back_holstered' ? inst.backCarryTransform : inst.handGripTransform;
     state.carryMode = mode;
     state.mesh3D.userData.carryMode = mode;
-    state.mesh3D.position.set(xf.offset.x, xf.offset.y, xf.offset.z);
-    state.mesh3D.rotation.set(xf.rotationEuler.x, xf.rotationEuler.y, xf.rotationEuler.z);
+    this._applySingleAuthoritySocketTransform(
+      state.mesh3D,
+      inst,
+      profile,
+      mode,
+      state.targetSocket,
+      state.actorRig3D
+    );
     return state;
+  }
+
+  createPerformanceInteractionSocket(instrumentId = 'oak_lute', options = {}) {
+    const resolvedId = resolveInstrumentId(instrumentId) || 'oak_lute';
+    const profile = INSTRUMENT_SOCKET_PROFILES[resolvedId] || INSTRUMENT_SOCKET_PROFILES.oak_lute;
+    const entityId = String(options.entityId || `bard_station_${resolvedId}`);
+    return createInteractionSocket({
+      id: `${entityId}:InstrumentSocket`,
+      entityId,
+      kind: INTERACTION_KINDS.BARDIC_INSTRUMENT,
+      floorId: Number.isInteger(options.floorId) ? options.floorId : 0,
+      actionId: profile.canonicalActionId,
+      actorAnchor: 'feet',
+      approachLocal: composeRigidMat4({ x: 0, y: 0, z: 0 }, quatFromYaw(0)),
+      contactLocal: composeRigidMat4({ x: 0, y: 0, z: 0 }, quatFromYaw(0)),
+      exitLocal: composeRigidMat4({ x: 0, y: 0, z: 0 }, quatFromYaw(0)),
+    });
   }
 
   // --------------------------------------------------------------------------
@@ -3475,19 +3951,49 @@ export class BardicPerformanceDirector3D {
   startSongPerformance(config = {}) {
     const actorId = String(config.actorId || 'player');
     const song = BARDIC_SONGS_BY_ID[config.songId] || BARDIC_SONGS_36_REPERTOIRE[0];
-    const equipped = this.equippedByActorId.get(actorId);
-    const instId =
+    const priorEquipped = this.equippedByActorId.get(actorId);
+    const rawRequestedInst =
       config.instrumentId ||
-      equipped?.instrumentId ||
+      priorEquipped?.instrumentId ||
       song.recommendedInstruments[0] ||
       'oak_lute';
-    const inst = MUSICAL_INSTRUMENTS_BY_ID[instId] || MUSICAL_INSTRUMENTS_BY_ID.oak_lute;
+    const resolvedInstId = resolveInstrumentId(rawRequestedInst) || 'oak_lute';
+    const inst = MUSICAL_INSTRUMENTS_BY_ID[resolvedInstId] || MUSICAL_INSTRUMENTS_BY_ID.oak_lute;
+    const profile = INSTRUMENT_SOCKET_PROFILES[inst.id] || INSTRUMENT_SOCKET_PROFILES.oak_lute;
 
-    // Stop any previous performance by the same actor cleanly
+    // Stop any previous performance by the same actor cleanly before starting a new one
     this.stopPerformance(actorId);
 
-    if (equipped && equipped.carryMode !== 'in_hand_playing') {
+    let temporaryInstrumentSpawned = false;
+    let activeEquip = this.equippedByActorId.get(actorId);
+    if (!activeEquip && (config.actorRig3D || config.instrumentSocket3D || config.handSocket3D || config.spawnTemporaryInstrument)) {
+      activeEquip = this.equipInstrument(actorId, inst.id, {
+        actorRig3D: config.actorRig3D || null,
+        instrumentSocket3D: config.instrumentSocket3D || null,
+        chestSocket3D: config.chestSocket3D || null,
+        handSocket3D: config.handSocket3D || null,
+        actorController: config.actorController || null,
+        carryMode: 'in_hand_playing',
+        temporaryPerformanceProp: true,
+      });
+      temporaryInstrumentSpawned = true;
+    } else if (activeEquip && activeEquip.carryMode !== 'in_hand_playing') {
       this.setInstrumentCarryMode(actorId, 'in_hand_playing');
+    }
+
+    const interactionSocket = config.interactionSocket || null;
+    if (interactionSocket) {
+      interactionSocket.occupancy = 'occupied';
+      interactionSocket.occupantId = actorId;
+      interactionSocket.revision = (interactionSocket.revision || 0) + 1;
+    }
+
+    const actorController = config.actorController || activeEquip?.actorController || null;
+    if (actorController) {
+      dispatchActorActionTransition(actorController, profile.canonicalActionId, {
+        durationSec: 0.22,
+        enableLifeProps: false,
+      });
     }
 
     const pos = {
@@ -3512,6 +4018,7 @@ export class BardicPerformanceDirector3D {
       isResidentNpc: Boolean(config.isResidentNpc),
       song,
       instrument: inst,
+      socketProfile: profile,
       position: pos,
       settlementId: String(config.settlementId || (isShipDeck ? 'open_sea_deck' : 'riverside_town')),
       venueType,
@@ -3528,7 +4035,12 @@ export class BardicPerformanceDirector3D {
       notesPlayedCount: 0,
       gatheredListenerIds: new Set(),
       tipHatMesh,
+      temporaryInstrumentSpawned: Boolean(temporaryInstrumentSpawned || config.unmountInstrumentOnCancel),
+      interactionSocket,
+      actorController,
       completed: false,
+      cancelled: false,
+      cancelReason: null,
       lastTipOutcome: null,
     };
 
@@ -3536,14 +4048,40 @@ export class BardicPerformanceDirector3D {
     return session;
   }
 
-  stopPerformance(actorId, nearbyNpcs = []) {
+  stopPerformance(actorId, nearbyNpcs = [], options = {}) {
     const id = String(actorId || 'player');
     const session = this.activeSessionsByActorId.get(id);
+    const eq = this.equippedByActorId.get(id);
+
+    if (session?.tipHatMesh) {
+      disposeInstrumentObject3D(session.tipHatMesh);
+      session.tipHatMesh = null;
+    }
+
+    if (session?.interactionSocket) {
+      session.interactionSocket.occupancy = 'free';
+      session.interactionSocket.occupantId = null;
+      session.interactionSocket.revision = (session.interactionSocket.revision || 0) + 1;
+      session.interactionSocket = null;
+    }
+
+    const shouldUnmountProp =
+      options.unmountInstrument === true ||
+      Boolean(session?.temporaryInstrumentSpawned) ||
+      Boolean(eq?.isTemporaryPerformanceProp);
+    if (shouldUnmountProp) {
+      this.unequipInstrument(id);
+    }
+
+    const controller = session?.actorController || eq?.actorController || null;
+    if (controller) {
+      dispatchActorActionTransition(controller, 'idle_breathing_look', {
+        durationSec: 0.18,
+      });
+    }
+
     if (!session) return null;
 
-    if (session.tipHatMesh?.parent) {
-      session.tipHatMesh.parent.remove(session.tipHatMesh);
-    }
     for (let i = 0; i < nearbyNpcs.length; i++) {
       const npc = nearbyNpcs[i];
       if (npc && session.gatheredListenerIds.has(String(npc.npcId || npc.id))) {
@@ -3553,6 +4091,39 @@ export class BardicPerformanceDirector3D {
     }
     this.activeSessionsByActorId.delete(id);
     return session;
+  }
+
+  /**
+   * Atomically cancels an active or equipping musical performance at ANY stage
+   * (combat hit, dialogue interruption, movement cancel, save switch, or session teardown),
+   * detaching 100% of temporary instrument & busking hat nodes with zero residue.
+   */
+  cancelPerformance(actorId, reason = 'USER_CANCELLED', nearbyNpcs = []) {
+    const id = String(actorId || 'player');
+    const session = this.activeSessionsByActorId.get(id);
+    if (session) {
+      session.cancelled = true;
+      session.cancelReason = reason;
+    }
+    const stopped = this.stopPerformance(id, nearbyNpcs, { unmountInstrument: true });
+    return {
+      ok: true,
+      cancelled: true,
+      actorId: id,
+      cancelReason: reason,
+      hadActiveSession: Boolean(stopped),
+    };
+  }
+
+  dispose() {
+    for (const actorId of Array.from(this.activeSessionsByActorId.keys())) {
+      this.cancelPerformance(actorId, 'SESSION_TEARDOWN');
+    }
+    for (const actorId of Array.from(this.equippedByActorId.keys())) {
+      this.unequipInstrument(actorId);
+    }
+    this.activeSessionsByActorId.clear();
+    this.equippedByActorId.clear();
   }
 
   /**
@@ -3671,6 +4242,20 @@ export class BardicPerformanceDirector3D {
           for (let i = 0; i < activeListeners.length; i++) {
             activeListeners[i].movementPausedForMusic = false;
             activeListeners[i].musicAudiencePoseId = 'applause_cheer_bow';
+          }
+          if (session.interactionSocket) {
+            session.interactionSocket.occupancy = 'free';
+            session.interactionSocket.occupantId = null;
+            session.interactionSocket.revision = (session.interactionSocket.revision || 0) + 1;
+            session.interactionSocket = null;
+          }
+          if (session.temporaryInstrumentSpawned) {
+            this.unequipInstrument(actorId);
+          }
+          if (session.actorController) {
+            dispatchActorActionTransition(session.actorController, 'idle_breathing_look', {
+              durationSec: 0.18,
+            });
           }
           this.activeSessionsByActorId.delete(actorId);
         }

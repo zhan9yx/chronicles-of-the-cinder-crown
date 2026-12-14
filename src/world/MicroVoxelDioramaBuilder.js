@@ -47,6 +47,14 @@ import {
 } from '../workers/ChunkBuildProtocol.js';
 import { ChunkWorkerPool } from '../workers/ChunkWorkerPool.js';
 import { FrameUploadQueue } from '../workers/FrameUploadQueue.js';
+import {
+  SurfaceRegistry,
+  SpatialDomainId,
+  SurfaceFlags,
+  SurfaceKind,
+  SURFACE_CODE_BY_KIND,
+  UNBOUNDED_HEADROOM_M,
+} from '../physics/SurfaceRegistry.js';
 
 export const TERRAIN_VOXEL_SIZE = VOXEL_SIZE_M; // 0.25m (64 x 64 per 16m chunk)
 export const CHAR_VOXEL_SIZE = 0.085;           // Crisp 0.085m character/creature micro-voxels
@@ -2648,6 +2656,356 @@ function sampleOutwardTerritoryInfluenceGround(wx, wz, wvx, wvz, zone, baseGroun
 let _sharedDirtyMaxY = 0;
 const SHARED_CHUNK_VOXEL_VOLUME = new MicroVoxelVolume(64, MAX_CHUNK_VOXEL_SY, 64);
 const SHARED_SUBSEA_VOXEL_VOLUME = new MicroVoxelVolume(64, SUBSEA_VOXEL_SY, 64);
+const SCRATCH_PASS1_BITSET = new Uint8Array((MAX_CHUNK_VOXEL_SY * 4096) >>> 3);
+const SCRATCH_AFTER_PASS2_DATA = new Uint32Array(MAX_CHUNK_VOXEL_SY * 4096);
+const _SURFACE_REGISTRY_BY_MACRO_GRAPH = new WeakMap();
+
+export function getSurfaceRegistryForMacroGraph(macroGraph, createIfMissing = false) {
+  if (!macroGraph || typeof macroGraph !== 'object') return null;
+  let reg = _SURFACE_REGISTRY_BY_MACRO_GRAPH.get(macroGraph) || null;
+  if (!reg && createIfMissing) {
+    reg = new SurfaceRegistry();
+    _SURFACE_REGISTRY_BY_MACRO_GRAPH.set(macroGraph, reg);
+  }
+  return reg;
+}
+
+function snapshotPass1Bitset64(volume, maxWrittenY) {
+  const maxY = Math.max(0, Math.min(volume.sy - 1, maxWrittenY >= 0 ? maxWrittenY : 0));
+  const voxelCount = (maxY + 1) * 4096;
+  const byteLen = voxelCount >>> 3;
+  SCRATCH_PASS1_BITSET.fill(0, 0, byteLen);
+  const vData = volume.data;
+  for (let i = 0; i < voxelCount; i++) {
+    if (vData[i] !== 0) {
+      SCRATCH_PASS1_BITSET[i >>> 3] |= (1 << (i & 7));
+    }
+  }
+  return voxelCount;
+}
+
+function snapshotAfterPass2Data64(volume, maxWrittenY) {
+  const maxY = Math.max(0, Math.min(volume.sy - 1, maxWrittenY >= 0 ? maxWrittenY : 0));
+  const voxelCount = (maxY + 1) * 4096;
+  SCRATCH_AFTER_PASS2_DATA.set(volume.data.subarray(0, voxelCount), 0);
+  return voxelCount;
+}
+
+function resolveGorgePoolWaterLevelY(wx, wz, rawWaterY) {
+  if (Math.abs(wx) < 6.5) {
+    if (wz >= -23.25 && wz <= -22.40) return 9.20;
+    if (wz >= -20.55 && wz <= -19.35) return 5.60;
+    if (wz >= -13.40 && wz <= -12.65) return 5.60;
+    if (wz >= -10.30 && wz <= -9.10) return 2.00;
+  }
+  return rawWaterY;
+}
+
+/**
+ * Extracts compact CSR multi-layer SurfaceSpan buffers from the final chunk voxel volume.
+ * Excludes detached Pass-2 overhanging foliage canopy runs while preserving 100% of
+ * ground terrain, stairs, plazas, bridges, indoor upper floors, water surfaces, and
+ * vertical headroom clearances.
+ */
+function extractMultiLayerChunkSurfacePack64(
+  cx,
+  cz,
+  volume,
+  maxWrittenY,
+  hasSubseaVoxels,
+  subseaData,
+  gridSamples,
+  gridDim,
+  features,
+  pass1VoxelLimit,
+  pass2VoxelLimit,
+  hadPass2Writes
+) {
+  const baseWx = cx * CHUNK_SIZE_M;
+  const baseWz = cz * CHUNK_SIZE_M;
+  const vData = volume.data;
+  const hiY = Math.min(volume.sy - 1, maxWrittenY >= 0 ? maxWrittenY : 0);
+  const isTyped = Boolean(gridSamples && gridSamples.isTypedGrid);
+
+  // Collect chunk bridge footprints for elevated bridge classification
+  const bridgeBoxes = [];
+  if (features && Array.isArray(features.structures)) {
+    for (let i = 0; i < features.structures.length; i++) {
+      const st = features.structures[i];
+      if (!st) continue;
+      if (st.type === 'stone_arch_bridge' || st.type === 'wood_suspension_bridge' || st.type === 'boardwalk') {
+        bridgeBoxes.push({
+          minX: (st.minX ?? baseWx) - 1.5,
+          maxX: (st.maxX ?? baseWx + 16) + 1.5,
+          minZ: (st.minZ ?? baseWz) - 1.5,
+          maxZ: (st.maxZ ?? baseWz + 16) + 1.5,
+          isBoardwalk: st.type === 'wood_suspension_bridge' || st.type === 'boardwalk',
+        });
+      }
+    }
+  }
+  const hasBridgeRoads = Boolean(
+    features && Array.isArray(features.roads) && features.roads.some((r) => r && r.isBridgeSpan)
+  );
+
+  // First pass: extract solid runs per column & base ground topVy for stair gradient detection
+  const baseTopVyGrid = new Int16Array(CHUNK_COLUMN_COUNT);
+  const colRuns = new Array(CHUNK_COLUMN_COUNT);
+  const runBufBottom = new Int16Array(32);
+  const runBufTop = new Int16Array(32);
+
+  for (let lz = 0; lz < 64; lz++) {
+    const zRow = lz << 6;
+    for (let lx = 0; lx < 64; lx++) {
+      const c = zRow + lx;
+      let rCount = 0;
+
+      // Subsea base run if column descends below Y = 0.0m
+      if (hasSubseaVoxels && subseaData) {
+        let inSub = false;
+        let sb0 = 0;
+        for (let svy = 0; svy < SUBSEA_VOXEL_SY; svy++) {
+          const occ = subseaData[(svy << 12) + c] !== 0;
+          if (occ && !inSub) {
+            inSub = true;
+            sb0 = svy - SUBSEA_VOXEL_SY;
+          } else if (!occ && inSub) {
+            if (rCount < 30) {
+              runBufBottom[rCount] = sb0;
+              runBufTop[rCount] = svy - 1 - SUBSEA_VOXEL_SY;
+              rCount++;
+            }
+            inSub = false;
+          }
+        }
+        if (inSub && rCount < 30) {
+          runBufBottom[rCount] = sb0;
+          runBufTop[rCount] = -1;
+          rCount++;
+        }
+      }
+
+      let inRun = false;
+      let rb0 = 0;
+      for (let vy = 0; vy <= hiY; vy++) {
+        const vIdx = (vy << 12) + c;
+        const val = vData[vIdx];
+        if (val !== 0) {
+          if (!inRun) {
+            // Merge seamlessly with subsea top at vy = -1 -> vy = 0
+            if (vy === 0 && rCount > 0 && runBufTop[rCount - 1] === -1) {
+              inRun = true;
+              rb0 = runBufBottom[rCount - 1];
+              rCount--;
+            } else {
+              inRun = true;
+              rb0 = vy;
+            }
+          }
+        } else if (inRun) {
+          const rt = vy - 1;
+          if (rCount < 31) {
+            runBufBottom[rCount] = rb0;
+            runBufTop[rCount] = rt;
+            rCount++;
+          }
+          inRun = false;
+        }
+      }
+      if (inRun && rCount < 31) {
+        runBufBottom[rCount] = rb0;
+        runBufTop[rCount] = hiY;
+        rCount++;
+      }
+
+      // Fallback if column had zero voxels
+      if (rCount === 0) {
+        const gk = (lz + 1) * gridDim + (lx + 1);
+        const rawH = isTyped ? gridSamples.heights[gk] : (gridSamples?.[gk]?.height ?? 0);
+        const fallbackVy = Math.floor(rawH / TERRAIN_VOXEL_SIZE);
+        runBufBottom[0] = fallbackVy - 1;
+        runBufTop[0] = fallbackVy;
+        rCount = 1;
+      }
+
+      const groundTopVy = runBufTop[0];
+      baseTopVyGrid[c] = groundTopVy;
+
+      // Filter out detached Pass-2 overhanging tree canopy runs (bottomVy >= groundTopVy + 2 and Pass-2 only)
+      const kept = [];
+      for (let r = 0; r < rCount; r++) {
+        const bVy = runBufBottom[r];
+        const tVy = runBufTop[r];
+        if (r > 0 && hadPass2Writes && tVy >= 0 && bVy >= groundTopVy + 2) {
+          const topIdx = (tVy << 12) + c;
+          const wasPass1 =
+            topIdx < pass1VoxelLimit &&
+            (SCRATCH_PASS1_BITSET[topIdx >>> 3] & (1 << (topIdx & 7))) !== 0;
+          const unchangedSincePass2 =
+            topIdx < pass2VoxelLimit && SCRATCH_AFTER_PASS2_DATA[topIdx] === vData[topIdx];
+          if (!wasPass1 && unchangedSincePass2) {
+            continue;
+          }
+        }
+        kept.push(bVy, tVy);
+      }
+      colRuns[c] = kept;
+    }
+  }
+
+  // Second pass: assemble final CSR spans (including water_surface spans where applicable)
+  const offsets = new Uint32Array(CHUNK_COLUMN_COUNT + 1);
+  const tmpBottomY = [];
+  const tmpTopY = [];
+  const tmpHeadroom = [];
+  const tmpFlags = [];
+  const tmpFloorId = [];
+  const tmpKind = [];
+
+  for (let lz = 0; lz < 64; lz++) {
+    const zRow = lz << 6;
+    const wz = baseWz + (lz + 0.5) * TERRAIN_VOXEL_SIZE;
+    for (let lx = 0; lx < 64; lx++) {
+      const c = zRow + lx;
+      offsets[c] = tmpTopY.length;
+
+      const wx = baseWx + (lx + 0.5) * TERRAIN_VOXEL_SIZE;
+      const gk = (lz + 1) * gridDim + (lx + 1);
+      const rawWaterY = isTyped ? gridSamples.waterYs[gk] : (gridSamples?.[gk]?.waterY ?? WATER_LEVEL_Y);
+      const effWaterY = resolveGorgePoolWaterLevelY(wx, wz, rawWaterY);
+      const hasWater = isTyped
+        ? ((gridSamples.flags[gk] & 3) !== 0)
+        : Boolean(gridSamples?.[gk]?.isWater || gridSamples?.[gk]?.isWaterfall);
+      const hasMacroBridge = isTyped
+        ? ((gridSamples.flags[gk] & 4) !== 0)
+        : Boolean(gridSamples?.[gk] && gridSamples[gk].bridgeY !== null);
+      const hasRoadFactor = isTyped
+        ? (gridSamples.roadFactors[gk] > 0.003)
+        : ((gridSamples?.[gk]?.roadFactor ?? 0) > 0.003);
+      const isLava = SCRATCH_LAVA_MASK_64[c] !== 0;
+
+      let inBridgeStruct = hasMacroBridge || (hasBridgeRoads && hasRoadFactor);
+      let isWoodBoardwalk = false;
+      if (bridgeBoxes.length > 0) {
+        for (let b = 0; b < bridgeBoxes.length; b++) {
+          const bb = bridgeBoxes[b];
+          if (wx >= bb.minX && wx <= bb.maxX && wz >= bb.minZ && wz <= bb.maxZ) {
+            inBridgeStruct = true;
+            if (bb.isBoardwalk) isWoodBoardwalk = true;
+            break;
+          }
+        }
+      }
+
+      const runs = colRuns[c];
+      const solidSpanCount = runs.length >>> 1;
+      const cellSpans = [];
+
+      for (let r = 0; r < solidSpanCount; r++) {
+        const bVy = runs[r * 2];
+        const tVy = runs[r * 2 + 1];
+        const bottomY = normalizeZero(bVy * TERRAIN_VOXEL_SIZE);
+        const topY = normalizeZero((tVy + 1) * TERRAIN_VOXEL_SIZE);
+        const nextSolidBottomY =
+          r + 1 < solidSpanCount
+            ? normalizeZero(runs[(r + 1) * 2] * TERRAIN_VOXEL_SIZE)
+            : Infinity;
+        const headroomM = Number.isFinite(nextSolidBottomY)
+          ? Math.max(0, nextSolidBottomY - topY)
+          : UNBOUNDED_HEADROOM_M;
+
+        let flags = SurfaceFlags.WALKABLE;
+        let kindCode = SURFACE_CODE_BY_KIND[SurfaceKind.TERRAIN];
+
+        if (r === 0) {
+          if (isLava) {
+            flags = SurfaceFlags.LAVA | SurfaceFlags.DIFFICULT_TERRAIN;
+            kindCode = SURFACE_CODE_BY_KIND[SurfaceKind.LAVA_SURFACE];
+          } else if (hasWater && effWaterY - topY > 0.30) {
+            flags = SurfaceFlags.DIFFICULT_TERRAIN;
+            kindCode = SURFACE_CODE_BY_KIND[SurfaceKind.SUBMERGED_BED];
+          } else {
+            // Detect 1-voxel stepped stair tread across cardinal neighbors
+            const nVy = lz > 0 ? baseTopVyGrid[c - 64] : tVy;
+            const sVy = lz < 63 ? baseTopVyGrid[c + 64] : tVy;
+            const wVy = lx > 0 ? baseTopVyGrid[c - 1] : tVy;
+            const eVy = lx < 63 ? baseTopVyGrid[c + 1] : tVy;
+            const isStairGradient =
+              (nVy - tVy === 1 && tVy - sVy === 1) ||
+              (sVy - tVy === 1 && tVy - nVy === 1) ||
+              (eVy - tVy === 1 && tVy - wVy === 1) ||
+              (wVy - tVy === 1 && tVy - eVy === 1);
+            if (isStairGradient) {
+              flags = SurfaceFlags.WALKABLE | SurfaceFlags.STAIRS;
+              kindCode = SURFACE_CODE_BY_KIND[SurfaceKind.STAIR];
+            }
+          }
+        } else if (inBridgeStruct) {
+          flags = SurfaceFlags.WALKABLE | SurfaceFlags.BRIDGE;
+          kindCode = SURFACE_CODE_BY_KIND[isWoodBoardwalk ? SurfaceKind.BOARDWALK : SurfaceKind.BRIDGE_DECK];
+        } else {
+          flags = SurfaceFlags.WALKABLE | SurfaceFlags.INDOOR;
+          kindCode = SURFACE_CODE_BY_KIND[SurfaceKind.INDOOR_FLOOR];
+        }
+
+        cellSpans.push({
+          bottomY,
+          topY,
+          headroomM,
+          flags,
+          floorId: r,
+          kindCode,
+        });
+      }
+
+      // Coexisting water_surface span (e.g. river beneath a bridge arch or lake surface)
+      const groundTopY = cellSpans[0].topY;
+      if (!isLava && hasWater && effWaterY > groundTopY + 0.05) {
+        let waterCeilingY = Infinity;
+        for (let r = 1; r < solidSpanCount; r++) {
+          const candBottomY = runs[r * 2] * TERRAIN_VOXEL_SIZE;
+          if (candBottomY > effWaterY) {
+            waterCeilingY = candBottomY;
+            break;
+          }
+        }
+        const waterHeadroom = Number.isFinite(waterCeilingY)
+          ? Math.max(0, waterCeilingY - effWaterY)
+          : UNBOUNDED_HEADROOM_M;
+        cellSpans.push({
+          bottomY: groundTopY,
+          topY: normalizeZero(effWaterY),
+          headroomM: waterHeadroom,
+          flags: SurfaceFlags.WATER,
+          floorId: 0,
+          kindCode: SURFACE_CODE_BY_KIND[SurfaceKind.WATER_SURFACE],
+        });
+        cellSpans.sort((a, b) => (a.topY !== b.topY ? a.topY - b.topY : a.bottomY - b.bottomY));
+      }
+
+      for (let j = 0; j < cellSpans.length; j++) {
+        const sp = cellSpans[j];
+        tmpBottomY.push(sp.bottomY);
+        tmpTopY.push(sp.topY);
+        tmpHeadroom.push(sp.headroomM);
+        tmpFlags.push(sp.flags);
+        tmpFloorId.push(sp.floorId);
+        tmpKind.push(sp.kindCode);
+      }
+    }
+  }
+
+  offsets[CHUNK_COLUMN_COUNT] = tmpTopY.length;
+  return {
+    offsets,
+    bottomY: new Float32Array(tmpBottomY),
+    topY: new Float32Array(tmpTopY),
+    headroomM: new Float32Array(tmpHeadroom),
+    flags: new Uint16Array(tmpFlags),
+    floorIds: new Int16Array(tmpFloorId),
+    kindCodes: new Uint8Array(tmpKind),
+  };
+}
 (function _microWarmMesherKernel() {
   const v = SHARED_CHUNK_VOXEL_VOLUME;
   v.sy = 10;
@@ -2753,6 +3111,22 @@ export class ChunkStreamer3D {
     this.uploadQueue = null;
     this._asyncDispatchedKeys = new Set();
     this._observerPose = { x: 0, z: 0, forwardX: 0, forwardZ: 1, vx: 0, vz: 0 };
+    if (this.headlessDataOnly) {
+      this.surfaceRegistry = options.surfaceRegistry || null;
+      this._ownsSurfaceRegistry = false;
+    } else if (options.surfaceRegistry instanceof SurfaceRegistry) {
+      this.surfaceRegistry = options.surfaceRegistry;
+      this._ownsSurfaceRegistry = false;
+      if (this.macroGraph) {
+        _SURFACE_REGISTRY_BY_MACRO_GRAPH.set(this.macroGraph, this.surfaceRegistry);
+      }
+    } else {
+      this.surfaceRegistry = new SurfaceRegistry();
+      this._ownsSurfaceRegistry = true;
+      if (this.macroGraph) {
+        _SURFACE_REGISTRY_BY_MACRO_GRAPH.set(this.macroGraph, this.surfaceRegistry);
+      }
+    }
 
     this._initBuiltinExclusionZones(options.exclusionZones);
 
@@ -3876,13 +4250,44 @@ export class ChunkStreamer3D {
       GRID
     );
 
+    const pass1VoxelLimit = snapshotPass1Bitset64(volume, painter.maxWrittenY);
+    const prevMaxBeforePass2 = painter.maxWrittenY;
+
     // Pass 2: 16-Species 6D-Randomized Mixed Forest Stands + Mossy Fallen Nurse Logs & Hollow Ancient Stumps
     this._paintProceduralForest(painter, cx, cz, overlappingBotanicalTrees, overlappingForestDebris);
+    const hadPass2Writes =
+      stampedBotanicalTrees.length > 0 ||
+      stampedForestFloorDebris.length > 0 ||
+      painter.maxWrittenY > prevMaxBeforePass2 ||
+      painter.overlapsM(-36.0, -32.0, 36.0, 28.0);
+    const pass2VoxelLimit = hadPass2Writes ? snapshotAfterPass2Data64(volume, painter.maxWrittenY) : 0;
 
     // Pass 3: Tudor Half-Timbered Inn, Watermill Blacksmith Forge, Circular Voussoir Bridges, Stairs & Plunge Foam
     const chunkProps = [];
     this._paintChunkStructures(painter, cx, cz, features, chunkProps);
     this._attachWaterfallPlungeMist(painter, cx, cz, chunkProps);
+
+    const surfaceSpansPack = extractMultiLayerChunkSurfacePack64(
+      cx,
+      cz,
+      volume,
+      painter.maxWrittenY,
+      painter.hasSubseaVoxels,
+      SHARED_SUBSEA_VOXEL_VOLUME.data,
+      gridSamples,
+      GRID,
+      features,
+      pass1VoxelLimit,
+      pass2VoxelLimit,
+      hadPass2Writes
+    );
+    if (this.surfaceRegistry) {
+      this.surfaceRegistry.registerChunkSurfaces(key, surfaceSpansPack, {
+        cx,
+        cz,
+        domainId: SpatialDomainId.OVERWORLD,
+      });
+    }
 
     // Pass 3B: Streamed GPU Instanced 0.025m~0.045m Grass Tufts, 5-Species Wildflowers, Ferns, Cattails & Canopy Boughs
     if (this.microFoliage) {
@@ -3995,6 +4400,7 @@ export class ChunkStreamer3D {
         topVyGrid: supportData.topVyGrid,
         renderedSurfaceY: supportData.renderedSurfaceY,
         surfaceHeight: supportData.surfaceHeight,
+        surfaceSpans: surfaceSpansPack,
       },
       ownedDisposables,
     };
@@ -4119,10 +4525,34 @@ export class ChunkStreamer3D {
       GRID
     );
 
+    const pass1VoxelLimit = snapshotPass1Bitset64(volume, painter.maxWrittenY);
+    const prevMaxBeforePass2 = painter.maxWrittenY;
     if (lod <= 1) {
       this._paintProceduralForest(painter, cx, cz, overlappingBotanicalTrees, overlappingForestDebris);
     }
+    const hadPass2Writes =
+      lod <= 1 &&
+      (stampedBotanicalTrees.length > 0 ||
+        stampedForestFloorDebris.length > 0 ||
+        painter.maxWrittenY > prevMaxBeforePass2 ||
+        painter.overlapsM(-36.0, -32.0, 36.0, 28.0));
+    const pass2VoxelLimit = hadPass2Writes ? snapshotAfterPass2Data64(volume, painter.maxWrittenY) : 0;
     this._paintChunkStructures(painter, cx, cz, features, null);
+
+    const surfaceSpansPack = extractMultiLayerChunkSurfacePack64(
+      cx,
+      cz,
+      volume,
+      painter.maxWrittenY,
+      painter.hasSubseaVoxels,
+      SHARED_SUBSEA_VOXEL_VOLUME.data,
+      gridSamples,
+      GRID,
+      features,
+      pass1VoxelLimit,
+      pass2VoxelLimit,
+      hadPass2Writes
+    );
 
     _sharedDirtyMaxY = painter.maxWrittenY >= 0 ? painter.maxWrittenY : (sy - 1);
 
@@ -4202,6 +4632,7 @@ export class ChunkStreamer3D {
       emissiveLayer: greedyRes.emissiveLayer,
       subseaLayer,
       waterLayer,
+      surfaceSpans: surfaceSpansPack,
       stats: greedyRes.stats,
       checksum: '',
     };
@@ -4352,9 +4783,24 @@ export class ChunkStreamer3D {
       ownedDisposables,
     };
 
+    if (chunkResult.surfaceSpans) {
+      record.supportData.surfaceSpans = chunkResult.surfaceSpans;
+      if (this.surfaceRegistry) {
+        this.surfaceRegistry.registerChunkSurfaces(key, chunkResult.surfaceSpans, {
+          cx,
+          cz,
+          domainId: SpatialDomainId.OVERWORLD,
+        });
+      }
+    }
+
     this.loadedChunks.set(key, record);
     this.pendingSet.delete(key);
     return record;
+  }
+
+  getSurfaceRegistry() {
+    return this.surfaceRegistry;
   }
 
   /**
@@ -4388,6 +4834,12 @@ export class ChunkStreamer3D {
     if (nextSeedStr !== undefined) {
       for (const key of Array.from(this.loadedChunks.keys())) {
         this.unloadChunk(key);
+      }
+      if (this.surfaceRegistry) {
+        this.surfaceRegistry.clear();
+        if (this.macroGraph) {
+          _SURFACE_REGISTRY_BY_MACRO_GRAPH.set(this.macroGraph, this.surfaceRegistry);
+        }
       }
       if (this.microFoliage) {
         this.microFoliage.clearAll();
@@ -11703,6 +12155,9 @@ export class ChunkStreamer3D {
     const rec = this.loadedChunks.get(key);
     if (!rec) return;
 
+    if (this.surfaceRegistry) {
+      this.surfaceRegistry.unregisterChunkSurfaces(key);
+    }
     if (this.microFoliage) {
       this.microFoliage.removeChunk(key);
     }
@@ -11771,6 +12226,9 @@ export class ChunkStreamer3D {
   dispose() {
     for (const key of Array.from(this.loadedChunks.keys())) {
       this.unloadChunk(key);
+    }
+    if (this.surfaceRegistry && this._ownsSurfaceRegistry) {
+      this.surfaceRegistry.clear();
     }
     if (this.uploadQueue) {
       this.uploadQueue.dispose();
@@ -12479,17 +12937,158 @@ export class NavGrid3D {
     this.macroGraph = macroGraph;
     this.cellSize = options.cellSize ?? 0.5;
     this.maxStepHeight = options.maxStepHeight ?? 0.80;
+    this.maxSingleVoxelStepUp = options.maxSingleVoxelStepUp ?? 0.30;
+    this.maxSingleVoxelSnapDown = options.maxSingleVoxelSnapDown ?? 0.35;
+    this.actorHeadroomM = options.actorHeadroomM ?? 1.75;
+    this.surfaceRegistry = options.surfaceRegistry || null;
+  }
+
+  setSurfaceRegistry(registry) {
+    this.surfaceRegistry = registry || null;
+    return this;
+  }
+
+  getSurfaceRegistry() {
+    return this.surfaceRegistry || getSurfaceRegistryForMacroGraph(this.macroGraph, false);
+  }
+
+  querySupport(query = {}) {
+    const reg = this.getSurfaceRegistry();
+    if (reg && reg.hasChunkAt(query.x, query.z, query.domainId)) {
+      return reg.querySupport({
+        headroom: this.actorHeadroomM,
+        maxStepUp: this.maxSingleVoxelStepUp,
+        maxSnapDown: this.maxSingleVoxelSnapDown,
+        ...query,
+      });
+    }
+    return null;
+  }
+
+  /**
+   * Deterministic unloaded far-field voxel-quantized column surface solver.
+   * Aligns with MicroVoxelDioramaBuilder's exact integer quantization rules:
+   * - Terrain & road columns: (Math.floor(blendedHeight / 0.25) + 1) * 0.25
+   * - Box-stamped handcrafted bridges: Math.floor(bridgeY / 0.25) * 0.25
+   * - Geodesic road bridges: (Math.floor(targetElevation / 0.25) + 1) * 0.25
+   */
+  _resolveUnloadedVoxelSurfaceY(wx, wz, referenceY = null) {
+    const s = this.macroGraph.sampleMacro(wx, wz);
+    let height = s.height;
+    const distOriginSq = wx * wx + wz * wz;
+
+    let roadQuery = null;
+    if (
+      distOriginSq > 1024.0 &&
+      (s.roadFactor > 0.003 || s.bridgeY !== null) &&
+      typeof this.macroGraph.queryRoadAt === 'function'
+    ) {
+      const rq = this.macroGraph.queryRoadAt(wx, wz);
+      if (rq && rq.onRoad) {
+        roadQuery = rq;
+        if (!rq.isBridge) {
+          height = lerp(height, rq.targetElevation, rq.roadTier === ROAD_TIERS.WILD_FOOTPATH ? 0.86 : 0.96);
+        }
+      }
+    }
+
+    const groundTopVy = Math.floor(height * 4.0);
+    const groundSurfaceY = (groundTopVy + 1) * TERRAIN_VOXEL_SIZE;
+
+    if (roadQuery && roadQuery.isBridge && distOriginSq > 1600.0) {
+      const geoDeckVy = Math.max(groundTopVy + 3, Math.floor(roadQuery.targetElevation * 4.0));
+      const geoBridgeY = (geoDeckVy + 1) * TERRAIN_VOXEL_SIZE;
+      if (
+        referenceY !== null &&
+        Math.abs(referenceY - groundSurfaceY) + 0.6 < Math.abs(referenceY - geoBridgeY)
+      ) {
+        return s.isWater && s.waterY - groundSurfaceY > 0.30 ? s.waterY : groundSurfaceY;
+      }
+      return geoBridgeY;
+    }
+
+    if (s.bridgeY !== null) {
+      const bridgeSurfaceY = Math.floor(s.bridgeY * 4.0) * TERRAIN_VOXEL_SIZE;
+      if (
+        referenceY !== null &&
+        Math.abs(referenceY - groundSurfaceY) + 0.6 < Math.abs(referenceY - bridgeSurfaceY)
+      ) {
+        return s.isWater && s.waterY - groundSurfaceY > 0.30 ? s.waterY : groundSurfaceY;
+      }
+      return bridgeSurfaceY;
+    }
+
+    if (s.isWater && s.waterY - groundSurfaceY > 0.30) {
+      return resolveGorgePoolWaterLevelY(wx, wz, s.waterY);
+    }
+    return groundSurfaceY;
   }
 
   getWalkableY(wx, wz, referenceY = null) {
-    const s = this.macroGraph.sampleMacro(wx, wz);
-    if (s.bridgeY !== null) {
-      if (referenceY !== null && Math.abs(referenceY - s.height) + 0.6 < Math.abs(referenceY - s.bridgeY)) {
-        return s.isWater ? s.waterY : s.height;
+    const reg = this.getSurfaceRegistry();
+    if (reg && reg.hasChunkAt(wx, wz)) {
+      const hasRef = typeof referenceY === 'number' && Number.isFinite(referenceY);
+      if (hasRef) {
+        const hit = reg.querySupport({
+          x: wx,
+          z: wz,
+          refY: referenceY,
+          maxStepUp: this.maxStepHeight,
+          maxSnapDown: Math.max(this.maxStepHeight, 0.95),
+          headroom: this.actorHeadroomM,
+        });
+        if (hit) return hit.surfaceY;
+
+        const waterHit = reg.querySupport({
+          x: wx,
+          z: wz,
+          refY: referenceY,
+          maxStepUp: this.maxStepHeight,
+          maxSnapDown: Math.max(this.maxStepHeight, 0.95),
+          headroom: this.actorHeadroomM,
+          includeWater: true,
+        });
+        if (waterHit) return waterHit.surfaceY;
+
+        // Nearest valid layer (walkable or water) by vertical proximity so under-bridge hints never jump to bridge top
+        const spans = reg.getSpansAt(wx, wz);
+        let bestY = null;
+        let bestDist = Infinity;
+        for (let i = 0; i < spans.length; i++) {
+          const sp = spans[i];
+          const isWalkOrWater =
+            (sp.flags & (SurfaceFlags.WALKABLE | SurfaceFlags.WATER)) !== 0;
+          if (!isWalkOrWater || sp.headroomM < this.actorHeadroomM) continue;
+          const d = Math.abs(sp.topY - referenceY);
+          if (d < bestDist) {
+            bestDist = d;
+            bestY = sp.topY;
+          }
+        }
+        if (bestY !== null) return bestY;
+      } else {
+        const s = this.macroGraph.sampleMacro(wx, wz);
+        const hit = reg.querySupport({
+          x: wx,
+          z: wz,
+          refY: null,
+          headroom: this.actorHeadroomM,
+          preferBridgeWhenUnreferenced: s.bridgeY !== null,
+        });
+        if (hit) return hit.surfaceY;
+
+        const waterHit = reg.querySupport({
+          x: wx,
+          z: wz,
+          refY: null,
+          headroom: this.actorHeadroomM,
+          includeWater: true,
+        });
+        if (waterHit) return waterHit.surfaceY;
       }
-      return s.bridgeY;
     }
-    return s.isWater ? s.waterY : s.height;
+
+    return this._resolveUnloadedVoxelSurfaceY(wx, wz, referenceY);
   }
 
   getWalkableHeight(wx, wz, referenceY = null) {
@@ -12501,16 +13100,57 @@ export class NavGrid3D {
   }
 
   isWalkable(wx, wz, referenceY = null) {
+    const reg = this.getSurfaceRegistry();
+    const hasRef = typeof referenceY === 'number' && Number.isFinite(referenceY);
+
+    if (reg && reg.hasChunkAt(wx, wz)) {
+      const s = this.macroGraph.sampleMacro(wx, wz);
+      const spans = reg.getSpansAt(wx, wz);
+      let chosen = null;
+      let bestScore = Infinity;
+
+      for (let i = 0; i < spans.length; i++) {
+        const sp = spans[i];
+        if ((sp.flags & SurfaceFlags.WALKABLE) === 0) continue;
+        if (sp.headroomM < this.actorHeadroomM) continue;
+        if (hasRef) {
+          const d = Math.abs(sp.topY - referenceY);
+          if (d > Math.max(this.maxStepHeight, 1.35)) continue;
+          if (d < bestScore) {
+            bestScore = d;
+            chosen = sp;
+          }
+        } else {
+          let score = sp.topY;
+          if (s.bridgeY !== null && (sp.flags & SurfaceFlags.BRIDGE) !== 0) {
+            score -= 5000.0;
+          }
+          if (score < bestScore) {
+            bestScore = score;
+            chosen = sp;
+          }
+        }
+      }
+
+      if (!chosen) return false;
+      const isBridgeSpan = (chosen.flags & SurfaceFlags.BRIDGE) !== 0;
+      if (!isBridgeSpan && s.isWaterfall) return false;
+      if (this.macroGraph.isBlockedByWall(wx, wz, chosen.topY)) {
+        return false;
+      }
+      return true;
+    }
+
     const s = this.macroGraph.sampleMacro(wx, wz);
     const onBridge =
       s.bridgeY !== null &&
-      (referenceY === null || Math.abs(referenceY - s.bridgeY) <= Math.abs(referenceY - s.height) + 0.6);
+      (!hasRef || Math.abs(referenceY - s.bridgeY) <= Math.abs(referenceY - ((Math.floor(s.height * 4) + 1) * 0.25)) + 0.6);
 
-    const y = onBridge ? s.bridgeY : s.height;
+    const y = this._resolveUnloadedVoxelSurfaceY(wx, wz, referenceY);
 
     if (!onBridge) {
       if (s.isWaterfall) return false;
-      if (s.isWater && s.waterY - s.height > 0.30) return false;
+      if (s.isWater && s.waterY - ((Math.floor(s.height * 4) + 1) * 0.25) > 0.30) return false;
     }
 
     if (this.macroGraph.isBlockedByWall(wx, wz, y)) {
@@ -12963,4 +13603,5 @@ export default {
   CharacterMicroSculptor3D,
   NavGrid3D,
   buildPureChunkPayload,
+  getSurfaceRegistryForMacroGraph,
 };
