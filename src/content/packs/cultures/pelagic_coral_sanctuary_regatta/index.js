@@ -1,0 +1,119 @@
+/**
+ * @file src/content/packs/cultures/pelagic_coral_sanctuary_regatta/index.js
+ * Track C Subagent C4-10 (`cultures/pelagic_coral_sanctuary_regatta`) lazy-loadable
+ * cultural micro-voxel asset pack (`pack_c4_culture_pelagic_coral_sanctuary_regatta`).
+ *
+ * Exports 12 Pelagic Eight Isles Wind-Regatta, Giant-Clam Carving & Geothermal Lagoon
+ * cultural assets across 6 polymorphic base classes:
+ * - 2 Buildings (`ArchitecturalMassingAndDecayBase`, T_junction boathall & jettied_upper pearl workshop)
+ * - 2 Craft Furnishings (`PlaceableInteriorFurnishingBase`, 2x1 inlay bench & 1x1 giant-clam pearl lamp)
+ * - 2 Festival Garments (`IsekaiRelicAndGuildArtifactBase`, pandanus sarong & turtle-carapace coir cape)
+ * - 2 Reef Trident & Pahu Drum (`IsekaiRelicAndGuildArtifactBase`, unit-quaternion attachmentProfile)
+ * - 2 Coastal Feast Dishes (`MonsterCulinaryIngredientAndDishBase`, single-draw-call platters)
+ * - 1 Twin-Hull Star-Voyaging Catamaran (`SeafaringVesselArchetypeBase`, 0.85m draft, twin-mast brig rig)
+ * - 1 Geothermal Emerald Lagoon Turtle Cove (`OffshoreIslandAndSeaEncounterBase`, 1.90m anchorage)
+ */
+
+import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import {
+  REGATTA_BUILDING_ENTRIES,
+  REGATTA_FURNISHING_ENTRIES,
+} from './regattaArchitectureAndCraft.js';
+import {
+  REGATTA_GARMENT_ENTRIES,
+  REGATTA_WEAPON_INSTRUMENT_ENTRIES,
+  REGATTA_DISH_ENTRIES,
+  REGATTA_MARITIME_ENTRIES,
+} from './regattaFestivalAndVoyage.js';
+
+export const PACK_ID = 'pack_c4_culture_pelagic_coral_sanctuary_regatta';
+
+export const PELAGIC_REGATTA_ENTRIES = Object.freeze([
+  ...REGATTA_BUILDING_ENTRIES,
+  ...REGATTA_FURNISHING_ENTRIES,
+  ...REGATTA_GARMENT_ENTRIES,
+  ...REGATTA_WEAPON_INSTRUMENT_ENTRIES,
+  ...REGATTA_DISH_ENTRIES,
+  ...REGATTA_MARITIME_ENTRIES,
+]);
+
+export const REGATTA_BASE_CLASSES_USED = Object.freeze([
+  'ArchitecturalMassingAndDecayBase',
+  'PlaceableInteriorFurnishingBase',
+  'IsekaiRelicAndGuildArtifactBase',
+  'MonsterCulinaryIngredientAndDishBase',
+  'SeafaringVesselArchetypeBase',
+  'OffshoreIslandAndSeaEncounterBase',
+]);
+
+const BASE_CLASS_TO_REGISTRY_METHOD = Object.freeze({
+  ArchitecturalMassingAndDecayBase: 'registerArchitecturalMassingArchetype',
+  PlaceableInteriorFurnishingBase: 'registerPlaceableInteriorFurnishing',
+  IsekaiRelicAndGuildArtifactBase: 'registerIsekaiRelicOrArtifact',
+  MonsterCulinaryIngredientAndDishBase: 'registerMonsterCulinaryEntry',
+  SeafaringVesselArchetypeBase: 'registerSeafaringVesselArchetype',
+  OffshoreIslandAndSeaEncounterBase: 'registerOffshoreIslandOrSeaEncounter',
+});
+
+export const pack = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: PACK_ID,
+  packVersion: '1.0.0',
+  domain: 'cultures',
+  polityIds: Object.freeze(['kingdom_greyharbor_south']),
+  baseClassesUsed: REGATTA_BASE_CLASSES_USED,
+  lazyLoadable: true,
+  entries: PELAGIC_REGATTA_ENTRIES,
+
+  async load(scope = null) {
+    const instances = Object.freeze(
+      PELAGIC_REGATTA_ENTRIES.map((entry) => entry.createInstance())
+    );
+    let disposed = false;
+
+    const loadedHandle = Object.freeze({
+      packId: PACK_ID,
+      entries: PELAGIC_REGATTA_ENTRIES,
+      instances,
+      get disposed() {
+        return disposed;
+      },
+      dispose() {
+        disposed = true;
+      },
+    });
+
+    if (scope && !scope.disposed && typeof scope.onDispose === 'function') {
+      scope.onDispose(() => {
+        loadedHandle.dispose();
+      });
+    }
+
+    return loadedHandle;
+  },
+
+  registerInto(registry) {
+    if (!registry || typeof registry !== 'object') {
+      throw new TypeError('Valid WorldContentRegistry instance is required');
+    }
+    let count = 0;
+    for (let i = 0; i < PELAGIC_REGATTA_ENTRIES.length; i += 1) {
+      const entry = PELAGIC_REGATTA_ENTRIES[i];
+      const methodName = BASE_CLASS_TO_REGISTRY_METHOD[entry.baseClass];
+      if (!methodName || typeof registry[methodName] !== 'function') {
+        throw new Error(
+          `WorldContentRegistry is missing method "${methodName}" for baseClass "${entry.baseClass}"`
+        );
+      }
+      registry[methodName](entry.createInstance());
+      count += 1;
+    }
+    return count;
+  },
+
+  dispose() {
+    // Stateless pack descriptor; all runtime 3D meshes release via BuiltAssetHandle.dispose().
+  },
+});
+
+export default pack;
