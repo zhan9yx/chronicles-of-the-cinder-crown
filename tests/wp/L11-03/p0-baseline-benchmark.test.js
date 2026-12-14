@@ -179,17 +179,26 @@ test('L11-03: Self-comparison passes with zero regressions and positive improvem
   assert.match(table, /Verdict: PASS \(zero hard regressions\)/);
 
   // Synthetic Track C R1-R4 + P1 cold-start improvement scenario
-  const improved = cloneSnapshot(base);
+  // Anchor from a pre-resculpt synthetic baseline so this assertion remains valid even after R1-R4 reaches 100% v2_sculpted.
+  const preResculptBase = cloneSnapshot(base);
+  preResculptBase.packs.craft.v2SculptedCount = 0;
+  preResculptBase.packs.craft.v1LegacyCount = preResculptBase.packs.craft.entriesSampled;
+  preResculptBase.packs.craft.v2SculptedPct = 0;
+  preResculptBase.packs.craft.bakedAoCount = 0;
+  preResculptBase.packs.craft.bakedAoPct = 0;
+  preResculptBase.packs.craft.passingCraftCount = 0;
+
+  const improved = cloneSnapshot(preResculptBase);
   improved.packs.craft.v2SculptedCount = 48;
   improved.packs.craft.v1LegacyCount = improved.packs.craft.entriesSampled - 48;
   improved.packs.craft.v2SculptedPct = Number(((48 / improved.packs.craft.entriesSampled) * 100).toFixed(2));
   improved.packs.craft.bakedAoCount = 48;
   improved.packs.craft.bakedAoPct = improved.packs.craft.v2SculptedPct;
   improved.packs.craft.passingCraftCount = 48;
-  improved.modules.staticReachableFromMain = base.modules.staticReachableFromMain - 40;
-  improved.modules.staticReachableBytesFromMain = base.modules.staticReachableBytesFromMain - 5_000_000;
+  improved.modules.staticReachableFromMain = preResculptBase.modules.staticReachableFromMain - 40;
+  improved.modules.staticReachableBytesFromMain = preResculptBase.modules.staticReachableBytesFromMain - 5_000_000;
 
-  const impComp = compareSnapshots(base, improved);
+  const impComp = compareSnapshots(preResculptBase, improved);
   assert.equal(impComp.ok, true);
   assert.equal(impComp.hardRegressions.length, 0);
   const impCodes = new Set(impComp.improvements.map((i) => i.code));
