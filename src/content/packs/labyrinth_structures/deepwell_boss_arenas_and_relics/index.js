@@ -1,0 +1,494 @@
+/**
+ * @file src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/index.js
+ * Wave 8 Round C8 Agent 9 Isolated Polymorphic Asset Pack:
+ * pack_c8_deepwell_boss_arenas_and_relics (20 Deepwell Floors 20-100 Boss Arena
+ * interactive terrain mechanisms + 20 multi-solution high-tier guild commissions = 40 entries).
+ */
+
+import { ASSET_BUDGETS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import {
+  InterconnectedSagaThreadNodeBase,
+  IsekaiRelicAndGuildArtifactBase,
+  LabyrinthInhabitedStructureBase,
+  QuestChainGraphBase,
+  SubterraneanStratumBiomeBase,
+} from '../../../../registry/PolymorphicBaseClasses.js';
+import { DEEPWELL_ARENA_MECHANISM_SPECS } from './arenaMechanismSpecs.js';
+import {
+  SHARED_DEEPWELL_ARENA_MATERIAL_KEYS,
+  buildDeepwellArenaMechanismVisual,
+  buildNarrativeCommissionVisualHandle,
+} from './arenaVoxelBuilder.js';
+import {
+  DEEPWELL_COMMISSION_NARRATIVE_SPECS,
+  FIVE_COMMISSION_THEMES,
+} from './commissionNarrativeSpecs.js';
+
+export const PACK_ID = 'pack_c8_deepwell_boss_arenas_and_relics';
+export const PACK_VERSION = '1.0.0';
+export const PACK_DOMAIN = 'labyrinth_structures';
+
+export const PACK_POLITY_IDS = Object.freeze([
+  'kingdom_morningstar',
+  'commonwealth_copperanvil',
+  'concord_emerald_bough',
+  'marches_ironthorn',
+  'neutral_steppe_nomad_khanate',
+  'kingdom_greyharbor_south',
+  'neutral_astral_monastic_order',
+  'neutral_mistfen_apothecary_coven',
+  'neutral_clockwork_relic_expedition',
+]);
+
+export const PACK_BASE_CLASSES_USED = Object.freeze([
+  'LabyrinthInhabitedStructureBase',
+  'SubterraneanStratumBiomeBase',
+  'IsekaiRelicAndGuildArtifactBase',
+  'QuestChainGraphBase',
+  'InterconnectedSagaThreadNodeBase',
+]);
+
+export { FIVE_COMMISSION_THEMES };
+
+function buildBuildingMetaForArenaArch(spec, bounds, colliders) {
+  const doorClearWidthM = spec.doorClearWidthM ?? 2.0;
+  const doorClearHeightM = spec.doorClearHeightM ?? 2.5;
+  const floorSpan = Object.freeze({
+    id: `${spec.id}_floor_0`,
+    kind: 'floor',
+    floorId: 0,
+    minX: bounds.min.x,
+    maxX: bounds.max.x,
+    minZ: bounds.min.z,
+    maxZ: bounds.max.z,
+    y: 0,
+    walkable: true,
+    materialTag: 'deepwell_masonry',
+  });
+  const portal = Object.freeze({
+    id: `${spec.id}_portal_main`,
+    kind: 'doorway',
+    fromFloorId: 0,
+    toFloorId: 0,
+    position: Object.freeze({ x: 0, y: 0, z: bounds.max.z }),
+    clearWidthM: doorClearWidthM,
+    clearHeightM: doorClearHeightM,
+    bidirectional: true,
+  });
+
+  return Object.freeze({
+    buildingRole: 'deepwell_boss_arena_structure',
+    polityId: spec.polityId,
+    stories: 1,
+    prosperityStatesSupported: Object.freeze([
+      'ruined',
+      'weathered',
+      'flourishing',
+      'prosperous',
+    ]),
+    doorClearWidthM,
+    doorClearHeightM,
+    floors: Object.freeze([floorSpan]),
+    colliders,
+    portals: Object.freeze([portal]),
+    zeroFloatingVoxelsVerified: true,
+  });
+}
+
+function createArenaMechanismInstance(spec, iconRecipeId, bounds) {
+  const widthM = Math.max(4.4, bounds.max.x - bounds.min.x);
+  const depthM = Math.max(4.4, bounds.max.z - bounds.min.z);
+  const heightM = Math.max(2.8, bounds.max.y - bounds.min.y);
+
+  if (spec.baseClass === 'LabyrinthInhabitedStructureBase') {
+    const inst = new LabyrinthInhabitedStructureBase({
+      id: spec.id,
+      name: spec.name,
+      nameEn: spec.nameEn,
+      lore: spec.lore,
+      tags: [...spec.tags],
+      icon: iconRecipeId,
+      voxelSize: spec.voxelSizeMeters,
+      stories: 1,
+      footprintWidthM: widthM,
+      footprintDepthM: depthM,
+      wallHeightM: heightM,
+      compatibleStrata: [4, 5, 6],
+    });
+    inst.bossArenaMechanismMeta = spec.bossArenaMechanismMeta;
+    return inst;
+  }
+
+  if (spec.baseClass === 'SubterraneanStratumBiomeBase') {
+    const inst = new SubterraneanStratumBiomeBase({
+      id: spec.id,
+      name: spec.name,
+      nameEn: spec.nameEn,
+      lore: spec.lore,
+      tags: [...spec.tags],
+      icon: iconRecipeId,
+      stratumIndex: Math.min(6, Math.max(1, Math.round(spec.bossArenaMechanismMeta.deepwellFloor / 16))),
+    });
+    inst.bossArenaMechanismMeta = spec.bossArenaMechanismMeta;
+    return inst;
+  }
+
+  const inst = new IsekaiRelicAndGuildArtifactBase({
+    id: spec.id,
+    name: spec.name,
+    nameEn: spec.nameEn,
+    lore: spec.lore,
+    tags: [...spec.tags],
+    icon: iconRecipeId,
+    artifactCategory: 'ancient_clockwork_device',
+    requiredGuildPlateRank: 'C',
+    appraisalDifficultyDc: 14,
+    requiresTrueSightEye: false,
+    unidentifiedMask: {
+      maskedNameZh: spec.name,
+      maskedLoreZh: spec.lore,
+      apparentRarity: 'rare',
+    },
+    revealedTrueState: {
+      trueNameZh: spec.name,
+      trueLoreZh: spec.lore,
+      alignmentAspect: 'neutral',
+      trueRarity: 'very_rare',
+      passivePowers: [spec.bossArenaMechanismMeta.tacticalEffectTag],
+    },
+  });
+  inst.bossArenaMechanismMeta = spec.bossArenaMechanismMeta;
+  return inst;
+}
+
+function materializeArenaMechanismEntry(spec) {
+  const i18nKey = `pack.c8.labyrinth_structures.${spec.id}.name`;
+  const i18nLoreKey = `pack.c8.labyrinth_structures.${spec.id}.lore`;
+  const cap = ASSET_BUDGETS[spec.category];
+
+  const bounds = Object.freeze({
+    min: Object.freeze({ ...spec.bounds.min }),
+    max: Object.freeze({ ...spec.bounds.max }),
+  });
+
+  const colliders = Object.freeze([
+    Object.freeze({
+      id: `col_${spec.id}_solid`,
+      kind: 'aabb',
+      layerMask: 1,
+      isTrigger: false,
+      ownerId: spec.id,
+      floorId: 0,
+      revision: 1,
+      tag: 'deepwell_arena_mechanism',
+      bounds,
+    }),
+  ]);
+
+  const budget = Object.freeze({
+    category: spec.category,
+    geometryMode: 'greedy_micro_voxel',
+    maxPrimitives: cap.maxPrimitives,
+    declaredPrimitives: spec.declaredPrimitives,
+    maxVertices: cap.maxVertices,
+    declaredVertices: spec.declaredVertices,
+    maxDrawCalls: cap.maxDrawCalls,
+    declaredDrawCalls: 2,
+    sharedMaterialKeys: SHARED_DEEPWELL_ARENA_MATERIAL_KEYS,
+    instanced: false,
+    voxelSizeMeters: spec.voxelSizeMeters,
+    usesSmoothPrimitives: false,
+    geometryPrimitives: Object.freeze([
+      'greedy_voxel_quads',
+      'stepped_micro_voxel_boxes',
+    ]),
+  });
+
+  const iconRecipe = Object.freeze({
+    recipeId: `icon_${spec.id}`,
+    assetId: spec.id,
+    track: 'atlas',
+    projection: 'orthographic',
+    geometryId: `geom_${spec.id}`,
+    azimuthDeg: 36,
+    elevationDeg: 26,
+    bakeResolutionPx: 256,
+    outputSizePx: 128,
+    cameraFramingRatio: 0.85,
+    safePaddingRatio: 0.08,
+    tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
+    primaryMaterialIds: Object.freeze([SHARED_DEEPWELL_ARENA_MATERIAL_KEYS[0]]),
+    secondaryMaterialIds: Object.freeze([SHARED_DEEPWELL_ARENA_MATERIAL_KEYS[0]]),
+    fixedMaterialIds: Object.freeze([SHARED_DEEPWELL_ARENA_MATERIAL_KEYS[1]]),
+  });
+
+  const descriptor = {
+    id: spec.id,
+    i18nKey,
+    i18nLoreKey,
+    name: spec.name,
+    nameEn: spec.nameEn,
+    lore: spec.lore,
+    category: spec.category,
+    domain: PACK_DOMAIN,
+    baseClass: spec.baseClass,
+    polityId: spec.polityId,
+    tags: Object.freeze([...spec.tags]),
+    bossArenaMechanismMeta: spec.bossArenaMechanismMeta,
+    units: 'meter',
+    upAxis: '+Y',
+    forwardAxis: '+Z',
+    pivotOrigin: 'feet_bottom_center',
+    pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+    bounds,
+    colliders,
+    budget,
+    iconRecipe,
+    createInstance() {
+      const inst = createArenaMechanismInstance(spec, iconRecipe.recipeId, bounds);
+      inst.i18nKey = i18nKey;
+      inst.i18nLoreKey = i18nLoreKey;
+      return inst;
+    },
+    buildVisual(ctx = {}) {
+      return buildDeepwellArenaMechanismVisual(spec, ctx);
+    },
+  };
+
+  if (spec.category === 'building') {
+    descriptor.buildingMeta = buildBuildingMetaForArenaArch(spec, bounds, colliders);
+  }
+
+  return Object.freeze(descriptor);
+}
+
+const ZERO_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: 0, y: 0, z: 0 }),
+  max: Object.freeze({ x: 0, y: 0, z: 0 }),
+});
+
+const NARRATIVE_BUDGET = Object.freeze({
+  category: 'narrative',
+  geometryMode: 'procedural_data_only',
+  maxPrimitives: 0,
+  declaredPrimitives: 0,
+  maxVertices: 0,
+  declaredVertices: 0,
+  maxDrawCalls: 0,
+  declaredDrawCalls: 0,
+  sharedMaterialKeys: Object.freeze([]),
+  instanced: false,
+  voxelSizeMeters: 0,
+  usesSmoothPrimitives: false,
+});
+
+function materializeCommissionNarrativeEntry(spec) {
+  const i18nKey = `pack.c8.labyrinth_structures.${spec.id}.name`;
+  const i18nLoreKey = `pack.c8.labyrinth_structures.${spec.id}.lore`;
+
+  const frozenBranches = Object.freeze(
+    spec.branches.map((br) =>
+      Object.freeze({
+        branchId: br.branchId,
+        approachType: br.approachType,
+        labelZh: br.labelZh,
+        checkAbility: br.checkAbility,
+        dc: br.dc,
+        outcomeSummaryZh: br.outcomeSummaryZh,
+        rewardTags: Object.freeze([...br.rewardTags]),
+        exposesRawAffinityNumber: false,
+      })
+    )
+  );
+
+  const commissionTemplate = Object.freeze({
+    commissionTheme: spec.commissionTheme,
+    recommendedLevel: spec.recommendedLevel,
+    repeatable: true,
+    exposesRawAffinityNumber: false,
+    branches: frozenBranches,
+  });
+
+  const iconRecipe = Object.freeze({
+    recipeId: `icon_${spec.id}`,
+    assetId: spec.id,
+    track: 'atlas',
+    projection: 'orthographic',
+    geometryId: `geom_${spec.id}`,
+    azimuthDeg: 35,
+    elevationDeg: 25,
+    bakeResolutionPx: 256,
+    outputSizePx: 96,
+    cameraFramingRatio: 0.84,
+    safePaddingRatio: 0.08,
+    tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
+  });
+
+  const entry = Object.freeze({
+    id: spec.id,
+    i18nKey,
+    i18nLoreKey,
+    name: spec.name,
+    nameEn: spec.nameEn,
+    lore: spec.lore,
+    category: 'narrative',
+    domain: PACK_DOMAIN,
+    baseClass: spec.baseClass,
+    polityId: spec.polityId,
+    commissionTheme: spec.commissionTheme,
+    branches: frozenBranches,
+    commissionTemplate,
+    tags: Object.freeze([...spec.tags]),
+    units: 'meter',
+    upAxis: '+Y',
+    forwardAxis: '+Z',
+    pivotOrigin: 'feet_bottom_center',
+    pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+    bounds: ZERO_BOUNDS,
+    colliders: Object.freeze([]),
+    budget: NARRATIVE_BUDGET,
+    iconRecipe,
+    createInstance() {
+      if (spec.baseClass === 'InterconnectedSagaThreadNodeBase') {
+        const inst = new InterconnectedSagaThreadNodeBase({
+          id: spec.id,
+          name: spec.name,
+          lore: spec.lore,
+          tags: [...spec.tags],
+          sagaArcId: 'saga_deepwell_guild_commissions',
+          chapterOrder: spec.chapterOrder ?? 4,
+          anchorMedium: 'guild_commission_board',
+          regionOrStratumId: spec.polityId,
+          actorOrObjectId: spec.id,
+          worldEchoMutations: {
+            setFlags: { [`${spec.id}_resolved`]: true },
+            yieldsExhibitId: `exhibit_${spec.id}`,
+            rumorBroadcastZh: spec.lore,
+            echoResonanceGain: 1,
+          },
+        });
+        inst.i18nKey = i18nKey;
+        inst.i18nLoreKey = i18nLoreKey;
+        inst.branches = frozenBranches;
+        inst.commissionTemplate = commissionTemplate;
+        return inst;
+      }
+
+      const stage1 = `${spec.id}_s1`;
+      const stage2 = `${spec.id}_s2`;
+      const inst = new QuestChainGraphBase({
+        id: spec.id,
+        name: spec.name,
+        lore: spec.lore,
+        tags: [...spec.tags],
+        regionId: spec.polityId,
+        recommendedLevel: spec.recommendedLevel,
+        yieldsExhibitIds: [`exhibit_${spec.id}`],
+        startStageId: stage1,
+        stages: [
+          {
+            id: stage1,
+            title: spec.name,
+            settlementId: spec.polityId,
+            worldPos: { x: 0, z: 0 },
+            npcSpeaker: spec.npcSpeaker,
+            propKind: 'guild_commission',
+            sceneText: spec.lore,
+            choices: frozenBranches.map((br) => ({
+              id: br.branchId,
+              label: br.labelZh,
+              skill: br.checkAbility,
+              dc: br.dc,
+              nextStageId: stage2,
+              setWorldFlags: [`${spec.id}_${br.branchId}`],
+              factionDeltas: {},
+              xpReward: 120 + spec.recommendedLevel * 25,
+              goldReward: 40 + spec.recommendedLevel * 12,
+              outcomeText: br.outcomeSummaryZh,
+            })),
+          },
+          {
+            id: stage2,
+            title: `${spec.name}结案`,
+            settlementId: spec.polityId,
+            worldPos: { x: 2, z: 2 },
+            npcSpeaker: spec.npcSpeaker,
+            propKind: 'guild_commission',
+            sceneText: '委托圆满办妥，行会录事核验印信后当场结清赏金。',
+            choices: [
+              {
+                id: `${spec.id}_archive`,
+                label: '归档卷宗领取赏金',
+                skill: 'WIS',
+                dc: 10,
+                nextStageId: null,
+                setWorldFlags: [`${spec.id}_archived`],
+                factionDeltas: {},
+                xpReward: 60,
+                goldReward: 20,
+                outcomeText: '卷宗加盖完结火漆印，队伍声望稳步积累。',
+              },
+            ],
+          },
+        ],
+      });
+      inst.i18nKey = i18nKey;
+      inst.i18nLoreKey = i18nLoreKey;
+      inst.branches = frozenBranches;
+      inst.commissionTemplate = commissionTemplate;
+      return inst;
+    },
+    buildVisual(ctx = {}) {
+      return buildNarrativeCommissionVisualHandle(entry, ctx);
+    },
+  });
+
+  return entry;
+}
+
+export const DEEPWELL_BOSS_ARENA_ENTRIES = Object.freeze(
+  DEEPWELL_ARENA_MECHANISM_SPECS.map((spec) => materializeArenaMechanismEntry(spec))
+);
+
+export const HIGH_TIER_COMMISSION_ENTRIES = Object.freeze(
+  DEEPWELL_COMMISSION_NARRATIVE_SPECS.map((spec) => materializeCommissionNarrativeEntry(spec))
+);
+
+export const entries = Object.freeze([
+  ...DEEPWELL_BOSS_ARENA_ENTRIES,
+  ...HIGH_TIER_COMMISSION_ENTRIES,
+]);
+
+export const pack = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: PACK_ID,
+  packVersion: PACK_VERSION,
+  domain: PACK_DOMAIN,
+  polityIds: PACK_POLITY_IDS,
+  baseClassesUsed: PACK_BASE_CLASSES_USED,
+  lazyLoadable: true,
+  entries,
+  async load(scope = null) {
+    const instances = Object.freeze(entries.map((entry) => entry.createInstance()));
+    let disposed = false;
+    const dispose = () => {
+      if (disposed) return;
+      disposed = true;
+    };
+    if (scope && !scope.disposed && typeof scope.onDispose === 'function') {
+      scope.onDispose(dispose);
+    }
+    return Object.freeze({
+      packId: PACK_ID,
+      entries,
+      instances,
+      get disposed() {
+        return disposed;
+      },
+      dispose,
+    });
+  },
+  dispose() {},
+});
+
+export default pack;

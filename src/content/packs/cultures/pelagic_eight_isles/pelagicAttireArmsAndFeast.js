@@ -530,7 +530,7 @@ export const PELAGIC_DISH_ENTRIES = Object.freeze([
       {
         stepId: 'grouper_prep_gall_clean',
         method: 'detoxify',
-        labelZh: '剔除礁鱼苦胆与背鳍毒棘并涂抹青柠海盐',
+        labelZh: '剔净苦胆毒棘涂抹青柠海盐',
         checkSkill: '求生',
         checkDc: 12,
         mandatoryForEdibility: true,
@@ -597,7 +597,7 @@ export const PELAGIC_DISH_ENTRIES = Object.freeze([
       {
         stepId: 'pineapple_prep_brine_soak',
         method: 'acid_neutralize',
-        labelZh: '以淡海盐泉水浸泡凤梨果肉中和蛋白酶涩感',
+        labelZh: '淡盐泉水浸凤梨化去涩麻感',
         checkSkill: '自然',
         checkDc: 11,
         mandatoryForEdibility: false,

@@ -156,8 +156,8 @@ test('1. Zero External IP Proper Nouns Gate across all discovered C1-C6 pack sou
   t.diagnostic(
     `Auditing ${records.length} discovered C1-C6 packs (${totalEntries} total asset entries) for external IP cleanliness`
   );
-  assert.ok(records.length >= 60, `Expected >= 60 discovered C1-C7 packs, got ${records.length}`);
-  assert.ok(totalEntries >= 1333, `Expected >= 1333 total C1-C7 assets, got ${totalEntries}`);
+  assert.ok(records.length >= 70, `Expected >= 70 discovered C1-C8 packs, got ${records.length}`);
+  assert.ok(totalEntries >= 1649, `Expected >= 1649 total C1-C8 assets, got ${totalEntries}`);
   assert.equal(
     records.some((r) => r.packId === 'pack_c6_random_encounters_and_copy_audit'),
     true

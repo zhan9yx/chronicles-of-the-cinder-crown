@@ -160,7 +160,7 @@ export const DEEPFORGE_ASSET_SPECS = Object.freeze([
   {
     id: 'c4_ca_furn_double_horn_mithril_anvil_station',
     name: '秘银嵌面双角重型铁砧锻台',
-    nameEn: 'Mithril-Faced Double-Horn Heavy Smithing Anvil Station',
+    nameEn: 'Veinsilver-Faced Double-Horn Heavy Smithing Anvil Station',
     lore: '以三道黄铜箍紧固的百年铁木树墩为底座，托举镶嵌亮银秘银击打平面的双角玄铁重砧，侧挂夹钳与方头锻锤。',
     category: 'furnishing',
     baseClass: 'PlaceableInteriorFurnishingBase',
@@ -521,7 +521,7 @@ export const DEEPFORGE_ASSET_SPECS = Object.freeze([
         {
           stepId: 'crimp_thick_lard_pastry_crust',
           method: 'parboil',
-          labelZh: '以猪油黑麦面皮严密折边锁住黑菌牛肉汤汁',
+          labelZh: '猪油黑麦皮折边锁住菌肉汁',
           checkSkill: '巧手',
           checkDc: 10,
           mandatoryForEdibility: true,
@@ -594,7 +594,7 @@ export const DEEPFORGE_ASSET_SPECS = Object.freeze([
         {
           stepId: 'emulsify_stout_aged_cheese',
           method: 'gentle_simmer',
-          labelZh: '文火慢搅黑麦酒与陈年山洞奶酪至丝滑起泡',
+          labelZh: '文火慢搅麦酒陈酪至丝滑起泡',
           checkSkill: '巧手',
           checkDc: 11,
           mandatoryForEdibility: false,

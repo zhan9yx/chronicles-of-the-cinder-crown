@@ -124,7 +124,7 @@ test('1. Dynamic manifest scan: all 119 historical C1-C6 garment IDs exist 100% 
   for (const p of manifest.packs) {
     if (p.packId === 'pack_c7_legacy_wardrobe_zone_meta') continue;
     // Only scan C1-C6 packs (or any pre-C7 pack in manifest)
-    if (p.packId.startsWith('pack_c7_')) continue;
+    if (!/^pack_c[1-6]_/.test(p.packId)) continue;
     const abs = path.resolve(PACKS_ROOT, p.modulePath);
     const mod = await import(pathToFileURL(abs).href);
     const loadedPack = mod.pack || mod.default;

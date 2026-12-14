@@ -751,7 +751,7 @@ const FURNISHING_SPECS = [
   {
     id: 'c1_furn_mithril_clasped_camphor_chest',
     name: '秘银锁扣防虫樟木储物箱',
-    nameEn: 'Mithril-Clasped Aromatic Camphorwood Storage Chest',
+    nameEn: 'Veinsilver-Clasped Aromatic Camphorwood Storage Chest',
     lore: '以整块陈年红樟心材燕尾榫拼合的倒角底座拱顶货物箱，背装锻铁铆钉长合页，箱体箍有两条熟铁扁带与黄铜铆钉，正中镶嵌银蓝秘银锁扣并悬火漆通关封签。',
     tags: ['furnishing', 'storage_chest', 'camphorwood', 'mithril', 'kingdom_greyharbor_south'],
     functionalSlotType: 'storage_chest',

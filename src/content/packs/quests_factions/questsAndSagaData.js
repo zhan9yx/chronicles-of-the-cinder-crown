@@ -293,7 +293,7 @@ const RAW_QUEST_CHAIN_SPECS = Object.freeze([
   Object.freeze({
     id: 'c2_qf_quest_copperanvil_stolen_blast_blueprint',
     name: '《高炉秘银风箱失窃案》',
-    nameEn: 'The Stolen Mithril Blast-Bellows Blueprint of Copperanvil',
+    nameEn: 'The Stolen Veinsilver Blast-Bellows Blueprint of Copperanvil',
     lore:
       '铜砧山城三号深炉的《双联秘银增压风箱母图》在交班夜不翼而飞，锻炉气压骤降危及整条矿脉。勘查耐火砖烟道中的机油脚印，追回图纸并裁定考工学会学徒的去留。',
     blueprintKey: 'quest_bounty_board',

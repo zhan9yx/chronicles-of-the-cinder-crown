@@ -1,0 +1,393 @@
+/**
+ * @file src/content/packs/biomes/random_biome_landmarks/index.js
+ * Wave 8 Round C8 Agent 1: `pack_c8_random_biome_landmarks`
+ * 32 High-Recognition Wilderness Landmarks and Micro-Geomorphological Wonders across
+ * Waterfronts/Hot-Pools/Reefs, Battlefields/Ruins/Quarries, Forests/Badlands/Canyons,
+ * and Snowridges/Volcanoes/Highlands (`domain: 'biomes'`).
+ */
+
+import {
+  ArchitecturalMassingAndDecayBase,
+  BiomeAndLandformBase,
+  OffshoreIslandAndSeaEncounterBase,
+} from '../../../../registry/PolymorphicBaseClasses.js';
+import {
+  LANDMARK_BIOME_PALETTES,
+  NINE_CANONICAL_POLITY_IDS,
+  RANDOM_BIOME_LANDMARK_SPECS,
+} from './landmarkSpecs.js';
+import {
+  PROP_SHARED_MATERIALS,
+  PROP_VOXEL_M,
+  WONDER_SHARED_MATERIALS,
+  WONDER_VOXEL_M,
+  greedyMeshLandmarkGrid,
+  sampleLandmarkElevationDelta,
+  sculptWildernessLandmarkVolume,
+  stampLandmarkOntoPainter,
+  sweepLandmarkFloatingVoxels,
+} from './landmarkVoxelMesher.js';
+
+const PACK_ID = 'pack_c8_random_biome_landmarks';
+const PACK_DOMAIN = 'biomes';
+
+const ALLOWED_GEOMETRY_PRIMITIVES = Object.freeze([
+  'greedy_voxel_quads',
+  'stepped_micro_voxel_boxes',
+]);
+
+const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
+const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
+
+let _landmarkVisualSeq = 0;
+
+function round2(n) {
+  return Math.round(n * 100) / 100;
+}
+
+function makeSocketTransform(socketId, x, y, z) {
+  return Object.freeze({
+    socketId,
+    parentBoneId: 'root',
+    position: Object.freeze({ x: round2(x), y: round2(y), z: round2(z) }),
+    rotation: IDENTITY_QUAT,
+    scale: UNIT_SCALE,
+    inheritScale: false,
+  });
+}
+
+function createLandmarkPolymorphicInstance(spec) {
+  const pal = LANDMARK_BIOME_PALETTES[spec.paletteKey] || LANDMARK_BIOME_PALETTES.river_moss;
+
+  if (spec.baseClass === 'OffshoreIslandAndSeaEncounterBase') {
+    return new OffshoreIslandAndSeaEncounterBase({
+      id: spec.id,
+      name: spec.name,
+      nameEn: spec.nameEn,
+      lore: spec.lore,
+      icon: `icon_${spec.id}`,
+      tags: [...spec.tags],
+      siteKind: spec.siteKind || 'sea_shoal_wreck',
+      minOffshoreDistanceM: spec.landmarkSpawnMeta.minSeedSpacingM,
+      anchorageDepthM: 1.85,
+      islandFootprintRadiusM: 18,
+      freshWaterSpringAvailable: spec.landmarkSpawnMeta.shelterCapable,
+    });
+  }
+
+  if (spec.baseClass === 'ArchitecturalMassingAndDecayBase') {
+    return new ArchitecturalMassingAndDecayBase({
+      id: spec.id,
+      name: spec.name,
+      nameEn: spec.nameEn,
+      lore: spec.lore,
+      icon: `icon_${spec.id}`,
+      tags: [...spec.tags],
+      buildingRole: 'wilderness_landmark_ruin',
+      voxelSize: spec.category === 'prop' ? PROP_VOXEL_M : WONDER_VOXEL_M,
+      stories: 1,
+      hasDormers: false,
+      hasChimney: false,
+      massingTopology: 'lean_to_shed',
+      defaultConditionGrade: 'battle_scarred_ruin',
+      primaryWidthM: spec.category === 'prop' ? 3.0 : 6.4,
+      primaryDepthM: spec.category === 'prop' ? 2.8 : 5.8,
+      primaryWallHeightM: spec.category === 'prop' ? 2.4 : 4.2,
+    });
+  }
+
+  return new BiomeAndLandformBase({
+    id: spec.id,
+    name: spec.name,
+    nameEn: spec.nameEn,
+    lore: spec.lore,
+    icon: `icon_${spec.id}`,
+    tags: [...spec.tags],
+    biomeKey: spec.id,
+    topTurfPalette: [pal.turfDark, pal.turfMid, pal.turfLight],
+    subSoilPalette: [pal.soilDark, pal.soilLoam],
+    cliffStrataPalette: [pal.bedrockDark, pal.bedrockMid, pal.rockLight],
+    sampleElevationFn: (wx, wz, noise) => sampleLandmarkElevationDelta(spec, wx, wz, noise),
+    stampWonderFn: (painter, wx, wy, wz, variantSeed) =>
+      stampLandmarkOntoPainter(spec, pal, painter, wx, wy, wz, variantSeed),
+  });
+}
+
+function buildLandmarkVisual(spec, bounds, ctx = {}) {
+  const isProp = spec.category === 'prop';
+  const voxelSizeMeters = isProp ? PROP_VOXEL_M : WONDER_VOXEL_M;
+  const materialKeys = isProp ? PROP_SHARED_MATERIALS : WONDER_SHARED_MATERIALS;
+  const variantSeed = Number.isFinite(ctx.variantSeed) ? Math.trunc(ctx.variantSeed) : 13;
+  const pal = LANDMARK_BIOME_PALETTES[spec.paletteKey] || LANDMARK_BIOME_PALETTES.river_moss;
+
+  const vol = sculptWildernessLandmarkVolume(spec, pal, variantSeed);
+  const prunedFloatingVoxels = sweepLandmarkFloatingVoxels(vol, true);
+  const remainingFloatingVoxels = sweepLandmarkFloatingVoxels(vol, false);
+  const solidVoxelCount = vol.countSolidVoxels();
+  const meshData = greedyMeshLandmarkGrid(vol, voxelSizeMeters, materialKeys);
+
+  let disposed = false;
+  let scopedResourceHandle = null;
+
+  const object3D = {
+    name: spec.id,
+    assetId: spec.id,
+    category: spec.category,
+    domain: PACK_DOMAIN,
+    polityId: spec.polityId,
+    position: { x: 0, y: 0, z: 0 },
+    bounds,
+    landmarkSpawnMeta: spec.landmarkSpawnMeta,
+    voxelStats: {
+      gridDimensions: { sx: vol.sx, sy: vol.sy, sz: vol.sz },
+      voxelSizeMeters,
+      solidVoxelCount,
+      prunedFloatingVoxels,
+      floatingVoxelCount: remainingFloatingVoxels,
+      zeroFloatingVoxelsVerified: remainingFloatingVoxels === 0,
+    },
+    mesh: meshData,
+    sharedMaterialKeys: [...materialKeys],
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      meshData.subMeshes.length = 0;
+    },
+    get disposed() {
+      return disposed;
+    },
+  };
+
+  const handle = {
+    assetId: spec.id,
+    object3D,
+    mesh: meshData,
+    vertexCount: meshData.vertexCount,
+    distinctColors: meshData.distinctColors,
+    dispose() {
+      object3D.dispose();
+      if (scopedResourceHandle && !scopedResourceHandle.disposed) {
+        scopedResourceHandle.dispose();
+      }
+    },
+  };
+
+  if (ctx && ctx.scope) {
+    _landmarkVisualSeq += 1;
+    const handleId = `visual_${spec.id}_${variantSeed}_${_landmarkVisualSeq}`;
+    if (typeof ctx.scope.trackDisposable === 'function') {
+      scopedResourceHandle = ctx.scope.trackDisposable(object3D, {
+        id: handleId,
+        kind: 'mesh',
+        category: 'mesh',
+      });
+    } else if (typeof ctx.scope.track === 'function') {
+      scopedResourceHandle = ctx.scope.track(object3D, {
+        id: handleId,
+        kind: 'mesh',
+        category: 'mesh',
+      });
+    }
+  }
+
+  return handle;
+}
+
+function createLandmarkEntry(spec) {
+  const isProp = spec.category === 'prop';
+  const i18nKey = `pack.c8.biomes.${spec.id}.name`;
+  const i18nLoreKey = `pack.c8.biomes.${spec.id}.lore`;
+
+  const halfX = isProp ? 1.56 : 4.08;
+  const halfZ = isProp ? 1.56 : 3.84;
+  const maxY = isProp ? 2.88 : 6.72;
+
+  const bounds = Object.freeze({
+    min: Object.freeze({ x: -halfX, y: 0, z: -halfZ }),
+    max: Object.freeze({ x: halfX, y: maxY, z: halfZ }),
+  });
+
+  const colliders = Object.freeze([
+    Object.freeze({
+      id: `${spec.id}_col_plinth`,
+      kind: 'aabb',
+      layerMask: 1,
+      isTrigger: false,
+      ownerId: spec.id,
+      floorId: 0,
+      revision: 1,
+      bounds: Object.freeze({
+        min: Object.freeze({ x: round2(-halfX * 0.84), y: 0, z: round2(-halfZ * 0.84) }),
+        max: Object.freeze({ x: round2(halfX * 0.84), y: round2(maxY * 0.24), z: round2(halfZ * 0.84) }),
+      }),
+    }),
+    Object.freeze({
+      id: `${spec.id}_col_core`,
+      kind: 'aabb',
+      layerMask: 1,
+      isTrigger: false,
+      ownerId: spec.id,
+      floorId: 0,
+      revision: 1,
+      bounds: Object.freeze({
+        min: Object.freeze({ x: round2(-halfX * 0.56), y: round2(maxY * 0.24), z: round2(-halfZ * 0.56) }),
+        max: Object.freeze({ x: round2(halfX * 0.56), y: round2(maxY * 0.86), z: round2(halfZ * 0.56) }),
+      }),
+    }),
+  ]);
+
+  const interactionSockets = Object.freeze([
+    Object.freeze({
+      id: `${spec.id}_socket_explore`,
+      entityId: spec.id,
+      floorId: 0,
+      actionId: spec.landmarkSpawnMeta.interactionHookTag,
+      approachLocal: makeSocketTransform(`${spec.id}_approach`, 0, 0, round2(halfZ + 0.7)),
+      contactLocal: makeSocketTransform(`${spec.id}_contact`, 0, 0, round2(halfZ * 0.72)),
+      exitLocal: makeSocketTransform(`${spec.id}_exit`, 0, 0, round2(halfZ + 0.85)),
+      actorAnchor: 'feet',
+      approachRadius: 1.5,
+      facingTolerance: 0.8,
+      alignDuration: 0.25,
+      occupancy: 'free',
+      occupantId: null,
+      revision: 1,
+    }),
+  ]);
+
+  const budget = isProp
+    ? Object.freeze({
+        category: 'prop',
+        geometryMode: 'greedy_micro_voxel',
+        maxPrimitives: 64,
+        declaredPrimitives: 52,
+        maxVertices: 3200,
+        declaredVertices: 2900,
+        maxDrawCalls: 2,
+        declaredDrawCalls: 2,
+        sharedMaterialKeys: PROP_SHARED_MATERIALS,
+        instanced: true,
+        voxelSizeMeters: PROP_VOXEL_M,
+        usesSmoothPrimitives: false,
+        geometryPrimitives: ALLOWED_GEOMETRY_PRIMITIVES,
+      })
+    : Object.freeze({
+        category: 'biome_wonder',
+        geometryMode: 'greedy_micro_voxel',
+        maxPrimitives: 240,
+        declaredPrimitives: 172,
+        maxVertices: 18000,
+        declaredVertices: 12000,
+        maxDrawCalls: 4,
+        declaredDrawCalls: 3,
+        sharedMaterialKeys: WONDER_SHARED_MATERIALS,
+        instanced: false,
+        voxelSizeMeters: WONDER_VOXEL_M,
+        usesSmoothPrimitives: false,
+        geometryPrimitives: ALLOWED_GEOMETRY_PRIMITIVES,
+      });
+
+  const iconRecipe = Object.freeze({
+    recipeId: `icon_${spec.id}`,
+    assetId: spec.id,
+    track: 'atlas',
+    projection: 'orthographic',
+    geometryId: `geo_${spec.id}`,
+    azimuthDeg: 36,
+    elevationDeg: 28,
+    bakeResolutionPx: 256,
+    outputSizePx: 128,
+    cameraFramingRatio: 0.84,
+    safePaddingRatio: 0.08,
+    tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
+  });
+
+  return Object.freeze({
+    id: spec.id,
+    i18nKey,
+    i18nLoreKey,
+    name: spec.name,
+    nameEn: spec.nameEn,
+    lore: spec.lore,
+    category: spec.category,
+    domain: PACK_DOMAIN,
+    baseClass: spec.baseClass,
+    tags: spec.tags,
+    units: 'meter',
+    upAxis: '+Y',
+    forwardAxis: '+Z',
+    pivotOrigin: 'feet_bottom_center',
+    pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+    bounds,
+    colliders,
+    interactionSockets,
+    budget,
+    iconRecipe,
+    landmarkSpawnMeta: spec.landmarkSpawnMeta,
+    createInstance() {
+      return createLandmarkPolymorphicInstance(spec);
+    },
+    buildVisual(ctx = {}) {
+      return buildLandmarkVisual(spec, bounds, ctx);
+    },
+  });
+}
+
+const LANDMARK_ENTRIES = Object.freeze(
+  RANDOM_BIOME_LANDMARK_SPECS.map((spec) => createLandmarkEntry(spec))
+);
+
+export const pack = Object.freeze({
+  contractVersion: 1,
+  packId: PACK_ID,
+  packVersion: '1.0.0',
+  domain: PACK_DOMAIN,
+  polityIds: NINE_CANONICAL_POLITY_IDS,
+  baseClassesUsed: Object.freeze([
+    'BiomeAndLandformBase',
+    'ArchitecturalMassingAndDecayBase',
+    'OffshoreIslandAndSeaEncounterBase',
+  ]),
+  lazyLoadable: true,
+  entries: LANDMARK_ENTRIES,
+  async load(scope) {
+    const instances = LANDMARK_ENTRIES.map((entry) => entry.createInstance());
+    let disposed = false;
+    const loaded = Object.freeze({
+      packId: PACK_ID,
+      entries: LANDMARK_ENTRIES,
+      instances: Object.freeze(instances),
+      dispose() {
+        disposed = true;
+      },
+      get disposed() {
+        return disposed;
+      },
+    });
+    if (scope && typeof scope.onDispose === 'function') {
+      scope.onDispose(() => loaded.dispose());
+    }
+    return loaded;
+  },
+  registerInto(registry) {
+    if (!registry) {
+      throw new TypeError('WorldContentRegistry is required');
+    }
+    let count = 0;
+    for (const entry of LANDMARK_ENTRIES) {
+      const inst = entry.createInstance();
+      if (entry.baseClass === 'ArchitecturalMassingAndDecayBase') {
+        registry.registerArchitecturalMassingArchetype(inst);
+      } else if (entry.baseClass === 'OffshoreIslandAndSeaEncounterBase') {
+        registry.registerOffshoreIslandOrSeaEncounter(inst);
+      } else {
+        registry.registerBiome(inst);
+      }
+      count += 1;
+    }
+    return count;
+  },
+  dispose() {},
+});
+
+export default pack;

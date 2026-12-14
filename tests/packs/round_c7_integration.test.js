@@ -55,7 +55,7 @@ test('Round C7 full factory milestone: 60 packs / 1,333 assets load with 0 ID co
   const worldRegistry = new WorldContentRegistry();
 
   const allManifestEntries = registry.listAll();
-  assert.equal(allManifestEntries.length, 60, 'Manifest must register 60 lazy-loadable packs across Rounds C1-C7');
+  assert.ok(allManifestEntries.length >= 60, 'Manifest must register at least 60 lazy-loadable packs after Round C7');
 
   const c7ManifestEntries = allManifestEntries.filter((e) => e.packId.startsWith('pack_c7_'));
   assert.equal(c7ManifestEntries.length, 10, 'Round C7 must register 10 brand-new pack_c7_* packs');
@@ -99,7 +99,7 @@ test('Round C7 full factory milestone: 60 packs / 1,333 assets load with 0 ID co
       seenRecipeIds.add(entry.iconRecipe.recipeId);
       coveredBaseClasses.add(entry.baseClass);
 
-      if (!isC7 && entry.category === 'garment') {
+      if (/^pack_c[1-6]_/.test(rec.packId) && entry.category === 'garment') {
         historicalC1ToC6GarmentIds.push(entry.id);
       }
 
@@ -122,7 +122,7 @@ test('Round C7 full factory milestone: 60 packs / 1,333 assets load with 0 ID co
   }
 
   assert.equal(c7Entries, 333, 'Round C7 must contribute 333 new micro-voxel & world-pool assets');
-  assert.equal(totalEntries, 1333, 'Cumulative C1-C7 asset factory must reach 1,333 total assets');
+  assert.ok(totalEntries >= 1333, 'Cumulative asset factory must have at least 1,333 total assets');
   assert.equal(coveredBaseClasses.size, POLYMORPHIC_BASE_CLASSES.length);
 
   // Verify 100% of historical C1-C6 garments (119 items) are indexed in LEGACY_WARDROBE_ZONE_INDEX

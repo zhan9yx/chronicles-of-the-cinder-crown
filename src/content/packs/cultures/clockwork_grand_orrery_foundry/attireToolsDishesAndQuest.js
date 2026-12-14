@@ -828,7 +828,7 @@ export const PASTRY_AND_TEA_ENTRIES = Object.freeze([
           {
             stepId: `${FLASK_TEA_ID}_steep_bergamot`,
             method: 'parboil',
-            labelZh: '恒温闷泡佛手柑红茶并兑入温热鲜奶封瓶',
+            labelZh: '恒温闷泡红茶兑入温奶封瓶',
             checkSkill: '求生',
             checkDc: 10,
             mandatoryForEdibility: false,

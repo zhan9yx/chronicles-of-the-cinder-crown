@@ -514,7 +514,7 @@ const C2_GARMENT_SPECS = [
   {
     id: 'c2_ward_hat_astral_starlight_circlet',
     name: '星陨秘银星轨额冠',
-    nameEn: 'Starfall Mithril Starlight Circlet',
+    nameEn: 'Starfall Veinsilver Starlight Circlet',
     lore: '云顶星陨观星修会司星学者佩戴的秘银镂空额冠，正中嵌有折射星辉的棱晶尖峰，两侧耳畔垂落微缩黄铜星盘坠饰。',
     slot: 'headwear_hat',
     shellLayer: 2,

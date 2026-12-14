@@ -1177,7 +1177,7 @@ export const RELIC_ARTIFACT_SPECS = Object.freeze([
   Object.freeze({
     id: 'c5_rel_cracked_mithril_appraiser_loupe',
     name: '碎裂老会长秘银鉴定单镜',
-    nameEn: 'Cracked Elder-Guildmaster Mithril Appraiser Loupe',
+    nameEn: 'Cracked Elder-Guildmaster Veinsilver Appraiser Loupe',
     lore:
       '支立于阶梯胡桃木线脚与靛紫天鹅绒镜座上的前代公会老会长遗物：八角阶梯秘银镜圈侧面带可折叠副倍镜臂与刻度凹槽，主水晶镜片虽留有一道斜向裂纹，仍能映出伪装魔素真容。',
     polityId: 'neutral_clockwork_relic_expedition',

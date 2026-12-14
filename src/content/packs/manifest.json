@@ -1213,6 +1213,222 @@
         "neutral_clockwork_relic_expedition"
       ],
       "enabled": true
+    },
+    {
+      "packId": "pack_c8_random_biome_landmarks",
+      "domain": "biomes",
+      "packVersion": "1.0.0",
+      "modulePath": "./biomes/random_biome_landmarks/index.js",
+      "baseClassesUsed": [
+        "BiomeAndLandformBase",
+        "ArchitecturalMassingAndDecayBase",
+        "OffshoreIslandAndSeaEncounterBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "domain": "settlement_layouts",
+      "packVersion": "1.0.0",
+      "modulePath": "./settlement_layouts/living_town_streets_and_squares/index.js",
+      "baseClassesUsed": [
+        "SettlementLayoutPlannerBase",
+        "ArchitecturalBuildingBase",
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "kingdom_greyharbor_south",
+        "marches_ironthorn"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c8_interior_shops_and_guild_rooms",
+      "domain": "premises",
+      "packVersion": "1.0.0",
+      "modulePath": "./premises/interior_shops_and_guild_rooms/index.js",
+      "baseClassesUsed": [
+        "LeasablePremisesArchetypeBase",
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "domain": "cultures",
+      "packVersion": "1.0.0",
+      "modulePath": "./cultures/seasonal_festivals_and_fairs/index.js",
+      "baseClassesUsed": [
+        "PlaceableInteriorFurnishingBase",
+        "ArchitecturalBuildingBase",
+        "IsekaiRelicAndGuildArtifactBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "domain": "fauna",
+      "packVersion": "1.0.0",
+      "modulePath": "./fauna/ranch_livestock_pets_and_coops/index.js",
+      "baseClassesUsed": [
+        "NaturalFaunaSizeTierArchetypeBase",
+        "TameablePetArchetypeBase",
+        "IsekaiRelicAndGuildArtifactBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "domain": "relics_artifacts",
+      "packVersion": "1.0.0",
+      "modulePath": "./relics_artifacts/artisan_crafts_music_and_alchemy/index.js",
+      "baseClassesUsed": [
+        "IsekaiRelicAndGuildArtifactBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c8_warfront_and_calamity_setpieces",
+      "domain": "buildings_civic",
+      "packVersion": "1.0.0",
+      "modulePath": "./buildings_civic/warfront_and_calamity_setpieces/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalBuildingBase",
+        "ArchitecturalMassingAndDecayBase",
+        "FactionTerritoryBase",
+        "IsekaiRelicAndGuildArtifactBase",
+        "SeafaringVesselArchetypeBase"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "domain": "monsters",
+      "packVersion": "1.0.0",
+      "modulePath": "./monsters/mh_subspecies_and_endgame_gear/index.js",
+      "baseClassesUsed": [
+        "IsekaiMonsterEcologyArchetypeBase",
+        "IsekaiRelicAndGuildArtifactBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c8_deepwell_boss_arenas_and_relics",
+      "domain": "labyrinth_structures",
+      "packVersion": "1.0.0",
+      "modulePath": "./labyrinth_structures/deepwell_boss_arenas_and_relics/index.js",
+      "baseClassesUsed": [
+        "LabyrinthInhabitedStructureBase",
+        "SubterraneanStratumBiomeBase",
+        "IsekaiRelicAndGuildArtifactBase",
+        "QuestChainGraphBase",
+        "InterconnectedSagaThreadNodeBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c8_guild_commissions_and_chronicles",
+      "domain": "quests_factions",
+      "packVersion": "1.0.0",
+      "modulePath": "./quests_factions/guild_commissions_and_chronicles/index.js",
+      "baseClassesUsed": [
+        "QuestChainGraphBase",
+        "InterconnectedSagaThreadNodeBase",
+        "FactionTerritoryBase",
+        "IsekaiRelicAndGuildArtifactBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
     }
   ]
 }

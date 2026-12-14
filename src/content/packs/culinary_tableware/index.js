@@ -246,7 +246,7 @@ const CULINARY_SPECS = [
       {
         stepId: 'earplug_mute_crown',
         method: 'mute_earplugs',
-        labelZh: '塞紧蜂蜡耳塞拔根并立斩发声茎冠与麻痹须根',
+        labelZh: '塞紧蜂蜡拔根立斩茎冠须根',
         checkSkill: '求生',
         checkDc: 13,
         mandatoryForEdibility: true,
@@ -303,7 +303,7 @@ const CULINARY_SPECS = [
       {
         stepId: 'deshell_score_muscle',
         method: 'deshell',
-        labelZh: '撬甲取肉并斜切十字麦穗花刀以便猛火受热卷曲',
+        labelZh: '撬甲取肉斜切麦穗花刀猛炒',
         checkSkill: '巧手',
         checkDc: 12,
         mandatoryForEdibility: true,
@@ -313,7 +313,7 @@ const CULINARY_SPECS = [
       {
         stepId: 'season_shield_wok',
         method: 'parboil',
-        labelZh: '沸水刷洗盾甲内壁并以肥膘润锅祛除金属涩气',
+        labelZh: '沸水刷净甲壁肥膘润锅祛涩',
         checkSkill: '求生',
         checkDc: 11,
         mandatoryForEdibility: true,
@@ -380,7 +380,7 @@ const CULINARY_SPECS = [
       {
         stepId: 'soak_saponin_mandrake',
         method: 'mute_earplugs',
-        labelZh: '隔音削皮切块并以温盐水拔除表皮麻痹皂苷',
+        labelZh: '隔音削皮切块温盐水拔麻苷',
         checkSkill: '求生',
         checkDc: 13,
         mandatoryForEdibility: true,
@@ -440,7 +440,7 @@ const CULINARY_SPECS = [
       {
         stepId: 'bleed_petrify_tendon',
         method: 'bloodlet',
-        labelZh: '趁热挑断踝部石化毒囊血管放净灰血并以酸柠揉制',
+        labelZh: '挑断石化毒囊放血酸柠揉制',
         checkSkill: '医药',
         checkDc: 14,
         mandatoryForEdibility: true,
@@ -497,7 +497,7 @@ const CULINARY_SPECS = [
       {
         stepId: 'alkali_ash_neutralize',
         method: 'acid_neutralize',
-        labelZh: '以洁净草木灰碱水三度搓洗中和消化强酸并煮沸滤胶',
+        labelZh: '草木灰水搓洗中和强酸滤胶',
         checkSkill: '自然',
         checkDc: 12,
         mandatoryForEdibility: true,
@@ -557,7 +557,7 @@ const CULINARY_SPECS = [
       {
         stepId: 'scrape_mimic_glue_gland',
         method: 'detoxify',
-        labelZh: '彻底刮净伪舌强力黏液腺并以黄酒姜汁祛除腐木腥气',
+        labelZh: '刮净黏液腺配黄酒姜汁祛腥',
         checkSkill: '巧手',
         checkDc: 13,
         mandatoryForEdibility: true,
@@ -617,7 +617,7 @@ const CULINARY_SPECS = [
       {
         stepId: 'sun_brush_spore_gills',
         method: 'sun_dry',
-        labelZh: '轻拍菌褶抖落迷幻孢子粉并微晒收干多余水汽',
+        labelZh: '轻拍菌褶抖净孢粉微晒收干',
         checkSkill: '自然',
         checkDc: 11,
         mandatoryForEdibility: true,
@@ -677,7 +677,7 @@ const CULINARY_SPECS = [
       {
         stepId: 'chill_bleed_frostserpent',
         method: 'bloodlet',
-        labelZh: '活缔放血剥除寒霜硬鳞并以高度烈酒拭净表层寒毒',
+        labelZh: '活缔放血剥鳞烈酒拭净寒毒',
         checkSkill: '求生',
         checkDc: 14,
         mandatoryForEdibility: true,
@@ -734,7 +734,7 @@ const CULINARY_SPECS = [
       {
         stepId: 'excise_sulfur_fire_sac',
         method: 'detoxify',
-        labelZh: '精细剥离背脊硫磺火囊并以花椒料酒去尽硫腥',
+        labelZh: '剥离背脊火囊花椒料酒去腥',
         checkSkill: '医药',
         checkDc: 14,
         mandatoryForEdibility: true,
@@ -794,7 +794,7 @@ const CULINARY_SPECS = [
       {
         stepId: 'scald_glaze_stuff_truffle',
         method: 'parboil',
-        labelZh: '剔净猎砂烫皮挂蜂蜜脆皮水并在腹腔填实黑松露栗泥',
+        labelZh: '剔砂挂蜜脆皮腹填松露栗泥',
         checkSkill: '巧手',
         checkDc: 13,
         mandatoryForEdibility: true,
@@ -862,7 +862,7 @@ const CULINARY_SPECS = [
       {
         stepId: 'bleed_score_lamb_ribs',
         method: 'bloodlet',
-        labelZh: '顺肋骨花刀断筋放净膻血并以野韭花岩盐腌透',
+        labelZh: '顺肋断筋放血野韭岩盐腌透',
         checkSkill: '求生',
         checkDc: 12,
         mandatoryForEdibility: true,
@@ -922,7 +922,7 @@ const CULINARY_SPECS = [
       {
         stepId: 'pound_kraken_sucker_rings',
         method: 'deshell',
-        labelZh: '抠除触腕吸盘角质锯齿圈并木槌拍松肌纤维去沙吐水',
+        labelZh: '抠净吸盘角齿木槌拍松去沙',
         checkSkill: '求生',
         checkDc: 12,
         mandatoryForEdibility: true,
@@ -983,7 +983,7 @@ const CULINARY_SPECS = [
       {
         stepId: 'blanch_weed_alkaloid_detox',
         method: 'detoxify',
-        labelZh: '焯净沼鸭腥臊血沫并精确配伍温补百草中和沼泽瘴气',
+        labelZh: '焯净鸭腥血沫配百草解瘴气',
         checkSkill: '医药',
         checkDc: 12,
         mandatoryForEdibility: true,
@@ -1043,7 +1043,7 @@ const CULINARY_SPECS = [
       {
         stepId: 'filter_peat_fusel_lees',
         method: 'sun_dry',
-        labelZh: '恒温泥煤烟熏翻麦并以石英砂层滤除杂醇苦糟',
+        labelZh: '泥煤恒温熏麦石英砂滤苦糟',
         checkSkill: '求生',
         checkDc: 11,
         mandatoryForEdibility: true,
@@ -1103,7 +1103,7 @@ const CULINARY_SPECS = [
       {
         stepId: 'cold_strain_wild_bee_wax',
         method: 'detoxify',
-        labelZh: '以细密月光绢纱冷滤林间毒蜂蜡渣与生涩花粉刺',
+        labelZh: '细绢冷滤毒蜂蜡渣与花粉刺',
         checkSkill: '自然',
         checkDc: 11,
         mandatoryForEdibility: true,

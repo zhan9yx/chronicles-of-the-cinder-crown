@@ -1526,7 +1526,7 @@ export const SCRIPTORIUM_CULTURE_ENTRIES = Object.freeze([
       {
         stepId: 'sift_snow_rice_flour_chill',
         method: 'detoxify',
-        labelZh: '细筛熟糯米粉蒸制冰皮并剔净野生金桂花梗杂涩',
+        labelZh: '细筛熟粉蒸皮剔净金桂花梗',
         checkSkill: '巧手',
         checkDc: 11,
         mandatoryForEdibility: true,
@@ -1592,7 +1592,7 @@ export const SCRIPTORIUM_CULTURE_ENTRIES = Object.freeze([
       {
         stepId: 'rinse_pollen_simmer_anise',
         method: 'sun_dry',
-        labelZh: '低温阴干保留洋甘菊挥发香油并以初沸雪水轻洗浮尘',
+        labelZh: '低温阴干甘菊初沸雪水洗尘',
         checkSkill: '医药',
         checkDc: 11,
         mandatoryForEdibility: true,

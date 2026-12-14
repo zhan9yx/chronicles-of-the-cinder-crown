@@ -590,7 +590,7 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
   {
     id: 'c3_ca_wep_mithril_inlaid_greataxe',
     name: '秘银嵌纹双刃破岩战斧',
-    nameEn: 'Mithril-Inlaid Twin-Bit Rockbreaker Greataxe',
+    nameEn: 'Veinsilver-Inlaid Twin-Bit Rockbreaker Greataxe',
     lore: '铜砧山岳铁卫将领执掌的双刃重型破岩战斧，黑钢斧刃嵌有亮银山岳几何秘银纹，既可劈裂重甲亦可一击凿穿矿脉岩障。',
     category: 'weapon_tool',
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
@@ -802,7 +802,7 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
         {
           stepId: 'peat_smoke_malt_mash',
           method: 'sun_dry',
-          labelZh: '以地热泥煤慢烘高地黑麦芽提取烟熏麦汁',
+          labelZh: '地热泥煤慢烘黑麦提取麦汁',
           checkSkill: '巧手',
           checkDc: 10,
           mandatoryForEdibility: false,
@@ -957,13 +957,13 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
           branches: [
             {
               branchId: 'branch_balanced_civic_warmth',
-              labelZh: '启用双路减压阀均分地热，守护全城暖炉与酒坊生计',
+              labelZh: '开减压阀均分地热护城生计',
               worldMutations: { copperanvil_civic_geothermal_stable: true },
               standingDelta: 18,
             },
             {
               branchId: 'branch_max_arsenal_blast_furnace',
-              labelZh: '全压灌注军工试金高炉，提前产出精金重甲配额',
+              labelZh: '全压灌注高炉赶产重甲配额',
               worldMutations: { copperanvil_arsenal_overdrive: true },
               standingDelta: 12,
             },
