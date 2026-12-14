@@ -280,7 +280,9 @@ function convertHandleToThreeGroup(builtHandle, wireframe = false, lodLevel = 0)
     }
 
     // `buffers` array (e.g., culinary dishes, feasts, single-drawcall builders)
-    if (Array.isArray(node.buffers)) {
+    // Guard against double-rendering when a pack populates BOTH `buffers` and `children`!
+    const hasBuffers = Array.isArray(node.buffers) && node.buffers.length > 0;
+    if (hasBuffers) {
       for (const buf of node.buffers) {
         addRawGeo(buf, buf?.materialKey || node.materialKey || '', parent, null);
       }
@@ -288,32 +290,33 @@ function convertHandleToThreeGroup(builtHandle, wireframe = false, lodLevel = 0)
 
     // `lod0` / `lod1` / `lod2` named LOD sub-objects (e.g., C1 flora, C2 monsters, C3/C4 copperanvil)
     const lodObj = node[`lod${lodLevel}`] || node.lod0 || node.lod1 || null;
-    if (lodObj && typeof lodObj === 'object') {
+    if (!hasBuffers && lodObj && typeof lodObj === 'object') {
       walk(lodObj, parent);
     }
 
     // `geometryData` (e.g., flora, biomes, seasonal crops)
-    if (node.geometryData && typeof node.geometryData === 'object') {
+    if (!hasBuffers && node.geometryData && typeof node.geometryData === 'object') {
       walk(node.geometryData, parent);
     }
 
     // `mesh` object with `subMeshes` or direct buffers (e.g., C1 buildings_rural)
-    if (node.mesh && typeof node.mesh === 'object') {
+    const hasSubMeshes = Array.isArray(node.subMeshes) && node.subMeshes.length > 0;
+    if (!hasBuffers && node.mesh && typeof node.mesh === 'object') {
       walk(node.mesh, parent);
     }
-    if (Array.isArray(node.subMeshes)) {
+    if (!hasBuffers && hasSubMeshes) {
       for (const sm of node.subMeshes) {
         walk(sm, parent);
       }
     }
-    if (Array.isArray(node.meshes)) {
+    if (!hasBuffers && !hasSubMeshes && Array.isArray(node.meshes)) {
       for (const m of node.meshes) {
         walk(m, parent);
       }
     }
 
-    // Children hierarchy
-    if (Array.isArray(node.children) && node.children.length > 0) {
+    // Children hierarchy (only walk when node did not already emit consolidated buffers/subMeshes)
+    if (!hasBuffers && !hasSubMeshes && Array.isArray(node.children) && node.children.length > 0) {
       const subGroup = new THREE.Group();
       applyNodeTransform(subGroup, node);
       parent.add(subGroup);
@@ -371,6 +374,7 @@ class AssetMuseumViewer {
     this.currentLod = 0;
     this.autoSpin = true;
     this.wireframe = false;
+    this.showScaleRef = true;
     this.lightPresetIdx = 0;
 
     this.activeBuiltHandle = null;
@@ -386,8 +390,70 @@ class AssetMuseumViewer {
     this._initScene();
     this._bindControls();
     this._bindUi();
+    this._applyUrlParams();
+    window.__assetViewer = this;
     this._bootCatalog();
     this._animate();
+  }
+
+  _applyUrlParams() {
+    try {
+      const qs = new URLSearchParams(window.location.search);
+      if (qs.get('spin') === '0') {
+        this.autoSpin = false;
+        document.getElementById('btn-spin')?.classList.remove('active');
+      }
+      if (qs.get('scale') === '0') {
+        this.showScaleRef = false;
+        document.getElementById('btn-scale-ref')?.classList.remove('active');
+        if (this.scaleRefGroup) this.scaleRefGroup.visible = false;
+      }
+      if (qs.get('panel') === '0') {
+        const aside = document.querySelector('aside');
+        if (aside) aside.style.display = 'none';
+        const app = document.getElementById('app');
+        if (app) app.style.gridTemplateColumns = '1fr';
+      }
+      this._requestedAssetId = qs.get('asset') || null;
+    } catch (_err) {
+      this._requestedAssetId = null;
+    }
+  }
+
+  async selectById(assetId, options = {}) {
+    await this._catalogReadyPromise;
+    const idx = this.allEntries.findIndex((x) => x.entry.id === assetId);
+    if (idx < 0) return { ok: false, error: `Asset not found: ${assetId}` };
+    const item = this.allEntries[idx];
+    if (options.spin !== undefined) {
+      this.autoSpin = Boolean(options.spin);
+      document.getElementById('btn-spin')?.classList.toggle('active', this.autoSpin);
+    }
+    if (options.scaleRef !== undefined) {
+      this.showScaleRef = Boolean(options.scaleRef);
+      document.getElementById('btn-scale-ref')?.classList.toggle('active', this.showScaleRef);
+      if (this.scaleRefGroup) this.scaleRefGroup.visible = this.showScaleRef;
+    }
+    this._renderEntry(item);
+    if (typeof options.yaw === 'number') this.yaw = options.yaw;
+    if (typeof options.pitch === 'number') this.pitch = options.pitch;
+    if (typeof options.zoomFactor === 'number') this.distance *= options.zoomFactor;
+    // Force an immediate synchronous render frame so headless screenshots capture the exact state
+    const cosP = Math.cos(this.pitch);
+    this.camera.position.set(
+      this.target.x + Math.sin(this.yaw) * cosP * this.distance,
+      this.target.y + Math.sin(this.pitch) * this.distance,
+      this.target.z + Math.cos(this.yaw) * cosP * this.distance
+    );
+    this.camera.lookAt(this.target);
+    this.renderer.render(this.scene, this.camera);
+    return {
+      ok: true,
+      id: item.entry.id,
+      name: item.entry.name,
+      packId: item.packId,
+      stats: this.activeConverted?.stats || null,
+    };
   }
 
   _initScene() {
@@ -412,13 +478,15 @@ class AssetMuseumViewer {
     this.sunLight = new THREE.DirectionalLight(0xfff0d4, 1.65);
     this.sunLight.position.set(12, 20, 14);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(1024, 1024);
+    this.sunLight.shadow.mapSize.set(2048, 2048);
+    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.normalBias = 0.03;
     this.sunLight.shadow.camera.near = 1;
     this.sunLight.shadow.camera.far = 80;
-    this.sunLight.shadow.camera.left = -22;
-    this.sunLight.shadow.camera.right = 22;
-    this.sunLight.shadow.camera.top = 22;
-    this.sunLight.shadow.camera.bottom = -22;
+    this.sunLight.shadow.camera.left = -16;
+    this.sunLight.shadow.camera.right = 16;
+    this.sunLight.shadow.camera.top = 16;
+    this.sunLight.shadow.camera.bottom = -16;
     this.scene.add(this.sunLight);
 
     this.rimLight = new THREE.DirectionalLight(0x7cb4ff, 0.65);
@@ -440,6 +508,10 @@ class AssetMuseumViewer {
     this.turntableGroup = new THREE.Group();
     this.scene.add(this.turntableGroup);
 
+    // 1.75m human scale reference figurine (exact KinematicCapsule height=1.75m, radius=0.30m)
+    this.scaleRefGroup = this._buildHumanScaleRef();
+    this.scene.add(this.scaleRefGroup);
+
     window.addEventListener('resize', () => {
       const w = this.host.clientWidth;
       const h = Math.max(1, this.host.clientHeight);
@@ -447,6 +519,32 @@ class AssetMuseumViewer {
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(w, h);
     });
+  }
+
+  _buildHumanScaleRef() {
+    const g = new THREE.Group();
+    const matBody = new THREE.MeshStandardMaterial({ color: 0xd9a752, roughness: 0.65, flatShading: true });
+    const matHead = new THREE.MeshStandardMaterial({ color: 0xf0d6b4, roughness: 0.72, flatShading: true });
+    const matBoot = new THREE.MeshStandardMaterial({ color: 0x4b3b2c, roughness: 0.85, flatShading: true });
+    const parts = [
+      // Legs (0.00m -> 0.82m)
+      { geo: [0.18, 0.82, 0.20], pos: [-0.11, 0.41, 0], mat: matBoot },
+      { geo: [0.18, 0.82, 0.20], pos: [0.11, 0.41, 0], mat: matBoot },
+      // Torso (0.82m -> 1.42m)
+      { geo: [0.44, 0.60, 0.24], pos: [0, 1.12, 0], mat: matBody },
+      // Arms
+      { geo: [0.14, 0.56, 0.16], pos: [-0.30, 1.10, 0], mat: matBody },
+      { geo: [0.14, 0.56, 0.16], pos: [0.30, 1.10, 0], mat: matBody },
+      // Head (1.42m -> 1.75m exact top!)
+      { geo: [0.28, 0.33, 0.28], pos: [0, 1.585, 0], mat: matHead },
+    ];
+    for (const p of parts) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(...p.geo), p.mat);
+      m.position.set(...p.pos);
+      m.castShadow = true;
+      g.add(m);
+    }
+    return g;
   }
 
   _bindControls() {
@@ -515,6 +613,11 @@ class AssetMuseumViewer {
       e.target.classList.toggle('active', this.wireframe);
       if (this.currentIndex >= 0) this._renderEntry(this.filteredEntries[this.currentIndex]);
     });
+    document.getElementById('btn-scale-ref').addEventListener('click', (e) => {
+      this.showScaleRef = !this.showScaleRef;
+      e.target.classList.toggle('active', this.showScaleRef);
+      if (this.scaleRefGroup) this.scaleRefGroup.visible = this.showScaleRef;
+    });
     for (const lod of [0, 1, 2]) {
       document.getElementById(`btn-lod${lod}`).addEventListener('click', () => {
         this.currentLod = lod;
@@ -574,7 +677,12 @@ class AssetMuseumViewer {
     return null;
   }
 
-  async _bootCatalog() {
+  _bootCatalog() {
+    this._catalogReadyPromise = this._bootCatalogInternal();
+    return this._catalogReadyPromise;
+  }
+
+  async _bootCatalogInternal() {
     this._setStatus(`正在索引 ${this.packManifestEntries.length} 个素材包...`);
 
     // Build pack dropdown & domain filter chips immediately
@@ -636,6 +744,10 @@ class AssetMuseumViewer {
     }
 
     this._applyFilter(true);
+    if (this._requestedAssetId) {
+      const match = this.allEntries.find((x) => x.entry.id === this._requestedAssetId);
+      if (match) this._renderEntry(match);
+    }
     this._setStatus('');
   }
 
@@ -758,6 +870,23 @@ class AssetMuseumViewer {
     converted.group.position.z -= center.z;
     if (Number.isFinite(box.min.y)) {
       converted.group.position.y -= box.min.y;
+    }
+
+    // Dynamically fit shadow frustum to asset size (eliminates Shadow Acne on small props!)
+    const shadowHalf = Math.max(1.5, Math.min(26, radius * 1.6));
+    this.sunLight.shadow.camera.left = -shadowHalf;
+    this.sunLight.shadow.camera.right = shadowHalf;
+    this.sunLight.shadow.camera.top = shadowHalf;
+    this.sunLight.shadow.camera.bottom = -shadowHalf;
+    this.sunLight.shadow.normalBias = Math.max(0.006, shadowHalf * 0.0022);
+    this.sunLight.shadow.camera.updateProjectionMatrix();
+
+    // Position the 1.75m human scale reference neatly to the left-front (clear of bottom-right inspector card)
+    if (this.scaleRefGroup) {
+      this.scaleRefGroup.visible = this.showScaleRef;
+      const offsetX = -Math.max(0.85, size.x * 0.5 + 0.75);
+      const offsetZ = Math.max(0.45, size.z * 0.35);
+      this.scaleRefGroup.position.set(offsetX, 0, offsetZ);
     }
 
     const radius = Math.max(0.5, size.length() * 0.5);
