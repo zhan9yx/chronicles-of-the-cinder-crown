@@ -116,7 +116,17 @@ import {
 } from './simulation/index.js';
 import { createLazyAssetQueue } from './assets/LazyAssetQueue.js';
 import { createIconLoadPolicy } from './assets/IconLoadPolicy.js';
-import VoxelIconRenderer from './ui/VoxelIsometricIconRenderer.js';
+import {
+  AtlasManifestLoader,
+  SHARED_ATLAS_MANIFEST_LOADER,
+  GarmentDyeTintCompositor,
+  resolveItemAtlasSprite,
+  resolveGarmentAtlasSprite
+} from './assets/atlas/index.js';
+import VoxelIconRenderer, {
+  setVoxelIconRuntimePolicy,
+  getVoxelIconRuntimeStats
+} from './ui/VoxelIsometricIconRenderer.js';
 import {
   SECONDS_PER_HOUR,
   SECONDS_PER_DAY,
@@ -491,6 +501,51 @@ import {
   savePersistedGraphicsSettings,
   normalizeGraphicsDhSettings
 } from './ui/DiegeticHudController.js';
+import {
+  DESIGN_TOKENS,
+  Z_INDEX_BUDGET,
+  applyRootDesignTokens
+} from './ui/design/index.js';
+import {
+  ModalManager,
+  FocusManager,
+  createModalManager,
+  createFocusManager
+} from './ui/runtime/index.js';
+import {
+  HUD_MODES,
+  normalizeHudMode,
+  auditAll140WardrobeAtlasMappings,
+  resolveGarmentAtlasKey
+} from './ui/hud/index.js';
+import {
+  GLOBAL_GLYPH_REGISTRY,
+  GLOBAL_GLYPH_SPRITE_SHEET,
+  DEFAULT_SPRITE_SHEET_DOM_ID,
+  mountGlyphSpriteSheet,
+  unmountGlyphSpriteSheet,
+  hasGlyph,
+  renderGlyphSvg
+} from './ui/glyphs/index.js';
+import {
+  toDisplayItem,
+  toDisplayItemList,
+  formatShortDisplayNameZh,
+  resolveAuthoritativeBalanceGp,
+  buildPurchaseMealCommand,
+  submitPurchaseMealIntent,
+  consumeProductionResult,
+  submitAuctionSettlementIntent,
+  toNetworkStateView,
+  extractVerifiedPeers
+} from './ui/adapters/index.js';
+import {
+  MapDomainResolver,
+  SubterraneanFogMapModel,
+  PortraitProvider,
+  SPATIAL_DOMAIN_IDS,
+  normalizeMapDomainKey
+} from './ui/maps/index.js';
 import {
   LiveWorldMinimapWidget,
   CANONICAL_COLOSSAL_BOSS_BATTLEGROUNDS
@@ -1214,7 +1269,9 @@ class CinderCrownSteamApp {
     this._readHouseJournalIds = new Set();
     this._spawnedIsekaiCastIds = new Set();
 
-    // 5. Mount Zero-Emoji Diegetic HUD with 12-Race / 12-Class Creator
+    // 5. Mount Zero-Emoji Diegetic HUD with 12-Race / 12-Class Creator & Wave 4 Visual/UI Systems
+    this._appDomCleanupFns = [];
+    this._initWave4VisualAndMapProviders();
     this.cachedSaveSlots = (SAVE_SLOT_DEFINITIONS || []).map((d) => ({
       slotId: d.slotId || d.id,
       slotLabel: d.slotLabel || d.label || d.slotId,
@@ -1228,15 +1285,24 @@ class CinderCrownSteamApp {
       graphicsSettings: this.graphicsSettings
     });
     this.hud.app = this;
+    this._ensureGlyphSpriteSheetMounted(typeof document !== 'undefined' ? document : null);
+    this._initModalAndFocusManager({
+      documentRef: typeof document !== 'undefined' ? document : undefined,
+      worldClock: this.worldClock
+    });
     this._bindHudCallbacks();
     if (typeof document !== 'undefined') {
-      document.addEventListener('atlas:enter-labyrinth-stratum', (ev) => {
+      const onAtlasEnterLabyrinth = (ev) => {
         const det = ev?.detail || {};
         queueMicrotask(() => {
           this._handleAtlasEnterLabyrinthStratumEvent(det);
         });
-      });
-      document.addEventListener('click', (ev) => {
+      };
+      document.addEventListener('atlas:enter-labyrinth-stratum', onAtlasEnterLabyrinth);
+      this._appDomCleanupFns.push(() =>
+        document.removeEventListener('atlas:enter-labyrinth-stratum', onAtlasEnterLabyrinth)
+      );
+      const onDocumentClick = (ev) => {
         const locateSagaBtn = ev.target?.closest?.('[data-saga-locate-atlas]');
         if (locateSagaBtn && !ev.defaultPrevented) {
           ev.preventDefault();
@@ -1304,8 +1370,10 @@ class CinderCrownSteamApp {
         const title = enterBtn.getAttribute('data-focus-title') || '地下迷宫生态层';
         this.hud?.closeCodex?.();
         this.enterDungeonMeshiStratum(targetFloor, null, { gateId, entranceId, title });
-      });
-      document.addEventListener('atlas:focus', (ev) => {
+      };
+      document.addEventListener('click', onDocumentClick);
+      this._appDomCleanupFns.push(() => document.removeEventListener('click', onDocumentClick));
+      const onAtlasFocus = (ev) => {
         const det = ev?.detail;
         if (det && Number.isFinite(Number(det.x)) && Number.isFinite(Number(det.z))) {
           queueMicrotask(() => {
@@ -1320,7 +1388,9 @@ class CinderCrownSteamApp {
             }
           });
         }
-      });
+      };
+      document.addEventListener('atlas:focus', onAtlasFocus);
+      this._appDomCleanupFns.push(() => document.removeEventListener('atlas:focus', onAtlasFocus));
     }
 
     this.minimap = new LiveWorldMinimapWidget({
@@ -1497,7 +1567,13 @@ class CinderCrownSteamApp {
           if (this.gameLifecycle && this.gameLifecycle.currentState === 'BOOT_PRELOAD') {
             this.gameLifecycle.transitionTo('TITLE_SCREEN').catch(() => null);
           }
-          this.iconLoadPolicy?.setLifecycleState?.('TITLE_SCREEN');
+          this._syncIconLifecyclePhase('TITLE_SCREEN');
+          this.hud?.renderTitleAndCreator?.({
+            ...this._buildTitleConfig(),
+            hasSave: this.hasSaveSlot,
+            recentSaveSummary: shell?.recentSaveSummary || null,
+            isScanningSaves: false
+          });
           return this.bootCoordinator.showTitle({
             renderer: this.renderer3d?.renderer || null,
             renderInitialFrame: true
@@ -1518,6 +1594,10 @@ class CinderCrownSteamApp {
       };
       window.addEventListener('pointerdown', resumeLoop, { passive: true });
       window.addEventListener('keydown', resumeLoop, { passive: true });
+      this._appDomCleanupFns?.push?.(() => {
+        window.removeEventListener('pointerdown', resumeLoop);
+        window.removeEventListener('keydown', resumeLoop);
+      });
     }
     if (this._showcaseGate.enabled) {
       this._installCinderCrownDebugTourApi();
@@ -1566,8 +1646,13 @@ class CinderCrownSteamApp {
       difficultyModes: Object.values(DIFFICULTY_MODES),
       difficultyMode: this.difficultyMode,
       onStartGame: (form) => this._startCampaignFromCreator(form),
-      onCreateCharacter: (opts = {}) => this.openCharacterCreationWizardFlow(opts),
-      onContinueGame: () => this._continueMostRecentCampaign(),
+      onCreateCharacter: (payload = {}) => this._handleCreateCharacterCallback(payload),
+      onContinueGame: () => this.continueCampaign(),
+      onLoadSave: () => {
+        this._refreshSaveSlotsCache?.();
+        this.hud?.openCodex?.('saves', this._buildCodexData?.());
+      },
+      onExitGame: () => this._handleExitGameRequest(),
       onSeedChange: (newSeed) => {
         this.setCampaignDraftSeed(newSeed || 'CINDER-7042-GORGE');
         this.bootCoordinator?.titleStage?.markDirty?.();
@@ -1592,9 +1677,14 @@ class CinderCrownSteamApp {
 
     this.hud.setCallbacks({
       onStartGame: (form) => this._startCampaignFromCreator(form),
-      onCreateCharacter: (opts = {}) => this.openCharacterCreationWizardFlow(opts),
+      onCreateCharacter: (payload = {}) => this._handleCreateCharacterCallback(payload),
       onOpenCharacterCreator: (opts = {}) => this.openCharacterCreationWizardFlow(opts),
-      onContinueGame: () => this._continueMostRecentCampaign(),
+      onContinueGame: () => this.continueCampaign(),
+      onLoadSave: () => {
+        this._refreshSaveSlotsCache?.();
+        this.hud?.openCodex?.('saves', this._buildCodexData?.());
+      },
+      onExitGame: () => this._handleExitGameRequest(),
       onSelectPartyMember: (memberId) => this._selectPartyMember(memberId),
       onUseAbility: (ability, idx, isArmed) => this._onHotbarAbilityClicked(ability, idx, isArmed),
       onEndTurn: () => this._endCurrentCombatTurn(),
@@ -1781,6 +1871,7 @@ class CinderCrownSteamApp {
     if (this._fishingOverlayOpen) {
       this._closeFishingOverlaySession();
     }
+    this.modalManager?.closeAll?.('cancelled');
     this.popModalInputContext?.();
     this.popDialogueInputContext?.();
   }
@@ -2369,6 +2460,435 @@ class CinderCrownSteamApp {
         this._altHighlightHeld = false;
       }
     });
+
+    // Wave 4 I4 (WP-04-02 / WP-04-03): Bind ModalManager & HUD semantic input contexts cleanly onto InputContextStack
+    this._modalInputRouterBridge = this._createModalInputRouterBridge();
+    if (this.modalManager && !this.modalManager.disposed) {
+      this.modalManager.setInputRouter(this._modalInputRouterBridge);
+    }
+    this._bindHudInputContext();
+  }
+
+  _initWave4VisualAndMapProviders(options = {}) {
+    const doc = options.documentRef || (typeof document !== 'undefined' ? document : null);
+    if (doc?.documentElement?.style && typeof doc.documentElement.style.setProperty === 'function') {
+      try {
+        applyRootDesignTokens(doc.documentElement);
+      } catch (_e) {}
+    }
+    if (!this.mapDomainResolver || options.resetMapDomainResolver) {
+      this.mapDomainResolver = options.mapDomainResolver || new MapDomainResolver();
+    }
+    if (!this.portraitProvider || options.resetPortraitProvider) {
+      this.portraitProvider = options.portraitProvider || new PortraitProvider({ maxEntries: 256 });
+    }
+    if (this._coopConnectionState === undefined) {
+      this._coopConnectionState = 'DISCONNECTED';
+      this._coopVerifiedPeers = [];
+      this._coopErrorReasonZh = null;
+      this._coopPendingHandshake = false;
+    }
+    if (this._activeInteriorBuildingId === undefined) {
+      this._activeInteriorBuildingId = null;
+      this._activeInteriorRoomId = null;
+      this._activeFloatingIslandId = null;
+    }
+    return {
+      designTokens: DESIGN_TOKENS,
+      zIndexBudget: Z_INDEX_BUDGET,
+      mapDomainResolver: this.mapDomainResolver,
+      portraitProvider: this.portraitProvider
+    };
+  }
+
+  _ensureGlyphSpriteSheetMounted(doc = typeof document !== 'undefined' ? document : null) {
+    if (!doc || typeof doc.getElementById !== 'function' || !doc.body) {
+      return null;
+    }
+    const domId = DEFAULT_SPRITE_SHEET_DOM_ID || 'cc-glyph-sprite-sheet';
+    const existingList =
+      typeof doc.querySelectorAll === 'function'
+        ? Array.from(doc.querySelectorAll(`#${domId}`))
+        : [];
+    if (existingList.length > 0) {
+      const primary = existingList[0];
+      for (let i = 1; i < existingList.length; i += 1) {
+        existingList[i]?.remove?.();
+      }
+      if (primary.parentNode !== doc.body) {
+        if (doc.body.firstChild && typeof doc.body.insertBefore === 'function') {
+          doc.body.insertBefore(primary, doc.body.firstChild);
+        } else if (typeof doc.body.appendChild === 'function') {
+          doc.body.appendChild(primary);
+        }
+      }
+      this._glyphSpriteSheetEl = primary;
+      return primary;
+    }
+    const mounted = mountGlyphSpriteSheet(doc);
+    this._glyphSpriteSheetEl = mounted;
+    this._ownsGlyphSpriteMount = Boolean(mounted);
+    return mounted;
+  }
+
+  _createModalInputRouterBridge() {
+    const app = this;
+    return {
+      push(ctx) {
+        if (!app.inputStack || app.inputStack.disposed) return null;
+        const origHandle = typeof ctx?.handle === 'function' ? ctx.handle : null;
+        const adaptedCtx = {
+          ...ctx,
+          priority: Number.isFinite(ctx?.priority) ? ctx.priority : InputContextPriority.MODAL_UI,
+          handle(action) {
+            if (!origHandle) return Boolean(ctx?.blocking);
+            if (action && action.id === INPUT_ACTIONS.CANCEL_OR_MENU) {
+              return origHandle({ ...action, id: 'ui_cancel' });
+            }
+            return origHandle(action);
+          },
+          onExit() {
+            ctx?.onExit?.();
+            app._syncWorldClockPauseTokens?.();
+          }
+        };
+        const token = app.inputStack.push(adaptedCtx);
+        app.playerMovementController?.resetTransientInput?.('modal_open');
+        app.cameraOrbitController?.resetTransientInput?.();
+        app._syncWorldClockPauseTokens?.();
+        return token;
+      },
+      pop(tokenOrId) {
+        if (!app.inputStack || app.inputStack.disposed) return false;
+        const ok =
+          typeof tokenOrId?.release === 'function'
+            ? tokenOrId.release()
+            : Boolean(app.inputStack.pop?.(tokenOrId));
+        app._syncWorldClockPauseTokens?.();
+        return ok;
+      },
+      get activeContext() {
+        return app.inputStack?.getActiveContext?.() || null;
+      }
+    };
+  }
+
+  _initModalAndFocusManager(options = {}) {
+    if (this.modalManager && !this.modalManager.disposed) {
+      if (options.worldClock) this.modalManager.setWorldClock(options.worldClock);
+      if (this._modalInputRouterBridge) this.modalManager.setInputRouter(this._modalInputRouterBridge);
+      return this.modalManager;
+    }
+    const doc = options.documentRef || (typeof document !== 'undefined' ? document : undefined);
+    const portalParent =
+      options.portalParent || (doc && doc.body ? doc.body : undefined);
+    const worldRoot =
+      options.worldRoot !== undefined
+        ? options.worldRoot
+        : doc && typeof doc.getElementById === 'function'
+          ? doc.getElementById('app') || null
+          : null;
+
+    this.focusManager =
+      options.focusManager instanceof FocusManager
+        ? options.focusManager
+        : createFocusManager({ documentRef: doc });
+
+    this.modalManager = createModalManager({
+      documentRef: doc,
+      portalParent,
+      worldRoot,
+      worldClock: options.worldClock || this.worldClock || null,
+      inputRouter: options.inputRouter || this._modalInputRouterBridge || null,
+      focusManager: this.focusManager
+    });
+    return this.modalManager;
+  }
+
+  _bindHudInputContext() {
+    if (!this.inputStack || this.inputStack.disposed) return null;
+    if (this._hudInputToken) {
+      this._hudInputToken.release?.();
+      this._hudInputToken = null;
+    }
+    if (!this.hud || typeof this.hud.createInputContext !== 'function') return null;
+
+    const baseCtx = this.hud.createInputContext({
+      id: 'hud.chrome',
+      priority: InputContextPriority.EXPLORATION - 5,
+      blocking: false,
+      owner: 'DiegeticHudController'
+    });
+    const origHandle = typeof baseCtx.handle === 'function' ? baseCtx.handle.bind(baseCtx) : null;
+    this._hudInputToken = this.inputStack.push({
+      ...baseCtx,
+      handle: (action) => {
+        if (!origHandle || !action) return false;
+        const rawId = typeof action === 'string' ? action : action.id;
+        if (typeof rawId === 'string') {
+          const barMatch = rawId.match(/^action_bar_([1-9])$/);
+          if (barMatch) {
+            return origHandle({
+              ...(typeof action === 'object' ? action : { phase: 'pressed' }),
+              id: `hotbar.slot.${barMatch[1]}`
+            });
+          }
+        }
+        return origHandle(action);
+      }
+    });
+    return this._hudInputToken;
+  }
+
+  _handleCreateCharacterCallback(payload = {}) {
+    const isCampaignDraftPayload = Boolean(
+      payload &&
+        typeof payload === 'object' &&
+        (typeof payload.getSnapshot === 'function' ||
+          (payload.character && typeof payload.character === 'object') ||
+          payload.draftId ||
+          payload.stepStatuses ||
+          (payload.raceId && payload.classId))
+    );
+    if (isCampaignDraftPayload) {
+      return this._startCampaignFromCreator(payload);
+    }
+    return this.openCharacterCreationWizardFlow(payload);
+  }
+
+  _handleExitGameRequest() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.__TAURI__?.process?.exit === 'function') {
+        window.__TAURI__.process.exit(0);
+        return true;
+      }
+    } catch (_e) {}
+    return this.returnToTitle({ saveBeforeExit: false });
+  }
+
+  _resolveActiveHudMode() {
+    if (this.hud?.state?.ccWizardOpen) return 'creator';
+    if (this.inTitleFlythrough) return 'title';
+    if (
+      this.interactiveDialogueUi?._isOpen ||
+      this.modalManager?.isOpen?.('interactive_npc_dialogue') ||
+      this.hud?.state?.mode === 'dialogue'
+    ) {
+      return 'dialogue';
+    }
+    if (this.combat?.inCombat || this.combatService?.inCombat) return 'combat';
+    if (this.hud?.v11Panels?.isBardicInstrumentPlaybarOpen?.()) return 'bardic';
+    if (this._isV19SeafaringActive?.()) return 'maritime';
+    if (this.labyrinthController?.isInsideLabyrinth?.()) return 'dungeon';
+    if (this.mountController?.isMounted) return 'mounted';
+    return 'exploration';
+  }
+
+  _syncHudMode(explicitMode = null) {
+    if (!this.hud || typeof this.hud.setHudMode !== 'function') return null;
+    const nextMode = explicitMode
+      ? normalizeHudMode(explicitMode, this._resolveActiveHudMode())
+      : this._resolveActiveHudMode();
+    return this.hud.setHudMode(nextMode);
+  }
+
+  resolveDisplayItem(rawEntry, options = {}) {
+    return toDisplayItem(rawEntry, options.catalogLookup, options);
+  }
+
+  getActorPortrait(actorDescriptor, sizeTier = 'md', options = {}) {
+    if (!this.portraitProvider) {
+      this.portraitProvider = new PortraitProvider({ maxEntries: 256 });
+    }
+    let enriched = actorDescriptor;
+    if (actorDescriptor && typeof actorDescriptor === 'object') {
+      const heroId = this.party?.[0]?.id || 'hero_0';
+      const isHero =
+        actorDescriptor === this.party?.[0] ||
+        actorDescriptor.id === heroId ||
+        actorDescriptor.actorId === 'player';
+      if (isHero && this.wardrobeSystem && !actorDescriptor.fashionLoadout) {
+        const outfitSummary = this.wardrobeSystem.getActorOutfitSummary?.('player') || null;
+        if (outfitSummary?.slots) {
+          enriched = {
+            ...actorDescriptor,
+            fashionLoadout: outfitSummary.slots
+          };
+        }
+      }
+    }
+    return this.portraitProvider.get(enriched, sizeTier, options);
+  }
+
+  invalidateActorPortrait(actorIdOrDescriptor) {
+    let removed = 0;
+    if (this.portraitProvider && typeof this.portraitProvider.invalidateActor === 'function') {
+      removed += this.portraitProvider.invalidateActor(actorIdOrDescriptor);
+    }
+    if (typeof PortraitProvider.invalidateActor === 'function') {
+      removed += PortraitProvider.invalidateActor(actorIdOrDescriptor);
+    }
+    return removed;
+  }
+
+  _resolveCurrentMapDomainContext(hero = null, focusPt = null) {
+    const unit = hero || this._getSelectedUnit?.() || this.party?.[0] || null;
+    const pt =
+      focusPt ||
+      unit?.position ||
+      this.renderer3d?.cameraController?.target ||
+      { x: 0, y: 0, z: 0 };
+
+    const inDungeon = Boolean(this.labyrinthController?.isInsideLabyrinth?.());
+    const isAtSea = Boolean(!inDungeon && this._isV19SeafaringActive?.());
+    const inInterior = Boolean(
+      !inDungeon &&
+        !isAtSea &&
+        (this._activeInteriorBuildingId ||
+          this._activeInteriorRoomId ||
+          this.spatialWorld?.activeDomainId === SpatialDomainId.INTERIOR_INSTANCE)
+    );
+    const onFloatingIsland = Boolean(
+      !inDungeon &&
+        !inInterior &&
+        !isAtSea &&
+        (this._activeFloatingIslandId || Number(pt?.y ?? 0) >= 165)
+    );
+
+    let domainId = SPATIAL_DOMAIN_IDS.OVERWORLD;
+    let domainKey = 'overworld';
+    let floorIndex = 0;
+    let dungeonId = null;
+    let dungeonNameZh = null;
+    let fogModel = null;
+
+    if (inDungeon) {
+      domainId = SPATIAL_DOMAIN_IDS.SUBTERRANEAN;
+      domainKey = 'subterranean';
+      const rawFloor = Math.max(1, Math.trunc(Number(this.labyrinthController?.activeFloorData?.floorNumber || 1)));
+      floorIndex = -rawFloor;
+      dungeonId = String(
+        this.labyrinthController?.activeSession?.labyrinthId ||
+          this.labyrinthController?.activeSession?.id ||
+          `labyrinth_${this.seed || 'default'}`
+      );
+      dungeonNameZh =
+        this.labyrinthController?.activeSession?.labyrinthNameZh ||
+        this.currentRegionName ||
+        '幽暗迷宫石窟';
+      if (!this.mapDomainResolver) {
+        this.mapDomainResolver = new MapDomainResolver();
+      }
+      fogModel = this.mapDomainResolver.getOrCreateFogModel(dungeonId);
+      fogModel.revealAtPosition(floorIndex, Number(pt?.x || 0), Number(pt?.z || 0), 14.0);
+    } else if (inInterior) {
+      domainId = SPATIAL_DOMAIN_IDS.INTERIOR_INSTANCE;
+      domainKey = 'interior';
+      floorIndex = Number.isInteger(unit?.floorId) ? unit.floorId : (this.activeInteriorFloor ?? 0);
+    } else if (isAtSea) {
+      domainId = SPATIAL_DOMAIN_IDS.VESSEL_DECK;
+      domainKey = 'maritime';
+    } else if (onFloatingIsland) {
+      domainId = SPATIAL_DOMAIN_IDS.FLOATING_ISLAND;
+      domainKey = 'floating_island';
+    }
+
+    return {
+      domainId,
+      domainKey,
+      spatialDomainId: domainId,
+      floorIndex,
+      inDungeon,
+      inInterior,
+      isAtSea,
+      onFloatingIsland,
+      dungeonId,
+      dungeonNameZh,
+      fogModel,
+      interiorBuildingId: this._activeInteriorBuildingId || null,
+      activeInteriorRoomId: this._activeInteriorRoomId || null,
+      activeVesselId: isAtSea ? this.maritimeDirector?.activeVessel?.id || 'active_vessel' : null,
+      vesselNameZh: isAtSea ? this.maritimeDirector?.activeVessel?.nameZh || null : null,
+      floatingIslandId: this._activeFloatingIslandId || null,
+      playerPos: pt,
+      altitudeMeters: Number(pt?.y ?? 0)
+    };
+  }
+
+  serializeSubterraneanFogMaps() {
+    if (!this.mapDomainResolver?._fogModelsByDungeonId) return {};
+    const out = {};
+    for (const [dungeonId, model] of this.mapDomainResolver._fogModelsByDungeonId.entries()) {
+      if (model && typeof model.serialize === 'function') {
+        out[dungeonId] = model.serialize();
+      }
+    }
+    return out;
+  }
+
+  hydrateSubterraneanFogMaps(fogSnapshots = {}) {
+    if (!fogSnapshots || typeof fogSnapshots !== 'object') return 0;
+    if (!this.mapDomainResolver) {
+      this.mapDomainResolver = new MapDomainResolver();
+    }
+    let hydratedCount = 0;
+    for (const [dungeonId, snap] of Object.entries(fogSnapshots)) {
+      if (!snap || typeof snap !== 'object') continue;
+      this.mapDomainResolver.getOrCreateFogModel(dungeonId, snap);
+      hydratedCount += 1;
+    }
+    return hydratedCount;
+  }
+
+  getAuthoritativeCoopNetworkSnapshot() {
+    const rawState = {
+      connectionState: this._coopConnectionState || 'DISCONNECTED',
+      pendingHandshake: Boolean(this._coopPendingHandshake),
+      verifiedPeers: Array.isArray(this._coopVerifiedPeers) ? this._coopVerifiedPeers : [],
+      roomCode: this.coopSession?.roomId || this._coopRoomCode || '',
+      errorReasonZh: this._coopErrorReasonZh || null,
+      coopSession: this.coopSession || null
+    };
+    return toNetworkStateView(rawState);
+  }
+
+  applyAuthoritativeCoopNetworkState(networkSnapshot = {}) {
+    if (!networkSnapshot || typeof networkSnapshot !== 'object') {
+      return this.getAuthoritativeCoopNetworkSnapshot();
+    }
+    if (networkSnapshot.connectionState) {
+      this._coopConnectionState = String(networkSnapshot.connectionState).trim().toUpperCase();
+    }
+    if (networkSnapshot.pendingHandshake !== undefined) {
+      this._coopPendingHandshake = Boolean(networkSnapshot.pendingHandshake);
+    }
+    if (Array.isArray(networkSnapshot.verifiedPeers) || Array.isArray(networkSnapshot.peers)) {
+      this._coopVerifiedPeers = extractVerifiedPeers(networkSnapshot);
+    }
+    if (networkSnapshot.roomCode || networkSnapshot.roomId) {
+      this._coopRoomCode = String(networkSnapshot.roomCode || networkSnapshot.roomId).trim();
+    }
+    if (networkSnapshot.errorReasonZh !== undefined || networkSnapshot.error !== undefined) {
+      this._coopErrorReasonZh = networkSnapshot.errorReasonZh ?? networkSnapshot.error ?? null;
+    }
+    const view = toNetworkStateView({
+      ...networkSnapshot,
+      connectionState: this._coopConnectionState,
+      pendingHandshake: this._coopPendingHandshake,
+      verifiedPeers: this._coopVerifiedPeers,
+      roomCode: this._coopRoomCode || this.coopSession?.roomId || '',
+      errorReasonZh: this._coopErrorReasonZh
+    });
+    this.hud?.v11Panels?.applyAuthoritativeCoopNetworkState?.({
+      ...networkSnapshot,
+      connectionState: view.canonicalState,
+      connected: view.isConnected,
+      pendingHandshake: view.viewState === 'signaling' || view.viewState === 'handshaking',
+      verifiedPeers: view.peers,
+      roomCode: view.roomCode !== '--' ? view.roomCode : '',
+      errorReasonZh: view.errorReasonZh
+    });
+    return view;
   }
 
   pushModalInputContext(id = 'modal_ui', options = {}) {
@@ -2504,6 +3024,22 @@ class CinderCrownSteamApp {
 
   _isAnyRuntimeModalOpen() {
     return Boolean(
+      this.modalManager?.isAnyOpen?.() ||
+      this.hud?.state?.codexOpen ||
+      this._guildModalActive ||
+      this._cookingModalActive ||
+      this._tradeModalActive ||
+      this._labyrinthModalActive ||
+      this._seasonWeatherPopoverActive ||
+      this._mountStableModalActive ||
+      this._homesteadModalActive ||
+      this._encounterModalActive ||
+      this._fishingOverlayOpen
+    );
+  }
+
+  _isLegacyRuntimeModalOpen() {
+    return Boolean(
       this.hud?.state?.codexOpen ||
       this._guildModalActive ||
       this._cookingModalActive ||
@@ -2520,9 +3056,10 @@ class CinderCrownSteamApp {
   _syncDynamicInputContexts() {
     if (!this.inputStack || this.inputStack.disposed) return;
 
-    // Synchronize HUD/legacy modals into blocking MODAL_UI priority context
-    const modalOpen = this._isAnyRuntimeModalOpen();
-    if (modalOpen && !this._autoHudModalToken && !(this._modalInputTokens?.length > 0)) {
+    // Synchronize legacy HUD modals into blocking MODAL_UI priority context when not managed by ModalManager
+    const legacyModalOpen = this._isLegacyRuntimeModalOpen();
+    const modalManagedByPortal = Boolean(this.modalManager?.isAnyOpen?.());
+    if (legacyModalOpen && !modalManagedByPortal && !this._autoHudModalToken && !(this._modalInputTokens?.length > 0)) {
       this._autoHudModalToken = this.inputStack.push({
         id: 'hud_modal_sync',
         priority: InputContextPriority.MODAL_UI,
@@ -2538,18 +3075,23 @@ class CinderCrownSteamApp {
           return false;
         }
       });
-    } else if (!modalOpen && this._autoHudModalToken) {
+    } else if ((!legacyModalOpen || modalManagedByPortal) && this._autoHudModalToken) {
       this._autoHudModalToken.release();
       this._autoHudModalToken = null;
     }
 
-    // Synchronize dialogue state into blocking CUTSCENE_DIALOGUE priority context
+    // Synchronize dialogue state into blocking CUTSCENE_DIALOGUE priority context unless ModalManager owns it
+    const dialogueOwnedByPortal = Boolean(
+      this.modalManager &&
+        this.interactiveDialogueUi?.modalManager === this.modalManager &&
+        this.modalManager.isOpen?.(this.interactiveDialogueUi._modalId || 'interactive_npc_dialogue')
+    );
     const dialogueOpen = Boolean(
       this.interactiveDialogueUi?._isOpen || this.hud?.state?.mode === 'dialogue'
     );
-    if (dialogueOpen && !this._dialogueInputToken) {
+    if (dialogueOpen && !dialogueOwnedByPortal && !this._dialogueInputToken) {
       this.pushDialogueInputContext('dialogue_sync');
-    } else if (!dialogueOpen && this._dialogueInputToken) {
+    } else if ((!dialogueOpen || dialogueOwnedByPortal) && this._dialogueInputToken) {
       this.popDialogueInputContext();
     }
   }
@@ -2978,6 +3520,7 @@ class CinderCrownSteamApp {
     if (!this.appResourceScope || this.appResourceScope.disposed) {
       this.appResourceScope = createResourceScope({ id: 'cinder_crown_app' });
     }
+    const initialPhase = options.initialLifecycleState || 'BOOT_PRELOAD';
     this.lazyAssetQueue = createLazyAssetQueue({
       maxConcurrency: options.maxConcurrency ?? 4,
       frameBudgetMs: options.frameBudgetMs ?? 2.0,
@@ -2988,16 +3531,42 @@ class CinderCrownSteamApp {
     this.iconLoadPolicy = createIconLoadPolicy({
       queue: this.lazyAssetQueue,
       lifecycle: this.gameLifecycle || null,
-      initialLifecycleState: options.initialLifecycleState || 'BOOT_PRELOAD',
+      initialLifecycleState: initialPhase,
       defaultMaxPrefetch: options.defaultMaxPrefetch ?? 16,
       defaultResolver:
         options.defaultResolver ||
         ((iconId) => VoxelIconRenderer.getVoxelIconDataUrl(iconId, 64)),
       resourceScope: this.appResourceScope
     });
+    this.atlasManifestLoader =
+      options.atlasManifestLoader ||
+      new AtlasManifestLoader({
+        queue: this.lazyAssetQueue,
+        policy: this.iconLoadPolicy,
+        initialLifecycleState: initialPhase,
+        maxResidentPages: options.maxResidentPages ?? 6
+      });
+    this.garmentDyeCompositor = this.atlasManifestLoader.compositor;
+    setVoxelIconRuntimePolicy({
+      lifecyclePhase: initialPhase,
+      allowDevFallbackRasterize: false,
+      atlasLoader: this.atlasManifestLoader
+    });
     this.guardedVoxelIconRenderer =
       this.iconLoadPolicy.createGuardedVoxelRendererAdapter(VoxelIconRenderer);
     return this.iconLoadPolicy;
+  }
+
+  _syncIconLifecyclePhase(nextPhase) {
+    const phase = String(nextPhase || 'IN_GAME').trim();
+    this.iconLoadPolicy?.setLifecycleState?.(phase);
+    this.atlasManifestLoader?.setLifecycleState?.(phase);
+    setVoxelIconRuntimePolicy({
+      lifecyclePhase: phase,
+      allowDevFallbackRasterize: false,
+      atlasLoader: this.atlasManifestLoader || SHARED_ATLAS_MANIFEST_LOADER
+    });
+    return phase;
   }
 
   prewarmVoxelIconCache(iconIds = VoxelIconRenderer.VOXEL_ICON_IDS, size = 64) {
@@ -3014,16 +3583,64 @@ class CinderCrownSteamApp {
     return this.iconLoadPolicy.schedulePanelIcons(spec);
   }
 
+  scheduleAtlasPanelPages(spec = {}) {
+    if (!this.atlasManifestLoader) {
+      this._initAssetAndIconPolicies({ initialLifecycleState: this.lifecycleState });
+    }
+    return this.atlasManifestLoader.scheduleVisiblePanelPages(spec);
+  }
+
+  resolveItemAtlasIcon(itemIdOrKey, options = {}) {
+    if (!this.atlasManifestLoader) {
+      return resolveItemAtlasSprite(itemIdOrKey, options);
+    }
+    return this.atlasManifestLoader.resolveItemAtlasSprite(itemIdOrKey, options);
+  }
+
+  resolveGarmentAtlasIcon(garmentId, primaryDyeId = null, secondaryDyeId = null, options = {}) {
+    if (!this.atlasManifestLoader) {
+      return resolveGarmentAtlasSprite(garmentId, primaryDyeId, secondaryDyeId, options);
+    }
+    return this.atlasManifestLoader.resolveGarmentAtlasSprite(
+      garmentId,
+      primaryDyeId,
+      secondaryDyeId,
+      options
+    );
+  }
+
+  compositeGarmentAtlasIconAsync(garmentId, primaryDyeId = null, secondaryDyeId = null, options = {}) {
+    if (!this.atlasManifestLoader) {
+      this._initAssetAndIconPolicies({ initialLifecycleState: this.lifecycleState });
+    }
+    return this.atlasManifestLoader.compositeGarmentIconAsync(
+      garmentId,
+      primaryDyeId,
+      secondaryDyeId,
+      options
+    );
+  }
+
   onPanelIconsClosed(panelId) {
-    if (!this.iconLoadPolicy) return 0;
-    return this.iconLoadPolicy.onPanelClosed(panelId);
+    const atlasCancelled = this.atlasManifestLoader?.closePanel?.(panelId) || 0;
+    const policyCancelled = this.iconLoadPolicy ? this.iconLoadPolicy.onPanelClosed(panelId) : 0;
+    return Math.max(atlasCancelled, policyCancelled);
   }
 
   verifyBootIconBudget() {
     if (!this.iconLoadPolicy) {
       this._initAssetAndIconPolicies();
     }
-    return this.iconLoadPolicy.verifyBootBudget();
+    const baseBudget = this.iconLoadPolicy.verifyBootBudget();
+    const atlasStats = this.atlasManifestLoader?.getStats?.() || null;
+    const voxelStats = getVoxelIconRuntimeStats();
+    return {
+      ...baseBudget,
+      atlasPageLoads: atlasStats?.pageLoads ?? 0,
+      blockedBootPageLoads: atlasStats?.blockedBootPageLoads ?? 0,
+      runtimeVoxelRasterizations: voxelStats.runtimeVoxelRasterizations ?? 0,
+      webglRenderersCreated: atlasStats?.webglRenderersCreated ?? 0
+    };
   }
 
   _initWorldClock(initialClockState = null, options = {}) {
@@ -3108,6 +3725,9 @@ class CinderCrownSteamApp {
       });
     }
     syncDayFromClock();
+    if (this.modalManager && !this.modalManager.disposed) {
+      this.modalManager.setWorldClock(this.worldClock);
+    }
     return this.worldClock;
   }
 
@@ -3193,21 +3813,28 @@ class CinderCrownSteamApp {
             'EXIT'
           ].includes(lcState))
     );
-    const isModalActive = Boolean(
-      this._isAnyRuntimeModalOpen?.() ||
+    const modalOwnedByPortal = Boolean(this.modalManager?.isAnyOpen?.());
+    const isLegacyModalActive = Boolean(
+      this._isLegacyRuntimeModalOpen?.() ||
         (this._modalInputTokens?.length > 0) ||
-        this.inputStack?.isModalActive?.()
+        (!modalOwnedByPortal && this.inputStack?.isModalActive?.())
+    );
+    const dialogueOwnedByPortal = Boolean(
+      this.modalManager &&
+        this.interactiveDialogueUi?.modalManager === this.modalManager &&
+        this.modalManager.isOpen?.(this.interactiveDialogueUi._modalId || 'interactive_npc_dialogue')
     );
     const isDialogueActive = Boolean(
-      this.interactiveDialogueUi?._isOpen ||
-        this.hud?.state?.mode === 'dialogue' ||
-        this._dialogueInputToken ||
+      (!dialogueOwnedByPortal &&
+        (this.interactiveDialogueUi?._isOpen ||
+          this.hud?.state?.mode === 'dialogue' ||
+          this._dialogueInputToken)) ||
         this.dialogueSession?.state === 'ACTIVE'
     );
     const isCombatActive = Boolean(this.combat?.inCombat || this.combatService?.inCombat);
 
     syncSlot('title', isTitleOrNonPlayable, 'system', 'title_screen');
-    syncSlot('modal', isModalActive, 'modal', 'runtime_modal');
+    syncSlot('modal', isLegacyModalActive, 'modal', 'runtime_modal');
     syncSlot('dialogue', isDialogueActive, 'dialogue', 'active_dialogue');
     syncSlot('combat', isCombatActive, 'combat_freeze', 'turn_based_combat');
   }
@@ -3224,9 +3851,12 @@ class CinderCrownSteamApp {
       (nested?.spawnWorldPos && typeof nested.spawnWorldPos === 'object' ? nested.spawnWorldPos : null) ||
       { x: -5.4, y: 0, z: 4.6 };
 
-    // 1. CampaignDraft instance
-    if (typeof input.getSnapshot === 'function') {
-      const snap = input.getSnapshot();
+    // 1. CampaignDraft instance OR flat canonical CampaignDraft snapshot (WP-04-03 CreatorWizardView)
+    if (
+      typeof input.getSnapshot === 'function' ||
+      (input.character && typeof input.character === 'object')
+    ) {
+      const snap = typeof input.getSnapshot === 'function' ? input.getSnapshot() : input;
       const charOpts = {};
       if (options.id) charOpts.id = options.id;
       if (Number.isInteger(options.startingLevel)) charOpts.startingLevel = options.startingLevel;
@@ -4205,7 +4835,12 @@ class CinderCrownSteamApp {
     });
 
     this.iconLoadPolicy?.bindLifecycle?.(this.gameLifecycle);
-    this._unsubLifecycleState = this.gameLifecycle.onStateChange(() => {
+    this._unsubLifecycleState = this.gameLifecycle.onStateChange((nextState) => {
+      if (typeof nextState === 'string') {
+        this._syncIconLifecyclePhase(nextState);
+      } else if (typeof nextState?.to === 'string') {
+        this._syncIconLifecyclePhase(nextState.to);
+      }
       this._syncWorldClockPauseTokens();
     });
 
@@ -4241,7 +4876,9 @@ class CinderCrownSteamApp {
     const res = await this.gameLifecycle.startNewCampaign(normalizedDraft, options);
     if (res?.ok && res.session) {
       this.inTitleFlythrough = false;
+      this._syncIconLifecyclePhase('IN_GAME');
       this.hud?.hideTitleScreen?.();
+      this._syncHudMode();
       this.minimap?.setVisible?.(true);
       this._syncWorldClockPauseTokens();
     }
@@ -4253,7 +4890,9 @@ class CinderCrownSteamApp {
       const res = await this.gameLifecycle.continueCampaign(options);
       if (res?.ok && res.session) {
         this.inTitleFlythrough = false;
+        this._syncIconLifecyclePhase('IN_GAME');
         this.hud?.hideTitleScreen?.();
+        this._syncHudMode();
         this.minimap?.setVisible?.(true);
         this._syncWorldClockPauseTokens();
       }
@@ -4277,7 +4916,9 @@ class CinderCrownSteamApp {
       });
       if (res?.ok && res.session) {
         this.inTitleFlythrough = false;
+        this._syncIconLifecyclePhase('IN_GAME');
         this.hud?.hideTitleScreen?.();
+        this._syncHudMode();
         this.minimap?.setVisible?.(true);
         this._syncWorldClockPauseTokens();
       }
@@ -4291,6 +4932,9 @@ class CinderCrownSteamApp {
 
   async returnToTitle(options = {}) {
     this._closeAllV10Modals?.();
+    this.modalManager?.closeAll?.('owner_disposed');
+    this.popModalInputContext?.();
+    this.popDialogueInputContext?.();
     this.inputRouter?.resetTransientInput?.('return_to_title');
     this.playerMovementController?.resetTransientInput?.('return_to_title');
     this.approachInteractController?.cancel?.('RETURN_TO_TITLE');
@@ -4313,6 +4957,13 @@ class CinderCrownSteamApp {
 
     this.inTitleFlythrough = true;
     this._worldBuiltFormKey = null;
+    this._activeInteriorBuildingId = null;
+    this._activeInteriorRoomId = null;
+    this._activeFloatingIslandId = null;
+    this.portraitProvider?.clear?.();
+    this.mapDomainResolver = new MapDomainResolver();
+    this.hud?.setTitleVisible?.(true);
+    this.hud?.setHudMode?.('title');
     this.minimap?.setVisible?.(false);
     if (this._activeSessionId) {
       this.gpuResourceRegistry?.disposeSession?.(this._activeSessionId, {
@@ -4320,7 +4971,7 @@ class CinderCrownSteamApp {
       });
       this._activeSessionId = null;
     }
-    this.iconLoadPolicy?.setLifecycleState?.('TITLE_SCREEN');
+    this._syncIconLifecyclePhase('TITLE_SCREEN');
     this._syncWorldClockPauseTokens();
     this.bootCoordinator?.returnToTitle?.({
       renderer: this.renderer3d?.renderer || null,
@@ -4392,6 +5043,32 @@ class CinderCrownSteamApp {
       }
       this._clockPauseSlots.clear();
     }
+    if (Array.isArray(this._appDomCleanupFns)) {
+      while (this._appDomCleanupFns.length > 0) {
+        const fn = this._appDomCleanupFns.pop();
+        try {
+          fn?.();
+        } catch (_e) {}
+      }
+    }
+    if (this._ownsGlyphSpriteMount && typeof document !== 'undefined') {
+      unmountGlyphSpriteSheet(document);
+      this._ownsGlyphSpriteMount = false;
+      this._glyphSpriteSheetEl = null;
+    }
+    this.interactiveDialogueUi?.dispose?.();
+    this.hud?.v10Ui?.dispose?.();
+    this.hud?.v11Panels?.dispose?.();
+    this.modalManager?.dispose?.();
+    this.focusManager?.dispose?.();
+    this._hudInputToken?.release?.();
+    this._hudInputToken = null;
+    this.portraitProvider?.clear?.();
+    this.atlasManifestLoader?.dispose?.();
+    setVoxelIconRuntimePolicy({
+      lifecyclePhase: 'IN_GAME',
+      atlasLoader: SHARED_ATLAS_MANIFEST_LOADER
+    });
     this._disposeUnifiedSpatialPhysicsChain?.('APP_DISPOSE');
     this._disposeTier0SessionServices();
     this.sessionCoordinator?.dispose?.();
@@ -9334,8 +10011,9 @@ class CinderCrownSteamApp {
       this.audio.setMusicMood('explore');
     }
 
-    if (form.difficultyMode && DIFFICULTY_MODES[form.difficultyMode]) {
-      this.difficultyMode = form.difficultyMode;
+    const targetDifficulty = form.difficultyId || form.difficultyMode;
+    if (targetDifficulty && DIFFICULTY_MODES[targetDifficulty]) {
+      this.difficultyMode = targetDifficulty;
     }
 
     const resolvedSeed = form.seed || this.seed;
@@ -9350,8 +10028,10 @@ class CinderCrownSteamApp {
     this._rebuildWorldForSeed(resolvedSeed, form);
     this._applyV19CharacterCreationRecord(form, { skipRebuild: true, playAdmirePose: true });
     this.inTitleFlythrough = false;
+    this._syncIconLifecyclePhase('IN_GAME');
     this._syncWorldClockPauseTokens?.();
     this.hud.hideTitleScreen();
+    this._syncHudMode();
     this.minimap?.setVisible?.(true);
     this._syncBootCoordinatorEnterGame(form, { skipCreatorRecordApply: true });
 
@@ -9432,6 +10112,7 @@ class CinderCrownSteamApp {
       fishingCookingState: this.fishingCookingManager.serialize(),
       tradeState: this.tradeSystem.serialize(),
       labyrinthState: this.labyrinthController?.serialize?.() || null,
+      subterraneanFogMaps: this.serializeSubterraneanFogMaps?.() || {},
       seasonWeatherState: this.weather3d?.getState?.() || null,
       kingdomSettlementsState: this.worldDirector?.kingdomDirector?.serializeState?.() || null,
       mountStableState: this.mountController?.serialize?.() || null,
@@ -9907,6 +10588,9 @@ class CinderCrownSteamApp {
         this._enterLabyrinthCameraAndEntityMode();
       }
     }
+    if (data.subterraneanFogMaps && typeof data.subterraneanFogMaps === 'object') {
+      this.hydrateSubterraneanFogMaps?.(data.subterraneanFogMaps);
+    }
     if (restoreBundle.v19AppearanceSpec && this.party[0]) {
       this.party[0].v19AppearanceSpec = { ...restoreBundle.v19AppearanceSpec };
     }
@@ -10157,6 +10841,15 @@ class CinderCrownSteamApp {
 
     const abilities = this._buildCuratedV19NineCategoryQuickbar(unit, rawAbilities);
 
+    const baseMoveMeters = Number.isFinite(Number(unit.baseMoveSpeedMeters))
+      ? Number(unit.baseMoveSpeedMeters)
+      : Number(unit.baseMoveSpeed ?? 9.0);
+    const moveRemMeters = this.combat?.inCombat
+      ? Number.isFinite(Number(unit.moveRemainingMeters))
+        ? Number(unit.moveRemainingMeters)
+        : Number(unit.moveRemaining ?? 0)
+      : baseMoveMeters;
+
     return {
       ...unit,
       ac,
@@ -10166,12 +10859,14 @@ class CinderCrownSteamApp {
       guildRank: this.guildSystem?.isRegistered ? this.guildSystem.currentRank : null,
       mealBuffName: this.activeMealBuff?.dishName || null,
       icon: unit.icon || 'icon_sword',
+      moveRemainingMeters: moveRemMeters,
+      baseMoveSpeedMeters: baseMoveMeters,
       resources: {
         action: this.combat?.inCombat ? unit.action : 1,
         bonus: this.combat?.inCombat ? unit.bonusAction : 1,
         reaction: this.combat?.inCombat ? unit.reaction : 1,
-        move: this.combat?.inCombat ? unit.moveRemaining : unit.baseMoveSpeed || 9.0,
-        maxMove: unit.baseMoveSpeed || 9.0
+        move: moveRemMeters,
+        maxMove: baseMoveMeters
       },
       spellSlots,
       concentration: unit.concentratingOn
@@ -10389,11 +11084,31 @@ class CinderCrownSteamApp {
     }));
 
     const heroMesh = (hero ? this.worldEntities.find((e) => e.id === hero.id)?.mesh : null) || null;
+    const mapDomainCtx = this._resolveCurrentMapDomainContext(hero);
 
     return {
       hero,
       heroMesh,
       partyGold: this.gold,
+      domainId: mapDomainCtx.domainId,
+      domainKey: mapDomainCtx.domainKey,
+      spatialDomainId: mapDomainCtx.spatialDomainId,
+      floorIndex: mapDomainCtx.floorIndex,
+      inDungeon: mapDomainCtx.inDungeon,
+      inInterior: mapDomainCtx.inInterior,
+      isAtSea: mapDomainCtx.isAtSea,
+      onFloatingIsland: mapDomainCtx.onFloatingIsland,
+      dungeonId: mapDomainCtx.dungeonId,
+      dungeonNameZh: mapDomainCtx.dungeonNameZh,
+      fogModel: mapDomainCtx.fogModel,
+      interiorBuildingId: mapDomainCtx.interiorBuildingId,
+      activeInteriorRoomId: mapDomainCtx.activeInteriorRoomId,
+      activeVesselId: mapDomainCtx.activeVesselId,
+      vesselNameZh: mapDomainCtx.vesselNameZh,
+      floatingIslandId: mapDomainCtx.floatingIslandId,
+      playerPos: mapDomainCtx.playerPos,
+      altitudeMeters: mapDomainCtx.altitudeMeters,
+      mapDomainResolver: this.mapDomainResolver || null,
       clues,
       truthUnlocked: Boolean(snap.activeMainQuest),
       revelation: snap.activeMainQuest
@@ -10469,6 +11184,7 @@ class CinderCrownSteamApp {
       mountSnapshot: this.mountController?.getHudSnapshot?.() || null,
       labyrinthSnapshot: this.labyrinthController?.getHudSnapshot?.() || null
     });
+    this._syncHudMode();
 
     const swView = this._buildSeasonWeatherViewData();
     this.hud?.updateSeasonWeatherBadge?.(swView);
@@ -14686,26 +15402,41 @@ class CinderCrownSteamApp {
         this.minimap.setVisible(!this.hud?.state?.codexOpen);
         const curLoc = this.worldDirector.getAllWorldLocations(true)[this.currentRegionIdx];
         const focusPt = hero?.position || camTarget;
-        const minimapFeatures = this.worldDirector.getNearbyMinimapFeatures(focusPt.x, focusPt.z, 160);
-        this.minimap.update({
-          playerPos: focusPt,
-          cameraYaw: yaw,
-          macroGraph: this.macroGraph,
-          locations: this.worldDirector.getAllWorldLocations(true),
-          entities: this.worldEntities,
-          patrols: this.factionSim?.patrolSquads || [],
-          minimapFeatures,
-          kingdomSettlements: minimapFeatures.kingdomSettlements,
-          activeKingdom: minimapFeatures.activeKingdom,
-          labyrinthGates: minimapFeatures.labyrinthGates,
-          homesteads: minimapFeatures.homesteads,
-          guildBranches: minimapFeatures.guildBranches,
-          fishingSpots: minimapFeatures.fishingSpots,
-          cookingStations: minimapFeatures.cookingStations,
-          fauna: minimapFeatures.fauna,
-          regionName: curLoc?.nameZh || '剑湾北境',
-          seed: this.seed
-        });
+        const domainCtx = this._resolveCurrentMapDomainContext(hero, focusPt);
+        const isOverworldDomain = domainCtx.domainKey === 'overworld';
+        const minimapFeatures = isOverworldDomain
+          ? this.worldDirector.getNearbyMinimapFeatures(focusPt.x, focusPt.z, 160)
+          : {};
+        this.minimap.update(
+          {
+            ...domainCtx,
+            playerPos: focusPt,
+            cameraYaw: yaw,
+            macroGraph: isOverworldDomain ? this.macroGraph : null,
+            locations: isOverworldDomain ? this.worldDirector.getAllWorldLocations(true) : [],
+            entities: this.worldEntities,
+            patrols: isOverworldDomain ? this.factionSim?.patrolSquads || [] : [],
+            minimapFeatures,
+            kingdomSettlements: isOverworldDomain ? minimapFeatures.kingdomSettlements : [],
+            activeKingdom: isOverworldDomain ? minimapFeatures.activeKingdom : null,
+            labyrinthGates: isOverworldDomain ? minimapFeatures.labyrinthGates : [],
+            homesteads: isOverworldDomain ? minimapFeatures.homesteads : [],
+            guildBranches: isOverworldDomain ? minimapFeatures.guildBranches : [],
+            fishingSpots: isOverworldDomain ? minimapFeatures.fishingSpots : [],
+            cookingStations: isOverworldDomain ? minimapFeatures.cookingStations : [],
+            fauna: isOverworldDomain ? minimapFeatures.fauna : [],
+            regionName: isOverworldDomain
+              ? curLoc?.nameZh || '剑湾北境'
+              : domainCtx.dungeonNameZh || this.currentRegionName || '幽暗地域迷宫',
+            seed: this.seed,
+            mapDomainResolver: this.mapDomainResolver || null
+          },
+          {
+            minFrameIntervalMs: 100,
+            domainId: domainCtx.domainId,
+            floorIndex: domainCtx.floorIndex
+          }
+        );
       }
     } else if (this.minimap) {
       this.minimap.setVisible(false);
@@ -21831,6 +22562,28 @@ class CinderCrownSteamApp {
       floorIndex: targetFloor
     });
     const syncInfo = this._syncLabyrinthStratumHudAndAcoustics({ immediate: true });
+    if (this.minimap) {
+      const heroNow = this._getSelectedUnit?.() || this.party?.[0] || null;
+      const domainCtx = this._resolveCurrentMapDomainContext(heroNow);
+      this.minimap.update(
+        {
+          ...domainCtx,
+          locations: [],
+          kingdomSettlements: [],
+          homesteads: [],
+          guildBranches: [],
+          fishingSpots: [],
+          cookingStations: [],
+          fauna: [],
+          macroGraph: null,
+          regionName: domainCtx.dungeonNameZh || `地下第 ${targetFloor} 生态层`,
+          seed: this.seed,
+          mapDomainResolver: this.mapDomainResolver || null,
+          force: true
+        },
+        { minFrameIntervalMs: 100, domainId: domainCtx.domainId, floorIndex: domainCtx.floorIndex }
+      );
+    }
     this._syncHud();
 
     const stratumName = syncInfo?.payload?.stratumNameZh || `地下第 ${targetFloor} 生态层`;
@@ -21857,9 +22610,12 @@ class CinderCrownSteamApp {
   exitDungeonToSurface() {
     if (!this.labyrinthController?.isInsideLabyrinth?.()) {
       this._syncLabyrinthStratumHudAndAcoustics({ immediate: true });
+      this._syncHudMode();
       return { ok: true, alreadyOnSurface: true };
     }
-    return this._exitLabyrinthFlow(true);
+    const res = this._exitLabyrinthFlow(true);
+    this._syncHudMode();
+    return res;
   }
 
   _applyV18MealWeatherAndLabyrinthTacticalBuffs(mealBuff, dmRecipe = null) {
@@ -23716,12 +24472,17 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
       this.interactiveDialogueUi = new InteractiveDialogueModalUI({
         director: this.npcDialogueDirector,
         mountParent: mountEl,
+        modalManager: this.modalManager || undefined,
+        worldClock: this.worldClock || null,
+        inputRouter: this._modalInputRouterBridge || null,
+        focusManager: this.focusManager || null,
         onOpenServiceCounter: (payload) => this._routeNpcServiceCounterJump(payload),
         onGiftConsumed: (giftPayload) => this._handleV19DialogueGiftConsumed(giftPayload),
         onHirelingInvited: (hirePayload) => this._handleV19DialogueHirelingInvited(hirePayload),
         onCameraPoseUpdated: (pose) => this._applyV19DialogueCameraPose(pose),
         onDialogueClosed: () => {
           this.renderer3d?.exitDialogueCamera?.();
+          this._syncWorldClockPauseTokens?.();
           this._syncHud();
         }
       });
@@ -24475,6 +25236,20 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
     }
 
     const outfitSummary = this.wardrobeSystem?.getActorOutfitSummary?.('player') || null;
+    if (hero && outfitSummary?.slots) {
+      hero.fashionLoadout = { ...outfitSummary.slots };
+      if (outfitSummary.slots.headwear_hat) {
+        hero.headgear = outfitSummary.slots.headwear_hat.garmentId || outfitSummary.slots.headwear_hat.id || '';
+      } else {
+        hero.headgear = '';
+      }
+      if (outfitSummary.slots.upper_outfit) {
+        hero.primaryDyeId = outfitSummary.slots.upper_outfit.primaryDyeId || '';
+        hero.accentDyeId = outfitSummary.slots.upper_outfit.accentDyeId || '';
+      }
+      // Surgical per-actor LRU portrait invalidation on dye/headwear/outfit change (0 unrelated evictions)
+      this.invalidateActorPortrait(hero);
+    }
     const equippedInstrumentId =
       this.bardicDirector?.equippedByActorId?.get?.('player') || 'oak_lute';
     const isPlayingMusic = Boolean(this.hud?.v11Panels?.isBardicInstrumentPlaybarOpen?.());
@@ -25135,10 +25910,17 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
       this._applyV19DialogueCameraPose(camPose, npcPos, hero.position);
     }
     this._activeV19DialogueEntity = ent;
-    this.pushDialogueInputContext?.('v19_over_shoulder_dialogue', {
-      onClose: () => this.closeV19OverShoulderNpcDialogue()
-    });
+    const managedByPortal = Boolean(
+      this.modalManager && this.interactiveDialogueUi?.modalManager === this.modalManager
+    );
+    if (!managedByPortal) {
+      this.pushDialogueInputContext?.('v19_over_shoulder_dialogue', {
+        onClose: () => this.closeV19OverShoulderNpcDialogue()
+      });
+    }
+    this.hud?.setHudMode?.('dialogue');
     this.interactiveDialogueUi.openDialogue(npcId, playerContext);
+    this._syncWorldClockPauseTokens?.();
     return true;
   }
 
@@ -25170,6 +25952,8 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
     this._activeV19DialogueEntity = null;
     this.popDialogueInputContext?.();
     this.renderer3d?.exitDialogueCamera?.();
+    this._syncHudMode?.();
+    this._syncWorldClockPauseTokens?.();
   }
 
   _routeNpcServiceCounterJump(payload = {}) {
@@ -25280,38 +26064,74 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
       this._triggerHeroActionPoseV19('seated_table_dining_toast', 14.0);
     }
 
-    const serveHandler = (orderSpec = {}) => {
-      const priceGp = Math.max(2, Number(orderSpec.totalPriceGp ?? orderSpec.priceGp ?? 12));
-      if (this.gold >= priceGp) {
-        this.partyGold = this.gold - priceGp;
+    const actorId = hero?.id || 'hero_0';
+    const authoritativeGold = this.getAuthoritativeGoldGp?.(actorId) ?? this.gold;
+    const handlePurchaseMealCommand = (command = {}) => {
+      const recipeEntry =
+        (Array.isArray(V19_EXPANDED_FOOD_AND_DRINK_399)
+          ? V19_EXPANDED_FOOD_AND_DRINK_399.find(
+              (r) => (r.id || r.itemId || r.recipeId) === command.recipeId
+            )
+          : null) || null;
+      const rawPrice =
+        recipeEntry?.unitPriceGp ??
+        recipeEntry?.priceGp ??
+        recipeEntry?.basePriceGp ??
+        recipeEntry?.priceGold;
+      const unitPriceGp = Number(rawPrice);
+      if (!Number.isFinite(unitPriceGp) || unitPriceGp <= 0) {
+        return {
+          ok: false,
+          code: 'INVALID_RECIPE_PRICE',
+          reason: `菜品标价缺失 (${command.recipeId || 'unknown'})`
+        };
       }
-      const plated = this.diningPlatingDirector?.serveOrderOntoDiningTable3D?.({
-        tableId: raw?.id || 'table_mill_tavern',
-        tableWorldPos: tablePos,
-        seatIndex: Number(orderSpec.seatIndex ?? 0),
-        dishId: orderSpec.dishId,
-        drinkId: orderSpec.drinkId,
-        dishVesselId: orderSpec.dishVesselId || orderSpec.vesselId,
-        drinkVesselId: orderSpec.drinkVesselId
+      if (!this.transactionCoordinator || typeof this.transactionCoordinator.purchaseMeal !== 'function') {
+        return {
+          ok: false,
+          code: 'MISSING_TRANSACTION_COORDINATOR',
+          reason: '权威交易协调器未就绪，拒绝前端自行扣款'
+        };
+      }
+      const mealResult = this.transactionCoordinator.purchaseMeal({
+        ...command,
+        actorId,
+        sessionId: this._activeSessionId || command.sessionId || 'session_local',
+        tableId,
+        unitPriceGp,
+        distanceM: 1.1,
+        maxRangeM: 4.5
       });
+      if (!mealResult || mealResult.ok === false) {
+        return mealResult || { ok: false, code: 'PURCHASE_MEAL_REJECTED', reason: '权威账本拒绝点单' };
+      }
+      if (Number.isFinite(Number(mealResult.balanceAfterGp))) {
+        this.partyGold = Number(mealResult.balanceAfterGp);
+      }
       this._triggerHeroActionPoseV19('seated_table_dining_toast', 6.0, {
         poseClamp: seatRes?.solvedPose?.poseClamp || undefined
       });
       this.audio?.playUiClick?.();
       this.hud?.showRegionBanner?.(
         '热菜美酒已上桌',
-        `侍者已将微体素佳肴与器皿端上餐桌，热气正袅袅升腾`,
+        '侍者已将微体素佳肴与器皿端上餐桌，热气正袅袅升腾',
         3000
       );
       this._syncHud();
-      return plated;
+      return mealResult;
     };
 
     return this.hud?.v10Ui?.openRestaurantTableOrderingModal?.(
       {
         venueNameZh: raw?.name || '溪畔酒馆橡木餐桌',
         tableId,
-        gold: Math.max(360, this.gold),
+        actorId,
+        customerId: actorId,
+        sessionId: this._activeSessionId || 'session_local',
+        gold: authoritativeGold,
+        economyLedger: this.economyLedger || null,
+        transactionCoordinator: this.transactionCoordinator || null,
+        commandBus: this.commandBus || null,
         isSeated: true,
         onSite: true,
         isRemote: false,
@@ -25326,8 +26146,7 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
         vesselsCatalog: TABLEWARE_VESSELS_24_CATALOG
       },
       {
-        onServeOrder: serveHandler,
-        onOrderServedOntoTable3D: serveHandler,
+        onSubmitPurchaseMealCommand: handlePurchaseMealCommand,
         onSavorTableOrder: () => {
           for (const m of this.party) {
             m.hp = Math.min(m.maxHp, m.hp + 8);
@@ -25372,11 +26191,19 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
     }
     const actorPos = forgeSockRes?.alignedPos || hero?.position || furnacePos;
 
+    const actorId = hero?.id || 'hero_0';
+    const authoritativeGold = this.getAuthoritativeGoldGp?.(actorId) ?? this.gold;
     return this.hud?.v10Ui?.openBlastFurnaceMetallurgyModal?.(
       {
         facilityId: facId,
         facilityNameZh: raw?.name || '鼓风冶金高炉',
-        gold: Math.max(360, this.gold),
+        actorId,
+        sessionId: this._activeSessionId || 'session_local',
+        gold: authoritativeGold,
+        economyLedger: this.economyLedger || null,
+        transactionCoordinator: this.transactionCoordinator || null,
+        productionService: this.productionService || null,
+        commandBus: this.commandBus || null,
         onSite: true,
         isRemote: false,
         distanceM: 1.2,
@@ -25397,12 +26224,29 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
           this._triggerHeroActionPoseV19('pumping_furnace_bellows', 3.5);
           this.metallurgyDirector?.pumpBellowsToTemperature?.(facId, 220, { actorPos });
         },
-        onCastComplete: (castingSpec = {}) => {
-          const itemId = castingSpec.id || castingSpec.castingId || 'ingot_cold_iron_refined';
-          this.craftingMaterials[itemId] = (this.craftingMaterials[itemId] || 0) + 1;
-          this._addItemToInventory(itemId, 1);
-          this.hud?.showRegionBanner?.('砂型浇铸出炉', `已锻铸产出【${castingSpec.nameZh || '精炼金属铸件'}】`, 2800);
+        onCastComplete: (castingRes = {}) => {
+          const prodView = consumeProductionResult(castingRes);
+          if (!prodView.ok || prodView.isZeroOutput) {
+            this.hud?.showRegionBanner?.('冶金炉作业结束', prodView.feedbackZh, 2800);
+            this._syncHud();
+            return prodView;
+          }
+          for (const out of prodView.produced) {
+            const itemId = out.itemId || out.id || out.castingId;
+            const qty = Math.max(1, Math.trunc(Number(out.quantity ?? out.qty ?? 1) || 1));
+            if (itemId) {
+              this.craftingMaterials[itemId] = (this.craftingMaterials[itemId] || 0) + qty;
+              this._addItemToInventory(itemId, qty);
+            }
+          }
+          const firstDisp = prodView.producedDisplayItems[0];
+          this.hud?.showRegionBanner?.(
+            '砂型浇铸出炉',
+            `已锻铸产出【${firstDisp?.displayNameZh || prodView.feedbackZh}】`,
+            2800
+          );
           this._syncHud();
+          return prodView;
         }
       }
     );
@@ -25438,11 +26282,19 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
     if (!alchSockRes?.ok) {
       this._triggerHeroActionPoseV19('grinding_alchemy_mortar_pestle', 8.0);
     }
+    const actorId = hero?.id || 'hero_0';
+    const authoritativeGold = this.getAuthoritativeGoldGp?.(actorId) ?? this.gold;
     return this.hud?.v10Ui?.openAlchemyAndDyeDistilleryModal?.(
       {
         benchId,
         benchNameZh: raw?.name || '草木蒸馏炼金台',
-        gold: Math.max(360, this.gold),
+        actorId,
+        sessionId: this._activeSessionId || 'session_local',
+        gold: authoritativeGold,
+        economyLedger: this.economyLedger || null,
+        transactionCoordinator: this.transactionCoordinator || null,
+        productionService: this.productionService || null,
+        commandBus: this.commandBus || null,
         onSite: true,
         isRemote: false,
         distanceM: 1.2,
@@ -25457,16 +26309,31 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
         onSortReagents: () => this._triggerHeroActionPoseV19('grinding_alchemy_mortar_pestle', 2.5),
         onGrindReagents: () => this._triggerHeroActionPoseV19('grinding_alchemy_mortar_pestle', 3.0),
         onDistillComplete: (res = {}) => {
+          const prodView = consumeProductionResult(res);
+          if (!prodView.ok || prodView.isZeroOutput) {
+            this.hud?.showRegionBanner?.('蒸馏台作业结束', prodView.feedbackZh, 2800);
+            this._syncHud();
+            return prodView;
+          }
           const dyeId = res.dyeId || res.craftedDyeId;
           if (dyeId && this.wardrobeSystem) {
             this.wardrobeSystem.addDyePouch(dyeId, 2);
-            this.hud?.showRegionBanner?.('草木染膏萃取完成', `已提炼 2 袋织物染膏收入随身染囊`, 2800);
+            this.hud?.showRegionBanner?.('草木染膏萃取完成', '已提炼 2 袋织物染膏收入随身染囊', 2800);
           } else {
-            const outId = res.recipeId || res.itemId || 'itm_potion_healing';
-            this._addItemToInventory(outId, 1);
-            this.hud?.showRegionBanner?.('蒸馏成药出釜', `已萃取出【${res.nameZh || '炼金秘药'}】`, 2800);
+            for (const out of prodView.produced) {
+              const outId = out.itemId || out.recipeId || out.id;
+              const qty = Math.max(1, Math.trunc(Number(out.quantity ?? out.qty ?? 1) || 1));
+              if (outId) this._addItemToInventory(outId, qty);
+            }
+            const firstDisp = prodView.producedDisplayItems[0];
+            this.hud?.showRegionBanner?.(
+              '蒸馏成药出釜',
+              `已萃取出【${firstDisp?.displayNameZh || prodView.feedbackZh}】`,
+              2800
+            );
           }
           this._syncHud();
+          return prodView;
         }
       }
     );
@@ -25610,32 +26477,85 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
 
   openV19BoutiqueOrDyeBenchOnSite(venueMode = 'boutique', raw = {}, entry = null) {
     const distM = Number(entry?.distanceMeters ?? 1.8);
+    const hero = this._getSelectedUnit?.() || this.party?.[0];
+    const authoritativeGold = this.getAuthoritativeGoldGp?.(hero?.id) ?? this.gold;
+    const sampleGarmentIds = Object.keys(FASHION_GARMENTS_140_CATALOG || {}).slice(0, 12);
+    if (sampleGarmentIds.length > 0 && !this.atlasManifestLoader?.isZeroRasterPhase?.()) {
+      this.scheduleAtlasPanelPages({
+        panelId: venueMode === 'dye_vat' ? 'dye_vat_panel' : 'boutique_panel',
+        visibleIds: sampleGarmentIds,
+        offscreenIds: Object.keys(FASHION_GARMENTS_140_CATALOG || {}).slice(12, 28),
+        maxPrefetch: 16
+      });
+    }
     return this.hud?.openPhysicalBoutiqueAndDyeBenchModal?.({
       venueMode: venueMode === 'dye_vat' ? 'dye_vat' : 'boutique',
       anchorType: raw?.anchorType || (venueMode === 'dye_vat' ? 'stone_dye_vat' : 'tailor_boutique_counter'),
       distanceM: Math.min(distM, 4.2),
-      playerGoldGp: this.gold,
+      playerGoldGp: authoritativeGold,
       venueNameZh: raw?.name || (venueMode === 'dye_vat' ? '青石双槽染布缸' : '锦绣丝绸成衣庄')
     });
   }
 
   openV19RoyalAuctionHouseOnSite(raw = {}, _entry = null) {
+    const hero = this._getSelectedUnit?.() || this.party?.[0];
+    const actorId = hero?.id || 'hero_0';
+    const authoritativeGold = this.getAuthoritativeGoldGp?.(actorId) ?? this.gold;
     return this.hud?.v10Ui?.openRoyalAuctionHouseModal?.(
       {
         venueNameZh: raw?.name || '晨星皇家拍卖分厅',
-        gold: this.gold
+        actorId,
+        winnerActorId: actorId,
+        sessionId: this._activeSessionId || 'session_local',
+        gold: authoritativeGold,
+        economyLedger: this.economyLedger || null,
+        transactionCoordinator: this.transactionCoordinator || null,
+        commandBus: this.commandBus || null
       },
       {
-        onAuctionLotWon: (lot = {}) => {
-          const bid = Math.max(0, Number(lot.winningBidGp ?? lot.currentBidGp ?? 80));
-          if (this.gold >= bid) this.partyGold = this.gold - bid;
-          if (lot.garmentId && this.wardrobeSystem && FASHION_GARMENTS_140_CATALOG?.[lot.garmentId]) {
-            this.wardrobeSystem._mintGarmentInstance(lot.garmentId);
-          } else if (lot.itemId) {
-            this._addItemToInventory(lot.itemId, 1);
+        onSettleAuctionCommand: (command = {}) => {
+          const finalPriceGp = Number(command.finalPriceGp);
+          if (!Number.isFinite(finalPriceGp) || finalPriceGp <= 0) {
+            return {
+              ok: false,
+              code: 'INVALID_FINAL_PRICE',
+              reason: '拍卖成交价非法或缺失，已拒绝扣款'
+            };
           }
-          this.hud?.showRegionBanner?.('落槌成交', `成功拍得【${lot.nameZh || '皇家拍品'}】`, 3200);
+          if (!this.transactionCoordinator || typeof this.transactionCoordinator.settleAuction !== 'function') {
+            return {
+              ok: false,
+              code: 'MISSING_TRANSACTION_COORDINATOR',
+              reason: '权威拍卖结算服务未就绪'
+            };
+          }
+          const settleRes = this.transactionCoordinator.settleAuction({
+            ...command,
+            winnerId: actorId,
+            winnerActorId: actorId,
+            sessionId: this._activeSessionId || command.sessionId || 'session_local',
+            finalPriceGp
+          });
+          if (!settleRes || settleRes.ok === false) {
+            return settleRes || { ok: false, code: 'AUCTION_SETTLEMENT_FAILED', reason: '拍卖落槌结算未通过校验' };
+          }
+          if (Number.isFinite(Number(settleRes.balanceAfterGp))) {
+            this.partyGold = Number(settleRes.balanceAfterGp);
+          }
+          const itemId = command.itemId || command.item?.id;
+          if (itemId && this.wardrobeSystem && FASHION_GARMENTS_140_CATALOG?.[itemId]) {
+            this.wardrobeSystem._mintGarmentInstance(itemId);
+          }
+          const disp = toDisplayItem(
+            command.item || { id: itemId, nameZh: command.nameZh }
+          );
+          this.hud?.showRegionBanner?.(
+            '落槌成交',
+            `以 ${finalPriceGp} GP 拍得【${disp.displayNameZh}】`,
+            3200
+          );
           this._syncHud();
+          return settleRes;
         }
       }
     );
@@ -26334,11 +27254,17 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
   /* --- 4C. Multiplayer Co-op Lobby & Authoritative Packet Broadcast --- */
 
   openV19MultiplayerCoopLobby(options = {}) {
+    const netView = this.getAuthoritativeCoopNetworkSnapshot();
     return this.hud?.v11Panels?.openMultiplayerCoopLobbyModal?.(
       {
         coopSession: this.coopSession,
         localPeerId: this._localCoopPeerId,
-        roomCode: this.coopSession?.roomId || 'CIND01',
+        roomCode: netView.roomCode !== '--' ? netView.roomCode : (this.coopSession?.roomId || 'CIND01'),
+        connectionState: netView.canonicalState,
+        connected: netView.isConnected,
+        pendingHandshake: netView.viewState === 'signaling' || netView.viewState === 'handshaking',
+        verifiedPeers: netView.peers,
+        errorReasonZh: netView.errorReasonZh,
         ...options
       },
       {
@@ -26359,15 +27285,52 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
     try {
       this.coopSession?.stopSession?.();
     } catch (_e) {}
+    this._coopRoomCode = String(roomCode || 'CIND01').trim();
+    // Honest state machine: enter SIGNALING/CONNECTING first; NEVER fabricate connected=true or 4 fake peers!
+    this.applyAuthoritativeCoopNetworkState({
+      connectionState: 'SIGNALING',
+      pendingHandshake: true,
+      verifiedPeers: [],
+      roomCode: this._coopRoomCode,
+      errorReasonZh: null
+    });
     this.coopSession = createCoopMultiplayerSession({
-      roomId: roomCode,
+      roomId: this._coopRoomCode,
       localPeerId: this._localCoopPeerId,
       transportMode,
       isHost: asHost
     });
     this.coopSession.attachAvatarReplicator3D?.(this.remotePeerReplicator);
-    this.coopSession.startSession?.();
-    this._broadcastLocalV19AppearanceAndFashion();
+    const startResult = this.coopSession.startSession?.();
+    if (startResult && typeof startResult.then === 'function') {
+      startResult
+        .then(() => {
+          const verified = extractVerifiedPeers({
+            peers: Object.values(this.coopSession?.worldState?.peers || {}).filter(
+              (p) => p && p.peerId && p.peerId !== this._localCoopPeerId
+            )
+          });
+          this.applyAuthoritativeCoopNetworkState({
+            connectionState: verified.length > 0 ? 'CONNECTED' : 'HANDSHAKING',
+            pendingHandshake: verified.length === 0,
+            verifiedPeers: verified,
+            roomCode: this._coopRoomCode,
+            errorReasonZh: null
+          });
+          if (verified.length > 0) {
+            this._broadcastLocalV19AppearanceAndFashion();
+          }
+        })
+        .catch((err) => {
+          this.applyAuthoritativeCoopNetworkState({
+            connectionState: 'FAILED',
+            pendingHandshake: false,
+            verifiedPeers: [],
+            roomCode: this._coopRoomCode,
+            errorReasonZh: err?.message || '联机通道握手失败'
+          });
+        });
+    }
   }
 
   _broadcastV19BardEnsembleNote(pkt = {}) {

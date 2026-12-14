@@ -13,7 +13,7 @@
       height: 100%;
       height: 100dvh;
       overflow: hidden;
-      background: #0d1015;
+      background: var(--cc-surface-0, #101316);
       touch-action: none;
       user-select: none;
       -webkit-user-select: none;
@@ -29,7 +29,7 @@
       inset: 0;
       width: 100%;
       height: 100%;
-      z-index: 1;
+      z-index: var(--cc-z-canvas, 0);
     }
     #webgl-viewport canvas {
       display: block;
@@ -42,7 +42,15 @@
       inset: 0;
       width: 100%;
       height: 100%;
-      z-index: 10;
+      z-index: var(--cc-z-hud, 200);
+      pointer-events: none;
+    }
+    #v19-ui-modal-portal {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: var(--cc-z-modal-backdrop, 400);
       pointer-events: none;
     }
   </style>
@@ -52,6 +60,7 @@
     <div id="webgl-viewport"></div>
     <div id="ui-mount"></div>
   </div>
+  <div id="v19-ui-modal-portal" class="v19-ui-modal-portal" data-ui-portal="modals"></div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>
