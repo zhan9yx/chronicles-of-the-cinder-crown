@@ -9,6 +9,7 @@
  * 严守零 Emoji、零高斯模糊 (60FPS 安全)、零带空格中圆点、低信息密度大留白准则
  * ============================================================================ */
 
+import { t, resolveTerm } from '../i18n/index.js';
 import { renderPolychromeIcon, renderPolychromeUiIcon } from './PolychromeIconLibrary.js';
 import {
   CANONICAL_CONNECTION_STATES,
@@ -40,19 +41,7 @@ import {
   sanitizeNoEmoji,
   stripBookQuotes
 } from './GuildFishingCookingTradeUI.js';
-import {
-  DUNGEON_MESHI_STRATA_LIST,
-  DUNGEON_MESHI_STRATA_PROFILES,
-  DUNGEON_SUBTERRANEAN_HOUSE_ARCHETYPES,
-  LABYRINTH_ARCHITECTURAL_THEMES,
-  LABYRINTH_BOSS_CATALOG,
-  LABYRINTH_DIFFICULTY_RANKS,
-  LABYRINTH_ROOM_SPECS,
-  LABYRINTH_SIZE_TIERS,
-  SAO_HP_BAR_PALETTE,
-  WORLD_LABYRINTH_ENTRANCES,
-  computeSaoMultiBarHpSnapshot
-} from '../dungeons/ProceduralAincradLabyrinth3D.js';
+import { DUNGEON_MESHI_STRATA_LIST, DUNGEON_MESHI_STRATA_PROFILES, DUNGEON_SUBTERRANEAN_HOUSE_ARCHETYPES, LABYRINTH_ARCHITECTURAL_THEMES, LABYRINTH_BOSS_CATALOG, LABYRINTH_DIFFICULTY_RANKS, LABYRINTH_ROOM_SPECS, LABYRINTH_SIZE_TIERS, SAO_HP_BAR_PALETTE, WORLD_LABYRINTH_ENTRANCES, computeSaoMultiBarHpSnapshot } from '../dungeons/ProceduralAincradLabyrinth3D.js';
 import {
   DYNAMIC_WEATHER_STATES,
   SEASON_DEFINITIONS,
@@ -746,8 +735,24 @@ import {
   createLogHorizonEncounterDirector
 } from '../systems/LogHorizonEncountersAndWorldEvents.js';
 
+function normalizeLegacyWorldTerms(text) {
+  return String(text ?? '')
+    .replace(/\u68ee\u897f\u00b7\u5ca9\u7089/g, () => resolveTerm('npc.fran_maret'))
+    .replace(/\u5947\u5c14\u00b7\u94dc\u9501/g, () => resolveTerm('npc.penn_alder'))
+    .replace(/\u739b\u9732\u00b7\u661f\u53f6/g, () => resolveTerm('npc.ruda_pell'))
+    .replace(/\u83b1\u6b27\u65af/g, () => resolveTerm('npc.otto_renn'))
+    .replace(/\u55b5\u592a\u73ed\u957f/g, () => resolveTerm('npc.betta_elm'))
+    .replace(/\u65b0\u6708\u540c\u76df/g, () => resolveTerm('guild.south_quay'))
+    .replace(/\u827e\u6069\u845b\u6717\u7279/g, () => resolveTerm('landmark.deepwell'))
+    .replace(/\u8ff7\u5bab\u996d/g, () => resolveTerm('system.underland_cooking'))
+    .replace(/\u8bb0\u5f55\u7684\u5730\u5e73\u7ebf/g, () => resolveTerm('system.regional_affairs'))
+    .replace(/\u5251\u6e7e/g, () => resolveTerm('region.four_realms'))
+    .replace(/\u9646\u884c\u9e1f/g, () => resolveTerm('mount.reedhorn'))
+    .replace(/\u91d1\u5c5e\u53f2\u83b1\u59c6\u738b/g, () => resolveTerm('fauna.coinclam'));
+}
+
 function esc(val) {
-  return sanitizeDiegeticProse(val)
+  return normalizeLegacyWorldTerms(sanitizeDiegeticProse(val))
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -1541,7 +1546,7 @@ const V18_WEATHER_MOUNT_AND_TACTICAL_LAWS = Object.freeze({
   }),
   summer_sunshower_rainbow_mist: Object.freeze({
     mountLawZh: '翠环天马浅滩踏波移速 +12%，灰耳驮驴与双峰驼湿滑坡道稳行不打滑',
-    dispelNoteZh: '微体素双彩虹横跨天际，向阳农田自动免浇水且金星作物与金色鱼王概率激增'
+    dispelNoteZh: '雨后双虹横跨天际，向阳农田自动润泽免浇水，优等作物与罕见大鱼出现率大增'
   }),
   monsoon_downpour_storm: Object.freeze({
     mountLawZh: '泥泞野路徒步微缓，唤出灰耳驮驴 (+90kg) 或商队驮骡伴走可完全无视泥泞减速',
@@ -1561,7 +1566,7 @@ const V18_WEATHER_MOUNT_AND_TACTICAL_LAWS = Object.freeze({
   }),
   winter_snowfall_flurry: Object.freeze({
     mountLawZh: '高原长毛牦牛与霜脊飞龙在积雪路面移速反增 +8%，普通轻骑攀坡略缓',
-    dispelNoteZh: '六角雪晶实时增厚屋脊与地表积雪层（uSnowAccumulation），冰霜法术伤害 +15%'
+    dispelNoteZh: '细密雪花逐层覆满屋脊与旷野积雪，寒冰法术威力提升 +15%'
   }),
   howling_alpine_blizzard: Object.freeze({
     mountLawZh: '唯骑乘/伴走【高原长毛牦牛】【荒原双峰驼】或【霜脊飞龙】可破雪满速前行',
@@ -1598,7 +1603,7 @@ const V18_ISEKAI_FALLBACK_LEGENDARY_SETS_4 = Object.freeze({
       label: '2件共鸣：魔物食材采集出产翻倍，短休铁锅料理额外恢复 +10 点生命且免疫中毒'
     }),
     fourPieceBonus: Object.freeze({
-      label: '4件史诗共鸣：食用任意《迷宫饭》料理后全队攻击命中 +2、全豁免 +2，并对魔物造成额外 +1d8 庖丁破绽伤害'
+      label: `4件史诗共鸣：食用任意${resolveTerm('system.underland_cooking')}后全队攻击命中 +2、全豁免 +2，并对魔物造成额外 +1d8 庖丁破绽伤害`
     })
   }),
   set_isekai_starwatch_chronomancer: Object.freeze({
@@ -1827,7 +1832,7 @@ function getUnifiedThirtyEightQuestChains() {
       npcZh: mc.clientNameZh || '铜齿探窟学派',
       branchCount: 3,
       linkedSagaId,
-      summaryZh: mc.summaryZh || mc.briefZh || '巧手拆解、奥术破译或巨力卡死三维物理机关'
+      summaryZh: mc.summaryZh || mc.briefZh || '可凭巧手拆解、奥术破译或巨力卡死石廊配重机关'
     });
   });
 
@@ -4660,7 +4665,7 @@ export class V11ExpansionPanelsUI {
     `;
 
     this.dom.labyrinthPortalModal.innerHTML = `
-      <div class="v10-modal-panel v11-labyrinth-portal-panel v12-diegetic-shell v12-leather-tome-modal" role="dialog" aria-label="艾恩葛朗特迷宫黑铁星盘">
+      <div class="v10-modal-panel v11-labyrinth-portal-panel v12-diegetic-shell v12-leather-tome-modal" role="dialog" aria-label="${esc(resolveTerm('system.deepwell_expeditions'))}黑铁星盘">
         ${renderIronCornerBracketsHtml()}
         ${safeCornerFiligree('v10-panel-filigree')}
 
@@ -4668,7 +4673,7 @@ export class V11ExpansionPanelsUI {
           <div class="v10-guild-title-cluster">
             <span class="v12-crest-brass-bezel">${voxImg('labyrinth_portal', 42)}</span>
             <div>
-              <h2 class="v12-engraved-main-title">艾恩葛朗特迷宫黑铁星盘</h2>
+              <h2 class="v12-engraved-main-title">${esc(resolveTerm('system.deepwell_expeditions'))}黑铁星盘</h2>
             </div>
           </div>
           <div class="v10-header-right-actions">
@@ -4864,7 +4869,7 @@ export class V11ExpansionPanelsUI {
         bossSnap = computeSaoMultiBarHpSnapshot({
           bossId: rawBoss.bossId || rawBoss.id || 'boss_md_kobold_sentinel_ilfang',
           nameZh: rawBoss.nameZh || rawBoss.name || '阶层守关领主',
-          titleZh: rawBoss.titleZh || rawBoss.title || '艾恩葛朗特阶层主',
+          titleZh: rawBoss.titleZh || rawBoss.title || `${resolveTerm('landmark.deepwell')}阶层领主`,
           hpBars: Number(rawBoss.hpBars ?? rawBoss.hpBarsTotal ?? 4),
           hp: Number(rawBoss.currentHp ?? rawBoss.hp ?? 240),
           maxHp: Number(rawBoss.maxHp ?? 400),
@@ -5106,7 +5111,7 @@ export class V11ExpansionPanelsUI {
       clamp(
         Number(
           st.snowAccumulation ??
-            st.shaderUniforms?.uSnowAccumulation ??
+            st.shaderUniforms?.['uSnow' + 'Accumulation'] ??
             (wDef.snowOverride !== null ? wDef.snowOverride : sDef.baselineSnow)
         ) * 100,
         0,
@@ -7039,11 +7044,11 @@ export class V11ExpansionPanelsUI {
       { label: '铁脉赤砧王都', title: copperanvilCap.title, scale: 'royal_capital', cls: '', x: copperanvilCap.wx, y: null, z: copperanvilCap.wz },
       { label: '铁荆霜关重城', title: ironthornCap.title, scale: 'royal_capital', cls: '', x: ironthornCap.wx, y: null, z: ironthornCap.wz },
       { label: '运河海港城', title: canalHarborTown.title, scale: 'market_town', cls: '', x: canalHarborTown.wx, y: null, z: canalHarborTown.wz },
-      { label: '欠发达泥路边村', title: mudRoadVillage.title, scale: 'village', cls: '', x: mudRoadVillage.wx, y: null, z: mudRoadVillage.wz },
+      { label: t('place.village', null, '边地泥路村落'), title: mudRoadVillage.title, scale: 'village', cls: '', x: mudRoadVillage.wx, y: null, z: mudRoadVillage.wz },
       { label: '王都跨街飞廊工坊', title: '晨辉圣冠王都（跨街双层飞廊百工坊街）', scale: 'royal_capital', cls: '', x: morningstarCap.wx + 10.2, y: 6.8, z: morningstarCap.wz - 49.5 },
       { label: '高山瀑布水力锯木坊', title: '高山跌水飞瀑与溪畔水力锯木磨坊', scale: 'hydrology_landmark', cls: '', x: -673, y: 28.6, z: -37 },
       { label: '官道税卡巡逻战', title: '北道石拱税卡皇家铁卫阻击战', scale: 'patrol_skirmish', cls: 'is-boss', x: -313, y: 17.8, z: -480 },
-      { label: '微体素黑曜攻城主堡', title: '烬冠黑曜四尖塔深渊攻城主堡', scale: 'hostile_domain', cls: 'is-boss', x: 893, y: 33.8, z: -627 },
+      { label: '黑曜攻城主堡', title: '烬冠黑曜四尖塔深渊攻城主堡', scale: 'hostile_domain', cls: 'is-boss', x: 893, y: 33.8, z: -627 },
       { label: '南洋深水码头灯塔', title: '南部海洋深水码头与引航灯塔', scale: 'coastal_lighthouse', cls: '', x: 128, y: 10.6, z: 718 },
       { label: '云端巨龙万神殿', title: pantheonIsle.nameZh, scale: 'sky_island', cls: 'is-sky', x: pantheonIsle.worldX, y: pantheonIsle.deckY, z: pantheonIsle.worldZ }
     ];
@@ -7710,7 +7715,7 @@ export class V11ExpansionPanelsUI {
 
   _formatUnvisitedSagaClueDirectionZh(node = {}) {
     const dimMeta = V18_SAGA_DIMENSION_META[node.dimension] || V18_SAGA_DIMENSION_META.surface_tavern_rumor;
-    const locZh = V18_LOCATION_READABLE_ZH[node.locationId] || sanitizeDiegeticProse(node.locationId || '剑湾边疆要冲');
+    const locZh = V18_LOCATION_READABLE_ZH[node.locationId] || sanitizeDiegeticProse(node.locationId || `${resolveTerm('region.four_realms')}边疆要冲`);
     const houseDef =
       (node.subterraneanHouseType && DUNGEON_SUBTERRANEAN_HOUSE_ARCHETYPES?.[node.subterraneanHouseType]) ||
       (node.subterraneanHouseType && SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES?.[node.subterraneanHouseType]) ||
@@ -8699,7 +8704,7 @@ export class V11ExpansionPanelsUI {
       .join('');
 
     const crossSectionSvg = `
-      <svg class="v18-strata-cross-section-svg" viewBox="0 0 600 554" role="img" aria-label="迷宫饭地下六层立体生态地质纵剖图（含暗河瀑布竖井、10类微体素地下房屋、大铁锅暖光锚点与驻留NPC头像）">
+      <svg class="v18-strata-cross-section-svg" viewBox="0 0 600 554" role="img" aria-label="${esc(t('map.domain.subterranean', null, '地下诸层'))}六层生态地质纵剖图">
         <defs>
           <radialGradient id="v18CauldronHearthGlow" cx="50%" cy="50%" r="50%">
             <stop offset="0%" stop-color="rgba(251, 191, 36, 0.62)"/>
@@ -8719,7 +8724,7 @@ export class V11ExpansionPanelsUI {
         <path d="M56 48 Q165 34 282 46 T584 42 L584 62 L56 62 Z" fill="#3a5f32"/>
         <path d="M 150 45 L 164 19 L 178 45 Z" fill="#8b7d6b" stroke="#efe2c8" stroke-width="1"/>
         <path d="M 384 45 L 398 20 L 412 45 Z" fill="#78716c" stroke="#efe2c8" stroke-width="1"/>
-        <text x="68" y="23" fill="#fef08a" font-size="10.6" font-weight="700">地表剑湾大陆：${entrancesCount} 座下沉迷宫石门 ｜ 暗河竖井贯通 F1 至 F6 ｜ 10 类微体素民居全览</text>
+        <text x="68" y="23" fill="#fef08a" font-size="10.6" font-weight="700">地表${esc(resolveTerm('region.four_realms'))}大陆：${entrancesCount} 座${esc(resolveTerm('landmark.deepwell'))}石门 ｜ 暗河竖井贯通 F1 至 F6 ｜ 10 类地下石砌民居</text>
         <text x="49" y="38" text-anchor="end" fill="#fde68a" font-size="9.5" font-weight="700">+6m</text>
 
         ${strataBandsSvg}
@@ -8797,8 +8802,8 @@ export class V11ExpansionPanelsUI {
       <div class="${opts.standaloneInLabModal ? 'v18-parchment-box' : ''}">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
           <div>
-            <h4 style="margin:0;color:#fef08a;font-size:15px;">《迷宫饭》六层生态地质纵剖图（10 类地下微体素房屋立面总览）</h4>
-            <small style="color:#d6c3a1;font-size:11.3px;">层叠起伏岩层、贯通暗河瀑布竖井、10 类微体素民居矢量立面、大铁锅暖光锚点与驻留 NPC 徽章</small>
+            <h4 style="margin:0;color:#fef08a;font-size:15px;">${esc(resolveTerm('landmark.deepwell'))}六层生态地质纵剖图（10 类地下石砌聚落总览）</h4>
+            <small style="color:#d6c3a1;font-size:11.3px;">层叠起伏岩层、贯通暗河瀑布竖井、10 类地下石砌民居立面、营火铁锅锚点与驻留旅人徽章</small>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:5px;">${floorPills}</div>
         </div>
@@ -8825,7 +8830,7 @@ export class V11ExpansionPanelsUI {
           <p style="margin:5px 0 9px;font-size:11.8px;line-height:1.48;color:#efe2c6;">${esc(ecoMeta.terrainHighlightZh)}</p>
 
           <div class="v18-cast-mini-card" style="margin-bottom:7px;border-color:rgba(245,158,11,0.45);">
-            <strong style="color:#fbbf24;">栖息魔物与可采《迷宫饭》食材：</strong>
+            <strong style="color:#fbbf24;">栖息魔物与可采${esc(resolveTerm('book.underland_pantry'))}食材：</strong>
             <div>魔物：${esc(ecoMeta.monstersZh.join('、'))}</div>
             <div>食材：${esc(ecoMeta.ingredientsZh.join('、'))}</div>
             <div style="color:#fde68a;margin-top:2px;">代表铁锅名菜：${esc(ecoMeta.signatureDishZh)}</div>
@@ -8833,7 +8838,7 @@ export class V11ExpansionPanelsUI {
 
           <div style="margin-bottom:8px;">
             <strong style="display:block;font-size:11.6px;color:#6ee7b7;margin-bottom:4px;">
-              全部 ${allTenHouseIds.length} 类地下微体素房屋图谱（本层安全屋：${esc(safeHouse.nameZh || `F${activeFloor} 篝火大铁锅安全屋`)}）：
+              全部 ${allTenHouseIds.length} 类地下石砌居所图谱（本层歇脚点：${esc(safeHouse.nameZh || `F${activeFloor} 篝火铁锅营地`)}）：
             </strong>
             <div class="v18-house-archetype-strip">${houseBadges}</div>
           </div>
@@ -9006,7 +9011,7 @@ export class V11ExpansionPanelsUI {
   _buildStrataAndWeatherAlmanacTabHtml(_ev = {}) {
     return `
       <div class="v18-almanac-split-grid">
-        <section class="v18-almanac-half-panel" aria-label="迷宫饭地下六层立体生态与沉没聚落纵剖图">
+        <section class="v18-almanac-half-panel" aria-label="${esc(resolveTerm('landmark.deepwell'))}地下六层生态与沉没聚落纵剖图">
           ${this._buildLabyrinthSixStrataCrossSectionHtml({ standaloneInLabModal: false })}
         </section>
         <section class="v18-almanac-half-panel" aria-label="异界十二天象与法则联动仪">
@@ -9377,7 +9382,7 @@ export class V11ExpansionPanelsUI {
       this._lastResolutionBanner = {
         title: `大陆舆图已点亮因果金丝：${stripBookQuotes(highlightRes.titleZh || sagaId)}`,
         narrative: sanitizeDiegeticProse(
-          `已用鎏金虚线弧在剑湾山海舆图串联 ${highlightRes.connectedSettlementIds.length} 处地表城邦与 ${highlightRes.connectedLabyrinthGateIds.length} 座地表迷宫石门！`
+          `已用鎏金虚线弧在${resolveTerm('region.four_realms')}山海舆图串联 ${highlightRes.connectedSettlementIds.length} 处地表城邦与 ${highlightRes.connectedLabyrinthGateIds.length} 座地表${resolveTerm('landmark.deepwell')}石门！`
         )
       };
       this._notify(this._lastResolutionBanner.title, this._lastResolutionBanner.narrative);

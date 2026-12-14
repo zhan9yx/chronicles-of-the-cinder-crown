@@ -55,6 +55,14 @@ import {
   shouldProtectFriendlyEntityFromHarm
 } from './expansions/ExpandedGrimoireSpells.js';
 
+import {
+  TurnProgressionCoordinator,
+  createTurnProgressionCoordinator,
+  TURN_PHASES,
+  TURN_ADVANCE_CODES,
+  formatCanonicalTurnId
+} from '../combat/TurnProgressionCoordinator.js';
+
 export {
   MAX_LEVEL_V10,
   XP_THRESHOLDS_V10,
@@ -87,7 +95,12 @@ export {
   FRIENDLY_PROTECTED_CRITTER_IDS_10,
   classifySpellOrActionV19VfxSchool,
   resolveSpellV19VoxelVfxAndCameraProfile,
-  shouldProtectFriendlyEntityFromHarm
+  shouldProtectFriendlyEntityFromHarm,
+  TurnProgressionCoordinator,
+  createTurnProgressionCoordinator,
+  TURN_PHASES,
+  TURN_ADVANCE_CODES,
+  formatCanonicalTurnId
 };
 
 export const ICON_KEYS = Object.freeze({
@@ -359,7 +372,7 @@ export const RACES = Object.freeze({
     resistances: [],
     innateSpells: [],
     traits: ['边地适应：全属性 +1，额外习得一项技能熟练。'],
-    lore: '遍布剑湾与内陆河谷的凡俗旅人，在王朝更迭与灰烬灾年里总能找到活路。'
+    lore: '遍布烬湾海岬与内陆河谷的凡俗旅人，在王朝更迭与灰烬灾年里总能找到活路。'
   },
   high_elf: {
     id: 'high_elf',
@@ -1814,7 +1827,7 @@ export const SPELLS_AND_ACTIONS = enrichActionCatalogWithV19VfxAndCamera({
     vfxSchoolId: 'radiant_holy',
     targetType: 'self',
     concentration: false,
-    description: '吟游诗人与领队战歌（brass_hunting_horn）：吹响嘹亮黄铜猎号鼓舞 9.0m 内友军，赋予有界士气命中/伤害激励与临时护盾（同源战歌覆盖不叠加）。'
+    description: '吟游诗人与领队战歌（黄铜猎号）：吹响嘹亮黄铜猎号鼓舞 9.0m 内友军，赋予有界士气命中与伤害激励及临时护盾（同源战歌覆盖不叠加）。'
   },
   act_bard_lute_valor_ballad: {
     id: 'act_bard_lute_valor_ballad',
@@ -1829,7 +1842,7 @@ export const SPELLS_AND_ACTIONS = enrichActionCatalogWithV19VfxAndCamera({
     vfxSchoolId: 'arcane_astral',
     targetType: 'self',
     concentration: false,
-    description: '吟游诗人战地弹唱（oak_lute）：拨动橡木鲁特琴弦鼓舞 9.0m 内全队士气，提升豁免检定与攻击精准度（遵循 D&D 5e 有界精度，同源战歌覆盖不叠加）。'
+    description: '吟游诗人战地弹唱（橡木鲁特琴）：拨动橡木鲁特琴弦鼓舞 9.0m 内全队士气，提升豁免检定与攻击精准度（遵循有界精度法则，同源战歌覆盖不叠加）。'
   }
 });
 
@@ -4067,7 +4080,7 @@ export const MONSTER_ECOLOGICAL_WEAKNESS_PROFILES = Object.freeze({
     nameZh: '石化鸡蛇兽',
     stratumFloors: Object.freeze([2, 3]),
     bruteForcePenaltyDescZh: '正面直视易遭石化凝视，强酸或烈焰焚烧会令嫩胸肉焦苦不堪食用',
-    counterTacticDescZh: '装备银镜反射圆盾（cockatrice_mirror_buckler）或依托镜面结界反折凝视，令鸡蛇兽自身陷入局部石化迟缓',
+    counterTacticDescZh: '装备银镜反射圆盾或依托镜面结界反折凝视，令鸡蛇兽自身陷入局部石化迟缓',
     baseCoreTier: 'B',
     pristineIngredient: Object.freeze({
       id: 'pristine_cockatrice_breast_sashimi_cut',
@@ -4887,6 +4900,34 @@ export class BG3CombatEngine {
     this.difficultyConfig = resolveDifficultyConfig('balanced');
     this.ironmanSingleSave = false;
     this.setDifficulty(difficulty, { silent: true });
+
+    this.turnCoordinator = new TurnProgressionCoordinator({
+      isUnitAlive: (actorId) => (this.combatants.get(actorId)?.hp ?? 0) > 0,
+      getUnit: (actorId) => this.combatants.get(actorId) || null,
+      checkEncounterEnd: () => this._evaluateLiveEncounterEnd(),
+      onTurnEnding: (actorId) => {
+        const current = this.combatants.get(actorId);
+        if (current) this._processEndOfTurnForUnit(current);
+      },
+      onRoundRollover: ({ round }) => {
+        this.round = round;
+        this._tickSurfacesOnNewRound();
+      },
+      onTurnStarted: (actorId, meta) => {
+        this.round = meta.round;
+        this.turnIndex = meta.turnIndex;
+        const nextUnit = this.combatants.get(actorId);
+        this._beginTurnForUnit(nextUnit, meta);
+      },
+      onEncounterEnded: (outcome) => {
+        this.inCombat = false;
+        this.log(
+          `战斗结束：${outcome?.winnerFaction === 'party' ? '敌军溃败，峡谷重归寂静。' : '小队力竭倒下。'}`,
+          'system',
+          ICON_KEYS.SWORD
+        );
+      }
+    });
   }
 
   /**
@@ -5287,9 +5328,13 @@ export class BG3CombatEngine {
       ICON_KEYS.SWORD
     );
 
-    if (this.turnOrder.length > 0) {
-      this._beginTurnForUnit(this.combatants.get(this.turnOrder[0]));
-    }
+    this.turnCoordinator.beginEncounter({
+      turnOrder: this.turnOrder,
+      round: this.round,
+      initialTurnIndex: 0
+    });
+    this.round = this.turnCoordinator.round;
+    this.turnIndex = this.turnCoordinator.turnIndex;
     if (mountContext && typeof mountContext === 'object') {
       this.applyMountAndPackBeastTacticalEffects(mountContext);
     }
@@ -5301,7 +5346,7 @@ export class BG3CombatEngine {
     return this.combatants.get(this.turnOrder[this.turnIndex]) || null;
   }
 
-  _beginTurnForUnit(unit) {
+  _beginTurnForUnit(unit, turnMeta = null) {
     if (!unit) return;
     syncCombatantMovementBudget(unit);
     const isBroken = hasCondition(unit, 'stagger_break');
@@ -5315,6 +5360,8 @@ export class BG3CombatEngine {
     unit._grandmasterPursuitUsedThisTurn = false;
     unit._turnDamageDealtLedger = 0;
     unit._turnLedgerStamp = `${this.round}:${this.turnIndex}`;
+    unit._activeTurnId = turnMeta?.turnId || this.turnCoordinator?.getCurrentTurnId?.() || null;
+    unit._activeTurnEpoch = turnMeta?.turnEpoch || this.turnCoordinator?.getCurrentTurnEpoch?.() || 0;
     if (unit.activeWeaponOil && typeof unit.activeWeaponOil.turnsRemaining === 'number') {
       unit.activeWeaponOil.turnsRemaining -= 1;
       if (unit.activeWeaponOil.turnsRemaining <= 0) unit.activeWeaponOil = null;
@@ -5460,82 +5507,123 @@ export class BG3CombatEngine {
     }
   }
 
+  getCurrentTurnId() {
+    return this.turnCoordinator ? this.turnCoordinator.getCurrentTurnId() : null;
+  }
+
+  getCurrentTurnEpoch() {
+    return this.turnCoordinator ? this.turnCoordinator.getCurrentTurnEpoch() : 0;
+  }
+
+  isTurnCurrent(turnIdOrEpoch) {
+    return this.turnCoordinator ? this.turnCoordinator.isTurnCurrent(turnIdOrEpoch) : false;
+  }
+
+  suspendTurnForReaction(options = {}) {
+    return this.turnCoordinator.suspendForReaction(options);
+  }
+
+  openReactionWindow(options = {}) {
+    return this.turnCoordinator.openReactionWindow(options);
+  }
+
+  resumeTurnAfterReaction(reactionId = null, resolution = {}) {
+    return this.turnCoordinator.resumeAfterReaction(reactionId, resolution);
+  }
+
+  resolveReactionWindow(reactionId = null, resolution = {}) {
+    return this.turnCoordinator.resolveReactionWindow(reactionId, resolution);
+  }
+
+  _processEndOfTurnForUnit(current) {
+    if (!current) return;
+    if (hasCondition(current, 'paralyzed')) {
+      const cond = current.conditions.find((c) => c.id === 'paralyzed');
+      const caster = cond?.sourceId ? this.combatants.get(cond.sourceId) : null;
+      const dc = caster ? getSpellSaveDC(caster) : 13;
+      const save = this._rollSave(current, 'WIS', dc);
+      if (save.success) {
+        removeCondition(current, 'paralyzed');
+        this.log(`${current.name} 在回合结束挣脱了《人类定身术》的束缚（感知豁免 ${save.total} vs DC ${dc}）。`, 'status', ICON_KEYS.EYE);
+      }
+    }
+
+    if (current.dippedWeapon) {
+      current.dippedWeapon.turnsLeft -= 1;
+      if (current.dippedWeapon.turnsLeft <= 0) {
+        current.dippedWeapon = null;
+      }
+    }
+    if (current.activeWeaponOil && typeof current.activeWeaponOil.turnsLeft === 'number') {
+      current.activeWeaponOil.turnsLeft -= 1;
+      if (current.activeWeaponOil.turnsLeft <= 0) {
+        current.activeWeaponOil = null;
+      }
+    }
+
+    const hadBreak = hasCondition(current, 'stagger_break');
+    current.conditions = (current.conditions || [])
+      .map((c) => (typeof c.turns === 'number' ? { ...c, turns: c.turns - 1 } : c))
+      .filter((c) => c.turns === undefined || c.turns > 0);
+
+    if (hadBreak && (current._recoverPoiseOnTurnEnd || !hasCondition(current, 'stagger_break'))) {
+      removeCondition(current, 'stagger_break');
+      current._recoverPoiseOnTurnEnd = false;
+      current.poise = current.maxPoise || 45;
+      if (current.hp > 0) {
+        this.log(`${current.name} 从【破防失衡】中重整架势，韧性恢复至 ${current.poise}/${current.maxPoise}。`, 'status', ICON_KEYS.SHIELD);
+      }
+    }
+
+    // Honour / Tactician Mode: Boss Legendary Action after a party member finishes their turn!
+    if (current.faction === 'party' && this.difficultyConfig.bossLegendaryActions > 0) {
+      this._maybeTriggerBossLegendaryAction(current);
+    }
+  }
+
   /**
-   * Advance turn, recover expired Stagger Break poise, & trigger Honour Mode Boss Legendary Actions
+   * Single-Writer Turn Advancement shared by Player and AI.
+   * Rejects duplicate commits for the same turnId / turnEpoch and blocks while reaction windows are pending.
    */
-  endTurn() {
+  advanceTurnOnce(options = {}) {
+    if (!this.inCombat || this.turnOrder.length === 0) {
+      const coordRes = this.turnCoordinator.advanceTurnOnce(options);
+      return {
+        ...coordRes,
+        snapshot: this.getStateSnapshot()
+      };
+    }
+
+    // Sync coordinator if external test mutated engine.inCombat / turnOrder / turnIndex directly
+    if (!this.turnCoordinator.inCombat && this.inCombat) {
+      this.turnCoordinator.beginEncounter({
+        turnOrder: this.turnOrder,
+        round: Math.max(1, this.round || 1),
+        initialTurnIndex: this.turnIndex
+      });
+    }
+
+    const res = this.turnCoordinator.advanceTurnOnce(options);
+    this.inCombat = this.turnCoordinator.inCombat;
+    this.round = this.turnCoordinator.round;
+    this.turnIndex = this.turnCoordinator.turnIndex;
+    return {
+      ...res,
+      snapshot: this.getStateSnapshot()
+    };
+  }
+
+  /**
+   * Advance turn via the single-writer TurnProgressionCoordinator (preserving legacy return snapshot).
+   */
+  endTurn(options = {}) {
     if (!this.inCombat || this.turnOrder.length === 0) return this.getStateSnapshot();
-    const current = this.getActiveCombatant();
-    if (current) {
-      if (hasCondition(current, 'paralyzed')) {
-        const cond = current.conditions.find((c) => c.id === 'paralyzed');
-        const caster = cond?.sourceId ? this.combatants.get(cond.sourceId) : null;
-        const dc = caster ? getSpellSaveDC(caster) : 13;
-        const save = this._rollSave(current, 'WIS', dc);
-        if (save.success) {
-          removeCondition(current, 'paralyzed');
-          this.log(`${current.name} 在回合结束挣脱了《人类定身术》的束缚（感知豁免 ${save.total} vs DC ${dc}）。`, 'status', ICON_KEYS.EYE);
-        }
-      }
-
-      if (current.dippedWeapon) {
-        current.dippedWeapon.turnsLeft -= 1;
-        if (current.dippedWeapon.turnsLeft <= 0) {
-          current.dippedWeapon = null;
-        }
-      }
-      if (current.activeWeaponOil) {
-        current.activeWeaponOil.turnsLeft -= 1;
-        if (current.activeWeaponOil.turnsLeft <= 0) {
-          current.activeWeaponOil = null;
-        }
-      }
-
-      const hadBreak = hasCondition(current, 'stagger_break');
-      current.conditions = (current.conditions || [])
-        .map((c) => (typeof c.turns === 'number' ? { ...c, turns: c.turns - 1 } : c))
-        .filter((c) => c.turns === undefined || c.turns > 0);
-
-      if (hadBreak && (current._recoverPoiseOnTurnEnd || !hasCondition(current, 'stagger_break'))) {
-        removeCondition(current, 'stagger_break');
-        current._recoverPoiseOnTurnEnd = false;
-        current.poise = current.maxPoise || 45;
-        if (current.hp > 0) {
-          this.log(`${current.name} 从【破防失衡】中重整架势，韧性恢复至 ${current.poise}/${current.maxPoise}。`, 'status', ICON_KEYS.SHIELD);
-        }
-      }
-
-      // Honour / Tactician Mode: Boss Legendary Action after a party member finishes their turn!
-      if (current.faction === 'party' && this.difficultyConfig.bossLegendaryActions > 0) {
-        this._maybeTriggerBossLegendaryAction(current);
-      }
-    }
-
-    // Check victory/defeat
-    const victoryState = this.checkEncounterEnd();
-    if (victoryState.ended) {
-      this.inCombat = false;
-      this.log(`战斗结束：${victoryState.winnerFaction === 'party' ? '敌军溃败，峡谷重归寂静。' : '小队力竭倒下。'}`, 'system', ICON_KEYS.SWORD);
-      return this.getStateSnapshot();
-    }
-
-    // Advance pointer skipping dead combatants
-    let safety = 0;
-    do {
-      this.turnIndex += 1;
-      if (this.turnIndex >= this.turnOrder.length) {
-        this.turnIndex = 0;
-        this.round += 1;
-        this._tickSurfacesOnNewRound();
-      }
-      safety += 1;
-    } while (
-      safety <= this.turnOrder.length &&
-      (this.combatants.get(this.turnOrder[this.turnIndex])?.hp ?? 0) <= 0
-    );
-
-    const nextUnit = this.getActiveCombatant();
-    this._beginTurnForUnit(nextUnit);
+    const isUnscoped = !options?.expectedTurnId && !options?.expectedTurnEpoch;
+    this.advanceTurnOnce({
+      ...options,
+      reason: options?.reason || 'end_turn',
+      isLegacyUnscopedEndTurn: isUnscoped
+    });
     return this.getStateSnapshot();
   }
 
@@ -5587,14 +5675,38 @@ export class BG3CombatEngine {
       .filter((s) => s.turnsRemaining > 0);
   }
 
+  _evaluateLiveEncounterEnd() {
+    const presentFactions = new Set();
+    const aliveFactions = new Set();
+    for (const u of this.combatants.values()) {
+      presentFactions.add(u.faction);
+      if (u.hp > 0) aliveFactions.add(u.faction);
+    }
+    if (presentFactions.has('hostile') && !aliveFactions.has('hostile')) {
+      return { ended: true, winnerFaction: 'party', winner: 'party' };
+    }
+    if (presentFactions.has('party') && !aliveFactions.has('party')) {
+      return { ended: true, winnerFaction: 'hostile', winner: 'hostile' };
+    }
+    return { ended: false, winnerFaction: null, winner: null };
+  }
+
   checkEncounterEnd() {
+    if (this.turnCoordinator?._latchedEncounterOutcome?.ended) {
+      const latched = this.turnCoordinator._latchedEncounterOutcome;
+      return {
+        ended: true,
+        winnerFaction: latched.winnerFaction ?? latched.winner ?? null,
+        winner: latched.winner ?? latched.winnerFaction ?? null
+      };
+    }
     const aliveFactions = new Set();
     for (const u of this.combatants.values()) {
       if (u.hp > 0) aliveFactions.add(u.faction);
     }
-    if (!aliveFactions.has('hostile')) return { ended: true, winnerFaction: 'party' };
-    if (!aliveFactions.has('party')) return { ended: true, winnerFaction: 'hostile' };
-    return { ended: false, winnerFaction: null };
+    if (!aliveFactions.has('hostile')) return { ended: true, winnerFaction: 'party', winner: 'party' };
+    if (!aliveFactions.has('party')) return { ended: true, winnerFaction: 'hostile', winner: 'hostile' };
+    return { ended: false, winnerFaction: null, winner: null };
   }
 
   /**
@@ -6057,6 +6169,7 @@ export class BG3CombatEngine {
           }
         }
 
+        this.turnCoordinator?.recordTurnActivity?.();
         unit.moveRemainingMeters = Math.max(0, Number((unit.moveRemainingMeters - moveCost).toFixed(2)));
         const resolvedFloorId = Number.isInteger(targetPos.floorId)
           ? targetPos.floorId
@@ -6336,6 +6449,7 @@ export class BG3CombatEngine {
       }
     }
 
+    this.turnCoordinator?.recordTurnActivity?.();
     // Deduct action economy
     if (effectiveCost === 'action') actor.action -= 1;
     if (effectiveCost === 'bonus') actor.bonusAction -= 1;
@@ -8724,18 +8838,28 @@ export class BG3CombatEngine {
     };
   }
 
-  /**
-   * Tactical AI Turn Executor for Hostile Units
-   * In Tactician / Honour difficulty: prioritizes squishy casters & cliff-drop shoves!
-   */
-  runHostileTurn(actorId) {
+  _computeHostileTurnPlan(actorId) {
     const actor = this.combatants.get(actorId);
-    if (!actor || actor.hp <= 0 || actor.faction === 'party') return this.endTurn();
+    if (!actor || actor.hp <= 0 || actor.faction === 'party') {
+      return {
+        noop: true,
+        reason: !actor ? 'ACTOR_NOT_FOUND' : actor.faction === 'party' ? 'NOT_HOSTILE_FACTION' : 'ACTOR_DOWNED',
+        primaryTargetId: null,
+        candidateCount: 0
+      };
+    }
 
     const targets = Array.from(this.combatants.values()).filter(
       (u) => u.hp > 0 && u.faction === 'party' && !shouldProtectFriendlyEntityFromHarm(u, actor)
     );
-    if (targets.length === 0) return this.endTurn();
+    if (targets.length === 0) {
+      return {
+        noop: true,
+        reason: 'NO_VALID_TARGETS',
+        primaryTargetId: null,
+        candidateCount: 0
+      };
+    }
 
     const squishyClasses = new Set(['wizard', 'sorcerer', 'warlock', 'bard']);
     const smartCasterFocus = Boolean(this.difficultyConfig.aiFocusSquishyCasters);
@@ -8745,42 +8869,93 @@ export class BG3CombatEngine {
       if (u.concentratingOn) score += 15;
       if (smartCasterFocus && squishyClasses.has(u.classId)) score += 30;
       if (smartCasterFocus) score += Math.max(0, 20 - getEffectiveAC(u)) * 2;
-      // Check if target is near a cliff drop along actor -> target push vector!
       if (this.difficultyConfig.aiSeekLedgeShove) {
         const dx = u.position.x - actor.position.x;
         const dz = u.position.z - actor.position.z;
         const len = Math.max(0.01, Math.hypot(dx, dz));
-        const landY = this.getElevationAt(u.position.x + (dx / len) * 3.5, u.position.z + (dz / len) * 3.5, u.position.y);
+        const landY = this.getElevationAt(
+          u.position.x + (dx / len) * 3.5,
+          u.position.z + (dz / len) * 3.5,
+          u.position.y
+        );
         if (u.position.y - landY >= 2.0) score += 25;
       }
       score += Math.max(0, 50 - u.hp) * 0.5;
       return score;
     };
 
-    targets.sort((a, b) => scoreTarget(b) - scoreTarget(a));
+    targets.sort((a, b) => scoreTarget(b) - scoreTarget(a) || String(a.id).localeCompare(String(b.id)));
     const primary = targets[0];
+    const prefersRanged =
+      actor.classId === 'wizard' || actor.classId === 'warlock' || actor.classId === 'ranger';
+
+    return {
+      noop: false,
+      primaryTargetId: primary.id,
+      candidateCount: targets.length,
+      prefersRanged,
+      smartCasterFocus
+    };
+  }
+
+  _performHostilePlannedActions(actorId, plan = null) {
+    const actor = this.combatants.get(actorId);
+    const executedActions = [];
+    if (!actor || actor.hp <= 0 || actor.faction === 'party') {
+      return { noop: true, executedActions };
+    }
+    if (plan?.noop) {
+      return { noop: true, executedActions };
+    }
+
+    const primary =
+      (plan?.primaryTargetId && this.combatants.get(plan.primaryTargetId)) ||
+      Array.from(this.combatants.values()).find(
+        (u) => u.hp > 0 && u.faction === 'party' && !shouldProtectFriendlyEntityFromHarm(u, actor)
+      );
+    if (!primary || primary.hp <= 0) {
+      return { noop: true, executedActions };
+    }
+
+    const known = Array.isArray(actor.knownActions) ? actor.knownActions : [];
 
     // 0. Red-Fang Orc Legion Bonus Action: Bloodlust Wardrum Roar before charging!
-    if (actor.bonusAction > 0 && actor.knownActions.includes('hostile_redfang_bloodlust_wardrum') && !hasCondition(actor, 'bloodlust_wardrum_rush')) {
+    if (
+      actor.bonusAction > 0 &&
+      known.includes('hostile_redfang_bloodlust_wardrum') &&
+      !hasCondition(actor, 'bloodlust_wardrum_rush')
+    ) {
       this.executeAction({ actorId: actor.id, actionId: 'hostile_redfang_bloodlust_wardrum' });
+      executedActions.push('hostile_redfang_bloodlust_wardrum');
     }
 
     // 1. Bonus Action: Dip weapon if near fire/brazier
-    if (actor.bonusAction > 0 && !actor.dippedWeapon) {
+    if (actor.hp > 0 && actor.bonusAction > 0 && !actor.dippedWeapon) {
       const canDip = this.surfaces.some(
         (s) => (s.type === 'fire' || s.type === 'brazier') && this.distance2D(actor.position, s) <= s.radius + 1.8
       );
-      if (canDip) this.executeAction({ actorId: actor.id, actionId: 'act_dip' });
+      if (canDip) {
+        this.executeAction({ actorId: actor.id, actionId: 'act_dip' });
+        executedActions.push('act_dip');
+      }
     }
 
     const distToPrimary = this.distance2D(actor.position, primary.position);
-    const prefersRanged = actor.classId === 'wizard' || actor.classId === 'warlock' || actor.classId === 'ranger';
+    const prefersRanged =
+      plan?.prefersRanged !== undefined
+        ? Boolean(plan.prefersRanged)
+        : actor.classId === 'wizard' || actor.classId === 'warlock' || actor.classId === 'ranger';
+    const smartCasterFocus =
+      plan?.smartCasterFocus !== undefined
+        ? Boolean(plan.smartCasterFocus)
+        : Boolean(this.difficultyConfig.aiFocusSquishyCasters);
 
     const standoffToPrimary = this.solveMeleeEngagementPosition(actor, primary);
     const meleeReachToPrimary = this.getEffectiveMeleeReach(actor, primary, actor.meleeWeapon, 1.85);
 
-    // 2. Move closer to outer tangent standoff ring if melee (prevents large Bosses from walking onto heroes!)
+    // 2. Move closer to outer tangent standoff ring if melee
     if (
+      actor.hp > 0 &&
       (!prefersRanged || smartCasterFocus) &&
       standoffToPrimary &&
       distToPrimary > standoffToPrimary.standoffDistance + 0.15 &&
@@ -8792,45 +8967,115 @@ export class BG3CombatEngine {
           const stepRatio = Math.min(1, (actor.moveRemaining * 0.95) / distToStop);
           const nx = actor.position.x + (standoffToPrimary.stopPosition.x - actor.position.x) * stepRatio;
           const nz = actor.position.z + (standoffToPrimary.stopPosition.z - actor.position.z) * stepRatio;
-          this.moveCombatant(actor.id, { x: nx, z: nz }, { engagedTarget: primary });
+          const mv = this.moveCombatant(actor.id, { x: nx, z: nz }, { engagedTarget: primary });
+          if (mv.ok) executedActions.push('move');
         }
       }
     }
 
     // 3. Try Shove off ledge if within effective melee reach and bonus action available
-    if (actor.bonusAction > 0 && this.distance2D(actor.position, primary.position) <= meleeReachToPrimary + 0.25) {
+    if (
+      actor.hp > 0 &&
+      primary.hp > 0 &&
+      actor.bonusAction > 0 &&
+      this.distance2D(actor.position, primary.position) <= meleeReachToPrimary + 0.25
+    ) {
       this.executeAction({ actorId: actor.id, actionId: 'act_shove', targetId: primary.id });
+      executedActions.push('act_shove');
     }
 
     // 4. Standard Action: Signature Hostile Dark-Domain Tactic, Spell, or Weapon Attack
-    if (actor.action > 0 && primary.hp > 0) {
+    if (actor.hp > 0 && actor.action > 0 && primary.hp > 0) {
       const curDist = this.distance2D(actor.position, primary.position);
-      if (actor.knownActions.includes('hostile_cinder_obsidian_fissure') && curDist <= 16.0 && !actor._usedDarkTacticThisEncounter) {
+      if (known.includes('hostile_cinder_obsidian_fissure') && curDist <= 16.0 && !actor._usedDarkTacticThisEncounter) {
         actor._usedDarkTacticThisEncounter = true;
         this.executeAction({ actorId: actor.id, actionId: 'hostile_cinder_obsidian_fissure', targetPoint: { ...primary.position } });
-      } else if (actor.knownActions.includes('hostile_sunken_bell_soul_deathfog') && curDist <= 15.0 && !actor._usedDarkTacticThisEncounter) {
+        executedActions.push('hostile_cinder_obsidian_fissure');
+      } else if (known.includes('hostile_sunken_bell_soul_deathfog') && curDist <= 15.0 && !actor._usedDarkTacticThisEncounter) {
         actor._usedDarkTacticThisEncounter = true;
         this.executeAction({ actorId: actor.id, actionId: 'hostile_sunken_bell_soul_deathfog', targetPoint: { ...primary.position } });
-      } else if (actor.knownActions.includes('hostile_frostbone_glacial_shatter') && curDist <= 5.8 && !actor._usedDarkTacticThisEncounter) {
+        executedActions.push('hostile_sunken_bell_soul_deathfog');
+      } else if (known.includes('hostile_frostbone_glacial_shatter') && curDist <= 5.8 && !actor._usedDarkTacticThisEncounter) {
         actor._usedDarkTacticThisEncounter = true;
         this.executeAction({ actorId: actor.id, actionId: 'hostile_frostbone_glacial_shatter', targetPoint: { ...primary.position } });
-      } else if (actor.knownActions.includes('hostile_blackwake_buckshot_grapple') && curDist <= 10.5 && !actor._usedDarkTacticThisEncounter) {
+        executedActions.push('hostile_frostbone_glacial_shatter');
+      } else if (known.includes('hostile_blackwake_buckshot_grapple') && curDist <= 10.5 && !actor._usedDarkTacticThisEncounter) {
         actor._usedDarkTacticThisEncounter = true;
         this.executeAction({ actorId: actor.id, actionId: 'hostile_blackwake_buckshot_grapple', targetId: primary.id });
-      } else if (actor.knownActions.includes('eldritch_blast') && curDist <= 18.0) {
+        executedActions.push('hostile_blackwake_buckshot_grapple');
+      } else if (known.includes('eldritch_blast') && curDist <= 18.0) {
         this.executeAction({ actorId: actor.id, actionId: 'eldritch_blast', targetId: primary.id });
-      } else if (actor.knownActions.includes('grease') && (actor.spellSlots[1] || 0) > 0 && this.round === 1) {
+        executedActions.push('eldritch_blast');
+      } else if (known.includes('grease') && (actor.spellSlots?.[1] || 0) > 0 && this.round === 1) {
         this.executeAction({ actorId: actor.id, actionId: 'grease', targetPoint: { ...primary.position } });
-      } else if (actor.knownActions.includes('fire_bolt') && prefersRanged) {
+        executedActions.push('grease');
+      } else if (known.includes('fire_bolt') && prefersRanged) {
         this.executeAction({ actorId: actor.id, actionId: 'fire_bolt', targetId: primary.id });
+        executedActions.push('fire_bolt');
       } else if (this.distance2D(actor.position, primary.position) <= meleeReachToPrimary + 0.35) {
         this.executeAction({ actorId: actor.id, actionId: 'basic_melee', targetId: primary.id });
+        executedActions.push('basic_melee');
       } else {
         this.executeAction({ actorId: actor.id, actionId: 'basic_ranged', targetId: primary.id });
+        executedActions.push('basic_ranged');
       }
     }
 
-    return this.endTurn();
+    return {
+      noop: false,
+      primaryTargetId: primary.id,
+      executedActions
+    };
+  }
+
+  /**
+   * Phase 1 of Hostile AI Turn: Compute tactical plan without mutating initiative order.
+   */
+  planHostileTurn(actorId) {
+    return this.turnCoordinator.planHostileTurn(actorId, (id) => this._computeHostileTurnPlan(id));
+  }
+
+  /**
+   * Phase 2 of Hostile AI Turn: Execute movement and tactical actions ONLY (never advances turn).
+   */
+  executeHostileActions(actorId, plan = null) {
+    const resolvedPlan = plan || this.planHostileTurn(actorId);
+    return this.turnCoordinator.executeHostileActions(actorId, resolvedPlan, (id, p) =>
+      this._performHostilePlannedActions(id, p)
+    );
+  }
+
+  /**
+   * Convenience helper for I6 / presentation loops: runs AI planning + action execution without calling endTurn().
+   */
+  runHostileTurnActionsOnly(actorId) {
+    const plan = this.planHostileTurn(actorId);
+    return this.executeHostileActions(actorId, plan);
+  }
+
+  /**
+   * Tactical AI Turn Executor for Hostile Units.
+   * Decoupled from `endTurn()` by default (`options.autoEndTurn = false`) so callers such as
+   * `main.js` `_advanceIfAiTurn` (`runHostileTurn(id)` followed by `endTurn()` / `advanceTurnOnce()`)
+   * advance strictly 1 initiative slot and never skip the next party member's turn.
+   * If `options.autoEndTurn === true` is passed explicitly, advances once and installs an idempotent
+   * guard absorbing any immediate zero-activity legacy `endTurn()` call.
+   */
+  runHostileTurn(actorId, options = {}) {
+    const turnIdBefore = this.getCurrentTurnId();
+    const plan = this.planHostileTurn(actorId);
+    this.executeHostileActions(actorId, plan);
+
+    if (options && options.autoEndTurn === true) {
+      this.advanceTurnOnce({
+        expectedTurnId: turnIdBefore,
+        expectedActorId: actorId,
+        reason: 'hostile_auto_end'
+      });
+      this.turnCoordinator.markAutoAdvancedHostileTurn(turnIdBefore, actorId);
+    }
+
+    return this.getStateSnapshot();
   }
 
   _recordTacticalVfxEvent(vfxKey, fromPos, toPos, meta = {}) {
@@ -8931,6 +9176,7 @@ export class BG3CombatEngine {
     }
     this.mountTacticalState.escapedViaMountedBreakout = true;
     this.inCombat = false;
+    this.turnCoordinator?.endEncounter?.({ ended: true, winnerFaction: 'party_escaped', winner: 'party_escaped' });
     const vfxEvt = this._recordTacticalVfxEvent(
       'mount_road_breakout_dust',
       leader?.position || { x: 0, y: 0, z: 0 },
@@ -9558,10 +9804,80 @@ export class BG3CombatEngine {
     return applyMountAndPackBeastTacticalEffects(this, mountContext);
   }
 
+  serializeTurnProgression() {
+    return this.turnCoordinator.serialize();
+  }
+
+  restoreTurnProgression(snapshot) {
+    const restored = this.turnCoordinator.restore(snapshot);
+    this.inCombat = restored.inCombat;
+    this.round = restored.round;
+    this.turnIndex = restored.turnIndex;
+    this.turnOrder = [...restored.turnOrder];
+    return restored;
+  }
+
+  serializeCombatState() {
+    return {
+      schemaVersion: 1,
+      rollerSeedState: this.roller ? this.roller._seed : null,
+      inCombat: this.inCombat,
+      round: this.round,
+      turnIndex: this.turnIndex,
+      turnOrder: [...this.turnOrder],
+      dayCount: this.dayCount,
+      difficultyMode: this.difficultyMode,
+      ironmanSingleSave: this.ironmanSingleSave,
+      shortRestsRemaining: this.shortRestsRemaining,
+      weatherState: this.weatherState,
+      surfaces: this.surfaces.map((s) => ({ ...s })),
+      combatants: Array.from(this.combatants.values()).map((u) => JSON.parse(JSON.stringify(u))),
+      turnProgression: this.turnCoordinator.serialize()
+    };
+  }
+
+  restoreCombatState(snapshot) {
+    if (!snapshot || typeof snapshot !== 'object') {
+      throw new TypeError('BG3CombatEngine.restoreCombatState requires a valid snapshot object.');
+    }
+    if (this.roller && snapshot.rollerSeedState !== undefined) {
+      this.roller._seed = snapshot.rollerSeedState;
+    }
+    if (snapshot.difficultyMode) {
+      this.setDifficulty(snapshot.difficultyMode, { silent: true });
+    }
+    this.dayCount = Number(snapshot.dayCount) || 1;
+    this.shortRestsRemaining =
+      snapshot.shortRestsRemaining !== undefined ? Number(snapshot.shortRestsRemaining) : 2;
+    this.weatherState = snapshot.weatherState || 'clear';
+    this.surfaces = Array.isArray(snapshot.surfaces) ? snapshot.surfaces.map((s) => ({ ...s })) : [];
+    this.combatants.clear();
+    if (Array.isArray(snapshot.combatants)) {
+      for (const rawUnit of snapshot.combatants) {
+        const cloned = JSON.parse(JSON.stringify(rawUnit));
+        syncCombatantMovementBudget(cloned);
+        this.combatants.set(cloned.id, cloned);
+      }
+    }
+    this.inCombat = Boolean(snapshot.inCombat);
+    this.round = Number(snapshot.round) || 0;
+    this.turnIndex = Number(snapshot.turnIndex) || 0;
+    this.turnOrder = Array.isArray(snapshot.turnOrder) ? [...snapshot.turnOrder] : [];
+    if (snapshot.turnProgression) {
+      this.restoreTurnProgression(snapshot.turnProgression);
+    }
+    return this.getStateSnapshot();
+  }
+
   getStateSnapshot() {
     return {
       inCombat: this.inCombat,
       round: this.round,
+      turnIndex: this.turnIndex,
+      turnId: this.getCurrentTurnId(),
+      turnEpoch: this.getCurrentTurnEpoch(),
+      turnPhase: this.turnCoordinator ? this.turnCoordinator.turnPhase : 'IDLE',
+      pendingReactionCount: this.turnCoordinator ? this.turnCoordinator.getPendingReactions().length : 0,
       dayCount: this.dayCount,
       difficultyMode: this.difficultyMode,
       ironmanSingleSave: this.ironmanSingleSave,

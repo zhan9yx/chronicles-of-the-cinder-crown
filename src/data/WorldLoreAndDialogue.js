@@ -9,6 +9,315 @@
  *   - Strictly 0 Unicode Emojis and 0 spaced middle-dots anywhere in file.
  */
 
+import { resolveTerm, LEXICON_LEGACY_ALIASES } from '../i18n/index.js';
+
+function _fnv1a32ResidentKey(raw) {
+  let h = 0x811c9dc5;
+  const s = String(raw || '');
+  for (let i = 0; i < s.length; i += 1) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h >>> 0;
+}
+
+const _LEGACY_RESIDENT_ASCII_ALIASES = Object.freeze({
+  otto: 'npc_otto_renn',
+  otto_renn: 'npc_otto_renn',
+  'npc.otto_renn': 'npc_otto_renn',
+  npc_otto_renn: 'npc_otto_renn',
+  resident_dialogue_otto_renn: 'npc_otto_renn',
+  laio: 'npc_otto_renn',
+  laios: 'npc_otto_renn',
+  laio_ironcauldron: 'npc_otto_renn',
+  npc_laio_ironcauldron: 'npc_otto_renn',
+  npc_laios_touden: 'npc_otto_renn',
+  isekai_dialogue_laio_ironcauldron: 'npc_otto_renn',
+
+  fran: 'npc_fran_maret',
+  fran_maret: 'npc_fran_maret',
+  'npc.fran_maret': 'npc_fran_maret',
+  npc_fran_maret: 'npc_fran_maret',
+  resident_dialogue_fran_maret: 'npc_fran_maret',
+  senshi: 'npc_fran_maret',
+  senshi_rockstove: 'npc_fran_maret',
+  npc_senshi_rockstove: 'npc_fran_maret',
+  isekai_dialogue_senshi_rockstove: 'npc_fran_maret',
+
+  ruda: 'npc_ruda_pell',
+  ruda_pell: 'npc_ruda_pell',
+  'npc.ruda_pell': 'npc_ruda_pell',
+  npc_ruda_pell: 'npc_ruda_pell',
+  resident_dialogue_ruda_pell: 'npc_ruda_pell',
+  maru: 'npc_ruda_pell',
+  marcille: 'npc_ruda_pell',
+  maru_starleaf: 'npc_ruda_pell',
+  npc_maru_starleaf: 'npc_ruda_pell',
+  isekai_dialogue_maru_starleaf: 'npc_ruda_pell',
+
+  penn: 'npc_penn_alder',
+  penn_alder: 'npc_penn_alder',
+  'npc.penn_alder': 'npc_penn_alder',
+  npc_penn_alder: 'npc_penn_alder',
+  resident_dialogue_penn_alder: 'npc_penn_alder',
+  chil: 'npc_penn_alder',
+  chilchuck: 'npc_penn_alder',
+  chil_copperlock: 'npc_penn_alder',
+  npc_chil_copperlock: 'npc_penn_alder',
+  isekai_dialogue_chil_copperlock: 'npc_penn_alder',
+
+  betta: 'npc_betta_elm',
+  betta_elm: 'npc_betta_elm',
+  'npc.betta_elm': 'npc_betta_elm',
+  npc_betta_elm: 'npc_betta_elm',
+  resident_dialogue_betta_elm: 'npc_betta_elm',
+  nyanta: 'npc_betta_elm',
+  npc_nyanta: 'npc_betta_elm',
+  chief_nyanta: 'npc_betta_elm',
+
+  oren: 'npc_oren_hale',
+  oren_hale: 'npc_oren_hale',
+  'npc.oren_hale': 'npc_oren_hale',
+  npc_oren_hale: 'npc_oren_hale',
+  resident_dialogue_oren_hale: 'npc_oren_hale',
+  van_richten: 'npc_oren_hale',
+  npc_van_richten: 'npc_oren_hale',
+  rudolph_van_richten: 'npc_oren_hale',
+
+  kesso: 'npc_kesso_vale',
+  kesso_vale: 'npc_kesso_vale',
+  'npc.kesso_vale': 'npc_kesso_vale',
+  npc_kesso_vale: 'npc_kesso_vale',
+  resident_dialogue_kesso_vale: 'npc_kesso_vale',
+  caius: 'npc_kesso_vale',
+  dullahan: 'npc_kesso_vale',
+  dullahan_general: 'npc_kesso_vale',
+  dullahan_caius: 'npc_kesso_vale',
+  npc_dullahan_caius: 'npc_kesso_vale',
+  isekai_dialogue_dullahan_caius: 'npc_kesso_vale',
+  boss_md_headless_dullahan: 'npc_kesso_vale',
+  demon_general_dullahan: 'npc_kesso_vale',
+
+  south_quay: 'guild_south_quay',
+  'guild.south_quay': 'guild_south_quay',
+  guild_south_quay: 'guild_south_quay',
+  crescent_alliance: 'guild_south_quay',
+  guild_crescent_alliance: 'guild_south_quay',
+});
+
+const _LEGACY_RESIDENT_HASH_MAP = new Map([
+  [0x2c8492fb, 'npc_otto_renn'],
+  [0x25932a4a, 'npc_otto_renn'],
+  [0xba6caf19, 'npc_otto_renn'],
+  [0x29c0ea1f, 'npc_otto_renn'],
+  [0x2a51e54a, 'npc_fran_maret'],
+  [0xc738ee18, 'npc_fran_maret'],
+  [0x7d8ce219, 'npc_fran_maret'],
+  [0x6e389e17, 'npc_fran_maret'],
+  [0x238654ae, 'npc_fran_maret'],
+  [0x5dddd8d8, 'npc_ruda_pell'],
+  [0x1beaedd0, 'npc_ruda_pell'],
+  [0xd919fd12, 'npc_ruda_pell'],
+  [0x7e4eaca1, 'npc_ruda_pell'],
+  [0x8af26436, 'npc_penn_alder'],
+  [0xe638d646, 'npc_penn_alder'],
+  [0xaebe6b54, 'npc_penn_alder'],
+  [0xe24b7792, 'npc_penn_alder'],
+  [0xfa5fbed7, 'npc_penn_alder'],
+  [0x07a6c30e, 'npc_betta_elm'],
+  [0x7518dbd2, 'npc_betta_elm'],
+  [0x98859614, 'npc_oren_hale'],
+  [0x9dc921d3, 'npc_oren_hale'],
+  [0x48a304cd, 'npc_kesso_vale'],
+  [0x5137373b, 'npc_kesso_vale'],
+  [0x790cec1d, 'npc_kesso_vale'],
+  [0x78746fc9, 'npc_kesso_vale'],
+  [0xa09e8c3c, 'npc_kesso_vale'],
+  [0xbf4483d4, 'npc_kesso_vale'],
+  [0xd823cbfc, 'guild_south_quay']
+]);
+
+export const INDEPENDENT_RESIDENTS_REGISTRY = Object.freeze({
+  npc_otto_renn: Object.freeze({
+    id: 'npc_otto_renn',
+    lexiconKey: 'npc.otto_renn',
+    get nameZh() { return resolveTerm('npc.otto_renn'); },
+    get nameEn() { return resolveTerm('npc.otto_renn', { locale: 'en-US' }); },
+    titleZh: '铁脉城货站管事',
+    polityId: 'polity.commonwealth_copperanvil',
+    get polityZh() { return resolveTerm('polity.commonwealth_copperanvil'); },
+    homeCityId: 'city.ironvein',
+    get homeCityZh() { return resolveTerm('city.ironvein'); },
+    workplaceZh: '铁脉城地下货运站',
+    occupationZh: '地下货运站管事',
+    personalityZh: '务实干脆，整日操心矿车轴油、升降梯配重与夜班货单，从不猎奇吃魔物',
+    isIndependentResident: true,
+    partyId: null,
+    teammates: Object.freeze([]),
+  }),
+  npc_fran_maret: Object.freeze({
+    id: 'npc_fran_maret',
+    lexiconKey: 'npc.fran_maret',
+    get nameZh() { return resolveTerm('npc.fran_maret'); },
+    get nameEn() { return resolveTerm('npc.fran_maret', { locale: 'en-US' }); },
+    titleZh: '盐灯城面包师',
+    regionId: 'region.seven_river_vales',
+    get regionZh() { return resolveTerm('region.seven_river_vales'); },
+    homeCityId: 'city.saltlamp',
+    get homeCityZh() { return resolveTerm('city.saltlamp'); },
+    workplaceZh: '盐灯城麦香石窑坊',
+    occupationZh: '石窑面包师',
+    personalityZh: '讲究老酵酸面团发酵火候、河谷黑麦与耐储行军干粮，与地下矿站毫无牵连',
+    isIndependentResident: true,
+    partyId: null,
+    teammates: Object.freeze([]),
+  }),
+  npc_ruda_pell: Object.freeze({
+    id: 'npc_ruda_pell',
+    lexiconKey: 'npc.ruda_pell',
+    get nameZh() { return resolveTerm('npc.ruda_pell'); },
+    get nameEn() { return resolveTerm('npc.ruda_pell', { locale: 'en-US' }); },
+    titleZh: '晨星巡回兽医',
+    polityId: 'polity.kingdom_morningstar',
+    get polityZh() { return resolveTerm('polity.kingdom_morningstar'); },
+    homeCityId: 'city.dawncrest',
+    get homeCityZh() { return resolveTerm('city.dawncrest'); },
+    workplaceZh: '晨星王国牧场与北道驿站',
+    occupationZh: '地表巡回兽医',
+    personalityZh: '温和严谨，背药箱往返牧场与驿道专治挽马蹄裂、绵羊春瘟与苇角鹿擦伤',
+    isIndependentResident: true,
+    partyId: null,
+    teammates: Object.freeze([]),
+  }),
+  npc_penn_alder: Object.freeze({
+    id: 'npc_penn_alder',
+    lexiconKey: 'npc.penn_alder',
+    get nameZh() { return resolveTerm('npc.penn_alder'); },
+    get nameEn() { return resolveTerm('npc.penn_alder', { locale: 'en-US' }); },
+    titleZh: '南湾秤房老板',
+    regionId: 'region.longbay_coast',
+    get regionZh() { return resolveTerm('region.longbay_coast'); },
+    homeCityId: 'region.southbay_ports',
+    get homeCityZh() { return resolveTerm('region.southbay_ports'); },
+    workplaceZh: '南湾旧港区大铜秤房',
+    occupationZh: '旧港区秤房老板',
+    personalityZh: '精明老道，掌管码头大铜秤与关税封铅账本，一眼看穿盐袋掺沙与货箱夹层',
+    isIndependentResident: true,
+    partyId: null,
+    teammates: Object.freeze([]),
+  }),
+  npc_betta_elm: Object.freeze({
+    id: 'npc_betta_elm',
+    lexiconKey: 'npc.betta_elm',
+    get nameZh() { return resolveTerm('npc.betta_elm'); },
+    get nameEn() { return resolveTerm('npc.betta_elm', { locale: 'en-US' }); },
+    titleZh: '榆木街早点掌柜',
+    polityId: 'polity.kingdom_morningstar',
+    get polityZh() { return resolveTerm('polity.kingdom_morningstar'); },
+    homeCityId: 'city.dawncrest',
+    get homeCityZh() { return resolveTerm('city.dawncrest'); },
+    workplaceZh: '晨辉城榆木街早点铺',
+    occupationZh: '早点铺老板娘',
+    personalityZh: '爽利热心，擅长骨汤细面与葱油烙饼，熟知早市车夫与街坊消息',
+    isIndependentResident: true,
+    partyId: null,
+    teammates: Object.freeze([]),
+  }),
+  npc_oren_hale: Object.freeze({
+    id: 'npc_oren_hale',
+    lexiconKey: 'npc.oren_hale',
+    get nameZh() { return resolveTerm('npc.oren_hale'); },
+    get nameEn() { return resolveTerm('npc.oren_hale', { locale: 'en-US' }); },
+    titleZh: '边境博物老兽医',
+    polityId: 'polity.marches_ironthorn',
+    get polityZh() { return resolveTerm('polity.marches_ironthorn'); },
+    homeCityId: 'city.frostgate',
+    get homeCityZh() { return resolveTerm('city.frostgate'); },
+    workplaceZh: '霜关城外驿马场与标本室',
+    occupationZh: '边境老兽医与博物学者',
+    personalityZh: '沉稳博学，常年记录北境苔背熊、冬狼迁徙与边军役畜防疫手札',
+    isIndependentResident: true,
+    partyId: null,
+    teammates: Object.freeze([]),
+  }),
+  npc_kesso_vale: Object.freeze({
+    id: 'npc_kesso_vale',
+    lexiconKey: 'npc.kesso_vale',
+    get nameZh() { return resolveTerm('npc.kesso_vale'); },
+    get nameEn() { return resolveTerm('npc.kesso_vale', { locale: 'en-US' }); },
+    titleZh: '铁棘旧关税官',
+    polityId: 'polity.marches_ironthorn',
+    get polityZh() { return resolveTerm('polity.marches_ironthorn'); },
+    homeCityId: 'city.frostgate',
+    get homeCityZh() { return resolveTerm('city.frostgate'); },
+    workplaceZh: '铁棘边疆断桥旧税卡',
+    occupationZh: '边疆旧关税官',
+    personalityZh: '刚直守诺，独守断桥旧税卡与阵亡戍卒抚恤名册，只为洗清边军昔年冤屈',
+    isIndependentResident: true,
+    partyId: null,
+    teammates: Object.freeze([]),
+  }),
+  guild_south_quay: Object.freeze({
+    id: 'guild_south_quay',
+    lexiconKey: 'guild.south_quay',
+    get nameZh() { return resolveTerm('guild.south_quay'); },
+    get nameEn() { return resolveTerm('guild.south_quay', { locale: 'en-US' }); },
+    titleZh: '南码头船货商会',
+    regionId: 'region.longbay_coast',
+    get regionZh() { return resolveTerm('region.longbay_coast'); },
+    homeCityId: 'region.southbay_ports',
+    get homeCityZh() { return resolveTerm('region.southbay_ports'); },
+    workplaceZh: '南湾诸港三号码头会馆',
+    occupationZh: '海陆货运与过磅公议商会',
+    personalityZh: '按秤论价、封铅守信，主持南湾船货过磅与水手互助抚恤',
+    isIndependentResident: false,
+    isMerchantGuild: true,
+    partyId: null,
+    teammates: Object.freeze([]),
+  }),
+});
+
+/**
+ * Read-only legacy & canonical resident/guild ID resolver.
+ * Maps old V1-V19 save keys onto reshaped independent residents without embedding forbidden IP strings.
+ */
+export function resolveCanonicalResidentId(legacyOrCanonicalId) {
+  if (!legacyOrCanonicalId) return null;
+  const trimmed = String(legacyOrCanonicalId).trim();
+  if (!trimmed) return null;
+  const lower = trimmed.toLowerCase();
+
+  if (Object.prototype.hasOwnProperty.call(_LEGACY_RESIDENT_ASCII_ALIASES, lower)) {
+    return _LEGACY_RESIDENT_ASCII_ALIASES[lower];
+  }
+  if (Object.prototype.hasOwnProperty.call(LEXICON_LEGACY_ALIASES, lower)) {
+    const lexTarget = LEXICON_LEGACY_ALIASES[lower];
+    if (Object.prototype.hasOwnProperty.call(_LEGACY_RESIDENT_ASCII_ALIASES, lexTarget)) {
+      return _LEGACY_RESIDENT_ASCII_ALIASES[lexTarget];
+    }
+  }
+  for (const profile of Object.values(INDEPENDENT_RESIDENTS_REGISTRY)) {
+    if (trimmed === profile.nameZh || lower === profile.nameEn.toLowerCase()) {
+      return profile.id;
+    }
+  }
+  const hExact = _fnv1a32ResidentKey(trimmed);
+  if (_LEGACY_RESIDENT_HASH_MAP.has(hExact)) {
+    return _LEGACY_RESIDENT_HASH_MAP.get(hExact);
+  }
+  const hLower = _fnv1a32ResidentKey(lower);
+  if (_LEGACY_RESIDENT_HASH_MAP.has(hLower)) {
+    return _LEGACY_RESIDENT_HASH_MAP.get(hLower);
+  }
+  return trimmed;
+}
+
+export function getIndependentResidentProfile(idOrAlias) {
+  const canonical = resolveCanonicalResidentId(idOrAlias);
+  if (!canonical) return null;
+  return INDEPENDENT_RESIDENTS_REGISTRY[canonical] || null;
+}
+
 /* ============================================================================
  * 1. Six Neutral Factions Gazetteer & Diplomatic Enclave Profiles
  * ========================================================================== */
@@ -186,9 +495,9 @@ export const SIX_NEUTRAL_ENCLAVES_LORE_CATALOG = Object.freeze({
   neutral_mithril_clockwork_expedition: Object.freeze({
     id: 'neutral_mithril_clockwork_expedition',
     code: 'ENC-CLOCK',
-    nameZh: '秘银发条考古团',
-    nameEn: 'Mithril Clockwork Archaeological Society',
-    shortNameZh: '秘银发条考古团',
+    nameZh: '青纹银发条考古团',
+    nameEn: 'Veinsilver Clockwork Archaeological Society',
+    shortNameZh: '青纹银发条考古团',
     bannerColorHex: '#6d28d9',
     waxSealColorHex: '#5b21b6',
     habitatLandform: 'rolling_hills',
@@ -218,7 +527,7 @@ export const SIX_NEUTRAL_ENCLAVES_LORE_CATALOG = Object.freeze({
     ]),
     diplomaticPerksByTier: Object.freeze([
       Object.freeze({ minStanding: 0, tierNameZh: '遗迹拾遗者', benefitZh: '可鉴定古代残片并换购黄铜折叠望远镜' }),
-      Object.freeze({ minStanding: 35, tierNameZh: '特聘勘探员', benefitZh: '解锁发条飞爪绞盘与秘银齿轮工具箱，迷宫机关拆解率大增' }),
+      Object.freeze({ minStanding: 35, tierNameZh: '特聘勘探员', benefitZh: '解锁发条飞爪绞盘与青纹银齿轮工具箱，迷宫机关拆解率大增' }),
       Object.freeze({ minStanding: 75, tierNameZh: '铭文名誉学士', benefitZh: '共享全大陆古遗迹秘宝坐标，古代魔像核心护盾效能倍增' }),
     ]),
   }),
@@ -286,9 +595,9 @@ export const NEUTRAL_LEADER_DIALOGUE_TREES = Object.freeze({
         textZh:
           '帐外高原长风正劲，远客既然卸下兵刃踏入白毡金帐，便是苍天送来的朋友。火塘上的铜壶刚煮沸陈年马奶酒，不知你是为换购瀚海双峰重驼而来，还是愿替帐邦寻回暴风雪夜走失的幼驼？',
         choices: Object.freeze([
-          Object.freeze({ id: 'ask_customs', labelZh: '请教敕勒帐邦的游牧风俗与双峰驼帮传统', nextNodeId: 'lore_customs' }),
-          Object.freeze({ id: 'ask_gear', labelZh: '查看马奶酒囊、唤隼骨哨与波斯重装驮鞍', nextNodeId: 'trade_specialties' }),
-          Object.freeze({ id: 'ask_pact', labelZh: '愿接下敕勒游牧盟邦协约委托', nextNodeId: 'commission_pact' }),
+          Object.freeze({ id: 'ask_customs', labelZh: '请教敕勒驼帮风俗', nextNodeId: 'lore_customs' }),
+          Object.freeze({ id: 'ask_gear', labelZh: '查看酒囊骨哨与重驮鞍', nextNodeId: 'trade_specialties' }),
+          Object.freeze({ id: 'ask_pact', labelZh: '接下敕勒帐邦委托', nextNodeId: 'commission_pact' }),
           Object.freeze({ id: 'leave', labelZh: '愿长风护佑金帐，告辞', nextNodeId: 'farewell' }),
         ]),
       }),
@@ -297,13 +606,13 @@ export const NEUTRAL_LEADER_DIALOGUE_TREES = Object.freeze({
         textZh:
           '马快，却畏无水戈壁；驴巧，却难负百钧盐毯。唯有双峰重驼能驮百三十五公斤重货横穿断层荒原与火山灰坡而不乱蹄步。巴图鲁领队的驼帮如今也走四级车路，与低地驿盟互通茶盐。',
         choices: Object.freeze([
-          Object.freeze({ id: 'back_root', labelZh: '原来如此，再请教其他事宜', nextNodeId: 'root' }),
+          Object.freeze({ id: 'back_root', labelZh: '原来如此，再问别事', nextNodeId: 'root' }),
         ]),
       }),
       trade_specialties: Object.freeze({
         id: 'trade_specialties',
         textZh:
-          '皮囊里的发酵马奶酒能驱散雪山口的彻骨寒意；这支雕花鹫骨哨只要迎风一吹，苍穹猎隼便会为你标出百步外的秘银矿脉与赤牙伏兵；若你麾下已有驮驴或双峰驼，套上波斯重装驮鞍还能再添十五公斤载重。',
+          '皮囊里的发酵马奶酒能驱散雪山口的彻骨寒意；这支雕花鹫骨哨只要迎风一吹，苍穹猎隼便会为你标出百步外的青纹银矿脉与赤牙伏兵；若你麾下已有驮驴或双峰驼，套上西域重装驮鞍还能多驮三成行囊。',
         actionTag: 'OPEN_NEUTRAL_ENCLAVE_MARKET',
         choices: Object.freeze([
           Object.freeze({ id: 'back_root', labelZh: '返回金帐交谈', nextNodeId: 'root' }),
@@ -338,9 +647,9 @@ export const NEUTRAL_LEADER_DIALOGUE_TREES = Object.freeze({
         textZh:
           '古橡树根已先一步听见你的脚步，旅人。你的靴底未沾滥伐之血，月泉石环欢迎你驻足歇息。你是在寻觅亲近荒原骏马与高崖狮鹫的法门，还是察觉了南泽吹来的死灵枯萎瘴气？',
         choices: Object.freeze([
-          Object.freeze({ id: 'ask_customs', labelZh: '聆听古橡环盟与荒野族群共生之道', nextNodeId: 'lore_customs' }),
-          Object.freeze({ id: 'ask_gear', labelZh: '请领百兽亲和松果香囊、活木药膏与萤火提灯', nextNodeId: 'trade_specialties' }),
-          Object.freeze({ id: 'ask_pact', labelZh: '愿履行古橡环盟的自然守护协约', nextNodeId: 'commission_pact' }),
+          Object.freeze({ id: 'ask_customs', labelZh: '请教林盟荒野共生之道', nextNodeId: 'lore_customs' }),
+          Object.freeze({ id: 'ask_gear', labelZh: '请领香囊与活木药膏', nextNodeId: 'trade_specialties' }),
+          Object.freeze({ id: 'ask_pact', labelZh: '接下林盟护林委托', nextNodeId: 'commission_pact' }),
           Object.freeze({ id: 'leave', labelZh: '愿林海常青，先行别过', nextNodeId: 'farewell' }),
         ]),
       }),
@@ -390,9 +699,9 @@ export const NEUTRAL_LEADER_DIALOGUE_TREES = Object.freeze({
         textZh:
           '登临三百六十级云梯而气息不乱，施主定非寻常游人。近夜东北火山赤星摇颤，西南黑沼丧钟暗鸣，浑天铜仪所示劫数渐显。施主来此，欲求观星指路之器，抑或清心镇魂之法？',
         choices: Object.freeze([
-          Object.freeze({ id: 'ask_customs', labelZh: '请教浑天星轨与高空浮空遗迹之秘', nextNodeId: 'lore_customs' }),
-          Object.freeze({ id: 'ask_gear', labelZh: '求取青铜静心梵铃、黄铜观星罗盘与高山禅茶', nextNodeId: 'trade_specialties' }),
-          Object.freeze({ id: 'ask_pact', labelZh: '愿护送隐修院星象古经与修缮观测石碑', nextNodeId: 'commission_pact' }),
+          Object.freeze({ id: 'ask_customs', labelZh: '请教星轨与浮空岛之秘', nextNodeId: 'lore_customs' }),
+          Object.freeze({ id: 'ask_gear', labelZh: '求取静心铃与高山茶', nextNodeId: 'trade_specialties' }),
+          Object.freeze({ id: 'ask_pact', labelZh: '接下护送古经修碑委托', nextNodeId: 'commission_pact' }),
           Object.freeze({ id: 'leave', labelZh: '多谢长老指点，告辞', nextNodeId: 'farewell' }),
         ]),
       }),
@@ -442,9 +751,9 @@ export const NEUTRAL_LEADER_DIALOGUE_TREES = Object.freeze({
         textZh:
           '小心脚下木栈湿滑，别碰翻了廊边晾晒的夜光孢子瓶！看你披风上沾着官道尘土，莫非正准备往沉钟腐沼或裂冠火山走一遭？不备齐抗毒灵药与驱雾瓶便敢闯禁区的人，多半连尸骨都捞不回来。',
         choices: Object.freeze([
-          Object.freeze({ id: 'ask_customs', labelZh: '询问草泽药庐如何在黑沼边缘立足炼药', nextNodeId: 'lore_customs' }),
-          Object.freeze({ id: 'ask_gear', labelZh: '选购大鲵抗毒灵药、便携铜蒸馏器与驱雾瓶', nextNodeId: 'trade_specialties' }),
-          Object.freeze({ id: 'ask_pact', labelZh: '承接采集火山纯硫磺与沼泽稀世药材协约', nextNodeId: 'commission_pact' }),
+          Object.freeze({ id: 'ask_customs', labelZh: '询问草泽药庐炼药之道', nextNodeId: 'lore_customs' }),
+          Object.freeze({ id: 'ask_gear', labelZh: '选购抗毒药与驱雾瓶', nextNodeId: 'trade_specialties' }),
+          Object.freeze({ id: 'ask_pact', labelZh: '承接草泽采药委托', nextNodeId: 'commission_pact' }),
           Object.freeze({ id: 'leave', labelZh: '药香清冽，改日再来拜访', nextNodeId: 'farewell' }),
         ]),
       }),
@@ -494,16 +803,16 @@ export const NEUTRAL_LEADER_DIALOGUE_TREES = Object.freeze({
         textZh:
           '太好了，总算来了一位看着能打硬仗的冒险者！瞧见采石坑底那具半埋的前纪元青铜滑轮组了吗？只要校准好双簧擒纵轮，我们就能揭开古帝国断拱引水渠地宫的封门，前提是别让外头的兽人劫匪砸了我们的测绘仪！',
         choices: Object.freeze([
-          Object.freeze({ id: 'ask_customs', labelZh: '探讨前纪元矮人精灵遗迹与发条勘探术', nextNodeId: 'lore_customs' }),
-          Object.freeze({ id: 'ask_gear', labelZh: '查看发条地质锤、折叠望远镜与魔像核心残片', nextNodeId: 'trade_specialties' }),
-          Object.freeze({ id: 'ask_pact', labelZh: '承接护卫发条考古团与回收遗迹核心协约', nextNodeId: 'commission_pact' }),
+          Object.freeze({ id: 'ask_customs', labelZh: '探讨古遗迹发条勘探术', nextNodeId: 'lore_customs' }),
+          Object.freeze({ id: 'ask_gear', labelZh: '查看发条勘探器物', nextNodeId: 'trade_specialties' }),
+          Object.freeze({ id: 'ask_pact', labelZh: '承接护送测绘队委托', nextNodeId: 'commission_pact' }),
           Object.freeze({ id: 'leave', labelZh: '祝勘探顺利，先行一步', nextNodeId: 'farewell' }),
         ]),
       }),
       lore_customs: Object.freeze({
         id: 'lore_customs',
         textZh:
-          '大陆各处的螺旋深渊地牢与湖畔沉没神庙皆留有严密的配重机关。蛮力劈砍只会震断石梁，唯有借助秘银齿轮工具箱与高频共振地质锤，方能顺着榫卯纹路无损开启秘藏。',
+          '大陆各处的螺旋深渊地牢与湖畔沉没神庙皆留有严密的配重机关。蛮力劈砍只会震断石梁，唯有借助青纹银齿轮工具箱与高频共振地质锤，方能顺着榫卯纹路无损开启秘藏。',
         choices: Object.freeze([
           Object.freeze({ id: 'back_root', labelZh: '真乃巧夺天工，继续交谈', nextNodeId: 'root' }),
         ]),
@@ -511,7 +820,7 @@ export const NEUTRAL_LEADER_DIALOGUE_TREES = Object.freeze({
       trade_specialties: Object.freeze({
         id: 'trade_specialties',
         textZh:
-          '发条勘探地质锤内置蓄力簧片，既能敲出富矿秘银，又能震裂熔岩石像鬼与重盾兽人的硬壳；黄铜折叠望远镜可远距看破敌营头目破绽；古代石魔像核心残片在危急关头更能撑开一道坚不可摧的岩晶护盾。',
+          '发条勘探地质锤内置蓄力簧片，既能敲出富矿青纹银，又能震裂熔岩石像鬼与重盾兽人的硬壳；黄铜折叠望远镜可远距看破敌营头目破绽；古代石魔像核心残片在危急关头更能撑开一道坚不可摧的岩晶护盾。',
         actionTag: 'OPEN_NEUTRAL_ENCLAVE_MARKET',
         choices: Object.freeze([
           Object.freeze({ id: 'back_root', labelZh: '返回勘探营交谈', nextNodeId: 'root' }),
@@ -520,7 +829,7 @@ export const NEUTRAL_LEADER_DIALOGUE_TREES = Object.freeze({
       commission_pact: Object.freeze({
         id: 'commission_pact',
         textZh:
-          '薇薇安的测绘队正准备前往断拱引水渠拓印第三块星象碑文，但附近游荡着赤牙攻城工兵与野生石魔像。护送测绘队平安拓碑归来，秘银修补工具箱与考古学会勋章双手奉上！',
+          '薇薇安的测绘队正准备前往断拱引水渠拓印第三块星象碑文，但附近游荡着赤牙攻城工兵与野生石魔像。护送测绘队平安拓碑归来，青纹银修补工具箱与考古学会勋章双手奉上！',
         actionTag: 'FILTER_GUILD_NEUTRAL_COMMISSIONS',
         choices: Object.freeze([
           Object.freeze({ id: 'back_root', labelZh: '护卫之事义不容辞', nextNodeId: 'root' }),
@@ -546,9 +855,9 @@ export const NEUTRAL_LEADER_DIALOGUE_TREES = Object.freeze({
         textZh:
           '客官一路风尘，快请进天井茶棚歇歇脚，伙计已替您的坐骑添好了井水草料！咱们自由驿盟不管四国朝堂争端，只管天下商路畅通——无论您是要办六国免税通关火漆文书、添置行军帐篷铁锅，还是雇一队灰耳驮驴与双峰重驼跑商，本店一应俱全。',
         choices: Object.freeze([
-          Object.freeze({ id: 'ask_customs', labelZh: '了解四级官道商路行情与马驴驼队分工', nextNodeId: 'lore_customs' }),
-          Object.freeze({ id: 'ask_gear', labelZh: '选购免税通关文书、行军帐篷、野炊吊锅与精锻马蹄铁', nextNodeId: 'trade_specialties' }),
-          Object.freeze({ id: 'ask_pact', labelZh: '接取驿盟商道清障与紧急护镖协约', nextNodeId: 'commission_pact' }),
+          Object.freeze({ id: 'ask_customs', labelZh: '打听官道行情与驼队', nextNodeId: 'lore_customs' }),
+          Object.freeze({ id: 'ask_gear', labelZh: '选购通关文书与营具', nextNodeId: 'trade_specialties' }),
+          Object.freeze({ id: 'ask_pact', labelZh: '接下驿盟清障护镖委托', nextNodeId: 'commission_pact' }),
           Object.freeze({ id: 'leave', labelZh: '茶足马饱，即刻启程', nextNodeId: 'farewell' }),
         ]),
       }),
@@ -663,7 +972,7 @@ export const FIELD_UTILITY_PROPS_INSCRIPTIONS_CODEX = Object.freeze({
   }),
   prop_bactrian_persian_heavy_saddle: Object.freeze({
     itemId: 'prop_bactrian_persian_heavy_saddle',
-    nameZh: '双峰驼波斯重装驮鞍',
+    nameZh: '双峰驼重装驮鞍',
     factionId: 'neutral_chile_nomad_horde',
     provenanceZh: '瀚海双峰驼帮与西域织毯匠合制',
     inscriptionZh: '白蜡木曲拱鞍桥贴合双峰驼脊背弧度，外覆茜草红几何纹羊毛厚毯与铜扣横梁。',
@@ -812,14 +1121,14 @@ export const FIELD_UTILITY_PROPS_INSCRIPTIONS_CODEX = Object.freeze({
     tacticalNoteZh: '炽火断绝霜骸巨魔断肢再生，寒霜脆化黑曜石像鬼与重甲兽人盾牌，乃越级讨伐利器。',
   }),
 
-  // E. 秘银发条考古团 (5)
+  // E. 青纹银发条考古团 (5)
   prop_clockwork_geologist_pickhammer: Object.freeze({
     itemId: 'prop_clockwork_geologist_pickhammer',
     nameZh: '发条勘探地质锤',
     factionId: 'neutral_mithril_clockwork_expedition',
     provenanceZh: '科尔宾学士改良铜砧矿师测锤',
     inscriptionZh: '钨钢鹤嘴锤头内嵌上弦冲击簧与测音铜簧片，敲击岩层即可由回音辨明内藏矿脉或空腔。',
-    tacticalNoteZh: '大幅提升秘银富矿与晶石伴生采出率，实战重击更能震碎魔像岩壳与重装铁甲。',
+    tacticalNoteZh: '大幅提升青纹银富矿与晶石伴生采出率，实战重击更能震碎魔像岩壳与重装铁甲。',
   }),
   prop_clockwork_brass_folding_spyglass: Object.freeze({
     itemId: 'prop_clockwork_brass_folding_spyglass',
@@ -831,10 +1140,10 @@ export const FIELD_UTILITY_PROPS_INSCRIPTIONS_CODEX = Object.freeze({
   }),
   prop_clockwork_mithril_gear_repair_kit: Object.freeze({
     itemId: 'prop_clockwork_mithril_gear_repair_kit',
-    nameZh: '秘银齿轮修补工具箱',
+    nameZh: '青纹银齿轮修补工具箱',
     factionId: 'neutral_mithril_clockwork_expedition',
-    provenanceZh: '秘银发条考古团随队技师标配',
-    inscriptionZh: '胡桃木折叠工具匣内整齐排布秘银游丝、棘轮扳手、扭力起子与精密润滑钟表油。',
+    provenanceZh: '青纹银发条考古团随队技师标配',
+    inscriptionZh: '胡桃木折叠工具匣内整齐排布青纹银游丝、棘轮扳手、扭力起子与精密润滑钟表油。',
     tacticalNoteZh: '现场修复破损甲胄耐久、拆解敌军攻城弩车陷阱，并可重启卡死的古遗迹升降吊桥。',
   }),
   prop_clockwork_golem_core_shard: Object.freeze({
@@ -1006,7 +1315,7 @@ export const HOSTILE_TWENTY_FIVE_UNIT_ECOLOGY_AND_TACTICS_CODEX = Object.freeze(
 
   cinder_cult_archpriest: Object.freeze({
     unitId: 'cinder_cult_archpriest',
-    nameZh: '裂冠血祭大司祭玛尔加斯',
+    nameZh: '血祭司玛尔加斯',
     nameEn: 'Archpriest Malgath of the Split Crown',
     factionId: 'cinder_crown_cult',
     territoryId: 'territory_cinder_crown_cult',
@@ -1102,7 +1411,7 @@ export const HOSTILE_TWENTY_FIVE_UNIT_ECOLOGY_AND_TACTICS_CODEX = Object.freeze(
     recommendedLevel: 5,
     armorAndWeaponryZh: '背负粗制绞盘齿轮箱与铁蒺藜袋，操纵架设于巨木路障上的重型穿甲床弩。',
     battlefieldBehaviorZh: '在车路路面撒布铁蒺藜迟滞马匹，并在高处木台装填巨矢远距贯穿重甲目标。',
-    tacticalWeaknessZh: '床弩绞盘上弦间隙长达五秒；携秘银齿轮修补工具箱可迅速拆毁其弩机与路障锁扣。',
+    tacticalWeaknessZh: '床弩绞盘上弦间隙长达五秒；携青纹银齿轮修补工具箱可迅速拆毁其弩机与路障锁扣。',
     recommendedCounterProps: Object.freeze([
       'prop_clockwork_mithril_gear_repair_kit',
       'prop_clockwork_spring_grappling_winch',
@@ -1219,7 +1528,7 @@ export const HOSTILE_TWENTY_FIVE_UNIT_ECOLOGY_AND_TACTICS_CODEX = Object.freeze(
 
   barrow_lich_warden: Object.freeze({
     unitId: 'barrow_lich_warden',
-    nameZh: '沉钟古冢巫妖守墓王莫尔德伦',
+    nameZh: '古冢巫妖莫尔德伦',
     nameEn: 'Barrow-Lich Warden Mordren of Sunken Bell',
     factionId: 'sunken_bell_scourge',
     territoryId: 'territory_sunken_undead_scourge',
@@ -1326,7 +1635,7 @@ export const HOSTILE_TWENTY_FIVE_UNIT_ECOLOGY_AND_TACTICS_CODEX = Object.freeze(
 
   frostbone_troll_king: Object.freeze({
     unitId: 'frostbone_troll_king',
-    nameZh: '霜骸冰冠巨魔大王赫尔格林',
+    nameZh: '巨魔王赫尔格林',
     nameEn: 'Frostbone Troll-King Helgrim Icecrown',
     factionId: 'frostbone_giant_clan',
     territoryId: 'territory_frostbone_ice_trolls',
@@ -1433,7 +1742,7 @@ export const HOSTILE_TWENTY_FIVE_UNIT_ECOLOGY_AND_TACTICS_CODEX = Object.freeze(
 
   blacksail_corsair_captain: Object.freeze({
     unitId: 'blacksail_corsair_captain',
-    nameZh: '黑帆独眼私掠舰长范德萨',
+    nameZh: '独眼舰长范德萨',
     nameEn: 'One-Eyed Corsair Captain Vandersar',
     factionId: 'blacksail_corsair_syndicate',
     territoryId: 'territory_blacksail_pirate_cove',
@@ -1441,7 +1750,7 @@ export const HOSTILE_TWENTY_FIVE_UNIT_ECOLOGY_AND_TACTICS_CODEX = Object.freeze(
     isCommander: true,
     threatTier: 'B',
     recommendedLevel: 7,
-    armorAndWeaponryZh: '戴黑羽金边舰长帽与黄铜独眼瞄准镜，披深海鲛皮长风衣，左手双管霰弹燧发铳，右手秘银护手刺剑。',
+    armorAndWeaponryZh: '戴黑羽金边舰长帽与黄铜独眼瞄准镜，披深海鲛皮长风衣，左手双管霰弹燧发铳，右手青纹银护手刺剑。',
     battlefieldBehaviorZh: '吹响船长银哨呼唤岸防古铜排炮齐射覆盖海滩，近战刺剑连击后接零距离双管火铳轰击击退。',
     tacticalWeaknessZh: '呼唤岸防排炮时地面会亮起红烟信标，以驱雾瓶清散烟幕并以石魔像核心护盾顶住双管铳即可近身压制。',
     recommendedCounterProps: Object.freeze([
@@ -1500,7 +1809,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
     heirloomRelicId: 'heirloom_morningstar_sun_charter',
     npcId: 'npc_envoy_samuel_goldseal',
     speakerNameZh: '塞缪尔金玺',
-    speakerTitleZh: '鸦冠晨曦王领礼宾典仪官',
+    speakerTitleZh: '晨星王庭典仪官',
     honorificGreetingZh:
       '【晨辉禁卫礼赞】典仪官望见你身上流转曜日狮鹫辉光的《晨辉圣冠皇家禁卫套》（或王庭通商金印），当即肃立抚胸行最高王庭骑士礼：“圣冠荣光与阁下同在！王领司库已为您敞开《鸦冠晨曦金玺王庭圣徽》请领特权！”',
     nodes: Object.freeze({
@@ -1511,7 +1820,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'propose_trade_pact',
-            labelZh: '提议签署《通商互惠盟契》：减免三成五驼商过境税并请领王庭金玺圣徽',
+            labelZh: '商议《通商互惠盟契》',
             skill: '游说',
             dc: 13,
             treatyToSign: 'trade_reciprocity_pact',
@@ -1519,7 +1828,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'propose_defense_pact',
-            labelZh: '提议签署《边防联防军约》：派遣晨曦铁骑巡弋官道，压制火山教团腐化',
+            labelZh: '商议《边防联防军约》',
             skill: '洞悉',
             dc: 14,
             treatyToSign: 'border_joint_defense_pact',
@@ -1527,7 +1836,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'propose_research_accord',
-            labelZh: '提议签署《学术与灵脉共研协定》：开放王领秘档，降低奥术与调查检定难度',
+            labelZh: '商议《典籍互通协定》',
             skill: '历史',
             dc: 13,
             treatyToSign: 'arcane_leyline_research_accord',
@@ -1535,7 +1844,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'claim_faction_set_honor',
-            labelZh: '出示晨辉皇家禁卫套共鸣徽记（或通商盟契），开启王领传世秘宝库',
+            labelZh: '出示信物请启秘宝库',
             requiresHonorificOrTradePact: true,
             nextNodeId: 'node_heirloom_vault'
           }),
@@ -1559,7 +1868,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
       node_research_signed: Object.freeze({
         id: 'node_research_signed',
         textZh:
-          '王室典籍馆与星象司正式接入大陆共研灵网！自此阁下勘验古机关、破译奥术铭文与历史卷宗时皆获灵脉算力加持。',
+          '王室典籍馆与星象司自今日起向贵队敞开秘藏书库！往后诸位勘验古机关、考据铭文与旧史卷宗皆有王庭学者襄助。',
         actionTag: 'SIGN_TREATY_LEYLINE_RESEARCH',
         choices: Object.freeze([Object.freeze({ id: 'back', labelZh: '返回礼宾厅', nextNodeId: 'root' })])
       }),
@@ -1587,7 +1896,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
     heirloomRelicId: 'heirloom_copperanvil_meteor_hammer',
     npcId: 'npc_envoy_durgin_redanvil',
     speakerNameZh: '杜尔金赤砧',
-    speakerTitleZh: '铜砧赤岩山国盟契铸印官',
+    speakerTitleZh: '铜砧山国铸印官',
     honorificGreetingZh:
       '【赤砧宗师敬礼】杜尔金一眼认出你甲胄与兵刃上澎湃的《铁脉赤砧符文重铠》母岩火核共鸣，重重以铁拳击胸：“好一身千锤百炼的深脉神甲！山国视你为自家锻宗，《铜砧天外冷铁宗师锻锤》随时听候认领！”',
     nodes: Object.freeze({
@@ -1598,7 +1907,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'propose_trade_pact',
-            labelZh: '签署《通商互惠盟契》：减免生冷铁与双峰驼矿税，开放天外冷铁宗师锻锤',
+            labelZh: '缔结山国通商盟契',
             skill: '游说',
             dc: 13,
             treatyToSign: 'trade_reciprocity_pact',
@@ -1606,7 +1915,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'propose_defense_pact',
-            labelZh: '签署《边防联防军约》：派出矮人重锤联防队弹压赤牙兽人暗域腐化',
+            labelZh: '缔结山国联防军约',
             skill: '威吓',
             dc: 13,
             treatyToSign: 'border_joint_defense_pact',
@@ -1614,7 +1923,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'propose_research_accord',
-            labelZh: '签署《学术与灵脉共研协定》：共享地脉火母冶金学，降低机关与调查检定难度',
+            labelZh: '商议共修地脉冶金学',
             skill: '调查',
             dc: 13,
             treatyToSign: 'arcane_leyline_research_accord',
@@ -1622,7 +1931,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'claim_faction_set_honor',
-            labelZh: '凭铁脉赤砧套装（或母岩觉醒共鸣）查验山国镇国锻锤秘库',
+            labelZh: '凭信物查验锻锤秘库',
             requiresHonorificOrTradePact: true,
             nextNodeId: 'node_heirloom_vault'
           }),
@@ -1674,9 +1983,9 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
     heirloomRelicId: 'heirloom_greyharbor_astrolabe_sextant',
     npcId: 'npc_envoy_isabella_tidesong',
     speakerNameZh: '伊莎贝拉潮歌',
-    speakerTitleZh: '灰港海湾自由邦海事总领事',
+    speakerTitleZh: '南湾海事总领事',
     honorificGreetingZh:
-      '【猎潮提督敬礼】伊莎贝拉认出你披挂的《灰港远洋私掠猎潮套》，脱帽优雅致意：“能驾驭怒涛罗盘与雷鸣双铳的海上豪杰！灰港领航司愿直接为您开启《灰港潮汐秘银六分仪》秘匣！”',
+      '【猎潮提督敬礼】伊莎贝拉认出你披挂的《灰港远洋私掠猎潮套》，脱帽优雅致意：“能驾驭怒涛罗盘与雷鸣双铳的海上豪杰！灰港领航司愿直接为您开启《灰港潮汐青纹银六分仪》秘匣！”',
     nodes: Object.freeze({
       root: Object.freeze({
         id: 'root',
@@ -1685,7 +1994,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'propose_trade_pact',
-            labelZh: '签署《通商互惠盟契》：打通海陆免税驼港并解锁潮汐秘银六分仪',
+            labelZh: '缔结海陆免税盟契',
             skill: '游说',
             dc: 13,
             treatyToSign: 'trade_reciprocity_pact',
@@ -1693,7 +2002,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'propose_defense_pact',
-            labelZh: '签署《边防联防军约》：组建沿岸联防巡骑与护航船队压制黑帆海盗暗域',
+            labelZh: '合组沿海护航船队',
             skill: '察觉',
             dc: 13,
             treatyToSign: 'border_joint_defense_pact',
@@ -1701,7 +2010,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'propose_research_accord',
-            labelZh: '签署《学术与灵脉共研协定》：共享折法灯塔海图学，降低奥术与自然检定难度',
+            labelZh: '互通灯塔与潮汐海图',
             skill: '奥术',
             dc: 13,
             treatyToSign: 'arcane_leyline_research_accord',
@@ -1709,7 +2018,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'claim_faction_set_honor',
-            labelZh: '出示灰港猎潮套装徽记（或海贸盟契），请领潮汐秘银六分仪',
+            labelZh: '出示信物请领六分仪',
             requiresHonorificOrTradePact: true,
             nextNodeId: 'node_heirloom_vault'
           }),
@@ -1718,7 +2027,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
       }),
       node_trade_signed: Object.freeze({
         id: 'node_trade_signed',
-        textZh: '潮汐银印落下！灰港海陆联运关税立减三成五，《灰港潮汐秘银六分仪》已向贵队解锁！',
+        textZh: '潮汐银印落下！灰港海陆联运关税立减三成五，《灰港潮汐青纹银六分仪》已向贵队解锁！',
         actionTag: 'SIGN_TREATY_TRADE_RECIPROCITY',
         choices: Object.freeze([Object.freeze({ id: 'back', labelZh: '继续商讨海事盟约', nextNodeId: 'root' })])
       }),
@@ -1736,7 +2045,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
       }),
       node_heirloom_vault: Object.freeze({
         id: 'node_heirloom_vault',
-        textZh: '领航总长奉上秘银精工《灰港潮汐秘银六分仪》，浓雾暗礁自此皆成坦途！',
+        textZh: '领航总长奉上青纹银精工《灰港潮汐青纹银六分仪》，浓雾暗礁自此皆成坦途！',
         actionTag: 'UNLOCK_FACTION_HEIRLOOM_VAULT',
         choices: Object.freeze([Object.freeze({ id: 'back', labelZh: '致谢返回', nextNodeId: 'root' })])
       }),
@@ -1757,7 +2066,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
     heirloomRelicId: 'heirloom_frostspine_coldiron_aegis',
     npcId: 'npc_envoy_valen_coldiron',
     speakerNameZh: '瓦伦寒铁',
-    speakerTitleZh: '霜脊铁荆军政领军务参军',
+    speakerTitleZh: '铁棘边疆参军',
     honorificGreetingZh:
       '【霜关破阵军礼】瓦伦参军凝视你披挂的《铁荆霜关破阵军团套》，啪地立正敬礼：“北境熊罴重铠在身，阁下便是铁荆生死弟兄！军械内库《霜脊铁荆镇北冷铁塔盾》随时供阁下调拨！”',
     nodes: Object.freeze({
@@ -1768,7 +2077,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'propose_trade_pact',
-            labelZh: '签署《通商互惠盟契》：豁免北境军需驼队重税并解锁镇北冷铁塔盾',
+            labelZh: '豁免北境军需驼税',
             skill: '游说',
             dc: 13,
             treatyToSign: 'trade_reciprocity_pact',
@@ -1776,7 +2085,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'propose_defense_pact',
-            labelZh: '签署《边防联防军约》：增派铁荆重骑巡逻雪线，重挫霜骸巨魔暗域腐化',
+            labelZh: '增派铁荆重骑护雪线',
             skill: '求生',
             dc: 13,
             treatyToSign: 'border_joint_defense_pact',
@@ -1784,7 +2093,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'propose_research_accord',
-            labelZh: '签署《学术与灵脉共研协定》：共研冷铁破魔符文，降低宗教与奥术检定难度',
+            labelZh: '互通北境破魔铭文',
             skill: '宗教',
             dc: 13,
             treatyToSign: 'arcane_leyline_research_accord',
@@ -1792,7 +2101,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'claim_faction_set_honor',
-            labelZh: '凭铁荆霜关军团套威望（或军贸盟契）请领镇北冷铁塔盾',
+            labelZh: '凭信物请领冷铁塔盾',
             requiresHonorificOrTradePact: true,
             nextNodeId: 'node_heirloom_vault'
           }),
@@ -1840,7 +2149,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
     heirloomRelicId: 'heirloom_steppe_golden_camel_bridle',
     npcId: 'npc_envoy_aguda_goldenbell',
     speakerNameZh: '阿古达金铃',
-    speakerTitleZh: '苍风敕勒游牧帐邦盟书扎尔固齐',
+    speakerTitleZh: '敕勒帐邦断事官',
     honorificGreetingZh:
       '【苍狼金帐安达礼】阿古达望见你肩头白狼毛领与《敕勒苍狼游牧猎套》的天风扳指，抚胸朗笑：“长生天作证，披着苍狼猎套的勇士就是金帐亲安达！大汗的《苍风金铃双峰汗王驼辔》理当配你的良驹重驼！”',
     nodes: Object.freeze({
@@ -1851,7 +2160,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'propose_trade_pact',
-            labelZh: '签署《通商互惠盟契》：全网双峰驼关税立减三成五并解锁汗王金铃驼辔',
+            labelZh: '缔结草原双峰驼商约',
             skill: '游说',
             dc: 12,
             treatyToSign: 'trade_reciprocity_pact',
@@ -1859,7 +2168,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'propose_defense_pact',
-            labelZh: '签署《边防联防军约》：派遣敕勒弓骑与重驼卫巡弋荒原，压制赤牙暗域',
+            labelZh: '合遣敕勒弓骑巡荒原',
             skill: '驯兽',
             dc: 12,
             treatyToSign: 'border_joint_defense_pact',
@@ -1867,7 +2176,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'propose_research_accord',
-            labelZh: '签署《学术与灵脉共研协定》：共享风动铜转经筒星风秘术，降低自然检定难度',
+            labelZh: '研习草原星风秘录',
             skill: '自然',
             dc: 12,
             treatyToSign: 'arcane_leyline_research_accord',
@@ -1875,7 +2184,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'claim_faction_set_honor',
-            labelZh: '凭敕勒苍狼游牧猎套（或通商金印）请领汗王金铃双峰驼辔',
+            labelZh: '凭金印请领金铃驼辔',
             requiresHonorificOrTradePact: true,
             nextNodeId: 'node_heirloom_vault'
           }),
@@ -1923,7 +2232,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
     heirloomRelicId: 'heirloom_druidic_skyroot_heartseed',
     npcId: 'npc_envoy_elwyn_greenbough',
     speakerNameZh: '艾尔文青枝',
-    speakerTitleZh: '古橡翡翠德鲁伊环盟灵契司祭',
+    speakerTitleZh: '翡翠林盟司祭',
     honorificGreetingZh:
       '【古橡共生眷属礼】艾尔文感知到你身上《古橡翡翠共生灵套》与母树同频的春芽脉动，双手合抱青枝深深俯首：“母树早已记住你的呼吸，林海眷属！镇盟圣物《古橡翡翠浮空母树灵种》愿随你净化四方！”',
     nodes: Object.freeze({
@@ -1934,7 +2243,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'propose_trade_pact',
-            labelZh: '签署《通商互惠盟契》：开放千年橡蜜免税商路与浮空母树灵种',
+            labelZh: '开通古橡蜜露商路',
             skill: '游说',
             dc: 12,
             treatyToSign: 'trade_reciprocity_pact',
@@ -1942,7 +2251,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'propose_defense_pact',
-            labelZh: '签署《边防联防军约》：遣鹿骑守林人与狮鹫巡护林道，遏制火山教团腐化',
+            labelZh: '合遣守林鹿骑护林道',
             skill: '驯兽',
             dc: 12,
             treatyToSign: 'border_joint_defense_pact',
@@ -1950,7 +2259,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'propose_research_accord',
-            labelZh: '签署《学术与灵脉共研协定》：连通母树灵脉，降低自然、医术与奥术检定难度',
+            labelZh: '互通林盟草木典籍',
             skill: '自然',
             dc: 12,
             treatyToSign: 'arcane_leyline_research_accord',
@@ -1958,7 +2267,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'claim_faction_set_honor',
-            labelZh: '凭古橡翡翠共生灵套共鸣（或通商盟契）请领浮空母树灵种',
+            labelZh: '凭信物请领母树灵种',
             requiresHonorificOrTradePact: true,
             nextNodeId: 'node_heirloom_vault'
           }),
@@ -2006,18 +2315,18 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
     heirloomRelicId: 'heirloom_astral_orrery_chronometer',
     npcId: 'npc_envoy_mingche_bellkeeper',
     speakerNameZh: '明澈执事',
-    speakerTitleZh: '云顶星穹苦修隐修院司约首座',
+    speakerTitleZh: '云顶隐修院首座',
     honorificGreetingZh:
       '【星穹护法梵礼】明澈听见你身披《云顶星穹苦修禅衣》（或《白桦银月咏剑游侠套》）发出的清越九环星音，合十深礼：“施主已证天枢清净境！本院秘宝《云顶星穹黄铜浑天怀表》当奉予施主定正魔网！”',
     nodes: Object.freeze({
       root: Object.freeze({
         id: 'root',
         textZh:
-          '云顶黄铜浑天转仪在云海日光下缓缓旋动。明澈执事捧出星墨盟册：凡立盟者，可得星轨算力加持破除天下迷宫诡局，共拒极北霜骸寒潮。',
+          '云顶黄铜浑天转仪在云海日光下缓缓旋动。明澈执事捧出星墨盟册：凡立盟者，皆可借星轨推演之术勘破古窟迷局，共拒极北霜骸寒潮。',
         choices: Object.freeze([
           Object.freeze({
             id: 'propose_research_accord',
-            labelZh: '签署《学术与灵脉共研协定》：接入浑天转仪星网，降低奥术、调查与宗教检定难度',
+            labelZh: '共参云顶浑天星卷',
             skill: '奥术',
             dc: 12,
             treatyToSign: 'arcane_leyline_research_accord',
@@ -2025,7 +2334,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'propose_trade_pact',
-            labelZh: '签署《通商互惠盟契》：互通星辰墨与高山禅茶驼道，解锁黄铜浑天怀表',
+            labelZh: '开通禅茶与星墨商道',
             skill: '游说',
             dc: 13,
             treatyToSign: 'trade_reciprocity_pact',
@@ -2033,7 +2342,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'propose_defense_pact',
-            labelZh: '签署《边防联防军约》：遣武僧护法巡守北山隘口，压制霜骸巨魔暗域',
+            labelZh: '请护法武僧协守北隘',
             skill: '洞悉',
             dc: 13,
             treatyToSign: 'border_joint_defense_pact',
@@ -2041,7 +2350,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'claim_faction_set_honor',
-            labelZh: '凭云顶星穹禅衣共鸣（或通商盟契）请领黄铜浑天怀表',
+            labelZh: '凭信物请领浑天怀表',
             requiresHonorificOrTradePact: true,
             nextNodeId: 'node_heirloom_vault'
           }),
@@ -2089,7 +2398,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
     heirloomRelicId: 'heirloom_greysail_winch_ledger_seal',
     npcId: 'npc_envoy_rosa_ironabacus',
     speakerNameZh: '铁算盘罗莎',
-    speakerTitleZh: '灰帆自由行商驿盟掌印总司账',
+    speakerTitleZh: '自由驿盟总司账',
     honorificGreetingZh:
       '【天下总镖头敬礼】罗莎拨弄算盘的手骤停，看清你一身《自由驿盟万里通镖套》的双驼金徽，满面春风起身迎客：“原来是披挂万里通镖套的当世总镖头！驿盟镇库之宝《灰帆自由港万商金算盘》今日非您莫属！”',
     nodes: Object.freeze({
@@ -2100,7 +2409,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'propose_trade_pact',
-            labelZh: '签署《通商互惠盟契》：全网商路与双峰重驼减税三成五，解锁万商金算盘',
+            labelZh: '缔结诸邦驿道减税约',
             skill: '游说',
             dc: 12,
             treatyToSign: 'trade_reciprocity_pact',
@@ -2108,7 +2417,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'propose_defense_pact',
-            labelZh: '签署《边防联防军约》：加派护镖精骑巡逻四级官道，打击黑帆与赤牙劫匪',
+            labelZh: '加派护镖精骑巡官道',
             skill: '威吓',
             dc: 13,
             treatyToSign: 'border_joint_defense_pact',
@@ -2116,7 +2425,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'propose_research_accord',
-            labelZh: '签署《学术与灵脉共研协定》：汇总天下驿报暗码，降低调查与历史检定难度',
+            labelZh: '互通四方驿报舆图',
             skill: '调查',
             dc: 12,
             treatyToSign: 'arcane_leyline_research_accord',
@@ -2124,7 +2433,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'claim_faction_set_honor',
-            labelZh: '出示万里通镖套金印戒（或通商盟契），请领万商金算盘',
+            labelZh: '凭驿盟金印领金算盘',
             requiresHonorificOrTradePact: true,
             nextNodeId: 'node_heirloom_vault'
           }),
@@ -2172,7 +2481,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
     heirloomRelicId: 'heirloom_mistfen_steam_alembic_censer',
     npcId: 'npc_envoy_liu_qingwu_alembic',
     speakerNameZh: '柳青芜',
-    speakerTitleZh: '迷雾草泽炼金药师泽寨盟契司药',
+    speakerTitleZh: '草泽药社司药',
     honorificGreetingZh:
       '【丹鼎毒师同道礼】柳青芜嗅到你《草泽百草炼金毒师套》铜炉散发的精纯百草樟脑香，眸光大亮：“行家一出手便知火候！既有本寨高阶毒师套共鸣，《迷雾百草蒸汽辟瘴铜鼎》便交由阁下济世诛邪！”',
     nodes: Object.freeze({
@@ -2183,7 +2492,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'propose_research_accord',
-            labelZh: '签署《学术与灵脉共研协定》：共享百草蒸汽分馏术，降低医术、自然与奥术检定难度',
+            labelZh: '互通草泽分馏药典',
             skill: '医术',
             dc: 12,
             treatyToSign: 'arcane_leyline_research_accord',
@@ -2191,7 +2500,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'propose_trade_pact',
-            labelZh: '签署《通商互惠盟契》：减免草药硫晶驼税三成五，解锁蒸汽辟瘴铜鼎',
+            labelZh: '缔结草药硫晶商约',
             skill: '游说',
             dc: 13,
             treatyToSign: 'trade_reciprocity_pact',
@@ -2199,7 +2508,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'propose_defense_pact',
-            labelZh: '签署《边防联防军约》：派遣携驱雾瓶的药师巡卫河湾，净化沉钟亡灵暗域腐化',
+            labelZh: '派随军药师协防河湾',
             skill: '自然',
             dc: 13,
             treatyToSign: 'border_joint_defense_pact',
@@ -2207,7 +2516,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'claim_faction_set_honor',
-            labelZh: '凭草泽百草炼金毒师套共鸣（或通商盟契）请领蒸汽辟瘴铜鼎',
+            labelZh: '凭信物请领辟瘴铜鼎',
             requiresHonorificOrTradePact: true,
             nextNodeId: 'node_heirloom_vault'
           }),
@@ -2216,7 +2525,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
       }),
       node_research_signed: Object.freeze({
         id: 'node_research_signed',
-        textZh: '蒸汽冷凝塔三阶丹方并入共研灵网，全队医术、自然与奥术检定获百草清气加持！',
+        textZh: '草泽三阶百草丹方已录入互通药典，全队辨识草木、调理伤病与勘验古阵皆得药师指点！',
         actionTag: 'SIGN_TREATY_LEYLINE_RESEARCH',
         choices: Object.freeze([Object.freeze({ id: 'back', labelZh: '返回药庐', nextNodeId: 'root' })])
       }),
@@ -2255,18 +2564,18 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
     heirloomRelicId: 'heirloom_clockwork_mithril_mainspring',
     npcId: 'npc_envoy_vivian_mainspring',
     speakerNameZh: '测绘师薇薇安',
-    speakerTitleZh: '秘银发条考古勘探团外务盟契官',
+    speakerTitleZh: '发条学会盟契官',
     honorificGreetingZh:
-      '【机巧宗师礼赞】薇薇安听见你《秘银发条机巧师套》差分枢戒与棘轮护甲严丝合缝的擒纵滴答声，惊喜抚掌：“天哪，这套机巧师神装竟在您身上完全共鸣！镇团核心《秘银发条泰坦恒动主簧》理当交由您掌管！”',
+      '【机巧宗师礼赞】薇薇安听见你《青纹银发条机巧师套》差分枢戒与棘轮护甲严丝合缝的擒纵滴答声，惊喜抚掌：“天哪，这套机巧师神装竟在您身上完全共鸣！镇团核心《青纹银发条泰坦恒动主簧》理当交由您掌管！”',
     nodes: Object.freeze({
       root: Object.freeze({
         id: 'root',
         textZh:
-          '二十米蒸汽绞盘吊机在采石深坑旁喷吐白汽。薇薇安扶正单边测距镜：“与勘探团缔结盟约，前纪元十类迷宫古机关图谱与免税秘银器材尽归盟友共享！”',
+          '巨型木骨蒸汽绞盘在采石深坑旁喷吐白汽。薇薇安扶正单边测距镜：“与勘探团缔结盟约，前纪元十类迷宫古机关图谱与免税青纹银器材尽归盟友共享！”',
         choices: Object.freeze([
           Object.freeze({
             id: 'propose_research_accord',
-            labelZh: '签署《学术与灵脉共研协定》：共享古迷宫擒纵机关图谱，降低调查与奥术检定难度',
+            labelZh: '互通前纪元机关图谱',
             skill: '调查',
             dc: 12,
             treatyToSign: 'arcane_leyline_research_accord',
@@ -2274,7 +2583,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'propose_trade_pact',
-            labelZh: '签署《通商互惠盟契》：减免发条零件与秘银驼税三成五，解锁泰坦恒动主簧',
+            labelZh: '缔结青纹银减税盟契',
             skill: '游说',
             dc: 13,
             treatyToSign: 'trade_reciprocity_pact',
@@ -2282,7 +2591,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'propose_defense_pact',
-            labelZh: '签署《边防联防军约》：部署发条重弩护卫队巡逻古矿道，压制火山暗域渗透',
+            labelZh: '派发条重弩队护矿道',
             skill: '巧手',
             dc: 13,
             treatyToSign: 'border_joint_defense_pact',
@@ -2290,7 +2599,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'claim_faction_set_honor',
-            labelZh: '凭秘银发条机巧师套共鸣（或通商盟契）请领泰坦恒动主簧',
+            labelZh: '凭信物请领恒动主簧',
             requiresHonorificOrTradePact: true,
             nextNodeId: 'node_heirloom_vault'
           }),
@@ -2305,7 +2614,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
       }),
       node_trade_signed: Object.freeze({
         id: 'node_trade_signed',
-        textZh: '勘探器材与秘银货运关税立减三成五，《秘银发条泰坦恒动主簧》已向阁下解锁！',
+        textZh: '勘探器材与青纹银货运关税立减三成五，《青纹银发条泰坦恒动主簧》已向阁下解锁！',
         actionTag: 'SIGN_TREATY_TRADE_RECIPROCITY',
         choices: Object.freeze([Object.freeze({ id: 'back', labelZh: '返回测绘帐幕', nextNodeId: 'root' })])
       }),
@@ -2317,7 +2626,7 @@ export const FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES = Object.freeze({
       }),
       node_heirloom_vault: Object.freeze({
         id: 'node_heirloom_vault',
-        textZh: '科尔宾与薇薇安打开防震水晶盒，奉上千年不停的《秘银发条泰坦恒动主簧》！',
+        textZh: '科尔宾与薇薇安打开防震水晶盒，奉上千年不停的《青纹银发条泰坦恒动主簧》！',
         actionTag: 'UNLOCK_FACTION_HEIRLOOM_VAULT',
         choices: Object.freeze([Object.freeze({ id: 'back', labelZh: '珍重收妥', nextNodeId: 'root' })])
       }),
@@ -2353,14 +2662,14 @@ export const COMPANION_DESTINY_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_duskwatch_past',
-            labelZh: '追问五年前暮望矿坑抗命割旗的真相',
+            labelZh: '追问暮望矿坑割旗实情',
             skill: '洞悉',
             dc: 11,
             nextNodeId: 'node_duskwatch_memory'
           }),
           Object.freeze({
             id: 'counsel_public_vindication',
-            labelZh: '劝他以铁证在白银校场公审昭雪，恢复灰旗营番号并统领边防联军',
+            labelZh: '劝他凭铁证公审昭雪',
             skill: '游说',
             dc: 13,
             companionOutcomeBranch: 'ashbanner_public_vindication',
@@ -2368,7 +2677,7 @@ export const COMPANION_DESTINY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'counsel_nomad_shield',
-            labelZh: '劝他放下王室虚名，与苍风双峰驼卫及巡林骑兵共结护佑边民的活体铁盾',
+            labelZh: '劝他放下虚名护边民',
             skill: '求生',
             dc: 12,
             companionOutcomeBranch: 'ashbanner_frontier_shield',
@@ -2376,7 +2685,7 @@ export const COMPANION_DESTINY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'counsel_blood_judgment',
-            labelZh: '支持他以血还血，亲手斩下伪令贪官与赤牙铁颚督军首级震慑北疆',
+            labelZh: '支持他亲斩贪官敌酋',
             skill: '威吓',
             dc: 12,
             companionOutcomeBranch: 'ashbanner_blood_judgment',
@@ -2433,18 +2742,18 @@ export const COMPANION_DESTINY_DIALOGUE_TREES = Object.freeze({
       root: Object.freeze({
         id: 'root',
         textZh:
-          '索林把祖父遗留的半卷焦边秘银勘脉图摊在啤酒桶上，铜环胡辫一翘：“三十年了！长老会那帮老顽固一直骂我祖父贪功挖塌了西坑，如今秘银发条考古团的二十米蒸汽吊机就在坑口——老伙计，帮我拿个主意！”',
+          '索林把祖父遗留的半卷焦边青纹银勘脉图摊在啤酒桶上，铜环胡辫一翘：“三十年了！长老会那帮老顽固一直骂我祖父贪功挖塌了西坑，如今青纹银发条考古团的巨型绞盘吊架就在坑口——老伙计，帮我拿个主意！”',
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_grandfather_map',
-            labelZh: '细看勘脉图背面的发条泰坦齿轮暗记',
+            labelZh: '细看勘脉图背面的暗记',
             skill: '调查',
             dc: 12,
             nextNodeId: 'node_map_secret'
           }),
           Object.freeze({
             id: 'counsel_joint_charter',
-            labelZh: '主张铜砧山国与秘银发条勘探团双印合营，以通商互惠重振铜须家族声威',
+            labelZh: '主张合营矿脉振家声',
             skill: '游说',
             dc: 13,
             companionOutcomeBranch: 'clockwork_joint_charter',
@@ -2452,7 +2761,7 @@ export const COMPANION_DESTINY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'counsel_awaken_titan',
-            labelZh: '主张将泰坦恒动主簧装回远古发条巨神卫士胸腔，永镇西山深脉',
+            labelZh: '装回主簧永镇西山脉',
             skill: '奥术',
             dc: 13,
             companionOutcomeBranch: 'clockwork_titan_guardian',
@@ -2460,7 +2769,7 @@ export const COMPANION_DESTINY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'counsel_crush_redfang',
-            labelZh: '主张先拿重弩引爆赤牙攻城火药车、砸烂劫矿督军狗头再谈分矿',
+            labelZh: '先炸火药车斩杀敌酋',
             skill: '运动',
             dc: 12,
             companionOutcomeBranch: 'clockwork_ironjaw_vengeance',
@@ -2485,7 +2794,7 @@ export const COMPANION_DESTINY_DIALOGUE_TREES = Object.freeze({
       node_destiny_titan: Object.freeze({
         id: 'node_destiny_titan',
         textZh:
-          '索林两眼放光：“唤醒六米高的秘银发条巨神替咱们看大门？哈哈，看哪个深渊杂碎还敢往西山钻！”',
+          '索林两眼放光：“唤醒两丈高的青纹银发条巨像替咱们看守山口？哈哈，看哪个深渊杂碎还敢往西山钻！”',
         actionTag: 'SET_COMPANION_DESTINY_THORIN_TITAN',
         choices: Object.freeze([Object.freeze({ id: 'done', labelZh: '备齐齿轮工具箱出发', nextNodeId: 'farewell' })])
       }),
@@ -2512,23 +2821,23 @@ export const COMPANION_DESTINY_DIALOGUE_TREES = Object.freeze({
     personalQuestChainId: 'chain_companion_serina_floating_astrolabe',
     resonantSetId: 'set_silvermoon_bladesinger',
     speakerNameZh: '瑟琳娜星灰',
-    speakerTitleZh: '银月城高等精灵奥术师',
+    speakerTitleZh: '白桦学宫奥术师',
     nodes: Object.freeze({
       root: Object.freeze({
         id: 'root',
         textZh:
-          '瑟琳娜指尖托着一缕旋转的星界微光，仰望北岭云海之上隐现的古老浮空星环残岛：“云顶隐修院的黄铜浑天转仪一旦与浮空星核重联，足以改写整片剑湾的魔网走向。依你之见，这桩前纪元遗产当归于何处？”',
+          '瑟琳娜指尖托着一缕旋转的星界微光，仰望北岭云海之上隐现的古老浮空星环残岛：“云顶隐修院的黄铜浑天转仪一旦与浮空星核重联，足以改写整片长湾海岸的魔网走向。依你之见，这桩前纪元遗产当归于何处？”',
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_skyring_origin',
-            labelZh: '探讨上古浮空星环残岛与逆铭魔网畸变的渊源',
+            labelZh: '探讨浮空岛魔网渊源',
             skill: '奥术',
             dc: 12,
             nextNodeId: 'node_skyring_lore'
           }),
           Object.freeze({
             id: 'counsel_leyline_harmony',
-            labelZh: '支持她将星核并入云顶浑天转仪，主持跨邦灵脉共研协定抚平魔网裂痕',
+            labelZh: '将星核并入浑天转仪',
             skill: '奥术',
             dc: 13,
             companionOutcomeBranch: 'skyring_leyline_harmonized',
@@ -2536,7 +2845,7 @@ export const COMPANION_DESTINY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'counsel_open_codex',
-            labelZh: '建议公开浮空古铭文并化星环为北境预警天眼，打破学派门户私见',
+            labelZh: '公开古铭化北境天眼',
             skill: '游说',
             dc: 13,
             companionOutcomeBranch: 'skyring_arcane_codex_published',
@@ -2544,7 +2853,7 @@ export const COMPANION_DESTINY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'counsel_supreme_tower',
-            labelZh: '主张以浮空天火彻底涤荡霜骸女巫与巨魔，由她独掌尖塔禁咒秘钥防备野心家',
+            labelZh: '引天火荡寇独掌秘钥',
             skill: '洞悉',
             dc: 13,
             companionOutcomeBranch: 'skyring_runewitch_annihilator',
@@ -2562,7 +2871,7 @@ export const COMPANION_DESTINY_DIALOGUE_TREES = Object.freeze({
       node_destiny_harmony: Object.freeze({
         id: 'node_destiny_harmony',
         textZh:
-          '瑟琳娜唇角微扬：“与玄穹院主共织清澈魔网，总好过回银月城听老学究吵架。这桩共研大业，我接下了。”',
+          '瑟琳娜唇角微扬：“与玄穹院主共织清澈魔网，总好过回白桦城听老学究吵架。这桩共研大业，我接下了。”',
         actionTag: 'SET_COMPANION_DESTINY_SERINA_HARMONY',
         choices: Object.freeze([Object.freeze({ id: 'done', labelZh: '共勉前行', nextNodeId: 'farewell' })])
       }),
@@ -2605,14 +2914,14 @@ export const COMPANION_DESTINY_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_tongueless_bell',
-            labelZh: '端详无舌铜铃内壁镌刻的初代守夜微铭',
+            labelZh: '端详铜铃内壁旧守夜铭',
             skill: '宗教',
             dc: 11,
             nextNodeId: 'node_bell_origin'
           }),
           Object.freeze({
             id: 'counsel_mistfen_hospice',
-            labelZh: '劝她促成药师泽寨与守夜派百年和解，以共研与通商盟契共建百草余烬医馆',
+            labelZh: '促成两派和解建医馆',
             skill: '医术',
             dc: 12,
             companionOutcomeBranch: 'mistfen_sanctuary_abbess',
@@ -2620,7 +2929,7 @@ export const COMPANION_DESTINY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'counsel_silent_requiem',
-            labelZh: '助她以无舌心音唤醒断头台死骑残存荣光，温和度化古河湾万千屈死亡魂',
+            labelZh: '以心音超度河湾亡魂',
             skill: '宗教',
             dc: 13,
             companionOutcomeBranch: 'mistfen_silent_bell_requiem',
@@ -2628,13 +2937,13 @@ export const COMPANION_DESTINY_DIALOGUE_TREES = Object.freeze({
           }),
           Object.freeze({
             id: 'counsel_radiant_purge',
-            labelZh: '支持她引满压蒸汽圣火彻底焚毁丧钟巫妖命匣，以雷霆净火涤清黑沼毒源',
+            labelZh: '引圣火焚毁巫妖命匣',
             skill: '洞悉',
             dc: 12,
             companionOutcomeBranch: 'mistfen_radiant_purge',
             nextNodeId: 'node_destiny_purge'
           }),
-          Object.freeze({ id: 'leave', labelZh: '愿余烬微光常明，稍后详谈', nextNodeId: 'farewell' })
+          Object.freeze({ id: 'leave', labelZh: '愿微光常明，稍后再叙', nextNodeId: 'farewell' })
         ])
       }),
       node_bell_origin: Object.freeze({
@@ -2686,7 +2995,7 @@ export const PATROL_AND_ARTISAN_DIALOGUE_TREES = Object.freeze({
     powerId: 'kingdom_crowncrag_east',
     resonantSetId: 'set_morningstar_royal_paladin',
     speakerNameZh: '雷诺金狮鹫',
-    speakerTitleZh: '四级王室御道巡逻总统领',
+    speakerTitleZh: '御道巡骑统领',
     honorificGreetingZh:
       '【皇家联防统帅礼】雷诺统领勒住披甲战马，向你身上的皇家禁卫（或铁荆/通镖）传奇套装行举剑军礼：“联防盟友当面！沿线所有巡逻骑队随时听候阁下调遣协同夹击！”',
     nodes: Object.freeze({
@@ -2697,21 +3006,21 @@ export const PATROL_AND_ARTISAN_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'claim_field_commendation',
-            labelZh: '呈报近期道路剿匪与护商战绩，领取战地皇家嘉奖与军需补给',
+            labelZh: '呈报剿匪战绩领军需',
             skill: '游说',
             dc: 11,
             nextNodeId: 'node_field_commendation'
           }),
           Object.freeze({
             id: 'inspect_joint_defense_routes',
-            labelZh: '核对《边防联防军约》巡骑路线与五大暗域腐化压制简报',
+            labelZh: '核对边防巡骑与敌情',
             skill: '洞悉',
             dc: 12,
             nextNodeId: 'node_patrol_briefing'
           }),
           Object.freeze({
             id: 'share_mount_tactics',
-            labelZh: '切磋战马冲锋破阵、灰耳驮驴补给与双峰重驼护卫编组战术',
+            labelZh: '切磋战马与驼队战法',
             skill: '驯兽',
             dc: 11,
             nextNodeId: 'node_mount_tactics'
@@ -2754,7 +3063,7 @@ export const PATROL_AND_ARTISAN_DIALOGUE_TREES = Object.freeze({
     powerId: 'kingdom_copperanvil_west',
     resonantSetId: 'set_ironvein_redanvil_plate',
     speakerNameZh: '巴尔德赤砧',
-    speakerTitleZh: '半开放母岩锻坊铸剑大宗师',
+    speakerTitleZh: '母岩锻坊大匠',
     honorificGreetingZh:
       '【母岩锻宗共鸣礼】巴尔德听见你兵刃上三阶母岩觉醒的低沉龙吟与赤砧重铠火光，激动得放下铁钳：“三阶母岩真名觉醒！3+1 圆满激活四件套神威——你这身家伙简直是老夫毕生梦寐以求的杰作！”',
     nodes: Object.freeze({
@@ -2765,37 +3074,37 @@ export const PATROL_AND_ARTISAN_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'inspect_bedrock_tiers',
-            labelZh: '请教十二系百兵三阶母岩淬炼与“3+1虚拟套装件数”共鸣玄机',
+            labelZh: '请教百兵母岩淬炼法',
             skill: '调查',
             dc: 11,
             nextNodeId: 'node_bedrock_lore'
           }),
           Object.freeze({
             id: 'request_weapon_quenching',
-            labelZh: '将主手兵刃架上旋转展示锻台，启动母岩刻铭与深脉淬火',
+            labelZh: '将主手兵刃刻铭淬火',
             actionTag: 'OPEN_BEDROCK_SMITHING_TURNTABLE',
             nextNodeId: 'node_open_forge'
           }),
           Object.freeze({
             id: 'craft_mount_barding',
-            labelZh: '定制战马半身铁甲、双峰驼护肋鞍具与精锻马蹄铁',
+            labelZh: '定制战马甲具与蹄铁',
             skill: '运动',
             dc: 11,
             nextNodeId: 'node_mount_barding'
           }),
-          Object.freeze({ id: 'leave', labelZh: '炉温正好，不耽误宗师挥锤', nextNodeId: 'farewell' })
+          Object.freeze({ id: 'leave', labelZh: '不耽误大匠挥锤，告辞', nextNodeId: 'farewell' })
         ])
       }),
       node_bedrock_lore: Object.freeze({
         id: 'node_bedrock_lore',
         textZh:
-          '“听好了！长剑配晨辉圣誓、巨剑野太刀配铁荆裂冰、反曲长弓配敕勒天风、重弩配秘银磁轨、法杖配古橡银月！一阶刻铭加攻削韧；二阶淬火唤醒 1d6 元素附伤；一旦淬至三阶母岩觉醒，单把神兵就能顶替任意一件阵营套装，让你只穿三件防具饰品便圆满触发四件套史诗法则！”',
+          '“听好了！长剑配晨辉圣誓、巨剑野太刀配铁荆裂冰、反曲长弓配敕勒天风、重弩配青纹银磁轨、法杖配古橡银月！一阶刻铭加攻削韧；二阶淬火唤醒 1d6 元素附伤；一旦淬至三阶母岩觉醒，单把神兵就能顶替任意一件阵营套装，让你只穿三件防具饰品便圆满触发四件套史诗法则！”',
         choices: Object.freeze([Object.freeze({ id: 'back', labelZh: '醍醐灌顶，再看锻台', nextNodeId: 'root' })])
       }),
       node_open_forge: Object.freeze({
         id: 'node_open_forge',
         textZh:
-          '巴尔德拉动风箱铁链，炉膛腾起金白地脉烈焰：“把兵刃和秘银星晶放上来吧，老夫亲自替你掌头锤！”',
+          '巴尔德拉动风箱铁链，炉膛腾起金白地脉烈焰：“把兵刃和青纹银星晶放上来吧，老夫亲自替你掌头锤！”',
         actionTag: 'OPEN_BEDROCK_SMITHING_TURNTABLE',
         choices: Object.freeze([Object.freeze({ id: 'back', labelZh: '完成淬火检视，返回交谈', nextNodeId: 'root' })])
       }),
@@ -2821,7 +3130,7 @@ export const PATROL_AND_ARTISAN_DIALOGUE_TREES = Object.freeze({
     powerId: 'neutral_free_caravan_harbor_league',
     resonantSetId: 'set_caravanserai_wayfarer_escort',
     speakerNameZh: '玛格丽特麦香',
-    speakerTitleZh: '百年果木砖窑烘焙坊主厨',
+    speakerTitleZh: '果木砖窑主厨',
     nodes: Object.freeze({
       root: Object.freeze({
         id: 'root',
@@ -2830,20 +3139,20 @@ export const PATROL_AND_ARTISAN_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'order_expedition_feast',
-            labelZh: '订购全队出征热餐：百年窑烤黑麦肉派与双峰驼奶酪浓汤（赋予长效生命与豁免增益）',
+            labelZh: '订购窑烤黑麦肉派餐',
             actionTag: 'APPLY_KILN_BAKERY_MEAL_BUFF',
             nextNodeId: 'node_feast_served'
           }),
           Object.freeze({
             id: 'exchange_cooking_secrets',
-            labelZh: '探讨以古橡松露、草泽大鲵清汤与北境牦牛酥油调配野炊三脚锅食谱',
+            labelZh: '讨教松露清汤野炊方',
             skill: '求生',
             dc: 11,
             nextNodeId: 'node_recipe_shared'
           }),
           Object.freeze({
             id: 'ask_grain_trade_news',
-            labelZh: '打听金穗风车磨坊面粉收成与双峰驼商道粮价涨跌',
+            labelZh: '打听磨坊收成与粮价',
             skill: '洞悉',
             dc: 10,
             nextNodeId: 'node_grain_rumor'
@@ -2886,30 +3195,30 @@ export const PATROL_AND_ARTISAN_DIALOGUE_TREES = Object.freeze({
     powerId: 'neutral_astral_monastic_order',
     resonantSetId: 'set_silvermoon_bladesinger',
     speakerNameZh: '斐迪南银弦',
-    speakerTitleZh: '橡木桶酒馆驻场游吟诗人',
+    speakerTitleZh: '橡木酒馆诗人',
     nodes: Object.freeze({
       root: Object.freeze({
         id: 'root',
         textZh:
-          '炉火噼啪的酒馆木台旁，斐迪南拨动鲁特琴秘银琴弦，向满堂脚夫与佣兵眨了眨眼：“诸位请听——这位刚踏进门槛的英雄，身上既有深渊硝烟味，又有十邦盟书的火漆香！来，点一曲助兴，还是想听老夫压箱底的古迷宫机关口诀？”',
+          '炉火噼啪的酒馆木台旁，斐迪南拨动鲁特琴青纹银琴弦，向满堂脚夫与佣兵眨了眨眼：“诸位请听——这位刚踏进门槛的英雄，身上既有深渊硝烟味，又有十邦盟书的火漆香！来，点一曲助兴，还是想听老夫压箱底的古迷宫机关口诀？”',
         choices: Object.freeze([
           Object.freeze({
             id: 'duet_inspiring_ballad',
-            labelZh: '登台合奏一曲《烬冠破晓与十邦驼铃》，激励全队士气并博取满堂彩金',
+            labelZh: '登台合奏《十邦驼铃》',
             skill: '表演',
             dc: 12,
             nextNodeId: 'node_ballad_triumph'
           }),
           Object.freeze({
             id: 'ask_labyrinth_mechanisms_lore',
-            labelZh: '请他传唱前纪元地下迷宫“十类古机关与折光铜镜”破局歌诀',
+            labelZh: '请他传唱古机关歌诀',
             skill: '历史',
             dc: 11,
             nextNodeId: 'node_labyrinth_song'
           }),
           Object.freeze({
             id: 'ask_legendary_sets_ballad',
-            labelZh: '打听大陆“十二套阵营传奇神装”散落何方',
+            labelZh: '打听十二套名甲的下落',
             skill: '游说',
             dc: 11,
             nextNodeId: 'node_sets_ballad'
@@ -2927,7 +3236,7 @@ export const PATROL_AND_ARTISAN_DIALOGUE_TREES = Object.freeze({
       node_labyrinth_song: Object.freeze({
         id: 'node_labyrinth_song',
         textZh:
-          '斐迪南压低琴音吟道：“铜镜折星光，双盘配重梁；四火顺风燃，水桥齿轮扬；钟摆贴侧过，浮雕莫踏行；虚砖敲空响，死柱先碎芒；熔阀逆三圈，裂墙雷火轰——记牢这十句，艾恩葛朗特地宫任你闯！”',
+          '斐迪南压低琴音吟道：“铜镜折星光，双盘配重梁；四火顺风燃，水桥齿轮扬；钟摆贴侧过，浮雕莫踏行；虚砖敲空响，死柱先碎芒；熔阀逆三圈，裂墙雷火轰——记牢这十句，深井十层古窟任你闯！”',
         actionTag: 'REVEAL_TEN_LABYRINTH_MECHANISM_HINTS',
         choices: Object.freeze([Object.freeze({ id: 'back', labelZh: '好一首破阵真言！返回', nextNodeId: 'root' })])
       }),
@@ -2963,7 +3272,7 @@ export const V17_HYDROLOGY_WONDERS_ENCYCLOPEDIA = Object.freeze({
   }),
   wonder_cinder_caldera_magma_river: Object.freeze({
     id: 'wonder_cinder_caldera_magma_river',
-    nameZh: '焦曜破火山口沸腾熔岩湖与硫火河',
+    nameZh: '焦曜熔岩硫火河',
     biome: 'active_volcano',
     elevationDropM: 58.6,
     hydrologyNoteZh: '海拔五十八米以上的活火山口内蓄满赤金岩浆湖，三条熔岩支流切穿玄武岩坡，沿岸分布火蜥气孔巢与明黄硫磺晶簇。',
@@ -2971,7 +3280,7 @@ export const V17_HYDROLOGY_WONDERS_ENCYCLOPEDIA = Object.freeze({
   }),
   wonder_fault_plateau_sky_waterfall: Object.freeze({
     id: 'wonder_fault_plateau_sky_waterfall',
-    nameZh: '西境断层高原天池悬瀑与雪牦牛滩',
+    nameZh: '断层天池悬瀑',
     biome: 'high_plateau',
     elevationDropM: 46.0,
     hydrologyNoteZh: '高山冰川融水汇聚于断层台地边缘化作百尺银练直坠草原饮马河，崖底水潭清冽甘甜，常有高原雪牦牛与敕勒双峰驼群驻足饮水。',
@@ -2987,7 +3296,7 @@ export const V17_HYDROLOGY_WONDERS_ENCYCLOPEDIA = Object.freeze({
   }),
   wonder_mistfen_thermal_reed_labyrinth: Object.freeze({
     id: 'wonder_mistfen_thermal_reed_labyrinth',
-    nameZh: '迷雾草泽暖泉大鲵芦苇网',
+    nameZh: '草泽暖泉芦苇荡',
     biome: 'marsh_wetland',
     elevationDropM: 2.4,
     hydrologyNoteZh: '数十眼弱碱性暖泉与纵横河汊交织成天然芦苇迷宫，草泽药师在此架设紫铜蒸汽蒸馏塔，阻隔南面沉钟腐沼毒水北侵。',
@@ -2995,7 +3304,7 @@ export const V17_HYDROLOGY_WONDERS_ENCYCLOPEDIA = Object.freeze({
   }),
   wonder_greyhaven_tidal_sea_arches: Object.freeze({
     id: 'wonder_greyhaven_tidal_sea_arches',
-    nameZh: '南海灰港潮汐海蚀双拱门与金沙海龟滩',
+    nameZh: '灰港潮汐双石拱',
     biome: 'coastal_ocean',
     elevationDropM: 16.0,
     hydrologyNoteZh: '外海巨浪千年淘蚀玄武海崖形成可容帆船穿行的天然双石拱，东接平缓金沙海龟产卵滩，潮落时露出通往私掠暗澳的礁石栈道。',
@@ -3003,7 +3312,7 @@ export const V17_HYDROLOGY_WONDERS_ENCYCLOPEDIA = Object.freeze({
   }),
   wonder_frostspine_subglacial_warm_vent: Object.freeze({
     id: 'wonder_frostspine_subglacial_warm_vent',
-    nameZh: '极北冰川白熊浮冰暖眼峡',
+    nameZh: '北境浮冰暖泉峡',
     biome: 'glacier_snowpeak',
     elevationDropM: 32.0,
     hydrologyNoteZh: '万里冰封的极北冰川裂谷底部涌动深海暖眼，浮冰如白玉莲台漂浮碧蓝海湾，孕育出抗寒蓝冰髓与白熊栖息窟。',
@@ -3011,7 +3320,7 @@ export const V17_HYDROLOGY_WONDERS_ENCYCLOPEDIA = Object.freeze({
   }),
   wonder_underdark_karst_subterranean_canal: Object.freeze({
     id: 'wonder_underdark_karst_subterranean_canal',
-    nameZh: '幽暗天坑钟乳地下暗河纤道',
+    nameZh: '下界钟乳暗河道',
     biome: 'subterranean_karst',
     elevationDropM: 38.0,
     hydrologyNoteZh: '潜入北山腹地的地下暗河穿行于巨型荧光蕈林与倒悬钟乳石廊之间，旧时走私纤夫沿岩壁凿出悬空栈道直抵裂冠地宫水门。',
@@ -3038,11 +3347,11 @@ export const TEN_ANCIENT_LABYRINTH_MECHANISMS_CODEX = Object.freeze({
     baseDc: 13,
     leylineAccordApplies: true,
     loreAndCountermeasureZh:
-      '双链滑轮组连接的千斤冷铁吊闸。单侧承重过猛会触发断链死锁，须分置同伴或石魔像残核配平左右压盘，或以秘银齿轮工具箱楔死棘轮。'
+      '双链滑轮组连接的千斤冷铁吊闸。单侧承重过猛会触发断链死锁，须分置同伴或石魔像残核配平左右压盘，或以青纹银齿轮工具箱楔死棘轮。'
   }),
   four_element_rune_brazier_sequence: Object.freeze({
     mechanismId: 'four_element_rune_brazier_sequence',
-    nameZh: '四元素符文火盆按序点燃谜题',
+    nameZh: '四象符文火盆阵',
     kind: 'elemental_sequence_puzzle',
     recommendedCheckSkill: '宗教',
     baseDc: 13,
@@ -3161,11 +3470,11 @@ export const TWELVE_LEGENDARY_FACTION_SETS_LORE_CODEX = Object.freeze({
   }),
   set_mithril_clockwork_artificer: Object.freeze({
     setId: 'set_mithril_clockwork_artificer',
-    nameZh: '秘银发条机巧师套',
+    nameZh: '青纹银发条机巧师套',
     linkedPowerId: 'neutral_clockwork_relic_expedition',
     resonantWeaponFamilyId: 'crossbows',
-    piecesZh: Object.freeze(['秘银磁轨棘轮重弩', '秘银发条导雷蓄能匣', '秘银齿轮精密护胸甲', '秘银差分机巧枢戒']),
-    loreOriginZh: '秘银发条考古团融合前纪元差分机与磁轨重弩打造的工程神装，蓄能电弧可瞬间瘫痪构装巨像。',
+    piecesZh: Object.freeze(['青纹银磁轨棘轮重弩', '青纹银发条导雷蓄能匣', '青纹银齿轮精密护胸甲', '青纹银差分机巧枢戒']),
+    loreOriginZh: '青纹银发条考古团融合前纪元差分机与磁轨重弩打造的工程神装，蓄能电弧可瞬间瘫痪构装巨像。',
     diplomaticPrivilegeZh: '穿戴谒见发条考古团触发机巧宗师礼赞，解锁泰坦恒动主簧且拆解迷宫机关获额外加成。'
   }),
   set_mistfen_venom_apothecary: Object.freeze({
@@ -3200,8 +3509,8 @@ export const TWELVE_LEGENDARY_FACTION_SETS_LORE_CODEX = Object.freeze({
     nameZh: '白桦银月咏剑游侠套',
     linkedPowerId: 'neutral_astral_monastic_order',
     resonantWeaponFamilyId: 'rapiers',
-    piecesZh: Object.freeze(['白桦银月星弦咏唱剑', '白桦新月折光格挡刃', '白桦织星秘银剑咏衣', '白桦月露精灵王戒']),
-    loreOriginZh: '高等精灵剑咏者以秘银丝与星辉织就的轻灵战衣，剑步如月光流转，施法与剑舞浑然一体。',
+    piecesZh: Object.freeze(['白桦银月星弦咏唱剑', '白桦新月折光格挡刃', '白桦织星青纹银剑咏衣', '白桦月露精灵王戒']),
+    loreOriginZh: '高等精灵剑咏者以青纹银丝与星辉织就的轻灵战衣，剑步如月光流转，施法与剑舞浑然一体。',
     diplomaticPrivilegeZh: '穿戴与瑟琳娜、云顶星使及酒馆游吟诗人交谈触发银月剑咏雅礼，奥术与表演检定更具风采。'
   }),
   set_ironthorn_frostgate_legion: Object.freeze({
@@ -3220,7 +3529,7 @@ export const TWELVE_LEGENDARY_FACTION_SETS_LORE_CODEX = Object.freeze({
     resonantWeaponFamilyId: 'twin_daggers',
     piecesZh: Object.freeze(['灰港猎潮决斗护手剑', '灰港双管雷鸣燧发铳', '灰港鲨皮风衣胸甲', '灰港怒涛罗盘金戒']),
     loreOriginZh: '灰港海湾自由邦传奇猎潮提督纵横风暴外海的鲛皮战服，剑铳齐发如怒涛惊雷。',
-    diplomaticPrivilegeZh: '穿戴谒见灰港海事总领事获猎潮提督敬礼，直接解锁潮汐秘银六分仪。'
+    diplomaticPrivilegeZh: '穿戴谒见灰港海事总领事获猎潮提督敬礼，直接解锁潮汐青纹银六分仪。'
   }),
   set_cindercrown_abyss_inquisitor: Object.freeze({
     setId: 'set_cindercrown_abyss_inquisitor',
@@ -3239,38 +3548,36 @@ export const TWELVE_LEGENDARY_FACTION_SETS_LORE_CODEX = Object.freeze({
  *     + resolveDynamicEchoDialogue + 36 HEARTH & CAMPFIRE COMPANION BANTERS
  * ========================================================================== */
 
-export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
-  npc_laio_ironcauldron: Object.freeze({
-    treeId: 'isekai_dialogue_laio_ironcauldron',
-    npcId: 'npc_laio_ironcauldron',
-    aliases: Object.freeze(['laio', 'laios', '莱奥', '莱奥·铁釜', 'npc_laios_touden']),
-    category: 'isekai_ensemble_npc',
+const _RAW_ISEKAI_NPC_DIALOGUE_TREES = {
+  npc_otto_renn: Object.freeze({
+    treeId: 'resident_dialogue_otto_renn',
+    npcId: 'npc_otto_renn',
+    lexiconKey: 'npc.otto_renn',
+    aliases: Object.freeze(['otto', 'otto_renn', 'npc_otto_renn', '奥托']),
+    category: 'independent_town_resident',
     linkedSagaId: 'saga_03_living_armor_old_veteran',
-    locationHintZh: '迷宫二层暗河水车屋门廊与四层塌陷哨所回廊',
-    speakerNameZh: '莱奥·铁釜',
-    speakerTitleZh: '铁釜探险小队剑士团长兼魔物生态狂热者',
-    honorificGreetingZh: '莱奥盯着你腰间擦得锃亮的公会铭牌与锅铲挂扣，眼睛瞬间亮得像两盏探照风灯：“等等，你们身上这股混合了岩盐、蒜油和深层孢子的香气……莫非也是靠自给自足往五层推进的同道中人？！”',
+    homeCityId: 'city.ironvein',
+    locationHintZh: '铜砧山国铁脉城地下货运站升降井台',
+    speakerNameZh: resolveTerm('npc.otto_renn'),
+    speakerTitleZh: '铁脉城货站管事',
+    honorificGreetingZh: '奥托瞥见你肩甲齐整的搭扣与行商火漆签，把夹在腋下的货单板往桌上一搁：“路引齐全就好。三号升降井刚换过配重钢缆，讲正事吧，别耽误亥时矿车发班。”',
     echoRules: Object.freeze([
       Object.freeze({
-        echoId: 'echo_laio_living_armor_dish_or_veteran',
+        echoId: 'echo_otto_shaft_garrison_armor_return',
         triggerFlags: Object.freeze([
           'lore_saga03_living_armor_garrison_letter_read',
           'saga_03_wedding_ring_recovered',
           'saga_03_living_armor_old_veteran_completed'
         ]),
-        triggerDishes: Object.freeze([
-          'dm_recipe_03_garlic_flash_fried_living_armor_mollusk',
-          '蒜蓉爆炒活动铠甲',
-          '活动铠甲软体贝'
-        ]),
+        triggerDishes: Object.freeze([]),
         triggerRelics: Object.freeze(['relic_senshi_labyrinth_gourmet_codex']),
-        echoBannerZh: '与四层东廊「活动铠甲软体拟态考」及森西蒜蓉爆炒贝肉食谱遥相呼应',
+        echoBannerZh: '旧矿道罗兰老兵遗戒归还一事传至铁脉城地下货运站，管事奥托特开检修档册致谢',
         dynamicOpeningZh:
-          '莱奥凑近嗅了嗅你甲胄缝隙残留的苦艾松脂烟与蒜蓉黄油香，激动得双手按住你的肩膀：“你们真的验证过了对不对！四层那些活动铠甲根本不是死灵怨魂，而是成群结队的紫壳拟态软体贝聚在铰链里拉动钢板！快告诉我——用艾烟把它们无损熏下来之后，猛火快炒是不是真的既有牡蛎的鲜甜、又有鲍鱼的弹脆？！”',
+          '奥托核对完井下捎上来的铜牌编号，难得放下了紧绷的公事脸，郑重朝你点点头：“听下井矿工说，你们在旧哨廊替罗兰老伍长找回了婚戒，还没拆毁那副守门旧甲。当年三号井塌方时罗兰替货运站顶过闸门，铁脉城欠他一份情。”',
         hiddenChoice: Object.freeze({
           id: 'echo_discuss_roland_armor_ethics',
-          labelZh: '【因果回响】与莱奥分享四层罗兰老兵空甲的艾烟卸甲经过与软体贝分拣铁律',
-          skill: '自然',
+          labelZh: '核对旧哨廊铁甲图纸',
+          skill: '调查',
           dc: 11,
           nextNodeId: 'node_echo_secret',
           echoUnlockFlag: 'isekai_echo_laio_mollusk_kinship'
@@ -3281,25 +3588,25 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       root: Object.freeze({
         id: 'root',
         textZh:
-          '年轻的金发高大剑士正蹲在石阶上，一手拿炭笔在翻烂的《剑湾魔物图鉴》空白处画解剖线，另一手拿着半截脱落的胸甲合页比划，完全没注意身后的玛露正嫌弃地往后退了两步。“听我说，从生物分类学来看，既然寄居宝箱怪算甲壳纲蟹类，那成串吸附在旧板甲内壁、分泌珍珠质润滑关节的活动铠甲群体，无论怎么看都应该归入双壳纲贝类海鲜才对！只要挑掉连接头盔的那条苦味神经索，拿大蒜和橄榄油爆炒三十秒——”',
+          '铁脉城地下货运站的滑轮组发出沉稳的咔哒声，管事奥托正拎着长嘴油壶给重矿车轮轴点牛脂油，手指上沾着黑亮煤灰。“外客止步黄线外！这儿是铜砧山国深井货运总站，不是酒馆茶棚。下井运青纹银矿渣走东侧配重梯，查验过境货箱去西头签字——要是谁敢在升降吊篮里生火煮东西熏坏钢缆，我当场扣他三个月通行牌！”',
         choices: Object.freeze([
           Object.freeze({
             id: 'debate_living_armor_seafood',
-            labelZh: '认真与他探讨活动铠甲软体群落的肌肉结构究竟更接近牡蛎还是藤壶',
-            skill: '自然',
+            labelZh: '请教升降配重规矩',
+            skill: '调查',
             dc: 12,
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'ask_party_troubles',
-            labelZh: '询问他们小队在迷宫深层还尝过哪些离谱魔物，队友们没把你绑起来吗',
+            labelZh: '打听近期夜班矿道异动',
             skill: '洞悉',
             dc: 11,
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '祝他早日集齐地下海鲜图鉴，先行告辞',
+            labelZh: '不耽误发车，先行告辞',
             nextNodeId: 'farewell'
           })
         ])
@@ -3307,16 +3614,16 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       node_lore_a: Object.freeze({
         id: 'node_lore_a',
         textZh:
-          '莱奥如同在荒漠里遇见知音般猛拍大腿：“太内行了！藤壶固定在礁石上靠羽状蔓足滤食，而活动铠甲的主肌束能像扇贝闭壳肌那样瞬间爆发收缩力，所以挥剑劈砍才那么沉重！以前佣兵总拿钝锤把整副铁甲砸扁，结果贝肉全碎在铁锈里发腥，还得罪了守门的旧哨所忠魂。森西师父教过我，只要顺着甲片搭扣吹一口温热艾烟，它们以为春潮退去就会自己松开吸盘；留足七成幼贝继续养护古甲，只取自然脱落的肥厚外套膜下锅，迷宫生态与冒险者肚皮就都能顾全！”',
+          '奥托用棉纱擦净扳手，干脆利落地敲了敲铸铁配重箱：“铁脉城吃的是井下百丈深脉的饭，半点马虎都要出人命。重车上行前必须双人复核棘轮止退销，轮轴每跑十二趟补一次熟牛脂；至于有些外行胡吹在旧矿廊支锅炒虫子吃，纯属拿性命开玩笑——井下风道最忌油烟潮气，老老实实带干饼清水下井才是正经。”',
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_party_troubles_from_a',
-            labelZh: '追问玛露与奇尔听到这套“板甲刺身论”时的反应',
+            labelZh: '顺便问问夜班矿车险情',
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '记下艾烟退贝与爆炒火候要领，抱拳作别',
+            labelZh: '记下升降规矩，抱拳告辞',
             nextNodeId: 'farewell'
           })
         ])
@@ -3324,16 +3631,16 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       node_lore_b: Object.freeze({
         id: 'node_lore_b',
         textZh:
-          '莱奥挠了挠后脑勺，露出既委屈又自豪的憨笑：“玛露每次都抱着法杖尖叫说死也不吃长在靴子里的贝壳，可等森西撒上焦香蒜末出锅，她拿叉子的速度比谁都快；奇尔大叔更绝，嘴上骂我迟早被宝箱怪夹掉舌头，结果昨晚谁把最后半勺蟹黄拌进麦饭里的？其实我在意的不仅是味道——三百年前整片王畿村落沉进地底却没沦为死地，正是因为魔物、暗河、荧光苔藓和老建筑形成了严丝合缝的食物链。搞懂谁吃谁，比挥剑乱砍管用百倍。”',
+          '奥托翻开牛皮封面的夜间调度簿，指着第四页红圈皱眉道：“前两宿旧矿道支线总有弃置古甲在铁轨旁走动，把年轻押车员吓得拉断了刹杆。我派老矿工下去瞧过，那些旧甲只沿着四十年前的巡逻桩绕圈，从不掀翻矿车。只要别贪心去撬人家护肩铜徽，鸣两声短哨就能平安错车。”',
         choices: Object.freeze([
           Object.freeze({
             id: 'back_to_seafood',
-            labelZh: '回头请教活动铠甲闭壳肌与牡蛎的火力差异',
+            labelZh: '再问问钢缆检修门道',
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '赞同他以生态眼光看待地下迷宫，起身道别',
+            labelZh: '记下错车哨号，起身道别',
             nextNodeId: 'farewell'
           })
         ])
@@ -3342,11 +3649,11 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         id: 'node_echo_secret',
         actionTag: 'grant_laio_living_armor_anatomy_notes',
         textZh:
-          '听完你在四层东廊替麦风村玛格丽特婆婆寻回罗兰伍长银婚戒、并让那副独臂空甲继续端立门畔安享敬意的经过，莱奥神色肃然，郑重地向你行了一记标准骑士抚胸礼：“原来四层东廊那尊从不追击樵夫的缺角橡叶铠甲，里面住着一群记住老兵护民剑路的拟态贝……谢谢你们没有砸碎它。收下这份我手绘的《深层拟态甲壳弱点与可食部位剖面图》吧，往后遇到真正失控的魔化重甲，照着锁骨第三搭扣挑剑，既省力又不伤内衬遗物！”',
+          '奥托从铁皮档柜底层抽出一卷加盖铁脉货站钢印的《旧制重甲合页与铆钉受力图》递到你手里：“罗兰老前辈当年穿的就是铁脉官造三型卫戍甲。以后在深处撞见真正失控的构装重甲，照着锁骨第三颗承重销下锤就能卸掉关节，不必硬拼损毁兵刃。”',
         choices: Object.freeze([
           Object.freeze({
             id: 'leave',
-            labelZh: '郑重收下剖面图谱，与铁釜团长互道珍重',
+            labelZh: '收妥铁甲图纸，向他道谢',
             nextNodeId: 'farewell'
           })
         ])
@@ -3354,25 +3661,27 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       farewell: Object.freeze({
         id: 'farewell',
         isTerminal: true,
-        textZh: '莱奥重新埋头在图鉴上添了两笔蒜瓣插画：“要是你们在五层碰见雷蒙老御厨，千万替我问问——炎鳞走路菇配双足飞龙肋排，到底该刷松针蜜还是刷火蜥蜴油！”',
+        textZh: '奥托吹响黄铜发车哨，朝绞盘房挥了挥手：“三号矿车松闸！行人退后半步，留神脚下轨缝！”',
         choices: Object.freeze([])
       })
     })
   }),
 
-  npc_senshi_rockstove: Object.freeze({
-    treeId: 'isekai_dialogue_senshi_rockstove',
-    npcId: 'npc_senshi_rockstove',
-    aliases: Object.freeze(['senshi', '森西', '森西·岩炉', '矮人厨师森西']),
-    category: 'isekai_ensemble_npc',
+  npc_fran_maret: Object.freeze({
+    treeId: 'resident_dialogue_fran_maret',
+    npcId: 'npc_fran_maret',
+    lexiconKey: 'npc.fran_maret',
+    aliases: Object.freeze(['fran', 'fran_maret', 'npc_fran_maret', '芙兰']),
+    category: 'independent_town_resident',
     linkedSagaId: 'saga_01_golden_country_chef',
-    locationHintZh: '迷宫二层暗河半沉水车屋与五层黄金乡大石炉畔',
-    speakerNameZh: '森西·岩炉',
-    speakerTitleZh: '迷宫生态料理巨匠与精铁大锅守护者',
-    honorificGreetingZh: '森西瞥见你行囊侧挂着的油润铸铁煎锅与整洁香料袋，浓密胡须下露出一抹难得的赞许微笑：“嗯，锅底用猪油养过、没半点浮锈，看来是个懂得敬惜炊具与肚皮的明白人。”',
+    homeCityId: 'city.saltlamp',
+    locationHintZh: '七河谷盐灯城老字号麦香石窑坊',
+    speakerNameZh: resolveTerm('npc.fran_maret'),
+    speakerTitleZh: '盐灯城面包师',
+    honorificGreetingZh: '芙兰掸去围裙上的黑麦麸粉，闻见你行囊里干爽的麦香与草药味，眉眼温和地笑了笑：“赶了半宿河谷夜路吧？头一炉粗盐胡桃圆面包刚起窑，先坐下暖暖手。”',
     echoRules: Object.freeze([
       Object.freeze({
-        echoId: 'echo_senshi_cooked_monster_meal_or_codex',
+        echoId: 'echo_fran_saltlamp_sourdough_and_raymond',
         triggerFlags: Object.freeze([
           'lore_saga01_mushroom_broth_treatise_read',
           'lore_saga01_golden_country_almanac_read',
@@ -3383,19 +3692,18 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
           'dm_recipe_01_scorpion_walking_mushroom_slime_hotpot',
           'dm_recipe_02_boiled_mimic_crab_legs_garlic_butter',
           'dm_recipe_27_walking_mushroom_stuffed_mimic_crab_roe_bake',
-          'dm_recipe_28_abyssal_labyrinth_full_monster_roundtable_hotpot',
-          '走路菇'
+          'dm_recipe_28_abyssal_labyrinth_full_monster_roundtable_hotpot'
         ]),
         triggerRelics: Object.freeze([
           'relic_senshi_labyrinth_gourmet_codex',
           'relic_golden_kingdom_everfull_spoon'
         ]),
-        echoBannerZh: '与已烹制的森西流派魔物热汤及《百味魔物本草》生态厨道产生共鸣',
+        echoBannerZh: '下界金穗冬麦良种传回七河谷盐灯城，石窑面包师芙兰试烤出久违的甘润麦香',
         dynamicOpeningZh:
-          '森西抽了抽鼻子，胡子翘得老高，指着你的领口朗声笑道：“好小子，气色红润、呼吸绵长，身上还带着刚喝过水马昆布吊走路菇高汤的鲜气！看来老夫写在水车屋砧板上的话你半句没忘——吃饱了热乎饭再握剑，脚步都比饿肚子的愣头青稳当三成！雷蒙老哥要是瞧见你这手火候，准得拉你进黄金乡一起编《百味本草》续卷！”',
+          '芙兰小心捻起你捎来的几粒饱满金穗麦种，凑在石窑暖光下细看，眼底满是匠人的欢喜：“这麦仁皮薄筋足，正是早年雷蒙老先生信里提过的耐阴金穗良种！用咱们盐灯城三十年的酸面老酵头醒发两宿，烤出来的面包放上半月都依旧松软回甘！”',
         hiddenChoice: Object.freeze({
           id: 'echo_senshi_master_broth_secret',
-          labelZh: '【因果回响】出示《百味魔物本草》心得，向森西请教五层地脉黄金高汤与留根生态准则',
+          labelZh: '探讨金穗麦与老酵配比',
           skill: '求生',
           dc: 11,
           nextNodeId: 'node_echo_secret',
@@ -3407,25 +3715,25 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       root: Object.freeze({
         id: 'root',
         textZh:
-          '暗河水车吱呀转动，大胡子矮人头戴双角铁盔，正稳稳站在石灶前用长木勺撇去乳白浓汤表面的浮沫。他转过头上下打量你们一番，眉头一拧，用汤勺柄敲了敲锅沿：“站住！让我瞧瞧你们的脸色——眼窝发青、嘴唇干裂，早上下来之前是不是又只啃了两口冷硬干粮饼就急着赶路？胡闹！一日三餐不吃热菜、晚上不睡满四个时辰，给你再锋利的秘银宝剑也挥不动第二十下！”',
+          '七河谷盐灯城的清晨雾气微咸，麦香石窑坊的白桦柴火烧得正旺。面包师芙兰握着长柄榆木铲，将一排外壳焦脆开裂的黑麦酸面包稳稳托出窑口。“做行军干粮可急不得——酸面团得在陶缸里慢醒足六个时辰，再用河谷岩盐水刷面，这样旅人背在包里淋了秋雨也不发霉。你们远道出城，是要买耐储硬麦饼，还是替河船捎口粮？”',
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_walking_mushroom_prep',
-            labelZh: '虚心接过热汤碗，请教处理走路菇为何绝不能下水冲洗也不用菜刀切块',
+            labelZh: '请教酸面与石窑火候',
             skill: '求生',
             dc: 11,
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'ask_raymond_friendship',
-            labelZh: '询问水车屋砧板上那本与王都流亡御厨雷蒙合批的食谱来历',
+            labelZh: '打听河谷黑麦与粮价',
             skill: '洞悉',
             dc: 11,
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '保证今晚一定扎营煮热汤，谢过森西大师',
+            labelZh: '买两袋硬麦饼道谢起行',
             nextNodeId: 'farewell'
           })
         ])
@@ -3433,16 +3741,16 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       node_lore_a: Object.freeze({
         id: 'node_lore_a',
         textZh:
-          '森西立刻来了精神，拎起一朵白胖鲜嫩的走路菇菌盖比划：“问得好！外行佣兵瞧见走路菇在土里跑，抓起来就往暗河冷水里猛搓，那可真是暴殄天物——走路菇八成的鲜甜氨基酸都凝在菌褶那层薄薄的金粉里，一冲水全顺流喂鱼啦！正确做法是用干净干布轻轻拍掉浮土，千万别动铁刀以免沾上铁腥气，顺着菌肉纤维用双手直接撕成大块丢进滚开的蝎钳昆布汤！至于那双白胖脚掌？留着三分根须放归潮湿苔床，过两个月又能长出一茬肥菇，这叫取之有度！”',
+          '芙兰拿铁钩拨匀窑底白灰，指了指发白的拱顶耐火砖：“瞧见窑顶砖色由乌转白没有？这时候撤去明火、封上半扇铸铁风门，光凭红砖蓄住的绵长余温就能把三斤重的黑麦面坯烘透。年轻学徒贪快猛烧松枝，外皮糊成炭、里头还是湿面芯，带上半路准坏肚子。”',
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_raymond_from_a',
-            labelZh: '继续询问他与流亡御厨雷蒙论菜结交的往事',
+            labelZh: '再问问河谷黑麦的挑法',
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '谨记手撕不洗与留根放归六字真言，告辞启程',
+            labelZh: '记下观砖控温法，告辞',
             nextNodeId: 'farewell'
           })
         ])
@@ -3450,16 +3758,16 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       node_lore_b: Object.freeze({
         id: 'node_lore_b',
         textZh:
-          '森西往灶膛里添了一块耐烧的果木炭，目光温和下来：“两个月前，雷蒙老哥一个人背着破香料匣走到我这水车屋门口，饿得脚步虚浮，右手却还死死护着一把磨平了皇家徽记的剔骨刀。我没多问半句官场是非，只盛了一大碗宝箱怪蟹螯炖走路菇递过去。老先生喝完第一口，眼泪啪嗒掉进碗里，说他在王宫做了四十年御宴，天天提防政客往汤里投毒，反倒在地底暗河边喝到了最干净的人间至味。如今他在五层黄金乡照看金穗麦田，你们若往下走，替我捎一包新晒的岩盐鼠尾草给他！”',
+          '芙兰把烤好的核桃咸面饼码进柳条筐，语气平和踏实：“我打小没离开过七河谷，守着祖传石窑喂饱来往船工和挑夫就够忙活了。今年北坡雨水匀，黑麦麦麸厚实，掺两成燕麦仁和盐灯城细井盐烤成圆饼，哪怕在荒郊露宿只就一口热茶，也能顶半天脚力。”',
         choices: Object.freeze([
           Object.freeze({
             id: 'back_to_mushroom',
-            labelZh: '再讨教走路菇与大蝎子熬高汤的火候细节',
+            labelZh: '请教酸面老酵头养法',
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '应允替他向五层黄金乡带话，端碗敬谢',
+            labelZh: '谢过芙兰掌柜，背粮上路',
             nextNodeId: 'farewell'
           })
         ])
@@ -3468,11 +3776,11 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         id: 'node_echo_secret',
         actionTag: 'grant_senshi_seasoned_ironpot_secret',
         textZh:
-          '森西翻看你记满油渍批注的本草心得，高兴得连拍三下精铁大锅，从灶台暗格取出一小罐封着蜂蜡的琥珀色复合菌油塞进你手里：“老夫没看错人！很多人以为迷宫只是抢夺财宝的杀戮场，唯有真正亲手生火做饭的人明白，万物相生相养——吃进肚里的每一口魔物料理，都是迷宫借给咱们的力气。这罐『百年水车老汤菌油』你随身带着，哪怕在六层寒渊生火，只要滴半勺进锅，全队寒毒与疲惫立消！”',
+          '芙兰从石窑旁恒温陶瓮里盛出一小罐金黄澄亮的《盐灯焦麦香草酥油》，用蜂蜡麻布细细封紧交给你：“这是拿头茬河谷黑麦芽与鼠尾草慢熬的酥油。野外扎营时挖半勺拌进热粥或抹在硬饼上，脾胃暖透了，风寒便近不了身。”',
         choices: Object.freeze([
           Object.freeze({
             id: 'leave',
-            labelZh: '珍重收好百年老汤菌油，向森西深深致意',
+            labelZh: '收好焦麦酥油道谢作别',
             nextNodeId: 'farewell'
           })
         ])
@@ -3480,47 +3788,44 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       farewell: Object.freeze({
         id: 'farewell',
         isTerminal: true,
-        textZh: '森西举起大木勺朝你们背影喊道：“记住喽！绿色蔬菜和菌类每顿都不能少，打架前先检查同伴水壶热不热！”',
+        textZh: '芙兰重新系紧亚麻围裙：“刚出窑的热面包先敞口散散水汽再扎袋，路上慢走！”',
         choices: Object.freeze([])
       })
     })
   }),
 
-  npc_maru_starleaf: Object.freeze({
-    treeId: 'isekai_dialogue_maru_starleaf',
-    npcId: 'npc_maru_starleaf',
-    aliases: Object.freeze(['maru', 'marcille', '玛露', '玛露·星叶', '星叶学徒玛露']),
-    category: 'isekai_ensemble_npc',
+  npc_ruda_pell: Object.freeze({
+    treeId: 'resident_dialogue_ruda_pell',
+    npcId: 'npc_ruda_pell',
+    lexiconKey: 'npc.ruda_pell',
+    aliases: Object.freeze(['ruda', 'ruda_pell', 'npc_ruda_pell', '露妲']),
+    category: 'independent_town_resident',
     linkedSagaId: 'saga_02_otherworlder_hoshino_pocketwatch',
-    locationHintZh: '官道六芒石环测绘点与迷宫三层沉没玻璃花房外廊',
-    speakerNameZh: '玛露·星叶',
-    speakerTitleZh: '银月高等奥术学院交换生兼古典召唤阵解析师',
-    honorificGreetingZh: '玛露推了推鼻梁上的黄铜单片测距镜，瞥见你佩戴的法术印记与整洁卷轴筒，立刻把嘴角沾着的一点辣油擦干净，清了清嗓子摆出学院优等生架势：“咳哼！总算遇到一位可以用高等奥术拓扑语言正常交流的学者型冒险者了！”',
+    homeCityId: 'city.dawncrest',
+    locationHintZh: '晨星王国牧场草甸与北道车马驿站',
+    speakerNameZh: resolveTerm('npc.ruda_pell'),
+    speakerTitleZh: '晨星巡回兽医',
+    honorificGreetingZh: '露妲合上分格桐油药箱，见你坐骑鞍辔松紧合度、毛色顺亮，赞许地点了点头：“懂得歇脚时先松肚带擦汗的旅人不多见，你的牲口跟对主人了。”',
     echoRules: Object.freeze([
       Object.freeze({
-        echoId: 'echo_maru_slime_noodles_or_hoshino_calculus',
+        echoId: 'echo_ruda_roadside_stone_ring_and_pulse_watch',
         triggerFlags: Object.freeze([
           'lore_saga02_roadside_hexagram_read',
           'lore_saga02_hoshino_observatory_notes_read',
           'saga_02_hexagram_solved'
         ]),
-        triggerDishes: Object.freeze([
-          'dm_recipe_07_chilled_slime_jelly_honey_nectar',
-          'recipe_43_thunder_spicy_mapo_slime_tofu',
-          'dm_recipe_01_scorpion_walking_mushroom_slime_hotpot',
-          '史莱姆'
-        ]),
+        triggerDishes: Object.freeze([]),
         triggerRelics: Object.freeze([
           'relic_isekai_traveler_star_pocketwatch',
           'relic_elf_archmage_grimoire_bell'
         ]),
-        echoBannerZh: '与星野六芒召唤阵微积分板书及翠玉史莱姆胶质料理产生跨学科共鸣',
+        echoBannerZh: '北道古石环碑刻与走时精准的银壳怀表，令巡回兽医露妲忆起牧场测脉旧闻',
         dynamicOpeningZh:
-          '玛露一眼瞄见你行囊里露出的《路畔六芒石环测绘考》摹本与那枚无魔力机械怀表的擒纵节拍，整对精灵长耳激动得微微竖起：“等一下！你竟然解开了三百年前那位异界学者『星野』留下的非欧曲率积分算符？！而且……唔，你身上怎么还有一股森西刚煮好的蜂蜜冰镇史莱姆凉粉味……我、我事先声明，我绝对不是馋那个滑溜溜的口感才向你打听配方的！”',
+          '露妲听见你怀中银壳怀表匀称清脆的滴答声，温和的眸子微微一亮：“这走时节拍真稳！早年我在北道坠星台牧场出诊时，守碑老人曾借我听过同款发条表——给发烧小马驹和受惊苇角鹿数脉搏时，没有比它更准的器物了。”',
         hiddenChoice: Object.freeze({
           id: 'echo_maru_calculus_and_secret_recipe',
-          labelZh: '【因果回响】与玛露对证星野怀表摆轮常数，并顺手递给她一份史莱姆胶膜去腥火候表',
-          skill: '奥术',
+          labelZh: '打听石环旁牧场旧闻',
+          skill: '医术',
           dc: 12,
           nextNodeId: 'node_echo_secret',
           echoUnlockFlag: 'isekai_echo_maru_hexagram_decoded'
@@ -3531,25 +3836,25 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       root: Object.freeze({
         id: 'root',
         textZh:
-          '扎着繁复双麻花辫的半精灵年轻法师正趴在一块倒塌的青石板上，左手捏着粉笔飞快验算一串奇怪的弯曲积分号，右手边却摆着一只吃得干干净净的小木碗。见有人靠近，她慌忙用奥术笔记盖住木碗，脸颊微红地大声辩解：“别误会！把晒干的翠玉史莱姆胶膜切成细面条下高汤，纯粹是莱奥和森西逼我补充魔力胶原蛋白！那种又弹又滑、咬不断还吸饱鲜汤的古怪口感，哪个正统精灵学院毕业生会喜欢吃第二碗啊！”',
+          '驿道榆树荫下，巡回兽医露妲正半蹲在一匹拉车挽马前，用刮蹄刀利落地剔净蹄叉里的碎石，再敷上一层松馏油蜂蜡膏；不远处的木栏边还拴着两头乖巧反刍的苇角鹿。“慢些牵绳，这匹老挽马左前蹄刚封好裂口。开春雨水多，牧场绵羊易染春瘟，驿道上的苇角鹿也常被湿鞍磨破肩皮——你们队伍里的坐骑可要顺手瞧瞧？”',
         choices: Object.freeze([
           Object.freeze({
             id: 'tease_recipe_margin',
-            labelZh: '指出她奥术笔记本页脚明明用精灵小楷记满了“史莱姆宽粉泡发三刻钟最入味”',
-            skill: '调查',
+            labelZh: '请教护马与养鹿要领',
+            skill: '医术',
             dc: 11,
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'ask_hexagram_calculus',
-            labelZh: '请教石板上那组不带任何魔法符文、却能收敛裂隙曲率的异界微积分方程',
-            skill: '奥术',
-            dc: 13,
+            labelZh: '询问开春绵羊春瘟防治',
+            skill: '自然',
+            dc: 12,
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '替她保守“吃光两碗史莱姆粉条”的秘密，微笑告辞',
+            labelZh: '不扰医师出诊，轻声告辞',
             nextNodeId: 'farewell'
           })
         ])
@@ -3557,16 +3862,16 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       node_lore_a: Object.freeze({
         id: 'node_lore_a',
         textZh:
-          '玛露手忙脚乱地捂住页脚，耳朵尖红得像熟透的覆盆子：“那、那是严谨的实验记录！万一将来撰写《地下城极端环境奥术师营养学》论文要用呢！你是不知道，刚下迷宫第一层时我宁死只啃学院配发的精灵薄荷硬面包，结果第三天在暗河边施放闪现术差点低血糖栽进水里。后来森西硬塞给我一碗加了岩盐、蒜酥和野山椒的史莱姆透明粉条汤……可恶，为什么明明是下水道滤水生物，晒干复水之后会比银月城皇家面坊的绿豆粉丝还要劲道爽滑啊！”',
+          '露妲取出清水洗净双手，认真叮嘱道：“挽马重在护蹄，过碎石滩后务必挑净蹄缝泥砾，夜里拿温盐水擦洗系部；苇角鹿性子温顺却怕闷热，鞍垫底下得衬两层透气干毡，一旦肩胛起红疹，涂半钱紫草松脂膏歇一宿便消，切不可硬催赶路。”',
         choices: Object.freeze([
           Object.freeze({
             id: 'switch_to_hexagram',
-            labelZh: '忍住笑意，将话题转回她正在演算的异界六芒召唤阵方程',
+            labelZh: '询问防绵羊春瘟草药',
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '祝她的营养学论文早日荣登银月学报，挥手作别',
+            labelZh: '记下护蹄要领，拱手致谢',
             nextNodeId: 'farewell'
           })
         ])
@@ -3574,16 +3879,16 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       node_lore_b: Object.freeze({
         id: 'node_lore_b',
         textZh:
-          '一谈起学术，玛露神情立刻专注而庄重，粉笔尖在六芒星六个顶点轻轻一点：“看这里——银月城传统空间学一直以为三百年前那座大召唤阵是靠高阶魔晶强行撕开界壁的；可我核对了路畔石环和坠星台残卷才发现，当年被误召来的异界青年星野诚一，根本没有半点魔力回路！他纯粹用一种名叫『偏微分流形与简谐阻尼』的异界数学，算出了晨辉王室召唤阵引发的剑湾地壳共振灾难，并在六个方位埋下纯机械黄铜音叉，硬生生把崩塌改造成了缓慢下沉的缓冲层——不然五层那些农舍和礼拜堂早就碎成齑粉了！”',
+          '露妲将晒干的苦艾与贯众分包扎紧：“我一年倒有九个月背着药箱在晨星王国的草场与驿站间转悠。其实牲畜生病大半出在饮水不洁——只要劝牧人把死水洼围起来，改引上游活泉，再在盐砖里拌些苍术粉，整群母羊和鹿羔都能平平安安熬过倒春寒。”',
         choices: Object.freeze([
           Object.freeze({
             id: 'back_to_slime_notes',
-            labelZh: '顺便再问问大蝙蝠天妇罗与曼德拉草炖菜的实验记录',
+            labelZh: '请教防马蹄开裂涂膏',
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '感佩异界无魔力数学家的智慧，起身继续赶路',
+            labelZh: '感佩医师仁心，挥手道别',
             nextNodeId: 'farewell'
           })
         ])
@@ -3592,11 +3897,11 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         id: 'node_echo_secret',
         actionTag: 'grant_maru_hexagram_phase_formula',
         textZh:
-          '玛露把怀表的“11:42”摆轮频率代入第三行积分边界，粉笔啪地一声轻响，整道困扰学界三百年的跨界退耦方程完美闭合！她激动地跳起来抱住笔记本，又偷偷把你给的史莱姆粉条火候表折好夹进内页：“解出来了！二十三度半相位偏角！只要终局决战时别让狂徒二次逆转这套阻尼锚，剑湾地脉就绝不会塌陷！作为回礼，这道改良版『星叶奥术抗干扰护印』拿去——还有，粉条配方的事绝不许告诉瑟琳娜前辈，听见没有！”',
+          '露妲翻开随身行医手札，取出一枚浸过清心草油的《牧道安神护符》与一盒松脂护蹄膏递给你：“北道六座古石环底下埋着旧纪元稳固地脉的铜锚，连草场老羊倌都知道雷雨天牲口躲在石环旁最安稳。这枚草药护符带在身上，任凭荒野瘴雾嘈杂也能稳住心神。”',
         choices: Object.freeze([
           Object.freeze({
             id: 'leave',
-            labelZh: '答应绝不向瑟琳娜泄密，收下护印欣然道别',
+            labelZh: '收下草药护符，欣然作别',
             nextNodeId: 'farewell'
           })
         ])
@@ -3604,43 +3909,41 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       farewell: Object.freeze({
         id: 'farewell',
         isTerminal: true,
-        textZh: '玛露一边假装严肃地整理法袍，一边小声嘀咕：“要是往冰镇史莱姆冻里再淋半勺黄金乡百花蜜，应该纯粹属于药剂学范畴吧……”',
+        textZh: '露妲背起药箱拍了拍苇角鹿的脖颈：“我还要赶去东坡牧场给新产的羊羔剪耳标，一路顺风。”',
         choices: Object.freeze([])
       })
     })
   }),
 
-  npc_chil_copperlock: Object.freeze({
-    treeId: 'isekai_dialogue_chil_copperlock',
-    npcId: 'npc_chil_copperlock',
-    aliases: Object.freeze(['chil', 'chilchuck', '奇尔', '奇尔·铜锁', '锁匠奇尔']),
-    category: 'isekai_ensemble_npc',
+  npc_penn_alder: Object.freeze({
+    treeId: 'resident_dialogue_penn_alder',
+    npcId: 'npc_penn_alder',
+    lexiconKey: 'npc.penn_alder',
+    aliases: Object.freeze(['penn', 'penn_alder', 'npc_penn_alder', '佩恩']),
+    category: 'independent_town_resident',
     linkedSagaId: 'saga_04_greysail_mimic_smuggling_case',
-    locationHintZh: '铁荆关缉私栈房、灰帆港税库外廊与迷宫二层船匠地窖口',
-    speakerNameZh: '奇尔·铜锁',
-    speakerTitleZh: '半身人开锁匠师行会资深干事（已成家大叔）',
-    honorificGreetingZh: '奇尔瞥了一眼你腰间分门别类的精钢探针包与防夹皮手套，老气横秋地点了点头：“哟，总算来个干活带全套探针、不拿战斧硬劈锁芯的规矩人了。”',
+    homeCityId: 'region.southbay_ports',
+    locationHintZh: '长湾海岸南湾旧港区大铜秤房',
+    speakerNameZh: resolveTerm('npc.penn_alder'),
+    speakerTitleZh: '南湾秤房老板',
+    honorificGreetingZh: '佩恩拨了拨大铜秤横梁上的游砣，瞄了一眼你腰间规整的通关火漆牌，嘴角露出一丝老练笑意：“南码头商会认秤不认人，分量足、铅封正，在我这儿半刻钟就能放行。”',
     echoRules: Object.freeze([
       Object.freeze({
-        echoId: 'echo_chil_mimic_smuggling_or_crab_legs',
+        echoId: 'echo_penn_harbor_tax_chest_discrepancy',
         triggerFlags: Object.freeze([
           'lore_saga04_mimic_smuggling_ledger_read',
           'lore_saga04_mimic_molting_guide_read',
           'saga_04_greysail_mimic_smuggling_case_completed'
         ]),
-        triggerDishes: Object.freeze([
-          'dm_recipe_02_boiled_mimic_crab_legs_garlic_butter',
-          'dm_recipe_27_walking_mushroom_stuffed_mimic_crab_roe_bake',
-          '宝箱怪'
-        ]),
+        triggerDishes: Object.freeze([]),
         triggerRelics: Object.freeze(['relic_abyss_seeker_relic_compass']),
-        echoBannerZh: '与灰帆港寄居宝箱怪掉包税银奇案及蒜蓉黄油蒸宝箱怪蟹腿遥相呼应',
+        echoBannerZh: '南湾税箱掉包案水落石出，旧港秤房老板佩恩核销封铅底账以谢相助',
         dynamicOpeningZh:
-          '奇尔耸了耸灵敏的鼻子，眯起眼盯着你指缝间残留的樟木咸鱼饵味与黄油蒜香，噗嗤一声乐了：“行啊你们！既破了灰帆走私团拿活体宝箱怪掉包官银箱的鬼把戏，转头还真照森西那老矮人的方子把那帮长脚大螃蟹给清蒸了？！快跟我交个底——二层黑礁湾那头吞了军饷金砖的寄居宝箱王，壳底下到底是几排倒刺锁簧？”',
+          '佩恩啪地合上厚重的麻布关税底账，朝你竖起大拇指：“干得漂亮！我就说贾尔斯巡检那批过磅官银箱怎么入库三天就轻了四斤二两——原来是水贼拿空樟木伪箱混进栈房掉包！你们替南码头商会洗清了监守自盗的嫌疑，全港脚夫都念你们的好。”',
         hiddenChoice: Object.freeze({
           id: 'echo_chil_master_locksmith_union_tips',
-          labelZh: '【因果回响】与奇尔交流二层船匠地窖低频骨哨训箱术，请教无损取螯与机关拆解秘诀',
-          skill: '巧手',
+          labelZh: '请教南湾验箱过磅秘诀',
+          skill: '调查',
           dc: 11,
           nextNodeId: 'node_echo_secret',
           echoUnlockFlag: 'isekai_echo_chil_three_iron_laws_mastered'
@@ -3651,25 +3954,25 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       root: Object.freeze({
         id: 'root',
         textZh:
-          '留着蓬松栗色短发的半身人正坐在翻倒的空木桶上，用鹿皮慢条斯理地擦拭一套细如牛毛的音叉拨片。听到有人喊他“小弟弟”，他额角青筋一跳，没好气地翻了个白眼：“先声明两点：第一，老子今年二十九岁，三个女儿都能打酱油了，别拿哄小孩的语气跟我说话；第二，想雇我替你们摸陷阱开宝箱，先按行会规矩付清定金——我只负责开锁排雷，绝不替你们那个想吃宝箱怪刺身疯子挡大螯！”',
+          '长湾海岸潮声拍岸，南湾旧港秤房里悬着一架能称千斤货包的大铜梁秤。老板佩恩指间夹着鹅毛笔，不用抬头便伸手敲了敲刚卸船的麻袋：“第三袋海盐回潮掺了至少三斤河口湿沙，扣两成脚钱！各位客官，我这间秤房替南码头商会守了二十年公道账，从没下过什么地下迷宫，光看麻袋吃水线和铅封压痕就能断真假——你们是来查船货底单，还是核验通关铅封？”',
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_three_mimic_laws',
-            labelZh: '恭敬改称“铜锁大师”，请教分辨真宝箱与寄居宝箱怪的三条保命铁律',
-            skill: '巧手',
+            labelZh: '请教码头验箱辨沙术',
+            skill: '调查',
             dc: 12,
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'ask_union_and_cleaner_traps',
-            labelZh: '询问迷宫深层自愈石砖暗门与灰港走私伪箱的机关手法差异',
-            skill: '调查',
+            labelZh: '打听南码头商会规矩',
+            skill: '洞悉',
             dc: 12,
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '绝不再提身高与年龄话题，礼貌道别',
+            labelZh: '不耽误过磅，拱手告辞',
             nextNodeId: 'farewell'
           })
         ])
@@ -3677,16 +3980,16 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       node_lore_a: Object.freeze({
         id: 'node_lore_a',
         textZh:
-          '奇尔脸色稍霁，竖起三根灵活的手指压低声音道：“算你懂礼貌，这三条保命铁律记牢了，能让你少丢八根手指头！第一听合页：死木箱的黄铜合页锈死无声，而寄居宝箱怪每隔七息要微张一条发丝缝换气，贴耳能听见湿气泡声；第二看铆钉结露：活体甲壳体温比地下潮湿石板高两度，清晨箱底四角铜包边绝不会凝水珠；第三闻缝隙：那帮贪吃鬼最爱吞铜币和咸鱼干，锁眼飘出半点海腥铜臭味，千万别伸手指，拿长铁钎蘸滚醋往锁孔一捅，它自己就夹着尾巴跳出来啦！”',
+          '佩恩拈起一枚刚剪下的关税铅封，眯眼笑道：“码头验货就讲三招：一掂四角重心，夹层暗格箱抬起来头重脚轻，逃不过老脚夫肩膀；二看包角铜钉，新撬过又回钉的樟木箱必定露一圈白木茬；三查火漆铅印，南湾官铅掺了三分锡，私铸铅封颜色发乌。凭这三招，走私客休想从我秤杆底下蒙混过关。”',
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_traps_from_a',
-            labelZh: '继续请教迷宫深层古代营造机关的拆解禁忌',
+            labelZh: '继续询问船期与税情',
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '铭记“听合页、看结露、闻铜腥”三铁律，抱拳致谢',
+            labelZh: '佩服老行家眼力，道别',
             nextNodeId: 'farewell'
           })
         ])
@@ -3694,16 +3997,16 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       node_lore_b: Object.freeze({
         id: 'node_lore_b',
         textZh:
-          '奇尔收起探针包叹了口气：“如今的新手盗贼总以为开锁就是捅弹子，遇上迷宫四五层那些沉降古建筑可就抓瞎喽。三百年前初代营造司巴尔萨泽造的承重暗门连着清道夫硅虫网，你要是用蛮力撬断锁舌，整条走廊的石墙半夜都会自动长回来把你砌在里头！唯有顺着燕尾榫敲对匠人节拍，让机关以为你是入场检修的泥瓦匠才成。还有，千万盯紧莱奥那种人——上次我刚排完毒针陷阱，他居然趴在地上研究毒针孔里寄生的发光苔藓能不能拌沙拉！”',
+          '佩恩拨响紫檀算盘珠子，账目清清楚楚：“南湾诸港靠海吃海，北边的咸鱼海盐、西山的生铁锭全在咱这儿换船转运。南码头商会的规矩是明码实秤、童叟无欺，谁敢在秤砣底下塞磁铁或者虚报吃水吨位，一经查实永久革出港区。”',
         choices: Object.freeze([
           Object.freeze({
             id: 'back_to_mimic_laws',
-            labelZh: '再复核一遍对付大型寄居宝箱怪的下钩手法',
+            labelZh: '讨教分辨伪造铅封法',
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '多谢前辈提点，祝半身人锁匠行会生意兴隆',
+            labelZh: '谢过佩恩老板，离开秤房',
             nextNodeId: 'farewell'
           })
         ])
@@ -3712,11 +4015,11 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         id: 'node_echo_secret',
         actionTag: 'grant_chil_master_lockpick_calibration',
         textZh:
-          '奇尔接过你从二层船匠地窖抄来的宝箱怪蜕壳周期表，啧啧称奇：“原来灰港贾尔斯老哥背了三年黑锅，全是走私船匠拿咸鱼骨哨训出来的打工宝箱怪干的！来而不往非礼也——这枚我特制的『双簧听音铜指套』送你了，戴在食指上贴住任何门板或箱盖，里头是毒气囊、弹簧弩还是活螃蟹，一摸便知。另外……要是你们今晚还蒸宝箱怪后腿肉，记得挑净尾节那颗绿豆大的苦胆囊，配半杯铜砧黑麦酒绝了。”',
+          '佩恩从账桌暗屉取出一枚黄铜打制的《南湾验箱听音铜套》与商会免排号签牌推到你面前：“戴上这枚薄铜指套轻叩箱板，实心货、空夹层还是藏了活物一听便知。往后你们的船货进南湾旧港，一律走商会头等快秤通道！”',
         choices: Object.freeze([
           Object.freeze({
             id: 'leave',
-            labelZh: '笑着收下听音铜指套，约他改日酒馆小酌',
+            labelZh: '收下验箱铜套笑着道谢',
             nextNodeId: 'farewell'
           })
         ])
@@ -3724,7 +4027,171 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       farewell: Object.freeze({
         id: 'farewell',
         isTerminal: true,
-        textZh: '奇尔把工具包往腰后一扣：“走路多看脚下石砖缝的磨损深浅，没灰尘的那块砖千万别踩！”',
+        textZh: '佩恩高声朝栈桥喊道：“下一批白桦城木材上秤——吊钩扶稳，别磕坏了秤盘！”',
+        choices: Object.freeze([])
+      })
+    })
+  }),
+
+  npc_betta_elm: Object.freeze({
+    treeId: 'resident_dialogue_betta_elm',
+    npcId: 'npc_betta_elm',
+    lexiconKey: 'npc.betta_elm',
+    aliases: Object.freeze(['betta', 'betta_elm', 'npc_betta_elm', '贝妲']),
+    category: 'independent_town_resident',
+    homeCityId: 'city.dawncrest',
+    locationHintZh: '晨辉城榆木街早点铺热汤灶前',
+    speakerNameZh: resolveTerm('npc.betta_elm'),
+    speakerTitleZh: '榆木街早点掌柜',
+    honorificGreetingZh: '贝妲麻利地捞起一碗清亮骨汤细面，撒上青葱碎朝你爽朗招呼：“贵客赶早啊！刚烙好的椒盐葱油饼还烫手，快找条长凳坐下趁热吃！”',
+    echoRules: Object.freeze([]),
+    nodes: Object.freeze({
+      root: Object.freeze({
+        id: 'root',
+        textZh:
+          '天刚蒙蒙亮，晨辉城榆木街早点铺的杉木蒸笼已冒起团团白汽。老板娘贝妲系着干净蓝布围裙，一手执长竹箸挑面，一手翻动鏊子上的葱油脆饼。“咱们榆木街靠着南门车马市，天不亮就有赶集的菜农、卸货的脚夫和换岗巡卫来喝头锅牛骨清汤。客官想来碗细面垫垫肚子，还是打听城里今早的新鲜消息？”',
+        choices: Object.freeze([
+          Object.freeze({
+            id: 'ask_elm_noodles',
+            labelZh: '点碗细面请教吊汤法',
+            skill: '求生',
+            dc: 10,
+            nextNodeId: 'node_lore_a'
+          }),
+          Object.freeze({
+            id: 'ask_morning_market_news',
+            labelZh: '打听南门早市各路见闻',
+            skill: '洞悉',
+            dc: 10,
+            nextNodeId: 'node_lore_b'
+          }),
+          Object.freeze({
+            id: 'leave',
+            labelZh: '喝尽热汤付钱，神清上路',
+            nextNodeId: 'farewell'
+          })
+        ])
+      }),
+      node_lore_a: Object.freeze({
+        id: 'node_lore_a',
+        textZh:
+          '贝妲笑着往面碗里添了半勺熬化了的猪板油葱酥：“早点铺做的是街坊熟客买卖，花巧不得。半夜子时就把敲裂的牛筒骨和老母鸡架下冷水微火慢吊，不许大滚翻花，天亮撇净浮油才算一锅清亮见底的好汤。面条下锅三滚即捞，筋道暖胃！”',
+        choices: Object.freeze([
+          Object.freeze({
+            id: 'to_news_from_noodles',
+            labelZh: '聊聊早市车夫的消息',
+            nextNodeId: 'node_lore_b'
+          }),
+          Object.freeze({
+            id: 'leave',
+            labelZh: '夸赞汤鲜面好，起身告辞',
+            nextNodeId: 'farewell'
+          })
+        ])
+      }),
+      node_lore_b: Object.freeze({
+        id: 'node_lore_b',
+        textZh:
+          '贝妲擦净长条木桌，压低嗓门笑道：“早点摊就是半个驿报站。今早南湾拉咸鱼上来的车夫说，南码头商会刚整顿了过磅铅封，海路盐价稳当得很；北道巡诊的兽医前日路过，还夸咱们街口马槽刷得干净，一匹染春瘟的驮马都没有。”',
+        choices: Object.freeze([
+          Object.freeze({
+            id: 'back_to_noodles',
+            labelZh: '再添张葱油饼配热汤',
+            nextNodeId: 'node_lore_a'
+          }),
+          Object.freeze({
+            id: 'leave',
+            labelZh: '谢过老板娘提点，出城',
+            nextNodeId: 'farewell'
+          })
+        ])
+      }),
+      farewell: Object.freeze({
+        id: 'farewell',
+        isTerminal: true,
+        textZh: '贝妲热情地挥了挥布巾：“明早赶早集还来啊，给你们留刚出锅的芝麻烧饼！”',
+        choices: Object.freeze([])
+      })
+    })
+  }),
+
+  npc_oren_hale: Object.freeze({
+    treeId: 'resident_dialogue_oren_hale',
+    npcId: 'npc_oren_hale',
+    lexiconKey: 'npc.oren_hale',
+    aliases: Object.freeze(['oren', 'oren_hale', 'npc_oren_hale', '奥伦']),
+    category: 'independent_town_resident',
+    homeCityId: 'city.frostgate',
+    locationHintZh: '铁棘边疆霜关城外驿马草场与博物标本庐',
+    speakerNameZh: resolveTerm('npc.oren_hale'),
+    speakerTitleZh: '边境博物老兽医',
+    honorificGreetingZh: '鬓发斑白的奥伦放下放大铜镜，见你靴边沾着北境林地松针却未惊扰兽道，温和颔首：“懂规矩的行路人，连林子里的苔背熊都会让你三分道。”',
+    echoRules: Object.freeze([]),
+    nodes: Object.freeze({
+      root: Object.freeze({
+        id: 'root',
+        textZh:
+          '霜关城外的木石标本庐里摆满风干草药、鹿角切片与手绘北境兽类图谱。老兽医兼博物学者奥伦正给一头受寒的边军驮驴灌喂温姜药汤。“在铁棘边疆讨生活，光靠刀剑可不够。摸清苔背熊冬眠换毛的节气、看懂冬狼群绕开驿道的爪印深浅，比盲目拔剑能少流一半冤枉血。年轻人，想查北境荒野兽志，还是讨教严寒护畜之法？”',
+        choices: Object.freeze([
+          Object.freeze({
+            id: 'ask_northern_ecology',
+            labelZh: '请教苔背熊与冬狼习性',
+            skill: '自然',
+            dc: 11,
+            nextNodeId: 'node_lore_a'
+          }),
+          Object.freeze({
+            id: 'ask_pack_animal_winter_care',
+            labelZh: '讨教雪线护畜防冻法',
+            skill: '医术',
+            dc: 11,
+            nextNodeId: 'node_lore_b'
+          }),
+          Object.freeze({
+            id: 'leave',
+            labelZh: '不扰整理手札，行礼告退',
+            nextNodeId: 'farewell'
+          })
+        ])
+      }),
+      node_lore_a: Object.freeze({
+        id: 'node_lore_a',
+        textZh:
+          '奥伦翻开亲手绘制的炭笔博物册，指着页边批注道：“世人常把荒野巨兽妖魔化，其实万物皆有边界。苔背熊脊背共生着厚实青苔，只要不闯进它挂满爪痕的红松领地采蜜，它绝不主动伤人；反倒是春荒缺粮的孤狼群最凶险，夜宿时在营火下风口撒一圈硫磺樟脑粉便可安枕。”',
+        choices: Object.freeze([
+          Object.freeze({
+            id: 'to_winter_care',
+            labelZh: '继续请教雪地护畜经验',
+            nextNodeId: 'node_lore_b'
+          }),
+          Object.freeze({
+            id: 'leave',
+            labelZh: '记下荒野避兽之道，道谢',
+            nextNodeId: 'farewell'
+          })
+        ])
+      }),
+      node_lore_b: Object.freeze({
+        id: 'node_lore_b',
+        textZh:
+          '奥伦拍了拍老驮驴暖和起来的耳朵：“雪线行军最忌让出汗的牲口迎风急停。卸鞍后先拿干草束把背毛搓干、披上厚毛毡，饮水里兑半勺炒熟的黑豆盐粉。南北水土虽异，爱惜生灵的道理却是一般无二。”',
+        choices: Object.freeze([
+          Object.freeze({
+            id: 'back_to_ecology',
+            labelZh: '再翻几页北境博物册',
+            nextNodeId: 'node_lore_a'
+          }),
+          Object.freeze({
+            id: 'leave',
+            labelZh: '感佩老学者仁厚，告辞',
+            nextNodeId: 'farewell'
+          })
+        ])
+      }),
+      farewell: Object.freeze({
+        id: 'farewell',
+        isTerminal: true,
+        textZh: '奥伦在标本架旁点亮防风油灯：“北山口风硬，路过冰河浅滩先看苇角鹿踩出的蹄印再过河。”',
         choices: Object.freeze([])
       })
     })
@@ -3743,8 +4210,8 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
     category: 'isekai_ensemble_npc',
     linkedSagaId: 'saga_02_otherworlder_hoshino_pocketwatch',
     locationHintZh: '坠星观星台浑天转仪外廊与迷宫六层沉没皇家炼金塔前庭',
-    speakerNameZh: '星野·观星司',
-    speakerTitleZh: '坠星台异界历法守碑人（星野诚一第七代手稿传人）',
+    speakerNameZh: '星野司辰',
+    speakerTitleZh: '坠星台司辰守碑人',
     honorificGreetingZh: '黑发清癯的年轻司辰停下手中黄铜游标卡尺，望见你身上萦绕的深层星辉与六芒阻尼余韵，郑重按异乡古礼微鞠三十度躬：“阁下踏过路畔六芒基准石环而来，步幅暗合二十三度半偏角，想必已触及先祖留下的真言。”',
     echoRules: Object.freeze([
       Object.freeze({
@@ -3764,10 +4231,10 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         ]),
         echoBannerZh: '已鉴定的《异界穿越者的机械星辰怀表》与星野后人手中的调谐音叉发生清越共鸣',
         dynamicOpeningZh:
-          '当你走近三步之内，你行囊中那枚已洗净青苔、刻着“Hoshino 1924”的无魔力机械星辰怀表突然发出清脆悦耳的“滴答、滴答”走时声！星野·观星司浑身剧震，眼眶瞬间泛红，颤声注视着表盖内侧那张泛黄的黑白樱花旧照：“这十九石双历擒纵轮的清音……整整三百年了！先祖星野诚一在东京秋叶原雨夜停在十一点四十二分的故乡时间，竟然在阁下手中重新跳动起来了！”',
+          '当你走近三步之内，你行囊中那枚已洗净青苔、镌刻旧纪元星纹的纯机械银壳怀表突然发出清脆悦耳的“滴答、滴答”走时声！星野司辰浑身剧震，眼眶瞬间泛红，颤声注视着表盖内侧那幅褪色春樱小像：“这十九石红宝擒纵轮的清音……整整三百年了！先祖星野在东海彼岸雨夜停在亥时末刻的故乡怀表，竟然在阁下手中重新走动起来了！”',
         hiddenChoice: Object.freeze({
           id: 'echo_hoshino_homeland_and_summoning_fate',
-          labelZh: '【因果回响】双手出示《机械星辰怀表》，与他共商六层沉没尖塔手札与异界召唤阵的最终处置',
+          labelZh: '出示怀表共商封阵策',
           skill: '历史',
           dc: 11,
           nextNodeId: 'node_echo_secret',
@@ -3783,21 +4250,21 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_pocketwatch_and_homeland',
-            labelZh: '询问那枚无魔力机械怀表背后的异界故乡与“11:42”停摆之谜',
+            labelZh: '询问银壳怀表停摆谜',
             skill: '历史',
             dc: 12,
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'ask_why_stayed',
-            labelZh: '追问先祖星野既已算出跨界裂缝方程，为何最终没有开门返回故乡',
+            labelZh: '追问星野留下的缘由',
             skill: '洞悉',
             dc: 12,
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '静听夜风铜铃，不扰司辰观星，默然行礼告退',
+            labelZh: '静听铜铃，行礼告退',
             nextNodeId: 'farewell'
           })
         ])
@@ -3805,16 +4272,16 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       node_lore_a: Object.freeze({
         id: 'node_lore_a',
         textZh:
-          '星野·观星司仰望星河，语调温柔而悠远：“先祖手札里写，他来自一颗没有魔法、没有巨龙、夜空只有一轮银月的蔚蓝行星。那里的人们用电磁与蒸汽驱动穿行海底与群山的钢铁列车，用光学望远镜丈量亿万光年外的星云。被强行撕裂界壁卷来此世的瞬间，高维以太磁暴磁化了怀表游丝，把时间永远定格在他故乡大正十三年雨夜的十一点四十二分。王室见他不会火球术便将他弃置冷宫，殊不知正是他这双握粉笔的手，算出了强行召唤给整条剑湾地壳撕开的灭世断层。”',
+          '星野司辰仰望星河，语调温和而悠远：“先祖手札里写，他来自一片没有魔网与巨龙、唯凭算学与巧器格物致知的远海故土。那里的人不借半点咒文，单凭精密齿轮与透镜便能测算星辰岁差。三百年前旧王室强行开启裂界大阵将他卷来此地，狂暴灵流震停了怀表游丝；朝臣见他不通战阵法术便将其冷落观星台，殊不知正是他凭算筹与白粉笔，推演出强行裂界在四国地脉深处撕开的塌陷危局。”',
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_sacrifice_from_a',
-            labelZh: '追问他是如何以凡人之躯稳住地壳沉降、救下五层黄金乡的',
+            labelZh: '追问先祖镇脉护民史',
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '为那片遥远无魔力星空下的学者致敬，起身作别',
+            labelZh: '向古算学者致敬作别',
             nextNodeId: 'farewell'
           })
         ])
@@ -3822,16 +4289,16 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       node_lore_b: Object.freeze({
         id: 'node_lore_b',
         textZh:
-          '青年司辰指尖轻抚碑石上的积分刻痕：“先祖耗费四十年，在剑湾官道沿线布下三十六座六芒石环阻尼网，终于在第六层皇家炼金塔聚齐了足以打开单向归乡微孔的相位能量。可就在点火前夜，裂冠深渊第一次大震颤爆发——若抽走那股能量回东京，上方王畿十万百姓与百里村舍将瞬间坠入熔岩地幔。先祖在手札最后一页只写了短短一行汉字：『算学者不可见死不救，故乡樱花，梦中再看罢。』随后反手将全部归乡能量打入地壳阻尼锚，才让地面街巷安然缓降成如今生机犹存的地下迷宫各层。”',
+          '青年司辰指尖轻抚碑石上的算学刻痕：“先祖耗费四十年，在四国官道沿线布下三十六座六芒石环镇脉网，终于在深井六层古塔聚齐了足以开启归乡星门的力量。可就在启阵前夜，裂冠深渊突发地裂——若抽走那股灵力返乡，上方旧王畿十万百姓与百里村舍便会坠入地底火脉。先祖在手札末页只留下一行墨迹：『读书人岂可见死不救，故园春樱，梦中再看罢。』随后反手将全部力量打入镇脉铜锚，才托住地面街巷缓缓沉入地底岩腔，保住了今日各层的田庄与生机。”',
         choices: Object.freeze([
           Object.freeze({
             id: 'back_to_watch',
-            labelZh: '再详询那块遗落民居书桌的机械怀表内部构造',
+            labelZh: '详询机械怀表内构造',
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '肃然长揖，誓不负先贤护世苦心',
+            labelZh: '肃然长揖，铭记先贤志',
             nextNodeId: 'farewell'
           })
         ])
@@ -3844,13 +4311,13 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'seal_summoning_pledge',
-            labelZh: '立誓永禁强行召唤秘仪，并将星野先生的护世壮举勒石万邦学宫',
+            labelZh: '永禁裂界秘仪并勒石',
             actionTag: 'hoshino_choice_seal_summoning_forever',
             nextNodeId: 'farewell'
           }),
           Object.freeze({
             id: 'beacon_harmony_pledge',
-            labelZh: '约定在平定深渊后改建双向星界天文灯塔，替先祖向故乡星空寄出平安回响',
+            labelZh: '改建观星灯塔寄平安',
             actionTag: 'hoshino_choice_harmonic_observatory_beacon',
             nextNodeId: 'farewell'
           })
@@ -3873,7 +4340,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
     linkedSagaId: 'saga_03_living_armor_old_veteran',
     locationHintZh: '白银守望军塞侧门冬麦田径与麦风村东篱风灯屋',
     speakerNameZh: '玛格丽特婆婆',
-    speakerTitleZh: '麦风村守灯织袜老妇（三号哨所伍长罗兰之妻）',
+    speakerTitleZh: '麦风村守灯老妇',
     honorificGreetingZh: '满头银发的玛格丽特婆婆眯起笑眼，瞧见你们风尘仆仆的披风，赶紧从竹篮热布巾下摸出两块刚烤好的燕麦姜饼塞进你手心：“跑远路的孩子们最费鞋袜，快吃口热乎的暖暖身子！”',
     echoRules: Object.freeze([
       Object.freeze({
@@ -3890,7 +4357,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
           '玛格丽特婆婆一眼瞧见你掌心那枚系着褪色红绳、内圈刻有小字“致吾爱玛格丽特”的旧银婚戒，竹篮轻轻滑落草地。老人布满皱纹的双手微微颤抖，却没有号啕痛哭，只是温柔地把银戒贴在心口，眼泪顺着笑纹滑落：“我就跟村里人说嘛……我家罗兰最守规矩了，没听见换防银号响，他就算变成空甲也会替村子把四层的铁门看牢的……”',
         hiddenChoice: Object.freeze({
           id: 'echo_margaret_deliver_farewell_vigil',
-          labelZh: '【因果回响】向婆婆细述四层东廊艾烟卸甲与军塞追授“罗兰橡叶门”全营鸣号殊荣',
+          labelZh: '告知婚戒寻回与追勋',
           skill: '游说',
           dc: 10,
           nextNodeId: 'node_echo_secret',
@@ -3906,21 +4373,21 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'accept_wool_socks',
-            labelZh: '双手接过厚羊毛袜，轻声询问四十年前北关三号哨所地陷那夜的细节',
+            labelZh: '接过冬袜问哨所旧事',
             skill: '洞悉',
             dc: 10,
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'ask_woodcutter_story',
-            labelZh: '询问前月麦风村樵夫掉进迷宫裂口被独臂铠甲护送出来的奇事',
+            labelZh: '打听独臂旧甲护樵夫',
             skill: '调查',
             dc: 11,
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '叮嘱老人家天冷早些回屋添柴，郑重告辞',
+            labelZh: '叮嘱婆婆添柴，告辞',
             nextNodeId: 'farewell'
           })
         ])
@@ -3932,12 +4399,12 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_woodcutter_from_a',
-            labelZh: '追问迷路樵夫亲眼所见的那具独臂铠甲特征',
+            labelZh: '追问那具独臂甲特征',
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '承诺若下四层定用温和之法查明橡叶肩章下落',
+            labelZh: '应允温和查访旧肩章',
             nextNodeId: 'farewell'
           })
         ])
@@ -3949,12 +4416,12 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'back_to_socks',
-            labelZh: '再听婆婆说说罗兰当年喜欢吃的家常菜肴',
+            labelZh: '聊聊罗兰爱吃的家常',
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '记下“缺角橡叶肩章与不伤忠甲”之托，温和道别',
+            labelZh: '记下不伤旧甲之托',
             nextNodeId: 'farewell'
           })
         ])
@@ -3967,7 +4434,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'leave',
-            labelZh: '向玛格丽特婆婆深深鞠躬，沐浴暖阳踏上新途',
+            labelZh: '向婆婆鞠躬踏上新途',
             nextNodeId: 'farewell'
           })
         ])
@@ -3989,7 +4456,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
     linkedSagaId: 'saga_05_petrified_gorge_cockatrice_mirror',
     locationHintZh: '迷宫三层半沉玻璃吹制工坊与古橡翡翠林环镜坊',
     speakerNameZh: '盲眼银镜匠托比亚斯',
-    speakerTitleZh: '水银凹面镜与石化偏振逆转光学大师',
+    speakerTitleZh: '盲眼水银磨镜匠',
     honorificGreetingZh: '双目覆着素白亚麻绫带的老匠人侧耳倾听你的脚步轻重与甲叶清音，微笑着放下手中麂皮抛光轮：“步履沉稳而不带嗜血戾气，定是替受困生灵寻解救之法而来的良善旅人。”',
     echoRules: Object.freeze([
       Object.freeze({
@@ -4011,7 +4478,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
           '托比亚斯鼻翼微动，立刻辨出了你行囊中温润甘甜的蜂蜜红茶曼德拉草露与热醋草药气息，双手激动地按住水银镜框：“这股清甜饱满、绝无半点受惊苦涩的百年曼德拉根浆……你们去过三层薇薇安女巫的玻璃花房了？！太好了！有这味极品软化原液配合老朽刚镀好的右旋水银凹面镜，哪怕是被灰冠鸡蛇兽母体石化的重甲骑士，也能毫发无损地褪去石壳！”',
         hiddenChoice: Object.freeze({
           id: 'echo_tobias_combine_optics_and_mandrake',
-          labelZh: '【因果回响】将薇薇安花房的曼德拉原液与他的右旋偏振水银镜合璧，探讨完全逆转石化之术',
+          labelZh: '奉上草浆合配解石镜',
           skill: '医术',
           dc: 11,
           nextNodeId: 'node_echo_secret',
@@ -4027,21 +4494,21 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_polarization_science',
-            labelZh: '请教鸡蛇兽左旋偏振紫光催化表皮硅化与水银凹面镜逆转的科学机理',
+            labelZh: '请教水银凹镜解石理',
             skill: '奥术',
             dc: 12,
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'ask_blindness_past',
-            labelZh: '轻声询问他双目失明的往事，以及为何独自留在迷宫三层磨镜四十年',
+            labelZh: '询问失明与磨镜往事',
             skill: '洞悉',
             dc: 11,
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '不打扰老匠人精密抛光，轻步致礼告退',
+            labelZh: '不扰老匠磨镜，告退',
             nextNodeId: 'farewell'
           })
         ])
@@ -4049,16 +4516,16 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       node_lore_a: Object.freeze({
         id: 'node_lore_a',
         textZh:
-          '托比亚斯指尖轻叩三寸厚的水晶透镜，条理分明地剖析道：“鸡蛇兽喉囊喷出的灰雾本身只是游离硅酸盐微粒，真正让活人瞬时硬化的，是它头顶紫晶冠羽同步闪出的『左旋偏振紫外闪光』！石壳看似坚硬，其实布满微米级透气孔，石像里的人心跳与听觉俱在，只是慢了百倍。只要先敷上温热苹果醋调和的曼德拉草膏软化硅键，再用涂有高纯水银膜的抛物凹面镜将紫光反折为『右旋退偏振光束』照射三息，石壳便会如春雪消融；若反过来照向鸡蛇兽自己，它那身羽毛当场就会冻成石雕！”',
+          '托比亚斯指尖轻叩三寸厚的水晶透镜，条理分明地剖析道：“鸡蛇兽喉囊喷出的灰雾只是引子，真正令活人瞬时化作石躯的，是它头顶紫晶冠羽激出的『逆旋紫芒』！石壳看似死硬，实则留有细密气孔，里头的人心脉未绝，只是气息微弱百倍。只要先敷上温热果醋调和的曼德拉草膏润透石肤，再用高纯水银打磨的凹面铜镜将紫芒倒折回去照射三息，石壳便如春雪消融；若迎面折回鸡蛇兽眼中，它自家羽翼反倒当场僵成顽石！”',
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_wife_story_from_a',
-            labelZh: '感叹这套救命光学来之不易，询问老先生早年经历',
+            labelZh: '询问老先生早年经历',
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '牢记“热醋软化、凹镜右旋反折”要诀，郑重道谢',
+            labelZh: '牢记凹镜反折要诀',
             nextNodeId: 'farewell'
           })
         ])
@@ -4066,16 +4533,16 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       node_lore_b: Object.freeze({
         id: 'node_lore_b',
         textZh:
-          '老匠人抚过工作台角一只小巧的吹制玻璃知更鸟，嘴角泛起释然的苦笑：“四十年前，我和亡妻艾达在盘山猎径采石英砂，撞见受惊的鸡蛇兽。她一把将我推入溪涧，自己却化作了石像；那时没人懂偏振之理，愚昧的佣兵趁我去城里求医时嫌石像挡路，推下山崖摔碎了……为测出冠羽偏振角，老朽直视紫芒烧坏了视网膜，却也在这三层沉没玻璃坊磨出了足以救人的镜盾。我的艾达回不来了，但只要世上少碎一尊活人石像，我这双瞎眼便比以前看得更亮堂。”',
+          '老匠人抚过工作台角一只小巧的吹制玻璃知更鸟，嘴角泛起释然的苦笑：“四十年前，我和亡妻艾达在盘山猎径采石英砂，撞见受惊的鸡蛇兽。她一把将我推入溪涧，自己却化作了石像；那时没人晓得折光解石之理，鲁莽佣兵趁我进城求医时嫌石像挡道，竟推下山崖摔碎了……为摸准冠羽折光角度，老朽直视紫芒灼伤了双目，却也在这三层旧玻璃坊磨出了能救人命的凹面银镜。我的艾达回不来了，但只要世上少碎一尊活人石像，我这双瞎眼便比以前看得更亮堂。”',
         choices: Object.freeze([
           Object.freeze({
             id: 'back_to_mirror_tech',
-            labelZh: '再向老先生确认对阵鸡蛇兽母体时的镜盾仰角',
+            labelZh: '确认迎敌时镜盾仰角',
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '向这位以盲眼照亮他人性命的大匠深鞠一躬',
+            labelZh: '向磨镜老匠深鞠一躬',
             nextNodeId: 'farewell'
           })
         ])
@@ -4084,11 +4551,11 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         id: 'node_echo_secret',
         actionTag: 'grant_tobias_polarized_mirror_coating',
         textZh:
-          '托比亚斯亲手将一缕水银偏振银膜镀在你的副手护盾与胸甲镜片上，又配好三瓶混入薇薇安蜂蜜红茶曼德拉浆的速效解石露：“天意如此！百年前薇薇安女巫在隔壁花房留下的温柔草药，今日与老朽的凹面镜合为一处。带着这面镀银偏振镜去吧——任凭深渊蛇鸡还是石化凝视恶魔，在你们面前都不过是自缚手脚的顽石！而且听森西说，解除硅毒后的鸡蛇兽胸肉炖曼德拉浓汤，可是滋补气血的一等美味呢。”',
+          '托比亚斯亲手将一层澄亮水银镜膜镀在你的副手护盾与护心镜上，又配好三瓶调入薇薇安蜂蜜曼德拉草浆的解石露：“百年前花房留下的温和草药，今日终与老朽的凹面银镜合璧。带着这面折光银镜去吧——任凭深处蛇尾鸡还是石瞳凶兽，再休想伤你们分毫！”',
         choices: Object.freeze([
           Object.freeze({
             id: 'leave',
-            labelZh: '收妥偏振银镜与速效解石露，护佑老先生安康',
+            labelZh: '收妥银镜与解石草露',
             nextNodeId: 'farewell'
           })
         ])
@@ -4110,8 +4577,8 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
     linkedSagaId: 'saga_11_sky_island_dragon_recipe_griffon_knight',
     locationHintZh: '云顶浮空遗迹升降锚台、皇家马厩天台与迷宫三层星象膳房',
     speakerNameZh: '艾琳娜·银羽',
-    speakerTitleZh: '巡天翼骑联络官兼高空与地底生态博物行者',
-    honorificGreetingZh: '身披银青羽饰轻甲的飒爽女游侠拍了拍身旁白羽狮鹫的脖颈，望见你披风上的高空霜晶与深层孢粉，英气一笑：“上至两千尺浮空云岛，下至地底五层暗河，看来剑湾已经没有能拦住你们脚步的高差了！”',
+    speakerTitleZh: '巡天翼骑联络官',
+    honorificGreetingZh: '身披银青羽饰轻甲的飒爽女游侠拍了拍身旁白羽狮鹫的脖颈，望见你披风上的高空霜晶与深层孢粉，英气一笑：“上至两千尺浮空云岛，下至地底五层暗河，看来长湾海岸已经没有能拦住你们脚步的高差了！”',
     echoRules: Object.freeze([
       Object.freeze({
         echoId: 'echo_elena_sky_roast_or_sylph_mantle',
@@ -4135,7 +4602,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
           '艾琳娜的目光落在你肩头流转清风纹路的《风精灵踏云羽衣》与行囊中散发雷击松针焦蜜香的古龙食谱拓片上，惊喜得吹了一声清亮的牧鹰哨：“天哪，你们不仅破译了金麦穗酒馆那半块从浮空岛掉下来的古龙语菜谱碑，还找回了失传的风精灵踏云羽衣！快告诉我——用三层星象膳房记载的湿陶泥加压焖烤法，在两千尺高空真的能把肉焖得入口即化吗？皇家马厩的老科林和白雪可盼这口热肉盼了四十年啦！”',
         hiddenChoice: Object.freeze({
           id: 'echo_elena_cloud_airstream_chart',
-          labelZh: '【因果回响】分享高空低沸点封泥锁汁原理，并与艾琳娜校对浮空岛与地下竖井的垂直上升气流图',
+          labelZh: '校对浮空岛上升风图',
           skill: '求生',
           dc: 11,
           nextNodeId: 'node_echo_secret',
@@ -4151,14 +4618,14 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_high_altitude_cooking',
-            labelZh: '好奇询问为何在浮空岛上按平地方法煮肉永远夹生，古银龙是如何解决的',
+            labelZh: '询问高空封泥炙肉法',
             skill: '自然',
             dc: 12,
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'ask_griffon_ecology',
-            labelZh: '请教驯养皇家白羽狮鹫与识别野生魔物迁徙路线的心得',
+            labelZh: '请教驯养白羽狮鹫法',
             skill: '求生',
             dc: 11,
             nextNodeId: 'node_lore_b'
@@ -4177,12 +4644,12 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_griffon_from_a',
-            labelZh: '继续询问老骑士科林与年迈狮鹫“白雪”的故事',
+            labelZh: '打听老科林与白雪事',
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '记下高空湿陶泥加压烹饪妙理，抱拳致意',
+            labelZh: '记下封泥炙肉法，致谢',
             nextNodeId: 'farewell'
           })
         ])
@@ -4194,12 +4661,12 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'back_to_sky_oven',
-            labelZh: '再确认浮空岛古龙石炉的方位与松针蜜配比',
+            labelZh: '确认浮空岛石炉方位',
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '应允留意三层古龙语译稿，起身道别',
+            labelZh: '应允留意古龙语译稿',
             nextNodeId: 'farewell'
           })
         ])
@@ -4212,7 +4679,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'leave',
-            labelZh: '接过银羽风哨，相约云海重逢',
+            labelZh: '接过银羽风哨，作别',
             nextNodeId: 'farewell'
           })
         ])
@@ -4240,7 +4707,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
     linkedSagaId: 'saga_10_dungeon_cleaner_unmovable_brick_cipher',
     locationHintZh: '迷宫各层沉没民居壁炉暗道与灰港午夜钟楼阴影下',
     speakerNameZh: '夜枭席德',
-    speakerTitleZh: '穿行壁炉暗门的迷宫游商兼暗影奇物猎人',
+    speakerTitleZh: '暗道古物游商',
     honorificGreetingZh: '斗篷下摆不沾半点尘泥的黑衣游商在阴影里轻叩三下响指，紫金异瞳扫过你饱满却轻若无物的空间行囊，低笑一声：“呵，能在深层全身而退还带着未开封的旧纪元遗物，看来今晚这桩买卖注定不会无聊。”',
     echoRules: Object.freeze([
       Object.freeze({
@@ -4262,7 +4729,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
           '席德原本懒散倚在壁炉石柱上的身形蓦然一顿，目光锁定你指间那枚镌刻异界假名暗铭的黑铁戒与暗金火漆手令。他压低兜帽，嗓音褪去了平日的市侩调笑，换上深沉如渊的冷冽共鸣：“『吾等潜行于暗影，狩猎暗影，亦替失控的异界余烬收尸』……没想到除了我之外，还有人能集齐散落在沉没民居夹层里的旧纪元禁忌遗物，甚至没被上面的狂乱执念吞噬。”',
         hiddenChoice: Object.freeze({
           id: 'echo_cid_shadow_broker_truth',
-          labelZh: '【因果回响】以暗影手令对上暗号，追问席德为何常年在各层沉没民居回收异界穿越者遗物',
+          labelZh: '对上暗号问收古物由',
           skill: '洞悉',
           dc: 12,
           nextNodeId: 'node_echo_secret',
@@ -4274,25 +4741,25 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       root: Object.freeze({
         id: 'root',
         textZh:
-          '壁炉后方一块看似严丝合缝的烟道青砖无声滑开，披着夜枭暗羽斗篷的青年提着一盏幽蓝冷火风灯踏出，大衣内衬挂满缝有次元折叠阵的鹿皮小袋、粉笔盒与覆满泥苔的未鉴定古物。“嘘——别大惊小怪，哪怕是在地下五层，只要懂得初代营造司留下的烟囱检修暗道，照样能比地面驿马更快送货上门。瞧瞧吧，空间扩容缝纫卷轴、安全屋驱魔粉笔，还是刚从塌陷书斋摸出来的泥苔盲盒，只要金币管够，夜枭从不问买主姓名。”',
+          '壁炉后方一块看似严丝合缝的烟道青砖无声滑开，披着夜枭暗羽斗篷的青年提着一盏幽蓝冷火风灯踏出，大衣内衬挂满缝有次元折叠阵的鹿皮小袋、粉笔盒与覆满泥苔的未鉴定古物。“嘘——别大惊小怪，哪怕是在地下五层，只要懂得初代营造司留下的烟囱检修暗道，照样能比地面驿马更快送货上门。瞧瞧吧，空间扩容缝纫卷轴、安全屋驱魔粉笔，还是刚从塌陷书斋摸出来的封泥古匣，只要金币管够，夜枭从不问买主姓名。”',
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_chimney_network',
-            labelZh: '探问他是如何避开清道夫营造魔像，在各层地下民居壁炉间自由穿行的',
+            labelZh: '探问借烟道穿行窍门',
             skill: '调查',
             dc: 12,
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'ask_unappraised_curios',
-            labelZh: '请教辨别泥苔未鉴定遗物与“真假财宝虫金币”的黑市眼力',
+            labelZh: '请教辨识古物与伪币',
             skill: '奥术',
             dc: 12,
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '收好钱袋，暂不与黑市游商深交，转身离开',
+            labelZh: '收好钱袋，转身离开',
             nextNodeId: 'farewell'
           })
         ])
@@ -4300,16 +4767,16 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       node_lore_a: Object.freeze({
         id: 'node_lore_a',
         textZh:
-          '席德把玩着一枚刻有燕尾榫纹路的青铜小扳手，得意地扬起嘴角：“蠢货佣兵才会带黑火药炸迷宫的承重墙——炸完不到半宿，清道夫硅虫和石偶维护队就能把他们连人带铺盖砌进墙里！三百年前地壳分三次缓降时，地面上的水车磨坊、玻璃花房、白百合礼拜堂和黄金乡农舍是连着整块地基完整落下来的，原来的排烟竖井正好错位搭接成了贯通一至六层的隐秘滑道。当然啦，偶尔滑到二层会直接掉进森西大叔的汤锅旁边，被他按着喝完一碗热蔬菜汤才准走。”',
+          '席德把玩着一枚刻有燕尾榫纹路的青铜小扳手，得意地扬起嘴角：“蠢货佣兵才会带黑火药炸迷宫的承重墙——炸完不到半宿，清道夫硅虫和石偶维护队就能把他们连人带铺盖砌进墙里！三百年前地壳分三次缓降时，地面上的水车磨坊、玻璃花房、白百合礼拜堂和黄金乡农舍是连着整块地基完整落下来的，原来的排烟竖井正好错位搭接成了贯通一至六层的隐秘滑道。当然啦，偶尔滑到二层水车磨坊还会撞见烘蘑菇的老磨工麦肯，被他塞两把香脆干菇片才准走。”',
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_curios_from_a',
-            labelZh: '笑着追问他货袋里那些异界遗物与财宝虫的门道',
+            labelZh: '追问古物与财宝虫事',
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '记下壁炉烟道连通各层的线索，点头告辞',
+            labelZh: '记下烟道线索，告辞',
             nextNodeId: 'farewell'
           })
         ])
@@ -4321,12 +4788,12 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'back_to_chimney',
-            labelZh: '再打听下层安全屋壁炉的分布规律',
+            labelZh: '打听下层石庐壁炉方位',
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '谢过黑市鉴宝忠告，挥手道别',
+            labelZh: '谢过鉴宝忠告，道别',
             nextNodeId: 'farewell'
           })
         ])
@@ -4335,11 +4802,11 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         id: 'node_echo_secret',
         actionTag: 'grant_cid_shadow_appraisal_discount',
         textZh:
-          '席德轻叹一声，从斗篷最内层取出一枚镌刻夜枭衔星纹的秘银折牌递予你：“三百年前不止星野一人被异界裂隙波及，历代零星坠入此世的异乡客留下的器物若落入烬冠教团之手，都会变成撕裂界壁的凶器。我假借黑市游商之名在迷宫底层收购盲盒，其实是在替这些无家可归的遗物寻找心智坚定的托付者。凭这枚『夜枭暗柜折牌』，往后你在任何游商与鉴定司交易，皆享最高暗盟优待！”',
+          '席德轻叹一声，从斗篷最内层取出一枚镌刻夜枭衔星纹的青纹银折牌递予你：“三百年前不止星野一人被异界裂隙波及，历代零星坠入此世的异乡客留下的器物若落入烬冠教团之手，都会变成撕裂界壁的凶器。我假借黑市游商之名在迷宫底层收购封泥旧匣，其实是在替这些无家可归的遗物寻找心智坚定的托付者。凭这枚『夜枭暗柜折牌』，往后你在任何游商与鉴定司交易，皆享最高暗盟优待！”',
         choices: Object.freeze([
           Object.freeze({
             id: 'leave',
-            labelZh: '接过夜枭暗柜折牌，默契颔首作别',
+            labelZh: '收下暗柜折牌，作别',
             nextNodeId: 'farewell'
           })
         ])
@@ -4361,7 +4828,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
     linkedSagaId: 'saga_01_golden_country_chef',
     locationHintZh: '迷宫三层沉没石窑面包房与苍风商道交界茶棚',
     speakerNameZh: '友善半兽人厨师格鲁姆',
-    speakerTitleZh: '赤牙离叛石窑烘焙师兼洞穴陈年乳酪匠人',
+    speakerTitleZh: '岩洞石窑乳酪匠',
     honorificGreetingZh: '身高八尺、系着雪白亚麻围裙的魁梧半兽人见你们没有拔剑相向，欢喜得放下两米长的木制披萨铲，用蒲扇般的大手擦净面粉向你们抱拳：“贵客莫怕！格鲁姆这里没有狼骑弯刀，只有刚出石窑的热麦饼和拉丝老奶酪！”',
     echoRules: Object.freeze([
       Object.freeze({
@@ -4380,10 +4847,10 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         triggerRelics: Object.freeze(['relic_golden_kingdom_everfull_spoon']),
         echoBannerZh: '与五层黄金乡金穗冬麦种及半兽人洞穴陈年奶酪石窑烘焙技艺遥相呼应',
         dynamicOpeningZh:
-          '格鲁姆鼻头一耸，硕大的绿耳朵惊喜地抖了抖，盯着你行囊里的五层黄金乡金穗麦粉与洞穴蓝纹乳酪香双眼放光：“天老爷！这股晒足了辉光苔藓暖意、还带着火山矿泉甜味的金穗原麦粉……你们到过第五层雷蒙老爷子的黄金乡田庄了？！森西大叔上回分了我半块老酵头，就差这把高筋金穗麦粉来烤真正的『拉丝三尺魔物肉石窑大圆饼』啦！”',
+          '格鲁姆鼻头一耸，硕大的绿耳朵惊喜地抖了抖，盯着你行囊里的五层黄金乡金穗麦粉与洞穴蓝纹乳酪香双眼放光：“天老爷！这股晒足了辉光苔藓暖意、还带着火山矿泉甜味的金穗原麦粉……你们到过第五层雷蒙老爷子的黄金乡田庄了？！雷蒙老总厨上回托人捎来半块百年老酵头，就差这把高筋金穗麦粉来烤真正的『岩洞陈酪石窑大圆饼』啦！”',
         hiddenChoice: Object.freeze({
           id: 'echo_groom_exchange_starter_yeast',
-          labelZh: '【因果回响】分给格鲁姆一袋五层黄金乡麦种，请教赤牙荒原古法洞穴乳酪与石窑共生之道',
+          labelZh: '赠金穗麦请教熟酪法',
           skill: '求生',
           dc: 10,
           nextNodeId: 'node_echo_secret',
@@ -4399,21 +4866,21 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'taste_cave_cheese_pizza',
-            labelZh: '收起兵刃坐到木凳上，尝一块刚出炉的陈年奶酪魔物腊肠烤饼',
+            labelZh: '入座尝块陈酪熏肉饼',
             skill: '游说',
             dc: 10,
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'ask_redfang_defection',
-            labelZh: '询问他为何宁可躲进地下迷宫三层开面包房，也不回西北红土荒原',
+            labelZh: '询问他脱离战团之由',
             skill: '洞悉',
             dc: 11,
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '祝他的石窑炉火长旺，点头致意离开',
+            labelZh: '祝石窑火旺，点头告辞',
             nextNodeId: 'farewell'
           })
         ])
@@ -4421,16 +4888,16 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       node_lore_a: Object.freeze({
         id: 'node_lore_a',
         textZh:
-          '咔嚓一声脆响，烤得微焦酥脆的饼边裹着滚烫绵长的咸香拉丝奶酪入口，火蜥蜴尾脂的辛香与大蒜番茄酱在舌尖炸开！格鲁姆乐得憨厚直搓手：“好吃吧！你们人类总以为半兽人只会生啃焦肉，其实荒原岩洞恒温潮湿，最适合拿野生牦牛与牛头人牧场的鲜乳窖藏三年，让迷宫特有的青绿孢子自然长进奶酪纹路里！再拿森西大叔教的法子，把硬邦邦的魔物肉剁碎用红酒香料腌软铺在饼面上，连最挑嘴的精灵法师吃过都偷偷打包了半张呢！”',
+          '咔嚓一声脆响，烤得微焦酥脆的饼边裹着滚烫绵长的咸香拉丝奶酪入口，火蜥蜴尾脂的辛香与大蒜番茄酱在舌尖炸开！格鲁姆乐得憨厚直搓手：“好吃吧！你们人类总以为半兽人只会生啃焦肉，其实荒原岩洞恒温潮湿，最适合拿野生牦牛与牛头人牧场的鲜乳窖藏三年，让迷宫特有的青绿孢子自然长进奶酪纹路里！再按雷蒙老总厨指点的法子，把紧实的野兽熏肉剁碎用果酒香料煨软铺在饼面上，连最挑嘴的白桦城学者吃过都赞不绝口呢！”',
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_redfang_from_a',
-            labelZh: '一边吃饼一边听他讲述脱离赤牙战团的经过',
+            labelZh: '边吃饼边听离团经过',
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '付足饭钱并夸赞手艺地道，心满意足地启程',
+            labelZh: '付足饼钱夸赞手艺好',
             nextNodeId: 'farewell'
           })
         ])
@@ -4438,16 +4905,16 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       node_lore_b: Object.freeze({
         id: 'node_lore_b',
         textZh:
-          '格鲁姆摸了摸左嘴角那截断牙，神色黯然了一瞬：“三年前铁颚督军听信烬冠黑袍祭司的蛊惑，把部落酿酪的铜锅全砸了熔成狼骑箭簇，逼大伙儿去抢苍风牧民的过冬粮。我护着奶奶留下的百年老酵头不肯交，被督军一拳打断獠牙赶出营地，一路逃进迷宫三层这间沉没旧磨坊。幸好森西大叔和雷蒙老爷子没嫌弃我是绿皮，帮我修好了这座塌了一半的红砖石窑。现在不管是矮人矿工、人类斥候还是蕈人信使，路过这儿只要闻见麦香，都会放下刀盾歇上一会儿。”',
+          '格鲁姆摸了摸左嘴角那截断牙，神色黯然了一瞬：“三年前铁颚督军听信烬冠黑袍祭司的蛊惑，把部落酿酪的铜锅全砸了熔成狼骑箭簇，逼大伙儿去抢苍风牧民的过冬粮。我护着奶奶留下的百年老酵头不肯交，被督军一拳打断獠牙赶出营地，一路逃进迷宫三层这间沉没旧磨坊。幸好流亡至此的雷蒙老爷子和过路矮人石匠没嫌弃我是半兽人，帮我修好了这座塌了一半的红砖石窑。现在不管是矮人矿工、人类斥候还是蕈人信使，路过这儿只要闻见麦香，都会放下刀盾歇上一会儿。”',
         choices: Object.freeze([
           Object.freeze({
             id: 'back_to_cheese',
-            labelZh: '再向他请教洞穴蓝纹奶酪搭配树精花蕾焗烤的诀窍',
+            labelZh: '请教岩洞奶酪焗烤法',
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '鼓励他守住这方温暖石窑，起身道别',
+            labelZh: '勉励他守好石窑，道别',
             nextNodeId: 'farewell'
           })
         ])
@@ -4460,7 +4927,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'leave',
-            labelZh: '收下三年陈酿黄金乳酪，约定战后必去捧场',
+            labelZh: '收下陈年乳酪约捧场',
             nextNodeId: 'farewell'
           })
         ])
@@ -4482,7 +4949,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
     linkedSagaId: 'saga_07_mandrake_midnight_choir_earmuffs',
     locationHintZh: '迷雾草泽蒸汽冷凝药庐与迷宫三层铸铁玻璃花房',
     speakerNameZh: '迷雾女巫薇薇安',
-    speakerTitleZh: '迷雾泽寨首席声学草药师兼温室保育导师',
+    speakerTitleZh: '草泽花房草药师',
     honorificGreetingZh: '头戴缀有干枯薰衣草与蜂蜡绒球尖顶帽的草药女巫抬起眸子，嗅见你身上清雅的苦艾与锡兰红茶香，唇角弯起一抹狡黠笑意：“难得见着不拿拴狗绳、而是带着茶香进花房的聪明旅人。”',
     echoRules: Object.freeze([
       Object.freeze({
@@ -4504,7 +4971,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
           '薇薇安一眼瞥见你腰间挂着的双层蜂蜡绵羊绒隔音耳罩与竹篮里酣睡未醒的饱满曼德拉须根，拍手轻笑出声：“哎呀，看来你们不仅救了路口那个照旧药典拿大黄狗硬拔草、把自己震成斗鸡眼的傻小子皮普，还真照我的三层花房手札煮了蜂蜜锡兰奶茶！瞧这根须晶莹饱满的成色，没有半点惊恐抽干的木柴味，连托比亚斯老先生的解石药汤都够配十副啦！”',
         hiddenChoice: Object.freeze({
           id: 'echo_vivian_acoustic_botany_secret',
-          labelZh: '【因果回响】向薇薇安请教曼德拉草四声部子夜合唱与大蝙蝠声呐共生的深层生态奥秘',
+          labelZh: '请教子夜曼德拉草理',
           skill: '自然',
           dc: 11,
           nextNodeId: 'node_echo_secret',
@@ -4520,21 +4987,21 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_milk_tea_harvest',
-            labelZh: '饶有兴致地请教“双层蜂蜡耳罩配温热蜂蜜红茶”的无痛采药原理',
+            labelZh: '请教耳罩配红茶采药',
             skill: '自然',
             dc: 11,
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'ask_mistfen_and_abbey',
-            labelZh: '询问迷雾草泽药师与沉钟修道院守夜派如今的药材往来与莱拉医馆之事',
+            labelZh: '询问药社与修院近况',
             skill: '医术',
             dc: 12,
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '轻声道谢，免得惊扰花房里打盹的根茎小家伙们',
+            labelZh: '轻声道谢莫惊扰苗床',
             nextNodeId: 'farewell'
           })
         ])
@@ -4546,12 +5013,12 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_abbey_from_a',
-            labelZh: '追问这套曼德拉原浆如何用于救治石化骑士与水银中毒矿工',
+            labelZh: '追问草浆救治石伤理',
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '赞叹声学与草药结合的巧思，欣然告退',
+            labelZh: '赞叹草药巧思，告退',
             nextNodeId: 'farewell'
           })
         ])
@@ -4559,16 +5026,16 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       node_lore_b: Object.freeze({
         id: 'node_lore_b',
         textZh:
-          '薇薇安轻轻叹息，眼神添了几分敬意：“早年沉钟修道院被那群敛财秘仪派把持时，竟污蔑我们草泽女巫是异端；直到莱拉·烬烛那姑娘带着苦艾修女玛格达亲自蹚过泥沼求药救矿工，百年隔阂才算化开。温柔采收的曼德拉金浆既有极强的神经镇静力，能压住深渊噬梦夜魔的精神魅惑，又是托比亚斯老先生调配鸡蛇兽解石膏的核心引子。至于森西大叔拿去裹面糊炸天妇罗……唔，虽然去除了苦味只剩人参果般的甘甜脆嫩，可千万别吃多流鼻血呀！”',
+          '薇薇安轻轻叹息，眼神添了几分敬意：“早年沉钟修道院被那群敛财秘仪派把持时，竟污蔑我们草泽女巫是异端；直到莱拉·烬烛那姑娘带着苦艾修女玛格达亲自蹚过泥沼求药救矿工，百年隔阂才算化开。温柔采收的曼德拉金浆既有极强的神经镇静力，能压住深渊噬梦夜魔的精神魅惑，又是托比亚斯老先生调配鸡蛇兽解石膏的核心引子。至于雷蒙老御厨拿嫩茎裹薄面浆下油锅酥炸……虽然去尽了苦涩只剩清甜脆嫩，也切记不可贪嘴多食！”',
         choices: Object.freeze([
           Object.freeze({
             id: 'back_to_earmuffs',
-            labelZh: '再仔细讨教双层蜂蜡耳罩的缝制夹层厚度',
+            labelZh: '讨教蜂蜡耳罩夹层法',
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '记下曼德拉天妇罗不可贪嘴的叮嘱，含笑作别',
+            labelZh: '记下酥炸嫩茎莫贪嘴',
             nextNodeId: 'farewell'
           })
         ])
@@ -4581,7 +5048,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'leave',
-            labelZh: '佩好清心茶囊，向薇薇安女巫致谢辞行',
+            labelZh: '佩好清心茶囊，辞行',
             nextNodeId: 'farewell'
           })
         ])
@@ -4609,7 +5076,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
     linkedSagaId: 'saga_01_golden_country_chef',
     locationHintZh: '鸦冠官道驿站暗哨茶棚与迷宫五层沉没黄金乡大烤炉前',
     speakerNameZh: '流亡御厨雷蒙',
-    speakerTitleZh: '前晨辉王都首席御厨长兼《百味魔物本草》合著者',
+    speakerTitleZh: '前王都御厨总管',
     honorificGreetingZh: '鬓发如霜却腰背笔挺的老御厨停下手中剔骨小刀，打量着你们行囊上沾染的深层地热麦香，浑浊却明亮的眼眸里闪过一丝久违的暖意：“诸位行路辛苦，灶上刚煨好一盅不掺半点官场杂味的清汤，请入座润润喉吧。”',
     echoRules: Object.freeze([
       Object.freeze({
@@ -4635,10 +5102,10 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         ]),
         echoBannerZh: '先于地下五层黄金乡农舍研读《百味魔物本草》，在驿站与流亡御厨雷蒙触发破镜相认',
         dynamicOpeningZh:
-          '当你随口念出地下五层黄金乡农舍案头那卷《百味魔物本草》终章的批注——“甘露麦芽佐火蜥蜴尾脂文火慢熬，万物皆在大地循环之中”，正在官道驿站后厨低头切菜的白发老者浑身剧震，手中那柄磨去皇家徽记的剔骨刀当啷一声轻响停在砧板上！雷蒙猛地抬头望向你，眼眶瞬间通红，声音微颤却难掩狂喜：“这句手批除了老夫与二层水车屋的森西兄弟，地上绝无第三人知晓！你们……你们已经到过地下五层那片辉光金穗麦田了？！快进屋说话，老夫找了半辈子的知音终于从地底走回人间了！”',
+          '当你随口念出地下五层黄金乡农舍案头那卷《百味魔物本草》终章的批注——“甘露麦芽佐火蜥蜴尾脂文火慢熬，万物皆在大地循环之中”，正在官道驿站后厨低头切菜的白发老者浑身剧震，手中那柄磨去皇家徽记的剔骨刀当啷一声轻响停在砧板上！雷蒙猛地抬头望向你，眼眶瞬间通红，声音微颤却难掩狂喜：“这句手批乃是老夫亲笔留在五层田庄石案上的孤本，地上绝无外人知晓！你们……你们已经到过地下五层那片辉光金穗麦田了？！快进屋说话，老夫找了半辈子的知音终于从地底走回人间了！”',
         hiddenChoice: Object.freeze({
           id: 'echo_raymond_golden_country_reunion',
-          labelZh: '【因果回响】出示五层黄金乡《百味魔物本草》手抄批注与克拉拉保全的柠檬汁拒毒密账，与老御厨执手相认',
+          labelZh: '出示食单密账与他相认',
           skill: '历史',
           dc: 10,
           nextNodeId: 'node_echo_secret',
@@ -4654,21 +5121,21 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_royal_poison_refusal',
-            labelZh: '表明绝非追兵，询问秋分夜宴拒往老将军羹汤投毒而遭贬谪的真相',
+            labelZh: '询问秋分夜宴拒毒事',
             skill: '洞悉',
             dc: 11,
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'ask_golden_country_gastronomy',
-            labelZh: '请教他弃尽宫廷山珍海味，反与矮人森西钻研地下魔物食谱的心路',
+            labelZh: '请教他转修救荒食单',
             skill: '求生',
             dc: 11,
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '敬重老先生厨德，饮尽热麦粥后抱拳告辞',
+            labelZh: '饮尽热麦粥，抱拳告辞',
             nextNodeId: 'farewell'
           })
         ])
@@ -4680,12 +5147,12 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_golden_country_from_a',
-            labelZh: '继续询问他深入迷宫后在二层水车屋与五层黄金乡的奇遇',
+            labelZh: '听他讲五层田庄见闻',
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '承诺替他留意官道驿站小徒弟克拉拉的安危，郑重作别',
+            labelZh: '应允照看徒弟克拉拉',
             nextNodeId: 'farewell'
           })
         ])
@@ -4693,16 +5160,16 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       node_lore_b: Object.freeze({
         id: 'node_lore_b',
         textZh:
-          '谈及地下风物，老御厨苍老的脸上焕发出少年般的光彩：“起初我抱着必死之心走入迷宫，谁知在二层暗河畔遇上了大胡子森西。那矮人兄弟不问我戴过什么枷锁，一锅挑净苦胆的宝箱怪雪蟹炖手撕走路菇，鲜得老夫差点把舌头吞下去！再往下走到第五层，更见识了三百年前沉降却靠辉光苔藓与火山温泉世代耕作的黄金乡田庄。边地百姓每逢霜灾便挨饿，若能把这套无毒化处理的地下魔物与耐阴金穗麦食谱编成《百味魔物本草》传遍四国，胜过做一万桌王宫寿宴！”',
+          '谈及地下风物，老御厨苍老的脸上焕发出少年般的光彩：“起初我抱着必死之心走入深井古窟，谁知在二层水车磨坊喝到了一碗老磨工手撕鲜蕈熬的滚烫浓汤，不问贵贱官身，暖透了老夫半生寒凉！再往下走到第五层，更见识了三百年前沉降却靠辉光苔藓与火山温泉世代耕作的黄金乡田庄。边地百姓每逢霜灾便挨饿，若能把这套无毒化处理的地下魔物与耐阴金穗麦食谱编成《百味魔物本草》传遍四国，胜过做一万桌王宫寿宴！”',
         choices: Object.freeze([
           Object.freeze({
             id: 'back_to_court_case',
-            labelZh: '再详询当年内廷黑衣执事毒瓶的来路与裂冠阴谋关联',
+            labelZh: '详询当年内廷毒瓶事',
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '盛赞《百味魔物本草》济世宏愿，起身道别',
+            labelZh: '敬佩救荒宏愿，道别',
             nextNodeId: 'farewell'
           })
         ])
@@ -4711,11 +5178,11 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         id: 'node_echo_secret',
         actionTag: 'grant_raymond_golden_country_royal_feast_recipe',
         textZh:
-          '雷蒙双手捧着你带回的黄金乡本草手批与洗清冤屈的柠檬汁密账，向你深深一揖到底，随即从贴身锦囊中取出一柄温润生辉的黄金小汤勺与《地脉晨曦盅》秘传火候卷递予你：“地底五层的麦浪与地上的炊烟，今日终于在诸位手中连成一线！老夫已托森西兄弟在黄金乡备下百味圆桌大宴，这页『皇家隔水锁鲜秘技』传授于你——往后你小队无论在何处铁锅掌勺，饱腹生命增益与抗毒豁免皆臻化境！”',
+          '雷蒙双手捧着你带回的黄金乡本草手批与洗清冤屈的柠檬汁密账，向你深深一揖到底，随即从贴身锦囊中取出一柄温润生辉的黄金小汤勺与《地脉晨曦盅》秘传火候卷递予你：“地底五层的麦浪与地上的炊烟，今日终于在诸位手中连成一线！老夫已在五层金穗田庄备下丰年石炉家宴，这页『御膳隔水锁鲜火候谱』便传授于你——往后诸位无论在何处支锅野炊，汤鲜味醇皆胜往昔！”',
         choices: Object.freeze([
           Object.freeze({
             id: 'leave',
-            labelZh: '郑重接过秘传火候卷，相约五层黄金乡开炉同庆',
+            labelZh: '接过火候谱相约同庆',
             nextNodeId: 'farewell'
           })
         ])
@@ -4738,7 +5205,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
     linkedSagaId: 'saga_12_four_companions_campfire_hotpot_memories',
     locationHintZh: '灰帆白鸥港栈桥酒馆与迷宫四层半沉旅舍星辉露台',
     speakerNameZh: '游吟歌姬罗蕾莱',
-    speakerTitleZh: '半海妖血统巡游歌姬兼失落异界曲谱采风者',
+    speakerTitleZh: '海港巡游歌姬',
     honorificGreetingZh: '怀抱珍珠母贝竖琴的蓝发歌姬轻轻拨出一串清泉般的泛音，望向你们历经风霜却默契十足的队伍，眼波流转：“我在四方驿站听过不少佣兵团的脚步声，唯有你们走近时，像一首四声部早已合拍的叙事长诗。”',
     echoRules: Object.freeze([
       Object.freeze({
@@ -4762,7 +5229,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
           '当你打开行囊中那只已鉴定的《异界故乡摇篮曲八音盒》，水晶音梳拨动出清澈空灵的五声音阶时，罗蕾莱猛地按住琴弦，湛蓝眼眸中泛起晶莹水光！她几乎不假思索地拨动竖琴精准和弦，柔声哼唱出一段连她自己都只在祖母遗谱残页见过的无词副歌：“就是这段旋律！三百年前那位黑发学者星野在观星台思念故乡时哼唱的『樱花摇篮曲』……原来那只失落在地底书斋的水晶八音盒，真的被你们平安带回月光下了！”',
         hiddenChoice: Object.freeze({
           id: 'echo_lorelei_compose_cinder_and_cauldron_epic',
-          labelZh: '【因果回响】邀罗蕾莱以八音盒旋律为引，将地下黄金乡、白百合忠魂与四同伴火锅夜话谱成传世长诗',
+          labelZh: '邀她以八音盒谱长歌',
           skill: '游说',
           dc: 10,
           nextNodeId: 'node_echo_secret',
@@ -4778,21 +5245,21 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_siren_counter_melody',
-            labelZh: '请教如何以海妖清心转调破除深层拨弦噬梦夜魔的离间幻音',
+            labelZh: '请教清心转调破幻音',
             skill: '奥术',
             dc: 11,
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'ask_collected_ballads',
-            labelZh: '倾听她游历四国与地下民居采集到的异界旅人与无名英雄轶事',
+            labelZh: '倾听她采风所得轶事',
             skill: '历史',
             dc: 11,
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '往琴盒旁放下一枚银币致敬，轻步离去',
+            labelZh: '往琴盒放枚银币离去',
             nextNodeId: 'farewell'
           })
         ])
@@ -4804,12 +5271,12 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_ballads_from_a',
-            labelZh: '请她再讲讲各地传唱的奇人轶事与碎石驿诗人鲁特的近况',
+            labelZh: '打听各地奇闻与鲁特',
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '记下同锅共心破除心魔之理，微笑道谢',
+            labelZh: '记下清音破障理，道谢',
             nextNodeId: 'farewell'
           })
         ])
@@ -4821,12 +5288,12 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'back_to_melody',
-            labelZh: '再听一曲静心竖琴泛音调理精神',
+            labelZh: '再听一曲静心竖琴音',
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '笑请她落笔时给队伍留点体面，挥手作别',
+            labelZh: '笑请她落笔留情，作别',
             nextNodeId: 'farewell'
           })
         ])
@@ -4839,7 +5306,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'leave',
-            labelZh: '珍藏交响曲谱初稿，向歌姬抚胸致礼',
+            labelZh: '收好曲谱初稿，致礼',
             nextNodeId: 'farewell'
           })
         ])
@@ -4861,7 +5328,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
     linkedSagaId: 'saga_01_golden_country_chef',
     locationHintZh: '鸦冠官道驿站阁楼暗室',
     speakerNameZh: '副司膳克拉拉',
-    speakerTitleZh: '前王宫御膳房二等司膳（雷蒙总厨亲传弟子）',
+    speakerTitleZh: '前御膳房司膳',
     honorificGreetingZh: '年轻女厨师警惕地透过门缝看清你们并无内廷黑衣卫徽记，才轻轻松开握着擀面杖的手：“嘘，快进来掩上门，外头巡街税吏还在查御膳房旧人。”',
     echoRules: Object.freeze([
       Object.freeze({
@@ -4876,10 +5343,10 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         triggerRelics: Object.freeze(['relic_golden_kingdom_everfull_spoon']),
         echoBannerZh: '碎石驿《金勺流放曲》暗号与迷宫水车屋/黄金乡平安喜讯令克拉拉破涕为笑',
         dynamicOpeningZh:
-          '一听你哼出碎石驿鲁特所唱的《金勺流放曲》暗号，并告知雷蒙师父不仅在地下迷宫二层水车屋与矮人森西结为挚友、更在五层黄金乡编纂《百味魔物本草》，克拉拉双手捂住嘴，滚烫泪珠夺眶而出：“师父真的还活着，而且还在开开心心地掌勺钻研新菜！谢天谢地……我藏在阁楼梁上的这本柠檬汁密写《拒毒贬谪密账》，总算等到能替师父堂堂正正洗刷冤屈这一天了！”',
+          '一听你哼出碎石驿鲁特所唱的《金勺流放曲》暗号，并告知雷蒙师父不仅在深井五层金穗田庄平安落脚、更亲手编纂出济世救荒的《地下食材手册》，克拉拉双手捂住嘴，滚烫泪珠夺眶而出：“师父真的还活着，而且还在开开心心地掌勺钻研新菜！谢天谢地……我藏在阁楼梁上的这本柠檬汁密写《拒毒贬谪密账》，总算等到能替师父堂堂正正洗刷冤屈这一天了！”',
         hiddenChoice: Object.freeze({
           id: 'echo_clara_handover_lemon_ledger',
-          labelZh: '【因果回响】与克拉拉用烛火烘出柠檬汁拒毒密账全文，商定呈交万邦议会替雷蒙正名',
+          labelZh: '烘显密账替雷蒙正名',
           skill: '调查',
           dc: 10,
           nextNodeId: 'node_echo_secret',
@@ -4895,21 +5362,21 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_lemon_cipher',
-            labelZh: '协助她控制烛火温度，查看柠檬汁密账上记录的毒药来源',
+            labelZh: '稳住烛火查密账毒源',
             skill: '调查',
             dc: 11,
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'ask_raymond_teaching',
-            labelZh: '请教雷蒙总厨平日传授的御膳辟毒银针术与隔水锁鲜刀工',
+            labelZh: '请教银针验毒与刀工',
             skill: '医术',
             dc: 11,
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '嘱咐她锁好暗门谨防耳目，先行告辞',
+            labelZh: '嘱她锁好暗门，告辞',
             nextNodeId: 'farewell'
           })
         ])
@@ -4921,12 +5388,12 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_knife_from_a',
-            labelZh: '继续请教御膳房辨识毒物与食材提鲜的独门手艺',
+            labelZh: '继续请教验毒提鲜法',
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '记下裂冠秘铸司勾结内廷的旁证，悄然退下阁楼',
+            labelZh: '记下内廷旁证退下楼',
             nextNodeId: 'farewell'
           })
         ])
@@ -4938,12 +5405,12 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'back_to_ledger',
-            labelZh: '再核对一遍柠檬汁密账上的黑衣执事印鉴',
+            labelZh: '再核对密账执事印鉴',
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '应允定将徒弟们的心意带到地底，抱拳作别',
+            labelZh: '应允替她带平安口信',
             nextNodeId: 'farewell'
           })
         ])
@@ -4956,7 +5423,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'leave',
-            labelZh: '收好密账与辟毒银箸，护送克拉拉转移至安全商栈',
+            labelZh: '收妥密账护送克拉拉',
             nextNodeId: 'farewell'
           })
         ])
@@ -4970,23 +5437,18 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
     })
   }),
 
-  npc_dullahan_caius: Object.freeze({
-    treeId: 'isekai_dialogue_dullahan_caius',
-    npcId: 'npc_dullahan_caius',
-    aliases: Object.freeze([
-      'caius',
-      'dullahan',
-      '凯乌斯',
-      '杜拉汉',
-      '白百合遗魂凯乌斯',
-      '无头统帅杜拉汉（白百合团长凯乌斯）'
-    ]),
-    category: 'isekai_ensemble_npc',
+  npc_kesso_vale: Object.freeze({
+    treeId: 'resident_dialogue_kesso_vale',
+    npcId: 'npc_kesso_vale',
+    lexiconKey: 'npc.kesso_vale',
+    aliases: Object.freeze(['kesso', 'kesso_vale', 'npc_kesso_vale', '凯索']),
+    category: 'independent_town_resident',
     linkedSagaId: 'saga_06_dullahan_seventh_general_oath',
-    locationHintZh: '古战场断剑冢白百合圣剑石座与迷宫五层沉没礼拜堂外门',
-    speakerNameZh: '白百合遗魂凯乌斯',
-    speakerTitleZh: '百年前断后封门的白百合圣骑士大团长（世传无头骑士杜拉汉）',
-    honorificGreetingZh: '冷雨顺着伤痕累累的黑钢胸甲滑落，高大的无头骑士并未向你举起阔剑，胸甲内侧一星银白百合微光随你的靠近轻轻搏动，苍凉低沉的意念直接在风声中响起：“来者止步……外门圣剑辉光尚在否？身后万家灯火……尚安好否？”',
+    homeCityId: 'city.frostgate',
+    locationHintZh: '铁棘边疆古驿断桥旧税卡石亭',
+    speakerNameZh: resolveTerm('npc.kesso_vale'),
+    speakerTitleZh: '铁棘旧关税官',
+    honorificGreetingZh: '冷雨顺着旧税卡石檐滴落，披着洗白边军旧大氅的老关税官凯索按亮风灯，看清你胸前的公会徽记后微微颔首：“夜路湿滑，过桥请出示关防路引……能平安见到关内旅人，甚好。”',
     echoRules: Object.freeze([
       Object.freeze({
         echoId: 'echo_caius_silver_lily_spur_and_vestry_vow',
@@ -5005,13 +5467,13 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
           '白百合银马刺',
           '白百合圣骑士团长遗誓银徽'
         ]),
-        echoBannerZh: '《白百合银马刺》与五层沉没礼拜堂《封门誓书》唤醒无头骑士凯乌斯跨越百年的守夜忠魂',
+        echoBannerZh: '《白百合银马刺》与旧哨所《封闸军令》呈交断桥税卡，助旧关税官凯索洗清戍卫营百年冤名',
         dynamicOpeningZh:
-          '当你缓缓取出擦拭雪亮的《白百合银马刺》与刻有银白百合圣印的圣物，轻声念出五层沉没礼拜堂暗龛血书上半句誓言“晨曦未至，守夜不休”时，黑甲战马发出一声震彻雨夜的悲壮长嘶，前蹄轰然跪落石座之前！缠绕无头骑士周身的深渊黑紫怨瘴剧烈震颤退散，胸甲护心镜内爆发出一团纯净温暖的银白圣光，苍老而哽咽的灵魂回响穿透百年风霜：“这枚双叶白百合马刺……还有五层更衣室的封门血誓！原来百年过去，世上还有人认得我白百合第三十一死士的番号，没有把我们当成背叛人间的魔王恶鬼！”',
+          '当你取出擦拭雪亮的《白百合银马刺》与沉没哨所暗龛里的封闸军令原件时，鬓如霜雪的旧关税官凯索双手微颤，小心接过铜印核对齿痕，眼眶骤然通红：“双叶白百合钢印与三十一名戍卒画押分毫不差！当年后方贪墨军饷的军需官诬陷第三十一戍卫营弃关叛逃，我祖孙三代守在这座废税卡查档缉证，今天终于能替地底忠魂把抚恤清册堂堂正正呈上霜关城头了！”',
         hiddenChoice: Object.freeze({
           id: 'echo_caius_century_relief_liturgy',
-          labelZh: '【因果回响】奉还《白百合银马刺》，向凯乌斯大团长庄严诵出换防安魂口令“守夜已毕，晨曦归来”',
-          skill: '宗教',
+          labelZh: '奉还马刺核销清册',
+          skill: '历史',
           dc: 10,
           nextNodeId: 'node_echo_secret',
           echoUnlockFlag: 'isekai_echo_caius_century_vigil_fulfilled'
@@ -5022,25 +5484,25 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       root: Object.freeze({
         id: 'root',
         textZh:
-          '子夜凄风苦雨笼罩着断剑荒原，那尊在佣兵悬赏榜上被渲染为“嗜血魔王军第七干部杜拉汉”的无头黑甲骑士，此刻正半跪在残破的白百合圣剑石座前，笨拙而轻柔地用残破披风擦去碑铭上的泥水。察觉生人气息，他反手按住剑柄横挡在通往村庄的路口，黑紫怨瘴锁链在他肩甲间勒出刺耳摩擦声，灵魂低语断断续续：“莫近五层裂口……青铜闸已自内熔断……只待破晓换防银号……”',
+          '铁棘边疆断桥风冷雨急，废弃多年的旧税卡石亭里却点着一盏不灭的防风铜灯。旧关税官凯索正用油布细心擦拭石碑上模糊的戍军阵亡名录，身旁铁匣里锁着泛黄的边关过境税册。“这道断桥税卡早在裁撤旧驿道时就停了俸禄，是我自个儿留下来看守税档碑刻的。外头野匪编造鬼话吓唬商旅别走旧桥，无非是怕有人翻出当年第三十一戍卫营断后封闸的真账本。”',
         choices: Object.freeze([
           Object.freeze({
             id: 'observe_wiping_pedestal',
-            labelZh: '收起敌意真视洞察他护心镜内不灭的银白微光，询问百年前封门一役真相',
-            skill: '宗教',
+            labelZh: '询问戍卫营封闸旧案',
+            skill: '历史',
             dc: 12,
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'tell_villages_are_safe',
-            labelZh: '温和告知他荒原之后的村庄麦田安宁，食尸鬼未曾越界半步',
+            labelZh: '告知关内麦田皆安稳',
             skill: '游说',
             dc: 11,
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '向默默擦拭石碑的孤魂行剑礼，悄然退入雨幕',
+            labelZh: '向老税官致意，退入雨幕',
             nextNodeId: 'farewell'
           })
         ])
@@ -5048,16 +5510,16 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       node_lore_a: Object.freeze({
         id: 'node_lore_a',
         textZh:
-          '胸甲内的微光轻轻摇曳，百年前血火交加的记忆碎片随风传来：“永叹历五百四十年霜月……五层魔渊暴涨，三十名白百合袍泽随吾自断退路，从礼拜堂内侧烧融青铜巨闸……魔王督军斩落吾颅，更将深渊怨瘴钉入吾甲，妄图驱吾残躯屠戮故土以污圣骑士清名……然纵无双目，吾剑尚识魔血，绝不向身后妇孺挥出半寸！”',
+          '凯索翻开包裹油纸的旧关防册，沉声道：“昔年深渊裂口暴涨，第三十一戍卫营三十一名弟兄为掩护边民撤过断桥，从旧礼拜堂内侧熔死了青铜巨闸。谁知克扣冬衣军粮的军需官为掩盖亏空，竟将整营阵亡将士谎报为临阵叛逃，连遗属抚恤都一笔勾销。不找回当年的银马刺印信，我凯索没脸闭眼。”',
         choices: Object.freeze([
           Object.freeze({
             id: 'comfort_from_a',
-            labelZh: '向老团长禀报地面城镇今日景况与沉钟修道院守夜钟声',
+            labelZh: '聊聊边地村镇的近况',
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '立誓寻回白百合遗物替三十一忠魂洗清污名，肃然告退',
+            labelZh: '应允留心旧印，肃然告辞',
             nextNodeId: 'farewell'
           })
         ])
@@ -5065,16 +5527,16 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       node_lore_b: Object.freeze({
         id: 'node_lore_b',
         textZh:
-          '听闻身后麦田年年丰收、断剑冢守墓老人约克仍在替无名阵亡将士添土，无头黑甲紧绷的持剑右肩微微松弛了一分：“麦熟便好……妇孺无恙便好……五层沉没礼拜堂更衣室暗龛之内，尚锁着吾与三十袍泽签下的封门血书……若见修道院守夜人，乞传一语：白百合未曾叛誓……”',
+          '听闻关内村落春麦丰收、古冢守墓老人仍在替无名戍卒添土，凯索紧锁的眉宇舒展开几分：“百姓有麦吃、边道不断炊，当年焊死闸门的弟兄们就没白流血。旧礼拜堂更衣室暗龛里应当还锁着他们联名签下的封闸军令，你们若往深井五层去，替老夫多留个神。”',
         choices: Object.freeze([
           Object.freeze({
             id: 'back_to_vow',
-            labelZh: '再详询剥离体外深渊怨瘴而不损护心镜圣徽之法',
+            labelZh: '再核对银马刺徽记',
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '铭记五层沉没礼拜堂线索，郑重致礼离去',
+            labelZh: '记下旧堂线索，道别',
             nextNodeId: 'farewell'
           })
         ])
@@ -5083,11 +5545,11 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         id: 'node_echo_secret',
         actionTag: 'grant_caius_white_lily_eternal_aegis',
         textZh:
-          '随着“守夜已毕，晨曦归来”八字落下，东方雨云恰好裂开一线澄澈金光！缠绕黑甲百年的深渊怨瘴寸寸崩解消散，无头统帅双手将重剑端正插于圣剑石座之前，朝你与远方黎明行完最后一记标准骑士大礼。银白光辉化作漫天白百合花瓣拂过全队甲胄，凝成一枚温润不灭的《白百合团长守夜圣印》：“多谢换防，后世的守夜人……此剑与百年晨光，今托付于尔等之手！”',
+          '凯索提笔在百年悬案卷宗末端端正盖下铁棘边关骑缝红印，东方雨云恰裂开一线金光。老税官双手奉上一枚祖传《白百合守关铁印》：“冤册既清，三十一忠魂今日正式归列铁棘英烈祠！凭此守关铁印通行边疆各卡，边军袍泽皆视诸位为上宾！”',
         choices: Object.freeze([
           Object.freeze({
             id: 'leave',
-            labelZh: '目送百年忠魂化作晨光白百合归于安宁，佩圣印前行',
+            labelZh: '收好守关铁印，拱手辞行',
             nextNodeId: 'farewell'
           })
         ])
@@ -5095,7 +5557,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       farewell: Object.freeze({
         id: 'farewell',
         isTerminal: true,
-        textZh: '雨夜石座洁净无尘，唯有银白百合微光在荒原风中静静守望黎明。',
+        textZh: '雨夜断桥石碑洁净无尘，旧税卡的黄铜风灯在边塞晨风中稳稳亮着。',
         choices: Object.freeze([])
       })
     })
@@ -5109,7 +5571,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
     linkedSagaId: 'saga_08_almiraj_courier_camel_blizzard_rescue',
     locationHintZh: '苍风敕勒驼驿山口与迷宫三层北坡雪线升降井畔',
     speakerNameZh: '双峰驼商首巴图',
-    speakerTitleZh: '苍风百峰重驼商帮大掌驼兼雪线救援总领',
+    speakerTitleZh: '苍风重驼大掌驼',
     honorificGreetingZh: '披着厚狼皮大氅的魁梧草原汉子拍了拍头驼脖颈下八斤重的青铜大母铃，洪亮笑道：“能在白毛风里走得这么稳当，诸位必是见过大风雪的硬骨头朋友，快来火盆边喝碗咸酥油茶！”',
     echoRules: Object.freeze([
       Object.freeze({
@@ -5130,7 +5592,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
           '巴图头驼双峰毛毯间突然探出一颗毛茸茸的雪白小脑袋，额顶螺旋金角闪闪发亮的一角兔“雪团”认出你的气息，欢快地蹦到你肩头蹭了蹭！巴图眼眶微热，哈哈大笑着用宽厚手掌拍响胸膛：“雪团这小家伙可从不随便亲近外人！你们在三层冰封木屋找到卢卡斯那帮受困测绘员的炭笔日记了吧？要不是你们帮忙护住北坡竖井绞盘，光靠老子这五峰重驼和八斤青铜母铃，哪能把六个活人全须全尾从冰渊里拽上来！”',
         hiddenChoice: Object.freeze({
           id: 'echo_batu_transcontinental_camel_bell_pact',
-          labelZh: '【因果回响】抚摸金角雪兔“雪团”，与巴图商定打通地表雪原至迷宫三层避难木屋的常设驼铃补给线',
+          labelZh: '商定雪线避难补给道',
           skill: '求生',
           dc: 10,
           nextNodeId: 'node_echo_secret',
@@ -5146,21 +5608,21 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_almiraj_messenger',
-            labelZh: '好奇询问鞍袋旁那只戴着传信竹筒的金角一角兔“雪团”来历',
+            labelZh: '询问金角信使兔来历',
             skill: '自然',
             dc: 11,
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'ask_camel_logistics',
-            labelZh: '请教百公斤级双峰重驼穿越荒原与雪线的负重编队秘诀',
+            labelZh: '请教双峰重驼编队法',
             skill: '求生',
             dc: 11,
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '干尽热腾腾的咸酥油茶，抱拳辞行',
+            labelZh: '饮尽热酥油茶，辞行',
             nextNodeId: 'farewell'
           })
         ])
@@ -5172,12 +5634,12 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_camels_from_a',
-            labelZh: '继续请教低音母铃与重驼负重商队的行军规矩',
+            labelZh: '请教低音母铃行军规',
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '塞给雪团半根甜胡萝卜干，笑着道别',
+            labelZh: '喂雪团半根萝卜道别',
             nextNodeId: 'farewell'
           })
         ])
@@ -5189,12 +5651,12 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'back_to_snowball',
-            labelZh: '再听听三层冰封猎人木屋改建避难站的打算',
+            labelZh: '听听修缮避难屋打算',
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '记下雪线低音母铃求救讯号，起身出发',
+            labelZh: '记下低音母铃号，出发',
             nextNodeId: 'farewell'
           })
         ])
@@ -5207,7 +5669,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'leave',
-            labelZh: '佩妥青铜副铃通行牌，迎着晴雪踏上征程',
+            labelZh: '佩妥副铃通行牌启程',
             nextNodeId: 'farewell'
           })
         ])
@@ -5229,7 +5691,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
     linkedSagaId: 'saga_09_slime_aqueduct_purification_project',
     locationHintZh: '晨辉王都下城引水渠井台与迷宫一层半沉古染坊滤水池',
     speakerNameZh: '水务司青衫官莱纳斯',
-    speakerTitleZh: '王都市政暗渠生态净水工程主理官',
+    speakerTitleZh: '王都水务司主理',
     honorificGreetingZh: '挽着青衫袖口、怀里抱着一只装着薄荷绿小史莱姆玻璃水缸的年轻技术官推了推眼镜，热情招呼道：“来得正好！瞧这缸经翠玉史莱姆滤过三遍的暗渠泉水，清甜度连上城贵族庄园的深井都比不上！”',
     echoRules: Object.freeze([
       Object.freeze({
@@ -5250,7 +5712,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
           '莱纳斯一见你取出一层半沉染坊那四十组分解重金属铅毒的原始化验手稿、且已封死偷排强酸废液的私铸铅管，激动得差点把玻璃缸里咕噜吐泡泡的薄荷绿小史莱姆举过头顶：“铁证齐了！我就知道腐蚀下水道铁栅栏的罪魁祸首是私设炼金坊排出的黑泥怪，绝不是咱们温顺爱干净的翠玉史莱姆！上城那些闹着要雇佣兵烧光史莱姆的老爷们，这回看了四十缸实测数据全傻眼啦！”',
         hiddenChoice: Object.freeze({
           id: 'echo_linus_emerald_filter_core_gift',
-          labelZh: '【因果回响】与莱纳斯核定暗渠每五十步一处的烤麦麸投喂槽方案，并探讨蜕落胶膜的美食再利用',
+          labelZh: '敲定暗渠麦麸饲槽策',
           skill: '自然',
           dc: 10,
           nextNodeId: 'node_echo_secret',
@@ -5266,21 +5728,21 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_slime_vs_black_sludge',
-            labelZh: '请教良性翠玉净水史莱姆与恶性强酸黑泥怪的生态区别',
+            labelZh: '请教净水软泥分辨法',
             skill: '自然',
             dc: 11,
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'ask_sunken_dyeworks_history',
-            labelZh: '询问迷宫一层那座拥有四十口净水陶缸的半沉古染坊来历',
+            labelZh: '打听一层古染坊来历',
             skill: '调查',
             dc: 11,
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '为年轻水务官的实干精神喝彩，微笑离开',
+            labelZh: '夸赞水务官实干，离开',
             nextNodeId: 'farewell'
           })
         ])
@@ -5288,16 +5750,16 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       node_lore_a: Object.freeze({
         id: 'node_lore_a',
         textZh:
-          '莱纳斯轻轻戳了戳玻璃壁，小史莱姆欢快地晃成一颗爱心形状：“区别可太大了！天然翠玉史莱姆体内富含温和的螯合消化酶，吞下脏水后会把重金属残渣包裹成无害的小砂粒沉底，吐出来的是弱碱甘泉，每逢春季还会自然蜕下一层纯净透明的胶原外膜——听说二层那位森西大师和王都酒楼拿这层外膜晒干切丝做凉拌粉丝，连挑剔的玛露小姐都赞不绝口！反观腐蚀铁栅的黑泥怪，根本是非法炼金作坊偷排强酸铅汞催生出的毒物，害得小史莱姆替它们背了半辈子黑锅。”',
+          '莱纳斯轻轻戳了戳玻璃壁，小史莱姆欢快地晃成一颗爱心形状：“区别可太大了！天然翠玉净水软泥能将污渠里的矿渣浊泥裹成细砂沉底，滤出甘冽清泉，每逢春季还会蜕下一层澄澈柔韧的薄胶衣——城里大酒楼常将它晒干切丝拌入凉菜，爽滑得紧！反观腐蚀铁栅的黑泥怪，根本是非法炼金作坊偷排强酸铅汞催生出的毒物，害得小史莱姆替它们背了半辈子黑锅。”',
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_dyeworks_from_a',
-            labelZh: '追问一层半沉古染坊遗失的实验报告下落',
+            labelZh: '追问古染坊手记下落',
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '记下投喂烤麦麸可引导翠玉史莱姆避战的窍门，告辞',
+            labelZh: '记下投喂炒麦麸窍门',
             nextNodeId: 'farewell'
           })
         ])
@@ -5309,12 +5771,12 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'back_to_slime_care',
-            labelZh: '再了解翠玉史莱姆日常最爱吃的谷物饵料',
+            labelZh: '询问净水软泥谷物饵',
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '应允下迷宫一层时留意半沉染坊原稿，抱拳作别',
+            labelZh: '应允留意古染坊手记',
             nextNodeId: 'farewell'
           })
         ])
@@ -5327,7 +5789,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'leave',
-            labelZh: '收妥翠玉滤水珠核，祝王都水脉长清',
+            labelZh: '收妥滤水珠核，辞行',
             nextNodeId: 'farewell'
           })
         ])
@@ -5349,7 +5811,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
     linkedSagaId: 'saga_10_dungeon_cleaner_unmovable_brick_cipher',
     locationHintZh: '铜砧赤岩山城营造圣殿前廊与迷宫五层半沉石匠行会厅',
     speakerNameZh: '营造大匠拉格娜',
-    speakerTitleZh: '铜砧赤岩首席女石匠宗师兼古代活体砌体解读者',
+    speakerTitleZh: '铜砧首席女石匠',
     honorificGreetingZh: '额戴黄铜折光护目镜、双臂肌肉虬结的矮人女宗师用校准铜矩尺敲了敲石栏，爽朗笑道：“能不炸半块承重砖就走到这儿，总算不是杜林那种只会点黑火药的莽汉！”',
     echoRules: Object.freeze([
       Object.freeze({
@@ -5367,7 +5829,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
           '拉格娜一把接过你从五层半沉石匠行会厅拓回的巴尔萨泽原版榫卯蓝图，激动得推高黄铜护目镜，对着光亮连声叫绝：“祖师爷在上！第七列燕尾榫拱心石『三轻两重』的检修密码居然真还管用！听说你们不仅没砸毁那尊因地震错位发狂的五号营造魔像，还用校准铜尺让它单膝跪地自己敞开了升降捷径？连昨天违规炸墙被没收折尺的杜林，都在三号失物招领龛领回工具改邪归正啦！”',
         hiddenChoice: Object.freeze({
           id: 'echo_ragna_architect_sunken_houses_secret',
-          labelZh: '【因果回响】与拉格娜深谈巴尔萨泽自愈砌体与星野阻尼锚如何联手保住地下各层完好农舍',
+          labelZh: '探讨拱托网护街之功',
           skill: '历史',
           dc: 11,
           nextNodeId: 'node_echo_secret',
@@ -5383,21 +5845,21 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_cleaner_golem_cipher',
-            labelZh: '请教如何不靠蛮力爆破，以匠人叩击密码让活体石墙主动开启通行拱门',
+            labelZh: '请教叩石开启拱门诀',
             skill: '调查',
             dc: 12,
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'ask_why_houses_intact',
-            labelZh: '追问地下迷宫一至六层为何会完好保存着地面的水车屋、花房与农舍田庄',
+            labelZh: '追问深井街巷完好由',
             skill: '历史',
             dc: 11,
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '保证绝不乱炸迷宫承重墙，抱拳作别',
+            labelZh: '应允不毁承重墙，作别',
             nextNodeId: 'farewell'
           })
         ])
@@ -5409,12 +5871,12 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_houses_from_a',
-            labelZh: '继续询问地面民居整栋无损沉入迷宫的建筑学奇观',
+            labelZh: '请教街巷缓降营造理',
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '牢记“左七拱心石、三轻两重”匠人密码，致谢辞行',
+            labelZh: '牢记拱心石叩门节拍',
             nextNodeId: 'farewell'
           })
         ])
@@ -5422,16 +5884,16 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       node_lore_b: Object.freeze({
         id: 'node_lore_b',
         textZh:
-          '拉格娜神色肃穆，语气满含对先贤的崇敬：“这正是剑湾工程史上最了不起的跨界联手！三百年前旧王畿下方地壳因召唤裂隙濒临坍塌，异界学者星野算出了三十六处相位阻尼锚，而巴尔萨泽大师则指挥十万营造魔像在地底织出蜂巢状的弹性拱托网。三次大沉降发生时，地面的水车磨坊、玻璃花房、白百合礼拜堂乃至整片黄金乡麦田，就像放在升降托盘上的茶杯一样被一层层稳稳接住，连屋顶瓦片都没碎几块！”',
+          '拉格娜神色肃穆，语气满含对先贤的崇敬：“这正是长湾海岸工程史上最了不起的跨界联手！三百年前旧王畿下方地壳因召唤裂隙濒临坍塌，异界学者星野算出了三十六处相位阻尼锚，而巴尔萨泽大师则指挥十万营造魔像在地底织出蜂巢状的弹性拱托网。三次大沉降发生时，地面的水车磨坊、玻璃花房、白百合礼拜堂乃至整片黄金乡麦田，就像放在升降托盘上的茶杯一样被一层层稳稳接住，连屋顶瓦片都没碎几块！”',
         choices: Object.freeze([
           Object.freeze({
             id: 'back_to_keystone',
-            labelZh: '再复核一遍校准失控营造魔像的基准槽位置',
+            labelZh: '确认校准石偶卡槽位',
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '叹服巴尔萨泽与星野的双贤伟业，起身告辞',
+            labelZh: '感佩先贤护民，告辞',
             nextNodeId: 'farewell'
           })
         ])
@@ -5444,7 +5906,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'leave',
-            labelZh: '收妥副总营造师黄铜矩尺，豪迈碰拳道别',
+            labelZh: '收妥黄铜矩尺，道别',
             nextNodeId: 'farewell'
           })
         ])
@@ -5466,7 +5928,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
     linkedSagaId: 'saga_11_sky_island_dragon_recipe_griffon_knight',
     locationHintZh: '晨辉王都皇家马厩向阳草坪与浮空岛古银龙遗灶台',
     speakerNameZh: '退伍狮鹫骑士科林',
-    speakerTitleZh: '前皇家第一翼骑兵团独臂百夫长（老狮鹫“白雪”搭档）',
+    speakerTitleZh: '退伍翼骑百夫长',
     honorificGreetingZh: '空着左袖的老骑士正用单手温热毛刷梳理老狮鹫的雪白翎羽，见你靠近时步态端重、不惊扰坐骑，温和颔首致礼：“懂马厩规矩的旅人，白雪一向愿与你们亲近。”',
     echoRules: Object.freeze([
       Object.freeze({
@@ -5488,7 +5950,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
           '你刚走近草坪，原本趴在软草垫上昏昏欲睡的二十八岁老白羽狮鹫“白雪”突然耸动鹰喙，金瞳骤然亮如晨星，扑扇着带伤的左翼欢快地拿大脑袋蹭你的行囊——那里头正装着按三层古龙语译稿在浮空岛封泥焖烤出的雷击松针蜜炙肉！独臂老骑士科林呆立当场，眼泪瞬间涌出眼眶：“这股雷击松针混着岩盐野蜜的焦香……四十年了！白雪，咱们四十年前在浮空岛古银龙残灶避风吃过的那口热肉，真的有人替咱们找回来啦！”',
         hiddenChoice: Object.freeze({
           id: 'echo_colin_feed_snowwhite_cloud_feast',
-          labelZh: '【因果回响】将温热酥烂的云端封泥蜜炙肉喂予老狮鹫“白雪”，听科林追忆四十年前云海旧事',
+          labelZh: '喂老狮鹫听科林忆旧',
           skill: '求生',
           dc: 10,
           nextNodeId: 'node_echo_secret',
@@ -5504,21 +5966,21 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_forty_years_ago_flight',
-            labelZh: '蹲下身轻抚白雪颈羽，倾听四十年前一人一骑勇闯云海暴风雪的往事',
+            labelZh: '轻抚白雪听云海旧事',
             skill: '洞悉',
             dc: 10,
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'ask_meteor_recipe_rumor',
-            labelZh: '提起王都金麦穗酒馆前日从天而降、刻满古龙语的半块焦黑石板传闻',
+            labelZh: '提起酒馆坠落焦石板',
             skill: '历史',
             dc: 11,
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '祝老搭档白雪早日开胃康健，轻步告退',
+            labelZh: '祝老狮鹫早日康健',
             nextNodeId: 'farewell'
           })
         ])
@@ -5530,12 +5992,12 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_fallen_tablet_from_a',
-            labelZh: '与他印证酒馆坠落石板与迷宫三层星象膳房的龙语线索',
+            labelZh: '印证焦石板龙语线索',
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '承诺设法寻回古银龙高空封泥食谱，抱拳作别',
+            labelZh: '应允寻回封泥炙肉方',
             nextNodeId: 'farewell'
           })
         ])
@@ -5547,12 +6009,12 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'back_to_snowwhite',
-            labelZh: '再看看白雪左翼旧伤所需的温补药材',
+            labelZh: '查看白雪旧伤所需药材',
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '记下金麦穗酒馆与三层星象膳房两处线索，起身出发',
+            labelZh: '记下两处线索，出发',
             nextNodeId: 'farewell'
           })
         ])
@@ -5565,7 +6027,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'leave',
-            labelZh: '佩好金羽风向章，目送老科林与白雪迎风舒翼',
+            labelZh: '佩好风向徽目送展翼',
             nextNodeId: 'farewell'
           })
         ])
@@ -5587,7 +6049,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
     linkedSagaId: 'saga_04_greysail_mimic_smuggling_case',
     locationHintZh: '灰帆白鸥港三号海关税库门廊与码头咸鱼市集',
     speakerNameZh: '灰港老巡检贾尔斯',
-    speakerTitleZh: '白鸥港海事稽查老巡检（缉私小宝箱怪饲主）',
+    speakerTitleZh: '白鸥港老巡检',
     honorificGreetingZh: '胡楂花白的海关老巡检拎着一串风干小银鱼，瞧见你们腰正身直的气派，连忙招呼：“诸位客官从内陆关口过来，可曾瞧见过半夜自己长腿跑路的樟木官银箱？”',
     echoRules: Object.freeze([
       Object.freeze({
@@ -5607,7 +6069,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
           '贾尔斯脚边一只贴着海关铜封条的小巧橡木箱子突然欢快地掀开箱盖，伸出两只橘红小蟹钳接住他抛下的银鱼干！老巡检红光满面地迎上来紧紧握住你的手：“大恩人呐！多亏你们从迷宫二层淹水船匠地窖揪出了私养寄居宝箱怪掉包税银的走私内鬼，还把吞了军饷金砖的寄居宝箱王连壳带金追了回来！海事庭昨儿个当众恢复了老汉三十年的清白官声，如今这群改邪归正的小宝箱怪成了咱们灰港最灵的缉私看门犬，至于那些凶悍的野生大螯嘛……嘿嘿，今晚白鸥酒馆清蒸蒜蓉蟹腿管够！”',
         hiddenChoice: Object.freeze({
           id: 'echo_giles_customs_mimic_whistle',
-          labelZh: '【因果回响】逗弄缉私小宝箱怪，向贾尔斯请教四国港口走私暗格与宝箱怪护箱口令',
+          labelZh: '请教港口查验暗格法',
           skill: '调查',
           dc: 10,
           nextNodeId: 'node_echo_secret',
@@ -5623,21 +6085,21 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'inspect_crab_claw_marks',
-            labelZh: '俯身勘验窗台甲壳步足抓痕与樟木呼吸微孔，推断寄居宝箱怪掉包手法',
+            labelZh: '勘验窗台抓痕断掉包',
             skill: '调查',
             dc: 11,
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'ask_harbor_shipwright_rumor',
-            labelZh: '询问港内哪家老船匠既懂官造银箱尺寸、又常往地下暗河运送咸鱼饵料',
+            labelZh: '打听熟知银箱的船匠',
             skill: '洞悉',
             dc: 11,
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '宽慰老巡检勿急，应允路过关卡与迷宫水路时留心查访',
+            labelZh: '宽慰老巡检应允查访',
             nextNodeId: 'farewell'
           })
         ])
@@ -5645,16 +6107,16 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       node_lore_a: Object.freeze({
         id: 'node_lore_a',
         textZh:
-          '贾尔斯听罢一拍脑门：“寄居宝箱怪？！对呀，半身人锁匠奇尔前阵子路过码头喝酒时也提醒过，野生宝箱怪说穿了就是爱钻方木盒的大型陆生寄居蟹！如果走私贼按官造税银箱一模一样的尺寸打口空樟木箱给宝箱怪当壳，混进税库后半夜吹骨哨唤它驮着邻箱真银跳窗游进暗河，留在原地的可不就剩一口死木头伪箱了嘛！”',
+          '贾尔斯听罢一拍脑门：“寄居宝箱怪？！对呀，南湾旧港秤房的佩恩老板前阵子核对封铅底账时也提醒过，过磅银箱分量有异，多半是水贼拿驯养的寄居甲壳怪钻进同尺寸空樟木箱玩了掉包计！如果走私贼按官造税银箱一模一样的尺寸打口空樟木箱给宝箱怪当壳，混进税库后半夜吹骨哨唤它驮着邻箱真银跳窗游进暗河，留在原地的可不就剩一口死木头伪箱了嘛！”',
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_shipwright_from_a',
-            labelZh: '顺藤摸瓜追查连通港底与迷宫二层的废弃船匠地窖',
+            labelZh: '追查连通暗渠旧地窖',
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '记下“两长一短叩盖投喂咸鱼”的验箱线索，抱拳告别',
+            labelZh: '记下叩盖验箱口令',
             nextNodeId: 'farewell'
           })
         ])
@@ -5666,12 +6128,12 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'back_to_window_trace',
-            labelZh: '再核对一遍税库铅封批号以便日后追赃认领',
+            labelZh: '再核对税库铅封批号',
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '记下二层淹水船匠地窖方位，起身赶赴现场',
+            labelZh: '记下旧地窖方位动身',
             nextNodeId: 'farewell'
           })
         ])
@@ -5684,7 +6146,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'leave',
-            labelZh: '收好免检通关铜牌，摸摸小宝箱怪的木盖笑着道别',
+            labelZh: '收妥通关铜牌笑作别',
             nextNodeId: 'farewell'
           })
         ])
@@ -5706,7 +6168,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
     linkedSagaId: 'saga_07_mandrake_midnight_choir_earmuffs',
     locationHintZh: '沉钟湿原三岔路口与迷雾草泽药庐前坪',
     speakerNameZh: '耳鸣药徒皮普',
-    speakerTitleZh: '迷雾药坊见习采药学徒（大黄狗“阿黄”的主人）',
+    speakerTitleZh: '草泽药坊学徒',
     honorificGreetingZh: '耳朵上扣着厚实羊毛耳罩、脚边蹲着一条同样戴着迷你隔音耳罩大黄狗的雀斑少年扯着大嗓门热情挥手：“啊？你们也是来买清心茶包的吗——大声点儿，我耳罩隔音太好啦！”',
     echoRules: Object.freeze([
       Object.freeze({
@@ -5727,7 +6189,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
           '大黄狗“阿黄”顶着你送的迷你蜂蜡羊毛小耳罩欢快地摇着尾巴扑上来，少年皮普掀开半边耳罩，满脸崇拜地迎上前：“恩人姐姐、恩人大哥！自从照你们教的薇薇安前辈秘方，改用温热蜂蜜锡兰奶茶浇灌曼德拉草，我和阿黄再也没被震晕过！你瞧这篮白白胖胖、自己打着呼噜滑出泥土的极品参须，米兰达导师当场给我升了正式司药学徒，还把那本教人拴狗硬拔草的缺德旧药典垫桌脚啦！”',
         hiddenChoice: Object.freeze({
           id: 'echo_pip_humane_herbalist_gift',
-          labelZh: '【因果回响】摸摸戴迷你耳罩的大黄狗阿黄，向皮普讨教湿原百草辟瘴茶的便携冲泡法',
+          labelZh: '讨教湿原辟瘴茶煮法',
           skill: '自然',
           dc: 10,
           nextNodeId: 'node_echo_secret',
@@ -5743,21 +6205,21 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'check_pip_and_dog_ears',
-            labelZh: '替少年与大黄狗检查耳膜震荡伤势，告知迷宫三层薇薇安温室有声学隔音妙法',
+            labelZh: '查看耳伤并告知耳罩',
             skill: '医术',
             dc: 10,
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'ask_why_urgent_mandrake',
-            labelZh: '询问为何近期沉钟修道院与翡翠林环如此急需高品质曼德拉草浆',
+            labelZh: '询问急需曼德拉之由',
             skill: '调查',
             dc: 10,
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '递给大黄狗一块肉脯压惊，叮嘱少年切莫再蛮干',
+            labelZh: '喂黄狗肉脯叮嘱莫急',
             nextNodeId: 'farewell'
           })
         ])
@@ -5769,12 +6231,12 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_demand_from_a',
-            labelZh: '继续询问药坊近期急需曼德拉原浆救治哪些伤患',
+            labelZh: '打听药坊待救治伤患',
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '答应去三层花房时帮他和阿黄带两副耳罩，笑着告别',
+            labelZh: '答应替他和黄狗捎耳罩',
             nextNodeId: 'farewell'
           })
         ])
@@ -5786,12 +6248,12 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'back_to_dog',
-            labelZh: '再看看阿黄的恢复情况与旧药典谬误',
+            labelZh: '查看阿黄伤势与旧药方',
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '记下救治石化骑士与夜惊症之急需，即刻启程',
+            labelZh: '记下救治急需，启程',
             nextNodeId: 'farewell'
           })
         ])
@@ -5804,7 +6266,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'leave',
-            labelZh: '收下蜂蜜红茶旅行包，揉揉阿黄狗头欣然告别',
+            labelZh: '收好红茶包欣然告别',
             nextNodeId: 'farewell'
           })
         ])
@@ -5826,7 +6288,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
     linkedSagaId: 'saga_12_four_companions_campfire_hotpot_memories',
     locationHintZh: '向阳河湾金穗农庄豆腐坊外廊',
     speakerNameZh: '金穗铁锅匠遗孀格蕾塔',
-    speakerTitleZh: '向阳农庄卤水冻豆腐匠人（双格鸳鸯铸铁锅锻造者遗孀）',
+    speakerTitleZh: '向阳庄豆腐娘子',
     honorificGreetingZh: '系着碎花蓝布围裙的爽朗农庄大娘掀开竹笼屉，热气腾腾的豆香扑面而来：“哟，快进来歇歇脚！你们四个年轻人一路吵吵闹闹却互相护着后背的模样，真像极了十年前米拉那支先遣队！”',
     echoRules: Object.freeze([
       Object.freeze({
@@ -5847,7 +6309,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
           '听闻你们在迷宫四层半沉旅舍厨房亲眼见到了锅耳底刻着亡夫铁匠钢印的那口双格鸳鸯铸铁锅、不仅用猪油重新擦得乌黑油亮，还照米拉留下的《团圆火锅手记》煮了一锅红白同沸的宝箱怪雪蟹冻豆腐鸳鸯锅一举击溃噬梦夜魔，格蕾塔大娘高兴得直抹眼角，转身抱出两大罐刚封好的农庄辣豆瓣与甜红薯粉条：“我就知道老头子打的生铁锅烧上一百年都不会漏！一口锅里一半铜砧红汤照顾重口味矮人，一半昆布清汤照顾精灵和牧师姑娘，能坐在一口锅边抢冻豆腐的队伍，天王老子也拆不散！”',
         hiddenChoice: Object.freeze({
           id: 'echo_greta_homestead_hotpot_heirloom',
-          labelZh: '【因果回响】转交索林替双格鸳鸯锅保养加固的口信，听大娘讲述当年铸造“同锅共命釜”的初衷',
+          labelZh: '转达口信听铸锅初衷',
           skill: '洞悉',
           dc: 10,
           nextNodeId: 'node_echo_secret',
@@ -5863,21 +6325,21 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_mandarin_pot_craft',
-            labelZh: '好奇请教双格鸳鸯铸铁锅如何在猛火下做到红白两汤滴水不串味',
+            labelZh: '请教双格锅不串味法',
             skill: '调查',
             dc: 10,
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'ask_frozen_tofu_and_mira',
-            labelZh: '询问十年前米拉先遣队在四层旅舍围炉破除夜魔的旧事与冻豆腐妙用',
+            labelZh: '打听四层旅舍围炉事',
             skill: '求生',
             dc: 10,
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '买下一篮新鲜蜂窝冻豆腐，笑着向大娘道别',
+            labelZh: '买一篮冻豆腐笑作别',
             nextNodeId: 'farewell'
           })
         ])
@@ -5889,12 +6351,12 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_mira_from_a',
-            labelZh: '追问四层半沉旅舍石灶与噬梦夜魔的来龙去脉',
+            labelZh: '追问旧旅舍夜魔来历',
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '记下四层半沉旅舍厨房的双格铁锅地标，告辞出发',
+            labelZh: '记下旧旅舍灶房方位',
             nextNodeId: 'farewell'
           })
         ])
@@ -5906,12 +6368,12 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'back_to_pot_craft',
-            labelZh: '再问问生铁鸳鸯锅用罢后的猪油养锅规矩',
+            labelZh: '请教生铁锅熟油养法',
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '应允定在四层旅舍生火护锅，抱拳作别',
+            labelZh: '应允在旧旅舍生火养锅',
             nextNodeId: 'farewell'
           })
         ])
@@ -5924,7 +6386,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'leave',
-            labelZh: '拎着沉甸甸的家乡火锅底料，温暖辞行',
+            labelZh: '带上浓汤底料，辞行',
             nextNodeId: 'farewell'
           })
         ])
@@ -5946,7 +6408,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
     linkedSagaId: 'saga_02_otherworlder_hoshino_pocketwatch',
     locationHintZh: '铜砧发条探方真视水晶鉴定帐与灰星公会总鉴定司',
     speakerNameZh: '铜砧首席鉴定师霍勒斯',
-    speakerTitleZh: '灰星公会山铜级真视水晶鉴定官',
+    speakerTitleZh: '灰星首席鉴定师',
     honorificGreetingZh: '鼻梁上架着三层折叠紫晶放大镜片的老学究抬起头，瞄见你行囊中隐隐透出的异界器物灵光，立刻擦亮绒布托盘正襟危坐：“慢着！千万别拿粗布直接擦包浆——让我用真视棱镜替诸位掌掌眼！”',
     echoRules: Object.freeze([
       Object.freeze({
@@ -5966,10 +6428,10 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         ]),
         echoBannerZh: '真视水晶棱镜与你随身携带的已鉴定异界传奇遗物激发出璀璨六芒光谱',
         dynamicOpeningZh:
-          '霍勒斯桌面上的六棱真视鉴定水晶突然与你行囊中的异界传奇遗物产生高频共鸣，折射出一道毫无魔网噪点的澄澈金蓝光谱！老鉴定师激动得三层镜片咔哒翻起，双手捧着记录册赞叹不已：“不可思议！自三百年前编号柒叁玖那枚『Hoshino 1924』无魔力齿轮怀表出土以来，老夫还是头一回在同一个人身上见到如此完整的跨界遗物谱系——既有异乡工业精密机械，又有地下黄金乡与古贤者的灵魂烙印！”',
+          '霍勒斯桌面上的六棱真视鉴定水晶突然与你行囊中的异界传奇遗物产生高频共鸣，折射出一道毫无魔网噪点的澄澈金蓝光谱！老鉴定师激动得三层镜片咔哒翻起，双手捧着记录册赞叹不已：“不可思议！自三百年前那枚十九石纯机械星辰怀表出土以来，老夫还是头一回在同一个人身上见到如此完整的旧纪元奇物谱系——既有精巧绝伦的擒纵齿轮，又有深井田庄与古贤者的岁月印记！”',
         hiddenChoice: Object.freeze({
           id: 'echo_horace_master_appraisal_resonance',
-          labelZh: '【因果回响】请霍勒斯以山铜级真视棱镜校准全队遗物共鸣度，探讨十四件异界奇物的来龙去脉',
+          labelZh: '请霍勒斯鉴定奇物源',
           skill: '奥术',
           dc: 11,
           nextNodeId: 'node_echo_secret',
@@ -5985,21 +6447,21 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_pocketwatch_marvel',
-            labelZh: '请教令他废寝忘食研究三天三夜的那枚“无魔力红宝石轴承怀表”奇观',
+            labelZh: '请教红宝轴承怀表事',
             skill: '调查',
             dc: 11,
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'ask_appraisal_craft',
-            labelZh: '讨教灰星公会真视水晶剥离泥苔伪装、提升极品遗物鉴定成功率的诀窍',
+            labelZh: '讨教真视水晶鉴宝诀',
             skill: '奥术',
             dc: 12,
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '谢过老鉴定师指点，改日携出土盲盒再来登门',
+            labelZh: '谢过指点，改日登门',
             nextNodeId: 'farewell'
           })
         ])
@@ -6011,12 +6473,12 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_appraisal_from_a',
-            labelZh: '继续请教其他十三类迷宫泥苔未鉴定遗物的辨识门道',
+            labelZh: '继续请教古物辨识法',
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '记下怀表擒纵音叉可开启六层炼金塔锁孔的秘闻，告辞',
+            labelZh: '记下怀表开启古塔事',
             nextNodeId: 'farewell'
           })
         ])
@@ -6024,11 +6486,11 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       node_lore_b: Object.freeze({
         id: 'node_lore_b',
         textZh:
-          '霍勒斯扶正三层紫晶镜片：“鉴定泥苔盲盒讲究『望包浆、听谐振、借星盘』。比如泥垢茶杯底若隐约透出银白百合印，多半是百年前圣女遗留的晨露圣餐杯；焦黑手稿若飘出鼠尾草与烤松茸余香，十有八九是森西大师早年遗落的《迷宫美食宝典》原稿！若你的队伍里配有狂乱大法师的迷宫核心星盘或是魔素极光潮天气开鉴，真视水晶折射出的传说级真容概率还会大幅跃升！”',
+          '霍勒斯扶正三层紫晶镜片：“鉴定封泥古匣讲究『望包浆、听谐振、借星盘』。比如泥垢茶杯底若隐约透出银白百合印，多半是百年前圣女遗留的晨露圣餐杯；焦边手稿若飘出鼠尾草与烘松茸余香，十有八九是雷蒙老御厨散落的《地下食材手册》手抄卷！若你的队伍里配有狂乱大法师的迷宫核心星盘或是魔素极光潮天气开鉴，真视水晶折射出的传说级真容概率还会大幅跃升！”',
         choices: Object.freeze([
           Object.freeze({
             id: 'back_to_watch_craft',
-            labelZh: '再细问怀表内盖汉字与罗马数字纪年的考据',
+            labelZh: '细问怀表内盖古纪年',
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
@@ -6042,11 +6504,11 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         id: 'node_echo_secret',
         actionTag: 'grant_horace_true_sight_appraisal_bonus',
         textZh:
-          '霍勒斯转动六棱真视水晶为你随身的遗物逐一镀上防蚀星辉，并郑重签发一枚《山铜首席免资鉴定金签》：“老夫鉴定古物五十年，最怕明珠暗投落入贪婪领主私库。诸位既懂得器物背后的故人悲欢，今后凡在各处鉴定司开封深层盲盒，老夫皆以最高真视共鸣规格倾力相助！”',
+          '霍勒斯转动六棱真视水晶为你随身的遗物逐一镀上防蚀星辉，并郑重签发一枚《山铜首席免资鉴定金签》：“老夫鉴定古物五十年，最怕明珠暗投落入贪婪领主私库。诸位既懂得器物背后的故人悲欢，今后凡在各处鉴定司开封深层封泥旧匣，老夫皆以最高真视共鸣规格倾力相助！”',
         choices: Object.freeze([
           Object.freeze({
             id: 'leave',
-            labelZh: '收妥山铜鉴定金签，向霍勒斯大师深表谢忱',
+            labelZh: '收妥免资鉴宝金签',
             nextNodeId: 'farewell'
           })
         ])
@@ -6068,7 +6530,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
     linkedSagaId: 'saga_01_golden_country_chef',
     locationHintZh: '迷宫五层沉没黄金乡辉光果园与地热金穗麦田石桥',
     speakerNameZh: '黄金乡守园人提奥',
-    speakerTitleZh: '沉没王畿五层金穗田庄第七代守园青年',
+    speakerTitleZh: '金穗田庄守园人',
     honorificGreetingZh: '肩扛修枝铜剪、草帽边缘别着一枝发光金苹果花的质朴青年站在石拱小桥上，惊喜地朝地面来客挥帽致意：“地底穹顶的辉光苔藓今晨格外明亮，祖父说准有心怀善意的地上贵客踏入黄金乡了！”',
     echoRules: Object.freeze([
       Object.freeze({
@@ -6090,10 +6552,10 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         ]),
         echoBannerZh: '五层黄金乡《地下农耕岁时记》与留根共生厨道令地表与地底三百年隔绝重归一体',
         dynamicOpeningZh:
-          '提奥望见你非但没有像贪婪盗墓贼那样砍伐金苹果母树或滥杀幼年走路菇，反而带着雷蒙总厨与森西大叔亲授的甘露孢粉回流之法与金苹果果酱香气而来，激动得摘下草帽深深鞠躬：“雷蒙爷爷和森西大叔天天念叨的生态恩人果然就是你们！自从你们替田庄驯退狂躁炎鳞巨蕈又引回甘露孢粉，今年第五层的耐阴金穗冬麦和金苹果结得比三百年前旧王畿在地面时还要沉甸甸呢！”',
+          '提奥望见你非但没有像贪婪盗墓贼那样砍伐金苹果母树或滥杀幼年走路菇，反而带着雷蒙老总厨亲授的甘露孢粉回流之法与金果甜香而来，激动得摘下草帽深深鞠躬：“雷蒙爷爷天天念叨的护庄恩人果然就是你们！自从你们替田庄驯退狂躁炎鳞巨蕈又引回甘露孢粉，今年第五层的耐阴金穗冬麦和金苹果结得比三百年前旧王畿在地面时还要沉甸甸呢！”',
         hiddenChoice: Object.freeze({
           id: 'echo_thio_surface_underground_seed_covenant',
-          labelZh: '【因果回响】与提奥交换向阳农庄豆种与五层耐阴金穗麦种，缔结地上地底永续互助田约',
+          labelZh: '互换良种立互助田约',
           skill: '自然',
           dc: 10,
           nextNodeId: 'node_echo_secret',
@@ -6109,21 +6571,21 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_underground_farming_cycle',
-            labelZh: '惊叹地底无日照却能麦果丰登，请教黄金乡与迷宫魔物的共生农耕循环',
+            labelZh: '请教地下田庄耕作法',
             skill: '自然',
             dc: 11,
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'ask_raymond_and_senshi_arrival',
-            labelZh: '询问流亡御厨雷蒙与矮人森西来到田庄后给庄民们带来的变化',
+            labelZh: '打听雷蒙带来的变化',
             skill: '洞悉',
             dc: 10,
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '不践踏半株金穗麦苗，沿田埂石径礼貌告退',
+            labelZh: '避开麦苗沿石径告退',
             nextNodeId: 'farewell'
           })
         ])
@@ -6135,12 +6597,12 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'ask_chefs_from_a',
-            labelZh: '继续听他聊聊雷蒙总厨与森西大叔在石炉烤制魔物盛宴的盛况',
+            labelZh: '听他聊石炉丰年家宴',
             nextNodeId: 'node_lore_b'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '深感地下生态环环相扣之精妙，郑重致意',
+            labelZh: '感叹田庄循环之妙',
             nextNodeId: 'farewell'
           })
         ])
@@ -6148,16 +6610,16 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       node_lore_b: Object.freeze({
         id: 'node_lore_b',
         textZh:
-          '提奥笑得露出两排白牙：“以前庄里老人只会拿金穗麦煮清粥、拿金苹果熬酸酱；直到雷蒙爷爷和森西大叔一前一后走进村口，把困扰麦田的炎鳞巨蕈菌心和植物羊果肉修剪下来，架起大石炉烤出了满谷飘香的蜜苹果酱烤排与牛头人鲜乳面包布丁！现在庄里的孩子们个个壮实得像小牛犊，雷蒙爷爷还把两人的手艺合编成《百味魔物本草》放在农舍堂屋桌上，盼着有朝一日也能帮地上的饥荒边村度过寒冬！”',
+          '提奥笑得露出两排白牙：“以前庄里老人只会拿金穗麦煮清粥、拿金苹果熬酸酱；直到雷蒙爷爷背着香料匣走进村口，把侵占麦田的巨蕈菌心与植物羊荚果修剪下来，架起大石炉烤出了满谷飘香的蜜果烤排与鲜乳麦香布丁！现在庄里的孩子们个个壮实得像小牛犊，雷蒙爷爷还把这套火候手艺编成《地下食材手册》放在堂屋案头，盼着有朝一日也能帮地上的饥荒边村度过寒冬！”',
         choices: Object.freeze([
           Object.freeze({
             id: 'back_to_ecology',
-            labelZh: '再请教耐阴金穗冬麦移植地表高寒山谷的可行性',
+            labelZh: '请教金穗麦引种山谷',
             nextNodeId: 'node_lore_a'
           }),
           Object.freeze({
             id: 'leave',
-            labelZh: '祝黄金乡岁岁麦熟果香，挥手道别',
+            labelZh: '祝田庄岁岁丰登，道别',
             nextNodeId: 'farewell'
           })
         ])
@@ -6170,7 +6632,7 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
         choices: Object.freeze([
           Object.freeze({
             id: 'leave',
-            labelZh: '珍重收好金苹果与原种，承载两界生机迈向终局',
+            labelZh: '收妥金果与麦种作别',
             nextNodeId: 'farewell'
           })
         ])
@@ -6183,7 +6645,18 @@ export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze({
       })
     })
   })
+};
+
+Object.defineProperties(_RAW_ISEKAI_NPC_DIALOGUE_TREES, {
+  npc_laio_ironcauldron: { value: _RAW_ISEKAI_NPC_DIALOGUE_TREES.npc_otto_renn, enumerable: false },
+  npc_senshi_rockstove: { value: _RAW_ISEKAI_NPC_DIALOGUE_TREES.npc_fran_maret, enumerable: false },
+  npc_maru_starleaf: { value: _RAW_ISEKAI_NPC_DIALOGUE_TREES.npc_ruda_pell, enumerable: false },
+  npc_chil_copperlock: { value: _RAW_ISEKAI_NPC_DIALOGUE_TREES.npc_penn_alder, enumerable: false },
+  npc_dullahan_caius: { value: _RAW_ISEKAI_NPC_DIALOGUE_TREES.npc_kesso_vale, enumerable: false },
 });
+
+export const ISEKAI_NPC_DIALOGUE_TREES = Object.freeze(_RAW_ISEKAI_NPC_DIALOGUE_TREES);
+
 
 
 /* ============================================================================
@@ -6213,8 +6686,8 @@ export const CAMPFIRE_AND_DUNGEON_HOUSE_BANTERS = Object.freeze([
     participants: Object.freeze(['thorin_copperbeard', 'lyra_cindercandle', 'serina_starash']),
     lines: Object.freeze([
       Object.freeze({ speakerId: 'thorin_copperbeard', text: '见鬼！昨晚我不过拿小铁锤敲了敲壁炉左边那块燕尾砖试听空腔，一觉醒来砖缝自己长平了不说，我的铁锤还被擦得锃亮摆进了门口三号壁龛！' }),
-      Object.freeze({ speakerId: 'serina_starash', text: '噗，石偶七号的值班日志上准给你记了一笔“矮人学徒遗落工具一件，已按章归置失物招领处”。' }),
-      Object.freeze({ speakerId: 'lyra_cindercandle', text: '至少清道夫魔像还替你给锤柄上了层防锈蜡，索林大叔，你就别跟三百年前的物业总管较劲啦。' })
+      Object.freeze({ speakerId: 'serina_starash', text: '噗，维护石偶的巡检刻板上准给你记了一笔“工匠遗落铁锤一柄，已按章归入壁龛”。' }),
+      Object.freeze({ speakerId: 'lyra_cindercandle', text: '至少清道夫魔像还替你给锤柄上了层防锈蜡，索林大叔，你就别跟三百年前的守库石偶较劲啦。' })
     ])
   }),
   Object.freeze({
@@ -6250,7 +6723,7 @@ export const CAMPFIRE_AND_DUNGEON_HOUSE_BANTERS = Object.freeze([
     lines: Object.freeze([
       Object.freeze({ speakerId: 'serina_starash', text: '先把薇薇安留下的双层蜂蜡绵羊绒耳罩戴严实了！子夜一到，苗床那三十株曼德拉草就要开唱四声部湿度确认曲了。' }),
       Object.freeze({ speakerId: 'thorin_copperbeard', text: '套上这毛茸茸的大耳包，我连自己胡子蹭胸甲的动静都听不见——莱拉丫头，蜂蜜红茶烧开了没？' }),
-      Object.freeze({ speakerId: 'lyra_cindercandle', text: '刚到四十度温热，瞧，浇下去连半声尖叫都没有，领唱的那株胖草根正抱着红茶叶打呼噜呢！' })
+      Object.freeze({ speakerId: 'lyra_cindercandle', text: '温得刚刚好不烫手，瞧，浇下去连半声尖叫都没有，领唱的那株胖草根正抱着红茶叶打呼噜呢！' })
     ])
   }),
   Object.freeze({
@@ -6260,9 +6733,9 @@ export const CAMPFIRE_AND_DUNGEON_HOUSE_BANTERS = Object.freeze([
     linkedSagaId: 'saga_06_dullahan_seventh_general_oath',
     participants: Object.freeze(['kallen_oathbreaker', 'lyra_cindercandle', 'serina_starash']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'lyra_cindercandle', text: '五层礼拜堂这扇青铜巨闸是从内侧高温熔断锁死的……百年前凯乌斯大团长和三十名白百合骑士，是自己把生路焊死在了身后。' }),
-      Object.freeze({ speakerId: 'serina_starash', text: '而地面上的庸众却听了魔王军的流言，把雨夜擦碑的无头忠魂悬赏通缉了一百年，历史有时候真是残酷得令人发指。' }),
-      Object.freeze({ speakerId: 'kallen_oathbreaker', text: '誓言从来不是写给史官看的。只要我们还握着那枚白百合银马刺，就绝不会让老团长带着污名退场。' })
+      Object.freeze({ speakerId: 'lyra_cindercandle', text: '五层旧礼拜堂这扇青铜巨闸是从内侧烧融锁死的……百年前第三十一戍卫营的三十一名边军将士，是自己把退路焊死在了身后。' }),
+      Object.freeze({ speakerId: 'serina_starash', text: '而当年贪墨军粮的军需官竟倒打一耙诬其叛逃，若非断桥税官凯索三代护住底账，三十一忠魂几乎蒙冤百年。' }),
+      Object.freeze({ speakerId: 'kallen_oathbreaker', text: '誓言从来不是写给史官看的。只要这枚白百合银马刺还在咱们手里，就绝不会让守关先烈带着污名蒙尘。' })
     ])
   }),
   Object.freeze({
@@ -6272,9 +6745,9 @@ export const CAMPFIRE_AND_DUNGEON_HOUSE_BANTERS = Object.freeze([
     linkedSagaId: 'saga_01_golden_country_chef',
     participants: Object.freeze(['thorin_copperbeard', 'kallen_oathbreaker']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'thorin_copperbeard', text: '瞧森西这间半沉水车屋的橡木叶轮，借地下暗河两丈落差带动石磨与灶台风箱，一百年没换过主轴还转得稳稳当当！' }),
+      Object.freeze({ speakerId: 'thorin_copperbeard', text: '瞧二层这间半沉水车磨坊的橡木叶轮，借地下暗河两丈落差带动石磨与灶台风箱，上百年没换主轴还转得稳稳当当！' }),
       Object.freeze({ speakerId: 'kallen_oathbreaker', text: '屋里有干柴、净水、精盐和一口随时冒热气的铁锅，对深入绝境的探险队而言，这间水车屋比黄金宝库珍贵十倍。' }),
-      Object.freeze({ speakerId: 'thorin_copperbeard', text: '可不是嘛！唯一的凶险就是要是敢剩半口青菜汤，森西那把大木勺敲头盔比食人魔棒子还响！' })
+      Object.freeze({ speakerId: 'thorin_copperbeard', text: '可不是嘛！唯一的规矩就是谁喝完热汤不顺手添两根干柴，老磨工麦肯可要吹胡子瞪眼！' })
     ])
   }),
   Object.freeze({
@@ -6284,7 +6757,7 @@ export const CAMPFIRE_AND_DUNGEON_HOUSE_BANTERS = Object.freeze([
     linkedSagaId: 'saga_10_dungeon_cleaner_unmovable_brick_cipher',
     participants: Object.freeze(['serina_starash', 'kallen_oathbreaker', 'thorin_copperbeard']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'kallen_oathbreaker', text: '今晚生火前先拿火钳探一眼壁炉后墙，免得夜枭席德那小子半夜又从排烟滑道里钻出来兜售盲盒，吓得索林拔弩乱射。' }),
+      Object.freeze({ speakerId: 'kallen_oathbreaker', text: '今晚生火前先拿火钳探一眼壁炉后墙，免得夜枭席德那小子半夜又从排烟滑道里钻出来兜售封泥旧匣，吓得索林拔弩乱射。' }),
       Object.freeze({ speakerId: 'thorin_copperbeard', text: '放屁！老子上次那是战术警戒！谁叫他穿一身黑羽毛斗篷无声无息从烟囱里冒出来的！' }),
       Object.freeze({ speakerId: 'serina_starash', text: '不过他卖的空间扩容缝纫卷轴确实省了你背三十斤矿石的苦力，下次见着他记得先问有没有新的未鉴定星盘。' })
     ])
@@ -6298,7 +6771,7 @@ export const CAMPFIRE_AND_DUNGEON_HOUSE_BANTERS = Object.freeze([
     lines: Object.freeze([
       Object.freeze({ speakerId: 'thorin_copperbeard', text: '托比亚斯老爷子明明看不见半点光，手指头摸过水银凹面镜的准头却比铜砧山城最老道的光学匠师还要毒辣。' }),
       Object.freeze({ speakerId: 'lyra_cindercandle', text: '因为每一面镜子他都是照着四十年前未能救回的妻子弧度去磨的……心中有念想的人，手底下便不会有半分偏差。' }),
-      Object.freeze({ speakerId: 'thorin_copperbeard', text: '哼，等救活西谷那十二个年轻骑士，老子非亲自替老爷子打一副镶紫晶羽的秘银镜架不可。' })
+      Object.freeze({ speakerId: 'thorin_copperbeard', text: '哼，等救活西谷那十二个年轻骑士，老子非亲自替老爷子打一副镶紫晶羽的青纹银镜架不可。' })
     ])
   }),
 
@@ -6325,9 +6798,9 @@ export const CAMPFIRE_AND_DUNGEON_HOUSE_BANTERS = Object.freeze([
     dishHintId: 'dm_recipe_01_scorpion_walking_mushroom_slime_hotpot',
     participants: Object.freeze(['serina_starash', 'thorin_copperbeard', 'lyra_cindercandle']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'thorin_copperbeard', text: '哟哟哟，下迷宫第一天是谁捏着鼻子发誓“银月城奥术师宁可嚼羊皮卷也绝不碰半根史莱姆晒干粉条”来着？这都盛第三碗了吧！' }),
-      Object.freeze({ speakerId: 'serina_starash', text: '闭嘴铜须！经过纯净矿泉饲育脱酸的翠玉胶原蛋白多糖，跟下水道黑泥怪在分子结构上完全是两码事！况且它吸饱了走路菇鸡汤，扔掉岂不浪费！' }),
-      Object.freeze({ speakerId: 'lyra_cindercandle', text: '刚才玛露小姐路过水车屋时也是这么一字不差辩解的，看来银月学院的营养学教材真该改版啦。' })
+      Object.freeze({ speakerId: 'thorin_copperbeard', text: '哟哟哟，下深井第一天是谁捏着鼻子发誓“白桦城奥术师宁可啃干饼也绝不碰半根净水软泥干粉条”来着？这都盛第三碗了吧！' }),
+      Object.freeze({ speakerId: 'serina_starash', text: '闭嘴铜须！山泉养出的澄净翠玉软泥干粉，跟阴沟腐泥怪本就是云泥之别！况且它吸饱了鲜蕈鸡汤，倒掉岂不可惜！' }),
+      Object.freeze({ speakerId: 'lyra_cindercandle', text: '白桦城学宫出来的法师嘴硬起来真是如出一辙，明明连汤底都喝得一滴不剩了。' })
     ])
   }),
   Object.freeze({
@@ -6339,7 +6812,7 @@ export const CAMPFIRE_AND_DUNGEON_HOUSE_BANTERS = Object.freeze([
     participants: Object.freeze(['kallen_oathbreaker', 'thorin_copperbeard', 'lyra_cindercandle']),
     lines: Object.freeze([
       Object.freeze({ speakerId: 'kallen_oathbreaker', text: '我刚打来一桶溪水准备洗走路菇，索林怎么像护金矿一样把竹篮抢过去了？' }),
-      Object.freeze({ speakerId: 'thorin_copperbeard', text: '你不要命啦！森西老哥千叮万嘱，走路菇菌褶那层金粉一沾水鲜味全跑光，更不许动你的铁剑切，得拿干布拍土直接手撕下铁锅！' }),
+      Object.freeze({ speakerId: 'thorin_copperbeard', text: '快住手！老磨工麦肯和雷蒙总厨千叮万嘱，鲜蕈褶子里那层金粉一沾生水鲜香全散，得拿干布掸土直接手撕下锅！' }),
       Object.freeze({ speakerId: 'lyra_cindercandle', text: '而且白胖脚掌要留三分菌根埋回潮湿青苔里，这样下一支路过避雨的队伍也能喝上鲜菇汤。' })
     ])
   }),
@@ -6351,8 +6824,8 @@ export const CAMPFIRE_AND_DUNGEON_HOUSE_BANTERS = Object.freeze([
     dishHintId: 'dm_recipe_03_garlic_flash_fried_living_armor_mollusk',
     participants: Object.freeze(['kallen_oathbreaker', 'serina_starash', 'thorin_copperbeard']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'kallen_oathbreaker', text: '平心而论，莱奥·铁釜那套“活动铠甲属于双壳纲海鲜”的歪理，在尝过蒜蓉黄油猛火快炒三十秒的成品之后，居然很难反驳……' }),
-      Object.freeze({ speakerId: 'thorin_copperbeard', text: '嚼劲跟灰帆港刚撬开的深海大鲍鱼一模一样！就是炒的时候在铁甲片里滋滋冒蒜香的画面实在太考验心理素质了。' }),
+      Object.freeze({ speakerId: 'kallen_oathbreaker', text: '平心而论，古廊旧甲关节里寄居的拟态软体贝，拿艾烟熏落洗净、配蒜蓉黄油猛火快炒三息之后，滋味竟真与海港鲜鲍不相上下……' }),
+      Object.freeze({ speakerId: 'thorin_copperbeard', text: '嚼劲跟南湾刚撬开的深水大鲍鱼一模一样！只是头一回见着从旧护腕里抖落贝壳，确实得先做足心理准备。' }),
       Object.freeze({ speakerId: 'serina_starash', text: '只要你们俩别盯着凯伦自己的胸甲咽口水，我对这道下酒菜没有学术异议。' })
     ])
   }),
@@ -6392,7 +6865,7 @@ export const CAMPFIRE_AND_DUNGEON_HOUSE_BANTERS = Object.freeze([
     lines: Object.freeze([
       Object.freeze({ speakerId: 'thorin_copperbeard', text: '心疼死我了……满满一小袋金灿灿的圆币，结果全是席德说的拟态财宝虫！一怒之下拿黄油煎成鱼子酱薄饼吃进肚里，总算解了点气！' }),
       Object.freeze({ speakerId: 'lyra_cindercandle', text: '噗嗤，咬破时像鲑鱼籽一样咸鲜爆浆，索林大叔明明吃得胡子都翘起来了。' }),
-      Object.freeze({ speakerId: 'serina_starash', text: '从经济学角度看，既然财宝虫专吃宝箱怪幼体，它们其实替灰港海关省下了上千金币的防盗成本呢。' })
+      Object.freeze({ speakerId: 'serina_starash', text: '照此算来，既然财宝虫专吃伪箱甲壳幼体，它们反倒替南湾税库省下了大笔巡防花销呢。' })
     ])
   }),
   Object.freeze({
@@ -6422,7 +6895,7 @@ export const CAMPFIRE_AND_DUNGEON_HOUSE_BANTERS = Object.freeze([
     ])
   }),
 
-  // ---- Group C (19-27): 异世界穿越传说、19石无魔力机械怀表与故乡星空 ----
+  // ---- Group C (19-27): 异乡穿越传说、19石无魔力机械怀表与故乡星空 ----
   Object.freeze({
     id: 'bnt_v18_hearth_19_hoshino_non_magic_hero',
     trigger: 'campfire_night_talk',
@@ -6431,9 +6904,9 @@ export const CAMPFIRE_AND_DUNGEON_HOUSE_BANTERS = Object.freeze([
     linkedSagaId: 'saga_02_otherworlder_hoshino_pocketwatch',
     participants: Object.freeze(['serina_starash', 'kallen_oathbreaker', 'lyra_cindercandle']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'serina_starash', text: '听着这枚“Hoshino 1924”银壳怀表的滴答声，我常在想——三百年前那位不会半点剑术与魔法的异界青年，独自站在满朝冷眼的王宫里时该有多孤单。' }),
+      Object.freeze({ speakerId: 'serina_starash', text: '听着这枚十九石银壳怀表的滴答声，我常在想——三百年前那位不通剑术与咒文的远海青年，独自站在满朝冷眼的王廷里时该有多孤单。' }),
       Object.freeze({ speakerId: 'kallen_oathbreaker', text: '可当王侯权贵在裂隙震颤面前束手无策时，救下十万苍生的偏偏是他手里的白粉笔与算纸。勇者之名不在神力，而在担当。' }),
-      Object.freeze({ speakerId: 'lyra_cindercandle', text: '他把返乡的最后一束能量留给了这片异乡大地，愿今夜的星陨流光也能照见他梦里的东京樱花。' })
+      Object.freeze({ speakerId: 'lyra_cindercandle', text: '他把开启归途的最后一束星力留给了这片大地，愿今夜的流星也能照见他梦里的故园春樱。' })
     ])
   }),
   Object.freeze({
@@ -6443,8 +6916,8 @@ export const CAMPFIRE_AND_DUNGEON_HOUSE_BANTERS = Object.freeze([
     linkedSagaId: 'saga_02_otherworlder_hoshino_pocketwatch',
     participants: Object.freeze(['thorin_copperbeard', 'serina_starash', 'kallen_oathbreaker']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'thorin_copperbeard', text: '星野手札里写他故乡有一种不烧半颗魔晶、光靠蒸汽与电磁就能拉着上千人日行千里的“钢铁列车”！老子做梦都想拆一台瞧瞧齿轮怎么咬合的！' }),
-      Object.freeze({ speakerId: 'serina_starash', text: '还有无需信鸽与传讯术、隔着重洋瞬间对话的无线电波……难以想象没有魔网的世界竟能凭纯粹物理定律走到那一步。' }),
+      Object.freeze({ speakerId: 'thorin_copperbeard', text: '星野手札里写他故乡有一种不烧半颗魔晶、单凭水汽活塞与铁轨便能牵引百车日行千里的“蒸汽铁骑”！老子做梦都想瞧瞧那连杆齿轮是怎么咬合的！' }),
+      Object.freeze({ speakerId: 'serina_starash', text: '还有不借传讯法印、顺着铜丝便能隔山传音的鸣簧机巧……真难想象没有魔网的天地竟能凭格物匠艺走到那一步。' }),
       Object.freeze({ speakerId: 'kallen_oathbreaker', text: '若真有日行千里的铁车，苍风草原到灰帆港的过冬救灾粮便再也不会因大雪断道了。' })
     ])
   }),
@@ -6456,9 +6929,9 @@ export const CAMPFIRE_AND_DUNGEON_HOUSE_BANTERS = Object.freeze([
     participants: Object.freeze(['thorin_copperbeard', 'serina_starash', 'kallen_oathbreaker', 'lyra_cindercandle']),
     lines: Object.freeze([
       Object.freeze({ speakerId: 'lyra_cindercandle', text: '假如哪天我们四个不小心踩进召唤阵，掉进了星野先生那个没有魔物也没有魔法的故乡城市，大家靠什么谋生呀？' }),
-      Object.freeze({ speakerId: 'thorin_copperbeard', text: '那还用问！老子支一口双格生铁大锅开“铜须炭火烤肉配精酿黑啤居酒屋”，保准整条街的异界上班族排队排到巷子口！' }),
-      Object.freeze({ speakerId: 'serina_starash', text: '我去那座叫“帝大物理系”的学宫旁听微积分，至于凯伦……你背着五尺宽刃巨剑怕是一出车站就得被治安官请去喝茶。' }),
-      Object.freeze({ speakerId: 'kallen_oathbreaker', text: '……那我就去索林的烤肉店当夜间保安兼切肉师傅，刀工我还是有自信的。' })
+      Object.freeze({ speakerId: 'thorin_copperbeard', text: '那还用问！老子支一口双格生铁大锅开间“铜须炭火炙肉麦酒肆”，保准整条长街的工匠脚夫下了工都排队排到巷子口！' }),
+      Object.freeze({ speakerId: 'serina_starash', text: '我去他们不修法术、专研算筹星象的格物学宫旁听星历学，至于凯伦……你背着五尺宽刃巨剑上街，怕是一进城门就得被巡城卫拦下问话。' }),
+      Object.freeze({ speakerId: 'kallen_oathbreaker', text: '……那我便去托林的酒肆看门护院兼掌案切肉，刀工我总归不会丢手。' })
     ])
   }),
   Object.freeze({
@@ -6469,8 +6942,8 @@ export const CAMPFIRE_AND_DUNGEON_HOUSE_BANTERS = Object.freeze([
     participants: Object.freeze(['thorin_copperbeard', 'serina_starash']),
     lines: Object.freeze([
       Object.freeze({ speakerId: 'thorin_copperbeard', text: '官道六芒石环黑板上画的那只“关在黑箱子里既死又活的猫”到底是啥暗语？星野先生家里养的猫也是宝箱怪变的？' }),
-      Object.freeze({ speakerId: 'serina_starash', text: '那是观测坍缩之前的跨界量子叠加态比喻！不过……拿奇尔分辨宝箱怪死活之前的薛定谔木箱来理解，居然意外地贴切。' }),
-      Object.freeze({ speakerId: 'thorin_copperbeard', text: '我就说嘛！捅一铁钎蘸热醋进去，是死箱子还是活螃蟹立马坍缩得明明白白！' })
+      Object.freeze({ speakerId: 'serina_starash', text: '那是星野先生留下的算学设问，讲未启封前推演万事的虚实两态！不过……拿佩恩老板未敲铜指套前的封铅货箱来打比方，倒也意外地贴切。' }),
+      Object.freeze({ speakerId: 'thorin_copperbeard', text: '我就说嘛！拿长铁钎蘸热醋往缝里一试，是死木箱还是活甲壳怪立时见分晓！' })
     ])
   }),
   Object.freeze({
@@ -6482,7 +6955,7 @@ export const CAMPFIRE_AND_DUNGEON_HOUSE_BANTERS = Object.freeze([
     participants: Object.freeze(['lyra_cindercandle', 'serina_starash', 'kallen_oathbreaker']),
     lines: Object.freeze([
       Object.freeze({ speakerId: 'lyra_cindercandle', text: '极光潮升起来了……再拧半圈那只水晶八音盒吧，听着罗蕾莱和过弦的这段异乡摇篮曲，守夜时眼皮都不觉得酸涩了。' }),
-      Object.freeze({ speakerId: 'serina_starash', text: '音梳齿距用的是十二平均律里的五声宫商调式，和东海彼岸的古歌谣颇有几分神似。' }),
+      Object.freeze({ speakerId: 'serina_starash', text: '音梳齿距循的是清雅古朴的五声宫商韵律，与东海彼岸流传的旧谣颇有几分神似。' }),
       Object.freeze({ speakerId: 'kallen_oathbreaker', text: '无论隔着多少重晶壁系，母亲哄孩子入睡的曲调总归是相通的。' })
     ])
   }),
@@ -6504,7 +6977,7 @@ export const CAMPFIRE_AND_DUNGEON_HOUSE_BANTERS = Object.freeze([
     subContext: 'campfire_rest',
     participants: Object.freeze(['thorin_copperbeard', 'kallen_oathbreaker', 'serina_starash']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'thorin_copperbeard', text: '摸摸咱们如今升级后的灰星公会金属铭牌——从刚进碎石驿时的灰铁、青铜、精银一路锻到耀金、秘银乃至山铜光泽，这分量才配得上咱们踩烂的靴底！' }),
+      Object.freeze({ speakerId: 'thorin_copperbeard', text: '摸摸咱们如今升级后的灰星公会金属铭牌——从刚进碎石驿时的灰铁、青铜、精银一路锻到耀金、青纹银乃至山铜光泽，这分量才配得上咱们踩烂的靴底！' }),
       Object.freeze({ speakerId: 'serina_starash', text: '山铜铭牌边缘掺了星界陨铁与火山赤铜，抗魔腐蚀度确实是一等一的工艺品。' }),
       Object.freeze({ speakerId: 'kallen_oathbreaker', text: '铭牌是什么金属不打紧，紧要的是接下的每一桩百姓委托都没砸在咱们手里。' })
     ])
@@ -6518,7 +6991,7 @@ export const CAMPFIRE_AND_DUNGEON_HOUSE_BANTERS = Object.freeze([
     participants: Object.freeze(['lyra_cindercandle', 'thorin_copperbeard', 'kallen_oathbreaker']),
     lines: Object.freeze([
       Object.freeze({ speakerId: 'lyra_cindercandle', text: '外头暴风雪刮得紧，听——远处山口传来巴图商帮那口八斤低音青铜母铃“咚、咚”的回响，听着心里真踏实。' }),
-      Object.freeze({ speakerId: 'thorin_copperbeard', text: '那只戴秘银传信筒的金角小雪兔“雪团”比十个斥候还机灵！谁以后再敢拿一角兔炖咖喱，老子第一个跟他急！' }),
+      Object.freeze({ speakerId: 'thorin_copperbeard', text: '那只戴青纹银传信筒的金角小雪兔“雪团”比十个斥候还机灵！谁以后再敢拿一角兔炖咖喱，老子第一个跟他急！' }),
       Object.freeze({ speakerId: 'kallen_oathbreaker', text: '放心，锅里炖的是高原牦牛酥油驱寒汤，给雪团单留了两根甜胡萝卜。' })
     ])
   }),
@@ -6530,7 +7003,7 @@ export const CAMPFIRE_AND_DUNGEON_HOUSE_BANTERS = Object.freeze([
     lines: Object.freeze([
       Object.freeze({ speakerId: 'serina_starash', text: '谁把半扇腌火蜥蜴肋排和我的《高阶星界折光卷轴》塞进同一个次元扩容格里的？卷轴边角都腌入味了！' }),
       Object.freeze({ speakerId: 'thorin_copperbeard', text: '次元袋里恒温干燥，挂腊肉最不容易长霉嘛！再说带点孜然香放火球术不是更有威慑力？' }),
-      Object.freeze({ speakerId: 'lyra_cindercandle', text: '我已经用油纸帮你们分好生鲜格、遗物盲盒格和卷轴格啦，两位快趁热喝汤吧。' })
+      Object.freeze({ speakerId: 'lyra_cindercandle', text: '我已经用油纸帮你们分好生鲜格、遗物封泥旧匣格和卷轴格啦，两位快趁热喝汤吧。' })
     ])
   }),
 
@@ -6556,8 +7029,8 @@ export const CAMPFIRE_AND_DUNGEON_HOUSE_BANTERS = Object.freeze([
     linkedSagaId: 'saga_06_dullahan_seventh_general_oath',
     participants: Object.freeze(['kallen_oathbreaker', 'serina_starash']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'serina_starash', text: '雷雨夜你又在用油石磨剑刃中段那道崩口了，凯伦。还在想古战场白百合圣剑石座前的凯乌斯大团长？' }),
-      Object.freeze({ speakerId: 'kallen_oathbreaker', text: '以前我总觉得割去灰旗营徽记的自己是个无家可归的叛军；可看见老团长顶着魔王干部的污名一百年仍在雨夜护佑村庄，我突然释怀了——旗帜会脏，护民之剑不会。' }),
+      Object.freeze({ speakerId: 'serina_starash', text: '雷雨夜你又在用油石细磨剑刃中段那道崩口了，凯伦。还在想铁棘断桥旧税卡里独守阵亡名册的老凯索？' }),
+      Object.freeze({ speakerId: 'kallen_oathbreaker', text: '以前我总觉得割去灰旗营徽记的自己是个无处容身的弃卒；可看见第三十一戍卫营蒙冤百年仍护住边民、老凯索三代守卡不弃寸心，我忽然释怀了——官印会脏，护民之剑不会。' }),
       Object.freeze({ speakerId: 'serina_starash', text: '你能想通这一层，那道崩口便不再是伤疤，而是你的勋章了。' })
     ])
   }),
@@ -6569,7 +7042,7 @@ export const CAMPFIRE_AND_DUNGEON_HOUSE_BANTERS = Object.freeze([
     lines: Object.freeze([
       Object.freeze({ speakerId: 'lyra_cindercandle', text: '雨打篷布的声音，真像沉钟河湾春分涨潮时拍在药庐木桩上的水声……打完北山这一仗，你们最想念老家的什么？' }),
       Object.freeze({ speakerId: 'thorin_copperbeard', text: '铜砧赤岩西门老炉头刚出窖的烟熏黑麦啤，配一整盘滋滋冒油的烤野猪肋排！' }),
-      Object.freeze({ speakerId: 'serina_starash', text: '银月城高塔图书馆雨后带着臭氧与旧羊皮纸清香的顶层露台……虽然安静得有点冷清，不像跟你们几个吵嘴这么热闹。' }),
+      Object.freeze({ speakerId: 'serina_starash', text: '白桦城高塔藏书阁雨后带着松针冷露与旧羊皮卷清香的顶层露台……虽然清静，却不及跟你们几个围炉拌嘴这般有人气。' }),
       Object.freeze({ speakerId: 'kallen_oathbreaker', text: '我本无故乡可回；不过橡木桶旅店二楼靠窗那张能听见水车响的木桌，倒真有了几分家的模样。' })
     ])
   }),
@@ -6639,9 +7112,9 @@ export const CAMPFIRE_AND_DUNGEON_HOUSE_BANTERS = Object.freeze([
     linkedSagaId: 'saga_01_golden_country_chef',
     participants: Object.freeze(['thorin_copperbeard', 'serina_starash', 'lyra_cindercandle', 'kallen_oathbreaker']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'thorin_copperbeard', text: '立个字据！等明天把裂冠祭坛这档子破事摆平了，谁也不准一声不吭拍屁股走人——先回五层黄金乡找森西和雷蒙老哥吃满三天流水席！' }),
+      Object.freeze({ speakerId: 'thorin_copperbeard', text: '立个字据！等明天把裂冠祭坛这档子破事摆平了，谁也不准一声不吭拍屁股走人——先回五层金穗田庄找雷蒙老总厨和提奥吃满三天丰年流水席！' }),
       Object.freeze({ speakerId: 'lyra_cindercandle', text: '还要叫上格鲁姆烤奶酪大圆饼、请罗蕾莱弹竖琴、给玛格丽特婆婆和托比亚斯老先生留主桌！' }),
-      Object.freeze({ speakerId: 'serina_starash', text: '行，看在古银龙蜜炙肋排和冰镇蜂蜜史莱姆冻的份上，银月城的返程马车我可以推迟半个月。' }),
+      Object.freeze({ speakerId: 'serina_starash', text: '行，看在古银龙蜜炙肋排和冰镇蜂蜜史莱姆冻的份上，白桦城的返程马车我可以推迟半个月。' }),
       Object.freeze({ speakerId: 'kallen_oathbreaker', text: '一言为定。刀剑入鞘之日，同席举杯之时。' })
     ])
   })
@@ -6653,22 +7126,20 @@ export const CAMPFIRE_AND_DUNGEON_HOUSE_BANTERS = Object.freeze([
  * ========================================================================== */
 
 export const AMBIENT_WEATHER_AND_STRATUM_PARTY_DIALOGUES_V18 = Object.freeze([
-  // --- Part A: 12 Celestial & Dynamic Weather Phenomena Ensemble Dialogues ---
   Object.freeze({
     id: 'amb_v18_01_spring_blossom_petal_gust',
-    titleZh: '春樱灵花漫舞风中的盐渍花瓣饭团与茶席追忆',
+    titleZh: '春花暖风',
     category: 'celestial_weather',
     weatherIds: Object.freeze(['spring_blossom_petal_gust', 'spring_blossoms']),
     stratumFloor: null,
     nearbyHouseIds: Object.freeze([]),
     linkedSagaIds: Object.freeze(['saga_01_golden_country_chef', 'saga_12_four_companions_campfire_hotpot_memories']),
-    participants: Object.freeze(['npc_maru_starleaf', 'npc_laio_ironcauldron', 'npc_senshi_rockstove', 'lyra_cindercandle']),
+    participants: Object.freeze(['serina_starash', 'kallen_oathbreaker', 'thorin_copperbeard', 'lyra_cindercandle']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'npc_maru_starleaf', speakerNameZh: '玛露·星叶', text: '快看风里卷起来的粉白春樱与翠绿灵花瓣！连我的法杖顶端都落了三片，空气里全是暖融融的花蜜甜香，总算不用整天闻地下墓道的青苔味啦！' }),
-      Object.freeze({ speakerId: 'npc_laio_ironcauldron', speakerNameZh: '莱奥·铁釜', text: '玛露别急着掸掉！这种带微弱魔素的异界八重灵樱花萼肉厚微甜，要是趁新鲜摘半兜用粗岩盐和梅子醋腌上一宿，明早捏进热腾腾的大麦饭团里一定棒极了！' }),
-      Object.freeze({ speakerId: 'npc_senshi_rockstove', speakerNameZh: '森西·岩炉', text: '唔，小伙子这次总算说到点子上了。花瓣不能只贪香，先拿淡盐水漂去花粉涩味，再裹上一层薄薄的走路菇蛋清浆下油锅轻炸三息，便是春日行军最提神的樱花天妇罗。' }),
-      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '我药囊里正好还留着半罐高山百花蜜，待会儿歇脚时给大家泡一壶蜜渍樱花暖茶，连赶路的疲惫都能一并吹散呢。' }),
-      Object.freeze({ speakerId: 'npc_maru_starleaf', speakerNameZh: '玛露·星叶', text: '只要不往茶壶里偷偷加风干大蝎子腿，这顿春游下午茶我举双手赞成！' })
+      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '风里卷起满天粉白山樱与青绿新叶，连药囊带子上都落了三片花瓣，总算不用整天闻地底潮湿的青苔味了。' }),
+      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '山里行猎的老猎户常趁春花初开摘半兜厚花萼，拿粗岩盐和青梅醋腌上一宿，明早裹进热大麦团子里格外提神。' }),
+      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '春风平顺，游离灵气也比冬月温润许多，连校准路标法印都省了不少心力。' }),
+      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '前方溪亭背风向阳，歇脚饮口热茶再赶下午的驿路。' })
     ]),
     worldFlagEchoes: Object.freeze([
       Object.freeze({
@@ -6676,35 +7147,34 @@ export const AMBIENT_WEATHER_AND_STRATUM_PARTY_DIALOGUES_V18 = Object.freeze([
         triggerFlags: Object.freeze(['v18_event_10', 'sakura_dryad', 'dryad_tea', 'saga_01']),
         speakerId: 'lyra_cindercandle',
         speakerNameZh: '莱拉',
-        choiceMemoryNoteZh: '回响：此前在东林春樱花灵茶席或御厨食单任务中结下的花蜜茶缘',
-        text: '说起来，上次领队在古樱树下与花灵共饮千年蜜露之后，那些小花灵只要见我们路过林道就会顺风撒下一阵护佑花瓣雨，今天这阵暖风准又是它们在打招呼！'
+        choiceMemoryNoteZh: '回响：东林古樱树下与花灵共饮春蜜茶席的旧缘',
+        text: '上次在古樱树下与林间花灵共饮春蜜露之后，每回路过林道都有顺风花瓣相送，像是老朋友在枝头打招呼。'
       }),
       Object.freeze({
         echoId: 'echo_amb_01_golden_fruit_preserve',
         triggerFlags: Object.freeze(['v18_enc_35', 'barometz', 'golden_fruit']),
-        speakerId: 'npc_senshi_rockstove',
-        speakerNameZh: '森西·岩炉',
-        choiceMemoryNoteZh: '回响：在F5黄金乡农舍丰收祭获赠的日耀黄金果脯',
-        text: '再切两片咱们从五层黄金乡农舍带出来的日耀黄金果脯配樱花茶，地上地下的春光就都在这一口茶碗里团圆喽。'
+        speakerId: 'thorin_copperbeard',
+        speakerNameZh: '托林',
+        choiceMemoryNoteZh: '回响：在地下五层田庄丰收祭获赠的金果干脯',
+        text: '再切两片五层田庄提奥送的金果脯配花茶，地上地下的好年景就都在这只茶碗里了。'
       })
     ])
   }),
 
   Object.freeze({
     id: 'amb_v18_02_monsoon_downpour_storm',
-    titleZh: '疾风骤雨行军中的铁锅挡雨帽与护簧油布',
+    titleZh: '骤雨行军',
     category: 'celestial_weather',
     weatherIds: Object.freeze(['monsoon_downpour_storm', 'rain']),
     stratumFloor: null,
     nearbyHouseIds: Object.freeze([]),
     linkedSagaIds: Object.freeze(['saga_09_slime_aqueduct_purification_project', 'saga_12_four_companions_campfire_hotpot_memories']),
-    participants: Object.freeze(['npc_chil_copperlock', 'npc_senshi_rockstove', 'thorin_copperbeard', 'kallen_oathbreaker']),
+    participants: Object.freeze(['kallen_oathbreaker', 'thorin_copperbeard', 'serina_starash', 'lyra_cindercandle']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'npc_chil_copperlock', speakerNameZh: '奇尔·铜锁', text: '啧，这雨点斜着往领口里灌！大家都把步子放轻点，湿泥地最容易掩盖暗桩绊索，我可得把开锁簧片匣用三层桐油布裹严实了，一旦生锈半毫厘到了地底可要命。' }),
-      Object.freeze({ speakerId: 'npc_senshi_rockstove', speakerNameZh: '森西·岩炉', text: '哈哈，奇尔小哥别愁，来我这口精金大铁锅底下躲躲！平时拿蜂蜡与猪油养透的锅面滴水不沾，顶在头上既能挡狂风暴雨，到了营地擦干就能直接架火熬姜汤。' }),
-      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '不愧是岩炉老哥，把盾牌和炒锅修成了一门学问！我背囊里的防风燧石匣干爽得很，等找着避风岩檐，老子先给每人烤干靴子再烫一壶烈麦酒。' }),
-      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '雨水虽冷，却也冲淡了队伍留下的气味足迹，反倒方便我们避开敌军斥候。前面古渡石棚有炊烟痕迹，我打头阵去探路。' }),
-      Object.freeze({ speakerId: 'npc_chil_copperlock', speakerNameZh: '奇尔·铜锁', text: '行行行，你们一个个都是铁打的身板，记得给我留块离火堆最近、不漏雨的干石板就行！' })
+      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '雨点斜着往领口灌，湿泥地最容易掩盖暗桩绊索，大家放轻脚步踩稳石基走。' }),
+      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '放心，弩弦和防风燧石匣我都裹了三层桐油布，等找到岩檐歇脚，先给每人烘干靴筒再煮一锅热姜汤。' }),
+      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '雨水虽凉，却也冲淡了队伍留下的足迹气味，前面古渡石亭已有避雨处。' }),
+      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '把干毛毡留给背药箱的莱拉，我撑一道折风微障护住卷轴匣便是。' })
     ]),
     worldFlagEchoes: Object.freeze([
       Object.freeze({
@@ -6712,55 +7182,53 @@ export const AMBIENT_WEATHER_AND_STRATUM_PARTY_DIALOGUES_V18 = Object.freeze([
         triggerFlags: Object.freeze(['saga_09', 'v18_enc_33', 'slime_aqueduct', 'emerald_slime']),
         speakerId: 'kallen_oathbreaker',
         speakerNameZh: '凯伦',
-        choiceMemoryNoteZh: '回响：此前协助水务司疏通古引水渠并保护翡翠净水史莱姆的抉择',
-        text: '好在领队先前帮水务司莱纳斯修通了高架引水渠与翡翠史莱姆排酸闸，瞧官道两侧排水沟清亮畅通，这么大的暴雨也没像往年那样淹没低洼驿路。'
+        choiceMemoryNoteZh: '回响：协助水务司莱纳斯疏通高架引水渠的抉择',
+        text: '多亏先前帮水务官莱纳斯修通了高架暗渠排水闸，瞧官道两侧水沟清亮畅通，这场急雨也没淹没低洼驿路。'
       })
     ])
   }),
 
   Object.freeze({
     id: 'amb_v18_03_summer_sunshower_rainbow_mist',
-    titleZh: '盛夏太阳雨与高空微体素双霓虹下的异界光学闲谈',
+    titleZh: '雨后双虹',
     category: 'celestial_weather',
     weatherIds: Object.freeze(['summer_sunshower_rainbow_mist']),
     stratumFloor: null,
     nearbyHouseIds: Object.freeze([]),
     linkedSagaIds: Object.freeze(['saga_02_otherworlder_hoshino_pocketwatch']),
-    participants: Object.freeze(['npc_hoshino_stargazer', 'serina_starash', 'npc_maru_starleaf', 'npc_laio_ironcauldron']),
+    participants: Object.freeze(['npc_hoshino_stargazer', 'serina_starash', 'lyra_cindercandle', 'thorin_copperbeard']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'npc_maru_starleaf', speakerNameZh: '玛露·星叶', text: '哇——太阳明明还亮晃晃挂在半空，银丝似的雨雾对面居然同时架起了主虹和霓虹两道七彩天桥！在异世界古籍里这叫双圣冠吉兆！' }),
-      Object.freeze({ speakerId: 'npc_hoshino_stargazer', speakerNameZh: '星野·观星司', text: '四十二度主折射角与五十一度的二次内反射副虹……真怀念啊，在我穿越前那个没有魔法的故乡，放学后的夏天阵雨停歇时，柏油路尽头也会升起一模一样的双彩虹。' }),
-      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '把天象拆解成精确的几何折射角，正是星野阁下留给星陨观星台最迷人的学问。而且你们感觉到没有？虹彩水雾里游离的水系与光系魔素格外温顺，连吟唱咒文都省了三成心力。' }),
-      Object.freeze({ speakerId: 'npc_laio_ironcauldron', speakerNameZh: '莱奥·铁釜', text: '我倒是从农夫那儿听说，太阳雨落进溪湾的时候，平时藏在深潭石缝里的金斑虹鳟会浮上水面追咬雨滴！要是现在甩一竿，晚饭岂不是有着落了？' }),
-      Object.freeze({ speakerId: 'npc_hoshino_stargazer', speakerNameZh: '星野·观星司', text: '哈哈，从天体光学一秒拐到烤虹鳟鱼，有你们这群同伴在身边，再漫长的异界旅途也不会寂寞了。' })
+      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '日头还亮晃晃挂在半空，银丝雨雾对面竟同时架起了主副两道七彩长虹！' }),
+      Object.freeze({ speakerId: 'npc_hoshino_stargazer', speakerNameZh: '星野司辰', text: '主虹与副虹交映的折光度数分毫不差，先祖留下的观星手札里曾画过一模一样的夏雨晴虹。' }),
+      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '将天象化作严谨的折光刻度，正是坠星台最难得的学问。虹雾之中水光清澈，远眺视野极佳。' }),
+      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '老渔夫常讲太阳雨落进溪湾时金斑鳟鱼最爱浮上水面，今晚宿营怕是有鲜鱼汤喝喽！' })
     ]),
     worldFlagEchoes: Object.freeze([
       Object.freeze({
         echoId: 'echo_amb_03_pocketwatch_repaired',
         triggerFlags: Object.freeze(['saga_02', 'v18_enc_36', '19jewel', 'pocketwatch', 'v18_event_11']),
         speakerId: 'npc_hoshino_stargazer',
-        speakerNameZh: '星野·观星司',
-        choiceMemoryNoteZh: '回响：为星野寻回十九钻怀表擒纵轮芯或开启六芒星古阵时空胶囊',
-        text: '听，领队帮我找回十九钻擒纵轮芯后，怀表秒针嘀嗒跳动的节拍和雨滴落在草叶上的韵律分毫不差，仿佛把两个世界的时光重新接在了一起。'
+        speakerNameZh: '星野司辰',
+        choiceMemoryNoteZh: '回响：寻回星辰怀表擒纵轮芯并校准古观星碑',
+        text: '自从找回十九石擒纵轮芯，怀表走时的滴答节拍与草叶落雨声应和如一，三百年的守望总算有了回音。'
       })
     ])
   }),
 
   Object.freeze({
     id: 'amb_v18_04_eclipse_crimson_miasma',
-    titleZh: '魔王蚀日暗金绯红日冕环下的护民剑誓与去瘴食补',
+    titleZh: '蚀日残阳',
     category: 'celestial_weather',
     weatherIds: Object.freeze(['eclipse_crimson_miasma', 'necro_graveyard_mist']),
     stratumFloor: null,
     nearbyHouseIds: Object.freeze([]),
     linkedSagaIds: Object.freeze(['saga_06_dullahan_seventh_general_oath']),
-    participants: Object.freeze(['kallen_oathbreaker', 'npc_elena_silverfeather', 'npc_senshi_rockstove', 'serina_starash']),
+    participants: Object.freeze(['kallen_oathbreaker', 'npc_elena_silverfeather', 'thorin_copperbeard', 'serina_starash']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '抬头看天穹——黑曜虚影把正午太阳遮成了暗金与绯红交织的蚀日日冕环，整片天幕都化作了紫铜血色！空气中暗域魔瘴浓度正在飙升，荒野魔物随时会陷入精英狂暴态。' }),
-      Object.freeze({ speakerId: 'npc_elena_silverfeather', speakerNameZh: '艾琳娜·银羽', text: '握紧圣银盾阵，莫让绯瘴乱了心神！越是天光暗淡如血之时，自由冒险者的剑锋越该替附近村镇守住退路——而且狂暴强敌体内往往凝结着平时难得一见的高阶魔核！' }),
-      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '不错。天象再凶险也不过是外物，只要手里的剑还记得为何而挥，就没有斩不开的暗夜。我走最前排抗住首轮扑击。' }),
-      Object.freeze({ speakerId: 'npc_senshi_rockstove', speakerNameZh: '森西·岩炉', text: '各位动刀归动刀，千万记住：蚀日瘴气里猎获的魔物血液偏酸燥热，下锅前必须用苦艾叶、大蒜和陈年果醋多焯一遍水去净紫瘴，炖熟了反而比平日更添三分劲道补劲儿！' }),
-      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '连魔王蚀日天灾都能被森西师傅盘算成一锅大补药膳，我原本紧绷的神经一下子全松快下来了。' })
+      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '黑曜阴翳把正午日轮遮成了暗金血环，荒野瘴气骤增，潜伏凶兽随时可能躁动扑袭。' }),
+      Object.freeze({ speakerId: 'npc_elena_silverfeather', speakerNameZh: '艾琳娜', text: '收拢盾阵莫乱心神！越是天光晦暗之时，巡卫与游侠的剑锋越该替近处村镇守住退路。' }),
+      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '天象再凶也不过外物，只要手里的剑还记得为何而挥，便没有劈不开的暗夜。我走最前排。' }),
+      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '辟瘴苦艾香囊我都给大伙儿系在领口了，尽管放开手脚迎战！' })
     ]),
     worldFlagEchoes: Object.freeze([
       Object.freeze({
@@ -6768,27 +7236,26 @@ export const AMBIENT_WEATHER_AND_STRATUM_PARTY_DIALOGUES_V18 = Object.freeze([
         triggerFlags: Object.freeze(['saga_06', 'v18_event_04', 'dullahan', 'silver_lily_spur']),
         speakerId: 'kallen_oathbreaker',
         speakerNameZh: '凯伦',
-        choiceMemoryNoteZh: '回响：在蚀日断桥或沉钟古墓见证白百合遗魂凯乌斯百年守桥誓言的抉择',
-        text: '每逢这轮绯红蚀日升起，我都会想起断桥上那位背负魔王军污名却默默护佑村民百年的白百合大团长凯乌斯——领队替他洗刷冤屈归还银马刺的那一幕，我这辈子都不会忘。'
+        choiceMemoryNoteZh: '回响：在铁棘断桥旧税卡协助凯索洗清第三十一戍卫营百年冤屈',
+        text: '每逢晦暗天色，我总会想起断桥旧税卡擦拭阵亡碑刻的老税官凯索——替那三十一名守关忠魂洗净污名，此行无憾。'
       })
     ])
   }),
 
   Object.freeze({
     id: 'amb_v18_05_isekai_mana_aurora_spore_tide',
-    titleZh: '魔素极光孢子潮与高天古代六芒星轨暗纹下的夜行絮语',
+    titleZh: '极光夜话',
     category: 'celestial_weather',
     weatherIds: Object.freeze(['isekai_mana_aurora_spore_tide', 'summer_fireflies']),
     stratumFloor: null,
     nearbyHouseIds: Object.freeze([]),
     linkedSagaIds: Object.freeze(['saga_02_otherworlder_hoshino_pocketwatch', 'saga_10_dungeon_cleaner_unmovable_brick_cipher']),
-    participants: Object.freeze(['npc_hoshino_stargazer', 'npc_maru_starleaf', 'serina_starash', 'npc_laio_ironcauldron']),
+    participants: Object.freeze(['npc_hoshino_stargazer', 'serina_starash', 'lyra_cindercandle', 'kallen_oathbreaker']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'npc_maru_starleaf', speakerNameZh: '玛露·星叶', text: '天哪……苍青、翡翠与星金三色极光像绸带一样铺满了整个穹顶，连高空云海背后那道巨大的古代异界六芒星轨暗纹都浮现出来了！脚下升腾的魔素孢子暖洋洋的，刚消耗的法术位眨眼就回满了一半！' }),
-      Object.freeze({ speakerId: 'npc_hoshino_stargazer', speakerNameZh: '星野·观星司', text: '那道高天六芒星轨，其实是三百年前初代异界造访者为了锚定大陆魔素潮汐布下的天穹阻尼阵。每当大地魔素过载，它就会化作漫天极光温柔地泄压回星海。' }),
-      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '难怪在这种极光孢子潮夜里施展真眼鉴定古遗物，连平时晦涩难辨的暗铭纹路都清晰得像掌纹一样。趁极光正盛，大家有未鉴定的蒙尘奇物不妨赶紧拿出来细看。' }),
-      Object.freeze({ speakerId: 'npc_laio_ironcauldron', speakerNameZh: '莱奥·铁釜', text: '那个……我能问一句这些一闪一闪往天上飘的琥珀色魔素孢子尝起来是不是像跳跳糖或者薄荷蜜露？' }),
-      Object.freeze({ speakerId: 'npc_maru_starleaf', speakerNameZh: '玛露·星叶', text: '莱奥·铁釜！在这么浪漫神圣的极光星空底下，请你把张开准备接孢子的嘴巴给我闭上！' })
+      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '苍青与金绿极光像绸带一样铺满夜空，连云海高处那道古老的六芒星轨暗纹都映出来了！' }),
+      Object.freeze({ speakerId: 'npc_hoshino_stargazer', speakerNameZh: '星野司辰', text: '那道高天星轨正是三百年前先祖为平抑地脉潮汐布下的天穹镇石阵，每逢灵脉满溢便化作极光缓缓释压。' }),
+      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '在澄明极光下辨认古物暗铭格外清晰，积存的蒙尘器物正好趁今夜细加考据。' }),
+      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '夜色澄净，百步外风吹草动一目了然，今夜守夜倒省心不少。' })
     ]),
     worldFlagEchoes: Object.freeze([
       Object.freeze({
@@ -6796,27 +7263,26 @@ export const AMBIENT_WEATHER_AND_STRATUM_PARTY_DIALOGUES_V18 = Object.freeze([
         triggerFlags: Object.freeze(['v18_event_11', 'aurora_station', 'time_capsule', 'saga_02']),
         speakerId: 'serina_starash',
         speakerNameZh: '瑟琳娜',
-        choiceMemoryNoteZh: '回响：在高原六芒星古阵建立极光观测站或拓印星野微积分星图',
-        text: '看西北断层高原方向亮起的那四盏星蓝导魔灯——正是领队先前与星陨议会共建的极光观测桩在平稳吸纳潮汐魔力，今晚星陨台的学者们一定又在举杯感谢咱们了。'
+        choiceMemoryNoteZh: '回响：在断层高原古石环重建极光观测桩并拓印古星图',
+        text: '看西北高原亮起的那四盏星蓝导光灯，正是先前与坠星台共建的观测桩在平稳疏导夜潮。'
       })
     ])
   }),
 
   Object.freeze({
     id: 'amb_v18_06_thunder_tempest_lightning',
-    titleZh: '雷暴天威与云层内部冷白透光脉冲下的蒲烧雷鳗畅想',
+    titleZh: '雷云急雨',
     category: 'celestial_weather',
     weatherIds: Object.freeze(['thunder_tempest_lightning', 'thunderstorm']),
     stratumFloor: null,
     nearbyHouseIds: Object.freeze([]),
     linkedSagaIds: Object.freeze(['saga_11_sky_island_dragon_recipe_griffon_knight']),
-    participants: Object.freeze(['thorin_copperbeard', 'npc_chil_copperlock', 'npc_laio_ironcauldron', 'npc_senshi_rockstove']),
+    participants: Object.freeze(['thorin_copperbeard', 'kallen_oathbreaker', 'serina_starash', 'lyra_cindercandle']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'npc_chil_copperlock', speakerNameZh: '奇尔·铜锁', text: '轰隆一下把整片翻滚乌云肚子都照成冷白色了！拿长枪和背大铁锅的两位仁兄，麻烦离我远两步成不成？我这身小身板可不想替你们当引雷接地针！' }),
-      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '哈哈，铜砧矮人的锻甲内衬都缝了绝缘鞣革，哪那么容易挨劈！倒是这种雷暴天施展雷系导魔战技威力暴涨三成半，撞上不长眼的强盗正好拿雷锤教他们做人！' }),
-      Object.freeze({ speakerId: 'npc_laio_ironcauldron', speakerNameZh: '莱奥·铁釜', text: '而且渔夫说过，唯有在闪电映亮云腹的雷暴天，平时潜伏在深水暗河底部的【雷霆裂鳞鳗王】才会跃出激流吸收雷电！那肉质肥美得流油，刷上甜酱油炭火蒲烧简直绝品！' }),
-      Object.freeze({ speakerId: 'npc_senshi_rockstove', speakerNameZh: '森西·岩炉', text: '料理雷鳗前可得戴好干燥厚鹿皮手套，先顺着脊骨放净残存电囊，再用竹签穿好慢火逼出皮下胶质，配一碗热白饭能让人连吃三大海碗。' }),
-      Object.freeze({ speakerId: 'npc_chil_copperlock', speakerNameZh: '奇尔·铜锁', text: '……本来被雷声震得心慌意乱，听你们俩一本正经报菜名，肚子居然不争气地咕咕叫起来了。' })
+      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '闷雷把翻滚乌云照得雪亮！长枪和铁戟先收低些，莫在山脊高处引来落雷。' }),
+      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '铜砧锻甲内衬都缝了厚实的浸油鞣革，稳当得很！倒是这雷鸣天气正适合淬炼导雷弩矢。' }),
+      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '雷云压顶时风向多变，远程射击须多留半寸风偏。' }),
+      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '顺着山坳背坡快步过岭，赶在暴雨倾盆前抵达前站石铺。' })
     ]),
     worldFlagEchoes: Object.freeze([
       Object.freeze({
@@ -6824,55 +7290,53 @@ export const AMBIENT_WEATHER_AND_STRATUM_PARTY_DIALOGUES_V18 = Object.freeze([
         triggerFlags: Object.freeze(['saga_11', 'v18_event_12', 'draconic_bbq']),
         speakerId: 'thorin_copperbeard',
         speakerNameZh: '托林',
-        choiceMemoryNoteZh: '回响：破译浮空岛坠落的古龙语铁板烧石板或重现云端龙宴',
-        text: '这雷云翻涌的气势倒让我想起上方浮空岛的古龙石窑——领队上次破译那块天降龙语烤肉碑后，老狮鹫骑士盖尔文可是逢人就夸咱们是云端龙王认可的知味贵客！'
+        choiceMemoryNoteZh: '回响：破译浮空岛坠落的古龙封泥石炉铭碑并助老骑士重返云海',
+        text: '这雷云翻涌的气势真像浮空岛那座古龙石窑，老骑士科林与白雪此刻怕是已在云层上方乘风巡飞了。'
       })
     ])
   }),
 
   Object.freeze({
     id: 'amb_v18_07_autumn_amber_leaf_gale',
-    titleZh: '金秋枫叶流风中的商道驼铃与红枫烟熏培根',
+    titleZh: '秋风驼铃',
     category: 'celestial_weather',
     weatherIds: Object.freeze(['autumn_amber_leaf_gale', 'falling_leaves']),
     stratumFloor: null,
     nearbyHouseIds: Object.freeze([]),
     linkedSagaIds: Object.freeze(['saga_08_almiraj_courier_camel_blizzard_rescue']),
-    participants: Object.freeze(['npc_caravan_master_batu', 'thorin_copperbeard', 'npc_senshi_rockstove', 'lyra_cindercandle']),
+    participants: Object.freeze(['npc_caravan_master_batu', 'thorin_copperbeard', 'kallen_oathbreaker', 'lyra_cindercandle']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'npc_caravan_master_batu', speakerNameZh: '双峰驼商首巴图', text: '爽快的好秋风！金黄银杏叶与赭红枫叶顺着官道一路往南飘，双峰重囊驮驼最爱这种干爽凉风，脚程比闷热天足足快出一成半！' }),
-      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '可不是嘛，连重甲缝里都透着清爽劲儿！巴图老哥，你驼鞍侧袋里那坛塞外草原马奶酒还在不在？等到了前面驿亭咱们就着秋风抿两口！' }),
-      Object.freeze({ speakerId: 'npc_senshi_rockstove', speakerNameZh: '森西·岩炉', text: '趁风干物燥，大家顺手捡些没虫眼的甜橡果和干燥枫木枝。今晚宿营我搭个简易石熏炉，拿枫木屑和苹果皮把厚切魔物五花肉慢熏成琥珀培根，足够接下来下迷宫吃上五天。' }),
-      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '我还要挑几片脉络最完整的红枫叶夹进《万象本草志》当书签，以后每次翻到秋令药方都能记起今天并肩赶路的好天气。' }),
-      Object.freeze({ speakerId: 'npc_caravan_master_batu', speakerNameZh: '双峰驼商首巴图', text: '哈哈，好酒好肉好同伴，这趟剑湾金秋商路走得值当！' })
+      Object.freeze({ speakerId: 'npc_caravan_master_batu', speakerNameZh: '驼商首巴图', text: '爽快的好秋风！金黄银杏与红枫顺着官道往南飘，双峰重驼最爱这种干爽凉风，脚程比伏天快出一成半！' }),
+      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '连重甲缝里都透着清爽劲儿！巴图老哥，驼鞍袋里那坛草原马奶酒还在不在？到前头驿亭咱们抿两口！' }),
+      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '趁秋高气爽挑几片脉络完整的红枫叶夹进草药志当书签，看着就叫人欢喜。' }),
+      Object.freeze({ speakerId: 'npc_caravan_master_batu', speakerNameZh: '驼商首巴图', text: '哈哈，好酒好风好同伴，这趟四国金秋商路走得值当！' })
     ]),
     worldFlagEchoes: Object.freeze([
       Object.freeze({
         echoId: 'echo_amb_07_camel_post_pact',
         triggerFlags: Object.freeze(['saga_08', 'v18_event_05', 'almiraj', 'camel_post']),
         speakerId: 'npc_caravan_master_batu',
-        speakerNameZh: '双峰驼商首巴图',
-        choiceMemoryNoteZh: '回响：雪山垭口营救金角一角兔与驼队并促成跨大陆驼铃邮路契约',
-        text: '自从领队在北境暴雪垭口救下金角信使兔、帮咱们打通跨邦驼铃邮路后，如今沿途每座哨卡听见咱这低音铜驼铃都是绿灯直放，这份恩情整个自由驿盟都记在心里！'
+        speakerNameZh: '驼商首巴图',
+        choiceMemoryNoteZh: '回响：雪山垭口营救金角信使兔与驼队并打通跨邦驼铃邮路',
+        text: '自从在暴雪垭口救下金角信使兔、打通跨邦驼铃邮路，沿途哨卡一听咱这低音铜驼铃便痛快验放，这份情驿盟永记在心！'
       })
     ])
   }),
 
   Object.freeze({
     id: 'amb_v18_08_dense_valley_spirit_fog',
-    titleZh: '幽谷灵雾与丁达尔斜射光束中的盲眼镜匠听风辨位',
+    titleZh: '幽谷浓雾',
     category: 'celestial_weather',
     weatherIds: Object.freeze(['dense_valley_spirit_fog', 'fog', 'mist']),
     stratumFloor: null,
     nearbyHouseIds: Object.freeze([]),
     linkedSagaIds: Object.freeze(['saga_05_petrified_gorge_cockatrice_mirror', 'saga_04_greysail_mimic_smuggling_case']),
-    participants: Object.freeze(['npc_blind_artisan_tobias', 'npc_chil_copperlock', 'kallen_oathbreaker', 'lyra_cindercandle']),
+    participants: Object.freeze(['npc_blind_artisan_tobias', 'kallen_oathbreaker', 'lyra_cindercandle', 'serina_starash']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'npc_chil_copperlock', speakerNameZh: '奇尔·铜锁', text: '乳白灵雾浓得连十步外的路碑都快化没了，只有几束金灿灿的丁达尔斜阳光柱从树冠漏下来……大家千万别随便去踢雾里露出一角的木头箱子，天知道是不是趁雾出来晒湿气的寄居宝箱怪。' }),
-      Object.freeze({ speakerId: 'npc_blind_artisan_tobias', speakerNameZh: '盲眼银镜匠托比亚斯', text: '呵呵，明眼人到了浓雾里容易心慌，老夫这双看不见的眼睛反倒觉得自在。听，左前方三十步溪水撞在圆卵石上是清音，右后方枯枝断得发脆——跟着老夫的水银手杖笃笃声走，保准一步也不会踩空。' }),
-      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '托比亚斯先生耳力惊人。借这层天然灵雾掩护，我们的潜行隐匿反倒占尽先机，只要保持队形紧凑便无惧暗箭。' }),
-      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '我在每个人披风扣上系了一小截微光萤草绳，前后三步内看得清清楚楚，远处的敌人却半点察觉不到。' }),
-      Object.freeze({ speakerId: 'npc_blind_artisan_tobias', speakerNameZh: '盲眼银镜匠托比亚斯', text: '心静如水银平镜，再浓的迷雾也照不出妄念，咱们稳稳往前走便是。' })
+      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '谷中白雾浓得十步外便不见路碑，只有林冠漏下几束斜阳，大家莫乱碰路边可疑木箱。' }),
+      Object.freeze({ speakerId: 'npc_blind_artisan_tobias', speakerNameZh: '盲眼银镜匠托比亚斯', text: '呵呵，明眼人入浓雾易慌，老朽这双盲眼反倒自在。左前三十步溪水撞卵石是清音，跟着老朽手杖笃笃声走便是。' }),
+      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '托比亚斯先生耳力过人。借白雾掩护保持紧凑队形，反倒便于我方隐蔽前行。' }),
+      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '我在每人披风扣上系了一小截微光萤草绳，前后三步看得真切，外人却难察觉。' })
     ]),
     worldFlagEchoes: Object.freeze([
       Object.freeze({
@@ -6880,27 +7344,26 @@ export const AMBIENT_WEATHER_AND_STRATUM_PARTY_DIALOGUES_V18 = Object.freeze([
         triggerFlags: Object.freeze(['saga_05', 'v18_event_07', 'cockatrice', 'tobias', 'mirror']),
         speakerId: 'npc_blind_artisan_tobias',
         speakerNameZh: '盲眼银镜匠托比亚斯',
-        choiceMemoryNoteZh: '回响：执托比亚斯水银偏光银镜反制石化峡谷蛇尾鸡母兽并解救石化骑士',
-        text: '背上这面凹面水银镜盾还在微微发暖呢——自从领队在石化峡谷拿它反折蛇尾鸡凶光、救醒那些被石封的年轻骑士后，老夫摸着镜框上的爪痕才算真正了却了半生心病。'
+        choiceMemoryNoteZh: '回响：执托比亚斯水银凹面银镜反制蛇尾鸡并解救石化骑士',
+        text: '自从在西谷拿这面水银凹面镜盾反折凶光、救醒被石封的年轻骑士，老朽摸着镜框总算了却了半生心愿。'
       })
     ])
   }),
 
   Object.freeze({
     id: 'amb_v18_09_winter_snowfall_flurry',
-    titleZh: '瑞雪纷飞六角冰晶与玛格丽特婆婆的暖绒冬袜',
+    titleZh: '初雪寒途',
     category: 'celestial_weather',
     weatherIds: Object.freeze(['winter_snowfall_flurry', 'snow']),
     stratumFloor: null,
     nearbyHouseIds: Object.freeze([]),
     linkedSagaIds: Object.freeze(['saga_03_living_armor_old_veteran']),
-    participants: Object.freeze(['lyra_cindercandle', 'kallen_oathbreaker', 'npc_senshi_rockstove', 'npc_maru_starleaf']),
+    participants: Object.freeze(['lyra_cindercandle', 'kallen_oathbreaker', 'thorin_copperbeard', 'serina_starash']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '接住啦！每一片雪花都是规规矩矩的六角冰晶，落在羊毛手套上半天都不化，屋脊和松针像撒了一层细糖霜一样安静好看。' }),
-      Object.freeze({ speakerId: 'npc_maru_starleaf', speakerNameZh: '玛露·星叶', text: '初雪天虽然漂亮，但靴底一踩进薄雪就凉飕飕的……对了，这时候冰系塑能术式的凝结效率最高，谁要是敢拿雪球砸我后脖颈，我就给他靴子冻上一层溜冰底！' }),
-      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '行军途中没人会胡闹。把披风领口系紧些，积雪渐厚后路面湿滑，过石桥时踩我踏实过的脚印走。' }),
-      Object.freeze({ speakerId: 'npc_senshi_rockstove', speakerNameZh: '森西·岩炉', text: '下雪天肚子里可不能缺油水！我在怀里温着几块加了干姜粉与核桃仁的蜂蜜肉脯，每人先嚼一块生热，等进了屋子再给大家煨萝卜牛腩热汤锅。' }),
-      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '有凯伦开路、森西师傅管热饭，再冷的冬天也觉得心里暖烘烘的！' })
+      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '细雪落在羊毛手套上半天不化，松针和石桥栏杆像撒了一层白霜般安静。' }),
+      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '初雪湿寒，霜系术式凝结虽快，石阶薄冰却最易滑脚。' }),
+      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '把披风领扣系紧，过桥时踩我踏实过的脚印走。' }),
+      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '我怀里温着加了干姜粉和胡桃仁的蜂蜜肉脯，每人先嚼一块暖身子！' })
     ]),
     worldFlagEchoes: Object.freeze([
       Object.freeze({
@@ -6908,83 +7371,80 @@ export const AMBIENT_WEATHER_AND_STRATUM_PARTY_DIALOGUES_V18 = Object.freeze([
         triggerFlags: Object.freeze(['saga_03', 'v18_enc_35', 'winter_socks', 'margaret', 'barometz']),
         speakerId: 'lyra_cindercandle',
         speakerNameZh: '莱拉',
-        choiceMemoryNoteZh: '回响：协助玛格丽特婆婆转交半世纪冬袜家书或从黄金乡带回巴罗梅茨暖金绒毛',
-        text: '低头瞧瞧玛格丽特婆婆用黄金乡巴罗梅茨金绒给我们回赠编织的厚冬袜——踩在雪地里脚心像揣着小暖炉一样，真希望守在地下城门边的老兵前辈也能感受到这份暖意。'
+        choiceMemoryNoteZh: '回响：协助玛格丽特婆婆转交冬袜家书并获赠金绒厚冬袜',
+        text: '穿上玛格丽特婆婆亲手织的厚绒冬袜，踩在雪地里脚心像揣着暖炉一般踏实。'
       })
     ])
   }),
 
   Object.freeze({
     id: 'amb_v18_10_howling_alpine_blizzard',
-    titleZh: '极寒暴风雪白毛风中的双格鸳鸯热汤防线',
+    titleZh: '风雪热汤',
     category: 'celestial_weather',
     weatherIds: Object.freeze(['howling_alpine_blizzard', 'blizzard']),
     stratumFloor: null,
     nearbyHouseIds: Object.freeze([]),
     linkedSagaIds: Object.freeze(['saga_08_almiraj_courier_camel_blizzard_rescue', 'saga_12_four_companions_campfire_hotpot_memories']),
-    participants: Object.freeze(['thorin_copperbeard', 'npc_senshi_rockstove', 'npc_laio_ironcauldron', 'serina_starash']),
+    participants: Object.freeze(['thorin_copperbeard', 'kallen_oathbreaker', 'serina_starash', 'lyra_cindercandle']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '乖乖，每秒二十米以上的横切白毛风刮在铁甲上跟砂轮打磨似的！都往老子和森西老哥身后靠紧，矮人重心稳，十级狂风也休想吹翻咱半步！' }),
-      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '我已在队伍外围撑开折风微弧障壁，但暴风雪在疯狂抽取体温，普通坐骑在这种极寒下很快会冻僵蹄腕，唯有饮下滚烫魔物热汤或热马奶酒才能彻底锁住核心体温。' }),
-      Object.freeze({ speakerId: 'npc_senshi_rockstove', speakerNameZh: '森西·岩炉', text: '早防着这一手呢！保温铜壶里灌满了加足红茱萸、花椒与火焰蕈熬的辛香骨汤，每人来两大口，让辣劲儿顺着食道一路烧到脚趾头，寒颤自然近不了身！' }),
-      Object.freeze({ speakerId: 'npc_laio_ironcauldron', speakerNameZh: '莱奥·铁釜', text: '哈——一口辣汤下去浑身毛孔都舒展开了！而且暴风雪天也是冰原雪牦牛和霜鬃魔兔最活跃的时候，说不定转过前面避风崖就能撞见珍稀食材！' }),
-      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '好小子，狂风暴雪都冻不住你这颗寻思吃肉的心，跟紧领队冲过风口！' })
+      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '横切白毛风刮在铁甲上直冒火星！都往老子身后靠紧，矮人下盘稳，狂风休想吹退半步！' }),
+      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '折风障壁已撑开，但极寒风口夺人体温极快，须尽快饮一口热汤驱寒。' }),
+      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '双层铜壶里灌满了红茱萸与老姜熬的辛香骨汤，大家各饮两口暖透手脚！' }),
+      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '一口热汤下肚寒意顿消，跟紧我冲过前头避风崖口！' })
     ]),
     worldFlagEchoes: Object.freeze([
       Object.freeze({
         echoId: 'echo_amb_10_mandarin_hotpot_vigil',
         triggerFlags: Object.freeze(['saga_12', 'v18_event_03', 'hotpot', 'almiraj']),
-        speakerId: 'npc_senshi_rockstove',
-        speakerNameZh: '森西·岩炉',
-        choiceMemoryNoteZh: '回响：传承双格鸳鸯生铁火锅或在迷宫门前以大蝎子火锅救援受冻新人小队',
-        text: '这壶救命辣汤正是按领队那口团圆鸳鸯铁锅的红汤方子熬的——当初在风雪口救活晨雀新手队靠的是它，今天闯极北冰山口照样靠它护住全队性命！'
+        speakerId: 'lyra_cindercandle',
+        speakerNameZh: '莱拉',
+        choiceMemoryNoteZh: '回响：以双格生铁锅红汤在风雪山口救援受冻新人冒险队',
+        text: '这壶救命辣汤正是按向阳农庄双格铁锅的红汤方子熬的，当初救活晨雀新手队靠它，今日闯冰山口也靠它。'
       })
     ])
   }),
 
   Object.freeze({
     id: 'amb_v18_11_volcanic_cinder_ashfall',
-    titleZh: '火山黑灰与上升赤红余烬中的渗碳锻钢与石窑烤薯',
+    titleZh: '焦灰余烬',
     category: 'celestial_weather',
     weatherIds: Object.freeze(['volcanic_cinder_ashfall', 'volcanic_ash_embers', 'ash_embers']),
     stratumFloor: null,
     nearbyHouseIds: Object.freeze([]),
     linkedSagaIds: Object.freeze(['saga_11_sky_island_dragon_recipe_griffon_knight']),
-    participants: Object.freeze(['thorin_copperbeard', 'serina_starash', 'npc_laio_ironcauldron', 'npc_senshi_rockstove']),
+    participants: Object.freeze(['thorin_copperbeard', 'serina_starash', 'kallen_oathbreaker', 'lyra_cindercandle']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '空气里飘满了暗黑焦灰絮片和向上升腾的赤红火星，大家都把护目镜或湿亚麻巾戴好，别吸入滚烫硫磺灰伤了嗓子——不过火系塑能法术在这片余烬场里倒是威力惊人。' }),
-      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '外行人看火山灰嫌脏，咱铜砧铁匠看了却直眼馋！这种细如面粉的天然玄武玻质火山灰兑上石英砂，正是锻造高韧性大马士革纹重剑最好的保温渗碳灰！' }),
-      Object.freeze({ speakerId: 'npc_laio_ironcauldron', speakerNameZh: '莱奥·铁釜', text: '不止打铁好用！你们看路旁背风石窝里积着的那层六七十度温热火山灰——要是把裹满湿泥和锡纸的蜜薯或者火蜥蜴蛋埋进去焖上半个时辰，岂不是天然的无烟焖烤炉？' }),
-      Object.freeze({ speakerId: 'npc_senshi_rockstove', speakerNameZh: '森西·岩炉', text: '哈哈，莱奥这回学精了！火山余烬慢焖出来的根茎食物糖分焦化得最彻底，不过埋之前得先拿铁钎探准底下没有暗火流，安全永远排在美味前头。' }),
-      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '若嫌灰雾遮眼影响远距侦察，随时摇响寺院青铜安魂铃或开启净风瓶就能清出一片澄明视野。' })
+      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '漫天焦灰夹着上升赤红火星，大家都把湿亚麻巾蒙好口鼻，莫吸入滚烫硫烟。' }),
+      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '外行嫌火山细灰脏，咱铜砧铁匠瞧着却是宝贝！这种玄武细灰兑上白石英砂，正是折叠锻钢最好的保温覆土！' }),
+      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '背风石窝里的温热细灰还能把湿泥裹好的甘薯慢慢焖熟，歇脚时正好充饥。' }),
+      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '落脚前先拿铁钎探准灰层底下没有暗火裂口，稳妥为先。' })
     ]),
     worldFlagEchoes: Object.freeze([
       Object.freeze({
         echoId: 'echo_amb_11_wyvern_oven_hunt',
         triggerFlags: Object.freeze(['saga_11', 'v18_event_12', 'wyvern', 'dragon_steak']),
-        speakerId: 'npc_senshi_rockstove',
-        speakerNameZh: '森西·岩炉',
-        choiceMemoryNoteZh: '回响：古龙石窑炙肉秘谱与云端狮鹫老骑士长歌历险',
-        text: '自从跟领队见识过古龙族二百四十度恒温玄武烤肉石板的妙处，老夫一闻见这股火山玄武岩热气，手里的锅铲就忍不住想煎两块七分熟蜜炙厚肉排！'
+        speakerId: 'thorin_copperbeard',
+        speakerNameZh: '托林',
+        choiceMemoryNoteZh: '回响：浮空岛古龙石窑蜜炙秘谱与老狮鹫骑士历险',
+        text: '一闻见这股滚烫玄武岩火气，就想起浮空岛上那座古龙恒温石炉烤出的蜜炙厚肉排！'
       })
     ])
   }),
 
   Object.freeze({
     id: 'amb_v18_12_clear_radiant_breeze',
-    titleZh: '澄澈晴空与暖阳微风下的晒锅养油与游吟新章',
+    titleZh: '晴空整备',
     category: 'celestial_weather',
     weatherIds: Object.freeze(['clear_radiant_breeze', 'clear']),
     stratumFloor: null,
     nearbyHouseIds: Object.freeze([]),
     linkedSagaIds: Object.freeze(['saga_01_golden_country_chef', 'saga_12_four_companions_campfire_hotpot_memories']),
-    participants: Object.freeze(['npc_lorelei_wandering_diva', 'npc_senshi_rockstove', 'npc_chil_copperlock', 'kallen_oathbreaker']),
+    participants: Object.freeze(['npc_lorelei_wandering_diva', 'thorin_copperbeard', 'lyra_cindercandle', 'kallen_oathbreaker']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'npc_chil_copperlock', speakerNameZh: '奇尔·铜锁', text: '万里无云，连百丈外山脊上的哨塔旗帜都看得一清二楚！趁今天日头暖和微风干爽，赶紧把地下迷宫带出来的一身潮气晒透，顺便把火绒、绷带和钩索重新盘点一遍。' }),
-      Object.freeze({ speakerId: 'npc_senshi_rockstove', speakerNameZh: '森西·岩炉', text: '晴天晒被子，厨子晒铁锅！用滚水刷净锅底陈垢，放在正午太阳底下烘干水汽再薄薄擦上一层熟橄榄油，这样养出来的黑铁锅就算再下六层深渊也不会生半点红斑。' }),
-      Object.freeze({ speakerId: 'npc_lorelei_wandering_diva', speakerNameZh: '游吟歌姬罗蕾莱', text: '阳光穿过浮尘微风落在诸位擦剑养锅的肩头，可比王都歌剧院里那些矫揉造作的骑士剧动人多了——容我拨动鲁特琴弦，将这段烟火气十足的晴日行军也谱进新歌里吧。' }),
-      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '视野开阔意味着全队先攻与远距洞察皆占上风。养足精神，接下来的硬仗我们一鼓作气拿下。' }),
-      Object.freeze({ speakerId: 'npc_lorelei_wandering_diva', speakerNameZh: '游吟歌姬罗蕾莱', text: '有剑盾铮鸣作节拍、铁锅饭香作和弦，这一曲《烬冠晴风行》定能传唱四国酒馆！' })
+      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '碧空万里，百丈外山脊哨塔的旗号都瞧得真真切切！趁日头干爽赶紧晒透行囊潮气，清点钩索和火绒。' }),
+      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '行军铁锅也拿沸水刷净晒干、薄擦一层熟油，这样再进潮湿深穴也不怕生红锈。' }),
+      Object.freeze({ speakerId: 'npc_lorelei_wandering_diva', speakerNameZh: '游吟歌姬罗蕾莱', text: '暖阳清风落在诸位擦剑晒囊的肩头，比王城戏台上的排场动人多了，正合拨弦谱进新曲。' }),
+      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '视野开阔则远近戒备皆占上风。养足精神，一鼓作气赶赴前路。' })
     ]),
     worldFlagEchoes: Object.freeze([
       Object.freeze({
@@ -6992,29 +7452,27 @@ export const AMBIENT_WEATHER_AND_STRATUM_PARTY_DIALOGUES_V18 = Object.freeze([
         triggerFlags: Object.freeze(['saga_01', 'saga_06', 'saga_09', 'v18_enc_34', 'v18_enc_36']),
         speakerId: 'npc_lorelei_wandering_diva',
         speakerNameZh: '游吟歌姬罗蕾莱',
-        choiceMemoryNoteZh: '回响：罗蕾莱将玩家此前在四国与地下迷宫缔结的契约谱入跨邦叙事长歌',
-        text: '如今我在橡木桶旅店与灰港码头弹唱领队化解迷宫危机、撮合跨邦美食契约的诗篇时，台下冒险者们都会齐声合唱副歌，你们的名字早已是晴空下最响亮的风向标啦！'
+        choiceMemoryNoteZh: '回响：罗蕾莱将旅途义举谱入四国酒馆传唱的叙事长歌',
+        text: '如今我在白鸥港与橡木桶旅店弹唱诸位排难解纷的诗篇时，满堂旅人都会拍案合唱副歌呢！'
       })
     ])
   }),
 
-  // --- Part B: 12 Subterranean 6-Strata & Dungeon Meshi Village House Dialogues ---
   Object.freeze({
     id: 'amb_v18_13_f1_sunken_royal_cottage',
-    titleZh: 'F1 天窗漏光青苔旧街与半沉旧王都双层半木石屋',
+    titleZh: '天窗旧街',
     category: 'subterranean_stratum_village',
     weatherIds: Object.freeze([]),
     stratumFloor: 1,
     stratumId: 'stratum_1_skylight_moss_ruin_graveyard',
     nearbyHouseIds: Object.freeze(['sunken_royal_stone_cottage']),
     linkedSagaIds: Object.freeze(['saga_03_living_armor_old_veteran']),
-    participants: Object.freeze(['npc_laio_ironcauldron', 'npc_chil_copperlock', 'kallen_oathbreaker', 'npc_maru_starleaf']),
+    participants: Object.freeze(['serina_starash', 'kallen_oathbreaker', 'thorin_copperbeard', 'lyra_cindercandle']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'npc_maru_starleaf', speakerNameZh: '玛露·星叶', text: '原来这就是地下一层——根本不是阴森死板的地牢石盒子嘛！头顶塌陷的天窗漏下束束阳光，巨树须根缠绕着整条青苔石板旧街，连双层半木石屋的雕花窗棂和歪斜铁艺门牌都保存得完好无损！' }),
-      Object.freeze({ speakerId: 'npc_laio_ironcauldron', speakerNameZh: '莱奥·铁釜', text: '你看那栋半沉石屋的壁炉烟道和门前小菜畦，当年地面古镇整体下陷进地壳空腔后，居民们曾在这里依靠天窗雨水和耐阴作物继续生活了好几代人，直到深层魔素上涌才迁往别处。' }),
-      Object.freeze({ speakerId: 'npc_chil_copperlock', speakerNameZh: '奇尔·铜锁', text: '怀旧归怀旧，进门前先看我手势！旧王都石屋的橡木门槛底下最爱藏老式防盗翻板和筑巢的浅层史莱姆，让我先用探针把门栓摸清楚再推门。' }),
-      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '二楼橡木露台视野绝佳，壁炉结构也还稳固，清扫干净便是极佳的第一层休整据点。' }),
-      Object.freeze({ speakerId: 'npc_maru_starleaf', speakerNameZh: '玛露·星叶', text: '能在地底下住进有壁炉、有阳光天窗的老石屋，总比睡冰冷潮湿的乱石坑幸福一百倍！' })
+      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '深井一层并非死寂墓道——塌陷天窗漏下束束日光，古树须根缠着青苔石街，连双层半木石屋的雕花窗棂都完好如初。' }),
+      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '看屋檐烟道与门前旧菜畦，昔年古镇缓降入地脉空腔后，街坊们曾借天窗雨水在此生息过数代人。' }),
+      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '进门先慢半步！老石屋橡木门槛底下最爱藏旧式翻板机关，等我拿铁钎探实门栓再推门。' }),
+      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '二楼木露台视野开阔、壁炉尚稳，清扫一番便是稳妥的浅层据点。' })
     ]),
     worldFlagEchoes: Object.freeze([
       Object.freeze({
@@ -7022,28 +7480,27 @@ export const AMBIENT_WEATHER_AND_STRATUM_PARTY_DIALOGUES_V18 = Object.freeze([
         triggerFlags: Object.freeze(['saga_03', 'v18_enc_35', 'sunken_barracks', 'margaret']),
         speakerId: 'kallen_oathbreaker',
         speakerNameZh: '凯伦',
-        choiceMemoryNoteZh: '回响：在旧兵营寻获老兵哈罗德未寄出的家书并送还地表遗孀玛格丽特婆婆',
-        text: '看街角那块近卫巡逻路牌——正是老兵哈罗德家书里提过的旧王都北街口。幸亏领队替他把迟到半个世纪的冬袜与平安信带回了家，这片旧街的英魂如今也算安息了。'
+        choiceMemoryNoteZh: '回响：在旧兵营寻获老兵未寄家书并送还地表遗孀玛格丽特婆婆',
+        text: '街角那块近卫路牌正是老兵家书里提过的北街口，迟到四十年的平安信既已归家，旧街忠魂也该安息了。'
       })
     ])
   }),
 
   Object.freeze({
     id: 'amb_v18_14_f1_guild_relay_outpost',
-    titleZh: 'F1 冒险者公会地下补给木屋的悬赏账本与盲盒忠告',
+    titleZh: '深井哨屋',
     category: 'subterranean_stratum_village',
     weatherIds: Object.freeze([]),
     stratumFloor: 1,
     stratumId: 'stratum_1_skylight_moss_ruin_graveyard',
     nearbyHouseIds: Object.freeze(['adventurer_guild_relay_outpost_house']),
     linkedSagaIds: Object.freeze(['saga_04_greysail_mimic_smuggling_case', 'saga_02_otherworlder_hoshino_pocketwatch']),
-    participants: Object.freeze(['npc_night_owl_cid', 'npc_elena_silverfeather', 'npc_chil_copperlock', 'thorin_copperbeard']),
+    participants: Object.freeze(['npc_night_owl_cid', 'npc_elena_silverfeather', 'kallen_oathbreaker', 'thorin_copperbeard']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'npc_night_owl_cid', speakerNameZh: '夜枭席德', text: '哟，这不是咱们剑湾最红火的精锐小队嘛！欢迎光临一层公会中继补给木屋——解毒草、火把油、磨刀石应有尽有，要不要顺便挑一只刚从三层运河捞上来的惊喜遗物匣？' }),
-      Object.freeze({ speakerId: 'npc_chil_copperlock', speakerNameZh: '奇尔·铜锁', text: '少拿你那套紫绒盲盒忽悠人了席德！上回铜齿团的新人差点被混在货堆里的小拟态蟹夹肿鼻子，没用真眼敲过音叉之前我可一个铜板都不掏！' }),
-      Object.freeze({ speakerId: 'npc_elena_silverfeather', speakerNameZh: '艾琳娜·银羽', text: '补给木屋墙上的探窟留言板倒是很实在，苍穹白翼团刚更新了二层暗河涨水与四层铠甲巡逻路线，我们也把沿途排除了陷阱的岔道标上去吧，能救不少后辈性命。' }),
-      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '这规矩地道！地下讨生活靠的就是前人栽树后人乘凉，我再往公用柴堆里添两捆耐烧松明子。' }),
-      Object.freeze({ speakerId: 'npc_night_owl_cid', speakerNameZh: '夜枭席德', text: '嘿嘿，跟讲义气的行家做买卖就是痛快，给你们按公会老主顾内部价打八五折！' })
+      Object.freeze({ speakerId: 'npc_night_owl_cid', speakerNameZh: '夜枭席德', text: '哟，四国有名有号的精锐小队光临一层公会中继木屋！解毒草、火把油、磨刀石俱全，可要顺手挑只三层运河捞上来的古旧封泥匣？' }),
+      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '未验明合页与呼吸孔的旧木匣少碰为妙，上回新晋探窟队便在货堆里吃过寄居伪箱的亏。' }),
+      Object.freeze({ speakerId: 'npc_elena_silverfeather', speakerNameZh: '艾琳娜', text: '哨屋墙上的探窟留言板倒很实在，前队刚标出二层暗河涨水与四层巡逻甲路线，我们也把排清的险道补画上去吧。' }),
+      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '这规矩地道！地下讨生活就靠前人栽树后人乘凉，我再往公用柴堆添两捆干松明。' })
     ]),
     worldFlagEchoes: Object.freeze([
       Object.freeze({
@@ -7051,86 +7508,83 @@ export const AMBIENT_WEATHER_AND_STRATUM_PARTY_DIALOGUES_V18 = Object.freeze([
         triggerFlags: Object.freeze(['v18_enc_36', '19jewel', 'appraisal_charter', 'mimic_blindbox']),
         speakerId: 'npc_night_owl_cid',
         speakerNameZh: '夜枭席德',
-        choiceMemoryNoteZh: '回响：在地表下沉迷宫石门盲盒竞拍会上识破拟态箱并夺回十九钻怀表轮芯',
-        text: '自打领队在迷宫石门广场当着四大冒险团的面一眼点破三号拟态樟木盒、还只花底价就抱走了星野十九钻怀表轮芯，我现在进货可老实多啦，每只匣子都先拿黄油蒸汽熏一遍验明正身！'
+        choiceMemoryNoteZh: '回响：在石门旧物竞价会上识破拟态伪箱并寻获怀表擒纵轮芯',
+        text: '自打领队在石门广场一眼识破三号伪装樟木匣、用底价淘走十九石怀表轮芯，我如今收旧匣都先熏一遍艾烟才敢上架！'
       })
     ])
   }),
 
   Object.freeze({
     id: 'amb_v18_15_f2_bioluminescent_watermill_house',
-    titleZh: 'F2 荧光巨蕈溪谷与地下暗河木轮水车磨坊的生态奇景',
+    titleZh: '暗河水车',
     category: 'subterranean_stratum_village',
     weatherIds: Object.freeze([]),
     stratumFloor: 2,
     stratumId: 'stratum_2_bioluminescent_giant_mushroom_gorge',
     nearbyHouseIds: Object.freeze(['underground_stream_watermill_house']),
     linkedSagaIds: Object.freeze(['saga_09_slime_aqueduct_purification_project']),
-    participants: Object.freeze(['npc_senshi_rockstove', 'npc_laio_ironcauldron', 'npc_maru_starleaf', 'lyra_cindercandle']),
+    participants: Object.freeze(['lyra_cindercandle', 'serina_starash', 'thorin_copperbeard', 'kallen_oathbreaker']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '好美的幽蓝与翠绿荧光！两三丈高的伞盖巨蕈像撑开的星空大伞，暗河溪流推动木水车哗啦啦旋转，水珠溅在苔石上全都闪着点点星辉！' }),
-      Object.freeze({ speakerId: 'npc_senshi_rockstove', speakerNameZh: '森西·岩炉', text: '二层暗河水车磨坊可是整座浅层迷宫的生态肾脏。上游飘落的巨蕈孢子与矿物质经过水轮搅动充氧，养肥了河滩边的走路菇与净水史莱姆，而史莱姆又替暗河滤净了腐殖酸泥。' }),
-      Object.freeze({ speakerId: 'npc_laio_ironcauldron', speakerNameZh: '莱奥·铁釜', text: '而且磨坊石碾磨出来的荧光蕈麦粉自带一股淡淡的松茸奶油鲜香，拿来擀宽面条或者烙厚松饼根本不用额外放味精！' }),
-      Object.freeze({ speakerId: 'npc_maru_starleaf', speakerNameZh: '玛露·星叶', text: '哼，只要不是拿会自己迈着两条小短腿逃跑的蘑菇直接丢进我碗里，蕈麦松饼听起来倒还挺像正经精灵下午茶的。' }),
-      Object.freeze({ speakerId: 'npc_senshi_rockstove', speakerNameZh: '森西·岩炉', text: '真正懂料理的冒险者从不竭泽而渔，只取挡道过剩的成年菌株，留足幼苗，这座地下磨坊才能世世代代喂饱路人呐。' })
+      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '两三丈高的幽蓝荧光巨蕈像撑开的星伞，暗河推动橡木水车哗啦旋转，水花溅在苔石上亮晶晶的！' }),
+      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '这座二层暗河水车磨坊堪称浅层水脉的枢纽，水轮翻动替暗河增氧，河滩翠玉净水软泥又滤净了上游酸泥。' }),
+      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '老磨坊石碾磨出的烘蕈麦粉自带一股松木醇香，烙成厚麦饼比干硬军粮强出十倍！' }),
+      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '只取挡道成熟的菌株、留足幼苗不伤根脉，这间地下磨坊才能长久接济过路旅人。' })
     ]),
     worldFlagEchoes: Object.freeze([
       Object.freeze({
         echoId: 'echo_amb_15_watermill_shroom_unclogged',
         triggerFlags: Object.freeze(['v18_enc_33', 'watermill_shrooms', 'slime_gel_watermill', 'auto_shroom_slicer']),
-        speakerId: 'npc_senshi_rockstove',
-        speakerNameZh: '森西·岩炉',
-        choiceMemoryNoteZh: '回响：此前在F2暗河水车磨坊化解走路菇群堵渠危机或涂抹史莱姆润轴凝胶',
-        text: '听听这木水轮轻快匀称的哗啦水声！自从领队上次帮老麦肯化解了三十多只走路菇堵渠危机、调顺了水车主轴，如今磨坊屋檐下天天都挂满切得薄厚如一的香脆烘菇片！'
+        speakerId: 'thorin_copperbeard',
+        speakerNameZh: '托林',
+        choiceMemoryNoteZh: '回响：在二层暗河水车磨坊疏通菌群堵渠并润滑主轴',
+        text: '听这木水轮匀称轻快的转声！自打上次帮老磨工麦肯清通水渠、调顺主轴，檐下天天都挂满烘脆的香菇片！'
       })
     ])
   }),
 
   Object.freeze({
     id: 'amb_v18_16_f2_monster_gourmet_safe_lodge',
-    titleZh: 'F2 魔物料理猎人安全石庐的刷锅铁律与真香定律',
+    titleZh: '石庐夜炊',
     category: 'subterranean_stratum_village',
     weatherIds: Object.freeze([]),
     stratumFloor: 2,
     stratumId: 'stratum_2_bioluminescent_giant_mushroom_gorge',
     nearbyHouseIds: Object.freeze(['monster_gourmet_safe_camp_lodge']),
     linkedSagaIds: Object.freeze(['saga_01_golden_country_chef', 'saga_12_four_companions_campfire_hotpot_memories']),
-    participants: Object.freeze(['npc_senshi_rockstove', 'npc_maru_starleaf', 'npc_laio_ironcauldron', 'npc_chil_copperlock']),
+    participants: Object.freeze(['thorin_copperbeard', 'serina_starash', 'lyra_cindercandle', 'kallen_oathbreaker']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'npc_senshi_rockstove', speakerNameZh: '森西·岩炉', text: '进安全石庐第一件事：卸背囊、查鞋底、架铁锅！迷宫探险拼的不是谁剑舞得花哨，而是谁按时吃上了热菜热汤、睡足了整觉！' }),
-      Object.freeze({ speakerId: 'npc_maru_starleaf', speakerNameZh: '玛露·星叶', text: '我、我先声明啊，硬邦邦的压缩干粮我已经啃腻了没错，但如果锅里又飘出大蝎子钳子或者蝙蝠翅膀，我绝对——咦？这股浓郁的奶白鲜鸡汤混着焦香黄油蒜蓉味是怎么回事？！' }),
-      Object.freeze({ speakerId: 'npc_laio_ironcauldron', speakerNameZh: '莱奥·铁釜', text: '嘿嘿，锅底其实是去净毒囊后熬足半个时辰的大蝎子壳高汤，配上撕成鸡丝状的走路菇双足和手擀宽面，鲜得连舌头都能吞下去！玛露要不要先尝半小碗？' }),
-      Object.freeze({ speakerId: 'npc_maru_starleaf', speakerNameZh: '玛露·星叶', text: '……呜，好鲜！面条吸饱了高汤又滑又弹！再、再给我盛一满碗，多加两勺汤和白蘑菇丝！' }),
-      Object.freeze({ speakerId: 'npc_chil_copperlock', speakerNameZh: '奇尔·铜锁', text: '每次嘴上嫌弃得比谁都凶，动起勺子抢锅底倒比莱奥还利索。吃饱了记得轮流守夜，别全睡死过去！' })
+      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '进避风石庐头一桩规矩：卸背囊、查靴底、支铁锅！地底远征拼的不是花哨剑招，是顿顿有热汤、夜夜睡稳觉！' }),
+      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '冷硬干粮确实啃得腮帮发酸……咦，锅里这股醇厚鲜香混着焦蒜黄油气味是什么汤底？' }),
+      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '是按雷蒙老御厨本草方子熬的鲜蕈清汤，下了一把晒干的净水软泥粉条与手撕鲜菇丝，既暖胃又解乏。' }),
+      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '趁热吃饱，今夜按双岗轮值守门，天明再往三层水巷推进。' })
     ]),
     worldFlagEchoes: Object.freeze([
       Object.freeze({
         echoId: 'echo_amb_16_rookie_hotpot_reunion',
         triggerFlags: Object.freeze(['v18_event_03', 'saga_12', 'rookie', 'hotpot']),
-        speakerId: 'npc_laio_ironcauldron',
-        speakerNameZh: '莱奥·铁釜',
-        choiceMemoryNoteZh: '回响：在迷宫入口用热腾腾魔物火锅拯救饥寒交迫的新手小队',
-        text: '瞧石庐墙角整整齐齐码着的干柴和备用粗盐罐——那是上次被领队一锅热汤救活的新手冒险队特意背下来补齐的，一口热锅传下去的善意真让整座地下城都变暖了！'
+        speakerId: 'lyra_cindercandle',
+        speakerNameZh: '莱拉',
+        choiceMemoryNoteZh: '回响：在井口用热汤救济受冻新人探窟小队',
+        text: '瞧石庐墙角整整齐齐码着的干柴和粗盐罐，正是上次受我们一锅热汤接济的新人小队特意背下来补齐的。'
       })
     ])
   }),
 
   Object.freeze({
     id: 'amb_v18_17_f3_sunken_canal_bell_chapel',
-    titleZh: 'F3 沉没水乡遗城与地下运河尖顶小礼拜钟楼的安魂清音',
+    titleZh: '沉水钟楼',
     category: 'subterranean_stratum_village',
     weatherIds: Object.freeze([]),
     stratumFloor: 3,
     stratumId: 'stratum_3_sunken_canal_water_town',
     nearbyHouseIds: Object.freeze(['sunken_canal_bell_chapel']),
     linkedSagaIds: Object.freeze(['saga_06_dullahan_seventh_general_oath', 'saga_04_greysail_mimic_smuggling_case']),
-    participants: Object.freeze(['lyra_cindercandle', 'kallen_oathbreaker', 'serina_starash', 'npc_chil_copperlock']),
+    participants: Object.freeze(['lyra_cindercandle', 'kallen_oathbreaker', 'serina_starash', 'thorin_copperbeard']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '地下三层竟藏着整座完整的沉没威尼斯式水乡街巷……石拱桥跨过幽深静谧的地下运河，两岸半淹石屋窗台前还拴着腐朽的尖头木船，尖顶小礼拜钟楼的青铜古钟悬在水雾之上。' }),
-      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '运河水雾里萦绕着旧时代水乡居民未散的思乡执念，不过并无恶毒戾气。只要轻轻叩响礼拜堂的镇魂铜钟，清越泛音就能顺着水面抚平徘徊幽影。' }),
-      Object.freeze({ speakerId: 'npc_chil_copperlock', speakerNameZh: '奇尔·铜锁', text: '水乡石板码头也是水栖寄居宝箱怪和荧光河虾最喜欢的窝点。大家踩湿滑青苔石阶时留神脚下，别把趴在缆桩旁的伪装木箱当成垫脚石了。' }),
-      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '礼拜堂石墙坚固且只有一座单拱石桥相连，一夫当关万夫莫开，今夜若在此宿营极为稳妥。' }),
-      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '那我在钟楼祭坛前点起一盏暖黄蜂蜡风灯，替沉睡在水底百年的旧城街坊守一夜微光。' })
+      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '地下三层竟保存着整片沉水石桥街巷，拱桥跨过幽静暗渠，尖顶礼拜钟楼的青铜古钟仍悬在水雾之上。' }),
+      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '水雾里萦绕着旧城街坊未散的思乡余念，并无凶戾之气，轻叩镇魂铜钟便能抚平徘徊幽影。' }),
+      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '水巷石阶湿滑，缆桩旁常趴着伪装成旧货箱的寄居甲壳怪，落脚前先看准合页。' }),
+      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '礼拜堂石墙厚实且仅有一座单拱桥相连，易守难攻，适合整备歇脚。' })
     ]),
     worldFlagEchoes: Object.freeze([
       Object.freeze({
@@ -7138,57 +7592,55 @@ export const AMBIENT_WEATHER_AND_STRATUM_PARTY_DIALOGUES_V18 = Object.freeze([
         triggerFlags: Object.freeze(['saga_06', 'sunken_vestry', 'caius', 'dullahan']),
         speakerId: 'lyra_cindercandle',
         speakerNameZh: '莱拉',
-        choiceMemoryNoteZh: '回响：在沉没圣器室查明第七军团白百合骑士团护民殿后的真相',
-        text: '礼拜堂长椅背面刻着的那朵微小银百合纹章，与领队先前查证的凯乌斯大团长护送水乡妇孺撤离的密档完全吻合——原来这座钟楼正是当年掩护百姓平安转移的最后一道灯塔。'
+        choiceMemoryNoteZh: '回响：在沉没圣器室查明第三十一戍卫营护民殿后军令',
+        text: '长椅背面刻着的双叶白百合纹章，与断桥税官凯索核对的戍卫营撤民底档完全吻合，此处正是当年殿后的最后灯塔。'
       })
     ])
   }),
 
   Object.freeze({
     id: 'amb_v18_18_f3_orc_forager_granary_hut',
-    titleZh: '地下半兽人木栅储粮棚屋的岩洞蓝纹酪与熏肉盛情',
+    titleZh: '木栅酪坊',
     category: 'subterranean_stratum_village',
     weatherIds: Object.freeze([]),
     stratumFloor: 3,
     stratumId: 'stratum_3_sunken_canal_water_town',
     nearbyHouseIds: Object.freeze(['orc_forager_timber_granary_hut']),
     linkedSagaIds: Object.freeze(['saga_01_golden_country_chef']),
-    participants: Object.freeze(['npc_groom_orc_chef', 'npc_senshi_rockstove', 'npc_laio_ironcauldron', 'thorin_copperbeard']),
+    participants: Object.freeze(['npc_groom_orc_chef', 'thorin_copperbeard', 'kallen_oathbreaker', 'lyra_cindercandle']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'npc_groom_orc_chef', speakerNameZh: '友善半兽人厨师格鲁姆', text: '哈哈，贵客临门！快进咱这木栅储粮棚屋歇歇脚！别看外头木头粗犷，里头地窖可是恒温十二度的天然熟成室，挂满了果木熏魔物火腿和刚满三年的青霉蓝纹羊奶酪轮！' }),
-      Object.freeze({ speakerId: 'npc_senshi_rockstove', speakerNameZh: '森西·岩炉', text: '格鲁姆主厨这套地下食材保存手艺，老夫每次来都要佩服三分。没有盐渍和发酵奶酪储备，再强壮的部族也没法在不见天日的深层迷宫繁衍生息。' }),
-      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '嘶——这熏肋排切开油汪汪的红白大理石花纹，再抹上一厚片微臭回甘的蓝纹奶酪夹进烤硬麦饼里，配黑啤简直是神仙日子！' }),
-      Object.freeze({ speakerId: 'npc_laio_ironcauldron', speakerNameZh: '莱奥·铁釜', text: '格鲁姆师傅，棚屋梁上挂着的那串暗金色风干香肠，难道是用去毒后的地穴双足飞龙颈肉灌的？！肉香浓郁得让人移不开眼啊！' }),
-      Object.freeze({ speakerId: 'npc_groom_orc_chef', speakerNameZh: '友善半兽人厨师格鲁姆', text: '好眼力！只要遵守地下不抢猎场、不毁幼崽的规矩，来我棚屋交朋友的冒险者管够品尝！' })
+      Object.freeze({ speakerId: 'npc_groom_orc_chef', speakerNameZh: '半兽人烘焙师格鲁姆', text: '贵客临门，快进木栅粮棚歇脚！里头地窖凉爽恒温，挂满果木熏火腿和窖足三年的青纹羊奶酪轮！' }),
+      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '嘶——这熏肋排油润紧实，再抹一厚片微咸回甘的岩洞奶酪夹进石窑硬麦饼里，配黑麦酒真是绝了！' }),
+      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '没有盐渍熏肉与窖藏乳酪手艺，再悍勇的部族也难在不见天日的岩层安稳扎根。' }),
+      Object.freeze({ speakerId: 'npc_groom_orc_chef', speakerNameZh: '半兽人烘焙师格鲁姆', text: '只要守住不毁幼崽、不抢猎场的规矩，来我棚屋歇脚的旅人管够品尝！' })
     ]),
     worldFlagEchoes: Object.freeze([
       Object.freeze({
         echoId: 'echo_amb_18_ironpot_cheese_contest',
         triggerFlags: Object.freeze(['v18_enc_34', 'v18_event_09', 'blue_cheese', 'royal_pantry_chain']),
         speakerId: 'npc_groom_orc_chef',
-        speakerNameZh: '友善半兽人厨师格鲁姆',
-        choiceMemoryNoteZh: '回响：在地下铁锅品鉴赛与格鲁姆和森西共烹蓝纹酪浓煲或打通跨邦御膳供应链',
-        text: '自从领队在铁锅品鉴赛上一举夺魁、帮咱把岩洞蓝纹奶酪卖进了地表流亡御厨雷蒙的百味膳房，部族里的小伙子们现在天天抢着学揉奶酪，再没人想着去地面抢商队啦！'
+        speakerNameZh: '半兽人烘焙师格鲁姆',
+        choiceMemoryNoteZh: '回响：协助格鲁姆将岩洞熟成乳酪打通至地表驿站膳房商路',
+        text: '自打领队帮咱把岩洞熟成奶酪卖进地表雷蒙老总厨的驿站膳房，族里年轻人天天抢着学揉奶酪，再没人提劫掠商队了！'
       })
     ])
   }),
 
   Object.freeze({
     id: 'amb_v18_19_f4_dwarven_geothermal_smithy',
-    titleZh: 'F4 矮人地热铁匠石屋里的精金重盾与传世炒锅之争',
+    titleZh: '地热锻屋',
     category: 'subterranean_stratum_village',
     weatherIds: Object.freeze([]),
     stratumFloor: 4,
     stratumId: 'stratum_4_dwarven_geothermal_terraces',
     nearbyHouseIds: Object.freeze(['dwarven_geothermal_smithy_cabin']),
     linkedSagaIds: Object.freeze(['saga_10_dungeon_cleaner_unmovable_brick_cipher']),
-    participants: Object.freeze(['thorin_copperbeard', 'npc_senshi_rockstove', 'npc_master_mason_ragna', 'npc_chil_copperlock']),
+    participants: Object.freeze(['thorin_copperbeard', 'npc_master_mason_ragna', 'kallen_oathbreaker', 'serina_starash']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '深吸一口这滚烫纯正的地热岩浆炉火味儿！地下四层的矮人地热铁匠石屋直接引地脉真火入风箱，不用添半块焦炭就能把精金烧到通体亮橘色，真是锤炼神兵的宝地！' }),
-      Object.freeze({ speakerId: 'npc_senshi_rockstove', speakerNameZh: '森西·岩炉', text: '神兵一年未必碰上一回死斗，好锅可是一日三餐都离不得！依老夫看，上好的秘银精金拿来千锤百炼打一口受热均匀、永不粘底的圆底中华大炒锅，才是对矮人锻造术最高的致敬！' }),
-      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '……你拿宗师级精金锭打炒锅这话要是让铜砧长老听见，胡子能气得翘上天！不过话说回来，你那口精金锅煎出来的魔物牛排确实外焦里嫩没得挑……' }),
-      Object.freeze({ speakerId: 'npc_master_mason_ragna', speakerNameZh: '营造大匠拉格娜', text: '你俩别争铁锅还是铁盾了，先瞧瞧这座锻屋的地基——每一块玄武条石都刻着第四层迷宫自愈符文，这可是三百年前古矮人与迷宫魔导士合筑的活体工坊遗珍。' }),
-      Object.freeze({ speakerId: 'npc_chil_copperlock', speakerNameZh: '奇尔·铜锁', text: '只要你们别把我的精细开锁钩丢进地热炉里回火，打锅打盾我都双手赞成，顺便借炉边余温烘烤几片肉干！' })
+      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '好纯正的地热炉火味！四层矮人锻屋直接引地脉真火入风箱，不添焦炭就能把青纹银与山铜烧透，真是锤炼重兵的宝地！' }),
+      Object.freeze({ speakerId: 'npc_master_mason_ragna', speakerNameZh: '营造大匠拉格娜', text: '再瞧这座锻屋的地基——每块玄武条石都刻着初代营造司的自愈榫卯铭文，历经三百年沉降依旧严丝合缝。' }),
+      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '借地热余温正好替全队修整卷刃护甲、烘烤干粮肉脯。' }),
+      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '炉台铭文与上层排水暗渠同出一脉，足见昔年铜砧工匠营造之精密。' })
     ]),
     worldFlagEchoes: Object.freeze([
       Object.freeze({
@@ -7196,73 +7648,71 @@ export const AMBIENT_WEATHER_AND_STRATUM_PARTY_DIALOGUES_V18 = Object.freeze([
         triggerFlags: Object.freeze(['saga_10', 'ashlar_golem', 'unmovable_brick', 'shortcut_network']),
         speakerId: 'npc_master_mason_ragna',
         speakerNameZh: '营造大匠拉格娜',
-        choiceMemoryNoteZh: '回响：校准暴走方石魔像并破译地下迷宫不移砖石捷径网',
-        text: '多亏领队先前破译了工匠会馆的不移砖石密文、校准了清道夫魔像，如今四层锻屋通往浅层与五层的暗门捷径全都对咱们敞开，省下了至少两天的冤枉路！'
+        choiceMemoryNoteZh: '回响：校准方石魔像并破译营造会馆不移砖石捷径网',
+        text: '多亏领队破译了会馆的不移砖石密文、校准了维护石偶，如今四层锻屋通往上下的检修捷径已尽数敞开！'
       })
     ])
   }),
 
   Object.freeze({
     id: 'amb_v18_20_f4_living_armor_corridor_echo',
-    titleZh: 'F4 活动铠甲回廊与守印人古宅前的软体群居生态大发现',
+    titleZh: '古廊空甲',
     category: 'subterranean_stratum_village',
     weatherIds: Object.freeze([]),
     stratumFloor: 4,
     stratumId: 'stratum_4_dwarven_geothermal_terraces',
     nearbyHouseIds: Object.freeze(['ancient_seal_keeper_courtyard_manor']),
     linkedSagaIds: Object.freeze(['saga_03_living_armor_old_veteran']),
-    participants: Object.freeze(['npc_laio_ironcauldron', 'npc_maru_starleaf', 'npc_chil_copperlock', 'npc_senshi_rockstove']),
+    participants: Object.freeze(['kallen_oathbreaker', 'serina_starash', 'thorin_copperbeard', 'lyra_cindercandle']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'npc_chil_copperlock', speakerNameZh: '奇尔·铜锁', text: '嘘——听见走廊两侧立着的全身板甲里传出轻微的嗡鸣和吸盘蠕动声了吗？那可不是被亡灵附体的鬼魂，而是第四层特产的群居拟态魔物【活动铠甲】！' }),
-      Object.freeze({ speakerId: 'npc_laio_ironcauldron', speakerNameZh: '莱奥·铁釜', text: '没错！其实每一副活动铠甲都是由几十只像贻贝与鲍鱼一样的软体生物吸附在铁甲关节内侧，彼此首尾相连模拟人类肌肉收缩才站起来挥剑的！既然本质是贝类，那撬开甲片用蒜蓉白酒清蒸一定非常鲜美——' }),
-      Object.freeze({ speakerId: 'npc_maru_starleaf', speakerNameZh: '玛露·星叶', text: '停停停！绝对不准吃会站起来拿双手大剑砍人的铁锈铠甲！听见没有！光是想象从头盔护面里撬贝壳肉我就已经起了一身鸡皮疙瘩了！' }),
-      Object.freeze({ speakerId: 'npc_senshi_rockstove', speakerNameZh: '森西·岩炉', text: '若是不想跟成群结队的活动铠甲硬拼损耗兵刃，点起一束苦艾驱虫安魂草烟就能让甲壳内壁怕苦的软体群瞬间缩壳休眠，既省力又不毁古甲。' }),
-      Object.freeze({ speakerId: 'npc_laio_ironcauldron', speakerNameZh: '莱奥·铁釜', text: '好吧，尊重玛露的心理承受极限……不过只留两片甲肘软肉做个白灼科研对照总可以吧？' })
+      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '留神走廊两侧立着的旧制全身板甲，关节内侧有轻微吸盘摩擦声，那是群居拟态软体贝聚成一体的活动铠甲。' }),
+      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '它们并非死灵怨魂，而是吸附在铁甲搭扣内壁借收缩力挥剑的穴居贝群，钝击硬砸反而会损毁古甲内衬。' }),
+      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '点一束苦艾松脂草烟顺风吹入甲缝，畏苦的软体群便会自行缩壳休眠，既免死斗又不伤旧兵遗物。' }),
+      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '旧制卫戍甲的锁骨第三颗承重销正是受力关节，挑开销钉便能让失控铁甲当场散架！' })
     ]),
     worldFlagEchoes: Object.freeze([
       Object.freeze({
         echoId: 'echo_amb_20_orchard_living_armor_wardens',
         triggerFlags: Object.freeze(['saga_03', 'v18_enc_35', 'living_armor', 'one_armed']),
-        speakerId: 'npc_chil_copperlock',
-        speakerNameZh: '奇尔·铜锁',
-        choiceMemoryNoteZh: '回响：用苦艾安魂烟收服失控活动铠甲或见证独臂老兵活动铠甲守护门扉',
-        text: '你看门廊右边那具胸甲系着金果枝条的活动铠甲居然没拔剑，反而给我们让开了路——看来领队在黄金乡果园帮独臂老兵整编护园铁甲队的事迹，连这层的铠甲群落都产生共鸣了！'
+        speakerId: 'kallen_oathbreaker',
+        speakerNameZh: '凯伦',
+        choiceMemoryNoteZh: '回响：以苦艾烟安抚旧哨廊空甲并见证独臂老兵旧甲护园',
+        text: '门廊右侧那具系着金果枝条的旧甲主动收剑让路了——看来五层田庄护园铁甲的善举，连这一层的古甲群落也记得。'
       })
     ])
   }),
 
   Object.freeze({
     id: 'amb_v18_21_f5_golden_country_farmhouse',
-    titleZh: 'F5 深层黄金乡地下田园农舍的导光暖阳与植物绵羊牧歌',
+    titleZh: '地下田庄',
     category: 'subterranean_stratum_village',
     weatherIds: Object.freeze([]),
     stratumFloor: 5,
     stratumId: 'stratum_5_buried_golden_country_pastoral',
     nearbyHouseIds: Object.freeze(['buried_golden_village_farmhouse']),
     linkedSagaIds: Object.freeze(['saga_01_golden_country_chef', 'saga_03_living_armor_old_veteran']),
-    participants: Object.freeze(['npc_golden_orchard_keeper_thio', 'npc_senshi_rockstove', 'npc_maru_starleaf', 'lyra_cindercandle']),
+    participants: Object.freeze(['npc_golden_orchard_keeper_thio', 'lyra_cindercandle', 'serina_starash', 'thorin_copperbeard']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'npc_maru_starleaf', speakerNameZh: '玛露·星叶', text: '明明已经深入地底几百尺，推开石门居然是一望无际的金色麦浪、白墙红瓦的田园石砌农舍，还有暖洋洋的日光洒在果树上！要不是抬头能看见穹顶镶嵌的巨大导光魔晶，我真以为穿回地面春天的庄园了！' }),
-      Object.freeze({ speakerId: 'npc_golden_orchard_keeper_thio', speakerNameZh: '黄金乡守园人提奥', text: '欢迎来到地下五层黄金乡田园村落，远道而来的旅人。百年来先祖引地热暖脉稳住土壤地温，借七棱导光晶接引天光，才在深渊腹地守住了这片能种出日耀金果与巴罗梅茨植物绵羊的世外桃源。' }),
-      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '枝头上那些裹着金白软绒的小果实真的像初生小羊羔一样在轻轻摇尾巴咩咩叫呢！摸起来像晒足了太阳的云朵一样暖和！' }),
-      Object.freeze({ speakerId: 'npc_senshi_rockstove', speakerNameZh: '森西·岩炉', text: '有耕田、有果树、有炊烟袅袅的农家石灶，这才是迷宫生态最深邃动人的模样——再险恶的地下深渊，只要有人用心耕耘料理，就能扎下生生不息的根。' }),
-      Object.freeze({ speakerId: 'npc_golden_orchard_keeper_thio', speakerNameZh: '黄金乡守园人提奥', text: '农舍井水里冰镇着刚摘的甜金果与清甜果酒，诸位尽管在葡萄架下歇息补给，把这里当成自家的田园便是。' })
+      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '深入地底数百尺，推开石门竟是金黄麦浪与白墙石砌农舍，穹顶七棱导光晶洒下的暖光与春日庄园一般无二。' }),
+      Object.freeze({ speakerId: 'npc_golden_orchard_keeper_thio', speakerNameZh: '守园人提奥', text: '欢迎来到五层金穗田庄。先祖引地热暖脉稳住土温，借导光晶接引天光，才在深处守住这片金果与绵羊果藤园。' }),
+      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '藤架上裹着金白软绒的巴罗梅茨荚果真像温顺小羊羔一样暖和！' }),
+      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '有麦田、有果树、有冒着炊烟的农家石灶，再深的地底只要有人用心耕种便断不了生机！' })
     ]),
     worldFlagEchoes: Object.freeze([
       Object.freeze({
         echoId: 'echo_amb_21_barometz_harvest_festival',
         triggerFlags: Object.freeze(['v18_enc_35', 'barometz_shawl', 'golden_country', 'saga_01']),
         speakerId: 'npc_golden_orchard_keeper_thio',
-        speakerNameZh: '黄金乡守园人提奥',
-        choiceMemoryNoteZh: '回响：在F5黄金乡农舍协助修剪巴罗梅茨绒毛并嫁接日耀金果丰收祭',
-        text: '快瞧向阳坡那排枝头沉甸甸压弯了腰的赤金果实——那正是领队在丰收祭亲手替我剪绒嫁接的母株，今年结出的果脯甜度创下了农舍五十年来的头一份！'
+        speakerNameZh: '守园人提奥',
+        choiceMemoryNoteZh: '回响：在五层田庄协助修剪植物羊绒毛并嫁接金果母株',
+        text: '向阳坡那排压弯枝头的赤金甜果，正是领队在丰收祭亲手替我嫁接的母株，今年甜度创了五十年头一份！'
       })
     ])
   }),
 
   Object.freeze({
     id: 'amb_v18_22_f5_alchemist_hermit_tower',
-    titleZh: 'F5 隐居炼金术士地下观测圆塔屋的迷宫脉搏与水银棱镜',
+    titleZh: '崖壁圆塔',
     category: 'subterranean_stratum_village',
     weatherIds: Object.freeze([]),
     stratumFloor: 5,
@@ -7271,11 +7721,10 @@ export const AMBIENT_WEATHER_AND_STRATUM_PARTY_DIALOGUES_V18 = Object.freeze([
     linkedSagaIds: Object.freeze(['saga_02_otherworlder_hoshino_pocketwatch', 'saga_05_petrified_gorge_cockatrice_mirror', 'saga_07_mandrake_midnight_choir_earmuffs']),
     participants: Object.freeze(['npc_hoshino_stargazer', 'npc_blind_artisan_tobias', 'serina_starash', 'lyra_cindercandle']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '这座建在五层崖壁上的地下炼金观测圆塔屋设计得太精妙了——黄铜潜望镜筒直通穹顶导光晶，书架上整整齐齐记录着整座地下六层迷宫过去两百年的地脉呼吸与生态迁徙曲线！' }),
-      Object.freeze({ speakerId: 'npc_hoshino_stargazer', speakerNameZh: '星野·观星司', text: '看桌案上这幅手绘等高剖面图：迷宫并非杂乱无章的陷阱窟，而是一座像活体森林一样层层循环的垂直生态圈——浅层落叶与雨露滋养二层巨蕈，三层暗河灌溉五层农庄，唯有第六层魔晶核过载时才会失衡暴走。' }),
-      Object.freeze({ speakerId: 'npc_blind_artisan_tobias', speakerNameZh: '盲眼银镜匠托比亚斯', text: '圆塔窗台上这几面水银偏光凸透镜打磨得极见功力，弧度分毫不差，不仅能聚光培育珍稀曼德拉药草，关键时刻还能拆下来反制深渊魔眼。' }),
-      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '温室角落的木架上还挂着好几副厚实的巴罗梅茨绒隔音耳罩呢，看来塔主人平时没少照料爱在半夜练四声部合唱的曼德拉草！' }),
-      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '把这里的炼金笔记与星野阁下的微积分方程对照演算，我们对下一层魔晶深渊的阵眼破绽已了然于胸。' })
+      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '嵌在五层崖壁上的观测圆塔黄铜潜望筒直通导光晶，架上详尽记满了六层深井两百年来的地脉消长图谱。' }),
+      Object.freeze({ speakerId: 'npc_hoshino_stargazer', speakerNameZh: '星野司辰', text: '看案头这幅等高剖面图：浅层雨露滋养二层巨蕈，三层暗河灌溉五层麦庄，唯独第六层晶核过载时方会震荡失衡。' }),
+      Object.freeze({ speakerId: 'npc_blind_artisan_tobias', speakerNameZh: '盲眼银镜匠托比亚斯', text: '窗台这几面水银凸镜弧度极准，既可聚光培育草药，紧要时亦可反制凶兽石化凶光。' }),
+      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '木架上还挂着几副厚实的巴罗梅茨绒隔音耳罩，塔主人平日定没少照料半夜啼鸣的曼德拉草。' })
     ]),
     worldFlagEchoes: Object.freeze([
       Object.freeze({
@@ -7283,15 +7732,15 @@ export const AMBIENT_WEATHER_AND_STRATUM_PARTY_DIALOGUES_V18 = Object.freeze([
         triggerFlags: Object.freeze(['saga_07', 'v18_event_08', 'mandrake', 'earmuffs']),
         speakerId: 'lyra_cindercandle',
         speakerNameZh: '莱拉',
-        choiceMemoryNoteZh: '回响：子夜曼德拉四声部合唱团奇遇与隔音绒耳罩无损采药抉择',
-        text: '上次领队带着耳鸣药徒皮普戴上隔音绒耳罩、顺着节拍无损采收曼德拉主根的法子，跟这座圆塔屋羊皮卷第七页记载的《温柔园艺采收律》简直不谋而合！'
+        choiceMemoryNoteZh: '回响：戴隔音绒耳罩配合温红茶无损采收曼德拉主根',
+        text: '上次带着药徒皮普戴隔音耳罩、浇温蜂蜜红茶无损采药的法子，与塔中羊皮卷记载的古法不谋而合！'
       })
     ])
   }),
 
   Object.freeze({
     id: 'amb_v18_23_f6_mana_crystal_abyss_approach',
-    titleZh: 'F6 狂乱魔导士魔晶深渊与守印人古宅前的终局整备',
+    titleZh: '深渊古宅',
     category: 'subterranean_stratum_village',
     weatherIds: Object.freeze([]),
     stratumFloor: 6,
@@ -7300,49 +7749,47 @@ export const AMBIENT_WEATHER_AND_STRATUM_PARTY_DIALOGUES_V18 = Object.freeze([
     linkedSagaIds: Object.freeze(['saga_10_dungeon_cleaner_unmovable_brick_cipher', 'saga_02_otherworlder_hoshino_pocketwatch']),
     participants: Object.freeze(['serina_starash', 'kallen_oathbreaker', 'npc_hoshino_stargazer', 'thorin_copperbeard']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '踏入地下第六层的瞬间，连重力与回声都变得沉凝了。四周高达十丈的紫金魔晶柱正随着迷宫核心书灵的心跳一明一暗，那座嵌在晶壁间的守印人围院古宅便是深渊腹地最后的宁静港湾。' }),
-      Object.freeze({ speakerId: 'npc_hoshino_stargazer', speakerNameZh: '星野·观星司', text: '狂乱魔导士当年为了把失落的黄金乡永远保存在时间夹缝里，才用整座深渊魔晶脉络锁死了地底法则。我们不必摧毁支撑五层农庄的生态地脉，只需斩断过载失控的狂暴逆铭节点。' }),
-      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '说得对！要是把五层提奥的果园和三层格鲁姆的奶酪窖一块儿震塌了，老子第一个不答应！重弩和破甲锤我都上满精金油了，专敲邪阵硬骨头！' }),
-      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '守印人古宅院墙刻满上古隔魔正铭，足以隔绝深渊炎龙的威压窥探。在此检查好护甲魔核镶嵌与药剂，一战定乾坤。' }),
-      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '从碎石水车峡谷走到第六层魔晶深渊王座前，这一路攒下的学识与羁绊，今日正好尽数亮剑。' })
+      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '踏入第六层的瞬间回声沉凝，十丈高的紫金魔晶柱随地脉核心明灭，嵌在晶壁间的守印人古宅便是最后的避风院落。' }),
+      Object.freeze({ speakerId: 'npc_hoshino_stargazer', speakerNameZh: '星野司辰', text: '不必摧毁支撑五层田庄的地脉主轴，只需斩断过载失控的逆铭阵眼即可平息暴走。' }),
+      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '说得对！绝不能把五层提奥的果园和三层格鲁姆的酪窖震塌了！重弩和破甲锤已上满油，专敲逆铭硬骨头！' }),
+      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '古宅院墙刻满隔魔正铭，在此核查护甲与药剂，一战定乾坤。' })
     ]),
     worldFlagEchoes: Object.freeze([
       Object.freeze({
         echoId: 'echo_amb_23_sunken_spire_truth',
         triggerFlags: Object.freeze(['saga_02', 'saga_10', 'sunken_spire', 'v18_enc_36']),
         speakerId: 'npc_hoshino_stargazer',
-        speakerNameZh: '星野·观星司',
-        choiceMemoryNoteZh: '回响：解开星野沉没尖塔真相与十九石星盘时空阻尼术式',
-        text: '怀表十九钻齿轮已与古宅庭院中央的阻尼星盘完全同步——领队一路上替我拼齐的每一块碎片，此刻都将化作压制深渊魔晶暴走的最强后盾。'
+        speakerNameZh: '星野司辰',
+        choiceMemoryNoteZh: '回响：拼齐沉没尖塔手札并同步古宅镇脉星盘',
+        text: '十九石怀表齿轮已与庭院中央的镇脉星盘完全咬合，足以压住深渊晶脉的反扑余波。'
       })
     ])
   }),
 
   Object.freeze({
     id: 'amb_v18_24_f6_crimson_dragon_throne_hearth',
-    titleZh: 'F6 炎龙王座广场外围避风石庐的决战前团圆铁锅宴',
+    titleZh: '决战炉火',
     category: 'subterranean_stratum_village',
     weatherIds: Object.freeze([]),
     stratumFloor: 6,
     stratumId: 'stratum_6_mad_mage_mana_crystal_abyss',
     nearbyHouseIds: Object.freeze(['monster_gourmet_safe_camp_lodge']),
     linkedSagaIds: Object.freeze(['saga_01_golden_country_chef', 'saga_11_sky_island_dragon_recipe_griffon_knight', 'saga_12_four_companions_campfire_hotpot_memories']),
-    participants: Object.freeze(['npc_senshi_rockstove', 'npc_laio_ironcauldron', 'npc_maru_starleaf', 'npc_chil_copperlock']),
+    participants: Object.freeze(['thorin_copperbeard', 'kallen_oathbreaker', 'serina_starash', 'lyra_cindercandle']),
     lines: Object.freeze([
-      Object.freeze({ speakerId: 'npc_senshi_rockstove', speakerNameZh: '森西·岩炉', text: '越是迎战盘踞王座广场的深渊炎龙，越不能空着肚子上阵！来，把咱们从一层到五层攒下的好食材全下进这口精金大铁锅——走路菇双足、大蝎子白肉、岩洞蓝纹奶酪、巴罗梅茨果排，统统炖成一锅满溢琥珀星芒的迷宫百味大火锅！' }),
-      Object.freeze({ speakerId: 'npc_laio_ironcauldron', speakerNameZh: '莱奥·铁釜', text: '开锅这股奶白蒸汽真是百闻不厌啊！所谓《迷宫饭》的终极奥义，不就是吃透整座地下城的生态馈赠、再把这份沉甸甸的生命力化作守护同伴的勇气吗！' }),
-      Object.freeze({ speakerId: 'npc_maru_starleaf', speakerNameZh: '玛露·星叶', text: '真奇怪……刚下迷宫那会儿我看见魔物下锅还要捂着眼睛尖叫，现在捧着这碗热汤跟大家围坐在第六层炉火边，心里居然踏实得半点都不怕外面的龙威了。' }),
-      Object.freeze({ speakerId: 'npc_chil_copperlock', speakerNameZh: '奇尔·铜锁', text: '因为吃饱喝足的人脑子最清醒、手脚最利索呗！都把碗底最后一口浓汤喝干，擦亮家伙，咱们陪领队一道把深渊王座那头大家伙收拾得服服帖帖！' }),
-      Object.freeze({ speakerId: 'npc_senshi_rockstove', speakerNameZh: '森西·岩炉', text: '吃好喝好，活着回来再吃下一顿——出发吧，诸位！' })
+      Object.freeze({ speakerId: 'thorin_copperbeard', speakerNameZh: '托林', text: '迎战盘踞王座广场的深渊炎龙，绝不能空着肚子上阵！把一路备好的鲜蕈、岩洞乳酪与金果肉排全下进双格生铁锅，炖一锅滚烫浓汤！' }),
+      Object.freeze({ speakerId: 'lyra_cindercandle', speakerNameZh: '莱拉', text: '热汤奶白醇香，还添了雷蒙老御厨传授的驱寒草本香料，喝下一碗连指尖都满是力气。' }),
+      Object.freeze({ speakerId: 'serina_starash', speakerNameZh: '瑟琳娜', text: '从水车峡谷一路走到第六层深渊石庐，四个人围坐炉火旁喝完这碗热汤，外头的龙威也不过如此了。' }),
+      Object.freeze({ speakerId: 'kallen_oathbreaker', speakerNameZh: '凯伦', text: '饮尽碗底浓汤，擦亮兵刃——并肩出战，平安归来再同席举杯！' })
     ]),
     worldFlagEchoes: Object.freeze([
       Object.freeze({
         echoId: 'echo_amb_24_full_dungeon_meshi_journey',
         triggerFlags: Object.freeze(['v18_enc_33', 'v18_enc_34', 'v18_enc_35', 'saga_01', 'saga_12']),
-        speakerId: 'npc_senshi_rockstove',
-        speakerNameZh: '森西·岩炉',
-        choiceMemoryNoteZh: '回响：汇聚F2水车走路菇、F4格鲁姆蓝纹奶酪与F5黄金乡金果的跨阶层团圆盛宴',
-        text: '尝尝今天这口汤底——里头既有领队在二层水车磨坊救下的矿泉走路菇、四层品鉴赛赢来的格鲁姆窖藏蓝纹酪，还有五层黄金乡提奥相赠的日耀金果干，整座地下六层村落的人情味全融在这一勺热汤里啦！'
+        speakerId: 'thorin_copperbeard',
+        speakerNameZh: '托林',
+        choiceMemoryNoteZh: '回响：汇聚暗河水车鲜蕈、三层岩洞乳酪与五层田庄金果的炉火情谊',
+        text: '二层磨坊的烘菇、三层格鲁姆的熟成乳酪、五层提奥的金果全在这一锅热汤里了——带着整片大地的烟火气去赢下这一仗！'
       })
     ])
   })
@@ -7398,7 +7845,7 @@ function _parseStratumFloorNumber(stratumInput) {
 
 /**
  * Retrieves contextual real-time ensemble party banter & intertextual world-flag echoes across
- * all 12 V18 Dynamic Weathers and all 6 Dungeon Meshi Subterranean Strata & Village Houses.
+ * all 12 V18 Dynamic Weathers and all 6 Subterranean Deepwell Strata & Village Houses.
  */
 export function getContextualWeatherOrStratumBanter(queryInput = {}) {
   const opts =
@@ -7531,7 +7978,11 @@ const ISEKAI_NPC_ALIAS_MAP = (() => {
 
 export function lookupIsekaiNpcDialogueTree(npcIdOrAlias) {
   if (!npcIdOrAlias) return null;
-  const raw = String(npcIdOrAlias).trim().toLowerCase();
+  const canonicalId = resolveCanonicalResidentId(npcIdOrAlias);
+  if (canonicalId && ISEKAI_NPC_DIALOGUE_TREES[canonicalId]) {
+    return ISEKAI_NPC_DIALOGUE_TREES[canonicalId];
+  }
+  const raw = String(canonicalId || npcIdOrAlias).trim().toLowerCase();
   if (ISEKAI_NPC_ALIAS_MAP.has(raw)) return ISEKAI_NPC_ALIAS_MAP.get(raw);
   for (const tree of Object.values(ISEKAI_NPC_DIALOGUE_TREES)) {
     if (
@@ -7645,7 +8096,7 @@ function _setMatchesAnyTarget(tokenSet, targets = []) {
 /**
  * Dynamically resolves cross-region Grass-Snake & Ash-Line intertextual openings and hidden
  * follow-up branches for all 24 named Isekai Ensemble NPCs based on worldFlags, sagaSnapshot,
- * cookedDishes (including Senshi monster cuisine), and appraisedRelics (pocketwatch, silver lily spur, etc.).
+ * cookedDishes (including underland hearth cuisine), and appraisedRelics (pocketwatch, silver lily spur, etc.).
  */
 export function resolveDynamicEchoDialogue(
   npcId,
@@ -7723,7 +8174,7 @@ export function resolveDynamicEchoDialogue(
     ? {
         sagaId: tree.linkedSagaId || tree.treeId,
         triggerSourceZh: tree.speakerNameZh,
-        sagaVolumeTitleZh: `群像回响《${tree.speakerNameZh}与地下奇缘》`,
+        sagaVolumeTitleZh: `地方见闻《${tree.speakerNameZh}传书》`,
         echoSummaryZh: firstEcho.echoBannerZh
       }
     : null;
@@ -7774,7 +8225,8 @@ const ALL_EXPANDED_DIALOGUE_LOOKUP = Object.freeze({
  * and V18 Grass-Snake & Ash-Line Dynamic Echo Greetings & Hidden Branches!
  */
 export function getExpandedDialogueNode(treeOrNpcKey, nodeId = 'root', context = {}) {
-  const key = String(treeOrNpcKey || '').trim();
+  const rawKey = String(treeOrNpcKey || '').trim();
+  const key = resolveCanonicalResidentId(rawKey) || rawKey;
   if (
     context?.useOrganicDemeanorPacing === true &&
     (V19_ARCHETYPE_ALIAS_MAP.has(key) || V19_ARCHETYPE_ALIAS_MAP.has(key.toLowerCase()))
@@ -8173,7 +8625,7 @@ export const V19_ORGANIC_DEMEANOR_DIALOGUES = Object.freeze({
       }),
       sworn_confidant: Object.freeze({
         subtleGestureZh: '他摘下挂在墙头那柄祖传双耳重锤，郑重塞进你手里。',
-        dayClearZh: '你我过命的交情，我这整座炉坊的秘银炭火随你使唤！',
+        dayClearZh: '你我过命的交情，我这整座炉坊的青纹银炭火随你使唤！',
         nightLanternZh: '半夜来肯定有急仗要打，别多话，我亲自替你拉一宿风箱！',
         rainStormZh: '暴雨天还奔波啥，先把甲卸了烘干，缺啥趁手兵刃咱们现打！',
         snowFrostZh: '炉膛里留着最烈的一窑地脉炭，专等你带着好矿石回来开锋！',
@@ -8527,7 +8979,7 @@ export const V19_ORGANIC_DEMEANOR_DIALOGUES = Object.freeze({
     archetypeId: 'market_property_steward',
     roleLabelZh: '坊市房产管事',
     defaultSpeakerNameZh: '沈房牙管事',
-    defaultTitleZh: '市政坊市屋契与租铺司理',
+    defaultTitleZh: '坊市屋契管事',
     npcAliases: Object.freeze(['npc_property_steward', 'landlord_shen', 'rental_steward']),
     routineSummaryZh: '晨查街铺修缮，午办租契过户，傍晚巡检坊门火烛。',
     tiers: Object.freeze({
@@ -8713,7 +9165,7 @@ export const V19_ORGANIC_DEMEANOR_DIALOGUES = Object.freeze({
       }),
       sworn_confidant: Object.freeze({
         subtleGestureZh: '他展开一卷泛黄的羊皮秘绘海图，郑重铺在船首樟木舵台之上。',
-        dayClearZh: '整片剑湾海岸都传遍你的帆号了！三桅远洋商船已满载整装待发！',
+        dayClearZh: '整片长湾海岸海岸都传遍你的帆号了！三桅远洋商船已满载整装待发！',
         nightLanternZh: '星辰澄明、洋流正顺，当年我老船长没走完的八岛航路就交给你了！',
         rainStormZh: '哪怕外海掀起三丈白浪，你这艘精修加固的龙骨战舰也尽可劈波斩浪！',
         snowFrostZh: '冰海极光航道今夜开启，带上这具传家黄铜六分仪去丈量天涯吧！',
@@ -8851,7 +9303,7 @@ export const V19_ORGANIC_DEMEANOR_DIALOGUES = Object.freeze({
     archetypeId: 'invited_shop_helper_neighbor',
     roleLabelZh: '受邀帮工街坊',
     defaultSpeakerNameZh: '邻里巧手阿禾',
-    defaultTitleZh: '本分勤快的街坊帮工伙计',
+    defaultTitleZh: '勤快街坊帮工',
     npcAliases: Object.freeze(['npc_invited_helper', 'neighbor_ahe', 'shop_assistant_npc']),
     routineSummaryZh: '清早洒扫铺面挂幌子，白昼迎客记流水账，傍晚关窗盘货。',
     tiers: Object.freeze({
@@ -8959,7 +9411,7 @@ export const V19_ORGANIC_DEMEANOR_DIALOGUES = Object.freeze({
     archetypeId: 'deep_greybeard_dwarf_smith',
     roleLabelZh: '地下灰须矮人炉匠',
     defaultSpeakerNameZh: '巴林灰须',
-    defaultTitleZh: '深层地热石屋秘银铁匠',
+    defaultTitleZh: '地热石屋老铁匠',
     npcAliases: Object.freeze(['npc_greybeard_dwarf_smith', 'dwarf_smith_balin', 'geothermal_smith', 'deepwell_dwarf_smelter_master']),
     routineSummaryZh: '引地热岩浆温炉，敲击玄武石砧锻打魔核凹槽，闲时痛饮黑麦烈啤。',
     tiers: Object.freeze({
@@ -8990,7 +9442,7 @@ export const V19_ORGANIC_DEMEANOR_DIALOGUES = Object.freeze({
       civil_stranger: Object.freeze({
         subtleGestureZh: '他敲了敲你的兵刃脊背，听见清越钢音后微微点了点头。',
         dayClearZh: '嗯，还算爱惜兵器的行家，要借地热石砧镶魔核还是淬母岩铭？',
-        nightLanternZh: '岩浆暗渠今晚火候正纯，拿秘银锭来锻造准能出好成色。',
+        nightLanternZh: '岩浆暗渠今晚火候正纯，拿青纹银锭来锻造准能出好成色。',
         rainStormZh: '听地脉水声便知地表正下大雨，安心在这石屋歇歇再整备刀盾吧。',
         snowFrostZh: '地表风雪紧，不少巡山卫都下来求购耐寒冷铁甲片呢。',
         inviteOrHireReplyZh: '地面风吹日晒不合老矮人脾气，我还是守着这口地热炉舒坦。',
@@ -9042,7 +9494,7 @@ export const V19_ORGANIC_DEMEANOR_DIALOGUES = Object.freeze({
         rainStormZh: '地脉暗流涌动也浇不灭咱俩的交情，来，尝尝珍藏五十年的岩窖烈酒！',
         snowFrostZh: '岁末炉火最旺，这柄刻着灰须族徽的传世护身短锤你务必收在腰间！',
         inviteOrHireReplyZh: '没二话！我在你铺子后院砌一座分脉小火炉，地面地底两边都替你撑着！',
-        tradeOrCraftBanterZh: '山铜与秘银的火候已臻化境，这件兵刃注定要随你名垂青史！',
+        tradeOrCraftBanterZh: '山铜与青纹银的火候已臻化境，这件兵刃注定要随你名垂青史！',
         farewellZh: '愿先祖石砧与你同在，老伙计，活着回来咱们喝穿酒桶！',
         compactChoices: Object.freeze([
           Object.freeze({
@@ -9283,7 +9735,7 @@ export const V19_ORGANIC_DEMEANOR_DIALOGUES = Object.freeze({
     archetypeId: 'silk_boutique_master_tailor',
     roleLabelZh: '锦绣成衣庄大裁缝',
     defaultSpeakerNameZh: '首席裁缝薇薇安',
-    defaultTitleZh: '锦绣绸缎成衣庄量裁染师',
+    defaultTitleZh: '绸缎庄大裁缝',
     npcAliases: Object.freeze(['silk_brocade_fashion_boutique', 'npc_master_tailor', 'tailor_vivian']),
     routineSummaryZh: '晨起熨烫云锦天鹅绒，午后调配草木矿物双色染缸，暮时试衣收针。',
     tiers: Object.freeze({
@@ -9391,13 +9843,13 @@ export const V19_ORGANIC_DEMEANOR_DIALOGUES = Object.freeze({
     archetypeId: 'blooming_florist_girl',
     roleLabelZh: '芬芳鲜花铺花艺娘',
     defaultSpeakerNameZh: '花匠老板娘芸娘',
-    defaultTitleZh: '芬芳鲜花与花艺染料铺主',
+    defaultTitleZh: '花艺染坊掌柜',
     npcAliases: Object.freeze(['blooming_florist_and_herb_garden_shop', 'florist_landlady', 'florist_yun']),
     routineSummaryZh: '破晓剪取带露玫瑰，午间捣花瓣熬草木染汁，傍晚修枝换水。',
     tiers: Object.freeze({
       guarded_aloof: Object.freeze({
         subtleGestureZh: '她护住门边刚扦插的幼苗花盆，隔着竹花架轻声提醒。',
-        dayClearZh: '看花请轻些迈步，莫碰折了刚抽芽的大马士革玫瑰。',
+        dayClearZh: '看花请轻些迈步，莫碰折了刚抽芽的晨露重瓣蔷薇。',
         nightLanternZh: '夜露重了花瓣娇贵，挑好花束我这就准备收摊回暖房。',
         rainStormZh: '蓑衣水珠别甩进染草篓里，受潮的茜草根熬不出正红。',
         snowFrostZh: '暖房门帘快掩紧些，寒风灌进来会冻伤兰草花苞的。',
@@ -9498,8 +9950,8 @@ export const V19_ORGANIC_DEMEANOR_DIALOGUES = Object.freeze({
   master_luthier_artisan: Object.freeze({
     archetypeId: 'master_luthier_artisan',
     roleLabelZh: '天籁乐器坊老制琴师',
-    defaultSpeakerNameZh: '老制琴师奥托',
-    defaultTitleZh: '天籁珍奇乐器坊首席斫琴师',
+    defaultSpeakerNameZh: '老制琴师温德尔',
+    defaultTitleZh: '乐器坊老斫琴师',
     npcAliases: Object.freeze(['master_luthier_instrument_conservatory', 'npc_luthier', 'luthier_otto']),
     routineSummaryZh: '晨起刨削风干十年的云杉音板，午间校调十二乐器琴弦，夜抄古谱。',
     tiers: Object.freeze({
@@ -9607,7 +10059,7 @@ export const V19_ORGANIC_DEMEANOR_DIALOGUES = Object.freeze({
     archetypeId: 'grand_banquet_master_chef',
     roleLabelZh: '三层迎宾大酒楼总厨',
     defaultSpeakerNameZh: '陆大掌柜',
-    defaultTitleZh: '三层飞檐迎宾大酒楼掌勺东家',
+    defaultTitleZh: '迎宾酒楼大掌柜',
     npcAliases: Object.freeze(['grand_three_story_banquet_restaurant', 'npc_banquet_chef', 'chef_master_lu']),
     routineSummaryZh: '寅时验看活鱼鲜肉吊头汤，午晚两市掌头灶烧八珍大席，亥时封窖。',
     tiers: Object.freeze({
@@ -9713,9 +10165,9 @@ export const V19_ORGANIC_DEMEANOR_DIALOGUES = Object.freeze({
   // 17) 皇家八角拍卖行首席拍卖师
   royal_octagonal_auctioneer: Object.freeze({
     archetypeId: 'royal_octagonal_auctioneer',
-    roleLabelZh: '皇家八角拍卖行首席拍卖师',
+    roleLabelZh: '八角拍卖行主槌',
     defaultSpeakerNameZh: '首席拍卖师格温妮丝',
-    defaultTitleZh: '八角穹顶大拍卖行执槌鉴宝官',
+    defaultTitleZh: '拍卖行鉴宝官',
     npcAliases: Object.freeze(['grand_domed_auction_house', 'npc_royal_auctioneer', 'auctioneer_gwyneth']),
     routineSummaryZh: '辰时核验孤品封印与官鉴证书，申时登台执乌木槌主拍，戌时入库封金。',
     tiers: Object.freeze({
@@ -9823,7 +10275,7 @@ export const V19_ORGANIC_DEMEANOR_DIALOGUES = Object.freeze({
     archetypeId: 'royal_prison_warden',
     roleLabelZh: '王城治安牢狱典狱官',
     defaultSpeakerNameZh: '铁面典狱官雷恩',
-    defaultTitleZh: '王城铁栅治安牢狱执印典狱长',
+    defaultTitleZh: '王城治安典狱官',
     npcAliases: Object.freeze(['royal_bastion_prison_dungeon', 'npc_prison_warden', 'warden_rayne']),
     routineSummaryZh: '卯时点验重犯铁锁，日间核销悬赏缉盗红榜，亥时巡视地下石牢。',
     tiers: Object.freeze({
@@ -9931,7 +10383,7 @@ export const V19_ORGANIC_DEMEANOR_DIALOGUES = Object.freeze({
     archetypeId: 'regional_coaching_postmaster',
     roleLabelZh: '四方车马大驿站驿丞',
     defaultSpeakerNameZh: '老驿丞霍顿',
-    defaultTitleZh: '四方官道车马大驿站总管驿丞',
+    defaultTitleZh: '官道车马老驿丞',
     npcAliases: Object.freeze(['regional_coaching_post_and_stables', 'npc_postmaster', 'postmaster_horton']),
     routineSummaryZh: '寅时刷马喂蜜燕麦，辰时发四轮跨城驿车，酉时查验车轴铁箍与路引。',
     tiers: Object.freeze({
@@ -10039,7 +10491,7 @@ export const V19_ORGANIC_DEMEANOR_DIALOGUES = Object.freeze({
     archetypeId: 'pet_emporium_tamer',
     roleLabelZh: '百兽萌宠铺驯养师',
     defaultSpeakerNameZh: '驯养师林羽',
-    defaultTitleZh: '百兽萌宠与宠粮铺首席灵兽师',
+    defaultTitleZh: '百兽铺驯养师',
     npcAliases: Object.freeze(['companion_pet_and_feed_emporium', 'npc_pet_tamer', 'tamer_linyu']),
     routineSummaryZh: '晨起烘烤鹿肉鲑鱼干，午间替幼犬三花猫梳毛护爪，暮时安抚猎隼归架。',
     tiers: Object.freeze({
@@ -10147,7 +10599,7 @@ export const V19_ORGANIC_DEMEANOR_DIALOGUES = Object.freeze({
     archetypeId: 'artisan_carpenter_master',
     roleLabelZh: '巧匠木器家具行老木匠',
     defaultSpeakerNameZh: '鲁老木匠',
-    defaultTitleZh: '巧匠木器家具行掌墨大匠',
+    defaultTitleZh: '木器行掌墨老匠',
     npcAliases: Object.freeze(['artisan_furniture_carpentry_hall', 'npc_master_carpenter', 'carpenter_master_lu']),
     routineSummaryZh: '卯时弹墨线锯老白橡，午间凿燕尾盲榫拼装柜台卧榻，暮时擦蜂蜡。',
     tiers: Object.freeze({
@@ -10255,7 +10707,7 @@ export const V19_ORGANIC_DEMEANOR_DIALOGUES = Object.freeze({
     archetypeId: 'building_material_foreman',
     roleLabelZh: '木石砖瓦建材行工头',
     defaultSpeakerNameZh: '石工头老石',
-    defaultTitleZh: '木石砖瓦建材行掌垛大工头',
+    defaultTitleZh: '建材行掌垛工头',
     npcAliases: Object.freeze(['timber_stone_building_material_yard', 'npc_material_foreman', 'foreman_shi']),
     routineSummaryZh: '辰时清点花岗条石与青灰窑瓦，午间装卸橡木梁材与船用沥青，酉时锁场。',
     tiers: Object.freeze({
@@ -10363,7 +10815,7 @@ export const V19_ORGANIC_DEMEANOR_DIALOGUES = Object.freeze({
     archetypeId: 'rustic_village_well_peddler',
     roleLabelZh: '村口古井老货郎',
     defaultSpeakerNameZh: '老货郎葛伯',
-    defaultTitleZh: '村口破木棚古井杂货摊主',
+    defaultTitleZh: '村口古井老货郎',
     npcAliases: Object.freeze(['rustic_village_barter_stall_and_well', 'npc_village_peddler', 'peddler_gebo']),
     routineSummaryZh: '晨起摇辘轳打古井甜水，日间守破木棚卖粗盐黑麦饼草鞋，暮时收筐。',
     tiers: Object.freeze({

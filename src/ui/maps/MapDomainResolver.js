@@ -15,6 +15,7 @@
  *     on the active floorIndex through SubterraneanFogMapModel.
  */
 
+import { t, resolveTerm } from '../../i18n/index.js';
 import {
   SubterraneanFogMapModel,
   buildDeterministicSubterraneanTopology,
@@ -48,7 +49,7 @@ const DOMAIN_META_SPEC = Object.freeze({
   overworld: Object.freeze({
     domainKey: 'overworld',
     spatialDomainId: SPATIAL_DOMAIN_IDS.OVERWORLD,
-    titleZh: '剑湾四国山河舆图',
+    titleZh: '四国山河舆图',
     projectionMode: 'continental_topographic',
     radarSpanM: 220,
     scaleRatioLabel: '1:1100',
@@ -84,7 +85,7 @@ const DOMAIN_META_SPEC = Object.freeze({
   subterranean: Object.freeze({
     domainKey: 'subterranean',
     spatialDomainId: SPATIAL_DOMAIN_IDS.SUBTERRANEAN,
-    titleZh: '幽暗地域迷宫楼层拓扑图',
+    titleZh: '地下诸层迷宫拓扑图',
     projectionMode: 'subterranean_fog_topology',
     radarSpanM: 96,
     scaleRatioLabel: '1:480',
@@ -102,7 +103,7 @@ const DOMAIN_META_SPEC = Object.freeze({
   maritime: Object.freeze({
     domainKey: 'maritime',
     spatialDomainId: SPATIAL_DOMAIN_IDS.VESSEL_DECK,
-    titleZh: '剑湾远洋等深航海海图',
+    titleZh: '长湾远洋等深航海海图',
     projectionMode: 'nautical_bathymetric_chart',
     radarSpanM: 520,
     scaleRatioLabel: '1:2600',
@@ -387,8 +388,8 @@ export class MapDomainResolver {
     if (domainKey === 'subterranean') {
       const rawFloor = context.floorIndex ?? context.dungeonFloor ?? context.floorId ?? -1;
       const floorIndex = Math.trunc(toFinite(rawFloor, -1)) || -1;
-      const dungeonId = String(context.dungeonId || context.labyrinthId || 'aincrad_subterranean');
-      const dungeonNameZh = String(context.dungeonNameZh || context.regionName || '幽暗迷宫石窟');
+      const dungeonId = String(context.dungeonId || context.labyrinthId || 'deepwell_subterranean');
+      const dungeonNameZh = resolveTerm(String(context.dungeonNameZh || context.regionName || t('map.domain.subterranean', {}, '地下诸层')));
       const fogModel =
         context.fogModel instanceof SubterraneanFogMapModel
           ? context.fogModel
@@ -478,7 +479,7 @@ export class MapDomainResolver {
 
     if (domainKey === 'interior') {
       const floorIndex = Math.trunc(toFinite(context.floorIndex ?? context.floorId, 0));
-      const buildingNameZh = String(context.buildingNameZh || context.interiorNameZh || context.regionName || '城镇室内建筑');
+      const buildingNameZh = resolveTerm(String(context.buildingNameZh || context.interiorNameZh || context.regionName || '城镇室内建筑'));
       const rawFloorPlan = context.interiorTopology || buildDefaultInteriorFloorTopology(buildingNameZh, floorIndex, coords.x, coords.z);
       const rooms = (rawFloorPlan.rooms || []).filter(
         (r) => r.floorIndex === undefined || Math.trunc(Number(r.floorIndex)) === floorIndex
@@ -541,7 +542,7 @@ export class MapDomainResolver {
         domainKey: 'maritime',
         spatialDomainId: spec.spatialDomainId,
         floorIndex: 0,
-        titleZh: `${spec.titleZh} - ${chart.vesselNameZh}`,
+        titleZh: `${t('map.domain.maritime', {}, spec.titleZh)} - ${resolveTerm(chart.vesselNameZh)}`,
         plaqueRegionLabelZh: `${chart.vesselNameZh} 远洋航区`,
         plaqueCoordLabelZh: `${chart.speedKnots.toFixed(1)} 节 | 水深 ${Math.abs(chart.keelDepthMeters).toFixed(0)}m [M]`,
         projection: {
@@ -575,7 +576,7 @@ export class MapDomainResolver {
         domainKey: 'floating_island',
         spatialDomainId: spec.spatialDomainId,
         floorIndex: Math.max(1, Math.round(sky.altitudeMeters / 100)),
-        titleZh: `${spec.titleZh} (${sky.altitudeBandLabelZh})`,
+        titleZh: `${t('map.domain.floating', {}, spec.titleZh)} (${sky.altitudeBandLabelZh})`,
         plaqueRegionLabelZh: `${sky.platforms[0]?.nameZh || '浮空群岛'} ${sky.altitudeBandLabelZh}`,
         plaqueCoordLabelZh: `海拔 ${Math.round(sky.altitudeMeters)}m [M]`,
         projection: {
@@ -614,8 +615,8 @@ export class MapDomainResolver {
       domainKey: 'overworld',
       spatialDomainId: spec.spatialDomainId,
       floorIndex: 0,
-      titleZh: spec.titleZh,
-      plaqueRegionLabelZh: String(context.regionName || '碎石水车峡谷'),
+      titleZh: resolveTerm(t('map.domain.overworld', {}, spec.titleZh)),
+      plaqueRegionLabelZh: resolveTerm(String(context.regionName || '晨星河谷')),
       plaqueCoordLabelZh: `${Math.round(coords.x)}, ${Math.round(coords.z)} [M]`,
       projection: {
         mode: spec.projectionMode,

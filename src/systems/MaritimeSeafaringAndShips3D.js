@@ -16,6 +16,24 @@
  */
 
 import * as THREE from 'three';
+import { resolveTerm } from '../i18n/index.js';
+
+const LEX_LONGBAY_COAST = resolveTerm('region.longbay_coast');
+const LEX_FOUR_REALMS = resolveTerm('region.four_realms');
+const LEX_UNDERLANDS = resolveTerm('region.underlands');
+const LEX_DAWNCREST = resolveTerm('city.dawncrest');
+const LEX_WHITEBIRCH = resolveTerm('city.whitebirch');
+const LEX_CLIFFERRY = resolveTerm('city.clifferry');
+const LEX_CLIFFERRY_FOLK = resolveTerm('race.clifferry_folk');
+const LEX_DEEPWELL = resolveTerm('landmark.deepwell');
+const LEX_GLASSBACK = resolveTerm('creature.glassback');
+const LEX_MOSSBACK_BEAR = resolveTerm('creature.mossback_bear');
+const LEX_FRAN = resolveTerm('npc.fran_maret');
+const LEX_RUDA = resolveTerm('npc.ruda_pell');
+const LEX_OREN = resolveTerm('npc.oren_hale');
+const LEX_UNDERLAND_COOKING = resolveTerm('system.underland_cooking');
+const LEX_VEINSILVER = resolveTerm('material.veinsilver');
+
 import {
   MicroVoxelVolume,
   buildGreedyVoxelGeometry,
@@ -225,7 +243,7 @@ export const MARITIME_PROVISIONS_PRICING = Object.freeze({
   }),
   anti_scurvy_lemon_hardtack: Object.freeze({
     id: 'anti_scurvy_lemon_hardtack',
-    nameZh: '防败血腌柠檬航海干粮匣',
+    nameZh: '腌柠檬航海干粮匣',
     nameEn: 'Anti-Scurvy Preserved Lemon & Hardtack Crate',
     unitGold: 6,
     restoresRationUnits: 10,
@@ -241,7 +259,7 @@ export const MARITIME_PROVISIONS_PRICING = Object.freeze({
   }),
   anthracite_boiler_coal_sack: Object.freeze({
     id: 'anthracite_boiler_coal_sack',
-    nameZh: '铜砧精洗无烟蒸汽锅炉煤袋',
+    nameZh: '精洗无烟锅炉煤袋',
     nameEn: 'Copperanvil Washed Boiler Anthracite Sack',
     unitGold: 14,
     restoresSteamCoalUnits: 25,
@@ -993,7 +1011,7 @@ export class LateenMerchantCutterArchetype extends SeafaringVesselArchetypeBase 
       ignoresDoldrumsAndHeadwind: false,
       propulsionMode: 'lateen_fore_and_aft_sail',
       tags: ['seafaring_vessel', 'lateen_rig', 'merchant_cutter', 'upwind_agile'],
-      lore: '采用斜桅巨幅三角纵帆与包铜水线船底的剑湾轻快商船，侧风横切与逆风折线抢风性能极佳，中舱设有活水鱼舱与六格防潮特产货舱，是穿梭南洋诸岛与大陆商港的主力贸易船。',
+      lore: `采用斜桅巨幅三角纵帆与包铜水线船底的${LEX_LONGBAY_COAST}轻快商船，侧风横切与逆风折线抢风性能极佳，中舱设有活水鱼舱与六格防潮特产货舱，是穿梭南洋诸岛与大陆商港的主力贸易船。`,
       deckStations: Object.freeze({
         helmsmanPos: Object.freeze({ x: 0.0, y: 0.78, z: -3.92 }),
         companionPositions: Object.freeze([
@@ -1132,7 +1150,7 @@ export class TwinMastArmedCaravelArchetype extends SeafaringVesselArchetypeBase 
   constructor() {
     super({
       id: 'twin_mast_armed_caravel',
-      name: '双桅武装卡拉维尔远洋帆船',
+      name: '双桅武装远洋帆船',
       nameEn: 'Twin-Mast Armed Ocean Caravel',
       vesselClass: 'caravel',
       voxelSize: 0.14,
@@ -1818,7 +1836,7 @@ export const MARITIME_SPECIALTY_CARGO_CATALOG = freezeDualLookupCatalog([
   },
   {
     id: 'maritime_smuggler_ambergris_cask',
-    nameZh: '溶洞秘藏灰琥珀龙涎香桶',
+    nameZh: '溶洞灰琥珀龙涎香桶',
     nameEn: 'Sea-Cave Smuggler Grey Ambergris Cask',
     sourceIslandId: 'island_04_sea_cave_smuggler_cove',
     baseAcquireCostGold: 85,
@@ -1848,7 +1866,7 @@ export const MARITIME_SPECIALTY_CARGO_CATALOG = freezeDualLookupCatalog([
   },
   {
     id: 'maritime_moonstone_astrolabe_shard',
-    nameZh: '古精灵月长石航海星盘芯',
+    nameZh: '月长石航海星盘芯',
     nameEn: 'Ancient Elven Moonstone Astrolabe Core',
     sourceIslandId: 'island_07_mist_elven_astrolabe_ruins',
     baseAcquireCostGold: 95,
@@ -1888,7 +1906,7 @@ export const MARITIME_SPECIALTY_CARGO_CATALOG = freezeDualLookupCatalog([
   },
   {
     id: 'harbor_dwarven_boiler_ingot_crate',
-    nameZh: '铜砧耐蚀青铜船用铆锭箱',
+    nameZh: '耐蚀青铜船用铆锭箱',
     nameEn: 'Copperanvil Naval Bronze Rivet & Ingot Crate',
     sourceHarborId: 'harbor_04_warmbay_copperanvil_foundry_pier',
     baseAcquireCostGold: 92,
@@ -1919,7 +1937,7 @@ export const MARITIME_SPECIALTY_CARGO_CATALOG = freezeDualLookupCatalog([
   // V19 Pelagic Eight-Island Ecological & Salvage Specialties -> Mainland Luthier, 3-Story Restaurant & Royal Auction House
   {
     id: 'pelagic_wind_seasoned_spruce_soundboard',
-    nameZh: '三年海风风干云杉音板木',
+    nameZh: '海风陈化云杉音板木',
     nameEn: 'Three-Year Sea-Wind Seasoned Spruce Luthier Soundboard',
     sourceIslandId: 'island_01_cliff_lighthouse_islet',
     downstreamMainlandVenues: Object.freeze(['celestial_luthier_workshop', 'royal_auction_house']),
@@ -1953,7 +1971,7 @@ export const MARITIME_SPECIALTY_CARGO_CATALOG = freezeDualLookupCatalog([
   },
   {
     id: 'salvaged_unidentified_pelagic_relic',
-    nameZh: '退潮打捞未鉴定沉船古遗物',
+    nameZh: '沉船未鉴定古遗物',
     nameEn: 'Low-Tide Salvaged Unidentified Pelagic Relic',
     sourceIslandId: 'island_03_sunken_golden_galleon_reef',
     downstreamMainlandVenues: Object.freeze(['royal_auction_house']),
@@ -1964,7 +1982,7 @@ export const MARITIME_SPECIALTY_CARGO_CATALOG = freezeDualLookupCatalog([
   },
   {
     id: 'smuggler_aged_black_rum_keg',
-    nameZh: '海蚀洞封蜡陈年黑朗姆桶',
+    nameZh: '封蜡陈年黑朗姆酒桶',
     nameEn: 'Sea-Cave Wax-Sealed Aged Black Rum Keg',
     sourceIslandId: 'island_04_sea_cave_smuggler_cove',
     downstreamMainlandVenues: Object.freeze(['three_story_grand_restaurant', 'royal_auction_house']),
@@ -1975,7 +1993,7 @@ export const MARITIME_SPECIALTY_CARGO_CATALOG = freezeDualLookupCatalog([
   },
   {
     id: 'volcanic_natural_pumice_stone',
-    nameZh: '黑礁火山天然多孔浮石箱',
+    nameZh: '黑礁天然多孔浮石箱',
     nameEn: 'Volcanic Black-Reef Natural Porous Pumice Crate',
     sourceIslandId: 'island_05_volcanic_hotspring_blacksand',
     downstreamMainlandVenues: Object.freeze(['timber_stone_building_material_yard', 'alchemy_and_metallurgy_guild']),
@@ -1986,7 +2004,7 @@ export const MARITIME_SPECIALTY_CARGO_CATALOG = freezeDualLookupCatalog([
   },
   {
     id: 'pelagic_albatross_wind_pinion',
-    nameZh: '白垩崖信天翁落羽与白垩粉匣',
+    nameZh: '信天翁落羽白垩粉匣',
     nameEn: 'Chalk-Cliff Molted Albatross Pinion & Pure Chalk Coffer',
     sourceIslandId: 'island_06_chalk_cliff_seabird_roost',
     downstreamMainlandVenues: Object.freeze(['celestial_luthier_workshop', 'alchemy_and_metallurgy_guild']),
@@ -1997,7 +2015,7 @@ export const MARITIME_SPECIALTY_CARGO_CATALOG = freezeDualLookupCatalog([
   },
   {
     id: 'elven_astral_silver_string_filament',
-    nameZh: '古精灵星辉银弦共鸣晶丝',
+    nameZh: '星辉银弦共鸣晶丝',
     nameEn: 'Ancient Elven Astral Silver Harp-String Filament',
     sourceIslandId: 'island_07_mist_elven_astrolabe_ruins',
     downstreamMainlandVenues: Object.freeze(['celestial_luthier_workshop', 'royal_auction_house']),
@@ -2019,7 +2037,7 @@ export const MARITIME_SPECIALTY_CARGO_CATALOG = freezeDualLookupCatalog([
   },
   {
     id: 'pelagic_cold_smoked_tuna_cask',
-    nameZh: '浮木栈岛果木冷熏金枪鱼腹桶',
+    nameZh: '果木冷熏金枪鱼腹桶',
     nameEn: 'Driftwood-Cay Applewood Cold-Smoked Bluefin Toro Cask',
     sourceIslandId: 'island_08_whaler_driftwood_supply_cay',
     downstreamMainlandVenues: Object.freeze(['three_story_grand_restaurant']),
@@ -2205,7 +2223,7 @@ export const OFFSHORE_ISLANDS_AND_REEFS = freezeDualLookupCatalog([
   {
     id: 'island_07_mist_elven_astrolabe_ruins',
     index: 7,
-    nameZh: '迷雾古精灵航海星盘遗迹岛',
+    nameZh: '迷雾古星盘遗迹岛',
     nameEn: 'Mist-Shrouded Elven Celestial Astrolabe Ruin Island',
     oceanRegion: 'far_western_mist_sea',
     archetype: 'elven_astrolabe_ruins',
@@ -2226,7 +2244,7 @@ export const OFFSHORE_ISLANDS_AND_REEFS = freezeDualLookupCatalog([
   {
     id: 'island_08_whaler_driftwood_supply_cay',
     index: 8,
-    nameZh: '远洋捕鲸人与老渔夫浮木补给栈岛',
+    nameZh: '远洋捕鲸浮木栈岛',
     nameEn: 'Pelagic Whaler & Old Fisherman Driftwood Supply Cay',
     oceanRegion: 'northwestern_pelagic_grounds',
     archetype: 'whaler_driftwood_supply_cay',
@@ -2278,7 +2296,7 @@ export const PELAGIC_ISLAND_SPECIALTY_NODES_CATALOG = freezeDualLookupCatalog([
   {
     id: 'node_lighthouse_wind_seasoned_spruce',
     islandId: 'island_01_cliff_lighthouse_islet',
-    nameZh: '灯塔背风崖三年海风风干云杉木架',
+    nameZh: '背风崖陈化云杉木架',
     localOffset: Object.freeze({ x: -4.5, y: 5.2, z: -2.0 }),
     yieldItemId: 'pelagic_wind_seasoned_spruce_soundboard',
     yieldNameZh: '三年海风风干云杉音板木',
@@ -2293,7 +2311,7 @@ export const PELAGIC_ISLAND_SPECIALTY_NODES_CATALOG = freezeDualLookupCatalog([
   {
     id: 'node_atoll_purple_sea_urchin_bed',
     islandId: 'island_02_coral_atoll_pearl_lagoon',
-    nameZh: '翡翠泻湖鹿角珊瑚紫棘海胆礁盘',
+    nameZh: '泻湖红珊海胆礁盘',
     localOffset: Object.freeze({ x: -3.6, y: 0.4, z: 2.2 }),
     yieldItemId: 'golden_sea_urchin_roe',
     yieldNameZh: '珊瑚礁紫棘海胆黄',
@@ -2307,7 +2325,7 @@ export const PELAGIC_ISLAND_SPECIALTY_NODES_CATALOG = freezeDualLookupCatalog([
   {
     id: 'node_atoll_giant_coconut_crab_burrow',
     islandId: 'island_02_coral_atoll_pearl_lagoon',
-    nameZh: '白沙椰林巨钳椰子蟹岩穴',
+    nameZh: '椰林巨钳椰子蟹穴',
     localOffset: Object.freeze({ x: 4.8, y: 0.8, z: -1.8 }),
     yieldItemId: 'prime_plump_coconut_crab_meat',
     yieldNameZh: '环礁巨钳椰子蟹腿肉',
@@ -2321,7 +2339,7 @@ export const PELAGIC_ISLAND_SPECIALTY_NODES_CATALOG = freezeDualLookupCatalog([
   {
     id: 'node_atoll_rainbow_pearl_oyster',
     islandId: 'island_02_coral_atoll_pearl_lagoon',
-    nameZh: '泻湖深潭虹彩砗磲珍珠母贝床',
+    nameZh: '深潭虹彩珍珠母贝床',
     localOffset: Object.freeze({ x: 0.8, y: 0.2, z: 3.6 }),
     yieldItemId: 'maritime_rainbow_sea_pearl',
     yieldNameZh: '南洋虹彩珍珠母贝匣',
@@ -2336,7 +2354,7 @@ export const PELAGIC_ISLAND_SPECIALTY_NODES_CATALOG = freezeDualLookupCatalog([
   {
     id: 'node_sunken_galleon_low_tide_hold',
     islandId: 'island_03_sunken_golden_galleon_reef',
-    nameZh: '退潮外露的沉船镀金尾舱打捞点',
+    nameZh: '沉船镀金尾舱打捞点',
     localOffset: Object.freeze({ x: 3.2, y: 0.3, z: 1.5 }),
     yieldItemId: 'item_ancient_nautical_star_chart',
     yieldNameZh: '受潮封蜡古航海星图',
@@ -2353,7 +2371,7 @@ export const PELAGIC_ISLAND_SPECIALTY_NODES_CATALOG = freezeDualLookupCatalog([
   {
     id: 'node_smuggler_cove_ambergris_cache',
     islandId: 'island_04_sea_cave_smuggler_cove',
-    nameZh: '海蚀溶洞悬栈灰琥珀龙涎香与黑朗姆秘窖',
+    nameZh: '溶洞龙涎香朗姆秘窖',
     localOffset: Object.freeze({ x: -3.0, y: 1.5, z: 0.5 }),
     yieldItemId: 'maritime_smuggler_ambergris_cask',
     yieldNameZh: '溶洞秘藏灰琥珀龙涎香桶',
@@ -2369,7 +2387,7 @@ export const PELAGIC_ISLAND_SPECIALTY_NODES_CATALOG = freezeDualLookupCatalog([
   {
     id: 'node_volcanic_pumice_and_brimstone_vent',
     islandId: 'island_05_volcanic_hotspring_blacksand',
-    nameZh: '火山黑礁天然浮石滩与高纯硫磺晶喷口',
+    nameZh: '黑礁浮石硫晶喷口',
     localOffset: Object.freeze({ x: 3.4, y: 4.5, z: 2.8 }),
     yieldItemId: 'volcanic_natural_pumice_stone',
     yieldNameZh: '黑礁火山天然多孔浮石箱',
@@ -2385,7 +2403,7 @@ export const PELAGIC_ISLAND_SPECIALTY_NODES_CATALOG = freezeDualLookupCatalog([
   {
     id: 'node_chalk_cliff_guano_and_plume_ledge',
     islandId: 'island_06_chalk_cliff_seabird_roost',
-    nameZh: '白垩崖顶信天翁沃土灵肥与落羽台',
+    nameZh: '白垩崖信天翁灵肥台',
     localOffset: Object.freeze({ x: 1.5, y: 8.5, z: -2.5 }),
     yieldItemId: 'maritime_albatross_guano_sack',
     yieldNameZh: '白垩崖信天翁灵肥麻袋',
@@ -2401,7 +2419,7 @@ export const PELAGIC_ISLAND_SPECIALTY_NODES_CATALOG = freezeDualLookupCatalog([
   {
     id: 'node_elven_astrolabe_moonstone_altar',
     islandId: 'island_07_mist_elven_astrolabe_ruins',
-    nameZh: '迷雾星盘遗迹月长石芯与星辉银弦台',
+    nameZh: '迷雾星盘月长石台',
     localOffset: Object.freeze({ x: 0.0, y: 5.8, z: 2.2 }),
     yieldItemId: 'maritime_moonstone_astrolabe_shard',
     yieldNameZh: '古精灵月长石航海星盘芯',
@@ -2417,7 +2435,7 @@ export const PELAGIC_ISLAND_SPECIALTY_NODES_CATALOG = freezeDualLookupCatalog([
   {
     id: 'node_whaler_cay_whalebone_and_tuna_rack',
     islandId: 'island_08_whaler_driftwood_supply_cay',
-    nameZh: '浮木栈岛风干鲸骨架与冷熏金枪鱼棚',
+    nameZh: '浮木岛鲸骨熏鱼棚',
     localOffset: Object.freeze({ x: -2.5, y: 1.6, z: 2.4 }),
     yieldItemId: 'seasoned_whalebone_bridge_blank',
     yieldNameZh: '海风陈化鲸骨琴码坯料',
@@ -2459,7 +2477,7 @@ export const MARITIME_DYNAMIC_EVENTS_CATALOG = freezeDualLookupCatalog([
   },
   {
     id: 'pirate_fast_cutter_intercept',
-    nameZh: '黑帆海盗快船接舷与威慑对峙',
+    nameZh: '黑帆快船接舷对峙',
     nameEn: 'Black-Sail Pirate Fast Cutter Intercept & Deterrence',
     deterrenceThreshold: 60,
     repelBountyGold: 65,

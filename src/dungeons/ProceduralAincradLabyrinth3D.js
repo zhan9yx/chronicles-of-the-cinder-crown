@@ -2,9 +2,10 @@
  * src/dungeons/ProceduralAincradLabyrinth3D.js
  * Chronicles of the Cinder Crown (《烬冠之门》) — V11 Round-3 Deepening Expansion (Subagent V11-R3-01)
  *
- * Sword Art Online (Aincrad) Inspired Multi-Floor Procedural 3D Micro-Voxel Labyrinth Engine,
+ * Deepwell Multi-Stratum Procedural 3D Micro-Voxel Labyrinth & Ecological Boss Engine,
  * 8 Signature Functional Room Archetypes, 18 Custom-Sculpted Small/Medium/Large Floor Bosses
- * with Multi-Bar HP, V10 Poise Shields & Phase-2 Weapon/Form Awakenings, 12 Open-World Rift Gates
+ * (featuring the 3 Deepwell Ecological Stratum Lords: Bellback Boar, Glassray & Ridge Crab)
+ * with Multi-Bar HP, V10 Poise Shields & Ecological Phase-2 Awakenings, 12 Open-World Rift Gates
  * (including Stone-Mill Gorge Starter Archway at x: -16.5, z: -15.5), Isolated Spatial Instance
  * Controller (offsetY = -65m), and Complete Save/Load + Adventurers' Guild Raid Subjugation Hooks.
  *
@@ -69,6 +70,10 @@ import {
   MapDomainResolver,
   SubterraneanFogMapModel,
 } from '../ui/maps/index.js';
+import {
+  LEXICON_LEGACY_ALIASES,
+  resolveTerm,
+} from '../i18n/index.js';
 
 export {
   MIN_SUBTERRANEAN_ROCK_CIE_L01,
@@ -99,12 +104,141 @@ export const LABYRINTH_PROP_VOXEL_SIZE = 0.062;
 export const LABYRINTH_BOSS_VOXEL_SIZE = 0.042;
 
 /* ============================================================================
- * 1. Deterministic PRNG (`AincradSeededRNG`)
+ * 1. Deterministic PRNG (`DeepwellSeededRNG`) & Legacy Boss ID Compatibility
  * ========================================================================== */
 
-export class AincradSeededRNG {
-  constructor(seedStr = 'aincrad-v11-floor-1') {
-    this.seedString = String(seedStr ?? 'aincrad-v11-floor-1');
+const DEEPWELL_LEXICON_TO_CANONICAL_BOSS_ID = Object.freeze({
+  'boss.bellback': 'boss_bellback',
+  'boss.glassray': 'boss_glassray',
+  'boss.ridge_crab': 'boss_ridge_crab',
+});
+
+export const DEEPWELL_ECOLOGICAL_BOSS_IDS = Object.freeze([
+  'boss_bellback',
+  'boss_glassray',
+  'boss_ridge_crab',
+]);
+
+export const DEEPWELL_THREE_LAYER_BOSS_PROGRESSION = Object.freeze([
+  Object.freeze({
+    floorNumber: 1,
+    stratumNumber: 1,
+    bossId: 'boss_bellback',
+    i18nKey: 'boss.bellback',
+    nameZh: resolveTerm('boss.bellback', 'zh-CN'),
+    nameEn: resolveTerm('boss.bellback', 'en-US'),
+    habitatZh: '深井一层旧钟楼塌陷回廊',
+    safeZoneFacilities: Object.freeze(['campfire_supply', 'elevator_anchor', 'safe_vestibule']),
+  }),
+  Object.freeze({
+    floorNumber: 2,
+    stratumNumber: 2,
+    bossId: 'boss_glassray',
+    i18nKey: 'boss.glassray',
+    nameZh: resolveTerm('boss.glassray', 'zh-CN'),
+    nameEn: resolveTerm('boss.glassray', 'en-US'),
+    habitatZh: '深井二层盐水暗河与潮湿矿洞',
+    safeZoneFacilities: Object.freeze(['campfire_supply', 'elevator_anchor', 'safe_vestibule']),
+  }),
+  Object.freeze({
+    floorNumber: 3,
+    stratumNumber: 3,
+    bossId: 'boss_ridge_crab',
+    i18nKey: 'boss.ridge_crab',
+    nameZh: resolveTerm('boss.ridge_crab', 'zh-CN'),
+    nameEn: resolveTerm('boss.ridge_crab', 'en-US'),
+    habitatZh: '深井三层断桥裂谷大厅',
+    safeZoneFacilities: Object.freeze(['campfire_supply', 'elevator_anchor', 'safe_vestibule']),
+  }),
+]);
+
+/**
+ * Maps canonical or legacy read-only save boss IDs onto the 3 Deepwell ecological boss IDs
+ * (using LEXICON_LEGACY_ALIASES and structural tokens so legacy saves load without breaking).
+ *
+ * @param {string|null|undefined} rawBossId
+ * @returns {string}
+ */
+export function resolveDeepwellBossId(rawBossId) {
+  if (typeof rawBossId !== 'string') return '';
+  const trimmed = rawBossId.trim();
+  if (!trimmed) return '';
+
+  const normalizedSlug = trimmed
+    .toLowerCase()
+    .replace(/^the[\s_-]+/, '')
+    .replace(/[\s-]+/g, '_');
+
+  if (
+    normalizedSlug === 'boss_bellback' ||
+    normalizedSlug === 'bellback' ||
+    normalizedSlug === 'bellback_boar' ||
+    trimmed === resolveTerm('boss.bellback', 'zh-CN')
+  ) {
+    return 'boss_bellback';
+  }
+  if (
+    normalizedSlug === 'boss_glassray' ||
+    normalizedSlug === 'glassray' ||
+    trimmed === resolveTerm('boss.glassray', 'zh-CN')
+  ) {
+    return 'boss_glassray';
+  }
+  if (
+    normalizedSlug === 'boss_ridge_crab' ||
+    normalizedSlug === 'ridge_crab' ||
+    trimmed === resolveTerm('boss.ridge_crab', 'zh-CN')
+  ) {
+    return 'boss_ridge_crab';
+  }
+
+  // Direct lexicon alias lookup (covers legacy defeated boss keys from src/i18n/lexicon.js)
+  const directLexKey = LEXICON_LEGACY_ALIASES[trimmed] || LEXICON_LEGACY_ALIASES[normalizedSlug];
+  if (directLexKey && DEEPWELL_LEXICON_TO_CANONICAL_BOSS_ID[directLexKey]) {
+    return DEEPWELL_LEXICON_TO_CANONICAL_BOSS_ID[directLexKey];
+  }
+
+  // Substring match against registered lexicon legacy aliases (e.g. prefixed floorboss_f1_* or boss_md_*)
+  for (const [legacyAlias, lexKey] of Object.entries(LEXICON_LEGACY_ALIASES)) {
+    const mappedBossId = DEEPWELL_LEXICON_TO_CANONICAL_BOSS_ID[lexKey];
+    if (!mappedBossId) continue;
+    const aliasNorm = String(legacyAlias).toLowerCase().replace(/[\s-]+/g, '_');
+    if (
+      (aliasNorm && normalizedSlug.includes(aliasNorm)) ||
+      (legacyAlias && trimmed.includes(legacyAlias))
+    ) {
+      return mappedBossId;
+    }
+  }
+
+  if (normalizedSlug.includes('kobold_sentinel')) return 'boss_bellback';
+  if (normalizedSlug.includes('cobalt') && normalizedSlug.includes('archdemon')) return 'boss_glassray';
+  if (normalizedSlug.includes('centipede') && (normalizedSlug.includes('bone') || normalizedSlug.includes('reaper'))) {
+    return 'boss_ridge_crab';
+  }
+
+  return trimmed;
+}
+
+export function normalizeLegacyDefeatedBossIds(defeatedBossIds = []) {
+  const list = Array.isArray(defeatedBossIds)
+    ? defeatedBossIds
+    : defeatedBossIds instanceof Set
+      ? Array.from(defeatedBossIds)
+      : [];
+  const out = [];
+  for (const raw of list) {
+    const resolved = resolveDeepwellBossId(String(raw ?? ''));
+    if (resolved && !out.includes(resolved)) {
+      out.push(resolved);
+    }
+  }
+  return out;
+}
+
+export class DeepwellSeededRNG {
+  constructor(seedStr = 'deepwell-v19-floor-1') {
+    this.seedString = String(seedStr ?? 'deepwell-v19-floor-1');
     let h1 = 0x6a09e667;
     let h2 = 0xbb67ae85;
     let h3 = 0x3c6ef372;
@@ -170,7 +304,7 @@ export class AincradSeededRNG {
   }
 
   fork(key) {
-    return new AincradSeededRNG(`${this.seedString}::${key}`);
+    return new DeepwellSeededRNG(`${this.seedString}::${key}`);
   }
 }
 
@@ -223,8 +357,8 @@ export const LABYRINTH_SIZE_TIERS = Object.freeze({
   }),
   grand_aincrad: Object.freeze({
     id: 'grand_aincrad',
-    nameZh: '巨型艾恩葛朗特式多层王座大迷宫',
-    nameEn: 'Grand Aincrad Multi-Floor Throne Labyrinth',
+    nameZh: '深井多层巨型地宫',
+    nameEn: 'Grand Deepwell Multi-Stratum Labyrinth',
     minRooms: 26,
     maxRooms: 34,
     canvasWidthM: 288,
@@ -292,7 +426,7 @@ export const LABYRINTH_DIFFICULTY_RANKS = Object.freeze({
   }),
   S: Object.freeze({
     rank: 'S',
-    nameZh: 'S阶：王牌攻略组',
+    nameZh: 'S阶：深井先遣精锐',
     levelRange: Object.freeze([10, 11]),
     recommendedLevel: 10,
     hpMultiplier: 2.42,
@@ -1046,17 +1180,19 @@ export const LABYRINTH_ROOM_TYPES = Object.freeze({
 export const LABYRINTH_ROOM_SPECS = Object.freeze({
   entrance_portal: Object.freeze({
     type: 'entrance_portal',
-    nameZh: '入口跃迁门厅',
+    nameZh: '深井安全门廊',
     icon: V10_ICON_KEYS.BOOT,
     blocksHostiles: true,
-    description: '镶嵌蓝晶返回传送阵与阶层纪年碑的起点大厅，可随时踏入阵心返回地表或退回上一阶层。',
+    safeZoneFacilities: Object.freeze(['safe_vestibule', 'elevator_anchor']),
+    description: '设有铁索升降梯锚点与纪年石碑的深井安全门廊，可随时乘升降梯返回地表或退回上一深井层。',
   }),
   safe_haven: Object.freeze({
     type: 'safe_haven',
-    nameZh: '安全休息区结界房',
+    nameZh: '层间安全休整点',
     icon: V10_ICON_KEYS.HEAL,
     blocksHostiles: true,
-    description: '淡蓝神圣保护结界笼罩的避风港，设有治愈灵泉、篝火铁锅与中继传送水晶，一切魔物皆无法跨入结界半步。',
+    safeZoneFacilities: Object.freeze(['campfire_supply', 'elevator_anchor', 'safe_vestibule']),
+    description: '旧石拱门廊庇护的层间安全休整点，设有篝火铁锅补给灶、治愈泉眼与升降梯中继锚点，魔物无法踏入。',
   }),
   trap_gauntlet: Object.freeze({
     type: 'trap_gauntlet',
@@ -1070,7 +1206,7 @@ export const LABYRINTH_ROOM_SPECS = Object.freeze({
     nameZh: '黄金宝藏秘库',
     icon: V10_ICON_KEYS.CROWN,
     blocksHostiles: false,
-    description: '堆满璀璨金币与秘银华丽宝箱的藏宝室，但务必当心潜伏在金堆中伪装成宝箱的贪婪宝箱怪。',
+    description: `堆满古金币与${resolveTerm('material.veinsilver')}宝箱的藏宝室，但务必当心潜伏在金堆中伪装成宝箱的寄居蟹宝箱怪。`,
   }),
   anti_crystal_monster_house: Object.freeze({
     type: 'anti_crystal_monster_house',
@@ -1115,7 +1251,7 @@ export const SAO_HP_BAR_PALETTE = Object.freeze([
   '#f43f5e', // Bar 5 (Top Mythic Rose)
 ]);
 
-export const LABYRINTH_BOSS_CATALOG = Object.freeze({
+const _CANONICAL_LABYRINTH_BOSS_CATALOG = Object.freeze({
   // ==================== A. 6 Small High-Mobility Bosses (scale: 1.05 ~ 1.28) ====================
   boss_sm_shadow_kobold_fang: Object.freeze({
     id: 'boss_sm_shadow_kobold_fang',
@@ -1152,9 +1288,9 @@ export const LABYRINTH_BOSS_CATALOG = Object.freeze({
 
   boss_sm_clockwork_valkyrie: Object.freeze({
     id: 'boss_sm_clockwork_valkyrie',
-    nameZh: '秘银发条剑姬·艾丝特蕾雅',
-    nameEn: 'Astraea, Mithril Clockwork Valkyrie',
-    titleZh: '黄金齿轮·四连星突刺',
+    nameZh: '青纹银发条剑姬',
+    nameEn: 'Astraea, Veinsilver Clockwork Valkyrie',
+    titleZh: '黄金齿轮刺剑傀儡',
     sizeTier: 'small',
     scale: 1.18,
     bodyScaleTier: 'duelist',
@@ -1170,12 +1306,12 @@ export const LABYRINTH_BOSS_CATALOG = Object.freeze({
     monsterRaceTag: 'heavy_golem',
     combatStyle: 'rapier_flurry',
     signatureSkills: Object.freeze([
-      { id: 'quadruple_pain_thrust', nameZh: '发条剑技·四重星芒突刺', hits: 4, damageType: 'Piercing' },
-      { id: 'mainspring_riposte', nameZh: '秘银格挡反击', hits: 2, damageType: 'Slashing' },
+      { id: 'quadruple_pain_thrust', nameZh: '发条四重星突', hits: 4, damageType: 'Piercing' },
+      { id: 'mainspring_riposte', nameZh: '青纹银格挡反击', hits: 2, damageType: 'Slashing' },
     ]),
     phase2Awakening: Object.freeze({
       triggerHpRatio: 0.5,
-      nameZh: '二阶段觉醒：超载发条·女武神光翼展开',
+      nameZh: '超载发条光翼态',
       weaponSwapDesc: '背部主发条高速旋鸣，展开一对璀璨金青色机械光羽翼，刺剑延伸高频光刃',
       bonusAttacks: 2,
       damageMultiplier: 1.3,
@@ -1316,38 +1452,80 @@ export const LABYRINTH_BOSS_CATALOG = Object.freeze({
   }),
 
   // ==================== B. 6 Medium Tactical Oppression Bosses (scale: 1.45 ~ 1.78) ====================
-  boss_md_kobold_sentinel_ilfang: Object.freeze({
-    id: 'boss_md_kobold_sentinel_ilfang',
-    nameZh: '断钢狗头人领主·伊尔方格',
-    nameEn: 'Ilfang the Sentinel Kobold Lord',
-    titleZh: '第一层守关领主·绯红野太刀',
+  boss_bellback: Object.freeze({
+    id: 'boss_bellback',
+    i18nKey: 'boss.bellback',
+    deepwellFloor: 1,
+    nameZh: resolveTerm('boss.bellback', 'zh-CN'),
+    nameEn: resolveTerm('boss.bellback', 'en-US'),
+    titleZh: '旧钟楼岩鬃领主',
+    habitatZh: '深井一层旧钟楼塌陷回廊',
+    ecologyZh:
+      '栖息在深井一层旧钟楼塌陷回廊的巨型岩鬃野猪领主，厚重肩背嵌着半口生锈开裂的青铜古钟与石砌残拱，冲锋时铜钟嗡鸣震落顶棚碎石。',
+    voxelAnatomyParts: Object.freeze([
+      'rock_bristle_boar_torso',
+      'cracked_bronze_half_bell',
+      'collapsed_stone_arch_back',
+      'plow_tusk_boar_skull',
+      'heavy_cloven_hooves',
+    ]),
     sizeTier: 'medium',
-    scale: 1.65,
+    scale: 1.68,
     bodyScaleTier: 'large_elite',
-    bossRadius: 2.16,
-    bossHeight: 6.51,
+    bossRadius: 2.38,
+    bossHeight: 4.92,
     hpBars: 4,
-    baseMaxHp: 240,
-    maxPoise: 135,
+    baseMaxHp: 255,
+    maxPoise: 145,
     ac: 17,
-    weaknesses: Object.freeze(['Lightning', 'Radiant']),
-    resistances: Object.freeze(['Slashing']),
-    preferredThemes: Object.freeze(['mossy_ancient_stone', 'obsidian_cinder_sanctum']),
-    monsterRaceTag: 'armored_mercenary',
-    combatStyle: 'ilfang_stance',
+    weaknesses: Object.freeze(['Lightning', 'Thunder']),
+    resistances: Object.freeze(['Slashing', 'Piercing']),
+    preferredThemes: Object.freeze(['mossy_ancient_stone', 'sunken_bell_aqueduct']),
+    monsterRaceTag: 'deepwell_ecological_beast',
+    combatStyle: 'bellback_boar_stampede',
     signatureSkills: Object.freeze([
-      { id: 'bone_axe_shield_bash', nameZh: '重骨斧猛劈与圆盾震击', hits: 2, damageType: 'Slashing' },
-      { id: 'crimson_nodachi_quad_slash', nameZh: '拔刀秘剑·绯红野太刀四连斩', hits: 4, damageType: 'Slashing' },
+      Object.freeze({
+        id: 'heavy_hoof_plow_charge',
+        nameZh: '重蹄犁地冲撞',
+        hits: 1,
+        damageType: 'Bludgeoning',
+        mechanicKind: 'linear_barrier_break_charge',
+        breaksObstacles: true,
+        knockbackM: 4.5,
+        descZh: '低头扬起花岗岩巨獠沿直线狂奔犁地，撞碎沿途残破石障与木栅并将命中目标猛烈击退。',
+      }),
+      Object.freeze({
+        id: 'cracked_bell_concussion',
+        nameZh: '裂钟震鸣',
+        hits: 1,
+        damageType: 'Thunder',
+        mechanicKind: 'aoe_sonic_con_save_and_ceiling_rubble',
+        saveAbility: 'CON',
+        saveDC: 13,
+        onFailCondition: 'concussed_stagger',
+        spawnsCeilingRubbleCoverCount: 2,
+        descZh: '猛抖肩背半口裂纹青铜古钟发出低频嗡鸣，迫使周围冒险者进行体质豁免并震落回廊顶棚碎石形成掩体。',
+      }),
+      Object.freeze({
+        id: 'brood_guard_stampede',
+        nameZh: '护崽狂奔',
+        hits: 2,
+        damageType: 'Bludgeoning',
+        mechanicKind: 'half_hp_frenzy_haste',
+        triggerHpRatio: 0.5,
+        speedMultiplier: 1.35,
+        descZh: '生命降至半数以下时进入裂钟护崽狂奔态，古钟裂缝迸发共振铜音，冲锋速度与践踏频次大幅攀升。',
+      }),
     ]),
     phase2Awakening: Object.freeze({
-      // Triggers automatically when dropping into final HP bar (<= 25%) OR half-HP when forced
-      triggerHpRatio: 0.25,
+      triggerHpRatio: 0.5,
       supportsHalfHpPreview: true,
-      nameZh: '终盘狂暴觉醒：掷盾弃斧·拔出绯红野太刀！',
-      weaponSwapDesc: '伊尔方格怒吼着抛弃左手圆盾与右手重骨斧，反手拔出背负的巨型绯红野太刀施展高速四连剑技！',
-      bonusAttacks: 2,
-      damageMultiplier: 1.45,
-      auraHex: 0xef4444,
+      nameZh: '护崽狂奔震钟态',
+      weaponSwapDesc: '钟背猪背脊岩鬃竖立，嵌背裂纹青铜古钟高频嗡鸣震落顶棚碎石，四蹄踏地进入狂奔加速态！',
+      bonusAttacks: 1,
+      speedMultiplier: 1.35,
+      damageMultiplier: 1.38,
+      auraHex: 0xd97706,
     }),
   }),
 
@@ -1517,70 +1695,151 @@ export const LABYRINTH_BOSS_CATALOG = Object.freeze({
   }),
 
   // ==================== C. 6 Large Behemoth Floor-Master Bosses (scale: 2.15 ~ 2.75) ====================
-  boss_lg_gleam_eyes_archdemon: Object.freeze({
-    id: 'boss_lg_gleam_eyes_archdemon',
-    nameZh: '苍瞳魔神·闪耀魔眼',
-    nameEn: 'The Gleam Eyes, Cobalt Flame Archdemon',
-    titleZh: '第七十四层魔神·苍焰斩马重剑',
+  boss_glassray: Object.freeze({
+    id: 'boss_glassray',
+    i18nKey: 'boss.glassray',
+    deepwellFloor: 2,
+    nameZh: resolveTerm('boss.glassray', 'zh-CN'),
+    nameEn: resolveTerm('boss.glassray', 'en-US'),
+    titleZh: '盐河折光晶翼主',
+    habitatZh: '深井二层盐水暗河与潮湿矿洞',
+    ecologyZh:
+      '在深井二层盐水暗河与潮湿矿洞低空巡游的半透明折光晶翼巨鳐，宽阔菱形微体素晶簇胸鳍能折射矿灯冷白光线，长尾带有锋利盐晶刺。',
+    voxelAnatomyParts: Object.freeze([
+      'translucent_prism_mantle_disc',
+      'cephalic_refraction_lobes',
+      'diamond_crystal_pectoral_wings',
+      'halite_salt_spine_whip_tail',
+    ]),
     sizeTier: 'large',
-    scale: 2.46,
-    bodyScaleTier: 'colossal_titan',
-    bossRadius: 5.31,
-    bossHeight: 10.86,
-    hpBars: 5,
-    baseMaxHp: 420,
-    maxPoise: 220,
+    scale: 2.38,
+    bodyScaleTier: 'huge_behemoth',
+    bossRadius: 5.18,
+    bossHeight: 4.86,
+    hpBars: 4,
+    baseMaxHp: 380,
+    maxPoise: 205,
     ac: 18,
-    weaknesses: Object.freeze(['Radiant', 'Force']),
-    resistances: Object.freeze(['Fire', 'Cold', 'Necrotic']),
-    preferredThemes: Object.freeze(['obsidian_cinder_sanctum', 'mossy_ancient_stone']),
-    monsterRaceTag: 'abyss_boss',
-    combatStyle: 'gleam_eyes_demon',
+    weaknesses: Object.freeze(['Thunder', 'Bludgeoning']),
+    resistances: Object.freeze(['Radiant', 'Cold', 'Acid']),
+    preferredThemes: Object.freeze(['sunken_bell_aqueduct', 'frost_crystal_mirror_hall', 'mossy_ancient_stone']),
+    monsterRaceTag: 'deepwell_ecological_beast',
+    combatStyle: 'glassray_glider',
     signatureSkills: Object.freeze([
-      { id: 'cobalt_zanbato_cleave', nameZh: '苍焰斩马重剑·断岳连斩', hits: 3, damageType: 'Slashing' },
-      { id: 'serpent_tail_venom_whip', nameZh: '背后毒蛇长尾回旋噬咬', hits: 2, damageType: 'Poison' },
-      { id: 'gleam_eyes_incineration_beam', nameZh: '闪耀魔眼·苍紫毁灭咆哮', hits: 1, damageType: 'Force' },
+      Object.freeze({
+        id: 'gliding_waterskim_wing_cleave',
+        nameZh: '滑翔掠水斩翼',
+        hits: 2,
+        damageType: 'Slashing',
+        mechanicKind: 'low_altitude_crescent_wing_glide',
+        descZh: '贴近盐水暗河浅滩低空弧线滑翔，以锋利菱形矿晶胸鳍边缘掠水横削前方扇区并激起盐雾水浪。',
+      }),
+      Object.freeze({
+        id: 'mineral_crystal_refraction_beam',
+        nameZh: '矿晶折光束',
+        hits: 1,
+        damageType: 'Radiant',
+        mechanicKind: 'pillar_shadow_occluded_refraction_beam',
+        evadedByStonePillarShadow: true,
+        descZh: '聚拢洞顶矿灯与荧光晶簇的冷白光线折射成高热聚焦光束，唯有躲入石柱或塌石阴影背面方可规避灼烧。',
+      }),
+      Object.freeze({
+        id: 'crystal_spine_tail_sweep',
+        nameZh: '晶棘甩尾',
+        hits: 2,
+        damageType: 'Piercing',
+        mechanicKind: 'annular_halite_tail_whip',
+        appliesCondition: 'brine_bleed',
+        descZh: '旋身甩动布满锋利盐晶刺的长鞭尾横扫周身环带，撕裂护甲并令伤口浸染苦卤盐晶。',
+      }),
     ]),
     phase2Awakening: Object.freeze({
       triggerHpRatio: 0.5,
-      nameZh: '二阶段觉醒：魔神狂怒·星爆十六连击迎击态',
-      weaponSwapDesc: '双弯巨牛角与深青魔躯迸发冲天苍青魔焰羽翼，斩马重剑暴涨三尺苍蓝剑罡！',
-      bonusAttacks: 2,
-      damageMultiplier: 1.48,
-      auraHex: 0x38bdf8,
+      nameZh: '冷白棱镜过载态',
+      weaponSwapDesc: '玻璃鳐双侧菱形晶簇胸鳍完全透亮，周身悬浮折射冷白焦散光弧的盐晶棱镜簇！',
+      bonusAttacks: 1,
+      damageMultiplier: 1.42,
+      auraHex: 0x67e8f9,
     }),
   }),
 
-  boss_lg_skull_reaper_centipede: Object.freeze({
-    id: 'boss_lg_skull_reaper_centipede',
-    nameZh: '冥骸死神·百足巨镰骨兽',
-    nameEn: 'The Skull Reaper, Centipede Bone Leviathan',
-    titleZh: '第七十五层绝望·双死神骨镰',
+  boss_ridge_crab: Object.freeze({
+    id: 'boss_ridge_crab',
+    i18nKey: 'boss.ridge_crab',
+    deepwellFloor: 3,
+    nameZh: resolveTerm('boss.ridge_crab', 'zh-CN'),
+    nameEn: resolveTerm('boss.ridge_crab', 'en-US'),
+    titleZh: '断桥负碑岩甲蟹',
+    habitatZh: '深井三层断桥裂谷大厅',
+    ecologyZh:
+      '盘踞在深井三层断桥裂谷大厅的巨型岩壳古蟹，背甲驮着一整截坍塌的石砌神殿断柱与苔藓钟座，双螯不对称如攻城锤可夹碎石柱。',
+    voxelAnatomyParts: Object.freeze([
+      'calcified_basalt_crab_carapace',
+      'breakable_temple_column_and_mossy_pedestal',
+      'asymmetric_siege_crusher_chela',
+      'asymmetric_serrated_cutter_chela',
+      'segmented_rock_walking_legs',
+    ]),
+    breakablePartSpec: Object.freeze({
+      partId: 'dorsal_stone_pedestal',
+      nameZh: '背负神殿断柱与苔藓钟座',
+      partHpRatio: 0.32,
+      intactAcBonus: 3,
+      armorReductionOnBreak: 3,
+      poiseBreakDamage: 90,
+    }),
     sizeTier: 'large',
-    scale: 2.72,
+    scale: 2.56,
     bodyScaleTier: 'colossal_titan',
-    bossRadius: 9.27,
-    bossHeight: 5.88,
+    bossRadius: 6.45,
+    bossHeight: 6.12,
     hpBars: 5,
     baseMaxHp: 460,
-    maxPoise: 240,
+    maxPoise: 245,
     ac: 19,
-    weaknesses: Object.freeze(['Radiant', 'Bludgeoning']),
-    resistances: Object.freeze(['Necrotic', 'Piercing', 'Poison']),
-    preferredThemes: Object.freeze(['obsidian_cinder_sanctum', 'sunken_bell_aqueduct']),
-    monsterRaceTag: 'undead',
-    combatStyle: 'skull_reaper_centipede',
+    weaknesses: Object.freeze(['Bludgeoning', 'Lightning', 'Thunder']),
+    resistances: Object.freeze(['Slashing', 'Piercing', 'Cold']),
+    preferredThemes: Object.freeze(['sunken_bell_aqueduct', 'mossy_ancient_stone', 'obsidian_cinder_sanctum']),
+    monsterRaceTag: 'deepwell_ecological_beast',
+    combatStyle: 'ridge_crab_siege',
     signatureSkills: Object.freeze([
-      { id: 'twin_reaper_scythe_guillotine', nameZh: '2.6m双死神骨镰·一击必杀断头斩', hits: 2, damageType: 'Slashing' },
-      { id: 'centipede_ribcage_trample', nameZh: '百足脊椎肋骨狂乱碾压', hits: 3, damageType: 'Bludgeoning' },
+      Object.freeze({
+        id: 'giant_chela_fissure_slam',
+        nameZh: '巨螯砸地裂波',
+        hits: 2,
+        damageType: 'Bludgeoning',
+        mechanicKind: 'asymmetric_chela_fissure_shockwave',
+        crushesStonePillars: true,
+        descZh: '高举右侧攻城锤般的不对称巨螯猛砸裂谷石地，激起放射状碎岩裂波并可夹碎脆弱石柱。',
+      }),
+      Object.freeze({
+        id: 'retracted_shell_lateral_crush',
+        nameZh: '缩壳横推碾压',
+        hits: 2,
+        damageType: 'Bludgeoning',
+        mechanicKind: 'retracted_carapace_lateral_bulldozer',
+        intactPedestalBonusAc: 3,
+        knockbackM: 5.5,
+        descZh: '将步足与头胸缩入厚重岩壳与背负石座之下横向霸体平推碾压断桥走廊；若背负石座已被击碎则失去额外护甲。',
+      }),
+      Object.freeze({
+        id: 'brine_foam_mist_barricade',
+        nameZh: '泡沫盐雾封路',
+        hits: 1,
+        damageType: 'Acid',
+        mechanicKind: 'brine_foam_lane_denial_and_part_break_expose',
+        hazardDurationSec: 6.0,
+        movementSlowRatio: 0.5,
+        descZh: '口器喷吐浓密苦卤泡沫盐雾封锁断桥走位通道；趁其吐雾硬直重击背甲驮载的神殿断柱石座可将其击碎破甲！',
+      }),
     ]),
     phase2Awakening: Object.freeze({
       triggerHpRatio: 0.5,
-      nameZh: '二阶段觉醒：冥府龙骸魂火核心全开',
-      weaponSwapDesc: '弯曲脊椎肋骨腔体内燃起猩红紫黑冥界核心，两把2.6m死神骨镰缠绕撕裂空间的死气刃芒！',
+      nameZh: '怒潮攻城横推态',
+      weaponSwapDesc: '搬山蟹双螯与背负苔藓石座迸涌高压盐雾水柱，攻城巨螯进入连续裂地重砸态势！',
       bonusAttacks: 2,
-      damageMultiplier: 1.5,
-      auraHex: 0xf43f5e,
+      damageMultiplier: 1.46,
+      auraHex: 0x38bdf8,
     }),
   }),
 
@@ -1675,7 +1934,7 @@ export const LABYRINTH_BOSS_CATALOG = Object.freeze({
     ]),
     phase2Awakening: Object.freeze({
       triggerHpRatio: 0.5,
-      nameZh: '二阶段觉醒：第六天圣环全开·双十字神枪合璧',
+      nameZh: '双重日冕圣环态',
       weaponSwapDesc: '三对鎏金光翼完全舒展，悬浮圣环扩张为双重日冕轮，左手额外凝聚光耀圣枪！',
       bonusAttacks: 2,
       damageMultiplier: 1.45,
@@ -1685,9 +1944,9 @@ export const LABYRINTH_BOSS_CATALOG = Object.freeze({
 
   boss_lg_abyssal_elder_brain: Object.freeze({
     id: 'boss_lg_abyssal_elder_brain',
-    nameZh: '深渊星界触须主脑·奥姆尼乌斯',
-    nameEn: 'Omnius, Abyssal Astral Tentacle Elder Brain',
-    titleZh: '脉动紫晶魔脑·六触须星界主宰',
+    nameZh: `深渊${resolveTerm('creature.dreammoth')}母巢`,
+    nameEn: 'Omnius, Abyssal Dreammoth Broodmother',
+    titleZh: '紫晶鳞粉幻梦母体',
     sizeTier: 'large',
     scale: 2.28,
     bodyScaleTier: 'huge_behemoth',
@@ -1701,15 +1960,15 @@ export const LABYRINTH_BOSS_CATALOG = Object.freeze({
     resistances: Object.freeze(['Force', 'Necrotic']),
     preferredThemes: Object.freeze(['sunken_bell_aqueduct', 'obsidian_cinder_sanctum', 'starlight_floating_cloister']),
     monsterRaceTag: 'abyss_boss',
-    combatStyle: 'elder_brain_tentacles',
+    combatStyle: 'dreammoth_brood_tentacles',
     signatureSkills: Object.freeze([
-      { id: 'six_tentacle_void_slam', nameZh: '六异界触须·狂乱抽击', hits: 4, damageType: 'Bludgeoning' },
-      { id: 'amethyst_mind_blast', nameZh: '紫晶魔脑·心灵震爆波', hits: 1, damageType: 'Psychic' },
+      { id: 'six_tentacle_void_slam', nameZh: '六触须狂乱抽击', hits: 4, damageType: 'Bludgeoning' },
+      { id: 'amethyst_mind_blast', nameZh: '寄梦鳞粉震爆波', hits: 1, damageType: 'Psychic' },
     ]),
     phase2Awakening: Object.freeze({
       triggerHpRatio: 0.5,
-      nameZh: '二阶段觉醒：星界裂隙·灵能浮游晶刺环',
-      weaponSwapDesc: '脉动紫晶魔脑睁开第三只深渊虚空竖瞳，周身浮现高速公转的星界紫晶灵能棱刺！',
+      nameZh: '幻梦晶刺共鸣态',
+      weaponSwapDesc: '寄梦蛾母巢展开深渊磷光脉络，周身浮现高速公转的紫晶幻梦棱刺！',
       bonusAttacks: 2,
       damageMultiplier: 1.4,
       auraHex: 0xa855f7,
@@ -1717,11 +1976,34 @@ export const LABYRINTH_BOSS_CATALOG = Object.freeze({
   }),
 });
 
-export const LABYRINTH_BOSS_LIST = Object.freeze(Object.values(LABYRINTH_BOSS_CATALOG));
+export const LABYRINTH_BOSS_CATALOG = new Proxy(_CANONICAL_LABYRINTH_BOSS_CATALOG, {
+  get(target, prop, receiver) {
+    if (typeof prop === 'string') {
+      if (Object.prototype.hasOwnProperty.call(target, prop)) {
+        return Reflect.get(target, prop, receiver);
+      }
+      const mapped = resolveDeepwellBossId(prop);
+      if (mapped && Object.prototype.hasOwnProperty.call(target, mapped)) {
+        return target[mapped];
+      }
+    }
+    return Reflect.get(target, prop, receiver);
+  },
+  has(target, prop) {
+    if (typeof prop === 'string') {
+      if (prop in target) return true;
+      const mapped = resolveDeepwellBossId(prop);
+      return Boolean(mapped && mapped in target);
+    }
+    return prop in target;
+  },
+});
+
+export const LABYRINTH_BOSS_LIST = Object.freeze(Object.values(_CANONICAL_LABYRINTH_BOSS_CATALOG));
 
 /* ============================================================================
- * 3B. V11-R3: 18-Boss 3D Ground Sword-Skill Telegraph Profiles,
- *     Ancient Aincrad Sword-Skill Tomes & Special Floor Encounter Events
+ * 3B. 18-Boss 3D Ground Ecological & Tactical Telegraph Profiles,
+ *     Ancient Deepwell Combat Manuals & Special Floor Encounter Events
  * ========================================================================== */
 
 export const BOSS_TELEGRAPH_PATTERNS = Object.freeze({
@@ -1732,7 +2014,7 @@ export const BOSS_TELEGRAPH_PATTERNS = Object.freeze({
   STARBURST_IMPACT_ARRAY: 'starburst_impact_array',
 });
 
-export const BOSS_SWORD_SKILL_TELEGRAPH_PROFILES = Object.freeze({
+const _CANONICAL_BOSS_TELEGRAPH_PROFILES = Object.freeze({
   // --- 6 Small High-Mobility Bosses ---
   boss_sm_shadow_kobold_fang: Object.freeze({
     bossId: 'boss_sm_shadow_kobold_fang',
@@ -1769,7 +2051,7 @@ export const BOSS_SWORD_SKILL_TELEGRAPH_PROFILES = Object.freeze({
     burstDurationSec: 0.34,
     cooldownSec: 1.85,
     phase2ComboSteps: Object.freeze([
-      { yawOffset: 0, scaleMult: 1.0, labelZh: '一闪：秘银直线贯刺' },
+      { yawOffset: 0, scaleMult: 1.0, labelZh: '一闪：青纹银贯刺' },
       { yawOffset: -0.32, scaleMult: 1.06, labelZh: '二闪：发条偏折追击' },
       { yawOffset: 0.32, scaleMult: 1.16, labelZh: '终闪：苍穹星芒终突' },
     ]),
@@ -1855,24 +2137,24 @@ export const BOSS_SWORD_SKILL_TELEGRAPH_PROFILES = Object.freeze({
   }),
 
   // --- 6 Medium Tactical Oppression Bosses ---
-  boss_md_kobold_sentinel_ilfang: Object.freeze({
-    bossId: 'boss_md_kobold_sentinel_ilfang',
-    pattern: BOSS_TELEGRAPH_PATTERNS.CROSS_NODACHI_LANES,
-    skillNameZh: '拔刀秘剑：十字野太刀剑气斩',
-    phase2ComboNameZh: '掷盾拔刀：绯红野太刀狂暴四连斩',
-    damageType: 'Slashing',
-    primaryHex: 0xef4444,
+  boss_bellback: Object.freeze({
+    bossId: 'boss_bellback',
+    pattern: BOSS_TELEGRAPH_PATTERNS.LINEAR_FROST_CORRIDOR,
+    skillNameZh: '重蹄犁地冲撞',
+    phase2ComboNameZh: '护崽狂奔与裂钟震鸣连携',
+    damageType: 'Bludgeoning',
+    primaryHex: 0xd97706,
     accentHex: 0xfef08a,
-    lengthM: 8.4,
-    widthM: 1.85,
+    lengthM: 9.0,
+    widthM: 2.4,
     phase1WindupSec: 0.72,
-    phase2WindupSec: 0.46,
+    phase2WindupSec: 0.44,
     burstDurationSec: 0.36,
-    cooldownSec: 2.0,
+    cooldownSec: 1.95,
     phase2ComboSteps: Object.freeze([
-      { yawOffset: 0, scaleMult: 1.0, labelZh: '一太刀：十字绯红裂地波' },
-      { yawOffset: Math.PI * 0.25, scaleMult: 1.1, labelZh: '二太刀：回天斜十字剑罡' },
-      { yawOffset: 0, scaleMult: 1.24, labelZh: '奥义太刀：断钢血焰十字绝斩' },
+      { yawOffset: 0, scaleMult: 1.0, labelZh: '一踏：重蹄破障犁地冲' },
+      { yawOffset: -0.28, scaleMult: 1.08, labelZh: '二踏：折返护崽狂奔撞' },
+      { yawOffset: 0, scaleMult: 1.22, labelZh: '终震：裂钟震鸣落石波' },
     ]),
   }),
   boss_md_twin_headed_ogre: Object.freeze({
@@ -1977,44 +2259,43 @@ export const BOSS_SWORD_SKILL_TELEGRAPH_PROFILES = Object.freeze({
   }),
 
   // --- 6 Large Behemoth Floor-Master Bosses ---
-  boss_lg_gleam_eyes_archdemon: Object.freeze({
-    bossId: 'boss_lg_gleam_eyes_archdemon',
+  boss_glassray: Object.freeze({
+    bossId: 'boss_glassray',
     pattern: BOSS_TELEGRAPH_PATTERNS.SECTOR_CLEAVE_120,
-    skillNameZh: '苍焰斩马重剑：百二十度苍焰顺劈阵',
-    phase2ComboNameZh: '魔神狂怒：苍蓝剑罡三段毁灭连斩',
+    skillNameZh: '滑翔掠水斩翼',
+    phase2ComboNameZh: '矿晶折光束与晶棘甩尾连携',
     damageType: 'Slashing',
-    primaryHex: 0x38bdf8,
-    accentHex: 0xf43f5e,
-    radiusM: 8.2,
+    primaryHex: 0x67e8f9,
+    accentHex: 0xf8fafc,
+    radiusM: 7.8,
     sectorAngleDeg: 120,
-    phase1WindupSec: 0.74,
-    phase2WindupSec: 0.48,
-    burstDurationSec: 0.38,
-    cooldownSec: 2.1,
+    phase1WindupSec: 0.72,
+    phase2WindupSec: 0.46,
+    burstDurationSec: 0.36,
+    cooldownSec: 2.05,
     phase2ComboSteps: Object.freeze([
-      { yawOffset: 0, scaleMult: 1.0, labelZh: '一斩：苍焰斩马断岳劈' },
-      { yawOffset: 0.45, scaleMult: 1.1, labelZh: '二斩：魔神反手苍蓝剑罡' },
-      { yawOffset: 0, scaleMult: 1.24, labelZh: '终斩：七十四层苍紫咆哮烈斩' },
+      { yawOffset: 0, scaleMult: 1.0, labelZh: '一掠：滑翔掠水斩翼' },
+      { yawOffset: 0.38, scaleMult: 1.1, labelZh: '二射：矿晶冷白折光束' },
+      { yawOffset: 0, scaleMult: 1.22, labelZh: '终扫：回旋盐晶棘甩尾' },
     ]),
   }),
-  boss_lg_skull_reaper_centipede: Object.freeze({
-    bossId: 'boss_lg_skull_reaper_centipede',
-    pattern: BOSS_TELEGRAPH_PATTERNS.ANNULAR_REAPER_RING,
-    skillNameZh: '双死神骨镰：环形横扫断头骨镰阵',
-    phase2ComboNameZh: '冥府龙骸全开：百足双镰三段灭魂横扫',
-    damageType: 'Slashing',
-    primaryHex: 0xf43f5e,
-    accentHex: 0xfafaf9,
-    innerRadiusM: 2.3,
-    radiusM: 8.4,
-    phase1WindupSec: 0.75,
-    phase2WindupSec: 0.48,
+  boss_ridge_crab: Object.freeze({
+    bossId: 'boss_ridge_crab',
+    pattern: BOSS_TELEGRAPH_PATTERNS.STARBURST_IMPACT_ARRAY,
+    skillNameZh: '巨螯砸地裂波',
+    phase2ComboNameZh: '缩壳横推碾压与泡沫盐雾封路',
+    damageType: 'Bludgeoning',
+    primaryHex: 0x38bdf8,
+    accentHex: 0xd97706,
+    radiusM: 8.2,
+    phase1WindupSec: 0.76,
+    phase2WindupSec: 0.5,
     burstDurationSec: 0.4,
     cooldownSec: 2.15,
     phase2ComboSteps: Object.freeze([
-      { yawOffset: 0, scaleMult: 0.96, labelZh: '一镰：百足骸骨回旋刈' },
-      { yawOffset: 0.55, scaleMult: 1.1, labelZh: '二镰：双死神断头环斩' },
-      { yawOffset: 1.1, scaleMult: 1.24, labelZh: '终镰：七十五层绝望灭魂风暴' },
+      { yawOffset: 0, scaleMult: 0.98, labelZh: '一砸：攻城巨螯裂地波' },
+      { yawOffset: 0.48, scaleMult: 1.1, labelZh: '二推：缩壳横推碾断桥' },
+      { yawOffset: 0, scaleMult: 1.24, labelZh: '终涌：高压苦卤盐雾潮' },
     ]),
   }),
   boss_lg_frostcrown_wyrm: Object.freeze({
@@ -2079,8 +2360,8 @@ export const BOSS_SWORD_SKILL_TELEGRAPH_PROFILES = Object.freeze({
   boss_lg_abyssal_elder_brain: Object.freeze({
     bossId: 'boss_lg_abyssal_elder_brain',
     pattern: BOSS_TELEGRAPH_PATTERNS.STARBURST_IMPACT_ARRAY,
-    skillNameZh: '六异界触须：紫晶心灵震爆星阵',
-    phase2ComboNameZh: '星界竖瞳全开：灵能棱刺三连虚空震爆',
+    skillNameZh: '寄梦鳞粉震爆星阵',
+    phase2ComboNameZh: '幻梦母巢三连鳞粉震爆',
     damageType: 'Psychic',
     primaryHex: 0xa855f7,
     accentHex: 0x38bdf8,
@@ -2090,88 +2371,103 @@ export const BOSS_SWORD_SKILL_TELEGRAPH_PROFILES = Object.freeze({
     burstDurationSec: 0.38,
     cooldownSec: 2.15,
     phase2ComboSteps: Object.freeze([
-      { yawOffset: 0, scaleMult: 1.0, labelZh: '一震：六触须虚空叩击' },
-      { yawOffset: Math.PI / 6, scaleMult: 1.1, labelZh: '二震：紫晶脑波共鸣环' },
-      { yawOffset: 0, scaleMult: 1.22, labelZh: '终震：深渊竖瞳星界湮灭' },
+      { yawOffset: 0, scaleMult: 1.0, labelZh: '一震：六触须深渊叩击' },
+      { yawOffset: Math.PI / 6, scaleMult: 1.1, labelZh: '二震：寄梦鳞粉共鸣环' },
+      { yawOffset: 0, scaleMult: 1.22, labelZh: '终震：紫晶幻梦大崩落' },
     ]),
   }),
 });
 
+export const BOSS_SWORD_SKILL_TELEGRAPH_PROFILES = new Proxy(_CANONICAL_BOSS_TELEGRAPH_PROFILES, {
+  get(target, prop, receiver) {
+    if (typeof prop === 'string') {
+      if (Object.prototype.hasOwnProperty.call(target, prop)) {
+        return Reflect.get(target, prop, receiver);
+      }
+      const mapped = resolveDeepwellBossId(prop);
+      if (mapped && Object.prototype.hasOwnProperty.call(target, mapped)) {
+        return target[mapped];
+      }
+    }
+    return Reflect.get(target, prop, receiver);
+  },
+});
+
 export const ANCIENT_SWORD_SKILL_TOMES = Object.freeze([
   Object.freeze({
-    id: 'tome_aincrad_horizontal_square',
-    name: '《艾恩葛朗特遗落剑技笔记：水平四方斩》',
-    nameZh: '《艾恩葛朗特遗落剑技笔记：水平四方斩》',
+    id: 'tome_deepwell_bellbreaker_quad',
+    name: '《深井勘探手札：四方裂岩斩》',
+    nameZh: '《四方裂岩斩手札》',
     type: 'sword_skill_tome',
     slot: 'tome',
     icon: V10_ICON_KEYS.SCROLL,
     rarity: 'very_rare',
-    grantedSkillId: 'sao_horizontal_square',
+    grantedSkillId: 'deepwell_quad_cleave',
     hits: 4,
     poiseBreakBonus: 18,
     critRateBonus: 0.08,
     skillDamageMultiplier: 1.32,
-    lore: '封存于迷宫暗墙后的先驱剑士皮面手札，详述以高速四连水平斩构建菱形光轨破除重甲架势的秘传步法。',
+    lore: '封存于深井暗墙后的老练剑士皮面手札，详述以四连沉稳平斩撬开岩甲巨兽架势的步法。',
   }),
   Object.freeze({
-    id: 'tome_aincrad_star_splash_eight',
-    name: '《古剑士手札：星屑泪光八连刺》',
-    nameZh: '《古剑士手札：星屑泪光八连刺》',
+    id: 'tome_deepwell_prism_eight_thrust',
+    name: '《盐河剑谱：棱光八连刺》',
+    nameZh: '《棱光八连刺剑谱》',
     type: 'sword_skill_tome',
     slot: 'tome',
     icon: V10_ICON_KEYS.SCROLL,
     rarity: 'very_rare',
-    grantedSkillId: 'sao_star_splash',
+    grantedSkillId: 'deepwell_prism_flurry',
     hits: 8,
     poiseBreakBonus: 16,
     critRateBonus: 0.12,
     skillDamageMultiplier: 1.36,
-    lore: '以秘银墨水抄录的细剑高阶连击残页，能在瞬息间刺出八道苍蓝星芒贯穿魔神护体罡气。',
+    lore: `以${resolveTerm('material.veinsilver')}墨水抄录的细剑连刺残页，能在瞬息间刺出八道寒芒穿透晶翼硬鳞。`,
   }),
   Object.freeze({
-    id: 'tome_aincrad_sonic_leap_breaker',
-    name: '《浮游城先驱笔记：音速冲击踏步》',
-    nameZh: '《浮游城先驱笔记：音速冲击踏步》',
+    id: 'tome_deepwell_vault_leap_breaker',
+    name: '《深井先遣笔记：踏岩突进劈》',
+    nameZh: '《踏岩突进劈笔记》',
     type: 'sword_skill_tome',
     slot: 'tome',
     icon: V10_ICON_KEYS.SCROLL,
     rarity: 'rare',
-    grantedSkillId: 'sao_sonic_leap',
+    grantedSkillId: 'deepwell_vault_leap',
     hits: 2,
     poiseBreakBonus: 24,
     critRateBonus: 0.06,
     skillDamageMultiplier: 1.28,
-    lore: '记载着从地面蹬踏瞬间爆发青绿剑技流光突进劈斩的重剑笔记，对蓄力中的阶层主宰具有极强打断力。',
+    lore: '记载着借矿靴蹬踏岩壁瞬间突进重劈的剑术笔记，对蓄力冲撞中的深井巨兽具有极强打断力。',
   }),
   Object.freeze({
-    id: 'tome_aincrad_vorpal_strike',
-    name: '《黑铁宫秘传：致命重击断钢录》',
-    nameZh: '《黑铁宫秘传：致命重击断钢录》',
+    id: 'tome_deepwell_heavy_iron_strike',
+    name: '《铜砧秘传：重锤断钢录》',
+    nameZh: '《重锤断钢录》',
     type: 'sword_skill_tome',
     slot: 'tome',
     icon: V10_ICON_KEYS.SCROLL,
     rarity: 'legendary',
-    grantedSkillId: 'sao_vorpal_strike',
+    grantedSkillId: 'deepwell_heavy_breaker',
     hits: 1,
     poiseBreakBonus: 32,
     critRateBonus: 0.14,
     skillDamageMultiplier: 1.48,
-    lore: '初代攻略组主力重剑士遗留的绯红剑技秘卷，倾注全身重心轰出足以贯穿双倍体长魔兽的赤红剑罡。',
+    lore: '深井重装护卫遗留的破甲秘卷，倾注全身重心轰出足以震裂古钟与岩壳石座的沉猛一击。',
   }),
   Object.freeze({
-    id: 'tome_aincrad_savage_fulcrum',
-    name: '《前线攻略组遗卷：狂暴支点三连斩》',
-    nameZh: '《前线攻略组遗卷：狂暴支点三连斩》',
+    id: 'tome_deepwell_fulcrum_trio',
+    name: '《深井巡林遗卷：支点三连斩》',
+    nameZh: '《支点三连斩遗卷》',
     type: 'sword_skill_tome',
     slot: 'tome',
     icon: V10_ICON_KEYS.SCROLL,
     rarity: 'rare',
-    grantedSkillId: 'sao_savage_fulcrum',
+    grantedSkillId: 'deepwell_fulcrum_trio',
     hits: 3,
     poiseBreakBonus: 20,
     critRateBonus: 0.09,
     skillDamageMultiplier: 1.3,
-    lore: '以冰蓝折线轨迹封锁敌方退路的单手剑三段连携技手稿，页角仍留有百层征途的篝火余温。',
+    lore: '以折线步法封锁地下兽群退路的单手剑三段连携技手稿，页角仍留有层间营火的余温。',
   }),
   Object.freeze({
     id: 'tome_aincrad_flashing_penetrator',
@@ -2227,17 +2523,17 @@ export const LABYRINTH_SPECIAL_ENCOUNTER_EVENTS = Object.freeze({
     bannerTitleZh: '特殊奇遇：残火秘砧淬刃',
     icon: V10_ICON_KEYS.ANVIL,
     accentHex: 0xff6b00,
-    buffId: 'aincrad_forge_edge',
+    buffId: 'deepwell_forge_edge',
     poiseDamageBonus: 8,
     attackBonus: 1,
     goldBonus: 95,
     xpReward: 180,
-    description: '回廊角落遗留着尚带余烬的矮人秘银铁砧与淬火油槽，借余温锤炼兵刃可显著提升全队削韧与锋锐度。',
+    description: `回廊角落遗留着尚带余烬的矮人${resolveTerm('material.veinsilver')}铁砧与淬火油槽，借余温锤炼兵刃可显著提升全队削韧与锋锐度。`,
   }),
   echo_of_fallen_vanguard: Object.freeze({
     id: 'echo_of_fallen_vanguard',
-    nameZh: '先驱攻略组剑士残响石碑',
-    bannerTitleZh: '特殊奇遇：先驱剑意共鸣',
+    nameZh: '深井先遣剑士记功碑',
+    bannerTitleZh: '特殊奇遇：先遣剑意共鸣',
     icon: V10_ICON_KEYS.SWORD,
     accentHex: 0x38bdf8,
     buffId: 'vanguard_sword_echo',
@@ -2246,7 +2542,7 @@ export const LABYRINTH_SPECIAL_ENCOUNTER_EVENTS = Object.freeze({
     revealsSecretVault: true,
     goldBonus: 60,
     xpReward: 220,
-    description: '石碑上镌刻着初代攻略组留下的剑路心得与本层暗墙方位标记，触碰铭文可领悟先驱剑意并锁定隐藏秘宝间。',
+    description: '石碑上镌刻着深井初代勘探队留下的破甲心得与本层暗墙方位标记，触碰铭文可锁定隐藏秘宝间。',
   }),
   crimson_blood_moon_surge: Object.freeze({
     id: 'crimson_blood_moon_surge',
@@ -2519,7 +2815,7 @@ const BOSS_ARCHETYPE_VISUAL_PROFILES = Object.freeze({
   boss_sm_clockwork_valkyrie: {
     armorA: 0xe2e8f0, armorB: 0x94a3b8, skin: 0xf8fafc, trim: 0xd4a843, glow: 0x38bdf8,
     headStyle: 'gear_valkyrie_crest', legStyle: 'valkyrie_greaves', chestStyle: 'clockwork_corset',
-    capeHex: 0, rightWeapon: 'mithril_rapier', leftWeapon: 'buckler_shield',
+    capeHex: 0, rightWeapon: 'veinsilver_rapier', leftWeapon: 'buckler_shield',
     hasClockworkKey: true, p2Style: 'mechanical_light_wings',
   },
   boss_sm_crimson_vampire_duelist: {
@@ -2546,12 +2842,7 @@ const BOSS_ARCHETYPE_VISUAL_PROFILES = Object.freeze({
     capeHex: 0xdbeafe, rightWeapon: 'frost_crystal_longbow', leftWeapon: 'ice_arrow_draw',
     p2Style: 'blizzard_bow_wings',
   },
-  boss_md_kobold_sentinel_ilfang: {
-    armorA: 0x7f1d1d, armorB: 0x3b1d11, skin: 0x7c3626, trim: 0xc89b3c, glow: 0xef4444,
-    headStyle: 'ilfang_lord_helm', legStyle: 'digitigrade_kobold', chestStyle: 'ilfang_samurai_yoroi',
-    capeHex: 0x581114, rightWeapon: 'heavy_bone_axe', leftWeapon: 'iron_round_shield',
-    isIlfang: true, p2Style: 'ilfang_crimson_nodachi',
-  },
+
   boss_md_twin_headed_ogre: {
     armorA: 0x44403c, armorB: 0x7c2d12, skin: 0x8a4b29, trim: 0xd97706, glow: 0xff5917,
     headStyle: 'ogre_roar_and_chant_twin', legStyle: 'heavy_pillar', chestStyle: 'ogre_gutplate',
@@ -2609,7 +2900,7 @@ function buildHighResArmAndWeaponVolume(prof, sideKey, weaponKind) {
       vol.set(13, Math.round(by), Math.round(bz - 1), 0xe2e8f0, MAT_METAL);
       if (i % 2 === 0) vol.set(13, Math.round(by), Math.round(bz + 2), glowHex, MAT_EMISSIVE);
     }
-  } else if (weaponKind === 'mithril_rapier' || weaponKind === 'crimson_rapier') {
+  } else if (weaponKind === 'veinsilver_rapier' || weaponKind === 'crimson_rapier') {
     const isCrimson = weaponKind === 'crimson_rapier';
     const bladeCol = isCrimson ? 0xfecdd3 : 0xf1f5f9;
     const spineCol = isCrimson ? 0x9f1239 : 0x94a3b8;
@@ -2669,7 +2960,7 @@ function buildHighResArmAndWeaponVolume(prof, sideKey, weaponKind) {
     vol.sphere(apexX, cy, cz, isHeavy ? 3.4 : 2.4, rimGold, MAT_METAL);
     vol.sphere(apexX + dirSign, cy, cz, 1.7, glowHex, MAT_EMISSIVE);
   } else if (weaponKind === 'heavy_bone_axe') {
-    // Ilfang's Brutal Bone-Cleaver Heavy Battleaxe
+    // Heavy Serrated Bone-Cleaver Battleaxe
     sculptTaperedCapsule(vol, 13, 3, 20.5, 13, 45, 20.5, 1.7, 2.0, (t) =>
       ((Math.round(t * 20) & 1) === 0 ? 0x4a2c18 : 0x6b3f23), MAT_MATTE);
     vol.cone(13, 20.5, 3, 0, 2.3, 0.4, 0xc89b3c, MAT_METAL);
@@ -2698,7 +2989,7 @@ function buildHighResArmAndWeaponVolume(prof, sideKey, weaponKind) {
     sculptBezierHorn3D(vol, [13, 38, 19], [13, 39, 12], [13, 34, 7], 2.5, 0.6, 0xe7e2d5, 0xfafaf9, MAT_MATTE, 2);
     vol.sphere(13, 37, 23, 1.9, glowHex, MAT_EMISSIVE);
   } else if (weaponKind === 'crimson_nodachi_drawn') {
-    // Ilfang's Phase-2 Curved Blood-Groove Crimson Nodachi (66 voxels long!)
+    // Curved Heavy Two-Handed Greatsaber
     // Long diamond-wrapped two-handed Tsuka hilt
     for (let y = 2; y <= 17; y++) {
       const col = (y & 1) === 0 ? 0x18181b : 0x7f1d1d;
@@ -2861,7 +3152,7 @@ function buildHighResBossTorsoVolume(prof) {
   sculptLayeredSamuraiPauldron(vol, sx - 7, 37, cz, 1, prof.armorA, prof.trim, 0xfef08a);
 
   // 4. Archetype-Specific Sculpted Chest Armor & Relief Details
-  if (prof.chestStyle === 'ilfang_samurai_yoroi') {
+  if (prof.chestStyle === 'heavy_lamellar_cuirass') {
     // Layered crimson-lacquered Samurai Do breastplate slats + golden cord lacing + wolf-crest bronze medallion + diagonal sword baldric
     for (let row = 0; row < 5; row++) {
       const ry = 16 + row * 3.6;
@@ -2939,8 +3230,8 @@ function buildHighResBossHeadVolume(prof, variantKey = 'main') {
     return vol;
   }
 
-  if (prof.headStyle === 'ilfang_lord_helm' || prof.headStyle === 'kobold_snout') {
-    const isIlfang = prof.headStyle === 'ilfang_lord_helm';
+  if (prof.headStyle === 'warlord_spangenhelm' || prof.headStyle === 'kobold_snout') {
+    const isWarlordHelm = prof.headStyle === 'warlord_spangenhelm';
     const scaleLight = shadeHexColor(prof.skin, 1.18);
     const scaleDark = shadeHexColor(prof.skin, 0.72);
 
@@ -2979,11 +3270,11 @@ function buildHighResBossHeadVolume(prof, variantKey = 'main') {
       vol.box(Math.round(ex - 1.5), 14, cz + 7, Math.round(ex + 1.5), 15, cz + 9, 0xef4444, MAT_EMISSIVE);
       vol.set(Math.round(ex), 14, cz + 10, 0xfde047, MAT_EMISSIVE);
       // Angry slanted armored brow ridge above eye
-      vol.line(cx + side * 2, 16, cz + 9, cx + side * 7, 18, cz + 7, 1.1, isIlfang ? 0xc89b3c : 0x1e2433, MAT_METAL);
+      vol.line(cx + side * 2, 16, cz + 9, cx + side * 7, 18, cz + 7, 1.1, isWarlordHelm ? 0xc89b3c : 0x1e2433, MAT_METAL);
     }
 
-    if (isIlfang) {
-      // 5. Ilfang's Forged Bronze & Dark-Iron Warlord Spangenhelm / Kabuto + Nasal Guard (`鼻梁护铁`)
+    if (isWarlordHelm) {
+      // 5. Forged Bronze & Dark-Iron Warlord Spangenhelm + Nasal Guard
       vol.ellipsoid(cx, 19.5, cz - 0.5, 10.6, 7.6, 10.6, 0x2b211b, MAT_METAL);
       // Gilded bronze brow coronet, medial helm ridge & 3-tier samurai Shikoro neck-guard plates
       vol.cylinder(cx, cz - 0.5, 16.5, 18.5, 10.9, 10.7, 0xc89b3c, MAT_METAL);
@@ -3364,44 +3655,6 @@ function buildHumanoidOrMediumBossRig(bossSpec, mats) {
     extraArms.push(upperL, upperR, lowerL, lowerR);
   }
 
-  // Ilfang the Kobold Lord: Diagonal Curved Back-Sheathed Crimson Nodachi & Drawn Phase-2 Curved Nodachi!
-  let ilfangBackNodachi = null;
-  let ilfangDrawnNodachiArm = null;
-  if (prof.isIlfang) {
-    const backSheathEntry = getCachedVoxelPart(
-      BOSS_PART_CACHE,
-      `v13:${bossId}:back_nodachi`,
-      vs,
-      { x: -24 * vs, y: -26 * vs, z: -4 * vs },
-      () => {
-        const vol = new MicroVoxelVolume(48, 56, 9);
-        // Curved crimson-lacquered Saya scabbard slung diagonally across back
-        sculptBezierHorn3D(vol, [6, 4, 4], [21, 24, 5], [35, 42, 4], 2.1, 1.9, 0x5c1014, 0x881337, MAT_MATTE, 6);
-        // Golden Kojiri chape, Kurigata ring & ornate wheel Tsuba
-        vol.sphere(6, 4, 4, 2.3, 0xd4a843, MAT_METAL);
-        vol.ellipsoid(35.5, 42.5, 4.5, 3.8, 1.6, 3.8, 0xd4a843, MAT_METAL);
-        // Diamond-wrapped two-handed Tsuka hilt rising above right shoulder!
-        sculptTaperedCapsule(vol, 36, 43, 4.5, 45, 53, 4.5, 1.7, 1.8, (t) =>
-          ((Math.round(t * 10) & 1) === 0 ? 0x18181b : 0xb91c1c), MAT_MATTE);
-        vol.sphere(45.5, 53.5, 4.5, 2.1, 0xfbbf24, MAT_METAL);
-        return vol;
-      }
-    );
-    ilfangBackNodachi = instantiateCachedPartPivot('ilfangBackNodachi', 0, 46 * vs, -11.5 * vs, backSheathEntry, mats);
-    root.add(ilfangBackNodachi);
-
-    ilfangDrawnNodachiArm = instantiateCachedPartPivot(
-      'ilfangDrawnNodachiArm',
-      shoulderX,
-      shoulderY,
-      0,
-      buildArmWithWeaponEntry('R_P2', 'crimson_nodachi_drawn'),
-      mats
-    );
-    ilfangDrawnNodachiArm.visible = false;
-    root.add(ilfangDrawnNodachiArm);
-  }
-
   // Phase-2 Awakened Wings / Orbiting Soul-Skulls / Phantom Blades
   const phase2GroupEntry = getCachedVoxelPart(
     BOSS_PART_CACHE,
@@ -3431,13 +3684,195 @@ function buildHumanoidOrMediumBossRig(bossSpec, mats) {
     wingLPivot,
     wingRPivot,
     extraArms,
-    ilfangBackNodachi,
-    ilfangDrawnNodachiArm,
     phase2Group,
     phase2Active: false,
     floatingRobe: Boolean(prof.floatingRobe),
   };
 
+  return root;
+}
+
+/**
+ * Deepwell Stratum 1 Ecological Boss Sculptor: `钟背猪` (`boss_bellback`)
+ * Quadrupedal giant rock-bristled wild boar lord with a rusted cracked ancient bronze half-bell
+ * and shattered mossy stone belfry arch masonry embedded into its massive shoulder hump!
+ */
+function buildBellbackBoarBossRig(bossSpec, mats) {
+  const bossId = bossSpec.id;
+  const vs = 0.045;
+  const root = new THREE.Group();
+  root.name = `LabyrinthBoss_${bossId}`;
+
+  // 1. Quadrupedal Rock-Bristled Wild Boar Barrel Torso & Jagged Slate Dorsal Mane
+  const boarTorsoEntry = getCachedVoxelPart(
+    BOSS_PART_CACHE,
+    `v19:${bossId}:boar_torso`,
+    vs,
+    { x: -17 * vs, y: 0, z: -24 * vs },
+    () => {
+      const vol = new MicroVoxelVolume(34, 28, 48);
+      vol.ellipsoid(17, 13, 27, 13.8, 11.2, 15.5, 0x3f3731, MAT_MATTE);
+      vol.ellipsoid(17, 11, 13, 11.6, 9.4, 12.2, 0x332c27, MAT_MATTE);
+      vol.ellipsoid(17, 18, 28, 11.8, 7.6, 11.5, 0x4b423a, MAT_MATTE);
+      for (let rz = 8; rz <= 40; rz += 4) {
+        const ridgeY = rz >= 22 ? 22 : 18;
+        vol.cone(17, rz, ridgeY, ridgeY + 5, 2.5, 0.5, 0x57534e, MAT_MATTE);
+        vol.cone(10, rz, 14, 18, 1.9, 0.5, 0x44403c, MAT_MATTE);
+        vol.cone(24, rz, 14, 18, 1.9, 0.5, 0x44403c, MAT_MATTE);
+      }
+      sculptTaperedCapsule(vol, 17, 14, 4, 17, 10, 0, 1.8, 0.8, 0x292524, MAT_MATTE);
+      return vol;
+    }
+  );
+
+  // 2. Embedded Cracked Rusted Bronze Half-Bell (`半口生锈开裂的青铜古钟`) + Oscillating Iron Clapper
+  const bronzeBellEntry = getCachedVoxelPart(
+    BOSS_PART_CACHE,
+    `v19:${bossId}:cracked_bronze_bell`,
+    vs,
+    { x: -13 * vs, y: 0, z: -13 * vs },
+    () => {
+      const vol = new MicroVoxelVolume(26, 26, 26);
+      vol.cylinder(13, 13, 2, 7, 11.4, 9.6, 0x7c5832, MAT_METAL);
+      vol.cylinder(13, 13, 7, 16, 9.5, 7.2, 0x5f6f58, MAT_METAL);
+      vol.ellipsoid(13, 17, 13, 7.0, 5.2, 7.0, 0x855f35, MAT_METAL);
+      vol.carve(7, 0, 14, 19, 10, 25);
+      vol.carve(8, 2, 8, 18, 13, 18);
+      vol.sphere(13, 5, 13, 2.4, 0x27272a, MAT_METAL);
+      vol.line(13, 5, 13, 13, 15, 13, 1.0, 0x3f3f46, MAT_METAL);
+      vol.box(10, 20, 11, 16, 24, 15, 0x926839, MAT_METAL);
+      vol.carve(12, 21, 10, 14, 23, 16);
+      vol.line(13, 3, 4, 15, 11, 5, 1.0, 0xf59e0b, MAT_EMISSIVE);
+      vol.line(15, 11, 5, 12, 18, 6, 0.9, 0xfbbf24, MAT_EMISSIVE);
+      return vol;
+    }
+  );
+
+  // 3. Collapsed Mossy Stone Belfry Masonry Arch (`石砌残拱`) wedged around shoulder hump
+  const stoneArchEntry = getCachedVoxelPart(
+    BOSS_PART_CACHE,
+    `v19:${bossId}:collapsed_stone_arch`,
+    vs,
+    { x: -16 * vs, y: 0, z: -11 * vs },
+    () => {
+      const vol = new MicroVoxelVolume(32, 18, 22);
+      for (let i = 0; i < 5; i++) {
+        const t = i / 4;
+        const lx = Math.round(3 + t * 8);
+        const rx = Math.round(29 - t * 8);
+        const ay = Math.round(3 + Math.sin(t * Math.PI * 0.5) * 11);
+        const stoneCol = (i & 1) === 0 ? 0x6b7280 : 0x57534e;
+        vol.box(lx - 2, ay - 2, 6, lx + 2, ay + 2, 16, stoneCol, MAT_MATTE);
+        vol.box(rx - 2, ay - 2, 6, rx + 2, ay + 2, 16, stoneCol, MAT_MATTE);
+        if (i % 2 === 0) {
+          vol.box(lx - 2, ay + 2, 7, lx + 1, ay + 3, 14, 0x4d7c0f, MAT_MATTE);
+          vol.box(rx - 1, ay + 2, 8, rx + 2, ay + 3, 15, 0x4d7c0f, MAT_MATTE);
+        }
+      }
+      return vol;
+    }
+  );
+
+  // 4. Armored Wild Boar Skull, Wet Snout Disk & Twin Upward Granite-Ivory Plow Tusks
+  const boarHeadEntry = getCachedVoxelPart(
+    BOSS_PART_CACHE,
+    `v19:${bossId}:boar_head`,
+    vs,
+    { x: -13 * vs, y: -8 * vs, z: 0 },
+    () => {
+      const vol = new MicroVoxelVolume(26, 24, 30);
+      vol.ellipsoid(13, 13, 9, 10.2, 8.6, 9.8, 0x3f3731, MAT_MATTE);
+      sculptTaperedCapsule(vol, 13, 12, 11, 13, 9, 25, 6.8, 4.4, 0x4b423a, MAT_MATTE);
+      vol.cylinder(13, 26, 7, 12, 4.2, 3.8, 0x29201d, MAT_MATTE);
+      vol.set(11, 9, 28, 0x09090b, MAT_MATTE);
+      vol.set(15, 9, 28, 0x09090b, MAT_MATTE);
+      sculptTaperedCapsule(vol, 13, 6, 8, 13, 5, 22, 5.2, 3.0, 0x292524, MAT_MATTE);
+      sculptTaperedCapsule(vol, 5, 18, 6, 1, 22, 2, 2.2, 0.8, 0x3f3731, MAT_MATTE);
+      sculptTaperedCapsule(vol, 21, 18, 6, 25, 22, 2, 2.2, 0.8, 0x3f3731, MAT_MATTE);
+      for (const side of [-1, 1]) {
+        const ex = 13 + side * 6;
+        vol.box(ex - 1, 14, 14, ex + 1, 15, 16, 0xf59e0b, MAT_EMISSIVE);
+        vol.box(ex - 2, 16, 13, ex + 2, 17, 17, 0x57534e, MAT_MATTE);
+        sculptBezierHorn3D(
+          vol,
+          [13 + side * 4.5, 6.5, 19],
+          [13 + side * 8.5, 9.0, 25],
+          [13 + side * 6.5, 17.5, 28],
+          2.3,
+          0.65,
+          0xe7e5e4,
+          0xfafaf9,
+          MAT_MATTE,
+          2
+        );
+      }
+      return vol;
+    }
+  );
+
+  // 5. Heavy Quadrupedal Cloven-Hoof Boar Legs planted cleanly at y = 0.000m
+  const boarLegEntry = getCachedVoxelPart(
+    BOSS_PART_CACHE,
+    `v19:${bossId}:cloven_hoof_leg`,
+    vs,
+    { x: -6 * vs, y: -16 * vs, z: -7 * vs },
+    () => {
+      const vol = new MicroVoxelVolume(12, 18, 14);
+      sculptTaperedCapsule(vol, 6, 16, 7, 6, 4, 7, 4.2, 3.1, 0x332c27, MAT_MATTE);
+      vol.box(3, 0, 4, 9, 4, 11, 0x1c1917, MAT_METAL);
+      vol.carve(5, 0, 9, 7, 2, 12);
+      return vol;
+    }
+  );
+
+  // 6. Phase-2 `护崽狂奔` Sonic Bell-Wave & Falling Belfry Rubble Shards
+  const p2SonicEntry = getCachedVoxelPart(
+    BOSS_PART_CACHE,
+    `v19:${bossId}:p2_bell_sonic`,
+    vs,
+    { x: -20 * vs, y: 0, z: -20 * vs },
+    () => {
+      const vol = new MicroVoxelVolume(40, 16, 40);
+      for (let k = 0; k < 24; k++) {
+        const ang = (k / 24) * Math.PI * 2;
+        const rx = Math.round(20 + Math.cos(ang) * 16);
+        const rz = Math.round(20 + Math.sin(ang) * 16);
+        vol.box(rx, 4, rz, rx, (k % 3 === 0 ? 9 : 6), rz, 0xf59e0b, MAT_EMISSIVE);
+      }
+      return vol;
+    }
+  );
+
+  const baseBodyY = 14 * vs;
+  const bodyGroup = instantiateCachedPartPivot('boarTorsoGroup', 0, baseBodyY, 0, boarTorsoEntry, mats);
+  const masonryArchGroup = instantiateCachedPartPivot('collapsedStoneArch', 0, 21 * vs, 1 * vs, stoneArchEntry, mats);
+  const bellPivot = instantiateCachedPartPivot('crackedBronzeHalfBell', 0, 24 * vs, 3 * vs, bronzeBellEntry, mats);
+  bellPivot.rotation.x = -0.22;
+  bellPivot.rotation.z = 0.16;
+  bodyGroup.add(masonryArchGroup, bellPivot);
+
+  const headPivot = instantiateCachedPartPivot('boarHeadPivot', 0, 24 * vs, 19 * vs, boarHeadEntry, mats);
+  const legFL = instantiateCachedPartPivot('legFL', -9.5 * vs, 16 * vs, 12 * vs, boarLegEntry, mats);
+  const legFR = instantiateCachedPartPivot('legFR', 9.5 * vs, 16 * vs, 12 * vs, boarLegEntry, mats);
+  const legBL = instantiateCachedPartPivot('legBL', -9.0 * vs, 16 * vs, -12 * vs, boarLegEntry, mats);
+  const legBR = instantiateCachedPartPivot('legBR', 9.0 * vs, 16 * vs, -12 * vs, boarLegEntry, mats);
+  const phase2Group = instantiateCachedPartPivot('phase2AwakeningGroup', 0, 28 * vs, 2 * vs, p2SonicEntry, mats);
+  phase2Group.visible = false;
+
+  root.add(bodyGroup, headPivot, legFL, legFR, legBL, legBR, phase2Group);
+  root.userData.bossRig = {
+    kind: 'bellback_boar',
+    bossId,
+    vs,
+    baseBodyY,
+    bodyGroup,
+    headPivot,
+    bellPivot,
+    masonryArchGroup,
+    quadLegs: [legFL, legFR, legBL, legBR],
+    phase2Group,
+    phase2Active: false,
+  };
   return root;
 }
 
@@ -3599,174 +4034,165 @@ function buildLargeBehemothBossRig(bossSpec, mats) {
   const root = new THREE.Group();
   root.name = `LabyrinthBoss_${bossId}`;
 
-  if (bossId === 'boss_lg_gleam_eyes_archdemon') {
-    // 13. The Gleam Eyes (SAO 74F): Colossal Ridged Cyan-Ivory Ram Horns + Rune-Veined Cobalt Demon Musculature + Serrated Zanbato + Fanged Serpent Tail!
-    const torsoEntry = getCachedVoxelPart(
+  if (bossId === 'boss_glassray') {
+    // Deepwell Stratum 2 Ecological Boss: `玻璃鳐` (`boss_glassray`)
+    const brineRippleBaseEntry = getCachedVoxelPart(
       BOSS_PART_CACHE,
-      `v13:${bossId}:torso`,
+      `v19:${bossId}:brine_skim_base`,
       vs,
-      { x: -21 * vs, y: 0, z: -15 * vs },
+      { x: -16 * vs, y: 0, z: -16 * vs },
       () => {
-        const vol = new MicroVoxelVolume(42, 40, 30);
-        // Sculpted muscular archdemon lats, pectorals, six-pack abs & dorsal spine spikes
-        vol.ellipsoid(21, 12, 15, 13.5, 9.5, 10.2, 0x172554, MAT_MATTE);
-        vol.ellipsoid(21, 25, 15, 18.2, 13.5, 12.6, 0x1e3a5f, MAT_MATTE);
-        vol.ellipsoid(15, 28, 22, 6.2, 4.8, 4.5, 0x234876, MAT_MATTE);
-        vol.ellipsoid(27, 28, 22, 6.2, 4.8, 4.5, 0x234876, MAT_MATTE);
-        // Glowing cyan arcane demon-muscle veins across chest & shoulders!
-        vol.line(21, 24, 26, 11, 33, 22, 0.9, 0x38bdf8, MAT_EMISSIVE);
-        vol.line(21, 24, 26, 31, 33, 22, 0.9, 0x38bdf8, MAT_EMISSIVE);
-        vol.line(21, 14, 24, 21, 28, 26, 0.9, 0x38bdf8, MAT_EMISSIVE);
-        // Dorsal bone-spines down the back
-        for (const sy0 of [14, 21, 28, 34]) {
-          vol.cone(21, 4, sy0, sy0 + 4, 2.2, 0.4, 0x7dd3fc, MAT_EMISSIVE);
+        const vol = new MicroVoxelVolume(32, 4, 32);
+        vol.cylinder(16, 16, 0, 1, 13.5, 12.0, 0x0e7490, MAT_MATTE);
+        for (let k = 0; k < 20; k++) {
+          const ang = (k / 20) * Math.PI * 2;
+          vol.set(Math.round(16 + Math.cos(ang) * 12), 1, Math.round(16 + Math.sin(ang) * 12), 0xa5f3fc, MAT_EMISSIVE);
         }
-        // Heavy bronze skull-buckle war-girdle & loin armor
-        vol.cylinder(21, 15, 3, 9, 14.5, 14.0, 0xb45309, MAT_METAL);
-        vol.ellipsoid(21, 6, 25, 4.2, 3.8, 2.4, 0xd4af37, MAT_METAL);
-        vol.sphere(21, 6, 27, 2.2, 0x38bdf8, MAT_EMISSIVE);
         return vol;
       }
     );
 
-    const headEntry = getCachedVoxelPart(
+    const mantleDiscEntry = getCachedVoxelPart(
       BOSS_PART_CACHE,
-      `v13:${bossId}:head`,
+      `v19:${bossId}:prism_mantle_disc`,
       vs,
-      { x: -22 * vs, y: 0, z: -16 * vs },
+      { x: -19 * vs, y: -5 * vs, z: -21 * vs },
       () => {
-        const vol = new MicroVoxelVolume(44, 34, 34);
-        // Snarling horned goat/bull archdemon skull & roaring fanged maw
-        vol.ellipsoid(22, 14, 15, 10.5, 10.2, 10.8, 0x1e3a5f, MAT_MATTE);
-        sculptTaperedCapsule(vol, 22, 12, 20, 22, 10, 30, 6.8, 4.4, 0x172554, MAT_MATTE);
-        sculptTaperedCapsule(vol, 22, 5.5, 19, 22, 4, 28, 5.5, 3.6, 0x0f172a, MAT_MATTE);
+        const vol = new MicroVoxelVolume(38, 16, 42);
+        vol.ellipsoid(19, 7, 21, 16.5, 4.4, 18.8, 0x38bdf8, MAT_METAL);
+        vol.ellipsoid(19, 8, 22, 11.5, 4.8, 14.2, 0xbae6fd, MAT_EMISSIVE);
+        for (const cz0 of [10, 17, 24, 31]) {
+          vol.cone(19, cz0, 10, 15, 2.4, 0.5, 0xf8fafc, MAT_EMISSIVE);
+        }
         for (const side of [-1, 1]) {
-          vol.cone(22 + side * 3.2, 28, 9, 6, 1.1, 0.3, 0xfafaf9, MAT_MATTE);
-          vol.cone(22 + side * 2.6, 27, 5, 8, 1.0, 0.3, 0xfafaf9, MAT_MATTE);
-          // Blazing Cobalt-Cyan Gleam Eyes
-          vol.box(22 + side * 5 - 1, 15, 23, 22 + side * 5 + 1, 17, 25, 0x38bdf8, MAT_EMISSIVE);
-          vol.set(22 + side * 5, 16, 26, 0xe0f2fe, MAT_EMISSIVE);
-        }
-        // Colossal sweeping ridged ram/minotaur horns curling outward, downward & forward-up!
-        sculptBezierHorn3D(vol, [13, 20, 14], [1, 25, 10], [4, 32, 28], 4.2, 0.8, 0x94a3b8, 0x67e8f9, MAT_MATTE, 2);
-        sculptBezierHorn3D(vol, [31, 20, 14], [43, 25, 10], [40, 32, 28], 4.2, 0.8, 0x94a3b8, 0x67e8f9, MAT_MATTE, 2);
-        return vol;
-      }
-    );
-
-    const zanbatoArmEntry = getCachedVoxelPart(
-      BOSS_PART_CACHE,
-      `v13:${bossId}:zanbato_arm`,
-      vs,
-      { x: -12 * vs, y: -24 * vs, z: -14 * vs },
-      () => {
-        const vol = new MicroVoxelVolume(24, 66, 34);
-        sculptTaperedCapsule(vol, 12, 25, 14, 12, 15, 17, 6.2, 4.8, 0x1e3a5f, MAT_MATTE);
-        vol.cylinder(12, 17, 13, 17, 5.2, 5.0, 0xb45309, MAT_METAL);
-        // Colossal Serrated Horse-Cleaving Zanbato Greatsword wreathed in cyan demon-flame!
-        sculptTaperedCapsule(vol, 12, 3, 17, 12, 19, 17, 1.9, 2.1, 0x78350f, MAT_MATTE);
-        vol.box(6, 19, 12, 18, 21, 23, 0xd4af37, MAT_METAL);
-        for (let y = 21; y <= 63; y++) {
-          const taper = y > 56 ? Math.floor((y - 56) * 0.6) : 0;
-          const zBack = 14 + Math.floor(taper * 0.4);
-          const zFront = 23 - taper;
-          // Saw-tooth serrated spine notches on back edge!
-          const sawOut = y % 4 < 2 ? 2 : 0;
-          vol.box(11, y, zBack - sawOut, 13, y, zFront, 0x334155, MAT_METAL);
-          vol.set(12, y, zFront + 1, 0xe2e8f0, MAT_METAL);
-          vol.box(12, y, zFront + 2, 12, y, zFront + 3, 0x38bdf8, MAT_EMISSIVE);
+          vol.line(19, 9, 24, 19 + side * 14, 7, 20, 0.9, 0xf8fafc, MAT_EMISSIVE);
+          vol.line(19, 9, 17, 19 + side * 12, 7, 13, 0.9, 0xe0f2fe, MAT_EMISSIVE);
         }
         return vol;
       }
     );
 
-    const clawArmEntry = getCachedVoxelPart(
+    const cephalicHeadEntry = getCachedVoxelPart(
       BOSS_PART_CACHE,
-      `v13:${bossId}:claw_arm`,
+      `v19:${bossId}:cephalic_prism_head`,
       vs,
-      { x: -10 * vs, y: -24 * vs, z: -10 * vs },
+      { x: -15 * vs, y: -5 * vs, z: 0 },
       () => {
-        const vol = new MicroVoxelVolume(20, 32, 22);
-        sculptTaperedCapsule(vol, 10, 26, 10, 10, 8, 13, 6.0, 4.6, 0x1e3a5f, MAT_MATTE);
-        vol.line(10, 24, 15, 10, 10, 17, 0.9, 0x38bdf8, MAT_EMISSIVE);
-        for (const cxOff of [6, 10, 14]) {
-          sculptBezierHorn3D(vol, [cxOff, 7, 14], [cxOff, 3, 18], [cxOff, 1, 20], 1.5, 0.4, 0x0f172a, 0x38bdf8, MAT_EMISSIVE, 0);
+        const vol = new MicroVoxelVolume(30, 14, 22);
+        for (const side of [-1, 1]) {
+          sculptBezierHorn3D(
+            vol,
+            [15 + side * 6, 7, 2],
+            [15 + side * 10, 6, 12],
+            [15 + side * 7, 7, 20],
+            3.0,
+            0.8,
+            0x7dd3fc,
+            0xf8fafc,
+            MAT_EMISSIVE,
+            2
+          );
+          vol.box(15 + side * 9 - 1, 8, 7, 15 + side * 9 + 1, 9, 9, 0xffffff, MAT_EMISSIVE);
+        }
+        vol.ellipsoid(15, 7, 7, 5.4, 3.2, 5.2, 0xe0f2fe, MAT_EMISSIVE);
+        return vol;
+      }
+    );
+
+    const crystalWingEntry = (isLeft) =>
+      getCachedVoxelPart(
+        BOSS_PART_CACHE,
+        `v19:${bossId}:diamond_crystal_wing:${isLeft ? 'L' : 'R'}`,
+        vs,
+        { x: isLeft ? -44 * vs : 0, y: -4 * vs, z: -19 * vs },
+        () => {
+          const vol = new MicroVoxelVolume(45, 14, 38);
+          const rootX = isLeft ? 43 : 1;
+          const midX = 22;
+          const tipX = isLeft ? 1 : 43;
+          for (let step = 0; step <= 24; step++) {
+            const t = step / 24;
+            const wx = Math.round(rootX + (tipX - rootX) * t);
+            const halfSpanZ = Math.max(2, Math.round((1 - t * 0.86) * 15));
+            const sweepZ = Math.round(21 - t * 7);
+            const wingY = Math.round(6 + Math.sin(t * Math.PI) * 2.2);
+            const col = step % 3 === 0 ? 0xe0f2fe : 0x67e8f9;
+            vol.box(
+              wx,
+              wingY,
+              Math.max(1, sweepZ - halfSpanZ),
+              wx,
+              wingY + (t < 0.5 ? 1 : 0),
+              Math.min(36, sweepZ + halfSpanZ),
+              col,
+              t > 0.65 ? MAT_EMISSIVE : MAT_METAL
+            );
+          }
+          sculptTaperedCapsule(vol, rootX, 7, 22, midX, 9, 19, 2.2, 1.3, 0xf0f9ff, MAT_EMISSIVE);
+          for (const cFrac of [0.25, 0.5, 0.75]) {
+            const cx0 = Math.round(rootX + (tipX - rootX) * cFrac);
+            const cz0 = Math.round(21 - cFrac * 6);
+            vol.cone(cx0, cz0, 8, 13, 1.9, 0.4, 0xffffff, MAT_EMISSIVE);
+          }
+          return vol;
+        }
+      );
+
+    const saltSpineTailEntry = getCachedVoxelPart(
+      BOSS_PART_CACHE,
+      `v19:${bossId}:salt_spine_whip_tail`,
+      vs,
+      { x: -8 * vs, y: -5 * vs, z: -46 * vs },
+      () => {
+        const vol = new MicroVoxelVolume(16, 14, 48);
+        sculptBezierHorn3D(vol, [8, 7, 46], [8, 5, 24], [8, 8, 2], 3.2, 0.7, 0x38bdf8, 0xf8fafc, MAT_METAL, 4);
+        for (let sz0 = 6; sz0 <= 40; sz0 += 5) {
+          vol.cone(5, sz0, 7, 12, 1.3, 0.3, 0xffffff, MAT_EMISSIVE);
+          vol.cone(11, sz0, 7, 12, 1.3, 0.3, 0xe0f2fe, MAT_EMISSIVE);
         }
         return vol;
       }
     );
 
-    const serpentTailEntry = getCachedVoxelPart(
+    const p2PrismArrayEntry = getCachedVoxelPart(
       BOSS_PART_CACHE,
-      `v13:${bossId}:serpent_tail`,
+      `v19:${bossId}:p2_refraction_prisms`,
       vs,
-      { x: -10 * vs, y: -6 * vs, z: -36 * vs },
+      { x: -22 * vs, y: -4 * vs, z: -22 * vs },
       () => {
-        const vol = new MicroVoxelVolume(20, 28, 38);
-        sculptBezierHorn3D(vol, [10, 10, 36], [10, 5, 18], [10, 20, 7], 4.2, 2.8, 0x14532d, 0x15803d, MAT_MATTE, 3);
-        // Snarling venomous cobra/viper head at tail tip!
-        vol.ellipsoid(10, 21, 5, 4.2, 3.2, 4.8, 0x166534, MAT_MATTE);
-        vol.set(7, 22, 2, 0xef4444, MAT_EMISSIVE);
-        vol.set(13, 22, 2, 0xef4444, MAT_EMISSIVE);
-        vol.cone(8, 1, 19, 16, 0.9, 0.3, 0xfafaf9, MAT_MATTE);
-        vol.cone(12, 1, 19, 16, 0.9, 0.3, 0xfafaf9, MAT_MATTE);
-        return vol;
-      }
-    );
-
-    const legEntry = getCachedVoxelPart(
-      BOSS_PART_CACHE,
-      `v13:${bossId}:hoof_leg`,
-      vs,
-      { x: -8 * vs, y: -24 * vs, z: -8 * vs },
-      () => {
-        const vol = new MicroVoxelVolume(16, 26, 18);
-        sculptTaperedCapsule(vol, 8, 24, 8, 8, 12, 11, 5.6, 4.4, 0x1e3a5f, MAT_MATTE);
-        sculptTaperedCapsule(vol, 8, 12, 11, 8, 4, 8, 4.2, 3.6, 0x172554, MAT_MATTE);
-        vol.cylinder(8, 9.5, 0, 4, 4.8, 4.0, 0x09090b, MAT_METAL);
-        vol.carve(7, 0, 12, 9, 3, 15); // cloven demon hoof cleft
-        return vol;
-      }
-    );
-
-    const p2FlameAuraEntry = getCachedVoxelPart(
-      BOSS_PART_CACHE,
-      `v13:${bossId}:p2_flames`,
-      vs,
-      { x: -26 * vs, y: 0, z: -10 * vs },
-      () => {
-        const vol = new MicroVoxelVolume(52, 38, 20);
-        for (let i = 0; i < 10; i++) {
-          sculptTaperedCapsule(vol, 21, 6, 10, 2 + i * 2, 36 - (i % 4) * 5, 5, 2.0, 0.5, i % 2 === 0 ? 0x38bdf8 : 0x818cf8, MAT_EMISSIVE);
-          sculptTaperedCapsule(vol, 31, 6, 10, 50 - i * 2, 36 - (i % 4) * 5, 5, 2.0, 0.5, i % 2 === 0 ? 0x38bdf8 : 0x818cf8, MAT_EMISSIVE);
+        const vol = new MicroVoxelVolume(44, 14, 44);
+        for (let k = 0; k < 6; k++) {
+          const ang = (k / 6) * Math.PI * 2;
+          const px = Math.round(22 + Math.cos(ang) * 18);
+          const pz = Math.round(22 + Math.sin(ang) * 18);
+          vol.cone(px, pz, 6, 13, 2.4, 0.4, 0xffffff, MAT_EMISSIVE);
+          vol.cone(px, pz, 6, 1, 2.4, 0.4, 0x67e8f9, MAT_EMISSIVE);
         }
         return vol;
       }
     );
 
-    const baseBodyY = 23 * vs;
-    const bodyGroup = instantiateCachedPartPivot('bodyGroup', 0, baseBodyY, 0, torsoEntry, mats);
-    const headPivot = instantiateCachedPartPivot('headPivot', 0, 58 * vs, 3 * vs, headEntry, mats);
-    const leftArmPivot = instantiateCachedPartPivot('leftArmPivot', -21 * vs, 52 * vs, 0, clawArmEntry, mats);
-    const rightArmPivot = instantiateCachedPartPivot('rightArmPivot', 21 * vs, 52 * vs, 0, zanbatoArmEntry, mats);
-    const leftLegPivot = instantiateCachedPartPivot('leftLegPivot', -9 * vs, 24 * vs, 0, legEntry, mats);
-    const rightLegPivot = instantiateCachedPartPivot('rightLegPivot', 9 * vs, 24 * vs, 0, legEntry, mats);
-    const tailPivot = instantiateCachedPartPivot('tailPivot', 0, 27 * vs, -10 * vs, serpentTailEntry, mats);
-    const phase2Group = instantiateCachedPartPivot('phase2AwakeningGroup', 0, 38 * vs, -7 * vs, p2FlameAuraEntry, mats);
+    const skimBase = instantiateCachedPartPivot('brineSkimBase', 0, 0, 0, brineRippleBaseEntry, mats);
+    const baseBodyY = 21 * vs;
+    const bodyGroup = instantiateCachedPartPivot('mantleBodyGroup', 0, baseBodyY, 0, mantleDiscEntry, mats);
+    const headPivot = instantiateCachedPartPivot('cephalicHeadPivot', 0, 22 * vs, 17 * vs, cephalicHeadEntry, mats);
+    const wingLPivot = instantiateCachedPartPivot('crystalWingLPivot', -14 * vs, 22 * vs, 1 * vs, crystalWingEntry(true), mats);
+    const wingRPivot = instantiateCachedPartPivot('crystalWingRPivot', 14 * vs, 22 * vs, 1 * vs, crystalWingEntry(false), mats);
+    const tailPivot = instantiateCachedPartPivot('saltSpineTailPivot', 0, 21 * vs, -18 * vs, saltSpineTailEntry, mats);
+    const phase2Group = instantiateCachedPartPivot('phase2AwakeningGroup', 0, 27 * vs, 0, p2PrismArrayEntry, mats);
     phase2Group.visible = false;
 
-    root.add(bodyGroup, headPivot, leftArmPivot, rightArmPivot, leftLegPivot, rightLegPivot, tailPivot, phase2Group);
+    root.add(skimBase, bodyGroup, headPivot, wingLPivot, wingRPivot, tailPivot, phase2Group);
     root.userData.bossRig = {
-      kind: 'humanoid_boss',
+      kind: 'glassray_manta',
       bossId,
       vs,
       baseBodyY,
+      skimBase,
       bodyGroup,
       headPivot,
-      leftArmPivot,
-      rightArmPivot,
-      leftLegPivot,
-      rightLegPivot,
+      wingLPivot,
+      wingRPivot,
       tailPivot,
       phase2Group,
       phase2Active: false,
@@ -3774,133 +4200,180 @@ function buildLargeBehemothBossRig(bossSpec, mats) {
     return root;
   }
 
-  if (bossId === 'boss_lg_skull_reaper_centipede') {
-    // 14. The Skull Reaper (SAO 75F): Elongated Reaper Bone Skull + 5 Curved Ivory Ribcage Segments + Underworld Crimson-Violet Core + Twin 2.6m Bone Scythes!
-    const skullHeadEntry = getCachedVoxelPart(
+  if (bossId === 'boss_ridge_crab') {
+    // Deepwell Stratum 3 Ecological Boss: `搬山蟹` (`boss_ridge_crab`)
+    const carapaceEntry = getCachedVoxelPart(
       BOSS_PART_CACHE,
-      `v13:${bossId}:bone_skull`,
+      `v19:${bossId}:rock_carapace`,
       vs,
-      { x: -18 * vs, y: -8 * vs, z: 0 },
+      { x: -24 * vs, y: 0, z: -19 * vs },
       () => {
-        const vol = new MicroVoxelVolume(36, 28, 40);
-        // Sculpted draconic reaper cranium, zygomatic bone arches & hollow eye sockets
-        vol.ellipsoid(18, 16, 14, 11.5, 9.2, 12.0, 0xe7e5e4, MAT_MATTE);
-        sculptTaperedCapsule(vol, 18, 14, 18, 18, 11, 36, 7.2, 4.2, 0xd6d3d1, MAT_MATTE);
-        sculptTaperedCapsule(vol, 18, 6, 16, 18, 5, 34, 5.8, 3.2, 0xa8a29e, MAT_MATTE);
-        // Hollowed eye sockets with blazing crimson soulfire cores
-        vol.carve(9, 13, 21, 14, 18, 27);
-        vol.carve(22, 13, 21, 27, 18, 27);
-        vol.sphere(11.5, 15.5, 23, 2.0, 0xf43f5e, MAT_EMISSIVE);
-        vol.sphere(24.5, 15.5, 23, 2.0, 0xf43f5e, MAT_EMISSIVE);
-        // Interlocking jagged bone teeth
-        for (let tz = 22; tz <= 34; tz += 3) {
-          vol.set(14, 8, tz, 0xfafaf9, MAT_MATTE);
-          vol.set(22, 8, tz, 0xfafaf9, MAT_MATTE);
-          vol.set(15, 7, tz + 1, 0xfafaf9, MAT_MATTE);
-          vol.set(21, 7, tz + 1, 0xfafaf9, MAT_MATTE);
+        const vol = new MicroVoxelVolume(48, 22, 38);
+        vol.ellipsoid(24, 11, 19, 21.5, 9.2, 16.5, 0x475569, MAT_MATTE);
+        vol.ellipsoid(24, 14, 18, 17.5, 6.5, 13.5, 0x334155, MAT_MATTE);
+        for (let k = 0; k < 5; k++) {
+          const tz = 10 + k * 5;
+          vol.box(2, 9, tz, 6, 13, tz + 3, 0x64748b, MAT_MATTE);
+          vol.box(42, 9, tz, 46, 13, tz + 3, 0x64748b, MAT_MATTE);
         }
-        // Swept cranial reaper bone horns
-        sculptBezierHorn3D(vol, [9, 20, 12], [2, 24, 5], [4, 26, 0], 2.8, 0.6, 0xe7e5e4, 0xa8a29e, MAT_MATTE, 3);
-        sculptBezierHorn3D(vol, [27, 20, 12], [34, 24, 5], [32, 26, 0], 2.8, 0.6, 0xe7e5e4, 0xa8a29e, MAT_MATTE, 3);
-        return vol;
-      }
-    );
-
-    const ribSegmentEntry = getCachedVoxelPart(
-      BOSS_PART_CACHE,
-      `v13:${bossId}:rib_seg`,
-      vs,
-      { x: -19 * vs, y: 0, z: -10 * vs },
-      () => {
-        const vol = new MicroVoxelVolume(38, 26, 20);
-        // Dorsal spinal vertebrae + dorsal bone spinous processes
-        sculptTaperedCapsule(vol, 19, 18, 2, 19, 18, 18, 3.6, 3.4, 0xe7e5e4, MAT_MATTE);
-        vol.cone(19, 6, 20, 25, 2.0, 0.4, 0xd6d3d1, MAT_MATTE);
-        vol.cone(19, 14, 20, 25, 2.0, 0.4, 0xd6d3d1, MAT_MATTE);
-        // Pulsating crimson-violet underworld soulfire core visible inside the ribcage cavity!
-        vol.ellipsoid(19, 13, 10, 4.2, 3.4, 5.2, 0x9333ea, MAT_EMISSIVE);
-        vol.sphere(19, 13, 10, 2.6, 0xf43f5e, MAT_EMISSIVE);
-        // Curved ivory thoracic ribs + multi-jointed centipede bone legs grounded cleanly at y = 0!
-        for (const rz of [5, 15]) {
-          sculptBezierHorn3D(vol, [17, 18, rz], [8, 15, rz], [11, 7, rz], 1.8, 0.9, 0xf5f5f0, 0xd6d3d1, MAT_MATTE, 0);
-          sculptBezierHorn3D(vol, [21, 18, rz], [30, 15, rz], [27, 7, rz], 1.8, 0.9, 0xf5f5f0, 0xd6d3d1, MAT_MATTE, 0);
-          // Multi-jointed centipede legs touching y = 0
-          sculptTaperedCapsule(vol, 10, 9, rz, 4, 11, rz, 1.5, 1.2, 0xd6d3d1, MAT_MATTE);
-          sculptTaperedCapsule(vol, 4, 11, rz, 1, 0, rz, 1.2, 0.6, 0xa8a29e, MAT_MATTE);
-          sculptTaperedCapsule(vol, 28, 9, rz, 34, 11, rz, 1.5, 1.2, 0xd6d3d1, MAT_MATTE);
-          sculptTaperedCapsule(vol, 34, 11, rz, 37, 0, rz, 1.2, 0.6, 0xa8a29e, MAT_MATTE);
+        vol.box(17, 5, 32, 31, 9, 35, 0x1e293b, MAT_METAL);
+        vol.box(19, 6, 35, 29, 8, 36, 0xe0f2fe, MAT_EMISSIVE);
+        for (const side of [-1, 1]) {
+          const ex = 24 + side * 6;
+          vol.box(ex - 1, 13, 33, ex + 1, 17, 35, 0x334155, MAT_MATTE);
+          vol.box(ex - 1, 16, 35, ex + 1, 18, 36, 0xf59e0b, MAT_EMISSIVE);
         }
         return vol;
       }
     );
 
-    const scytheArmEntry = (isLeft) =>
+    const dorsalIntactRuinEntry = getCachedVoxelPart(
+      BOSS_PART_CACHE,
+      `v19:${bossId}:dorsal_temple_pedestal_intact`,
+      vs,
+      { x: -17 * vs, y: 0, z: -15 * vs },
+      () => {
+        const vol = new MicroVoxelVolume(34, 34, 30);
+        vol.box(4, 0, 4, 30, 6, 26, 0x57534e, MAT_MATTE);
+        vol.box(6, 6, 6, 28, 12, 24, 0x78716c, MAT_MATTE);
+        vol.box(4, 6, 4, 14, 7, 13, 0x4d7c0f, MAT_MATTE);
+        vol.box(21, 12, 15, 28, 13, 24, 0x3f6212, MAT_MATTE);
+        sculptTaperedCapsule(vol, 17, 11, 15, 14, 31, 11, 7.6, 6.8, 0xa8a29e, MAT_MATTE);
+        vol.carve(9, 28, 6, 15, 33, 14);
+        for (let f = 0; f < 8; f++) {
+          const ang = (f / 8) * Math.PI * 2;
+          vol.line(
+            17 + Math.cos(ang) * 7.2,
+            12,
+            15 + Math.sin(ang) * 7.2,
+            14 + Math.cos(ang) * 6.5,
+            29,
+            11 + Math.sin(ang) * 6.5,
+            0.7,
+            0x78716c,
+            MAT_MATTE
+          );
+        }
+        return vol;
+      }
+    );
+
+    const dorsalBrokenStumpEntry = getCachedVoxelPart(
+      BOSS_PART_CACHE,
+      `v19:${bossId}:dorsal_temple_pedestal_broken`,
+      vs,
+      { x: -16 * vs, y: 0, z: -14 * vs },
+      () => {
+        const vol = new MicroVoxelVolume(32, 12, 28);
+        vol.box(5, 0, 5, 27, 4, 23, 0x44403c, MAT_MATTE);
+        vol.box(8, 4, 9, 15, 8, 18, 0x57534e, MAT_MATTE);
+        vol.box(19, 4, 11, 25, 7, 20, 0x57534e, MAT_MATTE);
+        vol.line(10, 4, 14, 22, 5, 14, 1.3, 0x38bdf8, MAT_EMISSIVE);
+        return vol;
+      }
+    );
+
+    const siegeCrusherClawEntry = getCachedVoxelPart(
+      BOSS_PART_CACHE,
+      `v19:${bossId}:asymmetric_siege_crusher_chela`,
+      vs,
+      { x: -13 * vs, y: -10 * vs, z: 0 },
+      () => {
+        const vol = new MicroVoxelVolume(26, 24, 44);
+        sculptTaperedCapsule(vol, 13, 13, 2, 15, 13, 16, 5.2, 6.6, 0x334155, MAT_MATTE);
+        vol.ellipsoid(14, 12, 28, 10.5, 9.8, 13.5, 0x475569, MAT_METAL);
+        vol.box(7, 4, 24, 21, 10, 42, 0x64748b, MAT_METAL);
+        vol.box(8, 13, 25, 20, 20, 41, 0x334155, MAT_METAL);
+        for (const mz of [29, 34, 39]) {
+          vol.box(10, 10, mz, 18, 13, mz + 1, 0xe2e8f0, MAT_MATTE);
+        }
+        return vol;
+      }
+    );
+
+    const serratedCutterClawEntry = getCachedVoxelPart(
+      BOSS_PART_CACHE,
+      `v19:${bossId}:asymmetric_cutter_chela`,
+      vs,
+      { x: -9 * vs, y: -8 * vs, z: 0 },
+      () => {
+        const vol = new MicroVoxelVolume(18, 18, 34);
+        sculptTaperedCapsule(vol, 9, 10, 2, 8, 10, 14, 3.8, 4.4, 0x334155, MAT_MATTE);
+        sculptTaperedCapsule(vol, 8, 12, 14, 9, 13, 31, 4.2, 1.6, 0x475569, MAT_METAL);
+        sculptTaperedCapsule(vol, 8, 7, 14, 9, 7, 30, 3.4, 1.4, 0x64748b, MAT_METAL);
+        return vol;
+      }
+    );
+
+    const crabLegEntry = (isLeft) =>
       getCachedVoxelPart(
         BOSS_PART_CACHE,
-        `v13:${bossId}:bone_scythe:${isLeft ? 'L' : 'R'}`,
+        `v19:${bossId}:crab_leg:${isLeft ? 'L' : 'R'}`,
         vs,
-        { x: -10 * vs, y: -6 * vs, z: 0 },
+        { x: isLeft ? -18 * vs : 0, y: -14 * vs, z: -6 * vs },
         () => {
-          // Colossal 2.68m (56 voxels * 0.048m = 2.688m!) Grim-Reaper Curved Bone Scythe Forelimb!
-          const vol = new MicroVoxelVolume(20, 30, 56);
-          sculptTaperedCapsule(vol, 10, 16, 2, 10, 25, 24, 3.5, 2.7, 0xe7e5e4, MAT_MATTE);
-          vol.sphere(10, 25, 24, 3.4, 0xd6d3d1, MAT_MATTE);
-          // Sweeping razor-curved 2.6m reaper bone scythe blade with glowing crimson death-edge
-          for (let i = 0; i <= 34; i++) {
-            const t = i / 34;
-            const u = 1 - t;
-            const by = u * u * 25 + 2 * u * t * 18 + t * t * 2;
-            const bz = u * u * 24 + 2 * u * t * 47 + t * t * 54;
-            const w = Math.max(1, Math.round(4.5 * (1 - t * 0.65)));
-            vol.box(9, Math.round(by), Math.round(bz - w), 11, Math.round(by + 1), Math.round(bz), 0xf5f5f4, MAT_METAL);
-            vol.set(10, Math.round(by - 1), Math.round(bz + 1), 0xffffff, MAT_METAL);
-            if (i % 2 === 0) vol.set(10, Math.round(by), Math.round(bz - w - 1), 0xf43f5e, MAT_EMISSIVE);
-          }
+          const vol = new MicroVoxelVolume(19, 18, 12);
+          const rx = isLeft ? 17 : 1;
+          const kx = isLeft ? 7 : 11;
+          const fx = isLeft ? 1 : 17;
+          sculptTaperedCapsule(vol, rx, 13, 6, kx, 16, 6, 3.2, 2.6, 0x334155, MAT_MATTE);
+          sculptTaperedCapsule(vol, kx, 16, 6, fx, 0, 6, 2.6, 1.2, 0x1e293b, MAT_METAL);
           return vol;
         }
       );
 
-    const headPivot = instantiateCachedPartPivot('headPivot', 0, 24 * vs, 20 * vs, skullHeadEntry, mats);
-    const scytheArmL = instantiateCachedPartPivot('scytheArmL', -16 * vs, 22 * vs, 15 * vs, scytheArmEntry(true), mats);
-    const scytheArmR = instantiateCachedPartPivot('scytheArmR', 16 * vs, 22 * vs, 15 * vs, scytheArmEntry(false), mats);
-    root.add(headPivot, scytheArmL, scytheArmR);
-
-    const spineSegments = [];
-    for (let s = 0; s < 5; s++) {
-      // All segments sit cleanly at y = 0 so every centipede bone leg touches the floor without clipping!
-      const seg = instantiateCachedPartPivot(`spineSeg_${s}`, 0, 0, (11 - s * 13.5) * vs, ribSegmentEntry, mats);
-      root.add(seg);
-      spineSegments.push(seg);
-    }
-
-    const p2CoreEntry = getCachedVoxelPart(
+    const p2BrineGeyserEntry = getCachedVoxelPart(
       BOSS_PART_CACHE,
-      `v13:${bossId}:p2_soulcore`,
+      `v19:${bossId}:p2_brine_foam`,
       vs,
-      { x: -10 * vs, y: 0, z: -26 * vs },
+      { x: -24 * vs, y: 0, z: -20 * vs },
       () => {
-        const vol = new MicroVoxelVolume(20, 20, 52);
-        for (const cz0 of [8, 20, 32, 44]) {
-          vol.sphere(10, 10, cz0, 5.2, 0xf43f5e, MAT_EMISSIVE);
-          vol.cone(10, cz0, 14, 19, 3.0, 0.5, 0xa855f7, MAT_EMISSIVE);
+        const vol = new MicroVoxelVolume(48, 16, 40);
+        for (let k = 0; k < 8; k++) {
+          const ang = (k / 8) * Math.PI * 2;
+          const gx = Math.round(24 + Math.cos(ang) * 20);
+          const gz = Math.round(20 + Math.sin(ang) * 16);
+          vol.cone(gx, gz, 1, 14, 2.8, 0.7, k % 2 === 0 ? 0xe0f2fe : 0x38bdf8, MAT_EMISSIVE);
         }
         return vol;
       }
     );
-    const phase2Group = instantiateCachedPartPivot('phase2AwakeningGroup', 0, 8 * vs, -8 * vs, p2CoreEntry, mats);
-    phase2Group.visible = false;
-    root.add(phase2Group);
 
+    const baseBodyY = 12 * vs;
+    const bodyGroup = instantiateCachedPartPivot('carapaceBodyGroup', 0, baseBodyY, 0, carapaceEntry, mats);
+    const dorsalTempleRuinPivot = instantiateCachedPartPivot('dorsalTempleRuinPivot', 0, 18 * vs, -2 * vs, dorsalIntactRuinEntry, mats);
+    const dorsalShatteredStumpPivot = instantiateCachedPartPivot('dorsalShatteredStumpPivot', 0, 18 * vs, -2 * vs, dorsalBrokenStumpEntry, mats);
+    dorsalShatteredStumpPivot.visible = false;
+    bodyGroup.add(dorsalTempleRuinPivot, dorsalShatteredStumpPivot);
+
+    const pincerClawLeftPivot = instantiateCachedPartPivot('pincerClawLeftPivot', -18 * vs, 19 * vs, 13 * vs, serratedCutterClawEntry, mats);
+    const siegeClawRightPivot = instantiateCachedPartPivot('siegeClawRightPivot', 19 * vs, 20 * vs, 13 * vs, siegeCrusherClawEntry, mats);
+
+    const crabLegs = [];
+    for (let row = 0; row < 3; row++) {
+      const lz = (8 - row * 9) * vs;
+      const legL = instantiateCachedPartPivot(`crabLeg_L${row}`, -19 * vs, 14 * vs, lz, crabLegEntry(true), mats);
+      const legR = instantiateCachedPartPivot(`crabLeg_R${row}`, 19 * vs, 14 * vs, lz, crabLegEntry(false), mats);
+      root.add(legL, legR);
+      crabLegs.push(legL, legR);
+    }
+
+    const phase2Group = instantiateCachedPartPivot('phase2AwakeningGroup', 0, 12 * vs, 0, p2BrineGeyserEntry, mats);
+    phase2Group.visible = false;
+
+    root.add(bodyGroup, pincerClawLeftPivot, siegeClawRightPivot, phase2Group);
     root.userData.bossRig = {
-      kind: 'centipede_reaper',
+      kind: 'ridge_crab',
       bossId,
       vs,
-      baseBodyY: 0,
-      bodyGroup: spineSegments[0],
-      headPivot,
-      scytheArmL,
-      scytheArmR,
-      spineSegments,
+      baseBodyY,
+      bodyGroup,
+      dorsalTempleRuinPivot,
+      dorsalShatteredStumpPivot,
+      dorsalPedestalBroken: false,
+      pincerClawLeftPivot,
+      siegeClawRightPivot,
+      crabLegs,
       phase2Group,
       phase2Active: false,
     };
@@ -4310,7 +4783,7 @@ function buildLargeBehemothBossRig(bossSpec, mats) {
     return root;
   }
 
-  // 18. Abyssal Astral Tentacle Elder Brain (`boss_lg_abyssal_elder_brain`):
+  // 18. Abyssal Dreammoth Broodmother (`boss_lg_abyssal_elder_brain`):
   // Convoluted Cerebral-Gyri Amethyst Brain Dome + Glaring Golden-Slit Eye + Bronze Cradle + 6 Sucker-Lined Tentacles!
   const brainEntry = getCachedVoxelPart(
     BOSS_PART_CACHE,
@@ -4438,10 +4911,21 @@ function buildLargeBehemothBossRig(bossSpec, mats) {
  * @param {object} [options] `{ materials, difficultyRank, awakenPhase2 }`
  * @returns {THREE.Group}
  */
+export function breakRidgeCrabDorsalPedestal3D(bossGroup) {
+  const rig = bossGroup?.userData?.bossRig;
+  if (!rig || rig.kind !== 'ridge_crab') return false;
+  rig.dorsalPedestalBroken = true;
+  if (rig.dorsalTempleRuinPivot) rig.dorsalTempleRuinPivot.visible = false;
+  if (rig.dorsalShatteredStumpPivot) rig.dorsalShatteredStumpPivot.visible = true;
+  return true;
+}
+
 export function buildLabyrinthBoss3DMesh(bossIdOrSpec, options = {}) {
+  const resolvedId =
+    typeof bossIdOrSpec === 'string' ? resolveDeepwellBossId(bossIdOrSpec) : null;
   const spec =
     typeof bossIdOrSpec === 'string'
-      ? LABYRINTH_BOSS_CATALOG[bossIdOrSpec]
+      ? LABYRINTH_BOSS_CATALOG[resolvedId] || LABYRINTH_BOSS_CATALOG[bossIdOrSpec]
       : bossIdOrSpec;
   if (!spec) {
     throw new Error(`[buildLabyrinthBoss3DMesh] Unknown Boss ID: ${String(bossIdOrSpec)}`);
@@ -4449,7 +4933,9 @@ export function buildLabyrinthBoss3DMesh(bossIdOrSpec, options = {}) {
 
   const mats = getSharedLabyrinthMaterials(options.materials);
   let group = null;
-  if (spec.id === 'boss_md_crystal_scorpion_king') {
+  if (spec.id === 'boss_bellback') {
+    group = buildBellbackBoarBossRig(spec, mats);
+  } else if (spec.id === 'boss_md_crystal_scorpion_king') {
     group = buildScorpionKingBossRig(spec, mats);
   } else if (spec.sizeTier === 'large') {
     group = buildLargeBehemothBossRig(spec, mats);
@@ -4643,9 +5129,7 @@ export function buildBossPhase2AuraRing3D(bossIdOrSpec, options = {}) {
 }
 
 /**
- * Triggers Phase-2 Visual & Weapon Awakening on a 3D Boss Mesh Group
- * (e.g., Ilfang jettisons shield & bone axe and draws his blazing Crimson Nodachi,
- *  and every Boss erupts a persistent rotating Crimson / Cobalt-Cyan Sword-Qi Aura Ring & floating stone debris!).
+ * Triggers Phase-2 Ecological / Tactical Awakening on a 3D Boss Mesh Group.
  */
 export function awakenLabyrinthBossPhase2(bossGroup) {
   const rig = bossGroup?.userData?.bossRig;
@@ -4666,13 +5150,6 @@ export function awakenLabyrinthBossPhase2(bossGroup) {
 
   if (rig.phase2Group) {
     rig.phase2Group.visible = true;
-  }
-  // Ilfang the Kobold Lord special Phase-2 weapon swap: discard round shield & bone axe, draw Crimson Nodachi!
-  if (rig.ilfangDrawnNodachiArm) {
-    if (rig.ilfangBackNodachi) rig.ilfangBackNodachi.visible = false;
-    if (rig.rightArmPivot) rig.rightArmPivot.visible = false;
-    if (rig.leftArmPivot) rig.leftArmPivot.visible = false;
-    rig.ilfangDrawnNodachiArm.visible = true;
   }
   return true;
 }
@@ -4732,19 +5209,53 @@ export function animateLabyrinthBoss3D(bossGroup, animState = 'idle', elapsedSec
     return;
   }
 
-  if (rig.kind === 'centipede_reaper') {
+  if (rig.kind === 'bellback_boar') {
+    const isAtk = animState === 'attack' || animState === 'phase2_burst' || animState === 'windup';
+    const isWalk = animState === 'walk' || isAtk;
+    const gallop = Math.sin(t * (isWalk ? 7.2 : 2.4));
+    rig.bodyGroup.position.y = rig.baseBodyY + Math.abs(gallop) * (isWalk ? 1.8 : 0.5) * rig.vs;
+    rig.headPivot.rotation.x = isAtk ? 0.28 + Math.sin(t * 8.0) * 0.22 : Math.sin(t * 2.2) * 0.08;
+    if (rig.bellPivot) {
+      const chimeFreq = rig.phase2Active || isAtk ? 16.0 : 3.2;
+      const chimeAmp = rig.phase2Active || isAtk ? 0.14 : 0.03;
+      rig.bellPivot.rotation.z = 0.16 + Math.sin(t * chimeFreq) * chimeAmp;
+    }
+    for (let i = 0; i < rig.quadLegs.length; i++) {
+      const diagSign = i === 0 || i === 3 ? 1 : -1;
+      rig.quadLegs[i].rotation.x = isWalk ? diagSign * gallop * 0.38 : 0;
+    }
+    return;
+  }
+
+  if (rig.kind === 'glassray_manta') {
     const isAtk = animState === 'attack' || animState === 'phase2_burst';
-    const wave = Math.sin(t * 4.5);
-    // Overhead-to-horizontal reaping guillotine slash + lateral pincer sweep (zero floor penetration!)
-    rig.scytheArmL.rotation.x = isAtk ? -0.46 + wave * 0.50 : -0.10 + wave * 0.14;
-    rig.scytheArmR.rotation.x = isAtk ? -0.46 - wave * 0.50 : -0.10 - wave * 0.14;
-    rig.scytheArmL.rotation.y = (isAtk ? 0.34 : 0.08) * Math.cos(t * 4.5);
-    rig.scytheArmR.rotation.y = -(isAtk ? 0.34 : 0.08) * Math.cos(t * 4.5);
-    rig.headPivot.rotation.x = Math.sin(t * 2.4) * 0.14;
-    for (let s = 0; s < rig.spineSegments.length; s++) {
-      const seg = rig.spineSegments[s];
-      seg.position.x = Math.sin(t * 3.5 - s * 0.85) * 0.14;
-      seg.rotation.y = Math.cos(t * 3.5 - s * 0.85) * 0.12;
+    const glideWave = Math.sin(t * (isAtk ? 5.2 : 2.8));
+    rig.bodyGroup.position.y = rig.baseBodyY + glideWave * 1.6 * rig.vs;
+    rig.bodyGroup.rotation.z = Math.cos(t * 2.2) * (isAtk ? 0.16 : 0.07);
+    const wingUndulate = Math.sin(t * (isAtk ? 5.6 : 3.0)) * (isAtk ? 0.34 : 0.20);
+    rig.wingLPivot.rotation.z = -0.06 - wingUndulate;
+    rig.wingRPivot.rotation.z = 0.06 + wingUndulate;
+    rig.headPivot.rotation.x = Math.sin(t * 2.4) * 0.08;
+    rig.tailPivot.rotation.y = Math.sin(t * (isAtk ? 6.8 : 3.1)) * (isAtk ? 0.48 : 0.24);
+    if (rig.phase2Active && rig.phase2Group) {
+      rig.phase2Group.rotation.y += dt * 2.2;
+    }
+    return;
+  }
+
+  if (rig.kind === 'ridge_crab') {
+    const isAtk = animState === 'attack' || animState === 'phase2_burst';
+    const isWalk = animState === 'walk';
+    const slam = Math.sin(t * (isAtk ? 5.8 : 2.1));
+    rig.bodyGroup.position.y = rig.baseBodyY + Math.abs(slam) * (isAtk ? 1.4 : 0.45) * rig.vs;
+    rig.siegeClawRightPivot.rotation.x = isAtk ? -0.35 + slam * 0.45 : -0.08 + slam * 0.08;
+    rig.siegeClawRightPivot.rotation.y = isAtk ? -0.22 * Math.cos(t * 5.8) : -0.06;
+    rig.pincerClawLeftPivot.rotation.y = isAtk ? 0.28 * Math.sin(t * 6.2) : 0.08 * slam;
+    for (let i = 0; i < rig.crabLegs.length; i++) {
+      const isLeft = (i & 1) === 0;
+      const phase = (i >> 1) * 2.09 + (isLeft ? 0 : Math.PI);
+      const lift = Math.max(0, Math.sin(t * 5.8 + phase)) * (isWalk || isAtk ? 0.24 : 0.04);
+      rig.crabLegs[i].rotation.z = isLeft ? -lift : lift;
     }
     return;
   }
@@ -4774,7 +5285,7 @@ export function animateLabyrinthBoss3D(bossGroup, animState = 'idle', elapsedSec
     return;
   }
 
-  // Humanoid / Medium / Gleam Eyes / Colossus / Seraphim Bosses
+  // Humanoid / Medium / Colossus / Seraphim Bosses
   const isWalk = animState === 'walk';
   const isAtk = animState === 'attack' || animState === 'phase2_burst';
   const bob = Math.max(0, Math.sin(t * (isWalk ? 6.5 : 2.3))) * (rig.floatingRobe ? 0.07 : 0.025);
@@ -4794,7 +5305,7 @@ export function animateLabyrinthBoss3D(bossGroup, animState = 'idle', elapsedSec
   const baseLegY = rig.baseLegY ?? (rig.leftLegPivot ? rig.leftLegPivot.position.y : 25 * rig.vs);
   if (rig.baseLegY === undefined) rig.baseLegY = baseLegY;
 
-  const activeRightArm = rig.phase2Active && rig.ilfangDrawnNodachiArm ? rig.ilfangDrawnNodachiArm : rig.rightArmPivot;
+  const activeRightArm = rig.rightArmPivot;
   if (isAtk) {
     const swing = Math.sin(t * 6.8);
     if (activeRightArm) activeRightArm.rotation.x = -1.05 + swing * 0.85;
@@ -4859,7 +5370,7 @@ export function animateLabyrinthBoss3D(bossGroup, animState = 'idle', elapsedSec
     }
   }
   if (animState === 'cast' || animState === 'telegraph_windup') {
-    const activeArm = rig.phase2Active && rig.ilfangDrawnNodachiArm ? rig.ilfangDrawnNodachiArm : rig.rightArmPivot;
+    const activeArm = rig.rightArmPivot;
     if (activeArm) activeArm.rotation.x = -2.15 + Math.sin(t * 11.0) * 0.14;
     if (rig.leftArmPivot && rig.leftArmPivot.visible) rig.leftArmPivot.rotation.x = -1.25;
   }
@@ -4960,7 +5471,7 @@ export function buildBossSwordSkillTelegraph3D(bossIdOrSpec, options = {}) {
   const bossId = typeof bossIdOrSpec === 'string' ? bossIdOrSpec : bossIdOrSpec?.id;
   const profile =
     BOSS_SWORD_SKILL_TELEGRAPH_PROFILES[bossId] ||
-    BOSS_SWORD_SKILL_TELEGRAPH_PROFILES.boss_md_kobold_sentinel_ilfang;
+    BOSS_SWORD_SKILL_TELEGRAPH_PROFILES.boss_bellback;
   const mats = getSharedLabyrinthMaterials(options.materials);
 
   const root = new THREE.Group();
@@ -5765,7 +6276,7 @@ function buildRoomDecorPropMesh(propKind, theme, mats) {
           const taper = y > 21 ? Math.round(((y - 21) / 8) * 4) : 0;
           vol.box(4 + taper, y, 4, 11 - taper, y, 7, 0x222530, MAT_MATTE);
         }
-        // Glowing engraved Aincrad runic glyphs
+        // Glowing engraved Deepwell runic glyphs
         for (const ry of [9, 13, 17, 21]) {
           vol.box(6, ry, 7, 9, ry + 1, 8, theme.brazierFlameHex, MAT_EMISSIVE);
         }
@@ -6814,18 +7325,19 @@ export const WORLD_LABYRINTH_ENTRANCES = Object.freeze([
     entranceArchetypeId: 'ancient_imperial_ruined_spire_gate',
     hostileFactionId: 'ironjaw_orc_marauders',
     preferredTopologyId: 'citadel_courtyard_wing',
-    nameZh: '碎石水车峡谷北崖·艾恩葛朗特初阶迷宫石门',
-    nameEn: 'Mill-Gorge North Cliff Aincrad Rift Gate',
+    nameZh: '水车峡谷深井古石门',
+    nameEn: 'Mill-Gorge North Cliff Deepwell Stone Gate',
     regionId: 'anchor_mill_gorge',
     worldPos: Object.freeze({ x: -16.5, y: 8.5, z: -15.5 }),
     yaw: 0.35,
     sizeTier: 'small',
     difficultyRank: 'E',
     themeId: 'mossy_ancient_stone',
-    totalFloors: 2,
-    featuredBossId: 'boss_md_kobold_sentinel_ilfang',
+    totalFloors: 3,
+    featuredBossId: 'boss_bellback',
+    deepwellBossSequence: DEEPWELL_ECOLOGICAL_BOSS_IDS,
     isStarterSpawnGate: true,
-    lore: '嵌于碎石水车峡谷北侧岩壁古拱门内的艾恩葛朗特裂隙石门，避开石桥主战场，开局即可踏入体验多层迷宫与断钢狗头人领主讨伐！',
+    lore: '嵌于碎石水车峡谷北侧岩壁古拱门内的深井入口，直通旧钟楼回廊、盐水暗河与断桥裂谷三层生态领主巢穴！',
   }),
   // 2. Broken-Span Goblin Outpost
   Object.freeze({
@@ -6939,7 +7451,7 @@ export const WORLD_LABYRINTH_ENTRANCES = Object.freeze([
     totalFloors: 4,
     featuredBossId: 'boss_lg_abyssal_elder_brain',
     isStarterSpawnGate: false,
-    lore: '海盗秘库礁石深处的漩涡裂隙门，异界主脑的灵能低语自深渊回荡。',
+    lore: `海盗秘库礁石深处的漩涡裂隙门，深渊${resolveTerm('creature.dreammoth')}的磷光低语自暗渠回荡。`,
   }),
   // 8. Copper-Anvil Dwarven Hold
   Object.freeze({
@@ -7004,8 +7516,8 @@ export const WORLD_LABYRINTH_ENTRANCES = Object.freeze([
     entranceArchetypeId: 'glacial_runic_monolith_portal',
     hostileFactionId: 'cinder_obsidian_cult',
     preferredTopologyId: 'cathedral_processional',
-    nameZh: '星陨观星高崖·星辉浮空圣殿大迷宫门',
-    nameEn: 'Starfall Floating Aincrad Cloister Gate',
+    nameZh: '星陨高崖浮空圣殿门',
+    nameEn: 'Starfall Floating Sanctum Cloister Gate',
     regionId: 'settlement_starfall_observatory',
     worldPos: Object.freeze({ x: 264.0, y: 11.5, z: -196.0 }),
     yaw: -2.2,
@@ -7015,7 +7527,7 @@ export const WORLD_LABYRINTH_ENTRANCES = Object.freeze([
     totalFloors: 8,
     featuredBossId: 'boss_lg_seraphim_arbiter',
     isStarterSpawnGate: false,
-    lore: '悬浮于星陨悬崖云海之畔的星辉阶层巨门，六翼黄金审判神机在此裁决登顶者。',
+    lore: '悬浮于星陨悬崖云海之畔的星辉阶层巨门，六翼黄金审判构装体在此镇守高殿。',
   }),
   // 12. Cinder-Crown Abyssal Cathedral
   Object.freeze({
@@ -7023,8 +7535,8 @@ export const WORLD_LABYRINTH_ENTRANCES = Object.freeze([
     entranceArchetypeId: 'volcanic_obsidian_dragon_maw_gate',
     hostileFactionId: 'cinder_obsidian_cult',
     preferredTopologyId: 'spiral_descent_chasm',
-    nameZh: '裂冠深渊圣堂·艾恩葛朗特百层黑曜王座门',
-    nameEn: 'Abyssal Sanctum Hundred-Floor Aincrad Citadel Gate',
+    nameZh: '裂冠圣堂深井王座门',
+    nameEn: 'Abyssal Sanctum Deepwell Citadel Gate',
     regionId: 'anchor_abyss_cathedral',
     worldPos: Object.freeze({ x: -18.0, y: 11.5, z: -306.0 }),
     yaw: 0.0,
@@ -7032,9 +7544,10 @@ export const WORLD_LABYRINTH_ENTRANCES = Object.freeze([
     difficultyRank: 'SS',
     themeId: 'obsidian_cinder_sanctum',
     totalFloors: 10,
-    featuredBossId: 'boss_lg_skull_reaper_centipede',
+    featuredBossId: 'boss_ridge_crab',
+    deepwellBossSequence: DEEPWELL_ECOLOGICAL_BOSS_IDS,
     isStarterSpawnGate: false,
-    lore: '通往神话深渊十层以上无尽阶层的终极裂隙巨门，苍瞳魔神与冥骸死神百足骨兽在此镇守王座！',
+    lore: '通往深井最底层的黑曜石裂谷巨门，玻璃鳐与负碑搬山蟹等深层古老生态霸主盘踞于暗河与断桥之下！',
   }),
 ]);
 
@@ -7047,7 +7560,7 @@ export const WORLD_LABYRINTH_ENTRANCES_BY_ID = Object.freeze(
 
 const GATE_FLOOR1_BOSS_ROSTER = Object.freeze({
   gate_mill_gorge_starter_rift: Object.freeze({
-    floorBossId: 'boss_md_kobold_sentinel_ilfang',
+    floorBossId: 'boss_bellback',
     miniBossId: 'boss_sm_shadow_kobold_fang',
   }),
   gate_goblin_outpost_warren: Object.freeze({
@@ -7091,7 +7604,7 @@ const GATE_FLOOR1_BOSS_ROSTER = Object.freeze({
     miniBossId: 'boss_md_harpy_storm_queen',
   }),
   gate_abyss_cinder_aincrad_citadel: Object.freeze({
-    floorBossId: 'boss_lg_skull_reaper_centipede',
+    floorBossId: 'boss_bellback',
     miniBossId: 'boss_sm_lich_archmage',
   }),
 });
@@ -12228,7 +12741,7 @@ export function selectLabyrinthFloorTopology({
 
 
 /* ============================================================================
- * 7E. V18 Delicious-in-Dungeon (《迷宫饭》) Subterranean 3D Ecological Strata,
+ * 7E. Deepwell Subterranean 3D Ecological Strata,
  *     Continuous Undulating Terrain Relief, Winding Streams/Canals &
  *     10 Sculpted 3D Micro-Voxel Subterranean Village Houses
  * ========================================================================== */
@@ -12484,7 +12997,7 @@ export const DUNGEON_MESHI_STRATA_PROFILES = _calibrateStrataRockLightness({
     id: 'stratum_6_mad_mage_mana_crystal_abyss',
     stratumIndex: 6,
     floorNumberHint: 6,
-    nameZh: '狂乱魔导士魔晶深渊与炎龙王座广场层',
+    nameZh: '深层魔晶裂渊与残殿层',
     nameEn: 'Mad-Mage Mana-Crystal Abyss & Flame-Dragon Cathedral Plaza Stratum',
     subtitleZh: '巨型紫水晶魔力结晶崖、断桥深渊与崩塌古王都大圣堂广场（炎龙与无头骑士镇守）',
     reliefAmplitudeM: 3.65,
@@ -12570,7 +13083,7 @@ export const SUBTERRANEAN_HOUSE_LORE_JOURNALS = Object.freeze({
   journal_monster_gourmet_field_notes: Object.freeze({
     id: 'journal_monster_gourmet_field_notes',
     titleZh: '《地下迷宫魔物料理猎人食谱》',
-    authorZh: '矮人铁锅猎人森西派系传人',
+    authorZh: `矮人铁锅猎人与${resolveTerm('npc.otto_renn')}勘探队`,
     stratumHintZh: '全阶层安全石庐篝火大铁锅',
     excerptZh: '欲闯深渊者必先饱腹！门廊风干的亚龙熏肉配洞穴大蒜香料串，投入铸铁大锅慢炖三刻钟最为滋补。',
     recipeOrEcologyNoteZh: '招牌食谱：大蝎子走路菇什锦火锅与史莱姆胶质果干汤，食用后全队精力充沛。',
@@ -12596,7 +13109,7 @@ export const SUBTERRANEAN_HOUSE_LORE_JOURNALS = Object.freeze({
     titleZh: '《地热钙华引火与活动铠甲锻造考》',
     authorZh: '铜砧深层锻师巴尔德林',
     stratumHintZh: '矮人地热梯田锻坊层',
-    excerptZh: '借玄武岩地热裂隙之天然炉温锻打秘银，但切记提防廊柱间筑巢的群体软体生物“活动铠甲”！',
+    excerptZh: `借玄武岩地热裂隙之天然炉温锻打${resolveTerm('material.veinsilver')}，但切记提防廊柱间筑巢的群体软体生物“活动铠甲”！`,
     recipeOrEcologyNoteZh: '魔物生态：活动铠甲甲壳缝隙藏有形似贝肉的拟态软体，撬开护手以猛火炙烤味若鲜扇贝。',
   }),
   journal_sunken_canal_bell_hymnal: Object.freeze({
@@ -13346,7 +13859,7 @@ function sculptSubterraneanHouseVolume(archetypeId) {
       }
     }
   } else if (spec.id === 'monster_gourmet_safe_camp_lodge') {
-    // 3) 《迷宫饭》魔物料理猎人安全石庐：铸铁大汤锅沸腾高汤表面、围坐木凳、屋檐风干走路菇/香草串、炊烟团与前院引路石灯
+    // 3) 地下料理猎人安全石庐：铸铁大汤锅沸腾高汤表面、围坐木凳、屋檐风干走路菇/香草串、炊烟团与前院引路石灯
     const x0 = 4, x1 = sx - 16, z0 = 5, z1 = sz - 13;
     stampSubterraneanMasonryPlinth(vol, x0, z0, sx - 4, sz - 4, gV, 0x5c646e, 0x4a5159, 0x737d8a, 0x527a42);
     vol.box(x0 + 1, gV, z0 + 1, sx - 5, gV, sz - 5, 0x6b6359, MAT_MATTE);
@@ -14182,7 +14695,7 @@ function buildSubterraneanStreamBridge3D(style = 'stone_arch_bridge', spanLength
 export function buildSubterraneanTerrainRelief3D(config = {}) {
   const floorNumber = Math.max(1, Math.floor(Number(config.floorNumber) || 1));
   const seedStr = String(config.seed || `dungeon-meshi-f${floorNumber}`);
-  const rng = new AincradSeededRNG(`${seedStr}::subterranean_relief_f${floorNumber}`);
+  const rng = new DeepwellSeededRNG(`${seedStr}::subterranean_relief_f${floorNumber}`);
   const stratumProfile =
     config.stratumProfile ||
     resolveDungeonMeshiStratumProfile({
@@ -15018,7 +15531,7 @@ export function findNearestSubterraneanInteractiveAnchor(
 }
 
 export class ProceduralLabyrinthGenerator3D {
-  constructor(defaultSeed = 'aincrad-labyrinth-2026') {
+  constructor(defaultSeed = 'deepwell-labyrinth-2026') {
     this.defaultSeed = String(defaultSeed);
   }
 
@@ -15042,7 +15555,7 @@ export class ProceduralLabyrinthGenerator3D {
     const floorNumber = Math.max(1, Math.floor(Number(config.floorNumber) || 1));
     const totalFloors = Math.max(floorNumber, Math.floor(Number(config.totalFloors) || tierSpec.defaultFloors));
 
-    const rng = new AincradSeededRNG(`${config.seed || this.defaultSeed}::${sizeTierKey}::${rankKey}::F${floorNumber}`);
+    const rng = new DeepwellSeededRNG(`${config.seed || this.defaultSeed}::${sizeTierKey}::${rankKey}::F${floorNumber}`);
 
     const themeKeys = Object.keys(LABYRINTH_ARCHITECTURAL_THEMES);
     const themeId = LABYRINTH_ARCHITECTURAL_THEMES[config.themeId]
@@ -15115,7 +15628,7 @@ export class ProceduralLabyrinthGenerator3D {
     const { rooms, edges, adjacency, entranceIdx, bossRoomIdx, macroVoidFeature } = topologyPlan;
     const bossRoom = rooms[bossRoomIdx];
 
-    // 5B. Resolve V18 Delicious-in-Dungeon (《迷宫饭》) Subterranean Ecological Stratum Profile & Multi-Tier Room Elevations!
+    // 5B. Resolve Deepwell Subterranean Ecological Stratum Profile & Multi-Tier Room Elevations!
     const stratumProfile = resolveDungeonMeshiStratumProfile({
       floorNumber,
       themeId,
@@ -15186,7 +15699,7 @@ export class ProceduralLabyrinthGenerator3D {
 
     // 8. Build 3D Micro-Voxel Scene Hierarchy, Dynamic Subterranean Vault Skybox, 3D Landscape, Village Houses, Rooms & Boss Rigs
     const floorGroup = new THREE.Group();
-    floorGroup.name = `AincradLabyrinthFloor_F${floorNumber}_${stratumProfile.id}_${topologyPlanner.id}_${themeId}`;
+    floorGroup.name = `DeepwellLabyrinthFloor_F${floorNumber}_${stratumProfile.id}_${topologyPlanner.id}_${themeId}`;
 
     const abyssalBackdrop = this._buildDungeonAbyssalBackdrop3D(origin, tierSpec, theme, rooms, stratumProfile, {
       terrainBounds: terrainReliefResult.bounds,
@@ -16111,7 +16624,7 @@ export class ProceduralLabyrinthGenerator3D {
         isGourmetCampPot: Boolean(spec.isGourmetSafeHouse || spec.hasOutdoorCampPot),
         recipeNameZh:
           spec.id === 'monster_gourmet_safe_camp_lodge'
-            ? '迷宫饭什锦亚龙熏肉大铁锅浓汤'
+            ? '深井亚龙熏肉大铁锅浓汤'
             : '地下村落暖胃菌菇炖锅',
       };
 
@@ -16879,7 +17392,7 @@ export class ProceduralLabyrinthGenerator3D {
       });
     }
 
-    // Spawn sparse mineable Mithril & Fluorite ore veins & wayfinding glow-beetles crawling toward nearest safe enclave
+    // Spawn sparse mineable Veinsilver & Fluorite ore veins & wayfinding glow-beetles crawling toward nearest safe enclave
     const subterraneanMineableOreVeins = [];
     const subterraneanGuideGlowBeetles = [];
     const bounds = terrainReliefResult.bounds;
@@ -16889,7 +17402,7 @@ export class ProceduralLabyrinthGenerator3D {
       const encRecord = subterraneanFactionEnclaves[i];
       if (!site || !encRecord) continue;
 
-      // 1) Sparse mineable Mithril / Fluorite vein outcrop in open cavern wilderness ~18m off enclave trail
+      // 1) Sparse mineable Veinsilver / Fluorite vein outcrop in open cavern wilderness ~18m off enclave trail
       const oreType = (floorNumber + i) % 2 === 0 ? 'mithril_vein' : 'fluorite_vein';
       const oreSpec = SUBTERRANEAN_MINEABLE_ORE_CATALOG[oreType] || SUBTERRANEAN_MINEABLE_ORE_CATALOG.mithril_vein;
       const oreAng = site.yaw + (i % 2 === 0 ? 1.85 : -1.85);
@@ -17120,7 +17633,7 @@ export class ProceduralLabyrinthGenerator3D {
     // 2. 3D Micro-Voxel Subterranean Horizon Amphitheater Cliffs / F5 Ancient Ramparts + High-Altitude Vault Ribs & Stalactite Crystal Clusters (Y = +22.5m..+43m)
     if (stratumProfile) {
       const mats = getSharedLabyrinthMaterials(extraOpts.mats || null);
-      const vaultRng = extraOpts.rng || new AincradSeededRNG(`stratum_vault_${sIdx}_${origin.x}_${origin.z}`);
+      const vaultRng = extraOpts.rng || new DeepwellSeededRNG(`stratum_vault_${sIdx}_${origin.x}_${origin.z}`);
       const vaultArchGroup = this._buildSubterraneanVaultAndHorizonArchitecture3D({
         origin,
         rooms,
@@ -18265,8 +18778,15 @@ export class ProceduralLabyrinthGenerator3D {
   }
 
   _selectBossForFloor(rankSpec, themeId, floorNumber, forcedBossId, role, rng, excludeId = null) {
-    if (forcedBossId && LABYRINTH_BOSS_CATALOG[forcedBossId] && forcedBossId !== excludeId) {
-      return LABYRINTH_BOSS_CATALOG[forcedBossId];
+    const resolvedForced = forcedBossId ? resolveDeepwellBossId(forcedBossId) : null;
+    if (resolvedForced && LABYRINTH_BOSS_CATALOG[resolvedForced] && resolvedForced !== excludeId) {
+      return LABYRINTH_BOSS_CATALOG[resolvedForced];
+    }
+    if (role === 'floor_boss' && floorNumber >= 1 && floorNumber <= 3) {
+      const deepwellBossId = DEEPWELL_ECOLOGICAL_BOSS_IDS[floorNumber - 1];
+      if (deepwellBossId && deepwellBossId !== excludeId && LABYRINTH_BOSS_CATALOG[deepwellBossId]) {
+        return LABYRINTH_BOSS_CATALOG[deepwellBossId];
+      }
     }
     const desiredSizes =
       role === 'miniboss'
@@ -18744,7 +19264,7 @@ export class ProceduralLabyrinthGenerator3D {
             type: MECHANISM_TYPES.CRACKED_SECRET_WALL,
             categoryLabel: '隐藏宝库暗门',
             name: '符文封印裂隙暗门',
-            settlementId: 'aincrad_labyrinth',
+            settlementId: 'deepwell_labyrinth',
             worldPos: { x: d.x, y: originY, z: d.z },
             yaw: d.yaw,
             athleticsDC: rankSpec.trapDC + 1,
@@ -19403,7 +19923,7 @@ export class ProceduralLabyrinthGenerator3D {
 
     const telegraphProfile =
       BOSS_SWORD_SKILL_TELEGRAPH_PROFILES[bossSpec.id] ||
-      BOSS_SWORD_SKILL_TELEGRAPH_PROFILES.boss_md_kobold_sentinel_ilfang;
+      BOSS_SWORD_SKILL_TELEGRAPH_PROFILES.boss_bellback;
     const telegraphMesh = buildBossSwordSkillTelegraph3D(bossSpec, { materials: mats });
     telegraphMesh.position.set(pos.x, pos.y, pos.z);
     if (isMiniBoss) {
@@ -19435,10 +19955,29 @@ export class ProceduralLabyrinthGenerator3D {
       hpBars,
       poise: maxPoise,
       maxPoise,
+      baseAc: bossSpec.ac + (rankSpec.rank === 'SS' ? 2 : rankSpec.rank === 'S' ? 1 : 0),
       ac: bossSpec.ac + (rankSpec.rank === 'SS' ? 2 : rankSpec.rank === 'S' ? 1 : 0),
+      speedMultiplier: 1.0,
       weaknesses: [...bossSpec.weaknesses],
       resistances: [...bossSpec.resistances],
       signatureSkills: bossSpec.signatureSkills,
+      habitatZh: bossSpec.habitatZh || null,
+      ecologyZh: bossSpec.ecologyZh || null,
+      voxelAnatomyParts: bossSpec.voxelAnatomyParts || null,
+      breakableParts:
+        !isMiniBoss && bossSpec.breakablePartSpec
+          ? {
+              [bossSpec.breakablePartSpec.partId]: {
+                partId: bossSpec.breakablePartSpec.partId,
+                nameZh: bossSpec.breakablePartSpec.nameZh,
+                hp: Math.max(40, Math.round(maxHp * (bossSpec.breakablePartSpec.partHpRatio || 0.32))),
+                maxHp: Math.max(40, Math.round(maxHp * (bossSpec.breakablePartSpec.partHpRatio || 0.32))),
+                armorReductionOnBreak: bossSpec.breakablePartSpec.armorReductionOnBreak || 3,
+                poiseBreakDamage: bossSpec.breakablePartSpec.poiseBreakDamage || 90,
+                broken: false,
+              },
+            }
+          : {},
       phase2Spec: bossSpec.phase2Awakening,
       phase2Awakened: false,
       defeated: false,
@@ -19793,7 +20332,7 @@ export class ProceduralLabyrinthGenerator3D {
       tier: Math.min(5, rankSpec.lootTier + 1),
       slot: 'mainHand',
       sourceRegion: theme.regionLootTag,
-      craftOrigin: 'aincrad_vanguard_relic',
+      craftOrigin: 'deepwell_vanguard_relic',
     });
 
     const pickedTomeTemplate =
@@ -19821,7 +20360,7 @@ export class ProceduralLabyrinthGenerator3D {
 
     return {
       id: `secret_relic_vault_f${floorNumber}`,
-      nameZh: '艾恩葛朗特遗落剑士秘宝间',
+      nameZh: '深井先遣秘宝暗室',
       hostRoomId: hostRoom.id,
       side: plan.side,
       wallMechId,
@@ -20002,7 +20541,7 @@ export class LabyrinthInstanceController3D {
     this.materials = getSharedLabyrinthMaterials(materials);
     this.onEvent = typeof onEvent === 'function' ? onEvent : null;
 
-    this.generator = new ProceduralLabyrinthGenerator3D('cinder-crown-v11-aincrad');
+    this.generator = new ProceduralLabyrinthGenerator3D('cinder-crown-v19-deepwell');
     this.mechanismController = new DungeonMechanismController({
       mechanisms: [],
       materials: this.materials,
@@ -20012,7 +20551,7 @@ export class LabyrinthInstanceController3D {
     this.worldGateRoot = new THREE.Group();
     this.worldGateRoot.name = 'OpenWorldLabyrinthEntrances_12';
     this.instanceSceneRoot = new THREE.Group();
-    this.instanceSceneRoot.name = 'IsolatedAincradLabyrinthInstanceRoot';
+    this.instanceSceneRoot.name = 'IsolatedDeepwellLabyrinthInstanceRoot';
 
     // Adaptive Chiaroscuro PointLight Pool: 10 active lights in regular corridors, expanding automatically to 16 wide-throw lights in giant Boss Sanctums!
     this.dungeonLightingRoot = new THREE.Group();
@@ -20654,7 +21193,7 @@ export class LabyrinthInstanceController3D {
         ? WORLD_LABYRINTH_ENTRANCES_BY_ID[entranceIdOrCustom] || WORLD_LABYRINTH_ENTRANCES[0]
         : {
             id: entranceIdOrCustom.id || 'custom_labyrinth_rift',
-            nameZh: entranceIdOrCustom.nameZh || '艾恩葛朗特未知裂隙迷宫',
+            nameZh: entranceIdOrCustom.nameZh || '深井未知裂隙迷宫',
             regionId: entranceIdOrCustom.regionId || 'anchor_mill_gorge',
             worldPos: entranceIdOrCustom.worldPos || { x: -16.5, y: 8.5, z: -15.5 },
             sizeTier: entranceIdOrCustom.sizeTier || 'medium',
@@ -20688,7 +21227,7 @@ export class LabyrinthInstanceController3D {
       };
     });
 
-    const sessionSeed = spec.seed || `aincrad::${spec.id}`;
+    const sessionSeed = spec.seed || `deepwell::${spec.id}`;
     this.activeSession = {
       sessionKey: `${spec.id}::${sessionSeed}`,
       entranceId: spec.id,
@@ -20701,7 +21240,8 @@ export class LabyrinthInstanceController3D {
       preferredTopologyId: spec.preferredTopologyId || spec.topologyId || null,
       currentFloor: 1,
       totalFloors: Math.max(1, Number(spec.totalFloors) || 2),
-      featuredBossId: spec.featuredBossId || null,
+      featuredBossId: spec.featuredBossId ? resolveDeepwellBossId(spec.featuredBossId) : null,
+      deepwellBossSequence: Array.isArray(spec.deepwellBossSequence) ? [...spec.deepwellBossSequence] : null,
       seed: sessionSeed,
       ensureAllEightRoomTypes: Boolean(spec.ensureAllEightRoomTypes),
       returnWorldPos: {
@@ -20749,7 +21289,7 @@ export class LabyrinthInstanceController3D {
       return { ok: false, reason: '当前未处于迷宫实例内。' };
     }
     if (this._isPartyTrappedByAntiCrystal()) {
-      return { ok: false, blockedByAntiCrystal: true, reason: '反魔法水晶结界封锁中，无法使用阶层转移门！' };
+      return { ok: false, blockedByAntiCrystal: true, reason: '反魔法水晶结界封锁中，无法启动深井升降梯！' };
     }
 
     this._captureCurrentFloorProgress();
@@ -21078,8 +21618,15 @@ export class LabyrinthInstanceController3D {
     }
 
     const gateRoster = GATE_FLOOR1_BOSS_ROSTER[this.activeSession.entranceId] || null;
-    const forcedBossId =
-      floorNumber === this.activeSession.totalFloors
+    const seqBossId =
+      Array.isArray(this.activeSession.deepwellBossSequence) &&
+      floorNumber >= 1 &&
+      floorNumber <= this.activeSession.deepwellBossSequence.length
+        ? this.activeSession.deepwellBossSequence[floorNumber - 1]
+        : null;
+    const forcedBossId = seqBossId
+      ? seqBossId
+      : floorNumber === this.activeSession.totalFloors
         ? this.activeSession.featuredBossId
         : floorNumber === 1
           ? (gateRoster?.floorBossId || this.activeSession.featuredBossId)
@@ -21457,7 +22004,7 @@ export class LabyrinthInstanceController3D {
     this._emit('anti_crystal_ambush_cleared', {
       roomId: rm.id,
       relicDrop: relic,
-      message: `反魔法水晶轰然碎裂，铁栅门重新升起！获得高阶词缀圣遗物：${relic?.name || '秘银圣物'}！`,
+      message: `反魔法水晶轰然碎裂，铁栅门重新升起！获得高阶词缀圣遗物：${relic?.name || `${resolveTerm('material.veinsilver')}圣物`}！`,
     });
     return { ok: true, relicDrop: relic };
   }
@@ -21527,7 +22074,7 @@ export class LabyrinthInstanceController3D {
         affixWeapon: chest.lootItem,
         ancientSwordSkillTome: chest.ancientSwordSkillTome,
         bonusItems: chest.ancientSwordSkillTome ? [chest.ancientSwordSkillTome] : [],
-        message: `开启艾恩葛朗特遗落剑士秘宝匣，获得高品质兵刃【${chest.lootItem.name}】、${chest.ancientSwordSkillTome?.nameZh || '古老剑技笔记'}与 ${chest.goldAmount} 枚古金币！`,
+        message: `开启深井先遣秘宝匣，获得高品质兵刃【${chest.lootItem.name}】、${chest.ancientSwordSkillTome?.nameZh || '古老剑术手札'}与 ${chest.goldAmount} 枚古金币！`,
       };
     }
 
@@ -21571,7 +22118,8 @@ export class LabyrinthInstanceController3D {
       roomId: haven.id,
       waypointKey: wpKey,
       healedCount: units.length,
-      message: '在神圣结界灵泉与篝火锅旁休整完毕，全队生命值回满、负面状态净除，并已激活本层传送水晶！',
+      safeZoneFacilities: ['campfire_supply', 'elevator_anchor', 'safe_vestibule'],
+      message: '在层间安全门廊篝火补给锅旁休整完毕，全队生命值回满、负面状态净除，并已锁定本层升降梯锚点！',
     };
   }
 
@@ -21606,7 +22154,7 @@ export class LabyrinthInstanceController3D {
     if (boss && !boss.defeated && boss.telegraphState) {
       boss.telegraphState.cooldownRemainingSec = Math.min(0.12, boss.telegraphState.cooldownRemainingSec);
     }
-    const actorName = actor?.name || '攻略组先锋';
+    const actorName = actor?.name || '深井先遣队';
     const message = `${actorName} 推开 ${sSpec?.doorwayWidthM || 8}m 凯旋青铜巨门！${sSpec?.sanctumNameZh || '决战圣殿'}八座圣火盆依序燃起，阶层主宰【${boss?.nameZh || '守关首领'}】苏醒！`;
 
     this._emit('boss_throne_doors_opened', {
@@ -21632,11 +22180,26 @@ export class LabyrinthInstanceController3D {
     };
   }
 
+  damageBossBreakablePart(
+    partId = 'dorsal_stone_pedestal',
+    damageAmount = 80,
+    { damageType = 'Bludgeoning', targetRole = 'floorBoss' } = {}
+  ) {
+    return this.damageActiveBoss(damageAmount, {
+      damageType,
+      targetRole,
+      targetPart: partId,
+      isHeavyWeapon: true,
+      basePoiseDamage: 34,
+    });
+  }
+
   damageActiveBoss(
     damageAmount,
     {
       damageType = 'Slashing',
       targetRole = 'floorBoss',
+      targetPart = null,
       basePoiseDamage = 22,
       isCrit = false,
       isHeavyWeapon = false,
@@ -21654,6 +22217,46 @@ export class LabyrinthInstanceController3D {
     const elemMult = isWeak ? 1.5 : isResist ? 0.65 : 1.0;
 
     const finalDmg = Math.max(1, Math.round(Math.max(0, Number(damageAmount) || 0) * elemMult * staggerMult));
+    let partBreakResult = null;
+    if (boss.breakableParts && Object.keys(boss.breakableParts).length > 0) {
+      const candidateKey =
+        targetPart && boss.breakableParts[targetPart]
+          ? targetPart
+          : isHeavyWeapon || damageType === 'Bludgeoning' || damageType === 'Thunder' || damageType === 'Force'
+            ? Object.keys(boss.breakableParts)[0]
+            : null;
+      const partState = candidateKey ? boss.breakableParts[candidateKey] : null;
+      if (partState && !partState.broken) {
+        const partMult = targetPart ? 1.25 : 0.75;
+        partState.hp = Math.max(0, partState.hp - Math.round(finalDmg * partMult));
+        if (partState.hp <= 0) {
+          partState.broken = true;
+          const acDrop = Number(partState.armorReductionOnBreak || 3);
+          boss.ac = Math.max(10, Number(boss.baseAc || boss.ac) - acDrop);
+          breakRidgeCrabDorsalPedestal3D(boss.mesh);
+          partBreakResult = {
+            partId: partState.partId,
+            nameZh: partState.nameZh,
+            brokenNow: true,
+            newBossAc: boss.ac,
+            armorReducedBy: acDrop,
+          };
+          this._emit('boss_part_broken', {
+            bossId: boss.bossId,
+            bossNameZh: boss.nameZh,
+            ...partBreakResult,
+          });
+        } else {
+          partBreakResult = {
+            partId: partState.partId,
+            nameZh: partState.nameZh,
+            brokenNow: false,
+            remainingPartHp: partState.hp,
+          };
+        }
+      }
+    }
+
     boss.hp = Math.max(0, boss.hp - finalDmg);
     boss.animState = 'attack';
 
@@ -21672,6 +22275,9 @@ export class LabyrinthInstanceController3D {
     if (!boss.phase2Awakened && boss.hp > 0 && (hpRatio <= triggerThreshold || enteredFinalBar)) {
       boss.phase2Awakened = true;
       triggeredPhase2Now = true;
+      if (Number.isFinite(Number(boss.phase2Spec?.speedMultiplier))) {
+        boss.speedMultiplier = Number(boss.phase2Spec.speedMultiplier);
+      }
       awakenLabyrinthBossPhase2(boss.mesh);
       this.startBossSwordSkillTelegraph(targetRole, { forcePhase2Combo: true });
       this._emit('boss_phase2_awakened', {
@@ -21742,6 +22348,7 @@ export class LabyrinthInstanceController3D {
       damageDealt: finalDmg,
       weaknessHit: isWeak,
       poiseResult,
+      partBreakResult,
       triggeredPhase2Now,
       defeated: boss.defeated,
       lootDrops,
@@ -21869,7 +22476,8 @@ export class LabyrinthInstanceController3D {
       return Math.abs(ang) <= halfArc;
     }
     if (prof.pattern === BOSS_TELEGRAPH_PATTERNS.ANNULAR_REAPER_RING) {
-      return dist >= prof.innerRadiusM * scale && dist <= prof.outerRadiusM * scale;
+      const outerR = Number(prof.outerRadiusM ?? prof.radiusM ?? 6.5);
+      return dist >= prof.innerRadiusM * scale && dist <= outerR * scale;
     }
     if (prof.pattern === BOSS_TELEGRAPH_PATTERNS.LINEAR_FROST_CORRIDOR) {
       const len = prof.lengthM * scale;
@@ -22052,8 +22660,8 @@ export class LabyrinthInstanceController3D {
       method,
       message:
         method === 'inspect'
-          ? '勘破暗墙上的古剑士符文机关，微光石壁轰然退开，显露出【艾恩葛朗特遗落剑士秘宝间】！'
-          : '重击轰碎裂纹微光暗墙，尘封的【艾恩葛朗特遗落剑士秘宝间】重见天日！',
+          ? '勘破暗墙上的先遣符文机关，微光石壁轰然退开，显露出【深井先遣秘宝暗室】！'
+          : '重击轰碎裂纹微光暗墙，尘封的【深井先遣秘宝暗室】重见天日！',
     });
   }
 
@@ -22644,7 +23252,7 @@ export class LabyrinthInstanceController3D {
     }
     this._captureCurrentFloorProgress();
     return {
-      version: 'v19-aincrad-polymorphic-labyrinth-2.0',
+      version: 'v19-deepwell-ecological-labyrinth-3.0',
       spatialDomainId: this.isInsideLabyrinth()
         ? SPATIAL_DOMAIN_IDS.SUBTERRANEAN
         : SPATIAL_DOMAIN_IDS.OVERWORLD,
@@ -22703,7 +23311,15 @@ export class LabyrinthInstanceController3D {
       ? [...snapshot.unlockedSafeHavens]
       : [];
     this.guildSubjugationLedger = Array.isArray(snapshot.guildSubjugationLedger)
-      ? snapshot.guildSubjugationLedger.map((r) => ({ ...r }))
+      ? snapshot.guildSubjugationLedger.map((r) => {
+          const resolvedId = resolveDeepwellBossId(r?.bossId || '');
+          const resolvedSpec = resolvedId ? LABYRINTH_BOSS_CATALOG[resolvedId] : null;
+          return {
+            ...r,
+            bossId: resolvedId || r?.bossId,
+            bossNameZh: resolvedSpec ? resolvedSpec.nameZh : r?.bossNameZh,
+          };
+        })
       : [];
 
     if (snapshot.activeSession) {
@@ -23291,6 +23907,364 @@ export function animateSubterraneanFloorEcology3D(floorData, timeSec = 0, dt = 0
   }
 }
 
+
+/**
+ * Evaluates & executes authentic ecological combat skills for the 3 Deepwell Floor Bosses:
+ *   - Floor 1 `钟背猪` (`boss_bellback`): `heavy_hoof_plow_charge` / `cracked_bell_concussion` / `brood_guard_stampede`
+ *   - Floor 2 `玻璃鳐` (`boss_glassray`): `gliding_waterskim_wing_cleave` / `mineral_crystal_refraction_beam` / `crystal_spine_tail_sweep`
+ *   - Floor 3 `搬山蟹` (`boss_ridge_crab`): `giant_chela_fissure_slam` / `retracted_shell_lateral_crush` / `brine_foam_mist_barricade`
+ */
+export function resolveDeepwellBossSkillAction(bossEntity, skillId = null, context = {}) {
+  if (!bossEntity) return { ok: false, reason: 'NO_BOSS_ENTITY' };
+  const canonicalBossId = resolveDeepwellBossId(bossEntity.bossId || bossEntity.id || '');
+  const spec = LABYRINTH_BOSS_CATALOG[canonicalBossId];
+  if (!spec) return { ok: false, reason: `UNKNOWN_DEEPWELL_BOSS:${canonicalBossId}` };
+
+  const skills = Array.isArray(spec.signatureSkills) ? spec.signatureSkills : [];
+  const skill =
+    (skillId ? skills.find((s) => s.id === skillId || s.nameZh === skillId) : null) ||
+    skills[0];
+  if (!skill) return { ok: false, reason: 'NO_MATCHING_ECOLOGICAL_SKILL' };
+
+  const partyUnits = Array.isArray(context.partyUnits) ? context.partyUnits : [];
+  const obstacles = Array.isArray(context.obstacles) ? context.obstacles : [];
+  const stonePillars = Array.isArray(context.stonePillars) ? context.stonePillars : [];
+  const bossPos = bossEntity.position || { x: 0, y: 0, z: 0 };
+
+  // 1) Floor 1 `钟背猪` (`boss_bellback`)
+  if (canonicalBossId === 'boss_bellback') {
+    if (skill.id === 'heavy_hoof_plow_charge') {
+      const chargeDir = context.chargeDir || { x: 0, z: 1 };
+      const norm = Math.hypot(chargeDir.x, chargeDir.z) || 1;
+      const dx = chargeDir.x / norm;
+      const dz = chargeDir.z / norm;
+      const smashedObstacleIds = [];
+      for (const obs of obstacles) {
+        if (!obs || obs.destroyed) continue;
+        if (obs.destructible !== false) {
+          obs.destroyed = true;
+          smashedObstacleIds.push(obs.id || 'obstacle');
+        }
+      }
+      const impactedUnits = [];
+      for (const u of partyUnits) {
+        if (!u) continue;
+        const dmg = 22;
+        if (typeof u.hp === 'number') u.hp = Math.max(0, u.hp - dmg);
+        if (u.position) {
+          u.position.x = Number((u.position.x + dx * (skill.knockbackM || 4.5)).toFixed(2));
+          u.position.z = Number((u.position.z + dz * (skill.knockbackM || 4.5)).toFixed(2));
+        }
+        impactedUnits.push({ id: u.id || u.name || 'unit', damageTaken: dmg, knockbackM: skill.knockbackM || 4.5 });
+      }
+      return {
+        ok: true,
+        bossId: canonicalBossId,
+        bossNameZh: spec.nameZh,
+        skillId: skill.id,
+        skillNameZh: skill.nameZh,
+        damageType: skill.damageType,
+        smashedObstacleIds,
+        impactedUnits,
+      };
+    }
+
+    if (skill.id === 'cracked_bell_concussion') {
+      const saveDC = Number(skill.saveDC || 13);
+      const saveOutcomes = [];
+      for (const u of partyUnits) {
+        if (!u) continue;
+        const conScore = Number(u.abilities?.CON ?? 12);
+        const conMod = Math.floor((conScore - 10) / 2);
+        const roll = Number.isFinite(Number(u.forcedSaveRoll)) ? Number(u.forcedSaveRoll) : 11;
+        const passed = roll + conMod >= saveDC;
+        const dmg = passed ? 9 : 18;
+        if (typeof u.hp === 'number') u.hp = Math.max(0, u.hp - dmg);
+        if (!passed) {
+          u.conditions = Array.isArray(u.conditions) ? u.conditions : [];
+          if (!u.conditions.includes('concussed_stagger')) u.conditions.push('concussed_stagger');
+        }
+        saveOutcomes.push({ id: u.id || u.name || 'unit', saveAbility: 'CON', saveDC, passed, damageTaken: dmg });
+      }
+      const spawnedRubbleCovers = [
+        { id: 'belfry_rubble_cover_1', kind: 'stone_rubble_cover', x: Number((bossPos.x - 3.5).toFixed(2)), z: Number((bossPos.z + 3.0).toFixed(2)), radiusM: 1.35 },
+        { id: 'belfry_rubble_cover_2', kind: 'stone_rubble_cover', x: Number((bossPos.x + 3.5).toFixed(2)), z: Number((bossPos.z + 2.8).toFixed(2)), radiusM: 1.35 },
+      ];
+      return {
+        ok: true,
+        bossId: canonicalBossId,
+        bossNameZh: spec.nameZh,
+        skillId: skill.id,
+        skillNameZh: skill.nameZh,
+        damageType: skill.damageType,
+        saveAbility: 'CON',
+        saveDC,
+        saveOutcomes,
+        spawnedRubbleCovers,
+      };
+    }
+
+    // `brood_guard_stampede` (50% HP frenzy haste)
+    bossEntity.phase2Awakened = true;
+    bossEntity.speedMultiplier = Number(skill.speedMultiplier || 1.35);
+    if (bossEntity.mesh) awakenLabyrinthBossPhase2(bossEntity.mesh);
+    return {
+      ok: true,
+      bossId: canonicalBossId,
+      bossNameZh: spec.nameZh,
+      skillId: skill.id,
+      skillNameZh: skill.nameZh,
+      frenzyActive: true,
+      speedMultiplier: bossEntity.speedMultiplier,
+    };
+  }
+
+  // 2) Floor 2 `玻璃鳐` (`boss_glassray`)
+  if (canonicalBossId === 'boss_glassray') {
+    if (skill.id === 'mineral_crystal_refraction_beam') {
+      const beamOutcomes = [];
+      for (const u of partyUnits) {
+        if (!u) continue;
+        let occludedByPillarShadow = Boolean(u.inPillarShadow);
+        if (!occludedByPillarShadow && u.position && stonePillars.length > 0) {
+          for (const pil of stonePillars) {
+            if (!pil || pil.destroyed) continue;
+            const pr = Number(pil.radiusM || 1.25);
+            const vx = u.position.x - bossPos.x;
+            const vz = u.position.z - bossPos.z;
+            const segLenSq = vx * vx + vz * vz;
+            if (segLenSq > 0.01) {
+              const proj = ((pil.x - bossPos.x) * vx + (pil.z - bossPos.z) * vz) / segLenSq;
+              if (proj > 0.05 && proj < 0.98) {
+                const cx = bossPos.x + proj * vx;
+                const cz = bossPos.z + proj * vz;
+                if (Math.hypot(pil.x - cx, pil.z - cz) <= pr) {
+                  occludedByPillarShadow = true;
+                  break;
+                }
+              }
+            }
+          }
+        }
+        const dmg = occludedByPillarShadow ? 0 : 28;
+        if (dmg > 0 && typeof u.hp === 'number') u.hp = Math.max(0, u.hp - dmg);
+        beamOutcomes.push({
+          id: u.id || u.name || 'unit',
+          evadedViaPillarShadow: occludedByPillarShadow,
+          damageTaken: dmg,
+        });
+      }
+      return {
+        ok: true,
+        bossId: canonicalBossId,
+        bossNameZh: spec.nameZh,
+        skillId: skill.id,
+        skillNameZh: skill.nameZh,
+        damageType: skill.damageType,
+        beamOutcomes,
+      };
+    }
+
+    const isTailSweep = skill.id === 'crystal_spine_tail_sweep';
+    const hitUnits = [];
+    for (const u of partyUnits) {
+      if (!u) continue;
+      const dmg = isTailSweep ? 19 : 23;
+      if (typeof u.hp === 'number') u.hp = Math.max(0, u.hp - dmg);
+      if (isTailSweep) {
+        u.conditions = Array.isArray(u.conditions) ? u.conditions : [];
+        if (!u.conditions.includes('brine_bleed')) u.conditions.push('brine_bleed');
+      }
+      hitUnits.push({ id: u.id || u.name || 'unit', damageTaken: dmg, appliedCondition: isTailSweep ? 'brine_bleed' : null });
+    }
+    return {
+      ok: true,
+      bossId: canonicalBossId,
+      bossNameZh: spec.nameZh,
+      skillId: skill.id,
+      skillNameZh: skill.nameZh,
+      damageType: skill.damageType,
+      hitUnits,
+    };
+  }
+
+  // 3) Floor 3 `搬山蟹` (`boss_ridge_crab`)
+  if (canonicalBossId === 'boss_ridge_crab') {
+    const pedestalPart = bossEntity.breakableParts?.dorsal_stone_pedestal;
+    const pedestalIntact = !(pedestalPart && pedestalPart.broken);
+
+    if (skill.id === 'giant_chela_fissure_slam') {
+      const crushedPillarIds = [];
+      for (const pil of stonePillars) {
+        if (pil && !pil.destroyed && pil.crushableByChela !== false) {
+          pil.destroyed = true;
+          crushedPillarIds.push(pil.id || 'pillar');
+        }
+      }
+      const hitUnits = partyUnits.map((u) => {
+        const dmg = 26;
+        if (typeof u.hp === 'number') u.hp = Math.max(0, u.hp - dmg);
+        return { id: u.id || u.name || 'unit', damageTaken: dmg };
+      });
+      return {
+        ok: true,
+        bossId: canonicalBossId,
+        bossNameZh: spec.nameZh,
+        skillId: skill.id,
+        skillNameZh: skill.nameZh,
+        damageType: skill.damageType,
+        crushedPillarIds,
+        hitUnits,
+      };
+    }
+
+    if (skill.id === 'retracted_shell_lateral_crush') {
+      const shellAcBonus = pedestalIntact ? Number(skill.intactPedestalBonusAc || 3) : 0;
+      const effectiveAc = Number(bossEntity.ac || spec.ac) + shellAcBonus;
+      const hitUnits = partyUnits.map((u) => {
+        const dmg = pedestalIntact ? 27 : 20;
+        if (typeof u.hp === 'number') u.hp = Math.max(0, u.hp - dmg);
+        return { id: u.id || u.name || 'unit', damageTaken: dmg };
+      });
+      return {
+        ok: true,
+        bossId: canonicalBossId,
+        bossNameZh: spec.nameZh,
+        skillId: skill.id,
+        skillNameZh: skill.nameZh,
+        damageType: skill.damageType,
+        pedestalIntact,
+        shellAcBonus,
+        effectiveAc,
+        hitUnits,
+      };
+    }
+
+    // `brine_foam_mist_barricade`
+    const foamZone = {
+      id: `brine_foam_zone_f${context.floorNumber || 3}`,
+      kind: 'brine_foam_mist',
+      x: Number(bossPos.x.toFixed(2)),
+      z: Number((bossPos.z + 4.0).toFixed(2)),
+      radiusM: 4.8,
+      durationSec: Number(skill.hazardDurationSec || 6.0),
+      movementSlowRatio: Number(skill.movementSlowRatio || 0.5),
+    };
+    return {
+      ok: true,
+      bossId: canonicalBossId,
+      bossNameZh: spec.nameZh,
+      skillId: skill.id,
+      skillNameZh: skill.nameZh,
+      damageType: skill.damageType,
+      spawnedHazardZone: foamZone,
+      dorsalPedestalExposedForPartBreak: pedestalIntact,
+    };
+  }
+
+  return {
+    ok: true,
+    bossId: canonicalBossId,
+    bossNameZh: spec.nameZh,
+    skillId: skill.id,
+    skillNameZh: skill.nameZh,
+    damageType: skill.damageType,
+  };
+}
+
+/**
+ * Primary Deepwell Multi-Stratum Labyrinth & Ecological Boss Controller
+ * (Exported both as `ProceduralDeepwellLabyrinth3D` and legacy alias `ProceduralAincradLabyrinth3D`).
+ */
+export class ProceduralDeepwellLabyrinth3D extends LabyrinthInstanceController3D {
+  enterDeepwellExpedition(partyUnits = [], options = {}) {
+    return this.enterLabyrinth(
+      {
+        id: options.id || 'gate_mill_gorge_starter_rift',
+        nameZh: options.nameZh || `${resolveTerm('landmark.deepwell')}三层生态勘探`,
+        regionId: options.regionId || 'anchor_mill_gorge',
+        worldPos: options.worldPos || { x: -16.5, y: 8.5, z: -15.5 },
+        sizeTier: options.sizeTier || 'small',
+        difficultyRank: options.difficultyRank || 'C',
+        themeId: options.themeId || 'mossy_ancient_stone',
+        totalFloors: options.totalFloors || 3,
+        featuredBossId: 'boss_ridge_crab',
+        deepwellBossSequence: DEEPWELL_ECOLOGICAL_BOSS_IDS,
+        ensureAllEightRoomTypes: options.ensureAllEightRoomTypes !== false,
+        seed: options.seed || 'deepwell-ecological-expedition',
+      },
+      partyUnits
+    );
+  }
+
+  getDeepwellEcologicalBossRoster() {
+    return DEEPWELL_THREE_LAYER_BOSS_PROGRESSION.map((entry) => ({
+      ...entry,
+      catalogSpec: LABYRINTH_BOSS_CATALOG[entry.bossId],
+    }));
+  }
+
+  getSafeZoneRestAnchors() {
+    if (!this.activeFloorData) return [];
+    const out = [];
+    for (const rm of this.activeFloorData.rooms || []) {
+      if (rm.type === LABYRINTH_ROOM_TYPES.ENTRANCE_PORTAL) {
+        out.push({
+          roomId: rm.id,
+          roomType: rm.type,
+          nameZh: rm.nameZh,
+          blocksHostiles: Boolean(rm.blocksHostiles),
+          facilities: ['safe_vestibule', 'elevator_anchor'],
+          position: { x: rm.centerX, y: rm.floorY ?? this.activeFloorData.worldOrigin.y, z: rm.centerZ },
+        });
+      } else if (rm.type === LABYRINTH_ROOM_TYPES.SAFE_HAVEN) {
+        out.push({
+          roomId: rm.id,
+          roomType: rm.type,
+          nameZh: rm.nameZh,
+          blocksHostiles: Boolean(rm.blocksHostiles),
+          facilities: ['campfire_supply', 'elevator_anchor', 'safe_vestibule'],
+          position: { x: rm.centerX, y: rm.floorY ?? this.activeFloorData.worldOrigin.y, z: rm.centerZ },
+        });
+      }
+    }
+    return out;
+  }
+
+  useDeepwellElevatorAnchor(targetFloorNumber, partyUnits = []) {
+    if (!this.activeSession) {
+      return { ok: false, reason: '当前未处于深井地宫内。' };
+    }
+    if (this._isPartyTrappedByAntiCrystal()) {
+      return { ok: false, blockedByAntiCrystal: true, reason: '反魔法水晶封锁中，无法启动升降梯锚点。' };
+    }
+    const targetFl = Math.max(1, Math.min(this.activeSession.totalFloors, Math.floor(Number(targetFloorNumber) || 1)));
+    this._captureCurrentFloorProgress();
+    this.activeSession.currentFloor = targetFl;
+    this._mountFloor(targetFl, partyUnits, 'entrance');
+    return {
+      ok: true,
+      floorNumber: targetFl,
+      floorBossId: this.activeFloorData?.floorBoss?.bossId || null,
+      floorBossNameZh: this.activeFloorData?.floorBoss?.nameZh || null,
+      safeZoneAnchors: this.getSafeZoneRestAnchors(),
+      hud: this.getHudSnapshot(),
+    };
+  }
+
+  executeActiveBossEcologicalSkill(skillId = null, context = {}) {
+    if (!this.activeFloorData?.floorBoss) {
+      return { ok: false, reason: '当前深井层没有活跃层主。' };
+    }
+    return resolveDeepwellBossSkillAction(this.activeFloorData.floorBoss, skillId, {
+      ...context,
+      floorNumber: this.activeFloorData.floorNumber,
+    });
+  }
+}
+
+export { DeepwellSeededRNG as AincradSeededRNG, ProceduralDeepwellLabyrinth3D as ProceduralAincradLabyrinth3D };
+
 export default {
   MIN_SUBTERRANEAN_ROCK_CIE_L01,
   computeSubterraneanHexCieL01,
@@ -23301,7 +24275,14 @@ export default {
   animateSubterraneanFactionAtmosphere3D,
   buildSubterraneanMineableOreVein3D,
   animateSubterraneanFloorEcology3D,
-  AincradSeededRNG,
+  DeepwellSeededRNG,
+  DEEPWELL_ECOLOGICAL_BOSS_IDS,
+  DEEPWELL_THREE_LAYER_BOSS_PROGRESSION,
+  resolveDeepwellBossId,
+  normalizeLegacyDefeatedBossIds,
+  breakRidgeCrabDorsalPedestal3D,
+  resolveDeepwellBossSkillAction,
+  ProceduralDeepwellLabyrinth3D,
   LABYRINTH_SIZE_TIERS,
   LABYRINTH_DIFFICULTY_RANKS,
   LABYRINTH_ARCHITECTURAL_THEMES,

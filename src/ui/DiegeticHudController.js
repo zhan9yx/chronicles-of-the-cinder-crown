@@ -100,7 +100,16 @@ import {
   describeEquippedFashionSocialImpression,
   WardrobeFashionAndDyeSystem3D
 } from '../systems/WardrobeFashionAndDyeSystem3D.js';
+import { t, resolveTerm } from '../i18n/index.js';
 import { CampaignDraft } from '../app/CampaignDraft.js';
+import {
+  BIRTH_MODES_3,
+  HOMELAND_REGIONS_8,
+  normalizeBirthMode,
+  normalizeHomelandId,
+  resolveRecommendedHomelandForCharacter,
+  resolveBirthplacePreviewZh
+} from './hud/CreatorWizardView.js';
 import { adaptLegacyCreatorSubmission } from '../app/CampaignFactory.js';
 import {
   CANONICAL_VIEWPORT_PRESETS,
@@ -551,8 +560,8 @@ export const CANONICAL_WORLD_TOUR_PRESETS = Object.freeze([
   Object.freeze({
     id: 'village_wheatwind_mill',
     settlementId: 'village_wheatwind_mill',
-    labelZh: '欠发达泥路边村',
-    titleZh: '麦风磨坊村（无规划自由边村）',
+    labelZh: '麦风泥路边村',
+    titleZh: '麦风磨坊村',
     x: 408,
     y: 6.0,
     z: 459,
@@ -591,8 +600,8 @@ export const CANONICAL_WORLD_TOUR_PRESETS = Object.freeze([
     id: 'enclave_steppe_nomad_khan_ger',
     enclaveId: 'enclave_chile_nomad_camp',
     neutralFactionId: 'neutral_steppe_nomad_khanate',
-    labelZh: '苍风敕勒游牧金帐',
-    titleZh: '苍风敕勒游牧帐邦（可汗毡帐大营与双峰驼圈）',
+    labelZh: '苍风游牧金帐',
+    titleZh: '苍风游牧帐邦',
     x: -690,
     y: 22.4,
     z: -310,
@@ -604,8 +613,8 @@ export const CANONICAL_WORLD_TOUR_PRESETS = Object.freeze([
     id: 'enclave_astral_monastic_cloister',
     enclaveId: 'enclave_astral_cloud_monastery',
     neutralFactionId: 'neutral_astral_monastic_order',
-    labelZh: '云顶星穹石窟禅院',
-    titleZh: '云顶星穹苦修隐修院（悬崖石窟梵钟与浑天星台）',
+    labelZh: '云顶星穹禅院',
+    titleZh: '云顶星穹禅院',
     x: -118,
     y: 34.5,
     z: -565,
@@ -5311,7 +5320,7 @@ export function resolveBakedOilPortraitKey(unitLike = {}) {
 
   // 1. Mounts & Homestead Fauna / Wildlife
   if (hay.includes('griffon') || hay.includes('狮鹫')) return 'mount_royal_griffon';
-  if (hay.includes('chocobo') || hay.includes('陆行鸟') || hay.includes('走鸟')) return 'mount_golden_chocobo';
+  if (hay.includes('chocobo') || hay.includes('苇角鹿') || hay.includes('走鸟')) return 'mount_golden_chocobo';
   if (hay.includes('wyvern') || hay.includes('双足飞龙') || hay.includes('飞龙')) return 'mount_crimson_wyvern';
   if (hay.includes('warhorse') || hay.includes('战马') || hay.includes('骏马') || hay.includes('鞍骥')) return 'mount_armored_warhorse';
   if (hay.includes('cow') || hay.includes('cattle') || hay.includes('奶牛') || hay.includes('花斑牛')) return 'fauna_dairy_cow';
@@ -5320,7 +5329,7 @@ export function resolveBakedOilPortraitKey(unitLike = {}) {
 
   // 2. Bosses & Monsters (checked BEFORE race/class so hostile templates never get human portraits)
   if (hay.includes('ilfang') || hay.includes('kobold') || hay.includes('伊尔方') || hay.includes('狗头人')) return 'boss_kobold_ilfang';
-  if (hay.includes('gleam') || hay.includes('闪耀魔眼') || hay.includes('牛头恶魔') || hay.includes('青眸恶魔')) return 'boss_gleam_eyes';
+  if (hay.includes('gleam') || hay.includes('玻璃鳐') || hay.includes('牛头恶魔') || hay.includes('青眸恶魔')) return 'boss_gleam_eyes';
   if (hay.includes('skull_reaper') || hay.includes('骸骨猎杀者') || hay.includes('骨镰') || hay.includes('蜈蚣')) return 'boss_skull_reaper';
   if (hay.includes('ogre') || hay.includes('troll') || hay.includes('食人魔') || hay.includes('巨魔')) return 'boss_magma_ogre';
   if (hay.includes('valkyrie') || hay.includes('clockwork') || hay.includes('construct') || hay.includes('女武神') || hay.includes('发条') || hay.includes('魔像') || hay.includes('构装')) return 'boss_clockwork_valkyrie';
@@ -5450,7 +5459,7 @@ const SYSTEM_SIGIL_TOOLTIP_CATALOG = {
     oilKey: 'labyrinth_portal',
     title: '迷宫星界转移门',
     hotkey: 'U',
-    category: '艾恩葛朗特百层裂隙',
+    category: '深井百层裂隙',
     desc: '开启随机层域石门试炼，挑战多管血槽迷宫首领并夺取传说铭纹遗物。'
   },
   mount: {
@@ -5458,7 +5467,7 @@ const SYSTEM_SIGIL_TOOLTIP_CATALOG = {
     title: '皇家马厩与飞骑鞍库',
     hotkey: 'V',
     category: '陆空双栖坐骑调遣',
-    desc: '召唤皇家狮鹫、陆行鸟、双足飞龙或披甲战马，支持跨山越涧高空滑翔。'
+    desc: '召唤皇家狮鹫、苇角鹿、双足飞龙或披甲战马，支持跨山越涧高空滑翔。'
   },
   homestead: {
     oilKey: 'sys_homestead_barn',
@@ -5472,7 +5481,7 @@ const SYSTEM_SIGIL_TOOLTIP_CATALOG = {
     title: '动态奇遇与口传奥义',
     hotkey: 'E',
     category: '四国兴衰与剑技秘卷',
-    desc: '审阅剑湾四国商路态势、处置突发领地奇遇并参悟口传剑技奥义。'
+    desc: '审阅四国商路态势、处置突发领地奇遇并参悟口传剑技奥义。'
   },
   guild: {
     oilKey: 'sys_guild_scroll',
@@ -5497,7 +5506,7 @@ const SYSTEM_SIGIL_TOOLTIP_CATALOG = {
   },
   map: {
     oilKey: 'sys_world_compass',
-    title: '剑湾十八聚落大舆图',
+    title: '四国十八聚落大舆图',
     hotkey: 'M',
     category: '势力疆域与驿道速行',
     desc: '俯瞰十八座边疆聚落、十方派系领地与行商路线，点击已解锁路标快速跋涉。'
@@ -5677,8 +5686,8 @@ const DEFAULT_ORIGINS = [
   },
   {
     id: 'githyanki',
-    name: '星界吉斯洋基',
-    desc: '习自星界银剑军团的灵能跃迁与中甲巨剑武艺',
+    name: '悬渡崖行裔',
+    desc: '习自悬渡海崖银剑卫队的跃迁步法与中甲巨剑武艺',
     icon: 'icon_misty',
     subraces: [
       { id: 'astral_knight_gith', name: '银剑征伐武士', desc: '中甲与巨剑熟练，近战破阵刚猛果决' },
@@ -5842,7 +5851,7 @@ const DEFAULT_RELICS = [
 
 const DEFAULT_TEN_FACTIONS = [
   { id: 'silver_inquisition', name: '白银黎明审判庭', standing: 18, icon: 'icon_shield', desc: '主张铁腕封印深渊裂隙与一切逆铭遗物', perks: [{ threshold: 20, label: '哨卡免检通行' }, { threshold: 45, label: '审判圣银补给八五折' }] },
-  { id: 'wayfarer_guild', name: '剑湾行商与冷铁盟', standing: 26, icon: 'icon_anvil', desc: '掌控峡谷水车驿路、冷铁矿脉与行商车队', perks: [{ threshold: 20, label: '四镇行商九折优待' }, { threshold: 45, label: '铁砧大师稀有图纸' }] },
+  { id: 'wayfarer_guild', name: '长湾行商与冷铁盟', standing: 26, icon: 'icon_anvil', desc: '掌控峡谷水车驿路、冷铁矿脉与行商车队', perks: [{ threshold: 20, label: '四镇行商九折优待' }, { threshold: 45, label: '铁砧大师稀有图纸' }] },
   { id: 'arcane_conclave', name: '紫微星秘术议会', standing: 22, icon: 'icon_eldritch', desc: '致力于解析古王朝魔网几何与高环法术残卷', perks: [{ threshold: 20, label: '高环抄卷墨资减免' }, { threshold: 45, label: '三环秘传法术卷轴库' }] },
   { id: 'thorn_wardens', name: '荆棘冠荒野守望', standing: 32, icon: 'icon_camp', desc: '守护霜松林海、古老地脉与边疆流民聚落', perks: [{ threshold: 20, label: '林间密道快速跋涉' }, { threshold: 45, label: '荒野草药短休增益' }] },
   { id: 'black_iron_hounds', name: '黑铁战犬佣兵团', standing: 8, icon: 'icon_sword', desc: '扼守南北关隘吊桥与重装攻城军械贸易', perks: [{ threshold: 20, label: '佣兵重甲军械库开放' }, { threshold: 45, label: '关隘护卫火力驰援' }] },
@@ -5896,7 +5905,7 @@ const DEFAULT_LORE_BOOKS = [
   },
   {
     id: 'book_tactical_elevation',
-    title: '《剑湾断崖用兵纪要》',
+    title: '《长湾断崖用兵纪要》',
     author: '灰旗卫队长 凯兰·断誓批注',
     location: '霜松断崖哨塔',
     pages: [
@@ -5907,10 +5916,10 @@ const DEFAULT_LORE_BOOKS = [
   {
     id: 'book_ten_factions',
     title: '《边疆十方印信考》',
-    author: '剑湾行商总会编纂',
+    author: '长湾行商总会编纂',
     location: '鸦冠高城内环',
     pages: [
-      '自王都驿道断绝，十八聚落由十方势力分据：白银审判庭重封印法统，剑湾行商盟握冷铁粮道，紫微议会求古卷真名，荆棘守望护霜松林脉，黑铁战犬据南北吊桥。',
+      '自王都驿道断绝，十八聚落由十方势力分据：白银审判庭重封印法统，长湾行商盟握冷铁粮道，紫微议会求古卷真名，荆棘守望护霜松林脉，黑铁战犬据南北吊桥。',
       '沉钟修道院施药济民，鸦冠执政厅维系城防，深脉矮人掌秘银矿井，雾渡摆渡人通暗渠密报。唯裂冠秘铸司潜伏黑影——旅人一纸盟约，往往牵动三镇旗帜易主。'
     ]
   }
@@ -5924,7 +5933,7 @@ const DEFAULT_STEAM_ACHIEVEMENTS = [
   { id: 'ACH_GREASE_IGNITE', title: '油火连环', description: '以火焰法术引爆油腻术地表，一击焚烧多名敌军。', iconKey: 'icon_fireball', unlocked: false },
   { id: 'ACH_SHIELD_PARRY', title: '无形障壁', description: '在千钧一发之际触发反应《护盾术》弹开致命攻势。', iconKey: 'icon_shield', unlocked: false },
   { id: 'ACH_ANVIL_MASTER', title: '秘银淬火', description: '在矮人余烬铁砧工坊完成首次兵刃铭纹强化。', iconKey: 'icon_anvil', unlocked: false },
-  { id: 'ACH_FULL_PARTY', title: '四方同行', description: '召集满编四人冒险小队共赴剑湾边疆险境。', iconKey: 'icon_crown', unlocked: false },
+  { id: 'ACH_FULL_PARTY', title: '四方同行', description: '召集满编四人冒险小队共赴四国边疆险境。', iconKey: 'icon_crown', unlocked: false },
   { id: 'ACH_CAMP_VIGIL', title: '篝火夜话', description: '扎营长休并在峡谷篝火旁倾听同伴吐露往事。', iconKey: 'icon_camp', unlocked: false },
   { id: 'ACH_NAT_TWENTY', title: '天命所归', description: '在关键剧情技能检定中掷出自然 20 大成功。', iconKey: 'icon_d20', unlocked: false },
   { id: 'ACH_FACTION_ALLY', title: '生死盟誓', description: '与任意一方边疆势力建立崇敬或生死盟誓声望。', iconKey: 'icon_medal', unlocked: false },
@@ -6038,11 +6047,11 @@ export function buildGameDomShell(rootEl = document.body) {
       aria-label="地下迷宫生态地层与铁锅安全屋罗盘条"
     ></aside>
 
-    <!-- 2C. V11 Top-Center Aincrad Labyrinth Exploration Banner & SAO Multi-Bar Boss HP Gauge -->
+    <!-- 2C. Top-Center Deepwell Labyrinth Exploration Banner & Multi-Bar Boss HP Gauge -->
     <section
       class="v11-labyrinth-overlay-host is-hidden"
       data-hook="labyrinthOverlayHud"
-      aria-label="艾恩葛朗特迷宫探索横幅与多管首领生命槽"
+      aria-label="深井迷宫探索横幅与多管首领生命槽"
     ></section>
 
     <!-- 3. Top-Right 4-Entry Portable Personal Navigation Strip & Brass Compass -->
@@ -6156,10 +6165,10 @@ export function buildGameDomShell(rootEl = document.body) {
       <aside class="v11-mount-flight-hud-host is-hidden" data-hook="mountFlightHud" aria-label="骑乘与高空飞行高度仪"></aside>
       <aside class="v17-regional-ecology-strip v17-diurnal-ecology-ticker is-hidden" data-hook="regionalEcologyBriefingBar" role="status" aria-label="当前区域昼夜人文生态与天气增益简报"></aside>
     </div>
-    <section class="v10-fullscreen-modal is-hidden" data-hook="labyrinthPortalModal" aria-label="艾恩葛朗特随机迷宫入口面板"></section>
+    <section class="v10-fullscreen-modal is-hidden" data-hook="labyrinthPortalModal" aria-label="深井随机迷宫入口面板"></section>
     <section class="v10-fullscreen-modal is-hidden" data-hook="mountStableModal" aria-label="陆空双栖皇家马厩面板"></section>
     <section class="v10-fullscreen-modal is-hidden" data-hook="homesteadModal" aria-label="向阳河湾田园农庄与畜牧牧场总面板"></section>
-    <section class="v10-fullscreen-modal is-hidden" data-hook="encounterModal" aria-label="记录的地平线动态奇遇与四国兴衰卷轴"></section>
+    <section class="v10-fullscreen-modal is-hidden" data-hook="encounterModal" aria-label="地方见闻奇遇与四国兴衰卷轴"></section>
     <section class="v10-fullscreen-modal v19-cc-wizard-modal is-hidden" data-hook="characterCreationWizardModal" role="dialog" aria-label="新角色创角与精细捏脸向导"></section>
     <section class="v10-fullscreen-modal v19-boutique-dye-modal is-hidden" data-hook="boutiqueAndDyeModal" role="dialog" aria-label="锦绣成衣庄与石砌染布坊"></section>
     <section class="v10-fullscreen-modal v19-facility-modal is-hidden" data-hook="v19FacilityModal" role="dialog" aria-label="实地桌席与工坊面板"></section>
@@ -6332,6 +6341,8 @@ export class DiegeticHudController {
       sagaEchoToastState: null,
       ccWizardOpen: false,
       ccWizardStep: 1,
+      ccBirthMode: 'recommended_homeland',
+      ccHomelandId: null,
       ccGenderPosture: 'balanced_poise',
       ccMorphState: {
         heightScale: HEIGHT_SCALE_DEFAULT,
@@ -7258,13 +7269,13 @@ export class DiegeticHudController {
     const rawSeason = cleanText(sw.seasonNameZh || sw.seasonLabel || '仲夏').split(/[\s|]/)[0] || '仲夏';
     const seasonShort = rawSeason.slice(0, 2);
     const shortWeatherMap = {
-      clear_sky: '晴空',
+      clear_sky: t('hud.weather.clear', {}, '晴空'),
       spring_sakura: '樱吹雪',
-      passing_shower: '太阳雨',
+      passing_shower: t('hud.weather.rain', {}, '太阳雨'),
       thunderstorm: '雷暴',
-      dense_mist: '浓雾',
+      dense_mist: t('hud.weather.fog', {}, '浓雾'),
       autumn_gale: '秋风',
-      blizzard: '暴雪',
+      blizzard: t('hud.weather.snow', {}, '暴雪'),
       volcanic_ash: '火山灰',
       mana_aurora_tide: '极光潮',
       demon_solar_eclipse: '魔蚀',
@@ -7958,7 +7969,7 @@ export class DiegeticHudController {
           >
             <span class="end-turn-inner-ring">
               ${renderVoxelIconImgHtml('tool_hourglass_timer', 24, 'v19-deck-btn-voxel')}
-              <span class="end-turn-label">${inCombat ? '结束回合' : '战术回合'}</span>
+              <span class="end-turn-label">${escapeHtml(inCombat ? t('hud.endTurn', {}, '结束回合') : t('hud.tacticalPause', {}, '战术回合'))}</span>
               <small class="end-turn-hotkey tabular-nums">${inCombat ? 'SPACE' : 'TURN'}</small>
             </span>
           </button>`
@@ -10893,7 +10904,7 @@ export class DiegeticHudController {
         <div class="v13-char-top-grid">
           <div>
             <div class="v13-char-hero-row">
-              <div class="v13-hero-turntable-box" title="按住拖拽 360° 旋转检视英雄与已装备神兵微体素模型">
+              <div class="v13-hero-turntable-box" title="按住拖拽 360° 旋转检视英雄与已装备兵甲外观">
                 <canvas class="v13-hero-voxel-canvas" data-hero-voxel-canvas="1" width="204" height="222"></canvas>
                 <span class="v13-hero-oil-pin">${portraitBadgeHtml}</span>
                 <span class="v13-hero-orbit-tag">拖拽 360°</span>
@@ -10995,7 +11006,7 @@ export class DiegeticHudController {
                 </div>
                 <div class="lore-spread-page page-right">
                   <div class="lore-page-header" style="font-size:12px;">
-                    <span>${escapeHtml(activeBook.location || '剑湾编年')}</span>
+                    <span>${escapeHtml(resolveTerm(activeBook.location || '四国编年'))}</span>
                     <span class="tabular-nums">共 ${Math.max(2, bookPages.length)} 页</span>
                   </div>
                   <p class="lore-page-body" style="font-size:13px;line-height:1.7;">${escapeHtml(rightPageText)}</p>
@@ -11588,7 +11599,7 @@ export class DiegeticHudController {
             {
               chapterNumber: '终章',
               title: '第一章：裂冠深渊的抉择回响',
-              epigraph: '“当最后一粒二十面骰落定于冷铁祭坛，剑湾的雨终于洗净了水银黑雾。”',
+              epigraph: '“当最后一粒二十面骰落定于冷铁祭坛，长湾海岸的雨终于洗净了水银黑雾。”',
               icon: 'icon_crown',
               paragraphs: [
                 cleanText(
@@ -13210,11 +13221,12 @@ export class DiegeticHudController {
         data-context-action="${escapeHtml(primary.actionType)}"
         data-place-category="${escapeHtml(primary.placeCategory)}"
         data-prompt-id="${escapeHtml(primary.promptId)}"
+        aria-label="${escapeHtml(t('hud.interactPrompt', { label: resolveTerm(primary.promptBodyZh), key: 'F' }, `${resolveTerm(primary.promptBodyZh)} [F]`))}"
         ${extraAttrs}
       >
         ${renderVoxelIconImgHtml(primary.voxelIconId, 22, 'v19-place-voxel-icon')}
         <span class="v15-context-chip-key tabular-nums">[F]</span>
-        <span class="v15-context-chip-action">${escapeHtml(primary.promptBodyZh)}</span>
+        <span class="v15-context-chip-action">${escapeHtml(resolveTerm(primary.promptBodyZh))}</span>
       </button>
     `;
     bar.classList.remove('is-hidden');
@@ -14810,8 +14822,21 @@ export class DiegeticHudController {
     syncCampaignDraftFromCreatorState(
       this.campaignDraft,
       this.ccRuleBuilder,
-      this.state.ccMorphState
+      this.state.ccMorphState,
+      {
+        birthMode: this.state.ccBirthMode,
+        homelandId: this.state.ccHomelandId
+      }
     );
+    this.state.ccBirthMode = this.campaignDraft.character.birthMode || 'recommended_homeland';
+    this.state.ccHomelandId =
+      this.state.ccBirthMode === 'custom_homeland'
+        ? normalizeHomelandId(
+            this.campaignDraft.character.homelandId || this.state.ccHomelandId,
+            this.ccRuleBuilder.raceId,
+            this.ccRuleBuilder.originId
+          )
+        : null;
     this.campaignDraft.goToStep(this.state.ccWizardStep || 1);
     return this.campaignDraft;
   }
@@ -14900,6 +14925,16 @@ export class DiegeticHudController {
       this.campaignDraft.setDifficulty(options.difficultyId);
       this.state.difficultyMode = this.campaignDraft.difficultyId;
     }
+    if (options.birthMode !== undefined) {
+      this.state.ccBirthMode = normalizeBirthMode(options.birthMode);
+    }
+    if (options.homelandId !== undefined) {
+      this.state.ccHomelandId = normalizeHomelandId(
+        options.homelandId,
+        this.ccRuleBuilder.raceId,
+        this.ccRuleBuilder.originId
+      );
+    }
 
     this._syncCampaignDraft();
 
@@ -14977,6 +15012,10 @@ export class DiegeticHudController {
     this.state.creatorForm.subraceId = canonicalDraftSnapshot.character.subraceId || '';
     this.state.creatorForm.classId = canonicalDraftSnapshot.character.classId;
     this.state.creatorForm.subclassId = canonicalDraftSnapshot.character.subclassId || '';
+    this.state.creatorForm.birthMode =
+      canonicalDraftSnapshot.character.birthMode || this.state.ccBirthMode || 'recommended_homeland';
+    this.state.creatorForm.homelandId =
+      canonicalDraftSnapshot.character.homelandId || this.state.ccHomelandId || '';
     this.state.creatorForm.seed = canonicalDraftSnapshot.seed;
 
     this.closeCharacterCreationWizard({ enteringWorld: true });
@@ -15251,6 +15290,40 @@ export class DiegeticHudController {
       });
     });
 
+    hostEl.querySelectorAll('[data-cc-wiz-birth-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextMode = normalizeBirthMode(btn.getAttribute('data-cc-wiz-birth-mode'));
+        this.state.ccBirthMode = nextMode;
+        if (nextMode === 'custom_homeland') {
+          this.state.ccHomelandId = normalizeHomelandId(
+            this.state.ccHomelandId,
+            this.ccRuleBuilder.raceId,
+            this.ccRuleBuilder.originId
+          );
+        } else {
+          this.state.ccHomelandId = null;
+        }
+        this._syncCampaignDraft();
+        rerender();
+      });
+    });
+
+    hostEl.querySelectorAll('[data-cc-wiz-homeland]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const pickedHomeland = btn.getAttribute('data-cc-wiz-homeland');
+        if (pickedHomeland) {
+          this.state.ccBirthMode = 'custom_homeland';
+          this.state.ccHomelandId = normalizeHomelandId(
+            pickedHomeland,
+            this.ccRuleBuilder.raceId,
+            this.ccRuleBuilder.originId
+          );
+          this._syncCampaignDraft();
+          rerender();
+        }
+      });
+    });
+
     const nameInp = hostEl.querySelector('[data-cc-wiz-name]');
     if (nameInp) {
       nameInp.addEventListener('input', (ev) => {
@@ -15258,7 +15331,18 @@ export class DiegeticHudController {
         if (cleaned) {
           this.ccRuleBuilder.characterName = cleaned;
           this.state.creatorForm.heroName = cleaned;
-          this.campaignDraft.updateStep4OriginAndIdentity({ name: cleaned });
+          this.campaignDraft.updateStep4OriginAndIdentity({
+            name: cleaned,
+            birthMode: this.state.ccBirthMode,
+            homelandId: this.state.ccHomelandId
+          });
+          if (this.campaignDraft.character.birthMode !== this.state.ccBirthMode) {
+            this.campaignDraft.character = {
+              ...this.campaignDraft.character,
+              birthMode: this.state.ccBirthMode,
+              homelandId: this.state.ccHomelandId
+            };
+          }
         }
       });
     }
@@ -16582,7 +16666,7 @@ export const CANONICAL_F1_F6_STRATUM_HUD_PROFILES = Object.freeze({
     defaultSafeHouseDistM: 26,
     defaultBearingDeg: 45,
     sunkenHouseZh: '石砌守墓人小屋',
-    residentNpcZh: '森西·岩炉驻留'
+    residentNpcZh: '芙兰驻留'
   }),
   2: Object.freeze({
     floor: 2,
@@ -16592,7 +16676,7 @@ export const CANONICAL_F1_F6_STRATUM_HUD_PROFILES = Object.freeze({
     defaultSafeHouseDistM: 38,
     defaultBearingDeg: 90,
     sunkenHouseZh: '净水闸守渠砖屋',
-    residentNpcZh: '玛露·星叶驻留'
+    residentNpcZh: '露妲驻留'
   }),
   3: Object.freeze({
     floor: 3,

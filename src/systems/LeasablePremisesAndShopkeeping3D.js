@@ -16,6 +16,7 @@
  */
 
 import * as THREE from 'three';
+import { t, resolveTerm } from '../i18n/index.js';
 import {
   MAT_MATTE,
   MAT_METAL,
@@ -138,7 +139,7 @@ export const PREMISES_FIVE_ARCHETYPE_MODES_CATALOG = Object.freeze({
     ]),
     recommendedStaffRoles: Object.freeze(['cook', 'clerk', 'bard', 'shopkeeper']),
     trafficMultiplier: 1.24,
-    summaryZh: '摆设方桌木椅、酒保吧台与橡木酒桶，聘大厨颠勺、跑堂端上24类微体素器皿热菜美酒、驻唱琴师抚鲁特琴聚拢口碑。',
+    summaryZh: '摆设方桌木椅、酒保吧台与橡木酒桶，聘大厨颠勺、跑堂端上24类精制器皿热菜美酒、驻唱琴师抚鲁特琴聚拢口碑。',
   }),
   artisan_smithy_alchemy_workshop: Object.freeze({
     id: 'artisan_smithy_alchemy_workshop',
@@ -168,7 +169,7 @@ export const PREMISES_FIVE_ARCHETYPE_MODES_CATALOG = Object.freeze({
     ]),
     recommendedStaffRoles: Object.freeze(['tailor_florist', 'shopkeeper', 'clerk']),
     trafficMultiplier: 1.2,
-    summaryZh: '陈设三维试衣木人台、青石染缸与五彩鲜花木桶，展售亲手裁制染色的七部位华服与庄园鲜花花束。',
+    summaryZh: '陈设量裁木制衣架台、青石染缸与五彩鲜花木桶，展售亲手裁制染色的七部位华服与庄园鲜花花束。',
   }),
   subterranean_lantern_waystation: Object.freeze({
     id: 'subterranean_lantern_waystation',
@@ -823,7 +824,7 @@ const RAW_FURNISHING_SPECS = [
     primaryColor: PREMISES_PALETTE.walnutDeep,
     secondaryColor: PREMISES_PALETTE.ironDark,
     accentColor: PREMISES_PALETTE.goldCoin,
-    descZh: '铆接双道精钢锁扣的三维铁皮账房钱箱核账专桌，所有成交货款皆稳妥归入箱内待东家亲启。',
+    descZh: '铆接双道精钢锁扣的铁箍账房钱箱核账专桌，所有成交货款皆稳妥归入箱内待东家亲启。',
   },
   {
     id: 'apothecary_herb_drawer_counter',
@@ -884,7 +885,7 @@ const RAW_FURNISHING_SPECS = [
     primaryColor: PREMISES_PALETTE.pineWarm,
     secondaryColor: PREMISES_PALETTE.oakMid,
     accentColor: PREMISES_PALETTE.clothLinen,
-    descZh: '承重结实的三层阶梯松木展示架，上架商品自动生成对应微体素模型与木质价签。',
+    descZh: '承重结实的三层阶梯松木展示架，可将待售货品整齐陈列并配挂木质价签。',
   },
   {
     id: 'hundred_arms_oak_weapon_rack',
@@ -1399,7 +1400,7 @@ const RAW_FURNISHING_SPECS = [
   },
   {
     id: 'wall_mounted_sword_coast_sea_chart',
-    nameZh: '墙挂剑湾南洋羊皮海图',
+    nameZh: `墙挂${resolveTerm('region.longbay_coast')}羊皮海图`,
     category: 'carpet_decor',
     categoryNameZh: '地毯雅饰',
     footprintM: { widthM: 1.5, depthM: 0.5, heightM: 1.55 },
@@ -1534,7 +1535,7 @@ const RAW_V19_SPECIALIZED_FIXTURE_SPECS = [
     primaryColor: PREMISES_PALETTE.velvetCrimson,
     secondaryColor: PREMISES_PALETTE.oakDark,
     accentColor: PREMISES_PALETTE.brassGold,
-    descZh: '旋木底座配黄铜立杆的三维试衣人台，可将亲手裁制染色的七部位华服披挂展示待售。',
+    descZh: '旋木底座配黄铜立杆的成衣展示木人台，可将亲手裁制染色的七部位华服披挂陈列待售。',
   },
   {
     id: 'stone_indigo_dye_vat',

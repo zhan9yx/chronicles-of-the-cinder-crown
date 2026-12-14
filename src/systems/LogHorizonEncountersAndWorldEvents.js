@@ -1,7 +1,7 @@
 /**
  * src/systems/LogHorizonEncountersAndWorldEvents.js
  * 《烬冠之门》(Chronicles of the Cinder Crown) — V14 Expansion (Subagent W5-10)
- * Log Horizon-Inspired Dynamic World Encounters, People-of-the-Land (Earthling) Diplomatic Contracts,
+ * Regional Affairs (地方见闻) Dynamic World Encounters, People-of-the-Land (Earthling) Diplomatic Contracts,
  * Culinary & Economic Rule-Bending Breakthroughs, Overskill Enlightenment, World Raid Anomaly System,
  * & 12-Class Polymorphic Adaptive World-Boss Battleground Base-Class Architecture (`WorldArenaArchetypeBase`).
  *
@@ -35,6 +35,33 @@ import {
   assembleBattlefieldMechanismLayout,
 } from '../world/expansions/DungeonFortressMechanisms.js';
 import { MacroWorldGraph } from '../world/MacroWorldGraph.js';
+import { resolveTerm } from '../i18n/index.js';
+
+export const REGIONAL_AFFAIRS_LEXICON_BINDINGS = Object.freeze({
+  systemNameZh: resolveTerm('system.regional_affairs'),
+  underlandCookingZh: resolveTerm('system.underland_cooking'),
+  southQuayGuildZh: resolveTerm('guild.south_quay'),
+  bettaZh: resolveTerm('npc.betta_elm'),
+  ottoZh: resolveTerm('npc.otto_renn'),
+  franZh: resolveTerm('npc.fran_maret'),
+  rudaZh: resolveTerm('npc.ruda_pell'),
+  pennZh: resolveTerm('npc.penn_alder'),
+  orenZh: resolveTerm('npc.oren_hale'),
+  longbayCoastZh: resolveTerm('region.longbay_coast'),
+  dawncrestZh: resolveTerm('city.dawncrest'),
+  clifferryFolkZh: resolveTerm('race.clifferry_folk'),
+  clifferryCityZh: resolveTerm('city.clifferry'),
+  underlandsZh: resolveTerm('region.underlands'),
+  deepwellZh: resolveTerm('landmark.deepwell'),
+  veinsilverZh: resolveTerm('material.veinsilver'),
+  reedhornZh: resolveTerm('mount.reedhorn'),
+  coinclamZh: resolveTerm('fauna.coinclam'),
+  dreammothZh: resolveTerm('creature.dreammoth'),
+  glassbackZh: resolveTerm('creature.glassback'),
+  bellbackZh: resolveTerm('boss.bellback'),
+  glassrayZh: resolveTerm('boss.glassray'),
+  ridgeCrabZh: resolveTerm('boss.ridge_crab'),
+});
 
 export const ENCOUNTER_VOXEL_SIZE = 0.045;
 
@@ -77,7 +104,7 @@ export const ENCOUNTER_CATEGORIES = Object.freeze({
   CULINARY_DIPLOMACY: {
     id: 'CULINARY_DIPLOMACY',
     code: 'A',
-    nameZh: '【味觉觉醒与铁锅外交】',
+    nameZh: '铁锅外交见闻',
     subtitleZh: '手作真实热食打破大地人与自由冒险者隔阂',
     defaultBeaconArchetype: 'ironpot_culinary_camp',
     accentHex: '#c97336',
@@ -86,7 +113,7 @@ export const ENCOUNTER_CATEGORIES = Object.freeze({
   ROUND_TABLE_CONTRACT: {
     id: 'ROUND_TABLE_CONTRACT',
     code: 'B',
-    nameZh: '【圆桌律法、商会买断与契约智谋】',
+    nameZh: '圆桌契约博弈',
     subtitleZh: '奥术条文漏洞推演与资本反向收购的兵不血刃破局',
     defaultBeaconArchetype: 'amber_round_table_scales',
     accentHex: '#c49a3e',
@@ -95,7 +122,7 @@ export const ENCOUNTER_CATEGORIES = Object.freeze({
   WORLD_RAID_ANOMALY: {
     id: 'WORLD_RAID_ANOMALY',
     code: 'C',
-    nameZh: '【大地人聚落兴衰危机与动态区域异变】',
+    nameZh: '聚落异变危机',
     subtitleZh: '倒计时大规模灾厄预警、军民联防与聚落繁荣兴衰',
     defaultBeaconArchetype: 'crimson_anomaly_rift',
     accentHex: '#a84632',
@@ -104,7 +131,7 @@ export const ENCOUNTER_CATEGORIES = Object.freeze({
   OVERSKILL_ENLIGHTENMENT: {
     id: 'OVERSKILL_ENLIGHTENMENT',
     code: 'D',
-    nameZh: '【口传秘技顿悟与古代供贽遗迹奇遇】',
+    nameZh: '古碑秘技顿悟',
     subtitleZh: '超脱既有剑谱藩篱的心技合一顿悟，以及云端古碑试炼',
     defaultBeaconArchetype: 'celestial_monolith_starring',
     accentHex: '#8aa6b8',
@@ -113,7 +140,7 @@ export const ENCOUNTER_CATEGORIES = Object.freeze({
   ADVENTURER_CAMARADERIE: {
     id: 'ADVENTURER_CAMARADERIE',
     code: 'E',
-    nameZh: '【迷途新手救援、猎杀者仲裁与劲敌篝火偶遇】',
+    nameZh: '旅途篝火守望',
     subtitleZh: '冒险者自治公约传承、食谱情报互换与前辈守望',
     defaultBeaconArchetype: 'distress_caravan_campfire',
     accentHex: '#6d8f72',
@@ -122,7 +149,7 @@ export const ENCOUNTER_CATEGORIES = Object.freeze({
   SEASONAL_FESTIVAL: {
     id: 'SEASONAL_FESTIVAL',
     code: 'F',
-    nameZh: '【四季风物祭典奇遇】',
+    nameZh: '四季风物祭典',
     subtitleZh: '春夏秋冬节令庆典、河灯夜钓大赛与极光守夜盛宴',
     defaultBeaconArchetype: 'seasonal_festival_pavilion',
     accentHex: '#c87d55',
@@ -233,12 +260,12 @@ export const CANONICAL_FACTION_RELATIONS = Object.freeze({
     rivals: ['border_wardens', 'starfall_arcanists', 'copperanvil_dwarves'],
   },
   neutral_steppe_nomad_khanate: {
-    nameZh: '敕勒双峰驼帮与高原游牧汗国',
+    nameZh: '双峰驼帮汗国',
     allies: ['wayfarer_guild', 'border_wardens', 'neutral_free_caravan_harbor_league'],
     rivals: ['ironjaw_orc_raiders', 'frostbone_titan_cult'],
   },
   neutral_druidic_grove_circle: {
-    nameZh: '森海翠环古林德鲁伊结社',
+    nameZh: '翠环古林结社',
     allies: ['emerald_circle_druids', 'border_wardens', 'neutral_mistfen_apothecary_coven'],
     rivals: ['cinder_crown_cabal', 'undead_sunken_bell_legion'],
   },
@@ -248,7 +275,7 @@ export const CANONICAL_FACTION_RELATIONS = Object.freeze({
     rivals: ['frostbone_titan_cult', 'cinder_crown_cabal'],
   },
   neutral_free_caravan_harbor_league: {
-    nameZh: '自由行商与灰帆海湾港盟',
+    nameZh: '灰帆自由港盟',
     allies: ['wayfarer_guild', 'copperanvil_dwarves', 'neutral_steppe_nomad_khanate'],
     rivals: ['blackwake_syndicate', 'ironjaw_orc_raiders'],
   },
@@ -258,7 +285,7 @@ export const CANONICAL_FACTION_RELATIONS = Object.freeze({
     rivals: ['undead_sunken_bell_legion', 'cinder_crown_cabal'],
   },
   neutral_clockwork_relic_expedition: {
-    nameZh: '发条泰坦遗迹考古发掘团',
+    nameZh: '发条遗迹考古团',
     allies: ['copperanvil_dwarves', 'starfall_arcanists', 'neutral_astral_monastic_order'],
     rivals: ['cinder_crown_cabal', 'ironjaw_orc_raiders'],
   },
@@ -268,14 +295,14 @@ export const NEUTRAL_FACTION_ENCOUNTER_PROFILES = Object.freeze({
   neutral_steppe_nomad_khanate: Object.freeze({
     factionId: 'neutral_steppe_nomad_khanate',
     correlateProfileKey: 'chile_steppe_nomads',
-    nameZh: '敕勒双峰驼帮与高原游牧汗国',
+    nameZh: '双峰驼帮汗国',
     signatureMechanismId: 'mech_nomad_wind_prayer_wheel',
     primaryEnclaveId: 'enclave_nomad_amberhill_pasture_yurt',
   }),
   neutral_druidic_grove_circle: Object.freeze({
     factionId: 'neutral_druidic_grove_circle',
     correlateProfileKey: 'emerald_druid_circle',
-    nameZh: '森海翠环古林德鲁伊结社',
+    nameZh: '翠环古林结社',
     signatureMechanismId: 'mech_ancient_elevating_altar',
     primaryEnclaveId: 'enclave_druid_deepwood_heart_grove',
   }),
@@ -289,7 +316,7 @@ export const NEUTRAL_FACTION_ENCOUNTER_PROFILES = Object.freeze({
   neutral_free_caravan_harbor_league: Object.freeze({
     factionId: 'neutral_free_caravan_harbor_league',
     correlateProfileKey: 'greysail_freeport_league',
-    nameZh: '自由行商与灰帆海湾港盟',
+    nameZh: '灰帆自由港盟',
     signatureMechanismId: 'mech_coastal_harbor_capstan_crane',
     primaryEnclaveId: 'enclave_caravan_greysail_cove_port',
   }),
@@ -303,7 +330,7 @@ export const NEUTRAL_FACTION_ENCOUNTER_PROFILES = Object.freeze({
   neutral_clockwork_relic_expedition: Object.freeze({
     factionId: 'neutral_clockwork_relic_expedition',
     correlateProfileKey: 'mithril_archaeology_expedition',
-    nameZh: '发条泰坦遗迹考古发掘团',
+    nameZh: '发条遗迹考古团',
     signatureMechanismId: 'mech_clockwork_steam_winch_derrick',
     primaryEnclaveId: 'enclave_clockwork_northplain_titan_trench',
   }),
@@ -466,47 +493,47 @@ export const HOSTILE_FACTIONS_CATALOG = Object.freeze({
 export const CAUSAL_TERRAIN_DOMAINS = Object.freeze({
   volcanic_obsidian_wastes: Object.freeze({
     id: 'volcanic_obsidian_wastes',
-    nameZh: '东北活火山坡麓与黑曜荒原',
+    nameZh: '火山黑曜荒原',
     bounds: Object.freeze({ minX: 420, maxX: 1165, minZ: -1165, maxZ: -260 }),
   }),
   volcanic_lava_river_span: Object.freeze({
     id: 'volcanic_lava_river_span',
-    nameZh: '东北活火山赤金熔岩河道天梁',
+    nameZh: '火山熔岩天梁',
     bounds: Object.freeze({ minX: 560, maxX: 1120, minZ: -1020, maxZ: -380 }),
   }),
   coastal_beach_reef: Object.freeze({
     id: 'coastal_beach_reef',
-    nameZh: '南部与西南海洋沙滩及暗礁海湾',
+    nameZh: '南洋暗礁海湾',
     bounds: Object.freeze({ minX: -1140, maxX: 1120, minZ: 240, maxZ: 1040 }),
   }),
   coastal_cliff_headland: Object.freeze({
     id: 'coastal_cliff_headland',
-    nameZh: '南部与西南海蚀断崖岬角',
+    nameZh: '南洋海蚀断崖',
     bounds: Object.freeze({ minX: -1140, maxX: 1100, minZ: 320, maxZ: 1020 }),
   }),
   river_ford_crossing: Object.freeze({
     id: 'river_ford_crossing',
-    nameZh: '大陆主河浅滩古渡口与漫水石坝',
+    nameZh: '主河古渡石坝',
     bounds: Object.freeze({ minX: -520, maxX: 680, minZ: -560, maxZ: 660 }),
   }),
   alluvial_aqueduct_plain: Object.freeze({
     id: 'alluvial_aqueduct_plain',
-    nameZh: '冲积平原古帝国断拱高架引水渠走廊',
+    nameZh: '平原断拱水渠',
     bounds: Object.freeze({ minX: -380, maxX: 760, minZ: -320, maxZ: 620 }),
   }),
   undead_black_marsh: Object.freeze({
     id: 'undead_black_marsh',
-    nameZh: '西南亡灵黑沼边缘与沉水湿地',
+    nameZh: '西南黑沼湿地',
     bounds: Object.freeze({ minX: -1060, maxX: -110, minZ: 160, maxZ: 680 }),
   }),
   caravan_highway_throat: Object.freeze({
     id: 'caravan_highway_throat',
-    nameZh: '大陆主干商队车路咽喉关卡',
+    nameZh: '商路咽喉关卡',
     bounds: Object.freeze({ minX: -1100, maxX: 1100, minZ: -820, maxZ: 820 }),
   }),
   alpine_snow_pass: Object.freeze({
     id: 'alpine_snow_pass',
-    nameZh: '极北雪山垭口与冰川断崖',
+    nameZh: '极北雪山垭口',
     bounds: Object.freeze({ minX: -980, maxX: 560, minZ: -1160, maxZ: -520 }),
   }),
   fault_plateau_meadow: Object.freeze({
@@ -516,12 +543,12 @@ export const CAUSAL_TERRAIN_DOMAINS = Object.freeze({
   }),
   inland_lakeside_shoal: Object.freeze({
     id: 'inland_lakeside_shoal',
-    nameZh: '内陆明镜大湖浅滩与水岸长堤',
+    nameZh: '明镜湖岸长堤',
     bounds: Object.freeze({ minX: -880, maxX: 1060, minZ: -1080, maxZ: 540 }),
   }),
   mountain_ore_quarry: Object.freeze({
     id: 'mountain_ore_quarry',
-    nameZh: '西境山丘矿脉与阶梯采石坑',
+    nameZh: '西境阶梯石坑',
     bounds: Object.freeze({ minX: -1140, maxX: -300, minZ: -320, maxZ: 520 }),
   }),
 });
@@ -635,7 +662,7 @@ export const OVERSKILLS_CATALOG = Object.freeze({
   },
   overskill_hawkeye_horizon_snipe: {
     id: 'overskill_hawkeye_horizon_snipe',
-    nameZh: '《风眼极意：超视距破魔狙击》',
+    nameZh: '风眼破魔狙击',
     nameEn: 'Hawkeye: Beyond-Horizon Spellbreaker Snipe',
     schoolZh: '云端折光古碑传授之风眼观测术',
     cooldownSec: 22,
@@ -680,7 +707,7 @@ export const OVERSKILLS_CATALOG = Object.freeze({
   },
   overskill_full_control_encounter: {
     id: 'overskill_full_control_encounter',
-    nameZh: '《全力管制战斗：三十秒先机》',
+    nameZh: '三十秒先机阵',
     nameEn: 'Full Control Encounter: Thirty-Second Foresight',
     schoolZh: '圆桌参谋推演极意之全域军略',
     cooldownSec: 40,
@@ -721,7 +748,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_a01_gorge_ironpot_soup',
     category: 'CULINARY_DIPLOMACY',
-    titleZh: '《古道寒雨与干硬口粮：边防骑士团的铁锅觉醒》',
+    titleZh: '古道寒雨热汤锅',
     subtitleZh: '用滚烫手作浓汤击碎“食物只是饲料”的隔阂',
     summaryZh: '边防巡骑困于寒雨冷粮，亟待热汤破冰',
     briefZh: '边防巡骑困于寒雨冷粮，亟待热汤破冰',
@@ -739,7 +766,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_a01_serve_handmade_soup',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【铁锅热汤】架锅现烹星级鲜鱼浓汤犒军',
+        labelZh: '【铁锅热汤】浓汤犒军',
         shortLabelZh: '架锅现烹鲜鱼浓汤犒军',
         summaryZh: '架锅现烹鲜鱼浓汤犒军',
         requirements: {
@@ -754,7 +781,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           prosperityDelta: 18,
           taxFreeContract: {
             contractId: 'contract_gorge_taxfree_produce',
-            titleZh: '《碎石水车峡谷驿鲜食农产免税专供契》',
+            titleZh: '峡谷驿鲜食专供契',
             settlementId: 'anchor_mill_gorge',
             dailyDividendGold: 35,
             perkZh: '碎石峡谷农庄食材与种子采购永久免税，每日获得边防军伙食专供分红 35 金镑',
@@ -773,7 +800,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '游说',
         ability: 'CHA',
         dc: 12,
-        labelZh: '【炊技点拨】借野蒜岩盐亲授锁汁吊汤改良军粮',
+        labelZh: '【炊技点拨】改良军粮',
         shortLabelZh: '借野蒜岩盐亲授吊汤技法',
         summaryZh: '借野蒜岩盐亲授吊汤技法',
         resolutionNarrativeZh:
@@ -799,7 +826,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         id: 'choice_a01_guild_ration_relief',
         approach: CHOICE_APPROACH_TYPES.GUILD_PRIVILEGE,
         minGuildRank: 'E',
-        labelZh: '【铭牌调粮】凭公会信用调拨旅店麦芽炖肉驰援',
+        labelZh: '【铭牌调粮】炖肉驰援',
         shortLabelZh: '凭公会信用调拨旅店热食',
         summaryZh: '凭公会信用调拨旅店热食',
         resolutionNarrativeZh:
@@ -815,7 +842,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_a01_hunt_boar_for_pot',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【猎猪犒军】入林猎回肥硕剑齿野猪并肩炙烤',
+        labelZh: '【猎猪犒军】并肩炙烤',
         shortLabelZh: '猎回剑齿野猪篝火同烤',
         summaryZh: '猎回剑齿野猪篝火同烤',
         resolutionNarrativeZh:
@@ -835,7 +862,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_a02_ravencrown_envoy_pancake',
     category: 'CULINARY_DIPLOMACY',
-    titleZh: '《傲慢王都特使的银盘：新月枫糖松饼破冰宴》',
+    titleZh: '王都特使松饼宴',
     subtitleZh: '以松软枫糖茶席消融王都特使的傲慢偏见',
     summaryZh: '王都特使饥乏拒签减税令，宜以甜点茶席破局',
     briefZh: '王都特使饥乏拒签减税令，宜以甜点茶席破局',
@@ -853,7 +880,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_a02_crescent_pancakes',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【新月茶席】呈上晨露蜂蜜松饼与红茶破冰',
+        labelZh: '【晨露茶席】红茶破冰',
         shortLabelZh: '呈晨露蜂蜜松饼配红茶破冰',
         summaryZh: '呈晨露蜂蜜松饼配红茶破冰',
         requirements: {
@@ -868,7 +895,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           prosperityDelta: 20,
           taxFreeContract: {
             contractId: 'contract_ravencrown_salon_pastry',
-            titleZh: '《鸦冠贵族茶席与自由市集免税特许契约》',
+            titleZh: '鸦冠茶席免税契',
             settlementId: 'anchor_high_town',
             dailyDividendGold: 55,
             perkZh: '鸦冠边城全部商铺进货关税减免 15%，每日获得贵族茶点专供分红 55 金镑',
@@ -886,7 +913,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '历史',
         ability: 'INT',
         dc: 14,
-        labelZh: '【税表论政】剖析边疆互市税基盈余说服特使',
+        labelZh: '【税表论政】说服特使',
         shortLabelZh: '以互市税基盈余数据说服特使',
         summaryZh: '以互市税基盈余数据说服特使',
         resolutionNarrativeZh:
@@ -912,7 +939,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         id: 'choice_a02_guild_rank_diplomacy',
         approach: CHOICE_APPROACH_TYPES.GUILD_PRIVILEGE,
         minGuildRank: 'C',
-        labelZh: '【使节礼遇】呈总会长联署公函按对等规格交涉',
+        labelZh: '【使节礼遇】规格交涉',
         shortLabelZh: '呈总会长联署公函对等交涉',
         summaryZh: '呈总会长联署公函对等交涉',
         resolutionNarrativeZh:
@@ -931,7 +958,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_a03_copperanvil_malt_stew',
     category: 'CULINARY_DIPLOMACY',
-    titleZh: '《熄火的矮人深井食堂：烈麦炖枭熊肋排协定》',
+    titleZh: '深井食堂炖肉约',
     subtitleZh: '以烈麦炖肉浓香唤醒铜砧矿工的铁锤斗志',
     summaryZh: '铜砧矿工苦于冷硬伙食罢工，冷铁面临断供',
     briefZh: '铜砧矿工苦于冷硬伙食罢工，冷铁面临断供',
@@ -949,7 +976,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_a03_cook_owlbear_malt_stew',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【烈麦炖肉】借锻炉余温猛火慢炖枭熊厚肋排',
+        labelZh: '【烈麦炖肉】慢炖肋排',
         shortLabelZh: '借锻炉余温慢炖黑啤枭熊肋排',
         summaryZh: '借锻炉余温慢炖黑啤枭熊肋排',
         requirements: {
@@ -964,7 +991,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           prosperityDelta: 19,
           taxFreeContract: {
             contractId: 'contract_copperanvil_forge_ration',
-            titleZh: '《铜砧山堡深井食堂专供与冷铁免税契约》',
+            titleZh: '铜砧食堂免税契',
             settlementId: 'settlement_copperanvil_hold',
             dailyDividendGold: 60,
             perkZh: '铜砧锻造与冷铁矿石采购享额外免税配额，每日获矿业伙食分红 60 金镑',
@@ -983,7 +1010,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '运动',
         ability: 'CON',
         dc: 14,
-        labelZh: '【烈酒论交】豪饮岩浆烈麦酒与工头定下庆功宴',
+        labelZh: '【烈酒论交】设庆功宴',
         shortLabelZh: '与罢工工头豪饮烈麦酒定约',
         summaryZh: '与罢工工头豪饮烈麦酒定约',
         resolutionNarrativeZh:
@@ -1008,7 +1035,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_a03_clear_shaft_spiders',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【清道夺粮】肃清通风井相位巨蛛夺回被劫粮车',
+        labelZh: '【清道夺粮】夺回粮车',
         shortLabelZh: '肃清矿道相位巨蛛夺回粮车',
         summaryZh: '肃清矿道相位巨蛛夺回粮车',
         resolutionNarrativeZh:
@@ -1027,7 +1054,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_a04_greyhaven_steamed_eel_bun',
     category: 'CULINARY_DIPLOMACY',
-    titleZh: '《暗河雾夜的蒸汽笼屉：灰港船工热食摊》',
+    titleZh: '雾夜船工笼屉摊',
     subtitleZh: '用热腾腾的鲜鳗脆皮包平息两派船工火并',
     summaryZh: '灰港两派船工饥寒争泊，随时爆发栈桥械斗',
     briefZh: '灰港两派船工饥寒争泊，随时爆发栈桥械斗',
@@ -1045,7 +1072,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_a04_open_crescent_street_stall',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【笼屉快餐】现做炭烤脆皮河鳗夹饼免费试吃',
+        labelZh: '【笼屉快餐】免费试吃',
         shortLabelZh: '现做炭烤脆皮河鳗夹饼收服船工',
         summaryZh: '现做炭烤脆皮河鳗夹饼收服船工',
         requirements: {
@@ -1055,12 +1082,12 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           fallbackAllowRawIngredients: ['sunken_shadow_eel', 'emerald_gorge_trout'],
         },
         resolutionNarrativeZh:
-          '掀开木笼屉的刹那，滚烫白雾裹挟着秘制酱汁炙烤河鳗与麦香面饼的诱人气息笼罩整座栈桥！原本握着船桨准备火并的两派船工不由自主排起了长队，咬下外酥里嫩的第一口便彻底没了脾气。盲眼船长科尔闻香而来，拍板将三号栈桥设为“新月自由食街”，两派达成停火轮泊契约并每日向你缴纳摊位分红！',
+          '掀开木笼屉的刹那，滚烫白雾裹挟着秘制酱汁炙烤河鳗与麦香面饼的诱人气息笼罩整座栈桥！原本握着船桨准备火并的两派船工不由自主排起了长队，咬下外酥里嫩的第一口便彻底没了脾气。盲眼船长科尔闻香而来，拍板将三号栈桥设为“南码头自由食街”，两派达成停火轮泊契约并每日向你缴纳摊位分红！',
         effects: {
           prosperityDelta: 21,
           taxFreeContract: {
             contractId: 'contract_greyhaven_crescent_dock_food',
-            titleZh: '《灰港三号栈桥新月食肆免税停火公约》',
+            titleZh: '灰港栈桥停火约',
             settlementId: 'settlement_greyhaven_port',
             dailyDividendGold: 50,
             perkZh: '灰港水路货运与鱼市交易免征码头保护费，每日获美食街流水抽成 50 金镑',
@@ -1078,7 +1105,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '洞悉',
         ability: 'WIS',
         dc: 13,
-        labelZh: '【错峰轮泊】测算早晚潮汐排定共用滑轮时刻表',
+        labelZh: '【错峰轮泊】排时刻表',
         shortLabelZh: '排定早晚潮错峰装卸时刻表',
         summaryZh: '排定早晚潮错峰装卸时刻表',
         resolutionNarrativeZh:
@@ -1103,7 +1130,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_a04_intimidate_brawlers',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【断桩立威】一剑劈断腐木系桩勒令按序卸货',
+        labelZh: '【断桩立威】按序卸货',
         shortLabelZh: '劈断系船木桩震慑两派守序',
         summaryZh: '劈断系船木桩震慑两派守序',
         resolutionNarrativeZh:
@@ -1122,7 +1149,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_a05_sunken_abbey_herbal_broth',
     category: 'CULINARY_DIPLOMACY',
-    titleZh: '《苦艾修道院的暖胃圣餐：月瓣灵草煨鲜汤》',
+    titleZh: '修道院灵草暖汤',
     subtitleZh: '化苦涩祛汞汤为清甜药膳，开启百年药圃',
     summaryZh: '修道院祛汞药汤苦涩难咽，孩童拒服寒毒侵体',
     briefZh: '修道院祛汞药汤苦涩难咽，孩童拒服寒毒侵体',
@@ -1140,7 +1167,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_a05_herbal_medicated_consomme',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【温润药膳】以菌菇高汤萃月瓣灵草熬成清甜煨汤',
+        labelZh: '【温润药膳】清甜煨汤',
         shortLabelZh: '以菌菇高汤熬制清甜月瓣药膳',
         summaryZh: '以菌菇高汤熬制清甜月瓣药膳',
         requirements: {
@@ -1155,7 +1182,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           prosperityDelta: 18,
           taxFreeContract: {
             contractId: 'contract_abbey_monastic_herb_garden',
-            titleZh: '《沉钟修道院百年药圃共管免税契》',
+            titleZh: '沉钟药圃共管契',
             settlementId: 'anchor_sunken_abbey',
             dailyDividendGold: 40,
             perkZh: '修道院圣水与灵草药材免税直供，每日获药膳工坊奉纳结余 40 金镑',
@@ -1174,7 +1201,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '医药',
         ability: 'WIS',
         dc: 13,
-        labelZh: '【糖衣丸剂】调配薄荷甘草裹野果糖霜助孩童服药',
+        labelZh: '【糖衣丸剂】孩童服药',
         shortLabelZh: '研制野果糖霜祛汞药丸',
         summaryZh: '研制野果糖霜祛汞药丸',
         resolutionNarrativeZh:
@@ -1200,7 +1227,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         id: 'choice_a05_guild_healer_endorsement',
         approach: CHOICE_APPROACH_TYPES.GUILD_PRIVILEGE,
         minGuildRank: 'D',
-        labelZh: '【医药调拨】调用公会医疗配额无偿拨付疗伤药箱',
+        labelZh: '【医药调拨】疗伤药箱',
         shortLabelZh: '无偿拨付公会特制疗伤药剂箱',
         summaryZh: '无偿拨付公会特制疗伤药剂箱',
         resolutionNarrativeZh:
@@ -1219,7 +1246,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_a06_emerald_grove_berry_tart',
     category: 'CULINARY_DIPLOMACY',
-    titleZh: '《古橡林境的野果蜜塔：德鲁伊与农夫的边界茶会》',
+    titleZh: '古橡林境蜜塔茶会',
     subtitleZh: '一席酥香野果蜜塔化解铁犁与古橡的芥蒂',
     summaryZh: '铁犁误伤古树致水渠被封，农夫与德鲁伊僵持',
     briefZh: '铁犁误伤古树致水渠被封，农夫与德鲁伊僵持',
@@ -1237,7 +1264,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_a06_bake_forest_berry_tart',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【林境茶会】合新麦与圣林落果烘焙金黄蜜塔共品',
+        labelZh: '【林境茶会】蜜塔共品',
         shortLabelZh: '烘焙新麦野果蜜塔邀双方共品',
         summaryZh: '烘焙新麦野果蜜塔邀双方共品',
         requirements: {
@@ -1252,7 +1279,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           prosperityDelta: 19,
           taxFreeContract: {
             contractId: 'contract_emerald_agroforestry_pact',
-            titleZh: '《翠环林境林粮共生免税轮耕契》',
+            titleZh: '翠环林粮轮耕契',
             settlementId: 'settlement_emerald_grove',
             dailyDividendGold: 45,
             perkZh: '圣林草药与西境农庄谷物永久免税互市，每日获生态农庄丰产分红 45 金镑',
@@ -1271,7 +1298,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '自然',
         ability: 'INT',
         dc: 13,
-        labelZh: '【测根划渠】勘明古树主根走向划出护脉弧形梯田',
+        labelZh: '【测根划渠】开垦梯田',
         shortLabelZh: '测绘古树主根划出护脉梯田线',
         summaryZh: '测绘古树主根划出护脉梯田线',
         resolutionNarrativeZh:
@@ -1296,7 +1323,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_a06_purge_blighted_boars',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【追凶除猪】循蹄印歼灭啃伤树根的银汞狂化野猪',
+        labelZh: '【追凶除猪】猎杀狂猪',
         shortLabelZh: '歼灭啃断古树根的狂化野猪群',
         summaryZh: '歼灭啃断古树根的狂化野猪群',
         resolutionNarrativeZh:
@@ -1318,7 +1345,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_b01_gorge_mill_deed_gambit',
     category: 'ROUND_TABLE_CONTRACT',
-    titleZh: '《碎石古道地契迷局：水车使用权反向收购案》',
+    titleZh: '水车地契收购案',
     subtitleZh: '与其拔剑砍翻打手，不如直接买断他东家的母契',
     summaryZh: '钱庄借霸王断赎契强封水车，企图垄断峡谷粮铁',
     briefZh: '钱庄借霸王断赎契强封水车，企图垄断峡谷粮铁',
@@ -1339,18 +1366,18 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '调查',
         ability: 'INT',
         dc: 12,
-        labelZh: '【条文推演】揪出官闸停水免责条款与伪造复利印',
+        labelZh: '【条文推演】验伪契印',
         shortLabelZh: '勘破不可抗力免责与伪造复利漏洞',
         summaryZh: '勘破不可抗力免责与伪造复利漏洞',
         resolutionNarrativeZh:
-          '你指尖轻叩羊皮卷第三款附注，不紧不慢地指出：“依据剑湾河道公有律，上游铁闸非磨坊主可控之停水概不计入违约期；更妙的是，这枚奥术防伪火漆的魔力波长只有三天，而你声称附款签于半年前。”奥术契约天平瞬间亮起刺目金光判定罚息条款自始无效！格里高利面如土色仓皇逃窜，老欧文感激涕零地将磨坊二成水力干股永久赠予你的小队！',
+          '你指尖轻叩羊皮卷第三款附注，不紧不慢地指出：“依据长湾河道公有律，上游铁闸非磨坊主可控之停水概不计入违约期；更妙的是，这枚奥术防伪火漆的魔力波长只有三天，而你声称附款签于半年前。”奥术契约天平瞬间亮起刺目金光判定罚息条款自始无效！格里高利面如土色仓皇逃窜，老欧文感激涕零地将磨坊二成水力干股永久赠予你的小队！',
         failNarrativeZh:
           '格里高利死咬字眼狡辩拖延，但你当众揭露其利滚利黑幕令围观商贾哗然，钱庄被迫免除罚息并展期三个月。',
         effects: {
           prosperityDelta: 17,
           taxFreeContract: {
             contractId: 'contract_mill_gorge_waterwheel_equity',
-            titleZh: '《碎石水车磨坊水力干股与免磨税契》',
+            titleZh: '水车磨坊干股契',
             settlementId: 'anchor_mill_gorge',
             dailyDividendGold: 40,
             perkZh: '持有碎石水车磨坊二成永久保护干股，每日自动结算水力加工分红 40 金镑',
@@ -1371,7 +1398,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_b01_hostile_parent_buyout',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【反向收购】斥资买断钱庄底层母票反成新债主',
+        labelZh: '【反向收购】成新债主',
         shortLabelZh: '买断金秤钱庄底层贴现母票',
         summaryZh: '买断金秤钱庄底层贴现母票',
         requirements: {
@@ -1384,7 +1411,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           prosperityDelta: 22,
           taxFreeContract: {
             contractId: 'contract_mill_gorge_controlling_charter',
-            titleZh: '《碎石水车总控股母契暨圆桌公平水权章程》',
+            titleZh: '碎石水权总母契',
             settlementId: 'anchor_mill_gorge',
             dailyDividendGold: 65,
             perkZh: '全面掌控碎石峡谷水车磨坊与水力锻锤优先权，每日获商业控股分红 65 金镑',
@@ -1400,7 +1427,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         id: 'choice_b01_guild_charter_injunction',
         approach: CHOICE_APPROACH_TYPES.GUILD_PRIVILEGE,
         minGuildRank: 'E',
-        labelZh: '【战备征用】援引防卫法将水车列为军粮点禁封',
+        labelZh: '【战备征用】粮点禁封',
         shortLabelZh: '宣布水车磨坊为公会军粮点禁封',
         summaryZh: '宣布水车磨坊为公会军粮点禁封',
         resolutionNarrativeZh:
@@ -1416,7 +1443,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_b01_disarm_mercenaries',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【缴械碎链】三招震飞私兵铁戟当众劈碎查封锁链',
+        labelZh: '【缴械碎链】查封锁链',
         shortLabelZh: '击飞私兵铁戟震碎违规封锁链',
         summaryZh: '击飞私兵铁戟震碎违规封锁链',
         resolutionNarrativeZh:
@@ -1435,7 +1462,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_b02_coldiron_vein_buyout',
     category: 'ROUND_TABLE_CONTRACT',
-    titleZh: '《寒铁矿脉垄断破局：公会大楼式控股奇袭》',
+    titleZh: '寒铁矿脉控股战',
     subtitleZh: '买下矿脉唯一通风井地皮，反制垄断投机商团',
     summaryZh: '投机商团买断主矿道哄抬冷铁三倍，亟待反制',
     briefZh: '投机商团买断主矿道哄抬冷铁三倍，亟待反制',
@@ -1453,7 +1480,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_b02_buy_ventilation_easement',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【买断风井】斥资购下三号矿道唯一排烟竖井地皮',
+        labelZh: '【买断风井】控井断气',
         shortLabelZh: '买下矿道唯一通风竖井地表产权',
         summaryZh: '买下矿道唯一通风竖井地表产权',
         requirements: {
@@ -1466,7 +1493,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           prosperityDelta: 24,
           taxFreeContract: {
             contractId: 'contract_coldiron_ventilation_holding',
-            titleZh: '《寒铁三号矿脉平价控股与五成干股契》',
+            titleZh: '寒铁矿脉干股契',
             settlementId: 'dungeon_coldiron_delve',
             dailyDividendGold: 85,
             perkZh: '全境冷铁装备锻造材料费永久降低 20%，每日获寒铁矿脉干股分红 85 金镑',
@@ -1475,7 +1502,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           guildGp: 95,
           goldDelta: 60,
           xpDelta: 450,
-          items: [{ id: 'itm_coldiron_mine_share_certificate', nameZh: '寒铁矿脉五成优先股金券', count: 1 }],
+          items: [{ id: 'itm_coldiron_mine_share_certificate', nameZh: '寒铁矿优先股金券', count: 1 }],
         },
       },
       {
@@ -1484,7 +1511,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '奥秘',
         ability: 'INT',
         dc: 15,
-        labelZh: '【矿律反制】指出退魔矿哄抬逾三成触发王室强赎',
+        labelZh: '【矿律反制】请旨强赎',
         shortLabelZh: '援引战略退魔矿产强赎律条反制',
         summaryZh: '援引战略退魔矿产强赎律条反制',
         resolutionNarrativeZh:
@@ -1495,7 +1522,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           prosperityDelta: 16,
           taxFreeContract: {
             contractId: 'contract_coldiron_royalty_arbitration',
-            titleZh: '《寒铁矿脉平价监管顾问契约》',
+            titleZh: '寒铁平价监管契',
             settlementId: 'dungeon_coldiron_delve',
             dailyDividendGold: 45,
             perkZh: '每日获得矿业公会监管顾问津贴 45 金镑',
@@ -1517,7 +1544,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         id: 'choice_b02_guild_boycott_decree',
         approach: CHOICE_APPROACH_TYPES.GUILD_PRIVILEGE,
         minGuildRank: 'B',
-        labelZh: '【撤卫封锁】撤回矿区全部护卫令商团独对灰矮人',
+        labelZh: '【撤卫封锁】围困矿枭',
         shortLabelZh: '撤回公会护卫迫使垄断商团让步',
         summaryZh: '撤回公会护卫迫使垄断商团让步',
         resolutionNarrativeZh:
@@ -1536,7 +1563,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_b03_ironthorn_toll_arbitration',
     category: 'ROUND_TABLE_CONTRACT',
-    titleZh: '《铁棘税卡的双重账册：圆桌自由通商裁决》',
+    titleZh: '铁棘税卡双账案',
     subtitleZh: '以复式账法戳穿阴阳税册，贯通峡道商脉',
     summaryZh: '铁棘税官设阴阳账强征三成苛税，商队滞留关外',
     briefZh: '铁棘税官设阴阳账强征三成苛税，商队滞留关外',
@@ -1557,7 +1584,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '调查',
         ability: 'INT',
         dc: 14,
-        labelZh: '【复式审计】当众推算通关存根揭穿税吏私吞七成',
+        labelZh: '【复式审计】揭露贪墨',
         shortLabelZh: '以复式平衡表戳穿税官私吞亏空',
         summaryZh: '以复式平衡表戳穿税官私吞亏空',
         resolutionNarrativeZh:
@@ -1568,7 +1595,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           prosperityDelta: 18,
           taxFreeContract: {
             contractId: 'contract_ironthorn_joint_customs',
-            titleZh: '《铁棘峡道联合监税与免检通行契》',
+            titleZh: '铁棘免检通行契',
             settlementId: 'dungeon_ironthorn_tollgate',
             dailyDividendGold: 50,
             perkZh: '全境干道货运通行税减半，每日获联合监税公证津贴 50 金镑',
@@ -1589,7 +1616,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_b03_underwrite_road_security',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【承包防务】联手灰铁买断全年护路权取代附加税',
+        labelZh: '【承包防务】抵免加税',
         shortLabelZh: '注资买断峡道护路权取代苛税',
         summaryZh: '注资买断峡道护路权取代苛税',
         requirements: {
@@ -1601,7 +1628,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           prosperityDelta: 20,
           taxFreeContract: {
             contractId: 'contract_ironthorn_turnpike_trust',
-            titleZh: '《铁棘干道护路信托控股契约》',
+            titleZh: '铁棘护路信托契',
             settlementId: 'dungeon_ironthorn_tollgate',
             dailyDividendGold: 68,
             perkZh: '掌控碎石至鸦冠主干道护路信托，每日分红 68 金镑',
@@ -1616,7 +1643,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         id: 'choice_b03_guild_escort_override',
         approach: CHOICE_APPROACH_TYPES.GUILD_PRIVILEGE,
         minGuildRank: 'C',
-        labelZh: '【铭牌护航】将滞留民商编入特级补给队免检通关',
+        labelZh: '【铭牌护航】免检通关',
         shortLabelZh: '将民商编入公会特级补给队通关',
         summaryZh: '将民商编入公会特级补给队通关',
         resolutionNarrativeZh:
@@ -1635,7 +1662,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_b04_ravencrown_guildhall_lease',
     category: 'ROUND_TABLE_CONTRACT',
-    titleZh: '《鸦冠钟楼空置库房：冒险者自治圆桌议事厅契约》',
+    titleZh: '旧钟楼议事厅契',
     subtitleZh: '买断市政旧钟楼产权，立起冒险者圆桌议事厅',
     summaryZh: '旧地主联手暴涨五倍房租，逼迫冒险者就范',
     briefZh: '旧地主联手暴涨五倍房租，逼迫冒险者就范',
@@ -1653,19 +1680,19 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_b04_buy_municipal_clocktower',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【买断钟楼】拍下欠税旧钟楼挂牌立圆桌议事厅',
+        labelZh: '【买断钟楼】设议事厅',
         shortLabelZh: '拍下旧钟楼创立圆桌自治议事厅',
         summaryZh: '拍下旧钟楼创立圆桌自治议事厅',
         requirements: {
           goldCost: 450,
         },
         resolutionNarrativeZh:
-          '当范德尔等着冒险者们低头签卖身契时，市政拍卖槌轰然落下——你直接买断了毗邻中心广场的整座哥特旧钟楼及其附属十二间地下石库，并将产权铸入奥术契印永世封存！所有生产系与战斗系冒险团集体迁入圆桌大楼，旧贵族商铺瞬间空置断租。三天后，范德尔不得不亲自登门拜会圆桌会议，乞求签署《鸦冠自由自治与永久平价租约宪章》！',
+          '当范德尔等着冒险者们低头签卖身契时，市政拍卖槌轰然落下——你直接买断了毗邻中心广场的整座哥特旧钟楼及其附属十二间地下石库，并将产权铸入奥术契印永世封存！所有生产系与战斗系冒险团集体迁入行会议事楼，旧贵族商铺瞬间空置断租。三天后，范德尔不得不亲自登门拜会自由议事会，乞求签署《鸦冠自由自治与永久平价租约宪章》！',
         effects: {
           prosperityDelta: 26,
           taxFreeContract: {
             contractId: 'contract_ravencrown_round_table_hall',
-            titleZh: '《鸦冠旧钟楼自治议事厅总产权宪章》',
+            titleZh: '旧钟楼产权宪章',
             settlementId: 'anchor_high_town',
             dailyDividendGold: 110,
             perkZh: '拥有鸦冠圆桌议事厅创始席位，全城工坊免租特权，每日获商业联盟入驻分红 110 金镑',
@@ -1674,7 +1701,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           guildGp: 130,
           goldDelta: 80,
           xpDelta: 620,
-          items: [{ id: 'itm_round_table_founder_signet', nameZh: '剑湾圆桌会议创始席金戒', count: 1 }],
+          items: [{ id: 'itm_round_table_founder_signet', nameZh: '长湾圆桌创始金戒', count: 1 }],
         },
       },
       {
@@ -1683,7 +1710,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '游说',
         ability: 'CHA',
         dc: 16,
-        labelZh: '【合纵迁市】联合各大团宣告迁建新集倒逼降租',
+        labelZh: '【合纵迁市】倒逼降租',
         shortLabelZh: '结成集体谈判同盟倒逼地主妥协',
         summaryZh: '结成集体谈判同盟倒逼地主妥协',
         resolutionNarrativeZh:
@@ -1694,7 +1721,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           prosperityDelta: 18,
           taxFreeContract: {
             contractId: 'contract_ravencrown_fair_lease_accord',
-            titleZh: '《鸦冠冒险者集体议价平租协定》',
+            titleZh: '鸦冠平租议价约',
             settlementId: 'anchor_high_town',
             dailyDividendGold: 55,
             perkZh: '每日获圆桌协调委员会公费回馈 55 金镑',
@@ -1716,7 +1743,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         id: 'choice_b04_s_rank_authority',
         approach: CHOICE_APPROACH_TYPES.GUILD_PRIVILEGE,
         minGuildRank: 'A',
-        labelZh: '【防务听证】联同老会长以边城防务续约换自治街',
+        labelZh: '【防务听证】换自治街',
         shortLabelZh: '召开城防听证会换取自治街区',
         summaryZh: '召开城防听证会换取自治街区',
         resolutionNarrativeZh:
@@ -1735,7 +1762,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_b05_starfall_patent_alchemy',
     category: 'ROUND_TABLE_CONTRACT',
-    titleZh: '《魔导蒸汽水泵专利战：大地人工坊技术授权契约》',
+    titleZh: '蒸汽水泵专利契',
     subtitleZh: '用分级专利授权契护住异界蒸汽水泵火种',
     summaryZh: '王都买办威逼贱卖蒸汽水泵图纸，工匠危在旦夕',
     briefZh: '王都买办威逼贱卖蒸汽水泵图纸，工匠危在旦夕',
@@ -1756,7 +1783,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '奥秘',
         ability: 'INT',
         dc: 15,
-        labelZh: '【专利分级】起草产值抽成授权契并开源民用灌溉',
+        labelZh: '【专利分级】民用灌溉',
         shortLabelZh: '起草奥术专利分级抽成与开源契',
         summaryZh: '起草奥术专利分级抽成与开源契',
         resolutionNarrativeZh:
@@ -1767,7 +1794,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           prosperityDelta: 21,
           taxFreeContract: {
             contractId: 'contract_starfall_steam_pump_royalty',
-            titleZh: '《星陨火素蒸汽机跨城工坊专利版税契》',
+            titleZh: '火素水泵版税契',
             settlementId: 'settlement_starfall_observatory',
             dailyDividendGold: 75,
             perkZh: '享有火素蒸汽抽水机跨阵营授权版税，每日自动进账 75 金镑',
@@ -1789,7 +1816,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_b05_angel_investment_workshop',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【注资合股】投金与秘银机件入股量产农矿抽水机',
+        labelZh: '【注资合股】投建水泵',
         shortLabelZh: '注资入股组建联合机巧工坊量产',
         summaryZh: '注资入股组建联合机巧工坊量产',
         requirements: {
@@ -1802,7 +1829,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           prosperityDelta: 23,
           taxFreeContract: {
             contractId: 'contract_starfall_machinery_syndicate',
-            titleZh: '《星陨联合机巧工坊创始股东契约》',
+            titleZh: '机巧工坊股东契',
             settlementId: 'settlement_starfall_observatory',
             dailyDividendGold: 82,
             perkZh: '每日获得联合机巧工坊设备租赁分红 82 金镑',
@@ -1816,7 +1843,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_b05_escort_inventor_away',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【拔剑护匠】击退封魔打手护送工匠与样机入高塔',
+        labelZh: '【拔剑护匠】护匠入塔',
         shortLabelZh: '击退买办打手护送工匠入观星塔',
         summaryZh: '击退买办打手护送工匠入观星塔',
         resolutionNarrativeZh:
@@ -1835,7 +1862,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_b06_myconid_salt_futures',
     category: 'ROUND_TABLE_CONTRACT',
-    titleZh: '《幽暗荧光岩盐期货战：粉碎黑市囤积居奇》',
+    titleZh: '荧光岩盐期货战',
     subtitleZh: '签下天坑岩盐远期交割契，击穿盐枭囤积黑幕',
     summaryZh: '盐枭囤盐致冬盐暴涨四倍，唯天坑岩盐可破局',
     briefZh: '盐枭囤盐致冬盐暴涨四倍，唯天坑岩盐可破局',
@@ -1856,7 +1883,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '洞悉',
         ability: 'WIS',
         dc: 14,
-        labelZh: '【岩盐期货】以腐殖净水签三千袋远期盐票平抑市价',
+        labelZh: '【岩盐期货】平抑市价',
         shortLabelZh: '签定三千袋岩盐远期契抛售平价',
         summaryZh: '签定三千袋岩盐远期契抛售平价',
         resolutionNarrativeZh:
@@ -1867,7 +1894,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           prosperityDelta: 20,
           taxFreeContract: {
             contractId: 'contract_myconid_rocksalt_exchange',
-            titleZh: '《幽暗天坑白晶岩盐易物专营契》',
+            titleZh: '白晶岩盐专营契',
             settlementId: 'settlement_myconid_grotto',
             dailyDividendGold: 62,
             perkZh: '全境腌制食材与烹饪盐料永久免税供应，每日获岩盐专营差价分红 62 金镑',
@@ -1889,7 +1916,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_b06_deliver_compost_and_herbs',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【灵草易盐】奉上灵草菌肥开启首批百袋岩盐驼运',
+        labelZh: '【灵草易盐】岩盐驼运',
         shortLabelZh: '奉上灵草菌肥换取百袋白晶岩盐',
         summaryZh: '奉上灵草菌肥换取百袋白晶岩盐',
         requirements: {
@@ -1916,7 +1943,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_b06_raid_hoarder_barge',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【查抄私船】协同巡林卫突袭芦苇荡囤盐船平价赈民',
+        labelZh: '【查抄私船】平价赈民',
         shortLabelZh: '突袭盐枭囤货驳船依法平价发卖',
         summaryZh: '突袭盐枭囤货驳船依法平价发卖',
         resolutionNarrativeZh:
@@ -1938,7 +1965,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_c01_goblin_king_vanguard',
     category: 'WORLD_RAID_ANOMALY',
-    titleZh: '《区域异变预警：断桥地精王的先锋狼骑集结》',
+    titleZh: '断桥狼骑集结令',
     subtitleZh: '断桥对岸百骑恐狼集结，失守即断西北商路',
     summaryZh: '地精王百骑狼军兵临断桥，哨卡箭矢即将告罄',
     briefZh: '地精王百骑狼军兵临断桥，哨卡箭矢即将告罄',
@@ -1963,7 +1990,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c01_decapitate_warg_warlord',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【栈道斩首】沿桥下栈道奇袭中军斩杀狼骑督军',
+        labelZh: '【栈道斩首】奇袭督军',
         shortLabelZh: '奇袭中军王帐斩杀狼骑先锋督军',
         summaryZh: '奇袭中军王帐斩杀狼骑先锋督军',
         resolutionNarrativeZh:
@@ -1992,7 +2019,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '求生',
         ability: 'WIS',
         dc: 14,
-        labelZh: '【火油诱伏】算准桥面承重引燃火油沟炸塌诱敌桥',
+        labelZh: '【火油诱伏】焚桥诱敌',
         shortLabelZh: '引燃火油沟并炸塌假桥瓦解冲锋',
         summaryZh: '引燃火油沟并炸塌假桥瓦解冲锋',
         resolutionNarrativeZh:
@@ -2019,7 +2046,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c01_donate_timber_iron_rations',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【军资驰援】调拨冷铁箭簇与热食连夜筑双层铁砦',
+        labelZh: '【军资驰援】加固铁砦',
         shortLabelZh: '捐献冷铁箭簇粮木加固双层铁砦',
         summaryZh: '捐献冷铁箭簇粮木加固双层铁砦',
         requirements: {
@@ -2041,7 +2068,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         id: 'choice_c01_guild_raid_mobilization',
         approach: CHOICE_APPROACH_TYPES.GUILD_PRIVILEGE,
         minGuildRank: 'C',
-        labelZh: '【远征合围】鸣红火漆信号集结二十四人联军合围',
+        labelZh: '【远征合围】联军合围',
         shortLabelZh: '召集公会精锐分队结成联军合围',
         summaryZh: '召集公会精锐分队结成联军合围',
         resolutionNarrativeZh:
@@ -2061,7 +2088,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_c02_abyssal_mana_stampede',
     category: 'WORLD_RAID_ANOMALY',
-    titleZh: '《区域异变预警：裂冠外环魔力溢流兽潮》',
+    titleZh: '裂冠魔力溢兽潮',
     subtitleZh: '深渊地脉高压喷发，狂暴兽潮直扑外环补给营',
     summaryZh: '地脉魔力喷发驱使狂暴兽潮碾向裂冠外环营地',
     briefZh: '地脉魔力喷发驱使狂暴兽潮碾向裂冠外环营地',
@@ -2086,7 +2113,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c02_slay_alpha_behemoth',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【迎斩兽王】正面迎击黑曜地行龙王斩断兽潮锋矢',
+        labelZh: '【迎斩兽王】挫断锋矢',
         shortLabelZh: '正面斩杀领头地行龙王与双魔像',
         summaryZh: '正面斩杀领头地行龙王与双魔像',
         resolutionNarrativeZh:
@@ -2107,7 +2134,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '奥秘',
         ability: 'INT',
         dc: 16,
-        labelZh: '【地脉泄压】逆改三座导魔碑将溢流魔力导入荒谷',
+        labelZh: '【地脉泄压】导入荒谷',
         shortLabelZh: '重构导魔方尖碑泄压引走狂兽群',
         summaryZh: '重构导魔方尖碑泄压引走狂兽群',
         resolutionNarrativeZh:
@@ -2134,7 +2161,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c02_supply_alchemy_barricade',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【驱兽烟障】调配红莲结晶与战备物资筑起驱兽障',
+        labelZh: '【驱兽烟障】燃烟驱兽',
         shortLabelZh: '调配驱兽炼金烟幕稳固营地防线',
         summaryZh: '调配驱兽炼金烟幕稳固营地防线',
         requirements: {
@@ -2158,7 +2185,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_c03_frostpine_blizzard_siege',
     category: 'WORLD_RAID_ANOMALY',
-    titleZh: '《区域异变预警：凛冬白灾暴风雪围困孤塞》',
+    titleZh: '凛冬暴雪围孤塞',
     subtitleZh: '连环雪崩封死北峡山口，孤塞薪尽粮绝',
     summaryZh: '雪崩封死霜松烽火台且冰巨魔环伺，薪粮将尽',
     briefZh: '雪崩封死霜松烽火台且冰巨魔环伺，薪粮将尽',
@@ -2183,7 +2210,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c03_deliver_firewood_and_hot_stew',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【雪岭送炭】强翻雪脊押运干柴精煤与滚烫炖菜驰援',
+        labelZh: '【雪岭送炭】炖菜驰援',
         shortLabelZh: '翻越雪脊押送薪炭热汤驰援孤塞',
         summaryZh: '翻越雪脊押送薪炭热汤驰援孤塞',
         requirements: {
@@ -2206,7 +2233,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c03_blast_ice_avalanche_martial',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【破冰歼魔】重锤烈焰炸通冰坝并全歼冰巨魔游骑',
+        labelZh: '【破冰歼魔】清剿游骑',
         shortLabelZh: '炸开三丈冰坝并全歼冰巨魔狩猎队',
         summaryZh: '炸开三丈冰坝并全歼冰巨魔狩猎队',
         resolutionNarrativeZh:
@@ -2224,11 +2251,11 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         id: 'choice_c03_flying_airdrop_guild',
         approach: CHOICE_APPROACH_TYPES.GUILD_PRIVILEGE,
         minGuildRank: 'B',
-        labelZh: '【狮鹫空投】调度飞行骑队自云端空投火素炉与药箱',
+        labelZh: '【狮鹫空投】空投药炉',
         shortLabelZh: '驭飞骑自云端空投火素暖炉药箱',
         summaryZh: '驭飞骑自云端空投火素暖炉药箱',
         resolutionNarrativeZh:
-          '狮鹫嘹亮啼鸣穿透暴风雪，一箱箱火素取暖晶石精准降落在烽火台内院，瞬间化解冻馁危机，创造了剑湾空投救援的佳话！',
+          '狮鹫嘹亮啼鸣穿透暴风雪，一箱箱火素取暖晶石精准降落在烽火台内院，瞬间化解冻馁危机，创造了长湾海岸空投救援的佳话！',
         effects: {
           prosperityDelta: 24,
           restoreShops: true,
@@ -2244,7 +2271,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_c04_quicksilver_flood_breach',
     category: 'WORLD_RAID_ANOMALY',
-    titleZh: '《区域异变预警：银汞排污暗渠决堤毒潮》',
+    titleZh: '排污暗渠决堤潮',
     subtitleZh: '暗渠锈闸濒临崩裂，剧毒银汞即将漫灌河湾',
     summaryZh: '银汞排污暗渠铁闸将溃，毒泥外涌危及西岸河湾',
     briefZh: '银汞排污暗渠铁闸将溃，毒泥外涌危及西岸河湾',
@@ -2269,7 +2296,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c04_purge_oozes_and_drop_gate',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【斩母落闸】冲入毒渠斩软泥母体扳下千斤断流闸',
+        labelZh: '【斩母落闸】落闸断流',
         shortLabelZh: '斩杀银汞软泥母体落下断流石闸',
         summaryZh: '斩杀银汞软泥母体落下断流石闸',
         resolutionNarrativeZh:
@@ -2289,7 +2316,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '自然',
         ability: 'INT',
         dc: 15,
-        labelZh: '【螯合净毒】投硫磺石灰与灵草粉令银汞沉淀成砂',
+        labelZh: '【螯合净毒】沉淀成砂',
         shortLabelZh: '投入炼金螯合剂令剧毒银汞沉淀',
         summaryZh: '投入炼金螯合剂令剧毒银汞沉淀',
         resolutionNarrativeZh:
@@ -2317,7 +2344,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c04_deliver_herbs_and_stone',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【筑坝滤毒】调拨条石与月瓣灵草修筑永久净水坝',
+        labelZh: '【筑坝滤毒】筑坝净水',
         shortLabelZh: '调拨石料与解毒灵草修筑净水坝',
         summaryZh: '调拨石料与解毒灵草修筑净水坝',
         requirements: {
@@ -2341,7 +2368,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_c05_greyhaven_kraken_fog',
     category: 'WORLD_RAID_ANOMALY',
-    titleZh: '《区域异变预警：赤红夜雾与暗河触须怪袭港》',
+    titleZh: '赤雾暗河袭港夜',
     subtitleZh: '赤红妖雾致罗盘尽失，深渊巨腕缠向满载商船',
     summaryZh: '赤雾笼罩灰港，深渊巨乌贼拍碎栈桥封锁航道',
     briefZh: '赤雾笼罩灰港，深渊巨乌贼拍碎栈桥封锁航道',
@@ -2366,7 +2393,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c05_sever_kraken_tentacles',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【甲板断腕】跃上旗舰以雷火剑技斩断缠船主触须',
+        labelZh: '【甲板断腕】斩断巨腕',
         shortLabelZh: '登旗舰以雷火剑技斩断海怪巨腕',
         summaryZh: '登旗舰以雷火剑技斩断海怪巨腕',
         resolutionNarrativeZh:
@@ -2388,7 +2415,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '奥秘',
         ability: 'INT',
         dc: 14,
-        labelZh: '【重燃灯塔】校准星陨聚光透镜发射日光脉冲驱雾',
+        labelZh: '【重燃灯塔】脉冲驱雾',
         shortLabelZh: '重燃折光灯塔驱散赤雾逼退海怪',
         summaryZh: '重燃折光灯塔驱散赤雾逼退海怪',
         resolutionNarrativeZh:
@@ -2415,7 +2442,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c05_fund_harbor_ballistae',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【船坞重弩】拨付冷铁钢索加装四座破甲捕鲸炮台',
+        labelZh: '【船坞重弩】齐射重弩',
         shortLabelZh: '加装四座冷铁破甲捕鲸重弩炮台',
         summaryZh: '加装四座冷铁破甲捕鲸重弩炮台',
         requirements: {
@@ -2439,7 +2466,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_c06_sunken_abbey_bell_wraiths',
     category: 'WORLD_RAID_ANOMALY',
-    titleZh: '《区域异变预警：沉钟河湾的百鬼夜行冥潮》',
+    titleZh: '沉钟河湾夜冥潮',
     subtitleZh: '水底断钟午夜自鸣，百鬼涉水围困流民庇护所',
     summaryZh: '水底古钟邪鸣召来百鬼登岸，围困沉钟修道院',
     briefZh: '水底古钟邪鸣召来百鬼登岸，围困沉钟修道院',
@@ -2464,7 +2491,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c06_vanquish_wraith_commander',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【圣焰斩将】杀入磷火雾阵击碎无头冥潮骑士长',
+        labelZh: '【圣焰斩将】斩冥骑长',
         shortLabelZh: '突入雾阵正面击碎无头冥潮统领',
         summaryZh: '突入雾阵正面击碎无头冥潮统领',
         resolutionNarrativeZh:
@@ -2484,7 +2511,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '宗教',
         ability: 'WIS',
         dc: 15,
-        labelZh: '【安魂钟律】登钟楼按安魂谱敲响冷铁副钟平邪鸣',
+        labelZh: '【安魂钟律】鸣钟镇魂',
         shortLabelZh: '敲响冷铁副钟以安魂圣音镇邪鸣',
         summaryZh: '敲响冷铁副钟以安魂圣音镇邪鸣',
         resolutionNarrativeZh:
@@ -2512,7 +2539,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         id: 'choice_c06_guild_cleric_reinforcement',
         approach: CHOICE_APPROACH_TYPES.GUILD_PRIVILEGE,
         minGuildRank: 'C',
-        labelZh: '【神官驰援】征调驻会神官与圣水车张开黎明圣域',
+        labelZh: '【神官驰援】展开圣域',
         shortLabelZh: '调遣驻会神官张开整夜黎明圣域',
         summaryZh: '调遣驻会神官张开整夜黎明圣域',
         resolutionNarrativeZh:
@@ -2535,7 +2562,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_d01_waterfall_iaido_remnant',
     category: 'OVERSKILL_ENLIGHTENMENT',
-    titleZh: '《碎石飞瀑绝壁：隐世剑圣残魂与拔刀术顿悟》',
+    titleZh: '飞瀑绝壁悟拔刀',
     subtitleZh: '摒弃死板剑谱套路，凭吐纳与刀镡挥出真剑',
     summaryZh: '飞瀑古碑剑圣残魂现身，指点超脱剑谱的拔刀术',
     briefZh: '飞瀑古碑剑圣残魂现身，指点超脱剑谱的拔刀术',
@@ -2553,7 +2580,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_d01_blade_duel_enlightenment',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【断瀑居合】弃尽套路于飞瀑重压下硬接三剑反击',
+        labelZh: '【断瀑居合】三剑反击',
         shortLabelZh: '飞瀑重压下接残魂三快剑并反击',
         summaryZh: '飞瀑重压下接残魂三快剑并反击',
         resolutionNarrativeZh:
@@ -2573,7 +2600,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '体操',
         ability: 'DEX',
         dc: 14,
-        labelZh: '【吐纳同调】循落瀑水滴节拍校准重心参透拔刀劲',
+        labelZh: '【吐纳同调】悟拔刀劲',
         shortLabelZh: '循落瀑节拍校准步法参透拔刀轨迹',
         summaryZh: '循落瀑节拍校准步法参透拔刀轨迹',
         resolutionNarrativeZh:
@@ -2599,7 +2626,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_d01_offer_fine_sake_tribute',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【酒鱼祭剑】奉炙烤虹鳟与清冽麦酒静聆剑圣口诀',
+        labelZh: '【酒鱼祭剑】求授口诀',
         shortLabelZh: '奉烤虹鳟与麦酒聆听剑圣口诀',
         summaryZh: '奉烤虹鳟与麦酒聆听剑圣口诀',
         requirements: {
@@ -2624,7 +2651,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_d02_sky_island_hawkeye_monolith',
     category: 'OVERSKILL_ENLIGHTENMENT',
-    titleZh: '《星陨高空浮岛古碑：超视距鹰眼狙击试炼》',
+    titleZh: '浮岛古碑鹰眼试',
     subtitleZh: '冲破云海罡风登临浮岛，窥见三千米外风之轨线',
     summaryZh: '星陨高空浮岛古碑试炼，测算侧风洞穿千米星标',
     briefZh: '星陨高空浮岛古碑试炼，测算侧风洞穿千米星标',
@@ -2645,7 +2672,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '察觉',
         ability: 'WIS',
         dc: 15,
-        labelZh: '【风眼测算】凭云絮流速修正侧风一箭洞穿三星标',
+        labelZh: '【风眼测算】一箭穿标',
         shortLabelZh: '修正三道高空侧风洞穿千米星标',
         summaryZh: '修正三道高空侧风洞穿千米星标',
         resolutionNarrativeZh:
@@ -2671,7 +2698,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_d02_aerial_wyvern_trial',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【云端猎龙】驭飞骑搏击雷霆飞龙精准贯穿逆鳞',
+        labelZh: '【云端猎龙】贯穿逆鳞',
         shortLabelZh: '驭飞骑于乱流间贯穿飞龙逆鳞',
         summaryZh: '驭飞骑于乱流间贯穿飞龙逆鳞',
         resolutionNarrativeZh:
@@ -2690,11 +2717,11 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         id: 'choice_d02_guild_ace_astrolabe',
         approach: CHOICE_APPROACH_TYPES.GUILD_PRIVILEGE,
         minGuildRank: 'B',
-        labelZh: '【星盘解码】嵌秘银铭牌入星轨槽直解高空风道式',
-        shortLabelZh: '嵌秘银铭牌入碑槽解码风道方程',
-        summaryZh: '嵌秘银铭牌入碑槽解码风道方程',
+        labelZh: '【星盘解码】解风道式',
+        shortLabelZh: '嵌青纹银铭牌入碑槽解码风道方程',
+        summaryZh: '嵌青纹银铭牌入碑槽解码风道方程',
         resolutionNarrativeZh:
-          '秘银铭牌上的八芒灰星与古碑严丝合缝，远古供贽弹道图谱直接投射入你的眼底，完美领悟【《风眼极意：超视距破魔狙击》】！',
+          '青纹银铭牌上的八芒灰星与古碑严丝合缝，远古供贽弹道图谱直接投射入你的眼底，完美领悟【《风眼极意：超视距破魔狙击》】！',
         effects: {
           prosperityDelta: 10,
           unlockOverskillId: 'overskill_hawkeye_horizon_snipe',
@@ -2710,7 +2737,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_d03_emerald_earth_grace_chant',
     category: 'OVERSKILL_ENLIGHTENMENT',
-    titleZh: '《千年古橡心脉：大地人之歌与丰收咏唱》',
+    titleZh: '古橡心脉丰收歌',
     subtitleZh: '当铁锅与犁耙的韵律汇入地脉，荒原亦结金麦',
     summaryZh: '古橡母树地脉冻伤，需以烟火佳肴与耕歌唤醒',
     briefZh: '古橡母树地脉冻伤，需以烟火佳肴与耕歌唤醒',
@@ -2728,7 +2755,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_d03_culinary_life_offering',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【丰收飨宴】母树前现烹星级百味热食唤醒翡翠碑',
+        labelZh: '【丰收飨宴】唤醒古碑',
         shortLabelZh: '母树碑前现烹星级热食唤醒碑灵',
         summaryZh: '母树碑前现烹星级热食唤醒碑灵',
         requirements: {
@@ -2755,7 +2782,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '表演',
         ability: 'CHA',
         dc: 14,
-        labelZh: '【地脉咏唱】合橡叶溪流节拍即兴吟唱四季耕耘诗',
+        labelZh: '【地脉咏唱】咏耕耘诗',
         shortLabelZh: '合溪流风声即兴咏唱四季耕耘诗',
         summaryZh: '合溪流风声即兴咏唱四季耕耘诗',
         resolutionNarrativeZh:
@@ -2781,7 +2808,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_d03_defend_tree_heart',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【护心除虫】拔除母树根底吸食生机的深渊蚀根虫',
+        labelZh: '【护心除虫】清剿蚀虫',
         shortLabelZh: '肃清潜伏母树根底的深渊蚀根虫',
         summaryZh: '肃清潜伏母树根底的深渊蚀根虫',
         resolutionNarrativeZh:
@@ -2801,7 +2828,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_d04_copperanvil_castle_of_stone',
     category: 'OVERSKILL_ENLIGHTENMENT',
-    titleZh: '《熔岩断桥孤砧：不动磐石绝对防御奥义》',
+    titleZh: '熔岩孤砧磐石诀',
     subtitleZh: '巨盾钉入熔岩断桥，身后便是不可逾越的铁壁',
     summaryZh: '失控铁魔像猛击熔岩桥学徒，绝境参悟守护极意',
     briefZh: '失控铁魔像猛击熔岩桥学徒，绝境参悟守护极意',
@@ -2819,7 +2846,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_d04_hold_the_bridge_martial',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【铁壁死守】挡在学徒身前双足犁地硬撼三次重锤',
+        labelZh: '【铁壁死守】硬抗重锤',
         shortLabelZh: '护住学徒硬接铁魔像三记重锤反震',
         summaryZh: '护住学徒硬接铁魔像三记重锤反震',
         resolutionNarrativeZh:
@@ -2839,7 +2866,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '运动',
         ability: 'CON',
         dc: 15,
-        labelZh: '【卸力入岩】仿矮人铁砧导力将锤劲导入花岗桥墩',
+        labelZh: '【卸力入岩】导力入墩',
         shortLabelZh: '将重锤动能导入桥墩反锁魔像关节',
         summaryZh: '将重锤动能导入桥墩反锁魔像关节',
         resolutionNarrativeZh:
@@ -2866,7 +2893,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         id: 'choice_d04_guild_vanguard_oath',
         approach: CHOICE_APPROACH_TYPES.GUILD_PRIVILEGE,
         minGuildRank: 'C',
-        labelZh: '【龟甲联防】举鎏金铭牌偕矮人重盾卫结阵镇魔像',
+        labelZh: '【龟甲联防】结阵镇魔',
         shortLabelZh: '偕矮人重盾卫结连环龟甲阵镇压',
         summaryZh: '偕矮人重盾卫结连环龟甲阵镇压',
         resolutionNarrativeZh:
@@ -2886,7 +2913,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_d05_high_spire_full_control_encounter',
     category: 'OVERSKILL_ENLIGHTENMENT',
-    titleZh: '《高空风暴尖塔：星环沙盘与全力管制之战》',
+    titleZh: '风暴尖塔沙盘战',
     subtitleZh: '统御全场仇恨与魔力时间轴，决胜三十秒之前',
     summaryZh: '云顶残塔二十四星阵合围，考校三十秒全局管制',
     briefZh: '云顶残塔二十四星阵合围，考校三十秒全局管制',
@@ -2907,11 +2934,11 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '调查',
         ability: 'INT',
         dc: 16,
-        labelZh: '【沙盘推演】心算二十四幻影破绽三令诱敌自溃',
+        labelZh: '【沙盘推演】诱敌自溃',
         shortLabelZh: '心算全场节拍三道号令诱敌自溃',
         summaryZh: '心算全场节拍三道号令诱敌自溃',
         resolutionNarrativeZh:
-          '你平静地推了推鼻梁，在脑海中拉出精确到半秒的仇恨与魔力曲线：“左翼三秒后魔力见底，右翼重骑五秒后转向过载，中军主将在第二十九秒必定露出破绽。”随着你一声令下，二十四尊幻影分毫不差地踏入预设死局瞬间溃散！云顶星环化作智慧冠冕融入你的双眸——成功觉醒最高参谋口传秘技【《全力管制战斗：三十秒先机》】！',
+          '你平静地推了推鼻梁，在脑海中拉出精确到半秒的仇恨与魔力曲线：“左翼三秒后魔力见底，右翼重骑五秒后转向过载，中军主将在第二十九秒必定露出破绽。”随着你一声令下，二十四尊幻影分毫不差地踏入预设死局瞬间溃散！云顶星环化作智慧冠冕融入你的双眸——成功觉醒最高参谋口传秘技【《星环控阵策：三十秒先机》】！',
         failNarrativeZh:
           '第二十七秒的一道连锁闪电略超算力预期，虽未一次通关全盘，碑灵亦赠予你珍贵的战术推演手记。',
         effects: {
@@ -2933,11 +2960,11 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_d05_tactical_command_clear',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【无缝协同】率队踏雷云棋盘拉扯打断击穿星阵',
+        labelZh: '【无缝协同】击穿星阵',
         shortLabelZh: '前中后卫无缝协同正面击穿星阵',
         summaryZh: '前中后卫无缝协同正面击穿星阵',
         resolutionNarrativeZh:
-          '小队四人如同一具精密咬合的钟表齿轮，在雷光风暴中零失误粉碎全部幻影守卫，实战顿悟【《全力管制战斗：三十秒先机》】！',
+          '小队四人如同一具精密咬合的钟表齿轮，在雷光风暴中零失误粉碎全部幻影守卫，实战顿悟【《星环控阵策：三十秒先机》】！',
         effects: {
           prosperityDelta: 12,
           unlockOverskillId: 'overskill_full_control_encounter',
@@ -2951,11 +2978,11 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         id: 'choice_d05_ace_rank_command_seal',
         approach: CHOICE_APPROACH_TYPES.GUILD_PRIVILEGE,
         minGuildRank: 'A',
-        labelZh: '【兵法印证】凭王牌战报记忆与古参谋碑灵跨世印证',
+        labelZh: '【兵法印证】跨世印证',
         shortLabelZh: '调阅历代讨伐战报完成兵法印证',
         summaryZh: '调阅历代讨伐战报完成兵法印证',
         resolutionNarrativeZh:
-          '百场委托锤炼出的统帅直觉令碑灵肃然起敬，星环核心直接向你敞开【《全力管制战斗：三十秒先机》】的终极传承！',
+          '百场委托锤炼出的统帅直觉令碑灵肃然起敬，星环核心直接向你敞开【《星环控阵策：三十秒先机》】的终极传承！',
         effects: {
           prosperityDelta: 12,
           unlockOverskillId: 'overskill_full_control_encounter',
@@ -2971,7 +2998,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_d06_abyssal_supply_clan_tablet',
     category: 'OVERSKILL_ENLIGHTENMENT',
-    titleZh: '《深渊古供贽碑文：魂魄具现与秘传附魔式》',
+    titleZh: '古供贽碑附魔式',
     subtitleZh: '将旅途羁绊锻入凡铁，重现破除银汞的真名灵装',
     summaryZh: '天坑底层供贽石殿传承，以心象羁绊覆写兵刃',
     briefZh: '天坑底层供贽石殿传承，以心象羁绊覆写兵刃',
@@ -2992,7 +3019,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '奥秘',
         ability: 'INT',
         dc: 15,
-        labelZh: '【指尖铭魂】调合荧光孢子亲手在刃身铭写心象契',
+        labelZh: '【指尖铭魂】铭刻灵契',
         shortLabelZh: '以指尖魔力在兵刃铭写心象覆写契',
         summaryZh: '以指尖魔力在兵刃铭写心象覆写契',
         resolutionNarrativeZh:
@@ -3018,7 +3045,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_d06_trial_shadow_construct',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【素剑破影】持无附魔凡铁素剑凭剑意斩碎虚影卫',
+        labelZh: '【素剑破影】剑碎虚影',
         shortLabelZh: '持凡铁素剑凭纯粹剑意斩碎虚影',
         summaryZh: '持凡铁素剑凭纯粹剑意斩碎虚影',
         resolutionNarrativeZh:
@@ -3035,7 +3062,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_d06_offer_star_ore_and_meal',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【热食奉碑】赠地表手作热食与星辰矿换口授真言',
+        labelZh: '【热食奉碑】口授真言',
         shortLabelZh: '奉手作热食与星辰矿换取口授真言',
         summaryZh: '奉手作热食与星辰矿换取口授真言',
         requirements: {
@@ -3063,7 +3090,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_e01_rookie_slime_ambush_rescue',
     category: 'ADVENTURER_CAMARADERIE',
-    titleZh: '《迷途新手救援：「青苹果史莱姆讨伐队」的绝境》',
+    titleZh: '迷途新芽救援战',
     subtitleZh: '指点后辈控仇恨、递上一碗热汤，胜过替其挥剑',
     summaryZh: '新人小队误引红莲史莱姆仇恨失控，危在旦夕',
     briefZh: '新人小队误引红莲史莱姆仇恨失控，危在旦夕',
@@ -3084,7 +3111,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '洞悉',
         ability: 'WIS',
         dc: 12,
-        labelZh: '【仇恨教学】挡下酸液并高声指点卡口嘲讽与切核',
+        labelZh: '【仇恨教学】指点控场',
         shortLabelZh: '挡酸液不抢怪，现场指点仇恨走位',
         summaryZh: '挡酸液不抢怪，现场指点仇恨走位',
         resolutionNarrativeZh:
@@ -3110,7 +3137,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_e01_sweep_and_share_hot_meal',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【解围赐汤】驱散史莱姆群并端出热汤甜点安抚后辈',
+        labelZh: '【解围赐汤】安抚后辈',
         shortLabelZh: '驱散魔物并端出篝火热汤安抚新人',
         summaryZh: '驱散魔物并端出篝火热汤安抚新人',
         requirements: {
@@ -3132,7 +3159,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_e01_instant_blade_rescue',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【雷霆拔剑】身形疾闪两回合斩尽变异史莱姆解围',
+        labelZh: '【雷霆拔剑】拔剑解围',
         shortLabelZh: '疾闪切入两回合斩尽变异史莱姆',
         summaryZh: '疾闪切入两回合斩尽变异史莱姆',
         resolutionNarrativeZh:
@@ -3152,7 +3179,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_e02_pk_marauder_round_table_trial',
     category: 'ADVENTURER_CAMARADERIE',
-    titleZh: '《恶意猎杀者仲裁：荒道劫掠团与圆桌律法》',
+    titleZh: '荒道劫匪律法裁',
     subtitleZh: '王室律法不及的荒野，由冒险者自治公约立规',
     summaryZh: '恶意猎杀团堵截生活系药师劫掠素材，亟待制裁',
     briefZh: '恶意猎杀团堵截生活系药师劫掠素材，亟待制裁',
@@ -3171,7 +3198,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         id: 'choice_e02_guild_banishment_arbitration',
         approach: CHOICE_APPROACH_TYPES.GUILD_PRIVILEGE,
         minGuildRank: 'C',
-        labelZh: '【圆桌禁令】宣读自治公约冻结劫掠者全境神殿货栈',
+        labelZh: '【行会禁令】封禁货栈',
         shortLabelZh: '签发圆桌禁令冻结其货栈与神殿权限',
         summaryZh: '签发圆桌禁令冻结其货栈与神殿权限',
         resolutionNarrativeZh:
@@ -3187,7 +3214,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_e02_crush_and_arrest_pks',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【武力缉拿】正面击溃血牙团全员缴械押送哨所苦役',
+        labelZh: '【武力缉拿】押送苦役',
         shortLabelZh: '正面击溃劫掠团捆押巡林哨所苦役',
         summaryZh: '正面击溃劫掠团捆押巡林哨所苦役',
         resolutionNarrativeZh:
@@ -3206,7 +3233,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '欺瞒',
         ability: 'CHA',
         dc: 14,
-        labelZh: '【设饵诱捕】扮落单富商诱敌入执律骑兵巡逻圈合围',
+        labelZh: '【设饵诱捕】设伏合围',
         shortLabelZh: '扮富商诱劫匪入执律铁骑包围圈',
         summaryZh: '扮富商诱劫匪入执律铁骑包围圈',
         resolutionNarrativeZh:
@@ -3234,7 +3261,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_e03_iron_skillet_campfire_swap',
     category: 'ADVENTURER_CAMARADERIE',
-    titleZh: '《劲敌篝火夜话：「铁锅与战锤」的秘藏魔物食谱》',
+    titleZh: '劲敌篝火换秘谱',
     subtitleZh: '旅途夜色至味，莫过于隔壁营火飘来的煎肉香',
     summaryZh: '偶遇美食劲敌「铁锅与战锤」，篝火拼桌切磋食谱',
     briefZh: '偶遇美食劲敌「铁锅与战锤」，篝火拼桌切磋食谱',
@@ -3252,7 +3279,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_e03_culinary_potluck_exchange',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【篝火拼桌】端出得意星级佳肴互换秘藏食谱与拟饵',
+        labelZh: '【篝火拼桌】互换秘谱',
         shortLabelZh: '合办森林晚宴互换秘藏魔物食谱',
         summaryZh: '合办森林晚宴互换秘藏魔物食谱',
         requirements: {
@@ -3270,13 +3297,13 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           goldDelta: 95,
           xpDelta: 340,
           unlockedRecipes: ['recipe_margaret_golden_wyvern_cutlet'],
-          items: [{ id: 'itm_master_dragonfly_spinner', nameZh: '玛格丽特秘藏蜻蜓亮片饵', count: 4 }],
+          items: [{ id: 'itm_master_dragonfly_spinner', nameZh: '秘藏蜻蜓亮片饵', count: 4 }],
         },
       },
       {
         id: 'choice_e03_friendly_spar_martial',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【饭前切磋】点到为止比试十合剑锤赢得美食团认可',
+        labelZh: '【饭前切磋】赢取认可',
         shortLabelZh: '比试十合剑锤攻防赢得团长认可',
         summaryZh: '比试十合剑锤攻防赢得团长认可',
         resolutionNarrativeZh:
@@ -3296,7 +3323,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '自然',
         ability: 'INT',
         dc: 13,
-        labelZh: '【去腥点拨】点明月瓣草酸与红莲焦化反应去腥妙诀',
+        labelZh: '【去腥点拨】去腥妙诀',
         shortLabelZh: '点明灵草酸度与焦化去腥提鲜妙诀',
         summaryZh: '点明灵草酸度与焦化去腥提鲜妙诀',
         resolutionNarrativeZh:
@@ -3325,7 +3352,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_e04_crimson_meteor_dragon_intel',
     category: 'ADVENTURER_CAMARADERIE',
-    titleZh: '《王牌小队偶遇：「绯红流星团」瓦尔特的深渊情报》',
+    titleZh: '绯红王牌情报夜',
     subtitleZh: '榜首王牌的篝火烈酒旁，藏着深渊换防盲区密图',
     summaryZh: '偶遇S阶榜首瓦尔特，篝火对换裂冠深渊侦察底牌',
     briefZh: '偶遇S阶榜首瓦尔特，篝火对换裂冠深渊侦察底牌',
@@ -3346,7 +3373,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '历史',
         ability: 'INT',
         dc: 15,
-        labelZh: '【底牌互换】以银汞假币线索换取深渊魔像换防盲区图',
+        labelZh: '【底牌互换】换盲区图',
         shortLabelZh: '以银汞线索换取深渊魔像换防盲区图',
         summaryZh: '以银汞线索换取深渊魔像换防盲区图',
         resolutionNarrativeZh:
@@ -3380,7 +3407,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_e04_duel_ace_spear_martial',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【邀战炎枪】拔剑请教榜首瓦尔特三招印证自身器量',
+        labelZh: '【邀战炎枪】试剑证道',
         shortLabelZh: '迎接S阶榜首炎枪三招印证器量',
         summaryZh: '迎接S阶榜首炎枪三招印证器量',
         resolutionNarrativeZh:
@@ -3405,7 +3432,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_e04_feast_for_vanguard',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【浓汤犒师】为刚出深渊的绯红流星团现烹驱寒浓汤',
+        labelZh: '【浓汤犒师】驱寒浓汤',
         shortLabelZh: '现烹驱寒辛香浓汤犒劳远征王牌',
         summaryZh: '现烹驱寒辛香浓汤犒劳远征王牌',
         requirements: {
@@ -3438,7 +3465,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_e05_lost_scribe_cartographer',
     category: 'ADVENTURER_CAMARADERIE',
-    titleZh: '《迷宫脱出救援：受困的生活系制图师与采药学徒》',
+    titleZh: '深窟受困学徒救',
     subtitleZh: '护住每一位绘图的同伴，版图方能延伸至地平线',
     summaryZh: '制图师与药徒携西境矿脉图受困，遭灰矮人围堵',
     briefZh: '制图师与药徒携西境矿脉图受困，遭灰矮人围堵',
@@ -3456,7 +3483,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_e05_break_siege_martial',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【强攻护图】借矿车掩体击溃灰矮人斥候护送两人归哨',
+        labelZh: '【强攻护图】两人归哨',
         shortLabelZh: '击溃灰矮人斥候护送制图师归哨',
         summaryZh: '击溃灰矮人斥候护送制图师归哨',
         resolutionNarrativeZh:
@@ -3476,7 +3503,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '隐匿',
         ability: 'DEX',
         dc: 13,
-        labelZh: '【强光脱出】投镁粉照明弹致盲敌群自通风暗道撤离',
+        labelZh: '【强光脱出】暗道撤离',
         shortLabelZh: '投镁粉闪光致盲灰矮人暗道脱出',
         summaryZh: '投镁粉闪光致盲灰矮人暗道脱出',
         resolutionNarrativeZh:
@@ -3503,7 +3530,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         id: 'choice_e05_guild_flare_relief',
         approach: CHOICE_APPROACH_TYPES.GUILD_PRIVILEGE,
         minGuildRank: 'D',
-        labelZh: '【鸣哨合围】吹响斥候铜哨召巡山矮人重盾卫里应外合',
+        labelZh: '【鸣哨合围】里应外合',
         shortLabelZh: '鸣斥候铜哨召矮人重盾卫里应外合',
         summaryZh: '鸣斥候铜哨召矮人重盾卫里应外合',
         resolutionNarrativeZh:
@@ -3522,7 +3549,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_e06_astrolabe_arcana_campfire_debate',
     category: 'ADVENTURER_CAMARADERIE',
-    titleZh: '《星夜篝火推演：「星盘秘仪会」的世界法则辩论》',
+    titleZh: '星夜篝火论法则',
     subtitleZh: '风味文字正在化作现实，星空篝火旁推演世界法则',
     summaryZh: '与「星盘秘仪会」夜坐观星，推演风味文本具现法则',
     briefZh: '与「星盘秘仪会」夜坐观星，推演风味文本具现法则',
@@ -3543,7 +3570,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '奥秘',
         ability: 'INT',
         dc: 15,
-        labelZh: '【法则推演】结合味觉觉醒提出心象与文本具现化定理',
+        labelZh: '【法则推演】推演定理',
         shortLabelZh: '提出心象认知与描述文本具现化定理',
         summaryZh: '提出心象认知与描述文本具现化定理',
         resolutionNarrativeZh:
@@ -3577,7 +3604,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_e06_brew_midnight_fish_tea',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【夜宵茶饭】烹制哲罗鲑茶泡饭款待彻夜观星学者',
+        labelZh: '【夜宵茶饭】款待学者',
         shortLabelZh: '烹制鲜鱼茶泡饭款待熬夜观星学者',
         summaryZh: '烹制鲜鱼茶泡饭款待熬夜观星学者',
         requirements: {
@@ -3608,7 +3635,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_e06_repel_rift_hounds',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【护仪驱犬】挡在星象仪前击退循魔力袭来的裂隙猎犬',
+        labelZh: '【护仪驱犬】驱逐猎犬',
         shortLabelZh: '护卫黄铜星象仪击退相位裂隙猎犬',
         summaryZh: '护卫黄铜星象仪击退相位裂隙猎犬',
         resolutionNarrativeZh:
@@ -3630,7 +3657,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_f01_spring_sakura_windmill_sowing',
     category: 'SEASONAL_FESTIVAL',
-    titleZh: '《春季风物诗：碎石峡谷樱花风车播种祭》',
+    titleZh: '峡谷樱风播种祭',
     subtitleZh: '春风吹转千枚樱色风车，军民并肩播下新岁金麦',
     summaryZh: '碎石峡谷樱色风车满挂，军民共迎春耕播种祭',
     briefZh: '碎石峡谷樱色风车满挂，军民共迎春耕播种祭',
@@ -3648,7 +3675,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_f01_cook_spring_bamboo_feast',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【春笋樱鳟】支大锅烹鲜嫩春笋虹鳟汤招待春耕乡亲',
+        labelZh: '【春笋樱鳟】犒劳春耕',
         shortLabelZh: '支锅现烹春笋虹鳟汤招待春耕乡亲',
         summaryZh: '支锅现烹春笋虹鳟汤招待春耕乡亲',
         requirements: {
@@ -3664,7 +3691,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           guildGp: 65,
           goldDelta: 120,
           xpDelta: 280,
-          unlockedSeeds: [{ id: 'seed_spring_sakura_spirit_wheat', nameZh: '阳春特供樱风早熟灵麦种', count: 8 }],
+          unlockedSeeds: [{ id: 'seed_spring_sakura_spirit_wheat', nameZh: '樱风早熟灵麦种', count: 8 }],
           unlockedRecipes: ['recipe_spring_sakura_trout_clear_soup'],
         },
       },
@@ -3674,7 +3701,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '表演',
         ability: 'CHA',
         dc: 12,
-        labelZh: '【敲铃领唱】敲响水车铜铃领唱迎春歌谣鼓舞春耕',
+        labelZh: '【敲铃领唱】鼓舞春耕',
         shortLabelZh: '敲水车铜铃领唱迎春歌谣振奋农事',
         summaryZh: '敲水车铜铃领唱迎春歌谣振奋农事',
         resolutionNarrativeZh:
@@ -3687,7 +3714,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           guildGp: 50,
           goldDelta: 95,
           xpDelta: 230,
-          unlockedSeeds: [{ id: 'seed_spring_sakura_spirit_wheat', nameZh: '阳春特供樱风早熟灵麦种', count: 4 }],
+          unlockedSeeds: [{ id: 'seed_spring_sakura_spirit_wheat', nameZh: '樱风早熟灵麦种', count: 4 }],
         },
         failEffects: {
           prosperityDelta: 8,
@@ -3700,7 +3727,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_f01_chase_field_moles_martial',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【剑背护垄】巧用剑背不伤麦垄驱赶偷种胖地鼠群',
+        labelZh: '【剑背护垄】驱赶地鼠',
         shortLabelZh: '不伤麦垄巧驱偷吃春种的地鼠怪',
         summaryZh: '不伤麦垄巧驱偷吃春种的地鼠怪',
         resolutionNarrativeZh:
@@ -3719,7 +3746,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_f02_spring_emerald_sprout_fair',
     category: 'SEASONAL_FESTIVAL',
-    titleZh: '《春季风物诗：翠环圣林百花新芽交换市集》',
+    titleZh: '圣林新芽花市集',
     subtitleZh: '春分晨露未干，交换的每颗灵种皆成跨族绿荫',
     summaryZh: '翠环圣林春分新芽市集开张，可易物换珍稀灵种',
     briefZh: '翠环圣林春分新芽市集开张，可易物换珍稀灵种',
@@ -3737,7 +3764,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_f02_barter_honey_herbal_tea',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【花茶易种】献手制蜂蜜花茶与长老交换翡翠灵芽种',
+        labelZh: '【花茶易种】以茶易种',
         shortLabelZh: '以手制花蜜茶点交换翡翠灵芽母种',
         summaryZh: '以手制花蜜茶点交换翡翠灵芽母种',
         requirements: {
@@ -3762,11 +3789,11 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '自然',
         ability: 'INT',
         dc: 13,
-        labelZh: '【百草擂台】登市集盲辨三十种奇花药性擂台夺魁',
+        labelZh: '【百草擂台】擂台夺魁',
         shortLabelZh: '盲辨三十种奇花异草药性挑战夺魁',
         summaryZh: '盲辨三十种奇花异草药性挑战夺魁',
         resolutionNarrativeZh:
-          '你连幽暗地域罕见的变种荧光孢草都分毫不差地道出习性，全场药师叹服，荣膺春芽市集博学桂冠！',
+          '你连下界罕见的变种荧光孢草都分毫不差地道出习性，全场药师叹服，荣膺春芽市集博学桂冠！',
         failNarrativeZh:
           '最后一株双生幻叶草辨错年份，仍获优胜安慰种子袋。',
         effects: {
@@ -3789,7 +3816,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         id: 'choice_f02_guild_herbalist_charter',
         approach: CHOICE_APPROACH_TYPES.GUILD_PRIVILEGE,
         minGuildRank: 'D',
-        labelZh: '【保底统购】代表公会药剂部签全年春草保底收购约',
+        labelZh: '【保底统购】签统购约',
         shortLabelZh: '签定公会春季药草保底统购契约',
         summaryZh: '签定公会春季药草保底统购契约',
         resolutionNarrativeZh:
@@ -3808,7 +3835,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_f03_summer_greyhaven_lantern_angling',
     category: 'SEASONAL_FESTIVAL',
-    titleZh: '《夏季风物诗：灰港河灯夜钓王大赛》',
+    titleZh: '灰港河灯夜钓赛',
     subtitleZh: '三千河灯映暗河如星汉，竞钓仲夏琉璃幻光鱼王',
     summaryZh: '灰港三千河灯映夜，两派罢斗同台竞钓仲夏鱼王',
     briefZh: '灰港三千河灯映夜，两派罢斗同台竞钓仲夏鱼王',
@@ -3829,7 +3856,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '求生',
         ability: 'WIS',
         dc: 14,
-        labelZh: '【竞钓鱼王】循河灯明暗回旋水眼抛竿钓仲夏幻光鲤',
+        labelZh: '【竞钓鱼王】竞钓幻鲤',
         shortLabelZh: '循灯影回水抛竿竞钓仲夏琉璃鲤',
         summaryZh: '循灯影回水抛竿竞钓仲夏琉璃鲤',
         resolutionNarrativeZh:
@@ -3842,7 +3869,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           guildGp: 80,
           goldDelta: 240,
           xpDelta: 380,
-          items: [{ id: 'itm_legendary_moonlight_bobber', nameZh: '夜钓魁首之仲夏琉璃夜光浮漂', count: 1 }],
+          items: [{ id: 'itm_legendary_moonlight_bobber', nameZh: '仲夏琉璃夜光漂', count: 1 }],
           unlockedRecipes: ['recipe_summer_lantern_glazed_carp'],
         },
         failEffects: {
@@ -3856,7 +3883,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_f03_charcoal_riverfood_stall',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【河灯炭烤】将鲜鱼河鳗架炭火刷酱现烤犒劳两岸',
+        labelZh: '【河灯炭烤】犒劳两岸',
         shortLabelZh: '栈桥支炭炉现烤鲜鱼河鳗犒百姓',
         summaryZh: '栈桥支炭炉现烤鲜鱼河鳗犒百姓',
         requirements: {
@@ -3878,7 +3905,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_f03_guard_lantern_fleet_martial',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【快船护灯】驾平底船在外围驱逐循光袭来的铁甲沼鳄',
+        labelZh: '【快船护灯】驱逐沼鳄',
         shortLabelZh: '驾快船巡护灯阵击退搅局铁甲沼鳄',
         summaryZh: '驾快船巡护灯阵击退搅局铁甲沼鳄',
         resolutionNarrativeZh:
@@ -3897,7 +3924,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_f04_autumn_copperanvil_malt_tasting',
     category: 'SEASONAL_FESTIVAL',
-    titleZh: '《秋季风物诗：铜砧麦浪丰收新酒品鉴会》',
+    titleZh: '铜砧丰收品新酒',
     subtitleZh: '金秋橡木巨桶砸开酒塞，好肉与豪杰方配矮人新酿',
     summaryZh: '铜砧山堡砸开金秋头道烈啤巨桶，群豪佐肉品酒',
     briefZh: '铜砧山堡砸开金秋头道烈啤巨桶，群豪佐肉品酒',
@@ -3915,7 +3942,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_f04_serve_autumn_roast_platter',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【炙肉佐酒】端蜜汁肋排配新酿黑啤引爆品酒盛典',
+        labelZh: '【炙肉佐酒】品酒盛典',
         shortLabelZh: '以蜜汁炙烤魔物厚排佐新酿黑啤',
         summaryZh: '以蜜汁炙烤魔物厚排佐新酿黑啤',
         requirements: {
@@ -3949,7 +3976,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '运动',
         ability: 'CON',
         dc: 15,
-        labelZh: '【七桶盲品】连饮七桶矿泉烈啤精准道出麦芽火候',
+        labelZh: '【七桶盲品】盲辨火候',
         shortLabelZh: '盲品七桶矮人烈啤道破产地火候',
         summaryZh: '盲品七桶矮人烈啤道破产地火候',
         resolutionNarrativeZh:
@@ -3976,7 +4003,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         id: 'choice_f04_sign_autumn_grain_charter',
         approach: CHOICE_APPROACH_TYPES.GUILD_PRIVILEGE,
         minGuildRank: 'C',
-        labelZh: '【秋粮联运】促成灰铁车队与铜砧酒坊签秋麦直运契',
+        labelZh: '【秋粮联运】签联运契',
         shortLabelZh: '促成灰铁车队与矮人酒坊秋麦联运',
         summaryZh: '促成灰铁车队与矮人酒坊秋麦联运',
         resolutionNarrativeZh:
@@ -3995,7 +4022,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_f05_autumn_ravencrown_libra_fair',
     category: 'SEASONAL_FESTIVAL',
-    titleZh: '《秋季风物诗：鸦冠天平万商金秋博览会》',
+    titleZh: '鸦冠金秋万商会',
     subtitleZh: '鎏金天平花车矗立广场，异界奇思与千年手艺竞辉',
     summaryZh: '鸦冠金秋天平万商博览会启幕，十方百业同台竞辉',
     briefZh: '鸦冠金秋天平万商博览会启幕，十方百业同台竞辉',
@@ -4013,7 +4040,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_f05_exhibit_adventure_cuisine_and_crafts',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【圆桌展摊】展销手作星级甜点与迷宫奇物夺人气魁首',
+        labelZh: '【联席展摊】拔得头筹',
         shortLabelZh: '开设圆桌美食奇物展摊夺人气魁首',
         summaryZh: '开设圆桌美食奇物展摊夺人气魁首',
         requirements: {
@@ -4029,7 +4056,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           guildGp: 95,
           goldDelta: 320,
           xpDelta: 450,
-          items: [{ id: 'itm_golden_libra_festival_medallion', nameZh: '万商金秋天平祭荣誉勋章', count: 1 }],
+          items: [{ id: 'itm_golden_libra_festival_medallion', nameZh: '金秋天平荣誉勋章', count: 1 }],
         },
       },
       {
@@ -4038,7 +4065,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '游说',
         ability: 'CHA',
         dc: 14,
-        labelZh: '【天平联名】调解矮人铁器与附魔摊纠纷促成套装联名',
+        labelZh: '【天平联名】套装联名',
         shortLabelZh: '调解铁匠与附魔摊定价促套装联名',
         summaryZh: '调解铁匠与附魔摊定价促套装联名',
         resolutionNarrativeZh:
@@ -4063,7 +4090,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_f05_tournament_exhibition_bout',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【压轴演武】登天平演武台展现华丽剑技引爆欢呼',
+        labelZh: '【压轴演武】引爆欢呼',
         shortLabelZh: '登祭典演武台献技引爆全城欢呼',
         summaryZh: '登祭典演武台献技引爆全城欢呼',
         resolutionNarrativeZh:
@@ -4082,7 +4109,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_f06_winter_solstice_aurora_vigil',
     category: 'SEASONAL_FESTIVAL',
-    titleZh: '《冬季风物诗：星陨霜松冬至极光守夜盛宴》',
+    titleZh: '冬至极光守夜宴',
     subtitleZh: '漫长极夜里，绚烂极光与百人铁锅便是共同的黎明',
     summaryZh: '北峡十堆巨火映极光，军民围炉共守冬至极夜',
     briefZh: '北峡十堆巨火映极光，军民围炉共守冬至极夜',
@@ -4100,7 +4127,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_f06_cauldron_winter_cream_stew',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【百人巨釜】掌中央巨锅烹冬至极光奶油鲑鱼浓汤',
+        labelZh: '【百人巨釜】熬鲑鱼汤',
         shortLabelZh: '主掌巨釜烹冬至奶油鲑鱼汤暖全营',
         summaryZh: '主掌巨釜烹冬至奶油鲑鱼汤暖全营',
         requirements: {
@@ -4126,7 +4153,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '宗教',
         ability: 'WIS',
         dc: 15,
-        labelZh: '【极光祝祷】偕导师引极光净除晦气宣告黎明必至',
+        labelZh: '【极光祝祷】黎明必至',
         shortLabelZh: '协同观星导师引极光折射净除晦气',
         summaryZh: '协同观星导师引极光折射净除晦气',
         resolutionNarrativeZh:
@@ -4152,7 +4179,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         id: 'choice_f06_guild_united_watch_oath',
         approach: CHOICE_APPROACH_TYPES.GUILD_PRIVILEGE,
         minGuildRank: 'B',
-        labelZh: '【守夜盟誓】联署北境共同防御宣言彻夜巡护雪线',
+        labelZh: '【守夜盟誓】巡护雪线',
         shortLabelZh: '联署冬至共同防御宣言巡护北峡',
         summaryZh: '联署冬至共同防御宣言巡护北峡',
         resolutionNarrativeZh:
@@ -4174,7 +4201,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_c07_imperial_colosseum_behemoth',
     category: 'WORLD_RAID_ANOMALY',
-    titleZh: '《古战场讨伐：残破帝国角斗场的裂冠巨兽王》',
+    titleZh: '古角斗场讨兽王',
     subtitleZh: '八十八米双层大理石残垣之内，披甲雷霆贝希摩斯震碎沙场',
     summaryZh: '古帝国双层角斗场苏醒披甲巨兽王，需联军合击破甲',
     briefZh: '古帝国双层角斗场苏醒披甲巨兽王，需联军合击破甲',
@@ -4196,7 +4223,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c07_colosseum_ballista_crossfire',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【重弩锁兽】诱入五十二米沙场中心齐射破龙重弩贯甲',
+        labelZh: '【重弩锁兽】重弩贯甲',
         shortLabelZh: '诱入中央沙场以双侧攻城重弩破甲斩首',
         summaryZh: '诱入中央沙场以双侧攻城重弩破甲斩首',
         resolutionNarrativeZh:
@@ -4208,7 +4235,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           guildGp: 160,
           goldDelta: 520,
           xpDelta: 960,
-          items: [{ id: 'itm_colosseum_behemoth_horn', nameZh: '古角斗场巨兽王雷霆断角', count: 2 }],
+          items: [{ id: 'itm_colosseum_behemoth_horn', nameZh: '古角斗场雷霆断角', count: 2 }],
         },
       },
       {
@@ -4217,7 +4244,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '历史',
         ability: 'INT',
         dc: 16,
-        labelZh: '【古闸断角】复原角斗场兽栏千斤铁闸卡死巨兽冲锋势',
+        labelZh: '【古闸断角】断角挫势',
         shortLabelZh: '计算冲锋步幅落下古角斗场千斤铁闸制敌',
         summaryZh: '计算冲锋步幅落下古角斗场千斤铁闸制敌',
         resolutionNarrativeZh:
@@ -4245,11 +4272,11 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         id: 'choice_c07_guild_grand_crusade',
         approach: CHOICE_APPROACH_TYPES.GUILD_PRIVILEGE,
         minGuildRank: 'B',
-        labelZh: '【圆桌大型远征】签发二十四人大型团队讨伐令分队轮战',
+        labelZh: '签发大型远征讨伐令',
         shortLabelZh: '以B阶铭牌调度四支冒险分队轮番控场强攻',
         summaryZh: '以B阶铭牌调度四支冒险分队轮番控场强攻',
         resolutionNarrativeZh:
-          '四支满编小队按双层拱廊高低射界严密分工，仇恨交接如钟表齿轮般精准无误，创下剑湾大型古战场零伤亡讨伐典范！',
+          '四支满编小队按双层拱廊高低射界严密分工，仇恨交接如钟表齿轮般精准无误，创下长湾海岸大型古战场零伤亡讨伐典范！',
         effects: {
           prosperityDelta: 25,
           restoreShops: true,
@@ -4265,7 +4292,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_c08_meteor_crater_elder_dragon',
     category: 'WORLD_RAID_ANOMALY',
-    titleZh: '《古战场讨伐：陨星焦坑的灾厄古红龙王》',
+    titleZh: '陨星焦坑讨炎龙',
     subtitleZh: '九十六米焦黑玄武岩巨坑熔火翻涌，镇龙铁链崩鸣欲裂',
     summaryZh: '九十六米陨星龙炎巨坑盘踞灾厄古龙，需锁链锚定屠龙',
     briefZh: '九十六米陨星龙炎巨坑盘踞灾厄古龙，需锁链锚定屠龙',
@@ -4287,7 +4314,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c08_bind_dragon_chains_and_slay',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【四链锁龙】激活环坑四座镇龙黑铁巨链桩拽落古龙斩逆鳞',
+        labelZh: '【四链锁龙】缚龙斩鳞',
         shortLabelZh: '激发四座镇龙黑铁链桩拽落古龙强斩逆鳞',
         summaryZh: '激发四座镇龙黑铁链桩拽落古龙强斩逆鳞',
         resolutionNarrativeZh:
@@ -4308,7 +4335,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '奥秘',
         ability: 'INT',
         dc: 17,
-        labelZh: '【逆引地火】导引巨坑余烬地脉反冲古龙吐息胸腔',
+        labelZh: '【逆引地火】反噬龙胸',
         shortLabelZh: '逆转巨坑熔岩喷口相位令古龙吐息反噬',
         summaryZh: '逆转巨坑熔岩喷口相位令古龙吐息反噬',
         resolutionNarrativeZh:
@@ -4335,7 +4362,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c08_supply_coldiron_harpoons',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【冷铁锚链】交付高纯度冷铁锭重铸四方缚龙锚桩',
+        labelZh: '【冷铁锚链】钉牢锚桩',
         shortLabelZh: '交付铜砧冷铁锭加固四方缚龙铁链桩',
         summaryZh: '交付铜砧冷铁锭加固四方缚龙铁链桩',
         requirements: {
@@ -4343,7 +4370,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           acceptedItemsOrTradeNotes: ['itm_refined_coldiron_ingots', 'cold_iron_ore', 'obsidian_star_ore'],
         },
         resolutionNarrativeZh:
-          '经冷铁重铸的缚龙巨链坚不可摧，古龙三次挣扎尽数折戟，最终力竭伏诛，陨星巨坑更化作矮人天然地热秘银锻场！',
+          '经冷铁重铸的缚龙巨链坚不可摧，古龙三次挣扎尽数折戟，最终力竭伏诛，陨星巨坑更化作矮人天然地热青纹银锻场！',
         effects: {
           prosperityDelta: 26,
           restoreShops: true,
@@ -4359,7 +4386,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_c09_glacial_amphitheater_frost_titan',
     category: 'WORLD_RAID_ANOMALY',
-    titleZh: '《古战场讨伐：极寒冰川断崖祭坛的霜冠泰坦》',
+    titleZh: '冰川祭坛讨霜神',
     subtitleZh: '八十四米冰川巨环尖碑林立，远古霜巨人王掀起永冬暴雪',
     summaryZh: '八十四米极寒冰川巨环苏醒霜冠泰坦，需破除寒冰尖碑',
     briefZh: '八十四米极寒冰川巨环苏醒霜冠泰坦，需破除寒冰尖碑',
@@ -4381,11 +4408,11 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c09_shatter_titan_kneecap',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【破冰断膝】借天穹护盾硬抗寒潮突袭震碎泰坦霜晶膝甲',
-        shortLabelZh: '展开秘银护盾抵御暴雪并击碎泰坦霜晶膝甲',
-        summaryZh: '展开秘银护盾抵御暴雪并击碎泰坦霜晶膝甲',
+        labelZh: '【破冰断膝】击碎膝甲',
+        shortLabelZh: '展开青纹银护盾抵御暴雪并击碎泰坦霜晶膝甲',
+        summaryZh: '展开青纹银护盾抵御暴雪并击碎泰坦霜晶膝甲',
         resolutionNarrativeZh:
-          '三足秘银天穹护盾撑开翠绿力场挡住致命冰暴，你踩着滑腻冰镜闪电切入泰坦巨足死角，重击轰碎其承重霜晶膝核！山岳般的霜冠泰坦轰然跪倒，全军齐攻一举贯碎其冰冠核心！',
+          '三足青纹银天穹护盾撑开翠绿力场挡住致命冰暴，你踩着滑腻冰镜闪电切入泰坦巨足死角，重击轰碎其承重霜晶膝核！山岳般的霜冠泰坦轰然跪倒，全军齐攻一举贯碎其冰冠核心！',
         effects: {
           prosperityDelta: 26,
           restoreShops: true,
@@ -4402,7 +4429,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '自然',
         ability: 'WIS',
         dc: 16,
-        labelZh: '【冰碑谐振】调谐环坛旋转符文方尖碑震塌外圈汲能冰尖碑',
+        labelZh: '【冰碑谐振】共振破碑',
         shortLabelZh: '引发旋转方尖碑低频谐振震碎泰坦寒冰尖碑',
         summaryZh: '引发旋转方尖碑低频谐振震碎泰坦寒冰尖碑',
         resolutionNarrativeZh:
@@ -4429,7 +4456,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c09_blazing_feast_morale',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【烈汤破寒】现烹滚烫极光辣味浓汤令讨伐军免疫冻僵',
+        labelZh: '【烈汤破寒】免疫冻僵',
         shortLabelZh: '以星级滚烫浓汤驱散全军极寒冻伤强攻泰坦',
         summaryZh: '以星级滚烫浓汤驱散全军极寒冻伤强攻泰坦',
         requirements: {
@@ -4454,7 +4481,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_c10_abyssal_monolith_chained_archfiend',
     category: 'WORLD_RAID_ANOMALY',
-    titleZh: '《古战场讨伐：四柱擎天锁链裂渊的缚魂古神化身》',
+    titleZh: '四柱深坛镇古神',
     subtitleZh: '九十二米裂渊圣坛四柱悬链，深渊大君投影挣断封印',
     summaryZh: '九十二米四柱擎天黑铁锁链祭坛封印松动，亟待镇压古神投影',
     briefZh: '九十二米四柱擎天黑铁锁链祭坛封印松动，亟待镇压古神投影',
@@ -4476,7 +4503,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c10_elevate_altar_and_sever_avatar',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【四柱镇魔】升起古代供贽圣火坛并斩断古神化身六臂魔核',
+        labelZh: '【四柱镇魔】贯碎魔核',
         shortLabelZh: '升起供贽圣坛压制深渊裂隙并正面斩碎魔神投影',
         summaryZh: '升起供贽圣坛压制深渊裂隙并正面斩碎魔神投影',
         resolutionNarrativeZh:
@@ -4497,7 +4524,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '宗教',
         ability: 'WIS',
         dc: 17,
-        labelZh: '【古神真言】诵唱供贽四象封魔圣咏重铸四柱黑铁锁链',
+        labelZh: '【古神真言】加固锁链',
         shortLabelZh: '以供贽封魔真言驱动四根擎天黑铁链柱合拢封印',
         summaryZh: '以供贽封魔真言驱动四根擎天黑铁链柱合拢封印',
         resolutionNarrativeZh:
@@ -4525,11 +4552,11 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         id: 'choice_c10_guild_s_rank_coalition',
         approach: CHOICE_APPROACH_TYPES.GUILD_PRIVILEGE,
         minGuildRank: 'A',
-        labelZh: '【圆桌最高讨伐令】集结十方阵营精锐发动A阶灭魔圣战',
+        labelZh: '集结十方灭魔讨伐令',
         shortLabelZh: '凭A阶最高铭牌统合圣堂与公会联军合围决战',
         summaryZh: '凭A阶最高铭牌统合圣堂与公会联军合围决战',
         resolutionNarrativeZh:
-          '大地人骑士团与自由冒险者公会放下一切成见并肩结阵于四柱黑铁锁链之下，史诗般的联合讨伐载入剑湾编年史册！',
+          '大地人骑士团与自由冒险者公会放下一切成见并肩结阵于四柱黑铁锁链之下，史诗般的联合讨伐载入长湾海岸编年史册！',
         effects: {
           prosperityDelta: 28,
           restoreShops: true,
@@ -4548,7 +4575,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_c11_volcanic_obsidian_blood_altar',
     category: 'WORLD_RAID_ANOMALY',
-    titleZh: '《黑曜血祭：活火山坡麓的熔岩沟渠邪神祭坛》',
+    titleZh: '火山黑曜破血坛',
     subtitleZh: '黑灰暗幕笼罩火山荒原，裂冠祭司引赤红岩浆灌入血祭石槽',
     summaryZh: '活火山坡麓黑曜邪神祭坛正引熔岩血祭，需截流破坛',
     briefZh: '活火山坡麓黑曜邪神祭坛正引熔岩血祭，需截流破坛',
@@ -4573,7 +4600,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c11_shatter_obsidian_sluice',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【破槽斩祭】突入黑曜刃碑阵劈碎四座骷髅熔岩导流釜',
+        labelZh: '【破槽斩祭】斩断导槽',
         shortLabelZh: '顶着火山灰烬突袭斩碎四尊血祭熔釜',
         summaryZh: '顶着火山灰烬突袭斩碎四尊血祭熔釜',
         resolutionNarrativeZh:
@@ -4594,7 +4621,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '奥秘',
         ability: 'INT',
         dc: 16,
-        labelZh: '【逆封火脉】改写祭坛玄武岩泄压铭文令熔岩沟渠凝固',
+        labelZh: '【逆封火脉】凝岩封渠',
         shortLabelZh: '逆转地热泄压铭文令血祭熔岩沟瞬间冷却凝固',
         summaryZh: '逆转地热泄压铭文令血祭熔岩沟瞬间冷却凝固',
         resolutionNarrativeZh:
@@ -4621,7 +4648,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         id: 'choice_c11_guild_inquisition_purge',
         approach: CHOICE_APPROACH_TYPES.GUILD_PRIVILEGE,
         minGuildRank: 'B',
-        labelZh: '【联军净火】凭B阶铭牌调遣矮人重盾卫与审判庭合围',
+        labelZh: '【联军净火】合围净火',
         shortLabelZh: '调度矮人耐火重盾阵正面碾平黑曜血祭坛',
         summaryZh: '调度矮人耐火重盾阵正面碾平黑曜血祭坛',
         resolutionNarrativeZh:
@@ -4641,7 +4668,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_c12_coastal_shipwreck_corsair_ambush',
     category: 'WORLD_RAID_ANOMALY',
-    titleZh: '《断桅鬼火滩：南部礁湾搁浅大帆船的海盗劫掠营》',
+    titleZh: '断桅礁湾剿海寇',
     subtitleZh: '咸腥夜雾漫过搁浅三桅残骸，黑帆海盗围着藏宝篝火分赃',
     summaryZh: '南部海岸沙滩搁浅巨舰盘踞黑帆海盗，劫扣远洋商货',
     briefZh: '南部海岸沙滩搁浅巨舰盘踞黑帆海盗，劫扣远洋商货',
@@ -4666,7 +4693,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c12_storm_broken_galleon_deck',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【登舰夺宝】借礁石掩护突袭断桅船壳斩落海盗旗',
+        labelZh: '【登舰夺宝】斩落贼旗',
         shortLabelZh: '突袭搁浅大帆船残骸甲板击溃黑帆海盗团',
         summaryZh: '突袭搁浅大帆船残骸甲板击溃黑帆海盗团',
         resolutionNarrativeZh:
@@ -4687,7 +4714,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '隐匿',
         ability: 'DEX',
         dc: 15,
-        labelZh: '【暗潮引药】潜行绕入底舱引爆受潮火药桶炸散匪帮',
+        labelZh: '【暗潮引药】炸散匪帮',
         shortLabelZh: '借海浪声潜入断船底舱引爆火药桶制造混乱',
         summaryZh: '借海浪声潜入断船底舱引爆火药桶制造混乱',
         resolutionNarrativeZh:
@@ -4713,7 +4740,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c12_buyout_privateer_charter',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【招安私掠】以二百金镑与烈酒买断航道护航私掠契',
+        labelZh: '【招安私掠】签护航契',
         shortLabelZh: '用金镑与补给将海盗收编为南洋商船护航队',
         summaryZh: '用金镑与补给将海盗收编为南洋商船护航队',
         requirements: {
@@ -4727,7 +4754,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           restoreShops: true,
           taxFreeContract: {
             contractId: 'contract_south_reef_corsair_escort',
-            titleZh: '《南洋暗礁海湾私掠船护航免劫契约》',
+            titleZh: '南洋礁湾护航契',
             settlementId: 'settlement_greyhaven_port',
             dailyDividendGold: 48,
             perkZh: '南部海岸航线永久免遭黑帆劫掠，每日获远洋香料护航分红 48 金镑',
@@ -4744,7 +4771,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_c13_undead_marsh_crypt_procession',
     category: 'WORLD_RAID_ANOMALY',
-    titleZh: '《冥火吊钟夜：黑沼古墓群的亡灵哭丧铁栅门》',
+    titleZh: '黑沼古墓冥钟夜',
     subtitleZh: '歪斜铁栅墓园枯树悬钟自鸣，幽绿冥火石亭涌出披甲尸潮',
     summaryZh: '亡灵黑沼边缘古墓群冥火暴涨，枯树丧钟唤醒尸潮',
     briefZh: '亡灵黑沼边缘古墓群冥火暴涨，枯树丧钟唤醒尸潮',
@@ -4769,7 +4796,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c13_sever_gallows_mourning_bell',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【斩钟灭焰】杀穿歪斜铁栅墓道劈落枯树唤魂铜钟',
+        labelZh: '【斩钟灭焰】劈碎冥钟',
         shortLabelZh: '突入古墓群斩落枯树吊钟并捣毁幽绿冥火石亭',
         summaryZh: '突入古墓群斩落枯树吊钟并捣毁幽绿冥火石亭',
         resolutionNarrativeZh:
@@ -4790,7 +4817,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '宗教',
         ability: 'WIS',
         dc: 15,
-        labelZh: '【安魂圣印】于铁栅墓门铭刻沉钟安魂律令超度亡者',
+        labelZh: '【安魂圣印】超度亡者',
         shortLabelZh: '以沉钟修道院安魂圣咏净化古墓群冥火瘴气',
         summaryZh: '以沉钟修道院安魂圣咏净化古墓群冥火瘴气',
         resolutionNarrativeZh:
@@ -4819,7 +4846,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_c14_orcish_highway_chokepoint_raid',
     category: 'WORLD_RAID_ANOMALY',
-    titleZh: '《巨木断路关：商队车路咽喉的铁颚兽人劫掠卡》',
+    titleZh: '商路拦木破劫卡',
     subtitleZh: '合抱巨木横拦帝国车路，破损商车旁铁笼囚禁行商护卫',
     summaryZh: '铁颚兽人伐倒巨木截断东境主车路，劫掠商车囚禁行商',
     briefZh: '铁颚兽人伐倒巨木截断东境主车路，劫掠商车囚禁行商',
@@ -4844,7 +4871,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c14_breach_timber_abatis_and_free_cages',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【破卡救囚】劈开拦路巨木鹿砦斩断铁笼锁链讨平督军',
+        labelZh: '【破卡救囚】讨平督军',
         shortLabelZh: '正面轰碎兽人拦路巨木关卡并救出铁囚笼行商',
         summaryZh: '正面轰碎兽人拦路巨木关卡并救出铁囚笼行商',
         resolutionNarrativeZh:
@@ -4865,7 +4892,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '察觉',
         ability: 'WIS',
         dc: 15,
-        labelZh: '【反夺重弩】绕上路侧高坡夺取兽人战利弩车反轰关卡',
+        labelZh: '【反夺重弩】反轰关卡',
         shortLabelZh: '识破坡顶暗哨夺取弩车居高临下轰塌劫道木栅',
         summaryZh: '识破坡顶暗哨夺取弩车居高临下轰塌劫道木栅',
         resolutionNarrativeZh:
@@ -4894,7 +4921,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_c15_alpine_mammoth_blizzard_totem',
     category: 'WORLD_RAID_ANOMALY',
-    titleZh: '《暴雪象牙环：极北雪山垭口的霜骸猛犸古阵》',
+    titleZh: '暴雪垭口巨兽环',
     subtitleZh: '八根参天猛犸巨牙环拱冰石祭阵，霜骸萨满呼唤白毛风灾',
     summaryZh: '极北雪山垭口霜骸蛮族催动猛犸象牙冰石阵封锁山口',
     briefZh: '极北雪山垭口霜骸蛮族催动猛犸象牙冰石阵封锁山口',
@@ -4919,7 +4946,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c15_topple_mammoth_totem_keystone',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【碎阵断牙】迎着白毛风暴突入古阵击碎主风眼冰石碑',
+        labelZh: '【碎阵断牙】击碎阵碑',
         shortLabelZh: '顶风突入猛犸象牙环核心震碎暴风雪阵眼冰碑',
         summaryZh: '顶风突入猛犸象牙环核心震碎暴风雪阵眼冰碑',
         resolutionNarrativeZh:
@@ -4940,7 +4967,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '求生',
         ability: 'WIS',
         dc: 16,
-        labelZh: '【借风破寒】调整猛犸骨幡迎风角令寒流反卷萨满本阵',
+        labelZh: '【借风破寒】突袭本阵',
         shortLabelZh: '转动象牙图腾导风骨幡令极寒风眼倒灌敌阵',
         summaryZh: '转动象牙图腾导风骨幡令极寒风眼倒灌敌阵',
         resolutionNarrativeZh:
@@ -4969,7 +4996,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_a07_plateau_nomad_kumis_caravanserai',
     category: 'CULINARY_DIPLOMACY',
-    titleZh: '《断层高原的圆顶毡帐：拴马桩与篝火马奶酒盟宴》',
+    titleZh: '高原毡帐马奶宴',
     subtitleZh: '三座白毡圆帐炊烟袅袅，与高原牧马氏族共饮热马奶酒换良驹',
     summaryZh: '断层高原草甸游牧毡帐营盘设马奶酒席，可缔结良驹互市契',
     briefZh: '断层高原草甸游牧毡帐营盘设马奶酒席，可缔结良驹互市契',
@@ -4990,7 +5017,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_a07_roast_highland_lamb_and_kumis',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【毡帐炙宴】以岩盐孜然猛火炙烤厚肋排佐马奶酒待客',
+        labelZh: '【毡帐炙宴】马奶迎宾',
         shortLabelZh: '在篝火毡帐前现烤焦香厚肋排与牧团共饮马奶酒',
         summaryZh: '在篝火毡帐前现烤焦香厚肋排与牧团共饮马奶酒',
         requirements: {
@@ -5005,7 +5032,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           prosperityDelta: 20,
           taxFreeContract: {
             contractId: 'contract_plateau_nomad_steed_fair',
-            titleZh: '《断层高原游牧毡帐良驹皮毛免税互市契》',
+            titleZh: '高原良驹互市契',
             settlementId: 'settlement_starfall_observatory',
             dailyDividendGold: 52,
             perkZh: '高原马匹、驮驴与毛毡贸易享免税通行，每日获牧团马市分红 52 金镑',
@@ -5023,7 +5050,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '驯兽',
         ability: 'WIS',
         dc: 14,
-        labelZh: '【拴马驯驹】于拴马桩前徒手安抚烈性头马赢得牧人敬重',
+        labelZh: '【拴马驯驹】牧人敬重',
         shortLabelZh: '以娴熟控缰手法驯服高原烈马折服牧马氏族',
         summaryZh: '以娴熟控缰手法驯服高原烈马折服牧马氏族',
         resolutionNarrativeZh:
@@ -5051,7 +5078,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_d07_lakeside_sunken_elven_causeway',
     category: 'OVERSKILL_ENLIGHTENMENT',
-    titleZh: '《半沉白石长堤：内陆大湖浅滩的古精灵水镜神庙》',
+    titleZh: '沉水长堤水镜庙',
     subtitleZh: '洁白凹槽石柱半浸澄澈湖水，踏水行剑顿悟无波居合',
     summaryZh: '内陆大湖浅滩浮现半沉古精灵白石神庙长堤，蕴藏水镜秘剑',
     briefZh: '内陆大湖浅滩浮现半沉古精灵白石神庙长堤，蕴藏水镜秘剑',
@@ -5072,7 +5099,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_d07_rippleless_water_iaido_trial',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【踏水无痕】沿半沉白石长堤疾掠连斩水镜幻影领悟秘剑',
+        labelZh: '【踏水无痕】领悟秘剑',
         shortLabelZh: '于浅滩白石柱廊间踏水试剑顿悟苍星连斩',
         summaryZh: '于浅滩白石柱廊间踏水试剑顿悟苍星连斩',
         resolutionNarrativeZh:
@@ -5092,7 +5119,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '历史',
         ability: 'INT',
         dc: 15,
-        labelZh: '【水下拓碑】潜入神庙莲座水盆拓印古精灵潮汐星历',
+        labelZh: '【水下拓碑】拓印星历',
         shortLabelZh: '解读半沉白石柱头上的古精灵星象水文铭刻',
         summaryZh: '解读半沉白石柱头上的古精灵星象水文铭刻',
         resolutionNarrativeZh:
@@ -5120,7 +5147,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_b07_abandoned_dwarven_quarry_reclaim',
     category: 'ROUND_TABLE_CONTRACT',
-    titleZh: '《深坑吊车复工契：西境山丘废弃矮人采石场的买断重组》',
+    titleZh: '废弃石坑复工契',
     subtitleZh: '阶梯采石深坑巨石散落，修复木制滑轮吊车重启花岗岩产线',
     summaryZh: '西境山丘矿脉废弃阶梯采石深坑亟待清剿魔像并买断复工',
     briefZh: '西境山丘矿脉废弃阶梯采石深坑亟待清剿魔像并买断复工',
@@ -5143,7 +5170,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_b07_capital_refit_derrick_cranes',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【注资复矿】投入二百四十金镑更换吊车铁链买断石场股权',
+        labelZh: '【注资复矿】入股石场',
         shortLabelZh: '出资重修双滑轮吊车并签署城防石料长期分红契',
         summaryZh: '出资重修双滑轮吊车并签署城防石料长期分红契',
         requirements: {
@@ -5157,7 +5184,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           restoreShops: true,
           taxFreeContract: {
             contractId: 'contract_west_quarry_ashlar_dividend',
-            titleZh: '《西境矮人阶梯采石场城防石材专供分红契》',
+            titleZh: '西境石材分红契',
             settlementId: 'settlement_copperanvil_hold',
             dailyDividendGold: 58,
             perkZh: '城防修缮与庄园石材扩建成本减免 20%，每日获采石场石料专供分红 58 金镑',
@@ -5171,7 +5198,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_b07_tactical_boulder_cover_sweep',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【借石清剿】依托坑底散落巨石掩体推进荡平占坑流寇',
+        labelZh: '【借石清剿】落石剿寇',
         shortLabelZh: '借散落切石掩体逐层突进肃清采石坑流寇',
         summaryZh: '借散落切石掩体逐层突进肃清采石坑流寇',
         resolutionNarrativeZh:
@@ -5190,7 +5217,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_c16_coastal_cliff_beacon_corsair_siege',
     category: 'WORLD_RAID_ANOMALY',
-    titleZh: '《断崖烽火围城：南洋海蚀崖顶的黑帆登崖夜袭》',
+    titleZh: '海崖烽火抗夜袭',
     subtitleZh: '海盗抓钩云梯攀附残破海防烽火台，亟待斩断登崖索重燃狼烟',
     summaryZh: '南部海蚀崖顶残破烽火台遭黑帆海盗搭云梯围攻，急需救援点燃警报烽火',
     briefZh: '南部海蚀崖顶残破烽火台遭黑帆海盗搭云梯围攻，急需救援点燃警报烽火',
@@ -5215,7 +5242,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c16_sever_grappling_ladders_relight_beacon',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【斩钩燃烽】沿崖顶胸墙横扫铁抓钩云梯并重燃海防烽火盆',
+        labelZh: '【斩钩燃烽】重燃烽火',
         shortLabelZh: '劈断崖缘黑帆登崖抓钩云梯并引燃烽火台警报烈焰',
         summaryZh: '劈断崖缘黑帆登崖抓钩云梯并引燃烽火台警报烈焰',
         resolutionNarrativeZh:
@@ -5236,7 +5263,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '巧手',
         ability: 'DEX',
         dc: 15,
-        labelZh: '【调炮轰礁】校准崖顶残存岸防臼炮俯射海湾接应海盗舢板',
+        labelZh: '【调炮轰礁】轰沉舢板',
         shortLabelZh: '修复崖顶岸防炮架俯射轰沉崖下黑帆接应突击艇',
         summaryZh: '修复崖顶岸防炮架俯射轰沉崖下黑帆接应突击艇',
         resolutionNarrativeZh:
@@ -5265,7 +5292,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_c17_river_ford_causeway_defense',
     category: 'WORLD_RAID_ANOMALY',
-    titleZh: '《古渡漫水石坝：主河浅滩桥头堡的涉水阻击战》',
+    titleZh: '古渡石坝涉水战',
     subtitleZh: '铁颚掠夺军涉过半淹鹅卵石漫水坝，两岸桥头哨堡铁链急绷',
     summaryZh: '主河浅滩古渡口半淹漫水石坝遭兽人强渡，需依托两岸桥头堡阻击',
     briefZh: '主河浅滩古渡口半淹漫水石坝遭兽人强渡，需依托两岸桥头堡阻击',
@@ -5290,7 +5317,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c17_winch_river_chain_and_sluice_surge',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【绞链开闸】摇起两岸拦河铁链并开启分水闸冲垮涉水敌阵',
+        labelZh: '【绞链开闸】洪峰冲阵',
         shortLabelZh: '拉起桥头堡拦河铁索并借上游急流将兽人冲下漫水石坝',
         summaryZh: '拉起桥头堡拦河铁索并借上游急流将兽人冲下漫水石坝',
         resolutionNarrativeZh:
@@ -5308,7 +5335,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c17_fortify_causeway_toll_charter',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【修坝立契】出资二百金镑加固分水尖墩换取渡口通行分成契',
+        labelZh: '【修坝立契】签通行契',
         shortLabelZh: '注资加固古渡漫水石坝与双岸桥头堡并签商队护渡分红契',
         summaryZh: '注资加固古渡漫水石坝与双岸桥头堡并签商队护渡分红契',
         requirements: {
@@ -5322,7 +5349,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           restoreShops: true,
           taxFreeContract: {
             contractId: 'contract_river_ford_causeway_passage',
-            titleZh: '《主河古渡漫水石坝商队护渡分红契》',
+            titleZh: '古渡石坝护渡契',
             settlementId: 'anchor_high_town',
             dailyDividendGold: 50,
             perkZh: '全境涉水渡口与石桥驿站补给免费，每日获商队护渡分红 50 金镑',
@@ -5339,7 +5366,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_c18_ruined_aqueduct_caravan_ambush',
     category: 'WORLD_RAID_ANOMALY',
-    titleZh: '《断拱高架引水渠：冲积平原巨柱阴影下的伏击破围》',
+    titleZh: '断拱水渠破伏战',
     subtitleZh: '十三米高古帝国双层断拱石柱投下修长阴影，流寇据守倾塌水槽',
     summaryZh: '冲积平原古帝国断拱高架引水渠巨柱群潜伏劫掠团，威胁平原粮道',
     briefZh: '冲积平原古帝国断拱高架引水渠巨柱群潜伏劫掠团，威胁平原粮道',
@@ -5364,7 +5391,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c18_pillar_leap_counter_ambush',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【借柱反伏】依托倾塌拱顶石掩体迂回攀上高架水槽肃清敌弓手',
+        labelZh: '【借柱反伏】清敌弓手',
         shortLabelZh: '穿插古引水渠方柱掩体攀顶夺取制高点反制伏击团',
         summaryZh: '穿插古引水渠方柱掩体攀顶夺取制高点反制伏击团',
         resolutionNarrativeZh:
@@ -5376,7 +5403,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           guildGp: 126,
           goldDelta: 375,
           xpDelta: 730,
-          items: [{ id: 'itm_imperial_aqueduct_keystone_charm', nameZh: '古帝国高架渠镇水拱心石徽', count: 1 }],
+          items: [{ id: 'itm_imperial_aqueduct_keystone_charm', nameZh: '古高架渠镇水石徽', count: 1 }],
         },
       },
       {
@@ -5385,7 +5412,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '奥秘',
         ability: 'INT',
         dc: 15,
-        labelZh: '【震裂悬渠】轰开上层蓄水石槽残栓令飞瀑倾泻冲乱敌军',
+        labelZh: '【震裂悬渠】冲乱敌军',
         shortLabelZh: '击穿高架引水渠残存蓄水槽令人工飞瀑浇灭敌军火矢',
         summaryZh: '击穿高架引水渠残存蓄水槽令人工飞瀑浇灭敌军火矢',
         resolutionNarrativeZh:
@@ -5414,7 +5441,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_c19_volcanic_lava_span_magma_titan',
     category: 'WORLD_RAID_ANOMALY',
-    titleZh: '《熔岩天梁巨神：东北活火山赤金岩浆河上的八十六米石梁决战》',
+    titleZh: '熔岩天梁战巨神',
     subtitleZh: '八十六米六方玄武岩天然石梁横跨沸腾岩浆河，熔火泰坦踏梁苏醒',
     summaryZh: '东北活火山熔岩河道上直径八十六米玄武岩天梁唤醒熔火巨神首领',
     briefZh: '东北活火山熔岩河道上直径八十六米玄武岩天梁唤醒熔火巨神首领',
@@ -5440,7 +5467,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c19_sunder_magma_titan_on_basalt_span',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【天梁讨神】于八十六米玄武岩巨梁开阔战台正面击溃熔火泰坦',
+        labelZh: '【天梁讨神】正面讨神',
         shortLabelZh: '在横跨岩浆河的八十六米玄武岩天梁战台展开团队决战斩灭泰坦',
         summaryZh: '在横跨岩浆河的八十六米玄武岩天梁战台展开团队决战斩灭泰坦',
         resolutionNarrativeZh:
@@ -5453,14 +5480,14 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           guildGp: 195,
           goldDelta: 680,
           xpDelta: 1280,
-          items: [{ id: 'itm_basalt_span_magma_titan_core', nameZh: '天梁熔火泰坦不灭赤金核', count: 1 }],
+          items: [{ id: 'itm_basalt_span_magma_titan_core', nameZh: '天梁泰坦赤金核', count: 1 }],
         },
       },
       {
         id: 'choice_c19_guild_rank_sluice_diversion_siege',
         approach: CHOICE_APPROACH_TYPES.GUILD_PRIVILEGE,
         minGuildRank: 'B',
-        labelZh: '【B级征召】调集矮人熔岩导流闸与重弩团截断泰坦地火补给',
+        labelZh: '【B级征召】地火补给',
         shortLabelZh: '凭B级以上冒险者权限调度熔岩分流闸抽干石梁下方地脉火源',
         summaryZh: '凭B级以上冒险者权限调度熔岩分流闸抽干石梁下方地脉火源',
         resolutionNarrativeZh:
@@ -5480,7 +5507,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_a08_chile_bactrian_naadam_fair',
     category: 'CULINARY_DIPLOMACY',
-    titleZh: '《敕勒双峰驼帮那达慕互市：风动转经筒下的炙烤驼峰与赤牙劫营》',
+    titleZh: '驼帮互市抗劫营',
     subtitleZh: '紫铜风动转经筒迎风飞旋，炙烤香料驼峰肉犒赏骑手共拒赤牙五兵种劫掠',
     summaryZh: '敕勒双峰驼帮在高原毡城举办那达慕互市，急需热食宴饮并击退赤牙兽人五兵种游骑',
     briefZh: '敕勒双峰驼帮在高原毡城举办那达慕互市，急需热食宴饮并击退赤牙兽人五兵种游骑',
@@ -5511,7 +5538,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_a08_roast_hump_feast_and_camel_pact',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【炙肉犒师】端出蜜汁香料烤肉盛宴激励驼帮骑手迎敌立契',
+        labelZh: '【炙肉犒师】迎敌立契',
         shortLabelZh: '烹制二星以上炙烤热食犒劳敕勒驼帮并签双峰重驼联运契',
         summaryZh: '烹制二星以上炙烤热食犒劳敕勒驼帮并签双峰重驼联运契',
         requirements: {
@@ -5526,7 +5553,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           prosperityDelta: 22,
           taxFreeContract: {
             contractId: 'contract_chile_bactrian_naadam_caravan',
-            titleZh: '《敕勒双峰驼帮那达慕跨原免税联运契》',
+            titleZh: '双峰驼帮联运契',
             settlementId: 'settlement_starfall_observatory',
             dailyDividendGold: 56,
             perkZh: '随行驮驴与双峰商驼负重上限提升 25%，每日获高原驼帮互市分红 56 金镑',
@@ -5549,7 +5576,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '宗教',
         ability: 'WIS',
         dc: 14,
-        labelZh: '【拨筒借风】顺风催动紫铜转经筒激荡高原罡风偏转敌军标枪',
+        labelZh: '【拨筒借风】偏转标枪',
         shortLabelZh: '校准游牧风动铜转经筒柱谐振风压，护佑那达慕营盘反击',
         summaryZh: '校准游牧风动铜转经筒柱谐振风压，护佑那达慕营盘反击',
         resolutionNarrativeZh:
@@ -5574,7 +5601,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_a08_cavalry_smash_redfang_five_arms',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【纵马破阵】率战马侧翼冲垮赤牙战鼓萨满与座狼枪兵编队',
+        labelZh: '【纵马破阵】冲散枪阵',
         shortLabelZh: '正面凿穿赤牙兽人五兵种混编劫营锋线斩落骨冠萨满战鼓',
         summaryZh: '正面凿穿赤牙兽人五兵种混编劫营锋线斩落骨冠萨满战鼓',
         resolutionNarrativeZh:
@@ -5593,7 +5620,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_b08_clockwork_expedition_relic_golem',
     category: 'ROUND_TABLE_CONTRACT',
-    titleZh: '《发条考古团遗迹魔像：蒸汽绞盘吊机下的太古青铜守卫协定》',
+    titleZh: '蒸汽吊机镇魔像',
     subtitleZh: '蒸汽锅炉绞盘吊起太古碑芯，暴走守护魔像与裂冠夺宝队双重逼近',
     summaryZh: '发条考古团以蒸汽绞盘吊机发掘泰坦碑芯时唤醒守护遗迹魔像，并遭裂冠铸铁重卫觊觎',
     briefZh: '发条考古团以蒸汽绞盘吊机发掘泰坦碑芯时唤醒守护遗迹魔像，并遭裂冠铸铁重卫觊觎',
@@ -5624,7 +5651,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_b08_fund_steam_derrick_patent_charter',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【注资换阀】投入二百六十金镑加固蒸汽绞盘并买断遗迹发掘专利',
+        labelZh: '【注资换阀】发掘专利',
         shortLabelZh: '出资或提供冷铁锭升级蒸汽绞盘吊机锁死敌方构装体并签专利契',
         summaryZh: '出资或提供冷铁锭升级蒸汽绞盘吊机锁死敌方构装体并签专利契',
         requirements: {
@@ -5638,7 +5665,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           restoreShops: true,
           taxFreeContract: {
             contractId: 'contract_clockwork_titan_relic_patent',
-            titleZh: '《发条考古团泰坦齿轮专利与构装体护卫分红契》',
+            titleZh: '发条护卫分红契',
             settlementId: 'settlement_copperanvil_hold',
             dailyDividendGold: 62,
             perkZh: '机关修缮与工坊附魔耗材减免 20%，每日获发条考古团专利分红 62 金镑',
@@ -5660,7 +5687,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '奥秘',
         ability: 'INT',
         dc: 15,
-        labelZh: '【律令覆写】敲击碑芯青铜音叉重编守护遗迹魔像敌我识别码',
+        labelZh: '【律令覆写】改识别码',
         shortLabelZh: '破译第一纪元发条律令让守护魔像反戈歼灭裂冠重弩与戟卫',
         summaryZh: '破译第一纪元发条律令让守护魔像反戈歼灭裂冠重弩与戟卫',
         resolutionNarrativeZh:
@@ -5686,7 +5713,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_b08_derrick_hoist_tactical_crush',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【甩链破甲】操纵蒸汽绞盘吊臂摆荡巨石砸碎裂冠铸铁魔像',
+        labelZh: '【甩链破甲】击破魔像',
         shortLabelZh: '借蒸汽绞盘吊机悬链配重正面击毁裂冠炼狱铸铁魔像编队',
         summaryZh: '借蒸汽绞盘吊机悬链配重正面击毁裂冠炼狱铸铁魔像编队',
         resolutionNarrativeZh:
@@ -5705,7 +5732,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_a09_mistfen_apothecary_hundred_herbs',
     category: 'CULINARY_DIPLOMACY',
-    titleZh: '《草泽药师百草集：蒸汽炼金冷凝塔的辟瘴灵汤与沉钟五兵种驱散》',
+    titleZh: '草泽药集辟瘴战',
     subtitleZh: '锤纹紫铜蒸馏釜凝出清瘴甘露，亟待熬制百草药膳抵御黑沼亡灵五兵种',
     summaryZh: '迷泽百草药师聚落架设蒸汽炼金冷凝塔提纯辟瘴汤剂，需击退逼近河湾的沉钟亡灵五兵种',
     briefZh: '迷泽百草药师聚落架设蒸汽炼金冷凝塔提纯辟瘴汤剂，需击退逼近河湾的沉钟亡灵五兵种',
@@ -5738,7 +5765,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_a09_brew_hundred_herb_antidote_broth',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【药膳融釜】将热汤佳肴兑入冷凝塔百草精露熬制辟瘴醒神煲',
+        labelZh: '【药膳融釜】熬辟瘴汤',
         shortLabelZh: '以二星以上热汤料理调和蒸汽冷凝原液净化全集市瘟疫瘴气',
         summaryZh: '以二星以上热汤料理调和蒸汽冷凝原液净化全集市瘟疫瘴气',
         requirements: {
@@ -5754,7 +5781,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           restoreShops: true,
           taxFreeContract: {
             contractId: 'contract_mistfen_hundred_herbs_apothecary',
-            titleZh: '《迷泽草泽药师百草集灵药直供分红契》',
+            titleZh: '草泽灵药分红契',
             settlementId: 'anchor_sunken_abbey',
             dailyDividendGold: 50,
             perkZh: '治疗药剂与解毒草药采购享七五折，每日获百草集药材分红 50 金镑',
@@ -5777,7 +5804,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '自然',
         ability: 'WIS',
         dc: 14,
-        labelZh: '【调压喷雾】校准塔顶离心飞球阀释放高压艾草圣露雾障',
+        labelZh: '【调压喷雾】喷洒圣露',
         shortLabelZh: '精准调控草泽蒸汽炼金冷凝塔压力冲散丧钟死灵巫师冥雾',
         summaryZh: '精准调控草泽蒸汽炼金冷凝塔压力冲散丧钟死灵巫师冥雾',
         resolutionNarrativeZh:
@@ -5802,7 +5829,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_a09_shatter_sunken_bell_five_unit_phalanx',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【破盾斩骑】正面击碎万骨塔盾重步兵阵线并斩落断头台死骑',
+        labelZh: '【破盾斩骑】斩断头骑',
         shortLabelZh: '强突万骨塔盾防线优先击杀沉钟断头台重装死骑与提灯缚灵',
         summaryZh: '强突万骨塔盾防线优先击杀沉钟断头台重装死骑与提灯缚灵',
         resolutionNarrativeZh:
@@ -5821,7 +5848,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_d08_astral_monastery_orrery_conjunction',
     category: 'OVERSKILL_ENLIGHTENMENT',
-    titleZh: '《云顶观星苦修院：黄铜浑天转仪的岁差合相与霜骸五兵种破冰战》',
+    titleZh: '云顶观星破冰战',
     subtitleZh: '三环黄铜浑天转仪映出百年星轨合相，霜骸巨魔五兵种趁暴雪叩关',
     summaryZh: '星穹山岳观星苦修院运转黄铜浑天转仪观测岁差合相，需抵御霜骸雪巨魔五兵种突袭',
     briefZh: '星穹山岳观星苦修院运转黄铜浑天转仪观测岁差合相，需抵御霜骸雪巨魔五兵种突袭',
@@ -5857,7 +5884,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '奥秘',
         ability: 'INT',
         dc: 15,
-        labelZh: '【合相悟剑】拨正黄铜浑天转仪赤道环引星辉破去寒霜女巫暴雪障',
+        labelZh: '【合相悟剑】剑破雪障',
         shortLabelZh: '校准星穹黄铜浑天转仪三环合相，借星轨折光顿悟口传秘技',
         summaryZh: '校准星穹黄铜浑天转仪三环合相，借星轨折光顿悟口传秘技',
         resolutionNarrativeZh:
@@ -5888,7 +5915,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_d08_repel_frostbone_five_arm_assault',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【巨石破槌】借十二符文石柱卡位阻截冰岩巨魔碎骨者与霜魇猎手',
+        labelZh: '【巨石破槌】反击猎手',
         shortLabelZh: '依托石阵夹角分割霜骸五兵种锋线，击溃冰岩巨魔与猎鲸骨矛手',
         summaryZh: '依托石阵夹角分割霜骸五兵种锋线，击溃冰岩巨魔与猎鲸骨矛手',
         resolutionNarrativeZh:
@@ -5905,7 +5932,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         id: 'choice_d08_guild_charter_alpine_beacon_relay',
         approach: CHOICE_APPROACH_TYPES.GUILD_PRIVILEGE,
         minGuildRank: 'C',
-        labelZh: '【C级协防】调拨霜松巡林卫重弩哨队与苦修院共建雪垭星象预警网',
+        labelZh: '【C级协防】布预警网',
         shortLabelZh: '凭C级以上公会权限促成巡林卫与星穹苦修院联防夹击霜骸军',
         summaryZh: '凭C级以上公会权限促成巡林卫与星穹苦修院联防夹击霜骸军',
         resolutionNarrativeZh:
@@ -5924,7 +5951,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_e07_freeport_league_blacksail_cove_convoy',
     category: 'ADVENTURER_CAMARADERIE',
-    titleZh: '《灰帆自由港盟护航令：海湾绞盘灯塔与黑帆五兵种私掠团截击》',
+    titleZh: '灰帆灯塔护航战',
     subtitleZh: '黑帆燧发枪船长率海妖祭司与重炮手五兵种封锁避风港航道',
     summaryZh: '自由行商与海湾港盟商船队在灰帆崖顶灯塔外遭黑帆海盗五兵种围堵，亟待解围',
     briefZh: '自由行商与海湾港盟商船队在灰帆崖顶灯塔外遭黑帆海盗五兵种围堵，亟待解围',
@@ -5957,7 +5984,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_e07_capstan_crane_sweep_blacksail_boarders',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【旋吊破网】推动海岸码头旋转绞盘吊臂横扫捕网手并直取燧发枪船长',
+        labelZh: '【旋吊破网】突袭船长',
         shortLabelZh: '借旋转货运吊臂砸散黑礁捕网手与重炮手，正面击败黑帆五兵种',
         summaryZh: '借旋转货运吊臂砸散黑礁捕网手与重炮手，正面击败黑帆五兵种',
         resolutionNarrativeZh:
@@ -5974,13 +6001,13 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           guildGp: 116,
           goldDelta: 355,
           xpDelta: 650,
-          items: [{ id: 'itm_greysail_brass_sextant', nameZh: '灰帆港盟古铜航海六分仪', count: 1 }],
+          items: [{ id: 'itm_greysail_brass_sextant', nameZh: '灰帆古铜六分仪', count: 1 }],
         },
       },
       {
         id: 'choice_e07_underwrite_freeport_convoy_insurance',
         approach: CHOICE_APPROACH_TYPES.CRAFT_DELIVERY,
-        labelZh: '【护航入股】注资二百二十金镑装备港盟护航快船换取海湾关税分红',
+        labelZh: '【护航入股】关税分红',
         shortLabelZh: '投入资金补齐自由港盟岸防链弹并签署南洋香料航线分红契',
         summaryZh: '投入资金补齐自由港盟岸防链弹并签署南洋香料航线分红契',
         requirements: {
@@ -5994,7 +6021,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
             restoreShops: true,
             taxFreeContract: {
               contractId: 'contract_greysail_freeport_maritime_dividend',
-              titleZh: '《灰帆自由港盟海湾香料航线护航分红契》',
+              titleZh: '灰帆航线分红契',
               settlementId: 'settlement_greyhaven_port',
               dailyDividendGold: 58,
               perkZh: '沿海港口船票与远洋特产采购减免 20%，每日获海湾港盟航运分红 58 金镑',
@@ -6015,7 +6042,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '察觉',
         ability: 'WIS',
         dc: 15,
-        labelZh: '【辨音破雾】识破暗礁海妖幻音方位并以铜镜灯号引商船避礁入港',
+        labelZh: '【辨音破雾】避礁入港',
         shortLabelZh: '看穿暗礁海妖唤潮祭司声源，点亮引航灯号令商船零伤亡进港',
         summaryZh: '看穿暗礁海妖唤潮祭司声源，点亮引航灯号令商船零伤亡进港',
         resolutionNarrativeZh:
@@ -6043,7 +6070,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
   {
     id: 'enc_c20_cinder_five_arm_inquisition_patrol_ambush',
     category: 'WORLD_RAID_ANOMALY',
-    titleZh: '《五兵种混编烬冠审判巡逻队伏击：翠环古橡圣林边的黑曜猎巫围猎》',
+    titleZh: '圣林边陲破审判',
     subtitleZh: '黑曜铁冠审判祭司率戟卫、重弩、魔像与双刃刺客五兵种设伏圣林古道',
     summaryZh: '五兵种混编烬冠审判巡逻队在翠环德鲁伊圣林外围构筑战壕伏击圈，企图焚毁古橡灵脉',
     briefZh: '五兵种混编烬冠审判巡逻队在翠环德鲁伊圣林外围构筑战壕伏击圈，企图焚毁古橡灵脉',
@@ -6078,7 +6105,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
       {
         id: 'choice_c20_counter_ambush_shatter_five_arm_patrol',
         approach: CHOICE_APPROACH_TYPES.MARTIAL_TACTICAL,
-        labelZh: '【破伏夺弩】先揪出侧翼狂信刺客再夺重型弩炮轰穿铸铁魔像与审判祭司',
+        labelZh: '【破伏夺弩】强袭祭司',
         shortLabelZh: '针对五兵种混编烬冠巡逻队弱点逐个击破，夺取阵地弩炮反杀祭司',
         summaryZh: '针对五兵种混编烬冠巡逻队弱点逐个击破，夺取阵地弩炮反杀祭司',
         resolutionNarrativeZh:
@@ -6095,7 +6122,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
           guildGp: 142,
           goldDelta: 420,
           xpDelta: 820,
-          items: [{ id: 'itm_cinder_inquisitor_obsidian_seal', nameZh: '黑曜铁冠审判官断罪徽记', count: 1 }],
+          items: [{ id: 'itm_cinder_inquisitor_obsidian_seal', nameZh: '黑曜铁冠断罪徽记', count: 1 }],
         },
       },
       {
@@ -6104,7 +6131,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         skill: '自然',
         ability: 'WIS',
         dc: 15,
-        labelZh: '【古橡缠根】共鸣翠环母树地脉唤起铁棘古根锁死魔像与重甲戟卫',
+        labelZh: '【古橡缠根】缠缚戟卫',
         shortLabelZh: '引动翠环圣林根须缠绕烬冠重甲前排，瓦解五兵种协同火力网',
         summaryZh: '引动翠环圣林根须缠绕烬冠重甲前排，瓦解五兵种协同火力网',
         resolutionNarrativeZh:
@@ -6135,7 +6162,7 @@ const RAW_WORLD_ENCOUNTERS_LIST = [
         id: 'choice_c20_guild_griffon_and_warden_pincer',
         approach: CHOICE_APPROACH_TYPES.GUILD_PRIVILEGE,
         minGuildRank: 'C',
-        labelZh: '【C级空地合围】召请狮鹫巡空骑与翠环树卫自高空俯冲拔除重弩阵地',
+        labelZh: '飞骑树卫空地合围',
         shortLabelZh: '凭C级以上公会权限呼叫狮鹫空袭压制火山灰重弩手并合围审判官',
         summaryZh: '凭C级以上公会权限呼叫狮鹫空袭压制火山灰重弩手并合围审判官',
         resolutionNarrativeZh:
@@ -6173,8 +6200,8 @@ const V18_CLASSIC_TWENTY_ISEKAI_ENRICHMENTS = [
     "sagaShortId": "saga_01",
     "sagaThreadId": "saga_01_golden_country_chef",
     "sagaTargetNodeId": "saga_01_node_1_tavern_ballad",
-    "narrative": "深秋的冷雨顺着碎石水车峡谷两侧陡峭的板岩断崖滑落，将青石古道洗得泛起一层幽暗水光。在临时支起的湿帆布棚下，大地人边防巡骑分队长康拉德正用匕首削下一块干硬如榆木屑的军需黑麦饼，面无表情地泡进兑了冷溪水的锡碗里。几名还不满二十岁的年轻枪兵蹲在冒着青烟的湿柴堆旁瑟瑟发抖，连盔甲缝隙里渗出的雨水都带着刺骨寒意。自异界灾变将冒险者与大地人的命运捆绑在这片剑湾边疆以来，边防军始终对那些死而复生、行事跳脱的异界冒险者怀着深深的戒备，甚至固执地认为食物不过是维持行军体力的无味饲料。然而当你走近营火，敏锐的嗅觉却捕捉到康拉德腰间皮囊里残留的一缕宫廷鼠尾草与岩盐碎屑——那分明是当年王都御膳房总厨雷蒙遭贬谪前改良行军口粮时留下的老配方余韵。雨水敲打着铸铁锅盖叮当作响，溪畔肥美的翠峡鳟鱼正逆流跃出水面，林缘的霜甜野葱与走路菇幼株散发着清冽土香。只要一口翻滚着奶白汤汁的真材实料铁锅热汤，或是看穿那份尘封军粮配方的真眼鉴识，便足以融化横亘在异界旅人与边疆铁骑之间的坚冰。湿冷山风吹得巡骑们肩头的灰狼毛披风猎猎作响，几匹战马也在拴马桩旁不安地喷着白气，整座峡谷哨卡都在期盼一缕能驱散秋夜阴霾的人间烟火与热汤暖意。",
-    "priorSagaEcho": "你想起碎石驿酒馆里鲁特弹唱的《金勺流放曲》与矮人森西的水车屋手记，一眼认出康拉德皮囊里的鼠尾草正是雷蒙总厨早年赠予边防老兵的护胃秘方。",
+    "narrative": "深秋的冷雨顺着碎石水车峡谷两侧陡峭的板岩断崖滑落，将青石古道洗得泛起一层幽暗水光。在临时支起的湿帆布棚下，大地人边防巡骑分队长康拉德正用匕首削下一块干硬如榆木屑的军需黑麦饼，面无表情地泡进兑了冷溪水的锡碗里。几名还不满二十岁的年轻枪兵蹲在冒着青烟的湿柴堆旁瑟瑟发抖，连盔甲缝隙里渗出的雨水都带着刺骨寒意。自异界灾变将冒险者与大地人的命运捆绑在这片长湾海岸边疆以来，边防军始终对那些死而复生、行事跳脱的异界冒险者怀着深深的戒备，甚至固执地认为食物不过是维持行军体力的无味饲料。然而当你走近营火，敏锐的嗅觉却捕捉到康拉德腰间皮囊里残留的一缕宫廷鼠尾草与岩盐碎屑——那分明是当年王都御膳房总厨雷蒙遭贬谪前改良行军口粮时留下的老配方余韵。雨水敲打着铸铁锅盖叮当作响，溪畔肥美的翠峡鳟鱼正逆流跃出水面，林缘的霜甜野葱与走路菇幼株散发着清冽土香。只要一口翻滚着奶白汤汁的真材实料铁锅热汤，或是看穿那份尘封军粮配方的真眼鉴识，便足以融化横亘在异界旅人与边疆铁骑之间的坚冰。湿冷山风吹得巡骑们肩头的灰狼毛披风猎猎作响，几匹战马也在拴马桩旁不安地喷着白气，整座峡谷哨卡都在期盼一缕能驱散秋夜阴霾的人间烟火与热汤暖意。",
+    "priorSagaEcho": "你想起碎石驿酒馆里鲁特弹唱的《金勺流放曲》与矮人厨师芙兰的水车屋手记，一眼认出康拉德皮囊里的鼠尾草正是雷蒙总厨早年赠予边防老兵的护胃秘方。",
     "extraChoice": {
       "id": "choice_a01_true_sight_royal_ration_appraisal",
       "approach": "SKILL_CHECK_D20",
@@ -6183,7 +6210,7 @@ const V18_CLASSIC_TWENTY_ISEKAI_ENRICHMENTS = [
       "skill": "调查",
       "ability": "INT",
       "dc": 12,
-      "labelZh": "【真眼鉴粮】看穿康拉德皮囊中雷蒙御厨早年留下的护胃香料暗记",
+      "labelZh": "【真眼鉴粮】香料暗记",
       "shortLabelZh": "凭真眼辨认出御厨雷蒙早年改良军粮的鼠尾草配方",
       "summaryZh": "凭真眼辨认出御厨雷蒙早年改良军粮的鼠尾草配方",
       "resolutionNarrativeZh": "你透过单镜微光指出康拉德香料袋内侧的御膳房火漆残印，准确说出雷蒙总厨当年拒下慢性毒药前的温胃汤方。老队长震惊地握住你的手，不仅放下全部戒备，还将珍藏的《边防野炊香料抄本》郑重赠予你！",
@@ -6233,7 +6260,7 @@ const V18_CLASSIC_TWENTY_ISEKAI_ENRICHMENTS = [
       "skill": "洞察",
       "ability": "WIS",
       "dc": 14,
-      "labelZh": "【真眼识器】道破银盘底部的旧御膳房编号并提及雷蒙总厨近况",
+      "labelZh": "【真眼识器】探问总厨",
       "shortLabelZh": "凭真眼认出内廷旧御膳房银盘印记，以故人茶礼打动特使",
       "summaryZh": "凭真眼认出内廷旧御膳房银盘印记，以故人茶礼打动特使",
       "resolutionNarrativeZh": "你轻声指出银盘边缘磨损的百合花暗刻正是雷蒙御厨掌勺时代的内廷编号，并透露老御厨如今仍在潜心钻研百味食谱。科尔温子爵神色骤然柔和，长叹一声盖下减税火漆印，还托你向故人带去上品红茶！",
@@ -6250,7 +6277,7 @@ const V18_CLASSIC_TWENTY_ISEKAI_ENRICHMENTS = [
         "items": [
           {
             "id": "unappraised_relic_tarnished_golden_spoon",
-            "nameZh": "蒙尘的暗金餐勺（未鉴定遗物）",
+            "nameZh": "蒙尘暗金古餐勺",
             "count": 1
           }
         ]
@@ -6283,7 +6310,7 @@ const V18_CLASSIC_TWENTY_ISEKAI_ENRICHMENTS = [
       "skill": "历史",
       "ability": "INT",
       "dc": 14,
-      "labelZh": "【真眼鉴砖】辨识矮人灶台下垫脚的太古迷宫泥瓦匠榫卯母砖",
+      "labelZh": "【真眼鉴砖】榫卯母砖",
       "shortLabelZh": "凭真眼识破太古石匠母砖暗码，指点矿工无损拆解迷宫封门石",
       "summaryZh": "凭真眼识破太古石匠母砖暗码，指点矿工无损拆解迷宫封门石",
       "resolutionNarrativeZh": "你蹲下身拂去煤灰，用真眼点出灰岩砖侧面的三道楔形音叉槽——只需轻敲共振点，副井封门石便会自行滑开而无需蛮力硬砸！巴林长老惊为天人，当即拍板复工并奉上祖传石匠秘卷与烈麦佳酿！",
@@ -6333,7 +6360,7 @@ const V18_CLASSIC_TWENTY_ISEKAI_ENRICHMENTS = [
       "skill": "宗教",
       "ability": "WIS",
       "dc": 13,
-      "labelZh": "【真眼鉴痕】勘验白百合拴马桩上的幽冥冥火余温与圣盐结界",
+      "labelZh": "【真眼鉴痕】圣盐结界",
       "shortLabelZh": "凭真眼证明雨夜无头黑骑实为暗中驱散尸潮的昔日圣骑士守护者",
       "summaryZh": "凭真眼证明雨夜无头黑骑实为暗中驱散尸潮的昔日圣骑士守护者",
       "resolutionNarrativeZh": "你以真眼向奥古斯丁院长揭示拴马桩四周残留的剑痕——那位无头骑士每逢雨夜都在外围替修道院斩断逼近的沉钟尸潮！老院长老泪纵横，当即为你开启修道院秘藏圣盐库并传授雨夜安魂祝词！",
@@ -6380,7 +6407,7 @@ const V18_CLASSIC_TWENTY_ISEKAI_ENRICHMENTS = [
       "approach": "GUILD_PRIVILEGE",
       "isekaiPathType": "DIPLOMATIC_ALLIANCE_PRIVILEGE",
       "minGuildRank": "D",
-      "labelZh": "【铭牌驼邮】凭公会D阶铭牌与金角一角兔预警签订跨陆暴雪驼邮联防契",
+      "labelZh": "【铭牌驼邮】签驼邮契",
       "shortLabelZh": "解读金角一角兔寒潮预警，以公会信用与敕勒驼帮缔结双峰驼驿盟约",
       "summaryZh": "解读金角一角兔寒潮预警，以公会信用与敕勒驼帮缔结双峰驼驿盟约",
       "resolutionNarrativeZh": "你指明金角一角兔耳尖微颤预示北山口三日内必有白灾雪崩，随即出示赤钢铭牌与巴图鲁汗王签下《跨陆双峰驼邮与雪线救援盟契》，驼帮提前转移主力并协同巡林卫将偷袭的赤牙兽人引入空营全歼！",
@@ -6388,7 +6415,7 @@ const V18_CLASSIC_TWENTY_ISEKAI_ENRICHMENTS = [
         "prosperityDelta": 22,
         "taxFreeContract": {
           "contractId": "contract_chile_camel_post_relay",
-          "titleZh": "《敕勒双峰驼邮与金角信使跨陆专递契》",
+          "titleZh": "双峰驼邮专递契",
           "settlementId": "settlement_copperanvil_hold",
           "dailyDividendGold": 52,
           "perkZh": "高原驼帮商队负重补给折扣 20%，每日获得跨陆驼邮分红 52 金镑"
@@ -6421,7 +6448,7 @@ const V18_CLASSIC_TWENTY_ISEKAI_ENRICHMENTS = [
       "skill": "医药",
       "ability": "WIS",
       "dc": 14,
-      "labelZh": "【真眼萃药】以真眼剥离曼德拉草惊啸毒腺提纯高阶辟瘴圣露",
+      "labelZh": "【真眼萃药】辟瘴圣露",
       "shortLabelZh": "精准剔除曼德拉草音爆结节，萃取出克制亡灵冥雾的金色药雾",
       "summaryZh": "精准剔除曼德拉草音爆结节，萃取出克制亡灵冥雾的金色药雾",
       "resolutionNarrativeZh": "你在单镜灵视下三刀剔除曼德拉根须内的音爆气囊，将其纯阳草木精粹注入蒸汽冷凝塔！喷涌而出的金绿药雾令逼近木桥的沉钟亡灵铠甲滋滋冒烟溃散而逃，莫甘娜欣喜若狂地奉上秘制隔音耳罩与百草秘典！",
@@ -6482,7 +6509,7 @@ const V18_CLASSIC_TWENTY_ISEKAI_ENRICHMENTS = [
       "skill": "察觉",
       "ability": "WIS",
       "dc": 14,
-      "labelZh": "【真眼探箱】敲击共鸣揭穿免检樟木箱实为吞银寄居蟹宝箱怪",
+      "labelZh": "【真眼探箱】识破伪箱",
       "shortLabelZh": "凭真眼揪出霍克与黑帆勾结驯养的吞银拟态箱，人赃并获",
       "summaryZh": "凭真眼揪出霍克与黑帆勾结驯养的吞银拟态箱，人赃并获",
       "resolutionNarrativeZh": "你屈指轻弹樟木箱锁扣，真眼精准锁定其甲壳神经节！受惊的寄居蟹宝箱怪猛地掀盖吐出二十锭盖有四国税印的赃银，满场行商哗然！巡境督察当场罢免霍克，授予你铁棘官道永久免检通关金牌！",
@@ -6530,7 +6557,7 @@ const V18_CLASSIC_TWENTY_ISEKAI_ENRICHMENTS = [
       "approach": "GUILD_PRIVILEGE",
       "isekaiPathType": "DIPLOMATIC_ALLIANCE_PRIVILEGE",
       "minGuildRank": "C",
-      "labelZh": "【C阶盐盟】以公会精银铭牌签发《幽暗蕈窟静音保护区与平价岩盐直供契》",
+      "labelZh": "【C阶盐盟】签直供契",
       "shortLabelZh": "划定天坑外围静音禁锣保护带，换取蕈人高品质井盐长期平价直供",
       "summaryZh": "划定天坑外围静音禁锣保护带，换取蕈人高品质井盐长期平价直供",
       "resolutionNarrativeZh": "你以C阶公会铭牌立下静音界碑，严禁任何商队在天坑三百步内鸣锣喧哗，并引入草泽药师吸音苔幕。普洛斯长老感动地散播祝福孢子，与公会签下永久平价荧光岩盐直供盟约，黑市囤盐商血本无归！",
@@ -6538,7 +6565,7 @@ const V18_CLASSIC_TWENTY_ISEKAI_ENRICHMENTS = [
         "prosperityDelta": 21,
         "taxFreeContract": {
           "contractId": "contract_myconid_rock_salt_direct",
-          "titleZh": "《幽暗蕈人荧光井盐平价直供盟契》",
+          "titleZh": "荧光井盐直供契",
           "settlementId": "settlement_myconid_grotto",
           "dailyDividendGold": 48,
           "perkZh": "全大陆烹饪腌制岩盐零关税供应，每日获得盐业期货清算分红 48 金镑"
@@ -6571,7 +6598,7 @@ const V18_CLASSIC_TWENTY_ISEKAI_ENRICHMENTS = [
       "skill": "奥秘",
       "ability": "INT",
       "dc": 15,
-      "labelZh": "【真眼校表】以真眼读取星野留下的擒纵摆频密码令太古魔像倒戈护营",
+      "labelZh": "【真眼校表】倒戈护营",
       "shortLabelZh": "破译背甲上的异界钟表调速公式，令青铜魔像瞬间锁定并击退裂冠夺宝队",
       "summaryZh": "破译背甲上的异界钟表调速公式，令青铜魔像瞬间锁定并击退裂冠夺宝队",
       "resolutionNarrativeZh": "你透过真眼精准拨动魔像胸口第三枚星轮至六十赫兹谐振位，魔像双眸骤然亮起澄澈星蓝，发出一声低沉悦耳的报时钟鸣，反手一记回旋铜盾将偷袭的裂冠五兵种夺宝队扫出壕沟！海姆达尔激动地将出土的星野手稿拓本赠予你！",
@@ -6589,7 +6616,7 @@ const V18_CLASSIC_TWENTY_ISEKAI_ENRICHMENTS = [
         "items": [
           {
             "id": "unappraised_relic_mad_mage_armillary",
-            "nameZh": "锈蚀的星象铜环（未鉴定遗物）",
+            "nameZh": "锈蚀星象古铜环",
             "count": 1
           }
         ]
@@ -6629,7 +6656,7 @@ const V18_CLASSIC_TWENTY_ISEKAI_ENRICHMENTS = [
       "approach": "GUILD_PRIVILEGE",
       "isekaiPathType": "DIPLOMATIC_ALLIANCE_PRIVILEGE",
       "minGuildRank": "C",
-      "labelZh": "【C阶护水令】凭公会权限叫停无差别焚烧，率水工封堵沉没染坊酸缸并放归净水史莱姆",
+      "labelZh": "【C阶护水】净化水胶",
       "shortLabelZh": "制止审判庭误杀益兽，封死地下染坊漏酸口并签署翡翠史莱姆护水公约",
       "summaryZh": "制止审判庭误杀益兽，封死地下染坊漏酸口并签署翡翠史莱姆护水公约",
       "resolutionNarrativeZh": "你高举精银铭牌挡在火铳队前，出示暗渠酸度检测铁证并率领矮人水工潜入涵洞封死染坊漏酸阀！恢复澄澈的翡翠史莱姆群在短短半个时辰内便将残留浮污吞食一空，水工们欢呼着联名请愿为净水史莱姆立碑保护！",
@@ -6668,7 +6695,7 @@ const V18_CLASSIC_TWENTY_ISEKAI_ENRICHMENTS = [
       "id": "choice_c06_true_sight_blood_vow_purification",
       "approach": "CRAFT_DELIVERY",
       "isekaiPathType": "MONSTER_CUISINE_FEEDING",
-      "labelZh": "【圣盐暖奠】撒出修道院净魂圣盐并奉上温热麦芽圣餐汤安抚百年守夜英魂",
+      "labelZh": "【圣盐暖奠】守夜英魂",
       "shortLabelZh": "以净魂圣盐切断邪晶操控，用温热守夜汤食送别百年前的护院副骑士长",
       "summaryZh": "以净魂圣盐切断邪晶操控，用温热守夜汤食送别百年前的护院副骑士长",
       "requirements": {
@@ -6721,7 +6748,7 @@ const V18_CLASSIC_TWENTY_ISEKAI_ENRICHMENTS = [
       "id": "choice_c08_dragon_ gourmet_flambe_diplomacy",
       "approach": "CRAFT_DELIVERY",
       "isekaiPathType": "MONSTER_CUISINE_FEEDING",
-      "labelZh": "【龙焰飨宴】拔除邪能毒桩并按古龙语七分火候奉上蜂蜜迷迭香炙烤巨兽排",
+      "labelZh": "【龙焰飨宴】炙巨兽排",
       "shortLabelZh": "看穿古龙护食本意，以顶级龙焰炙烤料理换取古红龙王的云端赐福与龙心火晶",
       "summaryZh": "看穿古龙护食本意，以顶级龙焰炙烤料理换取古红龙王的云端赐福与龙心火晶",
       "requirements": {
@@ -6761,7 +6788,7 @@ const V18_CLASSIC_TWENTY_ISEKAI_ENRICHMENTS = [
           },
           {
             "id": "scroll_isekai_dragon_steak_flambe_recipe",
-            "nameZh": "异界秘卷：龙焰封煎古龙排食谱",
+            "nameZh": "龙焰煎龙排秘谱",
             "count": 1
           }
         ]
@@ -6785,7 +6812,7 @@ const V18_CLASSIC_TWENTY_ISEKAI_ENRICHMENTS = [
       "skill": "洞察",
       "ability": "WIS",
       "dc": 13,
-      "labelZh": "【真眼观剑】看穿锈剑护手上的灰旗三营铭文并以军礼承接口传剑意",
+      "labelZh": "【真眼观剑】口传剑意",
       "shortLabelZh": "辨认出五十年前灰旗营教官佩剑，以战友羁绊共鸣直接顿悟拔刀术精髓",
       "summaryZh": "辨认出五十年前灰旗营教官佩剑，以战友羁绊共鸣直接顿悟拔刀术精髓",
       "resolutionNarrativeZh": "你以真眼看清锈蚀护手下那行小字——灰旗三营教官雷恩，当即立正行旧式步兵礼，承诺必助独臂老兵马库斯魂归故里！残魂眼眶泛起清光，将毕生拔刀术心法毫无保留地烙入你的剑骨之中，含笑化作清风消散！",
@@ -6830,7 +6857,7 @@ const V18_CLASSIC_TWENTY_ISEKAI_ENRICHMENTS = [
         "skill": "调查",
         "ability": "INT",
         "dc": 14,
-        "labelZh": "【真眼鉴镜】借湖面折射角以真眼无损取出古精灵水银偏光镜芯",
+        "labelZh": "【真眼鉴镜】偏光镜芯",
         "shortLabelZh": "看穿水镜幻象盲区，回收克制石化魔眼的古精灵高反射水银镜片",
         "summaryZh": "看穿水镜幻象盲区，回收克制石化魔眼的古精灵高反射水银镜片",
         "resolutionNarrativeZh": "你利用真眼算出湖面全反射临界角，沿着光路盲区稳步登坛，毫发无损地取出石龛中的古精灵水银银镜并习得踏水步法！岸边斥候喜出望外，这面银镜将成为反制石化峡谷鸡蛇兽的制胜法宝！",
@@ -6867,7 +6894,7 @@ const V18_CLASSIC_TWENTY_ISEKAI_ENRICHMENTS = [
         "id": "choice_d07_brew_dewdrop_tea_lake_offering",
         "approach": "CRAFT_DELIVERY",
         "isekaiPathType": "MONSTER_CUISINE_FEEDING",
-        "labelZh": "【湖心茶奠】以清泉与蜂蜜甘露烹茶供奉水镜古坛平息幻影蛇鹫",
+        "labelZh": "【湖心茶奠】茶祭幻鹫",
         "shortLabelZh": "在白石长堤现烹清冽甘露茶汤安抚湖灵守卫，获古精灵赐福",
         "summaryZh": "在白石长堤现烹清冽甘露茶汤安抚湖灵守卫，获古精灵赐福",
         "requirements": {
@@ -6913,7 +6940,7 @@ const V18_CLASSIC_TWENTY_ISEKAI_ENRICHMENTS = [
       "id": "choice_d08_hot_spiced_broth_deice_orrery",
       "approach": "CRAFT_DELIVERY",
       "isekaiPathType": "MONSTER_CUISINE_FEEDING",
-      "labelZh": "【椒汤融冰】架黑铁锅熬煮火辣魔物骨汤暖透苦修僧众并以热蒸汽解冻黄铜齿环",
+      "labelZh": "【椒汤融冰】融冰启环",
       "shortLabelZh": "以滚烫椒香魔物热汤救治冻僵武僧，借蒸汽化开浑天仪冰封主轴",
       "summaryZh": "以滚烫椒香魔物热汤救治冻僵武僧，借蒸汽化开浑天仪冰封主轴",
       "requirements": {
@@ -6970,7 +6997,7 @@ const V18_CLASSIC_TWENTY_ISEKAI_ENRICHMENTS = [
       "skill": "自然",
       "ability": "WIS",
       "dc": 11,
-      "labelZh": "【真眼净胶】识破史莱姆体内染坊毒布屑，教新手以篝火草木灰温和排毒收服",
+      "labelZh": "【真眼净胶】排毒收服",
       "shortLabelZh": "示范异世界魔物生态学，用草木灰替史莱姆排出酸毒并收获纯净果冻凝胶",
       "summaryZh": "示范异世界魔物生态学，用草木灰替史莱姆排出酸毒并收获纯净果冻凝胶",
       "resolutionNarrativeZh": "你笑着用真眼点出史莱姆体内的紫黑布屑，抓起一把篝火草木灰撒入浅水盆。八只史莱姆乖乖跳入灰水吐出毒屑，瞬间恢复成温顺可爱的翡翠净水球，还主动蹭着露西的手背留下纯净凝胶！三名新手崇拜得双眼放光，发誓今后也要做懂生态的智慧冒险者！",
@@ -7011,7 +7038,7 @@ const V18_CLASSIC_TWENTY_ISEKAI_ENRICHMENTS = [
     "sagaThreadId": "saga_01_golden_country_chef",
     "sagaTargetNodeId": "saga_01_node_4_flamecap_ingredient_hunt",
     "narrative": "西北断层高原的暮色如紫金绸缎铺展，在一处背风的石砌商旅宿营圈内，篝火正将一口保养得乌黑油亮的双耳厚底铸铁煎锅烧得滋滋作响。大陆闻名的美食冒险团铁锅与战锤团长——矮人重装战士杜尔迦正一手持战锤拍碎魔物大棒骨，一手拿木勺撇去汤锅浮沫，浓郁的黄油焦香、迷宫炎鳞走路菇松茸香与高原野百里香在晚风中飘出二里地！见到你的队伍循香而来，杜尔迦非但没有护食戒备，反而豪爽地敲了敲锅沿招呼你们围火落座：在这片被异界迷宫改写的土地上，只会挥剑砍怪却不懂解剖烹调的冒险者迟早饿死在深层！他正为即将深入迷宫下层筹备一道能抵御炎热与精神威压的秘藏魔物料理，却在最后一步锁汁火候与异界调味配比上犯了难——锅边摆着刚从深层带出的厚肉走路菇盖、宝箱怪雪蟹钳与一罐来历神秘的宫廷陈年香料粉。与这群志同道合的劲敌来一场以锅会友的百味魔物料理切磋、过招热身交换深层情报，或是凭真眼鉴出那罐宫廷香料源自黄金乡御厨雷蒙一脉，都将让今晚的高原篝火化作一段异世界美食佳话！高原夜空繁星璀璨，篝火噼啪爆开的火星映红了矮人战士豪迈的络腮胡与一口口擦得锃亮的香料铜罐，在异世界广袤荒野中能偶遇同样热爱钻研魔物食谱的同行知己，本身便是一场难得的幸事。",
-    "priorSagaEcho": "你曾在二层半沉水车屋品尝过矮人森西的走路菇汤，刚闻到杜尔迦锅里的昆布吊汤底味，便知他与森西和雷蒙总厨颇有渊源！",
+    "priorSagaEcho": "你曾在二层半沉水车屋品尝过矮人厨师芙兰的走路菇汤，刚闻到杜尔迦锅里的昆布吊汤底味，便知他与芙兰和雷蒙总厨颇有渊源！",
     "extraChoice": {
       "id": "choice_e03_true_sight_senshi_seasoning_lineage",
       "approach": "SKILL_CHECK_D20",
@@ -7020,10 +7047,10 @@ const V18_CLASSIC_TWENTY_ISEKAI_ENRICHMENTS = [
       "skill": "自然",
       "ability": "INT",
       "dc": 13,
-      "labelZh": "【真眼品香】点破香料罐出自水车屋矮人森西与雷蒙御厨的隔水慢焙法",
+      "labelZh": "【真眼品香】辨慢焙法",
       "shortLabelZh": "凭真眼识出《百味魔物本草》一脉的香料焙制工艺，获赠便携铸铁炊具心得",
       "summaryZh": "凭真眼识出《百味魔物本草》一脉的香料焙制工艺，获赠便携铸铁炊具心得",
-      "resolutionNarrativeZh": "你轻嗅香料罐便准确报出森西的留根采菇铁律与雷蒙御厨的隔水慢焙三法！杜尔迦拍腿狂喜——原来森西正是他远房表叔！他当场将多余的一套保养精良的迷宫便携黑铁锅具与秘藏食谱倾囊相赠！",
+      "resolutionNarrativeZh": "你轻嗅香料罐便准确报出芙兰的留根采菇铁律与雷蒙御厨的隔水慢焙三法！杜尔迦拍腿狂喜——原来芙兰正是他远房表叔！他当场将多余的一套保养精良的迷宫便携黑铁锅具与秘藏食谱倾囊相赠！",
       "failNarrativeZh": "高原风大吹散了尾调香气，但你对铸铁锅养锅油膜的见解深得杜尔迦欢心，双方痛快分食了整锅烤菇。",
       "effects": {
         "prosperityDelta": 15,
@@ -7052,7 +7079,7 @@ const V18_CLASSIC_TWENTY_ISEKAI_ENRICHMENTS = [
         "xpDelta": 130
       }
     },
-    "echoText": "高原篝火旁的铁锅夜话随铁锅与战锤冒险团传向四方，森西与雷蒙御厨开创的魔物料理之道在地面冒险者间愈发兴盛。"
+    "echoText": "高原篝火旁的铁锅夜话随铁锅与战锤冒险团传向四方，芙兰与雷蒙御厨开创的魔物料理之道在地面冒险者间愈发兴盛。"
   },
   {
     "id": "enc_e05_lost_scribe_cartographer",
@@ -7070,7 +7097,7 @@ const V18_CLASSIC_TWENTY_ISEKAI_ENRICHMENTS = [
       "skill": "求生",
       "ability": "WIS",
       "dc": 14,
-      "labelZh": "【真眼辨潮】看穿海蚀滩流沙暗沟，引诱黑帆海盗自陷泥潭并保全迷宫海图",
+      "labelZh": "【真眼辨潮】迷宫海图",
       "shortLabelZh": "凭真眼识破涨潮湿沙下的吸人泥槽，兵不血刃困住追兵救出制图师",
       "summaryZh": "凭真眼识破涨潮湿沙下的吸人泥槽，兵不血刃困住追兵救出制图师",
       "resolutionNarrativeZh": "你借真眼看破表层硬沙下的潮汐流沙带，故意抛出空图筒诱使五名黑帆海盗争抢踏入泥槽，转瞬间潮水涌入将其齐腰困死！温德尔感激不尽，将标有沉没玻璃工坊与迷宫暗门的全套海图副本双手奉上！",
@@ -7112,7 +7139,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
     "id": "enc_v18_01_slime_walking_shroom_gate_alarm",
     "slot": 21,
     "category": "WORLD_RAID_ANOMALY",
-    "titleZh": "《城门紧急警报：走路菇与史莱姆潮暴走围城？（生态疏导与染坊废酸真相）》",
+    "titleZh": "城门菌潮疏导案",
     "subtitleZh": "上百只翡翠史莱姆与走路菇涌出暗渠并非魔物攻城，而是逃避地下染坊偷排废酸",
     "summaryZh": "高城引水涵洞涌出大量史莱姆与走路菇，亟待查明地下暗河废酸污染并生态疏导",
     "briefZh": "引水涵洞涌出史莱姆与走路菇潮，宜查明染坊废酸并生态疏导",
@@ -7155,7 +7182,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "自然",
         "ability": "WIS",
         "dc": 13,
-        "labelZh": "【生态疏导】溯源封堵地下染坊废酸暗管，撒草木石灰中和水质引史莱姆归渠",
+        "labelZh": "【生态疏导】引群归渠",
         "shortLabelZh": "查封偷排废酸口并开启洁净副渠，获颁王都环保勋章与纯净史莱姆凝胶",
         "summaryZh": "查封偷排废酸口并开启洁净副渠，获颁王都环保勋章与纯净史莱姆凝胶",
         "resolutionNarrativeZh": "你带领菲奥娜顺涵洞逆流三十步揪出黑市染坊的暗排铅管，一把铁锤砸落止回闸，再将两袋草木石灰撒入池中调和酸碱！短短一刻钟后暗河重归清冽，上百只翡翠史莱姆欢快地吐出亮晶晶的纯净凝胶球致谢，井然有序地退回引水渠继续替城民滤水！市政厅特颁《王都净水生态守护勋章》！",
@@ -7219,7 +7246,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "id": "choice_v18_01_monster_cuisine_kelp_broth_lure",
         "approach": "CRAFT_DELIVERY",
         "isekaiPathType": "MONSTER_CUISINE_FEEDING",
-        "labelZh": "【甘露诱引】架黑铁锅熬煮麦芽昆布蔬果甜汤，温和引走史莱姆与走路菇群",
+        "labelZh": "【甘露诱引】引走菌群",
         "shortLabelZh": "利用史莱姆嗜食麦芽糖分习性，将迁徙群落平稳诱入城郊果园滤水塘",
         "summaryZh": "利用史莱姆嗜食麦芽糖分习性，将迁徙群落平稳诱入城郊果园滤水塘",
         "requirements": {
@@ -7279,7 +7306,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "调查",
         "ability": "INT",
         "dc": 14,
-        "labelZh": "【真眼溯毒】以真眼鉴定菌褶重金属批号，当场揪出偷排废酸的违禁染坊主",
+        "labelZh": "【真眼溯毒】查封染坊",
         "shortLabelZh": "看穿靛蓝酸渣上的商会暗码，罚没黑心染坊资产充作全城水道治污基金",
         "summaryZh": "看穿靛蓝酸渣上的商会暗码，罚没黑心染坊资产充作全城水道治污基金",
         "resolutionNarrativeZh": "你戴上鉴定单镜凝视走路菇伞盖沾染的紫蓝结晶，瞬间锁定高城西街私设酸洗槽的黑帆挂靠染坊批号！贝尔纳队长立即带兵查封违法染坊，罚没三百金镑充作暗河净水专款，受惊的史莱姆群也在清泉冲刷下安然归巢！",
@@ -7330,7 +7357,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "id": "choice_v18_01_martial_purge_slime_tide",
         "approach": "MARTIAL_TACTICAL",
         "isekaiPathType": "MARTIAL_TACTICAL",
-        "labelZh": "【武力清剿】协同城卫军筑起火油防线，强行斩杀领头巨型酸蚀史莱姆",
+        "labelZh": "【武力清剿】强剿酸兽",
         "shortLabelZh": "以雷霆剑锋迅速驱散城门魔物潮获取大量魔石，但引水渠短期失去滤水益兽",
         "summaryZh": "以雷霆剑锋迅速驱散城门魔物潮获取大量魔石，但引水渠短期失去滤水益兽",
         "resolutionNarrativeZh": "你拔剑跃入石桥前端，剑气横扫将三只受酸液刺激膨胀的领头大史莱姆连同魔核一并挑碎！余下史莱姆与走路菇受惊四散退入荒野，城门警报虽在半刻钟内解除并收获大批魔石，但菲奥娜望着浑浊发臭的暗河轻轻叹了口气。",
@@ -7373,7 +7400,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
     "id": "enc_v18_02_midnight_running_tax_silver_mimics",
     "slot": 22,
     "category": "ROUND_TABLE_CONTRACT",
-    "titleZh": "《半夜长脚狂奔的四国税银宝箱！（寄居蟹宝箱怪诱捕与黄油蟹腿夜宵）》",
+    "titleZh": "夜奔税银拟态箱",
     "subtitleZh": "三只伪装成官银木箱的寄居蟹宝箱怪正驮着四国税银锭横着往海边芦苇荡狂奔",
     "summaryZh": "官道税卡外偶遇三只驮着官银狂奔的寄居蟹宝箱怪，可咸鱼诱捕或撬壳烹调黄油蟹腿",
     "briefZh": "三只寄居蟹宝箱怪驮着官银往海边跑，可诱捕追赃并烹制黄油蟹腿",
@@ -7405,7 +7432,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "id": "choice_v18_02_salted_fish_trap_and_butter_crab_legs",
         "approach": "CRAFT_DELIVERY",
         "isekaiPathType": "MONSTER_CUISINE_FEEDING",
-        "labelZh": "【咸鱼诱捕与黄油蟹腿】炙烤咸鱼干引三箱入笼追回官银，现煮黄油蒜香宝箱蟹腿",
+        "labelZh": "咸鱼诱捕烹黄油蟹腿",
         "shortLabelZh": "用烤咸鱼香诱捕寄居蟹宝箱怪完璧归银，卸下蜕壳巨螯烹制鲜甜黄油蟹腿大餐",
         "summaryZh": "用烤咸鱼香诱捕寄居蟹宝箱怪完璧归银，卸下蜕壳巨螯烹制鲜甜黄油蟹腿大餐",
         "requirements": {
@@ -7464,7 +7491,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "id": "choice_v18_02_crowbar_flip_shell_tactical",
         "approach": "MARTIAL_TACTICAL",
         "isekaiPathType": "MARTIAL_TACTICAL",
-        "labelZh": "【铁钎撬壳】疾步追上将冷铁撬棍楔入箱底铰链，三连掀翻宝箱怪夺回税银",
+        "labelZh": "【铁钎撬壳】夺回税银",
         "shortLabelZh": "看准寄居蟹宝箱怪横向换步破绽，以撬棍将其四脚朝天掀翻制服",
         "summaryZh": "看准寄居蟹宝箱怪横向换步破绽，以撬棍将其四脚朝天掀翻制服",
         "resolutionNarrativeZh": "你施展轻灵步法拦在滩涂前，趁三只宝箱怪横移换足的刹那将冷铁长钎精准插入箱底缝隙猛然一挑！三口沉重樟木箱接连翻了个四脚朝天，八条红蟹腿在半空徒劳乱蹬，所有税银锭分毫不差尽数追回，还从领头巨箱壳底撬出两枚高纯度次元魔石！",
@@ -7503,7 +7530,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "调查",
         "ability": "INT",
         "dc": 14,
-        "labelZh": "【真眼追巢】识破箱内走私引诱磷粉轨迹，顺藤摸瓜端掉海礁私掠藏银窟",
+        "labelZh": "【真眼追巢】直捣银窟",
         "shortLabelZh": "凭真眼看穿樟木箱内侧的荧光引路药膏，连夜截获黑帆接应小艇与双倍赃银",
         "summaryZh": "凭真眼看穿樟木箱内侧的荧光引路药膏，连夜截获黑帆接应小艇与双倍赃银",
         "resolutionNarrativeZh": "你开启真眼发现三只宝箱怪正循着礁石上一条肉眼难辨的磷虾荧光药线奔跑，当即故意放慢半拍尾随至海蚀暗洞，将正在等候接应官银的两名黑帆私掠头目连同洞内历年积攒的走私盲盒一网打尽！老巴纳比喜极而泣，重金酬谢你的破案神功！",
@@ -7521,7 +7548,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "items": [
             {
               "id": "unappraised_relic_verdigris_compass_box",
-              "nameZh": "铜绿斑驳的罗盘匣（未鉴定遗物）",
+              "nameZh": "铜绿斑驳罗盘匣",
               "count": 1
             },
             {
@@ -7554,7 +7581,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "approach": "GUILD_PRIVILEGE",
         "isekaiPathType": "DIPLOMATIC_ALLIANCE_PRIVILEGE",
         "minGuildRank": "D",
-        "labelZh": "【D阶缉私契】出示赤钢铭牌调动港盟拦海铁网截箱，签署合法三成缉私分成契",
+        "labelZh": "【D阶缉私】签缉私契",
         "shortLabelZh": "凭公会铭牌联动灰帆港盟封锁浅滩并缔结海关常态化探箱顾问契约",
         "summaryZh": "凭公会铭牌联动灰帆港盟封锁浅滩并缔结海关常态化探箱顾问契约",
         "resolutionNarrativeZh": "你吹响公会协防哨并亮出D阶赤钢铭牌，礁湾灯塔守卫立即拉起拦海铁索网将三只宝箱怪稳稳兜住！老巴纳比依《四国海关缉私条例》与你签署常年探箱顾问契约，不仅发放丰厚赏金，今后税卡过境商队每日还将为你奉上顾问分红！",
@@ -7562,7 +7589,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "prosperityDelta": 20,
           "taxFreeContract": {
             "contractId": "contract_four_kingdom_mimic_customs_audit",
-            "titleZh": "《四国税卡拟态箱鉴识与缉私分成特许契》",
+            "titleZh": "税卡鉴箱缉私契",
             "settlementId": "settlement_greyhaven_port",
             "dailyDividendGold": 46,
             "perkZh": "海港与官道税卡行李免检通行，每日获得海关探箱顾问分红 46 金镑"
@@ -7591,7 +7618,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
     "id": "enc_v18_03_labyrinth_gate_starving_rookie_hotpot_rescue",
     "slot": 23,
     "category": "CULINARY_DIPLOMACY",
-    "titleZh": "《迷宫入口饥肠辘辘的新手冒险小队 —— 现场铁锅魔物料理救援！》",
+    "titleZh": "石阶铁锅救新芽",
     "subtitleZh": "晨雀新手小队断粮脱力濒临解散，架起黑铁锅现烹【大蝎子走路菇汤锅】结下跨城报恩羁绊",
     "summaryZh": "迷宫裂隙入口偶遇断粮崩溃的晨雀新手队，现场烹调大蝎子走路菇汤锅可开启多次重逢报恩线",
     "briefZh": "迷宫入口新手队断粮崩溃，现烹大蝎子走路菇汤锅可结下长线报恩奇缘",
@@ -7618,13 +7645,13 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
       "半身人斥候 皮普"
     ],
     "openingNarrativeZh": "迷宫地表裂隙入口的玄武岩石阶旁，三名满身灰土的年轻冒险者正跌坐在碎石堆边，气氛沮丧到了极点。盾卫少年雷欧的圆盾被砸瘪了一角，见习火法米娜饿得抱膝直咽口水，半身人斥候皮普把干粮袋底朝天抖了又抖，掉出来的却只有半撮发潮的麦麸碎屑。他们组成的晨雀小队首次挑战迷宫浅层便遭遇落石改道，整整被困两天两夜才狼狈逃出洞口；脚边虽然拖着一只刚拼死斩杀的迷宫大钳蝎和三朵肥硕的圆盖走路菇，三个年轻人却对着狰狞的紫黑蝎壳面露绝望——米娜带着哭腔说书上写魔物血肉满是瘴毒，宁可饿晕也不敢下嘴，雷欧甚至已经心灰意冷地掏出灰铁铭牌准备回公会注销解散小队。看着那只甲壳鲜亮的大钳蝎与沾着湿润腐殖土的走路菇，深谙异世界迷宫食谱的你顿时食指大动：只要切掉蝎尾毒囊、剥去苦涩外膜，大钳蝎壳下藏着的可是比深海龙虾还要紧实鲜甜的雪白虾肉！再配上手撕走路菇菌柄、干水藻昆布与野葱在黑铁锅里咕嘟炖成一锅奶白鲜香的【大蝎子走路菇汤锅】，不仅能当场救活这支濒临解散的年轻队伍，更将埋下一段日后在各大城镇与深层迷宫屡次重逢报恩的温暖羁绊！迷宫裂隙深处吹出的微凉地底风带着泥土与苔藓气息，三个年轻人的肚子此起彼伏地发出响亮抗议，只要此刻有一口热气腾腾的铁锅浓汤下肚，这份雪中送炭的温暖便足以照亮他们往后十年的冒险旅途。",
-    "sagaResonanceWhenPriorVisitedZh": "你已在二层水车屋习得矮人森西与雷蒙总厨的《百味魔物本草》刀工，处理起大钳蝎毒腺与走路菇留根切片简直行云流水！",
+    "sagaResonanceWhenPriorVisitedZh": "你已在二层水车屋习得矮人厨师芙兰与雷蒙总厨的《百味魔物本草》刀工，处理起大钳蝎毒腺与走路菇留根切片简直行云流水！",
     "choices": [
       {
         "id": "choice_v18_03_cook_giant_scorpion_walking_shroom_hotpot",
         "approach": "CRAFT_DELIVERY",
         "isekaiPathType": "MONSTER_CUISINE_FEEDING",
-        "labelZh": "【黑铁锅救援】现场解剖去毒，架锅烹调热气腾腾的【大蝎子走路菇汤锅】款待新手队",
+        "labelZh": "黑铁锅现烹热汤救援",
         "shortLabelZh": "现煮鲜甜赛龙虾的大蝎子走路菇汤锅挽救晨雀小队，开启跨城与深层迷宫重逢报恩链",
         "summaryZh": "现煮鲜甜赛龙虾的大蝎子走路菇汤锅挽救晨雀小队，开启跨城与深层迷宫重逢报恩链",
         "requirements": {
@@ -7660,7 +7687,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "unlockRookieReunionChain": "rookie_dawn_sparrow_gratitude_chain",
           "permanentBlessing": {
             "id": "blessing_dawn_sparrow_camaraderie",
-            "nameZh": "晨雀小队的守望报恩羁绊",
+            "nameZh": "晨雀小队守望契",
             "effectZh": "城镇补给与迷宫安全屋偶遇晨雀小队时获赠免费热食、火把与深层捷径情报"
           },
           "items": [
@@ -7693,7 +7720,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "求生",
         "ability": "WIS",
         "dc": 12,
-        "labelZh": "【庖丁授艺】手把手传授魔物毒腺剔除法与走路菇留根采摘三铁律",
+        "labelZh": "【庖丁授艺】传授三律",
         "shortLabelZh": "授人以鱼不如授人以渔，教会晨雀小队独立鉴别与安全料理浅层魔物食材",
         "summaryZh": "授人以鱼不如授人以渔，教会晨雀小队独立鉴别与安全料理浅层魔物食材",
         "resolutionNarrativeZh": "你借皮普的小刀现场示范如何顺节肢白线无损抽离蝎毒管，并叮嘱采集走路菇务必留下一寸菌托放归潮湿岩缝以维系迷宫生态。雷欧认真记满整整三页羊皮纸，三人亲手烤熟香甜蝎钳肉充饥后满血复活，尊称你为迷宫引路导师！",
@@ -7724,7 +7751,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "targetNodeId": "saga_01_node_4_flamecap_ingredient_hunt",
           "flagId": "v18_event_03_sustainable_dungeon_foraging_taught",
           "outcomeTone": "mentorship_legacy",
-          "echoTextZh": "晨雀小队严格践行的留根采菇铁律在年轻冒险者间蔚然成风，深得水车屋矮人森西赞赏。"
+          "echoTextZh": "晨雀小队严格践行的留根采菇铁律在年轻冒险者间蔚然成风，深得水车屋矮人厨师芙兰赞赏。"
         }
       },
       {
@@ -7735,7 +7762,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "奥秘",
         "ability": "INT",
         "dc": 13,
-        "labelZh": "【真眼助鉴】认出皮普捡到的泥垢铜勺实为黄金乡秘宝，慷慨预付高额金币并赠粮",
+        "labelZh": "【真眼助鉴】鉴币赠粮",
         "shortLabelZh": "凭真眼避免新手将稀世遗物当废铜贱卖，公道收购并资助全队换装与热食",
         "summaryZh": "凭真眼避免新手将稀世遗物当废铜贱卖，公道收购并资助全队换装与热食",
         "resolutionNarrativeZh": "你的真眼穿透皮普腰间那柄准备当两枚铜板卖掉的泥垢餐勺——勺柄赫然刻着黄金乡王室御厨的丰饶符文！你没有占后辈便宜，当场分给他们热腾腾的行军肉脯与一百五十金镑公道预付款，换下这枚【黄金乡永盈汤勺】遗物，三个年轻人感动得热泪盈眶！",
@@ -7785,7 +7812,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "approach": "GUILD_PRIVILEGE",
         "isekaiPathType": "DIPLOMATIC_ALLIANCE_PRIVILEGE",
         "minGuildRank": "E",
-        "labelZh": "【前辈铭牌】签发公会《新芽守望互助单》，调拨营地热汤、归还羽符与备用圆盾",
+        "labelZh": "【前辈铭牌】赠予圆盾",
         "shortLabelZh": "凭E阶以上前辈铭牌动用公会新芽救援基金，为晨雀小队补齐整套迷宫求生物资",
         "summaryZh": "凭E阶以上前辈铭牌动用公会新芽救援基金，为晨雀小队补齐整套迷宫求生物资",
         "resolutionNarrativeZh": "你亮出刻纹金属铭牌，依公会自治传统签发新芽守望救援单，将备用橡木盾、两枚归还风羽符与热腾腾的肉汤交到雷欧手中。晨雀三人郑重在回执背面写下誓言，正式结为你在灰星公会最忠实的后辈支援小队！",
@@ -7815,7 +7842,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
     "id": "enc_v18_04_eclipse_broken_bridge_dullahan_sword_trial",
     "slot": 24,
     "category": "OVERSKILL_ENLIGHTENMENT",
-    "titleZh": "《魔王蚀日之夜：无头骑士杜拉汉的断桥试剑》",
+    "titleZh": "蚀日断桥试剑夜",
     "subtitleZh": "绯红蚀日瘴雾笼罩古断桥，偶遇魔王军第七干部杜拉汉罗兰的三剑试炼与白百合圣誓",
     "summaryZh": "蚀日绯雾或夜幕古断桥偶遇无头骑士杜拉汉，可正面接下三剑考验或以白百合银马刺唤醒记忆",
     "briefZh": "蚀日断桥偶遇魔王军第七干部杜拉汉，可接三剑试炼或出示白百合马刺唤醒记忆",
@@ -7858,7 +7885,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "id": "choice_v18_04_withstand_three_strikes_sword_trial",
         "approach": "MARTIAL_TACTICAL",
         "isekaiPathType": "MARTIAL_TACTICAL",
-        "labelZh": "【断桥接三剑】横刃立于拱桥石心，堂堂正正接下杜拉汉倾力劈出的冥炎三绝剑",
+        "labelZh": "断桥横刃硬接三绝剑",
         "shortLabelZh": "以纯粹武勇正面格挡第七干部三记重剑试炼，赢取骑士敬礼与口传剑技顿悟",
         "summaryZh": "以纯粹武勇正面格挡第七干部三记重剑试炼，赢取骑士敬礼与口传剑技顿悟",
         "resolutionNarrativeZh": "第一剑势若奔雷震碎桥面寒霜，你沉腰卸力寸步未退；第二剑诡若蚀日回旋，你旋刃贴脊擦出漫天金火；第三剑倾注百年孤寂直劈中宫，你怒喝一声以剑脊硬撼，澄澈剑鸣竟将萦绕他领口的绯红魔瘴震散三尺！杜拉汉收剑入鞘，单手抚胸向你行了一记唯有古代圣骑士才懂的崇高剑礼，掷下一枚S阶冥炎核与秘剑心得后策马隐入夜雾！",
@@ -7881,7 +7908,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
             },
             {
               "id": "unappraised_relic_rusted_broken_holy_blade",
-              "nameZh": "锈蚀断裂的圣剑残片（未鉴定遗物）",
+              "nameZh": "锈蚀断裂圣剑片",
               "count": 1
             }
           ]
@@ -7899,7 +7926,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "id": "choice_v18_04_present_silver_lily_spur_awaken_roland",
         "approach": "CRAFT_DELIVERY",
         "isekaiPathType": "MONSTER_CUISINE_FEEDING",
-        "labelZh": "【出示白百合银马刺】奉上白百合银马刺与修道院净魂圣盐，呼唤圣骑士长罗兰真名",
+        "labelZh": "奉白百合马刺唤真名",
         "shortLabelZh": "以百年前的故物与圣盐净化蚀日魔咒，彻底唤醒圣骑士罗兰的守护记忆",
         "summaryZh": "以百年前的故物与圣盐净化蚀日魔咒，彻底唤醒圣骑士罗兰的守护记忆",
         "requirements": {
@@ -7936,7 +7963,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "xpDelta": 820,
           "permanentBlessing": {
             "id": "blessing_roland_lily_vigil_oath",
-            "nameZh": "白百合圣骑士罗兰的守夜誓约",
+            "nameZh": "白百合守夜誓约",
             "effectZh": "夜间与蚀日天象下全队暗影抗性提升，对亡灵与魔族干部豁免检定获 +2 加值"
           },
           "items": [
@@ -7969,7 +7996,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "奥秘",
         "ability": "INT",
         "dc": 15,
-        "labelZh": "【真眼破咒】看穿黑铠领口内侧的逆向傀儡咒印，一指击碎魔王军支配魔纹",
+        "labelZh": "【真眼破咒】支配魔纹",
         "shortLabelZh": "凭真眼洞悉黑铠颈环的蚀日拘魂锁节点，不伤英魂本源解除暴走隐患",
         "summaryZh": "凭真眼洞悉黑铠颈环的蚀日拘魂锁节点，不伤英魂本源解除暴走隐患",
         "resolutionNarrativeZh": "在真眼灵视下，你清晰看见杜拉汉护颈甲内侧刻着一道排斥魔王支配的修道院反制圣印，只是被蚀日红雾阻塞了回路！你欺身突进剑尖轻挑黑晶锁扣，咔嚓一声脆响，纠缠他百年的绯红傀儡丝线应声寸断！恢复清明的无头骑士向你颔首致意，留下珍藏的魔王军黑铁指环遗物作为谢礼！",
@@ -8022,7 +8049,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "宗教",
         "ability": "WIS",
         "dc": 15,
-        "labelZh": "【守夜圣咏】咏唱沉钟修道院失传的《雨夜守钟安魂赞歌》平息冥火战马",
+        "labelZh": "【守夜圣咏】安抚冥马",
         "shortLabelZh": "以百年前的修道院晚祷圣歌共鸣无头骑士残存信仰，化干戈为盟誓",
         "summaryZh": "以百年前的修道院晚祷圣歌共鸣无头骑士残存信仰，化干戈为盟誓",
         "resolutionNarrativeZh": "你在绯红夜雾中轻声诵出沉钟修道院古老的雨夜晚祷词，狂躁刨蹄的梦魇战马顿时安静垂首，杜拉汉握剑的铁手微微颤抖，主动拔起双手重剑退至桥栏一侧，目送你们平安渡河并留下一袋纯净冥晶！",
@@ -8061,7 +8088,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
     "id": "enc_v18_05_blizzard_pass_almiraj_snowball_rescue",
     "slot": 25,
     "category": "ADVENTURER_CAMARADERIE",
-    "titleZh": "《暴风雪垭口的金角信使：一角兔“雪团”求救引路》",
+    "titleZh": "暴雪垭口金角兔",
     "subtitleZh": "金角一角兔雪团顶风咬住你的披风求援，引路掘开雪崩岩缝营救受困双峰驼商队",
     "summaryZh": "北境雪山口偶遇金角一角兔雪团求救，跟随其引路可在雪崩岩缝救出受困双峰驼商队",
     "briefZh": "跟随求救的金角一角兔雪团，在雪崩岩缝中救出受困双峰驼商队",
@@ -8102,7 +8129,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "求生",
         "ability": "WIS",
         "dc": 14,
-        "labelZh": "【金角寻脉】循一角兔雪团金角热感微光支撑木梁，零塌方掘开岩缝救出双峰驼队",
+        "labelZh": "【金角寻脉】搜救驼队",
         "shortLabelZh": "配合一角兔雪团精准定位空腔，用松木撑杆稳住雪拱将人驼全数平安救出",
         "summaryZh": "配合一角兔雪团精准定位空腔，用松木撑杆稳住雪拱将人驼全数平安救出",
         "resolutionNarrativeZh": "雪团跳上雪坡用金角点出雪层最薄且避开二次滑坡的通风口，你迅速砍下霜松木打入三角支撑梁，仅用一刻钟便挖通冰道！领队铁木尔与三头用体温护住商客的双峰驮驼安然脱困，雪团开心地在你掌心蹭了蹭金角，铁木尔当场将珍贵的双峰驼绒空间鞍袋与驼帮谢礼双手奉上！",
@@ -8120,12 +8147,12 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "items": [
             {
               "id": "spatial_storage_pouch_tier2",
-              "nameZh": "二阶秘银次元收纳袋（+130kg）",
+              "nameZh": "二阶青纹银次元收纳袋（+130kg）",
               "count": 1
             },
             {
               "id": "scroll_isekai_familiar_slime_pact",
-              "nameZh": "异界秘卷：随行魔宠契约书",
+              "nameZh": "随行魔宠契约卷",
               "count": 1
             }
           ]
@@ -8153,7 +8180,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "id": "choice_v18_05_cook_ginger_pepper_monster_bone_broth",
         "approach": "CRAFT_DELIVERY",
         "isekaiPathType": "MONSTER_CUISINE_FEEDING",
-        "labelZh": "【铁锅驱寒】掘通雪洞后现煮姜椒火蜥蜴魔物浓汤，抢救重度失温商客与一角兔",
+        "labelZh": "【铁锅驱寒】热汤救护",
         "shortLabelZh": "在岩缝避风穴架起黑铁锅熬制滚烫姜辣浓汤，并喂给功臣雪团爽脆胡萝卜",
         "summaryZh": "在岩缝避风穴架起黑铁锅熬制滚烫姜辣浓汤，并喂给功臣雪团爽脆胡萝卜",
         "requirements": {
@@ -8184,7 +8211,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "xpDelta": 560,
           "permanentBlessing": {
             "id": "blessing_almiraj_snowball_warmth",
-            "nameZh": "金角一角兔雪团的暖冬赐福",
+            "nameZh": "金角雪团暖冬福",
             "effectZh": "暴风雪与极寒地形下行军移速不受减损，寒冷伤害豁免永久 +2"
           }
         },
@@ -8201,7 +8228,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "id": "choice_v18_05_slay_prowling_frostbone_yetis",
         "approach": "MARTIAL_TACTICAL",
         "isekaiPathType": "MARTIAL_TACTICAL",
-        "labelZh": "【迎击雪怪】先发制人斩退窥伺岩缝的霜骸雪怪猎群，护送双峰驼队下山",
+        "labelZh": "【迎击雪怪】护送下山",
         "shortLabelZh": "拔剑突袭高处埋伏的雪山掠食兽，夺取冰霜魔核并肃清下山驿道",
         "summaryZh": "拔剑突袭高处埋伏的雪山掠食兽，夺取冰霜魔核并肃清下山驿道",
         "resolutionNarrativeZh": "你顺着雪团竖耳警示的方位跃上冰脊，趁两头霜骸雪怪正欲推落巨石封死岩缝之际雷霆出剑斩断其臂爪！肃清外围威胁后，你与巡山卫合力拉出铁木尔的双峰驼队，一路护送全员平安抵达霜松前哨！",
@@ -8240,7 +8267,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "察觉",
         "ability": "WIS",
         "dc": 13,
-        "labelZh": "【真眼寻铃】穿透三尺积雪锁定双峰驼铜铃共振腔与丢失的加急外交邮袋",
+        "labelZh": "【真眼寻铃】寻回邮袋",
         "shortLabelZh": "凭真眼透视雪层结构救出驼队，并找回埋在冰缝里的四国冬储良种邮包",
         "summaryZh": "凭真眼透视雪层结构救出驼队，并找回埋在冰缝里的四国冬储良种邮包",
         "resolutionNarrativeZh": "你开启真眼穿透厚重雪层，不仅瞬间标出三头双峰驮驼所在的温暖气穴，还顺带从深处冰缝里钩出了铁木尔以为早已遗失的加急外交火漆邮袋！人驼货三全的奇迹令铁木尔感激涕零，重金酬谢并赠予你一枚古战场蒙尘遗物！",
@@ -8257,7 +8284,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "items": [
             {
               "id": "unappraised_relic_petrified_feather_cloak",
-              "nameZh": "石化的羽织残片（未鉴定遗物）",
+              "nameZh": "石化古羽织残片",
               "count": 1
             }
           ]
@@ -8286,7 +8313,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
     "id": "enc_v18_06_owl_peddler_dusty_blindbox_auction",
     "slot": 26,
     "category": "ROUND_TABLE_CONTRACT",
-    "titleZh": "《异界行商夜枭的蒙尘盲盒拍卖会》",
+    "titleZh": "夜枭蒙尘盲盒拍",
     "subtitleZh": "迷宫地下游商夜枭席德支起紫篷夜摊，凭【真眼鉴定】从一堆锈铁中底价淘出穿越者遗物",
     "summaryZh": "十字古道旁偶遇异界游商夜枭席德的蒙尘盲盒夜拍会，可凭真眼从锈铁堆中淘出穿越者秘宝",
     "briefZh": "偶遇游商夜枭的蒙尘盲盒拍卖会，可凭真眼鉴定低价淘出异界穿越者遗物",
@@ -8323,7 +8350,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "奥秘",
         "ability": "INT",
         "dc": 13,
-        "labelZh": "【真眼捡漏】不动声色开启真眼锁定假名铭文，以二十五金底价淘走星野怀表与遗物",
+        "labelZh": "【真眼捡漏】底价淘珍",
         "shortLabelZh": "看穿镀金假货，底价包圆角落锈铁堆，当场洗净开出异界旅人星轨怀表等真秘宝",
         "summaryZh": "看穿镀金假货，底价包圆角落锈铁堆，当场洗净开出异界旅人星轨怀表等真秘宝",
         "resolutionNarrativeZh": "你故意打了个哈欠随手抛下二十五枚金币买走角落那堆无人问津的锈铁，待夜枭席德落槌定音后，你滴上两滴史莱姆溶脂净油轻轻一擦——铜绿褪尽，露出璀璨星蓝宝石轴承的【异界旅人星轨怀表】与清脆流淌故乡摇篮曲的水晶八音盒！贾斯帕捧着掉漆的假铜杯目瞪口呆，夜枭席德则在面具下发出赞赏低笑，额外附赠你一卷真眼鉴定秘典！",
@@ -8350,12 +8377,12 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
             },
             {
               "id": "relic_isekai_hometown_lullaby_musicbox",
-              "nameZh": "异界故乡摇篮曲水晶八音盒",
+              "nameZh": "摇篮曲水晶音盒",
               "count": 1
             },
             {
               "id": "scroll_isekai_true_sight_appraisal_tome",
-              "nameZh": "异界秘卷：真眼鉴定进阶手札",
+              "nameZh": "真眼鉴定进阶札",
               "count": 1
             }
           ]
@@ -8371,7 +8398,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "items": [
             {
               "id": "unappraised_relic_mossy_pocketwatch",
-              "nameZh": "覆苔的黄铜怀表（未鉴定遗物）",
+              "nameZh": "覆苔古黄铜怀表",
               "count": 1
             }
           ]
@@ -8392,7 +8419,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "欺瞒",
         "ability": "CHA",
         "dc": 14,
-        "labelZh": "【声东击西】佯装狂热哄抬镀金假杯榨干掮客钱袋，再零竞争横扫三只深层真盲盒",
+        "labelZh": "【声东击西】智取真盒",
         "shortLabelZh": "用精湛演技诱使傲慢古董商高价接盘赝品，自己轻松收割压轴迷宫遗物匣",
         "summaryZh": "用精湛演技诱使傲慢古董商高价接盘赝品，自己轻松收割压轴迷宫遗物匣",
         "resolutionNarrativeZh": "你故作激动地对那只镀金假酒杯连喊三次高价，好胜心切的贾斯帕果然中计倾尽全部现银抢下赝品！等压轴的三只深层真盲盒登场时全场已无人能与你竞价，你以起拍底价连收三匣秘宝，看得夜枭席德抚掌轻叹后生可畏！",
@@ -8409,12 +8436,12 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "items": [
             {
               "id": "unappraised_relic_mossy_pocketwatch",
-              "nameZh": "覆苔的黄铜怀表（未鉴定遗物）",
+              "nameZh": "覆苔古黄铜怀表",
               "count": 1
             },
             {
               "id": "unappraised_relic_kana_blackiron_ring",
-              "nameZh": "刻有假名的黑铁指环（未鉴定遗物）",
+              "nameZh": "古刻铭黑铁指环",
               "count": 1
             },
             {
@@ -8446,7 +8473,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "id": "choice_v18_06_share_dungeon_supper_with_night_owl",
         "approach": "CRAFT_DELIVERY",
         "isekaiPathType": "MONSTER_CUISINE_FEEDING",
-        "labelZh": "【夜宵结交】收摊后请夜枭席德品尝滚烫迷宫熏肉汤，换取黑市贵宾通牒与扩容针法",
+        "labelZh": "【夜宵结交】扩容针法",
         "shortLabelZh": "以暖胃手作夜宵打动常年独行地底的神秘游商，解锁地下游商长期专属折扣",
         "summaryZh": "以暖胃手作夜宵打动常年独行地底的神秘游商，解锁地下游商长期专属折扣",
         "requirements": {
@@ -8477,12 +8504,12 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "items": [
             {
               "id": "scroll_isekai_black_market_vip_writ",
-              "nameZh": "异界秘卷：夜枭地下游商贵宾通牒",
+              "nameZh": "夜枭游商贵宾牒",
               "count": 1
             },
             {
               "id": "scroll_isekai_spatial_expansion_stitch",
-              "nameZh": "异界秘卷：次元袋扩容缝纫术（+25kg）",
+              "nameZh": "次元袋扩容针谱",
               "count": 1
             }
           ]
@@ -8501,7 +8528,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "approach": "GUILD_PRIVILEGE",
         "isekaiPathType": "DIPLOMATIC_ALLIANCE_PRIVILEGE",
         "minGuildRank": "B",
-        "labelZh": "【B阶优先拣选】出示耀金以上公会铭牌行使《迷宫出土异界文物优先征购权》",
+        "labelZh": "凭铭牌优先征购遗物",
         "shortLabelZh": "凭高阶冒险者特权在开拍前按官定底价合法征购全部高危异界遗物",
         "summaryZh": "凭高阶冒险者特权在开拍前按官定底价合法征购全部高危异界遗物",
         "resolutionNarrativeZh": "你亮出熠熠生辉的高阶公会金属铭牌，依《迷宫深层未知遗物管理公约》要求先行核验涉魔秘宝。夜枭席德爽快行礼配合，将角落三件真正的异界先驱遗物按良心底价悉数打包交予你保管！",
@@ -8542,7 +8569,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
     "id": "enc_v18_07_petrified_gorge_cockatrice_mirror_ambush",
     "slot": 27,
     "category": "WORLD_RAID_ANOMALY",
-    "titleZh": "《石化峡谷边缘的鸡蛇兽伏击与银镜反制》",
+    "titleZh": "灰岩峡谷银镜战",
     "subtitleZh": "灰岩雕像林中窜出石化魔眼鸡蛇兽母兽，擎起银镜折射反制并现片鸡蛇兽刺身救治石像",
     "summaryZh": "石化峡谷外缘遭遇鸡蛇兽母兽伏击，可用银镜圆盾折射石化射线并调配解石药膳",
     "briefZh": "石化峡谷遭遇鸡蛇兽伏击，可凭银镜反制石化射线并救醒石像巡骑",
@@ -8575,7 +8602,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "id": "choice_v18_07_silver_mirror_buckler_gaze_reflection",
         "approach": "CRAFT_DELIVERY",
         "isekaiPathType": "DIPLOMATIC_ALLIANCE_PRIVILEGE",
-        "labelZh": "【银镜反制】擎起高反射银镜圆盾迎光偏转四十五度，将石化凝视原路折射回母兽眉心",
+        "labelZh": "【银镜反制】折射破瞳",
         "shortLabelZh": "以水银银镜盾反弹石化魔眼令鸡蛇兽母兽自食其果，无伤夺取B阶石化魔晶",
         "summaryZh": "以水银银镜盾反弹石化魔眼令鸡蛇兽母兽自食其果，无伤夺取B阶石化魔晶",
         "requirements": {
@@ -8635,7 +8662,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "id": "choice_v18_07_cockatrice_citrus_sashimi_and_unpetrify_soup",
         "approach": "CRAFT_DELIVERY",
         "isekaiPathType": "MONSTER_CUISINE_FEEDING",
-        "labelZh": "【魔物药膳】扬粉遮眼斩获母兽，现切【炙皮柑橘醋鸡蛇兽刺身与解石暖骨汤】救治侍从",
+        "labelZh": "【魔物药膳】救治侍从",
         "shortLabelZh": "烹调迷宫名菜炙皮鸡蛇兽刺身与冠血药汤，活血化去尤金腿部石化并解锁秘传食谱",
         "summaryZh": "烹调迷宫名菜炙皮鸡蛇兽刺身与冠血药汤，活血化去尤金腿部石化并解锁秘传食谱",
         "requirements": {
@@ -8670,7 +8697,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "items": [
             {
               "id": "scroll_isekai_cockatrice_sashimi_recipe",
-              "nameZh": "异界秘卷：柑橘醋炙鸡蛇兽刺身食谱",
+              "nameZh": "柑橘炙刺身秘谱",
               "count": 1
             },
             {
@@ -8696,7 +8723,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "杂技",
         "ability": "DEX",
         "dc": 14,
-        "labelZh": "【闭目听风】扯布蒙眼封绝视线，借石像群掩护听音辨位一剑削断石化鸡冠",
+        "labelZh": "【闭目听风】盲斩魔冠",
         "shortLabelZh": "凭敏捷与听觉在零直视状态下穿梭石像阵，精准斩除鸡蛇兽施法器官",
         "summaryZh": "凭敏捷与听觉在零直视状态下穿梭石像阵，精准斩除鸡蛇兽施法器官",
         "resolutionNarrativeZh": "你毫不犹豫扯下披风布条蒙住双眼，仅凭双耳捕捉鳞尾扫过碎石的破风声，在三尊骑士石像间折跃突进，拔刀寒光一闪精准削落鸡蛇兽头顶发光肉冠！失去石化能力的母兽狼狈败逃，尤金敬佩得五体投地！",
@@ -8744,7 +8771,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "医药",
         "ability": "WIS",
         "dc": 14,
-        "labelZh": "【真眼诊石】以真眼透视石像内部活性脉搏，用溶脂净油与圣盐调配还原软膏救醒先遣骑兵",
+        "labelZh": "【真眼诊石】解救石骑",
         "shortLabelZh": "看穿石化仅停留在表皮钙化层，现场救醒两尊精锐巡林骑士并肩合围母兽",
         "summaryZh": "看穿石化仅停留在表皮钙化层，现场救醒两尊精锐巡林骑士并肩合围母兽",
         "resolutionNarrativeZh": "你在真眼微光下惊喜地发现最近两尊骑士石像心脉尚温！你迅速将史莱姆溶脂净油混入净魂圣盐涂抹其关节裂隙，两名精锐巡林骑士破石苏醒，三人三剑呈品字形合围，干净利落地将鸡蛇兽母兽当场讨伐！",
@@ -8762,7 +8789,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "items": [
             {
               "id": "unappraised_relic_blackened_buckler_plate",
-              "nameZh": "焦黑的圆盾残板（未鉴定遗物）",
+              "nameZh": "焦黑古圆盾残板",
               "count": 1
             }
           ]
@@ -8791,7 +8818,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
     "id": "enc_v18_08_midnight_fen_mandrake_quartet_choir",
     "slot": 28,
     "category": "ADVENTURER_CAMARADERIE",
-    "titleZh": "《子夜草泽：曼德拉草四声部合唱惊魂》",
+    "titleZh": "子夜药畦合唱夜",
     "subtitleZh": "药草田惊醒高音至男低音四株千年曼德拉草，戴上隔音耳罩或弹奏鲁特催眠曲化解音爆",
     "summaryZh": "子夜草泽四株千年曼德拉草即将爆发四声部致命尖啸，可凭隔音耳罩或和弦催眠无伤采收",
     "briefZh": "子夜草泽触发曼德拉草四声部合唱惊魂，宜用隔音耳罩或催眠和弦化解",
@@ -8827,7 +8854,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "id": "choice_v18_08_soundproof_earmuffs_flawless_quartet_harvest",
         "approach": "CRAFT_DELIVERY",
         "isekaiPathType": "DIPLOMATIC_ALLIANCE_PRIVILEGE",
-        "labelZh": "【隔音耳罩无伤拔根】闪电般替学徒戴好隔音绒耳罩，双手齐出将四声部老根全数装入闷音袋",
+        "labelZh": "戴隔音耳罩无伤拔根",
         "shortLabelZh": "凭曼德拉隔音耳罩免疫精神尖啸，收获罕见无伤四声部曼德拉全根药材",
         "summaryZh": "凭曼德拉隔音耳罩免疫精神尖啸，收获罕见无伤四声部曼德拉全根药材",
         "requirements": {
@@ -8897,7 +8924,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "表演",
         "ability": "CHA",
         "dc": 14,
-        "labelZh": "【和弦催眠】敲击铜锅或拨动琴弦奏出反相低音摇篮曲，哄四株根精打哈欠重新入睡",
+        "labelZh": "【和弦催眠】重新入睡",
         "shortLabelZh": "以温柔三拍子低频共鸣打乱尖啸起拍，收获传说中零怨气的无泪曼德拉须",
         "summaryZh": "以温柔三拍子低频共鸣打乱尖啸起拍，收获传说中零怨气的无泪曼德拉须",
         "resolutionNarrativeZh": "你不慌不忙屈指轻敲铁锅边缘，哼起一段低沉舒缓的牧羊摇篮曲，恰好卡在男低音老根王的换气节拍上！四株鼓足腮帮的曼德拉草愣了愣，竟跟着你的节拍左右摇晃起来，打了个大大的哈欠重新缩回松软泥炭酣然睡去，主动褪下四缕药效最温和的无泪甘露金须！",
@@ -8914,7 +8941,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "items": [
             {
               "id": "unappraised_relic_silent_silver_bell",
-              "nameZh": "无声的秘银小铃（未鉴定遗物）",
+              "nameZh": "无声青纹银小铃",
               "count": 1
             }
           ]
@@ -8941,7 +8968,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "id": "choice_v18_08_honey_chamomile_mandrake_calming_tea",
         "approach": "CRAFT_DELIVERY",
         "isekaiPathType": "MONSTER_CUISINE_FEEDING",
-        "labelZh": "【蜜露浇灌与安神茶】将温热蜂蜜甘菊茶淋入泥床喂饱根精，再熬安神甜汤救治学徒",
+        "labelZh": "淋甘菊蜜茶安抚根精",
         "shortLabelZh": "用温甜蜂蜜茶水让曼德拉草咕咚喝饱闭嘴，顺便烹制宁神药膳提升全队精神抗性",
         "summaryZh": "用温甜蜂蜜茶水让曼德拉草咕咚喝饱闭嘴，顺便烹制宁神药膳提升全队精神抗性",
         "requirements": {
@@ -8973,7 +9000,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "xpDelta": 495,
           "permanentBlessing": {
             "id": "blessing_mandrake_chamomile_serenity",
-            "nameZh": "甘菊曼德拉花露宁神祝福",
+            "nameZh": "甘菊花露宁神福",
             "effectZh": "对音波震慑、精神魅惑与恐慌效果的豁免检定永久 +2"
           }
         },
@@ -8994,7 +9021,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "自然",
         "ability": "INT",
         "dc": 14,
-        "labelZh": "【真眼断脉】看穿泥下隐藏的第五株指挥母根神经丝，一铲隔断共鸣网令合唱哑火",
+        "labelZh": "【真眼断脉】合唱哑火",
         "shortLabelZh": "凭真眼透视泥炭下的传导须脉，精准切断共鸣节点并挖出五百年药王母球茎",
         "summaryZh": "凭真眼透视泥炭下的传导须脉，精准切断共鸣节点并挖出五百年药王母球茎",
         "resolutionNarrativeZh": "真眼微光穿透黑泥，你赫然发现四株曼德拉草脚下竟连着同一颗沉睡的五百年琥珀母球茎！你一药铲切入共鸣节，四株子根顿时像断了风箱的管风琴般只吐出滑稽的气泡声，你从容掘出那枚价值连城的琥珀药王球茎并与珂赛特平分厚利！",
@@ -9011,7 +9038,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "items": [
             {
               "id": "relic_elf_archmage_grimoire_bell",
-              "nameZh": "精灵大导师静默咏唱银铃",
+              "nameZh": "静默咏唱青银铃",
               "count": 1
             }
           ]
@@ -9040,7 +9067,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
     "id": "enc_v18_09_orc_forager_grum_spice_truce_trade",
     "slot": 29,
     "category": "CULINARY_DIPLOMACY",
-    "titleZh": "《半兽人采食猎兵格鲁姆的香料停战交易》",
+    "titleZh": "猎兵香料停战约",
     "subtitleZh": "迷宫通风林涧与脱离劫掠军的半兽人采食家不打不相识，交换岩盐胡椒与地窖发酵蓝纹奶酪",
     "summaryZh": "林涧偶遇半兽人采食猎兵格鲁姆，交换岩盐与地窖发酵奶酪可解锁地下安全屋友善情报网",
     "briefZh": "与半兽人采食猎兵交换岩盐与地窖奶酪，解锁地下安全屋友善情报网",
@@ -9072,7 +9099,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "id": "choice_v18_09_barter_rock_salt_for_cave_cheese_grill",
         "approach": "CRAFT_DELIVERY",
         "isekaiPathType": "MONSTER_CUISINE_FEEDING",
-        "labelZh": "【岩盐换奶酪】解囊赠予荧光岩盐与黑胡椒，现场共烤【拉丝蓝纹奶酪厚切走路菇排】",
+        "labelZh": "赠岩盐共烤蓝酪菇排",
         "shortLabelZh": "以岩盐香料与格鲁姆结为饭搭子，永久解锁迷宫地下安全屋友善亚人情报与补给网",
         "summaryZh": "以岩盐香料与格鲁姆结为饭搭子，永久解锁迷宫地下安全屋友善亚人情报与补给网",
         "requirements": {
@@ -9108,13 +9135,13 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "unlockUndergroundSafeHouseIntelNetwork": true,
           "permanentBlessing": {
             "id": "blessing_ashtusk_safehouse_intel_network",
-            "nameZh": "灰牙采食团地下安全屋情报网",
+            "nameZh": "灰牙安全屋密网",
             "effectZh": "迷宫各层安全屋休整回复量 +20%，并提前获知本层精英魔物与隐藏砖墙捷径方位"
           },
           "items": [
             {
               "id": "scroll_isekai_safe_zone_ward_chalk",
-              "nameZh": "异界秘卷：安全屋结界白垩粉笔",
+              "nameZh": "安全屋结界粉笔",
               "count": 2
             }
           ]
@@ -9135,7 +9162,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "游说",
         "ability": "CHA",
         "dc": 13,
-        "labelZh": "【边贸停战盟约】拟定林涧采食分界与定期香料易货条款，消除边防军误伤隐患",
+        "labelZh": "拟定林涧香料停战约",
         "shortLabelZh": "替灰牙和平采食氏族与碎石驿行商牵线，建立无血冲突的洞穴奶酪换盐通道",
         "summaryZh": "替灰牙和平采食氏族与碎石驿行商牵线，建立无血冲突的洞穴奶酪换盐通道",
         "resolutionNarrativeZh": "你条理清晰地与格鲁姆约定每月朔望在涧口大石下挂绿布旗以奶酪松露换取平价井盐，并代为通报巡林卫避免误击。格鲁姆郑重按上拇指印，将一袋自己在深层捡到的发光魔石与安全屋口令倾囊相赠！",
@@ -9173,7 +9200,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "id": "choice_v18_09_friendly_jaeger_grappling_bout",
         "approach": "MARTIAL_TACTICAL",
         "isekaiPathType": "MARTIAL_TACTICAL",
-        "labelZh": "【猎兵摔跤切磋】卸下利刃按亚人勇士规矩空手角力一场，以实力赢取格鲁姆死心塌地的敬重",
+        "labelZh": "卸刃角力赢猎兵敬重",
         "shortLabelZh": "点到为止的力量与技巧摔跤，把半兽人壮汉干净利落摔在松针地上结为莫逆",
         "summaryZh": "点到为止的力量与技巧摔跤，把半兽人壮汉干净利落摔在松针地上结为莫逆",
         "resolutionNarrativeZh": "你将佩剑插在树桩旁拍胸应战，借格鲁姆猛扑之势一个漂亮的贴身绊摔将其稳稳放翻在厚松针垫上，随即伸手拉他起身！格鲁姆仰天豪笑拍得你肩膀生疼，直呼你比氏族大酋长还够劲，当场奉上地下安全屋全套密道暗记与战利品魔核！",
@@ -9209,7 +9236,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "approach": "GUILD_PRIVILEGE",
         "isekaiPathType": "DIPLOMATIC_ALLIANCE_PRIVILEGE",
         "minGuildRank": "D",
-        "labelZh": "【D阶友好通行牌】凭赤钢铭牌签发《非敌对亚人采食互市豁免牌》并包销洞穴蓝纹奶酪",
+        "labelZh": "签发互市豁免包销酪",
         "shortLabelZh": "授予灰牙氏族合法公会供货商身份，缔结每日稳定的迷宫珍馐奶酪专供分红契",
         "summaryZh": "授予灰牙氏族合法公会供货商身份，缔结每日稳定的迷宫珍馐奶酪专供分红契",
         "resolutionNarrativeZh": "你以D阶公会权限亲手刻制一枚盖有灰星徽记的友善采食通行木牌挂在格鲁姆胸前，并代表公会食堂包销灰牙氏族全部富裕的洞穴蓝纹奶酪！格鲁姆激动得眼眶发红，不仅开放全部地下安全屋情报网，每日还将为你结算奶酪专供贸易分红！",
@@ -9218,7 +9245,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "unlockUndergroundSafeHouseIntelNetwork": true,
           "taxFreeContract": {
             "contractId": "contract_ashtusk_cave_cheese_spice_barter",
-            "titleZh": "《灰牙洞穴发酵奶酪与岩盐香料专供契》",
+            "titleZh": "洞穴奶酪专供契",
             "settlementId": "settlement_copperanvil_hold",
             "dailyDividendGold": 44,
             "perkZh": "迷宫地下安全屋情报网常驻开启，每日获得洞穴奶酪贸易分红 44 金镑"
@@ -9247,7 +9274,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
     "id": "enc_v18_10_spring_sakura_dryad_forest_tea_party",
     "slot": 30,
     "category": "SEASONAL_FESTIVAL",
-    "titleZh": "《春樱漫舞天象限定：古树花灵树精的林间茶会》",
+    "titleZh": "春樱古树花灵茶",
     "subtitleZh": "在漫天飞舞的异界春樱花雨中受邀入席千年花灵树精茶桌，共品花灵蜜露获永久魅力与自然祝福",
     "summaryZh": "春樱漫舞天象下高概率偶遇古树花灵树精希尔菲拉的林间茶会，品尝花灵蜜露可得永久魅力与自然祝福",
     "briefZh": "春樱花雨下偶遇花灵树精林间茶会，品饮花灵蜜露可获永久魅力与自然祝福",
@@ -9286,7 +9313,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "表演",
         "ability": "CHA",
         "dc": 13,
-        "labelZh": "【古林茶礼】依精灵三揖茶仪吟诵春风祝词，双手奉盏品饮千年花灵蜜露",
+        "labelZh": "【古林茶礼】花灵蜜露",
         "shortLabelZh": "以优雅茶礼赢得花灵树精倾心赞赏，获得永久魅力与自然亲和双重祝福",
         "summaryZh": "以优雅茶礼赢得花灵树精倾心赞赏，获得永久魅力与自然亲和双重祝福",
         "resolutionNarrativeZh": "你拂去肩头浮尘，以指尖轻叩木案行古森海谢花礼，随口吟出一首清朗的异界咏春短诗后将温润蜜露一饮而尽！甘美灵力瞬间流遍四肢百骸，连发梢与眼眸都染上一缕令人心生亲近的春樱清辉！希尔菲拉欣然挥袖为你降下永久【花灵树精的春樱魅影与自然祝福】！",
@@ -9302,7 +9329,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "xpDelta": 520,
           "permanentBlessing": {
             "id": "blessing_sakura_dryad_charisma_grace",
-            "nameZh": "花灵树精的春樱魅力与自然祝福",
+            "nameZh": "花灵春樱自然福",
             "charismaBonus": 1,
             "natureCheckBonus": 2,
             "effectZh": "角色永久魅力（CHA）交涉检定 +1、自然与草木亲和检定永久 +2"
@@ -9337,7 +9364,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "id": "choice_v18_10_pair_handmade_honey_pastry_with_tea",
         "approach": "CRAFT_DELIVERY",
         "isekaiPathType": "MONSTER_CUISINE_FEEDING",
-        "labelZh": "【茶点佐蜜】呈上手作莓果蜜塔与史莱姆雪媚娘茶果子，与花瓣小妖精交换灵樱蜜露",
+        "labelZh": "【茶点佐蜜】灵樱蜜露",
         "shortLabelZh": "用Q弹清甜的异世界手作茶果子征服花灵味蕾，获永久自然祝福与灵樱花种",
         "summaryZh": "用Q弹清甜的异世界手作茶果子征服花灵味蕾，获永久自然祝福与灵樱花种",
         "requirements": {
@@ -9378,7 +9405,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           ],
           "permanentBlessing": {
             "id": "blessing_sakura_dryad_charisma_grace",
-            "nameZh": "花灵树精的春樱魅力与自然祝福",
+            "nameZh": "花灵春樱自然福",
             "charismaBonus": 1,
             "natureCheckBonus": 2,
             "effectZh": "角色永久魅力（CHA）交涉检定 +1、自然与草木亲和检定永久 +2"
@@ -9401,7 +9428,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "洞察",
         "ability": "WIS",
         "dc": 13,
-        "labelZh": "【真眼观珀】看穿古树琥珀树瘤中温柔包裹的五十年前老兵平安木雕，替花灵了却心愿",
+        "labelZh": "【真眼观珀】了却心愿",
         "shortLabelZh": "识出五十年前灰旗营老兵出征前系在樱树下的祈福木坠，获花灵倾心赐福",
         "summaryZh": "识出五十年前灰旗营老兵出征前系在樱树下的祈福木坠，获花灵倾心赐福",
         "resolutionNarrativeZh": "透过真眼微光，你看见茶案树根的一团澄澈松脂琥珀里，完好封存着半个世纪前灰旗营年轻士兵马库斯与新婚妻子在此饮茶时留下的同心木牌！你轻声向希尔菲拉讲述那位老兵化作活体铠甲仍不忘归家的故事，树精眼角滑落一滴化作珍珠的花露，为你奉上最醇厚的花灵蜜露与风行羽衣！",
@@ -9417,7 +9444,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "xpDelta": 530,
           "permanentBlessing": {
             "id": "blessing_sakura_dryad_charisma_grace",
-            "nameZh": "花灵树精的春樱魅力与自然祝福",
+            "nameZh": "花灵春樱自然福",
             "charismaBonus": 1,
             "natureCheckBonus": 2,
             "effectZh": "角色永久魅力（CHA）交涉检定 +1、自然与草木亲和检定永久 +2"
@@ -9453,7 +9480,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "approach": "GUILD_PRIVILEGE",
         "isekaiPathType": "DIPLOMATIC_ALLIANCE_PRIVILEGE",
         "minGuildRank": "C",
-        "labelZh": "【C阶护林茶契】以精银铭牌与花灵树精续签《春樱灵林禁伐与花蜜互助盟契》",
+        "labelZh": "续签春樱禁伐护林契",
         "shortLabelZh": "代表公会承诺守护千年樱林不受盗伐，获永久花灵祝福与每日花蜜茶税分红",
         "summaryZh": "代表公会承诺守护千年樱林不受盗伐，获永久花灵祝福与每日花蜜茶税分红",
         "resolutionNarrativeZh": "你双手呈上C阶精银铭牌，代表灰星公会与翠环结社立约将千年灵樱谷列为永久禁伐圣域。希尔菲拉含笑以花枝轻点你的眉心赐下春樱魅力祝福，并允诺每季将自然凝结的多余花灵蜜露交由公会茶坊专营！",
@@ -9461,14 +9488,14 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "prosperityDelta": 23,
           "taxFreeContract": {
             "contractId": "contract_sakura_dryad_nectar_salon",
-            "titleZh": "《春樱古林禁伐守护与花灵蜜露茶席专契》",
+            "titleZh": "春樱古林护林契",
             "settlementId": "settlement_emerald_grove",
             "dailyDividendGold": 50,
             "perkZh": "永久享受春樱花灵自然亲和祝福，每日获得花灵蜜露茶坊分红 50 金镑"
           },
           "permanentBlessing": {
             "id": "blessing_sakura_dryad_charisma_grace",
-            "nameZh": "花灵树精的春樱魅力与自然祝福",
+            "nameZh": "花灵春樱自然福",
             "charismaBonus": 1,
             "natureCheckBonus": 2,
             "effectZh": "角色永久魅力（CHA）交涉检定 +1、自然与草木亲和检定永久 +2"
@@ -9488,7 +9515,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "targetNodeId": "saga_12_node_2_gorge_spice_and_broth_gathering",
           "flagId": "v18_event_10_sakura_sanctuary_chartered",
           "outcomeTone": "eternal_spring_pact",
-          "echoTextZh": "春樱古林盟契缔结后，每逢花风吹拂剑湾，过往旅人都能在林缘石亭免费饮到一盏清甜暖心的花灵春茶。"
+          "echoTextZh": "春樱古林盟契缔结后，每逢花风吹拂长湾海岸，过往旅人都能在林缘石亭免费饮到一盏清甜暖心的花灵春茶。"
         }
       }
     ]
@@ -9497,7 +9524,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
     "id": "enc_v18_11_mana_aurora_hexagram_hoshino_resonance",
     "slot": 31,
     "category": "OVERSKILL_ENLIGHTENMENT",
-    "titleZh": "《魔素极光潮天象限定：异界六芒古阵星辉共鸣》",
+    "titleZh": "极光六芒星辉阵",
     "subtitleZh": "翠紫魔素极光与发光孢子潮漫过山脊，破译穿越先驱星野刻在六芒石盘上的微积分星轨方程",
     "summaryZh": "魔素极光潮天象下异界六芒古阵苏醒，破译星野留下的微积分星轨可获奥术顿悟与秘宝",
     "briefZh": "魔素极光潮下破译先驱星野的微积分六芒星轨，触发跨时空星辉共鸣",
@@ -9536,7 +9563,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "奥秘",
         "ability": "INT",
         "dc": 15,
-        "labelZh": "【破译微积分星轨】代入双月引力常数补完拉格朗日相位解，点亮六芒古阵完全共鸣",
+        "labelZh": "推演双月星轨亮古阵",
         "shortLabelZh": "解开星野留给同乡的微积分谜题，引发极光星柱共鸣顿悟全力管制秘技",
         "summaryZh": "解开星野留给同乡的微积分谜题，引发极光星柱共鸣顿悟全力管制秘技",
         "resolutionNarrativeZh": "你拾起白垩石在第三象限空白处利落推演出双月摄动收敛值，将游标拨至π/6相位点！刹那间六道湛蓝光束合拢为通天极光星柱，石盘上方浮现出星野先驱留下的星辉语音残响：干得漂亮，同乡！愿你在这片美丽的异世界也能找到值得守护的伙伴！星辉灌顶之下你一举顿悟高阶战术管制奥义！",
@@ -9586,7 +9613,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "调查",
         "ability": "INT",
         "dc": 14,
-        "labelZh": "【真眼启匣】以真眼捕捉石盘底部擒纵暗锁频率，开启星野封存三十年的时空胶囊",
+        "labelZh": "【真眼启匣】时空胶囊",
         "shortLabelZh": "看穿六芒阵心隐藏的发条密码格，取出先驱留给后继穿越者的秘宝与鉴定手札",
         "summaryZh": "看穿六芒阵心隐藏的发条密码格，取出先驱留给后继穿越者的秘宝与鉴定手札",
         "resolutionNarrativeZh": "你在真眼灵视下发现方程末尾的常数恰好对应阵心暗格的四位齿轮密码，轻轻旋动石环后暗格弹开——里面完好封存着星野手绘的《迷宫魔素光学与真眼原理》及一尊精密迷宫核心星象仪！塞拉斯惊叹不已，与你共同抄录了这份无价瑰宝！",
@@ -9602,18 +9629,18 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "xpDelta": 640,
           "appraisedRelicItem": {
             "id": "relic_mad_archmage_dungeon_core_orrery",
-            "nameZh": "狂乱大法师迷宫核星象仪",
+            "nameZh": "深窟魔核星象仪",
             "count": 1
           },
           "items": [
             {
               "id": "relic_mad_archmage_dungeon_core_orrery",
-              "nameZh": "狂乱大法师迷宫核星象仪",
+              "nameZh": "深窟魔核星象仪",
               "count": 1
             },
             {
               "id": "scroll_isekai_true_sight_appraisal_tome",
-              "nameZh": "异界秘卷：真眼鉴定进阶手札",
+              "nameZh": "真眼鉴定进阶札",
               "count": 1
             }
           ]
@@ -9640,7 +9667,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "id": "choice_v18_11_brew_glowing_spore_aurora_tea_for_scholars",
         "approach": "CRAFT_DELIVERY",
         "isekaiPathType": "MONSTER_CUISINE_FEEDING",
-        "labelZh": "【极光孢露饮】采集无害极光魔素孢子与浓缩魔力瓶调配温热星辉饮，助学者通宵拓图",
+        "labelZh": "调配温热星辉孢露饮",
         "shortLabelZh": "以异世界炼金茶饮恢复全员法力并凝定极光星图，获永久奥术豁免祝福",
         "summaryZh": "以异世界炼金茶饮恢复全员法力并凝定极光星图，获永久奥术豁免祝福",
         "requirements": {
@@ -9690,7 +9717,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "approach": "GUILD_PRIVILEGE",
         "isekaiPathType": "DIPLOMATIC_ALLIANCE_PRIVILEGE",
         "minGuildRank": "B",
-        "labelZh": "【B阶极光观测站】凭公会耀金以上铭牌与星陨议会共建《魔素极光常设观测桩》",
+        "labelZh": "共建极光常设观测桩",
         "shortLabelZh": "设立永久极光魔力收集站，每日稳定产出魔力浓缩分红与星陨议会高额声望",
         "summaryZh": "设立永久极光魔力收集站，每日稳定产出魔力浓缩分红与星陨议会高额声望",
         "resolutionNarrativeZh": "你出示B阶公会铭牌，现场批拨经费与塞拉斯在六芒古阵外围立起四座导魔避雷铜桩，在不破坏星野手迹的前提下将溢流极光转化为精纯魔力瓶！星陨议会与你签署联合运营契约，每日为你结算丰厚魔导专利分红！",
@@ -9698,7 +9725,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "prosperityDelta": 24,
           "taxFreeContract": {
             "contractId": "contract_starfall_mana_aurora_telemetry",
-            "titleZh": "《星陨六芒古阵魔素极光凝萃联合契》",
+            "titleZh": "六芒极光凝萃契",
             "settlementId": "settlement_starfall_observatory",
             "dailyDividendGold": 58,
             "perkZh": "奥术卷轴与鉴定耗材采购减免 20%，每日获得极光魔力凝萃分红 58 金镑"
@@ -9718,7 +9745,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "targetNodeId": "saga_02_node_2_roadside_hexagram",
           "flagId": "v18_event_11_aurora_station_established",
           "outcomeTone": "arcane_infrastructure",
-          "echoTextZh": "六芒古阵极光观测站每逢魔素潮汐便亮起温暖星灯，成为剑湾夜行旅人仰望异界先驱智慧的灯塔。"
+          "echoTextZh": "六芒古阵极光观测站每逢魔素潮汐便亮起温暖星灯，成为长湾海岸夜行旅人仰望异界先驱智慧的灯塔。"
         }
       }
     ]
@@ -9727,7 +9754,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
     "id": "enc_v18_12_fallen_sky_island_roast_meat_dragon_tablet",
     "slot": 32,
     "category": "OVERSKILL_ENLIGHTENMENT",
-    "titleZh": "《从云端浮空岛坠落的“散发烤肉香的龙语石板”》",
+    "titleZh": "坠落龙语炙肉碑",
     "subtitleZh": "天降冒烟玄武巨碑吓坏乡勇，走近一闻竟是焦香扑鼻的古龙王私房蜂蜜迷迭香炙肉食谱",
     "summaryZh": "高地草甸坠落一块滚烫冒烟的浮空岛龙语石板，非但不是灭世碑文，反而散发着顶级烤肉浓香",
     "briefZh": "浮空岛坠落散发诱人烤肉香的龙语石板，破译或现场炙肉可联动云端龙宴传说",
@@ -9764,7 +9791,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "奥秘",
         "ability": "INT",
         "dc": 14,
-        "labelZh": "【真眼译龙谱】当众破译石板太古龙语——竟是天空古龙王的《七火候蜂蜜炙排秘谱》",
+        "labelZh": "破译太古龙语炙排谱",
         "shortLabelZh": "揭穿所谓灭世天罚碑实为古龙铁板烧菜谱，解锁传奇龙焰牛排秘卷与料理本草",
         "summaryZh": "揭穿所谓灭世天罚碑实为古龙铁板烧菜谱，解锁传奇龙焰牛排秘卷与料理本草",
         "resolutionNarrativeZh": "你开启真眼逐句朗读出石板上的古龙语：切三指厚飞龙背肉，先以雪山岩盐静置百息，再借二百四十度玄武石板封锁肉汁，末淋野蜂蜜与迷迭香……举盾如临大敌的民兵们听得面面相觑继而哄堂大笑！老骑士盖尔文激动得热泪盈眶——这正是他年轻时与云端龙骑士盟友共尝过的传说龙宴！你完整拓下【龙焰封煎古龙排食谱】并获赠迷宫美食宝典！",
@@ -9785,12 +9812,12 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "items": [
             {
               "id": "scroll_isekai_dragon_steak_flambe_recipe",
-              "nameZh": "异界秘卷：龙焰封煎古龙排食谱",
+              "nameZh": "龙焰煎龙排秘谱",
               "count": 1
             },
             {
               "id": "relic_senshi_labyrinth_gourmet_codex",
-              "nameZh": "矮人森西百味魔物料理手札",
+              "nameZh": "芙兰地下料理札",
               "count": 1
             }
           ]
@@ -9817,7 +9844,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "id": "choice_v18_12_sear_monster_steaks_on_warm_dragon_slate",
         "approach": "CRAFT_DELIVERY",
         "isekaiPathType": "MONSTER_CUISINE_FEEDING",
-        "labelZh": "【借碑炙肉】趁龙语石板二百四十度恒温余热，现刷蜂蜜香草煎烤厚切魔物肉排犒赏众人与幼龙",
+        "labelZh": "【借碑炙肉】炙肉饲龙",
         "shortLabelZh": "把天降神碑当顶级铁板烧烤台，喂饱盘旋飞龙幼兽与老狮鹫骑士赢取永久龙胃赐福",
         "summaryZh": "把天降神碑当顶级铁板烧烤台，喂饱盘旋飞龙幼兽与老狮鹫骑士赢取永久龙胃赐福",
         "requirements": {
@@ -9852,13 +9879,13 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           ],
           "permanentBlessing": {
             "id": "blessing_sky_dragon_ironplate_vigor",
-            "nameZh": "云端龙焰铁板烧强健赐福",
+            "nameZh": "龙焰炙肉强健福",
             "effectZh": "食用烤肉与汤锅类魔物料理时生命上限增益额外提升，火焰抗性豁免 +1"
           },
           "items": [
             {
               "id": "scroll_isekai_dragon_steak_flambe_recipe",
-              "nameZh": "异界秘卷：龙焰封煎古龙排食谱",
+              "nameZh": "龙焰煎龙排秘谱",
               "count": 1
             }
           ]
@@ -9879,7 +9906,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "历史",
         "ability": "INT",
         "dc": 14,
-        "labelZh": "【拓印恒温龙纹】测绘石板背面的浮空风晶减震阵与恒温火纹，分送狮鹫马厩与矮人炉匠",
+        "labelZh": "测绘石板恒温减震纹",
         "shortLabelZh": "将古龙族恒温炊具魔纹转化为实用工坊技术，赢得矮人与狮鹫骑士团双重厚赏",
         "summaryZh": "将古龙族恒温炊具魔纹转化为实用工坊技术，赢得矮人与狮鹫骑士团双重厚赏",
         "resolutionNarrativeZh": "你细致拓下石板背面的风晶缓降回路与恒温导热符文，铜砧炉匠据此改良出永不糊底的行军恒温烤盘，盖尔文也将石板妥善运回皇家狮鹫马厩供奉，两大阵营联名向你奉上重金与魔核镶嵌手册！",
@@ -9897,7 +9924,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "items": [
             {
               "id": "scroll_isekai_weapon_core_inlay_manual",
-              "nameZh": "异界秘卷：魔核兵装镶嵌图谱",
+              "nameZh": "魔核兵装镶嵌谱",
               "count": 1
             }
           ]
@@ -9924,7 +9951,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "id": "choice_v18_12_repel_hungry_wyverns_claim_dragon_prism",
         "approach": "MARTIAL_TACTICAL",
         "isekaiPathType": "MARTIAL_TACTICAL",
-        "labelZh": "【剑慑飞龙】跃上石板正面击退俯冲抢食的双足飞龙幼兽，撬取恒温炎龙晶核",
+        "labelZh": "【剑慑飞龙】夺取炎核",
         "shortLabelZh": "以凌厉剑技惊退两头贪嘴飞龙，夺取石板核心高阶龙炎晶与上等飞龙里脊肉",
         "summaryZh": "以凌厉剑技惊退两头贪嘴飞龙，夺取石板核心高阶龙炎晶与上等飞龙里脊肉",
         "resolutionNarrativeZh": "面对俯冲扑向石板的两头双足飞龙幼兽，你踏碑腾空连出两记重斩震偏龙爪，剑风削下数片飞龙脆鳞而不伤其性命！两头幼兽知难而退飞回云海，民兵们欢呼雷动，你从石板底座顺利取出一枚炽热夺目的古炎龙晶核！",
@@ -9963,7 +9990,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
     "stratumFloor": 2,
     "stratumId": "stratum_2_bioluminescent_giant_mushroom_gorge",
     "subterraneanHouseId": "underground_stream_watermill_house",
-    "titleZh": "《F2 暗河水车磨坊的走路菇群堵渠事件》",
+    "titleZh": "暗河水车堵菇案",
     "subtitleZh": "三十余只迁徙走路菇抱团卡停地下木轮水车，疏通收获肥美菇足、史莱姆凝胶润轴还是改装自动切片流水线",
     "summaryZh": "地下二层荧光巨蕈溪谷的暗河水车磨坊遭迁徙走路菇群堵渠停摆，可无损收获走路菇双足、以史莱姆凝胶润轴或改装水力切菇机",
     "briefZh": "协助F2暗河水车磨坊化解走路菇群堵渠危机，联动史莱姆净水工程与地下魔物料理食材链",
@@ -9991,10 +10018,10 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
     "earthlingActorsZh": [
       "F2暗河水车磨坊主 老麦肯",
       "水务司巡渠学徒 诺亚",
-      "蹲在石渠边画解剖速写的莱奥·铁釜与森西·岩炉",
+      "蹲在石渠边画解剖速写的奥托与芙兰",
       "三十余只卡在木轮叶片槽里蹬腿的肥硕走路菇"
     ],
-    "openingNarrativeZh": "顺着地下二层荧光巨蕈森林潺潺流淌的幽蓝暗河一路下行，一座依托天然石灰岩跌水筑起的【地下暗河木轮水车磨坊小屋】赫然映入眼帘。本该昼夜轰鸣、为浅层探窟营地碾磨烘烤蕈粉与黑麦的巨型橡木水轮此刻却发出令人牙酸的嘎吱闷响，死死卡在半空中动弹不得！白发苍苍的磨坊主老麦肯挽着裤腿站在石砌引水渠边急得直跺脚，水务司派来测绘地下暗河水质的巡渠学徒诺亚正用长竹竿小心翼翼地试探叶槽——原来受上层雨季渗水与孢子繁殖潮驱使，整整三十多只伞盖圆润如白玉小圆盾、长着一双白白胖胖小短腿的【肥硕走路菇】顺着暗河漂流迁徙，结果在磨坊进水闸口挤作一团，一只接一只卡进了橡木水轮的十二格叶片斗槽与铸铁主轴缝隙里！这些脾气温顺却有点呆头呆脑的菌类魔物正蹬着肉乎乎的双足扑腾水花，溅起的地下泉水把屋檐下晾晒的麦袋都打湿了半边。一旁闻讯赶来的莱奥·铁釜双眼放光地趴在石栏杆上，一边咽口水一边翻开魔物图鉴小声惊叹这批喝矿泉暗河水长大的走路菇双足纤维紧实得堪比上等散养嫩鸡腿；矮人厨师森西·岩炉则捋着浓密胡须蹲在轴座旁细听摩擦声，敏锐指出不仅叶槽堵满了菌群，水车生铁轴套也被地下酸腐淤泥锈蚀卡涩，若贸然用蛮力硬撬只怕会折断百年橡木轮辐、把整群鲜嫩好食材碾成沾满铁锈泥沙的烂泥！是开启泄压暗阀替磨坊主温柔疏通叶槽并无损收获肥美走路菇双足，还是调配纯净史莱姆高弹凝胶替水车主轴去锈润滑以呼应地表引水渠净水工程，抑或联合铜齿探窟团把水轮副轴改装成全自动水力切菇烘片机？暗河幽蓝荧光映照着水车叶片间一排排乱蹬的白胖小短腿，磨坊石灶上的黑铁汤锅已经烧开了清冽山泉，只等你拍板定下最巧妙的破局之策。",
+    "openingNarrativeZh": "顺着地下二层荧光巨蕈森林潺潺流淌的幽蓝暗河一路下行，一座依托天然石灰岩跌水筑起的【地下暗河木轮水车磨坊小屋】赫然映入眼帘。本该昼夜轰鸣、为浅层探窟营地碾磨烘烤蕈粉与黑麦的巨型橡木水轮此刻却发出令人牙酸的嘎吱闷响，死死卡在半空中动弹不得！白发苍苍的磨坊主老麦肯挽着裤腿站在石砌引水渠边急得直跺脚，水务司派来测绘地下暗河水质的巡渠学徒诺亚正用长竹竿小心翼翼地试探叶槽——原来受上层雨季渗水与孢子繁殖潮驱使，整整三十多只伞盖圆润如白玉小圆盾、长着一双白白胖胖小短腿的【肥硕走路菇】顺着暗河漂流迁徙，结果在磨坊进水闸口挤作一团，一只接一只卡进了橡木水轮的十二格叶片斗槽与铸铁主轴缝隙里！这些脾气温顺却有点呆头呆脑的菌类魔物正蹬着肉乎乎的双足扑腾水花，溅起的地下泉水把屋檐下晾晒的麦袋都打湿了半边。一旁闻讯赶来的奥托双眼放光地趴在石栏杆上，一边咽口水一边翻开魔物图鉴小声惊叹这批喝矿泉暗河水长大的走路菇双足纤维紧实得堪比上等散养嫩鸡腿；矮人厨师芙兰则捋着浓密胡须蹲在轴座旁细听摩擦声，敏锐指出不仅叶槽堵满了菌群，水车生铁轴套也被地下酸腐淤泥锈蚀卡涩，若贸然用蛮力硬撬只怕会折断百年橡木轮辐、把整群鲜嫩好食材碾成沾满铁锈泥沙的烂泥！是开启泄压暗阀替磨坊主温柔疏通叶槽并无损收获肥美走路菇双足，还是调配纯净史莱姆高弹凝胶替水车主轴去锈润滑以呼应地表引水渠净水工程，抑或联合铜齿探窟团把水轮副轴改装成全自动水力切菇烘片机？暗河幽蓝荧光映照着水车叶片间一排排乱蹬的白胖小短腿，磨坊石灶上的黑铁汤锅已经烧开了清冽山泉，只等你拍板定下最巧妙的破局之策。",
     "sagaResonanceWhenPriorVisitedZh": "水务司学徒诺亚一眼认出你正是此前协助青衫官莱纳斯促成《翡翠净水史莱姆保护与引水渠净化令》的功臣，连忙捧出随身密封的一罐高纯度翡翠史莱姆凝胶供你随时调配！",
     "choices": [
       {
@@ -10004,10 +10031,10 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "自然",
         "ability": "WIS",
         "dc": 13,
-        "labelZh": "【顺渠疏轮】开启副渠泄压木闸减缓水流，顺着菌褶纹理无损抱出走路菇群并收获肥美菇足",
+        "labelZh": "【顺渠疏轮】疏轮采菇",
         "shortLabelZh": "保住百年橡木水轮完好运转，放归幼菇并无损收获一满筐毫无泥腥的极品走路菇双足",
         "summaryZh": "顺应暗河水压与菌类习性温和疏通水轮，零损伤恢复磨坊碾粉并获赠大筐顶级走路菇双足食材",
-        "resolutionNarrativeZh": "你示意诺亚先拉起上游三寸分流木闸卸去急流冲力，随后沿着森西指点的菌伞受力方向，顺着橡木叶片榫槽将卡住的走路菇一只只稳稳托出！那些尚未成年的小走路菇一落地便迈着小短腿欢天喜地逃回荧光蕈林，而八只最为肥硕饱满、在暗河矿泉中洗得雪白粉嫩的成年走路菇则被森西利落地切下鲜嫩双足与厚实菌伞，连一丝铁锈泥沙都未沾染！水轮重获自由后轰隆隆欢快转动起来，老麦肯笑得合不拢嘴，当场装满两大袋新磨荧光蕈麦粉与极品走路菇鲜肉奉上！",
+        "resolutionNarrativeZh": "你示意诺亚先拉起上游三寸分流木闸卸去急流冲力，随后沿着芙兰指点的菌伞受力方向，顺着橡木叶片榫槽将卡住的走路菇一只只稳稳托出！那些尚未成年的小走路菇一落地便迈着小短腿欢天喜地逃回荧光蕈林，而八只最为肥硕饱满、在暗河矿泉中洗得雪白粉嫩的成年走路菇则被芙兰利落地切下鲜嫩双足与厚实菌伞，连一丝铁锈泥沙都未沾染！水轮重获自由后轰隆隆欢快转动起来，老麦肯笑得合不拢嘴，当场装满两大袋新磨荧光蕈麦粉与极品走路菇鲜肉奉上！",
         "failNarrativeZh": "几只受惊的走路菇蹬腿溅了你一身凉水并趁乱溜走大半，但你依然稳妥救下了橡木水轮并收获了数只肥嫩菇足。",
         "effects": {
           "prosperityDelta": 19,
@@ -10025,12 +10052,12 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "items": [
             {
               "id": "ingredient_f2_mineral_walking_shroom_feet",
-              "nameZh": "暗河矿泉肥美走路菇双足",
+              "nameZh": "暗河肥美走路菇",
               "count": 6
             },
             {
               "id": "scroll_isekai_walking_shroom_foot_broth",
-              "nameZh": "地下磨坊秘谱：鲜撕走路菇双足清汤",
+              "nameZh": "手撕走路菇清汤",
               "count": 1
             }
           ]
@@ -10062,7 +10089,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "调查",
         "ability": "INT",
         "dc": 14,
-        "labelZh": "【真眼史莱姆润轴】看穿生铁轴套酸蚀抱死病根，涂抹翡翠净水史莱姆高弹凝胶去锈润滑",
+        "labelZh": "涂净水凝胶去锈润轴",
         "shortLabelZh": "以真眼锁定水车主轴酸垢卡点，借翡翠史莱姆凝胶吞噬铁锈并形成静音耐水润滑膜",
         "summaryZh": "呼应saga_09引水渠史莱姆工程，用纯净史莱姆凝胶根治地下磨坊主轴锈蚀并提升三成转速",
         "resolutionNarrativeZh": "你开启真眼凝视水轮中心幽暗的铸铁轴承座，一眼看穿真正令水轮彻底锁死的并非柔软的走路菇，而是上游铁矿渗水在轴瓦内结出的暗红硫酸铁锈痂！你取出高纯度翡翠净水史莱姆凝胶注入轴套缝隙——晶莹微弹的苍青凝胶迅速包裹并溶解掉酸腐铁锈，还在生铁轴颈与橡木毂之间凝成一层水冲不散的零摩擦生物润滑膜！伴随着轻盈柔顺的流水声，巨型水轮转速较往昔暴增三成且悄无声息，卡在槽里的走路菇顺着柔滑水膜扑通扑通滚进接料竹篓！诺亚激动地将这一地下水利养护奇效载入水务司正式典籍！",
@@ -10079,13 +10106,13 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "xpDelta": 560,
           "permanentBlessing": {
             "id": "blessing_emerald_slime_hydro_bearing",
-            "nameZh": "翡翠凝胶静音水轮机巧祝福",
+            "nameZh": "静音水轮机巧福",
             "effectZh": "机关拆解、调查检定与涉水行军豁免永久 +1，免疫地下酸泥迟缓"
           },
           "items": [
             {
               "id": "utility_emerald_slime_bearing_grease",
-              "nameZh": "翡翠史莱姆高弹润轴凝胶罐",
+              "nameZh": "翡翠高弹润轴胶",
               "count": 2
             }
           ]
@@ -10113,15 +10140,15 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "approach": "GUILD_PRIVILEGE",
         "isekaiPathType": "DIPLOMATIC_ALLIANCE_PRIVILEGE",
         "minGuildRank": "C",
-        "labelZh": "【C阶水车自动切片机】凭公会铭牌联手铜齿工匠加装副轴导槽，改装为水力走路菇自动切片烘房",
+        "labelZh": "加装水力自动切菇槽",
         "shortLabelZh": "将水车副轴升级为全自动无损修剪菌伞薄片的水力流水线，每日坐享地下烘菇干粮分红",
         "summaryZh": "把堵渠危机转化为半自动水力菌片加工坊，建立地下探窟冒险者干粮稳定供应链",
-        "resolutionNarrativeZh": "你亮出C阶公会铭牌召集附近驻点的铜齿探窟团机巧匠人，采纳森西关于菌伞厚薄均匀度的苛刻标准，在水轮外侧加装了一条带螺旋缓冲木滑道与等距精钢薄刃的副轴传动架！成群结队涌来的走路菇滑过导槽时，仅被轻巧削去顶层老厚外伞皮便毫发无伤地滑回下游浅滩继续生长，而切得薄如蝉翼、厚薄分毫不差的雪白菌片则顺着水力传送带直入地热余温烘箱！老麦肯与公会补给站当场同你签下《F2暗河水力烘菇干粮专供契》，每日为你结算丰厚专利分红！",
+        "resolutionNarrativeZh": "你亮出C阶公会铭牌召集附近驻点的铜齿探窟团机巧匠人，采纳芙兰关于菌伞厚薄均匀度的苛刻标准，在水轮外侧加装了一条带螺旋缓冲木滑道与等距精钢薄刃的副轴传动架！成群结队涌来的走路菇滑过导槽时，仅被轻巧削去顶层老厚外伞皮便毫发无伤地滑回下游浅滩继续生长，而切得薄如蝉翼、厚薄分毫不差的雪白菌片则顺着水力传送带直入地热余温烘箱！老麦肯与公会补给站当场同你签下《F2暗河水力烘菇干粮专供契》，每日为你结算丰厚专利分红！",
         "effects": {
           "prosperityDelta": 24,
           "taxFreeContract": {
             "contractId": "contract_f2_watermill_shroom_auto_slicer",
-            "titleZh": "《F2暗河水车自动切菇烘房联合经营契》",
+            "titleZh": "暗河切菇联营契",
             "settlementId": "settlement_myconid_grotto",
             "dailyDividendGold": 54,
             "perkZh": "地下安全屋干粮与菌菇食材采购减免 20%，每日获得水力烘菇工坊分红 54 金镑"
@@ -10149,9 +10176,9 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "id": "choice_isekai_33_ironpot_shroom_foot_stew_feast",
         "approach": "CRAFT_DELIVERY",
         "isekaiPathType": "MONSTER_CUISINE_FEEDING",
-        "labelZh": "【鲜炖菇足锅】疏通水渠后借磨坊石灶与森西同烹黄油岩盐手撕走路菇双足浓汤犒劳众人",
+        "labelZh": "石灶同烹黄油鲜菇汤",
         "shortLabelZh": "以黄油煎封走路菇双足再兑暗河矿泉慢煨成奶白鲜汤，恢复全员精力并获赠食谱",
-        "summaryZh": "在地下磨坊石灶现场烹制媲美老母鸡汤的走路菇双足浓汤，赢得磨坊村邻与森西高度赞誉",
+        "summaryZh": "在地下磨坊石灶现场烹制媲美老母鸡汤的走路菇双足浓汤，赢得磨坊村邻与芙兰高度赞誉",
         "requirements": {
           "minCookingLevel": 1,
           "acceptedDishTags": [
@@ -10169,7 +10196,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
             "rock_salt"
           ]
         },
-        "resolutionNarrativeZh": "你将刚从叶槽救出的几只成年肥硕走路菇双足顺着纵向肌理手撕成晶莹粗丝，投入森西擦得锃亮的黑铁大锅中以金黄黄油煎出浓郁坚果焦香，再舀入三瓢F2暗河富矿清泉与少许荧光岩盐文火慢煨！短短一刻钟，锅盖掀开时奶白醇厚的鲜菌浓汤香气席卷整座地下溪谷——莱奥捧着木碗喝得连连感叹比王都老母鸡汤还要鲜甜弹牙，老麦肯一碗热汤下肚腰腿寒气尽消，当即把祖传的暗河磨坊窖藏香料匣双手相赠！",
+        "resolutionNarrativeZh": "你将刚从叶槽救出的几只成年肥硕走路菇双足顺着纵向肌理手撕成晶莹粗丝，投入芙兰擦得锃亮的黑铁大锅中以金黄黄油煎出浓郁坚果焦香，再舀入三瓢F2暗河富矿清泉与少许荧光岩盐文火慢煨！短短一刻钟，锅盖掀开时奶白醇厚的鲜菌浓汤香气席卷整座地下溪谷——奥托捧着木碗喝得连连感叹比王都老母鸡汤还要鲜甜弹牙，老麦肯一碗热汤下肚腰腿寒气尽消，当即把祖传的暗河磨坊窖藏香料匣双手相赠！",
         "effects": {
           "prosperityDelta": 21,
           "factionDeltas": {
@@ -10185,13 +10212,13 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           ],
           "permanentBlessing": {
             "id": "blessing_f2_millstream_shroom_broth_vitality",
-            "nameZh": "暗河水车鲜菌浓汤健步赐福",
+            "nameZh": "水车鲜菌健步福",
             "effectZh": "地下迷宫探索时耐力消耗降低，食用菌菇与汤羹料理额外回复生命值"
           },
           "items": [
             {
               "id": "dish_f2_butter_walking_shroom_foot_pot",
-              "nameZh": "三星黄油手撕走路菇双足煲",
+              "nameZh": "黄油手撕鲜菇煲",
               "count": 2
             }
           ]
@@ -10214,10 +10241,10 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
     "stratumFloor": 4,
     "stratumId": "stratum_4_dwarven_geothermal_terraces",
     "subterraneanHouseId": "orc_forager_timber_granary_hut",
-    "titleZh": "《半兽人主厨格鲁姆与森西的地下铁锅品鉴赛》",
+    "titleZh": "双厨铁锅品鉴赛",
     "subtitleZh": "精金圆底大铁锅对决岩洞窖藏蓝纹羊奶酪，用已解锁魔物食材打通跨邦御膳产业链",
-    "summaryZh": "在地下四层安全石庐与半兽人储粮棚屋交界处，半兽人主厨格鲁姆与矮人森西展开铁锅品鉴切磋，邀请你以魔物食材搭蓝纹奶酪参赛",
-    "briefZh": "携魔物食材搭配蓝纹奶酪参与格鲁姆与森西的地下铁锅品鉴赛，联动saga_01跨邦御膳产业链",
+    "summaryZh": "在地下四层安全石庐与半兽人储粮棚屋交界处，半兽人主厨格鲁姆与矮人厨师芙兰展开铁锅品鉴切磋，邀请你以魔物食材搭蓝纹奶酪参赛",
+    "briefZh": "携魔物食材搭配蓝纹奶酪参与格鲁姆与芙兰的地下铁锅品鉴赛，串联跨邦御膳产销链",
     "settlementId": "settlement_copperanvil_hold",
     "beaconArchetype": "orc_forager_cheese_salt_table",
     "arenaArchetypeId": "labyrinth_threshold_ironpot_camp",
@@ -10237,20 +10264,20 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
     "sagaTargetNodeId": "saga_01_node_3_mill_monster_chef",
     "earthlingActorsZh": [
       "友善半兽人厨师 格鲁姆",
-      "矮人魔物料理师 森西·岩炉",
+      "矮人魔物料理师 芙兰",
       "流亡御厨特派试味官 副司膳克拉拉",
-      "围坐石桌举着木勺候审的玛露·星叶与铜齿探窟团众猎手"
+      "围坐石桌举着木勺候审的露妲与铜齿探窟团众猎手"
     ],
-    "openingNarrativeZh": "刚踏入地下四层矮人地热梯田与【地下半兽人木栅储粮棚屋】相连的避风石坪，一股混合着浓郁发酵乳酪咸香、焦化洋葱甜香与大蝎子高汤鲜香的热浪便扑面而来！石坪中央并排架着两口热气腾腾的厚壁黑铁大锅：左边是系着干净亚麻围裙、獠牙间挂着爽朗笑容的友善半兽人主厨格鲁姆，他正用一柄宽背骨刀撬开整轮窖藏满三年的【岩洞青霉蓝纹羊奶酪】，豪迈主张真正的地下硬菜就该靠重盐重酪与猛火岩烤镇住魔物腥气；右边则是把精金盾牌改造成导热圆底锅的矮人森西·岩炉，他正一板一眼地撇去大蝎子与海蛇高汤表面的浮沫，坚持唯有文火吊出食材本味、再辅以根茎蔬菜均衡营养才是迷宫长生之道！受流亡御厨雷蒙委托下井寻访珍稀发酵食材的副司膳克拉拉正拿着银质试味勺左右为难——格鲁姆的岩烤蓝纹酪香气霸道却略显腻口，森西的清炖魔物汤鲜美温润却少了一锤定音的油脂爆发力，两边围观的半兽人采食猎兵与矮人炉匠谁也不服谁，眼看一场友好的厨艺品鉴会就要变成嗓门比拼大赛！格鲁姆一眼瞧见背着行军炊具走来的你，大笑着拍响橡木案板邀你作为第三席特邀主厨下场破局：安全屋石案上已备齐刚出窖的半兽人蓝纹奶酪、荧光岩盐与地热炭火，只看你如何将一路解锁的魔物食材与这轮奇香乳酪融于一锅！是亲自掌勺烹制拉丝蓝纹奶酪大蝎子走路菇浓汤煲征服双厨味蕾，还是开启真眼点破地热暗风眼温差与七十五度乳化锁鲜奥秘，抑或借机牵线雷蒙御膳房、格鲁姆奶酪窖与铜砧铁锅坊缔结跨邦御膳产业链？滚沸的高汤顶起奶白蒸汽，金黄带青纹的乳酪块在锅沿蓄势待融，全场十几双眼睛正热切期盼着开锅那一刻的奇迹。",
-    "sagaResonanceWhenPriorVisitedZh": "副司膳克拉拉与森西同时向你点头致意——你在流亡御厨雷蒙《黄金乡百味食单》追寻之旅中展现的过人料理见识早已传遍地下安全屋，格鲁姆更是特意为你切下了整轮蓝纹奶酪最醇厚的酪心！",
+    "openingNarrativeZh": "刚踏入地下四层矮人地热梯田与【地下半兽人木栅储粮棚屋】相连的避风石坪，一股混合着浓郁发酵乳酪咸香、焦化洋葱甜香与大蝎子高汤鲜香的热浪便扑面而来！石坪中央并排架着两口热气腾腾的厚壁黑铁大锅：左边是系着干净亚麻围裙、獠牙间挂着爽朗笑容的友善半兽人主厨格鲁姆，他正用一柄宽背骨刀撬开整轮窖藏满三年的【岩洞青霉蓝纹羊奶酪】，豪迈主张真正的地下硬菜就该靠重盐重酪与猛火岩烤镇住魔物腥气；右边则是把青纹银盾牌改造成导热圆底锅的矮人芙兰，他正一板一眼地撇去大蝎子与海蛇高汤表面的浮沫，坚持唯有文火吊出食材本味、再辅以根茎蔬菜均衡营养才是迷宫长生之道！受流亡御厨雷蒙委托下井寻访珍稀发酵食材的副司膳克拉拉正拿着银质试味勺左右为难——格鲁姆的岩烤蓝纹酪香气霸道却略显腻口，芙兰的清炖魔物汤鲜美温润却少了一锤定音的油脂爆发力，两边围观的半兽人采食猎兵与矮人炉匠谁也不服谁，眼看一场友好的厨艺品鉴会就要变成嗓门比拼大赛！格鲁姆一眼瞧见背着行军炊具走来的你，大笑着拍响橡木案板邀你作为第三席特邀主厨下场破局：安全屋石案上已备齐刚出窖的半兽人蓝纹奶酪、荧光岩盐与地热炭火，只看你如何将一路解锁的魔物食材与这轮奇香乳酪融于一锅！是亲自掌勺烹制拉丝蓝纹奶酪大蝎子走路菇浓汤煲征服双厨味蕾，还是开启真眼点破地热暗风眼温差与七十五度乳化锁鲜奥秘，抑或借机牵线雷蒙御膳房、格鲁姆奶酪窖与铜砧铁锅坊缔结跨邦御膳产业链？滚沸的高汤顶起奶白蒸汽，金黄带青纹的乳酪块在锅沿蓄势待融，全场十几双眼睛正热切期盼着开锅那一刻的奇迹。",
+    "sagaResonanceWhenPriorVisitedZh": "副司膳克拉拉与芙兰同时向你点头致意——你在流亡御厨雷蒙《黄金乡百味食单》追寻之旅中展现的过人料理见识早已传遍地下安全屋，格鲁姆更是特意为你切下了整轮蓝纹奶酪最醇厚的酪心！",
     "choices": [
       {
         "id": "choice_isekai_34_compete_monster_ingredient_blue_cheese_fondue",
         "approach": "CRAFT_DELIVERY",
         "isekaiPathType": "MONSTER_CUISINE_FEEDING",
-        "labelZh": "【蓝纹酪魔物浓汤煲】以大蝎子螯白肉与走路菇高汤融化半兽人蓝纹奶酪，烤脆面包丁同烩参赛",
-        "shortLabelZh": "完美融合森西清汤之鲜与格鲁姆蓝纹乳酪之醇，夺得地下铁锅品鉴魁首与双厨秘谱",
-        "summaryZh": "用已解锁魔物食材搭配蓝纹奶酪烹出拉丝黄金浓汤煲，令森西与格鲁姆握手言欢并倾囊相授",
+        "labelZh": "烩制蓝纹酪巨蝎浓汤",
+        "shortLabelZh": "完美融合芙兰清汤之鲜与格鲁姆蓝纹乳酪之醇，夺得地下铁锅品鉴魁首与双厨秘谱",
+        "summaryZh": "用已解锁魔物食材搭配蓝纹奶酪烹出拉丝黄金浓汤煲，令芙兰与格鲁姆握手言欢并倾囊相授",
         "requirements": {
           "minCookingLevel": 1,
           "acceptedDishTags": [
@@ -10268,7 +10295,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
             "rock_salt"
           ]
         },
-        "resolutionNarrativeZh": "你先以森西慢吊的清亮大蝎子壳与走路菇高汤打底，待汤温降至恰不油水分离的微沸状态时，将格鲁姆切碎的岩洞蓝纹羊奶酪与少许白葡萄酒分三次搅入铁锅，最后撒上一把在地热石板上烘得金黄酥脆的黑麦面包丁与嫩绿苦艾碎叶！开锅瞬间，金黄绵密、拉出尺许柔滑芝士丝的浓汤裹挟着媲美龙虾肉的弹嫩蝎螯送入众人舌尖——格鲁姆尝罢拍腿狂喜，森西连连抚须赞叹乳酪钙质与菌菇纤维搭配得天衣无缝，原本挑剔的玛露更是连刮三碗锅底！双厨一致推举你为本届地下铁锅品鉴魁首！",
+        "resolutionNarrativeZh": "你先以芙兰慢吊的清亮大蝎子壳与走路菇高汤打底，待汤温降至恰不油水分离的微沸状态时，将格鲁姆切碎的岩洞蓝纹羊奶酪与少许白葡萄酒分三次搅入铁锅，最后撒上一把在地热石板上烘得金黄酥脆的黑麦面包丁与嫩绿苦艾碎叶！开锅瞬间，金黄绵密、拉出尺许柔滑芝士丝的浓汤裹挟着媲美龙虾肉的弹嫩蝎螯送入众人舌尖——格鲁姆尝罢拍腿狂喜，芙兰连连抚须赞叹乳酪钙质与菌菇纤维搭配得天衣无缝，原本挑剔的露妲更是连刮三碗锅底！双厨一致推举你为本届地下铁锅品鉴魁首！",
         "effects": {
           "prosperityDelta": 24,
           "factionDeltas": {
@@ -10284,18 +10311,18 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           ],
           "permanentBlessing": {
             "id": "blessing_underground_ironpot_gourmet_champion",
-            "nameZh": "地下双厨铁锅品鉴魁首赐福",
+            "nameZh": "双厨品鉴魁首福",
             "effectZh": "全队烹饪星级暴击率大幅提升，食用乳酪与火锅类料理获得额外护盾与寒冷免疫"
           },
           "items": [
             {
               "id": "relic_senshi_groom_joint_seasoning_ironpot",
-              "nameZh": "森西与格鲁姆联名精金调味小铁釜",
+              "nameZh": "双厨青纹银汤釜",
               "count": 1
             },
             {
               "id": "dish_f4_blue_cheese_monster_fondue",
-              "nameZh": "三星岩洞蓝纹酪大蝎子拉丝浓煲",
+              "nameZh": "蓝纹酪巨蝎浓煲",
               "count": 2
             }
           ]
@@ -10317,10 +10344,10 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "察觉",
         "ability": "WIS",
         "dc": 14,
-        "labelZh": "【真眼控地热】看穿石坪地热火脉偏斜与乳酪析油临界点，微调导热风门助双厨合璧成菜",
+        "labelZh": "微调地热风门助合璧",
         "shortLabelZh": "以真眼洞悉地热暗脉与七十五度乳化黄金温度，一举解决双锅焦底与油水分离难题",
-        "summaryZh": "用真眼精准校准地热灶台受热回路，令格鲁姆与森西的联手锅底达到完美丝滑乳化态",
-        "resolutionNarrativeZh": "你开启真眼扫过两口铁锅下方的玄武岩地热裂隙，瞬间看穿左侧火道混入了一股潮湿冷风眼导致锅壁温差高达四十度，正是蓝纹奶酪一入锅便结块析油的元凶！你用三块矮人耐火砖重新导流地热风门，并精准指点格鲁姆在汤温七十五度时离火乳化青霉奶酪、再借森西的圆底精金锅猛火封锁大蝎子肉汁。两锅合一后汤色如琥珀绸缎般丝滑透亮，森西郑重向你请教控温心法，并赠予你一套珍贵的矮人恒温测火铜签与食谱手札！",
+        "summaryZh": "用真眼精准校准地热灶台受热回路，令格鲁姆与芙兰的联手锅底达到完美丝滑乳化态",
+        "resolutionNarrativeZh": "你开启真眼扫过两口铁锅下方的玄武岩地热裂隙，瞬间看穿左侧火道混入了一股潮湿冷风眼导致锅壁温差高达四十度，正是蓝纹奶酪一入锅便结块析油的元凶！你用三块矮人耐火砖重新导流地热风门，并精准指点格鲁姆在汤温七十五度时离火乳化青霉奶酪、再借芙兰的圆底青纹银锅猛火封锁大蝎子肉汁。两锅合一后汤色如琥珀绸缎般丝滑透亮，芙兰郑重向你请教控温心法，并赠予你一套珍贵的矮人恒温测火铜签与食谱手札！",
         "failNarrativeZh": "风门垫砖调整了两次才彻底稳住地热火苗，但依然及时挽救了快要油水分离的奶酪浓汤。",
         "effects": {
           "prosperityDelta": 20,
@@ -10338,7 +10365,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "items": [
             {
               "id": "relic_senshi_labyrinth_gourmet_codex",
-              "nameZh": "矮人森西百味魔物料理手札",
+              "nameZh": "芙兰地下料理札",
               "count": 1
             }
           ]
@@ -10358,7 +10385,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "targetNodeId": "saga_01_node_3_mill_monster_chef",
           "flagId": "v18_enc_34_geothermal_emulsion_mastered",
           "outcomeTone": "precision_gastronomy",
-          "echoTextZh": "你在地热石灶精准把控七十五度蓝纹乳酪乳化的绝技令森西大受启发，此后地下安全屋的每一口铁锅都添置了你设计的耐火导流砖。"
+          "echoTextZh": "你在地热石灶精准把控七十五度蓝纹乳酪乳化的绝技令芙兰大受启发，此后地下安全屋的每一口铁锅都添置了你设计的耐火导流砖。"
         }
       },
       {
@@ -10366,7 +10393,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "approach": "GUILD_PRIVILEGE",
         "isekaiPathType": "DIPLOMATIC_ALLIANCE_PRIVILEGE",
         "minGuildRank": "C",
-        "labelZh": "【C阶跨邦御膳链】串联格鲁姆洞穴奶酪窖、铜砧精金锅坊与流亡御厨雷蒙签署直供长约",
+        "labelZh": "串联跨邦御膳直供约",
         "shortLabelZh": "打通地下半兽人发酵乳酪与地表四国名厨膳房的合法商路，每日坐享跨邦御膳分红",
         "summaryZh": "联动saga_01御膳主线，建立半兽人蓝纹奶酪、矮人炊具与王都名厨膳房的三方供应链",
         "resolutionNarrativeZh": "你出示C阶公会特许铭牌，邀副司膳克拉拉、半兽人主厨格鲁姆与铜砧铁锅匠代表同席签约：由格鲁姆部族定期供应岩洞熟成的顶级蓝纹羊奶酪与地下荧光岩盐，铜砧矮人配套打造恒温密封奶酪铁罐与双耳铸铁锅，再经灰铁行商车队直供流亡御厨雷蒙主持的地表百味膳房！昔日被视作蛮荒异族的地下半兽人采食营首次拥有了堂堂正正的美食品牌，三方推举你为跨邦御膳商路总担保人，每日奉上丰厚贸易分红！",
@@ -10374,7 +10401,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "prosperityDelta": 26,
           "taxFreeContract": {
             "contractId": "contract_underground_orc_cheese_royal_pantry",
-            "titleZh": "《地下岩洞蓝纹酪与跨邦御膳直供合纵契》",
+            "titleZh": "岩洞蓝酪直供契",
             "settlementId": "settlement_copperanvil_hold",
             "dailyDividendGold": 62,
             "perkZh": "四国酒馆与地下补给站高星料理采购享 75 折，每日结算跨邦御膳供应链分红 62 金镑"
@@ -10402,10 +10429,10 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "id": "choice_isekai_34_cleaver_fillet_armored_scorpion_live_demo",
         "approach": "MARTIAL_TACTICAL",
         "isekaiPathType": "MARTIAL_TACTICAL",
-        "labelZh": "【庖丁解重甲】拔刃演示三刀无损拆解重甲大蝎子螯壳与蛇尾鸡胸肉，为双厨现供极鲜主料",
+        "labelZh": "三刀拆解巨蝎供鲜肉",
         "shortLabelZh": "以快准狠的实战解剖剑技瞬间卸开坚硬魔物甲壳而不破苦胆，赢得满堂喝彩与魔核厚礼",
         "summaryZh": "展示顶尖冒险者的魔物解剖刀工，为铁锅品鉴赛供应零腥味极品鲜肉并获赠高阶魔核",
-        "resolutionNarrativeZh": "见格鲁姆手下年轻猎兵正对着两只刚猎获的铁壳巨蝎无从下刀，你踏前一步拔出随身兵刃，手腕轻抖间寒光三闪——精准无比地沿着甲壳关节白膜挑断筋腱、完整避开尾节毒腺与背甲苦胆囊，眨眼间便剥出整条晶莹剔透如白玉龙虾般的完整蝎螯鲜肉！格鲁姆与森西齐声喝彩，将这批极鲜主料分投双锅烹出绝世美味，并在散席后将剥离出的完整魔核与一匣珍藏岩洞香料赠予你！",
+        "resolutionNarrativeZh": "见格鲁姆手下年轻猎兵正对着两只刚猎获的铁壳巨蝎无从下刀，你踏前一步拔出随身兵刃，手腕轻抖间寒光三闪——精准无比地沿着甲壳关节白膜挑断筋腱、完整避开尾节毒腺与背甲苦胆囊，眨眼间便剥出整条晶莹剔透如白玉龙虾般的完整蝎螯鲜肉！格鲁姆与芙兰齐声喝彩，将这批极鲜主料分投双锅烹出绝世美味，并在散席后将剥离出的完整魔核与一匣珍藏岩洞香料赠予你！",
         "effects": {
           "prosperityDelta": 19,
           "factionDeltas": {
@@ -10424,7 +10451,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
             },
             {
               "id": "ingredient_groom_aged_cave_blue_cheese",
-              "nameZh": "格鲁姆三年窖藏岩洞蓝纹奶酪轮",
+              "nameZh": "窖藏岩洞蓝纹酪",
               "count": 2
             }
           ]
@@ -10447,7 +10474,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
     "stratumFloor": 5,
     "stratumId": "stratum_5_buried_golden_country_pastoral",
     "subterraneanHouseId": "buried_golden_village_farmhouse",
-    "titleZh": "《F5 沉没黄金乡农舍的巴罗梅茨金果丰收祭》",
+    "titleZh": "黄金农舍丰收祭",
     "subtitleZh": "地下五层导光穹顶下的植物绵羊咩咩待剪，修剪金绒嫁接日耀金果并捎暖绒回敬老兵遗孀",
     "summaryZh": "步入地下五层黄金乡田园农舍果园，协助守园人提奥修剪植物绵羊巴罗梅茨绒毛、嫁接日耀金果并安抚误闯果园的旧王都活动铠甲",
     "briefZh": "参与F5黄金乡农舍的巴罗梅茨与日耀金果丰收祭，呼应saga_03获赠黄金果脯与巴罗梅茨披肩",
@@ -10470,7 +10497,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
     "sagaTargetNodeId": "saga_03_node_5_half_century_homecoming",
     "earthlingActorsZh": [
       "黄金乡守园人 提奥",
-      "提着园艺银剪的森西·岩炉与玛露·星叶",
+      "提着园艺银剪的芙兰与露妲",
       "藤蔓枝头咩咩轻叫的八株成熟巴罗梅茨植物绵羊",
       "站在果园石篱外迟疑张望的独臂旧王都老兵活动铠甲"
     ],
@@ -10484,10 +10511,10 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "自然",
         "ability": "WIS",
         "dc": 14,
-        "labelZh": "【剪绒嫁接金果】顺着藤脐脉搏轻剪巴罗梅茨暖金绒毛，将日耀金果穗精准斜接至向阳母藤",
+        "labelZh": "轻剪金绒斜接向阳藤",
         "shortLabelZh": "圆满促成日耀金果满树流金，获赠巴罗梅茨御寒披肩、黄金果脯，并捎金绒回赠玛格丽特婆婆",
         "summaryZh": "协助守园人提奥完成植物绵羊修剪与日耀金果嫁接，呼应saga_03获赠传世巴罗梅茨披肩与黄金果脯",
-        "resolutionNarrativeZh": "你先轻挠巴罗梅茨暖融融的下颌令果羊眯眼安静下来，随后执起园艺银剪贴着果皮半寸行云流水般剪下整张蓬松洁净的金白绒毛，紧接着以森西调配的蜂蜡封口泥将日耀金果接穗严丝合缝地嫁接在光照最足的副藤之上！短短片刻，充沛地脉养分涌入果穗，满树青果肉眼可见地化作流光溢彩的赤金饱满果实！守园人提奥喜极而泣，不仅当场为你披上一件刀箭难伤且冬暖夏凉的【黄金乡巴罗梅茨金绒披肩】、装满两匣甘甜醇厚的【日耀黄金果脯】，还特意打包一束最细腻的腹绒托你捎回地表给玛格丽特婆婆织护膝！",
+        "resolutionNarrativeZh": "你先轻挠巴罗梅茨暖融融的下颌令果羊眯眼安静下来，随后执起园艺银剪贴着果皮半寸行云流水般剪下整张蓬松洁净的金白绒毛，紧接着以芙兰调配的蜂蜡封口泥将日耀金果接穗严丝合缝地嫁接在光照最足的副藤之上！短短片刻，充沛地脉养分涌入果穗，满树青果肉眼可见地化作流光溢彩的赤金饱满果实！守园人提奥喜极而泣，不仅当场为你披上一件刀箭难伤且冬暖夏凉的【黄金乡巴罗梅茨金绒披肩】、装满两匣甘甜醇厚的【日耀黄金果脯】，还特意打包一束最细腻的腹绒托你捎回地表给玛格丽特婆婆织护膝！",
         "failNarrativeZh": "有一株害羞的小巴罗梅茨打了个喷嚏抖落了几颗青果，但其余七株均被你顺利剪绒嫁接，果园依旧迎来了难得的丰收。",
         "effects": {
           "prosperityDelta": 24,
@@ -10502,12 +10529,12 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "items": [
             {
               "id": "cloak_golden_country_barometz_shawl",
-              "nameZh": "黄金乡巴罗梅茨金绒披肩",
+              "nameZh": "金果羊绒暖披肩",
               "count": 1
             },
             {
               "id": "consumable_golden_country_sungold_dried_fruit",
-              "nameZh": "F5黄金乡日耀黄金果脯礼匣",
+              "nameZh": "日耀金果脯礼匣",
               "count": 3
             }
           ]
@@ -10534,8 +10561,8 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "id": "choice_isekai_35_simmer_barometz_crabapple_jam_and_roast_cutlet",
         "approach": "CRAFT_DELIVERY",
         "isekaiPathType": "MONSTER_CUISINE_FEEDING",
-        "labelZh": "【金果蜜煎巴罗梅茨排】取自然熟落巴罗梅茨果肉佐日耀金果酱慢煎，重现传说蟹香小羊排盛宴",
-        "shortLabelZh": "与森西和玛露同烹兼具帝王蟹鲜甜与乳羊排脂香的奇幻果肉排，全队获永久丰收甘露赐福",
+        "labelZh": "蜜酱慢煎金果鲜肉排",
+        "shortLabelZh": "与芙兰和露妲同烹兼具帝王蟹鲜甜与乳羊排脂香的奇幻果肉排，全队获永久丰收甘露赐福",
         "summaryZh": "不伤母株选用自然蒂落的成熟巴罗梅茨果肉配日耀金果蜜酱香煎，解锁黄金乡传世食谱",
         "requirements": {
           "minCookingLevel": 1,
@@ -10554,7 +10581,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
             "butter_pat"
           ]
         },
-        "resolutionNarrativeZh": "提奥抱出两枚今晨自然瓜熟蒂落的饱满巴罗梅茨果球——切开翠绿果壳后，内里竟是纹理宛如带骨小羊排、汁水却泛着清甜果香的粉嫩果肉！你与森西在农舍石灶架起平底铁锅，以黄油与迷迭香将巴罗梅茨排煎至两面金黄微焦，再淋上现熬的日耀金果酸甜浓酱。第一口咬下时，不可思议的蒸帝王蟹腿鲜甜与炙烤嫩羊排的丰腴口感在舌尖层层绽放，连一贯矜持的玛露都捧着脸颊幸福得直晃脚尖！农舍村民举起金果酿造的甜酒与你欢庆丰收，全队沐浴在黄金乡丰饶祝福之中！",
+        "resolutionNarrativeZh": "提奥抱出两枚今晨自然瓜熟蒂落的饱满巴罗梅茨果球——切开翠绿果壳后，内里竟是纹理宛如带骨小羊排、汁水却泛着清甜果香的粉嫩果肉！你与芙兰在农舍石灶架起平底铁锅，以黄油与迷迭香将巴罗梅茨排煎至两面金黄微焦，再淋上现熬的日耀金果酸甜浓酱。第一口咬下时，不可思议的蒸帝王蟹腿鲜甜与炙烤嫩羊排的丰腴口感在舌尖层层绽放，连一贯矜持的露妲都捧着脸颊幸福得直晃脚尖！农舍村民举起金果酿造的甜酒与你欢庆丰收，全队沐浴在黄金乡丰饶祝福之中！",
         "effects": {
           "prosperityDelta": 23,
           "factionDeltas": {
@@ -10570,13 +10597,13 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           ],
           "permanentBlessing": {
             "id": "blessing_golden_country_barometz_bounty",
-            "nameZh": "黄金乡巴罗梅茨丰收甘露赐福",
+            "nameZh": "金果丰收甘露福",
             "effectZh": "最大生命值与疾病毒素豁免永久提升，食用果蔬及烤排类料理恢复效果 +20%"
           },
           "items": [
             {
               "id": "consumable_golden_country_sungold_dried_fruit",
-              "nameZh": "F5黄金乡日耀黄金果脯礼匣",
+              "nameZh": "日耀金果脯礼匣",
               "count": 2
             }
           ]
@@ -10598,7 +10625,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "奥秘",
         "ability": "INT",
         "dc": 14,
-        "labelZh": "【真眼调导光晶】勘破穹顶第七面导光棱晶偏移与根系魔晶钙化结节，校准黄金乡四季日照阵",
+        "labelZh": "校准穹顶四季导光晶",
         "shortLabelZh": "修复地下五层人工日照折射角与根系水脉，令整片金果园产量翻倍并获赠日耀魔晶与披肩",
         "summaryZh": "运用真眼修复黄金乡农舍古老导光魔晶回路，从根源上恢复日耀金果与巴罗梅茨的共生节律",
         "resolutionNarrativeZh": "你开启真眼仰望百尺穹顶的导光棱晶阵列，精准定位到东南角第三道反射铜镜因地壳微震偏转了四度，导致果园半侧缺失紫金光谱、地底灌溉魔力在树根处淤积钙化！你顺着农舍石塔阶梯登上校准台拨正铜镜倾角，并用微酸果醋溶开主根渠口的魔晶水垢——刹那间，澄澈温暖的七彩日耀光束如瀑布般均匀笼罩整座地下农庄！提奥惊叹于你堪比昔日宫廷大奥术师的眼力，将一件珍藏的巴罗梅茨金绒披肩与凝结百年阳光的日耀魔晶双手奉上！",
@@ -10616,12 +10643,12 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "items": [
             {
               "id": "cloak_golden_country_barometz_shawl",
-              "nameZh": "黄金乡巴罗梅茨金绒披肩",
+              "nameZh": "金果羊绒暖披肩",
               "count": 1
             },
             {
               "id": "relic_golden_country_sunprism_shard",
-              "nameZh": "黄金乡穹顶日耀导光魔晶",
+              "nameZh": "穹顶日耀导光晶",
               "count": 1
             }
           ]
@@ -10648,7 +10675,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "id": "choice_isekai_35_wormwood_pacify_stray_living_armor_scarecrows",
         "approach": "MARTIAL_TACTICAL",
         "isekaiPathType": "MARTIAL_TACTICAL",
-        "labelZh": "【苦艾镇护园甲】以剑背卸力配合苦艾安魂烟制服误闯果园的野生活动铠甲，编入独臂老兵护园队",
+        "labelZh": "苦艾安魂收编护园甲",
         "shortLabelZh": "不伤一枝果苗制服两具迷途活动铠甲，助独臂老兵将其收编为黄金乡果园守卫稻草人",
         "summaryZh": "结合生态克制与精妙卸甲战术平息活动铠甲骚动，呼应saga_03壮大黄金乡农舍守备力量",
         "resolutionNarrativeZh": "眼看两具野生活动铠甲即将撞上挂满金果的低垂枝桠，你疾步切入石篱缺口，以剑脊精准卡住头甲肘部关节卸去冲势，同时燃起一束清冽的苦艾驱虫安魂草烟！青翠药烟钻入铠甲缝隙后，内壁受甜香刺激而躁动的群体软体虫瞬间温顺蛰伏；站在篱外的独臂老兵活动铠甲上前敲击胸甲发出低沉节拍，两具年轻铠甲竟乖乖列队站到了果园四角充当起驱赶食果蝠的铁甲稻草人！提奥感激不尽，赠予你大包黄金果脯与旧王都精锻护甲纹章！",
@@ -10665,12 +10692,12 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "items": [
             {
               "id": "consumable_golden_country_sungold_dried_fruit",
-              "nameZh": "F5黄金乡日耀黄金果脯礼匣",
+              "nameZh": "日耀金果脯礼匣",
               "count": 2
             },
             {
               "id": "cloak_golden_country_barometz_shawl",
-              "nameZh": "黄金乡巴罗梅茨金绒披肩",
+              "nameZh": "金果羊绒暖披肩",
               "count": 1
             }
           ]
@@ -10693,7 +10720,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
     "stratumFloor": 0,
     "stratumId": "overworld_sunken_labyrinth_gate_plaza",
     "subterraneanHouseId": "adventurer_guild_relay_outpost_house",
-    "titleZh": "《地表下沉迷宫石门前的蒙尘异界遗物盲盒竞拍》",
+    "titleZh": "石门遗物盲盒拍",
     "subtitleZh": "夜枭席德摆开五只铅封遗物盲盒引来四支竞争冒险团抢拍，真眼辨伪夺回星野十九钻怀表芯并识破走私宝箱怪",
     "summaryZh": "地表下沉迷宫石门广场偶遇游商夜枭席德与四支竞争冒险团竞拍未鉴定异界遗物盲盒，可用真眼识破赝品与拟态怪并夺得十九钻怀表零件",
     "briefZh": "在迷宫石门盲盒竞拍会上与四支冒险团博弈，用真眼识破赝品与拟态箱，呼应saga_02与saga_04",
@@ -10722,12 +10749,12 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
     "secondarySagaThreadId": "saga_04_greysail_mimic_smuggling_case",
     "earthlingActorsZh": [
       "异界盲盒游商 夜枭席德",
-      "地下城珍味考察队 奇尔·铜锁与玛露·星叶",
+      "地下城珍味考察队 佩恩与露妲",
       "苍穹白翼团 艾琳娜·银羽与铜齿探窟团 布拉姆·铜齿",
       "红莲猎犬团 加隆·断刃（正举牌死盯鎏金大盒）"
     ],
-    "openingNarrativeZh": "在地表通往地下生态迷宫的下沉巨石门阶前、紧挨着【冒险者公会补给前哨木屋】的青石广场上，披着星纹黑斗篷的神秘游商夜枭席德正摇着黄铜小铃铛，在一张铺满紫天鹅绒的长案上摆开了五只刚从深层坍塌水脉捞出的【蒙尘铅封异界遗物盲盒】！这桩买定离手、概不退换的盲盒竞拍瞬间把准备下井的四支知名竞争冒险团全吸引了过来：红莲猎犬团团长加隆·断刃双眼赤红地拍出两百金镑，势要夺下体积最大、透出华丽金光的一号鎏金雕花圣匣；苍穹白翼团的艾琳娜·银羽正对着二号银白羽毛纹木盒犹豫不决；铜齿探窟团的布拉姆·铜齿拿着听诊铜管贴在五号沉重铅盒外侧听见咔哒声却摸不准深浅；而地下城珍味考察队的奇尔·铜锁则死死拽住想凑热闹的莱奥袖子，低声警告三号樟木盒底部的铰链缝隙似乎刚刚极其轻微地呼吸了一下！夜枭席德戴着半边猫头鹰面具笑眯眯地敲响木槌宣布最后十息竞价——就在此时，你敏锐察觉案角最不起眼、连漆皮都剥落了大半的四号灰扑扑油纸扁盒内，正传出与异界先驱星野·观星司那枚残缺怀表同频的微弱时空魔素脉动！倘若放任各团盲目竞拍，加隆不仅会被镀铜铅胎的假圣杯坑得血本无归，伸手去开三号灰港走私樟木盒的倒霉蛋更会被饿极了的幼年寄居宝箱怪一口咬穿护手，而五号铅盒里处于临界过载的发条噬时残骸随时可能炸伤整片广场！是用【真眼】当众看穿赝品与灰港走私拟态箱、精准底价拍走四号盒内的真品【星野十九钻怀表擒纵轮芯】（双线联动 `saga_02` 与 `saga_04`），还是与森西架起黄油热蒸汽锅诱使三号宝箱怪自己吐宝，抑或召集四团立下公开鉴宝公约、果断拔剑斩断五号暴走发条核？木槌高高举起，四支冒险团的目光与夜枭席德意味深长的视线同时聚焦在你身上。",
-    "sagaResonanceWhenPriorVisitedZh": "你怀中或记忆里关于星野怀表微积分铭文（saga_02）以及灰港呼吸樟木箱走私案（saga_04）的线索同时产生强烈共鸣——不用席德开口忽悠，四号油纸盒的十九钻齿轮嘀嗒声与三号盒底的蟹足刮擦声在你耳中清晰如昼！",
+    "openingNarrativeZh": "在地表通往地下生态迷宫的下沉巨石门阶前、紧挨着【冒险者公会补给前哨木屋】的青石广场上，披着星纹黑斗篷的神秘游商夜枭席德正摇着黄铜小铃铛，在一张铺满紫天鹅绒的长案上摆开了五只刚从深层坍塌水脉捞出的【蒙尘铅封异界遗物盲盒】！这桩买定离手、概不退换的盲盒竞拍瞬间把准备下井的四支知名竞争冒险团全吸引了过来：红莲猎犬团团长加隆·断刃双眼赤红地拍出两百金镑，势要夺下体积最大、透出华丽金光的一号鎏金雕花圣匣；苍穹白翼团的艾琳娜·银羽正对着二号银白羽毛纹木盒犹豫不决；铜齿探窟团的布拉姆·铜齿拿着听诊铜管贴在五号沉重铅盒外侧听见咔哒声却摸不准深浅；而地下城珍味考察队的佩恩则死死拽住想凑热闹的奥托袖子，低声警告三号樟木盒底部的铰链缝隙似乎刚刚极其轻微地呼吸了一下！夜枭席德戴着半边猫头鹰面具笑眯眯地敲响木槌宣布最后十息竞价——就在此时，你敏锐察觉案角最不起眼、连漆皮都剥落了大半的四号灰扑扑油纸扁盒内，正传出与异界先驱星野·观星司那枚残缺怀表同频的微弱时空魔素脉动！倘若放任各团盲目竞拍，加隆不仅会被镀铜铅胎的假圣杯坑得血本无归，伸手去开三号灰港走私樟木盒的倒霉蛋更会被饿极了的幼年寄居宝箱怪一口咬穿护手，而五号铅盒里处于临界过载的发条噬时残骸随时可能炸伤整片广场！是用【真眼】当众看穿赝品与灰港走私拟态箱、精准底价拍走四号盒内的真品【星野十九钻怀表擒纵轮芯】，还是与芙兰架起黄油热蒸汽锅诱使三号宝箱怪自己吐宝，抑或召集四团立下公开鉴宝公约、果断拔剑斩断五号暴走发条核？木槌高高举起，四支冒险团的目光与夜枭席德意味深长的视线同时聚焦在你身上。",
+    "sagaResonanceWhenPriorVisitedZh": "你怀中或记忆里关于星野怀表微积分铭文以及灰港呼吸樟木箱走私案的线索同时产生强烈共鸣——不用席德开口忽悠，四号油纸盒的十九钻齿轮嘀嗒声与三号盒底的蟹足刮擦声在你耳中清晰如昼！",
     "choices": [
       {
         "id": "choice_isekai_36_true_sight_expose_fakes_claim_19jewel_escapement",
@@ -10737,10 +10764,10 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "skill": "调查",
         "ability": "INT",
         "dc": 14,
-        "labelZh": "【真眼破盲盒】当众点破镀金铅胎假圣杯与三号走私幼年拟态箱，底价拍下真品十九钻怀表擒纵轮芯",
+        "labelZh": "看穿假匣底价拍真芯",
         "shortLabelZh": "双线呼应星野怀表与灰港拟态箱奇案，仅花三十金镑便精准截获传奇十九钻红宝石擒纵轮组件",
         "summaryZh": "开启真眼看穿五只盲盒全部虚实，救下四支冒险团免遭欺诈咬伤并斩获星野十九钻怀表核心真品",
-        "resolutionNarrativeZh": "在木槌落下前一瞬，你开启金色六芒真眼朗声点破玄机：一号鎏金匣不过是刷了金粉的空心铅胎酒壶；三号樟木盒底部藏着灰港走私船流出的幼年寄居宝箱怪，奇尔闻言立刻用铁钩挑开锁扣证实了里面张牙舞爪的蟹螯，惊出加隆与艾琳娜一身冷汗！趁夜枭席德面具下嘴角抽搐之际，你仅掏出三十金镑便按规矩拍下了无人问津的四号蒙尘油纸盒——拆开油蜡封布，一枚镶嵌着十九颗微缩星红宝石、背面镌刻着星野亲笔拉格朗日方程缩写的【异界十九钻怀表黄金擒纵轮芯】在阳光下熠熠生辉！四支冒险团对你心服口服，席德也大笑着拱手认栽并奉上珍藏真眼秘卷！",
+        "resolutionNarrativeZh": "在木槌落下前一瞬，你开启金色六芒真眼朗声点破玄机：一号鎏金匣不过是刷了金粉的空心铅胎酒壶；三号樟木盒底部藏着灰港走私船流出的幼年寄居宝箱怪，佩恩闻言立刻用铁钩挑开锁扣证实了里面张牙舞爪的蟹螯，惊出加隆与艾琳娜一身冷汗！趁夜枭席德面具下嘴角抽搐之际，你仅掏出三十金镑便按规矩拍下了无人问津的四号蒙尘油纸盒——拆开油蜡封布，一枚镶嵌着十九颗微缩星红宝石、背面镌刻着星野亲笔拉格朗日方程缩写的【异界十九钻怀表黄金擒纵轮芯】在阳光下熠熠生辉！四支冒险团对你心服口服，席德也大笑着拱手认栽并奉上珍藏真眼秘卷！",
         "failNarrativeZh": "席德见势不妙连忙抬高了四号盒底价，你多付了些许金币，但依然稳稳拿下了真品十九钻怀表轮芯并提醒众人避开了拟态箱。",
         "effects": {
           "prosperityDelta": 22,
@@ -10755,12 +10782,12 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "items": [
             {
               "id": "relic_hoshino_19jewel_escapement_core",
-              "nameZh": "星野十九钻怀表红宝石擒纵轮芯",
+              "nameZh": "十九钻怀表轮芯",
               "count": 1
             },
             {
               "id": "scroll_isekai_true_sight_appraisal_tome",
-              "nameZh": "异界秘卷：六芒真眼万象鉴定录",
+              "nameZh": "六芒真眼鉴定录",
               "count": 1
             }
           ]
@@ -10788,8 +10815,8 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "id": "choice_isekai_36_butter_steam_lure_mimic_box_share_gourmet_loot",
         "approach": "CRAFT_DELIVERY",
         "isekaiPathType": "MONSTER_CUISINE_FEEDING",
-        "labelZh": "【黄油蒸汽诱宝箱】与莱奥和森西在摊旁架锅融化蒜香黄油，熏得三号拟态盲盒自己掀盖吐出藏宝",
-        "shortLabelZh": "用《迷宫饭》生态诱捕法兵不血刃收服走私拟态箱，无损获其腹中吞藏的古金币与十九钻齿轮囊",
+        "labelZh": "蒜香黄油熏诱拟态箱",
+        "shortLabelZh": "用地下料理生态诱捕法兵不血刃收服走私拟态箱，无损获其腹中吞藏的古金币与十九钻齿轮囊",
         "summaryZh": "呼应saga_04灰港宝箱怪习性，以温润蒜香黄油蒸汽令拟态盲盒主动吐出吞藏遗物与金币",
         "requirements": {
           "minCookingLevel": 1,
@@ -10808,7 +10835,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
             "garlic_clove"
           ]
         },
-        "resolutionNarrativeZh": "你笑着拦住准备硬砸锁扣的加隆，请森西在石门旁架起行军小铁锅，化开两大块金黄黄油爆香蒜末与迷迭香，再用蒲扇将暖融融的油润蒸汽朝三号樟木盒缝隙轻轻一扇！不过五息工夫，原本装死的樟木盒竟馋得咔嗒一声主动掀开盒盖，探出两只酷似雪蟹腿的橘红鳌足讨食，顺带将卡在喉囊里消化不掉的一枚油纸包裹的【十九钻怀表齿轮匣】与大把古代金银币哗啦啦全吐在了紫绒布上！莱奥与森西趁机为大家科普寄居宝箱怪蒸食蘸醋的绝妙滋味，四支冒险团啧啧称奇，席德只得乖乖按无主吐宝规矩将怀表零件与赏金判归于你！",
+        "resolutionNarrativeZh": "你笑着拦住准备硬砸锁扣的加隆，请芙兰在石门旁架起行军小铁锅，化开两大块金黄黄油爆香蒜末与迷迭香，再用蒲扇将暖融融的油润蒸汽朝三号樟木盒缝隙轻轻一扇！不过五息工夫，原本装死的樟木盒竟馋得咔嗒一声主动掀开盒盖，探出两只酷似雪蟹腿的橘红鳌足讨食，顺带将卡在喉囊里消化不掉的一枚油纸包裹的【十九钻怀表齿轮匣】与大把古代金银币哗啦啦全吐在了紫绒布上！奥托与芙兰趁机为大家科普寄居宝箱怪蒸食蘸醋的绝妙滋味，四支冒险团啧啧称奇，席德只得乖乖按无主吐宝规矩将怀表零件与赏金判归于你！",
         "effects": {
           "prosperityDelta": 21,
           "factionDeltas": {
@@ -10825,7 +10852,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "items": [
             {
               "id": "relic_hoshino_19jewel_escapement_core",
-              "nameZh": "星野十九钻怀表红宝石擒纵轮芯",
+              "nameZh": "十九钻怀表轮芯",
               "count": 1
             }
           ]
@@ -10845,7 +10872,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
         "approach": "GUILD_PRIVILEGE",
         "isekaiPathType": "DIPLOMATIC_ALLIANCE_PRIVILEGE",
         "minGuildRank": "C",
-        "labelZh": "【C阶四团鉴宝公约】召集四支竞争冒险团签署《石门遗物公开验封与联合竞买契》，规范盲盒集市",
+        "labelZh": "召集四团签公开鉴宝契",
         "shortLabelZh": "化解苍穹白翼团与红莲猎犬团恶性抬价冲突，建立迷宫入口公开遗物寄售台并按日享抽成分红",
         "summaryZh": "以公会仲裁权限联合四支冒险团规范夜枭席德的石门遗物摊，获优先挑宝权与长期寄售分红",
         "resolutionNarrativeZh": "眼看加隆与艾琳娜为争头彩剑拔弩张，你亮出C阶公会铭牌敲响石门铜钟，召集地下城珍味考察队、苍穹白翼团、铜齿探窟团与红莲猎犬团四方代表现场缔结《迷宫石门遗物先验险后竞价公约》：凡有活体拟态怪或过载魔导残骸混入盲盒必须先行标注排险，四团按专业对口平价认领所需素材！布拉姆如愿领走齿轮废料，艾琳娜购得圣银徽记，四团一致将四号盒内的【十九钻怀表擒纵轮芯】作为首席仲裁谢礼推让给你，夜枭席德亦欣然将摊位升级为公会认证的常设遗物寄售柜台，每日向你缴纳托管分红！",
@@ -10853,7 +10880,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "prosperityDelta": 25,
           "taxFreeContract": {
             "contractId": "contract_labyrinth_gate_relic_appraisal_bazaar",
-            "titleZh": "《迷宫石门异界遗物公开鉴宝与寄售分红契》",
+            "titleZh": "石门公开鉴宝契",
             "settlementId": "anchor_mill_gorge",
             "dailyDividendGold": 60,
             "perkZh": "迷宫入口补给木屋鉴定费全免，每日获得四团遗物寄售流水抽成 60 金镑"
@@ -10870,7 +10897,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "items": [
             {
               "id": "relic_hoshino_19jewel_escapement_core",
-              "nameZh": "星野十九钻怀表红宝石擒纵轮芯",
+              "nameZh": "十九钻怀表轮芯",
               "count": 1
             }
           ]
@@ -10882,14 +10909,14 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "secondarySagaThreadId": "saga_04_greysail_mimic_smuggling_case",
           "flagId": "v18_enc_36_four_party_appraisal_charter_established",
           "outcomeTone": "guild_round_table_order",
-          "echoTextZh": "四支竞争冒险团在迷宫石门前化干戈为玉帛、共守公开鉴宝公约的一幕，成为剑湾自由冒险者自治互助的新典范。"
+          "echoTextZh": "四支竞争冒险团在迷宫石门前化干戈为玉帛、共守公开鉴宝公约的一幕，成为长湾海岸自由冒险者自治互助的新典范。"
         }
       },
       {
         "id": "choice_isekai_36_intercept_cursed_clockwork_hound_ambush_at_gate",
         "approach": "MARTIAL_TACTICAL",
         "isekaiPathType": "MARTIAL_TACTICAL",
-        "labelZh": "【斩断暴走发条核】在五号铅封盲盒炸裂跃出噬时发条残骸的刹那拔剑精准挑断逆转主发条",
+        "labelZh": "拔剑挑断暴走主发条",
         "shortLabelZh": "与艾琳娜和布拉姆联手瞬秒暴走古发条魔犬残躯，夺取时空齿轮核与席德赔礼怀表轮芯",
         "summaryZh": "果断出手化解五号危险盲盒的发条魔物暴走危机，护住围观冒险者并获双份异界时计秘宝",
         "resolutionNarrativeZh": "就在五号沉重铅盒表面的封魔蜡纹咔嚓崩裂、一头浑身缠绕电弧的古代发条噬时猎犬半截残躯猛然暴起扑向人群的瞬间，你早已按剑在手！一道破邪寒光贴着展案精准刺入魔犬胸腔逆转跳动的黄铜主发条轴心，配合艾琳娜·银羽的圣盾格挡与布拉姆·铜齿甩出的铁铆锁链，一击便令狂暴发条彻底卸力散架，连桌上其余四只盒子都未震翻分毫！夜枭席德抹了一把额头冷汗，为表救场大恩不仅将四号盒内的真品【星野十九钻怀表擒纵轮芯】双手奉上，还额外赔付了一枚高纯度时空发条魔核！",
@@ -10906,7 +10933,7 @@ const RAW_V18_NEW_TWELVE_ISEKAI_EVENTS = [
           "items": [
             {
               "id": "relic_hoshino_19jewel_escapement_core",
-              "nameZh": "星野十九钻怀表红宝石擒纵轮芯",
+              "nameZh": "十九钻怀表轮芯",
               "count": 1
             },
             {
@@ -11007,7 +11034,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
     requiresSeafaringVessel: true,
     forbiddenOnDryLand: true,
     stratumFloor: 0,
-    titleZh: '《南洋须鲸群喷水伴航奇观》',
+    titleZh: '南洋须鲸伴航行',
     subtitleZh: '三头南洋灰蓝须鲸贴舷腾跃喷出虹彩水柱，船头观鲸可谱写潮汐鲸歌',
     summaryZh: '远洋深水航道偶遇温驯须鲸母子伴船同游，观鲸记谱可获吟游灵感与顺流航速祝福',
     briefZh: '远洋须鲸群伴航喷水，船头观鲸获吟游灵感与海图潮汐线',
@@ -11027,7 +11054,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       '游吟竖琴手 莉娅·潮音',
       '带藤壶斑纹的南洋须鲸母子群'
     ],
-    openingNarrativeZh: '帆影驶离陆岸浅滩、切入湛蓝深水洋流时，右舷海面忽然涌起三道丈余高的银白水柱，阳光穿透水雾折出明澈虹弧。一头体长逾十丈的南洋灰蓝须鲸带着幼鲸浮出波面，温润低沉的鲸鸣顺着微体素木船龙骨轻轻震颤。老舵手巴尔克示意收缓横帆免惊幼鲸，竖琴手莉娅则抱琴跃上船首斜桅旁，邀你一同记录这段罕见的远洋伴航潮歌。',
+    openingNarrativeZh: '帆影驶离陆岸浅滩、切入湛蓝深水洋流时，右舷海面忽然涌起三道丈余高的银白水柱，阳光穿透水雾折出明澈虹弧。一头体长逾十丈的南洋灰蓝须鲸带着幼鲸浮出波面，温润低沉的鲸鸣顺着橡木船身龙骨轻轻震颤。老舵手巴尔克示意收缓横帆免惊幼鲸，竖琴手莉娅则抱琴跃上船首斜桅旁，邀你一同记录这段罕见的远洋伴航潮歌。',
     choices: [
       {
         id: 'choice_v19_01_bow_whale_watch_compose_ballad',
@@ -11035,7 +11062,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
         skill: '表演',
         ability: 'CHA',
         dc: 12,
-        labelZh: '【船头观鲸谱曲】立于船首顺鲸鸣节拍拨弦记谱，凝练《南洋鲸汐长歌》吟游灵感',
+        labelZh: '船首顺鲸鸣拨弦记谱',
         shortLabelZh: '在船头伴随鲸群呼吸节拍合奏，领悟吟游激励并绘下暖流航线',
         summaryZh: '船头观鲸合奏获《南洋鲸汐长歌》全队士气祝福与远洋顺流航图',
         resolutionNarrativeZh: '你扶住船首栏木拨响琴弦，清越泛音与须鲸低沉悠长的换气共鸣交织。母鲸欢快地摆尾拍起温柔浪花，将船只顺推入一条隐秘暖流，全队心神澄明、吟游灵感泉涌。',
@@ -11056,7 +11083,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_01_feed_krill_calm_calf',
         approach: 'MONSTER_CUISINE_FEEDING',
-        labelZh: '【投喂鲜磷虾】撒出船舱盐渍鲜虾安抚好奇贴舷的幼鲸，拾取脱落鲸须角片',
+        labelZh: '投喂盐渍鲜虾拾鲸须',
         shortLabelZh: '投喂鲜虾与幼鲸友善互动，拾获自然脱落的韧性鲸须片',
         summaryZh: '非杀生投喂安抚幼鲸，获自然脱落的制弓制琴级灰蓝鲸须片',
         resolutionNarrativeZh: '你将一竹篓鲜甜磷虾顺舷撒入碧波，幼鲸欢跃吞食后用宽阔额顶轻蹭船板，留下一片自然换落的柔韧鲸须角板，正是制作鲁特琴护弦垫与海猎弓衬的上佳良材。',
@@ -11073,7 +11100,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
         id: 'choice_v19_01_chart_warm_current_gyre',
         approach: 'TRUE_SIGHT_APPRAISAL',
         trueSightAppraisal: true,
-        labelZh: '【测绘鲸群洋流】借六分仪与真眼追踪鲸群迁徙水色，标定外海暗礁与渔汛带',
+        labelZh: '追踪鲸群标定渔汛带',
         shortLabelZh: '以航海六分仪记录鲸群避礁轨迹，更新南洋安全深水航道图',
         summaryZh: '测绘须鲸迁徙暖流线，获公会海图勘测津贴与深水航线坐标',
         resolutionNarrativeZh: '你架起黄铜六分仪对照鲸群绕行弧线，一眼识破两处水下暗沙脊，绘成详实的《南洋鲸道深水海图》，返港即可向航海分会兑领勘测酬金。',
@@ -11095,7 +11122,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
     requiresSeafaringVessel: true,
     forbiddenOnDryLand: true,
     stratumFloor: 0,
-    titleZh: '《迷雾礁落难商船求救信号弹》',
+    titleZh: '迷雾礁商船求救',
     subtitleZh: '浓雾外礁升起赤红镁火求救弹，断舵香料单桅船急待拖带与热汤救援',
     summaryZh: '远洋迷雾礁海域发现触礁断舵的南洋香料商船，可抛缆拖救、热汤驱寒或打捞漂流货箱',
     briefZh: '迷雾礁外海商船发射求救弹，急需抛缆拖救与热汤援手',
@@ -11121,7 +11148,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
         skill: '运动',
         ability: 'STR',
         dc: 13,
-        labelZh: '【顶浪抛缆拖救】掷出浸油麻缆稳住倾侧船身，并递过备用栎木板抢修船舵',
+        labelZh: '顶浪抛缆抢修落难船',
         shortLabelZh: '精准抛缆将受困商船拖离暗礁旋涡，获白帆商会救难保单与香料谢礼',
         summaryZh: '合力抛缆拖救落难商船并抢修舵叶，获救难酬金与南洋白豆蔻',
         resolutionNarrativeZh: '你迎着涌浪将铁爪牵引缆精准扣上对方船首缆桩，全船协力拉满三角横帆将商船稳稳拽出旋涡，又用备舱栎木板替其加固舵销。霍华德船长感激涕零，当场签下救难酬金并奉上铅封香料匣。',
@@ -11138,7 +11165,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_02_serve_hot_ginger_fish_broth',
         approach: 'CRAFT_DELIVERY',
-        labelZh: '【架锅煮姜葱鲜鱼汤】在甲板避风炉煮沸驱寒姜汤送登落难船，救治失温船员',
+        labelZh: '甲板煮姜汤救失温者',
         shortLabelZh: '端上滚烫鲜姜鱼汤驱散海雾寒气，获水手赠予的珊瑚海钓秘饵',
         summaryZh: '烹制热姜鱼汤救治失温水手，获商船谢礼与外海秘制鱼饵',
         resolutionNarrativeZh: '一锅撒满老姜丝与胡椒的热鱼汤顺吊篮递过船舷，冻僵的水手们几口热汤下肚顿时恢复气力，合力堵住了底舱渗水缝，小诺亚还将祖传的夜光乌贼拟饵赠予你致谢。',
@@ -11154,7 +11181,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_02_salvage_floating_wax_crates',
         approach: 'GUILD_PRIVILEGE',
-        labelZh: '【海事公约打捞】依剑湾海事救生章程先行接应船员过船，再打捞漂散蜂蜡货箱',
+        labelZh: '依海事章程先救船员',
         shortLabelZh: '按海事公约先救人后捞货，合法分得三成漂流香料折价银',
         summaryZh: '依海事救生公约接应全员并打捞漂流货箱，稳获合法打捞分红',
         resolutionNarrativeZh: '你按海事章程放下小舢板先把全船水手安全接上主甲板，随后用长钩捞回四只涂满蜂蜡的漂流木箱，按三成救捞定例结算得一笔体面银币。',
@@ -11178,7 +11205,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
     isHostileEncounter: true,
     hostileFactionId: 'blackwake_corsairs',
     stratumFloor: 0,
-    titleZh: '《海盗双桅快船顺风截击》',
+    titleZh: '顺风快船截击',
     subtitleZh: '黑潮双桅私掠船借顺风压舷逼近，需抢占横风舵位反制或识破伪旗诈术',
     summaryZh: '远洋商道遭遇黑潮海盗双桅快船顺风追截，可横风抢帆斩断敌索、真眼破诈或鸣钟震慑',
     briefZh: '黑潮海盗双桅快船顺风截击，抢占横风阵位果断反击',
@@ -11201,7 +11228,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_03_beam_reach_sever_forestay',
         approach: 'MARTIAL_TACTICAL',
-        labelZh: '【横风抢帆断索】满舵切入横风高速阵位，齐射链刃弩精准斩断海盗前桅支索',
+        labelZh: '横风抢位斩断前桅索',
         shortLabelZh: '以娴熟横风操帆绕至敌船上风位，斩断敌帆支索缴获海盗护航赏金',
         summaryZh: '横风抢位斩断海盗快船前帆索具，迫敌弃械投降并缴获海图与赏银',
         resolutionNarrativeZh: '你果断喝令收紧后纵帆、满舵切上横风脊线，船身破浪疾掠至海盗船斜上风处，两发链刃重弩应声削断敌船前三角帆支索！失速打横的海盗船狼狈降帆，乖乖交出劫掠赃银与私掠海图。',
@@ -11218,7 +11245,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
         id: 'choice_v19_03_true_sight_expose_empty_powder_bluff',
         approach: 'TRUE_SIGHT_APPRAISAL',
         trueSightAppraisal: true,
-        labelZh: '【真眼看穿空膛虚张】点破敌船吃水极浅且火药受潮，亮出护航重弩逼其退避',
+        labelZh: '看穿受潮空膛逼敌退',
         shortLabelZh: '真眼识破海盗船实为空舱诈唬，一箭射落其旗球不战而退敌船',
         summaryZh: '真眼识破海盗受潮空膛虚实，立威迫退敌船并获护航商船谢银',
         resolutionNarrativeZh: '你凝眸审视敌船水线与炮窗潮痕，朗声点破疤面科尔昨夜刚遭暴雨淋湿火药的窘境，随手一箭射落其桅顶黑旗铜球。科尔脸色骤变，掉头仓皇遁入雾区，随行商船纷纷凑奉护航谢仪。',
@@ -11233,7 +11260,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_03_parley_royal_convoy_charter',
         approach: 'DIPLOMATIC_PACT',
-        labelZh: '【鸣响王室缉私铜钟】悬起王都海事铁栅通缉旗号，迫其交出偷渡逃犯赎罪',
+        labelZh: '鸣缉私铜钟迫交逃犯',
         shortLabelZh: '亮出王室海事缉私令震慑私掠船员，兵不血刃押回窝藏水贼',
         summaryZh: '以王都缉私旗令分化海盗水手，迫其缚送通缉水贼换取免追',
         resolutionNarrativeZh: '清越的王室缉私铜钟在海面回荡，海盗水手无人愿替船长背上铁栅大牢死罪，当场哗变绑了舱内窝藏的逃犯送上舢板乞和，你顺势收下赎船罚银扬帆远去。',
@@ -11255,7 +11282,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
     requiresSeafaringVessel: true,
     forbiddenOnDryLand: true,
     stratumFloor: 0,
-    titleZh: '《退潮浮现的古沉船青铜宝箱礁》',
+    titleZh: '退潮沉船宝箱礁',
     subtitleZh: '外海珊瑚浅礁随大退潮露出半截古帝国青铜船首与覆满藤壶的密匣',
     summaryZh: '远洋珊瑚暗礁退潮时浮现百年古沉船残骸与青铜宝箱，需趁涨潮前巧手开锁或排查海蟹拟态',
     briefZh: '外海退潮露出古沉船青铜宝箱礁，趁平潮窗口鉴宝开匣',
@@ -11279,7 +11306,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
         id: 'choice_v19_04_true_sight_avoid_reef_mimic_open_astrolabe_chest',
         approach: 'TRUE_SIGHT_APPRAISAL',
         trueSightAppraisal: true,
-        labelZh: '【真眼辨伪开星盘匣】看穿右匣寄居巨螯蟹伏击，按潮汐刻度旋开左匣取古罗经',
+        labelZh: '辨伪避蟹旋开古罗经',
         shortLabelZh: '避开右匣潜伏礁蟹，无损开启左侧古青铜匣获古航海黄铜星盘',
         summaryZh: '真眼避开寄居礁蟹陷阱，无损取出古航黄铜星盘与古银币',
         resolutionNarrativeZh: '你一眼识破右匣底板暗藏巨螯礁蟹，果断引众人转攻左匣，拨动藤壶下的月相铜环咔哒启锁，取出一具油封完好的古帝国航海黄铜星盘与数十枚古海银币。',
@@ -11295,7 +11322,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_04_smoke_out_giant_reef_crab_for_roe_and_coin',
         approach: 'MONSTER_CUISINE_FEEDING',
-        labelZh: '【炙烤海藻诱蟹出匣】用焦香昆布引出右匣巨螯礁蟹，既收古银币又得肥美蟹钳',
+        labelZh: '烤焦香海藻诱蟹出匣',
         shortLabelZh: '用烤昆布香气诱出盘踞木匣的巨螯礁蟹，收获沉船银币与鲜甜海蟹肉',
         summaryZh: '智诱巨螯礁蟹离匣，兼得沉船古银币与甲板加餐鲜蟹钳',
         resolutionNarrativeZh: '你在礁石上炙烤干昆布，浓郁海鲜焦香引得右匣内的巨螯礁蟹主动钻出觅食，芬恩趁机轻松抄走匣底古银币袋，船队还美美添了一道清蒸海蟹大餐。',
@@ -11314,7 +11341,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
         skill: '巧手',
         ability: 'DEX',
         dc: 13,
-        labelZh: '【滑轮吊装青铜船首像】赶在涨潮前用船载绞盘将整座古青铜海马首像吊入货舱',
+        labelZh: '绞盘吊装青铜海马像',
         shortLabelZh: '架设双滑轮组赶在涨潮淹礁前吊起古青铜船首雕像，返港高价转让',
         summaryZh: '趁退潮窗口吊起古青铜海马船首像，获海事博物馆收藏赏银',
         resolutionNarrativeZh: '赶在第一道回潮白浪漫过礁盘前，你系牢三角吊索摇动船舷绞盘，将那尊绿锈斑斓却雕工精绝的古青铜海马首像稳稳吊入船舱，抵港即可兑得丰厚收藏金。',
@@ -11337,7 +11364,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
     requiresSeafaringVessel: true,
     forbiddenOnDryLand: true,
     stratumFloor: 0,
-    titleZh: '《海鸥群盘旋指引的蓝鳍金枪鱼群渔汛》',
+    titleZh: '群鸥指引蓝鳍汛',
     subtitleZh: '上百只白海鸥贴浪俯冲鸣叫，碧波下银背蓝鳍金枪鱼群正追逐沙丁鱼潮',
     summaryZh: '远洋暖流交汇处海鸥盘旋指引罕见蓝鳍金枪鱼大渔汛，可抛竿搏钓、甲板现切或互通渔讯',
     briefZh: '白海鸥群盘旋指引远洋蓝鳍金枪鱼群，正是下钩黄金渔汛',
@@ -11363,7 +11390,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
         skill: '生存',
         ability: 'WIS',
         dc: 12,
-        labelZh: '【重竿搏钓蓝鳍鱼王】挂上拟饵顺洋流边缘抛竿，收放渔轮搏起肥美蓝鳍金枪鱼',
+        labelZh: '顺洋流重竿搏蓝鳍鱼',
         shortLabelZh: '把握鸥群俯冲时机抛竿控线，钓获上等蓝鳍金枪鱼大腹食材',
         summaryZh: '顺流抛竿搏钓远洋蓝鳍金枪鱼，获顶级生食与迎宾酒楼紧俏海产',
         resolutionNarrativeZh: '拟饵刚入旋涡便猛然沉钩，你稳踏甲板借船身余速三次卸力溜鱼，终将一尾银腹湛蓝背鳍的肥硕金枪鱼提上船板，冰镇切块可直送王都迎宾大酒楼或犒赏全队！',
@@ -11380,7 +11407,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_05_deckside_sashimi_citrus_feast',
         approach: 'CRAFT_DELIVERY',
-        labelZh: '【甲板现切青柠鱼脍】将鲜钓金枪鱼佐海盐青柠现切分食，提振全船远航体力',
+        labelZh: '现切青柠鱼脍振船员',
         shortLabelZh: '当场庖丁薄切青柠金枪鱼脍犒劳船员，全队获远洋精力充沛增益',
         summaryZh: '甲板现切海盐青柠鱼脍，全船士气大振并存留腌渍鱼柳',
         resolutionNarrativeZh: '你拔出柳刃快刀顺鱼肌纹理薄切装盘，滴上鲜榨海岛青柠汁与粗粒海盐。入口脂香丰腴毫无腥气，船员们欢呼大嚼，疲惫一扫而空。',
@@ -11400,7 +11427,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_05_signal_friendly_trawlers_share_school',
         approach: 'DIPLOMATIC_PACT',
-        labelZh: '【旗语招呼邻船共捕】升起双彩渔讯旗引白鸥港渔船适度围钓，分取海盐干货抽成',
+        labelZh: '升渔讯旗招邻船共钓',
         shortLabelZh: '以旗语共享鱼群方位并约定留小放幼，获渔业行会干货与银币分润',
         summaryZh: '旗语共享渔汛并立约护幼捕大，获渔船行会谢银与风干海味',
         resolutionNarrativeZh: '不远处的两艘白鸥港木帆渔船见旗赶来，众人严守只钓成鱼、放归幼鱼的老规矩满载而归，莎拉当场分给你一筐风干乌鱼子与行会引路银。',
@@ -11423,7 +11450,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
     requiresSeafaringVessel: true,
     forbiddenOnDryLand: true,
     stratumFloor: 0,
-    titleZh: '《矮人蒸汽商船海上煤水补给互市》',
+    titleZh: '蒸汽船煤水互市',
     subtitleZh: '明轮黄铜烟囱的铜砧蒸汽货轮抛锚降温，急求淡水鲜果置换精锻船钉与无烟煤',
     summaryZh: '远洋航线偶遇锅炉缺淡水的矮人明轮蒸汽商船，可以淡水鲜果公平互市精锻船材或检修铜阀',
     briefZh: '矮人明轮蒸汽商船海上抛锚，求购淡水鲜果互市精锻船材',
@@ -11446,7 +11473,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_06_barter_freshwater_citrus_for_ship_nails_coal',
         approach: 'CRAFT_DELIVERY',
-        labelZh: '【并舷煤水互市】匀出两桶备舱淡水与青柠鲜果，置换矮人防锈船钉与高热无烟煤饼',
+        labelZh: '淡水鲜果置换无烟煤',
         shortLabelZh: '以淡水鲜果解蒸汽船燃眉之急，换得修船青铜铆钉与高炉无烟精煤',
         summaryZh: '海上公平互市淡水鲜果，换取高炉无烟精煤饼、镀铜船钉与补给差价',
         resolutionNarrativeZh: '两船抛下防撞草垫并舷系缆，清冽淡水注入矮人冷凝水箱，索林爽快地搬出两箱高热无烟精煤饼与防海水腐蚀的镀锡青铜船钉，并补足了差价银币。',
@@ -11468,7 +11495,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
         skill: '巧手',
         ability: 'INT',
         dc: 13,
-        labelZh: '【检修冷凝回水铜阀】登船帮索林清理盐垢卡死的蒸汽冷凝管，使其省下四成淡水损耗',
+        labelZh: '清理盐垢检修冷凝阀',
         shortLabelZh: '巧手疏通蒸汽冷凝回水铜管，获矮人轮机长亲赠的精密扭力扳手与工酬',
         summaryZh: '协助检修蒸汽冷凝回水阀解决漏水病根，获矮人工具与技术谢礼',
         resolutionNarrativeZh: '你钻进微烫的铜管舱，看出回水单向阀被海盐结晶顶歪了垫圈，用白醋与刮刀一刻钟便令蒸馏冷凝水重新涓涓回流。索林大拍大腿，重金酬谢并赠你一把矮人刻度扳手！',
@@ -11485,7 +11512,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_06_sign_midsea_relay_supply_pact',
         approach: 'DIPLOMATIC_PACT',
-        labelZh: '【缔结外海中继补给契】约定在珊瑚埠外礁共建淡水煤饼中继浮囤，长期共享航海便利',
+        labelZh: '共建外礁煤水补给囤',
         shortLabelZh: '与铜砧远洋船队签下外海淡水精煤互助协定，长期降低修船与燃煤开销',
         summaryZh: '签订远洋煤水中继互助契约，提升海港繁荣并获预付合作定金',
         resolutionNarrativeZh: '格伦账房取出火漆印泥，双方在外海甲板上签妥《南洋煤水互济简契》，日后凡遇铜砧蒸汽船队皆可平价补给修船，并先期结算了一笔护航协作津贴。',
@@ -11510,7 +11537,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
     forbiddenOnOverworldSurface: true,
     stratumFloor: 1,
     stratumId: 'stratum_1_collapsed_quarry_veins',
-    titleZh: '《迷途矿工跟随微光萤甲虫脱困》',
+    titleZh: '微光萤虫引矿工',
     subtitleZh: '地底一层塌方岔道中老矿工油灯耗尽，成串趋风微光萤甲虫正朝通风裂隙缓飞',
     summaryZh: '稀疏地底矿脉偶遇油尽迷途的采石老矿工，可熄灭强光顺微光萤甲虫气流引路脱困并记下青金石副脉',
     briefZh: '地底迷途矿工油尽受困，顺微光萤甲虫趋风轨迹引路脱险',
@@ -11536,7 +11563,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
         skill: '生存',
         ability: 'WIS',
         dc: 11,
-        labelZh: '【遮光循萤引路】罩住火把强光搀扶老巴顿，顺萤甲虫迎风爬升轨迹寻回通风竖井',
+        labelZh: '罩火循萤甲虫返风井',
         shortLabelZh: '不惊扰微光萤甲虫群，循新鲜气流带老矿工脱困并获赠青金石矿脉草图',
         summaryZh: '护虫循风带迷途老矿工安全脱困，获赠青金石矿点草图与采石谢银',
         resolutionNarrativeZh: '你用斗篷遮住灯焰，牵着老巴顿跟随那串静谧浮动的光点转过三道坍塌盲巷，果然听见主风井清脆的水滴回声！脱险后的巴顿千恩万谢，将刚才误闯发现的一处高纯度青金石露头位置画给了你。',
@@ -11553,7 +11580,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_07_share_warm_barley_porridge_nonlethal_dust',
         approach: 'CRAFT_DELIVERY',
-        labelZh: '【分食热麦粥与竹笼收粉】先喂老矿工热粥回力，再用透气竹笼轻收萤虫自然抖落的荧光粉',
+        labelZh: '喂热麦粥竹笼收萤粉',
         shortLabelZh: '救济饥寒矿工并依非杀生古法轻抖荧光鳞粉，放归全部活虫',
         summaryZh: '温粥救人并以非杀生竹笼轻集微光鳞粉，兼得善缘与炼金照明材',
         resolutionNarrativeZh: '一碗温热咸麦粥令巴顿脸色重泛红润；你取出涂了少许蜜水的细篾竹笼悬于岩壁，萤甲虫停驻吮蜜后振翅飞走，笼底恰好留下一层洁净柔和的夜光鳞粉，虫群毫发无伤。',
@@ -11569,7 +11596,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_07_set_reflective_mica_waymarkers',
         approach: 'GUILD_PRIVILEGE',
-        labelZh: '【钉立云母反光路牌】沿途在岔口嵌设公会云母指路片，永绝后人迷途之患',
+        labelZh: '岔口钉立云母指路牌',
         shortLabelZh: '护送脱困同时在三处易迷岔道钉妥云母反光路标，领公会排险津贴',
         summaryZh: '嵌设地底云母反光路标并护送矿工回井，获公会探窟排险赏金',
         resolutionNarrativeZh: '你沿途用短锤将六枚白云母反光薄片嵌进岩缝，哪怕微弱灯火亦能照见回井箭头，铜砧矿业行会为此向你核发了一笔探窟排险奖金。',
@@ -11592,7 +11619,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
     forbiddenOnOverworldSurface: true,
     stratumFloor: 2,
     stratumId: 'stratum_2_bioluminescent_fungal_hollows',
-    titleZh: '《荧光蕈人四年一度发光孢子雨盛典》',
+    titleZh: '荧光孢子雨盛典',
     subtitleZh: '地底二层巨伞菌林缓缓飘落漫天青蓝微光孢子，蕈人长老正以共鸣脉动迎客',
     summaryZh: '稀疏幽静的地底二层菌窟恰逢四年一度发光孢子雨，静默参礼可获幽暗夜视祝福与止血菌粉',
     briefZh: '地底荧光蕈人四年一度发光孢子雨盛典，静默参礼获夜视赐福',
@@ -11608,14 +11635,14 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
     seasonRequirement: null,
     earthlingActorsZh: [
       '荧光蕈人长老 普洛斯·青盖',
-      '地下植物学者 玛露·星叶'
+      '地下植物学者 露妲'
     ],
     openingNarrativeZh: '地底第二层湿润的钟乳穹顶下，数十株两人高的琉璃伞菌同时舒展菌褶，亿万点幽蓝与淡金色的发光孢子如无声春雪般缓缓飘旋。荧光蕈人部落围成静谧圆环，用温和的心灵共鸣邀请收起兵刃的旅人共享这场四年一遇的生命盛典。',
     choices: [
       {
         id: 'choice_v19_08_sheathe_arms_meditate_in_spore_snow',
         approach: 'DIPLOMATIC_PACT',
-        labelZh: '【收刃静默参礼】卸下明火与铁刃盘坐菌环外围，以平和心绪回应蕈人长老的脉动',
+        labelZh: '卸火收刃静默参菌环',
         shortLabelZh: '恪守菌林静默礼仪沐浴发光孢子雨，获地底微光夜视祝福与菌丝友谊',
         summaryZh: '静默参礼获蕈人长老赐福，提升地底幽暗感知并获赠夜光孢子囊',
         resolutionNarrativeZh: '你熄灭明火、敛息静坐，温凉如雾的蓝金孢子落在肩头化作点点微芒。长老普洛斯缓步上前轻触你的手背，一股清凉宁神之力融入双眸，令你在幽暗地底视物愈发澄澈。',
@@ -11635,7 +11662,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_08_gift_rotted_oak_mulch_for_hemostatic_powder',
         approach: 'CRAFT_DELIVERY',
-        labelZh: '【敬献橡木腐殖培养土】送上地表背来的湿润橡木屑，换取蕈人精筛的青蓝止血孢粉',
+        labelZh: '献湿橡木屑换止血粉',
         shortLabelZh: '以地表纯净橡木腐殖质培育新苗，换得上等创伤止血菌粉与药膳松露',
         summaryZh: '互赠橡木腐殖土助幼菌萌发，换取高纯度止血孢子粉与白松露',
         resolutionNarrativeZh: '蕈人保育者欢欣地将纯净橡木屑铺入育苗石槽，回赠你三小瓶细腻清香的青盖止血孢子粉与两枚地底白松露，无论入药还是炖汤皆是上品。',
@@ -11657,7 +11684,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
         skill: '驯兽',
         ability: 'WIS',
         dc: 12,
-        labelZh: '【苦艾烟驱离偷食岩鼠】不伤生灵在岩缝点起薄荷苦艾草束，熏退觊觎幼菌的灰岩鼠群',
+        labelZh: '点薄荷苦艾熏退岩鼠',
         shortLabelZh: '用草本清烟温和驱走偷啃菌伞的岩鼠，护住盛典育苗区并获谢礼',
         summaryZh: '草本清烟无血腥驱退岩鼠群，不惊扰孢子雨庆典并获蕈人宝石谢礼',
         resolutionNarrativeZh: '你在下风岩穴燃起一小束薄荷苦艾叶，辛凉气味令十几只灰岩鼠乖乖吱吱退回深洞，既未见血亦未扰乱漫天孢子舞，长老特命幼蕈捧来两枚地底紫水晶原石相谢。',
@@ -11681,7 +11708,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
     forbiddenOnOverworldSurface: true,
     stratumFloor: 3,
     stratumId: 'stratum_3_abandoned_iron_rail_gallery',
-    titleZh: '《废弃矿轨噬铁甲虫群迁徙》',
+    titleZh: '废轨噬铁虫迁徙',
     subtitleZh: '成列背甲泛铜绿的噬铁甲虫正顺三层旧铁轨啃食迁徙，即将逼近在用支线',
     summaryZh: '地底三层废弃矿道出现周期性迁徙的噬铁甲虫群，可扳动道岔引往废铁坑或采集助焊酸腺',
     briefZh: '地底三层噬铁甲虫群顺旧矿轨迁徙，扳动道岔即可化害为材',
@@ -11707,7 +11734,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
         skill: '巧手',
         ability: 'DEX',
         dc: 13,
-        labelZh: '【撬动道岔引向废渣坑】卸断旧连接鱼尾板并扳转道岔，将虫群平稳导入堆满废铁渣的盲巷',
+        labelZh: '扳转道岔导虫入渣坑',
         shortLabelZh: '巧改矿轨走向令噬铁甲虫改道废铁渣坑，兵不血刃保住主干运矿轨',
         summaryZh: '扳转道岔将噬铁甲虫群导入废渣盲巷，获矮人护轨赏金与天然铜绿颜料',
         resolutionNarrativeZh: '你滴上机油果断扳转沉重铸铁道岔，并用两块锈铁片搭成引桥。领头母虫顺着铁腥味带队拐进废渣盲巷大快朵颐，不仅主轨毫发无损，虫群蜕落在轨枕上的铜绿甲片还是极佳的矿物颜料！',
@@ -11724,7 +11751,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_09_lure_worker_beetles_for_flux_acid',
         approach: 'CRAFT_DELIVERY',
-        labelZh: '【撒废铁屑收集助焊酸液】在石盘撒上锻炉生铁碎屑，用玻璃滴管收集工虫分泌的除锈助焊液',
+        labelZh: '撒铁屑收集除锈焊液',
         shortLabelZh: '投喂废生铁屑收集工虫颚部助焊净铁液，供高炉锻接复合钢之用',
         summaryZh: '以废铁屑和平采收噬铁虫除锈助焊液，获高炉锻造稀有辅料',
         resolutionNarrativeZh: '噬铁工虫遇上松散生铁屑顿时分泌出晶莹微酸的净铁酶液，你用耐酸琉璃瓶轻松接满两瓶——此物涂于高炉折叠锻钢接缝处可令夹渣尽消、焊合如一！',
@@ -11740,7 +11767,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_09_cull_aggro_horned_soldier_beetles',
         approach: 'MARTIAL_TACTICAL',
-        labelZh: '【钝锤震退狂暴兵虫】持钝器敲击钢轨发出高频震波，击退三只离队护群的铁颚兵虫',
+        labelZh: '敲轨震波击退铁颚虫',
         shortLabelZh: '以钝击震波驱散护群铁颚兵虫，护住运矿矿车并拾取坚硬鞘翅',
         summaryZh: '钝击震退离队铁颚兵虫，保住运矿支线并获甲虫金属鞘翅',
         resolutionNarrativeZh: '你避开易崩刃的硬砍，重锤猛砸空心钢轨激起清脆高频震颤，三只张牙舞爪的兵虫被震得六足发麻翻滚退入暗沟，留下一对泛着暗钢冷光的坚硬外鞘。',
@@ -11764,7 +11791,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
     forbiddenOnOverworldSurface: true,
     stratumFloor: 3,
     stratumId: 'stratum_3_silent_darkwater_channel',
-    titleZh: '《暗河提灯流亡者竹筏夜市开市》',
+    titleZh: '暗河提灯竹筏市',
     subtitleZh: '三层地下暗河湾聚拢七八张挂青萤纸灯的楠竹筏，无籍探窟客正低声易货',
     summaryZh: '稀疏地底暗河缓水湾偶遇提灯流亡者竹筏小夜市，可对暗语淘换探窟旧工具或以鲜蔬换盲鱼干',
     briefZh: '地底暗河提灯竹筏夜市悄然聚拢，可平价淘换探窟奇物与鲜蔬互市',
@@ -11787,7 +11814,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_10_barter_surface_greens_for_blindfish_and_oilcloth',
         approach: 'CRAFT_DELIVERY',
-        labelZh: '【地表鲜蔬易货】拿出清脆卷心菜与柑橘干，向竹筏摊主换取暗河盲鱼干与桐油避水布',
+        labelZh: '以鲜蔬换盲鱼避水布',
         shortLabelZh: '以地底稀缺的新鲜果蔬平价易货，换得滋补盲鱼干与防潮桐油帆布',
         summaryZh: '用地面鲜蔬与竹筏摊主友善互市，换取暗河雪白盲鱼干与避水油布',
         resolutionNarrativeZh: '地底摊主们一见翠绿新鲜的地面果蔬无不眉开眼笑，篾婆阿青麻利地包好一捆无刺肥嫩的暗河雪盲鱼干与两卷双层桐油避水布塞进你怀里，还附赠了一袋古铜钱。',
@@ -11807,7 +11834,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
         id: 'choice_v19_10_true_sight_browse_locksmith_salvage_tray',
         approach: 'TRUE_SIGHT_APPRAISAL',
         trueSightAppraisal: true,
-        labelZh: '【真眼淘旧货盘】在灰耳洛克的锈铜杂件竹盘里，挑出带矮人内簧的精钢探窟鹤嘴锄头',
+        labelZh: '旧铜盘淘精钢探窟锄',
         shortLabelZh: '于旧铁杂件盘中慧眼识珠，仅花数十铜子淘得冷锻精钢探窟短镐',
         summaryZh: '真眼在竹筏旧货摊淘得矮人冷锻短鹤嘴镐，并结识地底摆渡眼线',
         resolutionNarrativeZh: '你拨开一堆生锈门轴，一眼认出那枚裹着河泥却刃口乌亮的矮人冷锻钨钢镐头，爽快付账买下；洛克见你识货不压价，悄悄告知了下游两处暗河浅滩捷径。',
@@ -11826,7 +11853,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
         skill: '巧手',
         ability: 'DEX',
         dc: 12,
-        labelZh: '【替篾婆紧固麻缆】帮独臂摆渡老妪重扎松脱的竹筏尾缆，获暗河免费摆渡木牌',
+        labelZh: '替摆渡老妪紧固尾缆',
         shortLabelZh: '搭手修补老妪竹筏浸水篾索，获赠暗河夜市通行木牌与河蚌珍珠',
         summaryZh: '助人为乐加固竹筏尾缆，获暗河通行信物与天然淡水河珠',
         resolutionNarrativeZh: '你蹲在筏尾用航海双套结替阿青把磨损篾缆重新绑紧封蜡，老妪眼眶微热，从怀里摸出一枚刻着水波纹的乌木渡牌与两颗暗河老蚌白珠塞给你作谢礼。',
@@ -11851,10 +11878,10 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
     forbiddenOnOverworldSurface: true,
     stratumFloor: 4,
     stratumId: 'stratum_4_geothermal_mineral_vents',
-    titleZh: '《地底热泉秘银晶簇露头涌现》',
-    subtitleZh: '四层间歇硫磺热泉退落半尺，乳白石英脉壁上新凝出银蓝生辉的秘银细晶簇',
-    summaryZh: '稀疏地底四层热泉眼退潮露出新生秘银原晶簇，需掐准喷发间隙冷凿留根方能安全采收',
-    briefZh: '地底四层热泉退水露出秘银晶簇，趁间歇期留根冷凿采矿',
+    titleZh: '地底热泉晶簇涌',
+    subtitleZh: '四层间歇硫磺热泉退落半尺，乳白石英脉壁上新凝出银蓝生辉的青纹银细晶簇',
+    summaryZh: '稀疏地底四层热泉眼退潮露出新生青纹银原晶簇，需掐准喷发间隙冷凿留根方能安全采收',
+    briefZh: '地底四层热泉退水露出青纹银晶簇，趁间歇期留根冷凿采矿',
     settlementId: 'settlement_copperanvil_hold',
     beaconArchetype: 'celestial_monolith_starring',
     arenaArchetypeId: 'alchemical_crystal_excavation',
@@ -11869,7 +11896,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       '年轻探矿学徒 托比·银凿',
       '热泉测温矮人 格里姆'
     ],
-    openingNarrativeZh: '地底第四层氤氲着微温水汽的石灰华阶地上，一处间歇热泉刚刚回落，露出水线下方一尺长、泛着清冷月华银蓝光泽的原生秘银晶簇！年轻学徒托比拎着大铁锤便要猛砸，老格里姆连忙喝止：热泉每隔百息便会二次喷涌滚水，且蛮锤重击会震碎母脉晶根！',
+    openingNarrativeZh: '地底第四层氤氲着微温水汽的石灰华阶地上，一处间歇热泉刚刚回落，露出水线下方一尺长、泛着清冷月华银蓝光泽的原生青纹银晶簇！年轻学徒托比拎着大铁锤便要猛砸，老格里姆连忙喝止：热泉每隔百息便会二次喷涌滚水，且蛮锤重击会震碎母脉晶根！',
     choices: [
       {
         id: 'choice_v19_11_timed_cold_chisel_leave_root_seed',
@@ -11877,10 +11904,10 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
         skill: '自然',
         ability: 'WIS',
         dc: 14,
-        labelZh: '【听泉留根冷凿】默数泉眼气泡节律，以细钢钎贴缝取下上端成熟秘银晶并完好保留晶根',
-        shortLabelZh: '掐准间歇泉百息窗口精准冷凿，既得无瑕秘银原晶又护住再生母脉',
-        summaryZh: '听泉控时留根采收无瑕秘银原晶，获高阶锻材与永续采矿口碑',
-        resolutionNarrativeZh: '你俯耳贴石听准水脉回吸声，趁间歇空档手起钎落，三下轻巧剔下两簇澄澈如月华的秘银枝晶，基底晶根完好留存并在蒸汽滋养下继续微光闪烁。格里姆赞叹不已！',
+        labelZh: '听泉眼节律留根取晶',
+        shortLabelZh: '掐准间歇泉百息窗口精准冷凿，既得无瑕青纹银原晶又护住再生母脉',
+        summaryZh: '听泉控时留根采收无瑕青纹银原晶，获高阶锻材与永续采矿口碑',
+        resolutionNarrativeZh: '你俯耳贴石听准水脉回吸声，趁间歇空档手起钎落，三下轻巧剔下两簇澄澈如月华的青纹银枝晶，基底晶根完好留存并在蒸汽滋养下继续微光闪烁。格里姆赞叹不已！',
         failNarrativeZh: '泉水提前咕嘟翻涌，你果断收手退上高台，虽只凿下一小簇边晶但全员毫发无伤。',
         effects: {
           prosperityDelta: 14,
@@ -11888,15 +11915,15 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
           guildGp: 70,
           goldDelta: 180,
           xpDelta: 375,
-          items: [{ id: 'ore_pure_hydrothermal_mithril_cluster', nameZh: '热泉月华秘银原晶', count: 2 }]
+          items: [{ id: 'ore_pure_hydrothermal_mithril_cluster', nameZh: '热泉月华青纹银原晶', count: 2 }]
         }
       },
       {
         id: 'choice_v19_11_dig_diversion_trench_protect_apprentice',
         approach: 'MARTIAL_TACTICAL',
-        labelZh: '【开凿导流石渠】挥镐在泉唇侧方凿通泄水斜槽，将沸水导向低洼废坑永绝烫伤险情',
+        labelZh: '凿泄水槽导沸水入坑',
         shortLabelZh: '抢在热泉喷涌前凿通侧向泄水沟，护住探矿学徒并平分采出银矿',
-        summaryZh: '开凿热泉泄水斜槽消除喷溅隐患，获矮人行会工酬与秘银碎晶',
+        summaryZh: '开凿热泉泄水斜槽消除喷溅隐患，获矮人行会工酬与青纹银碎晶',
         resolutionNarrativeZh: '你挥动十字镐三两下劈开疏松石灰华岩唇引出斜槽，紧接着热泉轰然涌出，滚水尽数顺斜槽泻入下层暗沟，晶壁稳稳裸露在外，托比安全采下晶簇与你对半分润。',
         effects: {
           prosperityDelta: 12,
@@ -11904,17 +11931,17 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
           guildGp: 64,
           goldDelta: 155,
           xpDelta: 355,
-          items: [{ id: 'ore_pure_hydrothermal_mithril_cluster', nameZh: '热泉月华秘银原晶', count: 1 }]
+          items: [{ id: 'ore_pure_hydrothermal_mithril_cluster', nameZh: '热泉月华青纹银原晶', count: 1 }]
         }
       },
       {
         id: 'choice_v19_11_bottle_mineral_sulfur_spring_essence',
         approach: 'TRUE_SIGHT_APPRAISAL',
         trueSightAppraisal: true,
-        labelZh: '【真眼汲取媒染矿泉卤】识破泉眼池底沉淀的明矾秘银矿卤，装瓶作锦缎固色极品媒染剂',
+        labelZh: '汲池底矿卤作固色剂',
         shortLabelZh: '采集晶簇旁富含明矾与银离子的天然热泉卤水，供成衣染坊固色之用',
         summaryZh: '汲取天然银矾热泉矿卤与少量边晶，获成衣染坊紧俏媒染奇材',
-        resolutionNarrativeZh: '你看出晶簇下方乳白浅池实为罕见的天然银矾矿卤，装满三只陶瓶再顺手拾取自然剥落的秘银砂，带回城中染坊足以染出永不褪色的月白锦缎。',
+        resolutionNarrativeZh: '你看出晶簇下方乳白浅池实为罕见的天然银矾矿卤，装满三只陶瓶再顺手拾取自然剥落的青纹银砂，带回城中染坊足以染出永不褪色的月白锦缎。',
         effects: {
           prosperityDelta: 12,
           factionDeltas: { starfall_arcanists: 16, copperanvil_dwarves: 12 },
@@ -11935,7 +11962,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
     forbiddenOnOverworldSurface: true,
     stratumFloor: 5,
     stratumId: 'stratum_5_sunken_dynasty_causeway',
-    titleZh: '《古朝石像守卫巡界》',
+    titleZh: '古朝石卫巡界',
     subtitleZh: '五层古石板甬道上一尊青苔玄武岩石像守卫持戟缓步巡界，不越黄铜界线便不妄开杀戒',
     summaryZh: '稀疏地底五层古朝界碑道偶遇仍按千年律令巡逻的玄武岩石像守卫，可循节拍避让、验符放行或修复裂芯',
     briefZh: '地底五层古朝石像守卫按律巡界，守界验符即可和平通行',
@@ -11961,7 +11988,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
         skill: '历史',
         ability: 'INT',
         dc: 13,
-        labelZh: '【叩响六拍守夜礼】依初代封魔碑“六响镇魂”节律轻叩盾面，向巡界石卫致守夜同袍礼',
+        labelZh: '轻叩六拍致守夜古礼',
         shortLabelZh: '以古朝六响守夜节律叩盾致意，令石像守卫单膝驻戟让出秘道并赐古铭拓片',
         summaryZh: '叩响六拍守夜古礼获石卫认可让行，拓得古朝筑城铭文与秘宝匣',
         resolutionNarrativeZh: '你按“六、三、五、一”的古钟节拍用剑柄轻叩青石界桩，玄武岩石卫停步转身，右手长戟铿然顿地单膝行礼，主动移开身躯露出壁龛内尘封的守夜犒赏铜匣！',
@@ -11978,7 +12005,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_12_seal_cracked_lead_stabilizer_seam',
         approach: 'CRAFT_DELIVERY',
-        labelZh: '【蜂蜡铅泥修补胸口裂纹】趁石卫驻步换向间隙，替其填补胸口渗漏微光的稳压铅芯细缝',
+        labelZh: '以蜂蜡铅泥修补石卫',
         shortLabelZh: '用蜂蜡松脂替千年石卫封固风化裂隙，防其日后失控并获古银犒金',
         summaryZh: '巧手修补巡界石卫胸口风化裂隙，消除暴走隐患并获考古学会重奖',
         resolutionNarrativeZh: '趁石卫在界碑端头停驻十息的空档，你上前用温热蜂蜡调和矿泥抹平其胸甲风化裂缝。琥珀眼芒随即由急促转为平和，石卫抬起巨掌将一枚坠落槽内的古金币稳稳推至你掌心。',
@@ -11993,7 +12020,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_12_disable_rogue_flanking_sentry_core',
         approach: 'MARTIAL_TACTICAL',
-        labelZh: '【卸除侧廊失控副卫】精准挑出侧廊那具独眼发红、偏离界线的破损副石卫背脊楔销',
+        labelZh: '挑出失控副卫背楔销',
         shortLabelZh: '只制服偏离界线濒临失控的破损副卫，主巡界石卫默许并嘉许排险',
         summaryZh: '精准拔除失控副石卫背脊动力楔销，保古道畅通并回收稳压铅晶',
         resolutionNarrativeZh: '你绕至侧廊那具步履踉跄的破损副卫身后，趁其挥臂僵直一瞬拔出松脱的黄铜背楔，令其轰然休眠；主道上的巡界石卫颔首致意后继续安静巡行。',
@@ -12020,7 +12047,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
     forbiddenSettlementTiers: ['small_village', 'medium_town'],
     forbiddenInOcean: true,
     stratumFloor: 0,
-    titleZh: '《王都皇家八角拍卖行周末珍品夜拍开槌》',
+    titleZh: '八角拍行周末槌',
     subtitleZh: '晨辉圣冠王都八角穹顶灯火通明，首席执槌官敲响纯银小槌开启周末古董珍品夜拍',
     summaryZh: '仅限王都举办的皇家八角拍卖行周末夜拍盛会，可冷眼辨伪举牌捡漏、委托寄拍或揭穿托价虚火',
     briefZh: '王都皇家八角拍卖行周末珍品夜拍开槌，举牌鉴宝理性竞拍',
@@ -12045,7 +12072,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
         id: 'choice_v19_13_true_sight_snipe_master_proof_shortsword',
         approach: 'TRUE_SIGHT_APPRAISAL',
         trueSightAppraisal: true,
-        labelZh: '【真眼验款平价举牌】避开被托价哄抬的镀金假爵，一百二十金底价拍走带矮人暗记的试锻名刃',
+        labelZh: '识暗记底价拍试锻刃',
         shortLabelZh: '看穿掮客哄抬陷阱，底价举牌拍得护手内侧刻有大师钢印的折叠钢短剑',
         summaryZh: '真眼识破托价赝品并底价拍下矮人大师试锻短剑，净赚鉴藏差价与名望',
         resolutionNarrativeZh: '你对哄抬至虚高的镀金酒爵置若罔闻，待无人留意的蒙尘短剑登台时稳稳举起木牌以底价落槌。当众拭去剑格油泥露出铜砧初代炉主暗记后，满堂藏家惊叹艳羡，海伦娜夫人当场愿出溢价收购或由你留作佩剑！',
@@ -12061,7 +12088,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_13_consign_pelagic_and_delve_curios',
         approach: 'CRAFT_DELIVERY',
-        labelZh: '【正规专场委托寄拍】将远洋与探窟所得珍品交八角行公开寄拍，扣除一成佣金稳收现银',
+        labelZh: '委托八角行公开寄拍',
         shortLabelZh: '通过王都皇家拍卖行正规渠道寄售奇珍，免受黑市压价稳收丰厚落槌银',
         summaryZh: '委托皇家八角拍卖行公开寄售探险珍品，稳获合理溢价与贵宾席资格',
         resolutionNarrativeZh: '你按章签妥寄拍契据，执槌官维克多以专业讲词引得三家商会良性竞价，扣除一成行会佣金后仍为你结清了一笔干净体面的金镑，并奉上八角行常客铜牌。',
@@ -12077,7 +12104,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_13_expose_shill_bidder_uphold_charter',
         approach: 'DIPLOMATIC_PACT',
-        labelZh: '【举证揭穿托价掮客】向执槌官呈验狐眼卢卡串通抬价的字据，维护王都拍场公信力',
+        labelZh: '呈字据揭穿托价掮客',
         shortLabelZh: '助首席执槌官清退违规哄抬物价的托价客，获拍卖行督察谢金',
         summaryZh: '揭穿拍场串通托价行为平抑虚火，获皇家拍卖行风纪赏银与声望',
         resolutionNarrativeZh: '维克多核实你递上的托价暗记后当场宣布镀金酒爵流拍，并将狐眼卢卡轰出八角厅、罚没其保证金分作举报嘉奖，满场实业商贾抚掌称快！',
@@ -12101,7 +12128,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
     forbiddenSettlementTiers: ['small_village'],
     forbiddenInOcean: true,
     stratumFloor: 0,
-    titleZh: '《锦绣成衣庄春季花朝新衣展》',
+    titleZh: '花朝成衣新裳展',
     subtitleZh: '白桦银月王都锦绣成衣庄悬起茜草红与青金蓝绸幔，诚邀旅人品鉴天然矿物草木染春衫',
     summaryZh: '王都锦绣成衣庄举办花朝节新衣品鉴展，可供应草木矿物染料、登台试穿常服或定制轻便行装',
     briefZh: '王都锦绣成衣庄花朝新衣展启幕，天然草木矿物染春衫亮相',
@@ -12125,7 +12152,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_14_supply_lapis_and_rose_mordant_dyes',
         approach: 'CRAFT_DELIVERY',
-        labelZh: '【交付青金石粉与玫瑰露】献上实地采研的矿物草木染材，助染坊完成压轴春装固色',
+        labelZh: '献矿物花露助春装固色',
         shortLabelZh: '直供天然青金石色粉与玫瑰冷露，获裁缝回赠花朝节限定青金刺绣常服',
         summaryZh: '供应天然矿物草木染材促成新衣展压轴亮相，获赠定制春衫与原料货款',
         resolutionNarrativeZh: '阿周接过色泽纯正的青金石细粉与玫瑰露媒染入缸，织物出水晾干后泛出如雨后晴空般的清透蔚蓝！丝薇雅欣喜若狂，不仅结清染材银两，更量身裁赠你一套花朝节限定刺绣行装。',
@@ -12144,7 +12171,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
         skill: '表演',
         ability: 'CHA',
         dc: 12,
-        labelZh: '【披挂游侠新衣登台】换上防风亚麻斗篷走上花朝木台展示实用暗袋与利落剪裁',
+        labelZh: '披亚麻斗篷登台展衣',
         shortLabelZh: '亲自登台演绎远行游侠春装的飒爽身姿，引爆订购热潮并获出场礼金',
         summaryZh: '登台展示兼具美观与暗袋功能的游侠新衣，获成衣庄礼金与试穿披风',
         resolutionNarrativeZh: '你披上靛青拼米白翻领的修身游侠披风，在花瓣微风中利落转身亮出两侧防雨卷轴暗袋，台下商旅与青年冒险者纷纷下单订制，丝薇雅笑着将身上这件样品披风连同礼金一并赠你！',
@@ -12161,7 +12188,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_14_sign_leased_boutique_consignment_link',
         approach: 'DIPLOMATIC_PACT',
-        labelZh: '【洽谈租铺成衣代销契】约定为你在集镇租赁的临街铺面直供当季平价成衣货源',
+        labelZh: '洽谈临街铺成衣直供',
         shortLabelZh: '与王都锦绣成衣庄打通成衣批发供货线，为自有租赁商铺增添热销品类',
         summaryZh: '签订成衣直供代销协定，打通王都染织工坊至各地租铺的稳定货源',
         resolutionNarrativeZh: '丝薇雅正想把平价耐穿的粗亚麻工装销往外埠集镇，当即与你签下八折直供批发契据，并预付了一笔渠道开拓津贴。',
@@ -12185,7 +12212,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
     forbiddenSettlementTiers: ['small_village'],
     forbiddenInOcean: true,
     stratumFloor: 0,
-    titleZh: '《三层迎宾大酒楼名厨海鲜品鉴宴》',
+    titleZh: '迎宾酒楼海鲜宴',
     subtitleZh: '临海大埠三层飞檐迎宾酒楼高悬彩灯，总厨正急征当日鲜钓海鲈、紫海胆与金枪鱼开席',
     summaryZh: '仅在王都或大型海港商埠开席的三层迎宾大酒楼海鲜品鉴宴，可直供鲜海产、同台切磋刀工或品席结交商脉',
     briefZh: '三层迎宾大酒楼名厨海鲜品鉴宴开席，急收当日鲜钓海鲈海胆',
@@ -12208,7 +12235,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_15_deliver_reef_seabass_and_purple_urchin',
         approach: 'CRAFT_DELIVERY',
-        labelZh: '【直供鲜钓海鲈与紫海胆】送上礁石湾刚起水的活海鲈与冰镇海胆，现结酒楼直采鲜价',
+        labelZh: '直供活海鲈与紫海胆',
         shortLabelZh: '向迎宾大酒楼后厨直供一手鲜活海味，省去鱼贩抽成稳获实打实货银',
         summaryZh: '实地直供礁湾活海鲈与紫海胆，获迎宾大酒楼优厚鲜货款与名厨高汤谱',
         resolutionNarrativeZh: '郑总厨揭开你的湿海藻竹篓，见花海鲈鳃红鳞亮、紫海胆刺尖微动，连声赞叹正是头潮上品，当场按酒楼顶格鲜价现结银两，还抄赠了一页《清蒸破豉海鲈火候诀》。',
@@ -12227,7 +12254,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
         skill: '巧手',
         ability: 'DEX',
         dc: 13,
-        labelZh: '【同案献艺海胆芙蓉蒸】借三楼明档灶台控火七分蒸出海胆滑蛋与葱油海鲈惊艳四座',
+        labelZh: '明档控火蒸海胆滑蛋',
         shortLabelZh: '与金勺总厨同台掌勺精准控温，令满座行会首脑赞不绝口并获首席谢仪',
         summaryZh: '登台掌勺献艺海胆芙蓉蒸，获金勺总厨赏银与全队美食体质增益',
         resolutionNarrativeZh: '你以温海蛤汤调和蛋液滤沫，水沸改微火慢蒸八息后铺上鲜甜紫海胆黄，出锅嫩如凝脂、鲜香扑鼻！三楼八席商贾齐声叫好，郑伯欣然奉上金勺助厨红封并留你共享头席。',
@@ -12248,7 +12275,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_15_broker_tavern_daily_seafood_contract',
         approach: 'DIPLOMATIC_PACT',
-        labelZh: '【签妥远洋渔获长期直供契】约定每次出海归港优先向迎宾酒楼供应冰鲜大鱼',
+        labelZh: '签远洋冰鲜长期直供',
         shortLabelZh: '建立船队与三层迎宾酒楼的固定鲜鱼消纳渠道，保障出海渔获销路',
         summaryZh: '签订船队渔获直供酒楼长约，提升海港商贸繁荣并获定金',
         resolutionNarrativeZh: '佩里与郑总厨同你在三楼临海雅座立下《头潮鲜鱼保底直收契》，日后出海钓获大鱼回港即有稳定销路，再无积压压价之忧。',
@@ -12272,7 +12299,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
     forbiddenSettlementTiers: ['small_village'],
     forbiddenInOcean: true,
     stratumFloor: 0,
-    titleZh: '《天籁乐器坊街头游吟诗赛》',
+    titleZh: '乐器坊街头诗赛',
     subtitleZh: '重城石砌钟楼广场前天籁乐器坊摆出云杉鲁特琴与黄铜号角，游吟诗赛热闹开场',
     summaryZh: '大城天籁乐器坊门前举办街头游吟诗赛，可登台弹唱航海探窟见闻、校音修琴或供应风干云杉音板木',
     briefZh: '大城天籁乐器坊街头游吟诗赛开演，弹唱修琴共叙四方风物',
@@ -12298,7 +12325,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
         skill: '表演',
         ability: 'CHA',
         dc: 12,
-        labelZh: '【抱琴弹唱四方风物曲】借一把新鲁特琴即兴弹唱南洋观鲸与暗河夜市的真切见闻',
+        labelZh: '抱鲁特琴弹唱四方曲',
         shortLabelZh: '以质朴生动的亲历冒险歌谣打动街坊听众，夺得头彩赏银与随身口琴',
         summaryZh: '即兴弹唱海陆探险新曲夺得街头诗赛头彩，获赏银与精制黄铜口琴',
         resolutionNarrativeZh: '你没有堆砌华丽辞藻，只用清朗琴音娓娓唱出南洋须鲸喷水虹光与暗河一点青灯的温暖细节，街坊铁匠与商旅听得入神喝彩，奥菲欧微笑着奉上诗赛头彩银袋与一枚纯铜簧片口琴！',
@@ -12315,7 +12342,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_16_supply_seasoned_alpine_spruce_soundboard',
         approach: 'CRAFT_DELIVERY',
-        labelZh: '【供应断云山隘风干云杉木】交付纹理笔直的高山老云杉木料，供琴坊削制上等音板',
+        labelZh: '供高山老云杉制音板',
         shortLabelZh: '直供高山三年风干直纹云杉音板材，获制琴宗师厚酬与修琴折扣契',
         summaryZh: '直供高山风干云杉音板良材，获天籁乐器坊原料货银与制琴手札线索',
         resolutionNarrativeZh: '奥菲欧屈指轻叩你带来的云杉木板，听见清越绵长的泛音不由双目放光，当场按上等音材结清银币，并欢迎你随时翻阅坊内制琴音梁手稿。',
@@ -12331,7 +12358,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
         id: 'choice_v19_16_tune_wolf_tone_lute_bracing',
         approach: 'TRUE_SIGHT_APPRAISAL',
         trueSightAppraisal: true,
-        labelZh: '【听音削修狼音扇梁】听出三号新琴面板高音发闷的共鸣死点，助学徒微削音梁两分',
+        labelZh: '听音微削新琴共鸣梁',
         shortLabelZh: '精准指出新鲁特琴腹内第三根扇形音梁过厚处，令琴音豁然清亮通透',
         summaryZh: '听音辨位助琴坊消除新琴狼音杂响，获宗师匠心谢礼与奥术音波感悟',
         resolutionNarrativeZh: '你拨动高音弦侧耳细辨，指明面板右下扇梁略厚压抑了振动；学徒用指刨轻推三刀再试，琴音顿时如泉水击石般澄澈圆润！奥菲欧抚须叹服，奉上谢银百枚。',
@@ -12352,7 +12379,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
     causalGeographicRealm: 'civic_settlement_or_post',
     forbiddenInOcean: true,
     stratumFloor: 0,
-    titleZh: '《官道车马驿站商队护卫招募》',
+    titleZh: '官道驿站募护卫',
     subtitleZh: '四级石铺官道咽喉驿站拴满驮马，驿丞与丝茶商队正张榜招募随车护卫与修轴巧匠',
     summaryZh: '大陆主干官道车马驿站商队集结，可接榜护送重车过险段、涂抹蜂蜡轴脂检修马蹄或核对铁栅大牢逃犯画影',
     briefZh: '官道车马驿站商队集结，招募随车护卫与修车护蹄巧手',
@@ -12375,7 +12402,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_17_escort_caravan_through_gorge_bend',
         approach: 'MARTIAL_TACTICAL',
-        labelZh: '【披甲随车护送过隘】押护四辆丝茶重车稳过前路三里山坳，惊退窥伺林间的剪径毛贼',
+        labelZh: '披甲押护丝茶车过隘',
         shortLabelZh: '随车警戒护送商队平安通过山坳险段，现结干净利落的官道护镖银',
         summaryZh: '随车护送丝茶商队安全过隘，获正规护镖酬银与边防驿站声望',
         resolutionNarrativeZh: '你按剑骑行于头车侧翼，锐利目光扫过路旁灌木，两名刚探出头的剪径贼见你甲械精良不敢造次，灰溜溜缩回林深处。车队顺利驶抵交接界碑，雷蒙德爽快点付足额护镖银！',
@@ -12390,7 +12417,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_17_grease_axles_and_clean_horse_hooves',
         approach: 'CRAFT_DELIVERY',
-        labelZh: '【蜂蜡涂轴与清蹄护掌】用蜂蜡羊脂替四车重轴润滑消音，并用弯钩剔净挽马蹄叉碎石',
+        labelZh: '蜂蜡润车轴清蹄护马',
         shortLabelZh: '以娴熟车马保养手艺消除断轴跛马隐患，获商队工酬与驿站优质燕麦料',
         summaryZh: '保养重车木轴并清理挽马蹄叉，获驿站保养酬金与坐骑耐力草料',
         resolutionNarrativeZh: '你撬起千斤木顶替干涩发烫的车轴厚涂蜂蜡羊脂，又温柔抬起头马前蹄剔出卡在蹄叉里的尖锐燧石。挽马舒坦地打着响鼻，车轮转动轻快无声，郭驿丞连赞内行并送上工钱与精筛燕麦！',
@@ -12407,7 +12434,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
         id: 'choice_v19_17_cross_check_prison_wanted_notices_at_post',
         approach: 'TRUE_SIGHT_APPRAISAL',
         trueSightAppraisal: true,
-        labelZh: '【核验驿站茶棚可疑脚夫】对照王都铁栅大牢通缉衣着特征，识破混入装卸工里的销赃探子',
+        labelZh: '核验茶棚识破销赃探',
         shortLabelZh: '凭通缉榜外貌衣着细节认出伪装脚夫的劫匪耳目，交驿站巡骑锁拿领赏',
         summaryZh: '凭铁栅大牢通缉特征揪出混入驿站的劫匪探子，获治安花红且永绝伏击',
         resolutionNarrativeZh: '你扫过茶棚角落一名左耳缺角、反穿灰鼠皮背心的挑夫，与铁栅大牢海陆通缉榜上的路匪探子分毫不差！一声断喝配合驿站巡骑将其按倒搜出路线暗号哨，商队与驿丞合奉治安花红相谢。',
@@ -12428,7 +12455,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
     causalGeographicRealm: 'civic_settlement_or_post',
     forbiddenInOcean: true,
     stratumFloor: 0,
-    titleZh: '《雨后双彩虹初霁花农集市特惠》',
+    titleZh: '雨后初霁花农集',
     subtitleZh: '太阳雨初歇天际横跨双道虹桥，集镇郊外花农推来满车带露大马士革玫瑰与薰衣草苗',
     summaryZh: '雨后双彩虹初霁时分在晴朗集镇花田外围开市的露天花农早集，可实惠选购带露玫瑰、交流轮作养土或蒸馏花露',
     briefZh: '雨后双彩虹初霁花农早集开摊，带露玫瑰与香草苗特惠直售',
@@ -12452,7 +12479,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_18_buy_dewy_damask_roses_and_lavender_bulk',
         approach: 'CRAFT_DELIVERY',
-        labelZh: '【特惠直购带露大马士革玫瑰】趁晨露未散平价购入头茬玫瑰瓣与薰衣草束，供染衣蒸馏两用',
+        labelZh: '晨露平价直采鲜玫瑰',
         shortLabelZh: '以产地早集实惠价收进高品质带露玫瑰与香草，转供花店或自蒸香露皆宜',
         summaryZh: '雨后早集平价直采带露大马士革玫瑰与薰衣草，获新鲜香材与助农差价',
         resolutionNarrativeZh: '克拉拉笑着替你挑了最饱满的五捧带露重瓣玫瑰并用湿荷叶包妥锁香，产地直购省去层层盘剥，带回城中花店、染坊或自家蒸馏铜甑皆是抢手好料！',
@@ -12474,7 +12501,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
         skill: '自然',
         ability: 'WIS',
         dc: 11,
-        labelZh: '【传授苜蓿固氮轮作法】指点花农在玫瑰休耕畦间套种红三叶草养土固氮、招引蜜蜂授粉',
+        labelZh: '授三叶草固氮轮作法',
         shortLabelZh: '分享四步轮作与豆科牧草养地经验，获花农合赠优良玫瑰扦插苗与百花蜜',
         summaryZh: '指点豆科固氮轮作与蜜蜂授粉良法，获赠玫瑰扦插壮苗与纯正百花蜜',
         resolutionNarrativeZh: '花农们围拢细听你讲解豆科根瘤固氮与免烧茬保墒之法，老托马斯当即拍手称妙，盛出两罐清甜琥珀百花蜜连同四株生根玫瑰壮苗一并相赠！',
@@ -12491,7 +12518,7 @@ const RAW_V19_DYNAMIC_WORLD_EVENTS_18 = [
       {
         id: 'choice_v19_18_distill_first_drop_rose_hydrosol_on_spot',
         approach: 'MONSTER_CUISINE_FEEDING',
-        labelZh: '【架铜甑现蒸头道玫瑰露】借集市小火炉慢蒸鲜采花瓣，凝出清冽宁神的头道大马士革花露',
+        labelZh: '架铜甑慢蒸头道花露',
         shortLabelZh: '趁雨后花瓣含油最高时现场铜甑慢蒸，凝成清香怡人的玫瑰纯露并分润花农',
         summaryZh: '现场慢火蒸馏头道大马士革玫瑰纯露，全队获清香宁神祝福与成品花露',
         resolutionNarrativeZh: '清泉与鲜瓣在黄铜小蒸馏甑内微沸凝露，滴落瓷瓶的玫瑰纯露清芬扑鼻。围观旅人争相认购余露，你既分给花农一笔现银，自己也留得两瓶头道纯露，闻之心旷神怡。',
@@ -13346,114 +13373,136 @@ function sculptIsekaiVignetteBeaconVolume(kind = 'slime_sluice_purification_basi
 const BEACON_SCULPTORS = Object.freeze({
   ironpot_culinary_camp: {
     fn: sculptIronpotCulinaryCampVolume,
-    labelZh: '炼金釜台与铁锅美食祭坛',
+    labelZh: '铁锅炼金釜坛',
+    descZh: '炼金釜台与铁锅美食祭坛',
     ringTheme: { radius: 20, metalHex: 0xd4af37, runeHex: 0xf59e0b, secondaryHex: 0xfff3b0, tiltAmp: 2.0, glyphCount: 8, pivotY: 1.32, spinSpeed: 0.95 },
   },
   amber_round_table_scales: {
     fn: sculptAmberRoundTableScalesVolume,
-    labelZh: '黄金契约天平圆桌祭坛',
+    labelZh: '契约天平圆桌',
+    descZh: '黄金契约天平圆桌祭坛',
     ringTheme: { radius: 20, metalHex: 0xfacc15, runeHex: 0xfbbf24, secondaryHex: 0xfffbeb, tiltAmp: 2.2, glyphCount: 12, pivotY: 1.52, spinSpeed: 1.05 },
   },
   crimson_anomaly_rift: {
     fn: sculptCrimsonAnomalyRiftVolume,
-    labelZh: '星界裂隙镇压方尖碑与猩红晶簇',
+    labelZh: '裂隙镇压石碑',
+    descZh: '星界裂隙镇压方尖碑与猩红晶簇',
     ringTheme: { radius: 21, metalHex: 0xb45309, runeHex: 0xc85a2c, secondaryHex: 0xe3a842, tiltAmp: 3.0, glyphCount: 10, pivotY: 1.65, spinSpeed: -1.35 },
   },
   celestial_monolith_starring: {
     fn: sculptCelestialMonolithStarringVolume,
-    labelZh: '星界裂隙方尖碑与供贽星环台',
+    labelZh: '星环供贽石碑',
+    descZh: '星界裂隙方尖碑与供贽星环台',
     ringTheme: { radius: 21, metalHex: 0xc9a34e, runeHex: 0x97b0bf, secondaryHex: 0xd8e2e8, tiltAmp: 3.5, glyphCount: 8, pivotY: 1.78, spinSpeed: 1.15 },
   },
   distress_caravan_campfire: {
     fn: sculptDistressCaravanCampfireVolume,
-    labelZh: '游吟诗人营火竖琴台与行旅信标',
+    labelZh: '营火竖琴信标',
+    descZh: '游吟诗人营火竖琴台与行旅信标',
     ringTheme: { radius: 20, metalHex: 0xc49c42, runeHex: 0x76997b, secondaryHex: 0xe6cf95, tiltAmp: 2.0, glyphCount: 8, pivotY: 1.35, spinSpeed: 0.88 },
   },
   seasonal_festival_pavilion: {
     fn: sculptSeasonalFestivalPavilionVolume,
-    labelZh: '四季风物祭典飞檐花灯祈愿台',
+    labelZh: '花灯飞檐祈愿台',
+    descZh: '四季风物祭典飞檐花灯祈愿台',
     ringTheme: { radius: 21, metalHex: 0xc99c42, runeHex: 0xd98a4e, secondaryHex: 0xefe0b8, tiltAmp: 2.2, glyphCount: 8, pivotY: 1.48, spinSpeed: 0.92 },
   },
   // Semantic aliases for direct archetype instantiation
   alchemist_cauldron_altar: {
     fn: sculptIronpotCulinaryCampVolume,
-    labelZh: '炼金釜台与铁锅美食祭坛',
+    labelZh: '铁锅炼金釜坛',
+    descZh: '炼金釜台与铁锅美食祭坛',
     ringTheme: { radius: 20, metalHex: 0xd4af37, runeHex: 0xf59e0b, secondaryHex: 0xfff3b0, tiltAmp: 2.0, glyphCount: 8, pivotY: 1.32, spinSpeed: 0.95 },
   },
   golden_contract_scales: {
     fn: sculptAmberRoundTableScalesVolume,
-    labelZh: '黄金契约天平圆桌祭坛',
+    labelZh: '契约天平圆桌',
+    descZh: '黄金契约天平圆桌祭坛',
     ringTheme: { radius: 20, metalHex: 0xfacc15, runeHex: 0xfbbf24, secondaryHex: 0xfffbeb, tiltAmp: 2.2, glyphCount: 12, pivotY: 1.52, spinSpeed: 1.05 },
   },
   astral_rift_obelisk: {
     fn: sculptCelestialMonolithStarringVolume,
-    labelZh: '星界裂隙方尖碑与供贽星环台',
+    labelZh: '星环供贽石碑',
+    descZh: '星界裂隙方尖碑与供贽星环台',
     ringTheme: { radius: 21, metalHex: 0xc9a34e, runeHex: 0x97b0bf, secondaryHex: 0xd8e2e8, tiltAmp: 3.5, glyphCount: 8, pivotY: 1.78, spinSpeed: 1.15 },
   },
   bard_campfire_harp_stage: {
     fn: sculptDistressCaravanCampfireVolume,
-    labelZh: '游吟诗人营火竖琴台与行旅信标',
+    labelZh: '营火竖琴信标',
+    descZh: '游吟诗人营火竖琴台与行旅信标',
     ringTheme: { radius: 20, metalHex: 0xc49c42, runeHex: 0x76997b, secondaryHex: 0xe6cf95, tiltAmp: 2.0, glyphCount: 8, pivotY: 1.35, spinSpeed: 0.88 },
   },
   // V18 R2-08: 12 Bespoke 0.045m Pure Micro-Voxel Isekai Vignette Focal Beacons (0 smooth primitives!)
   slime_sluice_purification_basin: {
     fn: () => sculptIsekaiVignetteBeaconVolume('slime_sluice_purification_basin'),
-    labelZh: '引水石渠排酸闸与翡翠净水史莱姆走路菇微景台',
+    labelZh: '石渠排酸水闸',
+    descZh: '引水石渠排酸闸与翡翠净水史莱姆走路菇景台',
     ringTheme: { radius: 20, metalHex: 0x5ca4a9, runeHex: 0x38bdf8, secondaryHex: 0xa7f3d0, tiltAmp: 2.0, glyphCount: 8, pivotY: 1.38, spinSpeed: 0.96 },
   },
   hermit_mimic_silver_chests: {
     fn: () => sculptIsekaiVignetteBeaconVolume('hermit_mimic_silver_chests'),
-    labelZh: '长腿狂奔的樟木寄居蟹税银宝箱与黄油铁锅微景台',
+    labelZh: '樟木拟态箱台',
+    descZh: '长腿狂奔的樟木寄居蟹税银宝箱与黄油铁锅景台',
     ringTheme: { radius: 20, metalHex: 0xd97706, runeHex: 0xfacc15, secondaryHex: 0xfef08a, tiltAmp: 2.3, glyphCount: 10, pivotY: 1.42, spinSpeed: 1.12 },
   },
   scorpion_hotpot_rescue_hearth: {
     fn: () => sculptIsekaiVignetteBeaconVolume('scorpion_hotpot_rescue_hearth'),
-    labelZh: '迷宫入口黑铁大锅与大蝎子走路菇浓汤救援微景台',
+    labelZh: '石阶铁锅营台',
+    descZh: '迷宫入口黑铁大锅与大蝎子走路菇浓汤救援景台',
     ringTheme: { radius: 20, metalHex: 0xc97336, runeHex: 0xf97316, secondaryHex: 0xffedd5, tiltAmp: 2.0, glyphCount: 8, pivotY: 1.36, spinSpeed: 0.92 },
   },
   dullahan_eclipse_lily_sword_stone: {
     fn: () => sculptIsekaiVignetteBeaconVolume('dullahan_eclipse_lily_sword_stone'),
-    labelZh: '蚀日断桥符文双手重剑与白百合银马刺试剑石微景台',
+    labelZh: '断桥试剑石台',
+    descZh: '蚀日断桥符文双手重剑与白百合银马刺试剑石景台',
     ringTheme: { radius: 21, metalHex: 0x64748b, runeHex: 0x38bdf8, secondaryHex: 0xe11d48, tiltAmp: 3.1, glyphCount: 10, pivotY: 1.66, spinSpeed: -1.18 },
   },
   almiraj_snowball_blizzard_cairn: {
     fn: () => sculptIsekaiVignetteBeaconVolume('almiraj_snowball_blizzard_cairn'),
-    labelZh: '暴雪指路石堆与金角一角兔雪团铜铃微景台',
+    labelZh: '暴雪铜铃石堆',
+    descZh: '暴雪指路石堆与金角一角兔雪团铜铃景台',
     ringTheme: { radius: 20, metalHex: 0xe2e8f0, runeHex: 0xfbbf24, secondaryHex: 0xbae6fd, tiltAmp: 2.1, glyphCount: 8, pivotY: 1.40, spinSpeed: 1.04 },
   },
   owl_peddler_blindbox_counter: {
     fn: () => sculptIsekaiVignetteBeaconVolume('owl_peddler_blindbox_counter'),
-    labelZh: '异界游商夜枭紫绒盲盒展案与真眼单镜微景台',
+    labelZh: '夜枭紫绒展案',
+    descZh: '异界游商夜枭紫绒盲盒展案与真眼单镜景台',
     ringTheme: { radius: 20, metalHex: 0xa855f7, runeHex: 0xfacc15, secondaryHex: 0xe9d5ff, tiltAmp: 2.4, glyphCount: 12, pivotY: 1.46, spinSpeed: 1.08 },
   },
   cockatrice_silver_mirror_stand: {
     fn: () => sculptIsekaiVignetteBeaconVolume('cockatrice_silver_mirror_stand'),
-    labelZh: '石化灰岩残雕与水银偏光反制银镜架微景台',
+    labelZh: '灰岩偏光银镜架',
+    descZh: '石化灰岩残雕与水银偏光反制银镜架景台',
     ringTheme: { radius: 20, metalHex: 0x94a3b8, runeHex: 0xe2e8f0, secondaryHex: 0x38bdf8, tiltAmp: 2.6, glyphCount: 8, pivotY: 1.50, spinSpeed: 1.15 },
   },
   mandrake_choir_earmuff_patch: {
     fn: () => sculptIsekaiVignetteBeaconVolume('mandrake_choir_earmuff_patch'),
-    labelZh: '子夜四声部曼德拉药畦与隔音绒耳罩采药篮微景台',
+    labelZh: '子夜药畦采药台',
+    descZh: '子夜四声部曼德拉药畦与隔音绒耳罩采药篮景台',
     ringTheme: { radius: 20, metalHex: 0x65a30d, runeHex: 0x84cc16, secondaryHex: 0xfef08a, tiltAmp: 2.0, glyphCount: 8, pivotY: 1.34, spinSpeed: 0.90 },
   },
   orc_forager_cheese_salt_table: {
     fn: () => sculptIsekaiVignetteBeaconVolume('orc_forager_cheese_salt_table'),
-    labelZh: '半兽人采食猎兵蓝纹洞穴奶酪轮与荧光岩盐易货案',
+    labelZh: '洞穴奶酪易货案',
+    descZh: '半兽人采食猎兵蓝纹洞穴奶酪轮与荧光岩盐易货案',
     ringTheme: { radius: 20, metalHex: 0xd97706, runeHex: 0xfbbf24, secondaryHex: 0xfde68a, tiltAmp: 1.9, glyphCount: 8, pivotY: 1.35, spinSpeed: 0.88 },
   },
   sakura_dryad_nectar_teatable: {
     fn: () => sculptIsekaiVignetteBeaconVolume('sakura_dryad_nectar_teatable'),
-    labelZh: '春樱花灵古树盘根茶席与千年蜜露白瓷盏微景台',
+    labelZh: '春樱古树茶席',
+    descZh: '春樱花灵古树盘根茶席与千年蜜露白瓷盏景台',
     ringTheme: { radius: 21, metalHex: 0xf472b6, runeHex: 0xfbcfe8, secondaryHex: 0xfef08a, tiltAmp: 2.2, glyphCount: 10, pivotY: 1.48, spinSpeed: 0.86 },
   },
   hoshino_calculus_hexagram_slab: {
     fn: () => sculptIsekaiVignetteBeaconVolume('hoshino_calculus_hexagram_slab'),
-    labelZh: '魔素极光六芒星石盘与先驱星野微积分铭刻微景台',
+    labelZh: '极光六芒石盘',
+    descZh: '魔素极光六芒星石盘与先驱星野微积分铭刻景台',
     ringTheme: { radius: 21, metalHex: 0x38bdf8, runeHex: 0xa855f7, secondaryHex: 0x6ee7b7, tiltAmp: 3.4, glyphCount: 12, pivotY: 1.72, spinSpeed: 1.24 },
   },
   fallen_draconic_bbq_menu_stele: {
     fn: () => sculptIsekaiVignetteBeaconVolume('fallen_draconic_bbq_menu_stele'),
-    labelZh: '浮空岛坠落恒温冒烟龙语烤肉石板与迷迭香肉排微景台',
+    labelZh: '龙语恒温炙石板',
+    descZh: '浮空岛坠落恒温冒烟龙语烤肉石板与迷迭香肉排景台',
     ringTheme: { radius: 21, metalHex: 0xb45309, runeHex: 0xf97316, secondaryHex: 0xfef08a, tiltAmp: 2.5, glyphCount: 10, pivotY: 1.54, spinSpeed: 1.06 },
   },
 });
@@ -13631,7 +13680,7 @@ export const WORLD_ARENA_TIER_SPECS = Object.freeze({
   }),
   colossal_world_boss: Object.freeze({
     id: 'colossal_world_boss',
-    labelZh: '巨型世界Boss与S级灾厄古战场',
+    labelZh: '巨兽灾厄古战场',
     minRadiusM: 38.0,
     maxRadiusM: 54.0,
     foundationSkirtDepthM: 3.10,
@@ -15027,7 +15076,7 @@ export class WayfarerCampfireRingArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'wayfarer_campfire_ring',
-      nameZh: '旅人篝火马车宿营圈',
+      nameZh: '旅人篝火宿营',
       nameEn: 'Wayfarer Caravan Campfire Ring Arena',
       arenaTier: 'skirmish',
       defaultRadiusM: 12.0,
@@ -15120,7 +15169,7 @@ export class MerchantCrossroadPavilionArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'merchant_crossroad_pavilion',
-      nameZh: '行商十字路石砌凉亭与货栈台',
+      nameZh: '古驿十字茶亭',
       nameEn: 'Merchant Crossroad Stone Pavilion & Cargo Stage Arena',
       arenaTier: 'skirmish',
       defaultRadiusM: 13.5,
@@ -15196,7 +15245,7 @@ export class ShrineSpringGrottoArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'shrine_spring_grotto',
-      nameZh: '林间古神泉眼石龛庭',
+      nameZh: '古泉石龛林庭',
       nameEn: 'Sacred Forest Spring Grotto & Stone Niche Arena',
       arenaTier: 'skirmish',
       defaultRadiusM: 11.5,
@@ -15274,7 +15323,7 @@ export class BanditPalisadeFortletArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'bandit_palisade_fortlet',
-      nameZh: '双箭塔削尖木寨围城哨垒',
+      nameZh: '双塔木寨哨垒',
       nameEn: 'Twin-Watchtower Timber Palisade Fortlet Arena',
       arenaTier: 'elite_stronghold',
       defaultRadiusM: 25.0,
@@ -15367,7 +15416,7 @@ export class SiegeTrenchAndBallistaArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'siege_trench_and_ballista',
-      nameZh: '战壕拒马与重型弩炮阵地',
+      nameZh: '战壕重弩阵地',
       nameEn: 'Siege Trench, Chevaux-de-Frise & Heavy Ballista Redoubt Arena',
       arenaTier: 'elite_stronghold',
       defaultRadiusM: 28.0,
@@ -15436,7 +15485,7 @@ export class RunicMenhirStonehengeArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'runic_menhir_stonehenge',
-      nameZh: '十二符文巨石阵与奥术法阵台',
+      nameZh: '十二符文石阵',
       nameEn: 'Twelve-Menhir Runic Stonehenge & Leyline Sanctum Arena',
       arenaTier: 'elite_stronghold',
       defaultRadiusM: 24.0,
@@ -15504,7 +15553,7 @@ export class SunkenCloisterRuinsArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'sunken_cloister_ruins',
-      nameZh: '残柱断拱古修道院废墟中庭',
+      nameZh: '古修道院残庭',
       nameEn: 'Sunken Gothic Cloister Ruins & Broken Arcade Arena',
       arenaTier: 'elite_stronghold',
       defaultRadiusM: 26.0,
@@ -15571,7 +15620,7 @@ export class AlchemicalCrystalExcavationArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'alchemical_crystal_excavation',
-      nameZh: '矮人魔晶矿坑起重木架作业场',
+      nameZh: '魔晶矿坑吊场',
       nameEn: 'Dwarven Mana-Crystal Quarry & Derrick Excavation Arena',
       arenaTier: 'elite_stronghold',
       defaultRadiusM: 27.0,
@@ -15639,7 +15688,7 @@ export class ShatteredImperialColosseumArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'shattered_imperial_colosseum',
-      nameZh: '残破帝国双层大理石古角斗场遗迹',
+      nameZh: '残破古角斗场',
       nameEn: 'Shattered Imperial Double-Tier Marble Colosseum Arena',
       arenaTier: 'colossal_world_boss',
       defaultRadiusM: 44.0, // Exact 88.0m Diameter!
@@ -15729,7 +15778,7 @@ export class ScorchedDragonImpactCraterArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'scorched_dragon_impact_crater',
-      nameZh: '焦黑玄武岩陨星龙炎巨坑',
+      nameZh: '陨星龙炎焦坑',
       nameEn: 'Scorched Basalt Meteoric Dragonfire Impact Crater Arena',
       arenaTier: 'colossal_world_boss',
       defaultRadiusM: 48.0, // 96.0m Base Diameter (expands up to 108.0m for Apex Calamity Dragon!)
@@ -15809,7 +15858,7 @@ export class GlacialTitanAmphitheaterArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'glacial_titan_amphitheater',
-      nameZh: '极寒冰川巨环断崖祭坛',
+      nameZh: '冰川断崖祭坛',
       nameEn: 'Glacial Cliff Amphitheater & Frost-Spire Titan Arena',
       arenaTier: 'colossal_world_boss',
       defaultRadiusM: 42.0, // Exact 84.0m Diameter!
@@ -15884,7 +15933,7 @@ export class AbyssalChainMonolithSanctumArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'abyssal_chain_monolith_sanctum',
-      nameZh: '四柱擎天黑铁锁链裂渊古神祭坛',
+      nameZh: '四柱锁链深坛',
       nameEn: 'Four-Monolith Sky-Piercing Black-Iron Chain Abyssal Sanctum Arena',
       arenaTier: 'colossal_world_boss',
       defaultRadiusM: 46.0, // Exact 92.0m Diameter!
@@ -15999,7 +16048,7 @@ export class VolcanicObsidianSacrificeAltarArena extends WorldArenaArchetypeBase
   constructor() {
     super({
       id: 'volcanic_obsidian_sacrifice_altar',
-      nameZh: '活火山黑曜熔岩血祭台',
+      nameZh: '黑曜裂隙血坛',
       nameEn: 'Volcanic Obsidian Sacrifice Altar Arena',
       arenaTier: 'elite_stronghold',
       terrainCausalDomain: 'volcanic_obsidian_wastes',
@@ -16102,7 +16151,7 @@ export class CoastalShipwreckCorsairCoveArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'coastal_shipwreck_corsair_cove',
-      nameZh: '海岸搁浅断桅帆船海盗湾',
+      nameZh: '断桅礁湾残骸',
       nameEn: 'Coastal Shipwreck Corsair Cove Arena',
       arenaTier: 'elite_stronghold',
       terrainCausalDomain: 'coastal_beach_reef',
@@ -16220,7 +16269,7 @@ export class UndeadGraveyardCryptGateArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'undead_graveyard_crypt_gate',
-      nameZh: '亡灵黑沼铁栅古墓冥火园',
+      nameZh: '黑沼铁栅墓园',
       nameEn: 'Undead Graveyard Crypt Gate & Gallows Bell-Tree Arena',
       arenaTier: 'elite_stronghold',
       terrainCausalDomain: 'undead_black_marsh',
@@ -16350,7 +16399,7 @@ export class OrcishHighwayTollAmbushArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'orcish_highway_toll_ambush',
-      nameZh: '兽人巨木拦路劫掠关卡',
+      nameZh: '商路拦木劫卡',
       nameEn: 'Orcish Highway Felled-Timber Toll Ambush Arena',
       arenaTier: 'elite_stronghold',
       terrainCausalDomain: 'caravan_highway_throat',
@@ -16477,7 +16526,7 @@ export class AlpineBlizzardMammothShrineArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'alpine_blizzard_mammoth_shrine',
-      nameZh: '雪山垭口猛犸象牙暴雪古阵',
+      nameZh: '霜脊巨兽祭环',
       nameEn: 'Alpine Blizzard Mammoth-Tusk Totem Shrine Arena',
       arenaTier: 'elite_stronghold',
       terrainCausalDomain: 'alpine_snow_pass',
@@ -16569,7 +16618,7 @@ export class PlateauNomadYurtCaravanseraiArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'plateau_nomad_yurt_caravanserai',
-      nameZh: '断层高原游牧圆顶毡帐营盘',
+      nameZh: '高原圆顶毡营',
       nameEn: 'Plateau Nomad Yurt Caravanserai & Horse-Post Arena',
       arenaTier: 'skirmish',
       terrainCausalDomain: 'fault_plateau_meadow',
@@ -16686,7 +16735,7 @@ export class LakesideSunkenTempleCausewayArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'lakeside_sunken_temple_causeway',
-      nameZh: '湖畔半沉古精灵白石神庙长堤',
+      nameZh: '沉水白石长堤',
       nameEn: 'Lakeside Sunken Elven White-Stone Temple Causeway Arena',
       arenaTier: 'elite_stronghold',
       terrainCausalDomain: 'inland_lakeside_shoal',
@@ -16767,7 +16816,7 @@ export class AbandonedDwarvenQuarryPitArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'abandoned_dwarven_quarry_pit',
-      nameZh: '山丘废弃矮人阶梯采石深坑',
+      nameZh: '废弃阶梯石坑',
       nameEn: 'Abandoned Dwarven Stepped Quarry Pit & Derrick Crane Arena',
       arenaTier: 'elite_stronghold',
       terrainCausalDomain: 'mountain_ore_quarry',
@@ -16901,7 +16950,7 @@ export class CoastalCliffBeaconSiegeArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'coastal_cliff_beacon_siege',
-      nameZh: '海蚀崖顶残破烽火台围城战场',
+      nameZh: '海崖残破烽火台',
       nameEn: 'Coastal Sea-Cliff Ruined Signal-Beacon Pirate Siege Arena',
       arenaTier: 'elite_stronghold',
       terrainCausalDomain: 'coastal_cliff_headland',
@@ -17068,7 +17117,7 @@ export class RiverFordStoneCausewayArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'river_ford_stone_causeway',
-      nameZh: '主河浅滩古渡口漫水石坝战场',
+      nameZh: '古渡漫水石坝',
       nameEn: 'Main-River Shallow Ford Stone Causeway & Twin Bridgehead Arena',
       arenaTier: 'elite_stronghold',
       terrainCausalDomain: 'river_ford_crossing',
@@ -17203,7 +17252,7 @@ export class RuinedAqueductPillarsAmbushArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'ruined_aqueduct_pillars_ambush',
-      nameZh: '冲积平原古帝国断拱高架引水渠战场',
+      nameZh: '断拱高架水渠',
       nameEn: 'Alluvial Plain Ruined Imperial Double-Tier Aqueduct Ambush Arena',
       arenaTier: 'elite_stronghold',
       terrainCausalDomain: 'alluvial_aqueduct_plain',
@@ -17334,7 +17383,7 @@ export class VolcanicLavaSpanTitanArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'volcanic_lava_span_titan',
-      nameZh: '活火山熔岩河八十六米玄武岩天梁巨神战场',
+      nameZh: '熔岩天梁石桥',
       nameEn: 'Active Volcano Molten Lava-River 86m Basalt Natural-Span Titan Arena',
       arenaTier: 'colossal_world_boss',
       terrainCausalDomain: 'volcanic_lava_river_span',
@@ -17493,7 +17542,7 @@ export class SlimeAqueductSluiceGateArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'slime_aqueduct_sluice_gate',
-      nameZh: '引水石渠排酸闸与净水史莱姆导流坪',
+      nameZh: '石渠排酸水闸',
       nameEn: 'Aqueduct Sluice Gate & Slime Purification Basin Arena',
       arenaTier: 'skirmish',
       defaultRadiusM: 13.0,
@@ -17550,7 +17599,7 @@ export class TollgateMimicCustomsStageArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'tollgate_mimic_customs_stage',
-      nameZh: '四国税卡石栏与拟态箱查验栈台',
+      nameZh: '税卡查验栈台',
       nameEn: 'Four-Kingdom Customs Stage & Mimic Inspection Arena',
       arenaTier: 'skirmish',
       defaultRadiusM: 13.0,
@@ -17608,7 +17657,7 @@ export class LabyrinthThresholdIronpotCampArena extends WorldArenaArchetypeBase 
   constructor() {
     super({
       id: 'labyrinth_threshold_ironpot_camp',
-      nameZh: '迷宫裂隙玄武石阶与黑铁锅炊援营台',
+      nameZh: '石阶铁锅营台',
       nameEn: 'Labyrinth Threshold Basalt Steps & Iron-Pot Camp Arena',
       arenaTier: 'skirmish',
       defaultRadiusM: 12.5,
@@ -17664,7 +17713,7 @@ export class EclipseBrokenBridgeDullahanArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'eclipse_broken_bridge_dullahan',
-      nameZh: '蚀日绯雾古断桥与白百合试剑石台',
+      nameZh: '蚀日断桥剑台',
       nameEn: 'Eclipse Broken Gothic Bridge & White-Lily Duel Arena',
       arenaTier: 'elite_stronghold',
       defaultRadiusM: 23.0,
@@ -17724,7 +17773,7 @@ export class OwlPeddlerBlindboxBazaarArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'owl_peddler_blindbox_bazaar',
-      nameZh: '异界游商夜枭紫篷盲盒夜拍石坪',
+      nameZh: '夜枭紫篷石坪',
       nameEn: 'Night-Owl Peddler Blind-Box Midnight Bazaar Arena',
       arenaTier: 'skirmish',
       defaultRadiusM: 12.8,
@@ -17782,7 +17831,7 @@ export class PetrifiedGorgeMirrorDuelArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'petrified_gorge_mirror_duel',
-      nameZh: '石化峡谷灰岩雕像林与银镜折射坛',
+      nameZh: '灰岩银镜祭坛',
       nameEn: 'Petrified Gorge Statue Ring & Silver-Mirror Duel Arena',
       arenaTier: 'elite_stronghold',
       defaultRadiusM: 22.5,
@@ -17842,7 +17891,7 @@ export class SpringSakuraDryadTeahouseArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'spring_sakura_dryad_teahouse',
-      nameZh: '春樱花灵古树根脉林间茶席台',
+      nameZh: '春樱古树茶席',
       nameEn: 'Spring Sakura Dryad Root-Pavilion & Nectar Tea Arena',
       arenaTier: 'skirmish',
       defaultRadiusM: 13.5,
@@ -17897,7 +17946,7 @@ export class ManaAuroraHexagramAstrolabeArena extends WorldArenaArchetypeBase {
   constructor() {
     super({
       id: 'mana_aurora_hexagram_astrolabe',
-      nameZh: '魔素极光六芒古阵与异界星轨石盘',
+      nameZh: '极光六芒石盘',
       nameEn: 'Mana-Aurora Hexagram Monoliths & Calculus Astrolabe Arena',
       arenaTier: 'elite_stronghold',
       defaultRadiusM: 23.0,
@@ -20151,7 +20200,7 @@ export class LogHorizonEncounterDirector {
     }
     this._recordChronicle({
       type: 'BOOT_STARTER_ENCOUNTERS',
-      titleZh: '【碎石峡谷外围古道：两桩风波初起】',
+      titleZh: '碎石古道风波起',
       summaryZh:
         '古道东侧升起边防巡骑湿冷的炊烟（《边防骑士团的铁锅觉醒》），西侧石桥前围满了争执水车地契的佃农（《水车使用权反向收购案》），静待自由冒险者上前破局。',
     });
@@ -20354,7 +20403,7 @@ export class LogHorizonEncounterDirector {
     const logEntry = this._recordChronicle({
       type: 'SEASON_FESTIVAL_SHIFT',
       titleZh: `【节令流转：${SEASON_LABELS_ZH[newSeason]}】`,
-      summaryZh: `剑湾大陆步入${SEASON_LABELS_ZH[newSeason]}，共激活 ${spawned.length} 场当季风物祭典奇遇：${spawned.map((s) => s.titleZh).join('、') || '无'}。`,
+      summaryZh: `长湾海岸诸邦步入${SEASON_LABELS_ZH[newSeason]}，共激活 ${spawned.length} 场当季风物祭典奇遇：${spawned.map((s) => s.titleZh).join('、') || '无'}。`,
     });
 
     const payload = {
@@ -21286,6 +21335,13 @@ ${narrativeZh}`
 }
 
 export function createLogHorizonEncounterDirector(options = {}) {
+  return new LogHorizonEncounterDirector(options);
+}
+
+export const RegionalAffairsEncountersAndWorldEvents = LogHorizonEncounterDirector;
+export const RegionalAffairsEncounterDirector = LogHorizonEncounterDirector;
+
+export function createRegionalAffairsEncounterDirector(options = {}) {
   return new LogHorizonEncounterDirector(options);
 }
 

@@ -1,20 +1,20 @@
 /**
  * @file src/ui/hud/TitleMenuView.js
- * Commercial CRPG 5-Item Title Screen Menu View (WP-04-03).
+ * Commercial CRPG 5-Item Title Screen Menu View (WP-04-03 / W6-B7a).
  *
- * Replaces the 5 fragmented legacy launch buttons (`踏入峡谷`, `缔造旅人身世`,
- * `四步精细创角`, `续写旧卷`, `界铭与卷宗密文`) and eliminates world-rebuilding
- * title seed drawers.
+ * Replaces legacy launch button clutter and dev-architecture brag badges with a clean,
+ * restrained formal CRPG title presentation wired to `src/i18n/index.js`.
  *
  * Canonical 5-Item Menu:
- *   1. 继续游戏 (continue_game) - Explicitly disabled when no valid recent save exists;
- *                                 clicking when disabled NEVER hides title or starts a new game.
- *   2. 新游戏   (new_game)      - Routes exclusively into the 4-Step Character Creation Wizard.
- *   3. 读取存档 (load_save)     - Opens the Save Browser without mutating world state.
- *   4. 设置     (open_settings) - Opens the Settings panel.
- *   5. 退出     (exit_game)     - Requests clean application exit.
+ *   1. 继续旅途 / 继续游戏 (continue_game) - Explicitly disabled when no valid recent save exists;
+ *                                           clicking when disabled NEVER hides title or starts a new game.
+ *   2. 新的开始 / 新游戏   (new_game)      - Routes exclusively into the 4-Step Character Creation Wizard.
+ *   3. 读取存档           (load_save)     - Opens the Save Browser without mutating world state.
+ *   4. 设置               (open_settings) - Opens the Settings panel.
+ *   5. 退出游戏 / 退出     (exit_game)     - Requests clean application exit.
  *
- * Hygiene: Zero Unicode emoji, zero spaced middle-dots, opaque brass and charcoal surfaces without GPU glass filters.
+ * Hygiene: Zero Unicode emoji, zero spaced middle-dots, zero architecture jargon,
+ * opaque brass and charcoal surfaces without GPU glass filters.
  */
 
 import { t } from '../../i18n/index.js';
@@ -23,20 +23,26 @@ export const STANDARD_TITLE_MENU_ITEMS = Object.freeze([
   Object.freeze({
     id: 'continue_game',
     legacyCmd: 'continue_save',
-    labelZh: '继续游戏',
+    i18nKey: 'title.continue_game',
+    fallbackI18nKey: 'title.continue',
+    labelZh: '继续旅途',
     iconKey: 'icon_scroll',
     requiresValidSave: true,
   }),
   Object.freeze({
     id: 'new_game',
     legacyCmd: 'new_game',
-    labelZh: '新游戏',
+    i18nKey: 'title.start_new',
+    fallbackI18nKey: 'title.newGame',
+    labelZh: '新的开始',
     iconKey: 'icon_sword',
     requiresValidSave: false,
   }),
   Object.freeze({
     id: 'load_save',
     legacyCmd: 'open_load_save',
+    i18nKey: 'title.load_save',
+    fallbackI18nKey: 'title.loadSave',
     labelZh: '读取存档',
     iconKey: 'icon_book',
     requiresValidSave: false,
@@ -44,6 +50,8 @@ export const STANDARD_TITLE_MENU_ITEMS = Object.freeze([
   Object.freeze({
     id: 'open_settings',
     legacyCmd: 'open_settings',
+    i18nKey: 'title.settings',
+    fallbackI18nKey: 'title.settings',
     labelZh: '设置',
     iconKey: 'icon_gear',
     requiresValidSave: false,
@@ -51,11 +59,23 @@ export const STANDARD_TITLE_MENU_ITEMS = Object.freeze([
   Object.freeze({
     id: 'exit_game',
     legacyCmd: 'exit_game',
-    labelZh: '退出',
+    i18nKey: 'title.exit_game',
+    fallbackI18nKey: 'title.quit',
+    labelZh: '退出游戏',
     iconKey: 'icon_close',
     requiresValidSave: false,
   }),
 ]);
+
+const MULTIPLAYER_TITLE_MENU_ITEM = Object.freeze({
+  id: 'multiplayer',
+  legacyCmd: 'open_multiplayer',
+  i18nKey: 'title.multiplayer',
+  fallbackI18nKey: 'title.multiplayer',
+  labelZh: '多人联机',
+  iconKey: 'icon_crown',
+  requiresValidSave: false,
+});
 
 function escapeHtml(raw) {
   return String(raw ?? '')
@@ -63,6 +83,19 @@ function escapeHtml(raw) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+/**
+ * Resolves the localized display label for a Title Screen menu button via `t()`.
+ */
+export function resolveTitleMenuItemLabel(item) {
+  if (!item || typeof item !== 'object') return '';
+  const secondaryFallback = item.fallbackI18nKey
+    ? t(item.fallbackI18nKey, {}, item.labelZh || '')
+    : item.labelZh || '';
+  return item.i18nKey
+    ? t(item.i18nKey, {}, secondaryFallback)
+    : secondaryFallback;
 }
 
 /**
@@ -94,7 +127,7 @@ export function resolveTitleMenuState(config = {}) {
 
   let continueSubtitleZh = '';
   if (isScanningSaves) {
-    continueSubtitleZh = '正在检查存档...';
+    continueSubtitleZh = t('title.scanning_saves', {}, '正在检查存档...');
   } else if (hasValidSave && recentSummary) {
     const parts = [];
     if (recentSummary.heroName) parts.push(String(recentSummary.heroName).trim());
@@ -102,7 +135,11 @@ export function resolveTitleMenuState(config = {}) {
     if (recentSummary.regionName) parts.push(String(recentSummary.regionName).trim());
     continueSubtitleZh = parts.join(' | ');
   } else if (!hasValidSave && config.corruptedSaveDetected) {
-    continueSubtitleZh = '最近存档校验异常，请从读取存档检查或恢复备份';
+    continueSubtitleZh = t(
+      'title.corrupted_save_hint',
+      {},
+      '最近存档校验异常，请从读取存档检查或恢复备份'
+    );
   }
 
   return {
@@ -134,6 +171,19 @@ function renderTitleCrestSvg(iconKey) {
 }
 
 /**
+ * Strips any legacy architecture self-praise tokens if accidentally passed via external config.
+ */
+function sanitizeTitleEpigraph(rawEpigraph) {
+  if (typeof rawEpigraph !== 'string') return '';
+  const trimmed = rawEpigraph.trim();
+  if (!trimmed) return '';
+  if (/契约架构|单一权威状态|零玻璃拟态|微体素/.test(trimmed)) {
+    return '';
+  }
+  return trimmed;
+}
+
+/**
  * Renders the unified commercial CRPG 5-item Title Screen HTML.
  */
 export function renderStandardTitleMenuHtml(config = {}, options = {}) {
@@ -141,11 +191,31 @@ export function renderStandardTitleMenuHtml(config = {}, options = {}) {
   const renderIcon =
     typeof options.renderIcon === 'function' ? options.renderIcon : renderTitleCrestSvg;
 
-  const epigraph = typeof config.epigraph === 'string' ? config.epigraph.trim() : '';
+  const epigraph = sanitizeTitleEpigraph(config.epigraph);
   const epigraphHtml = epigraph ? `<p class="title-epigraph">${escapeHtml(epigraph)}</p>` : '';
-  const versionLabel = config.versionLabel || t('app.versionLabel', { version: '1.0' });
 
-  const visibleItems = STANDARD_TITLE_MENU_ITEMS.filter(
+  const gameTitle = t('game.title', {}, t('app.title', {}, '烬冠之门'));
+  const gameSubtitle = t(
+    'game.subtitle',
+    {},
+    t('app.subtitle', {}, 'Chronicles of the Cinder Crown')
+  );
+  const versionLabel =
+    sanitizeTitleEpigraph(config.versionLabel) ||
+    t('game.version_badge', {}, t('app.versionLabel', { version: '1.0' }, 'v1.0'));
+
+  const baseItems = config.enableMultiplayer === true
+    ? [
+        STANDARD_TITLE_MENU_ITEMS[0],
+        STANDARD_TITLE_MENU_ITEMS[1],
+        STANDARD_TITLE_MENU_ITEMS[2],
+        MULTIPLAYER_TITLE_MENU_ITEM,
+        STANDARD_TITLE_MENU_ITEMS[3],
+        STANDARD_TITLE_MENU_ITEMS[4],
+      ]
+    : STANDARD_TITLE_MENU_ITEMS;
+
+  const visibleItems = baseItems.filter(
     (item) => item.id !== 'exit_game' || menuState.showExitItem
   );
 
@@ -168,6 +238,8 @@ export function renderStandardTitleMenuHtml(config = {}, options = {}) {
           ? `<small class="v20-title-continue-meta">${escapeHtml(menuState.continueSubtitleZh)}</small>`
           : '';
 
+      const localizedLabel = resolveTitleMenuItemLabel(item);
+
       return `
         <button
           type="button"
@@ -178,7 +250,7 @@ export function renderStandardTitleMenuHtml(config = {}, options = {}) {
         >
           <span class="v20-title-btn-main">
             ${renderIcon(item.iconKey)}
-            <span class="v20-title-btn-label">${escapeHtml(item.labelZh)}</span>
+            <span class="v20-title-btn-label">${escapeHtml(localizedLabel)}</span>
           </span>
           ${subtitleHtml}
         </button>`;
@@ -189,20 +261,22 @@ export function renderStandardTitleMenuHtml(config = {}, options = {}) {
     ? `<div class="v20-title-load-error" data-title-error-banner="1" role="alert">${escapeHtml(menuState.errorBannerZh)}</div>`
     : '';
 
+  const navAriaLabel = t('title.nav_aria', {}, '主菜单');
+
   return `
     <div class="title-left-column v20-title-standard-shell" data-title-menu-root="1" data-continue-enabled="${menuState.continueEnabled ? 'true' : 'false'}">
       <div class="title-crest-row">
         ${renderIcon('icon_crown')}
-        <span>Chronicles of the Cinder Crown</span>
+        <span>${escapeHtml(gameSubtitle)}</span>
         <span class="title-crest-line"></span>
       </div>
-      <h1 class="title-main-zh">烬 冠 之 门</h1>
+      <h1 class="title-main-zh">${escapeHtml(gameTitle)}</h1>
       ${epigraphHtml}
       ${errorBannerHtml}
-      <nav class="title-menu-blades v20-standard-five-menu" aria-label="主菜单">
+      <nav class="title-menu-blades v20-standard-five-menu" aria-label="${escapeHtml(navAriaLabel)}">
         ${buttonsHtml}
       </nav>
-      <div class="title-version-mark tabular-nums">${escapeHtml(versionLabel)}</div>
+      <div class="title-version-mark tabular-nums" data-title-version-badge="1">${escapeHtml(versionLabel)}</div>
     </div>
   `;
 }
@@ -276,6 +350,7 @@ export function getTitleMenuStylesCss() {
 
 export default {
   STANDARD_TITLE_MENU_ITEMS,
+  resolveTitleMenuItemLabel,
   resolveTitleMenuState,
   renderStandardTitleMenuHtml,
   getTitleMenuStylesCss,

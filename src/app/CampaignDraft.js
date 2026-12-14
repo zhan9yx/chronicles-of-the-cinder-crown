@@ -9,11 +9,16 @@
  *     Step 1: Race & Body Profile (raceId, subraceId, bodyProfile)
  *     Step 2: Facial & Visual Morph (appearanceMorph)
  *     Step 3: Class & Point-Buy Abilities (classId, subclassId, abilities, startingSkills)
- *     Step 4: Origin, Allegiance Faction & Name (originId, allegianceFactionId, name)
+ *     Step 4: Origin, Homeland Birth Mode, Allegiance Faction & Name
+ *             (originId, birthMode, homelandId, allegianceFactionId, name)
  * - Arbitrary forward/backward step navigation (nextStep / prevStep / goToStep)
  *   preserves 100% of previously entered fields across all steps with zero loss.
  * - Editing world settings or regenerating world seed ONLY mutates CampaignDraft.seed
  *   and draft metadata; it NEVER triggers premature WorldSession creation or teardown.
+ * - Links emitted CharacterDraft snapshots to `{ seed, generatorVersion }` via an
+ *   internal WeakMap (`registerDraftWorldContext`) so `CharacterFactory.create(snap.character)`
+ *   in read-only `src/main.js` resolves seed-authentic homeland coordinates with zero
+ *   contract field pollution.
  * - Zero Unicode emoji and zero spaced middle-dot characters.
  */
 
@@ -45,6 +50,16 @@ import {
   computeAppearanceMorphHash,
   toCanonicalBodyBuildId,
 } from '../systems/CharacterCreationAndFaceMorph3D.js';
+import {
+  BIRTH_MODES,
+  DEFAULT_BIRTH_MODE,
+  getHomelandById,
+  isValidBirthMode,
+  normalizeBirthMode,
+  previewHomelandChoice,
+  registerDraftWorldContext,
+  resolveRecommendedHomelandProfile,
+} from '../worldgen/birth/index.js';
 
 export const CREATION_STEP_MIN = 1;
 export const CREATION_STEP_MAX = 4;
@@ -141,6 +156,14 @@ function buildDefaultCharacterDraft(initial = {}) {
     STARTING_ALLEGIANCE_FACTIONS_6.find((f) => f.id === (initial.allegianceFactionId ?? initial.factionId)) ||
     STARTING_ALLEGIANCE_FACTIONS_6[0];
 
+  const birthMode = normalizeBirthMode(initial.birthMode);
+  const homelandId =
+    birthMode === 'custom_homeland' &&
+    typeof initial.homelandId === 'string' &&
+    initial.homelandId.trim()
+      ? initial.homelandId.trim()
+      : null;
+
   const rawMorph = isPlainObject(initial.appearanceMorph) ? initial.appearanceMorph : {};
   const bodyBuildId = toCanonicalBodyBuildId(
     rawMorph.bodyBuildId ?? rawMorph.bodyBuild ?? initial.bodyBuildId ?? initial.bodyBuild ?? BODY_BUILDS_3[1].id,
@@ -202,6 +225,8 @@ function buildDefaultCharacterDraft(initial = {}) {
     subclassId,
     originId: originHit.id,
     allegianceFactionId: factionHit.id,
+    birthMode,
+    homelandId,
     abilities,
     bodyProfile,
     appearanceMorph,
@@ -269,6 +294,15 @@ export class CampaignDraft {
 
   get visitedSteps() {
     return Array.from(this._visitedSteps).sort((a, b) => a - b);
+  }
+
+  _bindWorldContextToCharacterCopy(characterCopy) {
+    return registerDraftWorldContext(characterCopy, {
+      seed: this.seed,
+      generatorVersion: this.generatorVersion,
+      worldPresetId: this.worldPresetId,
+      difficultyId: this.difficultyId,
+    });
   }
 
   _emitChange(changeType, details = {}) {
@@ -389,6 +423,68 @@ export class CampaignDraft {
       this._emitChange('ruleset_updated', { rulesetId: this.rulesetId });
     }
     return this;
+  }
+
+  /* ------------------------------------------------------------------------
+   * Multi-Homeland Birth Mode & Instant UI Preview (W6-B6)
+   * ---------------------------------------------------------------------- */
+
+  setBirthMode(birthMode, homelandId = null) {
+    if (!isValidBirthMode(birthMode)) {
+      throw new Error(
+        `CampaignDraft.setBirthMode requires one of [${BIRTH_MODES.join(', ')}], received "${String(birthMode)}"`
+      );
+    }
+    const cleanMode = birthMode.trim();
+    let resolvedHomelandId = null;
+
+    if (cleanMode === 'custom_homeland') {
+      const candidateId =
+        typeof homelandId === 'string' && homelandId.trim()
+          ? homelandId.trim()
+          : this.character.homelandId ||
+            resolveRecommendedHomelandProfile({
+              raceId: this.character.raceId,
+              subraceId: this.character.subraceId,
+              originId: this.character.originId,
+              allegianceFactionId: this.character.allegianceFactionId,
+            }).homelandId;
+
+      if (!getHomelandById(candidateId)) {
+        throw new Error(`Unknown custom homelandId "${candidateId}"`);
+      }
+      resolvedHomelandId = candidateId;
+    }
+
+    this.character = {
+      ...this.character,
+      birthMode: cleanMode,
+      homelandId: resolvedHomelandId,
+    };
+
+    this._emitChange('birth_mode_updated', {
+      birthMode: cleanMode,
+      homelandId: resolvedHomelandId,
+    });
+    return this;
+  }
+
+  /**
+   * Returns a sub-millisecond homeland & birth-mode preview for Creator UI Step 4
+   * without building MacroWorldGraph unless `{ resolveExactCoordinates: true }` is passed.
+   */
+  getBirthplacePreview(options = {}) {
+    return previewHomelandChoice({
+      seed: this.seed,
+      raceId: this.character.raceId,
+      subraceId: this.character.subraceId,
+      classId: this.character.classId,
+      originId: this.character.originId,
+      allegianceFactionId: this.character.allegianceFactionId,
+      birthMode: this.character.birthMode || DEFAULT_BIRTH_MODE,
+      homelandId: this.character.homelandId || null,
+      resolveExactCoordinates: Boolean(options.resolveExactCoordinates),
+    });
   }
 
   /* ------------------------------------------------------------------------
@@ -634,7 +730,8 @@ export class CampaignDraft {
   }
 
   /**
-   * Step 4: Origin Background, Starting Allegiance Faction, and Hero Name.
+   * Step 4: Origin Background, Homeland Birth Mode (`birthMode`, `homelandId`),
+   * Starting Allegiance Faction, and Hero Name.
    * Preserves all Step 1/2/3 customizations untouched.
    */
   updateStep4OriginAndIdentity(patch = {}) {
@@ -654,16 +751,53 @@ export class CampaignDraft {
     const nextName =
       patch.name !== undefined ? String(patch.name).trim() : this.character.name;
 
+    let nextBirthMode = this.character.birthMode || DEFAULT_BIRTH_MODE;
+    if (patch.birthMode !== undefined) {
+      if (patch.birthMode === null || patch.birthMode === '') {
+        nextBirthMode = DEFAULT_BIRTH_MODE;
+      } else {
+        const candidateMode = String(patch.birthMode).trim();
+        if (!isValidBirthMode(candidateMode)) {
+          throw new Error(
+            `Invalid birthMode "${candidateMode}"; expected one of [${BIRTH_MODES.join(', ')}]`
+          );
+        }
+        nextBirthMode = candidateMode;
+      }
+    }
+
+    let nextHomelandId = this.character.homelandId ?? null;
+    if (patch.homelandId !== undefined) {
+      nextHomelandId =
+        typeof patch.homelandId === 'string' && patch.homelandId.trim()
+          ? patch.homelandId.trim()
+          : null;
+    }
+    if (nextBirthMode !== 'custom_homeland') {
+      nextHomelandId = null;
+    } else if (!nextHomelandId) {
+      nextHomelandId = resolveRecommendedHomelandProfile({
+        raceId: this.character.raceId,
+        subraceId: this.character.subraceId,
+        originId: nextOriginId,
+        allegianceFactionId: nextFactionId,
+      }).homelandId;
+    }
+
     this.character = {
       ...this.character,
       originId: nextOriginId,
       allegianceFactionId: nextFactionId,
+      birthMode: nextBirthMode,
+      homelandId: nextHomelandId,
       name: nextName,
     };
 
     this._emitChange('step4_origin_identity_updated', {
       originId: nextOriginId,
       allegianceFactionId: nextFactionId,
+      birthMode: nextBirthMode,
+      homelandId: nextHomelandId,
       name: nextName,
     });
     return this;
@@ -676,7 +810,18 @@ export class CampaignDraft {
     if (!isPlainObject(characterDraft)) {
       throw new TypeError('CampaignDraft.setCharacterDraft expects a plain CharacterDraft object');
     }
-    this.character = cloneJsonSafe(characterDraft);
+    const copy = cloneJsonSafe(characterDraft);
+    const birthMode =
+      copy.birthMode !== undefined ? normalizeBirthMode(copy.birthMode) : DEFAULT_BIRTH_MODE;
+    const homelandId =
+      birthMode === 'custom_homeland' && typeof copy.homelandId === 'string' && copy.homelandId.trim()
+        ? copy.homelandId.trim()
+        : null;
+    this.character = {
+      ...copy,
+      birthMode,
+      homelandId,
+    };
     this._emitChange('character_draft_replaced', {});
     return this;
   }
@@ -732,6 +877,25 @@ export class CampaignDraft {
           });
         }
       }
+      if (c.birthMode !== undefined && c.birthMode !== null && !isValidBirthMode(c.birthMode)) {
+        errors.push({
+          path: 'character.birthMode',
+          code: 'INVALID_BIRTH_MODE',
+          message: `Invalid birthMode "${String(c.birthMode)}"`,
+        });
+      }
+      if (
+        c.birthMode === 'custom_homeland' &&
+        c.homelandId !== null &&
+        c.homelandId !== undefined &&
+        !getHomelandById(c.homelandId)
+      ) {
+        errors.push({
+          path: 'character.homelandId',
+          code: 'UNKNOWN_HOMELAND_ID',
+          message: `Unknown homelandId "${String(c.homelandId)}"`,
+        });
+      }
       if (typeof c.name !== 'string' || !c.name.trim()) {
         errors.push({ path: 'character.name', code: 'MISSING_HERO_NAME', message: 'Character name is required' });
       } else {
@@ -749,17 +913,20 @@ export class CampaignDraft {
   }
 
   toCharacterDraft() {
-    return cloneJsonSafe(this.character);
+    const characterCopy = cloneJsonSafe(this.character);
+    return this._bindWorldContextToCharacterCopy(characterCopy);
   }
 
   getSnapshot() {
+    const characterCopy = cloneJsonSafe(this.character);
+    this._bindWorldContextToCharacterCopy(characterCopy);
     return {
       draftId: this.draftId,
       difficultyId: this.difficultyId,
       worldPresetId: this.worldPresetId,
       seed: this.seed,
       generatorVersion: this.generatorVersion,
-      character: cloneJsonSafe(this.character),
+      character: characterCopy,
       rulesetId: this.rulesetId,
     };
   }
@@ -784,5 +951,7 @@ export class CampaignDraft {
 export function createCampaignDraft(options = {}) {
   return new CampaignDraft(options);
 }
+
+export { registerDraftWorldContext };
 
 export default CampaignDraft;

@@ -4,14 +4,32 @@ import {
   TradeLedgerSettlementBridge,
   ALL_30_REGIONAL_AND_ISEKAI_BULK_GOODS_LIST,
 } from '../migration/legacy/TradeModuleDeduplicationRegistry.js';
+import { resolveTerm } from '../i18n/index.js';
+
+const LEX_LONGBAY_COAST = resolveTerm('region.longbay_coast');
+const LEX_FOUR_REALMS = resolveTerm('region.four_realms');
+const LEX_UNDERLANDS = resolveTerm('region.underlands');
+const LEX_DAWNCREST = resolveTerm('city.dawncrest');
+const LEX_WHITEBIRCH = resolveTerm('city.whitebirch');
+const LEX_CLIFFERRY = resolveTerm('city.clifferry');
+const LEX_CLIFFERRY_FOLK = resolveTerm('race.clifferry_folk');
+const LEX_DEEPWELL = resolveTerm('landmark.deepwell');
+const LEX_GLASSBACK = resolveTerm('creature.glassback');
+const LEX_MOSSBACK_BEAR = resolveTerm('creature.mossback_bear');
+const LEX_FRAN = resolveTerm('npc.fran_maret');
+const LEX_RUDA = resolveTerm('npc.ruda_pell');
+const LEX_OREN = resolveTerm('npc.oren_hale');
+const LEX_UNDERLAND_COOKING = resolveTerm('system.underland_cooking');
+const LEX_VEINSILVER = resolveTerm('material.veinsilver');
+
 /**
  * src/systems/SwordCoastTradeAndCaravanSystem.js
  * Chronicles of the Cinder Crown (《烬冠之门》)
- * Physical 3D Micro-Voxel "Sword Coast Trade Guild Waystation Building" (~9.60m x 7.44m x 7.20m + 1.20m Leveling Stone Plinth),
+ * Physical 3D Micro-Voxel "Longbay Coast Trade Guild Waystation Building" (~9.60m x 7.44m x 7.20m + 1.20m Leveling Stone Plinth),
  * 4 Polymorphic Polity Caravan Vehicle Archetypes (`CaravanVehicleArchetypeBase` ->
  *   `CrownlandsCoveredWagon`, `DwarvenIroncladOreCart`, `ElvenSylvanCarriage`, `ObsidianArmoredRig`),
  * Stratified Stone / Wood / Cloth / Forged-Iron / Gilded-Brass Physical PBR Materials,
- * and Unified Sword Coast Dynamic Trade & Caravan Escort System Facade.
+ * and Unified Longbay Coast & Four Realms Dynamic Trade & Caravan Escort System Facade.
  *
  * Guarantees:
  *   - 100% compatible re-export and extension of `RegionalTradeAndCaravans.js` (all 12 markets,
@@ -515,7 +533,7 @@ class StratifiedPartBuilder {
 }
 
 /* ============================================================================
- * 3. Canonical Sword Coast 3D Trade Guild Waystation Placements & Themes
+ * 3. Canonical Longbay Coast 3D Trade Guild Waystation Placements & Themes
  * ========================================================================== */
 
 export const TRADE_WAYSTATION_THEMES = Object.freeze({
@@ -535,7 +553,7 @@ export const TRADE_WAYSTATION_THEMES = Object.freeze({
   dwarven_ironstone: Object.freeze({
     id: 'dwarven_ironstone',
     polityId: 'commonwealth_copperanvil',
-    nameZh: '铜砧矮人包铁石砌矿贸栈',
+    nameZh: '铜砧石砌矿贸货栈',
     plinthStones: [0x595552, 0x6b6560, 0x484543, 0x78716b],
     plasterWall: [0x8c8278, 0x7d746b, 0x998e83],
     timberBeam: 0x36261c,
@@ -548,7 +566,7 @@ export const TRADE_WAYSTATION_THEMES = Object.freeze({
   elven_sylvan: Object.freeze({
     id: 'elven_sylvan',
     polityId: 'concord_emerald_bough',
-    nameZh: '翠环林地轻木雕花灵草驿',
+    nameZh: '翠环雕花灵草商驿',
     plinthStones: [0x787b70, 0x8a8e80, 0x64685d, 0x999d8f],
     plasterWall: [0xe6e4d5, 0xdad8c5, 0xefeedf],
     timberBeam: 0x59422a,
@@ -561,7 +579,7 @@ export const TRADE_WAYSTATION_THEMES = Object.freeze({
   obsidian_fortified: Object.freeze({
     id: 'obsidian_fortified',
     polityId: 'marches_ironthorn',
-    nameZh: '铁棘荒原黑铁护甲转运站',
+    nameZh: '铁棘黑铁转运货栈',
     plinthStones: [0x38363a, 0x474449, 0x2b292d, 0x545057],
     plasterWall: [0x6e6866, 0x615b59, 0x7c7572],
     timberBeam: 0x29211e,
@@ -579,7 +597,7 @@ export const CANONICAL_TRADE_WAYSTATION_CONFIGS = Object.freeze({
     marketId: 'market_mill_gorge_forge',
     settlementId: 'anchor_mill_gorge',
     theme: 'crownlands_tudor',
-    nameZh: '碎石水车峡谷剑湾商贸行会货栈驿站',
+    nameZh: '水车峡谷商盟货栈',
     worldPos: Object.freeze({ x: -41.5, y: 5.8, z: 2.5 }),
     rotationY: 1.5707963267948966,
     interactionRadius: 8.5,
@@ -589,7 +607,7 @@ export const CANONICAL_TRADE_WAYSTATION_CONFIGS = Object.freeze({
     marketId: 'market_ravencrown_royal_chamber',
     settlementId: 'anchor_high_town',
     theme: 'crownlands_tudor',
-    nameZh: '鸦冠南门皇家商盟总栈驿站',
+    nameZh: '鸦冠南门皇家总栈',
     worldPos: Object.freeze({ x: 151.0, y: 7.0, z: -48.0 }),
     rotationY: 0.0,
     interactionRadius: 9.0,
@@ -599,7 +617,7 @@ export const CANONICAL_TRADE_WAYSTATION_CONFIGS = Object.freeze({
     marketId: 'market_copperanvil_mining_exchange',
     settlementId: 'settlement_copperanvil_hold',
     theme: 'dwarven_ironstone',
-    nameZh: '铜砧矮人矿业重货吊装驿站',
+    nameZh: '铜砧重货吊装驿站',
     worldPos: Object.freeze({ x: -272.0, y: 9.5, z: -176.0 }),
     rotationY: 0.0,
     interactionRadius: 8.8,
@@ -629,7 +647,7 @@ export const CANONICAL_TRADE_WAYSTATION_CONFIGS = Object.freeze({
     marketId: 'market_silverwatch_quartermaster',
     settlementId: 'anchor_faction_keep',
     theme: 'dwarven_ironstone',
-    nameZh: '白银守望军塞军需转运货栈',
+    nameZh: '白银军塞军需货栈',
     worldPos: Object.freeze({ x: 126.0, y: 8.0, z: 156.0 }),
     rotationY: 0.0,
     interactionRadius: 8.8,
@@ -639,7 +657,7 @@ export const CANONICAL_TRADE_WAYSTATION_CONFIGS = Object.freeze({
     marketId: 'market_windmill_granary_bazaar',
     settlementId: 'anchor_mill_gorge',
     theme: 'crownlands_tudor',
-    nameZh: '风车麦浪河谷粮贸货栈驿站',
+    nameZh: '风车河谷粮贸货栈',
     worldPos: Object.freeze({ x: 82.0, y: 6.2, z: -28.0 }),
     rotationY: 0.0,
     interactionRadius: 8.5,
@@ -649,7 +667,7 @@ export const CANONICAL_TRADE_WAYSTATION_CONFIGS = Object.freeze({
     marketId: 'market_oldroad_roving_caravan',
     settlementId: 'dungeon_ironthorn_tollgate',
     theme: 'obsidian_fortified',
-    nameZh: '古道铁棘税卡黑铁押运驿站',
+    nameZh: '铁棘税卡黑铁驿站',
     worldPos: Object.freeze({ x: 104.0, y: 6.8, z: 28.0 }),
     rotationY: 0.0,
     interactionRadius: 8.8,
@@ -1106,7 +1124,7 @@ function buildWaystationStratifiedAccents(themeSpec, materialsBundle) {
 }
 
 /**
- * Builds the 3D Micro-Voxel【剑湾商贸行会货栈驿站建筑 (3D Trade Guild Waystation Building)】
+ * Builds the 3D Micro-Voxel【长湾商贸行会货栈驿站建筑 (3D Trade Guild Waystation Building)】
  * (~9.60m x 7.44m x 7.20m + 1.20m leveling stone foundation skirt).
  *
  * @param {object|string} [postConfig] - Market ID, canonical post config, or custom placement `{ marketId, theme, worldPos/position, rotationY }`
@@ -1263,7 +1281,7 @@ export function buildTradeGuildWaystationBuilding3D(postConfig = {}, sharedMats 
     themeId: themeSpec.id,
     polityId: themeSpec.polityId,
     defaultCaravanClass: themeSpec.caravanClass,
-    titleZh: cfg.nameZh || canonical.nameZh || marketMeta?.name || '剑湾商贸行会货栈驿站',
+    titleZh: cfg.nameZh || canonical.nameZh || marketMeta?.name || `${LEX_LONGBAY_COAST}商盟货栈`,
     promptZh: '与商贸行会掌柜核验跨区特产行情、拨算盘议价或承接四方政体押运镖车契约 [T]',
     groundFlushVerified: true,
     foundationSkirtDepth: TRADE_WAYSTATION_DIMENSIONS_M.foundationSkirtDepth,
@@ -1281,7 +1299,7 @@ export function buildTradeGuildWaystationBuilding3D(postConfig = {}, sharedMats 
       },
       {
         id: 'crane_cargo_loading_bay',
-        labelZh: '橡木滑轮起重吊臂装卸台',
+        labelZh: '橡木滑轮起重装卸台',
         localOffset: { x: 2.88, y: 1.50, z: 3.65 },
       },
       {
@@ -1384,8 +1402,8 @@ export class CaravanVehicleArchetypeBase extends PolymorphicEntityBase {
   constructor(config = {}) {
     super({
       id: config.id || 'caravan_vehicle_base',
-      name: config.name || config.nameZh || '剑湾商盟标准押运货车',
-      nameEn: config.nameEn || 'Sword Coast Caravan Vehicle Archetype',
+      name: config.name || config.nameZh || `${LEX_FOUR_REALMS}商盟押运货车`,
+      nameEn: config.nameEn || 'Longbay Coast Caravan Vehicle Archetype',
       tags: config.tags || ['caravan', 'vehicle', 'trade_guild'],
       icon: config.icon || TRADE_ICON_KEYS.PACK,
       lore: config.lore || '',
@@ -1903,7 +1921,7 @@ export function buildCaravanVehicle3D(typeOrPolity = 'CrownlandsCoveredWagon', o
 }
 
 /**
- * Returns canonical world placements and foliage exclusion zones for all 3D Sword Coast Trade Guild Waystations.
+ * Returns canonical world placements and foliage exclusion zones for all 3D Longbay Coast Trade Guild Waystations.
  */
 export function getTradeWaystationWorldPlacements() {
   return Object.values(CANONICAL_TRADE_WAYSTATION_CONFIGS).map((spec) => {
@@ -2132,8 +2150,8 @@ export const WAYSTATION_TRANSPORT_BEAST_OFFERS = Object.freeze({
 export const SIX_NEUTRAL_FACTION_SPECIALTIES_CATALOG = Object.freeze({
   comm_neutral_nomad_camel_wool_carpet: Object.freeze({
     id: 'comm_neutral_nomad_camel_wool_carpet',
-    name: '敕勒茜红几何纹双峰驼绒毯',
-    nameZh: '敕勒茜红几何纹双峰驼绒毯',
+    name: '敕勒茜红双峰驼绒毯',
+    nameZh: '敕勒茜红双峰驼绒毯',
     factionId: 'neutral_chile_nomad_horde',
     category: 'trade_commodity',
     baseValue: 78,
@@ -2211,7 +2229,7 @@ export const SIX_NEUTRAL_FACTION_SPECIALTIES_CATALOG = Object.freeze({
   comm_neutral_alchemist_refined_brimstone: Object.freeze({
     id: 'comm_neutral_alchemist_refined_brimstone',
     name: '草泽复蒸高纯明黄硫晶箱',
-    nameZh: '草泽复蒸高纯明黄硫晶箱',
+    nameZh: '草泽高纯明黄硫晶箱',
     factionId: 'neutral_fen_alchemist_apothecaries',
     category: 'trade_commodity',
     baseValue: 68,
@@ -2237,7 +2255,7 @@ export const SIX_NEUTRAL_FACTION_SPECIALTIES_CATALOG = Object.freeze({
   comm_neutral_clockwork_calibrated_mainspring: Object.freeze({
     id: 'comm_neutral_clockwork_calibrated_mainspring',
     name: '秘银双簧恒力发条机芯匣',
-    nameZh: '秘银双簧恒力发条机芯匣',
+    nameZh: '青纹银双簧发条芯匣',
     factionId: 'neutral_mithril_clockwork_expedition',
     category: 'trade_commodity',
     baseValue: 90,
@@ -2250,7 +2268,7 @@ export const SIX_NEUTRAL_FACTION_SPECIALTIES_CATALOG = Object.freeze({
   comm_neutral_clockwork_ancient_rubbing_folio: Object.freeze({
     id: 'comm_neutral_clockwork_ancient_rubbing_folio',
     name: '前纪元断拱星碑金墨拓册',
-    nameZh: '前纪元断拱星碑金墨拓册',
+    nameZh: '断拱星碑金墨拓册',
     factionId: 'neutral_mithril_clockwork_expedition',
     category: 'trade_commodity',
     baseValue: 74,
@@ -2263,7 +2281,7 @@ export const SIX_NEUTRAL_FACTION_SPECIALTIES_CATALOG = Object.freeze({
   comm_neutral_league_spiced_travel_hardtack: Object.freeze({
     id: 'comm_neutral_league_spiced_travel_hardtack',
     name: '驿盟椒盐酥油行军干粮箱',
-    nameZh: '驿盟椒盐酥油行军干粮箱',
+    nameZh: '驿盟酥油行军干粮箱',
     factionId: 'neutral_free_caravanserai_league',
     category: 'trade_commodity',
     baseValue: 36,
@@ -2275,8 +2293,8 @@ export const SIX_NEUTRAL_FACTION_SPECIALTIES_CATALOG = Object.freeze({
   }),
   comm_neutral_league_silk_spice_bale: Object.freeze({
     id: 'comm_neutral_league_silk_spice_bale',
-    name: '瀚海番红花与灰港锦缎合装包',
-    nameZh: '瀚海番红花与灰港锦缎合装包',
+    name: '番红花与锦缎合装包',
+    nameZh: '番红花与锦缎合装包',
     factionId: 'neutral_free_caravanserai_league',
     category: 'trade_commodity',
     baseValue: 92,
@@ -2299,7 +2317,7 @@ function defineFieldUtilityProp(spec) {
     ...spec,
     name: spec.nameZh,
     factionNameZh: enclave.nameZh || spec.factionNameZh || '自由行商驿盟',
-    provenanceZh: codex.provenanceZh || enclave.nameZh || '剑湾行商工坊',
+    provenanceZh: codex.provenanceZh || enclave.nameZh || `${LEX_LONGBAY_COAST}行商工坊`,
     inscriptionZh: codex.inscriptionZh || spec.usageSummaryZh,
     tacticalNoteZh: codex.tacticalNoteZh || spec.usageSummaryZh,
     description: `${codex.inscriptionZh || ''} ${spec.usageSummaryZh}`.trim(),
@@ -2741,7 +2759,7 @@ export const FIELD_UTILITY_AND_FACTION_PROPS_CATALOG = Object.freeze({
   prop_clockwork_mithril_gear_repair_kit: defineFieldUtilityProp({
     id: 'prop_clockwork_mithril_gear_repair_kit',
     nameZh: '秘银齿轮修补工具箱',
-    nameEn: 'Mithril Precision Gear & Armor Repair Kit',
+    nameEn: 'Veinsilver Precision Gear & Armor Repair Kit',
     factionId: 'neutral_mithril_clockwork_expedition',
     category: 'field_utility_prop',
     subCategory: 'engineering_tool',
@@ -5545,7 +5563,7 @@ export const ON_SITE_COUNTER_COMMERCE_GOODS_CATALOG = Object.freeze({
     summaryZh: '杂货掌柜替远行熟客留的厚底紫铜小吊锅，导热均匀且附火镰火石',
   }),
 
-  // ---- Tier 2B / 3: Myconid Barter Goods & Harbor Ocean Catch / Underdark Specialties ----
+  // ---- Tier 2B / 3: Capfolk Barter Goods & Harbor Ocean Catch / Underlands Specialties ----
   barter_pure_spring_water_cask: defineOnSiteCounterGood({
     id: 'barter_pure_spring_water_cask',
     nameZh: '清冽山泉净水木桶',
@@ -5872,7 +5890,7 @@ export const PHYSICAL_MERCHANT_ARCHETYPES = Object.freeze({
   underdark_scavenger_myconid_envoy: Object.freeze({
     id: 'underdark_scavenger_myconid_envoy',
     index: 8,
-    nameZh: '地下暗河集市拾荒商贩与蕈人易物使者',
+    nameZh: '暗河拾荒与菌乡易物使',
     occupationId: 'underdark_trader',
     locationKind: 'subterranean_river_bazaar',
     spatialLayer: 'underdark_f2',
@@ -5939,7 +5957,7 @@ export const PHYSICAL_MERCHANT_ARCHETYPE_IDS = Object.freeze(
 );
 
 /**
- * Default physical merchant entities materialized across settlements, harbors, roads, Underdark F2, and farms.
+ * Default physical merchant entities materialized across settlements, harbors, roads, Underlands F2, and farms.
  */
 export const CANONICAL_WORLD_PHYSICAL_MERCHANTS = Object.freeze([
   Object.freeze({
@@ -8741,5 +8759,8 @@ export const GLOBAL_SWORD_COAST_TRADE_SYSTEM = new Proxy(_globalSwordCoastTradeP
     return Reflect.getOwnPropertyDescriptor(target, prop);
   },
 });
+
+export const LongbayTradeAndCaravanSystem = SwordCoastTradeAndCaravanSystem;
+export const GLOBAL_LONGBAY_TRADE_SYSTEM = GLOBAL_SWORD_COAST_TRADE_SYSTEM;
 
 export default SwordCoastTradeAndCaravanSystem;

@@ -21,6 +21,7 @@
  * =============================================================================
  */
 
+import { resolveTerm } from '../i18n/index.js';
 import {
   TRANSPARENT_GLYPH_PLACEHOLDER_SVG,
   ZERO_RASTER_LIFECYCLE_STATES
@@ -1755,7 +1756,7 @@ const RAW_CATALOG_SPECS = [
     v.box(8, 5, 11, 9, 13, 11, P.goldBright, MAT_SPECULAR_METAL);
     v.box(6, 11, 11, 11, 12, 11, P.goldBright, MAT_SPECULAR_METAL);
   }],
-  ['arm_adamantine_wok_shield', 'armor_shields_relics', '先西精金大铁锅盾牌两用重盾', (v) => {
+  ['arm_adamantine_wok_shield', 'armor_shields_relics', `${resolveTerm('race.dwarf')}精金铁锅重盾`, (v) => {
     v.hemisphereBowl(8.5, 8.5, 7.5, 6.0, 6.0, 0, true, P.ironDark, MAT_SPECULAR_METAL);
     v.box(2, 8, 8, 3, 10, 9, P.brass, MAT_SPECULAR_METAL);
     v.box(14, 8, 8, 15, 10, 9, P.brass, MAT_SPECULAR_METAL);
@@ -7365,7 +7366,7 @@ const KEYWORD_RULES = [
   [/griffon|hippogriff|狮鹫|骏鹰/, 'pet_royal_griffon'],
   [/horse|steed|stallion|pony|donkey|camel|战马|追风驹|驮驴|骆驼/, 'pet_armored_warhorse'],
   [/wyvern|dragon|drake|飞龙|巨龙|幼龙/, 'pet_crimson_wyvern'],
-  [/chocobo|strider|陆行鸟/, 'pet_golden_chocobo'],
+  [/chocobo|strider|reedhorn|苇角鹿/, 'pet_golden_chocobo'],
   [/cow|ox|cattle|bison|奶牛|耕牛/, 'pet_dairy_cow'],
   [/sheep|lamb|goat|绵羊|山羊/, 'pet_fluffy_sheep'],
 

@@ -28,8 +28,13 @@ import {
 } from '../engine/VoxelMesherAndShaders.js';
 import {
   EXPANDED_PLAYABLE_RACES,
+  resolveCanonicalRaceId,
+  resolveLegacyRaceAlias,
   resolveRaceAndSubrace
 } from '../rules/expansions/PlayableRacesAndMorphs.js';
+import {
+  resolveTerm
+} from '../i18n/index.js';
 import {
   EXPANDED_CLASSES,
   EXPANDED_CLASS_LIST,
@@ -219,7 +224,7 @@ export const SKIN_TONES_10 = Object.freeze([
   Object.freeze({ id: 'skin_04_sunlit_bronze', nameZh: '日晒古铜', hex: '#b57c54' }),
   Object.freeze({ id: 'skin_05_deep_chestnut', nameZh: '深栗棕肤', hex: '#7c4d33' }),
   Object.freeze({ id: 'skin_06_dwarven_granite', nameZh: '岩炉赭石', hex: '#c38a6d' }),
-  Object.freeze({ id: 'skin_07_drow_slate', nameZh: '卓尔幽岩', hex: '#5a586e' }),
+  Object.freeze({ id: 'skin_07_drow_slate', nameZh: '幽岩灰肤', hex: '#5a586e' }),
   Object.freeze({ id: 'skin_08_moon_alabaster', nameZh: '月精灵白', hex: '#e3e2ec' }),
   Object.freeze({ id: 'skin_09_dragon_brass', nameZh: '赤铜龙鳞', hex: '#9d4837' }),
   Object.freeze({ id: 'skin_10_orcish_moss', nameZh: '苍苔青褐', hex: '#7b8c63' })
@@ -238,38 +243,38 @@ export const BODY_BUILDS_3 = Object.freeze([
  * ========================================================================== */
 
 export const RACE_CARD_PRESENTATION = Object.freeze({
-  human: Object.freeze({ titleZh: '剑湾人类', iconId: 'arm_travel_cloak_brooch', cardDescZh: '诸邦常见子民，六艺均衡适应百业。', baseHeightFactor: 1.0, lineageKind: 'humanoid' }),
-  elf: Object.freeze({ titleZh: '林间精灵', iconId: 'wpn_longbow', cardDescZh: '长耳敏锐优雅，善弓术与自然秘法。', baseHeightFactor: 1.03, lineageKind: 'elven' }),
-  dwarf: Object.freeze({ titleZh: '山脉矮人', iconId: 'wpn_warhammer', cardDescZh: '体魄敦实坚韧，精于锻造与地下战阵。', baseHeightFactor: 0.84, lineageKind: 'dwarven' }),
-  tiefling: Object.freeze({ titleZh: '提夫林裔', iconId: 'hud_spell_fireball', cardDescZh: '额生弯角尾曳余烬，天生亲和焰咒。', baseHeightFactor: 1.0, lineageKind: 'horned_tailed' }),
-  dragonborn: Object.freeze({ titleZh: '古龙血裔', iconId: 'arm_heraldic_iron_round_shield', cardDescZh: '披鳞戴角气魄威严，胸蕴龙息吐纳。', baseHeightFactor: 1.08, lineageKind: 'draconic' }),
-  half_orc: Object.freeze({ titleZh: '荒原半兽', iconId: 'wpn_battleaxe', cardDescZh: '筋骨雄健悍勇，重伤之际犹能死战。', baseHeightFactor: 1.06, lineageKind: 'orcish' }),
-  halfling: Object.freeze({ titleZh: '河谷半身', iconId: 'food_artisan_crusty_bread_loaf', cardDescZh: '身形娇小步履轻巧，总有吉星眷顾。', baseHeightFactor: 0.76, lineageKind: 'smallfolk' }),
-  gnome: Object.freeze({ titleZh: '巧匠侏儒', iconId: 'tool_silver_pocketwatch', cardDescZh: '心思奇巧敏慧，擅长发条机关秘术。', baseHeightFactor: 0.75, lineageKind: 'smallfolk_fey' }),
-  half_elf: Object.freeze({ titleZh: '晨星半灵', iconId: 'wpn_lute_instrument', cardDescZh: '兼得人类热忱与精灵清姿，善交游。', baseHeightFactor: 1.01, lineageKind: 'elven' }),
-  githyanki: Object.freeze({ titleZh: '星界吉斯', iconId: 'wpn_greatsword', cardDescZh: '来自星海剑士氏族，兼修灵能武艺。', baseHeightFactor: 1.02, lineageKind: 'elven' }),
-  aasimar: Object.freeze({ titleZh: '辉光阿斯', iconId: 'hud_spell_divine_smite', cardDescZh: '眸映微光心怀仁悯，掌治愈圣辉。', baseHeightFactor: 1.02, lineageKind: 'celestial' }),
-  goliath: Object.freeze({ titleZh: '雪峰歌利', iconId: 'tool_iron_pickaxe', cardDescZh: '高山巨裔肩阔体伟，无畏严寒重负。', baseHeightFactor: 1.12, lineageKind: 'giantkin' }),
-  beastkin_silverwolf_vanguard: Object.freeze({ titleZh: '银狼兽人', iconId: 'pet_hound_dog', cardDescZh: '银耳蓬尾嗅觉敏锐，疾奔猎袭如风。', baseHeightFactor: 1.04, lineageKind: 'beastkin_wolf' }),
-  beastkin_ambercat_scout: Object.freeze({ titleZh: '琥珀猫裔', iconId: 'pet_tabby_cat', cardDescZh: '绒耳轻尾夜视极佳，腾跃悄无声息。', baseHeightFactor: 0.97, lineageKind: 'beastkin_cat' }),
-  half_elf_leyline_scholar: Object.freeze({ titleZh: '星叶魔裔', iconId: 'item_hexagram_mana_core', cardDescZh: '感应力脉星辉，善于解析奥术符阵。', baseHeightFactor: 1.01, lineageKind: 'elven' }),
-  hearth_dwarf_gourmet_smith: Object.freeze({ titleZh: '岩炉猎厨', iconId: 'arm_adamantine_wok_shield', cardDescZh: '背负精钢铁锅，擅地热锻打与魔物宴。', baseHeightFactor: 0.85, lineageKind: 'dwarven' }),
-  otherworld_star_traveler: Object.freeze({ titleZh: '星门旅人', iconId: 'tool_nautical_sextant', cardDescZh: '跨越星门漂流至此，通晓异界奇思。', baseHeightFactor: 1.0, lineageKind: 'humanoid' })
+  human: Object.freeze({ titleZh: resolveTerm('race.human'), iconId: 'arm_travel_cloak_brooch', cardDescZh: '诸邦常见子民，六艺均衡适应百业。', baseHeightFactor: 1.0, lineageKind: 'humanoid' }),
+  elf: Object.freeze({ titleZh: resolveTerm('race.elf'), iconId: 'wpn_longbow', cardDescZh: '长耳敏锐优雅，善弓术与自然秘法。', baseHeightFactor: 1.03, lineageKind: 'elven' }),
+  dwarf: Object.freeze({ titleZh: resolveTerm('race.dwarf'), iconId: 'wpn_warhammer', cardDescZh: '体魄敦实坚韧，精于锻造与地下战阵。', baseHeightFactor: 0.84, lineageKind: 'dwarven' }),
+  tiefling: Object.freeze({ titleZh: resolveTerm('race.tiefling'), iconId: 'hud_spell_fireball', cardDescZh: '额生弯角尾曳余烬，天生亲和焰咒。', baseHeightFactor: 1.0, lineageKind: 'horned_tailed' }),
+  dragonborn: Object.freeze({ titleZh: resolveTerm('race.dragonborn'), iconId: 'arm_heraldic_iron_round_shield', cardDescZh: '披鳞戴角气魄威严，胸蕴龙息吐纳。', baseHeightFactor: 1.08, lineageKind: 'draconic' }),
+  half_orc: Object.freeze({ titleZh: resolveTerm('race.half_orc'), iconId: 'wpn_battleaxe', cardDescZh: '筋骨雄健悍勇，重伤之际犹能死战。', baseHeightFactor: 1.06, lineageKind: 'orcish' }),
+  halfling: Object.freeze({ titleZh: resolveTerm('race.halfling'), iconId: 'food_artisan_crusty_bread_loaf', cardDescZh: '身形小巧步履轻快，总有吉星眷顾。', baseHeightFactor: 0.76, lineageKind: 'smallfolk' }),
+  gnome: Object.freeze({ titleZh: resolveTerm('race.gnome'), iconId: 'tool_silver_pocketwatch', cardDescZh: '心思奇巧敏慧，擅长发条机关秘术。', baseHeightFactor: 0.75, lineageKind: 'smallfolk_fey' }),
+  half_elf: Object.freeze({ titleZh: resolveTerm('race.half_elf'), iconId: 'wpn_lute_instrument', cardDescZh: '兼得人类热忱与精灵清姿，善交游。', baseHeightFactor: 1.01, lineageKind: 'elven' }),
+  githyanki: Object.freeze({ titleZh: resolveTerm('race.clifferry_folk'), iconId: 'wpn_greatsword', cardDescZh: '世居悬渡海崖，兼修念力身法与剑术。', baseHeightFactor: 1.02, lineageKind: 'elven' }),
+  aasimar: Object.freeze({ titleZh: resolveTerm('race.lampborn'), iconId: 'hud_spell_divine_smite', cardDescZh: '眸映心灯微光，掌抚伤圣辉与光翼。', baseHeightFactor: 1.02, lineageKind: 'celestial' }),
+  goliath: Object.freeze({ titleZh: resolveTerm('race.ridgeborn'), iconId: 'tool_iron_pickaxe', cardDescZh: '高山巨裔肩阔体伟，无畏严寒重负。', baseHeightFactor: 1.12, lineageKind: 'giantkin' }),
+  beastkin_silverwolf_vanguard: Object.freeze({ titleZh: '霜原狼族', iconId: 'pet_hound_dog', cardDescZh: '银耳蓬尾嗅觉敏锐，疾奔猎袭如风。', baseHeightFactor: 1.04, lineageKind: 'beastkin_wolf' }),
+  beastkin_ambercat_scout: Object.freeze({ titleZh: resolveTerm('race.catfolk'), iconId: 'pet_tabby_cat', cardDescZh: '绒耳轻尾夜视极佳，腾跃悄无声息。', baseHeightFactor: 0.97, lineageKind: 'beastkin_cat' }),
+  half_elf_leyline_scholar: Object.freeze({ titleZh: '星叶半精灵', iconId: 'item_hexagram_mana_core', cardDescZh: '感应灵脉星辉，善于解析奥术符阵。', baseHeightFactor: 1.01, lineageKind: 'elven' }),
+  hearth_dwarf_gourmet_smith: Object.freeze({ titleZh: '岩炉矮人', iconId: 'arm_adamantine_wok_shield', cardDescZh: '背负精钢铁锅，擅地热锻打与野炊。', baseHeightFactor: 0.85, lineageKind: 'dwarven' }),
+  otherworld_star_traveler: Object.freeze({ titleZh: '星门旅人', iconId: 'tool_nautical_sextant', cardDescZh: '自古星门漂流至此，眼力敏锐通百语。', baseHeightFactor: 1.0, lineageKind: 'humanoid' })
 });
 
 export const CLASS_CARD_PRESENTATION = Object.freeze({
-  fighter: Object.freeze({ titleZh: '百战武士', iconId: 'wpn_longsword', cardDescZh: '精通刀剑甲胄，阵前攻守稳若磐石。', recommendedBase27: { STR: 15, DEX: 13, CON: 14, INT: 8, WIS: 12, CHA: 10 } }),
-  wizard: Object.freeze({ titleZh: '奥术法师', iconId: 'wpn_archmage_staff', cardDescZh: '研习法典真言，以元素奥术制敌。', recommendedBase27: { STR: 8, DEX: 14, CON: 14, INT: 15, WIS: 12, CHA: 8 } }),
-  ranger: Object.freeze({ titleZh: '荒野游侠', iconId: 'wpn_longbow', cardDescZh: '追踪猎迹百步穿杨，熟稔山林草木。', recommendedBase27: { STR: 12, DEX: 15, CON: 14, INT: 8, WIS: 14, CHA: 8 } }),
-  cleric: Object.freeze({ titleZh: '圣殿牧师', iconId: 'wpn_holy_censer_mace', cardDescZh: '奉持神圣祷言，抚平伤痛驱散幽暗。', recommendedBase27: { STR: 14, DEX: 10, CON: 14, INT: 8, WIS: 15, CHA: 10 } }),
-  rogue: Object.freeze({ titleZh: '暗影游荡', iconId: 'wpn_dagger_twin', cardDescZh: '潜行开锁身法诡敏，伺机一击必杀。', recommendedBase27: { STR: 8, DEX: 15, CON: 14, INT: 13, WIS: 12, CHA: 10 } }),
-  warlock: Object.freeze({ titleZh: '契约术士', iconId: 'item_hexagram_mana_core', cardDescZh: '缔结秘境契印，施展凌厉魔能爆矢。', recommendedBase27: { STR: 8, DEX: 14, CON: 14, INT: 10, WIS: 10, CHA: 15 } }),
-  paladin: Object.freeze({ titleZh: '誓约圣骑', iconId: 'arm_tower_kite_shield', cardDescZh: '披坚执锐立誓守义，剑锋附带至圣斩。', recommendedBase27: { STR: 15, DEX: 10, CON: 14, INT: 8, WIS: 10, CHA: 14 } }),
-  barbarian: Object.freeze({ titleZh: '狂怒蛮士', iconId: 'wpn_battleaxe', cardDescZh: '热血怒吼悍不畏死，重斧劈山裂石。', recommendedBase27: { STR: 15, DEX: 14, CON: 15, INT: 8, WIS: 10, CHA: 8 } }),
-  bard: Object.freeze({ titleZh: '吟游诗人', iconId: 'wpn_lute_instrument', cardDescZh: '拨弦咏唱鼓舞同伴，言辞机敏动人。', recommendedBase27: { STR: 8, DEX: 14, CON: 13, INT: 10, WIS: 10, CHA: 15 } }),
-  druid: Object.freeze({ titleZh: '林野德鲁', iconId: 'wpn_druid_living_staff', cardDescZh: '倾听四季风声，召藤蔓亦可化兽形。', recommendedBase27: { STR: 8, DEX: 14, CON: 14, INT: 10, WIS: 15, CHA: 10 } }),
-  monk: Object.freeze({ titleZh: '行气武僧', iconId: 'wpn_quarterstaff', cardDescZh: '吐纳真气步若惊鸿，拳脚迅捷如电。', recommendedBase27: { STR: 10, DEX: 15, CON: 14, INT: 8, WIS: 15, CHA: 8 } }),
-  sorcerer: Object.freeze({ titleZh: '天脉术士', iconId: 'wpn_arcane_wand', cardDescZh: '血脉天生涌动魔力，随心塑法瞬发。', recommendedBase27: { STR: 8, DEX: 14, CON: 14, INT: 10, WIS: 10, CHA: 15 } })
+  fighter: Object.freeze({ titleZh: resolveTerm('class.fighter'), iconId: 'wpn_longsword', cardDescZh: '精通刀剑甲胄，阵前攻守稳若磐石。', recommendedBase27: { STR: 15, DEX: 13, CON: 14, INT: 8, WIS: 12, CHA: 10 } }),
+  wizard: Object.freeze({ titleZh: resolveTerm('class.wizard'), iconId: 'wpn_archmage_staff', cardDescZh: '研习法典真言，以元素奥术制敌。', recommendedBase27: { STR: 8, DEX: 14, CON: 14, INT: 15, WIS: 12, CHA: 8 } }),
+  ranger: Object.freeze({ titleZh: resolveTerm('class.ranger'), iconId: 'wpn_longbow', cardDescZh: '追踪猎迹百步穿杨，熟稔山林草木。', recommendedBase27: { STR: 12, DEX: 15, CON: 14, INT: 8, WIS: 14, CHA: 8 } }),
+  cleric: Object.freeze({ titleZh: resolveTerm('class.cleric'), iconId: 'wpn_holy_censer_mace', cardDescZh: '奉持虔诚祷言，抚平伤痛驱散阴霾。', recommendedBase27: { STR: 14, DEX: 10, CON: 14, INT: 8, WIS: 15, CHA: 10 } }),
+  rogue: Object.freeze({ titleZh: resolveTerm('class.rogue'), iconId: 'wpn_dagger_twin', cardDescZh: '潜行开锁身法轻敏，伺机一击制敌。', recommendedBase27: { STR: 8, DEX: 15, CON: 14, INT: 13, WIS: 12, CHA: 10 } }),
+  warlock: Object.freeze({ titleZh: resolveTerm('class.warlock'), iconId: 'item_hexagram_mana_core', cardDescZh: '缔结烬渊古约，施展凌厉魔能爆矢。', recommendedBase27: { STR: 8, DEX: 14, CON: 14, INT: 10, WIS: 10, CHA: 15 } }),
+  paladin: Object.freeze({ titleZh: resolveTerm('class.paladin'), iconId: 'arm_tower_kite_shield', cardDescZh: '披坚执锐立誓守义，剑锋附带至圣斩。', recommendedBase27: { STR: 15, DEX: 10, CON: 14, INT: 8, WIS: 10, CHA: 14 } }),
+  barbarian: Object.freeze({ titleZh: resolveTerm('class.barbarian'), iconId: 'wpn_battleaxe', cardDescZh: '热血怒吼悍不畏死，重斧劈山裂石。', recommendedBase27: { STR: 15, DEX: 14, CON: 15, INT: 8, WIS: 10, CHA: 8 } }),
+  bard: Object.freeze({ titleZh: resolveTerm('class.bard'), iconId: 'wpn_lute_instrument', cardDescZh: '拨弦咏唱鼓舞同伴，言辞机敏动人。', recommendedBase27: { STR: 8, DEX: 14, CON: 13, INT: 10, WIS: 10, CHA: 15 } }),
+  druid: Object.freeze({ titleZh: resolveTerm('class.druid'), iconId: 'wpn_druid_living_staff', cardDescZh: '倾听四季风声，召藤蔓亦可化兽形。', recommendedBase27: { STR: 8, DEX: 14, CON: 14, INT: 10, WIS: 15, CHA: 10 } }),
+  monk: Object.freeze({ titleZh: resolveTerm('class.monk'), iconId: 'wpn_quarterstaff', cardDescZh: '吐纳真气步若惊鸿，拳脚迅捷如电。', recommendedBase27: { STR: 10, DEX: 15, CON: 14, INT: 8, WIS: 15, CHA: 8 } }),
+  sorcerer: Object.freeze({ titleZh: resolveTerm('class.sorcerer'), iconId: 'wpn_arcane_wand', cardDescZh: '血脉天生涌动魔力，随心塑法瞬发。', recommendedBase27: { STR: 8, DEX: 14, CON: 14, INT: 10, WIS: 10, CHA: 15 } })
 });
 
 export const ORIGIN_BACKGROUNDS_8 = Object.freeze([
@@ -366,79 +371,79 @@ export const ORIGIN_BACKGROUNDS_8 = Object.freeze([
 export const STARTING_ALLEGIANCE_FACTIONS_6 = Object.freeze([
   Object.freeze({
     id: 'faction_dawncrown_realm',
-    titleZh: '晨辉王冠',
-    fullNameZh: '晨辉王冠领',
+    titleZh: resolveTerm('polity.kingdom_morningstar'),
+    fullNameZh: resolveTerm('polity.kingdom_morningstar'),
     iconId: 'hud_crown_sovereign',
-    cardDescZh: '起于碎石峡谷王畿，披晨辉亚麻旅衫。',
+    cardDescZh: '起于水车峡谷王畿，随身披亚麻旅衫。',
     startingSettlementId: 'mill_gorge_outpost',
-    startingSettlementZh: '碎石峡谷与圣冠城郊',
+    startingSettlementZh: '水车峡谷哨站',
     spawnWorldPos: Object.freeze({ x: 0, y: 4.5, z: 12 }),
-    regionalOutfitNameZh: '晨辉王畿亚麻旅衫',
+    regionalOutfitNameZh: '晨星亚麻旅衫',
     outfitPalette: Object.freeze({ tunicHex: '#8c3328', trimHex: '#d6ae5c', trousersHex: '#38343a', bootsHex: '#4a3222' }),
     _hiddenAffinitySeed: Object.freeze({ dawncrown_realm: 'warm_kinship', whitegull_port: 'cordial', unbound: 'neutral' })
   }),
   Object.freeze({
     id: 'faction_verdant_bough_pact',
-    titleZh: '翠枝林盟',
-    fullNameZh: '翠枝精灵林盟',
+    titleZh: resolveTerm('polity.concord_emerald_bough'),
+    fullNameZh: resolveTerm('polity.concord_emerald_bough'),
     iconId: 'hud_spell_nature_vines',
-    cardDescZh: '栖于古树幽林边寨，着叶脉轻便林衣。',
+    cardDescZh: '栖于古树幽林木寨，身穿轻便猎衣。',
     startingSettlementId: 'verdant_bough_glade',
-    startingSettlementZh: '翠枝林栖木寨',
+    startingSettlementZh: '翠枝木寨',
     spawnWorldPos: Object.freeze({ x: -420, y: 8.2, z: -260 }),
-    regionalOutfitNameZh: '翠枝叶脉轻便林衣',
+    regionalOutfitNameZh: '林盟轻便猎衣',
     outfitPalette: Object.freeze({ tunicHex: '#2f6346', trimHex: '#b9c97a', trousersHex: '#3b3328', bootsHex: '#4f3b27' }),
     _hiddenAffinitySeed: Object.freeze({ verdant_bough_pact: 'warm_kinship', chile_steppe: 'cordial', bronze_anvil: 'reserved' })
   }),
   Object.freeze({
     id: 'faction_bronze_anvil_court',
-    titleZh: '铜砧山廷',
-    fullNameZh: '铜砧矮人山廷',
+    titleZh: resolveTerm('polity.commonwealth_copperanvil'),
+    fullNameZh: resolveTerm('polity.commonwealth_copperanvil'),
     iconId: 'furn_blacksmith_iron_anvil',
-    cardDescZh: '出自炉火矿脉山城，穿铆钉厚呢工装。',
+    cardDescZh: '出自矿脉炉火山城，身穿厚呢工装。',
     startingSettlementId: 'bronze_anvil_hold',
-    startingSettlementZh: '铜砧山脉炉堡',
+    startingSettlementZh: '铜砧炉堡',
     spawnWorldPos: Object.freeze({ x: 460, y: 18.0, z: -390 }),
-    regionalOutfitNameZh: '铜砧铆钉厚呢工装',
+    regionalOutfitNameZh: '铜砧厚呢工装',
     outfitPalette: Object.freeze({ tunicHex: '#4d433d', trimHex: '#c98842', trousersHex: '#2c292b', bootsHex: '#3c2a1e' }),
     _hiddenAffinitySeed: Object.freeze({ bronze_anvil_court: 'warm_kinship', dawncrown_realm: 'cordial', verdant_bough_pact: 'reserved' })
   }),
   Object.freeze({
     id: 'faction_chile_steppe_khanate',
-    titleZh: '敕勒汗庭',
-    fullNameZh: '敕勒草原汗庭',
+    titleZh: resolveTerm('polity.marches_ironthorn'),
+    fullNameZh: resolveTerm('polity.marches_ironthorn'),
     iconId: 'furn_caravan_covered_wagon',
-    cardDescZh: '生于长风牧马草海，束翻毛皮领骑袍。',
+    cardDescZh: '驻守北境长风边塞，束翻毛皮领骑袍。',
     startingSettlementId: 'chile_golden_camp',
-    startingSettlementZh: '敕勒金帐牧场',
+    startingSettlementZh: '铁棘边塞营地',
     spawnWorldPos: Object.freeze({ x: 520, y: 9.5, z: 240 }),
-    regionalOutfitNameZh: '敕勒翻毛皮领骑袍',
+    regionalOutfitNameZh: '边塞皮领骑袍',
     outfitPalette: Object.freeze({ tunicHex: '#87572e', trimHex: '#dfd3bc', trousersHex: '#3d3126', bootsHex: '#4b311e' }),
     _hiddenAffinitySeed: Object.freeze({ chile_steppe_khanate: 'warm_kinship', unbound: 'cordial', dawncrown_realm: 'neutral' })
   }),
   Object.freeze({
     id: 'faction_whitegull_free_port',
-    titleZh: '白鸥海盟',
-    fullNameZh: '白鸥海港自由商盟',
+    titleZh: '长湾船盟',
+    fullNameZh: '长湾船盟',
     iconId: 'ship_lateen_sloop',
-    cardDescZh: '起航自由潮汐港湾，穿海风帆布短褂。',
+    cardDescZh: '起航长湾潮汐海港，身穿防风帆布褂。',
     startingSettlementId: 'whitegull_harbor',
-    startingSettlementZh: '白鸥自由海港',
+    startingSettlementZh: '白鸥海港',
     spawnWorldPos: Object.freeze({ x: -340, y: 4.4, z: 620 }),
-    regionalOutfitNameZh: '白鸥防风帆布海褂',
+    regionalOutfitNameZh: '长湾帆布海褂',
     outfitPalette: Object.freeze({ tunicHex: '#285378', trimHex: '#e3dccb', trousersHex: '#333944', bootsHex: '#412f22' }),
     _hiddenAffinitySeed: Object.freeze({ whitegull_free_port: 'warm_kinship', dawncrown_realm: 'cordial', chile_steppe: 'cordial' })
   }),
   Object.freeze({
     id: 'faction_unbound_free_wanderer',
-    titleZh: '无羁浪人',
-    fullNameZh: '无羁自由浪人',
+    titleZh: '自由行会',
+    fullNameZh: '自由行会',
     iconId: 'hud_campfire_rest',
-    cardDescZh: '不属任何王旗藩镇，披风尘斗篷独行。',
+    cardDescZh: '不归属任何藩镇，披风尘斗篷独行。',
     startingSettlementId: 'mill_gorge_ferry_camp',
-    startingSettlementZh: '磨坊峡谷野营渡口',
+    startingSettlementZh: '水车峡谷渡口',
     spawnWorldPos: Object.freeze({ x: 18, y: 4.2, z: -24 }),
-    regionalOutfitNameZh: '风尘行旅粗呢短衣',
+    regionalOutfitNameZh: '行旅粗呢短衣',
     outfitPalette: Object.freeze({ tunicHex: '#575248', trimHex: '#a89267', trousersHex: '#32302d', bootsHex: '#423022' }),
     _hiddenAffinitySeed: Object.freeze({ unbound_wanderers: 'warm_kinship', whitegull_free_port: 'cordial', dawncrown_realm: 'neutral' })
   })
@@ -2258,9 +2263,13 @@ export function computeAbilityModifier(score) {
 export class CharacterCreationRuleBuilder {
   constructor(initialConfig = {}) {
     this.characterName = String(initialConfig.characterName || '艾林').trim() || '艾林';
-    this.raceId = EXPANDED_PLAYABLE_RACES[initialConfig.raceId] ? initialConfig.raceId : 'human';
+    const resolvedInitRaceId = initialConfig.raceId ? resolveCanonicalRaceId(initialConfig.raceId) : 'human';
+    this.raceId = EXPANDED_PLAYABLE_RACES[resolvedInitRaceId] ? resolvedInitRaceId : 'human';
     const raceObj = EXPANDED_PLAYABLE_RACES[this.raceId];
-    this.subraceId = initialConfig.subraceId || (raceObj?.subraces?.[0]?.id ?? null);
+    const resolvedInitSubId = initialConfig.subraceId ? resolveLegacyRaceAlias(initialConfig.subraceId) : null;
+    this.subraceId = resolvedInitSubId && raceObj?.subraces?.some((s) => s.id === resolvedInitSubId)
+      ? resolvedInitSubId
+      : (raceObj?.subraces?.[0]?.id ?? null);
     this.classId = EXPANDED_CLASSES[initialConfig.classId] ? initialConfig.classId : 'fighter';
     const clsObj = EXPANDED_CLASSES[this.classId];
     this.subclassId = initialConfig.subclassId && clsObj?.subclasses?.some((s) => s.id === initialConfig.subclassId)
@@ -2303,11 +2312,15 @@ export class CharacterCreationRuleBuilder {
   }
 
   setRace(raceId, subraceId = null) {
-    if (!EXPANDED_PLAYABLE_RACES[raceId]) return false;
-    this.raceId = raceId;
-    const r = EXPANDED_PLAYABLE_RACES[raceId];
-    if (subraceId && r.subraces?.some((s) => s.id === subraceId)) {
-      this.subraceId = subraceId;
+    const canonicalRaceId = EXPANDED_PLAYABLE_RACES[raceId]
+      ? raceId
+      : (EXPANDED_PLAYABLE_RACES[resolveLegacyRaceAlias(raceId)] ? resolveLegacyRaceAlias(raceId) : null);
+    if (!canonicalRaceId) return false;
+    this.raceId = canonicalRaceId;
+    const r = EXPANDED_PLAYABLE_RACES[canonicalRaceId];
+    const mappedSubId = subraceId ? resolveLegacyRaceAlias(subraceId) : null;
+    if (mappedSubId && r.subraces?.some((s) => s.id === mappedSubId)) {
+      this.subraceId = mappedSubId;
     } else {
       this.subraceId = r.subraces?.[0]?.id ?? null;
     }
@@ -2587,7 +2600,7 @@ export class CharacterCreationRuleBuilder {
     character.abilities = { ...validation.finalAbilities };
     character.baseAbilitiesBeforeRace = { ...this.baseAbilities };
     character.raceId = this.raceId;
-    character.raceNameZh = race?.nameZh || RACE_CARD_PRESENTATION[this.raceId]?.titleZh || '剑湾人类';
+    character.raceNameZh = race?.nameZh || RACE_CARD_PRESENTATION[this.raceId]?.titleZh || resolveTerm('race.human');
     character.subraceId = resolvedSubraceId;
     character.subraceNameZh = subrace?.nameZh || null;
     character.subclassId = character.subclassId || this.subclassId || null;

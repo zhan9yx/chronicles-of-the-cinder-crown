@@ -184,32 +184,32 @@ export const ROOT_WORLD_SOURCES = Object.freeze({
   }),
   root_homestead_farming_and_husbandry: Object.freeze({
     id: 'root_homestead_farming_and_husbandry',
-    nameZh: '38种农庄作物耕种与7栏舍畜牧照料',
+    nameZh: '农庄耕作与栏舍畜牧',
     category: 'world_homestead',
   }),
   root_critter_nonlethal_and_monster_ecology: Object.freeze({
     id: 'root_critter_nonlethal_and_monster_ecology',
-    nameZh: '28类小型生物温和互动与敌对魔物生态掉落',
+    nameZh: '林野小兽互动与魔物狩猎',
     category: 'world_ecology',
   }),
   root_specialized_urban_shops_and_polities: Object.freeze({
     id: 'root_specialized_urban_shops_and_polities',
-    nameZh: '12类城市专精商店与九大政体特产柜台购买',
+    nameZh: '城镇专精铺面与诸邦柜台',
     category: 'diegetic_commerce',
   }),
   root_royal_capital_auction_house: Object.freeze({
     id: 'root_royal_capital_auction_house',
-    nameZh: '王都皇家八角穹顶大拍卖行现场竞拍',
+    nameZh: '晨辉城大拍卖行竞拍',
     category: 'diegetic_auction',
   }),
   root_subterranean_myconid_and_deepwell_barter: Object.freeze({
     id: 'root_subterranean_myconid_and_deepwell_barter',
-    nameZh: '地下蕈人孢子易物与深井矮人暗河集市交易',
+    nameZh: '菌乡孢子易物与深井集市',
     category: 'subterranean_barter',
   }),
   root_guild_core_exchange_and_milestones: Object.freeze({
     id: 'root_guild_core_exchange_and_milestones',
-    nameZh: '冒险者公会魔核兑换、宝箱探索与里程碑授礼',
+    nameZh: '公会魔核兑换与宝箱探索',
     category: 'guild_and_exploration',
   }),
 });
@@ -649,13 +649,13 @@ function buildSupplementalDiegeticBindingsInternal() {
     diegeticCounterDescZh: '高炉熔炼褐铁赤铁精矿产出，或于大中城镇百兵铁匠甲胄行炉前材料箱购买',
   });
   registerBinding('mithral_ingot', {
-    nameZh: '深井秘银锭',
+    nameZh: '深井青纹银锭',
     buildingId: 'weapon_and_armory_guild_shop',
-    buildingNameZh: '铜砧高炉坩埚秘银精炼工坊',
+    buildingNameZh: '铜砧高炉坩埚青纹银精炼工坊',
     rootSourceIds: [],
     buyPriceGold: 96,
-    guideZh: '开采深井秘银晶矿淘洗后，在高温冶金高炉熔铸获得',
-    diegeticCounterDescZh: '地下深层秘银晶矿经选矿水槽淘洗后，在高温坩埚高炉配硼砂助熔剂精炼成锭',
+    guideZh: '开采深井青纹银晶矿淘洗后，在高温冶金高炉熔铸获得',
+    diegeticCounterDescZh: '地下深层青纹银晶矿经选矿水槽淘洗后，在高温坩埚高炉配硼砂助熔剂精炼成锭',
   });
   registerBinding('seasoned_ash', {
     nameZh: '风干韧白蜡木柄材',
@@ -2185,8 +2185,8 @@ export function auditGlobalItemReachabilityHypergraph({ forceRebuild = false } =
     inputs: ['concentrated_ore_deepwell_mithril', 'fuel_anthracite_coal', 'flux_borax_crystal'],
     outputItemId: 'mithral_ingot',
     isCraftingEdge: true,
-    pathLabelZh: '在高温坩埚冶金高炉以深井秘银精矿粉配无烟精煤与硼砂熔铸出炉',
-    guideHintZh: '开采深井秘银晶矿淘洗后，在高温冶金高炉熔铸获得',
+    pathLabelZh: '在高温坩埚冶金高炉以深井青纹银精矿粉配无烟精煤与硼砂熔铸出炉',
+    guideHintZh: '开采深井青纹银晶矿淘洗后，在高温冶金高炉熔铸获得',
   });
 
   // A3. 91 3D Weapons (86 Anvil-Forged at Depth 4 from Depth 3 Smelted Ingots + 5 Hostile Boss Trophies)
@@ -2868,8 +2868,8 @@ export function auditGlobalItemReachabilityHypergraph({ forceRebuild = false } =
       inputs: tackMats.length > 0 ? tackMats : ['cured_oxhide', 'mithral_ingot'],
       outputItemId: tack.id,
       isCraftingEdge: true,
-      pathLabelZh: `在百兵铁匠铺铁砧以油鞣牛皮与秘银锭锻造【${tack.nameZh}】`,
-      guideHintZh: '可在百兵铁匠铺铁砧配油鞣牛皮与秘银锭锻造',
+      pathLabelZh: `在百兵铁匠铺铁砧以油鞣牛皮与青纹银锭锻造【${tack.nameZh}】`,
+      guideHintZh: '可在百兵铁匠铺铁砧配油鞣牛皮与青纹银锭锻造',
     });
   }
 

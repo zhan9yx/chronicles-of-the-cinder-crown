@@ -1533,7 +1533,7 @@ export const ISEKAI_AND_CULINARY_VFX_SPECS_8 = Object.freeze({
   vfx_dungeon_meshi_hotpot_aroma_burst: Object.freeze({
     vfxId: 'vfx_dungeon_meshi_hotpot_aroma_burst',
     vfxPattern: COMBAT_VFX_PATTERN_KINDS.DUNGEON_MESHI_HOTPOT_AROMA_BURST,
-    nameZh: '迷宫饭开锅奶白蒸汽云与金色美食星芒',
+    nameZh: '营火铁锅浓汤蒸汽星芒',
     category: 'dungeon_meshi_culinary',
     primaryHex: 0xfff8eb,
     secondaryHex: 0xf59e0b,
@@ -1600,7 +1600,7 @@ export const ISEKAI_AND_CULINARY_VFX_SPECS_8 = Object.freeze({
   vfx_lagrange_astrolabe_time_stasis: Object.freeze({
     vfxId: 'vfx_lagrange_astrolabe_time_stasis',
     vfxPattern: COMBAT_VFX_PATTERN_KINDS.LAGRANGE_ASTROLABE_TIME_STASIS,
-    nameZh: '星野十九石齿轮与六芒微积分时空阻尼力场穹顶',
+    nameZh: '星盘齿轮时空阻尼穹顶',
     category: 'isekai_chronomancy',
     primaryHex: 0xd97706,
     secondaryHex: 0x2dd4bf,
@@ -5192,6 +5192,235 @@ export class CombatAndSkillVFXDirector3D {
     return this.spawnIsekaiAndCulinaryVfx3D(vfxIdOrAlias, originInput, targetInput, options);
   }
 
+  /**
+   * Consumes a structured PresentationPlan or vfxCue from CombatPresentationDirector
+   * (src/combat/CombatPresentationDirector.js), dispatching truthful 3D micro-voxel
+   * movement dust, miss/mitigation sparks, ranged projectiles, 8-school spells, or
+   * weapon-family melee impacts without ever falling back to fake steel slashes on non-melee actions.
+   */
+  playPresentationCue(planOrCue, options = {}) {
+    if (!planOrCue || typeof planOrCue !== 'object') {
+      return { ok: false, reason: 'invalid_presentation_cue' };
+    }
+    if (planOrCue.duplicateSkipped === true) {
+      return {
+        ok: true,
+        skipped: true,
+        reason: 'duplicate_event_skipped',
+        vfxKind: 'none',
+        spawnedActors: 0,
+        spawnedParticles: 0,
+      };
+    }
+
+    const cue = planOrCue.vfxCue && typeof planOrCue.vfxCue === 'object' ? planOrCue.vfxCue : planOrCue;
+    const eventType = String(planOrCue.type || cue.eventType || '');
+    const cueTag = normalizeKey(cue.vfxCue);
+    const actionCat = normalizeKey(cue.actionCategory);
+
+    if (eventType === 'turnEnded' || cueTag === 'none') {
+      return {
+        ok: true,
+        skipped: true,
+        reason: eventType === 'turnEnded' ? 'turn_ended_no_vfx' : 'plain_miss_no_vfx',
+        vfxKind: 'none',
+        spawnedActors: 0,
+        spawnedParticles: 0,
+      };
+    }
+
+    const origin = toVec3(options.origin || cue.origin, 0, 0, 0);
+    const target = options.target || cue.target
+      ? toVec3(options.target || cue.target, origin.x, origin.y, origin.z + 2.5)
+      : origin.clone();
+
+    // 1. Movement-only footstep micro-voxel dust (never emits sword slashes or spell flashes)
+    if (actionCat === 'movement' || cueTag === 'footstep_dust') {
+      let spawnedParticles = 0;
+      const puffCount = 6;
+      for (let i = 0; i < puffCount; i++) {
+        const frac = i / Math.max(1, puffCount - 1);
+        const px = lerp(origin.x, target.x, frac) + ((i % 2 === 0 ? 1 : -1) * 0.14);
+        const py = lerp(origin.y, target.y, frac) + 0.06;
+        const pz = lerp(origin.z, target.z, frac);
+        this._spawnVoxelParticle({
+          px,
+          py,
+          pz,
+          vx: (i % 2 === 0 ? 0.45 : -0.45),
+          vy: 0.55 + (i % 3) * 0.18,
+          vz: 0.25,
+          gravity: -2.4,
+          life: 0.36,
+          scale0: 0.55,
+          scale1: 0.08,
+          colorHex: 0xb8ad9c,
+        });
+        spawnedParticles++;
+      }
+      return {
+        ok: true,
+        skipped: false,
+        vfxKind: 'movement_footstep_dust',
+        actionCategory: 'movement',
+        spawnedActors: 0,
+        spawnedParticles,
+      };
+    }
+
+    // 2. Distinct non-hit mitigation cues (dodge, cover_blocked, shield_blocked, save_succeeded, immune)
+    if (
+      cueTag === 'afterimage_step' ||
+      cueTag === 'cover_chip_sparks' ||
+      cueTag === 'shield_deflect_sparks' ||
+      cueTag === 'ward_ring_flash' ||
+      cueTag === 'nullify_ripple'
+    ) {
+      let spawnedActors = 0;
+      let spawnedParticles = 0;
+      const colorMap = {
+        afterimage_step: 0x93c5fd,
+        cover_chip_sparks: 0xd6b88d,
+        shield_deflect_sparks: 0xfbbf24,
+        ward_ring_flash: 0x6ee7b7,
+        nullify_ripple: 0x94a3b8,
+      };
+      const tintHex = colorMap[cueTag] || 0xe2e8f0;
+      if (cueTag === 'ward_ring_flash' || cueTag === 'nullify_ripple' || cueTag === 'shield_deflect_sparks') {
+        const ring = this._acquireActor(this._sharedRingGeo, tintHex, 0.42, 'ring_expand');
+        ring.startPos.set(target.x, target.y + 0.9, target.z);
+        ring.mesh.position.copy(ring.startPos);
+        ring.startScale = 0.28;
+        ring.endScale = 1.25;
+        spawnedActors++;
+      }
+      for (let i = 0; i < 10; i++) {
+        const ang = (i / 10) * Math.PI * 2;
+        this._spawnVoxelParticle({
+          px: target.x + Math.cos(ang) * 0.25,
+          py: target.y + 0.85 + (i % 3) * 0.16,
+          pz: target.z + Math.sin(ang) * 0.25,
+          vx: Math.cos(ang) * 2.1,
+          vy: 1.2 + (i % 3) * 0.4,
+          vz: Math.sin(ang) * 2.1,
+          gravity: -4.8,
+          life: 0.38,
+          scale0: 0.75,
+          scale1: 0.08,
+          colorHex: tintHex,
+        });
+        spawnedParticles++;
+      }
+      return {
+        ok: true,
+        skipped: false,
+        vfxKind: cueTag,
+        actionCategory: 'mitigation',
+        spawnedActors,
+        spawnedParticles,
+      };
+    }
+
+    // 3. Utility field item or named hostile unit signature skill
+    if (cue.utilityItemId) {
+      const utilRes = this.triggerUtilityItemCombatVFX(cue.utilityItemId, origin, target, options);
+      if (utilRes.ok) {
+        return { ...utilRes, vfxKind: 'utility_item', actionCategory: actionCat || 'item' };
+      }
+    }
+    if (cue.hostileSkillId) {
+      const hostRes = this.triggerHostileUnitSkillVFX(cue.hostileSkillId, origin, target, options);
+      if (hostRes.ok) {
+        return { ...hostRes, vfxKind: 'hostile_unit_skill', actionCategory: actionCat || 'skill' };
+      }
+    }
+
+    // 4. Ranged bow / crossbow / thrown projectile
+    if (actionCat === 'ranged_attack' || normalizeKey(cue.vfxVariant) === 'ranged_arrow') {
+      const arrowRes = this.triggerSchoolFourStageVFX('martial_steel', origin, target, {
+        ...options,
+        variant: 'ranged_arrow',
+        chantDurationSec: 0.18,
+      });
+      return {
+        ...arrowRes,
+        vfxKind: 'ranged_projectile',
+        actionCategory: 'ranged_attack',
+      };
+    }
+
+    // 5. Spell casting across the 8 canonical schools (Grease -> nature_sylvan, Fireball -> fire_cinder, etc.)
+    if (actionCat === 'spell' || (cue.vfxSchoolId && cue.vfxSchoolId !== 'martial_steel')) {
+      const schoolRes = this.triggerSchoolFourStageVFX(
+        cue.vfxSchoolId || 'arcane_astral',
+        origin,
+        target,
+        options
+      );
+      return {
+        ...schoolRes,
+        vfxKind: 'spell_school',
+        actionCategory: 'spell',
+      };
+    }
+
+    // 6. Melee weapon strike differentiated by weapon family (heavy cleave / blunt slam / piercing thrust / blade slash)
+    const variant = normalizeKey(cue.vfxVariant);
+    let meleePattern = COMBAT_VFX_PATTERN_KINDS.CRESCENT_CLEAVE_WAVE;
+    let primaryHex = 0xdbe4ee;
+    let emissiveHex = 0xf8fafc;
+    if (variant === 'blunt_slam') {
+      meleePattern = COMBAT_VFX_PATTERN_KINDS.RADIAL_QUAKE_SLAM;
+      primaryHex = 0xcbd5e1;
+      emissiveHex = 0xfef08a;
+    } else if (variant === 'piercing_thrust') {
+      meleePattern = COMBAT_VFX_PATTERN_KINDS.TWIN_CROSS_LUNGE;
+      primaryHex = 0xe2e8f0;
+      emissiveHex = 0xbae6fd;
+    } else if (variant === 'heavy_cleave') {
+      meleePattern = COMBAT_VFX_PATTERN_KINDS.CRESCENT_CLEAVE_WAVE;
+      primaryHex = 0xf59e0b;
+      emissiveHex = 0xfde68a;
+    }
+
+    const seq = this._emitPatternVFX(meleePattern, origin, target, {
+      primaryHex,
+      secondaryHex: 0x475569,
+      emissiveHex,
+      durationSec: clamp(Number(cue.durationSec) || 0.45, 0.25, 1.2),
+      particleCount: variant === 'heavy_cleave' ? 28 : 18,
+      ...options,
+    });
+    return {
+      ok: true,
+      skipped: false,
+      sequenceId: seq.sequenceId,
+      vfxKind: 'melee_' + (variant || 'blade_slash'),
+      vfxPattern: meleePattern,
+      actionCategory: 'melee_attack',
+      spawnedActors: seq.spawnedActors,
+      spawnedParticles: seq.spawnedParticles,
+    };
+  }
+
+  playPresentationBatch(batchOrPlans, options = {}) {
+    const list = Array.isArray(batchOrPlans)
+      ? batchOrPlans
+      : Array.isArray(batchOrPlans?.plans)
+        ? batchOrPlans.plans
+        : [];
+    const results = [];
+    for (const item of list) {
+      results.push(this.playPresentationCue(item, options));
+    }
+    return {
+      ok: true,
+      totalPlans: list.length,
+      playedCount: results.filter((r) => r.ok && !r.skipped).length,
+      results,
+    };
+  }
+
   triggerBactrianCamelSupportVFX(camelOriginInput, partyPositions = [], options = {}) {
     const camelOrigin = toVec3(camelOriginInput, 0, 0, 0);
     const supportReport = evaluateBactrianCamelRoundStartSupport(
@@ -5644,6 +5873,20 @@ export function spawnIsekaiAndCulinaryVfx3D(
 ) {
   if (director && typeof director.spawnIsekaiAndCulinaryVfx3D === 'function') {
     return director.spawnIsekaiAndCulinaryVfx3D(vfxIdOrAlias, originInput, targetInput, options);
+  }
+  return { ok: false, reason: 'invalid_vfx_director' };
+}
+
+export function playCombatPresentationCue3D(director, planOrCue, options = {}) {
+  if (director && typeof director.playPresentationCue === 'function') {
+    return director.playPresentationCue(planOrCue, options);
+  }
+  return { ok: false, reason: 'invalid_vfx_director' };
+}
+
+export function playCombatPresentationBatch3D(director, batchOrPlans, options = {}) {
+  if (director && typeof director.playPresentationBatch === 'function') {
+    return director.playPresentationBatch(batchOrPlans, options);
   }
   return { ok: false, reason: 'invalid_vfx_director' };
 }

@@ -432,7 +432,7 @@ export function resolveSpellV19VoxelVfxAndCameraProfile(spellOrAction = {}, cont
 function defineGrimoireSpell(spec) {
   const iconKey = ALLOWED_ICON_SET.has(spec.icon) ? spec.icon : GRIMOIRE_ICON_KEYS.SCROLL;
   const level = Number(spec.level ?? 0);
-  const cost = spec.cost || 'action';
+  const cost = String(spec.cost || spec.actionCost || 'action').trim().toLowerCase();
   const range = Number(spec.range ?? 0);
   const aoeRadius = Number(spec.aoeRadius ?? 0);
   const saveHalf = Boolean(spec.saveHalf ?? false);
@@ -476,7 +476,7 @@ function defineGrimoireSpell(spec) {
     // Engine & HUD Interoperability Aliases (DnD5eCombatAndSpells.js & main.js)
     enName: String(spec.enName || spec.id),
     category: level === 0 ? 'cantrip' : 'spell',
-    actionCost: cost,
+    actionCost: String(spec.actionCost || cost).trim().toLowerCase(),
     aoe: aoeRadius > 0 ? Object.freeze({ shape: aoeShape, radius: aoeRadius }) : null,
     halfOnSave: saveHalf,
     damageDice: damageFormula,
@@ -847,8 +847,8 @@ const CORE_48_PHB_SPELLS = {
 
   armor_of_agathys: defineGrimoireSpell({
     id: 'armor_of_agathys',
-    name: '艾嘉西斯之铠',
-    enName: 'Armor of Agathys',
+    name: '冰壳术',
+    enName: 'Frostshell',
     level: 1,
     school: '防护',
     cost: 'action',
@@ -1141,6 +1141,7 @@ const CORE_48_PHB_SPELLS = {
     level: 1,
     school: '变化',
     cost: 'reaction',
+    actionCost: 'reaction',
     range: 18.0,
     aoeRadius: 9.0,
     targetType: 'ally',
@@ -1303,7 +1304,7 @@ const CORE_48_PHB_SPELLS = {
     vfxKind: 'grease',
     classes: ['sorcerer', 'wizard'],
     tacticalMechanics: { difficultTerrain: true, flammableComboToRagingFire: '2d4', negatesFallDamageOnLanding: true },
-    description: '专注：在半径 4.0m 隘口铺满层叠黏稠蛛网地表（困难地形）；敏捷豁免失败者陷入蛛网束缚无法移动。蛛网极度易燃——一遇任何火焰法术即刻轰燃化为 2d4 狂暴火海（raging_fire）！'
+    description: '专注：在半径 4.0m 隘口铺满层叠黏稠蛛网地表（困难地形）；敏捷豁免失败者陷入蛛网束缚无法移动。蛛网极度易燃，接触火焰法术即刻轰燃化为 2d4 狂暴火海！'
   }),
 
   darkness: defineGrimoireSpell({
@@ -1570,6 +1571,7 @@ const CORE_48_PHB_SPELLS = {
     level: 3,
     school: '防护',
     cost: 'reaction',
+    actionCost: 'reaction',
     range: 18.0,
     aoeRadius: 0,
     targetType: 'enemy',
@@ -1684,8 +1686,8 @@ const CORE_48_PHB_SPELLS = {
 
   hunger_of_hadar: defineGrimoireSpell({
     id: 'hunger_of_hadar',
-    name: '哈达之饥',
-    enName: 'Hunger of Hadar',
+    name: '黑潮',
+    enName: 'Blacktide',
     level: 3,
     school: '咒法',
     cost: 'action',
@@ -1966,7 +1968,7 @@ export const V17_ENVIRONMENTAL_AND_FACTION_SPELLS_18 = Object.freeze({
       flammableResinFuel: true,
       difficultTerrain: true
     },
-    description: '草泽百草学派与林地游侠秘传：向半径 4.0m 战区泼洒高黏度琥珀松脂火油滩（pine_resin），令敏捷豁免失败者胶着迟滞；一旦接触任何火焰立即触发猛烈爆燃，化作 3d6 炼狱油火海！'
+    description: '草泽百草学派与林地游侠秘传：向半径 4.0m 战区泼洒高黏度琥珀松脂火油滩，令敏捷豁免失败者胶着迟滞；一旦接触火焰立即触发猛烈爆燃，化作 3d6 炼狱油火海！'
   }),
 
   monsoon_rain_squall: defineGrimoireSpell({
@@ -1998,7 +2000,7 @@ export const V17_ENVIRONMENTAL_AND_FACTION_SPELLS_18 = Object.freeze({
       extinguishesOrdinaryFire: true,
       primesLightningConduction: true
     },
-    description: '灰港航海祭司唤潮秘术：在半径 5.5m 区域降下倾盆咸水骤雨，浇灭普通火焰并铺设导电积水浅滩（water）；后续雷电法术命中该水域将瞬间引发高压电弧传导麻痹！'
+    description: '灰港航海祭司唤潮秘术：在半径 5.5m 区域降下倾盆咸水骤雨，浇灭普通火焰并铺设导电积水浅滩；后续雷电法术命中该水域将瞬间引发高压电弧传导麻痹！'
   }),
 
   caravanserai_mirage_barricade: defineGrimoireSpell({
@@ -2063,7 +2065,7 @@ export const V17_ENVIRONMENTAL_AND_FACTION_SPELLS_18 = Object.freeze({
       shattersIce: true,
       inflictsAcPenalty: -2
     },
-    description: '铁荆北境霜关破阵战法：凝结无形玄铁重锤轰砸半径 3.5m 战区，造成 3d8 钝击伤害；若砸中冰霜地表（ice/slippery_ice），立即触发【碎冰破甲】元素连锁，爆射冰碴并令敌群护甲等级 AC -2！'
+    description: '铁荆北境霜关破阵战法：凝结无形玄铁重锤轰砸半径 3.5m 战区，造成 3d8 钝击伤害；若砸中凝霜冰层或滑倒冰面，立即触发碎冰破甲元素连锁，爆射冰碴并令敌群护甲等级降低 2 点！'
   }),
 
   cloudpeak_sacred_bell_chime: defineGrimoireSpell({
@@ -2096,7 +2098,7 @@ export const V17_ENVIRONMENTAL_AND_FACTION_SPELLS_18 = Object.freeze({
       purifiesMiasma: true,
       sacredBellResonance: true
     },
-    description: '云顶修道院镇山梵音：敲响星穹金钟涤荡半径 4.5m 区域，造成 3d8 光耀伤害；接触死灵瘴气或毒雾（necrotic_miasma/poison_cloud/deathfog）时瞬间引发【净化圣炎反噬】，焚烧邪祟并治愈净化圈内友军！'
+    description: '云顶修道院镇山梵音：敲响星穹金钟涤荡半径 4.5m 区域，造成 3d8 光耀伤害；接触死灵毒瘴、剧毒浓雾或冥钟死雾时瞬间引发净化圣炎反噬，焚烧邪祟并治愈净化圈内友军！'
   }),
 
   chile_gale_hawk_volley: defineGrimoireSpell({
@@ -2201,8 +2203,8 @@ export const V17_ENVIRONMENTAL_AND_FACTION_SPELLS_18 = Object.freeze({
 
   mithril_arc_conductor_pylon: defineGrimoireSpell({
     id: 'mithril_arc_conductor_pylon',
-    name: '秘银电弧导雷塔',
-    enName: 'Mithril Arc-Conductor Pylon',
+    name: '青纹银电弧导雷塔',
+    enName: 'Veinsilver Arc-Conductor Pylon',
     level: 3,
     school: '塑能',
     cost: 'action',
@@ -2229,7 +2231,7 @@ export const V17_ENVIRONMENTAL_AND_FACTION_SPELLS_18 = Object.freeze({
       electrifiesWater: true,
       ignoresCover: true
     },
-    description: '秘银齿轮工坊导魔阵列：投射悬浮旋转的秘银棱镜导雷塔，无视半身与四分之三掩体降下 4d8 弧光雷霆，并令范围内所有积水与雨洼瞬间进入高压导电麻痹状态！'
+    description: '青纹银齿轮工坊导魔阵列：投射悬浮旋转的青纹银棱镜导雷塔，无视半身与四分之三掩体降下 4d8 弧光雷霆，并令范围内所有积水与雨洼瞬间进入高压导电麻痹状态！'
   }),
 
   mistfen_blight_miasma: defineGrimoireSpell({
@@ -2262,7 +2264,7 @@ export const V17_ENVIRONMENTAL_AND_FACTION_SPELLS_18 = Object.freeze({
       obscuresVision: true,
       primesRadiantPurificationBacklash: true
     },
-    description: '专注：草泽毒理学家萃取百草瘴毒，在半径 4.5m 弥漫幽绿死灵毒瘴雾（necrotic_miasma），造成 4d6 毒素蚀骨伤害并削弱敌军受疗与豁免；若再以光耀或圣钟轰击该毒瘴，将引爆剧烈的净化圣炎反噬！'
+    description: '专注：草泽毒理学家萃取百草瘴毒，在半径 4.5m 弥漫幽绿死灵毒瘴雾，造成 4d6 毒素蚀骨伤害并削弱敌军受疗与豁免；若再以光耀或圣钟轰击该毒瘴，将引爆剧烈的净化圣炎反噬！'
   }),
 
   silvermoon_astral_blade_tempest: defineGrimoireSpell({
@@ -2326,7 +2328,7 @@ export const V17_ENVIRONMENTAL_AND_FACTION_SPELLS_18 = Object.freeze({
       factionOrigin: 'greyhaven_fleet',
       electrifiesWater: true
     },
-    description: '专注：灰港风暴舰队镇海禁咒，在半径 5.0m 卷起狂暴带电海水漩涡（electrified_water），造成 5d8 闪电伤害，体质豁免失败的敌人当场导电麻痹定身！'
+    description: '专注：灰港风暴舰队镇海禁咒，在半径 5.0m 卷起狂暴带电海水漩涡，造成 5d8 闪电伤害，体质豁免失败的敌人当场导电麻痹定身！'
   }),
 
   glacial_tomb_avalanche: defineGrimoireSpell({
@@ -2358,7 +2360,7 @@ export const V17_ENVIRONMENTAL_AND_FACTION_SPELLS_18 = Object.freeze({
       factionOrigin: 'ironthorn_frostgate',
       freezesGroundForShatterCombo: true
     },
-    description: '极北冰川高阶寒霜咒文：倾泻万年玄冰埋葬半径 5.0m 敌群，造成 5d8 冷冻伤害与霜骸脆化（AC -2），并铺设大面积凝霜坚冰（ice）以待重锤碎冰连携！'
+    description: '极北冰川高阶寒霜咒文：倾泻万年玄冰埋葬半径 5.0m 敌群，造成 5d8 冷冻伤害与霜骸脆化（护甲等级降低 2 点），并铺设大面积凝霜坚冰以待重锤碎冰连携！'
   }),
 
   morningstar_radiant_cathedral: defineGrimoireSpell({
@@ -2391,7 +2393,7 @@ export const V17_ENVIRONMENTAL_AND_FACTION_SPELLS_18 = Object.freeze({
       purifiesMiasma: true,
       healsAlliesInZone: '2d8+4'
     },
-    description: '专注：晨辉王都大圣堂五环圣迹，降下半径 5.5m 鎏金圣光穹顶，对敌军降下 6d8 光耀审判，瞬间将一切毒雾死瘴逆转为【神圣涤罪净土】（consecrated_ground）并治愈领域内友军！'
+    description: '专注：晨辉城大圣堂五环圣迹，降下半径 5.5m 鎏金圣光穹顶，对敌军降下 6d8 光耀审判，瞬间将一切毒雾死瘴逆转为神圣涤罪净土并治愈领域内友军！'
   }),
 
   ironthorn_siege_earthshaker: defineGrimoireSpell({
@@ -2532,7 +2534,7 @@ export const V17_ENVIRONMENTAL_AND_FACTION_SPELLS_18 = Object.freeze({
  * Brings total Expanded Grimoire catalog from 66 -> 84 Spells!
  */
 export const V18_ISEKAI_AND_DUNGEON_ECOLOGY_SPELLS_18 = Object.freeze({
-  // -------------------- A. 异界生活与探索魔法 (5) --------------------
+  // -------------------- A. 旅途生活与探索魔法 (5) --------------------
   spell_isekai_clean_and_purify_water: defineGrimoireSpell({
     id: 'spell_isekai_clean_and_purify_water',
     name: '生活魔法·净水与洗净术',
@@ -2565,7 +2567,7 @@ export const V18_ISEKAI_AND_DUNGEON_ECOLOGY_SPELLS_18 = Object.freeze({
       pacifiesGelatinousSlimes: true,
       producesCookingPureWater: true
     },
-    description: '异世界冒险者人人必修的生活戏法：弹指荡开清冽魔素水波，瞬间洗净全队衣甲血污、解除强酸腐蚀与泥泞状态，将半径 3.0m 内的污浊酸滩或毒泥净化为甘冽清泉（water），并能温和安抚苍蓝净水史莱姆使其吐出无酸凝胶！'
+    description: '旅途冒险者常备的净水戏法：弹指荡开清冽魔素水波，瞬间洗净全队衣甲血污、解除强酸腐蚀与泥泞状态，将半径 3.0m 内的污浊酸滩或毒泥净化为甘冽清泉，并能温和安抚苍蓝净水史莱姆使其吐出无酸凝胶！'
   }),
 
   spell_isekai_camp_stove_ember: defineGrimoireSpell({
@@ -2637,7 +2639,7 @@ export const V18_ISEKAI_AND_DUNGEON_ECOLOGY_SPELLS_18 = Object.freeze({
       grantsPartyAttackAdvantage: true,
       durationTurns: 4
     },
-    description: '【附赠动作】瞳孔浮现异界几何鉴定星环，一眼看穿未鉴定遗物真名、诅咒词缀与寄居蟹宝箱怪拟态，同时标出目标体内【魔核破绽】——解除其隐形并令我方全队对其攻击获得优势、暴击阈值扩大至 19-20！'
+    description: '【附赠动作】瞳孔浮现星盘几何鉴定光环，一眼看穿未鉴定遗物真名、诅咒词缀与寄居蟹宝箱怪拟态，同时标出目标体内魔核破绽——解除其隐形并令我方全队对其攻击获得优势、暴击阈值扩大至 19-20！'
   }),
 
   spell_spatial_pocket_retrieve: defineGrimoireSpell({
@@ -2672,7 +2674,7 @@ export const V18_ISEKAI_AND_DUNGEON_ECOLOGY_SPELLS_18 = Object.freeze({
       partyCarryWeightTempBoostKg: 60,
       grantsTempHp: 6
     },
-    description: '【附赠动作】划开四次元储物袋裂隙，瞬间向 12.0m 内友军投送应急灵药与备用兵刃（恢复 1d6+3 生命并赋予 6 点临时护盾），同时在身前卸下重型精钢行军锅具构成半身战术掩体（+2 AC）！'
+    description: '【附赠动作】划开次元储物袋裂隙，瞬间向 12.0m 内友军投送应急灵药与备用兵刃（恢复 1d6+3 生命并赋予 6 点临时护盾），同时在身前卸下重型精钢行军锅具构成半身战术掩体（护甲等级提升 2 点）！'
   }),
 
   spell_isekai_stasis_pantry_box: defineGrimoireSpell({
@@ -2710,7 +2712,7 @@ export const V18_ISEKAI_AND_DUNGEON_ECOLOGY_SPELLS_18 = Object.freeze({
     description: '【附赠动作】将猎获的炎龙里脊、宝箱怪蟹肉封入零度恒温时停气囊永保鲜甜；对友军施放时瞬间扑灭灼烧火苗，恢复 1d6+2 生命值，并在 5 回合内赋予火焰与强酸双抗性！'
   }),
 
-  // -------------------- B. 《迷宫饭》生态战术魔法 (6) --------------------
+  // -------------------- B. 地下生态与料理战术魔法 (6) --------------------
   spell_wormwood_pacify_cloud: defineGrimoireSpell({
     id: 'spell_wormwood_pacify_cloud',
     name: '苦艾驱虫安魂烟',
@@ -2744,7 +2746,7 @@ export const V18_ISEKAI_AND_DUNGEON_ECOLOGY_SPELLS_18 = Object.freeze({
       pacifiesDungeonCleanerBeetles: true,
       allyImmune: true
     },
-    description: '专注：《迷宫饭》生态熏香奇谋！点燃晒干苦艾、薄荷与岩盐草束在半径 4.2m 升起清香驱虫烟幕（不伤友军），对敌军造成 3d6 伤害；若目标为【群生软体活动铠甲】、寄居蟹宝箱怪或大蝎虫群，软体贝肉肌群当场麻痹松脱，额外承受 +2d6 伤害且护甲 AC 暴跌 -3！'
+    description: '专注：地下料理生态熏香奇谋！点燃晒干苦艾、薄荷与岩盐草束在半径 4.2m 升起清香驱虫烟幕（不伤友军），对敌军造成 3d6 伤害；若目标为群生软体活动铠甲、寄居蟹宝箱怪或大蝎虫群，软体贝肉肌群当场麻痹松脱，额外承受 +2d6 伤害且护甲等级降低 3 点！'
   }),
 
   spell_slime_gel_elastic_net: defineGrimoireSpell({
@@ -2778,7 +2780,7 @@ export const V18_ISEKAI_AND_DUNGEON_ECOLOGY_SPELLS_18 = Object.freeze({
       negatesCliffFallDamage: true,
       conductsLightningIntoGelShock: true
     },
-    description: '专注：催化浓缩史莱姆果冻蛋白在半径 4.0m 展开晶莹高弹凝胶网（slime_gel_net）——踏入其中的敌军力量豁免失败即被柔韧胶膜死死黏住束缚，而我方全队跃落该区域时可借果冻弹性 100% 抵消高崖坠落伤害！'
+    description: '专注：催化浓缩史莱姆果冻蛋白在半径 4.0m 展开晶莹高弹凝胶网——踏入其中的敌军力量豁免失败即被柔韧胶膜死死黏住束缚，而我方全队跃落该区域时可借果冻弹性完全抵消高崖坠落伤害！'
   }),
 
   spell_silver_mirror_aegis: defineGrimoireSpell({
@@ -2788,6 +2790,7 @@ export const V18_ISEKAI_AND_DUNGEON_ECOLOGY_SPELLS_18 = Object.freeze({
     level: 2,
     school: '防护',
     cost: 'reaction',
+    actionCost: 'reaction',
     range: 6.0,
     aoeRadius: 3.0,
     targetType: 'self',
@@ -2920,10 +2923,10 @@ export const V18_ISEKAI_AND_DUNGEON_ECOLOGY_SPELLS_18 = Object.freeze({
       grantsImmunityToFearCharmPoison: true,
       forbidsUndeadEntrySave: 'WIS'
     },
-    description: '专注：展开《百味魔物本草》记载的黄金乡翼狮餐桌守护结界（golden_banquet_sanctuary）——进食乃生者神圣之权，半径 5.0m 内全队立即恢复 2d8+4+施法修正生命值，持续期间完全免疫恐慌、魅惑与毒素，且恶灵邪魔踏入结界边缘必受圣光灼退！'
+    description: '专注：展开《地下食材手册》记载的丰饶餐桌守护结界——进食乃生者神圣之权，半径 5.0m 内全队立即恢复 2d8+4+施法修正生命值，持续期间完全免疫恐慌、魅惑与毒素，且恶灵邪魔踏入结界边缘必受圣光灼退！'
   }),
 
-  // -------------------- C. 异世界高阶魔导与勇者剑技魔法 (7) --------------------
+  // -------------------- C. 高阶星算魔导与誓约剑技魔法 (7) --------------------
   spell_almiraj_gale_blink_step: defineGrimoireSpell({
     id: 'spell_almiraj_gale_blink_step',
     name: '一角兔疾风瞬步',
@@ -3027,13 +3030,13 @@ export const V18_ISEKAI_AND_DUNGEON_ECOLOGY_SPELLS_18 = Object.freeze({
       manaAuroraWeatherBonusDice: '2d8',
       purifiesMiasma: true
     },
-    description: '牵引天穹翡翠紫魔素极光化作漫天星陨倾泻半径 4.8m 敌阵（自动避开友军且无视矮墙掩体），造成 5d8 力场轰炸并勾勒星辉轮廓；当大世界处于【异界魔素极光孢子潮】天象时，共鸣威能额外暴涨 +2d8！'
+    description: '牵引天穹翡翠紫极光化作漫天星陨倾泻半径 4.8m 敌阵（自动避开友军且无视矮墙掩体），造成 5d8 力场轰炸并勾勒星辉轮廓；当大世界处于极光孢子潮天象时，共鸣威能额外暴涨 +2d8！'
   }),
 
   spell_lagrange_hexagram_stasis: defineGrimoireSpell({
     id: 'spell_lagrange_hexagram_stasis',
     name: '星野六芒时空阻尼阵',
-    enName: 'Lagrange Hexagram Spacetime Stasis',
+    enName: 'Starfield Hexagram Spacetime Stasis',
     level: 4,
     school: '变化',
     cost: 'action',
@@ -3063,7 +3066,7 @@ export const V18_ISEKAI_AND_DUNGEON_ECOLOGY_SPELLS_18 = Object.freeze({
       stripsReaction: true,
       acPenalty: -2
     },
-    description: '专注：异界星算魔导士以六阶拉格朗日引力驻点方程在半径 5.0m 展开湛蓝几何六芒阵（lagrange_stasis_field），造成 4d8 力场重力压制；智力豁免失败者被彻底锁死次元跳跃与飞行、移速骤降至四分之一且丧失全部反应！'
+    description: '专注：观星算术魔导士以六阶引力驻点阵图在半径 5.0m 展开湛蓝几何六芒阵，造成 4d8 力场重力压制；智力豁免失败者被彻底锁死次元跳跃与飞行、移速骤降至四分之一且丧失全部反应！'
   }),
 
   spell_holy_sword_dawn_breaker: defineGrimoireSpell({
@@ -3100,7 +3103,7 @@ export const V18_ISEKAI_AND_DUNGEON_ECOLOGY_SPELLS_18 = Object.freeze({
       bonusDamageVsDemonArmyAndUndead: '2d8',
       allyImmune: true
     },
-    description: '晓光誓约勇者五环奥义：高举圣剑劈出撕裂夜幕的白金弧光剑气洪流，对前方扇形敌阵造成 7d8 光耀重创并震退 3.5m（对无头骑士杜拉汉等魔王军干部与亡灵邪魔额外追加 +2d8 破邪圣焰），一剑涤清【魔王蚀日绯红瘴雾】并化出神圣涤罪净土治愈友军！'
+    description: '晓光誓约圣剑五环奥义：高举圣剑劈出撕裂夜幕的白金弧光剑气洪流，对前方扇形敌阵造成 7d8 光耀重创并震退 3.5m（对旧军无头骑士凯索及亡灵邪魔额外追加 +2d8 破邪圣焰），一剑涤清蚀日绯红瘴雾并化出神圣涤罪净土治愈友军！'
   }),
 
   spell_crimson_dragon_furnace_breath: defineGrimoireSpell({
@@ -3136,7 +3139,7 @@ export const V18_ISEKAI_AND_DUNGEON_ECOLOGY_SPELLS_18 = Object.freeze({
       ignoresFireResistanceHalf: true,
       inflictsAcPenaltyOnFail: -2
     },
-    description: '解析深渊迷宫炎龙胸腔双燃料腺奥秘重构的五环龙息禁术：向前方 9.0m 宽阔扇形喷薄白炽熔金龙焰，造成 8d6 毁灭火焰伤害并烧熔敌军甲胄（AC -2），瞬间将沿途一切火油、松脂与蛛网引爆为炼狱火海！'
+    description: '解析深井炎龙胸腔双燃料腺奥秘重构的五环龙息禁术：向前方 9.0m 宽阔扇形喷薄白炽熔金龙焰，造成 8d6 毁灭火焰伤害并烧熔敌军甲胄（护甲等级降低 2 点），瞬间将沿途一切火油、松脂与蛛网引爆为炼狱火海！'
   }),
 
   spell_dullahan_twilight_judgment: defineGrimoireSpell({
@@ -3170,7 +3173,7 @@ export const V18_ISEKAI_AND_DUNGEON_ECOLOGY_SPELLS_18 = Object.freeze({
       grantsCasterSoulflameTempHp: 18,
       freezesGroundWithSoulflameSalt: true
     },
-    description: '逆转魔王军第七干部杜拉汉冥火权柄铸就的六环终极冥焰剑域：幽蓝极寒冥火剑影横扫半径 5.5m 敌群，造成 7d8 黯蚀重创、强制斩断豁免失败者的施法专注并令地面急冻结冰（ice），同时为施术者凝聚 2d8+6 守夜魂火护盾！'
+    description: '逆转无头骑士凯索冥火权柄铸就的六环终极冥焰剑域：幽蓝极寒冥火剑影横扫半径 5.5m 敌群，造成 7d8 黯蚀重创、强制斩断豁免失败者的施法专注并令地面急冻结冰，同时为施术者凝聚 2d8+6 守夜魂火护盾！'
   })
 });
 
@@ -3299,7 +3302,7 @@ export const V19_HIGH_CIRCLE_APEX_SPELLS_7_TO_9 = Object.freeze({
     vfxKind: 'frost',
     vfxSchoolId: 'frost_glacier',
     classes: ['druid', 'sorcerer', 'wizard'],
-    description: '八环极寒禁术：唤出拔地而起的蓝白微体素冰川尖碑群，造成 9d8 冷冻伤害（体质豁免减半）、脆化敌军重甲并冻结整片战场。'
+    description: '八环极寒禁术：唤出拔地而起的蓝白玄冰尖碑群，造成 9d8 冷冻伤害（体质豁免减半）、脆化敌军重甲并冻结整片战场。'
   }),
 
   meteor_swarm: defineGrimoireSpell({
@@ -3327,7 +3330,7 @@ export const V19_HIGH_CIRCLE_APEX_SPELLS_7_TO_9 = Object.freeze({
     vfxKind: 'fireball',
     vfxSchoolId: 'fire_cinder',
     classes: ['sorcerer', 'wizard'],
-    description: '九环传奇奥术天罚：撕裂苍穹坠落四颗熔岩微体素陨星，对半径 6.5m 敌阵造成受 D&D 5e 有界精度约束的 12d6 毁灭烈焰冲击并留下熔岩火海。'
+    description: '九环传奇奥术天罚：撕裂苍穹坠落四颗赤红熔岩陨星，对半径 6.5m 敌阵造成 12d6 毁灭烈焰冲击并留下熔岩火海。'
   }),
 
   mass_heal: defineGrimoireSpell({
@@ -3532,7 +3535,7 @@ export const SURFACE_DEFINITIONS = Object.freeze({
   }),
   hadar_void: Object.freeze({
     id: 'hadar_void',
-    name: '哈达深渊裂隙',
+    name: '黑潮暗域',
     colorHex: 0x1e1b4b,
     difficultTerrain: true,
     flammable: false,
@@ -3718,7 +3721,7 @@ export const ELEMENTAL_SURFACE_COMBOS = Object.freeze({
     colorHex: 0xff4500,
     icon: GRIMOIRE_ICON_KEYS.FIREBALL,
     vfxKind: 'fireball',
-    logText: '元素连锁：易燃蛛网遇火瞬间轰燃，化作 2d4 狂暴火海（raging_fire）吞没被困敌群！'
+    logText: '元素连锁：易燃蛛网遇火瞬间轰燃，化作 2d4 狂暴火海吞没被困敌群！'
   }),
 
   'water+Cold': Object.freeze({
@@ -3740,7 +3743,7 @@ export const ELEMENTAL_SURFACE_COMBOS = Object.freeze({
     colorHex: 0x90e0ef,
     icon: GRIMOIRE_ICON_KEYS.FROST,
     vfxKind: 'frost',
-    logText: '元素连锁：寒霜法术掠过积水，瞬间冻结成光滑冰面（slippery_ice），立足不稳者当场滑倒！'
+    logText: '元素连锁：寒霜法术掠过积水，瞬间冻结成光滑冰面，立足不稳者当场滑倒！'
   }),
 
   'ice+Fire': Object.freeze({
@@ -3762,7 +3765,7 @@ export const ELEMENTAL_SURFACE_COMBOS = Object.freeze({
     colorHex: 0xcbd5e1,
     icon: GRIMOIRE_ICON_KEYS.MISTY,
     vfxKind: 'misty_step',
-    logText: '元素连锁：烈焰炙烤坚冰骤然升腾起浓密蒸汽云（steam_cloud），遮蔽视线并浸湿区域内生物！'
+    logText: '元素连锁：烈焰炙烤坚冰骤然升腾起浓密蒸汽云，遮蔽视线并浸湿区域内生物！'
   }),
 
   'slippery_ice+Fire': Object.freeze({
@@ -3784,7 +3787,7 @@ export const ELEMENTAL_SURFACE_COMBOS = Object.freeze({
     colorHex: 0xcbd5e1,
     icon: GRIMOIRE_ICON_KEYS.MISTY,
     vfxKind: 'misty_step',
-    logText: '元素连锁：滑倒冰面遇火急速融化升腾为滚烫蒸汽云（steam_cloud），遮蔽远程视线并施加潮湿状态！'
+    logText: '元素连锁：滑倒冰面遇火急速融化升腾为滚烫蒸汽云，遮蔽远程视线并施加潮湿状态！'
   }),
 
   'water+Lightning': Object.freeze({
@@ -3808,7 +3811,7 @@ export const ELEMENTAL_SURFACE_COMBOS = Object.freeze({
     colorHex: 0x38bdf8,
     icon: GRIMOIRE_ICON_KEYS.LIGHTNING,
     vfxKind: 'thunderwave',
-    logText: '元素连锁：高压雷电贯入水洼，整片积水化作跳跃电弧（electrified_water），电击传导令体质豁免失败者陷入麻痹！'
+    logText: '元素连锁：高压雷电贯入水洼，整片积水化作跳跃电弧，电击传导令体质豁免失败者陷入麻痹！'
   }),
 
   'grease+Fire': Object.freeze({
@@ -3830,7 +3833,7 @@ export const ELEMENTAL_SURFACE_COMBOS = Object.freeze({
     colorHex: 0xf97316,
     icon: GRIMOIRE_ICON_KEYS.FIREBALL,
     vfxKind: 'fireball',
-    logText: '元素连锁：黏稠黑油遇火轰然爆裂，化作灼热炼狱油火海（oil_inferno），爆发 2d6 烈焰冲击！'
+    logText: '元素连锁：黏稠黑油遇火轰然爆裂，化作灼热炼狱油火海，爆发 2d6 烈焰冲击！'
   }),
 
   'blood+Cold': Object.freeze({
@@ -3852,7 +3855,7 @@ export const ELEMENTAL_SURFACE_COMBOS = Object.freeze({
     colorHex: 0x9f1239,
     icon: GRIMOIRE_ICON_KEYS.FROST,
     vfxKind: 'frost',
-    logText: '元素连锁：凛冽寒气将战场血泊冻结为猩红冻血冰面（frozen_blood），踏足者极易滑倒摔伤！'
+    logText: '元素连锁：凛冽寒气将战场血泊冻结为猩红冻血冰面，踏足者极易滑倒摔伤！'
   }),
 
   'entangling_vines+Fire': Object.freeze({
@@ -3874,7 +3877,7 @@ export const ELEMENTAL_SURFACE_COMBOS = Object.freeze({
     colorHex: 0xff4500,
     icon: GRIMOIRE_ICON_KEYS.FIREBALL,
     vfxKind: 'fireball',
-    logText: '元素连锁：纠缠藤蔓遇火猛烈燃烧，化作狂暴火海（raging_fire）炙烤区域内一切目标！'
+    logText: '元素连锁：纠缠藤蔓遇火猛烈燃烧，化作狂暴火海炙烤区域内一切目标！'
   }),
 
   'steam_cloud+Lightning': Object.freeze({
@@ -3896,7 +3899,7 @@ export const ELEMENTAL_SURFACE_COMBOS = Object.freeze({
     colorHex: 0x38bdf8,
     icon: GRIMOIRE_ICON_KEYS.LIGHTNING,
     vfxKind: 'thunderwave',
-    logText: '元素连锁：闪电贯穿潮湿蒸汽云，电离凝结为带电积水（electrified_water）！'
+    logText: '元素连锁：闪电贯穿潮湿蒸汽云，电离凝结为高压带电积水！'
   }),
 
   'frozen_blood+Fire': Object.freeze({
@@ -3918,7 +3921,7 @@ export const ELEMENTAL_SURFACE_COMBOS = Object.freeze({
     colorHex: 0x7f1d1d,
     icon: GRIMOIRE_ICON_KEYS.FIREBALL,
     vfxKind: 'firebolt',
-    logText: '元素连锁：火焰融化冻血冰层，地表重新化为湿滑血泊（blood）。'
+    logText: '元素连锁：火焰融化冻血冰层，地表重新化为湿滑血泊。'
   }),
 
   'rain+Lightning': Object.freeze({
@@ -3942,7 +3945,7 @@ export const ELEMENTAL_SURFACE_COMBOS = Object.freeze({
     colorHex: 0x38bdf8,
     icon: GRIMOIRE_ICON_KEYS.LIGHTNING,
     vfxKind: 'thunderwave',
-    logText: '元素连锁：瓢泼降雨与雷电交汇导电，落雷区积水瞬间化为高压麻痹电网（electrified_water）！'
+    logText: '元素连锁：瓢泼降雨与雷电交汇导电，落雷区积水瞬间化为高压麻痹水网！'
   }),
 
   'pine_resin+Fire': Object.freeze({
@@ -3964,7 +3967,7 @@ export const ELEMENTAL_SURFACE_COMBOS = Object.freeze({
     colorHex: 0xf97316,
     icon: GRIMOIRE_ICON_KEYS.FIREBALL,
     vfxKind: 'fireball',
-    logText: '元素连锁：高挥发松脂火油遇火剧烈轰爆，化作席卷战场的炼狱火海（oil_inferno），爆发 3d6 炽焰伤害！'
+    logText: '元素连锁：高挥发松脂火油遇火剧烈轰爆，化作席卷战场的炼狱火海，爆发 3d6 炽焰伤害！'
   }),
 
   'oil+Fire': Object.freeze({
@@ -3986,7 +3989,7 @@ export const ELEMENTAL_SURFACE_COMBOS = Object.freeze({
     colorHex: 0xf97316,
     icon: GRIMOIRE_ICON_KEYS.FIREBALL,
     vfxKind: 'fireball',
-    logText: '元素连锁：重质火油遇火轰然爆燃，化作灼热炼狱油火海（oil_inferno），爆发 2d6 烈焰冲击！'
+    logText: '元素连锁：重质火油遇火轰然爆燃，化作灼热炼狱油火海，爆发 2d6 烈焰冲击！'
   }),
 
   'ice+Bludgeoning': Object.freeze({
@@ -4010,7 +4013,7 @@ export const ELEMENTAL_SURFACE_COMBOS = Object.freeze({
     colorHex: 0x67e8f9,
     icon: GRIMOIRE_ICON_KEYS.FROST,
     vfxKind: 'frost',
-    logText: '元素连锁：重锤钝击轰碎凝霜冰层（shattered_ice），飞溅冰凌造成 2d6 伤害并震裂敌军甲胄（护甲 AC -2）！'
+    logText: '元素连锁：重锤钝击轰碎凝霜冰层，飞溅冰凌造成 2d6 伤害并震裂敌军甲胄（护甲等级降低 2 点）！'
   }),
 
   'slippery_ice+Bludgeoning': Object.freeze({
@@ -4034,7 +4037,7 @@ export const ELEMENTAL_SURFACE_COMBOS = Object.freeze({
     colorHex: 0x67e8f9,
     icon: GRIMOIRE_ICON_KEYS.FROST,
     vfxKind: 'frost',
-    logText: '元素连锁：沉重钝击砸崩滑倒冰面（shattered_ice），冰碴四溅造成 2d6 伤害并令敌群陷入破甲（AC -2）！'
+    logText: '元素连锁：沉重钝击砸崩滑倒冰面，冰碴四溅造成 2d6 伤害并令敌群陷入破甲（护甲等级降低 2 点）！'
   }),
 
   'frozen_blood+Bludgeoning': Object.freeze({
@@ -4058,7 +4061,7 @@ export const ELEMENTAL_SURFACE_COMBOS = Object.freeze({
     colorHex: 0x67e8f9,
     icon: GRIMOIRE_ICON_KEYS.FROST,
     vfxKind: 'frost',
-    logText: '元素连锁：重锤轰碎冻血冰面（shattered_ice），猩红冰刺迸裂并击穿目标护甲（AC -2）！'
+    logText: '元素连锁：重锤轰碎冻血冰面，猩红冰刺迸裂并击穿目标护甲（护甲等级降低 2 点）！'
   }),
 
   'necrotic_miasma+Radiant': Object.freeze({
@@ -4083,7 +4086,7 @@ export const ELEMENTAL_SURFACE_COMBOS = Object.freeze({
     colorHex: 0xfbbf24,
     icon: GRIMOIRE_ICON_KEYS.HEAL,
     vfxKind: 'sacred_flame',
-    logText: '元素连锁：光耀圣焰点燃死灵毒瘴，引发【净化圣炎反噬】（consecrated_ground），对敌军造成 3d6 光耀焚烧并治愈净化圈内友军！'
+    logText: '元素连锁：光耀圣焰点燃死灵毒瘴，引发净化圣炎反噬并化作神圣涤罪净土，对敌军造成 3d6 光耀焚烧并治愈净化圈内友军！'
   }),
 
   'necrotic_miasma+Thunder': Object.freeze({
@@ -4108,7 +4111,7 @@ export const ELEMENTAL_SURFACE_COMBOS = Object.freeze({
     colorHex: 0xfbbf24,
     icon: GRIMOIRE_ICON_KEYS.HEAL,
     vfxKind: 'sacred_flame',
-    logText: '元素连锁：圣钟轰鸣震碎死灵瘴气，化作【净化圣炎反噬】（consecrated_ground），反噬邪祟并涤清友军负面侵蚀！'
+    logText: '元素连锁：圣钟轰鸣震碎死灵瘴气，引发净化圣炎反噬并化作神圣涤罪净土，反噬邪祟并涤清友军负面侵蚀！'
   }),
 
   'poison_cloud+Radiant': Object.freeze({
@@ -4133,7 +4136,7 @@ export const ELEMENTAL_SURFACE_COMBOS = Object.freeze({
     colorHex: 0xfbbf24,
     icon: GRIMOIRE_ICON_KEYS.HEAL,
     vfxKind: 'sacred_flame',
-    logText: '元素连锁：光耀圣焰焚尽百草毒雾，化作【净化圣炎反噬】（consecrated_ground），灼伤敌群并治愈友军！'
+    logText: '元素连锁：光耀圣焰焚尽百草毒雾，引发净化圣炎反噬并化作神圣涤罪净土，灼伤敌群并治愈友军！'
   }),
 
   'deathfog+Radiant': Object.freeze({
@@ -4158,7 +4161,7 @@ export const ELEMENTAL_SURFACE_COMBOS = Object.freeze({
     colorHex: 0xfbbf24,
     icon: GRIMOIRE_ICON_KEYS.HEAL,
     vfxKind: 'sacred_flame',
-    logText: '元素连锁：璀璨圣光驱散冥钟死雾，爆发【净化圣炎反噬】（consecrated_ground），重创亡灵敌军并恢复友军生机！'
+    logText: '元素连锁：璀璨圣光驱散冥钟死雾，爆发净化圣炎反噬并化作神圣涤罪净土，重创亡灵敌军并恢复友军生机！'
   }),
 
   'deathfog+Thunder': Object.freeze({
@@ -4183,7 +4186,7 @@ export const ELEMENTAL_SURFACE_COMBOS = Object.freeze({
     colorHex: 0xfbbf24,
     icon: GRIMOIRE_ICON_KEYS.HEAL,
     vfxKind: 'sacred_flame',
-    logText: '元素连锁：梵钟音律震散冥钟死雾，爆发【净化圣炎反噬】（consecrated_ground）！'
+    logText: '元素连锁：梵钟音律震散冥钟死雾，爆发净化圣炎反噬并化作神圣涤罪净土！'
   })
 });
 

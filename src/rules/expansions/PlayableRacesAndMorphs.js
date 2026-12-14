@@ -1,7 +1,7 @@
 /**
  * src/rules/expansions/PlayableRacesAndMorphs.js
  * Chronicles of the Cinder Crown (《烬冠之门》)
- * D&D 5e Canonical Forgotten Realms / BG3 Playable Races (12 Races, 24 Subraces),
+ * CC-BY-4.0 SRD 5.1 & Original World Lexicon Playable Races (17 Races, 29 Subraces),
  * Tactical Racial Innate Actions, and 0.07m 3D Micro-Voxel Anatomical Head & Stature Morphs.
  *
  * Strict compliance: ZERO Unicode emojis anywhere; vector SVG icon keys only.
@@ -11,6 +11,22 @@ import {
   RaceAndSubraceBase,
   GLOBAL_CONTENT_REGISTRY
 } from '../../registry/PolymorphicBaseClasses.js';
+import {
+  defaultI18n,
+  resolveTerm
+} from '../../i18n/index.js';
+
+// Register canonical subrace & lineage lexicon aliases on defaultI18n (read-only on src/i18n/**)
+defaultI18n.registerLexiconAlias('race.deep_gnome', 'race.saltcave_gnome');
+defaultI18n.registerLexiconAlias('deep_gnome', 'race.saltcave_gnome');
+defaultI18n.registerLexiconAlias('clifferry_folk', 'race.clifferry_folk');
+defaultI18n.registerLexiconAlias('lampborn', 'race.lampborn');
+defaultI18n.registerLexiconAlias('ridgeborn', 'race.ridgeborn');
+defaultI18n.registerLexiconAlias('catfolk', 'race.catfolk');
+defaultI18n.registerLexiconAlias('woodland_giant', 'race.woodland_giant');
+defaultI18n.registerLexiconAlias('veinsilver', 'material.veinsilver');
+defaultI18n.registerLexiconAlias('mithral', 'material.veinsilver');
+defaultI18n.registerLexiconAlias('mithral_ingot', 'material.veinsilver');
 
 export const RACIAL_VOXEL_SIZE = 0.07;
 
@@ -43,9 +59,18 @@ export const ALLOWED_VECTOR_ICONS = Object.freeze({
 export class PlayableRaceDefinition extends RaceAndSubraceBase {
   constructor(config = {}) {
     super(config);
+    this.nameZh = config.nameZh || this.name;
+    this.lexiconKey = config.lexiconKey || null;
     this.bonusSkills = Array.isArray(config.bonusSkills) ? [...config.bonusSkills] : [];
     this.bonusHpPerLevel = Number(config.bonusHpPerLevel ?? 0);
     this.mechanics = { ...(config.mechanics || {}) };
+    if (Array.isArray(this.subraces)) {
+      for (const sr of this.subraces) {
+        if (sr && typeof sr === 'object' && !sr.nameZh) {
+          sr.nameZh = sr.name;
+        }
+      }
+    }
   }
 
   applyToCharacter(characterSheet, subraceId = null) {
@@ -106,7 +131,7 @@ export class PlayableRaceDefinition extends RaceAndSubraceBase {
     const rm = characterSheet.racialMechanics;
     if (rm.otherworldLanguageComprehension) {
       if (!Array.isArray(characterSheet.knownLanguages)) characterSheet.knownLanguages = [];
-      for (const lang of ['通用语', '精灵语', '矮人语', '古黄金乡铭文', '异界星门通译']) {
+      for (const lang of ['通用语', '精灵语', '矮人语', '古黄金乡铭文', '古星门通译']) {
         if (!characterSheet.knownLanguages.includes(lang)) {
           characterSheet.knownLanguages.push(lang);
         }
@@ -237,7 +262,7 @@ export const RACIAL_INNATE_ACTIONS = Object.freeze({
     durationTurns: 10,
     targetType: 'self',
     concentration: false,
-    description: '附赠动作：解放阿斯莫神圣本源，背后展开无形璀璨光翼持续 10 回合，免疫地形跌落阻碍，且每回合首次攻击或法术额外迸发 1d8 光耀伤害（长休恢复）。'
+    description: '附赠动作：唤醒灯裔心灯本源，背后展开无形璀璨光翼持续 10 回合，免疫地形跌落阻碍，且每回合首次攻击或法术额外迸发 1d8 光耀伤害（长休恢复）。'
   }),
 
   stones_endurance: Object.freeze({
@@ -260,7 +285,7 @@ export const RACIAL_INNATE_ACTIONS = Object.freeze({
     saveAbility: null,
     targetType: 'self',
     concentration: false,
-    description: '反应：遭受敌方命中受伤瞬间，唤醒歌利亚高山巨裔岩肤，立即减免 1d12 + 体质调整值点即将承受的伤害（短休恢复）。'
+    description: '反应：遭受敌方命中受伤瞬间，唤醒山岭巨裔岩肤，立即减免 1d12 + 体质调整值点即将承受的伤害（短休恢复）。'
   }),
 
   duergar_enlarge: Object.freeze({
@@ -284,7 +309,7 @@ export const RACIAL_INNATE_ACTIONS = Object.freeze({
     durationTurns: 10,
     targetType: 'self',
     concentration: true,
-    description: '附赠动作：激发幽暗地域灰矮人灵能使躯体倍增，力量检定、推击与力量豁免获得优势，且一切近战武器命中额外造成 +1d4 伤害（长休恢复）。'
+    description: '附赠动作：激发下界灰矮人灵能使躯体倍增，力量检定、推击与力量豁免获得优势，且一切近战武器命中额外造成 +1d4 伤害（长休恢复）。'
   }),
 
   drow_faerie_fire: Object.freeze({
@@ -363,8 +388,8 @@ export const RACIAL_INNATE_ACTIONS = Object.freeze({
 
   zariel_wrathful_smite: Object.freeze({
     id: 'zariel_wrathful_smite',
-    name: '扎瑞尔忿怒斩',
-    enName: 'Zariel Wrathful Smite',
+    name: '裂烬忿怒斩',
+    enName: 'Riftcinder Wrathful Smite',
     icon: ALLOWED_VECTOR_ICONS.SWORD,
     category: 'racial',
     level: 0,
@@ -381,13 +406,13 @@ export const RACIAL_INNATE_ACTIONS = Object.freeze({
     inflictsCondition: 'frightened',
     targetType: 'enemy',
     concentration: true,
-    description: '阿弗纳斯血战圣斩：近战重劈附加 1d6 心灵炼狱伤害，并迫使目标进行感知豁免，失败者陷入恐慌且无法靠近（长休恢复）。'
+    description: '灰烬裂隙古约战技：近战重劈附加 1d6 心灵灼痛伤害，并迫使目标进行感知豁免，失败者陷入恐慌且无法靠近（长休恢复）。'
   }),
 
   gith_psionic_jump: Object.freeze({
     id: 'gith_psionic_jump',
-    name: '灵能大步跳跃',
-    enName: 'Githyanki Psionic Jump',
+    name: '乘风纵跃',
+    enName: 'Clifferry Windleap',
     icon: ALLOWED_VECTOR_ICONS.MISTY,
     category: 'racial',
     level: 0,
@@ -404,7 +429,7 @@ export const RACIAL_INNATE_ACTIONS = Object.freeze({
     jumpMultiplier: 3.0,
     targetType: 'self',
     concentration: false,
-    description: '附赠动作：以星界念力强化双腿，本次跳跃距离翻至三倍（最高直跃 13.5m 高台、断桥或钟楼横梁，长休恢复）。'
+    description: '附赠动作：以崖渡秘传念力强化双腿，本次跳跃距离翻至三倍（最高直跃 13.5m 高台、断桥或钟楼横梁，长休恢复）。'
   }),
 
   aasimar_healing_hands: Object.freeze({
@@ -451,7 +476,7 @@ export const RACIAL_INNATE_ACTIONS = Object.freeze({
     durationTurns: 2,
     targetType: 'self',
     concentration: false,
-    description: '附赠动作：激发异界银狼夜猎血统，持续 2 回合移动速度爆发提升 +4.5m，夜间听音与嗅觉锁定使下一次近战攻击附带 +1d6 穿刺伤害（短休恢复）。'
+    description: '附赠动作：激发北境银狼夜猎血统，持续 2 回合移动速度爆发提升 +4.5m，夜间听音与嗅觉锁定使下一次近战攻击附带 +1d6 穿刺伤害（短休恢复）。'
   }),
 
   ambercat_nimble_pounce: Object.freeze({
@@ -530,8 +555,8 @@ export const RACIAL_INNATE_ACTIONS = Object.freeze({
 
   star_traveler_true_eye: Object.freeze({
     id: 'star_traveler_true_eye',
-    name: '异界真眼破妄直觉',
-    enName: 'Otherworld True-Eye Appraisal',
+    name: '星门洞微直觉',
+    enName: 'Stargate True-Eye Appraisal',
     icon: ALLOWED_VECTOR_ICONS.EYE,
     category: 'racial',
     level: 0,
@@ -561,26 +586,27 @@ export const RACIAL_INNATE_ACTIONS = Object.freeze({
  *   githyanki (0) + aasimar (1) + goliath (0) = 12 Races, 24 Subraces.
  */
 const RAW_RACE_DEFINITIONS = {
-  // 1. 剑湾人类 (2 Subraces: 河谷民 / 科米尔贵族)
+  // 1. 人类 (2 Subraces: 河谷民 / 王畿世家)
   human: new PlayableRaceDefinition({
     id: 'human',
-    name: '剑湾人类',
-    nameEn: 'Sword Coast Human',
+    lexiconKey: 'race.human',
+    name: resolveTerm('race.human'),
+    nameEn: resolveTerm('race.human', { locale: 'en-US' }),
     icon: ALLOWED_VECTOR_ICONS.CROWN,
-    tags: ['humanoid', 'sword_coast', 'versatile'],
+    tags: ['humanoid', 'longbay_coast', 'versatile'],
     moveSpeed: 9.0,
     darkvision: 0,
     abilityBonuses: { STR: 1, DEX: 1, CON: 1, INT: 1, WIS: 1, CHA: 1 },
     bonusSkills: ['察觉'],
     resistances: [],
     innateActions: [],
-    dialogueTag: '[剑湾人类]',
+    dialogueTag: `[${resolveTerm('race.human')}]`,
     passiveTraits: [
       '凡俗适应：六项基础属性各 +1，额外习得一项技能熟练项。',
-      '剑湾民兵素养：受过边地卫戍训练，通晓轻甲、盾牌与长柄军械，行囊负重上限提升 25%。'
+      '边城卫戍素养：受过边地卫戍训练，通晓轻甲、盾牌与长柄军械，行囊负重上限提升 25%。'
     ],
     mechanics: { carryWeightMultiplier: 1.25, extraSkillChoice: 1 },
-    lore: '遍布剑湾港城、碎石河谷与科米尔王国的凡俗子民，寿命虽短却在灰烬乱世中最具韧性与野心。',
+    lore: `遍布${resolveTerm('region.longbay_coast')}诸港、${resolveTerm('region.seven_river_vales')}与${resolveTerm('city.dawncrest')}周边的凡俗子民，寿命虽短却在乱世中最具韧性与闯劲。`,
     voxelMorph: {
       heightScale: 1.0,
       widthScale: 1.0,
@@ -598,13 +624,13 @@ const RAW_RACE_DEFINITIONS = {
         id: 'heartlands_human',
         parentRaceId: 'human',
         name: '河谷民',
-        nameEn: 'Heartlands Dalefolk',
+        nameEn: 'Rivervale Folk',
         icon: ALLOWED_VECTOR_ICONS.BOW,
         abilityBonuses: {},
         bonusSkills: ['察觉', '运动'],
         dialogueTag: '[河谷民]',
         passiveTraits: [
-          '谷地拓荒韧性：常年与霜松峡谷的洪峰和劫掠者周旋，额外精通《运动》，短休额外恢复 +2 生命值。'
+          '河谷拓荒韧性：常年与霜松峡谷的洪峰和匪帮周旋，额外精通《运动》，短休额外恢复 +2 生命值。'
         ],
         mechanics: { shortRestBonusHp: 2 },
         voxelMorph: { skinHex: 0xd5a07a, hairHex: 0x4a3525 }
@@ -612,14 +638,14 @@ const RAW_RACE_DEFINITIONS = {
       {
         id: 'cormyr_noble_human',
         parentRaceId: 'human',
-        name: '科米尔贵族',
-        nameEn: 'Cormyrean Noble',
+        name: '王畿世家',
+        nameEn: 'Crownlands Noble',
         icon: ALLOWED_VECTOR_ICONS.CROWN,
         abilityBonuses: { CHA: 2 },
         bonusSkills: ['游说', '洞悉'],
-        dialogueTag: '[科米尔贵族]',
+        dialogueTag: '[王畿世家]',
         passiveTraits: [
-          '紫龙王庭家训：魅力提升至 +2，精通《游说》与《洞悉》，面对城邦官吏、骑士团与大商行交涉具有门第威信。'
+          '晨辉门第家训：魅力提升至 +2，精通《游说》与《洞悉》，面对城邦官吏、骑士团与大商行交涉具有门第威信。'
         ],
         mechanics: { nobleEtiquetteBonus: 2 },
         voxelMorph: { skinHex: 0xe6be9a, hairHex: 0x1e1b18 }
@@ -630,8 +656,9 @@ const RAW_RACE_DEFINITIONS = {
   // 2. 精灵 (3 Subraces: high_elf / wood_elf / drow)
   elf: new PlayableRaceDefinition({
     id: 'elf',
-    name: '精灵',
-    nameEn: 'Elf',
+    lexiconKey: 'race.elf',
+    name: resolveTerm('race.elf'),
+    nameEn: resolveTerm('race.elf', { locale: 'en-US' }),
     icon: ALLOWED_VECTOR_ICONS.BOW,
     tags: ['humanoid', 'elf', 'fey_ancestry'],
     moveSpeed: 9.0,
@@ -647,7 +674,7 @@ const RAW_RACE_DEFINITIONS = {
       '敏锐感官：天生获得《察觉》技能熟练项；4 小时出神冥想即可完成长休。'
     ],
     mechanics: { feyAncestry: true, immuneMagicalSleep: true, charmSaveAdvantage: true },
-    lore: '流淌妖精荒野古老余韵的长寿种族，感官敏锐如林间清风，对魔网涟漪与岁月遗迹有着超然洞察。',
+    lore: '流淌古老森林余韵的长寿种族，感官敏锐如林间清风，对灵脉涟漪与岁月遗迹有着超然洞察。',
     voxelMorph: {
       heightScale: 1.0,
       widthScale: 0.96,
@@ -700,19 +727,20 @@ const RAW_RACE_DEFINITIONS = {
       {
         id: 'drow',
         parentRaceId: 'elf',
-        name: '卓尔精灵',
-        nameEn: 'Drow',
+        lexiconKey: 'race.drow',
+        name: resolveTerm('race.drow'),
+        nameEn: resolveTerm('race.drow', { locale: 'en-US' }),
         icon: ALLOWED_VECTOR_ICONS.EYE,
         abilityBonuses: { CHA: 1 },
         moveSpeed: 9.0,
         darkvision: 24.0,
         bonusSkills: ['威吓'],
         innateActions: ['drow_faerie_fire', 'drow_darkness'],
-        dialogueTag: '[卓尔]',
+        dialogueTag: `[${resolveTerm('race.drow')}]`,
         passiveTraits: [
-          '高级黑暗视觉 24m：看穿幽暗地域最深邃的黑暗。',
+          `高级黑暗视觉 24m：看穿${resolveTerm('region.underlands')}最深邃的黑暗。`,
           '卓尔天生魔法：魅力 +1，掌握《卓尔妖火术》与《卓尔黑暗术》。',
-          '幽暗地域威慑：解锁专属 [卓尔] 威慑对话标签，地表匪帮与地精闻风胆寒。'
+          `${resolveTerm('region.underlands')}威慑：解锁专属 [${resolveTerm('race.drow')}] 威慑对话标签，地表匪帮与地精闻风胆寒。`
         ],
         mechanics: { underdarkIntimidationAdvantage: true },
         voxelMorph: { skinHex: 0x524c68, hairHex: 0xf1f5f9, eyeHex: 0xef4444, earType: 'drow_long' }
@@ -723,8 +751,9 @@ const RAW_RACE_DEFINITIONS = {
   // 3. 矮人 (3 Subraces: shield_dwarf / gold_dwarf / duergar)
   dwarf: new PlayableRaceDefinition({
     id: 'dwarf',
-    name: '矮人',
-    nameEn: 'Dwarf',
+    lexiconKey: 'race.dwarf',
+    name: resolveTerm('race.dwarf'),
+    nameEn: resolveTerm('race.dwarf', { locale: 'en-US' }),
     icon: ALLOWED_VECTOR_ICONS.ANVIL,
     tags: ['humanoid', 'dwarf', 'stout'],
     moveSpeed: 7.5,
@@ -757,29 +786,29 @@ const RAW_RACE_DEFINITIONS = {
       {
         id: 'shield_dwarf',
         parentRaceId: 'dwarf',
-        name: '盾矮人',
-        nameEn: 'Shield Dwarf',
+        name: '山地矮人',
+        nameEn: 'Mountain Dwarf',
         icon: ALLOWED_VECTOR_ICONS.SHIELD,
         abilityBonuses: { STR: 2 },
         darkvision: 18.0,
         dialogueTag: '[盾矮人]',
         passiveTraits: [
-          '北地山岳武备：力量 +2，通晓轻甲与中甲，手持战锤与重盾据守隘口时稳若磐石。'
+          '山岳武备：力量 +2，通晓轻甲与中甲，手持战锤与重盾据守隘口时稳若磐石。'
         ],
         voxelMorph: { heightScale: 0.86, widthScale: 0.96, hairHex: 0x7c2d12, beardType: 'dwarf_braided' }
       },
       {
         id: 'gold_dwarf',
         parentRaceId: 'dwarf',
-        name: '金矮人',
-        nameEn: 'Gold Dwarf',
+        name: '丘陵矮人',
+        nameEn: 'Hill Dwarf',
         icon: ALLOWED_VECTOR_ICONS.CROWN,
         abilityBonuses: { WIS: 1 },
         bonusHpPerLevel: 1,
         darkvision: 18.0,
-        dialogueTag: '[金矮人]',
+        dialogueTag: '[丘陵矮人]',
         passiveTraits: [
-          '金矮人坚韧：感知 +1，初始最大生命值 +1，且每升一级额外再获得 +1 最大生命值。'
+          '丘陵坚韧：感知 +1，初始最大生命值 +1，且每升一级额外再获得 +1 最大生命值。'
         ],
         mechanics: { dwarvenToughnessHpPerLevel: 1 },
         voxelMorph: { heightScale: 0.86, widthScale: 0.96, skinHex: 0xc68b59, hairHex: 0x1c1917, beardType: 'dwarf_braided' }
@@ -787,8 +816,9 @@ const RAW_RACE_DEFINITIONS = {
       {
         id: 'duergar',
         parentRaceId: 'dwarf',
-        name: '灰矮人',
-        nameEn: 'Duergar',
+        lexiconKey: 'race.duergar',
+        name: resolveTerm('race.duergar'),
+        nameEn: resolveTerm('race.duergar', { locale: 'en-US' }),
         icon: ALLOWED_VECTOR_ICONS.ANVIL,
         abilityBonuses: { STR: 1 },
         darkvision: 24.0,
@@ -811,11 +841,12 @@ const RAW_RACE_DEFINITIONS = {
     ]
   }),
 
-  // 4. 提夫林 (3 Subraces: asmodeus_tiefling / mephistopheles_tiefling / zariel_tiefling)
+  // 4. 提夫林 (3 Subraces: 烬渊提夫林 / 霜烬提夫林 / 裂锋提夫林)
   tiefling: new PlayableRaceDefinition({
     id: 'tiefling',
-    name: '提夫林',
-    nameEn: 'Tiefling',
+    lexiconKey: 'race.tiefling',
+    name: resolveTerm('race.tiefling'),
+    nameEn: resolveTerm('race.tiefling', { locale: 'en-US' }),
     icon: ALLOWED_VECTOR_ICONS.ELDRITCH,
     tags: ['humanoid', 'tiefling', 'infernal_legacy'],
     moveSpeed: 9.0,
@@ -824,13 +855,13 @@ const RAW_RACE_DEFINITIONS = {
     bonusSkills: [],
     resistances: ['Fire'],
     innateActions: [],
-    dialogueTag: '[提夫林]',
+    dialogueTag: `[${resolveTerm('race.tiefling')}]`,
     passiveTraits: [
       '黑暗视觉 18m：双眸映照余烬微光，无惧暗夜。',
-      '炼狱抗性：天生拥有火焰伤害抗性，所受火焰伤害减半。'
+      '余烬抗性：天生拥有火焰伤害抗性，所受火焰伤害减半。'
     ],
     mechanics: { infernalBloodline: true },
-    lore: '额生盘角、血脉烙印九狱古契的异裔旅者，在凡人的偏见夹缝中淬炼出冷冽魅力与炼狱秘火。',
+    lore: '额生盘角、血脉烙印灰烬裂隙与烬渊古约的异裔旅者，在世人偏见的夹缝中淬炼出冷冽风采与余烬秘火。',
     voxelMorph: {
       heightScale: 1.0,
       widthScale: 1.0,
@@ -847,43 +878,43 @@ const RAW_RACE_DEFINITIONS = {
       {
         id: 'asmodeus_tiefling',
         parentRaceId: 'tiefling',
-        name: '阿斯摩蒂尔斯提夫林',
-        nameEn: 'Asmodeus Tiefling',
+        name: '烬渊提夫林',
+        nameEn: 'Cindervault Tiefling',
         icon: ALLOWED_VECTOR_ICONS.FIREBALL,
         abilityBonuses: { INT: 1 },
         innateActions: ['hellish_rebuke'],
-        dialogueTag: '[阿斯摩蒂尔斯提夫林]',
+        dialogueTag: '[烬渊提夫林]',
         passiveTraits: [
-          '奈瑟斯炼狱遗赠：智力 +1，天生掌握反应法术《炼狱叱喝》（每次长休可免费触发一次火焰反噬）。'
+          '烬渊古约遗赠：智力 +1，天生掌握反应法术《炼狱叱喝》（每次长休可免费触发一次火焰反噬）。'
         ],
         voxelMorph: { skinHex: 0xb91c1c, hornType: 'tiefling_swept', eyeHex: 0xfbbf24 }
       },
       {
         id: 'mephistopheles_tiefling',
         parentRaceId: 'tiefling',
-        name: '梅菲斯特提夫林',
-        nameEn: 'Mephistopheles Tiefling',
+        name: '霜烬提夫林',
+        nameEn: 'Frostcinder Tiefling',
         icon: ALLOWED_VECTOR_ICONS.ELDRITCH,
         abilityBonuses: { INT: 1 },
         innateActions: ['fire_bolt', 'scorching_ray'],
-        dialogueTag: '[梅菲斯特提夫林]',
+        dialogueTag: '[霜烬提夫林]',
         passiveTraits: [
-          '卡尼亚奥火遗赠：智力 +1，天生习得《火焰箭》与三发《灼热射线》，精研九狱秘法。'
+          '裂隙奥火遗赠：智力 +1，天生习得《火焰箭》与三发《灼热射线》，精研烬渊秘法。'
         ],
         voxelMorph: { skinHex: 0x6d28d9, hornType: 'tiefling_ram', eyeHex: 0x38bdf8 }
       },
       {
         id: 'zariel_tiefling',
         parentRaceId: 'tiefling',
-        name: '扎瑞尔提夫林',
-        nameEn: 'Zariel Tiefling',
+        name: '裂锋提夫林',
+        nameEn: 'Riftblade Tiefling',
         icon: ALLOWED_VECTOR_ICONS.SWORD,
         abilityBonuses: { STR: 1 },
         bonusSkills: ['威吓'],
         innateActions: ['zariel_wrathful_smite'],
-        dialogueTag: '[扎瑞尔提夫林]',
+        dialogueTag: '[裂锋提夫林]',
         passiveTraits: [
-          '阿弗纳斯血战遗武：力量 +1，获得《威吓》熟练，天生掌握震慑心魄的《扎瑞尔忿怒斩》。'
+          '灰烬裂隙遗武：力量 +1，获得《威吓》熟练，天生掌握震慑心魄的《裂烬忿怒斩》。'
         ],
         voxelMorph: { skinHex: 0x991b1b, hornType: 'tiefling_ram', eyeHex: 0xff5722 }
       }
@@ -893,8 +924,9 @@ const RAW_RACE_DEFINITIONS = {
   // 5. 龙裔 (4 Subraces: red_dragonborn / blue_dragonborn / silver_dragonborn / bronze_dragonborn)
   dragonborn: new PlayableRaceDefinition({
     id: 'dragonborn',
-    name: '龙裔',
-    nameEn: 'Dragonborn',
+    lexiconKey: 'race.dragonborn',
+    name: resolveTerm('race.dragonborn'),
+    nameEn: resolveTerm('race.dragonborn', { locale: 'en-US' }),
     icon: ALLOWED_VECTOR_ICONS.FIREBALL,
     tags: ['humanoid', 'dragonborn', 'draconic'],
     moveSpeed: 9.0,
@@ -978,7 +1010,7 @@ const RAW_RACE_DEFINITIONS = {
         innateActions: ['dragon_breath_cold'],
         dialogueTag: '[银龙裔]',
         passiveTraits: [
-          '秘银霜鳞：拥有冷冻伤害抗性，获得战术吐息动作《银龙寒霜吐息》（4.5m 锥形 2d6 冷冻）。'
+          '青纹霜鳞：拥有冷冻伤害抗性，获得战术吐息动作《银龙寒霜吐息》（4.5m 锥形 2d6 冷冻）。'
         ],
         voxelMorph: {
           heightScale: 1.12,
@@ -1017,8 +1049,9 @@ const RAW_RACE_DEFINITIONS = {
   // 6. 半兽人 (Savage Attacks + Relentless Endurance, 0 Subraces)
   half_orc: new PlayableRaceDefinition({
     id: 'half_orc',
-    name: '半兽人',
-    nameEn: 'Half-Orc',
+    lexiconKey: 'race.half_orc',
+    name: resolveTerm('race.half_orc'),
+    nameEn: resolveTerm('race.half_orc', { locale: 'en-US' }),
     icon: ALLOWED_VECTOR_ICONS.SWORD,
     tags: ['humanoid', 'half_orc', 'relentless'],
     moveSpeed: 9.0,
@@ -1057,8 +1090,9 @@ const RAW_RACE_DEFINITIONS = {
   // 7. 半身人 (2 Subraces: lightfoot_halfling / strongheart_halfling)
   halfling: new PlayableRaceDefinition({
     id: 'halfling',
-    name: '半身人',
-    nameEn: 'Halfling',
+    lexiconKey: 'race.halfling',
+    name: resolveTerm('race.halfling'),
+    nameEn: resolveTerm('race.halfling', { locale: 'en-US' }),
     icon: ALLOWED_VECTOR_ICONS.MISTY,
     tags: ['humanoid', 'halfling', 'small', 'lucky'],
     moveSpeed: 7.5,
@@ -1128,8 +1162,9 @@ const RAW_RACE_DEFINITIONS = {
   // 8. 侏儒 (3 Subraces: rock_gnome / forest_gnome / deep_gnome)
   gnome: new PlayableRaceDefinition({
     id: 'gnome',
-    name: '侏儒',
-    nameEn: 'Gnome',
+    lexiconKey: 'race.gnome',
+    name: resolveTerm('race.gnome'),
+    nameEn: resolveTerm('race.gnome', { locale: 'en-US' }),
     icon: ALLOWED_VECTOR_ICONS.EYE,
     tags: ['humanoid', 'gnome', 'small', 'cunning'],
     moveSpeed: 7.5,
@@ -1163,7 +1198,7 @@ const RAW_RACE_DEFINITIONS = {
       {
         id: 'rock_gnome',
         parentRaceId: 'gnome',
-        name: '岩石侏儒',
+        name: '岩侏儒',
         nameEn: 'Rock Gnome',
         icon: ALLOWED_VECTOR_ICONS.ANVIL,
         abilityBonuses: { CON: 1 },
@@ -1179,7 +1214,7 @@ const RAW_RACE_DEFINITIONS = {
       {
         id: 'forest_gnome',
         parentRaceId: 'gnome',
-        name: '森林侏儒',
+        name: '林地侏儒',
         nameEn: 'Forest Gnome',
         icon: ALLOWED_VECTOR_ICONS.BOW,
         abilityBonuses: { DEX: 1 },
@@ -1194,13 +1229,14 @@ const RAW_RACE_DEFINITIONS = {
       {
         id: 'deep_gnome',
         parentRaceId: 'gnome',
-        name: '深渊侏儒',
-        nameEn: 'Deep Gnome (Svirfneblin)',
+        lexiconKey: 'race.saltcave_gnome',
+        name: resolveTerm('race.deep_gnome'),
+        nameEn: resolveTerm('race.deep_gnome', { locale: 'en-US' }),
         icon: ALLOWED_VECTOR_ICONS.EYE,
         abilityBonuses: { DEX: 1 },
         darkvision: 24.0,
         bonusSkills: ['隐匿'],
-        dialogueTag: '[深渊侏儒]',
+        dialogueTag: `[${resolveTerm('race.deep_gnome')}]`,
         passiveTraits: [
           '高级黑暗视觉 24m & 岩色伪装：敏捷 +1，在岩石峡谷与地下城潜行时《隐匿》检定具有优势。'
         ],
@@ -1219,8 +1255,9 @@ const RAW_RACE_DEFINITIONS = {
   // 9. 半精灵 (3 Subraces: high_half_elf / wood_half_elf / drow_half_elf)
   half_elf: new PlayableRaceDefinition({
     id: 'half_elf',
-    name: '半精灵',
-    nameEn: 'Half-Elf',
+    lexiconKey: 'race.half_elf',
+    name: resolveTerm('race.half_elf'),
+    nameEn: resolveTerm('race.half_elf', { locale: 'en-US' }),
     icon: ALLOWED_VECTOR_ICONS.HEAL,
     tags: ['humanoid', 'half_elf', 'fey_ancestry'],
     moveSpeed: 9.0,
@@ -1259,7 +1296,7 @@ const RAW_RACE_DEFINITIONS = {
         innateActions: ['fire_bolt'],
         dialogueTag: '[高等半精灵]',
         passiveTraits: [
-          '银月奥术余韵：继承高等精灵血统，天生掌握塑能戏法《火焰箭》。'
+          '白桦奥术余韵：继承高等精灵血统，天生掌握塑能戏法《火焰箭》。'
         ],
         voxelMorph: { hairHex: 0xd97706, earType: 'half_elf_pointed' }
       },
@@ -1294,30 +1331,31 @@ const RAW_RACE_DEFINITIONS = {
     ]
   }),
 
-  // 10. 吉斯洋基人 (Astral Knowledge + Psionic Jump + Misty Step, 0 Subraces)
+  // 10. 崖渡人 (Clifferry Folk: Windleap + Misty Step, 0 Subraces)
   githyanki: new PlayableRaceDefinition({
     id: 'githyanki',
-    name: '吉斯洋基人',
-    nameEn: 'Githyanki',
+    lexiconKey: 'race.clifferry_folk',
+    name: resolveTerm('race.clifferry_folk'),
+    nameEn: resolveTerm('race.clifferry_folk', { locale: 'en-US' }),
     icon: ALLOWED_VECTOR_ICONS.ELDRITCH,
-    tags: ['humanoid', 'githyanki', 'astral', 'psionic'],
+    tags: ['humanoid', 'clifferry_folk', 'psionic'],
     moveSpeed: 9.0,
     darkvision: 0,
     abilityBonuses: { STR: 2, INT: 1 },
     bonusSkills: ['奥术', '运动'],
     resistances: ['Psychic'],
     innateActions: ['gith_psionic_jump', 'misty_step'],
-    dialogueTag: '[吉斯洋基人]',
+    dialogueTag: `[${resolveTerm('race.clifferry_folk')}]`,
     passiveTraits: [
-      '星界知识 Astral Knowledge：可汲取星界海先祖记忆，随时切换获得任一属性名下全部技能的熟练加成。',
-      '吉斯洋基灵能：力量 +2，智力 +1，拥有心灵伤害抗性，天生掌握《灵能大步跳跃》与空间折跃《迷踪步》。',
-      '红龙骑士武艺：通晓轻甲、中甲以及短剑、长剑与巨剑。'
+      `潮崖古识：可汲取${resolveTerm('city.clifferry')}历代航海与剑谱记忆，随时切换获得任一属性名下全部技能的熟练加成。`,
+      '崖渡念力：力量 +2，智力 +1，拥有心灵伤害抗性，天生掌握《乘风纵跃》与空间折跃《迷踪步》。',
+      '海崖剑士武艺：通晓轻甲、中甲以及短剑、长剑与巨剑。'
     ],
     mechanics: {
       astralKnowledgeAllSkillsSwitch: true,
       psionicMobility: true
     },
-    lore: '自星界海图纳拉斯堡垒降临物质位面的冷酷灵能战士，视夺心魔为死敌，念动之间即可折跃高崖。',
+    lore: `世居${resolveTerm('region.longbay_coast')}${resolveTerm('city.clifferry')}绝壁栈道的冷峻剑士氏族，常年猎杀深雾中的${resolveTerm('creature.dreammoth')}，念动之间即可借风折跃千仞高崖。`,
     voxelMorph: {
       heightScale: 1.02,
       widthScale: 0.94,
@@ -1333,30 +1371,31 @@ const RAW_RACE_DEFINITIONS = {
     subraces: []
   }),
 
-  // 11. 阿斯莫 (Celestial Resistance + Healing Hands + Radiant Soul, 1 Subrace -> Total 24 Subraces)
+  // 11. 灯裔 (Lampborn: Radiant Resistance + Healing Hands + Radiant Wings, 1 Subrace)
   aasimar: new PlayableRaceDefinition({
     id: 'aasimar',
-    name: '阿斯莫',
-    nameEn: 'Aasimar',
+    lexiconKey: 'race.lampborn',
+    name: resolveTerm('race.lampborn'),
+    nameEn: resolveTerm('race.lampborn', { locale: 'en-US' }),
     icon: ALLOWED_VECTOR_ICONS.CROWN,
-    tags: ['humanoid', 'aasimar', 'celestial'],
+    tags: ['humanoid', 'lampborn', 'celestial'],
     moveSpeed: 9.0,
     darkvision: 18.0,
     abilityBonuses: { CHA: 2, WIS: 1 },
     bonusSkills: ['宗教'],
     resistances: ['Radiant', 'Necrotic'],
     innateActions: ['aasimar_healing_hands', 'aasimar_radiant_soul'],
-    dialogueTag: '[阿斯莫]',
+    dialogueTag: `[${resolveTerm('race.lampborn')}]`,
     passiveTraits: [
-      '黑暗视觉 18m & 天界抗性：同时拥有光耀伤害抗性与死灵伤害抗性（所受伤害减半）。',
-      '治愈之手：触碰盟友注入天界圣光恢复生命值并唤醒濒死同伴。',
-      '光耀之魂：可展开《光耀羽翼形态》（aasimar_radiant_soul），附带神圣光翼与每回合额外光耀伤害。'
+      '黑暗视觉 18m & 心灯抗性：同时拥有光耀伤害抗性与死灵伤害抗性（所受伤害减半）。',
+      '治愈之手：触碰盟友注入暖金灯辉恢复生命值并唤醒濒死同伴。',
+      '光耀之魂：可展开《光耀羽翼形态》，化出辉光双翼并在每回合首次命中时附带额外光耀伤害。'
     ],
     mechanics: {
       celestialResistance: true,
       radiantSoulTransformation: true
     },
-    lore: '灵魂深处铭刻上层位面圣焰的天界裔行者，额顶隐现神圣金环，在至暗灰烬之夜化作不灭明灯。',
+    lore: '血脉中流淌着古灯塔余晖的守夜后裔，额顶隐现暖金光环，在至暗寒夜中化作不灭明灯。',
     voxelMorph: {
       heightScale: 1.02,
       widthScale: 1.0,
@@ -1373,34 +1412,35 @@ const RAW_RACE_DEFINITIONS = {
       {
         id: 'protector_aasimar',
         parentRaceId: 'aasimar',
-        name: '守护阿斯莫',
-        nameEn: 'Protector Aasimar',
+        name: '守夜灯裔',
+        nameEn: 'Nightwatch Lampborn',
         icon: ALLOWED_VECTOR_ICONS.HEAL,
         abilityBonuses: {},
         innateActions: ['aasimar_healing_hands', 'aasimar_radiant_soul'],
-        dialogueTag: '[守护阿斯莫]',
+        dialogueTag: '[守夜灯裔]',
         passiveTraits: [
-          '天界守护圣翼：呼唤上层界辉光化为双翼，滑翔越过深涧并以净白圣火涤荡邪魔与不死生物。'
+          '守夜辉翼：呼唤心灯辉光化为双翼，滑翔越过深涧并以净白圣火涤荡邪魔与不死生物。'
         ],
         voxelMorph: { auraType: 'aasimar_halo', eyeHex: 0xfef08a }
       }
     ]
   }),
 
-  // 12. 歌利亚 (Mountain Born + Stone's Endurance 1d12+CON, 0 Subraces)
+  // 12. 山岭巨裔 (Ridgeborn: Mountain Born + Stone's Endurance 1d12+CON, 0 Subraces)
   goliath: new PlayableRaceDefinition({
     id: 'goliath',
-    name: '歌利亚',
-    nameEn: 'Goliath',
+    lexiconKey: 'race.ridgeborn',
+    name: resolveTerm('race.ridgeborn'),
+    nameEn: resolveTerm('race.ridgeborn', { locale: 'en-US' }),
     icon: ALLOWED_VECTOR_ICONS.SHIELD,
-    tags: ['humanoid', 'goliath', 'giant_kin', 'mountain_born'],
+    tags: ['humanoid', 'ridgeborn', 'giant_kin', 'mountain_born'],
     moveSpeed: 9.0,
     darkvision: 0,
     abilityBonuses: { STR: 2, CON: 1 },
     bonusSkills: ['运动'],
     resistances: ['Cold'],
     innateActions: ['stones_endurance'],
-    dialogueTag: '[歌利亚]',
+    dialogueTag: `[${resolveTerm('race.ridgeborn')}]`,
     passiveTraits: [
       '高山巨裔 Mountain Born：力量 +2，体质 +1，拥有冷冻伤害抗性，天生精通《运动》且负重与推举能力翻倍。',
       '石之坚韧 Stone\'s Endurance：受伤时以反应触发《石之坚韧》，立即减免 1d12 + CON 点伤害（短休恢复）。'
@@ -1437,8 +1477,8 @@ const RAW_RACE_DEFINITIONS = {
 export const ISEKAI_RACE_LINEAGES_V18 = Object.freeze({
   beastkin_silverwolf_vanguard: new PlayableRaceDefinition({
     id: 'beastkin_silverwolf_vanguard',
-    name: '异界银狼兽人族',
-    nameEn: 'Otherworld Silverwolf Beastkin',
+    name: '霜原狼族',
+    nameEn: 'Froststeppe Wolfkin',
     icon: ALLOWED_VECTOR_ICONS.SWORD,
     tags: ['humanoid', 'beastkin', 'wolf_ears', 'isekai_v18', 'vanguard'],
     moveSpeed: 10.5,
@@ -1459,7 +1499,7 @@ export const ISEKAI_RACE_LINEAGES_V18 = Object.freeze({
       perceptionFlatBonus: 2,
       sprintBurstSpeedBonusM: 1.5
     },
-    lore: '源自异界苍风雪原的银狼兽人猎族，头顶挺拔毛绒狼耳、身后蓬松银尾随步履轻摆，能在黑夜风雪中隔百步听辨魔物心跳。',
+    lore: '源自北境苍风雪原的银狼猎族，头顶挺拔毛绒狼耳、身后蓬松银尾随步履轻摆，能在黑夜风雪中隔百步听辨猎物心跳。',
     voxelMorph: {
       heightScale: 1.04,
       widthScale: 1.01,
@@ -1506,17 +1546,18 @@ export const ISEKAI_RACE_LINEAGES_V18 = Object.freeze({
 
   beastkin_ambercat_scout: new PlayableRaceDefinition({
     id: 'beastkin_ambercat_scout',
-    name: '异界琥珀猫耳兽人族',
-    nameEn: 'Otherworld Ambercat Beastkin',
+    lexiconKey: 'race.catfolk',
+    name: resolveTerm('race.catfolk'),
+    nameEn: resolveTerm('race.catfolk', { locale: 'en-US' }),
     icon: ALLOWED_VECTOR_ICONS.MISTY,
-    tags: ['humanoid', 'beastkin', 'cat_ears', 'isekai_v18', 'scout'],
+    tags: ['humanoid', 'beastkin', 'catfolk', 'cat_ears', 'scout'],
     moveSpeed: 9.5,
     darkvision: 18.0,
     abilityBonuses: { DEX: 2, CHA: 1 },
     bonusSkills: ['巧手', '隐匿', '察觉'],
     resistances: [],
     innateActions: ['ambercat_nimble_pounce'],
-    dialogueTag: '[猫耳兽人]',
+    dialogueTag: `[${resolveTerm('race.catfolk')}]`,
     passiveTraits: [
       '猫步轻灵落地：从高台或竖井跃下时在半空旋身缓冲，坠落伤害减免 +50% 且不会因坠落倒地。',
       '拟态破绽听辨：灵动三角猫耳与微翘长尾对细微箱锁震动极度敏感，巧手开锁与识破宝箱怪检定常驻 +2。'
@@ -1684,8 +1725,8 @@ export const ISEKAI_RACE_LINEAGES_V18 = Object.freeze({
       {
         id: 'adamant_wok_hearth_dwarf',
         parentRaceId: 'hearth_dwarf_gourmet_smith',
-        name: '秘银锅铲岩炉裔',
-        nameEn: 'Adamant-Skillet Hearth Dwarf',
+        name: '黑铁锅岩炉裔',
+        nameEn: 'Blackiron-Skillet Hearth Dwarf',
         icon: ALLOWED_VECTOR_ICONS.ANVIL,
         abilityBonuses: {},
         bonusHpPerLevel: 1,
@@ -1710,20 +1751,20 @@ export const ISEKAI_RACE_LINEAGES_V18 = Object.freeze({
 
   otherworld_star_traveler: new PlayableRaceDefinition({
     id: 'otherworld_star_traveler',
-    name: '异界星门迷途旅人',
-    nameEn: 'Otherworld Star-Gate Traveler',
+    name: '星门旅人',
+    nameEn: 'Stargate Wayfarer',
     icon: ALLOWED_VECTOR_ICONS.EYE,
-    tags: ['humanoid', 'otherworlder', 'isekai_v18', 'star_traveler'],
+    tags: ['humanoid', 'stargate_wayfarer', 'star_traveler'],
     moveSpeed: 9.0,
     darkvision: 9.0,
     abilityBonuses: { INT: 1, WIS: 1, CHA: 1, DEX: 1 },
     bonusSkills: ['调查', '洞悉', '奥术'],
     resistances: [],
     innateActions: ['star_traveler_true_eye'],
-    dialogueTag: '[异界迷途旅人]',
+    dialogueTag: '[星门旅人]',
     passiveTraits: [
-      '异界语言通晓：穿越古六芒星门时铭刻跨界通译印记，自动听懂并通读地表万族语言与古代黄金乡碑文。',
-      '基础真眼鉴定直觉 +2：自带跨界观测视野，鉴别未识魔物弱点、古代遗物真伪、食材毒性与机关破绽时检定常驻 +2。'
+      '万语通晓印记：穿过古六芒星门时铭刻通译印记，能听懂并辨识诸邦语言与古代黄金乡碑文。',
+      '洞微鉴定直觉 +2：眼力敏锐，鉴别未知魔物弱点、古代遗物真伪、食材毒性与机关破绽时检定常驻 +2。'
     ],
     mechanics: {
       isekaiLineage: true,
@@ -1732,7 +1773,7 @@ export const ISEKAI_RACE_LINEAGES_V18 = Object.freeze({
       trueEyeAppraisalIntuitionBonus: 2,
       investigationAppraisalBonus: 2
     },
-    lore: '自异界星空偶然跌落剑湾六芒星断柱遗迹的迷途旅人，虽无巨龙鳞角，却凭通晓异界万语的印记与一眼洞悉事物本质的“真眼直觉”在迷宫纪元闯出传奇。',
+    lore: `自古星门裂隙偶然跌落${resolveTerm('region.longbay_coast')}六芒星断柱遗迹的远方旅人，虽无巨龙鳞角，却凭通晓诸邦古语的印记与洞悉器物本质的直觉闯出名号。`,
     voxelMorph: {
       heightScale: 1.0,
       widthScale: 0.99,
@@ -1760,7 +1801,7 @@ export const ISEKAI_RACE_LINEAGES_V18 = Object.freeze({
         innateActions: ['star_traveler_true_eye'],
         dialogueTag: '[星门观测者]',
         passiveTraits: [
-          '跨界博物笔记：自带异界语言通晓与基础真眼鉴定直觉 +2，首次阅读古碑铭文即可破译隐藏坐标。'
+          '古碑博物笔记：自带万语通晓与洞微鉴定直觉 +2，首次阅读古碑铭文即可破译隐藏坐标。'
         ],
         mechanics: { otherworldLanguageComprehension: true, trueEyeAppraisalIntuitionBonus: 2 },
         voxelMorph: {
@@ -1791,19 +1832,125 @@ export const EXPANDED_PLAYABLE_RACES = Object.freeze(RAW_RACE_DEFINITIONS);
 /**
  * Helper to resolve either a parent raceId + subraceId OR a flat subraceId (e.g. 'high_elf', 'drow', 'red_dragonborn').
  */
+/**
+ * Read-only legacy & lexicon race/subrace ID alias map preserving 100% compatibility
+ * with V1-V19 save files while mapping new world lexicon IDs cleanly onto internal keys.
+ */
+export const LEGACY_RACE_ID_ALIASES = Object.freeze({
+  // Primary playable race aliases (new lexicon keys <-> internal persistent keys)
+  clifferry_folk: 'githyanki',
+  'race.clifferry_folk': 'githyanki',
+  githyanki: 'githyanki',
+  崖渡人: 'githyanki',
+
+  lampborn: 'aasimar',
+  'race.lampborn': 'aasimar',
+  aasimar: 'aasimar',
+  灯裔: 'aasimar',
+
+  ridgeborn: 'goliath',
+  'race.ridgeborn': 'goliath',
+  goliath: 'goliath',
+  山岭巨裔: 'goliath',
+
+  woodland_giant: 'goliath',
+  'race.woodland_giant': 'goliath',
+  firbolg: 'goliath',
+  林地巨人: 'goliath',
+
+  catfolk: 'beastkin_ambercat_scout',
+  'race.catfolk': 'beastkin_ambercat_scout',
+  tabaxi: 'beastkin_ambercat_scout',
+  猫族: 'beastkin_ambercat_scout',
+
+  wolfkin: 'beastkin_silverwolf_vanguard',
+  霜原狼族: 'beastkin_silverwolf_vanguard',
+
+  cinder_human: 'human',
+  longbay_human: 'human',
+  人类: 'human',
+  精灵: 'elf',
+  矮人: 'dwarf',
+  提夫林: 'tiefling',
+  龙裔: 'dragonborn',
+  半兽人: 'half_orc',
+  半身人: 'halfling',
+  侏儒: 'gnome',
+  半精灵: 'half_elf',
+
+  // Subrace aliases (SRD 5.1 & lexicon aliases -> persistent subrace IDs)
+  saltcave_gnome: 'deep_gnome',
+  'race.saltcave_gnome': 'deep_gnome',
+  'race.deep_gnome': 'deep_gnome',
+  svirfneblin: 'deep_gnome',
+  盐洞侏儒: 'deep_gnome',
+
+  mountain_dwarf: 'shield_dwarf',
+  山地矮人: 'shield_dwarf',
+  hill_dwarf: 'gold_dwarf',
+  丘陵矮人: 'gold_dwarf',
+
+  crownlands_noble_human: 'cormyr_noble_human',
+  variant_human: 'cormyr_noble_human',
+  rivervale_human: 'heartlands_human',
+
+  cindervault_tiefling: 'asmodeus_tiefling',
+  frostcinder_tiefling: 'mephistopheles_tiefling',
+  riftblade_tiefling: 'zariel_tiefling',
+  nightwatch_lampborn: 'protector_aasimar',
+  protector_lampborn: 'protector_aasimar',
+
+  'race.drow': 'drow',
+  卓尔: 'drow',
+  'race.duergar': 'duergar',
+  灰矮人: 'duergar'
+});
+
+/**
+ * Resolves any legacy save race/subrace ID, lexicon term key, or localized label
+ * to its canonical internal race or subrace identifier without mutating save payloads.
+ */
+export function resolveLegacyRaceAlias(raceIdOrAlias) {
+  if (typeof raceIdOrAlias !== 'string') return 'human';
+  const trimmed = raceIdOrAlias.trim();
+  if (!trimmed) return 'human';
+  if (LEGACY_RACE_ID_ALIASES[trimmed]) return LEGACY_RACE_ID_ALIASES[trimmed];
+  const lower = trimmed.toLowerCase();
+  if (LEGACY_RACE_ID_ALIASES[lower]) return LEGACY_RACE_ID_ALIASES[lower];
+  return trimmed;
+}
+
+/**
+ * Resolves any race alias or subrace alias directly to its canonical top-level parent `raceId`
+ * in `EXPANDED_PLAYABLE_RACES`.
+ */
+export function resolveCanonicalRaceId(raceIdOrAlias) {
+  const mapped = resolveLegacyRaceAlias(raceIdOrAlias);
+  if (EXPANDED_PLAYABLE_RACES[mapped]) return mapped;
+  for (const race of Object.values(EXPANDED_PLAYABLE_RACES)) {
+    if (race.subraces.some((s) => s.id === mapped)) {
+      return race.id;
+    }
+  }
+  return 'human';
+}
+
 export function resolveRaceAndSubrace(raceOrSubraceId, explicitSubraceId = null) {
   if (!raceOrSubraceId) {
     return { race: EXPANDED_PLAYABLE_RACES.human, subrace: EXPANDED_PLAYABLE_RACES.human.subraces[0] };
   }
-  const direct = EXPANDED_PLAYABLE_RACES[raceOrSubraceId];
+  const normalizedPrimary = resolveLegacyRaceAlias(raceOrSubraceId);
+  const normalizedSub = explicitSubraceId ? resolveLegacyRaceAlias(explicitSubraceId) : null;
+
+  const direct = EXPANDED_PLAYABLE_RACES[normalizedPrimary];
   if (direct) {
-    const sub = explicitSubraceId
-      ? direct.subraces.find((s) => s.id === explicitSubraceId) || null
+    const sub = normalizedSub
+      ? direct.subraces.find((s) => s.id === normalizedSub) || null
       : direct.subraces[0] || null;
     return { race: direct, subrace: sub };
   }
   for (const race of Object.values(EXPANDED_PLAYABLE_RACES)) {
-    const matchedSub = race.subraces.find((s) => s.id === raceOrSubraceId);
+    const matchedSub = race.subraces.find((s) => s.id === normalizedPrimary);
     if (matchedSub) {
       return { race, subrace: matchedSub };
     }
@@ -1890,11 +2037,11 @@ function darkenHex(hex, factor = 0.78) {
  * Sculpts and attaches crisp 0.07m 3D micro-voxel racial anatomical head features:
  * - Swept & Ram Tiefling horns (`tiefling_swept`, `tiefling_ram`)
  * - Dragonborn scaled snout, fangs & backward draconic crest horns (`dragonborn`, `dragon_crest`)
- * - Long pointed Elf / Drow / Half-Elf / Gnomish / Githyanki ears (`elf_long`, `drow_long`, `half_elf_pointed`, `gnomish`, `gith_serrated`)
+ * - Long pointed Elf / Drow / Half-Elf / Gnomish / Clifferry Folk ears (`elf_long`, `drow_long`, `half_elf_pointed`, `gnomish`, `gith_serrated`)
  * - Twin-braided Dwarf beard with forged metal clasps (`dwarf_braided`)
  * - Half-Orc lower ivory tusks & rugged brow ridge (`orc_tusks`)
  * - Aasimar golden radiant halo crest (`aasimar_halo`)
- * - Githyanki ornate astral silver psionic circlet (`gith_psionic`)
+ * - Clifferry Folk ornate astral silver psionic circlet (`gith_psionic`)
  * - Goliath mountain lithoderm brow crest (`goliath_lithoderm`)
  *
  * Attaches directly onto `characterThreeGroup.headPivot || characterThreeGroup.headMesh`
@@ -1962,7 +2109,7 @@ export function applyRacial3DVoxelMorph(
 
   let featureCount = 0;
 
-  // 1. Ears: Long pointed Elf / Drow ears, Half-Elf, Gnomish/Halfling, Githyanki serrated ears
+  // 1. Ears: Long pointed Elf / Drow ears, Half-Elf, Gnomish/Halfling, Clifferry Folk serrated ears
   if (morph.earType === 'elf_long' || morph.earType === 'drow_long') {
     const tipCol = morph.earType === 'drow_long' ? darkenHex(skinHex, 0.88) : skinHex;
     // Left (-X) & Right (+X) swept pointed elven ears
@@ -2105,7 +2252,7 @@ export function applyRacial3DVoxelMorph(
     featureCount++;
   }
 
-  // 5. Celestial Halo, Githyanki Ornate Circlet & Goliath Lithoderm Crest
+  // 5. Celestial Halo, Clifferry Folk Ornate Circlet & Goliath Lithoderm Crest
   if (morph.auraType === 'aasimar_halo') {
     // Floating golden radiant halo ring & solar crest above crown (y = 14..16)
     const goldMetal = 0xd97706;
@@ -2124,7 +2271,7 @@ export function applyRacial3DVoxelMorph(
     vol.set(9, 10, 13, solarGlow, MAT_EMISSIVE);
     featureCount++;
   } else if (morph.auraType === 'gith_psionic') {
-    // Githyanki ornate forged silver-astral brow circlet with tall blade prongs & psionic gem
+    // Clifferry Folk ornate forged silver-astral brow circlet with tall blade prongs & psionic gem
     const astralSilver = 0xcbd5e1;
     vol.box(5, 10, 13, 13, 10, 13, astralSilver, MAT_METAL);
     vol.box(5, 10, 6, 5, 10, 13, astralSilver, MAT_METAL);

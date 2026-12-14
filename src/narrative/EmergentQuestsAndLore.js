@@ -40,6 +40,24 @@ import {
   unlockBookEcologyAndSagaInsight,
   getContextualWorldLoreOrRumor
 } from './BooksRumorsAndBounties.js';
+import { resolveTerm } from '../i18n/index.js';
+
+const LEX_LONGBAY_COAST = resolveTerm('region.longbay_coast');
+const LEX_FOUR_REALMS = resolveTerm('region.four_realms');
+const LEX_UNDERLANDS = resolveTerm('region.underlands');
+const LEX_DAWNCREST = resolveTerm('city.dawncrest');
+const LEX_WHITEBIRCH = resolveTerm('city.whitebirch');
+const LEX_CLIFFERRY = resolveTerm('city.clifferry');
+const LEX_CLIFFERRY_FOLK = resolveTerm('race.clifferry_folk');
+const LEX_DEEPWELL = resolveTerm('landmark.deepwell');
+const LEX_GLASSBACK = resolveTerm('creature.glassback');
+const LEX_MOSSBACK_BEAR = resolveTerm('creature.mossback_bear');
+const LEX_FRAN = resolveTerm('npc.fran_maret');
+const LEX_RUDA = resolveTerm('npc.ruda_pell');
+const LEX_OREN = resolveTerm('npc.oren_hale');
+const LEX_UNDERLAND_COOKING = resolveTerm('system.underland_cooking');
+const LEX_VEINSILVER = resolveTerm('material.veinsilver');
+
 
 export {
   HOSTILE_FACTION_EPIC_LORE,
@@ -491,7 +509,7 @@ export const COMPANION_PERSONAL_QUEST_CATALOG = Object.freeze({
     title: '《浮空星环残岛与云顶浑天仪》',
     linkedPowerIds: ['neutral_astral_monastic_order', 'kingdom_crowncrag_east', 'faction_frostbone_troll_clan'],
     destinyBranches: {
-      skyring_leyline_harmonized: '与云顶星穹隐修院共掌浮空星桥，重织剑湾高空清澈魔网。',
+      skyring_leyline_harmonized: '与云顶星穹隐修院共掌浮空星桥，重织长湾海岸高空清澈魔网。',
       skyring_arcane_codex_published: '将浮空岛古奥术铭文公诸四方学派，缔结跨邦灵脉共研协定。',
       skyring_runewitch_annihilator: '以星界棱镜焚毁霜骸符文女巫祭坛，独掌浮空尖塔禁咒秘钥。'
     }
@@ -1574,7 +1592,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   sunken_dyeworks_stonehouse: {
     id: 'sunken_dyeworks_stonehouse',
     labyrinthFloor: 1,
-    nameZh: '迷宫一层半沉青石染坊屋',
+    nameZh: '一层半沉青石染坊',
     subsidenceEraZh: '第三次魔网浅层沉降（约八十年前）',
     architecturalNoteZh: '青石滤水池与四十口陶制对照水缸保存完好，暗渠活水穿堂而过，栖息着温和的翠玉净水史莱姆群落。',
     primarySagaId: 'saga_09_slime_aqueduct_purification_project'
@@ -1582,7 +1600,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   wayside_coaching_inn_attic: {
     id: 'wayside_coaching_inn_attic',
     labyrinthFloor: 0,
-    nameZh: '鸦冠官道古驿站樟木阁楼',
+    nameZh: '官道古驿樟木阁楼',
     subsidenceEraZh: '地表官道与浅层裂隙交界驿舍',
     architecturalNoteZh: '双坡橡木梁架下藏有御膳房香料暗格，推窗可见通往碎石峡谷迷宫入口的旧石阶。',
     primarySagaId: 'saga_01_golden_country_chef'
@@ -1590,7 +1608,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   subterranean_watermill_cottage: {
     id: 'subterranean_watermill_cottage',
     labyrinthFloor: 2,
-    nameZh: '迷宫二层半沉暗河水车屋',
+    nameZh: '二层半沉暗河水车屋',
     subsidenceEraZh: '第二次魔网裂谷沉降（约一百四十年前）',
     architecturalNoteZh: '地下暗河瀑布依然推动着半嵌岩壁的橡木水轮，屋内铸铁灶台炉火温热，砧板上留有魔物料理手记。',
     primarySagaId: 'saga_01_golden_country_chef'
@@ -1598,7 +1616,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   submerged_shipwright_cellar: {
     id: 'submerged_shipwright_cellar',
     labyrinthFloor: 2,
-    nameZh: '迷宫二层潮汐淹水船匠地窖',
+    nameZh: '二层潮汐船匠地窖',
     subsidenceEraZh: '第二次魔网海岸沉降（约一百四十年前）',
     architecturalNoteZh: '与灰港海蚀暗河相连的半淹石窖，整排樟木钱箱模具旁饲养着正在换壳的寄居宝箱怪。',
     primarySagaId: 'saga_04_greysail_mimic_smuggling_case'
@@ -1606,7 +1624,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   sunken_glassblower_atelier: {
     id: 'sunken_glassblower_atelier',
     labyrinthFloor: 3,
-    nameZh: '迷宫三层半沉玻璃吹制与银镜坊',
+    nameZh: '三层半沉玻璃银镜坊',
     subsidenceEraZh: '第二次魔网裂谷沉降（约一百五十年前）',
     architecturalNoteZh: '退火砖炉余温尚存，墙上悬挂数十面水银抛光凹面镜，将萤石微光折射成偏振紫芒。',
     primarySagaId: 'saga_05_petrified_gorge_cockatrice_mirror'
@@ -1614,7 +1632,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   buried_greenhouse_conservatory: {
     id: 'buried_greenhouse_conservatory',
     labyrinthFloor: 3,
-    nameZh: '迷宫三层拱顶铸铁玻璃花房',
+    nameZh: '三层拱顶玻璃花房',
     subsidenceEraZh: '第二次魔网盆地沉降（约一百三十年前）',
     architecturalNoteZh: '地热蒸汽维持着恒温湿润的玻璃穹顶，苗床泥土下埋着会在午夜分声部合唱的曼德拉草群。',
     primarySagaId: 'saga_07_mandrake_midnight_choir_earmuffs'
@@ -1622,7 +1640,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   icebound_trapper_cabin: {
     id: 'icebound_trapper_cabin',
     labyrinthFloor: 3,
-    nameZh: '迷宫三层北坡冰封猎人木屋',
+    nameZh: '三层冰封猎人木屋',
     subsidenceEraZh: '北境雪崩竖井连通层（约六十年前）',
     architecturalNoteZh: '松木壁炉旁留着一角兔扒开的通风雪洞，炭笔遗书静静摊在冻硬的橡木圆桌上。',
     primarySagaId: 'saga_08_almiraj_courier_camel_blizzard_rescue'
@@ -1630,7 +1648,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   sunken_astrologer_pantry: {
     id: 'sunken_astrologer_pantry',
     labyrinthFloor: 3,
-    nameZh: '迷宫三层半沉星象官膳房',
+    nameZh: '三层半沉星象膳房',
     subsidenceEraZh: '第二次魔网台地沉降（约一百六十年前）',
     architecturalNoteZh: '青铜星盘与古龙语拓片旁堆满风干松针与云崖蜜罐，记录着高空低沸点炙肉秘法。',
     primarySagaId: 'saga_11_sky_island_dragon_recipe_griffon_knight'
@@ -1638,7 +1656,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   buried_garrison_barracks: {
     id: 'buried_garrison_barracks',
     labyrinthFloor: 4,
-    nameZh: '迷宫四层半塌北关三号卫戍营房',
+    nameZh: '四层半塌卫戍营房',
     subsidenceEraZh: '北关地陷事件（整整四十年前）',
     architecturalNoteZh: '成排武器架与石砌床铺半埋岩层，门廊外一具佩缺角橡叶肩章的独臂活动铠甲仍在默默巡逻。',
     primarySagaId: 'saga_03_living_armor_old_veteran'
@@ -1646,7 +1664,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   subterranean_wayfarer_inn_kitchen: {
     id: 'subterranean_wayfarer_inn_kitchen',
     labyrinthFloor: 4,
-    nameZh: '迷宫四层半沉行旅驿站大厨房',
+    nameZh: '四层半沉驿站厨房',
     subsidenceEraZh: '第二次魔网峡谷沉降（约一百二十年前）',
     architecturalNoteZh: '宽敞石灶上架着一口传家双格鸳鸯铸铁锅，青瓷坛内封存着前辈冒险团留予后来者的秘制红汤底料。',
     primarySagaId: 'saga_12_four_companions_campfire_hotpot_memories'
@@ -1654,7 +1672,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   sunken_chapel_vestry: {
     id: 'sunken_chapel_vestry',
     labyrinthFloor: 5,
-    nameZh: '迷宫五层沉没白百合礼拜堂更衣室',
+    nameZh: '五层沉没礼拜堂',
     subsidenceEraZh: '第一次深渊封门大沉降（约一百年前）',
     architecturalNoteZh: '熔断的青铜封门巨闸内侧，彩窗残片映照着圣骑士团长凯乌斯绝笔书就的羊皮封门誓书。',
     primarySagaId: 'saga_06_dullahan_seventh_general_oath'
@@ -1662,7 +1680,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   buried_masons_guildhall: {
     id: 'buried_masons_guildhall',
     labyrinthFloor: 5,
-    nameZh: '迷宫五层半沉初代石匠行会大厅',
+    nameZh: '五层石匠行会大厅',
     subsidenceEraZh: '初代营造纪元原址（三百年前）',
     architecturalNoteZh: '玄武岩制图巨桌上铺着活体迷宫自愈砌体总图，清道夫硅虫沿着第七列燕尾榫拱心石往复巡检。',
     primarySagaId: 'saga_10_dungeon_cleaner_unmovable_brick_cipher'
@@ -1670,7 +1688,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   golden_country_farmstead: {
     id: 'golden_country_farmstead',
     labyrinthFloor: 5,
-    nameZh: '迷宫五层沉没黄金乡地热田庄',
+    nameZh: '五层黄金乡地热田庄',
     subsidenceEraZh: '第一次古王国整体沉降（三百年前）',
     architecturalNoteZh: '穹顶辉光苔藓犹如暖阳，地热温泉滋养着永不凋零的金穗麦浪与甘露果园。',
     primarySagaId: 'saga_01_golden_country_chef'
@@ -1678,7 +1696,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   clockwork_survey_field_tent: {
     id: 'clockwork_survey_field_tent',
     labyrinthFloor: 0,
-    nameZh: '铜砧发条考古探方鉴定帐',
+    nameZh: '发条考古探方鉴定帐',
     subsidenceEraZh: '近代地表勘探营地',
     architecturalNoteZh: '摆满精密卡尺、放大镜组与无魔力异界机械怀表拆解图的帆布工坊。',
     primarySagaId: 'saga_02_otherworlder_hoshino_pocketwatch'
@@ -1686,7 +1704,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   sunken_alchemist_spire_study: {
     id: 'sunken_alchemist_spire_study',
     labyrinthFloor: 6,
-    nameZh: '迷宫六层半沉异界学者观星尖塔书斋',
+    nameZh: '六层半沉观星书斋',
     subsidenceEraZh: '初代召唤阵相位坍缩核心（三百年前）',
     architecturalNoteZh: '黑板上的粉笔微积分公式历久弥新，书桌抽屉里静静躺着异界学者星野未能寄回故乡的观测手札。',
     primarySagaId: 'saga_02_otherworlder_hoshino_pocketwatch',
@@ -1695,7 +1713,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   underground_stream_watermill_house: {
     id: 'underground_stream_watermill_house',
     labyrinthFloor: 2,
-    nameZh: '迷宫二层暗河脱毒水车磨坊屋',
+    nameZh: '二层暗河脱毒磨坊',
     subsidenceEraZh: '第二次魔网裂谷沉降（约一百四十年前）',
     architecturalNoteZh: '急流推动橡木水轮带动脱毒冲刷石槽，下层滤池栖息翠玉净水史莱姆，写字台上摊着《F2 暗河磨坊主的水力脱毒与大蝎熬汤手记》。',
     primarySagaId: 'saga_01_golden_country_chef',
@@ -1705,9 +1723,9 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   monster_gourmet_safe_camp_lodge: {
     id: 'monster_gourmet_safe_camp_lodge',
     labyrinthFloor: 4,
-    nameZh: '迷宫四层魔物美食安全营屋',
+    nameZh: '四层地下料理营屋',
     subsidenceEraZh: '第二次魔网峡谷沉降改造据点（约一百二十年前）',
-    architecturalNoteZh: '配备排烟石灶、铸铁大锅架与干燥香料橱的地下安全屋，胡桃木案台留有《岩炉森西的铸铁大锅火候与魔物油脂保养录》。',
+    architecturalNoteZh: '配备排烟石灶、铸铁大锅架与干燥香料橱的地下安全屋，胡桃木案台留有《芙兰铸铁锅养护录》。',
     primarySagaId: 'saga_12_four_companions_campfire_hotpot_memories',
     secondarySagaIds: ['saga_01_golden_country_chef'],
     residentJournalBookId: 'book_82_senshi_cast_iron_heat_and_monster_fat_care'
@@ -1715,7 +1733,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   buried_golden_village_farmhouse: {
     id: 'buried_golden_village_farmhouse',
     labyrinthFloor: 5,
-    nameZh: '迷宫五层沉没黄金乡日耀果园农舍',
+    nameZh: '五层黄金乡果园农舍',
     subsidenceEraZh: '第一次古王国整体沉降（三百年前）',
     architecturalNoteZh: '穹顶辉光苔藓映照着嫁接在甘露砧木上的日耀金苹果园，花梨木书案珍藏《沉没黄金乡果农的日耀苹果嫁接与旧王家书》。',
     primarySagaId: 'saga_01_golden_country_chef',
@@ -1725,7 +1743,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   dwarven_geothermal_forge_hut: {
     id: 'dwarven_geothermal_forge_hut',
     labyrinthFloor: 4,
-    nameZh: '迷宫四层矮人地热铁砧锻炉小屋',
+    nameZh: '四层地热铁砧锻庐',
     subsidenceEraZh: '铜砧深层地热勘探期（约九十年前）',
     architecturalNoteZh: '引地热火脉与硫磺火绒藓排风道恒温除湿，青铜绘图桌上铺满《地热铁砧匠对星野十九钻擒纵轮的拆解草图》。',
     primarySagaId: 'saga_02_otherworlder_hoshino_pocketwatch',
@@ -1735,7 +1753,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   hermit_alchemist_mushroom_grotto_hut: {
     id: 'hermit_alchemist_mushroom_grotto_hut',
     labyrinthFloor: 3,
-    nameZh: '迷宫三层荧光蕈窟炼金隐士屋',
+    nameZh: '三层蕈窟炼金隐庐',
     subsidenceEraZh: '第二次魔网盆地沉降（约一百三十年前）',
     architecturalNoteZh: '巨型发光蓝蕈环抱石屋，后院藤架培育植物羊巴罗梅茨，石蕈书台置有《荧光蕈窟隐士的曼德拉草催眠与巴罗梅茨剪毛札记》。',
     primarySagaId: 'saga_07_mandrake_midnight_choir_earmuffs',
@@ -1745,7 +1763,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   sunken_canal_lockkeeper_cabin: {
     id: 'sunken_canal_lockkeeper_cabin',
     labyrinthFloor: 2,
-    nameZh: '迷宫二层沉没运河水闸看守小屋',
+    nameZh: '二层沉没水闸看守屋',
     subsidenceEraZh: '第二次魔网海岸沉降（约一百四十年前）',
     architecturalNoteZh: '潮汐水闸铁链横跨暗渠，船台下栖息着换壳期的寄居宝箱怪，航海日志桌上摊开《沉没水闸看守人与宝箱怪寄居蟹共居日记》。',
     primarySagaId: 'saga_04_greysail_mimic_smuggling_case',
@@ -1765,7 +1783,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   explorer_guild_relay_outpost: {
     id: 'explorer_guild_relay_outpost',
     labyrinthFloor: 5,
-    nameZh: '迷宫五层冒险者公会地下中继哨站',
+    nameZh: '五层公会中继哨站',
     subsidenceEraZh: '初代营造回廊改建中继站（近二十年）',
     architecturalNoteZh: '毗邻第七列燕尾榫基准母砖暗门与北坡通风兔洞，测绘案桌保存着《公会地下中继哨站：清道夫甲虫翻转石砖密文破译稿》。',
     primarySagaId: 'saga_10_dungeon_cleaner_unmovable_brick_cipher',
@@ -1775,7 +1793,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   ruined_noble_courtyard_villa: {
     id: 'ruined_noble_courtyard_villa',
     labyrinthFloor: 5,
-    nameZh: '迷宫五层沉没白百合贵族庭院别业',
+    nameZh: '五层白百合沉没别业',
     subsidenceEraZh: '第一次深渊封门大沉降（约一百年前）',
     architecturalNoteZh: '中庭枯井畔盛开吸瘴净魂的幽冥银百合，回廊碑拓书案静置《无头第七将军卸甲夜宿沉没别业之残碑拓片》。',
     primarySagaId: 'saga_06_dullahan_seventh_general_oath',
@@ -1785,7 +1803,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   subterranean_stone_cottage: {
     id: 'subterranean_stone_cottage',
     labyrinthFloor: 3,
-    nameZh: '迷宫三层半沉采汞试镜青石农舍',
+    nameZh: '三层采汞试镜农舍',
     subsidenceEraZh: '第二次魔网裂谷沉降（约一百五十年前）',
     architecturalNoteZh: '蒸馏天然辰砂的小火炉旁壁龛嵌着三十七度水银凹镜，木案留存《盲眼匠师托比亚斯早年地下采汞试镜旧稿》。',
     primarySagaId: 'saga_05_petrified_gorge_cockatrice_mirror',
@@ -1795,7 +1813,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   sunken_royal_stone_cottage: {
     id: 'sunken_royal_stone_cottage',
     labyrinthFloor: 3,
-    nameZh: '迷宫三层半沉旧王领青石村舍',
+    nameZh: '三层旧王领青石村舍',
     subsidenceEraZh: '第二次魔网裂谷沉降（约一百五十年前）',
     architecturalNoteZh: '青石双坡农舍与地热壁炉完好如初，与盲眼银镜匠早年试镜青石农舍同属一片沉降聚落。',
     primarySagaId: 'saga_05_petrified_gorge_cockatrice_mirror',
@@ -1804,16 +1822,16 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   orc_forager_timber_granary_hut: {
     id: 'orc_forager_timber_granary_hut',
     labyrinthFloor: 4,
-    nameZh: '迷宫四层友善半兽人采食木粮仓屋',
+    nameZh: '四层半兽人木粮屋',
     subsidenceEraZh: '地下魔物共生补给点（近三十年）',
-    architecturalNoteZh: '悬挂风干走路菇与岩盐火腿的原木粮屋，常与矮人森西交换铸铁锅护锅油脂与火锅香料。',
+    architecturalNoteZh: '悬挂风干走路菇与岩盐火腿的原木粮屋，常与矮人芙兰交换铸铁锅护锅油脂与火锅香料。',
     primarySagaId: 'saga_12_four_companions_campfire_hotpot_memories',
     residentJournalBookId: 'book_82_senshi_cast_iron_heat_and_monster_fat_care'
   },
   dwarven_geothermal_smithy_cabin: {
     id: 'dwarven_geothermal_smithy_cabin',
     labyrinthFloor: 4,
-    nameZh: '迷宫四层矮人地热铁匠石木屋',
+    nameZh: '四层地热铁匠石屋',
     subsidenceEraZh: '铜砧深层地热勘探期（约九十年前）',
     architecturalNoteZh: '引地热蒸汽驱动风箱的精密铁匠铺，保存着异界十九钻怀表擒纵轮拆解草图。',
     primarySagaId: 'saga_02_otherworlder_hoshino_pocketwatch',
@@ -1822,7 +1840,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   sunken_canal_bell_chapel: {
     id: 'sunken_canal_bell_chapel',
     labyrinthFloor: 2,
-    nameZh: '迷宫二层沉没运河水闸钟亭屋',
+    nameZh: '二层沉没水闸钟亭',
     subsidenceEraZh: '第二次魔网海岸沉降（约一百四十年前）',
     architecturalNoteZh: '扼守潮汐暗渠水闸的报潮钟亭小屋，记录着灰帆走私团驱使寄居宝箱怪运银的潮汐时刻。',
     primarySagaId: 'saga_04_greysail_mimic_smuggling_case',
@@ -1831,7 +1849,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   adventurer_guild_relay_outpost_house: {
     id: 'adventurer_guild_relay_outpost_house',
     labyrinthFloor: 5,
-    nameZh: '迷宫五层冒险者公会中继哨站石屋',
+    nameZh: '五层中继哨站石屋',
     subsidenceEraZh: '初代营造回廊改建中继站（近二十年）',
     architecturalNoteZh: '设有传声铜管、补给壁炉与清道夫甲虫翻转石砖密文破译案桌的深层中继据点。',
     primarySagaId: 'saga_10_dungeon_cleaner_unmovable_brick_cipher',
@@ -1840,7 +1858,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   mad_alchemist_hermit_tower_house: {
     id: 'mad_alchemist_hermit_tower_house',
     labyrinthFloor: 3,
-    nameZh: '迷宫三层蕈窟炼金隐士塔屋',
+    nameZh: '三层蕈窟隐士塔屋',
     subsidenceEraZh: '第二次魔网盆地沉降（约一百三十年前）',
     architecturalNoteZh: '荧光巨蕈簇拥的双层石木塔屋，记录着曼德拉草艾草雾催眠法与巴罗梅茨无损剪毛术。',
     primarySagaId: 'saga_07_mandrake_midnight_choir_earmuffs',
@@ -1849,7 +1867,7 @@ export const SUBTERRANEAN_SUNKEN_HOUSE_ARCHETYPES = Object.freeze({
   ancient_seal_keeper_courtyard_manor: {
     id: 'ancient_seal_keeper_courtyard_manor',
     labyrinthFloor: 5,
-    nameZh: '迷宫五层守印贵族沉没庭院庄园',
+    nameZh: '五层守印沉没庄园',
     subsidenceEraZh: '第一次深渊封门大沉降（约一百年前）',
     architecturalNoteZh: '白百合骑士团长家族旧宅院，中庭枯井盛开幽冥银百合，廊下留有封门真名残碑拓片。',
     primarySagaId: 'saga_06_dullahan_seventh_general_oath',
@@ -1897,7 +1915,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
     crossSagaLinks: [
       {
         targetSagaId: 'saga_11_sky_island_dragon_recipe_griffon_knight',
-        resonanceNoteZh: '森西与雷蒙在《百味魔物本草》中收录了星象膳房破译的云端古龙低沸点蜜炙火候诀。'
+        resonanceNoteZh: '芙兰与雷蒙在《百味魔物本草》中收录了星象膳房破译的云端古龙低沸点蜜炙火候诀。'
       },
       {
         targetSagaId: 'saga_12_four_companions_campfire_hotpot_memories',
@@ -1924,7 +1942,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         firstDiscoveryNoteZh: '初次听闻流放御厨雷蒙下迷宫的传闻，线索指向鸦冠官道驿站与迷宫二层暗河水车屋。',
         intertextWhenAfter: {
           saga_01_node_2_inn_spice_ledger: '你取出在官道驿站阁楼寻获的柠檬汁密写账册残页，鲁特双眼放光：“原来逼雷蒙下毒的果真是内廷黑衣执事！这下我这首叙事诗可有了铁证！”',
-          saga_01_node_3_mill_monster_chef: '听着诗人的曲调，你不由会心一笑——你在迷宫二层半沉水车屋的橡木砧板上早已读过矮人森西的手记，雷蒙总厨不仅平安无事，还与森西用宝箱怪蟹钳煮了一锅好汤！鲁特听罢惊叹连连，当场为你续谱新章。',
+          saga_01_node_3_mill_monster_chef: '听着诗人的曲调，你不由会心一笑——你在迷宫二层半沉水车屋的橡木砧板上早已读过矮人芙兰的手记，雷蒙总厨不仅平安无事，还与芙兰用宝箱怪蟹钳煮了一锅好汤！鲁特听罢惊叹连连，当场为你续谱新章。',
           saga_01_node_4_flamecap_ingredient_hunt: '你向鲁特展示刚从深层采获的炎鳞走路菇干片，香气盈满酒馆。诗人嗅了嗅便拍案叫绝：“唯有雷蒙总厨的隔水慢焙法才能锁住这股松茸般的异香！”',
           saga_01_node_5_golden_country_banquet: '待鲁特唱罢悲凉尾音，你笑着将五层黄金乡合著的《百味魔物本草》拍在吧台上：“别唱悲歌啦，老御厨如今在地热金穗麦田里掌勺快活得很！”满堂酒客哄然举杯。'
         },
@@ -1969,7 +1987,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         firstDiscoveryNoteZh: '尚未听过酒馆歌谣便在官道阁楼撞破御膳房冤案，获知雷蒙总厨主动走入迷宫寻找真味。',
         intertextWhenAfter: {
           saga_01_node_1_tavern_ballad: '你轻声哼起碎石驿鲁特所唱的《金勺流放曲》暗号，克拉拉眼眶骤红，毫不犹豫地将烘出密字的《拒毒贬谪密账》交予你保管。',
-          saga_01_node_3_mill_monster_chef: '你告诉克拉拉自己已在迷宫二层暗河水车屋读过矮人森西的笔记，证实雷蒙总厨安然无恙且正在编纂魔物本草。克拉拉喜极而泣，将珍藏的岩盐鼠尾草倾囊相赠。',
+          saga_01_node_3_mill_monster_chef: '你告诉克拉拉自己已在迷宫二层暗河水车屋读过矮人芙兰的笔记，证实雷蒙总厨安然无恙且正在编纂魔物本草。克拉拉喜极而泣，将珍藏的岩盐鼠尾草倾囊相赠。',
           saga_01_node_4_flamecap_ingredient_hunt: '克拉拉一闻你行囊里的炎鳞走路菇与火蜥蜴炙肉香，便破涕为笑：“这刀工与火候，世上除了雷蒙师父与那位矮人大师再无第三人！”',
           saga_01_node_5_golden_country_banquet: '你将雷蒙亲笔签名的《百味魔物本草》终章递到克拉拉手中，她抚摸着熟悉的娟秀字迹泪如雨下，当即决定携密账赴市政议会为师父彻底昭雪。'
         },
@@ -2000,7 +2018,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         targetStratumFloor: 2,
         targetHouseArchetypeId: 'underground_stream_watermill_house',
         targetCityOrLandmarkId: 'anchor_mill_gorge',
-        poeticClueHint: '迷宫第二层地下急流推动半沉橡木水轮，奶白蝎汤香气自石窗漫出，写字台与砧板上留有水力脱毒手记与矮人森西的铁锅批注。',
+        poeticClueHint: '迷宫第二层地下急流推动半沉橡木水轮，奶白蝎汤香气自石窗漫出，写字台与砧板上留有水力脱毒手记与矮人芙兰的铁锅批注。',
         orderHint: 3,
         dimension: 'subterranean_house_journal',
         title: '迷宫二层水车屋的矮人铁锅与手记',
@@ -2009,22 +2027,22 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         subterraneanHouseType: 'subterranean_watermill_cottage',
         bookId: 'book_53_senshi_subterranean_mill_spice_diary',
         npcId: 'npc_senshi_rockstove',
-        npcName: '矮人魔物料理师森西·岩炉',
-        baseSceneZh: '迷宫第二层暗河飞瀑旁，一栋百年前随地壳沉降落入岩窟的橡木水车屋依然吱呀运转。大胡子矮人森西正拿一口养护得乌黑油亮的精铁锅慢炖乳白浓汤，橡木砧板旁摊着《暗河水车屋手记》。',
-        dialogueZh: '森西舀起一勺撒满岩盐鼠尾草的雪白蟹腿汤递来：“年轻人，饿着肚子在迷宫挥剑可是会送命的！尝尝看——这是挑净苦胆囊的寄居宝箱怪大螯，配第一层走路菇吊的高汤！前阵子王都来的老御厨雷蒙尝了一口便拍案叫绝，先行一步去五层沉没黄金乡替咱探看地热麦田喽！”',
-        firstDiscoveryNoteZh: '在迷宫二层偶遇半沉水车屋与矮人森西，读到他与流放御厨雷蒙论菜的手记，大开异界魔物料理眼界。',
+        npcName: `矮人魔物料理师${LEX_FRAN}`,
+        baseSceneZh: '迷宫第二层暗河飞瀑旁，一栋百年前随地壳沉降落入岩窟的橡木水车屋依然吱呀运转。矮人厨师芙兰正拿一口养护得乌黑油亮的精铁锅慢炖乳白浓汤，橡木砧板旁摊着《暗河水车屋手记》。',
+        dialogueZh: '芙兰舀起一勺撒满岩盐鼠尾草的雪白蟹腿汤递来：“年轻人，饿着肚子在迷宫挥剑可是会送命的！尝尝看——这是挑净苦胆囊的寄居宝箱怪大螯，配第一层走路菇吊的高汤！前阵子王都来的老御厨雷蒙尝了一口便拍案叫绝，先行一步去五层沉没黄金乡替咱探看地热麦田喽！”',
+        firstDiscoveryNoteZh: '在迷宫二层偶遇半沉水车屋与矮人芙兰，读到他与流放御厨雷蒙论菜的手记，大开异界魔物料理眼界。',
         intertextWhenAfter: {
           saga_01_node_1_tavern_ballad: '翻开砧板手记的瞬间，碎石驿酒馆里那首流放御厨歌谣骤然在脑海闭合——原来地上失踪的雷蒙总厨果真平安抵达了地底，还在这间水车屋找回了久违的烹饪初心！',
-          saga_01_node_2_inn_spice_ledger: '你替副司膳克拉拉转达了平安口信，森西捋着浓密胡须朗声大笑：“我就说雷蒙老哥握菜刀的手稳如泰山，绝不是贪墨香料的小人！快喝碗热汤，咱们去五层与他会合！”',
-          saga_01_node_4_flamecap_ingredient_hunt: '森西一见你带回的炎鳞走路菇厚肉菌盖与熔核火蜥蜴油脂，乐得直拍铁锅：“好食材！有这两样极品，五层黄金乡的开炉大宴稳了！”',
-          saga_01_node_5_golden_country_banquet: '森西正在水车屋整理新晒好的水马昆布丝，见你从五层黄金乡折返，热情地往你包里塞满便携魔物肉脯：“雷蒙老哥捎信夸你刀法好，以后水车屋随时管饱！”'
+          saga_01_node_2_inn_spice_ledger: '你替副司膳克拉拉转达了平安口信，芙兰拍着围裙朗声大笑：“我就说雷蒙老哥握菜刀的手稳如泰山，绝不是贪墨香料的小人！快喝碗热汤，咱们去五层与他会合！”',
+          saga_01_node_4_flamecap_ingredient_hunt: '芙兰一见你带回的炎鳞走路菇厚肉菌盖与熔核火蜥蜴油脂，乐得直拍铁锅：“好食材！有这两样极品，五层黄金乡的开炉大宴稳了！”',
+          saga_01_node_5_golden_country_banquet: '芙兰正在水车屋整理新晒好的水马昆布丝，见你从五层黄金乡折返，热情地往你包里塞满便携魔物肉脯：“雷蒙老哥捎信夸你刀法好，以后水车屋随时管饱！”'
         },
         choices: [
           {
             id: 'taste_mimic_claw_chowder',
             skill: '求生',
             dc: 10,
-            label: '大口品尝宝箱怪大螯走路菇浓汤，向森西请教剔除毒腺刀法',
+            label: '大口品尝宝箱怪大螯走路菇浓汤，向芙兰请教剔除毒腺刀法',
             outcomeZh: '汤汁鲜甜胜过深海帝王蟹！你彻底掌握了甲壳与菌类魔物的放血剔腺要领，全队精力充沛。',
             unlocksFlags: ['lore_saga01_mill_spice_diary_read', 'lore_saga01_mushroom_broth_treatise_read', 'saga_01_senshi_soup_tasted']
           },
@@ -2033,7 +2051,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
             skill: '自然',
             dc: 12,
             label: '研读手记中“留走路菇菌丝脚掌归泥再生”的可持续迷宫生态律',
-            outcomeZh: '森西赞许地竖起大拇指：“迷宫养活冒险者，冒险者也得敬畏迷宫生态，这才是长久之道！”',
+            outcomeZh: '芙兰赞许地竖起大拇指：“迷宫养活冒险者，冒险者也得敬畏迷宫生态，这才是长久之道！”',
             unlocksFlags: ['lore_saga01_mill_spice_diary_read', 'lore_saga01_mushroom_broth_treatise_read', 'saga_01_sustainable_harvest_learned']
           }
         ],
@@ -2062,7 +2080,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         intertextWhenAfter: {
           saga_01_node_1_tavern_ballad: '你认出老庖丁使用的隔水淋切手法正源自碎石驿歌谣里雷蒙御厨长的宫廷绝技，印证了老御厨确在深层活动。',
           saga_01_node_2_inn_spice_ledger: '你取出克拉拉所赠的御膳房辟毒银箸探入菌心，银箸莹白如新——这枚赤金松露菌心纯净无毒，恰是《百味本草》苦寻的主材！',
-          saga_01_node_3_mill_monster_chef: '按照森西在二层水车屋亲授的“留根放归、冷水锁鲜”三铁律，你干净利落地取下霜纹赤金菌心，巨菇幼体则温顺退回地热泥床。',
+          saga_01_node_3_mill_monster_chef: '按照芙兰在二层水车屋亲授的“留根放归、冷水锁鲜”三铁律，你干净利落地取下霜纹赤金菌心，巨菇幼体则温顺退回地热泥床。',
           saga_01_node_5_golden_country_banquet: '既有五层黄金乡的《地下农耕岁时记》指点，你轻车熟路地将多余甘露孢粉引回梯田，令地表与地底麦庄双双增产。'
         },
         choices: [
@@ -2102,13 +2120,13 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         bookId: 'book_54_golden_country_subterranean_almanac',
         npcId: 'npc_chef_raymond_goldenspoon',
         npcName: '前首席御厨长雷蒙·金勺',
-        baseSceneZh: '穿过第五层幽暗甬道，眼前豁然开朗——穹顶辉光苔藓洒下琥珀色暖光，三百年前整体沉降的黄金乡田庄里金穗麦浪翻涌，白发精神矍铄的雷蒙总厨正与森西并肩站在石砌大烤炉前。',
-        dialogueZh: '雷蒙总厨揭开陶釜，甘露金穗麦与宝箱怪雪蟹、炎鳞松露交织的馥郁香气令灵魂都为之舒展：“老夫在王宫掌勺四十年，看够了朱门酒肉里的猜忌毒药；反倒在这地底五层，与森西兄弟一起为饥寒交迫的探险者和流民煮一碗热汤，才明白何为真正的御膳！来，这卷《百味魔物本草》终章合订本交予诸位——愿世人皆知，吃饱饭、守良知，比王冠更贵重！”',
-        firstDiscoveryNoteZh: '直抵迷宫五层黄金乡偶遇雷蒙与森西，获赠《黄金乡地下农耕岁时记》，由此倒推王都御膳房冤案与水车屋奇缘。',
+        baseSceneZh: '穿过第五层幽暗甬道，眼前豁然开朗——穹顶辉光苔藓洒下琥珀色暖光，三百年前整体沉降的黄金乡田庄里金穗麦浪翻涌，白发精神矍铄的雷蒙总厨正与芙兰并肩站在石砌大烤炉前。',
+        dialogueZh: '雷蒙总厨揭开陶釜，甘露金穗麦与宝箱怪雪蟹、炎鳞松露交织的馥郁香气令灵魂都为之舒展：“老夫在王宫掌勺四十年，看够了朱门酒肉里的猜忌毒药；反倒在这地底五层，与芙兰挚友一起为饥寒交迫的探险者和流民煮一碗热汤，才明白何为真正的御膳！来，这卷《百味魔物本草》终章合订本交予诸位——愿世人皆知，吃饱饭、守良知，比王冠更贵重！”',
+        firstDiscoveryNoteZh: '直抵迷宫五层黄金乡偶遇雷蒙与芙兰，获赠《黄金乡地下农耕岁时记》，由此倒推王都御膳房冤案与水车屋奇缘。',
         intertextWhenAfter: {
           saga_01_node_1_tavern_ballad: '你将碎石驿鲁特传唱他拒毒义举的歌谣告诉雷蒙，老御厨眼角微湿，笑着摇头：“替我捎两罐黄金麦芽糖给那小诗人润润嗓子吧！”',
           saga_01_node_2_inn_spice_ledger: '当雷蒙看到你带回克拉拉保全的柠檬汁密账且小徒弟平安无事时，老先生郑重向你深鞠一躬：“压在老夫心头最后的石头落地了，密账就交由万邦议会公诸于世，老夫留在这地下桃源当一辈子厨子！”',
-          saga_01_node_3_mill_monster_chef: '森西端上你在二层水车屋帮他改良过的昆布走路菇汤底，师徒二人相视大笑，将你的名字一并署入《百味魔物本草》序言。',
+          saga_01_node_3_mill_monster_chef: '芙兰端上你在二层水车屋帮他改良过的昆布走路菇汤底，师徒二人相视大笑，将你的名字一并署入《百味魔物本草》序言。',
           saga_01_node_4_flamecap_ingredient_hunt: '你亲手采获的赤金松露菌心入锅炙烤，化作黄金乡开炉第一道传奇名菜“地脉晨曦盅”，永久打通地下黄金乡与地表农庄的粮种互助线！'
         },
         choices: [
@@ -2116,7 +2134,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
             id: 'publish_monster_gastronomy_codex',
             skill: '游说',
             dc: 12,
-            label: '将《百味魔物本草》与拒毒密账同步刊行四国六盟，为雷蒙彻底正名并推广地下抗饥荒食谱',
+            label: '将《百味魔物本草》与拒毒密账刊行诸邦，为雷蒙彻底正名',
             outcomeZh: '王都内廷阴谋败露，雷蒙名誉尽复，而《百味魔物本草》更令无数边地饥民与冒险团受益无穷！',
             unlocksFlags: ['lore_saga01_golden_country_almanac_read', 'saga_01_golden_country_chef_completed', 'world_golden_country_food_route_open']
           },
@@ -2124,7 +2142,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
             id: 'establish_secret_sanctuary_kitchen',
             skill: '洞悉',
             dc: 11,
-            label: '尊重老御厨隐居心愿，与中立商盟缔结保密契约，将黄金乡设为迷宫深层免费救济食堂',
+            label: '尊重老御厨隐居心愿，与商盟定约将黄金乡设为深层热汤驿',
             outcomeZh: '第五层田庄成为所有深入暗域讨伐者的温暖灯塔，凡过往旅人皆可得一碗热汤庇护。',
             unlocksFlags: ['lore_saga01_golden_country_almanac_read', 'saga_01_golden_country_chef_completed', 'world_golden_country_sanctuary_active']
           }
@@ -2140,7 +2158,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
   {
     id: 'saga_02_otherworlder_hoshino_pocketwatch',
     index: 2,
-    title: '《异界穿越者“星野”的机械怀表与六芒召唤阵》',
+    title: '《异乡怀表与六芒阵》',
     subtitle: '三百年前被误召的黑发异界学者、停在十一点四十二分的无魔力怀表与烬冠裂隙真相',
     toneTags: ['异世界召唤考古', '理性科学破魔', '跨越三百年乡愁'],
     regionsSpanned: [
@@ -2168,7 +2186,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
     crossSagaLinks: [
       {
         targetSagaId: 'saga_10_dungeon_cleaner_unmovable_brick_cipher',
-        resonanceNoteZh: '星野先生正是借助初代营造司巴尔萨泽的活体迷宫自愈砌体方程，才算出了稳固剑湾地壳的阻尼锚点。'
+        resonanceNoteZh: '星野先生正是借助初代营造司巴尔萨泽的活体迷宫自愈砌体方程，才算出了稳固长湾地壳的阻尼锚点。'
       }
     ],
     nodes: [
@@ -2188,12 +2206,12 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         npcName: '首席观星官艾洛温',
         baseSceneZh: '坠星台旋转黄铜浑天仪下，艾洛温翻阅着三百年前初代台长留下的星图批注，指尖停在一行奇异的汉字签名“星野诚一”上。',
         dialogueZh: '艾洛温轻声感叹：“世人只知三百年前先王开启大召唤阵迎来了所谓救世客，却不知那位名叫星野的黑发青年根本不会半点剑术魔法。他生前常望着夜空说，他的故乡没有双月，却有无需半丝魔力便能载千人疾驰的钢铁蒸汽列车，以及高耸入云的玻璃大厦。”',
-        firstDiscoveryNoteZh: '听闻三百年前异界学者“星野”的传说，得知剑湾多处路畔六芒石环与铜砧公会的一块神秘怀表皆与其有关。',
+        firstDiscoveryNoteZh: '听闻三百年前异界学者“星野”的传说，得知长湾海岸多处路畔六芒石环与铜砧公会的一块神秘怀表皆与其有关。',
         intertextWhenAfter: {
           saga_02_node_2_roadside_hexagram: '你描摹出路畔六芒石环内侧的粉笔微积分符号，艾洛温惊呼出声：“这正是星野先生自创的无穷小求和算符！原来那些石环是他测算空间曲率的野外基准站！”',
           saga_02_node_3_guild_pocketwatch: '当你提起铜砧鉴定司那枚刻着“Hoshino 1924”的无魔力19石齿轮怀表时，艾洛温眼泛泪光：“1924……那是他故乡的纪年啊！他到死都把故乡的时间揣在心口。”',
           saga_02_node_4_chrono_hound_appraisal: '你展示噬时裂隙魔犬身上的相位剪切晶屑，艾洛温恍然大悟：“难怪星野先生当年极力反对王室二次开启召唤阵！”',
-          saga_02_node_5_sunken_spire_revelation: '你将第六层半沉尖塔书斋里《归乡观测手札》的结局告知艾洛温——星野本已攒够开门返乡的能量，却为阻止剑湾地壳崩塌而将能量尽数注入稳固锚。观星台众学者肃然起敬，为他鸣钟三响。'
+          saga_02_node_5_sunken_spire_revelation: '你将第六层半沉尖塔书斋里《归乡观测手札》的结局告知艾洛温——星野本已攒够开门返乡的能量，却为阻止长湾地壳崩塌而将能量尽数注入稳固锚。观星台众学者肃然起敬，为他鸣钟三响。'
         },
         choices: [
           {
@@ -2314,7 +2332,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         poeticClueHint: '六盟驿站沙盘灯火彻夜未熄，发条考古团长正欲比对深层相位猎犬晶核与异界银壳怀表游丝的共振频率。',
         orderHint: 4,
         dimension: 'monster_relic_appraisal',
-        title: '第六层外围噬时魔犬与空间剪切残响鉴识',
+        title: '六层噬时魔犬与残响',
         locationId: 'neutral_enclave_concord_hub',
         bountyId: 'bounty_44_sixth_floor_chrono_rift_hound_pack',
         monsterArchetype: 'chrono_rift_hound',
@@ -2352,7 +2370,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         poeticClueHint: '迷宫第六层深渊静谧无风，黑板上的粉笔微积分公式历久未褪，橡木书桌抽屉里的留音晶石正等待一枚故乡怀表的滴答回音。',
         orderHint: 5,
         dimension: 'kingdom_or_neutral_finale',
-        title: '第六层半沉书斋《归乡观测手札》与烬冠裂隙之源',
+        title: '半沉书斋与归乡手札',
         locationId: 'settlement_starfall_observatory',
         labyrinthFloor: 6,
         subterraneanHouseType: 'sunken_alchemist_spire_study',
@@ -2360,7 +2378,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         npcId: 'npc_echo_of_hoshino',
         npcName: '异界学者星野诚一的留音晶石',
         baseSceneZh: '推开迷宫第六层半沉观星尖塔的橡木书斋门，黑板上写满了工整的麦克斯韦与黎曼曲率类比算式，书桌中央摊开着厚达三百页的《归乡观测手札》，一枚留音石英在微光中静静旋转。',
-        dialogueZh: '留音晶石里传出温和而略带疲惫的青年嗓音：“致后来翻开这本笔记的人：我是星野诚一。三百年前晨辉王室为求战争兵器强行撕开界壁，误将毫无魔力的我卷入此世，也埋下了整条剑湾断层崩塌的祸根——你们称之为烬冠裂隙。我花了四十年终于算通了回东京的逆向六芒通道，可昨夜验算发现，一旦抽走这股能量开门，地表十七座城镇便会在三天内陷入虚空。故乡的樱花大概已经开了四十回，家里人也该释怀了吧……我决定把归乡阵改造成永久地壳阻尼锚。请替我看看这片我守护了一辈子的星空。”',
+        dialogueZh: '留音晶石里传出温和而略带疲惫的青年嗓音：“致后来翻开这本笔记的人：我是星野诚一。三百年前晨辉王室为求战争兵器强行撕开界壁，误将毫无魔力的我卷入此世，也埋下了整条长湾断层崩塌的祸根——你们称之为烬冠裂隙。我花了四十年终于算通了回东京的逆向六芒通道，可昨夜验算发现，一旦抽走这股能量开门，地表十七座城镇便会在三天内陷入虚空。故乡的樱花大概已经开了四十回，家里人也该释怀了吧……我决定把归乡阵改造成永久地壳阻尼锚。请替我看看这片我守护了一辈子的星空。”',
         firstDiscoveryNoteZh: '在迷宫最深处率先读到《归乡观测手札》，震撼揭开烬冠裂隙的跨界召唤起源与一位异界普通学者的无声大义。',
         intertextWhenAfter: {
           saga_02_node_1_observatory_rumor: '观星台星图上那句孤寂的异国签名在此刻重若千钧——他从未拥有毁天灭地的勇者神力，却仅凭粉笔、算纸与良知救下了整片大陆。',
@@ -2373,7 +2391,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
             id: 'engrave_starfall_memorial',
             skill: '历史',
             dc: 11,
-            label: '将《归乡观测手札》副本呈交坠星观星台与万邦学宫，立“无冕异界贤者星野碑”，严禁后世再启强行召唤阵',
+            label: '将《归乡观测手札》副本呈交观星台，立碑禁绝后世强行召唤',
             outcomeZh: '四国六盟共同签署《禁绝跨界强召公约》，每年春分于坠星台种下白樱以慰先生英灵。',
             unlocksFlags: ['lore_saga02_hoshino_observatory_notes_read', 'saga_02_otherworlder_hoshino_pocketwatch_completed', 'world_cinder_rift_origin_revealed']
           }
@@ -2486,7 +2504,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         poeticClueHint: '迷宫第四层古门楼提灯微明，值班石桌上并置着活动铠甲软体繁殖警示录与一封夹着干枯麦穗却迟到四十年的戍边家书。',
         orderHint: 3,
         dimension: 'subterranean_house_journal',
-        title: '迷宫四层塌陷营房的生态札记与绝笔家书',
+        title: '塌陷营房与绝笔家书',
         locationId: 'anchor_faction_keep',
         labyrinthFloor: 4,
         subterraneanHouseType: 'buried_garrison_barracks',
@@ -2610,7 +2628,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
     crossSagaLinks: [
       {
         targetSagaId: 'saga_01_golden_country_chef',
-        resonanceNoteZh: '被追缴捕获的野生巨钳寄居宝箱怪，其鲜甜螯足恰好成了森西与灰港水手酒馆最受欢迎的蒜蓉清蒸名菜。'
+        resonanceNoteZh: '被追缴捕获的野生巨钳寄居宝箱怪，其鲜甜螯足恰好成了芙兰与灰港水手酒馆最受欢迎的蒜蓉清蒸名菜。'
       }
     ],
     nodes: [
@@ -2694,7 +2712,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         poeticClueHint: '迷宫第二层潮汐暗河漫过旧水闸，守闸人航海桌上的共居日记正详述灰帆走私团以咸鱼干与薄荷油诱驱寄居宝箱怪运银的奇案。',
         orderHint: 3,
         dimension: 'subterranean_house_journal',
-        title: '迷宫二层淹水船匠窖的换壳饲育场与密账',
+        title: '船匠窖换壳场与密账',
         locationId: 'settlement_greyhaven_port',
         labyrinthFloor: 2,
         subterraneanHouseType: 'submerged_shipwright_cellar',
@@ -2715,7 +2733,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
             id: 'seize_ledger_and_bone_whistle',
             skill: '威吓',
             dc: 11,
-            label: '收缴掉包密账、引诱骨哨与《宝箱怪换壳习性考》，勒令派克戴罪立功指认赃银海湾',
+            label: '收缴密账与骨哨，责令派克指认藏赃海湾戴罪立功',
             outcomeZh: '派克交出低频引诱骨哨与全部内鬼名单，连金币甲虫巢母的藏匿点也一并招出。',
             unlocksFlags: ['lore_saga04_mimic_smuggling_ledger_read', 'lore_saga04_mimic_molting_guide_read', 'saga_04_whistle_obtained']
           }
@@ -2732,7 +2750,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         poeticClueHint: '黑水湾海蚀洞退潮露底，生态猎人正循着薄荷盐水气味追踪背负沉船金库母箱的巨型换壳宝箱怪王。',
         orderHint: 4,
         dimension: 'monster_relic_appraisal',
-        title: '吞金火漆甲壳：巨钳寄居宝箱王讨伐与起赃',
+        title: '讨伐巨钳箱王与起赃',
         locationId: 'dungeon_blackwake_cove',
         bountyId: 'bounty_34_greysail_tax_vault_hermit_mimic_king',
         monsterArchetype: 'mimic_hermit_king',
@@ -2770,7 +2788,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         poeticClueHint: '携潮汐走私账期与换壳标本重返灰港海事提督府，连根拔起灰帆走私暗网，顺道品尝薄荷盐水清蒸宝箱怪大鳌的绝顶鲜甜。',
         orderHint: 5,
         dimension: 'kingdom_or_neutral_finale',
-        title: '灰港海事大庭审与“宝箱怪活体防盗锁”新政',
+        title: '海事庭审与活锁新政',
         locationId: 'settlement_greyhaven_port',
         npcId: 'npc_admiral_vance_greyhaven',
         npcName: '灰港海事提督万斯与贾尔斯巡检',
@@ -3011,7 +3029,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
   {
     id: 'saga_06_dullahan_seventh_general_oath',
     index: 6,
-    title: '《魔王军第七干部：无头骑士杜拉汉的昔日誓约》',
+    title: '《无头骑士的昔日誓约》',
     subtitle: '世人畏惧的深渊无头统帅、雨夜擦拭圣剑石座的纯银白百合马刺与百年守夜安魂曲',
     toneTags: ['悲剧英雄反转', '圣剑石座呼应', '骑士忠魂安息'],
     regionsSpanned: ['anchor_sunken_abbey', 'sunken_chapel_vestry'],
@@ -3184,7 +3202,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         poeticClueHint: '修道院晨钟涤荡百年沉冤，将褪尽黑焰的团长圣剑安放回主圣堂白百合石座，送孤身镇守闸门内侧的忠魂归于晨光。',
         orderHint: 5,
         dimension: 'kingdom_or_neutral_finale',
-        title: '“守夜已毕，晨曦归来”：圣剑石座的百年卸甲礼',
+        title: '圣剑石座百年卸甲礼',
         locationId: 'anchor_sunken_abbey',
         npcId: 'npc_high_prelate_aurelius',
         npcName: '沉钟守夜大司铎奥勒留与同行卡伦',
@@ -3218,7 +3236,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
   {
     id: 'saga_07_mandrake_midnight_choir_earmuffs',
     index: 7,
-    title: '《曼德拉草午夜合唱与迷雾炼金女巫的耳罩》',
+    title: '《曼德拉合唱与耳罩》',
     subtitle: '把盗墓贼唱睡在田埂上的午夜四声部根茎圣咏、双层蜂蜡绵羊耳罩与温热牛奶红茶采收法',
     toneTags: ['奇幻植物声学', '反残忍民俗改良', '温馨炼金日常'],
     regionsSpanned: ['settlement_myconid_grotto', 'anchor_sunken_abbey', 'buried_greenhouse_conservatory'],
@@ -3315,20 +3333,20 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         poeticClueHint: '迷宫第三层发光蓝蕈映亮玻璃穹顶，石蕈书台上整齐摆着巴罗梅茨植物羊毛蜂蜡耳罩与温热艾草茶雾催眠曼德拉草的秘法。',
         orderHint: 3,
         dimension: 'subterranean_house_journal',
-        title: '迷宫三层拱顶花房的蜂蜡耳罩与红茶手札',
+        title: '拱顶花房与蜂蜡耳罩',
         locationId: 'settlement_myconid_grotto',
         labyrinthFloor: 3,
         subterraneanHouseType: 'buried_greenhouse_conservatory',
         bookId: 'book_62_mandrake_acoustics_and_beeswax_earmuffs',
         npcId: 'npc_witch_apprentice_claire',
         npcName: '花房守园木偶克莱尔',
-        baseSceneZh: '迷宫第三层地热雾气缭绕的铸铁拱顶玻璃花房内，百年前迷雾女巫薇薇安发条驱动的守园木偶仍在提壶浇水；工作台上整齐摆着四副双层蜂蜡夹心绵羊绒耳罩、锡兰红茶罐与《根茎共鸣声学札记》。',
-        dialogueZh: '翻开手札，薇薇安娟秀俏皮的字迹跃然纸上：“世上庸医偏爱用恶犬硬拽曼德拉草，害得小家伙受惊尖叫、根须苦涩失效，真是暴殄天物！须知它们午夜合唱只是在互相确认土壤湿度；采收前先戴妥我设计的双层蜂蜡耳罩隔绝高频泛音，再沿根周缓缓浇入一壶加了野蜂蜜与鲜奶的温热锡兰红茶——小家伙吸饱甜茶便会发出小猫呼噜声自己松土钻进篮子，药效温润醇厚三倍不止！”',
+        baseSceneZh: '迷宫第三层地热雾气缭绕的铸铁拱顶玻璃花房内，百年前迷雾女巫薇薇安发条驱动的守园木偶仍在提壶浇水；工作台上整齐摆着四副双层蜂蜡夹心绵羊绒耳罩、云岭红茶罐与《根茎共鸣声学札记》。',
+        dialogueZh: '翻开手札，薇薇安娟秀俏皮的字迹跃然纸上：“世上庸医偏爱用恶犬硬拽曼德拉草，害得小家伙受惊尖叫、根须苦涩失效，真是暴殄天物！须知它们午夜合唱只是在互相确认土壤湿度；采收前先戴妥我设计的双层蜂蜡耳罩隔绝高频泛音，再沿根周缓缓浇入一壶加了野蜂蜜与鲜奶的温热云岭红茶——小家伙吸饱甜茶便会发出小猫呼噜声自己松土钻进篮子，药效温润醇厚三倍不止！”',
         firstDiscoveryNoteZh: '在三层玻璃花房读到女巫薇薇安温馨精妙的声学耳罩图谱与蜂蜜奶茶采草法。',
         intertextWhenAfter: {
           saga_07_node_1_grotto_phantom_choir_rumor: '花房中央苗床果然分高、中、低三圈种着年份各异的曼德拉草，印证了蕈人长老听见的四声部摇篮曲！',
           saga_07_node_2_road_deafened_apothecary: '想起路口被震晕三天的小学徒皮普和他的大黄狗，你忍不住多打包了一副小号耳罩准备捎给他。',
-          saga_07_node_4_elder_choir_mandrake_harvest: '工作台上的锡兰红茶与野蜂蜜尚存余香，正好现煮一壶用来请出苗床正中央那株百年领唱草王！',
+          saga_07_node_4_elder_choir_mandrake_harvest: '工作台上的云岭红茶与野蜂蜜尚存余香，正好现煮一壶用来请出苗床正中央那株百年领唱草王！',
           saga_07_node_5_alchemical_choir_concord: '薇薇安的花房已被正式修缮为迷宫三层生态药用植物保育园。'
         },
         choices: [
@@ -3353,7 +3371,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         poeticClueHint: '戴稳双层植物羊绒蜂蜡耳罩，在子夜合唱最高音响起前向恒温苗床轻洒迷雾艾草茶雾，无伤捧出酣睡哼鸣的百年曼德拉草王。',
         orderHint: 4,
         dimension: 'monster_relic_appraisal',
-        title: '午夜领唱百年曼德拉草王的奶茶安抚活采',
+        title: '奶茶安抚活采草王',
         locationId: 'settlement_myconid_grotto',
         labyrinthFloor: 3,
         subterraneanHouseType: 'buried_greenhouse_conservatory',
@@ -3403,7 +3421,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         intertextWhenAfter: {
           saga_07_node_1_grotto_phantom_choir_rumor: '蕈人长老乌玛派遣孢子信使驻守三层玻璃花房，与药师共享恒温苗床。',
           saga_07_node_2_road_deafened_apothecary: '皮普自豪地展示他为大黄狗缝制的迷你隔音耳罩，引得众人欢笑不断。',
-          saga_07_node_3_buried_greenhouse_earmuffs: '薇薇安女巫的署名被正式印上新版《剑湾药典》扉页。',
+          saga_07_node_3_buried_greenhouse_earmuffs: '薇薇安女巫的署名被正式印上新版《四国本草药典》扉页。',
           saga_07_node_4_elder_choir_mandrake_harvest: '你的队伍永久获得迷雾药坊特供的免魅惑与免石化清心茶包补给！'
         },
         choices: [
@@ -3427,7 +3445,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
   {
     id: 'saga_08_almiraj_courier_camel_blizzard_rescue',
     index: 8,
-    title: '《一角兔信使与双峰驼商帮的雪山绝境救援》',
+    title: '《信使雪兔与雪山救援》',
     subtitle: '暴风雪中顶着螺旋金角报信的一角兔“雪团”、八斤低音青铜驼铃与冰封竖井生命奇迹',
     toneTags: ['萌宠信使奇功', '双峰驼商帮义举', '极寒绝境搜救'],
     regionsSpanned: ['neutral_enclave_concord_hub', 'dungeon_ironthorn_tollgate', 'icebound_trapper_cabin'],
@@ -3525,7 +3543,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         poeticClueHint: '迷宫第三层北侧竖井雪沫飞旋，冰封松木屋圆桌上摊着炭笔求援手记，壁炉旁恰有一道连通五层公会中继哨站的一角兔报信暗道。',
         orderHint: 3,
         dimension: 'subterranean_house_journal',
-        title: '迷宫三层冰封木屋的炭笔日记与兔子雪洞',
+        title: '冰封木屋与兔子雪洞',
         locationId: 'dungeon_ironthorn_tollgate',
         labyrinthFloor: 3,
         subterraneanHouseType: 'icebound_trapper_cabin',
@@ -3601,7 +3619,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         poeticClueHint: '雪霁天晴驼铃悠扬，在六盟驿站见证金角一角兔轻骑信使与双峰驼商帮正式签署贯通地表雪隘与地下哨站的应急救援盟约。',
         orderHint: 5,
         dimension: 'kingdom_or_neutral_finale',
-        title: '“荣誉一等信使雪团”授勋与万邦雪线驼道贯通',
+        title: '雪团授勋与雪线驼道',
         locationId: 'neutral_enclave_concord_hub',
         npcId: 'npc_caravan_master_batu',
         npcName: '敕勒老驼头巴图与一角兔雪团',
@@ -3635,7 +3653,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
   {
     id: 'saga_09_slime_aqueduct_purification_project',
     index: 9,
-    title: '《史莱姆净水渠工程：从下水道害兽到王都环保功臣》',
+    title: '《王都暗渠净水工程》',
     subtitle: '盲目清剿史莱姆引发的渠水发臭危机、一层沉没染坊的四十组滤水缸与《翠玉史莱姆保护令》',
     toneTags: ['城市生态市政学', '弱小魔物正名', '接地气民生喜剧'],
     regionsSpanned: ['anchor_high_town', 'sunken_dyeworks_stonehouse'],
@@ -3649,7 +3667,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
     crossSagaLinks: [
       {
         targetSagaId: 'saga_01_golden_country_chef',
-        resonanceNoteZh: '经纯净泉水饲育的翠玉史莱姆自然脱落的外层透明胶膜，经森西晒干切丝后成了王都酒楼供不应求的凉拌粉丝。'
+        resonanceNoteZh: '经纯净泉水饲育的翠玉史莱姆自然脱落的外层透明胶膜，经芙兰晒干切丝后成了王都酒楼供不应求的凉拌粉丝。'
       }
     ],
     nodes: [
@@ -3663,7 +3681,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         poeticClueHint: '高城广场喷泉水质忽浊忽清，市政厅速记员正捧着厚厚辩论卷宗，为是否张榜剿灭地下暗渠史莱姆群落而四处征询实证。',
         orderHint: 1,
         dimension: 'surface_tavern_rumor',
-        title: '鸦冠市政厅的“清剿史莱姆反致井水发臭”风波',
+        title: '市政厅的井水发臭风波',
         locationId: 'anchor_high_town',
         bookId: 'book_76_royal_sewer_slime_bounty_controversy',
         npcId: 'npc_stenographer_penny',
@@ -3682,7 +3700,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
             id: 'read_debate_minutes',
             skill: '洞悉',
             dc: 10,
-            label: '细读市政辩论纪要，区分“温和翠玉净水史莱姆”与“腐蚀铁栅黑泥”两类悬案证词',
+            label: '细读市政辩论纪要，区分温和净水凝胶与蚀铁黑泥证词',
             outcomeZh: '你一眼看出有人将非法排污催生的黑泥怪嫁祸给了替城市净水的翠玉史莱姆！',
             unlocksFlags: ['lore_saga09_municipal_debate_read', 'saga_09_debate_analyzed']
           }
@@ -3844,7 +3862,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
   {
     id: 'saga_10_dungeon_cleaner_unmovable_brick_cipher',
     index: 10,
-    title: '《迷宫清道夫石砖不可移动定律：坍塌回廊的建筑师密码》',
+    title: '《活体回廊的石砖密码》',
     subtitle: '炸开后一夜长回原样的花岗岩墙、叠好放回壁龛的黄铜折尺与三次魔网沉降的活体迷宫总图',
     toneTags: ['活体迷宫建筑学', '清道夫生态机关', '地下民居沉降总纲'],
     regionsSpanned: ['anchor_mill_gorge', 'settlement_copperanvil_hold', 'buried_masons_guildhall', 'neutral_enclave_concord_hub'],
@@ -3874,7 +3892,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         poeticClueHint: '矮人爆破工头杜林攥着崩口的铁撬棍满脸见鬼神色：昨日刚用火药炸穿的迷宫捷径，一夜之间竟被某种甲虫严丝合缝砌回了原样。',
         orderHint: 1,
         dimension: 'surface_tavern_rumor',
-        title: '炸开后一夜长回原样的五层石墙与叠好的折尺',
+        title: '一夜自愈的五层石墙',
         locationId: 'anchor_mill_gorge',
         bookId: 'book_77_clockwork_surveyor_broken_ruler_memo',
         npcId: 'npc_miner_foreman_durin',
@@ -3910,7 +3928,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         poeticClueHint: '铜砧山堡铁锤叮当，石匠宗师拉格娜指点迷津：活体迷宫每七列青砖必嵌有一块双燕尾榫拱心母砖，只可依律轻叩，万不可强拆。',
         orderHint: 2,
         dimension: 'highway_waystation_encounter',
-        title: '铜砧老石匠口中的“不可移动石砖第一定律”',
+        title: '老石匠的承重砖铁律',
         locationId: 'settlement_copperanvil_hold',
         npcId: 'npc_master_mason_ragna',
         npcName: '铜砧宗师石匠拉格娜',
@@ -3945,21 +3963,21 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         poeticClueHint: '迷宫第五层中继哨站测绘桌上摊着清道夫甲虫翻转石砖密文破译稿，涂抹驼蹄脂岩盐并以铜锤三短一长叩击母砖即可旋开暗门。',
         orderHint: 3,
         dimension: 'subterranean_house_journal',
-        title: '迷宫五层石匠行会总图与《剑湾地壳沉降考》',
+        title: '石匠总图与沉降考',
         locationId: 'settlement_copperanvil_hold',
         labyrinthFloor: 5,
         subterraneanHouseType: 'buried_masons_guildhall',
         bookId: 'book_65_living_dungeon_unmovable_ashlar_blueprint',
         npcId: 'npc_archivist_construct_unit7',
         npcName: '行会司档石偶七号',
-        baseSceneZh: '迷宫第五层半沉的初代石匠行会大厅内，一尊胸口嵌着水平仪的温和小型石偶正用鹿皮掸子清扫玄武岩制图巨桌——桌上并排铺着《活体迷宫自愈砌体总图》与《剑湾地壳沉降考：为何迷宫深处会有完好民居？》。',
-        dialogueZh: '石偶七号发出温和的发条咔哒声，指向总图批注：“档案记录：剑湾三百年间共发生三次魔网相位沉降。每当地表水车磨坊、玻璃工坊、温室花房、卫戍哨所或旅舍随地层下陷时，本迷宫清道夫系统均自动启动‘托举缓冲拱’接住整栋建筑，并引导暗河与地热为其维持原有微气候，故屋中桌椅手记历经百年而不朽。警告：西翼五号大型营造魔像因震波卡死榫头，正处于无限砌墙失控状态，请求持证营造师予以复位。”',
+        baseSceneZh: '迷宫第五层半沉的初代石匠行会大厅内，一尊胸口嵌着水平仪的温和小型石偶正用鹿皮掸子清扫玄武岩制图巨桌——桌上并排铺着《活体迷宫自愈砌体总图》与《长湾地壳沉降考》。',
+        dialogueZh: '石偶七号发出温和的发条咔哒声，指向总图批注：“档案记录：长湾大地三百年间共发生三次魔网相位沉降。每当地表水车磨坊、玻璃工坊、温室花房、卫戍哨所或旅舍随地层下陷时，本迷宫清道夫系统均自动启动‘托举缓冲拱’接住整栋建筑，并引导暗河与地热为其维持原有微气候，故屋中桌椅手记历经百年而不朽。警告：西翼五号大型营造魔像因震波卡死榫头，正处于无限砌墙失控状态，请求持证营造师予以复位。”',
         firstDiscoveryNoteZh: '在五层石匠行会大厅一举揭开整座V18异界迷宫“为何各层完好保存着地表沉降民居与温润微生态”的宏大世界观总纲！',
         intertextWhenAfter: {
           saga_10_node_1_regrown_blasted_wall_rumor: '总图失物招领栏里果然登记着：“昨日西廊违规爆破清理完毕，拾获矮人制黄铜折尺一把，已擦净置入三号龛。”严谨得令人忍俊不禁！',
           saga_10_node_2_copperanvil_mason_elder: '你以拉格娜传授的“三轻两重”节拍轻叩制图桌角，石偶七号立刻立正行礼，授予你“临时副总营造师”铜尺权限！',
           saga_10_node_4_rogue_ashlar_golem_recalibration: '失控的五号营造魔像复位后，石偶七号在总图上为你点亮了全层绿色畅通标记。',
-          saga_10_node_5_living_labyrinth_shortcut_network: '《剑湾地壳沉降考》副本已成为万邦考古团探索各层地下民居的权威指南。'
+          saga_10_node_5_living_labyrinth_shortcut_network: '《长湾地壳沉降考》副本已成为万邦考古团探索各层地下民居的权威指南。'
         },
         choices: [
           {
@@ -3983,7 +4001,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         poeticClueHint: '洗净砖缝残留的火药硫磺味，按初代石匠校准口令安抚因爆破惊扰而失控的营造石魔像五号，重归第七列拱心母砖秩序。',
         orderHint: 4,
         dimension: 'monster_relic_appraisal',
-        title: '第五层失控清道夫营造魔像的拱心石校准战',
+        title: '五层营造魔像校准战',
         locationId: 'settlement_copperanvil_hold',
         labyrinthFloor: 5,
         bountyId: 'bounty_40_fifth_floor_rogue_cleaner_ashlar_golem',
@@ -4022,7 +4040,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         poeticClueHint: '将一至五层基准母砖叩击坐标汇总至六盟考古沙盘，让清道夫硅甲虫日夜维护的活体旋门化作贯通地底的安全捷径网。',
         orderHint: 5,
         dimension: 'kingdom_or_neutral_finale',
-        title: '活体迷宫六层升降捷径网贯通与营造学盛典',
+        title: '六层升降捷径网贯通',
         locationId: 'neutral_enclave_concord_hub',
         bookId: 'book_80_encyclopedia_subterranean_sunken_houses',
         npcId: 'npc_hermann_bronzemirror',
@@ -4070,7 +4088,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
     crossSagaLinks: [
       {
         targetSagaId: 'saga_01_golden_country_chef',
-        resonanceNoteZh: '古银龙针对高空稀薄空气低沸点发明的“封泥锁汁蜜炙法”，被雷蒙与森西惊叹为天地至理并载入《百味魔物本草》卷首。'
+        resonanceNoteZh: '古银龙针对高空稀薄空气低沸点发明的“封泥锁汁蜜炙法”，被雷蒙与芙兰惊叹为天地至理并载入《百味魔物本草》卷首。'
       }
     ],
     nodes: [
@@ -4084,7 +4102,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         poeticClueHint: '金麦穗酒馆橡木梁下悬着半块自浮空云海坠落的古龙语楔形石板，术士当它是禁咒残碑，老板娘却嗅出石纹里沁着陈年蜜炙肉香。',
         orderHint: 1,
         dimension: 'surface_tavern_rumor',
-        title: '砸穿王都酒馆屋顶的“散发烤肉香的末日龙语碑”',
+        title: '酒馆屋顶的焦香龙语碑',
         locationId: 'anchor_faction_keep',
         npcId: 'npc_tavern_keeper_marta',
         npcName: '金麦穗酒馆老板娘玛塔',
@@ -4119,7 +4137,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         poeticClueHint: '高塔羽厩内苍老狮鹫“白雪”敛翼拒食，退役翼骑兵科林摩挲着旧鞍具，只盼寻回失传的云端古龙低沸点蜜炙食谱唤醒老友。',
         orderHint: 2,
         dimension: 'highway_waystation_encounter',
-        title: '皇家马厩里望云轻鸣的四十岁老狮鹫“白雪”',
+        title: '马厩望云的老狮鹫白雪',
         locationId: 'anchor_faction_keep',
         bookId: 'book_78_grounded_griffon_knight_stable_journal',
         npcId: 'npc_retired_knight_colin',
@@ -4155,7 +4173,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         poeticClueHint: '迷宫第三层青铜星盘旁摆满风干松针与蜜罐，古龙语膳食译稿正与五层黄金乡日耀苹果嫁接谱遥相印证着高空慢炙火候秘诀。',
         orderHint: 3,
         dimension: 'subterranean_house_journal',
-        title: '迷宫三层星象膳房的《古龙高空低沸点炙烤译稿》',
+        title: '星象膳房的高空炙烤稿',
         locationId: 'settlement_starfall_observatory',
         labyrinthFloor: 3,
         subterraneanHouseType: 'sunken_astrologer_pantry',
@@ -4163,7 +4181,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         npcId: 'npc_linguist_elowen_notes',
         npcName: '古龙语膳食考据手稿',
         baseSceneZh: '迷宫第三层半沉星象官膳房的樟木书架上，整整齐齐保存着初代观星官与古银龙交友时的食谱拓片及《风化龙语石板考》对译母本。',
-        dialogueZh: '译稿详尽解开了千古误会：“世人常将浮空岛银龙巴哈姆留下的厨房备忘石板误译为毁灭咒文——盖因古龙语中‘烈焰吐息三分’实指‘果木中火慢烘’，‘泥封封印’实指‘因万尺浮空岛空气稀薄、水未滚而先沸，肉筋难烂，故须裹湿陶泥加压焖烤半时辰，出炉敲泥刷雷击松针岩蜜’！依此法焖炙之肉入口即化，最宜年迈龙族与老狮鹫进补。”',
+        dialogueZh: '译稿详尽解开了千古误会：“世人常将浮空岛古银龙霜翼留下的厨房备忘石板误译为毁灭咒文——盖因古龙语中‘烈焰吐息三分’实指‘果木中火慢烘’，‘泥封封印’实指‘因万尺浮空岛空气稀薄、水未滚而先沸，肉筋难烂，故须裹湿陶泥加压焖烤半时辰，出炉敲泥刷雷击松针岩蜜’！依此法焖炙之肉入口即化，最宜年迈龙族与老狮鹫进补。”',
         firstDiscoveryNoteZh: '在迷宫三层星象膳房破译古龙语石板真义，原来高冷古银龙竟是一位深谙高空低气压物理学的美食家！',
         intertextWhenAfter: {
           saga_11_node_1_fallen_meteor_tablet_rumor: '你对照金麦穗酒馆那半块陨石拓片，正好拼成完整的《高空封泥蜜炙肋排方》——神官们念叨了三天的“末日浩劫”原来是“出锅记得撒海盐”！',
@@ -4193,7 +4211,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         poeticClueHint: '搭乘坠星台热气球升入稀薄云海碎岛，猎取飞龙胸肉并采集云崖松针蜜，亲手验证高空低压沸水隔炙不柴的古龙烹饪智慧。',
         orderHint: 4,
         dimension: 'monster_relic_appraisal',
-        title: '浮空岛古龙石炉清场与雷击松针岩蜜采集',
+        title: '浮空石炉与松针岩蜜',
         locationId: 'settlement_starfall_observatory',
         bountyId: 'bounty_43_sky_island_thunderplume_wyvern_hunt',
         monsterArchetype: 'skyisle_thunderplume_wyvern',
@@ -4231,7 +4249,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         poeticClueHint: '刷满日耀苹果果泥与云崖蜜的炙肉浓香唤醒老狮鹫沉睡血脉，目送老骑士科林与“白雪”冲破云海、共赴最后一次苍穹巡航。',
         orderHint: 5,
         dimension: 'kingdom_or_neutral_finale',
-        title: '跨越四十年的云海圆梦飞行与古龙蜜炙宴',
+        title: '云海圆梦与古龙蜜炙宴',
         locationId: 'settlement_starfall_observatory',
         npcId: 'npc_retired_knight_colin',
         npcName: '退役骑士科林与老狮鹫“白雪”',
@@ -4250,7 +4268,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
             skill: '表演',
             dc: 10,
             label: '在云海落日余晖中与老骑士、老狮鹫举杯共饮岩蜜热酒，定格传奇一刻',
-            outcomeZh: '一人一狮鹫逆着晚霞展翼盘旋的剪影，成为剑湾传唱不衰的温柔传奇！',
+            outcomeZh: '一人一狮鹫逆着晚霞展翼盘旋的剪影，成为四国传唱不衰的温柔传奇！',
             unlocksFlags: ['saga_11_sky_island_dragon_recipe_griffon_knight_completed', 'world_griffon_cloud_feast_legend']
           }
         ],
@@ -4277,7 +4295,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
     crossSagaLinks: [
       {
         targetSagaId: 'saga_01_golden_country_chef',
-        resonanceNoteZh: '清汤格采用森西与雷蒙传授的宝箱怪雪蟹腿配走路菇昆布汤底，红汤格则融汇铜砧山城牛油茱萸，一锅尽揽全大陆风土。'
+        resonanceNoteZh: '清汤格采用芙兰与雷蒙传授的宝箱怪雪蟹腿配走路菇昆布汤底，红汤格则融汇铜砧山城牛油茱萸，一锅尽揽全大陆风土。'
       },
       {
         targetSagaId: 'saga_06_dullahan_seventh_general_oath',
@@ -4295,7 +4313,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         poeticClueHint: '金穗农庄炊烟温软，老铁匠遗孀格蕾塔取出同模铸造的太极双格生铁鸳鸯副锅，提起十年前晨星先遣队留在迷宫四层的传家母锅。',
         orderHint: 1,
         dimension: 'surface_tavern_rumor',
-        title: '金穗农庄铁匠遗孀的传家双格鸳鸯铸铁锅帖',
+        title: '铁匠遗孀的双格铁锅帖',
         locationId: 'settlement_goldensheaf_hamlet',
         bookId: 'book_79_homestead_iron_hotpot_heirloom_note',
         npcId: 'npc_blacksmith_widow_greta',
@@ -4331,7 +4349,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         poeticClueHint: '灰星公会柜台前香料琳琅，看板娘艾莉西亚备妥矮人辣椒牛油与走路菇昆布高汤粉，叮嘱下四层时替四位口味迥异的同伴涮顿团圆锅。',
         orderHint: 2,
         dimension: 'highway_waystation_encounter',
-        title: '灰星公会柜台前的火锅汤料筹备与夜魔预警',
+        title: '筹备汤料与夜魔预警',
         locationId: 'anchor_mill_gorge',
         npcId: 'npc_guild_receptionist_alicia',
         npcName: '灰星公会看板娘艾莉西亚',
@@ -4363,10 +4381,10 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         targetStratumFloor: 4,
         targetHouseArchetypeId: 'monster_gourmet_safe_camp_lodge',
         targetCityOrLandmarkId: 'anchor_mill_gorge',
-        poeticClueHint: '迷宫第四层胡桃木案台留着森西的铸铁锅油脂保养录，隔壁半沉旅舍石灶上那口乌亮润泽的双格鸳鸯铁锅正静待后来者添炭开火。',
+        poeticClueHint: '迷宫第四层胡桃木案台留着芙兰的铸铁锅油脂保养录，隔壁半沉旅舍石灶上那口乌亮润泽的双格鸳鸯铁锅正静待后来者添炭开火。',
         orderHint: 3,
         dimension: 'subterranean_house_journal',
-        title: '迷宫四层半沉旅舍厨房的鸳鸯铁锅与前辈遗坛',
+        title: '半沉旅舍的双格铁锅',
         locationId: 'anchor_mill_gorge',
         labyrinthFloor: 4,
         subterraneanHouseType: 'subterranean_wayfarer_inn_kitchen',
@@ -4404,7 +4422,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         poeticClueHint: '拨弦魇魔借幽暗冷雾勾起众人旧创心魔，向石灶投入火蜥蜴炭核催沸红白鸳鸯双汤，以滚烫辛香的人间烟火驱散一切魅惑阴霾。',
         orderHint: 4,
         dimension: 'monster_relic_appraisal',
-        title: '半沉旅舍露台的破幻之战：斩断噬梦夜魔琴弦',
+        title: '露台破幻斩断夜魔弦',
         locationId: 'anchor_mill_gorge',
         labyrinthFloor: 4,
         subterraneanHouseType: 'subterranean_wayfarer_inn_kitchen',
@@ -4444,7 +4462,7 @@ export const INTERCONNECTED_SAGA_THREADS = Object.freeze([
         poeticClueHint: '红汤翻腾火蜥蜴辣油、清汤慢煨走路菇鲜笋，与卡伦、瑟琳娜、索林和莱拉围坐四层石灶碰碗夜话，立下同锅共命的温暖誓约。',
         orderHint: 5,
         dimension: 'kingdom_or_neutral_finale',
-        title: '四同伴围炉夜话：故土记忆、争抢冻豆腐与生死同心',
+        title: '四同伴围炉夜话同心',
         locationId: 'anchor_mill_gorge',
         labyrinthFloor: 4,
         subterraneanHouseType: 'subterranean_wayfarer_inn_kitchen',
@@ -5390,7 +5408,7 @@ export function getAllSagaTapestrySummary(worldFlagsOrEngine = {}) {
 }
 
 /**
- * V19 R9-10: Qualitative Hidden-Affinity Demeanor Bands & Mortal-Trade / Underdark Emergent Commissions
+ * V19 R9-10: Qualitative Hidden-Affinity Demeanor Bands & Mortal-Trade / Underlands Emergent Commissions
  * Strictly evaluates internal affinity/rapport qualitatively without exposing any concrete score or percentage.
  */
 export const V19_QUALITATIVE_BOND_BANDS = Object.freeze({
@@ -5761,7 +5779,7 @@ export const V19_EMERGENT_MORTAL_AND_UNDERDARK_COMMISSIONS = Object.freeze([
     bondDomain: 'coop_fellowship',
     triggerConditionSummaryZh: '与同伴或联机挚友并肩航海、同桌分餐或合奏曲谱，情同手足',
     hookSceneZh:
-      '公会圆拱大厅的长桌旁，编修官温蒂正装订新一卷《剑湾同袍风物录》。听闻你们或同船掌舵迎风、或围坐木桌共享热汤、或持琴笛合奏夜曲，她微笑着请你们留下一段属于四方挚友的共同记忆。',
+      '公会圆拱大厅的长桌旁，编修官温蒂正装订新一卷《四国同袍风物录》。听闻你们或同船掌舵迎风、或围坐木桌共享热汤、或持琴笛合奏夜曲，她微笑着请你们留下一段属于四方挚友的共同记忆。',
     rewardGold: 155,
     rewardItemIds: Object.freeze(['silver_reed_flute', 'recipe_03_greyhaven_cream_snow_crab_bisque']),
     setsWorldFlags: Object.freeze(['v19_four_peer_coop_chronicle_fulfilled']),
