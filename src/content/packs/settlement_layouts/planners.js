@@ -1,3 +1,4 @@
+import { upgradeSettlementMastercraftEntry } from './mastercraftPart1.js';
 /**
  * @file src/content/packs/settlement_layouts/planners.js
  * Section B: Five Settlement Urban & Defensive Topology Planners
@@ -1413,7 +1414,7 @@ const PLANNER_SPECS = Object.freeze([
 ]);
 
 export const PLANNER_ENTRIES = Object.freeze(
-  PLANNER_SPECS.map((spec) => {
+  PLANNER_SPECS.map((spec) => upgradeSettlementMastercraftEntry((() => {
     const bounds = {
       min: { x: -4.5, y: -1.5, z: -4.5 },
       max: { x: 4.5, y: 4.0, z: 4.5 },
@@ -1531,5 +1532,5 @@ export const PLANNER_ENTRIES = Object.freeze(
         return buildSettlementSandTableDioramaHandle(inst, ctx);
       },
     });
-  })
+  })()))
 );

@@ -1,3 +1,4 @@
+import { upgradeSettlementMastercraftEntry } from './mastercraftPart1.js';
 /**
  * @file src/content/packs/settlement_layouts/polities.js
  * Section A: Nine Polity Nation Archetypes (`PolityNationArchetype`, `category: 'prop'`)
@@ -1065,7 +1066,7 @@ function buildPolityHeraldicCrestPillarHandle(spec, ctx = {}) {
 }
 
 export const POLITY_ENTRIES = Object.freeze(
-  POLITY_SPECS.map((spec) => {
+  POLITY_SPECS.map((spec) => upgradeSettlementMastercraftEntry((() => {
     const bounds = {
       min: { x: -0.6, y: 0, z: -0.6 },
       max: { x: 0.6, y: 2.8, z: 0.6 },
@@ -1130,5 +1131,5 @@ export const POLITY_ENTRIES = Object.freeze(
       createInstance: () => new CinderCrownPolityArchetype({ ...spec, icon: `icon_${spec.id}` }),
       buildVisual: (ctx = {}) => buildPolityHeraldicCrestPillarHandle(spec, ctx),
     });
-  })
+  })()))
 );

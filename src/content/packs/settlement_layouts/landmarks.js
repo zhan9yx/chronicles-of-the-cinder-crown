@@ -1,3 +1,4 @@
+import { upgradeSettlementMastercraftEntry } from './mastercraftPart1.js';
 /**
  * @file src/content/packs/settlement_layouts/landmarks.js
  * Section C: Six Traffic & Fortification Infrastructure Micro-Voxel Landmarks
@@ -1032,7 +1033,7 @@ const LANDMARK_SPECS = Object.freeze([
 ]);
 
 export const LANDMARK_ENTRIES = Object.freeze(
-  LANDMARK_SPECS.map((spec) => {
+  LANDMARK_SPECS.map((spec) => upgradeSettlementMastercraftEntry((() => {
     const colliders = spec.colliders(spec.id);
     const floors = spec.floors(spec.ownerNumericId);
     const portals = spec.portals(spec.id);
@@ -1129,5 +1130,5 @@ export const LANDMARK_ENTRIES = Object.freeze(
         }),
       buildVisual: (ctx = {}) => spec.buildFn(ctx),
     });
-  })
+  })()))
 );
