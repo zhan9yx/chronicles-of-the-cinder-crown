@@ -15,6 +15,8 @@
 import type { Quat, Vec3 } from './Spatial.js';
 import type { DomainEvent } from './Events.js';
 import type { CommandResult } from './Commands.js';
+import type { PassportId } from './Passport.js';
+import type { WorldDescriptor } from './WorldInstance.js';
 
 export type ConnectionState =
   | 'DISCONNECTED'
@@ -27,6 +29,19 @@ export type ConnectionState =
 
 export type NetworkRole = 'offline' | 'host' | 'client';
 
+/**
+ * Negotiated wire and replication capabilities advertised during join handshake
+ * (Wave 8 A-P04 / A-P05 additive extension, contractVersion = 1).
+ */
+export interface MultiplayerProtocolCapabilities {
+  wireVersion: number;
+  supportsRegionDeltaSync: boolean;
+  supportsPassportTravel: boolean;
+  supportsPlotCoopLeases: boolean;
+  supportsVisualAssetFallback: boolean;
+  supportedFeatureIds?: string[];
+}
+
 export interface PeerIdentity {
   peerId: string;
   displayName: string;
@@ -36,6 +51,7 @@ export interface PeerIdentity {
   equipmentRevision: number;
   connected: boolean;
   latencyMs: number | null;
+  passportId?: PassportId;
 }
 
 export interface PeerActorSnapshot {
@@ -51,6 +67,7 @@ export interface PeerActorSnapshot {
   equipmentRevision: number;
   hp?: number;
   maxHp?: number;
+  passportId?: PassportId;
 }
 
 /**
@@ -64,6 +81,8 @@ export interface PeerSyncFrame {
   readonly peers: PeerActorSnapshot[];
   readonly ackedCommandSeqByPeer: Record<string, number>;
   readonly events: DomainEvent[];
+  readonly worldDescriptor?: WorldDescriptor;
+  readonly protocolCapabilities?: MultiplayerProtocolCapabilities;
 }
 
 export interface NetworkMetrics {
@@ -75,6 +94,9 @@ export interface NetworkMetrics {
   packetLossRate: number | null;
   lastFrameSeq: number;
   lastStateHash: string | null;
+  worldDescriptor?: WorldDescriptor | null;
+  passportId?: PassportId | null;
+  protocolCapabilities?: MultiplayerProtocolCapabilities;
 }
 
 export interface NetworkTransport {
@@ -90,6 +112,9 @@ export interface MultiplayerSession {
   readonly roomId: string | null;
   readonly localPeerId: string | null;
   readonly role: NetworkRole;
+  readonly passportId?: PassportId | null;
+  readonly worldDescriptor?: WorldDescriptor | null;
+  readonly protocolCapabilities?: MultiplayerProtocolCapabilities;
   joinRoom(roomId: string, options?: Record<string, unknown>): Promise<void>;
   leaveRoom(reason?: string): Promise<void>;
   getPeers(): readonly PeerIdentity[];

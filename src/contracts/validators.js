@@ -998,6 +998,24 @@ export function validateSaveEnvelope(envelope, options = {}) {
     pushError(errors, 'crc32Signature', 'INVALID_CRC32', 'crc32Signature must be a valid hex digest');
   }
 
+  if (envelope.profileId !== undefined) {
+    errors.push(...validateIdentityId(envelope.profileId, 'profile', 'profileId').errors);
+  }
+  if (envelope.passportRef !== undefined) {
+    checkSaveSliceRef(envelope.passportRef, 'passport', 'passportRef', errors);
+  }
+  if (envelope.worldInstanceRef !== undefined) {
+    checkSaveSliceRef(envelope.worldInstanceRef, 'world', 'worldInstanceRef', errors);
+  }
+  if (envelope.dualSliceVersion !== undefined && envelope.dualSliceVersion !== 1) {
+    pushError(
+      errors,
+      'dualSliceVersion',
+      'INVALID_DUAL_SLICE_VERSION',
+      'SaveEnvelope.dualSliceVersion must be 1 when specified'
+    );
+  }
+
   scanForNonSerializableLeaks(envelope, '', errors);
 
   return makeResult(errors);
@@ -1810,6 +1828,13 @@ export function validateAssetEntryDescriptor(entry, path = 'entry') {
     }
   }
 
+  if (entry.discoveryMeta !== undefined) {
+    errors.push(...validateAssetDiscoveryMeta(entry.discoveryMeta, `${path}.discoveryMeta`).errors);
+  }
+  if (entry.hubPlazaMeta !== undefined) {
+    checkHubPlazaAssetMeta(entry.hubPlazaMeta, `${path}.hubPlazaMeta`, errors);
+  }
+
   // Deep hygiene and no-smooth-primitive scans across the entire entry
   errors.push(...validateTextHygiene(entry, path).errors);
   errors.push(...validateNoSmoothPrimitives(entry, path).errors);
@@ -2033,5 +2058,2115 @@ export function validateContractLock(lock, actualFileDigests = null) {
     }
   }
 
+  return makeResult(errors);
+}
+
+/* ============================================================================
+ * Wave 8 Pre-B6 Additive Constants & Runtime Validators (A-P01 ~ A-P08)
+ * Contract Version remains 1 (100% backward-compatible additive surface).
+ * ========================================================================== */
+
+export const IDENTITY_ID_PREFIXES = Object.freeze({
+  profile: 'prof_',
+  passport: 'pass_',
+  world: 'world_',
+  campaign: 'camp_',
+  room: 'room_',
+  peer: 'peer_',
+  actor: 'actor_',
+  itemInstance: 'inst_',
+  encounter: 'enc_',
+  plot: 'plot_',
+  blueprint: 'bp_',
+});
+
+export const WORLD_MODES = Object.freeze(['free_random', 'official_standard']);
+
+export const ECONOMY_TRUST_CIRCLES = Object.freeze(['single_or_friends', 'verified_season']);
+
+export const PASSPORT_TRUST_DOMAINS = Object.freeze(['personal', 'season']);
+
+export const PASSPORT_TRAVEL_STATES = Object.freeze([
+  'at_home',
+  'traveling',
+  'recovery_pending',
+]);
+
+export const REWARD_CATEGORIES = Object.freeze([
+  'weapon',
+  'armor_relic',
+  'skill_art',
+  'rare_affix',
+  'title',
+  'signature_appearance',
+  'life_masterwork',
+]);
+
+export const REWARD_GRANT_SCOPES = Object.freeze([
+  'per_player',
+  'world_unique',
+  'shared_witness',
+]);
+
+export const REWARD_BINDING_POLICIES = Object.freeze([
+  'tradable',
+  'bind_on_equip',
+  'bind_on_learn',
+  'bind_on_acquire',
+  'world_bound',
+]);
+
+export const ITEM_LIFECYCLE_STATES = Object.freeze([
+  'OWNED',
+  'TRADE_LOCKED',
+  'ESCROWED',
+  'TRANSFERRED',
+  'CONSUMED',
+  'BOUND',
+]);
+
+export const ITEM_QUALITIES = Object.freeze([
+  'worn',
+  'common',
+  'fine',
+  'superior',
+  'masterwork',
+  'heirloom',
+]);
+
+export const PROVENANCE_CLASSES = Object.freeze([
+  'mundane',
+  'crafted_signed',
+  'regional_notable',
+  'world_unique',
+  'lineage_descendant',
+  'season_verified',
+]);
+
+export const PROVENANCE_TRUST_DOMAINS = Object.freeze(['personal', 'friends', 'verified']);
+
+export const FORTUNE_OMEN_BANDS = Object.freeze([
+  'obscured',
+  'still_waters',
+  'faint_glimmer',
+  'gathering_tide',
+  'rare_alignment',
+]);
+
+export const HUB_TIERS = Object.freeze(['grand_freeport', 'grand_capital_plaza']);
+
+export const CANONICAL_FIXED_HUB_IDS = Object.freeze([
+  'capital_morningstar_dawncrest',
+  'capital_emeraldbough_whitebirch',
+  'capital_copperanvil_ironvein',
+  'capital_ironthorn_frostgate',
+  'enclave_caravan_greysail_cove_port',
+]);
+
+export const HUB_DISTRICT_ROLES = Object.freeze([
+  'ceremonial_plaza',
+  'grand_guild_hall',
+  'auction_exchange',
+  'deepwell_gatehouse',
+  'harbor_quays',
+  'artisan_promenade',
+  'tavern_terrace',
+  'royal_citadel',
+  'embassy_court',
+  'caravan_concourse',
+]);
+
+export const HUB_SERVICE_KINDS = Object.freeze([
+  'guild_reception',
+  'auction_house',
+  'deepwell_main_entry',
+  'estate_visit_gate',
+  'banking_escrow',
+  'inn_lodging',
+  'blacksmith_atelier',
+  'tailor_salon',
+  'harbor_master',
+  'caravan_dispatch',
+  'party_recruitment_board',
+  'provenance_appraiser',
+]);
+
+export const HUB_ARRIVAL_KINDS = Object.freeze([
+  'host_return',
+  'friend_join',
+  'party_rally',
+  'homeland_gateway',
+  'harbor_disembark',
+  'deepwell_ascent',
+]);
+
+export const HUB_CONNECTION_PORT_KINDS = Object.freeze([
+  'imperial_road',
+  'regional_road',
+  'harbor_channel',
+  'coastal_seam',
+  'deepwell_tunnel',
+  'airship_mooring',
+]);
+
+export const HUB_EXHIBIT_KINDS = Object.freeze([
+  'garment_mannequin',
+  'relic_pedestal',
+  'weapon_rack',
+  'estate_showcase_plaque',
+  'trophy_arch',
+  'shop_signboard',
+  'companion_paddock',
+]);
+
+export const TERRITORY_PERMISSION_LEVELS = Object.freeze([
+  'visit',
+  'interact',
+  'harvest',
+  'build',
+  'manage',
+]);
+
+export const PLOT_PLACEMENT_KINDS = Object.freeze([
+  'building',
+  'furnishing',
+  'fixture',
+  'signage',
+  'landscape',
+]);
+
+export const HUB_CRAFTSMANSHIP_FLOORS = Object.freeze({
+  grand_freeport: Object.freeze({
+    minFootprintSpanMeters: 160,
+    minDistrictCount: 4,
+    minLandmarkCount: 4,
+    minInteractiveServiceSockets: 6,
+    minExhibitDisplaySockets: 4,
+  }),
+  grand_capital_plaza: Object.freeze({
+    minFootprintSpanMeters: 120,
+    minDistrictCount: 3,
+    minLandmarkCount: 3,
+    minInteractiveServiceSockets: 4,
+    minExhibitDisplaySockets: 2,
+  }),
+});
+
+const IDENTITY_ID_PATTERN = /^[a-z0-9][a-z0-9_.:-]{2,127}$/;
+const HASH_DIGEST_PATTERN = /^[a-z0-9][a-z0-9_.:-]{5,127}$/i;
+const SHORT_SEED_DIGEST_PATTERN = /^[a-f0-9]{4,16}$/i;
+const FORBIDDEN_DISCOVERY_CORE_FIELDS = Object.freeze([
+  'dropRate',
+  'dropProbability',
+  'worldUniqueGuaranteed',
+  'combatDamageBonus',
+  'verifiedSignature',
+  'provenanceStamp',
+  'grantWeightOverride',
+]);
+const FORBIDDEN_WORLD_COORD_FIELDS = Object.freeze([
+  'worldOrigin',
+  'worldPos',
+  'worldPosition',
+  'worldTransform',
+  'worldX',
+  'worldY',
+  'worldZ',
+  'spawnWorldPos',
+]);
+const FORBIDDEN_BLUEPRINT_LIVE_FIELDS = Object.freeze([
+  'inventory',
+  'goldGp',
+  'gold',
+  'crops',
+  'cropStates',
+  'livestock',
+  'livestockStates',
+  'residentNpcIds',
+  'storageContainerIds',
+  'hiredStaff',
+  'landDeed',
+]);
+const CLAIM_BOX_REASONS = Object.freeze([
+  'inventory_full',
+  'offline_grant',
+  'cross_world_settlement',
+  'witness_commemorative',
+]);
+const CLAIM_BOX_STATUSES = Object.freeze(['pending', 'claimed', 'expired']);
+const HUB_PROTECTION_KINDS = Object.freeze([
+  'no_procedural_overlap',
+  'camera_safe_corridor',
+  'nav_promenade',
+  'ceremonial_plaza',
+  'harbor_basin',
+]);
+
+function checkSaveSliceRef(ref, expectedKind, path, errors) {
+  if (!isPlainObject(ref)) {
+    pushError(errors, path, 'INVALID_SLICE_REF', 'SaveSliceRef must be a plain object');
+    return;
+  }
+  errors.push(...validateIdentityId(ref.id, expectedKind, `${path}.id`).errors);
+  if (!isNonNegativeInteger(ref.revision)) {
+    pushError(errors, `${path}.revision`, 'INVALID_REVISION', 'SaveSliceRef.revision must be a non-negative integer');
+  }
+  if (!isNonEmptyString(ref.checksum) || !CHECKSUM_PATTERN.test(ref.checksum)) {
+    pushError(errors, `${path}.checksum`, 'INVALID_CHECKSUM', 'SaveSliceRef.checksum must be a valid hex digest');
+  }
+  if (ref.storageFormatVersion !== 1) {
+    pushError(
+      errors,
+      `${path}.storageFormatVersion`,
+      'INVALID_STORAGE_FORMAT_VERSION',
+      'SaveSliceRef.storageFormatVersion must be 1'
+    );
+  }
+}
+
+function checkHubPlazaAssetMeta(meta, path, errors) {
+  if (!isPlainObject(meta)) {
+    pushError(errors, path, 'INVALID_HUB_PLAZA_META', 'hubPlazaMeta must be a plain object');
+    return;
+  }
+  if (meta.schemaVersion !== 1) {
+    pushError(errors, `${path}.schemaVersion`, 'INVALID_SCHEMA_VERSION', 'hubPlazaMeta.schemaVersion must be 1');
+  }
+  if (!isNonEmptyString(meta.hubId) || !SLUG_PATTERN.test(meta.hubId)) {
+    pushError(errors, `${path}.hubId`, 'INVALID_HUB_ID', 'hubPlazaMeta.hubId must be a valid slug');
+  }
+  if (!HUB_TIERS.includes(meta.hubTier)) {
+    pushError(errors, `${path}.hubTier`, 'INVALID_HUB_TIER', `hubTier must be one of ${HUB_TIERS.join(', ')}`);
+  }
+  if (!isPositiveInteger(meta.topologyVersion)) {
+    pushError(
+      errors,
+      `${path}.topologyVersion`,
+      'INVALID_TOPOLOGY_VERSION',
+      'hubPlazaMeta.topologyVersion must be a positive integer'
+    );
+  }
+  if (!isPositiveInteger(meta.districtCount)) {
+    pushError(
+      errors,
+      `${path}.districtCount`,
+      'INVALID_DISTRICT_COUNT',
+      'hubPlazaMeta.districtCount must be a positive integer'
+    );
+  }
+  checkHubCraftsmanshipBudget(meta.craftsmanshipBudget, meta.hubTier, `${path}.craftsmanshipBudget`, errors);
+  if (meta.anchorSpec !== undefined) {
+    errors.push(...validateHubAnchor(meta.anchorSpec, `${path}.anchorSpec`).errors);
+  }
+  for (const listKey of [
+    'serviceSocketIds',
+    'arrivalSocketIds',
+    'connectionPortIds',
+    'exhibitDisplaySocketIds',
+  ]) {
+    if (!Array.isArray(meta[listKey]) || !meta[listKey].every((v) => isNonEmptyString(v))) {
+      pushError(errors, `${path}.${listKey}`, 'INVALID_SOCKET_LIST', `${listKey} must be an array of non-empty strings`);
+    }
+  }
+  if (meta.cameraSafeZonesVerified !== true) {
+    pushError(
+      errors,
+      `${path}.cameraSafeZonesVerified`,
+      'CAMERA_SAFE_ZONES_UNVERIFIED',
+      'hubPlazaMeta.cameraSafeZonesVerified must be true'
+    );
+  }
+}
+
+function checkHubCraftsmanshipBudget(budget, expectedTier, path, errors) {
+  if (!isPlainObject(budget)) {
+    pushError(errors, path, 'MISSING_CRAFTSMANSHIP_BUDGET', 'HubCraftsmanshipBudget object is required');
+    return null;
+  }
+  if (!HUB_TIERS.includes(budget.tier)) {
+    pushError(errors, `${path}.tier`, 'INVALID_HUB_TIER', `budget.tier must be one of ${HUB_TIERS.join(', ')}`);
+    return null;
+  }
+  if (expectedTier && HUB_TIERS.includes(expectedTier) && budget.tier !== expectedTier) {
+    pushError(
+      errors,
+      `${path}.tier`,
+      'HUB_TIER_MISMATCH',
+      `craftsmanshipBudget.tier (${budget.tier}) must match hubTier (${expectedTier})`
+    );
+  }
+  const floor = HUB_CRAFTSMANSHIP_FLOORS[budget.tier];
+  if (!isFiniteNumber(budget.minFootprintSpanMeters) || budget.minFootprintSpanMeters < floor.minFootprintSpanMeters) {
+    pushError(
+      errors,
+      `${path}.minFootprintSpanMeters`,
+      'HUB_PLACEHOLDER_SCALE_REJECTED',
+      `minFootprintSpanMeters must be >= ${floor.minFootprintSpanMeters}m for ${budget.tier}`
+    );
+  }
+  if (!isPositiveInteger(budget.minDistrictCount) || budget.minDistrictCount < floor.minDistrictCount) {
+    pushError(
+      errors,
+      `${path}.minDistrictCount`,
+      'HUB_PLACEHOLDER_SCALE_REJECTED',
+      `minDistrictCount must be >= ${floor.minDistrictCount} for ${budget.tier}`
+    );
+  }
+  if (!isPositiveInteger(budget.minLandmarkCount) || budget.minLandmarkCount < floor.minLandmarkCount) {
+    pushError(
+      errors,
+      `${path}.minLandmarkCount`,
+      'HUB_PLACEHOLDER_SCALE_REJECTED',
+      `minLandmarkCount must be >= ${floor.minLandmarkCount} for ${budget.tier}`
+    );
+  }
+  if (
+    !isPositiveInteger(budget.minInteractiveServiceSockets) ||
+    budget.minInteractiveServiceSockets < floor.minInteractiveServiceSockets
+  ) {
+    pushError(
+      errors,
+      `${path}.minInteractiveServiceSockets`,
+      'HUB_PLACEHOLDER_SCALE_REJECTED',
+      `minInteractiveServiceSockets must be >= ${floor.minInteractiveServiceSockets} for ${budget.tier}`
+    );
+  }
+  if (
+    !isPositiveInteger(budget.minExhibitDisplaySockets) ||
+    budget.minExhibitDisplaySockets < floor.minExhibitDisplaySockets
+  ) {
+    pushError(
+      errors,
+      `${path}.minExhibitDisplaySockets`,
+      'HUB_PLACEHOLDER_SCALE_REJECTED',
+      `minExhibitDisplaySockets must be >= ${floor.minExhibitDisplaySockets} for ${budget.tier}`
+    );
+  }
+  if (!isFiniteNumber(budget.minAmbientPropDensityPer100Sqm) || budget.minAmbientPropDensityPer100Sqm <= 0) {
+    pushError(
+      errors,
+      `${path}.minAmbientPropDensityPer100Sqm`,
+      'INVALID_PROP_DENSITY',
+      'minAmbientPropDensityPer100Sqm must be a positive finite number'
+    );
+  }
+  if (typeof budget.requiresMultiStoryInteriors !== 'boolean') {
+    pushError(
+      errors,
+      `${path}.requiresMultiStoryInteriors`,
+      'INVALID_BOOLEAN',
+      'requiresMultiStoryInteriors must be boolean'
+    );
+  }
+  if (typeof budget.requiresPromenadeLightingAndSignage !== 'boolean') {
+    pushError(
+      errors,
+      `${path}.requiresPromenadeLightingAndSignage`,
+      'INVALID_BOOLEAN',
+      'requiresPromenadeLightingAndSignage must be boolean'
+    );
+  }
+  if (budget.requiresHandcraftedSilhouettes !== true) {
+    pushError(
+      errors,
+      `${path}.requiresHandcraftedSilhouettes`,
+      'HANDCRAFTED_SILHOUETTES_REQUIRED',
+      'requiresHandcraftedSilhouettes must be true for grand fixed hubs'
+    );
+  }
+  if (budget.disallowBarePlaceholderGeometry !== true) {
+    pushError(
+      errors,
+      `${path}.disallowBarePlaceholderGeometry`,
+      'BARE_PLACEHOLDER_FORBIDDEN',
+      'disallowBarePlaceholderGeometry must be true for grand fixed hubs'
+    );
+  }
+  if (budget.voxelStyleVerified !== true) {
+    pushError(
+      errors,
+      `${path}.voxelStyleVerified`,
+      'VOXEL_STYLE_UNVERIFIED',
+      'voxelStyleVerified must be true'
+    );
+  }
+  if (!isPositiveInteger(budget.maxActiveDrawCallsPerDistrict)) {
+    pushError(
+      errors,
+      `${path}.maxActiveDrawCallsPerDistrict`,
+      'INVALID_DRAW_CALL_BUDGET',
+      'maxActiveDrawCallsPerDistrict must be a positive integer'
+    );
+  }
+  return budget;
+}
+
+function checkPortableItem(item, path, errors) {
+  if (!isPlainObject(item)) {
+    pushError(errors, path, 'INVALID_PORTABLE_ITEM', 'PortableItem must be a plain object');
+    return;
+  }
+  errors.push(...validateIdentityId(item.instanceId, 'itemInstance', `${path}.instanceId`).errors);
+  if (!isNonEmptyString(item.definitionId)) {
+    pushError(errors, `${path}.definitionId`, 'MISSING_FIELD', 'PortableItem.definitionId is required');
+  }
+  if (!isPositiveInteger(item.quantity)) {
+    pushError(errors, `${path}.quantity`, 'INVALID_QUANTITY', 'PortableItem.quantity must be a positive integer');
+  }
+  if (item.durability !== undefined && (!isFiniteNumber(item.durability) || item.durability < 0)) {
+    pushError(errors, `${path}.durability`, 'INVALID_DURABILITY', 'PortableItem.durability must be >= 0');
+  }
+  if (item.maxDurability !== undefined && (!isFiniteNumber(item.maxDurability) || item.maxDurability <= 0)) {
+    pushError(errors, `${path}.maxDurability`, 'INVALID_MAX_DURABILITY', 'PortableItem.maxDurability must be > 0');
+  }
+  if (!REWARD_BINDING_POLICIES.includes(item.binding)) {
+    pushError(
+      errors,
+      `${path}.binding`,
+      'INVALID_BINDING_POLICY',
+      `PortableItem.binding must be one of ${REWARD_BINDING_POLICIES.join(', ')}`
+    );
+  }
+  if (!ITEM_LIFECYCLE_STATES.includes(item.lifecycleState)) {
+    pushError(
+      errors,
+      `${path}.lifecycleState`,
+      'INVALID_LIFECYCLE_STATE',
+      `PortableItem.lifecycleState must be one of ${ITEM_LIFECYCLE_STATES.join(', ')}`
+    );
+  }
+  if (!PROVENANCE_TRUST_DOMAINS.includes(item.originTrustDomain)) {
+    pushError(
+      errors,
+      `${path}.originTrustDomain`,
+      'INVALID_TRUST_DOMAIN',
+      `PortableItem.originTrustDomain must be one of ${PROVENANCE_TRUST_DOMAINS.join(', ')}`
+    );
+  }
+  if (item.provenance !== undefined) {
+    errors.push(...validateProvenanceStamp(item.provenance, `${path}.provenance`).errors);
+  }
+}
+
+/**
+ * Validates a permanent or session-scoped decoupled identity identifier
+ * against canonical prefix and syntax rules (A-P01).
+ */
+export function validateIdentityId(id, kind = null, path = 'id') {
+  const errors = [];
+  if (!isNonEmptyString(id)) {
+    pushError(errors, path, 'INVALID_IDENTITY_ID', 'Identity id must be a non-empty string');
+    return makeResult(errors);
+  }
+  if (id.includes('..') || id.includes('/') || id.includes('\\') || /\s/.test(id)) {
+    pushError(
+      errors,
+      path,
+      'INVALID_IDENTITY_ID',
+      'Identity id must not contain whitespace or path traversal sequences'
+    );
+    return makeResult(errors);
+  }
+  if (!IDENTITY_ID_PATTERN.test(id)) {
+    pushError(
+      errors,
+      path,
+      'INVALID_IDENTITY_ID',
+      `Identity id ${JSON.stringify(id)} must match lowercase canonical identifier format`
+    );
+    return makeResult(errors);
+  }
+  errors.push(...validateTextHygiene(id, path).errors);
+
+  if (kind !== null && kind !== undefined) {
+    if (!Object.prototype.hasOwnProperty.call(IDENTITY_ID_PREFIXES, kind)) {
+      pushError(
+        errors,
+        path,
+        'UNKNOWN_IDENTITY_KIND',
+        `Unknown identity kind ${JSON.stringify(kind)}; expected one of ${Object.keys(IDENTITY_ID_PREFIXES).join(', ')}`
+      );
+      return makeResult(errors);
+    }
+    const prefix = IDENTITY_ID_PREFIXES[kind];
+    if (!id.startsWith(prefix) || id.length < prefix.length + 2) {
+      pushError(
+        errors,
+        path,
+        'IDENTITY_PREFIX_MISMATCH',
+        `Identity of kind "${kind}" must start with "${prefix}" followed by at least 2 characters`
+      );
+    }
+  } else {
+    const matchedPrefix = Object.values(IDENTITY_ID_PREFIXES).find((p) => id.startsWith(p));
+    if (!matchedPrefix || id.length < matchedPrefix.length + 2) {
+      pushError(
+        errors,
+        path,
+        'MISSING_IDENTITY_PREFIX',
+        `Identity id ${JSON.stringify(id)} must begin with a canonical decoupled prefix`
+      );
+    }
+  }
+
+  return makeResult(errors);
+}
+
+/**
+ * Validates a multi-character PlayerProfileManifest (A-P01 / A-P02).
+ */
+export function validatePlayerProfileManifest(manifest, path = 'profileManifest') {
+  const errors = [];
+  if (!isPlainObject(manifest)) {
+    pushError(errors, path, 'INVALID_PROFILE_MANIFEST', 'PlayerProfileManifest must be a plain object');
+    return makeResult(errors);
+  }
+  if (manifest.version !== 1) {
+    pushError(errors, `${path}.version`, 'INVALID_MANIFEST_VERSION', 'PlayerProfileManifest.version must be 1');
+  }
+  errors.push(...validateIdentityId(manifest.profileId, 'profile', `${path}.profileId`).errors);
+  if (!isNonEmptyString(manifest.displayName)) {
+    pushError(errors, `${path}.displayName`, 'MISSING_FIELD', 'PlayerProfileManifest.displayName is required');
+  }
+  for (const tsField of ['createdAtUtc', 'updatedAtUtc']) {
+    if (!isNonEmptyString(manifest[tsField]) || Number.isNaN(Date.parse(manifest[tsField]))) {
+      pushError(errors, `${path}.${tsField}`, 'INVALID_TIMESTAMP', `${tsField} must be a valid ISO-8601 UTC string`);
+    }
+  }
+  if (!isNonNegativeInteger(manifest.schemaRevision)) {
+    pushError(errors, `${path}.schemaRevision`, 'INVALID_REVISION', 'schemaRevision must be a non-negative integer');
+  }
+
+  const passportSet = new Set();
+  if (!Array.isArray(manifest.passportIds)) {
+    pushError(errors, `${path}.passportIds`, 'INVALID_PASSPORT_LIST', 'passportIds must be an array');
+  } else {
+    for (let i = 0; i < manifest.passportIds.length; i += 1) {
+      const pid = manifest.passportIds[i];
+      errors.push(...validateIdentityId(pid, 'passport', `${path}.passportIds[${i}]`).errors);
+      if (typeof pid === 'string') {
+        if (passportSet.has(pid)) {
+          pushError(errors, `${path}.passportIds[${i}]`, 'DUPLICATE_PASSPORT_ID', `Duplicate passportId "${pid}"`);
+        }
+        passportSet.add(pid);
+      }
+    }
+  }
+
+  if (manifest.activePassportId !== null) {
+    errors.push(...validateIdentityId(manifest.activePassportId, 'passport', `${path}.activePassportId`).errors);
+    if (typeof manifest.activePassportId === 'string' && passportSet.size > 0 && !passportSet.has(manifest.activePassportId)) {
+      pushError(
+        errors,
+        `${path}.activePassportId`,
+        'ACTIVE_PASSPORT_NOT_REGISTERED',
+        'activePassportId must be listed in passportIds'
+      );
+    }
+  }
+
+  const worldSet = new Set();
+  if (!Array.isArray(manifest.worldIds)) {
+    pushError(errors, `${path}.worldIds`, 'INVALID_WORLD_LIST', 'worldIds must be an array');
+  } else {
+    for (let i = 0; i < manifest.worldIds.length; i += 1) {
+      const wid = manifest.worldIds[i];
+      errors.push(...validateIdentityId(wid, 'world', `${path}.worldIds[${i}]`).errors);
+      if (typeof wid === 'string') {
+        if (worldSet.has(wid)) {
+          pushError(errors, `${path}.worldIds[${i}]`, 'DUPLICATE_WORLD_ID', `Duplicate worldId "${wid}"`);
+        }
+        worldSet.add(wid);
+      }
+    }
+  }
+
+  if (!isPlainObject(manifest.discoveryCodex)) {
+    pushError(errors, `${path}.discoveryCodex`, 'MISSING_DISCOVERY_CODEX', 'discoveryCodex summary is required');
+  } else {
+    const c = manifest.discoveryCodex;
+    if (c.schemaVersion !== 1) {
+      pushError(errors, `${path}.discoveryCodex.schemaVersion`, 'INVALID_CODEX_SCHEMA', 'discoveryCodex.schemaVersion must be 1');
+    }
+    for (const arrKey of [
+      'discoveredEncounterFamilyIds',
+      'discoveredRewardDefinitionIds',
+      'discoveredBiomeIds',
+      'discoveredRecipeIds',
+      'discoveredCreatureFamilyIds',
+      'visitedWorldSeedDigests',
+    ]) {
+      if (!Array.isArray(c[arrKey]) || !c[arrKey].every((v) => isNonEmptyString(v))) {
+        pushError(
+          errors,
+          `${path}.discoveryCodex.${arrKey}`,
+          'INVALID_STRING_ARRAY',
+          `discoveryCodex.${arrKey} must be an array of non-empty strings`
+        );
+      }
+    }
+    if (!isNonNegativeInteger(c.totalDiscoveries)) {
+      pushError(
+        errors,
+        `${path}.discoveryCodex.totalDiscoveries`,
+        'INVALID_COUNT',
+        'discoveryCodex.totalDiscoveries must be a non-negative integer'
+      );
+    }
+    if (!isNonEmptyString(c.updatedAtUtc) || Number.isNaN(Date.parse(c.updatedAtUtc))) {
+      pushError(
+        errors,
+        `${path}.discoveryCodex.updatedAtUtc`,
+        'INVALID_TIMESTAMP',
+        'discoveryCodex.updatedAtUtc must be a valid ISO-8601 UTC timestamp'
+      );
+    }
+  }
+
+  if (manifest.heirloomStash !== undefined) {
+    const s = manifest.heirloomStash;
+    if (!isPlainObject(s)) {
+      pushError(errors, `${path}.heirloomStash`, 'INVALID_HEIRLOOM_STASH', 'heirloomStash must be a plain object');
+    } else {
+      if (!isNonEmptyString(s.stashId)) {
+        pushError(errors, `${path}.heirloomStash.stashId`, 'MISSING_FIELD', 'heirloomStash.stashId is required');
+      }
+      if (!isPositiveInteger(s.capacity)) {
+        pushError(errors, `${path}.heirloomStash.capacity`, 'INVALID_CAPACITY', 'heirloomStash.capacity must be >= 1');
+      }
+      if (!isNonNegativeInteger(s.revision)) {
+        pushError(errors, `${path}.heirloomStash.revision`, 'INVALID_REVISION', 'heirloomStash.revision must be >= 0');
+      }
+      if (!Array.isArray(s.items)) {
+        pushError(errors, `${path}.heirloomStash.items`, 'INVALID_ITEMS', 'heirloomStash.items must be an array');
+      } else {
+        const seen = new Set();
+        for (let i = 0; i < s.items.length; i += 1) {
+          checkPortableItem(s.items[i], `${path}.heirloomStash.items[${i}]`, errors);
+          const iid = s.items[i]?.instanceId;
+          if (typeof iid === 'string') {
+            if (seen.has(iid)) {
+              pushError(
+                errors,
+                `${path}.heirloomStash.items[${i}].instanceId`,
+                'DUPLICATE_ITEM_INSTANCE_ID',
+                `Duplicate item instanceId "${iid}" in heirloomStash`
+              );
+            }
+            seen.add(iid);
+          }
+        }
+      }
+    }
+  }
+
+  errors.push(...validateTextHygiene(manifest, path).errors);
+  scanForNonSerializableLeaks(manifest, path, errors);
+  return makeResult(errors);
+}
+
+/**
+ * Validates a permanent portable CharacterPassport including unique inventory
+ * instances, instance-keyed equipped slots, claimBox, packed blueprints, and
+ * strictly internal HiddenFortuneVector tagging (A-P01 / A-P02).
+ */
+export function validateCharacterPassport(passport, path = 'passport') {
+  const errors = [];
+  if (!isPlainObject(passport)) {
+    pushError(errors, path, 'INVALID_PASSPORT', 'CharacterPassport must be a plain object');
+    return makeResult(errors);
+  }
+
+  if (passport.version !== 1) {
+    pushError(errors, `${path}.version`, 'INVALID_PASSPORT_VERSION', 'CharacterPassport.version must be 1');
+  }
+  errors.push(...validateIdentityId(passport.passportId, 'passport', `${path}.passportId`).errors);
+  errors.push(...validateIdentityId(passport.profileId, 'profile', `${path}.profileId`).errors);
+  if (!isNonNegativeInteger(passport.revision)) {
+    pushError(errors, `${path}.revision`, 'INVALID_REVISION', 'CharacterPassport.revision must be a non-negative integer');
+  }
+  for (const tsField of ['createdAtUtc', 'updatedAtUtc']) {
+    if (!isNonEmptyString(passport[tsField]) || Number.isNaN(Date.parse(passport[tsField]))) {
+      pushError(errors, `${path}.${tsField}`, 'INVALID_TIMESTAMP', `${tsField} must be a valid ISO-8601 UTC timestamp`);
+    }
+  }
+
+  // Identity
+  if (!isPlainObject(passport.identity)) {
+    pushError(errors, `${path}.identity`, 'MISSING_IDENTITY', 'CharacterPassport.identity is required');
+  } else {
+    const id = passport.identity;
+    for (const field of ['name', 'raceId', 'cultureId', 'originId']) {
+      if (!isNonEmptyString(id[field])) {
+        pushError(errors, `${path}.identity.${field}`, 'MISSING_FIELD', `identity.${field} is required`);
+      }
+    }
+    errors.push(...validateBodyProfile(id.bodyProfile, `${path}.identity.bodyProfile`).errors);
+    errors.push(...validateAppearanceMorph(id.appearance, `${path}.identity.appearance`).errors);
+  }
+
+  // Progression
+  if (!isPlainObject(passport.progression)) {
+    pushError(errors, `${path}.progression`, 'MISSING_PROGRESSION', 'CharacterPassport.progression is required');
+  } else {
+    const pr = passport.progression;
+    if (!isPositiveInteger(pr.level)) {
+      pushError(errors, `${path}.progression.level`, 'INVALID_LEVEL', 'progression.level must be an integer >= 1');
+    }
+    if (!isFiniteNumber(pr.experience) || pr.experience < 0) {
+      pushError(errors, `${path}.progression.experience`, 'INVALID_EXPERIENCE', 'progression.experience must be >= 0');
+    }
+    if (!isPlainObject(pr.classLevels)) {
+      pushError(errors, `${path}.progression.classLevels`, 'INVALID_CLASS_LEVELS', 'progression.classLevels must be a plain object');
+    } else {
+      for (const [cls, lvl] of Object.entries(pr.classLevels)) {
+        if (!isPositiveInteger(lvl)) {
+          pushError(
+            errors,
+            `${path}.progression.classLevels.${cls}`,
+            'INVALID_CLASS_LEVEL',
+            `classLevels.${cls} must be a positive integer`
+          );
+        }
+      }
+    }
+    for (const arrField of ['learnedSkillIds', 'recipeIds']) {
+      if (!Array.isArray(pr[arrField]) || !pr[arrField].every((v) => isNonEmptyString(v))) {
+        pushError(
+          errors,
+          `${path}.progression.${arrField}`,
+          'INVALID_STRING_ARRAY',
+          `progression.${arrField} must be an array of non-empty strings`
+        );
+      }
+    }
+    if (!Array.isArray(pr.crystalSlots)) {
+      pushError(errors, `${path}.progression.crystalSlots`, 'INVALID_CRYSTAL_SLOTS', 'progression.crystalSlots must be an array');
+    } else {
+      for (let i = 0; i < pr.crystalSlots.length; i += 1) {
+        const cs = pr.crystalSlots[i];
+        if (
+          !isPlainObject(cs) ||
+          !isNonEmptyString(cs.slotId) ||
+          !isNonEmptyString(cs.crystalId) ||
+          !isNonEmptyString(cs.attunedSkillId) ||
+          !isPositiveInteger(cs.tier)
+        ) {
+          pushError(
+            errors,
+            `${path}.progression.crystalSlots[${i}]`,
+            'INVALID_CRYSTAL_SLOT',
+            'Each crystalSlot requires slotId, crystalId, attunedSkillId, and positive integer tier'
+          );
+        }
+      }
+    }
+    if (!Array.isArray(pr.professionProgress)) {
+      pushError(
+        errors,
+        `${path}.progression.professionProgress`,
+        'INVALID_PROFESSION_PROGRESS',
+        'progression.professionProgress must be an array'
+      );
+    } else {
+      for (let i = 0; i < pr.professionProgress.length; i += 1) {
+        const pp = pr.professionProgress[i];
+        if (
+          !isPlainObject(pp) ||
+          !isNonEmptyString(pp.professionId) ||
+          !isNonNegativeInteger(pp.rank) ||
+          !isFiniteNumber(pp.experience) ||
+          pp.experience < 0
+        ) {
+          pushError(
+            errors,
+            `${path}.progression.professionProgress[${i}]`,
+            'INVALID_PROFESSION_ENTRY',
+            'Each professionProgress entry requires professionId, non-negative rank, and experience >= 0'
+          );
+        }
+      }
+    }
+    if (!Array.isArray(pr.blueprintIds)) {
+      pushError(errors, `${path}.progression.blueprintIds`, 'INVALID_BLUEPRINT_IDS', 'progression.blueprintIds must be an array');
+    } else {
+      for (let i = 0; i < pr.blueprintIds.length; i += 1) {
+        errors.push(...validateIdentityId(pr.blueprintIds[i], 'blueprint', `${path}.progression.blueprintIds[${i}]`).errors);
+      }
+    }
+  }
+
+  // Possessions
+  if (!isPlainObject(passport.possessions)) {
+    pushError(errors, `${path}.possessions`, 'MISSING_POSSESSIONS', 'CharacterPassport.possessions is required');
+  } else {
+    const pos = passport.possessions;
+    const seenInstanceIds = new Set();
+    if (!Array.isArray(pos.inventory)) {
+      pushError(errors, `${path}.possessions.inventory`, 'INVALID_INVENTORY', 'possessions.inventory must be an array');
+    } else {
+      for (let i = 0; i < pos.inventory.length; i += 1) {
+        checkPortableItem(pos.inventory[i], `${path}.possessions.inventory[${i}]`, errors);
+        const iid = pos.inventory[i]?.instanceId;
+        if (typeof iid === 'string') {
+          if (seenInstanceIds.has(iid)) {
+            pushError(
+              errors,
+              `${path}.possessions.inventory[${i}].instanceId`,
+              'DUPLICATE_ITEM_INSTANCE_ID',
+              `Duplicate inventory item instanceId "${iid}"`
+            );
+          }
+          seenInstanceIds.add(iid);
+        }
+      }
+    }
+
+    if (!isPlainObject(pos.equippedBySlot)) {
+      pushError(errors, `${path}.possessions.equippedBySlot`, 'INVALID_EQUIPPED_MAP', 'equippedBySlot must be a plain object');
+    } else {
+      for (const [slotKey, instId] of Object.entries(pos.equippedBySlot)) {
+        if (instId !== null) {
+          errors.push(
+            ...validateIdentityId(instId, 'itemInstance', `${path}.possessions.equippedBySlot.${slotKey}`).errors
+          );
+        }
+      }
+    }
+
+    if (!isPlainObject(pos.wardrobe)) {
+      pushError(errors, `${path}.possessions.wardrobe`, 'MISSING_WARDROBE', 'possessions.wardrobe is required');
+    } else {
+      for (const wk of ['unlockedGarmentIds', 'unlockedDyeIds', 'unlockedAppearanceIds']) {
+        if (!Array.isArray(pos.wardrobe[wk]) || !pos.wardrobe[wk].every((v) => isNonEmptyString(v))) {
+          pushError(
+            errors,
+            `${path}.possessions.wardrobe.${wk}`,
+            'INVALID_STRING_ARRAY',
+            `wardrobe.${wk} must be an array of non-empty strings`
+          );
+        }
+      }
+    }
+
+    for (const compKey of ['companions', 'mounts']) {
+      if (!Array.isArray(pos[compKey])) {
+        pushError(errors, `${path}.possessions.${compKey}`, 'INVALID_COMPANION_LIST', `possessions.${compKey} must be an array`);
+      } else {
+        for (let i = 0; i < pos[compKey].length; i += 1) {
+          const c = pos[compKey][i];
+          const cPath = `${path}.possessions.${compKey}[${i}]`;
+          if (!isPlainObject(c)) {
+            pushError(errors, cPath, 'INVALID_COMPANION', 'Registered companion must be a plain object');
+            continue;
+          }
+          errors.push(...validateIdentityId(c.companionInstanceId, 'itemInstance', `${cPath}.companionInstanceId`).errors);
+          if (!isNonEmptyString(c.speciesId)) {
+            pushError(errors, `${cPath}.speciesId`, 'MISSING_FIELD', 'speciesId is required');
+          }
+          if (!isNonEmptyString(c.displayName)) {
+            pushError(errors, `${cPath}.displayName`, 'MISSING_FIELD', 'displayName is required');
+          }
+          if (!['pet', 'mount', 'companion'].includes(c.kind)) {
+            pushError(errors, `${cPath}.kind`, 'INVALID_COMPANION_KIND', 'kind must be pet, mount, or companion');
+          }
+          if (c.provenance !== undefined) {
+            errors.push(...validateProvenanceStamp(c.provenance, `${cPath}.provenance`).errors);
+          }
+        }
+      }
+    }
+
+    if (!Array.isArray(pos.titleIds) || !pos.titleIds.every((t) => isNonEmptyString(t))) {
+      pushError(errors, `${path}.possessions.titleIds`, 'INVALID_TITLES', 'titleIds must be an array of non-empty strings');
+    }
+    if (pos.activeTitleId !== null && !isNonEmptyString(pos.activeTitleId)) {
+      pushError(errors, `${path}.possessions.activeTitleId`, 'INVALID_ACTIVE_TITLE', 'activeTitleId must be null or non-empty string');
+    }
+
+    if (!Array.isArray(pos.packedBlueprints)) {
+      pushError(
+        errors,
+        `${path}.possessions.packedBlueprints`,
+        'INVALID_PACKED_BLUEPRINTS',
+        'possessions.packedBlueprints must be an array'
+      );
+    } else {
+      for (let i = 0; i < pos.packedBlueprints.length; i += 1) {
+        const bp = pos.packedBlueprints[i];
+        const bpPath = `${path}.possessions.packedBlueprints[${i}]`;
+        if (!isPlainObject(bp) || bp.blueprintId === undefined) {
+          pushError(errors, bpPath, 'PORTABLE_BLUEPRINT_REQUIRED_ID', 'Packed blueprint must include a valid blueprintId');
+        } else {
+          errors.push(...validatePlotLocalDocument(bp, bpPath).errors);
+        }
+      }
+    }
+  }
+
+  // ClaimBox
+  if (!Array.isArray(passport.claimBox)) {
+    pushError(errors, `${path}.claimBox`, 'INVALID_CLAIM_BOX', 'CharacterPassport.claimBox must be an array');
+  } else {
+    for (let i = 0; i < passport.claimBox.length; i += 1) {
+      const entry = passport.claimBox[i];
+      const ePath = `${path}.claimBox[${i}]`;
+      if (!isPlainObject(entry)) {
+        pushError(errors, ePath, 'INVALID_CLAIM_BOX_ENTRY', 'ClaimBoxEntry must be a plain object');
+        continue;
+      }
+      if (!isNonEmptyString(entry.claimEntryId)) {
+        pushError(errors, `${ePath}.claimEntryId`, 'MISSING_FIELD', 'claimEntryId is required');
+      }
+      if (!isNonEmptyString(entry.claimKey)) {
+        pushError(errors, `${ePath}.claimKey`, 'MISSING_FIELD', 'claimKey is required');
+      }
+      errors.push(...validateIdentityId(entry.recipientPassportId, 'passport', `${ePath}.recipientPassportId`).errors);
+      errors.push(...validateIdentityId(entry.originWorldId, 'world', `${ePath}.originWorldId`).errors);
+      if (!isNonEmptyString(entry.rewardDefinitionId)) {
+        pushError(errors, `${ePath}.rewardDefinitionId`, 'MISSING_FIELD', 'rewardDefinitionId is required');
+      }
+      if (!REWARD_CATEGORIES.includes(entry.category)) {
+        pushError(errors, `${ePath}.category`, 'INVALID_REWARD_CATEGORY', 'Invalid ClaimBoxEntry.category');
+      }
+      if (!CLAIM_BOX_REASONS.includes(entry.reason)) {
+        pushError(errors, `${ePath}.reason`, 'INVALID_CLAIM_REASON', 'Invalid ClaimBoxEntry.reason');
+      }
+      if (!CLAIM_BOX_STATUSES.includes(entry.status)) {
+        pushError(errors, `${ePath}.status`, 'INVALID_CLAIM_STATUS', 'Invalid ClaimBoxEntry.status');
+      }
+      if (!isNonEmptyString(entry.createdAtUtc) || Number.isNaN(Date.parse(entry.createdAtUtc))) {
+        pushError(errors, `${ePath}.createdAtUtc`, 'INVALID_TIMESTAMP', 'createdAtUtc must be a valid ISO-8601 UTC string');
+      }
+      if (entry.itemInstance !== undefined) {
+        checkPortableItem(entry.itemInstance, `${ePath}.itemInstance`, errors);
+      }
+      if (entry.provenance !== undefined) {
+        errors.push(...validateProvenanceStamp(entry.provenance, `${ePath}.provenance`).errors);
+      }
+    }
+  }
+
+  // Owned Plot Refs & Provenance Refs
+  if (!Array.isArray(passport.ownedPlotRefs)) {
+    pushError(errors, `${path}.ownedPlotRefs`, 'INVALID_PLOT_REFS', 'ownedPlotRefs must be an array');
+  } else {
+    for (let i = 0; i < passport.ownedPlotRefs.length; i += 1) {
+      const ref = passport.ownedPlotRefs[i];
+      const rPath = `${path}.ownedPlotRefs[${i}]`;
+      if (!isPlainObject(ref)) {
+        pushError(errors, rPath, 'INVALID_PLOT_REF', 'PlotRef must be a plain object');
+        continue;
+      }
+      errors.push(...validateIdentityId(ref.plotId, 'plot', `${rPath}.plotId`).errors);
+      errors.push(...validateIdentityId(ref.worldId, 'world', `${rPath}.worldId`).errors);
+      if (!isNonEmptyString(ref.worldName)) {
+        pushError(errors, `${rPath}.worldName`, 'MISSING_FIELD', 'PlotRef.worldName is required');
+      }
+      if (!isNonEmptyString(ref.regionId)) {
+        pushError(errors, `${rPath}.regionId`, 'MISSING_FIELD', 'PlotRef.regionId is required');
+      }
+      if (!isNonEmptyString(ref.estateName)) {
+        pushError(errors, `${rPath}.estateName`, 'MISSING_FIELD', 'PlotRef.estateName is required');
+      }
+      if (!isPositiveInteger(ref.tier)) {
+        pushError(errors, `${rPath}.tier`, 'INVALID_PLOT_TIER', 'PlotRef.tier must be a positive integer');
+      }
+    }
+  }
+  if (!Array.isArray(passport.provenanceRefs) || !passport.provenanceRefs.every((r) => isNonEmptyString(r))) {
+    pushError(errors, `${path}.provenanceRefs`, 'INVALID_PROVENANCE_REFS', 'provenanceRefs must be an array of strings');
+  }
+
+  // Strictly internal HiddenFortuneVector (never render numeric values in UI)
+  if (!isPlainObject(passport.hiddenFortune)) {
+    pushError(errors, `${path}.hiddenFortune`, 'MISSING_HIDDEN_FORTUNE', 'CharacterPassport.hiddenFortune is required');
+  } else {
+    const hf = passport.hiddenFortune;
+    if (hf.neverDisplayNumericValues !== true) {
+      pushError(
+        errors,
+        `${path}.hiddenFortune.neverDisplayNumericValues`,
+        'HIDDEN_FORTUNE_EXPOSURE_GUARD_MISSING',
+        'hiddenFortune.neverDisplayNumericValues must be strictly true'
+      );
+    }
+    if (hf.exposedToPlayer === true || 'numericDisplayText' in hf || 'uiDisplayLabel' in hf) {
+      pushError(
+        errors,
+        `${path}.hiddenFortune`,
+        'HIDDEN_FORTUNE_UI_LEAK',
+        'HiddenFortuneVector numeric fields must never be marked exposed or formatted for player UI'
+      );
+    }
+    for (const axis of ['explorationAttunement', 'craftSerendipity', 'ecologicalHarmony', 'socialResonance']) {
+      if (!isFiniteNumber(hf[axis]) || hf[axis] < 0 || hf[axis] > 100) {
+        pushError(
+          errors,
+          `${path}.hiddenFortune.${axis}`,
+          'INVALID_FORTUNE_AXIS',
+          `hiddenFortune.${axis} must be a finite number in [0, 100]`
+        );
+      }
+    }
+    if (!FORTUNE_OMEN_BANDS.includes(hf.omenBand)) {
+      pushError(
+        errors,
+        `${path}.hiddenFortune.omenBand`,
+        'INVALID_OMEN_BAND',
+        `hiddenFortune.omenBand must be one of ${FORTUNE_OMEN_BANDS.join(', ')}`
+      );
+    }
+    if (!isNonNegativeInteger(hf.lastEvaluatedDay)) {
+      pushError(
+        errors,
+        `${path}.hiddenFortune.lastEvaluatedDay`,
+        'INVALID_EVALUATED_DAY',
+        'hiddenFortune.lastEvaluatedDay must be a non-negative integer'
+      );
+    }
+  }
+
+  if (!PASSPORT_TRUST_DOMAINS.includes(passport.trustDomain)) {
+    pushError(
+      errors,
+      `${path}.trustDomain`,
+      'INVALID_TRUST_DOMAIN',
+      `trustDomain must be one of ${PASSPORT_TRUST_DOMAINS.join(', ')}`
+    );
+  }
+  if (!PASSPORT_TRAVEL_STATES.includes(passport.travelState)) {
+    pushError(
+      errors,
+      `${path}.travelState`,
+      'INVALID_TRAVEL_STATE',
+      `travelState must be one of ${PASSPORT_TRAVEL_STATES.join(', ')}`
+    );
+  }
+  if (passport.homeWorldId !== undefined && passport.homeWorldId !== null) {
+    errors.push(...validateIdentityId(passport.homeWorldId, 'world', `${path}.homeWorldId`).errors);
+  }
+  if (!isNonNegativeInteger(passport.lastCommittedReceiptSeq)) {
+    pushError(
+      errors,
+      `${path}.lastCommittedReceiptSeq`,
+      'INVALID_RECEIPT_SEQ',
+      'lastCommittedReceiptSeq must be a non-negative integer'
+    );
+  }
+
+  errors.push(...validateTextHygiene(passport, path).errors);
+  scanForNonSerializableLeaks(passport, path, errors);
+  return makeResult(errors);
+}
+
+/**
+ * Validates a deterministic WorldDescriptor (A-P02 / A-P03 / A-P05).
+ */
+export function validateWorldDescriptor(descriptor, path = 'worldDescriptor') {
+  const errors = [];
+  if (!isPlainObject(descriptor)) {
+    pushError(errors, path, 'INVALID_WORLD_DESCRIPTOR', 'WorldDescriptor must be a plain object');
+    return makeResult(errors);
+  }
+
+  errors.push(...validateIdentityId(descriptor.worldId, 'world', `${path}.worldId`).errors);
+  if (!isNonEmptyString(descriptor.worldSeed)) {
+    pushError(errors, `${path}.worldSeed`, 'MISSING_WORLD_SEED', 'worldSeed is required');
+  }
+  if (!WORLD_MODES.includes(descriptor.worldMode)) {
+    pushError(
+      errors,
+      `${path}.worldMode`,
+      'INVALID_WORLD_MODE',
+      `worldMode must be one of ${WORLD_MODES.join(', ')}`
+    );
+  } else if (descriptor.worldMode === 'official_standard' && !isNonEmptyString(descriptor.presetId)) {
+    pushError(
+      errors,
+      `${path}.presetId`,
+      'MISSING_STANDARD_PRESET_ID',
+      'official_standard worlds MUST specify a non-empty presetId'
+    );
+  }
+  if (descriptor.presetId !== undefined && !isNonEmptyString(descriptor.presetId)) {
+    pushError(errors, `${path}.presetId`, 'INVALID_PRESET_ID', 'presetId must be a non-empty string when specified');
+  }
+  if (!isPositiveInteger(descriptor.generatorVersion)) {
+    pushError(
+      errors,
+      `${path}.generatorVersion`,
+      'INVALID_GENERATOR_VERSION',
+      'generatorVersion must be a positive integer'
+    );
+  }
+  if (!isPositiveInteger(descriptor.hubTopologyVersion)) {
+    pushError(
+      errors,
+      `${path}.hubTopologyVersion`,
+      'INVALID_HUB_TOPOLOGY_VERSION',
+      'hubTopologyVersion must be a positive integer'
+    );
+  }
+  if (!isNonEmptyString(descriptor.gameplayManifestHash) || !HASH_DIGEST_PATTERN.test(descriptor.gameplayManifestHash)) {
+    pushError(
+      errors,
+      `${path}.gameplayManifestHash`,
+      'INVALID_MANIFEST_HASH',
+      'gameplayManifestHash must be a valid digest string'
+    );
+  }
+  if (
+    descriptor.visualManifestHash !== undefined &&
+    (!isNonEmptyString(descriptor.visualManifestHash) || !HASH_DIGEST_PATTERN.test(descriptor.visualManifestHash))
+  ) {
+    pushError(
+      errors,
+      `${path}.visualManifestHash`,
+      'INVALID_MANIFEST_HASH',
+      'visualManifestHash must be a valid digest string when specified'
+    );
+  }
+  if (!isNonEmptyString(descriptor.rulesetHash) || !HASH_DIGEST_PATTERN.test(descriptor.rulesetHash)) {
+    pushError(errors, `${path}.rulesetHash`, 'INVALID_RULESET_HASH', 'rulesetHash must be a valid digest string');
+  }
+  if (!isPositiveInteger(descriptor.rarityPlanVersion)) {
+    pushError(
+      errors,
+      `${path}.rarityPlanVersion`,
+      'INVALID_RARITY_PLAN_VERSION',
+      'rarityPlanVersion must be a positive integer'
+    );
+  }
+  if (descriptor.worldName !== undefined && !isNonEmptyString(descriptor.worldName)) {
+    pushError(errors, `${path}.worldName`, 'INVALID_WORLD_NAME', 'worldName must be non-empty when specified');
+  }
+
+  errors.push(...validateTextHygiene(descriptor, path).errors);
+  return makeResult(errors);
+}
+
+/**
+ * Validates a data-driven tunable RarityTuningProfile across tiers 0..4 and
+ * optional override layers (A-P06).
+ */
+export function validateRarityTuningProfile(profile, path = 'rarityTuningProfile') {
+  const errors = [];
+  if (!isPlainObject(profile)) {
+    pushError(errors, path, 'INVALID_RARITY_TUNING_PROFILE', 'RarityTuningProfile must be a plain object');
+    return makeResult(errors);
+  }
+
+  if (!isNonEmptyString(profile.profileId) || !SLUG_PATTERN.test(profile.profileId)) {
+    pushError(errors, `${path}.profileId`, 'INVALID_PROFILE_ID', 'profileId must be a valid lowercase slug');
+  }
+  if (!isPositiveInteger(profile.version)) {
+    pushError(errors, `${path}.version`, 'INVALID_VERSION', 'version must be a positive integer');
+  }
+  if (profile.schemaVersion !== 1) {
+    pushError(errors, `${path}.schemaVersion`, 'INVALID_SCHEMA_VERSION', 'schemaVersion must be 1');
+  }
+  if (!isNonEmptyString(profile.label)) {
+    pushError(errors, `${path}.label`, 'MISSING_FIELD', 'label is required');
+  }
+
+  if (!isPlainObject(profile.tiers)) {
+    pushError(errors, `${path}.tiers`, 'MISSING_TIERS', 'tiers map covering tiers 0..4 is required');
+  } else {
+    for (const t of [0, 1, 2, 3, 4]) {
+      const spec = profile.tiers[t] ?? profile.tiers[String(t)];
+      const tPath = `${path}.tiers[${t}]`;
+      if (!isPlainObject(spec)) {
+        pushError(errors, tPath, 'MISSING_TIER_SPEC', `Missing RarityTierBudgetSpec for tier ${t}`);
+        continue;
+      }
+      if (spec.tier !== t) {
+        pushError(errors, `${tPath}.tier`, 'TIER_KEY_MISMATCH', `Expected tier ${t}, received ${JSON.stringify(spec.tier)}`);
+      }
+      if (!isNonNegativeInteger(spec.minPerWorld)) {
+        pushError(errors, `${tPath}.minPerWorld`, 'INVALID_MIN_PER_WORLD', 'minPerWorld must be a non-negative integer');
+      }
+      if (!isNonNegativeInteger(spec.maxPerWorld)) {
+        pushError(errors, `${tPath}.maxPerWorld`, 'INVALID_MAX_PER_WORLD', 'maxPerWorld must be a non-negative integer');
+      }
+      if (
+        isNonNegativeInteger(spec.minPerWorld) &&
+        isNonNegativeInteger(spec.maxPerWorld) &&
+        spec.minPerWorld > spec.maxPerWorld
+      ) {
+        pushError(
+          errors,
+          `${tPath}.minPerWorld`,
+          'INVERTED_TIER_RANGE',
+          `minPerWorld (${spec.minPerWorld}) exceeds maxPerWorld (${spec.maxPerWorld})`
+        );
+      }
+      if (!isFiniteNumber(spec.selectionWeight) || spec.selectionWeight < 0) {
+        pushError(errors, `${tPath}.selectionWeight`, 'INVALID_WEIGHT', 'selectionWeight must be a finite number >= 0');
+      }
+      if (!isFiniteNumber(spec.luckSensitivity) || spec.luckSensitivity < 0 || spec.luckSensitivity > 2) {
+        pushError(
+          errors,
+          `${tPath}.luckSensitivity`,
+          'INVALID_LUCK_SENSITIVITY',
+          'luckSensitivity must be a finite number in [0, 2]'
+        );
+      }
+      if (spec.replenishCooldownDays !== null) {
+        if (!isFiniteNumber(spec.replenishCooldownDays) || spec.replenishCooldownDays <= 0) {
+          pushError(
+            errors,
+            `${tPath}.replenishCooldownDays`,
+            'INVALID_COOLDOWN_DAYS',
+            'replenishCooldownDays must be null or a positive finite number'
+          );
+        } else if (t >= 3) {
+          pushError(
+            errors,
+            `${tPath}.replenishCooldownDays`,
+            'HIGH_TIER_TIMER_REFRESH_FORBIDDEN',
+            `Tier ${t} opportunities MUST NOT passively refresh on a timer (replenishCooldownDays must be null)`
+          );
+        }
+      }
+      if (typeof spec.allowDuplicateFamilyInWorld !== 'boolean') {
+        pushError(
+          errors,
+          `${tPath}.allowDuplicateFamilyInWorld`,
+          'INVALID_BOOLEAN',
+          'allowDuplicateFamilyInWorld must be boolean'
+        );
+      } else if (t >= 3 && spec.allowDuplicateFamilyInWorld === true) {
+        pushError(
+          errors,
+          `${tPath}.allowDuplicateFamilyInWorld`,
+          'HIGH_TIER_DUPLICATE_FAMILY_FORBIDDEN',
+          `Tier ${t} encounter families MUST NOT duplicate within the same world`
+        );
+      }
+
+      for (const subMinKey of ['perPolityMinimum', 'requireLifeBranchMinimum', 'requireAdventureBranchMinimum']) {
+        if (spec[subMinKey] !== undefined) {
+          if (!isNonNegativeInteger(spec[subMinKey])) {
+            pushError(errors, `${tPath}.${subMinKey}`, 'INVALID_SUB_MINIMUM', `${subMinKey} must be a non-negative integer`);
+          } else if (isNonNegativeInteger(spec.maxPerWorld) && spec[subMinKey] > spec.maxPerWorld) {
+            pushError(
+              errors,
+              `${tPath}.${subMinKey}`,
+              'SUB_MINIMUM_EXCEEDS_MAX',
+              `${subMinKey} (${spec[subMinKey]}) exceeds maxPerWorld (${spec.maxPerWorld})`
+            );
+          }
+        }
+      }
+      if (
+        isNonNegativeInteger(spec.requireLifeBranchMinimum) &&
+        isNonNegativeInteger(spec.requireAdventureBranchMinimum) &&
+        isNonNegativeInteger(spec.maxPerWorld) &&
+        spec.requireLifeBranchMinimum + spec.requireAdventureBranchMinimum > spec.maxPerWorld
+      ) {
+        pushError(
+          errors,
+          tPath,
+          'BRANCH_MINIMUMS_EXCEED_MAX',
+          'Sum of requireLifeBranchMinimum and requireAdventureBranchMinimum exceeds maxPerWorld'
+        );
+      }
+    }
+  }
+
+  if (
+    profile.maxRepeatFamilyRateAcrossConsecutiveWorlds !== undefined &&
+    (!isFiniteNumber(profile.maxRepeatFamilyRateAcrossConsecutiveWorlds) ||
+      profile.maxRepeatFamilyRateAcrossConsecutiveWorlds < 0 ||
+      profile.maxRepeatFamilyRateAcrossConsecutiveWorlds > 1)
+  ) {
+    pushError(
+      errors,
+      `${path}.maxRepeatFamilyRateAcrossConsecutiveWorlds`,
+      'INVALID_REPEAT_RATE',
+      'maxRepeatFamilyRateAcrossConsecutiveWorlds must be in [0, 1]'
+    );
+  }
+
+  if (profile.override !== undefined && profile.override !== null) {
+    const ov = profile.override;
+    const ovPath = `${path}.override`;
+    if (!isPlainObject(ov)) {
+      pushError(errors, ovPath, 'INVALID_TUNING_OVERRIDE', 'override must be a plain object or null');
+    } else {
+      if (!isNonEmptyString(ov.overrideId)) {
+        pushError(errors, `${ovPath}.overrideId`, 'MISSING_FIELD', 'override.overrideId is required');
+      }
+      if (!isNonEmptyString(ov.reason)) {
+        pushError(errors, `${ovPath}.reason`, 'MISSING_FIELD', 'override.reason is required');
+      }
+      if (
+        ov.globalLuckMultiplier !== undefined &&
+        (!isFiniteNumber(ov.globalLuckMultiplier) || ov.globalLuckMultiplier < 0 || ov.globalLuckMultiplier > 2)
+      ) {
+        pushError(
+          errors,
+          `${ovPath}.globalLuckMultiplier`,
+          'INVALID_LUCK_MULTIPLIER',
+          'globalLuckMultiplier must be a finite number in [0, 2]'
+        );
+      }
+      if (ov.tierOverrides !== undefined) {
+        if (!isPlainObject(ov.tierOverrides)) {
+          pushError(errors, `${ovPath}.tierOverrides`, 'INVALID_TIER_OVERRIDES', 'tierOverrides must be a plain object');
+        } else {
+          for (const [tierKey, patch] of Object.entries(ov.tierOverrides)) {
+            const tNum = Number(tierKey);
+            if (![0, 1, 2, 3, 4].includes(tNum) || String(tNum) !== tierKey) {
+              pushError(errors, `${ovPath}.tierOverrides.${tierKey}`, 'INVALID_TIER_KEY', `Invalid tier key "${tierKey}"`);
+              continue;
+            }
+            if (!isPlainObject(patch)) {
+              pushError(errors, `${ovPath}.tierOverrides.${tierKey}`, 'INVALID_TIER_PATCH', 'Tier override must be an object');
+              continue;
+            }
+            if (patch.minPerWorld !== undefined && !isNonNegativeInteger(patch.minPerWorld)) {
+              pushError(errors, `${ovPath}.tierOverrides.${tierKey}.minPerWorld`, 'INVALID_MIN_PER_WORLD', 'Invalid minPerWorld');
+            }
+            if (patch.maxPerWorld !== undefined && !isNonNegativeInteger(patch.maxPerWorld)) {
+              pushError(errors, `${ovPath}.tierOverrides.${tierKey}.maxPerWorld`, 'INVALID_MAX_PER_WORLD', 'Invalid maxPerWorld');
+            }
+            if (
+              isNonNegativeInteger(patch.minPerWorld) &&
+              isNonNegativeInteger(patch.maxPerWorld) &&
+              patch.minPerWorld > patch.maxPerWorld
+            ) {
+              pushError(
+                errors,
+                `${ovPath}.tierOverrides.${tierKey}.minPerWorld`,
+                'INVERTED_TIER_RANGE',
+                'Override minPerWorld exceeds maxPerWorld'
+              );
+            }
+            if (
+              patch.luckSensitivity !== undefined &&
+              (!isFiniteNumber(patch.luckSensitivity) || patch.luckSensitivity < 0 || patch.luckSensitivity > 2)
+            ) {
+              pushError(
+                errors,
+                `${ovPath}.tierOverrides.${tierKey}.luckSensitivity`,
+                'INVALID_LUCK_SENSITIVITY',
+                'Override luckSensitivity must be in [0, 2]'
+              );
+            }
+            if (tNum >= 3 && patch.replenishCooldownDays !== undefined && patch.replenishCooldownDays !== null) {
+              pushError(
+                errors,
+                `${ovPath}.tierOverrides.${tierKey}.replenishCooldownDays`,
+                'HIGH_TIER_TIMER_REFRESH_FORBIDDEN',
+                `Override cannot enable passive timer refresh on tier ${tNum}`
+              );
+            }
+            if (tNum >= 3 && patch.allowDuplicateFamilyInWorld === true) {
+              pushError(
+                errors,
+                `${ovPath}.tierOverrides.${tierKey}.allowDuplicateFamilyInWorld`,
+                'HIGH_TIER_DUPLICATE_FAMILY_FORBIDDEN',
+                `Override cannot allow duplicate families on tier ${tNum}`
+              );
+            }
+          }
+        }
+      }
+      const disabledSet = new Set();
+      if (ov.disabledFamilyIds !== undefined) {
+        if (!Array.isArray(ov.disabledFamilyIds) || !ov.disabledFamilyIds.every((s) => isNonEmptyString(s))) {
+          pushError(errors, `${ovPath}.disabledFamilyIds`, 'INVALID_STRING_ARRAY', 'disabledFamilyIds must be string[]');
+        } else {
+          for (const fid of ov.disabledFamilyIds) disabledSet.add(fid);
+        }
+      }
+      if (ov.forcedFamilyIds !== undefined) {
+        if (!Array.isArray(ov.forcedFamilyIds) || !ov.forcedFamilyIds.every((s) => isNonEmptyString(s))) {
+          pushError(errors, `${ovPath}.forcedFamilyIds`, 'INVALID_STRING_ARRAY', 'forcedFamilyIds must be string[]');
+        } else {
+          for (const fid of ov.forcedFamilyIds) {
+            if (disabledSet.has(fid)) {
+              pushError(
+                errors,
+                `${ovPath}.forcedFamilyIds`,
+                'CONFLICTING_FAMILY_OVERRIDE',
+                `Family "${fid}" cannot be simultaneously disabled and forced`
+              );
+            }
+          }
+        }
+      }
+    }
+  }
+
+  errors.push(...validateTextHygiene(profile, path).errors);
+  return makeResult(errors);
+}
+
+/**
+ * Validates an immutable item/companion ProvenanceStamp (A-P06).
+ */
+export function validateProvenanceStamp(stamp, path = 'provenance') {
+  const errors = [];
+  if (!isPlainObject(stamp)) {
+    pushError(errors, path, 'INVALID_PROVENANCE_STAMP', 'ProvenanceStamp must be a plain object');
+    return makeResult(errors);
+  }
+  if (stamp.version !== 1) {
+    pushError(errors, `${path}.version`, 'INVALID_PROVENANCE_VERSION', 'ProvenanceStamp.version must be 1');
+  }
+  errors.push(...validateIdentityId(stamp.instanceId, 'itemInstance', `${path}.instanceId`).errors);
+  if (!isNonEmptyString(stamp.definitionId)) {
+    pushError(errors, `${path}.definitionId`, 'MISSING_FIELD', 'definitionId is required');
+  }
+  errors.push(...validateIdentityId(stamp.originWorldId, 'world', `${path}.originWorldId`).errors);
+  if (!isNonEmptyString(stamp.originWorldName)) {
+    pushError(errors, `${path}.originWorldName`, 'MISSING_FIELD', 'originWorldName is required');
+  }
+  if (!isNonEmptyString(stamp.originSeedDigest) || !SHORT_SEED_DIGEST_PATTERN.test(stamp.originSeedDigest)) {
+    pushError(
+      errors,
+      `${path}.originSeedDigest`,
+      'INVALID_SEED_DIGEST',
+      'originSeedDigest must be a short 4-16 character hex digest (never raw full worldSeed)'
+    );
+  }
+  if (!isPositiveInteger(stamp.generatorVersion)) {
+    pushError(errors, `${path}.generatorVersion`, 'INVALID_GENERATOR_VERSION', 'generatorVersion must be a positive integer');
+  }
+  errors.push(...validateIdentityId(stamp.sourceEncounterId, 'encounter', `${path}.sourceEncounterId`).errors);
+  if (!isNonEmptyString(stamp.sourceQuestNameKey)) {
+    pushError(errors, `${path}.sourceQuestNameKey`, 'MISSING_FIELD', 'sourceQuestNameKey is required');
+  }
+  if (!isNonEmptyString(stamp.sourceLocationKey)) {
+    pushError(errors, `${path}.sourceLocationKey`, 'MISSING_FIELD', 'sourceLocationKey is required');
+  }
+  errors.push(...validateIdentityId(stamp.firstOwnerPassportId, 'passport', `${path}.firstOwnerPassportId`).errors);
+  if (!isNonEmptyString(stamp.firstOwnerDisplayName)) {
+    pushError(errors, `${path}.firstOwnerDisplayName`, 'MISSING_FIELD', 'firstOwnerDisplayName is required');
+  }
+  if (!isNonNegativeInteger(stamp.acquiredGameDay)) {
+    pushError(errors, `${path}.acquiredGameDay`, 'INVALID_GAME_DAY', 'acquiredGameDay must be a non-negative integer');
+  }
+  if (!isFiniteNumber(stamp.acquiredWorldTime) || stamp.acquiredWorldTime < 0) {
+    pushError(errors, `${path}.acquiredWorldTime`, 'INVALID_WORLD_TIME', 'acquiredWorldTime must be >= 0');
+  }
+  if (stamp.creatorPassportId !== undefined) {
+    errors.push(...validateIdentityId(stamp.creatorPassportId, 'passport', `${path}.creatorPassportId`).errors);
+  }
+  if (stamp.parentInstanceIds !== undefined) {
+    if (!Array.isArray(stamp.parentInstanceIds)) {
+      pushError(errors, `${path}.parentInstanceIds`, 'INVALID_PARENT_INSTANCES', 'parentInstanceIds must be an array');
+    } else {
+      for (let i = 0; i < stamp.parentInstanceIds.length; i += 1) {
+        errors.push(...validateIdentityId(stamp.parentInstanceIds[i], 'itemInstance', `${path}.parentInstanceIds[${i}]`).errors);
+      }
+    }
+  }
+  if (!PROVENANCE_TRUST_DOMAINS.includes(stamp.trustDomain)) {
+    pushError(
+      errors,
+      `${path}.trustDomain`,
+      'INVALID_TRUST_DOMAIN',
+      `trustDomain must be one of ${PROVENANCE_TRUST_DOMAINS.join(', ')}`
+    );
+  }
+  if (!isNonEmptyString(stamp.receiptId)) {
+    pushError(errors, `${path}.receiptId`, 'MISSING_FIELD', 'receiptId is required');
+  }
+  if (stamp.trustDomain === 'verified') {
+    if (!isNonEmptyString(stamp.issuerId)) {
+      pushError(errors, `${path}.issuerId`, 'MISSING_VERIFIED_ISSUER', 'Verified ProvenanceStamp requires issuerId');
+    }
+    if (!isNonEmptyString(stamp.signature)) {
+      pushError(errors, `${path}.signature`, 'MISSING_VERIFIED_SIGNATURE', 'Verified ProvenanceStamp requires signature');
+    }
+  }
+
+  errors.push(...validateTextHygiene(stamp, path).errors);
+  return makeResult(errors);
+}
+
+/**
+ * Validates optional Track C C8/C9 AssetDiscoveryMeta while enforcing the
+ * Track C vs Track A/B authority boundary (A-P08).
+ */
+export function validateAssetDiscoveryMeta(meta, path = 'discoveryMeta') {
+  const errors = [];
+  if (!isPlainObject(meta)) {
+    pushError(errors, path, 'INVALID_DISCOVERY_META', 'AssetDiscoveryMeta must be a plain object');
+    return makeResult(errors);
+  }
+  if (meta.schemaVersion !== 1) {
+    pushError(errors, `${path}.schemaVersion`, 'INVALID_SCHEMA_VERSION', 'AssetDiscoveryMeta.schemaVersion must be 1');
+  }
+
+  // Enforce Track C permission boundary: core-adjudicated fields are forbidden
+  for (const forbidden of FORBIDDEN_DISCOVERY_CORE_FIELDS) {
+    if (forbidden in meta) {
+      pushError(
+        errors,
+        `${path}.${forbidden}`,
+        'FORBIDDEN_CORE_ADJUDICATED_FIELD',
+        `Field "${forbidden}" is adjudicated by Track A/B core and forbidden in Track C AssetDiscoveryMeta`
+      );
+    }
+  }
+
+  if (
+    meta.rarityTier !== undefined &&
+    (!Number.isInteger(meta.rarityTier) || meta.rarityTier < 0 || meta.rarityTier > 4)
+  ) {
+    pushError(errors, `${path}.rarityTier`, 'INVALID_RARITY_TIER', 'rarityTier must be an integer in [0, 4]');
+  }
+  if (meta.provenanceEligible !== undefined && typeof meta.provenanceEligible !== 'boolean') {
+    pushError(errors, `${path}.provenanceEligible`, 'INVALID_BOOLEAN', 'provenanceEligible must be boolean');
+  }
+  if (meta.rewardCategory !== undefined && !REWARD_CATEGORIES.includes(meta.rewardCategory)) {
+    pushError(
+      errors,
+      `${path}.rewardCategory`,
+      'INVALID_REWARD_CATEGORY',
+      `rewardCategory must be one of ${REWARD_CATEGORIES.join(', ')}`
+    );
+  }
+  for (const strField of [
+    'familyId',
+    'variantId',
+    'appearanceSignature',
+    'hubAnchorTag',
+    'interactionPurpose',
+    'hybridProfileId',
+    'i18nKey',
+    'i18nLoreKey',
+  ]) {
+    if (meta[strField] !== undefined && !isNonEmptyString(meta[strField])) {
+      pushError(errors, `${path}.${strField}`, 'INVALID_STRING', `${strField} must be a non-empty string when present`);
+    }
+  }
+  for (const arrField of ['biomeTags', 'climateTags', 'cultureTags', 'sourceEventTags']) {
+    if (meta[arrField] !== undefined) {
+      if (!Array.isArray(meta[arrField]) || !meta[arrField].every((v) => isNonEmptyString(v))) {
+        pushError(
+          errors,
+          `${path}.${arrField}`,
+          'INVALID_STRING_ARRAY',
+          `${arrField} must be an array of non-empty strings when present`
+        );
+      }
+    }
+  }
+  for (const boolField of ['blueprintEligible', 'companionEligible']) {
+    if (meta[boolField] !== undefined && typeof meta[boolField] !== 'boolean') {
+      pushError(errors, `${path}.${boolField}`, 'INVALID_BOOLEAN', `${boolField} must be boolean when present`);
+    }
+  }
+
+  errors.push(...validateTextHygiene(meta, path).errors);
+  return makeResult(errors);
+}
+
+/**
+ * Validates either a PlotLayoutDocument or a PortableBlueprint, strictly
+ * enforcing plot-local relative coordinates and zero live-asset leakage on
+ * PortableBlueprints (A-P07).
+ */
+export function validatePlotLocalDocument(doc, path = 'plotDocument') {
+  const errors = [];
+  if (!isPlainObject(doc)) {
+    pushError(errors, path, 'INVALID_PLOT_DOCUMENT', 'Plot document must be a plain object');
+    return makeResult(errors);
+  }
+
+  if (doc.schemaVersion !== 1) {
+    pushError(errors, `${path}.schemaVersion`, 'INVALID_SCHEMA_VERSION', 'schemaVersion must be 1');
+  }
+  if (doc.coordinateSpace !== 'plot_local') {
+    pushError(
+      errors,
+      `${path}.coordinateSpace`,
+      'HARDCODED_WORLD_COORDS_FORBIDDEN',
+      'coordinateSpace must be strictly "plot_local"'
+    );
+  }
+  for (const badCoord of FORBIDDEN_WORLD_COORD_FIELDS) {
+    if (badCoord in doc) {
+      pushError(
+        errors,
+        `${path}.${badCoord}`,
+        'HARDCODED_WORLD_COORDS_FORBIDDEN',
+        `Hardcoded world coordinate field "${badCoord}" is forbidden in plot-local documents`
+      );
+    }
+  }
+  if (doc.gridSizeM !== 0.5) {
+    pushError(errors, `${path}.gridSizeM`, 'INVALID_GRID_SIZE', 'gridSizeM must be canonical 0.5 meters');
+  }
+  checkAabbBounds(doc.localBounds, `${path}.localBounds`, errors);
+
+  const isBlueprint = doc.blueprintId !== undefined;
+  if (isBlueprint) {
+    errors.push(...validateIdentityId(doc.blueprintId, 'blueprint', `${path}.blueprintId`).errors);
+    errors.push(...validateIdentityId(doc.authorPassportId, 'passport', `${path}.authorPassportId`).errors);
+    if (!isNonEmptyString(doc.name)) {
+      pushError(errors, `${path}.name`, 'MISSING_FIELD', 'PortableBlueprint.name is required');
+    }
+    if (doc.sourcePlotId !== undefined) {
+      errors.push(...validateIdentityId(doc.sourcePlotId, 'plot', `${path}.sourcePlotId`).errors);
+    }
+    if (
+      !isPlainObject(doc.requiredFootprintCells) ||
+      !isPositiveInteger(doc.requiredFootprintCells.width) ||
+      !isPositiveInteger(doc.requiredFootprintCells.depth)
+    ) {
+      pushError(
+        errors,
+        `${path}.requiredFootprintCells`,
+        'INVALID_FOOTPRINT',
+        'requiredFootprintCells requires positive integer width and depth'
+      );
+    }
+    if (!Array.isArray(doc.materialPaletteIds) || !doc.materialPaletteIds.every((m) => isNonEmptyString(m))) {
+      pushError(
+        errors,
+        `${path}.materialPaletteIds`,
+        'INVALID_MATERIAL_PALETTE',
+        'materialPaletteIds must be an array of non-empty strings'
+      );
+    }
+    if (doc.excludesLiveAssets !== true) {
+      pushError(
+        errors,
+        `${path}.excludesLiveAssets`,
+        'BLUEPRINT_LIVE_ASSET_GUARD_MISSING',
+        'PortableBlueprint.excludesLiveAssets must be strictly true'
+      );
+    }
+    for (const forbiddenLive of FORBIDDEN_BLUEPRINT_LIVE_FIELDS) {
+      if (forbiddenLive in doc) {
+        pushError(
+          errors,
+          `${path}.${forbiddenLive}`,
+          'BLUEPRINT_LIVE_ASSET_FORBIDDEN',
+          `Live asset field "${forbiddenLive}" is forbidden inside PortableBlueprint`
+        );
+      }
+    }
+    if (!isNonEmptyString(doc.createdAtUtc) || Number.isNaN(Date.parse(doc.createdAtUtc))) {
+      pushError(errors, `${path}.createdAtUtc`, 'INVALID_TIMESTAMP', 'createdAtUtc must be a valid ISO-8601 UTC string');
+    }
+  } else {
+    errors.push(...validateIdentityId(doc.plotId, 'plot', `${path}.plotId`).errors);
+    errors.push(...validateIdentityId(doc.worldId, 'world', `${path}.worldId`).errors);
+    if (!isNonNegativeInteger(doc.plotRevision)) {
+      pushError(errors, `${path}.plotRevision`, 'INVALID_REVISION', 'plotRevision must be a non-negative integer');
+    }
+  }
+
+  for (const listKey of ['buildings', 'furnishings']) {
+    if (!Array.isArray(doc[listKey])) {
+      pushError(errors, `${path}.${listKey}`, 'INVALID_PLACEMENTS', `${listKey} must be an array`);
+      continue;
+    }
+    const seenPlacementIds = new Set();
+    for (let i = 0; i < doc[listKey].length; i += 1) {
+      const p = doc[listKey][i];
+      const pPath = `${path}.${listKey}[${i}]`;
+      if (!isPlainObject(p)) {
+        pushError(errors, pPath, 'INVALID_PLACEMENT', 'PlotLocalPlacement must be a plain object');
+        continue;
+      }
+      if (!isNonEmptyString(p.placementId)) {
+        pushError(errors, `${pPath}.placementId`, 'MISSING_FIELD', 'placementId is required');
+      } else {
+        if (seenPlacementIds.has(p.placementId)) {
+          pushError(errors, `${pPath}.placementId`, 'DUPLICATE_PLACEMENT_ID', `Duplicate placementId "${p.placementId}"`);
+        }
+        seenPlacementIds.add(p.placementId);
+      }
+      if (!isNonEmptyString(p.assetId)) {
+        pushError(errors, `${pPath}.assetId`, 'MISSING_FIELD', 'assetId is required');
+      }
+      if (!PLOT_PLACEMENT_KINDS.includes(p.kind)) {
+        pushError(
+          errors,
+          `${pPath}.kind`,
+          'INVALID_PLACEMENT_KIND',
+          `kind must be one of ${PLOT_PLACEMENT_KINDS.join(', ')}`
+        );
+      }
+      if (!isNonNegativeInteger(p.objectVersion)) {
+        pushError(errors, `${pPath}.objectVersion`, 'INVALID_OBJECT_VERSION', 'objectVersion must be a non-negative integer');
+      }
+      for (const badCoord of FORBIDDEN_WORLD_COORD_FIELDS) {
+        if (badCoord in p) {
+          pushError(
+            errors,
+            `${pPath}.${badCoord}`,
+            'HARDCODED_WORLD_COORDS_FORBIDDEN',
+            `Hardcoded world coordinate "${badCoord}" is forbidden on placement`
+          );
+        }
+      }
+      if (!isPlainObject(p.transform)) {
+        pushError(errors, `${pPath}.transform`, 'MISSING_TRANSFORM', 'PlotLocalTransform is required');
+      } else {
+        const tf = p.transform;
+        for (const badCoord of FORBIDDEN_WORLD_COORD_FIELDS) {
+          if (badCoord in tf) {
+            pushError(
+              errors,
+              `${pPath}.transform.${badCoord}`,
+              'HARDCODED_WORLD_COORDS_FORBIDDEN',
+              `Hardcoded world coordinate "${badCoord}" is forbidden in PlotLocalTransform`
+            );
+          }
+        }
+        checkVec3(tf.localPos, `${pPath}.transform.localPos`, errors);
+        if (!isFiniteNumber(tf.localYawRad)) {
+          pushError(errors, `${pPath}.transform.localYawRad`, 'INVALID_YAW', 'localYawRad must be a finite number in radians');
+        }
+        if (!Number.isInteger(tf.floorId)) {
+          pushError(errors, `${pPath}.transform.floorId`, 'INVALID_FLOOR_ID', 'floorId must be an integer');
+        }
+        if (!Number.isInteger(tf.gridX) || !Number.isInteger(tf.gridZ)) {
+          pushError(errors, `${pPath}.transform`, 'INVALID_GRID_CELL', 'gridX and gridZ must be integers');
+        }
+        if (tf.scale !== undefined && (!isFiniteNumber(tf.scale) || tf.scale <= 0)) {
+          pushError(errors, `${pPath}.transform.scale`, 'INVALID_SCALE', 'scale must be a positive finite number');
+        }
+      }
+    }
+  }
+
+  errors.push(...validateTextHygiene(doc, path).errors);
+  scanForNonSerializableLeaks(doc, path, errors);
+  return makeResult(errors);
+}
+
+/**
+ * Validates a Grand Luxurious Fixed Core HubAnchor enforcing multi-district
+ * handcrafted craftsmanship budgets, socket integrity, and anti-placeholder
+ * scale floors (A-P03).
+ */
+export function validateHubAnchor(anchor, path = 'hubAnchor') {
+  const errors = [];
+  if (!isPlainObject(anchor)) {
+    pushError(errors, path, 'INVALID_HUB_ANCHOR', 'HubAnchor must be a plain object');
+    return makeResult(errors);
+  }
+
+  if (!isNonEmptyString(anchor.hubId) || !SLUG_PATTERN.test(anchor.hubId)) {
+    pushError(errors, `${path}.hubId`, 'INVALID_HUB_ID', 'hubId must be a valid lowercase slug');
+  }
+  if (!HUB_TIERS.includes(anchor.hubTier)) {
+    pushError(errors, `${path}.hubTier`, 'INVALID_HUB_TIER', `hubTier must be one of ${HUB_TIERS.join(', ')}`);
+  }
+  if (!isNonEmptyString(anchor.polityId)) {
+    pushError(errors, `${path}.polityId`, 'MISSING_FIELD', 'polityId is required');
+  }
+  if (!isPositiveInteger(anchor.topologyVersion)) {
+    pushError(errors, `${path}.topologyVersion`, 'INVALID_TOPOLOGY_VERSION', 'topologyVersion must be a positive integer');
+  }
+  if (anchor.layer !== 'L0_fixed_core') {
+    pushError(errors, `${path}.layer`, 'INVALID_HUB_LAYER', 'HubAnchor.layer must be "L0_fixed_core"');
+  }
+
+  const boundsOk = checkAabbBounds(anchor.localBounds, `${path}.localBounds`, errors);
+  const budget = checkHubCraftsmanshipBudget(
+    anchor.craftsmanshipBudget,
+    anchor.hubTier,
+    `${path}.craftsmanshipBudget`,
+    errors
+  );
+
+  if (boundsOk && budget && isFiniteNumber(budget.minFootprintSpanMeters)) {
+    const spanX = anchor.localBounds.max.x - anchor.localBounds.min.x;
+    const spanZ = anchor.localBounds.max.z - anchor.localBounds.min.z;
+    if (spanX < budget.minFootprintSpanMeters || spanZ < budget.minFootprintSpanMeters) {
+      pushError(
+        errors,
+        `${path}.localBounds`,
+        'HUB_FOOTPRINT_TOO_SMALL',
+        `Hub footprint (${spanX}m x ${spanZ}m) is smaller than minFootprintSpanMeters (${budget.minFootprintSpanMeters}m)`
+      );
+    }
+  }
+
+  // Districts
+  const districtIds = new Set();
+  const landmarkIds = new Set();
+  if (!Array.isArray(anchor.districts)) {
+    pushError(errors, `${path}.districts`, 'MISSING_DISTRICTS', 'districts array is required');
+  } else {
+    if (budget && isPositiveInteger(budget.minDistrictCount) && anchor.districts.length < budget.minDistrictCount) {
+      pushError(
+        errors,
+        `${path}.districts`,
+        'HUB_DISTRICT_COUNT_TOO_LOW',
+        `Hub declares ${anchor.districts.length} district(s), below craftsmanship minimum ${budget.minDistrictCount}`
+      );
+    }
+    for (let i = 0; i < anchor.districts.length; i += 1) {
+      const d = anchor.districts[i];
+      const dPath = `${path}.districts[${i}]`;
+      if (!isPlainObject(d)) {
+        pushError(errors, dPath, 'INVALID_DISTRICT', 'HubDistrictSpec must be a plain object');
+        continue;
+      }
+      if (!isNonEmptyString(d.districtId)) {
+        pushError(errors, `${dPath}.districtId`, 'MISSING_FIELD', 'districtId is required');
+      } else {
+        if (districtIds.has(d.districtId)) {
+          pushError(errors, `${dPath}.districtId`, 'DUPLICATE_DISTRICT_ID', `Duplicate districtId "${d.districtId}"`);
+        }
+        districtIds.add(d.districtId);
+      }
+      if (!isNonEmptyString(d.nameKey)) {
+        pushError(errors, `${dPath}.nameKey`, 'MISSING_FIELD', 'nameKey is required');
+      }
+      if (!HUB_DISTRICT_ROLES.includes(d.role)) {
+        pushError(errors, `${dPath}.role`, 'INVALID_DISTRICT_ROLE', `role must be one of ${HUB_DISTRICT_ROLES.join(', ')}`);
+      }
+      checkAabbBounds(d.localBounds, `${dPath}.localBounds`, errors);
+      if (!isPositiveInteger(d.elevationStories)) {
+        pushError(errors, `${dPath}.elevationStories`, 'INVALID_STORIES', 'elevationStories must be >= 1');
+      }
+      if (!Array.isArray(d.landmarkAssetIds) || d.landmarkAssetIds.length === 0 || !d.landmarkAssetIds.every((id) => isNonEmptyString(id))) {
+        pushError(errors, `${dPath}.landmarkAssetIds`, 'MISSING_LANDMARKS', 'Each district requires at least one landmarkAssetId');
+      } else {
+        for (const lid of d.landmarkAssetIds) landmarkIds.add(lid);
+      }
+      if (!Array.isArray(d.cameraSafeZones) || d.cameraSafeZones.length === 0) {
+        pushError(errors, `${dPath}.cameraSafeZones`, 'MISSING_CAMERA_SAFE_ZONES', 'District cameraSafeZones must be non-empty');
+      } else {
+        for (let z = 0; z < d.cameraSafeZones.length; z += 1) {
+          checkAabbBounds(d.cameraSafeZones[z], `${dPath}.cameraSafeZones[${z}]`, errors);
+        }
+      }
+    }
+    if (budget && isPositiveInteger(budget.minLandmarkCount) && landmarkIds.size < budget.minLandmarkCount) {
+      pushError(
+        errors,
+        `${path}.districts`,
+        'HUB_LANDMARK_COUNT_TOO_LOW',
+        `Hub declares ${landmarkIds.size} unique landmark(s), below craftsmanship minimum ${budget.minLandmarkCount}`
+      );
+    }
+  }
+
+  // Service sockets
+  if (!Array.isArray(anchor.serviceSockets)) {
+    pushError(errors, `${path}.serviceSockets`, 'MISSING_SERVICE_SOCKETS', 'serviceSockets array is required');
+  } else {
+    if (
+      budget &&
+      isPositiveInteger(budget.minInteractiveServiceSockets) &&
+      anchor.serviceSockets.length < budget.minInteractiveServiceSockets
+    ) {
+      pushError(
+        errors,
+        `${path}.serviceSockets`,
+        'HUB_SERVICE_SOCKET_COUNT_TOO_LOW',
+        `Hub declares ${anchor.serviceSockets.length} service socket(s), below minimum ${budget.minInteractiveServiceSockets}`
+      );
+    }
+    for (let i = 0; i < anchor.serviceSockets.length; i += 1) {
+      const s = anchor.serviceSockets[i];
+      const sPath = `${path}.serviceSockets[${i}]`;
+      if (!isPlainObject(s)) {
+        pushError(errors, sPath, 'INVALID_SERVICE_SOCKET', 'ServiceSocket must be a plain object');
+        continue;
+      }
+      if (!isNonEmptyString(s.socketId)) {
+        pushError(errors, `${sPath}.socketId`, 'MISSING_FIELD', 'socketId is required');
+      }
+      if (!HUB_SERVICE_KINDS.includes(s.serviceKind)) {
+        pushError(errors, `${sPath}.serviceKind`, 'INVALID_SERVICE_KIND', 'Invalid serviceKind');
+      }
+      if (!isNonEmptyString(s.districtId) || (districtIds.size > 0 && !districtIds.has(s.districtId))) {
+        pushError(errors, `${sPath}.districtId`, 'UNKNOWN_DISTRICT_REF', `Unknown districtId "${s.districtId}"`);
+      }
+      checkVec3(s.localPosition, `${sPath}.localPosition`, errors);
+      if (!isFiniteNumber(s.facingYawRad)) {
+        pushError(errors, `${sPath}.facingYawRad`, 'INVALID_YAW', 'facingYawRad must be finite');
+      }
+      if (!Number.isInteger(s.floorId)) {
+        pushError(errors, `${sPath}.floorId`, 'INVALID_FLOOR_ID', 'floorId must be an integer');
+      }
+      if (!isFiniteNumber(s.interactionRadiusM) || s.interactionRadiusM <= 0) {
+        pushError(errors, `${sPath}.interactionRadiusM`, 'INVALID_RADIUS', 'interactionRadiusM must be > 0');
+      }
+      if (!isFiniteNumber(s.requiredClearanceM) || s.requiredClearanceM <= 0) {
+        pushError(errors, `${sPath}.requiredClearanceM`, 'INVALID_CLEARANCE', 'requiredClearanceM must be > 0');
+      }
+    }
+  }
+
+  // Arrival sockets
+  if (!Array.isArray(anchor.arrivalSockets) || anchor.arrivalSockets.length === 0) {
+    pushError(errors, `${path}.arrivalSockets`, 'MISSING_ARRIVAL_SOCKETS', 'At least one arrivalSocket is required');
+  } else {
+    for (let i = 0; i < anchor.arrivalSockets.length; i += 1) {
+      const a = anchor.arrivalSockets[i];
+      const aPath = `${path}.arrivalSockets[${i}]`;
+      if (!isPlainObject(a)) {
+        pushError(errors, aPath, 'INVALID_ARRIVAL_SOCKET', 'ArrivalSocket must be a plain object');
+        continue;
+      }
+      if (!isNonEmptyString(a.socketId)) {
+        pushError(errors, `${aPath}.socketId`, 'MISSING_FIELD', 'socketId is required');
+      }
+      if (!HUB_ARRIVAL_KINDS.includes(a.arrivalKind)) {
+        pushError(errors, `${aPath}.arrivalKind`, 'INVALID_ARRIVAL_KIND', 'Invalid arrivalKind');
+      }
+      if (!isNonEmptyString(a.districtId) || (districtIds.size > 0 && !districtIds.has(a.districtId))) {
+        pushError(errors, `${aPath}.districtId`, 'UNKNOWN_DISTRICT_REF', `Unknown districtId "${a.districtId}"`);
+      }
+      checkVec3(a.localPosition, `${aPath}.localPosition`, errors);
+      if (!isFiniteNumber(a.facingYawRad)) {
+        pushError(errors, `${aPath}.facingYawRad`, 'INVALID_YAW', 'facingYawRad must be finite');
+      }
+      if (!Number.isInteger(a.floorId)) {
+        pushError(errors, `${aPath}.floorId`, 'INVALID_FLOOR_ID', 'floorId must be an integer');
+      }
+      if (!isFiniteNumber(a.safeRadiusM) || a.safeRadiusM <= 0) {
+        pushError(errors, `${aPath}.safeRadiusM`, 'INVALID_RADIUS', 'safeRadiusM must be > 0');
+      }
+      if (!isPositiveInteger(a.maxSimultaneousActors)) {
+        pushError(errors, `${aPath}.maxSimultaneousActors`, 'INVALID_CAPACITY', 'maxSimultaneousActors must be >= 1');
+      }
+    }
+  }
+
+  // Road and harbor connection ports
+  const validatePorts = (ports, listName) => {
+    if (!Array.isArray(ports)) {
+      pushError(errors, `${path}.${listName}`, 'INVALID_PORTS', `${listName} must be an array`);
+      return;
+    }
+    for (let i = 0; i < ports.length; i += 1) {
+      const p = ports[i];
+      const pPath = `${path}.${listName}[${i}]`;
+      if (!isPlainObject(p)) {
+        pushError(errors, pPath, 'INVALID_CONNECTION_PORT', 'ConnectionPort must be a plain object');
+        continue;
+      }
+      if (!isNonEmptyString(p.portId)) {
+        pushError(errors, `${pPath}.portId`, 'MISSING_FIELD', 'portId is required');
+      }
+      if (!HUB_CONNECTION_PORT_KINDS.includes(p.portKind)) {
+        pushError(errors, `${pPath}.portKind`, 'INVALID_PORT_KIND', 'Invalid portKind');
+      }
+      checkVec3(p.localPosition, `${pPath}.localPosition`, errors);
+      checkVec3(p.outwardDirection, `${pPath}.outwardDirection`, errors);
+      if (!isFiniteNumber(p.widthMeters) || p.widthMeters < 2) {
+        pushError(errors, `${pPath}.widthMeters`, 'PORT_TOO_NARROW', 'ConnectionPort.widthMeters must be >= 2m');
+      }
+      if (!Number.isInteger(p.floorId)) {
+        pushError(errors, `${pPath}.floorId`, 'INVALID_FLOOR_ID', 'floorId must be an integer');
+      }
+      if (!isFiniteNumber(p.blendCorridorLengthM) || p.blendCorridorLengthM <= 0) {
+        pushError(errors, `${pPath}.blendCorridorLengthM`, 'INVALID_CORRIDOR', 'blendCorridorLengthM must be > 0');
+      }
+      if (!Number.isInteger(p.targetDomainId)) {
+        pushError(errors, `${pPath}.targetDomainId`, 'INVALID_DOMAIN_ID', 'targetDomainId must be an integer');
+      }
+    }
+  };
+  validatePorts(anchor.roadPorts, 'roadPorts');
+  validatePorts(anchor.harborPorts, 'harborPorts');
+  if (anchor.hubTier === 'grand_freeport' && Array.isArray(anchor.harborPorts) && anchor.harborPorts.length === 0) {
+    pushError(errors, `${path}.harborPorts`, 'FREEPORT_MISSING_HARBOR_PORT', 'grand_freeport requires at least one harborPort');
+  }
+  if (anchor.hubTier === 'grand_capital_plaza' && Array.isArray(anchor.roadPorts) && anchor.roadPorts.length === 0) {
+    pushError(errors, `${path}.roadPorts`, 'CAPITAL_PLAZA_MISSING_ROAD_PORT', 'grand_capital_plaza requires at least one roadPort');
+  }
+
+  // Exhibit display sockets
+  if (!Array.isArray(anchor.exhibitDisplaySockets)) {
+    pushError(errors, `${path}.exhibitDisplaySockets`, 'MISSING_EXHIBIT_SOCKETS', 'exhibitDisplaySockets array is required');
+  } else {
+    if (
+      budget &&
+      isPositiveInteger(budget.minExhibitDisplaySockets) &&
+      anchor.exhibitDisplaySockets.length < budget.minExhibitDisplaySockets
+    ) {
+      pushError(
+        errors,
+        `${path}.exhibitDisplaySockets`,
+        'HUB_EXHIBIT_SOCKET_COUNT_TOO_LOW',
+        `Hub declares ${anchor.exhibitDisplaySockets.length} exhibit socket(s), below minimum ${budget.minExhibitDisplaySockets}`
+      );
+    }
+    for (let i = 0; i < anchor.exhibitDisplaySockets.length; i += 1) {
+      const ex = anchor.exhibitDisplaySockets[i];
+      const ePath = `${path}.exhibitDisplaySockets[${i}]`;
+      if (!isPlainObject(ex)) {
+        pushError(errors, ePath, 'INVALID_EXHIBIT_SOCKET', 'ExhibitDisplaySocket must be a plain object');
+        continue;
+      }
+      if (!isNonEmptyString(ex.exhibitId)) {
+        pushError(errors, `${ePath}.exhibitId`, 'MISSING_FIELD', 'exhibitId is required');
+      }
+      if (!isNonEmptyString(ex.districtId) || (districtIds.size > 0 && !districtIds.has(ex.districtId))) {
+        pushError(errors, `${ePath}.districtId`, 'UNKNOWN_DISTRICT_REF', `Unknown districtId "${ex.districtId}"`);
+      }
+      if (!HUB_EXHIBIT_KINDS.includes(ex.displayKind)) {
+        pushError(errors, `${ePath}.displayKind`, 'INVALID_EXHIBIT_KIND', 'Invalid exhibit displayKind');
+      }
+      checkVec3(ex.localPosition, `${ePath}.localPosition`, errors);
+      if (!isFiniteNumber(ex.facingYawRad)) {
+        pushError(errors, `${ePath}.facingYawRad`, 'INVALID_YAW', 'facingYawRad must be finite');
+      }
+      if (!Number.isInteger(ex.floorId)) {
+        pushError(errors, `${ePath}.floorId`, 'INVALID_FLOOR_ID', 'floorId must be an integer');
+      }
+      checkAabbBounds(ex.bounds, `${ePath}.bounds`, errors);
+      if (typeof ex.supportsProvenancePlaque !== 'boolean' || typeof ex.supportsVisitorInspection !== 'boolean') {
+        pushError(errors, ePath, 'INVALID_BOOLEAN', 'supportsProvenancePlaque and supportsVisitorInspection must be boolean');
+      }
+    }
+  }
+
+  // Protected zones & camera safe zones
+  if (!Array.isArray(anchor.protectedZones) || anchor.protectedZones.length === 0) {
+    pushError(errors, `${path}.protectedZones`, 'MISSING_PROTECTED_ZONES', 'protectedZones must be non-empty');
+  } else {
+    for (let i = 0; i < anchor.protectedZones.length; i += 1) {
+      const poly = anchor.protectedZones[i];
+      const pPath = `${path}.protectedZones[${i}]`;
+      if (!isPlainObject(poly)) {
+        pushError(errors, pPath, 'INVALID_POLYGON', 'HubPolygon2D must be a plain object');
+        continue;
+      }
+      if (!isNonEmptyString(poly.id) || !isNonEmptyString(poly.label)) {
+        pushError(errors, pPath, 'MISSING_FIELD', 'HubPolygon2D requires id and label');
+      }
+      if (!HUB_PROTECTION_KINDS.includes(poly.protectionKind)) {
+        pushError(errors, `${pPath}.protectionKind`, 'INVALID_PROTECTION_KIND', 'Invalid protectionKind');
+      }
+      if (
+        !Array.isArray(poly.vertices) ||
+        poly.vertices.length < 3 ||
+        !poly.vertices.every((v) => isPlainObject(v) && isFiniteNumber(v.x) && isFiniteNumber(v.z))
+      ) {
+        pushError(errors, `${pPath}.vertices`, 'INVALID_POLYGON_VERTICES', 'HubPolygon2D requires at least 3 {x, z} vertices');
+      }
+    }
+  }
+
+  if (!Array.isArray(anchor.cameraSafeZones) || anchor.cameraSafeZones.length === 0) {
+    pushError(errors, `${path}.cameraSafeZones`, 'MISSING_CAMERA_SAFE_ZONES', 'cameraSafeZones must be non-empty');
+  } else {
+    for (let i = 0; i < anchor.cameraSafeZones.length; i += 1) {
+      checkAabbBounds(anchor.cameraSafeZones[i], `${path}.cameraSafeZones[${i}]`, errors);
+    }
+  }
+
+  errors.push(...validateTextHygiene(anchor, path).errors);
+  errors.push(...validateNoSmoothPrimitives(anchor, path).errors);
   return makeResult(errors);
 }

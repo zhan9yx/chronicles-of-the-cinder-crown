@@ -29,6 +29,8 @@ import type {
 } from './Rig.js';
 import type { InteractionSocket } from './Interaction.js';
 import type { ResourceScope } from './Assets.js';
+import type { EncounterRarityTier, RewardCategory } from './Rewards.js';
+import type { HubAnchor, HubCraftsmanshipBudget, HubTier } from './HubTopology.js';
 
 export type AssetPackDomain =
   | 'biomes'
@@ -281,6 +283,69 @@ export interface BuiltAssetHandle {
 }
 
 /**
+ * Optional discovery, biome/culture tagging, and reward suggestion metadata
+ * attached by Track C C8/C9 packs (Wave 8 A-P08, contractVersion = 1).
+ *
+ * Permission boundary:
+ * - Track C may declare appearance signatures, biome/climate/culture tags,
+ *   suggested rarityTier, and interaction hints.
+ * - Drop probabilities, world-unique eligibility, combat stats, provenance
+ *   stamps, and trade certification remain exclusively adjudicated by Track A/B.
+ */
+export interface AssetDiscoveryMeta {
+  schemaVersion: 1;
+  rarityTier?: EncounterRarityTier;
+  provenanceEligible?: boolean;
+  rewardCategory?: RewardCategory;
+  familyId?: string;
+  variantId?: string;
+  appearanceSignature?: string;
+  biomeTags?: string[];
+  climateTags?: string[];
+  cultureTags?: string[];
+  sourceEventTags?: string[];
+  hubAnchorTag?: string;
+  interactionPurpose?: string;
+  blueprintEligible?: boolean;
+  companionEligible?: boolean;
+  hybridProfileId?: string;
+  i18nKey?: string;
+  i18nLoreKey?: string;
+}
+
+/**
+ * Optional grand fixed-hub suite metadata exported by C8 Capital Core Plaza
+ * and Greysail Freeport asset entries.
+ */
+export interface HubPlazaAssetMeta {
+  schemaVersion: 1;
+  hubId: string;
+  hubTier: HubTier;
+  topologyVersion: number;
+  districtCount: number;
+  craftsmanshipBudget: HubCraftsmanshipBudget;
+  anchorSpec?: HubAnchor;
+  serviceSocketIds: string[];
+  arrivalSocketIds: string[];
+  connectionPortIds: string[];
+  exhibitDisplaySocketIds: string[];
+  cameraSafeZonesVerified: boolean;
+}
+
+/**
+ * Lightweight pre-indexed asset record allowing logical world generation to
+ * query biome tags and suggested rarity without dynamically importing packs.
+ */
+export interface AssetIndexEntry {
+  assetId: string;
+  packId: string;
+  familyId: string;
+  tags: string[];
+  rarityTier?: EncounterRarityTier;
+  visualHash: string;
+}
+
+/**
  * Canonical descriptor exported for every individual asset entry inside a Track C pack.
  */
 export interface AssetEntryDescriptor {
@@ -307,6 +372,8 @@ export interface AssetEntryDescriptor {
   furnishingMeta?: FurnishingAssetMeta;
   buildingMeta?: BuildingAssetMeta;
   creatureMeta?: CreatureAssetMeta;
+  discoveryMeta?: AssetDiscoveryMeta;
+  hubPlazaMeta?: HubPlazaAssetMeta;
   createInstance?(): unknown;
   buildVisual?(ctx: AssetBuildContext): BuiltAssetHandle;
 }

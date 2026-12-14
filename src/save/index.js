@@ -14,8 +14,11 @@ export {
   inspectSaveVersion,
   registerMigration,
   unregisterMigration,
+  registerDualSliceHook,
+  unregisterDualSliceHook,
   resetDefaultSaveMigrations,
   migrateSaveEnvelope,
+  migrateSaveToDualSlice,
 } from './SaveMigrationRegistry.js';
 
 export {
@@ -34,6 +37,7 @@ export {
   QUICKSAVE_SLOT_IDS,
   CANONICAL_CAMPAIGN_SLOT_IDS,
   LEGACY_FLAT_SLOT_IDS,
+  PORTABLE_KEY_PREFIX,
   SaveSlotManager,
   createSaveSlotManager,
   sanitizeCampaignId,
@@ -41,9 +45,43 @@ export {
   classifySlotKind,
   getCanonicalSlotLabel,
   buildCampaignStorageKey,
+  buildPortableProfileKey,
+  buildPortablePassportKey,
+  buildPortableWorldKey,
+  buildDualSliceManifestKey,
+  buildDualSlicePairBackupKey,
+  buildTravelReceiptKey,
+  buildTravelPreBackupKey,
   signSaveEnvelope,
   verifySaveEnvelopeIntegrity,
 } from './SaveSlotManager.js';
+
+export {
+  PORTABILITY_STORAGE_FORMAT_VERSION,
+  PASSPORT_SCHEMA_VERSION,
+  WORLD_INSTANCE_SCHEMA_VERSION,
+  setDefaultPortableMigrationRegistry,
+  sanitizePortableIdentifier,
+  computeDeterministicPortableHash,
+  createDeterministicHiddenFortune,
+  preserveHiddenFortune,
+  deriveDeterministicProfileId,
+  deriveDeterministicPassportId,
+  deriveDeterministicWorldId,
+  deriveDeterministicItemInstanceId,
+  splitLegacyEnvelopeToDualSlice,
+  composeLegacyCompatibleEnvelope,
+} from './PortableSaveMigration.js';
+
+export {
+  PROFILE_SCHEMA_VERSION,
+  DEFAULT_LOCAL_PROFILE_ID,
+  DEFAULT_HEIRLOOM_STASH_CAPACITY,
+  WORLD_MODES,
+  OFFICIAL_STANDARD_PRESETS,
+  ProfileRosterStore,
+  createProfileRosterStore,
+} from './ProfileRosterStore.js';
 
 export {
   LEGACY_SAVE_ADAPTER_VERSION,
