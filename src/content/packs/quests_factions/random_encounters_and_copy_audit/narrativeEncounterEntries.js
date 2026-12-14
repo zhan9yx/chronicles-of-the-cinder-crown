@@ -524,7 +524,7 @@ const RAW_NARRATIVE_ENCOUNTER_SPECS = Object.freeze([
       branches: [
         {
           branchId: 'anchor_rope_haul_up',
-          labelZh: '把备用麻绳拴死松树根合力将人拉上崖顶',
+          labelZh: '麻绳拴紧松根合力拉人上崖',
           checkAbility: 'STR',
           dc: 13,
           outcomeSummaryZh: '采药人连人带篓平安获救，精选出三株年份最足的金钗石斛塞给你。',
@@ -532,7 +532,7 @@ const RAW_NARRATIVE_ENCOUNTER_SPECS = Object.freeze([
         },
         {
           branchId: 'free_climb_spot_assist',
-          labelZh: '轻身攀下岩台替他扣好保险钩再引路攀回',
+          labelZh: '攀下岩台扣牢铁钩引路攀回',
           checkAbility: 'DEX',
           dc: 14,
           outcomeSummaryZh: '不仅稳妥带人脱险，还顺手采到岩缝深处的一株雪顶灵芝。',
@@ -540,7 +540,7 @@ const RAW_NARRATIVE_ENCOUNTER_SPECS = Object.freeze([
         },
         {
           branchId: 'spot_ledge_footholds',
-          labelZh: '在崖下看准横裂岩缝一步步指挥他横移脱困',
+          labelZh: '看准崖缝落脚点指挥横移脱困',
           checkAbility: 'WIS',
           dc: 12,
           outcomeSummaryZh: '采药人顺着你指的落脚点平安落地，分你半篓草药并告知山间药泉位置。',
@@ -586,7 +586,7 @@ const RAW_NARRATIVE_ENCOUNTER_SPECS = Object.freeze([
         },
         {
           branchId: 'unload_jars_relay',
-          labelZh: '先排成人链卸空重陶罐等船轻浮起再装回',
+          labelZh: '排人链卸空陶罐待船浮再装',
           checkAbility: 'CON',
           dc: 12,
           outcomeSummaryZh: '一罐未碎稳妥保住整船海货，还在泥滩顺手捡到几颗饱满海珍珠。',
@@ -678,7 +678,7 @@ const RAW_NARRATIVE_ENCOUNTER_SPECS = Object.freeze([
         },
         {
           branchId: 'vault_boulders_herd',
-          labelZh: '敏捷跃上乱石高处赶在野狗前把羊轰回圈',
+          labelZh: '跃上乱石高处抢先轰羊回圈',
           checkAbility: 'DEX',
           dc: 12,
           outcomeSummaryZh: '不仅撵跑了两只偷窥的野豺，还把整群羊齐整归拢，获赠牧民谢银。',
@@ -724,7 +724,7 @@ const RAW_NARRATIVE_ENCOUNTER_SPECS = Object.freeze([
         },
         {
           branchId: 'trace_infected_seed_sack',
-          labelZh: '检查田头空麻袋查明劣质霉种的来源商号',
+          labelZh: '查验空麻袋追出霉种源头商号',
           checkAbility: 'WIS',
           dc: 12,
           outcomeSummaryZh: '抓到奸商以陈种充好种的铁证，帮农庄顺利索赔并分得一笔花红。',
@@ -762,7 +762,7 @@ const RAW_NARRATIVE_ENCOUNTER_SPECS = Object.freeze([
         },
         {
           branchId: 'share_precise_bandit_tracks',
-          labelZh: '在沙盘上标出方才路过的可疑车辙与暗哨',
+          labelZh: '在沙盘标出沿途可疑车辙暗哨',
           checkAbility: 'WIS',
           dc: 13,
           outcomeSummaryZh: '队长拍鞍称赞情报精准，当场从军饷袋拨出十枚银币作斥候线报费。',
@@ -900,7 +900,7 @@ const RAW_NARRATIVE_ENCOUNTER_SPECS = Object.freeze([
         },
         {
           branchId: 'read_hoofprint_direction',
-          labelZh: '对照树皮蹭痕帮他推算老巨鹿换毛藏身谷',
+          labelZh: '对照树皮蹭痕推算巨鹿藏身谷',
           checkAbility: 'WIS',
           dc: 14,
           outcomeSummaryZh: '一语点破巨鹿饮水路线，老猎人与你约定猎获平分，先付一袋重弩矢作定礼。',
@@ -908,7 +908,7 @@ const RAW_NARRATIVE_ENCOUNTER_SPECS = Object.freeze([
         },
         {
           branchId: 'persuade_let_grudge_go',
-          labelZh: '指着他旧伤劝他莫在雨季孤身冒险进深谷',
+          labelZh: '指着旧伤劝他莫在雨季入深谷',
           checkAbility: 'CHA',
           dc: 13,
           outcomeSummaryZh: '老猎人沉默良久叹气收弩，将亲手绘制的深林兽道避险图送给了你。',

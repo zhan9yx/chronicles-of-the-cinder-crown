@@ -1358,7 +1358,7 @@ export const ASTRAL_CULTURE_ENTRIES = Object.freeze([
       {
         stepId: 'core_bitter_lotus_plumule',
         method: 'detoxify',
-        labelZh: '以竹签逐粒穿剔苦涩莲芯并温水泡发高山雪耳去净杂木屑',
+        labelZh: '竹签剔净莲芯温水泡发雪耳',
         checkSkill: '巧手',
         checkDc: 11,
         mandatoryForEdibility: true,
@@ -1423,7 +1423,7 @@ export const ASTRAL_CULTURE_ENTRIES = Object.freeze([
       {
         stepId: 'pan_kill_green_frost_buds',
         method: 'sun_dry',
-        labelZh: '晨霜初退时萎凋杀青揉捻并筛去焦叶老梗以活火雪水冲瀹',
+        labelZh: '萎凋杀青筛老梗活火雪水冲瀹',
         checkSkill: '自然',
         checkDc: 12,
         mandatoryForEdibility: true,

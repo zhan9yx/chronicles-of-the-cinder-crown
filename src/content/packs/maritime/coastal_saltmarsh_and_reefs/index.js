@@ -1,0 +1,338 @@
+/**
+ * @file src/content/packs/maritime/coastal_saltmarsh_and_reefs/index.js
+ * Wave 8 Track C Round C10 Subagent 3/10 Asset Pack: `pack_c10_coastal_saltmarsh_and_reefs`
+ * 32 micro-voxel coastal saltmarsh, saltpan village works (10), intertidal reef bay ecology (12),
+ * and fishing harbor shoreworks & navigation aids (10) under domain `maritime`.
+ */
+
+import { ASSET_BUDGETS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import {
+  BiomeAndLandformBase,
+  OffshoreIslandAndSeaEncounterBase,
+} from '../../../../registry/PolymorphicBaseClasses.js';
+import {
+  COASTAL_SALTMARSH_SPECS,
+  NINE_CANONICAL_POLITY_IDS,
+  SHARED_COASTAL_MATERIAL_KEYS,
+} from './coastalSaltmarshSpecs.js';
+import {
+  buildCoastalClusterVisual,
+  computeCoastalClusterLayout,
+  inspectCoastalClusterMetrics,
+} from './coastalSaltmarshVoxelBuilder.js';
+
+const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
+const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
+
+function round4(n) {
+  return Math.round(Number(n) * 10000) / 10000;
+}
+
+function makeSocketTransform(socketId, position, yawRad = 0) {
+  const halfYaw = yawRad * 0.5;
+  const sinHalf = round4(Math.sin(halfYaw));
+  const cosHalf = round4(Math.cos(halfYaw));
+  const cosYaw = round4(Math.cos(yawRad));
+  const sinYaw = round4(Math.sin(yawRad));
+  const px = round4(position.x);
+  const py = round4(position.y);
+  const pz = round4(position.z);
+
+  return Object.freeze({
+    socketId,
+    parentBoneId: 'root',
+    position: Object.freeze({ x: px, y: py, z: pz }),
+    rotation:
+      Math.abs(yawRad) < 1e-6
+        ? IDENTITY_QUAT
+        : Object.freeze({ x: 0, y: sinHalf, z: 0, w: cosHalf }),
+    scale: UNIT_SCALE,
+    inheritScale: false,
+    localMatrix: Object.freeze([
+      cosYaw, 0, -sinYaw, 0,
+      0, 1, 0, 0,
+      sinYaw, 0, cosYaw, 0,
+      px, py, pz, 1,
+    ]),
+  });
+}
+
+function makeAabbCollider(id, ownerId, floorId, tag, minX, minY, minZ, maxX, maxY, maxZ) {
+  return Object.freeze({
+    id,
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId,
+    floorId,
+    revision: 1,
+    tag,
+    bounds: Object.freeze({
+      min: Object.freeze({
+        x: round4(minX),
+        y: round4(minY),
+        z: round4(minZ),
+      }),
+      max: Object.freeze({
+        x: round4(maxX),
+        y: round4(maxY),
+        z: round4(maxZ),
+      }),
+    }),
+  });
+}
+
+function createPolymorphicCoastalInstance(spec, layout) {
+  if (spec.baseClass === 'OffshoreIslandAndSeaEncounterBase') {
+    const spanRadius = Math.max(
+      12,
+      Math.ceil(Math.max(layout.bounds.max.x, layout.bounds.max.z) + 10)
+    );
+    return new OffshoreIslandAndSeaEncounterBase({
+      id: spec.id,
+      name: spec.name,
+      nameEn: spec.nameEn,
+      lore: spec.lore,
+      icon: `icon_${spec.id}`,
+      tags: [...spec.tags],
+      siteKind: spec.siteKind || 'offshore_island',
+      minOffshoreDistanceM: 90,
+      anchorageDepthM: spec.anchorageDepthM ?? 1.8,
+      islandFootprintRadiusM: spanRadius,
+      salvageAndResourceIds: ['sea_salt_coarse', 'dried_kelp_bundle'],
+      landingCoveLocalOffset: {
+        x: 0,
+        y: 0.25,
+        z: round4(layout.bounds.max.z + 0.5),
+      },
+    });
+  }
+
+  return new BiomeAndLandformBase({
+    id: spec.id,
+    name: spec.name,
+    nameEn: spec.nameEn,
+    lore: spec.lore,
+    icon: `icon_${spec.id}`,
+    tags: [...spec.tags],
+    biomeKey: 'coastal_saltmarsh',
+    elevationRange: [-0.8, 4.5],
+    moistureRange: [0.55, 0.95],
+    temperatureRange: [0.45, 0.8],
+    topTurfPalette: [spec.palette.sandDry, spec.palette.saltWhite, spec.palette.foliage],
+    subSoilPalette: [spec.palette.sandWet, spec.palette.timberDark],
+    cliffStrataPalette: [spec.palette.baseDark, spec.palette.stoneMain, spec.palette.saltCrust],
+    weatherPreference: 'maritime_breezy',
+    ambientMood: 'explore',
+    floraTypes: ['seareed', 'mangrove', 'marram_grass', 'saltbush'],
+  });
+}
+
+function createCoastalEntryDescriptor(spec) {
+  const layout = computeCoastalClusterLayout(spec);
+  const cap = ASSET_BUDGETS[spec.category];
+  const i18nKey = `pack.c10.maritime.${spec.id}.name`;
+  const i18nLoreKey = `pack.c10.maritime.${spec.id}.lore`;
+  const allowSubmergedBelowZero = spec.minVy < 0;
+
+  const colliders = Object.freeze([
+    makeAabbCollider(
+      `col_${spec.id}_main`,
+      spec.id,
+      0,
+      spec.clusterVariant,
+      layout.bounds.min.x,
+      Math.max(0, layout.bounds.min.y),
+      layout.bounds.min.z,
+      layout.bounds.max.x,
+      layout.bounds.max.y,
+      layout.bounds.max.z
+    ),
+  ]);
+
+  const frontZ = round4(layout.bounds.max.z + 0.5);
+  const interactionSockets = Object.freeze([
+    Object.freeze({
+      id: `sock_${spec.id}_inspect`,
+      socketRole: 'coastal_feature_interact',
+      entityId: spec.id,
+      floorId: 0,
+      actionId: `interact_${spec.clusterVariant}`,
+      approachLocal: makeSocketTransform(
+        `sock_${spec.id}_approach`,
+        { x: 0, y: 0, z: round4(frontZ + 0.45) },
+        Math.PI
+      ),
+      contactLocal: makeSocketTransform(
+        `sock_${spec.id}_contact`,
+        { x: 0, y: 0, z: frontZ },
+        Math.PI
+      ),
+      exitLocal: makeSocketTransform(
+        `sock_${spec.id}_exit`,
+        { x: 0, y: 0, z: round4(frontZ + 0.6) },
+        Math.PI
+      ),
+      actorAnchor: 'feet',
+      approachRadius: 0.9,
+      facingTolerance: 0.5,
+      alignDuration: 0.2,
+      occupancy: 'free',
+      occupantId: null,
+      revision: 1,
+    }),
+  ]);
+
+  const iconRecipe = Object.freeze({
+    recipeId: `icon_${spec.id}`,
+    assetId: spec.id,
+    track: 'atlas',
+    projection: 'orthographic',
+    geometryId: `geo_${spec.id}`,
+    azimuthDeg: 40,
+    elevationDeg: 32,
+    bakeResolutionPx: 256,
+    outputSizePx: 128,
+    cameraFramingRatio: 0.84,
+    safePaddingRatio: 0.08,
+    tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
+    primaryMaterialIds: Object.freeze([SHARED_COASTAL_MATERIAL_KEYS[0]]),
+    secondaryMaterialIds: Object.freeze([SHARED_COASTAL_MATERIAL_KEYS[1]]),
+    fixedMaterialIds: Object.freeze([SHARED_COASTAL_MATERIAL_KEYS[1]]),
+  });
+
+  const budget = Object.freeze({
+    category: spec.category,
+    geometryMode: 'greedy_micro_voxel',
+    maxPrimitives: cap.maxPrimitives,
+    declaredPrimitives: spec.declaredPrimitives,
+    maxVertices: cap.maxVertices,
+    declaredVertices: spec.declaredVertices,
+    maxDrawCalls: cap.maxDrawCalls,
+    declaredDrawCalls: 2,
+    sharedMaterialKeys: Object.freeze([...SHARED_COASTAL_MATERIAL_KEYS]),
+    instanced: false,
+    voxelSizeMeters: spec.voxelSizeM,
+    usesSmoothPrimitives: false,
+    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
+  });
+
+  const discoveryMeta = Object.freeze({
+    schemaVersion: 1,
+    rarityTier: spec.rarityTier,
+    provenanceEligible: false,
+    familyId: spec.familyId,
+    variantId: spec.variantId,
+    appearanceSignature: spec.appearanceSignature,
+    biomeTags: Object.freeze(['coastal_saltmarsh', 'tidal_reef_bay']),
+    climateTags: Object.freeze(['maritime_breezy']),
+    cultureTags: Object.freeze([
+      'neutral_free_caravan_harbor_league',
+      'kingdom_greyharbor_south',
+    ]),
+    hubAnchorTag: 'hub_grand_freeport',
+    interactionPurpose: spec.interactionPurpose,
+    blueprintEligible: true,
+    companionEligible: false,
+    i18nKey,
+    i18nLoreKey,
+  });
+
+  return Object.freeze({
+    id: spec.id,
+    name: spec.name,
+    nameEn: spec.nameEn,
+    lore: spec.lore,
+    i18nKey,
+    i18nLoreKey,
+    category: spec.category,
+    domain: 'maritime',
+    baseClass: spec.baseClass,
+    tags: Object.freeze([...spec.tags]),
+    units: 'meter',
+    upAxis: '+Y',
+    forwardAxis: '+Z',
+    pivotOrigin: 'feet_bottom_center',
+    pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+    allowSubmergedBelowZero,
+    bounds: layout.bounds,
+    colliders,
+    interactionSockets,
+    budget,
+    iconRecipe,
+    discoveryMeta,
+
+    createInstance() {
+      return createPolymorphicCoastalInstance(spec, layout);
+    },
+
+    buildVisual(ctx = {}) {
+      return buildCoastalClusterVisual(spec, ctx);
+    },
+  });
+}
+
+export const COASTAL_SALTMARSH_AND_REEFS_ENTRIES = Object.freeze(
+  COASTAL_SALTMARSH_SPECS.map((spec) => createCoastalEntryDescriptor(spec))
+);
+
+export const pack = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: 'pack_c10_coastal_saltmarsh_and_reefs',
+  packVersion: '1.0.0',
+  domain: 'maritime',
+  polityIds: NINE_CANONICAL_POLITY_IDS,
+  baseClassesUsed: Object.freeze([
+    'BiomeAndLandformBase',
+    'OffshoreIslandAndSeaEncounterBase',
+  ]),
+  lazyLoadable: true,
+  entries: COASTAL_SALTMARSH_AND_REEFS_ENTRIES,
+
+  async load(scope) {
+    const instances = COASTAL_SALTMARSH_AND_REEFS_ENTRIES.map((entry) =>
+      entry.createInstance()
+    );
+    let disposed = false;
+    return Object.freeze({
+      packId: 'pack_c10_coastal_saltmarsh_and_reefs',
+      entries: COASTAL_SALTMARSH_AND_REEFS_ENTRIES,
+      instances: Object.freeze(instances),
+      dispose() {
+        if (disposed) return;
+        disposed = true;
+        if (scope && !scope.disposed && typeof scope.dispose === 'function') {
+          scope.dispose();
+        }
+      },
+    });
+  },
+
+  registerInto(registry) {
+    if (!registry || typeof registry !== 'object') {
+      throw new TypeError(
+        '[pack_c10_coastal_saltmarsh_and_reefs] registerInto requires a WorldContentRegistry'
+      );
+    }
+    let count = 0;
+    for (const entry of COASTAL_SALTMARSH_AND_REEFS_ENTRIES) {
+      const inst = entry.createInstance();
+      if (entry.baseClass === 'OffshoreIslandAndSeaEncounterBase') {
+        registry.registerOffshoreIslandOrSeaEncounter(inst);
+      } else {
+        registry.registerBiome(inst);
+      }
+      count += 1;
+    }
+    return count;
+  },
+});
+
+export {
+  COASTAL_SALTMARSH_SPECS,
+  NINE_CANONICAL_POLITY_IDS,
+  SHARED_COASTAL_MATERIAL_KEYS,
+  inspectCoastalClusterMetrics,
+};
+
+export default pack;

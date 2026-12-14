@@ -1369,7 +1369,7 @@ export const GREYHARBOR_CULTURE_ENTRIES = Object.freeze([
       {
         stepId: 'rum_spice_simmer_infusion',
         method: 'parboil',
-        labelZh: '慢火温热黑朗姆并激发肉桂丁香挥发香酯',
+        labelZh: '慢火温朗姆激出肉桂丁香香酯',
         checkSkill: '求生',
         checkDc: 10,
         mandatoryForEdibility: false,

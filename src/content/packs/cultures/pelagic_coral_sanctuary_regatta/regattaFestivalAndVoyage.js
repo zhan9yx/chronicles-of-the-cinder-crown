@@ -519,7 +519,7 @@ export const REGATTA_DISH_ENTRIES = Object.freeze([
       {
         stepId: 'tuna_prep_bleed_and_citrus_cure',
         method: 'bloodlet',
-        labelZh: '活鱼冰水急速放血并以鲜青柠酸汁瞬间冷腌去腥',
+        labelZh: '活鱼冰水放血青柠汁冷腌去腥',
         checkSkill: '求生',
         checkDc: 12,
         mandatoryForEdibility: true,
@@ -587,7 +587,7 @@ export const REGATTA_DISH_ENTRIES = Object.freeze([
       {
         stepId: 'taro_prep_parboil_oxalate',
         method: 'parboil',
-        labelZh: '将野生紫芋削皮沸水透蒸彻底分解草酸麻刺',
+        labelZh: '野生紫芋削皮透蒸化去麻刺',
         checkSkill: '自然',
         checkDc: 11,
         mandatoryForEdibility: true,

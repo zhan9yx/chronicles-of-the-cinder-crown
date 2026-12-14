@@ -1,0 +1,111 @@
+/**
+ * @file src/content/packs/quests_factions/guild_commissions_and_chronicles/index.js
+ * Wave 8 Round C8 Agent 10 (`pack_c8_guild_commissions_and_chronicles`) lazy-loadable
+ * polymorphic asset pack (`domain: 'quests_factions'`).
+ *
+ * Exports 24 entries:
+ * - 12 grounded 3D micro-voxel guild charter desks, chronicle racks, ticker boards,
+ *   caravan pass caskets, workshop assay scales & steles (`prop` & `relic`)
+ * - 12 slow-life merchant long-term charters & craft supply multi-solution commissions
+ *   (`narrative`, 3 resolution paths each with <= 13-char `labelZh`)
+ */
+
+import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import { COMMISSION_PROP_AND_RELIC_ENTRIES } from './commissionPropsAndRelics.js';
+import { COMMISSION_NARRATIVE_ENTRIES } from './commissionNarratives.js';
+
+export const PACK_ID = 'pack_c8_guild_commissions_and_chronicles';
+
+export const NINE_CANONICAL_POLITY_IDS = Object.freeze([
+  'kingdom_morningstar',
+  'commonwealth_copperanvil',
+  'concord_emerald_bough',
+  'marches_ironthorn',
+  'neutral_steppe_nomad_khanate',
+  'kingdom_greyharbor_south',
+  'neutral_astral_monastic_order',
+  'neutral_mistfen_apothecary_coven',
+  'neutral_clockwork_relic_expedition',
+]);
+
+export const GUILD_COMMISSIONS_AND_CHRONICLES_ENTRIES = Object.freeze([
+  ...COMMISSION_PROP_AND_RELIC_ENTRIES,
+  ...COMMISSION_NARRATIVE_ENTRIES,
+]);
+
+export { COMMISSION_PROP_AND_RELIC_ENTRIES, COMMISSION_NARRATIVE_ENTRIES };
+
+const BASE_CLASS_TO_REGISTRY_METHOD = Object.freeze({
+  QuestChainGraphBase: 'registerQuestChain',
+  InterconnectedSagaThreadNodeBase: 'registerInterconnectedSagaNode',
+  FactionTerritoryBase: 'registerFaction',
+  IsekaiRelicAndGuildArtifactBase: 'registerIsekaiRelicOrArtifact',
+});
+
+export const pack = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: PACK_ID,
+  packVersion: '1.0.0',
+  domain: 'quests_factions',
+  polityIds: NINE_CANONICAL_POLITY_IDS,
+  baseClassesUsed: Object.freeze([
+    'QuestChainGraphBase',
+    'InterconnectedSagaThreadNodeBase',
+    'FactionTerritoryBase',
+    'IsekaiRelicAndGuildArtifactBase',
+  ]),
+  lazyLoadable: true,
+  entries: GUILD_COMMISSIONS_AND_CHRONICLES_ENTRIES,
+
+  async load(scope = null) {
+    const instances = Object.freeze(
+      GUILD_COMMISSIONS_AND_CHRONICLES_ENTRIES.map((entry) => entry.createInstance())
+    );
+    let disposed = false;
+
+    const loadedHandle = Object.freeze({
+      packId: PACK_ID,
+      entries: GUILD_COMMISSIONS_AND_CHRONICLES_ENTRIES,
+      instances,
+      get disposed() {
+        return disposed;
+      },
+      dispose() {
+        disposed = true;
+      },
+    });
+
+    if (scope && !scope.disposed && typeof scope.onDispose === 'function') {
+      scope.onDispose(() => {
+        loadedHandle.dispose();
+      });
+    }
+
+    return loadedHandle;
+  },
+
+  registerInto(registry) {
+    if (!registry || typeof registry !== 'object') {
+      throw new TypeError('Valid WorldContentRegistry instance is required');
+    }
+    let count = 0;
+    for (let i = 0; i < GUILD_COMMISSIONS_AND_CHRONICLES_ENTRIES.length; i += 1) {
+      const entry = GUILD_COMMISSIONS_AND_CHRONICLES_ENTRIES[i];
+      const methodName = BASE_CLASS_TO_REGISTRY_METHOD[entry.baseClass];
+      if (!methodName || typeof registry[methodName] !== 'function') {
+        throw new Error(
+          `WorldContentRegistry is missing method "${methodName}" for baseClass "${entry.baseClass}"`
+        );
+      }
+      registry[methodName](entry.createInstance());
+      count += 1;
+    }
+    return count;
+  },
+
+  dispose() {
+    // Stateless descriptor; runtime visual meshes dispose via BuiltAssetHandle.dispose().
+  },
+});
+
+export default pack;

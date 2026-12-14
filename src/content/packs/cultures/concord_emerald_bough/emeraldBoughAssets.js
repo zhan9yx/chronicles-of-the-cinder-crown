@@ -704,7 +704,7 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
   {
     id: 'c3_eb_garment_antler_blossom_diadem',
     name: '灵鹿花枝秘银额饰冠',
-    nameEn: 'Spirit-Antler Blossom Mithril Diadem',
+    nameEn: 'Spirit-Antler Blossom Veinsilver Diadem',
     lore: '仿照林间白鹿初生茸角与盛放月光幽兰锻造的纤巧秘银额冠，额心镶嵌一颗澄澈翠玉露珠，为古盟吟游与司祭礼冠。',
     category: 'garment',
     baseClass: 'IsekaiRelicAndGuildArtifactBase',

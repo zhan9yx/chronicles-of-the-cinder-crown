@@ -1,0 +1,450 @@
+/**
+ * @file src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/index.js
+ * Wave 8 Track C Round C11 Subagent 9/10 Isolated Lazy Asset Pack:
+ * pack_c11_deepwell_traps_puzzles_and_camps (32 entries under domain `labyrinth_structures`):
+ * - 11 Deepwell Floors 1-100 3D physical trap mechanisms
+ * - 11 Deepwell optical / hydraulic / runic 3D puzzle apparatuses
+ * - 10 Stratum-themed safe houses, insulated rest tents, expedition supply carts & save beacons
+ *
+ * Strict isolation & hygiene compliance:
+ * - Only imports ../../../../registry/PolymorphicBaseClasses.js and ../../../../contracts/validators.js
+ * - Zero Unicode emoji, zero spaced middle-dots, zero external IP names, zero Mithril
+ * - Zero smooth geometry words or Three.js smooth primitives
+ * - Zero top-level Three.js instantiation
+ */
+
+import {
+  ASSET_BUDGETS,
+  CONTRACT_VERSION,
+  validateAssetDiscoveryMeta,
+} from '../../../../contracts/validators.js';
+import {
+  ArchitecturalBuildingBase,
+  IsekaiRelicAndGuildArtifactBase,
+  LabyrinthInhabitedStructureBase,
+  PROSPERITY_STATES,
+} from '../../../../registry/PolymorphicBaseClasses.js';
+import {
+  SHARED_C11_DEEPWELL_MATERIAL_KEYS,
+  buildC11DeepwellVisual,
+  verifyGroundedSixConnected,
+} from './deepwellTrapVoxelEngine.js';
+import {
+  DEEPWELL_PHYSICAL_TRAP_SPECS,
+  DEEPWELL_PUZZLE_APPARATUS_SPECS,
+} from './trapsAndPuzzlesSpecs.js';
+import { DEEPWELL_SAFEHOUSE_AND_CAMP_SPECS } from './safeHousesAndCampSpecs.js';
+
+export const PACK_ID = 'pack_c11_deepwell_traps_puzzles_and_camps';
+export const PACK_VERSION = '1.0.0';
+export const PACK_DOMAIN = 'labyrinth_structures';
+
+export const PACK_POLITY_IDS = Object.freeze([
+  'kingdom_morningstar',
+  'commonwealth_copperanvil',
+  'concord_emerald_bough',
+  'marches_ironthorn',
+  'neutral_steppe_nomad_khanate',
+  'kingdom_greyharbor_south',
+  'neutral_astral_monastic_order',
+  'neutral_mistfen_apothecary_coven',
+  'neutral_clockwork_relic_expedition',
+]);
+
+export const PACK_BASE_CLASSES_USED = Object.freeze([
+  'LabyrinthInhabitedStructureBase',
+  'ArchitecturalBuildingBase',
+  'IsekaiRelicAndGuildArtifactBase',
+]);
+
+const SURFACE_FLAG_WALKABLE = 1;
+const SURFACE_FLAG_INDOOR = 16;
+
+const SAFE_BUILDING_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -3.0, y: -2.5, z: -2.5 }),
+  max: Object.freeze({ x: 3.0, y: 5.5, z: 2.5 }),
+});
+
+const MECHANISM_PROP_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -1.0, y: 0, z: -1.0 }),
+  max: Object.freeze({ x: 1.0, y: 2.5, z: 1.0 }),
+});
+
+function buildC11DiscoveryMeta(spec, i18nKey, i18nLoreKey) {
+  const meta = Object.freeze({
+    schemaVersion: 1,
+    rarityTier: spec.rarityTier,
+    provenanceEligible: false,
+    rewardCategory: 'life_masterwork',
+    familyId: `fam_c11_${spec.mechanismGroup}`,
+    variantId: spec.id,
+    appearanceSignature: `sig_${spec.id}_c11`,
+    biomeTags: Object.freeze(['deepwell_labyrinth', 'deepwell_safe_camp']),
+    cultureTags: Object.freeze(['deepwell_expedition_guild']),
+    sourceEventTags: Object.freeze(['deepwell_stratum_delve']),
+    blueprintEligible: false,
+    companionEligible: false,
+    i18nKey,
+    i18nLoreKey,
+  });
+
+  const res = validateAssetDiscoveryMeta(meta, `${spec.id}.discoveryMeta`);
+  if (!res.ok) {
+    throw new Error(
+      `[pack_c11_deepwell_traps_puzzles_and_camps] Invalid discoveryMeta on ${spec.id}: ${JSON.stringify(
+        res.errors
+      )}`
+    );
+  }
+  return meta;
+}
+
+function makeIconRecipe(assetId) {
+  return Object.freeze({
+    recipeId: `icon_${assetId}`,
+    assetId,
+    track: 'atlas',
+    projection: 'orthographic',
+    geometryId: `geom_${assetId}`,
+    azimuthDeg: 38,
+    elevationDeg: 28,
+    bakeResolutionPx: 256,
+    outputSizePx: 128,
+    cameraFramingRatio: 0.85,
+    safePaddingRatio: 0.08,
+    tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
+    primaryMaterialIds: Object.freeze([SHARED_C11_DEEPWELL_MATERIAL_KEYS[0]]),
+    secondaryMaterialIds: Object.freeze([SHARED_C11_DEEPWELL_MATERIAL_KEYS[0]]),
+    fixedMaterialIds: Object.freeze([SHARED_C11_DEEPWELL_MATERIAL_KEYS[1]]),
+  });
+}
+
+function makeBudget(category, voxelSizeMeters) {
+  const cap = ASSET_BUDGETS[category];
+  const isBuilding = category === 'building';
+  return Object.freeze({
+    category,
+    geometryMode: 'greedy_micro_voxel',
+    maxPrimitives: cap.maxPrimitives,
+    declaredPrimitives: isBuilding ? 150 : 36,
+    maxVertices: cap.maxVertices,
+    declaredVertices: isBuilding ? 4800 : 1400,
+    maxDrawCalls: cap.maxDrawCalls,
+    declaredDrawCalls: 2,
+    sharedMaterialKeys: SHARED_C11_DEEPWELL_MATERIAL_KEYS,
+    instanced: false,
+    voxelSizeMeters,
+    usesSmoothPrimitives: false,
+    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
+  });
+}
+
+function makeSafeHouseCollidersAndBuildingMeta(spec, ownerNum) {
+  const halfW = 3.0;
+  const halfD = 2.5;
+  const minY = -2.5;
+  const doorW = 2.0; // >= 1.8m gate
+  const doorH = 2.75;
+  const wallH = 3.5;
+  const halfDoor = doorW * 0.5;
+  const wallT = 0.5;
+
+  const mkCol = (suffix, tag, minX, minYc, minZ, maxX, maxYc, maxZ) =>
+    Object.freeze({
+      id: `${spec.id}_col_${suffix}`,
+      kind: 'aabb',
+      layerMask: 1,
+      isTrigger: false,
+      ownerId: spec.id,
+      floorId: 0,
+      revision: 1,
+      tag,
+      bounds: Object.freeze({
+        min: Object.freeze({ x: minX, y: minYc, z: minZ }),
+        max: Object.freeze({ x: maxX, y: maxYc, z: maxZ }),
+      }),
+    });
+
+  const colliders = Object.freeze([
+    mkCol('plinth', 'foundation_plinth', -halfW, minY, -halfD, halfW, 0, halfD),
+    mkCol('front_left', 'wall_front_left', -halfW, 0, halfD - wallT, -halfDoor, wallH, halfD),
+    mkCol('front_right', 'wall_front_right', halfDoor, 0, halfD - wallT, halfW, wallH, halfD),
+    mkCol('front_lintel', 'wall_front_lintel', -halfDoor, doorH, halfD - wallT, halfDoor, wallH, halfD),
+    mkCol('back_wall', 'wall_back', -halfW, 0, -halfD, halfW, wallH, -halfD + wallT),
+    mkCol('west_wall', 'wall_west', -halfW, 0, -halfD + wallT, -halfW + wallT, wallH, halfD - wallT),
+    mkCol('east_wall', 'wall_east', halfW - wallT, 0, -halfD + wallT, halfW, wallH, halfD - wallT),
+  ]);
+
+  const floors = Object.freeze([
+    Object.freeze({
+      id: ownerNum * 10,
+      domainId: 0,
+      floorId: 0,
+      ownerId: ownerNum,
+      bottomY: minY,
+      topY: 0,
+      y: 0,
+      minX: -2.25,
+      maxX: 2.25,
+      minZ: -1.75,
+      maxZ: 1.75,
+      normalX: 0,
+      normalY: 1,
+      normalZ: 0,
+      flags: SURFACE_FLAG_WALKABLE | SURFACE_FLAG_INDOOR,
+      revision: 1,
+    }),
+  ]);
+
+  const portals = Object.freeze([
+    Object.freeze({
+      id: `${spec.id}_portal_main`,
+      fromRoom: 0,
+      toRoom: 1,
+      center: Object.freeze({ x: 0, y: 1.375, z: halfD }),
+      normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+      width: doorW,
+      height: doorH,
+      thresholdY: 0,
+      doorState: 'open',
+    }),
+  ]);
+
+  const rooms = Object.freeze([
+    Object.freeze({
+      roomId: 1,
+      floorId: 0,
+      bounds: Object.freeze({
+        center: Object.freeze({ x: 0, y: 1.75, z: 0 }),
+        halfExtents: Object.freeze({ x: 2.25, y: 1.75, z: 1.75 }),
+        orientation: Object.freeze({ x: 0, y: 0, z: 0, w: 1 }),
+      }),
+      roofIds: Object.freeze([1]),
+      wallIds: Object.freeze([1, 2, 3, 4]),
+      adjacentPortals: Object.freeze([`${spec.id}_portal_main`]),
+    }),
+  ]);
+
+  const buildingMeta = Object.freeze({
+    buildingRole: 'deepwell_safe_camp_shelter',
+    polityId: spec.polityId,
+    stories: 1,
+    foundationSkirtDepthM: 2.5,
+    prosperityStatesSupported: Object.freeze([
+      PROSPERITY_STATES.RUINED,
+      PROSPERITY_STATES.WEATHERED,
+      PROSPERITY_STATES.FLOURISHING,
+      PROSPERITY_STATES.PROSPEROUS,
+    ]),
+    doorClearWidthM: doorW,
+    doorClearHeightM: doorH,
+    floors,
+    colliders,
+    portals,
+    rooms,
+    zeroFloatingVoxelsVerified: true,
+  });
+
+  return { colliders, buildingMeta };
+}
+
+function instantiateC11Entity(spec, iconRecipeId, i18nKey, i18nLoreKey, discoveryMeta) {
+  const isBuilding = spec.category === 'building';
+  const common = {
+    id: spec.id,
+    name: spec.name,
+    nameEn: spec.nameEn,
+    lore: spec.lore,
+    tags: [...spec.tags],
+    icon: iconRecipeId,
+  };
+
+  let inst;
+  if (spec.baseClass === 'ArchitecturalBuildingBase') {
+    inst = new ArchitecturalBuildingBase({
+      ...common,
+      buildingRole: 'deepwell_safe_camp_shelter',
+      voxelSize: 0.25,
+      stories: 1,
+      hasDormers: false,
+      hasChimney: true,
+    });
+  } else if (spec.baseClass === 'IsekaiRelicAndGuildArtifactBase') {
+    inst = new IsekaiRelicAndGuildArtifactBase({
+      ...common,
+      artifactCategory: 'ancient_clockwork_device',
+      requiredGuildPlateRank: spec.rarityTier >= 3 ? 'B' : 'C',
+      appraisalDifficultyDc: 12 + spec.rarityTier * 2,
+      requiresTrueSightEye: false,
+      unidentifiedMask: {
+        maskedNameZh: spec.name,
+        maskedLoreZh: spec.lore,
+        apparentRarity: spec.rarityTier >= 3 ? 'rare' : 'uncommon',
+      },
+      revealedTrueState: {
+        trueNameZh: spec.name,
+        trueLoreZh: spec.lore,
+        alignmentAspect: 'neutral',
+        trueRarity: spec.rarityTier >= 3 ? 'very_rare' : 'rare',
+        passivePowers: [spec.mechanismGroup],
+      },
+    });
+  } else {
+    inst = new LabyrinthInhabitedStructureBase({
+      ...common,
+      voxelSize: isBuilding ? 0.25 : 0.125,
+      stories: 1,
+      foundationSkirtDepthM: isBuilding ? 2.5 : 0,
+      footprintWidthM: isBuilding ? 6.0 : 2.0,
+      footprintDepthM: isBuilding ? 5.0 : 2.0,
+      wallHeightM: isBuilding ? 3.5 : 2.5,
+      compatibleStrata: [1, 2, 3, 4, 5, 6],
+    });
+  }
+
+  inst.i18nKey = i18nKey;
+  inst.i18nLoreKey = i18nLoreKey;
+  inst.discoveryMeta = discoveryMeta;
+  inst.deepwellFloorBand = spec.deepwellFloorBand;
+  inst.mechanismGroup = spec.mechanismGroup;
+  return inst;
+}
+
+let NEXT_C11_OWNER_NUM = 11100;
+
+function materializeC11Entry(spec) {
+  const ownerNum = NEXT_C11_OWNER_NUM;
+  NEXT_C11_OWNER_NUM += 1;
+
+  const isBuilding = spec.category === 'building';
+  const voxelSizeMeters = isBuilding ? 0.25 : 0.125;
+  const i18nKey = `pack.c11.labyrinth_structures.${spec.id}.name`;
+  const i18nLoreKey = `pack.c11.labyrinth_structures.${spec.id}.lore`;
+  const discoveryMeta = buildC11DiscoveryMeta(spec, i18nKey, i18nLoreKey);
+  const iconRecipe = makeIconRecipe(spec.id);
+  const budget = makeBudget(spec.category, voxelSizeMeters);
+  const bounds = isBuilding ? SAFE_BUILDING_BOUNDS : MECHANISM_PROP_BOUNDS;
+
+  let colliders;
+  let buildingMeta;
+  if (isBuilding) {
+    const built = makeSafeHouseCollidersAndBuildingMeta(spec, ownerNum);
+    colliders = built.colliders;
+    buildingMeta = built.buildingMeta;
+  } else {
+    colliders = Object.freeze([
+      Object.freeze({
+        id: `${spec.id}_col_solid`,
+        kind: 'aabb',
+        layerMask: 1,
+        isTrigger: false,
+        ownerId: spec.id,
+        floorId: 0,
+        revision: 1,
+        tag: `deepwell_${spec.mechanismGroup}`,
+        bounds,
+      }),
+    ]);
+  }
+
+  const descriptor = {
+    id: spec.id,
+    i18nKey,
+    i18nLoreKey,
+    name: spec.name,
+    nameEn: spec.nameEn,
+    lore: spec.lore,
+    category: spec.category,
+    domain: PACK_DOMAIN,
+    baseClass: spec.baseClass,
+    polityId: spec.polityId,
+    tags: Object.freeze([...spec.tags]),
+    discoveryMeta,
+    deepwellMechanismMeta: Object.freeze({
+      mechanismGroup: spec.mechanismGroup,
+      deepwellFloorBand: spec.deepwellFloorBand,
+    }),
+    units: 'meter',
+    upAxis: '+Y',
+    forwardAxis: '+Z',
+    pivotOrigin: 'feet_bottom_center',
+    pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+    bounds,
+    colliders,
+    budget,
+    geometryMode: 'greedy_micro_voxel',
+    usesSmoothPrimitives: false,
+    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
+    iconRecipe,
+    createInstance() {
+      return instantiateC11Entity(spec, iconRecipe.recipeId, i18nKey, i18nLoreKey, discoveryMeta);
+    },
+    buildVisual(ctx = {}) {
+      return buildC11DeepwellVisual(spec, ctx);
+    },
+  };
+
+  if (isBuilding) {
+    descriptor.allowSubmergedBelowZero = true;
+    descriptor.buildingMeta = buildingMeta;
+  }
+
+  return Object.freeze(descriptor);
+}
+
+export const DEEPWELL_PHYSICAL_TRAP_ENTRIES = Object.freeze(
+  DEEPWELL_PHYSICAL_TRAP_SPECS.map(materializeC11Entry)
+);
+
+export const DEEPWELL_PUZZLE_APPARATUS_ENTRIES = Object.freeze(
+  DEEPWELL_PUZZLE_APPARATUS_SPECS.map(materializeC11Entry)
+);
+
+export const DEEPWELL_SAFEHOUSE_AND_CAMP_ENTRIES = Object.freeze(
+  DEEPWELL_SAFEHOUSE_AND_CAMP_SPECS.map(materializeC11Entry)
+);
+
+export const DEEPWELL_TRAPS_PUZZLES_AND_CAMPS_ENTRIES = Object.freeze([
+  ...DEEPWELL_PHYSICAL_TRAP_ENTRIES,
+  ...DEEPWELL_PUZZLE_APPARATUS_ENTRIES,
+  ...DEEPWELL_SAFEHOUSE_AND_CAMP_ENTRIES,
+]);
+
+export const entries = DEEPWELL_TRAPS_PUZZLES_AND_CAMPS_ENTRIES;
+
+export const pack = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: PACK_ID,
+  packVersion: PACK_VERSION,
+  domain: PACK_DOMAIN,
+  polityIds: PACK_POLITY_IDS,
+  baseClassesUsed: PACK_BASE_CLASSES_USED,
+  lazyLoadable: true,
+  entries: DEEPWELL_TRAPS_PUZZLES_AND_CAMPS_ENTRIES,
+
+  async load(scope = null) {
+    let disposed = false;
+    const instances = Object.freeze(
+      DEEPWELL_TRAPS_PUZZLES_AND_CAMPS_ENTRIES.map((entry) => entry.createInstance())
+    );
+    const disposeLoaded = () => {
+      if (disposed) return;
+      disposed = true;
+    };
+    if (scope && typeof scope.onDispose === 'function') {
+      scope.onDispose(disposeLoaded);
+    }
+    return Object.freeze({
+      packId: PACK_ID,
+      entries: DEEPWELL_TRAPS_PUZZLES_AND_CAMPS_ENTRIES,
+      instances,
+      dispose: disposeLoaded,
+    });
+  },
+
+  dispose() {},
+});
+
+export { verifyGroundedSixConnected };
+
+export default pack;

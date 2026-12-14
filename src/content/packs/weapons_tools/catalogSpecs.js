@@ -371,7 +371,7 @@ export const C2_ORIGINAL_WEAPON_TOOL_SPECS = Object.freeze([
   {
     id: 'c2_wep_tool_mithril_tip_mining_pickaxe',
     name: '秘银尖刃双头采矿镐',
-    nameEn: 'Mithril-Tipped Double-Headed Prospecting Pickaxe',
+    nameEn: 'Veinsilver-Tipped Double-Headed Prospecting Pickaxe',
     subGroup: 'artisan_tools',
     polityId: 'commonwealth_copperanvil',
     sculptKind: 'mithril_pickaxe',

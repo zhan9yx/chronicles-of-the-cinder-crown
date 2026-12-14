@@ -1,0 +1,384 @@
+/**
+ * @file src/content/packs/fauna/ranch_livestock_pets_and_coops/index.js
+ * Wave 8 Round C8 Agent 5 (`pack_c8_ranch_livestock_pets_and_coops`):
+ *   - 12 Ranch Livestock & Poultry (`fauna` -> `NaturalFaunaSizeTierArchetypeBase`)
+ *   - 16 Exotic Domesticated Beasts & Companion Mini-Pets (`pet` -> `TameablePetArchetypeBase`)
+ *   - 8 Ranch Troughs, Brood Incubators, Shearing & Apiary Interactive Props (`prop` -> `IsekaiRelicAndGuildArtifactBase`)
+ * Total: 36 entries, all declaring `domain: 'fauna'` and stable `i18nKey` / `i18nLoreKey`.
+ */
+
+import {
+  IsekaiRelicAndGuildArtifactBase,
+  NaturalFaunaSizeTierArchetypeBase,
+  TameablePetArchetypeBase,
+  validatePlainNaturalFaunaName,
+} from '../../../../registry/PolymorphicBaseClasses.js';
+import {
+  ASSET_BUDGETS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { RANCH_COMPANION_PETS_SPECS } from './ranchCompanionPetsCatalog.js';
+import { RANCH_COOPS_PROPS_SPECS } from './ranchCoopsPropsCatalog.js';
+import { RANCH_LIVESTOCK_SPECS } from './ranchLivestockCatalog.js';
+import { RANCH_SCULPTORS } from './ranchSculptors.js';
+import {
+  SHARED_RANCH_MATERIALS,
+  buildRanchVisualHandle,
+} from './voxelRanchMesher.js';
+
+export const NINE_POLITY_IDS = Object.freeze([
+  'kingdom_morningstar',
+  'commonwealth_copperanvil',
+  'concord_emerald_bough',
+  'marches_ironthorn',
+  'neutral_steppe_nomad_khanate',
+  'kingdom_greyharbor_south',
+  'neutral_astral_monastic_order',
+  'neutral_mistfen_apothecary_coven',
+  'neutral_clockwork_relic_expedition',
+]);
+
+export const PACK_BASE_CLASSES_USED = Object.freeze([
+  'NaturalFaunaSizeTierArchetypeBase',
+  'TameablePetArchetypeBase',
+  'IsekaiRelicAndGuildArtifactBase',
+]);
+
+const ALLOWED_GEOMETRY_PRIMITIVES = Object.freeze([
+  'greedy_voxel_quads',
+  'stepped_micro_voxel_boxes',
+]);
+
+const ALL_36_SPECS = Object.freeze([
+  ...RANCH_LIVESTOCK_SPECS,
+  ...RANCH_COMPANION_PETS_SPECS,
+  ...RANCH_COOPS_PROPS_SPECS,
+]);
+
+function round3(n) {
+  const r = Math.round(n * 1000) / 1000;
+  return r === 0 ? 0 : r;
+}
+
+function resolveStaticBounds(spec) {
+  if (spec.bounds) {
+    return {
+      min: Object.freeze({ ...spec.bounds.min }),
+      max: Object.freeze({ ...spec.bounds.max }),
+    };
+  }
+  const halfX = round3((spec.grid.sx * spec.voxelSizeMeters) * 0.5);
+  const halfZ = round3((spec.grid.sz * spec.voxelSizeMeters) * 0.5);
+  const maxY = round3(spec.grid.sy * spec.voxelSizeMeters);
+  return {
+    min: Object.freeze({ x: -halfX, y: 0, z: -halfZ }),
+    max: Object.freeze({ x: halfX, y: maxY, z: halfZ }),
+  };
+}
+
+function createPolymorphicRanchInstance(entry, spec) {
+  if (spec.baseClass === 'NaturalFaunaSizeTierArchetypeBase') {
+    const inst = new NaturalFaunaSizeTierArchetypeBase({
+      id: entry.id,
+      name: entry.name,
+      nameEn: entry.nameEn,
+      lore: entry.lore,
+      icon: entry.iconRecipe.recipeId,
+      tags: [...entry.tags],
+      rigCategory: spec.rigCategory,
+      sizeTier: spec.sizeTier,
+      bodySizeM: spec.bodySizeM,
+      voxelSize: spec.voxelSizeMeters,
+      habitatMedium: spec.habitatMedium,
+      dietType: spec.dietType,
+      enforcePlainNaming: true,
+    });
+    inst.livestockYieldMeta = entry.livestockYieldMeta;
+    return inst;
+  }
+
+  if (spec.baseClass === 'TameablePetArchetypeBase') {
+    const inst = new TameablePetArchetypeBase({
+      id: entry.id,
+      name: entry.name,
+      nameEn: entry.nameEn,
+      lore: entry.lore,
+      icon: entry.iconRecipe.recipeId,
+      tags: [...entry.tags],
+      rigCategory: spec.rigCategory,
+      sizeTier: spec.sizeTier,
+      bodySizeM: spec.bodySizeM,
+      voxelSize: spec.voxelSizeMeters,
+      habitatMedium: spec.habitatMedium,
+      dietType: spec.dietType,
+      enforcePlainNaming: true,
+      petSpeciesKey: entry.id,
+      favoriteBaits: spec.favoriteBaits,
+      followGaitSpec: {
+        gaitStyle: spec.gaitStyle,
+        idealFollowDistM: 1.5,
+        catchUpSprintDistM: 4.5,
+        strideFreqHz: 3.6,
+        bobAmplitudeM: 0.04,
+      },
+      fieldSpecialtySpec: {
+        specialtyType: spec.specialtyType,
+        detectionRadiusM: 12.0,
+        cooldownSec: 28,
+        baseSkillCheckBonus: 3,
+        cueActionZh: spec.cueActionZh,
+      },
+      homePremisesBehaviorSpec: {
+        customerFootfallBonusPct: 0.14,
+        pestAndRodentSuppressionPct: 0.7,
+        nightBurglaryDeterrenceBonus: 0.22,
+        preferredRestSlotType: 'pet_bed',
+        idleShopBehaviorZh: spec.idleShopBehaviorZh,
+      },
+    });
+    inst.companionSpecialtyMeta = entry.companionSpecialtyMeta;
+    return inst;
+  }
+
+  if (spec.baseClass === 'IsekaiRelicAndGuildArtifactBase') {
+    const tm = spec.toolRoleMeta;
+    const inst = new IsekaiRelicAndGuildArtifactBase({
+      id: entry.id,
+      name: entry.name,
+      nameEn: entry.nameEn,
+      lore: entry.lore,
+      icon: entry.iconRecipe.recipeId,
+      tags: [...entry.tags],
+      artifactCategory: 'otherworld_hero_keepsake',
+      requiredGuildPlateRank: tm.requiredGuildPlateRank,
+      appraisalDifficultyDc: 8,
+      requiresTrueSightEye: false,
+      unidentifiedMask: {
+        maskedNameZh: entry.name,
+        maskedLoreZh: entry.lore,
+        apparentRarity: 'common',
+        disguisedStats: { durabilityMax: tm.durabilityMax },
+        suspiciousAuraHintZh: '木料厚实榫卯严密的牧场常备设施',
+      },
+      revealedTrueState: {
+        trueNameZh: entry.name,
+        trueLoreZh: entry.lore,
+        alignmentAspect: 'blessed',
+        trueRarity: 'uncommon',
+        trueStats: {
+          toolKind: tm.toolKind,
+          durabilityMax: tm.durabilityMax,
+          skillBonusTag: tm.skillBonusTag,
+        },
+        passivePowers: [tm.skillBonusTag],
+      },
+    });
+    inst.ranchFacilityMeta = entry.ranchFacilityMeta;
+    return inst;
+  }
+
+  throw new Error(`Unsupported baseClass "${spec.baseClass}" on "${spec.id}"`);
+}
+
+function createRanchEntryDescriptor(spec) {
+  const sculptFn = RANCH_SCULPTORS[spec.sculptArchetype];
+  if (typeof sculptFn !== 'function') {
+    throw new Error(`Missing sculptor "${spec.sculptArchetype}" for "${spec.id}"`);
+  }
+
+  const staticBounds = resolveStaticBounds(spec);
+  const cap = ASSET_BUDGETS[spec.category];
+  const sharedMaterials = SHARED_RANCH_MATERIALS[spec.category];
+
+  const collider = Object.freeze({
+    id: `col_${spec.id}`,
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId: spec.id,
+    floorId: 0,
+    revision: 1,
+    bounds: Object.freeze({
+      min: Object.freeze({
+        x: round3(staticBounds.min.x),
+        y: 0,
+        z: round3(staticBounds.min.z),
+      }),
+      max: Object.freeze({
+        x: round3(staticBounds.max.x),
+        y: round3(staticBounds.max.y),
+        z: round3(staticBounds.max.z),
+      }),
+    }),
+  });
+
+  const budget = Object.freeze({
+    category: spec.category,
+    geometryMode: 'greedy_micro_voxel',
+    maxPrimitives: cap.maxPrimitives,
+    declaredPrimitives: spec.declaredPrimitives,
+    maxVertices: cap.maxVertices,
+    declaredVertices: spec.declaredVertices,
+    maxDrawCalls: cap.maxDrawCalls,
+    declaredDrawCalls: spec.declaredDrawCalls,
+    sharedMaterialKeys: sharedMaterials,
+    instanced: false,
+    voxelSizeMeters: spec.voxelSizeMeters,
+    usesSmoothPrimitives: false,
+    geometryPrimitives: ALLOWED_GEOMETRY_PRIMITIVES,
+  });
+
+  const iconRecipe = Object.freeze({
+    recipeId: `icon_${spec.id}`,
+    assetId: spec.id,
+    track: 'atlas',
+    projection: 'orthographic',
+    geometryId: `geo_${spec.id}`,
+    azimuthDeg: 38,
+    elevationDeg: 28,
+    bakeResolutionPx: 256,
+    outputSizePx: 128,
+    cameraFramingRatio: 0.85,
+    safePaddingRatio: 0.08,
+    tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
+  });
+
+  const isCreatureOrPet = spec.category === 'fauna' || spec.category === 'pet';
+  const creatureMeta = isCreatureOrPet
+    ? Object.freeze({
+        rigCategory: spec.rigCategory,
+        sizeTier: spec.sizeTier,
+        voxelSizeMeters: spec.voxelSizeMeters,
+        plainNamingVerified: validatePlainNaturalFaunaName(spec.name).valid,
+      })
+    : undefined;
+
+  const entry = {
+    id: spec.id,
+    i18nKey: `pack.c8.fauna.${spec.id}.name`,
+    i18nLoreKey: `pack.c8.fauna.${spec.id}.lore`,
+    name: spec.name,
+    nameEn: spec.nameEn,
+    lore: spec.lore,
+    category: spec.category,
+    domain: 'fauna',
+    baseClass: spec.baseClass,
+    tags: Object.freeze([...spec.tags]),
+    units: 'meter',
+    upAxis: '+Y',
+    forwardAxis: '+Z',
+    pivotOrigin: 'feet_bottom_center',
+    pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+    bounds: Object.freeze(staticBounds),
+    colliders: Object.freeze([collider]),
+    budget,
+    iconRecipe,
+    ...(spec.livestockYieldMeta ? { livestockYieldMeta: spec.livestockYieldMeta } : {}),
+    ...(spec.companionSpecialtyMeta ? { companionSpecialtyMeta: spec.companionSpecialtyMeta } : {}),
+    ...(spec.ranchFacilityMeta ? { ranchFacilityMeta: spec.ranchFacilityMeta } : {}),
+    ...(spec.toolRoleMeta ? { toolRoleMeta: spec.toolRoleMeta } : {}),
+    ...(creatureMeta ? { creatureMeta } : {}),
+    createInstance() {
+      return createPolymorphicRanchInstance(entry, spec);
+    },
+    buildVisual(ctx = {}) {
+      return buildRanchVisualHandle(entry, spec, sculptFn, ctx);
+    },
+  };
+
+  return Object.freeze(entry);
+}
+
+const RANCH_ENTRIES = Object.freeze(ALL_36_SPECS.map(createRanchEntryDescriptor));
+
+const activePackRecords = new Set();
+
+export const pack = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: 'pack_c8_ranch_livestock_pets_and_coops',
+  packVersion: '1.0.0',
+  domain: 'fauna',
+  polityIds: NINE_POLITY_IDS,
+  baseClassesUsed: PACK_BASE_CLASSES_USED,
+  lazyLoadable: true,
+  entries: RANCH_ENTRIES,
+
+  async load(scope = null) {
+    const instances = RANCH_ENTRIES.map((entry) => entry.createInstance());
+    let disposed = false;
+    let scopeHandle = null;
+    let cancelCallback = null;
+
+    const record = {
+      packId: 'pack_c8_ranch_livestock_pets_and_coops',
+      entries: RANCH_ENTRIES,
+      instances: Object.freeze([...instances]),
+      get disposed() {
+        return disposed;
+      },
+      dispose() {
+        if (disposed) return;
+        disposed = true;
+        activePackRecords.delete(record);
+        const sh = scopeHandle;
+        scopeHandle = null;
+        if (sh && !sh.disposed && typeof sh.dispose === 'function') {
+          sh.dispose();
+        }
+        const cb = cancelCallback;
+        cancelCallback = null;
+        if (typeof cb === 'function') {
+          cb();
+        }
+        instances.length = 0;
+      },
+    };
+
+    activePackRecords.add(record);
+    if (scope && !scope.disposed) {
+      if (typeof scope.track === 'function') {
+        scopeHandle = scope.track(record, {
+          kind: 'other',
+          category: 'pack_record',
+        });
+      } else if (typeof scope.onDispose === 'function') {
+        cancelCallback = scope.onDispose(() => {
+          cancelCallback = null;
+          record.dispose();
+        });
+      }
+    }
+
+    return Object.freeze(record);
+  },
+
+  registerInto(registry) {
+    if (!registry || typeof registry !== 'object') {
+      throw new TypeError('WorldContentRegistry instance is required');
+    }
+    let count = 0;
+    for (const entry of RANCH_ENTRIES) {
+      const instance = entry.createInstance();
+      if (entry.baseClass === 'NaturalFaunaSizeTierArchetypeBase') {
+        registry.registerNaturalFaunaArchetype(instance);
+      } else if (entry.baseClass === 'TameablePetArchetypeBase') {
+        registry.registerTameablePetArchetype(instance);
+      } else if (entry.baseClass === 'IsekaiRelicAndGuildArtifactBase') {
+        registry.registerIsekaiRelicOrArtifact(instance);
+      } else {
+        throw new Error(`Unexpected baseClass "${entry.baseClass}"`);
+      }
+      count += 1;
+    }
+    return count;
+  },
+
+  dispose() {
+    for (const rec of Array.from(activePackRecords)) {
+      rec.dispose();
+    }
+    activePackRecords.clear();
+  },
+});
+
+export default pack;

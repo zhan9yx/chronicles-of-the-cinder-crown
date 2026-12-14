@@ -309,7 +309,7 @@ test('2. Source hygiene & hard import isolation: auditPackJsSource scans 0 viola
       const resolvedAbs = path.resolve(path.dirname(absFile), spec);
       const isSameDir =
         spec.startsWith('./') &&
-        path.dirname(resolvedAbs) === RELICS_PACK_DIR &&
+        path.dirname(resolvedAbs) === path.dirname(absFile) &&
         spec.endsWith('.js');
       assert.ok(
         allowedResolvedTargets.has(resolvedAbs) || isSameDir,

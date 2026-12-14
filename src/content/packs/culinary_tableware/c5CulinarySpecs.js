@@ -23,7 +23,7 @@ export const C5_CULINARY_SPECS = [
       {
         stepId: 'blanch_skim_brisket_scum',
         method: 'parboil',
-        labelZh: '冷水入锅焯净牛腩血沫并以焦化洋葱红酒封煎锁汁',
+        labelZh: '冷水焯净血沫再以红酒封煎',
         checkSkill: '求生',
         checkDc: 11,
         mandatoryForEdibility: true,
@@ -83,7 +83,7 @@ export const C5_CULINARY_SPECS = [
       {
         stepId: 'prick_render_goose_fat',
         method: 'parboil',
-        labelZh: '细针扎皮烫淋麦芽糖水并填塞酸苹果迷迭香解腻',
+        labelZh: '扎皮淋麦芽糖并填酸果解腻',
         checkSkill: '巧手',
         checkDc: 13,
         mandatoryForEdibility: true,
@@ -143,7 +143,7 @@ export const C5_CULINARY_SPECS = [
       {
         stepId: 'spring_rinse_orchard_wax',
         method: 'detoxify',
-        labelZh: '山泉盐水轻涤果霜虫卵并剪除败果保持整串鲜润',
+        labelZh: '泉盐水轻涤果霜并剪除败果',
         checkSkill: '自然',
         checkDc: 10,
         mandatoryForEdibility: true,
@@ -203,7 +203,7 @@ export const C5_CULINARY_SPECS = [
       {
         stepId: 'decant_sediment_aerate',
         method: 'bloodlet',
-        labelZh: '烛光下稳手倾滤瓶底陈年酒石沉淀并静置醒发果香',
+        labelZh: '烛下倾滤酒石沉淀静置醒香',
         checkSkill: '巧手',
         checkDc: 12,
         mandatoryForEdibility: true,
@@ -260,7 +260,7 @@ export const C5_CULINARY_SPECS = [
       {
         stepId: 'vent_casing_simmer_sear',
         method: 'parboil',
-        labelZh: '竹签轻刺肠衣防爆裂并以温水定型后再下铁锅煎脆',
+        labelZh: '竹签刺肠防裂温水定型煎脆',
         checkSkill: '求生',
         checkDc: 11,
         mandatoryForEdibility: true,
@@ -320,7 +320,7 @@ export const C5_CULINARY_SPECS = [
       {
         stepId: 'cold_butter_crumb_fold',
         method: 'marinate',
-        labelZh: '冰镇黄油指尖搓砂折叠面团以烤出蓬松开口笑层次',
+        labelZh: '冰黄油搓砂折面烤出蓬松层',
         checkSkill: '巧手',
         checkDc: 12,
         mandatoryForEdibility: true,
@@ -381,7 +381,7 @@ export const C5_CULINARY_SPECS = [
       {
         stepId: 'chill_aspic_pleat_dough',
         method: 'deshell',
-        labelZh: '拆净碎蟹壳熬制皮冻拌馅并擀出薄透不破的十八褶面皮',
+        labelZh: '拆蟹熬冻拌馅擀出薄透褶皮',
         checkSkill: '巧手',
         checkDc: 13,
         mandatoryForEdibility: true,
@@ -441,7 +441,7 @@ export const C5_CULINARY_SPECS = [
       {
         stepId: 'trim_mold_paper_thin_slice',
         method: 'sun_dry',
-        labelZh: '削净火腿外层氧化硬皮并逆纹片成透光薄片搭配醒温奶酪',
+        labelZh: '削净硬皮逆纹薄切配醒奶酪',
         checkSkill: '巧手',
         checkDc: 11,
         mandatoryForEdibility: true,
@@ -501,7 +501,7 @@ export const C5_CULINARY_SPECS = [
       {
         stepId: 'simmer_below_boil_spices',
         method: 'parboil',
-        labelZh: '严控微火将红酒与橙皮香料浸煮至将沸未沸以锁住酒香',
+        labelZh: '微火浸煮红酒橙皮锁住酒香',
         checkSkill: '自然',
         checkDc: 11,
         mandatoryForEdibility: true,
@@ -561,7 +561,7 @@ export const C5_CULINARY_SPECS = [
       {
         stepId: 'gut_gill_salt_crust_trout',
         method: 'bloodlet',
-        labelZh: '去鳃剖净贴骨黑膜血线并斜划花刀拍粗盐锁住鱼肉鲜汁',
+        labelZh: '剖净黑膜血线划刀拍盐锁鲜',
         checkSkill: '求生',
         checkDc: 11,
         mandatoryForEdibility: true,

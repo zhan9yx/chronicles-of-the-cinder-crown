@@ -736,7 +736,7 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
   {
     id: 'c1_flora_mithril_quartz_crystal_spire',
     name: '秘银白石英阶梯晶簇',
-    nameEn: 'Mithril-Veined White Quartz Stepped Crystal Spire',
+    nameEn: 'Veinsilver-Veined White Quartz Stepped Crystal Spire',
     lore: '铜砧山脉深井与高寒断崖裸露的共生白石英矿簇，青灰玄武岩基座上斜向迸出五根棱角分明的银白阶梯方晶柱。',
     floraGroup: 'mineral_crystal',
     tags: ['flora', 'mineral_crystal', 'mithril_quartz', 'mining_node', 'copperanvil', 'instanced'],

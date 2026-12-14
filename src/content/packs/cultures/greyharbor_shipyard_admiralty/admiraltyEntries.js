@@ -1389,7 +1389,7 @@ export const GREYHARBOR_ADMIRALTY_ENTRIES = Object.freeze([
       {
         stepId: 'lobster_shell_roast_and_strain',
         method: 'deshell',
-        labelZh: '剔净龙虾鳃囊并将虾壳焙香捣碎滤取红油高汤',
+        labelZh: '剔净虾鳃焙壳捣碎滤红油汤',
         checkSkill: '求生',
         checkDc: 12,
         mandatoryForEdibility: true,
