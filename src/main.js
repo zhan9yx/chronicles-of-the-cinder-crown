@@ -25435,6 +25435,7 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
   }
 
   openCharacterCreationWizardFlow(options = {}) {
+    this._syncIconLifecyclePhase?.('CHARACTER_CREATION');
     this.audio?.playUiClick?.();
     return this.hud?.openCharacterCreationWizard?.({
       step: options.step || 1,

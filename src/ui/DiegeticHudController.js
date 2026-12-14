@@ -18,6 +18,7 @@ import {
   renderAbilityMedallionSvg,
   renderPolychromeUiIcon
 } from './PolychromeIconLibrary.js';
+import { renderGlyphSvg } from './glyphs/index.js';
 import {
   BAKED_OIL_SKILL_ICONS,
   BAKED_OIL_PORTRAITS
@@ -6047,7 +6048,7 @@ export function buildGameDomShell(rootEl = document.body) {
     <!-- 3. Top-Right 4-Entry Portable Personal Navigation Strip & Brass Compass -->
     <aside class="bg3-corner-compass" data-hook="cornerCompass" aria-label="随身行囊与罗盘微印">
       <div class="compass-and-sigils-row">
-        <nav class="codex-sigil-strip v13-decluttered-strip v19-portable-four-nav" data-hook="codexSigilStrip" aria-label="随身四项便携菜单"><button type="button" class="codex-sigil-btn v13-primary-nav-pill" data-portable-nav="bag" data-codex-trigger="inventory" data-sigil-tip="inventory" title="随身行囊 [I]" aria-label="行囊 [I]">${renderVoxelIconImgHtml('hud_backpack_knapsack', 20, 'v19-nav-voxel-icon')}<span>行囊</span></button><button type="button" class="codex-sigil-btn v13-primary-nav-pill" data-portable-nav="wardrobe" data-sigil-tip="wardrobe" title="随身衣橱与穿搭预设 [C]" aria-label="衣橱 [C]">${renderVoxelIconImgHtml('arm_archmage_robe', 20, 'v19-nav-voxel-icon')}<span>衣橱</span></button><button type="button" class="codex-sigil-btn v13-primary-nav-pill" data-portable-nav="instrument" data-sigil-tip="instrument" title="随身乐器自由弹奏 [V]" aria-label="乐器 [V]">${renderVoxelIconImgHtml('wpn_lute_instrument', 20, 'v19-nav-voxel-icon')}<span>乐器</span></button><button type="button" class="codex-sigil-btn v13-primary-nav-pill" data-portable-nav="journal" data-codex-trigger="quests" data-sigil-tip="quests" title="冒险日志与大陆卷宗 [J]" aria-label="日志 [J]">${renderVoxelIconImgHtml('hud_quest_journal_quill', 20, 'v19-nav-voxel-icon')}<span>日志</span></button></nav>
+        <nav class="codex-sigil-strip v13-decluttered-strip v19-portable-four-nav" data-hook="codexSigilStrip" aria-label="随身四项便携菜单"><button type="button" class="codex-sigil-btn v13-primary-nav-pill" data-portable-nav="bag" data-codex-trigger="inventory" data-sigil-tip="inventory" title="随身行囊 [I]" aria-label="行囊 [I]">${renderGlyphSvg('ui.inventory', { size: 18, className: 'v19-nav-glyph-icon' })}<span>行囊</span></button><button type="button" class="codex-sigil-btn v13-primary-nav-pill" data-portable-nav="wardrobe" data-sigil-tip="wardrobe" title="随身衣橱与穿搭预设 [C]" aria-label="衣橱 [C]">${renderGlyphSvg('tab.wardrobe', { size: 18, className: 'v19-nav-glyph-icon' })}<span>衣橱</span></button><button type="button" class="codex-sigil-btn v13-primary-nav-pill" data-portable-nav="instrument" data-sigil-tip="instrument" title="随身乐器自由弹奏 [V]" aria-label="乐器 [V]">${renderGlyphSvg('craft.music', { size: 18, className: 'v19-nav-glyph-icon' })}<span>乐器</span></button><button type="button" class="codex-sigil-btn v13-primary-nav-pill" data-portable-nav="journal" data-codex-trigger="quests" data-sigil-tip="quests" title="冒险日志与大陆卷宗 [J]" aria-label="日志 [J]">${renderGlyphSvg('ui.journal', { size: 18, className: 'v19-nav-glyph-icon' })}<span>日志</span></button></nav>
 
         <div class="compass-rose-housing" title="实时镜头方位罗盘">
           <div class="compass-dial" data-hook="compassDial" aria-hidden="true">
@@ -6107,11 +6108,11 @@ export function buildGameDomShell(rootEl = document.body) {
 
     <!-- 5B. Collapsible BG3 Bottom-Right Tactical Dice & Chronicle Drawer -->
     <aside class="bg3-combat-ticker is-collapsed" data-hook="combatTicker" aria-label="战术骰录与纪事抽屉">
-      <button type="button" class="ticker-collapsed-sigil v13-whisper-bar" data-ticker-cmd="expand" title="展开战术骰录 [L]" aria-label="展开战术骰录 [L]">${renderVoxelIconImgHtml('item_d20_icosahedron_die', 18, 'v19-ticker-voxel-icon')}<span class="v13-whisper-kicker">骰录</span><span class="v13-whisper-line is-hidden" data-hook="tickerWhisperText"></span><span class="ticker-sigil-hotkey tabular-nums" aria-hidden="true">[L]</span><span class="ticker-unread-pip is-hidden" data-hook="tickerUnreadPip"></span></button>
+      <button type="button" class="ticker-collapsed-sigil v13-whisper-bar" data-ticker-cmd="expand" title="展开战术骰录 [L]" aria-label="展开战术骰录 [L]">${renderGlyphSvg('dice.d20', { size: 16, className: 'v19-ticker-glyph-icon' })}<span class="v13-whisper-kicker">骰录</span><span class="v13-whisper-line is-hidden" data-hook="tickerWhisperText"></span><span class="ticker-sigil-hotkey tabular-nums" aria-hidden="true">[L]</span><span class="ticker-unread-pip is-hidden" data-hook="tickerUnreadPip"></span></button>
       <div class="ticker-drawer-panel brass-etched-frame is-hidden" data-hook="tickerPanel">
         <header class="ticker-drawer-header">
           <div class="ticker-header-title">
-            ${renderVoxelIconImgHtml('item_d20_icosahedron_die', 20, 'v19-ticker-voxel-icon')}
+            ${renderGlyphSvg('dice.d20', { size: 18, className: 'v19-ticker-glyph-icon' })}
             <span>战术骰录</span>
             <span class="ticker-count-tag tabular-nums" data-hook="tickerCount">0</span>
           </div>

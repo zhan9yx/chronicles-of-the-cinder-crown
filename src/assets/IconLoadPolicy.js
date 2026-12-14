@@ -73,7 +73,7 @@ export const DEFAULT_TITLE_NAVIGATION_GLYPHS = Object.freeze([
 ]);
 
 export const TRANSPARENT_GLYPH_PLACEHOLDER_SVG =
-  'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"></svg>';
+  "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20width%3D'24'%20height%3D'24'%3E%3C%2Fsvg%3E";
 
 export const BOOT_RASTERIZATION_FORBIDDEN_CODE = 'BOOT_ICON_RASTERIZATION_FORBIDDEN';
 export const BULK_PREWARM_FORBIDDEN_CODE = 'BULK_ICON_PREWARM_FORBIDDEN';

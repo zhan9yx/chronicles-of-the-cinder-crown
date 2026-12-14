@@ -17,6 +17,8 @@
  * Hygiene: Zero Unicode emoji, zero spaced middle-dots, opaque brass and charcoal surfaces without GPU glass filters.
  */
 
+import { t } from '../../i18n/index.js';
+
 export const STANDARD_TITLE_MENU_ITEMS = Object.freeze([
   Object.freeze({
     id: 'continue_game',
@@ -139,9 +141,9 @@ export function renderStandardTitleMenuHtml(config = {}, options = {}) {
   const renderIcon =
     typeof options.renderIcon === 'function' ? options.renderIcon : renderTitleCrestSvg;
 
-  const epigraph =
-    config.epigraph ||
-    '冬至裂冠坠渊后，碎石水车仍在晨雾中转动，等待旅人亲手揭开灰烬王座的宿命卷宗。';
+  const epigraph = typeof config.epigraph === 'string' ? config.epigraph.trim() : '';
+  const epigraphHtml = epigraph ? `<p class="title-epigraph">${escapeHtml(epigraph)}</p>` : '';
+  const versionLabel = config.versionLabel || t('app.versionLabel', { version: '1.0' });
 
   const visibleItems = STANDARD_TITLE_MENU_ITEMS.filter(
     (item) => item.id !== 'exit_game' || menuState.showExitItem
@@ -195,12 +197,12 @@ export function renderStandardTitleMenuHtml(config = {}, options = {}) {
         <span class="title-crest-line"></span>
       </div>
       <h1 class="title-main-zh">烬 冠 之 门</h1>
-      <p class="title-epigraph">${escapeHtml(epigraph)}</p>
+      ${epigraphHtml}
       ${errorBannerHtml}
       <nav class="title-menu-blades v20-standard-five-menu" aria-label="主菜单">
         ${buttonsHtml}
       </nav>
-      <div class="title-version-mark tabular-nums">典藏正式版 | V20 契约架构</div>
+      <div class="title-version-mark tabular-nums">${escapeHtml(versionLabel)}</div>
     </div>
   `;
 }
