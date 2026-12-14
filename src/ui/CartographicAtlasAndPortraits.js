@@ -11,6 +11,7 @@
  * Strict Zero-Emoji Policy | Zero Glass Blur | High-Framerate WebGL Safe
  * ============================================================================ */
 
+import { t, resolveTerm } from '../i18n/index.js';
 import {
   BAKED_OIL_PORTRAITS,
   BAKED_OIL_PORTRAIT_META,
@@ -252,7 +253,7 @@ export function classifySpellSchoolTheme(ab = {}) {
 
 const FACTION_GAZETTEER = {
   wayfarer_guild: {
-    name: '剑湾行商与冷铁盟',
+    name: `${resolveTerm('region.longbay_coast')}行商与冷铁盟`,
     short: '行商冷铁盟',
     color: '#c98a3b',
     crest: 'wheel'
@@ -449,7 +450,7 @@ const SETTLEMENT_LORE_BY_ID = {
     factionId: 'blackwake_syndicate',
     danger: '危险度 II：走私船坞暗斗',
     dangerTier: 2,
-    terrain: '鸦栖河汇入剑湾迷雾海湾的木栈桥港口，停满双桅商船、暗渠驳船与黑市货栈。',
+    terrain: `鸦栖河汇入${resolveTerm('region.longbay_coast')}迷雾海湾的木栈桥港口，停满双桅商船、暗渠驳船与黑市货栈。`,
     rumor: '夜半涨潮时常有铅封木匣自上游漂至渡口，摆渡人愿以密报交换行商通行印信。'
   },
   settlement_starfall_observatory: {
@@ -458,7 +459,7 @@ const SETTLEMENT_LORE_BY_ID = {
     factionId: 'starfall_arcanists',
     danger: '危险度 III：以太裂隙紊乱',
     dangerTier: 3,
-    terrain: '矗立于东北星陨高崖的黄铜浑天仪与秘术高塔，可俯瞰整片剑湾魔网潮汐。',
+    terrain: `矗立于东北星陨高崖的黄铜浑天仪与秘术高塔，可俯瞰整片${resolveTerm('region.longbay_coast')}魔网潮汐。`,
     rumor: '紫微星学者观测到冬至星轨被人以逆向水银法阵强行扭曲，急需星界棱镜校准刻度。'
   },
   settlement_myconid_grotto: {
@@ -815,7 +816,7 @@ const PROSPERITY_TOKEN_TRANSLATIONS = [
   [/\bruined\b/gi, '战火残垣'],
   [/\bhigh_planned\b/gi, '高规格礼制规划'],
   [/\bsemi_organic\b/gi, '半有机顺势规划'],
-  [/\bunderdeveloped\b/gi, '原生欠发达聚落'],
+  [/\bunderdeveloped\b/gi, '古朴泥路村落'],
   [/\bimperial_highway\b/gi, '皇家石砌官道'],
   [/\bwagon_road\b/gi, '商队砂砾车路'],
   [/\bcountry_lane\b/gi, '乡间夯土马路'],
@@ -963,7 +964,7 @@ export const CANONICAL_TWELVE_LABYRINTH_GATES = [
   { id: 'gate_silverwatch_trial_keep', name: '白银军塞·剑圣试炼门', shortName: '白银试炼门', rank: 'S', floors: 6, worldX: 164, worldZ: 152 },
   { id: 'gate_frostridge_mirror_glacier', name: '霜脊绝壁·霜晶巨龙门', shortName: '霜脊冰龙门', rank: 'S', floors: 6, worldX: 176, worldZ: -286 },
   { id: 'gate_starfall_floating_aincrad', name: '星陨高崖·浮空圣殿门', shortName: '星陨浮空门', rank: 'S', floors: 10, worldX: 264, worldZ: -196 },
-  { id: 'gate_abyss_cinder_aincrad_citadel', name: '裂冠圣堂·艾恩葛朗特百层门', shortName: '裂冠百层门', rank: 'SS', floors: 100, worldX: -18, worldZ: -306 }
+  { id: 'gate_abyss_cinder_aincrad_citadel', name: `裂冠圣堂·${resolveTerm('landmark.deepwell')}百层门`, shortName: '裂冠百层门', rank: 'SS', floors: 100, worldX: -18, worldZ: -306 }
 ];
 
 export const SURFACE_LABYRINTH_ECOLOGY_DOSSIER_BY_ID = Object.freeze({
@@ -1157,7 +1158,7 @@ export function resolveLabyrinthSurfaceEntrancesForAtlas(data = {}, _macroWorld 
       targetStratumFloor: floor,
       targetStratumId: ent.targetStratumId || `stratum_0${floor}`,
       stratumLabelZh,
-      safeHousesZh: dossier.safeHousesZh || '半沉石砌民居壁炉与迷宫饭铸铁炖锅安全屋',
+      safeHousesZh: dossier.safeHousesZh || '半沉石砌民居壁炉与铸铁炖锅歇脚营地',
       sagaThreadId: ent.sagaThreadId || 'saga_01_golden_country_chef',
       sagaTitleZh: dossier.sagaTitleZh || '《沉没黄金乡的御厨与魔物食谱》',
       pairedGateId: dossier.pairedGateId || CANONICAL_TWELVE_LABYRINTH_GATES[idx % CANONICAL_TWELVE_LABYRINTH_GATES.length]?.id || 'gate_mill_gorge_starter_rift',
@@ -1196,7 +1197,7 @@ export const CANONICAL_TWELVE_SAGA_ATLAS_THREADS = Object.freeze([
     shortCode: 'saga_02',
     index: 2,
     pillZh: '02 星野十九钻怀表',
-    titleZh: '《异界穿越者“星野”的机械怀表与六芒召唤阵》',
+    titleZh: '《星野十九钻怀表》',
     targetStratumFloor: 6,
     subterraneanHouseId: 'mad_alchemist_hermit_tower_house',
     subterraneanHouseZh: '隐居炼金术士地下观测圆塔屋（星野微积分六芒书斋）',
@@ -1250,7 +1251,7 @@ export const CANONICAL_TWELVE_SAGA_ATLAS_THREADS = Object.freeze([
     shortCode: 'saga_06',
     index: 6,
     pillZh: '06 杜拉汉昔日誓',
-    titleZh: '《魔王军第七干部：无头骑士杜拉汉的昔日誓约》',
+    titleZh: '《无头骑士旧誓》',
     targetStratumFloor: 5,
     subterraneanHouseId: 'sunken_canal_bell_chapel',
     subterraneanHouseZh: '地下运河尖顶小礼拜钟楼（白百合圣骑封门晚祷室）',
@@ -1262,7 +1263,7 @@ export const CANONICAL_TWELVE_SAGA_ATLAS_THREADS = Object.freeze([
     shortCode: 'saga_07',
     index: 7,
     pillZh: '07 曼德拉蜂蜡罩',
-    titleZh: '《曼德拉草午夜合唱与迷雾炼金女巫的耳罩》',
+    titleZh: '《曼德拉草与耳罩》',
     targetStratumFloor: 3,
     subterraneanHouseId: 'mad_alchemist_hermit_tower_house',
     subterraneanHouseZh: '隐居炼金术士地下观测圆塔屋（恒温隔音玻璃本草花房）',
@@ -1274,7 +1275,7 @@ export const CANONICAL_TWELVE_SAGA_ATLAS_THREADS = Object.freeze([
     shortCode: 'saga_08',
     index: 8,
     pillZh: '08 一角兔驼帮援',
-    titleZh: '《一角兔信使与双峰驼商帮的雪山绝境救援》',
+    titleZh: '《雪山驼帮救援》',
     targetStratumFloor: 3,
     subterraneanHouseId: 'monster_gourmet_safe_camp_lodge',
     subterraneanHouseZh: '魔物料理猎人安全石庐（北坡冰封松木热汤避难屋）',
@@ -1286,7 +1287,7 @@ export const CANONICAL_TWELVE_SAGA_ATLAS_THREADS = Object.freeze([
     shortCode: 'saga_09',
     index: 9,
     pillZh: '09 史莱姆净水渠',
-    titleZh: '《史莱姆净水渠工程：从下水道害兽到王都环保功臣》',
+    titleZh: '《王都净水暗渠志》',
     targetStratumFloor: 1,
     subterraneanHouseId: 'underground_stream_watermill_house',
     subterraneanHouseZh: '地下暗河木轮水车磨坊小屋（四十槽青石净水染坊）',
@@ -1298,7 +1299,7 @@ export const CANONICAL_TWELVE_SAGA_ATLAS_THREADS = Object.freeze([
     shortCode: 'saga_10',
     index: 10,
     pillZh: '10 清道夫拱心石',
-    titleZh: '《迷宫清道夫石砖不可移动定律：坍塌回廊的建筑师密码》',
+    titleZh: '《回廊拱心石密录》',
     targetStratumFloor: 4,
     subterraneanHouseId: 'dwarven_geothermal_smithy_cabin',
     subterraneanHouseZh: '矮人地热铁匠石屋（初代石匠燕尾榫拱心石营造坊）',
@@ -1598,7 +1599,7 @@ export const CANONICAL_COLOSSAL_BOSS_BATTLEGROUNDS = [
     worldZ: 643.0,
     diameterM: 89,
     descZh: '直径八十九米的临海花岗岩高崖誓约巨台，南望蔚蓝外洋惊涛拍岸，北通海湾商道。',
-    rumorZh: '深海风暴掀起之时，潜伏剑湾外海的巨型渊海领主常攀崖现身。'
+    rumorZh: `深海风暴掀起之时，潜伏${resolveTerm('region.longbay_coast')}外海的巨型渊海领主常攀崖现身。`
   }
 ];
 
@@ -2849,7 +2850,7 @@ export const CANONICAL_COASTAL_LIGHTHOUSES = [
     worldY: 10.6,
     worldZ: 718.0,
     descZh: '矗立于南洋蔚蓝外洋花岗岩海岬高崖的红白条石引航灯塔与守塔人石屋，脚下金色沙滩与双线白浪层层拍岸。',
-    rumorZh: '守塔老人掌管着剑湾南洋暗礁海图，黄铜菲涅尔透镜长明火光昼夜守护沿海商船与海湾栈桥。'
+    rumorZh: `守塔老人掌管着${resolveTerm('region.longbay_coast')}南洋暗礁海图，黄铜菲涅尔透镜长明火光昼夜守护沿海商船与海湾栈桥。`
   },
   {
     id: 'scenic_48_seaside_timber_harbor_wharf',
@@ -5490,7 +5491,7 @@ function buildTopographyAndHydrologySvg(macroWorld = null) {
       <text x="382" y="29" text-anchor="middle">霜脊极北终年雪脉</text>
       <text x="128" y="88" text-anchor="middle">断层高原台地</text>
       <text x="698" y="64" text-anchor="middle" fill="#7a1c18" fill-opacity="0.70">烬冠活火山口</text>
-      <text x="418" y="471" text-anchor="middle" fill="#e0f2fe" fill-opacity="0.82" font-size="9.0" letter-spacing="3.2">剑湾蔚蓝外洋与双岬海湾</text>
+      <text x="418" y="471" text-anchor="middle" fill="#e0f2fe" fill-opacity="0.82" font-size="9.0" letter-spacing="3.2">${esc(resolveTerm('region.longbay_coast'))}外洋与双岬海湾</text>
     </g>
   `;
 }
@@ -5632,7 +5633,7 @@ function buildFourTierRoadNetworkSvg(macroWorld = null, projectedRegions = [], c
           data-atlas-poi-wz="${Number(lh.worldZ).toFixed(1)}"
           data-atlas-tip-title="${esc(lh.nameZh)}"
           data-atlas-tip-cat="海岸引航灯塔"
-          data-atlas-tip-polity="剑湾海事航标司"
+          data-atlas-tip-polity="${esc(resolveTerm('region.longbay_coast'))}海事航标司"
           data-atlas-tip-prosperity="长明鲸油航标"
           data-atlas-tip-garrison="守塔航标官与巡海斥候"
           data-atlas-tip-specialty="外洋海图、海盐与深海珍珠"
@@ -6468,7 +6469,7 @@ function buildLabyrinthGateAtlasSvg(gate) {
   const rawRk = stripEmojiSafe(gate.difficultyRank || gate.rank || 'E').toUpperCase();
   const GATE_RANK_ZH = { E: '初', D: '丁', C: '丙', B: '乙', A: '甲', S: '圣', SS: '神' };
   const rk = GATE_RANK_ZH[rawRk] || '秘';
-  const fullNm = translateProsperityTokensZh(gate.nameZh || gate.name || '艾恩葛朗特迷宫裂隙石门');
+  const fullNm = translateProsperityTokensZh(gate.nameZh || gate.name || `${resolveTerm('landmark.deepwell')}迷宫裂隙石门`);
   const wx = Math.round(Number(gate.worldPos?.x ?? gate.worldX ?? 0));
   const wz = Math.round(Number(gate.worldPos?.z ?? gate.worldZ ?? 0));
   const floors = Number(gate.totalFloors || gate.floors || 3);
@@ -6480,14 +6481,14 @@ function buildLabyrinthGateAtlasSvg(gate) {
       data-atlas-poi-scale="sanctum_dungeon"
       data-atlas-poi-id="${esc(gate.id || fullNm)}"
       data-atlas-poi-title="${esc(fullNm)}"
-      data-atlas-poi-cat="艾恩葛朗特迷宫石门（${esc(rk)}阶）"
+      data-atlas-poi-cat="${esc(resolveTerm('landmark.deepwell'))}迷宫石门（${esc(rk)}阶）"
       data-atlas-poi-desc="纵深 ${floors} 层的古代巨石迷宫裂隙，驻有高阶魔物守卫与秘宝铭文。"
       data-atlas-poi-rumor="突破底层首领石室可获传奇词缀武具与星界锻材。"
       data-atlas-poi-wx="${wx}"
       data-atlas-poi-wz="${wz}"
       data-atlas-tip-title="${esc(fullNm)}"
       data-atlas-tip-cat="迷宫裂隙石门"
-      data-atlas-tip-polity="古代艾恩葛朗特遗迹"
+      data-atlas-tip-polity="古代${esc(resolveTerm('landmark.deepwell'))}遗迹"
       data-atlas-tip-prosperity="险境 ${esc(rk)} 阶（共 ${floors} 层）"
       data-atlas-tip-garrison="迷宫构装守卫与深渊魔物"
       data-atlas-tip-specialty="秘银词缀装备、古碑残页与奥术晶核"
@@ -6512,7 +6513,7 @@ function buildSurfaceLabyrinthEntranceAtlasPinSvg(ent, solvedLabel) {
   const wz = Number(ent.worldZ ?? ent.z ?? 0);
   const floor = Number(ent.targetStratumFloor || 1);
   const stratumLabel = ent.stratumLabelZh || `第${floor}层·地下生态迷宫`;
-  const safeHouses = ent.safeHousesZh || '半沉石屋壁炉与迷宫饭铁锅安全屋';
+  const safeHouses = ent.safeHousesZh || '半沉石屋壁炉与铁锅歇脚营地';
   const sagaTitle = ent.sagaTitleZh || '《沉没黄金乡的御厨与魔物食谱》';
   const pairedGateId = ent.pairedGateId || 'gate_mill_gorge_starter_rift';
 
@@ -6743,7 +6744,7 @@ function buildEncounterBeaconAtlasSvg(enc) {
       data-atlas-poi-wz="${wz}"
       data-atlas-tip-title="${esc(title)}"
       data-atlas-tip-cat="动态世界奇遇"
-      data-atlas-tip-polity="剑湾自由边疆"
+      data-atlas-tip-polity="${esc(resolveTerm('region.four_realms'))}自由边疆"
       data-atlas-tip-prosperity="活跃事件信标"
       data-atlas-tip-garrison="大地人当事方与巡游冒险者"
       data-atlas-tip-specialty="免税商契、口传秘技与聚落繁荣度加成"
@@ -6850,7 +6851,7 @@ function buildHydrologyLandmarkAtlasPinSvg(hl, solvedLabel) {
       data-atlas-poi-wz="${wz.toFixed(1)}"
       data-atlas-tip-title="${esc(fullNm)}"
       data-atlas-tip-cat="${esc(catLabel)}"
-      data-atlas-tip-polity="剑湾山海水系奇观"
+      data-atlas-tip-polity="${esc(resolveTerm('region.four_realms'))}山海水系奇观"
       data-atlas-tip-prosperity="${isWaterfall ? `落差 ${Number(hl.dropM || 7).toFixed(1)}米` : `水域半径 ${Math.round(Number(hl.radiusM || 90))}米`}"
       data-atlas-tip-garrison="溪涧水灵、冷鳞鱼群与巡岸水鸟"
       data-atlas-tip-specialty="冰脉灵苔、河口海贝与水轮动力"
@@ -6931,7 +6932,7 @@ function buildGrandWaystationAtlasPinSvg(ws, solvedLabel) {
       data-atlas-poi-wz="${wz.toFixed(1)}"
       data-atlas-tip-title="${esc(fullNm)}"
       data-atlas-tip-cat="${esc(catLabel)}"
-      data-atlas-tip-polity="${isLighthouse ? '剑湾海事领航署' : '四国官道驿传盟'}"
+      data-atlas-tip-polity="${isLighthouse ? `${esc(resolveTerm('region.longbay_coast'))}海事领航署` : `${esc(resolveTerm('region.four_realms'))}官道驿传盟`}"
       data-atlas-tip-prosperity="${isLighthouse ? '长明菲涅尔航标' : '三楹车马换乘大站'}"
       data-atlas-tip-garrison="${isLighthouse ? '守塔人与巡岸水手' : '驿丞、铁匠与护镖商客'}"
       data-atlas-tip-specialty="${isLighthouse ? '暗礁海图与潮汐航标' : '精麦草料、热汤客房与驼马换乘'}"
@@ -9193,7 +9194,7 @@ export function buildGrandCartographicAtlasTabHtml(data = {}, selectedRegionId =
     {
       id: mudRoadVillageNode._id || mudRoadVillageNode.id,
       scaleKey: 'village',
-      pillName: '欠发达泥路边村',
+      pillName: t('place.village', null, '泥路边村'),
       fullTitle: mudRoadVillageNode._fullName || mudRoadVillageNode.name || '麦风磨坊村',
       wx: Number(mudRoadVillageNode.worldX ?? mudRoadVillageNode.x ?? 408.0),
       wy: Number.isFinite(Number(mudRoadVillageNode.worldY)) ? Number(mudRoadVillageNode.worldY) : 6.0,
@@ -10158,7 +10159,7 @@ export function buildGrandCartographicAtlasTabHtml(data = {}, selectedRegionId =
         <div class="atlas-left-column">
           <header class="atlas-single-topbar">
             <div class="atlas-topbar-left">
-              <h3 class="forge-title atlas-topbar-title">剑湾四国山河舆图</h3>
+              <h3 class="forge-title atlas-topbar-title">${esc(t('hud.world_map', null, t('map.domain.overworld', null, `${resolveTerm('region.four_realms')}山河舆图`)))}</h3>
               ${scaleLegendHtml}
             </div>
             <div class="atlas-layer-btn-group" role="toolbar" aria-label="舆图图层筛选">
@@ -10279,7 +10280,7 @@ export function buildGrandCartographicAtlasTabHtml(data = {}, selectedRegionId =
               <g class="atlas-title-cartouche" transform="translate(16, 424)" aria-hidden="true">
                 <rect x="0" y="0" width="144" height="46" rx="2" fill="rgba(245,234,209,0.94)" stroke="#4d371f" stroke-width="1.2" />
                 <rect x="2.5" y="2.5" width="139" height="41" fill="none" stroke="#8c6b3f" stroke-width="0.65" />
-                <text x="72" y="16" text-anchor="middle" fill="#6e1c1a" font-size="9.6" font-weight="800" letter-spacing="1.4">剑湾山海四国大舆图</text>
+                <text x="72" y="16" text-anchor="middle" fill="#6e1c1a" font-size="9.6" font-weight="800" letter-spacing="1.4">${esc(t('map.domain.overworld', null, `${resolveTerm('region.four_realms')}山海大舆图`))}</text>
                 <text x="72" y="28" text-anchor="middle" fill="#4a351f" font-size="7.6" font-weight="700">九大地形与四级路网总览</text>
                 <line x1="18" y1="33.5" x2="126" y2="33.5" stroke="#4d371f" stroke-width="0.8" />
                 <text x="72" y="41" text-anchor="middle" fill="#59432b" font-size="6.8">全域方圆二千八百米实测</text>
@@ -10586,7 +10587,7 @@ export function resolvePortraitSpec(rawSubject = {}) {
     v11Portrait = 'boss_sm_shadow_kobold_fang';
     isCreatureTint = true;
     customTintRgb = [124, 58, 237];
-  } else if (id === 'boss_lg_gleam_eyes_archdemon' || hay.includes('gleam_eyes') || hay.includes('闪耀魔眼') || hay.includes('苍瞳魔神')) {
+  } else if (id === 'boss_lg_gleam_eyes_archdemon' || hay.includes('gleam_eyes') || hay.includes('glassray') || hay.includes(resolveTerm('boss.glassray')) || hay.includes('苍瞳魔神')) {
     baseKey = 'boss_gleam_eyes';
     v11Portrait = 'boss_lg_gleam_eyes_archdemon';
     isCanonicalExact = true;
@@ -10781,7 +10782,7 @@ export function resolvePortraitSpec(rawSubject = {}) {
       baseKey = 'mount_royal_griffon';
       v11Portrait = 'mount_royal_sky_griffon';
       isCanonicalExact = !subject.seed;
-    } else if (hay.includes('golden_chocobo') || hay.includes('chocobo') || hay.includes('陆行鸟')) {
+    } else if (hay.includes('golden_chocobo') || hay.includes('chocobo') || hay.includes('reedhorn') || hay.includes(resolveTerm('mount.reedhorn'))) {
       baseKey = 'mount_golden_chocobo';
       v11Portrait = 'mount_golden_chocobo_strider';
       isCanonicalExact = true;
@@ -10813,7 +10814,7 @@ export function resolvePortraitSpec(rawSubject = {}) {
       v11Portrait = 'mount_copperanvil_battle_ram';
       isCreatureTint = true;
       customTintRgb = [180, 118, 56];
-    } else if (hay.includes('metal_king_slime') || hay.includes('金属史莱姆王') || hay.includes('金属王')) {
+    } else if (hay.includes('metal_king_slime') || hay.includes('coinclam') || hay.includes(resolveTerm('fauna.coinclam')) || hay.includes('金属王')) {
       baseKey = 'foe_metal_king_slime';
       monster = 'metal_king_slime';
       isCanonicalExact = true;
@@ -11488,7 +11489,7 @@ export const ISEKAI_CHARACTER_PORTRAIT_ALIASES = Object.freeze({
   npc_senshi_rockhearth: 'npc_senshi_rockhearth',
   senshi_rockhearth: 'npc_senshi_rockhearth',
   senshi: 'npc_senshi_rockhearth',
-  '森西·岩炉': 'npc_senshi_rockhearth',
+  [resolveTerm('npc.fran_maret')]: 'npc_senshi_rockhearth',
   '森西': 'npc_senshi_rockhearth',
 
   npc_laios_ironpot: 'npc_laios_ironpot',
@@ -11496,13 +11497,13 @@ export const ISEKAI_CHARACTER_PORTRAIT_ALIASES = Object.freeze({
   laios: 'npc_laios_ironpot',
   '莱奥·铁釜': 'npc_laios_ironpot',
   '莱奥': 'npc_laios_ironpot',
-  '莱欧斯': 'npc_laios_ironpot',
+  [resolveTerm('npc.otto_renn')]: 'npc_laios_ironpot',
 
   npc_marcil_starleaf: 'npc_marcil_starleaf',
   marcil_starleaf: 'npc_marcil_starleaf',
   marcil: 'npc_marcil_starleaf',
   marcille: 'npc_marcil_starleaf',
-  '玛露·星叶': 'npc_marcil_starleaf',
+  [resolveTerm('npc.ruda_pell')]: 'npc_marcil_starleaf',
   '玛露': 'npc_marcil_starleaf',
   '玛露希尔': 'npc_marcil_starleaf',
 
@@ -11510,7 +11511,7 @@ export const ISEKAI_CHARACTER_PORTRAIT_ALIASES = Object.freeze({
   chil_copperlock: 'npc_chil_copperlock',
   chil: 'npc_chil_copperlock',
   chilchuck: 'npc_chil_copperlock',
-  '奇尔·铜锁': 'npc_chil_copperlock',
+  [resolveTerm('npc.penn_alder')]: 'npc_chil_copperlock',
   '奇尔': 'npc_chil_copperlock',
   '奇尔查克': 'npc_chil_copperlock',
 
@@ -11576,10 +11577,10 @@ export function resolveIsekaiCastPortraitKey(actorOrId) {
     if (ISEKAI_CHARACTER_PORTRAIT_ALIASES[lower]) return ISEKAI_CHARACTER_PORTRAIT_ALIASES[lower];
   }
   const hay = candidates.filter(Boolean).join(' ').toLowerCase();
-  if (hay.includes('森西') || hay.includes('senshi')) return 'npc_senshi_rockhearth';
-  if (hay.includes('莱奥') || hay.includes('莱欧斯') || hay.includes('laios')) return 'npc_laios_ironpot';
-  if (hay.includes('玛露') || hay.includes('marcil')) return 'npc_marcil_starleaf';
-  if (hay.includes('奇尔') || hay.includes('copperlock') || hay.includes('chilchuck')) return 'npc_chil_copperlock';
+  if (hay.includes('森西') || hay.includes(resolveTerm('npc.fran_maret')) || hay.includes('senshi')) return 'npc_senshi_rockhearth';
+  if (hay.includes('莱奥') || hay.includes(resolveTerm('npc.otto_renn')) || hay.includes('laios')) return 'npc_laios_ironpot';
+  if (hay.includes('玛露') || hay.includes(resolveTerm('npc.ruda_pell')) || hay.includes('marcil')) return 'npc_marcil_starleaf';
+  if (hay.includes('奇尔') || hay.includes(resolveTerm('npc.penn_alder')) || hay.includes('copperlock') || hay.includes('chilchuck')) return 'npc_chil_copperlock';
   if (hay.includes('星野') || hay.includes('hoshino')) return 'npc_hoshino_chronicler';
   if (hay.includes('杜拉汉') || hay.includes('凯乌斯') || hay.includes('dullahan')) return 'npc_dullahan_caius';
   if (hay.includes('罗蕾莱') || hay.includes('lorelei')) return 'npc_lorelei_wandering_diva';

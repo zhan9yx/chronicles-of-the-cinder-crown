@@ -4,10 +4,28 @@ import {
   TradeLedgerSettlementBridge,
   ALL_30_REGIONAL_AND_ISEKAI_BULK_GOODS_LIST,
 } from '../migration/legacy/TradeModuleDeduplicationRegistry.js';
+import { resolveTerm } from '../i18n/index.js';
+
+const LEX_LONGBAY_COAST = resolveTerm('region.longbay_coast');
+const LEX_FOUR_REALMS = resolveTerm('region.four_realms');
+const LEX_UNDERLANDS = resolveTerm('region.underlands');
+const LEX_DAWNCREST = resolveTerm('city.dawncrest');
+const LEX_WHITEBIRCH = resolveTerm('city.whitebirch');
+const LEX_CLIFFERRY = resolveTerm('city.clifferry');
+const LEX_CLIFFERRY_FOLK = resolveTerm('race.clifferry_folk');
+const LEX_DEEPWELL = resolveTerm('landmark.deepwell');
+const LEX_GLASSBACK = resolveTerm('creature.glassback');
+const LEX_MOSSBACK_BEAR = resolveTerm('creature.mossback_bear');
+const LEX_FRAN = resolveTerm('npc.fran_maret');
+const LEX_RUDA = resolveTerm('npc.ruda_pell');
+const LEX_OREN = resolveTerm('npc.oren_hale');
+const LEX_UNDERLAND_COOKING = resolveTerm('system.underland_cooking');
+const LEX_VEINSILVER = resolveTerm('material.veinsilver');
+
 /**
  * src/systems/RegionalTradeAndCaravans.js
  * 《烬冠之门》(Chronicles of the Cinder Crown)
- * Sword Coast 12-Region Dynamic Supply/Demand Trade Markets, 28 Regional Specialties Arbitrage,
+ * Longbay Coast & Four Realms 12-Region Dynamic Supply/Demand Trade Markets, 28 Regional Specialties Arbitrage,
  * D&D 5e Charisma Haggling, JRPG Adventurer's Guild Trade Licenses & Caravan Escort Economy Engine.
  *
  * Strict Engineering & Style Guarantees:
@@ -275,7 +293,7 @@ export const SPATIAL_STORAGE_FREIGHT_CARRIERS_V18 = Object.freeze({
   spatial_storage_pouch_tier3: Object.freeze({
     id: 'spatial_storage_pouch_tier3',
     aliases: Object.freeze(['four_dimensional_bag', '4d_spatial_pack', 'tier3_dimensional_pouch']),
-    nameZh: '四次元无尽万象收纳行囊（+220kg）',
+    nameZh: '万象折叠次元行囊',
     carryWeightBonusKg: 220,
     qualifiesHeavySupplyChain: true,
     freightMultiplier: 1.26,
@@ -322,7 +340,7 @@ export function resolveGuildFToSSSPrivilege(rankOrPoints = null) {
 // ============================================================================
 
 /**
- * 28 High-Identity Sword Coast Regional Trade Specialties & Bulk Commodities.
+ * 28 High-Identity Four Realms & Longbay Coast Regional Trade Specialties & Bulk Commodities.
  * Includes metallurgy ingots, dwarven spirits, coastal seafood, pearls, spices,
  * druid spirit herbs, culinary dairy/flour staples, underdark truffles & spores,
  * royal textiles, arcane reagents, contraband magitech scrolls, and sunken treasure maps.
@@ -348,14 +366,14 @@ export const URBAN_DEVELOPMENT_TIERS = Object.freeze({
   METROPOLIS_CANAL_PORT: Object.freeze({
     id: 'metropolis_canal_port',
     tierIndex: 4,
-    nameZh: '发达运河港都与王畿巨邑',
+    nameZh: '运河港都与王畿大城',
     frontierResourceDemandPremium: 1.16,
     urbanCraftOriginDiscount: 0.92,
   }),
   FORTIFIED_CITADEL_HUB: Object.freeze({
     id: 'fortified_citadel_hub',
     tierIndex: 3,
-    nameZh: '设防边塞重镇与学术高塔',
+    nameZh: '边塞重镇与学术高塔',
     frontierResourceDemandPremium: 1.10,
     urbanCraftOriginDiscount: 0.96,
   }),
@@ -369,7 +387,7 @@ export const URBAN_DEVELOPMENT_TIERS = Object.freeze({
   FRONTIER_MOUNTAIN_HAMLET: Object.freeze({
     id: 'frontier_mountain_hamlet',
     tierIndex: 1,
-    nameZh: '欠发达边陲山村与矿牧营寨',
+    nameZh: '边陲山村与矿牧营寨',
     frontierResourceDemandPremium: 0.92,
     urbanCraftDemandPremium: 1.18,
   }),
@@ -723,7 +741,7 @@ export const TRADE_COMMODITIES_CATALOG = Object.freeze({
     originMarkets: ['market_greyhaven_seatrade'],
     highDemandMarkets: ['market_copperanvil_mining_exchange', 'market_silverwatch_quartermaster', 'market_starfall_arcane_atelier'],
     tags: ['seafood', 'smoked_meat', 'winter_provision', 'culinary'],
-    lore: '粗盐赤杨慢熏七昼夜的剑湾银鲑，咸香紧实久贮不腐，远销内陆山城。',
+    lore: '粗盐赤杨慢熏七昼夜的长湾海岸银鲑，咸香紧实久贮不腐，远销内陆山城。',
     summaryZh: '赤杨慢熏海味，耐贮行军佳肴'
   },
   // 5. 迷雾珍珠贝
@@ -873,7 +891,7 @@ export const TRADE_COMMODITIES_CATALOG = Object.freeze({
   comm_underdark_black_truffle: {
     id: 'comm_underdark_black_truffle',
     name: '【幽暗黑松露】',
-    nameEn: 'Underdark Velvet Black Truffle',
+    nameEn: 'Underland Velvet Black Truffle',
     category: 'trade_commodity',
     subCategory: 'culinary_delicacy',
     rarity: 'rare',
@@ -929,7 +947,7 @@ export const TRADE_COMMODITIES_CATALOG = Object.freeze({
     originMarkets: ['market_mill_gorge_forge', 'market_greyhaven_seatrade'],
     highDemandMarkets: ['market_ravencrown_royal_chamber', 'market_windmill_granary_bazaar'],
     tags: ['fish', 'rainbow_trout', 'culinary', 'festival_feast'],
-    lore: '碎冰封存鲜运的瀑布冷泉彩鳞虹鳟，细嫩无腥，剑湾冬至宴头道河鲜。',
+    lore: '碎冰封存鲜运的瀑布冷泉彩鳞虹鳟，细嫩无腥，长湾海岸冬至宴头道河鲜。',
     summaryZh: '冷泉碎冰鲜虹鳟，宴席头道河鲜'
   },
   // 15. 深井焦炭货箱
@@ -1128,7 +1146,7 @@ export const TRADE_COMMODITIES_CATALOG = Object.freeze({
     originMarkets: ['market_blackwake_shadow_port'],
     highDemandMarkets: ['market_starfall_arcane_atelier', 'market_oldroad_roving_caravan'],
     tags: ['contraband', 'magitech', 'scroll', 'arcane'],
-    lore: '遭审判庭禁毁的耐色瑞尔破障残篇，唯黑帆暗港夜雾放货，转售奥术师可获暴利。',
+    lore: '遭审判庭禁毁的旧日云纪破障残篇，唯黑帆暗港夜雾放货，转售奥术师可获暴利。',
     summaryZh: '黑港违禁破障秘卷，奥术黑市暴利'
   },
   // 26. 沉船秘境藏宝海图
@@ -1470,7 +1488,7 @@ export const TRADE_COMMODITIES_CATALOG = Object.freeze({
     highDemandMarkets: ['market_starfall_arcane_atelier', 'market_greyhaven_seatrade', 'market_ravencrown_royal_chamber'],
     tags: ['dairy', 'gourmet', 'festival_feast', 'isekai_ecology'],
     lore: '半兽人主厨格鲁姆在恒温岩洞以良性青霉慢熟百日的浓醇蓝纹奶酪，配黄金乡金果酱风味绝伦。',
-    summaryZh: '半兽人岩洞百日熟成蓝纹酪，白桦银月与海港贵胄争抢'
+    summaryZh: `半兽人岩洞百日熟成蓝纹酪，${LEX_WHITEBIRCH}与海港贵胄争抢`
   },
   // 41. 铜砧高纯水银砂 (Chain 9 Raw Input A - saga_05)
   comm_copperanvil_quicksilver_sand: {
@@ -1647,7 +1665,7 @@ export const TRADE_AUXILIARY_SUPPLIES_CATALOG = Object.freeze({
 });
 
 // ============================================================================
-// 2. 12 REGIONAL TRADE MARKETS & EXCHANGES ACROSS THE SWORD COAST
+// 2. 12 REGIONAL TRADE MARKETS & EXCHANGES ACROSS LONGBAY COAST & THE FOUR REALMS
 // ============================================================================
 
 /**
@@ -1985,7 +2003,7 @@ export const REGIONAL_TRADE_MARKETS = Object.freeze({
   market_myconid_spore_bazaar: {
     id: 'market_myconid_spore_bazaar',
     name: '幽暗天坑蕈人菌市',
-    nameEn: 'Underdark Sinkhole Myconid Spore Market',
+    nameEn: 'Underland Sinkhole Capfolk Spore Market',
     settlementId: 'settlement_myconid_grotto',
     factionId: 'myconid_spore_choir',
     merchantName: '共鸣换物使泽洛·荧脉',
@@ -2065,7 +2083,7 @@ export const REGIONAL_TRADE_MARKETS = Object.freeze({
     subRegionId: 'greystar_guild_hall',
     factionId: 'border_wardens',
     merchantName: '灰星柜台接待莉亚娜·银羽',
-    merchantTitle: '剑湾灰星冒险者公会后勤与委托司事',
+    merchantTitle: `${LEX_FOUR_REALMS}灰星冒险者公会后勤与委托司事`,
     icon: TRADE_ICON_KEYS.D20,
     baseGoldReserve: 2000,
     haggleDC: 13,
@@ -2302,11 +2320,11 @@ export const REGIONAL_TRADE_MARKETS = Object.freeze({
 export const REGIONAL_MARKET_LIST = Object.freeze(Object.values(REGIONAL_TRADE_MARKETS));
 
 // ============================================================================
-// 3. 16 DYNAMIC SWORD COAST MARKET NEWS & PRICE SURGE EVENTS
+// 3. 16 DYNAMIC FOUR REALMS & LONGBAY MARKET NEWS & PRICE SURGE EVENTS
 // ============================================================================
 
 /**
- * 16 Dynamic Market Fluctuation & Rumor Events (《剑湾商情风闻》).
+ * 16 Dynamic Market Fluctuation & Rumor Events (《四国商情风闻》).
  * Evaluated dynamically from `dayCount`, `worldSeed`, `completedQuestIds`, and 10-faction standings.
  */
 export const MARKET_NEWS_EVENTS = Object.freeze([
@@ -2656,7 +2674,7 @@ export const CARAVAN_ESCORT_CONTRACTS = Object.freeze({
   // 1. 碎石水车峡谷 -> 鸦冠设防边城 (冷铁重车押运)
   contract_mill_to_ravencrown_coldiron: {
     id: 'contract_mill_to_ravencrown_coldiron',
-    title: '《灰铁重车押运：碎石峡谷冷铁赴鸦冠城》',
+    title: '《峡谷冷铁押运契》',
     tier: 1,
     minGuildRank: 'copper',
     originMarketId: 'market_mill_gorge_forge',
@@ -2689,7 +2707,7 @@ export const CARAVAN_ESCORT_CONTRACTS = Object.freeze({
   // 2. 铜砧矮人山堡 -> 白银守望军塞 (军需冷铁与矮人火酒远征)
   contract_copperanvil_to_silverwatch_munitions: {
     id: 'contract_copperanvil_to_silverwatch_munitions',
-    title: '《北境军需特快：铜砧火酒与秘银驰援白银军塞》',
+    title: '《北境火酒驰援契》',
     tier: 2,
     minGuildRank: 'copper',
     originMarketId: 'market_copperanvil_mining_exchange',
@@ -2723,7 +2741,7 @@ export const CARAVAN_ESCORT_CONTRACTS = Object.freeze({
   // 3. 灰港水产海贸集 -> 星陨观星秘术坊 (迷雾珍珠与熏银鲑登崖线)
   contract_greyhaven_to_starfall_pearls: {
     id: 'contract_greyhaven_to_starfall_pearls',
-    title: '《星海秘运：灰港迷雾珍珠贝押送观星断崖》',
+    title: '《迷雾海珠秘运契》',
     tier: 2,
     minGuildRank: 'iron',
     originMarketId: 'market_greyhaven_seatrade',
@@ -2757,7 +2775,7 @@ export const CARAVAN_ESCORT_CONTRACTS = Object.freeze({
   // 4. 风车麦浪粮仓集 -> 铜砧矮人山堡 (河谷粮草乳酪入山契约)
   contract_windmill_to_copperanvil_provisions: {
     id: 'contract_windmill_to_copperanvil_provisions',
-    title: '《深炉饷道：风车农庄麦粉与干酪输往铜砧山堡》',
+    title: '《风车麦酪饷道契》',
     tier: 1,
     minGuildRank: 'copper',
     originMarketId: 'market_windmill_granary_bazaar',
@@ -2790,7 +2808,7 @@ export const CARAVAN_ESCORT_CONTRACTS = Object.freeze({
   // 5. 翠环德鲁伊林市 -> 灰星冒险者公会 (月瓣灵草与橡树蜜医药押运)
   contract_emerald_to_guild_herbs: {
     id: 'contract_emerald_to_guild_herbs',
-    title: '《翠林药栈：古橡灵草与千年蜜护送灰星总堂》',
+    title: '《翠林灵草护送契》',
     tier: 2,
     minGuildRank: 'iron',
     originMarketId: 'market_emerald_druid_herb',
@@ -2823,7 +2841,7 @@ export const CARAVAN_ESCORT_CONTRACTS = Object.freeze({
   // 6. 幽暗天坑蕈人菌市 -> 鸦冠皇家商会 (冬至极品黑松露冷链专送)
   contract_myconid_to_ravencrown_truffles: {
     id: 'contract_myconid_to_ravencrown_truffles',
-    title: '《暗香专递：幽暗天坑黑松露赴鸦冠冬至盛宴》',
+    title: '《下界松露专递契》',
     tier: 3,
     minGuildRank: 'silver',
     originMarketId: 'market_myconid_spore_bazaar',
@@ -2857,7 +2875,7 @@ export const CARAVAN_ESCORT_CONTRACTS = Object.freeze({
   // 7. 黑帆暗港黑市 -> 古道游商篷车 (夜雾暗河违禁秘卷交接)
   contract_blackwake_to_oldroad_contraband: {
     id: 'contract_blackwake_to_oldroad_contraband',
-    title: '《夜雾密约：黑帆暗港秘卷与海图暗渡古道篷车》',
+    title: '《夜雾海图暗渡契》',
     tier: 3,
     minGuildRank: 'silver',
     originMarketId: 'market_blackwake_shadow_port',
@@ -2890,7 +2908,7 @@ export const CARAVAN_ESCORT_CONTRACTS = Object.freeze({
   // 8. 古道游商篷车 -> 白银守望军塞 / 皇家商会环线 (传奇跨境皇家特许商团)
   contract_oldroad_to_ravencrown_saffron_grand: {
     id: 'contract_oldroad_to_ravencrown_saffron_grand',
-    title: '《金铃远征：南境烈阳藏红花与秘银皇家联运大契》',
+    title: '《金铃番红花联运契》',
     tier: 4,
     minGuildRank: 'gold',
     originMarketId: 'market_oldroad_roving_caravan',
@@ -2932,10 +2950,10 @@ export const CARAVAN_CONTRACT_LIST = Object.freeze(Object.values(CARAVAN_ESCORT_
 export const VALUE_ADDED_SUPPLY_CHAIN_CONTRACTS_6 = {
   chain_01_golden_wheat_firewine_feast: Object.freeze({
     id: 'chain_01_golden_wheat_firewine_feast',
-    titleZh: '【庄园麦酿与篝火御膳链】金穗冬麦火酒炙鹿御寒军饷契',
+    titleZh: '冬麦火酒炙鹿军饷契',
     originStageZh: '农庄风磨麦粉 + 霜脊野外狩猎鹿肉',
     refinementStageZh: '营地三脚铁锅佐矮人火酒慢煨封坛为《北境火酒炙鹿行军御膳箱》',
-    transportStageZh: '荒原双峰行商驮驼（+105kg）或秘银/四次元收纳行囊（+130kg/+220kg）',
+    transportStageZh: '荒原双峰行商驮驼（+105kg）或秘银/折叠次元收纳行囊（+130kg/+220kg）',
     minPackCamelCapacityKg: 105,
     cargoWeightKg: 108,
     rawInputs: Object.freeze([
@@ -2944,7 +2962,7 @@ export const VALUE_ADDED_SUPPLY_CHAIN_CONTRACTS_6 = {
     ]),
     refinedProduct: Object.freeze({
       id: 'refined_winter_venison_feast_crate',
-      nameZh: '北境火酒炙鹿行军御膳整装驼箱',
+      nameZh: '火酒炙鹿行军驼箱',
       tags: Object.freeze(['winter_provision', 'hot_stew', 'venison', 'spirits'])
     }),
     destinationMarketId: 'market_silverwatch_quartermaster',
@@ -2960,10 +2978,10 @@ export const VALUE_ADDED_SUPPLY_CHAIN_CONTRACTS_6 = {
 
   chain_02_rainbow_trout_spice_imperial_sashimi: Object.freeze({
     id: 'chain_02_rainbow_trout_spice_imperial_sashimi',
-    titleZh: '【溪流渔获与季风香料链】冰泉虹鳟赤椒冰鲜王庭御宴契',
+    titleZh: '冰泉虹鳟王庭御宴契',
     originStageZh: '峡谷瀑布垂钓虹鳟 + 农庄冰罐头层鲜奶油',
     refinementStageZh: '篝火赤杨冷熏佐远洋赤金胡椒封冰制成《鸦冠王庭椒香虹鳟御盒》',
-    transportStageZh: '荒原双峰行商驮驼（+105kg）或秘银/四次元收纳行囊（+130kg/+220kg）',
+    transportStageZh: '荒原双峰行商驮驼（+105kg）或秘银/折叠次元收纳行囊（+130kg/+220kg）',
     minPackCamelCapacityKg: 105,
     cargoWeightKg: 105,
     rawInputs: Object.freeze([
@@ -2972,7 +2990,7 @@ export const VALUE_ADDED_SUPPLY_CHAIN_CONTRACTS_6 = {
     ]),
     refinedProduct: Object.freeze({
       id: 'refined_imperial_spiced_trout_coffer',
-      nameZh: '鸦冠王庭冰鲜椒香虹鳟御盒',
+      nameZh: '冰鲜椒香虹鳟御盒',
       tags: Object.freeze(['spice', 'luxury', 'maritime', 'festival_feast'])
     }),
     destinationMarketId: 'market_ravencrown_royal_chamber',
@@ -2988,10 +3006,10 @@ export const VALUE_ADDED_SUPPLY_CHAIN_CONTRACTS_6 = {
 
   chain_03_cold_iron_bedrock_runic_munitions: Object.freeze({
     id: 'chain_03_cold_iron_bedrock_runic_munitions',
-    titleZh: '【矿脉冷铁与母岩锻造链】赤砧母岩铭文破魔重军械整装契',
+    titleZh: '赤砧破魔重军械契',
     originStageZh: '峡谷精炼冷铁锭 + 深井高温无烟焦炭',
     refinementStageZh: '百兵锻坊经【三阶母岩铭文淬炼】锻造为《赤砧母岩刻铭破魔弩戟箱》',
-    transportStageZh: '荒原双峰行商驮驼（+105kg）或秘银/四次元收纳行囊（+130kg/+220kg）',
+    transportStageZh: '荒原双峰行商驮驼（+105kg）或秘银/折叠次元收纳行囊（+130kg/+220kg）',
     minPackCamelCapacityKg: 105,
     cargoWeightKg: 118,
     rawInputs: Object.freeze([
@@ -3000,7 +3018,7 @@ export const VALUE_ADDED_SUPPLY_CHAIN_CONTRACTS_6 = {
     ]),
     refinedProduct: Object.freeze({
       id: 'refined_bedrock_runic_arsenal_chest',
-      nameZh: '赤砧母岩刻铭破魔重军械匣',
+      nameZh: '赤砧刻铭破魔军械匣',
       tags: Object.freeze(['cold_iron', 'fortification', 'military_supply'])
     }),
     destinationMarketId: 'market_copperanvil_mining_exchange',
@@ -3016,10 +3034,10 @@ export const VALUE_ADDED_SUPPLY_CHAIN_CONTRACTS_6 = {
 
   chain_04_moonpetal_spore_mistfen_panacea: Object.freeze({
     id: 'chain_04_moonpetal_spore_mistfen_panacea',
-    titleZh: '【灵田百草与冷凝炼金链】翠环月瓣辟瘴净魂圣药联运契',
+    titleZh: '月瓣辟瘴灵药联运契',
     originStageZh: '庄园灵田月瓣灵草 + 幽暗采集荧光治愈孢子囊',
     refinementStageZh: '药师冷凝蒸馏釜合炼为《百草辟瘴净魂高阶灵药箱》',
-    transportStageZh: '荒原双峰行商驮驼（+105kg）或秘银/四次元收纳行囊（+130kg/+220kg）',
+    transportStageZh: '荒原双峰行商驮驼（+105kg）或秘银/折叠次元收纳行囊（+130kg/+220kg）',
     minPackCamelCapacityKg: 105,
     cargoWeightKg: 106,
     rawInputs: Object.freeze([
@@ -3028,7 +3046,7 @@ export const VALUE_ADDED_SUPPLY_CHAIN_CONTRACTS_6 = {
     ]),
     refinedProduct: Object.freeze({
       id: 'refined_mistfen_purifying_elixir_crate',
-      nameZh: '百草辟瘴净魂高阶灵药箱',
+      nameZh: '百草辟瘴高阶灵药箱',
       tags: Object.freeze(['herb', 'spore', 'alchemy', 'healing'])
     }),
     destinationMarketId: 'market_enclave_mistfen_apothecary_hut',
@@ -3044,10 +3062,10 @@ export const VALUE_ADDED_SUPPLY_CHAIN_CONTRACTS_6 = {
 
   chain_05_mithral_astral_clockwork_chronometer: Object.freeze({
     id: 'chain_05_mithral_astral_clockwork_chronometer',
-    titleZh: '【深脉秘银与发条星轨链】秘银星晶浑天导魔枢机远征契',
+    titleZh: '青纹银星晶枢机契',
     originStageZh: '深脉高纯秘银原矿 + 星陨谐振紫曜星晶',
     refinementStageZh: '铁匠母岩炉与发条工坊精密咬合铸成《秘银浑天星轨导魔枢箱》',
-    transportStageZh: '荒原双峰行商驮驼（+105kg）或秘银/四次元收纳行囊（+130kg/+220kg）',
+    transportStageZh: '荒原双峰行商驮驼（+105kg）或秘银/折叠次元收纳行囊（+130kg/+220kg）',
     minPackCamelCapacityKg: 105,
     cargoWeightKg: 112,
     rawInputs: Object.freeze([
@@ -3072,10 +3090,10 @@ export const VALUE_ADDED_SUPPLY_CHAIN_CONTRACTS_6 = {
 
   chain_06_steppe_wool_truffle_maritime_gala: Object.freeze({
     id: 'chain_06_steppe_wool_truffle_maritime_gala',
-    titleZh: '【牧场干酪与篝火松露链】敕勒金锦黑松露远洋国礼奢运契',
+    titleZh: '金锦黑松露国礼契',
     originStageZh: '农庄岩窖陈年羊奶干酪 + 天坑采集幽暗黑松露',
     refinementStageZh: '篝火名厨酥烤并以敕勒双峰驼绒金锦封匣为《金驼绒黑松露酥酪国礼箱》',
-    transportStageZh: '荒原双峰行商驮驼（+105kg）或秘银/四次元收纳行囊（+130kg/+220kg）',
+    transportStageZh: '荒原双峰行商驮驼（+105kg）或秘银/折叠次元收纳行囊（+130kg/+220kg）',
     minPackCamelCapacityKg: 105,
     cargoWeightKg: 110,
     rawInputs: Object.freeze([
@@ -3084,7 +3102,7 @@ export const VALUE_ADDED_SUPPLY_CHAIN_CONTRACTS_6 = {
     ]),
     refinedProduct: Object.freeze({
       id: 'refined_nomad_truffle_gala_chest',
-      nameZh: '金驼绒黑松露酥酪远洋国礼箱',
+      nameZh: '驼绒黑松露国礼箱',
       tags: Object.freeze(['truffle', 'luxury', 'maritime', 'festival_feast'])
     }),
     destinationMarketId: 'market_greyhaven_seatrade',
@@ -3106,17 +3124,17 @@ export const ISEKAI_VALUE_ADDED_SUPPLY_CHAIN_CONTRACTS_4 = Object.freeze({
     sagaThreadId: 'saga_09_slime_aqueduct_purification_project',
     sagaCode: 'saga_09',
     linkedDiplomaticEventId: 'slime_aqueduct_purified',
-    titleZh: '《迷雾史莱姆活水净滤与王都环保药剂链》',
+    titleZh: '活水凝胶净滤药剂契',
     originStageZh: '排洪暗渠采集翠玉史莱姆凝胶 + 古林月光苦艾草',
     refinementStageZh: '草泽紫铜炼金釜多级提纯为《晨辉圣冠王都水务司活水净滤药剂桶》',
-    transportStageZh: '荒原双峰行商驮驼（+105kg）或秘银/四次元收纳行囊（+130kg/+220kg）直供王都水务司',
+    transportStageZh: '荒原双峰行商驮驼（+105kg）或秘银/折叠次元收纳行囊（+130kg/+220kg）直供王都水务司',
     minPackCamelCapacityKg: 105,
     cargoWeightKg: 114,
     rawInputs: Object.freeze([
       {
         itemId: 'comm_emerald_slime_purifying_gel',
         altItemIds: Object.freeze(['good_isekai_emerald_slime_filter_barrel', 'monster_core_f_cracked_slime_shard']),
-        nameZh: '翠玉史莱姆活性净水凝胶',
+        nameZh: '翠玉活性净水凝胶',
         quantity: 2
       },
       {
@@ -3127,7 +3145,7 @@ export const ISEKAI_VALUE_ADDED_SUPPLY_CHAIN_CONTRACTS_4 = Object.freeze({
     ]),
     refinedProduct: Object.freeze({
       id: 'refined_royal_slime_waterworks_purifier_cask',
-      nameZh: '晨辉圣冠王都活水史莱姆环保净滤药剂桶',
+      nameZh: '晨辉活水净滤药剂桶',
       tags: Object.freeze(['alchemy', 'slime', 'water_purification', 'healing', 'herb'])
     }),
     destinationMarketId: 'market_ravencrown_royal_chamber',
@@ -3147,10 +3165,10 @@ export const ISEKAI_VALUE_ADDED_SUPPLY_CHAIN_CONTRACTS_4 = Object.freeze({
     sagaThreadId: 'saga_01_golden_country_chef',
     sagaCode: 'saga_01',
     linkedDiplomaticEventId: 'golden_country_banquet_concord',
-    titleZh: '《地下黄金乡金果酱与半兽人蓝纹酪御膳链》',
+    titleZh: '金果酱蓝纹酪御膳契',
     originStageZh: '地下迷宫五层日耀金果 + 格鲁姆半兽人洞穴发酵蓝纹奶酪',
-    refinementStageZh: '营地篝火石窑慢熬果酱烘焙为《白桦银月城贵胄宴金果蓝纹酥酪御盒》',
-    transportStageZh: '荒原双峰行商驮驼（+105kg）或秘银/四次元恒温锁鲜行囊（+130kg/+220kg）远贸白桦银月与海港贵胄宴席',
+    refinementStageZh: `营地篝火石窑慢熬果酱烘焙为《${LEX_WHITEBIRCH}金果蓝纹酪匣》`,
+    transportStageZh: '荒原双峰行商驮驼（+105kg）或秘银/折叠次元恒温锁鲜行囊（+130kg/+220kg）远贸白桦城与海港贵胄宴席',
     minPackCamelCapacityKg: 105,
     cargoWeightKg: 108,
     rawInputs: Object.freeze([
@@ -3163,13 +3181,13 @@ export const ISEKAI_VALUE_ADDED_SUPPLY_CHAIN_CONTRACTS_4 = Object.freeze({
       {
         itemId: 'comm_grum_fermented_blue_cheese',
         altItemIds: Object.freeze(['good_isekai_orc_cave_aged_blue_cheese']),
-        nameZh: '格鲁姆洞穴发酵蓝纹奶酪',
+        nameZh: '岩洞熟成蓝纹奶酪',
         quantity: 2
       }
     ]),
     refinedProduct: Object.freeze({
       id: 'refined_golden_fruit_bluecheese_banquet_coffer',
-      nameZh: '白桦银月贵胄宴黄金果酱蓝纹酥酪御盒',
+      nameZh: '白桦金果蓝纹酥酪盒',
       tags: Object.freeze(['gourmet', 'golden_country', 'dairy', 'luxury', 'festival_feast'])
     }),
     destinationMarketId: 'market_greyhaven_seatrade',
@@ -3189,10 +3207,10 @@ export const ISEKAI_VALUE_ADDED_SUPPLY_CHAIN_CONTRACTS_4 = Object.freeze({
     sagaThreadId: 'saga_05_petrified_gorge_cockatrice_mirror',
     sagaCode: 'saga_05',
     linkedDiplomaticEventId: 'cockatrice_mirror_gorge_relieved',
-    titleZh: '《盲眼匠师水银凹面镜与峡谷反石化军备链》',
+    titleZh: '水银凹面镜防石化契',
     originStageZh: '铜砧高纯水银砂 + 石化峡谷鸡蛇兽反石化瞳晶核',
     refinementStageZh: '盲眼匠师托比亚斯锻坊镶嵌抛光为《铁荆霜关反石化水银凹面银镜盾箱》',
-    transportStageZh: '荒原双峰行商驮驼（+105kg）或秘银/四次元收纳行囊（+130kg/+220kg）驰援铁荆霜关边防军',
+    transportStageZh: '荒原双峰行商驮驼（+105kg）或秘银/折叠次元收纳行囊（+130kg/+220kg）驰援铁荆霜关边防军',
     minPackCamelCapacityKg: 105,
     cargoWeightKg: 124,
     rawInputs: Object.freeze([
@@ -3211,7 +3229,7 @@ export const ISEKAI_VALUE_ADDED_SUPPLY_CHAIN_CONTRACTS_4 = Object.freeze({
     ]),
     refinedProduct: Object.freeze({
       id: 'refined_quicksilver_antipetrify_mirror_shields',
-      nameZh: '铁荆霜关反石化水银凹面银镜盾整装匣',
+      nameZh: '霜关水银凹面镜盾匣',
       tags: Object.freeze(['quicksilver', 'anti_petrify', 'cold_iron', 'fortification', 'military_supply'])
     }),
     destinationMarketId: 'market_silverwatch_quartermaster',
@@ -3231,10 +3249,10 @@ export const ISEKAI_VALUE_ADDED_SUPPLY_CHAIN_CONTRACTS_4 = Object.freeze({
     sagaThreadId: 'saga_02_otherworlder_hoshino_pocketwatch',
     sagaCode: 'saga_02',
     linkedDiplomaticEventId: null,
-    titleZh: '《发条勘探团魔核精锭与星盘浑天仪链》',
+    titleZh: '魔核精锭浑天仪契',
     originStageZh: '地下迷宫高密魔石原矿 + 矮人地热炉淬火助熔晶盐',
     refinementStageZh: '矮人地热母岩炉精炼魔核精锭并配装发条星盘为《星陨魔导院魔核浑天仪重箱》',
-    transportStageZh: '荒原双峰行商驮驼（+105kg）或秘银/四次元防磁收纳行囊（+130kg/+220kg）直抵星陨魔导学院',
+    transportStageZh: '荒原双峰行商驮驼（+105kg）或秘银/折叠次元防磁收纳行囊（+130kg/+220kg）直抵星陨魔导学院',
     minPackCamelCapacityKg: 105,
     cargoWeightKg: 126,
     rawInputs: Object.freeze([
@@ -3252,7 +3270,7 @@ export const ISEKAI_VALUE_ADDED_SUPPLY_CHAIN_CONTRACTS_4 = Object.freeze({
     ]),
     refinedProduct: Object.freeze({
       id: 'refined_manacore_astrolabe_armillary_chest',
-      nameZh: '星陨魔导院魔核精锭星盘浑天仪重箱',
+      nameZh: '星陨魔核浑天仪重箱',
       tags: Object.freeze(['monster_core', 'mithral', 'arcane', 'crystal', 'luxury'])
     }),
     destinationMarketId: 'market_starfall_arcane_atelier',
@@ -3326,7 +3344,7 @@ export function resolveTradeableItem(itemIdOrObj, customItemRegistry = null) {
     const rarityKey = itemIdOrObj.rarity || baseProto?.rarity || 'common';
     const rarityMult = ITEM_RARITIES[rarityKey]?.priceMultiplier || 1.0;
 
-    // Affix bonus calculation for procedural Diablo/BG3/JRPG affix equipment
+    // Affix bonus calculation for procedural tabletop CRPG affix equipment
     const affixCount = Array.isArray(itemIdOrObj.affixes) ? itemIdOrObj.affixes.length : 0;
     const affixBonusFactor = 1 + affixCount * 0.28 + (Number(itemIdOrObj.enhancementLevel) || 0) * 0.20;
 
@@ -3720,7 +3738,7 @@ export class RegionalTradeAndCaravanSystem {
   /**
    * V18: Resolves qualified heavy-freight capacity across BOTH:
    *   1) Bactrian Pack Camel (`bactrian_pack_camel`, +135kg capacity, >= 105kg threshold, +22% overland freight bonus)
-   *   2) Mithril / 4D Spatial Storage Bags (`spatial_storage_pouch_tier2` +130kg / `spatial_storage_pouch_tier3` +220kg)
+   *   2) Veinsilver / Folded Spatial Storage Bags (`spatial_storage_pouch_tier2` +130kg / `spatial_storage_pouch_tier3` +220kg)
    */
   resolveHeavySupplyChainCarrier(requiredCapacityKg = 105, options = {}) {
     const partyState = options.partyState || null;
@@ -3737,7 +3755,7 @@ export class RegionalTradeAndCaravanSystem {
       ? Math.max(135, Number(this.packBeastTradeContext?.carryWeightBonusKg) || 135)
       : 0;
 
-    // 2. Check Mithril (+130kg) / Four-Dimensional (+220kg) Spatial Storage Pouch
+    // 2. Check Veinsilver (+130kg) / Folded Spatial (+220kg) Storage Pouch
     const rawPouchId =
       options.spatialStoragePouchId ||
       options.dimensionalBagId ||
@@ -4094,7 +4112,7 @@ export class RegionalTradeAndCaravanSystem {
   }
 
   /**
-   * Registers a procedural item (e.g. Diablo/BG3 affix weapon, caught fish with weight, cooked meal)
+   * Registers a procedural item (e.g. procedural affix weapon, caught fish with weight, cooked meal)
    * so it can be stored in inventory by ID and bought/sold with full metadata preservation.
    */
   registerCustomItem(itemObj) {
@@ -4278,7 +4296,7 @@ export class RegionalTradeAndCaravanSystem {
    * - Rotates the Rare Featured Shelf (`featuredItemIds`)
    * - Decays local supply/demand pressure by 50% toward equilibrium
    * - Resets daily D20 haggling attempts & temporary haggle penalties
-   * - Refreshes the active 《剑湾商情风闻》 Dynamic Market News events!
+   * - Refreshes the active 《四国商情风闻》 Dynamic Market News events!
    */
   onLongRest({ advanceDays = 1, completedQuestIds = null } = {}) {
     this.dayCount += Math.max(1, Math.floor(Number(advanceDays) || 1));
@@ -4393,12 +4411,12 @@ export class RegionalTradeAndCaravanSystem {
       dayCount: this.dayCount,
       activeMarketNews: refreshedNews,
       restockedMarkets,
-      summaryZh: `第 ${this.dayCount} 日晨曦破晓：剑湾十二大贸易集市已完成补货与稀有货架轮换，最新《剑湾商情风闻》已传遍驿路。`
+      summaryZh: `第 ${this.dayCount} 日晨曦破晓：${LEX_LONGBAY_COAST}与${LEX_FOUR_REALMS}十二大贸易集市已完成补货轮换，最新《四国商情风闻》已传遍驿路。`
     };
   }
 
   // --------------------------------------------------------------------------
-  // Dynamic Market News Engine (16 Living Sword Coast Economic Rumors)
+  // Dynamic Market News Engine (16 Living Longbay Coast & Four Realms Economic Rumors)
   // --------------------------------------------------------------------------
 
   refreshMarketNews({ dayCount = this.dayCount, activeCount = 3, forcedEventIds = null } = {}) {
@@ -4641,7 +4659,7 @@ export class RegionalTradeAndCaravanSystem {
    * Computes exact buy/sell unit price and transparent modifier breakdown at a given market.
    * Factors:
    *  1. Regional Origin Abundance (0.62x ~ 0.78x buy) or High-Demand Scarcity (1.32x ~ 1.68x sell)
-   *  2. Active 《剑湾商情风闻》 Market News Surge / Discount
+   *  2. Active 《四国商情风闻》 Market News Surge / Discount
    *  3. Local Player Volume Supply/Demand Pressure (buying pushes price up; dumping pushes buyback down)
    *  4. Faction Standing + JRPG Guild Rank Plate + D20 Charisma Haggling (capped at -25% buy / +25% sell; or +10% fumble penalty)
    */
@@ -5507,7 +5525,7 @@ export class RegionalTradeAndCaravanSystem {
 
   /**
    * Advances an active caravan escort by one road segment, evaluating D20 perception/guard checks
-   * or resolving road bandit/goblin ambushes along the Sword Coast highway.
+   * or resolving road bandit/goblin ambushes along the Longbay Coast & Four Realms highway.
    */
   advanceCaravanEscortSegment(
     instanceId,
@@ -5714,7 +5732,7 @@ export class RegionalTradeAndCaravanSystem {
 
   // --------------------------------------------------------------------------
   // V17 + V18: 10 Cross-System Value-Added Supply Chain Contracts Engine
-  // (Supports Bactrian Pack Camel +105kg AND Mithril/4D Spatial Pouches +130kg/+220kg,
+  // (Supports Bactrian Pack Camel +105kg AND Veinsilver/Folded Spatial Pouches +130kg/+220kg,
   //  stacking Guild F~SSS Rank Plate Tax-Exemption & Premium + Trade Reciprocity Pact -35% Tariff!)
   // --------------------------------------------------------------------------
 
@@ -5881,7 +5899,7 @@ export class RegionalTradeAndCaravanSystem {
         reason: 'BACTRIAN_CAMEL_CAPACITY_REQUIRED',
         requiredCapacityKg: contract.minPackCamelCapacityKg,
         cargoWeightKg: contract.cargoWeightKg,
-        messageZh: `履行${contract.titleZh}需装载 ${contract.cargoWeightKg}kg 精制整装重货，请先配备【荒原双峰行商驮驼】（>= +105kg）或【秘银/四次元收纳行囊】（+130kg/+220kg）！`
+        messageZh: `履行${contract.titleZh}需装载 ${contract.cargoWeightKg}kg 精制整装重货，请先配备【荒原双峰行商驮驼】（>= +105kg）或【秘银/折叠次元收纳行囊】（+130kg/+220kg）！`
       };
     }
 

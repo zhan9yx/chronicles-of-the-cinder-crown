@@ -5,6 +5,13 @@
 
 export { CombatService, createCombatService } from './CombatService.js';
 export {
+  TurnProgressionCoordinator,
+  createTurnProgressionCoordinator,
+  TURN_PHASES,
+  TURN_ADVANCE_CODES,
+  formatCanonicalTurnId
+} from '../../combat/TurnProgressionCoordinator.js';
+export {
   BG3CombatEngine,
   TacticalCombatEngine,
   METERS_PER_TACTICAL_CELL,

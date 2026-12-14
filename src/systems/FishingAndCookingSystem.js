@@ -29,6 +29,17 @@ import {
   registerAnimatedShaderMaterial,
 } from '../engine/VoxelMesherAndShaders.js';
 import { MacroWorldGraph } from '../world/MacroWorldGraph.js';
+import { resolveTerm, t } from '../i18n/index.js';
+
+const TERM_VEINSILVER = resolveTerm('material.veinsilver') || '青纹银';
+const TERM_BETTA_ELM = resolveTerm('npc.betta_elm') || '贝妲';
+const TERM_SOUTH_QUAY = resolveTerm('guild.south_quay') || '南码头商会';
+const TERM_UNDERLAND_COOKING = resolveTerm('system.underland_cooking') || '地下料理';
+const TERM_COINCLAM = resolveTerm('fauna.coinclam') || '铜钱蚌';
+const TERM_REEDHORN = resolveTerm('mount.reedhorn') || '苇角鹿';
+const TERM_DEEPWELL = resolveTerm('landmark.deepwell') || '深井';
+const TERM_FOUR_REALMS = resolveTerm('region.four_realms') || '四国';
+const TERM_DAWNCREST = resolveTerm('city.dawncrest') || '晨辉城';
 
 export const FISHING_COOKING_VOXEL_SIZE = 0.045;
 export const COOKING_UTENSIL_VOXEL_SIZE = 0.026;
@@ -604,7 +615,7 @@ export class FishingPierArchetypeBase {
 
 /**
  * 1) RiverGorgeTimberAnglerPier
- *    峡谷原木栈桥 + 斜顶晒网小渔棚 + 鱼篓马灯 + 系泊微体素小木船 (深延水下原木桩基 1.62m)
+ *    峡谷原木栈桥 + 斜顶晒网小渔棚 + 鱼篓马灯 + 系泊原木小渔船 (深延水下原木桩基 1.62m)
  */
 export class RiverGorgeTimberAnglerPier extends FishingPierArchetypeBase {
   constructor() {
@@ -762,7 +773,7 @@ export class RiverGorgeTimberAnglerPier extends FishingPierArchetypeBase {
   attachDynamicProps(root, mats) {
     const vs = this.voxelSize;
     if (!_DOCK_VOLUME_CACHE.skiffProto) {
-      // Micro-voxel Moored Wooden Rowboat (系泊微体素小木船: 38 x 16 x 18 voxels -> ~1.71m x 0.72m x 0.81m)
+      // Moored Wooden Rowboat (系泊原木小渔船: 38 x 16 x 18 voxels -> ~1.71m x 0.72m x 0.81m)
       const bVol = new MicroVoxelVolume(38, 16, 18);
       for (let bx = 2; bx <= 35; bx++) {
         const u = (bx - 18.5) / 16.5; // -1..+1 bow/stern taper
@@ -1490,7 +1501,7 @@ export class OceanDeepwaterSchoonerPier extends FishingPierArchetypeBase {
     super({
       archetypeId: FISHING_PIER_ARCHETYPE_IDS.OCEAN_DEEPWATER,
       className: 'OceanDeepwaterSchoonerPier',
-      labelZh: '南洋深水晾鱼海盐长栈桥与双桅渔船',
+      labelZh: '南湾深水双桅海钓栈桥',
       gridSize: { sx: 96, sy: 92, sz: 68 },
       originVoxel: { ox: 18, oy: 38, oz: 34 },
       waterRippleOffset: { x: 3.62, y: -0.36, z: 0.0 },
@@ -1648,7 +1659,7 @@ export class VolcanicHotSpringSulfurPoolDock extends FishingPierArchetypeBase {
     super({
       archetypeId: FISHING_PIER_ARCHETYPE_IDS.VOLCANIC_HOTSPRING,
       className: 'VolcanicHotSpringSulfurPoolDock',
-      labelZh: '火山地热温泉黑曜钓台与蒸汽冒泡石灶',
+      labelZh: '火山温泉黑曜石灶钓台',
       gridSize: { sx: 88, sy: 88, sz: 64 },
       originVoxel: { ox: 18, oy: 37, oz: 32 },
       waterRippleOffset: { x: 3.24, y: -0.34, z: 0.0 },
@@ -1795,7 +1806,7 @@ export class PlateauCanyonCantileverDeck extends FishingPierArchetypeBase {
     super({
       archetypeId: FISHING_PIER_ARCHETYPE_IDS.PLATEAU_CANTILEVER,
       className: 'PlateauCanyonCantileverDeck',
-      labelZh: '断层高原峡谷悬挑原木观瀑钓台',
+      labelZh: '高原裂谷悬挑观瀑钓台',
       gridSize: { sx: 92, sy: 90, sz: 64 },
       originVoxel: { ox: 18, oy: 40, oz: 32 },
       waterRippleOffset: { x: 3.45, y: -0.42, z: 0.0 },
@@ -2043,7 +2054,7 @@ export function buildFishingDock3DMesh(sharedMats = {}, spotOrArchetype = null) 
  *     - cast_iron_pot   (铸铁慢炖汤锅)
  *     - charcoal_grill  (果木炭火炙盘)
  *     - stone_oven      (石窑麦香烤炉)
- *     - copper_skillet  (秘银铜制煎锅)
+ *     - copper_skillet  (青纹银红铜煎锅)
  *     + Dynamic 3D Micro-Voxel Ingredient Chunks & Live World Station Swapper
  * ========================================================================== */
 
@@ -2874,7 +2885,7 @@ function _createUtensilProtoEntry(utensilId, sharedMats = {}) {
       cookSlots: [{ x: 0, y: 0.62, z: 0 }],
     };
   } else {
-    // 4) copper_skillet (秘银铜制煎锅): Wrought-iron trivet stand + hammered copper & mithril rim skillet + melting butter & seared fillets
+    // 4) copper_skillet (青纹银红铜煎锅): Wrought-iron trivet stand + hammered copper & veinsilver rim skillet + melting butter & seared fillets
     _buildCobbleCampfireBase(vol, cx, cz, 12.8);
 
     // Wrought-iron three-legged trivet brazier stand (y = 0..14)
@@ -2906,7 +2917,7 @@ function _createUtensilProtoEntry(utensilId, sharedMats = {}) {
       vol.box(rx - 0.7, 12, rz - 0.7, rx + 0.7, 13, rz + 0.7, 0x2d323e, MAT_METAL);
     }
 
-    // Hammered Red-Copper Skillet with Dwarven Mithril Rim & Inner Lining (y = 14..20)
+    // Hammered Red-Copper Skillet with Dwarven Veinsilver Rim & Inner Lining (y = 14..20)
     for (let py = 14; py <= 20; py++) {
       const t = (py - 14) / 6;
       const outerR = 9.8 + t * 2.8;
@@ -2918,7 +2929,7 @@ function _createUtensilProtoEntry(utensilId, sharedMats = {}) {
         outerR,
         outerR,
         (x, y, z) => {
-          // Gleaming Dwarven Mithril rim inlay along top lip (y >= 19)!
+          // Gleaming Dwarven Veinsilver rim inlay along top lip (y >= 19)!
           if (y >= 19) {
             return ((x + z) & 1) ? 0xd5dfe6 : 0xa8b8c4;
           }
@@ -2936,7 +2947,7 @@ function _createUtensilProtoEntry(utensilId, sharedMats = {}) {
         vol.cylinder(cx, cz, py, py + 1, innerR, innerR, 0);
       }
     }
-    // Mithril-lined inner skillet floor (y = 15) + sizzling golden melted butter pool (y = 16)
+    // Veinsilver-lined inner skillet floor (y = 15) + sizzling golden melted butter pool (y = 16)
     vol.cylinder(cx, cz, 15, 16, 9.0, 9.0, (x, _y, z) => (((x + z) & 1) ? 0xb8d0eb : 0x96b2d1), MAT_METAL);
     vol.cylinder(
       cx,
@@ -2965,12 +2976,12 @@ function _createUtensilProtoEntry(utensilId, sharedMats = {}) {
       1.45,
       (x) => {
         if (x >= cx - 15) return 0xad6c49; // Copper neck
-        if (x <= 3) return 0xd2dce3; // Mithril pommel ferrule
+        if (x <= 3) return 0xd2dce3; // Veinsilver pommel ferrule
         return (x & 1) ? 0x4f321d : 0x633f25; // Seasoned ironwood grip
       },
       MAT_METAL
     );
-    // Mithril hanging loop at end of skillet handle
+    // Veinsilver hanging loop at end of skillet handle
     vol.cylinder(1, cz + 6, 24, 25, 1.8, 1.8, 0xd2dce3, MAT_METAL);
     vol.set(1, 24, cz + 6, 0);
 
@@ -4128,7 +4139,7 @@ export function updatePlatedGourmetDishVisuals(dishRig, timeSec = 0, revealProgr
  *                       3D char-grilled whole rainbow trout & bone-in tomahawk rib steak + leaping ember voxels
  *  - 'stone_oven'     : Ashlar stone base & staggered terracotta red-brick dome + glowing arched firebox flames +
  *                       long wooden baker's peel holding golden lattice pie & round wheat loaf + smoking brick chimney
- *  - 'copper_skillet' : Wrought-iron tripod brazier + hammered red-copper & mithril-rimmed long-handle skillet +
+ *  - 'copper_skillet' : Wrought-iron tripod brazier + hammered red-copper & veinsilver-rimmed long-handle skillet +
  *                       melting golden butter cube & crispy pan-seared fish fillets
  */
 export function buildCookingUtensil3DMesh(utensilId = 'cast_iron_pot', sharedMats = {}) {
@@ -5171,8 +5182,8 @@ export const FISHING_BAITS_AND_TACKLE = Object.freeze({
   },
   tackle_mithril_spinner: {
     id: 'tackle_mithril_spinner',
-    name: '秘银旋转亮片',
-    nameEn: 'Mithril Vortex Spinner Tackle',
+    name: `${TERM_VEINSILVER}旋转亮片`,
+    nameEn: 'Veinsilver Vortex Spinner Tackle',
     slotType: 'tackle',
     tier: 4,
     consumable: false,
@@ -5186,7 +5197,7 @@ export const FISHING_BAITS_AND_TACKLE = Object.freeze({
     quickCheckBonus: 3,
     rarityMultipliers: { common: 0.65, rare: 1.55, epic: 2.15, legendary: 1.95, treasure: 1.45 },
     preferredTags: ['predator', 'alpine', 'epic', 'fast_current', 'astral'],
-    description: '矮人细工匠师锻造的轻量化秘银旋转亮片与顺滑导环，入水折射星芒，大幅提升史诗大鱼咬钩率与控线灵敏度。',
+    description: `矮人细工匠师锻造的轻量化${TERM_VEINSILVER}旋转亮片与顺滑导环，入水折射星芒，大幅提升史诗大鱼咬钩率与控线灵敏度。`,
   },
   tackle_dragonscale_gold_hook: {
     id: 'tackle_dragonscale_gold_hook',
@@ -5743,7 +5754,7 @@ export const FISH_ENCYCLOPEDIA = Object.freeze([
     cookingIngredientId: 'ing_sturgeon_iron_cut',
     cookingTags: ['fish', 'freshwater', 'predator', 'prime_cut'],
     baitAffinityTags: ['predator', 'fast_current', 'epic'],
-    flavorDesc: '喀斯特双叠飞瀑深潭中的活化石猎手，翠绿珐琅质鳞甲刀剑难伤，唯有秘银亮片能诱其出击。',
+    flavorDesc: `喀斯特双叠飞瀑深潭中的活化石猎手，翠绿珐琅质鳞甲刀剑难伤，唯有${TERM_VEINSILVER}亮片能诱其出击。`,
   },
   {
     id: 'fish_frostridge_crystal_taimen',
@@ -5919,7 +5930,7 @@ export const FISH_ENCYCLOPEDIA = Object.freeze([
     cookingIngredientId: 'ing_emperor_golden_roe_belly',
     cookingTags: ['legendary_fish', 'fish', 'arcane', 'bioluminescent', 'royal_feast'],
     baitAffinityTags: ['legendary_king', 'abyssal', 'bioluminescent'],
-    flavorDesc: '游弋于幽暗地下湖与沉钟深渊之间的秘银色古龙鱼，长须如星辰流苏，游动时水面宛若水银镜面般无声分开。',
+    flavorDesc: `游弋于幽暗地下湖与沉钟深渊之间的${TERM_VEINSILVER}色古龙鱼，长须如星辰流苏，游动时水面宛若水银镜面般无声分开。`,
   },
   {
     id: 'fish_king_frostridge_aurora_taimen',
@@ -6445,8 +6456,8 @@ export const FISH_ENCYCLOPEDIA = Object.freeze([
     iceFishingBonus: false,
     isDungeonLabyrinthFish: true,
     index: 41,
-    name: '艾恩葛朗特幽光盲龙鱼',
-    nameEn: 'Aincrad Ghostlight Blind Dragonfish',
+    name: `${TERM_DEEPWELL}幽光盲龙鱼`,
+    nameEn: 'Deepwell Ghostlight Blind Dragonfish',
     rarity: 'epic',
     rarityLabelZh: '史诗',
     biomes: ['myconid_sinkhole', 'sunken_marsh_ruins', 'dungeon_labyrinth'],
@@ -6509,8 +6520,8 @@ export const FISH_ENCYCLOPEDIA = Object.freeze([
     iceFishingBonus: false,
     isDungeonLabyrinthFish: true,
     index: 43,
-    name: '秘银鳞甲剑鱼',
-    nameEn: 'Mithril-Scale Labyrinth Swordfish',
+    name: `${TERM_VEINSILVER}鳞剑鱼`,
+    nameEn: 'Veinsilver-Scale Deepwell Swordfish',
     rarity: 'epic',
     rarityLabelZh: '史诗',
     biomes: ['myconid_sinkhole', 'karst_cascade_pillars', 'dungeon_labyrinth'],
@@ -6528,7 +6539,7 @@ export const FISH_ENCYCLOPEDIA = Object.freeze([
     cookingIngredientId: 'ing_sturgeon_iron_cut',
     cookingTags: ['fish', 'predator', 'prime_cut', 'dungeon_specialty', 'epic'],
     baitAffinityTags: ['predator', 'fast_current', 'subterranean', 'epic'],
-    flavorDesc: '饮地下秘银矿脉泉水异变的银甲长吻剑鱼，吻剑锋利可劈开岩石，紧实背肉如霜纹牛肉般富有嚼劲。',
+    flavorDesc: `饮地下${TERM_VEINSILVER}矿脉泉水异变的银甲长吻剑鱼，常与暗河浅滩的${TERM_COINCLAM}伴生，吻剑锋利可劈开岩石，紧实背肉如霜纹牛肉般富有嚼劲。`,
   },
   {
     id: 'fish_lava_firescale_dragon_carp',
@@ -8018,7 +8029,7 @@ export function getFishingCalibratedSeed() {
  * ========================================================================== */
 
 /* ============================================================================
- * 6B. V18 Delicious in Dungeon 36 Monster Ecological Ingredients
+ * 6B. Underland Pantry 36 Monster Ecological Ingredients
  *     (MONSTER_CULINARY_INGREDIENTS & Ecological Prep Check Rules)
  * ========================================================================== */
 
@@ -8450,17 +8461,17 @@ export const MONSTER_CULINARY_INGREDIENTS = Object.freeze({
   },
   golden_village_sun_apple: {
     id: 'golden_village_sun_apple',
-    name: '地下黄金乡日耀金果',
-    nameEn: 'Golden Kingdom Sun-Blessed Orchard Apple',
+    name: '地脉永昼日耀金果',
+    nameEn: 'Sunlit Cavern Orchard Golden Apple',
     category: 'forage',
     isMonsterEcologyIngredient: true,
     monsterFamily: 'labyrinth_sanctuary',
     dungeonFloorTier: 4,
     rarity: 'epic',
     priceGp: 38,
-    sourceDesc: '迷宫深层失落黄金乡在永昼天顶魔纹照耀下结出的澄黄金苹果，汁水甘美如琼浆',
+    sourceDesc: '深井下层永昼果园在天顶魔纹照耀下结出的澄黄金苹果，汁水甘美如琼浆',
     tags: ['monster_ecology', 'fruit', 'apple', 'sweet', 'dessert_fruit', 'mana_rich', 'luxury', 'epic'],
-    ecologyNotesZh: '黄金乡果树根系深扎地脉魔网，果肉蕴含安定心神的温暖光耀魔素，唯独木质果核富集过量苦杏仁魔碱不可同煮。',
+    ecologyNotesZh: '地脉永昼果树根系深扎魔网，果肉蕴含安定心神的温暖光耀魔素，唯独木质果核富集过量苦杏仁魔碱不可同煮。',
     prepMethodId: 'core_leyline_seed_macerate_flesh',
     prepMethodLabelZh: '旋挖地脉木核糖渍金果肉',
     prepStepsZh: '用环形取芯器完整旋出中央木质苦核与种衣，将金黄果肉切丁淋少许柠檬酸露锁色保鲜。',
@@ -8810,7 +8821,7 @@ export const MONSTER_CULINARY_INGREDIENTS = Object.freeze({
     priceGp: 36,
     sourceDesc: '水元素精灵温蒂妮消散或赠予的高浓度液态魔素泉水，熬汤炖菜可令食材魔力完全觉醒',
     tags: ['monster_ecology', 'brew', 'mana_rich', 'stew_base', 'frost', 'purifying', 'epic'],
-    ecologyNotesZh: '刚采集的温蒂妮泉水中仍有躁动的水元素漩涡，直接饮用会冻伤经脉；以秘银勺文火搅煮安抚后则化作甘冽灵泉。',
+    ecologyNotesZh: `刚采集的温蒂妮泉水中仍有躁动的水元素漩涡，直接饮用会冻伤经脉；以${TERM_VEINSILVER}勺文火搅煮安抚后则化作甘冽灵泉。`,
     prepMethodId: 'silver_ladle_calm_mana_simmer',
     prepMethodLabelZh: '银勺导魔文火平息元素漩涡',
     prepStepsZh: '置入洁净铜锅中以银勺顺时针轻搅导流，文火慢温至表层蓝光泡沫尽数敛入水中，泉质甘冽温润。',
@@ -8913,7 +8924,7 @@ export const MONSTER_CULINARY_INGREDIENTS = Object.freeze({
     ecologyNotesZh: '冰魔像躯干外层冰甲混有冻土碎石与锋利符文冰刺，唯独贴近魔核半尺内的雾凇层纯净无瑕、入口即化。',
     prepMethodId: 'chisel_core_rime_finely_shave',
     prepMethodLabelZh: '避开符文碎石精刨雾凇雪花',
-    prepStepsZh: '敲开外层混砂冰甲，仅取魔核外围乳白雾凇晶块，用秘银刨刀逆纹推刨成云絮般绵密的雪花冰山。',
+    prepStepsZh: `敲开外层混砂冰甲，仅取魔核外围乳白雾凇晶块，用${TERM_VEINSILVER}刨刀逆纹推刨成云絮般绵密的雪花冰山。`,
     prepSkill: 'sleight_of_hand',
     prepDC: 12,
     bypassGearTag: 'silver_ladle',
@@ -9597,7 +9608,7 @@ export const COOKING_INGREDIENTS = Object.freeze({
     sourceDesc: '庄园农田种植翡翠抱心甘蓝采收',
     tags: ['vegetable', 'cabbage', 'stew_base'],
   },
-  // V18 Delicious in Dungeon 36 Monster Ecological Ingredients seamlessly merged into COOKING_INGREDIENTS
+  // Underland Pantry 36 Monster Ecological Ingredients seamlessly merged into COOKING_INGREDIENTS
   ...MONSTER_CULINARY_INGREDIENTS,
 });
 
@@ -9629,7 +9640,7 @@ export const DUBIOUS_FALLBACK_DISH = Object.freeze({
 
 
 /* ============================================================================
- * 7B. V18 Delicious in Dungeon 28 Classic Monster Cuisine Feast Recipes
+ * 7B. Underland Cooking 28 Classic Monster Cuisine Feast Recipes
  *     (DUNGEON_MESHI_RECIPES — Sensory Prose 80~140 Chars, 4D Nutrition,
  *      Tactical Exploration/Combat Buffs & 4-Companion Bespoke Tasting Reactions)
  * ========================================================================== */
@@ -9644,7 +9655,7 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
     banquetCourse: 'main_course',
     banquetCourseLabelZh: '主菜',
     index: 66,
-    name: '大蝎子与走路菇史莱姆凝胶汤锅',
+    name: '大蝎走路菇凝胶汤锅',
     nameEn: 'Giant Scorpion, Walking Mushroom & Dried Slime Noodle Hotpot',
     category: 'hearth_stew',
     tier: 3,
@@ -9768,7 +9779,7 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
     isDungeonMeshiRecipe: true,
     cookingTechnique: 'charcoal_grill',
     preferredUtensilId: 'copper_skillet',
-    cookingTechniqueLabelZh: '秘银铜锅急火香煎',
+    cookingTechniqueLabelZh: '青纹银铜锅香煎',
     banquetCourse: 'main_course',
     banquetCourseLabelZh: '主菜',
     index: 68,
@@ -9794,7 +9805,7 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
       physicalBlockReductionPct: 15,
       poiseBreakPct: 15,
     },
-    flavorDesc: '从活动铠甲关节内壁铲出的珍珠色软体贝肉划开细密十字花刀，趁秘银铜煎锅金油爆香蒜片瞬间猛火颠炒十秒，沿锅边烹入半盏黑麦酒激起琥珀锅气；花刀微卷的贝肉锁满丰盈海鲜汁水，外缘焦香而内芯脆嫩似鲜鲍肥蚝，丝毫没有久煮的橡胶硬感。',
+    flavorDesc: `从活动铠甲关节内壁铲出的珍珠色软体贝肉划开细密十字花刀，趁${TERM_VEINSILVER}铜煎锅金油爆香蒜片瞬间猛火颠炒十秒，沿锅边烹入半盏黑麦酒激起琥珀锅气；花刀微卷的贝肉锁满丰盈海鲜汁水，外缘焦香而内芯脆嫩似鲜鲍肥蚝，丝毫没有久煮的橡胶硬感。`,
     companionTasteReactions: [
       {
         companionId: 'kallen_oathbreaker',
@@ -9900,8 +9911,8 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
     banquetCourse: 'main_course',
     banquetCourseLabelZh: '主菜',
     index: 70,
-    name: '巴罗梅茨果香烤排配黄金乡果酱',
-    nameEn: 'Charcoal-Roasted Barometz Lamb-Fruit Chop with Golden Kingdom Apple Reduction',
+    name: '果酱炭烤植物羊排',
+    nameEn: 'Charcoal-Roasted Barometz Chop with Sunlit Apple Reduction',
     category: 'charcoal_grill',
     tier: 4,
     unlockedByDefault: true,
@@ -9923,14 +9934,14 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
       postCombatRegenHp: 6,
       saveBonuses: { wis: 2, cha: 1 },
     },
-    flavorDesc: '植物羊巴罗梅茨带骨果排在果木赤炭上炙出琥珀菱格焦痕，迷迭香热黄油渗入粉嫩多汁的纤维，既具法式烤小羊排的丰腴脂香，又透出蜜苹果般的清爽果韵；淋上一勺熬至晶莹浓稠的地下黄金乡日耀金果酱，酸甜与肉香在口中回旋，恍若置身阳光果园。',
+    flavorDesc: '植物羊巴罗梅茨带骨果排在果木赤炭上炙出琥珀菱格焦痕，迷迭香热黄油渗入粉嫩多汁的纤维，既具烤小羊排的丰腴脂香，又透出蜜苹果般的清爽果韵；淋上一勺熬至晶莹浓稠的地脉日耀金果酱，酸甜与肉香在口中回旋，恍若置身阳光果园。',
     companionTasteReactions: [
       {
         companionId: 'aurora_oakheart',
         companionName: '奥萝拉·橡心',
         roleTitle: '翠环德鲁伊',
         attitudeTag: 'botanical_wonder',
-        dialogueLineZh: '“明明是藤蔓结出的植物果实，咬下去却涌出小羊排般温润的肉汁与清甜苹果香，黄金乡果酱的光泽更是美得像正午阳光！”',
+        dialogueLineZh: '“明明是藤蔓结出的植物果实，咬下去却涌出小羊排般温润的肉汁与清甜苹果香，日耀金果酱的光泽更是美得像正午阳光！”',
       },
       {
         companionId: 'serina_starash',
@@ -10094,7 +10105,7 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
     isDungeonMeshiRecipe: true,
     cookingTechnique: 'charcoal_grill',
     preferredUtensilId: 'copper_skillet',
-    cookingTechniqueLabelZh: '秘银铜锅急火香煎',
+    cookingTechniqueLabelZh: '青纹银铜锅香煎',
     banquetCourse: 'main_course',
     banquetCourseLabelZh: '主菜',
     index: 73,
@@ -10222,7 +10233,7 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
     isDungeonMeshiRecipe: true,
     cookingTechnique: 'charcoal_grill',
     preferredUtensilId: 'copper_skillet',
-    cookingTechniqueLabelZh: '秘银铜锅酥炸',
+    cookingTechniqueLabelZh: '青纹银铜锅酥炸',
     banquetCourse: 'appetizer_soup',
     banquetCourseLabelZh: '前菜/汤品',
     index: 75,
@@ -10249,7 +10260,7 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
       critChancePct: 5,
       saveBonuses: { dex: 2 },
     },
-    flavorDesc: '冰泉调制的薄脆麦粉面衣裹住去腺大蝙蝠滑嫩胸柳、薄切曼德拉草片与手撕走路菇瓣，滑入秘银铜锅滚烫金葵花油中炸起细碎金花；沥油装盘后薄如蝉翼的酥壳咔嚓轻响，内里蝙蝠肉柔嫩胜似乳鸽，曼德拉草粉甜如蜜薯，蘸少许粗海盐便鲜香诱人。',
+    flavorDesc: `冰泉调制的薄脆麦粉面衣裹住去腺大蝙蝠滑嫩胸柳、薄切曼德拉草片与手撕走路菇瓣，滑入${TERM_VEINSILVER}铜锅滚烫金葵花油中炸起细碎金花；沥油装盘后薄如蝉翼的酥壳咔嚓轻响，内里蝙蝠肉柔嫩胜似乳鸽，曼德拉草粉甜如蜜薯，蘸少许粗海盐便鲜香诱人。`,
     companionTasteReactions: [
       {
         companionId: 'serina_starash',
@@ -10286,7 +10297,7 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
     isDungeonMeshiRecipe: true,
     cookingTechnique: 'charcoal_grill',
     preferredUtensilId: 'copper_skillet',
-    cookingTechniqueLabelZh: '秘银铜锅急火快炒',
+    cookingTechniqueLabelZh: '青纹银铜锅快炒',
     banquetCourse: 'appetizer_soup',
     banquetCourseLabelZh: '前菜/汤品',
     index: 76,
@@ -10418,7 +10429,7 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
     banquetCourse: 'main_course',
     banquetCourseLabelZh: '主菜',
     index: 78,
-    name: '树精甘蜜花蕾半兽人奶酪焗烤盅',
+    name: '甘蜜花蕾奶酪焗盅',
     nameEn: 'Stone-Oven Gratin of Dryad Nectar Flower Buds & Cave-Aged Orc Cheese',
     category: 'stone_oven_bake',
     tier: 3,
@@ -10483,7 +10494,7 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
     banquetCourse: 'main_course',
     banquetCourseLabelZh: '主菜',
     index: 79,
-    name: '蒲烧克拉肯寄生虫配芦荡野香米饭',
+    name: '蒲烧海兽柳野米饭',
     nameEn: 'Charcoal-Glazed Kabayaki Kraken Giant-Parasite over Wild Marsh Rice',
     category: 'charcoal_grill',
     tier: 4,
@@ -10607,11 +10618,11 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
     isDungeonMeshiRecipe: true,
     cookingTechnique: 'charcoal_grill',
     preferredUtensilId: 'copper_skillet',
-    cookingTechniqueLabelZh: '秘银铜锅酥煎',
+    cookingTechniqueLabelZh: '青纹银铜锅酥煎',
     banquetCourse: 'main_course',
     banquetCourseLabelZh: '主菜',
     index: 81,
-    name: '一角兔香草炸肉排配迷宫金咖喱',
+    name: '香草酥炸兔排咖喱',
     nameEn: 'Herb-Crusted Almiraj Tenderloin Cutlet with Spiced Labyrinth Golden Curry',
     category: 'pan_seared',
     tier: 3,
@@ -10734,7 +10745,7 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
     isDungeonMeshiRecipe: true,
     cookingTechnique: 'charcoal_grill',
     preferredUtensilId: 'copper_skillet',
-    cookingTechniqueLabelZh: '秘银铜锅急火香煎',
+    cookingTechniqueLabelZh: '青纹银铜锅香煎',
     banquetCourse: 'main_course',
     banquetCourseLabelZh: '主菜',
     index: 83,
@@ -10761,7 +10772,7 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
       frightenedSaveAdvantage: true,
       moveSpeedMeters: 1.5,
     },
-    flavorDesc: '剜净尾脂腺的狮鹫厚切霜降西冷在秘银铜锅中以迷迭香焦化黄油反复淋浇封煎，外壳结出深棕酥脆焦壳，切开内芯呈诱人玫瑰绯红；淋上锅底肉汁与晨露野莓熬收的紫红宝石浓酱，飞禽之王的清冽鲜味与雄狮红肉的澎湃脂香交织，微酸果韵更衬得肉香悠长。',
+    flavorDesc: `剜净尾脂腺的狮鹫厚切霜降西冷在${TERM_VEINSILVER}铜锅中以迷迭香焦化黄油反复淋浇封煎，外壳结出深棕酥脆焦壳，切开内芯呈诱人玫瑰绯红；淋上锅底肉汁与晨露野莓熬收的紫红宝石浓酱，飞禽之王的清冽鲜味与雄狮红肉的澎湃脂香交织，微酸果韵更衬得肉香悠长。`,
     companionTasteReactions: [
       {
         companionId: 'balthazar_cinderscale',
@@ -10802,8 +10813,8 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
     banquetCourse: 'dessert_bake',
     banquetCourseLabelZh: '烘焙甜点',
     index: 84,
-    name: '牛头人鲜乳烤黄金乡苹果面包布丁',
-    nameEn: 'Stone-Oven Golden Kingdom Apple & Minotaur Cream-Milk Bread Pudding',
+    name: '石窑金果鲜乳布丁',
+    nameEn: 'Stone-Oven Sunlit Apple & Cream-Milk Bread Pudding',
     category: 'stone_oven_bake',
     tier: 3,
     unlockedByDefault: true,
@@ -10824,14 +10835,14 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
       allSaveBonus: 1,
       partyLinkCritPct: 4,
     },
-    flavorDesc: '吸饱高乳脂魔牛浓醇鲜奶与鹰身女妖金蛋液的麦香面包块，与糖渍地下黄金乡日耀金果丁层层叠入陶烤盘，经石窑温暖炉火慢烤至高高蓬起；表层金果微焦流淌太妃蜜泽，底层蛋奶布丁滑嫩颤动如凝脂，浓郁乳香与永昼果甜在舌尖化开，瞬间治愈冒险疲惫。',
+    flavorDesc: '吸饱高乳脂魔牛浓醇鲜奶与鹰身女妖金蛋液的麦香面包块，与糖渍地脉日耀金果丁层层叠入陶烤盘，经石窑温暖炉火慢烤至高高蓬起；表层金果微焦流淌太妃蜜泽，底层蛋奶布丁滑嫩颤动如凝脂，浓郁乳香与果甜在舌尖化开，瞬间治愈旅途疲惫。',
     companionTasteReactions: [
       {
         companionId: 'lyra_cindercandle',
         companionName: '莱拉·烬烛',
         roleTitle: '烬烛牧师',
         attitudeTag: 'heavenly_dessert',
-        dialogueLineZh: '“太幸福了，温热绵密的蛋奶布丁裹着焦糖化的黄金乡苹果，在漆黑迷宫里吃到这一口简直像沐浴在晨曦神殿的阳光下！”',
+        dialogueLineZh: '“太幸福了，温热绵密的蛋奶布丁裹着焦糖化的日耀金果，在幽深地脉里吃到这一口简直像沐浴在晨曦神殿的阳光下！”',
       },
       {
         companionId: 'serina_starash',
@@ -10845,7 +10856,7 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
         companionName: '奥萝拉·橡心',
         roleTitle: '翠环德鲁伊',
         attitudeTag: 'warm_praise',
-        dialogueLineZh: '“浓醇乳香里透着黄金乡果园的清甜生命力，吃下去整颗心都安定温暖起来。”',
+        dialogueLineZh: '“浓醇乳香里透着地脉果园的清甜生命力，吃下去整颗心都安定温暖起来。”',
       },
       {
         companionId: 'thorin_copperbeard',
@@ -10861,11 +10872,11 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
     isDungeonMeshiRecipe: true,
     cookingTechnique: 'charcoal_grill',
     preferredUtensilId: 'copper_skillet',
-    cookingTechniqueLabelZh: '秘银铜锅层叠厚烧',
+    cookingTechniqueLabelZh: '青纹银铜锅厚烧',
     banquetCourse: 'appetizer_soup',
     banquetCourseLabelZh: '前菜/汤品',
     index: 85,
-    name: '蛇鸡兽双黄厚烧玉子卷配鸡胸肉松',
+    name: '鸡松双黄厚烧蛋卷',
     nameEn: 'Layered Basilisk Double-Yolk Tamagoyaki Roll Stuffed with Savory Breast Floss',
     category: 'pan_seared',
     tier: 3,
@@ -10887,7 +10898,7 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
       resistances: ['poison'],
       saveBonuses: { con: 2, wis: 1 },
     },
-    flavorDesc: '过筛滤净的蛇鸡兽橙红双黄蛋液调入凯尔派昆布清高汤，在秘银方铜锅中分四次薄摊层层卷裹酥香蛇鸡胸肉松；切开的金黄厚蛋卷断面湿润如凝脂蜜糕，滚烫高汤随齿尖轻咬汩汩涌出，浓郁蛋黄脂香与鲜嫩禽肉丝彼此交融，构筑起稳固的抗毒屏障。',
+    flavorDesc: `过筛滤净的蛇鸡兽橙红双黄蛋液调入凯尔派昆布清高汤，在${TERM_VEINSILVER}方铜锅中分四次薄摊层层卷裹酥香蛇鸡胸肉松；切开的金黄厚蛋卷断面湿润如凝脂蜜糕，滚烫高汤随齿尖轻咬汩汩涌出，浓郁蛋黄脂香与鲜嫩禽肉丝彼此交融，构筑起稳固的抗毒屏障。`,
     companionTasteReactions: [
       {
         companionId: 'zeth_astralwind',
@@ -10928,7 +10939,7 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
     banquetCourse: 'appetizer_soup',
     banquetCourseLabelZh: '前菜/汤品',
     index: 86,
-    name: '炎蜥蜴熔岩脂油香煎迷宫蒜香烤饼',
+    name: '火蜥脂香煎蒜烤饼',
     nameEn: 'Stone-Oven Garlic & Rosemary Focaccia Basted in Rendered Flame-Salamander Lard',
     category: 'hearth_bake',
     tier: 3,
@@ -10988,11 +10999,11 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
     isDungeonMeshiRecipe: true,
     cookingTechnique: 'stone_oven_bake',
     preferredUtensilId: 'cast_iron_pot',
-    cookingTechniqueLabelZh: '秘银冰刨冷制',
+    cookingTechniqueLabelZh: '青纹银冰刨冷制',
     banquetCourse: 'dessert_bake',
     banquetCourseLabelZh: '烘焙甜点',
     index: 87,
-    name: '冰魔像雾凇刨冰配清道夫琥珀蜜露',
+    name: '琥珀蜜露雾凇刨冰',
     nameEn: 'Millennial Ice-Golem Rime Shaved-Ice Parfait with Amber Beetle-Honey & Sun-Apple',
     category: 'stone_oven_bake',
     tier: 3,
@@ -11017,7 +11028,7 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
       fireAshResistancePct: 40,
       resistances: ['fire'],
     },
-    flavorDesc: '取冰魔像魔核外围千年纯净雾凇逆纹精刨出高耸蓬松的雪花冰山，淋满澄金透亮的清道夫琥珀花蜜，四周环绕蜜渍黄金乡金果丁与冰晶薄荷；雪花冰触舌即化作丝滑甘泉，绝无寻常碎冰的粗糙碴感，沁骨清凉携着馥郁果蜜直透天灵，令熔岩层暑气顷刻消散。',
+    flavorDesc: '取冰魔像魔核外围千年纯净雾凇逆纹精刨出高耸蓬松的雪花冰山，淋满澄金透亮的清道夫琥珀花蜜，四周环绕蜜渍日耀金果丁与冰晶薄荷；雪花冰触舌即化作丝滑甘泉，绝无寻常碎冰的粗糙碴感，沁骨清凉携着馥郁果蜜直透天灵，令熔岩层暑气顷刻消散。',
     companionTasteReactions: [
       {
         companionId: 'serina_starash',
@@ -11058,7 +11069,7 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
     banquetCourse: 'main_course',
     banquetCourseLabelZh: '主菜',
     index: 88,
-    name: '半兽人地窖奶酪烤双拼魔物石窑披萨',
+    name: '石窑窖藏双拼披萨',
     nameEn: 'Stone-Oven Orc Cave-Cheese Pizza with Bicorn Sausage & Walking-Mushroom Slices',
     category: 'stone_oven_bake',
     tier: 3,
@@ -11121,7 +11132,7 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
     banquetCourse: 'main_course',
     banquetCourseLabelZh: '主菜',
     index: 89,
-    name: '温蒂妮灵泉清炖深海克拉肯吸盘锅',
+    name: '灵泉清炖深海章足',
     nameEn: 'Crystal Undine Mana-Spring Hotpot with Tenderized Kraken Tentacle Suckers',
     category: 'guild_soup',
     tier: 4,
@@ -11186,7 +11197,7 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
     banquetCourse: 'dessert_bake',
     banquetCourseLabelZh: '烘焙甜点',
     index: 90,
-    name: '鹰身女妖金斑巨卵石窑云朵舒芙蕾',
+    name: '石窑金卵云朵舒芙蕾',
     nameEn: 'Cloud-Light Stone-Oven Souffle Whipped from Harpy Cliff-Giant Egg & Wild Honey',
     category: 'stone_oven_bake',
     tier: 3,
@@ -11246,11 +11257,11 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
     isDungeonMeshiRecipe: true,
     cookingTechnique: 'charcoal_grill',
     preferredUtensilId: 'copper_skillet',
-    cookingTechniqueLabelZh: '秘银铜锅急火香煎',
+    cookingTechniqueLabelZh: '青纹银铜锅香煎',
     banquetCourse: 'main_course',
     banquetCourseLabelZh: '主菜',
     index: 91,
-    name: '秘银铜锅焦香牛头人熟成眼肉配黑松露',
+    name: '黑松露香煎熟成眼肉',
     nameEn: 'Copper-Skillet Dry-Aged Labyrinth Ribeye with Rooted Black Truffle & Yak Ghee',
     category: 'high_gastronomy',
     tier: 4,
@@ -11273,7 +11284,7 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
       poiseBreakPct: 25,
       saveBonuses: { str: 2, con: 2 },
     },
-    flavorDesc: '排酸修边后的两指厚深层魔牛熟成肋眼排在冒烟的秘银铜锅与高原牦牛酥油中猛火封出琥珀脆壳，静置锁汁后切开宝石红嫩芯，刨满薄如花瓣的林间拱土黑松露与粗海盐晶；熟成牛肉浓缩如坚果奶酪般的雄浑旨味与松露幽香碰撞，每一口都涌动着拔寨巨力。',
+    flavorDesc: `排酸修边后的两指厚深层魔牛熟成肋眼排在冒烟的${TERM_VEINSILVER}铜锅与高原牦牛酥油中猛火封出琥珀脆壳，静置锁汁后切开宝石红嫩芯，刨满薄如花瓣的林间拱土黑松露与粗海盐晶；熟成牛肉浓缩如坚果奶酪般的雄浑旨味与松露幽香碰撞，每一口都涌动着拔寨巨力。`,
     companionTasteReactions: [
       {
         companionId: 'kallen_oathbreaker',
@@ -11314,7 +11325,7 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
     banquetCourse: 'appetizer_soup',
     banquetCourseLabelZh: '前菜/汤品',
     index: 92,
-    name: '走路菇菌伞酿宝箱怪金黄蟹膏烤盏',
+    name: '菌伞酿金黄蟹膏盏',
     nameEn: 'Stone-Oven Walking-Mushroom Caps Stuffed with Golden Mimic-Crab Roe & Cheese',
     category: 'stone_oven_bake',
     tier: 3,
@@ -11378,7 +11389,7 @@ export const DUNGEON_MESHI_RECIPES = Object.freeze([
     banquetCourse: 'main_course',
     banquetCourseLabelZh: '主菜',
     index: 93,
-    name: '迷宫深层百魔生态满汉圆桌火锅',
+    name: '深井行军灶百味火锅',
     nameEn: 'Grand Abyssal Labyrinth Ecological Monster-Feast Round-Table Hotpot',
     category: 'legendary_banquet',
     tier: 4,
@@ -12039,7 +12050,7 @@ export const CULINARY_RECIPES = Object.freeze([
     banquetCourse: 'main_course',
     banquetCourseLabelZh: '主菜',
     index: 20,
-    name: '迷宫饭风酥皮松露魔兽威灵顿牛排',
+    name: '酥皮松露威灵顿兽排',
     nameEn: 'Dungeon-Gourmet Truffle Monster-Loin Wellington',
     category: 'high_gastronomy',
     tier: 4,
@@ -12063,7 +12074,7 @@ export const CULINARY_RECIPES = Object.freeze([
       saveBonuses: { con: 2 },
       tempHp: 12,
     },
-    flavorDesc: '只要仔细剔除毒腺并用黑松露蘑菇泥与火腿锁住水分，包裹金黄酥皮烘烤的深渊魔兽里脊竟比皇室和牛更加鲜美！',
+    flavorDesc: `${TERM_UNDERLAND_COOKING}名菜：仔细剔除毒腺并用黑松露菌泥与烟熏火腿锁住肉汁，在深井行军灶旁包裹金黄酥皮烘烤的魔兽里脊比宫廷御膳牛排更加鲜嫩多汁！`,
   },
   {
     id: 'recipe_21_goldensheaf_berry_honey_pancakes',
@@ -12303,7 +12314,7 @@ export const CULINARY_RECIPES = Object.freeze([
       acBonus: 1,
       tempHp: 10,
     },
-    flavorDesc: '拆出的整缕雪蟹腿肉与现刨黑松露片铺满奶香浓郁的野香米炖饭，奢华风味堪比博德王城宫廷宴。',
+    flavorDesc: `拆出的整缕雪蟹腿肉与现刨黑松露片铺满奶香浓郁的野香米炖饭，奢华风味堪比${TERM_DAWNCREST}宫廷御宴。`,
   },
   {
     id: 'recipe_29_cinder_spicy_boar_skewers',
@@ -12551,10 +12562,10 @@ export const CULINARY_RECIPES = Object.freeze([
       restoreSpellSlotLevel: 2,
       restoreSpellSlotCount: 1,
     },
-    flavorDesc: '汇聚传说鱼王鱼肚、霜甲雪蟹与星陨黑松露于一炉的剑湾厨道巅峰！揭开铁锅盖的瞬间，金光与香气令整座营地为之沸腾！',
+    flavorDesc: `汇聚传说鱼王鱼肚、霜甲雪蟹与星陨黑松露于一炉的${TERM_FOUR_REALMS}厨道巅峰！揭开铁锅盖的瞬间，热腾出锅佳肴的香气令整座营地为之沸腾！`,
   },
 
-  // --- V11 Farm-to-Table & Anime Gastronomic Tribute Expansion (Recipes 37..56) ---
+  // --- Farm-to-Table & Regional Homestead Expansion (Recipes 37..56) ---
   {
     id: 'recipe_37_aincrad_ragout_rabbit_stew',
     cookingTechnique: 'hearth_stew',
@@ -12562,8 +12573,8 @@ export const CULINARY_RECIPES = Object.freeze([
     banquetCourse: 'main_course',
     banquetCourseLabelZh: '主菜',
     index: 37,
-    name: '艾恩葛朗特杂烩兔肉炖菜',
-    nameEn: 'Aincrad Ragout-Rabbit Homestead Stew',
+    name: '番茄慢炖野兔肉',
+    nameEn: 'Deepwell Homestead Tomato Braised Rabbit Stew',
     category: 'hearth_stew',
     tier: 4,
     unlockedByDefault: false,
@@ -12586,7 +12597,7 @@ export const CULINARY_RECIPES = Object.freeze([
       tempHp: 14,
       postCombatRegenHp: 4,
     },
-    flavorDesc: '致敬浮游城传奇副团长亚丝娜的巅峰家常炖菜！极品鲜嫩兔肉在绯红番茄与蜜脆胡萝卜原汁中慢煨至入口即化，暖意直抵灵魂深处。',
+    flavorDesc: '深井行军灶广为流传的暖心家常炖菜！极品鲜嫩野兔肉在绯红番茄与蜜脆胡萝卜原汁中慢煨至入口即化，暖意直抵肺腑。',
   },
   {
     id: 'recipe_38_crescent_alliance_crispy_prawn_burger',
@@ -12595,8 +12606,8 @@ export const CULINARY_RECIPES = Object.freeze([
     banquetCourse: 'main_course',
     banquetCourseLabelZh: '主菜',
     index: 38,
-    name: '新月同盟黄金脆皮鲜虾堡',
-    nameEn: 'Crescent-Moon Alliance Crispy Prawn Burger',
+    name: '南码头黄金脆虾堡',
+    nameEn: 'South-Quay Guild Golden Crispy Prawn Burger',
     category: 'charcoal_grill',
     tier: 3,
     unlockedByDefault: true,
@@ -12619,7 +12630,7 @@ export const CULINARY_RECIPES = Object.freeze([
       partyLinkCritPct: 5,
       skillBonuses: { persuasion: 3, insight: 2 },
     },
-    flavorDesc: '传承自猫人剑士喵太班长的味觉觉醒名作！炭火烘脆的麦香圆面包夹入整块多汁青钳虾排与酸甜鲜番茄片，第一口便打破了异界无味诅咒！',
+    flavorDesc: `传承自${TERM_SOUTH_QUAY}与榆木街早点铺老板娘${TERM_BETTA_ELM}的招牌名作！炭火烘脆的麦香圆面包夹入整块多汁青钳虾排与酸甜鲜番茄片，第一口便满溢海港烟火鲜香！`,
   },
   {
     id: 'recipe_39_sakura_strawberry_whipped_cream_cake',
@@ -13154,8 +13165,8 @@ export const CULINARY_RECIPES = Object.freeze([
     banquetCourse: 'main_course',
     banquetCourseLabelZh: '主菜',
     index: 55,
-    name: '亚丝娜风照烧嫩鸡鲜蛋石窑三明治',
-    nameEn: 'Aincrad Homestead Teriyaki-Fowl & Egg Artisan Sandwich',
+    name: '石窑照烧嫩鸡三明治',
+    nameEn: 'Homestead Stone-Oven Teriyaki Fowl & Egg Sandwich',
     category: 'stone_oven_bake',
     tier: 2,
     unlockedByDefault: true,
@@ -13178,7 +13189,7 @@ export const CULINARY_RECIPES = Object.freeze([
       moveSpeedMeters: 0.8,
       saveBonuses: { dex: 1, wis: 1 },
     },
-    flavorDesc: '石窑现烤吐司夹入蜜汁照烧肥鸡腿排与流心金壳煎蛋，即使在迷宫攻略前线席地野餐也能瞬间恢复满满元气（注意别失手掉在地上化作光粒！）。',
+    flavorDesc: '石窑现烤厚切麦香吐司夹入蜜汁照烧鸡腿排与流心金壳煎蛋，即使在深井远征途中歇脚野餐也能瞬间恢复充沛元气。',
   },
   {
     id: 'recipe_56_stone_oven_aurora_lava_custard_brulee',
@@ -13381,7 +13392,7 @@ export const CULINARY_RECIPES = Object.freeze([
       mountStaminaRegenBonusPct: 35,
       saveBonuses: { dex: 2, wis: 1 },
     },
-    flavorDesc: '南湾镜鳞银鲳在秘银铜煎锅中煎出焦香金皮，淋上焦糖化庄园红苹果片与牧场黄油汁，果酸解腻，行旅途中最受游侠与骑手喜爱。',
+    flavorDesc: `南湾镜鳞银鲳在${TERM_VEINSILVER}铜煎锅中煎出焦香金皮，淋上焦糖化庄园红苹果片与牧场黄油汁，果酸解腻，行旅途中最受${TERM_REEDHORN}骑手与游侠喜爱。`,
   },
   // --- W9-14 Neutral Enclave & Habitat Specialty Signature Dishes Across All 4 Utensils ---
   {
@@ -13392,7 +13403,7 @@ export const CULINARY_RECIPES = Object.freeze([
     banquetCourse: 'main_course',
     banquetCourseLabelZh: '主菜',
     index: 62,
-    name: '石窑敕勒马奶酪拱土黑松露酥饼',
+    name: '石窑黑松露马奶酥饼',
     nameEn: 'Stone-Oven Nomad Mare-Cheese and Forest Black-Truffle Tart',
     category: 'artisan_bake',
     tier: 3,
@@ -13425,7 +13436,7 @@ export const CULINARY_RECIPES = Object.freeze([
     banquetCourse: 'appetizer_soup',
     banquetCourseLabelZh: '前菜/汤品',
     index: 63,
-    name: '云顶云雾茶煨草泽灵螈清心冻羹',
+    name: '云雾茶煨灵螈冻羹',
     nameEn: 'Cloudpeak Mist-Tea Simmered Marsh Spirit-Newt Gelatin Consomme',
     category: 'hearth_stew',
     tier: 3,
@@ -13459,7 +13470,7 @@ export const CULINARY_RECIPES = Object.freeze([
     banquetCourse: 'main_course',
     banquetCourseLabelZh: '主菜',
     index: 64,
-    name: '果木炭炙敕勒奶酪海湾巨螯龙虾尾',
+    name: '炭炙奶酪巨螯龙虾尾',
     nameEn: 'Charcoal-Grilled Bay Giant-Claw Lobster Tail with Fermented Mare Cheese',
     category: 'charcoal_grill',
     tier: 3,
@@ -13489,11 +13500,11 @@ export const CULINARY_RECIPES = Object.freeze([
     id: 'recipe_65_copper_skillet_golden_roe_black_truffle',
     cookingTechnique: 'charcoal_grill',
     preferredUtensilId: 'copper_skillet',
-    cookingTechniqueLabelZh: '秘银铜锅急火香煎',
+    cookingTechniqueLabelZh: '青纹银铜锅香煎',
     banquetCourse: 'main_course',
     banquetCourseLabelZh: '主菜',
     index: 65,
-    name: '秘银黄油香煎溪湾黄金鱼子黑松露',
+    name: '黄油松露煎黄金鱼子',
     nameEn: 'Copper-Skillet Buttered Beaver-Creek Golden Roe & Rooted Black Truffle',
     category: 'pan_seared',
     tier: 3,
@@ -13520,7 +13531,7 @@ export const CULINARY_RECIPES = Object.freeze([
     },
     flavorDesc: '河狸溪湾晶莹饱满的黄金鱼子在铜煎锅融化的黄油中轻煎微爆，撒上林间拱土黑松露碎屑，鲜香直透颅顶，令野外寻宝直觉敏锐非凡。',
   },
-  // V18 Delicious in Dungeon 28 Classic Monster Cuisine Feast Recipes seamlessly merged into CULINARY_RECIPES
+  // Underland Cooking 28 Classic Monster Cuisine Feast Recipes seamlessly merged into CULINARY_RECIPES
   ...DUNGEON_MESHI_RECIPES,
   {
     id: 'recipe_pan_seared_greyhaven_sea_bass',
@@ -13594,7 +13605,7 @@ export const COMPANION_FAVORITE_DISHES = Object.freeze({
       'recipe_26_dwarven_ale_cheese_fondue',
     ],
     likedCategories: ['hearth_stew', 'hearth_bake', 'stone_oven_bake'],
-    tastingLineZh: '“哈哈哈！够辣、够烫、够劲道！以摩拉丁的铁砧起誓，这口熔岩红鲷锅比铜砧山城老酒馆炖得还地道！”',
+    tastingLineZh: '“哈哈哈！够辣、够烫、够劲道！以先祖锻炉的铁砧起誓，这口熔岩红鲷锅比铜砧山城老酒馆炖得还地道！”',
     greatSuccessLineZh: '“痛快！连胡子尖都在冒香气！兄弟，干了这碗热汤，明天我的重弩专挑敌人的眼睛射！”',
     baseLinkCritBonusPct: 3,
   },
@@ -13717,11 +13728,11 @@ export const GUILD_CULINARY_AND_FISHING_COMMISSIONS = Object.freeze([
     rewardGoldGp: 185,
     rewardRenown: 35,
     rewardTackleId: 'tackle_mithril_spinner',
-    desc: '烹制 1 份达到完美火候【极品】品质的《灰港奶油雪蟹浓汤》慰问北境哨兵，奖励【秘银旋转亮片】！',
+    desc: `烹制 1 份达到完美火候【极品】品质的《灰港奶油雪蟹浓汤》慰问北境哨兵，奖励【${TERM_VEINSILVER}旋转亮片】！`,
   },
   {
     id: 'comm_legendary_cinder_emperor',
-    title: '【剑湾钓神传说】挑战黄金烬冠帝王鲤',
+    title: `【${TERM_FOUR_REALMS}钓王悬赏】黄金烬冠帝王鲤`,
     type: 'fishing_species',
     targetFishId: 'fish_king_cinder_crown_emperor_carp',
     requiredCount: 1,
@@ -13781,7 +13792,7 @@ export const GUILD_CULINARY_AND_FISHING_COMMISSIONS = Object.freeze([
   },
   {
     id: 'comm_aincrad_ragout_rabbit_feast',
-    title: '【圆桌美食外交】艾恩葛朗特杂烩兔肉炖菜',
+    title: '【炉火家常委托】番茄慢炖野兔肉',
     type: 'cooking_dish',
     targetRecipeId: 'recipe_37_aincrad_ragout_rabbit_stew',
     requiredCount: 1,
@@ -13789,7 +13800,7 @@ export const GUILD_CULINARY_AND_FISHING_COMMISSIONS = Object.freeze([
     rewardGoldGp: 210,
     rewardRenown: 40,
     rewardItems: { ing_meadow_rabbit_meat: 2, ing_golden_hen_egg: 4 },
-    desc: '使用牧场鲜嫩兔肉与田园番茄胡萝卜慢炖 1 份《艾恩葛朗特杂烩兔肉炖菜》。',
+    desc: '使用牧场鲜嫩兔肉与田园番茄胡萝卜慢炖 1 份《番茄慢炖野兔肉》。',
   },
 ]);
 
@@ -13856,7 +13867,7 @@ export const GOLDEN_SHOAL_BONUS_LOOT_POOL = Object.freeze([
     goldGp: 85,
     unlockRandomHiddenRecipe: true,
     bonusIngredients: ['ing_starfall_black_truffle'],
-    loreZh: '油布包裹的艾恩葛朗特暗河古水道残卷，夹层内还附有一页前代冒险团大厨的秘传食谱！',
+    loreZh: `油布包裹的${TERM_DEEPWELL}暗河古水道残卷，夹层内还附有一页前代远征队大厨的秘传食谱！`,
   },
   {
     id: 'loot_rare_crop_seed_pouch',
@@ -13875,7 +13886,7 @@ export const GOLDEN_SHOAL_BONUS_LOOT_POOL = Object.freeze([
     bonusBaitId: 'bait_dwarven_malt_dough',
     bonusBaitCount: 4,
     bonusIngredients: ['ing_cinder_hot_chili', 'ing_frost_mint'],
-    loreZh: '镌刻着防水矮人符文的秘银镶边沉水宝箱，开启后收获丰厚金币、矮人麦香面团与稀有香料！',
+    loreZh: `镌刻着防水矮人符文的${TERM_VEINSILVER}镶边沉水宝箱，开启后收获丰厚金币、矮人麦香面团与稀有香料！`,
   },
 ]);
 
@@ -13916,9 +13927,9 @@ export const COOKING_UTENSILS = Object.freeze({
   copper_skillet: {
     id: 'copper_skillet',
     techniqueId: 'copper_skillet',
-    nameZh: '秘银红铜平底煎锅',
+    nameZh: `${TERM_VEINSILVER}红铜煎锅`,
     shortNameZh: '红铜平底锅',
-    nameEn: 'Mithril-Lined Copper Skillet',
+    nameEn: 'Veinsilver-Lined Copper Skillet',
     idealTempC: 195,
     tempToleranceC: 18,
     specialtyZh: '猛火快煎、黄油脆皮海鲈鱼与香煎瑶柱',
@@ -13930,7 +13941,7 @@ export const COOKING_UTENSILS = Object.freeze({
   campfire_iron_skewer: {
     id: 'campfire_iron_skewer',
     techniqueId: 'open_flame_skewer_roast',
-    nameZh: '路旁篝火锻铁烤签架',
+    nameZh: '篝火锻铁烤签架',
     shortNameZh: '篝火铁签',
     nameEn: 'Campfire Wrought-Iron Skewer Spit',
     idealTempC: 230,
@@ -13944,7 +13955,7 @@ export const COOKING_UTENSILS = Object.freeze({
   bamboo_steamer: {
     id: 'bamboo_steamer',
     techniqueId: 'bamboo_steam',
-    nameZh: '翠竹双层蒸汽清蒸笼',
+    nameZh: '青竹双层清蒸笼',
     shortNameZh: '青竹蒸笼',
     nameEn: 'Two-Tier Green Bamboo Steamer',
     idealTempC: 100,
@@ -13958,7 +13969,7 @@ export const COOKING_UTENSILS = Object.freeze({
   oak_aging_cask: {
     id: 'oak_aging_cask',
     techniqueId: 'oak_cask_ferment',
-    nameZh: '铁箍古橡木发酵陈酿酒桶',
+    nameZh: '铁箍橡木陈酿桶',
     shortNameZh: '橡木酿酒桶',
     nameEn: 'Iron-Hooped French Oak Aging Cask',
     idealTempC: 16,
@@ -13998,14 +14009,14 @@ export const COOKING_TECHNIQUES = Object.freeze({
   copper_skillet: {
     id: 'copper_skillet',
     utensilId: 'copper_skillet',
-    nameZh: '红铜平底锅猛火快煎',
-    nameEn: 'Mithril Copper Skillet High-Heat Sear',
+    nameZh: '红铜平底锅快煎',
+    nameEn: 'Veinsilver Copper Skillet High-Heat Sear',
     descZh: '以红铜平底锅猛火快煎，热油锁住鱼皮焦香与蒜瓣嫩肉，擅长激发元素抗性、移动力与先攻加成。',
   },
   open_flame_skewer_roast: {
     id: 'open_flame_skewer_roast',
     utensilId: 'campfire_iron_skewer',
-    nameZh: '路旁篝火铁签明火炙烤',
+    nameZh: '篝火铁签炙烤',
     nameEn: 'Campfire Iron-Skewer Open-Flame Roast',
     descZh: '以锻铁长签穿刺食材于篝火明火上翻转炙烤，外焦里嫩。',
   },
@@ -14159,7 +14170,7 @@ const INGREDIENT_CULINARY_LEXICON = Object.freeze({
   almiraj_tenderloin: { main: '一角兔雪花柳', sub: '一角兔柳', role: 'meat', rank: 90, power: 18, element: 'lightning' },
   dungeon_beetle_honey_sac: { main: '清道夫琥珀蜜', sub: '琥珀蜜', role: 'honey', rank: 68, power: 15, element: null },
   orc_fermented_cheese: { main: '半兽人窖藏酪', sub: '窖藏奶酪', role: 'cheese', rank: 84, power: 17, element: null, carryKg: 16 },
-  golden_village_sun_apple: { main: '黄金乡日耀果', sub: '黄金苹果', role: 'fruit', rank: 89, power: 22, element: 'radiant' },
+  golden_village_sun_apple: { main: '日耀金果', sub: '金苹果', role: 'fruit', rank: 89, power: 22, element: 'radiant' },
   basilisk_breast_cut: { main: '蛇鸡兽丰腴胸', sub: '蛇鸡胸肉', role: 'poultry', rank: 92, power: 20, element: 'poison' },
   basilisk_rich_yolk_egg: { main: '蛇鸡兽双黄卵', sub: '双黄软卵', role: 'egg', rank: 85, power: 16, element: 'poison' },
   treasure_bug_coin_pearl_roe: { main: '宝虫金珠鱼子', sub: '宝虫金珠', role: 'seafood', rank: 96, power: 24, element: 'radiant', perceptionBonus: 3 },
@@ -14226,9 +14237,9 @@ export const CHEF_MASTERY_TITLES = Object.freeze([
   'Lv.3 旅店铁锅巧厨',
   'Lv.4 麦浪石窑烘焙师',
   'Lv.5 灰星公会料理长',
-  'Lv.6 剑湾四季旬味名厨',
-  'Lv.7 新月味觉觉醒主厨',
-  'Lv.8 浮游城攻略组特级厨神',
+  `Lv.6 ${TERM_FOUR_REALMS}四季旬味名厨`,
+  `Lv.7 ${TERM_SOUTH_QUAY}旬味主厨`,
+  `Lv.8 ${TERM_DEEPWELL}远征特级主厨`,
   'Lv.9 圆桌交响皇家御厨',
   'Lv.10 烬冠传世食神宗师',
 ]);
@@ -17453,7 +17464,7 @@ export class CookingSystemV10 {
       }
       flavorDesc = `石窑蓄热穹顶将酥皮与内馅烘至金黄蓬松，麦香与食材甘甜层层交织，绵长余韵令施法者神思澄明。`;
     } else {
-      // copper_skillet (秘银铜制煎锅)
+      // copper_skillet (青纹银红铜煎锅)
       if (hasButter && hasEgg && uniqueEntries.every((e) => e.lex.role === 'butter' || e.lex.role === 'egg' || e.lex.role === 'pure_salt' || e.lex.role === 'herb')) {
         const herbCue = uniqueEntries.find((e) => e.lex.role === 'herb')?.lex.sub || '';
         dishName = `黄油香煎${herbCue}金壳滑蛋`;
@@ -17463,16 +17474,16 @@ export class CookingSystemV10 {
         !rolesSet.has('pure_oil') &&
         (rolesSet.has('herb') || rolesSet.has('brew'))
       ) {
-        dishName = `秘银${modPrefix}清蒸${primary.lex.main}`;
+        dishName = `香草${modPrefix}清蒸${primary.lex.main}`;
       } else if (hasButter) {
         const nonButterMods = modCues.filter((m) => m !== '黄油' && m !== '奶油').join('');
         dishName = `黄油香煎${nonButterMods}${primary.lex.main}`;
       } else if (uniqueEntries.length >= 3) {
-        dishName = `秘银猛火滑炒${modPrefix}${primary.lex.main}`;
+        dishName = `猛火滑炒${modPrefix}${primary.lex.main}`;
       } else {
-        dishName = `秘银香煎${modPrefix || '鲜嫩'}${primary.lex.main}`;
+        dishName = `热油香煎${modPrefix || '鲜嫩'}${primary.lex.main}`;
       }
-      flavorDesc = `秘银内衬红铜煎锅导热迅捷，急火与香脂瞬间锁住${primary.def.name}的灵动鲜甜，入口轻盈飒爽，令步伐与反应迅疾如风。`;
+      flavorDesc = `${TERM_VEINSILVER}内衬红铜煎锅导热迅捷，急火与香脂瞬间锁住${primary.def.name}的灵动鲜甜，热腾出锅佳肴入口轻盈飒爽，令步伐与反应迅疾如风。`;
     }
 
     return { dishName, flavorDesc, primary, sorted };
@@ -17617,7 +17628,7 @@ export class CookingSystemV10 {
         `临时生命 +${ovenTempHp}`
       );
     } else {
-      // 4) Mithril-Lined Copper Skillet: Elemental Resistance + Move Speed + Initiative Bonus
+      // 4) Veinsilver-Lined Copper Skillet: Elemental Resistance + Move Speed + Initiative Bonus
       const resistList = elementsFound.length > 0
         ? elementsFound.slice(0, ingCount >= 4 ? 2 : 1)
         : [uniqueEntries.some((e) => e.def.category === 'aquatic') ? 'cold' : 'fire'];
@@ -18076,7 +18087,7 @@ export class CookingSystemV10 {
    * to trigger 【圆桌美食交响共鸣】 (Round-Table Culinary Symphony):
    * - Fuses core attribute buffs across all 3 courses
    * - Grants party-wide All Saves +1, Poise Break Efficiency +20%, and Satiety HP Heal/Regen
-   * - Unlocks the highest-tier Perfect Ending of the Log Horizon Taste-Awakening Diplomacy Encounter!
+   * - Unlocks the highest-tier Perfect Ending of the South-Quay Guild Hearth Diplomacy Encounter!
    */
   assembleThreeCourseBanquet(
     { appetizerUid, mainCourseUid, dessertUid } = {},
@@ -18431,7 +18442,7 @@ export class CookingSystemV10 {
       activeMealBuff: this.activeMealBuff,
       partyModifiers: this.getPartyMealModifiers(),
       companionReactions,
-      messageZh: `盛大开席！全队享用《${banquetDisplayName}》，触发【圆桌美食交响共鸣】：融合三道料理核心增益，全豁免额外 +1、破韧效率 +20%、饱腹立即回血 ${satietyHealHp} HP，已达成【记录的地平线·味觉外交奇遇】最高阶完美结局条件！`,
+      messageZh: `盛大开席！全队享用《${banquetDisplayName}》，触发【圆桌佳肴共鸣】：融合三道料理核心增益，全豁免额外 +1、破韧效率 +20%、饱腹立即回血 ${satietyHealHp} HP，已达成【${TERM_SOUTH_QUAY}炉火盛宴奇遇】最高阶完美结局条件！`,
     };
 
     this.lastBanquetResult = result;

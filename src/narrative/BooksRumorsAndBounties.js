@@ -5,6 +5,24 @@
  */
 
 import { GLOBAL_CONTENT_REGISTRY } from '../registry/PolymorphicBaseClasses.js';
+import { resolveTerm } from '../i18n/index.js';
+
+const LEX_LONGBAY_COAST = resolveTerm('region.longbay_coast');
+const LEX_FOUR_REALMS = resolveTerm('region.four_realms');
+const LEX_UNDERLANDS = resolveTerm('region.underlands');
+const LEX_DAWNCREST = resolveTerm('city.dawncrest');
+const LEX_WHITEBIRCH = resolveTerm('city.whitebirch');
+const LEX_CLIFFERRY = resolveTerm('city.clifferry');
+const LEX_CLIFFERRY_FOLK = resolveTerm('race.clifferry_folk');
+const LEX_DEEPWELL = resolveTerm('landmark.deepwell');
+const LEX_GLASSBACK = resolveTerm('creature.glassback');
+const LEX_MOSSBACK_BEAR = resolveTerm('creature.mossback_bear');
+const LEX_FRAN = resolveTerm('npc.fran_maret');
+const LEX_RUDA = resolveTerm('npc.ruda_pell');
+const LEX_OREN = resolveTerm('npc.oren_hale');
+const LEX_UNDERLAND_COOKING = resolveTerm('system.underland_cooking');
+const LEX_VEINSILVER = resolveTerm('material.veinsilver');
+
 
 export const BOOK_CATEGORIES = Object.freeze({
   CHRONICLE: 'chronicle',
@@ -98,7 +116,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
     settlementId: 'settlement_starfall_observatory',
     worldPos: { x: 267.5, y: 15.5, z: -208.0 },
     pages: [
-      '剑湾北纬三十七度山脊，每逢甲子冬至子夜必现“暗日吞星”双星交食。交食一刻钟内星界帷幕薄如蝉翼，塑能烈度剧烈涨落，先贤遂筑高塔以监天变。',
+      '长湾海岸北纬三十七度山脊，每逢甲子冬至子夜必现“暗日吞星”双星交食。交食一刻钟内星界帷幕薄如蝉翼，塑能烈度剧烈涨落，先贤遂筑高塔以监天变。',
       '塔顶浑天仪设三环防伪：外赤道环对“北纬三十七度”，中黄道环锁“摩羯零度冬至点”，内子午游标扣“子正三刻”。三环齐平，星棱镜即投真视准星，照破北崖幻障。'
     ],
     unlocksWorldFlag: 'lore_starfall_armillary_cipher',
@@ -297,7 +315,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
     settlementId: 'dungeon_blackwake_cove',
     worldPos: { x: -292.0, y: 3.4, z: 167.5 },
     pages: [
-      '入黑水暗河守三条命规：一禁松明火把，免惊洞顶相位蛛与眼魔；二禁低头窥水底白尸；三摸至岩壁第三十七枚铁环即收篙贴左岸，右岸旋涡直坠无底裂渊。',
+      '入黑水暗河守三条命规：一禁松明火把，免惊洞顶相位蛛与镜壳兽；二禁低头窥水底白尸；三摸至岩壁第三十七枚铁环即收篙贴左岸，右岸旋涡直坠无底裂渊。',
       '抵北段冷铁拦河闸切勿喧哗。铁钩叩船帮“两短、一长、两短”，待哨楼紫灯两闪后熄火滑锚，水门自升三尺，放平底船直入圣堂腹地。'
     ],
     unlocksWorldFlag: 'lore_blackwake_watergate_knock_code',
@@ -489,14 +507,14 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_20_bestiary_spectator_beholder',
-    title: '《异界凝视者：浮空眼魔解剖手记》',
-    author: '星陨异界博物学者 范·里希腾译本',
+    title: `《${LEX_GLASSBACK}解剖手记》`,
+    author: `星陨异界博物学者 兽医${LEX_OREN}译本`,
     category: BOOK_CATEGORIES.BESTIARY,
     propSurface: '星陨观星高塔禁书回廊阅览桌',
     settlementId: 'settlement_starfall_observatory',
     worldPos: { x: 262.0, y: 12.0, z: -213.5 },
     pages: [
-      '看守秘库的浮空眼魔生硕大主眼与四根眼柄，分射魅惑、麻痹、恐惧与创伤射线。其下颌覆反射骨板，一旦豁免单体法术，便将咒文原路折返施法者！',
+      '看守秘库的镜壳兽生硕大主眼与四根眼柄，分射魅惑、麻痹、恐惧与创伤射线。其下颌覆反射骨板，一旦豁免单体法术，便将咒文原路折返施法者！',
       '猎杀要诀有二：一用范围塑能或地面机关避其主眼折射；二抓四柄齐射后的收拢换气间隙，射击主眼上缘悬浮气囊，令其失衡坠地。'
     ],
     unlocksWorldFlag: 'tactical_counter_spectator_beholder',
@@ -506,7 +524,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
       vsArchetype: 'spectator_beholder',
       attackBonus: 2,
       damageBonus: 2,
-      label: '掌握悬浮气囊与换气间隙：对浮空眼魔命中 +2，伤害 +2'
+      label: '掌握悬浮气囊与换气间隙：对镜壳兽命中 +2，伤害 +2'
     },
     factionLeverage: null,
     xpReward: 35
@@ -561,15 +579,15 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_23_bestiary_owlbear_mating_season',
-    title: '《秋橡林猛兽图鉴：暴怒枭熊》',
+    title: `《秋橡林图鉴：${LEX_MOSSBACK_BEAR}》`,
     author: '风车农庄老猎户 哈伦',
     category: BOOK_CATEGORIES.BESTIARY,
     propSurface: '风车麦浪农庄磨坊阁楼木桌',
     settlementId: 'settlement_goldensheaf_hamlet',
     worldPos: { x: 97.5, y: 6.4, z: 187.0 },
     pages: [
-      '莫信诗人戏言——林中撞见肩高八尺、铁喙咬断橡木车轴的成年枭熊，悍卒亦要股战。入冬前受上游汞毒刺激的枭熊尤为狂躁，见人即扑。',
-      '枭熊视听敏锐，然颈椎受限，直线猛扑挥掌之际必闭瞬膜护眼，且畏强光与腋下穿刺。侧闪避锋后反刺前肢腋窝，最易破其厚羽重皮。'
+      '莫信诗人戏言——林中撞见肩高八尺、铁喙咬断橡木车轴的成年苔背熊，悍卒亦要股战。入冬前受上游汞毒刺激的苔背熊尤为狂躁，见人即扑。',
+      '苔背熊视听敏锐，然颈椎受限，直线猛扑挥掌之际必闭瞬膜护眼，且畏强光与腋下穿刺。侧闪避锋后反刺前肢腋窝，最易破其厚羽重皮。'
     ],
     unlocksWorldFlag: 'tactical_counter_owlbear',
     grantsSpellId: null,
@@ -578,14 +596,14 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
       vsArchetype: 'owlbear',
       attackBonus: 2,
       damageBonus: 2,
-      label: '捕捉闭膜扑击死角反刺前腋：对枭熊命中 +2，伤害 +2'
+      label: '捕捉闭膜扑击死角反刺前腋：对苔背熊命中 +2，伤害 +2'
     },
     factionLeverage: null,
     xpReward: 35
   },
   {
     id: 'book_24_bestiary_wyrmlings_of_sword_coast',
-    title: '《剑湾幼龙鳞色辨识与吐息考》',
+    title: '《长湾幼龙鳞色考》',
     author: '星陨龙学执事 奥古斯都',
     category: BOOK_CATEGORIES.GRIMOIRE,
     propSurface: '星陨观星高塔底层星炉石台',
@@ -678,7 +696,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_28_grimoire_hadar_and_astral_rifts',
-    title: '《星界裂隙与哈达饥渴残篇》',
+    title: '《星界裂隙与黯渊残篇》',
     author: '无名折跃异端术士',
     category: BOOK_CATEGORIES.GRIMOIRE,
     propSurface: '裂冠深渊圣堂西侧黑曜石壁龛',
@@ -686,7 +704,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
     worldPos: { x: -31.0, y: 12.2, z: -318.5 },
     pages: [
       '裂冠主祭以十三枚逆铭钉强撕星界帷幕，殊不知涌入裂隙者并非只有觊觎王座的旧朝亡魂——群星间的太古虚空亦循血腥投下了贪婪触须。',
-      '于裂隙畔诵《哈达之饥渴》，可召极寒黑域吞没魔像与司祭视野。欲闭失控的星界虹吸盘，须将银钢调律片逆时针插入北侧第四星槽。'
+      '于裂隙畔诵《黯渊之饥渴》，可召极寒黑域吞没魔像与司祭视野。欲闭失控的星界虹吸盘，须将银钢调律片逆时针插入北侧第四星槽。'
     ],
     unlocksWorldFlag: 'lore_astral_siphon_slot_four',
     grantsSpellId: 'hunger_of_hadar',
@@ -755,7 +773,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
     worldPos: { x: 118.0, y: 5.5, z: 146.0 },
     pages: [
       '秋橡深林的古树洞穴巨熊巢与古橡松露野猪拱土窝相距不过百步：巨熊冬眠前嗜食野蜂蜜，而野猪翻拱的老树根下必生紫纹黑松露，乃驯服皇家狮鹫的上佳饵食。',
-      '另记深林枭熊育雏倒木穴切莫轻易踏入，赤牙座狼突骑常驱赶幼兽冲阵，投掷松露混蜂蜡烟丸可令座狼立时嗅觉紊乱反噬骑手。'
+      '另记深林苔背熊育雏倒木穴切莫轻易踏入，赤牙座狼突骑常驱赶幼兽冲阵，投掷松露混蜂蜡烟丸可令座狼立时嗅觉紊乱反噬骑手。'
     ],
     unlocksWorldFlag: 'lore_den_bear_cave_and_truffle_boar',
     grantsSpellId: null,
@@ -948,7 +966,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_39_field_journal_volcano_salamander_basilisk_firebat',
-    title: '《破火山口火蜥气孔、石化蜥脊与火蝠洞探秘》',
+    title: '《破火山口生态探秘》',
     author: '灰矮人司火学士 莫尔格',
     category: BOOK_CATEGORIES.BESTIARY,
     propSurface: '灰矮人地下熔炉哨站观测台',
@@ -1093,14 +1111,14 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_45_codex_fifteen_powers_grand_treaties',
-    title: '《大陆十五方势力纵横与三大盟契要略》',
+    title: '《十五方势力盟契略》',
     author: '鸦冠外务司典籍官 塞缪尔',
     category: BOOK_CATEGORIES.CHRONICLE,
     propSurface: '鸦冠设防边城政务厅长案',
     settlementId: 'anchor_high_town',
     worldPos: { x: 159.0, y: 7.4, z: -91.0 },
     pages: [
-      '当今剑湾内陆共立十五方大势：东有鸦冠晨曦王领，西峙铜砧赤岩山国，南开灰港海湾自由邦，北戍霜脊铁荆军政领；其间更镶嵌苍风游牧、翡翠德鲁伊、云顶星穹、灰帆驿盟、迷雾药师、秘银发条六大中立盟邦。',
+      '当今四国与长湾内陆共立十五方大势：东有鸦冠晨曦王领，西峙铜砧赤岩山国，南开灰港海湾自由邦，北戍霜脊铁荆军政领；其间更镶嵌苍风游牧、翡翠德鲁伊、云顶星穹、灰帆驿盟、迷雾药师、秘银发条六大中立盟邦。',
       '欲抗衡烬冠火山、赤牙兽人、沉钟亡灵、霜骸巨魔、黑帆私掠五大暗域，必赖三大金印盟契：一曰通商互惠降驼税启秘宝，二曰边防联防派巡骑压腐化，三曰灵脉共研通学术破诡局。'
     ],
     unlocksWorldFlag: 'lore_fifteen_powers_treaty_codex',
@@ -1117,15 +1135,15 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_46_tactical_manual_cinder_inquisitor_and_zealot',
-    title: '《讨魔军鉴：烬冠审判祭司与赤纹狂信刺客》',
+    title: '《军鉴：烬冠审判祭司》',
     author: '白银黎明退魔教官 瓦伦',
     category: BOOK_CATEGORIES.BESTIARY,
     propSurface: '裂冠深渊圣堂外环侦察营石匣',
     settlementId: 'anchor_abyss_cathedral',
     worldPos: { x: -28.0, y: 11.6, z: -296.0 },
     pages: [
-      '烬冠火山教团统帅级强敌黑曜铁冠审判祭司（cinder_obsidian_inquisitor）惯以熔岩锁链禁锢前排并吟唱深渊火柱，其眉心嵌冠处乃魔网回路交汇死穴，以冷铁或光耀重击可当场打断火柱并引发反噬。',
-      '随行赤纹双刃狂信刺客（cinder_abyssal_cult_zealot）濒死时会引爆胸口硫磺火囊同归于尽，务必在五尺外以远程或推撞术击毙！'
+      '烬冠火山教团统帅级强敌黑曜铁冠审判祭司惯以熔岩锁链禁锢前排并吟唱深渊火柱，其眉心嵌冠处乃魔网回路交汇死穴，以冷铁或光耀重击可当场打断火柱并引发反噬。',
+      '随行赤纹双刃狂信刺客濒死时会引爆胸口硫磺火囊同归于尽，务必在五尺外以远程或推撞术击毙！'
     ],
     unlocksWorldFlag: 'tactical_counter_cinder_inquisitor_and_zealot',
     grantsSpellId: null,
@@ -1149,7 +1167,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
     settlementId: 'dungeon_ironthorn_tollgate',
     worldPos: { x: 80.0, y: 8.0, z: 75.0 },
     pages: [
-      '赤牙兽人劫掠军团之首铁颚重甲督军巨汉（redfang_ironjaw_warlord_brute）身披三层铆接冷铁板甲，正面挥砍难伤分毫；然其钢铁护颚遮挡下视盲区，每次蓄力跳劈落地必有半息膝甲开缝。',
+      '赤牙兽人劫掠军团之首铁颚重甲督军巨汉身披三层铆接冷铁板甲，正面挥砍难伤分毫；然其钢铁护颚遮挡下视盲区，每次蓄力跳劈落地必有半息膝甲开缝。',
       '以《灼热金属》炙烤其铁颚，或诱其冲撞悬崖石柱卸去冲势，再集火左膝铆钉即可令这头荒原凶兽轰然跪倒。'
     ],
     unlocksWorldFlag: 'tactical_counter_redfang_ironjaw_warlord',
@@ -1166,14 +1184,14 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_48_tactical_manual_sunken_executioner_and_lich',
-    title: '《讨魔军鉴：沉钟断头台死骑与丧钟巫师》',
+    title: '《军鉴：沉钟死骑巫师》',
     author: '苦艾修女 玛格达',
     category: BOOK_CATEGORIES.BESTIARY,
     propSurface: '沉钟修道院地宫入口石龛',
     settlementId: 'anchor_sunken_abbey',
     worldPos: { x: -149.0, y: 5.4, z: 126.0 },
     pages: [
-      '沉钟亡灵天灾核心由断头台重装死骑（sunken_bell_executioner_knight）与丧钟死灵巫师（sunken_lich_bell_chanter）互为表里：巫师每敲响手中丧钟一次，死骑便获不死护盾回血。',
+      '沉钟亡灵天灾核心由断头台重装死骑与丧钟死灵巫师互为表里：巫师每敲响手中丧钟一次，死骑便获不死护盾回血。',
       '破敌铁律：切忌与断头台死骑在泥沼正面缠斗，先以沉默术或突袭打落丧钟巫师手中铜钟槌，死骑的不灭黑铠便会自行崩裂露胸！'
     ],
     unlocksWorldFlag: 'tactical_counter_sunken_executioner_and_lich',
@@ -1192,13 +1210,13 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   {
     id: 'book_49_tactical_manual_frostbone_glacial_crusher',
     title: '《讨魔军鉴：霜骸冰岩碎骨者解剖录》',
-    author: '银月城猎魔学者 范里希腾',
+    author: `${LEX_WHITEBIRCH}兽医 ${LEX_OREN}`,
     category: BOOK_CATEGORIES.BESTIARY,
     propSurface: '星陨观星高塔藏书廊北架',
     settlementId: 'settlement_starfall_observatory',
     worldPos: { x: 280.0, y: 11.4, z: -190.0 },
     pages: [
-      '霜骸雪巨魔氏族的最强战力霜骸冰岩巨魔碎骨者（frostbone_glacial_troll_crusher），背脊共生万年玄冰岩甲，寻常箭矢触之即滑，且严寒中每息自愈惊人。',
+      '霜骸雪巨魔氏族的最强战力霜骸冰岩巨魔碎骨者，背脊共生万年玄冰岩甲，寻常箭矢触之即滑，且严寒中每息自愈惊人。',
       '唯以炼金火油泼洒其腋下无冰软皮，并以雷鸣或钝击震碎其右肩冰晶血核，方可彻底封死其狂暴再生！'
     ],
     unlocksWorldFlag: 'tactical_counter_frostbone_glacial_crusher',
@@ -1215,14 +1233,14 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_50_tactical_manual_blacksail_captain_canoneer_siren',
-    title: '《讨魔军鉴：黑帆火铳船长、重炮手与海妖》',
+    title: '《军鉴：黑帆私掠舰团》',
     author: '灰港水师提督 科林',
     category: BOOK_CATEGORIES.BESTIARY,
     propSurface: '黑浪暗湾瞭望栈道木桶面',
     settlementId: 'dungeon_blackwake_cove',
     worldPos: { x: -190.0, y: 3.8, z: 186.0 },
     pages: [
-      '黑帆私掠舰团头目三角帽燧发枪船长（blacksail_flintlock_captain）善使双管破甲火铳点杀施法者，扛炮散弹重炮手（blacksail_swivel_cannoneer）则封锁扇形甲板，暗礁海妖唤潮祭司（blacksail_abyssal_tide_siren）居后魅惑控场。',
+      '黑帆私掠舰团头目三角帽燧发枪船长善使双管破甲火铳点杀施法者，扛炮散弹重炮手则封锁扇形甲板，暗礁海妖唤潮祭司居后魅惑控场。',
       '水战秘诀：逢潮湿雨雾或泼水术可令燧发枪与散弹重炮火药受潮哑火两轮，趁隙先斩海妖祭司即可令私掠舰团不战自乱！'
     ],
     unlocksWorldFlag: 'tactical_counter_blacksail_commanders',
@@ -1240,14 +1258,14 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_51_journal_floating_sky_archipelago_expedition',
-    title: '《高空遗纪：剑湾上古浮空群岛勘探残卷》',
-    author: '银月城星界学会 瑟琳娜星灰批注',
+    title: '《上古浮空群岛残卷》',
+    author: `${LEX_WHITEBIRCH}观星学会 瑟琳娜星灰批注`,
     category: BOOK_CATEGORIES.GRIMOIRE,
     propSurface: '碎石水车峡谷驿橡木桶旅店阁楼书案',
     settlementId: 'anchor_mill_gorge',
     worldPos: { x: -2.0, y: 4.8, z: -4.5 },
     pages: [
-      '耐色瑞尔余波散尽千年后，剑湾内陆仍存两座未坠浮空遗迹：一为北岭云顶上空的奥术星环残岛，靠黄铜浑天转仪锁重力；二为东林翠冠上空的太古根脉浮岛，借母树以太托举。',
+      '旧日云纪余波散尽千年后，长湾海岸内陆仍存两座未坠浮空遗迹：一为北岭云顶上空的奥术星环残岛，靠黄铜浑天转仪锁重力；二为东林翠冠上空的太古根脉浮岛，借母树以太托举。',
       '两岛石碑皆警告后人：一旦裂冠深渊火山主口喷发逆铭紫灰，浮空以太将被抽干，唯有重联地上六盟灵脉方保天穹不坠。'
     ],
     unlocksWorldFlag: 'lore_floating_archipelago_history',
@@ -1290,8 +1308,8 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   // VIII. V18 异界迷宫地下民居遗留手记、魔物食谱与十二群像长线典籍 (53 - 80)
   {
     id: 'book_53_senshi_subterranean_mill_spice_diary',
-    title: '《迷宫魔物解剖与火候考：暗河水车屋手记》',
-    author: '矮人风魔物料理师 森西·岩炉',
+    title: '《暗河水车屋手记》',
+    author: `矮人魔物料理师 ${LEX_FRAN}`,
     category: BOOK_CATEGORIES.BESTIARY,
     sagaThreadId: 'saga_01_golden_country_chef',
     foundInSubterraneanHouseType: 'subterranean_watermill_cottage',
@@ -1317,7 +1335,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
       factionId: 'wayfarer_guild',
       negotiationBonus: 2,
       standingGain: 8,
-      note: '向行商干事出示森西的魔物干粮保鲜法，深获远征驼队推崇。'
+      note: '向行商干事出示芙兰的魔物干粮保鲜法，深获远征驼队推崇。'
     },
     xpReward: 55
   },
@@ -1333,7 +1351,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
     worldPos: { x: 102.0, y: -38.5, z: 178.0 },
     pages: [
       '当吾踏入第五层穹顶荧光苔原时，方知昔日地表歌谣所传“沉没黄金乡”并非遍地金砖，而是整座古王国陷落地底后，借地脉温泉与天窗折射种出的金穗麦浪。地上无昼夜寒暑，农人遂以荧光蕈的明灭定二十四节气：蕈伞泛青为春播，孢粉如金雨垂落便是秋收。',
-      '吾在王都掌勺三十年，因拒在摄政公赐予政敌的鹿肉派中掺入灰斑蛇涎，被削去银勺流放边疆。未曾想在这不见天日的地底田舍，借矮人厨友森西相赠的猛火铜锅，以黄金乡甜南瓜配炙烤炎鳞菇，烹出了平生最无愧于心的一席暖宴。',
+      '吾在王都掌勺三十年，因拒在摄政公赐予政敌的鹿肉派中掺入灰斑蛇涎，被削去银勺流放边疆。未曾想在这不见天日的地底田舍，借矮人厨友芙兰相赠的猛火铜锅，以黄金乡甜南瓜配炙烤炎鳞菇，烹出了平生最无愧于心的一席暖宴。',
       '卷末附《百味魔物本草》终章秘方：若取黄金乡甘露麦芽酿汁，佐以烈火蜥蜴尾脂文火慢熬，可化开世间大多数石化与寒毒。愿后世拾卷者莫将魔物尽视作死敌——它们亦是这大地深处循环不息的一环。'
     ],
     unlocksWorldFlag: 'lore_saga01_golden_country_almanac_read',
@@ -1391,7 +1409,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
     worldPos: { x: 258.0, y: -46.0, z: -204.0 },
     pages: [
       '第三千六百五十次日落记录——如果这片地底穹顶的星辉石英还能算作日落的话。我的精工双历机械怀表在穿过那道六芒召唤裂隙时，游丝被高维以太磁暴彻底磁化，指针永远停在了东京秋叶原雨夜的十一时四十二分。召唤我的旧王朝星术师们以为唤来了毁城灭国的异界魔神，却不知我只是一名研究非欧几何与拓扑学的普通理工科讲师。',
-      '经过十二年测算，我终于明白所谓“烬冠深渊裂隙”根本不是神罚，而是旧王强行将两个相位不同的世界锚定在同一条地脉断层时，因缺少第七枚共轭配重环而产生的空间剪切裂缝。若强行炸毁锚点，整座剑湾峡谷都会连同迷宫被吸入虚空乱流。',
+      '经过十二年测算，我终于明白所谓“烬冠深渊裂隙”根本不是神罚，而是旧王强行将两个相位不同的世界锚定在同一条地脉断层时，因缺少第七枚共轭配重环而产生的空间剪切裂缝。若强行炸毁锚点，整座长湾峡谷都会连同迷宫被吸入虚空乱流。',
       '真正的修补之法并非毁灭，而是“相位退耦”：只需在云顶浑天星台将六芒外环顺时针偏转二十三度半，令魔网曲率自然回弹。看来我是回不去那个有热罐装咖啡与电车报站声的故乡了，谨将此拓扑方程刻于秘银铜版，留待后世通晓算学与星轨的旅人。'
     ],
     unlocksWorldFlag: 'lore_saga02_hoshino_observatory_notes_read',
@@ -1444,7 +1462,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_58_living_armor_ecology_and_garrison_letter',
-    title: '《活动铠甲生态观察录暨第四层卫戍家书》',
+    title: '《活动铠甲与卫戍家书》',
     author: '迷宫生态学者欧内斯特 / 守城老兵罗兰遗墨',
     category: BOOK_CATEGORIES.BESTIARY,
     sagaThreadId: 'saga_03_living_armor_old_veteran',
@@ -1508,7 +1526,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_60_quicksilver_mirror_cockatrice_atelier',
-    title: '《水银抛光凹面镜与鸡蛇兽石化逆转考》',
+    title: '《凹面镜与石化逆转考》',
     author: '盲眼银镜匠 托比亚斯·微光',
     category: BOOK_CATEGORIES.GRIMOIRE,
     sagaThreadId: 'saga_05_petrified_gorge_cockatrice_mirror',
@@ -1539,7 +1557,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_61_dullahan_headless_paladin_vestry_vow',
-    title: '《断头台前的封门誓书：白百合圣骑士凯乌斯》',
+    title: '《白百合封门誓书》',
     author: '沉钟前任告解神父 约瑟夫',
     category: BOOK_CATEGORIES.CHRONICLE,
     sagaThreadId: 'saga_06_dullahan_seventh_general_oath',
@@ -1571,7 +1589,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_62_mandrake_acoustics_and_beeswax_earmuffs',
-    title: '《根茎共鸣声学札记与双层蜂蜡隔音耳罩图谱》',
+    title: '《根茎共鸣与蜂蜡耳罩》',
     author: '迷雾泽寨草药女巫 薇薇安',
     category: BOOK_CATEGORIES.BESTIARY,
     sagaThreadId: 'saga_07_mandrake_midnight_choir_earmuffs',
@@ -1602,7 +1620,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_63_icebound_cabin_almiraj_rescue_diary',
-    title: '《雪崩被困第七日炭笔遗书：金角雪兔的敲门声》',
+    title: '《雪崩第七日炭笔书》',
     author: '北境测绘员 亨利克',
     category: BOOK_CATEGORIES.FORBIDDEN_LETTER,
     sagaThreadId: 'saga_08_almiraj_courier_camel_blizzard_rescue',
@@ -1633,7 +1651,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_64_slime_digestive_enzyme_aqueduct_report',
-    title: '《胶质魔物消化酶实验录与王都暗渠净水方案》',
+    title: '《暗渠凝胶净水方案》',
     author: '市政水务见习官 莱纳斯',
     category: BOOK_CATEGORIES.BESTIARY,
     sagaThreadId: 'saga_09_slime_aqueduct_purification_project',
@@ -1664,7 +1682,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_65_living_dungeon_unmovable_ashlar_blueprint',
-    title: '《活体迷宫自愈砌体总图：不可移动石砖定律》',
+    title: '《活体迷宫自愈砌体图》',
     author: '初代迷宫营造司总匠师 巴尔萨泽',
     category: BOOK_CATEGORIES.CIPHER_LEDGER,
     sagaThreadId: 'saga_10_dungeon_cleaner_unmovable_brick_cipher',
@@ -1695,7 +1713,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_66_sky_island_draconic_culinary_tablet_translation',
-    title: '《云端古龙炙烤火候译稿：风化龙语石板考》',
+    title: '《风化龙语石板火候考》',
     author: '白桦学院古龙语教授 艾洛温',
     category: BOOK_CATEGORIES.GRIMOIRE,
     sagaThreadId: 'saga_11_sky_island_dragon_recipe_griffon_knight',
@@ -1726,7 +1744,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_67_subterranean_inn_last_reunion_hotpot_diary',
-    title: '《异乡冒险团的最后一顿团圆火锅手记》',
+    title: '《团圆双汤火锅手记》',
     author: '晨星先遣队书记官 米拉',
     category: BOOK_CATEGORIES.CHRONICLE,
     sagaThreadId: 'saga_12_four_companions_campfire_hotpot_memories',
@@ -1757,8 +1775,8 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_68_walking_mushroom_and_kelpie_broth_treatise',
-    title: '《百味魔物本草：走路菇孢子与水马昆布高汤篇》',
-    author: '森西·岩炉 与 雷蒙·金勺 合著',
+    title: '《魔物本草：走路菇篇》',
+    author: `${LEX_FRAN} 与 雷蒙·金勺 合著`,
     category: BOOK_CATEGORIES.BESTIARY,
     sagaThreadId: 'saga_01_golden_country_chef',
     foundInSubterraneanHouseType: 'subterranean_watermill_cottage',
@@ -1783,7 +1801,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_69_hexagram_leyline_phase_geometry',
-    title: '《路畔六芒石环测绘考：星野先生的粉笔板书》',
+    title: '《六芒石环粉笔测绘考》',
     author: '星陨学徒 诺亚 摹刻',
     category: BOOK_CATEGORIES.GRIMOIRE,
     sagaThreadId: 'saga_02_otherworlder_hoshino_pocketwatch',
@@ -1809,7 +1827,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_70_northgate_garrison_missing_roster',
-    title: '《北关三号哨所陷落四十周年抚恤存根》',
+    title: '《三号哨所抚恤存根》',
     author: '铁荆税关老军曹 哈罗德',
     category: BOOK_CATEGORIES.CHRONICLE,
     sagaThreadId: 'saga_03_living_armor_old_veteran',
@@ -1835,7 +1853,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_71_hermit_mimic_shell_molting_guide',
-    title: '《迷宫拟态甲壳纲博物志：宝箱怪换壳习性考》',
+    title: '《拟态活箱换壳习性考》',
     author: '灰帆博物行商 达尔文·潮歌',
     category: BOOK_CATEGORIES.BESTIARY,
     sagaThreadId: 'saga_04_greysail_mimic_smuggling_case',
@@ -1887,7 +1905,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_73_broken_blade_barrow_lily_spur_chronicle',
-    title: '《断剑冢守墓札记：夜半擦拭石座的无头黑骑》',
+    title: '《断剑冢守墓夜记》',
     author: '断剑冢老守墓人 约克',
     category: BOOK_CATEGORIES.CHRONICLE,
     sagaThreadId: 'saga_06_dullahan_seventh_general_oath',
@@ -1934,7 +1952,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_75_steppe_camel_caravan_snowstorm_code',
-    title: '《瀚海双峰驼帮风雪行车律：信使兔与驼铃频谱》',
+    title: '《双峰驼帮风雪行车律》',
     author: '敕勒老驼头 巴图·金铃',
     category: BOOK_CATEGORIES.CHRONICLE,
     sagaThreadId: 'saga_08_almiraj_courier_camel_blizzard_rescue',
@@ -1960,7 +1978,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_76_royal_sewer_slime_bounty_controversy',
-    title: '《晨辉市政厅辩论录：清剿抑或招安史莱姆？》',
+    title: '《市政厅净水凝胶辩录》',
     author: '王都议事厅速记员 佩妮',
     category: BOOK_CATEGORIES.FORBIDDEN_LETTER,
     sagaThreadId: 'saga_09_slime_aqueduct_purification_project',
@@ -1981,7 +1999,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_77_clockwork_surveyor_broken_ruler_memo',
-    title: '《第五层回廊怪谈：一夜复原的爆破缺口》',
+    title: '《五层回廊自愈怪谈》',
     author: '秘银发条测量员 芬恩',
     category: BOOK_CATEGORIES.CIPHER_LEDGER,
     sagaThreadId: 'saga_10_dungeon_cleaner_unmovable_brick_cipher',
@@ -2002,7 +2020,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_78_grounded_griffon_knight_stable_journal',
-    title: '《皇家马厩饲育志：老狮鹫“白雪”的云端乡愁》',
+    title: '《老狮鹫白雪饲育志》',
     author: '退役天空翼骑兵 科林',
     category: BOOK_CATEGORIES.CHRONICLE,
     sagaThreadId: 'saga_11_sky_island_dragon_recipe_griffon_knight',
@@ -2023,7 +2041,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_79_homestead_iron_hotpot_heirloom_note',
-    title: '《向阳河湾铁匠铺赠锅帖：双格鸳鸯铸铁锅》',
+    title: '《双格鸳鸯铸铁锅帖》',
     author: '河湾农妇 朵拉大婶',
     category: BOOK_CATEGORIES.CHRONICLE,
     sagaThreadId: 'saga_12_four_companions_campfire_hotpot_memories',
@@ -2044,7 +2062,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_80_encyclopedia_subterranean_sunken_houses',
-    title: '《剑湾地壳沉降考：为何迷宫深处会有完好民居？》',
+    title: '《长湾地壳沉降考》',
     author: '秘银发条考古团团长 赫尔曼·铜镜',
     category: BOOK_CATEGORIES.CHRONICLE,
     sagaThreadId: 'saga_10_dungeon_cleaner_unmovable_brick_cipher',
@@ -2053,7 +2071,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
     settlementId: 'neutral_enclave_concord_hub',
     worldPos: { x: -212.0, y: 12.8, z: -26.0 },
     pages: [
-      '初下艾恩葛朗特地下迷宫者，莫不惊异于第二至第六层岩洞间竟嵌着半沉的水车磨坊、彩窗温室、船匠酒窖、卫戍营房乃至整座黄金乡农舍，屋中书桌茶杯犹在，墨迹宛若昨日。实则剑湾大地三百年来历经三次“魔网相位沉降”，地表诸多边陲聚落并非毁于战火，而是连同地基被活体迷宫的扩张力场温柔包裹、整栋拖入地底岩层！',
+      '初下深井地下迷宫者，莫不惊异于第二至第六层岩洞间竟嵌着半沉的水车磨坊、彩窗温室、船匠酒窖、卫戍营房乃至整座黄金乡农舍，屋中书桌茶杯犹在，墨迹宛若昨日。实则长湾大地三百年来历经三次“魔网相位沉降”，地表诸多边陲聚落并非毁于战火，而是连同地基被活体迷宫的扩张力场温柔包裹、整栋拖入地底岩层！',
       '正因如此，迷宫每一间半沉民居书桌上的残破手记，都与今日地表酒馆歌谣、驿站白发遗老的念想遥相呼应。翻开那些蒙尘日记吧——你读到的不是死去的古董，而是跨越数十年光阴等待一句回音的鲜活人生。'
     ],
     unlocksWorldFlag: 'lore_v18_subterranean_houses_origin_read',
@@ -2070,8 +2088,8 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_81_f2_watermill_detox_scorpion_broth_notes',
-    title: '《F2 暗河磨坊主的水力脱毒与大蝎熬汤手记》',
-    author: '暗河老磨坊主 巴纳比·石轮（附矮人森西批注）',
+    title: '《暗河磨坊脱毒手记》',
+    author: `暗河老磨坊主 巴纳比·石轮（附矮人${LEX_FRAN}批注）`,
     category: BOOK_CATEGORIES.BESTIARY,
     sagaThreadId: 'saga_01_golden_country_chef',
     secondarySagaThreadIds: ['saga_09_slime_aqueduct_purification_project'],
@@ -2084,8 +2102,8 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
     worldPos: { x: 16.5, y: -18.0, z: -12.0 },
     pages: [
       '魔网沉降把我家磨坊连同半截石坝一并拖进迷宫二层那年，我还道这辈子再磨不成一口好麦粉，只能守着阴冷暗河等死。谁承想水轮照转不误，只是顺流撞进拦污木栅的不再是河鳟，而是挥着紫黑尾钩的迷宫大蝎与成团抱石的走路菇。头一回饿极了劈蝎入锅，苦腥麻舌险些要了老命；后来我学着借水轮落差冲刷石槽，将截去毒针的蝎尾置于活水急流下拍打三刻钟，待残余青紫色苦液尽数冲入下层滤砂池，壳下白肉竟比灰港上等海螯还要弹牙清甜。',
-      '更妙的是下层滤池里不知何时聚起一窝通体澄碧的净水史莱姆，与一层青石染坊老本杰明信里夸赞的品种一般无二。它们专爱吞食蝎壳冲下的苦碱与腐叶，吐出的尾水清冽回甘，拿来吊汤连井盐都省了三分。上月有位留着大胡子的矮人料理师森西借宿敝庐，与一位气度俨然的王都落难老厨师雷蒙彻夜切磋。两人把脱毒蝎壳敲碎炒出红油，下晒干的走路菇蒂、水栖马骨髓与甘蓝芯慢煨两个时辰，掀盖时那股醇厚奶白鲜香硬是把门外巡游的洞穴蝙蝠都馋得落了架。',
-      '森西临行前替我修好了松动的铸铁水闸，又在灶角留了半罐干昆布粉，嘱咐说凡下迷宫的少年人多半饿着肚子硬撑，若有人寻到这间水车屋，不妨盛一碗热蝎汤暖胃。我把脱毒水门的启闭齿位刻在书桌右侧：顺转三格引急流洗蝎肉，逆转两格可放空副渠，露出一道通往深层旧粮道的检修铁栅。记住，切莫伤害池底那些翠玉色的史莱姆小家伙，整条二层暗河的活水甘甜全仰仗它们日夜辛劳，连碎石驿酒馆吟游诗人传唱的金勺御厨也对这泓清泉赞不绝口哩。'
+      '更妙的是下层滤池里不知何时聚起一窝通体澄碧的净水史莱姆，与一层青石染坊老本杰明信里夸赞的品种一般无二。它们专爱吞食蝎壳冲下的苦碱与腐叶，吐出的尾水清冽回甘，拿来吊汤连井盐都省了三分。上月有位矮人料理师芙兰借宿敝庐，与一位气度俨然的王都落难老厨师雷蒙彻夜切磋。两人把脱毒蝎壳敲碎炒出红油，下晒干的走路菇蒂、水栖马骨髓与甘蓝芯慢煨两个时辰，掀盖时那股醇厚奶白鲜香硬是把门外巡游的洞穴蝙蝠都馋得落了架。',
+      '芙兰临行前替我修好了松动的铸铁水闸，又在灶角留了半罐干昆布粉，嘱咐说凡下迷宫的少年人多半饿着肚子硬撑，若有人寻到这间水车屋，不妨盛一碗热蝎汤暖胃。我把脱毒水门的启闭齿位刻在书桌右侧：顺转三格引急流洗蝎肉，逆转两格可放空副渠，露出一道通往深层旧粮道的检修铁栅。记住，切莫伤害池底那些翠玉色的史莱姆小家伙，整条二层暗河的活水甘甜全仰仗它们日夜辛劳，连碎石驿酒馆吟游诗人传唱的金勺御厨也对这泓清泉赞不绝口哩。'
     ],
     unlocksWorldFlag: 'lore_v18_house_01_watermill_scorpion_broth_read',
     grantsSpellId: null,
@@ -2109,8 +2127,8 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_82_senshi_cast_iron_heat_and_monster_fat_care',
-    title: '《岩炉森西的铸铁大锅火候与魔物油脂保养录》',
-    author: '矮人魔物料理师 森西·岩炉',
+    title: `《${LEX_FRAN}铸铁锅养护录》`,
+    author: `矮人魔物料理师 ${LEX_FRAN}`,
     category: BOOK_CATEGORIES.BESTIARY,
     sagaThreadId: 'saga_12_four_companions_campfire_hotpot_memories',
     secondarySagaThreadIds: ['saga_01_golden_country_chef'],
@@ -2124,13 +2142,13 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
     pages: [
       '许多初入深层迷宫的年轻冒险者舍得花上百枚金币给剑刃附魔，却任由行囊里的行军铁锅生满红锈，实在叫人痛心！须知在不见天日的地下第四层，一口养得乌亮润泽的铸铁大锅便是全队性命的压舱石。凡铸铁或精金混锻之锅，万不可用强酸史莱姆原液硬刷，那样会蚀穿铁胎好不容易蓄起的护锅油膜；正确的法子是在每次煎罢火蜥蜴腹脂或双足飞龙胸油后，趁锅壁尚有七分余温，撒入粗岩盐并以晒干的走路菇菌褶反复擦拭，令琥珀色的魔物油脂渗入铁砂微孔。',
       '前些日子我在四层半沉旧旅舍的大厨房歇脚，见石灶上架着一口十年前“晨星先遣队”留下的太极双格生铁鸳鸯锅，铸工正是金穗农庄老铁匠的手笔，可惜久无人烟，隔板焊缝已生了潮斑。我费了半宿工夫替它重新炙火开锅：红汤格以火蜥蜴尾脂爆香矮人辣椒与牛油，专涮筋道耐煮的魔物腱肉；清汤格则用二层水车屋雷蒙老哥秘制的走路菇昆布粉吊底，最宜烫食脆嫩的宝箱怪蟹钳与地热嫩笋，哪怕队伍里有人嗜辣如命、有人忌油喜淡，围坐一锅亦能各得其乐。',
-      '我还发觉四层回廊夜里常有拨弦魇魔借冷雾挑动旅人乡愁与猜忌，可只要灶膛里添上两块火蜥蜴余温炭核，锅中红白双汤咕嘟翻滚、辛香蒸汽盈满屋梁，那魇魔便连门槛也不敢踏进半步。所谓伙伴默契，从来不是靠死板的军规捆出来的，而是你替我撇去浮沫、我替你留起锅底最后一片嫩肉的烟火温情。后来者若借用此营屋灶台，切记饭后烘干锅底、薄涂一层火蜥蜴净油，莫辜负了前人留下的这口好锅，待你们凯旋归来时，老夫森西再亲自掌勺替诸位烫一锅鲜嫩的红龙嫩肋庆功。'
+      '我还发觉四层回廊夜里常有拨弦魇魔借冷雾挑动旅人乡愁与猜忌，可只要灶膛里添上两块火蜥蜴余温炭核，锅中红白双汤咕嘟翻滚、辛香蒸汽盈满屋梁，那魇魔便连门槛也不敢踏进半步。所谓伙伴默契，从来不是靠死板的军规捆出来的，而是你替我撇去浮沫、我替你留起锅底最后一片嫩肉的烟火温情。后来者若借用此营屋灶台，切记饭后烘干锅底、薄涂一层火蜥蜴净油，莫辜负了前人留下的这口好锅，待你们凯旋归来时，老夫芙兰再亲自掌勺替诸位烫一锅鲜嫩的红龙嫩肋庆功。'
     ],
     unlocksWorldFlag: 'lore_v18_house_02_senshi_cast_iron_care_read',
     grantsSpellId: null,
     culinaryOrEcologyInsight: '铸铁锅切忌用强酸史莱姆液刷洗；趁热以粗岩盐与干燥走路菇菌褶擦拭火蜥蜴腹脂，可养成乌亮不粘油膜，红白鸳鸯双汤蒸汽更能宁神驱寒。',
     mechanismOrPuzzleHint: '向四层安全营屋与半沉旅舍石灶投入火蜥蜴炭核烹煮红白鸳鸯火锅，可借辛香热雾驱散拨弦魇魔的致幻冷雾。',
-    revealsPuzzleHint: '遵循森西开锅法养护双格鸳鸯铁锅并集齐清红双汤底料，可在四层篝火夜话中破除魇魔幻象、凝聚四同伴羁绊。',
+    revealsPuzzleHint: '遵循芙兰开锅法养护双格鸳鸯铁锅并集齐清红双汤底料，可在四层篝火夜话中破除魇魔幻象、凝聚四同伴羁绊。',
     tacticalBonus: {
       vsArchetype: 'magma_salamander',
       secondaryArchetype: 'nightmare_fiend',
@@ -2148,7 +2166,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_83_golden_village_sun_apple_grafting_royal_letter',
-    title: '《沉没黄金乡果农的日耀苹果嫁接与旧王家书》',
+    title: '《黄金乡日耀果农家书》',
     author: '黄金乡司果官 奥古斯丁·金枝',
     category: BOOK_CATEGORIES.FORBIDDEN_LETTER,
     sagaThreadId: 'saga_01_golden_country_chef',
@@ -2163,7 +2181,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
     pages: [
       '大地合拢于头顶的第三十七个年头，五层田庄的穹顶辉光苔藓依旧按古王国的白昼节律明灭，可老果园里的旧种苹果却因失了高空清风而迟迟不肯挂果。我翻出先父与天空浮空岛狮鹫骑士团互通有无时的嫁接旧谱，试着将耐阴的地热甘露野棠作砧木，把仅存的七枝“日耀金苹”穗条以蜂蜡麻布斜接其上，又引温泉支渠绕树根盘旋三匝。今秋揭开麻布，枝头竟真结出了通体澄金、切开内蕴琥珀星纹蜜心的饱满果实，酸甜清香与昔年王都秋祭时分毫不差！',
       '夹在谱册末页的，还有大沉降前夜先王亲笔赐予司果署的火漆家书。王在信中叹道：“若魔网坍缩终不可免，宁舍地上金銮冠冕，亦要护住五层地热麦田与百果母株；待百年后裂隙重开，子孙不必以刀兵向世人证我正统，只消端出一盘日耀金苹佐炙肉、一盅甘露麦酒款待远客，世人自知黄金乡仁厚家风未绝。”读至此处老泪纵横，方知当年宫廷御膳房与天空翼骑兵世代共守的龙语蜜炙古方，根子原在这片地下果园。',
-      '近来果园深处那头看守泉眼的甘露九头蛇愈发躁动，幸得一位自王都流放而来的白发老御厨雷蒙携矮人挚友森西寻至田庄。雷蒙先生仅凭鼻端一嗅，便认出日耀苹果果胶正是软化高空飞龙与深层蛇颈韧肉的无上妙品，更按古龙语星象膳谱将鲜果捣泥、调入坠星云崖松针蜜，隔着温热石板慢炙出满园异香。我将果园地热灌溉水门的昼夜启闭刻度抄录于案角，愿后来旅人善待满园嘉木，莫折损了先王留予人间的最后一片暖阳，若有朝一日老狮鹫再掠过坠星云海，记得替老朽捎去两颗新摘的金苹。'
+      '近来果园深处那头看守泉眼的甘露九头蛇愈发躁动，幸得一位自王都流放而来的白发老御厨雷蒙携矮人挚友芙兰寻至田庄。雷蒙先生仅凭鼻端一嗅，便认出日耀苹果果胶正是软化高空飞龙与深层蛇颈韧肉的无上妙品，更按古龙语星象膳谱将鲜果捣泥、调入坠星云崖松针蜜，隔着温热石板慢炙出满园异香。我将果园地热灌溉水门的昼夜启闭刻度抄录于案角，愿后来旅人善待满园嘉木，莫折损了先王留予人间的最后一片暖阳，若有朝一日老狮鹫再掠过坠星云海，记得替老朽捎去两颗新摘的金苹。'
     ],
     unlocksWorldFlag: 'lore_v18_house_03_golden_apple_royal_letter_read',
     grantsSpellId: null,
@@ -2187,7 +2205,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_84_geothermal_smith_hoshino_escapement_sketch',
-    title: '《地热铁砧匠对星野十九钻擒纵轮的拆解草图》',
+    title: '《十九钻擒纵轮拆解图》',
     author: '地热炉匠 巴尔德·赤砧',
     category: BOOK_CATEGORIES.CIPHER_LEDGER,
     sagaThreadId: 'saga_02_otherworlder_hoshino_pocketwatch',
@@ -2226,7 +2244,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_85_mushroom_grotto_hermit_mandrake_barometz_notes',
-    title: '《荧光蕈窟隐士的曼德拉草催眠与巴罗梅茨剪毛札记》',
+    title: '《蕈窟催眠与剪绒札记》',
     author: '迷雾蕈窟隐士 塞伦·青孢',
     category: BOOK_CATEGORIES.GRIMOIRE,
     sagaThreadId: 'saga_07_mandrake_midnight_choir_earmuffs',
@@ -2265,7 +2283,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_86_sunken_lockkeeper_mimic_hermit_cohabitation_diary',
-    title: '《沉没水闸看守人与宝箱怪寄居蟹共居日记》',
+    title: '《沉没水闸共居日记》',
     author: '旧运河守闸人 托马斯·铜匙',
     category: BOOK_CATEGORIES.CHRONICLE,
     sagaThreadId: 'saga_04_greysail_mimic_smuggling_case',
@@ -2304,7 +2322,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_87_watchman_gatehouse_veteran_ring_living_armor_warning',
-    title: '《古守门人关于老兵婚戒与活动铠甲群体繁殖的警示录》',
+    title: '《老兵婚戒与空甲警示》',
     author: '四层古门楼守夜人 康拉德·铁灯',
     category: BOOK_CATEGORIES.BESTIARY,
     sagaThreadId: 'saga_03_living_armor_old_veteran',
@@ -2343,7 +2361,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_88_guild_relay_outpost_cleaner_beetle_brick_cipher',
-    title: '《公会地下中继哨站：清道夫甲虫翻转石砖密文破译稿》',
+    title: '《中继哨站石砖破译稿》',
     author: '灰星地下中继哨长 维克多·星盘',
     category: BOOK_CATEGORIES.CIPHER_LEDGER,
     sagaThreadId: 'saga_10_dungeon_cleaner_unmovable_brick_cipher',
@@ -2382,7 +2400,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_89_ruined_villa_headless_seventh_general_stele_rubbing',
-    title: '《无头第七将军卸甲夜宿沉没别业之残碑拓片》',
+    title: '《沉没别业残碑拓片》',
     author: '沉没白百合别业守园人 埃德蒙（拓印并跋）',
     category: BOOK_CATEGORIES.FORBIDDEN_LETTER,
     sagaThreadId: 'saga_06_dullahan_seventh_general_oath',
@@ -2421,7 +2439,7 @@ export const LORE_BOOKS_AND_LETTERS = Object.freeze([
   },
   {
     id: 'book_90_stone_cottage_tobias_early_mercury_mirror_draft',
-    title: '《盲眼匠师托比亚斯早年地下采汞试镜旧稿》',
+    title: '《盲匠地下试镜旧稿》',
     author: '青年银镜匠 托比亚斯·微光',
     category: BOOK_CATEGORIES.GRIMOIRE,
     sagaThreadId: 'saga_05_petrified_gorge_cockatrice_mirror',
@@ -2775,13 +2793,13 @@ export const V19_ARTISAN_CRAFT_MANUALS_12 = Object.freeze(
 export const BOUNTY_TROPHY_ITEMS = Object.freeze({
   trophy_ironbeak_owlbear_plume: {
     id: 'trophy_ironbeak_owlbear_plume',
-    name: '铁喙枭熊银斑冠羽',
+    name: '铁喙苔背熊银斑冠羽',
     slot: 'relic',
     rarity: 'uncommon',
     icon: 'icon_shield',
     stat: '威吓检定 +2，生命上限 +4',
     baseValue: 160,
-    lore: '独眼枭熊额顶硬羽，边缘凝着洗不褪的银灰矿尘，凛然生威。'
+    lore: '独眼苔背熊额顶硬羽，边缘凝着洗不褪的银灰矿尘，凛然生威。'
   },
   trophy_phase_spider_spinneret: {
     id: 'trophy_phase_spider_spinneret',
@@ -2801,7 +2819,7 @@ export const BOUNTY_TROPHY_ITEMS = Object.freeze({
     icon: 'icon_eye',
     stat: '对抗法术豁免 +1，察觉检定 +2',
     baseValue: 310,
-    lore: '浮空眼魔主眼深处的棱镜晶核，能折射魔网涟漪、照破暗影。'
+    lore: '镜壳兽主眼深处的棱镜晶核，能折射魔网涟漪、照破暗影。'
   },
   trophy_quicksilver_golem_heart: {
     id: 'trophy_quicksilver_golem_heart',
@@ -3192,7 +3210,7 @@ export const BOUNTY_TROPHY_ITEMS = Object.freeze({
     icon: 'icon_camp',
     stat: '火焰抗性，营火烹饪出传世珍馐概率提升 +30%',
     baseValue: 420,
-    lore: '森西与雷蒙赞不绝口的地下第五层极品菌髓，切片入汤满室生香。'
+    lore: '芙兰与雷蒙赞不绝口的地下第五层极品菌髓，切片入汤满室生香。'
   }),
   trophy_thunderplume_wyvern_conductor_quill: Object.freeze({
     id: 'trophy_thunderplume_wyvern_conductor_quill',
@@ -3409,7 +3427,7 @@ export const BOUNTY_TROPHY_ITEMS = Object.freeze({
 export const BOUNTY_CONTRACTS = Object.freeze([
   {
     id: 'bounty_01_gorge_ironbeak_owlbear',
-    title: '碎麦林“铁喙”独眼枭熊',
+    title: '碎麦林“铁喙”独眼苔背熊',
     targetName: '“铁喙”格拉乌尔',
     targetArchetype: 'owlbear',
     minionArchetypes: [],
@@ -3419,7 +3437,7 @@ export const BOUNTY_CONTRACTS = Object.freeze([
     issuerFactionId: 'wayfarer_guild',
     lairRegionName: '金穗农庄东北秋橡断涧',
     worldPos: { x: 128.0, y: 6.5, z: 152.0 },
-    lore: '左眼插着半截猎叉的母枭熊误饮渗汞溪水而狂暴，三夜连掀两辆粮车、咬碎巡夜钟。农庄与商会联名悬赏其银斑冠羽。',
+    lore: '左眼插着半截猎叉的母苔背熊误饮渗汞溪水而狂暴，三夜连掀两辆粮车、咬碎巡夜钟。农庄与商会联名悬赏其银斑冠羽。',
     weaknessHint: '猛扑时瞬膜闭目，侧闪反刺前腋；读《秋橡林猛兽图鉴》享 +2 克制。',
     goldReward: 165,
     xpReward: 210,
@@ -3449,7 +3467,7 @@ export const BOUNTY_CONTRACTS = Object.freeze([
   },
   {
     id: 'bounty_03_starfall_rogue_spectator',
-    title: '失控的秘库浮空眼魔',
+    title: '失控的秘库镜壳兽',
     targetName: '百眼守库者泽尔轴',
     targetArchetype: 'spectator_beholder',
     minionArchetypes: [],
@@ -3459,7 +3477,7 @@ export const BOUNTY_CONTRACTS = Object.freeze([
     issuerFactionId: 'starfall_arcanists',
     lairRegionName: '星陨高塔东侧断崖废旧藏星窖',
     worldPos: { x: 288.0, y: 11.2, z: -186.0 },
-    lore: '看守旧星历窖百年的旁观者眼魔因冬至魔网畸变发狂，以麻痹与创伤射线无差别轰击靠近地窖的学徒。',
+    lore: '看守旧星历窖百年的巡库镜壳兽因冬至魔网畸变发狂，以麻痹与创伤射线无差别轰击靠近地窖的学徒。',
     weaknessHint: '忌用单体豁免咒文防折射，改用范围法术或射其悬浮气囊；读《异界凝视者》享 +2 克制。',
     goldReward: 240,
     xpReward: 275,
@@ -3620,7 +3638,7 @@ export const BOUNTY_CONTRACTS = Object.freeze([
     lairRegionName: '北方焦岩高地东麓硫磺火口',
     worldPos: { x: 48.0, y: 10.8, z: -278.0 },
     lore: '慕深渊地火筑巢硫磺窟的凶暴红龙幼崽，霸占富银矿脉，连烧两队矮人勘探工。',
-    weaknessHint: '散阵避扇形火息，寒霜或穿刺重击蓄火下颌逆鳞；读《剑湾幼龙鳞色考》享 +2 克制。',
+    weaknessHint: '散阵避扇形火息，寒霜或穿刺重击蓄火下颌逆鳞；读《长湾幼龙鳞色考》享 +2 克制。',
     goldReward: 315,
     xpReward: 340,
     factionStandingReward: { copperanvil_dwarves: 20, wayfarer_guild: 8 },
@@ -3974,7 +3992,7 @@ export const BOUNTY_CONTRACTS = Object.freeze([
   },
   {
     id: 'bounty_29_frostbone_runewitch_and_harpooner',
-    title: '雪牦牛山口的极北寒霜女巫与猎鲸猛犸卫',
+    title: '山口寒霜女巫与猛犸卫',
     targetName: '霜语女巫西格丽德',
     targetArchetype: 'frostbone_blizzard_runewitch',
     minionArchetypes: ['frostbone_mammoth_harpooner'],
@@ -4034,7 +4052,7 @@ export const BOUNTY_CONTRACTS = Object.freeze([
   },
   {
     id: 'bounty_32_blacksail_swivel_cannon_gunner',
-    title: '海蚀信天翁崖的黑帆扛炮散弹重炮首领',
+    title: '海蚀崖黑帆重炮首领',
     targetName: '“铁肩轰雷”博格',
     targetArchetype: 'blacksail_swivel_cannoneer',
     minionArchetypes: ['blacksail_cutlass_boarder'],
@@ -4065,7 +4083,7 @@ export const BOUNTY_CONTRACTS = Object.freeze([
     lairRegionName: '黑浪暗湾南端漩涡珊瑚祭坛',
     worldPos: { x: -288.0, y: 3.4, z: 116.0 },
     lore: '与黑帆私掠舰团缔结血契的暗礁海妖唤潮大祭司，以迷魂潮歌掀起妖雾漩涡吞没整支船队。',
-    weaknessHint: '塞耳或持高空以太清音护符防魅惑，打断唤潮吟唱即可平息漩涡；读《剑湾上古浮空群岛残卷》享 +2 克制。',
+    weaknessHint: '塞耳或持高空以太清音护符防魅惑，打断唤潮吟唱即可平息漩涡；读《上古浮空群岛残卷》享 +2 克制。',
     goldReward: 460,
     xpReward: 440,
     factionStandingReward: { starfall_arcanists: 20, wayfarer_guild: 18 },
@@ -4099,7 +4117,7 @@ export const BOUNTY_CONTRACTS = Object.freeze([
   {
     id: 'bounty_35_petrified_gorge_cockatrice_matriarch',
     sagaThreadId: 'saga_05_petrified_gorge_cockatrice_mirror',
-    title: '石化峡谷的灰冠鸡蛇兽母体与骑士营救',
+    title: '石化谷鸡蛇兽母体',
     targetName: '紫冠雾喉鸡蛇母兽',
     targetArchetype: 'cockatrice_alpha_matriarch',
     minionArchetypes: ['cockatrice_fledgling'],
@@ -4141,7 +4159,7 @@ export const BOUNTY_CONTRACTS = Object.freeze([
   {
     id: 'bounty_37_conservatory_midnight_choir_mandrake',
     sagaThreadId: 'saga_07_mandrake_midnight_choir_earmuffs',
-    title: '地下温室的百年领唱曼德拉草王活采委托',
+    title: '地下温室活采草王',
     targetName: '咏叹调百岁曼德拉草王',
     targetArchetype: 'elder_choir_mandrake',
     minionArchetypes: ['walking_mandrake_sprout'],
@@ -4162,7 +4180,7 @@ export const BOUNTY_CONTRACTS = Object.freeze([
   {
     id: 'bounty_38_blizzard_shaft_yeti_and_surveyor_rescue',
     sagaThreadId: 'saga_08_almiraj_courier_camel_blizzard_rescue',
-    title: '雪崩竖井的霜铠巨猿清剿与测绘队紧急搜救',
+    title: '雪崩竖井霜铠巨猿',
     targetName: '封洞暴君霜铠白毛巨猿',
     targetArchetype: 'avalanche_frosthide_yeti',
     minionArchetypes: ['frostbone_ice_hound'],
@@ -4183,7 +4201,7 @@ export const BOUNTY_CONTRACTS = Object.freeze([
   {
     id: 'bounty_39_aqueduct_corrosive_sludge_amalgam',
     sagaThreadId: 'saga_09_slime_aqueduct_purification_project',
-    title: '污染王都暗渠的炼金废液黑泥聚合体',
+    title: '暗渠炼金黑泥母体',
     targetName: '蚀铁酸渣黑泥母体',
     targetArchetype: 'corrosive_sludge_amalgam',
     minionArchetypes: ['toxic_ooze_globule'],
@@ -4204,7 +4222,7 @@ export const BOUNTY_CONTRACTS = Object.freeze([
   {
     id: 'bounty_40_fifth_floor_rogue_cleaner_ashlar_golem',
     sagaThreadId: 'saga_10_dungeon_cleaner_unmovable_brick_cipher',
-    title: '第五层回廊失控的清道夫巨石营造魔像',
+    title: '五层失控营造石魔像',
     targetName: '乱序砌墙者柒号巨石魔像',
     targetArchetype: 'rogue_cleaner_ashlar_golem',
     minionArchetypes: ['stone_sweeper_automaton'],
@@ -4246,13 +4264,13 @@ export const BOUNTY_CONTRACTS = Object.freeze([
   {
     id: 'bounty_42_golden_country_flamecap_myconid_behemoth',
     sagaThreadId: 'saga_01_golden_country_chef',
-    title: '黄金乡麦田边的炎鳞走路菇巨兽食材狩猎',
+    title: '麦田炎鳞走路菇巨兽',
     targetName: '赤伞喷火巨蕈王',
     targetArchetype: 'flamecap_myconid_behemoth',
     minionArchetypes: ['walking_mushroom_strider'],
     recommendedLevel: 5,
     boardSettlementId: 'settlement_goldensheaf_hamlet',
-    issuerName: '魔物料理师森西·岩炉与御厨长雷蒙',
+    issuerName: `魔物料理师${LEX_FRAN}与御厨长雷蒙`,
     issuerFactionId: 'wayfarer_guild',
     lairRegionName: '迷宫第五层沉没黄金乡温泉麦垄外围',
     worldPos: { x: 108.0, y: -38.0, z: 184.0 },
@@ -4330,7 +4348,7 @@ export const BOUNTY_CONTRACTS = Object.freeze([
   {
     id: 'bounty_46_fourth_floor_nightmare_lute_fiend',
     sagaThreadId: 'saga_12_four_companions_campfire_hotpot_memories',
-    title: '半沉旅舍外窥伺心魔的噬梦夜魔琴师',
+    title: '半沉旅舍外噬梦琴师',
     targetName: '拨弦魇魔梅菲斯',
     targetArchetype: 'nightmare_lute_fiend',
     minionArchetypes: ['shadow_whisper_wisp'],
@@ -4351,7 +4369,7 @@ export const BOUNTY_CONTRACTS = Object.freeze([
   {
     id: 'bounty_47_emerald_briar_corrupted_chimera',
     sagaThreadId: 'saga_05_petrified_gorge_cockatrice_mirror',
-    title: '古橡林界碑外狂暴的腐化荆棘奇美拉',
+    title: '界碑外腐化荆棘兽',
     targetName: '枯藤三首荆棘兽',
     targetArchetype: 'blighted_briar_chimera',
     minionArchetypes: ['thorn_vine_blight'],
@@ -4393,7 +4411,7 @@ export const BOUNTY_CONTRACTS = Object.freeze([
   {
     id: 'bounty_49_quarry_runaway_clockwork_arbiter',
     sagaThreadId: 'saga_02_otherworlder_hoshino_pocketwatch',
-    title: '发条探方营暴走的古代构装审判巨兵',
+    title: '探方营暴走构装巨兵',
     targetName: '零号黄铜律法巨像',
     targetArchetype: 'runaway_clockwork_arbiter',
     minionArchetypes: ['clockwork_scout_drone'],
@@ -4435,7 +4453,7 @@ export const BOUNTY_CONTRACTS = Object.freeze([
   {
     id: 'bounty_51_golden_country_ambrosia_hydra_warden',
     sagaThreadId: 'saga_01_golden_country_chef',
-    title: '沉没黄金乡内环的九头甘露守门魔蛇',
+    title: '黄金乡九头守门魔蛇',
     targetName: '九首金鳞护谷古蛇',
     targetArchetype: 'golden_country_hydra_warden',
     minionArchetypes: ['subterranean_vine_viper'],
@@ -4621,7 +4639,7 @@ export const BOUNTY_CONTRACTS = Object.freeze([
     minionArchetypes: ['coastal_wrecker'],
     recommendedLevel: 4,
     boardSettlementId: 'settlement_greyhaven_port',
-    issuerName: '剑湾港务灯塔司与铁栅大牢',
+    issuerName: `${LEX_LONGBAY_COAST}港务司与铁栅大牢`,
     issuerFactionId: 'border_wardens',
     summaryZh: '偷拆望海岬灯塔副镜致商船迷航，藏身灰港西断崖栈道。',
     appearanceAndAttireZh: '身形瘦长驼背，穿鸦羽黑连帽紧身皮衣，双肘与膝盖绑有攀岩铁爪护具，背负裹油布圆镜囊。',
@@ -4693,7 +4711,7 @@ export const BOUNTY_CONTRACTS = Object.freeze([
     isRoyalPrisonWantedBounty: true,
     deliverToPrisonId: 'royal_iron_grate_security_prison',
     deliverToPrisonZh: '晨辉王都铁栅治安大牢',
-    title: '【铁栅通缉】燃假灯诱船触礁首恶“红灯笼”瓦加斯',
+    title: '【通缉】诱礁首恶瓦加斯',
     targetName: '“红灯笼”瓦加斯',
     targetArchetype: 'corsair_wrecker_vargas',
     minionArchetypes: ['coastal_wrecker', 'dock_cutthroat'],
@@ -4745,7 +4763,7 @@ export const BOUNTY_CONTRACTS = Object.freeze([
     isRoyalPrisonWantedBounty: true,
     deliverToPrisonId: 'royal_iron_grate_security_prison',
     deliverToPrisonZh: '晨辉王都铁栅治安大牢',
-    title: '【铁栅头号通缉】黑潮越狱军需官“断链”德雷文',
+    title: '【通缉】越狱官德雷文',
     targetName: '“断链”德雷文',
     targetArchetype: 'corsair_quartermaster_draven',
     minionArchetypes: ['corsair_raider', 'corsair_raider'],
@@ -4837,12 +4855,12 @@ const RAW_TAVERN_RUMORS_BY_REGION = {
         {
           whenFlag: 'lore_saga01_golden_country_almanac_read',
           speaker: '游方吟游诗人鲁特',
-          text: '我的新曲子已经在剑湾传疯啦！原来雷蒙御厨长果真和矮人厨师森西在迷宫第五层沉没黄金乡汇合，用炎鳞巨蕈和金穗麦做出了轰动四国的《百味魔物本草》盛宴！'
+          text: '我的新曲子已经在长湾海岸传疯啦！原来雷蒙御厨长果真和矮人厨师芙兰在迷宫第五层沉没黄金乡汇合，用炎鳞巨蕈和金穗麦做出了轰动四国的《百味魔物本草》盛宴！'
         },
         {
           whenFlag: 'lore_saga01_mill_spice_diary_read',
           speaker: '游方吟游诗人鲁特',
-          text: '原来你们已经在迷宫二层水车屋翻到森西的油亮砧板手记了！那口大铁锅炖巨蝎白肉的香味，连站在地面泻槽口都能闻见哩！'
+          text: '原来你们已经在迷宫二层水车屋翻到芙兰的油亮砧板手记了！那口大铁锅炖巨蝎白肉的香味，连站在地面泻槽口都能闻见哩！'
         }
       ],
       requiredWorldFlags: [],
@@ -5115,7 +5133,7 @@ const RAW_TAVERN_RUMORS_BY_REGION = {
     {
       id: 'rumor_keep_04_glacial_crusher_and_polar_den',
       speaker: '霜脊巡雪百夫长',
-      text: '冰川白熊浮冰窟东桥来了头背长万年玄冰的霜骸巨魔碎骨王赫尔格林，两棒就砸塌了北烽燧！出塞前先去星陨藏书廊翻翻范里希腾的碎骨者解剖录！',
+      text: '冰川白熊浮冰窟东桥来了头背长万年玄冰的霜骸巨魔碎骨王赫尔格林，两棒就砸塌了北烽燧！出塞前先去星陨藏书廊翻翻兽医奥伦的碎骨者解剖录！',
       requiredWorldFlags: [],
       forbiddenWorldFlags: ['bounty_bounty_28_frostbone_glacial_crusher_king_completed'],
       pointsToBookId: 'book_49_tactical_manual_frostbone_glacial_crusher',
@@ -5272,7 +5290,7 @@ const RAW_TAVERN_RUMORS_BY_REGION = {
         {
           whenFlag: 'lore_saga01_mill_spice_diary_read',
           speaker: '码头海鲜摊娘子露西',
-          text: '照森西手记挑掉尾节苦胆囊再用盐水慢煨，宝箱怪蟹腿果然清甜弹牙，成了咱们白鸥港头牌下酒菜！'
+          text: '照芙兰手记挑掉尾节苦胆囊再用盐水慢煨，宝箱怪蟹腿果然清甜弹牙，成了咱们白鸥港头牌下酒菜！'
         }
       ],
       requiredWorldFlags: [],
@@ -5385,7 +5403,7 @@ const RAW_TAVERN_RUMORS_BY_REGION = {
     {
       id: 'rumor_hamlet_01_owlbear_loft',
       speaker: '磨坊帮工皮特',
-      text: '东北断涧那独眼枭熊夜里嚎得人胆寒！老猎户哈伦把避扑破腋的诀窍留在磨坊阁楼桌上了，接榜前记得翻看。',
+      text: '东北断涧那独眼苔背熊夜里嚎得人胆寒！老猎户哈伦把避扑破腋的诀窍留在磨坊阁楼桌上了，接榜前记得翻看。',
       requiredWorldFlags: [],
       forbiddenWorldFlags: ['bounty_bounty_01_gorge_ironbeak_owlbear_completed'],
       pointsToBookId: 'book_23_bestiary_owlbear_mating_season',
@@ -5475,7 +5493,7 @@ const RAW_TAVERN_RUMORS_BY_REGION = {
     {
       id: 'rumor_star_02_spectator_cellar',
       speaker: '袍角烧焦的图书管理员',
-      text: '别靠近东崖旧藏星窖！看库眼魔疯了，刚把师兄的《火焰箭》弹回来烧了眉毛。禁书廊桌上有范·里希腾的解剖手记！',
+      text: '别靠近东崖旧藏星窖！看库镜壳兽疯了，刚把师兄的《火焰箭》弹回来烧了眉毛。禁书廊桌上有兽医奥伦的解剖手记！',
       requiredWorldFlags: [],
       forbiddenWorldFlags: ['bounty_bounty_03_starfall_rogue_spectator_completed'],
       pointsToBookId: 'book_20_bestiary_spectator_beholder',
@@ -5682,12 +5700,12 @@ const RAW_TAVERN_RUMORS_BY_REGION = {
       id: 'rumor_v18_grotto_06_sustainable_walking_mushroom',
       sagaThreadId: 'saga_01_golden_country_chef',
       speaker: '蕈人育菇长老噗噜',
-      text: '矮人厨师森西是好朋友！他立下规矩，切走路菇只取菌盖、留白脚掌放归湿泥，所以一层到五层的走路菇非但没绝迹，反而越长越肥美啦！',
+      text: '矮人厨师芙兰是好朋友！他立下规矩，切走路菇只取菌盖、留白脚掌放归湿泥，所以一层到五层的走路菇非但没绝迹，反而越长越肥美啦！',
       evolvedVariants: [
         {
           whenFlag: 'lore_saga01_mushroom_broth_treatise_read',
           speaker: '蕈人育菇长老噗噜',
-          text: '你们也读过森西与雷蒙合写的《走路菇高汤篇》啦！来，这篮刚抖落催眠粉的金边鲜菇送你们下火锅！'
+          text: '你们也读过芙兰与雷蒙合写的《走路菇高汤篇》啦！来，这篮刚抖落催眠粉的金边鲜菇送你们下火锅！'
         }
       ],
       requiredWorldFlags: [],
@@ -5865,12 +5883,12 @@ const RAW_TAVERN_RUMORS_BY_REGION = {
       id: 'rumor_v18_neutral_02_subterranean_houses_echo',
       sagaThreadId: 'saga_10_dungeon_cleaner_unmovable_brick_cipher',
       speaker: '发条考古团长赫尔曼·铜镜',
-      text: '为何迷宫二到六层会完好保存着水车磨坊、温室、酒窖与炼金塔？那是因为剑湾历经三次魔网相位沉降，整栋房屋连同主人的日记都被温柔拖入了地底！把地上听到的歌谣和地底书桌上的手记一对，百年前的悬案全都活过来了！',
+      text: '为何迷宫二到六层会完好保存着水车磨坊、温室、酒窖与炼金塔？那是因为长湾大地历经三次魔网相位沉降，整栋房屋连同主人的日记都被温柔拖入了地底！把地上听到的歌谣和地底书桌上的手记一对，百年前的悬案全都活过来了！',
       evolvedVariants: [
         {
           whenFlag: 'lore_v18_subterranean_houses_origin_read',
           speaker: '发条考古团长赫尔曼·铜镜',
-          text: '诸位将地表传闻与地下半沉民居手记一一印证，这份跨越三百年的剑湾人文因果图谱总算补全了！'
+          text: '诸位将地表传闻与地下半沉民居手记一一印证，这份跨越三百年的四国人文因果图谱总算补全了！'
         }
       ],
       requiredWorldFlags: [],
@@ -6002,7 +6020,7 @@ export const V19_FIELD_SOURCING_TAVERN_RUMORS_12 = Object.freeze([
     isV19FieldSourcingRumor: true,
     regionId: 'settlement_emerald_grove',
     sourcingCategory: 'textile_dyeing',
-    targetLocationZh: '白桦银月王都织锦街锦绣成衣庄',
+    targetLocationZh: `${LEX_WHITEBIRCH}织锦街锦绣成衣庄`,
     speaker: '裁缝学徒小芸',
     summaryZh: '白桦王都锦绣庄新到细亚麻素坯，正缺茜草靛蓝调春衫色。',
     text: '白桦王都锦绣庄新到细亚麻素坯，正缺茜草靛蓝调春衫色。',
@@ -7726,7 +7744,7 @@ export const URBAN_PLANNING_TIER_DIALOGUES = Object.freeze({
 
   underdeveloped: {
     planningTier: 'underdeveloped',
-    name: '欠发达自然聚落与偏远边村',
+    name: '偏远山野聚落与边村',
     dialogues: [
       {
         id: 'plan_low_dlg_01',

@@ -781,7 +781,7 @@ export const DIFFICULTY_MODES = Object.freeze({
   }),
   balanced: Object.freeze({
     id: 'balanced',
-    name: '剑湾正统',
+    name: '长湾正统',
     enName: 'Balanced Mode',
     partyDamageMultiplier: 1.0,
     enemyDamageMultiplier: 1.0,
@@ -798,7 +798,7 @@ export const DIFFICULTY_MODES = Object.freeze({
     bossLegendaryResistances: 0,
     enemyPoiseMultiplier: 1.0,
     bossPoiseShieldReinforced: false,
-    description: '忠实呈现标准 D&D 5e 桌面数学期望与每次长休 2 次短休的经典资源节奏。'
+    description: '忠实呈现经典二十面骰战术数学期望与每次长休两次短休的资源节奏。'
   }),
   tactician: Object.freeze({
     id: 'tactician',
@@ -1254,7 +1254,7 @@ export const BASE_EQUIPMENT_CHASSIS_V10 = Object.freeze({
   },
   signet_relic: {
     id: 'signet_relic',
-    baseName: '秘银圣物指环',
+    baseName: '青纹银圣物指环',
     slot: 'relic',
     baseValue: 110,
     icon: V10_ICON_KEYS.CROWN
@@ -1298,7 +1298,7 @@ export const BASE_EQUIPMENT_CHASSIS_V10 = Object.freeze({
   },
   clockwork_aether_capacitor: {
     id: 'clockwork_aether_capacitor',
-    baseName: '秘银发条蓄能匣',
+    baseName: '青纹银发条蓄能匣',
     slot: 'offHand',
     acBonus: 1,
     baseValue: 96,
@@ -1330,7 +1330,7 @@ export const BASE_EQUIPMENT_CHASSIS_V10 = Object.freeze({
   },
   mithril_butcher_cleaver_bracer: {
     id: 'mithril_butcher_cleaver_bracer',
-    baseName: '秘银庖丁护腕刃',
+    baseName: '青纹银庖丁护腕刃',
     slot: 'mainHand',
     weaponKind: 'melee',
     damageDice: '1d8',
@@ -1818,7 +1818,7 @@ export const REGIONAL_AFFIX_POOL_V10 = Object.freeze([
     lore: '铭刻风元素轻灵符纹，举手投足迅若峡谷猎隼。'
   },
 
-  // ==================== G. V18 异世界法则与《迷宫饭》生态庖丁词缀 (Isekai & Monster Ecology: 16) ====================
+  // ==================== G. V18 异世界法则与《地下料理》生态庖丁词缀 (Isekai & Monster Ecology: 16) ====================
   {
     id: 'pfx_senshi_adamantine_wok',
     name: '精金百味',
@@ -1853,7 +1853,7 @@ export const REGIONAL_AFFIX_POOL_V10 = Object.freeze([
     allowedSlots: ['offHand', 'armor', 'relic'],
     sourceTags: ['silvermoon', 'cockatrice', 'labyrinth_ecology', 'petrified_gorge'],
     modifiers: { acBonus: 1, saveBonus: 1, petrifyGazeReflect: true },
-    lore: '打磨如水银明镜的秘银镀层，可将鸡蛇兽的石化凝视原路折返。'
+    lore: '打磨如水银明镜的青纹银镀层，可将鸡蛇兽的石化凝视原路折返。'
   },
   {
     id: 'pfx_isekai_chantless_calculus',
@@ -2250,16 +2250,16 @@ export const FACTION_LEGENDARY_EQUIPMENT_SETS_12 = Object.freeze({
 
   set_mithril_clockwork_artificer: Object.freeze({
     id: 'set_mithril_clockwork_artificer',
-    name: '秘银发条机巧师套',
-    enName: 'Mithril Clockwork Artificer Gear',
+    name: '青纹银发条机巧师套',
+    enName: 'Veinsilver Clockwork Artificer Gear',
     factionOrigin: 'mithril_gear_workshop',
     setTier: 'epic_faction_4pc',
     themeTags: ['mithril_gear', 'dwarven_forge', 'arcane', 'construct'],
     pieces: Object.freeze([
-      { slot: 'mainHand', chassisId: 'mechanical_arbalest', pieceTitle: '秘银磁轨棘轮重弩' },
-      { slot: 'offHand', chassisId: 'clockwork_aether_capacitor', pieceTitle: '秘银发条导雷蓄能匣' },
-      { slot: 'armor', chassisId: 'ranger_brigandine', pieceTitle: '秘银齿轮精密护胸甲' },
-      { slot: 'relic', chassisId: 'signet_relic', pieceTitle: '秘银差分机巧枢戒' }
+      { slot: 'mainHand', chassisId: 'mechanical_arbalest', pieceTitle: '青纹银磁轨棘轮重弩' },
+      { slot: 'offHand', chassisId: 'clockwork_aether_capacitor', pieceTitle: '青纹银发条导雷蓄能匣' },
+      { slot: 'armor', chassisId: 'ranger_brigandine', pieceTitle: '青纹银齿轮精密护胸甲' },
+      { slot: 'relic', chassisId: 'signet_relic', pieceTitle: '青纹银差分机巧枢戒' }
     ]),
     twoPieceBonus: Object.freeze({
       label: '2件共鸣：远程与法术攻击命中 +2，先攻 +2，获得闪电抗性',
@@ -2376,7 +2376,7 @@ export const FACTION_LEGENDARY_EQUIPMENT_SETS_12 = Object.freeze({
     pieces: Object.freeze([
       { slot: 'mainHand', chassisId: 'rapier', pieceTitle: '白桦银月星弦咏唱剑' },
       { slot: 'offHand', chassisId: 'bladesinger_moon_parry_dagger', pieceTitle: '白桦新月折光格挡刃' },
-      { slot: 'armor', chassisId: 'arcane_vestment', pieceTitle: '白桦织星秘银剑咏衣' },
+      { slot: 'armor', chassisId: 'arcane_vestment', pieceTitle: '白桦织星青纹银剑咏衣' },
       { slot: 'relic', chassisId: 'signet_relic', pieceTitle: '白桦月露精灵王戒' }
     ]),
     twoPieceBonus: Object.freeze({
@@ -2496,7 +2496,7 @@ export const ISEKAI_LEGENDARY_EQUIPMENT_SETS_4 = Object.freeze({
     setTier: 'epic_isekai_4pc',
     themeTags: ['golden_country', 'dungeon_meshi', 'labyrinth_ecology', 'dwarven_forge'],
     pieces: Object.freeze([
-      { slot: 'mainHand', chassisId: 'mithril_butcher_cleaver_bracer', pieceTitle: '秘银庖丁护腕' },
+      { slot: 'mainHand', chassisId: 'mithril_butcher_cleaver_bracer', pieceTitle: '青纹银庖丁护腕' },
       { slot: 'offHand', chassisId: 'adamantine_wok_backshield', pieceTitle: '精金铁锅背甲' },
       { slot: 'armor', chassisId: 'fireproof_apron_greaves_mail', pieceTitle: '耐火围裙胫甲' },
       { slot: 'relic', chassisId: 'soundproof_fleece_earmuff_hood', pieceTitle: '隔音绒耳兜帽' }
@@ -3918,7 +3918,7 @@ export const GUILD_RANK_BONUSES_V10 = Object.freeze({
   }),
   mythril: Object.freeze({
     id: 'mythril',
-    name: '秘银阶剑湾宗师',
+    name: '青纹银阶长湾宗师',
     attackBonus: 2,
     damageBonus: 3,
     saveBonus: 2,
@@ -5540,7 +5540,7 @@ export function runV19ComprehensiveAntiInflationMonteCarloAudit({
     const oilEff = pickedOil?.boundedEffect || {};
     const activeBladeOil = {
       id: pickedOil?.id || 'oil_silver_dust_undead_bane',
-      name: pickedOil?.nameZh || '秘银粉驱邪剑油',
+      name: pickedOil?.nameZh || '青纹银粉驱邪剑油',
       attackBonus: Math.min(1, Number(oilEff.attackBonus || 1)),
       flatWeaponDamageBonus: Math.min(2, Math.max(1, Number(oilEff.flatWeaponDamageBonus || 2))),
       poiseDamageBonus: 3

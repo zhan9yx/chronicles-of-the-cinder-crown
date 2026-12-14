@@ -13,6 +13,7 @@
  * - 100% preservation of all historical exported symbols and call signatures.
  */
 
+import { resolveTerm } from '../i18n/index.js';
 import {
   VOXEL_ICON_CATALOG,
   VOXEL_ICON_IDS,
@@ -1749,7 +1750,9 @@ const EXACT_NAME_ZH_TO_VOXEL_ID = Object.freeze({
   绯金几何织锦大地毯: 'prop_crimson_brocade_floor_rug',
   透雕松鹤四折木屏风: 'prop_carved_cedar_folding_screen',
   红陶盆栽翠蕨常青树: 'prop_terracotta_fern_bonsai_pot',
-  墙挂剑湾南洋羊皮海图: 'hud_world_map_scroll',
+  墙挂长湾南洋羊皮海图: 'hud_world_map_scroll',
+  墙挂长湾海岸南洋羊皮海图: 'hud_world_map_scroll',
+  墙挂四国南洋羊皮海图: 'hud_world_map_scroll',
   壁挂迷宫炎龙角猎奇勋牌: 'prop_mounted_dragon_horn_trophy',
   青砖暖炉壁炉架: 'furn_stone_hearth_fireplace',
   剑麻猫抓柱与绒布猫窝: 'prop_two_tier_log_cat_climb_tower',
@@ -1959,7 +1962,7 @@ const GENERIC_PLACEHOLDER_KEYS = new Set([
 ]);
 
 function normalizeDisplayNameZh(rawName) {
-  return String(rawName || '')
+  return resolveTerm(String(rawName || ''))
     .trim()
     .replace(/^[《【「\[（(]+|[》】」\])）]+$/g, '')
     .trim();

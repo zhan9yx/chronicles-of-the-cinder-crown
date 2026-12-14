@@ -11,6 +11,7 @@
 
 import * as THREE from 'three';
 import * as FC_SYS from '../systems/FishingAndCookingSystem.js';
+import { t, resolveTerm } from '../i18n/index.js';
 import {
   BAKED_OIL_ICON_META,
   BAKED_OIL_PORTRAITS,
@@ -1131,7 +1132,7 @@ export function resolveBakedOilPortraitKey(entityOrId) {
   if (hay.includes('reinhardt') || hay.includes('雷恩哈特')) return 'npc_guildmaster_reinhardt';
   if (hay.includes('balto') || hay.includes('巴尔托')) return 'npc_chef_balto';
   if (hay.includes('griffon') || hay.includes('狮鹫') || hay.includes('天马') || hay.includes('pegasus')) return 'mount_royal_griffon';
-  if (hay.includes('chocobo') || hay.includes('陆行鸟')) return 'mount_golden_chocobo';
+  if (hay.includes('chocobo') || hay.includes('reedhorn') || hay.includes(resolveTerm('mount.reedhorn'))) return 'mount_golden_chocobo';
   if (hay.includes('wyvern') || hay.includes('飞龙') || hay.includes('幼龙') || hay.includes('drake')) return 'mount_crimson_wyvern';
   if (hay.includes('warhorse') || hay.includes('战马')) return 'mount_armored_warhorse';
   if (hay.includes('sheep') || hay.includes('羊')) return 'fauna_pasture_sheep';
@@ -6586,13 +6587,13 @@ export class GuildFishingCookingTradeUI {
       .join('');
 
     this.dom.guildModal.innerHTML = `
-      <div class="v10-modal-panel v19-counter-shell" role="dialog" aria-label="灰星冒险者公会前台">
+      <div class="v10-modal-panel v19-counter-shell" role="dialog" aria-label="${esc(t('place.guildHall', null, '冒险者公会'))}前台">
         ${renderIronCornerBracketsHtml()}
         <header class="v19-counter-header">
           <div class="v19-header-left">
             ${renderGuildMetalNameplateSvgHtml(g.rankCode, 48)}
             <div class="v19-header-titles">
-              <h2>灰星冒险者公会前台</h2>
+              <h2>${esc(t('place.guildHall', null, '冒险者公会'))}前台</h2>
               <p class="v19-greeting-line">${esc(rankLabel)}（${esc(g.rankCode)}阶）｜功绩 ${gp} GP</p>
             </div>
           </div>
@@ -8053,7 +8054,7 @@ export class GuildFishingCookingTradeUI {
   _buildUnifiedCookingPanelHtml(c) {
     const isKitchen = this._cookingStationKind === 'kitchen';
     const stationTitle = isKitchen ? '室内三脚铁锅' : '野外路旁篝火';
-    const stationSub = isKitchen ? '全系精烹与魔物大餐' : '简易炙烤与热汤';
+    const stationSub = isKitchen ? `全系精烹与${resolveTerm('system.underland_cooking')}` : '简易炙烤与热汤';
     const stationIcon = isKitchen ? 'furn_cooking_iron_hearth' : 'hud_campfire_rest';
 
     const campfireRecipes = CULINARY_RECIPES.filter(
@@ -8076,7 +8077,7 @@ export class GuildFishingCookingTradeUI {
           ${renderVoxelIconImgHtml('food_crispy_roast_whole_chicken', 20)}<span>精烹菜谱</span>
         </button>
         <button type="button" class="v19-tab-btn ${subTab === 'monster_feast' ? 'is-active' : ''}" data-cook-subtab="monster_feast">
-          ${renderVoxelIconImgHtml('food_scorpion_mushroom_hotpot', 20)}<span>魔物大餐</span>
+          ${renderVoxelIconImgHtml('food_scorpion_mushroom_hotpot', 20)}<span>${esc(resolveTerm('system.underland_cooking'))}</span>
         </button>
         <button type="button" class="v19-tab-btn ${subTab === 'detox' ? 'is-active' : ''}" data-cook-subtab="detox">
           ${renderVoxelIconImgHtml('wpn_dagger_twin', 20)}<span>食材去毒台</span>
@@ -10256,7 +10257,7 @@ export function renderRestaurantTableOrderingModal(stateOrContainer = {}, maybeO
             ${renderDomainVoxelIconHtml('furn_dining_table_chair', 48)}
             <div class="v19-header-titles">
               <h2>${esc(venueNameZh)}｜入座点单</h2>
-              <p class="v19-greeting-line">${esc(polityNameZh)}鲜庖｜399道菜酒三维器皿摆盘</p>
+              <p class="v19-greeting-line">${esc(polityNameZh)}鲜庖｜399道地方菜酒与器皿摆盘</p>
             </div>
           </div>
           <div class="v19-header-right">
@@ -10798,7 +10799,7 @@ export function renderBlastFurnaceMetallurgyModal(stateOrContainer = {}, maybeOp
       bodySectionHtml = `
         <div class="v19-subchip-strip" aria-label="十二兵种筛选">${famChipsHtml}</div>
         <div class="v19-two-col-body">
-          <section class="v19-zone-box" aria-label="91把微体素兵刃盾牌">
+          <section class="v19-zone-box" aria-label="91件锻造兵刃与盾牌">
             <div class="v19-voxel-grid">${weaponTilesHtml}</div>
             <div class="v19-pager-row">
               <button type="button" class="crpg-brass-btn v10-xs-btn" data-v19-furnace-page="-1" ${page <= 0 ? 'disabled' : ''}><span>上一页</span></button>
@@ -11649,7 +11650,7 @@ export function renderRoyalAuctionHouseModal(stateOrContainer = {}, maybeOptions
           <div class="v19-header-left">
             ${renderDomainVoxelIconHtml('hud_crown_sovereign', 48)}
             <div class="v19-header-titles">
-              <h2>晨辉王都｜皇家八角穹顶大拍卖行</h2>
+              <h2>${esc(resolveTerm('city.dawncrest'))}｜皇家八角穹顶大拍卖行</h2>
               <p class="v19-greeting-line">当期四件压轴孤品现场举牌</p>
             </div>
           </div>

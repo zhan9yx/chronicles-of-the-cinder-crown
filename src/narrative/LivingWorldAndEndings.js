@@ -3,7 +3,7 @@
  * Living Open-World Wilderness Encounters, Spatial 3D Companion Banter System
  * & Four-Branch Reactive Multi-Ending Chronicle Tapestry
  *
- * Pure ES Module — Authentic Forgotten Realms / Baldur's Gate 3 / Pillars of Eternity
+ * Pure ES Module — Authentic Cinder Crown Tabletop CRPG
  * Literary Chinese. Strict Zero-Emoji & Zero-Combinatorial-Template Architecture.
  */
 
@@ -22,6 +22,24 @@ import {
   MACRO_CONSPIRACIES,
   RECRUITABLE_COMPANIONS
 } from './EmergentQuestsAndLore.js';
+import { resolveTerm } from '../i18n/index.js';
+
+const LEX_LONGBAY_COAST = resolveTerm('region.longbay_coast');
+const LEX_FOUR_REALMS = resolveTerm('region.four_realms');
+const LEX_UNDERLANDS = resolveTerm('region.underlands');
+const LEX_DAWNCREST = resolveTerm('city.dawncrest');
+const LEX_WHITEBIRCH = resolveTerm('city.whitebirch');
+const LEX_CLIFFERRY = resolveTerm('city.clifferry');
+const LEX_CLIFFERRY_FOLK = resolveTerm('race.clifferry_folk');
+const LEX_DEEPWELL = resolveTerm('landmark.deepwell');
+const LEX_GLASSBACK = resolveTerm('creature.glassback');
+const LEX_MOSSBACK_BEAR = resolveTerm('creature.mossback_bear');
+const LEX_FRAN = resolveTerm('npc.fran_maret');
+const LEX_RUDA = resolveTerm('npc.ruda_pell');
+const LEX_OREN = resolveTerm('npc.oren_hale');
+const LEX_UNDERLAND_COOKING = resolveTerm('system.underland_cooking');
+const LEX_VEINSILVER = resolveTerm('material.veinsilver');
+
 
 import {
   DIPLOMATIC_TREATY_TYPES,
@@ -554,7 +572,7 @@ export const WILDERNESS_VIGNETTES = Object.freeze([
         skill: '宗教',
         dc: 13,
         advantageBackgrounds: ['monastery_scribe'],
-        label: formatBG3CheckOption('宗教', 13, '按盾矮人锻神摩拉丁的送葬礼制轻叩碑顶三响，解读遗言祷文。'),
+        label: formatBG3CheckOption('宗教', 13, '按盾矮人锻炉先祖的送葬礼制轻叩碑顶三响，解读遗言祷文。'),
         successText:
           '空心石碑回荡出庄严低鸣，暗门应声弹开。矮人石匠在绝笔中祈求后来者莫让氏族之锤落入邪徒之手——你郑重收下勘脉战锤与那卷染有银汞的血绷带。',
         failText:
@@ -577,7 +595,7 @@ export const WILDERNESS_VIGNETTES = Object.freeze([
         },
         followUpConsequence: {
           flag: 'dwarven_milestone_decoded',
-          journalNote: '以摩拉丁礼制开启矮人石匠遗物，取得凝汞血证。',
+          journalNote: '以锻炉先祖礼制开启矮人石匠遗物，取得凝汞血证。',
           worldMutation: '古界碑前垒起了纪念受难石匠的小石堆。'
         }
       }
@@ -1267,7 +1285,7 @@ export const WILDERNESS_VIGNETTES = Object.freeze([
         dc: 12,
         advantageClasses: ['cleric', 'ranger'],
         advantageBackgrounds: ['monastery_scribe', 'wilderness_outlander'],
-        label: formatBG3CheckOption('宗教', 12, '依剑湾古林荒野诸神的净水仪轨，以干净橡果与山泉洗去立石上的紫灰污痕。'),
+        label: formatBG3CheckOption('宗教', 12, '依古林荒野净水仪轨，以橡果与山泉洗去立石紫灰。'),
         successText:
           '随着污秽灰痕被山泉冲净，青苔重新泛出苍翠微光。入侵石环的秘仪残响自行退散，你恭敬取走不属于自然圣所的《刻有裂冠坐标的黄铜星盘轮》，并拾获前代林中隐士遗留的祛汞灵膏。',
         failText:
@@ -2709,7 +2727,7 @@ export const WILDERNESS_VIGNETTES = Object.freeze([
         skill: '运动',
         dc: 12,
         advantageClasses: ['fighter'],
-        label: formatBG3CheckOption('运动', 12, '扛起碗口粗的断橡木顶住塌方横梁，将半埋在泥炭里的盗墓贼连同面具拖出洞口。'),
+        label: formatBG3CheckOption('运动', 12, '扛起断橡木顶住塌方横梁，将半埋的盗墓贼拖出洞口。'),
         successText:
           '你双臂发力撑开数尺空隙，灰头土脸的盗墓贼连滚带爬钻出地面，赌咒再不碰这座邪门古冢，将刚从活死人脸上摘下的《封魂黄铜覆面具》与全套开锁撬棍、赃银双手奉上。',
         failText:
@@ -2834,7 +2852,7 @@ export const WILDERNESS_VIGNETTES = Object.freeze([
         skill: '游说',
         dc: 13,
         advantageBackgrounds: ['mercenary_veteran'],
-        label: formatBG3CheckOption('游说', 13, '示意两人收剑：金饰归他们做逃亡盘缠，圣骨匣里的假调令与账页归你拿去扳倒督军。'),
+        label: formatBG3CheckOption('游说', 13, '示意收剑：金饰归他们做盘缠，匣中假调令与账页归你。'),
         successText:
           '年长逃兵审视你片刻，果断压下同伴刀尖：“成交！只要有人敢捅破督军那层黑纸，这件《白银守望巡境披风》和《松脂伪造的调防印泥》全留给你做证！”两人卷起碎金匆匆南下。',
         failText:
@@ -2866,7 +2884,7 @@ export const WILDERNESS_VIGNETTES = Object.freeze([
         skill: '威吓',
         dc: 14,
         advantageClasses: ['fighter', 'cleric', 'warlock'],
-        label: formatBG3CheckOption('威吓', 14, '冷剑出鞘喝止亵渎圣器之徒，命他们放下整只圣骨匣、假调令与军装滚出河谷。'),
+        label: formatBG3CheckOption('威吓', 14, '拔剑喝止亵渎圣器之徒，命其放下圣骨匣与假调令。'),
         successText:
           '两名心神俱疲的逃兵根本无心死斗，丢下圣骨匣、《松脂伪造的调防印泥》、备用的《白银守望巡境披风》与搜刮来的军饷袋头也不回地逃入山林。',
         failText:
@@ -3143,7 +3161,7 @@ export const WILDERNESS_VIGNETTES = Object.freeze([
         skill: '调查',
         dc: 12,
         advantageBackgrounds: ['mercenary_veteran', 'guild_smith_apprentice'],
-        label: formatBG3CheckOption('调查', 12, '拓下床弩青铜机匣的军需库出厂编号，核实其与假调令的调拨链条后卸走弩机。'),
+        label: formatBG3CheckOption('调查', 12, '拓下机匣出厂编号核对调拨链条，随即卸走床弩核心。'),
         successText:
           '机匣编号直指军需特使私调的第三守备库！你卸走核心望山与扳机铜牙令床弩彻底哑火，将《松脂伪造的调防印泥》与备件银箱一并收缴。',
         failText:
@@ -3449,7 +3467,7 @@ export const WILDERNESS_VIGNETTES = Object.freeze([
         skill: '洞悉',
         dc: 12,
         advantageBackgrounds: ['guild_smith_apprentice', 'monastery_scribe'],
-        label: formatBG3CheckOption('洞悉', 12, '不对着耳塞白费口舌，以铸工行会的炭笔手势在石板上写下“我们来拆逆铁舌”。'),
+        label: formatBG3CheckOption('洞悉', 12, '以铸工行会手势在石板写明来意：“助你拆除逆铁钟舌”。'),
         successText:
           '老钟匠浑浊双眼骤然亮起清明泪光！他一把抓起压在石下的《七响裂钟铭文拓片》与自己校准过抗振波的《第七响冷铁音叉》塞进你手里，在石板上重重写下圣堂外环禁钟的弱点铆位。',
         failText:
@@ -3604,7 +3622,7 @@ export const WILDERNESS_VIGNETTES = Object.freeze([
         skill: '奥术',
         dc: 14,
         advantageClasses: ['wizard', 'warlock'],
-        label: formatBG3CheckOption('奥术', 14, '以银粉改写钉尾导魔回路，将逆铭破坏力反转为加固锁链的防护力场并起出主钉。'),
+        label: formatBG3CheckOption('奥术', 14, '以银粉改写钉尾回路，反转逆铭之力稳住锁链并起出主钉。'),
         successText:
           '蓝白防护光环顺着巨链直贯深渊地底！失去排斥张力的主钉自行滑出楔孔，你轻松收获完整的《逆铭冷铁长钉》与《镇渊古链冷铁断环》。',
         failText:
@@ -3942,7 +3960,7 @@ export const WILDERNESS_VIGNETTES = Object.freeze([
         skill: '洞悉',
         dc: 12,
         advantageBackgrounds: ['monastery_scribe'],
-        label: formatBG3CheckOption('洞悉', 12, '一针见血指出谁也不会在泥塘断车旁“日常核账”——他正在替院长销毁朝圣客与冷铁转运底账！'),
+        label: formatBG3CheckOption('洞悉', 12, '点破谁也不会在泥塘断车旁核账——他正替院长销毁转运底账。'),
         successText:
           '年轻执事僧嘴唇哆嗦，心理防线彻底崩溃：“院长说刮不干净就让我去深渊圣堂顶替名额……”他哭着交出尚未刮毁的《刮改的双层什一税册》与随车香油箱里的《沉钟守夜铜提炉》，请求守夜派庇护。',
         failText:
@@ -4488,7 +4506,7 @@ export const COMPANION_BANTERS = Object.freeze([
     lines: [
       {
         speakerId: 'serina_starash',
-        text: '每次爬这种浸透雨水的松木梯，我都无比怀念银月城无需沾泥的奥术升降台。'
+        text: '每次爬这种浸透雨水的松木梯，我都无比怀念白桦城无需沾泥的奥术升降台。'
       },
       {
         speakerId: 'lyra_cindercandle',
@@ -4952,7 +4970,7 @@ export const COMPANION_BANTERS = Object.freeze([
     lines: [
       {
         speakerId: 'kallen_oathbreaker',
-        text: '剑湾深秋的冷雨说来就来。给弓弦抹上羊油，湿透的石阶容易滑脚。'
+        text: `${LEX_LONGBAY_COAST}深秋的冷雨说来就来。给弓弦抹上羊油，湿透的石阶容易滑脚。`
       },
       {
         speakerId: 'serina_starash',
@@ -5374,7 +5392,7 @@ export const CROWN_FINALE_CHOICES = Object.freeze([
   {
     id: CROWN_FATE_BRANCHES.CLAIM_CINDER_THRONE,
     title: '执掌灰烬王权',
-    subtitle: '拾起尚带余烬的裂冠加诸己身，以深渊秘契与冷铁号令剑湾边疆',
+    subtitle: `拾起尚带余烬的裂冠加诸己身，以烬渊旧约与冷铁号令${LEX_FOUR_REALMS}边疆`,
     icon: ICON_KEYS.SKULL,
     moralAxis: '铁腕集权与危险威权',
     decisionPrompt:
@@ -5434,7 +5452,7 @@ const CROWN_BRANCH_NARRATIVES = Object.freeze({
         '铁面督军瓦伦丁的深渊魂炉在殉爆中化为乌有，堆积如山的私铸模具与诅咒银液尽数熔入焦岩地缝。没有了裂冠残魂催动炉火，任何野心家都再难复刻这座吞噬人命的黑水铸币厂。'
     },
     closing:
-      '轰鸣声传出了整整四十里，北境焦岩高地自此多了一座深邃的火山口状塌陷坑。古老神权与王朝秘契的时代在硝烟中落幕，留在剑湾边疆面前的，是一个不再受古物摆布、吉凶皆由凡人自负的新春。'
+      '轰鸣声传出了整整四十里，北境焦岩高地自此多了一座深邃的火山口状塌陷坑。古老神权与王朝秘契的时代在硝烟中落幕，留在长湾海岸与四国边疆面前的，是一个不再受古物摆布、吉凶皆由凡人自负的新春。'
   },
 
   [CROWN_FATE_BRANCHES.CLAIM_CINDER_THRONE]: {
@@ -5538,7 +5556,7 @@ export const V19_LIVING_WORLD_FOOTPRINT_ECHOES = Object.freeze({
       '远海灯塔在夜雾里明灭，等待你解缆扬帆的那一个清晨。'
     ]),
     microVoxelCompositionZh:
-      '阶梯微体素双桅纵帆船鼓满米白横帆劈波前行，船尾拖出双股白沫尾迹，远处海蚀拱门灯塔与深蓝海面跃起的座头鲸背脊遥相呼应。',
+      '木骨双桅纵帆船鼓满米白横帆劈波前行，船尾拖出双股白沫尾迹，远处海蚀拱门灯塔与深蓝海面跃起的座头鲸背脊遥相呼应。',
     microVoxelDioramaSpec: Object.freeze({
       voxelResolutionM: 0.06,
       keyProps: Object.freeze(['two_masted_voxel_schooner', 'lighthouse_sea_arch', 'migrating_whale_pod', 'dual_stern_wake']),
@@ -5573,7 +5591,7 @@ export const V19_LIVING_WORLD_FOOTPRINT_ECHOES = Object.freeze({
 
   courtyard_hound_year_end_hearth: Object.freeze({
     id: 'courtyard_hound_year_end_hearth',
-    titleZh: '田园猎犬与青石小院的岁末炉火',
+    titleZh: '青石小院的岁末炉火',
     subtitleZh: '推开木扉便是摇尾老犬、打盹三花猫与煨汤铁锅',
     crestKey: 'crest_homestead_hound_hearth',
     fulfilledLinesZh: Object.freeze([
@@ -5586,7 +5604,7 @@ export const V19_LIVING_WORLD_FOOTPRINT_ECHOES = Object.freeze({
       '街角晒太阳的黄狗摇了摇耳朵，目送旅人踏上归途。'
     ]),
     microVoxelCompositionZh:
-      '覆雪青石围墙小院木扉半掩，微体素黄毛猎犬立于石阶摇尾，屋内壁炉跃动橘红炭火，三花猫蜷卧樟木箱旁，瓦顶烟囱升起袅袅白烟。',
+      '覆雪青石围墙小院木扉半掩，黄毛猎犬立于石阶摇尾，屋内壁炉跃动橘红炭火，三花猫蜷卧樟木箱旁，瓦顶烟囱升起袅袅白烟。',
     microVoxelDioramaSpec: Object.freeze({
       voxelResolutionM: 0.045,
       keyProps: Object.freeze(['snow_bluestone_courtyard', 'faithful_voxel_hound', 'calico_cat_on_camphor_chest', 'year_end_iron_pot_hearth']),
@@ -5614,11 +5632,11 @@ export const V19_MORTAL_VOCATION_EPILOGUE_ARCHETYPES = Object.freeze({
     fulfilledCardSummaryZh: '手纺锦衣融汇诸邦剪裁，三十六色草木丹青引领王都风尚。',
     quietCardSummaryZh: '王都绣坊重挂新绸，春风吹暖往来行客素朴征袍。',
     fulfilledChronicleZh:
-      '你未曾让旅途止步于浴血铁甲，而是收集诸邦多元形制的微体素华服，在木纺车前亲手纺纱裁衣，以茜草绯、石榴红、蓼蓝与银叶青等三十六色天然植物染缸调出温润如玉的色谱。战后首个春典，王都长街自贵族骑士至游方乐师皆以你创制的剪裁为尚，世人尊你为定鼎衣冠礼乐的锦绣丹青宗师。',
+      '你未曾让旅途止步于浴血铁甲，而是收集诸邦多元形制的锦绣华服，在木纺车前亲手纺纱裁衣，以茜草绯、石榴红、蓼蓝与银叶青等三十六色天然植物染缸调出温润如玉的色谱。战后首个春典，王都长街自贵族骑士至游方乐师皆以你创制的剪裁为尚，世人尊你为定鼎衣冠礼乐的锦绣丹青宗师。',
     quietChronicleZh:
       '战后诸城织染坊重新支起木纺车与草木染缸，往来商旅脱下沉重战袍换上轻便春衫，长街重现斑斓衣影。',
     microVoxelCompositionZh:
-      '0.05m 樟木立式纺车与三十六口青陶草木染缸错落排开，晾衣竹竿悬垂绯红、靛青与金穗滚边微体素礼服，暖阳穿过天窗洒在织梭丝线上。'
+      '樟木立式纺车与三十六口青陶草木染缸错落排开，晾衣竹竿悬垂绯红、靛青与金穗滚边华美礼服，暖阳穿过天窗洒在织梭丝线上。'
   }),
 
   four_seas_gourmet_vintner_proprietor: Object.freeze({
@@ -5633,7 +5651,7 @@ export const V19_MORTAL_VOCATION_EPILOGUE_ARCHETYPES = Object.freeze({
     quietChronicleZh:
       '沿街酒馆与食肆修补好漏雨旧檐，橡木酒桶重新滚入地窖，推门而入的行客总能喝上一碗驱寒热汤。',
     microVoxelCompositionZh:
-      '严丝合缝的青瓦防雨坡顶下，二十四式微体素餐盘盛满炙鹿与海鲜浓汤，地下酒窖整齐码放橡木陈酿桶，橘红壁炉前卧着摇尾猎犬与打盹三花猫。'
+      '严丝合缝的青瓦防雨坡顶下，二十四式青瓷餐盘盛满炙鹿与海鲜浓汤，地下酒窖整齐码放橡木陈酿桶，橘红壁炉前卧着摇尾猎犬与打盹三花猫。'
   }),
 
   pelagic_caravel_captain: Object.freeze({
@@ -5654,21 +5672,21 @@ export const V19_MORTAL_VOCATION_EPILOGUE_ARCHETYPES = Object.freeze({
   celestial_wandering_bard_virtuoso: Object.freeze({
     id: 'celestial_wandering_bard_virtuoso',
     titleZh: '天籁巡游诗人',
-    subtitleZh: '十二微体素乐器奏响三十六曲风谣海歌，同伴合奏响彻九十六城',
+    subtitleZh: '十二种传世乐器奏响三十六曲风谣海歌，同伴合奏响彻九十六城',
     crestKey: 'crest_celestial_wandering_bard',
     fulfilledCardSummaryZh: '十二乐器奏响三十六曲民谣海歌，同伴合奏传唱九十六城。',
     quietCardSummaryZh: '驿亭偶闻晚风琴笛，渔港海歌在暮色里轻回。',
     fulfilledChronicleZh:
-      '从云杉鲁特琴、翠枝竖琴、清风竹笛到水手手风琴与草原马头琴，你通晓十二种微体素乐器，将散落山海的三十六首民谣与船歌谱入琴弦。每逢夜幕降临，周遭喧嚣总为你的琴音悄然敛息；你与同行伙伴走遍九十六座城郭村寨合奏留声，让那些温柔旋律比王侯石碑流传得更远更久。',
+      '从云杉鲁特琴、翠枝竖琴、清风竹笛到水手手风琴与草原马头琴，你通晓十二种传世乐器，将散落山海的三十六首民谣与船歌谱入琴弦。每逢夜幕降临，周遭喧嚣总为你的琴音悄然敛息；你与同行伙伴走遍九十六座城郭村寨合奏留声，让那些温柔旋律比王侯石碑流传得更远更久。',
     quietChronicleZh:
       '四方驿站与海港酒馆恢复了晚间弹唱，游吟乐师拨动鲁特琴弦，将边疆重归太平的消息唱给过路旅人。',
     microVoxelCompositionZh:
-      '广场石喷泉畔围满静听街坊，微体素鲁特琴、银键长笛、马头琴与手风琴在篝火暖光下交相辉映，空气中跃动金色音符体素。'
+      '广场石喷泉畔围满静听街坊，云杉鲁特琴、银键长笛、马头琴与手风琴在篝火暖光下交相辉映，空气中跃动金色音符微光。'
   }),
 
   hundred_forged_smith_underdark_envoy: Object.freeze({
     id: 'hundred_forged_smith_underdark_envoy',
-    titleZh: '百炼神匠与地底和平使节',
+    titleZh: '百炼宗匠与地底使节',
     subtitleZh: '高炉冶矿百炼传世名刃，更与地下蕈林暗河结下无言深谊',
     crestKey: 'crest_hundred_forged_underdark_envoy',
     fulfilledCardSummaryZh: '高炉百炼锻就传世名刃，更以温润诚意缔结蕈林暗河深谊。',
@@ -5678,7 +5696,7 @@ export const V19_MORTAL_VOCATION_EPILOGUE_ARCHETYPES = Object.freeze({
     quietChronicleZh:
       '矿镇高炉重新升起平稳白烟，千丈岩层下的荧光蕈林与暗河渡口亦未受地上刀兵惊扰，各自安守静谧岁月。',
     microVoxelCompositionZh:
-      '左侧双风箱微体素高炉倾注赤金铁水锻出纹钢名刃，右侧玄武岩暗河竹筏与巨型青蓝荧光蕈伞静谧相依，秘银净水滤栅连接地上地底双界微光。'
+      '左侧双风箱锻铁高炉倾注赤金铁水锻出纹钢名刃，右侧玄武岩暗河竹筏与巨型青蓝荧光蕈伞静谧相依，秘银净水滤栅连接地上地底双界微光。'
   }),
 
   four_peers_coop_fellowship_chronicler: Object.freeze({
@@ -5693,7 +5711,7 @@ export const V19_MORTAL_VOCATION_EPILOGUE_ARCHETYPES = Object.freeze({
     quietChronicleZh:
       '橡木长桌旁常留着几副干净碗筷与备用琴谱，无论何时老友推门重聚，炉上热汤与船头白帆皆可即刻启程。',
     microVoxelCompositionZh:
-      '四名身着各色草木染锦衣的微体素同伴并立于远洋帆船甲板与暖屋长桌双景画屏间，一人执舵、一人扬帆、二人抚琴举杯相视而笑。'
+      '四名身着各色草木染锦衣的挚友同伴并立于远洋帆船甲板与暖屋长桌双景画屏间，一人执舵、一人扬帆、二人抚琴举杯相视而笑。'
   })
 });
 
@@ -6013,14 +6031,14 @@ export class EndingChronicleBuilder {
     // 3. Tone modulation by Crown Fate
     if (branchId === CROWN_FATE_BRANCHES.CLAIM_CINDER_THRONE) {
       paragraphs.push(
-        '如今，无论是鸦冠城门税官还是白银军塞统领，每月朔日皆须向北山黑曜圣堂呈递治安与税赋简报——在你的灰烬冠冕注视下，整条剑湾内陆河谷第一次拥有了令行禁止的铁血法度。'
+        '如今，无论是鸦冠城门税官还是白银军塞统领，每月朔日皆须向北山黑曜圣堂呈递治安与税赋简报——在你的灰烬冠冕注视下，整条长湾内陆河谷第一次拥有了令行禁止的铁血法度。'
       );
     }
 
     return {
       id: 'chapter_frontier_aftermath',
       chapterNumber: '第二章',
-      title: '第二章：剑湾边疆与碎石峡谷余波',
+      title: `第二章：${LEX_LONGBAY_COAST}余波`,
       epigraph: '“宏大史诗落笔之处，往往只是磨坊重新转动、旅店挂出热汤牌的寻常清晨。”',
       crestSvg: EPILOGUE_CREST_SVGS.crest_frontier_gorge,
       paragraphs
@@ -6123,7 +6141,7 @@ export class EndingChronicleBuilder {
         paragraphs.push(
           highApp
             ? '【凯伦·断誓】在看着你戴上裂冠的那夜沉默良久。这位曾因拒绝向矿工放箭而割去王室旗徽的老兵最终单膝触地，接过了你的黑曜卫队长剑——但他在宣誓时直视你的眼睛留下一句丑话：“哪天你若变成了暮望矿坑里那种贵人，我剑刃中段那道崩口，照样认得王座。”'
-            : '【凯伦·断誓】陪你斩尽了深渊圣堂的死敌，却在你加冕灰烬王权次日留下了擦拭干净的灰披风不辞而别。有人说在南下剑湾的护商马队里见过他的重剑，他终究不愿再向任何一顶王冠低头。'
+            : '【凯伦·断誓】陪你斩尽了深渊圣堂的死敌，却在你加冕灰烬王权次日留下了擦拭干净的灰披风不辞而别。有人说在南下长湾海岸的护商马队里见过他的重剑，他终究不愿再向任何一顶王冠低头。'
         );
       } else {
         paragraphs.push(
@@ -6132,7 +6150,7 @@ export class EndingChronicleBuilder {
       }
     } else {
       paragraphs.push(
-        '【凯伦·断誓】独自在石桥与北峡之间清剿了数股劫道私兵，待深渊尘埃落定后便背起那柄崩口重剑悄然离谷，继续浪迹剑湾追查旧日暮望惨案的余孽。'
+        '【凯伦·断誓】独自在石桥与北峡之间清剿了数股劫道私兵，待深渊尘埃落定后便背起那柄崩口重剑悄然离谷，继续浪迹四国边疆追查旧日暮望惨案的余孽。'
       );
     }
 
@@ -6140,11 +6158,11 @@ export class EndingChronicleBuilder {
     if (recruited.has('serina_starash') || flags.companion_serina_quest_completed) {
       if (serinaArc === 'skyring_leyline_harmonized' || flags.floating_skyring_anchored_permanently) {
         paragraphs.push(
-          '【瑟琳娜·星灰】留在了云顶星穹苦修隐修院上空重获新生的浮空星环残岛。她以黄铜浑天转仪为枢，主持四国六盟《学术与灵脉共研协定》的高空观星院，令整片剑湾内陆紊乱百年的魔网彻底重归澄澈。'
+          '【瑟琳娜·星灰】留在了云顶星穹苦修隐修院上空重获新生的浮空星环残岛。她以黄铜浑天转仪为枢，主持四国六盟《学术与灵脉共研协定》的高空观星院，令整片四国与长湾内陆紊乱百年的魔网彻底重归澄澈。'
         );
       } else if (serinaArc === 'skyring_arcane_codex_published' || flags.skyring_northern_beacon_active) {
         paragraphs.push(
-          '【瑟琳娜·星灰】将浮空残岛古奥术碑文整理成七卷《天球折光与灵脉共治典》，向全大陆学徒公开讲学，并以浮空星镜替北境边塞筑起永不熄灭的极北预警天眼，银月城议会特授其首席星界导师席位。'
+          '【瑟琳娜·星灰】将浮空残岛古奥术碑文整理成七卷《天球折光与灵脉共治典》，向全大陆学徒公开讲学，并以浮空星镜替北境边塞筑起永不熄灭的极北预警天眼，白桦城议会特授其首席星界导师席位。'
         );
       } else if (serinaArc === 'skyring_runewitch_annihilator' || flags.frostbone_cloudpeak_assault_crushed) {
         paragraphs.push(
@@ -6152,7 +6170,7 @@ export class EndingChronicleBuilder {
         );
       } else if (branchId === CROWN_FATE_BRANCHES.SHATTER_CROWN) {
         paragraphs.push(
-          '【瑟琳娜·星灰】对炸毁裂冠的壮举赞不绝口。她收集了圣堂坍塌后凝结的无害星界玻璃晶簇，撰成《论逆铭回路之终结与北峡魔网复原》三卷专著寄回银月城奥术学院——至于沉钟修道院曾吊销她查阅许可的旧账，新任执事恭恭敬敬地给她补发了一枚终身金质藏书钥。'
+          '【瑟琳娜·星灰】对炸毁裂冠的壮举赞不绝口。她收集了圣堂坍塌后凝结的无害星界玻璃晶簇，撰成《论逆铭回路之终结与北峡魔网复原》三卷专著寄回白桦城奥术学院——至于沉钟修道院曾吊销她查阅许可的旧账，新任执事恭恭敬敬地给她补发了一枚终身金质藏书钥。'
         );
       } else if (branchId === CROWN_FATE_BRANCHES.CLAIM_CINDER_THRONE) {
         paragraphs.push(
@@ -6160,12 +6178,12 @@ export class EndingChronicleBuilder {
         );
       } else {
         paragraphs.push(
-          '【瑟琳娜·星灰】在协助核验完最后一道镇渊防护符文后，带着满满一箱手绘拓片踏上了返回银月城的旅途。临行前她在铁匠水车泻槽旁留下一枚恒温火种石，笑言下次路过碎石峡谷时，希望不必再从污泥里夹水银珠子。'
+          '【瑟琳娜·星灰】在协助核验完最后一道镇渊防护符文后，带着满满一箱手绘拓片踏上了返回白桦城的旅途。临行前她在铁匠水车泻槽旁留下一枚恒温火种石，笑言下次路过碎石峡谷时，希望不必再从污泥里夹水银珠子。'
         );
       }
     } else {
       paragraphs.push(
-        '【瑟琳娜·星灰】在深渊异动平息后独自勘测了河谷魔网残响，随后乘商队马车北返银月城，只给铁匠铺留下一张精准到毫厘的退魔炉渣处理方子。'
+        '【瑟琳娜·星灰】在深渊异动平息后独自勘测了河谷魔网残响，随后乘商队马车北返白桦城，只给铁匠铺留下一张精准到毫厘的退魔炉渣处理方子。'
       );
     }
 
@@ -6406,7 +6424,7 @@ export class EndingChronicleBuilder {
       unlocked.push({
         id: 'ach_lord_of_cinders',
         title: '灰烬新君',
-        desc: '执掌裂冠王权，以铁腕法度号令整片剑湾内陆边疆。',
+        desc: `执掌裂冠王权，以铁腕法度号令整片${LEX_LONGBAY_COAST}与内陆边疆。`,
         icon: ICON_KEYS.SKULL
       });
     } else if (branchId === CROWN_FATE_BRANCHES.ENTRUST_SUNKEN_ABBEY) {
@@ -6448,7 +6466,7 @@ export class EndingChronicleBuilder {
     if (stats.vignettesResolved >= 6) {
       unlocked.push({
         id: 'ach_sword_coast_wayfarer',
-        title: '剑湾踏荒行者',
+        title: `${LEX_LONGBAY_COAST}踏荒行者`,
         desc: `深入官道之外的荒野遗迹，亲历并化解 ${stats.vignettesResolved} 处边疆奇遇。`,
         icon: ICON_KEYS.BOOT
       });
@@ -6538,7 +6556,7 @@ export class EndingChronicleBuilder {
         unlocked.push({
           id: 'ach_v19_tavern_thirty_six_ballads',
           title: '天籁巡游诗人',
-          desc: '通晓十二微体素乐器，与同伴将三十六曲风谣海歌奏响九十六城。',
+          desc: '通晓十二种传世乐器，与同伴将三十六曲风谣海歌奏响九十六城。',
           icon: ICON_KEYS.SCROLL
         });
       }
@@ -6696,11 +6714,11 @@ export class EndingChronicleBuilder {
     // 1. Ecological Balance Cooking vs Reckless Overhunting
     if (overhunted) {
       paragraphs.push(
-        '裂冠地脉虽随终局战火暂时平息，地下迷宫一至五层却因掠夺式的竭泽滥杀付出了沉重代价。被斩尽菌根的走路菇与授粉巨蝠群落久久难以复原，失却翠玉史莱姆净化的地下暗河一度泛起酸涩浊沫，狂躁的清道夫营造魔像封死了多处坍塌回廊。矮人料理师森西不得不携着铁锅退守深层泉眼，用了整整十年光阴补种菌床，方才勉强止住地下生态链的枯竭。'
+        '裂冠地脉虽随终局战火暂时平息，地下迷宫一至五层却因掠夺式的竭泽滥杀付出了沉重代价。被斩尽菌根的走路菇与授粉巨蝠群落久久难以复原，失却翠玉史莱姆净化的地下暗河一度泛起酸涩浊沫，狂躁的清道夫营造魔像封死了多处坍塌回廊。矮人料理师芙兰不得不携着铁锅退守深层泉眼，用了整整十年光阴补种菌床，方才勉强止住地下生态链的枯竭。'
       );
     } else if (gourmetBalanced) {
       paragraphs.push(
-        '遵循“手撕不洗、留根放归、取之有度”的《迷宫饭》共生厨道，这片曾被地上世人视作畏途的六层地下大迷宫迎来了前所未有的生态繁荣。二层暗河水车屋的橡木叶轮日夜欢唱，森西·岩炉与复爵正名的前御厨长雷蒙·金勺将合著的《百味魔物本草》刊行四国；三层格鲁姆的石窑奶酪麦饼香飘十里，一层四十口古染坊陶缸里的翠玉史莱姆更将王都与灰港的暗渠滤得澄澈如镜，彻底改写了人类与迷宫生灵相处的千年成见。'
+        '遵循“手撕不洗、留根放归、取之有度”的“地下料理”共生厨道，这片曾被地上世人视作畏途的六层地下大迷宫迎来了前所未有的生态繁荣。二层暗河水车屋的橡木叶轮日夜欢唱，矮人厨师芙兰与复爵正名的前御厨长雷蒙·金勺将合著的《百味魔物本草》刊行四国；三层格鲁姆的石窑奶酪麦饼香飘十里，一层四十口古染坊陶缸里的翠玉史莱姆更将王都与灰港的暗渠滤得澄澈如镜，彻底改写了人类与迷宫生灵相处的千年成见。'
       );
     } else {
       paragraphs.push(
@@ -6753,7 +6771,7 @@ export class EndingChronicleBuilder {
     return {
       id: 'chapter_labyrinth_ecology_and_golden_country',
       chapterNumber: '第八幕',
-      title: '第八幕：地下生态迷宫与沉没黄金乡的新生',
+      title: '第八幕：黄金乡的新生',
       epigraph: '“迷宫从非死寂的坟场；只要铁锅尚温、留根三分，百丈地底亦能长出金黄麦浪。”',
       crestSvg: EPILOGUE_CREST_SVGS.crest_golden_country_cauldron,
       paragraphs
@@ -6783,7 +6801,7 @@ export class EndingChronicleBuilder {
     // 1. Hoshino's 19-Jewel Pocketwatch & Hexagram Summoning Array Fate
     if (hoshinoBeacon) {
       paragraphs.push(
-        '【异界星门回响与十九石怀表】在坠星观星台守碑人星野·观星司与精灵交换生玛露·星叶的主持下，第六层沉没炼金塔与官道三十六座六芒石环被彻底剥离了强行撕裂界壁的召唤回路，改建为无害的“星界谐振天文灯塔”。那枚停在 1924 年雨夜十一点四十二分的无魔力机械星辰怀表在阻尼枢机上清脆走时，每逢冬至极光漫天，便向无垠晶壁系彼端那颗蔚蓝无魔力行星发出一束温柔的平安光脉冲——替三百年前放弃归乡、以粉笔算式救下剑湾的异界青年星野诚一，寄出了跨越三世纪的家书。'
+        '【异界星门回响与十九石怀表】在坠星观星台守碑人星野·观星司与精灵学者露妲的主持下，第六层沉没炼金塔与官道三十六座六芒石环被彻底剥离了强行撕裂界壁的召唤回路，改建为无害的“星界谐振天文灯塔”。那枚停在 1924 年雨夜十一点四十二分的无魔力机械星辰怀表在阻尼枢机上清脆走时，每逢冬至极光漫天，便向无垠晶壁系彼端那颗蔚蓝无魔力行星发出一束温柔的平安光脉冲——替三百年前放弃归乡、以粉笔算式救下长湾海岸的异界青年星野诚一，寄出了跨越三世纪的家书。'
       );
     } else if (hoshinoSealed) {
       paragraphs.push(
@@ -6791,7 +6809,7 @@ export class EndingChronicleBuilder {
       );
     } else {
       paragraphs.push(
-        '【路畔六芒石环的静默守护】尽管世人尚未尽数解开官道六芒石环上的粉笔微积分算符，但随着裂冠深渊平息，三百年前异界学者埋下的黄铜阻尼音叉终于卸下重荷，在铜砧鉴定司那枚无魔力机械怀表的微弱滴答声中，继续默默护佑着整条剑湾断层的安稳。'
+        '【路畔六芒石环的静默守护】尽管世人尚未尽数解开官道六芒石环上的粉笔微积分算符，但随着裂冠深渊平息，三百年前异界学者埋下的黄铜阻尼音叉终于卸下重荷，在铜砧鉴定司那枚无魔力机械怀表的微弱滴答声中，继续默默护佑着整条长湾断层的安稳。'
       );
     }
 
@@ -6815,7 +6833,7 @@ export class EndingChronicleBuilder {
       );
     } else if (sagaCount >= 4) {
       paragraphs.push(
-        `【草蛇灰线的百年传唱】旅途间由你亲手解开的 ${sagaCount} 卷人间奇缘在四国驿道与地下安全屋口耳相传。游吟歌姬罗蕾莱与碎石驿诗人鲁特将你们在篝火与迷宫壁炉旁留下的故事编入《剑湾百味行纪》，引得无数后辈冒险者不再只盯着魔物赏金，而是学着带上铁锅、蜂蜡耳罩与敬畏之心踏入未知的远方。${crownCoda}`
+        `【草蛇灰线的百年传唱】旅途间由你亲手解开的 ${sagaCount} 卷人间奇缘在四国驿道与地下安全屋口耳相传。游吟歌姬罗蕾莱与碎石驿诗人鲁特将你们在篝火与迷宫壁炉旁留下的故事编入《四国百味行纪》，引得无数后辈冒险者不再只盯着魔物赏金，而是学着带上铁锅、蜂蜡耳罩与敬畏之心踏入未知的远方。${crownCoda}`
       );
     } else {
       paragraphs.push(
@@ -6826,7 +6844,7 @@ export class EndingChronicleBuilder {
     return {
       id: 'chapter_star_gate_echo_and_adventurer_ballad',
       chapterNumber: '第九幕',
-      title: '第九幕：异界星门回响与冒险者百味传奇',
+      title: '第九幕：星门与百味传',
       epigraph: '“王冠终会化作尘土，唯有同锅共饮的热汤、守信百年的怀表与风中歌谣历久弥新。”',
       crestSvg: EPILOGUE_CREST_SVGS.crest_isekai_stargazer_hexagram,
       paragraphs
@@ -6850,13 +6868,13 @@ export class EndingChronicleBuilder {
       }
     } else {
       paragraphs.push(
-        '刀兵止息后的第一个春秋，剑湾九邦重拾久违的百工生计。纺车轻转、高炉鼓风、酒肆开坛、海港扬帆，凡俗人间的百业烟火在废墟之上悄然抽枝发芽。'
+        '刀兵止息后的第一个春秋，四国九邦重拾久违的百工生计。纺车轻转、高炉鼓风、酒肆开坛、海港扬帆，凡俗人间的百业烟火在废墟之上悄然抽枝发芽。'
       );
     }
 
     for (const p of plates) {
       paragraphs.push(
-        `【${p.titleZh}】${p.poeticLinesZh.join('')}（微体素画卷：${p.microVoxelCompositionZh}）`
+        `【${p.titleZh}】${p.poeticLinesZh.join('')}（风物画卷：${p.microVoxelCompositionZh}）`
       );
     }
 
@@ -6876,7 +6894,7 @@ export class EndingChronicleBuilder {
     return {
       id: 'chapter_v19_hearth_sails_and_courtyard',
       chapterNumber: '第十幕',
-      title: '第十幕：锦衣百业、八海帆影与同袍烟火纪',
+      title: '第十幕：百业与帆影纪',
       epigraph,
       crestSvg: primaryCrest,
       fulfilledFootprintsCount: fulfilledPlatesCount,
@@ -7048,7 +7066,7 @@ export class EndingChronicleBuilder {
       epigraph: '“骰落无悔，血火成碑——谨以秘银与松烟录此一役之始末。”',
       crestSvg: EPILOGUE_CREST_SVGS.crest_roll_of_honor,
       paragraphs: [
-        `战役世界铭文【${seedCipher}】已归入剑湾编年史。自${heroName}（${heroClass}）踏入碎石水车峡谷冷雨之日起，历时 ${daysElapsed} 昼夜，于字里行间勘破【${conspiracy.codeName}】之黑幕，终在裂冠深渊圣堂讨平${conspiracy.antagonistTitle}${conspiracy.antagonistName}。`,
+        `战役世界铭文【${seedCipher}】已归入四国编年史。自${heroName}（${heroClass}）踏入碎石水车峡谷冷雨之日起，历时 ${daysElapsed} 昼夜，于字里行间勘破【${conspiracy.codeName}】之黑幕，终在裂冠深渊圣堂讨平${conspiracy.antagonistTitle}${conspiracy.antagonistName}。`,
         `此役共历战术交锋 ${turnsFought} 回合，最高单次重击达 ${highestCrit} 点伤害，借断崖地形推撞坠渊强敌 ${enemiesShovedOffCliffs} 名；推演板共录得互证铁证 ${cluesDeduced} 宗，缔结大陆盟契 ${treatiesSignedCount} 项，十邦平均繁荣度达 ${averageCivilProsperity}%，五大暗域腐化均值压制至 ${averageDarkDomainCorruption}%，圆满收束同伴羁绊长线 ${companionQuestsCompletedCount} 条，解锁战役勋章 ${achievementsUnlocked.length} 枚。`
       ],
       telemetry: rollStats,

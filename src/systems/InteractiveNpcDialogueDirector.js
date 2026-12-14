@@ -26,6 +26,7 @@
  *   - Strictly 0 numerical affinity, percentage, discount, or progress-bar fields in any UI payload.
  */
 
+import { t, resolveTerm } from '../i18n/index.js';
 import {
   HiddenAffinityEngine,
   NpcLifePersona,
@@ -81,7 +82,7 @@ export const SIX_DIALOGUE_TOPIC_CHIPS = Object.freeze([
   Object.freeze({
     chipId: DIALOGUE_TOPIC_CHIP_IDS.TRADE_SERVICE,
     labelZh: '行当服务',
-    shortHintZh: '切入买卖、修械、买花或租船柜台',
+    shortHintZh: '看看店里买卖或手艺活计',
     voxelIconId: 'furn_oak_shop_counter'
   }),
   Object.freeze({
@@ -99,7 +100,7 @@ export const SIX_DIALOGUE_TOPIC_CHIPS = Object.freeze([
   Object.freeze({
     chipId: DIALOGUE_TOPIC_CHIP_IDS.MENTOR_EXCHANGE,
     labelZh: '切磋讨教',
-    shortHintZh: '请教手艺火候、私房菜或合奏新曲',
+    shortHintZh: '讨教手艺火候或合奏一曲',
     voxelIconId: 'wpn_lute_instrument'
   })
 ]);
@@ -1362,7 +1363,7 @@ export const INTERACTIVE_OCCUPATION_DIALOGUE_PROFILES = Object.freeze({
         '码头边那间海港船坞栈房正空着，你要是租下来囤海货简直绝配！'
       ]),
       confidant: Object.freeze([
-        '剑湾海岸千帆过尽，论胆魄与航术老霍克只服你这一位真船长！',
+        `${resolveTerm('region.longbay_coast')}千帆过尽，论胆魄与航术老霍克只服你这一位真船长！`,
         '我把老署长传下的外海八岛秘绘暗礁海图全抄进你的航海日志了。',
         '无论你驶向哪片风暴深海，灰港灯塔与头号泊位永远为你亮灯守候！'
       ])
@@ -1484,7 +1485,7 @@ export const INTERACTIVE_OCCUPATION_DIALOGUE_PROFILES = Object.freeze({
   deepwell_dwarf_smelter_master: Object.freeze({
     roleId: 'deepwell_dwarf_smelter_master',
     defaultNameZh: '巴林灰须',
-    titleZh: '地下深井地热石屋秘银熔炉长',
+    titleZh: `${resolveTerm('landmark.deepwell')}地热石屋${resolveTerm('material.veinsilver')}炉长`,
     pauseWorkActionZh: '将长柄坩埚钳插入玄武岩槽，捋了捋焦黄灰胡须洪声转向你',
     servicePanelType: 'deepwell_dwarf_smelter_counter',
     serviceNameZh: '深井地热高炉冶金与秘银锻台',

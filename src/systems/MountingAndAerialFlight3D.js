@@ -29,6 +29,7 @@ import {
   createVoxelPBRMaterial,
   createVoxelEmissiveMaterial,
 } from '../engine/VoxelMesherAndShaders.js';
+import { resolveTerm, t, LEXICON_LEGACY_ALIASES } from '../i18n/index.js';
 import {
   INTERACTION_KINDS,
   createInteractionSocket,
@@ -536,9 +537,13 @@ export const WING_ANIM_MODES = Object.freeze({
   HOVER_FLAP: 'HOVER_FLAP',
 });
 
+const TERM_REEDHORN = resolveTerm('mount.reedhorn') || '苇角鹿';
+const TERM_SEVEN_RIVER_VALES = resolveTerm('region.seven_river_vales') || '七河谷';
+const TERM_LONGBAY_COAST = resolveTerm('region.longbay_coast') || '长湾海岸';
+
 export const DEFAULT_UNLOCKED_MOUNT_IDS = Object.freeze([
   'mount_morningstar_warhorse',
-  'mount_golden_chocobo_strider',
+  'mount_reedhorn_strider',
   'mount_royal_sky_griffon',
 ]);
 
@@ -581,9 +586,9 @@ export const MOUNT_FEED_CATALOG = Object.freeze({
   },
 });
 
-export const MOUNT_CATALOG = Object.freeze({
+const RAW_MOUNT_CATALOG = {
   // -------------------------------------------------------------------------
-  // A. 4 Terrestrial Mounts (0.038m 微体素陆地疾驰坐骑)
+  // A. 4 Terrestrial Mounts (0.038m 陆地疾驰坐骑)
   // -------------------------------------------------------------------------
   mount_morningstar_warhorse: {
     id: 'mount_morningstar_warhorse',
@@ -618,15 +623,18 @@ export const MOUNT_CATALOG = Object.freeze({
     loreZh: '身披蓝金晨星纹章重甲马衣与精钢护面护颈的皇家战马，马鞍配镂空披风槽与鎏金马镫，四蹄冲锋如雷。',
   },
 
-  mount_golden_chocobo_strider: {
-    id: 'mount_golden_chocobo_strider',
-    nameZh: '金翎疾风陆行鸟',
-    nameEn: 'Golden Plume Chocobo Strider',
+  mount_reedhorn_strider: {
+    id: 'mount_reedhorn_strider',
+    nameZh: TERM_REEDHORN,
+    nameEn: 'Reedhorn Strider',
+    breedNameZh: '长湾苇角骑鹿',
+    breedNameEn: 'Longbay Reedhorn Strider',
+    habitatZh: `${TERM_SEVEN_RIVER_VALES}与${TERM_LONGBAY_COAST}湿地`,
     category: 'terrestrial',
     voxelSizeMeters: MOUNT_VOXEL_SIZE,
     canFly: false,
     canGlideJump: true,
-    wingspanMeters: 1.62,
+    wingspanMeters: 0,
     trotSpeedMultiplier: TERRESTRIAL_TROT_MULTIPLIER,
     gallopSpeedMultiplier: TERRESTRIAL_GALLOP_MULTIPLIER,
     airCruiseMultiplier: 2.15,
@@ -641,22 +649,14 @@ export const MOUNT_CATALOG = Object.freeze({
     riderKneeBendRad: -0.23,
     riderTorsoLeanRad: 0.052,
     riderSeatOffset: Object.freeze({ x: 0, y: 0.152, z: -0.026 }),
-    wingFlapProfile: Object.freeze({
-      foldedYaw: 0.16,
-      foldedOuterYaw: 0.12,
-      foldedDihedralZ: 0.28,
-      flapMinZ: -0.04,
-      flapMaxZ: 0.36,
-      outerFlexZ: 0.22,
-    }),
-    particleStyle: 'feather_dust',
-    ribbonColorHex: 0xfef08a,
+    particleStyle: 'reed_dust',
+    ribbonColorHex: 0xd9b978,
     unlockMethod: 'starter_default',
     unlockCostGold: 0,
     requiredGuildRank: 'BRONZE',
     requiredTamingPoints: 0,
     favoriteFeedId: 'feed_sweet_clover_hay',
-    loreZh: '蓬松金黄五羽冠与修长强健鸟胫的骑乘巨鸟，配翠绿游侠皮鞍与黄铜行囊，高跳时扇动双翼轻盈滑翔。',
+    loreZh: `生于${TERM_SEVEN_RIVER_VALES}与${TERM_LONGBAY_COAST}湿地、善走官道与浅滩的长腿${TERM_REEDHORN}，头生分叉苇节长角，配翠绿游侠皮鞍与黄铜行囊，高跃时修长鹿胫凌空轻盈滑跃。`,
   },
 
   mount_frostridge_direwolf: {
@@ -726,7 +726,7 @@ export const MOUNT_CATALOG = Object.freeze({
   },
 
   // -------------------------------------------------------------------------
-  // B. 4 Aerial Flying Mounts (0.038m 微体素高空自由翱翔坐骑, 翼展 2.8m ~ 3.4m)
+  // B. 4 Aerial Flying Mounts (0.038m 高空自由翱翔坐骑, 翼展 2.8m ~ 3.4m)
   // -------------------------------------------------------------------------
   mount_royal_sky_griffon: {
     id: 'mount_royal_sky_griffon',
@@ -899,11 +899,33 @@ export const MOUNT_CATALOG = Object.freeze({
     favoriteFeedId: 'feed_astral_starlight_dewgrass',
     loreZh: '披覆翠玉与星界冰晶虹彩龙鳞、头顶鎏金灵鹿龙角与飘逸星须的四足双翼霜冠灵龙，穿云翱翔稳健无瑕。',
   },
-});
+};
 
-export const MOUNT_IDS = Object.freeze(Object.keys(MOUNT_CATALOG));
+export const MOUNT_IDS = Object.freeze(Object.keys(RAW_MOUNT_CATALOG));
 
-const MOUNT_ID_ALIASES = Object.freeze({
+// Dynamically register legacy save mount aliases from LEXICON_LEGACY_ALIASES ('mount.reedhorn')
+// so old saves and legacy callers automatically normalize to 'mount_reedhorn_strider' with zero IP literals.
+const LEGACY_REEDHORN_IDS = Object.entries(LEXICON_LEGACY_ALIASES)
+  .filter(([, targetKey]) => targetKey === 'mount.reedhorn')
+  .flatMap(([legacyKey]) => {
+    const trimmed = legacyKey.replace(/_strider$/, '');
+    return trimmed !== legacyKey ? [legacyKey, trimmed] : [legacyKey];
+  });
+
+for (const legacyId of LEGACY_REEDHORN_IDS) {
+  if (!Object.prototype.hasOwnProperty.call(RAW_MOUNT_CATALOG, legacyId)) {
+    Object.defineProperty(RAW_MOUNT_CATALOG, legacyId, {
+      value: RAW_MOUNT_CATALOG.mount_reedhorn_strider,
+      enumerable: false,
+      configurable: false,
+      writable: false,
+    });
+  }
+}
+
+export const MOUNT_CATALOG = Object.freeze(RAW_MOUNT_CATALOG);
+
+const BASE_MOUNT_ID_ALIASES = {
   royal_griffon: 'mount_royal_sky_griffon',
   griffon: 'mount_royal_sky_griffon',
   astral_frost_dragon: 'mount_emerald_cloud_drake',
@@ -920,7 +942,11 @@ const MOUNT_ID_ALIASES = Object.freeze({
   warhorse: 'mount_morningstar_warhorse',
   pegasus: 'mount_astral_pegasus',
   wyvern: 'mount_crimson_cinder_wyvern',
-  chocobo: 'mount_golden_chocobo_strider',
+  reedhorn: 'mount_reedhorn_strider',
+  reedhorn_deer: 'mount_reedhorn_strider',
+  reedhorn_strider: 'mount_reedhorn_strider',
+  mount_reedhorn: 'mount_reedhorn_strider',
+  'mount.reedhorn': 'mount_reedhorn_strider',
   slime: 'tamed_giant_slime',
   giant_slime: 'tamed_giant_slime',
   jelly_slime: 'tamed_giant_slime',
@@ -929,14 +955,24 @@ const MOUNT_ID_ALIASES = Object.freeze({
   labyrinth_drake: 'tamed_crimson_drake',
   gliding_drake: 'tamed_crimson_drake',
   mount_crimson_drake: 'tamed_crimson_drake',
-});
+};
 
-function resolveCanonicalMountId(rawId) {
+for (const legacyId of LEGACY_REEDHORN_IDS) {
+  BASE_MOUNT_ID_ALIASES[legacyId.toLowerCase()] = 'mount_reedhorn_strider';
+}
+
+const MOUNT_ID_ALIASES = Object.freeze(BASE_MOUNT_ID_ALIASES);
+
+export function resolveCanonicalMountId(rawId) {
   if (!rawId) return null;
-  if (MOUNT_CATALOG[rawId]) return rawId;
+  if (Object.prototype.hasOwnProperty.call(MOUNT_CATALOG, rawId) && MOUNT_CATALOG[rawId]) {
+    return MOUNT_CATALOG[rawId].id;
+  }
   const key = String(rawId).trim().toLowerCase();
-  if (MOUNT_CATALOG[key]) return key;
   if (MOUNT_ID_ALIASES[key]) return MOUNT_ID_ALIASES[key];
+  if (Object.prototype.hasOwnProperty.call(MOUNT_CATALOG, key) && MOUNT_CATALOG[key]) {
+    return MOUNT_CATALOG[key].id;
+  }
   return rawId;
 }
 
@@ -2355,7 +2391,7 @@ function sculptKnightSaddleAndTack(vol, cx, topY, midZ, opts = {}) {
 }
 
 /**
- * Sculpts 0.038m 3-tier feathered wings (Royal Sky Griffon, Astral Pegasus, Chocobo)
+ * Sculpts 0.038m 3-tier feathered wings (Royal Sky Griffon, Astral Pegasus)
  * with tapered proximal root chord so the inner shoulder root NEVER crosses backward into
  * the rider's torso/arms/legs envelope, while full secondary & primary plumage fans outboard!
  */
@@ -2574,8 +2610,8 @@ function getOrBuildMountBundle(mountId, vs) {
 
   if (canonicalId === 'mount_morningstar_warhorse') {
     bundle = buildWarhorseBundle(canonicalId, vs);
-  } else if (canonicalId === 'mount_golden_chocobo_strider') {
-    bundle = buildChocoboBundle(canonicalId, vs);
+  } else if (canonicalId === 'mount_reedhorn_strider') {
+    bundle = buildReedhornStriderBundle(canonicalId, vs);
   } else if (canonicalId === 'mount_frostridge_direwolf') {
     bundle = buildDirewolfBundle(canonicalId, vs);
   } else if (canonicalId === 'mount_copperanvil_battle_ram') {
@@ -2710,99 +2746,91 @@ function buildWarhorseBundle(id, vs) {
 }
 
 /**
- * 2. Golden Plume Chocobo Strider (金翎疾风陆行鸟, 0.038m)
+ * 2. Longbay Reedhorn Strider (苇角鹿, 0.038m Seven-Vales & Longbay Wetland Cervid Mount)
  */
-function buildChocoboBundle(id, vs) {
-  const plumageFn = dither3(0xfacc15, 0xf59e0b, 0xfef08a);
-  const crestFn = dither2(0xfef08a, 0xfacc15, 150);
-  const beakFn = dither2(0xf97316, 0xd97706, 140);
-  const shankFn = dither2(0xd97706, 0x92400e, 136);
+function buildReedhornStriderBundle(id, vs) {
+  const coatFn = dither3(0xc28538, 0xa96d24, 0xd89c4a);
+  const chestCreamFn = dither2(0xf3dfb9, 0xe2c58e, 148);
+  const antlerFn = dither2(0xe7cfa1, 0xb8924f, 142);
+  const shankFn = dither2(0x8a541d, 0x6b3e13, 138);
   const goldHex = 0xfbbf24;
 
-  const bodyVol = new MicroVoxelVolume(27, 26, 46);
+  const bodyVol = new MicroVoxelVolume(27, 26, 52);
   const cx = 13;
-  fillEllipsoid(bodyVol, cx, 12, 23, 6.2, 6.2, 14.5, plumageFn, MAT_MATTE);
-  fillEllipsoid(bodyVol, cx, 13.5, 31, 5.6, 5.8, 7.2, crestFn, MAT_MATTE);
+  // Lithe long-striding cervid torso + cream wetland chest ruff
+  fillEllipsoid(bodyVol, cx, 12, 26, 5.2, 5.6, 16.5, coatFn, MAT_MATTE);
+  fillEllipsoid(bodyVol, cx, 13.2, 37.5, 5.1, 5.5, 6.8, chestCreamFn, MAT_MATTE);
+  fillEllipsoid(bodyVol, cx, 11.8, 12.5, 5.0, 4.8, 6.4, coatFn, MAT_MATTE);
 
-  sculptKnightSaddleAndTack(bodyVol, cx, 18, 23, {
-    leatherDark: 0x451a03,
-    leatherMid: 0x854d0e,
+  sculptKnightSaddleAndTack(bodyVol, cx, 18, 26, {
+    leatherDark: 0x3f1d0b,
+    leatherMid: 0x7c4316,
     clothPrimary: 0x15803d,
     clothTrim: goldHex,
     goldHex,
     halfWidth: 4,
-    breastZ: 35,
+    breastZ: 40,
   });
-  // Brass-buckled ranger leather saddlebags tucked low on rear flanks
+  // Brass-buckled wetland courier leather saddlebags on rear flanks
   bodyVol.box(cx - 7, 10, 14, cx - 6, 14, 18, 0x5c2d0c, MAT_MATTE);
   bodyVol.box(cx + 6, 10, 14, cx + 7, 14, 18, 0x5c2d0c, MAT_MATTE);
   bodyVol.set(cx - 7, 12, 16, goldHex, MAT_METAL);
   bodyVol.set(cx + 7, 12, 16, goldHex, MAT_METAL);
 
-  const headVol = new MicroVoxelVolume(17, 30, 26);
-  const hx = 8;
-  sculptTaperedCapsule(headVol, hx, 2, 4, hx, 18, 9.5, 3.6, 2.8, plumageFn, MAT_MATTE);
-  fillEllipsoid(headVol, hx, 20, 12, 3.8, 3.6, 4.4, plumageFn, MAT_MATTE);
-  sculptTaperedCapsule(headVol, hx, 19.2, 15.5, hx, 17.6, 22, 2.5, 0.95, beakFn, MAT_MATTE);
-  headVol.box(hx - 3, 20, 13, hx - 3, 21, 14, 0x0284c7, MAT_EMISSIVE);
-  headVol.box(hx + 3, 20, 13, hx + 3, 21, 14, 0x0284c7, MAT_EMISSIVE);
-  // 5-plume golden crown crest
-  sculptTaperedCapsule(headVol, hx, 22, 10.5, hx, 27, 3.5, 1.75, 0.72, crestFn, MAT_MATTE);
-  sculptTaperedCapsule(headVol, hx - 2.2, 21, 10.5, hx - 3.6, 25, 4, 1.4, 0.65, crestFn, MAT_MATTE);
-  sculptTaperedCapsule(headVol, hx + 2.2, 21, 10.5, hx + 3.6, 25, 4, 1.4, 0.65, crestFn, MAT_MATTE);
-  sculptTaperedCapsule(headVol, hx - 3.2, 19.5, 10, hx - 4.8, 22, 5, 1.1, 0.55, plumageFn, MAT_MATTE);
-  sculptTaperedCapsule(headVol, hx + 3.2, 19.5, 10, hx + 4.8, 22, 5, 1.1, 0.55, plumageFn, MAT_MATTE);
-  headVol.box(hx - 2, 18, 15, hx + 2, 18, 16, 0x5c2d0c, MAT_MATTE);
+  // Graceful cervid neck, deer muzzle, long ears & multi-tined reed-stem antlers
+  const headVol = new MicroVoxelVolume(19, 32, 28);
+  const hx = 9;
+  sculptTaperedCapsule(headVol, hx, 3, 4, hx, 18.5, 11.5, 3.6, 2.7, coatFn, MAT_MATTE);
+  sculptTaperedCapsule(headVol, hx, 8, 6.5, hx, 17, 12.5, 2.5, 1.9, chestCreamFn, MAT_MATTE);
+  fillEllipsoid(headVol, hx, 19.5, 13.5, 3.3, 3.1, 4.0, coatFn, MAT_MATTE);
+  sculptTaperedCapsule(headVol, hx, 18.8, 15.5, hx, 17.2, 23.0, 2.3, 1.25, coatFn, MAT_MATTE);
+  headVol.box(hx - 1, 17, 23, hx + 1, 18, 24, 0x1e293b, MAT_MATTE);
+  headVol.set(hx - 3, 19, 15, 0x10b981, MAT_EMISSIVE);
+  headVol.set(hx + 3, 19, 15, 0x10b981, MAT_EMISSIVE);
+  // Swept cervid ears
+  sculptTaperedCapsule(headVol, hx - 2.6, 21, 12, hx - 5.5, 24.5, 9.5, 1.1, 0.5, coatFn, MAT_MATTE);
+  sculptTaperedCapsule(headVol, hx + 2.6, 21, 12, hx + 5.5, 24.5, 9.5, 1.1, 0.5, coatFn, MAT_MATTE);
+  // Jointed reed-crown branching antlers
+  sculptTaperedCapsule(headVol, hx - 1.8, 22, 12.5, hx - 4.8, 29.5, 5.5, 1.05, 0.55, antlerFn, MAT_MATTE);
+  sculptTaperedCapsule(headVol, hx + 1.8, 22, 12.5, hx + 4.8, 29.5, 5.5, 1.05, 0.55, antlerFn, MAT_MATTE);
+  sculptTaperedCapsule(headVol, hx - 3.2, 25.5, 9.0, hx - 6.2, 30.5, 10.5, 0.75, 0.45, antlerFn, MAT_MATTE);
+  sculptTaperedCapsule(headVol, hx + 3.2, 25.5, 9.0, hx + 6.2, 30.5, 10.5, 0.75, 0.45, antlerFn, MAT_MATTE);
+  sculptTaperedCapsule(headVol, hx - 4.0, 27.5, 7.0, hx - 3.0, 31.0, 3.0, 0.7, 0.4, antlerFn, MAT_MATTE);
+  sculptTaperedCapsule(headVol, hx + 4.0, 27.5, 7.0, hx + 3.0, 31.0, 3.0, 0.7, 0.4, antlerFn, MAT_MATTE);
 
-  const legVol = new MicroVoxelVolume(13, 27, 17);
-  sculptTaperedCapsule(legVol, 6, 24, 8, 6, 14, 4.5, 2.8, 1.7, plumageFn, MAT_MATTE);
-  sculptTaperedCapsule(legVol, 6, 14, 4.5, 6, 2.2, 9.5, 1.5, 1.2, shankFn, MAT_MATTE);
-  sculptTaperedCapsule(legVol, 6, 2.2, 9.5, 2.5, 1, 15, 1.1, 0.7, shankFn, MAT_MATTE);
-  sculptTaperedCapsule(legVol, 6, 2.2, 9.5, 6, 1, 16, 1.15, 0.7, shankFn, MAT_MATTE);
-  sculptTaperedCapsule(legVol, 6, 2.2, 9.5, 9.5, 1, 15, 1.1, 0.7, shankFn, MAT_MATTE);
-  sculptTaperedCapsule(legVol, 6, 2.2, 9.5, 6, 1, 5, 0.95, 0.6, shankFn, MAT_MATTE);
-  legVol.set(2, 1, 15, 0xfef3c7, MAT_MATTE);
-  legVol.set(6, 1, 16, 0xfef3c7, MAT_MATTE);
-  legVol.set(10, 1, 15, 0xfef3c7, MAT_MATTE);
+  // Long slender shallow-water wading legs & cloven hooves
+  const legVol = new MicroVoxelVolume(11, 26, 11);
+  sculptTaperedCapsule(legVol, 5, 23, 5, 5, 12.5, 5.5, 2.2, 1.4, coatFn, MAT_MATTE);
+  sculptTaperedCapsule(legVol, 5, 12.5, 5.5, 5, 2.5, 5, 1.35, 1.05, shankFn, MAT_MATTE);
+  fillEllipsoid(legVol, 5, 1.4, 5.5, 1.6, 1.4, 1.9, 0x1e293b, MAT_METAL);
 
-  const tailVol = new MicroVoxelVolume(17, 18, 18);
-  sculptTaperedCapsule(tailVol, 8, 5, 15, 8, 13, 3, 2.3, 1.1, crestFn, MAT_MATTE);
-  sculptTaperedCapsule(tailVol, 8, 5, 15, 3, 11, 4, 1.9, 0.9, plumageFn, MAT_MATTE);
-  sculptTaperedCapsule(tailVol, 8, 5, 15, 13, 11, 4, 1.9, 0.9, plumageFn, MAT_MATTE);
-
-  const wingParts = sculptDualFeatheredWingParts(id, vs, 8, 8, {
-    covertA: 0xfacc15,
-    covertB: 0xf59e0b,
-    secondaryA: 0xfef08a,
-    secondaryB: 0xfacc15,
-    primaryA: 0xfef08a,
-    primaryB: 0xf59e0b,
-    emissiveTips: false,
-  });
+  // Uplifted white-fringed reedhorn deer tail
+  const tailVol = new MicroVoxelVolume(11, 16, 14);
+  sculptTaperedCapsule(tailVol, 5, 8, 11, 5, 13, 4, 1.9, 1.1, coatFn, MAT_MATTE);
+  sculptTaperedCapsule(tailVol, 5, 7, 10, 5, 12, 3, 1.5, 0.9, chestCreamFn, MAT_MATTE);
 
   return {
-    rigType: 'biped_avian',
-    hasWings: true,
-    isFlutterWing: true,
-    body: buildCachedMountPart(id, 'body', vs, { x: cx, y: 12, z: 23 }, bodyVol),
-    head: buildCachedMountPart(id, 'head', vs, { x: hx, y: 2, z: 4 }, headVol),
-    limbRear: buildCachedMountPart(id, 'limbRear', vs, { x: 6, y: 24, z: 8 }, legVol),
-    tail: buildCachedMountPart(id, 'tail', vs, { x: 8, y: 5, z: 15 }, tailVol),
-    wings: wingParts,
+    rigType: 'quadruped',
+    hasWings: false,
+    body: buildCachedMountPart(id, 'body', vs, { x: cx, y: 12, z: 26 }, bodyVol),
+    head: buildCachedMountPart(id, 'head', vs, { x: hx, y: 3, z: 4 }, headVol),
+    limbFront: buildCachedMountPart(id, 'limbFront', vs, { x: 5, y: 23, z: 5 }, legVol),
+    limbRear: buildCachedMountPart(id, 'limbRear', vs, { x: 5, y: 23, z: 5 }, legVol),
+    tail: buildCachedMountPart(id, 'tail', vs, { x: 5, y: 8, z: 11 }, tailVol),
     layout: {
-      bodyY: 25 * vs,
-      headPos: { x: 0, y: 29.5 * vs, z: 12.5 * vs },
-      bridleLocal: { x: 0, y: 18 * vs, z: 16 * vs },
-      tailPos: { x: 0, y: 23.5 * vs, z: -13.5 * vs },
-      blPos: { x: -5.2 * vs, y: 24 * vs, z: -1.5 * vs },
-      brPos: { x: 5.2 * vs, y: 24 * vs, z: -1.5 * vs },
-      wingLPos: { x: -6.5 * vs, y: 29.5 * vs, z: 13.0 * vs },
-      wingRPos: { x: 6.5 * vs, y: 29.5 * vs, z: 13.0 * vs },
-      saddlePos: { x: 0, y: 35.0 * vs, z: 0 },
+      bodyY: 24.5 * vs,
+      headPos: { x: 0, y: 29.0 * vs, z: 15.5 * vs },
+      bridleLocal: { x: 0, y: 16.5 * vs, z: 20.5 * vs },
+      tailPos: { x: 0, y: 24.0 * vs, z: -16.5 * vs },
+      flPos: { x: -4.5 * vs, y: 23 * vs, z: 13.5 * vs },
+      frPos: { x: 4.5 * vs, y: 23 * vs, z: 13.5 * vs },
+      blPos: { x: -4.7 * vs, y: 23 * vs, z: -13.5 * vs },
+      brPos: { x: 4.7 * vs, y: 23 * vs, z: -13.5 * vs },
+      saddlePos: { x: 0, y: 34.5 * vs, z: 0 },
       riderSeatOffset: MOUNT_CATALOG[id].riderSeatOffset,
-      reinsPos: { x: 0, y: 39.2 * vs, z: 5.8 * vs },
-      stirrupLPos: { x: -9.0 * vs, y: 22.0 * vs, z: 2.0 * vs },
-      stirrupRPos: { x: 9.0 * vs, y: 22.0 * vs, z: 2.0 * vs },
+      reinsPos: { x: 0, y: 38.8 * vs, z: 6.2 * vs },
+      stirrupLPos: { x: -8.8 * vs, y: 21.5 * vs, z: 2.0 * vs },
+      stirrupRPos: { x: 8.8 * vs, y: 21.5 * vs, z: 2.0 * vs },
     },
   };
 }
@@ -4462,7 +4490,7 @@ export class MountMicroVoxelParticlePool3D {
         grav = 1.45;
         life = 0.72;
         sc = 0.92;
-      } else if (style === 'feather_dust') {
+      } else if (style === 'reed_dust' || style === 'feather_dust') {
         hex = k === 0 ? 0xfacc15 : 0xd6c7b2;
         upVel = 1.35;
         grav = 2.4;
@@ -7259,7 +7287,7 @@ export class MountAndFlightController3D {
         Math.sin(this.yaw),
         Math.cos(this.yaw)
       );
-      return { ok: true, action: 'chocobo_glide_leap', flightMode: this.flightMode };
+      return { ok: true, action: 'reedhorn_glide_leap', flightMode: this.flightMode };
     }
 
     return { ok: false, reason: 'terrestrial_mount_cannot_fly' };
@@ -8205,8 +8233,15 @@ export class MountAndFlightController3D {
     }
 
     if (data.stableRecords && typeof data.stableRecords === 'object') {
+      const normalizedSavedRecords = {};
+      for (const [rawKey, recVal] of Object.entries(data.stableRecords)) {
+        const cid = resolveCanonicalMountId(rawKey);
+        if (cid && MOUNT_CATALOG[cid] && !normalizedSavedRecords[cid]) {
+          normalizedSavedRecords[cid] = recVal;
+        }
+      }
       for (const id of MOUNT_IDS) {
-        const savedRec = data.stableRecords[id];
+        const savedRec = data.stableRecords[id] || normalizedSavedRecords[id];
         const unlocked = this.unlockedMounts.has(id) || Boolean(savedRec?.unlocked);
         if (unlocked) this.unlockedMounts.add(id);
         this.stableRecords[id] = {

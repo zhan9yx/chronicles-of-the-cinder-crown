@@ -16,6 +16,7 @@ import {
 import {
   resolveItemOrDishToVoxelIconId
 } from './VoxelIsometricIconRenderer.js';
+import { resolveTerm } from '../i18n/index.js';
 
 export const OFFLINE_ICON_ATLAS_LOADER = SHARED_ATLAS_MANIFEST_LOADER;
 export const resolveBakedItemAtlasSprite = resolveItemAtlasSprite;
@@ -648,14 +649,14 @@ export const BAKED_OIL_PORTRAIT_META = {
     "bytes": 5840
   },
   "boss_gleam_eyes": {
-    "label": "青眸恶魔闪耀魔眼",
+    "label": resolveTerm('boss.glassray'),
     "race": "demon",
     "gender": "male",
     "role": "boss",
     "bytes": 5890
   },
   "foe_metal_king_slime": {
-    "label": "皇冠金属史莱姆王",
+    "label": resolveTerm('fauna.coinclam'),
     "race": "slime",
     "gender": "neutral",
     "role": "slime",
@@ -985,7 +986,7 @@ export const ISEKAI_POLYCHROME_ICON_META = {
     "bytes": 1424
   },
   "icon_sky_04_monsoon_downpour": {
-    "label": "异界天象：剑湾疾风骤雨",
+    "label": `${resolveTerm('region.longbay_coast')}疾风骤雨`,
     "category": "celestial_badge",
     "format": "voxel_isometric_png_64",
     "bytes": 1580
@@ -1080,7 +1081,7 @@ export const ISEKAI_CAST_PORTRAIT_ATLAS = {
 
 export const ISEKAI_CAST_PORTRAIT_META = {
   "npc_senshi_rockhearth": {
-    "label": "森西·岩炉",
+    "label": resolveTerm('npc.fran_maret'),
     "race": "dwarf",
     "gender": "male",
     "role": "monster_chef",
@@ -1088,7 +1089,7 @@ export const ISEKAI_CAST_PORTRAIT_META = {
     "bytes": 3727
   },
   "npc_laios_ironpot": {
-    "label": "莱奥·铁釜",
+    "label": resolveTerm('npc.otto_renn'),
     "race": "human",
     "gender": "male",
     "role": "captain_fighter",
@@ -1096,7 +1097,7 @@ export const ISEKAI_CAST_PORTRAIT_META = {
     "bytes": 3161
   },
   "npc_marcil_starleaf": {
-    "label": "玛露·星叶",
+    "label": resolveTerm('npc.ruda_pell'),
     "race": "half_elf",
     "gender": "female",
     "role": "arcane_scholar",
@@ -1104,7 +1105,7 @@ export const ISEKAI_CAST_PORTRAIT_META = {
     "bytes": 3518
   },
   "npc_chil_copperlock": {
-    "label": "奇尔·铜锁",
+    "label": resolveTerm('npc.penn_alder'),
     "race": "halfling",
     "gender": "male",
     "role": "master_locksmith",
@@ -1120,7 +1121,7 @@ export const ISEKAI_CAST_PORTRAIT_META = {
     "bytes": 2997
   },
   "npc_dullahan_caius": {
-    "label": "无头骑士杜拉汉·凯乌斯",
+    "label": resolveTerm('npc.kesso_vale'),
     "race": "undead",
     "gender": "male",
     "role": "dullahan_general",
