@@ -116,3 +116,43 @@ export {
   lerpColorHex,
   shadeColorHex,
 } from './VoxelCraftKernel.js';
+
+export {
+  REALM_POLICY_VERSION,
+  REALM_SCOPES,
+  OUTER_WORLD_ACCESS_GRANTS,
+  OUTER_WORLD_ACCESS_GRANT_LIST,
+  SHARED_PUBLIC_HUB_IDS,
+  isSharedPublicHubId,
+  resolveZoneRealmPolicy,
+  issueOuterWorldAccessGrant,
+  revokeOuterWorldAccessGrant,
+  canPeerEnterOuterWorld,
+  evaluatePeerVisibility,
+} from './RealmVisibilityPolicy.js';
+
+export {
+  WORLD_LOOT_AVAILABILITY_SCHEMA_VERSION,
+  DEFAULT_WORLD_SUBSET_RATIOS,
+  TRADE_ELIGIBILITY,
+  classifyRewardTradeEligibility,
+  generateWorldLootAvailability,
+  isRewardAvailableInWorld,
+  filterRewardsForWorld,
+  computeWorldLootOverlapMetrics,
+} from './WorldLootAvailability.js';
+
+export {
+  PERSONAL_JOURNAL_MODE,
+  JOURNAL_EMPTY_PROMPT_ZH,
+  PERSONAL_JOURNAL_POLICY,
+  JOURNAL_FORBIDDEN_CHECKLIST_KEYS,
+  JOURNAL_FORBIDDEN_CHECKLIST_PATTERNS,
+  JOURNAL_CATEGORY_LABELS_ZH,
+  JOURNAL_CATEGORY_ORDER,
+  normalizeJournalCategory,
+  isExperiencedJournalEntry,
+  stripChecklistFieldsDeep,
+  buildPersonalTravelJournalView,
+  assertNoChecklistLeak,
+} from './DiscoveryJournalRules.js';

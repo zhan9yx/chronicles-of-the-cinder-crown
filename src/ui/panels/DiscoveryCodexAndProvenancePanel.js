@@ -1,13 +1,14 @@
 /**
  * @file src/ui/panels/DiscoveryCodexAndProvenancePanel.js
- * Wave 8 (W8-B6-10): Account-Wide Cross-World Shared《探索见闻录》(DiscoveryCodex),
- * Rare Item《来源铭刻》Inspection Card (`formatProvenanceSummary`), Durable `ClaimBox`
- * Pending List, and Stargazing / Divination Omen Bar (`getPublicFortuneView`).
+ * Local Wave 9 (`L9-3`): Warm Aged Parchment Travel Journal (`行旅手札`),
+ * Wax-Seal Item Provenance Inspection (`器物铭刻`), Sleek Pending Box (`待领匣`),
+ * and Qualitative Astrolabe Omen Medallion (`getPublicFortuneView`).
  *
- * CRITICAL PRIVACY INVARIANT:
+ * CRITICAL INVARIANTS:
  * - Strictly calls `getPublicFortuneView()` from `src/core/HiddenLuckService.js`.
- * - 100% FORBIDS rendering or serializing any raw `hiddenFortune` numbers (`baseLuck`,
- *   `karmaStreak`, `blessingShift`, `fateTurbulence`, `misfortuneDebt`, etc.) in DOM or text.
+ * - 100% FORBIDS rendering or serializing any raw `hiddenFortune` numbers or keys.
+ * - ZERO checklist or lit-vs-unlit encyclopedia chrome or zero-count category badges.
+ * - Renders ONLY actually experienced traveler notes.
  */
 
 import { getPublicFortuneView } from '../../core/HiddenLuckService.js';
@@ -15,7 +16,7 @@ import { formatProvenanceSummary } from '../../core/RewardCatalog.js';
 import { renderGlyphSvg } from '../glyphs/index.js';
 
 export const CODEX_DISCOVERY_CATEGORIES_5 = Object.freeze([
-  Object.freeze({ id: 'all', labelZh: '全部见闻' }),
+  Object.freeze({ id: 'all', labelZh: '全部' }),
   Object.freeze({ id: 'encounters', labelZh: '奇遇' }),
   Object.freeze({ id: 'ecology', labelZh: '生态' }),
   Object.freeze({ id: 'landmarks', labelZh: '风物' }),
@@ -24,19 +25,22 @@ export const CODEX_DISCOVERY_CATEGORIES_5 = Object.freeze([
 ]);
 
 export const CLAIM_BOX_REASON_LABELS_ZH = Object.freeze({
-  inventory_full: '行囊满溢暂存',
-  offline_grant: '离线补发投递',
-  cross_world_settlement: '跨界结算投递',
-  witness_commemorative: '同行见证纪念',
+  inventory_full: '行囊满溢',
+  offline_grant: '离线投递',
+  cross_world_settlement: '跨界结算',
+  witness_commemorative: '同行纪念',
 });
 
-const OMEN_FLAVOR_SUBTITLE_BY_BAND = Object.freeze({
-  quiet_stars: '星轨平和，宜耕作酿造与稳步经营',
-  warm_breeze: '微风拂林，街巷闲谈易遇良师熟客',
-  keen_wind: '山道风起，岔路与远港隐现新机缘',
-  gilded_omen: '吉兆鎏金，近期易逢稀世奇遇与名匠',
-  storm_shadow: '暗云压境，前路多波折却暗藏险中奇珍',
+const CATEGORY_SEAL_META = Object.freeze({
+  encounters: Object.freeze({ glyphId: 'ui.compass', toneClass: '' }),
+  ecology: Object.freeze({ glyphId: 'craft.farming', toneClass: 'crpg-wax-seal--amber' }),
+  landmarks: Object.freeze({ glyphId: 'ui.map', toneClass: '' }),
+  culinary: Object.freeze({ glyphId: 'tab.culinary', toneClass: 'crpg-wax-seal--amber' }),
+  crafts: Object.freeze({ glyphId: 'craft.smithing', toneClass: '' }),
 });
+
+const ASTROLABE_ICON_SVG =
+  '<svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.3" /><circle cx="10" cy="10" r="3.4" stroke="currentColor" stroke-width="1.2" /><path d="M10 1.8V4.2M10 15.8V18.2M1.8 10H4.2M15.8 10H18.2M4.4 4.4L6.3 6.3M13.7 13.7L15.6 15.6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" /></svg>';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -64,14 +68,13 @@ function buildDefaultCodexEntriesFromSummary(codexSummary = {}) {
     for (const rec of Object.values(codexSummary.entriesById)) {
       if (!rec || typeof rec !== 'object') continue;
       const cat = normalizeCodexCategoryId(rec.category);
+      const originLabel = rec.firstOriginWorldName || rec.metadata?.originWorldName || '';
       entries.push({
         entryId: rec.discoveryId || rec.entryId || rec.titleZh || 'entry',
         category: cat,
-        titleZh: rec.titleZh || rec.titleKey || rec.discoveryId || '未命名见闻',
+        titleZh: rec.titleZh || rec.titleKey || rec.discoveryId || '行旅笔记',
         summaryZh: rec.summaryZh || rec.metadata?.summaryZh || '',
-        originNoteZh: rec.firstOriginWorldId
-          ? `首见世界：${rec.firstOriginWorldId}（仅图鉴记录，不重复发放唯一奖励）`
-          : '已载入跨世界账号见闻录（仅图鉴展示）',
+        originNoteZh: originLabel ? `初见于${originLabel}` : '行旅亲历',
       });
     }
   }
@@ -82,17 +85,17 @@ function buildDefaultCodexEntriesFromSummary(codexSummary = {}) {
       entries.push({
         entryId: `${category}:${rawId}`,
         category,
-        titleZh: `${prefixLabelZh}：${rawId}`,
-        originNoteZh: '已载入跨世界账号见闻录',
+        titleZh: `${prefixLabelZh}·${rawId}`,
+        originNoteZh: '行旅亲历',
       });
     }
   };
 
-  pushItems(codexSummary.discoveredEncounterFamilyIds, 'encounters', '奇遇卷宗');
-  pushItems(codexSummary.discoveredCreatureFamilyIds, 'ecology', '生态谱系');
-  pushItems(codexSummary.discoveredBiomeIds, 'landmarks', '山河风物');
-  pushItems(codexSummary.discoveredRecipeIds, 'culinary', '招牌名菜');
-  pushItems(codexSummary.discoveredRewardDefinitionIds, 'crafts', '传世手作');
+  pushItems(codexSummary.discoveredEncounterFamilyIds, 'encounters', '奇遇');
+  pushItems(codexSummary.discoveredCreatureFamilyIds, 'ecology', '生态');
+  pushItems(codexSummary.discoveredBiomeIds, 'landmarks', '风物');
+  pushItems(codexSummary.discoveredRecipeIds, 'culinary', '名菜');
+  pushItems(codexSummary.discoveredRewardDefinitionIds, 'crafts', '手作');
   return entries;
 }
 
@@ -105,10 +108,13 @@ export function assertZeroHiddenFortuneLeakage(htmlString, rawFortune = null) {
   const forbiddenTokens = [
     'hiddenFortune',
     'baseLuck',
+    'effectiveLuck',
     'karmaStreak',
+    'karmaEcho',
     'blessingShift',
     'fateTurbulence',
     'misfortuneDebt',
+    'pityCounters',
     'explorationAttunement',
     'craftSerendipity',
     'ecologicalHarmony',
@@ -137,7 +143,7 @@ export function renderProvenanceInspectionCardHtml(stamp, options = {}) {
   if (!stamp || typeof stamp !== 'object') {
     return `
       <div class="w8-provenance-card is-empty">
-        <p class="w8-empty-box">点选任意带有来源铭刻的传世器物、良种母株或待领箱条目，即可检视其王历纪事与世界铭文。</p>
+        <p class="w8-folio-empty">点选铭刻器物以阅其渊源。</p>
       </div>
     `;
   }
@@ -147,49 +153,34 @@ export function renderProvenanceInspectionCardHtml(stamp, options = {}) {
     definition: options.definition || null,
   });
 
-  const materialTraitZh =
-    options.materialTraitZh ||
-    options.definition?.descriptionZh ||
-    (stamp.isOffspring
-      ? '经本界苗圃嫁接选育的优良子代，保留母本抗逆特征与培育者署名。'
-      : '器表留有手作锻纹与温润包浆，内侧錾刻唯一短种子摘要与王历铭文。');
-
   const currentOwnerDisplay =
-    stamp.currentOwnerDisplayName || stamp.firstOwnerDisplayName || '当前护照持有人';
+    stamp.currentOwnerDisplayName || stamp.firstOwnerDisplayName || '当前行者';
 
   return `
     <article class="w8-provenance-card" data-provenance-instance="${escapeHtml(stamp.instanceId)}">
       <header class="w8-provenance-header">
-        <div>
-          <span class="w8-kicker-label">稀有物来源铭刻检视卡</span>
+        <div class="w8-provenance-head-left">
+          <span class="crpg-wax-seal">${renderGlyphSvg('tab.keys_relics', { size: 15, className: 'w8-inline-glyph' })}</span>
           <h4 class="w8-provenance-title">${escapeHtml(summary.titleLine)}</h4>
         </div>
-        <span class="w8-pill-badge is-gold">${escapeHtml(summary.trustBadgeText)}</span>
+        <span class="crpg-wax-badge crpg-wax-badge--amber">${escapeHtml(summary.trustBadgeText)}</span>
       </header>
 
-      <p class="w8-provenance-material">${escapeHtml(materialTraitZh)}</p>
+      <div class="w8-provenance-traits">
+        <span class="w8-parchment-chip">${escapeHtml(summary.originLine)}</span>
+        <span class="w8-parchment-chip">首持·${escapeHtml(stamp.firstOwnerDisplayName)}</span>
+        <span class="w8-parchment-chip">现持·${escapeHtml(currentOwnerDisplay)}</span>
+      </div>
 
       <dl class="w8-provenance-dl">
         <div class="w8-dl-row">
-          <dt>王历取得纪事</dt>
+          <dt>所得纪事</dt>
           <dd>${escapeHtml(summary.acquiredLine)} | ${escapeHtml(summary.sourceLine)}</dd>
-        </div>
-        <div class="w8-dl-row">
-          <dt>出自世界与短印</dt>
-          <dd>${escapeHtml(summary.originLine)}</dd>
-        </div>
-        <div class="w8-dl-row">
-          <dt>首位持有人</dt>
-          <dd>${escapeHtml(stamp.firstOwnerDisplayName)}</dd>
-        </div>
-        <div class="w8-dl-row">
-          <dt>现持有人</dt>
-          <dd>${escapeHtml(currentOwnerDisplay)}</dd>
         </div>
         ${
           summary.lineageLine
             ? `<div class="w8-dl-row">
-                <dt>匠造与血统谱系</dt>
+                <dt>匠造谱系</dt>
                 <dd>${escapeHtml(summary.lineageLine)}</dd>
               </div>`
             : ''
@@ -203,65 +194,87 @@ export function renderDiscoveryCodexAndProvenancePanelHtml(input = {}) {
   const passport = input.passport || input.activePassport || null;
   const rawCat = input.activeCategory || input.selectedCategory || 'all';
   const normCat = rawCat === 'all' ? 'all' : normalizeCodexCategoryId(rawCat);
-  const activeCategory = CODEX_DISCOVERY_CATEGORIES_5.some((c) => c.id === normCat)
-    ? normCat
-    : 'all';
 
   // 1. Strictly qualitative public omen view via HiddenLuckService.getPublicFortuneView
   const publicOmen = getPublicFortuneView(passport?.hiddenFortune || input.hiddenFortune || null, {
     sourceTone: input.omenSourceTone || 'fortune_teller',
     i18n: input.i18n,
   });
-  const omenFlavorSubtitle =
-    OMEN_FLAVOR_SUBTITLE_BY_BAND[publicOmen.omenBand] || OMEN_FLAVOR_SUBTITLE_BY_BAND.quiet_stars;
 
-  // 2. DiscoveryCodex entries across the 5 canonical categories
+  // 2. Experienced-only travel journal entries (STRICT ZERO-CHECKLIST RENDERING)
   const customEntries = Array.isArray(input.codexEntries) ? input.codexEntries : [];
   const summaryEntries = buildDefaultCodexEntriesFromSummary(input.discoveryCodex || {});
   const mergedEntries = [...customEntries, ...summaryEntries];
+
+  const populatedCategories = CODEX_DISCOVERY_CATEGORIES_5.filter(
+    (cat) => cat.id !== 'all' && mergedEntries.some((e) => e.category === cat.id)
+  );
+
+  let activeCategory = 'all';
+  if (normCat !== 'all' && populatedCategories.some((c) => c.id === normCat)) {
+    activeCategory = normCat;
+  } else if (populatedCategories.length === 1) {
+    activeCategory = populatedCategories[0].id;
+  }
 
   const filteredEntries =
     activeCategory === 'all'
       ? mergedEntries
       : mergedEntries.filter((e) => e.category === activeCategory);
 
-  const categoryTabsHtml = CODEX_DISCOVERY_CATEGORIES_5.map((cat) => {
-    const isCurrent = cat.id === activeCategory;
-    const count =
-      cat.id === 'all'
-        ? mergedEntries.length
-        : mergedEntries.filter((e) => e.category === cat.id).length;
-    return `
-      <button
-        type="button"
-        class="w8-subtab-btn ${isCurrent ? 'is-active' : ''}"
-        data-w8-action="filter-codex-category"
-        data-codex-category="${escapeHtml(cat.id)}"
-      >${escapeHtml(cat.labelZh)}（${count}）</button>
+  // Render filter ribbons ONLY for populated categories (ZERO zero-count tabs, ZERO numbers in parens)
+  let categoryRibbonHtml = '';
+  if (populatedCategories.length >= 1) {
+    const chips = [];
+    if (populatedCategories.length >= 2) {
+      chips.push(`
+        <button
+          type="button"
+          class="w8-subtab-btn ${activeCategory === 'all' ? 'is-active' : ''}"
+          data-w8-action="filter-codex-category"
+          data-codex-category="all"
+        >全部</button>
+      `);
+    }
+    for (const cat of populatedCategories) {
+      const isCurrent = cat.id === activeCategory;
+      chips.push(`
+        <button
+          type="button"
+          class="w8-subtab-btn ${isCurrent ? 'is-active' : ''}"
+          data-w8-action="filter-codex-category"
+          data-codex-category="${escapeHtml(cat.id)}"
+        >${escapeHtml(cat.labelZh)}</button>
+      `);
+    }
+    categoryRibbonHtml = `
+      <nav class="w8-subtabs-row" aria-label="手札分类">
+        ${chips.join('')}
+      </nav>
     `;
-  }).join('');
+  }
 
   const codexEntriesHtml =
     filteredEntries.length === 0
-      ? `<div class="w8-empty-box">当前分类尚无见闻记录。周游不同种子世界结识奇遇、品尝酒馆名菜或培育良种即可充实见闻。</div>`
-      : filteredEntries
-          .map(
-            (entry) => `
-          <div class="w8-codex-entry-card" data-codex-entry="${escapeHtml(entry.entryId || entry.titleZh)}">
-            <div class="w8-card-head">
-              <strong>${escapeHtml(entry.titleZh)}</strong>
-              <span class="w8-pill-badge">${escapeHtml(
-                CODEX_DISCOVERY_CATEGORIES_5.find((c) => c.id === entry.category)?.labelZh || '见闻'
-              )}</span>
-            </div>
-            ${entry.summaryZh ? `<p class="w8-card-desc">${escapeHtml(entry.summaryZh)}</p>` : ''}
-            <div class="w8-card-meta-row">
-              <span>${escapeHtml(entry.originNoteZh || '账号跨世界共享图鉴记录')}</span>
-            </div>
-          </div>
-        `
-          )
-          .join('');
+      ? '<p class="w8-folio-empty">行旅伊始，尚未落笔。</p>'
+      : `<div class="w8-codex-grid">${filteredEntries
+          .map((entry) => {
+            const catMeta = CATEGORY_SEAL_META[entry.category] || CATEGORY_SEAL_META.encounters;
+            const catLabel =
+              CODEX_DISCOVERY_CATEGORIES_5.find((c) => c.id === entry.category)?.labelZh || '手札';
+            const noteLine = entry.summaryZh || entry.originNoteZh || '行旅亲历';
+            return `
+              <article class="w8-codex-entry-card" data-codex-entry="${escapeHtml(entry.entryId || entry.titleZh)}">
+                <div class="w8-codex-note-head">
+                  <span class="crpg-wax-seal ${catMeta.toneClass}">${renderGlyphSvg(catMeta.glyphId, { size: 15, className: 'w8-inline-glyph' })}</span>
+                  <strong class="w8-codex-note-title">${escapeHtml(entry.titleZh)}</strong>
+                  <span class="crpg-wax-badge ${catMeta.toneClass ? 'crpg-wax-badge--amber' : ''}">${escapeHtml(catLabel)}</span>
+                </div>
+                <p class="w8-codex-note-line">${escapeHtml(noteLine)}</p>
+              </article>
+            `;
+          })
+          .join('')}</div>`;
 
   // 3. Collect provenance-bearing items from passport inventory + claimBox + explicit inspectedStamp
   const invItemsWithProvenance = Array.isArray(passport?.possessions?.inventory)
@@ -280,9 +293,13 @@ export function renderDiscoveryCodexAndProvenancePanelHtml(input = {}) {
     if (wantedInstId) {
       const hitInv = invItemsWithProvenance.find((it) => it.instanceId === wantedInstId);
       const hitClaim = claimBoxList.find(
-        (c) => c.itemInstance?.instanceId === wantedInstId || c.provenance?.instanceId === wantedInstId || c.claimEntryId === wantedInstId
+        (c) =>
+          c.itemInstance?.instanceId === wantedInstId ||
+          c.provenance?.instanceId === wantedInstId ||
+          c.claimEntryId === wantedInstId
       );
-      activeStamp = hitInv?.provenance || hitClaim?.provenance || hitClaim?.itemInstance?.provenance || null;
+      activeStamp =
+        hitInv?.provenance || hitClaim?.provenance || hitClaim?.itemInstance?.provenance || null;
     }
     if (!activeStamp && invItemsWithProvenance.length > 0) {
       activeStamp = invItemsWithProvenance[0].provenance;
@@ -297,7 +314,6 @@ export function renderDiscoveryCodexAndProvenancePanelHtml(input = {}) {
       ? ''
       : `
         <div class="w8-provenance-picker">
-          <span class="w8-sub-label">行囊已铭刻器物：</span>
           ${invItemsWithProvenance
             .map((it) => {
               const title = it.nameZh || it.provenance?.itemDisplayName || it.definitionId;
@@ -315,22 +331,25 @@ export function renderDiscoveryCodexAndProvenancePanelHtml(input = {}) {
         </div>
       `;
 
+  const pendingClaimCount = claimBoxList.filter((c) => c.status === 'pending').length;
+
   const claimBoxHtml =
     claimBoxList.length === 0
-      ? `<div class="w8-empty-box">持久领取箱（ClaimBox）当前无待领物品；行囊满溢或跨世界结算的奖励会自动安全暂存于此。</div>`
+      ? '<div class="w8-empty-box">待领匣尚空。</div>'
       : claimBoxList
           .map((entry) => {
             const title =
               entry.itemInstance?.nameZh ||
               entry.provenance?.itemDisplayName ||
               entry.rewardDefinitionId;
-            const reasonZh = CLAIM_BOX_REASON_LABELS_ZH[entry.reason] || '安全暂存投递';
+            const reasonZh = CLAIM_BOX_REASON_LABELS_ZH[entry.reason] || '暂存投递';
             const isPending = entry.status === 'pending';
             return `
               <div class="w8-claim-row" data-claim-entry="${escapeHtml(entry.claimEntryId)}">
                 <div class="w8-claim-info">
+                  <span class="w8-glyph-wrap">${renderGlyphSvg('ui.inventory', { size: 15, className: 'w8-inline-glyph' })}</span>
                   <strong>${escapeHtml(title)}</strong>
-                  <span>投递原因：${escapeHtml(reasonZh)} | 状态：${isPending ? '待领取' : '已领取'}</span>
+                  <span class="w8-pill-badge">${escapeHtml(reasonZh)}</span>
                 </div>
                 <div class="w8-claim-actions">
                   ${
@@ -340,7 +359,7 @@ export function renderDiscoveryCodexAndProvenancePanelHtml(input = {}) {
                           class="w8-bronze-btn is-secondary"
                           data-w8-action="inspect-provenance"
                           data-instance-id="${escapeHtml(entry.provenance.instanceId)}"
-                        >检视铭刻</button>`
+                        >铭刻</button>`
                       : ''
                   }
                   ${
@@ -350,8 +369,8 @@ export function renderDiscoveryCodexAndProvenancePanelHtml(input = {}) {
                           class="w8-bronze-btn"
                           data-w8-action="claim-box-entry"
                           data-claim-entry-id="${escapeHtml(entry.claimEntryId)}"
-                        >领取入袋</button>`
-                      : '<span class="w8-pill-badge">已入袋</span>'
+                        >领取</button>`
+                      : '<span class="w8-pill-badge">已领</span>'
                   }
                 </div>
               </div>
@@ -361,39 +380,31 @@ export function renderDiscoveryCodexAndProvenancePanelHtml(input = {}) {
 
   return `
     <div class="w8-panel-root" data-w8-panel="discovery-codex-and-provenance">
-      <section class="w8-omen-banner" data-omen-band="${escapeHtml(publicOmen.omenBand)}" aria-label="观星与占卜征兆栏">
+      <section class="w8-omen-banner" data-omen-band="${escapeHtml(publicOmen.omenBand)}" aria-label="星兆占象">
         <div class="w8-omen-head">
-          <span class="w8-glyph-wrap">${renderGlyphSvg('ui.deduction', { size: 18, className: 'w8-inline-glyph' })}</span>
-          <span class="w8-kicker-label">观星台夜占征兆</span>
+          <span class="w8-astrolabe-medallion">${ASTROLABE_ICON_SVG}</span>
           <strong class="w8-omen-title">${escapeHtml(publicOmen.labelText)}</strong>
-          <span class="w8-pill-badge is-gold">${escapeHtml(omenFlavorSubtitle)}</span>
         </div>
         <p class="w8-omen-reading">${escapeHtml(publicOmen.readingText)}</p>
       </section>
 
-      <section class="w8-panel-section">
+      <section class="w8-panel-section crpg-parchment-folio">
         <header class="w8-section-header">
           <div class="w8-section-title">
             <span class="w8-glyph-wrap">${renderGlyphSvg('ui.journal', { size: 18, className: 'w8-inline-glyph' })}</span>
-            <h3>账号共享《探索见闻录》</h3>
+            <h3>行旅手札</h3>
           </div>
-          <span class="w8-rule-note">跨世界共享图鉴纪事，不重复发放世界唯一奖励</span>
+          ${categoryRibbonHtml}
         </header>
-        <nav class="w8-subtabs-row" aria-label="探索见闻录分类">
-          ${categoryTabsHtml}
-        </nav>
-        <div class="w8-codex-grid">
-          ${codexEntriesHtml}
-        </div>
+        ${codexEntriesHtml}
       </section>
 
-      <section class="w8-panel-section">
+      <section class="w8-panel-section crpg-parchment-folio">
         <header class="w8-section-header">
           <div class="w8-section-title">
             <span class="w8-glyph-wrap">${renderGlyphSvg('tab.keys_relics', { size: 18, className: 'w8-inline-glyph' })}</span>
-            <h3>稀有物《来源铭刻》检视台</h3>
+            <h3>器物铭刻</h3>
           </div>
-          <span class="w8-section-count">短印摘要防泄密保护已开启</span>
         </header>
         ${selectableProvenanceSelectorHtml}
         ${renderProvenanceInspectionCardHtml(activeStamp, {
@@ -407,9 +418,9 @@ export function renderDiscoveryCodexAndProvenancePanelHtml(input = {}) {
         <header class="w8-section-header">
           <div class="w8-section-title">
             <span class="w8-glyph-wrap">${renderGlyphSvg('ui.inventory', { size: 18, className: 'w8-inline-glyph' })}</span>
-            <h3>持久领取箱（ClaimBox）待领列表</h3>
+            <h3>待领匣</h3>
           </div>
-          <span class="w8-section-count">待领 ${claimBoxList.filter((c) => c.status === 'pending').length} 件</span>
+          ${pendingClaimCount > 0 ? `<span class="w8-pill-badge is-wax">${pendingClaimCount} 件待领</span>` : ''}
         </header>
         <div class="w8-claimbox-list">
           ${claimBoxHtml}

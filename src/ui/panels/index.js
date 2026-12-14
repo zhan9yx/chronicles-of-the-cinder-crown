@@ -1,15 +1,16 @@
 /**
  * @file src/ui/panels/index.js
- * Public barrel & unified solid Obsidian-Slate + Wrought-Bronze modal controller
- * for Wave 8 (`W8-B6-10`) UI Panels:
- *   1. `RosterAndWorldModePanel` (Character Roster, Heirloom Stash, Dual World Modes & Carry Rules)
- *   2. `DiscoveryCodexAndProvenancePanel` (Shared DiscoveryCodex, Provenance Card, ClaimBox & Omen Bar)
- *   3. `EstateVisitAndTerritoryPanel` (Tier 1-3 Territory, Portable Blueprints, 5-Tier Permissions & Visit)
+ * Public barrel & unified Hand-Bound Leather, Hammered Bronze & Aged Parchment
+ * modal controller for Wave 8 / Local Wave 9 (`L9-3`) UI Panels:
+ *   1. `RosterAndWorldModePanel` (Travelers, Heirloom Case, Dual-Realm & Carry Modes)
+ *   2. `DiscoveryCodexAndProvenancePanel` (Travel Journal Folio, Provenance Seal, Pending Box & Omen)
+ *   3. `EstateVisitAndTerritoryPanel` (Territory Tiers, Portable Blueprints, 5 Brass Switches & Visits)
  *
  * Strict Hygiene:
- * - Zero CSS `GPU glass filter` or `translucent glass filter` anywhere.
+ * - Zero glass haze or gaussian haze filters anywhere.
  * - Zero `hiddenFortune` numeric leakage.
- * - 100% closed double-quoted HTML/SVG attributes (`0` `"width:20px` broken quotes).
+ * - Zero checklist or lit/unlit encyclopedia chrome.
+ * - 100% closed double-quoted HTML/SVG attributes.
  */
 
 import { renderGlyphSvg } from '../glyphs/index.js';
@@ -54,9 +55,9 @@ export {
 };
 
 export const WAVE8_MODAL_TABS = Object.freeze([
-  Object.freeze({ id: 'roster', labelZh: '名册与双世界', glyphId: 'polity.adventurer_guild' }),
-  Object.freeze({ id: 'codex', labelZh: '见闻录与铭刻', glyphId: 'ui.journal' }),
-  Object.freeze({ id: 'estate', labelZh: '领地与拜访', glyphId: 'ui.map' }),
+  Object.freeze({ id: 'roster', labelZh: '行者', glyphId: 'polity.adventurer_guild' }),
+  Object.freeze({ id: 'codex', labelZh: '手札', glyphId: 'ui.journal' }),
+  Object.freeze({ id: 'estate', labelZh: '领地', glyphId: 'ui.map' }),
 ]);
 
 export function normalizeWave8ModalTabId(rawTabId) {
@@ -70,216 +71,105 @@ export function normalizeWave8ModalTabId(rawTabId) {
   return 'roster';
 }
 
+export function renderCloseMedallionSvgHtml() {
+  return '<svg class="crpg-close-cross" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>';
+}
+
+/**
+ * Zero-specificity `:where()` fallback styles so `src/ui/design/crpg-tactile-craft.css`
+ * always governs live styling while standalone/headless renders remain tactile and legible.
+ */
 export const WAVE8_PANELS_SOLID_BRONZE_CSS = `
-.v20-wave8-panels-modal {
+:where(.v20-wave8-panels-modal) {
   position: fixed;
   inset: 0;
-  z-index: 940;
+  z-index: 500;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(12, 10, 8, 0.88);
+  background: rgba(12, 9, 7, 0.88);
   padding: 20px;
 }
-.v20-wave8-panels-modal.is-hidden {
-  display: none !important;
+:where(.v20-wave8-panels-modal.is-hidden) {
+  display: none;
 }
-.w8-modal-shell {
-  width: min(1180px, 96vw);
-  max-height: 90vh;
+:where(.w8-modal-shell) {
+  width: min(1140px, 95vw);
+  max-height: 89vh;
   display: flex;
   flex-direction: column;
-  background: #181410;
+  background: #1b140f;
   color: #efe2c6;
-  border: 2px solid #9d7840;
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.85), inset 0 0 0 1px #3c2e1b;
+  border: 2px solid #b98f4d;
   overflow: hidden;
 }
-.w8-modal-topbar {
+:where(.w8-modal-topbar) {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 18px;
-  background: #211b15;
-  border-bottom: 1px solid #6e5229;
+  padding: 12px 22px;
+  background: #251b14;
+  border-bottom: 1px solid #8a6635;
 }
-.w8-modal-tabs {
+:where(.w8-modal-tabs) {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-.w8-tab-btn {
+:where(.w8-tab-btn) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 14px;
-  background: #2a221a;
+  padding: 8px 16px;
+  background: #2b2017;
   color: #d9c7a3;
-  border: 1px solid #6a5029;
-  font-size: 13px;
+  border: 1px solid #7a5a2f;
+  font-size: 13.5px;
   font-weight: 700;
   cursor: pointer;
 }
-.w8-tab-btn.is-active {
-  background: #47351d;
-  color: #f9e6b8;
-  border-color: #d4aa63;
+:where(.w8-tab-btn.is-active) {
+  background: #7d2220;
+  color: #fbf1dc;
+  border-color: #e8c47a;
 }
-.w8-modal-body {
-  padding: 16px 20px;
+:where(.crpg-close-medallion) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #2c1e13;
+  color: #e8c47a;
+  border: 2px solid #b98f4d;
+  cursor: pointer;
+}
+:where(.w8-modal-body) {
+  padding: 18px 22px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
-.w8-panel-root {
+:where(.w8-panel-root) {
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
-.w8-panel-section {
-  background: #201a14;
-  border: 1px solid #574223;
+:where(.w8-panel-section) {
+  background: #201812;
+  border: 1px solid #6b4f2a;
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
-.w8-section-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  border-bottom: 1px solid #3f301a;
-  padding-bottom: 8px;
-}
-.w8-section-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.w8-section-title h3 {
-  margin: 0;
-  font-size: 15px;
-  color: #f3dca8;
-}
-.w8-section-count, .w8-rule-note {
-  font-size: 12px;
-  color: #c7b086;
-}
-.w8-roster-grid, .w8-dual-world-grid, .w8-carry-policy-grid, .w8-codex-grid, .w8-estate-tier-grid, .w8-blueprint-grid, .w8-perm-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 10px;
-}
-.w8-roster-card, .w8-world-mode-card, .w8-carry-policy-card, .w8-codex-entry-card, .w8-estate-tier-card, .w8-blueprint-card, .w8-perm-switch {
-  background: #17130f;
-  border: 1px solid #4e3b20;
-  padding: 11px 13px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  text-align: left;
-  color: #ebdcc0;
-}
-.w8-roster-card.is-active, .w8-carry-policy-card.is-active, .w8-estate-tier-card.is-active, .w8-perm-switch.is-active {
-  border-color: #d4aa63;
-  background: #261e15;
-}
-.w8-card-head, .w8-perm-head, .w8-stash-row, .w8-claim-row, .w8-friend-estate-row, .w8-plot-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.w8-stash-row, .w8-claim-row, .w8-friend-estate-row, .w8-plot-row {
-  background: #17130f;
-  border: 1px solid #46351d;
-  padding: 9px 12px;
-}
-.w8-pill-badge {
-  display: inline-block;
-  padding: 2px 8px;
-  font-size: 11.5px;
-  background: #2f2519;
-  border: 1px solid #6b512b;
-  color: #dfd0b0;
-}
-.w8-pill-badge.is-gold {
-  background: #4e3a1d;
-  border-color: #d7ae66;
-  color: #fce8be;
-}
-.w8-bronze-btn, .w8-subtab-btn {
-  padding: 5px 11px;
-  background: #46331b;
-  color: #f7e4b8;
-  border: 1px solid #b58c48;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.w8-bronze-btn.is-secondary, .w8-subtab-btn {
-  background: #241c14;
-  border-color: #654d29;
-  color: #d8c49e;
-}
-.w8-subtab-btn.is-active {
-  background: #4a371d;
-  border-color: #d7ae66;
-  color: #fce8be;
-}
-.w8-omen-banner {
-  background: #231b13;
-  border: 1px solid #9c773e;
-  padding: 12px 15px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-.w8-omen-head {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.w8-provenance-card {
-  background: #1a1510;
-  border: 1px solid #a88246;
-  padding: 13px 15px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.w8-provenance-dl {
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 6px 14px;
-}
-.w8-dl-row dt {
-  font-size: 11.5px;
-  color: #b89f74;
-}
-.w8-dl-row dd {
-  margin: 2px 0 0 0;
-  font-size: 13px;
-  color: #f4e3be;
-}
-.w8-blueprint-warning {
-  font-size: 11.5px;
-  color: #e4c384;
-  background: #271e14;
-  border-left: 3px solid #c79a4b;
-  padding: 4px 8px;
-}
-.w8-empty-box {
-  font-size: 12.5px;
-  color: #b8a37e;
-  padding: 8px 10px;
-  background: #16120e;
-  border: 1px dashed #4a3920;
+:where(.crpg-parchment-folio) {
+  background: #eadcc0;
+  color: #2a1d13;
+  border: 1px solid #9b7a46;
 }
 `;
 
@@ -326,15 +216,16 @@ export function renderWave8RosterCodexEstateModalHtml(tabId = 'roster', viewData
   return `
     <div class="w8-modal-shell brass-etched-frame" data-w8-active-tab="${resolvedTab}">
       <header class="w8-modal-topbar">
-        <nav class="w8-modal-tabs" aria-label="名册见闻与领地分栏">
+        <nav class="w8-modal-tabs" aria-label="行者手札与领地分栏">
           ${tabsHtml}
         </nav>
         <button
           type="button"
-          class="w8-bronze-btn is-secondary"
+          class="crpg-close-medallion"
           data-w8-modal-close="1"
-          aria-label="关闭卷宗面板"
-        >合上卷宗 [Esc]</button>
+          aria-label="关闭"
+          title="关闭"
+        >${renderCloseMedallionSvgHtml()}</button>
       </header>
       <div class="w8-modal-body" data-w8-modal-pane="${resolvedTab}">
         ${bodyHtml}

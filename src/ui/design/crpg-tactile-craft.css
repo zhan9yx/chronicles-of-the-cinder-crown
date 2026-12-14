@@ -1,0 +1,1226 @@
+/* ============================================================================
+ * @file src/ui/design/crpg-tactile-craft.css
+ * Local Wave 9 (L9-3): Bespoke Hand-Bound Leather, Hammered Bronze & Aged
+ * Parchment Tactile CRPG Visual Language.
+ *
+ * Strict Engineering & Art Invariants:
+ * - 100% opaque layered materials; ZERO glass haze or gaussian haze filters.
+ * - ZERO forced-priority overrides; ZERO out-of-budget z-index (0..800).
+ * - ZERO Unicode emoji; ZERO spaced middle-dot separators.
+ * ============================================================================ */
+
+/* ----------------------------------------------------------------------------
+ * 1. Sculpted Circular Hammered-Bronze Close Medallion (.crpg-close-medallion)
+ * ---------------------------------------------------------------------------- */
+.crpg-close-medallion {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  appearance: none;
+  -webkit-appearance: none;
+  background:
+    radial-gradient(circle at 32% 26%, #563e23 0%, #2c1e13 56%, #160f09 100%);
+  border: 2px solid var(--cc-bronze-burnished, #b98f4d);
+  color: var(--cc-bronze-gleam, #e8c47a);
+  box-shadow:
+    inset 0 0 0 2px #140e09,
+    inset 0 1px 0 rgba(255, 232, 180, 0.42),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.72),
+    0 3px 10px rgba(0, 0, 0, 0.74);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 130ms ease, border-color 140ms ease, color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+}
+
+.crpg-close-medallion::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  border: 1px solid rgba(232, 196, 122, 0.36);
+  pointer-events: none;
+}
+
+.crpg-close-medallion .crpg-close-cross {
+  width: 15px;
+  height: 15px;
+  display: block;
+  pointer-events: none;
+  transition: transform 140ms ease;
+}
+
+.crpg-close-medallion:hover {
+  background:
+    radial-gradient(circle at 34% 28%, #9f2e2b 0%, #631817 65%, #370c0b 100%);
+  border-color: #f3ce82;
+  color: #fff6e2;
+  box-shadow:
+    inset 0 0 0 2px #2a0a09,
+    inset 0 1px 0 rgba(255, 235, 192, 0.52),
+    0 4px 12px rgba(0, 0, 0, 0.82);
+  transform: translateY(-1px) scale(1.04);
+}
+
+.crpg-close-medallion:hover .crpg-close-cross {
+  transform: rotate(90deg);
+}
+
+.crpg-close-medallion:active {
+  transform: translateY(1px) scale(0.96);
+}
+
+.crpg-close-medallion--crimson {
+  background:
+    radial-gradient(circle at 34% 28%, #8d2725 0%, #561414 64%, #2d0909 100%);
+  border-color: #d7aa60;
+  color: #fcebd0;
+}
+
+/* ----------------------------------------------------------------------------
+ * 2. Chamfered Octagonal Hand-Bound Leather Modal Chassis
+ * ---------------------------------------------------------------------------- */
+#crpg-ui-layer .v20-wave8-panels-modal,
+.v20-wave8-panels-modal {
+  position: fixed;
+  inset: 0;
+  z-index: var(--cc-z-modal, 500);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(44, 30, 18, 0.62) 0%, rgba(10, 8, 6, 0.9) 100%);
+  pointer-events: auto;
+}
+
+#crpg-ui-layer .v20-wave8-panels-modal.is-hidden,
+.v20-wave8-panels-modal.is-hidden {
+  display: none;
+}
+
+.v20-wave8-panels-modal .w8-modal-shell {
+  position: relative;
+  width: min(1140px, 95vw);
+  max-height: 89dvh;
+  display: flex;
+  flex-direction: column;
+  color: var(--cc-text-primary, #efe6d3);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(196, 147, 74, 0.14) 0%, transparent 56%),
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 224, 168, 0.018) 0px,
+      rgba(255, 224, 168, 0.018) 2px,
+      transparent 2px,
+      transparent 8px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(0, 0, 0, 0.18) 0px,
+      rgba(0, 0, 0, 0.18) 2px,
+      transparent 2px,
+      transparent 8px
+    ),
+    linear-gradient(180deg, #221913 0%, #17110d 55%, #120d09 100%);
+  border: 2px solid var(--cc-bronze-burnished, #b98f4d);
+  clip-path: polygon(
+    14px 0,
+    calc(100% - 14px) 0,
+    100% 14px,
+    100% calc(100% - 14px),
+    calc(100% - 14px) 100%,
+    14px 100%,
+    0 calc(100% - 14px),
+    0 14px
+  );
+  box-shadow:
+    inset 0 0 0 3px #120d09,
+    inset 0 0 0 4px rgba(212, 169, 98, 0.44),
+    inset 0 1px 0 rgba(255, 236, 190, 0.24),
+    0 22px 54px rgba(0, 0, 0, 0.88);
+  overflow: hidden;
+}
+
+/* Corner hammered-brass rivets along the octagonal filigree frame */
+.v20-wave8-panels-modal .w8-modal-shell::before,
+.v20-wave8-panels-modal .w8-modal-shell::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  height: 7px;
+  pointer-events: none;
+  z-index: 4;
+  background:
+    radial-gradient(circle at 4px 3.5px, #e8c47a 0%, #9b7338 52%, #291c0e 78%, transparent 82%),
+    radial-gradient(circle at calc(100% - 4px) 3.5px, #e8c47a 0%, #9b7338 52%, #291c0e 78%, transparent 82%);
+}
+
+.v20-wave8-panels-modal .w8-modal-shell::before {
+  top: 8px;
+}
+
+.v20-wave8-panels-modal .w8-modal-shell::after {
+  bottom: 8px;
+}
+
+/* ----------------------------------------------------------------------------
+ * 3. Top Ledger Bar & Cloth Ribbon Bookmark Tabs
+ * ---------------------------------------------------------------------------- */
+.v20-wave8-panels-modal .w8-modal-topbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 24px 10px 24px;
+  background:
+    linear-gradient(180deg, #2d2118 0%, #1d1510 100%);
+  border-bottom: 1px solid rgba(185, 143, 77, 0.54);
+  box-shadow:
+    inset 0 -1px 0 rgba(0, 0, 0, 0.72),
+    0 4px 12px rgba(0, 0, 0, 0.4);
+  flex-shrink: 0;
+}
+
+.v20-wave8-panels-modal .w8-modal-tabs {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.v20-wave8-panels-modal .w8-tab-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 8px 18px 10px 18px;
+  background:
+    linear-gradient(180deg, #30241a 0%, #201710 100%);
+  color: #d6c3a1;
+  border: 1px solid rgba(154, 118, 64, 0.62);
+  border-bottom-color: rgba(114, 83, 41, 0.72);
+  clip-path: polygon(
+    6px 0,
+    calc(100% - 6px) 0,
+    100% 6px,
+    100% calc(100% - 5px),
+    50% 100%,
+    0 calc(100% - 5px),
+    0 6px
+  );
+  font-family: var(--cc-font-heading, Georgia, serif);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgba(246, 217, 158, 0.2),
+    0 3px 8px rgba(0, 0, 0, 0.5);
+  transition: transform 130ms ease, background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.v20-wave8-panels-modal .w8-tab-btn:hover {
+  background:
+    linear-gradient(180deg, #433122 0%, #2a1e15 100%);
+  color: #f8e4b9;
+  border-color: var(--cc-bronze-gleam, #e8c47a);
+  transform: translateY(-1px);
+}
+
+.v20-wave8-panels-modal .w8-tab-btn.is-active {
+  background:
+    linear-gradient(180deg, #982c2a 0%, #6a1a19 62%, #4e1212 100%);
+  color: var(--cc-wax-ivory, #fbf1dc);
+  border-color: var(--cc-bronze-gleam, #e8c47a);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 228, 174, 0.42),
+    inset 0 0 0 1px rgba(232, 196, 122, 0.28),
+    0 4px 12px rgba(0, 0, 0, 0.65);
+}
+
+.v20-wave8-panels-modal .w8-tab-btn.is-active::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--cc-bronze-gleam, #e8c47a);
+  box-shadow: 0 0 0 1px rgba(72, 18, 16, 0.85);
+}
+
+.v20-wave8-panels-modal .w8-modal-body {
+  padding: 18px 24px 22px 24px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+
+.v20-wave8-panels-modal .w8-panel-root {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ----------------------------------------------------------------------------
+ * 4. Embossed Leather Sections & Gilded Filigree Headers
+ * ---------------------------------------------------------------------------- */
+.v20-wave8-panels-modal .w8-panel-section {
+  position: relative;
+  background:
+    linear-gradient(170deg, #251c15 0%, #1b140f 65%, #16100c 100%);
+  border: 1px solid rgba(154, 118, 64, 0.56);
+  box-shadow:
+    inset 0 1px 0 rgba(244, 212, 148, 0.14),
+    inset 0 0 0 2px rgba(15, 10, 7, 0.65),
+    0 8px 20px rgba(0, 0, 0, 0.45);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.v20-wave8-panels-modal .w8-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(185, 143, 77, 0.3);
+}
+
+.v20-wave8-panels-modal .w8-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.v20-wave8-panels-modal .w8-section-title h3 {
+  margin: 0;
+  font-family: var(--cc-font-heading, Georgia, serif);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #f3dca8;
+}
+
+.v20-wave8-panels-modal .w8-glyph-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--cc-bronze-gleam, #e8c47a);
+}
+
+.v20-wave8-panels-modal .w8-section-count,
+.v20-wave8-panels-modal .w8-rule-note {
+  font-size: 12px;
+  color: #c8b38b;
+  white-space: nowrap;
+}
+
+/* ----------------------------------------------------------------------------
+ * 5. Dual-Realm Status Strip (Shared Hub vs. Private Outer World)
+ * ---------------------------------------------------------------------------- */
+.w8-realm-status-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.w8-realm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  flex-shrink: 0;
+  clip-path: polygon(
+    7px 0,
+    calc(100% - 7px) 0,
+    100% 50%,
+    calc(100% - 7px) 100%,
+    7px 100%,
+    0 50%
+  );
+  border: 1px solid var(--cc-bronze-burnished, #b98f4d);
+}
+
+.w8-realm-chip--hub {
+  background:
+    linear-gradient(180deg, #4b3419 0%, #2f200f 100%);
+  color: #fbe6b6;
+  border-color: #dfa955;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 175, 0.34);
+}
+
+.w8-realm-chip--wild {
+  background:
+    linear-gradient(180deg, #213426 0%, #152319 100%);
+  color: #d6e7cf;
+  border-color: #6b9168;
+  box-shadow: inset 0 1px 0 rgba(206, 235, 198, 0.24);
+}
+
+.w8-realm-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  display: block;
+}
+
+/* ----------------------------------------------------------------------------
+ * 6. Roster Embossed Leather Cards, Crest Medallions & Recessed Heirloom Slots
+ * ---------------------------------------------------------------------------- */
+.v20-wave8-panels-modal .w8-roster-grid,
+.v20-wave8-panels-modal .w8-dual-world-grid,
+.v20-wave8-panels-modal .w8-estate-tier-grid,
+.v20-wave8-panels-modal .w8-blueprint-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(268px, 1fr));
+  gap: 12px;
+}
+
+.v20-wave8-panels-modal .w8-carry-policy-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.v20-wave8-panels-modal .w8-roster-card,
+.v20-wave8-panels-modal .w8-world-mode-card,
+.v20-wave8-panels-modal .w8-carry-policy-card,
+.v20-wave8-panels-modal .w8-estate-tier-card,
+.v20-wave8-panels-modal .w8-blueprint-card {
+  position: relative;
+  background:
+    linear-gradient(165deg, #221912 0%, #16100c 100%);
+  border: 1px solid rgba(132, 99, 54, 0.56);
+  box-shadow:
+    inset 0 1px 0 rgba(242, 210, 146, 0.14),
+    0 5px 14px rgba(0, 0, 0, 0.42);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+  color: #efe2c8;
+  transition: border-color 140ms ease, transform 130ms ease, background 140ms ease;
+}
+
+.v20-wave8-panels-modal .w8-roster-card.is-active,
+.v20-wave8-panels-modal .w8-carry-policy-card.is-active,
+.v20-wave8-panels-modal .w8-estate-tier-card.is-active {
+  background:
+    linear-gradient(165deg, #322417 0%, #1f170f 100%);
+  border-color: var(--cc-bronze-gleam, #e8c47a);
+  box-shadow:
+    inset 0 0 0 1px rgba(232, 196, 122, 0.3),
+    0 6px 16px rgba(0, 0, 0, 0.54);
+}
+
+.v20-wave8-panels-modal .w8-carry-policy-card {
+  cursor: pointer;
+}
+
+.v20-wave8-panels-modal .w8-carry-policy-card:hover {
+  border-color: var(--cc-bronze-burnished, #b98f4d);
+  transform: translateY(-1px);
+}
+
+.v20-wave8-panels-modal .w8-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.v20-wave8-panels-modal .w8-card-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.w8-crest-medallion {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(circle at 34% 28%, #4b361f 0%, #24190f 70%, #140d08 100%);
+  border: 1.5px solid var(--cc-bronze-burnished, #b98f4d);
+  box-shadow:
+    inset 0 0 0 2px #160f0a,
+    0 2px 6px rgba(0, 0, 0, 0.6);
+  color: var(--cc-bronze-gleam, #e8c47a);
+}
+
+.w8-char-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.w8-char-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.w8-char-name {
+  font-family: var(--cc-font-heading, Georgia, serif);
+  font-size: 15px;
+  color: #f9ebd0;
+  white-space: nowrap;
+}
+
+.w8-lv-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  background: #3d2c17;
+  border: 1px solid #b98f4d;
+  color: #f8dfa6;
+  font-family: var(--cc-font-mono, Georgia, serif);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Strict non-wrapping status pills */
+.v20-wave8-panels-modal .w8-travel-tag,
+.v20-wave8-panels-modal .w8-pill-badge,
+.w8-status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 2px 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: #2b2016;
+  border: 1px solid rgba(148, 113, 62, 0.65);
+  color: #e4d2b0;
+}
+
+.v20-wave8-panels-modal .w8-travel-tag {
+  border-radius: 2px;
+  background: #241b13;
+  color: #d8c39b;
+}
+
+.v20-wave8-panels-modal .w8-pill-badge.is-gold {
+  background: linear-gradient(180deg, #5c421d 0%, #3d2b12 100%);
+  border-color: #dfa955;
+  color: #fff0cb;
+}
+
+.v20-wave8-panels-modal .w8-pill-badge.is-wax {
+  background: linear-gradient(180deg, #8b2626 0%, #5e1616 100%);
+  border-color: #d78b73;
+  color: #fbf1dc;
+}
+
+.w8-craft-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.w8-craft-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  font-size: 11px;
+  color: #cbb690;
+  background: #140f0b;
+  border: 1px solid rgba(114, 86, 48, 0.42);
+  white-space: nowrap;
+}
+
+.v20-wave8-panels-modal .w8-card-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: #c9b592;
+}
+
+.v20-wave8-panels-modal .w8-card-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.48;
+  color: #c8b698;
+}
+
+.v20-wave8-panels-modal .w8-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.w8-seed-stamp {
+  display: inline-block;
+  padding: 1px 6px;
+  font-family: var(--cc-font-mono, monospace);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  background: #130e0a;
+  border: 1px solid rgba(185, 143, 77, 0.44);
+  color: #e2be76;
+  white-space: nowrap;
+}
+
+/* Recessed Brass-Framed Heirloom Item Tile Grid */
+.w8-heirloom-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  gap: 10px;
+}
+
+.w8-heirloom-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 11px;
+  background:
+    linear-gradient(180deg, #120d09 0%, #19120d 100%);
+  border: 1px solid rgba(145, 108, 57, 0.6);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.72),
+    inset 0 0 0 1px rgba(232, 196, 122, 0.14);
+}
+
+.w8-heirloom-slot-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.w8-heirloom-tile-icon {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #0e0a07;
+  border: 1px solid #96703c;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.8);
+  color: #e8c47a;
+}
+
+.w8-heirloom-slot-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f5e2ba;
+  line-height: 1.25;
+}
+
+.w8-heirloom-slot-origin {
+  font-size: 11px;
+  color: #b79f78;
+}
+
+.w8-deposit-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(148, 113, 62, 0.34);
+}
+
+.w8-sub-label {
+  font-size: 12px;
+  color: #cbb58d;
+  white-space: nowrap;
+}
+
+.w8-deposit-chips,
+.w8-provenance-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ----------------------------------------------------------------------------
+ * 7. Warm Aged Parchment Folio Pages, Ruled Paper & Crimson/Amber Wax Seals
+ * ---------------------------------------------------------------------------- */
+.v20-wave8-panels-modal .w8-omen-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 11px 16px;
+  background:
+    radial-gradient(circle at 12% 50%, rgba(212, 165, 84, 0.16) 0%, transparent 45%),
+    linear-gradient(180deg, #271d14 0%, #18110c 100%);
+  border: 1px solid var(--cc-bronze-burnished, #b98f4d);
+  box-shadow:
+    inset 0 0 0 2px #130d09,
+    inset 0 1px 0 rgba(252, 224, 164, 0.22);
+}
+
+.v20-wave8-panels-modal .w8-omen-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.w8-astrolabe-medallion {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(circle at 35% 30%, #4b381e 0%, #1e160d 74%);
+  border: 1.5px solid #d7aa60;
+  color: #f4d28b;
+}
+
+.v20-wave8-panels-modal .w8-omen-title {
+  font-family: var(--cc-font-heading, Georgia, serif);
+  font-size: 15px;
+  letter-spacing: 0.1em;
+  color: #f8de9d;
+}
+
+.v20-wave8-panels-modal .w8-omen-reading {
+  margin: 0;
+  font-size: 12.5px;
+  color: #d6c3a0;
+  line-height: 1.45;
+}
+
+/* Warm Aged Parchment Folio Surface */
+.v20-wave8-panels-modal .crpg-parchment-folio {
+  position: relative;
+  background:
+    radial-gradient(ellipse at 18% 12%, rgba(255, 250, 236, 0.56) 0%, transparent 55%),
+    repeating-linear-gradient(
+      180deg,
+      transparent 0px,
+      transparent 27px,
+      var(--cc-folio-rule, rgba(114, 83, 45, 0.28)) 27px,
+      var(--cc-folio-rule, rgba(114, 83, 45, 0.28)) 28px
+    ),
+    linear-gradient(168deg, var(--cc-folio-vellum-top, #f2e7ce) 0%, var(--cc-folio-vellum-mid, #eadcc0) 56%, var(--cc-folio-vellum-edge, #dfcda6) 100%);
+  color: var(--cc-folio-ink-primary, #2a1d13);
+  border: 1px solid #9b7a46;
+  box-shadow:
+    inset 0 0 0 1px rgba(132, 97, 50, 0.36),
+    inset 0 0 0 4px rgba(246, 236, 212, 0.5),
+    inset 0 0 0 5px rgba(132, 97, 50, 0.16),
+    0 8px 22px rgba(0, 0, 0, 0.46);
+  padding: 16px 18px;
+}
+
+.v20-wave8-panels-modal .crpg-parchment-folio .w8-section-header {
+  border-bottom: 1px solid rgba(114, 78, 38, 0.36);
+}
+
+.v20-wave8-panels-modal .crpg-parchment-folio .w8-section-title h3 {
+  color: #3a2313;
+}
+
+.v20-wave8-panels-modal .crpg-parchment-folio .w8-glyph-wrap {
+  color: var(--cc-wax-crimson, #8b2626);
+}
+
+.v20-wave8-panels-modal .crpg-parchment-folio .w8-sub-label {
+  color: var(--cc-folio-ink-secondary, #5a432d);
+}
+
+/* Wax Seal Medallion Stamps */
+.crpg-wax-seal {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(circle at 34% 28%, #b33834 0%, var(--cc-wax-crimson, #8b2626) 62%, var(--cc-wax-crimson-deep, #5e1616) 100%);
+  border: 1.5px solid #591414;
+  box-shadow:
+    inset 0 0 0 2px rgba(248, 212, 182, 0.24),
+    0 2px 5px rgba(42, 20, 10, 0.42);
+  color: var(--cc-wax-ivory, #fbf1dc);
+}
+
+.crpg-wax-seal--amber {
+  background:
+    radial-gradient(circle at 34% 28%, #d49b3c 0%, var(--cc-wax-amber, #b47d2a) 62%, var(--cc-wax-amber-deep, #7a4f14) 100%);
+  border-color: #6c4610;
+}
+
+.crpg-wax-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, #982b29 0%, #6d1a19 100%);
+  border: 1px solid #531211;
+  color: var(--cc-wax-ivory, #fbf1dc);
+  box-shadow: inset 0 1px 0 rgba(255, 224, 190, 0.3);
+}
+
+.crpg-wax-badge--amber {
+  background: linear-gradient(180deg, #c08830 0%, #8c5c16 100%);
+  border-color: #6b430e;
+}
+
+/* Parchment Filter Ribbon Chips (Populated Categories Only, Zero Counts) */
+.v20-wave8-panels-modal .w8-subtabs-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.v20-wave8-panels-modal .crpg-parchment-folio .w8-subtab-btn {
+  padding: 5px 12px;
+  background: rgba(124, 90, 46, 0.12);
+  border: 1px solid rgba(124, 90, 46, 0.44);
+  color: var(--cc-folio-ink-primary, #2a1d13);
+  font-family: var(--cc-font-heading, Georgia, serif);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 130ms ease, color 130ms ease, border-color 130ms ease;
+}
+
+.v20-wave8-panels-modal .crpg-parchment-folio .w8-subtab-btn:hover {
+  background: rgba(124, 90, 46, 0.22);
+  border-color: #7d5324;
+}
+
+.v20-wave8-panels-modal .crpg-parchment-folio .w8-subtab-btn.is-active {
+  background: linear-gradient(180deg, #962b28 0%, #6a1918 100%);
+  border-color: #4f1111;
+  color: var(--cc-wax-ivory, #fbf1dc);
+}
+
+/* Parchment Traveler Notes Grid */
+.v20-wave8-panels-modal .w8-codex-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.v20-wave8-panels-modal .crpg-parchment-folio .w8-codex-entry-card {
+  background: rgba(255, 250, 236, 0.64);
+  border: 1px solid rgba(136, 100, 52, 0.42);
+  border-left: 3px solid var(--cc-wax-crimson, #8b2626);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--cc-folio-ink-primary, #2a1d13);
+  box-shadow: 0 2px 6px rgba(64, 42, 18, 0.14);
+}
+
+.w8-codex-note-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.w8-codex-note-title {
+  font-family: var(--cc-font-heading, Georgia, serif);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--cc-folio-ink-primary, #2a1d13);
+  line-height: 1.3;
+  flex: 1 1 auto;
+}
+
+.w8-codex-note-line {
+  margin: 0;
+  padding-left: 39px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--cc-folio-ink-secondary, #5a432d);
+}
+
+.w8-folio-empty {
+  margin: 6px 0;
+  padding: 14px 12px;
+  text-align: center;
+  font-family: var(--cc-font-heading, Georgia, serif);
+  font-size: 13.5px;
+  letter-spacing: 0.08em;
+  color: var(--cc-folio-ink-secondary, #5a432d);
+  border: 1px dashed rgba(124, 90, 46, 0.4);
+  background: rgba(255, 250, 236, 0.42);
+}
+
+/* Parchment Provenance Inspection Card */
+.v20-wave8-panels-modal .w8-provenance-card {
+  background: rgba(255, 251, 240, 0.76);
+  border: 1px solid rgba(136, 100, 52, 0.54);
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  color: var(--cc-folio-ink-primary, #2a1d13);
+}
+
+.v20-wave8-panels-modal .w8-provenance-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid rgba(124, 90, 46, 0.3);
+  padding-bottom: 8px;
+}
+
+.w8-provenance-head-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.v20-wave8-panels-modal .w8-provenance-title {
+  margin: 0;
+  font-family: var(--cc-font-heading, Georgia, serif);
+  font-size: 15px;
+  font-weight: 700;
+  color: #311d11;
+}
+
+.v20-wave8-panels-modal .w8-provenance-material {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.48;
+  color: var(--cc-folio-ink-secondary, #5a432d);
+}
+
+.w8-provenance-traits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.w8-parchment-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  background: rgba(138, 100, 48, 0.13);
+  border: 1px solid rgba(138, 100, 48, 0.36);
+  color: var(--cc-folio-ink-primary, #2a1d13);
+}
+
+.v20-wave8-panels-modal .w8-provenance-dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 6px 14px;
+}
+
+.v20-wave8-panels-modal .w8-dl-row dt {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--cc-folio-ink-muted, #785d41);
+}
+
+.v20-wave8-panels-modal .w8-dl-row dd {
+  margin: 1px 0 0 0;
+  font-size: 12.5px;
+  color: var(--cc-folio-ink-primary, #2a1d13);
+}
+
+/* ----------------------------------------------------------------------------
+ * 8. ClaimBox, Estate Permissions Brass Switches & Friend Visit Rows
+ * ---------------------------------------------------------------------------- */
+.v20-wave8-panels-modal .w8-claimbox-list,
+.v20-wave8-panels-modal .w8-owned-plots-list,
+.v20-wave8-panels-modal .w8-friend-estate-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.v20-wave8-panels-modal .w8-claim-row,
+.v20-wave8-panels-modal .w8-friend-estate-row,
+.v20-wave8-panels-modal .w8-plot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  background: linear-gradient(180deg, #1b140f 0%, #130e0a 100%);
+  border: 1px solid rgba(138, 104, 56, 0.5);
+}
+
+.w8-claim-info,
+.w8-friend-info,
+.w8-plot-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.w8-claim-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* 5 Crisp Mechanical Brass Permission Switches */
+.v20-wave8-panels-modal .w8-perm-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.v20-wave8-panels-modal .w8-perm-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: linear-gradient(180deg, #211812 0%, #16100b 100%);
+  border: 1px solid rgba(128, 96, 52, 0.52);
+  color: #d6c3a1;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, transform 120ms ease;
+}
+
+.v20-wave8-panels-modal .w8-perm-switch:hover {
+  border-color: var(--cc-bronze-burnished, #b98f4d);
+  transform: translateY(-1px);
+}
+
+.v20-wave8-panels-modal .w8-perm-switch.is-active {
+  background: linear-gradient(180deg, #362617 0%, #23180f 100%);
+  border-color: var(--cc-bronze-gleam, #e8c47a);
+  color: #fceac2;
+}
+
+.w8-perm-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.w8-brass-toggle {
+  position: relative;
+  width: 34px;
+  height: 18px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: #100c08;
+  border: 1px solid #6e532e;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.8);
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.w8-brass-toggle-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #9a7d52 0%, #5c4629 100%);
+  border: 1px solid #2b1d0f;
+  transition: transform 140ms ease, background 140ms ease;
+}
+
+.w8-perm-switch.is-active .w8-brass-toggle {
+  background: linear-gradient(180deg, #7f5722 0%, #543712 100%);
+  border-color: #e8c47a;
+}
+
+.w8-perm-switch.is-active .w8-brass-toggle-thumb {
+  transform: translateX(16px);
+  background: radial-gradient(circle at 35% 30%, #fff1c9 0%, #e4b560 72%, #9a6c24 100%);
+}
+
+.v20-wave8-panels-modal .w8-blueprint-warning {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  font-size: 11.5px;
+  color: #ebd096;
+  background: #271d12;
+  border: 1px solid rgba(199, 154, 75, 0.45);
+  border-left: 3px solid #c79a4b;
+  padding: 2px 8px;
+}
+
+/* Tactile Forged-Bronze Action Buttons */
+.v20-wave8-panels-modal .w8-bronze-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 12px;
+  background: linear-gradient(180deg, #5a4020 0%, #382612 100%);
+  color: #fceac1;
+  border: 1px solid #c99d56;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 180, 0.3);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: transform 120ms ease, border-color 140ms ease, background 140ms ease;
+}
+
+.v20-wave8-panels-modal .w8-bronze-btn:hover:not(.is-disabled) {
+  background: linear-gradient(180deg, #745329 0%, #493218 100%);
+  border-color: #f4cf82;
+  transform: translateY(-1px);
+}
+
+.v20-wave8-panels-modal .w8-bronze-btn.is-secondary {
+  background: linear-gradient(180deg, #2b2117 0%, #1b140e 100%);
+  border-color: rgba(140, 106, 58, 0.65);
+  color: #dcc8a4;
+}
+
+.v20-wave8-panels-modal .crpg-parchment-folio .w8-bronze-btn.is-secondary {
+  background: rgba(124, 90, 46, 0.14);
+  border-color: rgba(124, 90, 46, 0.48);
+  color: var(--cc-folio-ink-primary, #2a1d13);
+  box-shadow: none;
+}
+
+.v20-wave8-panels-modal .w8-bronze-btn.is-disabled {
+  opacity: 0.62;
+  cursor: default;
+}
+
+.v20-wave8-panels-modal .w8-empty-box {
+  font-size: 12.5px;
+  color: #bba580;
+  padding: 10px 12px;
+  background: #140f0b;
+  border: 1px dashed rgba(132, 99, 54, 0.44);
+}
+
+/* ----------------------------------------------------------------------------
+ * 9. Micro-Crafted HUD Polish (Preserving Exact HUD Occlusion Budget)
+ * ---------------------------------------------------------------------------- */
+#crpg-ui-layer .bg3-corner-compass .codex-sigil-strip.v19-portable-four-nav {
+  background:
+    linear-gradient(180deg, #241b13 0%, #150f0b 100%);
+  border: 1px solid rgba(185, 143, 77, 0.62);
+  box-shadow:
+    inset 0 1px 0 rgba(250, 222, 166, 0.2),
+    inset 0 0 0 2px rgba(14, 10, 7, 0.72),
+    0 6px 18px rgba(0, 0, 0, 0.72);
+}
+
+#crpg-ui-layer .bg3-corner-compass .codex-sigil-strip.v19-portable-four-nav .codex-sigil-btn.v13-primary-nav-pill {
+  background:
+    linear-gradient(180deg, #2d2116 0%, #1a130d 100%);
+  border: 1px solid rgba(185, 143, 77, 0.56);
+  clip-path: polygon(
+    4px 0,
+    calc(100% - 4px) 0,
+    100% 4px,
+    100% calc(100% - 4px),
+    calc(100% - 4px) 100%,
+    4px 100%,
+    0 calc(100% - 4px),
+    0 4px
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(252, 224, 168, 0.24),
+    0 3px 8px rgba(0, 0, 0, 0.65);
+  transition: transform 130ms ease, border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+#crpg-ui-layer .bg3-corner-compass .codex-sigil-strip.v19-portable-four-nav .codex-sigil-btn.v13-primary-nav-pill:hover {
+  background:
+    linear-gradient(180deg, #4b351e 0%, #2a1d11 100%);
+  border-color: #f0ca7c;
+  color: #fff5de;
+  transform: translateY(-1px);
+}
+
+#crpg-ui-layer .bg3-action-deck {
+  border-color: var(--cc-bronze-burnished, #b98f4d);
+  box-shadow:
+    inset 0 0 0 2px #120d09,
+    inset 0 1px 0 rgba(248, 218, 158, 0.22),
+    0 12px 28px rgba(0, 0, 0, 0.8);
+}
+
+#crpg-ui-layer .bg3-codex-modal .codex-grimoire-book {
+  border: 2px solid var(--cc-bronze-burnished, #b98f4d);
+  box-shadow:
+    inset 0 0 0 3px #140e0a,
+    inset 0 0 0 4px rgba(212, 169, 98, 0.34),
+    0 24px 60px rgba(0, 0, 0, 0.88);
+}
+
+@media (max-width: 820px) {
+  .v20-wave8-panels-modal .w8-perm-grid {
+    grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  }
+  .v20-wave8-panels-modal .w8-carry-policy-grid {
+    grid-template-columns: 1fr;
+  }
+}

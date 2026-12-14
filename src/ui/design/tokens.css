@@ -149,4 +149,28 @@
   --success: var(--cc-status-success);
   --danger: var(--cc-status-danger);
   --parchment: var(--cc-surface-parchment);
+
+  /* 13. Tactile Hand-Bound Leather, Hammered Bronze & Aged Parchment Craft Tokens (L9-3) */
+  --cc-walnut-deep: #140f0b;
+  --cc-walnut-leather: #1d1510;
+  --cc-walnut-raised: #281d15;
+  --cc-walnut-plaque: #1a130e;
+  --cc-walnut-recess: #110c08;
+  --cc-bronze-wrought: #7d5b31;
+  --cc-bronze-burnished: #b98f4d;
+  --cc-bronze-gleam: #e8c47a;
+  --cc-bronze-dark: #453118;
+  --cc-folio-vellum-top: #f2e7ce;
+  --cc-folio-vellum-mid: #eadcc0;
+  --cc-folio-vellum-edge: #dfcda6;
+  --cc-folio-ink-primary: #2a1d13;
+  --cc-folio-ink-secondary: #5a432d;
+  --cc-folio-ink-muted: #785d41;
+  --cc-folio-rule: rgba(114, 83, 45, 0.28);
+  --cc-wax-crimson: #8b2626;
+  --cc-wax-crimson-deep: #5e1616;
+  --cc-wax-crimson-edge: #c45448;
+  --cc-wax-amber: #b47d2a;
+  --cc-wax-amber-deep: #7a4f14;
+  --cc-wax-ivory: #fbf1dc;
 }

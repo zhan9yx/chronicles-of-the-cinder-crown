@@ -1,12 +1,12 @@
 /**
  * @file src/ui/panels/RosterAndWorldModePanel.js
- * Wave 8 (W8-B6-10): Solid Obsidian-Slate & Wrought-Bronze Multi-Character Roster,
- * Shared Account Heirloom Stash (`heirloomStash`), Dual World Mode Overview
- * (`free_random` vs `official_standard` / `standard_01`), and Co-op Carry Policy Preview.
+ * Local Wave 9 (`L9-3`): Embossed Leather Multi-Character Roster, Shared Heirloom Case
+ * (`传家匣`), Dual-Realm Status Strip, Dual World Modes & Compact Carry Rules.
  *
  * Strict UI & Privacy Guarantees:
  * - Zero `hiddenFortune` numeric values ever accessed, serialized, or rendered.
- * - Zero Unicode Emoji, zero spaced middle-dots, zero CSS GPU glass filter/translucent glass filter.
+ * - Zero Unicode Emoji, zero spaced middle-dots, zero glass haze or gaussian haze.
+ * - Zero English parenthetical jargon in rendered player copy.
  * - 100% strictly closed double-quoted HTML/SVG attributes.
  */
 
@@ -18,18 +18,18 @@ import { renderGlyphSvg } from '../glyphs/index.js';
 export const WORLD_MODE_OVERVIEW_CARDS = Object.freeze([
   Object.freeze({
     worldMode: WORLD_MODES.FREE_RANDOM,
-    badgeZh: '自由随机世界',
-    titleZh: '自由随机种子大陆',
-    summaryZh: '按自定义或随机种子生成独立山河地貌与奇遇排布，见闻录为新开世界提供新鲜度参考，各世界政治与领地历史完全独立。',
-    trustCircleZh: '单机与好友互信圈',
+    badgeZh: '随机界',
+    titleZh: '自由随机大陆',
+    summaryZh: '独立种子生成山河奇遇，各世界历史互不干扰。',
+    trustCircleZh: '单机与好友',
   }),
   Object.freeze({
     worldMode: WORLD_MODES.OFFICIAL_STANDARD,
     presetId: 'standard_01',
-    badgeZh: '官方精选大陆',
-    titleZh: '官方精选大陆（第一纪元 standard_01）',
-    summaryZh: '锁定种子、枢纽拓扑、规则摘要与稀有度预算（CINDER-STD-01-CHRONICLE），供全服玩家共享同一地理坐标交流攻略与联机同游。',
-    trustCircleZh: '标准固定地理与好友共游',
+    badgeZh: '精选界',
+    titleZh: '官方精选大陆',
+    summaryZh: '锁定经纬与枢纽地标，全服同图共游。',
+    trustCircleZh: '标准共游',
   }),
 ]);
 
@@ -37,39 +37,63 @@ export const FRIEND_ROOM_CARRY_POLICIES = Object.freeze([
   Object.freeze({
     carryMode: 'free_carry',
     labelZh: '自由携带',
-    tagZh: '全装同行',
-    descZh: '完整携入角色护照随身装备、坐骑灵兽与随身建筑蓝图，适合熟人好友长期共游。',
+    tagZh: '全装',
+    descZh: '完整携入装备、坐骑与蓝图',
   }),
   Object.freeze({
     carryMode: 'level_sync',
     labelZh: '等级同步',
-    tagZh: '公平派生',
-    descZh: '入房时按房主世界进度临时派生战斗上限，绝不覆写或扣减角色护照原始等级与专精。',
+    tagZh: '随房',
+    descZh: '按房主进度派生，不损原档',
   }),
   Object.freeze({
     carryMode: 'fresh_companion',
     labelZh: '新人同行',
-    tagZh: '轻装开荒',
-    descZh: '保留外观捏脸与名号，以开荒行装陪伴新友起步，跨界收益凭序列回执安全带回母界。',
+    tagZh: '轻装',
+    descZh: '保留外观名号，轻装共游',
   }),
 ]);
 
 const PROFESSION_LABELS_ZH = Object.freeze({
-  farming: '农艺选育',
-  husbandry: '牧养照料',
-  fishing: '垂钓水产',
-  cooking: '庖厨掌勺',
-  brewing: '陈酿手作',
-  tailoring: '裁衣染织',
-  caravan_trade: '商驿托管',
-  smithing: '锻冶百工',
+  farming: '农艺',
+  husbandry: '牧养',
+  fishing: '垂钓',
+  cooking: '庖厨',
+  brewing: '陈酿',
+  tailoring: '裁织',
+  caravan_trade: '商驿',
+  smithing: '锻冶',
 });
 
 const TRAVEL_STATE_LABELS_ZH = Object.freeze({
-  at_home: '母界驻留',
-  traveling: '跨界行旅中',
-  recovery_pending: '回执待归档',
+  at_home: '母界',
+  traveling: '跨界中',
+  recovery_pending: '待归档',
 });
+
+const REGISTERED_CLASS_GLYPHS = Object.freeze(
+  new Set([
+    'fighter',
+    'wizard',
+    'ranger',
+    'cleric',
+    'rogue',
+    'warlock',
+    'paladin',
+    'barbarian',
+    'bard',
+    'druid',
+    'monk',
+    'sorcerer',
+    'artificer',
+  ])
+);
+
+const LANTERN_ICON_SVG =
+  '<svg class="w8-realm-icon" viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true"><path d="M6 2.5H10M8 1.5V2.5M5 4.5H11L12 11.5H4L5 4.5Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" /><path d="M8 6.5V9.5M5.5 13.5H10.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>';
+
+const PINE_GATE_ICON_SVG =
+  '<svg class="w8-realm-icon" viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true"><path d="M2.5 13.5V6.5C2.5 4 5 2.5 8 2.5C11 2.5 13.5 4 13.5 6.5V13.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /><path d="M8 5.2L5.6 9.5H10.4L8 5.2ZM8 9.5V13.5" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" /></svg>';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -115,14 +139,26 @@ const CLASS_FALLBACK_ZH = Object.freeze({
   warlock: '邪术师',
 });
 
-function resolvePrimaryClassLabel(classLevels = {}) {
+function resolvePrimaryClassId(classLevels = {}) {
   const entries = Object.entries(classLevels || {});
-  if (entries.length === 0) return CLASS_FALLBACK_ZH.fighter;
+  if (entries.length === 0) return 'fighter';
   entries.sort((a, b) => Number(b[1] || 0) - Number(a[1] || 0));
-  const topClassId = String(entries[0][0] || 'fighter');
+  return String(entries[0][0] || 'fighter');
+}
+
+function resolvePrimaryClassLabel(classLevels = {}) {
+  const topClassId = resolvePrimaryClassId(classLevels);
   const term = resolveTerm(`class.${topClassId}`);
   if (term && !String(term).startsWith('class.')) return term;
   return CLASS_FALLBACK_ZH[topClassId] || '旅人';
+}
+
+function resolveClassCrestGlyphId(classLevels = {}) {
+  const topClassId = resolvePrimaryClassId(classLevels);
+  if (REGISTERED_CLASS_GLYPHS.has(topClassId)) {
+    return `class.${topClassId}`;
+  }
+  return 'polity.adventurer_guild';
 }
 
 function resolveRaceLabel(raceId) {
@@ -133,17 +169,21 @@ function resolveRaceLabel(raceId) {
   return RACE_FALLBACK_ZH[key] || '远行裔';
 }
 
-function formatProfessionSummary(professionProgress = []) {
-  if (!Array.isArray(professionProgress) || professionProgress.length === 0) {
-    return '农艺 Lv.1 / 庖厨 Lv.1';
-  }
-  return professionProgress
-    .slice(0, 4)
+function buildProfessionChipsHtml(professionProgress = []) {
+  const list =
+    Array.isArray(professionProgress) && professionProgress.length > 0
+      ? professionProgress.slice(0, 3)
+      : [
+          { professionId: 'farming', rank: 1 },
+          { professionId: 'cooking', rank: 1 },
+        ];
+  return list
     .map((p) => {
       const label = PROFESSION_LABELS_ZH[p.professionId] || p.professionId;
-      return `${label} Lv.${Math.max(1, Number(p.rank || 1))}`;
+      const rank = Math.max(1, Number(p.rank || 1));
+      return `<span class="w8-craft-chip">${escapeHtml(label)} Lv.${rank}</span>`;
     })
-    .join(' | ');
+    .join('');
 }
 
 export function extractRosterPanelViewModel(input = {}) {
@@ -190,14 +230,14 @@ export function extractRosterPanelViewModel(input = {}) {
   };
 
   const stdPreset =
-    OFFICIAL_STANDARD_WORLD_PRESETS?.standard_01 ||
-    OFFICIAL_STANDARD_PRESETS?.standard_01 || {
+    OFFICIAL_STANDARD_PRESETS?.standard_01 ||
+    OFFICIAL_STANDARD_WORLD_PRESETS?.standard_01 || {
       presetId: 'standard_01',
       worldSeed: 'CINDER-STD-01-CHRONICLE',
     };
 
   return {
-    profileDisplayName: profile?.displayName || '本地旅人档案',
+    profileDisplayName: profile?.displayName || '旅人名册',
     profileId: profile?.profileId || profileId || 'prof_default_local',
     activePassportId,
     passports: resolvedPassports,
@@ -222,25 +262,26 @@ export function renderRosterAndWorldModePanelHtml(input = {}) {
 
   const passportCardsHtml =
     vm.passports.length === 0
-      ? `<div class="w8-empty-box">名册尚无已登记的角色护照，可在主菜单创角向导新建角色。</div>`
+      ? '<div class="w8-empty-box">名册尚空，可于卷首新建行者。</div>'
       : vm.passports
           .map((p) => {
             const isActive = p.passportId === vm.activePassportId;
             const name = p.identity?.name || '无名旅人';
             const raceZh = resolveRaceLabel(p.identity?.raceId);
             const classZh = resolvePrimaryClassLabel(p.progression?.classLevels);
+            const crestGlyphId = resolveClassCrestGlyphId(p.progression?.classLevels);
             const level = Math.max(1, Number(p.progression?.level || 1));
-            const profText = formatProfessionSummary(p.progression?.professionProgress);
+            const craftChipsHtml = buildProfessionChipsHtml(p.progression?.professionProgress);
             const boundWorld = p.homeWorldId ? worldsById.get(p.homeWorldId) : null;
             const boundWorldName =
               boundWorld?.worldName ||
               boundWorld?.worldDescriptor?.worldName ||
-              (p.homeWorldId ? '已绑定独立世界' : '未绑定母界');
+              (p.homeWorldId ? '独立世界' : '未定母界');
             const boundModeBadge =
               boundWorld?.worldDescriptor?.worldMode === 'official_standard'
-                ? '官方精选大陆'
-                : '自由随机世界';
-            const travelLabel = TRAVEL_STATE_LABELS_ZH[p.travelState] || '母界驻留';
+                ? '精选界'
+                : '随机界';
+            const travelLabel = TRAVEL_STATE_LABELS_ZH[p.travelState] || '母界';
             const pendingClaims = Array.isArray(p.claimBox)
               ? p.claimBox.filter((c) => c.status === 'pending').length
               : 0;
@@ -249,19 +290,26 @@ export function renderRosterAndWorldModePanelHtml(input = {}) {
               <article class="w8-roster-card ${isActive ? 'is-active' : ''}" data-passport-card="${escapeHtml(p.passportId)}">
                 <div class="w8-card-head">
                   <div class="w8-card-title-group">
-                    <span class="w8-glyph-wrap">${renderGlyphSvg('polity.adventurer_guild', { size: 18, className: 'w8-inline-glyph' })}</span>
-                    <strong class="w8-char-name">${escapeHtml(name)}</strong>
-                    <span class="w8-pill-badge">${escapeHtml(`${raceZh} / ${classZh} Lv.${level}`)}</span>
-                    ${isActive ? '<span class="w8-pill-badge is-gold">当前出战</span>' : ''}
+                    <span class="w8-crest-medallion">${renderGlyphSvg(crestGlyphId, { size: 18, className: 'w8-inline-glyph' })}</span>
+                    <div class="w8-char-identity">
+                      <div class="w8-char-name-row">
+                        <strong class="w8-char-name">${escapeHtml(name)}</strong>
+                        <span class="w8-lv-badge">Lv.${level}</span>
+                        ${isActive ? '<span class="w8-pill-badge is-gold">出战</span>' : ''}
+                      </div>
+                      <span class="w8-section-count">${escapeHtml(`${raceZh}·${classZh}`)}</span>
+                    </div>
                   </div>
                   <span class="w8-travel-tag">${escapeHtml(travelLabel)}</span>
                 </div>
-                <div class="w8-card-meta-row">
-                  <span>生活专精：${escapeHtml(profText)}</span>
+                <div class="w8-craft-chips">
+                  ${craftChipsHtml}
                 </div>
                 <div class="w8-card-meta-row">
-                  <span>当前绑定世界：<strong>${escapeHtml(boundWorldName)}</strong>（${escapeHtml(boundModeBadge)}）</span>
-                  ${pendingClaims > 0 ? `<span class="w8-claim-alert">待领箱 ${pendingClaims} 件</span>` : ''}
+                  <span class="w8-glyph-wrap">${renderGlyphSvg('ui.compass', { size: 13, className: 'w8-inline-glyph' })}</span>
+                  <strong>${escapeHtml(boundWorldName)}</strong>
+                  <span class="w8-pill-badge">${escapeHtml(boundModeBadge)}</span>
+                  ${pendingClaims > 0 ? `<span class="w8-pill-badge is-wax">待领 ${pendingClaims}</span>` : ''}
                 </div>
                 <div class="w8-card-actions">
                   <button
@@ -269,7 +317,7 @@ export function renderRosterAndWorldModePanelHtml(input = {}) {
                     class="w8-bronze-btn ${isActive ? 'is-disabled' : ''}"
                     data-w8-action="switch-passport"
                     data-passport-id="${escapeHtml(p.passportId)}"
-                  >${isActive ? '当前操控中' : '切换为此角色'}</button>
+                  >${isActive ? '当前' : '切换'}</button>
                   ${
                     vm.worlds.length > 0
                       ? `<button
@@ -278,7 +326,7 @@ export function renderRosterAndWorldModePanelHtml(input = {}) {
                           data-w8-action="bind-world"
                           data-passport-id="${escapeHtml(p.passportId)}"
                           data-world-id="${escapeHtml(vm.worlds[0].worldId)}"
-                        >切换绑定世界</button>`
+                        >换界</button>`
                       : ''
                   }
                 </div>
@@ -295,8 +343,8 @@ export function renderRosterAndWorldModePanelHtml(input = {}) {
 
   const stashItemsHtml =
     vm.heirloomStash.items.length === 0
-      ? `<div class="w8-empty-box">传家宝共享匣暂无寄放器物，可将非灵魂绑定的传世工具或披风存入供名下其他角色取用。</div>`
-      : vm.heirloomStash.items
+      ? '<div class="w8-empty-box">传家匣尚空，可寄存传世器物。</div>'
+      : `<div class="w8-heirloom-slot-grid">${vm.heirloomStash.items
           .map((item) => {
             const itemTitle =
               item.nameZh ||
@@ -304,13 +352,16 @@ export function renderRosterAndWorldModePanelHtml(input = {}) {
               item.definitionId ||
               item.id ||
               '传家器物';
-            const firstOwner = item.provenance?.firstOwnerDisplayName || '本账号角色';
-            const originWorld = item.provenance?.originWorldName || '母界工坊';
+            const firstOwner = item.provenance?.firstOwnerDisplayName || '本账号';
+            const originWorld = item.provenance?.originWorldName || '母界';
             return `
-              <div class="w8-stash-row" data-stash-instance="${escapeHtml(item.instanceId)}">
-                <div class="w8-stash-info">
-                  <strong>${escapeHtml(itemTitle)}</strong>
-                  <span>首任持有：${escapeHtml(firstOwner)} | 出自：${escapeHtml(originWorld)}</span>
+              <div class="w8-heirloom-slot" data-stash-instance="${escapeHtml(item.instanceId)}">
+                <div class="w8-heirloom-slot-head">
+                  <span class="w8-heirloom-tile-icon">${renderGlyphSvg('tab.keys_relics', { size: 18, className: 'w8-inline-glyph' })}</span>
+                  <div>
+                    <div class="w8-heirloom-slot-title">${escapeHtml(itemTitle)}</div>
+                    <div class="w8-heirloom-slot-origin">${escapeHtml(`${firstOwner}·${originWorld}`)}</div>
+                  </div>
                 </div>
                 <button
                   type="button"
@@ -318,18 +369,18 @@ export function renderRosterAndWorldModePanelHtml(input = {}) {
                   data-w8-action="withdraw-heirloom"
                   data-instance-id="${escapeHtml(item.instanceId)}"
                   data-target-passport-id="${escapeHtml(vm.activePassportId || '')}"
-                >取出至当前角色</button>
+                >取出</button>
               </div>
             `;
           })
-          .join('');
+          .join('')}</div>`;
 
   const depositCandidatesHtml =
     depositableItems.length === 0
       ? ''
       : `
         <div class="w8-deposit-bar">
-          <span class="w8-sub-label">当前角色可存入传家宝匣：</span>
+          <span class="w8-sub-label">寄存至匣</span>
           <div class="w8-deposit-chips">
             ${depositableItems
               .slice(0, 4)
@@ -342,7 +393,7 @@ export function renderRosterAndWorldModePanelHtml(input = {}) {
                     data-w8-action="deposit-heirloom"
                     data-passport-id="${escapeHtml(activePassport.passportId)}"
                     data-instance-id="${escapeHtml(it.instanceId)}"
-                  >存入：${escapeHtml(label)}</button>
+                  >${renderGlyphSvg('ui.inventory', { size: 13, className: 'w8-inline-glyph' })}<span>${escapeHtml(label)}</span></button>
                 `;
               })
               .join('')}
@@ -362,9 +413,9 @@ export function renderRosterAndWorldModePanelHtml(input = {}) {
         </div>
         <p class="w8-card-desc">${escapeHtml(card.summaryZh)}</p>
         <div class="w8-card-meta-row">
-          <span>经济互信圈：${escapeHtml(card.trustCircleZh)}</span>
-          ${card.presetId ? `<span>预设代号：<code>${escapeHtml(card.presetId)}</code></span>` : ''}
-          <span>名下已有：${matchingWorlds.length} 座世界</span>
+          <span class="w8-pill-badge">${escapeHtml(card.trustCircleZh)}</span>
+          ${card.presetId ? `<code class="w8-seed-stamp">${escapeHtml(vm.standardPresetSeed)}</code>` : ''}
+          ${matchingWorlds.length > 0 ? `<span class="w8-section-count">${matchingWorlds.length} 座</span>` : ''}
         </div>
       </div>
     `;
@@ -373,29 +424,40 @@ export function renderRosterAndWorldModePanelHtml(input = {}) {
   const carryPoliciesHtml = FRIEND_ROOM_CARRY_POLICIES.map((pol) => {
     const isSelected = pol.carryMode === vm.selectedCarryMode;
     return `
-      <div
+      <button
+        type="button"
         class="w8-carry-policy-card ${isSelected ? 'is-active' : ''}"
         data-w8-action="select-carry-mode"
         data-carry-mode="${escapeHtml(pol.carryMode)}"
       >
         <div class="w8-card-head">
           <strong>${escapeHtml(pol.labelZh)}</strong>
-          <span class="w8-pill-badge">${escapeHtml(pol.tagZh)}</span>
+          <span class="w8-pill-badge ${isSelected ? 'is-gold' : ''}">${escapeHtml(pol.tagZh)}</span>
         </div>
-        <p class="w8-card-desc">${escapeHtml(pol.descZh)}</p>
-      </div>
+        <span class="w8-card-desc">${escapeHtml(pol.descZh)}</span>
+      </button>
     `;
   }).join('');
 
+  const stashCountTag =
+    vm.heirloomStash.items.length > 0
+      ? `<span class="w8-section-count">已存 ${vm.heirloomStash.items.length} 件</span>`
+      : '<span class="w8-section-count">空匣</span>';
+
   return `
     <div class="w8-panel-root" data-w8-panel="roster-and-world-mode">
+      <div class="w8-realm-status-bar" aria-label="双界在线态">
+        <span class="w8-realm-chip w8-realm-chip--hub">${LANTERN_ICON_SVG}<span>共享核心区·联机可见</span></span>
+        <span class="w8-realm-chip w8-realm-chip--wild">${PINE_GATE_ICON_SVG}<span>个人野外·邀友可入</span></span>
+      </div>
+
       <section class="w8-panel-section">
         <header class="w8-section-header">
           <div class="w8-section-title">
             <span class="w8-glyph-wrap">${renderGlyphSvg('polity.adventurer_guild', { size: 18, className: 'w8-inline-glyph' })}</span>
-            <h3>多角色护照花名册（${escapeHtml(vm.profileDisplayName)}）</h3>
+            <h3>行者名册</h3>
           </div>
-          <span class="w8-section-count">已登记 ${vm.passports.length} 名角色 / ${vm.worlds.length} 座世界</span>
+          <span class="w8-section-count">${escapeHtml(vm.profileDisplayName)}</span>
         </header>
         <div class="w8-roster-grid">
           ${passportCardsHtml}
@@ -406,9 +468,9 @@ export function renderRosterAndWorldModePanelHtml(input = {}) {
         <header class="w8-section-header">
           <div class="w8-section-title">
             <span class="w8-glyph-wrap">${renderGlyphSvg('ui.inventory', { size: 18, className: 'w8-inline-glyph' })}</span>
-            <h3>账号传家宝共享匣</h3>
+            <h3>传家匣</h3>
           </div>
-          <span class="w8-section-count">容量 ${vm.heirloomStash.items.length} / ${vm.heirloomStash.capacity}</span>
+          ${stashCountTag}
         </header>
         <div class="w8-stash-list">
           ${stashItemsHtml}
@@ -420,14 +482,14 @@ export function renderRosterAndWorldModePanelHtml(input = {}) {
         <header class="w8-section-header">
           <div class="w8-section-title">
             <span class="w8-glyph-wrap">${renderGlyphSvg('ui.map', { size: 18, className: 'w8-inline-glyph' })}</span>
-            <h3>双世界模式与好友房间携带规则预览</h3>
+            <h3>双界与同行</h3>
           </div>
-          <span class="w8-section-count">官方精选预设：${escapeHtml(vm.standardPresetId)}</span>
+          <span class="w8-section-count">${escapeHtml(vm.standardPresetId)}</span>
         </header>
         <div class="w8-dual-world-grid">
           ${worldModesHtml}
         </div>
-        <div class="w8-carry-policy-grid" role="group" aria-label="好友房间携带规则预览">
+        <div class="w8-carry-policy-grid" role="group" aria-label="好友同行携带规则">
           ${carryPoliciesHtml}
         </div>
       </section>

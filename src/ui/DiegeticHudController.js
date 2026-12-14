@@ -5482,10 +5482,10 @@ export function renderOilPortraitImgHtml(subject = {}, extraClass = '', altText 
 const SYSTEM_SIGIL_TOOLTIP_CATALOG = {
   wave8_codex: {
     oilKey: 'sys_guild_scroll',
-    title: '角色花名册与探索见闻录',
+    title: '行旅手札',
     hotkey: 'N',
-    category: '跨世界传家宝、来源铭刻与领地拜访',
-    desc: '检视多角色通行证与传家宝匣、双世界与联机携带规则、五类探索见闻录、稀世来源铭刻及领地访客权限。'
+    category: '行者、手札与领地',
+    desc: '翻阅行者名册与传家匣、亲历手札笔记、器物铭刻及领地访客权限。'
   },
   labyrinth: {
     oilKey: 'labyrinth_portal',
@@ -6089,7 +6089,7 @@ export function buildGameDomShell(rootEl = document.body) {
     <!-- 3. Top-Right 4-Entry Portable Personal Navigation Strip & Brass Compass -->
     <aside class="bg3-corner-compass" data-hook="cornerCompass" aria-label="随身行囊与罗盘微印">
       <div class="compass-and-sigils-row">
-        <nav class="codex-sigil-strip v13-decluttered-strip v19-portable-four-nav" data-hook="codexSigilStrip" aria-label="随身四项便携菜单"><button type="button" class="codex-sigil-btn v13-primary-nav-pill" data-portable-nav="bag" data-codex-trigger="inventory" data-sigil-tip="inventory" title="随身行囊 [I]" aria-label="行囊 [I]">${renderGlyphSvg('ui.inventory', { size: 18, className: 'v19-nav-glyph-icon' })}<span>行囊</span></button><button type="button" class="codex-sigil-btn v13-primary-nav-pill" data-portable-nav="wardrobe" data-sigil-tip="wardrobe" title="随身衣橱与穿搭预设 [C]" aria-label="衣橱 [C]">${renderGlyphSvg('tab.wardrobe', { size: 18, className: 'v19-nav-glyph-icon' })}<span>衣橱</span></button><button type="button" class="codex-sigil-btn v13-primary-nav-pill" data-portable-nav="instrument" data-sigil-tip="instrument" title="随身乐器自由弹奏 [V]" aria-label="乐器 [V]">${renderGlyphSvg('craft.music', { size: 18, className: 'v19-nav-glyph-icon' })}<span>乐器</span></button><button type="button" class="codex-sigil-btn v13-primary-nav-pill" data-portable-nav="journal" data-codex-trigger="quests" data-sigil-tip="quests" title="冒险日志与大陆卷宗 [J]" aria-label="日志 [J]">${renderGlyphSvg('ui.journal', { size: 18, className: 'v19-nav-glyph-icon' })}<span>日志</span></button><button type="button" class="codex-sigil-btn v13-primary-nav-pill" data-portable-nav="wave8_codex" data-sigil-tip="wave8_codex" title="角色花名册、探索见闻录与领地拜访 [N]" aria-label="见闻 [N]">${renderGlyphSvg('tab.keys_relics', { size: 18, className: 'v19-nav-glyph-icon' })}<span>见闻</span></button></nav>
+        <nav class="codex-sigil-strip v13-decluttered-strip v19-portable-four-nav" data-hook="codexSigilStrip" aria-label="随身四项便携菜单"><button type="button" class="codex-sigil-btn v13-primary-nav-pill" data-portable-nav="bag" data-codex-trigger="inventory" data-sigil-tip="inventory" title="随身行囊 [I]" aria-label="行囊 [I]">${renderGlyphSvg('ui.inventory', { size: 18, className: 'v19-nav-glyph-icon' })}<span>行囊</span></button><button type="button" class="codex-sigil-btn v13-primary-nav-pill" data-portable-nav="wardrobe" data-sigil-tip="wardrobe" title="随身衣橱与穿搭预设 [C]" aria-label="衣橱 [C]">${renderGlyphSvg('tab.wardrobe', { size: 18, className: 'v19-nav-glyph-icon' })}<span>衣橱</span></button><button type="button" class="codex-sigil-btn v13-primary-nav-pill" data-portable-nav="instrument" data-sigil-tip="instrument" title="随身乐器自由弹奏 [V]" aria-label="乐器 [V]">${renderGlyphSvg('craft.music', { size: 18, className: 'v19-nav-glyph-icon' })}<span>乐器</span></button><button type="button" class="codex-sigil-btn v13-primary-nav-pill" data-portable-nav="journal" data-codex-trigger="quests" data-sigil-tip="quests" title="冒险日志与大陆卷宗 [J]" aria-label="日志 [J]">${renderGlyphSvg('ui.journal', { size: 18, className: 'v19-nav-glyph-icon' })}<span>日志</span></button><button type="button" class="codex-sigil-btn v13-primary-nav-pill" data-portable-nav="wave8_codex" data-sigil-tip="wave8_codex" title="行旅手札" aria-label="行旅手札">${renderGlyphSvg('tab.keys_relics', { size: 18, className: 'v19-nav-glyph-icon' })}<span>手札</span></button></nav>
 
         <div class="compass-rose-housing" title="实时镜头方位罗盘">
           <div class="compass-dial" data-hook="compassDial" aria-hidden="true">
@@ -6204,7 +6204,7 @@ export function buildGameDomShell(rootEl = document.body) {
     <section class="v10-fullscreen-modal v19-cc-wizard-modal is-hidden" data-hook="characterCreationWizardModal" role="dialog" aria-label="新角色创角与精细捏脸向导"></section>
     <section class="v10-fullscreen-modal v19-boutique-dye-modal is-hidden" data-hook="boutiqueAndDyeModal" role="dialog" aria-label="锦绣成衣庄与石砌染布坊"></section>
     <section class="v10-fullscreen-modal v19-facility-modal is-hidden" data-hook="v19FacilityModal" role="dialog" aria-label="实地桌席与工坊面板"></section>
-    <section class="v10-fullscreen-modal v20-wave8-panels-modal is-hidden" data-hook="wave8RosterCodexModal" role="dialog" aria-label="角色花名册、探索见闻录与领地拜访总览"></section>
+    <section class="v10-fullscreen-modal v20-wave8-panels-modal is-hidden" data-hook="wave8RosterCodexModal" role="dialog" aria-label="行者手札与领地"></section>
 
     <!-- 9. Rich D&D 5e Hover Tooltip -->
     <aside class="bg3-rich-tooltip is-hidden" data-hook="richTooltip" role="tooltip"></aside>
@@ -9311,8 +9311,8 @@ export class DiegeticHudController {
           ${renderPolychromeUiIcon('icon_gear', 19)}
           <span>远景视距与物理光影设置</span>
         </div>
-        <button type="button" class="settings-close-btn" data-settings-cmd="close" title="关闭设置 [Esc]" aria-label="关闭设置菜单">
-          ${renderPolychromeUiIcon('icon_close', 16)}
+        <button type="button" class="crpg-close-medallion settings-close-btn" data-settings-cmd="close" title="关闭" aria-label="关闭">
+          <svg class="crpg-close-cross" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
         </button>
       </header>
 
@@ -10363,13 +10363,12 @@ export class DiegeticHudController {
               .join('')}
           </nav>
           <div style="display:inline-flex;align-items:center;gap:8px;">
-            <button type="button" class="crpg-brass-btn" data-open-wave8-modal="codex" aria-label="展开花名册与探索见闻录">
+            <button type="button" class="crpg-brass-btn" data-open-wave8-modal="codex" aria-label="行旅手札">
               ${renderGlyphSvg('tab.keys_relics', { size: 16, className: 'v19-nav-glyph-icon' })}
-              <span>名册与见闻录</span>
+              <span>行旅手札</span>
             </button>
-            <button type="button" class="crpg-brass-btn codex-close-btn" data-codex-close="1">
-              ${renderPolychromeUiIcon('icon_close', 16)}
-              <span>合上手札 [Esc]</span>
+            <button type="button" class="crpg-close-medallion codex-close-btn" data-codex-close="1" aria-label="关闭" title="关闭">
+              <svg class="crpg-close-cross" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
             </button>
           </div>
         </header>
@@ -12111,9 +12110,8 @@ export class DiegeticHudController {
               ${seedCipher ? `<span>界铭密文：${escapeHtml(seedCipher)}</span>` : ''}
             </div>
           </div>
-          <button type="button" class="crpg-brass-btn btn-crimson" data-epilogue-close="1">
-            ${renderPolychromeUiIcon('icon_close', 16)}
-            <span>合上终卷 [Esc]</span>
+          <button type="button" class="crpg-close-medallion crpg-close-medallion--crimson" data-epilogue-close="1" aria-label="关闭" title="关闭">
+            <svg class="crpg-close-cross" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
           </button>
         </header>
 

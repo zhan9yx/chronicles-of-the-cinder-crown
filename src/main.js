@@ -137,7 +137,15 @@ import {
   createPassportId,
   createWorldId,
   computeDeterministicHash128,
-  isValidIdentityId
+  isValidIdentityId,
+  REALM_SCOPES,
+  resolveZoneRealmPolicy,
+  issueOuterWorldAccessGrant,
+  revokeOuterWorldAccessGrant,
+  canPeerEnterOuterWorld,
+  generateWorldLootAvailability,
+  isRewardAvailableInWorld,
+  buildPersonalTravelJournalView
 } from './core/index.js';
 import {
   getPublicFortuneView,
@@ -4500,6 +4508,21 @@ class CinderCrownSteamApp {
         worldId: resolvedWorldId,
         worldSeed: resolvedSeed
       });
+
+      this.worldLootAvailability = generateWorldLootAvailability({
+        worldSeed: resolvedSeed,
+        worldId: resolvedWorldId,
+        worldMode: resolvedWorldMode
+      });
+    } else if (!this.worldLootAvailability) {
+      this.worldLootAvailability = generateWorldLootAvailability({
+        worldSeed: resolvedSeed,
+        worldId: resolvedWorldId,
+        worldMode: resolvedWorldMode
+      });
+    }
+    if (!Array.isArray(this.outerWorldAccessGrants)) {
+      this.outerWorldAccessGrants = [];
     }
 
     if (!this.claimBoxService || options.recreateClaimBox === true) {
@@ -4947,6 +4970,29 @@ class CinderCrownSteamApp {
     return syncPromise;
   }
 
+  getActiveRealmPolicy(context = {}) {
+    const heroPos = context.worldPos || this.party?.[0]?.position || null;
+    const topologyLayer =
+      context.topologyLayer ||
+      (heroPos && typeof this.worldDirector?.macroGraph?.classifyTopologyLayerAt === 'function'
+        ? this.worldDirector.macroGraph.classifyTopologyLayerAt(heroPos.x, heroPos.z)
+        : undefined);
+    const hubId = context.hubId || this.currentRegionId || null;
+    const netOnline =
+      context.networkOnline !== undefined
+        ? Boolean(context.networkOnline)
+        : typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean'
+          ? navigator.onLine
+          : true;
+    return resolveZoneRealmPolicy({
+      hubId,
+      settlementId: context.settlementId || hubId,
+      topologyLayer,
+      worldPos: heroPos ? { x: heroPos.x, z: heroPos.z } : undefined,
+      networkOnline: netOnline
+    });
+  }
+
   getWave8RuntimeSummary() {
     const activePassport = this._getActivePassportRecord();
     const rawFortune =
@@ -4982,6 +5028,15 @@ class CinderCrownSteamApp {
       this.worldDirector?.macroGraph?.getDeepwellTopology?.()?.deepwellId ||
       deriveWorldDeepwellId(this.activeWorldPresetId || this.seed || 'CINDER-7042-GORGE');
 
+    const activeRealmPolicy = this.getActiveRealmPolicy();
+    const worldLootAvailabilityMeta = this.worldLootAvailability
+      ? {
+          worldId: this.worldLootAvailability.worldId,
+          originWorldDigest: this.worldLootAvailability.originWorldDigest,
+          isChecklistExposedToPlayer: false
+        }
+      : null;
+
     return {
       profileId: this.activeProfileId || DEFAULT_LOCAL_PROFILE_ID,
       passportId: activePassportId,
@@ -4992,6 +5047,10 @@ class CinderCrownSteamApp {
       deepwellId,
       pendingClaimCount,
       codexDiscoveryCount,
+      travelJournalMode: 'personal_experienced_journal',
+      realmScope: activeRealmPolicy.realmScope,
+      activeRealmPolicy,
+      worldLootAvailabilityMeta,
       publicFortuneView,
       regionDeltaVersion: this.regionDeltaStore?.currentWorldRevision ?? 0,
       packHydratorStats: this.worldDirector?.packWorldHydrator?.getStats?.() || null,
@@ -5007,7 +5066,8 @@ class CinderCrownSteamApp {
         plotLayoutService: Boolean(this.plotLayoutService),
         portableBlueprintService: Boolean(this.portableBlueprintService),
         estateVisitCoordinator: Boolean(this.estateVisitCoordinator),
-        livingPopulationRegistry: Boolean(this.livingPopulationRegistry)
+        livingPopulationRegistry: Boolean(this.livingPopulationRegistry),
+        worldLootAvailability: Boolean(this.worldLootAvailability)
       }
     };
   }
@@ -5127,6 +5187,16 @@ class CinderCrownSteamApp {
       ? this._wave8FriendEstates.map((fe) => ({ ...fe }))
       : [];
 
+    const activeRealmPolicy = this.getActiveRealmPolicy();
+    const rawJournalEntries = discoveryCodex?.entriesById
+      ? Object.values(discoveryCodex.entriesById)
+      : [];
+    const personalTravelJournal = buildPersonalTravelJournalView(rawJournalEntries, {
+      worldNameById: Object.fromEntries(
+        worlds.map((w) => [w.worldId, w.worldName || w.worldId])
+      )
+    });
+
     return {
       profileId: sanitizedProfile.profileId,
       profile: sanitizedProfile,
@@ -5137,9 +5207,14 @@ class CinderCrownSteamApp {
       worlds,
       activeWorldId: this.activeWorldId || null,
       activeWorldMode: this.activeWorldMode || WORLD_MODES.FREE_RANDOM,
+      activeRealmPolicy,
+      outerWorldAccessGrants: Array.isArray(this.outerWorldAccessGrants)
+        ? this.outerWorldAccessGrants.map((g) => ({ ...g }))
+        : [],
       heirloomStash,
       selectedCarryMode: this._wave8SelectedCarryMode || 'level_sync',
       discoveryCodex,
+      personalTravelJournal,
       claimBox: Array.isArray(liveClaimBox) ? liveClaimBox.map((c) => ({ ...c })) : [],
       publicFortuneView,
       omenSourceTone: 'fortune_teller',

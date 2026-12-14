@@ -1,9 +1,7 @@
 /**
  * @file src/ui/panels/EstateVisitAndTerritoryPanel.js
- * Wave 8 (W8-B6-10): Personal Territory Tier 1-3 Construction Overview,
- * Portable Building/Branch-Shop Blueprint Case (`excludesLiveAssets: true`),
- * 5-Level Visitor Permission Switches (`visit | interact | harvest | build | manage`),
- * and Friend Estate Visit Entry (`live_online` / `offline_readonly_snapshot`).
+ * Local Wave 9 (`L9-3`): Embossed Leather Territory Tier Plaques, Compact Visual
+ * Blueprint Cards, 5 Mechanical Brass Visitor Permission Switches, and Friend Visits.
  */
 
 import { renderGlyphSvg } from '../glyphs/index.js';
@@ -11,21 +9,21 @@ import { renderGlyphSvg } from '../glyphs/index.js';
 export const ESTATE_CONSTRUCTION_TIERS_3 = Object.freeze([
   Object.freeze({
     tier: 1,
-    titleZh: '1级 垦荒农舍与篱院',
-    footprintCellsZh: '24 x 24 局部网格（0.5m 基准）',
-    unlocksZh: '开垦四季耕地畦、石砌水井、基础木工台与晾晒架',
+    titleZh: '一阶·农舍',
+    footprintCellsZh: '24x24 (0.5m)',
+    unlocksZh: '耕地·水井·木工台',
   }),
   Object.freeze({
     tier: 2,
-    titleZh: '2级 工坊酒肆与果园',
-    footprintCellsZh: '36 x 36 局部网格（0.5m 基准）',
-    unlocksZh: '铁艺玻璃暖房、橡木陈酿地窖、招牌菜单挂牌与珍奇畜棚',
+    titleZh: '二阶·工坊',
+    footprintCellsZh: '36x36 (0.5m)',
+    unlocksZh: '暖房·酒窖·招牌菜',
   }),
   Object.freeze({
     tier: 3,
-    titleZh: '3级 庄园领地与商驿',
-    footprintCellsZh: '48 x 48 局部网格（0.5m 基准）',
-    unlocksZh: '跨城商队托管货栈、传世铭刻陈列室与好友联机接待厅',
+    titleZh: '三阶·庄园',
+    footprintCellsZh: '48x48 (0.5m)',
+    unlocksZh: '商驿·陈列室·会客厅',
   }),
 ]);
 
@@ -33,27 +31,27 @@ export const TERRITORY_PERMISSION_LEVELS_5 = Object.freeze([
   Object.freeze({
     level: 'visit',
     labelZh: '参观',
-    descZh: '允许进入领地庭院与室内漫步观赏陈设',
+    glyphId: 'ui.map',
   }),
   Object.freeze({
     level: 'interact',
     labelZh: '互动',
-    descZh: '允许落座宴席、弹奏乐器、试衣镜预览与品鉴招牌菜',
+    glyphId: 'craft.music',
   }),
   Object.freeze({
     level: 'harvest',
     labelZh: '采收',
-    descZh: '允许协助采收公开果园与共享菜畦的当季产出',
+    glyphId: 'craft.farming',
   }),
   Object.freeze({
     level: 'build',
     labelZh: '建造',
-    descZh: '允许在5秒网格租约锁保护下协同摆放家具与建材',
+    glyphId: 'craft.carpentry',
   }),
   Object.freeze({
     level: 'manage',
     labelZh: '经营',
-    descZh: '允许协助更新酒馆招牌菜单与打理分店柜台补货',
+    glyphId: 'craft.shopkeeping',
   }),
 ]);
 
@@ -102,68 +100,6 @@ export function renderEstateVisitAndTerritoryPanelHtml(input = {}) {
 
   const friendEstates = Array.isArray(input.friendEstates) ? input.friendEstates : [];
 
-  const tierCardsHtml = ESTATE_CONSTRUCTION_TIERS_3.map((tSpec) => {
-    const isReached = currentTier >= tSpec.tier;
-    const isCurrent = currentTier === tSpec.tier;
-    return `
-      <div class="w8-estate-tier-card ${isCurrent ? 'is-active' : ''} ${isReached ? 'is-unlocked' : ''}" data-estate-tier="${tSpec.tier}">
-        <div class="w8-card-head">
-          <strong>${escapeHtml(tSpec.titleZh)}</strong>
-          <span class="w8-pill-badge ${isCurrent ? 'is-gold' : ''}">${
-            isCurrent ? '当前等级' : isReached ? '已建成' : '待扩建'
-          }</span>
-        </div>
-        <div class="w8-card-meta-row">
-          <span>规格：${escapeHtml(tSpec.footprintCellsZh)}</span>
-        </div>
-        <p class="w8-card-desc">${escapeHtml(tSpec.unlocksZh)}</p>
-      </div>
-    `;
-  }).join('');
-
-  const ownedPlotRowsHtml =
-    ownedPlots.length === 0
-      ? `<div class="w8-empty-box">当前角色尚未在任何世界认领领地地契；地契与地面实体建筑归属所在世界实例，可随时打包为随身蓝图跨界重建。</div>`
-      : ownedPlots
-          .map(
-            (plot) => `
-          <div class="w8-plot-row" data-plot-id="${escapeHtml(plot.plotId)}">
-            <div>
-              <strong>${escapeHtml(plot.estateName || plot.plotNameZh || '向阳河湾田园领地')}</strong>
-              <span>所属世界：${escapeHtml(plot.worldName || plot.worldId)} | 区域：${escapeHtml(plot.regionId || '水车峡谷')} | 建设等级：${Math.max(1, Number(plot.tier || currentTier))}级</span>
-            </div>
-            <span class="w8-pill-badge">局部相对坐标 plot_local</span>
-          </div>
-        `
-          )
-          .join('');
-
-  const blueprintsHtml =
-    blueprints.length === 0
-      ? `<div class="w8-empty-box">蓝图匣暂无已封存的建筑或分店蓝图。打包领地设计后可携往任意新世界或好友世界选址重建。</div>`
-      : blueprints
-          .map((bp) => {
-            const w = Number(bp.requiredFootprintCells?.width || 24);
-            const d = Number(bp.requiredFootprintCells?.depth || 24);
-            const bCount = Array.isArray(bp.buildings) ? bp.buildings.length : 0;
-            const fCount = Array.isArray(bp.furnishings) ? bp.furnishings.length : 0;
-            return `
-              <div class="w8-blueprint-card" data-blueprint-id="${escapeHtml(bp.blueprintId)}">
-                <div class="w8-card-head">
-                  <strong>${escapeHtml(bp.name || bp.nameZh || '田园酒肆标准蓝图')}</strong>
-                  <span class="w8-pill-badge is-gold">${w} x ${d} 格（0.5m）</span>
-                </div>
-                <div class="w8-card-meta-row">
-                  <span>建筑构件：${bCount} 处 | 家具陈设：${fCount} 件 | 坐标系：<code>${escapeHtml(bp.coordinateSpace || 'plot_local')}</code></span>
-                </div>
-                <div class="w8-blueprint-warning">
-                  仅含建筑结构、家具摆设、材质配色与菜单招牌（不含活物、成熟作物、雇员与库存）
-                </div>
-              </div>
-            `;
-          })
-          .join('');
-
   const permissionSwitchesHtml = TERRITORY_PERMISSION_LEVELS_5.map((perm) => {
     const enabled = activePermissions.includes(perm.level);
     return `
@@ -175,18 +111,77 @@ export function renderEstateVisitAndTerritoryPanelHtml(input = {}) {
         data-w8-action="toggle-estate-permission"
         data-permission-level="${escapeHtml(perm.level)}"
       >
-        <div class="w8-perm-head">
-          <strong>${escapeHtml(perm.labelZh)}</strong>
-          <span class="w8-pill-badge ${enabled ? 'is-gold' : ''}">${enabled ? '已开启' : '已关闭'}</span>
-        </div>
-        <span class="w8-perm-desc">${escapeHtml(perm.descZh)}</span>
+        <span class="w8-perm-label">
+          <span class="w8-glyph-wrap">${renderGlyphSvg(perm.glyphId, { size: 15, className: 'w8-inline-glyph' })}</span>
+          <span>${escapeHtml(perm.labelZh)}</span>
+        </span>
+        <span class="w8-brass-toggle" aria-hidden="true"><span class="w8-brass-toggle-thumb"></span></span>
       </button>
     `;
   }).join('');
 
+  const tierCardsHtml = ESTATE_CONSTRUCTION_TIERS_3.map((tSpec) => {
+    const isReached = currentTier >= tSpec.tier;
+    const isCurrent = currentTier === tSpec.tier;
+    return `
+      <div class="w8-estate-tier-card ${isCurrent ? 'is-active' : ''} ${isReached ? 'is-unlocked' : ''}" data-estate-tier="${tSpec.tier}">
+        <div class="w8-card-head">
+          <strong>${escapeHtml(tSpec.titleZh)}</strong>
+          <span class="w8-pill-badge ${isCurrent ? 'is-gold' : ''}">${
+            isCurrent ? '当前' : isReached ? '已成' : '待筑'
+          }</span>
+        </div>
+        <div class="w8-card-meta-row">
+          <span class="w8-craft-chip">${escapeHtml(tSpec.footprintCellsZh)}</span>
+          <span class="w8-section-count">${escapeHtml(tSpec.unlocksZh)}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const ownedPlotRowsHtml =
+    ownedPlots.length === 0
+      ? '<div class="w8-empty-box">尚未认领地契。</div>'
+      : ownedPlots
+          .map(
+            (plot) => `
+          <div class="w8-plot-row" data-plot-id="${escapeHtml(plot.plotId)}">
+            <div class="w8-plot-info">
+              <span class="w8-glyph-wrap">${renderGlyphSvg('ui.map', { size: 15, className: 'w8-inline-glyph' })}</span>
+              <strong>${escapeHtml(plot.estateName || plot.plotNameZh || '河湾领地')}</strong>
+              <span class="w8-pill-badge is-gold">${Math.max(1, Number(plot.tier || currentTier))}阶</span>
+            </div>
+            <span class="w8-pill-badge">plot_local</span>
+          </div>
+        `
+          )
+          .join('');
+
+  const blueprintsHtml =
+    blueprints.length === 0
+      ? '<div class="w8-empty-box">蓝图匣尚空。</div>'
+      : blueprints
+          .map((bp) => {
+            const w = Number(bp.requiredFootprintCells?.width || 24);
+            const d = Number(bp.requiredFootprintCells?.depth || 24);
+            return `
+              <div class="w8-blueprint-card" data-blueprint-id="${escapeHtml(bp.blueprintId)}">
+                <div class="w8-card-head">
+                  <div class="w8-card-title-group">
+                    <span class="w8-crest-medallion">${renderGlyphSvg('craft.carpentry', { size: 16, className: 'w8-inline-glyph' })}</span>
+                    <strong>${escapeHtml(bp.name || bp.nameZh || '工坊蓝图')}</strong>
+                  </div>
+                  <span class="w8-pill-badge is-gold">${w}x${d} 0.5m</span>
+                </div>
+                <div class="w8-blueprint-warning">仅建筑与家具（不含活物）</div>
+              </div>
+            `;
+          })
+          .join('');
+
   const friendEstatesHtml =
     friendEstates.length === 0
-      ? `<div class="w8-empty-box">暂无好友公开领地列表；连接好友房间或导入离线快照后即可登门拜访、品尝招牌菜或协同建造。</div>`
+      ? '<div class="w8-empty-box">暂无好友领地。</div>'
       : friendEstates
           .map((fe) => {
             const isOnline = fe.online !== undefined ? Boolean(fe.online) : fe.onlineStatus !== 'offline_snapshot';
@@ -194,19 +189,18 @@ export function renderEstateVisitAndTerritoryPanelHtml(input = {}) {
             return `
               <div class="w8-friend-estate-row" data-friend-plot="${escapeHtml(fe.plotId)}">
                 <div class="w8-friend-info">
-                  <strong>${escapeHtml(fe.estateName || fe.estateNameZh || '好友田园庄园')}</strong>
-                  <span>领主：${escapeHtml(fe.ownerName || fe.ownerNameZh || '同行旅人')} | 世界：${escapeHtml(fe.worldName || '官方精选大陆')} | 状态：${
-                    isOnline ? '在线可协同' : '离线只读快照'
-                  }</span>
+                  <span class="w8-glyph-wrap">${renderGlyphSvg(isOnline ? 'net.online' : 'net.offline', { size: 15, className: 'w8-inline-glyph' })}</span>
+                  <strong>${escapeHtml(fe.estateName || fe.estateNameZh || '好友庄园')}</strong>
+                  <span class="w8-pill-badge">${escapeHtml(fe.ownerName || fe.ownerNameZh || '同行者')}</span>
                 </div>
                 <button
                   type="button"
-                  class="w8-bronze-btn"
+                  class="w8-bronze-btn ${isOnline ? '' : 'is-secondary'}"
                   data-w8-action="visit-friend-estate"
                   data-plot-id="${escapeHtml(fe.plotId)}"
                   data-host-world-id="${escapeHtml(fe.hostWorldId || '')}"
                   data-visit-mode="${escapeHtml(mode)}"
-                >${isOnline ? '登门实时拜访' : '参访离线快照'}</button>
+                >${isOnline ? '实时拜访' : '离线参访'}</button>
               </div>
             `;
           })
@@ -217,10 +211,27 @@ export function renderEstateVisitAndTerritoryPanelHtml(input = {}) {
       <section class="w8-panel-section">
         <header class="w8-section-header">
           <div class="w8-section-title">
-            <span class="w8-glyph-wrap">${renderGlyphSvg('craft.smithing', { size: 18, className: 'w8-inline-glyph' })}</span>
-            <h3>个人领地 1-3 级建设总览</h3>
+            <span class="w8-glyph-wrap">${renderGlyphSvg('ui.settings', { size: 18, className: 'w8-inline-glyph' })}</span>
+            <h3>访客权限</h3>
           </div>
-          <span class="w8-section-count">当前建设进度：${currentTier} / 3 级</span>
+          <button
+            type="button"
+            class="w8-bronze-btn is-secondary"
+            data-w8-action="toggle-offline-snapshot-visit"
+          >离线参访·${allowOfflineVisit ? '开' : '关'}</button>
+        </header>
+        <div class="w8-perm-grid" role="group" aria-label="访客权限">
+          ${permissionSwitchesHtml}
+        </div>
+      </section>
+
+      <section class="w8-panel-section">
+        <header class="w8-section-header">
+          <div class="w8-section-title">
+            <span class="w8-glyph-wrap">${renderGlyphSvg('craft.smithing', { size: 18, className: 'w8-inline-glyph' })}</span>
+            <h3>领地营造</h3>
+          </div>
+          <span class="w8-pill-badge is-gold">${currentTier}阶领地</span>
         </header>
         <div class="w8-estate-tier-grid">
           ${tierCardsHtml}
@@ -234,9 +245,9 @@ export function renderEstateVisitAndTerritoryPanelHtml(input = {}) {
         <header class="w8-section-header">
           <div class="w8-section-title">
             <span class="w8-glyph-wrap">${renderGlyphSvg('ui.map', { size: 18, className: 'w8-inline-glyph' })}</span>
-            <h3>随身建筑与分店蓝图匣（PortableBlueprint）</h3>
+            <h3>随身蓝图</h3>
           </div>
-          <span class="w8-rule-note">严格标注：蓝图不含活物、成熟作物、雇员、货币与库存</span>
+          <span class="w8-pill-badge">仅建筑与家具（不含活物）</span>
         </header>
         <div class="w8-blueprint-grid">
           ${blueprintsHtml}
@@ -246,27 +257,9 @@ export function renderEstateVisitAndTerritoryPanelHtml(input = {}) {
       <section class="w8-panel-section">
         <header class="w8-section-header">
           <div class="w8-section-title">
-            <span class="w8-glyph-wrap">${renderGlyphSvg('ui.settings', { size: 18, className: 'w8-inline-glyph' })}</span>
-            <h3>五级访客权限开关（参观 / 互动 / 采收 / 建造 / 经营）</h3>
-          </div>
-          <button
-            type="button"
-            class="w8-bronze-btn is-secondary"
-            data-w8-action="toggle-offline-snapshot-visit"
-          >离线只读快照拜访：${allowOfflineVisit ? '允许' : '禁止'}</button>
-        </header>
-        <div class="w8-perm-grid" role="group" aria-label="领地五级访客权限开关">
-          ${permissionSwitchesHtml}
-        </div>
-      </section>
-
-      <section class="w8-panel-section">
-        <header class="w8-section-header">
-          <div class="w8-section-title">
             <span class="w8-glyph-wrap">${renderGlyphSvg('polity.adventurer_guild', { size: 18, className: 'w8-inline-glyph' })}</span>
-            <h3>好友领地与分店拜访入口</h3>
+            <h3>好友拜访</h3>
           </div>
-          <span class="w8-section-count">可拜访 ${friendEstates.length} 处</span>
         </header>
         <div class="w8-friend-estate-list">
           ${friendEstatesHtml}

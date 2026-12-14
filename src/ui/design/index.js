@@ -16,3 +16,5 @@ export {
   applyRootDesignTokens,
   injectDesignSystemStyles,
 } from './DesignSystem.js';
+
+export const TACTILE_CRAFT_STYLESHEET = 'crpg-tactile-craft.css';

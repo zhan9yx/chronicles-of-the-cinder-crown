@@ -22,6 +22,12 @@
  */
 
 import {
+  PERSONAL_JOURNAL_POLICY,
+  buildPersonalTravelJournalView,
+  isExperiencedJournalEntry,
+  stripChecklistFieldsDeep,
+} from '../core/DiscoveryJournalRules.js';
+import {
   scrubForbiddenAffinityKeysDeep,
   signSavePayload,
   validateSavePayloadSerializability,
@@ -1575,6 +1581,18 @@ export class ProfileRosterStore {
     if (!serial.ok) {
       return makeFailure(serial.code || 'VALIDATION_FAILED', serial.message, { path: serial.path });
     }
+    if (!isExperiencedJournalEntry(entry)) {
+      return makeFailure(
+        'UNEXPERIENCED_DISCOVERY_REJECTED',
+        'Personal travel journal only records experienced entries; unlit, locked, or placeholder records are rejected',
+        {
+          recoverable: true,
+          rejected: true,
+          policy: PERSONAL_JOURNAL_POLICY,
+          discoveryId: entry.discoveryId.trim(),
+        }
+      );
+    }
 
     const safeProfileId = sanitizePortableIdentifier(profileId, DEFAULT_LOCAL_PROFILE_ID);
     const profileKey = buildPortableProfileKey(safeProfileId);
@@ -1605,15 +1623,32 @@ export class ProfileRosterStore {
         ? codex.provenanceRegistry
         : {};
 
-      const cleanEntry = scrubForbiddenAffinityKeysDeep(cloneDeep(entry));
+      const cleanEntry = stripChecklistFieldsDeep(scrubForbiddenAffinityKeysDeep(cloneDeep(entry)));
       const discoveryId = cleanEntry.discoveryId.trim();
       const category = nonEmptyStringOr(cleanEntry.category, 'encounter');
       const discoveredByPassportId = nonEmptyStringOr(
-        cleanEntry.discoveredByPassportId ?? cleanEntry.passportId,
+        cleanEntry.discoveredByPassportId ?? cleanEntry.witnessPassportId ?? cleanEntry.passportId,
         profile.activePassportId || 'unknown_passport'
       );
       const originWorldId = cleanEntry.originWorldId ?? cleanEntry.worldId ?? null;
-      const nowUtc = cleanEntry.discoveredAtUtc || new Date().toISOString();
+      const nowUtc =
+        nonEmptyStringOr(cleanEntry.discoveredAtUtc ?? cleanEntry.firstWitnessedAt, null) ||
+        new Date().toISOString();
+      const cleanMetadata = isPlainObject(cleanEntry.metadata)
+        ? stripChecklistFieldsDeep(cloneDeep(cleanEntry.metadata))
+        : {};
+      const noteZh = nonEmptyStringOr(
+        cleanEntry.noteZh ?? cleanEntry.summaryZh ?? cleanMetadata.noteZh ?? cleanMetadata.summaryZh,
+        null
+      );
+      const originLabelZh = nonEmptyStringOr(
+        cleanEntry.originLabelZh ?? cleanMetadata.originLabelZh,
+        null
+      );
+      const worldLabelZh = nonEmptyStringOr(
+        cleanEntry.worldLabelZh ?? cleanEntry.originWorldName ?? cleanMetadata.worldLabelZh,
+        null
+      );
 
       const existing = codex.entriesById[discoveryId];
       let isNewDiscovery = false;
@@ -1626,6 +1661,9 @@ export class ProfileRosterStore {
           category,
           titleKey: cleanEntry.titleKey ?? null,
           titleZh: cleanEntry.titleZh ?? null,
+          ...(noteZh ? { noteZh } : {}),
+          ...(originLabelZh ? { originLabelZh } : {}),
+          ...(worldLabelZh ? { worldLabelZh } : {}),
           rarityTier: Math.max(0, Math.min(4, Math.floor(finiteNumberOr(cleanEntry.rarityTier, 1)))),
           firstDiscoveredAtUtc: nowUtc,
           lastDiscoveredAtUtc: nowUtc,
@@ -1638,7 +1676,7 @@ export class ProfileRosterStore {
           provenanceStamp: isPlainObject(cleanEntry.provenanceStamp)
             ? cloneDeep(cleanEntry.provenanceStamp)
             : null,
-          metadata: isPlainObject(cleanEntry.metadata) ? cloneDeep(cleanEntry.metadata) : {},
+          metadata: cleanMetadata,
         };
         codex.entriesById[discoveryId] = storedEntry;
         codex.totalDiscoveries = Object.keys(codex.entriesById).length;
@@ -1649,6 +1687,9 @@ export class ProfileRosterStore {
       } else {
         storedEntry = {
           ...existing,
+          ...(noteZh && !existing.noteZh ? { noteZh } : {}),
+          ...(originLabelZh && !existing.originLabelZh ? { originLabelZh } : {}),
+          ...(worldLabelZh && !existing.worldLabelZh ? { worldLabelZh } : {}),
           lastDiscoveredAtUtc: nowUtc,
           discoveringPassportIds: uniqueStringArray([
             ...(existing.discoveringPassportIds || []),
@@ -1700,6 +1741,46 @@ export class ProfileRosterStore {
       ok: true,
       profileId: profRes.profile.profileId,
       codex: cloneDeep(profRes.profile.discoveryCodex),
+      storageBackend: profRes.storageBackend,
+    };
+  }
+
+  /**
+   * Returns a pure Personal Travel Journal view containing ONLY actually experienced
+   * entries across the profile's characters and worlds, strictly excluding unlit/locked
+   * slots, catalog totals, completion percentages, and zero-count category tabs.
+   */
+  async getPersonalTravelJournal(profileId, options = {}) {
+    const profRes = await this.getProfile(profileId);
+    if (!profRes.ok) return profRes;
+    const profile = profRes.profile;
+    const codex = isPlainObject(profile.discoveryCodex) ? profile.discoveryCodex : {};
+    const rawEntries = isPlainObject(codex.entriesById) ? Object.values(codex.entriesById) : [];
+
+    const opts = isPlainObject(options) ? options : {};
+    const worldNameById = isPlainObject(opts.worldNameById) ? { ...opts.worldNameById } : {};
+    const worldIdsToResolve = uniqueStringArray([
+      ...(Array.isArray(profile.worldIds) ? profile.worldIds : []),
+      ...(Array.isArray(profile.archivedWorldIds) ? profile.archivedWorldIds : []),
+    ]);
+    for (const wid of worldIdsToResolve) {
+      if (worldNameById[wid]) continue;
+      const wRes = await this.getWorldInstance(wid);
+      if (wRes.ok && nonEmptyStringOr(wRes.worldInstance?.worldName, null)) {
+        worldNameById[wid] = wRes.worldInstance.worldName.trim();
+      }
+    }
+
+    const journalView = buildPersonalTravelJournalView(rawEntries, {
+      ...opts,
+      worldNameById,
+    });
+
+    return {
+      ok: true,
+      profileId: profile.profileId,
+      ...journalView,
+      journal: cloneDeep(journalView),
       storageBackend: profRes.storageBackend,
     };
   }
