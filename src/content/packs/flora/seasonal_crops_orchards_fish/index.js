@@ -1,0 +1,377 @@
+/**
+ * @file src/content/packs/flora/seasonal_crops_orchards_fish/index.js
+ * Wave 7 Round C7 Agent 7 (`pack_c7_seasonal_crops_orchards_fish`):
+ *   - 24 Seasonal Crops & Orchard Trees (`flora` -> `BiomeAndLandformBase`, 3-stage `cropGrowthMeta`)
+ *   - 24 Stream, Lake, Coastal & Abyssal Fish / Shellfish (`fauna` -> `NaturalFaunaSizeTierArchetypeBase`)
+ *   - 6 Angling & Livestock Husbandry Interactive Props (`prop` -> `IsekaiRelicAndGuildArtifactBase`)
+ * Total: 54 entries, all declaring `domain: 'flora'` and stable `i18nKey` / `i18nLoreKey`.
+ */
+
+import {
+  BiomeAndLandformBase,
+  IsekaiRelicAndGuildArtifactBase,
+  NaturalFaunaSizeTierArchetypeBase,
+  validatePlainNaturalFaunaName,
+} from '../../../../registry/PolymorphicBaseClasses.js';
+import {
+  ASSET_BUDGETS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { AQUATIC_FISH_SPECS } from './aquaticFishCatalog.js';
+import { CROPS_ORCHARDS_SPECS } from './cropsOrchardsCatalog.js';
+import { SLOW_LIFE_SCULPTORS } from './slowLifeSculptors.js';
+import { SLOW_LIFE_TOOLS_SPECS } from './slowLifeToolsCatalog.js';
+import {
+  SHARED_SLOW_LIFE_MATERIALS,
+  VALID_GROWTH_STAGES,
+  buildSlowLifeVisualHandle,
+} from './voxelSlowLifeMesher.js';
+
+export { VALID_GROWTH_STAGES };
+
+export const NINE_POLITY_IDS = Object.freeze([
+  'kingdom_morningstar',
+  'commonwealth_copperanvil',
+  'concord_emerald_bough',
+  'marches_ironthorn',
+  'neutral_steppe_nomad_khanate',
+  'kingdom_greyharbor_south',
+  'neutral_astral_monastic_order',
+  'neutral_mistfen_apothecary_coven',
+  'neutral_clockwork_relic_expedition',
+]);
+
+export const PACK_BASE_CLASSES_USED = Object.freeze([
+  'BiomeAndLandformBase',
+  'NaturalFaunaSizeTierArchetypeBase',
+  'IsekaiRelicAndGuildArtifactBase',
+]);
+
+const ALLOWED_GEOMETRY_PRIMITIVES = Object.freeze([
+  'greedy_voxel_quads',
+  'stepped_micro_voxel_boxes',
+]);
+
+const ALL_54_SPECS = Object.freeze([
+  ...CROPS_ORCHARDS_SPECS,
+  ...AQUATIC_FISH_SPECS,
+  ...SLOW_LIFE_TOOLS_SPECS,
+]);
+
+function round3(n) {
+  const r = Math.round(n * 1000) / 1000;
+  return r === 0 ? 0 : r;
+}
+
+function resolveStaticBounds(spec) {
+  if (spec.bounds) {
+    return {
+      min: Object.freeze({ ...spec.bounds.min }),
+      max: Object.freeze({ ...spec.bounds.max }),
+    };
+  }
+  const halfX = round3((spec.grid.sx * spec.voxelSizeMeters) * 0.5);
+  const halfZ = round3((spec.grid.sz * spec.voxelSizeMeters) * 0.5);
+  const maxY = round3(spec.grid.sy * spec.voxelSizeMeters);
+  return {
+    min: Object.freeze({ x: -halfX, y: 0, z: -halfZ }),
+    max: Object.freeze({ x: halfX, y: maxY, z: halfZ }),
+  };
+}
+
+function createPolymorphicSlowLifeInstance(entry, spec) {
+  if (spec.baseClass === 'BiomeAndLandformBase') {
+    const p = spec.palette;
+    const inst = new BiomeAndLandformBase({
+      id: entry.id,
+      name: entry.name,
+      nameEn: entry.nameEn,
+      lore: entry.lore,
+      icon: entry.iconRecipe.recipeId,
+      tags: [...entry.tags],
+      biomeKey: `slow_life_${entry.id}`,
+      elevationRange: [0.5, 28.0],
+      moistureRange: [0.35, 0.85],
+      temperatureRange: [0.15, 0.82],
+      topTurfPalette: [p.soilTop, p.leafMid, p.fruitMain],
+      subSoilPalette: [p.soilDark, p.soilTop],
+      cliffStrataPalette: [p.soilDark, p.stemWood],
+      weatherPreference: 'clear_morning_dew',
+      ambientMood: 'pastoral_bloom',
+      floraTypes: [entry.id],
+      sampleElevationFn(wx, wz) {
+        return Math.round(Math.sin(wx * 0.25) * Math.cos(wz * 0.25) * 0.08 * 1000) / 1000;
+      },
+      stampWonderFn(painter, wx, wy, wz) {
+        if (painter && typeof painter.addBox === 'function') {
+          painter.addBox(wx - 0.4, wy, wz - 0.4, 0.8, 0.4, 0.8, p.fruitMain);
+        } else if (painter && typeof painter.box === 'function') {
+          painter.box(wx - 1, wy, wz - 1, wx + 1, wy + 2, wz + 1, p.fruitMain);
+        }
+      },
+    });
+    inst.cropGrowthMeta = entry.cropGrowthMeta;
+    return inst;
+  }
+
+  if (spec.baseClass === 'NaturalFaunaSizeTierArchetypeBase') {
+    const inst = new NaturalFaunaSizeTierArchetypeBase({
+      id: entry.id,
+      name: entry.name,
+      nameEn: entry.nameEn,
+      lore: entry.lore,
+      icon: entry.iconRecipe.recipeId,
+      tags: [...entry.tags],
+      rigCategory: spec.rigCategory,
+      sizeTier: spec.sizeTier,
+      bodySizeM: spec.bodySizeM,
+      voxelSize: spec.voxelSizeMeters,
+      habitatMedium: spec.habitatMedium,
+      dietType: spec.dietType,
+      enforcePlainNaming: true,
+    });
+    inst.aquaticEcologyMeta = entry.aquaticEcologyMeta;
+    return inst;
+  }
+
+  if (spec.baseClass === 'IsekaiRelicAndGuildArtifactBase') {
+    const tm = spec.toolRoleMeta;
+    return new IsekaiRelicAndGuildArtifactBase({
+      id: entry.id,
+      name: entry.name,
+      nameEn: entry.nameEn,
+      lore: entry.lore,
+      icon: entry.iconRecipe.recipeId,
+      tags: [...entry.tags],
+      artifactCategory: 'otherworld_hero_keepsake',
+      requiredGuildPlateRank: tm.requiredGuildPlateRank,
+      appraisalDifficultyDc: 8,
+      requiresTrueSightEye: false,
+      unidentifiedMask: {
+        maskedNameZh: entry.name,
+        maskedLoreZh: entry.lore,
+        apparentRarity: 'common',
+        disguisedStats: { durabilityMax: tm.durabilityMax },
+        suspiciousAuraHintZh: '手感扎实顺手的农渔常备器具',
+      },
+      revealedTrueState: {
+        trueNameZh: entry.name,
+        trueLoreZh: entry.lore,
+        alignmentAspect: 'blessed',
+        trueRarity: 'uncommon',
+        trueStats: {
+          toolKind: tm.toolKind,
+          durabilityMax: tm.durabilityMax,
+          skillBonusTag: tm.skillBonusTag,
+        },
+        passivePowers: [tm.skillBonusTag],
+      },
+    });
+  }
+
+  throw new Error(`Unsupported baseClass "${spec.baseClass}" on "${spec.id}"`);
+}
+
+function createSlowLifeEntryDescriptor(spec) {
+  const sculptFn = SLOW_LIFE_SCULPTORS[spec.sculptArchetype];
+  if (typeof sculptFn !== 'function') {
+    throw new Error(`Missing sculptor "${spec.sculptArchetype}" for "${spec.id}"`);
+  }
+
+  const staticBounds = resolveStaticBounds(spec);
+  const cap = ASSET_BUDGETS[spec.category];
+  const sharedMaterials = SHARED_SLOW_LIFE_MATERIALS[spec.category];
+  const isFlora = spec.category === 'flora';
+
+  const collider = Object.freeze({
+    id: `col_${spec.id}`,
+    kind: 'aabb',
+    layerMask: isFlora && !spec.cropGrowthMeta?.isOrchardTree ? 2 : 1,
+    isTrigger: isFlora && !spec.cropGrowthMeta?.isOrchardTree,
+    ownerId: spec.id,
+    floorId: 0,
+    revision: 1,
+    bounds: Object.freeze({
+      min: Object.freeze({
+        x: round3(staticBounds.min.x),
+        y: 0,
+        z: round3(staticBounds.min.z),
+      }),
+      max: Object.freeze({
+        x: round3(staticBounds.max.x),
+        y: round3(staticBounds.max.y),
+        z: round3(staticBounds.max.z),
+      }),
+    }),
+  });
+
+  const budget = Object.freeze({
+    category: spec.category,
+    geometryMode: isFlora ? 'instanced_micro_voxel' : 'greedy_micro_voxel',
+    maxPrimitives: cap.maxPrimitives,
+    declaredPrimitives: spec.declaredPrimitives,
+    maxVertices: cap.maxVertices,
+    declaredVertices: spec.declaredVertices,
+    maxDrawCalls: cap.maxDrawCalls,
+    declaredDrawCalls: spec.declaredDrawCalls,
+    sharedMaterialKeys: sharedMaterials,
+    instanced: isFlora,
+    voxelSizeMeters: spec.voxelSizeMeters,
+    usesSmoothPrimitives: false,
+    geometryPrimitives: ALLOWED_GEOMETRY_PRIMITIVES,
+  });
+
+  const iconRecipe = Object.freeze({
+    recipeId: `icon_${spec.id}`,
+    assetId: spec.id,
+    track: 'atlas',
+    projection: 'orthographic',
+    geometryId: `geo_${spec.id}`,
+    azimuthDeg: 38,
+    elevationDeg: 30,
+    bakeResolutionPx: 256,
+    outputSizePx: 96,
+    cameraFramingRatio: 0.85,
+    safePaddingRatio: 0.08,
+    tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
+  });
+
+  const creatureMeta =
+    spec.category === 'fauna'
+      ? Object.freeze({
+          rigCategory: spec.rigCategory,
+          sizeTier: spec.sizeTier,
+          voxelSizeMeters: spec.voxelSizeMeters,
+          plainNamingVerified: validatePlainNaturalFaunaName(spec.name).valid,
+        })
+      : undefined;
+
+  const entry = {
+    id: spec.id,
+    i18nKey: `pack.c7.flora.${spec.id}.name`,
+    i18nLoreKey: `pack.c7.flora.${spec.id}.lore`,
+    name: spec.name,
+    nameEn: spec.nameEn,
+    lore: spec.lore,
+    category: spec.category,
+    domain: 'flora',
+    baseClass: spec.baseClass,
+    tags: Object.freeze([...spec.tags]),
+    units: 'meter',
+    upAxis: '+Y',
+    forwardAxis: '+Z',
+    pivotOrigin: 'feet_bottom_center',
+    pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+    bounds: Object.freeze(staticBounds),
+    colliders: Object.freeze([collider]),
+    budget,
+    iconRecipe,
+    ...(spec.cropGrowthMeta ? { cropGrowthMeta: spec.cropGrowthMeta } : {}),
+    ...(spec.aquaticEcologyMeta ? { aquaticEcologyMeta: spec.aquaticEcologyMeta } : {}),
+    ...(spec.toolRoleMeta ? { toolRoleMeta: spec.toolRoleMeta } : {}),
+    ...(creatureMeta ? { creatureMeta } : {}),
+    createInstance() {
+      return createPolymorphicSlowLifeInstance(entry, spec);
+    },
+    buildVisual(ctx = {}) {
+      return buildSlowLifeVisualHandle(entry, spec, sculptFn, ctx);
+    },
+  };
+
+  return Object.freeze(entry);
+}
+
+const SLOW_LIFE_ENTRIES = Object.freeze(ALL_54_SPECS.map(createSlowLifeEntryDescriptor));
+
+const activePackRecords = new Set();
+
+export const pack = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: 'pack_c7_seasonal_crops_orchards_fish',
+  packVersion: '1.0.0',
+  domain: 'flora',
+  polityIds: NINE_POLITY_IDS,
+  baseClassesUsed: PACK_BASE_CLASSES_USED,
+  lazyLoadable: true,
+  entries: SLOW_LIFE_ENTRIES,
+
+  async load(scope = null) {
+    const instances = SLOW_LIFE_ENTRIES.map((entry) => entry.createInstance());
+    let disposed = false;
+    let scopeHandle = null;
+    let cancelCallback = null;
+
+    const record = {
+      packId: 'pack_c7_seasonal_crops_orchards_fish',
+      entries: SLOW_LIFE_ENTRIES,
+      instances: Object.freeze([...instances]),
+      get disposed() {
+        return disposed;
+      },
+      dispose() {
+        if (disposed) return;
+        disposed = true;
+        activePackRecords.delete(record);
+        const sh = scopeHandle;
+        scopeHandle = null;
+        if (sh && !sh.disposed && typeof sh.dispose === 'function') {
+          sh.dispose();
+        }
+        const cb = cancelCallback;
+        cancelCallback = null;
+        if (typeof cb === 'function') {
+          cb();
+        }
+        instances.length = 0;
+      },
+    };
+
+    activePackRecords.add(record);
+    if (scope && !scope.disposed) {
+      if (typeof scope.track === 'function') {
+        scopeHandle = scope.track(record, {
+          id: 'pack_c7_seasonal_crops_orchards_fish_loaded',
+          kind: 'other',
+          category: 'pack_record',
+        });
+      } else if (typeof scope.onDispose === 'function') {
+        cancelCallback = scope.onDispose(() => {
+          cancelCallback = null;
+          record.dispose();
+        });
+      }
+    }
+
+    return Object.freeze(record);
+  },
+
+  registerInto(registry) {
+    if (!registry || typeof registry !== 'object') {
+      throw new TypeError('WorldContentRegistry instance is required');
+    }
+    let count = 0;
+    for (const entry of SLOW_LIFE_ENTRIES) {
+      const instance = entry.createInstance();
+      if (entry.baseClass === 'BiomeAndLandformBase') {
+        registry.registerBiome(instance);
+      } else if (entry.baseClass === 'NaturalFaunaSizeTierArchetypeBase') {
+        registry.registerNaturalFaunaArchetype(instance);
+      } else if (entry.baseClass === 'IsekaiRelicAndGuildArtifactBase') {
+        registry.registerIsekaiRelicOrArtifact(instance);
+      } else {
+        throw new Error(`Unexpected baseClass "${entry.baseClass}"`);
+      }
+      count += 1;
+    }
+    return count;
+  },
+
+  dispose() {
+    for (const rec of Array.from(activePackRecords)) {
+      rec.dispose();
+    }
+    activePackRecords.clear();
+  },
+});
+
+export default pack;
