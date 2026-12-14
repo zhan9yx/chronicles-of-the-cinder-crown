@@ -29,6 +29,7 @@ import {
   getGlobalSeasonShaderSnapshot,
   injectDynamicWaterRippleImpulse,
   unregisterAnimatedShaderMaterial,
+  setVoxelLightingAndMaterialParams,
   MAT_MATTE,
   MAT_METAL,
   MAT_EMISSIVE
@@ -139,6 +140,7 @@ import {
   computeDeterministicHash128,
   isValidIdentityId,
   REALM_SCOPES,
+  OUTER_WORLD_ACCESS_GRANTS,
   resolveZoneRealmPolicy,
   issueOuterWorldAccessGrant,
   revokeOuterWorldAccessGrant,
@@ -171,6 +173,16 @@ import {
   EstateVisitCoordinator
 } from './domain/territory/index.js';
 import { LivingPopulationRegistry } from './domain/population/index.js';
+import {
+  ApexMonsterEcologyService,
+  MonsterPartForgingService
+} from './domain/hunting/index.js';
+import { HundredFloorDeepwellService } from './domain/deepwell/index.js';
+import {
+  WarfrontAndCalamityDirector,
+  evaluatePlayerWarfrontProtection
+} from './domain/worldevents/index.js';
+import { InteriorFurnishingAndFurnitureInteraction } from './systems/InteriorFurnishingAndFurnitureInteraction.js';
 import {
   FeatureFlags,
   FEATURE_TIERS,
@@ -207,7 +219,8 @@ import {
   createMultiplayerRuntime,
   MULTIPLAYER_EXPERIMENTAL_DEFAULT_ENABLED,
   createDefaultWorldDescriptor,
-  normalizePassportAdmissionPolicy
+  normalizePassportAdmissionPolicy,
+  SharedHubPresenceChannel
 } from './network/index.js';
 import {
   WorldTickScheduler,
@@ -253,6 +266,7 @@ import { SessionTransitionCoordinator } from './app/SessionTransitionCoordinator
 import {
   CombatService,
   createCombatService,
+  CrystalSkillModificationService,
   syncCombatantMovementBudget
 } from './domain/combat/index.js';
 import {
@@ -579,6 +593,7 @@ import {
 import {
   createAdventurersGuildSystem,
   AdventurersGuildSystem,
+  buildAdventurersGuildHallBuilding3D,
   buildGuildBranchBooth3DMesh,
   buildGuildGrandCounter3DMesh,
   getGuildBranchWorldPlacements,
@@ -592,8 +607,6 @@ import {
   exchangeMonsterCoresAtGuild,
   guildCrystalAppraise
 } from './systems/AdventurersGuildSystem.js';
-import { setVoxelLightingAndMaterialParams } from './engine/VoxelMesherAndShaders.js';
-import { buildAdventurersGuildHallBuilding3D } from './systems/AdventurersGuildSystem.js';
 import {
   DiegeticHudController,
   loadPersistedGraphicsSettings,
@@ -647,7 +660,9 @@ import {
 } from './ui/maps/index.js';
 import {
   LiveWorldMinimapWidget,
-  CANONICAL_COLOSSAL_BOSS_BATTLEGROUNDS
+  CANONICAL_COLOSSAL_BOSS_BATTLEGROUNDS,
+  highlightSagaThreadOnAtlas,
+  projectWorldToAtlas
 } from './ui/CartographicAtlasAndPortraits.js';
 import {
   ProceduralFantasyAudio,
@@ -682,7 +697,8 @@ import {
   DUNGEON_SUBTERRANEAN_HOUSE_ARCHETYPES,
   buildLabyrinthBoss3DMesh,
   animateLabyrinthBoss3D,
-  computeSaoMultiBarHpSnapshot
+  computeSaoMultiBarHpSnapshot,
+  computeClearSubterraneanShowcaseVantage
 } from './dungeons/ProceduralAincradLabyrinth3D.js';
 import {
   SeasonsAndDynamicWeather3D,
@@ -749,8 +765,6 @@ import {
   buildEncounterBeacon3DMesh
 } from './systems/LogHorizonEncountersAndWorldEvents.js';
 import * as CreatureSculptsR5Namespace from './world/expansions/CreatureAndMonsterSculpts.js';
-import * as LabyrinthR5Namespace from './dungeons/ProceduralAincradLabyrinth3D.js';
-import * as CartographicAtlasR5Namespace from './ui/CartographicAtlasAndPortraits.js';
 import {
   CharacterCreationStudioController,
   CharacterCreationRuleBuilder,
@@ -2878,6 +2892,9 @@ class CinderCrownSteamApp {
     if (!this._fishingOverlayOpen && this._tryTriggerProximityContextHotkeyF?.()) {
       return true;
     }
+    if (!this._fishingOverlayOpen && this._tryTriggerInteriorFurnitureHotkeyF?.()) {
+      return true;
+    }
     if (this.approachInteractController?.requestUnifiedInteract) {
       const candidates = this._collectUnifiedInteractCandidates();
       const focused = this._getUnifiedFocusedTarget();
@@ -3732,6 +3749,9 @@ class CinderCrownSteamApp {
           if (this.interactionSockets?.getActiveCount?.() > 0) {
             this._cancelActiveHeroInteraction?.('USER_CANCELLED');
           }
+          if (hero && this.interiorFurnitureController?.getActiveSessionForActor?.(hero.id || 'player')) {
+            this.interiorFurnitureController.notifyActorMovement(hero, { x: 1, z: 0 });
+          }
         }
         return this.playerMovementController.setKeyInput(id, active);
       }
@@ -4237,6 +4257,30 @@ class CinderCrownSteamApp {
         carryMode: this._wave8SelectedCarryMode || 'level_sync'
       }
     );
+    const liveWorldLootAvailability =
+      options.worldLootAvailability || this.worldLootAvailability || undefined;
+    const liveHubPresenceChannel =
+      options.hubPresenceChannel instanceof SharedHubPresenceChannel
+        ? options.hubPresenceChannel
+        : this._ensureSharedHubPresenceChannel?.({
+            localPeerId,
+            localActorId: options.localActorId || hero?.id || 'player',
+            displayName: options.displayName || hero?.name || localPeerId,
+            passport: livePassport || null,
+            passportId: livePassportId || null
+          }) || undefined;
+    const liveAccessGrants = Array.isArray(options.accessGrants)
+      ? [...options.accessGrants]
+      : Array.isArray(options.outerWorldAccessGrants)
+        ? [...options.outerWorldAccessGrants]
+        : Array.isArray(this.outerWorldAccessGrants)
+          ? [...this.outerWorldAccessGrants]
+          : [];
+    const liveOwnerPassportId =
+      options.ownerPassportId ||
+      livePassportId ||
+      this._resolveActiveOwnerPassportId?.() ||
+      undefined;
 
     const runtime = createMultiplayerRuntime({
       localPeerId,
@@ -4253,6 +4297,11 @@ class CinderCrownSteamApp {
       questService: liveQuestService,
       regionDeltaStore: liveRegionDeltaStore,
       rewardGrantService: liveRewardGrantService,
+      worldLootAvailability: liveWorldLootAvailability,
+      hubPresenceChannel: liveHubPresenceChannel,
+      accessGrants: liveAccessGrants,
+      outerWorldAccessGrants: liveAccessGrants,
+      ownerPassportId: liveOwnerPassportId,
       worldDescriptor: liveWorldDescriptor,
       admissionPolicy: liveAdmissionPolicy,
       profileId: liveProfileId,
@@ -4260,6 +4309,13 @@ class CinderCrownSteamApp {
       passport: livePassport,
       externalServicesOwnedByCaller: true
     });
+    if (runtime.hubPresenceChannel && !runtime.hubPresenceChannel._disposed) {
+      if (runtime.hubPresenceChannel.transport !== runtime.transport) {
+        runtime.hubPresenceChannel.transport = runtime.transport;
+        runtime.hubPresenceChannel._bindTransport?.(runtime.transport);
+      }
+      runtime.hubPresenceChannel.attachReplicator3D?.(runtime.replicator3D);
+    }
     if (this._activeWorldSession) {
       try {
         runtime.replicator3D.bind(this._activeWorldSession);
@@ -4342,7 +4398,7 @@ class CinderCrownSteamApp {
         : WORLD_MODES.FREE_RANDOM;
     const presetId =
       worldMode === WORLD_MODES.OFFICIAL_STANDARD ? (options.presetId || 'standard_01') : null;
-    const deepwellId = deriveWorldDeepwellId(presetId || seed);
+    const deepwellId = deriveWorldDeepwellId(seed);
     const defaultOrigins = {
       hub_grand_freeport: { x: 45, y: 2.5, z: 620 },
       capital_morningstar_dawncrest: { x: 238, y: 8.5, z: 396 },
@@ -4485,6 +4541,16 @@ class CinderCrownSteamApp {
       this.regionDeltaStore.worldId !== resolvedWorldId ||
       options.forceRebuildWorldServices === true;
 
+    if (needsWorldScopedRebuild || !this.worldLootAvailability) {
+      this.worldLootAvailability =
+        options.worldLootAvailability ||
+        generateWorldLootAvailability({
+          worldSeed: resolvedSeed,
+          worldId: resolvedWorldId,
+          worldMode: resolvedWorldMode
+        });
+    }
+
     if (needsWorldScopedRebuild) {
       this.regionDeltaStore = new RegionDeltaStore({
         worldId: resolvedWorldId
@@ -4494,30 +4560,21 @@ class CinderCrownSteamApp {
       this.worldRarityBudgetManager = new WorldRarityBudgetManager({
         worldId: resolvedWorldId,
         worldSeed: resolvedSeed,
+        worldMode: resolvedWorldMode,
         presetId: resolvedPresetId,
-        tuningProfile: this.rarityTuningProfile
+        tuningProfile: this.rarityTuningProfile,
+        worldLootAvailability: this.worldLootAvailability
       });
 
       this.rareEncounterEngine = new RareEncounterEngine({
         budgetManager: this.worldRarityBudgetManager,
-        worldName: resolvedWorldName
+        worldName: resolvedWorldName,
+        worldLootAvailability: this.worldLootAvailability
       });
 
       this.livingPopulationRegistry = new LivingPopulationRegistry({
         worldId: resolvedWorldId,
         worldSeed: resolvedSeed
-      });
-
-      this.worldLootAvailability = generateWorldLootAvailability({
-        worldSeed: resolvedSeed,
-        worldId: resolvedWorldId,
-        worldMode: resolvedWorldMode
-      });
-    } else if (!this.worldLootAvailability) {
-      this.worldLootAvailability = generateWorldLootAvailability({
-        worldSeed: resolvedSeed,
-        worldId: resolvedWorldId,
-        worldMode: resolvedWorldMode
       });
     }
     if (!Array.isArray(this.outerWorldAccessGrants)) {
@@ -4539,8 +4596,112 @@ class CinderCrownSteamApp {
         eventBus: liveEventBus,
         defaultWorldId: resolvedWorldId,
         defaultWorldName: resolvedWorldName,
-        defaultWorldSeed: resolvedSeed
+        defaultWorldSeed: resolvedSeed,
+        worldLootAvailability: this.worldLootAvailability
       });
+    } else if (
+      this.worldLootAvailability &&
+      !this.rewardGrantService.getWorldLootAvailability?.(resolvedWorldId)
+    ) {
+      this.rewardGrantService.registerWorldLootAvailability?.(
+        resolvedWorldId,
+        this.worldLootAvailability
+      );
+    }
+
+    if (needsWorldScopedRebuild || !this.apexMonsterEcologyService) {
+      this.apexMonsterEcologyService = new ApexMonsterEcologyService({
+        worldId: resolvedWorldId,
+        worldName: resolvedWorldName,
+        worldSeed: resolvedSeed,
+        worldMode: resolvedWorldMode,
+        regionDeltaStore: this.regionDeltaStore
+      });
+    }
+
+    if (needsWorldScopedRebuild || !this.monsterPartForgingService) {
+      this.monsterPartForgingService = new MonsterPartForgingService({
+        ecologyService: this.apexMonsterEcologyService,
+        worldId: resolvedWorldId,
+        worldName: resolvedWorldName,
+        worldSeed: resolvedSeed
+      });
+    }
+
+    const liveCombatSvc =
+      this.combatService && !this.combatService.disposed ? this.combatService : null;
+    if (needsWorldScopedRebuild || !this.crystalSkillModificationService) {
+      if (this.crystalSkillModificationService && typeof this.crystalSkillModificationService.dispose === 'function') {
+        this.crystalSkillModificationService.dispose();
+      }
+      this.crystalSkillModificationService = new CrystalSkillModificationService({
+        combatService: liveCombatSvc,
+        worldSeed: resolvedSeed,
+        worldId: resolvedWorldId,
+        worldMode: resolvedWorldMode
+      });
+    } else if (liveCombatSvc && this.crystalSkillModificationService._combatService !== liveCombatSvc) {
+      this.crystalSkillModificationService.attachCombatService(liveCombatSvc);
+    }
+
+    const expectedDeepwellId = deriveWorldDeepwellId(resolvedSeed);
+    const matchingHubTopology =
+      this.hubTopology instanceof HubTopologyRegistry &&
+      this.hubTopology.deepwellId === expectedDeepwellId
+        ? this.hubTopology
+        : undefined;
+    if (needsWorldScopedRebuild || !this.hundredFloorDeepwellService) {
+      this.hundredFloorDeepwellService = new HundredFloorDeepwellService({
+        worldSeed: resolvedSeed,
+        worldId: resolvedWorldId,
+        worldName: resolvedWorldName,
+        worldMode:
+          resolvedWorldMode === 'friends' || resolvedWorldMode === 'verified'
+            ? resolvedWorldMode
+            : 'personal',
+        hubTopology: matchingHubTopology,
+        regionDeltaStore: this.regionDeltaStore,
+        macroWorldGraph: this.worldDirector?.macroGraph || this.macroGraph || undefined
+      });
+    }
+
+    if (needsWorldScopedRebuild || !this.warfrontAndCalamityDirector) {
+      this.warfrontAndCalamityDirector = new WarfrontAndCalamityDirector({
+        worldId: resolvedWorldId,
+        worldLootAvailability: this.worldLootAvailability
+      });
+    }
+
+    const existingWorldFurnitureCtrl =
+      this.worldDirector?.interiorFurnishingController ||
+      this.worldDirector?.interiorInteractionSystem ||
+      null;
+    if (existingWorldFurnitureCtrl && !existingWorldFurnitureCtrl._disposed) {
+      this.interiorFurnitureController = existingWorldFurnitureCtrl;
+    } else if (
+      needsWorldScopedRebuild ||
+      !this.interiorFurnitureController ||
+      this.interiorFurnitureController._disposed
+    ) {
+      if (this.interiorFurnitureController && !this.interiorFurnitureController._disposed) {
+        void this.interiorFurnitureController.dispose?.();
+      }
+      this.interiorFurnitureController = new InteriorFurnishingAndFurnitureInteraction({
+        scene: this.renderer3d?.scene || null,
+        sessionId: `furnishing_${resolvedWorldId}`
+      });
+    }
+    if (this.worldDirector && this.interiorFurnitureController) {
+      if (!this.interiorFurnitureController.scene && this.renderer3d?.scene) {
+        this.interiorFurnitureController.scene = this.renderer3d.scene;
+        const brassHalo = this.interiorFurnitureController.getBrassHaloObject3D?.();
+        if (brassHalo && !brassHalo.parent) {
+          this.renderer3d.scene.add(brassHalo);
+        }
+      }
+      if (this.worldDirector.interiorInteractionSystem !== this.interiorFurnitureController) {
+        this.worldDirector.setInteriorInteractionSystem?.(this.interiorFurnitureController);
+      }
     }
 
     if (!this.plotLayoutService) {
@@ -4554,7 +4715,14 @@ class CinderCrownSteamApp {
     if (!this.estateVisitCoordinator) {
       this.estateVisitCoordinator = new EstateVisitCoordinator();
     }
-    this.hud?.updateRealmBadge?.(this.getActiveRealmPolicy());
+
+    const activeRealmPolicy = this.getActiveRealmPolicy();
+    this._ensureSharedHubPresenceChannel({
+      forceRecreate: needsWorldScopedRebuild,
+      activeRealmPolicy
+    });
+    this._syncSharedHubPresenceZone(activeRealmPolicy);
+    this.hud?.updateRealmBadge?.(activeRealmPolicy);
 
     if (!this._wave8VisitorPermissions || typeof this._wave8VisitorPermissions !== 'object') {
       this._wave8VisitorPermissions = {
@@ -4589,7 +4757,15 @@ class CinderCrownSteamApp {
       plotLayoutService: this.plotLayoutService,
       portableBlueprintService: this.portableBlueprintService,
       estateVisitCoordinator: this.estateVisitCoordinator,
-      livingPopulationRegistry: this.livingPopulationRegistry
+      livingPopulationRegistry: this.livingPopulationRegistry,
+      worldLootAvailability: this.worldLootAvailability,
+      apexMonsterEcologyService: this.apexMonsterEcologyService,
+      monsterPartForgingService: this.monsterPartForgingService,
+      crystalSkillModificationService: this.crystalSkillModificationService,
+      hundredFloorDeepwellService: this.hundredFloorDeepwellService,
+      warfrontAndCalamityDirector: this.warfrontAndCalamityDirector,
+      sharedHubPresenceChannel: this.sharedHubPresenceChannel,
+      interiorFurnitureController: this.interiorFurnitureController
     };
   }
 
@@ -4993,6 +5169,251 @@ class CinderCrownSteamApp {
     });
   }
 
+  _resolveActiveOwnerPassportId() {
+    if (this.activePassportId && isValidIdentityId(this.activePassportId, 'passport')) {
+      return this.activePassportId;
+    }
+    const activePassport = this._getActivePassportRecord?.() || null;
+    if (activePassport?.passportId && isValidIdentityId(activePassport.passportId, 'passport')) {
+      return activePassport.passportId;
+    }
+    if (
+      this.sharedHubPresenceChannel &&
+      !this.sharedHubPresenceChannel._disposed &&
+      isValidIdentityId(this.sharedHubPresenceChannel.localPassportId, 'passport')
+    ) {
+      return this.sharedHubPresenceChannel.localPassportId;
+    }
+    return createPassportId({
+      deterministicSeed: `${this.activeProfileId || DEFAULT_LOCAL_PROFILE_ID}|${this.party?.[0]?.id || 'hero_0'}|${this.seed || 'CINDER-7042-GORGE'}`
+    });
+  }
+
+  _ensureSharedHubPresenceChannel(options = {}) {
+    const activeRealmPolicy = options.activeRealmPolicy || this.getActiveRealmPolicy();
+    const activePassport = options.passport ?? (this._getActivePassportRecord?.() || null);
+    const resolvedPassportId = options.passportId || this._resolveActiveOwnerPassportId();
+    const hero = this.party?.[0] || null;
+    const localPeerId =
+      (options.localPeerId && isValidIdentityId(options.localPeerId, 'peer') ? options.localPeerId : null) ||
+      (this._localCoopPeerId && isValidIdentityId(this._localCoopPeerId, 'peer') ? this._localCoopPeerId : null) ||
+      createPeerId();
+    this._localCoopPeerId = localPeerId;
+
+    const needsRecreate =
+      Boolean(options.forceRecreate) ||
+      !this.sharedHubPresenceChannel ||
+      this.sharedHubPresenceChannel._disposed ||
+      (resolvedPassportId && this.sharedHubPresenceChannel.localPassportId !== resolvedPassportId);
+
+    if (needsRecreate) {
+      if (this.sharedHubPresenceChannel && !this.sharedHubPresenceChannel._disposed) {
+        this.sharedHubPresenceChannel.dispose();
+      }
+      this.sharedHubPresenceChannel = new SharedHubPresenceChannel({
+        localPeerId,
+        localActorId: options.localActorId || hero?.id || 'player',
+        passport: activePassport,
+        passportId: resolvedPassportId,
+        displayName: options.displayName || hero?.name || activePassport?.identity?.name || localPeerId,
+        networkOnline: activeRealmPolicy.offlineFallbackMode !== 'local_solo_degraded',
+        initialPosition: hero?.position || undefined
+      });
+      if (Array.isArray(this.outerWorldAccessGrants)) {
+        for (let i = 0; i < this.outerWorldAccessGrants.length; i += 1) {
+          const grant = this.outerWorldAccessGrants[i];
+          if (grant && grant.grantId) {
+            this.sharedHubPresenceChannel._upsertGrantInternal(grant);
+          }
+        }
+      }
+      this._lastSyncedHubShardKey = null;
+    }
+
+    return this.sharedHubPresenceChannel;
+  }
+
+  _syncSharedHubPresenceZone(realmPolicy = null) {
+    if (!this.sharedHubPresenceChannel || this.sharedHubPresenceChannel._disposed) {
+      return null;
+    }
+    const policy = realmPolicy || this.getActiveRealmPolicy();
+    const heroPos = this.party?.[0]?.position || null;
+    const result = this.sharedHubPresenceChannel.enterZone({
+      hubId: policy.canonicalHubId || this.currentRegionId || null,
+      settlementId: policy.canonicalHubId || this.currentRegionId || null,
+      topologyLayer: policy.topologyLayer || null,
+      worldPos: heroPos
+        ? { x: Number(heroPos.x) || 0, y: Number(heroPos.y) || 0, z: Number(heroPos.z) || 0 }
+        : undefined,
+      networkOnline: policy.offlineFallbackMode !== 'local_solo_degraded'
+    });
+    this._lastSyncedHubShardKey = policy.publicShardKey || policy.realmScope;
+    return result;
+  }
+
+  issueOuterWorldInvite(guestPassportId, grantKind = 'party_invite', options = {}) {
+    if (!this.activeWorldId) {
+      this._initWave8Services();
+    }
+    const targetGuestId = String(guestPassportId || '').trim();
+    if (!targetGuestId) {
+      throw new TypeError('issueOuterWorldInvite requires a non-empty guestPassportId');
+    }
+    const worldId = options.worldId || this.activeWorldId;
+    const ownerPassportId = options.ownerPassportId || this._resolveActiveOwnerPassportId();
+    const normalizedKind = String(grantKind || OUTER_WORLD_ACCESS_GRANTS.PARTY_INVITE).trim();
+    const channel = this._ensureSharedHubPresenceChannel();
+
+    let grant;
+    if (normalizedKind === OUTER_WORLD_ACCESS_GRANTS.PARTY_INVITE) {
+      const invite = channel.sendPartyInvite({
+        fromPassportId: ownerPassportId,
+        toPassportId: targetGuestId,
+        worldId,
+        issuedAtMs: options.issuedAtMs,
+        expiresAtMs: options.expiresAtMs ?? null
+      });
+      grant = invite.grant;
+    } else if (normalizedKind === OUTER_WORLD_ACCESS_GRANTS.FRIEND_PASS) {
+      grant = channel.issueFriendPass({
+        ownerPassportId,
+        guestPassportId: targetGuestId,
+        worldId,
+        issuedAtMs: options.issuedAtMs,
+        expiresAtMs: options.expiresAtMs ?? null
+      });
+    } else if (normalizedKind === OUTER_WORLD_ACCESS_GRANTS.ESTATE_GUEST_PASS) {
+      grant = channel.issueEstateGuestPass({
+        ownerPassportId,
+        guestPassportId: targetGuestId,
+        worldId,
+        issuedAtMs: options.issuedAtMs,
+        expiresAtMs: options.expiresAtMs ?? null
+      });
+    } else {
+      grant = issueOuterWorldAccessGrant({
+        worldId,
+        ownerPassportId,
+        guestPassportId: targetGuestId,
+        grantKind: normalizedKind,
+        issuedAtMs: options.issuedAtMs,
+        expiresAtMs: options.expiresAtMs ?? null
+      });
+    }
+
+    const existing = Array.isArray(this.outerWorldAccessGrants) ? this.outerWorldAccessGrants : [];
+    const nextGrants = existing.filter((g) => g && g.grantId !== grant.grantId);
+    nextGrants.push(grant);
+    this.outerWorldAccessGrants = Object.freeze(nextGrants);
+
+    if (this.coopSession && channel._boundHostSession !== this.coopSession) {
+      this.coopSession._syncAuthorizationFromHubChannel?.({
+        accessGrants: this.outerWorldAccessGrants,
+        partyMemberPassportIds: channel.getPartyMemberPassportIds?.() || [],
+        partyLeaderPassportId: channel.getPartyLeaderPassportId?.() || ownerPassportId
+      });
+    }
+
+    return grant;
+  }
+
+  revokeOuterWorldInvite(guestPassportIdOrGrantId, options = {}) {
+    const target = String(guestPassportIdOrGrantId || '').trim();
+    const currentGrants = Array.isArray(this.outerWorldAccessGrants) ? this.outerWorldAccessGrants : [];
+    if (!target) {
+      return Object.freeze({
+        ok: false,
+        target: '',
+        revokedGrantIds: Object.freeze([]),
+        accessGrants: Object.freeze([...currentGrants])
+      });
+    }
+
+    const channel =
+      this.sharedHubPresenceChannel && !this.sharedHubPresenceChannel._disposed
+        ? this.sharedHubPresenceChannel
+        : null;
+    const channelGrants = channel ? channel.getAccessGrants() : [];
+    const matchesGrantId =
+      target.startsWith('grant_') ||
+      currentGrants.some((g) => g && g.grantId === target) ||
+      channelGrants.some((g) => g && g.grantId === target);
+
+    const criteria = matchesGrantId
+      ? { grantId: target, revokedAtMs: options.revokedAtMs }
+      : {
+          guestPassportId: target,
+          worldId: options.worldId,
+          revokedAtMs: options.revokedAtMs
+        };
+
+    const nextGrants = revokeOuterWorldAccessGrant(currentGrants, criteria);
+    this.outerWorldAccessGrants = nextGrants;
+
+    const ownerPassportId = options.ownerPassportId || this._resolveActiveOwnerPassportId();
+    if (channel) {
+      const boundSessionIsNonHost = Boolean(
+        channel._boundHostSession && channel._boundHostSession.role !== 'host'
+      );
+      channel.revokeGuestAccess({
+        ownerPassportId,
+        ...(matchesGrantId ? { grantId: target } : { guestPassportId: target }),
+        worldId: options.worldId,
+        revokedAtMs: options.revokedAtMs,
+        ...(boundSessionIsNonHost ? { _fromHostSession: true } : {})
+      });
+    }
+    if (this.coopSession && channel?._boundHostSession !== this.coopSession) {
+      if (this.coopSession.role === 'host') {
+        this.coopSession.revokeOuterWorldAccess?.({
+          ownerPassportId,
+          ...(matchesGrantId ? { grantId: target } : { guestPassportId: target }),
+          worldId: options.worldId,
+          revokedAtMs: options.revokedAtMs
+        });
+      } else {
+        this.coopSession._syncAuthorizationFromHubChannel?.({
+          accessGrants: this.outerWorldAccessGrants
+        });
+      }
+    }
+
+    const revokedGrantIds = nextGrants
+      .filter(
+        (g) =>
+          g &&
+          g.revoked &&
+          (matchesGrantId ? g.grantId === target : g.guestPassportId === target)
+      )
+      .map((g) => g.grantId);
+
+    return Object.freeze({
+      ok: true,
+      target,
+      revokedGrantIds: Object.freeze(revokedGrantIds),
+      accessGrants: this.outerWorldAccessGrants
+    });
+  }
+
+  evaluateActiveWarfrontProtection(overrides = {}) {
+    const heroPos = overrides.worldPos || this.party?.[0]?.position || null;
+    const realmPolicy = this.getActiveRealmPolicy(overrides);
+    return evaluatePlayerWarfrontProtection({
+      hubId: overrides.hubId ?? realmPolicy.canonicalHubId ?? this.currentRegionId ?? null,
+      settlementId: overrides.settlementId ?? realmPolicy.canonicalHubId ?? this.currentRegionId ?? null,
+      regionId: overrides.regionId ?? this.currentRegionId ?? null,
+      topologyLayer: overrides.topologyLayer ?? realmPolicy.topologyLayer ?? null,
+      worldPos: heroPos ? { x: heroPos.x, z: heroPos.z } : null,
+      zoneScope: overrides.zoneScope ?? null,
+      isInsidePersonalPlot: Boolean(overrides.isInsidePersonalPlot),
+      currentActivity:
+        overrides.currentActivity || (this._fishingOverlayOpen ? 'fishing' : 'exploring'),
+      optInCombatFrontline: Boolean(overrides.optInCombatFrontline ?? this._optInWarfrontFrontline),
+      networkOnline: realmPolicy.offlineFallbackMode !== 'local_solo_degraded'
+    });
+  }
+
   getWave8RuntimeSummary() {
     const activePassport = this._getActivePassportRecord();
     const rawFortune =
@@ -5024,9 +5445,10 @@ class CinderCrownSteamApp {
     const codexDiscoveryCount = this._countDiscoveryCodexEntries(codex);
     const hubs = this.hubTopology?.listHubs?.() || [];
     const deepwellId =
+      this.hundredFloorDeepwellService?.deepwellId ||
       this.hubTopology?.deepwellId ||
       this.worldDirector?.macroGraph?.getDeepwellTopology?.()?.deepwellId ||
-      deriveWorldDeepwellId(this.activeWorldPresetId || this.seed || 'CINDER-7042-GORGE');
+      deriveWorldDeepwellId(this.seed || 'CINDER-7042-GORGE');
 
     const activeRealmPolicy = this.getActiveRealmPolicy();
     const worldLootAvailabilityMeta = this.worldLootAvailability
@@ -5036,6 +5458,37 @@ class CinderCrownSteamApp {
           isChecklistExposedToPlayer: false
         }
       : null;
+
+    const liveHubChannel =
+      this.sharedHubPresenceChannel && !this.sharedHubPresenceChannel._disposed
+        ? this.sharedHubPresenceChannel
+        : null;
+    const sharedHubPresence = liveHubChannel
+      ? {
+          activeShardKey: liveHubChannel.activeShardKey || null,
+          realmScope: liveHubChannel.activeZonePolicy?.realmScope || activeRealmPolicy.realmScope,
+          offlineFallbackMode: liveHubChannel.offlineFallbackMode,
+          visiblePeerCount: liveHubChannel.getVisibleHubPeers({ includeSelf: false }).length,
+          activeGrantCount: liveHubChannel
+            .getAccessGrants()
+            .filter((g) => g && !g.revoked).length
+        }
+      : null;
+
+    const deepwellOverview = this.hundredFloorDeepwellService?.getNetworkOverview?.() || null;
+    const deepwellFloorSummary = deepwellOverview
+      ? {
+          deepwellId: deepwellOverview.deepwellId,
+          totalFloors: deepwellOverview.totalFloors,
+          strataCount: deepwellOverview.strataCount,
+          sideShaftCount: deepwellOverview.sideShaftCount,
+          unlockedRelayCampCount: deepwellOverview.unlockedRelayCampFloors.length,
+          defeatedGuardianCount: deepwellOverview.defeatedGuardianFloors.length
+        }
+      : null;
+
+    const warfrontProtection = this.evaluateActiveWarfrontProtection();
+    const activeWarfrontSafeFlag = Boolean(warfrontProtection.isProtected);
 
     return {
       profileId: this.activeProfileId || DEFAULT_LOCAL_PROFILE_ID,
@@ -5051,6 +5504,9 @@ class CinderCrownSteamApp {
       realmScope: activeRealmPolicy.realmScope,
       activeRealmPolicy,
       worldLootAvailabilityMeta,
+      sharedHubPresence,
+      deepwellFloorSummary,
+      activeWarfrontSafeFlag,
       publicFortuneView,
       regionDeltaVersion: this.regionDeltaStore?.currentWorldRevision ?? 0,
       packHydratorStats: this.worldDirector?.packWorldHydrator?.getStats?.() || null,
@@ -5067,7 +5523,16 @@ class CinderCrownSteamApp {
         portableBlueprintService: Boolean(this.portableBlueprintService),
         estateVisitCoordinator: Boolean(this.estateVisitCoordinator),
         livingPopulationRegistry: Boolean(this.livingPopulationRegistry),
-        worldLootAvailability: Boolean(this.worldLootAvailability)
+        worldLootAvailability: Boolean(this.worldLootAvailability),
+        apexMonsterEcologyService: Boolean(this.apexMonsterEcologyService),
+        monsterPartForgingService: Boolean(this.monsterPartForgingService),
+        crystalSkillModificationService: Boolean(this.crystalSkillModificationService),
+        hundredFloorDeepwellService: Boolean(this.hundredFloorDeepwellService),
+        warfrontAndCalamityDirector: Boolean(this.warfrontAndCalamityDirector),
+        sharedHubPresenceChannel: Boolean(liveHubChannel),
+        interiorFurnitureController: Boolean(
+          this.interiorFurnitureController && !this.interiorFurnitureController._disposed
+        )
       }
     };
   }
@@ -7259,6 +7724,15 @@ class CinderCrownSteamApp {
       atlasLoader: SHARED_ATLAS_MANIFEST_LOADER
     });
     this._disposeUnifiedSpatialPhysicsChain?.('APP_DISPOSE');
+    if (this.interiorFurnitureController && !this.interiorFurnitureController._disposed) {
+      void this.interiorFurnitureController.dispose?.();
+    }
+    this.interiorFurnitureController = null;
+    if (this.sharedHubPresenceChannel && !this.sharedHubPresenceChannel._disposed) {
+      this.sharedHubPresenceChannel.dispose?.();
+    }
+    this.sharedHubPresenceChannel = null;
+    this.crystalSkillModificationService?.dispose?.();
     void this._disposeWave5SessionFeatures();
     void this._disposeMultiplayerRuntime();
     this._disposeTier0SessionServices();
@@ -14034,6 +14508,9 @@ class CinderCrownSteamApp {
         if (!this._fishingOverlayOpen && this._tryTriggerProximityContextHotkeyF()) {
           return;
         }
+        if (!this._fishingOverlayOpen && this._tryTriggerInteriorFurnitureHotkeyF()) {
+          return;
+        }
         this.startOrToggleNearestFishing();
       } else if ((e.key === 'n' || e.key === 'N') && !e.ctrlKey && !e.metaKey && !e.altKey) {
         if (e.target?.isContentEditable) return;
@@ -17845,7 +18322,16 @@ class CinderCrownSteamApp {
         const nowMs = performance.now();
         if (!this._lastRealmBadgeSyncMs || nowMs - this._lastRealmBadgeSyncMs >= 450) {
           this._lastRealmBadgeSyncMs = nowMs;
-          this.hud.updateRealmBadge(this.getActiveRealmPolicy());
+          const activeRealm = this.getActiveRealmPolicy();
+          this.hud.updateRealmBadge(activeRealm);
+          const nextRealmKey = activeRealm.publicShardKey || activeRealm.realmScope;
+          if (
+            this.sharedHubPresenceChannel &&
+            !this.sharedHubPresenceChannel._disposed &&
+            this._lastSyncedHubShardKey !== nextRealmKey
+          ) {
+            this._syncSharedHubPresenceZone(activeRealm);
+          }
         }
       }
 
@@ -23440,6 +23926,18 @@ class CinderCrownSteamApp {
     return false;
   }
 
+  _tryTriggerInteriorFurnitureHotkeyF() {
+    const ctrl = this.interiorFurnitureController || this.worldDirector?.interiorInteractionSystem || null;
+    if (!ctrl || ctrl._disposed || this.combat?.inCombat || this._fishingOverlayOpen) {
+      return false;
+    }
+    const hero = this._getSelectedUnit?.() || this.party?.[0] || null;
+    if (!hero?.position) return false;
+    const res = ctrl.handleKeyFInteraction(hero, { maxRangeM: 2.6 });
+    if (!res?.ok) return false;
+    return true;
+  }
+
   _resolveShowcaseTourTargets() {
     const wd = this.worldDirector;
     const kd = wd?.kingdomDirector;
@@ -25811,9 +26309,9 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
     }
 
     let highlightResult = null;
-    if (typeof CartographicAtlasR5Namespace.highlightSagaThreadOnAtlas === 'function') {
+    if (typeof highlightSagaThreadOnAtlas === 'function') {
       try {
-        highlightResult = CartographicAtlasR5Namespace.highlightSagaThreadOnAtlas(resolvedThreadId, {
+        highlightResult = highlightSagaThreadOnAtlas(resolvedThreadId, {
           rootEl: this.hud?.rootEl || (typeof document !== 'undefined' ? document : null),
           showLabyrinthEntrances: this._showAtlasLabyrinthEntrancesLayer,
           codexData
@@ -25836,9 +26334,9 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
       const atlasSvg = document.querySelector('.crpg-atlas-svg, [data-cartographic-atlas-svg], #codex-modal svg');
       if (atlasSvg && !atlasSvg.querySelector('[data-v18-saga-gilded-overlay]')) {
         const gates = (this.macroGraph?.getLabyrinthSurfaceEntrances?.() || []).slice(0, 5);
-        if (gates.length >= 2 && typeof CartographicAtlasR5Namespace.projectWorldToAtlas === 'function') {
+        if (gates.length >= 2 && typeof projectWorldToAtlas === 'function') {
           const pts = gates
-            .map((g) => CartographicAtlasR5Namespace.projectWorldToAtlas({ worldX: g.x, worldZ: g.z }))
+            .map((g) => projectWorldToAtlas({ worldX: g.x, worldZ: g.z }))
             .filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y));
           if (pts.length >= 2) {
             const ns = 'http://www.w3.org/2000/svg';
@@ -26103,9 +26601,9 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
       // Resolve unobstructed camera vantage via R5 computeClearSubterraneanShowcaseVantage passing STRING focusTarget!
       const focusTargetId = stageCfg.vantageFocusId || targetHouse?.id || targetHouse?.archetypeId || prefKey || 'safe_camp';
       let vantage = null;
-      if (typeof LabyrinthR5Namespace.computeClearSubterraneanShowcaseVantage === 'function') {
+      if (typeof computeClearSubterraneanShowcaseVantage === 'function') {
         try {
-          vantage = LabyrinthR5Namespace.computeClearSubterraneanShowcaseVantage(fd || lab, focusTargetId);
+          vantage = computeClearSubterraneanShowcaseVantage(fd || lab, focusTargetId);
         } catch (_e) {
           vantage = null;
         }
@@ -32215,6 +32713,10 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
       openMultiplayerCoopLobby: (opts = {}) => self.openV19MultiplayerCoopLobby(opts),
       getV19RuntimeTelemetry: () => self.getV19RuntimeTelemetry(),
       getWave8RuntimeSummary: () => self.getWave8RuntimeSummary(),
+      issueOuterWorldInvite: (guestPassportId, grantKind = 'party_invite') =>
+        self.issueOuterWorldInvite(guestPassportId, grantKind),
+      revokeOuterWorldInvite: (guestPassportIdOrGrantId) =>
+        self.revokeOuterWorldInvite(guestPassportIdOrGrantId),
       toggleWave8RosterAndCodexModal: (tabId = 'codex') => self.toggleWave8RosterAndCodexModal(tabId),
       // V19 R9-05 16-Preset Live & Headless Showcase Bridge
       presetsV19: V19_SHOWCASE_PRESETS_16,
