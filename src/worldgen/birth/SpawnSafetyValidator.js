@@ -258,6 +258,28 @@ export function validateSpawnCandidate(graph, x, z, options = {}) {
     };
   }
 
+  if (Array.isArray(options.exclusionBoxes) && options.exclusionBoxes.length > 0) {
+    const pad = 1.05;
+    for (let i = 0; i < options.exclusionBoxes.length; i += 1) {
+      const b = options.exclusionBoxes[i];
+      if (!b) continue;
+      if (
+        typeof b.minX === 'number' &&
+        typeof b.maxX === 'number' &&
+        typeof b.minZ === 'number' &&
+        typeof b.maxZ === 'number'
+      ) {
+        if (x >= b.minX - pad && x <= b.maxX + pad && z >= b.minZ - pad && z <= b.maxZ + pad) {
+          return {
+            ok: false,
+            code: 'INSIDE_SOLID_STRUCTURE',
+            reason: 'Candidate overlaps a settlement building collider footprint',
+          };
+        }
+      }
+    }
+  }
+
   return {
     ok: true,
     code: 'SAFE_LV1_SPAWN',
@@ -294,23 +316,39 @@ export function findSafeSettlementSpawn(graph, site, options = {}) {
   const baseAngle = ((hashSeed % 3600) / 3600) * Math.PI * 2;
   const goldenAngle = 2.399963229728653;
 
-  const maxAttempts = 64;
+  const plazaCoreProbes = 36;
+  const maxAttempts = 72;
   for (let step = 0; step < maxAttempts; step += 1) {
-    // Ring radius progresses from 6m plaza edge out toward settlement gate apron
-    const t = step / (maxAttempts - 1);
-    const radiusM = step === 0 ? 7.5 : 6.0 + t * Math.min(72, siteRadius * 1.45);
+    // Phase 1 (steps 0..35): Prioritize main settlement plaza / village hearth core (5.6m ~ 13.6m)
+    // Phase 2 (steps 36..71): Graceful outward fallback only if inner plaza core has water/cliff
+    let radiusM;
+    if (step < plazaCoreProbes) {
+      radiusM = step === 0 ? 7.6 : 5.6 + (step / (plazaCoreProbes - 1)) * 8.0;
+    } else {
+      const tOut = (step - plazaCoreProbes) / Math.max(1, maxAttempts - plazaCoreProbes - 1);
+      radiusM = 14.0 + tOut * Math.min(58, siteRadius * 1.25);
+    }
     const angle = baseAngle + step * goldenAngle;
     const candX = cx + Math.cos(angle) * radiusM;
     const candZ = cz + Math.sin(angle) * radiusM;
 
-    const check = validateSpawnCandidate(graph, candX, candZ, { allowMillGorgeCustom });
+    const check = validateSpawnCandidate(graph, candX, candZ, {
+      allowMillGorgeCustom,
+      exclusionBoxes: options.exclusionBoxes,
+    });
     if (check.ok) {
-      // Face inward toward the settlement center plaza landmark
+      // Face inward across the settlement main plaza / hearth lantern core
       const facingYaw = Number(Math.atan2(cx - check.position.x, cz - check.position.z).toFixed(4));
+      const distFromPlazaCenterM = Number(
+        Math.hypot(check.position.x - cx, check.position.z - cz).toFixed(2)
+      );
       return {
         ok: true,
         position: check.position,
         facingYaw,
+        plazaCenter: { x: Number(cx.toFixed(2)), z: Number(cz.toFixed(2)) },
+        distanceFromPlazaCenterM: distFromPlazaCenterM,
+        inPlazaHearthCore: distFromPlazaCenterM >= 5.0 && distFromPlazaCenterM <= 14.2,
         attempts: step + 1,
         report: check,
       };

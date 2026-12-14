@@ -15,6 +15,35 @@
  *   Zero Unicode emojis and zero spaced middle-dots anywhere.
  */
 
+import {
+  HUB_TOPOLOGY_LAYERS,
+  CANONICAL_L0_HUB_IDS,
+  GRAND_HUB_TOPOLOGY_VERSION,
+  LEGACY_HUB_ANCHOR_ALIASES,
+  OFFICIAL_STANDARD_WORLD_PRESETS,
+  resolveCanonicalHubId,
+  resolveHubAnchorByLegacyId,
+  getOfficialWorldPreset,
+  listOfficialWorldPresets,
+  getHubAnchor,
+  listHubAnchors,
+  deriveWorldDeepwellId,
+  HubTopologyRegistry,
+} from './HubTopology.js';
+
+export {
+  HUB_TOPOLOGY_LAYERS,
+  CANONICAL_L0_HUB_IDS,
+  GRAND_HUB_TOPOLOGY_VERSION,
+  LEGACY_HUB_ANCHOR_ALIASES,
+  OFFICIAL_STANDARD_WORLD_PRESETS,
+  resolveCanonicalHubId,
+  resolveHubAnchorByLegacyId,
+  getOfficialWorldPreset,
+  listOfficialWorldPresets,
+  deriveWorldDeepwellId,
+};
+
 export const WORLD_HALF_M = 1408;
 export const WORLD_SIZE_M = WORLD_HALF_M * 2; // 2816m (+-1408m full continent domain)
 export const CHUNK_SIZE_M = 16;
@@ -433,9 +462,9 @@ export const NEUTRAL_FACTION_MACRO_CATALOG = Object.freeze({
   }),
   [NEUTRAL_FACTIONS.CLOCKWORK_RELIC_EXPEDITION]: Object.freeze({
     factionId: NEUTRAL_FACTIONS.CLOCKWORK_RELIC_EXPEDITION,
-    nameZh: '秘银发条考古勘探团',
-    nameEn: 'Mithril Clockwork Relic Expedition',
-    titleEn: 'Mithril Clockwork Relic Expedition',
+    nameZh: '青纹银发条勘探团',
+    nameEn: 'Veinsilver Clockwork Relic Expedition',
+    titleEn: 'Veinsilver Clockwork Relic Expedition',
     ethosZh: '驻扎于冲积平原古遗迹带与断层高原峡谷岩阶的学者与发条匠师勘探营，发掘太古泰坦碑铭。',
     preferredMacroZones: Object.freeze([MACRO_GEOMORPHOLOGY_ZONES.ALLUVIAL_PLAIN, MACRO_GEOMORPHOLOGY_ZONES.HIGH_PLATEAU]),
     architectureMorphology: 'excavation_derrick_trench_and_brass_dome_camp',
@@ -625,42 +654,42 @@ const SUBTERRANEAN_STRATUM_CATALOG = Object.freeze({
   1: Object.freeze({
     floor: 1,
     stratumId: 'stratum_01_sunlit_sunken_catacombs',
-    nameZh: '第一生态层 采光天井坍塌墓廊与行走菇草坡',
+    nameZh: '采光墓廊菇坡',
     nominalDepthM: -22,
     skylightMode: 'sunbeam_dust_motes',
   }),
   2: Object.freeze({
     floor: 2,
     stratumId: 'stratum_02_underground_aqueduct_watermill',
-    nameZh: '第二生态层 地下暗河古渠与潮汐淹水船窖',
+    nameZh: '暗河潮汐船窖',
     nominalDepthM: -44,
     skylightMode: 'sunbeam_water_caustics',
   }),
   3: Object.freeze({
     floor: 3,
     stratumId: 'stratum_03_geothermal_conservatory_and_ice_vent',
-    nameZh: '第三生态层 恒温玻璃花房与雪崩冰窟过渡带',
+    nameZh: '地热冰窟花房',
     nominalDepthM: -66,
     skylightMode: 'geothermal_steam_glow',
   }),
   4: Object.freeze({
     floor: 4,
     stratumId: 'stratum_04_dwarven_masonry_and_sunken_garrison',
-    nameZh: '第四生态层 矮人自愈石廊与沉陷北关营房',
+    nameZh: '石廊沉陷营房',
     nominalDepthM: -88,
     skylightMode: 'amber_forge_shaft',
   }),
   5: Object.freeze({
     floor: 5,
     stratumId: 'stratum_05_sunken_golden_country_and_sealed_chapel',
-    nameZh: '第五生态层 沉没黄金乡田庄与青铜封门礼拜堂',
+    nameZh: '沉没青铜古庄',
     nominalDepthM: -110,
     skylightMode: 'golden_bioluminescent_well',
   }),
   6: Object.freeze({
     floor: 6,
     stratumId: 'stratum_06_primordial_mana_summoning_core',
-    nameZh: '第六生态层 魔晶地幔裂隙与初代六芒召唤尖塔',
+    nameZh: '魔晶地幔尖塔',
     nominalDepthM: -136,
     skylightMode: 'arcane_mana_upglow',
   }),
@@ -1958,7 +1987,16 @@ function _getSharedGridOut() {
 
 export class MacroWorldGraph {
   constructor(seedString = 'cinder-crown-sword-coast') {
-    this.seed = String(seedString ?? 'cinder-crown-sword-coast');
+    const resolvedMeta = MacroWorldGraph._resolveSeedAndPresetMeta(seedString);
+    this.seed = resolvedMeta.seed;
+    this.worldMode = resolvedMeta.worldMode;
+    this.presetId = resolvedMeta.presetId;
+    this.officialPreset = resolvedMeta.officialPreset;
+    this.deepwellId = deriveWorldDeepwellId(this.seed);
+    this.hubTopology = null;
+    this.fixedCoreHubs = [];
+    this.fixedCoreHubMap = new Map();
+    this._freeportSite = null;
     this.worldSize = WORLD_SIZE_M;
     this.halfSize = WORLD_HALF_M;
     this.chunkSize = CHUNK_SIZE_M;
@@ -2046,6 +2084,7 @@ export class MacroWorldGraph {
     this._buildTerritoryInfluenceField();
     this._indexSpatialFeatures();
     this._buildLabyrinthSurfaceEntrances();
+    this._finalizeL0HubNetworkBindings();
     this._buildLandmarkLevelingPads();
     this._buildHydrologyAndMicroLandformIndex();
 
@@ -2054,18 +2093,83 @@ export class MacroWorldGraph {
     this.clearMacroCache(false, true);
   }
 
-  static normalizeSharedSeed(seed = 'CINDER-7042-GORGE') {
-    if (seed && typeof seed === 'object') {
-      const extracted = seed.seed ?? seed.worldSeed ?? seed.seedString;
-      if (extracted !== undefined && extracted !== null && String(extracted).length > 0) {
-        return String(extracted);
+  static _resolveSeedAndPresetMeta(seedInput = 'CINDER-7042-GORGE') {
+    let raw = 'cinder-crown-sword-coast';
+    let explicitPreset = null;
+    if (seedInput && typeof seedInput === 'object') {
+      if (typeof seedInput.presetId === 'string') {
+        explicitPreset = getOfficialWorldPreset(seedInput.presetId);
       }
-      return 'CINDER-7042-GORGE';
+      const extracted = seedInput.worldSeed ?? seedInput.seed ?? seedInput.seedString;
+      if (explicitPreset) {
+        return {
+          seed: explicitPreset.worldSeed,
+          worldMode: 'official_standard',
+          presetId: explicitPreset.presetId,
+          officialPreset: explicitPreset,
+        };
+      }
+      if (extracted !== undefined && extracted !== null && String(extracted).trim().length > 0) {
+        raw = String(extracted).trim();
+      }
+    } else if (seedInput !== undefined && seedInput !== null && String(seedInput).trim().length > 0) {
+      raw = String(seedInput).trim();
     }
+    const byId = getOfficialWorldPreset(raw);
+    if (byId) {
+      return {
+        seed: byId.worldSeed,
+        worldMode: 'official_standard',
+        presetId: byId.presetId,
+        officialPreset: byId,
+      };
+    }
+    for (const preset of listOfficialWorldPresets()) {
+      if (preset.worldSeed === raw) {
+        return {
+          seed: preset.worldSeed,
+          worldMode: 'official_standard',
+          presetId: preset.presetId,
+          officialPreset: preset,
+        };
+      }
+    }
+    return {
+      seed: raw,
+      worldMode: 'free_random',
+      presetId: null,
+      officialPreset: null,
+    };
+  }
+
+  static fromOfficialPreset(presetId = 'standard_01') {
+    const preset = getOfficialWorldPreset(presetId);
+    if (!preset) {
+      throw new Error(`Unknown official world preset: ${String(presetId)}`);
+    }
+    return MacroWorldGraph.getShared(preset.worldSeed);
+  }
+
+  static normalizeSharedSeed(seed = 'CINDER-7042-GORGE') {
     if (seed === undefined || seed === null || seed === '') {
       return 'CINDER-7042-GORGE';
     }
-    return String(seed);
+    if (seed && typeof seed === 'object') {
+      if (typeof seed.presetId === 'string') {
+        const preset = getOfficialWorldPreset(seed.presetId);
+        if (preset) return preset.worldSeed;
+      }
+      const extracted = seed.seed ?? seed.worldSeed ?? seed.seedString;
+      if (extracted !== undefined && extracted !== null && String(extracted).length > 0) {
+        const s = String(extracted);
+        const byPreset = getOfficialWorldPreset(s);
+        return byPreset ? byPreset.worldSeed : s;
+      }
+      return 'CINDER-7042-GORGE';
+    }
+    const s = String(seed);
+    const byPreset = getOfficialWorldPreset(s);
+    return byPreset ? byPreset.worldSeed : s;
   }
 
   static getShared(seed = 'CINDER-7042-GORGE') {
@@ -3826,12 +3930,19 @@ export class MacroWorldGraph {
         y: baseY,
         z: pt.z,
         baseY,
-        radius: sp.radius,
-        blendRadius: sp.blendRadius,
+        radius: Math.max(sp.radius, 76),
+        blendRadius: Math.max(sp.blendRadius, 106),
+        hubId: sp.id,
+        topologyLayer: HUB_TOPOLOGY_LAYERS.L0_FIXED_CORE,
+        isFixedCoreHub: true,
         causalSiteReasonZh: sp.causalSiteReasonZh,
       };
       this.royalCapitals.push(capObj);
     }
+
+    // A2. Reserve L0 Grand Neutral Freeport (`hub_grand_freeport`, 220m x 180m, 3 terraces, 9 districts)
+    //     & initialize `this.hubTopology` BEFORE placing any L1 towns/villages or L2 outer procedural nodes!
+    this._reserveL0FixedCoreHubs();
 
     // -------------------------------------------------------------------------
     // B. 6 Medium Commercial / Maritime Harbor / Pass Fortress / Mining Towns
@@ -3971,13 +4082,22 @@ export class MacroWorldGraph {
       for (const cap of this.royalCapitals) {
         constraints.push({ x: cap.x, z: cap.z, minDist: 285.0 });
       }
+      if (this._freeportSite) {
+        constraints.push({ x: this._freeportSite.x, z: this._freeportSite.z, minDist: 255.0 });
+      }
       for (const prev of this.mediumTowns) {
         constraints.push({ x: prev.x, z: prev.z, minDist: 285.0 });
       }
       for (let aIdx = 1; aIdx < this.anchors.length; aIdx++) {
         constraints.push({ x: this.anchors[aIdx].x, z: this.anchors[aIdx].z, minDist: 165.0 });
       }
-      const pt = this._solveOptimalCausalSite(sp.targetX, sp.targetZ, sp.rx, sp.rz, sr, constraints, sp.scorer);
+      const pt = this._nudgeSiteOutsideL0Hubs(
+        this._solveOptimalCausalSite(sp.targetX, sp.targetZ, sp.rx, sp.rz, sr, constraints, sp.scorer),
+        sp.targetX,
+        sp.targetZ,
+        sp.radius + 6,
+        false
+      );
       const baseY = Math.max(SEA_LEVEL_Y + 0.9, Math.round(pt.height * 4) * 0.25);
       this.mediumTowns.push({
         id: sp.id,
@@ -3996,6 +4116,7 @@ export class MacroWorldGraph {
         baseY,
         radius: sp.radius,
         blendRadius: sp.blendRadius,
+        topologyLayer: HUB_TOPOLOGY_LAYERS.L1_CONSTRAINED_URBAN,
         causalSiteReasonZh: sp.causalSiteReasonZh,
       });
     }
@@ -4113,13 +4234,19 @@ export class MacroWorldGraph {
       for (const cap of this.royalCapitals) {
         constraints.push({ x: cap.x, z: cap.z, minDist: 330.0 }); // Strict >= 280m strategic buffer!
       }
+      if (this._freeportSite) {
+        constraints.push({ x: this._freeportSite.x, z: this._freeportSite.z, minDist: hs.radius + 172.0 });
+      }
       for (const twn of this.mediumTowns) {
         constraints.push({ x: twn.x, z: twn.z, minDist: 235.0 });
       }
       for (const prev of this.hostileFactionDomains) {
         constraints.push({ x: prev.x, z: prev.z, minDist: 440.0 });
       }
-      const pt = this._solveOptimalCausalSite(hs.targetX, hs.targetZ, hs.rx, hs.rz, sr, constraints, hs.scorer);
+      let pt = this._solveOptimalCausalSite(hs.targetX, hs.targetZ, hs.rx, hs.rz, sr, constraints, hs.scorer);
+      if (this.isExcludedByHubProtectedZones(pt.x, pt.z, hs.radius + 4)) {
+        pt = this._nudgeSiteOutsideL0Hubs(pt, hs.targetX, hs.targetZ, hs.radius + 4, Boolean(hs.scorer?.allowWater));
+      }
       const baseY = Math.max(SEA_LEVEL_Y + 0.6, Math.round(pt.height * 4) * 0.25);
 
       let minCapDist = Infinity;
@@ -4173,6 +4300,9 @@ export class MacroWorldGraph {
       for (const cap of this.royalCapitals) {
         constraints.push({ x: cap.x, z: cap.z, minDist: 175.0 }); // Strict >= 150m..220m+ clearance!
       }
+      if (this._freeportSite) {
+        constraints.push({ x: this._freeportSite.x, z: this._freeportSite.z, minDist: 192.0 });
+      }
       for (const twn of this.mediumTowns) {
         constraints.push({ x: twn.x, z: twn.z, minDist: 170.0 });
       }
@@ -4197,6 +4327,13 @@ export class MacroWorldGraph {
           return gentle + waterNear + habitable;
         }
       );
+      if (this.isExcludedByHubProtectedZones(pt.x, pt.z, 28)) {
+        const nudged = this._nudgeSiteOutsideL0Hubs(pt, vb.tx, vb.tz, 28, false);
+        pt.x = nudged.x;
+        pt.z = nudged.z;
+        pt.height = nudged.height;
+        pt.macroZone = nudged.macroZone;
+      }
       const baseY = Math.max(SEA_LEVEL_Y + 0.8, Math.round(pt.height * 4) * 0.25);
       this.smallVillages.push({
         id: vb.id,
@@ -4215,6 +4352,7 @@ export class MacroWorldGraph {
         baseY,
         radius: 24,
         blendRadius: 38,
+        topologyLayer: HUB_TOPOLOGY_LAYERS.L1_CONSTRAINED_URBAN,
         causalSiteReasonZh: '散落于平缓肥沃的河谷冲积平原与明镜湖畔，汲水灌溉便利、远离敌对腐化领地。',
       });
     }
@@ -4274,6 +4412,7 @@ export class MacroWorldGraph {
 
   _isNeutralEnclaveFootprintDryAndClear(cx, cz, maxCliffiness, minConstraints, perimeterCheckR = 18.0) {
     if (cx < -1275 || cx > 1275 || cz < -1275 || cz > 1275) return false;
+    if (this.isExcludedByHubProtectedZones(cx, cz, perimeterCheckR + 14.0)) return false;
 
     for (let i = 0; i < minConstraints.length; i++) {
       const rule = minConstraints[i];
@@ -4399,10 +4538,13 @@ export class MacroWorldGraph {
         // Active volcano inner magma caldera exclusion
         { x: volc.cx, z: volc.cz, minDist: Math.max(95, volc.calderaRadiusM + 36) },
       ];
-      // Mandatory >= 220m clearance from all 4 Royal Capitals (enforced at 228m)
+      // Mandatory >= 220m clearance from all 4 Royal Capitals (enforced at 228m) & L0 Freeport
       for (let i = 0; i < this.royalCapitals.length; i++) {
         const cap = this.royalCapitals[i];
         hard.push({ x: cap.x, z: cap.z, minDist: 228 });
+      }
+      if (this._freeportSite) {
+        hard.push({ x: this._freeportSite.x, z: this._freeportSite.z, minDist: 218 });
       }
       // Mandatory >= 190m clearance from all 5 Hostile Strongholds (enforced at 198m)
       for (let i = 0; i < this.hostileFactionDomains.length; i++) {
@@ -4753,23 +4895,28 @@ export class MacroWorldGraph {
     for (let i = 0; i < enclaveBlueprints.length; i++) {
       const bp = enclaveBlueprints[i];
       const cat = NEUTRAL_FACTION_MACRO_CATALOG[bp.factionId];
+      const isGrandFreeport = bp.id === 'enclave_caravan_greysail_cove_port';
       const { hard, soft } = buildConstraints();
-      const pt = this._solveNeutralEnclaveCausalSite(
-        bp.tx,
-        bp.tz,
-        bp.rx,
-        bp.rz,
-        bp.maxCliff,
-        nr,
-        hard,
-        soft,
-        bp.scoreFn
-      );
+      const pt = isGrandFreeport && this._freeportSite
+        ? this._freeportSite
+        : this._solveNeutralEnclaveCausalSite(
+            bp.tx,
+            bp.tz,
+            bp.rx,
+            bp.rz,
+            bp.maxCliff,
+            nr,
+            hard,
+            soft,
+            bp.scoreFn
+          );
 
-      const baseY = Math.max(SEA_LEVEL_Y + 0.95, Math.round(pt.height * 4) * 0.25);
-      const coreRadiusM = cat.coreRadiusM;
-      const apronWidthM = cat.apronWidthM;
-      const flatRadiusM = Math.round((coreRadiusM * 0.72) * 2) * 0.5;
+      const baseY = isGrandFreeport && this._freeportSite
+        ? this._freeportSite.baseY
+        : Math.max(SEA_LEVEL_Y + 0.95, Math.round(pt.height * 4) * 0.25);
+      const coreRadiusM = isGrandFreeport ? 110.0 : cat.coreRadiusM;
+      const apronWidthM = isGrandFreeport ? 54.0 : cat.apronWidthM;
+      const flatRadiusM = isGrandFreeport ? 96.0 : Math.round((coreRadiusM * 0.72) * 2) * 0.5;
       const isCoastalSite = pt.macroZone === MACRO_GEOMORPHOLOGY_ZONES.OCEAN_COAST || pt.z > tc.southCoastBaseZ - 95;
       const surfaceProfileId =
         bp.factionId === NEUTRAL_FACTIONS.FREE_CARAVAN_HARBOR_LEAGUE && isCoastalSite
@@ -4779,7 +4926,12 @@ export class MacroWorldGraph {
       const enclave = {
         id: bp.id,
         enclaveId: bp.id,
-        tier: 'neutral_enclave',
+        hubId: isGrandFreeport ? 'hub_grand_freeport' : null,
+        canonicalHubId: isGrandFreeport ? 'hub_grand_freeport' : null,
+        topologyLayer: isGrandFreeport ? HUB_TOPOLOGY_LAYERS.L0_FIXED_CORE : HUB_TOPOLOGY_LAYERS.L2_PROCEDURAL_OUTER,
+        isFixedCoreHub: isGrandFreeport,
+        protectedCoreFootprintM: isGrandFreeport ? { width: 220, depth: 180 } : null,
+        tier: isGrandFreeport ? 'grand_freeport' : 'neutral_enclave',
         polityKind: 'neutral',
         polityId: bp.factionId,
         factionId: bp.factionId,
@@ -4815,6 +4967,11 @@ export class MacroWorldGraph {
         this.anchorMap.set(enclave.id, enclave);
         this._internAnchorId(enclave.id);
         this._internZoneTag(enclave.id);
+      }
+      if (isGrandFreeport) {
+        this.anchorMap.set('hub_grand_freeport', enclave);
+        this._internAnchorId('hub_grand_freeport');
+        this._internZoneTag('hub_grand_freeport');
       }
     }
   }
@@ -5655,6 +5812,35 @@ export class MacroWorldGraph {
       enc.connectedHubId = nearestHub.id;
       enclaveConnectableNodes.push(encNode);
     }
+
+    // Connect L0 Grand Freeport canonical node + all 5 L0 hubs' roadPorts into the 4-tier road network
+    const fpHub = this.hubTopology ? this.hubTopology.getHub('hub_grand_freeport') : null;
+    if (fpHub) {
+      const fpMainNode = this._registerRoadNode(
+        'hub_grand_freeport',
+        fpHub.nameZh,
+        'grand_freeport',
+        fpHub.worldOrigin.x,
+        fpHub.worldOrigin.z
+      );
+      for (const hub of this.hubTopology.listHubs()) {
+        for (const rp of hub.worldRoadPorts) {
+          this._registerRoadNode(rp.portId, rp.labelZh, 'hub_road_port', rp.worldPosition.x, rp.worldPosition.z);
+        }
+      }
+      const fpNorthPort = this.roadNodeMap.get('fp_road_north_imperial') || fpMainNode;
+      const fpWestPort = this.roadNodeMap.get('fp_road_west_caravan') || fpMainNode;
+      const fpEastPort = this.roadNodeMap.get('fp_road_east_coastal') || fpMainNode;
+      if (capDawn) {
+        addGeodesicRoad('highway_freeport_north_to_dawncrest', ROAD_TIERS.IMPERIAL_HIGHWAY, 6.4, fpNorthPort, capDawn);
+      }
+      if (tMine) {
+        addGeodesicRoad('wagon_freeport_west_to_redcopper', ROAD_TIERS.WAGON_ROAD, 4.2, fpWestPort, tMine);
+      }
+      if (tHarbor) {
+        addGeodesicRoad('wagon_freeport_east_to_seagull_harbor', ROAD_TIERS.WAGON_ROAD, 4.2, fpEastPort, tHarbor);
+      }
+    }
   }
 
   _probeRiverCrossingAt(wx, wz) {
@@ -5907,6 +6093,7 @@ export class MacroWorldGraph {
       const wx = Math.round(campRng.range(-1180, 1180));
       const wz = Math.round(campRng.range(-1120, 920));
 
+      if (this.isExcludedByHubProtectedZones(wx, wz, 22.0)) continue;
       this._evalSeedNaturalTerrain(wx, wz, SCRATCH_NAT_EVAL);
       if (SCRATCH_NAT_EVAL.isOcean || SCRATCH_NAT_EVAL.isLava || SCRATCH_NAT_EVAL.cliffiness > 0.55) continue;
 
@@ -6043,7 +6230,8 @@ export class MacroWorldGraph {
     }
     for (let i = 0; i < this.neutralFactionEnclaves.length; i++) {
       const n = this.neutralFactionEnclaves[i];
-      obstacles.push({ x: n.x, z: n.z, minClearM: 74.0 });
+      const minClearM = n.id === 'enclave_caravan_greysail_cove_port' ? 185.0 : 74.0;
+      obstacles.push({ x: n.x, z: n.z, minClearM });
     }
     for (let i = 0; i < this.hostileFactionDomains.length; i++) {
       const d = this.hostileFactionDomains[i];
@@ -6125,6 +6313,7 @@ export class MacroWorldGraph {
             const x = Math.round(bp.targetX + dx);
             const z = Math.round(bp.targetZ + dz);
             if (Math.abs(x) > 1280 || Math.abs(z) > 1280) continue;
+            if (this.isExcludedByHubProtectedZones(x, z, bp.rimRadiusM + bp.blendM + 10.0)) continue;
 
             const sm = this.sampleMacro(x, z);
             if (sm.isWater || sm.isOcean || sm.isLake || sm.isRiver || sm.isLava) continue;
@@ -6196,10 +6385,17 @@ export class MacroWorldGraph {
       }
 
       if (!best) {
-        const fbSm = this.sampleMacro(bp.targetX, bp.targetZ);
+        let fbx = bp.targetX;
+        let fbz = bp.targetZ;
+        for (let step = 1; step <= 72 && this.isExcludedByHubProtectedZones(fbx, fbz, bp.rimRadiusM + bp.blendM + 10.0); step++) {
+          const ang = step * 2.399963;
+          fbx = Math.round(clamp(bp.targetX + Math.cos(ang) * (45 + step * 8), -1260, 1260));
+          fbz = Math.round(clamp(bp.targetZ + Math.sin(ang) * (45 + step * 8), -1260, 1260));
+        }
+        const fbSm = this.sampleMacro(fbx, fbz);
         best = {
-          x: bp.targetX,
-          z: bp.targetZ,
+          x: fbx,
+          z: fbz,
           rawHeight: fbSm.height,
           macroZone: fbSm.macroZone,
           biome: fbSm.biome,
@@ -6279,6 +6475,10 @@ export class MacroWorldGraph {
           lightColumnMode: stratumMeta.skylightMode,
           nominalDepthBelowSurfaceM: stratumMeta.nominalDepthM,
         }),
+        deepwellId: this.deepwellId,
+        deepwellEntryRole: 'outer_side_shaft',
+        isSideShaftShortcut: true,
+        primaryDeepwellHubId: 'hub_grand_freeport',
         targetStratumFloor: bp.targetStratumFloor,
         targetStratumId: stratumMeta.stratumId,
         targetStratumNameZh: stratumMeta.nameZh,
@@ -9807,7 +10007,12 @@ export class MacroWorldGraph {
   }
 
   getAnchorById(id) {
-    return this.anchorMap.get(id) || null;
+    if (this.anchorMap.has(id)) return this.anchorMap.get(id);
+    const canonicalHubId = resolveCanonicalHubId(id);
+    if (canonicalHubId && this.anchorMap.has(canonicalHubId)) {
+      return this.anchorMap.get(canonicalHubId);
+    }
+    return null;
   }
 
   getChunkFeatures(cx, cz) {
@@ -10334,14 +10539,28 @@ export class MacroWorldGraph {
 
       let chosenX = bp.targetX;
       let chosenZ = bp.targetZ;
-      for (let attempt = 0; attempt < 96; attempt++) {
-        const spread = 60.0 + attempt * 2.8;
+      let arenaFound = false;
+      for (let attempt = 0; attempt < 140; attempt++) {
+        const spread = 60.0 + attempt * 3.2;
         const cx = Math.round(bp.targetX + ar.range(-spread, spread));
         const cz = Math.round(bp.targetZ + ar.range(-spread, spread));
-        if (this._isGrandArenaCandidateClear(cx, cz, rimRadiusM)) {
+        if (!this.isExcludedByHubProtectedZones(cx, cz, rimRadiusM + 14.0) && this._isGrandArenaCandidateClear(cx, cz, rimRadiusM)) {
           chosenX = cx;
           chosenZ = cz;
+          arenaFound = true;
           break;
+        }
+      }
+      if (!arenaFound && this.isExcludedByHubProtectedZones(chosenX, chosenZ, rimRadiusM + 14.0)) {
+        for (let step = 1; step <= 120; step++) {
+          const ang = step * 2.399963;
+          const cx = Math.round(clamp(bp.targetX + Math.cos(ang) * (85 + step * 8), -1260, 1260));
+          const cz = Math.round(clamp(bp.targetZ + Math.sin(ang) * (85 + step * 8), -1260, 1260));
+          if (!this.isExcludedByHubProtectedZones(cx, cz, rimRadiusM + 14.0)) {
+            chosenX = cx;
+            chosenZ = cz;
+            break;
+          }
         }
       }
 
@@ -10612,6 +10831,10 @@ export class MacroWorldGraph {
   getWorldSummary() {
     return {
       seed: this.seed,
+      worldMode: this.worldMode,
+      presetId: this.presetId,
+      deepwellId: this.deepwellId,
+      fixedCoreHubCount: this.fixedCoreHubs.length,
       worldSizeMeters: this.worldSize,
       worldHalfMeters: this.halfSize,
       chunkSizeMeters: this.chunkSize,
@@ -10677,6 +10900,201 @@ export class MacroWorldGraph {
       return queryNearestLabyrinthEntrance(x.x, x.z, { ...(z && typeof z === 'object' ? z : {}), graph: this });
     }
     return queryNearestLabyrinthEntrance(x, z, { ...(options && typeof options === 'object' ? options : {}), graph: this });
+  }
+
+  /* ==========================================================================
+   * Wave 8 L0 Fixed Core Hub Topology ("四城一港") & Unified Deepwell Network
+   * ======================================================================== */
+
+  _reserveL0FixedCoreHubs() {
+    const fpRng = this.rng.fork('l0_grand_freeport_hub_v20');
+    const tc = this._tectonics;
+    const volc = this._volcano;
+
+    const fpHard = [
+      { x: 0, z: 0, minDist: 280 },
+      { x: HOMESTEAD_RIVERBEND_CX, z: HOMESTEAD_RIVERBEND_CZ, minDist: 270 },
+      { x: STARTER_GUILD_HALL_CX, z: STARTER_GUILD_HALL_CZ, minDist: 265 },
+      { x: volc.cx, z: volc.cz, minDist: Math.max(180, volc.calderaRadiusM + 140) },
+    ];
+    for (let i = 0; i < this.royalCapitals.length; i++) {
+      const cap = this.royalCapitals[i];
+      fpHard.push({ x: cap.x, z: cap.z, minDist: 295 });
+    }
+    for (let i = 1; i < this.anchors.length; i++) {
+      const a = this.anchors[i];
+      fpHard.push({ x: a.x, z: a.z, minDist: (a.blendRadius || 60) + 135 });
+    }
+
+    const pt = this._solveNeutralEnclaveCausalSite(
+      45,
+      tc.southCoastBaseZ - 95,
+      185,
+      125,
+      0.38,
+      fpRng,
+      fpHard,
+      [],
+      (_x, z, ev) => {
+        const coastProximity = 165 - Math.abs(z - (tc.southCoastBaseZ - 85)) * 0.85;
+        const safeElev = ev.height >= SEA_LEVEL_Y + 1.0 && ev.height <= SEA_LEVEL_Y + 10.5 ? 120 : -35;
+        return coastProximity + safeElev - ev.cliffiness * 135 + (ev.macroZoneCode === 6 || ev.macroZoneCode === 0 ? 55 : 0);
+      }
+    ) || {
+      x: 45,
+      z: Math.round(clamp(tc.southCoastBaseZ - 95, 520, 980)),
+      height: SEA_LEVEL_Y + 2.5,
+      cliffiness: 0.12,
+      moisture: 0.55,
+      landform: LANDFORMS.COASTAL_BLUFF_CLIFF,
+      macroZone: MACRO_GEOMORPHOLOGY_ZONES.OCEAN_COAST,
+      coastalSubCode: 1,
+    };
+
+    const fpBaseY = Math.max(SEA_LEVEL_Y + 1.0, Math.round(pt.height * 4) * 0.25);
+    this._freeportSite = {
+      ...pt,
+      baseY: fpBaseY,
+      y: fpBaseY,
+    };
+
+    const placements = [
+      {
+        hubId: 'hub_grand_freeport',
+        worldOrigin: { x: pt.x, y: fpBaseY, z: pt.z },
+        worldYawRad: 0,
+      },
+      ...this.royalCapitals.map((cap) => ({
+        hubId: cap.id,
+        worldOrigin: { x: cap.x, y: cap.baseY, z: cap.z },
+        worldYawRad: 0,
+      })),
+    ];
+
+    this.hubTopology = new HubTopologyRegistry({
+      seed: this.seed,
+      presetId: this.presetId,
+      worldMode: this.worldMode,
+      deepwellId: this.deepwellId,
+      placements,
+    });
+    this.fixedCoreHubs = this.hubTopology.listHubs();
+    this.fixedCoreHubMap = new Map();
+    for (const h of this.fixedCoreHubs) {
+      this.fixedCoreHubMap.set(h.hubId, h);
+      for (const leg of h.legacyIds) {
+        this.fixedCoreHubMap.set(leg, h);
+      }
+    }
+  }
+
+  _finalizeL0HubNetworkBindings() {
+    if (!this.hubTopology) return;
+    this.hubTopology.bindSideDeepwellEntrances(this.labyrinthSurfaceEntrances);
+
+    const seaLaneMap = {
+      hub_grand_freeport: ['pelagic_lane_08', 'pelagic_lane_17', 'pelagic_lane_18'],
+      capital_morningstar_dawncrest: ['pelagic_lane_01', 'pelagic_lane_17'],
+      capital_emeraldbough_whitebirch: ['pelagic_lane_05'],
+    };
+
+    for (const hub of this.hubTopology.listHubs()) {
+      const roadSet = new Set();
+      const capNode = this.roadNodeMap.get(hub.hubId);
+      if (capNode) {
+        for (const rid of capNode.connectedRoadIds) roadSet.add(rid);
+      }
+      for (const leg of hub.legacyIds) {
+        const legNode = this.roadNodeMap.get(leg);
+        if (legNode) {
+          for (const rid of legNode.connectedRoadIds) roadSet.add(rid);
+        }
+      }
+      for (const rp of hub.worldRoadPorts) {
+        const pNode = this.roadNodeMap.get(rp.portId);
+        if (pNode && pNode.connectedRoadIds.length > 0) {
+          rp.connectedRoadId = pNode.connectedRoadIds[0];
+          for (const rid of pNode.connectedRoadIds) roadSet.add(rid);
+        } else if (roadSet.size > 0) {
+          rp.connectedRoadId = Array.from(roadSet)[0];
+        }
+      }
+      hub.placement.connectedRoadIds = Array.from(roadSet);
+
+      const lanes = seaLaneMap[hub.hubId] || [];
+      hub.placement.connectedSeaLaneIds = lanes.slice();
+      for (let i = 0; i < hub.worldHarborPorts.length; i++) {
+        hub.worldHarborPorts[i].connectedSeaLaneIds = lanes.slice();
+      }
+      hub.placement.verifiedClearOfProceduralOverlap = true;
+    }
+  }
+
+  getHubTopology() {
+    return this.hubTopology;
+  }
+
+  getFixedCoreHubs() {
+    return this.hubTopology ? this.hubTopology.listHubs() : [];
+  }
+
+  getFixedHubById(idOrAlias) {
+    return this.hubTopology ? this.hubTopology.getHub(idOrAlias) : null;
+  }
+
+  _nudgeSiteOutsideL0Hubs(pt, targetX, targetZ, clearanceRadiusM, allowWater = false) {
+    if (!this.isExcludedByHubProtectedZones(pt.x, pt.z, clearanceRadiusM)) {
+      return pt;
+    }
+    const goldenAng = 2.399963229728653;
+    for (let step = 1; step <= 260; step++) {
+      const dist = 36.0 + step * 5.5;
+      const ang = step * goldenAng;
+      const cx = Math.round(clamp(targetX + Math.cos(ang) * dist, -1255, 1255));
+      const cz = Math.round(clamp(targetZ + Math.sin(ang) * dist, -1255, 1255));
+      if (Math.hypot(cx, cz) < 185.0) continue;
+      if (this.isExcludedByHubProtectedZones(cx, cz, clearanceRadiusM)) continue;
+      let tooCloseToCapital = false;
+      for (let i = 0; i < this.royalCapitals.length; i++) {
+        const cap = this.royalCapitals[i];
+        if (Math.hypot(cx - cap.x, cz - cap.z) < Math.max(180.0, clearanceRadiusM + 145.0)) {
+          tooCloseToCapital = true;
+          break;
+        }
+      }
+      if (tooCloseToCapital) continue;
+      this._evalSeedNaturalTerrain(cx, cz, SCRATCH_NAT_EVAL);
+      if (!allowWater && (SCRATCH_NAT_EVAL.isOcean || SCRATCH_NAT_EVAL.isLava || SCRATCH_NAT_EVAL.height < SEA_LEVEL_Y + 0.75)) {
+        continue;
+      }
+      if (SCRATCH_NAT_EVAL.isLava) continue;
+      return {
+        ...pt,
+        x: cx,
+        z: cz,
+        height: SCRATCH_NAT_EVAL.height,
+        macroZone: MACRO_ZONE_CODE_TO_ID[SCRATCH_NAT_EVAL.macroZoneCode] || pt.macroZone,
+      };
+    }
+    return pt;
+  }
+
+  isExcludedByHubProtectedZones(wx, wz, candidateRadiusM = 0, options = {}) {
+    if (!this.hubTopology) return false;
+    return this.hubTopology.isExcludedByProtectedZones(wx, wz, candidateRadiusM, options);
+  }
+
+  classifyTopologyLayerAt(wx, wz) {
+    if (!this.hubTopology) return HUB_TOPOLOGY_LAYERS.L2_PROCEDURAL_OUTER;
+    return this.hubTopology.classifyTopologyLayerAt(wx, wz, this.macroSettlementPlacements);
+  }
+
+  getDeepwellId() {
+    return this.deepwellId;
+  }
+
+  getDeepwellNetwork() {
+    return this.hubTopology ? this.hubTopology.getDeepwellTopology() : null;
   }
 }
 
@@ -11397,7 +11815,18 @@ export function checkSettlementStagecoachEligibility(settlementIdOrNode) {
   };
 }
 
+const _STAGECOACH_HUB_ALIASES = Object.freeze({
+  hub_grand_freeport: 'harbor_03_bellchannel_free_anchorage',
+  enclave_caravan_greysail_cove_port: 'harbor_03_bellchannel_free_anchorage',
+});
+
 export function computeStagecoachRouteQuote(fromStationOrSettlementId, toStationOrSettlementId) {
+  if (typeof fromStationOrSettlementId === 'string' && _STAGECOACH_HUB_ALIASES[fromStationOrSettlementId]) {
+    fromStationOrSettlementId = _STAGECOACH_HUB_ALIASES[fromStationOrSettlementId];
+  }
+  if (typeof toStationOrSettlementId === 'string' && _STAGECOACH_HUB_ALIASES[toStationOrSettlementId]) {
+    toStationOrSettlementId = _STAGECOACH_HUB_ALIASES[toStationOrSettlementId];
+  }
   const fromCheck = checkSettlementStagecoachEligibility(fromStationOrSettlementId);
   const toCheck = checkSettlementStagecoachEligibility(toStationOrSettlementId);
   if (!fromCheck.eligible || !toCheck.eligible) {
@@ -11520,6 +11949,13 @@ export const PELAGIC_MARINE_NODES_14 = Object.freeze([
 
 const _MARINE_NODE_BY_ID = new Map(PELAGIC_MARINE_NODES_14.map((n) => [n.id, n]));
 const _MARINE_SETTLEMENT_ALIASES = new Map([
+  ['hub_grand_freeport', 'harbor_03_bellchannel_free_anchorage'],
+  ['enclave_caravan_greysail_cove_port', 'harbor_03_bellchannel_free_anchorage'],
+  ['fp_harbor_main_deepwater', 'harbor_03_bellchannel_free_anchorage'],
+  ['fp_harbor_guest_ferry', 'harbor_03_bellchannel_free_anchorage'],
+  ['fp_harbor_estate_charter', 'harbor_01_seagull_estuary_port'],
+  ['capital_morningstar_dawncrest', 'harbor_01_seagull_estuary_port'],
+  ['dc_harbor_river_barge', 'harbor_01_seagull_estuary_port'],
   ['town_seagull_estuary_harbor', 'harbor_01_seagull_estuary_port'],
   ['town_coralwatch_sea_port', 'harbor_02_coralwatch_emerald_wharf'],
   ['village_southbreeze_saltpan', 'harbor_01_seagull_estuary_port'],

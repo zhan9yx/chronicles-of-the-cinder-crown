@@ -165,6 +165,31 @@ export {
   auditAll140WardrobeAtlasMappings
 };
 
+import { appendProvenanceTransfer } from '../core/RewardCatalog.js';
+import {
+  WAVE8_MODAL_TABS,
+  hydrateWave8ViewDataFromStore,
+  injectWave8PanelsStyles,
+  normalizeWave8ModalTabId,
+  renderWave8RosterCodexEstateModalHtml,
+  RosterAndWorldModePanel,
+  DiscoveryCodexAndProvenancePanel,
+  EstateVisitAndTerritoryPanel,
+  assertZeroHiddenFortuneLeakage
+} from './panels/index.js';
+
+export {
+  WAVE8_MODAL_TABS,
+  hydrateWave8ViewDataFromStore,
+  injectWave8PanelsStyles,
+  normalizeWave8ModalTabId,
+  renderWave8RosterCodexEstateModalHtml,
+  RosterAndWorldModePanel,
+  DiscoveryCodexAndProvenancePanel,
+  EstateVisitAndTerritoryPanel,
+  assertZeroHiddenFortuneLeakage
+};
+
 export const GRAPHICS_SETTINGS_STORAGE_KEY = 'cinder_crown_graphics_dh_v14';
 
 export const DEFAULT_GRAPHICS_DH_SETTINGS = Object.freeze({
@@ -5455,6 +5480,13 @@ export function renderOilPortraitImgHtml(subject = {}, extraClass = '', altText 
 }
 
 const SYSTEM_SIGIL_TOOLTIP_CATALOG = {
+  wave8_codex: {
+    oilKey: 'sys_guild_scroll',
+    title: '角色花名册与探索见闻录',
+    hotkey: 'N',
+    category: '跨世界传家宝、来源铭刻与领地拜访',
+    desc: '检视多角色通行证与传家宝匣、双世界与联机携带规则、五类探索见闻录、稀世来源铭刻及领地访客权限。'
+  },
   labyrinth: {
     oilKey: 'labyrinth_portal',
     title: '迷宫星界转移门',
@@ -6057,7 +6089,7 @@ export function buildGameDomShell(rootEl = document.body) {
     <!-- 3. Top-Right 4-Entry Portable Personal Navigation Strip & Brass Compass -->
     <aside class="bg3-corner-compass" data-hook="cornerCompass" aria-label="随身行囊与罗盘微印">
       <div class="compass-and-sigils-row">
-        <nav class="codex-sigil-strip v13-decluttered-strip v19-portable-four-nav" data-hook="codexSigilStrip" aria-label="随身四项便携菜单"><button type="button" class="codex-sigil-btn v13-primary-nav-pill" data-portable-nav="bag" data-codex-trigger="inventory" data-sigil-tip="inventory" title="随身行囊 [I]" aria-label="行囊 [I]">${renderGlyphSvg('ui.inventory', { size: 18, className: 'v19-nav-glyph-icon' })}<span>行囊</span></button><button type="button" class="codex-sigil-btn v13-primary-nav-pill" data-portable-nav="wardrobe" data-sigil-tip="wardrobe" title="随身衣橱与穿搭预设 [C]" aria-label="衣橱 [C]">${renderGlyphSvg('tab.wardrobe', { size: 18, className: 'v19-nav-glyph-icon' })}<span>衣橱</span></button><button type="button" class="codex-sigil-btn v13-primary-nav-pill" data-portable-nav="instrument" data-sigil-tip="instrument" title="随身乐器自由弹奏 [V]" aria-label="乐器 [V]">${renderGlyphSvg('craft.music', { size: 18, className: 'v19-nav-glyph-icon' })}<span>乐器</span></button><button type="button" class="codex-sigil-btn v13-primary-nav-pill" data-portable-nav="journal" data-codex-trigger="quests" data-sigil-tip="quests" title="冒险日志与大陆卷宗 [J]" aria-label="日志 [J]">${renderGlyphSvg('ui.journal', { size: 18, className: 'v19-nav-glyph-icon' })}<span>日志</span></button></nav>
+        <nav class="codex-sigil-strip v13-decluttered-strip v19-portable-four-nav" data-hook="codexSigilStrip" aria-label="随身四项便携菜单"><button type="button" class="codex-sigil-btn v13-primary-nav-pill" data-portable-nav="bag" data-codex-trigger="inventory" data-sigil-tip="inventory" title="随身行囊 [I]" aria-label="行囊 [I]">${renderGlyphSvg('ui.inventory', { size: 18, className: 'v19-nav-glyph-icon' })}<span>行囊</span></button><button type="button" class="codex-sigil-btn v13-primary-nav-pill" data-portable-nav="wardrobe" data-sigil-tip="wardrobe" title="随身衣橱与穿搭预设 [C]" aria-label="衣橱 [C]">${renderGlyphSvg('tab.wardrobe', { size: 18, className: 'v19-nav-glyph-icon' })}<span>衣橱</span></button><button type="button" class="codex-sigil-btn v13-primary-nav-pill" data-portable-nav="instrument" data-sigil-tip="instrument" title="随身乐器自由弹奏 [V]" aria-label="乐器 [V]">${renderGlyphSvg('craft.music', { size: 18, className: 'v19-nav-glyph-icon' })}<span>乐器</span></button><button type="button" class="codex-sigil-btn v13-primary-nav-pill" data-portable-nav="journal" data-codex-trigger="quests" data-sigil-tip="quests" title="冒险日志与大陆卷宗 [J]" aria-label="日志 [J]">${renderGlyphSvg('ui.journal', { size: 18, className: 'v19-nav-glyph-icon' })}<span>日志</span></button><button type="button" class="codex-sigil-btn v13-primary-nav-pill" data-portable-nav="wave8_codex" data-sigil-tip="wave8_codex" title="角色花名册、探索见闻录与领地拜访 [N]" aria-label="见闻 [N]">${renderGlyphSvg('tab.keys_relics', { size: 18, className: 'v19-nav-glyph-icon' })}<span>见闻</span></button></nav>
 
         <div class="compass-rose-housing" title="实时镜头方位罗盘">
           <div class="compass-dial" data-hook="compassDial" aria-hidden="true">
@@ -6172,6 +6204,7 @@ export function buildGameDomShell(rootEl = document.body) {
     <section class="v10-fullscreen-modal v19-cc-wizard-modal is-hidden" data-hook="characterCreationWizardModal" role="dialog" aria-label="新角色创角与精细捏脸向导"></section>
     <section class="v10-fullscreen-modal v19-boutique-dye-modal is-hidden" data-hook="boutiqueAndDyeModal" role="dialog" aria-label="锦绣成衣庄与石砌染布坊"></section>
     <section class="v10-fullscreen-modal v19-facility-modal is-hidden" data-hook="v19FacilityModal" role="dialog" aria-label="实地桌席与工坊面板"></section>
+    <section class="v10-fullscreen-modal v20-wave8-panels-modal is-hidden" data-hook="wave8RosterCodexModal" role="dialog" aria-label="角色花名册、探索见闻录与领地拜访总览"></section>
 
     <!-- 9. Rich D&D 5e Hover Tooltip -->
     <aside class="bg3-rich-tooltip is-hidden" data-hook="richTooltip" role="tooltip"></aside>
@@ -6429,6 +6462,12 @@ export class DiegeticHudController {
     injectV15TransportHostileAndContextStyles();
     injectV17TacticalEcologyAndPatrolStyles();
     injectV19CreatorAndWardrobeStyles();
+    injectWave8PanelsStyles();
+    this.state.wave8ModalOpen = false;
+    this.state.wave8ModalTab = 'roster';
+    this.state.wave8ViewData = opts.wave8ViewData && typeof opts.wave8ViewData === 'object'
+      ? { ...opts.wave8ViewData }
+      : {};
 
     this.v10Panels = new GuildFishingCookingTradeUI({
       hud: this,
@@ -6502,11 +6541,47 @@ export class DiegeticHudController {
   }
 
   dispatchHudAction(actionOrId, payload = {}) {
+    const isComposing = typeof actionOrId === 'object' && Boolean(actionOrId?.isComposing);
+    if (isComposing) return false;
+    const actionId = typeof actionOrId === 'string' ? actionOrId : actionOrId?.id;
+    const phase = typeof actionOrId === 'object' && actionOrId?.phase ? actionOrId.phase : 'pressed';
+    if (phase === 'pressed') {
+      if (actionId === 'ui.escape' && this.isWave8RosterAndCodexModalOpen()) {
+        this.closeWave8RosterAndCodexModal();
+        return true;
+      }
+      if (actionId === 'ui.wave8_codex' || actionId === 'ui.roster_codex') {
+        this.toggleWave8RosterAndCodexModal(
+          payload?.tabId || 'roster',
+          payload?.viewData || null,
+          payload?.callbacks || {}
+        );
+        return true;
+      }
+    }
     return dispatchSemanticHudAction(this, actionOrId, payload);
   }
 
   createInputContext(options = {}) {
-    return createHudInputContext(this, options);
+    const baseCtx = createHudInputContext(this, options);
+    return {
+      ...baseCtx,
+      handle: (gameAction) => {
+        if (!gameAction || gameAction.isComposing) return false;
+        const phase = gameAction.phase || 'pressed';
+        if (phase === 'pressed') {
+          if (gameAction.id === 'ui.escape' && this.isWave8RosterAndCodexModalOpen()) {
+            this.closeWave8RosterAndCodexModal();
+            return true;
+          }
+          if (gameAction.id === 'ui.wave8_codex' || gameAction.id === 'ui.roster_codex') {
+            this.toggleWave8RosterAndCodexModal('roster');
+            return true;
+          }
+        }
+        return baseCtx.handle(gameAction);
+      }
+    };
   }
 
   setLegacyGlobalKeydownEnabled(enabled) {
@@ -6688,6 +6763,10 @@ export class DiegeticHudController {
         }
         if (pKey === 'journal') {
           this.toggleCodex('quests');
+          return;
+        }
+        if (pKey === 'wave8_codex') {
+          this.toggleWave8RosterAndCodexModal('codex');
           return;
         }
       }
@@ -6941,6 +7020,14 @@ export class DiegeticHudController {
       }
     });
 
+    if (this.els.wave8RosterCodexModal) {
+      this.els.wave8RosterCodexModal.addEventListener('click', (e) => {
+        if (e.target === this.els.wave8RosterCodexModal) {
+          this.closeWave8RosterAndCodexModal();
+        }
+      });
+    }
+
     this._onKeyDown = (e) => {
       const tag = (e.target && e.target.tagName) || '';
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -6985,6 +7072,10 @@ export class DiegeticHudController {
         }
         if (this.v10Panels && this.v10Panels.closeAllModals()) {
           this.hideTooltip();
+          return;
+        }
+        if (this.isWave8RosterAndCodexModalOpen()) {
+          this.closeWave8RosterAndCodexModal();
           return;
         }
         if (this.state.settingsOpen) {
@@ -7066,6 +7157,10 @@ export class DiegeticHudController {
         e.preventDefault();
         this.closeSettingsPopover();
         this.toggleCodex('character');
+      } else if (lower === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        this.closeSettingsPopover();
+        this.toggleWave8RosterAndCodexModal('codex');
       } else if (lower === 'l' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
         this.toggleCombatLog();
@@ -9862,6 +9957,20 @@ export class DiegeticHudController {
    * ========================================================================== */
 
   openCodex(tabId = 'deduction', codexData = null, callbacks = {}) {
+    const normCheck = String(tabId || '').trim().toLowerCase();
+    if (
+      normCheck === 'roster' ||
+      normCheck === 'discovery_codex' ||
+      normCheck === 'provenance' ||
+      normCheck === 'estate_visit' ||
+      normCheck === 'territory'
+    ) {
+      this.openWave8RosterAndCodexModal(normCheck, codexData, callbacks);
+      return;
+    }
+    if (this.isWave8RosterAndCodexModalOpen()) {
+      this.closeWave8RosterAndCodexModal();
+    }
     this.closeSettingsPopover();
     this.state.codexOpen = true;
     this.state.codexTab = tabId || 'deduction';
@@ -9888,6 +9997,326 @@ export class DiegeticHudController {
     } else {
       this.openCodex(tabId, codexData, callbacks);
     }
+  }
+
+  /* ==========================================================================
+   * 7B. WAVE 8 ROSTER, DUAL WORLD, DISCOVERY CODEX, PROVENANCE & ESTATE MODAL
+   *     (roster | codex | estate)
+   * ========================================================================== */
+
+  isWave8RosterAndCodexModalOpen() {
+    return Boolean(this.state.wave8ModalOpen);
+  }
+
+  openWave8RosterAndCodexModal(tabId = 'roster', viewData = null, callbacks = {}) {
+    this.closeSettingsPopover();
+    if (this.state.codexOpen) {
+      this.closeCodex();
+    }
+    injectWave8PanelsStyles();
+    const resolvedTab = normalizeWave8ModalTabId(tabId);
+    this.state.wave8ModalOpen = true;
+    this.state.wave8ModalTab = resolvedTab;
+    if (viewData && typeof viewData === 'object') {
+      this.state.wave8ViewData = {
+        ...(this.state.wave8ViewData || {}),
+        ...viewData
+      };
+    }
+    if (callbacks && typeof callbacks === 'object') {
+      Object.assign(this.callbacks, callbacks);
+    }
+    if (this.els.wave8RosterCodexModal) {
+      this.els.wave8RosterCodexModal.classList.remove('is-hidden');
+    }
+    this.renderWave8RosterAndCodexModal(resolvedTab);
+    return resolvedTab;
+  }
+
+  closeWave8RosterAndCodexModal() {
+    this.state.wave8ModalOpen = false;
+    if (this.els.wave8RosterCodexModal) {
+      this.els.wave8RosterCodexModal.classList.add('is-hidden');
+    }
+  }
+
+  toggleWave8RosterAndCodexModal(tabId = 'roster', viewData = null, callbacks = {}) {
+    const resolvedTab = normalizeWave8ModalTabId(tabId);
+    if (this.isWave8RosterAndCodexModalOpen() && this.state.wave8ModalTab === resolvedTab && !viewData) {
+      this.closeWave8RosterAndCodexModal();
+      return false;
+    }
+    this.openWave8RosterAndCodexModal(resolvedTab, viewData, callbacks);
+    return true;
+  }
+
+  renderWave8RosterAndCodexModal(tabId = this.state.wave8ModalTab, viewData = null) {
+    const modal = this.els.wave8RosterCodexModal;
+    if (!modal) return '';
+    injectWave8PanelsStyles();
+    const resolvedTab = normalizeWave8ModalTabId(tabId);
+    this.state.wave8ModalTab = resolvedTab;
+    if (viewData && typeof viewData === 'object') {
+      this.state.wave8ViewData = {
+        ...(this.state.wave8ViewData || {}),
+        ...viewData
+      };
+    }
+    const vd = this.state.wave8ViewData || {};
+    const html = renderWave8RosterCodexEstateModalHtml(resolvedTab, vd);
+    modal.innerHTML = html;
+    this._bindWave8ModalEvents();
+    return html;
+  }
+
+  _resolveWave8ActiveProfileId() {
+    const vd = this.state.wave8ViewData || {};
+    if (vd.profileId) return vd.profileId;
+    if (vd.profile?.profileId) return vd.profile.profileId;
+    if (vd.rosterStore && typeof vd.rosterStore.listCharacterPassports === 'function' && vd.rosterStore._state?.profiles) {
+      const ids = Object.keys(vd.rosterStore._state.profiles);
+      if (ids.length > 0) return ids[0];
+    }
+    return '';
+  }
+
+  _resolveWave8ActivePassportRecord() {
+    const vd = this.state.wave8ViewData || {};
+    if (vd.activePassport && typeof vd.activePassport === 'object') {
+      return vd.activePassport;
+    }
+    const store = vd.rosterStore;
+    const profileId = this._resolveWave8ActiveProfileId();
+    if (store && profileId && typeof store.getProfile === 'function' && typeof store.getCharacterPassport === 'function') {
+      const profile = store.getProfile(profileId);
+      const pid = vd.activePassportId || profile?.activePassportId || (profile?.passportIds && profile.passportIds[0]) || '';
+      if (pid) return store.getCharacterPassport(pid);
+    }
+    if (Array.isArray(vd.passports) && vd.passports.length > 0) {
+      return vd.passports.find((p) => p.passportId === vd.activePassportId) || vd.passports[0];
+    }
+    return null;
+  }
+
+  _bindWave8ModalEvents() {
+    const modal = this.els.wave8RosterCodexModal;
+    if (!modal) return;
+    const vd = this.state.wave8ViewData || {};
+
+    modal.querySelectorAll('[data-w8-modal-close]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.closeWave8RosterAndCodexModal();
+      });
+    });
+
+    modal.querySelectorAll('[data-w8-modal-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextTab = normalizeWave8ModalTabId(btn.getAttribute('data-w8-modal-tab'));
+        this.renderWave8RosterAndCodexModal(nextTab);
+      });
+    });
+
+    modal.querySelectorAll('[data-w8-action]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const action = btn.getAttribute('data-w8-action') || '';
+        const store = vd.rosterStore || null;
+        const profileId = this._resolveWave8ActiveProfileId();
+
+        if (action === 'switch-passport') {
+          const passportId = btn.getAttribute('data-passport-id') || '';
+          if (passportId) {
+            if (store && profileId && typeof store.setActiveCharacterPassport === 'function') {
+              await store.setActiveCharacterPassport(profileId, passportId);
+              await hydrateWave8ViewDataFromStore(store, profileId, vd);
+            }
+            vd.activePassportId = passportId;
+            if (Array.isArray(vd.passports)) {
+              vd.activePassport = vd.passports.find((p) => p.passportId === passportId) || vd.activePassport;
+            }
+            this.callbacks.onSwitchCharacterPassport?.(passportId);
+            this.renderWave8RosterAndCodexModal('roster');
+          }
+          return;
+        }
+
+        if (action === 'bind-world') {
+          const passportId = btn.getAttribute('data-passport-id') || '';
+          const worldId = btn.getAttribute('data-world-id') || '';
+          if (passportId && worldId) {
+            if (store && typeof store.bindCharacterToWorld === 'function') {
+              await store.bindCharacterToWorld(passportId, worldId);
+              if (profileId) await hydrateWave8ViewDataFromStore(store, profileId, vd);
+            }
+            this.callbacks.onBindPassportToWorld?.(passportId, worldId);
+            this.renderWave8RosterAndCodexModal('roster');
+          }
+          return;
+        }
+
+        if (action === 'deposit-heirloom') {
+          const passportId = btn.getAttribute('data-passport-id') || '';
+          const instanceId = btn.getAttribute('data-instance-id') || '';
+          if (passportId && instanceId) {
+            if (store && profileId && typeof store.depositHeirloomItem === 'function') {
+              await store.depositHeirloomItem(profileId, passportId, instanceId);
+              await hydrateWave8ViewDataFromStore(store, profileId, vd);
+            }
+            this.callbacks.onDepositHeirloom?.({ profileId, passportId, instanceId });
+            this.renderWave8RosterAndCodexModal('roster');
+          }
+          return;
+        }
+
+        if (action === 'withdraw-heirloom') {
+          const targetPassportId = btn.getAttribute('data-target-passport-id') || vd.activePassportId || '';
+          const instanceId = btn.getAttribute('data-instance-id') || '';
+          if (targetPassportId && instanceId) {
+            if (store && profileId && typeof store.withdrawHeirloomItem === 'function') {
+              const wRes = await store.withdrawHeirloomItem(profileId, targetPassportId, instanceId);
+              if (wRes?.ok && wRes.passport && typeof store.updateCharacterPassport === 'function') {
+                const nextName = wRes.passport.identity?.name || targetPassportId;
+                const nextInv = (wRes.passport.possessions?.inventory || []).map((it) => {
+                  if (it && it.instanceId === instanceId && it.provenance) {
+                    return {
+                      ...it,
+                      provenance: appendProvenanceTransfer(it.provenance, {
+                        toPassportId: targetPassportId,
+                        toDisplayName: nextName,
+                        reason: 'heirloom_stash'
+                      })
+                    };
+                  }
+                  return it;
+                });
+                await store.updateCharacterPassport(targetPassportId, {
+                  possessions: {
+                    ...wRes.passport.possessions,
+                    inventory: nextInv
+                  }
+                });
+              }
+              await hydrateWave8ViewDataFromStore(store, profileId, vd);
+            }
+            this.callbacks.onWithdrawHeirloom?.({ profileId, targetPassportId, instanceId });
+            this.renderWave8RosterAndCodexModal('roster');
+          }
+          return;
+        }
+
+        if (action === 'select-carry-mode') {
+          const carryMode = btn.getAttribute('data-carry-mode') || 'free_carry';
+          vd.selectedCarryMode = carryMode;
+          this.callbacks.onSelectFriendCarryMode?.(carryMode);
+          this.renderWave8RosterAndCodexModal('roster');
+          return;
+        }
+
+        if (action === 'filter-codex-category') {
+          const cat = btn.getAttribute('data-codex-category') || 'all';
+          vd.selectedCategory = cat;
+          this.renderWave8RosterAndCodexModal('codex');
+          return;
+        }
+
+        if (action === 'inspect-provenance') {
+          const instanceId = btn.getAttribute('data-instance-id') || '';
+          if (instanceId) {
+            vd.inspectedInstanceId = instanceId;
+            this.callbacks.onInspectProvenance?.(instanceId);
+            this.renderWave8RosterAndCodexModal('codex');
+          }
+          return;
+        }
+
+        if (action === 'claim-box-entry') {
+          const claimEntryId = btn.getAttribute('data-claim-entry-id') || '';
+          if (!claimEntryId) return;
+          const passport = this._resolveWave8ActivePassportRecord();
+          const claimList = Array.isArray(vd.claimBox)
+            ? vd.claimBox
+            : Array.isArray(passport?.claimBox)
+              ? passport.claimBox
+              : [];
+          const entry = claimList.find((c) => c && c.claimEntryId === claimEntryId && c.status !== 'claimed');
+          if (entry) {
+            const nowIso = new Date().toISOString();
+            entry.status = 'claimed';
+            entry.claimedAtUtc = nowIso;
+            entry.claimedAtIso = nowIso;
+            const rawItem = entry.itemInstance || entry.item;
+            const defId = entry.rewardDefinitionId || entry.rewardId || 'rew_claimed';
+            const claimedItem = rawItem && typeof rawItem === 'object'
+              ? { ...rawItem }
+              : {
+                  id: defId,
+                  itemId: defId,
+                  definitionId: defId,
+                  instanceId: entry.provenance?.instanceId || entry.claimEntryId,
+                  nameZh: entry.provenance?.itemDisplayName || entry.titleZh || defId,
+                  quantity: Number(entry.quantity || 1),
+                  provenance: entry.provenance || null
+                };
+            if (passport) {
+              if (!passport.possessions || typeof passport.possessions !== 'object') {
+                passport.possessions = { inventory: [] };
+              }
+              if (!Array.isArray(passport.possessions.inventory)) {
+                passport.possessions.inventory = [];
+              }
+              passport.possessions.inventory.push(claimedItem);
+            }
+            if (Array.isArray(vd.inventoryItems)) {
+              vd.inventoryItems.push(claimedItem);
+            }
+            if (store && passport?.passportId && typeof store.updateCharacterPassport === 'function') {
+              await store.updateCharacterPassport(passport.passportId, {
+                possessions: passport.possessions,
+                claimBox: passport.claimBox
+              });
+              if (profileId) await hydrateWave8ViewDataFromStore(store, profileId, vd);
+            }
+            this.callbacks.onClaimBoxEntry?.(claimEntryId, entry, claimedItem);
+            this.renderWave8RosterAndCodexModal('codex');
+          }
+          return;
+        }
+
+        if (action === 'toggle-estate-permission') {
+          const level = btn.getAttribute('data-permission-level') || '';
+          if (level) {
+            const prevPerms = vd.visitorPermissions && typeof vd.visitorPermissions === 'object'
+              ? vd.visitorPermissions
+              : { visit: true, interact: true, harvest: false, build: false, operate: false };
+            const nextVal = !Boolean(prevPerms[level]);
+            vd.visitorPermissions = {
+              ...prevPerms,
+              [level]: nextVal
+            };
+            this.callbacks.onToggleEstatePermission?.(level, nextVal, vd.visitorPermissions);
+            this.renderWave8RosterAndCodexModal('estate');
+          }
+          return;
+        }
+
+        if (action === 'toggle-offline-snapshot-visit') {
+          const prev = vd.allowOfflineSnapshotVisit !== false;
+          vd.allowOfflineSnapshotVisit = !prev;
+          this.callbacks.onToggleOfflineSnapshotVisit?.(vd.allowOfflineSnapshotVisit);
+          this.renderWave8RosterAndCodexModal('estate');
+          return;
+        }
+
+        if (action === 'visit-friend-estate') {
+          const plotId = btn.getAttribute('data-plot-id') || '';
+          const hostWorldId = btn.getAttribute('data-host-world-id') || '';
+          const visitMode = btn.getAttribute('data-visit-mode') || 'live_online';
+          const payload = { plotId, hostWorldId, visitMode };
+          vd.lastVisitedFriendEstate = payload;
+          this.callbacks.onVisitFriendEstate?.(payload);
+          this.renderWave8RosterAndCodexModal('estate');
+        }
+      });
+    });
   }
 
   renderCodex(tabId = this.state.codexTab, codexData = this.state.codexData, callbacks = {}) {
@@ -9933,10 +10362,16 @@ export class DiegeticHudController {
               )
               .join('')}
           </nav>
-          <button type="button" class="crpg-brass-btn codex-close-btn" data-codex-close="1">
-            ${renderPolychromeUiIcon('icon_close', 16)}
-            <span>合上手札 [Esc]</span>
-          </button>
+          <div style="display:inline-flex;align-items:center;gap:8px;">
+            <button type="button" class="crpg-brass-btn" data-open-wave8-modal="codex" aria-label="展开花名册与探索见闻录">
+              ${renderGlyphSvg('tab.keys_relics', { size: 16, className: 'v19-nav-glyph-icon' })}
+              <span>名册与见闻录</span>
+            </button>
+            <button type="button" class="crpg-brass-btn codex-close-btn" data-codex-close="1">
+              ${renderPolychromeUiIcon('icon_close', 16)}
+              <span>合上手札 [Esc]</span>
+            </button>
+          </div>
         </header>
         <div class="codex-body-pane" data-codex-pane="${resolvedTab}">
           ${paneHtml}
@@ -11177,6 +11612,15 @@ export class DiegeticHudController {
 
     const closeBtn = modal.querySelector('[data-codex-close]');
     if (closeBtn) closeBtn.addEventListener('click', () => this.closeCodex());
+
+    const wave8JumpBtn = modal.querySelector('[data-open-wave8-modal]');
+    if (wave8JumpBtn) {
+      wave8JumpBtn.addEventListener('click', () => {
+        const targetTab = wave8JumpBtn.getAttribute('data-open-wave8-modal') || 'codex';
+        this.closeCodex();
+        this.openWave8RosterAndCodexModal(targetTab);
+      });
+    }
 
     // Tab 1: Deduction
     modal.querySelectorAll('[data-clue-toggle]').forEach((btn) => {

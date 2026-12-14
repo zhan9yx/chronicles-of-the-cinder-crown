@@ -36,6 +36,15 @@ import {
   createVoxelPBRMaterial,
   createVoxelEmissiveMaterial,
 } from '../engine/VoxelMesherAndShaders.js';
+import {
+  pack as C7_SEASONAL_CROPS_ORCHARDS_FISH_PACK,
+  VALID_GROWTH_STAGES as C7_VALID_GROWTH_STAGES,
+} from '../content/packs/flora/seasonal_crops_orchards_fish/index.js';
+import {
+  buildProvenanceStamp,
+  formatProvenanceSummary,
+} from '../core/RewardCatalog.js';
+import { createIdentityId } from '../core/IdentityIds.js';
 
 export const FARMING_VOXEL_SIZE = 0.045;
 export const HOMESTEAD_PLOT_COUNT = 12;
@@ -11090,12 +11099,21 @@ export class FarmingAndHusbandrySystem {
       slot.currentWet = wantWet;
     }
 
+    const c7StageTag = pState.c7GrowthStage || '';
     const wantCropKey = pState.cropId
-      ? `${pState.cropId}::${pState.stage}::w${Boolean(pState.hasWeeds)}::p${Boolean(pState.hasCaterpillarPests)}`
+      ? `${pState.cropId}::${pState.stage}::${c7StageTag}::w${Boolean(pState.hasWeeds)}::p${Boolean(pState.hasCaterpillarPests)}`
       : null;
     if (slot.currentCropKey !== wantCropKey) {
       slot.cropAnchor.clear();
-      if (pState.cropId && CROP_CATALOG[pState.cropId]) {
+      if (pState.cropId && C7_SEASONAL_FLORA_BY_ID[pState.cropId]) {
+        const resolvedC7Stage = resolveC7GrowthStageId(pState.c7GrowthStage ?? pState.progress ?? pState.stage);
+        slot.cropAnchor.add(buildC7CropStage3DMesh(pState.cropId, resolvedC7Stage, this.sharedMats));
+        if (pState.hasWeeds || pState.hasCaterpillarPests) {
+          slot.cropAnchor.add(
+            buildPlotWeedAndPestOverlay3DMesh(pState.hasWeeds, pState.hasCaterpillarPests, this.sharedMats)
+          );
+        }
+      } else if (pState.cropId && CROP_CATALOG[pState.cropId]) {
         slot.cropAnchor.add(buildCropStage3DMesh(pState.cropId, pState.stage, this.sharedMats));
         if (pState.hasWeeds || pState.hasCaterpillarPests) {
           slot.cropAnchor.add(
@@ -11788,6 +11806,9 @@ export class FarmingAndHusbandrySystem {
       stats: { ...this.stats },
       plots: JSON.parse(JSON.stringify(this.plots)),
       livestock: JSON.parse(JSON.stringify(this.livestock)),
+      wave8SlowLifeState: this._wave8SlowLifeState
+        ? JSON.parse(JSON.stringify(this._wave8SlowLifeState))
+        : null,
     };
   }
 
@@ -11908,6 +11929,9 @@ export class FarmingAndHusbandrySystem {
     if (Array.isArray(data.livestock)) {
       this.livestock = JSON.parse(JSON.stringify(data.livestock));
     }
+    if (data.wave8SlowLifeState && typeof data.wave8SlowLifeState === 'object') {
+      this._wave8SlowLifeState = JSON.parse(JSON.stringify(data.wave8SlowLifeState));
+    }
 
     this._rebuildAllMounted3DChildren();
     return this;
@@ -11954,6 +11978,762 @@ export function craftSeabuckthornCamelFodder(systemOrInventory, batches = 1, opt
   }
   return tempSys.craftSeabuckthornCamelFodder(batches, options);
 }
+
+/* ============================================================================
+ * Wave 8 (W8-B6-10): C7 3-Stage Seasonal Crops & Orchards ('seedling' ->
+ * 'flowering' -> 'fruiting'), Provenance Mother vs. Offspring Strain Breeding,
+ * and Rare Livestock Habit Care (Bounded Slow-Life Loop, Zero Infinite Copy)
+ * ========================================================================== */
+
+export const C7_GROWTH_STAGE_IDS = C7_VALID_GROWTH_STAGES;
+
+export const C7_GROWTH_STAGE_LABELS_ZH = Object.freeze({
+  seedling: '幼苗期',
+  flowering: '开花期',
+  fruiting: '结果期',
+});
+
+export const C7_SEASONAL_FLORA_ENTRIES = Object.freeze(
+  C7_SEASONAL_CROPS_ORCHARDS_FISH_PACK.entries.filter((entry) => entry.category === 'flora')
+);
+
+export const C7_SEASONAL_FLORA_BY_ID = Object.freeze(
+  Object.fromEntries(C7_SEASONAL_FLORA_ENTRIES.map((entry) => [entry.id, entry]))
+);
+
+export const RARE_LIVESTOCK_HABIT_CARE_CATALOG = Object.freeze({
+  white_eared_reedhorn_fawn: Object.freeze({
+    speciesId: 'white_eared_reedhorn_fawn',
+    nameZh: '白耳苇角幼鹿',
+    habitTraitZh: '喜食晨露嫩苇与温水刷毛，春秋季蜕落绒角细毫',
+    favoredSeasons: Object.freeze(['spring', 'autumn']),
+    requiredFeedType: 'fodder',
+    requiredFeedUnits: 2,
+    careCooldownDays: 2,
+    yieldItemId: 'item_reedhorn_velvet_down',
+    yieldNameZh: '苇角细绒毫',
+    baseYieldQty: 1,
+    inSeasonBonusQty: 1,
+    masteryXp: 24,
+  }),
+  highland_fleece_alpaca: Object.freeze({
+    speciesId: 'highland_fleece_alpaca',
+    nameZh: '高原绒羊驼',
+    habitTraitZh: '需干爽岩盐草料与沙浴梳绒，秋冬产出双层御寒底绒',
+    favoredSeasons: Object.freeze(['autumn', 'winter']),
+    requiredFeedType: 'fodder',
+    requiredFeedUnits: 3,
+    careCooldownDays: 3,
+    yieldItemId: 'item_highland_cloud_fleece',
+    yieldNameZh: '高原云绒团',
+    baseYieldQty: 2,
+    inSeasonBonusQty: 1,
+    masteryXp: 26,
+  }),
+  amber_royal_bee_colony: Object.freeze({
+    speciesId: 'amber_royal_bee_colony',
+    nameZh: '琥珀蜂群',
+    habitTraitZh: '依托开花期果树采蜜，春夏酿成凝香蜂蜡与金蜜',
+    favoredSeasons: Object.freeze(['spring', 'summer']),
+    requiredFeedType: 'berry',
+    requiredFeedUnits: 2,
+    careCooldownDays: 2,
+    yieldItemId: 'item_orchard_amber_royal_jelly',
+    yieldNameZh: '果园凝香蜂皇蜜',
+    baseYieldQty: 2,
+    inSeasonBonusQty: 1,
+    masteryXp: 22,
+  }),
+  truffle_forager_boar: Object.freeze({
+    speciesId: 'truffle_forager_boar',
+    nameZh: '寻菌花猪',
+    habitTraitZh: '雨后或秋林湿土嗅探块菌，需喂食甜根果蔬安抚',
+    favoredSeasons: Object.freeze(['autumn', 'spring']),
+    requiredFeedType: 'berry',
+    requiredFeedUnits: 2,
+    careCooldownDays: 2,
+    yieldItemId: 'ing_starfall_black_truffle',
+    yieldNameZh: '林地黑松露',
+    baseYieldQty: 1,
+    inSeasonBonusQty: 1,
+    masteryXp: 25,
+  }),
+});
+
+export function resolveC7GrowthStageId(stageOrProgress) {
+  if (
+    stageOrProgress === 'seedling' ||
+    stageOrProgress === 'flowering' ||
+    stageOrProgress === 'fruiting'
+  ) {
+    return stageOrProgress;
+  }
+  const num = Number(stageOrProgress);
+  if (!Number.isFinite(num)) return 'seedling';
+  if (num > 1) {
+    if (num >= 3) return 'fruiting';
+    if (num === 2) return 'flowering';
+    return 'seedling';
+  }
+  if (num >= 0.85) return 'fruiting';
+  if (num >= 0.40) return 'flowering';
+  return 'seedling';
+}
+
+/**
+ * Builds a real grounded Three.js stepped micro-voxel Group/Mesh for any of the
+ * 24 C7 seasonal crops & orchard trees at `'seedling' | 'flowering' | 'fruiting'`.
+ */
+export function buildC7CropStage3DMesh(c7FloraId, growthStage = 'seedling', sharedMats = {}) {
+  const entry = C7_SEASONAL_FLORA_BY_ID[c7FloraId];
+  const stageId = resolveC7GrowthStageId(growthStage);
+  const group = new THREE.Group();
+  group.name = `c7_flora_${c7FloraId}_${stageId}`;
+
+  if (!entry || typeof entry.buildVisual !== 'function') {
+    group.userData = { c7FloraId, growthStage: stageId, missingEntry: true };
+    return group;
+  }
+
+  const handle = entry.buildVisual({ growthStage: stageId });
+  const geomData = handle?.object3D?.geometryData;
+  if (geomData && geomData.positions && geomData.positions.length > 0) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(geomData.positions), 3));
+    if (geomData.normals && geomData.normals.length === geomData.positions.length) {
+      geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(geomData.normals), 3));
+    }
+    if (geomData.colors && geomData.colors.length === geomData.positions.length) {
+      geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geomData.colors), 3));
+    }
+    if (geomData.indices && geomData.indices.length > 0) {
+      geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(geomData.indices), 1));
+    }
+    geometry.computeBoundingBox();
+
+    const matKey = 'c7_vertex_color_matte';
+    if (!sharedMats[matKey]) {
+      sharedMats[matKey] = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.86,
+        metalness: 0.04,
+      });
+    }
+    const mesh = new THREE.Mesh(geometry, sharedMats[matKey]);
+    mesh.name = `${entry.id}_${stageId}_mesh`;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.userData = {
+      c7FloraId: entry.id,
+      growthStage: stageId,
+      isOrchardTree: Boolean(entry.cropGrowthMeta?.isOrchardTree),
+    };
+    group.add(mesh);
+  }
+
+  group.userData = {
+    c7FloraId: entry.id,
+    cropNameZh: entry.name,
+    growthStage: stageId,
+    growthStageLabelZh: C7_GROWTH_STAGE_LABELS_ZH[stageId],
+    isOrchardTree: Boolean(entry.cropGrowthMeta?.isOrchardTree),
+    heightMeters: Number(handle?.stats?.heightMeters || 0),
+    vertexCount: Number(handle?.stats?.vertexCount || 0),
+    quadCount: Number(handle?.stats?.quadCount || 0),
+    drawCalls: Number(handle?.stats?.drawCalls || 1),
+  };
+
+  if (typeof handle?.dispose === 'function') {
+    handle.dispose();
+  }
+  return group;
+}
+
+function _ensureWave8FarmingState(sys) {
+  if (!sys._wave8SlowLifeState || typeof sys._wave8SlowLifeState !== 'object') {
+    sys._wave8SlowLifeState = {
+      c7SeedStock: {},
+      motherStrainsById: {},
+      offspringStrainsById: {},
+      lastBreedingDayByMotherId: {},
+      rareLivestockByUid: {},
+      lastCareDayByUid: {},
+      slowLifeFarmingMasteryXp: 0,
+      c7ThreeStageHarvestCount: 0,
+      bredOffspringCount: 0,
+      rareLivestockCareCount: 0,
+    };
+    for (const entry of C7_SEASONAL_FLORA_ENTRIES) {
+      sys._wave8SlowLifeState.c7SeedStock[entry.id] = 3;
+    }
+  }
+  return sys._wave8SlowLifeState;
+}
+
+FarmingAndHusbandrySystem.prototype._isGreenhouseClimateActive = function _isGreenhouseClimateActive() {
+  const gh = this.facilityConfig?.facility_wrought_iron_glass_greenhouse || this.facilityConfig?.wrought_iron_glass_greenhouse;
+  if (gh && gh.enabled !== false) return true;
+  for (const [fid, cfg] of Object.entries(this.facilityConfig || {})) {
+    if (fid.includes('greenhouse') && cfg && cfg.enabled !== false) return true;
+  }
+  return false;
+};
+
+FarmingAndHusbandrySystem.prototype.plantC7SeasonalCrop = function plantC7SeasonalCrop(
+  plotIndex,
+  c7FloraId,
+  options = {}
+) {
+  const w8 = _ensureWave8FarmingState(this);
+  const idx = Number(plotIndex);
+  if (!Number.isInteger(idx) || idx < 0 || idx >= HOMESTEAD_PLOT_COUNT) {
+    return { ok: false, reason: 'invalid_plot_index' };
+  }
+  const entry = C7_SEASONAL_FLORA_BY_ID[c7FloraId];
+  if (!entry || !entry.cropGrowthMeta) {
+    return { ok: false, reason: 'unknown_c7_flora_id', c7FloraId };
+  }
+
+  const plot = this.plots[idx];
+  if (plot.cropId && !options.overwritePlot) {
+    return { ok: false, reason: 'plot_already_occupied', currentCropId: plot.cropId };
+  }
+
+  const season = normalizeSeasonId(options.seasonId || this.currentSeason);
+  const allowedSeasons = Array.isArray(entry.cropGrowthMeta.seasonTags)
+    ? entry.cropGrowthMeta.seasonTags
+    : [];
+  const greenhouseActive = Boolean(options.useGreenhouse || this._isGreenhouseClimateActive());
+  if (
+    allowedSeasons.length > 0 &&
+    !allowedSeasons.includes('all') &&
+    !allowedSeasons.includes(season) &&
+    !greenhouseActive
+  ) {
+    return {
+      ok: false,
+      reason: 'out_of_season_without_greenhouse',
+      c7FloraId,
+      currentSeason: season,
+      allowedSeasons,
+      messageZh: `${entry.name}适宜在【${allowedSeasons.join('/')}】栽种，跨季栽培需启用玻璃暖房。`,
+    };
+  }
+
+  const stock = Number(w8.c7SeedStock[entry.id] ?? 0);
+  if (!options.freeSeed && stock <= 0) {
+    return {
+      ok: false,
+      reason: 'insufficient_c7_seed_stock',
+      c7FloraId: entry.id,
+      messageZh: `缺少【${entry.name}】种苗库存，无法无成本凭空播种。`,
+    };
+  }
+  if (!options.freeSeed) {
+    w8.c7SeedStock[entry.id] = stock - 1;
+  }
+
+  const stages = entry.cropGrowthMeta.stages;
+  const totalDaysToFruit = Math.max(2, Number(stages[stages.length - 1]?.daysToReach || 6));
+
+  plot.cropId = entry.id;
+  plot.c7FloraId = entry.id;
+  plot.c7GrowthStage = 'seedling';
+  plot.c7DaysElapsed = 0;
+  plot.c7TotalDaysToFruit = totalDaysToFruit;
+  plot.c7StrainInstanceId = options.strainInstanceId || null;
+  plot.c7StageHistory = ['seedling'];
+  plot.progress = 0.05;
+  plot.stage = 0;
+  plot.isWet = true;
+  plot.moisture = Math.max(65, Number(plot.moisture) || 65);
+
+  this.stats.totalCropsPlanted += 1;
+  this._addFarmingXp(8);
+  this._sync3DPlot(idx);
+
+  return {
+    ok: true,
+    plotIndex: idx,
+    c7FloraId: entry.id,
+    cropNameZh: entry.name,
+    isOrchardTree: Boolean(entry.cropGrowthMeta.isOrchardTree),
+    growthStage: 'seedling',
+    growthStageLabelZh: C7_GROWTH_STAGE_LABELS_ZH.seedling,
+    remainingSeedStock: w8.c7SeedStock[entry.id],
+    totalDaysToFruit,
+    strainInstanceId: plot.c7StrainInstanceId,
+  };
+};
+
+FarmingAndHusbandrySystem.prototype.advanceC7CropGrowth = function advanceC7CropGrowth(
+  plotIndexOrNull = null,
+  daysDelta = 1,
+  options = {}
+) {
+  _ensureWave8FarmingState(this);
+  const stepDays = Math.max(0.25, Number(daysDelta) || 1);
+  if (options.advanceCalendarDay !== false) {
+    this.dayNumber += Math.max(1, Math.round(stepDays));
+  }
+  const indices =
+    plotIndexOrNull !== null && plotIndexOrNull !== undefined
+      ? [Number(plotIndexOrNull)]
+      : this.plots.map((_, i) => i);
+
+  const transitions = [];
+  for (const idx of indices) {
+    const plot = this.plots[idx];
+    if (!plot || !plot.c7FloraId || !C7_SEASONAL_FLORA_BY_ID[plot.c7FloraId]) continue;
+    const entry = C7_SEASONAL_FLORA_BY_ID[plot.c7FloraId];
+    const stages = entry.cropGrowthMeta.stages;
+    const floweringDay = Number(stages[1]?.daysToReach || 3);
+    const fruitingDay = Number(stages[2]?.daysToReach || 6);
+
+    const prevStage = plot.c7GrowthStage || 'seedling';
+    const moistureMult = plot.moisture >= 25 || plot.isWet ? 1.0 : 0.65;
+    const inSeason =
+      entry.cropGrowthMeta.seasonTags?.includes(this.currentSeason) ||
+      Boolean(plot.c7StrainInstanceId);
+    const effectiveDelta = stepDays * moistureMult * (inSeason ? 1.15 : 0.9);
+
+    plot.c7DaysElapsed = Number((Number(plot.c7DaysElapsed || 0) + effectiveDelta).toFixed(3));
+
+    let nextStage = 'seedling';
+    if (plot.c7DaysElapsed >= fruitingDay) {
+      nextStage = 'fruiting';
+      plot.progress = 1.0;
+      plot.stage = 3;
+    } else if (plot.c7DaysElapsed >= floweringDay) {
+      nextStage = 'flowering';
+      plot.progress = 0.55;
+      plot.stage = 2;
+    } else {
+      nextStage = 'seedling';
+      plot.progress = Math.min(0.38, Math.max(0.05, plot.c7DaysElapsed / Math.max(1, fruitingDay)));
+      plot.stage = 1;
+    }
+
+    plot.c7GrowthStage = nextStage;
+    if (!Array.isArray(plot.c7StageHistory)) plot.c7StageHistory = [prevStage];
+    if (nextStage === 'fruiting' && !plot.c7StageHistory.includes('flowering')) {
+      plot.c7StageHistory.push('flowering');
+    }
+    if (!plot.c7StageHistory.includes(nextStage)) {
+      plot.c7StageHistory.push(nextStage);
+    }
+
+    this._sync3DPlot(idx);
+    transitions.push({
+      plotIndex: idx,
+      c7FloraId: entry.id,
+      cropNameZh: entry.name,
+      previousStage: prevStage,
+      currentStage: nextStage,
+      stageHistory: [...plot.c7StageHistory],
+      daysElapsed: plot.c7DaysElapsed,
+      readyToHarvest: nextStage === 'fruiting',
+    });
+  }
+
+  return {
+    ok: true,
+    dayNumber: this.dayNumber,
+    transitions,
+  };
+};
+
+FarmingAndHusbandrySystem.prototype.harvestC7SeasonalCrop = function harvestC7SeasonalCrop(
+  plotIndex,
+  options = {}
+) {
+  const w8 = _ensureWave8FarmingState(this);
+  const idx = Number(plotIndex);
+  const plot = this.plots[idx];
+  if (!plot || !plot.c7FloraId || !C7_SEASONAL_FLORA_BY_ID[plot.c7FloraId]) {
+    return { ok: false, reason: 'no_c7_crop_on_plot', plotIndex: idx };
+  }
+  if (plot.c7GrowthStage !== 'fruiting') {
+    return {
+      ok: false,
+      reason: 'crop_not_yet_fruiting',
+      currentStage: plot.c7GrowthStage,
+      messageZh: '作物尚未进入结果成熟期，暂时无法采收。',
+    };
+  }
+
+  const entry = C7_SEASONAL_FLORA_BY_ID[plot.c7FloraId];
+  const fruitStageSpec = entry.cropGrowthMeta.stages[2] || { yieldMin: 2, yieldMax: 4 };
+  const strainRecord =
+    (plot.c7StrainInstanceId &&
+      (w8.motherStrainsById[plot.c7StrainInstanceId] ||
+        w8.offspringStrainsById[plot.c7StrainInstanceId])) ||
+    null;
+
+  const baseYield = Math.max(1, Number(fruitStageSpec.yieldMin || 2));
+  const strainBonus = strainRecord ? 2 : 0;
+  const yieldQty = baseYield + strainBonus;
+  const stageHistorySnapshot = Array.isArray(plot.c7StageHistory) ? [...plot.c7StageHistory] : ['seedling', 'flowering', 'fruiting'];
+
+  this.harvestedIngredients[entry.id] = (this.harvestedIngredients[entry.id] || 0) + yieldQty;
+  this.tradeCargoInventory[entry.id] = (this.tradeCargoInventory[entry.id] || 0) + yieldQty;
+  if (this.sharedIngredientInventory && typeof this.sharedIngredientInventory === 'object') {
+    this.sharedIngredientInventory[entry.id] = (this.sharedIngredientInventory[entry.id] || 0) + yieldQty;
+  }
+  if (this.cookingSystem && typeof this.cookingSystem.addIngredient === 'function') {
+    this.cookingSystem.addIngredient(entry.id, yieldQty);
+  }
+  if (this._inventoryService && typeof this._inventoryService.addItems === 'function') {
+    this._inventoryService.addItems(this._actorId, [{ itemId: entry.id, quantity: yieldQty }]);
+  }
+
+  // Replenish 1 natural seed (bounded; never unbounded exponential explosion)
+  w8.c7SeedStock[entry.id] = (w8.c7SeedStock[entry.id] || 0) + 1;
+  w8.c7ThreeStageHarvestCount += 1;
+  w8.slowLifeFarmingMasteryXp += 20;
+  this.stats.totalCropsHarvested += 1;
+  this._addFarmingXp(20);
+
+  const regrowDays = Number(entry.cropGrowthMeta.regrowAfterHarvestDays || 0);
+  const isOrchard = Boolean(entry.cropGrowthMeta.isOrchardTree);
+  let postHarvestStage = null;
+
+  if (isOrchard || regrowDays > 0) {
+    const floweringDay = Number(entry.cropGrowthMeta.stages[1]?.daysToReach || 3);
+    plot.c7GrowthStage = 'flowering';
+    plot.c7DaysElapsed = floweringDay;
+    plot.progress = 0.55;
+    plot.stage = 2;
+    postHarvestStage = 'flowering';
+  } else {
+    Object.assign(plot, this._createEmptyPlotState(idx));
+    postHarvestStage = null;
+  }
+
+  this._sync3DPlot(idx);
+
+  return {
+    ok: true,
+    plotIndex: idx,
+    c7FloraId: entry.id,
+    cropNameZh: entry.name,
+    yieldItemId: entry.id,
+    yieldQuantity: yieldQty,
+    completedThreeStages:
+      stageHistorySnapshot.includes('seedling') &&
+      stageHistorySnapshot.includes('flowering') &&
+      stageHistorySnapshot.includes('fruiting'),
+    stageHistory: stageHistorySnapshot,
+    postHarvestStage,
+    isOrchardRegrowth: Boolean(isOrchard || regrowDays > 0),
+    strainLineageUsed: strainRecord ? strainRecord.provenance : null,
+  };
+};
+
+/**
+ * Registers a world-unique or named-encounter first-discovery Mother Strain
+ * (`isOffspring: false`, `inheritsWorldUnique: true`) with an immutable ProvenanceStampV1.
+ */
+FarmingAndHusbandrySystem.prototype.registerEncounterMotherStrain = function registerEncounterMotherStrain(
+  params = {}
+) {
+  const w8 = _ensureWave8FarmingState(this);
+  const c7FloraId = params.c7FloraId || 'c7_life_spring_gold_wheat_plot';
+  const entry = C7_SEASONAL_FLORA_BY_ID[c7FloraId] || C7_SEASONAL_FLORA_ENTRIES[0];
+  const instanceId =
+    params.instanceId ||
+    createIdentityId('instance', {
+      deterministicSeed: `mother_strain:${params.originWorldId || 'world_home_default01'}:${c7FloraId}:${params.sourceEncounterId || 'enc_mill_water_accord_01'}`,
+    });
+
+  if (w8.motherStrainsById[instanceId]) {
+    return {
+      ok: true,
+      idempotentReplay: true,
+      strainRecord: w8.motherStrainsById[instanceId],
+    };
+  }
+
+  const originWorldId =
+    params.originWorldId ||
+    createIdentityId('world', { deterministicSeed: 'slow_life_home_world_01' });
+  const firstOwnerPassportId =
+    params.firstOwnerPassportId ||
+    createIdentityId('passport', { deterministicSeed: 'slow_life_farmer_passport_01' });
+  const sourceEncounterId =
+    params.sourceEncounterId ||
+    createIdentityId('encounter', { deterministicSeed: 'mill_water_dispute_mother_seed' });
+
+  const provenance = buildProvenanceStamp({
+    instanceId,
+    definitionId: params.definitionId || 'rew_lif_t2_drought_heirloom_seedling',
+    itemDisplayName: params.strainNameZh || `耐旱古种母株（${entry.name}）`,
+    originWorldId,
+    originWorldName: params.originWorldName || '晨星河谷漫游界',
+    originWorldSeed: params.originWorldSeed || 'CINDER-PASTORAL-7042',
+    generatorVersion: 3,
+    sourceEncounterId,
+    sourceQuestNameKey: 'reward.lif.drought_heirloom_seedling.name',
+    sourceQuestFallbackName: params.sourceQuestFallbackName || '磨坊争水调停奇遇',
+    sourceLocationKey: 'landmark.mill_gorge',
+    sourceLocationFallbackName: params.sourceLocationFallbackName || '水车峡谷古磨坊',
+    firstOwnerPassportId,
+    firstOwnerDisplayName: params.firstOwnerDisplayName || '林间农人艾琳',
+    creatorPassportId: params.creatorPassportId || firstOwnerPassportId,
+    creatorDisplayName: params.creatorDisplayName || params.firstOwnerDisplayName || '林间农人艾琳',
+    acquiredGameDay: Math.max(1, Math.floor(Number(params.acquiredGameDay ?? this.dayNumber))),
+    trustDomain: params.trustDomain || 'personal',
+    receiptId: params.receiptId || `rcpt_mother_${instanceId}`,
+  });
+
+  const record = {
+    instanceId,
+    c7FloraId: entry.id,
+    strainNameZh: provenance.itemDisplayName,
+    isMotherStock: true,
+    isOffspring: false,
+    inheritsWorldUnique: true,
+    provenanceClass: 'world_unique',
+    provenance,
+    provenanceSummary: formatProvenanceSummary(provenance),
+  };
+
+  w8.motherStrainsById[instanceId] = record;
+  w8.c7SeedStock[entry.id] = (w8.c7SeedStock[entry.id] || 0) + 1;
+  w8.slowLifeFarmingMasteryXp += 30;
+  return { ok: true, idempotentReplay: false, strainRecord: record };
+};
+
+/**
+ * Grafts or selectively breeds an Offspring Strain from a registered Mother Strain.
+ * Enforces real material cost, seasonal/greenhouse check, and multi-day breeding cooldown
+ * (`zeroCostInfiniteCopy: false`). Offspring retain ancestral lineage & breeder credit
+ * while setting `isOffspring: true` and `inheritsWorldUnique: false`.
+ */
+FarmingAndHusbandrySystem.prototype.breedOrGraftStrainOffspring = function breedOrGraftStrainOffspring(
+  params = {}
+) {
+  const w8 = _ensureWave8FarmingState(this);
+  const motherId = params.motherInstanceId;
+  const mother = motherId ? w8.motherStrainsById[motherId] : Object.values(w8.motherStrainsById)[0];
+  if (!mother) {
+    return {
+      ok: false,
+      reason: 'mother_strain_not_found',
+      messageZh: '须先持有奇遇首获母株，方可开展嫁接或选育子代。',
+    };
+  }
+
+  const entry = C7_SEASONAL_FLORA_BY_ID[params.targetC7FloraId || mother.c7FloraId] || C7_SEASONAL_FLORA_BY_ID[mother.c7FloraId];
+  const currentDay = Math.max(1, Math.floor(Number(params.gameDay ?? this.dayNumber)));
+  const minCooldownDays = 2;
+  const lastBredDay = w8.lastBreedingDayByMotherId[mother.instanceId];
+  if (lastBredDay !== undefined && currentDay - lastBredDay < minCooldownDays) {
+    return {
+      ok: false,
+      reason: 'breeding_cooldown_active',
+      daysRemaining: minCooldownDays - (currentDay - lastBredDay),
+      messageZh: `母株休养期未满，需间隔至少 ${minCooldownDays} 日方可再次嫁接选育。`,
+    };
+  }
+
+  const season = normalizeSeasonId(params.seasonId || this.currentSeason);
+  const allowedSeasons = entry?.cropGrowthMeta?.seasonTags || [];
+  if (
+    allowedSeasons.length > 0 &&
+    !allowedSeasons.includes(season) &&
+    !Boolean(params.useGreenhouse || this._isGreenhouseClimateActive())
+  ) {
+    return {
+      ok: false,
+      reason: 'breeding_out_of_season',
+      currentSeason: season,
+      allowedSeasons,
+      messageZh: '当前季节不宜露天嫁接育种，请等候当季或启用玻璃暖房。',
+    };
+  }
+
+  const fertilizerKey = params.graftingMaterialId || 'fert_compost_mulch';
+  const availFert = Number(this.fertilizerInventory[fertilizerKey] || 0);
+  if (availFert < 1) {
+    return {
+      ok: false,
+      reason: 'insufficient_grafting_material',
+      requiredMaterialId: fertilizerKey,
+      messageZh: '缺少育种基肥或嫁接封蜡耗材，无法无成本复制良种。',
+    };
+  }
+  this.fertilizerInventory[fertilizerKey] = availFert - 1;
+  w8.lastBreedingDayByMotherId[mother.instanceId] = currentDay;
+  w8.bredOffspringCount += 1;
+
+  const breederPassportId =
+    params.breederPassportId || mother.provenance.firstOwnerPassportId;
+  const breederDisplayName =
+    params.breederDisplayName || mother.provenance.firstOwnerDisplayName;
+
+  const childInstanceId = createIdentityId('instance', {
+    deterministicSeed: `offspring_strain:${mother.instanceId}:gen_${w8.bredOffspringCount}:day_${currentDay}`,
+  });
+
+  const childProvenance = buildProvenanceStamp({
+    instanceId: childInstanceId,
+    definitionId: mother.provenance.definitionId,
+    itemDisplayName: params.offspringNameZh || `嫁接二代良种（${entry.name}）`,
+    originWorldId: mother.provenance.originWorldId,
+    originWorldName: mother.provenance.originWorldName,
+    originSeedDigest: mother.provenance.originSeedDigest,
+    generatorVersion: mother.provenance.generatorVersion,
+    sourceEncounterId: mother.provenance.sourceEncounterId,
+    sourceQuestNameKey: mother.provenance.sourceQuestNameKey,
+    sourceQuestFallbackName: mother.provenance.sourceQuestFallbackName,
+    sourceLocationKey: mother.provenance.sourceLocationKey,
+    sourceLocationFallbackName: mother.provenance.sourceLocationFallbackName,
+    firstOwnerPassportId: breederPassportId,
+    firstOwnerDisplayName: breederDisplayName,
+    creatorPassportId: breederPassportId,
+    creatorDisplayName: breederDisplayName,
+    parentInstanceIds: [mother.instanceId],
+    acquiredGameDay: currentDay,
+    trustDomain: mother.provenance.trustDomain,
+    receiptId: `rcpt_breed_${childInstanceId}`,
+  });
+
+  const childRecord = {
+    instanceId: childInstanceId,
+    c7FloraId: entry.id,
+    strainNameZh: childProvenance.itemDisplayName,
+    isMotherStock: false,
+    isOffspring: childProvenance.isOffspring,
+    inheritsWorldUnique: childProvenance.inheritsWorldUnique,
+    provenanceClass: 'lineage_descendant',
+    parentMotherInstanceId: mother.instanceId,
+    consumedMaterialId: fertilizerKey,
+    provenance: childProvenance,
+    provenanceSummary: formatProvenanceSummary(childProvenance),
+  };
+
+  w8.offspringStrainsById[childInstanceId] = childRecord;
+  w8.c7SeedStock[entry.id] = (w8.c7SeedStock[entry.id] || 0) + 2;
+  w8.slowLifeFarmingMasteryXp += 35;
+  this.stats.totalHeirloomSeedsBred += 2;
+  this._addFarmingXp(35);
+
+  return {
+    ok: true,
+    motherInstanceId: mother.instanceId,
+    offspringRecord: childRecord,
+    newSeedStock: w8.c7SeedStock[entry.id],
+  };
+};
+
+/**
+ * Adopts and cares for rare livestock/companions according to species habit constraints
+ * (requires real fodder/berry feed + multi-day cooldown, zero infinite free yields).
+ */
+FarmingAndHusbandrySystem.prototype.careForRareLivestockHabit = function careForRareLivestockHabit(
+  speciesId,
+  options = {}
+) {
+  const w8 = _ensureWave8FarmingState(this);
+  const spec = RARE_LIVESTOCK_HABIT_CARE_CATALOG[speciesId];
+  if (!spec) {
+    return { ok: false, reason: 'unknown_rare_livestock_species', speciesId };
+  }
+
+  const uid = options.animalUid || `rare_${speciesId}_01`;
+  const currentDay = Math.max(1, Math.floor(Number(options.gameDay ?? this.dayNumber)));
+  const lastDay = w8.lastCareDayByUid[uid];
+  if (lastDay !== undefined && currentDay - lastDay < spec.careCooldownDays) {
+    return {
+      ok: false,
+      reason: 'habit_care_cooldown_active',
+      daysRemaining: spec.careCooldownDays - (currentDay - lastDay),
+      messageZh: `${spec.nameZh}刚完成习性照料，需休养 ${spec.careCooldownDays} 日后再采收副产。`,
+    };
+  }
+
+  if (spec.requiredFeedType === 'fodder') {
+    if (this.fodderUnits < spec.requiredFeedUnits) {
+      return {
+        ok: false,
+        reason: 'insufficient_fodder_units',
+        required: spec.requiredFeedUnits,
+        available: this.fodderUnits,
+      };
+    }
+    this.fodderUnits -= spec.requiredFeedUnits;
+  } else {
+    if (this.wildBerryFeedUnits < spec.requiredFeedUnits) {
+      return {
+        ok: false,
+        reason: 'insufficient_berry_feed_units',
+        required: spec.requiredFeedUnits,
+        available: this.wildBerryFeedUnits,
+      };
+    }
+    this.wildBerryFeedUnits -= spec.requiredFeedUnits;
+  }
+
+  const season = normalizeSeasonId(options.seasonId || this.currentSeason);
+  const inFavoredSeason = spec.favoredSeasons.includes(season);
+  const yieldQty = spec.baseYieldQty + (inFavoredSeason ? spec.inSeasonBonusQty : 0);
+
+  w8.rareLivestockByUid[uid] = {
+    uid,
+    speciesId: spec.speciesId,
+    nameZh: spec.nameZh,
+    habitTraitZh: spec.habitTraitZh,
+    careCount: (w8.rareLivestockByUid[uid]?.careCount || 0) + 1,
+    lastCaredDay: currentDay,
+  };
+  w8.lastCareDayByUid[uid] = currentDay;
+  w8.rareLivestockCareCount += 1;
+  w8.slowLifeFarmingMasteryXp += spec.masteryXp;
+
+  this.livestockProductLedger[spec.yieldItemId] =
+    (this.livestockProductLedger[spec.yieldItemId] || 0) + yieldQty;
+  this.harvestedIngredients[spec.yieldItemId] =
+    (this.harvestedIngredients[spec.yieldItemId] || 0) + yieldQty;
+  this.tradeCargoInventory[spec.yieldItemId] =
+    (this.tradeCargoInventory[spec.yieldItemId] || 0) + yieldQty;
+  if (this.cookingSystem && typeof this.cookingSystem.addIngredient === 'function') {
+    this.cookingSystem.addIngredient(spec.yieldItemId, yieldQty);
+  }
+  this.stats.totalLivestockProductsCollected += yieldQty;
+  this._addFarmingXp(spec.masteryXp);
+
+  return {
+    ok: true,
+    animalUid: uid,
+    speciesId: spec.speciesId,
+    nameZh: spec.nameZh,
+    inFavoredSeason,
+    consumedFeedType: spec.requiredFeedType,
+    consumedFeedUnits: spec.requiredFeedUnits,
+    yieldItemId: spec.yieldItemId,
+    yieldNameZh: spec.yieldNameZh,
+    yieldQuantity: yieldQty,
+    habitTraitZh: spec.habitTraitZh,
+  };
+};
+
+FarmingAndHusbandrySystem.prototype.getWave8SlowLifeFarmingSnapshot = function getWave8SlowLifeFarmingSnapshot() {
+  const w8 = _ensureWave8FarmingState(this);
+  return {
+    dayNumber: this.dayNumber,
+    currentSeason: this.currentSeason,
+    farmingLevel: this.farmingLevel,
+    slowLifeFarmingMasteryXp: w8.slowLifeFarmingMasteryXp,
+    c7ThreeStageHarvestCount: w8.c7ThreeStageHarvestCount,
+    bredOffspringCount: w8.bredOffspringCount,
+    rareLivestockCareCount: w8.rareLivestockCareCount,
+    motherStrains: Object.values(w8.motherStrainsById),
+    offspringStrains: Object.values(w8.offspringStrainsById),
+    rareLivestock: Object.values(w8.rareLivestockByUid),
+    c7SeedStock: { ...w8.c7SeedStock },
+  };
+};
 
 export const FarmingAndHusbandry3D = FarmingAndHusbandrySystem;
 export default FarmingAndHusbandrySystem;

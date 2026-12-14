@@ -1,10 +1,18 @@
 /**
  * @file src/app/CampaignDraft.js
- * Unified 4-Step Character Creation & Collapsible Advanced World Settings Draft Manager.
+ * Unified 4-Step Character Creation, Multi-Character Roster Carryover & Dual-World Preset Draft Manager.
  *
  * Architectural invariants:
  * - Conforms strictly to CampaignDraft (src/contracts/Lifecycle.d.ts) and
  *   CharacterDraft (src/contracts/Character.d.ts).
+ * - Supports two Character Source Modes (W8-B6-04):
+ *     1. 'create_new_character'  (brand-new traveler -> fresh passportId & private hiddenFortune)
+ *     2. 'use_existing_passport' (carry an existing CharacterPassport from ProfileRosterStore
+ *                                 into a new or friend's world with zero home-world pollution)
+ * - Supports two World Preset Modes (W8-B6-04):
+ *     1. 'free_random'       (custom/random/recommended-unseen seed + tunable rarityPresetId)
+ *     2. 'official_standard' (bound to getOfficialWorldPreset('standard_01'), locking official
+ *                             worldSeed, generatorVersion, hubTopologyVersion, rarityPlanVersion)
  * - Four creation steps:
  *     Step 1: Race & Body Profile (raceId, subraceId, bodyProfile)
  *     Step 2: Facial & Visual Morph (appearanceMorph)
@@ -28,6 +36,15 @@ import {
   validateBodyProfile,
   validateTextHygiene,
 } from '../contracts/validators.js';
+import {
+  GRAND_HUB_TOPOLOGY_VERSION,
+  getOfficialWorldPreset,
+} from '../core/GrandHubTopologySpec.js';
+import {
+  RARITY_PLAN_VERSION,
+  RARITY_TUNING_PRESETS,
+  RARITY_TUNING_PRESET_IDS,
+} from '../core/RarityTuningConfig.js';
 import { EXPANDED_PLAYABLE_RACES, resolveRaceAndSubrace } from '../rules/expansions/PlayableRacesAndMorphs.js';
 import { EXPANDED_CLASSES } from '../rules/expansions/ClassesSubclassesAndFeats.js';
 import {
@@ -71,10 +88,30 @@ export const CAMPAIGN_DIFFICULTY_IDS = Object.freeze([
   'honor',
 ]);
 
+export const CHARACTER_SOURCE_MODES = Object.freeze([
+  'create_new_character',
+  'use_existing_passport',
+]);
+export const DEFAULT_CHARACTER_SOURCE_MODE = 'create_new_character';
+
+export const CAMPAIGN_WORLD_MODES = Object.freeze([
+  'free_random',
+  'official_standard',
+]);
+export const DEFAULT_WORLD_MODE = 'free_random';
+export const DEFAULT_OFFICIAL_WORLD_PRESET_ID = 'standard_01';
+export const DEFAULT_RARITY_PRESET_ID = 'STANDARD_BALANCED';
+
 export const DEFAULT_WORLD_PRESET_ID = 'standard_continent';
 export const DEFAULT_RULESET_ID = 'dnd5e_cinder_v1';
 export const DEFAULT_GENERATOR_VERSION = 2;
 export const DEFAULT_DIFFICULTY_ID = 'balanced';
+
+/**
+ * Private WeakMap carrying selected existing CharacterPassport payloads across flat
+ * `draft.getSnapshot()` boundaries without leaking private `hiddenFortune` numbers into UI JSON.
+ */
+const _DRAFT_PASSPORT_CONTEXT = new WeakMap();
 
 let _draftSequence = 0;
 let _seedSequence = 0;
@@ -105,6 +142,86 @@ function cloneJsonSafe(value) {
   return copy;
 }
 
+export function isValidCharacterSourceMode(mode) {
+  return typeof mode === 'string' && CHARACTER_SOURCE_MODES.includes(mode.trim());
+}
+
+export function isValidCampaignWorldMode(mode) {
+  return typeof mode === 'string' && CAMPAIGN_WORLD_MODES.includes(mode.trim());
+}
+
+export function isValidRarityPresetId(presetId) {
+  return (
+    typeof presetId === 'string' &&
+    Object.prototype.hasOwnProperty.call(RARITY_TUNING_PRESETS, presetId.trim())
+  );
+}
+
+export function registerDraftPassportContext(target, context) {
+  if (target && typeof target === 'object' && isPlainObject(context)) {
+    _DRAFT_PASSPORT_CONTEXT.set(target, cloneJsonSafe(context));
+  }
+  return target;
+}
+
+export function getDraftPassportContext(target) {
+  if (!target || typeof target !== 'object') return null;
+  const found = _DRAFT_PASSPORT_CONTEXT.get(target);
+  return found ? cloneJsonSafe(found) : null;
+}
+
+/**
+ * Extracts a strictly public UI roster card summary from a `CharacterPassport`.
+ * NEVER exposes `hiddenFortune`, numeric luck scores, or internal seed vectors.
+ */
+export function extractPublicPassportSummary(passport) {
+  if (!isPlainObject(passport)) return null;
+  const passportId =
+    typeof passport.passportId === 'string' && passport.passportId.trim()
+      ? passport.passportId.trim()
+      : null;
+  if (!passportId) return null;
+
+  const idObj = isPlainObject(passport.identity) ? passport.identity : {};
+  const progObj = isPlainObject(passport.progression) ? passport.progression : {};
+  const possObj = isPlainObject(passport.possessions) ? passport.possessions : {};
+  const inv = Array.isArray(possObj.inventory) ? possObj.inventory : [];
+  const provCount = Array.isArray(passport.provenanceRefs)
+    ? passport.provenanceRefs.length
+    : inv.filter((it) => isPlainObject(it?.provenanceStamp)).length;
+
+  return Object.freeze({
+    passportId,
+    profileId: typeof passport.profileId === 'string' ? passport.profileId : null,
+    name:
+      (typeof idObj.name === 'string' && idObj.name.trim()) ||
+      (typeof passport.name === 'string' && passport.name.trim()) ||
+      '无名旅人',
+    level: Math.max(1, Math.floor(Number(progObj.level ?? passport.level ?? 1) || 1)),
+    raceId:
+      (typeof idObj.raceId === 'string' && idObj.raceId.trim()) ||
+      (typeof passport.raceId === 'string' && passport.raceId.trim()) ||
+      'human',
+    subraceId: idObj.subraceId ?? passport.subraceId ?? null,
+    classId:
+      (typeof progObj.classId === 'string' && progObj.classId.trim()) ||
+      (typeof passport.classId === 'string' && passport.classId.trim()) ||
+      'fighter',
+    subclassId: progObj.subclassId ?? passport.subclassId ?? null,
+    originId:
+      (typeof idObj.originId === 'string' && idObj.originId.trim()) ||
+      (typeof passport.originId === 'string' && passport.originId.trim()) ||
+      'origin_border_hunter',
+    allegianceFactionId: idObj.allegianceFactionId ?? passport.allegianceFactionId ?? null,
+    inventoryCount: inv.length,
+    provenanceCount: provCount,
+    mountCount: Array.isArray(possObj.mountIds) ? possObj.mountIds.length : 0,
+    petCount: Array.isArray(possObj.pets) ? possObj.pets.length : 0,
+    homeWorldId: passport.homeWorldId ?? null,
+    activeWorldId: passport.activeWorldId ?? null,
+  });
+}
+
 /**
  * Deterministically generates a human-readable campaign seed string without side effects.
  */
@@ -120,6 +237,51 @@ export function generateCampaignSeed(entropyHint = '') {
   const tagWords = ['CROWN', 'FORGE', 'VALE', 'HAVEN', 'SPIRE', 'EMBER', 'COAST', 'GLADE'];
   const word = tagWords[(h >>> 4) % tagWords.length];
   return `CINDER-${code}-${word}`;
+}
+
+function collectSeenSeedsSet(seenSeedsOrWorlds) {
+  const seen = new Set();
+  const std01 = getOfficialWorldPreset(DEFAULT_OFFICIAL_WORLD_PRESET_ID);
+  if (std01?.worldSeed) {
+    seen.add(String(std01.worldSeed).trim().toUpperCase());
+  }
+  if (!seenSeedsOrWorlds) return seen;
+
+  const list =
+    seenSeedsOrWorlds instanceof Set
+      ? Array.from(seenSeedsOrWorlds)
+      : Array.isArray(seenSeedsOrWorlds)
+        ? seenSeedsOrWorlds
+        : isPlainObject(seenSeedsOrWorlds) && Array.isArray(seenSeedsOrWorlds.worlds)
+          ? seenSeedsOrWorlds.worlds
+          : [];
+
+  for (const item of list) {
+    if (typeof item === 'string' && item.trim()) {
+      seen.add(item.trim().toUpperCase());
+    } else if (isPlainObject(item)) {
+      const candidate = item.worldSeed ?? item.seed ?? item.generation?.worldSeed;
+      if (typeof candidate === 'string' && candidate.trim()) {
+        seen.add(candidate.trim().toUpperCase());
+      }
+    }
+  }
+  return seen;
+}
+
+/**
+ * Deterministically recommends a fresh free-random campaign seed that has never appeared
+ * in the player's previously visited worlds or official standard presets.
+ */
+export function generateRecommendedUnseenSeed(seenSeedsOrWorlds = [], entropyHint = '') {
+  const seen = collectSeenSeedsSet(seenSeedsOrWorlds);
+  for (let attempt = 0; attempt < 128; attempt += 1) {
+    const candidate = generateCampaignSeed(`unseen:${entropyHint}:${attempt}`);
+    if (!seen.has(candidate.toUpperCase())) {
+      return candidate;
+    }
+  }
+  return generateCampaignSeed(`unseen_fallback:${entropyHint}:${Date.now()}`);
 }
 
 function createDefaultAbilitiesForClass(classId, raceId, subraceId) {
@@ -234,8 +396,36 @@ function buildDefaultCharacterDraft(initial = {}) {
   };
 }
 
+function projectPassportToCharacterDraft(passport, currentCharacter = {}) {
+  const idObj = isPlainObject(passport?.identity) ? passport.identity : {};
+  const progObj = isPlainObject(passport?.progression) ? passport.progression : {};
+  const rawAppearance = isPlainObject(idObj.appearance) ? idObj.appearance : {};
+  const rawBody = isPlainObject(idObj.bodyProfile) ? idObj.bodyProfile : undefined;
+
+  return buildDefaultCharacterDraft({
+    name: idObj.name || currentCharacter.name || '艾林',
+    raceId: idObj.raceId || currentCharacter.raceId || 'human',
+    subraceId: idObj.subraceId !== undefined ? idObj.subraceId : currentCharacter.subraceId,
+    classId: progObj.classId || currentCharacter.classId || 'fighter',
+    subclassId: progObj.subclassId !== undefined ? progObj.subclassId : currentCharacter.subclassId,
+    originId: idObj.originId || currentCharacter.originId || ORIGIN_BACKGROUNDS_8[0].id,
+    allegianceFactionId:
+      idObj.allegianceFactionId !== undefined
+        ? idObj.allegianceFactionId
+        : currentCharacter.allegianceFactionId,
+    birthMode: currentCharacter.birthMode || DEFAULT_BIRTH_MODE,
+    homelandId: currentCharacter.homelandId || null,
+    abilities: isPlainObject(progObj.abilities) ? progObj.abilities : currentCharacter.abilities,
+    bodyProfile: rawBody || currentCharacter.bodyProfile,
+    appearanceMorph: Object.keys(rawAppearance).length > 0 ? rawAppearance : currentCharacter.appearanceMorph,
+    startingSkills: Array.isArray(progObj.learnedSkillIds) && progObj.learnedSkillIds.length > 0
+      ? progObj.learnedSkillIds
+      : currentCharacter.startingSkills,
+  });
+}
+
 /**
- * Mutable 4-step campaign & character creation draft controller.
+ * Mutable 4-step campaign, multi-character roster, and dual-world preset draft controller.
  * Directly satisfies the `CampaignDraft` contract interface while providing
  * lossless step-by-step navigation and isolated world-seed editing.
  */
@@ -246,30 +436,109 @@ export class CampaignDraft {
       ? options.draftId.trim()
       : `draft_v20_${String(_draftSequence).padStart(4, '0')}`;
 
+    this.profileId = typeof options.profileId === 'string' && options.profileId.trim()
+      ? options.profileId.trim()
+      : null;
+
     this.difficultyId = typeof options.difficultyId === 'string' && options.difficultyId.trim()
       ? options.difficultyId.trim()
       : DEFAULT_DIFFICULTY_ID;
 
-    this.worldPresetId = typeof options.worldPresetId === 'string' && options.worldPresetId.trim()
-      ? options.worldPresetId.trim()
-      : DEFAULT_WORLD_PRESET_ID;
-
-    this.seed = typeof options.seed === 'string' && options.seed.trim()
+    const initialFreeSeed = typeof options.seed === 'string' && options.seed.trim()
       ? options.seed.trim()
       : generateCampaignSeed(this.draftId);
 
-    this.generatorVersion =
+    const initialFreeGenVer =
       typeof options.generatorVersion === 'number' &&
       Number.isInteger(options.generatorVersion) &&
       options.generatorVersion >= 1
         ? options.generatorVersion
         : DEFAULT_GENERATOR_VERSION;
 
+    const initialFreePresetId =
+      typeof options.worldPresetId === 'string' && options.worldPresetId.trim()
+        ? options.worldPresetId.trim()
+        : DEFAULT_WORLD_PRESET_ID;
+
+    const initialRarityPresetId =
+      typeof options.rarityPresetId === 'string' && isValidRarityPresetId(options.rarityPresetId)
+        ? options.rarityPresetId.trim()
+        : DEFAULT_RARITY_PRESET_ID;
+
     this.rulesetId = typeof options.rulesetId === 'string' && options.rulesetId.trim()
       ? options.rulesetId.trim()
       : DEFAULT_RULESET_ID;
 
+    this._savedFreeSeed = initialFreeSeed;
+    this._savedFreeGeneratorVersion = initialFreeGenVer;
+    this._savedFreeWorldPresetId =
+      getOfficialWorldPreset(initialFreePresetId) ? DEFAULT_WORLD_PRESET_ID : initialFreePresetId;
+    this._savedFreeRarityPresetId = initialRarityPresetId;
+
+    this.worldMode = DEFAULT_WORLD_MODE;
+    this.officialPresetId = null;
+    this.worldPresetId = initialFreePresetId;
+    this.seed = initialFreeSeed;
+    this.generatorVersion = initialFreeGenVer;
+    this.rarityPresetId = initialRarityPresetId;
+    this.hubTopologyVersion =
+      Number.isInteger(options.hubTopologyVersion) && options.hubTopologyVersion >= 1
+        ? options.hubTopologyVersion
+        : GRAND_HUB_TOPOLOGY_VERSION;
+    this.rarityPlanVersion =
+      Number.isInteger(options.rarityPlanVersion) && options.rarityPlanVersion >= 1
+        ? options.rarityPlanVersion
+        : RARITY_PLAN_VERSION;
+    this.rulesetHash = null;
+    this.gameplayManifestHash = null;
+
+    // Apply requested worldMode (or auto-bind official_standard if options.worldMode === 'official_standard')
+    const requestedWorldMode =
+      typeof options.worldMode === 'string' && options.worldMode.trim()
+        ? options.worldMode.trim()
+        : DEFAULT_WORLD_MODE;
+    if (requestedWorldMode === 'official_standard') {
+      const targetOfficialId =
+        options.officialPresetId ||
+        (getOfficialWorldPreset(initialFreePresetId) ? initialFreePresetId : DEFAULT_OFFICIAL_WORLD_PRESET_ID);
+      this._applyOfficialStandardPreset(targetOfficialId);
+    } else if (!isValidCampaignWorldMode(requestedWorldMode)) {
+      throw new Error(
+        `Invalid worldMode "${requestedWorldMode}"; expected one of [${CAMPAIGN_WORLD_MODES.join(', ')}]`
+      );
+    }
+
     this.character = buildDefaultCharacterDraft(options.character || {});
+
+    this._passportMapById = new Map();
+    this.availablePassports = [];
+    if (Array.isArray(options.availablePassports)) {
+      this._ingestRosterPassports(options.availablePassports);
+    }
+
+    this.characterSourceMode = DEFAULT_CHARACTER_SOURCE_MODE;
+    this.selectedPassportId = null;
+    this._selectedPassportSnapshot = null;
+    this.travelGoldGp =
+      options.travelGoldGp !== undefined && options.travelGoldGp !== null
+        ? Math.max(0, Number(options.travelGoldGp) || 0)
+        : null;
+
+    const existingCtx = getDraftPassportContext(options) || getDraftPassportContext(options.character);
+    if (options.existingPassport && isPlainObject(options.existingPassport)) {
+      this._ingestRosterPassports([options.existingPassport]);
+      this._applyCharacterSourceSelection('use_existing_passport', options.existingPassport);
+    } else if (existingCtx?.existingPassport) {
+      this._ingestRosterPassports([existingCtx.existingPassport]);
+      this._applyCharacterSourceSelection('use_existing_passport', existingCtx.existingPassport);
+    } else if (options.characterSourceMode === 'use_existing_passport' || options.selectedPassportId) {
+      const pid = options.selectedPassportId || null;
+      if (pid) {
+        this._applyCharacterSourceSelection('use_existing_passport', pid);
+      } else {
+        this.characterSourceMode = 'use_existing_passport';
+      }
+    }
 
     this._currentStep = Math.round(
       clampNumber(options.initialStep ?? options.currentStep ?? CREATION_STEP_MIN, CREATION_STEP_MIN, CREATION_STEP_MAX)
@@ -296,13 +565,119 @@ export class CampaignDraft {
     return Array.from(this._visitedSteps).sort((a, b) => a - b);
   }
 
+  get isSeedLocked() {
+    return this.worldMode === 'official_standard';
+  }
+
+  _applyOfficialStandardPreset(presetId = DEFAULT_OFFICIAL_WORLD_PRESET_ID) {
+    const cleanId = typeof presetId === 'string' && presetId.trim()
+      ? presetId.trim()
+      : DEFAULT_OFFICIAL_WORLD_PRESET_ID;
+    const preset = getOfficialWorldPreset(cleanId);
+    if (!preset) {
+      throw new Error(`Unknown official world preset "${cleanId}"`);
+    }
+    this.worldMode = 'official_standard';
+    this.officialPresetId = preset.presetId;
+    this.worldPresetId = preset.presetId;
+    this.seed = preset.worldSeed;
+    this.generatorVersion = preset.generatorVersion;
+    this.hubTopologyVersion = preset.hubTopologyVersion;
+    this.rarityPlanVersion = preset.rarityPlanVersion;
+    this.rarityPresetId = preset.defaultRarityPresetId || DEFAULT_RARITY_PRESET_ID;
+    this.rulesetHash = preset.rulesetHash;
+    this.gameplayManifestHash = preset.gameplayManifestHash;
+    return preset;
+  }
+
+  _ingestRosterPassports(passports = []) {
+    if (!Array.isArray(passports)) return;
+    for (const entry of passports) {
+      if (!isPlainObject(entry)) continue;
+      const summary = extractPublicPassportSummary(entry);
+      if (!summary) continue;
+      if (isPlainObject(entry.identity) && isPlainObject(entry.progression)) {
+        this._passportMapById.set(summary.passportId, cloneJsonSafe(entry));
+      }
+      const existingIdx = this.availablePassports.findIndex(
+        (s) => s.passportId === summary.passportId
+      );
+      if (existingIdx >= 0) {
+        this.availablePassports[existingIdx] = summary;
+      } else {
+        this.availablePassports.push(summary);
+      }
+    }
+  }
+
+  _applyCharacterSourceSelection(mode, passportOrId = null) {
+    if (!isValidCharacterSourceMode(mode)) {
+      throw new Error(
+        `Invalid characterSourceMode "${String(mode)}"; expected one of [${CHARACTER_SOURCE_MODES.join(', ')}]`
+      );
+    }
+    const cleanMode = mode.trim();
+    if (cleanMode === 'create_new_character') {
+      this.characterSourceMode = 'create_new_character';
+      this.selectedPassportId = null;
+      this._selectedPassportSnapshot = null;
+      return;
+    }
+
+    let resolvedPassport = null;
+    let resolvedId = null;
+    if (isPlainObject(passportOrId)) {
+      this._ingestRosterPassports([passportOrId]);
+      resolvedId =
+        typeof passportOrId.passportId === 'string' && passportOrId.passportId.trim()
+          ? passportOrId.passportId.trim()
+          : null;
+      if (!resolvedId) {
+        throw new Error('selectExistingPassport requires an object with a valid non-empty passportId');
+      }
+      resolvedPassport = this._passportMapById.get(resolvedId) || cloneJsonSafe(passportOrId);
+    } else if (typeof passportOrId === 'string' && passportOrId.trim()) {
+      resolvedId = passportOrId.trim();
+      resolvedPassport = this._passportMapById.get(resolvedId) || null;
+    } else if (this.selectedPassportId) {
+      resolvedId = this.selectedPassportId;
+      resolvedPassport = this._passportMapById.get(resolvedId) || this._selectedPassportSnapshot;
+    } else {
+      throw new Error('use_existing_passport requires a valid passportId or CharacterPassport object');
+    }
+
+    this.characterSourceMode = 'use_existing_passport';
+    this.selectedPassportId = resolvedId;
+    this._selectedPassportSnapshot = resolvedPassport ? cloneJsonSafe(resolvedPassport) : null;
+
+    if (resolvedPassport && isPlainObject(resolvedPassport.identity)) {
+      this.character = projectPassportToCharacterDraft(resolvedPassport, this.character);
+      if (!this.profileId && typeof resolvedPassport.profileId === 'string' && resolvedPassport.profileId.trim()) {
+        this.profileId = resolvedPassport.profileId.trim();
+      }
+    }
+  }
+
   _bindWorldContextToCharacterCopy(characterCopy) {
-    return registerDraftWorldContext(characterCopy, {
+    registerDraftWorldContext(characterCopy, {
       seed: this.seed,
       generatorVersion: this.generatorVersion,
       worldPresetId: this.worldPresetId,
+      worldMode: this.worldMode,
+      officialPresetId: this.officialPresetId,
+      rarityPresetId: this.rarityPresetId,
       difficultyId: this.difficultyId,
     });
+    if (this.characterSourceMode === 'use_existing_passport') {
+      registerDraftPassportContext(characterCopy, {
+        characterSourceMode: this.characterSourceMode,
+        selectedPassportId: this.selectedPassportId,
+        profileId: this.profileId,
+        travelGoldGp: this.travelGoldGp,
+        existingPassport: this._selectedPassportSnapshot,
+      });
+    }
+    return characterCopy;
   }
 
   _emitChange(changeType, details = {}) {
@@ -331,8 +706,229 @@ export class CampaignDraft {
   }
 
   /* ------------------------------------------------------------------------
-   * Collapsible Advanced World Settings (Zero WorldSession / Save Side Effects)
+   * Multi-Character Profile Roster Source Mode (W8-B6-04)
    * ---------------------------------------------------------------------- */
+
+  setAvailableRosterPassports(passports = []) {
+    this._passportMapById.clear();
+    this.availablePassports = [];
+    this._ingestRosterPassports(passports);
+    if (
+      this.characterSourceMode === 'use_existing_passport' &&
+      this.selectedPassportId &&
+      this._passportMapById.has(this.selectedPassportId)
+    ) {
+      this._selectedPassportSnapshot = cloneJsonSafe(
+        this._passportMapById.get(this.selectedPassportId)
+      );
+      this.character = projectPassportToCharacterDraft(
+        this._selectedPassportSnapshot,
+        this.character
+      );
+    }
+    this._emitChange('roster_passports_loaded', {
+      count: this.availablePassports.length,
+    });
+    return this.availablePassports;
+  }
+
+  async loadRosterFromStore(rosterStore, options = {}) {
+    if (!rosterStore || typeof rosterStore.listCharacterPassports !== 'function') {
+      return [];
+    }
+    const targetProfileId =
+      options.profileId ||
+      this.profileId ||
+      'prof_default_local';
+    const listed = await rosterStore.listCharacterPassports(targetProfileId, {
+      includeArchived: false,
+    });
+    if (!listed?.ok || !Array.isArray(listed.passports)) {
+      return [];
+    }
+    this.profileId = listed.profileId || targetProfileId;
+    return this.setAvailableRosterPassports(listed.passports);
+  }
+
+  setCharacterSourceMode(mode, passportOrId = null, options = {}) {
+    this._applyCharacterSourceSelection(mode, passportOrId);
+    if (options.travelGoldGp !== undefined) {
+      this.setTravelGoldAllowance(options.travelGoldGp);
+    }
+    this._emitChange('character_source_mode_updated', {
+      characterSourceMode: this.characterSourceMode,
+      selectedPassportId: this.selectedPassportId,
+    });
+    return this;
+  }
+
+  selectExistingPassport(passportOrId, options = {}) {
+    return this.setCharacterSourceMode('use_existing_passport', passportOrId, options);
+  }
+
+  async selectExistingPassportFromStore(rosterStore, passportId, options = {}) {
+    if (!rosterStore || typeof rosterStore.getCharacterPassport !== 'function') {
+      throw new TypeError('selectExistingPassportFromStore requires a valid ProfileRosterStore');
+    }
+    const res = await rosterStore.getCharacterPassport(passportId);
+    if (!res?.ok || !res.passport) {
+      throw new Error(
+        res?.message || `CharacterPassport "${String(passportId)}" not found in ProfileRosterStore`
+      );
+    }
+    return this.selectExistingPassport(res.passport, options);
+  }
+
+  resetToNewCharacter(characterPatch = null) {
+    this._applyCharacterSourceSelection('create_new_character', null);
+    if (isPlainObject(characterPatch)) {
+      this.character = buildDefaultCharacterDraft({
+        ...this.character,
+        ...characterPatch,
+      });
+    }
+    this._emitChange('character_source_mode_updated', {
+      characterSourceMode: 'create_new_character',
+      selectedPassportId: null,
+    });
+    return this;
+  }
+
+  setTravelGoldAllowance(amountGp) {
+    if (amountGp === null || amountGp === undefined || amountGp === '') {
+      this.travelGoldGp = null;
+    } else {
+      const n = Number(amountGp);
+      if (!Number.isFinite(n) || n < 0) {
+        throw new Error('travelGoldGp must be a non-negative finite number or null');
+      }
+      this.travelGoldGp = Number(n);
+    }
+    this._emitChange('travel_gold_allowance_updated', { travelGoldGp: this.travelGoldGp });
+    return this;
+  }
+
+  getSelectedPassportSummary() {
+    if (this.characterSourceMode !== 'use_existing_passport' || !this.selectedPassportId) {
+      return null;
+    }
+    if (this._selectedPassportSnapshot) {
+      return extractPublicPassportSummary(this._selectedPassportSnapshot);
+    }
+    return (
+      this.availablePassports.find((p) => p.passportId === this.selectedPassportId) || {
+        passportId: this.selectedPassportId,
+        profileId: this.profileId,
+        name: this.character.name,
+        level: 1,
+        raceId: this.character.raceId,
+        subraceId: this.character.subraceId,
+        classId: this.character.classId,
+        subclassId: this.character.subclassId,
+        originId: this.character.originId,
+        allegianceFactionId: this.character.allegianceFactionId,
+        inventoryCount: 0,
+        provenanceCount: 0,
+        mountCount: 0,
+        petCount: 0,
+        homeWorldId: null,
+        activeWorldId: null,
+      }
+    );
+  }
+
+  /* ------------------------------------------------------------------------
+   * Dual-World Preset Mode & Collapsible Advanced World Settings
+   * (Zero WorldSession / Save Side Effects)
+   * ---------------------------------------------------------------------- */
+
+  setWorldMode(worldMode, presetId = DEFAULT_OFFICIAL_WORLD_PRESET_ID) {
+    if (!isValidCampaignWorldMode(worldMode)) {
+      throw new Error(
+        `CampaignDraft.setWorldMode requires one of [${CAMPAIGN_WORLD_MODES.join(', ')}], received "${String(worldMode)}"`
+      );
+    }
+    const cleanMode = worldMode.trim();
+    if (cleanMode === 'official_standard') {
+      if (this.worldMode === 'free_random') {
+        this._savedFreeSeed = this.seed;
+        this._savedFreeGeneratorVersion = this.generatorVersion;
+        this._savedFreeWorldPresetId = this.worldPresetId;
+        this._savedFreeRarityPresetId = this.rarityPresetId;
+      }
+      const preset = this._applyOfficialStandardPreset(presetId || DEFAULT_OFFICIAL_WORLD_PRESET_ID);
+      this._emitChange('world_mode_updated', {
+        worldMode: this.worldMode,
+        officialPresetId: preset.presetId,
+        seed: this.seed,
+        generatorVersion: this.generatorVersion,
+      });
+      return this;
+    }
+
+    // Switch back to free_random
+    this.worldMode = 'free_random';
+    this.officialPresetId = null;
+    this.worldPresetId = this._savedFreeWorldPresetId || DEFAULT_WORLD_PRESET_ID;
+    this.seed = this._savedFreeSeed || generateCampaignSeed(this.draftId);
+    this.generatorVersion = this._savedFreeGeneratorVersion || DEFAULT_GENERATOR_VERSION;
+    this.hubTopologyVersion = GRAND_HUB_TOPOLOGY_VERSION;
+    this.rarityPlanVersion = RARITY_PLAN_VERSION;
+    this.rarityPresetId = this._savedFreeRarityPresetId || DEFAULT_RARITY_PRESET_ID;
+    this.rulesetHash = null;
+    this.gameplayManifestHash = null;
+
+    this._emitChange('world_mode_updated', {
+      worldMode: this.worldMode,
+      officialPresetId: null,
+      seed: this.seed,
+      generatorVersion: this.generatorVersion,
+    });
+    return this;
+  }
+
+  setRarityPreset(rarityPresetId) {
+    if (!isValidRarityPresetId(rarityPresetId)) {
+      throw new Error(
+        `Unknown rarityPresetId "${String(rarityPresetId)}"; expected one of [${RARITY_TUNING_PRESET_IDS.join(', ')}]`
+      );
+    }
+    const clean = rarityPresetId.trim();
+    if (this.worldMode === 'official_standard') {
+      const lockedRarity =
+        getOfficialWorldPreset(this.officialPresetId || DEFAULT_OFFICIAL_WORLD_PRESET_ID)
+          ?.defaultRarityPresetId || DEFAULT_RARITY_PRESET_ID;
+      if (clean !== lockedRarity) {
+        throw new Error(
+          `Official curated world "${this.officialPresetId}" locks rarityPresetId to "${lockedRarity}"`
+        );
+      }
+      return this;
+    }
+    this.rarityPresetId = clean;
+    this._savedFreeRarityPresetId = clean;
+    this._emitChange('rarity_preset_updated', { rarityPresetId: this.rarityPresetId });
+    return this;
+  }
+
+  getOfficialWorldPresetSummary() {
+    const preset = getOfficialWorldPreset(
+      this.officialPresetId || DEFAULT_OFFICIAL_WORLD_PRESET_ID
+    );
+    if (!preset) return null;
+    return {
+      presetId: preset.presetId,
+      nameZh: preset.nameZh,
+      nameEn: preset.nameEn,
+      descriptionZh: preset.descriptionZh,
+      worldSeed: preset.worldSeed,
+      generatorVersion: preset.generatorVersion,
+      hubTopologyVersion: preset.hubTopologyVersion,
+      rarityPlanVersion: preset.rarityPlanVersion,
+      defaultRarityPresetId: preset.defaultRarityPresetId,
+      fixedHubCount: Array.isArray(preset.fixedHubIds) ? preset.fixedHubIds.length : 5,
+    };
+  }
 
   toggleAdvancedWorldSettings(forceOpen) {
     this._advancedWorldSettingsOpen =
@@ -366,13 +962,23 @@ export class CampaignDraft {
     if (!hygiene.ok) {
       throw new Error(hygiene.errors[0].message);
     }
+    if (getOfficialWorldPreset(clean)) {
+      return this.setWorldMode('official_standard', clean);
+    }
+    if (this.worldMode === 'official_standard') {
+      this.worldMode = 'free_random';
+      this.officialPresetId = null;
+      this.generatorVersion = this._savedFreeGeneratorVersion || DEFAULT_GENERATOR_VERSION;
+    }
     this.worldPresetId = clean;
+    this._savedFreeWorldPresetId = clean;
     this._emitChange('world_preset_updated', { worldPresetId: this.worldPresetId });
     return this;
   }
 
   /**
-   * Updates only `CampaignDraft.seed`.
+   * Updates only `CampaignDraft.seed` (when `worldMode === 'free_random'`).
+   * Rejects seed mutation when locked in `official_standard` mode.
    * Guaranteed to perform ZERO world generation, ZERO session disposal, and ZERO save writes.
    */
   setSeed(seed) {
@@ -384,14 +990,39 @@ export class CampaignDraft {
     if (!hygiene.ok) {
       throw new Error(hygiene.errors[0].message);
     }
+    if (this.worldMode === 'official_standard') {
+      if (clean === this.seed) return this.seed;
+      throw new Error(
+        `Official curated world "${this.officialPresetId}" locks worldSeed to "${this.seed}"; switch worldMode to "free_random" first`
+      );
+    }
     const previousSeed = this.seed;
     this.seed = clean;
+    this._savedFreeSeed = clean;
     this._emitChange('world_seed_updated', { previousSeed, seed: this.seed });
     return this.seed;
   }
 
   regenerateSeed(entropyHint = '') {
+    if (this.worldMode === 'official_standard') {
+      throw new Error(
+        `Official curated world "${this.officialPresetId}" locks worldSeed; switch worldMode to "free_random" first`
+      );
+    }
     const nextSeed = generateCampaignSeed(`${this.draftId}:${this._revision}:${entropyHint}`);
+    return this.setSeed(nextSeed);
+  }
+
+  recommendUnseenSeed(seenSeedsOrWorlds = [], entropyHint = '') {
+    if (this.worldMode === 'official_standard') {
+      throw new Error(
+        `Official curated world "${this.officialPresetId}" locks worldSeed; switch worldMode to "free_random" first`
+      );
+    }
+    const nextSeed = generateRecommendedUnseenSeed(
+      seenSeedsOrWorlds,
+      `${this.draftId}:${this._revision}:${entropyHint}`
+    );
     return this.setSeed(nextSeed);
   }
 
@@ -399,11 +1030,20 @@ export class CampaignDraft {
     if (!isPlainObject(patch)) {
       throw new TypeError('CampaignDraft.updateWorldSettings expects a plain object');
     }
+    if (patch.worldMode !== undefined) {
+      this.setWorldMode(
+        patch.worldMode,
+        patch.officialPresetId || patch.worldPresetId || DEFAULT_OFFICIAL_WORLD_PRESET_ID
+      );
+    }
     if (patch.difficultyId !== undefined) {
       this.setDifficulty(patch.difficultyId);
     }
-    if (patch.worldPresetId !== undefined) {
+    if (patch.worldPresetId !== undefined && patch.worldMode !== 'official_standard') {
       this.setWorldPreset(patch.worldPresetId);
+    }
+    if (patch.rarityPresetId !== undefined) {
+      this.setRarityPreset(patch.rarityPresetId);
     }
     if (patch.seed !== undefined) {
       this.setSeed(patch.seed);
@@ -412,7 +1052,13 @@ export class CampaignDraft {
       if (!Number.isInteger(patch.generatorVersion) || patch.generatorVersion < 1) {
         throw new Error('CampaignDraft.generatorVersion must be a positive integer');
       }
+      if (this.worldMode === 'official_standard' && patch.generatorVersion !== this.generatorVersion) {
+        throw new Error(
+          `Official curated world "${this.officialPresetId}" locks generatorVersion to ${this.generatorVersion}`
+        );
+      }
       this.generatorVersion = patch.generatorVersion;
+      this._savedFreeGeneratorVersion = patch.generatorVersion;
       this._emitChange('generator_version_updated', { generatorVersion: this.generatorVersion });
     }
     if (patch.rulesetId !== undefined) {
@@ -901,6 +1547,13 @@ export class CampaignDraft {
       } else {
         errors.push(...validateTextHygiene(c.name, 'character.name').errors);
       }
+      if (this.characterSourceMode === 'use_existing_passport' && !this.selectedPassportId) {
+        errors.push({
+          path: 'selectedPassportId',
+          code: 'MISSING_SELECTED_PASSPORT_ID',
+          message: 'selectedPassportId is required when characterSourceMode is "use_existing_passport"',
+        });
+      }
     } else {
       throw new RangeError(`Creation step must be in [${CREATION_STEP_MIN}, ${CREATION_STEP_MAX}]`);
     }
@@ -920,8 +1573,17 @@ export class CampaignDraft {
   getSnapshot() {
     const characterCopy = cloneJsonSafe(this.character);
     this._bindWorldContextToCharacterCopy(characterCopy);
-    return {
+    const snapshot = {
       draftId: this.draftId,
+      profileId: this.profileId,
+      characterSourceMode: this.characterSourceMode,
+      selectedPassportId: this.selectedPassportId,
+      travelGoldGp: this.travelGoldGp,
+      worldMode: this.worldMode,
+      officialPresetId: this.officialPresetId,
+      rarityPresetId: this.rarityPresetId,
+      hubTopologyVersion: this.hubTopologyVersion,
+      rarityPlanVersion: this.rarityPlanVersion,
       difficultyId: this.difficultyId,
       worldPresetId: this.worldPresetId,
       seed: this.seed,
@@ -929,6 +1591,16 @@ export class CampaignDraft {
       character: characterCopy,
       rulesetId: this.rulesetId,
     };
+    if (this.characterSourceMode === 'use_existing_passport') {
+      registerDraftPassportContext(snapshot, {
+        characterSourceMode: this.characterSourceMode,
+        selectedPassportId: this.selectedPassportId,
+        profileId: this.profileId,
+        travelGoldGp: this.travelGoldGp,
+        existingPassport: this._selectedPassportSnapshot,
+      });
+    }
+    return snapshot;
   }
 
   toJSON() {
@@ -936,11 +1608,18 @@ export class CampaignDraft {
   }
 
   clone() {
+    const snap = this.getSnapshot();
     const copy = new CampaignDraft({
-      ...this.getSnapshot(),
+      ...snap,
+      availablePassports: Array.from(this._passportMapById.values()),
+      existingPassport: this._selectedPassportSnapshot || undefined,
       currentStep: this._currentStep,
       advancedWorldSettingsOpen: this._advancedWorldSettingsOpen,
     });
+    copy._savedFreeSeed = this._savedFreeSeed;
+    copy._savedFreeGeneratorVersion = this._savedFreeGeneratorVersion;
+    copy._savedFreeWorldPresetId = this._savedFreeWorldPresetId;
+    copy._savedFreeRarityPresetId = this._savedFreeRarityPresetId;
     for (const s of this._visitedSteps) {
       copy._visitedSteps.add(s);
     }

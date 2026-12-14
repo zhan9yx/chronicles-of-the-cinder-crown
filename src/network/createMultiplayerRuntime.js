@@ -7,6 +7,8 @@
  *   and session.getPeers() is strictly [] (0 fake peers, 0 premature connected=true).
  * - Exposes distinct transport, session, and replicator3D instances while wiring
  *   authoritative PeerSyncFrames into replicator3D automatically.
+ * - Forwards externally injected host WorldSession domain services to HostAuthoritativeSession
+ *   without ever disposing external host services on leaveRoom() or runtime.dispose() (P0-2).
  * - Production experimental gate: MULTIPLAYER_EXPERIMENTAL_FLAG defaults to false
  *   until explicitly opted in via config.
  */
@@ -120,6 +122,9 @@ export function createMultiplayerRuntime(config = {}) {
         packetLossRate: transport.impairment.packetLossRate,
         lastFrameSeq: session.lastFrameSeq,
         lastStateHash: session.lastStateHash,
+        worldDescriptor: session.worldDescriptor || null,
+        passportId: session.passportId || null,
+        protocolCapabilities: session.protocolCapabilities,
       };
     },
 

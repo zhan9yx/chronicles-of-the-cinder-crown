@@ -2008,15 +2008,16 @@ function emitCompassRoseAndFountainSteps(builder, cx, cz, topY, outerRadius, has
     const c1 = Math.cos(a1);
     const s1 = Math.sin(a1);
 
-    const toneInner = (i & 1) === 0 ? ashPal.mosaicCourtA : ashPal.mosaicCourtB;
-    const toneOuter = (i & 1) === 0 ? ashPal.mosaicCourtB : ashPal.mosaicCourtA;
+    const sectorWave = 0.5 + 0.5 * Math.sin((i / SEG) * Math.PI * 2);
+    const toneInner = blendHexRgb(ashPal.mosaicCourtA, ashPal.mosaicCourtB, sectorWave * 0.24);
+    const toneOuter = blendHexRgb(ashPal.mosaicCourtA, ashPal.mosaicCourtB, 0.14 + (1.0 - sectorWave) * 0.22);
 
     builder.addTopQuad(
       cx + c0 * innerStartR, cz + s0 * innerStartR,
       cx + c0 * midRingR, cz + s0 * midRingR,
       cx + c1 * midRingR, cz + s1 * midRingR,
       cx + c1 * innerStartR, cz + s1 * innerStartR,
-      topY + 0.004,
+      topY + 0.012,
       toneInner,
       0.97
     );
@@ -2025,13 +2026,13 @@ function emitCompassRoseAndFountainSteps(builder, cx, cz, topY, outerRadius, has
       cx + c0 * (curbInR - 0.03), cz + s0 * (curbInR - 0.03),
       cx + c1 * (curbInR - 0.03), cz + s1 * (curbInR - 0.03),
       cx + c1 * (midRingR + 0.04), cz + s1 * (midRingR + 0.04),
-      topY + 0.005,
+      topY + 0.016,
       toneOuter,
       0.98
     );
 
-    const curbHex = (i & 1) === 0 ? ashPal.curbLight : ashPal.curbDark;
-    const curbTop = topY + 0.030;
+    const curbHex = blendHexRgb(ashPal.curbLight, ashPal.curbDark, 0.15 + 0.15 * Math.sin((i / SEG) * Math.PI * 2));
+    const curbTop = topY + 0.068;
     builder.addTopQuad(
       cx + c0 * curbInR, cz + s0 * curbInR,
       cx + c0 * R, cz + s0 * R,
@@ -2051,7 +2052,7 @@ function emitCompassRoseAndFountainSteps(builder, cx, cz, topY, outerRadius, has
     builder.addVerticalWallQuad(
       cx + c0 * curbInR, cz + s0 * curbInR,
       cx + c1 * curbInR, cz + s1 * curbInR,
-      topY + 0.004, curbTop,
+      topY + 0.012, curbTop,
       curbHex,
       0.72, 0.96
     );
@@ -2067,8 +2068,14 @@ function emitCompassRoseAndFountainSteps(builder, cx, cz, topY, outerRadius, has
     const perpX = -dirZ;
     const perpZ = dirX;
 
+    const baseHalfW = Math.max(0.12, halfWidth * 0.24);
+    const baseStepR = rStart + (rShoulder - rStart) * 0.18;
     const bx = cx + dirX * rStart;
     const bz = cz + dirZ * rStart;
+    const bLx = cx + dirX * baseStepR + perpX * baseHalfW;
+    const bLz = cz + dirZ * baseStepR + perpZ * baseHalfW;
+    const bRx = cx + dirX * baseStepR - perpX * baseHalfW;
+    const bRz = cz + dirZ * baseStepR - perpZ * baseHalfW;
     const mx = cx + dirX * rShoulder;
     const mz = cz + dirZ * rShoulder;
     const tx = cx + dirX * rTip;
@@ -2079,8 +2086,12 @@ function emitCompassRoseAndFountainSteps(builder, cx, cz, topY, outerRadius, has
     const rx = mx - perpX * halfWidth;
     const rz = mz - perpZ * halfWidth;
 
-    builder.addTopQuad(bx, bz, lx, lz, tx, tz, mx, mz, yPlane, colLeft, 1.0, 0);
-    builder.addTopQuad(bx, bz, mx, mz, tx, tz, rx, rz, yPlane, colRight, 0.94, 0);
+    const softLeft = blendHexRgb(colLeft, ashPal.mosaicCourtA, 0.46);
+    const softRight = blendHexRgb(colRight, ashPal.mosaicCourtB, 0.46);
+
+    // Strictly convex non-collinear quads so both left & right halves always emit cleanly
+    builder.addTopQuad(bLx, bLz, lx, lz, tx, tz, bx, bz, yPlane, softLeft, 0.99, 0);
+    builder.addTopQuad(bx, bz, tx, tz, rx, rz, bRx, bRz, yPlane, softRight, 0.96, 0);
 
     if (spineGold) {
       const sw = Math.max(0.07, halfWidth * 0.18);
@@ -2089,8 +2100,8 @@ function emitCompassRoseAndFountainSteps(builder, cx, cz, topY, outerRadius, has
         tx + perpX * (sw * 0.25), tz + perpZ * (sw * 0.25),
         tx - perpX * (sw * 0.25), tz - perpZ * (sw * 0.25),
         bx - perpX * sw, bz - perpZ * sw,
-        yPlane + 0.004,
-        ashPal.compassGoldHex,
+        yPlane + 0.008,
+        blendHexRgb(ashPal.compassGoldHex, ashPal.curbLight, 0.25),
         1.0,
         1
       );
@@ -2099,7 +2110,7 @@ function emitCompassRoseAndFountainSteps(builder, cx, cz, topY, outerRadius, has
 
   if (diagTipR > rayBaseR + 0.9) {
     const diagShoulderR = rayBaseR + (diagTipR - rayBaseR) * 0.34;
-    const diagHalfW = Math.min(0.95, (diagTipR - rayBaseR) * 0.24);
+    const diagHalfW = Math.min(0.86, (diagTipR - rayBaseR) * 0.22);
     for (let k = 0; k < 4; k++) {
       const ang = (Math.PI * 0.25) + k * (Math.PI * 0.5);
       emitSplitStarRay(
@@ -2108,7 +2119,7 @@ function emitCompassRoseAndFountainSteps(builder, cx, cz, topY, outerRadius, has
         diagShoulderR,
         diagTipR,
         diagHalfW,
-        topY + 0.013,
+        topY + 0.028,
         ashPal.compassSecondaryHex,
         ashPal.compassSecondaryShadeHex,
         false
@@ -2128,8 +2139,8 @@ function emitCompassRoseAndFountainSteps(builder, cx, cz, topY, outerRadius, has
         cx + Math.cos(a0) * astroOutR, cz + Math.sin(a0) * astroOutR,
         cx + Math.cos(a1) * astroOutR, cz + Math.sin(a1) * astroOutR,
         cx + Math.cos(a1) * astroInR, cz + Math.sin(a1) * astroInR,
-        topY + 0.016,
-        isGoldSeg ? ashPal.compassGoldHex : ashPal.curbLight,
+        topY + 0.038,
+        isGoldSeg ? blendHexRgb(ashPal.compassGoldHex, ashPal.curbLight, 0.25) : ashPal.curbLight,
         1.0,
         isGoldSeg ? 1 : 0
       );
@@ -2138,7 +2149,7 @@ function emitCompassRoseAndFountainSteps(builder, cx, cz, topY, outerRadius, has
 
   if (cardTipR > rayBaseR + 1.0) {
     const cardShoulderR = rayBaseR + (cardTipR - rayBaseR) * 0.32;
-    const cardHalfW = Math.min(1.18, (cardTipR - rayBaseR) * 0.28);
+    const cardHalfW = Math.min(1.06, (cardTipR - rayBaseR) * 0.25);
     for (let k = 0; k < 4; k++) {
       const ang = k * (Math.PI * 0.5);
       emitSplitStarRay(
@@ -2147,7 +2158,7 @@ function emitCompassRoseAndFountainSteps(builder, cx, cz, topY, outerRadius, has
         cardShoulderR,
         cardTipR,
         cardHalfW,
-        topY + 0.020,
+        topY + 0.048,
         ashPal.compassPrimaryHex,
         ashPal.compassPrimaryShadeHex,
         true
@@ -2166,7 +2177,7 @@ function emitCompassRoseAndFountainSteps(builder, cx, cz, topY, outerRadius, has
         cx + Math.cos(a0) * hubR, cz + Math.sin(a0) * hubR,
         cx + Math.cos(midA) * (hubR * 1.08), cz + Math.sin(midA) * (hubR * 1.08),
         cx + Math.cos(a1) * hubR, cz + Math.sin(a1) * hubR,
-        topY + 0.025,
+        topY + 0.064,
         (i & 1) === 0 ? ashPal.compassGoldHex : ashPal.curbLight,
         1.0,
         (i & 1) === 0 ? 1 : 0
@@ -2261,21 +2272,18 @@ function emitStaggeredAshlarDeck(builder, minX, maxX, minZ, maxZ, topY, ashPal, 
       const h = hash3i(colIdx + 17, rz + 31, (rz * 7 + colIdx) | 0);
       const nearPerimeter =
         (xMid - minX < 0.85) || (maxX - xMid < 0.85) || (zMid - minZ < 0.85) || (maxZ - zMid < 0.85);
-      let blockHex;
+      const smoothWave = 0.5 + 0.5 * Math.sin(xMid * 0.22 + zMid * 0.19);
+      const microTone = (((h & 15) / 15.0) - 0.5) * 0.025;
+      let blockHex = blendHexRgb(
+        ashPal.sandstoneWarmA,
+        ashPal.tones[0],
+        clampNum(smoothWave * 0.36 + 0.18 + microTone, 0.0, 0.65)
+      );
       if (hasAxialRunners && (Math.abs(xMid) < 2.15 || Math.abs(zMid) < 2.15)) {
-        const isBorderBand = (Math.abs(xMid) > 1.55 && Math.abs(xMid) < 2.15) || (Math.abs(zMid) > 1.55 && Math.abs(zMid) < 2.15);
-        blockHex = isBorderBand
-          ? ashPal.basaltCurbLight
-          : (((colIdx + rz) & 1) === 0 ? ashPal.sandstoneWarmA : ashPal.granitePaleB);
-      } else {
-        // Polychrome sandstone + pale grey granite herringbone mosaic alternation
-        const herringPhase = (colIdx + rz * 2 + (h & 1)) & 3;
-        blockHex = herringPhase === 0
-          ? ashPal.sandstoneWarmA
-          : (herringPhase === 2 ? ashPal.granitePaleB : ashPal.tones[herringPhase]);
-        if (nearPerimeter && ((h >>> 4) & 3) === 0) {
-          blockHex = blendHexRgb(blockHex, ashPal.mossJointHex, 0.32);
-        }
+        const runnerMix = 1.0 - clampNum(Math.min(Math.abs(xMid), Math.abs(zMid)) / 2.15, 0.0, 1.0);
+        blockHex = blendHexRgb(blockHex, ashPal.runnerLight, runnerMix * 0.24);
+      } else if (nearPerimeter) {
+        blockHex = blendHexRgb(blockHex, ashPal.mossJointHex, 0.16);
       }
 
       const microY = (((h & 3) - 1.5) * 0.0025);
@@ -2331,7 +2339,7 @@ function buildArchitecturalTerraceGeometry(polity, prosperityState, terSpec) {
     const innerMinZ = -halfD + curbW + gutterW;
     const innerMaxZ = halfD - curbW - gutterW;
 
-    builder.addBox(-halfW, botY, -halfD, halfW, -0.025, halfD, ashPal.mortarHex, ashPal.rusticatedBaseHex, {
+    builder.addBox(-halfW, botY, -halfD, halfW, -0.048, halfD, ashPal.mortarHex, ashPal.rusticatedBaseHex, {
       top: true,
       aoTop: 0.52,
     });
@@ -3120,20 +3128,15 @@ function buildArchitecturalStreetGeometry(polity, prosperityState, stSpec) {
 
   const joint = isMarketPorphyry ? 0.048 : 0.036;
   const pickBoulevardTileHex = (laneIdx, rowIdx, h, crossMid, halfSpan, isCrownSpine) => {
+    const tileWave = 0.5 + 0.5 * Math.sin(laneIdx * 0.45 + rowIdx * 0.35);
+    const microShift = (((h & 15) / 15.0) - 0.5) * 0.024;
     let hex;
     if (isCrownSpine) {
-      hex = (rowIdx & 1) === 0 ? ashPal.sandstoneWarmA : ashPal.basaltCurbLight;
+      hex = blendHexRgb(ashPal.sandstoneWarmA, ashPal.runnerLight, clampNum(0.25 + tileWave * 0.25 + microShift, 0.0, 1.0));
     } else if (isMarketPorphyry) {
-      const m = (laneIdx + rowIdx * 2 + (h & 1)) & 3;
-      hex = m === 0
-        ? ashPal.porphyryBrickA
-        : (m === 1 ? ashPal.tones[0] : (m === 2 ? ashPal.porphyryBrickB : ashPal.granitePaleB));
+      hex = blendHexRgb(ashPal.porphyryBrickA, ashPal.tones[0], clampNum(0.22 + tileWave * 0.32 + microShift, 0.0, 1.0));
     } else {
-      // Herringbone diagonal chevron phase alternating warm sandstone & pale grey granite
-      const herring = (laneIdx + rowIdx) % 4;
-      hex = herring === 0
-        ? ashPal.sandstoneWarmA
-        : (herring === 1 ? ashPal.granitePaleB : (herring === 2 ? ashPal.tones[0] : ashPal.tones[1]));
+      hex = blendHexRgb(ashPal.sandstoneWarmA, ashPal.tones[0], clampNum(0.18 + tileWave * 0.34 + microShift, 0.0, 1.0));
     }
     // Dual wagon cart-wheel wear darkening (~0.75m-1.05m either side of street axis)
     const absOff = Math.abs(crossMid);
@@ -19434,23 +19437,29 @@ function computeSettlementSlopeGrounding(layout, polity, worldPos, samplerFn, ca
     return { st, relief, idx };
   });
 
-  let highPlannedBaseCrownWorldY = wy0;
+  // ChunkStreamer3D quantizes 0.25m solid terrain voxels to (Math.floor(h * 4) + 1) * 0.25.
+  // Lifting urban paving strictly above quantizedVoxelCeilY eliminates 100% of coplanar Z-fighting!
+  const quantizedVoxelCeilY = (h) => (Math.floor(Number(h) * 4.0) + 1) * 0.25;
+
+  let highPlannedBaseCrownWorldY = samplerFn ? quantizedVoxelCeilY(wy0) : wy0;
   if (tierProfile.enforceContinuousTierLeveling && samplerFn) {
     for (const rs of rawStreets) {
       if ((rs.st.gradeTier || 0) === 0 && rs.st.slabKind !== 'canal_waterway') {
-        if (rs.relief.hMax > highPlannedBaseCrownWorldY) {
-          highPlannedBaseCrownWorldY = rs.relief.hMax;
+        const qMax = quantizedVoxelCeilY(rs.relief.hMax);
+        if (qMax > highPlannedBaseCrownWorldY) {
+          highPlannedBaseCrownWorldY = qMax;
         }
       }
     }
     for (const rt of rawTerraces) {
       if ((rt.ter.gradeTier || 0) === 0) {
-        if (rt.relief.hMax > highPlannedBaseCrownWorldY) {
-          highPlannedBaseCrownWorldY = rt.relief.hMax;
+        const qMax = quantizedVoxelCeilY(rt.relief.hMax);
+        if (qMax > highPlannedBaseCrownWorldY) {
+          highPlannedBaseCrownWorldY = qMax;
         }
       }
     }
-    highPlannedBaseCrownWorldY = Math.min(wy0 + 3.2, highPlannedBaseCrownWorldY);
+    highPlannedBaseCrownWorldY = Math.min(wy0 + 3.8, highPlannedBaseCrownWorldY);
   }
   const baseDatumLift = round3Fast(Math.max(0, highPlannedBaseCrownWorldY - wy0));
 
@@ -19458,13 +19467,14 @@ function computeSettlementSlopeGrounding(layout, polity, worldPos, samplerFn, ca
   const tierTerraceTopLocalY = new Map();
   for (const { ter, relief } of rawTerraces) {
     const gTier = Number(ter.gradeTier ?? (ter.height >= 0.8 ? 1 : 0));
+    const qCeil = samplerFn ? quantizedVoxelCeilY(relief.hMax) : relief.hMax;
     let topWorldY;
     if (tierProfile.enforceContinuousTierLeveling) {
-      const nominalLocalTop = baseDatumLift + (ter.y0 || 0) + ter.height;
-      topWorldY = samplerFn ? Math.max(wy0 + nominalLocalTop, relief.hMax + 0.10) : (wy0 + nominalLocalTop);
+      const nominalLocalTop = baseDatumLift + (ter.y0 || 0) + Math.max(0.20, ter.height);
+      topWorldY = samplerFn ? Math.max(wy0 + nominalLocalTop, qCeil + 0.145) : (wy0 + nominalLocalTop);
     } else {
-      const nominalWorld = wy0 + (ter.y0 || 0) + ter.height;
-      topWorldY = samplerFn ? Math.max(nominalWorld, relief.hMax + 0.12) : nominalWorld;
+      const nominalWorld = wy0 + (ter.y0 || 0) + Math.max(0.20, ter.height);
+      topWorldY = samplerFn ? Math.max(nominalWorld, qCeil + 0.145) : nominalWorld;
     }
     const bottomWorldY = Math.min(topWorldY - MIN_DEEP_SKIRT_M, relief.hMin - 0.72);
     const localTopY = round3Fast(topWorldY - wy0);
@@ -19492,14 +19502,16 @@ function computeSettlementSlopeGrounding(layout, polity, worldPos, samplerFn, ca
     return best;
   };
 
-  // 2. Compute Street Roadbed Grades & Polychrome Styles
+  // 2. Compute Street Roadbed Grades & Polychrome Styles (cleanly stepped 3.8cm below enclosing tier-0 plaza terraces)
   const streetPlacements = [];
   const polychromeCounts = {};
+  const tier0PlazaTop = tierTerraceTopLocalY.get(0);
   for (const { st, relief, idx } of rawStreets) {
     const gTier = Number(st.gradeTier ?? 0);
     const roadH = st.height || tierProfile.roadHeightM || 0.16;
     const cx = st.cx !== undefined ? st.cx : (st.minX + st.maxX) * 0.5;
     const cz = st.cz !== undefined ? st.cz : (st.minZ + st.maxZ) * 0.5;
+    const qStreetCeilLocal = samplerFn ? (quantizedVoxelCeilY(relief.hMax) - wy0) : (relief.hMax - wy0);
 
     let localTopY;
     if (tierProfile.enforceContinuousTierLeveling) {
@@ -19507,21 +19519,24 @@ function computeSettlementSlopeGrounding(layout, polity, worldPos, samplerFn, ca
         const tierBase = gTier > 0 ? (tierTerraceTopLocalY.get(gTier) ?? (baseDatumLift + (st.y0 || 0) + roadH)) : (baseDatumLift + roadH);
         localTopY = round3Fast(tierBase);
       } else if (gTier > 0 && tierTerraceTopLocalY.has(gTier)) {
-        localTopY = round3Fast(tierTerraceTopLocalY.get(gTier) + 0.04);
+        localTopY = round3Fast(Math.max(tierTerraceTopLocalY.get(gTier) - 0.036, qStreetCeilLocal + 0.095));
       } else {
-        localTopY = round3Fast(baseDatumLift + (st.y0 || 0) + 0.18);
+        const desiredStreetY = tier0PlazaTop !== undefined
+          ? tier0PlazaTop - 0.038
+          : baseDatumLift + (st.y0 || 0) + 0.16;
+        localTopY = round3Fast(samplerFn ? Math.max(desiredStreetY, qStreetCeilLocal + 0.095) : desiredStreetY);
       }
     } else if (planningTier === URBAN_PLANNING_TIERS.SEMI_ORGANIC) {
       const microRoll = Math.sin(cx * 0.08 + cz * 0.06 + idx * 0.4) * tierProfile.microUndulationAmpM;
-      const rawCrownLocal = samplerFn ? ((relief.hMax - wy0) + 0.08) : ((st.y0 || 0) + roadH + microRoll);
+      const rawCrownLocal = samplerFn ? (qStreetCeilLocal + 0.10) : ((st.y0 || 0) + roadH + microRoll);
       const refBase = (st.y0 || 0) + roadH;
       localTopY = round3Fast(samplerFn ? Math.max(rawCrownLocal, refBase * 0.65 + rawCrownLocal * 0.35) : rawCrownLocal);
     } else {
       const microUndul =
         Math.sin(cx * 0.14 + idx * 0.85) * 0.19 +
         Math.cos(cz * 0.13 - idx * 0.55) * 0.15;
-      const terrainDelta = samplerFn ? (relief.hMax - wy0) + 0.06 : microUndul;
-      localTopY = round3Fast((st.y0 || 0) + roadH + terrainDelta);
+      const terrainDelta = samplerFn ? (qStreetCeilLocal + 0.095) : microUndul;
+      localTopY = round3Fast(samplerFn ? Math.max((st.y0 || 0) + roadH, terrainDelta) : ((st.y0 || 0) + roadH + terrainDelta));
     }
 
     const polychromeStyle = classifyStreetPolychromeStyle(st, layout, planningTier);
@@ -19744,6 +19759,16 @@ function computeSettlementSlopeGrounding(layout, polity, worldPos, samplerFn, ca
     }
   }
 
+  const overlapsPlazaTerrace = (minX, maxX, minZ, maxZ, margin = 0.05) => {
+    for (let t = 0; t < terracePlacements.length; t++) {
+      const tp = terracePlacements[t];
+      if (maxX > tp.minX + margin && minX < tp.maxX - margin && maxZ > tp.minZ + margin && minZ < tp.maxZ - margin) {
+        return true;
+      }
+    }
+    return false;
+  };
+
   if (layout.coreZone && coreGrounding) {
     const cfb = coreGrounding.footprintBox;
     const cPad = planningTier === URBAN_PLANNING_TIERS.UNDERDEVELOPED ? 3.8 : 2.8;
@@ -19751,8 +19776,10 @@ function computeSettlementSlopeGrounding(layout, polity, worldPos, samplerFn, ca
     const cMaxX = cfb.maxX + cPad;
     const cMinZ = cfb.minZ - cPad;
     const cMaxZ = cfb.maxZ + cPad;
-    if (!overlapsCanal(cMinX, cMaxX, cMinZ, cMaxZ, 0.1)) {
-      const cTopY = round3Fast(coreGrounding.localGroundY - 0.016);
+    const coreCoveredByTerrace = findEnclosingTerraceTopLocalY(layout.coreZone.x || 0, layout.coreZone.z || 0, layout.coreZone.y || 0) !== null;
+    if (!coreCoveredByTerrace && !overlapsCanal(cMinX, cMaxX, cMinZ, cMaxZ, 0.1)) {
+      const cQCeil = samplerFn ? (quantizedVoxelCeilY(coreGrounding.terrainMaxWorldY) - wy0) : (coreGrounding.localGroundY - 0.08);
+      const cTopY = round3Fast(Math.max(coreGrounding.localGroundY - 0.045, cQCeil + 0.065));
       const cBotY = round3Fast(Math.min(cTopY - MIN_DEEP_SKIRT_M, (coreGrounding.terrainMinWorldY - wy0) - 0.72));
       districtGroundPads.push({
         id: 'core_compound_pad',
@@ -19772,7 +19799,7 @@ function computeSettlementSlopeGrounding(layout, polity, worldPos, samplerFn, ca
     }
   }
 
-  // Continuous Inter-Block & Village Yard Compound Ground Blanket Cells
+  // Continuous Inter-Block & Village Yard Compound Ground Blanket Cells (non-overlapping cells)
   const fpR = Math.max(18, Number(layout.footprintRadius || 32));
   const cellSpan = fpR >= 75 ? 11.5 : (fpR >= 44 ? 9.5 : 7.5);
   const gridRadius = fpR * (planningTier === URBAN_PLANNING_TIERS.UNDERDEVELOPED ? 0.84 : 0.88);
@@ -19780,14 +19807,15 @@ function computeSettlementSlopeGrounding(layout, polity, worldPos, samplerFn, ca
 
   for (let gz = -halfCells; gz < halfCells; gz++) {
     for (let gx = -halfCells; gx < halfCells; gx++) {
-      const cMinX = gx * cellSpan - 0.28;
-      const cMaxX = (gx + 1) * cellSpan + 0.28;
-      const cMinZ = gz * cellSpan - 0.28;
-      const cMaxZ = (gz + 1) * cellSpan + 0.28;
+      const cMinX = gx * cellSpan + 0.02;
+      const cMaxX = (gx + 1) * cellSpan - 0.02;
+      const cMinZ = gz * cellSpan + 0.02;
+      const cMaxZ = (gz + 1) * cellSpan - 0.02;
       const cx = (cMinX + cMaxX) * 0.5;
       const cz = (cMinZ + cMaxZ) * 0.5;
       const radialD = Math.hypot(cx, cz);
       if (radialD > gridRadius) continue;
+      if (overlapsPlazaTerrace(cMinX, cMaxX, cMinZ, cMaxZ, 0.15)) continue;
       if (overlapsCanal(cMinX + 0.3, cMaxX - 0.3, cMinZ + 0.3, cMaxZ - 0.3, 0.2)) continue;
 
       let nearestRefY = null;
@@ -19832,8 +19860,8 @@ function computeSettlementSlopeGrounding(layout, polity, worldPos, samplerFn, ca
       );
       if (samplerFn && cellRelief.hMin < SAFE_SEA_LEVEL_Y + 0.15) continue;
 
-      const crownLocal = samplerFn ? (cellRelief.hMax - wy0) + 0.02 : nearestRefY;
-      const cellTopY = round3Fast(Math.max(nearestRefY - 0.026, Math.min(nearestRefY + 0.25, crownLocal)));
+      const crownLocal = samplerFn ? ((quantizedVoxelCeilY(cellRelief.hMax) - wy0) + 0.055) : (nearestRefY - 0.045);
+      const cellTopY = round3Fast(Math.max(nearestRefY - 0.045, Math.min(nearestRefY + 0.28, crownLocal)));
       const cellBotWorldY = Math.min((wy0 + cellTopY) - MIN_DEEP_SKIRT_M, cellRelief.hMin - 0.72);
       const cellBotY = round3Fast(cellBotWorldY - wy0);
       const cellDepth = round3Fast(cellTopY - cellBotY);
@@ -20150,7 +20178,7 @@ function planOutwardFactionTerritoryApron(spec, polity, macroGraph = null, terra
         yaw: round3Fast(yaw),
         widthM,
         lengthM: 8.4,
-        localTopY: round3Fast(ly + 0.05),
+        localTopY: round3Fast((((Math.floor((wy0 + ly) * 4.0) + 1) * 0.25) - wy0) + 0.085),
         localBottomY: round3Fast(ly - 3.15),
         radialOffsetM: distOut,
       });
@@ -20167,7 +20195,7 @@ function planOutwardFactionTerritoryApron(spec, polity, macroGraph = null, terra
             x: round3Fast(mx),
             z: round3Fast(mz),
             yaw: round3Fast(yaw),
-            localTopY: round3Fast(mLy + 0.04),
+            localTopY: round3Fast((((Math.floor((wy0 + mLy) * 4.0) + 1) * 0.25) - wy0) + 0.075),
             localBottomY: round3Fast(mLy - 3.15),
             radialOffsetM: 28,
           });
@@ -20225,7 +20253,7 @@ function planOutwardFactionTerritoryApron(spec, polity, macroGraph = null, terra
       if (maxLy - minLy > 4.2) continue;
 
       const featKind = ((si + ri) % 3 === 1) ? themeKindB : themeKindA;
-      const topY = round3Fast(maxLy + 0.04);
+      const topY = round3Fast((((Math.floor((wy0 + maxLy) * 4.0) + 1) * 0.25) - wy0) + 0.075);
       const botY = round3Fast(Math.min(topY - 3.15, minLy - 0.85));
       suburbanFeatures.push({
         id: `suburban_${featKind}_${ri}_${si}`,
@@ -23078,12 +23106,22 @@ function extractExternalMacroWorldSettlementSeeds(options = {}, macroObj = null)
     const x = Number(item.x ?? item.worldPos?.x);
     const z = Number(item.z ?? item.worldPos?.z);
     if (!Number.isFinite(x) || !Number.isFinite(z)) continue;
+    const isCanonicalMacro = Boolean(
+      item.isCanonicalMacroAnchor ??
+        (item.id && !String(item.id).startsWith('v11_settlement_'))
+    );
     valid.push({
       id: item.id || null,
       name: item.name || item.nameZh || null,
       nameEn: item.nameEn || null,
       polityId: item.polityId || null,
       settlementType: item.settlementType || item.type || item.category || SETTLEMENT_TYPES.VILLAGE,
+      subtype: item.subtype || null,
+      isRoyalCapital: Boolean(
+        item.isRoyalCapital ??
+          (item.tier === 'royal_capital' || item.settlementType === SETTLEMENT_TYPES.GRAND_CITY)
+      ),
+      isCanonicalMacroAnchor: isCanonicalMacro,
       prosperityState: item.prosperityState || PROSPERITY_STATES.FLOURISHING,
       morphologyId: item.morphologyId || item.urbanPlanId || null,
       planningTier: item.planningTier || null,

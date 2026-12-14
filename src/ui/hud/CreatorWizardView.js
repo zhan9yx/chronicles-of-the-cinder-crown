@@ -1,29 +1,42 @@
 /**
  * @file src/ui/hud/CreatorWizardView.js
- * Unified 4-Step Character Creation Wizard View connected directly to `CampaignDraft` (WP-04-03 / W6-B7a).
+ * Unified 4-Step Character Creation, Multi-Character Roster Selector & Dual-World Preset Wizard View
+ * connected directly to `CampaignDraft` (WP-04-03 / W6-B7a / W8-B6-04).
  *
  * Step flow:
  *   1. 种族与体格 (raceId, subraceId, bodyProfile, heightScale, skinToneId, lineage sliders)
  *   2. 面容与发色 (faceShapeId, hairstyleId, hairColorId, eyeStyleId, facialMarkId)
  *   3. 职业与六维购点 (classId, subclassId, bounded 27-point-buy abilities, startingSkills)
  *   4. 身世与启程 (originId, allegianceFactionId, birthMode, homelandId, name)
- *      + 可折叠高级世界设置抽屉 (difficultyId, worldPresetId, seed)
+ *      + 双世界预设切换器 (自由随机世界 free_random vs 官方精选大陆 official_standard)
+ *      + 可折叠高级世界设置抽屉 (difficultyId, rarityPresetId, seed, unseen-seed recommender)
+ *
+ * Multi-Character Roster Bar (W8-B6-04):
+ *   - Supports toggling between「新建旅人」(create_new_character) and one-click existing
+ *     character cards from `ProfileRosterStore` (use_existing_passport) with zero raw
+ *     `hiddenFortune` number leakage.
  *
  * Layout & Contract Guarantees:
  * - Turntable control bar uses compact horizontal icon + 2-char buttons (`flex-wrap: nowrap; white-space: nowrap`)
- *   so 1280x800 viewports NEVER squeeze Chinese labels into single-character vertical columns.
+ *   so 1280x800 and 1280x720 viewports NEVER squeeze Chinese labels into single-character vertical columns.
  * - Right panel uses a viewport-locked 3-row CSS grid (`52px minmax(0, 1fr) 58px`) with independent
- *   scrolling on `.v19-wiz-body-host` so `.v19-wiz-footer` (`返回标题 / 上一步 / 下一步 / 启程`)
- *   stays 100% inside `[0, 800]` at `1280x800` and `[0, 900]` at `1440x900` with zero bottom clipping.
- * - Submission emits a validated flat `CampaignDraft` snapshot directly (preserving `birthMode` and
- *   `homelandId`, no nested `characterRecord` bypass, and no `originId = raceId` overwrite).
+ *   scrolling on `.v19-wiz-body-host` so `.v19-wiz-footer` (`返回标题 / 上一步 / 下一步 / 开启战役`)
+ *   stays 100% inside `[0, 720]` at `1280x720`, `[0, 800]` at `1280x800`, and `[0, 900]` at `1440x900`
+ *   with zero bottom clipping.
+ * - Submission emits a validated flat `CampaignDraft` snapshot directly (preserving `birthMode`,
+ *   `homelandId`, `worldMode`, `officialPresetId`, `characterSourceMode`, and `selectedPassportId`).
  *
  * Hygiene: Zero Unicode emoji, zero spaced middle-dots, zero legacy IP terms,
  * opaque brass and charcoal surfaces without GPU glass filters.
  */
 
 import { t, resolveTerm } from '../../i18n/index.js';
-import { CampaignDraft } from '../../app/CampaignDraft.js';
+import { getOfficialWorldPreset } from '../../core/GrandHubTopologySpec.js';
+import {
+  CampaignDraft,
+  DEFAULT_OFFICIAL_WORLD_PRESET_ID,
+  extractPublicPassportSummary,
+} from '../../app/CampaignDraft.js';
 import { validateCampaignDraft } from '../../app/CampaignFactory.js';
 import { EXPANDED_PLAYABLE_RACES } from '../../rules/expansions/PlayableRacesAndMorphs.js';
 import { EXPANDED_CLASSES } from '../../rules/expansions/ClassesSubclassesAndFeats.js';
@@ -80,6 +93,41 @@ export const DIFFICULTY_OPTIONS_4 = Object.freeze([
   Object.freeze({ id: 'balanced', i18nKey: 'creator.difficulty.balanced', labelZh: '标准' }),
   Object.freeze({ id: 'tactical', i18nKey: 'creator.difficulty.tactical', labelZh: '战术' }),
   Object.freeze({ id: 'honor', i18nKey: 'creator.difficulty.honor', labelZh: '荣耀' }),
+]);
+
+export const WORLD_MODE_OPTIONS_2 = Object.freeze([
+  Object.freeze({
+    id: 'free_random',
+    presetId: '',
+    i18nKey: 'creator.world_mode.free_random',
+    labelZh: '自由随机世界',
+    taglineZh: '自定义或推荐未见种子，自由探索独一无二的地貌与奇遇',
+  }),
+  Object.freeze({
+    id: 'official_standard',
+    presetId: DEFAULT_OFFICIAL_WORLD_PRESET_ID,
+    i18nKey: 'creator.world_mode.official_standard',
+    labelZh: '官方精选大陆',
+    taglineZh: '灰湾初纪验证大陆，四城一港均衡排布，便于社区共研与联机',
+  }),
+]);
+
+export const RARITY_PRESET_OPTIONS_3 = Object.freeze([
+  Object.freeze({
+    id: 'STANDARD_BALANCED',
+    i18nKey: 'creator.rarity.standard',
+    labelZh: '标准均衡',
+  }),
+  Object.freeze({
+    id: 'GENEROUS_ADVENTURE',
+    i18nKey: 'creator.rarity.generous',
+    labelZh: '奇遇丰沛',
+  }),
+  Object.freeze({
+    id: 'SCARCE_HARDCORE',
+    i18nKey: 'creator.rarity.scarce',
+    labelZh: '稀世硬核',
+  }),
 ]);
 
 export const BIRTH_MODES_3 = Object.freeze([
@@ -153,6 +201,16 @@ export const HOMELAND_REGIONS_8 = Object.freeze([
 
 const VALID_BIRTH_MODE_IDS = new Set(BIRTH_MODES_3.map((m) => m.id));
 const HOMELAND_BY_ID = new Map(HOMELAND_REGIONS_8.map((h) => [h.id, h]));
+const CHIP_TO_CANONICAL_HOMELAND_ID = Object.freeze({
+  morningstar_heartland: 'homeland_morningstar_hearth',
+  copperanvil_highlands: 'homeland_copperanvil_forge',
+  emerald_bough_woods: 'homeland_emeraldbough_glade',
+  ironthorn_frontier: 'homeland_ironthorn_march',
+  clifferry_coast: 'homeland_clifferry_coast',
+  saltlamp_vales: 'homeland_saltlamp_vales',
+  southbay_freeport: 'homeland_southbay_freeport',
+  underland_gate: 'homeland_underlands_gate',
+});
 const CANONICAL_TO_CHIP_HOMELAND_ID = Object.freeze({
   homeland_morningstar_capital: 'morningstar_heartland',
   homeland_morningstar_hearth: 'morningstar_heartland',
@@ -238,6 +296,11 @@ export function normalizeHomelandId(rawHomelandId, raceId = 'human', originId = 
   return resolveRecommendedHomelandForCharacter(raceId, originId);
 }
 
+export function toCanonicalDraftHomelandId(chipOrCanonicalId, raceId = 'human', originId = '') {
+  const chipId = normalizeHomelandId(chipOrCanonicalId, raceId, originId);
+  return CHIP_TO_CANONICAL_HOMELAND_ID[chipId] || 'homeland_morningstar_hearth';
+}
+
 /**
  * Resolves a concise 1-line birthplace preview string for Step 4.
  * Honors `activeDraft.getBirthplacePreview()` when available, otherwise derives dynamically.
@@ -299,6 +362,41 @@ export function resolveBirthplacePreviewZh(activeDraft) {
   );
 }
 
+/**
+ * Computes exact right-panel 3-row CSS grid box geometry (`52px minmax(0, 1fr) 58px`)
+ * across `1280x720`, `1280x800`, and `1440x900` viewports to verify zero bottom clipping.
+ */
+export function verifyCreatorWizardViewportSafety({
+  viewportWidth = 1280,
+  viewportHeight = 800,
+} = {}) {
+  const width = Math.max(320, Math.floor(Number(viewportWidth) || 1280));
+  const height = Math.max(480, Math.floor(Number(viewportHeight) || 800));
+  const headerHeight = 52;
+  const footerHeight = 58;
+  const scrollableBodyHeight = Math.max(0, height - headerHeight - footerHeight);
+  const footerTop = headerHeight + scrollableBodyHeight;
+  const footerBottom = footerTop + footerHeight;
+
+  return Object.freeze({
+    viewportWidth: width,
+    viewportHeight: height,
+    headerRect: Object.freeze({ top: 0, bottom: headerHeight, height: headerHeight }),
+    bodyScrollRect: Object.freeze({
+      top: headerHeight,
+      bottom: footerTop,
+      height: scrollableBodyHeight,
+      overflowY: 'auto',
+    }),
+    footerRect: Object.freeze({
+      top: footerTop,
+      bottom: footerBottom,
+      height: footerHeight,
+    }),
+    zeroBottomClipping: footerTop >= 0 && footerBottom <= height && scrollableBodyHeight >= 360,
+  });
+}
+
 function renderTurntableGlyphSvg(kind) {
   const map = {
     rot_left: '<path d="M9 7 4 12l5 5"/><path d="M4 12h11a5 5 0 0 1 5 5"/>',
@@ -311,9 +409,119 @@ function renderTurntableGlyphSvg(kind) {
   return `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${map[kind] || map.full}</svg>`;
 }
 
+function resolveRosterSummariesForView(activeDraft, explicitRosterPassports) {
+  const list = [];
+  const seen = new Set();
+  const rawSources = [
+    ...(Array.isArray(explicitRosterPassports) ? explicitRosterPassports : []),
+    ...(Array.isArray(activeDraft?.availablePassports) ? activeDraft.availablePassports : []),
+  ];
+
+  for (const item of rawSources) {
+    if (!item || typeof item !== 'object') continue;
+    const summary =
+      typeof item.passportId === 'string' && typeof item.inventoryCount === 'number'
+        ? item
+        : extractPublicPassportSummary(item);
+    if (!summary || seen.has(summary.passportId)) continue;
+    seen.add(summary.passportId);
+    list.push(summary);
+  }
+  return list;
+}
+
+function renderRosterSelectorBarHtml(activeDraft, rosterSummaries) {
+  const isExisting = activeDraft.characterSourceMode === 'use_existing_passport';
+  const selectedId = activeDraft.selectedPassportId || '';
+
+  const newTravelerLabel = t('creator.source.new_traveler', {}, '新建旅人');
+  const rosterHeadingLabel = t('creator.roster_bar_title', {}, '旅人名册与角色来源');
+
+  const existingCardsHtml = rosterSummaries
+    .map((card) => {
+      const isSelected = isExisting && selectedId === card.passportId;
+      const racePres = RACE_CARD_PRESENTATION[card.raceId];
+      const clsPres = CLASS_CARD_PRESENTATION[card.classId];
+      const raceZh = resolveTerm(`race.${card.raceId}`, {
+        fallback: resolveTerm(card.raceId, { fallback: racePres?.titleZh || card.raceId }),
+      });
+      const classZh = resolveTerm(`class.${card.classId}`, {
+        fallback: clsPres?.titleZh || card.classId,
+      });
+      const provBadge =
+        card.provenanceCount > 0 ? ` | 铭刻 ${card.provenanceCount} 件` : '';
+
+      return `
+        <button
+          type="button"
+          class="v20-wiz-roster-card ${isSelected ? 'is-selected' : ''}"
+          data-cc-wiz-source-mode="use_existing_passport"
+          data-cc-wiz-select-passport="${escapeHtml(card.passportId)}"
+          aria-pressed="${isSelected ? 'true' : 'false'}"
+        >
+          <span class="v20-wiz-roster-card-head">
+            <strong>${escapeHtml(card.name)}</strong>
+            <span class="v20-wiz-roster-lv tabular-nums">Lv.${card.level}</span>
+          </span>
+          <small class="v20-wiz-roster-meta">${escapeHtml(`${raceZh} ${classZh}${provBadge}`)}</small>
+        </button>`;
+    })
+    .join('');
+
+  const emptyHintHtml =
+    rosterSummaries.length === 0
+      ? `<span class="v20-wiz-roster-empty" data-cc-wiz-roster-empty="1">${escapeHtml(
+          t('creator.roster_empty_hint', {}, '尚无已登记旅人，本次启程将自动记入名册')
+        )}</span>`
+      : '';
+
+  const selectedSummary = isExisting ? activeDraft.getSelectedPassportSummary() : null;
+  let carryoverBannerHtml = '';
+  if (isExisting && selectedSummary) {
+    const travelGp =
+      activeDraft.travelGoldGp !== null && activeDraft.travelGoldGp !== undefined
+        ? Number(activeDraft.travelGoldGp)
+        : 0;
+    const walletNote =
+      travelGp > 0
+        ? `携带核准旅费 ${travelGp} GP`
+        : '新世界初始钱包 0 GP（原世界金库与进度独立保留）';
+    const quickJumpBtn =
+      activeDraft.currentStep < 4
+        ? `<button type="button" class="v19-wiz-tag-chip v20-wiz-jump-step4" data-cc-wiz-quick-step4="1">${escapeHtml(
+            t('creator.jump_to_world_setup', {}, '直达世界与落点')
+          )}</button>`
+        : '';
+    carryoverBannerHtml = `
+      <div class="v20-wiz-carryover-banner" data-cc-wiz-carryover-banner="1">
+        <span>已选定携角跨世界：<strong>${escapeHtml(selectedSummary.name)}</strong>（Lv.${selectedSummary.level}），等级、装备铭文、技艺配方与坐骑伙伴完整随行，${escapeHtml(walletNote)}。</span>
+        ${quickJumpBtn}
+      </div>`;
+  }
+
+  return `
+    <div class="v20-wiz-roster-bar" data-cc-wiz-roster-bar="1" data-source-mode="${escapeHtml(activeDraft.characterSourceMode)}">
+      <div class="v20-wiz-roster-top">
+        <span class="v19-wiz-sec-lbl v20-wiz-roster-lbl">${escapeHtml(rosterHeadingLabel)}</span>
+      </div>
+      <div class="v20-wiz-roster-strip">
+        <button
+          type="button"
+          class="v20-wiz-roster-new-btn ${!isExisting ? 'is-selected' : ''}"
+          data-cc-wiz-source-mode="create_new_character"
+          aria-pressed="${!isExisting ? 'true' : 'false'}"
+        >${escapeHtml(newTravelerLabel)}</button>
+        ${existingCardsHtml}
+        ${emptyHintHtml}
+      </div>
+      ${carryoverBannerHtml}
+    </div>`;
+}
+
 /**
  * Synchronizes `CampaignDraft` with `CharacterCreationRuleBuilder`, `ccMorphState`,
  * and Step 4 birthplace options (`birthMode`, `homelandId`) without wiping user selections.
+ * Preserves existing passport identity & progression when `characterSourceMode === 'use_existing_passport'`.
  */
 export function syncCampaignDraftFromCreatorState(
   draft,
@@ -326,6 +534,25 @@ export function syncCampaignDraftFromCreatorState(
 
   const prevBirthMode = targetDraft.character?.birthMode;
   const prevHomelandId = targetDraft.character?.homelandId;
+
+  const resolvedBirthMode = normalizeBirthMode(
+    extraIdentity.birthMode ?? morphState.birthMode ?? prevBirthMode ?? 'recommended_homeland'
+  );
+  const explicitHomeland =
+    extraIdentity.homelandId ?? morphState.homelandId ?? prevHomelandId ?? null;
+
+  if (targetDraft.characterSourceMode === 'use_existing_passport') {
+    const canonicalHomelandId =
+      resolvedBirthMode === 'custom_homeland'
+        ? toCanonicalDraftHomelandId(
+            explicitHomeland,
+            targetDraft.character.raceId,
+            targetDraft.character.originId
+          )
+        : null;
+    targetDraft.setBirthMode(resolvedBirthMode, canonicalHomelandId);
+    return targetDraft;
+  }
 
   const canonicalBuildId = toCanonicalBodyBuildId(
     morphState.bodyBuildId ?? morphState.bodyBuild ?? 'balanced',
@@ -360,14 +587,9 @@ export function syncCampaignDraftFromCreatorState(
     startingSkills: ruleBuilder.startingSkills,
   });
 
-  const resolvedBirthMode = normalizeBirthMode(
-    extraIdentity.birthMode ?? morphState.birthMode ?? prevBirthMode ?? 'recommended_homeland'
-  );
-  const explicitHomeland =
-    extraIdentity.homelandId ?? morphState.homelandId ?? prevHomelandId ?? null;
   const resolvedHomelandId =
     resolvedBirthMode === 'custom_homeland'
-      ? normalizeHomelandId(explicitHomeland, ruleBuilder.raceId, ruleBuilder.originId)
+      ? toCanonicalDraftHomelandId(explicitHomeland, ruleBuilder.raceId, ruleBuilder.originId)
       : null;
 
   targetDraft.updateStep4OriginAndIdentity({
@@ -415,12 +637,19 @@ export function buildCanonicalCreatorSubmission(campaignDraft) {
  */
 export function renderCreatorWizardHtml({
   draft,
+  rosterPassports,
   ruleBuilder,
   normMorph,
   cameraMode = 'full_body',
   renderVoxelIcon,
 } = {}) {
   const activeDraft = draft instanceof CampaignDraft ? draft : new CampaignDraft(draft || {});
+  if (Array.isArray(rosterPassports) && rosterPassports.length > 0) {
+    activeDraft._ingestRosterPassports(rosterPassports);
+  }
+  const rosterSummaries = resolveRosterSummariesForView(activeDraft, rosterPassports);
+  const rosterBarHtml = renderRosterSelectorBarHtml(activeDraft, rosterSummaries);
+
   const step = activeDraft.currentStep;
   const voxelImg =
     typeof renderVoxelIcon === 'function'
@@ -531,6 +760,7 @@ export function renderCreatorWizardHtml({
     const lineageSectionLabel = t('creator.lineage_detail_label', {}, '血脉体征微调');
 
     rightPanelBodyHtml = `
+      ${rosterBarHtml}
       <div class="v19-wiz-step-pane" data-wiz-pane="step1">
         <div class="v19-wiz-sec-lbl">${escapeHtml(raceLabel)}</div>
         <div class="v19-wiz-race-grid">${raceGridHtml}</div>
@@ -575,6 +805,7 @@ export function renderCreatorWizardHtml({
     ).join('');
 
     rightPanelBodyHtml = `
+      ${rosterBarHtml}
       <div class="v19-wiz-step-pane" data-wiz-pane="step2">
         <div class="v19-wiz-sec-lbl">${escapeHtml(t('creator.face_label', {}, '脸型与颌骨轮廓'))}</div>
         <div class="v19-wiz-chip-wrap">${faceHtml}</div>
@@ -655,6 +886,7 @@ export function renderCreatorWizardHtml({
     }).join('');
 
     rightPanelBodyHtml = `
+      ${rosterBarHtml}
       <div class="v19-wiz-step-pane" data-wiz-pane="step3">
         <div class="v19-wiz-sec-lbl">${escapeHtml(t('creator.class_label', {}, '选择职业'))}</div>
         <div class="v19-wiz-class-grid">${classGridHtml}</div>
@@ -668,11 +900,12 @@ export function renderCreatorWizardHtml({
         ${abilityRowsHtml}
       </div>`;
   } else {
+    const isExistingCharacter = activeDraft.characterSourceMode === 'use_existing_passport';
     const originCardsHtml = ORIGIN_BACKGROUNDS_8.map((org) => {
       const isSel = c.originId === org.id;
       return `
         <div class="v19-wiz-origin-card ${isSel ? 'is-selected' : ''}" data-wiz-card="origin">
-          <button type="button" class="v19-wiz-origin-pick" data-cc-wiz-origin="${escapeHtml(org.id)}">
+          <button type="button" class="v19-wiz-origin-pick" data-cc-wiz-origin="${escapeHtml(org.id)}" ${isExistingCharacter ? 'disabled aria-disabled="true"' : ''}>
             <span class="v19-wiz-origin-icon">${voxelImg(org.iconId, 32)}</span>
             <span class="v19-wiz-origin-main">
               <span class="v19-wiz-origin-top">
@@ -689,7 +922,7 @@ export function renderCreatorWizardHtml({
       const isSel = c.allegianceFactionId === fac.id;
       return `
         <div class="v19-wiz-origin-card ${isSel ? 'is-selected' : ''}" data-wiz-card="faction">
-          <button type="button" class="v19-wiz-origin-pick" data-cc-wiz-faction="${escapeHtml(fac.id)}">
+          <button type="button" class="v19-wiz-origin-pick" data-cc-wiz-faction="${escapeHtml(fac.id)}" ${isExistingCharacter ? 'disabled aria-disabled="true"' : ''}>
             <span class="v19-wiz-origin-icon">${voxelImg(fac.iconId, 32)}</span>
             <span class="v19-wiz-origin-main">
               <strong>${escapeHtml(cleanDisplayCopy(fac.titleZh))}</strong>
@@ -732,15 +965,71 @@ export function renderCreatorWizardHtml({
 
     const birthplacePreviewZh = resolveBirthplacePreviewZh(activeDraft);
 
+    const activeWorldMode = activeDraft.worldMode || 'free_random';
+    const isSeedLocked = activeWorldMode === 'official_standard';
+    const stdPreset = getOfficialWorldPreset(
+      activeDraft.officialPresetId || DEFAULT_OFFICIAL_WORLD_PRESET_ID
+    );
+
+    const worldModeButtonsHtml = WORLD_MODE_OPTIONS_2.map((wm) => {
+      const isSel = activeWorldMode === wm.id;
+      const modeTitle = cleanDisplayCopy(t(wm.i18nKey, {}, wm.labelZh));
+      const presetAttr = wm.presetId
+        ? `data-cc-wiz-world-preset="${escapeHtml(wm.presetId)}"`
+        : '';
+      return `
+        <button
+          type="button"
+          class="v20-wiz-world-mode-card ${isSel ? 'is-selected' : ''}"
+          data-cc-wiz-world-mode="${escapeHtml(wm.id)}"
+          ${presetAttr}
+          aria-pressed="${isSel ? 'true' : 'false'}"
+        >
+          <strong>${escapeHtml(modeTitle)}</strong>
+          <small>${escapeHtml(wm.taglineZh)}</small>
+        </button>`;
+    }).join('');
+
+    const officialSummaryHtml =
+      isSeedLocked && stdPreset
+        ? `<div class="v20-wiz-official-summary" data-cc-wiz-official-summary="1" data-official-preset-id="${escapeHtml(stdPreset.presetId)}">
+            <div class="v20-wiz-official-head">
+              <strong>官方精选大陆（${escapeHtml(stdPreset.nameZh)}）</strong>
+              <span class="v20-wiz-seed-lock-tag tabular-nums" data-cc-wiz-seed-locked-badge="1">种子已锁定：${escapeHtml(stdPreset.worldSeed)}</span>
+            </div>
+            <p class="v20-wiz-official-desc">${escapeHtml(stdPreset.descriptionZh)}</p>
+          </div>`
+        : '';
+
     const diffButtonsHtml = DIFFICULTY_OPTIONS_4.map((d) => {
       const diffLabel = cleanDisplayCopy(t(d.i18nKey, {}, d.labelZh));
       return `<button type="button" class="v19-wiz-tag-chip ${activeDraft.difficultyId === d.id ? 'is-selected' : ''}" data-cc-wiz-difficulty="${d.id}">${escapeHtml(diffLabel)}</button>`;
     }).join('');
 
+    const rarityButtonsHtml = RARITY_PRESET_OPTIONS_3.map((rp) => {
+      const isSel = (activeDraft.rarityPresetId || 'STANDARD_BALANCED') === rp.id;
+      const rpLabel = cleanDisplayCopy(t(rp.i18nKey, {}, rp.labelZh));
+      return `<button
+        type="button"
+        class="v19-wiz-tag-chip ${isSel ? 'is-selected' : ''}"
+        data-cc-wiz-rarity="${escapeHtml(rp.id)}"
+        ${isSeedLocked ? 'disabled aria-disabled="true"' : ''}
+      >${escapeHtml(rpLabel)}</button>`;
+    }).join('');
+
     const advOpen = activeDraft.advancedWorldSettingsOpen;
 
     rightPanelBodyHtml = `
+      ${rosterBarHtml}
       <div class="v19-wiz-step-pane" data-wiz-pane="step4">
+        <div class="v20-wiz-world-mode-block" data-cc-wiz-world-mode-box="1">
+          <div class="v19-wiz-sec-lbl">${escapeHtml(t('creator.world_mode_section', {}, '目标世界架构预设'))}</div>
+          <div class="v20-wiz-world-mode-grid" role="group" aria-label="${escapeHtml(t('creator.world_mode_section', {}, '目标世界架构预设'))}">
+            ${worldModeButtonsHtml}
+          </div>
+          ${officialSummaryHtml}
+        </div>
+
         <div class="v19-wiz-sec-lbl">${escapeHtml(t('creator.origin_label', {}, '出身行当'))}</div>
         <div class="v19-wiz-origin-grid">${originCardsHtml}</div>
         <div class="v19-wiz-sec-lbl">${escapeHtml(t('creator.faction_label', {}, '初始结交势力'))}</div>
@@ -765,9 +1054,10 @@ export function renderCreatorWizardHtml({
               maxlength="16"
               value="${escapeHtml(c.name)}"
               data-cc-wiz-name="1"
+              ${isExistingCharacter ? 'readonly aria-readonly="true"' : ''}
             />
           </label>
-          <button type="button" class="v19-wiz-tag-chip" data-cc-wiz-randname="1">${escapeHtml(t('creator.random_name', {}, '随机姓名'))}</button>
+          <button type="button" class="v19-wiz-tag-chip" data-cc-wiz-randname="1" ${isExistingCharacter ? 'disabled aria-disabled="true"' : ''}>${escapeHtml(t('creator.random_name', {}, '随机姓名'))}</button>
         </div>
 
         <div class="v20-wiz-advanced-world-drawer" data-cc-wiz-advanced-drawer="1">
@@ -777,12 +1067,14 @@ export function renderCreatorWizardHtml({
             data-cc-wiz-toggle-adv="1"
             aria-expanded="${advOpen ? 'true' : 'false'}"
           >
-            <span>${escapeHtml(t('creator.advanced_world_settings', {}, '高级世界设置（难度与世界种子）'))}</span>
+            <span>${escapeHtml(t('creator.advanced_world_settings', {}, '高级世界设置（难度、奇遇稀有度与种子）'))}</span>
             <span>${escapeHtml(advOpen ? t('creator.collapse', {}, '收起') : t('creator.expand', {}, '展开'))}</span>
           </button>
           <div class="v20-wiz-adv-body ${advOpen ? '' : 'is-hidden'}" data-cc-wiz-adv-body="1">
             <div class="v19-wiz-sec-lbl">${escapeHtml(t('creator.difficulty_label', {}, '战役难度'))}</div>
             <div class="v19-wiz-chip-wrap">${diffButtonsHtml}</div>
+            <div class="v19-wiz-sec-lbl">${escapeHtml(t('creator.rarity_preset_label', {}, '奇遇与秘宝密度'))}</div>
+            <div class="v19-wiz-chip-wrap">${rarityButtonsHtml}</div>
             <div class="v19-wiz-sec-lbl">${escapeHtml(t('creator.seed_label', {}, '世界种子'))}</div>
             <div class="v20-wiz-seed-row">
               <input
@@ -791,9 +1083,22 @@ export function renderCreatorWizardHtml({
                 maxlength="32"
                 value="${escapeHtml(activeDraft.seed)}"
                 data-cc-wiz-seed-input="1"
+                data-seed-locked="${isSeedLocked ? 'true' : 'false'}"
                 aria-label="${escapeHtml(t('creator.seed_label', {}, '世界种子'))}"
+                ${isSeedLocked ? 'readonly disabled aria-readonly="true"' : ''}
               />
-              <button type="button" class="v19-wiz-tag-chip" data-cc-wiz-reroll-seed="1">${escapeHtml(t('creator.reroll_seed', {}, '重新生成'))}</button>
+              <button
+                type="button"
+                class="v19-wiz-tag-chip"
+                data-cc-wiz-reroll-seed="1"
+                ${isSeedLocked ? 'disabled aria-disabled="true"' : ''}
+              >${escapeHtml(t('creator.reroll_seed', {}, '重新生成'))}</button>
+              <button
+                type="button"
+                class="v19-wiz-tag-chip"
+                data-cc-wiz-unseen-seed="1"
+                ${isSeedLocked ? 'disabled aria-disabled="true"' : ''}
+              >${escapeHtml(t('creator.unseen_seed', {}, '推荐未见种子'))}</button>
             </div>
           </div>
         </div>
@@ -809,7 +1114,7 @@ export function renderCreatorWizardHtml({
   const confirmStartLabel = t('creator.confirm_start', {}, t('creator.confirmStart', {}, '开启战役'));
 
   return `
-    <div class="v19-cc-wizard-backdrop v20-cc-wizard-viewport-safe" data-cc-wizard-root="1" data-current-step="${step}" data-camera-mode="${escapeHtml(cameraMode)}">
+    <div class="v19-cc-wizard-backdrop v20-cc-wizard-viewport-safe" data-cc-wizard-root="1" data-current-step="${step}" data-camera-mode="${escapeHtml(cameraMode)}" data-world-mode="${escapeHtml(activeDraft.worldMode)}" data-character-source-mode="${escapeHtml(activeDraft.characterSourceMode)}">
       <div class="v19-cc-wizard-split">
         <section class="v19-cc-left-3d-stage" data-cc-wizard-3d-stage="1" aria-label="角色全身预览舞台">
           <div class="v19-cc-stage-badge">
@@ -853,6 +1158,185 @@ export function renderCreatorWizardHtml({
       </div>
     </div>
   `;
+}
+
+/**
+ * Wires interactive delegated DOM handlers for Multi-Character Roster selection,
+ * Dual-World Preset switching, Unseen-Seed recommendation, 4-step navigation,
+ * and canonical submission on a rendered `CreatorWizardView` container.
+ */
+export function bindCreatorWizardExtendedEvents(containerEl, draft, options = {}) {
+  if (!containerEl || typeof containerEl.addEventListener !== 'function') {
+    throw new TypeError('bindCreatorWizardExtendedEvents requires a DOM container element');
+  }
+  const activeDraft = draft instanceof CampaignDraft ? draft : new CampaignDraft(draft || {});
+  const autoRender = options.autoRender !== false;
+
+  const rerender = () => {
+    if (!autoRender) return;
+    containerEl.innerHTML = renderCreatorWizardHtml({
+      draft: activeDraft,
+      rosterPassports: options.rosterPassports,
+      ruleBuilder: options.ruleBuilder,
+      normMorph: options.normMorph,
+      cameraMode: options.cameraMode || 'full_body',
+      renderVoxelIcon: options.renderVoxelIcon,
+    });
+  };
+
+  const onClick = (ev) => {
+    const target = ev?.target;
+    if (!target || typeof target.closest !== 'function') return;
+
+    const sourceBtn = target.closest('[data-cc-wiz-source-mode]');
+    if (sourceBtn) {
+      const mode = sourceBtn.getAttribute('data-cc-wiz-source-mode');
+      if (mode === 'create_new_character') {
+        activeDraft.resetToNewCharacter();
+      } else if (mode === 'use_existing_passport') {
+        const pid = sourceBtn.getAttribute('data-cc-wiz-select-passport');
+        if (pid) {
+          activeDraft.selectExistingPassport(pid);
+        }
+      }
+      rerender();
+      return;
+    }
+
+    const jumpBtn = target.closest('[data-cc-wiz-quick-step4="1"]');
+    if (jumpBtn) {
+      activeDraft.goToStep(4);
+      rerender();
+      return;
+    }
+
+    const worldModeBtn = target.closest('[data-cc-wiz-world-mode]');
+    if (worldModeBtn) {
+      const wMode = worldModeBtn.getAttribute('data-cc-wiz-world-mode');
+      const presetId =
+        worldModeBtn.getAttribute('data-cc-wiz-world-preset') || DEFAULT_OFFICIAL_WORLD_PRESET_ID;
+      activeDraft.setWorldMode(wMode, presetId);
+      rerender();
+      return;
+    }
+
+    const rarityBtn = target.closest('[data-cc-wiz-rarity]');
+    if (rarityBtn && !rarityBtn.disabled && !activeDraft.isSeedLocked) {
+      const rId = rarityBtn.getAttribute('data-cc-wiz-rarity');
+      if (rId) {
+        activeDraft.setRarityPreset(rId);
+        rerender();
+      }
+      return;
+    }
+
+    const unseenBtn = target.closest('[data-cc-wiz-unseen-seed="1"]');
+    if (unseenBtn && !unseenBtn.disabled && !activeDraft.isSeedLocked) {
+      activeDraft.recommendUnseenSeed(options.seenSeeds || []);
+      rerender();
+      return;
+    }
+
+    const rerollBtn = target.closest('[data-cc-wiz-reroll-seed="1"]');
+    if (rerollBtn && !rerollBtn.disabled && !activeDraft.isSeedLocked) {
+      activeDraft.regenerateSeed();
+      rerender();
+      return;
+    }
+
+    const toggleAdv = target.closest('[data-cc-wiz-toggle-adv="1"]');
+    if (toggleAdv) {
+      activeDraft.toggleAdvancedWorldSettings();
+      rerender();
+      return;
+    }
+
+    const diffBtn = target.closest('[data-cc-wiz-difficulty]');
+    if (diffBtn) {
+      activeDraft.setDifficulty(diffBtn.getAttribute('data-cc-wiz-difficulty'));
+      rerender();
+      return;
+    }
+
+    const birthBtn = target.closest('[data-cc-wiz-birth-mode]');
+    if (birthBtn) {
+      activeDraft.setBirthMode(birthBtn.getAttribute('data-cc-wiz-birth-mode'));
+      rerender();
+      return;
+    }
+
+    const homelandBtn = target.closest('[data-cc-wiz-homeland]');
+    if (homelandBtn) {
+      const chipId = homelandBtn.getAttribute('data-cc-wiz-homeland');
+      activeDraft.setBirthMode(
+        'custom_homeland',
+        toCanonicalDraftHomelandId(
+          chipId,
+          activeDraft.character.raceId,
+          activeDraft.character.originId
+        )
+      );
+      rerender();
+      return;
+    }
+
+    const stepBtn = target.closest('[data-cc-wiz-step]');
+    if (stepBtn) {
+      activeDraft.goToStep(Number(stepBtn.getAttribute('data-cc-wiz-step')));
+      rerender();
+      return;
+    }
+
+    if (target.closest('[data-cc-wiz-next="1"]')) {
+      activeDraft.nextStep();
+      rerender();
+      return;
+    }
+
+    if (target.closest('[data-cc-wiz-prev="1"]')) {
+      activeDraft.prevStep();
+      rerender();
+      return;
+    }
+
+    if (target.closest('[data-cc-wiz-confirm="1"]')) {
+      const submission = buildCanonicalCreatorSubmission(activeDraft);
+      if (typeof options.onConfirm === 'function') {
+        options.onConfirm(submission);
+      }
+    }
+  };
+
+  const onInput = (ev) => {
+    const target = ev?.target;
+    if (!target || typeof target.getAttribute !== 'function') return;
+
+    if (target.getAttribute('data-cc-wiz-seed-input') === '1') {
+      if (!activeDraft.isSeedLocked && typeof target.value === 'string' && target.value.trim()) {
+        activeDraft.setSeed(target.value.trim());
+      }
+      return;
+    }
+
+    if (target.getAttribute('data-cc-wiz-name') === '1') {
+      if (
+        activeDraft.characterSourceMode === 'create_new_character' &&
+        typeof target.value === 'string'
+      ) {
+        activeDraft.updateStep4OriginAndIdentity({ name: target.value });
+      }
+    }
+  };
+
+  containerEl.addEventListener('click', onClick);
+  containerEl.addEventListener('input', onInput);
+
+  return () => {
+    if (typeof containerEl.removeEventListener === 'function') {
+      containerEl.removeEventListener('click', onClick);
+      containerEl.removeEventListener('input', onInput);
+    }
+  };
 }
 
 export function getCreatorWizardStylesCss() {
@@ -957,6 +1441,166 @@ export function getCreatorWizardStylesCss() {
       gap: 8px;
       white-space: nowrap;
     }
+    .v20-wiz-roster-bar {
+      margin-bottom: 10px;
+      padding: 8px 10px;
+      border: 1px solid #6b5331;
+      border-radius: 6px;
+      background: #161310;
+      box-sizing: border-box;
+    }
+    .v20-wiz-roster-lbl {
+      margin-top: 0;
+      margin-bottom: 6px;
+    }
+    .v20-wiz-roster-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: stretch;
+      gap: 6px;
+    }
+    .v20-wiz-roster-new-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 12px;
+      border-radius: 5px;
+      border: 1px solid #7c613e;
+      background: #1d1915;
+      color: #EFE6D3;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .v20-wiz-roster-new-btn.is-selected {
+      border-color: #E2B86C;
+      background: #2b2319;
+      color: #F8E7C2;
+    }
+    .v20-wiz-roster-card {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 2px;
+      padding: 5px 10px;
+      border-radius: 5px;
+      border: 1px solid #5e492c;
+      background: #1a1714;
+      color: #E6DCC8;
+      cursor: pointer;
+      text-align: left;
+    }
+    .v20-wiz-roster-card.is-selected {
+      border-color: #E2B86C;
+      background: #2b2319;
+    }
+    .v20-wiz-roster-card-head {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .v20-wiz-roster-lv {
+      color: #E2B86C;
+      font-weight: 700;
+    }
+    .v20-wiz-roster-meta {
+      font-size: 11px;
+      color: #B8AE9C;
+    }
+    .v20-wiz-roster-empty {
+      display: inline-flex;
+      align-items: center;
+      font-size: 11px;
+      color: #A59B89;
+      padding: 4px 6px;
+    }
+    .v20-wiz-carryover-banner {
+      margin-top: 8px;
+      padding: 6px 8px;
+      border-radius: 5px;
+      border: 1px solid #8c6d42;
+      background: #221c15;
+      color: #EFE6D3;
+      font-size: 11px;
+      line-height: 1.45;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .v20-wiz-world-mode-block {
+      margin-bottom: 10px;
+      padding: 8px 10px;
+      border: 1px solid #6b5331;
+      border-radius: 6px;
+      background: #171411;
+    }
+    .v20-wiz-world-mode-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .v20-wiz-world-mode-card {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 3px;
+      padding: 8px 10px;
+      border-radius: 5px;
+      border: 1px solid #5e492c;
+      background: #1b1713;
+      color: #EFE6D3;
+      text-align: left;
+      cursor: pointer;
+    }
+    .v20-wiz-world-mode-card.is-selected {
+      border-color: #E2B86C;
+      background: #2b2319;
+    }
+    .v20-wiz-world-mode-card strong {
+      font-size: 12px;
+      color: #F4E3BF;
+    }
+    .v20-wiz-world-mode-card small {
+      font-size: 11px;
+      color: #BEB3A0;
+      line-height: 1.35;
+    }
+    .v20-wiz-official-summary {
+      margin-top: 8px;
+      padding: 7px 9px;
+      border-radius: 5px;
+      border: 1px solid #8c6d42;
+      background: #211b14;
+    }
+    .v20-wiz-official-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 12px;
+      color: #F4E3BF;
+    }
+    .v20-wiz-seed-lock-tag {
+      font-size: 11px;
+      color: #E2B86C;
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid #7c613e;
+      background: #16130f;
+    }
+    .v20-wiz-official-desc {
+      margin: 4px 0 0;
+      font-size: 11px;
+      color: #C6BBA8;
+      line-height: 1.4;
+    }
     .v20-wiz-birthplace-block {
       margin-top: 8px;
       padding: 8px 10px;
@@ -1012,8 +1656,9 @@ export function getCreatorWizardStylesCss() {
     }
     .v20-wiz-seed-row {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
   `;
 }
@@ -1021,14 +1666,19 @@ export function getCreatorWizardStylesCss() {
 export default {
   CREATOR_STEPS_4,
   DIFFICULTY_OPTIONS_4,
+  WORLD_MODE_OPTIONS_2,
+  RARITY_PRESET_OPTIONS_3,
   BIRTH_MODES_3,
   HOMELAND_REGIONS_8,
   normalizeBirthMode,
   normalizeHomelandId,
+  toCanonicalDraftHomelandId,
   resolveRecommendedHomelandForCharacter,
   resolveBirthplacePreviewZh,
+  verifyCreatorWizardViewportSafety,
   syncCampaignDraftFromCreatorState,
   buildCanonicalCreatorSubmission,
   renderCreatorWizardHtml,
+  bindCreatorWizardExtendedEvents,
   getCreatorWizardStylesCss,
 };

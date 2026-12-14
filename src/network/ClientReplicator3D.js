@@ -4,11 +4,16 @@
  * - Fixed-capacity Snapshot Ring Buffer (100ms - 150ms interpolation playback delay, default 120ms).
  * - Cubic Hermite spline position interpolation + shortest-arc Quaternion SLERP for remote peers.
  * - Client-side movement prediction & authoritative Server Reconciliation via ackedCommandSeqByPeer.
- * - Optional stepped micro-voxel 3D avatar synchronization (100% THREE.BoxGeometry, 0 smooth primitives).
+ * - Version-diffed stepped micro-voxel 3D avatar synchronization & missing cosmetic visual fallback
+ *   with invariant collision bounding box (100% THREE.BoxGeometry, 0 smooth primitives).
  */
 
 import * as THREE from 'three';
 import { roundDeterministic } from './WireProtocol.js';
+import {
+  CANONICAL_ACTOR_COLLISION_CAPSULE,
+  VISUAL_FALLBACK_PLACEHOLDER_ASSET_ID,
+} from './WorldJoinHandshake.js';
 
 function clampNum(v, lo, hi) {
   const n = Number(v);
@@ -117,7 +122,6 @@ export class SnapshotRingBuffer {
   }
 
   push(entry) {
-    // Reject out-of-order stale snapshots
     if (this._count > 0) {
       const newest = this.getAt(this._count - 1);
       if (newest && entry.frameSeq <= newest.frameSeq && entry.hostTimeSec <= newest.hostTimeSec) {
@@ -156,11 +160,30 @@ function buildSteppedVoxelBox(width, height, depth, colorHex) {
   return new THREE.Mesh(geometry, material);
 }
 
-function createSteppedMicroVoxelPeerAvatar(peerId, appearanceHash = '') {
+function resolveAvatarPrimaryColor(appearanceHash = '', isVisualFallback = false) {
+  if (isVisualFallback) {
+    return '#6e7a85';
+  }
   const hueSeed = Number.parseInt(String(appearanceHash || '5c3a2100').slice(0, 6), 16) || 0x5c3a21;
-  const primaryColor = `#${(hueSeed & 0xffffff).toString(16).padStart(6, '0')}`;
+  return `#${(hueSeed & 0xffffff).toString(16).padStart(6, '0')}`;
+}
+
+function createSteppedMicroVoxelPeerAvatar(
+  peerId,
+  appearanceHash = '',
+  equipmentRevision = 1,
+  visualFallbackAssetIds = []
+) {
+  const isVisualFallback = Array.isArray(visualFallbackAssetIds) && visualFallbackAssetIds.length > 0;
+  const primaryColor = resolveAvatarPrimaryColor(appearanceHash, isVisualFallback);
   const group = new THREE.Group();
   group.name = `replicated_peer_avatar_${peerId}`;
+  group.userData = {
+    peerId,
+    isVisualFallback,
+    visualFallbackPlaceholderId: isVisualFallback ? VISUAL_FALLBACK_PLACEHOLDER_ASSET_ID : null,
+    collisionBounds: { ...CANONICAL_ACTOR_COLLISION_CAPSULE },
+  };
 
   const torso = buildSteppedVoxelBox(0.46, 0.58, 0.26, primaryColor);
   torso.position.set(0, 0.95, 0);
@@ -179,7 +202,40 @@ function createSteppedMicroVoxelPeerAvatar(peerId, appearanceHash = '') {
     legL,
     legR,
     appearanceHash: String(appearanceHash || ''),
+    equipmentRevision: Number.isInteger(equipmentRevision) ? equipmentRevision : 1,
+    isVisualFallback,
+    visualFallbackAssetIds: isVisualFallback ? [...visualFallbackAssetIds] : [],
+    collisionBounds: { ...CANONICAL_ACTOR_COLLISION_CAPSULE },
   };
+}
+
+function updateSteppedAvatarAppearanceInPlace(rig, appearanceHash, equipmentRevision, visualFallbackAssetIds = []) {
+  if (!rig) return false;
+  const nextHash = String(appearanceHash || '');
+  const nextRev = Number.isInteger(equipmentRevision) ? equipmentRevision : rig.equipmentRevision;
+  const isVisualFallback = Array.isArray(visualFallbackAssetIds) && visualFallbackAssetIds.length > 0;
+  if (
+    rig.appearanceHash === nextHash &&
+    rig.equipmentRevision === nextRev &&
+    rig.isVisualFallback === isVisualFallback
+  ) {
+    return false;
+  }
+  const nextColor = resolveAvatarPrimaryColor(nextHash, isVisualFallback);
+  if (rig.torso?.material?.color) {
+    rig.torso.material.color.set(nextColor);
+  }
+  rig.appearanceHash = nextHash;
+  rig.equipmentRevision = nextRev;
+  rig.isVisualFallback = isVisualFallback;
+  rig.visualFallbackAssetIds = isVisualFallback ? [...visualFallbackAssetIds] : [];
+  if (rig.rootGroup?.userData) {
+    rig.rootGroup.userData.isVisualFallback = isVisualFallback;
+    rig.rootGroup.userData.visualFallbackPlaceholderId = isVisualFallback
+      ? VISUAL_FALLBACK_PLACEHOLDER_ASSET_ID
+      : null;
+  }
+  return true;
 }
 
 function disposeSteppedAvatarRig(rig) {
@@ -215,7 +271,17 @@ export class ClientReplicator3D {
     this._lastFrameSeq = 0;
     this._disposed = false;
 
-    /** @type {Map<string, { peerId: string, actorId: string, ring: SnapshotRingBuffer, currentPose: object, avatarRig: object | null }>} */
+    /**
+     * @type {Map<string, {
+     *   peerId: string,
+     *   actorId: string,
+     *   ring: SnapshotRingBuffer,
+     *   currentPose: object,
+     *   avatarRig: object | null,
+     *   visualFallbackAssetIds: string[],
+     *   collisionBounds: object
+     * }>}
+     */
     this._peerTracks = new Map();
 
     // Local prediction & server reconciliation queue
@@ -229,6 +295,8 @@ export class ClientReplicator3D {
       reconciliationsPerformed: 0,
       replayedPredictedInputs: 0,
       interpolatedSamples: 0,
+      appearanceUpdatesApplied: 0,
+      visualFallbackPeersCount: 0,
     };
   }
 
@@ -255,11 +323,15 @@ export class ClientReplicator3D {
     if (worldSession.sceneRoot && !this.sceneRoot) {
       this.sceneRoot = worldSession.sceneRoot;
     }
-    // Mount any already-created remote rigs into sceneRoot
     if (this.sceneRoot && typeof this.sceneRoot.add === 'function') {
       for (const track of this._peerTracks.values()) {
         if (!track.avatarRig) {
-          track.avatarRig = createSteppedMicroVoxelPeerAvatar(track.peerId, track.currentPose?.appearanceHash);
+          track.avatarRig = createSteppedMicroVoxelPeerAvatar(
+            track.peerId,
+            track.currentPose?.appearanceHash,
+            track.currentPose?.equipmentRevision,
+            track.visualFallbackAssetIds
+          );
         }
         this.sceneRoot.add(track.avatarRig.rootGroup);
       }
@@ -303,6 +375,49 @@ export class ClientReplicator3D {
   }
 
   /**
+   * Applies incremental version-diffed appearance/equipment changes without rebuilding
+   * unchanged avatars or altering collision bounds.
+   */
+  applyAppearanceDiffs(diffs = []) {
+    if (this._disposed || !Array.isArray(diffs)) return;
+    for (let i = 0; i < diffs.length; i += 1) {
+      const d = diffs[i];
+      if (!d || typeof d.peerId !== 'string') continue;
+      const track = this._peerTracks.get(d.peerId);
+      if (!track) continue;
+      if (Array.isArray(d.visualFallbackAssetIds)) {
+        track.visualFallbackAssetIds = [...d.visualFallbackAssetIds];
+      }
+      if (typeof d.appearanceHash === 'string') {
+        track.currentPose.appearanceHash = d.appearanceHash;
+      }
+      if (Number.isInteger(d.equipmentRevision)) {
+        track.currentPose.equipmentRevision = d.equipmentRevision;
+      }
+      if (track.avatarRig) {
+        const changed = updateSteppedAvatarAppearanceInPlace(
+          track.avatarRig,
+          track.currentPose.appearanceHash,
+          track.currentPose.equipmentRevision,
+          track.visualFallbackAssetIds
+        );
+        if (changed) {
+          this.telemetry.appearanceUpdatesApplied += 1;
+        }
+      }
+    }
+    this._refreshVisualFallbackCount();
+  }
+
+  _refreshVisualFallbackCount() {
+    let count = 0;
+    for (const track of this._peerTracks.values()) {
+      if (track.visualFallbackAssetIds.length > 0) count += 1;
+    }
+    this.telemetry.visualFallbackPeersCount = count;
+  }
+
+  /**
    * EntityReplicator3D.applySyncFrame(frame)
    */
   applySyncFrame(frame) {
@@ -339,11 +454,17 @@ export class ClientReplicator3D {
       }
 
       activeRemotePeerIds.add(snap.peerId);
+      const fallbackIds = Array.isArray(snap.visualFallbackAssetIds) ? [...snap.visualFallbackAssetIds] : [];
       let track = this._peerTracks.get(snap.peerId);
       if (!track) {
         const avatarRig =
           this.sceneRoot && typeof this.sceneRoot.add === 'function'
-            ? createSteppedMicroVoxelPeerAvatar(snap.peerId, snap.appearanceHash)
+            ? createSteppedMicroVoxelPeerAvatar(
+                snap.peerId,
+                snap.appearanceHash,
+                snap.equipmentRevision,
+                fallbackIds
+              )
             : null;
         if (avatarRig && this.sceneRoot) {
           this.sceneRoot.add(avatarRig.rootGroup);
@@ -354,8 +475,25 @@ export class ClientReplicator3D {
           ring: new SnapshotRingBuffer(this.ringBufferCapacity),
           currentPose: this._cloneSnapshotPose(snap),
           avatarRig,
+          visualFallbackAssetIds: fallbackIds,
+          collisionBounds: { ...CANONICAL_ACTOR_COLLISION_CAPSULE },
         };
         this._peerTracks.set(snap.peerId, track);
+      } else {
+        if (Array.isArray(snap.visualFallbackAssetIds)) {
+          track.visualFallbackAssetIds = fallbackIds;
+        }
+        if (track.avatarRig) {
+          const changed = updateSteppedAvatarAppearanceInPlace(
+            track.avatarRig,
+            snap.appearanceHash,
+            snap.equipmentRevision,
+            track.visualFallbackAssetIds
+          );
+          if (changed) {
+            this.telemetry.appearanceUpdatesApplied += 1;
+          }
+        }
       }
 
       track.actorId = snap.actorId || track.actorId;
@@ -366,7 +504,10 @@ export class ClientReplicator3D {
       });
     }
 
-    // Prune tracks for peers that permanently left the room
+    if (Array.isArray(frame.appearanceDiffs) && frame.appearanceDiffs.length > 0) {
+      this.applyAppearanceDiffs(frame.appearanceDiffs);
+    }
+
     for (const [peerId, track] of this._peerTracks.entries()) {
       if (!activeRemotePeerIds.has(peerId)) {
         if (track.avatarRig) {
@@ -377,6 +518,7 @@ export class ClientReplicator3D {
       }
     }
 
+    this._refreshVisualFallbackCount();
     this.telemetry.framesApplied += 1;
     this.update(0);
   }
@@ -408,6 +550,7 @@ export class ClientReplicator3D {
       equipmentRevision: Number.isInteger(snap.equipmentRevision) ? snap.equipmentRevision : 0,
       hp: typeof snap.hp === 'number' ? snap.hp : undefined,
       maxHp: typeof snap.maxHp === 'number' ? snap.maxHp : undefined,
+      ...(snap.passportId ? { passportId: snap.passportId } : {}),
     };
   }
 
@@ -453,6 +596,20 @@ export class ClientReplicator3D {
   }
 
   /**
+   * Returns invariant collision capsule and interaction radius for a tracked remote peer,
+   * proving that missing cosmetic placeholder visuals never alter hitboxes.
+   */
+  getPeerCollisionBounds(peerId) {
+    const track = this._peerTracks.get(peerId);
+    if (!track) return null;
+    return {
+      ...track.collisionBounds,
+      isVisualFallback: track.visualFallbackAssetIds.length > 0,
+      visualFallbackAssetIds: [...track.visualFallbackAssetIds],
+    };
+  }
+
+  /**
    * Advances playback clock by dtSec and samples smooth Cubic Hermite + SLERP poses
    * for all tracked remote peers at (playbackTimeSec - interpolationDelaySec).
    */
@@ -462,7 +619,6 @@ export class ClientReplicator3D {
       this._localPlaybackTimeSec = Number(explicitRenderHostTimeSec);
       this._hasPlaybackClock = true;
     } else if (this._hasPlaybackClock && Number.isFinite(Number(dtSec)) && dtSec > 0) {
-      // Gently steer local playback clock toward latest host clock to absorb drift
       const rawNext = this._localPlaybackTimeSec + Math.min(0.25, Number(dtSec));
       const drift = this._latestHostTimeSec - rawNext;
       this._localPlaybackTimeSec = rawNext + clampNum(drift * 0.1, -0.02, 0.02);
@@ -514,7 +670,6 @@ export class ClientReplicator3D {
       return snap;
     }
 
-    // Find bracketing pair [a, b] where a.hostTimeSec <= sampleTimeSec <= b.hostTimeSec
     let left = oldest;
     let right = newest;
     for (let i = 0; i < count - 1; i += 1) {
@@ -558,6 +713,7 @@ export class ClientReplicator3D {
       equipmentRevision: sB.equipmentRevision,
       hp: sB.hp,
       maxHp: sB.maxHp,
+      ...(sB.passportId ? { passportId: sB.passportId } : {}),
     };
   }
 

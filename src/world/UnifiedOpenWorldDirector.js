@@ -143,23 +143,7 @@ import {
   executeTransportBeastHireOrPurchase,
   GLOBAL_SWORD_COAST_TRADE_SYSTEM,
 } from '../systems/SwordCoastTradeAndCaravanSystem.js';
-import {
-  WORLD_LABYRINTH_ENTRANCES,
-  OVERWORLD_DUNGEON_ENTRANCE_CLASSES,
-  resolveOverworldEntranceArchetype,
-  buildOverworldLabyrinthEntranceMonument3D,
-  animateOverworldEntranceMonument3D,
-  DUNGEON_MESHI_STRATA_PROFILES,
-  DUNGEON_MESHI_STRATA_LIST,
-  resolveDungeonMeshiStratumProfile,
-  DUNGEON_SUBTERRANEAN_HOUSE_ARCHETYPES,
-  DUNGEON_SUBTERRANEAN_HOUSE_LIST,
-  SUBTERRANEAN_HOUSE_LORE_JOURNALS,
-  buildSubterraneanHouse3D,
-  buildSubterraneanTerrainRelief3D,
-  ProceduralLabyrinthGenerator3D,
-  LabyrinthInstanceController3D,
-} from '../dungeons/ProceduralAincradLabyrinth3D.js';
+import { WORLD_LABYRINTH_ENTRANCES, OVERWORLD_DUNGEON_ENTRANCE_CLASSES, resolveOverworldEntranceArchetype, buildOverworldLabyrinthEntranceMonument3D, animateOverworldEntranceMonument3D, DUNGEON_MESHI_STRATA_PROFILES, DUNGEON_MESHI_STRATA_LIST, resolveDungeonMeshiStratumProfile, DUNGEON_SUBTERRANEAN_HOUSE_ARCHETYPES, DUNGEON_SUBTERRANEAN_HOUSE_LIST, SUBTERRANEAN_HOUSE_LORE_JOURNALS, buildSubterraneanHouse3D, buildSubterraneanTerrainRelief3D, ProceduralLabyrinthGenerator3D, LabyrinthInstanceController3D } from '../dungeons/ProceduralAincradLabyrinth3D.js';
 import { HOMESTEAD_SITES } from '../systems/FarmingAndHusbandry3D.js';
 import {
   SetPieceInstancer3D,
@@ -318,6 +302,10 @@ import {
   CharacterGrounding,
   createCapsuleState,
 } from '../physics/CharacterGrounding.js';
+import {
+  PackWorldHydrator,
+  resolveCulturalHydrationProfile,
+} from './PackWorldHydrator.js';
 
 export const V18_SHOWCASE_PRESET_IDS = Object.freeze([
   'v18_01_f2_mushroom_watermill_village',
@@ -340,7 +328,7 @@ export const V19_SHOWCASE_PRESETS_16 = Object.freeze([
     number: '01',
     id: 'v19_01_four_layer_water_and_double_rainbow',
     presetId: 'v19_01_four_layer_water_and_double_rainbow',
-    titleZh: '飞瀑河口四层清透水体与雨后初晴128段连续双彩虹',
+    titleZh: '飞瀑河口清透水体与雨后双虹',
     subtitleZh: '河床鹅卵石焦散、睡莲随波起伏、动态涟漪与山谷水雾双虹拱桥',
     domain: 'surface_continent',
     weatherId: 'summer_sunshower_rainbow_mist',
@@ -355,7 +343,7 @@ export const V19_SHOWCASE_PRESETS_16 = Object.freeze([
     number: '02',
     id: 'v19_02_shabby_hamlet_and_non_box_cottages',
     presetId: 'v19_02_shabby_hamlet_and_non_box_cottages',
-    titleZh: '欠发达贫寒边村塌腰补丁茅草屋与村口杂货木棚',
+    titleZh: '边塞村落茅草农舍与村口杂货棚',
     subtitleZh: '非对称歪斜破窗茅屋、双车辙泥路、散养鸡羊与极简探索HUD',
     domain: 'surface_continent',
     weatherId: 'clear_radiant_breeze',
@@ -370,7 +358,7 @@ export const V19_SHOWCASE_PRESETS_16 = Object.freeze([
     number: '03',
     id: 'v19_03_royal_capital_specialized_shops_boulevard',
     presetId: 'v19_03_royal_capital_specialized_shops_boulevard',
-    titleZh: '王都繁华御道八角穹顶拍卖行与专精商铺长街全景',
+    titleZh: '王都御道穹顶拍卖行与商铺长街',
     subtitleZh: '皇家拍卖行、立裁模特成衣庄、鲁特琴浮雕乐器坊、三层花架花铺与百态市民',
     domain: 'surface_continent',
     weatherId: 'clear_radiant_breeze',
@@ -385,7 +373,7 @@ export const V19_SHOWCASE_PRESETS_16 = Object.freeze([
     number: '04',
     id: 'v19_04_character_creation_3d_turntable_wizard',
     presetId: 'v19_04_character_creation_3d_turntable_wizard',
-    titleZh: '四步极简创角捏脸向导与三点戏剧布光转台微特写',
+    titleZh: '创角塑形向导与戏剧布光转台',
     subtitleZh: '微体素发型五官瞳色精修、27点购点与初始效忠阵营纹章卡',
     domain: 'surface_continent',
     weatherId: 'clear_radiant_breeze',
@@ -400,7 +388,7 @@ export const V19_SHOWCASE_PRESETS_16 = Object.freeze([
     number: '05',
     id: 'v19_05_wardrobe_7slot_fashion_and_36_dye_studio',
     presetId: 'v19_05_wardrobe_7slot_fashion_and_36_dye_studio',
-    titleZh: '成衣庄实地七部位时装衣橱与36色双通道固染工坊',
+    titleZh: '成衣庄七部位衣橱与固染工坊',
     subtitleZh: '全身三点布光转台展示双色精染礼服羽帽与金属扣件保色光泽',
     domain: 'surface_continent',
     weatherId: 'clear_radiant_breeze',
@@ -415,7 +403,7 @@ export const V19_SHOWCASE_PRESETS_16 = Object.freeze([
     number: '06',
     id: 'v19_06_banquet_restaurant_3d_table_plating',
     presetId: 'v19_06_banquet_restaurant_3d_table_plating',
-    titleZh: '三层迎宾大酒楼雅座三维摆盘热菜与极简点菜面板',
+    titleZh: '三层迎宾酒楼雅座热菜与点单',
     subtitleZh: '青花汤盅、烤肉拼盘、橡木酒杯与水晶酒爵热气升腾，猎犬卧桌畔伴餐',
     domain: 'surface_continent',
     weatherId: 'clear_radiant_breeze',
@@ -430,7 +418,7 @@ export const V19_SHOWCASE_PRESETS_16 = Object.freeze([
     number: '07',
     id: 'v19_07_bardic_instrument_playbar_and_crowd',
     presetId: 'v19_07_bardic_instrument_playbar_and_crowd',
-    titleZh: '广场手持三维微体素金竖琴现场弹奏与三八度21键演奏条',
+    titleZh: '广场金竖琴现场弹奏与三八度琴键',
     subtitleZh: '音符微体素飞舞、市民驻足鼓掌喝彩打赏与WebAudio实时物理合成',
     domain: 'surface_continent',
     weatherId: 'clear_radiant_breeze',
@@ -445,7 +433,7 @@ export const V19_SHOWCASE_PRESETS_16 = Object.freeze([
     number: '08',
     id: 'v19_08_leased_premises_interior_and_staff',
     presetId: 'v19_08_leased_premises_interior_and_staff',
-    titleZh: '已翻新防雨青瓦租赁店铺室内半米网格陈设与受雇伙计经营',
+    titleZh: '青瓦租赁商铺室内陈设与伙计经营',
     subtitleZh: '自定义微体素吧台桌椅账台、厨师账房驻唱乐师各司其职与精简经营面板',
     domain: 'leased_premises_interior',
     weatherId: 'monsoon_downpour_storm',
@@ -460,7 +448,7 @@ export const V19_SHOWCASE_PRESETS_16 = Object.freeze([
     number: '09',
     id: 'v19_09_maritime_caravel_sailing_and_pelagic_island',
     presetId: 'v19_09_maritime_caravel_sailing_and_pelagic_island',
-    titleZh: '双桅卡拉维尔帆船破浪远航、船首猎犬眺望与外海灯塔秘岛',
+    titleZh: '双桅帆船破浪远航与外海灯塔秘岛',
     subtitleZh: 'Kelvin V形白沫尾流、主角掌舵、海鸥海豚伴航与航海罗盘HUD',
     domain: 'maritime_seafaring',
     weatherId: 'clear_radiant_breeze',
@@ -475,7 +463,7 @@ export const V19_SHOWCASE_PRESETS_16 = Object.freeze([
     number: '10',
     id: 'v19_10_sparse_underground_myconid_and_lantern_bazaar',
     presetId: 'v19_10_sparse_underground_myconid_and_lantern_bazaar',
-    titleZh: '稀疏地下溶洞发光巨蕈聚落、矮人矿灯集市与蕈人孢子易物圈',
+    titleZh: '地下溶洞巨蕈聚落与矮人矿灯集市',
     subtitleZh: '暗岩CIE L* >= 0.194清晰立体层次、引路荧光甲虫与暖光摇曳矿灯',
     domain: 'subterranean_factions',
     weatherId: 'clear_radiant_breeze',
@@ -490,7 +478,7 @@ export const V19_SHOWCASE_PRESETS_16 = Object.freeze([
     number: '11',
     id: 'v19_11_mining_vein_blast_furnace_and_anvil_smithing',
     presetId: 'v19_11_mining_vein_blast_furnace_and_anvil_smithing',
-    titleZh: '三阶段露天富矿脉、红光鼓风高炉铁砧锻棚与体素图标冶锻面板',
+    titleZh: '露天富矿脉与鼓风高炉铁砧锻棚',
     subtitleZh: '完整/裂纹/矿核三态矿脉实体演进与低密度高炉冶金百兵锻造界面',
     domain: 'surface_continent',
     weatherId: 'clear_radiant_breeze',
@@ -505,7 +493,7 @@ export const V19_SHOWCASE_PRESETS_16 = Object.freeze([
     number: '12',
     id: 'v19_12_alchemy_36_dye_and_oak_cask_brewing',
     presetId: 'v19_12_alchemy_36_dye_and_oak_cask_brewing',
-    titleZh: '草药铺曲颈甑蒸馏炼药台、橡木桶陈酿与低密度炼药熬染面板',
+    titleZh: '草药铺蒸馏炼药台与橡木桶陈酿',
     subtitleZh: '琉璃曲颈甑冷凝器皿、16摄氏度橡木酒桶发酵与36色织物染膏提炼',
     domain: 'surface_continent',
     weatherId: 'clear_radiant_breeze',
@@ -520,7 +508,7 @@ export const V19_SHOWCASE_PRESETS_16 = Object.freeze([
     number: '13',
     id: 'v19_13_coaching_post_entourage_and_meadow_critters',
     presetId: 'v19_13_coaching_post_entourage_and_meadow_critters',
-    titleZh: '官道大驿站石拱桥三伴错位编队与茜草薰衣草花甸灵动小生物',
+    titleZh: '官道驿站石拱桥与薰衣草花甸伴行',
     subtitleZh: '枣红骏马+90kg皮篓灰耳驮驴+田园猎犬+盘旋猎隼与彩蝶蜜蜂松鼠穿梭',
     domain: 'surface_continent',
     weatherId: 'clear_radiant_breeze',
@@ -535,7 +523,7 @@ export const V19_SHOWCASE_PRESETS_16 = Object.freeze([
     number: '14',
     id: 'v19_14_over_shoulder_contextual_npc_dialogue',
     presetId: 'v19_14_over_shoulder_contextual_npc_dialogue',
-    titleZh: '防穿墙过肩三维对话特写镜头与底部胡桃木黄铜无数值人情对话栏',
+    titleZh: '过肩对话特写与胡桃木人情交谈栏',
     subtitleZh: '成衣大师面对面交谈、6话题筹码、44x44体素赠礼条与零好感度数值暴露',
     domain: 'surface_continent',
     weatherId: 'clear_radiant_breeze',
@@ -550,7 +538,7 @@ export const V19_SHOWCASE_PRESETS_16 = Object.freeze([
     number: '15',
     id: 'v19_15_bg3_tactical_combat_cutaway_and_spell_vfx',
     presetId: 'v19_15_bg3_tactical_combat_cutaway_and_spell_vfx',
-    titleZh: '博德之门3战术俯仰战斗视角、多层酒楼剖切与八学派防过曝法术特效',
+    titleZh: '战术俯仰战斗视角与多层酒楼剖切',
     subtitleZh: '上层屋顶0.15半透明剖切、贴地阶梯微体素移动射程环与四阶段火球冰锥点光源',
     domain: 'surface_continent',
     weatherId: 'clear_radiant_breeze',
@@ -565,7 +553,7 @@ export const V19_SHOWCASE_PRESETS_16 = Object.freeze([
     number: '16',
     id: 'v19_16_multiplayer_4peer_coop_and_royal_prison',
     presetId: 'v19_16_multiplayer_4peer_coop_and_royal_prison',
-    titleZh: '王城铁栅大牢吊闸广场四名联机队友盛装四重奏合奏与联机状态胶囊',
+    titleZh: '王城广场四人盛装合奏与联机同行',
     subtitleZh: '四套差异捏脸与36色精染华服同框、四件三维乐器合奏同步与紧凑房间胶囊',
     domain: 'surface_continent',
     weatherId: 'clear_radiant_breeze',
@@ -745,6 +733,8 @@ export {
   WardrobeFashionAndDyeSystem3D,
   InteractiveNpcDialogueDirector,
   SPECIALIZED_CIVIC_COMMERCIAL_BUILDINGS_12,
+  PackWorldHydrator,
+  resolveCulturalHydrationProfile,
 };
 
 export const V19_WORLD_DOMAINS = Object.freeze({
@@ -1858,6 +1848,9 @@ function buildCausalKingdomSettlementSeeds(macroGraph) {
       nameZh: sanitizeSpacedMiddleDot(item.nameZh || item.name),
       nameEn: item.nameEn || '',
       polityId,
+      subtype: item.subtype || null,
+      isRoyalCapital: isCap,
+      isCanonicalMacroAnchor: true,
       settlementType: isCap && item.settlementType !== 'border_citadel'
         ? SETTLEMENT_TYPES.GRAND_CITY
         : (item.settlementType || SETTLEMENT_TYPES.VILLAGE),
@@ -2478,6 +2471,22 @@ export class UnifiedOpenWorldDirector {
 
     // Wire Unified Multi-Elevation NavGrid3D + Ladders (including Scenic Bridges/Wharves, Hostile Strongholds & Fishing Piers)
     this._installUnifiedNavGridHooks();
+
+    // 6B-2. Lazy Track C Asset Pack World Hydrator (60m cultural buildings, trees/flowers, street props & plaza NPCs)
+    this._activeBirthHydrationContext = options.startingRegionContext || options.birthContext || null;
+    this.packWorldHydrator =
+      options.enablePackWorldHydrator === false
+        ? null
+        : options.packWorldHydrator ||
+          new PackWorldHydrator({
+            scene: this.scene,
+            seed: this.seed,
+            hydrationRadiusM: Number(options.packHydrationRadiusM ?? 60.0),
+            unloadRadiusM: Number(options.packUnloadRadiusM ?? 96.0),
+            sampleGroundY: (wx, wz) => this.getWalkableY(wx, wz),
+            getExclusionBoxes: (ax, az, radM) => this._collectPackHydratorExclusionBoxes(ax, az, radM),
+          });
+    this.packHydrator = this.packWorldHydrator;
 
     // 6C. Live 4-Tier Road Caravan Traffic Director (4 Polity Wagons + 2~3 Grey-Eared Pack Donkey Trains)
     this.liveCaravanDirector =
@@ -5085,7 +5094,7 @@ export class UnifiedOpenWorldDirector {
           isGourmetCampPot: Boolean(spec.isGourmetSafeHouse || spec.hasOutdoorCampPot),
           recipeNameZh:
             spec.id === 'monster_gourmet_safe_camp_lodge'
-              ? '迷宫饭什锦亚龙熏肉大铁锅浓汤'
+              ? '深井什锦亚龙熏肉大铁锅浓汤'
               : '地下村落暖胃菌菇炖锅',
         },
         cameraVantage: {
@@ -5215,7 +5224,7 @@ export class UnifiedOpenWorldDirector {
           z: Number(((fd.entranceSpawnPos?.z ?? origin.z) + 3.2).toFixed(2)),
           houseId: 'entrance_camp_pot',
           houseNameZh: '迷宫前哨野炊铁锅',
-          recipeNameZh: '迷宫饭什锦亚龙熏肉大铁锅浓汤',
+          recipeNameZh: '深井什锦亚龙熏肉大铁锅浓汤',
         };
 
     let castSpawn = null;
@@ -5926,7 +5935,7 @@ export class UnifiedOpenWorldDirector {
           houseId: h.id,
           houseArchetypeId: h.archetypeId,
           houseNameZh: h.nameZh,
-          recipeNameZh: h.campPotAnchor.recipeNameZh || '迷宫饭什锦亚龙熏肉大铁锅浓汤',
+          recipeNameZh: h.campPotAnchor.recipeNameZh || '深井什锦亚龙熏肉大铁锅浓汤',
           x: h.campPotAnchor.x,
           y: h.campPotAnchor.y,
           z: h.campPotAnchor.z,
@@ -7215,7 +7224,7 @@ export class UnifiedOpenWorldDirector {
         legacyAliasIds: ['labyrinth_mechanical_stone_gate_entrance', 'labyrinth_mechanical_stone_gate'],
         dimensionId: 'overworld_labyrinth_mechanical_monument',
         dimensionZh: '大世界迷宫巨型齿轮符文机关石门地面入口',
-        title: '艾恩葛朗特迷宫巨型青铜齿轮与浮空符文石环机关石门入口',
+        title: '百层深井巨型青铜齿轮与浮空符文石环机关石门入口',
         rawX: mechanicalLabyrinthGate.x,
         rawZ: mechanicalLabyrinthGate.z,
         camOffsetX: 22,
@@ -7262,7 +7271,7 @@ export class UnifiedOpenWorldDirector {
         legacyAliasIds: ['druid_living_sanctuary_and_nocturnal_firefly_den', 'druid_sanctuary_nocturnal_firefly_den'],
         dimensionId: 'nocturnal_firefly_owl_ecology_and_habitat_den',
         dimensionZh: '夜间萤火虫猫头鹰昼夜生态与林间三维伴生灵兽巢穴',
-        title: '古橡翡翠德鲁伊活木根拱圣所、三维灵兽巢穴与夜行萤火猫头鹰林海',
+        title: '古橡翡翠德鲁伊活木根拱圣所、林间灵兽巢穴与夜行萤火猫头鹰林海',
         rawX: druidSanctuary.x,
         rawZ: druidSanctuary.z,
         camOffsetX: 30,
@@ -8765,6 +8774,55 @@ export class UnifiedOpenWorldDirector {
           this.discoveredLocationIds.add(spec.id);
         }
       }
+    }
+    const fpAnchor =
+      this.macroGraph?.anchorMap?.get?.('hub_grand_freeport') ||
+      (this.macroGraph?.neutralFactionEnclaves || []).find(
+        (e) => e.id === 'enclave_caravan_greysail_cove_port' || e.hubId === 'hub_grand_freeport'
+      ) ||
+      null;
+    if (fpAnchor && !combined.some((loc) => loc.id === 'hub_grand_freeport')) {
+      const fpY = Number.isFinite(fpAnchor.y) ? fpAnchor.y : Number(fpAnchor.baseY ?? 5.5);
+      combined.push({
+        id: 'hub_grand_freeport',
+        legacyEnclaveId: 'enclave_caravan_greysail_cove_port',
+        nameZh: '灰帆自由港',
+        nameEn: 'Greysail Grand Freeport',
+        sourceType: 'grand_neutral_freeport',
+        category: 'grand_city',
+        settlementType: 'grand_city',
+        tier: 5,
+        polityId: 'greyharbor',
+        polityName: '灰帆商盟中立自由港',
+        prosperityState: 'flourishing',
+        prosperityLabelZh: '百帆繁盛',
+        bannerColorHex: 0x2b6cb0,
+        factionId: 'wayfarer_guild',
+        biome: 'coast_harbor',
+        biomeKey: 'coast_harbor',
+        icon: 'icon_anchor',
+        x: Number(fpAnchor.x ?? 25),
+        y: fpY,
+        z: Number(fpAnchor.z ?? 765),
+        baseY: fpY,
+        worldPos: { x: Number(fpAnchor.x ?? 25), y: fpY, z: Number(fpAnchor.z ?? 765) },
+        radius: Number(fpAnchor.radius ?? 110),
+        footprintRadius: Number(fpAnchor.radius ?? 110),
+        discoveredOnStart: true,
+        hiddenOnStart: false,
+        hiddenUntilQuestFlag: null,
+        description: '长湾中立自由海港，汇聚九大街区、王家拍卖长廊、总冒险者公会与远洋云泊栈。',
+        lore: '四王盟约共护的自由贸易海港与跨世界旅人枢纽。',
+        pois: [],
+        floors: [],
+        stairsAndLadders: [],
+        npcs: [],
+        encounters: [],
+        props: [],
+        proceduralSpec: null,
+        complex: null,
+      });
+      this.discoveredLocationIds.add('hub_grand_freeport');
     }
     this._masterLocations = combined;
     if (this.horizonSkirt && typeof this.horizonSkirt.setSettlementExclusions === 'function') {
@@ -12090,7 +12148,7 @@ export class UnifiedOpenWorldDirector {
 
     if (this.kingdomDirector) {
       const kRadius = isFastPrime
-        ? 36.0
+        ? 125.0
         : typeof opts.radius === 'number'
           ? Math.max(opts.radius, profile.kingdomPrimeRadiusM)
           : profile.kingdomPrimeRadiusM;
@@ -12213,6 +12271,7 @@ export class UnifiedOpenWorldDirector {
 
     this._syncPatrolRigsNearFocus(this._focusX, this._focusZ, 0.016, this._elapsed);
     this._syncNeutralEnclaveInhabitantRigsNearFocus(this._focusX, this._focusZ, 0.016, this._elapsed);
+    this._hydratePackWorldAround(this._focusX, this._focusZ, opts);
     this._syncLoadedWorldClusterRootGroups();
     this._raycastCacheDirty = true;
     this.spatialHeightCache?.notifyStructureChanged();
@@ -12233,6 +12292,7 @@ export class UnifiedOpenWorldDirector {
       loadedCreatureDens: this.neutralEnclaveDirector?.loadedDens.size ?? 0,
       loadedOutskirtsProps: this.loadedOutskirtsProps.size,
       loadedRegionalFacilities: this.loadedRegionalFacilities.size,
+      packWorldHydrator: this.packWorldHydrator ? this.packWorldHydrator.getStats() : null,
       hostileDomainStatus: this.getCurrentHostileDomainStatus(),
       loadedWonders: this.loadedWonders.size,
       loadedRoadsidePois: this.proceduralRoadside?.loadedPois.size ?? 0,
@@ -12261,6 +12321,117 @@ export class UnifiedOpenWorldDirector {
       delete forwardedOpts.radius;
     }
     return this.primeAround(wx, wz, chunkRadius, forwardedOpts);
+  }
+
+  _collectPackHydratorExclusionBoxes(ax, az, radM = 65.0) {
+    const boxes = [];
+    const maxR = radM + 18.0;
+    if (this.kingdomDirector) {
+      for (const s of this.kingdomDirector.settlements || []) {
+        if (!s || !s.worldPos) continue;
+        if (Math.hypot(s.worldPos.x - ax, s.worldPos.z - az) > maxR + (s.footprintRadius || 48)) continue;
+        const sBoxes = Array.isArray(s.worldExclusionBoxes) ? s.worldExclusionBoxes : [];
+        for (let i = 0; i < sBoxes.length; i += 1) {
+          const b = sBoxes[i];
+          if (b && typeof b.minX === 'number') boxes.push(b);
+        }
+      }
+    }
+    return boxes;
+  }
+
+  _resolvePackHydrationContextAt(wx, wz, opts = {}) {
+    const explicitCtx = opts?.startingRegionContext || opts?.hydrationContext || this._activeBirthHydrationContext || null;
+    // Preserve (0,0) Mill Gorge legacy hero diorama unless explicitly forced
+    if (!opts?.forceHydratePlaza && wx * wx + wz * wz < 1296.0) {
+      return null;
+    }
+
+    let bestSite = null;
+    let bestDist = Infinity;
+    const consider = (id, x, z, polityId, subtype, macroZone, radius = 45) => {
+      if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+      if (id === 'anchor_mill_gorge') return;
+      const d = Math.hypot(wx - x, wz - z);
+      const reach = Math.max(76.0, (Number(radius) || 40) + 28.0);
+      if (d <= reach && d < bestDist) {
+        bestDist = d;
+        bestSite = { id, x, z, polityId, subtype, macroZone };
+      }
+    };
+
+    if (this.kingdomDirector?.settlements) {
+      for (const s of this.kingdomDirector.settlements) {
+        consider(s.id, s.worldPos?.x, s.worldPos?.z, s.polityId, s.subtype, s.causalGeography?.macroZone, s.footprintRadius);
+      }
+    }
+    if (this.macroGraph?.macroSettlementPlacements) {
+      for (const m of this.macroGraph.macroSettlementPlacements) {
+        consider(m.id, m.x, m.z, m.polityId, m.subtype, m.macroZone, m.radius);
+      }
+    }
+    if (this.macroGraph?.neutralFactionEnclaves) {
+      for (const e of this.macroGraph.neutralFactionEnclaves) {
+        consider(e.id || e.enclaveId, e.x, e.z, e.polityId || e.factionId, e.architectureMorphology, e.macroZone, e.radius);
+      }
+    }
+    if (this.neutralEnclaveDirector?.enclaves) {
+      for (const e of this.neutralEnclaveDirector.enclaves) {
+        consider(e.enclaveId || e.id, e.x, e.z, e.factionId, e.archetypeId, null, e.outskirtsRadiusM);
+      }
+    }
+
+    if (!bestSite && !explicitCtx && !opts?.forceHydratePlaza && !opts?.raceId && !opts?.homelandId && !opts?.isGrandFreeport) {
+      return null;
+    }
+
+    return {
+      settlementId: opts?.settlementId || bestSite?.id || explicitCtx?.settlementId || null,
+      polityId: opts?.polityId || bestSite?.polityId || explicitCtx?.polityId || null,
+      subtype: opts?.subtype || bestSite?.subtype || null,
+      macroZone: opts?.macroZone || bestSite?.macroZone || null,
+      raceId: opts?.raceId || explicitCtx?.raceId || null,
+      homelandId: opts?.homelandId || explicitCtx?.homelandId || null,
+      districtId: opts?.districtId || explicitCtx?.districtId || null,
+      isGrandFreeport: Boolean(
+        opts?.isGrandFreeport ||
+          String(bestSite?.id || '').includes('greysail') ||
+          String(opts?.settlementId || '').includes('freeport')
+      ),
+      plazaCenterX: bestSite ? bestSite.x : wx,
+      plazaCenterZ: bestSite ? bestSite.z : wz,
+    };
+  }
+
+  _hydratePackWorldAround(wx, wz, opts = {}) {
+    if (!this.packWorldHydrator || this.packWorldHydrator.isDisposed) return null;
+    if (this._currentWorldDomain !== V19_WORLD_DOMAINS.SURFACE_CONTINENT) return null;
+    const ctx = this._resolvePackHydrationContextAt(wx, wz, opts);
+    const wy = this.getWalkableY(wx, wz);
+    if (!ctx) {
+      this.packWorldHydrator.pruneDistantZones(wx, wz);
+      return null;
+    }
+    const zone = this.packWorldHydrator.hydrateAroundWorldPos({ x: wx, y: wy, z: wz }, ctx, opts);
+    this._raycastCacheDirty = true;
+    return zone;
+  }
+
+  async primePackPlazaAround(wx, wz, options = {}) {
+    if (!this.packWorldHydrator || this.packWorldHydrator.isDisposed) return null;
+    this.packWorldHydrator.ensureSceneMounted?.(this.scene);
+    if (options?.startingRegionContext) {
+      this._activeBirthHydrationContext = options.startingRegionContext;
+    }
+    const ctx = this._resolvePackHydrationContextAt(wx, wz, {
+      ...options,
+      forceHydratePlaza: true,
+    });
+    const wy = this.getWalkableY(wx, wz);
+    const zone = await this.packWorldHydrator.primeSpawnPlaza({ x: wx, y: wy, z: wz }, ctx || options, options);
+    this._raycastCacheDirty = true;
+    this._captureOwnedSceneChildren();
+    return zone;
   }
 
   /**
@@ -12969,6 +13140,11 @@ export class UnifiedOpenWorldDirector {
     this.scheduler.runFrame(frameId, safeDt, tickCtx);
     this._activeTickContext = null;
 
+    if (this.packWorldHydrator && !isInteriorIsolated && !isSubterraneanIsolated) {
+      const hydCtx = this._resolvePackHydrationContextAt(focusX, focusZ, v19Context || {});
+      this.packWorldHydrator.tick(safeDt, { x: focusX, y: focusY, z: focusZ }, hydCtx);
+    }
+
     return this.getStreamingStats();
   }
 
@@ -13159,6 +13335,7 @@ export class UnifiedOpenWorldDirector {
       worldClusterCulling: this.getWorldClusterCullingStats(),
       totalFaunaPopulation: faunaSummary?.totalPopulation ?? 0,
       materializedFaunaRigs: faunaSummary?.materializedRigs ?? 0,
+      packWorldHydrator: this.packWorldHydrator ? this.packWorldHydrator.getStats() : null,
       totalLocations: this._masterLocations.length,
     };
   }
@@ -13782,6 +13959,9 @@ export class UnifiedOpenWorldDirector {
     }
     if (this.liveCaravanDirector && typeof this.liveCaravanDirector.dispose === 'function') {
       this.liveCaravanDirector.dispose();
+    }
+    if (this.packWorldHydrator && typeof this.packWorldHydrator.dispose === 'function') {
+      this.packWorldHydrator.dispose();
     }
     if (this.kingdomDirector && typeof this.kingdomDirector.dispose === 'function') {
       this.kingdomDirector.dispose();
