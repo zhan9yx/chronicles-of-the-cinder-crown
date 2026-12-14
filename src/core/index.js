@@ -107,3 +107,12 @@ export {
   RewardCatalog,
   createDefaultRewardCatalog,
 } from './RewardCatalog.js';
+
+export {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  computeCornerAOIndex,
+  packColorHex,
+  lerpColorHex,
+  shadeColorHex,
+} from './VoxelCraftKernel.js';
