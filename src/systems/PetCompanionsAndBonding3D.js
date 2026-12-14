@@ -43,6 +43,10 @@ import {
   enforcePairwiseCompanionRepulsionXZ,
 } from './MountingAndAerialFlight3D.js';
 import {
+  LocalAvoidanceSolver,
+  AVOIDANCE_PRIORITY,
+} from '../physics/LocalAvoidance.js';
+import {
   MAT_MATTE,
   MAT_METAL,
   MAT_EMISSIVE,
@@ -90,6 +94,22 @@ const SafeTameablePetArchetypeBase = resolveSafePetBaseClass();
 export const PET_VOXEL_SIZE = 0.024;
 export const PET_BED_VOXEL_SIZE = 0.03;
 export const PET_GIFT_VOXEL_SIZE = 0.018;
+
+export const PET_FORMATION_MODES = Object.freeze({
+  FLANK: 'flank',
+  SINGLE_FILE: 'single_file',
+});
+
+export const PET_FLANK_DISTANCE_BOUNDS_M = Object.freeze({
+  minM: 1.10,
+  maxM: 1.80,
+});
+
+export const PET_SAFE_REJOIN_DISTANCE_BOUNDS_M = Object.freeze({
+  minM: 2.00,
+  maxM: 3.50,
+  triggerDistM: 14.5,
+});
 
 export const PET_BEHAVIOR_STATES = Object.freeze({
   WILD_WARY: 'wild_wary',
@@ -1740,11 +1760,63 @@ export class PetCompanionDirector3D {
     this.getWaterSurfaceHeight =
       typeof options.getWaterSurfaceHeight === 'function' ? options.getWaterSurfaceHeight : () => null;
 
+    this.canOccupy =
+      typeof options.canOccupy === 'function'
+        ? options.canOccupy
+        : typeof options.isWalkable === 'function'
+          ? options.isWalkable
+          : null;
+    this.walls = Array.isArray(options.walls) ? [...options.walls] : [];
+    this.doorways = Array.isArray(options.doorways) ? [...options.doorways] : [];
+    this.worldBounds = options.worldBounds || null;
+    this.rejoinTriggerDistM = Math.max(
+      6.0,
+      Number(options.rejoinTriggerDistM ?? PET_SAFE_REJOIN_DISTANCE_BOUNDS_M.triggerDistM)
+    );
+    this.strictDuplicateTick = Boolean(options.strictDuplicateTick);
+    this.lastFrameId = null;
+
+    this.localAvoidance =
+      options.localAvoidance instanceof LocalAvoidanceSolver
+        ? options.localAvoidance
+        : new LocalAvoidanceSolver({
+            cellSizeM: 2.0,
+            maxVerticalSeparationM: 1.20,
+            constraintIterations: 3,
+          });
+
+    this._telemetry = {
+      framesUpdated: 0,
+      duplicateTicksSkipped: 0,
+      safeRejoins: 0,
+      singleFileSwitches: 0,
+      directFootTeleports: 0,
+    };
+
     this.wildEncounters = new Map();
     this.adoptedPets = new Map();
     this.leasedPremisesAssignments = new Map();
     this.activeFollowingPetIds = new Set();
     this._idSeq = 1;
+  }
+
+  getSimulationTelemetry() {
+    return {
+      ...this._telemetry,
+      lastFrameId: this.lastFrameId,
+      adoptedPetsCount: this.adoptedPets.size,
+      localAvoidance: this.localAvoidance.getTelemetry(),
+    };
+  }
+
+  resetSimulationTelemetry() {
+    this._telemetry.framesUpdated = 0;
+    this._telemetry.duplicateTicksSkipped = 0;
+    this._telemetry.safeRejoins = 0;
+    this._telemetry.singleFileSwitches = 0;
+    this._telemetry.directFootTeleports = 0;
+    this.lastFrameId = null;
+    this.localAvoidance.resetTelemetry();
   }
 
   _nextId(prefix) {
@@ -1937,6 +2009,10 @@ export class PetCompanionDirector3D {
       stationaryIdleTimer: 0,
       animClock: 0,
       orbitAngle: 0,
+      formationMode: PET_FORMATION_MODES.FLANK,
+      lastFormationTarget: null,
+      lastSafeRejoin: null,
+      _stuckTimerSec: 0,
       lastFieldDiscovery: null,
     };
 
@@ -2400,12 +2476,258 @@ export class PetCompanionDirector3D {
    * 5D. Per-Frame 3D Joint Kinematics & Multi-Environment Update
    * ---------------------------------------------------------------------- */
 
+  _isPetPointWalkable(pet, species, wx, wz, refY, context = {}) {
+    if (!Number.isFinite(wx) || !Number.isFinite(wz)) return false;
+    const petRadius = Number(pet?.capsuleRadius ?? species?.capsuleRadiusM ?? 0.30);
+    const floorId = Number(context?.floorId ?? context?.activeFloor ?? 0);
+    const domainId = Number.isInteger(context?.domainId) ? context.domainId : 0;
+    const customCheck = context?.canOccupy || context?.isWalkable || this.canOccupy || null;
+
+    const wallOk = this.localAvoidance.isPositionWalkable(
+      { x: wx, y: refY, z: wz, radius: petRadius, floorId, domainId, petInstanceId: pet?.petInstanceId },
+      wx,
+      wz,
+      {
+        walls: context?.walls || this.walls,
+        worldBounds: context?.worldBounds || this.worldBounds,
+        canOccupy: typeof customCheck === 'function' ? (_a, x, z) => Boolean(customCheck(x, z, pet)) : null,
+      }
+    );
+    if (!wallOk) return false;
+
+    const gy = this.getTerrainHeight(wx, wz);
+    if (!Number.isFinite(gy)) return false;
+    const maxStep = Math.max(0.45, Number(context?.maxStepHeightM ?? 1.35));
+    if (Number.isFinite(refY) && Math.abs(gy - refY) > maxStep) {
+      return false;
+    }
+
+    if (!species?.swimCapable) {
+      const wy = context?.waterSurfaceY ?? this.getWaterSurfaceHeight(wx, wz);
+      if (Number.isFinite(wy) && wy - gy > 0.38) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  _detectNarrowPassageOrDoorway(playerPos, playerYaw, playerY, context = {}) {
+    if (context?.isNarrowPassage === true || context?.inDoorway === true || context?.singleFileMode === true) {
+      return true;
+    }
+    if (Number.isFinite(Number(context?.corridorWidthM)) && Number(context.corridorWidthM) < 2.5) {
+      return true;
+    }
+    const px = Number(playerPos.x) || 0;
+    const pz = Number(playerPos.z) || 0;
+
+    const dk = context?.doorwayKeepout;
+    if (dk && Number.isFinite(Number(dk.x)) && Number.isFinite(Number(dk.z))) {
+      const dDoor = Math.hypot(px - Number(dk.x), pz - Number(dk.z));
+      if (dDoor <= Math.max(2.2, Number(dk.clearRadiusM ?? 2.6))) {
+        return true;
+      }
+    }
+
+    const portals = context?.doorways || this.doorways;
+    if (Array.isArray(portals)) {
+      for (let i = 0; i < portals.length; i += 1) {
+        const p = portals[i];
+        const dx = px - Number(p.x ?? p.center?.x ?? 0);
+        const dz = pz - Number(p.z ?? p.center?.z ?? 0);
+        const width = Number(p.width ?? 1.6);
+        if (width <= 2.5 && dx * dx + dz * dz <= 2.8 * 2.8) {
+          return true;
+        }
+      }
+    }
+
+    // Spatial lateral wall/cliff clearance probe at +/- 1.15m beside owner
+    const rightX = Math.cos(playerYaw);
+    const rightZ = -Math.sin(playerYaw);
+    const dummySpecies = { capsuleRadiusM: 0.28, swimCapable: true };
+    const leftClear =
+      this._isPetPointWalkable(null, dummySpecies, px - rightX * 1.15, pz - rightZ * 1.15, playerY, context) &&
+      this._isPetPointWalkable(null, dummySpecies, px - rightX * 0.72, pz - rightZ * 0.72, playerY, context);
+    const rightClear =
+      this._isPetPointWalkable(null, dummySpecies, px + rightX * 1.15, pz + rightZ * 1.15, playerY, context) &&
+      this._isPetPointWalkable(null, dummySpecies, px + rightX * 0.72, pz + rightZ * 0.72, playerY, context);
+
+    return !leftClear && !rightClear;
+  }
+
+  _resolveElasticCompanionSlot(pet, species, slotIdx, playerPos, playerYaw, playerY, narrowMode, context = {}) {
+    const px = Number(playerPos.x) || 0;
+    const pz = Number(playerPos.z) || 0;
+    const fwdX = Math.sin(playerYaw);
+    const fwdZ = Math.cos(playerYaw);
+    const rightX = Math.cos(playerYaw);
+    const rightZ = -Math.sin(playerYaw);
+
+    const toWorld = (rOff, fOff) => ({
+      x: px + rightX * rOff + fwdX * fOff,
+      z: pz + rightZ * rOff + fwdZ * fOff,
+      rightM: rOff,
+      forwardM: fOff,
+    });
+
+    if (narrowMode) {
+      // Trailing single-file formation directly behind owner (slot 0 at 1.32m in [1.10, 1.80])
+      const fOff = -1.32 - slotIdx * 0.92;
+      const cand = toWorld(0.0, fOff);
+      if (this._isPetPointWalkable(pet, species, cand.x, cand.z, playerY, context)) {
+        return { ...cand, mode: PET_FORMATION_MODES.SINGLE_FILE };
+      }
+    }
+
+    // Canonical left-rear / right-rear elastic flank anchors strictly within [1.10m, 1.80m]
+    const hasLeftRearDonkey = Boolean(context?.packDonkeyPos && Number.isFinite(Number(context.packDonkeyPos.x)));
+    let rightM;
+    let forwardM;
+    if (slotIdx === 0) {
+      rightM = 0.96;
+      forwardM = -0.88; // radial = 1.302m
+    } else if (slotIdx === 1) {
+      if (hasLeftRearDonkey) {
+        rightM = 1.16;
+        forwardM = -1.24; // radial = 1.698m
+      } else {
+        rightM = -0.96;
+        forwardM = -0.98; // radial = 1.372m
+      }
+    } else if (slotIdx === 2) {
+      rightM = 0.62;
+      forwardM = -1.56; // radial = 1.679m
+    } else if (slotIdx === 3) {
+      rightM = -0.62;
+      forwardM = -1.62; // radial = 1.735m
+    } else {
+      rightM = (slotIdx % 2 === 0 ? 1 : -1) * 0.52;
+      forwardM = -1.65 - (slotIdx - 3) * 0.85;
+    }
+
+    const primary = toWorld(rightM, forwardM);
+    if (this._isPetPointWalkable(pet, species, primary.x, primary.z, playerY, context)) {
+      return { ...primary, mode: PET_FORMATION_MODES.FLANK };
+    }
+
+    // Try mirrored opposite rear-flank anchor before falling back to trailing single-file
+    const mirrored = toWorld(-rightM, forwardM);
+    if (this._isPetPointWalkable(pet, species, mirrored.x, mirrored.z, playerY, context)) {
+      return { ...mirrored, mode: PET_FORMATION_MODES.FLANK };
+    }
+
+    const singleFileFallback = toWorld(0.0, -1.32 - slotIdx * 0.90);
+    if (this._isPetPointWalkable(pet, species, singleFileFallback.x, singleFileFallback.z, playerY, context)) {
+      return { ...singleFileFallback, mode: PET_FORMATION_MODES.SINGLE_FILE };
+    }
+
+    // Radial rear fan scan within [1.20m, 1.78m]
+    const scanAngles = [Math.PI, Math.PI + 0.55, Math.PI - 0.55, Math.PI + 1.05, Math.PI - 1.05];
+    for (let a = 0; a < scanAngles.length; a += 1) {
+      const worldAng = playerYaw + scanAngles[a];
+      const cx = px + Math.sin(worldAng) * 1.35;
+      const cz = pz + Math.cos(worldAng) * 1.35;
+      if (this._isPetPointWalkable(pet, species, cx, cz, playerY, context)) {
+        return {
+          x: cx,
+          z: cz,
+          rightM: 0,
+          forwardM: -1.35,
+          mode: PET_FORMATION_MODES.SINGLE_FILE,
+        };
+      }
+    }
+
+    return { ...singleFileFallback, mode: PET_FORMATION_MODES.SINGLE_FILE };
+  }
+
+  _findValidatedRearRejoinPoint(pet, species, playerPos, playerYaw, playerY, slotIdx, activeObstacles, context = {}) {
+    const px = Number(playerPos.x) || 0;
+    const pz = Number(playerPos.z) || 0;
+    const radii = [2.40, 2.80, 2.15, 3.15, 3.42];
+    const sideSign = slotIdx % 2 === 0 ? 1 : -1;
+    const relRearAngles = [
+      Math.PI + sideSign * 0.36,
+      Math.PI - sideSign * 0.36,
+      Math.PI,
+      Math.PI + sideSign * 0.75,
+      Math.PI - sideSign * 0.75,
+      Math.PI + sideSign * 1.12,
+      Math.PI - sideSign * 1.12,
+      Math.PI + sideSign * 1.52,
+      Math.PI - sideSign * 1.52,
+      0.0,
+    ];
+
+    for (let a = 0; a < relRearAngles.length; a += 1) {
+      const ang = playerYaw + relRearAngles[a];
+      const sinA = Math.sin(ang);
+      const cosA = Math.cos(ang);
+      for (let rIdx = 0; rIdx < radii.length; rIdx += 1) {
+        const rad = radii[rIdx];
+        const cx = px + sinA * rad;
+        const cz = pz + cosA * rad;
+        const dOwner = Math.hypot(cx - px, cz - pz);
+        if (
+          dOwner < PET_SAFE_REJOIN_DISTANCE_BOUNDS_M.minM - 1e-4 ||
+          dOwner > PET_SAFE_REJOIN_DISTANCE_BOUNDS_M.maxM + 1e-4
+        ) {
+          continue;
+        }
+        if (!this._isPetPointWalkable(pet, species, cx, cz, playerY, context)) {
+          continue;
+        }
+        let clearOfPeers = true;
+        for (let o = 0; o < activeObstacles.length; o += 1) {
+          const obs = activeObstacles[o];
+          if (obs._isOwner) continue;
+          if (Math.hypot(cx - obs.x, cz - obs.z) < 0.85) {
+            clearOfPeers = false;
+            break;
+          }
+        }
+        if (!clearOfPeers) continue;
+
+        const gy = this.getTerrainHeight(cx, cz);
+        return {
+          x: cx,
+          y: gy,
+          z: cz,
+          distToPlayerM: Number(dOwner.toFixed(3)),
+        };
+      }
+    }
+    return null;
+  }
+
   update(dt = 0.016, context = {}) {
-    const safeDt = Math.min(0.1, Math.max(0.0001, Number(dt) || 0.016));
-    const playerPos = context.playerPos || { x: 0, y: 0, z: 0 };
-    const playerYaw = Number(context.playerYaw) || 0;
-    const playerSpeed = Number(context.playerSpeed) || 0;
-    const sailingShip = context.sailingShipState || null;
+    const hasCtx = context !== null && typeof context === 'object';
+    const frameId = hasCtx ? (context.frameId ?? context.tickId ?? null) : null;
+    const strictDup = Boolean(hasCtx ? (context.strictDuplicateTick ?? this.strictDuplicateTick) : this.strictDuplicateTick);
+
+    if (frameId !== null && frameId !== undefined) {
+      if (this.lastFrameId === frameId) {
+        this._telemetry.duplicateTicksSkipped += 1;
+        if (strictDup) {
+          throw new Error(`DUPLICATE_PET_DIRECTOR_TICK: frameId=${String(frameId)}`);
+        }
+        return { skippedDuplicateTick: true, frameId };
+      }
+      this.lastFrameId = frameId;
+    }
+
+    const rawDt = Number(dt);
+    const safeDt = Number.isFinite(rawDt) ? Math.min(0.25, Math.max(0.0, rawDt)) : 0.016;
+    this._telemetry.framesUpdated += 1;
+
+    const playerPos = (hasCtx && context.playerPos) ? context.playerPos : { x: 0, y: 0, z: 0 };
+    const playerYaw = Number(hasCtx ? context.playerYaw : 0) || 0;
+    const playerSpeed = Math.max(0, Number(hasCtx ? context.playerSpeed : 0) || 0);
+    const sailingShip = hasCtx ? (context.sailingShipState || null) : null;
+    const playerY = Number.isFinite(Number(playerPos.y))
+      ? Number(playerPos.y)
+      : this.getTerrainHeight(Number(playerPos.x) || 0, Number(playerPos.z) || 0);
 
     for (const enc of this.wildEncounters.values()) {
       enc.animClock += safeDt;
@@ -2415,17 +2737,18 @@ export class PetCompanionDirector3D {
     const activeFollowingList = Array.from(this.adoptedPets.values()).filter(
       (p) => !p.leasedPremisesId && !p.indoorVenueState && !p.sailingShipAssignment && !sailingShip?.active
     );
-    const formationPlan =
-      activeFollowingList.length > 0
+
+    const avianPlan =
+      activeFollowingList.some((p) => getPetSpeciesArchetype(p.speciesId)?.shoulderPerchCapable)
         ? solveCompanionEntourageFormation3D({
             leaderPos: playerPos,
             leaderYaw: playerYaw,
             leaderSpeed: playerSpeed,
-            isMounted: context.isMounted !== false,
-            packDonkey: Boolean(context.packDonkeyPos),
-            doorwayKeepout: context.doorwayKeepout || null,
+            isMounted: context?.isMounted !== false,
+            packDonkey: Boolean(context?.packDonkeyPos),
+            doorwayKeepout: context?.doorwayKeepout || null,
             getGroundHeight: this.getTerrainHeight,
-            minSeparationM: context.minEntourageSeparationM || ENTOURAGE_MIN_PAIRWISE_SEPARATION_M,
+            minSeparationM: context?.minEntourageSeparationM || ENTOURAGE_MIN_PAIRWISE_SEPARATION_M,
             pets: activeFollowingList.map((p) => ({
               id: p.petInstanceId,
               speciesId: p.speciesId,
@@ -2437,36 +2760,39 @@ export class PetCompanionDirector3D {
           })
         : null;
 
+    const narrowMode =
+      activeFollowingList.length > 0
+        ? this._detectNarrowPassageOrDoorway(playerPos, playerYaw, playerY, context)
+        : false;
+
     const placedGroundPetObstacles = [];
+    const activeGroundPetRecords = [];
     let companionSlotIdx = 0;
+
     for (const pet of this.adoptedPets.values()) {
       pet.animClock += safeDt;
       const species = getPetSpeciesArchetype(pet.speciesId);
       const rig = pet.meshGroup.userData.petRig;
       resetRigNeutralPose(rig);
 
-      // 1. Leased cabin/shop homestay guard & customer-welcoming state
       if (pet.leasedPremisesId && pet.leasedPremisesBedPos) {
         this._updateLeasedPremisesPet(pet, species, rig, safeDt, playerPos);
         pet.meshGroup.updateMatrixWorld(true);
         continue;
       }
 
-      // 1B. Indoor banquet table-side rest or cottage cushion nap while large mounts stay hitched outside
       if (pet.indoorVenueState) {
         this._updateIndoorVenuePet(pet, species, rig, safeDt, playerPos);
         pet.meshGroup.updateMatrixWorld(true);
         continue;
       }
 
-      // 2. Sailing ship bow lookout / shipside otter swim / falcon sea recon
       if (pet.sailingShipAssignment || sailingShip?.active) {
         this._updateShipboardPet(pet, species, rig, safeDt, sailingShip || pet.sailingShipAssignment);
         pet.meshGroup.updateMatrixWorld(true);
         continue;
       }
 
-      // 3. Shoulder-perched or right-shoulder +2.2m gliding raptors & owls
       if (species.shoulderPerchCapable || species.locomotionClass === 'avian_raptor') {
         if (
           pet.behaviorState !== PET_BEHAVIOR_STATES.PERCH_SHOULDER &&
@@ -2482,13 +2808,30 @@ export class PetCompanionDirector3D {
           playerPos,
           playerYaw,
           playerSpeed,
-          formationPlan?.petTargetsById?.[pet.petInstanceId] || null
+          avianPlan?.petTargetsById?.[pet.petInstanceId] || null
         );
         pet.meshGroup.updateMatrixWorld(true);
         continue;
       }
 
-      // 4. Terrestrial / Amphibious / Walking-Shroom Staggered Right-Flank 1.6m Follow & Pairwise Repulsion
+      const elasticSlot = this._resolveElasticCompanionSlot(
+        pet,
+        species,
+        companionSlotIdx,
+        playerPos,
+        playerYaw,
+        playerY,
+        narrowMode,
+        context
+      );
+      if (pet.formationMode !== elasticSlot.mode) {
+        if (elasticSlot.mode === PET_FORMATION_MODES.SINGLE_FILE) {
+          this._telemetry.singleFileSwitches += 1;
+        }
+        pet.formationMode = elasticSlot.mode;
+      }
+      pet.lastFormationTarget = elasticSlot;
+
       this._updateGroundAndWaterCompanion(
         pet,
         species,
@@ -2500,7 +2843,9 @@ export class PetCompanionDirector3D {
         companionSlotIdx,
         {
           ...context,
-          formationSlot: formationPlan?.petTargetsById?.[pet.petInstanceId] || null,
+          playerY,
+          narrowMode,
+          formationSlot: elasticSlot,
           siblingPetObstacles: placedGroundPetObstacles,
         }
       );
@@ -2509,9 +2854,89 @@ export class PetCompanionDirector3D {
         y: pet.meshGroup.position.y,
         z: pet.meshGroup.position.z,
       });
-      pet.meshGroup.updateMatrixWorld(true);
+      activeGroundPetRecords.push({ pet, species });
       companionSlotIdx += 1;
     }
+
+    // Unified LocalAvoidance pass across multiple active ground pets, owner anchor & nearby actors
+    if (activeGroundPetRecords.length > 0) {
+      const ownerSafeR = Math.max(0.75, Number(context?.ownerSafeRadiusM ?? 1.12) - 0.30);
+      const floorId = Number(context?.floorId ?? context?.activeFloor ?? 0);
+      const domainId = Number.isInteger(context?.domainId) ? context.domainId : 0;
+      const avoidAgents = [
+        {
+          id: '__pet_owner_anchor__',
+          fixed: true,
+          priority: AVOIDANCE_PRIORITY.PLAYER,
+          invMass: 0,
+          x: Number(playerPos.x) || 0,
+          y: playerY,
+          z: Number(playerPos.z) || 0,
+          radius: ownerSafeR,
+          floorId,
+          domainId,
+        },
+      ];
+      if (Array.isArray(context?.nearbyActors)) {
+        for (let i = 0; i < context.nearbyActors.length; i += 1) {
+          const na = context.nearbyActors[i];
+          if (!na) continue;
+          avoidAgents.push({
+            id: na.id || `nearby_actor_${i}`,
+            fixed: true,
+            priority: AVOIDANCE_PRIORITY.NORMAL_NPC,
+            invMass: 0,
+            x: Number(na.x ?? na.position?.x ?? 0),
+            y: Number(na.y ?? na.position?.y ?? playerY),
+            z: Number(na.z ?? na.position?.z ?? 0),
+            radius: Number(na.radius ?? 0.48),
+            floorId: Number(na.floorId ?? na.activeFloor ?? floorId),
+            domainId: Number.isInteger(na.domainId) ? na.domainId : domainId,
+          });
+        }
+      }
+      for (let i = 0; i < activeGroundPetRecords.length; i += 1) {
+        const { pet, species } = activeGroundPetRecords[i];
+        avoidAgents.push({
+          id: pet.petInstanceId,
+          _petRef: pet,
+          _speciesRef: species,
+          fixed: false,
+          priority: AVOIDANCE_PRIORITY.COMPANION_PET,
+          x: pet.meshGroup.position.x,
+          y: pet.meshGroup.position.y,
+          z: pet.meshGroup.position.z,
+          radius: Number(species.capsuleRadiusM ?? 0.30),
+          floorId,
+          domainId,
+        });
+      }
+
+      if (avoidAgents.length > 1) {
+        this.localAvoidance.resolveSeparationOnly(avoidAgents, {
+          walls: context?.walls || this.walls,
+          doorways: context?.doorways || this.doorways,
+          worldBounds: context?.worldBounds || this.worldBounds,
+          canOccupy: (ag, wx, wz) => {
+            if (!ag._petRef) return true;
+            return this._isPetPointWalkable(ag._petRef, ag._speciesRef, wx, wz, playerY, context);
+          },
+        });
+        for (let i = 0; i < avoidAgents.length; i += 1) {
+          const ag = avoidAgents[i];
+          if (!ag._petRef) continue;
+          const pet = ag._petRef;
+          pet.meshGroup.position.x = ag.x;
+          pet.meshGroup.position.z = ag.z;
+          if (pet.behaviorState !== PET_BEHAVIOR_STATES.SWIM_AND_DIVE) {
+            pet.meshGroup.position.y = this.getTerrainHeight(ag.x, ag.z);
+          }
+          pet.meshGroup.updateMatrixWorld(true);
+        }
+      }
+    }
+
+    return { skippedDuplicateTick: false, frameId, updatedPets: this.adoptedPets.size };
   }
 
   _animateWildEncounterRig(enc) {
@@ -2754,50 +3179,57 @@ export class PetCompanionDirector3D {
 
   _updateGroundAndWaterCompanion(pet, species, rig, dt, playerPos, playerYaw, playerSpeed, slotIdx, context) {
     const t = pet.animClock;
-    const minSepM = Math.max(1.16, Number(context?.minEntourageSeparationM || ENTOURAGE_MIN_PAIRWISE_SEPARATION_M));
-    const slot = context?.formationSlot || null;
-    const lateralOffset = slotIdx === 0 ? 1.42 : 1.74 + Math.max(0, slotIdx - 1) * 0.48;
-    const forwardOffset = slotIdx === 0 ? 0.74 : -0.96 - Math.max(0, slotIdx - 1) * 0.72;
+    const px = Number(playerPos.x) || 0;
+    const pz = Number(playerPos.z) || 0;
+    const playerY = Number.isFinite(Number(context?.playerY))
+      ? Number(context.playerY)
+      : this.getTerrainHeight(px, pz);
 
-    const targetX = slot
-      ? slot.x
-      : (playerPos.x || 0) + Math.cos(playerYaw) * lateralOffset + Math.sin(playerYaw) * forwardOffset;
-    const targetZ = slot
-      ? slot.z
-      : (playerPos.z || 0) - Math.sin(playerYaw) * lateralOffset + Math.cos(playerYaw) * forwardOffset;
+    const ownerSafeKeepoutM = Math.max(
+      PET_FLANK_DISTANCE_BOUNDS_M.minM,
+      Number(context?.ownerSafeRadiusM ?? 1.14)
+    );
+    const minPeerSepM = Math.max(0.85, Number(context?.minEntourageSeparationM ?? 1.05));
+
+    const slot = context?.formationSlot || {
+      x: px + Math.cos(playerYaw) * 0.96 - Math.sin(playerYaw) * 0.88,
+      z: pz - Math.sin(playerYaw) * 0.96 - Math.cos(playerYaw) * 0.88,
+      mode: PET_FORMATION_MODES.FLANK,
+    };
+    const targetX = slot.x;
+    const targetZ = slot.z;
 
     const activeObstacles = [
-      { x: playerPos.x || 0, z: playerPos.z || 0, minRadiusM: minSepM },
+      { x: px, z: pz, minRadiusM: ownerSafeKeepoutM, _isOwner: true },
     ];
     if (context?.mountPos && Number.isFinite(Number(context.mountPos.x))) {
-      activeObstacles.push({ x: Number(context.mountPos.x), z: Number(context.mountPos.z), minRadiusM: minSepM });
+      activeObstacles.push({ x: Number(context.mountPos.x), z: Number(context.mountPos.z), minRadiusM: minPeerSepM });
     }
     if (context?.packDonkeyPos && Number.isFinite(Number(context.packDonkeyPos.x))) {
-      activeObstacles.push({ x: Number(context.packDonkeyPos.x), z: Number(context.packDonkeyPos.z), minRadiusM: minSepM });
+      activeObstacles.push({ x: Number(context.packDonkeyPos.x), z: Number(context.packDonkeyPos.z), minRadiusM: minPeerSepM });
     }
     if (Array.isArray(context?.siblingPetObstacles)) {
       for (const sib of context.siblingPetObstacles) {
-        activeObstacles.push({ x: sib.x, z: sib.z, minRadiusM: minSepM });
+        activeObstacles.push({ x: sib.x, z: sib.z, minRadiusM: minPeerSepM });
       }
     }
 
-    // Bond figure-eight / leg-orbit animation (radius >= 1.24m so 0 overlap with mount or donkey!)
+    // Bond figure-eight / leg-orbit animation strictly outside owner capsule (>= 1.24m, wall-checked)
     if (pet.behaviorState === PET_BEHAVIOR_STATES.BOND_ORBIT_TAIL_WAG) {
       pet.orbitAngle += dt * 3.2;
-      const orbitR = Math.max(1.24, minSepM + 0.06);
-      const rawOx = (playerPos.x || 0) + Math.cos(pet.orbitAngle) * orbitR;
-      const rawOz = (playerPos.z || 0) + Math.sin(pet.orbitAngle) * orbitR;
+      const orbitR = Math.max(1.24, ownerSafeKeepoutM + 0.08);
+      const rawOx = px + Math.cos(pet.orbitAngle) * orbitR;
+      const rawOz = pz + Math.sin(pet.orbitAngle) * orbitR;
       const safeOrb = enforcePairwiseCompanionRepulsionXZ(
         { x: rawOx, y: 0, z: rawOz },
         activeObstacles,
-        minSepM,
-        playerYaw + 1.15
+        ownerSafeKeepoutM,
+        playerYaw + Math.PI
       );
-      const ox = safeOrb.x;
-      const oz = safeOrb.z;
-      const oy = this.getTerrainHeight(ox, oz);
-      pet.meshGroup.position.set(ox, oy, oz);
-      pet.meshGroup.rotation.y = -pet.orbitAngle + Math.PI * 0.5;
+      if (this._isPetPointWalkable(pet, species, safeOrb.x, safeOrb.z, playerY, context)) {
+        pet.meshGroup.position.set(safeOrb.x, this.getTerrainHeight(safeOrb.x, safeOrb.z), safeOrb.z);
+        pet.meshGroup.rotation.y = -pet.orbitAngle + Math.PI * 0.5;
+      }
       this._applyTrotCycle(rig, pet, species, t * 1.35);
       if (rig.earLeftPivot && rig.earRightPivot) {
         rig.earLeftPivot.rotation.x = 0.24;
@@ -2811,7 +3243,6 @@ export class PetCompanionDirector3D {
       return;
     }
 
-    // Belly-roll affection posture
     if (pet.behaviorState === PET_BEHAVIOR_STATES.BOND_BELLY_ROLL && playerSpeed < 0.35) {
       rig.bodyPivot.position.y = pet.baseRestBodyY * 0.72;
       rig.bodyPivot.rotation.z = Math.PI * 0.78 + Math.sin(t * 3.8) * 0.12;
@@ -2824,26 +3255,82 @@ export class PetCompanionDirector3D {
       return;
     }
 
-    if (Math.hypot(targetX - pet.meshGroup.position.x, targetZ - pet.meshGroup.position.z) > 14.0) {
-      pet.meshGroup.position.x = targetX - Math.sin(playerYaw) * 1.2;
-      pet.meshGroup.position.z = targetZ - Math.cos(playerYaw) * 1.2;
+    // Safe distant / stuck rejoin: NEVER copy(playerPos) onto player's feet!
+    // Must validate grounded, collision-free point at 2.0m - 3.5m behind / rear-flank of owner.
+    const triggerDistM = Math.max(
+      6.0,
+      Number(context?.rejoinTriggerDistM ?? this.rejoinTriggerDistM ?? PET_SAFE_REJOIN_DISTANCE_BOUNDS_M.triggerDistM)
+    );
+    const curDistToOwner = Math.hypot(px - pet.meshGroup.position.x, pz - pet.meshGroup.position.z);
+    if (curDistToOwner > triggerDistM || (pet._stuckTimerSec >= 2.0 && curDistToOwner > 6.0)) {
+      const rejoinPt = this._findValidatedRearRejoinPoint(
+        pet,
+        species,
+        playerPos,
+        playerYaw,
+        playerY,
+        slotIdx,
+        activeObstacles,
+        context
+      );
+      if (rejoinPt) {
+        pet.meshGroup.position.set(rejoinPt.x, rejoinPt.y, rejoinPt.z);
+        pet.meshGroup.rotation.y = Math.atan2(targetX - rejoinPt.x, targetZ - rejoinPt.z);
+        pet.behaviorState = PET_BEHAVIOR_STATES.TROT_FOLLOW;
+        pet.stationaryIdleTimer = 0;
+        pet._stuckTimerSec = 0;
+        pet.lastSafeRejoin = rejoinPt;
+        this._telemetry.safeRejoins += 1;
+      }
     }
+
     const curX = pet.meshGroup.position.x;
     const curZ = pet.meshGroup.position.z;
-    const dx = targetX - curX;
-    const dz = targetZ - curZ;
-    const dist = Math.hypot(dx, dz);
+    let steerGoalX = targetX;
+    let steerGoalZ = targetZ;
+
+    // Tangential arc guidance around owner's leg capsule when target slot is across the owner
+    const segDx = targetX - curX;
+    const segDz = targetZ - curZ;
+    const segLenSq = segDx * segDx + segDz * segDz;
+    if (segLenSq > 1e-5) {
+      const tProj = Math.max(0, Math.min(1, ((px - curX) * segDx + (pz - curZ) * segDz) / segLenSq));
+      const closeX = curX + segDx * tProj;
+      const closeZ = curZ + segDz * tProj;
+      const dLineToOwner = Math.hypot(closeX - px, closeZ - pz);
+      if (dLineToOwner < ownerSafeKeepoutM) {
+        const relCurAng = Math.atan2(curX - px, curZ - pz);
+        const relTgtAng = Math.atan2(targetX - px, targetZ - pz);
+        let diff = relTgtAng - relCurAng;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        const stepAng = relCurAng + Math.sign(diff || 1) * Math.min(Math.abs(diff), 0.75);
+        const arcR = ownerSafeKeepoutM + 0.14;
+        const arcX = px + Math.sin(stepAng) * arcR;
+        const arcZ = pz + Math.cos(stepAng) * arcR;
+        if (this._isPetPointWalkable(pet, species, arcX, arcZ, playerY, context)) {
+          steerGoalX = arcX;
+          steerGoalZ = arcZ;
+        }
+      }
+    }
+
+    const dx = steerGoalX - curX;
+    const dz = steerGoalZ - curZ;
+    const distToGoal = Math.hypot(dx, dz);
+    const distToSlot = Math.hypot(targetX - curX, targetZ - curZ);
+    const liveDistToOwner = Math.hypot(px - curX, pz - curZ);
 
     const terrainY = this.getTerrainHeight(curX, curZ);
-    const waterY = context.waterSurfaceY ?? this.getWaterSurfaceHeight(curX, curZ);
+    const waterY = context?.waterSurfaceY ?? this.getWaterSurfaceHeight(curX, curZ);
     const isInSwimDepth = Number.isFinite(waterY) && waterY - terrainY > 0.22 && species.swimCapable;
 
     if (isInSwimDepth) {
       pet.behaviorState = PET_BEHAVIOR_STATES.SWIM_AND_DIVE;
-      if (dist > 0.25) {
-        const step = Math.min(dist, species.trotSpeedMps * 0.82 * dt);
-        pet.meshGroup.position.x += (dx / dist) * step;
-        pet.meshGroup.position.z += (dz / dist) * step;
+      if (distToGoal > 0.25) {
+        const step = Math.min(distToGoal, species.trotSpeedMps * 0.82 * dt);
+        pet.meshGroup.position.x += (dx / distToGoal) * step;
+        pet.meshGroup.position.z += (dz / distToGoal) * step;
         pet.meshGroup.rotation.y = Math.atan2(dx, dz);
       }
       const diveWave = species.id === 'harbor_otter' ? Math.sin(t * 2.4) * 0.08 : Math.sin(t * 2.0) * 0.025;
@@ -2859,50 +3346,81 @@ export class PetCompanionDirector3D {
       return;
     }
 
-    if (dist > 0.28 || playerSpeed > 0.3) {
+    const needsOwnerPushOut = liveDistToOwner < ownerSafeKeepoutM - 0.02;
+    if (distToSlot > 0.22 || playerSpeed > 0.22 || needsOwnerPushOut) {
       pet.stationaryIdleTimer = 0;
       pet.behaviorState = pet.carriedGiftId
         ? PET_BEHAVIOR_STATES.BOND_PRESENT_GIFT
         : PET_BEHAVIOR_STATES.TROT_FOLLOW;
 
-      const moveDist = Math.min(dist, Math.max(species.trotSpeedMps, playerSpeed * 1.14) * dt);
-      let nextPx = pet.meshGroup.position.x;
-      let nextPz = pet.meshGroup.position.z;
-      if (dist > 0.001) {
-        nextPx += (dx / dist) * moveDist;
-        nextPz += (dz / dist) * moveDist;
+      const desiredSpeed = Math.max(species.trotSpeedMps, playerSpeed * 1.18);
+      const moveDist = Math.min(distToGoal, desiredSpeed * dt);
+      let nextPx = curX;
+      let nextPz = curZ;
+      if (distToGoal > 1e-4) {
+        nextPx += (dx / distToGoal) * moveDist;
+        nextPz += (dz / distToGoal) * moveDist;
       }
-      const repulsedMove = enforcePairwiseCompanionRepulsionXZ(
-        { x: nextPx, y: 0, z: nextPz },
-        activeObstacles,
-        minSepM,
-        playerYaw + 1.12 + slotIdx * 0.55
-      );
-      const stepVx = repulsedMove.x - pet.meshGroup.position.x;
-      const stepVz = repulsedMove.z - pet.meshGroup.position.z;
-      pet.meshGroup.position.x = repulsedMove.x;
-      pet.meshGroup.position.z = repulsedMove.z;
+
+      // Enforce owner leg-capsule keepout
+      const dNextOwner = Math.hypot(nextPx - px, nextPz - pz);
+      if (dNextOwner < ownerSafeKeepoutM) {
+        const outAng = dNextOwner > 1e-4
+          ? Math.atan2(nextPx - px, nextPz - pz)
+          : playerYaw + Math.PI;
+        const pushedX = px + Math.sin(outAng) * ownerSafeKeepoutM;
+        const pushedZ = pz + Math.cos(outAng) * ownerSafeKeepoutM;
+        if (this._isPetPointWalkable(pet, species, pushedX, pushedZ, playerY, context)) {
+          nextPx = pushedX;
+          nextPz = pushedZ;
+        }
+      }
+
+      let acceptedX = curX;
+      let acceptedZ = curZ;
+      if (this._isPetPointWalkable(pet, species, nextPx, nextPz, playerY, context)) {
+        acceptedX = nextPx;
+        acceptedZ = nextPz;
+        pet._stuckTimerSec = 0;
+      } else if (this._isPetPointWalkable(pet, species, nextPx, curZ, playerY, context)) {
+        acceptedX = nextPx;
+        pet._stuckTimerSec = 0;
+      } else if (this._isPetPointWalkable(pet, species, curX, nextPz, playerY, context)) {
+        acceptedZ = nextPz;
+        pet._stuckTimerSec = 0;
+      } else {
+        pet._stuckTimerSec = (pet._stuckTimerSec || 0) + dt;
+      }
+
+      const stepVx = acceptedX - curX;
+      const stepVz = acceptedZ - curZ;
+      pet.meshGroup.position.x = acceptedX;
+      pet.meshGroup.position.z = acceptedZ;
       if (Math.hypot(stepVx, stepVz) > 1e-4) {
         pet.meshGroup.rotation.y = Math.atan2(stepVx, stepVz);
       }
-      pet.meshGroup.position.y = this.getTerrainHeight(
-        pet.meshGroup.position.x,
-        pet.meshGroup.position.z
-      );
+      pet.meshGroup.position.y = this.getTerrainHeight(acceptedX, acceptedZ);
       this._applyTrotCycle(rig, pet, species, t);
       return;
     }
 
-    // Owner stopped: enforce non-overlapping standing radius before idle sniffing/ear-scratch/nap!
-    const repulsedIdle = enforcePairwiseCompanionRepulsionXZ(
-      { x: pet.meshGroup.position.x, y: terrainY, z: pet.meshGroup.position.z },
-      activeObstacles,
-      minSepM,
-      playerYaw + 1.12 + slotIdx * 0.55
+    // Owner stopped and pet is safely outside owner's leg capsule within its flank/tail slot
+    pet._stuckTimerSec = 0;
+    if (liveDistToOwner < ownerSafeKeepoutM) {
+      const outAng = liveDistToOwner > 1e-4
+        ? Math.atan2(curX - px, curZ - pz)
+        : playerYaw + Math.PI;
+      const safeX = px + Math.sin(outAng) * ownerSafeKeepoutM;
+      const safeZ = pz + Math.cos(outAng) * ownerSafeKeepoutM;
+      if (this._isPetPointWalkable(pet, species, safeX, safeZ, playerY, context)) {
+        pet.meshGroup.position.x = safeX;
+        pet.meshGroup.position.z = safeZ;
+      }
+    }
+    pet.meshGroup.position.y = this.getTerrainHeight(
+      pet.meshGroup.position.x,
+      pet.meshGroup.position.z
     );
-    pet.meshGroup.position.x = repulsedIdle.x;
-    pet.meshGroup.position.z = repulsedIdle.z;
-    pet.meshGroup.position.y = this.getTerrainHeight(repulsedIdle.x, repulsedIdle.z);
     pet.stationaryIdleTimer += dt;
 
     if (pet.carriedGiftId) {

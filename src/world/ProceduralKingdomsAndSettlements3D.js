@@ -111,6 +111,11 @@ import {
   generateDiegeticBuildingServiceCounterManifest,
   planSettlementSpecializedBuildingsByScaleAndPolity,
 } from './SpecializedCivicAndCommercialBuildings3D.js';
+import {
+  compileBuildingPhysics,
+  sampleBuildingFloorSpanAtWorldXZ,
+  SurfaceFlags as BuildingSurfaceFlags,
+} from '../physics/BuildingPhysics.js';
 
 export {
   PROSPERITY_STATES,
@@ -3418,6 +3423,241 @@ const BATTERED_SKIRT_BUILDING_ROLES = new Set([
   'otherworld_bathhouse_and_inn',
 ]);
 
+
+const SOLID_NON_ENTERABLE_ROLES = new Set([
+  'curtain_wall',
+  'rural_fence',
+  'cheval_de_frise',
+  'rampart_stairs',
+  'well_and_oak',
+  'fountain_plaza',
+  'campfire_cauldron',
+  'drill_ground',
+  'market_stall',
+  'drying_rack',
+  'grain_haystack',
+  'boulevard_lamp_planter',
+  'roadside_hitching_post',
+  'village_signpost',
+  'caravan_wagon',
+  'silk_banner_post',
+  'rubble_cluster',
+  'repair_scaffolding',
+  'hoist_pulley_crane',
+  'fresh_masonry_pallet',
+  'festival_floral_arch',
+  'festival_lantern_garland',
+  'rustic_village_barter_stall_and_well',
+]);
+
+const WALKTHROUGH_GATE_AND_ARCADE_ROLES = new Set([
+  'barbican_gatehouse',
+  'clocktower_gate',
+  'covered_bridge_shop',
+  'cross_street_skybridge_arcade',
+  'elevated_stone_aqueduct_span',
+]);
+
+const PUBLIC_DOUBLE_DOOR_BUILDING_ROLES = new Set([
+  'guild_hall',
+  'isekai_adventurer_guild_grand_hall',
+  'guild_pavilion',
+  'guildhall_covered_arcade',
+  'tavern_inn',
+  'pergola_beer_garden_inn',
+  'sunken_cellar_tavern',
+  'otherworld_bathhouse_and_inn',
+  'grand_cathedral',
+  'grand_keep',
+  'noble_manor',
+  'noble_walled_villa',
+  'l_wing_courtyard_manor',
+  'u_wing_cloister_courtyard',
+  'barracks_hall',
+  'armory_siege_workshop',
+  'warhorse_stable',
+  'cavalry_mount_stables',
+  'caravan_mule_and_donkey_livery_yard',
+  'rotunda_scholar_library',
+  'monastic_scriptorium_hall',
+  'royal_cartography_globe_hall',
+  'arcane_astrolabe_academy_spire',
+  'roman_bathhouse_cistern',
+  'colonnade_arcade_bazaar_house',
+  'monster_culinary_market_arcade',
+  'magic_core_and_relic_appraisal_exchange',
+  'isekai_waystone_plaza_sanctuary',
+  'crane_cargo_warehouse',
+  'open_air_amphitheater',
+  'royal_bastion_prison_dungeon',
+  'grand_domed_auction_house',
+  'silk_brocade_fashion_boutique',
+  'master_luthier_instrument_conservatory',
+  'grand_three_story_banquet_restaurant',
+  'regional_coaching_post_and_stables',
+  'weapon_and_armory_guild_shop',
+  'timber_stone_building_material_yard',
+  'blooming_florist_and_herb_garden_shop',
+  'companion_pet_and_feed_emporium',
+  'artisan_furniture_carpentry_hall',
+]);
+
+function extractRoleBuildingPhysicsProfile(roleId, fullBounds2D, obstacleBoxes2D, groundPad2D = null) {
+  const minX = Number(fullBounds2D.minX ?? -2.5);
+  const maxX = Number(fullBounds2D.maxX ?? 2.5);
+  const minZ = Number(fullBounds2D.minZ ?? -2.5);
+  const maxZ = Number(fullBounds2D.maxZ ?? 2.5);
+  const maxY = Math.max(2.6, Number(fullBounds2D.maxY ?? 5.5));
+  const width = maxX - minX;
+  const depth = maxZ - minZ;
+
+  if (WALKTHROUGH_GATE_AND_ARCADE_ROLES.has(roleId)) {
+    let archClearWidthM = 2.40;
+    if (roleId === 'barbican_gatehouse' || roleId === 'clocktower_gate') {
+      archClearWidthM = 4.50;
+    } else if (roleId === 'cross_street_skybridge_arcade') {
+      archClearWidthM = 2.50;
+    } else if (roleId === 'covered_bridge_shop' || roleId === 'elevated_stone_aqueduct_span') {
+      archClearWidthM = 1.80;
+    }
+    return Object.freeze({
+      roleId,
+      archetypeKind: 'walkthrough_gatehouse',
+      localMinX: minX,
+      localMaxX: maxX,
+      localMinZ: minZ,
+      localMaxZ: maxZ,
+      heightM: maxY,
+      groundFloorLocalY: groundPad2D ? groundPad2D.topOffsetY : 0.25,
+      archClearWidthM,
+      archClearHeightM: Math.min(3.60, Math.max(2.60, maxY * 0.34)),
+      isPublicBuilding: true,
+      stories: 1,
+    });
+  }
+
+  if (SOLID_NON_ENTERABLE_ROLES.has(roleId) || DIEGETIC_SERVICE_PROP_ROLE_IDS.includes(roleId)) {
+    const solidParts = (Array.isArray(obstacleBoxes2D) && obstacleBoxes2D.length > 0
+      ? obstacleBoxes2D
+      : [{ minX, maxX, minZ, maxZ }]
+    ).map((b, idx) => ({
+      minX: b.minX,
+      maxX: b.maxX,
+      minZ: b.minZ,
+      maxZ: b.maxZ,
+      minY: -FOUNDATION_SKIRT_DEPTH_M,
+      maxY: roleId === 'curtain_wall' ? 5.25 : maxY,
+      tag: `solid:${roleId}:${idx + 1}`,
+    }));
+
+    const extraFloors = [];
+    if (groundPad2D) {
+      extraFloors.push({
+        minX: groundPad2D.minX,
+        maxX: groundPad2D.maxX,
+        minZ: groundPad2D.minZ,
+        maxZ: groundPad2D.maxZ,
+        topY: groundPad2D.topOffsetY || 0.25,
+        thickness: 0.25,
+        floorId: 0,
+        roomId: 0,
+        flags: BuildingSurfaceFlags.WALKABLE,
+        kind: 'courtyard',
+      });
+    }
+    if (roleId === 'curtain_wall') {
+      extraFloors.push({
+        minX,
+        maxX,
+        minZ: minZ + 0.20,
+        maxZ: maxZ - 0.20,
+        topY: 5.25,
+        thickness: 0.30,
+        floorId: 1,
+        roomId: 0,
+        flags: BuildingSurfaceFlags.WALKABLE,
+        kind: 'floor',
+      });
+    } else if (roleId === 'rampart_stairs') {
+      extraFloors.push({
+        minX,
+        maxX,
+        minZ,
+        maxZ,
+        topY: 5.25,
+        thickness: 0.30,
+        floorId: 1,
+        roomId: 0,
+        flags: BuildingSurfaceFlags.WALKABLE | BuildingSurfaceFlags.STAIRS,
+        kind: 'stair_ramp',
+        rampSpec: {
+          axis: depth >= width ? 'z' : 'x',
+          startCoord: depth >= width ? maxZ : maxX,
+          endCoord: depth >= width ? minZ : minX,
+          startLocalY: 0.25,
+          endLocalY: 5.25,
+        },
+      });
+    }
+
+    return Object.freeze({
+      roleId,
+      archetypeKind: 'solid_obstacle',
+      localMinX: minX,
+      localMaxX: maxX,
+      localMinZ: minZ,
+      localMaxZ: maxZ,
+      heightM: maxY,
+      groundFloorLocalY: 0.25,
+      solidParts,
+      extraFloors,
+      isPublicBuilding: false,
+      stories: 1,
+    });
+  }
+
+  const shell = (Array.isArray(obstacleBoxes2D) && obstacleBoxes2D.length === 1)
+    ? obstacleBoxes2D[0]
+    : { minX, maxX, minZ, maxZ };
+  const sWidth = Math.max(2.6, shell.maxX - shell.minX);
+  const sDepth = Math.max(2.6, shell.maxZ - shell.minZ);
+  const isPublicBuilding = PUBLIC_DOUBLE_DOOR_BUILDING_ROLES.has(roleId) && sWidth >= 2.6;
+  const wallThicknessM = Math.min(0.32, Math.max(0.20, Math.min(sWidth, sDepth) * 0.055));
+  const doorClearWidthM = isPublicBuilding
+    ? Math.min(2.10, Math.max(1.48, Math.min(sWidth - 0.60, sWidth * 0.26)))
+    : Math.min(1.28, Math.max(1.06, Math.min(sWidth - 0.56, sWidth * 0.24)));
+  const doorClearHeightM = isPublicBuilding ? 2.45 : 2.25;
+
+  let stories = 1;
+  if (sWidth >= 4.2 && sDepth >= 4.2) {
+    if (
+      roleId === 'grand_three_story_banquet_restaurant' ||
+      roleId === 'grand_keep' ||
+      ((roleId.includes('tower') || roleId.includes('spire')) && maxY >= 10.5)
+    ) {
+      stories = 3;
+    } else if (maxY >= 7.2) {
+      stories = 2;
+    }
+  }
+
+  return Object.freeze({
+    roleId,
+    archetypeKind: 'enclosed_building',
+    localMinX: shell.minX,
+    localMaxX: shell.maxX,
+    localMinZ: shell.minZ,
+    localMaxZ: shell.maxZ,
+    heightM: maxY,
+    wallThicknessM: Number(wallThicknessM.toFixed(3)),
+    groundFloorLocalY: 0.25,
+    isPublicBuilding,
+    doorClearWidthM: Number(doorClearWidthM.toFixed(3)),
+    doorClearHeightM,
+    stories,
+  });
+}
+
 const ROLE_FOOTPRINT_METRICS_CACHE = new Map();
 const CLEANED_BASE_VOLUME_CACHE = new Map();
 
@@ -3598,11 +3838,14 @@ function extractAboveGroundRoleMetrics(roleId, baseVol, voxelSize, baseOriginOff
     };
   }
 
+  const physicsProfile = extractRoleBuildingPhysicsProfile(roleId, fullBounds2D, obstacleBoxes2D, groundPad2D);
+
   return {
     roleId,
     fullBounds2D,
     obstacleBoxes2D,
     groundPad2D,
+    physicsProfile,
   };
 }
 
@@ -12724,12 +12967,15 @@ class SpecializedCivicBuildingArchetypeAdapter extends ArchitecturalBuildingBase
     const maxZ = Number(((gridMeta.sz - gridMeta.cz) * gridMeta.vs).toFixed(3));
     const minY = -CIVIC_FOUNDATION_PLINTH_DEPTH_M;
     const maxY = Number(((gridMeta.sy - gridMeta.gV) * gridMeta.vs).toFixed(3));
+    const obsList = Object.freeze([Object.freeze({ minX, maxX, minZ, maxZ })]);
+    const fb2D = Object.freeze({ minX, maxX, minZ, maxZ, minY, maxY });
     this._cachedFootprintMetrics = Object.freeze({
       width: Number((maxX - minX).toFixed(3)),
       depth: Number((maxZ - minZ).toFixed(3)),
       height: specializedArch.heightM,
-      fullBounds2D: Object.freeze({ minX, maxX, minZ, maxZ, minY, maxY }),
-      obstacleBoxes2D: Object.freeze([Object.freeze({ minX, maxX, minZ, maxZ })]),
+      fullBounds2D: fb2D,
+      obstacleBoxes2D: obsList,
+      physicsProfile: extractRoleBuildingPhysicsProfile(specializedArch.id, fb2D, obsList, null),
     });
   }
 
@@ -20857,6 +21103,13 @@ export function generateProceduralSettlementSpec(config = {}) {
   spec.diegeticServiceAnchors = planSettlementDiegeticServiceAnchors(spec);
   GLOBAL_SETTLEMENT_DIEGETIC_SERVICE_REGISTRY.registerSettlementAnchors(spec.id, spec.diegeticServiceAnchors);
   spec.outwardTerritoryApron = planOutwardFactionTerritoryApron(spec, polity, macroGraphRef, terrainSampler);
+  Object.defineProperty(spec, 'buildingPhysicsPayloads', {
+    enumerable: false,
+    configurable: true,
+    get() {
+      return compileSettlementBuildingPhysicsPayloads(spec);
+    },
+  });
   return spec;
 }
 
@@ -21179,6 +21432,13 @@ export function buildProceduralSettlement3D(specOrConfig, options = {}) {
   root.userData.kineticAccents = kineticAccents;
   root.userData.worldExclusionBoxes = spec.worldExclusionBoxes;
   root.userData.guildHalls = spec.guildHalls;
+  Object.defineProperty(root.userData, 'buildingPhysicsPayloads', {
+    enumerable: false,
+    configurable: true,
+    get() {
+      return compileSettlementBuildingPhysicsPayloads(spec);
+    },
+  });
   root.userData.metrics = {
     buildTimeMs,
     totalTriangles,
@@ -22247,6 +22507,204 @@ export function getLoadedSettlementGuildHalls(directorOrTarget = null, options =
     }
   }
   return aggregated;
+}
+
+function compileSingleRolePlacementPhysics(spec, entryId, roleId, localX, localY, localZ, yawRad) {
+  const polity = getKingdomPolity(spec.polityId);
+  const metrics = getRoleFootprintMetrics(polity, roleId, spec.prosperityState);
+  const profile =
+    metrics.physicsProfile ||
+    extractRoleBuildingPhysicsProfile(roleId, metrics.fullBounds2D, metrics.obstacleBoxes2D, metrics.groundPad2D);
+  const wx = (spec.worldPos?.x ?? 0) + localX;
+  const wy = (spec.worldPos?.y ?? 0) + localY;
+  const wz = (spec.worldPos?.z ?? 0) + localZ;
+
+  return compileBuildingPhysics({
+    ...profile,
+    buildingId: `${spec.id}::${entryId}`,
+    role: roleId,
+    position: {
+      x: round3Fast(wx),
+      y: round3Fast(wy),
+      z: round3Fast(wz),
+    },
+    yawRad: Number(yawRad) || 0,
+    plinthDepthM: FOUNDATION_SKIRT_DEPTH_M,
+  });
+}
+
+export function compileSettlementBuildingPhysicsPayloads(spec, options = {}) {
+  if (!spec || !spec.layout) return [];
+  const includeDefenses = options.includeDefenses !== false;
+  const includeCoreZone = options.includeCoreZone !== false;
+  const includeProps = Boolean(options.includeProps);
+  const cacheKey = `${spec.prosperityState}::${spec.worldPos?.x ?? 0},${spec.worldPos?.y ?? 0},${spec.worldPos?.z ?? 0}::d=${includeDefenses ? 1 : 0}:c=${includeCoreZone ? 1 : 0}:p=${includeProps ? 1 : 0}`;
+
+  if (!options.forceRecompile && spec._cachedBuildingPhysicsKey === cacheKey && Array.isArray(spec._cachedBuildingPhysicsPayloads)) {
+    return spec._cachedBuildingPhysicsPayloads;
+  }
+
+  const payloads = [];
+  const layout = spec.layout;
+  const grounding = spec.grounding;
+
+  const lots = Array.isArray(layout.lots) ? layout.lots : [];
+  for (let i = 0; i < lots.length; i++) {
+    const lot = lots[i];
+    if (!lot || !lot.role) continue;
+    const yaw = resolveLotYaw(lot);
+    const localGroundY = grounding?.lotGroundings?.[i]?.localGroundY ?? (lot.elevationY || 0);
+    payloads.push(
+      compileSingleRolePlacementPhysics(
+        spec,
+        lot.id || `lot_${i + 1}`,
+        lot.role,
+        lot.centerX || 0,
+        localGroundY,
+        lot.centerZ || 0,
+        yaw
+      )
+    );
+  }
+
+  if (includeDefenses && Array.isArray(layout.defenses)) {
+    for (let i = 0; i < layout.defenses.length; i++) {
+      const def = layout.defenses[i];
+      if (!def || !def.role) continue;
+      const localGroundY = grounding?.defenseGroundings?.[i]?.localGroundY ?? (def.y || 0);
+      payloads.push(
+        compileSingleRolePlacementPhysics(
+          spec,
+          def.id || `defense_${i + 1}`,
+          def.role,
+          def.x || 0,
+          localGroundY,
+          def.z || 0,
+          def.yaw || 0
+        )
+      );
+    }
+  }
+
+  if (includeCoreZone && layout.coreZone && layout.coreZone.role) {
+    const cz = layout.coreZone;
+    const localGroundY = grounding?.coreGrounding?.localGroundY ?? (cz.y || 0);
+    payloads.push(
+      compileSingleRolePlacementPhysics(
+        spec,
+        cz.id || 'core_zone',
+        cz.role,
+        cz.x || 0,
+        localGroundY,
+        cz.z || 0,
+        cz.yaw || 0
+      )
+    );
+  }
+
+  if (includeProps && Array.isArray(layout.decorProps)) {
+    for (let i = 0; i < layout.decorProps.length; i++) {
+      const dp = layout.decorProps[i];
+      if (!dp || !dp.role) continue;
+      payloads.push(
+        compileSingleRolePlacementPhysics(
+          spec,
+          dp.id || `prop_${i + 1}`,
+          dp.role,
+          dp.x || 0,
+          dp.y || 0,
+          dp.z || 0,
+          dp.yaw || 0
+        )
+      );
+    }
+  }
+
+  Object.defineProperty(spec, '_cachedBuildingPhysicsKey', {
+    value: cacheKey,
+    enumerable: false,
+    configurable: true,
+    writable: true,
+  });
+  Object.defineProperty(spec, '_cachedBuildingPhysicsPayloads', {
+    value: payloads,
+    enumerable: false,
+    configurable: true,
+    writable: true,
+  });
+  return payloads;
+}
+
+export function exportBuildingPhysicsPayloads(directorOrTarget = null, options = {}) {
+  const filterPayload = (payload) => {
+    if (!payload) return false;
+    if (
+      typeof options.wx === 'number' &&
+      typeof options.wz === 'number' &&
+      typeof options.radiusM === 'number'
+    ) {
+      const px = payload.transform?.[12] ?? 0;
+      const pz = payload.transform?.[14] ?? 0;
+      if (Math.hypot(px - options.wx, pz - options.wz) > options.radiusM + 18.0) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  if (directorOrTarget && typeof directorOrTarget.exportBuildingPhysicsPayloads === 'function') {
+    return directorOrTarget.exportBuildingPhysicsPayloads(options);
+  }
+
+  if (Array.isArray(directorOrTarget)) {
+    const out = [];
+    for (const item of directorOrTarget) {
+      const sub = exportBuildingPhysicsPayloads(item, options);
+      for (let i = 0; i < sub.length; i++) out.push(sub[i]);
+    }
+    return out;
+  }
+
+  if (directorOrTarget && typeof directorOrTarget === 'object') {
+    const sp =
+      directorOrTarget.spec ||
+      (directorOrTarget.layout ? directorOrTarget : directorOrTarget.userData?.settlementSpec);
+    if (sp) {
+      if (options.settlementId && sp.id !== options.settlementId) return [];
+      if (options.polityId && sp.polityId !== options.polityId) return [];
+      return compileSettlementBuildingPhysicsPayloads(sp, options).filter(filterPayload);
+    }
+  }
+
+  const aggregated = [];
+  for (const dir of ACTIVE_KINGDOM_DIRECTORS) {
+    const dirPayloads = dir.exportBuildingPhysicsPayloads(options);
+    for (let i = 0; i < dirPayloads.length; i++) {
+      aggregated.push(dirPayloads[i]);
+    }
+  }
+  return aggregated;
+}
+
+export function registerIntoBuildingPhysics(registryOrTarget, targetOrRegistry = null, options = {}) {
+  let registry = registryOrTarget;
+  let target = targetOrRegistry;
+  if (
+    (!registry || typeof registry.registerBuilding !== 'function') &&
+    target &&
+    typeof target.registerBuilding === 'function'
+  ) {
+    registry = targetOrRegistry;
+    target = registryOrTarget;
+  }
+  if (!registry || typeof registry.registerBuilding !== 'function') {
+    throw new TypeError('registerIntoBuildingPhysics requires a valid BuildingPhysicsRegistry instance');
+  }
+  const payloads = exportBuildingPhysicsPayloads(target, options);
+  for (let i = 0; i < payloads.length; i++) {
+    registry.registerBuilding(payloads[i]);
+  }
+  return payloads;
 }
 
 /* ============================================================================
@@ -23516,15 +23974,110 @@ export class ContinentKingdomDirector3D {
     };
   }
 
-  queryWalkableFloorY(wx, wz) {
+  exportBuildingPhysicsPayloads(options = {}) {
+    const out = [];
+    const hasSpatialFilter =
+      typeof options.wx === 'number' &&
+      typeof options.wz === 'number' &&
+      typeof options.radiusM === 'number';
+    const r = hasSpatialFilter ? options.radiusM : 0;
+    const limit = Number.isInteger(options.limit) && options.limit > 0 ? options.limit : Infinity;
+
+    const useLoadedOnly =
+      options.loadedOnly === true ||
+      (options.loadedOnly === undefined &&
+        options.includeUnloaded !== true &&
+        !options.settlementId &&
+        this.loadedInstances.size > 0);
+
+    const candidateSpecs = useLoadedOnly
+      ? Array.from(this.loadedInstances.values(), (rec) => rec.spec)
+      : this.settlements;
+
+    for (let s = 0; s < candidateSpecs.length; s++) {
+      const sp = candidateSpecs[s];
+      if (!sp) continue;
+      if (options.settlementId && sp.id !== options.settlementId) continue;
+      if (options.polityId && sp.polityId !== options.polityId) continue;
+      if (hasSpatialFilter) {
+        const d = Math.hypot(sp.worldPos.x - options.wx, sp.worldPos.z - options.wz);
+        if (d > r + sp.footprintRadius + 16.0) continue;
+      }
+      const payloads = compileSettlementBuildingPhysicsPayloads(sp, options);
+      for (let i = 0; i < payloads.length; i++) {
+        const p = payloads[i];
+        if (hasSpatialFilter) {
+          const px = p.transform?.[12] ?? sp.worldPos.x;
+          const pz = p.transform?.[14] ?? sp.worldPos.z;
+          if (Math.hypot(px - options.wx, pz - options.wz) > r + 18.0) continue;
+        }
+        out.push(p);
+        if (out.length >= limit) return out;
+      }
+    }
+    return out;
+  }
+
+  registerIntoBuildingPhysics(registry, options = {}) {
+    if (!registry || typeof registry.registerBuilding !== 'function') {
+      throw new TypeError('ContinentKingdomDirector3D.registerIntoBuildingPhysics requires a BuildingPhysicsRegistry');
+    }
+    const payloads = this.exportBuildingPhysicsPayloads(options);
+    for (let i = 0; i < payloads.length; i++) {
+      registry.registerBuilding(payloads[i]);
+    }
+    return payloads;
+  }
+
+  queryWalkableFloorY(wx, wz, refY = null, options = {}) {
+    const hasRef = typeof refY === 'number' && Number.isFinite(refY);
+    const maxStepUp = Number(options.maxStepUp ?? 0.48);
+    const maxSnapDown = Number(options.maxSnapDown ?? 0.55);
     let bestY = null;
+    let bestScore = Infinity;
+
+    const considerSurfaceY = (candY, floorId = 0, isStairs = false) => {
+      if (!hasRef) {
+        // Without a reference feetY, never auto-teleport street walkers onto upper building stories (floorId >= 1)
+        if (floorId >= 1 && !isStairs) return;
+        if (bestY === null || candY > bestY) {
+          bestY = candY;
+        }
+        return;
+      }
+      const delta = candY - refY;
+      const inStepWindow = delta <= maxStepUp + 1e-4 && delta >= -maxSnapDown - 1e-4;
+      const score = inStepWindow ? Math.abs(delta) : 1000 + Math.abs(delta);
+      if (score < bestScore) {
+        bestScore = score;
+        bestY = candY;
+      }
+    };
+
     for (const spec of this.settlements) {
       const dx = wx - spec.worldPos.x;
       const dz = wz - spec.worldPos.z;
-      if (Math.abs(dx) > spec.footprintRadius + 4 || Math.abs(dz) > spec.footprintRadius + 4) continue;
+      if (Math.abs(dx) > spec.footprintRadius + 6 || Math.abs(dz) > spec.footprintRadius + 6) continue;
+
       for (const fl of spec.worldFloors) {
         if (wx >= fl.minX && wx <= fl.maxX && wz >= fl.minZ && wz <= fl.maxZ) {
-          if (bestY === null || fl.y > bestY) bestY = fl.y;
+          considerSurfaceY(fl.y, 0, false);
+        }
+      }
+
+      const bPayloads = compileSettlementBuildingPhysicsPayloads(spec);
+      for (let b = 0; b < bPayloads.length; b++) {
+        const bp = bPayloads[b];
+        const bx = bp.transform?.[12] ?? 0;
+        const bz = bp.transform?.[14] ?? 0;
+        if (Math.abs(wx - bx) > 18 || Math.abs(wz - bz) > 18) continue;
+        for (let f = 0; f < bp.floors.length; f++) {
+          const span = bp.floors[f];
+          const sample = sampleBuildingFloorSpanAtWorldXZ(span, wx, wz, 0.02);
+          if (sample) {
+            const isStairs = (span.flags & BuildingSurfaceFlags.STAIRS) !== 0;
+            considerSurfaceY(sample.surfaceY, span.floorId, isStairs);
+          }
         }
       }
     }

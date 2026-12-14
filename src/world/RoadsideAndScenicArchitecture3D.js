@@ -77,6 +77,11 @@ import {
   MAT_METAL,
   MAT_EMISSIVE,
 } from '../engine/VoxelMesherAndShaders.js';
+import {
+  compileBuildingPhysics,
+  sampleBuildingFloorSpanAtWorldXZ,
+  SurfaceFlags as ScenicBuildingSurfaceFlags,
+} from '../physics/BuildingPhysics.js';
 
 /* ============================================================================
  * Constants & Physical PBR Material Stratification Presets
@@ -1323,6 +1328,193 @@ export class ScenicArchitectureArchetypeBase {
       },
     ];
   }
+
+  getBuildingPhysicsDescriptor(placement = {}) {
+    const buildingId = String(placement.id || `scenic_${this.id}`);
+    const position = {
+      x: Number(placement.x ?? placement.position?.x ?? 0),
+      y: Number(placement.y ?? placement.position?.y ?? 0),
+      z: Number(placement.z ?? placement.position?.z ?? 0),
+    };
+    const yawRad = Number(placement.yaw ?? placement.yawRad ?? placement.rotationY ?? 0) || 0;
+    const plinthDepthM = Math.max(1.5, Number(placement.plinthDropM ?? this.plinthDepthM ?? 2.4));
+    const walkSurfs = this.getWalkableSurfaces();
+    const baseWalkY = walkSurfs.length > 0 ? Number(walkSurfs[0].dy ?? 0.24) : 0.25;
+    const hx = Math.max(1.8, Number(this.footprintHalfX || 4.0));
+    const hz = Math.max(1.8, Number(this.footprintHalfZ || 4.0));
+
+    const bridgeIds = new Set([
+      'imperial_triple_arch_stone_bridge',
+      'covered_timber_country_bridge',
+      'rope_and_plank_gorge_suspension_bridge',
+      'valley_viaduct_stone_aqueduct_bridge',
+      'ancient_ruined_aqueduct_span',
+    ]);
+    if (this._isBridgeArchetype() || bridgeIds.has(this.id)) {
+      return {
+        buildingId,
+        archetypeId: this.id,
+        role: this.id,
+        archetypeKind: 'bridge_deck',
+        position,
+        yawRad,
+        localMinX: -hx,
+        localMaxX: hx,
+        localMinZ: -hz,
+        localMaxZ: hz,
+        deckLocalY: baseWalkY,
+        heightM: this.id === 'covered_timber_country_bridge' ? 5.6 : 3.2,
+        hasOverheadCanopy: this.id === 'covered_timber_country_bridge',
+        canopyClearHeightM: 2.85,
+        plinthDepthM,
+      };
+    }
+
+    if (
+      this.id === 'fortified_tollgate_archway' ||
+      this.id === 'highway_stone_arch_toll_watchtower'
+    ) {
+      return {
+        buildingId,
+        archetypeId: this.id,
+        role: this.id,
+        archetypeKind: 'walkthrough_gatehouse',
+        position,
+        yawRad,
+        localMinX: -hx,
+        localMaxX: hx,
+        localMinZ: -hz,
+        localMaxZ: hz,
+        groundFloorLocalY: 0.0,
+        archClearWidthM: 6.36,
+        archClearHeightM: 4.10,
+        heightM: this.id === 'highway_stone_arch_toll_watchtower' ? 9.2 : 6.75,
+        plinthDepthM,
+        isPublicBuilding: true,
+      };
+    }
+
+    const openDeckOrMonumentIds = new Set([
+      'seaside_timber_harbor_wharf',
+      'weathered_fisherman_stilt_pier',
+      'coastal_stone_breakwater_slipway',
+      'coastal_stone_seawall_promenade',
+      'signpost_and_milestone_rest_stop',
+      'standing_menhir_astral_circle',
+      'ancient_battlefield_memorial_wreck',
+      'imperial_milestone_broken_column_plaza',
+      'isekai_summoning_hexagram_ruins_3d',
+      'petrified_knights_memorial_arch_3d',
+      'otherworlder_runic_carriage_camp_3d',
+      'leyline_mana_crystal_relay_obelisk_3d',
+      'wayfarer_campfire_and_peddler_cart',
+    ]);
+    if (openDeckOrMonumentIds.has(this.id)) {
+      const solidParts = [
+        {
+          minX: -Math.min(1.15, hx * 0.32),
+          maxX: Math.min(1.15, hx * 0.32),
+          minZ: -hz * 0.65,
+          maxZ: -hz * 0.65 + Math.min(1.5, hz * 0.45),
+          minY: baseWalkY,
+          maxY: baseWalkY + 2.4,
+          tag: `prop:${this.id}:focal_obstacle`,
+        },
+      ];
+      const extraFloors = walkSurfs.map((sf) => ({
+        minX: sf.minX,
+        maxX: sf.maxX,
+        minZ: sf.minZ,
+        maxZ: sf.maxZ,
+        topY: Number(sf.dy ?? 0.24),
+        thickness: 0.28,
+        floorId: 0,
+        roomId: 0,
+        flags: ScenicBuildingSurfaceFlags.WALKABLE,
+        kind: 'courtyard',
+      }));
+      return {
+        buildingId,
+        archetypeId: this.id,
+        role: this.id,
+        archetypeKind: 'solid_obstacle',
+        position,
+        yawRad,
+        localMinX: -hx,
+        localMaxX: hx,
+        localMinZ: -hz,
+        localMaxZ: hz,
+        heightM: 4.5,
+        plinthDepthM,
+        solidParts,
+        extraFloors,
+      };
+    }
+
+    const twoStoryIds = new Set([
+      'crossroads_coaching_inn_courtyard',
+      'caravan_relay_post_grand_hostelry',
+      'coastal_beacon_lighthouse_tower',
+      'coastal_cliff_beacon_pilot_tower',
+      'hermit_cliffside_astrolabe_tower',
+      'hilltop_dutch_windmill_farmstead',
+      'riverside_twin_waterwheel_mill',
+      'mountain_switchback_cliff_watchpost',
+      'leaning_timber_toll_watchpost',
+    ]);
+    const publicIds = new Set([
+      'crossroads_coaching_inn_courtyard',
+      'caravan_relay_post_grand_hostelry',
+      'pastoral_dry_stone_sheepfold_barn',
+      'highland_dry_stone_shepherd_fold',
+      'labyrinth_surface_descent_gatehouse_3d',
+    ]);
+
+    const isTwoStory = twoStoryIds.has(this.id);
+    const isPublic = publicIds.has(this.id);
+    const shellHalfX = Math.max(2.1, hx * 0.78);
+    const shellHalfZ = Math.max(2.0, hz * 0.72);
+    const extraFloors = walkSurfs.map((sf) => ({
+      minX: sf.minX,
+      maxX: sf.maxX,
+      minZ: sf.minZ,
+      maxZ: sf.maxZ,
+      topY: Number(sf.dy ?? baseWalkY),
+      thickness: 0.24,
+      floorId: 0,
+      roomId: 0,
+      flags: ScenicBuildingSurfaceFlags.WALKABLE,
+      kind: 'courtyard',
+    }));
+
+    return {
+      buildingId,
+      archetypeId: this.id,
+      role: this.id,
+      archetypeKind: 'enclosed_building',
+      position,
+      yawRad,
+      localMinX: Number((-shellHalfX).toFixed(3)),
+      localMaxX: Number(shellHalfX.toFixed(3)),
+      localMinZ: Number((-shellHalfZ).toFixed(3)),
+      localMaxZ: Number(shellHalfZ.toFixed(3)),
+      groundFloorLocalY: baseWalkY,
+      heightM: isTwoStory ? 7.8 : 5.2,
+      storyHeightM: 2.95,
+      wallThicknessM: 0.26,
+      stories: isTwoStory ? 2 : 1,
+      isPublicBuilding: isPublic,
+      doorClearWidthM: isPublic ? 1.60 : 1.12,
+      doorClearHeightM: isPublic ? 2.38 : 2.24,
+      plinthDepthM,
+      extraFloors,
+    };
+  }
+
+  exportBuildingPhysicsPayload(placement = {}) {
+    return compileBuildingPhysics(this.getBuildingPhysicsDescriptor(placement));
+  }
+
 
   _extrudeGroundedFootingsToDeepPlinth(volumes) {
     for (let i = 0; i < volumes.length; i++) {
@@ -8438,6 +8630,19 @@ export class ScenicArchitectureDirector3D {
         this._lazyCourtyardApronSpec = v;
       },
     });
+    Object.defineProperty(placement, 'buildingPhysicsPayload', {
+      enumerable: false,
+      configurable: true,
+      get() {
+        if (!this._lazyBuildingPhysicsPayload) {
+          this._lazyBuildingPhysicsPayload = arch.exportBuildingPhysicsPayload(this);
+        }
+        return this._lazyBuildingPhysicsPayload;
+      },
+      set(v) {
+        this._lazyBuildingPhysicsPayload = v;
+      },
+    });
 
     if (Array.isArray(this._rawSolvedSpecsForCache)) {
       this._rawSolvedSpecsForCache.push({
@@ -10716,35 +10921,93 @@ export class ScenicArchitectureDirector3D {
     return out;
   }
 
-  queryWalkableFloorY(wx, wz, refY = null) {
+  exportBuildingPhysicsPayloads(options = {}) {
+    const loadedOnly = Boolean(options.loadedOnly);
+    const hasSpatial =
+      typeof options.wx === 'number' &&
+      typeof options.wz === 'number' &&
+      typeof options.radiusM === 'number';
+    const r = hasSpatial ? options.radiusM : 0;
+    const limit = Number.isInteger(options.limit) && options.limit > 0 ? options.limit : Infinity;
+
+    const out = [];
+    for (let i = 0; i < this.placements.length; i++) {
+      const p = this.placements[i];
+      if (loadedOnly && !this.loadedRecords.has(p.id)) continue;
+      if (options.placementId && p.id !== options.placementId) continue;
+      if (options.archetypeId && p.archetypeId !== options.archetypeId) continue;
+      if (options.category && p.category !== options.category) continue;
+      if (hasSpatial) {
+        const d = Math.hypot(p.x - options.wx, p.z - options.wz);
+        if (d > r + p.footprintRadius + 8.0) continue;
+      }
+      out.push(p.buildingPhysicsPayload);
+      if (out.length >= limit) break;
+    }
+    return out;
+  }
+
+  registerIntoBuildingPhysics(registry, options = {}) {
+    if (!registry || typeof registry.registerBuilding !== 'function') {
+      throw new TypeError('ScenicArchitectureDirector3D.registerIntoBuildingPhysics requires a BuildingPhysicsRegistry');
+    }
+    const payloads = this.exportBuildingPhysicsPayloads(options);
+    for (let i = 0; i < payloads.length; i++) {
+      registry.registerBuilding(payloads[i]);
+    }
+    return payloads;
+  }
+
+  queryWalkableFloorY(wx, wz, refY = null, options = {}) {
     let bestY = null;
-    let bestDiff = Infinity;
+    let bestScore = Infinity;
     const hasRef = typeof refY === 'number' && Number.isFinite(refY);
+    const maxStepUp = Number(options.maxStepUp ?? 0.48);
+    const maxSnapDown = Number(options.maxSnapDown ?? 0.55);
+
+    const considerDeckY = (deckY, floorId = 0, isStairs = false) => {
+      if (!hasRef) {
+        if (floorId >= 1 && !isStairs) return;
+        if (bestY === null || deckY > bestY) bestY = deckY;
+        return;
+      }
+      const delta = deckY - refY;
+      const inStepWindow = delta <= maxStepUp + 1e-4 && delta >= -maxSnapDown - 1e-4;
+      const score = inStepWindow ? Math.abs(delta) : 1000 + Math.abs(delta);
+      if (score < bestScore) {
+        bestScore = score;
+        bestY = deckY;
+      }
+    };
 
     for (let i = 0; i < this.placements.length; i++) {
       const p = this.placements[i];
-      if (!p.walkableSurfaces || p.walkableSurfaces.length === 0) continue;
       const dx = wx - p.x;
       const dz = wz - p.z;
-      if (Math.abs(dx) > p.footprintRadius + 1.0 || Math.abs(dz) > p.footprintRadius + 1.0) continue;
+      if (Math.abs(dx) > p.footprintRadius + 2.0 || Math.abs(dz) > p.footprintRadius + 2.0) continue;
 
-      const cosNeg = Math.cos(-p.yaw);
-      const sinNeg = Math.sin(-p.yaw);
-      const lx = dx * cosNeg + dz * sinNeg;
-      const lz = -dx * sinNeg + dz * cosNeg;
+      if (p.walkableSurfaces && p.walkableSurfaces.length > 0) {
+        const cosNeg = Math.cos(-p.yaw);
+        const sinNeg = Math.sin(-p.yaw);
+        const lx = dx * cosNeg + dz * sinNeg;
+        const lz = -dx * sinNeg + dz * cosNeg;
 
-      for (let s = 0; s < p.walkableSurfaces.length; s++) {
-        const surf = p.walkableSurfaces[s];
-        if (lx >= surf.minX && lx <= surf.maxX && lz >= surf.minZ && lz <= surf.maxZ) {
-          const deckY = p.y + surf.dy;
-          if (!hasRef) {
-            if (bestY === null || deckY > bestY) bestY = deckY;
-          } else {
-            const diff = Math.abs(deckY - refY);
-            if (diff < bestDiff) {
-              bestDiff = diff;
-              bestY = deckY;
-            }
+        for (let s = 0; s < p.walkableSurfaces.length; s++) {
+          const surf = p.walkableSurfaces[s];
+          if (lx >= surf.minX && lx <= surf.maxX && lz >= surf.minZ && lz <= surf.maxZ) {
+            considerDeckY(p.y + surf.dy, 0, false);
+          }
+        }
+      }
+
+      const bp = p.buildingPhysicsPayload;
+      if (bp && Array.isArray(bp.floors)) {
+        for (let f = 0; f < bp.floors.length; f++) {
+          const span = bp.floors[f];
+          const sample = sampleBuildingFloorSpanAtWorldXZ(span, wx, wz, 0.02);
+          if (sample) {
+            const isStairs = (span.flags & ScenicBuildingSurfaceFlags.STAIRS) !== 0;
+            considerDeckY(sample.surfaceY, span.floorId, isStairs);
           }
         }
       }
@@ -10949,6 +11212,92 @@ export function getRoadsideInteractiveServiceNodes(directorOrOptions = null) {
   return cachedDir.getRoadsideInteractiveServiceNodes(opts);
 }
 
+export function exportBuildingPhysicsPayloads(directorOrTarget = null, options = {}) {
+  if (
+    directorOrTarget &&
+    typeof directorOrTarget.exportBuildingPhysicsPayloads === 'function'
+  ) {
+    return directorOrTarget.exportBuildingPhysicsPayloads(options);
+  }
+  if (
+    directorOrTarget &&
+    typeof directorOrTarget.exportBuildingPhysicsPayload === 'function'
+  ) {
+    return [directorOrTarget.exportBuildingPhysicsPayload(options)];
+  }
+  if (Array.isArray(directorOrTarget)) {
+    const out = [];
+    for (let i = 0; i < directorOrTarget.length; i++) {
+      const sub = exportBuildingPhysicsPayloads(directorOrTarget[i], options);
+      for (let k = 0; k < sub.length; k++) out.push(sub[k]);
+    }
+    return out;
+  }
+  if (directorOrTarget && typeof directorOrTarget === 'object' && directorOrTarget.archetypeId) {
+    if (directorOrTarget.buildingPhysicsPayload) {
+      return [directorOrTarget.buildingPhysicsPayload];
+    }
+    const arch = createScenicArchitectureArchetype(
+      directorOrTarget.className || directorOrTarget.archetypeId
+    );
+    return [arch.exportBuildingPhysicsPayload(directorOrTarget)];
+  }
+
+  const opts = directorOrTarget && typeof directorOrTarget === 'object' ? directorOrTarget : options;
+  if (opts.director && typeof opts.director.exportBuildingPhysicsPayloads === 'function') {
+    return opts.director.exportBuildingPhysicsPayloads(opts);
+  }
+  if (opts.macroGraph) {
+    const tempDirector = new ScenicArchitectureDirector3D({
+      macroGraph: opts.macroGraph,
+      seed: opts.seed,
+    });
+    return tempDirector.exportBuildingPhysicsPayloads(opts);
+  }
+  const targetSeed = String(opts.seed || 'cinder-crown-sword-coast');
+  if (_lastActiveScenicDirector && (!opts.seed || _lastActiveScenicDirector.seed === targetSeed)) {
+    return _lastActiveScenicDirector.exportBuildingPhysicsPayloads(opts);
+  }
+  let cachedDir = _cachedDefaultScenicDirectorsBySeed.get(targetSeed);
+  if (!cachedDir) {
+    const defaultGraph =
+      typeof MacroWorldGraph.getShared === 'function'
+        ? MacroWorldGraph.getShared(targetSeed)
+        : new MacroWorldGraph(targetSeed);
+    cachedDir = new ScenicArchitectureDirector3D({
+      macroGraph: defaultGraph,
+      seed: targetSeed,
+    });
+    if (_cachedDefaultScenicDirectorsBySeed.size >= 8) {
+      const oldest = _cachedDefaultScenicDirectorsBySeed.keys().next().value;
+      _cachedDefaultScenicDirectorsBySeed.delete(oldest);
+    }
+    _cachedDefaultScenicDirectorsBySeed.set(targetSeed, cachedDir);
+  }
+  return cachedDir.exportBuildingPhysicsPayloads(opts);
+}
+
+export function registerIntoBuildingPhysics(registryOrTarget, targetOrRegistry = null, options = {}) {
+  let registry = registryOrTarget;
+  let target = targetOrRegistry;
+  if (
+    (!registry || typeof registry.registerBuilding !== 'function') &&
+    target &&
+    typeof target.registerBuilding === 'function'
+  ) {
+    registry = targetOrRegistry;
+    target = registryOrTarget;
+  }
+  if (!registry || typeof registry.registerBuilding !== 'function') {
+    throw new TypeError('registerIntoBuildingPhysics requires a valid BuildingPhysicsRegistry instance');
+  }
+  const payloads = exportBuildingPhysicsPayloads(target, options);
+  for (let i = 0; i < payloads.length; i++) {
+    registry.registerBuilding(payloads[i]);
+  }
+  return payloads;
+}
+
 export default {
   ScenicArchitectureArchetypeBase,
   ImperialTripleArchStoneBridge,
@@ -11004,5 +11353,7 @@ export default {
   createScenicArchitectureArchetype,
   buildScenicCourtyardGroundApronGeometry,
   getRoadsideInteractiveServiceNodes,
+  exportBuildingPhysicsPayloads,
+  registerIntoBuildingPhysics,
   ScenicArchitectureDirector3D,
 };

@@ -304,6 +304,20 @@ import {
   SPATIAL_DOMAIN_IDS,
   DEFAULT_WORLD_FRAME_BUDGET_MS,
 } from '../simulation/index.js';
+import {
+  SpatialWorld,
+  SurfaceFlags,
+  SpatialDomainId,
+  DEFAULT_MIN_GROUND_NORMAL_Y,
+} from '../physics/SpatialWorld.js';
+import {
+  KinematicCapsule,
+  DEFAULT_CAPSULE_CONFIG,
+} from '../physics/KinematicCapsule.js';
+import {
+  CharacterGrounding,
+  createCapsuleState,
+} from '../physics/CharacterGrounding.js';
 
 export const V18_SHOWCASE_PRESET_IDS = Object.freeze([
   'v18_01_f2_mushroom_watermill_village',
@@ -2121,6 +2135,7 @@ export class UnifiedOpenWorldDirector {
     this.macroWorld = this.macroGraph;
     this.baseNavGrid = options.navGrid || new NavGrid3D(this.macroGraph);
     this.navGrid = this.baseNavGrid;
+    this._externalSpatialWorld = options.spatialWorld || null;
 
     this.sharedMaterials = {
       pbrMaterial: options.materials?.pbrMaterial || options.materials?.solidMaterial || createVoxelPBRMaterial(),
@@ -10321,7 +10336,148 @@ export class UnifiedOpenWorldDirector {
     return SPATIAL_DOMAIN_IDS.OVERWORLD;
   }
 
+  _resolveCanonicalSpatialDomainId() {
+    if (
+      this.isInsideSubterraneanLabyrinth() ||
+      this._currentWorldDomain === V19_WORLD_DOMAINS.SUBTERRANEAN_FACTIONS
+    ) {
+      return SpatialDomainId.SUBTERRANEAN;
+    }
+    const dom = this._currentWorldDomain;
+    if (dom === V19_WORLD_DOMAINS.SKYBOUND_FLOATING_ISLANDS) return SpatialDomainId.FLOATING_ISLAND;
+    if (dom === V19_WORLD_DOMAINS.MARITIME_SEAFARING) return SpatialDomainId.VESSEL_DECK;
+    if (dom === V19_WORLD_DOMAINS.LEASED_PREMISES_INTERIOR) return SpatialDomainId.INTERIOR_INSTANCE;
+    return SpatialDomainId.OVERWORLD;
+  }
+
+  /**
+   * Return the unified SpatialWorldQuery facade (WP-03-03).
+   * @returns {SpatialWorld}
+   */
+  getSpatialWorld() {
+    return this.spatialWorld;
+  }
+
+  /**
+   * Explicitly set or update active character grounding context ({ referenceY, currentFloorId, domainId })
+   * so legacy unreferenced queries inherit explicit floor continuity instead of snapping to upper floors.
+   */
+  setGroundingContext(ctx = null) {
+    if (!ctx || typeof ctx !== 'object') {
+      this._activeGroundingContext = null;
+      return null;
+    }
+    const rawRef = ctx.referenceY ?? ctx.refY ?? ctx.feetY;
+    const hasRef = typeof rawRef === 'number' && Number.isFinite(rawRef);
+    const rawFloor = ctx.currentFloorId ?? ctx.floorId;
+    this._activeGroundingContext = {
+      referenceY: hasRef ? rawRef : null,
+      currentFloorId: Number.isInteger(rawFloor) ? rawFloor : null,
+      domainId: Number.isInteger(ctx.domainId) ? ctx.domainId : null,
+    };
+    return this._activeGroundingContext;
+  }
+
+  clearGroundingContext() {
+    this._activeGroundingContext = null;
+  }
+
+  getGroundingContext() {
+    return this._activeGroundingContext ? { ...this._activeGroundingContext } : null;
+  }
+
+  withGroundingContext(ctx, fn) {
+    const prev = this._activeGroundingContext;
+    this.setGroundingContext(ctx);
+    try {
+      return fn();
+    } finally {
+      this._activeGroundingContext = prev;
+    }
+  }
+
+  _normalizeWalkableRefContext(refYOrCtx) {
+    if (typeof refYOrCtx === 'number' && Number.isFinite(refYOrCtx)) {
+      return {
+        hasRef: true,
+        refY: refYOrCtx,
+        currentFloorId: this._activeGroundingContext?.currentFloorId ?? null,
+        domainId: this._activeGroundingContext?.domainId ?? null,
+      };
+    }
+    if (refYOrCtx && typeof refYOrCtx === 'object') {
+      const r = refYOrCtx.referenceY ?? refYOrCtx.refY ?? refYOrCtx.feetY;
+      const hasRef = typeof r === 'number' && Number.isFinite(r);
+      const fl = refYOrCtx.currentFloorId ?? refYOrCtx.floorId;
+      return {
+        hasRef,
+        refY: hasRef ? r : null,
+        currentFloorId: Number.isInteger(fl) ? fl : null,
+        domainId: Number.isInteger(refYOrCtx.domainId) ? refYOrCtx.domainId : null,
+      };
+    }
+    if (this._activeGroundingContext) {
+      const r = this._activeGroundingContext.referenceY;
+      const hasRef = typeof r === 'number' && Number.isFinite(r);
+      return {
+        hasRef,
+        refY: hasRef ? r : null,
+        currentFloorId: this._activeGroundingContext.currentFloorId,
+        domainId: this._activeGroundingContext.domainId,
+      };
+    }
+    return {
+      hasRef: false,
+      refY: null,
+      currentFloorId: null,
+      domainId: null,
+    };
+  }
+
+  _initDirectorGroundingFastCache() {
+    const slots = 65536;
+    this._dgSlots = slots;
+    this._dgMask = slots - 1;
+    this._dgKeyQx = new Int32Array(slots);
+    this._dgKeyQz = new Int32Array(slots);
+    this._dgKeyDom = new Int16Array(slots);
+    this._dgKeyRef = new Int32Array(slots);
+    this._dgKeyFloor = new Int16Array(slots);
+    this._dgKeyRev = new Uint32Array(slots);
+    this._dgHasY = new Uint8Array(slots);
+    this._dgValY = new Float64Array(slots);
+    this._dgValWalk = new Int8Array(slots);
+    this._dgValWalk.fill(-1);
+  }
+
+  _clearDirectorGroundingFastCache() {
+    if (this._dgKeyRev) {
+      this._dgKeyRev.fill(0);
+    }
+    if (this._dgValWalk) {
+      this._dgValWalk.fill(-1);
+    }
+  }
+
+  _getCombinedSpatialRevision() {
+    const shcRev = this.spatialHeightCache ? this.spatialHeightCache.revision >>> 0 : 1;
+    const swRev = this.spatialWorld ? this.spatialWorld.revision >>> 0 : 1;
+    const combined = (Math.imul(shcRev, 65537) + swRev) >>> 0;
+    return combined === 0 ? 1 : combined;
+  }
+
+  _hasCustomSpatialWorldData() {
+    if (!this.spatialWorld || this.spatialWorld._disposed) return false;
+    return (
+      this.spatialWorld.revision !== this._initialSpatialWorldRevision ||
+      this.spatialWorld._surfaceSpanGroups.size > 0 ||
+      this.spatialWorld._colliderProviders.size > 0 ||
+      this.spatialWorld._surfaceProviders.size > (this._directorSurfaceProvider ? 1 : 0)
+    );
+  }
+
   invalidateSpatialHeightCache(reason = 'manual') {
+    this._clearDirectorGroundingFastCache();
     return this.spatialHeightCache ? this.spatialHeightCache.invalidate(reason) : 0;
   }
 
@@ -10329,88 +10485,1063 @@ export class UnifiedOpenWorldDirector {
     return this.spatialHeightCache ? this.spatialHeightCache.getMetrics() : null;
   }
 
-  _computeUncachedWalkableY(wx, wz, refY = null) {
-    const baseTerrainY = this._rawNavGetWalkableY(wx, wz, refY);
-    const complexY = this.queryExpansionComplexFloorY(wx, wz, refY);
-    const kingdomY = this.kingdomDirector
-      ? this.kingdomDirector.queryWalkableFloorY(wx, wz)
-      : null;
-    const scenicY = this.scenicArchitectureDirector
-      ? this.scenicArchitectureDirector.queryWalkableFloorY(wx, wz, refY)
-      : null;
-    const hostileY = this.hostileDomainDirector
-      ? this.hostileDomainDirector.getWalkableHeightAt(wx, wz, null)
-      : null;
-    const neutralY =
-      this.neutralEnclaveDirector && typeof this.neutralEnclaveDirector.queryWalkableFloorY === 'function'
-        ? this.neutralEnclaveDirector.queryWalkableFloorY(wx, wz)
-        : null;
-    const pierDeckY = this.queryFishingPierDeckY(wx, wz);
-    const wonderY = queryGeologicalWonderFloorY(wx, wz, refY);
-    const poiDeckY = this.proceduralRoadside
-      ? this.proceduralRoadside.queryWalkableFloorY(wx, wz, refY)
-      : null;
+  /**
+   * Collect all continent terrain, macro bridge, and 8m-hashed multi-story architecture
+   * elevation candidates at (wx, wz) WITHOUT discarding lower floors or under-bridge riverbanks.
+   */
+  _collectContinentElevationLayersAt(wx, wz, domainId = SpatialDomainId.OVERWORLD, useSpatialIndex = true) {
+    let rawGroundY = 0;
+    let groundSurfaceY = 0;
+    let groundWalkable = true;
+    let isWaterSurface = false;
+    let macroBridgeY = null;
 
-    if (
-      complexY === null &&
-      kingdomY === null &&
-      scenicY === null &&
-      hostileY === null &&
-      neutralY === null &&
-      pierDeckY === null &&
-      wonderY === null &&
-      poiDeckY === null
-    ) {
-      return baseTerrainY;
+    if (this.macroGraph && typeof this.macroGraph.sampleMacro === 'function') {
+      const s = this.macroGraph.sampleMacro(wx, wz);
+      groundSurfaceY = Number(s.height) || 0;
+      isWaterSurface = Boolean(s.isWater);
+      rawGroundY = s.isWater ? Number(s.waterY) : groundSurfaceY;
+      const deepWater = Boolean(s.isWater && s.waterY - s.height > 0.30);
+      groundWalkable = !s.isWaterfall && !deepWater;
+      if (s.bridgeY !== null && s.bridgeY !== undefined && Number.isFinite(s.bridgeY)) {
+        macroBridgeY = Number(s.bridgeY);
+      }
+    } else if (this._rawNavGetWalkableY) {
+      rawGroundY = Number(this._rawNavGetWalkableY(wx, wz, null)) || 0;
+      groundSurfaceY = rawGroundY;
+      groundWalkable = this._rawNavIsWalkable ? Boolean(this._rawNavIsWalkable(wx, wz, null)) : true;
     }
 
-    const hasRef = typeof refY === 'number' && Number.isFinite(refY);
-    if (!hasRef) {
-      let best = baseTerrainY;
-      if (complexY !== null) best = complexY;
-      if (kingdomY !== null && (complexY === null || kingdomY > best)) best = kingdomY;
-      if (scenicY !== null && scenicY > best) best = scenicY;
-      if (hostileY !== null && hostileY > best) best = hostileY;
-      if (neutralY !== null && neutralY > best) best = neutralY;
-      if (pierDeckY !== null && pierDeckY > best) best = pierDeckY;
-      if (wonderY !== null && (complexY === null || wonderY > best)) best = wonderY;
-      if (poiDeckY !== null && poiDeckY > best) best = poiDeckY;
-      return best;
+    const layers = [];
+    let autoSpanId = 100000;
+
+    if (groundWalkable) {
+      layers.push({
+        id: autoSpanId++,
+        domainId,
+        floorId: 0,
+        ownerId: 0,
+        y: groundSurfaceY,
+        topY: groundSurfaceY,
+        bottomY: groundSurfaceY - 2.0,
+        normalX: 0,
+        normalY: 1,
+        normalZ: 0,
+        flags: SurfaceFlags.WALKABLE,
+        kind: 'terrain',
+        sourceColliderId: null,
+      });
+    } else if (isWaterSurface) {
+      layers.push({
+        id: autoSpanId++,
+        domainId,
+        floorId: 0,
+        ownerId: 0,
+        y: rawGroundY,
+        topY: rawGroundY,
+        bottomY: groundSurfaceY,
+        normalX: 0,
+        normalY: 1,
+        normalZ: 0,
+        flags: SurfaceFlags.WATER,
+        kind: 'water',
+        sourceColliderId: null,
+      });
     }
 
-    const candidates = [];
-    if (complexY !== null) candidates.push({ y: complexY, kind: 'complex' });
-    if (kingdomY !== null) candidates.push({ y: kingdomY, kind: 'kingdom' });
-    if (scenicY !== null) candidates.push({ y: scenicY, kind: 'scenic' });
-    if (hostileY !== null) candidates.push({ y: hostileY, kind: 'hostile' });
-    if (neutralY !== null) candidates.push({ y: neutralY, kind: 'neutral_enclave' });
-    if (pierDeckY !== null) candidates.push({ y: pierDeckY, kind: 'pier' });
-    if (wonderY !== null) candidates.push({ y: wonderY, kind: 'wonder' });
-    if (poiDeckY !== null) candidates.push({ y: poiDeckY, kind: 'poi' });
+    if (macroBridgeY !== null) {
+      layers.push({
+        id: autoSpanId++,
+        domainId,
+        floorId: 1,
+        ownerId: 1,
+        y: macroBridgeY,
+        topY: macroBridgeY,
+        bottomY: macroBridgeY - 0.35,
+        normalX: 0,
+        normalY: 1,
+        normalZ: 0,
+        flags: SurfaceFlags.WALKABLE | SurfaceFlags.BRIDGE,
+        kind: 'macro_bridge',
+        sourceColliderId: null,
+      });
+    }
 
-    let bestEntry = candidates[0];
-    let bestDelta = Math.abs(bestEntry.y - refY);
-    for (let i = 1; i < candidates.length; i++) {
-      const d = Math.abs(candidates[i].y - refY);
-      if (d < bestDelta) {
-        bestDelta = d;
-        bestEntry = candidates[i];
+    const inferFloorId = (yVal, explicitFloor, baseKindFlag = false) => {
+      if (Number.isInteger(explicitFloor)) return explicitFloor;
+      if (yVal > groundSurfaceY + 1.35) {
+        return Math.max(1, Math.round((yVal - groundSurfaceY) / 3.4));
+      }
+      return baseKindFlag ? 1 : 0;
+    };
+
+    if (useSpatialIndex && this.spatialHeightCache && !this.spatialHeightCache._disposed) {
+      this.spatialHeightCache._ensureStructureIndexFresh();
+      const bx = Math.floor(wx / 8);
+      const bz = Math.floor(wz / 8);
+      const bucketKey = (bx + 32768) * 65536 + (bz + 32768);
+      const bucket = this.spatialHeightCache._structureBuckets.get(bucketKey);
+
+      if (bucket) {
+        if (bucket.complexes) {
+          for (let i = 0; i < bucket.complexes.length; i++) {
+            const c = bucket.complexes[i];
+            const wp = c.worldPos || { x: 0, z: 0 };
+            const reach = (c.footprintRadius || 34) + 8.0;
+            if (Math.abs(wx - wp.x) > reach || Math.abs(wz - wp.z) > reach) continue;
+
+            if (Array.isArray(c.stairsAndLadders)) {
+              for (let s = 0; s < c.stairsAndLadders.length; s++) {
+                const st = c.stairsAndLadders[s];
+                if (st.type === 'ladder' || st.type === 'jump_gap') continue;
+                if (
+                  typeof st.minX === 'number' &&
+                  wx >= st.minX &&
+                  wx <= st.maxX &&
+                  wz >= st.minZ &&
+                  wz <= st.maxZ
+                ) {
+                  let rampY = (st.bottomY + st.topY) * 0.5;
+                  const bx0 = st.bottomExit?.x;
+                  const bz0 = st.bottomExit?.z;
+                  const tx0 = st.topExit?.x;
+                  const tz0 = st.topExit?.z;
+                  if (
+                    typeof bx0 === 'number' &&
+                    typeof bz0 === 'number' &&
+                    typeof tx0 === 'number' &&
+                    typeof tz0 === 'number'
+                  ) {
+                    const vx = tx0 - bx0;
+                    const vz = tz0 - bz0;
+                    const lenSq = vx * vx + vz * vz;
+                    if (lenSq > 1e-5) {
+                      const t = clamp(((wx - bx0) * vx + (wz - bz0) * vz) / lenSq, 0, 1);
+                      rampY = st.bottomY + (st.topY - st.bottomY) * t;
+                    }
+                  }
+                  layers.push({
+                    id: autoSpanId++,
+                    domainId,
+                    floorId: inferFloorId(rampY, st.floorIndex, true),
+                    ownerId: 10 + i,
+                    y: rampY,
+                    topY: rampY,
+                    bottomY: rampY - 0.30,
+                    normalX: 0,
+                    normalY: 1,
+                    normalZ: 0,
+                    flags: SurfaceFlags.WALKABLE | SurfaceFlags.STAIRS,
+                    kind: 'complex_stair',
+                    sourceColliderId: null,
+                  });
+                }
+              }
+            }
+
+            if (Array.isArray(c.floors)) {
+              for (let f = 0; f < c.floors.length; f++) {
+                const fl = c.floors[f];
+                if (wx >= fl.minX && wx <= fl.maxX && wz >= fl.minZ && wz <= fl.maxZ) {
+                  layers.push({
+                    id: autoSpanId++,
+                    domainId,
+                    floorId: inferFloorId(fl.y, fl.floorIndex, false),
+                    ownerId: 10 + i,
+                    y: fl.y,
+                    topY: fl.y,
+                    bottomY: fl.y - 0.35,
+                    normalX: 0,
+                    normalY: 1,
+                    normalZ: 0,
+                    flags: SurfaceFlags.WALKABLE | SurfaceFlags.INDOOR,
+                    kind: 'complex',
+                    sourceColliderId: null,
+                  });
+                }
+              }
+            }
+          }
+        }
+
+        if (bucket.kingdomFloors) {
+          for (let i = 0; i < bucket.kingdomFloors.length; i++) {
+            const fl = bucket.kingdomFloors[i];
+            if (wx >= fl.minX && wx <= fl.maxX && wz >= fl.minZ && wz <= fl.maxZ) {
+              layers.push({
+                id: autoSpanId++,
+                domainId,
+                floorId: inferFloorId(fl.y, fl.floorIndex, false),
+                ownerId: 100 + i,
+                y: fl.y,
+                topY: fl.y,
+                bottomY: fl.y - 0.35,
+                normalX: 0,
+                normalY: 1,
+                normalZ: 0,
+                flags: SurfaceFlags.WALKABLE | SurfaceFlags.INDOOR,
+                kind: 'kingdom',
+                sourceColliderId: null,
+              });
+            }
+          }
+        }
+
+        if (bucket.scenic) {
+          for (let i = 0; i < bucket.scenic.length; i++) {
+            const p = bucket.scenic[i];
+            const dx = wx - p.x;
+            const dz = wz - p.z;
+            if (Math.abs(dx) > p.r || Math.abs(dz) > p.r) continue;
+            const lx = dx * p.cosNeg + dz * p.sinNeg;
+            const lz = -dx * p.sinNeg + dz * p.cosNeg;
+            for (let s = 0; s < p.surfaces.length; s++) {
+              const sf = p.surfaces[s];
+              if (lx >= sf.minX && lx <= sf.maxX && lz >= sf.minZ && lz <= sf.maxZ) {
+                const deckY = p.y + sf.dy;
+                layers.push({
+                  id: autoSpanId++,
+                  domainId,
+                  floorId: inferFloorId(deckY, sf.floorIndex, true),
+                  ownerId: 200 + i,
+                  y: deckY,
+                  topY: deckY,
+                  bottomY: deckY - 0.35,
+                  normalX: 0,
+                  normalY: 1,
+                  normalZ: 0,
+                  flags: SurfaceFlags.WALKABLE | SurfaceFlags.BRIDGE,
+                  kind: 'scenic',
+                  sourceColliderId: null,
+                });
+              }
+            }
+          }
+        }
+
+        if (bucket.hostile) {
+          for (let i = 0; i < bucket.hostile.length; i++) {
+            const st = bucket.hostile[i];
+            const dx = wx - st.x;
+            const dz = wz - st.z;
+            if (Math.abs(dx) > st.r || Math.abs(dz) > st.r) continue;
+            const lx = dx * st.cosNeg + dz * st.sinNeg;
+            const lz = -dx * st.sinNeg + dz * st.cosNeg;
+            for (let s = 0; s < st.surfaces.length; s++) {
+              const sf = st.surfaces[s];
+              if (lx >= sf.minX && lx <= sf.maxX && lz >= sf.minZ && lz <= sf.maxZ) {
+                const wy = st.y + sf.y;
+                layers.push({
+                  id: autoSpanId++,
+                  domainId,
+                  floorId: inferFloorId(wy, sf.floorIndex, false),
+                  ownerId: 300 + i,
+                  y: wy,
+                  topY: wy,
+                  bottomY: wy - 0.35,
+                  normalX: 0,
+                  normalY: 1,
+                  normalZ: 0,
+                  flags: SurfaceFlags.WALKABLE,
+                  kind: 'hostile',
+                  sourceColliderId: null,
+                });
+              }
+            }
+          }
+        }
+
+        if (bucket.neutral) {
+          for (let i = 0; i < bucket.neutral.length; i++) {
+            const ne = bucket.neutral[i];
+            const dx = wx - ne.x;
+            const dz = wz - ne.z;
+            if (Math.abs(dx) > ne.spanX || Math.abs(dz) > ne.spanZ) continue;
+            const lx = dx * ne.cosNeg + dz * ne.sinNeg;
+            const lz = -dx * ne.sinNeg + dz * ne.cosNeg;
+            for (let s = 0; s < ne.surfaces.length; s++) {
+              const sf = ne.surfaces[s];
+              if (lx >= sf.minX && lx <= sf.maxX && lz >= sf.minZ && lz <= sf.maxZ) {
+                const wy = ne.y + sf.y;
+                layers.push({
+                  id: autoSpanId++,
+                  domainId,
+                  floorId: inferFloorId(wy, sf.floorIndex, false),
+                  ownerId: 400 + i,
+                  y: wy,
+                  topY: wy,
+                  bottomY: wy - 0.35,
+                  normalX: 0,
+                  normalY: 1,
+                  normalZ: 0,
+                  flags: SurfaceFlags.WALKABLE,
+                  kind: 'neutral_enclave',
+                  sourceColliderId: null,
+                });
+              }
+            }
+          }
+        }
+
+        if (bucket.piers) {
+          for (let i = 0; i < bucket.piers.length; i++) {
+            const sp = bucket.piers[i];
+            const dx = wx - sp.x;
+            const dz = wz - sp.z;
+            if (dx * dx + dz * dz <= sp.rSq) {
+              layers.push({
+                id: autoSpanId++,
+                domainId,
+                floorId: inferFloorId(sp.y, null, true),
+                ownerId: 500 + i,
+                y: sp.y,
+                topY: sp.y,
+                bottomY: sp.y - 0.30,
+                normalX: 0,
+                normalY: 1,
+                normalZ: 0,
+                flags: SurfaceFlags.WALKABLE | SurfaceFlags.BRIDGE,
+                kind: 'pier',
+                sourceColliderId: null,
+              });
+            }
+          }
+        }
+
+        if (bucket.wonderFloors) {
+          for (let i = 0; i < bucket.wonderFloors.length; i++) {
+            const fl = bucket.wonderFloors[i];
+            if (wx >= fl.minX && wx <= fl.maxX && wz >= fl.minZ && wz <= fl.maxZ) {
+              layers.push({
+                id: autoSpanId++,
+                domainId,
+                floorId: inferFloorId(fl.y, fl.floorIndex, false),
+                ownerId: 600 + i,
+                y: fl.y,
+                topY: fl.y,
+                bottomY: fl.y - 0.40,
+                normalX: 0,
+                normalY: 1,
+                normalZ: 0,
+                flags: SurfaceFlags.WALKABLE,
+                kind: 'wonder',
+                sourceColliderId: null,
+              });
+            }
+          }
+        }
+
+        if (bucket.pois) {
+          for (let i = 0; i < bucket.pois.length; i++) {
+            const p = bucket.pois[i];
+            const dx = wx - p.x;
+            const dz = wz - p.z;
+            if (Math.abs(dx) > p.r || Math.abs(dz) > p.r) continue;
+            const lx = dx * p.cosNeg - dz * p.sinNeg;
+            const lz = dx * p.sinNeg + dz * p.cosNeg;
+            const d = p.deckOffset;
+            if (lx >= d.minX && lx <= d.maxX && lz >= d.minZ && lz <= d.maxZ) {
+              const deckY = p.y + d.dy;
+              layers.push({
+                id: autoSpanId++,
+                domainId,
+                floorId: inferFloorId(deckY, null, false),
+                ownerId: 700 + i,
+                y: deckY,
+                topY: deckY,
+                bottomY: deckY - 0.30,
+                normalX: 0,
+                normalY: 1,
+                normalZ: 0,
+                flags: SurfaceFlags.WALKABLE,
+                kind: 'poi',
+                sourceColliderId: null,
+              });
+            }
+          }
+        }
+
+        if (bucket.custom) {
+          for (let i = 0; i < bucket.custom.length; i++) {
+            const cf = bucket.custom[i];
+            if (wx >= cf.minX && wx <= cf.maxX && wz >= cf.minZ && wz <= cf.maxZ) {
+              layers.push({
+                id: autoSpanId++,
+                domainId,
+                floorId: inferFloorId(cf.y, cf.floorIndex, false),
+                ownerId: 800 + i,
+                y: cf.y,
+                topY: cf.y,
+                bottomY: cf.y - 0.35,
+                normalX: 0,
+                normalY: 1,
+                normalZ: 0,
+                flags: SurfaceFlags.WALKABLE,
+                kind: cf.kind || 'custom',
+                sourceColliderId: null,
+              });
+            }
+          }
+        }
+      }
+    } else {
+      // Uncached ground-truth full scan across all 8 continent structure catalogs (used by _computeUncachedWalkableY)
+      if (Array.isArray(this.expansionComplexes)) {
+        for (let i = 0; i < this.expansionComplexes.length; i++) {
+          const c = this.expansionComplexes[i];
+          if (!c) continue;
+          const wp = c.worldPos || { x: 0, z: 0 };
+          const reach = (c.footprintRadius || 34) + 8.0;
+          if (Math.abs(wx - wp.x) > reach || Math.abs(wz - wp.z) > reach) continue;
+          if (Array.isArray(c.stairsAndLadders)) {
+            for (let s = 0; s < c.stairsAndLadders.length; s++) {
+              const st = c.stairsAndLadders[s];
+              if (st.type === 'ladder' || st.type === 'jump_gap') continue;
+              if (typeof st.minX === 'number' && wx >= st.minX && wx <= st.maxX && wz >= st.minZ && wz <= st.maxZ) {
+                let rampY = (st.bottomY + st.topY) * 0.5;
+                const bx0 = st.bottomExit?.x;
+                const bz0 = st.bottomExit?.z;
+                const tx0 = st.topExit?.x;
+                const tz0 = st.topExit?.z;
+                if (typeof bx0 === 'number' && typeof bz0 === 'number' && typeof tx0 === 'number' && typeof tz0 === 'number') {
+                  const vx = tx0 - bx0;
+                  const vz = tz0 - bz0;
+                  const lenSq = vx * vx + vz * vz;
+                  if (lenSq > 1e-5) {
+                    const t = clamp(((wx - bx0) * vx + (wz - bz0) * vz) / lenSq, 0, 1);
+                    rampY = st.bottomY + (st.topY - st.bottomY) * t;
+                  }
+                }
+                layers.push({
+                  id: autoSpanId++,
+                  domainId,
+                  floorId: inferFloorId(rampY, st.floorIndex, true),
+                  ownerId: 10 + i,
+                  y: rampY,
+                  topY: rampY,
+                  bottomY: rampY - 0.30,
+                  normalX: 0,
+                  normalY: 1,
+                  normalZ: 0,
+                  flags: SurfaceFlags.WALKABLE | SurfaceFlags.STAIRS,
+                  kind: 'complex_stair',
+                  sourceColliderId: null,
+                });
+              }
+            }
+          }
+          if (Array.isArray(c.floors)) {
+            for (let f = 0; f < c.floors.length; f++) {
+              const fl = c.floors[f];
+              if (wx >= fl.minX && wx <= fl.maxX && wz >= fl.minZ && wz <= fl.maxZ) {
+                layers.push({
+                  id: autoSpanId++,
+                  domainId,
+                  floorId: inferFloorId(fl.y, fl.floorIndex, false),
+                  ownerId: 10 + i,
+                  y: fl.y,
+                  topY: fl.y,
+                  bottomY: fl.y - 0.35,
+                  normalX: 0,
+                  normalY: 1,
+                  normalZ: 0,
+                  flags: SurfaceFlags.WALKABLE | SurfaceFlags.INDOOR,
+                  kind: 'complex',
+                  sourceColliderId: null,
+                });
+              }
+            }
+          }
+        }
+      }
+
+      const settlements = this.kingdomDirector?.settlements;
+      if (Array.isArray(settlements)) {
+        for (let i = 0; i < settlements.length; i++) {
+          const floors = settlements[i]?.worldFloors;
+          if (!Array.isArray(floors)) continue;
+          for (let f = 0; f < floors.length; f++) {
+            const fl = floors[f];
+            if (fl && wx >= fl.minX && wx <= fl.maxX && wz >= fl.minZ && wz <= fl.maxZ) {
+              layers.push({
+                id: autoSpanId++,
+                domainId,
+                floorId: inferFloorId(fl.y, fl.floorIndex, false),
+                ownerId: 100 + i,
+                y: fl.y,
+                topY: fl.y,
+                bottomY: fl.y - 0.35,
+                normalX: 0,
+                normalY: 1,
+                normalZ: 0,
+                flags: SurfaceFlags.WALKABLE | SurfaceFlags.INDOOR,
+                kind: 'kingdom',
+                sourceColliderId: null,
+              });
+            }
+          }
+        }
+      }
+
+      const scenicPlacements = this.scenicArchitectureDirector?.placements;
+      if (Array.isArray(scenicPlacements)) {
+        for (let i = 0; i < scenicPlacements.length; i++) {
+          const p = scenicPlacements[i];
+          if (!p || !Array.isArray(p.walkableSurfaces)) continue;
+          const r = (p.footprintRadius || 12) + 1.0;
+          const dx = wx - p.x;
+          const dz = wz - p.z;
+          if (Math.abs(dx) > r || Math.abs(dz) > r) continue;
+          const cosNeg = Math.cos(-p.yaw);
+          const sinNeg = Math.sin(-p.yaw);
+          const lx = dx * cosNeg + dz * sinNeg;
+          const lz = -dx * sinNeg + dz * cosNeg;
+          for (let s = 0; s < p.walkableSurfaces.length; s++) {
+            const sf = p.walkableSurfaces[s];
+            if (lx >= sf.minX && lx <= sf.maxX && lz >= sf.minZ && lz <= sf.maxZ) {
+              const deckY = p.y + sf.dy;
+              layers.push({
+                id: autoSpanId++,
+                domainId,
+                floorId: inferFloorId(deckY, sf.floorIndex, true),
+                ownerId: 200 + i,
+                y: deckY,
+                topY: deckY,
+                bottomY: deckY - 0.35,
+                normalX: 0,
+                normalY: 1,
+                normalZ: 0,
+                flags: SurfaceFlags.WALKABLE | SurfaceFlags.BRIDGE,
+                kind: 'scenic',
+                sourceColliderId: null,
+              });
+            }
+          }
+        }
+      }
+
+      const loadedHostile = this.hostileDomainDirector?.loadedSites;
+      if (loadedHostile && typeof loadedHostile.values === 'function') {
+        let hIdx = 0;
+        for (const rec of loadedHostile.values()) {
+          const site = rec?.site;
+          const surfs = rec?.meshGroup?.userData?.walkableSurfaces;
+          if (!site || !Array.isArray(surfs)) continue;
+          const r = (site.footprintRadius || 16) + 2.0;
+          const dx = wx - site.x;
+          const dz = wz - site.z;
+          if (Math.abs(dx) > r || Math.abs(dz) > r) continue;
+          const cosNeg = Math.cos(-site.yawRad);
+          const sinNeg = Math.sin(-site.yawRad);
+          const lx = dx * cosNeg + dz * sinNeg;
+          const lz = -dx * sinNeg + dz * cosNeg;
+          for (let s = 0; s < surfs.length; s++) {
+            const sf = surfs[s];
+            if (lx >= sf.minX && lx <= sf.maxX && lz >= sf.minZ && lz <= sf.maxZ) {
+              const wy = site.y + sf.y;
+              layers.push({
+                id: autoSpanId++,
+                domainId,
+                floorId: inferFloorId(wy, sf.floorIndex, false),
+                ownerId: 300 + hIdx,
+                y: wy,
+                topY: wy,
+                bottomY: wy - 0.35,
+                normalX: 0,
+                normalY: 1,
+                normalZ: 0,
+                flags: SurfaceFlags.WALKABLE,
+                kind: 'hostile',
+                sourceColliderId: null,
+              });
+            }
+          }
+          hIdx += 1;
+        }
+      }
+
+      const loadedNeutral = this.neutralEnclaveDirector?.loadedEnclaves;
+      if (loadedNeutral && typeof loadedNeutral.values === 'function') {
+        let nIdx = 0;
+        for (const rec of loadedNeutral.values()) {
+          const record = rec?.record;
+          const surfs = rec?.meshGroup?.userData?.walkableSurfaces;
+          if (!record || !Array.isArray(surfs)) continue;
+          const sx = Number(record.spanX) || 24;
+          const sz = Number(record.spanZ) || 24;
+          const dx = wx - record.x;
+          const dz = wz - record.z;
+          if (Math.abs(dx) > sx || Math.abs(dz) > sz) continue;
+          const cosNeg = Math.cos(-record.yawRad);
+          const sinNeg = Math.sin(-record.yawRad);
+          const lx = dx * cosNeg + dz * sinNeg;
+          const lz = -dx * sinNeg + dz * cosNeg;
+          for (let s = 0; s < surfs.length; s++) {
+            const sf = surfs[s];
+            if (lx >= sf.minX && lx <= sf.maxX && lz >= sf.minZ && lz <= sf.maxZ) {
+              const wy = record.y + sf.y;
+              layers.push({
+                id: autoSpanId++,
+                domainId,
+                floorId: inferFloorId(wy, sf.floorIndex, false),
+                ownerId: 400 + nIdx,
+                y: wy,
+                topY: wy,
+                bottomY: wy - 0.35,
+                normalX: 0,
+                normalY: 1,
+                normalZ: 0,
+                flags: SurfaceFlags.WALKABLE,
+                kind: 'neutral_enclave',
+                sourceColliderId: null,
+              });
+            }
+          }
+          nIdx += 1;
+        }
+      }
+
+      const piers = this._groundedFishingPierSpots;
+      if (Array.isArray(piers)) {
+        for (let i = 0; i < piers.length; i++) {
+          const sp = piers[i];
+          if (!sp) continue;
+          const r = sp.deckRadiusM || 3.6;
+          const dx = wx - sp.x;
+          const dz = wz - sp.z;
+          if (dx * dx + dz * dz <= r * r) {
+            layers.push({
+              id: autoSpanId++,
+              domainId,
+              floorId: inferFloorId(sp.deckWalkableY, null, true),
+              ownerId: 500 + i,
+              y: sp.deckWalkableY,
+              topY: sp.deckWalkableY,
+              bottomY: sp.deckWalkableY - 0.30,
+              normalX: 0,
+              normalY: 1,
+              normalZ: 0,
+              flags: SurfaceFlags.WALKABLE | SurfaceFlags.BRIDGE,
+              kind: 'pier',
+              sourceColliderId: null,
+            });
+          }
+        }
+      }
+
+      const roosts = this._groundedGriffonRoosts;
+      if (Array.isArray(roosts)) {
+        for (let i = 0; i < roosts.length; i++) {
+          const gr = roosts[i];
+          if (!gr) continue;
+          const r = gr.perchRadiusM || 1.65;
+          const dx = wx - gr.x;
+          const dz = wz - gr.z;
+          if (dx * dx + dz * dz <= r * r) {
+            layers.push({
+              id: autoSpanId++,
+              domainId,
+              floorId: inferFloorId(gr.perchDeckY, null, true),
+              ownerId: 550 + i,
+              y: gr.perchDeckY,
+              topY: gr.perchDeckY,
+              bottomY: gr.perchDeckY - 0.30,
+              normalX: 0,
+              normalY: 1,
+              normalZ: 0,
+              flags: SurfaceFlags.WALKABLE | SurfaceFlags.BRIDGE,
+              kind: 'pier',
+              sourceColliderId: null,
+            });
+          }
+        }
+      }
+
+      if (this.wonders && typeof this.wonders.length === 'number') {
+        for (let i = 0; i < this.wonders.length; i++) {
+          const w = this.wonders[i];
+          if (!w || !Array.isArray(w.floors)) continue;
+          for (let f = 0; f < w.floors.length; f++) {
+            const fl = w.floors[f];
+            if (fl && wx >= fl.minX && wx <= fl.maxX && wz >= fl.minZ && wz <= fl.maxZ) {
+              layers.push({
+                id: autoSpanId++,
+                domainId,
+                floorId: inferFloorId(fl.y, fl.floorIndex, false),
+                ownerId: 600 + i,
+                y: fl.y,
+                topY: fl.y,
+                bottomY: fl.y - 0.40,
+                normalX: 0,
+                normalY: 1,
+                normalZ: 0,
+                flags: SurfaceFlags.WALKABLE,
+                kind: 'wonder',
+                sourceColliderId: null,
+              });
+            }
+          }
+        }
+      }
+
+      const pois = this.proceduralRoadside?.pois;
+      if (Array.isArray(pois)) {
+        for (let i = 0; i < pois.length; i++) {
+          const p = pois[i];
+          if (!p || !p.deckOffset) continue;
+          const r = Number(p.footprintRadius) || 5.0;
+          const dx = wx - p.x;
+          const dz = wz - p.z;
+          if (Math.abs(dx) > r || Math.abs(dz) > r) continue;
+          const cosNeg = Math.cos(-p.yaw);
+          const sinNeg = Math.sin(-p.yaw);
+          const lx = dx * cosNeg - dz * sinNeg;
+          const lz = dx * sinNeg + dz * cosNeg;
+          const d = p.deckOffset;
+          if (lx >= d.minX && lx <= d.maxX && lz >= d.minZ && lz <= d.maxZ) {
+            const deckY = p.y + d.dy;
+            layers.push({
+              id: autoSpanId++,
+              domainId,
+              floorId: inferFloorId(deckY, null, false),
+              ownerId: 700 + i,
+              y: deckY,
+              topY: deckY,
+              bottomY: deckY - 0.30,
+              normalX: 0,
+              normalY: 1,
+              normalZ: 0,
+              flags: SurfaceFlags.WALKABLE,
+              kind: 'poi',
+              sourceColliderId: null,
+            });
+          }
+        }
       }
     }
 
-    const dBase = Math.abs(baseTerrainY - refY);
-    if (
-      dBase + 0.35 < bestDelta &&
-      complexY === null &&
-      kingdomY === null &&
-      scenicY === null &&
-      hostileY === null &&
-      neutralY === null &&
-      pierDeckY === null
-    ) {
-      return baseTerrainY;
+    return {
+      rawGroundY,
+      groundSurfaceY,
+      groundWalkable,
+      isWaterSurface,
+      macroBridgeY,
+      layers,
+    };
+  }
+
+  _buildDirectorSurfaceSpansAt(wx, wz, domainId = SpatialDomainId.OVERWORLD) {
+    const rev = this.spatialWorld ? this.spatialWorld.revision : 1;
+    const { layers } = this._collectContinentElevationLayersAt(wx, wz, domainId);
+    const out = [];
+    for (let i = 0; i < layers.length; i++) {
+      const l = layers[i];
+      out.push({
+        id: l.id,
+        domainId,
+        floorId: l.floorId,
+        ownerId: l.ownerId,
+        bottomY: l.bottomY,
+        topY: l.topY,
+        normalX: l.normalX,
+        normalY: l.normalY,
+        normalZ: l.normalZ,
+        flags: l.flags,
+        revision: rev,
+        slopeOriginX: null,
+        slopeOriginZ: null,
+        minY: null,
+        maxY: null,
+        headroomM: null,
+        _footprint: null,
+      });
     }
-    return bestEntry.y;
+    return out;
+  }
+
+  _collectCustomSpatialWorldLayersAt(wx, wz, domainId, refY, currentFloorId) {
+    if (!this._hasCustomSpatialWorldData()) return [];
+    const sw = this.spatialWorld;
+    const extra = [];
+
+    const hadDirProvider =
+      this._directorSurfaceProvider && sw._surfaceProviders.has(this._directorSurfaceProvider);
+    if (hadDirProvider) {
+      sw._surfaceProviders.delete(this._directorSurfaceProvider);
+    }
+    try {
+      const rawSpans = sw._collectCandidateSurfaceSpans(wx, wz, 0.02, domainId);
+      for (let i = 0; i < rawSpans.length; i++) {
+        const sp = rawSpans[i].span;
+        let surfY = sp.topY;
+        if (
+          sp.slopeOriginX !== null &&
+          sp.slopeOriginZ !== null &&
+          Math.abs(sp.normalY) > 1e-4 &&
+          (Math.abs(sp.normalX) > 1e-6 || Math.abs(sp.normalZ) > 1e-6)
+        ) {
+          surfY =
+            sp.topY -
+            (sp.normalX * (wx - sp.slopeOriginX) + sp.normalZ * (wz - sp.slopeOriginZ)) / sp.normalY;
+          if (sp.minY !== null && surfY < sp.minY) surfY = sp.minY;
+          if (sp.maxY !== null && surfY > sp.maxY) surfY = sp.maxY;
+        }
+        extra.push({
+          id: sp.id,
+          domainId: sp.domainId,
+          floorId: sp.floorId,
+          ownerId: sp.ownerId,
+          y: surfY,
+          topY: surfY,
+          bottomY: sp.bottomY,
+          normalX: sp.normalX,
+          normalY: sp.normalY,
+          normalZ: sp.normalZ,
+          flags: sp.flags,
+          headroomM: sp.headroomM ?? null,
+          kind: 'spatial_world_span',
+          sourceColliderId: sp._sourceColliderId || null,
+        });
+      }
+
+      const probeQuery = {
+        x: wx,
+        z: wz,
+        feetY: typeof refY === 'number' && Number.isFinite(refY) ? refY : 0,
+        radius: 0.30,
+        height: 1.75,
+        currentFloorId: Number.isInteger(currentFloorId) ? currentFloorId : 0,
+        domainId,
+        maxStepUp: 500.0,
+        maxSnapDown: 500.0,
+        minGroundNormalY: DEFAULT_MIN_GROUND_NORMAL_Y,
+        locomotion: 'walk',
+      };
+      for (const provider of sw._colliderProviders) {
+        if (typeof provider.querySupport === 'function') {
+          const h = provider.querySupport(probeQuery);
+          if (h && typeof h.surfaceY === 'number') {
+            extra.push({
+              id: h.spanId ?? 900000,
+              domainId: h.domainId ?? domainId,
+              floorId: h.floorId ?? 0,
+              ownerId: h.ownerId ?? 0,
+              y: h.surfaceY,
+              topY: h.surfaceY,
+              bottomY: h.surfaceY - 0.35,
+              normalX: h.normal?.x ?? 0,
+              normalY: h.normal?.y ?? 1,
+              normalZ: h.normal?.z ?? 0,
+              flags: h.flags ?? SurfaceFlags.WALKABLE,
+              headroomM: h.headroomM ?? null,
+              kind: 'building_physics_floor',
+              sourceColliderId: null,
+            });
+          }
+        }
+      }
+    } finally {
+      if (hadDirProvider) {
+        sw._surfaceProviders.add(this._directorSurfaceProvider);
+      }
+    }
+
+    return extra;
+  }
+
+  _isPositionBlockedByWallsOrHeadroom(wx, y, wz, domainId = SpatialDomainId.OVERWORLD, sourceColliderId = null) {
+    if (
+      this.macroGraph &&
+      typeof this.macroGraph.isBlockedByWall === 'function' &&
+      this.macroGraph.isBlockedByWall(wx, wz, y)
+    ) {
+      return true;
+    }
+
+    if (this.spatialWorld && !this.spatialWorld._disposed) {
+      const overlap = this.spatialWorld.checkCapsuleOverlap(
+        { x: wx, y, z: wz },
+        { radius: 0.24, height: 1.75, skin: 0.015 },
+        {
+          domainId,
+          bottomClearanceOffset: 0.04,
+          ignoreColliderIds: sourceColliderId ? new Set([sourceColliderId]) : null,
+        }
+      );
+      if (overlap.overlapping) {
+        return true;
+      }
+
+      const ceilHit = this.spatialWorld.raycast(
+        { x: wx, y: y + 0.05, z: wz },
+        { x: 0, y: 1, z: 0 },
+        1.695,
+        { domainId }
+      );
+      if (ceilHit && ceilHit.distance < 1.695) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /**
+   * Resolve multi-layer walkable surface at (wx, wz) with explicit referenceY / currentFloorId
+   * disambiguation and ground-anchored fallback (eliminating upward cross-floor/bridge teleportation).
+   */
+  _resolveMultiLayerWalkableLayerAt(wx, wz, refYOrCtx = null, useSpatialIndex = true) {
+    const ctx = this._normalizeWalkableRefContext(refYOrCtx);
+    const domainId = ctx.domainId !== null ? ctx.domainId : this._resolveCanonicalSpatialDomainId();
+    const baseInfo = this._collectContinentElevationLayersAt(wx, wz, domainId, useSpatialIndex);
+    const customLayers = this._collectCustomSpatialWorldLayersAt(
+      wx,
+      wz,
+      domainId,
+      ctx.refY,
+      ctx.currentFloorId
+    );
+
+    const allLayers = customLayers.length > 0 ? [...baseInfo.layers, ...customLayers] : baseInfo.layers;
+    const walkableLayers = [];
+
+    for (let i = 0; i < allLayers.length; i++) {
+      const l = allLayers[i];
+      if ((l.flags & SurfaceFlags.WALKABLE) === 0) continue;
+      if (l.normalY < DEFAULT_MIN_GROUND_NORMAL_Y) continue;
+      if (typeof l.headroomM === 'number' && l.headroomM < 1.749) continue;
+
+      let lowSlabCeiling = false;
+      for (let j = 0; j < allLayers.length; j++) {
+        if (j === i) continue;
+        const above = allLayers[j];
+        if ((above.flags & SurfaceFlags.WALKABLE) === 0) continue;
+        if (above.y <= l.y + 0.40) continue;
+        if (above.bottomY > l.y + 0.15 && above.bottomY < l.y + 1.749) {
+          lowSlabCeiling = true;
+          break;
+        }
+      }
+      if (lowSlabCeiling) continue;
+
+      walkableLayers.push(l);
+    }
+
+    if (walkableLayers.length === 0) {
+      return {
+        hasWalkableLayer: false,
+        y: baseInfo.rawGroundY,
+        layer: null,
+        domainId,
+      };
+    }
+
+    if (ctx.hasRef) {
+      let bestLayer = walkableLayers[0];
+      let bestScore = Infinity;
+      for (let i = 0; i < walkableLayers.length; i++) {
+        const cand = walkableLayers[i];
+        const dyAbs = Math.abs(cand.y - ctx.refY);
+        const floorBonus =
+          ctx.currentFloorId !== null && cand.floorId === ctx.currentFloorId ? 0.08 : 0;
+        const plinthTieBreak =
+          cand.kind !== 'terrain' && Math.abs(cand.y - baseInfo.groundSurfaceY) <= 0.65 ? 0.02 : 0;
+        const score = dyAbs - floorBonus - plinthTieBreak;
+        if (score < bestScore) {
+          bestScore = score;
+          bestLayer = cand;
+        }
+      }
+      return {
+        hasWalkableLayer: true,
+        y: bestLayer.y,
+        layer: bestLayer,
+        domainId,
+      };
+    }
+
+    if (ctx.currentFloorId !== null) {
+      let matched = null;
+      for (let i = 0; i < walkableLayers.length; i++) {
+        const cand = walkableLayers[i];
+        if (cand.floorId === ctx.currentFloorId) {
+          if (!matched || cand.y < matched.y) {
+            matched = cand;
+          }
+        }
+      }
+      if (matched) {
+        return {
+          hasWalkableLayer: true,
+          y: matched.y,
+          layer: matched,
+          domainId,
+        };
+      }
+    }
+
+    const hasCustomGroundlessArena =
+      customLayers.length > 0 &&
+      !customLayers.some((cl) => Math.abs(cl.y - baseInfo.groundSurfaceY) <= 1.35);
+
+    if (baseInfo.groundWalkable && !hasCustomGroundlessArena) {
+      let bestGroundLevel = null;
+      for (let i = 0; i < walkableLayers.length; i++) {
+        const cand = walkableLayers[i];
+        if (
+          cand.y >= baseInfo.groundSurfaceY - 0.60 &&
+          cand.y <= baseInfo.groundSurfaceY + 1.35
+        ) {
+          if (
+            !bestGroundLevel ||
+            (cand.kind !== 'terrain' && bestGroundLevel.kind === 'terrain') ||
+            (cand.kind !== 'terrain' && cand.y > bestGroundLevel.y)
+          ) {
+            bestGroundLevel = cand;
+          }
+        }
+      }
+      if (bestGroundLevel) {
+        return {
+          hasWalkableLayer: true,
+          y: bestGroundLevel.y,
+          layer: bestGroundLevel,
+          domainId,
+        };
+      }
+    }
+
+    let lowest = walkableLayers[0];
+    for (let i = 1; i < walkableLayers.length; i++) {
+      const cand = walkableLayers[i];
+      if (hasCustomGroundlessArena && cand.kind === 'terrain') continue;
+      if (
+        (hasCustomGroundlessArena && lowest.kind === 'terrain') ||
+        cand.y < lowest.y
+      ) {
+        lowest = cand;
+      }
+    }
+    return {
+      hasWalkableLayer: true,
+      y: lowest.y,
+      layer: lowest,
+      domainId,
+    };
+  }
+
+  _computeUncachedWalkableY(wx, wz, refY = null) {
+    return this._resolveMultiLayerWalkableLayerAt(wx, wz, refY, false).y;
+  }
+
+  _hashDirectorGroundingSlot(qx, qz, dom, floorHint, floorIdHint) {
+    let h = Math.imul(qx, 0x9e3779b1);
+    h = Math.imul(h ^ qz, 0x85ebca6b);
+    h = Math.imul(h ^ dom, 0xc2b2ae35);
+    h = Math.imul(h ^ floorHint, 0x27d4eb2f);
+    h = Math.imul(h ^ floorIdHint, 0x165667b1);
+    h ^= h >>> 16;
+    return h & this._dgMask;
   }
 
   getWalkableY(wx, wz, refY = null) {
@@ -10423,16 +11554,65 @@ export class UnifiedOpenWorldDirector {
       if (Math.hypot((Number(wx) || 0) - off.x, (Number(wz) || 0) - off.z) < 580) {
         this._inLabyrinthWalkableYGuard = true;
         try {
-          return this.labyrinthInstanceController.getWalkableY(wx, wz, refY);
+          const ctx = this._normalizeWalkableRefContext(refY);
+          return this.labyrinthInstanceController.getWalkableY(wx, wz, ctx.hasRef ? ctx.refY : null);
         } finally {
           this._inLabyrinthWalkableYGuard = false;
         }
       }
     }
+
+    const ctx = this._normalizeWalkableRefContext(refY);
+    const shcDom = this._resolveSpatialDomainId();
+
     if (this.spatialHeightCache && !this.spatialHeightCache._disposed) {
-      return this.spatialHeightCache.getWalkableY(wx, wz, refY, this._resolveSpatialDomainId());
+      this.spatialHeightCache.getWalkableY(wx, wz, ctx.hasRef ? ctx.refY : null, shcDom);
     }
-    return this._computeUncachedWalkableY(wx, wz, refY);
+
+    if (this._hasCustomSpatialWorldData()) {
+      return this._resolveMultiLayerWalkableLayerAt(wx, wz, refY).y;
+    }
+
+    if (!this._dgKeyRev || !this.spatialHeightCache || this.spatialHeightCache._disposed) {
+      return this._computeUncachedWalkableY(wx, wz, refY);
+    }
+
+    const qx = Math.round((Number(wx) || 0) * 4);
+    const qz = Math.round((Number(wz) || 0) * 4);
+    const floorHint = ctx.hasRef ? Math.round(ctx.refY * 4) : -2147483648;
+    const floorIdHint = ctx.currentFloorId !== null ? ctx.currentFloorId : -32768;
+    const rev = this._getCombinedSpatialRevision();
+
+    const slot = this._hashDirectorGroundingSlot(qx, qz, shcDom, floorHint, floorIdHint);
+    if (
+      this._dgKeyRev[slot] === rev &&
+      this._dgKeyQx[slot] === qx &&
+      this._dgKeyQz[slot] === qz &&
+      this._dgKeyDom[slot] === shcDom &&
+      this._dgKeyRef[slot] === floorHint &&
+      this._dgKeyFloor[slot] === floorIdHint &&
+      this._dgHasY[slot] === 1
+    ) {
+      return this._dgValY[slot];
+    }
+
+    const wxQ = qx * 0.25;
+    const wzQ = qz * 0.25;
+    const evalCtx = ctx.hasRef
+      ? { referenceY: floorHint * 0.25, currentFloorId: ctx.currentFloorId, domainId: ctx.domainId }
+      : refY;
+    const resolvedY = this._resolveMultiLayerWalkableLayerAt(wxQ, wzQ, evalCtx).y;
+
+    this._dgKeyQx[slot] = qx;
+    this._dgKeyQz[slot] = qz;
+    this._dgKeyDom[slot] = shcDom;
+    this._dgKeyRef[slot] = floorHint;
+    this._dgKeyFloor[slot] = floorIdHint;
+    this._dgKeyRev[slot] = rev;
+    this._dgValY[slot] = resolvedY;
+    this._dgHasY[slot] = 1;
+    this._dgValWalk[slot] = -1;
+    return resolvedY;
   }
 
   sampleHeight(wx, wz, refY = null) {
@@ -10440,35 +11620,22 @@ export class UnifiedOpenWorldDirector {
   }
 
   _computeUncachedIsWalkable(wx, wz, refY = null) {
-    const complexY = this.queryExpansionComplexFloorY(wx, wz, refY);
-    if (complexY !== null) return true;
-    if (this.kingdomDirector && this.kingdomDirector.queryWalkableFloorY(wx, wz) !== null) {
-      return true;
+    const resolved = this._resolveMultiLayerWalkableLayerAt(wx, wz, refY);
+    if (!resolved.hasWalkableLayer || !resolved.layer) {
+      return false;
     }
     if (
-      this.scenicArchitectureDirector &&
-      this.scenicArchitectureDirector.queryWalkableFloorY(wx, wz, refY) !== null
+      this._isPositionBlockedByWallsOrHeadroom(
+        wx,
+        resolved.y,
+        wz,
+        resolved.domainId,
+        resolved.layer.sourceColliderId
+      )
     ) {
-      return true;
+      return false;
     }
-    if (
-      this.hostileDomainDirector &&
-      this.hostileDomainDirector.getWalkableHeightAt(wx, wz, null) !== null
-    ) {
-      return true;
-    }
-    if (
-      this.neutralEnclaveDirector &&
-      typeof this.neutralEnclaveDirector.queryWalkableFloorY === 'function' &&
-      this.neutralEnclaveDirector.queryWalkableFloorY(wx, wz) !== null
-    ) {
-      return true;
-    }
-    if (this.queryFishingPierDeckY(wx, wz) !== null) return true;
-    const wonderY = queryGeologicalWonderFloorY(wx, wz, refY);
-    if (wonderY !== null) return true;
-    if (this.proceduralRoadside?.queryWalkableFloorY(wx, wz, refY) !== null) return true;
-    return this._rawNavIsWalkable(wx, wz, refY);
+    return true;
   }
 
   isWalkable(wx, wz, refY = null) {
@@ -10478,10 +11645,160 @@ export class UnifiedOpenWorldDirector {
         return this.labyrinthInstanceController.isWalkable(wx, wz, { allowSubterraneanTerrain: true });
       }
     }
+
+    const ctx = this._normalizeWalkableRefContext(refY);
+    const shcDom = this._resolveSpatialDomainId();
+
     if (this.spatialHeightCache && !this.spatialHeightCache._disposed) {
-      return this.spatialHeightCache.isWalkable(wx, wz, refY, this._resolveSpatialDomainId());
+      this.spatialHeightCache.isWalkable(wx, wz, ctx.hasRef ? ctx.refY : null, shcDom);
     }
-    return this._computeUncachedIsWalkable(wx, wz, refY);
+
+    if (this._hasCustomSpatialWorldData()) {
+      return this._computeUncachedIsWalkable(wx, wz, refY);
+    }
+
+    if (!this._dgKeyRev || !this.spatialHeightCache || this.spatialHeightCache._disposed) {
+      return this._computeUncachedIsWalkable(wx, wz, refY);
+    }
+
+    const qx = Math.round((Number(wx) || 0) * 4);
+    const qz = Math.round((Number(wz) || 0) * 4);
+    const floorHint = ctx.hasRef ? Math.round(ctx.refY * 4) : -2147483648;
+    const floorIdHint = ctx.currentFloorId !== null ? ctx.currentFloorId : -32768;
+    const rev = this._getCombinedSpatialRevision();
+
+    const slot = this._hashDirectorGroundingSlot(qx, qz, shcDom, floorHint, floorIdHint);
+    if (
+      this._dgKeyRev[slot] === rev &&
+      this._dgKeyQx[slot] === qx &&
+      this._dgKeyQz[slot] === qz &&
+      this._dgKeyDom[slot] === shcDom &&
+      this._dgKeyRef[slot] === floorHint &&
+      this._dgKeyFloor[slot] === floorIdHint &&
+      this._dgValWalk[slot] !== -1
+    ) {
+      return this._dgValWalk[slot] === 1;
+    }
+
+    const wxQ = qx * 0.25;
+    const wzQ = qz * 0.25;
+    const evalCtx = ctx.hasRef
+      ? { referenceY: floorHint * 0.25, currentFloorId: ctx.currentFloorId, domainId: ctx.domainId }
+      : refY;
+    const walkable = this._computeUncachedIsWalkable(wxQ, wzQ, evalCtx);
+
+    if (
+      this._dgKeyRev[slot] !== rev ||
+      this._dgKeyQx[slot] !== qx ||
+      this._dgKeyQz[slot] !== qz ||
+      this._dgKeyDom[slot] !== shcDom ||
+      this._dgKeyRef[slot] !== floorHint ||
+      this._dgKeyFloor[slot] !== floorIdHint
+    ) {
+      this._dgKeyQx[slot] = qx;
+      this._dgKeyQz[slot] = qz;
+      this._dgKeyDom[slot] = shcDom;
+      this._dgKeyRef[slot] = floorHint;
+      this._dgKeyFloor[slot] = floorIdHint;
+      this._dgKeyRev[slot] = rev;
+      this._dgHasY[slot] = 0;
+    }
+    this._dgValWalk[slot] = walkable ? 1 : 0;
+    return walkable;
+  }
+
+  /**
+   * Query multi-layer ground support through the unified SpatialWorldQuery contract.
+   * @param {object} query
+   */
+  queryWalkableSupport(query) {
+    if (!this.spatialWorld || this.spatialWorld._disposed) return null;
+    const domainId = Number.isInteger(query?.domainId)
+      ? query.domainId
+      : this._resolveCanonicalSpatialDomainId();
+    return this.spatialWorld.querySupport({
+      radius: DEFAULT_CAPSULE_CONFIG.radius,
+      height: DEFAULT_CAPSULE_CONFIG.height,
+      currentFloorId: 0,
+      maxStepUp: DEFAULT_CAPSULE_CONFIG.maxStepUp,
+      maxSnapDown: DEFAULT_CAPSULE_CONFIG.maxSnapDown,
+      minGroundNormalY: DEFAULT_MIN_GROUND_NORMAL_Y,
+      locomotion: 'walk',
+      ...query,
+      domainId,
+    });
+  }
+
+  /**
+   * Advance a character kinematic capsule (pivotY === 0, radius 0.30m, height 1.75m)
+   * with continuous wall/OBB sweep-and-slide, 3-stage step-up (<= 0.30m + >= 1.75m headroom),
+   * steep-slope (> 42 deg) climb blocking + downhill gravity slide, and multi-floor snap-down (<= 0.35m).
+   */
+  moveCharacterCapsule(stateOrActor, velocityOrDelta, dtSecOrOptions = 1 / 60, maybeOptions = {}) {
+    let dtSec = 1 / 60;
+    let options = maybeOptions || {};
+    if (dtSecOrOptions && typeof dtSecOrOptions === 'object') {
+      options = dtSecOrOptions;
+      dtSec = typeof options.dtSec === 'number' ? options.dtSec : 1 / 60;
+    } else if (typeof dtSecOrOptions === 'number') {
+      dtSec = dtSecOrOptions;
+    }
+
+    const isCanonicalState = Boolean(
+      stateOrActor && stateOrActor.position && typeof stateOrActor.position.x === 'number'
+    );
+    const capsuleState = isCanonicalState
+      ? stateOrActor
+      : createCapsuleState({
+          position: {
+            x: Number(stateOrActor?.x ?? this._playerPos?.x ?? 0),
+            y: Number(stateOrActor?.y ?? stateOrActor?.feetY ?? this._playerPos?.y ?? 0),
+            z: Number(stateOrActor?.z ?? this._playerPos?.z ?? 0),
+          },
+          floorId: Number.isInteger(stateOrActor?.floorId ?? stateOrActor?.currentFloorId)
+            ? (stateOrActor.floorId ?? stateOrActor.currentFloorId)
+            : (this._activeGroundingContext?.currentFloorId ?? 0),
+          domainId: Number.isInteger(stateOrActor?.domainId)
+            ? stateOrActor.domainId
+            : this._resolveCanonicalSpatialDomainId(),
+          grounded: stateOrActor?.grounded !== undefined ? Boolean(stateOrActor.grounded) : true,
+          verticalVelocity: Number(stateOrActor?.verticalVelocity ?? 0),
+        });
+
+    if (!Number.isInteger(capsuleState.domainId)) {
+      capsuleState.domainId = this._resolveCanonicalSpatialDomainId();
+    }
+
+    const result = this.characterGrounding.stepCharacter(
+      capsuleState,
+      velocityOrDelta,
+      dtSec,
+      this.spatialWorld,
+      options
+    );
+
+    if (!isCanonicalState && stateOrActor && typeof stateOrActor === 'object') {
+      stateOrActor.x = result.position.x;
+      stateOrActor.y = result.position.y;
+      stateOrActor.z = result.position.z;
+      stateOrActor.floorId = result.floorId;
+      stateOrActor.currentFloorId = result.floorId;
+      stateOrActor.grounded = result.grounded;
+      stateOrActor.supportSpanId = result.supportSpanId;
+      stateOrActor.verticalVelocity = result.verticalVelocity;
+      stateOrActor.groundNormal = result.groundNormal;
+      stateOrActor.pivotY = 0;
+    }
+
+    if (options.persistGroundingContext !== false) {
+      this.setGroundingContext({
+        referenceY: result.position.y,
+        currentFloorId: result.floorId,
+        domainId: result.domainId,
+      });
+    }
+
+    return result;
   }
 
   _installUnifiedNavGridHooks() {
@@ -10500,6 +11817,47 @@ export class UnifiedOpenWorldDirector {
       rawIsWalkable: this._rawNavIsWalkable,
       wonders: this.wonders,
     });
+
+    this._activeGroundingContext = null;
+    this._initDirectorGroundingFastCache();
+
+    this.spatialWorld =
+      this._externalSpatialWorld ||
+      new SpatialWorld({
+        cellSizeM: 8.0,
+      });
+    this.kinematicCapsule = new KinematicCapsule(DEFAULT_CAPSULE_CONFIG);
+    this.characterGrounding = new CharacterGrounding({
+      capsuleConfig: DEFAULT_CAPSULE_CONFIG,
+      capsuleSolver: this.kinematicCapsule,
+    });
+
+    if (Array.isArray(this.macroGraph?.collisionBoxes)) {
+      for (let i = 0; i < this.macroGraph.collisionBoxes.length; i++) {
+        const box = this.macroGraph.collisionBoxes[i];
+        if (!box) continue;
+        this.spatialWorld.registerCollider({
+          id: 'macro_wall_' + i,
+          kind: 'aabb',
+          isTrigger: false,
+          ownerId: 'macro_world_graph',
+          floorId: 0,
+          domainId: SpatialDomainId.OVERWORLD,
+          surfaceFlags: SurfaceFlags.NONE,
+          bounds: {
+            min: { x: Number(box.minX), y: Number(box.minY), z: Number(box.minZ) },
+            max: { x: Number(box.maxX), y: Number(box.maxY), z: Number(box.maxZ) },
+          },
+        });
+      }
+    }
+
+    this._directorSurfaceProvider = {
+      querySpansAt: (x, z, domainId = SpatialDomainId.OVERWORLD) =>
+        this._buildDirectorSurfaceSpansAt(x, z, domainId),
+    };
+    this.spatialWorld.attachSurfaceProvider(this._directorSurfaceProvider);
+    this._initialSpatialWorldRevision = this.spatialWorld.revision;
 
     nav.getWalkableY = (wx, wz, refY = null) => this.getWalkableY(wx, wz, refY);
     nav.getWalkableHeight = (wx, wz, refY = null) => this.getWalkableY(wx, wz, refY);
@@ -12346,9 +13704,12 @@ export class UnifiedOpenWorldDirector {
     if (this.sharedMaterials?.pbrMaterial) protectedSharedMats.add(this.sharedMaterials.pbrMaterial);
     if (this.sharedMaterials?.emissiveMaterial) protectedSharedMats.add(this.sharedMaterials.emissiveMaterial);
 
-    // 1. Stop simulation scheduler & release spatial height cache first
+    // 1. Stop simulation scheduler & release spatial height cache and SpatialWorld first
     this.scheduler?.dispose?.();
     this.spatialHeightCache?.dispose?.();
+    this.spatialWorld?.dispose?.();
+    this._clearDirectorGroundingFastCache?.();
+    this._activeGroundingContext = null;
 
     // 2. Restore baseNavGrid hooks so closures do not retain disposed UnifiedOpenWorldDirector
     if (this.baseNavGrid) {

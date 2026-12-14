@@ -37,6 +37,11 @@ import {
   MAT_METAL,
   MAT_EMISSIVE
 } from '../engine/VoxelMesherAndShaders.js';
+import {
+  DEFAULT_JOINT_OVERLAP_RING_M,
+  GARMENT_SHELL_LAYERS,
+  SHARED_GARMENT_FIT_RESOLVER
+} from '../physics/GarmentFitResolver.js';
 
 /* ============================================================================
  * 1. CORE CONSTANTS, 7 MODULAR SLOTS, DYE CHANNELS & 6 ACQUISITION CHANNELS
@@ -1833,6 +1838,62 @@ export class FashionVoxelPatternCompiler3D {
   }
 
   /**
+   * Compiles or retrieves cached bind-pose prototype part geometries for a garment blueprint
+   * prior to character-specific shell offset fitting and per-instance dyeing.
+   */
+  compilePrototypePartSpecs(blueprint) {
+    if (!blueprint || !blueprint.slot || !FASHION_SLOTS_7[blueprint.slot]) {
+      throw new Error(`Invalid fashion garment blueprint or unknown slot: ${blueprint?.slot}`);
+    }
+    const vs = Number(blueprint.voxelSize || this.voxelSize);
+    const hwKey = HARDWARE_PALETTES[blueprint.hardwarePalette] ? blueprint.hardwarePalette : 'antique_brass';
+    const patsKey = Array.isArray(blueprint.patterns) ? [...blueprint.patterns].sort().join(',') : '';
+    const cacheKey = `${blueprint.slot}|${blueprint.silhouette || 'tunic'}|${patsKey}|${hwKey}|${vs.toFixed(4)}`;
+
+    if (this._prototypeVolumeCache.has(cacheKey)) {
+      return this._prototypeVolumeCache.get(cacheKey);
+    }
+
+    const hw = this._resolveHardwarePalette(blueprint);
+    const neutralBp = {
+      ...blueprint,
+      defaultPrimaryDye: blueprint.defaultPrimaryDye || 'dye_raw_flax_oat',
+      defaultAccentDye: blueprint.defaultAccentDye || 'dye_turmeric_dark_gold'
+    };
+
+    let partSpecs = [];
+    switch (blueprint.slot) {
+      case 'headwear_hat':
+        partSpecs = this._sculptHeadwearParts(neutralBp, hw, vs);
+        break;
+      case 'face_accessory':
+        partSpecs = this._sculptFaceAccessoryParts(neutralBp, hw, vs);
+        break;
+      case 'upper_outfit':
+        partSpecs = this._sculptUpperOutfitParts(neutralBp, hw, vs);
+        break;
+      case 'lower_outfit':
+        partSpecs = this._sculptLowerOutfitParts(neutralBp, hw, vs);
+        break;
+      case 'footwear_shoes':
+        partSpecs = this._sculptFootwearParts(neutralBp, hw, vs);
+        break;
+      case 'cloak_backpiece':
+        partSpecs = this._sculptCloakBackpieceParts(neutralBp, hw, vs);
+        break;
+      case 'waist_ornament':
+        partSpecs = this._sculptWaistOrnamentParts(neutralBp, hw, vs);
+        break;
+      default:
+        throw new Error(`Unhandled fashion slot: ${blueprint.slot}`);
+    }
+
+    const frozenSpecs = Object.freeze(partSpecs.map((s) => Object.freeze({ ...s })));
+    this._prototypeVolumeCache.set(cacheKey, frozenSpecs);
+    return frozenSpecs;
+  }
+
+  /**
    * Compiles any declarative garment blueprint into a multi-part `THREE.Group` of stepped
    * greedy-merged micro-voxel `THREE.Mesh` nodes with dual-channel dye support.
    */
@@ -1947,6 +2008,210 @@ function normalizeAcquisitionRoute(route, garmentId) {
 /**
  * One-call declarative registration API for adding new garments or mod packs at any time.
  */
+
+function deriveCanonicalGarmentFitMetadata(slotId, silhouette, patternsList, explicitBp = {}) {
+  const pats = new Set(patternsList || []);
+  let shellLayer = 'L2';
+  let shellOffsetMeters = 0.023;
+  let coverage = [];
+  let preserve = ['NECK'];
+  let requiredBones = ['chest'];
+  let incompatibleTags = [];
+
+  if (slotId === 'headwear_hat') {
+    requiredBones = ['head', 'neck'];
+    coverage = [];
+    preserve = ['NECK'];
+    if (silhouette === 'wide_feather_hat') {
+      shellLayer = 'L4';
+      shellOffsetMeters = 0.060;
+    } else if (silhouette === 'straw_kasa') {
+      shellLayer = 'L4';
+      shellOffsetMeters = 0.064;
+    } else if (pats.has('tall_wizard_spire')) {
+      shellLayer = 'L4';
+      shellOffsetMeters = 0.056;
+    } else if (silhouette === 'tricorn_hat') {
+      shellLayer = 'L3';
+      shellOffsetMeters = 0.040;
+    } else if (silhouette === 'nomad_fur_ushanka') {
+      shellLayer = 'L3';
+      shellOffsetMeters = 0.036;
+    } else if (silhouette === 'hood_cowl') {
+      shellLayer = 'L2';
+      shellOffsetMeters = 0.024;
+    } else if (silhouette === 'coronet_circlet') {
+      shellLayer = 'L2';
+      shellOffsetMeters = 0.020;
+    } else {
+      shellLayer = 'L2';
+      shellOffsetMeters = 0.022;
+    }
+  } else if (slotId === 'face_accessory') {
+    requiredBones = ['head'];
+    coverage = [];
+    preserve = ['NECK'];
+    shellLayer = 'L1';
+    if (silhouette === 'windproof_goggles' || silhouette === 'masquerade_half_mask') {
+      shellOffsetMeters = 0.014;
+    } else if (silhouette === 'silk_face_veil') {
+      shellOffsetMeters = 0.013;
+    } else {
+      shellOffsetMeters = 0.011;
+    }
+  } else if (slotId === 'upper_outfit') {
+    requiredBones = ['pelvis', 'spine', 'chest', 'neck', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R'];
+    if (silhouette === 'coarse_patched_shirt') {
+      shellLayer = 'L1';
+      shellOffsetMeters = 0.012;
+      coverage = ['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R'];
+      preserve = ['NECK', 'FOREARM_L', 'FOREARM_R', 'HAND_L', 'HAND_R'];
+    } else if (silhouette === 'sailor_striped_smock') {
+      shellLayer = 'L1';
+      shellOffsetMeters = 0.014;
+      coverage = ['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R'];
+      preserve = ['NECK', 'HAND_L', 'HAND_R'];
+    } else if (silhouette === 'apron_vest') {
+      shellLayer = 'L2';
+      shellOffsetMeters = 0.026;
+      coverage = ['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R'];
+      preserve = ['NECK', 'FOREARM_L', 'FOREARM_R', 'HAND_L', 'HAND_R'];
+    } else if (silhouette === 'hunter_capelet_jacket') {
+      shellLayer = 'L3';
+      shellOffsetMeters = 0.035;
+      coverage = ['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R'];
+      preserve = ['NECK', 'HAND_L', 'HAND_R'];
+    } else if (silhouette === 'tailcoat') {
+      shellLayer = 'L2';
+      shellOffsetMeters = 0.027;
+      coverage = ['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R'];
+      preserve = ['NECK', 'HAND_L', 'HAND_R', 'PELVIS'];
+    } else if (silhouette === 'doublet') {
+      shellLayer = 'L2';
+      shellOffsetMeters = 0.025;
+      coverage = ['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R'];
+      preserve = ['NECK', 'HAND_L', 'HAND_R'];
+    } else {
+      shellLayer = 'L2';
+      shellOffsetMeters = 0.022;
+      coverage = ['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R'];
+      preserve = ['NECK', 'HAND_L', 'HAND_R', 'PELVIS'];
+    }
+  } else if (slotId === 'lower_outfit') {
+    requiredBones = ['pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R'];
+    if (silhouette === 'breeches') {
+      shellLayer = 'L1';
+      shellOffsetMeters = 0.011;
+      coverage = ['PELVIS', 'THIGH_L', 'THIGH_R'];
+      preserve = ['ABDOMEN', 'SHIN_L', 'SHIN_R', 'FOOT_L', 'FOOT_R'];
+    } else if (silhouette === 'ragged_rolled_linen_pants') {
+      shellLayer = 'L1';
+      shellOffsetMeters = 0.012;
+      coverage = ['PELVIS', 'THIGH_L', 'THIGH_R'];
+      preserve = ['ABDOMEN', 'SHIN_L', 'SHIN_R', 'FOOT_L', 'FOOT_R'];
+    } else if (silhouette === 'pleated_skirt') {
+      shellLayer = 'L2';
+      shellOffsetMeters = 0.024;
+      coverage = ['PELVIS', 'THIGH_L', 'THIGH_R', 'SHIN_L', 'SHIN_R'];
+      preserve = ['ABDOMEN', 'FOOT_L', 'FOOT_R'];
+    } else if (silhouette === 'sailor_wide_trousers') {
+      shellLayer = 'L2';
+      shellOffsetMeters = 0.021;
+      coverage = ['PELVIS', 'THIGH_L', 'THIGH_R', 'SHIN_L', 'SHIN_R'];
+      preserve = ['ABDOMEN', 'FOOT_L', 'FOOT_R'];
+    } else {
+      shellLayer = 'L2';
+      shellOffsetMeters = 0.019;
+      coverage = ['PELVIS', 'THIGH_L', 'THIGH_R', 'SHIN_L', 'SHIN_R'];
+      preserve = ['ABDOMEN', 'FOOT_L', 'FOOT_R'];
+    }
+  } else if (slotId === 'footwear_shoes') {
+    requiredBones = ['shin.L', 'shin.R', 'foot.L', 'foot.R'];
+    if (silhouette === 'woven_straw_sandals') {
+      shellLayer = 'L1';
+      shellOffsetMeters = 0.010;
+      coverage = [];
+      preserve = ['SHIN_L', 'SHIN_R', 'FOOT_L', 'FOOT_R'];
+    } else if (silhouette === 'brogue_dress_shoes') {
+      shellLayer = 'L1';
+      shellOffsetMeters = 0.013;
+      coverage = ['FOOT_L', 'FOOT_R'];
+      preserve = ['SHIN_L', 'SHIN_R'];
+    } else if (silhouette === 'deerskin_ankle_boots') {
+      shellLayer = 'L2';
+      shellOffsetMeters = 0.021;
+      coverage = ['FOOT_L', 'FOOT_R'];
+      preserve = ['SHIN_L', 'SHIN_R'];
+    } else if (silhouette === 'cavalier_cuffed_boots') {
+      shellLayer = 'L3';
+      shellOffsetMeters = 0.034;
+      coverage = ['SHIN_L', 'SHIN_R', 'FOOT_L', 'FOOT_R'];
+      preserve = ['THIGH_L', 'THIGH_R'];
+    } else {
+      shellLayer = 'L3';
+      shellOffsetMeters = 0.036;
+      coverage = ['FOOT_L', 'FOOT_R'];
+      preserve = ['SHIN_L', 'SHIN_R'];
+    }
+  } else if (slotId === 'cloak_backpiece') {
+    requiredBones = ['chest', 'spine', 'neck'];
+    shellLayer = 'L4';
+    coverage = [];
+    preserve = ['NECK', 'CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R'];
+    if (silhouette === 'herbalist_bamboo_basket') {
+      shellOffsetMeters = 0.074;
+      incompatibleTags = ['heavy_dorsal_pack'];
+    } else if (silhouette === 'fur_collared_greatcoat_cape') {
+      shellOffsetMeters = 0.068;
+    } else if (silhouette === 'bard_lute_shawl') {
+      shellOffsetMeters = 0.066;
+    } else if (silhouette === 'swallowtail_dress_cape') {
+      shellOffsetMeters = 0.062;
+    } else {
+      shellOffsetMeters = 0.058;
+    }
+  } else if (slotId === 'waist_ornament') {
+    requiredBones = ['pelvis', 'spine'];
+    shellLayer = 'L3';
+    shellOffsetMeters = 0.043;
+    coverage = [];
+    preserve = ['ABDOMEN', 'PELVIS'];
+  }
+
+  if (typeof explicitBp.shellLayer === 'string' && GARMENT_SHELL_LAYERS[explicitBp.shellLayer]) {
+    shellLayer = explicitBp.shellLayer;
+    const band = GARMENT_SHELL_LAYERS[shellLayer];
+    shellOffsetMeters = Number.isFinite(Number(explicitBp.shellOffsetMeters))
+      ? Math.min(band.maxMeters, Math.max(band.minMeters, Number(explicitBp.shellOffsetMeters)))
+      : band.defaultMeters;
+  }
+
+  const finalCoverage = Array.isArray(explicitBp.coverageMask) ? [...explicitBp.coverageMask] : coverage;
+  const covSet = new Set(finalCoverage);
+  const finalPreserve = (Array.isArray(explicitBp.preserveMask) ? [...explicitBp.preserveMask] : preserve)
+    .filter((r) => !covSet.has(r));
+
+  const layerObj = GARMENT_SHELL_LAYERS[shellLayer];
+  const clearanceMap = {};
+  for (const reg of finalCoverage) {
+    clearanceMap[reg] = shellOffsetMeters;
+  }
+  for (const reg of finalPreserve) {
+    clearanceMap[reg] = shellOffsetMeters;
+  }
+
+  return {
+    shellLayer: layerObj.token,
+    shellLayerIndex: layerObj.index,
+    shellOffsetMeters,
+    coverageMask: Object.freeze(finalCoverage),
+    preserveMask: Object.freeze(finalPreserve),
+    requiredBones: Object.freeze([...requiredBones]),
+    clearanceByRegion: Object.freeze(clearanceMap),
+    incompatibleTags: Object.freeze([...incompatibleTags])
+  };
+}
+
 export function registerFashionGarment(blueprint, options = {}) {
   if (!blueprint || typeof blueprint !== 'object') {
     throw new Error('[registerFashionGarment] Blueprint object is required');
@@ -1971,23 +2236,126 @@ export function registerFashionGarment(blueprint, options = {}) {
   const collectionId = FASHION_COLLECTIONS_8[blueprint.collectionId]
     ? blueprint.collectionId
     : 'commoner_artisan_wayfarer';
+  const silhouette = String(blueprint.silhouette || 'tunic');
+  const patternsList = Object.freeze(Array.isArray(blueprint.patterns) ? [...blueprint.patterns] : []);
+  const hwPaletteKey = HARDWARE_PALETTES[blueprint.hardwarePalette] ? blueprint.hardwarePalette : 'antique_brass';
+
+  const fitSpec = deriveCanonicalGarmentFitMetadata(blueprint.slot, silhouette, patternsList, blueprint);
+  const shapeModifiers = patternsList
+    .filter((p) =>
+      p === 'tall_wizard_spire' ||
+      p === 'plume_cockade' ||
+      p === 'fur_collar_trim' ||
+      p === 'stand_collar_pleats' ||
+      p === 'patchwork_wear' ||
+      p === 'cross_lacing'
+    )
+    .sort();
+  const silhouetteArchetypeId = String(
+    blueprint.silhouetteArchetypeId || `${blueprint.slot}__${silhouette}`
+  );
+  const geometryId = String(
+    blueprint.geometryId ||
+      (shapeModifiers.length > 0
+        ? `${silhouetteArchetypeId}__${shapeModifiers.join('_')}`
+        : silhouetteArchetypeId)
+  );
+
+  const primaryDyeChannel = Object.freeze({
+    channelId: 'primary',
+    channelIndex: DYE_CHANNEL_PRIMARY,
+    defaultDyeId: pri.id,
+    defaultHex: pri.hex,
+    dyeable: true
+  });
+  const secondaryDyeChannel = Object.freeze({
+    channelId: 'secondary',
+    channelIndex: DYE_CHANNEL_ACCENT,
+    defaultDyeId: acc.id,
+    defaultHex: acc.hex,
+    dyeable: true
+  });
+  const hardwareFixedChannel = Object.freeze({
+    channelId: 'fixed',
+    channelIndex: DYE_CHANNEL_HARDWARE_FIXED,
+    hardwarePalette: hwPaletteKey,
+    dyeable: false
+  });
+
+  const iconRecipe = Object.freeze({
+    recipeId: `icon_garment_${id}`,
+    assetId: id,
+    track: 'atlas',
+    projection: 'orthographic',
+    geometryId,
+    azimuthDeg: 45,
+    elevationDeg: 35.264,
+    bakeResolutionPx: 256,
+    outputSizePx: 128,
+    cameraFramingRatio: 0.86,
+    safePaddingRatio: 0.07,
+    tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
+    primaryMaterialIds: Object.freeze(['cloth_primary']),
+    secondaryMaterialIds: Object.freeze(['cloth_accent']),
+    fixedMaterialIds: Object.freeze([`hardware_${hwPaletteKey}`]),
+    canonicalBodyProfile: 'human_balanced_1.00'
+  });
+
+  const garmentMeta = Object.freeze({
+    slot: blueprint.slot,
+    shellLayer: fitSpec.shellLayerIndex,
+    shellOffsetMeters: fitSpec.shellOffsetMeters,
+    bodyMask: fitSpec.coverageMask,
+    preserveMask: fitSpec.preserveMask,
+    requiredBones: fitSpec.requiredBones,
+    clearanceByRegion: fitSpec.clearanceByRegion,
+    incompatibleTags: fitSpec.incompatibleTags,
+    dyeChannels: Object.freeze({
+      primary: true,
+      secondary: true,
+      hardwareFixed: true
+    }),
+    defaultPrimaryDyeId: pri.id,
+    defaultSecondaryDyeId: acc.id,
+    collectionId,
+    acquisitionChannels: Object.freeze(normalizedRoutes.map((r) => r.channelType)),
+    iconRecipe
+  });
 
   const normalized = Object.freeze({
     id,
+    garmentId: id,
     nameZh: String(blueprint.nameZh || blueprint.name || id),
     nameEn: String(blueprint.nameEn || id),
     slot: blueprint.slot,
+    slotId: blueprint.slot,
     slotNameZh: FASHION_SLOTS_7[blueprint.slot].nameZh,
     collectionId,
     collectionNameZh: FASHION_COLLECTIONS_8[collectionId].nameZh,
-    silhouette: String(blueprint.silhouette || 'tunic'),
-    patterns: Object.freeze(Array.isArray(blueprint.patterns) ? [...blueprint.patterns] : []),
+    silhouette,
+    silhouetteArchetypeId,
+    geometryId,
+    shellLayer: fitSpec.shellLayer,
+    shellLayerIndex: fitSpec.shellLayerIndex,
+    shellOffsetMeters: fitSpec.shellOffsetMeters,
+    jointOverlapRingMeters: DEFAULT_JOINT_OVERLAP_RING_M,
+    coverageMask: fitSpec.coverageMask,
+    preserveMask: fitSpec.preserveMask,
+    requiredBones: fitSpec.requiredBones,
+    clearanceByRegion: fitSpec.clearanceByRegion,
+    incompatibleTags: fitSpec.incompatibleTags,
+    primaryDyeChannel,
+    secondaryDyeChannel,
+    hardwareFixedChannel,
+    patterns: patternsList,
     defaultPrimaryDye: pri.id,
     defaultAccentDye: acc.id,
-    hardwarePalette: HARDWARE_PALETTES[blueprint.hardwarePalette] ? blueprint.hardwarePalette : 'antique_brass',
+    hardwarePalette: hwPaletteKey,
     rarity: String(blueprint.rarity || 'common'),
     socialTier: String(blueprint.socialTier || FASHION_COLLECTIONS_8[collectionId].socialStratum),
     iconKey: String(blueprint.iconKey || FASHION_SLOTS_7[blueprint.slot].iconKey),
+    iconRecipe,
+    garmentMeta,
     loreZh: String(blueprint.loreZh || `${FASHION_COLLECTIONS_8[collectionId].nameZh}代表性${FASHION_SLOTS_7[blueprint.slot].nameZh}，支持双通道草木矿物染色。`),
     acquisitionChannels: normalizedRoutes
   });
@@ -2288,6 +2656,31 @@ export const FASHION_GARMENTS_140_LIST = Object.freeze(INITIAL_140_GARMENT_BLUEP
 export const FASHION_GARMENTS_140_CATALOG = Object.freeze(
   Object.fromEntries(FASHION_GARMENTS_140_LIST.map((g) => [g.id, g]))
 );
+
+/**
+ * Queries the canonical descriptor (including 4-layer shell offset, 18-partition
+ * coverageMask/preserveMask, dual dye channels, silhouetteArchetypeId, and iconRecipe)
+ * for any registered garment ID.
+ */
+export function getGarmentDescriptor(garmentId) {
+  return getFashionGarmentById(garmentId);
+}
+
+/**
+ * Lists all 140 canonical initial garment descriptors (with optional slot/layer/collection filter)
+ * for runtime fitting and WP-04-05 offline 140-garment orthographic atlas baking.
+ */
+export function listAll140GarmentDescriptors(filter = null) {
+  if (!filter) return FASHION_GARMENTS_140_LIST;
+  return FASHION_GARMENTS_140_LIST.filter((g) => {
+    const slotTarget = filter.slotId || filter.slot;
+    if (slotTarget && g.slotId !== slotTarget) return false;
+    if (filter.shellLayer && g.shellLayer !== filter.shellLayer) return false;
+    if (filter.collectionId && g.collectionId !== filter.collectionId) return false;
+    if (filter.silhouetteArchetypeId && g.silhouetteArchetypeId !== filter.silhouetteArchetypeId) return false;
+    return true;
+  });
+}
 
 /* ============================================================================
  * 6B. V19 R7-01 FULL SUPPLY-CHAIN TAILORING RECIPES (44 GARMENTS),
@@ -2648,84 +3041,46 @@ export function compileFashionGarmentMesh3D(garmentIdOrBlueprint, dyeOverrides =
  * so headwear, spectacles, sleeves, coats, skirts/trousers, boots, cloaks/baskets, and waist ornaments
  * animate seamlessly with breathing, walking, climbing, and combat!
  */
-export function mountOutfitOnHeroicRig3D(heroRootOrRig, slotLoadoutMap = {}) {
+export function mountOutfitOnHeroicRig3D(heroRootOrRig, slotLoadoutMap = {}, options = {}) {
   const root = heroRootOrRig?.root || heroRootOrRig;
   if (!root || !root.isObject3D) {
     throw new Error('[mountOutfitOnHeroicRig3D] Expected a valid Three.js character root or rig');
   }
 
-  // Locate articulated pivots
-  const findNamed = (name) => {
-    if (heroRootOrRig?.[name]?.isObject3D) return heroRootOrRig[name];
-    if (root[name]?.isObject3D) return root[name];
-    return root.getObjectByName?.(name) || null;
-  };
+  const fitResolver = options.fitResolver || SHARED_GARMENT_FIT_RESOLVER;
+  const compiler = options.compiler || SHARED_FASHION_PATTERN_COMPILER;
+  const cleanLoadout = slotLoadoutMap && typeof slotLoadoutMap === 'object' ? slotLoadoutMap : {};
 
-  const torsoMesh = findNamed('torsoMesh') || root;
-  const headPivot = findNamed('headPivot') || root;
-  const leftArmPivot = findNamed('leftArmPivot') || torsoMesh;
-  const rightArmPivot = findNamed('rightArmPivot') || torsoMesh;
-  const leftLegPivot = findNamed('leftLegPivot') || root;
-  const rightLegPivot = findNamed('rightLegPivot') || root;
-
-  let capePivot = findNamed('capePivot');
-  if (!capePivot) {
-    capePivot = new THREE.Group();
-    capePivot.name = 'capePivot';
-    capePivot.position.set(0, 14 * HEROIC_RIG_VOXEL_M, -3.8 * HEROIC_RIG_VOXEL_M);
-    capePivot.rotation.x = 0.08;
-    torsoMesh.add(capePivot);
-  }
-
-  const pivotLookup = {
-    headPivot,
-    torsoMesh,
-    leftArmPivot,
-    rightArmPivot,
-    leftLegPivot,
-    rightLegPivot,
-    capePivot
-  };
-
-  // Clear previously mounted fashion parts cleanly
-  const stale = [];
-  root.traverse((obj) => {
-    if (obj.userData?.isMountedFashionPart) stale.push(obj);
-  });
-  for (const oldNode of stale) {
-    oldNode.parent?.remove(oldNode);
-  }
-
-  const mountedBySlot = {};
+  const resolvedSlotRequests = {};
   for (const slotId of FASHION_SLOT_IDS) {
-    const entry = slotLoadoutMap[slotId];
+    const entry = cleanLoadout[slotId];
     if (!entry) continue;
     const garmentId = typeof entry === 'string' ? entry : entry.garmentId || entry.id;
     if (!garmentId) continue;
     const bp = getFashionGarmentById(garmentId);
     if (!bp || bp.slot !== slotId) continue;
 
-    const compiledGroup = compileFashionGarmentMesh3D(bp, {
-      primaryDyeId: entry.primaryDyeId,
-      accentDyeId: entry.accentDyeId
-    });
+    const priId = resolveFashionDyeEntry(
+      typeof entry === 'object' ? entry.primaryDyeId : null,
+      bp.defaultPrimaryDye
+    ).id;
+    const accId = resolveFashionDyeEntry(
+      typeof entry === 'object' ? entry.accentDyeId : null,
+      bp.defaultAccentDye
+    ).id;
 
-    const partMeshes = [...(compiledGroup.userData.partMeshes || [])];
-    for (const partMesh of partMeshes) {
-      const targetPivot = pivotLookup[partMesh.userData.targetPivot] || torsoMesh;
-      partMesh.userData.isMountedFashionPart = true;
-      targetPivot.add(partMesh);
-    }
-    mountedBySlot[slotId] = {
-      garmentId: bp.id,
-      primaryDyeId: compiledGroup.userData.primaryDyeId,
-      accentDyeId: compiledGroup.userData.accentDyeId,
-      partMeshes
+    resolvedSlotRequests[slotId] = {
+      descriptor: bp,
+      primaryDyeId: priId,
+      accentDyeId: accId
     };
   }
 
-  root.userData.mountedFashionBySlot = mountedBySlot;
-  return mountedBySlot;
+  return fitResolver.mountFittedOutfit(heroRootOrRig, resolvedSlotRequests, {
+    buildPrototypeParts: (desc) => compiler.compilePrototypePartSpecs(desc),
+    bakeVertexDye: bakeGeometryDualChannelVertexColors,
+    getMaterial: getSharedFashionVoxelMaterial
+  });
 }
 
 /* ============================================================================
@@ -2735,6 +3090,7 @@ export function mountOutfitOnHeroicRig3D(heroRootOrRig, slotLoadoutMap = {}) {
 export class WardrobeFashionAndDyeSystem3D {
   constructor(options = {}) {
     this.compiler = options.compiler || SHARED_FASHION_PATTERN_COMPILER;
+    this.fitResolver = options.fitResolver || SHARED_GARMENT_FIT_RESOLVER;
     // Owned garments store: Map<instanceUid, { uid, garmentId, slot, primaryDyeId, accentDyeId, acquiredVia, acquiredAt }>
     this.ownedGarments = new Map();
     // Owned dye pouches: Map<dyeId, quantity>
@@ -2912,7 +3268,7 @@ export class WardrobeFashionAndDyeSystem3D {
         slotMap[slotId] = this.ownedGarments.get(uid);
       }
     }
-    mountOutfitOnHeroicRig3D(rig, slotMap);
+    mountOutfitOnHeroicRig3D(rig, slotMap, { fitResolver: this.fitResolver, compiler: this.compiler });
   }
 
   getActorOutfitSummary(actorId = 'player') {
@@ -3885,7 +4241,10 @@ export default {
   registerFashionGarment,
   registerFashionPack,
   getFashionGarmentById,
+  getGarmentDescriptor,
   listAllRegisteredFashionGarments,
+  listAll140GarmentDescriptors,
+  SHARED_GARMENT_FIT_RESOLVER,
   compileFashionGarmentMesh3D,
   applyDualChannelGarmentDye,
   mountOutfitOnHeroicRig3D,

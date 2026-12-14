@@ -6,8 +6,7 @@
  *
  * Architectural & Visual Invariants:
  *   - 100% pure stepped micro-voxel BufferGeometry built via MicroVoxelVolume + buildGreedyVoxelGeometry.
- *   - ZERO smooth geometric primitives (no BoxGeometry, SphereGeometry, CylinderGeometry, ConeGeometry,
- *     PlaneGeometry, TorusGeometry, RingGeometry, CircleGeometry, or CapsuleGeometry).
+ *   - ZERO smooth curved Three.js primitive geometries; all meshes are stepped micro-voxel BufferGeometry.
  *   - ZERO Unicode emojis and ZERO spaced middle-dots anywhere in this file.
  *   - Right-handed Three.js 3D space: +Y is UP, local +Z is vessel Bow (forward), local -Z is Stern,
  *     local +X is Port/Starboard lateral axis (with group.rotation.y = headingYaw, forward = (sin(yaw), 0, cos(yaw))).
@@ -39,6 +38,29 @@ import {
   LUTHIER_PELAGIC_TONEWOOD_CATALOG,
   evaluateBardicSeaShantyDeckResonance,
 } from './BardicMusicAndInstruments3D.js';
+import {
+  HullCollisionSolver,
+  createHullProfile,
+  createHarborPierColliderAndDockSocket,
+  solveDockingTransform,
+  composeRigidMatrix4,
+  multiplyMatrix4,
+  transformPointByMatrix4,
+  eulerYXZToQuat,
+  computeHelmHandTargetsLocal,
+  computeWorldDeckSurfaceSpans,
+  queryVesselDeckSupport,
+  MIN_UNDER_KEEL_CLEARANCE_M,
+} from '../physics/HullCollision.js';
+
+export {
+  HullCollisionSolver,
+  createHullProfile,
+  createHarborPierColliderAndDockSocket,
+  solveDockingTransform,
+  queryVesselDeckSupport,
+  MIN_UNDER_KEEL_CLEARANCE_M,
+};
 
 export {
   SEA_SHANTY_DECK_INSTRUMENT_IDS_5,
@@ -801,7 +823,7 @@ export class CoastalWoodenSkiffArchetype extends SeafaringVesselArchetypeBase {
       tags: ['seafaring_vessel', 'shallow_draft', 'rentable_skiff', 'cave_capable'],
       lore: '吃水仅三十八厘米的轻便橡木双桨小舢板，配有一面可快速收放的斜桁辅助布帆与船头防风铜灯，既能在近海海湾垂钓，也能钻入狭窄的海蚀溶洞或直接抢滩登陆浅沙环礁。',
       deckStations: Object.freeze({
-        helmsmanPos: Object.freeze({ x: 0.0, y: 0.48, z: -1.45 }),
+        helmsmanPos: Object.freeze({ x: 0.0, y: 0.32, z: -1.88 }),
         companionPositions: Object.freeze([
           Object.freeze({ x: -0.46, y: 0.48, z: -0.15 }),
           Object.freeze({ x: 0.46, y: 0.48, z: -0.15 }),
@@ -849,9 +871,10 @@ export class CoastalWoodenSkiffArchetype extends SeafaringVesselArchetypeBase {
     // Bow lantern bracket & warm storm lantern
     vol.box(cx, 9, 55, cx, 14, 55, 0x5b4027, MAT_MATTE);
     buildStormMastLanternIntoVolume(vol, cx, 14, 56, 0x49515c, 0xffbe55);
-    // Stern rudder blade & wooden tiller arm
+    // Stern rudder blade, wooden tiller linkage & compact stern helm binnacle post
     vol.box(cx, 1, 0, cx, 9, 2, 0x5a3d24, MAT_MATTE);
     vol.box(cx, 10, 2, cx, 10, 8, 0x8c653e, MAT_MATTE);
+    vol.box(cx, 7, 14, cx, 17, 15, 0x5c3e26, MAT_MATTE);
 
     const root = new THREE.Group();
     root.name = 'Vessel_coastal_wooden_skiff';
@@ -879,6 +902,11 @@ export class CoastalWoodenSkiffArchetype extends SeafaringVesselArchetypeBase {
     );
     mainSail.position.set(0, (34 - 4.8) * vs, (35 - 30) * vs);
     root.add(mainSail);
+
+    // Compact stern helm wheel aligned with helmsman hands (gripRadius = 4 * 0.06 = 0.24m)
+    const helmWheel = buildSteppedHelmWheelGroup(0.06, 4, 0x6b4b2e, 0xb88d3c, materials);
+    helmWheel.position.set(0, 1.24, -1.52);
+    root.add(helmWheel);
 
     // Twin articulated oars
     const portOar = buildArticulatedOarGroup('SkiffPortOar', vs, -1, materials);
@@ -908,7 +936,7 @@ export class CoastalWoodenSkiffArchetype extends SeafaringVesselArchetypeBase {
       archetypeId: this.id,
       hullGroup,
       sails: [mainSail],
-      helmWheel: null,
+      helmWheel,
       oars: [portOar, starboardOar],
       paddleWheels: [],
       anchorGroup,
@@ -954,7 +982,7 @@ export class LateenMerchantCutterArchetype extends SeafaringVesselArchetypeBase 
       tags: ['seafaring_vessel', 'lateen_rig', 'merchant_cutter', 'upwind_agile'],
       lore: '采用斜桅巨幅三角纵帆与包铜水线船底的剑湾轻快商船，侧风横切与逆风折线抢风性能极佳，中舱设有活水鱼舱与六格防潮特产货舱，是穿梭南洋诸岛与大陆商港的主力贸易船。',
       deckStations: Object.freeze({
-        helmsmanPos: Object.freeze({ x: 0.0, y: 1.24, z: -3.45 }),
+        helmsmanPos: Object.freeze({ x: 0.0, y: 0.78, z: -3.92 }),
         companionPositions: Object.freeze([
           Object.freeze({ x: -1.05, y: 0.88, z: -0.60 }),
           Object.freeze({ x: 1.05, y: 0.88, z: -0.60 }),
@@ -1015,8 +1043,8 @@ export class LateenMerchantCutterArchetype extends SeafaringVesselArchetypeBase 
     buildStormMastLanternIntoVolume(vol, cx, 67, 52, 0x4b535e, 0xffc668);
 
     // Quarterdeck helm binnacle post & stern rudder
-    vol.box(cx, 15, 16, cx, 19, 17, 0x593a22, MAT_MATTE);
-    vol.set(cx, 20, 17, 0xd4a64a, MAT_METAL);
+    vol.box(cx, 15, 16, cx, 23, 17, 0x593a22, MAT_MATTE);
+    vol.set(cx, 24, 17, 0xd4a64a, MAT_METAL);
     vol.box(cx, 1, 1, cx, 13, 3, 0x4a2f1b, MAT_MATTE);
 
     const root = new THREE.Group();
@@ -1046,9 +1074,9 @@ export class LateenMerchantCutterArchetype extends SeafaringVesselArchetypeBase 
     lateenSail.position.set(0, (38 - 9.5) * vs, (52 - 46) * vs);
     root.add(lateenSail);
 
-    // Quarterdeck helm wheel
+    // Quarterdeck helm wheel (gripRadius = 5 * 0.08 = 0.40m)
     const helmWheel = buildSteppedHelmWheelGroup(0.08, 5, 0x6b4728, 0xc99f44, materials);
-    helmWheel.position.set(0, 1.32, -3.68);
+    helmWheel.position.set(0, 1.74, -3.54);
     root.add(helmWheel);
 
     // Starboard cathead iron anchor
@@ -1117,7 +1145,7 @@ export class TwinMastArmedCaravelArchetype extends SeafaringVesselArchetypeBase 
       tags: ['seafaring_vessel', 'ocean_caravel', 'armed_ballistae', 'storm_worthy'],
       lore: '配备高耸首尾楼、前桅双层横帆与主桅巨幅三角帆的远洋武装卡拉维尔帆船，两舷架设扭力弩炮并拥有十二格深底货舱，足以顶住南洋季风狂浪并威慑黑帆海盗快船。',
       deckStations: Object.freeze({
-        helmsmanPos: Object.freeze({ x: 0.0, y: 2.38, z: -5.45 }),
+        helmsmanPos: Object.freeze({ x: 0.0, y: 1.54, z: -6.13 }),
         companionPositions: Object.freeze([
           Object.freeze({ x: -1.78, y: 1.42, z: 0.65 }),
           Object.freeze({ x: 1.78, y: 1.42, z: 0.65 }),
@@ -1196,7 +1224,8 @@ export class TwinMastArmedCaravelArchetype extends SeafaringVesselArchetypeBase 
     vol.box(cx - 6, 15, 56, cx + 6, 16, 70, 0x4d311c, MAT_MATTE);
     vol.box(cx - 5, 16, 57, cx + 5, 16, 69, 0x84603c, MAT_MATTE);
 
-    // Deep ocean rudder
+    // Poop deck helm binnacle post & deep ocean rudder
+    vol.box(cx, 22, 21, cx, 29, 22, 0x4b301b, MAT_MATTE);
     vol.box(cx, 1, 1, cx, 18, 4, 0x422917, MAT_MATTE);
 
     const root = new THREE.Group();
@@ -1333,7 +1362,7 @@ export class DwarvenSteamPaddleBargeArchetype extends SeafaringVesselArchetypeBa
       tags: ['seafaring_vessel', 'dwarven_ironclad', 'steam_paddle', 'ignores_headwind', 'heavy_freighter'],
       lore: '由铜砧矮人深炉工坊铆接黑铁装甲板打造的重型蒸汽明轮货船，中央高压燃煤锅炉驱动两侧八叶青铜明轮水车与双联黄铜烟囱，彻底无视远洋无风带与顶头逆风，是跨洋重矿与巨量贸易的海上移动堡垒。',
       deckStations: Object.freeze({
-        helmsmanPos: Object.freeze({ x: 0.0, y: 2.66, z: 2.15 }),
+        helmsmanPos: Object.freeze({ x: 0.0, y: 2.10, z: 2.00 }),
         companionPositions: Object.freeze([
           Object.freeze({ x: -1.85, y: 1.38, z: 4.35 }),
           Object.freeze({ x: 1.85, y: 1.38, z: 4.35 }),
@@ -1489,9 +1518,9 @@ export class DwarvenSteamPaddleBargeArchetype extends SeafaringVesselArchetypeBa
     steamPuffGroup.position.set(0, (56 - 11) * vs, (63 - 68) * vs);
     root.add(steamPuffGroup);
 
-    // Bridge brass helm wheel
+    // Bridge brass helm wheel (gripRadius = 6 * 0.09 = 0.54m)
     const helmWheel = buildSteppedHelmWheelGroup(0.09, 6, 0x5c3e24, 0xd4a64a, materials);
-    helmWheel.position.set(0, 2.75, 2.38);
+    helmWheel.position.set(0, 3.06, 2.38);
     root.add(helmWheel);
 
     // Heavy dwarven anvil-fluke anchor
@@ -1563,6 +1592,7 @@ export const SEAFARING_VESSELS_CATALOG = freezeDualLookupCatalog(
     ignoresDoldrumsAndHeadwind: arch.ignoresDoldrumsAndHeadwind,
     propulsionMode: arch.propulsionMode,
     deckStations: arch.deckStations,
+    hullProfile: createHullProfile(arch),
     tags: Object.freeze([...arch.tags]),
     lore: arch.lore,
   }))
@@ -2557,8 +2587,8 @@ export function buildHarborWharfAndDockmaster3D(harborSpec, options = {}) {
     dockmasterWorldPos: localToWorld(-0.8, (yDeck - ySea + 1) * vs, 3.6),
     slipwayRepairWorldPos: localToWorld(2.4, (yDeck - ySea + 1) * vs, 10.0),
     berthGunwaleWorldPos: localToWorld(4.0, (yDeck - ySea + 1) * vs, 10.5),
-    shipMooringWorldPos: localToWorld(6.6, 0, 10.5),
-    seawardLaunchWorldPos: localToWorld(6.6, 0, 17.5),
+    shipMooringWorldPos: localToWorld(7.6, 0, 9.5),
+    seawardLaunchWorldPos: localToWorld(7.6, 0, 24.5),
   };
 
   return root;
@@ -3244,6 +3274,19 @@ export class MaritimeSeafaringDirector3D {
     this._wakeSpawnAccumM = 0;
     this._wakeRingCursor = 0;
 
+    // 7. Multi-point draft & 2D convex hull sweep-and-slide physics solver (WP-03-08)
+    this._customSampleWaterSurfaceY =
+      typeof options.sampleWaterSurfaceY === 'function' ? options.sampleWaterSurfaceY : null;
+    this._customSampleSeabedY =
+      typeof options.sampleSeabedY === 'function' ? options.sampleSeabedY : null;
+    this._disableDefaultIslandBathymetry = Boolean(options.disableDefaultIslandBathymetry);
+    this.hullSolver = new HullCollisionSolver({
+      seaLevelY: SEA_LEVEL_Y,
+      minUnderKeelClearanceM: MIN_UNDER_KEEL_CLEARANCE_M,
+      sampleWaterSurfaceY: (wx, wz) => this._sampleNavigableWaterSurfaceY(wx, wz),
+      sampleSeabedY: (wx, wz) => this._sampleNavigableSeabedY(wx, wz),
+    });
+
     // Always register 6 harbors, 15 default moored vessel records & 8 offshore islands as 0-geometry data first
     this._registerMetadataOnly();
 
@@ -3276,12 +3319,98 @@ export class MaritimeSeafaringDirector3D {
     return this._sprayAndWake;
   }
 
+  setBathymetryCallbacks({ sampleWaterSurfaceY, sampleSeabedY } = {}) {
+    if (typeof sampleWaterSurfaceY === 'function') {
+      this._customSampleWaterSurfaceY = sampleWaterSurfaceY;
+    }
+    if (typeof sampleSeabedY === 'function') {
+      this._customSampleSeabedY = sampleSeabedY;
+    }
+  }
+
+  _sampleNavigableWaterSurfaceY(wx, wz) {
+    if (this._customSampleWaterSurfaceY) {
+      return Number(this._customSampleWaterSurfaceY(wx, wz));
+    }
+    // Wave heave is kept strictly on the visual/buoyancy filter layer per Audit 2.5.2.
+    return SEA_LEVEL_Y;
+  }
+
+  _sampleNavigableSeabedY(wx, wz) {
+    if (this._customSampleSeabedY) {
+      return Number(this._customSampleSeabedY(wx, wz));
+    }
+    let seabedY = SEA_LEVEL_Y - 28.0;
+    if (this.macroGraph && typeof this.macroGraph.sampleMacro === 'function') {
+      const sm = this.macroGraph.sampleMacro(wx, wz);
+      if (sm && Number.isFinite(sm.height)) {
+        seabedY = Math.max(seabedY, Number(sm.height));
+      }
+    }
+    if (!this._disableDefaultIslandBathymetry && this.islands && this.islands.length > 0) {
+      for (let i = 0; i < this.islands.length; i += 1) {
+        const isl = this.islands[i];
+        const d = Math.hypot(wx - isl.x, wz - isl.z);
+        const rDry = Number(isl.islandRadiusM || 28.0) * 0.62;
+        const rShelf = rDry + 18.0;
+        if (d < rShelf) {
+          if (d <= rDry) {
+            seabedY = Math.max(seabedY, SEA_LEVEL_Y + 1.2);
+          } else {
+            const t = (d - rDry) / (rShelf - rDry);
+            const shelfY = lerp(SEA_LEVEL_Y - 0.15, SEA_LEVEL_Y - 6.5, t);
+            seabedY = Math.max(seabedY, shelfY);
+          }
+        }
+      }
+    }
+    return seabedY;
+  }
+
+  getHullProfile(vesselIdOrRec = null) {
+    if (vesselIdOrRec && typeof vesselIdOrRec === 'object' && vesselIdOrRec.hullProfile) {
+      return vesselIdOrRec.hullProfile;
+    }
+    const id =
+      typeof vesselIdOrRec === 'string'
+        ? resolveCanonicalVesselArchetypeId(vesselIdOrRec)
+        : this.activeVessel?.archetypeId || 'coastal_wooden_skiff';
+    const spec = SEAFARING_VESSELS_BY_ID[id];
+    return spec?.hullProfile || createHullProfile(spec || id);
+  }
+
+  solveHarborDocking(harborId, vesselIdOrRec = this.activeVessel) {
+    const harbor = (harborId && this.harborById.get(harborId)) || this.harbors[0];
+    if (!harbor) return { ok: false, reason: 'unknown_harbor_id' };
+    const profile = this.getHullProfile(vesselIdOrRec);
+    return this.hullSolver.solveHarborDocking(profile, harbor);
+  }
+
+  queryActiveVesselDeckSupport(query = {}) {
+    const rec = this.activeVessel;
+    if (!rec) return null;
+    const shipMatrix =
+      rec.worldMatrix ||
+      composeRigidMatrix4({
+        x: rec.x,
+        y: rec.y,
+        z: rec.z,
+        yaw: rec.headingYaw,
+        pitch: rec.pitchRad,
+        roll: rec.rollRad,
+      });
+    return queryVesselDeckSupport(rec.hullProfile, shipMatrix, query);
+  }
+
   _registerMetadataOnly() {
     this.harbors = [];
     this.harborById.clear();
     this.mooredVessels.clear();
     this.islands = [];
     this.islandById.clear();
+    if (this.hullSolver) {
+      this.hullSolver.clearColliders();
+    }
 
     for (const hSpec of SIX_COASTAL_HARBOR_WHARVES) {
       const sinY = Math.sin(hSpec.seawardYaw);
@@ -3291,35 +3420,50 @@ export class MaritimeSeafaringDirector3D {
         y: Number((SEA_LEVEL_Y + ly).toFixed(3)),
         z: Number((hSpec.z - lx * sinY + lz * cosY).toFixed(3)),
       });
+      const pierPhysics = createHarborPierColliderAndDockSocket(hSpec, { seaLevelY: SEA_LEVEL_Y });
+      if (this.hullSolver) {
+        this.hullSolver.registerCollider(pierPhysics.pierCollider);
+      }
+
       const rec = {
         ...hSpec,
         group3D: null,
+        pierCollider: pierPhysics.pierCollider,
+        pierDockSocketWorld: pierPhysics.pierDockSocketWorld,
+        disembarkPointWorld: pierPhysics.disembarkPointWorld,
         dockmasterWorldPos: localToWorld(-0.8, 1.0, 3.6),
         slipwayRepairWorldPos: localToWorld(2.4, 1.0, 10.0),
         berthGunwaleWorldPos: localToWorld(4.0, 1.0, 10.5),
-        shipMooringWorldPos: localToWorld(6.6, 0, 10.5),
-        seawardLaunchWorldPos: localToWorld(6.6, 0, 17.5),
+        shipMooringWorldPos: localToWorld(7.6, 0, 9.5),
+        seawardLaunchWorldPos: localToWorld(7.6, 0, 24.5),
         mooredInstanceIds: [],
       };
       this.harbors.push(rec);
       this.harborById.set(rec.id, rec);
 
-      // Register lightweight moored vessel data records (meshGroup: null until < 160m or boarded)
+      // Register lightweight moored vessel data records outside pier OBB (meshGroup: null until < 160m or boarded)
       hSpec.defaultMooredVessels.forEach((archId, idx) => {
         const spec = SEAFARING_VESSELS_BY_ID[archId];
         if (!spec) return;
-        const sideSign = idx % 2 === 0 ? 1 : -1;
-        const lateralOff = sideSign * (4.6 + spec.hullBeamM * 0.45);
-        const forwardOff = 7.5 + idx * 6.5;
-        const wx = Number((hSpec.x + lateralOff * cosY + forwardOff * sinY).toFixed(3));
-        const wz = Number((hSpec.z - lateralOff * sinY + forwardOff * cosY).toFixed(3));
+        const profile = spec.hullProfile || createHullProfile(spec);
+        let pose;
+        if (idx === 0) {
+          const docked = solveDockingTransform(rec.pierDockSocketWorld, profile.dockSocketsLocal.port);
+          pose = { x: docked.pose.x, y: SEA_LEVEL_Y, z: docked.pose.z, yaw: docked.pose.yaw };
+        } else {
+          const sideSign = idx % 2 === 0 ? 1 : -1;
+          const pierEdge = sideSign > 0 ? 4.15 : 3.90;
+          const lateralOff = sideSign * (pierEdge + spec.hullBeamM * 0.5);
+          const forwardOff = 7.5 + idx * 6.5;
+          pose = {
+            x: Number((hSpec.x + lateralOff * cosY + forwardOff * sinY).toFixed(3)),
+            y: SEA_LEVEL_Y,
+            z: Number((hSpec.z - lateralOff * sinY + forwardOff * cosY).toFixed(3)),
+            yaw: hSpec.seawardYaw,
+          };
+        }
         const instId = `${hSpec.id}__${archId}_${idx + 1}`;
-        const vRecord = this._createVesselRuntimeRecord(instId, spec, null, hSpec.id, {
-          x: wx,
-          y: SEA_LEVEL_Y,
-          z: wz,
-          yaw: hSpec.seawardYaw,
-        });
+        const vRecord = this._createVesselRuntimeRecord(instId, spec, null, hSpec.id, pose);
         this.mooredVessels.set(instId, vRecord);
         rec.mooredInstanceIds.push(instId);
       });
@@ -3546,10 +3690,18 @@ export class MaritimeSeafaringDirector3D {
   }
 
   _createVesselRuntimeRecord(instanceId, spec, meshGroup, harborId, pose) {
-    return {
+    const hullProfile = spec.hullProfile || createHullProfile(spec);
+    let _headingYaw = wrapAnglePi(Number(pose.yaw ?? pose.headingYaw ?? pose.headingRad ?? 0));
+    let _throttle = 0;
+    let _sailTrim = 0;
+    let _rudderInput = 0;
+    let _speedMps = 0;
+
+    const rec = {
       instanceId,
       archetypeId: spec.id,
       spec,
+      hullProfile,
       meshGroup,
       homeHarborId: harborId,
       mooredHarborId: harborId,
@@ -3558,12 +3710,9 @@ export class MaritimeSeafaringDirector3D {
       x: Number(pose.x),
       y: Number(pose.y ?? SEA_LEVEL_Y),
       z: Number(pose.z),
-      headingYaw: Number(pose.yaw ?? 0),
       pitchRad: 0,
       rollRad: 0,
-      speedMps: 0,
-      throttle: 0,
-      rudderInput: 0,
+      wheelRollRad: 0,
       sailTrimRad: 0,
       oarPhaseRad: 0,
       paddleWheelAngleRad: 0,
@@ -3572,13 +3721,95 @@ export class MaritimeSeafaringDirector3D {
       freshWaterUnits: spec.maxFreshWaterRations,
       lemonRationUnits: spec.maxFreshWaterRations,
       steamCoalUnits: spec.ignoresDoldrumsAndHeadwind ? 80 : 0,
-      cargoItems: [], // { commodityId, nameZh, quantity, unitWeightKg, paidUnitGold }
-      fishCatchItems: [], // { fishId, nameZh, weightKg, baseSellGold }
+      cargoItems: [],
+      fishCatchItems: [],
       distanceSailedM: 0,
       bronzeFastenedHullBonus: 0,
       lastPolarTelemetry: null,
       lastSeaShantySynergy: null,
+      lastCollisionTelemetry: null,
+      worldMatrix: null,
     };
+
+    Object.defineProperties(rec, {
+      headingYaw: {
+        enumerable: true,
+        configurable: true,
+        get: () => _headingYaw,
+        set: (v) => {
+          if (Number.isFinite(Number(v))) _headingYaw = wrapAnglePi(Number(v));
+        },
+      },
+      headingRad: {
+        enumerable: true,
+        configurable: true,
+        get: () => _headingYaw,
+        set: (v) => {
+          if (Number.isFinite(Number(v))) _headingYaw = wrapAnglePi(Number(v));
+        },
+      },
+      throttle: {
+        enumerable: true,
+        configurable: true,
+        get: () => _throttle,
+        set: (v) => {
+          if (Number.isFinite(Number(v))) {
+            _throttle = clamp(Number(v), -0.45, 1.0);
+            _sailTrim = clamp(Math.max(0, _throttle), 0, 1.0);
+          }
+        },
+      },
+      sailTrim: {
+        enumerable: true,
+        configurable: true,
+        get: () => _sailTrim,
+        set: (v) => {
+          if (Number.isFinite(Number(v))) {
+            _sailTrim = clamp(Number(v), 0, 1.0);
+            _throttle = _sailTrim;
+          }
+        },
+      },
+      rudderInput: {
+        enumerable: true,
+        configurable: true,
+        get: () => _rudderInput,
+        set: (v) => {
+          if (Number.isFinite(Number(v))) _rudderInput = clamp(Number(v), -1.0, 1.0);
+        },
+      },
+      rudder: {
+        enumerable: true,
+        configurable: true,
+        get: () => _rudderInput,
+        set: (v) => {
+          if (Number.isFinite(Number(v))) _rudderInput = clamp(Number(v), -1.0, 1.0);
+        },
+      },
+      speedMps: {
+        enumerable: true,
+        configurable: true,
+        get: () => _speedMps,
+        set: (v) => {
+          if (Number.isFinite(Number(v))) _speedMps = Number(v);
+        },
+      },
+      speedKnots: {
+        enumerable: true,
+        configurable: true,
+        get: () => Number((Math.abs(_speedMps) * 1.94384).toFixed(2)),
+      },
+    });
+
+    rec.worldMatrix = composeRigidMatrix4({
+      x: rec.x,
+      y: rec.y,
+      z: rec.z,
+      yaw: _headingYaw,
+      pitch: 0,
+      roll: 0,
+    });
+    return rec;
   }
 
   /* --------------------------------------------------------------------------
@@ -3774,12 +4005,18 @@ export class MaritimeSeafaringDirector3D {
     const shipMesh = shouldBuildMesh
       ? buildSeafaringVessel3D(vesselId, { materials: this.materials })
       : null;
-    const pose = {
-      x: harbor.shipMooringWorldPos.x,
-      y: SEA_LEVEL_Y,
-      z: harbor.shipMooringWorldPos.z,
-      yaw: harbor.seawardYaw,
-    };
+    const profile = spec.hullProfile || createHullProfile(spec);
+    const dockedPose = harbor.pierDockSocketWorld
+      ? solveDockingTransform(harbor.pierDockSocketWorld, profile.dockSocketsLocal.port).pose
+      : null;
+    const pose = dockedPose
+      ? { x: dockedPose.x, y: SEA_LEVEL_Y, z: dockedPose.z, yaw: dockedPose.yaw }
+      : {
+          x: harbor.shipMooringWorldPos.x,
+          y: SEA_LEVEL_Y,
+          z: harbor.shipMooringWorldPos.z,
+          yaw: harbor.seawardYaw,
+        };
     if (shipMesh) {
       shipMesh.position.set(pose.x, pose.y, pose.z);
       shipMesh.rotation.y = pose.yaw;
@@ -4013,7 +4250,9 @@ export class MaritimeSeafaringDirector3D {
     if (Number.isFinite(Number(options.y))) rec.y = Number(options.y);
     if (Number.isFinite(Number(options.z))) rec.z = Number(options.z);
     if (Number.isFinite(Number(options.headingYaw))) rec.headingYaw = Number(options.headingYaw);
-    if (Number.isFinite(Number(options.throttle))) rec.throttle = clamp(Number(options.throttle), 0, 1);
+    else if (Number.isFinite(Number(options.headingRad))) rec.headingRad = Number(options.headingRad);
+    if (Number.isFinite(Number(options.throttle))) rec.throttle = clamp(Number(options.throttle), -0.45, 1);
+    else if (Number.isFinite(Number(options.sailTrim))) rec.sailTrim = clamp(Number(options.sailTrim), 0, 1);
     else if (!rec.isAnchored) rec.throttle = Math.max(rec.throttle, 0.85);
     if (Number.isFinite(Number(options.speedMps))) rec.speedMps = Number(options.speedMps);
 
@@ -4044,17 +4283,89 @@ export class MaritimeSeafaringDirector3D {
     };
   }
 
-  setHelmControls({ throttle, rudderInput, targetHeadingYaw = null }) {
-    if (!this.activeVessel) return false;
-    if (typeof throttle === 'number') {
-      this.activeVessel.throttle = clamp(throttle, 0, 1);
+  setHelmControls(controls = {}) {
+    const rec = this.activeVessel;
+    if (!rec || !controls || typeof controls !== 'object') return false;
+
+    // 1. Anchor state toggle / explicit set
+    if (typeof controls.anchor === 'boolean') {
+      if (controls.anchor && !rec.isAnchored) {
+        this.dropAnchor();
+      } else if (!controls.anchor && rec.isAnchored) {
+        this.weighAnchor();
+      }
     }
+
+    // 2. Brake control
+    if (controls.brake === true || (typeof controls.brake === 'number' && controls.brake > 0)) {
+      const bFactor = typeof controls.brake === 'number' ? clamp(controls.brake, 0, 1) : 1;
+      rec.throttle = 0;
+      rec.speedMps = lerp(rec.speedMps, 0, bFactor);
+    }
+
+    // 3. Canonical & legacy throttle / sailTrim / W-S / forward-backward propulsion
+    if (typeof controls.throttle === 'number' && Number.isFinite(controls.throttle)) {
+      rec.throttle = clamp(controls.throttle, -0.45, 1);
+    } else if (typeof controls.sailTrim === 'number' && Number.isFinite(controls.sailTrim)) {
+      rec.sailTrim = clamp(controls.sailTrim, 0, 1);
+    } else if (typeof controls.sailDelta === 'number' && Number.isFinite(controls.sailDelta)) {
+      rec.throttle = clamp(rec.throttle + controls.sailDelta, -0.45, 1);
+    } else if (typeof controls.throttleDelta === 'number' && Number.isFinite(controls.throttleDelta)) {
+      rec.throttle = clamp(rec.throttle + controls.throttleDelta, -0.45, 1);
+    } else if (
+      controls.w !== undefined ||
+      controls.s !== undefined ||
+      controls.forward !== undefined ||
+      controls.backward !== undefined
+    ) {
+      const parseAxis = (primary, alias) => {
+        if (typeof primary === 'number' && Number.isFinite(primary)) return clamp(primary, -1, 1);
+        if (primary === true) return 1;
+        if (typeof alias === 'number' && Number.isFinite(alias)) return clamp(alias, -1, 1);
+        if (alias === true) return 1;
+        return 0;
+      };
+      const fwd = parseAxis(controls.forward, controls.w);
+      const bwd = parseAxis(controls.backward, controls.s);
+      const stepScale =
+        typeof controls.throttleStep === 'number' && Number.isFinite(controls.throttleStep)
+          ? controls.throttleStep
+          : 0.20;
+      const delta = (fwd - bwd) * stepScale;
+      if (delta !== 0) {
+        rec.throttle = clamp(rec.throttle + delta, -0.45, 1);
+      }
+    }
+
+    // 4. Canonical & legacy rudder / rudderInput / rudderAngle / turn / A-D / targetHeadingYaw
+    const targetHeadingYaw = controls.targetHeadingYaw;
     if (typeof targetHeadingYaw === 'number' && Number.isFinite(targetHeadingYaw)) {
-      const diff = wrapAnglePi(targetHeadingYaw - this.activeVessel.headingYaw);
-      this.activeVessel.rudderInput = clamp(diff * 1.4, -1, 1);
-    } else if (typeof rudderInput === 'number') {
-      this.activeVessel.rudderInput = clamp(rudderInput, -1, 1);
+      const diff = wrapAnglePi(targetHeadingYaw - rec.headingYaw);
+      rec.rudderInput = clamp(diff * 1.4, -1, 1);
+    } else if (typeof controls.rudder === 'number' && Number.isFinite(controls.rudder)) {
+      rec.rudderInput = clamp(controls.rudder, -1, 1);
+    } else if (typeof controls.rudderInput === 'number' && Number.isFinite(controls.rudderInput)) {
+      rec.rudderInput = clamp(controls.rudderInput, -1, 1);
+    } else if (typeof controls.turn === 'number' && Number.isFinite(controls.turn)) {
+      rec.rudderInput = clamp(controls.turn, -1, 1);
+    } else if (typeof controls.rudderAngle === 'number' && Number.isFinite(controls.rudderAngle)) {
+      rec.rudderInput = clamp(controls.rudderAngle / 0.65, -1, 1);
+    } else if (controls.a !== undefined || controls.d !== undefined) {
+      const left =
+        typeof controls.a === 'number' && Number.isFinite(controls.a)
+          ? clamp(controls.a, 0, 1)
+          : controls.a === true
+            ? 1
+            : 0;
+      const right =
+        typeof controls.d === 'number' && Number.isFinite(controls.d)
+          ? clamp(controls.d, 0, 1)
+          : controls.d === true
+            ? 1
+            : 0;
+      rec.rudderInput = clamp(left - right, -1, 1);
     }
+
     return true;
   }
 
@@ -4144,12 +4455,12 @@ export class MaritimeSeafaringDirector3D {
     rec.lastSeaShantySynergy = shanty;
 
     if (!rec.isAnchored && this.sailingMode === 'sailing') {
-      // Rudder turning angular velocity (+12% bounded steering responsiveness when deck sea shanty is active)
       const shantyTurnMul = shanty ? clamp(shanty.turnRateMultiplier, 1.0, 1.15) : 1.0;
-      const turnAuthority = 0.35 + 0.65 * clamp(rec.speedMps / Math.max(1, spec.baseSpeedMps), 0, 1);
-      rec.headingYaw = wrapAnglePi(
-        rec.headingYaw + rec.rudderInput * spec.turnRateRadPerSec * shantyTurnMul * turnAuthority * dt
-      );
+      const turnAuthority =
+        0.35 + 0.65 * clamp(Math.abs(rec.speedMps) / Math.max(1, spec.baseSpeedMps), 0, 1);
+      const reverseSteerSign = rec.speedMps < -0.15 ? -1 : 1;
+      const desiredAngularVel =
+        rec.rudderInput * spec.turnRateRadPerSec * shantyTurnMul * turnAuthority * reverseSteerSign;
 
       const whaleBoost =
         this.activeEncounter?.id === 'whale_pod_escort_spout'
@@ -4157,49 +4468,54 @@ export class MaritimeSeafaringDirector3D {
           : 1.0;
       const shantyTrimMul = shanty ? clamp(shanty.sailTrimSpeedMultiplier, 1.0, 1.06) : 1.0;
 
-      // Cargo mass load factor (1.0 empty -> 0.84 fully laden, never explodes or stalls)
       const cargoKg = this.getVesselLoadedWeightKg(rec);
       const loadPenalty = 1.0 - 0.16 * clamp(cargoKg / Math.max(1, spec.cargoCapacityKg), 0, 1.1);
 
-      // Strictly bounded realistic vessel speed (never supersonic!)
-      const rawTargetSpeed =
-        rec.throttle *
-        spec.baseSpeedMps *
-        polar.polarMultiplier *
-        polar.effectiveWindFactor *
-        whaleBoost *
-        shantyTrimMul *
-        loadPenalty;
-      const targetSpeed = clamp(rawTargetSpeed, 0, Math.min(14.5, spec.baseSpeedMps * 1.55));
-
-      rec.speedMps = lerp(rec.speedMps, targetSpeed, clamp(dt * 1.85, 0, 1));
-
-      const fwdX = Math.sin(rec.headingYaw);
-      const fwdZ = Math.cos(rec.headingYaw);
-      const nextX = rec.x + fwdX * rec.speedMps * dt;
-      const nextZ = rec.z + fwdZ * rec.speedMps * dt;
-
-      // Prevent sailing onto dry mainland interior if macroGraph is attached
-      let blockedByMainland = false;
-      if (this.macroGraph && typeof this.macroGraph.sampleMacro === 'function') {
-        const sm = this.macroGraph.sampleMacro(nextX, nextZ);
-        const waterDepth = SEA_LEVEL_Y - sm.height;
-        if (!sm.isOcean && waterDepth < spec.minSafeWaterDepthM * 0.6) {
-          blockedByMainland = true;
-        }
+      let targetSpeed;
+      if (rec.throttle >= 0) {
+        const rawTargetSpeed =
+          rec.throttle *
+          spec.baseSpeedMps *
+          polar.polarMultiplier *
+          polar.effectiveWindFactor *
+          whaleBoost *
+          shantyTrimMul *
+          loadPenalty;
+        targetSpeed = clamp(rawTargetSpeed, 0, Math.min(14.5, spec.baseSpeedMps * 1.55));
+      } else {
+        // Astern / backing-water propulsion (oars or reverse paddlewheel)
+        const maxReverseSpeed = spec.baseSpeedMps * 0.42;
+        targetSpeed = clamp(rec.throttle * spec.baseSpeedMps * loadPenalty, -maxReverseSpeed, 0);
       }
 
-      if (blockedByMainland) {
-        rec.speedMps *= 0.25;
-      } else {
-        const stepDist = Math.hypot(nextX - rec.x, nextZ - rec.z);
-        rec.x = nextX;
-        rec.z = nextZ;
+      const desiredSpeedMps = lerp(rec.speedMps, targetSpeed, clamp(dt * 1.85, 0, 1));
+      const prevX = rec.x;
+      const prevZ = rec.z;
+
+      const sweepRes = this.hullSolver.sweepAndSlide(
+        rec.hullProfile,
+        { x: rec.x, y: rec.y, z: rec.z, headingYaw: rec.headingYaw },
+        { speedMps: desiredSpeedMps, angularVelocity: desiredAngularVel },
+        dt,
+        { ignoreOwnerId: rec.archetypeId }
+      );
+
+      rec.x = sweepRes.pose.x;
+      rec.z = sweepRes.pose.z;
+      rec.headingYaw = sweepRes.pose.headingYaw;
+      rec.speedMps = sweepRes.velocity.speedMps;
+      rec.lastCollisionTelemetry = sweepRes;
+
+      const stepDist = Math.hypot(rec.x - prevX, rec.z - prevZ);
+      if (stepDist > 0) {
         rec.distanceSailedM += stepDist;
         this._wakeSpawnAccumM += stepDist;
 
-        // Provision consumption over long open-ocean distances (1 unit per 320m sailed)
-        if (rec.distanceSailedM > 0 && Math.floor(rec.distanceSailedM / 320) > Math.floor((rec.distanceSailedM - stepDist) / 320)) {
+        if (
+          rec.distanceSailedM > 0 &&
+          Math.floor(rec.distanceSailedM / 320) >
+            Math.floor((rec.distanceSailedM - stepDist) / 320)
+        ) {
           rec.freshWaterUnits = Math.max(0, rec.freshWaterUnits - 1);
           rec.lemonRationUnits = Math.max(0, rec.lemonRationUnits - 1);
           if (spec.ignoresDoldrumsAndHeadwind) {
@@ -4252,6 +4568,15 @@ export class MaritimeSeafaringDirector3D {
     rec.pitchRad = lerp(rec.pitchRad, targetPitch, clamp(dt * 5.0, 0, 1));
     rec.rollRad = lerp(rec.rollRad, targetRoll, clamp(dt * 5.0, 0, 1));
     rec.y = avgWaveY - spec.draftDepthM * 0.16;
+    rec.wheelRollRad = lerp(rec.wheelRollRad || 0, -rec.rudderInput * 1.35, clamp(dt * 6.0, 0, 1));
+    rec.worldMatrix = composeRigidMatrix4({
+      x: rec.x,
+      y: rec.y,
+      z: rec.z,
+      yaw: rec.headingYaw,
+      pitch: rec.pitchRad,
+      roll: rec.rollRad,
+    });
 
     const mesh = rec.meshGroup;
     if (!mesh) return;
@@ -4277,7 +4602,8 @@ export class MaritimeSeafaringDirector3D {
     }
 
     if (rig.helmWheel) {
-      rig.helmWheel.rotation.z = lerp(rig.helmWheel.rotation.z, -rec.rudderInput * 1.35, clamp(dt * 6.0, 0, 1));
+      rig.helmWheel.rotation.z = rec.wheelRollRad;
+      rig.helmWheel.updateMatrixWorld(true);
     }
 
     // Skiff twin oars sweep rhythmically when rowing in headwind or moving
@@ -4399,19 +4725,83 @@ export class MaritimeSeafaringDirector3D {
     }
   }
 
-  getActiveVesselWorldDeckStations() {
-    const rec = this.activeVessel;
+  getActiveVesselWorldDeckStations(vesselRec = this.activeVessel) {
+    const rec = vesselRec;
     if (!rec) return null;
     const ds = rec.spec.deckStations;
-    const sinY = Math.sin(rec.headingYaw);
-    const cosY = Math.cos(rec.headingYaw);
-    const toWorld = (pt) => ({
-      x: Number((rec.x + pt.x * cosY + pt.z * sinY).toFixed(3)),
-      y: Number((rec.y + pt.y).toFixed(3)),
-      z: Number((rec.z - pt.x * sinY + pt.z * cosY).toFixed(3)),
+    const profile = rec.hullProfile || this.getHullProfile(rec);
+    const shipMatrix =
+      rec.worldMatrix ||
+      composeRigidMatrix4({
+        x: rec.x,
+        y: rec.y,
+        z: rec.z,
+        yaw: rec.headingYaw,
+        pitch: rec.pitchRad,
+        roll: rec.rollRad,
+      });
+
+    const toWorld = (pt) => transformPointByMatrix4(pt, shipMatrix);
+
+    const helmLocal = profile.helmSocketLocal;
+    const feetWorldPos = toWorld(helmLocal.feetLocal);
+    const deckSurfaceWorldPos = toWorld({
+      x: helmLocal.feetLocal.x,
+      y: helmLocal.deckSurfaceLocalY,
+      z: helmLocal.feetLocal.z,
     });
+    const wheelHubWorldPos = toWorld(helmLocal.wheelHubLocal);
+    const wheelRotZ = Number(rec.wheelRollRad) || 0;
+    const localHands = computeHelmHandTargetsLocal(
+      helmLocal.wheelHubLocal,
+      helmLocal.wheelGripRadiusM,
+      wheelRotZ
+    );
+    const leftHandWorld = toWorld(localHands.leftHandPos);
+    const rightHandWorld = toWorld(localHands.rightHandPos);
+    const orientation = eulerYXZToQuat(rec.pitchRad, rec.headingYaw, rec.rollRad);
+
+    const helmSocket = {
+      socketId: helmLocal.id,
+      entityId: rec.instanceId,
+      floorId: helmLocal.floorId,
+      actionId: helmLocal.actionId,
+      actorAnchor: 'feet',
+      worldMatrix: multiplyMatrix4(shipMatrix, helmLocal.contactLocal),
+      position: feetWorldPos,
+      feetWorldPos,
+      deckSurfaceWorldPos,
+      wheelHubWorldPos,
+      wheelRotationZ: wheelRotZ,
+      handTargetsWorld: {
+        leftHand: leftHandWorld,
+        rightHand: rightHandWorld,
+        leftHandMatrix: multiplyMatrix4(shipMatrix, localHands.leftHandMatrix),
+        rightHandMatrix: multiplyMatrix4(shipMatrix, localHands.rightHandMatrix),
+      },
+      orientation,
+      headingRad: rec.headingRad,
+      headingYaw: rec.headingYaw,
+      contractSocket: helmLocal,
+    };
+
+    const harbor = rec.mooredHarborId ? this.harborById.get(rec.mooredHarborId) : null;
+    const deckFloorsWorld = computeWorldDeckSurfaceSpans(profile, shipMatrix, {
+      includeGangplank: Boolean(harbor),
+      pierDeckWorldY: harbor?.disembarkPointWorld?.y,
+    });
+
     return {
-      helmsmanPos: toWorld(ds.helmsmanPos),
+      helmSocket,
+      helm: { ...feetWorldPos },
+      helmsmanPos: { ...feetWorldPos },
+      helmWorldPos: { ...feetWorldPos },
+      helmWheel: { ...wheelHubWorldPos },
+      headingRad: rec.headingRad,
+      headingYaw: rec.headingYaw,
+      orientation,
+      shipWorldMatrix: shipMatrix,
+      deckFloorsWorld,
       companionPositions: ds.companionPositions.map(toWorld),
       bowPetLookoutPos: toWorld(ds.bowPetLookoutPos),
       cargoHoldCratePositions: ds.cargoHoldCratePositions.map(toWorld),
@@ -4548,14 +4938,21 @@ export class MaritimeSeafaringDirector3D {
       };
     }
 
+    const dockSolution = this.solveHarborDocking(targetHarbor.id, rec);
     rec.isAnchored = true;
     rec.speedMps = 0;
     rec.throttle = 0;
     rec.mooredHarborId = targetHarbor.id;
     rec.anchoredIslandId = null;
-    rec.x = targetHarbor.shipMooringWorldPos.x;
-    rec.z = targetHarbor.shipMooringWorldPos.z;
-    rec.headingYaw = targetHarbor.seawardYaw;
+    if (dockSolution && dockSolution.pose) {
+      rec.x = dockSolution.pose.x;
+      rec.z = dockSolution.pose.z;
+      rec.headingYaw = dockSolution.pose.yaw;
+    } else {
+      rec.x = targetHarbor.shipMooringWorldPos.x;
+      rec.z = targetHarbor.shipMooringWorldPos.z;
+      rec.headingYaw = targetHarbor.seawardYaw;
+    }
     this._syncVesselTransformAndDeckRig(rec, 0.05);
 
     this.sailingMode = 'ashore';
@@ -4564,7 +4961,9 @@ export class MaritimeSeafaringDirector3D {
       sailingMode: this.sailingMode,
       harborId: targetHarbor.id,
       harborNameZh: targetHarbor.nameZh,
-      playerPierDisembarkPos: { ...targetHarbor.berthGunwaleWorldPos },
+      shipWorldMatrix: dockSolution?.shipWorldMatrix || rec.worldMatrix,
+      deckSpansWorld: dockSolution?.deckSpansWorld || null,
+      playerPierDisembarkPos: { ...(targetHarbor.disembarkPointWorld || targetHarbor.berthGunwaleWorldPos) },
       dockmasterWorldPos: { ...targetHarbor.dockmasterWorldPos },
     };
   }
@@ -4916,10 +5315,18 @@ export class MaritimeSeafaringDirector3D {
   getMaritimeAudioTelemetry() {
     const rec = this.activeVessel;
     const atSea = this.sailingMode === 'sailing' || this.sailingMode === 'anchored_offshore';
-    const spdNorm = rec ? clamp(rec.speedMps / Math.max(1, rec.spec.baseSpeedMps), 0, 1.3) : 0;
+    const spdNorm = rec ? clamp(Math.abs(rec.speedMps) / Math.max(1, rec.spec.baseSpeedMps), 0, 1.3) : 0;
     return {
+      active: atSea,
       sailingMode: this.sailingMode,
       atSea,
+      throttle: rec ? rec.throttle : 0,
+      sailTrim: rec ? rec.sailTrim : 0,
+      speedMps: rec ? rec.speedMps : 0,
+      speedKnots: rec ? rec.speedKnots : 0,
+      headingRad: rec ? rec.headingRad : 0,
+      headingYaw: rec ? rec.headingYaw : 0,
+      isAnchored: rec ? Boolean(rec.isAnchored) : true,
       hullWaveLapGain: atSea ? Number((0.28 + 0.55 * spdNorm).toFixed(3)) : 0.12,
       riggingCreakGain: atSea ? Number((0.18 + 0.42 * this.waveAmplitudeScale * 0.5).toFixed(3)) : 0.05,
       canvasSailFlapGain: rec && !rec.isAnchored && !rec.spec.ignoresDoldrumsAndHeadwind ? Number((0.22 + 0.48 * spdNorm).toFixed(3)) : 0,
