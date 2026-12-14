@@ -2,7 +2,7 @@
  * @file src/network/WireProtocol.js
  * Isomorphic wire framing, deterministic canonical hashing, Challenge-Response handshake
  * proofs, NetworkCommandEnvelope validation, and zero-dependency RFC-6455 WebSocket codec
- * for Chronicles of the Cinder Crown (WP-05-08 / Wave 8 W8-B6-05, contractVersion = 1).
+ * for Chronicles of the Cinder Crown (WP-05-08 / Wave 8 W8-B6-05 / W8-B7-03, contractVersion = 1).
  */
 
 import {
@@ -57,6 +57,13 @@ export const WIRE_MESSAGE_TYPES = Object.freeze({
   TRAVEL_RECEIPT_ISSUED: 'TRAVEL_RECEIPT_ISSUED',
   TRAVEL_RECEIPT_ACK: 'TRAVEL_RECEIPT_ACK',
   RECONNECT_CATCHUP_ENVELOPE: 'RECONNECT_CATCHUP_ENVELOPE',
+  SHARED_HUB_PRESENCE_JOIN: 'SHARED_HUB_PRESENCE_JOIN',
+  SHARED_HUB_PRESENCE_LEAVE: 'SHARED_HUB_PRESENCE_LEAVE',
+  SHARED_HUB_PRESENCE_STATE: 'SHARED_HUB_PRESENCE_STATE',
+  SHARED_HUB_SOCIAL_ACTION: 'SHARED_HUB_SOCIAL_ACTION',
+  SHARED_HUB_EXHIBIT_INTERACT: 'SHARED_HUB_EXHIBIT_INTERACT',
+  OUTER_WORLD_ACCESS_GRANT_SYNC: 'OUTER_WORLD_ACCESS_GRANT_SYNC',
+  OUTER_WORLD_ACCESS_REVOKED_EVICT: 'OUTER_WORLD_ACCESS_REVOKED_EVICT',
 });
 
 /**
@@ -68,11 +75,14 @@ export const DEFAULT_PROTOCOL_CAPABILITIES = Object.freeze({
   supportsPassportTravel: true,
   supportsPlotCoopLeases: true,
   supportsVisualAssetFallback: true,
+  supportsDualRealmVisibility: true,
   supportedFeatureIds: Object.freeze([
     'region_delta_v1',
     'passport_handshake_v1',
     'travel_receipt_v1',
     'ws_movement_coalesce_v1',
+    'dual_realm_visibility_v1',
+    'shared_hub_presence_v1',
   ]),
 });
 

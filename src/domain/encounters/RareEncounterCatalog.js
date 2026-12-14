@@ -21,6 +21,15 @@
 
 import { computeDeterministicHash128 } from '../../core/IdentityIds.js';
 import { ENCOUNTER_TIER_IDS } from '../../core/RarityTuningConfig.js';
+import {
+  TRADE_ELIGIBILITY,
+  filterRewardsForWorld,
+  isRewardAvailableInWorld,
+} from '../../core/WorldLootAvailability.js';
+import {
+  assertNoChecklistLeak,
+  buildPersonalTravelJournalView,
+} from '../../core/DiscoveryJournalRules.js';
 
 export const RARE_ENCOUNTER_CATALOG_VERSION = 1;
 
@@ -52,6 +61,7 @@ export const POLITY_ALIASES = Object.freeze({
   polity_ironthorn: 'polity_ironthorn',
   ironthorn: 'polity_ironthorn',
   margrave_ironthorn: 'polity_ironthorn',
+  marches_ironthorn: 'polity_ironthorn',
   frostspine_north: 'polity_ironthorn',
 });
 
@@ -3123,9 +3133,1815 @@ const T0_COMMON_TEMPLATES = buildTierPoolForPolities(0, [
   { id: 't0_it_raven_shiny_buckle', axis: 'adventure', polityId: 'polity_ironthorn', dilemma: 'raven_stole_officer_dispatch_seal', role: 'gate_corporal', structure: 'shiny_swap_or_climb', nameZh: '南关哨楼的衔印渡鸦', summaryZh: '喜欢亮物的北境渡鸦叼走了哨官桌上的黄铜通关印章。', biomes: ['boreal_forest'], clue1Label: '印泥盒旁凌乱黑羽', observationZh: '值班木案留有红印泥爪印与一根黑亮飞羽。', clue1Obs: '值班木案留有红印泥爪印与一根黑亮飞羽。', clue2Label: '松梢鸦巢闪烁铜光', clue2Obs: '哨楼旁老松高枝鸦窝边露出一角黄铜纽。', sol1Label: '以锡箔亮片智换铜印', sol1Sum: '用无害亮锡球换回完好通关铜印。', reward1: 'rew_lif_t0_stone_hearth_sourdough', cat1: 'life_masterwork', sol2Label: '攀松驱鸦取回印信', sol2Sum: '敏捷攀上高枝惊走渡鸦取回公印。', reward2: 'rew_wpn_t0_militia_billhook', cat2: 'weapon' },
 ]);
 
+/* ============================================================================
+ * 3. Wave 8 Round B7 (W8-B7-09): 8 World-Pool-Scoped C9 T3/T4 Nonlinear Templates
+ * ========================================================================== */
+
+export const C9_WORLD_POOL_EPIC_TEMPLATES = deepFreeze([
+  // 1. T4 Life (Morningstar): 倾覆金车的八音契
+  {
+    templateId: 'tpl_t4_gilded_coach_repeater_pledge',
+    familyId: 'fam_c9_morningstar_chime_pledge',
+    rarityTier: 4,
+    branchAxis: 'life',
+    worldPoolScoped: true,
+    tradeEligibility: TRADE_ELIGIBILITY.TRADEABLE_FUTURE,
+    polityAffinity: ['polity_morningstar'],
+    dilemmaArchetype: 'sunken_convoy_horology_pledge',
+    primaryNpcRole: 'royal_horologist_envoy',
+    resolutionStructure: 'reassemble_chime_audit_ledger_intercept_raiders',
+    nameKey: 'encounter.t4.gilded_coach_repeater_pledge.name',
+    nameZh: '倾覆金车的八音契',
+    summaryZh: '溪谷断桥边倾覆了一辆押送报时钟芯的鎏金马车，三重铁箱内的修桥善款与八音怀表下落成谜。',
+    c9AssetAnchors: {
+      clueSitePackId: 'pack_c9_rare_encounter_clue_sites',
+      clueSiteIds: [
+        'c9_clu_overturned_gilded_coach',
+        'c9_clu_severed_bridge_satchel',
+        'c9_clu_triple_locked_iron_chest',
+        'c9_clu_letter_tube_old_post',
+      ],
+      signatureWeaponIds: ['c9_wpn_dawn_giltridge_longsword'],
+      signatureRelicOrGarmentIds: ['c9_sig_relic_chime_repeater_watch', 'c9_sig_cape_goldthread_star'],
+    },
+    worldPoolRewardIds: [
+      'rew_rel_t4_deepwell_lantern_compass',
+      'rew_app_t4_double_lined_travel_cloak',
+      'rew_wpn_t4_cinder_bell_halberd',
+    ],
+    requirements: {
+      biomeTags: ['river_valley', 'farmland', 'rolling_hills'],
+      terrainTags: ['stream_bank', 'paved_road', 'old_watchroad'],
+      ecologyTags: ['grain_belt', 'freshwater_fish'],
+      seasonTags: ['spring', 'autumn'],
+      npcRoleTags: ['royal_horologist_envoy', 'bridge_mason', 'post_rider'],
+      settlementNeeds: ['bridge_endowment', 'clocktower_calibration'],
+    },
+    actors: [
+      {
+        actorSlotId: 'slot_horologist_envoy',
+        npcId: 'npc_horologist_julian',
+        nameZh: '钟表匠尤里安',
+        roleTag: 'royal_horologist_envoy',
+        essential: true,
+        livelihoodZh: '奉命护送八音报时母表与修桥契书前往南湾钟楼的精密匠师。',
+      },
+      {
+        actorSlotId: 'slot_bridge_notary',
+        npcId: 'npc_notary_claire',
+        nameZh: '公证人克莱尔',
+        roleTag: 'town_notary',
+        essential: false,
+        livelihoodZh: '负责核验河谷善款印鉴与行会账册的集市公证人。',
+      },
+    ],
+    causes: [
+      { causeId: 'cause_flash_flood_bridge_wash', layer: 'terrain_climate', summaryZh: '夜雨山洪冲毁旧木桥引致押运金车侧翻浅滩。' },
+      { causeId: 'cause_scattered_keys_and_watchwork', layer: 'household_friction', summaryZh: '三把分管钥匙散落沿途，报时擒纵轮受潮停摆。' },
+    ],
+    clues: [
+      {
+        clueId: 'clue_c9_overturned_gilded_coach',
+        clueSiteAssetId: 'c9_clu_overturned_gilded_coach',
+        sourceKind: 'field_physical_evidence',
+        labelZh: '倾覆鎏金马车',
+        observationZh: '浅滩侧翻的鎏金车厢暗格被撬开一半，绒垫上残留黄铜齿轮油印。',
+        leadsToStage: 'investigation',
+        bypassesDialogueOrder: true,
+      },
+      {
+        clueId: 'clue_c9_severed_bridge_satchel',
+        clueSiteAssetId: 'c9_clu_severed_bridge_satchel',
+        sourceKind: 'field_artifact',
+        labelZh: '断桥遗落行囊',
+        observationZh: '断桩藤蔓挂着油布皮囊，内有半份修桥善款清单与一枚音叉钥匙。',
+        leadsToStage: 'investigation',
+        bypassesDialogueOrder: true,
+      },
+      {
+        clueId: 'clue_c9_triple_locked_iron_chest',
+        clueSiteAssetId: 'c9_clu_triple_locked_iron_chest',
+        sourceKind: 'mechanism_trace',
+        labelZh: '三重锁沉铁箱',
+        observationZh: '芦苇泥滩半埋着沉重铁箱，三道锁孔分别刻着音叉、桥拱与晨星纹。',
+        leadsToStage: 'investigation',
+        bypassesDialogueOrder: true,
+      },
+      {
+        clueId: 'clue_c9_letter_tube_old_post',
+        clueSiteAssetId: 'c9_clu_letter_tube_old_post',
+        sourceKind: 'correspondence_trace',
+        labelZh: '系筒传书木桩',
+        observationZh: '古道传书铜筒塞着钟表匠急件，注明母表发条匣已被劫匪顺水携往丘陵废哨。',
+        leadsToStage: 'climax',
+        bypassesDialogueOrder: true,
+      },
+    ],
+    solutions: [
+      {
+        solutionId: 'sol_calibrate_chime_repeater_movement',
+        approach: 'artisan_mastery',
+        labelZh: '校准八音擒纵复契',
+        summaryZh: '洗净泥沙重新装配八音报时轮系，以准点钟声开启铁箱兑现修桥工钱。',
+        isCombatRoute: false,
+        requiresTwistPolarity: null,
+        requiresTwistTags: [],
+        minCluesRequired: 1,
+        worldMutations: [
+          {
+            mutationId: 'mut_c9_ms_clock_bell_schedule',
+            operationKind: 'npc.schedule.changed',
+            targetEntityId: 'npc_horologist_julian',
+            summaryZh: '尤里安常驻集市钟楼每日正午鸣响八音报时。',
+            payload: { chimeRestored: true, dailyNoonBell: true },
+          },
+          {
+            mutationId: 'mut_c9_ms_stone_bridge_rebuilt',
+            operationKind: 'plot.object.placed',
+            targetEntityId: 'landmark_millbrook_arch_bridge',
+            summaryZh: '断桥原址砌起单拱石桥，商车通行无阻。',
+            payload: { structureId: 'stone_arch_bridge_restored' },
+          },
+          {
+            mutationId: 'mut_c9_ms_horology_flag',
+            operationKind: 'world.flag.set',
+            targetEntityId: 'flag_morningstar_chime_pledge',
+            summaryZh: '河谷准点报时与修桥善契传为美谈。',
+            payload: { flagKey: 'morningstar_chime_repeater_restored', value: true },
+          },
+        ],
+        rewardBindings: [
+          {
+            rewardSlotId: 'slot_primary',
+            rewardDefinitionId: 'rew_rel_t4_deepwell_lantern_compass',
+            signatureAssetId: 'c9_sig_relic_chime_repeater_watch',
+            linkedAffixId: 'afx_joinery_seamless_mortise',
+            category: 'armor_relic',
+            grantScope: 'world',
+            provenanceClass: 'world_unique',
+          },
+        ],
+      },
+      {
+        solutionId: 'sol_mediate_bridge_guild_trust_endowment',
+        approach: 'civic_mediation',
+        labelZh: '公证断桥商契兴学',
+        summaryZh: '联合公证人与车行核清三方印信，将铁箱善款转为河谷义渡与匠徒讲堂基金。',
+        isCombatRoute: false,
+        requiresTwistPolarity: null,
+        requiresTwistTags: [],
+        minCluesRequired: 1,
+        worldMutations: [
+          {
+            mutationId: 'mut_c9_ms_guild_prosperity',
+            operationKind: 'settlement.prosperity.changed',
+            targetEntityId: 'settlement_sunwheat_market',
+            summaryZh: '义渡与匠徒讲堂落成带动金穗集市商贸兴旺。',
+            payload: { prosperityState: 'flourishing', endowmentActive: true },
+          },
+          {
+            mutationId: 'mut_c9_ms_star_cape_tailor_stock',
+            operationKind: 'merchant.stock.changed',
+            targetEntityId: 'shop_sunwheat_drapery',
+            summaryZh: '集市绸缎庄上新金线星纹礼氅定制。',
+            payload: { unlockedGarmentAssetId: 'c9_sig_cape_goldthread_star' },
+          },
+          {
+            mutationId: 'mut_c9_ms_endowment_branch',
+            operationKind: 'quest.branch.resolved',
+            targetEntityId: 'quest_gilded_coach_pledge',
+            summaryZh: '修桥商契以公证义学方案圆满结案。',
+            payload: { branchId: 'civic_trust_endowment' },
+          },
+        ],
+        rewardBindings: [
+          {
+            rewardSlotId: 'slot_primary',
+            rewardDefinitionId: 'rew_app_t4_double_lined_travel_cloak',
+            signatureAssetId: 'c9_sig_cape_goldthread_star',
+            linkedAffixId: 'afx_tailor_zero_waste_bias_cut',
+            category: 'signature_appearance',
+            grantScope: 'per_player',
+            provenanceClass: 'world_unique',
+          },
+        ],
+      },
+      {
+        solutionId: 'sol_recover_stolen_mainspring_from_raiders',
+        approach: 'tactical_expedition',
+        labelZh: '追回发条护印归城',
+        summaryZh: '循车辙突袭丘陵废哨夺回失窃发条匣与仪仗长剑，护送押运队安全入城。',
+        isCombatRoute: true,
+        requiresTwistPolarity: null,
+        requiresTwistTags: [],
+        minCluesRequired: 1,
+        worldMutations: [
+          {
+            mutationId: 'mut_c9_ms_raider_camp_cleared',
+            operationKind: 'boss.defeated',
+            targetEntityId: 'boss_belltower_highway_chief',
+            summaryZh: '盘踞残钟丘陵的劫道头目被击溃，商路重归安宁。',
+            payload: { roadSafetyRestored: true },
+          },
+          {
+            mutationId: 'mut_c9_ms_patrol_schedule',
+            operationKind: 'npc.schedule.changed',
+            targetEntityId: 'npc_notary_claire',
+            summaryZh: '护路巡骑恢复每日沿溪谷护送商车。',
+            payload: { escortRouteActive: true },
+          },
+          {
+            mutationId: 'mut_c9_ms_giltridge_claimed',
+            operationKind: 'unique.reward.claimed',
+            targetEntityId: 'c9_wpn_dawn_giltridge_longsword',
+            summaryZh: '晨辉金脊剑由护契功臣正式佩受。',
+            payload: { signatureAssetId: 'c9_wpn_dawn_giltridge_longsword' },
+          },
+        ],
+        rewardBindings: [
+          {
+            rewardSlotId: 'slot_primary',
+            rewardDefinitionId: 'rew_wpn_t4_cinder_bell_halberd',
+            signatureAssetId: 'c9_wpn_dawn_giltridge_longsword',
+            linkedAffixId: 'afx_veinsilver_riposte_chime',
+            category: 'weapon',
+            grantScope: 'world',
+            provenanceClass: 'world_unique',
+          },
+        ],
+      },
+    ],
+    rewardPoolId: 'pool_t4_c9_gilded_coach_repeater',
+    fallbackPolicies: [
+      {
+        fallbackId: 'fb_horologist_workbench_blueprint',
+        whenActorSlotUnavailable: 'slot_horologist_envoy',
+        replacementLeadZh: '钟表匠赴港采买零件期间，车厢暗格内的擒纵装配图与公证处封存印谱可照常完成核验。',
+        preservesSolutionIds: [
+          'sol_calibrate_chime_repeater_movement',
+          'sol_mediate_bridge_guild_trust_endowment',
+        ],
+      },
+    ],
+  },
+
+  // 2. T4 Life (Emeraldbough): 风鸣琴与月石秘林
+  {
+    templateId: 'tpl_t4_wind_harp_moonstone_sanctuary',
+    familyId: 'fam_c9_emeraldbough_windharp_grove',
+    rarityTier: 4,
+    branchAxis: 'life',
+    worldPoolScoped: true,
+    tradeEligibility: TRADE_ELIGIBILITY.TRADEABLE_FUTURE,
+    polityAffinity: ['polity_emeraldbough'],
+    dilemmaArchetype: 'resonant_orchard_pollination_silence',
+    primaryNpcRole: 'hermit_soundboard_keeper',
+    resolutionStructure: 'retune_windharp_distill_nectar_open_conservatory',
+    nameKey: 'encounter.t4.wind_harp_moonstone_sanctuary.name',
+    nameZh: '风鸣琴与月石秘林',
+    summaryZh: '深林悬崖的风鸣木琴断弦失音后，循声授粉的林蜂结晶停飞，百年异香果圃面临绝收。',
+    c9AssetAnchors: {
+      clueSitePackId: 'pack_c9_rare_encounter_clue_sites',
+      clueSiteIds: [
+        'c9_clu_wind_self_playing_harp',
+        'c9_clu_century_fragrant_orchard',
+        'c9_clu_crystallized_cliff_hive',
+        'c9_clu_bell_hung_withered_altar',
+      ],
+      signatureWeaponIds: ['c9_wpn_verdant_hollow_rapierblade'],
+      signatureRelicOrGarmentIds: ['c9_sig_cloak_silvermoon_feather', 'c9_sig_relic_silvermirror_moonstone'],
+    },
+    worldPoolRewardIds: [
+      'rew_lif_t4_freeport_luthier_cedar_lute',
+      'rew_skl_t3_orchard_dual_grafting',
+      'rew_app_t4_double_lined_travel_cloak',
+    ],
+    requirements: {
+      biomeTags: ['temperate_forest', 'orchard_hills', 'birch_woodland'],
+      terrainTags: ['hollow_glade', 'root_terrace', 'forest_clearing'],
+      ecologyTags: ['heirloom_fruit', 'pollinator_swarm', 'dye_lichen'],
+      seasonTags: ['spring', 'summer'],
+      npcRoleTags: ['hermit_soundboard_keeper', 'apiarist_elder'],
+      settlementNeeds: ['pollination_harmony', 'aromatic_harvest'],
+    },
+    actors: [
+      {
+        actorSlotId: 'slot_soundboard_keeper',
+        npcId: 'npc_hermit_sylas',
+        nameZh: '守琴隐士瑟拉斯',
+        roleTag: 'hermit_soundboard_keeper',
+        essential: true,
+        livelihoodZh: '隐居古果林调校风鸣共鸣箱以引导林蜂迁飞的制琴老匠。',
+      },
+    ],
+    causes: [
+      { causeId: 'cause_gale_snapped_silk_strings', layer: 'terrain_climate', summaryZh: '早春急风吹断蚕丝共鸣弦，崖壁蜂群失去低频引路音。' },
+      { causeId: 'cause_crystallized_honey_seal', layer: 'ecology_industry', summaryZh: '旧蜜凝结封住巢口，果花盛放却无蜂群采粉。' },
+    ],
+    clues: [
+      {
+        clueId: 'clue_c9_wind_self_playing_harp',
+        clueSiteAssetId: 'c9_clu_wind_self_playing_harp',
+        sourceKind: 'field_artifact',
+        labelZh: '风鸣自奏木琴',
+        observationZh: '林冠风口立着杉木风琴，三根主共鸣弦断裂，音梁刻有蜂群律吕刻度。',
+        leadsToStage: 'investigation',
+        bypassesDialogueOrder: true,
+      },
+      {
+        clueId: 'clue_c9_century_fragrant_orchard',
+        clueSiteAssetId: 'c9_clu_century_fragrant_orchard',
+        sourceKind: 'ecological_sign',
+        labelZh: '异香无人果圃',
+        observationZh: '古果树满枝白花香气馥郁，花蕊花粉堆积却不见一只林蜂造访。',
+        leadsToStage: 'investigation',
+        bypassesDialogueOrder: true,
+      },
+      {
+        clueId: 'clue_c9_crystallized_cliff_hive',
+        clueSiteAssetId: 'c9_clu_crystallized_cliff_hive',
+        sourceKind: 'ecological_sign',
+        labelZh: '晶化悬崖蜂巢',
+        observationZh: '背风岩壁悬挂琥珀色晶化巨巢，蜂群伏于内室待暖音唤醒。',
+        leadsToStage: 'investigation',
+        bypassesDialogueOrder: true,
+      },
+      {
+        clueId: 'clue_c9_bell_hung_withered_altar',
+        clueSiteAssetId: 'c9_clu_bell_hung_withered_altar',
+        sourceKind: 'folk_shrine_trace',
+        labelZh: '挂铃枯树祭坛',
+        observationZh: '古树洞供奉银镜月石与备用冰蚕琴弦，石匣留有守琴人调音手记。',
+        leadsToStage: 'climax',
+        bypassesDialogueOrder: true,
+      },
+    ],
+    solutions: [
+      {
+        solutionId: 'sol_retune_cedar_windharp_for_bees',
+        approach: 'acoustic_craft',
+        labelZh: '重调风弦引蜂归林',
+        summaryZh: '换上冰蚕弦并以月石校音，谷风拂弦唤醒崖蜂重返果圃授粉。',
+        isCombatRoute: false,
+        requiresTwistPolarity: null,
+        requiresTwistTags: [],
+        minCluesRequired: 1,
+        worldMutations: [
+          {
+            mutationId: 'mut_c9_eb_windharp_placed',
+            operationKind: 'plot.object.placed',
+            targetEntityId: 'landmark_graft_grove_windharp',
+            summaryZh: '风鸣木琴重响温润和弦，林间蜂鸣不绝。',
+            payload: { windHarpActive: true, beeSwarmRestored: true },
+          },
+          {
+            mutationId: 'mut_c9_eb_orchard_crop_harvest',
+            operationKind: 'crop.harvested',
+            targetEntityId: 'orchard_century_fragrant_grove',
+            summaryZh: '百年异香果圃迎来丰产金秋。',
+            payload: { yieldQuality: 'heirloom', pollinationComplete: true },
+          },
+          {
+            mutationId: 'mut_c9_eb_moonstone_flag',
+            operationKind: 'world.flag.set',
+            targetEntityId: 'flag_windharp_grove_awakened',
+            summaryZh: '风琴引蜂佳话记入林盟岁时记。',
+            payload: { flagKey: 'emeraldbough_windharp_restored', value: true },
+          },
+        ],
+        rewardBindings: [
+          {
+            rewardSlotId: 'slot_primary',
+            rewardDefinitionId: 'rew_lif_t4_freeport_luthier_cedar_lute',
+            signatureAssetId: 'c9_sig_relic_silvermirror_moonstone',
+            linkedAffixId: 'afx_joinery_seamless_mortise',
+            category: 'life_masterwork',
+            grantScope: 'world',
+            provenanceClass: 'world_unique',
+          },
+        ],
+      },
+      {
+        solutionId: 'sol_harvest_amber_honey_warm_ferment',
+        approach: 'culinary_horticulture',
+        labelZh: '慢酿晶蜜护佑古株',
+        summaryZh: '以温蒸汽化开封巢晶蜜分饲幼蜂，并用花蜜涂护老树嫁接创口。',
+        isCombatRoute: false,
+        requiresTwistPolarity: null,
+        requiresTwistTags: [],
+        minCluesRequired: 1,
+        worldMutations: [
+          {
+            mutationId: 'mut_c9_eb_amber_honey_stock',
+            operationKind: 'merchant.stock.changed',
+            targetEntityId: 'market_whitebirch_apothecary',
+            summaryZh: '白桦药肆新增古林晶蜜与润喉花露。',
+            payload: { unlockedItem: 'cliff_amber_nectar' },
+          },
+          {
+            mutationId: 'mut_c9_eb_hermit_schedule',
+            operationKind: 'npc.schedule.changed',
+            targetEntityId: 'npc_hermit_sylas',
+            summaryZh: '瑟拉斯定期下山与果农分享养蜂嫁接心得。',
+            payload: { visitsTownMarket: true },
+          },
+          {
+            mutationId: 'mut_c9_eb_nectar_branch',
+            operationKind: 'quest.branch.resolved',
+            targetEntityId: 'quest_wind_harp_orchard',
+            summaryZh: '晶蜜温养与古树复壮双双功成。',
+            payload: { branchId: 'amber_honey_symbiosis' },
+          },
+        ],
+        rewardBindings: [
+          {
+            rewardSlotId: 'slot_primary',
+            rewardDefinitionId: 'rew_skl_t3_orchard_dual_grafting',
+            signatureAssetId: 'c9_sig_cloak_silvermoon_feather',
+            linkedAffixId: 'afx_kiln_steady_ember_preserve',
+            category: 'skill_art',
+            grantScope: 'per_player',
+            provenanceClass: 'world_unique',
+          },
+        ],
+      },
+      {
+        solutionId: 'sol_open_moonlight_weave_conservatory',
+        approach: 'community_atelier',
+        labelZh: '共筑月影林间染苑',
+        summaryZh: '利用落花天然香染与洁净蜂蜡建立林间织染苑，织出银月白羽帔。',
+        isCombatRoute: false,
+        requiresTwistPolarity: null,
+        requiresTwistTags: [],
+        minCluesRequired: 1,
+        worldMutations: [
+          {
+            mutationId: 'mut_c9_eb_conservatory_prosperity',
+            operationKind: 'settlement.prosperity.changed',
+            targetEntityId: 'settlement_whitebirch_outskirts',
+            summaryZh: '月影香染织物享誉四方，白桦织染镇生计兴隆。',
+            payload: { prosperityState: 'flourishing' },
+          },
+          {
+            mutationId: 'mut_c9_eb_conservatory_placed',
+            operationKind: 'plot.object.placed',
+            targetEntityId: 'landmark_moonstone_dye_pavilion',
+            summaryZh: '果林溪畔落成无烟花染凉亭。',
+            payload: { structureId: 'moonstone_dye_pavilion' },
+          },
+          {
+            mutationId: 'mut_c9_eb_cloak_claimed',
+            operationKind: 'unique.reward.claimed',
+            targetEntityId: 'c9_sig_cloak_silvermoon_feather',
+            summaryZh: '首袭银月白羽帔赠予护林旅人。',
+            payload: { signatureAssetId: 'c9_sig_cloak_silvermoon_feather' },
+          },
+        ],
+        rewardBindings: [
+          {
+            rewardSlotId: 'slot_primary',
+            rewardDefinitionId: 'rew_app_t4_double_lined_travel_cloak',
+            signatureAssetId: 'c9_sig_cloak_silvermoon_feather',
+            linkedAffixId: 'afx_tailor_zero_waste_bias_cut',
+            category: 'signature_appearance',
+            grantScope: 'per_player',
+            provenanceClass: 'world_unique',
+          },
+        ],
+      },
+    ],
+    rewardPoolId: 'pool_t4_c9_wind_harp_moonstone',
+    fallbackPolicies: [
+      {
+        fallbackId: 'fb_altar_tuning_journal_box',
+        whenActorSlotUnavailable: 'slot_soundboard_keeper',
+        replacementLeadZh: '守琴隐士巡林未归时，枯树祭坛石匣中的律吕手记与备用蚕弦可直接用于重调风鸣木琴。',
+        preservesSolutionIds: [
+          'sol_retune_cedar_windharp_for_bees',
+          'sol_harvest_amber_honey_warm_ferment',
+        ],
+      },
+    ],
+  },
+
+  // 3. T4 Adventure (Copperanvil): 磁浮石盘与黄铜井
+  {
+    templateId: 'tpl_t4_lodestone_brass_gear_foundry',
+    familyId: 'fam_c9_copperanvil_lodestone_shaft',
+    rarityTier: 4,
+    branchAxis: 'adventure',
+    worldPoolScoped: true,
+    tradeEligibility: TRADE_ELIGIBILITY.TRADEABLE_FUTURE,
+    polityAffinity: ['polity_copperanvil'],
+    dilemmaArchetype: 'magnetic_overload_subterranean_hoist',
+    primaryNpcRole: 'chief_magnetism_artificer',
+    resolutionStructure: 'rebalance_lodestone_forge_shield_sunder_core',
+    nameKey: 'encounter.t4.lodestone_brass_gear_foundry.name',
+    nameZh: '磁浮石盘与黄铜井',
+    summaryZh: '赤铜山麓地脉磁暴令矿崖黄铜升降井悬停半空，紫烟石缝深处传来晶核异响。',
+    c9AssetAnchors: {
+      clueSitePackId: 'pack_c9_rare_encounter_clue_sites',
+      clueSiteIds: [
+        'c9_clu_lodestone_hover_array',
+        'c9_clu_half_exposed_gear_shaft',
+        'c9_clu_violet_fume_rock_seam',
+        'c9_clu_cliff_recessed_lift_cage',
+      ],
+      signatureWeaponIds: ['c9_wpn_stormquartz_faceted_maul', 'c9_wpn_brasswheel_repeating_crossbow'],
+      signatureRelicOrGarmentIds: ['c9_sig_upper_goldbuckle_forgemaster_robe', 'c9_sig_cloak_copperanvil_scales'],
+    },
+    worldPoolRewardIds: [
+      'rew_rel_t4_deepwell_lantern_compass',
+      'rew_afx_t4_saltwind_surface_shift',
+      'rew_wpn_t4_cinder_bell_halberd',
+    ],
+    requirements: {
+      biomeTags: ['highland_crag', 'quarry_slope', 'subterranean_rim'],
+      terrainTags: ['ore_terrace', 'sinkhole_collar', 'rail_trestle'],
+      ecologyTags: ['deepwell_draft', 'mineral_seep'],
+      seasonTags: ['summer', 'autumn', 'winter'],
+      npcRoleTags: ['chief_magnetism_artificer', 'hoist_engineer'],
+      settlementNeeds: ['safe_hoist_descent', 'magnetic_stabilization'],
+    },
+    actors: [
+      {
+        actorSlotId: 'slot_magnetism_artificer',
+        npcId: 'npc_artificer_bram',
+        nameZh: '磁工总匠布拉姆',
+        roleTag: 'chief_magnetism_artificer',
+        essential: true,
+        livelihoodZh: '主持矿麓无绳磁浮配重井与防磁护具锻造的老匠师。',
+      },
+    ],
+    causes: [
+      { causeId: 'cause_deep_lodestone_polarity_shift', layer: 'terrain_climate', summaryZh: '深层天然磁石脉极性反转吸死铁质滑轮与矿车。' },
+      { causeId: 'cause_trapped_survey_crates_in_cage', layer: 'household_friction', summaryZh: '嵌壁吊笼卡在半山腰，内载全村过冬精锻模具。' },
+    ],
+    clues: [
+      {
+        clueId: 'clue_c9_lodestone_hover_array',
+        clueSiteAssetId: 'c9_clu_lodestone_hover_array',
+        sourceKind: 'field_physical_evidence',
+        labelZh: '磁浮碎石石盘',
+        observationZh: '井口石盘上方铁砂与碎矿石反常悬浮旋转，指南铜针剧烈打转。',
+        leadsToStage: 'investigation',
+        bypassesDialogueOrder: true,
+      },
+      {
+        clueId: 'clue_c9_half_exposed_gear_shaft',
+        clueSiteAssetId: 'c9_clu_half_exposed_gear_shaft',
+        sourceKind: 'mechanism_trace',
+        labelZh: '半露黄铜齿井',
+        observationZh: '非铁质的黄铜主齿轮完好无损，唯独外圈钢制棘爪被磁力死死吸偏。',
+        leadsToStage: 'investigation',
+        bypassesDialogueOrder: true,
+      },
+      {
+        clueId: 'clue_c9_violet_fume_rock_seam',
+        clueSiteAssetId: 'c9_clu_violet_fume_rock_seam',
+        sourceKind: 'ecological_sign',
+        labelZh: '紫烟地脉石缝',
+        observationZh: '岩壁裂隙溢出微温紫雾，隐约可见深处雷晶簇周期脉动。',
+        leadsToStage: 'investigation',
+        bypassesDialogueOrder: true,
+      },
+      {
+        clueId: 'clue_c9_cliff_recessed_lift_cage',
+        clueSiteAssetId: 'c9_clu_cliff_recessed_lift_cage',
+        sourceKind: 'field_artifact',
+        labelZh: '嵌壁断崖吊笼',
+        observationZh: '悬停崖壁的吊笼留有纯铜泄磁插销槽，只需三枚青铜楔即可脱磁缓降。',
+        leadsToStage: 'climax',
+        bypassesDialogueOrder: true,
+      },
+    ],
+    solutions: [
+      {
+        solutionId: 'sol_rebalance_lodestone_counterweights',
+        approach: 'mechanism_engineering',
+        labelZh: '重配磁盘稳降吊笼',
+        summaryZh: '换装全青铜棘爪并调平石盘配重，不伤分毫将悬崖吊笼平稳降落。',
+        isCombatRoute: false,
+        requiresTwistPolarity: null,
+        requiresTwistTags: [],
+        minCluesRequired: 1,
+        worldMutations: [
+          {
+            mutationId: 'mut_c9_ca_hoist_restored',
+            operationKind: 'plot.object.placed',
+            targetEntityId: 'landmark_brass_counterweight_hoist',
+            summaryZh: '全青铜抗磁升降井恢复全天运矿。',
+            payload: { hoistOperational: true, nonMagneticBrassUpgrade: true },
+          },
+          {
+            mutationId: 'mut_c9_ca_artificer_schedule',
+            operationKind: 'npc.schedule.changed',
+            targetEntityId: 'npc_artificer_bram',
+            summaryZh: '布拉姆重开井口精密锻坊指导防磁器械。',
+            payload: { workshopOpen: true },
+          },
+          {
+            mutationId: 'mut_c9_ca_lodestone_flag',
+            operationKind: 'world.flag.set',
+            targetEntityId: 'flag_copperanvil_brass_hoist',
+            summaryZh: '赤铜矿麓记下青铜解磁巧思。',
+            payload: { flagKey: 'copperanvil_lodestone_balanced', value: true },
+          },
+        ],
+        rewardBindings: [
+          {
+            rewardSlotId: 'slot_primary',
+            rewardDefinitionId: 'rew_rel_t4_deepwell_lantern_compass',
+            signatureAssetId: 'c9_sig_upper_goldbuckle_forgemaster_robe',
+            linkedAffixId: 'afx_leyline_stone_anchor',
+            category: 'armor_relic',
+            grantScope: 'world',
+            provenanceClass: 'world_unique',
+          },
+        ],
+      },
+      {
+        solutionId: 'sol_forge_copper_faraday_lining_for_miners',
+        approach: 'artisan_smithing',
+        labelZh: '锻制铜鳞隔磁护披',
+        summaryZh: '引紫烟余热锻打赤砧铜鳞披风分护井工，顺势导引地脉磁流化为锻锤助力。',
+        isCombatRoute: false,
+        requiresTwistPolarity: null,
+        requiresTwistTags: [],
+        minCluesRequired: 1,
+        worldMutations: [
+          {
+            mutationId: 'mut_c9_ca_copper_scale_stock',
+            operationKind: 'merchant.stock.changed',
+            targetEntityId: 'smithy_redcopper_terrace',
+            summaryZh: '矿麓铁匠铺新增铜鳞隔磁披甲与青铜工具。',
+            payload: { unlockedAssetId: 'c9_sig_cloak_copperanvil_scales' },
+          },
+          {
+            mutationId: 'mut_c9_ca_mine_prosperity',
+            operationKind: 'settlement.prosperity.changed',
+            targetEntityId: 'settlement_stonekiln_village',
+            summaryZh: '磁力助锻令岩窑炭火村精工产量倍增。',
+            payload: { prosperityState: 'flourishing' },
+          },
+          {
+            mutationId: 'mut_c9_ca_smith_branch',
+            operationKind: 'quest.branch.resolved',
+            targetEntityId: 'quest_lodestone_shaft',
+            summaryZh: '矿区完成隔磁护具普及与磁脉驯化。',
+            payload: { branchId: 'copper_scale_shielding' },
+          },
+        ],
+        rewardBindings: [
+          {
+            rewardSlotId: 'slot_primary',
+            rewardDefinitionId: 'rew_afx_t4_saltwind_surface_shift',
+            signatureAssetId: 'c9_sig_cloak_copperanvil_scales',
+            linkedAffixId: 'afx_amethyst_prism_refraction',
+            category: 'rare_affix',
+            grantScope: 'world',
+            provenanceClass: 'world_unique',
+          },
+        ],
+      },
+      {
+        solutionId: 'sol_sunder_rogue_quartz_golem_at_seam',
+        approach: 'tactical_expedition',
+        labelZh: '破击晶核清通深井',
+        summaryZh: '深入紫烟石缝击碎暴走雷晶岩卫，取回风暴八棱重锤彻底解除磁暴源头。',
+        isCombatRoute: true,
+        requiresTwistPolarity: null,
+        requiresTwistTags: [],
+        minCluesRequired: 1,
+        worldMutations: [
+          {
+            mutationId: 'mut_c9_ca_quartz_boss_defeated',
+            operationKind: 'boss.defeated',
+            targetEntityId: 'boss_stormquartz_seam_warden',
+            summaryZh: '深层暴走雷晶岩卫被击碎，地脉磁压重归平缓。',
+            payload: { magneticAnomalyCleared: true },
+          },
+          {
+            mutationId: 'mut_c9_ca_maul_claimed',
+            operationKind: 'unique.reward.claimed',
+            targetEntityId: 'c9_wpn_stormquartz_faceted_maul',
+            summaryZh: '雷晶八棱锤自晶脉核心锻成出世。',
+            payload: { signatureAssetId: 'c9_wpn_stormquartz_faceted_maul' },
+          },
+          {
+            mutationId: 'mut_c9_ca_seam_flag',
+            operationKind: 'world.flag.set',
+            targetEntityId: 'flag_stormquartz_seam_cleared',
+            summaryZh: '赤铜深井下层晶道正式贯通。',
+            payload: { flagKey: 'stormquartz_seam_pacified', value: true },
+          },
+        ],
+        rewardBindings: [
+          {
+            rewardSlotId: 'slot_primary',
+            rewardDefinitionId: 'rew_wpn_t4_cinder_bell_halberd',
+            signatureAssetId: 'c9_wpn_stormquartz_faceted_maul',
+            linkedAffixId: 'afx_carapace_joint_sunder',
+            category: 'weapon',
+            grantScope: 'world',
+            provenanceClass: 'world_unique',
+          },
+        ],
+      },
+    ],
+    rewardPoolId: 'pool_t4_c9_lodestone_brass_foundry',
+    fallbackPolicies: [
+      {
+        fallbackId: 'fb_brass_hoist_manual_lever_log',
+        whenActorSlotUnavailable: 'slot_magnetism_artificer',
+        replacementLeadZh: '总匠下井巡检时，齿井旁铜制铭牌与配重刻度表记载了完整青铜泄磁步骤。',
+        preservesSolutionIds: [
+          'sol_rebalance_lodestone_counterweights',
+          'sol_forge_copper_faraday_lining_for_miners',
+        ],
+      },
+    ],
+  },
+
+  // 4. T4 Adventure (Ironthorn): 逆流霜泉与温石巢
+  {
+    templateId: 'tpl_t4_upflow_frost_steaming_eyrie',
+    familyId: 'fam_c9_ironthorn_frostfount_eyrie',
+    rarityTier: 4,
+    branchAxis: 'adventure',
+    worldPoolScoped: true,
+    tradeEligibility: TRADE_ELIGIBILITY.TRADEABLE_FUTURE,
+    polityAffinity: ['polity_ironthorn'],
+    dilemmaArchetype: 'thermal_inversion_apex_hatchery',
+    primaryNpcRole: 'glacier_osteologist_warden',
+    resolutionStructure: 'channel_warmth_boneflute_pact_hold_narrows',
+    nameKey: 'encounter.t4.upflow_frost_steaming_eyrie.name',
+    nameZh: '逆流霜泉与温石巢',
+    summaryZh: '寒潮倒灌令地热泉眼逆流结霜，断崖岩巢内一枚尚带余温的巨禽遗卵正遭冰原掠兽窥伺。',
+    c9AssetAnchors: {
+      clueSitePackId: 'pack_c9_rare_encounter_clue_sites',
+      clueSiteIds: [
+        'c9_clu_upflow_frost_fount',
+        'c9_clu_steaming_unhatched_egg',
+        'c9_clu_painted_bone_cave_arch',
+        'c9_clu_gold_plume_crag_eyrie',
+      ],
+      signatureWeaponIds: ['c9_wpn_frostpass_armorbreak_pike'],
+      signatureRelicOrGarmentIds: ['c9_sig_relic_frostgate_boneflute_charm', 'c9_sig_cloak_deepcrystal_explorer'],
+    },
+    worldPoolRewardIds: [
+      'rew_lif_t3_white_eared_reedhorn_fawn',
+      'rew_skl_t4_frostgate_breaker_stance',
+      'rew_wpn_t4_cinder_bell_halberd',
+    ],
+    requirements: {
+      biomeTags: ['snow_pass', 'geothermal_valley', 'alpine_ridge'],
+      terrainTags: ['icewall_gorge', 'hot_spring_terrace', 'watchtower_spur'],
+      ecologyTags: ['ridge_raptor', 'thermal_moss'],
+      seasonTags: ['autumn', 'winter'],
+      npcRoleTags: ['glacier_osteologist_warden', 'ridge_scout'],
+      settlementNeeds: ['geothermal_flow', 'sky_route_safety'],
+    },
+    actors: [
+      {
+        actorSlotId: 'slot_osteologist_warden',
+        npcId: 'npc_warden_torvald',
+        nameZh: '守骨巡卫托瓦德',
+        roleTag: 'glacier_osteologist_warden',
+        essential: true,
+        livelihoodZh: '世代看护北境古兽骨门与金羽猛禽迁徙走廊的边塞老巡卫。',
+      },
+    ],
+    causes: [
+      { causeId: 'cause_ice_plug_blocking_hot_vent', layer: 'terrain_climate', summaryZh: '冰崩碎块堵塞地热主口，逼得冷泉倒涌冻结崖巢。' },
+      { causeId: 'cause_unhatched_golden_raptor_egg', layer: 'ecology_industry', summaryZh: '母禽外出引开掠兽未归，石巢余温将尽。' },
+    ],
+    clues: [
+      {
+        clueId: 'clue_c9_upflow_frost_fount',
+        clueSiteAssetId: 'c9_clu_upflow_frost_fount',
+        sourceKind: 'field_physical_evidence',
+        labelZh: '逆流结霜泉眼',
+        observationZh: '本应冒热气的石泉反常倒吸寒雾，泉底压着一块刻有导流槽的玄武岩板。',
+        leadsToStage: 'investigation',
+        bypassesDialogueOrder: true,
+      },
+      {
+        clueId: 'clue_c9_steaming_unhatched_egg',
+        clueSiteAssetId: 'c9_clu_steaming_unhatched_egg',
+        sourceKind: 'ecological_sign',
+        labelZh: '余温巨兽石巢',
+        observationZh: '高崖石窝卧着金纹巨卵，垫巢暖苔边缘已开始凝结白霜。',
+        leadsToStage: 'investigation',
+        bypassesDialogueOrder: true,
+      },
+      {
+        clueId: 'clue_c9_painted_bone_cave_arch',
+        clueSiteAssetId: 'c9_clu_painted_bone_cave_arch',
+        sourceKind: 'folk_shrine_trace',
+        labelZh: '彩绘兽骨洞门',
+        observationZh: '避风骨洞壁画绘有先民吹响骨笛与金羽巨禽共御寒狼的古约。',
+        leadsToStage: 'investigation',
+        bypassesDialogueOrder: true,
+      },
+      {
+        clueId: 'clue_c9_gold_plume_crag_eyrie',
+        clueSiteAssetId: 'c9_clu_gold_plume_crag_eyrie',
+        sourceKind: 'field_artifact',
+        labelZh: '金羽散落岩巢',
+        observationZh: '岩台散落数根坚韧金羽与一枚旧骨笛坠，远处冰峡传来掠兽嚎叫。',
+        leadsToStage: 'climax',
+        bypassesDialogueOrder: true,
+      },
+    ],
+    solutions: [
+      {
+        solutionId: 'sol_divert_geothermal_vein_to_warm_nest',
+        approach: 'ecological_stewardship',
+        labelZh: '导暖地脉护卵破壳',
+        summaryZh: '凿通玄武岩导热暗渠令暖气回流岩巢，护佑金羽雏禽平安破壳。',
+        isCombatRoute: false,
+        requiresTwistPolarity: null,
+        requiresTwistTags: [],
+        minCluesRequired: 1,
+        worldMutations: [
+          {
+            mutationId: 'mut_c9_it_warm_vent_restored',
+            operationKind: 'plot.object.placed',
+            targetEntityId: 'landmark_frostpass_warm_conduit',
+            summaryZh: '逆流霜泉重化暖泉，岩巢四季温润如春。',
+            payload: { geothermalRestored: true },
+          },
+          {
+            mutationId: 'mut_c9_it_warden_schedule',
+            operationKind: 'npc.schedule.changed',
+            targetEntityId: 'npc_warden_torvald',
+            summaryZh: '托瓦德在暖泉台设立高山观禽护站。',
+            payload: { eyrieSanctuaryOpen: true },
+          },
+          {
+            mutationId: 'mut_c9_it_hatch_flag',
+            operationKind: 'world.flag.set',
+            targetEntityId: 'flag_ironthorn_goldplume_hatched',
+            summaryZh: '北境金羽雏禽重返霜关天际。',
+            payload: { flagKey: 'ironthorn_goldplume_eyrie_saved', value: true },
+          },
+        ],
+        rewardBindings: [
+          {
+            rewardSlotId: 'slot_primary',
+            rewardDefinitionId: 'rew_lif_t3_white_eared_reedhorn_fawn',
+            signatureAssetId: 'c9_sig_cloak_deepcrystal_explorer',
+            linkedAffixId: 'afx_frost_ridge_bastion_ward',
+            category: 'life_masterwork',
+            grantScope: 'world',
+            provenanceClass: 'world_unique',
+          },
+        ],
+      },
+      {
+        solutionId: 'sol_sound_ancestral_boneflute_sky_truce',
+        approach: 'ritual_harmony',
+        labelZh: '吹响骨笛立下空盟',
+        summaryZh: '依骨洞古谱吹响霜关骨笛唤回成年金羽巨禽，惊退兽群并重续边塞空盟。',
+        isCombatRoute: false,
+        requiresTwistPolarity: null,
+        requiresTwistTags: [],
+        minCluesRequired: 1,
+        worldMutations: [
+          {
+            mutationId: 'mut_c9_it_sky_truce_branch',
+            operationKind: 'quest.branch.resolved',
+            targetEntityId: 'quest_frost_eyrie_pact',
+            summaryZh: '金羽巨禽盘旋护佑北隘商旅免受雪崩迷途。',
+            payload: { branchId: 'ancestral_boneflute_pact' },
+          },
+          {
+            mutationId: 'mut_c9_it_springs_prosperity',
+            operationKind: 'settlement.prosperity.changed',
+            targetEntityId: 'settlement_warmhearth_springs',
+            summaryZh: '暖泉营因空盟庇护成为北境最安心的歇脚驿。',
+            payload: { prosperityState: 'flourishing' },
+          },
+          {
+            mutationId: 'mut_c9_it_boneflute_claimed',
+            operationKind: 'unique.reward.claimed',
+            targetEntityId: 'c9_sig_relic_frostgate_boneflute_charm',
+            summaryZh: '霜关骨笛坠交予续约吹笛人佩存。',
+            payload: { signatureAssetId: 'c9_sig_relic_frostgate_boneflute_charm' },
+          },
+        ],
+        rewardBindings: [
+          {
+            rewardSlotId: 'slot_primary',
+            rewardDefinitionId: 'rew_skl_t4_frostgate_breaker_stance',
+            signatureAssetId: 'c9_sig_relic_frostgate_boneflute_charm',
+            linkedAffixId: 'afx_frostbell_guard_harmony',
+            category: 'skill_art',
+            grantScope: 'per_player',
+            provenanceClass: 'world_unique',
+          },
+        ],
+      },
+      {
+        solutionId: 'sol_hold_ice_narrows_against_frost_prowlers',
+        approach: 'tactical_defense',
+        labelZh: '扼守冰峡击退掠兽',
+        summaryZh: '执破甲长枪立于冰峡窄口正面击退偷袭兽群，力保岩巢至母禽归来。',
+        isCombatRoute: true,
+        requiresTwistPolarity: null,
+        requiresTwistTags: [],
+        minCluesRequired: 1,
+        worldMutations: [
+          {
+            mutationId: 'mut_c9_it_prowler_alpha_defeated',
+            operationKind: 'boss.defeated',
+            targetEntityId: 'boss_icegorge_prowler_alpha',
+            summaryZh: '窥伺岩巢的冰峡掠兽首领被击退。',
+            payload: { gorgeSecured: true },
+          },
+          {
+            mutationId: 'mut_c9_it_pike_claimed',
+            operationKind: 'unique.reward.claimed',
+            targetEntityId: 'c9_wpn_frostpass_armorbreak_pike',
+            summaryZh: '霜关破甲枪正式授予守峡勇士。',
+            payload: { signatureAssetId: 'c9_wpn_frostpass_armorbreak_pike' },
+          },
+          {
+            mutationId: 'mut_c9_it_narrows_flag',
+            operationKind: 'world.flag.set',
+            targetEntityId: 'flag_frostpass_eyrie_defended',
+            summaryZh: '霜关守峡战绩刻上骨门石柱。',
+            payload: { flagKey: 'frostpass_narrows_defended', value: true },
+          },
+        ],
+        rewardBindings: [
+          {
+            rewardSlotId: 'slot_primary',
+            rewardDefinitionId: 'rew_wpn_t4_cinder_bell_halberd',
+            signatureAssetId: 'c9_wpn_frostpass_armorbreak_pike',
+            linkedAffixId: 'afx_veinsilver_riposte_chime',
+            category: 'weapon',
+            grantScope: 'world',
+            provenanceClass: 'world_unique',
+          },
+        ],
+      },
+    ],
+    rewardPoolId: 'pool_t4_c9_frost_steaming_eyrie',
+    fallbackPolicies: [
+      {
+        fallbackId: 'fb_bone_arch_carved_flute_tab',
+        whenActorSlotUnavailable: 'slot_osteologist_warden',
+        replacementLeadZh: '守骨巡卫巡山不在时，骨洞壁画指法图与泉底导热槽可独立完成暖巢或吹笛立盟。',
+        preservesSolutionIds: [
+          'sol_divert_geothermal_vein_to_warm_nest',
+          'sol_sound_ancestral_boneflute_sky_truce',
+        ],
+      },
+    ],
+  },
+
+  // 5. T3 Life (Morningstar): 双影日晷与浅滩闸
+  {
+    templateId: 'tpl_t3_twin_sundial_submerged_sluice',
+    familyId: 'fam_c9_morningstar_tidal_sundial',
+    rarityTier: 3,
+    branchAxis: 'life',
+    worldPoolScoped: true,
+    tradeEligibility: TRADE_ELIGIBILITY.TRADEABLE_FUTURE,
+    polityAffinity: ['polity_morningstar'],
+    dilemmaArchetype: 'estuary_tidegate_desync_salinization',
+    primaryNpcRole: 'tidal_sluice_timekeeper',
+    resolutionStructure: 'realign_gnomon_reed_buffer_clear_barnacles',
+    nameKey: 'encounter.t3.twin_sundial_submerged_sluice.name',
+    nameZh: '双影日晷与浅滩闸',
+    summaryZh: '海湾河口双影日晷沉降偏角，导致浅滩防咸铜闸错时启闭，咸潮频频倒灌低处稻畦。',
+    c9AssetAnchors: {
+      clueSitePackId: 'pack_c9_rare_encounter_clue_sites',
+      clueSiteIds: [
+        'c9_clu_twin_shadow_sundial',
+        'c9_clu_submerged_bronze_sluice',
+        'c9_clu_salt_crusted_totem_pile',
+      ],
+      signatureWeaponIds: ['c9_wpn_coral_tidepart_trident'],
+      signatureRelicOrGarmentIds: ['c9_sig_relic_tidal_silver_watch'],
+    },
+    worldPoolRewardIds: [
+      'rew_rel_t3_ember_surface_signet',
+      'rew_lif_t2_drought_heirloom_seedling',
+      'rew_wpn_t3_saltflat_glassray_spear',
+    ],
+    requirements: {
+      biomeTags: ['coastal_bay', 'estuary', 'wetland'],
+      terrainTags: ['harbor_quay', 'tidal_shoal', 'marsh_ford'],
+      ecologyTags: ['coastal_shoal', 'reed_heron'],
+      npcRoleTags: ['tidal_sluice_timekeeper', 'polder_farmer'],
+      settlementNeeds: ['freshwater_protection', 'tide_timing'],
+    },
+    actors: [
+      {
+        actorSlotId: 'slot_sluice_timekeeper',
+        npcId: 'npc_timekeeper_owen',
+        nameZh: '司闸人欧文',
+        roleTag: 'tidal_sluice_timekeeper',
+        essential: true,
+        livelihoodZh: '看守南湾河口双影日晷与防咸铜闸的老水利匠。',
+      },
+    ],
+    causes: [
+      { causeId: 'cause_soft_silt_tilted_sundial', layer: 'terrain_climate', summaryZh: '秋潮淘空基座令日晷南倾半寸，报潮时刻滞后半个时辰。' },
+    ],
+    clues: [
+      {
+        clueId: 'clue_c9_twin_shadow_sundial',
+        clueSiteAssetId: 'c9_clu_twin_shadow_sundial',
+        sourceKind: 'mechanism_trace',
+        labelZh: '双影错时日晷',
+        observationZh: '堤岸石晷投下两道错开寸许的铜针影，底座北侧垫石明显下陷。',
+        leadsToStage: 'investigation',
+        bypassesDialogueOrder: true,
+      },
+      {
+        clueId: 'clue_c9_submerged_bronze_sluice',
+        clueSiteAssetId: 'c9_clu_submerged_bronze_sluice',
+        sourceKind: 'field_physical_evidence',
+        labelZh: '浅滩微光铜闸',
+        observationZh: '水下青铜闸板卡满藤壶硬壳，涨潮时仍留有两指宽缝渗入咸水。',
+        leadsToStage: 'investigation',
+        bypassesDialogueOrder: true,
+      },
+      {
+        clueId: 'clue_c9_salt_crusted_totem_pile',
+        clueSiteAssetId: 'c9_clu_salt_crusted_totem_pile',
+        sourceKind: 'folk_shrine_trace',
+        labelZh: '盐壳海神木雕',
+        observationZh: '田头水位木桩结出一圈新白盐霜，比往年警戒线高出三寸。',
+        leadsToStage: 'climax',
+        bypassesDialogueOrder: true,
+      },
+    ],
+    solutions: [
+      {
+        solutionId: 'sol_realign_sundial_and_bronze_tidegate',
+        approach: 'hydraulic_craft',
+        labelZh: '校准晷针按潮启闸',
+        summaryZh: '垫平石晷基座并配校潮汐银怀表，令防咸铜闸分秒不差阻截咸潮。',
+        isCombatRoute: false,
+        requiresTwistPolarity: null,
+        requiresTwistTags: [],
+        minCluesRequired: 1,
+        worldMutations: [
+          {
+            mutationId: 'mut_c9_ms_sundial_level',
+            operationKind: 'plot.object.placed',
+            targetEntityId: 'landmark_southquay_tidal_sundial',
+            summaryZh: '河口双影日晷重归精准，铜闸按潮自动落锁。',
+            payload: { sundialCalibrated: true },
+          },
+          {
+            mutationId: 'mut_c9_ms_polder_flag',
+            operationKind: 'world.flag.set',
+            targetEntityId: 'flag_southquay_salinity_stopped',
+            summaryZh: '湾畔稻畦彻底免受咸潮侵扰。',
+            payload: { flagKey: 'southquay_tidegate_synced', value: true },
+          },
+        ],
+        rewardBindings: [
+          {
+            rewardSlotId: 'slot_primary',
+            rewardDefinitionId: 'rew_rel_t3_ember_surface_signet',
+            signatureAssetId: 'c9_sig_relic_tidal_silver_watch',
+            linkedAffixId: 'afx_tidal_mirror_convergence',
+            category: 'armor_relic',
+            grantScope: 'per_player',
+            provenanceClass: 'regional_notable',
+          },
+        ],
+      },
+      {
+        solutionId: 'sol_plant_halophyte_reed_buffer_beds',
+        approach: 'ecological_farming',
+        labelZh: '补植耐盐芦苇护田',
+        summaryZh: '在河口内外滩密植吸盐芦苇与耐碱绿肥，涵养淡水反哺低洼农田。',
+        isCombatRoute: false,
+        requiresTwistPolarity: null,
+        requiresTwistTags: [],
+        minCluesRequired: 1,
+        worldMutations: [
+          {
+            mutationId: 'mut_c9_ms_reed_crop',
+            operationKind: 'crop.harvested',
+            targetEntityId: 'wetland_southquay_reed_buffer',
+            summaryZh: '河口新生芦苇带滤净咸水并产出韧苇编材。',
+            payload: { reedBufferEstablished: true },
+          },
+          {
+            mutationId: 'mut_c9_ms_owen_schedule',
+            operationKind: 'npc.schedule.changed',
+            targetEntityId: 'npc_timekeeper_owen',
+            summaryZh: '欧文兼管苇滩育苗向农家分赠耐碱良种。',
+            payload: { distributesHalophyteSeed: true },
+          },
+        ],
+        rewardBindings: [
+          {
+            rewardSlotId: 'slot_primary',
+            rewardDefinitionId: 'rew_lif_t2_drought_heirloom_seedling',
+            signatureAssetId: 'c9_sig_relic_tidal_silver_watch',
+            linkedAffixId: 'afx_kiln_steady_ember_preserve',
+            category: 'life_masterwork',
+            grantScope: 'per_player',
+            provenanceClass: 'regional_notable',
+          },
+        ],
+      },
+      {
+        solutionId: 'sol_clear_barnacle_crabs_jamming_sluice',
+        approach: 'tactical_clearance',
+        labelZh: '撬除闸底硬壳巨蟹',
+        summaryZh: '趁退潮潜入浅滩击退盘踞闸槽的硬壳礁蟹群，令青铜闸板严密合拢。',
+        isCombatRoute: true,
+        requiresTwistPolarity: null,
+        requiresTwistTags: [],
+        minCluesRequired: 1,
+        worldMutations: [
+          {
+            mutationId: 'mut_c9_ms_sluice_crab_cleared',
+            operationKind: 'boss.defeated',
+            targetEntityId: 'boss_barnacle_sluice_crusher',
+            summaryZh: '卡死铜闸的巨型礁蟹被驱散，闸门重新闭合。',
+            payload: { sluiceChannelCleared: true },
+          },
+          {
+            mutationId: 'mut_c9_ms_harbor_fish_stock',
+            operationKind: 'merchant.stock.changed',
+            targetEntityId: 'market_southquay_fishmonger',
+            summaryZh: '南湾鱼市新增肥美礁蟹鲜货。',
+            payload: { freshCrabStock: true },
+          },
+        ],
+        rewardBindings: [
+          {
+            rewardSlotId: 'slot_primary',
+            rewardDefinitionId: 'rew_wpn_t3_saltflat_glassray_spear',
+            signatureAssetId: 'c9_wpn_coral_tidepart_trident',
+            linkedAffixId: 'afx_horn_crest_stagger_drive',
+            category: 'weapon',
+            grantScope: 'world',
+            provenanceClass: 'world_unique',
+          },
+        ],
+      },
+    ],
+    rewardPoolId: 'pool_t3_c9_tidal_sundial_sluice',
+    fallbackPolicies: [
+      {
+        fallbackId: 'fb_sundial_plumb_bob_stone',
+        whenActorSlotUnavailable: 'slot_sluice_timekeeper',
+        replacementLeadZh: '司闸人外出巡堤时，石晷底座挂有铅锤水平尺与潮汐时刻木牌可供直接校晷。',
+        preservesSolutionIds: [
+          'sol_realign_sundial_and_bronze_tidegate',
+          'sol_plant_halophyte_reed_buffer_beds',
+        ],
+      },
+    ],
+  },
+
+  // 6. T3 Adventure (Emeraldbough): 星图望楼与藤锁门
+  {
+    templateId: 'tpl_t3_star_tower_vine_vault_codex',
+    familyId: 'fam_c9_emeraldbough_star_vault',
+    rarityTier: 3,
+    branchAxis: 'adventure',
+    worldPoolScoped: true,
+    tradeEligibility: TRADE_ELIGIBILITY.TRADEABLE_FUTURE,
+    polityAffinity: ['polity_emeraldbough'],
+    dilemmaArchetype: 'overgrown_astral_archive_prism_leak',
+    primaryNpcRole: 'sylvan_ephemeris_keeper',
+    resolutionStructure: 'align_stardial_trellis_vines_disperse_flares',
+    nameKey: 'encounter.t3.star_tower_vine_vault_codex.name',
+    nameZh: '星图望楼与藤锁门',
+    summaryZh: '镜湖畔残破星图望楼的地下书库被百年老藤封死，顶层折光镜漏入林间的光束频频惊扰夜鸟。',
+    c9AssetAnchors: {
+      clueSitePackId: 'pack_c9_rare_encounter_clue_sites',
+      clueSiteIds: [
+        'c9_clu_star_chart_ruined_tower',
+        'c9_clu_chained_vine_vault_door',
+        'c9_clu_star_engraved_stone_dial',
+      ],
+      signatureWeaponIds: ['c9_wpn_astrolabe_brasshoop_staff'],
+      signatureRelicOrGarmentIds: ['c9_sig_relic_openwork_astral_watch', 'c9_sig_relic_veinsilver_signet_band'],
+    },
+    worldPoolRewardIds: [
+      'rew_rel_t3_ember_surface_signet',
+      'rew_skl_t3_orchard_dual_grafting',
+      'rew_afx_t3_companion_ward_echo',
+    ],
+    requirements: {
+      biomeTags: ['lakeshore', 'birch_woodland', 'temperate_forest'],
+      terrainTags: ['calm_basin', 'stone_jetty', 'canopy_trail'],
+      ecologyTags: ['glow_fern', 'silver_trout'],
+      npcRoleTags: ['sylvan_ephemeris_keeper', 'forest_archivist'],
+      settlementNeeds: ['seasonal_almanac', 'canopy_light_balance'],
+    },
+    actors: [
+      {
+        actorSlotId: 'slot_ephemeris_keeper',
+        npcId: 'npc_keeper_lyra',
+        nameZh: '星历官莱拉',
+        roleTag: 'sylvan_ephemeris_keeper',
+        essential: true,
+        livelihoodZh: '负责修订林盟农时星历与湖畔观星台透镜养护的学者。',
+      },
+    ],
+    causes: [
+      { causeId: 'cause_ivy_locked_stone_vault', layer: 'ecology_industry', summaryZh: '古藤穿入锁孔抱死石门，旧岁星历母本困于库内。' },
+    ],
+    clues: [
+      {
+        clueId: 'clue_c9_star_chart_ruined_tower',
+        clueSiteAssetId: 'c9_clu_star_chart_ruined_tower',
+        sourceKind: 'field_physical_evidence',
+        labelZh: '星图残破望楼',
+        observationZh: '望楼穹顶铜镜斜垂，每逢月升便将一道银光射向湖岸石盘。',
+        leadsToStage: 'investigation',
+        bypassesDialogueOrder: true,
+      },
+      {
+        clueId: 'clue_c9_chained_vine_vault_door',
+        clueSiteAssetId: 'c9_clu_chained_vine_vault_door',
+        sourceKind: 'mechanism_trace',
+        labelZh: '藤链封锁古门',
+        observationZh: '石门铁链与粗壮活藤交缠，硬砍恐震塌门楣压毁库内星图羊皮卷。',
+        leadsToStage: 'investigation',
+        bypassesDialogueOrder: true,
+      },
+      {
+        clueId: 'clue_c9_star_engraved_stone_dial',
+        clueSiteAssetId: 'c9_clu_star_engraved_stone_dial',
+        sourceKind: 'field_artifact',
+        labelZh: '星图刻纹石盘',
+        observationZh: '苔藓石盘外环刻着二十八宿槽位，唯独春分宿位缺了一枚脉银印戒导光。',
+        leadsToStage: 'climax',
+        bypassesDialogueOrder: true,
+      },
+    ],
+    solutions: [
+      {
+        solutionId: 'sol_align_equinox_stardial_gentle_open',
+        approach: 'astronomical_puzzle',
+        labelZh: '对准春分星盘启门',
+        summaryZh: '旋动刻纹石盘对准湖面星影解锁暗栓，毫发无伤取出古星历母本。',
+        isCombatRoute: false,
+        requiresTwistPolarity: null,
+        requiresTwistTags: [],
+        minCluesRequired: 1,
+        worldMutations: [
+          {
+            mutationId: 'mut_c9_eb_almanac_restored',
+            operationKind: 'quest.branch.resolved',
+            targetEntityId: 'quest_star_tower_codex',
+            summaryZh: '林盟春耕秋收星历如期校订颁行。',
+            payload: { branchId: 'equinox_dial_unlocked' },
+          },
+          {
+            mutationId: 'mut_c9_eb_lyra_schedule',
+            operationKind: 'npc.schedule.changed',
+            targetEntityId: 'npc_keeper_lyra',
+            summaryZh: '莱拉夜间在望楼顶层向旅人开放观星讲席。',
+            payload: { observatoryOpenNightly: true },
+          },
+        ],
+        rewardBindings: [
+          {
+            rewardSlotId: 'slot_primary',
+            rewardDefinitionId: 'rew_rel_t3_ember_surface_signet',
+            signatureAssetId: 'c9_sig_relic_openwork_astral_watch',
+            linkedAffixId: 'afx_starlight_arc_relay',
+            category: 'armor_relic',
+            grantScope: 'per_player',
+            provenanceClass: 'regional_notable',
+          },
+        ],
+      },
+      {
+        solutionId: 'sol_coax_living_vines_into_canopy_trellis',
+        approach: 'horticulture_craft',
+        labelZh: '引藤上架护书不损',
+        summaryZh: '搭设桦木引藤廊架温和移开锁孔活藤，既保古藤生机又让书库重见天日。',
+        isCombatRoute: false,
+        requiresTwistPolarity: null,
+        requiresTwistTags: [],
+        minCluesRequired: 1,
+        worldMutations: [
+          {
+            mutationId: 'mut_c9_eb_vine_trellis_placed',
+            operationKind: 'plot.object.placed',
+            targetEntityId: 'landmark_mirrorlake_vine_arch',
+            summaryZh: '望楼前化成翠绿藤廊读书亭。',
+            payload: { structureId: 'living_vine_reading_arbor' },
+          },
+          {
+            mutationId: 'mut_c9_eb_vault_flag',
+            operationKind: 'world.flag.set',
+            targetEntityId: 'flag_star_tower_living_arbor',
+            summaryZh: '护藤启库之举受林盟长老称道。',
+            payload: { flagKey: 'star_vault_vine_arbor_preserved', value: true },
+          },
+        ],
+        rewardBindings: [
+          {
+            rewardSlotId: 'slot_primary',
+            rewardDefinitionId: 'rew_skl_t3_orchard_dual_grafting',
+            signatureAssetId: 'c9_sig_relic_veinsilver_signet_band',
+            linkedAffixId: 'afx_hearth_purifying_circle',
+            category: 'skill_art',
+            grantScope: 'per_player',
+            provenanceClass: 'regional_notable',
+          },
+        ],
+      },
+      {
+        solutionId: 'sol_disperse_refracted_flare_constructs',
+        approach: 'tactical_expedition',
+        labelZh: '破除失控折光守卫',
+        summaryZh: '登上残楼顶层击散聚集透镜的躁动光灵，复位星象铜环并安靖夜林。',
+        isCombatRoute: true,
+        requiresTwistPolarity: null,
+        requiresTwistTags: [],
+        minCluesRequired: 1,
+        worldMutations: [
+          {
+            mutationId: 'mut_c9_eb_flare_warden_defeated',
+            operationKind: 'boss.defeated',
+            targetEntityId: 'boss_mirrorlake_prism_sentinel',
+            summaryZh: '望楼顶层失控折光守卫散去，夜林恢复静谧。',
+            payload: { domeLensStabilized: true },
+          },
+          {
+            mutationId: 'mut_c9_eb_tower_flag',
+            operationKind: 'world.flag.set',
+            targetEntityId: 'flag_mirrorlake_dome_pacified',
+            summaryZh: '镜湖夜航灯标重新柔和点亮。',
+            payload: { flagKey: 'mirrorlake_prism_dome_calm', value: true },
+          },
+        ],
+        rewardBindings: [
+          {
+            rewardSlotId: 'slot_primary',
+            rewardDefinitionId: 'rew_afx_t3_companion_ward_echo',
+            signatureAssetId: 'c9_wpn_astrolabe_brasshoop_staff',
+            linkedAffixId: 'afx_amethyst_prism_refraction',
+            category: 'rare_affix',
+            grantScope: 'per_player',
+            provenanceClass: 'regional_notable',
+          },
+        ],
+      },
+    ],
+    rewardPoolId: 'pool_t3_c9_star_tower_codex',
+    fallbackPolicies: [
+      {
+        fallbackId: 'fb_stone_dial_lunar_notch',
+        whenActorSlotUnavailable: 'slot_ephemeris_keeper',
+        replacementLeadZh: '星历官赴林盟议事时，石盘侧刻有春分对影基准线与引藤木桩图，旅人可自行操作启库。',
+        preservesSolutionIds: [
+          'sol_align_equinox_stardial_gentle_open',
+          'sol_coax_living_vines_into_canopy_trellis',
+        ],
+      },
+    ],
+  },
+
+  // 7. T3 Life (Copperanvil): 自沸药釜与雷琉坑
+  {
+    templateId: 'tpl_t3_boiling_cauldron_vitrified_kiln',
+    familyId: 'fam_c9_copperanvil_fulgurite_cauldron',
+    rarityTier: 3,
+    branchAxis: 'life',
+    worldPoolScoped: true,
+    tradeEligibility: TRADE_ELIGIBILITY.TRADEABLE_FUTURE,
+    polityAffinity: ['polity_copperanvil'],
+    dilemmaArchetype: 'geothermal_cauldron_fulgurite_glaze',
+    primaryNpcRole: 'wandering_glaze_apothecary',
+    resolutionStructure: 'temper_glaze_decant_balm_cap_vent',
+    nameKey: 'encounter.t3.boiling_cauldron_vitrified_kiln.name',
+    nameZh: '自沸药釜与雷琉坑',
+    summaryZh: '高原雷雨击出琉璃沙坑并引通微热地气，令荒野石灶上的铜药釜昼夜自沸不止。',
+    c9AssetAnchors: {
+      clueSitePackId: 'pack_c9_rare_encounter_clue_sites',
+      clueSiteIds: [
+        'c9_clu_boiling_alchemy_cauldron',
+        'c9_clu_vitrified_lightning_pit',
+        'c9_clu_warm_unattended_hearth',
+      ],
+      signatureWeaponIds: ['c9_wpn_rediron_flamegrain_halberd'],
+      signatureRelicOrGarmentIds: ['c9_sig_relic_copperanvil_warmjade'],
+    },
+    worldPoolRewardIds: [
+      'rew_ttl_t3_hundred_feast_chef',
+      'rew_rel_t3_ember_surface_signet',
+      'rew_afx_t3_companion_ward_echo',
+    ],
+    requirements: {
+      biomeTags: ['highland_steppe', 'arid_basin', 'quarry_slope'],
+      terrainTags: ['wind_plateau', 'kiln_terrace', 'caravan_yard'],
+      ecologyTags: ['mineral_seep', 'alpine_gentian'],
+      npcRoleTags: ['wandering_glaze_apothecary', 'kiln_potter'],
+      settlementNeeds: ['heatproof_pottery', 'miner_joint_salve'],
+    },
+    actors: [
+      {
+        actorSlotId: 'slot_glaze_apothecary',
+        npcId: 'npc_apothecary_doran',
+        nameZh: '游方药陶匠多兰',
+        roleTag: 'wandering_glaze_apothecary',
+        essential: true,
+        livelihoodZh: '擅长以高原矿砂烧制耐火药瓮并熬制护骨温膏的行脚匠人。',
+      },
+    ],
+    causes: [
+      { causeId: 'cause_lightning_opened_warm_vent', layer: 'terrain_climate', summaryZh: '雷击熔砂结成琉璃管直通浅层温气，药釜久沸恐干裂挥发。' },
+    ],
+    clues: [
+      {
+        clueId: 'clue_c9_boiling_alchemy_cauldron',
+        clueSiteAssetId: 'c9_clu_boiling_alchemy_cauldron',
+        sourceKind: 'field_artifact',
+        labelZh: '自沸荒野药釜',
+        observationZh: '灶下并无柴火，釜中龙胆草与矿泉却咕嘟翻滚散出清苦药香。',
+        leadsToStage: 'investigation',
+        bypassesDialogueOrder: true,
+      },
+      {
+        clueId: 'clue_c9_vitrified_lightning_pit',
+        clueSiteAssetId: 'c9_clu_vitrified_lightning_pit',
+        sourceKind: 'field_physical_evidence',
+        labelZh: '琉璃雷击沙坑',
+        observationZh: '十步外沙坑凝结着树枝状半透雷琉璃，中心细孔正往外冒稳恒暖风。',
+        leadsToStage: 'investigation',
+        bypassesDialogueOrder: true,
+      },
+      {
+        clueId: 'clue_c9_warm_unattended_hearth',
+        clueSiteAssetId: 'c9_clu_warm_unattended_hearth',
+        sourceKind: 'mechanism_trace',
+        labelZh: '余温无人石灶',
+        observationZh: '石灶旁摆着半筐未上釉的粗陶药罐与一张缺了耐火硅砂的釉方。',
+        leadsToStage: 'climax',
+        bypassesDialogueOrder: true,
+      },
+    ],
+    solutions: [
+      {
+        solutionId: 'sol_grind_fulgurite_for_crackproof_glaze',
+        approach: 'ceramic_mastery',
+        labelZh: '研雷琉砂烧制耐热釉',
+        summaryZh: '采雷击琉璃细研入釉，借稳恒地气烧成永不炸裂的耐火药陶瓮。',
+        isCombatRoute: false,
+        requiresTwistPolarity: null,
+        requiresTwistTags: [],
+        minCluesRequired: 1,
+        worldMutations: [
+          {
+            mutationId: 'mut_c9_ca_fulgurite_pottery_stock',
+            operationKind: 'merchant.stock.changed',
+            targetEntityId: 'market_galesteppe_caravan',
+            summaryZh: '高原驿集市新增雷琉耐火砂锅与行军保温瓮。',
+            payload: { specialtyWare: 'fulgurite_glazed_crock' },
+          },
+          {
+            mutationId: 'mut_c9_ca_kiln_flag',
+            operationKind: 'world.flag.set',
+            targetEntityId: 'flag_copperanvil_fulgurite_glaze',
+            summaryZh: '雷琉耐热釉方传遍岩窑陶坊。',
+            payload: { flagKey: 'fulgurite_glaze_mastered', value: true },
+          },
+        ],
+        rewardBindings: [
+          {
+            rewardSlotId: 'slot_primary',
+            rewardDefinitionId: 'rew_ttl_t3_hundred_feast_chef',
+            signatureAssetId: 'c9_sig_relic_copperanvil_warmjade',
+            linkedAffixId: 'afx_kiln_steady_ember_preserve',
+            category: 'title',
+            grantScope: 'per_player',
+            provenanceClass: 'regional_notable',
+          },
+        ],
+      },
+      {
+        solutionId: 'sol_decant_mineral_salve_for_quarry_crews',
+        approach: 'community_aid',
+        labelZh: '分装温矿药膏济矿工',
+        summaryZh: '趁药力最醇将自沸温膏分装封蜡，送往采石坡治愈矿工冬日冻伤。',
+        isCombatRoute: false,
+        requiresTwistPolarity: null,
+        requiresTwistTags: [],
+        minCluesRequired: 1,
+        worldMutations: [
+          {
+            mutationId: 'mut_c9_ca_quarry_prosperity',
+            operationKind: 'settlement.prosperity.changed',
+            targetEntityId: 'settlement_galesteppe_post',
+            summaryZh: '温矿护骨膏令高原驮队与矿工安度寒冬。',
+            payload: { prosperityState: 'thriving' },
+          },
+          {
+            mutationId: 'mut_c9_ca_doran_schedule',
+            operationKind: 'npc.schedule.changed',
+            targetEntityId: 'npc_apothecary_doran',
+            summaryZh: '多兰在苍风驿搭起常设温膏义诊棚。',
+            payload: { clinicActive: true },
+          },
+        ],
+        rewardBindings: [
+          {
+            rewardSlotId: 'slot_primary',
+            rewardDefinitionId: 'rew_rel_t3_ember_surface_signet',
+            signatureAssetId: 'c9_sig_relic_copperanvil_warmjade',
+            linkedAffixId: 'afx_hearth_purifying_circle',
+            category: 'armor_relic',
+            grantScope: 'per_player',
+            provenanceClass: 'regional_notable',
+          },
+        ],
+      },
+      {
+        solutionId: 'sol_cap_volatile_sulfur_pocket_with_iron_hood',
+        approach: 'infrastructure_craft',
+        labelZh: '镇封躁动火脉防喷溅',
+        summaryZh: '锻造带阀门的铸铁导气罩稳住地气喷口，改造成过往商旅皆可温食的公用暖灶。',
+        isCombatRoute: false,
+        requiresTwistPolarity: null,
+        requiresTwistTags: [],
+        minCluesRequired: 1,
+        worldMutations: [
+          {
+            mutationId: 'mut_c9_ca_public_hearth_placed',
+            operationKind: 'plot.object.placed',
+            targetEntityId: 'landmark_steppe_public_warm_hearth',
+            summaryZh: '荒野地气口建成安全的商道公用暖灶亭。',
+            payload: { structureId: 'steppe_geothermal_hearth' },
+          },
+          {
+            mutationId: 'mut_c9_ca_hearth_branch',
+            operationKind: 'quest.branch.resolved',
+            targetEntityId: 'quest_boiling_cauldron_vent',
+            summaryZh: '地气喷口完成稳压改造。',
+            payload: { branchId: 'regulated_public_hearth' },
+          },
+        ],
+        rewardBindings: [
+          {
+            rewardSlotId: 'slot_primary',
+            rewardDefinitionId: 'rew_afx_t3_companion_ward_echo',
+            signatureAssetId: 'c9_wpn_rediron_flamegrain_halberd',
+            linkedAffixId: 'afx_leyline_stone_anchor',
+            category: 'rare_affix',
+            grantScope: 'per_player',
+            provenanceClass: 'regional_notable',
+          },
+        ],
+      },
+    ],
+    rewardPoolId: 'pool_t3_c9_boiling_cauldron_kiln',
+    fallbackPolicies: [
+      {
+        fallbackId: 'fb_stone_hearth_glaze_recipe_slate',
+        whenActorSlotUnavailable: 'slot_glaze_apothecary',
+        replacementLeadZh: '药陶匠采药未返时，石灶青石板压着釉料配比与分装陶罐，旅人可照方收膏或护灶。',
+        preservesSolutionIds: [
+          'sol_grind_fulgurite_for_crackproof_glaze',
+          'sol_decant_mineral_salve_for_quarry_crews',
+        ],
+      },
+    ],
+  },
+
+  // 8. T3 Adventure (Ironthorn): 插石古剑与折旗营
+  {
+    templateId: 'tpl_t3_unrusted_blade_snapped_banner',
+    familyId: 'fam_c9_ironthorn_banner_oathstone',
+    rarityTier: 3,
+    branchAxis: 'adventure',
+    worldPoolScoped: true,
+    tradeEligibility: TRADE_ELIGIBILITY.TRADEABLE_FUTURE,
+    polityAffinity: ['polity_ironthorn'],
+    dilemmaArchetype: 'forgotten_rearguard_ceasefire_marker',
+    primaryNpcRole: 'border_chronicle_herald',
+    resolutionStructure: 'unseal_roster_rebuild_waypost_clear_ravine',
+    nameKey: 'encounter.t3.unrusted_blade_snapped_banner.name',
+    nameZh: '插石古剑与折旗营',
+    summaryZh: '苍狼砾石原涸溪畔现出一座折旗荒营与插石不锈的青纹古剑，铁盖暗窖封存着昔年停战信物。',
+    c9AssetAnchors: {
+      clueSitePackId: 'pack_c9_rare_encounter_clue_sites',
+      clueSiteIds: [
+        'c9_clu_unrusted_stone_blade',
+        'c9_clu_snapped_banner_camp',
+        'c9_clu_arrow_riddled_signpost',
+        'c9_clu_dry_riverbed_trapdoor',
+      ],
+      signatureWeaponIds: ['c9_wpn_frostpass_armorbreak_pike', 'c9_wpn_rediron_flamegrain_halberd'],
+      signatureRelicOrGarmentIds: ['c9_sig_relic_veinsilver_signet_band'],
+    },
+    worldPoolRewardIds: [
+      'rew_rel_t3_ember_surface_signet',
+      'rew_afx_t3_companion_ward_echo',
+      'rew_wpn_t3_saltflat_glassray_spear',
+    ],
+    requirements: {
+      biomeTags: ['highland_steppe', 'boreal_forest', 'snow_pass'],
+      terrainTags: ['scree_plain', 'beacon_knoll', 'hunter_trail'],
+      ecologyTags: ['steppe_bison', 'timber_wolf'],
+      npcRoleTags: ['border_chronicle_herald', 'veteran_quartermaster'],
+      settlementNeeds: ['border_wayfinding', 'fallen_remembrance'],
+    },
+    actors: [
+      {
+        actorSlotId: 'slot_chronicle_herald',
+        npcId: 'npc_herald_kestrel',
+        nameZh: '边志史官凯斯',
+        roleTag: 'border_chronicle_herald',
+        essential: true,
+        livelihoodZh: '寻访北境旧哨站核录停战盟约与戍边名录的修史官。',
+      },
+    ],
+    causes: [
+      { causeId: 'cause_drought_exposed_bed_cellar', layer: 'terrain_climate', summaryZh: '溪流改道露出河床暗窖铁盖，昔年殿后斥候封存的盟书重现天日。' },
+    ],
+    clues: [
+      {
+        clueId: 'clue_c9_unrusted_stone_blade',
+        clueSiteAssetId: 'c9_clu_unrusted_stone_blade',
+        sourceKind: 'field_artifact',
+        labelZh: '插石青纹古剑',
+        observationZh: '砾石墩顶深插一柄青纹剑，剑格朝向正指干涸溪湾。',
+        leadsToStage: 'investigation',
+        bypassesDialogueOrder: true,
+      },
+      {
+        clueId: 'clue_c9_snapped_banner_camp',
+        clueSiteAssetId: 'c9_clu_snapped_banner_camp',
+        sourceKind: 'field_physical_evidence',
+        labelZh: '折旗荒弃营地',
+        observationZh: '残破营帐石圈整洁有序，并非溃败逃散而是奉命掩护撤离后主动封营。',
+        leadsToStage: 'investigation',
+        bypassesDialogueOrder: true,
+      },
+      {
+        clueId: 'clue_c9_arrow_riddled_signpost',
+        clueSiteAssetId: 'c9_clu_arrow_riddled_signpost',
+        sourceKind: 'field_physical_evidence',
+        labelZh: '攒箭旧指路牌',
+        observationZh: '木牌背面用炭笔刻着暗窖开启口令与避风驿方位。',
+        leadsToStage: 'investigation',
+        bypassesDialogueOrder: true,
+      },
+      {
+        clueId: 'clue_c9_dry_riverbed_trapdoor',
+        clueSiteAssetId: 'c9_clu_dry_riverbed_trapdoor',
+        sourceKind: 'mechanism_trace',
+        labelZh: '涸溪暗窖铁盖',
+        observationZh: '河卵石间露出一扇蜡封铁活门，锁鼻印着与古剑一致的青纹徽记。',
+        leadsToStage: 'climax',
+        bypassesDialogueOrder: true,
+      },
+    ],
+    solutions: [
+      {
+        solutionId: 'sol_unseal_cellar_roster_and_return_keepsakes',
+        approach: 'historical_restoration',
+        labelZh: '启窖核名归还遗物',
+        summaryZh: '按木牌口令开启蜡封暗窖，将完好无损的停战盟册与铜铭牌送归南关故人。',
+        isCombatRoute: false,
+        requiresTwistPolarity: null,
+        requiresTwistTags: [],
+        minCluesRequired: 1,
+        worldMutations: [
+          {
+            mutationId: 'mut_c9_it_roster_branch',
+            operationKind: 'quest.branch.resolved',
+            targetEntityId: 'quest_ironthorn_banner_roster',
+            summaryZh: '殿后斥候全员清名入册，家属获颁抚恤荣誉。',
+            payload: { branchId: 'keepsakes_returned_with_honor' },
+          },
+          {
+            mutationId: 'mut_c9_it_kestrel_schedule',
+            operationKind: 'npc.schedule.changed',
+            targetEntityId: 'npc_herald_kestrel',
+            summaryZh: '凯斯在南关驿设馆陈列北境和平盟册。',
+            payload: { archiveExhibitOpen: true },
+          },
+        ],
+        rewardBindings: [
+          {
+            rewardSlotId: 'slot_primary',
+            rewardDefinitionId: 'rew_rel_t3_ember_surface_signet',
+            signatureAssetId: 'c9_sig_relic_veinsilver_signet_band',
+            linkedAffixId: 'afx_bastion_counter_pulse',
+            category: 'armor_relic',
+            grantScope: 'per_player',
+            provenanceClass: 'regional_notable',
+          },
+        ],
+      },
+      {
+        solutionId: 'sol_reerect_waypost_as_shelter_relay',
+        approach: 'infrastructure_craft',
+        labelZh: '重立指路碑辟避风站',
+        summaryZh: '以荒营石圈与暗窖干燥储仓为基础筑起砾石原避风歇脚站，便利往来行商。',
+        isCombatRoute: false,
+        requiresTwistPolarity: null,
+        requiresTwistTags: [],
+        minCluesRequired: 1,
+        worldMutations: [
+          {
+            mutationId: 'mut_c9_it_shelter_placed',
+            operationKind: 'plot.object.placed',
+            targetEntityId: 'landmark_wolftrack_wind_shelter',
+            summaryZh: '砾石原新添石砌避风站与清晰指路木碑。',
+            payload: { structureId: 'steppe_wayfarer_shelter' },
+          },
+          {
+            mutationId: 'mut_c9_it_waypost_flag',
+            operationKind: 'world.flag.set',
+            targetEntityId: 'flag_wolftrack_waypost_rebuilt',
+            summaryZh: '北境商道风雪迷途事故大减。',
+            payload: { flagKey: 'wolftrack_shelter_relay_active', value: true },
+          },
+        ],
+        rewardBindings: [
+          {
+            rewardSlotId: 'slot_primary',
+            rewardDefinitionId: 'rew_afx_t3_companion_ward_echo',
+            signatureAssetId: 'c9_sig_relic_veinsilver_signet_band',
+            linkedAffixId: 'afx_frost_ridge_bastion_ward',
+            category: 'rare_affix',
+            grantScope: 'per_player',
+            provenanceClass: 'regional_notable',
+          },
+        ],
+      },
+      {
+        solutionId: 'sol_drive_off_scavenger_pack_from_ravine',
+        approach: 'tactical_patrol',
+        labelZh: '肃清涸溪盘踞掠食群',
+        summaryZh: '击退借涸溪伏击商队的荒原恶狼群，拔出护营长兵重开砾石捷径。',
+        isCombatRoute: true,
+        requiresTwistPolarity: null,
+        requiresTwistTags: [],
+        minCluesRequired: 1,
+        worldMutations: [
+          {
+            mutationId: 'mut_c9_it_ravine_pack_defeated',
+            operationKind: 'boss.defeated',
+            targetEntityId: 'boss_drybed_scavenger_leader',
+            summaryZh: '涸溪伏击狼群被肃清，砾石近道恢复畅通。',
+            payload: { shortcutReopened: true },
+          },
+          {
+            mutationId: 'mut_c9_it_southgate_prosperity',
+            operationKind: 'settlement.prosperity.changed',
+            targetEntityId: 'settlement_southgate_post',
+            summaryZh: '近道重开令铁荆南关驿皮毛货流回暖。',
+            payload: { prosperityState: 'thriving' },
+          },
+        ],
+        rewardBindings: [
+          {
+            rewardSlotId: 'slot_primary',
+            rewardDefinitionId: 'rew_wpn_t3_saltflat_glassray_spear',
+            signatureAssetId: 'c9_wpn_frostpass_armorbreak_pike',
+            linkedAffixId: 'afx_carapace_joint_sunder',
+            category: 'weapon',
+            grantScope: 'world',
+            provenanceClass: 'world_unique',
+          },
+        ],
+      },
+    ],
+    rewardPoolId: 'pool_t3_c9_unrusted_blade_banner',
+    fallbackPolicies: [
+      {
+        fallbackId: 'fb_signpost_cipher_wax_seal',
+        whenActorSlotUnavailable: 'slot_chronicle_herald',
+        replacementLeadZh: '史官在南关编纂档案时，指路牌背面的暗窖口令与驿站收件匣可直接完成盟册归档。',
+        preservesSolutionIds: [
+          'sol_unseal_cellar_roster_and_return_keepsakes',
+          'sol_reerect_waypost_as_shelter_relay',
+        ],
+      },
+    ],
+  },
+]);
+
 export const DEFAULT_RARE_ENCOUNTER_TEMPLATES = deepFreeze([
   ...T4_HEIRLOOM_TEMPLATES,
+  ...C9_WORLD_POOL_EPIC_TEMPLATES.filter((t) => t.rarityTier === 4),
   ...T3_EPIC_TEMPLATES,
+  ...C9_WORLD_POOL_EPIC_TEMPLATES.filter((t) => t.rarityTier === 3),
   ...T2_RARE_TEMPLATES,
   ...T1_UNCOMMON_TEMPLATES,
   ...T0_COMMON_TEMPLATES,
@@ -3301,6 +5117,98 @@ export class RareEncounterCatalog {
   listByFamily(familyId) {
     return Object.freeze([...(this._byFamily.get(familyId) || [])]);
   }
+
+  listWorldPoolScoped(filter = {}) {
+    const normPolity = filter.polityId ? normalizePolityId(filter.polityId) : null;
+    const axis = filter.branchAxis || null;
+    const tier = filter.rarityTier !== undefined ? Number(filter.rarityTier) : null;
+    return Object.freeze(
+      this._all.filter((tpl) => {
+        if (tpl.worldPoolScoped !== true) return false;
+        if (tier !== null && tpl.rarityTier !== tier) return false;
+        if (axis && tpl.branchAxis !== axis) return false;
+        if (normPolity && !tpl.polityAffinity.includes(normPolity)) return false;
+        return true;
+      })
+    );
+  }
+
+  /**
+   * Filters encounter templates against a single world's WorldLootAvailability subset
+   * without ever exposing total catalog denominators or unlit checklist slots.
+   */
+  listAvailableForWorld(worldLootAvailability, filter = {}) {
+    const onlyWorldPoolScoped = filter.onlyWorldPoolScoped === true;
+    const normPolity = filter.polityId ? normalizePolityId(filter.polityId) : null;
+    const axis = filter.branchAxis || null;
+    const tier = filter.rarityTier !== undefined ? Number(filter.rarityTier) : null;
+
+    return Object.freeze(
+      this._all.filter((tpl) => {
+        if (onlyWorldPoolScoped && tpl.worldPoolScoped !== true) return false;
+        if (tier !== null && tpl.rarityTier !== tier) return false;
+        if (axis && tpl.branchAxis !== axis) return false;
+        if (normPolity && !tpl.polityAffinity.includes(normPolity)) return false;
+        return isEncounterAvailableInWorldPool(tpl, worldLootAvailability);
+      })
+    );
+  }
+}
+
+/**
+ * Evaluates whether a worldPoolScoped T3/T4 encounter belongs to the given single-world
+ * availability pool (combining WorldLootAvailability reward membership and deterministic
+ * world digest selection so every world seed offers a distinct, trade-complementary subset).
+ */
+export function isEncounterAvailableInWorldPool(template, worldLootAvailability) {
+  if (!template || typeof template !== 'object') return false;
+  if (template.worldPoolScoped !== true) return true;
+  if (!worldLootAvailability || typeof worldLootAvailability !== 'object') return false;
+
+  const digest = String(
+    worldLootAvailability.originWorldDigest || worldLootAvailability.worldId || ''
+  ).trim();
+  if (!digest) return false;
+
+  const poolRewards = Array.isArray(template.worldPoolRewardIds)
+    ? template.worldPoolRewardIds
+    : (template.solutions || []).flatMap((s) =>
+        (s.rewardBindings || []).map((b) => b.rewardDefinitionId)
+      );
+  const matchingRewards = filterRewardsForWorld(worldLootAvailability, poolRewards);
+  const hasRewardMatch =
+    matchingRewards.length > 0 ||
+    poolRewards.some((id) => isRewardAvailableInWorld(worldLootAvailability, id));
+
+  const rollHex = computeDeterministicHash128(
+    `cinder:world_encounter_pool:v1:${digest}:${template.templateId}`
+  );
+  const roll = (parseInt(rollHex.slice(0, 8), 16) >>> 0) / 4294967296;
+  const threshold = hasRewardMatch ? 0.65 : 0.3;
+  return roll < threshold;
+}
+
+/**
+ * Formats an experienced encounter outcome into a pure personal travel journal view
+ * compliant with DiscoveryJournalRules (strictly 0 checklist denominators or unlit slots).
+ */
+export function buildEncounterPersonalJournalView(experiencedRecords = [], options = {}) {
+  const journalEntries = experiencedRecords.map((rec, index) => ({
+    entryId: rec.entryId || `enc_jrn_${index + 1}`,
+    category: 'encounters_experienced',
+    experienced: true,
+    titleZh: rec.titleZh || rec.nameZh || '旅途奇遇纪事',
+    noteZh: rec.noteZh || rec.summaryZh || '在旅途中亲历并妥善化解了一桩地方奇遇。',
+    regionNameZh: rec.regionNameZh || '边境旅途',
+    recordedAtGameDay: Number.isFinite(rec.recordedAtGameDay) ? rec.recordedAtGameDay : 1,
+    outcomeLabelZh: rec.outcomeLabelZh || '已亲历结案',
+  }));
+  const view = buildPersonalTravelJournalView(journalEntries, options);
+  const check = assertNoChecklistLeak(view);
+  if (!check.ok) {
+    throw new Error(`Checklist leak detected in encounter journal view: ${check.violations.join('; ')}`);
+  }
+  return view;
 }
 
 export function createDefaultRareEncounterCatalog() {

@@ -6,10 +6,12 @@
  * - Client-side movement prediction & authoritative Server Reconciliation via ackedCommandSeqByPeer.
  * - Version-diffed stepped micro-voxel 3D avatar synchronization & missing cosmetic visual fallback
  *   with invariant collision bounding box (100% THREE.BoxGeometry, 0 smooth primitives).
+ * - Dual-Realm L0 shared hub stranger presence replication (wardrobe, titles, mounts, exhibit state)
+ *   and immediate private outer-world track eviction on access revocation (Wave 8 W8-B7-03).
  */
 
 import * as THREE from 'three';
-import { roundDeterministic } from './WireProtocol.js';
+import { computeFnv1a32Hex, roundDeterministic } from './WireProtocol.js';
 import {
   CANONICAL_ACTOR_COLLISION_CAPSULE,
   VISUAL_FALLBACK_PLACEHOLDER_ASSET_ID,
@@ -19,6 +21,11 @@ function clampNum(v, lo, hi) {
   const n = Number(v);
   if (!Number.isFinite(n)) return lo;
   return n < lo ? lo : n > hi ? hi : n;
+}
+
+function deepClonePlain(val) {
+  if (val === null || val === undefined || typeof val !== 'object') return val;
+  return JSON.parse(JSON.stringify(val));
 }
 
 export function yawToQuat(yawRad = 0) {
@@ -172,7 +179,8 @@ function createSteppedMicroVoxelPeerAvatar(
   peerId,
   appearanceHash = '',
   equipmentRevision = 1,
-  visualFallbackAssetIds = []
+  visualFallbackAssetIds = [],
+  socialMeta = {}
 ) {
   const isVisualFallback = Array.isArray(visualFallbackAssetIds) && visualFallbackAssetIds.length > 0;
   const primaryColor = resolveAvatarPrimaryColor(appearanceHash, isVisualFallback);
@@ -183,6 +191,10 @@ function createSteppedMicroVoxelPeerAvatar(
     isVisualFallback,
     visualFallbackPlaceholderId: isVisualFallback ? VISUAL_FALLBACK_PLACEHOLDER_ASSET_ID : null,
     collisionBounds: { ...CANONICAL_ACTOR_COLLISION_CAPSULE },
+    activeTitleId: socialMeta.activeTitleId || null,
+    activeTitleZh: socialMeta.activeTitleZh || null,
+    activeMountId: socialMeta.activeMountId || null,
+    realmScope: socialMeta.realmScope || null,
   };
 
   const torso = buildSteppedVoxelBox(0.46, 0.58, 0.26, primaryColor);
@@ -209,11 +221,23 @@ function createSteppedMicroVoxelPeerAvatar(
   };
 }
 
-function updateSteppedAvatarAppearanceInPlace(rig, appearanceHash, equipmentRevision, visualFallbackAssetIds = []) {
+function updateSteppedAvatarAppearanceInPlace(
+  rig,
+  appearanceHash,
+  equipmentRevision,
+  visualFallbackAssetIds = [],
+  socialMeta = {}
+) {
   if (!rig) return false;
   const nextHash = String(appearanceHash || '');
   const nextRev = Number.isInteger(equipmentRevision) ? equipmentRevision : rig.equipmentRevision;
   const isVisualFallback = Array.isArray(visualFallbackAssetIds) && visualFallbackAssetIds.length > 0;
+  if (rig.rootGroup?.userData) {
+    if (socialMeta.activeTitleId !== undefined) rig.rootGroup.userData.activeTitleId = socialMeta.activeTitleId;
+    if (socialMeta.activeTitleZh !== undefined) rig.rootGroup.userData.activeTitleZh = socialMeta.activeTitleZh;
+    if (socialMeta.activeMountId !== undefined) rig.rootGroup.userData.activeMountId = socialMeta.activeMountId;
+    if (socialMeta.realmScope !== undefined) rig.rootGroup.userData.realmScope = socialMeta.realmScope;
+  }
   if (
     rig.appearanceHash === nextHash &&
     rig.equipmentRevision === nextRev &&
@@ -269,12 +293,15 @@ export class ClientReplicator3D {
     this._localPlaybackTimeSec = 0;
     this._hasPlaybackClock = false;
     this._lastFrameSeq = 0;
+    this._hubPresenceFrameSeq = 0;
     this._disposed = false;
 
     /**
      * @type {Map<string, {
      *   peerId: string,
      *   actorId: string,
+     *   sourceChannel?: 'session_frame' | 'shared_hub',
+     *   realmScope?: string | null,
      *   ring: SnapshotRingBuffer,
      *   currentPose: object,
      *   avatarRig: object | null,
@@ -292,11 +319,13 @@ export class ClientReplicator3D {
 
     this.telemetry = {
       framesApplied: 0,
+      hubPresenceFramesApplied: 0,
       reconciliationsPerformed: 0,
       replayedPredictedInputs: 0,
       interpolatedSamples: 0,
       appearanceUpdatesApplied: 0,
       visualFallbackPeersCount: 0,
+      evictedOuterWorldTracks: 0,
     };
   }
 
@@ -330,7 +359,8 @@ export class ClientReplicator3D {
             track.peerId,
             track.currentPose?.appearanceHash,
             track.currentPose?.equipmentRevision,
-            track.visualFallbackAssetIds
+            track.visualFallbackAssetIds,
+            track.currentPose
           );
         }
         this.sceneRoot.add(track.avatarRig.rootGroup);
@@ -399,7 +429,8 @@ export class ClientReplicator3D {
           track.avatarRig,
           track.currentPose.appearanceHash,
           track.currentPose.equipmentRevision,
-          track.visualFallbackAssetIds
+          track.visualFallbackAssetIds,
+          track.currentPose
         );
         if (changed) {
           this.telemetry.appearanceUpdatesApplied += 1;
@@ -415,6 +446,156 @@ export class ClientReplicator3D {
       if (track.visualFallbackAssetIds.length > 0) count += 1;
     }
     this.telemetry.visualFallbackPeersCount = count;
+  }
+
+  /**
+   * Replicates visible L0 Shared Public Hub peers (including total strangers with zero invites)
+   * from SharedHubPresenceChannel directly into 3D stepped micro-voxel avatar tracks.
+   *
+   * @param {ReadonlyArray<object>} hubPeers
+   * @param {{ replaceSharedHubTracks?: boolean }} [options]
+   */
+  applySharedHubPresenceList(hubPeers = [], options = {}) {
+    if (this._disposed || !Array.isArray(hubPeers)) return;
+    this._hubPresenceFrameSeq += 1;
+    const hostTimeSec = Math.max(this._latestHostTimeSec + 0.05, Date.now() / 1000);
+    this._latestHostTimeSec = hostTimeSec;
+    if (!this._hasPlaybackClock) {
+      this._localPlaybackTimeSec = hostTimeSec;
+      this._hasPlaybackClock = true;
+    }
+
+    const activeHubPeerIds = new Set();
+    for (let i = 0; i < hubPeers.length; i += 1) {
+      const entry = hubPeers[i];
+      if (!entry || typeof entry !== 'object') continue;
+      const peerKey = String(entry.peerId || entry.passportId || '').trim();
+      if (!peerKey) continue;
+      if (this.localPeerId && peerKey === this.localPeerId) continue;
+
+      activeHubPeerIds.add(peerKey);
+      const appearanceHash =
+        typeof entry.wardrobeAppearance?.appearanceHash === 'string' &&
+        entry.wardrobeAppearance.appearanceHash.trim()
+          ? entry.wardrobeAppearance.appearanceHash.trim()
+          : computeFnv1a32Hex(entry.wardrobeAppearance || entry.passportId || peerKey);
+
+      const normalizedSnap = {
+        peerId: peerKey,
+        actorId: String(entry.actorId || `actor_${peerKey}`),
+        passportId: entry.passportId || undefined,
+        displayName: entry.displayName || peerKey,
+        position: {
+          x: Number(entry.position?.x) || 0,
+          y: Number(entry.position?.y) || 0,
+          z: Number(entry.position?.z) || 0,
+        },
+        rotation: yawToQuat(Number(entry.yaw) || 0),
+        yaw: Number(entry.yaw) || 0,
+        velocity: { x: 0, y: 0, z: 0 },
+        floorId: Number.isInteger(entry.floorId) ? entry.floorId : 0,
+        domainId: 0,
+        animState: entry.activeMountId ? 'mount_idle' : 'idle_breathe',
+        appearanceHash,
+        equipmentRevision: Number.isInteger(entry.equipmentRevision) ? entry.equipmentRevision : 1,
+        wardrobeAppearance: deepClonePlain(entry.wardrobeAppearance || {}),
+        activeTitleId: entry.activeTitleId ?? null,
+        activeTitleZh: entry.activeTitleZh ?? null,
+        activeMountId: entry.activeMountId ?? null,
+        exhibitInteractionState: deepClonePlain(entry.exhibitInteractionState ?? null),
+        realmScope: 'shared_hub_public',
+        publicShardKey: entry.publicShardKey || null,
+      };
+
+      let track = this._peerTracks.get(peerKey);
+      if (!track) {
+        const avatarRig =
+          this.sceneRoot && typeof this.sceneRoot.add === 'function'
+            ? createSteppedMicroVoxelPeerAvatar(
+                peerKey,
+                appearanceHash,
+                normalizedSnap.equipmentRevision,
+                [],
+                normalizedSnap
+              )
+            : null;
+        if (avatarRig && this.sceneRoot) {
+          this.sceneRoot.add(avatarRig.rootGroup);
+        }
+        track = {
+          peerId: peerKey,
+          actorId: normalizedSnap.actorId,
+          sourceChannel: 'shared_hub',
+          realmScope: 'shared_hub_public',
+          ring: new SnapshotRingBuffer(this.ringBufferCapacity),
+          currentPose: this._cloneSnapshotPose(normalizedSnap),
+          avatarRig,
+          visualFallbackAssetIds: [],
+          collisionBounds: { ...CANONICAL_ACTOR_COLLISION_CAPSULE },
+        };
+        this._peerTracks.set(peerKey, track);
+      } else {
+        track.sourceChannel = 'shared_hub';
+        track.realmScope = 'shared_hub_public';
+        if (track.avatarRig) {
+          const changed = updateSteppedAvatarAppearanceInPlace(
+            track.avatarRig,
+            appearanceHash,
+            normalizedSnap.equipmentRevision,
+            track.visualFallbackAssetIds,
+            normalizedSnap
+          );
+          if (changed) {
+            this.telemetry.appearanceUpdatesApplied += 1;
+          }
+        }
+      }
+
+      track.currentPose = this._cloneSnapshotPose(normalizedSnap);
+      track.ring.push({
+        frameSeq: this._lastFrameSeq + this._hubPresenceFrameSeq,
+        hostTimeSec,
+        snapshot: this._cloneSnapshotPose(normalizedSnap),
+      });
+    }
+
+    if (options.replaceSharedHubTracks !== false) {
+      for (const [peerId, track] of this._peerTracks.entries()) {
+        if (track.sourceChannel === 'shared_hub' && !activeHubPeerIds.has(peerId)) {
+          if (track.avatarRig) {
+            this.sceneRoot?.remove?.(track.avatarRig.rootGroup);
+            disposeSteppedAvatarRig(track.avatarRig);
+          }
+          this._peerTracks.delete(peerId);
+        }
+      }
+    }
+
+    this.telemetry.hubPresenceFramesApplied += 1;
+    this.update(0);
+  }
+
+  /**
+   * Immediately strips and disposes all remote 3D avatar tracks belonging to `private_outer_world`
+   * when a guest's outer-world access pass is revoked and they are evicted back to L0 Freeport.
+   */
+  evictOuterWorldTracks() {
+    if (this._disposed) return 0;
+    let evicted = 0;
+    for (const [peerId, track] of this._peerTracks.entries()) {
+      if (track.sourceChannel !== 'shared_hub' || track.realmScope === 'private_outer_world') {
+        if (track.avatarRig) {
+          this.sceneRoot?.remove?.(track.avatarRig.rootGroup);
+          disposeSteppedAvatarRig(track.avatarRig);
+        }
+        track.ring.clear();
+        this._peerTracks.delete(peerId);
+        evicted += 1;
+      }
+    }
+    this.telemetry.evictedOuterWorldTracks += evicted;
+    this._refreshVisualFallbackCount();
+    return evicted;
   }
 
   /**
@@ -463,7 +644,8 @@ export class ClientReplicator3D {
                 snap.peerId,
                 snap.appearanceHash,
                 snap.equipmentRevision,
-                fallbackIds
+                fallbackIds,
+                snap
               )
             : null;
         if (avatarRig && this.sceneRoot) {
@@ -472,6 +654,8 @@ export class ClientReplicator3D {
         track = {
           peerId: snap.peerId,
           actorId: snap.actorId || snap.peerId,
+          sourceChannel: 'session_frame',
+          realmScope: snap.realmScope || null,
           ring: new SnapshotRingBuffer(this.ringBufferCapacity),
           currentPose: this._cloneSnapshotPose(snap),
           avatarRig,
@@ -480,6 +664,8 @@ export class ClientReplicator3D {
         };
         this._peerTracks.set(snap.peerId, track);
       } else {
+        track.sourceChannel = 'session_frame';
+        track.realmScope = snap.realmScope || track.realmScope || null;
         if (Array.isArray(snap.visualFallbackAssetIds)) {
           track.visualFallbackAssetIds = fallbackIds;
         }
@@ -488,7 +674,8 @@ export class ClientReplicator3D {
             track.avatarRig,
             snap.appearanceHash,
             snap.equipmentRevision,
-            track.visualFallbackAssetIds
+            track.visualFallbackAssetIds,
+            snap
           );
           if (changed) {
             this.telemetry.appearanceUpdatesApplied += 1;
@@ -509,6 +696,9 @@ export class ClientReplicator3D {
     }
 
     for (const [peerId, track] of this._peerTracks.entries()) {
+      if (track.sourceChannel === 'shared_hub') {
+        continue;
+      }
       if (!activeRemotePeerIds.has(peerId)) {
         if (track.avatarRig) {
           this.sceneRoot?.remove?.(track.avatarRig.rootGroup);
@@ -551,6 +741,17 @@ export class ClientReplicator3D {
       hp: typeof snap.hp === 'number' ? snap.hp : undefined,
       maxHp: typeof snap.maxHp === 'number' ? snap.maxHp : undefined,
       ...(snap.passportId ? { passportId: snap.passportId } : {}),
+      ...(snap.displayName ? { displayName: snap.displayName } : {}),
+      ...(typeof snap.yaw === 'number' ? { yaw: snap.yaw } : {}),
+      ...(snap.wardrobeAppearance ? { wardrobeAppearance: deepClonePlain(snap.wardrobeAppearance) } : {}),
+      ...(snap.activeTitleId !== undefined ? { activeTitleId: snap.activeTitleId } : {}),
+      ...(snap.activeTitleZh !== undefined ? { activeTitleZh: snap.activeTitleZh } : {}),
+      ...(snap.activeMountId !== undefined ? { activeMountId: snap.activeMountId } : {}),
+      ...(snap.exhibitInteractionState !== undefined
+        ? { exhibitInteractionState: deepClonePlain(snap.exhibitInteractionState) }
+        : {}),
+      ...(snap.realmScope ? { realmScope: snap.realmScope } : {}),
+      ...(snap.publicShardKey ? { publicShardKey: snap.publicShardKey } : {}),
     };
   }
 
@@ -714,6 +915,17 @@ export class ClientReplicator3D {
       hp: sB.hp,
       maxHp: sB.maxHp,
       ...(sB.passportId ? { passportId: sB.passportId } : {}),
+      ...(sB.displayName ? { displayName: sB.displayName } : {}),
+      ...(typeof sB.yaw === 'number' ? { yaw: sB.yaw } : {}),
+      ...(sB.wardrobeAppearance ? { wardrobeAppearance: deepClonePlain(sB.wardrobeAppearance) } : {}),
+      ...(sB.activeTitleId !== undefined ? { activeTitleId: sB.activeTitleId } : {}),
+      ...(sB.activeTitleZh !== undefined ? { activeTitleZh: sB.activeTitleZh } : {}),
+      ...(sB.activeMountId !== undefined ? { activeMountId: sB.activeMountId } : {}),
+      ...(sB.exhibitInteractionState !== undefined
+        ? { exhibitInteractionState: deepClonePlain(sB.exhibitInteractionState) }
+        : {}),
+      ...(sB.realmScope ? { realmScope: sB.realmScope } : {}),
+      ...(sB.publicShardKey ? { publicShardKey: sB.publicShardKey } : {}),
     };
   }
 

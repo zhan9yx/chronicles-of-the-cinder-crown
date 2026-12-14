@@ -116,6 +116,11 @@ import {
   sampleBuildingFloorSpanAtWorldXZ,
   SurfaceFlags as BuildingSurfaceFlags,
 } from '../physics/BuildingPhysics.js';
+import {
+  GRAND_HUB_ANCHORS,
+  GRAND_HUB_ANCHOR_LIST,
+  resolveCanonicalHubId,
+} from '../core/GrandHubTopologySpec.js';
 
 export {
   PROSPERITY_STATES,
@@ -215,6 +220,22 @@ export const DIEGETIC_SERVICE_PROP_ROLE_IDS = Object.freeze([
   'diegetic_leasable_signboard',
   'diegetic_harbor_dockmaster_pier',
 ]);
+
+export const OUTER_STREET_GREENERY_PROP_ROLE_IDS = Object.freeze([
+  'outer_curbed_street_tree',
+  'outer_roadside_green_hedge',
+  'outer_storefront_flower_box',
+  'outer_warm_street_lantern',
+  'outer_street_bench',
+]);
+
+export const L0_FREEPORT_PROCEDURAL_SUPPRESSION_RADIUS_M = 142.0;
+export const L0_ROYAL_CAPITAL_PROCEDURAL_SUPPRESSION_RADIUS_M = 104.0;
+export const L0_FREEPORT_LIVE_SUPPRESSION_RADIUS_M = 185.0;
+export const L0_ROYAL_CAPITAL_LIVE_SUPPRESSION_RADIUS_M = 130.0;
+export const MIN_OUTER_TOWN_BUILDING_OBB_CLEARANCE_M = 3.0;
+export const MIN_OUTER_TOWN_ROAD_CARRIAGEWAY_SETBACK_M = 1.2;
+export const OUTER_STREET_TREE_TRUNK_RADIUS_M = 0.40;
 
 export const BUILDING_VOXEL_SIZE = 0.25;
 export const ACTOR_VOXEL_SIZE = 0.12;
@@ -559,6 +580,259 @@ function segmentToSegmentMinDist2D(a0x, a0z, a1x, a1z, b0x, b0z, b1x, b1z) {
   return Math.sqrt(Math.min(d1, d2, d3, d4));
 }
 
+/**
+ * Constructs an exact rotated 2D Oriented Bounding Box (OBB) in right-handed Three.js XZ space
+ * (`wx = px + lx * cos(yaw) + lz * sin(yaw)`, `wz = pz - lx * sin(yaw) + lz * cos(yaw)`).
+ */
+export function createRotatedObb2D(px, pz, localBox, yaw = 0, extraPadM = 0) {
+  const minX = Number(localBox.minX) - extraPadM;
+  const maxX = Number(localBox.maxX) + extraPadM;
+  const minZ = Number(localBox.minZ) - extraPadM;
+  const maxZ = Number(localBox.maxZ) + extraPadM;
+  const lcx = (minX + maxX) * 0.5;
+  const lcz = (minZ + maxZ) * 0.5;
+  const halfW = Math.max(0.05, (maxX - minX) * 0.5);
+  const halfD = Math.max(0.05, (maxZ - minZ) * 0.5);
+  const y = Number(yaw) || 0;
+  const c = Math.cos(y);
+  const s = Math.sin(y);
+  const cx = px + lcx * c + lcz * s;
+  const cz = pz - lcx * s + lcz * c;
+  // Local +X axis in world XZ: (c, -s); Local +Z axis in world XZ: (s, c)
+  const ux = c;
+  const uz = -s;
+  const vx = s;
+  const vz = c;
+  const corners = [
+    { x: cx - halfW * ux - halfD * vx, z: cz - halfW * uz - halfD * vz },
+    { x: cx + halfW * ux - halfD * vx, z: cz + halfW * uz - halfD * vz },
+    { x: cx + halfW * ux + halfD * vx, z: cz + halfW * uz + halfD * vz },
+    { x: cx - halfW * ux + halfD * vx, z: cz - halfW * uz + halfD * vz },
+  ];
+  let aabbMinX = Infinity;
+  let aabbMaxX = -Infinity;
+  let aabbMinZ = Infinity;
+  let aabbMaxZ = -Infinity;
+  for (let i = 0; i < 4; i++) {
+    const pt = corners[i];
+    if (pt.x < aabbMinX) aabbMinX = pt.x;
+    if (pt.x > aabbMaxX) aabbMaxX = pt.x;
+    if (pt.z < aabbMinZ) aabbMinZ = pt.z;
+    if (pt.z > aabbMaxZ) aabbMaxZ = pt.z;
+  }
+  return {
+    cx,
+    cz,
+    halfW,
+    halfD,
+    width: halfW * 2,
+    depth: halfD * 2,
+    yaw: y,
+    ux,
+    uz,
+    vx,
+    vz,
+    corners,
+    minX: aabbMinX,
+    maxX: aabbMaxX,
+    minZ: aabbMinZ,
+    maxZ: aabbMaxZ,
+  };
+}
+
+export function distancePointToObbSq2D(px, pz, obb) {
+  const dx = px - obb.cx;
+  const dz = pz - obb.cz;
+  const rx = dx * obb.ux + dz * obb.uz;
+  const rz = dx * obb.vx + dz * obb.vz;
+  const ex = Math.max(0, Math.abs(rx) - obb.halfW);
+  const ez = Math.max(0, Math.abs(rz) - obb.halfD);
+  return ex * ex + ez * ez;
+}
+
+export function distancePointToObb2D(px, pz, obb) {
+  return Math.sqrt(distancePointToObbSq2D(px, pz, obb));
+}
+
+/**
+ * Exact 2D Separating Axis Theorem (SAT) overlap test for two rotated 2D OBBs with optional clearance margin.
+ */
+export function doObbsOverlapSAT2D(obbA, obbB, requiredClearanceM = 0) {
+  const pad = Number(requiredClearanceM) || 0;
+  if (
+    obbA.maxX + pad <= obbB.minX ||
+    obbA.minX - pad >= obbB.maxX ||
+    obbA.maxZ + pad <= obbB.minZ ||
+    obbA.minZ - pad >= obbB.maxZ
+  ) {
+    return false;
+  }
+  if (pad <= 0) {
+    const dx = obbB.cx - obbA.cx;
+    const dz = obbB.cz - obbA.cz;
+    const axes = [
+      [obbA.ux, obbA.uz],
+      [obbA.vx, obbA.vz],
+      [obbB.ux, obbB.uz],
+      [obbB.vx, obbB.vz],
+    ];
+    for (let i = 0; i < 4; i++) {
+      const ax = axes[i][0];
+      const az = axes[i][1];
+      const dist = Math.abs(dx * ax + dz * az);
+      const extA = obbA.halfW * Math.abs(obbA.ux * ax + obbA.uz * az) + obbA.halfD * Math.abs(obbA.vx * ax + obbA.vz * az);
+      const extB = obbB.halfW * Math.abs(obbB.ux * ax + obbB.uz * az) + obbB.halfD * Math.abs(obbB.vx * ax + obbB.vz * az);
+      if (dist >= extA + extB) return false;
+    }
+    return true;
+  }
+  return computeObbPairClearance2D(obbA, obbB) < pad;
+}
+
+/**
+ * Computes exact signed edge-to-edge clearance in meters between two rotated 2D OBBs:
+ *   - Returns `<= 0` (negative penetration depth along minimal separating axis) when overlapping.
+ *   - Returns exact positive Euclidean minimum distance between the two convex OBB polygons when disjoint.
+ */
+export function computeObbPairClearance2D(obbA, obbB) {
+  const dx = obbB.cx - obbA.cx;
+  const dz = obbB.cz - obbA.cz;
+  const axes = [
+    [obbA.ux, obbA.uz],
+    [obbA.vx, obbA.vz],
+    [obbB.ux, obbB.uz],
+    [obbB.vx, obbB.vz],
+  ];
+  let maxAxisGap = -Infinity;
+  for (let i = 0; i < 4; i++) {
+    const ax = axes[i][0];
+    const az = axes[i][1];
+    const dist = Math.abs(dx * ax + dz * az);
+    const extA = obbA.halfW * Math.abs(obbA.ux * ax + obbA.uz * az) + obbA.halfD * Math.abs(obbA.vx * ax + obbA.vz * az);
+    const extB = obbB.halfW * Math.abs(obbB.ux * ax + obbB.uz * az) + obbB.halfD * Math.abs(obbB.vx * ax + obbB.vz * az);
+    const gap = dist - (extA + extB);
+    if (gap > maxAxisGap) maxAxisGap = gap;
+  }
+  if (maxAxisGap <= 0) {
+    return maxAxisGap;
+  }
+  let minSq = Infinity;
+  for (let i = 0; i < 4; i++) {
+    const ca = obbA.corners[i];
+    const da = distancePointToObbSq2D(ca.x, ca.z, obbB);
+    if (da < minSq) minSq = da;
+    const cb = obbB.corners[i];
+    const db = distancePointToObbSq2D(cb.x, cb.z, obbA);
+    if (db < minSq) minSq = db;
+  }
+  return Math.sqrt(minSq);
+}
+
+export function getL0HubSuppressionRadiusM(idOrAlias) {
+  const canonical = resolveCanonicalHubId(idOrAlias);
+  if (!canonical) return 0;
+  return canonical === 'hub_grand_freeport'
+    ? L0_FREEPORT_LIVE_SUPPRESSION_RADIUS_M
+    : L0_ROYAL_CAPITAL_LIVE_SUPPRESSION_RADIUS_M;
+}
+
+export function collectActiveL0HubExclusionAnchors(configOrOptions = {}, macroGraphRef = null, knownSettlements = null) {
+  const byHubId = new Map();
+  const upsert = (idOrAlias, x, z, y = null) => {
+    const canonical = resolveCanonicalHubId(idOrAlias);
+    if (!canonical) return;
+    const wx = Number(x);
+    const wz = Number(z);
+    if (!Number.isFinite(wx) || !Number.isFinite(wz)) return;
+    byHubId.set(canonical, {
+      hubId: canonical,
+      x: wx,
+      y: Number.isFinite(Number(y)) ? Number(y) : 6.0,
+      z: wz,
+      radiusM: getL0HubSuppressionRadiusM(canonical),
+    });
+  };
+
+  if (Array.isArray(configOrOptions?.l0HubAnchors)) {
+    for (const a of configOrOptions.l0HubAnchors) {
+      if (a) upsert(a.hubId || a.id, a.x ?? a.worldPos?.x ?? a.worldOrigin?.x, a.z ?? a.worldPos?.z ?? a.worldOrigin?.z, a.y ?? a.worldPos?.y);
+    }
+  }
+
+  if (macroGraphRef) {
+    if (macroGraphRef.hubTopology && typeof macroGraphRef.hubTopology.listHubs === 'function') {
+      for (const h of macroGraphRef.hubTopology.listHubs()) {
+        if (h?.worldOrigin) upsert(h.hubId, h.worldOrigin.x, h.worldOrigin.z, h.worldOrigin.y);
+      }
+    }
+    if (macroGraphRef._freeportSite) {
+      upsert('hub_grand_freeport', macroGraphRef._freeportSite.x, macroGraphRef._freeportSite.z, macroGraphRef._freeportSite.baseY ?? macroGraphRef._freeportSite.y);
+    }
+    if (macroGraphRef.anchorMap && typeof macroGraphRef.anchorMap.get === 'function') {
+      for (const hSpec of GRAND_HUB_ANCHOR_LIST) {
+        const hit = macroGraphRef.anchorMap.get(hSpec.hubId) || (hSpec.legacyIds?.[0] ? macroGraphRef.anchorMap.get(hSpec.legacyIds[0]) : null);
+        if (hit) upsert(hSpec.hubId, hit.x ?? hit.worldPos?.x, hit.z ?? hit.worldPos?.z, hit.y ?? hit.baseY);
+      }
+    }
+    const macroPlacements = typeof macroGraphRef.getMacroSettlementPlacements === 'function'
+      ? macroGraphRef.getMacroSettlementPlacements()
+      : macroGraphRef.macroSettlementPlacements;
+    if (Array.isArray(macroPlacements)) {
+      for (const ms of macroPlacements) {
+        if (ms) upsert(ms.id || ms.hubId, ms.x, ms.z, ms.y ?? ms.baseY);
+      }
+    }
+    if (Array.isArray(macroGraphRef.neutralFactionEnclaves)) {
+      for (const ne of macroGraphRef.neutralFactionEnclaves) {
+        if (ne) upsert(ne.hubId || ne.canonicalHubId || ne.id || ne.enclaveId, ne.x ?? ne.center?.x, ne.z ?? ne.center?.z, ne.y ?? ne.baseY);
+      }
+    }
+    if (Array.isArray(macroGraphRef.settlements)) {
+      for (const st of macroGraphRef.settlements) {
+        if (st) upsert(st.hubId || st.canonicalHubId || st.id, st.x ?? st.worldPos?.x, st.z ?? st.worldPos?.z, st.y ?? st.baseY ?? st.worldPos?.y);
+      }
+    }
+    if (Array.isArray(macroGraphRef.anchors)) {
+      for (const ma of macroGraphRef.anchors) {
+        if (ma) upsert(ma.hubId || ma.canonicalHubId || ma.id, ma.x, ma.z, ma.y ?? ma.baseY);
+      }
+    }
+  }
+
+  if (Array.isArray(knownSettlements)) {
+    for (const s of knownSettlements) {
+      if (s) upsert(s.canonicalHubId || s.id, s.worldPos?.x ?? s.x, s.worldPos?.z ?? s.z, s.worldPos?.y ?? s.y);
+    }
+  }
+
+  const selfCanonical = resolveCanonicalHubId(configOrOptions?.id || configOrOptions?.hubId || configOrOptions?.canonicalHubId);
+  if (selfCanonical && configOrOptions?.worldPos) {
+    upsert(selfCanonical, configOrOptions.worldPos.x, configOrOptions.worldPos.z, configOrOptions.worldPos.y);
+  }
+
+  return Array.from(byHubId.values());
+}
+
+export function doesObbIntrudeIntoAnyL0Hub2D(worldObb, l0Anchors, worldOffsetX = 0, worldOffsetZ = 0) {
+  if (!Array.isArray(l0Anchors) || l0Anchors.length === 0) return null;
+  const cx = worldOffsetX + worldObb.cx;
+  const cz = worldOffsetZ + worldObb.cz;
+  for (let i = 0; i < l0Anchors.length; i++) {
+    const anc = l0Anchors[i];
+    const r = anc.radiusM;
+    if (Math.hypot(cx - anc.x, cz - anc.z) < r) {
+      return anc;
+    }
+    // Exact point-to-OBB distance from L0 hub center to building rotated OBB
+    const localHubX = anc.x - worldOffsetX;
+    const localHubZ = anc.z - worldOffsetZ;
+    if (distancePointToObbSq2D(localHubX, localHubZ, worldObb) < r * r) {
+      return anc;
+    }
+  }
+  return null;
+}
+
 /* ============================================================================
  * 1. Four Distinctive Kingdoms & Polities (PolityNationArchetype Subclasses)
  * ========================================================================== */
@@ -627,7 +901,7 @@ export class MorningstarKingdomPolity extends PolityNationArchetype {
         mossHex: 0x4f6335,
         vineHex: 0x3e5228,
         flowerPalette: [0x9e5246, 0xc29653, 0x687c68, 0xe2dacb],
-        charredTimber: 0x1f1916,
+        charredTimber: 0x2b231e,
         rubbleStone: 0x635c53,
         emberGlow: 0xe65c24,
         eerieGlow: 0x5ba8be,
@@ -731,7 +1005,7 @@ export class CopperanvilCommonwealthPolity extends PolityNationArchetype {
         mossHex: 0x4b5e33,
         vineHex: 0x3b4d28,
         flowerPalette: [0xb58842, 0x9c5a38, 0xcfc2a9],
-        charredTimber: 0x1c1817,
+        charredTimber: 0x2a2320,
         rubbleStone: 0x3a3f47,
         emberGlow: 0xe65319,
         eerieGlow: 0xe89938,
@@ -831,7 +1105,7 @@ export class EmeraldBoughConcordPolity extends PolityNationArchetype {
         mossHex: 0x4a663e,
         vineHex: 0x3c5432,
         flowerPalette: [0x82b3a5, 0xc49eb8, 0xd9cc9c, 0x9dc2b2],
-        charredTimber: 0x24201c,
+        charredTimber: 0x2d2722,
         rubbleStone: 0x8f8b80,
         emberGlow: 0x54b5a6,
         eerieGlow: 0x63ad8d,
@@ -893,15 +1167,15 @@ export class IronthornMarchesPolity extends PolityNationArchetype {
         secondaryHex: 0x2e3136,
         emblemHex: 0x7d643d,
         trimHex: 0x6b5635,
-        poleHex: 0x1b1d21,
+        poleHex: 0x2c3038,
         emblemMotif: 'iron_thorn_bastion',
         bannerAspect: 'split_swallowtail_warflag',
       },
       materialPalette: {
-        foundationStone: 0x1d1f24,
-        foundationTrim: 0x363a42,
-        wallPrimary: 0x2e3136,
-        wallSecondary: 0x23262b,
+        foundationStone: 0x2e323b,
+        foundationTrim: 0x424752,
+        wallPrimary: 0x383d46,
+        wallSecondary: 0x2d313a,
         wallQuoin: 0x3d414a,
         timberFrame: 0x2b211b,
         timberPlank: 0x453428,
@@ -921,20 +1195,20 @@ export class IronthornMarchesPolity extends PolityNationArchetype {
         bannerPrimary: 0x443d4a,
         bannerSecondary: 0x2e3136,
         bannerEmblem: 0x7d643d,
-        metalPrimary: 0x22252b,
-        metalAccent: 0x7d643d,
+        metalPrimary: 0x3b414c,
+        metalAccent: 0xa68446,
         crystalVioletGlow: 0x9563c4,
         crystalCrimsonGlow: 0xc94a5e,
         windowGlow: 0x9563c4,
         hearthWindowGlow: 0xc94a5e,
         upperWindowGlow: 0xac82d4,
         sanctumGlow: 0xbd3a52,
-        cobblePrimary: 0x2c2f36,
-        cobbleSecondary: 0x202329,
+        cobblePrimary: 0x363a44,
+        cobbleSecondary: 0x2b2f38,
         mossHex: 0x3f522c,
         vineHex: 0x2f3e22,
         flowerPalette: [0x8f4453, 0x735c85, 0x8f7447],
-        charredTimber: 0x141214,
+        charredTimber: 0x2a2528,
         rubbleStone: 0x23262c,
         emberGlow: 0xbd3a52,
         eerieGlow: 0x8b5cb8,
@@ -1103,9 +1377,9 @@ function buildUnitPBRSlabGeometry(topHex, sideHex, metalVal = 0) {
 }
 
 function scaleHexLuminance(hex, mult) {
-  const r = Math.max(2, Math.min(255, Math.round(((hex >>> 16) & 0xff) * mult)));
-  const g = Math.max(2, Math.min(255, Math.round(((hex >>> 8) & 0xff) * mult)));
-  const b = Math.max(2, Math.min(255, Math.round((hex & 0xff) * mult)));
+  const r = Math.max(0x1b, Math.min(255, Math.round(((hex >>> 16) & 0xff) * mult)));
+  const g = Math.max(0x1b, Math.min(255, Math.round(((hex >>> 8) & 0xff) * mult)));
+  const b = Math.max(0x1b, Math.min(255, Math.round((hex & 0xff) * mult)));
   return ((r << 16) | (g << 8) | b) >>> 0;
 }
 
@@ -1473,9 +1747,9 @@ function derivePolityAshlarPalette(polity, prosperityState = PROSPERITY_STATES.F
     runnerLight = 0x40444f;
     runnerAccent = 0x57333b;
     curbLight = 0x444854;
-    curbDark = 0x1e2026;
-    basaltCurbLight = 0x383b44;
-    basaltCurbDark = 0x202228;
+    curbDark = 0x2d313a;
+    basaltCurbLight = 0x414652;
+    basaltCurbDark = 0x2e323c;
     corniceHex = 0x4b4f5c;
     pilasterShaftHex = 0x363a44;
     pilasterCapHex = 0x876c42;
@@ -4130,59 +4404,66 @@ function stampBronzeForgeGear3D(vol, cx, cy, cz, radius, normalAxis, pal, isRuin
  * Copperanvil Cultural Totem 3: Black-Iron Dwarven Ancestor Colossus (黑铁先祖巨像)
  */
 function stampBlackIronAncestorColossus(vol, cx, baseY, cz, pal, isRuined = false, compact = false) {
-  const blackIron = 0x20242c;
-  const darkSteel = 0x323844;
-  const bronzeBeard = 0x8c6939;
-  const brassCrown = 0xb39252;
+  const weatheredBronze = 0x765a3e;
+  const patinaBronze = 0x5c7065;
+  const granitePlinth = pal?.wallQuoin || 0x6a727e;
+  const bronzeBeard = 0x997341;
+  const brassCrown = 0xc6a158;
+  const forgeAmber = 0xffa726;
   const hScale = compact ? 0.65 : 1.0;
 
-  const legTop = baseY + Math.max(3, Math.round(7 * hScale));
+  // Stepped mountain-granite statue plinth with warm brass gear collar
+  vol.box(Math.max(0, cx - 3), baseY, Math.max(0, cz - 2), Math.min(vol.sx - 1, cx + 3), baseY + 1, Math.min(vol.sz - 1, cz + 2), granitePlinth);
+  vol.box(Math.max(0, cx - 3), baseY + 1, Math.max(0, cz - 2), Math.min(vol.sx - 1, cx + 3), baseY + 1, Math.min(vol.sz - 1, cz + 2), brassCrown, MAT_METAL);
+
+  const statueY = baseY + 1;
+  const legTop = statueY + Math.max(3, Math.round(6 * hScale));
   const torsoTop = legTop + Math.max(5, Math.round(10 * hScale));
   const headTop = torsoTop + Math.max(4, Math.round(6 * hScale));
   const halfShoulder = compact ? 3 : 4;
 
-  // Armored greaves & planted boots
-  vol.box(cx - 2, baseY, cz - 1, cx - 1, legTop, cz + 1, blackIron, MAT_METAL);
-  vol.box(cx + 1, baseY, cz - 1, cx + 2, legTop, cz + 1, blackIron, MAT_METAL);
-  vol.box(cx - 2, baseY, cz + 1, cx - 1, baseY + 1, cz + 2, darkSteel, MAT_METAL);
-  vol.box(cx + 1, baseY, cz + 1, cx + 2, baseY + 1, cz + 2, darkSteel, MAT_METAL);
+  // Layered weathered-bronze greaves & brass-trimmed boots
+  vol.box(cx - 2, statueY, cz - 1, cx - 1, legTop, cz + 1, weatheredBronze, MAT_METAL);
+  vol.box(cx + 1, statueY, cz - 1, cx + 2, legTop, cz + 1, weatheredBronze, MAT_METAL);
+  vol.box(cx - 2, statueY, cz + 1, cx - 1, statueY + 1, cz + 2, brassCrown, MAT_METAL);
+  vol.box(cx + 1, statueY, cz + 1, cx + 2, statueY + 1, cz + 2, brassCrown, MAT_METAL);
 
-  // Broad runic black-iron cuirass & stepped dwarven pauldrons
-  vol.box(cx - (halfShoulder - 1), legTop + 1, cz - 2, cx + (halfShoulder - 1), torsoTop, cz + 1, blackIron, MAT_METAL);
-  vol.box(cx - halfShoulder, torsoTop - 3, cz - 2, cx - (halfShoulder - 1), torsoTop + 1, cz + 2, darkSteel, MAT_METAL);
-  vol.box(cx + (halfShoulder - 1), torsoTop - 3, cz - 2, cx + halfShoulder, torsoTop + 1, cz + 2, darkSteel, MAT_METAL);
-  // Brass rune belt
+  // Broad weathered-bronze cuirass, verdigris-patina pauldrons & warm forge-amber heart rune
+  vol.box(cx - (halfShoulder - 1), legTop + 1, cz - 2, cx + (halfShoulder - 1), torsoTop, cz + 1, weatheredBronze, MAT_METAL);
+  vol.box(cx - halfShoulder, torsoTop - 3, cz - 2, cx - (halfShoulder - 1), torsoTop + 1, cz + 2, patinaBronze, MAT_METAL);
+  vol.box(cx + (halfShoulder - 1), torsoTop - 3, cz - 2, cx + halfShoulder, torsoTop + 1, cz + 2, patinaBronze, MAT_METAL);
   vol.box(cx - 2, legTop + 1, cz - 2, cx + 2, legTop + 2, cz + 2, brassCrown, MAT_METAL);
+  if (!isRuined) {
+    vol.set(cx, legTop + 3, cz + 1, forgeAmber, MAT_EMISSIVE);
+  }
 
-  // Monumental two-handed Black-Iron & Bronze Rune Warhammer planted in front (+Z)
+  // Monumental two-handed Weathered-Bronze & Warm-Brass Rune Warhammer on granite rest (+Z)
   const hz = Math.min(vol.sz - 2, cz + 3);
   vol.box(cx, baseY, hz, cx, torsoTop - 1, hz, bronzeBeard, MAT_METAL);
-  vol.box(cx - 2, baseY, hz - 1, cx + 2, baseY + (compact ? 2 : 3), hz + 1, blackIron, MAT_METAL);
+  vol.box(cx - 2, baseY, hz - 1, cx + 2, baseY + (compact ? 2 : 3), hz + 1, weatheredBronze, MAT_METAL);
   vol.box(cx - 2, baseY + 1, hz, cx + 2, baseY + 1, hz, brassCrown, MAT_METAL);
-  // Gauntlets gripping hammer haft
-  vol.box(cx - halfShoulder, torsoTop - 4, cz + 1, cx + halfShoulder, torsoTop - 3, hz, blackIron, MAT_METAL);
+  if (!isRuined) {
+    vol.set(cx, baseY + 1, Math.min(vol.sz - 1, hz + 1), forgeAmber, MAT_EMISSIVE);
+  }
+  vol.box(cx - halfShoulder, torsoTop - 4, cz + 1, cx + halfShoulder, torsoTop - 3, hz, weatheredBronze, MAT_METAL);
 
   if (isRuined) {
-    // Battle-scarred headless/fractured shoulder ruin
-    vol.box(cx - 2, torsoTop + 1, cz - 1, cx + 1, torsoTop + 2, cz + 1, blackIron, MAT_METAL);
+    vol.box(cx - 2, torsoTop + 1, cz - 1, cx + 1, torsoTop + 2, cz + 1, patinaBronze, MAT_METAL);
     return;
   }
 
-  // Stern ancestral head, glowing forge-rune eyes, long braided bronze beard & horned anvil-crown
-  vol.box(cx - 2, torsoTop + 1, cz - 1, cx + 2, headTop, cz + 2, darkSteel, MAT_METAL);
-  // Braided bronze beard cascading down over cuirass
+  // Stern ancestral bronze visage, warm forge-amber rune eyes, braided gilded beard & brass anvil-crown
+  vol.box(cx - 2, torsoTop + 1, cz - 1, cx + 2, headTop, cz + 2, patinaBronze, MAT_METAL);
   vol.box(cx - 2, torsoTop - (compact ? 2 : 4), cz + 2, cx + 2, torsoTop + 2, cz + 2, bronzeBeard, MAT_METAL);
   vol.box(cx - 1, torsoTop - (compact ? 4 : 6), cz + 2, cx + 1, torsoTop - (compact ? 2 : 4), cz + 2, brassCrown, MAT_METAL);
-  // Glowing molten-amber eyes under heavy iron brow
   const eyeY = Math.min(vol.sy - 3, torsoTop + (compact ? 2 : 4));
-  vol.set(cx - 1, eyeY, cz + 2, 0xffaa00, MAT_EMISSIVE);
-  vol.set(cx + 1, eyeY, cz + 2, 0xffaa00, MAT_EMISSIVE);
-  // Horned king's rune-helm
+  vol.set(cx - 1, eyeY, cz + 2, forgeAmber, MAT_EMISSIVE);
+  vol.set(cx + 1, eyeY, cz + 2, forgeAmber, MAT_EMISSIVE);
   vol.box(cx - 2, headTop, cz - 1, cx + 2, Math.min(vol.sy - 2, headTop + 1), cz + 2, brassCrown, MAT_METAL);
   if (headTop + 3 < vol.sy) {
-    vol.box(cx - 3, headTop, cz, cx - 3, headTop + 2, cz + 1, blackIron, MAT_METAL);
-    vol.box(cx + 3, headTop, cz, cx + 3, headTop + 2, cz + 1, blackIron, MAT_METAL);
-    vol.set(cx, headTop + 2, cz + 1, 0xff8800, MAT_EMISSIVE);
+    vol.box(cx - 3, headTop, cz, cx - 3, headTop + 2, cz + 1, weatheredBronze, MAT_METAL);
+    vol.box(cx + 3, headTop, cz, cx + 3, headTop + 2, cz + 1, weatheredBronze, MAT_METAL);
+    vol.set(cx, headTop + 2, cz + 1, forgeAmber, MAT_EMISSIVE);
   }
 }
 
@@ -4383,12 +4664,12 @@ function stampPostPruneHoveringStarLanterns(vol, polity, state, roleId) {
  * (冷峻黑曜玄武岩哥特尖刺飞扶壁 + 暗金镶边 + 铁链悬吊圣火方尖碑)
  */
 function stampChainSuspendedSacredObelisk(vol, cx, cz, buttressAnchors, baseVy, obeliskBotVy, obeliskTopVy, archApexVy, pal, isRuined = false) {
-  const obsidian = pal.wallPrimary || 0x1d2028;
-  const obsidianDeep = pal.wallSecondary || 0x15171e;
-  const darkGold = pal.metalAccent || 0xc59b27;
-  const blackIron = pal.metalPrimary || 0x1e2028;
-  const violetGlow = pal.crystalVioletGlow || 0xa855f7;
-  const crimsonGlow = pal.crystalCrimsonGlow || 0xf43f5e;
+  const obsidian = 0x5c6472; // Carved northern frost-granite piers (zero black silhouette)
+  const obsidianDeep = 0x73583d; // Layered weathered bronze obelisk core
+  const darkGold = 0xc49e52; // Warm brass gear & arris trim
+  const blackIron = 0x62503c; // Tempered bronze-iron chains & ribs
+  const violetGlow = 0xffa726; // Warm forge-amber accent highlight
+  const crimsonGlow = pal.crystalCrimsonGlow || 0xf59e0b;
 
   // 1. Four Gothic Spiked Obsidian Flying-Buttress Ribs arching up to crown apex
   for (const [ax, az] of buttressAnchors) {
@@ -4467,7 +4748,7 @@ function stampChainSuspendedSacredObelisk(vol, cx, cz, buttressAnchors, baseVy, 
  * without expanding the horizontal [0..sx-1, 0..sz-1] footprint envelope (preserving 0.00 m^2 AABB overlap).
  */
 function applyConditionGradeVoxelWeathering(vol, polity, conditionGrade, roleId, variantIdx = 0) {
-  if (!conditionGrade || DIEGETIC_SERVICE_PROP_ROLE_IDS.includes(roleId)) return;
+  if (!conditionGrade || DIEGETIC_SERVICE_PROP_ROLE_IDS.includes(roleId) || OUTER_STREET_GREENERY_PROP_ROLE_IDS.includes(roleId)) return;
   const grade = normalizeArchitecturalConditionGrade(conditionGrade, ARCHITECTURAL_CONDITION_GRADES.WEATHERED_COMMONER);
   if (grade === ARCHITECTURAL_CONDITION_GRADES.WEATHERED_COMMONER) {
     // Subtle lived-in basal moss & rain patina along lower stone plinth courses
@@ -5549,7 +5830,7 @@ export class PolityArchitecturalModuleBuilder extends ArchitecturalBuildingBase 
     }
 
     let workVol = raw.vol;
-    if (conditionGrade && !DIEGETIC_SERVICE_PROP_ROLE_IDS.includes(this.buildingRole)) {
+    if (conditionGrade && !DIEGETIC_SERVICE_PROP_ROLE_IDS.includes(this.buildingRole) && !OUTER_STREET_GREENERY_PROP_ROLE_IDS.includes(this.buildingRole)) {
       const cloned = new MicroVoxelVolume(raw.vol.sx, raw.vol.sy, raw.vol.sz);
       cloned.data.set(raw.vol.data);
       applyConditionGradeVoxelWeathering(cloned, polity, conditionGrade, this.buildingRole, variantIdx);
@@ -7742,12 +8023,135 @@ export class PolityArchitecturalModuleBuilder extends ArchitecturalBuildingBase 
         vol.box(11, 1, 2, 11, 11, 2, pal.timberFrame);
         vol.box(2, 1, 7, 2, 10, 7, pal.timberFrame);
         vol.box(11, 1, 7, 11, 10, 7, pal.timberFrame);
-        vol.box(1, 11, 1, 12, 12, 4, pal.awningPrimary);
+        vol.box(1, 12, 2, 12, 13, 4, pal.roofRidge || pal.metalAccent, MAT_METAL);
+        vol.box(1, 11, 1, 12, 12, 5, pal.awningPrimary);
         vol.box(1, 10, 5, 12, 11, 8, pal.awningSecondary || pal.roofSecondary);
         if (!isRuined) {
           vol.set(2, 9, 8, pal.hearthWindowGlow || 0xffb347, MAT_EMISSIVE);
         }
         return { vol, voxelSize: vs, originOffset: { x: -7 * vs, y: 0, z: -5 * vs } };
+      }
+
+      case 'outer_curbed_street_tree': {
+        // Curbed Street Tree: Dressed stone octagonal curb planter + dark loam + heartwood trunk + layered multi-tone leafy crown
+        const vol = new MicroVoxelVolume(14, 24, 14);
+        const curbCol = isElf ? pal.wallQuoin : (isDwarf ? pal.foundationTrim : pal.wallQuoin || pal.foundationTrim);
+        const curbBase = pal.foundationStone;
+        const soilCol = 0x5c4734;
+        const trunkCol = isElf ? 0x6b5035 : (isDwarf ? 0x543c28 : 0x5e422b);
+        const leafDeep = isElf ? 0x355e4b : (isDwarf ? 0x3b593f : (isIronthorn ? 0x365244 : 0x3b6336));
+        const leafMid = isElf ? 0x4b7d63 : (isDwarf ? 0x4f7348 : (isIronthorn ? 0x486b56 : 0x4f7d42));
+        const leafLight = isElf ? 0x88ab6e : (isDwarf ? 0x8f683c : (isIronthorn ? 0x6a8a73 : 0x6e9c52));
+        const blossom = (pal.flowerPalette && pal.flowerPalette[0]) || 0xd9b45b;
+
+        vol.box(4, 0, 4, 9, 1, 9, curbBase);
+        vol.box(4, 1, 4, 9, 2, 9, curbCol);
+        vol.box(5, 1, 5, 8, 2, 8, soilCol);
+        // Sturdy 2x2 tapered timber trunk (0.50m = 0.25m half-width, well inside 0.40m trunk audit radius)
+        vol.box(6, 2, 6, 7, 12, 7, trunkCol);
+        vol.set(5, 3, 6, trunkCol);
+        vol.set(8, 3, 7, trunkCol);
+
+        if (!isRuined) {
+          // 3-tier sculpted micro-voxel botanical crown
+          vol.ellipsoid(6.5, 15.5, 6.5, 5.2, 4.4, 5.2, (vx, vy, vz) => {
+            const h = hash3i(vx * 7, vy * 11, vz * 13);
+            if (vy >= 18) return (h & 3) === 0 ? blossom : leafLight;
+            if (vy >= 15) return (h & 1) ? leafMid : leafLight;
+            return (h & 1) ? leafDeep : leafMid;
+          });
+          vol.ellipsoid(6.5, 19.5, 6.5, 3.3, 2.8, 3.3, (vx, vy, vz) => {
+            const h = hash3i(vx + 3, vy + 5, vz + 9);
+            return (h & 3) === 0 ? blossom : leafLight;
+          });
+        } else {
+          vol.line(6, 11, 6, 4, 15, 5, 1.0, trunkCol);
+          vol.line(7, 11, 7, 9, 14, 8, 1.0, trunkCol);
+        }
+        return { vol, voxelSize: vs, originOffset: { x: -7 * vs, y: 0, z: -7 * vs } };
+      }
+
+      case 'outer_roadside_green_hedge': {
+        // Roadside Trimmed Boxwood / Privet Green Hedge on Low Stone Curb
+        const vol = new MicroVoxelVolume(10, 8, 6);
+        const curbHex = pal.foundationTrim || pal.foundationStone;
+        const hedgeDeep = isElf ? 0x345c49 : (isIronthorn ? 0x354f3e : 0x385e32);
+        const hedgeMid = isElf ? 0x487a60 : (isIronthorn ? 0x46664e : 0x4b7a3f);
+        const hedgeTop = isElf ? 0x6b9e78 : (isIronthorn ? 0x5c7d61 : 0x659650);
+        const sprig = (pal.flowerPalette && pal.flowerPalette[1 % pal.flowerPalette.length]) || 0xd6b45c;
+
+        vol.box(1, 0, 1, 8, 1, 4, curbHex);
+        vol.box(1, 2, 1, 8, 5, 4, (vx, vy, vz) => {
+          const h = hash3i(vx, vy, vz);
+          if (vy === 5) return (h & 7) === 0 ? sprig : hedgeTop;
+          return ((vx + vy + vz) & 1) ? hedgeMid : hedgeDeep;
+        });
+        vol.box(2, 6, 2, 7, 6, 3, (vx, _vy, vz) => (((vx + vz) & 1) ? hedgeTop : hedgeMid));
+        return { vol, voxelSize: vs, originOffset: { x: -5 * vs, y: 0, z: -3 * vs } };
+      }
+
+      case 'outer_storefront_flower_box': {
+        // Storefront Banded Timber & Stone Flower Planter Box with Trailing Ivy & Multi-Tone Blooms
+        const vol = new MicroVoxelVolume(8, 6, 5);
+        const troughCol = isDwarf || isIronthorn ? pal.foundationTrim : pal.timberPlank;
+        const bandCol = pal.brassBright || pal.metalAccent || 0xb39252;
+        const leafCol = pal.mossHex || 0x4a6b38;
+        const fl = pal.flowerPalette && pal.flowerPalette.length > 0
+          ? pal.flowerPalette
+          : [0xd95f4e, 0xe0b252, 0x7ba68c, 0xeae2d0];
+
+        vol.box(1, 0, 1, 6, 2, 3, troughCol);
+        vol.box(1, 1, 1, 1, 2, 3, bandCol, MAT_METAL);
+        vol.box(6, 1, 1, 6, 2, 3, bandCol, MAT_METAL);
+        vol.box(1, 3, 1, 6, 3, 3, leafCol);
+        if (!isRuined) {
+          for (let vx = 1; vx <= 6; vx++) {
+            const bloom = fl[(vx * 3) % fl.length];
+            vol.set(vx, 4, 2, bloom, isElf ? MAT_EMISSIVE : MAT_MATTE);
+            if ((vx & 1) === 0) {
+              vol.set(vx, 4, 1, fl[(vx + 1) % fl.length]);
+              vol.set(vx, 2, 4, leafCol);
+            }
+          }
+        }
+        return { vol, voxelSize: vs, originOffset: { x: -4 * vs, y: 0, z: -2.5 * vs } };
+      }
+
+      case 'outer_warm_street_lantern': {
+        // Warm Street Lantern Post: Dressed Granite Plinth + Weathered Bronze Post + Bracket Arm + Warm Amber Lantern
+        const vol = new MicroVoxelVolume(6, 18, 6);
+        const plinthCol = pal.wallQuoin || pal.foundationTrim;
+        const postCol = isElf ? pal.wallQuoin : 0x6e543b;
+        const postMat = isElf ? MAT_MATTE : MAT_METAL;
+        const trimCol = pal.brassBright || pal.metalAccent || 0xc29b4e;
+        const glowCol = isElf ? (pal.starLanternGlow || 0x76cfc0) : (pal.hearthWindowGlow || 0xffb347);
+
+        vol.box(2, 0, 2, 3, 3, 3, plinthCol);
+        vol.box(2, 3, 2, 3, 14, 3, postCol, postMat);
+        vol.box(2, 14, 2, 4, 14, 3, trimCol, MAT_METAL);
+        vol.set(3, 15, 2, trimCol, MAT_METAL);
+        if (!isRuined) {
+          vol.box(4, 11, 2, 4, 13, 3, glowCol, MAT_EMISSIVE);
+          vol.box(4, 10, 2, 4, 10, 3, trimCol, MAT_METAL);
+        }
+        return { vol, voxelSize: vs, originOffset: { x: -3 * vs, y: 0, z: -3 * vs } };
+      }
+
+      case 'outer_street_bench': {
+        // Wooden / Carved Stone Street Bench with Backrest & Stone Piers facing +Z
+        const vol = new MicroVoxelVolume(9, 7, 5);
+        const pierCol = pal.wallQuoin || pal.foundationTrim;
+        const seatCol = isDwarf ? pal.foundationTrim : (isElf ? pal.wallPrimary : pal.timberPlank);
+        const frameCol = isDwarf || isIronthorn ? 0x73583d : pal.timberFrame;
+
+        vol.box(1, 0, 1, 2, 2, 3, pierCol);
+        vol.box(6, 0, 1, 7, 2, 3, pierCol);
+        vol.box(1, 2, 1, 7, 2, 3, seatCol);
+        // Backrest & armrests along -Z side so sitter faces +Z toward street/green
+        vol.box(1, 3, 1, 7, 4, 1, frameCol);
+        vol.box(1, 3, 1, 1, 3, 3, frameCol);
+        vol.box(7, 3, 1, 7, 3, 3, frameCol);
+        return { vol, voxelSize: vs, originOffset: { x: -4.5 * vs, y: 0, z: -2.5 * vs } };
       }
 
       case 'diegetic_blacksmith_anvil_forge': {
@@ -10692,7 +11096,7 @@ export class WarScarredRuinedShellArchetype extends UrbanBuildingArchetypeBase {
     const { pal } = pctx;
     const scorchedStone = scaleHexLuminance(pal.foundationStone, 0.72);
     const ashRubble = pal.rubbleStone;
-    const charred = pal.charredTimber || 0x1c1715;
+    const charred = pal.charredTimber || 0x2a2320;
 
     // 1. Cracked Rubble-Strewn Foundation Plinth (vx = 3..22, vz = 4..19)
     vol.box(3, 0, 4, 22, 1, 19, (vx, _vy, vz) => (((vx * 5 + vz * 3) & 2) ? ashRubble : scorchedStone));
@@ -11276,8 +11680,8 @@ export class CaravanMuleAndDonkeyLiveryYardArchetype extends UrbanBuildingArchet
       vol.box(15, 8, 16, 15, 9, 16, donkeyGrey);
 
       // (B) Sleek Bay Travel Horse tethered near the hitching rail (vx = 18..20, vz = 12..17)
-      const bayCoat = isIronthorn ? 0x292524 : 0x8b3a1e;
-      const darkMane = 0x1c1917;
+      const bayCoat = isIronthorn ? 0x3b3532 : 0x8b3a1e;
+      const darkMane = 0x2c2623;
       for (const [lx, lz] of [[18, 12], [20, 12], [18, 16], [20, 16]]) {
         vol.box(lx, 2, lz, lx, 4, lz, darkMane);
       }
@@ -11832,7 +12236,7 @@ export class WarRefugeePatchedTentRowArchetype extends UrbanBuildingArchetypeBas
       for (let vy = 2; vy <= jagTop; vy++) {
         // Broken arched window opening in old ruin wall
         if (vx >= 13 && vx <= 15 && vy >= 8 && vy <= 11) continue;
-        const wCol = (vy === jagTop) ? (pal.charredTimber || 0x1f1a17) : (((vx + vy) & 1) ? scorchedStone : pal.rubbleStone);
+        const wCol = (vy === jagTop) ? (pal.charredTimber || 0x2a2320) : (((vx + vy) & 1) ? scorchedStone : pal.rubbleStone);
         vol.box(vx, vy, 4, vx, vy, 5, wCol);
       }
     }
@@ -13063,6 +13467,7 @@ export const ARCHITECTURAL_ROLE_IDS = Object.freeze([
   ...URBAN_BUILDING_ROLE_IDS,
   ...RECONSTRUCTION_PROP_ROLE_IDS,
   ...DIEGETIC_SERVICE_PROP_ROLE_IDS,
+  ...OUTER_STREET_GREENERY_PROP_ROLE_IDS,
   ...SPECIALIZED_CIVIC_COMMERCIAL_BUILDINGS_12.map((b) => b.id),
 ]);
 
@@ -13177,6 +13582,41 @@ function getRoleFootprintMetrics(polity, roleId, prosperityState = PROSPERITY_ST
   return builder.getRoleFootprintMetrics(polity, prosperityState);
 }
 
+function getRoleRotatedObb2D(polity, roleId, prosperityState, px, pz, yaw = 0, extraPadM = 0) {
+  const metrics = getRoleFootprintMetrics(polity, roleId, prosperityState);
+  return createRotatedObb2D(px, pz, metrics.fullBounds2D, yaw, extraPadM);
+}
+
+function getStreetCarriagewayObb2D(st) {
+  const cx = st.cx !== undefined ? st.cx : (st.minX + st.maxX) * 0.5;
+  const cz = st.cz !== undefined ? st.cz : (st.minZ + st.maxZ) * 0.5;
+  if (st.renderWidth !== undefined && st.renderDepth !== undefined) {
+    const hw = Math.max(0.2, st.renderWidth * 0.5);
+    const hd = Math.max(0.2, st.renderDepth * 0.5);
+    return createRotatedObb2D(cx, cz, { minX: -hw, maxX: hw, minZ: -hd, maxZ: hd }, st.yaw || 0);
+  }
+  return createRotatedObb2D(0, 0, st, 0);
+}
+
+export function resolveRoleSilhouetteKey(roleId) {
+  const inst = URBAN_ARCHETYPE_BY_ROLE.get(roleId);
+  if (inst && inst.silhouetteType) {
+    return `${roleId}::${inst.silhouetteType}`;
+  }
+  return String(roleId || 'unknown_role');
+}
+
+function areRolesTemplateOrSilhouetteDuplicate(roleA, roleB) {
+  if (!roleA || !roleB) return false;
+  if (roleA === roleB) return true;
+  const instA = URBAN_ARCHETYPE_BY_ROLE.get(roleA);
+  const instB = URBAN_ARCHETYPE_BY_ROLE.get(roleB);
+  if (instA && instB && instA.silhouetteType && instA.silhouetteType === instB.silhouetteType) {
+    return true;
+  }
+  return false;
+}
+
 function getRotatedFullBounds2D(polity, roleId, prosperityState, px, pz, yaw = 0) {
   const metrics = getRoleFootprintMetrics(polity, roleId, prosperityState);
   return transformLocalBox2D(metrics.fullBounds2D, px, pz, yaw);
@@ -13232,7 +13672,8 @@ function classifyExclusionRoleCategory(roleId) {
     roleId === 'drying_rack' ||
     roleId === 'caravan_wagon' ||
     roleId === 'rampart_stairs' ||
-    DIEGETIC_SERVICE_PROP_ROLE_IDS.includes(roleId)
+    DIEGETIC_SERVICE_PROP_ROLE_IDS.includes(roleId) ||
+    OUTER_STREET_GREENERY_PROP_ROLE_IDS.includes(roleId)
   ) {
     return 'prop';
   }
@@ -13360,10 +13801,10 @@ export class SharedArchitecturalPrototypePool3D {
       motionKind = 'vane_yaw';
     } else {
       vol = new MicroVoxelVolume(5, 9, 5);
-      vol.box(1, 2, 1, 3, 6, 3, pal.wallSecondary || 0x15171e);
-      vol.box(2, 1, 2, 2, 7, 2, pal.crystalVioletGlow || 0xa855f7, MAT_EMISSIVE);
-      vol.set(2, 0, 2, pal.metalAccent || 0xc59b27, MAT_METAL);
-      vol.set(2, 8, 2, pal.crystalCrimsonGlow || 0xf43f5e, MAT_EMISSIVE);
+      vol.box(1, 2, 1, 3, 6, 3, 0x73583d, MAT_METAL);
+      vol.box(2, 1, 2, 2, 7, 2, 0xffa726, MAT_EMISSIVE);
+      vol.set(2, 0, 2, 0xc49e52, MAT_METAL);
+      vol.set(2, 8, 2, pal.crystalCrimsonGlow || 0xf59e0b, MAT_EMISSIVE);
       originOffset = { x: -2.5 * vs, y: -4.5 * vs, z: -2.5 * vs };
       motionKind = 'hover_y';
     }
@@ -13519,6 +13960,11 @@ export class SharedArchitecturalPrototypePool3D {
     }
     for (let i = 0; i < layout.decorProps.length; i++) {
       this.getOrBuildModulePrototype(polityId, layout.decorProps[i].role, prosperityState, i & 1);
+    }
+    if (spec.streetGreenery) {
+      for (const roleId of OUTER_STREET_GREENERY_PROP_ROLE_IDS) {
+        this.getOrBuildModulePrototype(polityId, roleId, prosperityState, 0);
+      }
     }
     if (Array.isArray(layout.dioramaActorSpawns)) {
       for (let i = 0; i < layout.dioramaActorSpawns.length; i++) {
@@ -14144,14 +14590,16 @@ function addPolygonalPerimeterDefenses(planner, ctx, vertices, options = {}) {
  */
 function generateFrontageSlotsAlongPolyline(points, sideOffsetM, stepSpacingM, rng, tierProfile, extra = {}) {
   const slots = [];
-  const jitterMax = tierProfile?.maxBuildingYawJitterRad ?? 0;
+  const effSideOffsetM = Math.max(Number(sideOffsetM) || 8.5, 9.2);
+  const effStepSpacingM = Math.max(Number(stepSpacingM) || 10.5, 11.4);
+  const jitterMax = Math.min(0.24, tierProfile?.maxBuildingYawJitterRad ?? 0);
   for (let i = 0; i < points.length - 1; i++) {
     const p0 = points[i];
     const p1 = points[i + 1];
     const dx = p1.x - p0.x;
     const dz = p1.z - p0.z;
     const len = Math.hypot(dx, dz);
-    if (len < stepSpacingM * 0.65) continue;
+    if (len < effStepSpacingM * 0.55) continue;
     const ux = dx / len;
     const uz = dz / len;
     // Left normal (-uz, ux), Right normal (uz, -ux)
@@ -14159,7 +14607,7 @@ function generateFrontageSlotsAlongPolyline(points, sideOffsetM, stepSpacingM, r
     const nz = ux;
     const margin = Number(extra.endMargin ?? 3.5);
     const usable = Math.max(0, len - margin * 2);
-    const count = Math.max(1, Math.floor(usable / stepSpacingM) + 1);
+    const count = Math.max(1, Math.floor(usable / effStepSpacingM) + 1);
     const sides = extra.sides || [-1, 1];
 
     for (let k = 0; k < count; k++) {
@@ -14167,8 +14615,8 @@ function generateFrontageSlotsAlongPolyline(points, sideOffsetM, stepSpacingM, r
       const bx = p0.x + ux * dist;
       const bz = p0.z + uz * dist;
       for (const sideSign of sides) {
-        const cx = bx + nx * sideSign * sideOffsetM;
-        const cz = bz + nz * sideSign * sideOffsetM;
+        const cx = bx + nx * sideSign * effSideOffsetM;
+        const cz = bz + nz * sideSign * effSideOffsetM;
         // Face directly back toward the street centerline: (-nx * sideSign, -nz * sideSign)
         const baseYaw = Math.atan2(-nx * sideSign, -nz * sideSign);
         const yawJitter = jitterMax > 0 ? rng.range(-jitterMax, jitterMax) : 0;
@@ -14215,18 +14663,25 @@ export function buildThemeRolePool40(theme, ctx, rng) {
       'twin_silo_granary_barn',
       'windmill_granary',
       'frontier_log_palisade_watchhouse',
-      'thatch_leanto_peasant_hut',
-      'cottage',
+      'sawyer_waterwheel_mill',
+      'brick_kiln_bakery_millhouse',
+      'apothecary_drying_loft',
+      'sunken_cellar_tavern',
+      'jetty_overhang_tudor_house',
+      'twin_gable_cross_roof_house',
+      'stepped_terrace_artisan_house',
+      'smithy_forge',
+      'warhorse_stable',
+      'caravan_mule_donkey_livery_yard',
+      'terraced_vineyard_winery_press',
     ];
     if (isRuined || isWeathered || ctx.settlementType === SETTLEMENT_TYPES.OUTPOST_CAMP) {
       rusticPool.unshift(
         'war_refugee_patched_tent_row',
-        'war_scarred_ruined_shell',
-        'frontier_log_palisade_watchhouse',
-        'timber_shanty_market_row'
+        'war_scarred_ruined_shell'
       );
     }
-    return shuffleArrayDeterministic(rusticPool, rng);
+    return shuffleArrayDeterministic(Array.from(new Set(rusticPool)), rng);
   }
 
   switch (theme) {
@@ -16727,7 +17182,7 @@ export class UnplannedOrganicHamletPlan extends UrbanPlanMorphologyBase {
     ctx.requestedPlanningTier = URBAN_PLANNING_TIERS.UNDERDEVELOPED;
     super.configureContext(planner, ctx, rng);
     const isOutpost = ctx.settlementType === SETTLEMENT_TYPES.OUTPOST_CAMP;
-    const R = isOutpost ? rng.range(25.5, 28.0) : rng.range(27.0, 31.0);
+    const R = isOutpost ? rng.range(33.0, 36.0) : rng.range(35.0, 39.0);
     ctx.footprintRadius = Number(R.toFixed(1));
     ctx.perimeterHalfSpan = R - 2.6;
     ctx.maxBuildableCoord = R - 2.2;
@@ -16878,6 +17333,14 @@ export class UnplannedOrganicHamletPlan extends UrbanPlanMorphologyBase {
           'thatch_leanto_peasant_hut',
           'thatched_cottage',
           'war_scarred_ruined_shell',
+          'barracks_hall',
+          'warhorse_stable',
+          'smithy_forge',
+          'armory_siege_workshop',
+          'cavalry_mount_stables',
+          'twin_silo_granary_barn',
+          'sunken_cellar_tavern',
+          'apothecary_drying_loft',
         ], rng)
       : buildThemeRolePool32('underdeveloped_rustic', ctx, rng);
     ctx.districts = [{ id: 'unplanned_rustic_scatter', theme: 'underdeveloped_rustic' }];
@@ -18334,6 +18797,10 @@ class KingdomSettlementPlannerBase extends SettlementLayoutPlannerBase {
     ctx.siteGeo = options.siteGeo || null;
     ctx.subtype = options.subtype || null;
     ctx.isRoyalCapital = Boolean(options.isRoyalCapital ?? (this.settlementType === SETTLEMENT_TYPES.GRAND_CITY));
+    ctx.l0HubAnchors = Array.isArray(options.l0HubAnchors) ? options.l0HubAnchors : [];
+    ctx.worldOriginX = Number(options.worldOriginX ?? 0);
+    ctx.worldOriginZ = Number(options.worldOriginZ ?? 0);
+    ctx.forceLegacyL0ProceduralBuildings = Boolean(options.forceLegacyL0ProceduralBuildings);
     ctx.maxBuildableCoord = Number(options.maxBuildableCoord ?? (ctx.footprintRadius - 3.2));
     ctx.districts = [];
     ctx.dioramaActorSpawns = [];
@@ -18369,24 +18836,24 @@ class KingdomSettlementPlannerBase extends SettlementLayoutPlannerBase {
 
   canPlaceParcel(ctx, candidateBox, options = {}) {
     const polity = ctx.polity || getKingdomPolity(ctx.polityId);
-    let evalBox = candidateBox;
-    if (candidateBox.role && !candidateBox._exactMeshEnvelope) {
-      const cx = candidateBox.centerX !== undefined
-        ? candidateBox.centerX
-        : (candidateBox.minX + candidateBox.maxX) * 0.5;
-      const cz = candidateBox.centerZ !== undefined
-        ? candidateBox.centerZ
-        : (candidateBox.minZ + candidateBox.maxZ) * 0.5;
-      const yaw = resolveLotYaw(candidateBox);
-      const meshBox = getRotatedFullBounds2D(polity, candidateBox.role, ctx.prosperityState, cx, cz, yaw);
-      evalBox = {
-        ...candidateBox,
-        minX: Math.min(candidateBox.minX, meshBox.minX),
-        maxX: Math.max(candidateBox.maxX, meshBox.maxX),
-        minZ: Math.min(candidateBox.minZ, meshBox.minZ),
-        maxZ: Math.max(candidateBox.maxZ, meshBox.maxZ),
-      };
-    }
+    const cx = candidateBox.centerX !== undefined
+      ? candidateBox.centerX
+      : (candidateBox.minX + candidateBox.maxX) * 0.5;
+    const cz = candidateBox.centerZ !== undefined
+      ? candidateBox.centerZ
+      : (candidateBox.minZ + candidateBox.maxZ) * 0.5;
+    const yaw = resolveLotYaw(candidateBox);
+    const candObb = candidateBox.role
+      ? getRoleRotatedObb2D(polity, candidateBox.role, ctx.prosperityState, cx, cz, yaw)
+      : createRotatedObb2D(0, 0, candidateBox, 0);
+
+    const evalBox = {
+      ...candidateBox,
+      minX: Math.min(candidateBox.minX, candObb.minX),
+      maxX: Math.max(candidateBox.maxX, candObb.maxX),
+      minZ: Math.min(candidateBox.minZ, candObb.minZ),
+      maxZ: Math.max(candidateBox.maxZ, candObb.maxZ),
+    };
 
     if (typeof ctx.boundaryContainsBoxFn === 'function') {
       if (!ctx.boundaryContainsBoxFn(evalBox)) return false;
@@ -18397,37 +18864,116 @@ class KingdomSettlementPlannerBase extends SettlementLayoutPlannerBase {
       }
     }
 
-    if (ctx.coreZone && ctx.coreZone.role) {
-      if (!ctx._cachedCoreEnvBox) {
-        const coreMesh = getRotatedFullBounds2D(polity, ctx.coreZone.role, ctx.prosperityState, ctx.coreZone.x || 0, ctx.coreZone.z || 0, ctx.coreZone.yaw || 0);
-        ctx._cachedCoreEnvBox = {
-          minX: Math.min(ctx.coreZone.minX ?? coreMesh.minX, coreMesh.minX),
-          maxX: Math.max(ctx.coreZone.maxX ?? coreMesh.maxX, coreMesh.maxX),
-          minZ: Math.min(ctx.coreZone.minZ ?? coreMesh.minZ, coreMesh.minZ),
-          maxZ: Math.max(ctx.coreZone.maxZ ?? coreMesh.maxZ, coreMesh.maxZ),
-        };
-      }
-      if (SettlementLayoutPlannerBase.boxesOverlap2D(evalBox, ctx._cachedCoreEnvBox, 0.55)) {
+    // L0 Fixed Core Hub proximity guard (142m Freeport / 104m Royal Capitals) unless forced
+    if (!ctx.forceLegacyL0ProceduralBuildings && Array.isArray(ctx.l0HubAnchors) && ctx.l0HubAnchors.length > 0) {
+      const wx0 = Number(ctx.worldOriginX ?? 0);
+      const wz0 = Number(ctx.worldOriginZ ?? 0);
+      if (doesObbIntrudeIntoAnyL0Hub2D(candObb, ctx.l0HubAnchors, wx0, wz0)) {
         return false;
+      }
+    }
+
+    // Core plaza monument / well OBB clearance
+    if (ctx.coreZone && ctx.coreZone.role) {
+      if (!ctx._cachedCoreObb) {
+        ctx._cachedCoreObb = getRoleRotatedObb2D(
+          polity,
+          ctx.coreZone.role,
+          ctx.prosperityState,
+          ctx.coreZone.x || 0,
+          ctx.coreZone.z || 0,
+          ctx.coreZone.yaw || 0
+        );
+      }
+      if (doObbsOverlapSAT2D(candObb, ctx._cachedCoreObb, 1.45)) {
+        return false;
+      }
+    }
+
+    // Exact >= 1.24m rotated 2D OBB setback from all street carriageways
+    const reqRoadSetback = Math.max(MIN_OUTER_TOWN_ROAD_CARRIAGEWAY_SETBACK_M + 0.05, Number(options.roadSetbackM ?? 0));
+    if (Array.isArray(ctx.streets)) {
+      for (let i = 0; i < ctx.streets.length; i++) {
+        const st = ctx.streets[i];
+        if (!st._cachedObb) {
+          st._cachedObb = getStreetCarriagewayObb2D(st);
+        }
+        if (doObbsOverlapSAT2D(candObb, st._cachedObb, reqRoadSetback)) {
+          return false;
+        }
+      }
+    }
+
+    for (const gate of ctx.gateCorridors) {
+      const gObb = createRotatedObb2D(0, 0, gate, 0);
+      if (doObbsOverlapSAT2D(candObb, gObb, 1.25)) return false;
+    }
+    if (!options.allowInsideCore) {
+      for (const res of ctx.reservedZones) {
+        const rObb = createRotatedObb2D(0, 0, res, 0);
+        if (doObbsOverlapSAT2D(candObb, rObb, 1.20)) return false;
       }
     }
 
     for (let i = 0; i < ctx.decorProps.length; i++) {
       const dp = ctx.decorProps[i];
-      if (!dp._cachedFullBox) {
-        dp._cachedFullBox = getRotatedFullBounds2D(polity, dp.role, ctx.prosperityState, dp.x, dp.z, dp.yaw || 0);
+      if (!dp._cachedObb) {
+        dp._cachedObb = getRoleRotatedObb2D(polity, dp.role, ctx.prosperityState, dp.x, dp.z, dp.yaw || 0);
       }
-      if (SettlementLayoutPlannerBase.boxesOverlap2D(evalBox, dp._cachedFullBox, 0.4)) return false;
+      if (doObbsOverlapSAT2D(candObb, dp._cachedObb, 0.55)) return false;
     }
     for (let i = 0; i < ctx.defenses.length; i++) {
       const def = ctx.defenses[i];
-      if (!def._cachedFullBox) {
-        def._cachedFullBox = getRotatedFullBounds2D(polity, def.role, ctx.prosperityState, def.x, def.z, def.yaw || 0);
+      if (!def._cachedObb) {
+        def._cachedObb = getRoleRotatedObb2D(polity, def.role, ctx.prosperityState, def.x, def.z, def.yaw || 0);
       }
-      if (SettlementLayoutPlannerBase.boxesOverlap2D(evalBox, def._cachedFullBox, 0.45)) return false;
+      if (doObbsOverlapSAT2D(candObb, def._cachedObb, 0.85)) return false;
     }
 
-    return super.canPlaceParcel(ctx, evalBox, options);
+    // True rotated 2D OBB SAT building-to-building eave clearance >= 3.0m (+0.08m safety margin) & adjacent archetype dedup
+    const reqBuildingClearance = Math.max(
+      MIN_OUTER_TOWN_BUILDING_OBB_CLEARANCE_M + 0.08,
+      Number(options.clearance ?? ctx.minParcelClearanceM ?? 3.08)
+    );
+    const enforceDedup = options.skipAdjacentDedup !== true && Boolean(candidateBox.role);
+    let nearestLot = null;
+    let nearestClear = Infinity;
+
+    for (let i = 0; i < ctx.lots.length; i++) {
+      const existing = ctx.lots[i];
+      const exObb = existing._cachedObb || getRoleRotatedObb2D(
+        polity,
+        existing.role,
+        ctx.prosperityState,
+        existing.centerX,
+        existing.centerZ,
+        resolveLotYaw(existing)
+      );
+      existing._cachedObb = exObb;
+      const cl = computeObbPairClearance2D(candObb, exObb);
+      if (cl < reqBuildingClearance) {
+        return false;
+      }
+      if (cl < nearestClear) {
+        nearestClear = cl;
+        nearestLot = existing;
+      }
+      if (enforceDedup && cl <= 10.5 && areRolesTemplateOrSilhouetteDuplicate(candidateBox.role, existing.role)) {
+        return false;
+      }
+    }
+    if (enforceDedup && nearestLot && areRolesTemplateOrSilhouetteDuplicate(candidateBox.role, nearestLot.role)) {
+      return false;
+    }
+    if (
+      enforceDedup &&
+      ctx.lots.length > 0 &&
+      areRolesTemplateOrSilhouetteDuplicate(candidateBox.role, ctx.lots[ctx.lots.length - 1].role)
+    ) {
+      return false;
+    }
+
+    return true;
   }
 
   allocateParcel(ctx, parcelSpec, options = {}) {
@@ -18458,10 +19004,12 @@ class KingdomSettlementPlannerBase extends SettlementLayoutPlannerBase {
 
     const nudges = options.nudges || [
       [0, 0],
-      [0.65, 0], [-0.65, 0], [0, 0.65], [0, -0.65],
-      [1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3],
-      [1.0, 1.0], [-1.0, 1.0], [1.0, -1.0], [-1.0, -1.0],
-      [2.0, 0], [-2.0, 0], [0, 2.0], [0, -2.0],
+      [1.1, 0], [-1.1, 0], [0, 1.1], [0, -1.1],
+      [2.2, 0], [-2.2, 0], [0, 2.2], [0, -2.2],
+      [1.8, 1.8], [-1.8, 1.8], [1.8, -1.8], [-1.8, -1.8],
+      [3.4, 0], [-3.4, 0], [0, 3.4], [0, -3.4],
+      [3.0, 3.0], [-3.0, 3.0], [3.0, -3.0], [-3.0, -3.0],
+      [4.8, 0], [-4.8, 0], [0, 4.8], [0, -4.8],
     ];
 
     for (let i = 0; i < nudges.length; i++) {
@@ -18869,82 +19417,248 @@ class KingdomSettlementPlannerBase extends SettlementLayoutPlannerBase {
     if (!ctx || !Array.isArray(ctx.lots)) return;
     const polity = ctx.polity || getKingdomPolity(ctx.polityId);
     const state = ctx.prosperityState;
+    const minBldClearM = MIN_OUTER_TOWN_BUILDING_OBB_CLEARANCE_M + 0.04;
+    const minRoadClearM = MIN_OUTER_TOWN_ROAD_CARRIAGEWAY_SETBACK_M + 0.03;
 
-    // Sync exact rotated 3D mesh envelope AABB onto every lot
-    for (let i = 0; i < ctx.lots.length; i++) {
-      const lot = ctx.lots[i];
-      const yaw = resolveLotYaw(lot);
-      const meshBox = getRotatedFullBounds2D(polity, lot.role, state, lot.centerX, lot.centerZ, yaw);
-      lot.minX = round3Fast(meshBox.minX);
-      lot.maxX = round3Fast(meshBox.maxX);
-      lot.minZ = round3Fast(meshBox.minZ);
-      lot.maxZ = round3Fast(meshBox.maxZ);
-      lot.width = round3Fast(lot.maxX - lot.minX);
-      lot.depth = round3Fast(lot.maxZ - lot.minZ);
-    }
-
-    const coreBox = ctx.coreZone && ctx.coreZone.role
-      ? getRotatedFullBounds2D(polity, ctx.coreZone.role, state, ctx.coreZone.x || 0, ctx.coreZone.z || 0, ctx.coreZone.yaw || 0)
+    const streetObbs = (ctx.streets || []).map((st) => getStreetCarriagewayObb2D(st));
+    const coreObb = ctx.coreZone && ctx.coreZone.role
+      ? getRoleRotatedObb2D(polity, ctx.coreZone.role, state, ctx.coreZone.x || 0, ctx.coreZone.z || 0, ctx.coreZone.yaw || 0)
       : null;
+    const defObbs = (ctx.defenses || []).map((df) =>
+      getRoleRotatedObb2D(polity, df.role, state, df.x || 0, df.z || 0, df.yaw || 0)
+    );
+    const gateObbs = (ctx.gateCorridors || []).map((g) => createRotatedObb2D(0, 0, g, 0));
+    const canalObbs = (ctx.reservedZones || []).filter((z) => z.kind === 'canal').map((z) => createRotatedObb2D(0, 0, z, 0));
+    const wx0 = Number(ctx.worldOriginX ?? 0);
+    const wz0 = Number(ctx.worldOriginZ ?? 0);
+    const l0Anchors = !ctx.forceLegacyL0ProceduralBuildings && Array.isArray(ctx.l0HubAnchors) ? ctx.l0HubAnchors : [];
+
+    const isObbValidAt = (obb, keptList) => {
+      if (l0Anchors.length > 0 && doesObbIntrudeIntoAnyL0Hub2D(obb, l0Anchors, wx0, wz0)) return false;
+      if (coreObb && computeObbPairClearance2D(obb, coreObb) < 1.40) return false;
+      for (let s = 0; s < streetObbs.length; s++) {
+        if (computeObbPairClearance2D(obb, streetObbs[s]) < minRoadClearM) return false;
+      }
+      for (let g = 0; g < gateObbs.length; g++) {
+        if (computeObbPairClearance2D(obb, gateObbs[g]) < 1.20) return false;
+      }
+      for (let c = 0; c < canalObbs.length; c++) {
+        if (computeObbPairClearance2D(obb, canalObbs[c]) < 1.20) return false;
+      }
+      for (let d = 0; d < defObbs.length; d++) {
+        if (computeObbPairClearance2D(obb, defObbs[d]) < 0.75) return false;
+      }
+      for (let j = 0; j < keptList.length; j++) {
+        if (computeObbPairClearance2D(obb, keptList[j]._obb) < minBldClearM) return false;
+      }
+      return true;
+    };
+
+    const syncLotBounds = (lot, obb) => {
+      lot.minX = round3Fast(obb.minX);
+      lot.maxX = round3Fast(obb.maxX);
+      lot.minZ = round3Fast(obb.minZ);
+      lot.maxZ = round3Fast(obb.maxZ);
+      lot.width = round3Fast(obb.width);
+      lot.depth = round3Fast(obb.depth);
+      lot.obb2D = {
+        cx: round3Fast(obb.cx),
+        cz: round3Fast(obb.cz),
+        width: round3Fast(obb.width),
+        depth: round3Fast(obb.depth),
+        halfW: round3Fast(obb.halfW),
+        halfD: round3Fast(obb.halfD),
+        yaw: round3Fast(obb.yaw),
+      };
+      lot._obb = obb;
+    };
 
     const kept = [];
     for (let i = 0; i < ctx.lots.length; i++) {
       const cand = ctx.lots[i];
-      let hasOverlap = false;
-      if (coreBox) {
-        const ox = Math.min(cand.maxX, coreBox.maxX) - Math.max(cand.minX, coreBox.minX);
-        const oz = Math.min(cand.maxZ, coreBox.maxZ) - Math.max(cand.minZ, coreBox.minZ);
-        if (ox > 0 && oz > 0) hasOverlap = true;
-      }
-      for (let j = 0; !hasOverlap && j < kept.length; j++) {
-        const prev = kept[j];
-        const ox = Math.min(cand.maxX, prev.maxX) - Math.max(cand.minX, prev.minX);
-        const oz = Math.min(cand.maxZ, prev.maxZ) - Math.max(cand.minZ, prev.minZ);
-        if (ox > 0 && oz > 0) hasOverlap = true;
-      }
-      if (!hasOverlap) {
+      const yaw = round3Fast(resolveLotYaw(cand));
+      cand.yaw = yaw;
+      const obb0 = getRoleRotatedObb2D(polity, cand.role, state, cand.centerX, cand.centerZ, yaw);
+      if (isObbValidAt(obb0, kept)) {
+        syncLotBounds(cand, obb0);
         kept.push(cand);
-      } else if (cand.isSpecializedCivicOrCommercial) {
-        // Relocate specialized building cleanly outside if any rotation rounding ever touched another box
-        const yaw = resolveLotYaw(cand);
-        const baseMetrics = getRotatedFullBounds2D(polity, cand.role, state, 0, 0, yaw);
-        let relocated = false;
-        for (let rad = Math.max(14.0, ctx.footprintRadius - 10.0); rad <= ctx.footprintRadius + 32.0 && !relocated; rad += 4.0) {
-          for (let s = 0; s < 28 && !relocated; s++) {
-            const ang = (s / 28) * Math.PI * 2;
-            const tx = round3Fast(Math.cos(ang) * rad);
-            const tz = round3Fast(Math.sin(ang) * rad);
-            const tBox = {
-              minX: round3Fast(tx + baseMetrics.minX),
-              maxX: round3Fast(tx + baseMetrics.maxX),
-              minZ: round3Fast(tz + baseMetrics.minZ),
-              maxZ: round3Fast(tz + baseMetrics.maxZ),
+        continue;
+      }
+      // Try deterministic outward relocation ring so specialized and suburban buildings stay preserved
+      let relocated = false;
+      const minRad = Math.max(12.5, Math.hypot(cand.centerX, cand.centerZ) - 4.0);
+      const maxRad = Math.max(36.0, ctx.footprintRadius + 30.0);
+      for (let rad = minRad; rad <= maxRad && !relocated; rad += 3.8) {
+        const steps = Math.max(20, Math.round((rad * Math.PI * 2) / 5.2));
+        const baseAng = Math.atan2(cand.centerZ, cand.centerX);
+        for (let s = 0; s < steps && !relocated; s++) {
+          const offsetIdx = (s & 1) === 0 ? (s >> 1) : -((s + 1) >> 1);
+          const ang = baseAng + (offsetIdx / steps) * Math.PI * 2;
+          const tx = round3Fast(Math.cos(ang) * rad);
+          const tz = round3Fast(Math.sin(ang) * rad);
+          const tYaw = round3Fast(snapYawToCardinalQuarterTurns(Math.atan2(-tx, -tz)) * (Math.PI * 0.5));
+          const tObb = getRoleRotatedObb2D(polity, cand.role, state, tx, tz, tYaw);
+          if (isObbValidAt(tObb, kept)) {
+            cand.centerX = tx;
+            cand.centerZ = tz;
+            cand.yaw = tYaw;
+            cand.doorSide = nearestCardinalDoorSideFromYaw(tYaw);
+            syncLotBounds(cand, tObb);
+            kept.push(cand);
+            const maxC = Math.max(Math.abs(tObb.minX), Math.abs(tObb.maxX), Math.abs(tObb.minZ), Math.abs(tObb.maxZ));
+            if (maxC + 3.5 > ctx.footprintRadius) {
+              ctx.footprintRadius = Number((maxC + 3.8).toFixed(1));
+              ctx.activationRadius = Math.max(ctx.activationRadius, Math.round(ctx.footprintRadius * 2.05));
+            }
+            relocated = true;
+          }
+        }
+      }
+    }
+
+    // Ensure healthy minimum building count in compact outer villages/towns if strict >=3.0m OBB culling dropped lots
+    const isRustic = this.settlementType === SETTLEMENT_TYPES.VILLAGE || this.settlementType === SETTLEMENT_TYPES.OUTPOST_CAMP;
+    const minTargetLots = isRustic ? 7 : 12;
+    const dedupCandidateRoles = isRustic
+      ? [
+          'thatch_leanto_peasant_hut',
+          'thatched_cottage',
+          'cottage',
+          'timber_shanty_market_row',
+          'twin_silo_granary_barn',
+          'windmill_granary',
+          'frontier_log_palisade_watchhouse',
+          'sawyer_waterwheel_mill',
+          'brick_kiln_bakery_millhouse',
+          'apothecary_drying_loft',
+          'sunken_cellar_tavern',
+          'jetty_overhang_tudor_house',
+          'twin_gable_cross_roof_house',
+          'stepped_terrace_artisan_house',
+          'smithy_forge',
+          'warhorse_stable',
+          'caravan_mule_donkey_livery_yard',
+          'terraced_vineyard_winery_press',
+        ]
+      : [
+          'jetty_overhang_tudor_house',
+          'twin_gable_cross_roof_house',
+          'stepped_terrace_artisan_house',
+          'apothecary_drying_loft',
+          'sunken_cellar_tavern',
+          'brick_kiln_bakery_millhouse',
+          'sawyer_waterwheel_mill',
+          'corner_turret_oriel_house',
+          'colonnade_arcade_bazaar_house',
+          'l_wing_courtyard_manor',
+          'pergola_beer_garden_inn',
+          'conservatory_herbal_house',
+          'astrolabe_apothecary_spire',
+          'alchemist_mushroom_tower',
+          'clocktower_belfry',
+          'guildhall_covered_arcade',
+          'townhouse',
+          'noble_manor',
+          'tavern_inn',
+          'smithy_forge',
+          'barracks_hall',
+          'warhorse_stable',
+          'cottage',
+          'thatched_cottage',
+          'frontier_log_palisade_watchhouse',
+          'twin_silo_granary_barn',
+        ];
+
+    if (kept.length < minTargetLots && (l0Anchors.length === 0 || !doesObbIntrudeIntoAnyL0Hub2D(createRotatedObb2D(0, 0, { minX: -1, maxX: 1, minZ: -1, maxZ: 1 }, 0), l0Anchors, wx0, wz0))) {
+      let roleIdx = 0;
+      for (let rad = 13.5; rad <= Math.max(44.0, ctx.footprintRadius + 22.0) && kept.length < minTargetLots; rad += 4.2) {
+        const steps = Math.max(18, Math.round((rad * Math.PI * 2) / 5.8));
+        for (let s = 0; s < steps && kept.length < minTargetLots; s++) {
+          const ang = (s / steps) * Math.PI * 2 + rad * 0.17;
+          const tx = round3Fast(Math.cos(ang) * rad);
+          const tz = round3Fast(Math.sin(ang) * rad);
+          const tYaw = round3Fast(snapYawToCardinalQuarterTurns(Math.atan2(-tx, -tz)) * (Math.PI * 0.5));
+          // Pick a role not used by adjacent kept lots
+          let chosenRole = null;
+          for (let rTry = 0; rTry < dedupCandidateRoles.length; rTry++) {
+            const candRole = dedupCandidateRoles[(roleIdx + rTry) % dedupCandidateRoles.length];
+            if (kept.some((k) => areRolesTemplateOrSilhouetteDuplicate(candRole, k.role))) continue;
+            const tObb = getRoleRotatedObb2D(polity, candRole, state, tx, tz, tYaw);
+            if (isObbValidAt(tObb, kept)) {
+              chosenRole = { role: candRole, obb: tObb };
+              roleIdx += rTry + 1;
+              break;
+            }
+          }
+          if (chosenRole) {
+            const newLot = {
+              id: `lot_infill_obb_${kept.length + 1}`,
+              role: chosenRole.role,
+              district: isRustic ? 'underdeveloped_rustic' : URBAN_DISTRICT_CATEGORIES.OUTER_WAYFARER,
+              centerX: tx,
+              centerZ: tz,
+              yaw: tYaw,
+              doorSide: nearestCardinalDoorSideFromYaw(tYaw),
+              elevationY: 0,
+              gradeTier: 0,
             };
-            let hit = false;
-            if (coreBox && Math.min(tBox.maxX, coreBox.maxX) - Math.max(tBox.minX, coreBox.minX) > -0.6 && Math.min(tBox.maxZ, coreBox.maxZ) - Math.max(tBox.minZ, coreBox.minZ) > -0.6) hit = true;
-            for (let j = 0; !hit && j < kept.length; j++) {
-              const p = kept[j];
-              if (Math.min(tBox.maxX, p.maxX) - Math.max(tBox.minX, p.minX) > -0.6 && Math.min(tBox.maxZ, p.maxZ) - Math.max(tBox.minZ, p.minZ) > -0.6) hit = true;
-            }
-            for (let d = 0; !hit && d < ctx.defenses.length; d++) {
-              const df = ctx.defenses[d];
-              if (Math.min(tBox.maxX, df.maxX) - Math.max(tBox.minX, df.minX) > -0.5 && Math.min(tBox.maxZ, df.maxZ) - Math.max(tBox.minZ, df.minZ) > -0.5) hit = true;
-            }
-            if (!hit) {
-              cand.centerX = tx;
-              cand.centerZ = tz;
-              cand.minX = tBox.minX;
-              cand.maxX = tBox.maxX;
-              cand.minZ = tBox.minZ;
-              cand.maxZ = tBox.maxZ;
-              kept.push(cand);
-              const maxC = Math.max(Math.abs(tBox.minX), Math.abs(tBox.maxX), Math.abs(tBox.minZ), Math.abs(tBox.maxZ));
-              if (maxC + 3.2 > ctx.footprintRadius) ctx.footprintRadius = Number((maxC + 3.5).toFixed(1));
-              relocated = true;
+            syncLotBounds(newLot, chosenRole.obb);
+            kept.push(newLot);
+            const maxC = Math.max(Math.abs(chosenRole.obb.minX), Math.abs(chosenRole.obb.maxX), Math.abs(chosenRole.obb.minZ), Math.abs(chosenRole.obb.maxZ));
+            if (maxC + 3.5 > ctx.footprintRadius) {
+              ctx.footprintRadius = Number((maxC + 3.8).toFixed(1));
+              ctx.activationRadius = Math.max(ctx.activationRadius, Math.round(ctx.footprintRadius * 2.05));
             }
           }
         }
       }
+    }
+
+    // Enforce 0 adjacent archetype/silhouette duplicates across nearest neighbors, <= 10.5m OBB neighbors, and array order
+    const getAdjacentIndices = (idx) => {
+      const adj = new Set();
+      if (idx > 0) adj.add(idx - 1);
+      if (idx + 1 < kept.length) adj.add(idx + 1);
+      let bestJ = -1;
+      let bestD = Infinity;
+      for (let j = 0; j < kept.length; j++) {
+        if (j === idx) continue;
+        const d = computeObbPairClearance2D(kept[idx]._obb, kept[j]._obb);
+        if (d < bestD) {
+          bestD = d;
+          bestJ = j;
+        }
+        if (d <= 10.5) adj.add(j);
+      }
+      if (bestJ >= 0) adj.add(bestJ);
+      return Array.from(adj);
+    };
+
+    for (let pass = 0; pass < 3; pass++) {
+      for (let i = 0; i < kept.length; i++) {
+        const lot = kept[i];
+        if (lot.isSpecializedCivicOrCommercial || lot.role === 'guild_hall') continue;
+        const neighbors = getAdjacentIndices(i);
+        const hasDup = neighbors.some((nIdx) => areRolesTemplateOrSilhouetteDuplicate(lot.role, kept[nIdx].role));
+        if (!hasDup) continue;
+
+        const others = kept.filter((_, idx) => idx !== i);
+        for (let r = 0; r < dedupCandidateRoles.length; r++) {
+          const altRole = dedupCandidateRoles[(i * 5 + r) % dedupCandidateRoles.length];
+          if (neighbors.some((nIdx) => areRolesTemplateOrSilhouetteDuplicate(altRole, kept[nIdx].role))) continue;
+          const altObb = getRoleRotatedObb2D(polity, altRole, state, lot.centerX, lot.centerZ, lot.yaw);
+          if (isObbValidAt(altObb, others)) {
+            lot.role = altRole;
+            syncLotBounds(lot, altObb);
+            break;
+          }
+        }
+      }
+    }
+
+    for (let i = 0; i < kept.length; i++) {
+      delete kept[i]._obb;
+      delete kept[i]._cachedObb;
     }
     ctx.lots = kept;
   }
@@ -20433,9 +21147,9 @@ function buildOutwardFactionTerritoryApron3D(spec, polity, materials) {
         emissiveBuilder.addBox(x - 0.22, y0 + 2.86, z - 0.22, x + 0.22, y0 + 3.24, z + 0.22, pal.starLanternGlow || 0x76cfc0, pal.starLanternGlow || 0x76cfc0);
       }
     } else if (featureKind === 'black_iron_stake_glacis') {
-      emitOrientedBox(solidBuilder, x, z, yaw, -3.4, yBot, -2.0, 3.4, y0, 2.0, 0x262930, 0x1d1f24);
+      emitOrientedBox(solidBuilder, x, z, yaw, -3.4, yBot, -2.0, 3.4, y0, 2.0, 0x363b45, 0x2d313a);
       for (let sx = -2.6; sx <= 2.6; sx += 1.3) {
-        emitOrientedBox(solidBuilder, x, z, yaw, sx - 0.14, y0, -0.35, sx + 0.14, y0 + 1.35, 0.35, 0x22252b, 0x1a1c21, 1);
+        emitOrientedBox(solidBuilder, x, z, yaw, sx - 0.14, y0, -0.35, sx + 0.14, y0 + 1.35, 0.35, 0x4b5260, 0x383d47, 1);
         emitOrientedBox(solidBuilder, x, z, yaw, sx - 0.10, y0 + 0.85, 0.15, sx + 0.10, y0 + 1.72, 0.65, 0x7d643d, 0x22252b, 1);
       }
     } else {
@@ -21073,10 +21787,498 @@ export function resolveSettlementCulturalPolityId(config = {}, polity = null, se
   return KINGDOM_POLITY_IDS.MORNINGSTAR;
 }
 
+function planOuterTownStreetscapeGreenery(spec, polity, l0HubAnchors = []) {
+  const empty = {
+    trees: [],
+    hedges: [],
+    flowerBoxes: [],
+    lanterns: [],
+    benches: [],
+  };
+  if (!spec || !spec.layout || spec.usesHandcraftedL0SitePlan) {
+    return empty;
+  }
+  const layout = spec.layout;
+  const state = spec.prosperityState;
+  const rng = new SeededRNG(`${spec.seed || spec.id}::outer_streetscape_greenery_v20`);
+  const wx0 = Number(spec.worldPos?.x ?? 0);
+  const wy0 = Number(spec.worldPos?.y ?? 0);
+  const wz0 = Number(spec.worldPos?.z ?? 0);
+
+  const buildingObbs = (layout.lots || []).map((lot) => ({
+    lot,
+    obb: getRoleRotatedObb2D(polity, lot.role, state, lot.centerX, lot.centerZ, resolveLotYaw(lot)),
+  }));
+  const streetObbs = (layout.streets || []).map((st) => ({
+    street: st,
+    obb: getStreetCarriagewayObb2D(st),
+  }));
+  const defenseObbs = (layout.defenses || []).map((df) =>
+    getRoleRotatedObb2D(polity, df.role, state, df.x || 0, df.z || 0, df.yaw || 0)
+  );
+  const decorObbs = (layout.decorProps || []).map((dp) =>
+    getRoleRotatedObb2D(polity, dp.role, state, dp.x || 0, dp.z || 0, dp.yaw || 0)
+  );
+  const coreObb = layout.coreZone && layout.coreZone.role
+    ? getRoleRotatedObb2D(polity, layout.coreZone.role, state, layout.coreZone.x || 0, layout.coreZone.z || 0, layout.coreZone.yaw || 0)
+    : null;
+  const gateObbs = (layout.gateCorridors || []).map((g) => createRotatedObb2D(0, 0, g, 0));
+  const canalObbs = (layout.reservedZones || []).filter((z) => z.kind === 'canal').map((z) => createRotatedObb2D(0, 0, z, 0));
+
+  const placedGreeneryObbs = [];
+  const trees = [];
+  const hedges = [];
+  const flowerBoxes = [];
+  const lanterns = [];
+  const benches = [];
+
+  const sampleGroundY = (lx, lz) => {
+    const walkY = sampleSettlementWalkSurfaceLocalY(spec, lx, lz);
+    return round3Fast(Number.isFinite(walkY) ? walkY : 0);
+  };
+
+  const canPlaceGreeneryObb = (roleId, lx, lz, yaw, opts = {}) => {
+    const obb = getRoleRotatedObb2D(polity, roleId, state, lx, lz, yaw);
+    if (l0HubAnchors.length > 0 && doesObbIntrudeIntoAnyL0Hub2D(obb, l0HubAnchors, wx0, wz0)) {
+      return null;
+    }
+    const minBldClear = Number(opts.minBuildingClearanceM ?? 0.55);
+    const minRoadClear = Number(opts.minRoadClearanceM ?? 0.30);
+    const isTree = Boolean(opts.isTree);
+
+    for (let i = 0; i < buildingObbs.length; i++) {
+      const bObb = buildingObbs[i].obb;
+      if (isTree && distancePointToObb2D(lx, lz, bObb) <= OUTER_STREET_TREE_TRUNK_RADIUS_M + 0.55) {
+        return null;
+      }
+      if (computeObbPairClearance2D(obb, bObb) < minBldClear) {
+        return null;
+      }
+    }
+    for (let i = 0; i < streetObbs.length; i++) {
+      if (computeObbPairClearance2D(obb, streetObbs[i].obb) < minRoadClear) {
+        return null;
+      }
+    }
+    if (coreObb && computeObbPairClearance2D(obb, coreObb) < 0.70) return null;
+    for (let i = 0; i < gateObbs.length; i++) {
+      if (computeObbPairClearance2D(obb, gateObbs[i]) < 0.65) return null;
+    }
+    for (let i = 0; i < canalObbs.length; i++) {
+      if (computeObbPairClearance2D(obb, canalObbs[i]) < 0.65) return null;
+    }
+    for (let i = 0; i < defenseObbs.length; i++) {
+      if (computeObbPairClearance2D(obb, defenseObbs[i]) < 0.45) return null;
+    }
+    for (let i = 0; i < decorObbs.length; i++) {
+      if (computeObbPairClearance2D(obb, decorObbs[i]) < 0.40) return null;
+    }
+    const minItemClear = Number(opts.minGreeneryClearanceM ?? 0.55);
+    for (let i = 0; i < placedGreeneryObbs.length; i++) {
+      if (computeObbPairClearance2D(obb, placedGreeneryObbs[i]) < minItemClear) {
+        return null;
+      }
+    }
+    return obb;
+  };
+
+  const makeEntry = (id, kind, role, lx, lz, yaw, obb, extra = {}) => {
+    const ly = sampleGroundY(lx, lz);
+    placedGreeneryObbs.push(obb);
+    return {
+      id,
+      kind,
+      role,
+      x: round3Fast(lx),
+      y: ly,
+      z: round3Fast(lz),
+      worldPos: {
+        x: round3Fast(wx0 + lx),
+        y: round3Fast(wy0 + ly),
+        z: round3Fast(wz0 + lz),
+      },
+      yaw: round3Fast(yaw),
+      widthM: round3Fast(obb.width),
+      depthM: round3Fast(obb.depth),
+      ...extra,
+    };
+  };
+
+  const isCompactSettlement =
+    spec.settlementType === SETTLEMENT_TYPES.VILLAGE ||
+    spec.settlementType === SETTLEMENT_TYPES.OUTPOST_CAMP;
+  const targetTrees = isCompactSettlement ? 11 : 16;
+  const targetHedges = isCompactSettlement ? 9 : 13;
+  const targetFlowerBoxes = isCompactSettlement ? 9 : 14;
+  const targetLanterns = isCompactSettlement ? 11 : 16;
+  const targetBenches = isCompactSettlement ? 6 : 9;
+
+  // 1. Storefront Flower Planter Boxes directly under building storefronts (doorway kept 100% clear)
+  for (let pass = 0; pass < 2 && flowerBoxes.length < targetFlowerBoxes; pass++) {
+    for (let i = 0; i < buildingObbs.length && flowerBoxes.length < targetFlowerBoxes; i++) {
+      const { lot, obb } = buildingObbs[i];
+      const yaw = resolveLotYaw(lot);
+      const fx = Math.sin(yaw);
+      const fz = Math.cos(yaw);
+      const rx = Math.cos(yaw);
+      const rz = -Math.sin(yaw);
+      const latSign = pass === 0 ? ((i & 1) === 0 ? 1 : -1) : ((i & 1) === 0 ? -1 : 1);
+      const latDist = Math.max(1.45, Math.min(2.35, obb.halfW * 0.62));
+      const fwdTries = [obb.halfD + 0.65, obb.halfD + 0.98];
+      let committed = false;
+      for (let f = 0; f < fwdTries.length && !committed; f++) {
+        const px = obb.cx + fx * fwdTries[f] + rx * latSign * latDist;
+        const pz = obb.cz + fz * fwdTries[f] + rz * latSign * latDist;
+        const gObb = canPlaceGreeneryObb('outer_storefront_flower_box', px, pz, yaw, {
+          minBuildingClearanceM: 0.14,
+          minRoadClearanceM: 0.28,
+          minGreeneryClearanceM: 0.45,
+        });
+        if (gObb) {
+          flowerBoxes.push(makeEntry(`flower_box_${flowerBoxes.length + 1}`, 'flower_box', 'outer_storefront_flower_box', px, pz, yaw, gObb, { hostLotId: lot.id }));
+          committed = true;
+        }
+      }
+      if (!committed) {
+        // Flank facade planter box fallback
+        const flankYaw = yaw + (latSign > 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
+        const px = obb.cx + rx * latSign * (obb.halfW + 0.68);
+        const pz = obb.cz + rz * latSign * (obb.halfW + 0.68);
+        const gObb = canPlaceGreeneryObb('outer_storefront_flower_box', px, pz, flankYaw, {
+          minBuildingClearanceM: 0.14,
+          minRoadClearanceM: 0.28,
+          minGreeneryClearanceM: 0.45,
+        });
+        if (gObb) {
+          flowerBoxes.push(makeEntry(`flower_box_${flowerBoxes.length + 1}`, 'flower_box', 'outer_storefront_flower_box', px, pz, flankYaw, gObb, { hostLotId: lot.id }));
+        }
+      }
+    }
+  }
+
+  // Collect street verge sample stations along all ground streets + village green rings
+  const vergeStations = [];
+  for (let i = 0; i < streetObbs.length; i++) {
+    const { street: st, obb: sObb } = streetObbs[i];
+    if (st.slabKind === 'canal_waterway' || st.slabKind === 'stone_arch_bridge') continue;
+    const yaw = sObb.yaw;
+    const fx = Math.sin(yaw);
+    const fz = Math.cos(yaw);
+    const nx = Math.cos(yaw);
+    const nz = -Math.sin(yaw);
+    const halfW = sObb.halfW;
+    const len = sObb.depth;
+    if (len < 4.5) continue;
+    const stepM = 3.6;
+    const nSteps = Math.max(2, Math.floor(len / stepM));
+    for (let k = 0; k <= nSteps; k++) {
+      const along = -sObb.halfD + (len * k) / nSteps;
+      for (const side of [-1, 1]) {
+        for (const extraVerge of [1.25, 2.05, 2.95]) {
+          const px = sObb.cx + fx * along + nx * side * (halfW + extraVerge);
+          const pz = sObb.cz + fz * along + nz * side * (halfW + extraVerge);
+          const faceStreetYaw = Math.atan2(-nx * side, -nz * side);
+          vergeStations.push({
+            x: px,
+            z: pz,
+            streetYaw: yaw,
+            faceStreetYaw,
+            priority: extraVerge < 1.5 ? 0 : 1,
+          });
+        }
+      }
+    }
+  }
+
+  // Add village green & outer promenade ring stations (spaced cleanly at ~10.5m arc intervals)
+  const fpR = Math.max(26.0, Number(spec.footprintRadius || layout.footprintRadius || 32.0));
+  const ringRadii = [8.5, 13.5, 19.0, 25.0, fpR - 4.0, fpR + 2.5, fpR + 8.5];
+  for (let rIdx = 0; rIdx < ringRadii.length; rIdx++) {
+    const rad = ringRadii[rIdx];
+    if (rad < 7.0) continue;
+    const nArc = Math.max(12, Math.round((2 * Math.PI * rad) / 10.5));
+    const phase = rng.range(0, Math.PI * 2);
+    for (let a = 0; a < nArc; a++) {
+      const ang = phase + (a / nArc) * Math.PI * 2;
+      const px = Math.sin(ang) * rad;
+      const pz = Math.cos(ang) * rad;
+      vergeStations.push({
+        x: px,
+        z: pz,
+        streetYaw: ang + Math.PI * 0.5,
+        faceStreetYaw: Math.atan2(-px, -pz),
+        priority: 2,
+      });
+    }
+  }
+
+  // 2. Curbed Street Trees spaced 9m-13m apart (strictly >= 9.0m pairwise spacing, outside all building OBBs & road carriageways)
+  for (let i = 0; i < vergeStations.length && trees.length < targetTrees; i++) {
+    const stn = vergeStations[i];
+    let tooCloseToTree = false;
+    let withinBand = trees.length === 0;
+    for (let t = 0; t < trees.length; t++) {
+      const d = Math.hypot(stn.x - trees[t].x, stn.z - trees[t].z);
+      if (d < 9.0) {
+        tooCloseToTree = true;
+        break;
+      }
+      if (d >= 9.0 && d <= 13.0) {
+        withinBand = true;
+      }
+    }
+    if (tooCloseToTree) continue;
+    if (!withinBand && i < vergeStations.length * 0.65) continue;
+
+    const gObb = canPlaceGreeneryObb('outer_curbed_street_tree', stn.x, stn.z, stn.streetYaw, {
+      isTree: true,
+      minBuildingClearanceM: 0.95,
+      minRoadClearanceM: 0.35,
+      minGreeneryClearanceM: 1.25,
+    });
+    if (gObb) {
+      trees.push(
+        makeEntry(`street_tree_${trees.length + 1}`, 'street_tree', 'outer_curbed_street_tree', stn.x, stn.z, stn.streetYaw, gObb, {
+          trunkRadiusM: OUTER_STREET_TREE_TRUNK_RADIUS_M,
+          spacingBandM: '9m-13m',
+        })
+      );
+    }
+  }
+
+  // Fallback outer tree ring at exact 10.8m chord spacing if dense urban walls blocked inner verges
+  if (trees.length < 8) {
+    const outerTreeR = fpR + 10.5;
+    const nOuter = Math.max(12, Math.floor((2 * Math.PI * outerTreeR) / 10.8));
+    for (let a = 0; a < nOuter && trees.length < 9; a++) {
+      const ang = (a / nOuter) * Math.PI * 2;
+      const px = Math.sin(ang) * outerTreeR;
+      const pz = Math.cos(ang) * outerTreeR;
+      if (trees.some((tr) => Math.hypot(px - tr.x, pz - tr.z) < 9.0)) continue;
+      const gObb = canPlaceGreeneryObb('outer_curbed_street_tree', px, pz, ang, {
+        isTree: true,
+        minBuildingClearanceM: 0.95,
+        minRoadClearanceM: 0.35,
+        minGreeneryClearanceM: 1.25,
+      });
+      if (gObb) {
+        trees.push(
+          makeEntry(`street_tree_${trees.length + 1}`, 'street_tree', 'outer_curbed_street_tree', px, pz, ang, gObb, {
+            trunkRadiusM: OUTER_STREET_TREE_TRUNK_RADIUS_M,
+            spacingBandM: '9m-13m',
+          })
+        );
+      }
+    }
+  }
+
+  // 3. Warm Street Lanterns along main streets, corners & village green
+  for (let i = 0; i < vergeStations.length && lanterns.length < targetLanterns; i++) {
+    const stn = vergeStations[i];
+    if (lanterns.some((ln) => Math.hypot(stn.x - ln.x, stn.z - ln.z) < 5.2)) continue;
+    const gObb = canPlaceGreeneryObb('outer_warm_street_lantern', stn.x, stn.z, stn.faceStreetYaw, {
+      minBuildingClearanceM: 0.55,
+      minRoadClearanceM: 0.30,
+      minGreeneryClearanceM: 0.85,
+    });
+    if (gObb) {
+      lanterns.push(makeEntry(`street_lantern_${lanterns.length + 1}`, 'lantern', 'outer_warm_street_lantern', stn.x, stn.z, stn.faceStreetYaw, gObb));
+    }
+  }
+
+  // 4. Roadside Green Hedges framing street verges & village green borders
+  for (let i = 0; i < vergeStations.length && hedges.length < targetHedges; i++) {
+    const stn = vergeStations[i];
+    if (hedges.some((hg) => Math.hypot(stn.x - hg.x, stn.z - hg.z) < 3.6)) continue;
+    const gObb = canPlaceGreeneryObb('outer_roadside_green_hedge', stn.x, stn.z, stn.streetYaw + Math.PI * 0.5, {
+      minBuildingClearanceM: 0.50,
+      minRoadClearanceM: 0.30,
+      minGreeneryClearanceM: 0.70,
+    });
+    if (gObb) {
+      hedges.push(makeEntry(`roadside_hedge_${hedges.length + 1}`, 'hedge', 'outer_roadside_green_hedge', stn.x, stn.z, stn.streetYaw + Math.PI * 0.5, gObb));
+    }
+  }
+
+  // 5. Wooden / Carved Stone Street Benches facing main streets & village green
+  const benchMaterial =
+    polity.id === KINGDOM_POLITY_IDS.COPPERANVIL || polity.id === KINGDOM_POLITY_IDS.EMERALD_BOUGH
+      ? 'carved_stone'
+      : 'seasoned_timber_and_stone';
+  for (let i = 0; i < vergeStations.length && benches.length < targetBenches; i++) {
+    const stn = vergeStations[i];
+    if (benches.some((bn) => Math.hypot(stn.x - bn.x, stn.z - bn.z) < 5.0)) continue;
+    const gObb = canPlaceGreeneryObb('outer_street_bench', stn.x, stn.z, stn.faceStreetYaw, {
+      minBuildingClearanceM: 0.65,
+      minRoadClearanceM: 0.35,
+      minGreeneryClearanceM: 0.85,
+    });
+    if (gObb) {
+      benches.push(
+        makeEntry(`street_bench_${benches.length + 1}`, 'bench', 'outer_street_bench', stn.x, stn.z, stn.faceStreetYaw, gObb, {
+          materialKind: benchMaterial,
+        })
+      );
+    }
+  }
+
+  // Top up storefront/plaza flower boxes if a small hamlet had fewer storefronts than targetFlowerBoxes
+  for (let i = 0; i < vergeStations.length && flowerBoxes.length < targetFlowerBoxes; i++) {
+    const stn = vergeStations[i];
+    if (flowerBoxes.some((fb) => Math.hypot(stn.x - fb.x, stn.z - fb.z) < 3.4)) continue;
+    const gObb = canPlaceGreeneryObb('outer_storefront_flower_box', stn.x, stn.z, stn.faceStreetYaw, {
+      minBuildingClearanceM: 0.20,
+      minRoadClearanceM: 0.30,
+      minGreeneryClearanceM: 0.55,
+    });
+    if (gObb) {
+      flowerBoxes.push(makeEntry(`flower_box_${flowerBoxes.length + 1}`, 'flower_box', 'outer_storefront_flower_box', stn.x, stn.z, stn.faceStreetYaw, gObb, { hostLotId: 'plaza_verge' }));
+    }
+  }
+
+  return {
+    trees,
+    hedges,
+    flowerBoxes,
+    lanterns,
+    benches,
+  };
+}
+
+/**
+ * Performs an exact 2D rotated-OBB SAT geometry, road-setback, tree-in-wall, adjacent-archetype-dedup,
+ * and streetscape-greenery audit on any procedural or L0-suppressed settlement record.
+ */
+export function auditSettlementGeometry(settlementOrRecord) {
+  const spec =
+    settlementOrRecord?.spec ||
+    (settlementOrRecord?.layout ? settlementOrRecord : settlementOrRecord?.userData?.settlementSpec) ||
+    null;
+  if (!spec || !spec.layout) {
+    return {
+      buildingCount: 0,
+      buildingOverlapCount: 0,
+      minBuildingClearanceM: Infinity,
+      roadOverlapCount: 0,
+      treeInWallCount: 0,
+      adjacentDuplicateCount: 0,
+      streetTreeCount: 0,
+      hedgeCount: 0,
+      flowerBoxCount: 0,
+      lanternCount: 0,
+      benchCount: 0,
+    };
+  }
+
+  const polity = getKingdomPolity(spec.polityId);
+  const state = spec.prosperityState;
+  const lots = Array.isArray(spec.layout.lots) ? spec.layout.lots : [];
+  const buildingObbs = lots.map((lot) =>
+    getRoleRotatedObb2D(polity, lot.role, state, lot.centerX, lot.centerZ, resolveLotYaw(lot))
+  );
+  const streetObbs = (spec.layout.streets || []).map((st) => getStreetCarriagewayObb2D(st));
+
+  let buildingOverlapCount = 0;
+  let minClear = Infinity;
+  for (let i = 0; i < buildingObbs.length; i++) {
+    for (let j = i + 1; j < buildingObbs.length; j++) {
+      const cl = computeObbPairClearance2D(buildingObbs[i], buildingObbs[j]);
+      if (cl <= 0) {
+        buildingOverlapCount++;
+      }
+      if (cl < minClear) {
+        minClear = cl;
+      }
+    }
+  }
+
+  let roadOverlapCount = 0;
+  for (let i = 0; i < buildingObbs.length; i++) {
+    for (let s = 0; s < streetObbs.length; s++) {
+      const rCl = computeObbPairClearance2D(buildingObbs[i], streetObbs[s]);
+      if (rCl < MIN_OUTER_TOWN_ROAD_CARRIAGEWAY_SETBACK_M - 1e-3) {
+        roadOverlapCount++;
+        break;
+      }
+    }
+  }
+
+  const greenery = spec.streetGreenery || {
+    trees: [],
+    hedges: [],
+    flowerBoxes: [],
+    lanterns: [],
+    benches: [],
+  };
+  let treeInWallCount = 0;
+  const treeList = Array.isArray(greenery.trees) ? greenery.trees : [];
+  for (let t = 0; t < treeList.length; t++) {
+    const tr = treeList[t];
+    const trunkR = Number(tr.trunkRadiusM ?? OUTER_STREET_TREE_TRUNK_RADIUS_M);
+    const treeCurbObb = getRoleRotatedObb2D(polity, tr.role || 'outer_curbed_street_tree', state, tr.x, tr.z, tr.yaw || 0);
+    for (let b = 0; b < buildingObbs.length; b++) {
+      if (
+        distancePointToObb2D(tr.x, tr.z, buildingObbs[b]) <= trunkR ||
+        doObbsOverlapSAT2D(treeCurbObb, buildingObbs[b], 0)
+      ) {
+        treeInWallCount++;
+        break;
+      }
+    }
+  }
+
+  const duplicatePairs = new Set();
+  const markDupIfSame = (i, j) => {
+    if (i === j || i < 0 || j < 0 || i >= lots.length || j >= lots.length) return;
+    if (areRolesTemplateOrSilhouetteDuplicate(lots[i].role, lots[j].role)) {
+      const a = Math.min(i, j);
+      const b = Math.max(i, j);
+      duplicatePairs.add(`${a}:${b}`);
+    }
+  };
+  for (let i = 0; i < lots.length; i++) {
+    if (i + 1 < lots.length) {
+      markDupIfSame(i, i + 1);
+    }
+    let nearestJ = -1;
+    let nearestD = Infinity;
+    for (let j = 0; j < lots.length; j++) {
+      if (i === j) continue;
+      const d = computeObbPairClearance2D(buildingObbs[i], buildingObbs[j]);
+      if (d < nearestD) {
+        nearestD = d;
+        nearestJ = j;
+      }
+      if (d <= 10.5) {
+        markDupIfSame(i, j);
+      }
+    }
+    if (nearestJ >= 0) {
+      markDupIfSame(i, nearestJ);
+    }
+  }
+
+  return {
+    buildingCount: lots.length,
+    buildingOverlapCount,
+    minBuildingClearanceM: lots.length < 2 ? Infinity : Number(minClear.toFixed(3)),
+    roadOverlapCount,
+    treeInWallCount,
+    adjacentDuplicateCount: duplicatePairs.size,
+    streetTreeCount: treeList.length,
+    hedgeCount: Array.isArray(greenery.hedges) ? greenery.hedges.length : 0,
+    flowerBoxCount: Array.isArray(greenery.flowerBoxes) ? greenery.flowerBoxes.length : 0,
+    lanternCount: Array.isArray(greenery.lanterns) ? greenery.lanterns.length : 0,
+    benchCount: Array.isArray(greenery.benches) ? greenery.benches.length : 0,
+  };
+}
+
 export function generateProceduralSettlementSpec(config = {}) {
   const requestedType = String(config.settlementType || SETTLEMENT_TYPES.VILLAGE);
   const settlementType = normalizeSettlementType(requestedType);
   const id = String(config.id || `settlement_${config.polityId || 'morningstar'}_${requestedType}`);
+  const canonicalHubId = resolveCanonicalHubId(id) || resolveCanonicalHubId(config.hubId) || resolveCanonicalHubId(config.canonicalHubId);
+  const forceLegacyL0ProceduralBuildings = config.forceLegacyL0ProceduralBuildings === true;
   const polity = getKingdomPolity(config.polityId || KINGDOM_POLITY_IDS.MORNINGSTAR);
   const planner = SETTLEMENT_LAYOUT_PLANNERS[settlementType] || SETTLEMENT_LAYOUT_PLANNERS[SETTLEMENT_TYPES.VILLAGE];
   const prosperityState = normalizeProsperityState(config.prosperityState || PROSPERITY_STATES.FLOURISHING);
@@ -21095,13 +22297,27 @@ export function generateProceduralSettlementSpec(config = {}) {
     z: Number(config.worldPos?.z ?? 0),
   };
 
+  const l0HubAnchors = collectActiveL0HubExclusionAnchors(
+    { ...config, id, worldPos },
+    macroGraphRef,
+    config.knownSettlements || null
+  );
+  const matchedProximityHub = l0HubAnchors.find(
+    (anc) => Math.hypot(worldPos.x - anc.x, worldPos.z - anc.z) < anc.radiusM
+  ) || null;
+  const effectiveL0HubId = canonicalHubId || (matchedProximityHub ? matchedProximityHub.hubId : null);
+  const usesHandcraftedL0SitePlan = Boolean(effectiveL0HubId) && !forceLegacyL0ProceduralBuildings;
+
   const siteGeo =
     config.siteGeo ||
     (macroGraphRef
       ? analyzeCausalSiteGeography(macroGraphRef, worldPos.x, worldPos.z, planner.footprintRadius)
       : null);
 
-  const isRoyalCapitalFlag = Boolean(config.isRoyalCapital ?? (settlementType === SETTLEMENT_TYPES.GRAND_CITY));
+  const isRoyalCapitalFlag = Boolean(
+    config.isRoyalCapital ??
+      (settlementType === SETTLEMENT_TYPES.GRAND_CITY || (effectiveL0HubId && effectiveL0HubId !== 'hub_grand_freeport'))
+  );
   const layout = planner.generateLayout(polity, prosperityState, seed, {
     initialProsperityState,
     rebuildInvestmentsCount,
@@ -21112,7 +22328,41 @@ export function generateProceduralSettlementSpec(config = {}) {
     siteGeo,
     subtype: config.subtype || null,
     isRoyalCapital: isRoyalCapitalFlag,
+    l0HubAnchors,
+    worldOriginX: worldPos.x,
+    worldOriginZ: worldPos.z,
+    forceLegacyL0ProceduralBuildings,
   });
+
+  if (usesHandcraftedL0SitePlan) {
+    // Suppress all legacy procedural core buildings, cloned grey domes, flat-top boxes, and central monoliths
+    // inside the L0 core boundary while keeping terrain flattening metadata and outer road connections intact!
+    layout.lots = [];
+    layout.buildingCount = 0;
+    layout.coreZone = null;
+    layout.defenses = [];
+    layout.decorProps = [];
+    layout.dioramaActorSpawns = [];
+    layout.localExclusionBoxes = [];
+    const anchorSpec = effectiveL0HubId ? GRAND_HUB_ANCHORS[effectiveL0HubId] : null;
+    if (anchorSpec?.localBounds) {
+      const lb = anchorSpec.localBounds;
+      layout.footprintRadius = Math.max(
+        layout.footprintRadius || 80,
+        Math.round(Math.max(Math.abs(lb.maxX), Math.abs(lb.maxZ)))
+      );
+      if (layout.walkableFloors.length === 0) {
+        layout.walkableFloors.push({
+          minX: lb.minX,
+          maxX: lb.maxX,
+          minZ: lb.minZ,
+          maxZ: lb.maxZ,
+          y: 0,
+          label: anchorSpec.nameZh || 'L0核心主城台地',
+        });
+      }
+    }
+  }
   const fiscal = polity.computeTaxAndTariffRevenue(planner.tier, prosperityState);
   const garrison = polity.computeLegionGarrison(settlementType, planner.tier, prosperityState);
 
@@ -21170,6 +22420,9 @@ export function generateProceduralSettlementSpec(config = {}) {
     planningTier: layout.planningTier,
     urbanScaleTier: layout.urbanScaleTier || planner.urbanScaleTier,
     isRoyalCapital: Boolean(config.isRoyalCapital ?? (settlementType === SETTLEMENT_TYPES.GRAND_CITY)),
+    canonicalHubId: effectiveL0HubId,
+    usesHandcraftedL0SitePlan,
+    l0SuppressionRadiusM: effectiveL0HubId ? getL0HubSuppressionRadiusM(effectiveL0HubId) : 0,
     subtype: config.subtype || null,
     causalGeography: siteGeo
       ? {
@@ -21280,11 +22533,30 @@ export function generateProceduralSettlementSpec(config = {}) {
     });
   }
   spec.wealthAndDecayZoning = layout.wealthAndDecayZoning || null;
-  spec.worldExclusionBoxes = buildWorldExclusionBoxesForSpec(spec);
-  spec.guildHalls = buildWorldGuildHallsForSpec(spec);
-  spec.diegeticServiceAnchors = planSettlementDiegeticServiceAnchors(spec);
+  spec.streetGreenery = usesHandcraftedL0SitePlan
+    ? { trees: [], hedges: [], flowerBoxes: [], lanterns: [], benches: [] }
+    : planOuterTownStreetscapeGreenery(spec, polity, l0HubAnchors);
+  spec.worldExclusionBoxes = usesHandcraftedL0SitePlan ? [] : buildWorldExclusionBoxesForSpec(spec);
+  spec.guildHalls = usesHandcraftedL0SitePlan ? [] : buildWorldGuildHallsForSpec(spec);
+  spec.diegeticServiceAnchors = usesHandcraftedL0SitePlan ? [] : planSettlementDiegeticServiceAnchors(spec);
   GLOBAL_SETTLEMENT_DIEGETIC_SERVICE_REGISTRY.registerSettlementAnchors(spec.id, spec.diegeticServiceAnchors);
   spec.outwardTerritoryApron = planOutwardFactionTerritoryApron(spec, polity, macroGraphRef, terrainSampler);
+  if (usesHandcraftedL0SitePlan && spec.outwardTerritoryApron) {
+    // Keep outer L1/L2 road connections outside the L0 core radius while suppressing inner core clutter
+    const suppressR = getL0HubSuppressionRadiusM(effectiveL0HubId);
+    spec.outwardTerritoryApron.milestonePillars = (spec.outwardTerritoryApron.milestonePillars || []).filter(
+      (mp) => Math.hypot(mp.x, mp.z) >= suppressR
+    );
+    spec.outwardTerritoryApron.suburbanFeatures = (spec.outwardTerritoryApron.suburbanFeatures || []).filter(
+      (sf) => Math.hypot(sf.x, sf.z) >= suppressR
+    );
+    spec.outwardTerritoryApron.milestonePillarCount = spec.outwardTerritoryApron.milestonePillars.length;
+    spec.outwardTerritoryApron.suburbanFeatureCount = spec.outwardTerritoryApron.suburbanFeatures.length;
+    spec.outwardTerritoryApron.totalElementCount =
+      (spec.outwardTerritoryApron.gateApproachAprons?.length || 0) +
+      spec.outwardTerritoryApron.milestonePillarCount +
+      spec.outwardTerritoryApron.suburbanFeatureCount;
+  }
   Object.defineProperty(spec, 'buildingPhysicsPayloads', {
     enumerable: false,
     configurable: true,
@@ -21296,7 +22568,75 @@ export function generateProceduralSettlementSpec(config = {}) {
 }
 
 export function buildProceduralSettlement3D(specOrConfig, options = {}) {
-  const spec = specOrConfig.layout ? specOrConfig : generateProceduralSettlementSpec({ ...specOrConfig, ...options });
+  let spec;
+  if (specOrConfig.layout) {
+    if (options.forceLegacyL0ProceduralBuildings === true && specOrConfig.usesHandcraftedL0SitePlan) {
+      spec = generateProceduralSettlementSpec({
+        ...specOrConfig,
+        ...options,
+        forceLegacyL0ProceduralBuildings: true,
+      });
+    } else {
+      spec = specOrConfig;
+    }
+  } else {
+    spec = generateProceduralSettlementSpec({ ...specOrConfig, ...options });
+  }
+
+  if (spec.usesHandcraftedL0SitePlan && options.forceLegacyL0ProceduralBuildings !== true) {
+    const root = new THREE.Group();
+    root.name = `procedural_settlement_${spec.id}`;
+    root.position.set(spec.worldPos.x, spec.worldPos.y, spec.worldPos.z);
+    const actorsGroup = new THREE.Group();
+    actorsGroup.name = 'settlement_diorama_actors';
+    root.add(actorsGroup);
+    root.userData.settlementSpec = spec;
+    root.userData.usesHandcraftedL0SitePlan = true;
+    root.userData.canonicalHubId = spec.canonicalHubId;
+    root.userData.dioramaActors = [];
+    root.userData.kineticAccents = [];
+    root.userData.worldExclusionBoxes = [];
+    root.userData.guildHalls = [];
+    root.userData.diegeticServiceAnchors = [];
+    root.userData.streetGreenery = spec.streetGreenery;
+    Object.defineProperty(root.userData, 'buildingPhysicsPayloads', {
+      enumerable: false,
+      configurable: true,
+      get() {
+        return [];
+      },
+    });
+    root.userData.metrics = {
+      buildTimeMs: 0,
+      totalTriangles: 0,
+      buildingCount: 0,
+      usesHandcraftedL0SitePlan: true,
+      canonicalHubId: spec.canonicalHubId,
+      activationRadius: spec.activationRadius,
+      moduleInstanceCount: 0,
+      dioramaActorCount: 0,
+      exclusionBoxCount: 0,
+      foundationSkirtDepthM: FOUNDATION_SKIRT_DEPTH_M,
+      prosperityState: spec.prosperityState,
+      polityId: spec.polityId,
+      settlementType: spec.settlementType,
+      morphologyId: spec.morphologyId,
+      planningTier: spec.planningTier,
+      reconstructionState: spec.reconstructionState,
+    };
+    return {
+      group: root,
+      spec,
+      dioramaActors: [],
+      kineticAccents: [],
+      actorsGroup,
+      worldExclusionBoxes: [],
+      guildHalls: [],
+      buildTimeMs: 0,
+      totalTriangles: 0,
+      moduleInstanceCount: 0,
+    };
+  }
   const pool = options.pool || GLOBAL_ARCHITECTURAL_PROTOTYPE_POOL;
   if (options.prewarmPrototypes !== false) {
     pool.prewarmSettlementSpec(spec);
@@ -21605,6 +22945,44 @@ export function buildProceduralSettlement3D(specOrConfig, options = {}) {
   }
   root.add(serviceGroup);
   root.userData.diegeticServiceAnchors = spec.diegeticServiceAnchors;
+
+  // Instantiate 3D micro-voxel outer-town streetscape greenery & street furniture
+  if (!spec.streetGreenery) {
+    spec.streetGreenery = planOuterTownStreetscapeGreenery(spec, polityObj, []);
+  }
+  const greeneryGroup = new THREE.Group();
+  greeneryGroup.name = 'settlement_street_greenery';
+  const greeneryLists = [
+    spec.streetGreenery.trees || [],
+    spec.streetGreenery.hedges || [],
+    spec.streetGreenery.flowerBoxes || [],
+    spec.streetGreenery.lanterns || [],
+    spec.streetGreenery.benches || [],
+  ];
+  for (let gIdx = 0; gIdx < greeneryLists.length; gIdx++) {
+    const list = greeneryLists[gIdx];
+    for (let i = 0; i < list.length; i++) {
+      const item = list[i];
+      const gRes = attachPooledModuleInstance(
+        greeneryGroup,
+        pool,
+        polityId,
+        item.role,
+        prosperityState,
+        i & 1,
+        { x: item.x, y: item.y || 0, z: item.z },
+        item.yaw || 0,
+        materials,
+        null
+      );
+      gRes.node.name = item.id;
+      gRes.node.userData.streetGreeneryItem = item;
+      totalTriangles += gRes.triCount;
+      moduleInstanceCount++;
+    }
+  }
+  root.add(greeneryGroup);
+  root.userData.streetGreenery = spec.streetGreenery;
 
   const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const buildTimeMs = Number((t1 - t0).toFixed(3));
@@ -22030,7 +23408,7 @@ const SPECIALIZED_COUNTER_ROLE_CONFIG = Object.freeze({
 });
 
 export function planSettlementDiegeticServiceAnchors(spec) {
-  if (!spec || !spec.layout || !Array.isArray(spec.layout.lots)) return [];
+  if (!spec || !spec.layout || spec.usesHandcraftedL0SitePlan || !Array.isArray(spec.layout.lots)) return [];
   const lots = spec.layout.lots;
   const lotGroundings = spec.grounding?.lotGroundings || [];
   const anchors = [];
@@ -22716,7 +24094,7 @@ function compileSingleRolePlacementPhysics(spec, entryId, roleId, localX, localY
 }
 
 export function compileSettlementBuildingPhysicsPayloads(spec, options = {}) {
-  if (!spec || !spec.layout) return [];
+  if (!spec || !spec.layout || (spec.usesHandcraftedL0SitePlan && options.forceLegacyL0ProceduralBuildings !== true)) return [];
   const includeDefenses = options.includeDefenses !== false;
   const includeCoreZone = options.includeCoreZone !== false;
   const includeProps = Boolean(options.includeProps);
@@ -22900,6 +24278,15 @@ export const CONTINENT_SETTLEMENT_DOMAIN_HALF_M = 1250;
 export const MIN_ROYAL_CAPITAL_SEPARATION_M = 740;
 export const MIN_MAJOR_TOWN_SEPARATION_M = 268;
 
+const CANONICAL_POLITY_CAPITAL_HUB_IDS = Object.freeze({
+  [KINGDOM_POLITY_IDS.MORNINGSTAR]: 'capital_morningstar_dawncrest',
+  [KINGDOM_POLITY_IDS.COPPERANVIL]: 'capital_copperanvil_ironvein',
+  [KINGDOM_POLITY_IDS.EMERALD_BOUGH]: 'capital_emeraldbough_whitebirch',
+  [KINGDOM_POLITY_IDS.IRONTHORN]: 'capital_ironthorn_frostgate',
+});
+
+const DEFAULT_FREEPORT_FALLBACK_POS = Object.freeze({ x: -138, y: 8.75, z: 643 });
+
 const POLITY_PLACE_LEXICON = Object.freeze({
   [KINGDOM_POLITY_IDS.MORNINGSTAR]: {
     prefixesZh: ['晨辉', '白鹿', '狮鹫', '金穗', '圣冠', '晴川', '玫瑰', '银溪', '暖湾', '麦浪', '圣钟', '鸥港'],
@@ -22966,6 +24353,11 @@ function buildBuiltin96FarSettlementSeedCatalog() {
     for (const fa of KNOWN_FIXED_QUEST_ANCHORS) {
       const minAnchorDist = (fa.radius || 54) + radius + (isMajorSettlementType(sType) ? 38 : 20);
       if (Math.hypot(wx - fa.x, wz - fa.z) < minAnchorDist) return false;
+    }
+    if (sType !== SETTLEMENT_TYPES.GRAND_CITY) {
+      if (Math.hypot(wx - DEFAULT_FREEPORT_FALLBACK_POS.x, wz - DEFAULT_FREEPORT_FALLBACK_POS.z) < L0_FREEPORT_PROCEDURAL_SUPPRESSION_RADIUS_M + radius + 16) {
+        return false;
+      }
     }
     const isCap = sType === SETTLEMENT_TYPES.GRAND_CITY;
     const isMaj = isMajorSettlementType(sType);
@@ -23067,6 +24459,9 @@ function buildBuiltin96FarSettlementSeedCatalog() {
       const cycleNum = sSlot >= lex.prefixesZh.length ? `${Math.floor(sSlot / lex.prefixesZh.length) + 1}号` : '';
       const suffix = TYPE_SUFFIX_LEXICON[settlementType];
       const entry = Object.freeze({
+        id: sSlot === 0 ? CANONICAL_POLITY_CAPITAL_HUB_IDS[polity.id] : undefined,
+        isRoyalCapital: sSlot === 0,
+        isCanonicalMacroAnchor: sSlot === 0,
         catalogIndex: placed.length + 1,
         politySlotIndex: sSlot,
         polityId: polity.id,
@@ -23149,6 +24544,7 @@ export class ContinentKingdomDirector3D {
     this.loadRadiusM = Number(options.loadRadiusM ?? 220.0);
     this.unloadRadiusM = Number(options.unloadRadiusM ?? 295.0);
     this.prewarmPool = options.prewarmPool !== false;
+    this.forceLegacyL0ProceduralBuildings = options.forceLegacyL0ProceduralBuildings === true;
     this.onSettlementProsperityChanged = typeof options.onSettlementProsperityChanged === 'function'
       ? options.onSettlementProsperityChanged
       : null;
@@ -23205,14 +24601,26 @@ export class ContinentKingdomDirector3D {
     }
 
     const anchors = KNOWN_FIXED_QUEST_ANCHORS.map((a) => ({ ...a }));
+    const l0Anchors = collectActiveL0HubExclusionAnchors({}, this.macroGraph, null);
+    for (const l0 of l0Anchors) {
+      anchors.push({
+        id: l0.hubId,
+        canonicalHubId: l0.hubId,
+        x: l0.x,
+        z: l0.z,
+        radius: l0.radiusM,
+      });
+    }
     if (this.macroGraph && Array.isArray(this.macroGraph.anchors)) {
       for (const ma of this.macroGraph.anchors) {
         if (ma && ma.id && macroCanonicalSettlementIds.has(ma.id)) continue;
+        const cHub = resolveCanonicalHubId(ma?.hubId || ma?.canonicalHubId || ma?.id);
         anchors.push({
           id: ma.id,
+          canonicalHubId: cHub,
           x: ma.x,
           z: ma.z,
-          radius: Math.max(ma.blendRadius || 0, ma.radius || 56),
+          radius: Math.max(cHub ? getL0HubSuppressionRadiusM(cHub) : 0, ma.blendRadius || 0, ma.radius || 56),
         });
       }
     }
@@ -23328,16 +24736,20 @@ export class ContinentKingdomDirector3D {
     };
   }
 
-  _isCandidatePositionClear(wx, wz, footprintRadius, settlementType = SETTLEMENT_TYPES.VILLAGE, isRoyalCapital = false) {
+  _isCandidatePositionClear(wx, wz, footprintRadius, settlementType = SETTLEMENT_TYPES.VILLAGE, isRoyalCapital = false, selfId = null) {
     const worldBound = CONTINENT_SETTLEMENT_DOMAIN_HALF_M;
     if (Math.abs(wx) > worldBound || Math.abs(wz) > worldBound) return false;
 
+    const selfCanonicalHub = resolveCanonicalHubId(selfId);
     const sType = normalizeSettlementType(settlementType);
     const isCap = Boolean(isRoyalCapital || sType === SETTLEMENT_TYPES.GRAND_CITY);
     const isMaj = isMajorSettlementType(sType);
     const anchorBuffer = isMaj ? 22.0 : 14.0;
 
     for (const fa of this.fixedAnchors) {
+      const faHub = fa.canonicalHubId || resolveCanonicalHubId(fa.id);
+      if (selfCanonicalHub && faHub === selfCanonicalHub) continue;
+      if (selfId && fa.id === selfId) continue;
       const minSep = (fa.radius || 54) + footprintRadius + anchorBuffer;
       if (Math.hypot(wx - fa.x, wz - fa.z) < minSep) {
         return false;
@@ -23368,6 +24780,31 @@ export class ContinentKingdomDirector3D {
 
     const roster = [];
     const perPolityCount = new Map(KINGDOM_POLITIES.map((p) => [p.id, 0]));
+
+    // Phase A0: Anchor L0 Grand Neutral Freeport (`hub_grand_freeport`) if present on macroGraph so all 5 L0 hubs exist in director
+    const freeportAnchors = collectActiveL0HubExclusionAnchors({}, this.macroGraph, null).filter(
+      (a) => a.hubId === 'hub_grand_freeport'
+    );
+    if (freeportAnchors.length > 0 && !placements.some((p) => resolveCanonicalHubId(p?.id) === 'hub_grand_freeport')) {
+      const fp = freeportAnchors[0];
+      const fpSpec = GRAND_HUB_ANCHORS.hub_grand_freeport;
+      roster.push({
+        id: 'hub_grand_freeport',
+        name: fpSpec.nameZh,
+        nameEn: fpSpec.nameEn,
+        polityId: KINGDOM_POLITY_IDS.MORNINGSTAR,
+        settlementType: SETTLEMENT_TYPES.GRAND_CITY,
+        subtype: 'harbor_town',
+        isRoyalCapital: false,
+        prosperityState: PROSPERITY_STATES.PROSPEROUS,
+        morphologyId: URBAN_PLAN_MORPHOLOGY_IDS.CANAL_HARBOR_QUAYSIDE,
+        planningTier: URBAN_PLANNING_TIERS.HIGH_PLANNED,
+        x: Math.round(fp.x),
+        y: Math.max(MIN_SAFE_COASTAL_BUILDING_Y, Number(fp.y ?? 8.75)),
+        z: Math.round(fp.z),
+        isCanonicalMacroAnchor: true,
+      });
+    }
 
     // Phase A: Anchor ALL 20 official MacroWorldGraph causal settlements (4 Capitals + 6 Medium Towns + 10 Villages)
     for (let i = 0; i < placements.length && roster.length < this.targetSettlementCount; i++) {
@@ -23487,7 +24924,11 @@ export class ContinentKingdomDirector3D {
     const suitOpts = { allowWaterfrontEdge: isHarbor };
 
     if (rec.isCanonicalMacroAnchor && Number.isFinite(rec.x) && Number.isFinite(rec.z)) {
-      if (this._isCandidatePositionClear(rec.x, rec.z, radius, rec.settlementType, rec.isRoyalCapital)) {
+      if (resolveCanonicalHubId(rec.id)) {
+        const siteL0 = this._evaluateSiteFootprintSuitability(rec.x, rec.z, radius, { allowWaterfrontEdge: true });
+        return { x: rec.x, y: Math.max(MIN_SAFE_COASTAL_BUILDING_Y, rec.y ?? siteL0?.y ?? 6.5), z: rec.z };
+      }
+      if (this._isCandidatePositionClear(rec.x, rec.z, radius, rec.settlementType, rec.isRoyalCapital, rec.id)) {
         const site = this._evaluateSiteFootprintSuitability(rec.x, rec.z, radius, { allowWaterfrontEdge: true });
         if (site) {
           return { x: rec.x, y: Math.max(MIN_SAFE_COASTAL_BUILDING_Y, rec.y ?? site.y), z: rec.z };
@@ -23620,7 +25061,26 @@ export class ContinentKingdomDirector3D {
       if (causalRoster && causalRoster.length > 0) {
         seedRecords = causalRoster;
       } else if (this.targetSettlementCount <= BUILTIN_96_SETTLEMENT_SEED_CATALOG.length) {
-        seedRecords = BUILTIN_96_SETTLEMENT_SEED_CATALOG.slice(0, this.targetSettlementCount);
+        const fpSpec = GRAND_HUB_ANCHORS.hub_grand_freeport;
+        const withFreeport = [
+          {
+            id: 'hub_grand_freeport',
+            name: fpSpec.nameZh,
+            nameEn: fpSpec.nameEn,
+            polityId: KINGDOM_POLITY_IDS.MORNINGSTAR,
+            settlementType: SETTLEMENT_TYPES.GRAND_CITY,
+            subtype: 'harbor_town',
+            isRoyalCapital: false,
+            isCanonicalMacroAnchor: true,
+            prosperityState: PROSPERITY_STATES.PROSPEROUS,
+            morphologyId: URBAN_PLAN_MORPHOLOGY_IDS.CANAL_HARBOR_QUAYSIDE,
+            x: DEFAULT_FREEPORT_FALLBACK_POS.x,
+            y: DEFAULT_FREEPORT_FALLBACK_POS.y,
+            z: DEFAULT_FREEPORT_FALLBACK_POS.z,
+          },
+          ...BUILTIN_96_SETTLEMENT_SEED_CATALOG,
+        ];
+        seedRecords = withFreeport.slice(0, this.targetSettlementCount);
       } else {
         seedRecords = [...BUILTIN_96_SETTLEMENT_SEED_CATALOG];
         while (seedRecords.length < this.targetSettlementCount) {
@@ -23705,12 +25165,25 @@ export class ContinentKingdomDirector3D {
         seed: `${this.seed}::${settlementId}`,
         worldPos: chosenPos,
         siteGeo,
-        discovered: Boolean(rec.isRoyalCapital || settlementType === SETTLEMENT_TYPES.GRAND_CITY),
+        discovered: Boolean(rec.isRoyalCapital || settlementType === SETTLEMENT_TYPES.GRAND_CITY || resolveCanonicalHubId(settlementId)),
         macroGraph: this.macroGraph,
+        knownSettlements: this.settlements,
+        forceLegacyL0ProceduralBuildings: this.forceLegacyL0ProceduralBuildings,
       });
 
       this.settlements.push(spec);
       this.settlementMap.set(spec.id, spec);
+      if (spec.canonicalHubId) {
+        this.settlementMap.set(spec.canonicalHubId, spec);
+        const hubAnchor = GRAND_HUB_ANCHORS[spec.canonicalHubId];
+        if (Array.isArray(hubAnchor?.legacyIds)) {
+          for (const legId of hubAnchor.legacyIds) {
+            if (!this.settlementMap.has(legId)) {
+              this.settlementMap.set(legId, spec);
+            }
+          }
+        }
+      }
       this.serviceRegistry.registerSettlementAnchors(spec.id, spec.diegeticServiceAnchors || []);
       this._registerIntoGlobalRegistry(spec);
     }
@@ -23772,7 +25245,8 @@ export class ContinentKingdomDirector3D {
   }
 
   instantiateSettlement3D(settlementId) {
-    const spec = this.settlementMap.get(settlementId);
+    const canonical = resolveCanonicalHubId(settlementId);
+    const spec = this.settlementMap.get(settlementId) || (canonical ? this.settlementMap.get(canonical) : null);
     if (!spec) {
       throw new Error(`[ContinentKingdomDirector3D] Unknown settlementId: ${settlementId}`);
     }
@@ -23785,6 +25259,7 @@ export class ContinentKingdomDirector3D {
       macroGraph: this.macroGraph,
       pbrMaterial: this.pbrMaterial,
       emissiveMaterial: this.emissiveMaterial,
+      forceLegacyL0ProceduralBuildings: this.forceLegacyL0ProceduralBuildings,
     });
     this.rootGroup.add(built.group);
     this.loadedInstances.set(settlementId, built);

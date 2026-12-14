@@ -1,7 +1,7 @@
 /**
  * @file src/network/index.js
- * Public ESM barrel for the modular V19 / Wave 8 host-authoritative multiplayer stack
- * (WP-05-08 & W8-B6-05).
+ * Public ESM barrel for the modular V19 / Wave 8 Dual-Realm host-authoritative
+ * multiplayer stack (WP-05-08, W8-B6-05, & W8-B7-03).
  */
 
 export {
@@ -51,11 +51,13 @@ export {
 } from './RegionSubscriptionManager.js';
 
 export {
+  PRIVATE_OUTER_WORLD_INVITE_REQUIRED_CODE,
   VALID_ECONOMY_TRUST_CIRCLES,
   VALID_PASSPORT_CARRY_MODES,
   VISUAL_FALLBACK_PLACEHOLDER_ASSET_ID,
   CANONICAL_ACTOR_COLLISION_CAPSULE,
   DEFAULT_PASSPORT_ADMISSION_POLICY,
+  resolveNetworkZonePolicy,
   isNewcomerCompanionCarryMode,
   createDefaultWorldDescriptor,
   normalizePassportAdmissionPolicy,
@@ -67,6 +69,13 @@ export {
   TravelReceiptLedger,
   applyTravelReceiptToPassportIdempotent,
 } from './WorldJoinHandshake.js';
+
+export {
+  CANONICAL_SHARED_HUB_SHARD_KEYS,
+  SharedHubPresenceChannel,
+  resolveSharedHubShardKey,
+  sanitizeExhibitProvenanceSummary,
+} from './SharedHubPresenceChannel.js';
 
 export { HostAuthoritativeSession } from './HostAuthoritativeSession.js';
 

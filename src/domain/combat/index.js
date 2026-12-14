@@ -1,15 +1,58 @@
 /**
  * @file src/domain/combat/index.js
- * Public barrel exports for the authoritative D&D 5e combat domain service.
+ * Authoritative combat domain exports: CombatService, TurnProgressionCoordinator,
+ * CrystalSkillModificationService (Aether Prism Socket & 22-Class Resonance Ultimates),
+ * and canonical meter/cell tactical conversion utilities.
  */
 
 export { CombatService, createCombatService } from './CombatService.js';
+export {
+  AETHER_PRISMS_BY_ID,
+  AETHER_PRISM_CATALOG,
+  ACTIVE_RESONANCE_EVENT_GAINS,
+  CANONICAL_CLASS_IDS_22,
+  CLASS_ID_ALIASES,
+  CLASS_ULTIMATES_BY_ACTION_ID,
+  CLASS_ULTIMATES_BY_CLASS_ID,
+  CLASS_ULTIMATE_SKILLS_22,
+  CrystalSkillModificationService,
+  DEFAULT_ULTIMATE_RESONANCE_COST,
+  MAX_MECHANIC_SUBLINK_DEPTH,
+  MAX_PRISM_LINK_DEPTH,
+  MAX_PRISM_SOCKETS_PER_ITEM,
+  MAX_RICOCHET_BOUNCES,
+  MIN_PRISM_SOCKETS_PER_ITEM,
+  PASSIVE_REJECTED_RESONANCE_EVENTS,
+  PRISM_COMPATIBLE_EQUIPMENT_TYPES,
+  PRISM_DIMENSIONS,
+  PRISM_ELEMENT_SHIFT_TYPES,
+  PRISM_SHAPE_MORPH_TYPES,
+  PRISM_SOCKET_LIMITS,
+  RESONANCE_GAUGE_MAX,
+  RESONANCE_GAUGE_RESOURCE_KEY,
+  clampPrismModifiersToV19Caps,
+  compileModifiedSkill,
+  configureEquipmentPrismSockets,
+  createCrystalSkillModificationService,
+  executeClassUltimate,
+  executeCrystalModifiedSkill,
+  getClassUltimateSkill,
+  getResonanceGauge,
+  isPrismAvailableInWorld,
+  normalizePrismEquipmentType,
+  partitionConservedEnergy,
+  recordTacticalResonanceEvent,
+  resolveAvailablePrismsForWorld,
+  resolveBoundedPrismLinkChain,
+  resolveCanonicalClassId,
+  validatePrismSocketLoadout,
+} from './CrystalSkillModificationService.js';
 export {
   TurnProgressionCoordinator,
   createTurnProgressionCoordinator,
   TURN_PHASES,
   TURN_ADVANCE_CODES,
-  formatCanonicalTurnId
+  formatCanonicalTurnId,
 } from '../../combat/TurnProgressionCoordinator.js';
 export {
   BG3CombatEngine,
@@ -21,5 +64,5 @@ export {
   tacticalFeetToMeters,
   metersToTacticalCells,
   tacticalCellsToMeters,
-  syncCombatantMovementBudget
+  syncCombatantMovementBudget,
 } from '../../rules/DnD5eCombatAndSpells.js';

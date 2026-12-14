@@ -43,6 +43,7 @@ import {
   normalizeRealmOrSubterraneanFactionId,
   assertZeroHiddenStandingLeakInUiPayload,
 } from '../factions/FactionTerritoriesAndDiplomacy.js';
+import { resolveCanonicalHubId } from '../core/GrandHubTopologySpec.js';
 
 /* ============================================================================
  * 0. CONSTANTS, DETERMINISTIC RNG, FBM NOISE & GEOMETRY TRANSFORMS
@@ -2380,7 +2381,7 @@ export const NEUTRAL_FACTION_CATALOG = Object.freeze({
   neutral_clockwork_relic_expedition: Object.freeze({
     id: 'neutral_clockwork_relic_expedition',
     nameZh: '秘银发条考古勘探团',
-    nameEn: 'Mithril-Clockwork Relic Expedition',
+    nameEn: 'Veinsilver-Clockwork Relic Expedition',
     preferredMacroZones: Object.freeze(['alluvial_plain', 'high_plateau', 'rolling_hills']),
     preferredBiomes: Object.freeze(['broken_badlands', 'highland_meadow', 'autumn_oak_wood']),
     outskirtsRadiusM: 32.0,
@@ -2709,25 +2710,25 @@ export const NEUTRAL_V18_SYMBIOTIC_FACILITIES = Object.freeze({
     id: 'mandrake_soundproof_greenhouse_and_barometz_trellis',
     factionId: 'neutral_druidic_grove_circle',
     sagaRef: 'saga_07_mandrake_midnight_choir_earmuffs',
-    nameZh: '微体素玻璃木骨曼德拉草隔音培育温室与巴罗梅茨果藤花架',
+    nameZh: '隔音育苗温室',
   }),
   three_tier_slime_water_trough_and_spiral_alembic: Object.freeze({
     id: 'three_tier_slime_water_trough_and_spiral_alembic',
     factionId: 'neutral_mistfen_apothecary_coven',
     sagaRef: 'saga_09_slime_aqueduct_purification_project',
-    nameZh: '三阶史莱姆活体净水石槽与螺旋蒸馏铜釜台',
+    nameZh: '净水蒸馏石槽',
   }),
   brass_geared_labyrinth_elevator_and_relic_assay_bench: Object.freeze({
     id: 'brass_geared_labyrinth_elevator_and_relic_assay_bench',
     factionId: 'neutral_clockwork_relic_expedition',
     sagaRef: 'labyrinth_vertical_shaft_survey',
-    nameZh: '直通地下迷宫层的黄铜齿轮升降吊篮竖井架与未鉴定遗物勘验台',
+    nameZh: '齿轮升降勘验台',
   }),
   anti_mimic_chain_assay_pavilion_and_camel_spice_platform: Object.freeze({
     id: 'anti_mimic_chain_assay_pavilion_and_camel_spice_platform',
     factionId: 'neutral_free_caravan_harbor_league',
     sagaRef: 'saga_04_greysail_mimic_smuggling_case',
-    nameZh: '防宝箱怪混入的铁链验银亭与双峰驼香料装卸月台',
+    nameZh: '铁链验银月台',
   }),
   almiraj_courier_warm_stone_niche: Object.freeze({
     id: 'almiraj_courier_warm_stone_niche',
@@ -5508,6 +5509,126 @@ export class NeutralEnclaveDirector3D {
     this._solveCausalPlacements();
   }
 
+  _collectL0MasterplanHubSuppressionAnchors() {
+    const anchors = [];
+    const seen = new Set();
+    const pushHub = (rawId, x, z) => {
+      const canonicalId = resolveCanonicalHubId(rawId);
+      if (!canonicalId) return;
+      const nx = Number(x);
+      const nz = Number(z);
+      if (!Number.isFinite(nx) || !Number.isFinite(nz)) return;
+      const key = `${canonicalId}:${Math.round(nx)}:${Math.round(nz)}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      anchors.push({
+        hubId: canonicalId,
+        x: nx,
+        z: nz,
+        suppressRadiusM: canonicalId === 'hub_grand_freeport' ? 185.0 : 130.0,
+      });
+    };
+
+    const g = this.macroGraph;
+    if (g?.hubTopology && typeof g.hubTopology.listHubs === 'function') {
+      for (const h of g.hubTopology.listHubs()) {
+        if (h?.worldOrigin) pushHub(h.hubId, h.worldOrigin.x, h.worldOrigin.z);
+      }
+    }
+    if (g?._freeportSite) {
+      pushHub('hub_grand_freeport', g._freeportSite.x, g._freeportSite.z);
+    }
+    if (g?.anchorMap && typeof g.anchorMap.get === 'function') {
+      for (const [k, hit] of g.anchorMap.entries()) {
+        if (hit) pushHub(hit.hubId || k, hit.x ?? hit.worldPos?.x, hit.z ?? hit.worldPos?.z);
+      }
+    }
+    for (const e of g?.neutralFactionEnclaves || []) {
+      pushHub(e?.hubId || e?.canonicalHubId || e?.id || e?.enclaveId, e?.x ?? e?.center?.x, e?.z ?? e?.center?.z);
+    }
+    const macroSets = typeof g?.getMacroSettlementPlacements === 'function'
+      ? g.getMacroSettlementPlacements()
+      : (g?.macroSettlementPlacements || g?.settlements || []);
+    for (const s of macroSets) {
+      pushHub(s?.hubId || s?.canonicalHubId || s?.id, s?.worldPos?.x ?? s?.x, s?.worldPos?.z ?? s?.z);
+    }
+    for (const ma of g?.anchors || []) {
+      pushHub(ma?.hubId || ma?.canonicalHubId || ma?.id, ma?.x, ma?.z);
+    }
+    for (const s of this.externalSettlements || []) {
+      pushHub(s?.hubId || s?.canonicalHubId || s?.id, s?.worldPos?.x ?? s?.x, s?.worldPos?.z ?? s?.z);
+    }
+    return anchors;
+  }
+
+  _resolveSuppressedL0HubForSite(site) {
+    if (!site) return null;
+    const directHub = resolveCanonicalHubId(
+      site.hubId || site.canonicalHubId || site.enclaveId || site.id || site.siteId || ''
+    );
+    if (directHub) return directHub;
+
+    const sx = Number(site.x ?? site.worldPos?.x);
+    const sz = Number(site.z ?? site.worldPos?.z);
+    if (!Number.isFinite(sx) || !Number.isFinite(sz)) return null;
+
+    const anchors = this._l0SuppressionAnchors || (this._l0SuppressionAnchors = this._collectL0MasterplanHubSuppressionAnchors());
+    for (let i = 0; i < anchors.length; i++) {
+      const a = anchors[i];
+      if (Math.hypot(sx - a.x, sz - a.z) <= a.suppressRadiusM) {
+        return a.hubId;
+      }
+    }
+    return null;
+  }
+
+  _registerFreeportDiplomacyAliasIfNeeded() {
+    const fpList = this.macroGraph?.neutralFactionEnclaves || [];
+    const fpMacro = fpList.find(
+      (e) => resolveCanonicalHubId(e?.hubId || e?.id || e?.enclaveId) === 'hub_grand_freeport'
+    );
+    const baseCaravan =
+      this.enclaves.find((e) => e.factionId === 'neutral_free_caravan_harbor_league') || null;
+    const factionSpec = NEUTRAL_FACTION_CATALOG.neutral_free_caravan_harbor_league;
+    if (!factionSpec) return;
+
+    const aliasRecord = {
+      id: 'enclave_caravan_greysail_cove_port',
+      enclaveId: 'enclave_caravan_greysail_cove_port',
+      siteId: 'enclave_caravan_greysail_cove_port',
+      hubId: 'hub_grand_freeport',
+      siteKind: 'neutral_enclave',
+      archetypeId: baseCaravan?.archetypeId || 'neutral_coastline_trade_factoria',
+      className: baseCaravan?.className || 'NeutralCoastlineTradeFactoria',
+      nameZh: fpMacro?.nameZh || '灰帆大自由港',
+      nameEn: fpMacro?.nameEn || 'Greysail Grand Freeport',
+      factionId: 'neutral_free_caravan_harbor_league',
+      factionNameZh: factionSpec.nameZh,
+      archetype: baseCaravan?.archetype || null,
+      x: Number(fpMacro?.x ?? 0),
+      y: Number(fpMacro?.y ?? 8.75),
+      z: Number(fpMacro?.z ?? 643),
+      yawRad: 0,
+      spanX: 220,
+      spanZ: 180,
+      radius: 110,
+      footprintRadius: 110,
+      outskirtsRadiusM: 110,
+      macroZone: fpMacro?.macroZone || 'ocean_coast',
+      biome: fpMacro?.biome || 'coastal_sandstone',
+      isSuppressedByL0Masterplan: true,
+      suppressedByHubId: 'hub_grand_freeport',
+      exclusionBoxes: [],
+      chunkKeys: [],
+    };
+    if (!this.enclaveMap.has('enclave_caravan_greysail_cove_port')) {
+      this.enclaveMap.set('enclave_caravan_greysail_cove_port', aliasRecord);
+    }
+    if (!this.enclaveMap.has('hub_grand_freeport')) {
+      this.enclaveMap.set('hub_grand_freeport', aliasRecord);
+    }
+  }
+
   _collectProtectedZones() {
     const zones = [
       // Starter Mill Gorge (0,0), Guild Hall (26,25), Sunny Homestead (-24.5,14.5)
@@ -5515,6 +5636,10 @@ export class NeutralEnclaveDirector3D {
       { x: -24.5, z: 14.5, r: 105.0 },
       { x: 108.0, z: 189.5, r: 95.0 },
     ];
+
+    for (const l0 of this._collectL0MasterplanHubSuppressionAnchors()) {
+      zones.push({ x: l0.x, z: l0.z, r: l0.suppressRadiusM });
+    }
 
     const macroSets = this.macroGraph?.macroSettlementPlacements || [];
     for (const s of macroSets) {
@@ -5715,7 +5840,15 @@ export class NeutralEnclaveDirector3D {
         const Cls = NEUTRAL_HABITAT_ARCHETYPE_CLASSES[spec.idx];
         const archetype = new Cls();
         const factionSpec = NEUTRAL_FACTION_CATALOG[archetype.factionId];
-        const exclusionBoxes = archetype.computeWorldExclusionBoxes(spec.x, spec.y, spec.z, spec.yawRad, spec.enclaveId);
+        const suppressedHubId = this._resolveSuppressedL0HubForSite({
+          enclaveId: spec.enclaveId,
+          x: spec.x,
+          z: spec.z,
+        });
+        const isSuppressed = Boolean(suppressedHubId);
+        const exclusionBoxes = isSuppressed
+          ? []
+          : archetype.computeWorldExclusionBoxes(spec.x, spec.y, spec.z, spec.yawRad, spec.enclaveId);
         const record = {
           id: spec.enclaveId,
           enclaveId: spec.enclaveId,
@@ -5739,6 +5872,8 @@ export class NeutralEnclaveDirector3D {
           outskirtsRadiusM: archetype.outskirtsRadiusM,
           macroZone: spec.macroZone,
           biome: spec.biome,
+          isSuppressedByL0Masterplan: isSuppressed,
+          suppressedByHubId: suppressedHubId || null,
           exclusionBoxes,
           chunkKeys: [],
         };
@@ -5752,7 +5887,15 @@ export class NeutralEnclaveDirector3D {
       for (const spec of cachedPlan.denSpecs) {
         const Cls = CREATURE_HABITAT_DEN_CLASSES[spec.dIdx % CREATURE_HABITAT_DEN_CLASSES.length];
         const denArch = new Cls();
-        const exclusionBoxes = denArch.computeWorldExclusionBoxes(spec.x, spec.y, spec.z, spec.yawRad, spec.denId);
+        const suppressedDenHubId = this._resolveSuppressedL0HubForSite({
+          id: spec.denId,
+          x: spec.x,
+          z: spec.z,
+        });
+        const isDenSuppressed = Boolean(suppressedDenHubId);
+        const exclusionBoxes = isDenSuppressed
+          ? []
+          : denArch.computeWorldExclusionBoxes(spec.x, spec.y, spec.z, spec.yawRad, spec.denId);
         const denRecord = {
           id: spec.denId,
           denId: spec.denId,
@@ -5774,6 +5917,8 @@ export class NeutralEnclaveDirector3D {
           footprintRadius: denArch.footprintRadius,
           macroZone: spec.macroZone,
           biome: spec.biome,
+          isSuppressedByL0Masterplan: isDenSuppressed,
+          suppressedByHubId: suppressedDenHubId || null,
           exclusionBoxes,
           chunkKeys: [],
         };
@@ -5782,8 +5927,11 @@ export class NeutralEnclaveDirector3D {
         this.allSites.push(denRecord);
         this.siteMap.set(spec.denId, denRecord);
         this._allExclusionBoxes.push(...exclusionBoxes);
-        this._registerChunkBuckets(denRecord, denArch.footprintRadius + 10.0 + this.chunkSizeM);
+        if (!isDenSuppressed) {
+          this._registerChunkBuckets(denRecord, denArch.footprintRadius + 10.0 + this.chunkSizeM);
+        }
       }
+      this._registerFreeportDiplomacyAliasIfNeeded();
       return;
     }
 
@@ -5898,7 +6046,15 @@ export class NeutralEnclaveDirector3D {
 
       const enclaveId = `neutral_enclave_${String(idx + 1).padStart(2, '0')}_${archetype.id}`;
       const yawRad = Number(((this.rng() - 0.5) * Math.PI * 2).toFixed(3));
-      const exclusionBoxes = archetype.computeWorldExclusionBoxes(bestCand.x, bestCand.y, bestCand.z, yawRad, enclaveId);
+      const suppressedHubId = this._resolveSuppressedL0HubForSite({
+        enclaveId,
+        x: bestCand.x,
+        z: bestCand.z,
+      });
+      const isSuppressed = Boolean(suppressedHubId);
+      const exclusionBoxes = isSuppressed
+        ? []
+        : archetype.computeWorldExclusionBoxes(bestCand.x, bestCand.y, bestCand.z, yawRad, enclaveId);
       const yClean = Number(bestCand.y.toFixed(3));
 
       const record = {
@@ -5924,6 +6080,8 @@ export class NeutralEnclaveDirector3D {
         outskirtsRadiusM: archetype.outskirtsRadiusM,
         macroZone: bestCand.sample.macroZone,
         biome: bestCand.sample.biome,
+        isSuppressedByL0Masterplan: isSuppressed,
+        suppressedByHubId: suppressedHubId || null,
         exclusionBoxes,
         chunkKeys: [],
       };
@@ -5984,7 +6142,15 @@ export class NeutralEnclaveDirector3D {
 
       const denId = `creature_den_${String(dIdx + 1).padStart(2, '0')}_${denArch.id}`;
       const yawRad = Number(((this.rng() - 0.5) * Math.PI * 2).toFixed(3));
-      const exclusionBoxes = denArch.computeWorldExclusionBoxes(bestDen.x, bestDen.y, bestDen.z, yawRad, denId);
+      const suppressedDenHubId = this._resolveSuppressedL0HubForSite({
+        id: denId,
+        x: bestDen.x,
+        z: bestDen.z,
+      });
+      const isDenSuppressed = Boolean(suppressedDenHubId);
+      const exclusionBoxes = isDenSuppressed
+        ? []
+        : denArch.computeWorldExclusionBoxes(bestDen.x, bestDen.y, bestDen.z, yawRad, denId);
       const yClean = Number(bestDen.y.toFixed(3));
 
       const denRecord = {
@@ -6008,6 +6174,8 @@ export class NeutralEnclaveDirector3D {
         footprintRadius: denArch.footprintRadius,
         macroZone: bestDen.sample.macroZone,
         biome: bestDen.sample.biome,
+        isSuppressedByL0Masterplan: isDenSuppressed,
+        suppressedByHubId: suppressedDenHubId || null,
         exclusionBoxes,
         chunkKeys: [],
       };
@@ -6043,6 +6211,7 @@ export class NeutralEnclaveDirector3D {
         this.macroGraph._neutralSolvedPlans.set(cacheKey, { enclaveSpecs, denSpecs });
       } catch (_e) {}
     }
+    this._registerFreeportDiplomacyAliasIfNeeded();
   }
 
   /* --------------------------------------------------------------------------
@@ -6050,8 +6219,16 @@ export class NeutralEnclaveDirector3D {
    * ------------------------------------------------------------------------ */
 
   instantiateSite(siteId) {
-    const rec = this.siteMap.get(siteId);
+    const rec = this.siteMap.get(siteId) || this.enclaveMap.get(siteId);
     if (!rec) return null;
+    const suppressedHubId = rec.isSuppressedByL0Masterplan
+      ? rec.suppressedByHubId || 'hub_grand_freeport'
+      : this._resolveSuppressedL0HubForSite(rec);
+    if (suppressedHubId) {
+      rec.isSuppressedByL0Masterplan = true;
+      rec.suppressedByHubId = suppressedHubId;
+      return null;
+    }
     const existing = this.loadedSites.get(siteId);
     if (existing) return existing.meshGroup;
 
@@ -6155,9 +6332,17 @@ export class NeutralEnclaveDirector3D {
       const effDist = Math.max(0, dist - (rec.outskirtsRadiusM || rec.footprintRadius));
       const isLoaded = this.loadedSites.has(rec.siteId);
 
+      if (rec.isSuppressedByL0Masterplan) {
+        if (isLoaded) {
+          this.unloadSite(rec.siteId);
+          newlyUnloaded++;
+        }
+        continue;
+      }
       if (!isLoaded && effDist <= loadR) {
-        this.instantiateSite(rec.siteId);
-        newlyLoaded++;
+        if (this.instantiateSite(rec.siteId)) {
+          newlyLoaded++;
+        }
       } else if (isLoaded && effDist > unloadR) {
         this.unloadSite(rec.siteId);
         newlyUnloaded++;

@@ -1,23 +1,35 @@
 /**
  * @file src/domain/encounters/RareEncounterEngine.js
  * Event-Driven Causal Rare Encounter Runtime Engine with Hidden Luck Integration,
+ * Per-World Partial Loot Availability, Zero-Checklist Personal Travel Journal,
  * Non-Linear Multi-Clue Entry, Mid-Event Twists (Serendipity & Grim Detours),
  * Key-NPC Fallback Policies, and Differentiated World Mutations / Reward Requests
- * (Wave 8 Track B W8-B6-08).
+ * (Wave 8 Track B W8-B6-08 / W8-B7-04).
  *
  * Strict privacy & architectural invariants:
  * - ZERO Three.js / DOM / rendering objects; pure domain state & RegionDelta operations.
  * - ZERO raw numeric hidden luck values ever appear in public views, encounter snapshots,
  *   clue inspections, twist cards, or RegionOperations.
+ * - ZERO raw `worldSeed` strings ever appear in reward requests, provenance contexts, or
+ *   journal entries (only 4-char uppercase `originWorldDigest`).
+ * - ZERO checklist encyclopedia leaks (`totalInCatalog`, `remainingCount`, `completionPercent`,
+ *   `locked: true`, `lit: false`, `已点亮`, `未点亮`, `未解锁`, `收集进度`, etc.).
  * - High hidden luck gently elevates rare clue encounter rates via `computeEncounterGenerationBias()`
  *   and `rollWeightedEncounterTier()`, strictly bounded by `worldRemainingByTier` so world
  *   `maxPerWorld` caps are NEVER exceeded.
- * - Mid-encounter `evaluateEventDevelopmentTwist()` opens BOTH serendipitous hidden 3rd branches
- *   (e.g., Grandma Qin's drought-resistant heirloom seeds, Old Tailor Marta's hidden boxwood shuttle)
- *   AND grim high-tension dark twists under misfortune/turbulence, followed by mean-reverting
- *   `recordOutcomeEcho()` karmic drift upon completion.
  */
 
+import {
+  assertNoChecklistLeak,
+  buildPersonalTravelJournalView,
+  isExperiencedJournalEntry,
+  normalizeJournalCategory,
+  stripChecklistFieldsDeep,
+} from '../../core/DiscoveryJournalRules.js';
+import {
+  createHiddenLuckService,
+  createInitialHiddenFortune,
+} from '../../core/HiddenLuckService.js';
 import {
   assertValidIdentityId,
   computeDeterministicHash128,
@@ -26,15 +38,16 @@ import {
   isValidIdentityId,
 } from '../../core/IdentityIds.js';
 import {
-  createHiddenLuckService,
-  createInitialHiddenFortune,
-} from '../../core/HiddenLuckService.js';
-import {
   computeEffectiveTierDistribution,
   rollItemQualityForTier,
   rollWeightedEncounterTier,
 } from '../../core/RarityTuningConfig.js';
 import { createDefaultRewardCatalog } from '../../core/RewardCatalog.js';
+import {
+  classifyRewardTradeEligibility,
+  generateWorldLootAvailability,
+  isRewardAvailableInWorld,
+} from '../../core/WorldLootAvailability.js';
 import {
   WorldRarityBudgetManager,
   createForkedDeterministicRng,
@@ -78,6 +91,19 @@ function deepFreeze(value) {
 
 function isPlainObject(v) {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+
+function isSlowLifeDef(def) {
+  if (!def || typeof def !== 'object') return false;
+  return def.line === 'life' || def.category === 'life_masterwork';
+}
+
+function matchesAxisLine(def, targetAxis) {
+  if (!def || typeof def !== 'object') return false;
+  if (targetAxis === 'life') {
+    return isSlowLifeDef(def) || def.line === 'hybrid';
+  }
+  return def.line === 'adventure' || def.line === 'hybrid';
 }
 
 /**
@@ -265,6 +291,7 @@ function assertZeroHiddenLuckLeak(payload) {
 
 /**
  * Runtime orchestrator for causal multi-clue rare encounters, hidden luck biasing,
+ * per-world partial loot subset resolution, zero-checklist personal travel journal recording,
  * mid-event twists, NPC fallback routing, and permanent world mutations.
  */
 export class RareEncounterEngine {
@@ -273,6 +300,9 @@ export class RareEncounterEngine {
    * @param {WorldRarityBudgetManager} options.budgetManager
    * @param {object} [options.hiddenLuckService]
    * @param {object} [options.rewardCatalog]
+   * @param {object} [options.worldLootAvailability]
+   * @param {boolean} [options.enforceWorldLootSubset]
+   * @param {boolean} [options.enforceWorldLootSubsetOnForcedFamilies=false]
    * @param {string} [options.worldName='灰湾大陆']
    */
   constructor(options = {}) {
@@ -280,7 +310,25 @@ export class RareEncounterEngine {
       throw new TypeError('RareEncounterEngine requires a WorldRarityBudgetManager instance as options.budgetManager');
     }
     this._budgetManager = options.budgetManager;
-    this._rewardCatalog = options.rewardCatalog || createDefaultRewardCatalog();
+    this._rewardCatalog =
+      options.rewardCatalog || this._budgetManager.rewardCatalog || createDefaultRewardCatalog();
+    this._explicitWorldLootOverride = isPlainObject(options.worldLootAvailability);
+    this._worldLootAvailability = this._explicitWorldLootOverride
+      ? options.worldLootAvailability
+      : options.rewardCatalog
+        ? generateWorldLootAvailability({
+            worldSeed: this._budgetManager.worldSeed,
+            worldId: this._budgetManager.worldId,
+            worldMode: this._budgetManager.worldMode || 'free_random',
+            masterCatalog: this._rewardCatalog,
+          })
+        : this._budgetManager.worldLootAvailability;
+    this._enforceWorldLootSubset =
+      options.enforceWorldLootSubset !== undefined
+        ? Boolean(options.enforceWorldLootSubset)
+        : this._budgetManager.enforceWorldLootSubset;
+    this._enforceSubsetOnForcedFamilies = Boolean(options.enforceWorldLootSubsetOnForcedFamilies);
+
     this._hiddenLuckService =
       options.hiddenLuckService ||
       createHiddenLuckService({ rarityTuning: this._budgetManager.tuningProfile });
@@ -292,6 +340,9 @@ export class RareEncounterEngine {
 
     /** @type {Map<string, object>} opportunityId -> runtime investigation/twist/resolution state */
     this._sessions = new Map();
+
+    /** @type {Map<string, Array<object>>} passportId -> experienced personal travel journal entries */
+    this._journalEntriesByPassport = new Map();
 
     /** @type {Map<string, number>} regionId -> monotonic RegionDelta revision */
     this._regionRevisions = new Map();
@@ -310,6 +361,17 @@ export class RareEncounterEngine {
 
   get rewardCatalog() {
     return this._rewardCatalog;
+  }
+
+  get worldLootAvailability() {
+    return this._worldLootAvailability;
+  }
+
+  get originWorldDigest() {
+    return (
+      this._worldLootAvailability?.originWorldDigest ||
+      computeShortDigest(this._budgetManager.worldSeed, 4)
+    );
   }
 
   get tuningProfile() {
@@ -382,6 +444,175 @@ export class RareEncounterEngine {
     const view = this._hiddenLuckService.getPublicFortuneView(privateFortune, options);
     assertZeroHiddenLuckLeak(view);
     return view;
+  }
+
+  /**
+   * Records a strictly experienced personal travel journal entry (`DiscoveryJournalRules`).
+   * Never records unlit, locked, undiscovered, or total-catalog checklist state.
+   */
+  _recordExperiencedJournalEntry({
+    passportId,
+    opp,
+    template,
+    noteZh,
+    currentGameDay = 0,
+    gameSeconds = 0,
+    witnessRole = 'lead_explorer',
+    solutionId = null,
+  }) {
+    if (!isValidIdentityId(passportId, 'passport')) return null;
+
+    const baseMs = Date.UTC(2026, 0, 1) + Math.max(0, Math.floor(Number(currentGameDay) || 0)) * 86400000 + Math.max(0, Math.floor(Number(gameSeconds) || 0)) * 1000;
+    const isoTs = new Date(baseMs).toISOString();
+
+    const rawEntry = stripChecklistFieldsDeep({
+      entryId: `jrn_enc_${opp.opportunityId}`,
+      discoveryId: `jrn_enc_${opp.opportunityId}`,
+      category: normalizeJournalCategory('encounter'),
+      titleZh: template.nameZh,
+      noteZh: typeof noteZh === 'string' && noteZh.trim() ? noteZh.trim() : template.summaryZh,
+      originLabelZh: `亲历于${this._worldName}第${Math.max(1, Math.floor(Number(currentGameDay) || 0) + 1)}日`,
+      worldLabelZh: this._worldName,
+      worldId: this._budgetManager.worldId,
+      originWorldDigest: this.originWorldDigest,
+      firstWitnessedAt: isoTs,
+      witnessPassportId: passportId,
+      witnessRole,
+      rarityTier: opp.tier,
+      ...(solutionId ? { solutionId } : {}),
+    });
+
+    if (!isExperiencedJournalEntry(rawEntry)) {
+      return null;
+    }
+    const check = assertNoChecklistLeak(rawEntry);
+    if (!check.ok) {
+      throw new Error(`Encounter journal entry checklist leak: ${check.violations.join('; ')}`);
+    }
+
+    const list = this._journalEntriesByPassport.get(passportId) || [];
+    const existingIdx = list.findIndex((e) => e.entryId === rawEntry.entryId);
+    if (existingIdx >= 0) {
+      const prev = list[existingIdx];
+      list[existingIdx] = Object.freeze({
+        ...prev,
+        noteZh: solutionId ? rawEntry.noteZh : prev.noteZh,
+        witnessRole: prev.witnessRole === 'lead_resolver' ? prev.witnessRole : rawEntry.witnessRole,
+        ...(solutionId ? { solutionId } : {}),
+      });
+    } else {
+      list.push(Object.freeze(rawEntry));
+    }
+    this._journalEntriesByPassport.set(passportId, list);
+    return list[existingIdx >= 0 ? existingIdx : list.length - 1];
+  }
+
+  /**
+   * Returns a zero-checklist Personal Travel Journal view (`mode: 'personal_experienced_journal'`)
+   * containing ONLY encounters actually discovered/experienced by `passportId`.
+   */
+  getPersonalTravelJournal(passportId, options = {}) {
+    assertValidIdentityId(passportId, 'passport', 'passportId');
+    const rawList = stripChecklistFieldsDeep(this._journalEntriesByPassport.get(passportId) || []);
+    const view = buildPersonalTravelJournalView(rawList, {
+      ...options,
+      passportId,
+    });
+    const leakCheck = assertNoChecklistLeak(view);
+    if (!leakCheck.ok) {
+      throw new Error(`Personal travel journal checklist leak: ${leakCheck.violations.join('; ')}`);
+    }
+    assertZeroHiddenLuckLeak(view);
+    return deepFreeze(view);
+  }
+
+  /**
+   * Lists raw sanitized experienced journal records for `passportId`.
+   */
+  listExperiencedJournalEntries(passportId) {
+    assertValidIdentityId(passportId, 'passport', 'passportId');
+    const entries = stripChecklistFieldsDeep(
+      (this._journalEntriesByPassport.get(passportId) || []).filter(isExperiencedJournalEntry)
+    );
+    const leakCheck = assertNoChecklistLeak(entries);
+    if (!leakCheck.ok) {
+      throw new Error(`Experienced journal entries checklist leak: ${leakCheck.violations.join('; ')}`);
+    }
+    return deepFreeze(entries);
+  }
+
+  _resolveEffectiveRewardForBinding(binding, opp, fullSolution, isForcedShowcase = false) {
+    const preferredId = binding.rewardDefinitionId;
+    const preferredDef = this._rewardCatalog.get(preferredId);
+
+    if (!this._enforceWorldLootSubset || isForcedShowcase || !this._worldLootAvailability) {
+      return preferredDef;
+    }
+    if (preferredDef && preferredDef.rarityTier <= 1) {
+      return preferredDef;
+    }
+    if (isRewardAvailableInWorld(this._worldLootAvailability, preferredId)) {
+      return preferredDef;
+    }
+
+    const targetTier = preferredDef ? preferredDef.rarityTier : Math.max(2, Math.min(4, opp.tier));
+    const targetAxis =
+      opp.branchAxis === 'life' || (preferredDef && isSlowLifeDef(preferredDef)) ? 'life' : 'adventure';
+    const targetCategory = preferredDef?.category || binding.category || null;
+    const wantsWorldUnique = binding.grantScope === 'world_unique' || preferredDef?.uniqueScope === 'world';
+
+    const availDefs = (this._worldLootAvailability.availableRewardIds || [])
+      .map((id) => this._rewardCatalog.get(id))
+      .filter(Boolean);
+    if (availDefs.length === 0) {
+      return preferredDef;
+    }
+
+    const rarePool = availDefs.filter((d) => d.rarityTier >= 2);
+    const basePool = rarePool.length > 0 ? rarePool : availDefs;
+
+    const exactTierLineCat = basePool.filter(
+      (d) =>
+        d.rarityTier === targetTier &&
+        matchesAxisLine(d, targetAxis) &&
+        (!targetCategory || d.category === targetCategory)
+    );
+    const exactTierLine = basePool.filter(
+      (d) => d.rarityTier === targetTier && matchesAxisLine(d, targetAxis)
+    );
+    const exactTier = basePool.filter((d) => d.rarityTier === targetTier);
+    const nearestTierSameLine = basePool
+      .filter((d) => matchesAxisLine(d, targetAxis))
+      .sort((a, b) => Math.abs(a.rarityTier - targetTier) - Math.abs(b.rarityTier - targetTier));
+
+    let bucket =
+      exactTierLineCat.length > 0
+        ? exactTierLineCat
+        : exactTierLine.length > 0
+          ? exactTierLine
+          : exactTier.length > 0
+            ? exactTier
+            : nearestTierSameLine.length > 0
+              ? nearestTierSameLine
+              : basePool;
+
+    const scopeFiltered = bucket.filter((d) =>
+      wantsWorldUnique ? d.uniqueScope === 'world' : d.uniqueScope !== 'world'
+    );
+    if (scopeFiltered.length > 0) {
+      bucket = scopeFiltered;
+    }
+
+    const ranked = bucket
+      .map((def) => ({
+        def,
+        hash: computeDeterministicHash128(
+          `${this._budgetManager.worldSeed}|engine_reward_remap|${preferredId}|${fullSolution.solutionId}|${binding.rewardSlotId}|${def.rewardId}`
+        ),
+      }))
+      .sort((a, b) => (a.hash < b.hash ? -1 : a.hash > b.hash ? 1 : a.def.rewardId.localeCompare(b.def.rewardId)));
+
+    return ranked[0].def;
   }
 
   _getOrCreateSession(opportunityId) {
@@ -650,10 +881,6 @@ export class RareEncounterEngine {
    * Non-linear clue entry & investigation:
    * Players may inspect ANY of an encounter's 2-5 independent field, market, rumor,
    * correspondence, or ecological clues in ANY order (zero sequential exclamation-mark lock!).
-   *
-   * - First clue transitions `reserved -> available -> discovered` (or `available -> discovered`).
-   * - If `pursueImmediately: true`, immediately advances `discovered -> active` so the player
-   *   can act on reverse-traced physical evidence right away.
    */
   inspectClue({
     opportunityId,
@@ -716,6 +943,16 @@ export class RareEncounterEngine {
       session.stage = clue.leadsToStage || 'investigation';
     }
 
+    this._recordExperiencedJournalEntry({
+      passportId,
+      opp,
+      template,
+      noteZh: clue.observationZh,
+      currentGameDay,
+      gameSeconds,
+      witnessRole: 'lead_explorer',
+    });
+
     const delta =
       pendingOps.length > 0
         ? this._appendRegionOperations(opp.regionId, pendingOps, { actorId, passportId, gameSeconds })
@@ -755,11 +992,11 @@ export class RareEncounterEngine {
     const session = this._getOrCreateSession(opportunityId);
     session.participants.add(passportId);
     let opp = this._budgetManager.getOpportunity(opportunityId);
+    const template = this.catalog.getTemplate(opp.templateId);
     if (opp.state === 'reserved') {
       opp = this._budgetManager.transitionOpportunityState(opportunityId, 'available', { currentGameDay });
     }
     if (opp.state === 'available') {
-      const template = this.catalog.getTemplate(opp.templateId);
       const firstClue = template.clues[0];
       session.entryClueId = session.entryClueId || firstClue.clueId;
       if (!session.discoveredClueIds.includes(firstClue.clueId)) {
@@ -771,16 +1008,20 @@ export class RareEncounterEngine {
       opp = this._budgetManager.transitionOpportunityState(opportunityId, 'active', { currentGameDay });
       session.stage = 'investigation';
     }
+    this._recordExperiencedJournalEntry({
+      passportId,
+      opp,
+      template,
+      noteZh: template.summaryZh,
+      currentGameDay,
+      witnessRole: 'lead_explorer',
+    });
     return this.getPublicEncounterSnapshot(opportunityId);
   }
 
   /**
    * Evaluates a mid-encounter development twist at key progression nodes
-   * (`'investigation' | 'craft' | 'climax' | 'resolution'`) via `HiddenLuckService.evaluateEventDevelopmentTwist()`:
-   * - Positive fortune / misfortuneDebt unlocks serendipitous hidden 3rd branches
-   *   (e.g., Grandma Qin's drought-resistant heirloom seeds, Old Tailor Marta's hidden shuttle).
-   * - Negative fortune / elevated fateTurbulence opens vivid grim high-stakes detours
-   *   with boosted rare reward opportunity.
+   * (`'investigation' | 'craft' | 'climax' | 'resolution'`) via `HiddenLuckService.evaluateEventDevelopmentTwist()`.
    */
   advanceEncounterStage({
     opportunityId,
@@ -887,9 +1128,10 @@ export class RareEncounterEngine {
     const slotKey = matchedActor ? matchedActor.actorSlotId : String(actorSlotOrNpcId);
     session.unavailableActorSlots.add(slotKey);
 
-    const fallback = (template.fallbackPolicies || []).find(
-      (fb) => fb.whenActorSlotUnavailable === slotKey
-    ) || template.fallbackPolicies?.[0] || null;
+    const fallback =
+      (template.fallbackPolicies || []).find((fb) => fb.whenActorSlotUnavailable === slotKey) ||
+      template.fallbackPolicies?.[0] ||
+      null;
 
     let delta = { operations: Object.freeze([]), regionDeltaPatch: null };
     if (fallback) {
@@ -932,11 +1174,7 @@ export class RareEncounterEngine {
   }
 
   /**
-   * Lists currently unlocked resolution routes for an opportunity, including:
-   * - Core non-combat and combat solutions
-   * - Serendipitous hidden 3rd/4th branches (unlocked via `evaluateEventDevelopmentTwist` OR thorough multi-clue discovery when allowed)
-   * - Grim dark counterplay branches (unlocked when a grim twist occurs)
-   * Filtered cleanly by active `fallbackPolicies` if an essential NPC became unavailable.
+   * Lists currently unlocked resolution routes for an opportunity.
    */
   listAvailableSolutions(opportunityId) {
     assertValidIdentityId(opportunityId, 'encounter', 'opportunityId');
@@ -988,9 +1226,11 @@ export class RareEncounterEngine {
    * Resolves an active encounter along the player's chosen `solutionId`:
    * 1. Transitions `active -> resolved`.
    * 2. Emits permanent, route-specific `worldMutations` and `RegionOperation[]` (`RegionDeltaPatch`).
-   * 3. Produces decoupled, idempotent `rewardRequests` (with world-scoped `claimKey` for `world_unique`
-   *    items and orthogonal `itemQuality` bounded by `maxLegendaryQualityCap`) for `RewardGrantService`.
-   * 4. Evolves each participant's private `hiddenFortune` via mean-reverting `recordOutcomeEcho()`.
+   * 3. Produces decoupled, idempotent `rewardRequests` filtered/remapped to `worldLootAvailability`
+   *    (preserving 100% of T0/T1 and enforcing per-world partial T2-T4 loot subsets), carrying
+   *    `tradeEligibility` and 4-char uppercase `originWorldDigest` (0 raw `worldSeed`).
+   * 4. Writes zero-checklist experienced Personal Travel Journal entries for all participants.
+   * 5. Evolves each participant's private `hiddenFortune` via mean-reverting `recordOutcomeEcho()`.
    */
   resolveEncounter({
     opportunityId,
@@ -1075,7 +1315,7 @@ export class RareEncounterEngine {
       gameSeconds,
     });
 
-    // 2. Build decoupled, orthogonal Reward Grant Requests for W8-B6-09 RewardGrantService
+    // 2. Build decoupled, orthogonal Reward Grant Requests honoring WorldLootAvailability
     const fortune = this._getOrCreatePrivateFortune(passportId);
     const privateComposite = derivePrivateCompositeLuck(fortune, this._budgetManager.globalLuckMultiplier);
     const twistBonus = session.twists.reduce((acc, t) => acc + (Number(t.rewardOpportunityBonus) || 0), 0);
@@ -1084,18 +1324,45 @@ export class RareEncounterEngine {
       createForkedDeterministicRng(
         `${this._budgetManager.worldSeed}|reward_quality|${opportunityId}|${fullSolution.solutionId}`
       );
-    const seedDigest = computeShortDigest(this._budgetManager.worldSeed, 4);
+    const seedDigest = this.originWorldDigest;
     const frozenParticipants = Array.from(session.participants);
+
+    const rawOppInternal = this._budgetManager._state?.opportunities?.find(
+      (o) => o.opportunityId === opportunityId
+    );
+    const isForcedShowcase =
+      Boolean(rawOppInternal?.isForcedFamily) &&
+      !this._enforceSubsetOnForcedFamilies &&
+      !this._explicitWorldLootOverride;
 
     const rewardRequests = [];
     for (const binding of fullSolution.rewardBindings || []) {
-      const catalogDef = this._rewardCatalog.get(binding.rewardDefinitionId);
+      const catalogDef = this._resolveEffectiveRewardForBinding(
+        binding,
+        opp,
+        fullSolution,
+        isForcedShowcase
+      );
+      const effectiveRewardId = catalogDef ? catalogDef.rewardId : binding.rewardDefinitionId;
+      const effectiveCategory = catalogDef ? catalogDef.category : binding.category;
+      const effectiveGrantScope =
+        binding.grantScope === 'world_unique' ||
+        (!isForcedShowcase && catalogDef?.uniqueScope === 'world')
+          ? 'world_unique'
+          : binding.grantScope || 'per_player';
+      const tradeEligibility = classifyRewardTradeEligibility(
+        catalogDef || {
+          category: effectiveCategory,
+          binding: effectiveGrantScope === 'world_unique' ? 'bind_on_equip' : 'bind_on_learn',
+        }
+      );
+
       const rolledCraft = rollItemQualityForTier(qualityRng, this.tuningProfile, opp.tier, {
         effectiveLuck: clamp(privateComposite.effectiveLuck + twistBonus, -1, 1),
       });
       const contractItemQuality = mapCraftQualityToContractQuality(rolledCraft.quality);
 
-      if (binding.grantScope === 'world_unique') {
+      if (effectiveGrantScope === 'world_unique') {
         // World-scoped claimKey guarantees swapping characters or 4 peers re-entering NEVER duplicates a world unique!
         const claimKey = computeRewardClaimKey({
           worldId: this._budgetManager.worldId,
@@ -1114,11 +1381,13 @@ export class RareEncounterEngine {
             rewardSlotId: binding.rewardSlotId,
             recipientPassportId: passportId,
             eligibleParticipantPassportIds: frozenParticipants,
-            rewardDefinitionId: binding.rewardDefinitionId,
+            rewardDefinitionId: effectiveRewardId,
             rewardKnownInCatalog: Boolean(catalogDef),
-            category: catalogDef ? catalogDef.category : binding.category,
+            category: effectiveCategory,
             grantScope: 'world_unique',
             bindingPolicy: catalogDef ? catalogDef.binding : 'bind_on_acquire',
+            tradeEligibility,
+            originWorldDigest: seedDigest,
             classification: {
               encounterTier: opp.tier,
               itemQuality: contractItemQuality,
@@ -1158,11 +1427,13 @@ export class RareEncounterEngine {
               rewardSlotId: binding.rewardSlotId,
               recipientPassportId: recipientId,
               eligibleParticipantPassportIds: frozenParticipants,
-              rewardDefinitionId: binding.rewardDefinitionId,
+              rewardDefinitionId: effectiveRewardId,
               rewardKnownInCatalog: Boolean(catalogDef),
-              category: catalogDef ? catalogDef.category : binding.category,
-              grantScope: binding.grantScope || 'per_player',
+              category: effectiveCategory,
+              grantScope: effectiveGrantScope,
               bindingPolicy: catalogDef ? catalogDef.binding : 'bind_on_learn',
+              tradeEligibility,
+              originWorldDigest: seedDigest,
               classification: {
                 encounterTier: opp.tier,
                 itemQuality: contractItemQuality,
@@ -1187,7 +1458,25 @@ export class RareEncounterEngine {
 
     session.rewardRequests = rewardRequests;
 
-    // 3. Apply mean-reverting karmic drift (`recordOutcomeEcho`) privately per participant
+    // 3. Record experienced Personal Travel Journal entries for all participants (zero checklist leaks)
+    const journalEntries = [];
+    for (const pid of frozenParticipants) {
+      const entry = this._recordExperiencedJournalEntry({
+        passportId: pid,
+        opp,
+        template,
+        noteZh: fullSolution.summaryZh,
+        currentGameDay,
+        gameSeconds,
+        witnessRole: pid === passportId ? 'lead_resolver' : 'companion_witness',
+        solutionId: fullSolution.solutionId,
+      });
+      if (entry) {
+        journalEntries.push(entry);
+      }
+    }
+
+    // 4. Apply mean-reverting karmic drift (`recordOutcomeEcho`) privately per participant
     const echoType =
       opp.tier === 4
         ? 'heirloom_claim'
@@ -1215,23 +1504,26 @@ export class RareEncounterEngine {
       isCombatRoute: Boolean(fullSolution.isCombatRoute),
       labelZh: fullSolution.labelZh,
       summaryZh: fullSolution.summaryZh,
+      originWorldDigest: seedDigest,
       worldMutations: deepClone(fullSolution.worldMutations),
       regionOperations: delta.operations,
       regionDeltaPatch: delta.regionDeltaPatch,
       rewardRequests: Object.freeze(rewardRequests),
+      journalEntries: Object.freeze(journalEntries),
       postResolutionOmen: this.getPublicFortuneOmen(passportId),
     });
 
     session.resolutionSummary = summary;
     assertZeroHiddenLuckLeak(summary);
+    const journalLeak = assertNoChecklistLeak(summary.journalEntries);
+    if (!journalLeak.ok) {
+      throw new Error(`Encounter resolution journal checklist leak: ${journalLeak.violations.join('; ')}`);
+    }
     return summary;
   }
 
   /**
-   * Finalizes reward claiming after `RewardGrantService` commits receipts:
-   * - Registers any `world_unique` claim keys in `WorldRarityState.claimedWorldUniques`
-   *   (preventing duplicate world-unique grants across character swaps).
-   * - Transitions opportunity `resolved -> claimed` (and optionally `-> retired`).
+   * Finalizes reward claiming after `RewardGrantService` commits receipts.
    */
   confirmRewardClaimed({
     opportunityId,

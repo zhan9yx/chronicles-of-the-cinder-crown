@@ -1223,3 +1223,250 @@ export class HubTopologyRegistry {
 }
 
 export default HubTopologyRegistry;
+
+/* ============================================================================
+ * W8-B7-01 L0 Fixed Core Hub Exclusion Radius & Fast World-Point Containment
+ * ========================================================================== */
+
+const FIXED_L0_HUB_EXCLUSION_RADII_M = Object.freeze({
+  hub_grand_freeport: 142,
+  capital_morningstar_dawncrest: 104,
+  capital_emeraldbough_whitebirch: 104,
+  capital_copperanvil_ironvein: 104,
+  capital_ironthorn_frostgate: 104,
+});
+
+/**
+ * Returns the handcrafted masterplan procedural-suppression radius (in meters)
+ * for any of the 5 L0 fixed core hubs ("四城一港"), or `0` for non-L0 settlements.
+ *
+ * - `hub_grand_freeport` (and legacy aliases): `142` (`220m x 180m` core + terrace apron)
+ * - 4 Royal Capitals (and legacy aliases): `104`
+ * - Non-L0 settlements / unknown IDs: `0`
+ *
+ * @param {unknown} hubIdOrAlias
+ * @returns {number}
+ */
+export function getFixedHubExclusionRadiusM(hubIdOrAlias) {
+  const raw =
+    typeof hubIdOrAlias === 'string'
+      ? hubIdOrAlias
+      : hubIdOrAlias?.hubId ??
+        hubIdOrAlias?.canonicalHubId ??
+        hubIdOrAlias?.settlementId ??
+        hubIdOrAlias?.id ??
+        '';
+  const canonicalId = resolveCanonicalHubId(raw);
+  if (!canonicalId) return 0;
+  return FIXED_L0_HUB_EXCLUSION_RADII_M[canonicalId] ?? 0;
+}
+
+function collectCandidateHubPlacements(hubAnchorsOrPlacements) {
+  if (!hubAnchorsOrPlacements) return [];
+  if (typeof hubAnchorsOrPlacements.listHubs === 'function') {
+    return hubAnchorsOrPlacements.listHubs() || [];
+  }
+  if (hubAnchorsOrPlacements instanceof Map) {
+    return Array.from(hubAnchorsOrPlacements.values());
+  }
+  if (Array.isArray(hubAnchorsOrPlacements)) {
+    return hubAnchorsOrPlacements;
+  }
+  if (typeof hubAnchorsOrPlacements === 'object') {
+    if (typeof hubAnchorsOrPlacements.hubTopology?.listHubs === 'function') {
+      const fromRegistry = hubAnchorsOrPlacements.hubTopology.listHubs();
+      if (Array.isArray(fromRegistry) && fromRegistry.length > 0) {
+        return fromRegistry;
+      }
+    }
+    const aggregated = [];
+    if (Array.isArray(hubAnchorsOrPlacements.royalCapitals)) {
+      aggregated.push(...hubAnchorsOrPlacements.royalCapitals);
+    }
+    if (Array.isArray(hubAnchorsOrPlacements.enclaves)) {
+      aggregated.push(...hubAnchorsOrPlacements.enclaves);
+    }
+    if (Array.isArray(hubAnchorsOrPlacements.settlements)) {
+      aggregated.push(...hubAnchorsOrPlacements.settlements);
+    }
+    if (aggregated.length > 0) {
+      return aggregated;
+    }
+    if (
+      hubAnchorsOrPlacements.hubId ||
+      hubAnchorsOrPlacements.canonicalHubId ||
+      hubAnchorsOrPlacements.settlementId ||
+      hubAnchorsOrPlacements.id
+    ) {
+      return [hubAnchorsOrPlacements];
+    }
+    const out = [];
+    for (const [key, val] of Object.entries(hubAnchorsOrPlacements)) {
+      if (val && typeof val === 'object') {
+        out.push(val.hubId || val.id ? val : { hubId: key, ...val });
+      }
+    }
+    return out;
+  }
+  return [];
+}
+
+function extractPlacementCenterXZ(item, fallbackVerts = null) {
+  const src =
+    item?.worldOrigin ??
+    item?.origin ??
+    item?.worldPos ??
+    item?.center ??
+    item?.position ??
+    item?.placement?.worldOrigin ??
+    item;
+  const hx = Number(src?.x);
+  const hz = Number(src?.z);
+  if (Number.isFinite(hx) && Number.isFinite(hz)) {
+    return { x: hx, z: hz };
+  }
+  if (Array.isArray(fallbackVerts) && fallbackVerts.length >= 3) {
+    let sx = 0;
+    let sz = 0;
+    let count = 0;
+    for (let i = 0; i < fallbackVerts.length; i++) {
+      const vx = Number(fallbackVerts[i]?.x);
+      const vz = Number(fallbackVerts[i]?.z);
+      if (Number.isFinite(vx) && Number.isFinite(vz)) {
+        sx += vx;
+        sz += vz;
+        count++;
+      }
+    }
+    if (count >= 3) {
+      return { x: sx / count, z: sz / count };
+    }
+  }
+  return null;
+}
+
+/**
+ * Checks whether world coordinate `(wx, wz)` falls inside any of the 5 L0 fixed core hubs,
+ * supporting both explicit polygon footprints (`vertices` / `polygon` / `worldProtectedZones`)
+ * and circular/elliptical core exclusion radii around `(hub.x, hub.z)`.
+ *
+ * @param {number} wx
+ * @param {number} wz
+ * @param {unknown} [hubAnchorsOrPlacements=null]
+ * @param {number} [extraMarginM=0]
+ * @returns {{ inside: boolean, hubId: string | null, distanceM: number, exclusionRadiusM: number }}
+ */
+export function isPointInsideFixedL0Hub(wx, wz, hubAnchorsOrPlacements = null, extraMarginM = 0) {
+  const x = Number(wx);
+  const z = Number(wz);
+  if (!Number.isFinite(x) || !Number.isFinite(z)) {
+    return { inside: false, hubId: null, distanceM: Infinity, exclusionRadiusM: 0 };
+  }
+
+  const marginM = Number.isFinite(Number(extraMarginM)) ? Number(extraMarginM) : 0;
+  const candidates = collectCandidateHubPlacements(hubAnchorsOrPlacements);
+  if (candidates.length === 0) {
+    return { inside: false, hubId: null, distanceM: Infinity, exclusionRadiusM: 0 };
+  }
+
+  let bestInside = null;
+  let nearestOutside = null;
+  const seenHubCenters = new Set();
+
+  for (let i = 0; i < candidates.length; i++) {
+    const item = candidates[i];
+    if (!item || typeof item !== 'object') continue;
+    const canonicalId = resolveCanonicalHubId(
+      item.hubId ?? item.canonicalHubId ?? item.settlementId ?? item.id ?? ''
+    );
+    if (!canonicalId) continue;
+
+    const baseRadiusM = getFixedHubExclusionRadiusM(canonicalId);
+    if (baseRadiusM <= 0) continue;
+    const effectiveRadiusM = Math.max(0, baseRadiusM + marginM);
+
+    const directVerts =
+      Array.isArray(item.vertices) && item.vertices.length >= 3
+        ? item.vertices
+        : Array.isArray(item.polygon) && item.polygon.length >= 3
+          ? item.polygon
+          : null;
+
+    const center = extractPlacementCenterXZ(item, directVerts);
+    if (!center) continue;
+
+    const dedupeKey = `${canonicalId}:${center.x.toFixed(2)}:${center.z.toFixed(2)}`;
+    if (seenHubCenters.has(dedupeKey) && !directVerts && !Array.isArray(item.worldProtectedZones)) {
+      continue;
+    }
+    seenHubCenters.add(dedupeKey);
+
+    const distCenterM = Math.hypot(x - center.x, z - center.z);
+    let inside = distCenterM <= effectiveRadiusM + 1e-6;
+
+    const coreRx = Number(item.coreRadiusX ?? item.footprintRx);
+    const coreRz = Number(item.coreRadiusZ ?? item.footprintRz);
+    if (!inside && Number.isFinite(coreRx) && coreRx > 0 && Number.isFinite(coreRz) && coreRz > 0) {
+      const erx = Math.max(1, coreRx + marginM);
+      const erz = Math.max(1, coreRz + marginM);
+      const nx = (x - center.x) / erx;
+      const nz = (z - center.z) / erz;
+      if (nx * nx + nz * nz <= 1 + 1e-6) {
+        inside = true;
+      }
+    }
+
+    if (!inside && directVerts) {
+      const polyDist = distancePointToPolygon2D(x, z, directVerts);
+      if (polyDist <= Math.max(0, marginM) + 1e-6) {
+        inside = true;
+      }
+    }
+
+    if (!inside && Array.isArray(item.worldProtectedZones)) {
+      const procMargin = Number(item.proceduralBuildingExclusionMarginM) || 0;
+      const polyMargin = Math.max(0, marginM + procMargin);
+      for (let zIdx = 0; zIdx < item.worldProtectedZones.length; zIdx++) {
+        const zone = item.worldProtectedZones[zIdx];
+        const wVerts = zone?.worldVertices || zone?.vertices;
+        if (Array.isArray(wVerts) && wVerts.length >= 3) {
+          if (distancePointToPolygon2D(x, z, wVerts) <= polyMargin + 1e-6) {
+            inside = true;
+            break;
+          }
+        }
+      }
+    }
+
+    const roundedDist = +distCenterM.toFixed(4);
+    const roundedRadius = +effectiveRadiusM.toFixed(4);
+
+    if (inside) {
+      if (!bestInside || distCenterM < bestInside.rawDist) {
+        bestInside = {
+          rawDist: distCenterM,
+          result: {
+            inside: true,
+            hubId: canonicalId,
+            distanceM: roundedDist,
+            exclusionRadiusM: roundedRadius,
+          },
+        };
+      }
+    } else if (!nearestOutside || distCenterM < nearestOutside.rawDist) {
+      nearestOutside = {
+        rawDist: distCenterM,
+        result: {
+          inside: false,
+          hubId: null,
+          distanceM: roundedDist,
+          exclusionRadiusM: roundedRadius,
+        },
+      };
+    }
+  }
+
+  if (bestInside) return bestInside.result;
+  if (nearestOutside) return nearestOutside.result;
+  return { inside: false, hubId: null, distanceM: Infinity, exclusionRadiusM: 0 };
+}
