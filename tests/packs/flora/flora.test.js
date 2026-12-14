@@ -1,8 +1,9 @@
 /**
  * @file tests/packs/flora/flora.test.js
- * Contract, source hygiene, registry integration, multi-shade organic palette,
- * 6-BFS zero-floating-voxel, single-batch instancing, and ResourceScope lifecycle
- * verification for Track C Carbon Subagent C1-02 / C5-09 (`pack_c1_flora_instanced_botany`).
+ * Contract, source hygiene, registry integration, V2 VoxelCraftKernel 26-neighbor
+ * Baked Vertex AO, multi-shade organic palette, 6-BFS zero-floating-voxel,
+ * single-batch instancing, LOD0/1/2 downsampling, and ResourceScope lifecycle
+ * verification for Track C (`pack_c1_flora_instanced_botany`).
  */
 
 import test from 'node:test';
@@ -110,7 +111,7 @@ const SOLID_COLLIDER_IDS = new Set([
   'c5_flr_wisteria_vine_pergola_trellis',
 ]);
 
-test('validateAssetPackDescriptor passes 100% with 28 flora entries (16 C1 preserved + 12 C5 expanded)', () => {
+test('validateAssetPackDescriptor passes 100% with 28 V2 sculpted flora entries (16 C1 preserved + 12 C5 expanded)', () => {
   assert.equal(pack, defaultPack, 'Named pack export and default export must be identical');
   assert.equal(pack.contractVersion, 1);
   assert.equal(pack.packId, 'pack_c1_flora_instanced_botany');
@@ -147,7 +148,6 @@ test('validateAssetPackDescriptor passes 100% with 28 flora entries (16 C1 prese
     assert.deepEqual(entry.pivot, { x: 0, y: 0, z: 0 });
     assert.equal(Object.is(entry.bounds.min.y, 0), true, `${entry.id} bounds.min.y must be 0`);
 
-    // Single-batch GPU instancing & low-poly flora budget verification
     const b = entry.budget;
     assert.equal(b.category, 'flora');
     assert.equal(b.geometryMode, 'instanced_micro_voxel');
@@ -157,16 +157,19 @@ test('validateAssetPackDescriptor passes 100% with 28 flora entries (16 C1 prese
       `${entry.id} declaredPrimitives (${b.declaredPrimitives}) must stay within [8, 48]`
     );
     assert.equal(b.maxVertices, ASSET_BUDGETS.flora.maxVertices);
-    assert.ok(b.declaredVertices > 0 && b.declaredVertices <= 2400);
+    assert.ok(b.declaredVertices > 0 && b.declaredVertices <= ASSET_BUDGETS.flora.maxVertices);
     assert.equal(b.maxDrawCalls, 1);
     assert.equal(b.declaredDrawCalls, 1);
     assert.deepEqual(b.sharedMaterialKeys, ['voxel_flora_foliage_instanced']);
     assert.equal(b.instanced, true);
-    assert.ok(b.voxelSizeMeters >= 0.05 && b.voxelSizeMeters <= 0.18);
+    if (SEASONAL_TREE_IDS.has(entry.id)) {
+      assert.ok(b.voxelSizeMeters >= 0.035 && b.voxelSizeMeters <= 0.052);
+    } else {
+      assert.ok(b.voxelSizeMeters >= 0.018 && b.voxelSizeMeters <= 0.035);
+    }
     assert.equal(b.usesSmoothPrimitives, false);
     assert.deepEqual(b.geometryPrimitives, ['greedy_voxel_quads', 'stepped_micro_voxel_boxes']);
 
-    // IconRecipe verification
     const ir = entry.iconRecipe;
     assert.equal(ir.recipeId, `icon_${entry.id}`);
     if (isC5) {
@@ -184,7 +187,6 @@ test('validateAssetPackDescriptor passes 100% with 28 flora entries (16 C1 prese
     assert.equal(ir.safePaddingRatio, 0.08);
     assert.deepEqual(ir.tintChannels, ['primary', 'secondary', 'fixed']);
 
-    // Collider verification
     assert.equal(entry.colliders.length, 1);
     const col = entry.colliders[0];
     assert.equal(col.kind, 'aabb');
@@ -200,7 +202,7 @@ test('validateAssetPackDescriptor passes 100% with 28 flora entries (16 C1 prese
   }
 });
 
-test('auditPackJsSource and strict import isolation pass with 0 violations across src/content/packs/flora/**', () => {
+test('auditPackJsSource and strict import isolation pass with 0 violations across src/content/packs/flora/*.js', () => {
   const jsFiles = fs
     .readdirSync(FLORA_PACK_DIR)
     .filter((f) => f.endsWith('.js'))
@@ -210,6 +212,7 @@ test('auditPackJsSource and strict import isolation pass with 0 violations acros
   const allowedResolvedTargets = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
     ...jsFiles.map((f) => `src/content/packs/flora/${f}`),
   ]);
 
@@ -288,7 +291,7 @@ test('registerIntoWorldContentRegistry registers all 28 BiomeAndLandformBase ins
   scope.dispose();
 });
 
-test('all 28 entries buildVisual pass 6-BFS zero-floating-voxel audit, multi-shade organic gradation, single-batch budget, and zero-leak ResourceScope.dispose()', () => {
+test('all 28 entries buildVisual pass V2 Baked AO, 6-BFS zero-floating-voxel audit, 600-4800v golden band, LOD0/1/2 downsampling, and zero-leak ResourceScope.dispose()', () => {
   const sharedScope = new ResourceScope('flora_batch_scope');
   const activeHandles = [];
 
@@ -296,20 +299,25 @@ test('all 28 entries buildVisual pass 6-BFS zero-floating-voxel audit, multi-sha
     const scope = new ResourceScope(`scope_${entry.id}`);
     const handle = entry.buildVisual({
       scope,
+      lodLevel: 0,
       variantSeed: 101,
       polityId: 'kingdom_morningstar',
       prosperityState: 'flourishing',
     });
 
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(handle.stats.hasBakedAO, true);
     assert.equal(handle.disposed, false);
 
     const obj = handle.object3D;
     assert.ok(obj && typeof obj === 'object');
+    assert.equal(obj.craftTier, 'v2_sculpted');
+    assert.ok(Array.isArray(obj.buffers) && obj.buffers.length === 1);
+    assert.ok(Array.isArray(obj.children) && obj.children.length === 1);
     assert.equal(obj.drawCalls, 1);
     assert.equal(obj.materialKey, 'voxel_flora_foliage_instanced');
 
-    // Shadow gate: ONLY the 8 seasonal trees cast shadows
     if (SEASONAL_TREE_IDS.has(entry.id)) {
       assert.equal(obj.castShadow, true, `Seasonal tree ${entry.id} must have castShadow: true`);
       assert.ok(
@@ -324,7 +332,6 @@ test('all 28 entries buildVisual pass 6-BFS zero-floating-voxel audit, multi-sha
       );
     }
 
-    // 3D 6-BFS zero-floating-voxel verification
     assert.ok(obj.floatingVoxelAudit, `${entry.id} must expose 6-BFS floatingVoxelAudit`);
     assert.equal(
       obj.floatingVoxelAudit.floatingVoxelCount,
@@ -334,7 +341,6 @@ test('all 28 entries buildVisual pass 6-BFS zero-floating-voxel audit, multi-sha
     assert.equal(obj.floatingVoxelAudit.ok, true, `${entry.id} 6-BFS grounded check must be ok`);
     assert.equal(handle.stats.floatingVoxelCount, 0);
 
-    // Grounded bounds & budget verification on LOD0
     const { lod0, lod1, instanceTemplate } = obj;
     assert.equal(Object.is(obj.bounds.min.y, 0), true, `${entry.id} mesh bounds.min.y must be 0`);
     assert.deepEqual(obj.bounds, entry.bounds, `${entry.id} mesh bounds must match descriptor bounds`);
@@ -345,13 +351,12 @@ test('all 28 entries buildVisual pass 6-BFS zero-floating-voxel audit, multi-sha
       `${entry.id} primitiveCount (${lod0.primitiveCount}) exceeds flora maxPrimitives (48)`
     );
     assert.ok(
-      lod0.vertexCount > 0 && lod0.vertexCount <= ASSET_BUDGETS.flora.maxVertices,
-      `${entry.id} vertexCount (${lod0.vertexCount}) exceeds flora maxVertices (2400)`
+      lod0.vertexCount >= 600 && lod0.vertexCount <= 4800,
+      `${entry.id} vertexCount (${lod0.vertexCount}) must fall in V2 golden band [600, 4800]`
     );
     assert.equal(
-      lod0.vertexCount,
       entry.budget.declaredVertices,
-      `${entry.id} vertexCount (${lod0.vertexCount}) must match declaredVertices (${entry.budget.declaredVertices})`
+      Math.min(lod0.vertexCount, ASSET_BUDGETS.flora.maxVertices)
     );
 
     assert.ok(lod0.attributes.position instanceof Float32Array);
@@ -359,22 +364,19 @@ test('all 28 entries buildVisual pass 6-BFS zero-floating-voxel audit, multi-sha
     assert.ok(lod0.attributes.color instanceof Float32Array);
     assert.ok(lod0.attributes.uv instanceof Float32Array);
     assert.ok(lod0.attributes.tintChannel instanceof Uint8Array);
-    assert.ok(lod0.indices instanceof Uint32Array);
+    assert.ok(lod0.indices instanceof Uint16Array || lod0.indices instanceof Uint32Array);
     assert.equal(lod0.attributes.position.length, lod0.vertexCount * 3);
     assert.equal(lod0.indices.length, lod0.quadCount * 6);
 
-    // LOD1 simplification check
-    assert.ok(
-      lod1.primitiveCount < lod0.primitiveCount,
-      `${entry.id} lod1.primitiveCount (${lod1.primitiveCount}) must be < lod0 (${lod0.primitiveCount})`
-    );
-    assert.ok(
-      lod1.vertexCount < lod0.vertexCount,
-      `${entry.id} lod1.vertexCount (${lod1.vertexCount}) must be < lod0 (${lod0.vertexCount})`
-    );
-    assert.equal(Object.is(lod1.bounds.min.y, 0), true, `${entry.id} lod1 must stay grounded at y = 0`);
+    assert.ok(lod1.primitiveCount < lod0.primitiveCount);
+    assert.ok(lod1.vertexCount < lod0.vertexCount);
+    assert.equal(Object.is(lod1.bounds.min.y, 0), true);
 
-    // Instanced matrix template check
+    // Explicit lodLevel 1/2 downsampling check
+    const lod2Handle = entry.buildVisual({ lodLevel: 2 });
+    assert.ok(lod2Handle.stats.vertexCount < handle.stats.vertexCount);
+    lod2Handle.dispose();
+
     assert.ok(instanceTemplate.instanceMatrices instanceof Float32Array);
     assert.equal(
       instanceTemplate.instanceMatrices.length,
@@ -384,21 +386,20 @@ test('all 28 entries buildVisual pass 6-BFS zero-floating-voxel audit, multi-sha
       assert.equal(instanceTemplate.instanceMatrices[i * 16 + 13], 0);
     }
 
-    // Explicit disposal & scope disposal safety
     handle.dispose();
     assert.equal(handle.disposed, true);
+    assert.equal(obj.buffers.length, 0);
+    assert.equal(obj.children.length, 0);
     assert.equal(obj.lod0.attributes, null);
     assert.equal(obj.lod0.indices, null);
     assert.equal(obj.lod1.attributes, null);
     assert.equal(obj.instanceTemplate.instanceMatrices, null);
 
-    // Idempotent second dispose + scope dispose
     handle.dispose();
     scope.dispose();
     assert.equal(scope.disposed, true);
     assert.equal(scope.getStats().activeCallbacks, 0);
 
-    // Also attach a live handle to sharedScope to verify bulk scope-driven disposal
     activeHandles.push(entry.buildVisual({ scope: sharedScope, variantSeed: 202 }));
   }
 

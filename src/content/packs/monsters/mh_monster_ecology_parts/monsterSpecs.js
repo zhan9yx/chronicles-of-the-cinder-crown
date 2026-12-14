@@ -1,110 +1,346 @@
 /**
  * @file src/content/packs/monsters/mh_monster_ecology_parts/monsterSpecs.js
  * 24 Original Monster-Hunter-Style Ecological Monster Species Specifications &
- * High-Silhouette 3D Micro-Voxel Anatomical Sculptors (`c6_mhe_<monsterSlug>`).
+ * V2 Sculpted Micro-Voxel Anatomical Builders (`c6_mhe_<monsterSlug>`).
  *
- * Strictly locked 1-to-1 with Agent 5 via `ecologyMeta.monsterSlug`.
+ * Resculpt Wave R1-05 upgrades:
+ * - Refined `voxelSizeMeters` from 0.10-0.14m down to `0.052-0.064m` (all <= 0.068m).
+ * - Eliminated box-snouts, parallel xylophone dorsal bars, rigid L-brick legs, and thick slab wings.
+ * - Powered by `VoxelCraftKernel` tapered spines, 1-voxel thin wing/fin membranes, staggered
+ *   angled osteoderm plates, multi-jointed muscular limbs with splayed curved claws, and
+ *   dual-tone recessed eyes with 26-neighbor Baked Vertex AO.
  */
 
 import {
   CHANNEL_EMISSIVE,
   CHANNEL_KERATIN,
   CHANNEL_PRIMARY,
+  lerpColorHex,
+  shadeColorHex,
 } from './mhVoxelMesher.js';
 
 /**
- * Shared helper: splayed reptile / amphibian quadruped chassis grounded at y = 0.
+ * Shared V2 organic chassis: S-curved splayed saurian / leviathan / amphibian quadruped
+ * with muscular barrel ribcage, countershaded belly scutes, 4 articulated elbows/knees,
+ * 4-toed curved claws, and tapered fanged skull with recessed dual-tone eyes.
  */
-function sculptSplayedSaurianBase(g, cfg) {
-  // Four wide-splayed clawed feet grounded at y = 0..1 + bent knees at y = 2..4 -> torso
-  for (const fz of [cfg.hindZ, cfg.foreZ]) {
-    g.mirroredBox(1, 0, fz - 1, 2, 0, fz + 2, cfg.clawHex, CHANNEL_KERATIN);
-    g.mirroredBox(2, 1, fz, 3, 3, fz + 1, cfg.limbHex, CHANNEL_PRIMARY);
-    g.mirroredBox(3, 3, fz, 5, 5, fz + 1, cfg.hideHex, CHANNEL_PRIMARY);
-  }
-  // Low heavy barrel torso + pale ventral belly
-  g.box(4, 3, cfg.torsoZ0, g.nx - 5, 7, cfg.torsoZ1, (ix, iy) => {
-    if (iy === 3) return cfg.bellyHex;
-    if (iy === 7) return cfg.backHex;
-    return cfg.hideHex;
-  }, CHANNEL_PRIMARY);
-  // Broad neck, skull, lower jaw, fangs & glowing eyes
-  const midX = g.nx >> 1;
-  g.box(midX - 3, 4, cfg.torsoZ1, midX + 2, 8, cfg.torsoZ1 + 3, cfg.hideHex, CHANNEL_PRIMARY);
-  g.box(midX - 3, 6, cfg.torsoZ1 + 3, midX + 2, 8, cfg.torsoZ1 + 6, cfg.backHex, CHANNEL_PRIMARY);
-  g.box(midX - 2, 4, cfg.torsoZ1 + 3, midX + 1, 5, cfg.torsoZ1 + 6, cfg.bellyHex, CHANNEL_PRIMARY);
-  g.mirroredSet(midX - 3, 5, cfg.torsoZ1 + 5, cfg.clawHex, CHANNEL_KERATIN);
-  g.mirroredSet(midX - 3, 7, cfg.torsoZ1 + 4, cfg.eyeHex, CHANNEL_EMISSIVE);
-}
+function sculptArticulatedSaurianChassis(g, cfg) {
+  const midX = (g.nx - 1) * 0.5;
+  const darkBack = cfg.backHex;
+  const midHide = cfg.hideHex;
+  const lowFlank = shadeColorHex(midHide, 0.86);
+  const belly = cfg.bellyHex;
 
-/**
- * Shared helper: upright muscular quadruped (ungulate, feline, boar, bear, stonebeast) grounded at y = 0.
- */
-function sculptMuscularQuadrupedBase(g, cfg) {
-  for (const lz of [cfg.hindZ, cfg.foreZ]) {
-    g.mirroredBox(cfg.legX, 0, lz, cfg.legX + 1, 1, lz + 2, cfg.hoofHex, CHANNEL_KERATIN);
-    g.mirroredBox(cfg.legX, 2, lz, cfg.legX + 1, cfg.torsoY0, lz + 1, (ix, iy) =>
-      iy === 3 ? cfg.jointHex : cfg.limbHex,
-    CHANNEL_PRIMARY);
-  }
-  g.box(cfg.legX, cfg.torsoY0, cfg.torsoZ0, g.nx - 1 - cfg.legX, cfg.torsoY1, cfg.torsoZ1, (ix, iy) => {
-    if (iy === cfg.torsoY0) return cfg.bellyHex;
-    if (iy === cfg.torsoY1) return cfg.backHex;
-    return cfg.hideHex;
-  }, CHANNEL_PRIMARY);
+  const torsoColorFn = (_t, x, y) => {
+    if (y <= cfg.bellyYMax) return belly;
+    if (y >= cfg.backYMin) return darkBack;
+    return Math.abs(x - midX) > cfg.ribRx * 0.68 ? lowFlank : midHide;
+  };
 
-  const midX = g.nx >> 1;
-  g.box(midX - 2, cfg.torsoY1 - 2, cfg.torsoZ1 - 1, midX + 1, cfg.headY1 - 1, cfg.torsoZ1 + 2, cfg.hideHex, CHANNEL_PRIMARY);
-  g.box(midX - 3, cfg.headY0, cfg.torsoZ1 + 1, midX + 2, cfg.headY1, cfg.torsoZ1 + 4, cfg.backHex, CHANNEL_PRIMARY);
-  g.box(midX - 2, cfg.headY0, cfg.torsoZ1 + 4, midX + 1, cfg.headY0 + 2, cfg.torsoZ1 + 6, cfg.snoutHex, CHANNEL_PRIMARY);
-  g.mirroredSet(midX - 3, cfg.headY1 - 1, cfg.torsoZ1 + 3, cfg.eyeHex, CHANNEL_EMISSIVE);
-}
-
-/**
- * Shared helper: bipedal winged wyvern / raptor chassis with articulated wing-spars & membrane.
- */
-function sculptWingedBipedBase(g, cfg) {
-  const midX = g.nx >> 1;
-  // Grounded 3-talon raptor feet & bent avian/wyvern legs
-  g.mirroredBox(midX - 4, 0, 10, midX - 2, 0, 14, cfg.clawHex, CHANNEL_KERATIN);
-  g.mirroredBox(midX - 3, 1, 11, midX - 2, 5, 12, cfg.limbHex, CHANNEL_PRIMARY);
-  g.mirroredBox(midX - 4, 5, 9, midX - 2, 9, 12, cfg.hideHex, CHANNEL_PRIMARY);
-
-  // Inclined keeled chest & abdomen
-  g.box(midX - 3, 7, 8, midX + 2, 12, 16, (ix, iy, iz) => {
-    if (iy <= 8 && iz >= 11) return cfg.bellyHex;
-    if (iy === 12) return cfg.backHex;
-    return cfg.hideHex;
-  }, CHANNEL_PRIMARY);
-
-  // S-curved neck, fanged/beaked skull & glowing eyes
-  g.box(midX - 2, 11, 15, midX + 1, 16, 18, cfg.hideHex, CHANNEL_PRIMARY);
-  g.box(midX - 2, 14, 18, midX + 1, 17, 21, cfg.backHex, CHANNEL_PRIMARY);
-  g.box(midX - 1, 14, 21, midX, 16, 23, cfg.beakHex, CHANNEL_KERATIN);
-  g.mirroredSet(midX - 2, 16, 19, cfg.eyeHex, CHANNEL_EMISSIVE);
-
-  // Swept wing-spar bones (CHANNEL_KERATIN) & stepped wing membranes (CHANNEL_PRIMARY)
-  g.steppedChain(
+  // S-curved heavy saurian spine: pelvis -> deep barrel ribcage -> arched muscular neck
+  g.sculptSpine(
     [
-      [midX - 3, 11, 14, 0],
-      [midX - 7, 14, 13, 0],
-      [1, 16, 10, 0],
-      [0, 13, 6, 0],
+      { x: midX, y: cfg.pelvisY, z: cfg.torsoZ0, rx: cfg.pelvisRx, ry: cfg.pelvisRy, rz: 3.2 },
+      { x: midX, y: cfg.bellyCenterY, z: (cfg.torsoZ0 + cfg.torsoZ1) * 0.48, rx: cfg.ribRx, ry: cfg.ribRy, rz: 4.5 },
+      { x: midX, y: cfg.shoulderY, z: cfg.torsoZ1 - 2, rx: cfg.shoulderRx, ry: cfg.shoulderRy, rz: 3.4 },
+      { x: midX, y: cfg.neckY, z: cfg.torsoZ1 + 3.5, rx: cfg.neckRx, ry: cfg.neckRy, rz: 2.6 },
     ],
-    cfg.sparHex,
-    CHANNEL_KERATIN,
-    true
+    { channel: CHANNEL_PRIMARY, stepsPerSeg: 10, colorFn: torsoColorFn }
   );
-  g.mirroredBox(2, 11, 8, midX - 4, 14, 13, cfg.membraneHex, CHANNEL_PRIMARY);
-  g.mirroredBox(0, 9, 5, 3, 13, 10, cfg.membraneHex, CHANNEL_PRIMARY);
-  // Wing-thumb claws
-  g.mirroredBox(1, 16, 11, 1, 17, 12, cfg.clawHex, CHANNEL_KERATIN);
+
+  // Lateral dermal fold ridges along flanks for crisp Baked-AO shadow crease
+  g.sculptMirroredSpine(
+    [
+      { x: midX - cfg.pelvisRx + 0.4, y: cfg.pelvisY - 0.6, z: cfg.torsoZ0 + 2, rx: 1.0, ry: 0.8, rz: 1.4 },
+      { x: midX - cfg.ribRx - 0.3, y: cfg.bellyCenterY - 0.8, z: (cfg.torsoZ0 + cfg.torsoZ1) * 0.5, rx: 1.2, ry: 0.9, rz: 1.8 },
+      { x: midX - cfg.shoulderRx + 0.3, y: cfg.shoulderY - 0.7, z: cfg.torsoZ1 - 2, rx: 1.0, ry: 0.8, rz: 1.4 },
+    ],
+    { color: lowFlank, channel: CHANNEL_PRIMARY, stepsPerSeg: 8 }
+  );
+
+  // Articulated splayed hindlimbs (femur -> outward knee -> muscular shin -> 4-clawed foot)
+  g.sculptMirroredArticulatedLimb({
+    hip: { x: midX - cfg.pelvisRx + 1.2, y: cfg.pelvisY - 0.2, z: cfg.hindZ, rx: 2.5, ry: 2.6, rz: 2.7 },
+    knee: { x: 4.6, y: cfg.pelvisY - 1.4, z: cfg.hindZ - 1.6, rx: 2.0, ry: 2.1, rz: 2.1 },
+    ankle: { x: 4.2, y: 1.8, z: cfg.hindZ + 0.4, rx: 1.6, ry: 1.6, rz: 1.8 },
+    footX: 4.2,
+    footZ: cfg.hindZ + 1.0,
+    upperHex: midHide,
+    lowerHex: cfg.limbHex,
+    footOpts: {
+      padR: 2.1,
+      padHex: cfg.limbHex,
+      clawHex: cfg.clawHex,
+      toeOffsets: [-1.8, -0.6, 0.7, 1.9],
+      clawLen: 3.2,
+    },
+  });
+
+  // Articulated splayed forelimbs (deltoid shoulder -> bent elbow -> forearm -> 4-clawed foot)
+  g.sculptMirroredArticulatedLimb({
+    hip: { x: midX - cfg.shoulderRx + 1.0, y: cfg.shoulderY - 0.4, z: cfg.foreZ, rx: 2.6, ry: 2.7, rz: 2.6 },
+    knee: { x: 4.4, y: cfg.shoulderY - 2.2, z: cfg.foreZ - 1.2, rx: 2.0, ry: 2.1, rz: 2.0 },
+    ankle: { x: 4.4, y: 1.8, z: cfg.foreZ + 0.8, rx: 1.7, ry: 1.6, rz: 1.8 },
+    footX: 4.4,
+    footZ: cfg.foreZ + 1.5,
+    upperHex: midHide,
+    lowerHex: cfg.limbHex,
+    footOpts: {
+      padR: 2.2,
+      padHex: cfg.limbHex,
+      clawHex: cfg.clawHex,
+      toeOffsets: [-1.9, -0.6, 0.7, 2.0],
+      clawLen: 3.4,
+    },
+  });
+
+  // Tapered predator skull with agape jaws, interlocking fangs & recessed dual-tone eyes
+  g.sculptTaperedBeastSkull({
+    cx: midX,
+    y: cfg.headY,
+    zBack: cfg.torsoZ1 + 3.0,
+    length: cfg.headLen ?? 10.5,
+    halfW: cfg.headHalfW ?? 4.2,
+    height: cfg.headH ?? 4.4,
+    skullHex: darkBack,
+    snoutHex: midHide,
+    jawHex: belly,
+    fangHex: cfg.clawHex,
+    eyeHex: cfg.eyeHex,
+    jawDrop: cfg.jawDrop ?? 1.2,
+  });
+}
+
+/**
+ * Shared V2 organic chassis: upright muscular mammal / ungulate / feline / boar quadruped
+ * with deep chest, tucked waist, 3-joint hock/elbow legs, and tapered skull.
+ */
+function sculptArticulatedQuadrupedChassis(g, cfg) {
+  const midX = (g.nx - 1) * 0.5;
+  const backHex = cfg.backHex;
+  const hideHex = cfg.hideHex;
+  const bellyHex = cfg.bellyHex;
+
+  const bodyColorFn = (_t, _x, y) => {
+    if (y <= cfg.torsoY0 + 1) return bellyHex;
+    if (y >= cfg.torsoY1 - 1) return backHex;
+    return hideHex;
+  };
+
+  // Pelvis haunches -> tucked abdomen -> deep ribcage -> elevated neck
+  const waistY = (cfg.torsoY0 + cfg.torsoY1) * 0.5;
+  const chestHalfW = cfg.chestRx ?? (midX - cfg.legX + 0.8);
+  g.sculptSpine(
+    [
+      { x: midX, y: waistY + 0.4, z: cfg.torsoZ0, rx: chestHalfW * 0.88, ry: (cfg.torsoY1 - cfg.torsoY0) * 0.46, rz: 3.0 },
+      { x: midX, y: waistY + 0.2, z: (cfg.torsoZ0 + cfg.torsoZ1) * 0.44, rx: chestHalfW * 0.78, ry: (cfg.torsoY1 - cfg.torsoY0) * 0.42, rz: 3.5 },
+      { x: midX, y: waistY + 0.8, z: cfg.torsoZ1 - 2.5, rx: chestHalfW, ry: (cfg.torsoY1 - cfg.torsoY0) * 0.54, rz: 3.8 },
+      { x: midX, y: cfg.headY0 + 0.6, z: cfg.torsoZ1 + 2.2, rx: chestHalfW * 0.62, ry: 2.8, rz: 2.5 },
+    ],
+    { channel: CHANNEL_PRIMARY, stepsPerSeg: 10, colorFn: bodyColorFn }
+  );
+
+  // Hindlegs with muscular thigh, backward-angled hock joint, and grounded hoof/paw
+  g.sculptMirroredArticulatedLimb({
+    hip: { x: cfg.legX + 1.2, y: waistY, z: cfg.hindZ + 1.0, rx: 2.3, ry: 2.8, rz: 2.6 },
+    knee: { x: cfg.legX + 0.4, y: Math.max(4.2, cfg.torsoY0 * 0.58), z: cfg.hindZ - 1.4, rx: 1.6, ry: 1.8, rz: 1.7 },
+    ankle: { x: cfg.legX + 0.5, y: 1.6, z: cfg.hindZ + 0.4, rx: 1.35, ry: 1.4, rz: 1.5 },
+    footX: cfg.legX + 0.5,
+    footZ: cfg.hindZ + 0.8,
+    upperHex: hideHex,
+    jointHex: cfg.jointHex,
+    lowerHex: cfg.limbHex,
+    footOpts: {
+      padR: cfg.footPadR ?? 1.7,
+      padHex: cfg.hoofHex,
+      clawHex: cfg.hoofHex,
+      toeOffsets: cfg.isClawed ? [-1.3, 0, 1.3] : [-0.7, 0.7],
+      clawLen: cfg.isClawed ? 2.6 : 1.6,
+      dewclaw: Boolean(cfg.isClawed),
+    },
+  });
+
+  // Forelegs with scapular muscle, slight elbow bend, and grounded hoof/paw
+  g.sculptMirroredArticulatedLimb({
+    hip: { x: cfg.legX + 1.1, y: waistY + 0.5, z: cfg.foreZ, rx: 2.3, ry: 2.9, rz: 2.4 },
+    knee: { x: cfg.legX + 0.5, y: Math.max(4.2, cfg.torsoY0 * 0.56), z: cfg.foreZ - 0.8, rx: 1.6, ry: 1.7, rz: 1.6 },
+    ankle: { x: cfg.legX + 0.6, y: 1.6, z: cfg.foreZ + 0.6, rx: 1.35, ry: 1.4, rz: 1.5 },
+    footX: cfg.legX + 0.6,
+    footZ: cfg.foreZ + 1.0,
+    upperHex: hideHex,
+    jointHex: cfg.jointHex,
+    lowerHex: cfg.limbHex,
+    footOpts: {
+      padR: cfg.footPadR ?? 1.7,
+      padHex: cfg.hoofHex,
+      clawHex: cfg.hoofHex,
+      toeOffsets: cfg.isClawed ? [-1.4, 0, 1.4] : [-0.7, 0.7],
+      clawLen: cfg.isClawed ? 2.8 : 1.6,
+      dewclaw: Boolean(cfg.isClawed),
+    },
+  });
+
+  // Tapered beast skull
+  g.sculptTaperedBeastSkull({
+    cx: midX,
+    y: cfg.headY0 + 1.2,
+    zBack: cfg.torsoZ1 + 1.8,
+    length: cfg.headLen ?? 9.2,
+    halfW: cfg.headHalfW ?? 3.6,
+    height: (cfg.headY1 - cfg.headY0) + 0.8,
+    skullHex: backHex,
+    snoutHex: cfg.snoutHex,
+    jawHex: shadeColorHex(cfg.snoutHex, 0.86),
+    fangHex: cfg.isClawed ? 0xfafaf9 : cfg.snoutHex,
+    eyeHex: cfg.eyeHex,
+    jawDrop: cfg.jawDrop ?? 0.9,
+  });
+}
+
+/**
+ * Shared V2 organic chassis: bipedal winged wyvern / giant raptor with digitigrade 3-taloned
+ * legs, keeled chest, S-curved neck, fanged/beaked skull, AND 1-voxel thin spread wing
+ * membranes supported by radiating wing-finger phalanges.
+ */
+function sculptArticulatedWingedBiped(g, cfg) {
+  const midX = (g.nx - 1) * 0.5;
+  const cz = cfg.chestZ ?? Math.round(g.nz * 0.44);
+
+  // Digitigrade wyvern/raptor hindlegs: muscular thigh -> backward hock -> tarsus -> 3 splayed talons
+  g.sculptMirroredArticulatedLimb({
+    hip: { x: midX - 4.4, y: 12.5, z: cz - 2.0, rx: 2.5, ry: 3.0, rz: 2.8 },
+    knee: { x: midX - 4.8, y: 7.2, z: cz - 4.4, rx: 1.8, ry: 2.0, rz: 1.9 },
+    ankle: { x: midX - 4.5, y: 1.8, z: cz - 1.0, rx: 1.5, ry: 1.5, rz: 1.6 },
+    footX: midX - 4.5,
+    footZ: cz - 0.5,
+    upperHex: cfg.hideHex,
+    lowerHex: cfg.limbHex,
+    footOpts: {
+      padR: 2.0,
+      padHex: cfg.limbHex,
+      clawHex: cfg.clawHex,
+      toeOffsets: [-1.8, 0, 1.8],
+      clawLen: 3.6,
+      dewclaw: true,
+    },
+  });
+
+  // Inclined keeled dragon/raptor torso -> S-curved neck
+  g.sculptSpine(
+    [
+      { x: midX, y: 11.5, z: cz - 5.5, rx: 3.6, ry: 3.4, rz: 3.0 },
+      { x: midX, y: 14.2, z: cz, rx: 4.8, ry: 4.4, rz: 3.8 },
+      { x: midX, y: 17.5, z: cz + 4.8, rx: 3.5, ry: 3.4, rz: 2.8 },
+      { x: midX, y: 21.8, z: cz + 7.5, rx: 2.6, ry: 2.6, rz: 2.4 },
+      { x: midX, y: 24.0, z: cz + 10.6, rx: 2.5, ry: 2.4, rz: 2.2 },
+    ],
+    {
+      channel: CHANNEL_PRIMARY,
+      stepsPerSeg: 9,
+      colorFn: (_t, x, y, z) => {
+        if (z >= cz - 1 && y <= 13.5 && Math.abs(x - midX) <= 2.6) return cfg.bellyHex;
+        if (y >= 17.5 && Math.abs(x - midX) <= 2.0) return cfg.backHex;
+        return cfg.hideHex;
+      },
+    }
+  );
+
+  // Tapered skull with beak/fangs & dual-tone eyes
+  g.sculptTaperedBeastSkull({
+    cx: midX,
+    y: 23.2,
+    zBack: cz + 10.5,
+    length: cfg.headLen ?? 9.5,
+    halfW: 3.2,
+    height: 3.8,
+    skullHex: cfg.backHex,
+    snoutHex: cfg.beakHex,
+    jawHex: shadeColorHex(cfg.beakHex, 0.84),
+    fangHex: cfg.clawHex,
+    eyeHex: cfg.eyeHex,
+    jawDrop: 1.1,
+  });
+
+  // Articulated leading-edge wing-arm spar: shoulder -> elbow -> wrist apex -> wingtip
+  const sh = { x: midX - 4.0, y: 16.8, z: cz + 3.0 };
+  const elb = { x: midX - 9.2, y: 19.8, z: cz + 1.2 };
+  const wrist = { x: 4.2, y: 24.2, z: cz + 2.6 };
+  const tipOuter = { x: 1.2, y: 20.4, z: cz - 6.5 };
+  const fingerMid = { x: 2.8, y: 15.6, z: cz - 8.2 };
+  const fingerInner = { x: 7.4, y: 13.4, z: cz - 7.0 };
+  const flankRoot = { x: midX - 3.6, y: 13.2, z: cz - 3.5 };
+
+  // 1-voxel thin wing membranes stretched between radiating wing-finger bones!
+  const memCh = cfg.membraneChannel ?? CHANNEL_PRIMARY;
+  const edgeCol = shadeColorHex(cfg.membraneHex, 0.78);
+  g.sculptMirroredMembrane(wrist, tipOuter, fingerMid, {
+    color: cfg.membraneHex,
+    edgeColor: edgeCol,
+    channel: memCh,
+    thickness: 1,
+    steps: 24,
+  });
+  g.sculptMirroredMembrane(wrist, fingerMid, fingerInner, {
+    color: shadeColorHex(cfg.membraneHex, 0.94),
+    edgeColor: edgeCol,
+    channel: memCh,
+    thickness: 1,
+    steps: 24,
+  });
+  g.sculptMirroredMembrane(sh, wrist, fingerInner, {
+    color: cfg.membraneHex,
+    edgeColor: edgeCol,
+    channel: memCh,
+    thickness: 1,
+    steps: 24,
+  });
+  g.sculptMirroredMembrane(sh, fingerInner, flankRoot, {
+    color: shadeColorHex(cfg.membraneHex, 0.9),
+    edgeColor: edgeCol,
+    channel: memCh,
+    thickness: 1,
+    steps: 20,
+  });
+
+  // Main wing-arm bones + 2 radiating wing-finger phalanges + hooked wing-thumb claw
+  g.sculptMirroredSpine(
+    [
+      { ...sh, rx: 1.5, ry: 1.5, rz: 1.5 },
+      { ...elb, rx: 1.3, ry: 1.3, rz: 1.3 },
+      { ...wrist, rx: 1.2, ry: 1.2, rz: 1.2 },
+      { ...tipOuter, rx: 0.75, ry: 0.75, rz: 0.75 },
+    ],
+    { color: cfg.sparHex, channel: CHANNEL_KERATIN, stepsPerSeg: 9 }
+  );
+  g.sculptMirroredSpine(
+    [
+      { ...wrist, rx: 0.95 },
+      { ...fingerMid, rx: 0.65 },
+    ],
+    { color: cfg.sparHex, channel: CHANNEL_KERATIN, stepsPerSeg: 8 }
+  );
+  g.sculptMirroredSpine(
+    [
+      { ...wrist, rx: 0.95 },
+      { ...fingerInner, rx: 0.65 },
+    ],
+    { color: cfg.sparHex, channel: CHANNEL_KERATIN, stepsPerSeg: 8 }
+  );
+  // Hooked wing-thumb claw at wrist apex
+  g.sculptMirroredSpine(
+    [
+      { x: wrist.x, y: wrist.y + 0.5, z: wrist.z + 0.5, rx: 0.9 },
+      { x: wrist.x - 0.6, y: wrist.y + 2.2, z: wrist.z + 2.4, rx: 0.55 },
+    ],
+    { color: cfg.clawHex, channel: CHANNEL_KERATIN, stepsPerSeg: 5 }
+  );
 }
 
 export const MH_MONSTER_SPECS = Object.freeze([
-  // 1. cragback_lizard — 岩背巨蜥
+  // 1. cragback_lizard — 岩背巨蜥 (Audit Sample #5 Flagship Complete V2 Resculpt!)
   Object.freeze({
     id: 'c6_mhe_cragback_lizard',
+    sculptScale: 0.64,
     monsterSlug: 'cragback_lizard',
     name: '岩背巨蜥',
     nameEn: 'Cragback Clubtail Lizard',
@@ -112,10 +348,12 @@ export const MH_MONSTER_SPECS = Object.freeze([
     category: 'creature',
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
-    voxelSizeMeters: 0.11,
-    gridDims: [18, 13, 28],
-    declaredPrimitives: 112,
-    declaredVertices: 4800,
+    voxelSizeMeters: 0.068,
+    gridDims: [38, 28, 60],
+    exactBounds: { min: { x: -0.748, y: 0, z: -1.258 }, max: { x: 0.748, y: 0.952, z: 1.258 } },
+    declaredPrimitives: 110,
+    declaredVertices: 6516,
+    declaredDrawCalls: 3,
     threatRank: 'C',
     habitatBiome: 'cliff_scree_badlands',
     breakableParts: ['tail_rock_hammer', 'dorsal_basalt_plates', 'jaw_crest'],
@@ -126,27 +364,134 @@ export const MH_MONSTER_SPECS = Object.freeze([
     circadianHabit: 'diurnal',
     tags: ['monster', 'ecology', 'reptile', 'cragback_lizard', 'breakable_tail'],
     sculpt(g) {
-      sculptSplayedSaurianBase(g, {
-        hindZ: 10,
-        foreZ: 18,
-        torsoZ0: 9,
-        torsoZ1: 20,
-        clawHex: 0xd6cfc2,
-        limbHex: 0x57534e,
-        hideHex: 0x6b645c,
-        bellyHex: 0xc7b9a3,
-        backHex: 0x3f3b37,
+      const midX = (g.nx - 1) * 0.5;
+      sculptArticulatedSaurianChassis(g, {
+        hindZ: 21,
+        foreZ: 38,
+        torsoZ0: 19,
+        torsoZ1: 42,
+        pelvisY: 8.6,
+        pelvisRx: 5.4,
+        pelvisRy: 4.2,
+        bellyCenterY: 8.4,
+        ribRx: 7.2,
+        ribRy: 4.8,
+        shoulderY: 9.2,
+        shoulderRx: 6.2,
+        shoulderRy: 4.5,
+        neckY: 11.2,
+        neckRx: 4.5,
+        neckRy: 3.6,
+        bellyYMax: 6.2,
+        backYMin: 11.5,
+        headY: 11.4,
+        headLen: 12.5,
+        headHalfW: 4.5,
+        headH: 4.8,
+        jawDrop: 1.4,
+        clawHex: 0xd8cfc0,
+        limbHex: 0x524c46,
+        hideHex: 0x6e665d,
+        bellyHex: 0xd0bf9e,
+        backHex: 0x3a3531,
         eyeHex: 0xf59e0b,
       });
-      // Layered basalt osteoderm armor slabs along back + brow horns
-      g.dorsalSpines(6, 11, 8, 10, 19, 2, 3, 0x292524, 0x78716c, CHANNEL_KERATIN);
-      g.mirroredBox(6, 9, 22, 6, 10, 23, 0xa8a29e, CHANNEL_KERATIN);
-      // Muscular tail tapering backward into massive spiked basalt club-hammer (vz = 0..8)
-      g.box(7, 3, 5, 10, 6, 9, 0x57534e, CHANNEL_PRIMARY);
-      g.box(5, 2, 1, 12, 7, 5, 0x292524, CHANNEL_KERATIN);
-      g.mirroredBox(3, 4, 2, 4, 5, 4, 0xa8a29e, CHANNEL_KERATIN);
-      g.box(7, 7, 2, 10, 9, 4, 0x78716c, CHANNEL_KERATIN);
-      g.box(8, 3, 0, 9, 6, 1, 0xd97706, CHANNEL_EMISSIVE);
+
+      // Vulnerable soft gular throat pouch folds beneath neck
+      g.sculptSpine(
+        [
+          { x: midX, y: 7.4, z: 40, rx: 3.2, ry: 1.5, rz: 2.2 },
+          { x: midX, y: 8.8, z: 47, rx: 2.4, ry: 1.4, rz: 2.0 },
+        ],
+        { color: 0xdecda8, channel: CHANNEL_PRIMARY, stepsPerSeg: 6 }
+      );
+
+      // Swept-back angled squamosal & jugal crag horns (zero vertical rabbit-ear blocks!)
+      g.sculptMirroredSpine(
+        [
+          { x: midX - 3.6, y: 14.6, z: 48.0, rx: 1.4, ry: 1.3, rz: 1.4, color: 0x57534e },
+          { x: midX - 5.4, y: 16.4, z: 45.2, rx: 1.0, ry: 1.0, rz: 1.1, color: 0xa8a29e },
+          { x: midX - 6.6, y: 18.0, z: 42.6, rx: 0.6, ry: 0.65, rz: 0.7, color: 0xe7e5e4 },
+        ],
+        { channel: CHANNEL_KERATIN, stepsPerSeg: 6 }
+      );
+      // Lower jaw cheek spikes
+      g.sculptMirroredSpine(
+        [
+          { x: midX - 3.8, y: 11.2, z: 47.2, rx: 1.1, color: 0x57534e },
+          { x: midX - 5.6, y: 10.6, z: 45.4, rx: 0.6, color: 0xd6cfc2 },
+        ],
+        { channel: CHANNEL_KERATIN, stepsPerSeg: 4 }
+      );
+
+      // Staggered, variable-height, backward-tilted basalt crag dorsal slabs & shoulder boulders
+      g.sculptStaggeredDorsalPlates({
+        cx: midX,
+        zStart: 20,
+        zEnd: 43,
+        step: 3,
+        yBaseFn: (_z, t) => 12.0 + Math.sin(t * Math.PI) * 1.6,
+        maxHeight: 6.2,
+        baseRadius: 2.3,
+        lateralOffset: 1.7,
+        flankOffset: 5.4,
+        tiltZ: -2.2,
+        baseHex: 0x24201e,
+        midHex: 0x57534e,
+        tipHex: 0xa8a29e,
+        channel: CHANNEL_KERATIN,
+      });
+
+      // Subtle glowing geothermal amber fissures deep between dorsal crag plates
+      for (const gz of [25, 31, 37]) {
+        g.mirroredSet(Math.round(midX - 1), 13, gz, 0xd97706, CHANNEL_EMISSIVE);
+      }
+
+      // Dynamic S-curved muscular tail sweeping into massive spiked basalt club-hammer (z = 1..19)
+      g.sculptSpine(
+        [
+          { x: midX, y: 8.2, z: 19.0, rx: 4.2, ry: 3.4, rz: 2.5 },
+          { x: midX + 1.2, y: 6.6, z: 14.0, rx: 3.2, ry: 2.6, rz: 2.2 },
+          { x: midX - 0.8, y: 5.4, z: 9.2, rx: 2.6, ry: 2.2, rz: 2.0 },
+        ],
+        {
+          channel: CHANNEL_PRIMARY,
+          stepsPerSeg: 8,
+          colorFn: (_t, _x, y) => (y <= 4.8 ? 0xc7b9a3 : 0x57534e),
+        }
+      );
+
+      // Asymmetrical fused basalt anvil club-hammer head (z = 1..9) with lateral crag horns & amber core veins
+      g.ellipsoid(midX - 0.5, 5.4, 5.2, 5.6, 3.8, 4.4, (ix, iy, iz) => {
+        if ((ix + iy + iz) % 7 === 0 && iy >= 4 && iy <= 6) return 0x44403c;
+        return iy >= 7 ? 0x57534e : 0x262220;
+      }, CHANNEL_KERATIN);
+
+      // Lateral & dorsal impact spikes on the basalt tail-club
+      for (const [sx, sy, sz] of [
+        [midX - 7.6, 5.6, 5.2],
+        [midX + 6.8, 5.6, 5.4],
+        [midX - 6.2, 6.2, 2.8],
+        [midX + 5.4, 6.2, 2.8],
+        [midX - 0.5, 10.4, 5.0],
+        [midX - 0.5, 9.6, 2.6],
+      ]) {
+        g.sculptSpine(
+          [
+            { x: (sx + midX - 0.5) * 0.5, y: 5.8, z: sz, rx: 1.7, color: 0x44403c },
+            { x: sx, y: sy, z: sz - 0.6, rx: 0.7, color: 0xd6cfc2 },
+          ],
+          { channel: CHANNEL_KERATIN, stepsPerSeg: 5 }
+        );
+      }
+      // Incandescent geothermal mineral crack at hammer impact face
+      g.sculptSpine(
+        [
+          { x: midX - 1.8, y: 5.2, z: 1.4, rx: 0.8 },
+          { x: midX + 1.0, y: 6.0, z: 1.4, rx: 0.8 },
+        ],
+        { color: 0xf59e0b, channel: CHANNEL_EMISSIVE, stepsPerSeg: 4 }
+      );
     },
   }),
 
@@ -160,10 +505,12 @@ export const MH_MONSTER_SPECS = Object.freeze([
     category: 'creature',
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
-    voxelSizeMeters: 0.11,
-    gridDims: [20, 24, 24],
-    declaredPrimitives: 118,
-    declaredVertices: 5000,
+    voxelSizeMeters: 0.054,
+    gridDims: [40, 48, 48],
+    exactBounds: { min: { x: -0.621, y: 0, z: -0.648 }, max: { x: 0.621, y: 1.62, z: 0.648 } },
+    declaredPrimitives: 58,
+    declaredVertices: 6088,
+    declaredDrawCalls: 3,
     threatRank: 'B',
     habitatBiome: 'boreal_frost_pinewood',
     breakableParts: ['crystalline_frost_antlers', 'hoarfrost_chest_mane'],
@@ -174,16 +521,20 @@ export const MH_MONSTER_SPECS = Object.freeze([
     circadianHabit: 'crepuscular',
     tags: ['monster', 'ecology', 'cervine', 'frosthorn_stag', 'frost_antler'],
     sculpt(g) {
-      sculptMuscularQuadrupedBase(g, {
-        legX: 6,
-        hindZ: 5,
-        foreZ: 14,
-        torsoY0: 7,
-        torsoY1: 12,
-        torsoZ0: 4,
-        torsoZ1: 16,
-        headY0: 13,
-        headY1: 16,
+      const midX = (g.nx - 1) * 0.5;
+      sculptArticulatedQuadrupedChassis(g, {
+        legX: 11,
+        hindZ: 11,
+        foreZ: 28,
+        torsoY0: 13,
+        torsoY1: 23,
+        torsoZ0: 9,
+        torsoZ1: 31,
+        headY0: 25,
+        headY1: 31,
+        headLen: 9.5,
+        headHalfW: 3.3,
+        jawDrop: 0.6,
         hoofHex: 0x1e293b,
         jointHex: 0x64748b,
         limbHex: 0xcbd5e1,
@@ -192,24 +543,67 @@ export const MH_MONSTER_SPECS = Object.freeze([
         backHex: 0x475569,
         snoutHex: 0xe2e8f0,
         eyeHex: 0x38bdf8,
+        isClawed: false,
       });
-      // Thick hoarfrost chest beard & tail
-      g.box(7, 5, 15, 12, 11, 18, 0xf1f5f9, CHANNEL_PRIMARY);
-      g.box(9, 10, 2, 10, 12, 4, 0xf8fafc, CHANNEL_PRIMARY);
-      // Swept ears + grand multi-branched crystalline ice-antler crown
-      g.mirroredBox(5, 15, 17, 6, 16, 18, 0xcbd5e1, CHANNEL_PRIMARY);
-      g.steppedChain(
+
+      // Layered hoarfrost winter chest mane & white stag tail
+      g.sculptSpine(
         [
-          [7, 16, 18, 0],
-          [4, 19, 17, 0],
-          [2, 22, 15, 0],
+          { x: midX, y: 13.5, z: 30.5, rx: 4.4, ry: 3.0, rz: 3.2, color: 0xe2e8f0 },
+          { x: midX, y: 19.5, z: 33.0, rx: 3.8, ry: 3.4, rz: 2.8, color: 0xf8fafc },
+          { x: midX, y: 24.5, z: 33.8, rx: 3.0, ry: 2.5, rz: 2.2, color: 0xf1f5f9 },
         ],
-        0x7dd3fc,
-        CHANNEL_KERATIN,
-        true
+        { channel: CHANNEL_PRIMARY, stepsPerSeg: 8 }
       );
-      g.mirroredBox(3, 20, 18, 4, 22, 19, 0xbae6fd, CHANNEL_EMISSIVE);
-      g.mirroredBox(1, 21, 13, 2, 23, 14, 0xe0f2fe, CHANNEL_EMISSIVE);
+      g.sculptSpine(
+        [
+          { x: midX, y: 20.5, z: 9.0, rx: 1.6, color: 0x94a3b8 },
+          { x: midX, y: 22.8, z: 5.5, rx: 1.2, color: 0xf8fafc },
+        ],
+        { channel: CHANNEL_PRIMARY, stepsPerSeg: 5 }
+      );
+
+      // Swept cervine ears
+      g.sculptMirroredSpine(
+        [
+          { x: midX - 2.8, y: 30.2, z: 34.5, rx: 1.1, color: 0x94a3b8 },
+          { x: midX - 6.2, y: 32.2, z: 33.0, rx: 0.7, color: 0xe2e8f0 },
+        ],
+        { channel: CHANNEL_PRIMARY, stepsPerSeg: 5 }
+      );
+
+      // Grand 4-branched sweeping crystalline frost-antler crown
+      g.sculptMirroredSpine(
+        [
+          { x: midX - 2.2, y: 31.0, z: 35.2, rx: 1.5, color: 0x38bdf8 },
+          { x: midX - 7.5, y: 36.0, z: 33.0, rx: 1.3, color: 0x7dd3fc },
+          { x: midX - 13.0, y: 41.5, z: 29.5, rx: 1.0, color: 0xbae6fd },
+          { x: midX - 15.5, y: 46.0, z: 31.5, rx: 0.65, color: 0xe0f2fe },
+        ],
+        { channel: CHANNEL_KERATIN, stepsPerSeg: 9 }
+      );
+      // Forward brow tines & glowing upper ice-crystal tines
+      g.sculptMirroredSpine(
+        [
+          { x: midX - 5.2, y: 34.2, z: 34.2, rx: 1.0 },
+          { x: midX - 6.8, y: 37.8, z: 39.2, rx: 0.6 },
+        ],
+        { color: 0xbae6fd, channel: CHANNEL_EMISSIVE, stepsPerSeg: 6 }
+      );
+      g.sculptMirroredSpine(
+        [
+          { x: midX - 10.5, y: 39.0, z: 31.0, rx: 1.0 },
+          { x: midX - 11.2, y: 45.2, z: 35.0, rx: 0.6 },
+        ],
+        { color: 0xe0f2fe, channel: CHANNEL_EMISSIVE, stepsPerSeg: 6 }
+      );
+      g.sculptMirroredSpine(
+        [
+          { x: midX - 13.2, y: 41.8, z: 29.5, rx: 0.9 },
+          { x: midX - 17.2, y: 44.8, z: 25.5, rx: 0.55 },
+        ],
+        { color: 0x7dd3fc, channel: CHANNEL_EMISSIVE, stepsPerSeg: 6 }
+      );
     },
   }),
 
@@ -223,10 +617,12 @@ export const MH_MONSTER_SPECS = Object.freeze([
     category: 'creature',
     rigCategory: 'winged_wyvern',
     sizeTier: 'colossal_megafauna',
-    voxelSizeMeters: 0.14,
-    gridDims: [26, 20, 26],
-    declaredPrimitives: 138,
-    declaredVertices: 5800,
+    voxelSizeMeters: 0.064,
+    gridDims: [52, 36, 52],
+    exactBounds: { min: { x: -1.056, y: 0, z: -0.928 }, max: { x: 1.056, y: 1.344, z: 0.928 } },
+    declaredPrimitives: 70,
+    declaredVertices: 6776,
+    declaredDrawCalls: 3,
     threatRank: 'A',
     habitatBiome: 'volcanic_basalt_mesa',
     breakableParts: ['wing_membranes', 'crimson_crest_horns', 'barbed_flame_tail'],
@@ -237,32 +633,76 @@ export const MH_MONSTER_SPECS = Object.freeze([
     circadianHabit: 'diurnal',
     tags: ['monster', 'ecology', 'wyvern', 'redscale_wyvern', 'fire_breather'],
     sculpt(g) {
-      sculptWingedBipedBase(g, {
+      const midX = (g.nx - 1) * 0.5;
+      sculptArticulatedWingedBiped(g, {
+        chestZ: 24,
         clawHex: 0x1c1917,
         limbHex: 0x991b1b,
         hideHex: 0xb91c1c,
-        bellyHex: 0xd6b88d,
+        bellyHex: 0xd9be91,
         backHex: 0x7f1d1d,
-        beakHex: 0x292524,
+        beakHex: 0x571414,
         sparHex: 0x7f1d1d,
         membraneHex: 0xd97706,
         eyeHex: 0xfef08a,
       });
-      // Glowing flame-sac chest core, swept draconic horns & barbed spade tail
-      g.box(11, 9, 15, 14, 11, 17, 0xf97316, CHANNEL_EMISSIVE);
-      g.mirroredBox(10, 17, 17, 10, 19, 19, 0x292524, CHANNEL_KERATIN);
-      g.dorsalSpines(12, 13, 13, 9, 15, 2, 2, 0x1c1917, 0xef4444, CHANNEL_KERATIN);
-      g.steppedChain(
+
+      // Incandescent flame-sac sternum core visible between keeled chest plates
+      g.sculptSpine(
         [
-          [12, 8, 8, 1],
-          [12, 6, 4, 1],
-          [12, 5, 1, 0],
+          { x: midX, y: 14.5, z: 27.2, rx: 2.2, ry: 2.0, rz: 1.6 },
+          { x: midX, y: 18.0, z: 29.8, rx: 1.8, ry: 1.8, rz: 1.5 },
         ],
-        0x991b1b,
-        CHANNEL_PRIMARY,
-        false
+        { color: 0xf97316, channel: CHANNEL_EMISSIVE, stepsPerSeg: 6 }
       );
-      g.box(10, 5, 0, 15, 6, 2, 0x1c1917, CHANNEL_KERATIN);
+
+      // Swept draconic crown horns & cheek spikes
+      g.sculptMirroredSpine(
+        [
+          { x: midX - 2.2, y: 26.2, z: 36.2, rx: 1.3, color: 0x292524 },
+          { x: midX - 4.0, y: 29.5, z: 32.8, rx: 0.95, color: 0x44403c },
+          { x: midX - 5.2, y: 32.2, z: 29.5, rx: 0.6, color: 0xdc2626 },
+        ],
+        { channel: CHANNEL_KERATIN, stepsPerSeg: 7 }
+      );
+
+      // Staggered obsidian-crimson dorsal wyvern spines
+      g.sculptStaggeredDorsalPlates({
+        cx: midX,
+        zStart: 18,
+        zEnd: 32,
+        step: 3,
+        yBaseFn: (_z, t) => 15.5 + t * 7.5,
+        maxHeight: 3.8,
+        baseRadius: 1.4,
+        lateralOffset: 0.6,
+        flankScutes: false,
+        tiltZ: -1.8,
+        baseHex: 0x1c1917,
+        tipHex: 0xef4444,
+        channel: CHANNEL_KERATIN,
+      });
+
+      // Long S-curved counterbalanced wyvern tail ending in barbed flame-spade mace (z = 2..19)
+      g.sculptSpine(
+        [
+          { x: midX, y: 11.2, z: 18.5, rx: 3.2, ry: 2.8, rz: 2.4 },
+          { x: midX + 1.0, y: 8.6, z: 12.0, rx: 2.3, ry: 2.0, rz: 2.2 },
+          { x: midX - 0.6, y: 7.4, z: 5.5, rx: 1.6, ry: 1.5, rz: 1.8 },
+        ],
+        {
+          channel: CHANNEL_PRIMARY,
+          stepsPerSeg: 9,
+          colorFn: (_t, _x, y) => (y <= 7.2 ? 0xd9be91 : 0x991b1b),
+        }
+      );
+      // Barbed obsidian tail spade + lateral tail spikes
+      g.sculptMirroredMembrane(
+        { x: midX, y: 7.5, z: 6.5 },
+        { x: midX - 4.6, y: 8.0, z: 3.4 },
+        { x: midX, y: 7.6, z: 1.2 },
+        { color: 0x292524, edgeColor: 0xef4444, channel: CHANNEL_KERATIN, thickness: 1, steps: 12 }
+      );
     },
   }),
 
@@ -276,10 +716,12 @@ export const MH_MONSTER_SPECS = Object.freeze([
     category: 'creature',
     rigCategory: 'arachnid',
     sizeTier: 'large_beast',
-    voxelSizeMeters: 0.11,
-    gridDims: [24, 14, 20],
-    declaredPrimitives: 126,
-    declaredVertices: 5400,
+    voxelSizeMeters: 0.054,
+    gridDims: [46, 28, 40],
+    exactBounds: { min: { x: -0.729, y: 0, z: -0.567 }, max: { x: 0.729, y: 0.702, z: 0.567 } },
+    declaredPrimitives: 52,
+    declaredVertices: 5884,
+    declaredDrawCalls: 3,
     threatRank: 'B',
     habitatBiome: 'reed_peat_mire',
     breakableParts: ['crusher_giant_chela', 'mud_crusted_carapace'],
@@ -290,23 +732,106 @@ export const MH_MONSTER_SPECS = Object.freeze([
     circadianHabit: 'nocturnal',
     tags: ['monster', 'ecology', 'crustacean', 'mire_king_crab', 'giant_chela'],
     sculpt(g) {
-      // 8 arched chitin walking legs grounded at y = 0
-      for (const lz of [5, 8, 11, 14]) {
-        g.mirroredBox(2, 0, lz, 3, 2, lz, 0x292524, CHANNEL_KERATIN);
-        g.mirroredBox(3, 2, lz, 6, 4, lz, 0x9a3412, CHANNEL_PRIMARY);
+      const midX = (g.nx - 1) * 0.5;
+      // 8 arched multi-segment crab legs grounded cleanly on sharp dactyl tips at y = 0
+      for (const [lz, zSkew] of [[10, -2.2], [15, -0.8], [20, 0.8], [25, 2.2]]) {
+        g.sculptMirroredSpine(
+          [
+            { x: 13.0, y: 6.8, z: lz, rx: 1.6, color: 0x9a3412 },
+            { x: 6.2, y: 10.2, z: lz + zSkew * 0.6, rx: 1.35, color: 0xc2410c },
+            { x: 2.8, y: 4.5, z: lz + zSkew, rx: 1.05, color: 0x7c2d12 },
+            { x: 2.0, y: 0.3, z: lz + zSkew * 1.1, rx: 0.75, color: 0x292524 },
+          ],
+          { channel: CHANNEL_KERATIN, stepsPerSeg: 7 }
+        );
+        g.mirroredSet(2, 0, Math.round(lz + zSkew * 1.1), 0x1c1917, CHANNEL_KERATIN);
       }
-      // Broad serrated carapace crown + mud-stone dorsal ridge
-      g.box(5, 3, 4, 18, 8, 15, (ix, iy) => (iy === 3 ? 0xd6c7b2 : 0xb45309), CHANNEL_PRIMARY);
-      g.box(7, 8, 6, 16, 10, 13, 0x57534e, CHANNEL_KERATIN);
-      g.dorsalSpines(8, 15, 10, 7, 12, 2, 2, 0x44403c, 0x78716c, CHANNEL_KERATIN);
-      // Stalked compound eyes & foaming mandibles
-      g.mirroredBox(9, 7, 15, 9, 9, 16, 0x38bdf8, CHANNEL_EMISSIVE);
-      g.box(10, 4, 15, 13, 6, 16, 0xe0f2fe, CHANNEL_EMISSIVE);
-      // Asymmetric giant left crusher pincer (x=1..6, z=15..19) & right cutter claw (x=18..21)
-      g.box(2, 3, 14, 5, 6, 16, 0x9a3412, CHANNEL_PRIMARY);
-      g.box(1, 3, 16, 6, 8, 19, 0xc2410c, CHANNEL_KERATIN);
-      g.box(3, 5, 19, 5, 6, 19, 0xfafaf9, CHANNEL_KERATIN);
-      g.box(18, 3, 14, 21, 6, 18, 0xb45309, CHANNEL_KERATIN);
+
+      // Broad vaulted crustacean carapace with pale ventral plastron & serrated marginal teeth
+      g.ellipsoid(midX, 9.2, 18.0, 12.2, 5.2, 9.8, (_ix, iy) => {
+        if (iy <= 5) return 0xd6c7b2;
+        if (iy >= 12) return 0x7c2d12;
+        return 0xb45309;
+      }, CHANNEL_PRIMARY);
+
+      // Serrated anterolateral carapace rim spikes
+      for (const sz of [13, 17, 21, 24]) {
+        g.sculptMirroredSpine(
+          [
+            { x: 11.5, y: 9.2, z: sz, rx: 1.3, color: 0x9a3412 },
+            { x: 8.4, y: 10.4, z: sz + 1.2, rx: 0.65, color: 0xfef3c7 },
+          ],
+          { channel: CHANNEL_KERATIN, stepsPerSeg: 4 }
+        );
+      }
+
+      // Craggy hardened peat-mudstone fortress crown on dorsal carapace
+      g.sculptStaggeredDorsalPlates({
+        cx: midX,
+        zStart: 12,
+        zEnd: 23,
+        step: 3,
+        yBase: 13.2,
+        maxHeight: 5.5,
+        baseRadius: 2.8,
+        lateralOffset: 2.4,
+        flankOffset: 6.2,
+        tiltZ: -1.4,
+        baseHex: 0x44403c,
+        midHex: 0x57534e,
+        tipHex: 0x84cc16,
+        channel: CHANNEL_KERATIN,
+      });
+
+      // Stalked compound eyes & foaming bubble mandibles (+Z)
+      g.sculptMirroredSpine(
+        [
+          { x: midX - 3.6, y: 10.8, z: 26.8, rx: 0.9, color: 0x9a3412 },
+          { x: midX - 4.2, y: 14.2, z: 28.4, rx: 0.95, color: 0x38bdf8 },
+        ],
+        { channel: CHANNEL_EMISSIVE, stepsPerSeg: 5 }
+      );
+      g.mirroredSet(Math.round(midX - 4.2), 14, 29, 0x0f172a, CHANNEL_KERATIN);
+      g.ellipsoid(midX, 7.6, 27.8, 3.2, 1.8, 1.6, 0xe0f2fe, CHANNEL_EMISSIVE);
+
+      // Asymmetric massive LEFT crusher chela (x = 4..14, z = 25..38) with white molar teeth
+      g.sculptSpine(
+        [
+          { x: 12.5, y: 7.5, z: 25.0, rx: 2.4, ry: 2.2, rz: 2.4, color: 0x9a3412 },
+          { x: 7.5, y: 8.2, z: 29.5, rx: 3.0, ry: 2.8, rz: 2.8, color: 0xc2410c },
+          { x: 8.5, y: 6.5, z: 35.5, rx: 3.6, ry: 2.4, rz: 3.4, color: 0x9a3412 },
+        ],
+        { channel: CHANNEL_KERATIN, stepsPerSeg: 8 }
+      );
+      // Upper movable dactyl pincer arching over crushing gap
+      g.sculptSpine(
+        [
+          { x: 8.0, y: 10.6, z: 30.5, rx: 2.6, ry: 2.2, rz: 2.2, color: 0xea580c },
+          { x: 8.8, y: 11.4, z: 34.5, rx: 2.2, ry: 1.8, rz: 2.0, color: 0xea580c },
+          { x: 9.6, y: 8.6, z: 37.5, rx: 1.2, ry: 1.2, rz: 1.2, color: 0xfafaf9 },
+        ],
+        { channel: CHANNEL_KERATIN, stepsPerSeg: 7 }
+      );
+      for (const mz of [32, 34, 36]) {
+        g.box(8, 8, mz, 10, 9, mz, 0xfafaf9, CHANNEL_KERATIN);
+      }
+
+      // Smaller agile RIGHT serrated cutter claw (x = 31..40, z = 25..35)
+      g.sculptSpine(
+        [
+          { x: 33.5, y: 7.5, z: 25.0, rx: 2.0, color: 0x9a3412 },
+          { x: 37.5, y: 7.8, z: 29.5, rx: 2.2, color: 0xb45309 },
+          { x: 35.5, y: 7.2, z: 34.5, rx: 1.3, color: 0xea580c },
+        ],
+        { channel: CHANNEL_KERATIN, stepsPerSeg: 8 }
+      );
+      g.sculptSpine(
+        [
+          { x: 37.2, y: 9.8, z: 29.8, rx: 1.5, color: 0xea580c },
+          { x: 35.2, y: 9.2, z: 34.2, rx: 0.9, color: 0xfafaf9 },
+        ],
+        { channel: CHANNEL_KERATIN, stepsPerSeg: 6 }
+      );
     },
   }),
 
@@ -320,10 +845,12 @@ export const MH_MONSTER_SPECS = Object.freeze([
     category: 'creature',
     rigCategory: 'arachnid',
     sizeTier: 'large_beast',
-    voxelSizeMeters: 0.1,
-    gridDims: [20, 14, 24],
-    declaredPrimitives: 118,
-    declaredVertices: 4900,
+    voxelSizeMeters: 0.052,
+    gridDims: [40, 28, 48],
+    exactBounds: { min: { x: -0.598, y: 0, z: -0.702 }, max: { x: 0.598, y: 0.832, z: 0.702 } },
+    declaredPrimitives: 30,
+    declaredVertices: 5936,
+    declaredDrawCalls: 3,
     threatRank: 'C',
     habitatBiome: 'quartz_geode_cavern',
     breakableParts: ['prism_elytra_carapace', 'forked_rhino_horn'],
@@ -334,29 +861,77 @@ export const MH_MONSTER_SPECS = Object.freeze([
     circadianHabit: 'subterranean_aseasonal',
     tags: ['monster', 'ecology', 'insect', 'prism_beetle', 'crystal_shell'],
     sculpt(g) {
-      // 6 barbed beetle legs grounded at y = 0
-      for (const lz of [5, 10, 15]) {
-        g.mirroredBox(2, 0, lz, 3, 2, lz + 1, 0x0f172a, CHANNEL_KERATIN);
-        g.mirroredBox(3, 2, lz, 5, 4, lz + 1, 0x1e293b, CHANNEL_PRIMARY);
+      const midX = (g.nx - 1) * 0.5;
+      // 6 barbed jointed beetle legs grounded at y = 0
+      for (const [lz, zOff] of [[11, -2.5], [20, 0], [29, 2.5]]) {
+        g.sculptMirroredSpine(
+          [
+            { x: 11.5, y: 6.5, z: lz, rx: 1.6, color: 0x1e293b },
+            { x: 5.5, y: 8.2, z: lz + zOff * 0.5, rx: 1.3, color: 0x334155 },
+            { x: 2.6, y: 3.4, z: lz + zOff, rx: 1.0, color: 0x0f172a },
+            { x: 2.0, y: 0.3, z: lz + zOff + 0.6, rx: 0.75, color: 0x06b6d4 },
+          ],
+          { channel: CHANNEL_KERATIN, stepsPerSeg: 7 }
+        );
+        g.mirroredSet(2, 0, Math.round(lz + zOff + 0.6), 0x0f172a, CHANNEL_KERATIN);
       }
-      // Dark segmented abdomen + iridescent prism elytra shell & crystal facets
-      g.box(5, 3, 3, 14, 7, 14, 0x1e1b4b, CHANNEL_PRIMARY);
-      g.box(4, 5, 3, 15, 9, 13, (ix, iy, iz) => ((ix + iz) % 3 === 0 ? 0x06b6d4 : 0x0e7490), CHANNEL_KERATIN);
-      g.box(7, 9, 5, 12, 11, 11, 0x67e8f9, CHANNEL_EMISSIVE);
-      // Armoured pronotum shield, compound eyes & long Y-forked rhinocerotid horn
-      g.box(5, 4, 14, 14, 8, 18, 0x164e63, CHANNEL_KERATIN);
-      g.mirroredSet(5, 6, 18, 0xfef08a, CHANNEL_EMISSIVE);
-      g.steppedChain(
+
+      // Segmented dark-indigo ventral abdomen + vaulted iridescent cyan-teal elytra dome
+      g.ellipsoid(midX, 9.8, 17.5, 10.2, 5.6, 12.2, (ix, iy, iz) => {
+        if (iy <= 6) return iz % 3 === 0 ? 0x312e81 : 0x1e1b4b;
+        if (Math.abs(ix - midX) <= 0.8 && iy >= 12) return 0x164e63; // elytra central suture seam
+        return iy >= 13 ? 0x22d3ee : 0x0e7490;
+      }, CHANNEL_KERATIN);
+
+      // Faceted quartz prism spires erupting along elytra shoulders
+      g.sculptStaggeredDorsalPlates({
+        cx: midX,
+        zStart: 9,
+        zEnd: 24,
+        step: 4,
+        yBase: 14.2,
+        maxHeight: 5.2,
+        baseRadius: 2.0,
+        lateralOffset: 2.6,
+        flankOffset: 5.8,
+        tiltZ: -1.5,
+        baseHex: 0x0891b2,
+        midHex: 0x22d3ee,
+        tipHex: 0xa5f3fc,
+        channel: CHANNEL_EMISSIVE,
+      });
+
+      // Armored pronotum thoracic shield + overhanging thoracic horn
+      g.ellipsoid(midX, 10.2, 31.0, 8.2, 4.8, 5.2, 0x155e75, CHANNEL_KERATIN);
+      g.sculptSpine(
         [
-          [9, 6, 18, 1],
-          [9, 9, 21, 1],
+          { x: midX, y: 13.8, z: 32.5, rx: 2.0, color: 0x155e75 },
+          { x: midX, y: 16.5, z: 38.0, rx: 1.2, color: 0x06b6d4 },
+          { x: midX, y: 16.0, z: 41.5, rx: 0.7, color: 0xa5f3fc },
         ],
-        0x22d3ee,
-        CHANNEL_KERATIN,
-        false
+        { channel: CHANNEL_KERATIN, stepsPerSeg: 7 }
       );
-      g.box(8, 10, 21, 11, 11, 22, 0x22d3ee, CHANNEL_KERATIN);
-      g.mirroredBox(7, 11, 22, 8, 12, 23, 0xa5f3fc, CHANNEL_EMISSIVE);
+
+      // Head capsule, golden compound eyes & sweeping Y-forked clypeal rhino horn
+      g.ellipsoid(midX, 8.5, 36.2, 4.6, 3.0, 3.2, 0x0f172a, CHANNEL_PRIMARY);
+      g.mirroredSet(Math.round(midX - 4.2), 9, 37, 0xfef08a, CHANNEL_EMISSIVE);
+      g.mirroredSet(Math.round(midX - 4.2), 9, 36, 0x1e293b, CHANNEL_KERATIN);
+
+      g.sculptSpine(
+        [
+          { x: midX, y: 8.2, z: 38.2, rx: 1.8, color: 0x0891b2 },
+          { x: midX, y: 12.2, z: 42.5, rx: 1.4, color: 0x22d3ee },
+          { x: midX, y: 18.2, z: 44.8, rx: 1.2, color: 0x67e8f9 },
+        ],
+        { channel: CHANNEL_KERATIN, stepsPerSeg: 8 }
+      );
+      g.sculptMirroredSpine(
+        [
+          { x: midX - 0.6, y: 18.2, z: 44.8, rx: 1.1 },
+          { x: midX - 4.5, y: 22.8, z: 46.2, rx: 0.65 },
+        ],
+        { color: 0xa5f3fc, channel: CHANNEL_EMISSIVE, stepsPerSeg: 6 }
+      );
     },
   }),
 
@@ -370,10 +945,12 @@ export const MH_MONSTER_SPECS = Object.freeze([
     category: 'creature',
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
-    voxelSizeMeters: 0.11,
-    gridDims: [20, 18, 22],
-    declaredPrimitives: 122,
-    declaredVertices: 5200,
+    voxelSizeMeters: 0.054,
+    gridDims: [40, 34, 44],
+    exactBounds: { min: { x: -0.594, y: 0, z: -0.648 }, max: { x: 0.594, y: 1.134, z: 0.648 } },
+    declaredPrimitives: 58,
+    declaredVertices: 6932,
+    declaredDrawCalls: 3,
     threatRank: 'B',
     habitatBiome: 'ancient_canopy_timberland',
     breakableParts: ['hooked_raptor_beak', 'foreleg_wing_mantles'],
@@ -384,16 +961,21 @@ export const MH_MONSTER_SPECS = Object.freeze([
     circadianHabit: 'nocturnal',
     tags: ['monster', 'ecology', 'strigibear', 'shadow_strigibear', 'nocturnal_predator'],
     sculpt(g) {
-      sculptMuscularQuadrupedBase(g, {
-        legX: 5,
-        hindZ: 4,
-        foreZ: 13,
-        torsoY0: 5,
-        torsoY1: 12,
-        torsoZ0: 3,
-        torsoZ1: 15,
-        headY0: 10,
-        headY1: 15,
+      const midX = (g.nx - 1) * 0.5;
+      sculptArticulatedQuadrupedChassis(g, {
+        legX: 9,
+        hindZ: 10,
+        foreZ: 26,
+        torsoY0: 10,
+        torsoY1: 23,
+        torsoZ0: 8,
+        torsoZ1: 30,
+        headY0: 19,
+        headY1: 27,
+        headLen: 8.5,
+        headHalfW: 4.5,
+        jawDrop: 1.0,
+        footPadR: 2.2,
         hoofHex: 0xd6cfc2,
         jointHex: 0x1e1b4b,
         limbHex: 0x312e81,
@@ -402,15 +984,48 @@ export const MH_MONSTER_SPECS = Object.freeze([
         backHex: 0x18181b,
         snoutHex: 0x3f3f46,
         eyeHex: 0xfacc15,
+        isClawed: true,
       });
-      // Strigiform facial feather disc, hooked raptor beak & swept ear-tuft plumes
-      g.box(6, 10, 17, 13, 15, 18, 0xa1a1aa, CHANNEL_PRIMARY);
-      g.mirroredSet(7, 13, 18, 0xfacc15, CHANNEL_EMISSIVE);
-      g.box(9, 10, 19, 10, 12, 20, 0xd97706, CHANNEL_KERATIN);
-      g.mirroredBox(5, 15, 16, 6, 17, 17, 0x312e81, CHANNEL_KERATIN);
-      // Layered shadow-feather wing mantles draped along forelimbs & flanks
-      g.mirroredBox(3, 6, 7, 4, 12, 15, 0x1e1b4b, CHANNEL_KERATIN);
-      g.mirroredBox(2, 5, 5, 3, 9, 11, 0x4c1d95, CHANNEL_PRIMARY);
+
+      // Strigiform silver-ash facial feather disc + hooked golden-amber raptor beak + swept ear-plume horns
+      g.ellipsoid(midX, 23.8, 35.5, 5.4, 4.6, 2.0, (ix, iy) =>
+        Math.hypot(ix - midX, iy - 23.8) > 3.8 ? 0x312e81 : 0xa1a1aa,
+      CHANNEL_PRIMARY);
+      g.mirroredSet(Math.round(midX - 2.4), 24, 37, 0xfacc15, CHANNEL_EMISSIVE);
+      g.mirroredSet(Math.round(midX - 1.6), 24, 37, 0x09090b, CHANNEL_KERATIN);
+
+      // Hooked raptor beak curving downward
+      g.sculptSpine(
+        [
+          { x: midX, y: 23.0, z: 36.8, rx: 1.8, ry: 1.8, rz: 1.5, color: 0xd97706 },
+          { x: midX, y: 21.2, z: 39.8, rx: 1.1, ry: 1.4, rz: 1.3, color: 0xb45309 },
+          { x: midX, y: 19.2, z: 40.4, rx: 0.6, ry: 0.9, rz: 0.8, color: 0x18181b },
+        ],
+        { channel: CHANNEL_KERATIN, stepsPerSeg: 6 }
+      );
+
+      // Swept ear-tuft feather crests
+      g.sculptMirroredSpine(
+        [
+          { x: midX - 3.6, y: 27.2, z: 34.8, rx: 1.3, color: 0x312e81 },
+          { x: midX - 6.8, y: 31.8, z: 32.0, rx: 0.75, color: 0x7c3aed },
+        ],
+        { channel: CHANNEL_KERATIN, stepsPerSeg: 6 }
+      );
+
+      // 1-voxel thin layered forelimb shadow-feather wing mantles!
+      g.sculptMirroredMembrane(
+        { x: 9.0, y: 21.5, z: 28.5 },
+        { x: 2.2, y: 15.0, z: 19.5 },
+        { x: 7.5, y: 9.5, z: 12.0 },
+        { color: 0x312e81, edgeColor: 0x6d28d9, channel: CHANNEL_KERATIN, thickness: 1, steps: 20 }
+      );
+      g.sculptMirroredMembrane(
+        { x: 8.5, y: 22.0, z: 26.0 },
+        { x: 1.5, y: 18.5, z: 14.0 },
+        { x: 7.0, y: 12.5, z: 9.5 },
+        { color: 0x1e1b4b, edgeColor: 0x8b5cf6, channel: CHANNEL_PRIMARY, thickness: 1, steps: 18 }
+      );
     },
   }),
 
@@ -424,10 +1039,12 @@ export const MH_MONSTER_SPECS = Object.freeze([
     category: 'creature',
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
-    voxelSizeMeters: 0.1,
-    gridDims: [18, 18, 24],
-    declaredPrimitives: 120,
-    declaredVertices: 5100,
+    voxelSizeMeters: 0.052,
+    gridDims: [38, 36, 48],
+    exactBounds: { min: { x: -0.416, y: 0, z: -0.702 }, max: { x: 0.416, y: 1.144, z: 0.702 } },
+    declaredPrimitives: 72,
+    declaredVertices: 5408,
+    declaredDrawCalls: 3,
     threatRank: 'A',
     habitatBiome: 'storm_granite_crags',
     breakableParts: ['storm_charged_mane', 'sabre_fangs', 'forked_tail_tuft'],
@@ -438,16 +1055,21 @@ export const MH_MONSTER_SPECS = Object.freeze([
     circadianHabit: 'crepuscular',
     tags: ['monster', 'ecology', 'feline', 'thunder_mane_lion', 'lightning_mane'],
     sculpt(g) {
-      sculptMuscularQuadrupedBase(g, {
-        legX: 5,
-        hindZ: 5,
-        foreZ: 14,
-        torsoY0: 5,
-        torsoY1: 10,
-        torsoZ0: 4,
-        torsoZ1: 16,
-        headY0: 9,
-        headY1: 13,
+      const midX = (g.nx - 1) * 0.5;
+      sculptArticulatedQuadrupedChassis(g, {
+        legX: 9,
+        hindZ: 11,
+        foreZ: 28,
+        torsoY0: 10,
+        torsoY1: 21,
+        torsoZ0: 9,
+        torsoZ1: 31,
+        headY0: 19,
+        headY1: 26,
+        headLen: 9.5,
+        headHalfW: 3.9,
+        jawDrop: 1.5,
+        footPadR: 2.0,
         hoofHex: 0xfef3c7,
         jointHex: 0x78350f,
         limbHex: 0xb45309,
@@ -456,24 +1078,59 @@ export const MH_MONSTER_SPECS = Object.freeze([
         backHex: 0x92400e,
         snoutHex: 0xf59e0b,
         eyeHex: 0x38bdf8,
+        isClawed: true,
       });
-      // Jagged storm-charged golden mane collar & glowing cyan lightning quills
-      g.box(3, 7, 12, 14, 15, 17, 0xfacc15, CHANNEL_KERATIN);
-      g.mirroredBox(2, 12, 13, 3, 16, 15, 0x38bdf8, CHANNEL_EMISSIVE);
-      g.box(7, 15, 13, 10, 17, 16, 0x7dd3fc, CHANNEL_EMISSIVE);
-      // Sabre fangs & forked lightning-bolt tail
-      g.mirroredBox(7, 7, 20, 7, 9, 20, 0xfafaf9, CHANNEL_KERATIN);
-      g.steppedChain(
+
+      // Long curved ivory sabre canines protruding past lower jaw
+      g.sculptMirroredSpine(
         [
-          [8, 9, 4, 0],
-          [8, 12, 2, 0],
-          [8, 14, 0, 1],
+          { x: midX - 2.4, y: 20.2, z: 38.8, rx: 0.85 },
+          { x: midX - 2.3, y: 16.4, z: 39.4, rx: 0.55 },
         ],
-        0xfacc15,
-        CHANNEL_KERATIN,
-        false
+        { color: 0xfafaf9, channel: CHANNEL_KERATIN, stepsPerSeg: 5 }
       );
-      g.box(7, 14, 0, 10, 15, 1, 0x38bdf8, CHANNEL_EMISSIVE);
+
+      // Voluminous storm-charged golden lion mane ruff + radiating cyan lightning-quill spikes
+      g.ellipsoid(midX, 22.0, 30.2, 8.2, 7.6, 5.4, (_ix, iy) =>
+        iy >= 26 ? 0xfde047 : iy <= 17 ? 0xb45309 : 0xfacc15,
+      CHANNEL_KERATIN);
+
+      for (const [qx, qy, qz, isGlow] of [
+        [midX - 11.5, 25.5, 27.0, true],
+        [midX - 10.5, 29.5, 28.5, false],
+        [midX - 7.0, 33.2, 27.5, true],
+        [midX - 3.0, 34.0, 26.5, false],
+        [midX - 9.5, 19.5, 26.0, false],
+      ]) {
+        g.sculptMirroredSpine(
+          [
+            { x: midX - 4.5, y: 22.5, z: 30.0, rx: 1.6 },
+            { x: qx, y: qy, z: qz, rx: 0.65 },
+          ],
+          {
+            color: isGlow ? 0x38bdf8 : 0xfacc15,
+            channel: isGlow ? CHANNEL_EMISSIVE : CHANNEL_KERATIN,
+            stepsPerSeg: 6,
+          }
+        );
+      }
+
+      // S-curved feline whip tail ending in forked cyan-gold lightning bolt tuft
+      g.sculptSpine(
+        [
+          { x: midX, y: 18.5, z: 9.0, rx: 1.5, color: 0xb45309 },
+          { x: midX, y: 23.0, z: 4.5, rx: 1.2, color: 0xd97706 },
+          { x: midX, y: 27.5, z: 2.2, rx: 1.4, color: 0xfacc15 },
+        ],
+        { channel: CHANNEL_KERATIN, stepsPerSeg: 7 }
+      );
+      g.sculptMirroredSpine(
+        [
+          { x: midX - 0.5, y: 27.5, z: 2.2, rx: 1.1 },
+          { x: midX - 3.6, y: 30.8, z: 1.0, rx: 0.6 },
+        ],
+        { color: 0x38bdf8, channel: CHANNEL_EMISSIVE, stepsPerSeg: 5 }
+      );
     },
   }),
 
@@ -487,10 +1144,12 @@ export const MH_MONSTER_SPECS = Object.freeze([
     category: 'creature',
     rigCategory: 'quadruped',
     sizeTier: 'colossal_megafauna',
-    voxelSizeMeters: 0.13,
-    gridDims: [22, 15, 24],
-    declaredPrimitives: 116,
-    declaredVertices: 5000,
+    voxelSizeMeters: 0.06,
+    gridDims: [44, 30, 48],
+    exactBounds: { min: { x: -0.72, y: 0, z: -0.87 }, max: { x: 0.72, y: 1.02, z: 0.87 } },
+    declaredPrimitives: 62,
+    declaredVertices: 6608,
+    declaredDrawCalls: 3,
     threatRank: 'A',
     habitatBiome: 'magma_crucible_shore',
     breakableParts: ['dorsal_magma_chimney', 'ironclad_front_plates'],
@@ -501,24 +1160,83 @@ export const MH_MONSTER_SPECS = Object.freeze([
     circadianHabit: 'subterranean_aseasonal',
     tags: ['monster', 'ecology', 'chelonian', 'magmacore_tortoise', 'molten_shell'],
     sculpt(g) {
-      // Four stout iron-plated pillar feet grounded at y = 0
-      for (const lz of [5, 15]) {
-        g.mirroredBox(2, 0, lz, 4, 4, lz + 2, 0x27272a, CHANNEL_KERATIN);
+      const midX = (g.nx - 1) * 0.5;
+      // 4 armored elephantine pillar limbs with bent knees & 3 blunt iron claws at y = 0
+      for (const lz of [12, 30]) {
+        g.sculptMirroredArticulatedLimb({
+          hip: { x: 10.5, y: 8.5, z: lz, rx: 3.2, ry: 3.2, rz: 3.0 },
+          knee: { x: 6.2, y: 5.5, z: lz + 0.4, rx: 2.6, ry: 2.4, rz: 2.5 },
+          ankle: { x: 5.6, y: 1.8, z: lz + 0.8, rx: 2.4, ry: 1.8, rz: 2.4 },
+          footX: 5.6,
+          footZ: lz + 1.0,
+          upperHex: 0x3f3f46,
+          lowerHex: 0x27272a,
+          footOpts: {
+            padR: 2.4,
+            padHex: 0x18181b,
+            clawHex: 0xa1a1aa,
+            toeOffsets: [-1.6, 0, 1.6],
+            clawLen: 2.4,
+            dewclaw: false,
+          },
+        });
       }
-      // Heavy iron plastron & 3-tier domed black-iron carapace
-      g.box(4, 2, 4, 17, 4, 18, 0x3f3f46, CHANNEL_PRIMARY);
-      g.box(3, 4, 3, 18, 8, 19, 0x18181b, CHANNEL_KERATIN);
-      g.box(5, 8, 5, 16, 11, 17, 0x27272a, CHANNEL_KERATIN);
-      // Glowing molten magma fissures & central volcanic vent core
-      g.box(9, 8, 4, 12, 11, 18, 0xf97316, CHANNEL_EMISSIVE);
-      g.box(5, 8, 10, 16, 11, 12, 0xf97316, CHANNEL_EMISSIVE);
-      g.box(8, 11, 9, 13, 13, 13, 0x18181b, CHANNEL_KERATIN);
-      g.box(9, 12, 10, 12, 14, 12, 0xfef08a, CHANNEL_EMISSIVE);
-      // Armoured snapping turtle head (+Z) & spiked tail (-Z)
-      g.box(8, 3, 19, 13, 7, 22, 0x3f3f46, CHANNEL_PRIMARY);
-      g.box(9, 3, 22, 12, 5, 23, 0x18181b, CHANNEL_KERATIN);
-      g.mirroredSet(8, 6, 21, 0xf97316, CHANNEL_EMISSIVE);
-      g.box(9, 3, 0, 12, 5, 3, 0x27272a, CHANNEL_KERATIN);
+
+      // Heavy iron plastron & multi-tiered polygonal black-iron carapace dome with glowing magma seams
+      g.ellipsoid(midX, 11.2, 21.5, 14.5, 7.6, 15.2, (ix, iy, iz) => {
+        if (iy <= 6) return 0x52525b;
+        const seamX = Math.abs(ix - midX) <= 1.1 && iy >= 12;
+        const seamZ = Math.abs(iz - 21.5) <= 1.1 && iy >= 12;
+        if (seamX || seamZ) return 0xea580c;
+        return iy >= 15 ? 0x27272a : 0x18181b;
+      }, CHANNEL_KERATIN);
+
+      // Marginal flared carapace rim scutes
+      for (const rz of [10, 16, 22, 28, 33]) {
+        g.sculptMirroredSpine(
+          [
+            { x: 9.0, y: 8.8, z: rz, rx: 1.8, color: 0x27272a },
+            { x: 5.2, y: 7.8, z: rz - 0.8, rx: 0.9, color: 0x71717a },
+          ],
+          { channel: CHANNEL_KERATIN, stepsPerSeg: 4 }
+        );
+      }
+
+      // Dorsal volcanic caldera chimney crowning carapace with exposed incandescent magma core!
+      g.ellipsoid(midX, 20.2, 21.5, 5.6, 4.2, 5.6, 0x18181b, CHANNEL_KERATIN);
+      g.ellipsoid(midX, 22.8, 21.5, 3.6, 2.8, 3.6, (_ix, iy) => (iy >= 24 ? 0xfef08a : 0xf97316), CHANNEL_EMISSIVE);
+      // Glowing lava channels down the shell
+      g.sculptSpine(
+        [
+          { x: midX, y: 19.2, z: 11.0, rx: 1.2 },
+          { x: midX, y: 20.5, z: 21.5, rx: 1.6 },
+          { x: midX, y: 19.2, z: 32.0, rx: 1.2 },
+        ],
+        { color: 0xf97316, channel: CHANNEL_EMISSIVE, stepsPerSeg: 8 }
+      );
+
+      // Armored snapping alligator-tortoise head (+Z) & spiked ankylosaurid tail (-Z)
+      g.sculptTaperedBeastSkull({
+        cx: midX,
+        y: 8.8,
+        zBack: 35.0,
+        length: 10.0,
+        halfW: 3.8,
+        height: 4.2,
+        skullHex: 0x27272a,
+        snoutHex: 0x3f3f46,
+        jawHex: 0x18181b,
+        fangHex: 0xd4d4d8,
+        eyeHex: 0xf97316,
+        jawDrop: 1.0,
+      });
+      g.sculptSpine(
+        [
+          { x: midX, y: 7.8, z: 7.5, rx: 2.6, color: 0x27272a },
+          { x: midX, y: 6.5, z: 2.0, rx: 1.4, color: 0x18181b },
+        ],
+        { channel: CHANNEL_KERATIN, stepsPerSeg: 6 }
+      );
     },
   }),
 
@@ -532,10 +1250,12 @@ export const MH_MONSTER_SPECS = Object.freeze([
     category: 'creature',
     rigCategory: 'arachnid',
     sizeTier: 'large_beast',
-    voxelSizeMeters: 0.1,
-    gridDims: [22, 19, 24],
-    declaredPrimitives: 128,
-    declaredVertices: 5400,
+    voxelSizeMeters: 0.052,
+    gridDims: [44, 38, 48],
+    exactBounds: { min: { x: -0.676, y: 0, z: -0.754 }, max: { x: 0.676, y: 1.248, z: 0.754 } },
+    declaredPrimitives: 27,
+    declaredVertices: 5880,
+    declaredDrawCalls: 3,
     threatRank: 'B',
     habitatBiome: 'shifting_ochre_erg',
     breakableParts: ['venom_telson_stinger', 'twin_pedipalp_pincers'],
@@ -546,31 +1266,85 @@ export const MH_MONSTER_SPECS = Object.freeze([
     circadianHabit: 'nocturnal',
     tags: ['monster', 'ecology', 'arachnid', 'thorn_sand_scorpion', 'venom_tail'],
     sculpt(g) {
-      // 8 desert chitin walking legs grounded at y = 0
-      for (const lz of [6, 9, 12, 15]) {
-        g.mirroredBox(2, 0, lz, 3, 2, lz, 0x451a03, CHANNEL_KERATIN);
-        g.mirroredBox(3, 2, lz, 6, 4, lz, 0xb45309, CHANNEL_PRIMARY);
+      const midX = (g.nx - 1) * 0.5;
+      // 8 jointed desert chitin walking legs grounded at y = 0
+      for (const [lz, zSkew] of [[12, -2.0], [17, -0.8], [22, 0.8], [27, 2.0]]) {
+        g.sculptMirroredSpine(
+          [
+            { x: 14.5, y: 6.0, z: lz, rx: 1.4, color: 0x92400e },
+            { x: 7.5, y: 8.6, z: lz + zSkew * 0.5, rx: 1.2, color: 0xd97706 },
+            { x: 3.2, y: 3.6, z: lz + zSkew, rx: 0.95, color: 0x78350f },
+            { x: 2.2, y: 0.3, z: lz + zSkew * 1.1, rx: 0.7, color: 0x292524 },
+          ],
+          { channel: CHANNEL_KERATIN, stepsPerSeg: 7 }
+        );
+        g.mirroredSet(2, 0, Math.round(lz + zSkew * 1.1), 0x1c1917, CHANNEL_KERATIN);
       }
-      // Segmented ochre chitin mesosoma body
-      g.box(6, 3, 5, 15, 6, 17, (ix, iy, iz) => (iz % 2 === 0 ? 0xd97706 : 0x92400e), CHANNEL_PRIMARY);
-      g.mirroredSet(9, 6, 17, 0xa855f7, CHANNEL_EMISSIVE);
-      // Twin serrated pedipalp pincers extending forward (+Z)
-      g.mirroredBox(4, 3, 17, 6, 5, 20, 0xb45309, CHANNEL_PRIMARY);
-      g.mirroredBox(3, 3, 20, 7, 6, 23, 0x78350f, CHANNEL_KERATIN);
-      // High-arched overhead metasoma tail curving from rear (-Z) forward to dripping violet venom stinger!
-      g.steppedChain(
+
+      // Segmented ochre-amber mesosoma carapace with overlapping tergite bands
+      g.sculptSpine(
         [
-          [10, 6, 5, 1],
-          [10, 11, 2, 1],
-          [10, 16, 5, 1],
-          [10, 17, 11, 1],
+          { x: midX, y: 7.2, z: 10.0, rx: 5.2, ry: 3.2, rz: 2.8 },
+          { x: midX, y: 7.8, z: 20.0, rx: 6.8, ry: 3.8, rz: 4.5 },
+          { x: midX, y: 7.6, z: 30.5, rx: 5.8, ry: 3.4, rz: 3.4 },
         ],
-        0x78350f,
-        CHANNEL_KERATIN,
-        false
+        {
+          channel: CHANNEL_PRIMARY,
+          stepsPerSeg: 10,
+          colorFn: (_t, _x, y, z) => (y <= 5.5 ? 0xfde68a : Math.round(z) % 4 === 0 ? 0x78350f : 0xd97706),
+        }
       );
-      g.box(9, 14, 11, 12, 16, 13, 0xa855f7, CHANNEL_EMISSIVE);
-      g.box(10, 12, 12, 11, 14, 13, 0x1c1917, CHANNEL_KERATIN);
+
+      // Median & lateral arachnid eyes + chelicerae
+      g.mirroredSet(Math.round(midX - 1.2), 11, 31, 0xa855f7, CHANNEL_EMISSIVE);
+      g.mirroredSet(Math.round(midX - 3.5), 9, 33, 0xa855f7, CHANNEL_EMISSIVE);
+      g.mirroredSet(Math.round(midX - 3.5), 9, 32, 0x18181b, CHANNEL_KERATIN);
+
+      // Twin articulated pedipalp arms & toothed desert pincers (+Z)
+      g.sculptMirroredSpine(
+        [
+          { x: midX - 5.2, y: 7.4, z: 31.0, rx: 1.8, color: 0xb45309 },
+          { x: 8.5, y: 8.0, z: 36.5, rx: 2.0, color: 0xd97706 },
+          { x: 10.2, y: 8.2, z: 42.5, rx: 2.8, ry: 2.2, rz: 3.0, color: 0x78350f },
+        ],
+        { channel: CHANNEL_KERATIN, stepsPerSeg: 8 }
+      );
+      // Inner & outer pincer fingers
+      g.sculptMirroredSpine(
+        [
+          { x: 8.8, y: 8.4, z: 43.5, rx: 1.2, color: 0x92400e },
+          { x: 10.5, y: 8.0, z: 46.8, rx: 0.65, color: 0x1c1917 },
+        ],
+        { channel: CHANNEL_KERATIN, stepsPerSeg: 5 }
+      );
+      g.sculptMirroredSpine(
+        [
+          { x: 12.2, y: 8.2, z: 43.2, rx: 1.1, color: 0x92400e },
+          { x: 11.5, y: 8.0, z: 46.5, rx: 0.65, color: 0xfef3c7 },
+        ],
+        { channel: CHANNEL_KERATIN, stepsPerSeg: 5 }
+      );
+
+      // Towering S-arched thorny metasoma scorpion tail curving overhead (z = 10 -> 3 -> 24)!
+      g.sculptSpine(
+        [
+          { x: midX, y: 9.2, z: 10.0, rx: 2.8, color: 0x92400e },
+          { x: midX, y: 16.5, z: 4.5, rx: 2.4, color: 0xb45309 },
+          { x: midX, y: 26.5, z: 5.8, rx: 2.2, color: 0x92400e },
+          { x: midX, y: 33.2, z: 13.5, rx: 2.0, color: 0x78350f },
+          { x: midX, y: 34.0, z: 22.0, rx: 2.5, color: 0x581c87 },
+        ],
+        { channel: CHANNEL_KERATIN, stepsPerSeg: 9 }
+      );
+      // Swollen glowing violet telson venom bulb & hooked obsidian aculeus needle
+      g.ellipsoid(midX, 32.5, 24.5, 3.0, 2.6, 3.2, 0xa855f7, CHANNEL_EMISSIVE);
+      g.sculptSpine(
+        [
+          { x: midX, y: 31.2, z: 26.5, rx: 1.3, color: 0x18181b },
+          { x: midX, y: 27.5, z: 28.0, rx: 0.65, color: 0xe879f9 },
+        ],
+        { channel: CHANNEL_KERATIN, stepsPerSeg: 6 }
+      );
     },
   }),
 
@@ -584,10 +1358,12 @@ export const MH_MONSTER_SPECS = Object.freeze([
     category: 'creature',
     rigCategory: 'arachnid',
     sizeTier: 'large_beast',
-    voxelSizeMeters: 0.1,
-    gridDims: [20, 21, 24],
-    declaredPrimitives: 124,
-    declaredVertices: 5200,
+    voxelSizeMeters: 0.054,
+    gridDims: [40, 42, 48],
+    exactBounds: { min: { x: -0.621, y: 0, z: -0.756 }, max: { x: 0.621, y: 1.404, z: 0.756 } },
+    declaredPrimitives: 22,
+    declaredVertices: 5476,
+    declaredDrawCalls: 3,
     threatRank: 'B',
     habitatBiome: 'mistfen_cypress_bog',
     breakableParts: ['raptorial_fore_scythes', 'mist_wing_elytra'],
@@ -598,22 +1374,74 @@ export const MH_MONSTER_SPECS = Object.freeze([
     circadianHabit: 'crepuscular',
     tags: ['monster', 'ecology', 'insect', 'mist_scythe_mantis', 'raptorial_scythe'],
     sculpt(g) {
-      // 4 wide-stance rear walking legs grounded at y = 0
-      for (const lz of [5, 11]) {
-        g.mirroredBox(2, 0, lz, 3, 4, lz + 1, 0x14532d, CHANNEL_KERATIN);
-        g.mirroredBox(3, 4, lz, 7, 6, lz + 1, 0x166534, CHANNEL_PRIMARY);
+      const midX = (g.nx - 1) * 0.5;
+      // 4 wide-stance multi-jointed cursorial walking legs grounded at y = 0
+      for (const [lz, zOff] of [[12, -3.5], [23, 1.5]]) {
+        g.sculptMirroredSpine(
+          [
+            { x: midX - 3.2, y: 11.5, z: lz, rx: 1.5, color: 0x166534 },
+            { x: 6.0, y: 14.2, z: lz + zOff * 0.5, rx: 1.25, color: 0x15803d },
+            { x: 2.8, y: 5.5, z: lz + zOff, rx: 1.0, color: 0x14532d },
+            { x: 2.2, y: 0.3, z: lz + zOff * 1.1, rx: 0.75, color: 0x052e16 },
+          ],
+          { channel: CHANNEL_KERATIN, stepsPerSeg: 8 }
+        );
+        g.mirroredSet(2, 0, Math.round(lz + zOff * 1.1), 0x052e16, CHANNEL_KERATIN);
       }
-      // Leaf-shaped abdomen + folded mist-jade wings
-      g.box(7, 5, 2, 12, 8, 13, 0x15803d, CHANNEL_PRIMARY);
-      g.box(6, 8, 1, 13, 9, 13, 0x86efac, CHANNEL_KERATIN);
-      // Tall slender prothorax stalk + triangular head with bulging compound eyes
-      g.box(8, 7, 13, 11, 16, 15, 0x166534, CHANNEL_PRIMARY);
-      g.box(7, 16, 15, 12, 19, 18, 0x22c55e, CHANNEL_PRIMARY);
-      g.mirroredBox(6, 17, 16, 6, 19, 18, 0xfef08a, CHANNEL_EMISSIVE);
-      // Twin raised serrated raptorial fore-scythes (+Z)
-      g.mirroredBox(5, 13, 15, 7, 15, 19, 0x15803d, CHANNEL_PRIMARY);
-      g.mirroredBox(5, 8, 19, 6, 14, 22, 0x4ade80, CHANNEL_KERATIN);
-      g.mirroredBox(5, 8, 18, 5, 12, 18, 0xfafaf9, CHANNEL_KERATIN);
+
+      // Leaf-shaped segmented abdomen + 1-voxel thin flared mist-jade wing elytra!
+      g.sculptSpine(
+        [
+          { x: midX, y: 12.2, z: 4.5, rx: 2.2, ry: 1.8, rz: 2.2, color: 0x14532d },
+          { x: midX, y: 13.0, z: 14.5, rx: 5.2, ry: 3.4, rz: 4.2, color: 0x15803d },
+          { x: midX, y: 12.5, z: 25.5, rx: 3.4, ry: 2.8, rz: 3.0, color: 0x166534 },
+        ],
+        { channel: CHANNEL_PRIMARY, stepsPerSeg: 9 }
+      );
+      g.sculptMirroredMembrane(
+        { x: midX - 1.5, y: 15.2, z: 25.0 },
+        { x: 6.5, y: 18.8, z: 11.0 },
+        { x: midX - 1.0, y: 14.2, z: 2.5 },
+        { color: 0x86efac, edgeColor: 0x22c55e, channel: CHANNEL_KERATIN, thickness: 1, steps: 20 }
+      );
+
+      // Tall slender armored prothorax stalk + triangular mantis head & bulging compound eyes
+      g.sculptSpine(
+        [
+          { x: midX, y: 13.2, z: 26.0, rx: 2.6, color: 0x166534 },
+          { x: midX, y: 23.5, z: 29.0, rx: 2.0, color: 0x15803d },
+          { x: midX, y: 33.5, z: 32.0, rx: 2.3, color: 0x22c55e },
+        ],
+        { channel: CHANNEL_PRIMARY, stepsPerSeg: 9 }
+      );
+      g.ellipsoid(midX, 35.8, 34.5, 4.4, 3.2, 2.6, 0x22c55e, CHANNEL_PRIMARY);
+      g.mirroredEllipsoid(midX - 4.4, 36.6, 35.0, 1.6, 2.0, 1.6, 0xfef08a, CHANNEL_EMISSIVE);
+      g.mirroredSet(Math.round(midX - 5.4), 37, 36, 0x14532d, CHANNEL_KERATIN);
+
+      // Swept antennae
+      g.sculptMirroredSpine(
+        [
+          { x: midX - 1.6, y: 38.0, z: 36.0, rx: 0.7 },
+          { x: midX - 4.8, y: 40.8, z: 41.0, rx: 0.5 },
+        ],
+        { color: 0x86efac, channel: CHANNEL_KERATIN, stepsPerSeg: 6 }
+      );
+
+      // Twin folded raptorial forelimbs with broad curved serrated emerald scythe blades & white bone teeth
+      g.sculptMirroredSpine(
+        [
+          { x: midX - 2.4, y: 30.5, z: 31.2, rx: 1.6, color: 0x15803d },
+          { x: midX - 6.8, y: 24.5, z: 35.5, rx: 1.8, color: 0x16a34a },
+          { x: midX - 6.0, y: 29.2, z: 42.0, rx: 1.7, color: 0x22c55e },
+        ],
+        { channel: CHANNEL_PRIMARY, stepsPerSeg: 7 }
+      );
+      g.sculptMirroredMembrane(
+        { x: midX - 6.0, y: 29.5, z: 42.2 },
+        { x: midX - 5.8, y: 20.5, z: 45.8 },
+        { x: midX - 5.8, y: 15.0, z: 38.5 },
+        { color: 0x4ade80, edgeColor: 0xfafaf9, channel: CHANNEL_KERATIN, thickness: 1, steps: 16 }
+      );
     },
   }),
 
@@ -627,10 +1455,12 @@ export const MH_MONSTER_SPECS = Object.freeze([
     category: 'creature',
     rigCategory: 'avian',
     sizeTier: 'large_beast',
-    voxelSizeMeters: 0.11,
-    gridDims: [26, 19, 24],
-    declaredPrimitives: 120,
-    declaredVertices: 5100,
+    voxelSizeMeters: 0.056,
+    gridDims: [52, 36, 48],
+    exactBounds: { min: { x: -0.924, y: 0, z: -0.756 }, max: { x: 0.924, y: 1.176, z: 0.756 } },
+    declaredPrimitives: 60,
+    declaredVertices: 6524,
+    declaredDrawCalls: 3,
     threatRank: 'C',
     habitatBiome: 'windswept_canyon_spires',
     breakableParts: ['azure_aero_crest', 'primary_wind_pinions', 'rudder_tail_fan'],
@@ -641,22 +1471,54 @@ export const MH_MONSTER_SPECS = Object.freeze([
     circadianHabit: 'diurnal',
     tags: ['monster', 'ecology', 'avian', 'gale_crest_hawk', 'aerial_predator'],
     sculpt(g) {
-      sculptWingedBipedBase(g, {
-        clawHex: 0xd97706,
+      const midX = (g.nx - 1) * 0.5;
+      sculptArticulatedWingedBiped(g, {
+        chestZ: 22,
+        headLen: 8.5,
+        clawHex: 0x1c1917,
         limbHex: 0xf59e0b,
         hideHex: 0x0f766e,
-        bellyHex: 0xe2e8f0,
+        bellyHex: 0xf1f5f9,
         backHex: 0x115e59,
         beakHex: 0xfacc15,
         sparHex: 0x0d9488,
         membraneHex: 0x2dd4bf,
+        membraneChannel: CHANNEL_KERATIN,
         eyeHex: 0xfef08a,
       });
-      // Swept triple aero-crest crown plumes & broad fanned wind-rudder tail
-      g.box(12, 17, 16, 13, 18, 20, 0x5eead4, CHANNEL_EMISSIVE);
-      g.mirroredBox(10, 16, 15, 10, 18, 18, 0x2dd4bf, CHANNEL_KERATIN);
-      g.box(9, 6, 3, 16, 8, 8, 0x0f766e, CHANNEL_PRIMARY);
-      g.box(7, 5, 0, 18, 7, 4, 0x5eead4, CHANNEL_KERATIN);
+
+      // Hooked golden raptor upper beak tip
+      g.sculptSpine(
+        [
+          { x: midX, y: 24.4, z: 39.2, rx: 1.2, color: 0xfacc15 },
+          { x: midX, y: 22.2, z: 41.2, rx: 0.6, color: 0x18181b },
+        ],
+        { channel: CHANNEL_KERATIN, stepsPerSeg: 5 }
+      );
+
+      // Swept triple aero-crest crown plumes
+      g.sculptSpine(
+        [
+          { x: midX, y: 26.8, z: 34.0, rx: 1.2 },
+          { x: midX, y: 31.8, z: 27.5, rx: 0.7 },
+        ],
+        { color: 0x5eead4, channel: CHANNEL_EMISSIVE, stepsPerSeg: 7 }
+      );
+      g.sculptMirroredSpine(
+        [
+          { x: midX - 2.0, y: 26.0, z: 33.5, rx: 1.0 },
+          { x: midX - 4.2, y: 29.8, z: 28.0, rx: 0.6 },
+        ],
+        { color: 0x2dd4bf, channel: CHANNEL_KERATIN, stepsPerSeg: 6 }
+      );
+
+      // Broad 1-voxel thin fanned wind-rudder tail feathers (-Z)
+      g.sculptMirroredMembrane(
+        { x: midX, y: 11.5, z: 16.5 },
+        { x: midX - 8.5, y: 9.2, z: 3.0 },
+        { x: midX, y: 9.5, z: 1.8 },
+        { color: 0x0f766e, edgeColor: 0x5eead4, channel: CHANNEL_KERATIN, thickness: 1, steps: 16 }
+      );
     },
   }),
 
@@ -670,10 +1532,12 @@ export const MH_MONSTER_SPECS = Object.freeze([
     category: 'creature',
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
-    voxelSizeMeters: 0.1,
-    gridDims: [18, 16, 24],
-    declaredPrimitives: 112,
-    declaredVertices: 4800,
+    voxelSizeMeters: 0.052,
+    gridDims: [36, 32, 48],
+    exactBounds: { min: { x: -0.39, y: 0, z: -0.676 }, max: { x: 0.39, y: 1.04, z: 0.676 } },
+    declaredPrimitives: 70,
+    declaredVertices: 5848,
+    declaredDrawCalls: 3,
     threatRank: 'C',
     habitatBiome: 'ash_mud_foothills',
     breakableParts: ['volcanic_ivory_tusks', 'obsidian_razorback_ridge'],
@@ -684,16 +1548,21 @@ export const MH_MONSTER_SPECS = Object.freeze([
     circadianHabit: 'diurnal',
     tags: ['monster', 'ecology', 'boar', 'obsidian_boar', 'charger'],
     sculpt(g) {
-      sculptMuscularQuadrupedBase(g, {
-        legX: 4,
-        hindZ: 5,
-        foreZ: 14,
-        torsoY0: 4,
-        torsoY1: 11,
-        torsoZ0: 4,
-        torsoZ1: 16,
-        headY0: 5,
-        headY1: 10,
+      const midX = (g.nx - 1) * 0.5;
+      sculptArticulatedQuadrupedChassis(g, {
+        legX: 8,
+        hindZ: 11,
+        foreZ: 28,
+        torsoY0: 8,
+        torsoY1: 22,
+        torsoZ0: 9,
+        torsoZ1: 32,
+        headY0: 10,
+        headY1: 18,
+        headLen: 11.0,
+        headHalfW: 4.2,
+        jawDrop: 0.8,
+        footPadR: 1.9,
         hoofHex: 0x09090b,
         jointHex: 0x27272a,
         limbHex: 0x3f2e21,
@@ -702,14 +1571,46 @@ export const MH_MONSTER_SPECS = Object.freeze([
         backHex: 0x18181b,
         snoutHex: 0x57534e,
         eyeHex: 0xef4444,
+        isClawed: false,
       });
-      // High humped razorback shoulders bristling with glossy obsidian shards
-      g.box(5, 11, 10, 12, 13, 17, 0x18181b, CHANNEL_PRIMARY);
-      g.dorsalSpines(7, 10, 13, 6, 16, 2, 2, 0x09090b, 0x6366f1, CHANNEL_KERATIN);
-      // Huge upward-curving volcanic tusks & flat rooting snout disc
-      g.mirroredBox(4, 5, 19, 5, 9, 22, 0xf5f5f4, CHANNEL_KERATIN);
-      g.box(7, 5, 22, 10, 7, 23, 0x78716c, CHANNEL_PRIMARY);
-      g.box(8, 8, 2, 9, 9, 4, 0x292524, CHANNEL_PRIMARY);
+
+      // Towering muscular razorback shoulder hump + bristling glossy obsidian crystal shards
+      g.ellipsoid(midX, 21.5, 25.5, 6.6, 4.2, 8.2, 0x18181b, CHANNEL_PRIMARY);
+      g.sculptStaggeredDorsalPlates({
+        cx: midX,
+        zStart: 13,
+        zEnd: 32,
+        step: 3,
+        yBaseFn: (_z, t) => 20.5 + Math.sin(t * Math.PI) * 3.8,
+        maxHeight: 5.4,
+        baseRadius: 1.9,
+        lateralOffset: 1.4,
+        flankOffset: 4.8,
+        tiltZ: -2.0,
+        baseHex: 0x09090b,
+        midHex: 0x312e81,
+        tipHex: 0x818cf8,
+        channel: CHANNEL_KERATIN,
+      });
+
+      // Flat rooting boar snout disc, swept ears, short tail & massive upward-curving ivory tusks
+      g.ellipsoid(midX, 12.8, 43.8, 2.6, 2.2, 1.2, 0x78716c, CHANNEL_PRIMARY);
+      g.mirroredSet(Math.round(midX - 1.0), 13, 45, 0x18181b, CHANNEL_KERATIN);
+      g.sculptMirroredSpine(
+        [
+          { x: midX - 3.6, y: 11.5, z: 39.0, rx: 1.6, color: 0xd6d3d1 },
+          { x: midX - 6.6, y: 14.5, z: 42.5, rx: 1.2, color: 0xf5f5f4 },
+          { x: midX - 5.8, y: 19.5, z: 43.8, rx: 0.7, color: 0xfafaf9 },
+        ],
+        { channel: CHANNEL_KERATIN, stepsPerSeg: 7 }
+      );
+      g.sculptSpine(
+        [
+          { x: midX, y: 16.5, z: 9.0, rx: 1.2 },
+          { x: midX, y: 14.0, z: 5.0, rx: 0.8 },
+        ],
+        { color: 0x292524, channel: CHANNEL_PRIMARY, stepsPerSeg: 5 }
+      );
     },
   }),
 
@@ -723,10 +1624,12 @@ export const MH_MONSTER_SPECS = Object.freeze([
     category: 'creature',
     rigCategory: 'arachnid',
     sizeTier: 'large_beast',
-    voxelSizeMeters: 0.1,
-    gridDims: [24, 14, 22],
-    declaredPrimitives: 126,
-    declaredVertices: 5300,
+    voxelSizeMeters: 0.054,
+    gridDims: [46, 28, 44],
+    exactBounds: { min: { x: -0.729, y: 0, z: -0.675 }, max: { x: 0.729, y: 0.756, z: 0.675 } },
+    declaredPrimitives: 18,
+    declaredVertices: 7868,
+    declaredDrawCalls: 3,
     threatRank: 'C',
     habitatBiome: 'karst_stalactite_cavern',
     breakableParts: ['silversilk_spinneret_sac', 'venom_chelicerae'],
@@ -737,19 +1640,53 @@ export const MH_MONSTER_SPECS = Object.freeze([
     circadianHabit: 'subterranean_aseasonal',
     tags: ['monster', 'ecology', 'arachnid', 'silversilk_spider', 'silk_weaver'],
     sculpt(g) {
-      // 8 high-arched multi-jointed spider legs grounded at y = 0
-      for (const lz of [6, 9, 12, 15]) {
-        g.mirroredBox(1, 0, lz, 2, 5, lz, 0x334155, CHANNEL_KERATIN);
-        g.mirroredBox(2, 5, lz, 5, 8, lz, 0x64748b, CHANNEL_KERATIN);
-        g.mirroredBox(5, 4, lz, 8, 6, lz, 0x475569, CHANNEL_PRIMARY);
+      const midX = (g.nx - 1) * 0.5;
+      // 8 high-arched 3-segment spider legs radiating from cephalothorax to y = 0
+      for (const [lz, zSpread, archY] of [
+        [21, -7.5, 18.5],
+        [24, -2.5, 20.0],
+        [27, 2.8, 19.5],
+        [30, 8.0, 18.0],
+      ]) {
+        g.sculptMirroredSpine(
+          [
+            { x: midX - 4.8, y: 9.8, z: lz, rx: 1.4, color: 0x334155 },
+            { x: 9.0, y: archY, z: lz + zSpread * 0.55, rx: 1.25, color: 0x64748b },
+            { x: 3.4, y: 8.5, z: lz + zSpread * 0.9, rx: 1.0, color: 0x475569 },
+            { x: 2.0, y: 0.3, z: lz + zSpread, rx: 0.75, color: 0xe2e8f0 },
+          ],
+          { channel: CHANNEL_KERATIN, stepsPerSeg: 8 }
+        );
+        g.mirroredSet(2, 0, Math.round(lz + zSpread), 0x0f172a, CHANNEL_KERATIN);
       }
-      // Cephalothorax, cluster of 6 glowing eyes & dripping chelicerae fangs (+Z)
-      g.box(8, 4, 11, 15, 8, 17, 0x1e293b, CHANNEL_PRIMARY);
-      g.mirroredBox(9, 6, 17, 10, 7, 17, 0x38bdf8, CHANNEL_EMISSIVE);
-      g.mirroredBox(9, 3, 17, 10, 5, 19, 0xe2e8f0, CHANNEL_KERATIN);
-      // Bulbous silver-banded abdomen & glowing silk spinneret tip (-Z)
-      g.box(7, 4, 2, 16, 11, 11, (ix, iy, iz) => ((iz + iy) % 3 === 0 ? 0xf8fafc : 0x475569), CHANNEL_PRIMARY);
-      g.box(10, 5, 0, 13, 7, 2, 0xe0f2fe, CHANNEL_EMISSIVE);
+
+      // Armored dark-slate cephalothorax, cluster of 6 glowing cyan eyes & curved venom chelicerae (+Z)
+      g.ellipsoid(midX, 10.2, 26.5, 6.2, 4.2, 6.2, 0x1e293b, CHANNEL_PRIMARY);
+      for (const [ex, ey] of [[midX - 1.5, 12], [midX - 3.2, 12], [midX - 2.4, 13]]) {
+        g.mirroredSet(Math.round(ex), ey, 32, 0x38bdf8, CHANNEL_EMISSIVE);
+      }
+      g.sculptMirroredSpine(
+        [
+          { x: midX - 2.4, y: 9.6, z: 32.2, rx: 1.5, color: 0x334155 },
+          { x: midX - 2.8, y: 6.4, z: 35.8, rx: 1.1, color: 0xe2e8f0 },
+          { x: midX - 1.6, y: 4.5, z: 35.2, rx: 0.6, color: 0x38bdf8 },
+        ],
+        { channel: CHANNEL_KERATIN, stepsPerSeg: 5 }
+      );
+
+      // Narrow pedicel waist + bulbous silver-chevroned abdomen & glowing silk spinnerets (-Z)
+      g.ellipsoid(midX, 9.8, 20.0, 3.0, 2.6, 2.4, 0x334155, CHANNEL_PRIMARY);
+      g.ellipsoid(midX, 13.2, 11.5, 9.2, 7.2, 9.5, (_ix, iy, iz) => {
+        if (iy <= 8) return 0x334155;
+        return Math.abs(iz - 11) % 4 === 0 ? 0xf8fafc : 0x475569;
+      }, CHANNEL_PRIMARY);
+      g.sculptMirroredSpine(
+        [
+          { x: midX - 1.8, y: 10.5, z: 3.2, rx: 1.3, color: 0xcbd5e1 },
+          { x: midX - 1.2, y: 9.2, z: 1.0, rx: 0.8, color: 0xe0f2fe },
+        ],
+        { channel: CHANNEL_EMISSIVE, stepsPerSeg: 4 }
+      );
     },
   }),
 
@@ -763,10 +1700,12 @@ export const MH_MONSTER_SPECS = Object.freeze([
     category: 'creature',
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
-    voxelSizeMeters: 0.11,
-    gridDims: [20, 17, 24],
-    declaredPrimitives: 118,
-    declaredVertices: 5000,
+    voxelSizeMeters: 0.056,
+    gridDims: [40, 34, 46],
+    exactBounds: { min: { x: -0.532, y: 0, z: -0.7 }, max: { x: 0.532, y: 1.008, z: 0.7 } },
+    declaredPrimitives: 72,
+    declaredVertices: 6536,
+    declaredDrawCalls: 3,
     threatRank: 'B',
     habitatBiome: 'waterfall_boulder_gorge',
     breakableParts: ['stone_callused_forepaws', 'moss_granite_backplate'],
@@ -777,23 +1716,61 @@ export const MH_MONSTER_SPECS = Object.freeze([
     circadianHabit: 'diurnal',
     tags: ['monster', 'ecology', 'ursine', 'mossback_bear', 'heavy_forepaw'],
     sculpt(g) {
-      // Heavy stone-callused forepaws & claws grounded at y = 0
-      g.mirroredBox(4, 0, 5, 6, 5, 8, 0x451a03, CHANNEL_PRIMARY);
-      g.mirroredBox(3, 0, 14, 6, 6, 17, 0x57534e, CHANNEL_KERATIN);
-      g.mirroredBox(3, 0, 18, 6, 1, 18, 0xd6cfc2, CHANNEL_KERATIN);
-      // Massive ursine torso + vulnerable white throat crescent
-      g.box(4, 5, 4, 15, 12, 18, (ix, iy, iz) => {
-        if (iy <= 7 && iz >= 16 && ix >= 7 && ix <= 12) return 0xfafaf9;
-        return 0x5c3a21;
-      }, CHANNEL_PRIMARY);
-      // Granite slabs & lush emerald moss cushions across humped shoulders
-      g.box(5, 12, 6, 14, 14, 16, 0x57534e, CHANNEL_KERATIN);
-      g.box(6, 14, 8, 13, 15, 15, 0x15803d, CHANNEL_PRIMARY);
-      // Broad bear skull, rounded ears, snout & amber eyes
-      g.box(6, 8, 18, 13, 13, 21, 0x4a2f1d, CHANNEL_PRIMARY);
-      g.mirroredBox(5, 13, 18, 6, 14, 19, 0x4a2f1d, CHANNEL_PRIMARY);
-      g.box(8, 8, 21, 11, 10, 23, 0xa67c58, CHANNEL_PRIMARY);
-      g.mirroredSet(6, 11, 21, 0xfbbf24, CHANNEL_EMISSIVE);
+      const midX = (g.nx - 1) * 0.5;
+      sculptArticulatedQuadrupedChassis(g, {
+        legX: 7,
+        hindZ: 11,
+        foreZ: 28,
+        torsoY0: 9,
+        torsoY1: 23,
+        torsoZ0: 8,
+        torsoZ1: 32,
+        headY0: 16,
+        headY1: 24,
+        headLen: 9.5,
+        headHalfW: 4.4,
+        jawDrop: 1.3,
+        footPadR: 2.6,
+        hoofHex: 0xd6cfc2,
+        jointHex: 0x3f2615,
+        limbHex: 0x4a2f1d,
+        hideHex: 0x5c3a21,
+        bellyHex: 0x3b2313,
+        backHex: 0x452713,
+        snoutHex: 0xa67c58,
+        eyeHex: 0xfbbf24,
+        isClawed: true,
+      });
+
+      // Massive stone-callused gauntlet slabs on outer forearms
+      g.mirroredEllipsoid(7.5, 8.5, 29.0, 2.8, 4.8, 3.2, 0x57534e, CHANNEL_KERATIN);
+
+      // Vulnerable white crescent throat blaze
+      g.ellipsoid(midX, 13.5, 32.8, 4.2, 2.6, 1.8, 0xfafaf9, CHANNEL_PRIMARY);
+
+      // Craggy granite boulders & lush layered emerald moss cushions across humped shoulders & back
+      g.sculptStaggeredDorsalPlates({
+        cx: midX,
+        zStart: 12,
+        zEnd: 30,
+        step: 4,
+        yBase: 22.2,
+        maxHeight: 5.6,
+        baseRadius: 3.2,
+        lateralOffset: 2.2,
+        flankOffset: 6.0,
+        tiltZ: -1.2,
+        baseHex: 0x57534e,
+        midHex: 0x78716c,
+        tipHex: 0x15803d,
+        channel: CHANNEL_KERATIN,
+      });
+      g.ellipsoid(midX, 25.0, 22.0, 7.2, 2.2, 8.5, (ix, _iy, iz) =>
+        (ix + iz) % 3 === 0 ? 0x22c55e : 0x15803d,
+      CHANNEL_PRIMARY);
+
+      // Rounded ursine ears
+      g.mirroredEllipsoid(midX - 4.0, 25.2, 34.5, 1.6, 1.8, 1.2, 0x4a2f1d, CHANNEL_PRIMARY);
     },
   }),
 
@@ -807,10 +1784,12 @@ export const MH_MONSTER_SPECS = Object.freeze([
     category: 'creature',
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
-    voxelSizeMeters: 0.1,
-    gridDims: [20, 14, 26],
-    declaredPrimitives: 118,
-    declaredVertices: 4900,
+    voxelSizeMeters: 0.052,
+    gridDims: [40, 28, 54],
+    exactBounds: { min: { x: -0.598, y: 0, z: -0.858 }, max: { x: 0.598, y: 0.728, z: 0.858 } },
+    declaredPrimitives: 75,
+    declaredVertices: 5540,
+    declaredDrawCalls: 3,
     threatRank: 'B',
     habitatBiome: 'sulfur_fumarole_fen',
     breakableParts: ['flared_poison_hood', 'gular_venom_sac'],
@@ -821,11 +1800,31 @@ export const MH_MONSTER_SPECS = Object.freeze([
     circadianHabit: 'nocturnal',
     tags: ['monster', 'ecology', 'amphibian', 'venomcrest_salamander', 'poison_gland'],
     sculpt(g) {
-      sculptSplayedSaurianBase(g, {
-        hindZ: 8,
-        foreZ: 16,
-        torsoZ0: 7,
-        torsoZ1: 18,
+      const midX = (g.nx - 1) * 0.5;
+      sculptArticulatedSaurianChassis(g, {
+        hindZ: 18,
+        foreZ: 34,
+        torsoZ0: 16,
+        torsoZ1: 37,
+        pelvisY: 7.8,
+        pelvisRx: 4.8,
+        pelvisRy: 3.8,
+        bellyCenterY: 7.8,
+        ribRx: 6.2,
+        ribRy: 4.2,
+        shoulderY: 8.4,
+        shoulderRx: 5.5,
+        shoulderRy: 4.0,
+        neckY: 10.2,
+        neckRx: 4.2,
+        neckRy: 3.4,
+        bellyYMax: 5.8,
+        backYMin: 10.6,
+        headY: 10.5,
+        headLen: 11.5,
+        headHalfW: 4.4,
+        headH: 4.0,
+        jawDrop: 1.3,
         clawHex: 0xf97316,
         limbHex: 0x3b0764,
         hideHex: 0x4c1d95,
@@ -833,20 +1832,57 @@ export const MH_MONSTER_SPECS = Object.freeze([
         backHex: 0x1e1b4b,
         eyeHex: 0xfacc15,
       });
-      // Flared violet-crimson poison frill hood + distended glowing gular venom sac
-      g.mirroredBox(2, 5, 18, 6, 12, 19, 0xd946ef, CHANNEL_KERATIN);
-      g.box(7, 2, 18, 12, 4, 22, 0xe879f9, CHANNEL_EMISSIVE);
-      // Ember dorsal warning blotches & sinuous finned whip tail
-      g.dorsalSpines(9, 10, 8, 8, 17, 3, 2, 0xf97316, 0xfacc15, CHANNEL_EMISSIVE);
-      g.steppedChain(
+
+      // Distended glowing magenta gular venom sac bulging beneath throat!
+      g.ellipsoid(midX, 6.2, 41.5, 4.4, 2.8, 4.2, (_ix, iy) =>
+        iy <= 5 ? 0xf0abfc : 0xd946ef,
+      CHANNEL_EMISSIVE);
+
+      // Flared 1-voxel thin ribbed violet-crimson poison neck-frill hoods!
+      g.sculptMirroredMembrane(
+        { x: midX - 3.2, y: 13.5, z: 40.5 },
+        { x: 2.0, y: 22.0, z: 36.5 },
+        { x: 3.2, y: 8.5, z: 35.8 },
+        { color: 0xc026d3, edgeColor: 0xf97316, channel: CHANNEL_KERATIN, thickness: 1, steps: 18 }
+      );
+      // Cartilage frill ribs
+      g.sculptMirroredSpine(
         [
-          [9, 4, 7, 1],
-          [8, 3, 3, 1],
-          [11, 2, 0, 0],
+          { x: midX - 3.5, y: 11.8, z: 39.5, rx: 0.9 },
+          { x: 2.4, y: 16.5, z: 36.2, rx: 0.55 },
         ],
-        0x4c1d95,
-        CHANNEL_PRIMARY,
-        false
+        { color: 0xf97316, channel: CHANNEL_EMISSIVE, stepsPerSeg: 6 }
+      );
+
+      // Glowing aposematic ember dorsal crest & sinuous laterally-finned whip tail (z = 1..16)
+      g.sculptStaggeredDorsalPlates({
+        cx: midX,
+        zStart: 17,
+        zEnd: 36,
+        step: 4,
+        yBase: 11.2,
+        maxHeight: 3.6,
+        baseRadius: 1.4,
+        lateralOffset: 0.8,
+        flankScutes: false,
+        tiltZ: -1.5,
+        baseHex: 0xf97316,
+        tipHex: 0xfef08a,
+        channel: CHANNEL_EMISSIVE,
+      });
+      g.sculptSpine(
+        [
+          { x: midX, y: 7.4, z: 16.0, rx: 3.6, ry: 3.0, rz: 2.2 },
+          { x: midX - 2.4, y: 5.5, z: 9.5, rx: 2.2, ry: 2.4, rz: 2.0 },
+          { x: midX + 2.2, y: 3.8, z: 2.5, rx: 1.1, ry: 1.8, rz: 1.6 },
+        ],
+        { color: 0x4c1d95, channel: CHANNEL_PRIMARY, stepsPerSeg: 8 }
+      );
+      g.sculptThinMembrane(
+        { x: midX, y: 9.5, z: 14.0 },
+        { x: midX - 2.4, y: 10.5, z: 8.5 },
+        { x: midX + 2.2, y: 6.8, z: 2.0 },
+        { color: 0xd946ef, edgeColor: 0xf97316, matKey: CHANNEL_KERATIN, thickness: 1, steps: 14 }
       );
     },
   }),
@@ -861,10 +1897,12 @@ export const MH_MONSTER_SPECS = Object.freeze([
     category: 'creature',
     rigCategory: 'serpentine',
     sizeTier: 'colossal_megafauna',
-    voxelSizeMeters: 0.13,
-    gridDims: [20, 18, 28],
-    declaredPrimitives: 124,
-    declaredVertices: 5200,
+    voxelSizeMeters: 0.062,
+    gridDims: [40, 36, 54],
+    exactBounds: { min: { x: -0.558, y: 0, z: -0.992 }, max: { x: 0.558, y: 1.426, z: 0.992 } },
+    declaredPrimitives: 26,
+    declaredVertices: 5152,
+    declaredDrawCalls: 3,
     threatRank: 'A',
     habitatBiome: 'quicksand_dune_sea',
     breakableParts: ['spiraled_gold_horns', 'sand_plow_cheek_fins'],
@@ -875,41 +1913,81 @@ export const MH_MONSTER_SPECS = Object.freeze([
     circadianHabit: 'diurnal',
     tags: ['monster', 'ecology', 'sandwyrm', 'goldhorn_sandwyrm', 'burrower'],
     sculpt(g) {
-      // Grounded S-wave serpentine body coils (y = 0..5) rising to elevated draconic neck & head
-      g.steppedChain(
+      const midX = (g.nx - 1) * 0.5;
+      // Grounded S-wave serpentine leviathan coils (resting at y = 0..6) rearing into towering draconic neck!
+      g.sculptSpine(
         [
-          [9, 1, 2, 1],
-          [5, 2, 7, 2],
-          [13, 2, 13, 2],
-          [9, 5, 18, 2],
-          [9, 11, 21, 2],
+          { x: midX + 3.0, y: 2.2, z: 3.5, rx: 1.8, ry: 1.8, rz: 2.0 },
+          { x: 9.5, y: 3.4, z: 12.5, rx: 3.8, ry: 3.4, rz: 3.6 },
+          { x: 30.0, y: 3.8, z: 24.0, rx: 4.5, ry: 3.8, rz: 4.0 },
+          { x: 12.5, y: 5.5, z: 34.5, rx: 4.6, ry: 4.2, rz: 3.8 },
+          { x: midX, y: 14.5, z: 39.5, rx: 4.2, ry: 4.0, rz: 3.4 },
+          { x: midX, y: 23.5, z: 41.5, rx: 3.6, ry: 3.5, rz: 3.0 },
         ],
-        0xb45309,
-        CHANNEL_PRIMARY,
-        false
+        {
+          channel: CHANNEL_PRIMARY,
+          stepsPerSeg: 12,
+          colorFn: (_t, _x, y) => {
+            if (y <= 2.2) return 0xfde68a;
+            if (y >= 20) return 0x78350f;
+            return 0xb45309;
+          },
+        }
       );
-      // Grounded ventral sand-skimming keel plates ensuring solid y = 0 contact
-      g.box(3, 0, 5, 7, 1, 9, 0xfde68a, CHANNEL_KERATIN);
-      g.box(11, 0, 11, 15, 1, 15, 0xfde68a, CHANNEL_KERATIN);
-      g.box(7, 0, 16, 11, 3, 20, 0xfde68a, CHANNEL_KERATIN);
-      // Draconic sand-plowing jaw, whisker barbels & twin spiraled golden brow-horns
-      g.box(7, 10, 21, 12, 14, 25, 0x92400e, CHANNEL_PRIMARY);
-      g.mirroredBox(5, 10, 21, 6, 12, 24, 0xd97706, CHANNEL_KERATIN);
-      g.mirroredSet(7, 13, 24, 0x38bdf8, CHANNEL_EMISSIVE);
-      g.steppedChain(
+
+      // Dorsal desert-ridge fin plates along serpentine coils
+      g.sculptStaggeredDorsalPlates({
+        cx: midX,
+        zStart: 35,
+        zEnd: 41,
+        step: 2,
+        yBaseFn: (_z, t) => 12.0 + t * 11.0,
+        maxHeight: 3.5,
+        baseRadius: 1.4,
+        lateralOffset: 0.5,
+        flankScutes: false,
+        tiltZ: -1.8,
+        baseHex: 0x78350f,
+        tipHex: 0xfacc15,
+        channel: CHANNEL_KERATIN,
+      });
+
+      // Sand-plowing draconic skull, 1-voxel thin flared cheek fins & twin spiraled golden horns
+      g.sculptTaperedBeastSkull({
+        cx: midX,
+        y: 23.0,
+        zBack: 41.0,
+        length: 10.5,
+        halfW: 3.8,
+        height: 4.2,
+        skullHex: 0x92400e,
+        snoutHex: 0xd97706,
+        jawHex: 0xfde68a,
+        fangHex: 0xfafaf9,
+        eyeHex: 0x38bdf8,
+        jawDrop: 1.3,
+      });
+
+      g.sculptMirroredMembrane(
+        { x: midX - 3.2, y: 25.0, z: 44.0 },
+        { x: midX - 9.5, y: 23.5, z: 39.5 },
+        { x: midX - 4.0, y: 20.0, z: 41.0 },
+        { color: 0xf59e0b, edgeColor: 0xfef08a, channel: CHANNEL_KERATIN, thickness: 1, steps: 12 }
+      );
+
+      // Long forward-swept spiraled burnished-gold horns
+      g.sculptMirroredSpine(
         [
-          [7, 14, 22, 0],
-          [5, 16, 24, 0],
-          [4, 17, 26, 0],
+          { x: midX - 2.4, y: 26.5, z: 43.5, rx: 1.5, color: 0xd97706 },
+          { x: midX - 5.2, y: 30.8, z: 46.5, rx: 1.15, color: 0xfacc15 },
+          { x: midX - 4.0, y: 34.5, z: 51.2, rx: 0.65, color: 0xfef08a },
         ],
-        0xfacc15,
-        CHANNEL_EMISSIVE,
-        true
+        { channel: CHANNEL_EMISSIVE, stepsPerSeg: 8 }
       );
     },
   }),
 
-  // 17. abyss_lantern_shark — 深海灯鲛
+  // 17. abyss_lantern_shark — 深海灯鲛 (tag 'abyssal_shark' ensures creature craft bucket!)
   Object.freeze({
     id: 'c6_mhe_abyss_lantern_shark',
     monsterSlug: 'abyss_lantern_shark',
@@ -919,10 +1997,12 @@ export const MH_MONSTER_SPECS = Object.freeze([
     category: 'creature',
     rigCategory: 'aquatic',
     sizeTier: 'colossal_megafauna',
-    voxelSizeMeters: 0.13,
-    gridDims: [22, 17, 28],
-    declaredPrimitives: 122,
-    declaredVertices: 5100,
+    voxelSizeMeters: 0.06,
+    gridDims: [44, 34, 54],
+    exactBounds: { min: { x: -0.78, y: 0, z: -1.02 }, max: { x: 0.78, y: 0.96, z: 1.02 } },
+    declaredPrimitives: 21,
+    declaredVertices: 3792,
+    declaredDrawCalls: 3,
     threatRank: 'A',
     habitatBiome: 'subterranean_abyss_trench',
     breakableParts: ['bioluminescent_esca_lure', 'serrated_dorsal_fin'],
@@ -931,32 +2011,85 @@ export const MH_MONSTER_SPECS = Object.freeze([
     dietCategory: 'carnivore',
     trophicTier: 5,
     circadianHabit: 'subterranean_aseasonal',
-    tags: ['monster', 'ecology', 'aquatic', 'abyss_lantern_shark', 'bioluminescent'],
+    tags: ['monster', 'ecology', 'abyssal_shark', 'abyss_lantern_shark', 'bioluminescent'],
     sculpt(g) {
-      // Ventral keel & muscular reef-walking pectoral fins grounded at y = 0
-      g.box(8, 0, 10, 13, 2, 21, 0xcbd5e1, CHANNEL_PRIMARY);
-      g.mirroredBox(1, 0, 14, 7, 2, 18, 0x1e293b, CHANNEL_PRIMARY);
-      // Fusiform deep-navy shark fuselage, tall dorsal fin & crescent caudal tail fin (-Z)
-      g.box(7, 2, 8, 14, 9, 22, 0x0f172a, CHANNEL_PRIMARY);
-      g.box(10, 9, 12, 11, 14, 16, 0x1e293b, CHANNEL_KERATIN);
-      g.box(9, 3, 3, 12, 7, 8, 0x0f172a, CHANNEL_PRIMARY);
-      g.box(10, 1, 0, 11, 12, 3, 0x1e293b, CHANNEL_KERATIN);
-      // Cavernous fanged jaws (+Z) & overhanging bioluminescent lantern lure stalk
-      g.box(7, 5, 22, 14, 8, 25, 0x0f172a, CHANNEL_PRIMARY);
-      g.box(8, 2, 22, 13, 3, 25, 0x334155, CHANNEL_PRIMARY);
-      g.mirroredBox(8, 4, 24, 8, 5, 24, 0xf8fafc, CHANNEL_KERATIN);
-      g.mirroredSet(7, 7, 23, 0x22d3ee, CHANNEL_EMISSIVE);
-      g.steppedChain(
+      const midX = (g.nx - 1) * 0.5;
+      // Sleek fusiform shark fuselage tapering smoothly into caudal peduncle (resting on ventral keel & pectoral fins)
+      g.sculptSpine(
         [
-          [10, 9, 21, 0],
-          [10, 13, 24, 0],
-          [10, 11, 26, 0],
+          { x: midX, y: 8.5, z: 7.0, rx: 1.8, ry: 2.2, rz: 2.2 },
+          { x: midX, y: 8.0, z: 16.5, rx: 4.5, ry: 4.4, rz: 4.0 },
+          { x: midX, y: 7.8, z: 28.0, rx: 6.4, ry: 5.8, rz: 5.0 },
+          { x: midX, y: 8.4, z: 38.5, rx: 5.6, ry: 5.0, rz: 4.0 },
         ],
-        0x334155,
-        CHANNEL_KERATIN,
-        false
+        {
+          channel: CHANNEL_PRIMARY,
+          stepsPerSeg: 11,
+          colorFn: (_t, x, y, z) => {
+            if (y <= 4.2) return 0xcbd5e1;
+            if (Math.abs(x - midX) >= 5.2 && z >= 31 && z <= 36 && Math.round(z) % 2 === 0) return 0x020617; // gill slits
+            return y >= 11.0 ? 0x0f172a : 0x1e293b;
+          },
+        }
       );
-      g.box(9, 9, 26, 12, 11, 27, 0x4ade80, CHANNEL_EMISSIVE);
+
+      // Swept reef-skimming 1-voxel thin pectoral fins touching y = 0..2 + pelvic fins
+      g.sculptMirroredMembrane(
+        { x: midX - 5.2, y: 5.5, z: 33.5 },
+        { x: 2.0, y: 0.5, z: 24.5 },
+        { x: midX - 4.8, y: 4.2, z: 23.0 },
+        { color: 0x1e293b, edgeColor: 0x38bdf8, channel: CHANNEL_KERATIN, thickness: 1, steps: 18 }
+      );
+      g.mirroredBox(2, 0, 24, 5, 1, 26, 0x0f172a, CHANNEL_KERATIN);
+
+      // Tall falcate 1-voxel thin dorsal fin & asymmetric heterocercal crescent tail fin (-Z)!
+      g.sculptThinMembrane(
+        { x: midX, y: 13.0, z: 30.5 },
+        { x: midX, y: 24.8, z: 21.0 },
+        { x: midX, y: 12.2, z: 20.5 },
+        { color: 0x1e293b, edgeColor: 0x22d3ee, matKey: CHANNEL_KERATIN, thickness: 1, steps: 16 }
+      );
+      g.sculptThinMembrane(
+        { x: midX, y: 9.2, z: 8.0 },
+        { x: midX, y: 21.5, z: 1.2 },
+        { x: midX, y: 8.2, z: 4.5 },
+        { color: 0x0f172a, edgeColor: 0x38bdf8, matKey: CHANNEL_KERATIN, thickness: 1, steps: 16 }
+      );
+      g.sculptThinMembrane(
+        { x: midX, y: 7.8, z: 8.0 },
+        { x: midX, y: 1.5, z: 2.2 },
+        { x: midX, y: 7.8, z: 4.5 },
+        { color: 0x1e293b, edgeColor: 0x38bdf8, matKey: CHANNEL_KERATIN, thickness: 1, steps: 12 }
+      );
+
+      // Cavernous multi-row fanged abyssal shark jaws (+Z) & overhanging bioluminescent esca lure stalk
+      g.sculptTaperedBeastSkull({
+        cx: midX,
+        y: 8.5,
+        zBack: 38.0,
+        length: 11.5,
+        halfW: 5.0,
+        height: 5.2,
+        skullHex: 0x0f172a,
+        snoutHex: 0x1e293b,
+        jawHex: 0x94a3b8,
+        fangHex: 0xf8fafc,
+        eyeHex: 0x22d3ee,
+        jawDrop: 2.0,
+        fangZFracs: [0.32, 0.48, 0.64, 0.80],
+      });
+
+      g.sculptSpine(
+        [
+          { x: midX, y: 13.5, z: 41.5, rx: 1.2, color: 0x334155 },
+          { x: midX, y: 23.0, z: 47.0, rx: 0.95, color: 0x475569 },
+          { x: midX, y: 19.5, z: 51.5, rx: 0.85, color: 0x22d3ee },
+        ],
+        { channel: CHANNEL_KERATIN, stepsPerSeg: 8 }
+      );
+      g.ellipsoid(midX, 17.5, 51.5, 2.2, 2.4, 2.2, (_ix, iy) =>
+        iy >= 18 ? 0x86efac : 0x22d3ee,
+      CHANNEL_EMISSIVE);
     },
   }),
 
@@ -970,10 +2103,12 @@ export const MH_MONSTER_SPECS = Object.freeze([
     category: 'creature',
     rigCategory: 'biped_brute',
     sizeTier: 'large_beast',
-    voxelSizeMeters: 0.11,
-    gridDims: [22, 20, 20],
-    declaredPrimitives: 120,
-    declaredVertices: 5100,
+    voxelSizeMeters: 0.056,
+    gridDims: [44, 38, 40],
+    exactBounds: { min: { x: -0.728, y: 0, z: -0.476 }, max: { x: 0.728, y: 1.288, z: 0.476 } },
+    declaredPrimitives: 48,
+    declaredVertices: 6608,
+    declaredDrawCalls: 3,
     threatRank: 'A',
     habitatBiome: 'glacier_ice_shelf',
     breakableParts: ['frost_armored_knuckles', 'icicle_shoulder_mane'],
@@ -984,21 +2119,89 @@ export const MH_MONSTER_SPECS = Object.freeze([
     circadianHabit: 'diurnal',
     tags: ['monster', 'ecology', 'primate', 'whitefur_snow_ape', 'ice_knuckle'],
     sculpt(g) {
-      // Hind feet (z=6..9) + massive knuckle-walking frost-encrusted fore-fists (z=14..17) grounded at y=0
-      g.mirroredBox(6, 0, 6, 8, 6, 8, 0xe2e8f0, CHANNEL_PRIMARY);
-      g.mirroredBox(2, 0, 13, 5, 4, 17, 0x38bdf8, CHANNEL_KERATIN);
-      g.mirroredBox(2, 4, 12, 5, 13, 15, 0xf8fafc, CHANNEL_PRIMARY);
-      // Broad barrel chest, indigo bare pectorals & icicle shoulder mane
-      g.box(5, 6, 7, 16, 15, 14, (ix, iy, iz) => {
-        if (iz === 14 && ix >= 8 && ix <= 13 && iy <= 12) return 0x334155;
-        return 0xf8fafc;
-      }, CHANNEL_PRIMARY);
-      g.mirroredBox(3, 13, 9, 6, 17, 14, 0xbae6fd, CHANNEL_KERATIN);
-      // Sagittal-crested ape skull, indigo face mask, fangs & fierce crimson eyes
-      g.box(8, 14, 12, 13, 19, 16, 0xf1f5f9, CHANNEL_PRIMARY);
-      g.box(8, 14, 16, 13, 17, 17, 0x1e293b, CHANNEL_PRIMARY);
-      g.mirroredSet(9, 14, 17, 0xfafaf9, CHANNEL_KERATIN);
-      g.mirroredSet(9, 16, 17, 0xef4444, CHANNEL_EMISSIVE);
+      const midX = (g.nx - 1) * 0.5;
+      // Squat muscular hindlegs grounded at y = 0 (z = 11..15)
+      g.sculptMirroredArticulatedLimb({
+        hip: { x: midX - 5.5, y: 12.5, z: 13.0, rx: 3.0, ry: 3.2, rz: 3.0 },
+        knee: { x: midX - 7.0, y: 7.5, z: 15.0, rx: 2.4, ry: 2.4, rz: 2.4 },
+        ankle: { x: midX - 6.5, y: 1.8, z: 13.2, rx: 2.2, ry: 1.8, rz: 2.4 },
+        footX: midX - 6.5,
+        footZ: 14.0,
+        upperHex: 0xe2e8f0,
+        lowerHex: 0xcbd5e1,
+        footOpts: {
+          padR: 2.3,
+          padHex: 0x334155,
+          clawHex: 0x1e293b,
+          toeOffsets: [-1.4, 0, 1.4],
+          clawLen: 2.0,
+          dewclaw: false,
+        },
+      });
+
+      // Inclined gorilla torso: pelvis -> massive barrel chest with bare indigo slate pectorals
+      g.sculptSpine(
+        [
+          { x: midX, y: 13.0, z: 12.5, rx: 6.2, ry: 5.0, rz: 4.5 },
+          { x: midX, y: 19.5, z: 19.0, rx: 8.2, ry: 6.4, rz: 5.5 },
+          { x: midX, y: 25.0, z: 23.5, rx: 8.6, ry: 5.8, rz: 4.8 },
+        ],
+        {
+          channel: CHANNEL_PRIMARY,
+          stepsPerSeg: 9,
+          colorFn: (_t, x, y, z) => {
+            if (z >= 24 && Math.abs(x - midX) <= 4.8 && y >= 16 && y <= 24) return 0x334155;
+            return y <= 15 ? 0xcbd5e1 : 0xf8fafc;
+          },
+        }
+      );
+
+      // Colossal knuckle-walking arms terminating in faceted frost-crystal knuckle gauntlets grounded at y = 0!
+      g.sculptMirroredSpine(
+        [
+          { x: midX - 9.2, y: 24.5, z: 23.0, rx: 3.8, color: 0xf8fafc },
+          { x: 5.8, y: 15.5, z: 24.5, rx: 3.4, color: 0xe2e8f0 },
+          { x: 6.2, y: 5.5, z: 28.5, rx: 3.8, color: 0x7dd3fc },
+        ],
+        { channel: CHANNEL_PRIMARY, stepsPerSeg: 9 }
+      );
+      g.mirroredEllipsoid(6.2, 3.6, 29.2, 4.2, 3.8, 4.2, (_ix, iy) =>
+        iy <= 1 ? 0x0284c7 : 0x38bdf8,
+      CHANNEL_KERATIN);
+      g.mirroredBox(3, 0, 26, 9, 1, 32, 0x0284c7, CHANNEL_KERATIN);
+      // Frost spike knuckles on fists
+      for (const kz of [27, 29, 31]) {
+        g.sculptMirroredSpine(
+          [
+            { x: 4.5, y: 4.5, z: kz, rx: 1.2 },
+            { x: 2.2, y: 6.5, z: kz + 1.5, rx: 0.6 },
+          ],
+          { color: 0xe0f2fe, channel: CHANNEL_EMISSIVE, stepsPerSeg: 4 }
+        );
+      }
+
+      // Jagged icicle shoulder mane & sagittal-crested roaring primate skull
+      g.sculptMirroredSpine(
+        [
+          { x: midX - 8.5, y: 27.5, z: 22.0, rx: 2.0 },
+          { x: midX - 13.5, y: 33.5, z: 18.5, rx: 0.8 },
+        ],
+        { color: 0xbae6fd, channel: CHANNEL_EMISSIVE, stepsPerSeg: 6 }
+      );
+      g.sculptTaperedBeastSkull({
+        cx: midX,
+        y: 28.0,
+        zBack: 23.5,
+        length: 9.0,
+        halfW: 4.2,
+        height: 5.4,
+        skullHex: 0xf1f5f9,
+        snoutHex: 0x1e293b,
+        jawHex: 0x334155,
+        fangHex: 0xfafaf9,
+        eyeHex: 0xef4444,
+        jawDrop: 1.4,
+      });
     },
   }),
 
@@ -1012,10 +2215,12 @@ export const MH_MONSTER_SPECS = Object.freeze([
     category: 'creature',
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
-    voxelSizeMeters: 0.1,
-    gridDims: [18, 14, 26],
-    declaredPrimitives: 118,
-    declaredVertices: 5000,
+    voxelSizeMeters: 0.052,
+    gridDims: [36, 28, 52],
+    exactBounds: { min: { x: -0.442, y: 0, z: -0.858 }, max: { x: 0.442, y: 0.78, z: 0.858 } },
+    declaredPrimitives: 69,
+    declaredVertices: 5220,
+    declaredDrawCalls: 3,
     threatRank: 'B',
     habitatBiome: 'abandoned_iron_vein',
     breakableParts: ['overlapping_iron_scales', 'excavator_foreclaws'],
@@ -1026,29 +2231,107 @@ export const MH_MONSTER_SPECS = Object.freeze([
     circadianHabit: 'subterranean_aseasonal',
     tags: ['monster', 'ecology', 'pangolin', 'ironscale_pangolin', 'armored_roller'],
     sculpt(g) {
-      // Sturdy hind legs & huge curved iron-digging foreclaws grounded at y = 0
-      g.mirroredBox(4, 0, 7, 5, 4, 9, 0x3f3f46, CHANNEL_PRIMARY);
-      g.mirroredBox(3, 0, 15, 5, 4, 17, 0x52525b, CHANNEL_PRIMARY);
-      g.mirroredBox(3, 0, 18, 5, 2, 20, 0xd4d4d8, CHANNEL_KERATIN);
-      // High-arched overlapping tiered dark-steel scale dome
-      g.box(4, 3, 6, 13, 10, 18, (ix, iy, iz) => {
-        if (iy === 3) return 0xa8a29e;
-        return iz % 2 === 0 ? 0x27272a : 0x52525b;
-      }, CHANNEL_KERATIN);
-      g.dorsalSpines(6, 11, 10, 7, 17, 2, 2, 0x3f3f46, 0xe4e4e7, CHANNEL_KERATIN);
-      // Tapered conical anteater snout (+Z) with soft pink nose tip & dragging armored tail (-Z)
-      g.box(6, 3, 18, 11, 7, 22, 0x3f3f46, CHANNEL_KERATIN);
-      g.box(7, 3, 22, 10, 5, 24, 0xa8a29e, CHANNEL_PRIMARY);
-      g.box(8, 4, 24, 9, 4, 25, 0xfda4af, CHANNEL_EMISSIVE);
-      g.mirroredSet(6, 6, 20, 0xfbbf24, CHANNEL_EMISSIVE);
-      g.box(5, 1, 2, 12, 5, 6, 0x27272a, CHANNEL_KERATIN);
-      g.box(6, 0, 0, 11, 3, 2, 0x52525b, CHANNEL_KERATIN);
+      const midX = (g.nx - 1) * 0.5;
+      // Sturdy hind paws & massive curved steel excavator foreclaws grounded at y = 0
+      g.sculptMirroredArticulatedLimb({
+        hip: { x: 9.5, y: 8.5, z: 16.5, rx: 2.5, ry: 2.8, rz: 2.6 },
+        knee: { x: 7.5, y: 4.8, z: 15.5, rx: 2.0, ry: 2.0, rz: 2.0 },
+        ankle: { x: 7.5, y: 1.6, z: 16.8, rx: 1.8, ry: 1.5, rz: 1.8 },
+        footX: 7.5,
+        footZ: 17.2,
+        upperHex: 0x3f3f46,
+        lowerHex: 0x52525b,
+        footOpts: {
+          padR: 1.9,
+          padHex: 0x27272a,
+          clawHex: 0xd4d4d8,
+          toeOffsets: [-1.2, 0, 1.2],
+          clawLen: 2.4,
+        },
+      });
+      g.sculptMirroredArticulatedLimb({
+        hip: { x: 9.0, y: 9.0, z: 32.0, rx: 2.8, ry: 3.0, rz: 2.8 },
+        knee: { x: 6.2, y: 5.2, z: 33.0, rx: 2.2, ry: 2.2, rz: 2.2 },
+        ankle: { x: 6.5, y: 1.8, z: 35.0, rx: 2.0, ry: 1.6, rz: 2.0 },
+        footX: 6.5,
+        footZ: 35.8,
+        upperHex: 0x52525b,
+        lowerHex: 0x3f3f46,
+        footOpts: {
+          padR: 2.1,
+          padHex: 0x27272a,
+          clawHex: 0xe4e4e7,
+          toeOffsets: [-1.6, 0, 1.6],
+          clawLen: 4.6,
+        },
+      });
+
+      // High-arched imbricated dark-iron pangolin carapace dome + overlapping tiered scale bands
+      g.sculptSpine(
+        [
+          { x: midX, y: 8.5, z: 15.0, rx: 6.8, ry: 5.6, rz: 3.5 },
+          { x: midX, y: 11.2, z: 24.5, rx: 8.4, ry: 7.2, rz: 5.0 },
+          { x: midX, y: 9.8, z: 34.0, rx: 6.6, ry: 5.5, rz: 3.8 },
+        ],
+        {
+          channel: CHANNEL_KERATIN,
+          stepsPerSeg: 11,
+          colorFn: (_t, _x, y, z) => {
+            if (y <= 6.2) return 0xa8a29e;
+            return Math.round(z) % 4 === 0 ? 0xa1a1aa : Math.round(z) % 2 === 0 ? 0x27272a : 0x52525b;
+          },
+        }
+      );
+      g.sculptStaggeredDorsalPlates({
+        cx: midX,
+        zStart: 15,
+        zEnd: 34,
+        step: 3,
+        yBaseFn: (_z, t) => 14.5 + Math.sin(t * Math.PI) * 3.2,
+        maxHeight: 3.6,
+        baseRadius: 2.2,
+        lateralOffset: 1.2,
+        flankOffset: 5.5,
+        tiltZ: -2.2,
+        baseHex: 0x27272a,
+        midHex: 0x71717a,
+        tipHex: 0xe4e4e7,
+        channel: CHANNEL_KERATIN,
+      });
+
+      // Tapered tubular anteater snout (+Z) with vulnerable soft pink nose tip & amber eyes
+      g.sculptSpine(
+        [
+          { x: midX, y: 8.8, z: 35.0, rx: 4.4, ry: 3.6, rz: 2.5, color: 0x3f3f46 },
+          { x: midX, y: 7.4, z: 42.5, rx: 2.6, ry: 2.2, rz: 2.2, color: 0xa8a29e },
+          { x: midX, y: 6.4, z: 48.5, rx: 1.4, ry: 1.3, rz: 1.5, color: 0xfda4af },
+        ],
+        { channel: CHANNEL_PRIMARY, stepsPerSeg: 8 }
+      );
+      g.mirroredSet(Math.round(midX - 3.2), 10, 39, 0xfbbf24, CHANNEL_EMISSIVE);
+      g.mirroredSet(Math.round(midX - 3.2), 10, 38, 0x18181b, CHANNEL_KERATIN);
+      g.box(Math.round(midX - 1), 6, 49, Math.round(midX + 1), 7, 50, 0xfda4af, CHANNEL_EMISSIVE);
+
+      // Broad ground-sweeping overlapping iron-plated tail (-Z)
+      g.sculptSpine(
+        [
+          { x: midX, y: 6.2, z: 14.0, rx: 5.5, ry: 3.8, rz: 2.5 },
+          { x: midX, y: 3.5, z: 7.5, rx: 4.2, ry: 2.4, rz: 2.2 },
+          { x: midX, y: 1.6, z: 1.8, rx: 2.6, ry: 1.4, rz: 1.6 },
+        ],
+        {
+          channel: CHANNEL_KERATIN,
+          stepsPerSeg: 8,
+          colorFn: (_t, _x, _y, z) => (Math.round(z) % 3 === 0 ? 0xa1a1aa : 0x27272a),
+        }
+      );
     },
   }),
 
   // 20. gloomglow_medusa — 幽荧浮母
   Object.freeze({
     id: 'c6_mhe_gloomglow_medusa',
+    sculptScale: 0.54,
     monsterSlug: 'gloomglow_medusa',
     name: '幽荧浮母',
     nameEn: 'Gloomglow Drift Medusa',
@@ -1056,10 +2339,12 @@ export const MH_MONSTER_SPECS = Object.freeze([
     category: 'creature',
     rigCategory: 'floating_cnidarian',
     sizeTier: 'large_beast',
-    voxelSizeMeters: 0.11,
-    gridDims: [20, 22, 20],
-    declaredPrimitives: 138,
-    declaredVertices: 5000,
+    voxelSizeMeters: 0.054,
+    gridDims: [40, 44, 40],
+    exactBounds: { min: { x: -0.432, y: 0, z: -0.432 }, max: { x: 0.432, y: 1.242, z: 0.432 } },
+    declaredPrimitives: 24,
+    declaredVertices: 6724,
+    declaredDrawCalls: 3,
     threatRank: 'B',
     habitatBiome: 'fungal_glowforest_dome',
     breakableParts: ['central_mana_nucleus', 'paralytic_oral_arms'],
@@ -1070,26 +2355,71 @@ export const MH_MONSTER_SPECS = Object.freeze([
     circadianHabit: 'mana_tide_cycle',
     tags: ['monster', 'ecology', 'cnidarian', 'gloomglow_medusa', 'floating_core'],
     sculpt(g) {
-      // Trailing spiral oral arms & stinging tentacle curtain grounded at y = 0
-      g.box(8, 0, 8, 11, 12, 11, 0x4c1d95, CHANNEL_PRIMARY);
-      for (const [tx, tz] of [[5, 5], [5, 14], [14, 5], [14, 14]]) {
-        g.steppedChain(
+      const mid = (g.nx - 1) * 0.5;
+      // 4 swirling fluted central oral arms + 8 spiraling stinging tentacles grounded at y = 0!
+      for (const [ax, az] of [[-2.5, -2.5], [-2.5, 2.5], [2.5, -2.5], [2.5, 2.5]]) {
+        g.sculptSpine(
           [
-            [tx, 0, tz, 0],
-            [tx, 6, tz, 0],
-            [tx < 10 ? 7 : 12, 12, tz < 10 ? 7 : 12, 0],
+            { x: mid + ax * 1.4, y: 0.4, z: mid + az * 1.4, rx: 1.2, color: 0x4c1d95 },
+            { x: mid - ax * 1.1, y: 11.0, z: mid + az * 1.2, rx: 1.6, color: 0x6b21a8 },
+            { x: mid + ax * 0.8, y: 23.5, z: mid + az * 0.8, rx: 2.0, color: 0x581c87 },
           ],
-          0xa855f7,
-          CHANNEL_KERATIN,
-          false
+          { channel: CHANNEL_PRIMARY, stepsPerSeg: 10 }
         );
+        g.set(Math.round(mid + ax * 1.4), 0, Math.round(mid + az * 1.4), 0x3b0764, CHANNEL_PRIMARY);
       }
-      // Multi-tiered stepped bell canopy + scalloped bioluminescent rim & internal mana core
-      g.box(4, 12, 4, 15, 15, 15, 0x3b0764, CHANNEL_PRIMARY);
-      g.box(3, 12, 3, 16, 13, 16, (ix, _iy, iz) => ((ix + iz) % 2 === 0 ? 0x38bdf8 : 0x6b21a8), CHANNEL_EMISSIVE);
-      g.box(5, 15, 5, 14, 19, 14, 0x581c87, CHANNEL_PRIMARY);
-      g.box(7, 19, 7, 12, 21, 12, 0x7e22ce, CHANNEL_PRIMARY);
-      g.box(8, 14, 8, 11, 18, 11, 0xf0abfc, CHANNEL_EMISSIVE);
+
+      for (let i = 0; i < 8; i += 1) {
+        const ang0 = (i / 8) * Math.PI * 2;
+        const ang1 = ang0 + 0.55;
+        const rRim = 11.2;
+        const xTop = mid + Math.cos(ang0) * rRim;
+        const zTop = mid + Math.sin(ang0) * rRim;
+        const xMid = mid + Math.cos(ang1) * (rRim * 0.85);
+        const zMid = mid + Math.sin(ang1) * (rRim * 0.85);
+        const xBot = mid + Math.cos(ang0 + 0.9) * (rRim * 0.65);
+        const zBot = mid + Math.sin(ang0 + 0.9) * (rRim * 0.65);
+        g.sculptSpine(
+          [
+            { x: xBot, y: 0.4, z: zBot, rx: 0.7 },
+            { x: xMid, y: 12.0, z: zMid, rx: 0.85 },
+            { x: xTop, y: 24.5, z: zTop, rx: 1.0 },
+          ],
+          {
+            channel: i % 2 === 0 ? CHANNEL_EMISSIVE : CHANNEL_KERATIN,
+            stepsPerSeg: 10,
+            colorFn: (t) => (t < 0.3 ? 0x38bdf8 : 0xa855f7),
+          }
+        );
+        g.set(Math.round(xBot), 0, Math.round(zBot), 0x38bdf8, CHANNEL_EMISSIVE);
+      }
+
+      // Scalloped multi-layered umbrella bell canopy (y = 24..42) with carved hollow subumbrella vault
+      g.ellipsoid(mid, 28.5, mid, 13.8, 12.5, 13.8, (ix, iy, iz) => {
+        if (iy < 24) return null;
+        const dist2D = Math.hypot(ix - mid, iz - mid);
+        if (iy <= 25 && dist2D >= 11.5) {
+          return (ix + iz) % 2 === 0 ? 0x38bdf8 : 0xe879f9; // bioluminescent marginal lappets
+        }
+        return iy >= 36 ? 0x9333ea : iy >= 30 ? 0x6b21a8 : 0x3b0764;
+      }, CHANNEL_PRIMARY);
+
+      // Carve subumbrella cavity to expose the radiant central mana nucleus inside!
+      // Wait: ellipsoid only writes when callback returns color; use clearBox/carve loop for clean cavity
+      for (let iy = 23; iy <= 29; iy += 1) {
+        for (let iz = 10; iz <= 29; iz += 1) {
+          for (let ix = 10; ix <= 29; ix += 1) {
+            if (Math.hypot(ix - mid, iz - mid) < 8.5 && Math.hypot(ix - mid, iz - mid) > 3.2) {
+              g.clear(ix, iy, iz);
+            }
+          }
+        }
+      }
+
+      // Pulsing faceted magenta-cyan mana nucleus suspended at center of bell!
+      g.ellipsoid(mid, 28.5, mid, 4.2, 4.8, 4.2, (_ix, iy) =>
+        iy >= 30 ? 0x38bdf8 : 0xf0abfc,
+      CHANNEL_EMISSIVE);
     },
   }),
 
@@ -1103,10 +2433,12 @@ export const MH_MONSTER_SPECS = Object.freeze([
     category: 'creature',
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
-    voxelSizeMeters: 0.11,
-    gridDims: [22, 18, 25],
-    declaredPrimitives: 120,
-    declaredVertices: 5100,
+    voxelSizeMeters: 0.056,
+    gridDims: [44, 36, 50],
+    exactBounds: { min: { x: -0.728, y: 0, z: -0.84 }, max: { x: 0.728, y: 1.176, z: 0.84 } },
+    declaredPrimitives: 54,
+    declaredVertices: 6684,
+    declaredDrawCalls: 3,
     threatRank: 'B',
     habitatBiome: 'steppe_shale_highlands',
     breakableParts: ['crimson_battle_horns', 'armored_shoulder_hump'],
@@ -1117,16 +2449,21 @@ export const MH_MONSTER_SPECS = Object.freeze([
     circadianHabit: 'diurnal',
     tags: ['monster', 'ecology', 'bovine', 'redhorn_aurochs', 'heavy_charger'],
     sculpt(g) {
-      sculptMuscularQuadrupedBase(g, {
-        legX: 6,
-        hindZ: 5,
-        foreZ: 15,
-        torsoY0: 6,
-        torsoY1: 13,
-        torsoZ0: 4,
-        torsoZ1: 17,
-        headY0: 8,
-        headY1: 13,
+      const midX = (g.nx - 1) * 0.5;
+      sculptArticulatedQuadrupedChassis(g, {
+        legX: 11,
+        hindZ: 11,
+        foreZ: 29,
+        torsoY0: 11,
+        torsoY1: 24,
+        torsoZ0: 9,
+        torsoZ1: 33,
+        headY0: 14,
+        headY1: 22,
+        headLen: 10.0,
+        headHalfW: 4.2,
+        jawDrop: 0.7,
+        footPadR: 2.0,
         hoofHex: 0x18181b,
         jointHex: 0x292524,
         limbHex: 0x3f2e21,
@@ -1135,29 +2472,59 @@ export const MH_MONSTER_SPECS = Object.freeze([
         backHex: 0x271306,
         snoutHex: 0x78716c,
         eyeHex: 0xf97316,
+        isClawed: false,
       });
-      // Towering muscular shoulder hump, throat dewlap & switch tail
-      g.box(7, 13, 11, 14, 16, 17, 0x271306, CHANNEL_PRIMARY);
-      g.box(9, 4, 16, 12, 8, 19, 0x292524, CHANNEL_PRIMARY);
-      g.box(10, 6, 1, 11, 11, 4, 0x271306, CHANNEL_PRIMARY);
-      // Wide forward-swept blood-crimson battle horns
-      g.steppedChain(
+
+      // Towering armored shoulder hump, shaggy pendulous throat dewlap & tufted switch tail
+      g.ellipsoid(midX, 25.5, 27.5, 6.8, 4.6, 7.2, 0x271306, CHANNEL_PRIMARY);
+      g.sculptStaggeredDorsalPlates({
+        cx: midX,
+        zStart: 22,
+        zEnd: 32,
+        step: 3,
+        yBase: 28.5,
+        maxHeight: 3.5,
+        baseRadius: 2.2,
+        lateralOffset: 1.2,
+        flankScutes: false,
+        tiltZ: -1.4,
+        baseHex: 0x1c1917,
+        tipHex: 0x7f1d1d,
+        channel: CHANNEL_KERATIN,
+      });
+      g.sculptSpine(
         [
-          [7, 12, 19, 1],
-          [3, 13, 20, 1],
-          [1, 15, 23, 0],
+          { x: midX, y: 13.5, z: 31.0, rx: 2.6, ry: 3.2, rz: 2.5 },
+          { x: midX, y: 10.5, z: 36.5, rx: 1.8, ry: 2.8, rz: 2.2 },
         ],
-        0xdc2626,
-        CHANNEL_KERATIN,
-        true
+        { color: 0x292524, channel: CHANNEL_PRIMARY, stepsPerSeg: 6 }
       );
-      g.mirroredSet(1, 16, 23, 0xfca5a5, CHANNEL_EMISSIVE);
+      g.sculptSpine(
+        [
+          { x: midX, y: 20.0, z: 9.0, rx: 1.4, color: 0x451a03 },
+          { x: midX, y: 11.0, z: 3.5, rx: 1.8, color: 0x1c1917 },
+        ],
+        { channel: CHANNEL_PRIMARY, stepsPerSeg: 7 }
+      );
+
+      // Wide lateral-then-forward sweeping blood-crimson battle horns!
+      g.sculptMirroredSpine(
+        [
+          { x: midX - 3.6, y: 21.5, z: 37.5, rx: 2.2, color: 0x7f1d1d },
+          { x: 6.5, y: 22.8, z: 38.5, rx: 1.8, color: 0xb91c1c },
+          { x: 2.4, y: 26.5, z: 43.5, rx: 1.3, color: 0xdc2626 },
+          { x: 4.5, y: 30.2, z: 47.5, rx: 0.75, color: 0xfca5a5 },
+        ],
+        { channel: CHANNEL_KERATIN, stepsPerSeg: 9 }
+      );
+      g.mirroredSet(4, 30, 48, 0xfca5a5, CHANNEL_EMISSIVE);
     },
   }),
 
   // 22. greywing_stonebeast — 灰翼石兽
   Object.freeze({
     id: 'c6_mhe_greywing_stonebeast',
+    sculptScale: 0.55,
     monsterSlug: 'greywing_stonebeast',
     name: '灰翼石兽',
     nameEn: 'Greywing Gargoyle Stonebeast',
@@ -1165,10 +2532,12 @@ export const MH_MONSTER_SPECS = Object.freeze([
     category: 'creature',
     rigCategory: 'winged_wyvern',
     sizeTier: 'large_beast',
-    voxelSizeMeters: 0.11,
-    gridDims: [24, 19, 24],
-    declaredPrimitives: 126,
-    declaredVertices: 5400,
+    voxelSizeMeters: 0.056,
+    gridDims: [48, 38, 46],
+    exactBounds: { min: { x: -0.672, y: 0, z: -0.644 }, max: { x: 0.672, y: 1.12, z: 0.644 } },
+    declaredPrimitives: 68,
+    declaredVertices: 6428,
+    declaredDrawCalls: 3,
     threatRank: 'A',
     habitatBiome: 'ruined_citadel_parapets',
     breakableParts: ['calcified_wing_spars', 'granite_brow_horns'],
@@ -1179,16 +2548,21 @@ export const MH_MONSTER_SPECS = Object.freeze([
     circadianHabit: 'nocturnal',
     tags: ['monster', 'ecology', 'gargoyle', 'greywing_stonebeast', 'stone_wing'],
     sculpt(g) {
-      sculptMuscularQuadrupedBase(g, {
-        legX: 6,
-        hindZ: 5,
-        foreZ: 14,
-        torsoY0: 5,
-        torsoY1: 11,
-        torsoZ0: 4,
-        torsoZ1: 16,
-        headY0: 10,
-        headY1: 14,
+      const midX = (g.nx - 1) * 0.5;
+      sculptArticulatedQuadrupedChassis(g, {
+        legX: 12,
+        hindZ: 11,
+        foreZ: 27,
+        torsoY0: 10,
+        torsoY1: 22,
+        torsoZ0: 9,
+        torsoZ1: 30,
+        headY0: 19,
+        headY1: 26,
+        headLen: 9.0,
+        headHalfW: 3.8,
+        jawDrop: 1.3,
+        footPadR: 2.1,
         hoofHex: 0x27272a,
         jointHex: 0x52525b,
         limbHex: 0x71717a,
@@ -1197,22 +2571,75 @@ export const MH_MONSTER_SPECS = Object.freeze([
         backHex: 0x57534e,
         snoutHex: 0x52525b,
         eyeHex: 0x34d399,
+        isClawed: true,
       });
-      // Thick calcified ash-bone wing-spars & weathered slate wing membranes rising from shoulders
-      g.steppedChain(
+
+      // Calcified ash-bone wing-spars & 1-voxel thin weathered slate bat-wing membranes!
+      const sh = { x: midX - 5.0, y: 21.5, z: 26.5 };
+      const apex = { x: 4.5, y: 34.0, z: 24.5 };
+      const tip = { x: 1.5, y: 26.5, z: 12.5 };
+      const midFinger = { x: 4.8, y: 18.0, z: 11.5 };
+      const rootBack = { x: midX - 4.8, y: 16.5, z: 14.5 };
+
+      g.sculptMirroredMembrane(apex, tip, midFinger, {
+        color: 0x52525b,
+        edgeColor: 0x3f3f46,
+        channel: CHANNEL_PRIMARY,
+        thickness: 1,
+        steps: 20,
+      });
+      g.sculptMirroredMembrane(sh, apex, midFinger, {
+        color: 0x71717a,
+        edgeColor: 0x3f3f46,
+        channel: CHANNEL_PRIMARY,
+        thickness: 1,
+        steps: 20,
+      });
+      g.sculptMirroredMembrane(sh, midFinger, rootBack, {
+        color: 0x52525b,
+        edgeColor: 0x3f3f46,
+        channel: CHANNEL_PRIMARY,
+        thickness: 1,
+        steps: 16,
+      });
+
+      g.sculptMirroredSpine(
         [
-          [7, 11, 13, 0],
-          [3, 16, 12, 1],
-          [0, 14, 7, 0],
+          { ...sh, rx: 1.6 },
+          { ...apex, rx: 1.4 },
+          { ...tip, rx: 0.8 },
         ],
-        0xd6d3d1,
-        CHANNEL_KERATIN,
-        true
+        { color: 0xd6d3d1, channel: CHANNEL_KERATIN, stepsPerSeg: 9 }
       );
-      g.mirroredBox(1, 8, 7, 5, 14, 12, 0x52525b, CHANNEL_PRIMARY);
-      // Granite horns & spade gargoyle tail
-      g.mirroredBox(8, 14, 17, 8, 17, 18, 0xd6d3d1, CHANNEL_KERATIN);
-      g.box(10, 6, 0, 13, 8, 4, 0x57534e, CHANNEL_KERATIN);
+      g.sculptMirroredSpine(
+        [
+          { ...apex, rx: 1.0 },
+          { ...midFinger, rx: 0.7 },
+        ],
+        { color: 0xd6d3d1, channel: CHANNEL_KERATIN, stepsPerSeg: 8 }
+      );
+
+      // Swept granite gargoyle horns & arrow-spade tail
+      g.sculptMirroredSpine(
+        [
+          { x: midX - 2.6, y: 25.5, z: 33.8, rx: 1.4, color: 0xa8a29e },
+          { x: midX - 5.2, y: 32.5, z: 30.0, rx: 0.7, color: 0xe7e5e4 },
+        ],
+        { channel: CHANNEL_KERATIN, stepsPerSeg: 6 }
+      );
+      g.sculptSpine(
+        [
+          { x: midX, y: 16.5, z: 9.0, rx: 1.8, color: 0x57534e },
+          { x: midX, y: 12.0, z: 2.5, rx: 1.2, color: 0x52525b },
+        ],
+        { channel: CHANNEL_KERATIN, stepsPerSeg: 7 }
+      );
+      g.sculptMirroredMembrane(
+        { x: midX, y: 12.5, z: 4.5 },
+        { x: midX - 3.6, y: 12.5, z: 2.2 },
+        { x: midX, y: 12.0, z: 0.8 },
+        { color: 0x57534e, edgeColor: 0xd6d3d1, channel: CHANNEL_KERATIN, thickness: 1, steps: 8 }
+      );
     },
   }),
 
@@ -1226,10 +2653,12 @@ export const MH_MONSTER_SPECS = Object.freeze([
     category: 'creature',
     rigCategory: 'serpentine',
     sizeTier: 'large_beast',
-    voxelSizeMeters: 0.1,
-    gridDims: [22, 16, 22],
-    declaredPrimitives: 118,
-    declaredVertices: 5000,
+    voxelSizeMeters: 0.052,
+    gridDims: [44, 34, 44],
+    exactBounds: { min: { x: -0.624, y: 0, z: -0.572 }, max: { x: 0.624, y: 0.988, z: 0.572 } },
+    declaredPrimitives: 15,
+    declaredVertices: 5332,
+    declaredDrawCalls: 3,
     threatRank: 'C',
     habitatBiome: 'dry_sandstone_arroyo',
     breakableParts: ['sandstone_hood_plates', 'rattle_tail_ridge'],
@@ -1240,26 +2669,53 @@ export const MH_MONSTER_SPECS = Object.freeze([
     circadianHabit: 'crepuscular',
     tags: ['monster', 'ecology', 'serpent', 'sandstone_boa', 'constrictor'],
     sculpt(g) {
-      // Thick grounded outer constrictor base loop at y = 0..3 + inner rising strike S-neck
-      g.box(3, 0, 3, 18, 3, 6, (ix, _iy, iz) => ((ix + iz) % 3 === 0 ? 0x78350f : 0xd6b482), CHANNEL_PRIMARY);
-      g.box(3, 0, 15, 18, 3, 18, (ix, _iy, iz) => ((ix + iz) % 3 === 0 ? 0x78350f : 0xd6b482), CHANNEL_PRIMARY);
-      g.box(3, 0, 6, 6, 3, 15, 0xc29b61, CHANNEL_PRIMARY);
-      g.box(15, 0, 6, 18, 3, 15, 0xc29b61, CHANNEL_PRIMARY);
-      // Elevated rattle-ridge tail tip inside rear loop & towering S-curved strike neck + pit-viper head
-      g.box(13, 3, 4, 15, 7, 6, 0xa16207, CHANNEL_KERATIN);
-      g.steppedChain(
-        [
-          [8, 3, 15, 1],
-          [10, 8, 10, 2],
-          [10, 13, 14, 1],
-        ],
-        0xc29b61,
-        CHANNEL_PRIMARY,
-        false
+      const mid = (g.nx - 1) * 0.5;
+      // Continuous organic coiled constrictor loop grounded at y = 0..6 + rearing S-curved strike neck!
+      const coilPts = [
+        { x: 28.0, y: 13.5, z: 9.0, rx: 1.5 }, // rattle tail spire tip
+        { x: 30.0, y: 3.2, z: 9.5, rx: 3.0 },
+        { x: 13.0, y: 3.4, z: 8.5, rx: 3.6 },
+        { x: 7.5, y: 3.5, z: 20.5, rx: 3.9 },
+        { x: 13.5, y: 3.6, z: 33.5, rx: 4.1 },
+        { x: 31.0, y: 3.6, z: 33.0, rx: 4.1 },
+        { x: 35.5, y: 3.8, z: 20.0, rx: 3.9 },
+        { x: 22.0, y: 7.2, z: 18.0, rx: 3.6 },
+        { x: 18.5, y: 17.5, z: 20.5, rx: 3.3 },
+        { x: mid, y: 26.5, z: 26.5, rx: 3.1 },
+      ];
+      g.sculptSpine(coilPts, {
+        channel: CHANNEL_PRIMARY,
+        stepsPerSeg: 10,
+        colorFn: (t, x, y, z) => {
+          if (t < 0.11) return Math.round(y) % 2 === 0 ? 0xfef3c7 : 0x92400e; // segmented rattle
+          if (y <= 1.8) return 0xfef3c7; // pale ventral scutes
+          return (Math.round(x) + Math.round(z)) % 5 === 0 ? 0x78350f : 0xc29b61;
+        },
+      });
+
+      // Flared 1-voxel thin sandstone hood plates behind rearing viper head
+      g.sculptMirroredMembrane(
+        { x: mid - 2.4, y: 28.0, z: 27.5 },
+        { x: mid - 8.2, y: 24.5, z: 24.0 },
+        { x: mid - 3.0, y: 18.5, z: 21.5 },
+        { color: 0xa16207, edgeColor: 0x78350f, channel: CHANNEL_KERATIN, thickness: 1, steps: 14 }
       );
-      g.box(8, 12, 14, 13, 15, 19, 0x92400e, CHANNEL_KERATIN);
-      g.mirroredSet(9, 11, 18, 0xfafaf9, CHANNEL_KERATIN);
-      g.mirroredSet(8, 14, 17, 0xfacc15, CHANNEL_EMISSIVE);
+
+      // Triangular pit-viper skull with long curved venomous fangs & slit amber eyes
+      g.sculptTaperedBeastSkull({
+        cx: mid,
+        y: 26.2,
+        zBack: 26.5,
+        length: 10.5,
+        halfW: 3.8,
+        height: 3.8,
+        skullHex: 0x92400e,
+        snoutHex: 0xc29b61,
+        jawHex: 0xfef3c7,
+        fangHex: 0xfafaf9,
+        eyeHex: 0xfacc15,
+        jawDrop: 1.6,
+      });
     },
   }),
 
@@ -1273,10 +2729,12 @@ export const MH_MONSTER_SPECS = Object.freeze([
     category: 'creature',
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
-    voxelSizeMeters: 0.1,
-    gridDims: [20, 14, 28],
-    declaredPrimitives: 122,
-    declaredVertices: 5100,
+    voxelSizeMeters: 0.054,
+    gridDims: [40, 28, 54],
+    exactBounds: { min: { x: -0.621, y: 0, z: -0.918 }, max: { x: 0.621, y: 0.702, z: 0.918 } },
+    declaredPrimitives: 74,
+    declaredVertices: 5628,
+    declaredDrawCalls: 3,
     threatRank: 'B',
     habitatBiome: 'reed_delta_mudflats',
     breakableParts: ['spongy_water_mane', 'jade_paddle_tail'],
@@ -1287,11 +2745,31 @@ export const MH_MONSTER_SPECS = Object.freeze([
     circadianHabit: 'diurnal',
     tags: ['monster', 'ecology', 'leviathan', 'jadescale_waterbeast', 'amphibious'],
     sculpt(g) {
-      sculptSplayedSaurianBase(g, {
-        hindZ: 9,
-        foreZ: 17,
-        torsoZ0: 8,
-        torsoZ1: 19,
+      const midX = (g.nx - 1) * 0.5;
+      sculptArticulatedSaurianChassis(g, {
+        hindZ: 18,
+        foreZ: 34,
+        torsoZ0: 16,
+        torsoZ1: 37,
+        pelvisY: 8.0,
+        pelvisRx: 5.0,
+        pelvisRy: 3.8,
+        bellyCenterY: 7.8,
+        ribRx: 6.4,
+        ribRy: 4.4,
+        shoulderY: 8.8,
+        shoulderRx: 5.8,
+        shoulderRy: 4.2,
+        neckY: 10.6,
+        neckRx: 5.0,
+        neckRy: 4.0,
+        bellyYMax: 5.8,
+        backYMin: 10.8,
+        headY: 10.6,
+        headLen: 12.0,
+        headHalfW: 4.0,
+        headH: 4.2,
+        jawDrop: 1.2,
         clawHex: 0xfef08a,
         limbHex: 0x0f766e,
         hideHex: 0x10b981,
@@ -1299,12 +2777,52 @@ export const MH_MONSTER_SPECS = Object.freeze([
         backHex: 0x047857,
         eyeHex: 0x38bdf8,
       });
-      // Voluminous golden water-storing sponge mane ruff around neck & shoulders
-      g.box(3, 3, 17, 16, 10, 21, (ix, iy) => ((ix + iy) % 2 === 0 ? 0xfacc15 : 0xeab308), CHANNEL_KERATIN);
-      // Emerald dorsal fin scutes & broad horizontal webbed paddle tail (-Z)
-      g.dorsalSpines(9, 10, 8, 9, 16, 2, 2, 0x065f46, 0x34d399, CHANNEL_KERATIN);
-      g.box(7, 2, 4, 12, 5, 8, 0x059669, CHANNEL_PRIMARY);
-      g.box(5, 1, 0, 14, 3, 4, 0x34d399, CHANNEL_KERATIN);
+
+      // Voluminous sculpted golden spongy water-storing neck mane lobes & glistening water droplets!
+      for (const [lx, ly, lz, rx, ry] of [
+        [midX, 13.5, 36.5, 7.6, 5.2],
+        [midX - 5.8, 10.2, 37.5, 3.8, 4.4],
+        [midX + 5.8, 10.2, 37.5, 3.8, 4.4],
+      ]) {
+        g.ellipsoid(lx, ly, lz, rx, ry, 4.4, (ix, iy, iz) => {
+          if ((ix + iy + iz) % 6 === 0) return 0xca8a04; // porous sponge chambers
+          return iy >= 15 ? 0xfef08a : 0xfacc15;
+        }, CHANNEL_KERATIN);
+      }
+      for (const dz of [35, 38, 40]) {
+        g.mirroredSet(Math.round(midX - 8.2), 11, dz, 0x38bdf8, CHANNEL_EMISSIVE);
+      }
+
+      // Swept head crest & emerald dorsal fin scutes + broad webbed jade paddle tail (-Z)
+      g.sculptStaggeredDorsalPlates({
+        cx: midX,
+        zStart: 17,
+        zEnd: 33,
+        step: 3,
+        yBase: 11.4,
+        maxHeight: 3.4,
+        baseRadius: 1.4,
+        lateralOffset: 0.6,
+        flankScutes: false,
+        tiltZ: -1.8,
+        baseHex: 0x065f46,
+        tipHex: 0x34d399,
+        channel: CHANNEL_KERATIN,
+      });
+      g.sculptSpine(
+        [
+          { x: midX, y: 7.4, z: 16.0, rx: 3.8, ry: 3.0, rz: 2.4 },
+          { x: midX, y: 5.2, z: 9.0, rx: 3.2, ry: 2.2, rz: 2.2 },
+          { x: midX, y: 3.5, z: 2.5, rx: 2.0, ry: 1.6, rz: 1.8 },
+        ],
+        { color: 0x059669, channel: CHANNEL_PRIMARY, stepsPerSeg: 8 }
+      );
+      g.sculptMirroredMembrane(
+        { x: midX - 1.5, y: 4.5, z: 10.5 },
+        { x: midX - 7.8, y: 3.2, z: 3.8 },
+        { x: midX, y: 3.2, z: 1.0 },
+        { color: 0x34d399, edgeColor: 0xa7f3d0, channel: CHANNEL_KERATIN, thickness: 1, steps: 14 }
+      );
     },
   }),
 ]);

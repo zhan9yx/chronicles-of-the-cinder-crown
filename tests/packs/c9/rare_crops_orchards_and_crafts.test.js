@@ -84,6 +84,7 @@ test('static hygiene, 4-level import isolation, 0 middle-dot, 0 smooth primitive
   const allowedExternalSpecs = new Set([
     '../../../../registry/PolymorphicBaseClasses.js',
     '../../../../contracts/validators.js',
+    '../../../../core/VoxelCraftKernel.js',
   ]);
   const forbiddenWordRe = /\b(?:sphere|cylinder|cone|torus|capsule|ring|circle|mithril)\b/i;
   const forbiddenZhRe = /微体素佳肴|迷宫饭/;
@@ -240,6 +241,8 @@ test('12 crops dynamically sculpt seedling -> flowering -> fruiting stages and a
       const handle = entry.buildVisual(
         stageKey === 'default' ? { scope } : { scope, growthStage: stageKey }
       );
+      assert.equal(handle.craftTier, 'v2_sculpted');
+      assert.equal(handle.stats.hasBakedAO, true);
       const stats = handle.object3D.userData.voxelStats;
 
       assert.equal(stats.boundsMinY, 0, `${entry.id} (${stageKey}) boundsMinY must be 0`);

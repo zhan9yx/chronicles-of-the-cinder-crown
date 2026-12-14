@@ -1,19 +1,18 @@
 /**
  * @file src/content/packs/pets/rare_color_morph_companions/rareCritterSpecs.js
- * 14 Elusive Hidden-Encounter Companion Critters (`companionRole: 'companion'`,
+ * 14 V2-Sculpted Elusive Hidden-Encounter Companion Critters (`companionRole: 'companion'`,
  * `category: 'pet'`, `baseClass: 'TameablePetArchetypeBase'`,
  * `sizeTier: 'tiny_critter' | 'small_fauna'`).
  *
- * Every critter:
- * - Exposes >= 12 distinct surface color shades across anatomical coat/plumage/shell morphs & charms.
- * - Passes `validatePlainNaturalFaunaName` and carries complete `discoverySpec` (`companionEligible: true`).
- * - Zero external trademark terms and zero smooth geometry tokens.
+ * Every critter is sculpted at fine `0.018-0.026m` micro-voxel resolution using `VoxelCraftGrid`
+ * organic primitives (`sculptTaperedSpine`, `mirroredSpine`, `mirroredMembrane`) + 26-neighbor
+ * Baked Vertex AO, preserving 100% of V1 contracts, names, lores, and `discoveryMeta`.
  */
 
 import {
   CH_COAT,
   CH_TACK,
-  morphCellHash,
+  lerpColorHex,
   sculptAvianCompanion,
   sculptSmallQuadrupedCompanion,
 } from './rareCompanionVoxelMesher.js';
@@ -29,10 +28,12 @@ export const RARE_CRITTER_SPECS = Object.freeze([
     rigCategory: 'quadruped',
     sizeTier: 'small_fauna',
     bodySizeM: 0.54,
-    voxelSizeMeters: 0.032,
-    gridDims: [14, 15, 20],
-    declaredPrimitives: 84,
-    declaredVertices: 3200,
+    voxelSizeMeters: 0.022,
+    gridDims: [28, 30, 38],
+    sculptScale: 0.88,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.121, y: 0, z: -0.319 }), max: Object.freeze({ x: 0.121, y: 0.55, z: 0.319 }) }),
+    declaredPrimitives: 88,
+    declaredVertices: 4650,
     habitatMedium: 'land',
     dietType: 'carnivore',
     favoriteBaits: [{ itemId: 'dried_arctic_char', labelZh: '风干北极红点鲑', latentBondShift: 22 }],
@@ -52,7 +53,7 @@ export const RARE_CRITTER_SPECS = Object.freeze([
       cultureTags: ['marches_ironthorn'],
       sourceEventTags: ['post_blizzard_burrow_peep', 'salmon_strip_coaxing'],
     }),
-    sculpt(g, seed) {
+    sculpt(g) {
       const pal = {
         hoofClaw: 0x1e293b,
         lowerLimb: 0xcbd5e1,
@@ -71,10 +72,37 @@ export const RARE_CRITTER_SPECS = Object.freeze([
         tackMetal: 0xfacc15,
         tackTrim: 0xfde047,
       };
-      sculptSmallQuadrupedCompanion(g, pal, { legX: 3, seed });
-      // Oversized frost-tipped fox ears & fluffy white-tipped brush tail
-      g.mirroredBox(3, 11, 13, 4, 14, 14, (_ix, iy) => (iy === 14 ? 0xffffff : 0x0284c7), CH_COAT);
-      g.box(5, 4, 0, 8, 8, 4, (_ix, _iy, iz) => (iz <= 1 ? 0xffffff : 0x38bdf8), CH_COAT);
+      sculptSmallQuadrupedCompanion(g, pal, {
+        legSpread: 3.6,
+        torsoRx: 4.5,
+        torsoRy: 3.8,
+        hipY: 10,
+        shoulderY: 11,
+        headY: 17,
+        headZ: 28,
+        hindZ: 13,
+        foreZ: 24,
+      });
+      const cx = g.midX;
+      // Oversized triangular silver-tipped kit-fox ears with rose inner hollows
+      g.mirroredSpine(
+        [
+          { x: cx - 2.3, y: 19.5, z: 27.5, rx: 1.5, ry: 1.4, rz: 1.1, color: 0x0284c7 },
+          { x: cx - 5.2, y: 26.5, z: 27.0, rx: 0.75, ry: 1.2, rz: 0.75, color: 0xffffff },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 14 }
+      );
+      g.mirroredSet(Math.round(cx - 3.6), 22, 28, 0xfbcfe8, CH_COAT);
+      // Huge plush S-curved snow-tipped fox brush tail (`sculptTaperedSpine`)
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 11.5, z: 11.5, r: 1.8, color: 0x0284c7 },
+          { x: cx + 1.0, y: 14.5, z: 6.5, rx: 3.4, ry: 3.5, rz: 3.4, color: 0x38bdf8 },
+          { x: cx + 0.5, y: 18.0, z: 3.0, rx: 2.6, ry: 2.8, rz: 2.6, color: 0xe0f2fe },
+          { x: cx, y: 20.5, z: 1.8, r: 1.4, color: 0xffffff },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 18 }
+      );
     },
   }),
 
@@ -88,10 +116,12 @@ export const RARE_CRITTER_SPECS = Object.freeze([
     rigCategory: 'quadruped',
     sizeTier: 'small_fauna',
     bodySizeM: 0.44,
-    voxelSizeMeters: 0.03,
-    gridDims: [16, 12, 18],
-    declaredPrimitives: 84,
-    declaredVertices: 3200,
+    voxelSizeMeters: 0.021,
+    gridDims: [30, 24, 34],
+    sculptScale: 0.8,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.168, y: 0, z: -0.2625 }), max: Object.freeze({ x: 0.168, y: 0.294, z: 0.2625 }) }),
+    declaredPrimitives: 88,
+    declaredVertices: 4350,
     habitatMedium: 'amphibious',
     dietType: 'herbivore',
     favoriteBaits: [{ itemId: 'sweet_watercress_leaf', labelZh: '鲜嫩水田芥叶', latentBondShift: 20 }],
@@ -111,30 +141,67 @@ export const RARE_CRITTER_SPECS = Object.freeze([
       cultureTags: ['neutral_mistfen_apothecary_coven', 'concord_emerald_bough'],
       sourceEventTags: ['spring_stone_basking_sighting', 'watercress_leaf_gift'],
     }),
-    sculpt(g, seed) {
-      for (const lz of [4, 11]) {
-        g.mirroredBox(2, 0, lz, 3, 1, lz + 2, 0x134e4a, CH_COAT);
-        g.mirroredBox(2, 1, lz, 4, 2, lz + 1, 0x0f766e, CH_COAT);
+    sculpt(g) {
+      const cx = g.midX;
+      // 4 sturdy clawed flipper-legs grounded at y = 0..1
+      for (const [lz, zBias] of [[9, -1.2], [22, 1.4]]) {
+        g.mirroredSpine(
+          [
+            { x: cx - 6.0, y: 4.0, z: lz, r: 2.0, color: 0x0f766e },
+            { x: cx - 8.6, y: 1.2, z: lz + zBias, rx: 2.0, ry: 1.2, rz: 2.3, color: 0x134e4a },
+          ],
+          { channel: CH_COAT, stepsPerSeg: 12 }
+        );
+        g.mirroredBox(Math.round(cx - 10), 0, Math.round(lz + zBias - 1), Math.round(cx - 7), 1, Math.round(lz + zBias + 1), 0x134e4a, CH_COAT);
       }
-      // Plastron & multi-layered translucent jade-glaze + gold-moss terraced carapace
-      g.box(3, 1, 3, 12, 3, 13, 0xfef3c7, CH_COAT);
-      g.box(2, 3, 3, 13, 7, 13, (ix, iy, iz) => {
-        if (iy === 7) return 0x84cc16;
-        const h = morphCellHash(ix, iy, iz, seed);
-        if (h % 4 === 0) return 0x2dd4bf;
-        if (h % 5 === 0) return 0xfacc15;
-        return iy >= 5 ? 0x10b981 : 0x047857;
-      }, CH_COAT);
-      // Woven herb pannier strap & brass gourd charm on shell (CH_TACK: 4 shades)
-      g.box(2, 3, 7, 13, 8, 9, (ix, iy) => (iy === 8 ? 0xb45309 : ix === 2 || ix === 13 ? 0x78350f : 0xd97706), CH_TACK);
-      g.mirroredSet(2, 6, 8, 0xfde047, CH_TACK);
-      g.box(6, 8, 7, 9, 10, 9, 0x65a30d, CH_TACK);
-      // Terrapin head, beak, bright eyes & stubby tail
-      g.box(6, 2, 13, 9, 5, 16, 0x14b8a6, CH_COAT);
-      g.box(7, 2, 16, 8, 3, 17, 0x99f6e4, CH_COAT);
-      g.mirroredSet(6, 4, 16, 0x1e293b, CH_COAT);
-      g.mirroredSet(6, 4, 15, 0xffffff, CH_COAT);
-      g.box(7, 2, 1, 8, 3, 3, 0x0f766e, CH_COAT);
+      // Cream plastron belly plate + scalloped marginal carapace rim
+      g.ellipsoid(cx, 3.8, 15.5, 8.2, 2.2, 9.6, 0xfef3c7, CH_COAT);
+      g.ellipsoid(cx, 5.2, 15.5, 9.6, 2.0, 11.0, 0x047857, CH_COAT);
+      // High domed celadon-glaze carapace with hexagonal scute ridge grid & gold-moss cushions
+      g.ellipsoid(
+        cx,
+        7.5,
+        15.5,
+        8.6,
+        5.8,
+        9.8,
+        (ix, iy, iz) => {
+          if (iy >= 12) return 0x84cc16;
+          // Hexagonal scute lattice ridges
+          const hx = Math.abs(((ix - cx) % 4));
+          const hz = Math.abs(((iz - 15) % 4));
+          if (hx <= 0.7 || hz <= 0.7) return 0x065f46;
+          if (iy >= 10 && ((ix + iz) % 5 === 0)) return 0xfacc15;
+          return iy >= 8 ? 0x2dd4bf : 0x10b981;
+        },
+        CH_COAT
+      );
+      // Lush moss tufts & glistening dewdrop beads on upper shell
+      g.ellipsoid(cx - 2.2, 12.6, 13.5, 3.2, 1.6, 3.4, 0x84cc16, CH_COAT);
+      g.ellipsoid(cx + 2.4, 12.2, 17.5, 2.6, 1.5, 2.8, 0xa3e635, CH_COAT);
+      g.set(Math.round(cx - 2), 14, 14, 0xe0f2fe, CH_COAT);
+      // Extended terrapin neck, beaked head, bright eyes & stubby tail
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 4.8, z: 24.5, r: 2.3, color: 0x0f766e },
+          { x: cx, y: 7.2, z: 29.2, rx: 2.6, ry: 2.4, rz: 2.8, color: 0x14b8a6 },
+          { x: cx, y: 6.4, z: 31.8, rx: 1.4, ry: 1.2, rz: 1.5, color: 0x99f6e4 },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 14 }
+      );
+      g.mirroredSet(Math.round(cx - 2.4), 8, 30, 0x1e293b, CH_COAT);
+      g.mirroredSet(Math.round(cx - 2.4), 8, 29, 0xffffff, CH_COAT);
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 4.4, z: 6.0, r: 1.6, color: 0x0f766e },
+          { x: cx, y: 3.6, z: 2.2, r: 0.75, color: 0x134e4a },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 10 }
+      );
+      // Woven bamboo herb basket, leather cinch belt & brass gourd charm (CH_TACK)
+      g.box(Math.round(cx - 9), 5, 14, Math.round(cx + 9), 7, 16, 0x78350f, CH_TACK);
+      g.ellipsoid(cx, 14.5, 15.5, 3.2, 2.4, 2.8, (ix, iy) => (iy >= 16 ? 0x65a30d : ((ix & 1) === 0 ? 0xd97706 : 0xb45309)), CH_TACK);
+      g.mirroredEllipsoid(cx - 9.2, 6.2, 15.0, 1.2, 1.6, 1.2, 0xfde047, CH_TACK);
     },
   }),
 
@@ -148,10 +215,13 @@ export const RARE_CRITTER_SPECS = Object.freeze([
     rigCategory: 'avian',
     sizeTier: 'small_fauna',
     bodySizeM: 0.46,
-    voxelSizeMeters: 0.031,
-    gridDims: [14, 16, 16],
-    declaredPrimitives: 84,
-    declaredVertices: 3200,
+    voxelSizeMeters: 0.021,
+    gridDims: [28, 30, 28],
+    sculptScale: 1,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.126, y: 0, z: -0.189 }), max: Object.freeze({ x: 0.126, y: 0.609, z: 0.189 }) }),
+    declaredPrimitives: 88,
+    declaredVertices: 4750,
+    prunePolicy: 'largest_component',
     habitatMedium: 'air',
     dietType: 'carnivore',
     favoriteBaits: [{ itemId: 'cured_field_vole_jerky', labelZh: '风干田鼠肉条', latentBondShift: 23 }],
@@ -171,7 +241,7 @@ export const RARE_CRITTER_SPECS = Object.freeze([
       cultureTags: ['neutral_astral_monastic_order', 'concord_emerald_bough'],
       sourceEventTags: ['meteor_night_belfry_roost', 'quiet_jerky_perch_taming'],
     }),
-    sculpt(g, seed) {
+    sculpt(g) {
       const pal = {
         hoofClaw: 0x334155,
         lowerLimb: 0xfde68a,
@@ -190,9 +260,19 @@ export const RARE_CRITTER_SPECS = Object.freeze([
         tackMetal: 0xe2e8f0,
         tackTrim: 0x60a5fa,
       };
-      sculptAvianCompanion(g, pal, { seed });
-      // Upright golden owl ear-tuft plumes
-      g.mirroredBox(3, 13, 10, 4, 15, 11, 0xfacc15, CH_COAT);
+      sculptAvianCompanion(g, pal, { bodyY: 11, headY: 20 });
+      const cx = g.midX;
+      // Heart-shaped owl facial disc rim & swept upright golden plumicorns (ear tufts)
+      g.mirroredEllipsoid(cx - 1.8, 20.5, 18.8, 2.4, 2.5, 1.0, 0xfffbeb, CH_COAT);
+      g.mirroredBox(Math.round(cx - 2.4), 20, 19, Math.round(cx - 1.4), 21, 20, 0x0284c7, CH_COAT);
+      g.mirroredSet(Math.round(cx - 2.2), 21, 20, 0xffffff, CH_COAT);
+      g.mirroredSpine(
+        [
+          { x: cx - 2.6, y: 23.0, z: 16.5, r: 1.2, color: 0xf59e0b },
+          { x: cx - 5.2, y: 27.8, z: 15.2, r: 0.7, color: 0xfef08a },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 12 }
+      );
     },
   }),
 
@@ -206,10 +286,12 @@ export const RARE_CRITTER_SPECS = Object.freeze([
     rigCategory: 'quadruped',
     sizeTier: 'tiny_critter',
     bodySizeM: 0.28,
-    voxelSizeMeters: 0.02,
-    gridDims: [16, 12, 18],
-    declaredPrimitives: 84,
-    declaredVertices: 3100,
+    voxelSizeMeters: 0.018,
+    gridDims: [32, 24, 34],
+    sculptScale: 0.8,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.198, y: 0, z: -0.216 }), max: Object.freeze({ x: 0.198, y: 0.288, z: 0.216 }) }),
+    declaredPrimitives: 88,
+    declaredVertices: 3650,
     habitatMedium: 'land',
     dietType: 'insectivore',
     favoriteBaits: [{ itemId: 'honey_cave_moth', labelZh: '蜜露洞蛾', latentBondShift: 21 }],
@@ -229,7 +311,7 @@ export const RARE_CRITTER_SPECS = Object.freeze([
       cultureTags: ['commonwealth_copperanvil'],
       sourceEventTags: ['geode_crack_shimmer_discovery', 'honey_moth_lure'],
     }),
-    sculpt(g, seed) {
+    sculpt(g) {
       const pal = {
         hoofClaw: 0xfde047,
         lowerLimb: 0xf97316,
@@ -249,16 +331,37 @@ export const RARE_CRITTER_SPECS = Object.freeze([
         tackTrim: 0x2dd4bf,
       };
       sculptSmallQuadrupedCompanion(g, pal, {
-        legX: 4,
-        torsoY0: 2,
-        torsoY1: 5,
-        headY0: 4,
-        headY1: 7,
-        seed,
+        legSpread: 4.8,
+        torsoRx: 4.4,
+        torsoRy: 3.0,
+        hipY: 6,
+        shoulderY: 7,
+        headY: 9,
+        headZ: 25,
+        hindZ: 12,
+        foreZ: 21,
       });
-      // Translucent amethyst-cyan dorsal & lateral crystal wing-fins + plump leopard-gecko tail
-      g.mirroredBox(1, 5, 6, 3, 9, 11, (ix) => (ix === 1 ? 0x67e8f9 : 0xc084fc), CH_COAT);
-      g.box(6, 2, 0, 9, 5, 4, (_ix, _iy, iz) => (iz % 2 === 0 ? 0xa855f7 : 0xfdba74), CH_COAT);
+      const cx = g.midX;
+      // 1-voxel-thin faceted amethyst-and-cyan crystal dorsal wing-fins (`mirroredMembrane`)
+      g.mirroredMembrane(
+        { x: cx - 2.6, y: 9.0, z: 21.0 },
+        { x: cx - 12.5, y: 18.5, z: 15.5 },
+        { x: cx - 2.8, y: 8.5, z: 12.5 },
+        { channel: CH_COAT, thickness: 1, steps: 28, color: 0xc084fc, edgeColor: 0x67e8f9 }
+      );
+      // Plump banded leopard-gecko nutrient tail (-Z)
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 6.5, z: 11.0, r: 2.4, color: 0xa855f7 },
+          { x: cx, y: 5.5, z: 5.5, rx: 3.0, ry: 2.4, rz: 3.0, color: 0xfdba74 },
+          { x: cx, y: 4.0, z: 1.5, r: 1.1, color: 0x6b21a8 },
+        ],
+        {
+          channel: CH_COAT,
+          stepsPerSeg: 14,
+          colorFn: (_x, _y, z) => ((Math.round(z) & 1) === 0 ? 0xa855f7 : 0xfdba74),
+        }
+      );
     },
   }),
 
@@ -272,10 +375,12 @@ export const RARE_CRITTER_SPECS = Object.freeze([
     rigCategory: 'quadruped',
     sizeTier: 'small_fauna',
     bodySizeM: 0.42,
-    voxelSizeMeters: 0.028,
-    gridDims: [14, 14, 18],
-    declaredPrimitives: 82,
-    declaredVertices: 3100,
+    voxelSizeMeters: 0.022,
+    gridDims: [26, 26, 32],
+    sculptScale: 1,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.132, y: 0, z: -0.286 }), max: Object.freeze({ x: 0.132, y: 0.44, z: 0.286 }) }),
+    declaredPrimitives: 86,
+    declaredVertices: 4700,
     habitatMedium: 'land',
     dietType: 'herbivore',
     favoriteBaits: [{ itemId: 'sweet_clover_blossom', labelZh: '甜三叶草花球', latentBondShift: 20 }],
@@ -295,7 +400,7 @@ export const RARE_CRITTER_SPECS = Object.freeze([
       cultureTags: ['kingdom_morningstar', 'concord_emerald_bough'],
       sourceEventTags: ['morning_dew_clover_patch', 'blossom_hand_taming'],
     }),
-    sculpt(g, seed) {
+    sculpt(g) {
       const pal = {
         hoofClaw: 0xfecdd3,
         lowerLimb: 0xfff1f2,
@@ -315,16 +420,27 @@ export const RARE_CRITTER_SPECS = Object.freeze([
         tackTrim: 0xf472b6,
       };
       sculptSmallQuadrupedCompanion(g, pal, {
-        legX: 3,
-        torsoY0: 2,
-        torsoY1: 7,
-        headY0: 6,
-        headY1: 10,
-        seed,
+        legSpread: 3.4,
+        torsoRx: 5.0,
+        torsoRy: 4.6,
+        hipY: 9,
+        shoulderY: 8,
+        headY: 15,
+        headZ: 23,
+        hindZ: 10,
+        foreZ: 20,
       });
-      // Soft drooping peach-tipped lop ears & round cotton puff tail
-      g.mirroredBox(2, 5, 13, 2, 10, 15, (_ix, iy) => (iy <= 6 ? 0xfda4af : 0xfff1f2), CH_COAT);
-      g.box(5, 4, 2, 8, 7, 4, 0xffffff, CH_COAT);
+      const cx = g.midX;
+      // Soft plush peach-gradient lop ears draping gracefully down both cheeks + cotton puff tail
+      g.mirroredSpine(
+        [
+          { x: cx - 2.8, y: 18.5, z: 22.5, r: 1.5, color: 0xfff1f2 },
+          { x: cx - 5.2, y: 14.0, z: 23.2, rx: 1.3, ry: 2.0, rz: 1.8, color: 0xfbcfe8 },
+          { x: cx - 5.0, y: 8.5, z: 24.0, rx: 1.2, ry: 1.6, rz: 1.6, color: 0xfda4af },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 14 }
+      );
+      g.ellipsoid(cx, 11.0, 5.8, 2.8, 2.8, 2.8, 0xffffff, CH_COAT);
     },
   }),
 
@@ -339,9 +455,12 @@ export const RARE_CRITTER_SPECS = Object.freeze([
     sizeTier: 'tiny_critter',
     bodySizeM: 0.21,
     voxelSizeMeters: 0.018,
-    gridDims: [14, 15, 16],
-    declaredPrimitives: 82,
-    declaredVertices: 3000,
+    gridDims: [26, 28, 28],
+    sculptScale: 1,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.108, y: 0, z: -0.162 }), max: Object.freeze({ x: 0.108, y: 0.504, z: 0.162 }) }),
+    declaredPrimitives: 86,
+    declaredVertices: 4300,
+    prunePolicy: 'largest_component',
     habitatMedium: 'air',
     dietType: 'omnivore',
     favoriteBaits: [{ itemId: 'honey_millet_sprig', labelZh: '蜜渍粟米穗', latentBondShift: 20 }],
@@ -361,7 +480,7 @@ export const RARE_CRITTER_SPECS = Object.freeze([
       cultureTags: ['kingdom_morningstar'],
       sourceEventTags: ['first_light_orchard_chorus', 'millet_sprig_whistle'],
     }),
-    sculpt(g, seed) {
+    sculpt(g) {
       const pal = {
         hoofClaw: 0x78350f,
         lowerLimb: 0xd97706,
@@ -380,9 +499,15 @@ export const RARE_CRITTER_SPECS = Object.freeze([
         tackMetal: 0xfbbf24,
         tackTrim: 0xf43f5e,
       };
-      sculptAvianCompanion(g, pal, { seed });
-      // Radiant fan-shaped golden crown crest
-      g.box(6, 13, 9, 7, 14, 13, 0xfacc15, CH_COAT);
+      sculptAvianCompanion(g, pal, { bodyY: 11, headY: 19 });
+      const cx = g.midX;
+      // Radiant fan-shaped sunburst golden crown crest (`sculptThinMembrane`)
+      g.sculptThinMembrane(
+        { x: cx, y: 21.5, z: 17.5 },
+        { x: cx, y: 26.8, z: 16.5 },
+        { x: cx, y: 25.0, z: 10.5 },
+        { channel: CH_COAT, thickness: 2, steps: 22, color: 0xfacc15, edgeColor: 0xfef9c3 }
+      );
     },
   }),
 
@@ -396,10 +521,12 @@ export const RARE_CRITTER_SPECS = Object.freeze([
     rigCategory: 'quadruped',
     sizeTier: 'small_fauna',
     bodySizeM: 0.64,
-    voxelSizeMeters: 0.034,
-    gridDims: [16, 12, 20],
-    declaredPrimitives: 84,
-    declaredVertices: 3200,
+    voxelSizeMeters: 0.025,
+    gridDims: [28, 22, 34],
+    sculptScale: 1,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.1625, y: 0, z: -0.375 }), max: Object.freeze({ x: 0.1625, y: 0.375, z: 0.375 }) }),
+    declaredPrimitives: 86,
+    declaredVertices: 4500,
     habitatMedium: 'land',
     dietType: 'omnivore',
     favoriteBaits: [{ itemId: 'wild_comb_honey_chunk', labelZh: '野蜂巢蜜块', latentBondShift: 23 }],
@@ -419,7 +546,7 @@ export const RARE_CRITTER_SPECS = Object.freeze([
       cultureTags: ['marches_ironthorn', 'neutral_steppe_nomad_khanate'],
       sourceEventTags: ['wild_beehive_standoff', 'honeycomb_peace_treaty'],
     }),
-    sculpt(g, seed) {
+    sculpt(g) {
       const pal = {
         hoofClaw: 0xe7e5e4,
         lowerLimb: 0x18181b,
@@ -439,18 +566,27 @@ export const RARE_CRITTER_SPECS = Object.freeze([
         tackTrim: 0x22c55e,
       };
       sculptSmallQuadrupedCompanion(g, pal, {
-        legX: 3,
-        torsoY0: 2,
-        torsoY1: 6,
-        torsoZ0: 4,
-        torsoZ1: 14,
-        headY0: 4,
-        headY1: 8,
-        seed,
+        legSpread: 4.5,
+        torsoRx: 5.4,
+        torsoRy: 3.8,
+        hipY: 7,
+        shoulderY: 7,
+        headY: 10,
+        headZ: 25,
+        hindZ: 10,
+        foreZ: 21,
       });
-      // Signature golden-amber dorsal mantle stripe from brow to stubby tail
-      g.box(5, 6, 3, 10, 7, 16, (_ix, _iy, iz) => (iz % 3 === 0 ? 0xfef08a : 0xfbbf24), CH_COAT);
-      g.box(6, 4, 1, 9, 6, 4, 0xd97706, CH_COAT);
+      const cx = g.midX;
+      // Signature golden-amber dorsal mantle blanket from forehead to stout badger tail + side canteen
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 12.8, z: 26.5, rx: 3.2, ry: 1.4, rz: 2.5, color: 0xfef08a },
+          { x: cx, y: 11.4, z: 16.0, rx: 4.8, ry: 1.8, rz: 4.5, color: 0xfbbf24 },
+          { x: cx, y: 8.8, z: 4.5, rx: 2.2, ry: 1.6, rz: 2.8, color: 0xd97706 },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 16 }
+      );
+      g.ellipsoid(cx - 5.8, 8.8, 16.0, 1.4, 2.0, 2.2, 0x991b1b, CH_TACK);
     },
   }),
 
@@ -464,10 +600,12 @@ export const RARE_CRITTER_SPECS = Object.freeze([
     rigCategory: 'quadruped',
     sizeTier: 'small_fauna',
     bodySizeM: 0.62,
-    voxelSizeMeters: 0.033,
-    gridDims: [14, 12, 20],
-    declaredPrimitives: 84,
-    declaredVertices: 3200,
+    voxelSizeMeters: 0.024,
+    gridDims: [26, 22, 36],
+    sculptScale: 1,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.144, y: 0, z: -0.408 }), max: Object.freeze({ x: 0.144, y: 0.36, z: 0.408 }) }),
+    declaredPrimitives: 86,
+    declaredVertices: 4250,
     habitatMedium: 'amphibious',
     dietType: 'carnivore',
     favoriteBaits: [{ itemId: 'fresh_brook_trout', labelZh: '鲜活溪鳟鱼', latentBondShift: 22 }],
@@ -487,7 +625,7 @@ export const RARE_CRITTER_SPECS = Object.freeze([
       cultureTags: ['kingdom_greyharbor_south', 'concord_emerald_bough'],
       sourceEventTags: ['waterfall_eddy_pebble_juggle', 'brook_trout_sharing'],
     }),
-    sculpt(g, seed) {
+    sculpt(g) {
       const pal = {
         hoofClaw: 0x334155,
         lowerLimb: 0x475569,
@@ -507,17 +645,27 @@ export const RARE_CRITTER_SPECS = Object.freeze([
         tackTrim: 0x38bdf8,
       };
       sculptSmallQuadrupedCompanion(g, pal, {
-        legX: 3,
-        torsoY0: 2,
-        torsoY1: 5,
-        torsoZ0: 5,
-        torsoZ1: 14,
-        headY0: 4,
-        headY1: 8,
-        seed,
+        legSpread: 4.0,
+        torsoRx: 4.6,
+        torsoRy: 3.4,
+        hipY: 6,
+        shoulderY: 7,
+        headY: 11,
+        headZ: 27,
+        hindZ: 13,
+        foreZ: 23,
       });
-      // Tapered muscular swimmer rudder tail (-Z)
-      g.box(5, 2, 0, 8, 4, 5, (_ix, _iy, iz) => (iz <= 1 ? 0x1e293b : 0x64748b), CH_COAT);
+      const cx = g.midX;
+      // Small rounded otter ears + thick tapered muscular swimmer rudder tail (-Z)
+      g.mirroredEllipsoid(cx - 3.6, 13.0, 26.5, 1.2, 1.2, 1.0, 0x64748b, CH_COAT);
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 6.5, z: 12.0, rx: 3.4, ry: 2.2, rz: 3.0, color: 0x64748b },
+          { x: cx, y: 4.0, z: 6.0, rx: 2.5, ry: 1.5, rz: 3.0, color: 0x475569 },
+          { x: cx, y: 2.2, z: 1.5, rx: 1.2, ry: 0.9, rz: 2.0, color: 0x1e293b },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 16 }
+      );
     },
   }),
 
@@ -531,10 +679,12 @@ export const RARE_CRITTER_SPECS = Object.freeze([
     rigCategory: 'quadruped',
     sizeTier: 'tiny_critter',
     bodySizeM: 0.27,
-    voxelSizeMeters: 0.02,
-    gridDims: [14, 16, 18],
-    declaredPrimitives: 84,
-    declaredVertices: 3100,
+    voxelSizeMeters: 0.019,
+    gridDims: [26, 32, 32],
+    sculptScale: 0.84,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.076, y: 0, z: -0.209 }), max: Object.freeze({ x: 0.076, y: 0.494, z: 0.209 }) }),
+    declaredPrimitives: 88,
+    declaredVertices: 4450,
     habitatMedium: 'land',
     dietType: 'herbivore',
     favoriteBaits: [{ itemId: 'roasted_sweet_hazelnut', labelZh: '烘烤甜榛果', latentBondShift: 20 }],
@@ -554,7 +704,7 @@ export const RARE_CRITTER_SPECS = Object.freeze([
       cultureTags: ['concord_emerald_bough', 'kingdom_morningstar'],
       sourceEventTags: ['autumn_acorn_cache_raid', 'roasted_hazelnut_gift'],
     }),
-    sculpt(g, seed) {
+    sculpt(g) {
       const pal = {
         hoofClaw: 0x451a03,
         lowerLimb: 0x9a3412,
@@ -574,18 +724,38 @@ export const RARE_CRITTER_SPECS = Object.freeze([
         tackTrim: 0xa3e635,
       };
       sculptSmallQuadrupedCompanion(g, pal, {
-        legX: 3,
-        torsoY0: 2,
-        torsoY1: 6,
-        torsoZ0: 5,
-        torsoZ1: 12,
-        headY0: 6,
-        headY1: 10,
-        seed,
+        legSpread: 3.4,
+        torsoRx: 4.2,
+        torsoRy: 4.0,
+        hipY: 8,
+        shoulderY: 10,
+        headY: 16,
+        headZ: 22,
+        hindZ: 12,
+        foreZ: 20,
       });
-      // Tufted white ear tips + towering maple-crimson & gold-edged curled plume tail
-      g.mirroredBox(3, 10, 12, 4, 12, 13, 0xffffff, CH_COAT);
-      g.box(4, 4, 1, 9, 14, 5, (ix, iy) => ((ix === 4 || ix === 9 || iy >= 13) ? 0xfbbf24 : 0xdc2626), CH_COAT);
+      const cx = g.midX;
+      // White-tufted squirrel ears + towering S-curled maple-crimson & golden-edged umbrella plume tail
+      g.mirroredSpine(
+        [
+          { x: cx - 2.4, y: 18.8, z: 21.5, r: 1.2, color: 0xdc2626 },
+          { x: cx - 3.6, y: 23.5, z: 21.0, r: 0.75, color: 0xffffff },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 10 }
+      );
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 9.0, z: 10.5, r: 2.2, color: 0x991b1b },
+          { x: cx, y: 15.5, z: 5.5, rx: 4.2, ry: 4.2, rz: 3.6, color: 0xdc2626 },
+          { x: cx, y: 23.5, z: 6.5, rx: 4.6, ry: 4.0, rz: 3.8, color: 0xea580c },
+          { x: cx, y: 27.5, z: 11.5, rx: 3.2, ry: 2.6, rz: 2.8, color: 0xfbbf24 },
+        ],
+        {
+          channel: CH_COAT,
+          stepsPerSeg: 18,
+          colorFn: (_x, _y, _z, t, dx) => (Math.abs(dx) > 0.72 || t > 0.78 ? 0xfbbf24 : 0xdc2626),
+        }
+      );
     },
   }),
 
@@ -599,10 +769,13 @@ export const RARE_CRITTER_SPECS = Object.freeze([
     rigCategory: 'aquatic',
     sizeTier: 'tiny_critter',
     bodySizeM: 0.3,
-    voxelSizeMeters: 0.022,
-    gridDims: [14, 16, 14],
-    declaredPrimitives: 84,
-    declaredVertices: 3100,
+    voxelSizeMeters: 0.02,
+    gridDims: [28, 30, 28],
+    sculptScale: 0.76,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.15, y: 0, z: -0.15 }), max: Object.freeze({ x: 0.15, y: 0.42, z: 0.15 }) }),
+    declaredPrimitives: 88,
+    declaredVertices: 4700,
+    prunePolicy: 'largest_component',
     habitatMedium: 'amphibious',
     dietType: 'omnivore',
     favoriteBaits: [{ itemId: 'luminous_plankton_drop', labelZh: '荧光浮游凝露', latentBondShift: 23 }],
@@ -622,31 +795,57 @@ export const RARE_CRITTER_SPECS = Object.freeze([
       cultureTags: ['kingdom_greyharbor_south'],
       sourceEventTags: ['spring_tide_glow_lagoon', 'plankton_dew_feeding'],
     }),
-    sculpt(g, seed) {
-      // Grounded trailing ribbon tentacles at y = 0..7 supporting stepped umbrella bell cap at y = 7..15
-      for (const [tx, tz, col] of [
-        [4, 4, 0x38bdf8],
-        [9, 4, 0x818cf8],
-        [4, 9, 0x2dd4bf],
-        [9, 9, 0x67e8f9],
-      ]) {
-        g.box(tx, 0, tz, tx + 1, 7, tz + 1, (_ix, iy) => (iy === 0 ? 0xe0f2fe : col), CH_COAT);
+    sculpt(g) {
+      const cx = g.midX;
+      const cz = (g.nz - 1) * 0.5;
+      // Domed translucent astral-blue bell cap with starlight gold & violet bioluminescent spots
+      g.ellipsoid(
+        cx,
+        20.5,
+        cz,
+        10.2,
+        7.8,
+        10.2,
+        (ix, iy, iz) => {
+          if (iy < 16) return null;
+          if (iy === 16) return ((ix + iz) & 1) === 0 ? 0xa5f3fc : 0x67e8f9;
+          const star = ((ix * 7 + iz * 11 + iy * 5) % 13);
+          if (star === 0) return 0xfef9c3;
+          if (star === 4) return 0xc084fc;
+          return iy > 24 ? 0x3b82f6 : iy > 20 ? 0x1d4ed8 : 0x0284c7;
+        },
+        CH_COAT
+      );
+      // Inner glowing gonad core & central frilled oral arms
+      g.ellipsoid(cx, 18.0, cz, 4.6, 3.2, 4.6, 0xf0abfc, CH_COAT);
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 17.5, z: cz, r: 2.8, color: 0xe879f9 },
+          { x: cx + 1.0, y: 10.0, z: cz - 0.8, r: 1.8, color: 0x818cf8 },
+          { x: cx - 0.8, y: 2.5, z: cz + 0.6, r: 1.0, color: 0xe0f2fe },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 16 }
+      );
+      // 6 symmetrically curving outer ribbon tentacles reaching gently down
+      const tentacleAngles = [
+        [-5.8, -4.5, 0x38bdf8],
+        [-6.4, 1.5, 0x2dd4bf],
+        [-4.2, 5.8, 0x67e8f9],
+      ];
+      for (const [dx, dz, col] of tentacleAngles) {
+        g.mirroredSpine(
+          [
+            { x: cx + dx, y: 16.5, z: cz + dz, r: 1.25, color: 0xa5f3fc },
+            { x: cx + dx * 1.15, y: 9.5, z: cz + dz * 0.9, r: 0.95, color: col },
+            { x: cx + dx * 0.85, y: 1.5, z: cz + dz * 1.1, r: 0.75, color: 0xe0f2fe },
+          ],
+          { channel: CH_COAT, stepsPerSeg: 14 }
+        );
       }
-      g.box(6, 2, 6, 7, 8, 7, 0xf0abfc, CH_COAT);
-
-      // Pearl & coral identification clasp band around central oral pillar (CH_TACK: 4 shades)
-      g.box(5, 5, 5, 8, 7, 8, (ix, iy) => (iy === 7 ? 0xf8fafc : ix === 5 ? 0xf43f5e : 0x0d9488), CH_TACK);
-      g.set(6, 5, 8, 0xfacc15, CH_TACK);
-
-      // Stepped starry-speckled umbrella bell cap (y = 8..15)
-      g.box(2, 8, 2, 11, 12, 11, (ix, iy, iz) => {
-        if (iy === 8) return 0xa5f3fc;
-        const h = morphCellHash(ix, iy, iz, seed);
-        if (h % 5 === 0) return 0xfef08a;
-        if (h % 4 === 0) return 0xc084fc;
-        return iy >= 11 ? 0x1d4ed8 : 0x0284c7;
-      }, CH_COAT);
-      g.box(4, 12, 4, 9, 15, 9, (ix, iy, iz) => ((ix + iy + iz) % 3 === 0 ? 0xfef9c3 : 0x3b82f6), CH_COAT);
+      // Pearl, coral & gold conch identification clasp around oral pillar (CH_TACK)
+      g.ellipsoid(cx, 13.5, cz, 3.6, 1.3, 3.6, (ix) => (Math.abs(ix - cx) > 2.4 ? 0xf43f5e : 0xf8fafc), CH_TACK);
+      g.ellipsoid(cx, 12.2, cz + 3.6, 1.3, 1.4, 1.3, 0xfacc15, CH_TACK);
+      g.mirroredSet(Math.round(cx - 3), 14, Math.round(cz + 2), 0x0d9488, CH_TACK);
     },
   }),
 
@@ -660,10 +859,12 @@ export const RARE_CRITTER_SPECS = Object.freeze([
     rigCategory: 'quadruped',
     sizeTier: 'small_fauna',
     bodySizeM: 0.56,
-    voxelSizeMeters: 0.032,
-    gridDims: [14, 14, 20],
-    declaredPrimitives: 84,
-    declaredVertices: 3200,
+    voxelSizeMeters: 0.023,
+    gridDims: [26, 26, 36],
+    sculptScale: 0.88,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.1495, y: 0, z: -0.3105 }), max: Object.freeze({ x: 0.1495, y: 0.437, z: 0.3105 }) }),
+    declaredPrimitives: 88,
+    declaredVertices: 4650,
     habitatMedium: 'land',
     dietType: 'omnivore',
     favoriteBaits: [{ itemId: 'buttered_marrow_biscuit', labelZh: '黄油骨髓脆饼', latentBondShift: 22 }],
@@ -683,7 +884,7 @@ export const RARE_CRITTER_SPECS = Object.freeze([
       cultureTags: ['kingdom_morningstar', 'commonwealth_copperanvil'],
       sourceEventTags: ['lost_truffle_basket_trail', 'marrow_biscuit_reward'],
     }),
-    sculpt(g, seed) {
+    sculpt(g) {
       const pal = {
         hoofClaw: 0x451a03,
         lowerLimb: 0xfef3c7,
@@ -702,12 +903,36 @@ export const RARE_CRITTER_SPECS = Object.freeze([
         tackMetal: 0xfacc15,
         tackTrim: 0x2563eb,
       };
-      sculptSmallQuadrupedCompanion(g, pal, { legX: 3, seed });
-      // Curly apricot-spotted floppy hound ears, prominent black sniffer nose & side truffle pouch
-      g.mirroredBox(2, 7, 13, 2, 10, 15, 0xb45309, CH_COAT);
-      g.box(6, 8, 18, 7, 9, 19, 0x09090b, CH_COAT);
-      g.mirroredBox(2, 5, 8, 2, 7, 10, 0x78350f, CH_TACK);
-      g.box(6, 7, 2, 7, 10, 4, 0xfde68a, CH_COAT);
+      sculptSmallQuadrupedCompanion(g, pal, {
+        legSpread: 3.6,
+        torsoRx: 4.8,
+        torsoRy: 4.2,
+        hipY: 9,
+        shoulderY: 10,
+        headY: 15,
+        headZ: 27,
+        hindZ: 11,
+        foreZ: 22,
+      });
+      const cx = g.midX;
+      // Curly apricot-spotted floppy hound ears, glossy black sniffer nose, wagging curl tail & side trowel saddlebags
+      g.mirroredSpine(
+        [
+          { x: cx - 3.2, y: 17.0, z: 26.5, r: 1.5, color: 0xd97706 },
+          { x: cx - 5.2, y: 11.5, z: 27.0, rx: 1.3, ry: 2.2, rz: 2.0, color: 0xb45309 },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 12 }
+      );
+      g.ellipsoid(cx, 14.5, 32.5, 1.6, 1.5, 1.6, 0x09090b, CH_COAT);
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 11.5, z: 9.5, r: 1.7, color: 0xfde68a },
+          { x: cx, y: 17.5, z: 5.5, r: 1.6, color: 0xfef9c3 },
+          { x: cx, y: 20.0, z: 7.2, r: 1.1, color: 0xffffff },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 14 }
+      );
+      g.mirroredEllipsoid(cx - 5.4, 11.5, 16.5, 1.5, 2.4, 2.8, 0x78350f, CH_TACK);
     },
   }),
 
@@ -721,10 +946,12 @@ export const RARE_CRITTER_SPECS = Object.freeze([
     rigCategory: 'arachnid',
     sizeTier: 'tiny_critter',
     bodySizeM: 0.26,
-    voxelSizeMeters: 0.02,
-    gridDims: [16, 13, 18],
-    declaredPrimitives: 84,
-    declaredVertices: 3100,
+    voxelSizeMeters: 0.019,
+    gridDims: [30, 26, 32],
+    sculptScale: 0.72,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.171, y: 0, z: -0.1805 }), max: Object.freeze({ x: 0.171, y: 0.342, z: 0.1805 }) }),
+    declaredPrimitives: 90,
+    declaredVertices: 4350,
     habitatMedium: 'amphibious',
     dietType: 'omnivore',
     favoriteBaits: [{ itemId: 'sweet_coconut_flake', labelZh: '甜椰肉薄片', latentBondShift: 20 }],
@@ -744,34 +971,69 @@ export const RARE_CRITTER_SPECS = Object.freeze([
       cultureTags: ['kingdom_greyharbor_south'],
       sourceEventTags: ['shipwreck_cove_shell_swap', 'coconut_flake_offering'],
     }),
-    sculpt(g, seed) {
-      // Walking crab legs grounded at y = 0 + asymmetric coral-crimson pincers (+Z)
-      for (const lz of [6, 9, 12]) {
-        g.mirroredBox(2, 0, lz, 3, 2, lz, 0x9f1239, CH_COAT);
-        g.mirroredBox(3, 2, lz, 5, 3, lz, 0xf43f5e, CH_COAT);
+    sculpt(g) {
+      const cx = g.midX;
+      // Coral-crimson cephalothorax & 3 pairs of jointed bent crab walking legs grounded at y = 0
+      g.ellipsoid(cx, 4.5, 17.5, 5.4, 2.8, 5.2, 0xe11d48, CH_COAT);
+      for (const [lz, zTip] of [[13, 12], [17, 17], [21, 23]]) {
+        g.mirroredSpine(
+          [
+            { x: cx - 4.5, y: 4.5, z: lz, r: 1.4, color: 0xf43f5e },
+            { x: cx - 9.2, y: 5.8, z: lz, r: 1.2, color: 0xfb7185 },
+            { x: cx - 11.8, y: 0.8, z: zTip, r: 0.95, color: 0x9f1239 },
+          ],
+          { channel: CH_COAT, stepsPerSeg: 12 }
+        );
+        g.mirroredSet(Math.round(cx - 12), 0, zTip, 0x9f1239, CH_COAT);
       }
-      g.box(4, 1, 5, 11, 4, 13, 0xe11d48, CH_COAT);
-      // Asymmetric front chelae
-      g.box(2, 1, 13, 6, 4, 17, (_ix, iy) => (iy === 4 ? 0xfda4af : 0xfb7185), CH_COAT);
-      g.box(10, 1, 13, 12, 3, 16, 0xf97316, CH_COAT);
-      // Stalked eyes
-      g.mirroredBox(6, 4, 13, 6, 6, 14, 0xfecdd3, CH_COAT);
-      g.mirroredSet(6, 6, 14, 0x0f172a, CH_COAT);
-
-      // Stepped spiral celadon porcelain shell on back (y = 3..12, z = 2..11)
-      g.box(3, 3, 2, 12, 9, 11, (ix, iy, iz) => {
-        const h = morphCellHash(ix, iy, iz, seed);
-        if (h % 5 === 0) return 0xf8fafc;
-        if (h % 4 === 0) return 0x5eead4;
-        return iy >= 7 ? 0x99f6e4 : 0x2dd4bf;
-      }, CH_COAT);
-      g.box(5, 9, 3, 10, 12, 8, (_ix, iy) => (iy === 12 ? 0xccfbf1 : 0x0d9488), CH_COAT);
-
-      // Braided cord & brass coin charm tied around shell waist (CH_TACK: 4 shades)
-      g.box(3, 5, 6, 12, 6, 7, (ix) => (ix === 3 || ix === 12 ? 0xdc2626 : 0xb91c1c), CH_TACK);
-      g.box(2, 3, 6, 2, 5, 7, 0xfacc15, CH_TACK);
-      g.set(13, 5, 6, 0x38bdf8, CH_TACK);
-      g.set(7, 9, 9, 0x78350f, CH_TACK);
+      // Asymmetric front chelae: oversized left crusher claw + nimble right pincher claw (+Z)
+      g.sculptTaperedSpine(
+        [
+          { x: cx - 3.6, y: 4.2, z: 21.5, r: 1.6, color: 0xe11d48 },
+          { x: cx - 6.5, y: 4.0, z: 26.5, rx: 3.0, ry: 2.4, rz: 3.4, color: 0xfb7185 },
+          { x: cx - 4.2, y: 3.6, z: 29.8, r: 1.2, color: 0xfda4af },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 14 }
+      );
+      g.sculptTaperedSpine(
+        [
+          { x: cx + 3.6, y: 4.2, z: 21.5, r: 1.4, color: 0xe11d48 },
+          { x: cx + 5.8, y: 3.6, z: 26.0, rx: 2.0, ry: 1.8, rz: 2.6, color: 0xf97316 },
+          { x: cx + 4.4, y: 3.4, z: 28.5, r: 0.95, color: 0xfecdd3 },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 12 }
+      );
+      // Stalked eyes with glossy black tips & white catchlights
+      g.mirroredSpine(
+        [
+          { x: cx - 1.8, y: 6.2, z: 22.0, r: 0.85, color: 0xfecdd3 },
+          { x: cx - 2.4, y: 10.2, z: 23.8, r: 1.05, color: 0x0f172a },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 10 }
+      );
+      g.mirroredSet(Math.round(cx - 2.4), 11, 24, 0xffffff, CH_COAT);
+      // Multi-whorl conical spiral celadon crackle-glaze porcelain shell on back
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 8.5, z: 16.0, rx: 7.4, ry: 6.4, rz: 6.2, color: 0x2dd4bf },
+          { x: cx + 0.8, y: 12.2, z: 11.5, rx: 5.8, ry: 5.2, rz: 5.0, color: 0x5eead4 },
+          { x: cx - 0.6, y: 16.5, z: 8.0, rx: 4.0, ry: 3.8, rz: 3.8, color: 0x99f6e4 },
+          { x: cx + 0.4, y: 20.5, z: 5.5, rx: 2.3, ry: 2.2, rz: 2.3, color: 0xccfbf1 },
+          { x: cx, y: 23.2, z: 3.8, r: 1.0, color: 0xf8fafc },
+        ],
+        {
+          channel: CH_COAT,
+          stepsPerSeg: 18,
+          colorFn: (x, y, z, t) => {
+            if (((Math.round(x * 3 + y * 5 + z * 7)) % 11) === 0) return 0x0d9488;
+            return lerpColorHex(0x2dd4bf, 0xccfbf1, t);
+          },
+        }
+      );
+      // Braided crimson cord & brass coin charm tied around celadon shell waist (CH_TACK)
+      g.ellipsoid(cx, 11.0, 12.8, 6.6, 1.4, 5.6, (ix) => (Math.abs(ix - cx) > 5.4 ? 0xdc2626 : 0xb91c1c), CH_TACK);
+      g.ellipsoid(cx - 7.0, 8.2, 13.0, 1.2, 2.0, 2.0, 0xfacc15, CH_TACK);
+      g.set(Math.round(cx + 6.8), 11, 13, 0x38bdf8, CH_TACK);
     },
   }),
 
@@ -785,10 +1047,12 @@ export const RARE_CRITTER_SPECS = Object.freeze([
     rigCategory: 'quadruped',
     sizeTier: 'small_fauna',
     bodySizeM: 0.48,
-    voxelSizeMeters: 0.03,
-    gridDims: [14, 14, 19],
-    declaredPrimitives: 84,
-    declaredVertices: 3150,
+    voxelSizeMeters: 0.022,
+    gridDims: [26, 28, 36],
+    sculptScale: 1,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.11, y: 0, z: -0.33 }), max: Object.freeze({ x: 0.11, y: 0.594, z: 0.33 }) }),
+    declaredPrimitives: 88,
+    declaredVertices: 4500,
     habitatMedium: 'land',
     dietType: 'carnivore',
     favoriteBaits: [{ itemId: 'warm_cream_sprat', labelZh: '温奶小银鱼', latentBondShift: 22 }],
@@ -808,7 +1072,7 @@ export const RARE_CRITTER_SPECS = Object.freeze([
       cultureTags: ['kingdom_morningstar', 'kingdom_greyharbor_south'],
       sourceEventTags: ['rainy_eve_tavern_porch_shelter', 'warm_sprat_saucer'],
     }),
-    sculpt(g, seed) {
+    sculpt(g) {
       const pal = {
         hoofClaw: 0xffffff,
         lowerLimb: 0xfef3c7,
@@ -827,10 +1091,40 @@ export const RARE_CRITTER_SPECS = Object.freeze([
         tackMetal: 0xfacc15,
         tackTrim: 0x38bdf8,
       };
-      sculptSmallQuadrupedCompanion(g, pal, { legX: 3, seed });
-      // Pointed feline ears & upright S-curved striped cat tail
-      g.mirroredBox(3, 11, 13, 4, 13, 14, 0x78350f, CH_COAT);
-      g.box(6, 6, 2, 7, 12, 4, (_ix, iy) => (iy === 12 ? 0xffffff : iy % 2 === 0 ? 0x78350f : 0xf59e0b), CH_COAT);
+      sculptSmallQuadrupedCompanion(g, pal, {
+        legSpread: 3.4,
+        torsoRx: 4.4,
+        torsoRy: 3.9,
+        hipY: 10,
+        shoulderY: 10,
+        headY: 16,
+        headZ: 27,
+        hindZ: 12,
+        foreZ: 23,
+      });
+      const cx = g.midX;
+      // Pointed feline ears with pink inner pinnae + graceful upright S-curved striped cat tail
+      g.mirroredSpine(
+        [
+          { x: cx - 2.3, y: 18.8, z: 26.5, r: 1.35, color: 0xd97706 },
+          { x: cx - 4.0, y: 23.2, z: 26.5, r: 0.7, color: 0x78350f },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 12 }
+      );
+      g.mirroredSet(Math.round(cx - 3.0), 21, 27, 0xfda4af, CH_COAT);
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 12.0, z: 10.2, r: 1.5, color: 0xd97706 },
+          { x: cx, y: 18.5, z: 6.2, r: 1.45, color: 0x78350f },
+          { x: cx, y: 24.0, z: 4.5, r: 1.35, color: 0xf59e0b },
+          { x: cx, y: 25.8, z: 6.5, r: 1.05, color: 0xffffff },
+        ],
+        {
+          channel: CH_COAT,
+          stepsPerSeg: 16,
+          colorFn: (_x, y, _z, t) => (t > 0.84 ? 0xffffff : ((Math.round(y * 0.5) & 1) === 0 ? 0x78350f : 0xf59e0b)),
+        }
+      );
     },
   }),
 
@@ -845,9 +1139,12 @@ export const RARE_CRITTER_SPECS = Object.freeze([
     sizeTier: 'tiny_critter',
     bodySizeM: 0.19,
     voxelSizeMeters: 0.018,
-    gridDims: [14, 14, 16],
-    declaredPrimitives: 82,
-    declaredVertices: 3000,
+    gridDims: [24, 26, 28],
+    sculptScale: 1,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.108, y: 0, z: -0.162 }), max: Object.freeze({ x: 0.108, y: 0.414, z: 0.162 }) }),
+    declaredPrimitives: 84,
+    declaredVertices: 4050,
+    prunePolicy: 'largest_component',
     habitatMedium: 'air',
     dietType: 'omnivore',
     favoriteBaits: [{ itemId: 'peeled_sunflower_kernel', labelZh: '去壳葵花仁', latentBondShift: 20 }],
@@ -867,7 +1164,7 @@ export const RARE_CRITTER_SPECS = Object.freeze([
       cultureTags: ['concord_emerald_bough'],
       sourceEventTags: ['misty_bamboo_branch_hop', 'sunflower_palm_perch'],
     }),
-    sculpt(g, seed) {
+    sculpt(g) {
       const pal = {
         hoofClaw: 0x334155,
         lowerLimb: 0x64748b,
@@ -886,7 +1183,11 @@ export const RARE_CRITTER_SPECS = Object.freeze([
         tackMetal: 0xfbbf24,
         tackTrim: 0xf43f5e,
       };
-      sculptAvianCompanion(g, pal, { seed });
+      sculptAvianCompanion(g, pal, { bodyY: 10, headY: 18 });
+      const cx = g.midX;
+      // Signature chickadee snowy-white cheek patches & dark charcoal crown cap
+      g.mirroredEllipsoid(cx - 2.6, 18.0, 16.5, 1.6, 1.8, 2.0, 0xffffff, CH_COAT);
+      g.ellipsoid(cx, 21.2, 15.2, 3.0, 1.3, 3.2, 0x0f172a, CH_COAT);
     },
   }),
 ]);

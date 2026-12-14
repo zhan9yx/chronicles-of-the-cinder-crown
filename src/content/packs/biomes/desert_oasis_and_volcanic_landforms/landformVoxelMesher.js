@@ -1,22 +1,28 @@
 /**
  * @file src/content/packs/biomes/desert_oasis_and_volcanic_landforms/landformVoxelMesher.js
- * Pure-ESM single-draw-call 3D micro-voxel volume builder, 6-connected BFS ground
- * connectivity verifier, BiomeAndLandformBase terrain/painter hooks, and 6-face 2D
- * greedy quad mesher for Wave 8 Round C10 Subagent 4
- * (`pack_c10_desert_oasis_and_volcanic_landforms`, domain: 'biomes').
+ * V2 sculpted single-draw-call 3D voxel landform builder powered by VoxelCraftKernel
+ * (26-neighbor 4-corner Baked Vertex AO + directional & height shading + AO-aware greedy meshing)
+ * for `pack_c10_desert_oasis_and_volcanic_landforms` (`domain: 'biomes'`).
  *
  * Enforces:
  * - Feet / bottom-center pivot (0, 0, 0) with grounded bounds.min.y === 0.
  * - 6-connected BFS from ground slice iy === 0 guaranteeing 0 floating voxels.
  * - Single vertex-colored shared material batch (declaredDrawCalls: 1, buffers.length === 1).
- * - Rich stratified geological, oasis, and volcanic color palettes (distinctColors >= 12).
- * - 100% stepped micro-voxel boxes and greedy-merged quads (usesSmoothPrimitives: false).
+ * - Rich stratified geological, oasis, and volcanic palettes (distinctColors >= 12).
+ * - Outward right-handed triangle normal winding on all faces.
  * - Lazy construction inside buildVisual(ctx) with zero-leak ResourceScope dispose().
  */
 
-export const DSV_FLORA_VOXEL_M = 0.08;
-export const DSV_PROP_VOXEL_M = 0.08;
-export const DSV_WONDER_VOXEL_M = 0.14;
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  lerpColorHex,
+  shadeColorHex,
+} from '../../../../core/VoxelCraftKernel.js';
+
+export const DSV_FLORA_VOXEL_M = 0.042;
+export const DSV_PROP_VOXEL_M = 0.034;
+export const DSV_WONDER_VOXEL_M = 0.052;
 
 export const SHARED_DSV_MATERIAL_KEY = 'voxel_biomes_desert_volcanic_shared';
 
@@ -130,25 +136,209 @@ export function modulateLandformHex(hexColor, prosperityState = 'flourishing', v
   return (r << 16) | (g << 8) | b;
 }
 
-function unpackRgbNormalized(hex) {
-  return [
-    ((hex >> 16) & 0xff) / 255,
-    ((hex >> 8) & 0xff) / 255,
-    (hex & 0xff) / 255,
-  ];
+function resolveCleanStrataColor(pattern, ix, iy, iz, baseHex, altHex) {
+  if (!pattern || altHex === null || altHex === undefined || altHex === baseHex) {
+    return baseHex;
+  }
+  if (pattern === 'sediment_layer') {
+    return (Math.floor(iy / 2) % 2 === 0) ? altHex : baseHex;
+  }
+  if (pattern === 'sand_ripple') {
+    return (Math.floor((ix + iz) / 4) % 2 === 0) ? altHex : baseHex;
+  }
+  if (pattern === 'ropy_lava') {
+    return (Math.floor((ix + iz) / 4) % 2 === 0) ? altHex : baseHex;
+  }
+  if (pattern === 'tafoni_pits') {
+    return (Math.floor(iy / 3) % 2 === 0) ? altHex : baseHex;
+  }
+  if (pattern === 'obsidian_facet') {
+    return (Math.floor((ix + iy) / 4) % 2 === 0) ? altHex : baseHex;
+  }
+  if (pattern === 'foliage_dapple') {
+    return (Math.floor((iy + ix) / 3) % 2 === 0) ? altHex : baseHex;
+  }
+  if (pattern === 'ember_crack') {
+    return (Math.floor((ix + iz) / 5) % 3 === 0) ? altHex : baseHex;
+  }
+  return baseHex;
+}
+
+function countDistinctRgbInFloatColors(colorFloatArray) {
+  const seen = new Set();
+  for (let i = 0; i + 2 < colorFloatArray.length; i += 3) {
+    const r = Math.round(colorFloatArray[i] * 255);
+    const g = Math.round(colorFloatArray[i + 1] * 255);
+    const b = Math.round(colorFloatArray[i + 2] * 255);
+    seen.add((r << 16) | (g << 8) | b);
+  }
+  return seen.size;
+}
+
+function enforceOutwardRightHandedWinding(pos, nrm, idx) {
+  for (let t = 0; t + 2 < idx.length; t += 3) {
+    const a = idx[t];
+    const b = idx[t + 1];
+    const c = idx[t + 2];
+    const i0 = a * 3;
+    const i1 = b * 3;
+    const i2 = c * 3;
+    const ux = pos[i1] - pos[i0];
+    const uy = pos[i1 + 1] - pos[i0 + 1];
+    const uz = pos[i1 + 2] - pos[i0 + 2];
+    const vx = pos[i2] - pos[i0];
+    const vy = pos[i2 + 1] - pos[i0 + 1];
+    const vz = pos[i2 + 2] - pos[i0 + 2];
+    const cx = uy * vz - uz * vy;
+    const cy = uz * vx - ux * vz;
+    const cz = ux * vy - uy * vx;
+    const dot = cx * nrm[i0] + cy * nrm[i0 + 1] + cz * nrm[i0 + 2];
+    if (dot < 0) {
+      idx[t + 1] = c;
+      idx[t + 2] = b;
+    }
+  }
 }
 
 /**
- * Accumulates stepped micro-voxel boxes, stepped pseudo-hexagonal columns, and surface
- * mineral/flora dabs on an integer grid [0..nx) x [0..ny) x [0..nz) anchored at y = 0.
+ * 6-connected BFS seeded strictly from ground slice iy === 0 on a VoxelCraftGrid.
+ * Prunes any unsupported floating voxels and returns the count of pruned cells.
  */
-export function createLandformVoxelCollector(nx = 24, ny = 24, nz = 24, options = {}) {
+export function pruneFloatingCraftGridFromGround(craftGrid) {
+  const { dimX, dimY, dimZ, cells } = craftGrid;
+  const strideZ = dimX;
+  const strideY = dimX * dimZ;
+  const total = cells.length;
+  const visited = new Uint8Array(total);
+  const queue = new Int32Array(total);
+  let head = 0;
+  let tail = 0;
+
+  for (let iz = 0; iz < dimZ; iz += 1) {
+    const zOff = iz * strideZ;
+    for (let ix = 0; ix < dimX; ix += 1) {
+      const idx = zOff + ix;
+      if (cells[idx] !== 0) {
+        visited[idx] = 1;
+        queue[tail] = idx;
+        tail += 1;
+      }
+    }
+  }
+
+  while (head < tail) {
+    const curr = queue[head];
+    head += 1;
+    const iy = (curr / strideY) | 0;
+    const rem = curr - iy * strideY;
+    const iz = (rem / strideZ) | 0;
+    const ix = rem - iz * strideZ;
+
+    if (ix > 0) {
+      const n = curr - 1;
+      if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+    }
+    if (ix + 1 < dimX) {
+      const n = curr + 1;
+      if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+    }
+    if (iz > 0) {
+      const n = curr - strideZ;
+      if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+    }
+    if (iz + 1 < dimZ) {
+      const n = curr + strideZ;
+      if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+    }
+    if (iy > 0) {
+      const n = curr - strideY;
+      if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+    }
+    if (iy + 1 < dimY) {
+      const n = curr + strideY;
+      if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+    }
+  }
+
+  let pruned = 0;
+  for (let i = 0; i < total; i += 1) {
+    if (cells[i] !== 0 && !visited[i]) {
+      cells[i] = 0;
+      pruned += 1;
+    }
+  }
+  return pruned;
+}
+
+/**
+ * V2 Sculpted Landform Collector wrapping VoxelCraftGrid with category-calibrated
+ * resolution scaling so flora (<=2400v), prop (<=3200v), and biome_wonder (<=8500v)
+ * achieve crisp organic V2 silhouettes with zero vertex bloat.
+ */
+export function createLandformVoxelCollector(rawNx = 36, rawNy = 36, rawNz = 36, options = {}) {
   const voxelSizeMeters =
     Number(options.voxelSizeMeters) > 0 ? Number(options.voxelSizeMeters) : DSV_WONDER_VOXEL_M;
+  const prosperityState = options.prosperityState || 'flourishing';
+  const variantSeed = Number(options.variantSeed ?? 0);
 
-  const boxes = [];
-  const dabs = [];
+  const defaultScale =
+    voxelSizeMeters <= DSV_PROP_VOXEL_M + 0.002
+      ? 0.48
+      : voxelSizeMeters <= DSV_FLORA_VOXEL_M + 0.002
+        ? 0.43
+        : 0.66;
+  const scale = Number(options.gridScale) > 0 ? Number(options.gridScale) : defaultScale;
+
+  const nx = Math.max(14, Math.ceil(rawNx * scale) + 2);
+  const ny = Math.max(14, Math.ceil(rawNy * scale) + 2);
+  const nz = Math.max(14, Math.ceil(rawNz * scale) + 2);
+
+  const sx = (v) => v * scale;
+  const sr = (v) => Math.max(0.75, v * scale);
+
+  const craftGrid = new VoxelCraftGrid(nx, ny, nz, {
+    voxelSizeMeters,
+    materialKeys: [SHARED_DSV_MATERIAL_KEY],
+  });
+
   const partTagSet = new Set();
+  let primitiveCount = 0;
+
+  function modColor(hex) {
+    return modulateLandformHex(hex, prosperityState, variantSeed);
+  }
+
+  function recordPart(partTag) {
+    primitiveCount += 1;
+    if (partTag) partTagSet.add(`${partTag}`);
+  }
+
+  function hasSolidNeighbor6(ix, iy, iz) {
+    return (
+      craftGrid.isSolid(ix - 1, iy, iz) ||
+      craftGrid.isSolid(ix + 1, iy, iz) ||
+      craftGrid.isSolid(ix, iy - 1, iz) ||
+      craftGrid.isSolid(ix, iy + 1, iz) ||
+      craftGrid.isSolid(ix, iy, iz - 1) ||
+      craftGrid.isSolid(ix, iy, iz + 1)
+    );
+  }
+
+  function clearBox(x0, y0, z0, x1, y1, z1) {
+    const ix0 = Math.max(0, Math.min(nx, Math.floor(sx(x0))));
+    const iy0 = Math.max(0, Math.min(ny, Math.floor(sx(y0))));
+    const iz0 = Math.max(0, Math.min(nz, Math.floor(sx(z0))));
+    const ix1 = Math.max(ix0, Math.min(nx, Math.ceil(sx(x1))));
+    const iy1 = Math.max(iy0, Math.min(ny, Math.ceil(sx(y1))));
+    const iz1 = Math.max(iz0, Math.min(nz, Math.ceil(sx(z1))));
+    for (let iy = iy0; iy < iy1; iy += 1) {
+      for (let iz = iz0; iz < iz1; iz += 1) {
+        for (let ix = ix0; ix < ix1; ix += 1) {
+          craftGrid.clear(ix, iy, iz);
+        }
+      }
+    }
+  }
 
   function addBox(
     x0,
@@ -162,26 +352,25 @@ export function createLandformVoxelCollector(nx = 24, ny = 24, nz = 24, options 
     pattern = null,
     altHex = null
   ) {
-    const ix0 = Math.max(0, Math.min(nx, Math.round(x0)));
-    const iy0 = Math.max(0, Math.min(ny, Math.round(y0)));
-    const iz0 = Math.max(0, Math.min(nz, Math.round(z0)));
-    const ix1 = Math.max(ix0, Math.min(nx, Math.round(x1)));
-    const iy1 = Math.max(iy0, Math.min(ny, Math.round(y1)));
-    const iz1 = Math.max(iz0, Math.min(nz, Math.round(z1)));
+    const ix0 = Math.max(0, Math.min(nx, Math.round(sx(x0))));
+    const iy0 = Math.max(0, Math.min(ny, Math.round(sx(y0))));
+    const iz0 = Math.max(0, Math.min(nz, Math.round(sx(z0))));
+    const ix1 = Math.max(ix0 + 1, Math.min(nx, Math.round(sx(x1))));
+    const iy1 = Math.max(iy0 + 1, Math.min(ny, Math.round(sx(y1))));
+    const iz1 = Math.max(iz0 + 1, Math.min(nz, Math.round(sx(z1))));
     if (ix1 <= ix0 || iy1 <= iy0 || iz1 <= iz0) return;
 
-    boxes.push({
-      x0: ix0,
-      y0: iy0,
-      z0: iz0,
-      x1: ix1,
-      y1: iy1,
-      z1: iz1,
-      hexColor: Number(hexColor) & 0xffffff,
-      altHex: altHex !== null && altHex !== undefined ? (Number(altHex) & 0xffffff) : null,
-      pattern: pattern || null,
-    });
-    if (partTag) partTagSet.add(`${partTag}`);
+    const cBase = modColor(hexColor);
+    const cAlt = altHex !== null && altHex !== undefined ? modColor(altHex) : null;
+    for (let iy = iy0; iy < iy1; iy += 1) {
+      for (let iz = iz0; iz < iz1; iz += 1) {
+        for (let ix = ix0; ix < ix1; ix += 1) {
+          const col = resolveCleanStrataColor(pattern, ix, iy, iz, cBase, cAlt);
+          craftGrid.set(ix, iy, iz, col, SHARED_DSV_MATERIAL_KEY);
+        }
+      }
+    }
+    recordPart(partTag);
   }
 
   function addOctSlab(
@@ -196,12 +385,95 @@ export function createLandformVoxelCollector(nx = 24, ny = 24, nz = 24, options 
     pattern = null,
     altHex = null
   ) {
-    const radX = Math.max(2, Math.round(rx));
-    const radZ = Math.max(2, Math.round(rz));
-    const inX = Math.max(1, radX - 1);
-    const inZ = Math.max(1, radZ - 1);
-    addBox(cx - inX, y0, cz - radZ, cx + inX, y1, cz + radZ, hexColor, partTag, pattern, altHex);
-    addBox(cx - radX, y0, cz - inZ, cx + radX, y1, cz + inZ, hexColor, partTag, pattern, altHex);
+    const iy0 = Math.max(0, Math.min(ny, Math.round(sx(y0))));
+    const iy1 = Math.max(iy0 + 1, Math.min(ny, Math.round(sx(y1))));
+    const scx = sx(cx);
+    const scz = sx(cz);
+    const radX = Math.max(1.5, sr(rx));
+    const radZ = Math.max(1.5, sr(rz));
+    if (iy1 <= iy0) return;
+
+    const cBase = modColor(hexColor);
+    const cAlt = altHex !== null && altHex !== undefined ? modColor(altHex) : null;
+    const minX = Math.max(0, Math.floor(scx - radX));
+    const maxX = Math.min(nx - 1, Math.ceil(scx + radX));
+    const minZ = Math.max(0, Math.floor(scz - radZ));
+    const maxZ = Math.min(nz - 1, Math.ceil(scz + radZ));
+
+    for (let iy = iy0; iy < iy1; iy += 1) {
+      for (let iz = minZ; iz <= maxZ; iz += 1) {
+        const adz = Math.abs(iz - scz) / radZ;
+        for (let ix = minX; ix <= maxX; ix += 1) {
+          const adx = Math.abs(ix - scx) / radX;
+          if (adx <= 1.0 && adz <= 1.0 && adx + adz <= 1.44) {
+            const col = resolveCleanStrataColor(pattern, ix, iy, iz, cBase, cAlt);
+            craftGrid.set(ix, iy, iz, col, SHARED_DSV_MATERIAL_KEY);
+          }
+        }
+      }
+    }
+    recordPart(partTag);
+  }
+
+  function addBasinPool(
+    y0,
+    yRim,
+    yWater,
+    cx,
+    cz,
+    rx,
+    rz,
+    rimThick,
+    rimHex,
+    rimAltHex,
+    deepHex,
+    shallowHex,
+    partTag = 'oasis_basin'
+  ) {
+    const iy0 = Math.max(0, Math.round(sx(y0)));
+    const iyRim = Math.min(ny, Math.max(iy0 + 2, Math.round(sx(yRim))));
+    const iyWat = Math.min(iyRim, Math.max(iy0 + 1, Math.round(sx(yWater))));
+    const scx = sx(cx);
+    const scz = sx(cz);
+    const radX = Math.max(2.5, sr(rx));
+    const radZ = Math.max(2.5, sr(rz));
+    const sRim = Math.max(1.2, sr(rimThick));
+    const inRX = Math.max(1.2, radX - sRim);
+    const inRZ = Math.max(1.2, radZ - sRim);
+
+    const cRim = modColor(rimHex);
+    const cRimAlt = rimAltHex ? modColor(rimAltHex) : cRim;
+    const cDeep = modColor(deepHex);
+    const cShallow = modColor(shallowHex);
+
+    const minX = Math.max(0, Math.floor(scx - radX));
+    const maxX = Math.min(nx - 1, Math.ceil(scx + radX));
+    const minZ = Math.max(0, Math.floor(scz - radZ));
+    const maxZ = Math.min(nz - 1, Math.ceil(scz + radZ));
+
+    for (let iy = iy0; iy < iyRim; iy += 1) {
+      const isTopWater = iy === iyWat - 1;
+      const rimBand = (Math.floor(iy / 2) % 2 === 0) ? cRim : cRimAlt;
+      for (let iz = minZ; iz <= maxZ; iz += 1) {
+        const outZ = Math.abs(iz - scz) / radZ;
+        const inZ = Math.abs(iz - scz) / inRZ;
+        for (let ix = minX; ix <= maxX; ix += 1) {
+          const outX = Math.abs(ix - scx) / radX;
+          if (outX > 1.0 || outZ > 1.0 || outX + outZ > 1.44) continue;
+          const inX = Math.abs(ix - scx) / inRX;
+          const isInside = inX <= 1.0 && inZ <= 1.0 && inX + inZ <= 1.42;
+          if (iy === iy0 || !isInside) {
+            craftGrid.set(ix, iy, iz, rimBand, SHARED_DSV_MATERIAL_KEY);
+          } else if (iy < iyWat) {
+            const waterCol = (isTopWater && (inX > 0.65 || inZ > 0.65)) ? cShallow : cDeep;
+            craftGrid.set(ix, iy, iz, waterCol, SHARED_DSV_MATERIAL_KEY);
+          } else {
+            craftGrid.clear(ix, iy, iz);
+          }
+        }
+      }
+    }
+    recordPart(partTag);
   }
 
   function addSteppedHexPrism(
@@ -214,34 +486,159 @@ export function createLandformVoxelCollector(nx = 24, ny = 24, nz = 24, options 
     capHex = null,
     partTag = 'hex_prism'
   ) {
-    const r = Math.max(2, Math.round(radius));
-    const inner = Math.max(1, r - 1);
-    addBox(cx - inner, y0, cz - r, cx + inner, y1, cz + r, hexColor, partTag);
-    addBox(cx - r, y0, cz - inner, cx + r, y1, cz + inner, hexColor, partTag);
-    if (capHex !== null && y1 > y0 + 1) {
-      addBox(cx - inner, y1 - 1, cz - inner, cx + inner, y1, cz + inner, capHex, `${partTag}_cap`);
+    const iy0 = Math.max(0, Math.min(ny, Math.round(sx(y0))));
+    const iy1 = Math.max(iy0 + 1, Math.min(ny, Math.round(sx(y1))));
+    const scx = sx(cx);
+    const scz = sx(cz);
+    const r = Math.max(1.4, sr(radius));
+    if (iy1 <= iy0) return;
+
+    const cBody = modColor(hexColor);
+    const cCap = capHex !== null && capHex !== undefined ? modColor(capHex) : shadeColorHex(cBody, 1.16);
+    const minX = Math.max(0, Math.floor(scx - r - 1));
+    const maxX = Math.min(nx - 1, Math.ceil(scx + r + 1));
+    const minZ = Math.max(0, Math.floor(scz - r - 1));
+    const maxZ = Math.min(nz - 1, Math.ceil(scz + r + 1));
+
+    for (let iz = minZ; iz <= maxZ; iz += 1) {
+      const adz = Math.abs(iz - scz);
+      for (let ix = minX; ix <= maxX; ix += 1) {
+        const adx = Math.abs(ix - scx);
+        const hexMetric = Math.max(adx, adx * 0.5 + adz * 0.866);
+        if (hexMetric > r + 0.12) continue;
+        for (let iy = iy0; iy < iy1; iy += 1) {
+          const col = iy >= iy1 - 1 ? cCap : cBody;
+          craftGrid.set(ix, iy, iz, col, SHARED_DSV_MATERIAL_KEY);
+        }
+      }
     }
+    recordPart(partTag);
+  }
+
+  function addTaperedSpine(points, hexStart, hexEnd = hexStart, partTag = 'tapered_spine') {
+    const cStart = modColor(hexStart);
+    const cEnd = modColor(hexEnd);
+    const cMid = lerpColorHex(cStart, cEnd, 0.5);
+    const scaledPoints = points.map((pt) => ({
+      x: sx(pt.x),
+      y: sx(pt.y),
+      z: sx(pt.z),
+      r: sr(pt.r ?? 1.5),
+    }));
+    craftGrid.sculptTaperedSpine(scaledPoints, {
+      color: cStart,
+      stepsPerSeg: 12,
+      colorFn: (_x, _y, _z, globalT) => (globalT < 0.34 ? cStart : globalT < 0.72 ? cMid : cEnd),
+      matKey: SHARED_DSV_MATERIAL_KEY,
+    });
+    recordPart(partTag);
+  }
+
+  function addThinMembrane(origin, tip, halfWidthFn, hexBase, hexTip = hexBase, droop = 0, partTag = 'thin_membrane') {
+    const cBase = modColor(hexBase);
+    const cTip = modColor(hexTip);
+    const sOrig = { x: sx(origin.x), y: sx(origin.y), z: sx(origin.z) };
+    const sTipRaw = { x: sx(tip.x), y: sx(tip.y), z: sx(tip.z) };
+    const sDroop = droop * scale;
+    const rawHw = typeof halfWidthFn === 'function' ? Math.max(1.1, Number(halfWidthFn(0.5)) || 2.0) : 2.0;
+    const hw = Math.max(1.0, rawHw * scale);
+
+    const dx = sTipRaw.x - sOrig.x;
+    const dz = sTipRaw.z - sOrig.z;
+    const horizLen = Math.hypot(dx, dz);
+    const px = horizLen > 0.01 ? (-dz / horizLen) * hw : hw;
+    const pz = horizLen > 0.01 ? (dx / horizLen) * hw : 0;
+
+    const midY = (sOrig.y + sTipRaw.y) * 0.5 + (sDroop > 0 ? sDroop * 0.5 : -sDroop * 0.35);
+    const tipActual = { x: sTipRaw.x, y: sTipRaw.y - Math.max(0, sDroop), z: sTipRaw.z };
+    const wingA = { x: sOrig.x + dx * 0.52 + px, y: midY, z: sOrig.z + dz * 0.52 + pz };
+    const wingB = { x: sOrig.x + dx * 0.52 - px, y: midY, z: sOrig.z + dz * 0.52 - pz };
+
+    const discreteFn = (_u, _v, _w, isEdge) => (isEdge ? cTip : cBase);
+    craftGrid.sculptThinMembrane(sOrig, wingA, tipActual, {
+      color: cBase,
+      edgeColor: cTip,
+      steps: 16,
+      thickness: 2,
+      colorFn: discreteFn,
+      matKey: SHARED_DSV_MATERIAL_KEY,
+    });
+    craftGrid.sculptThinMembrane(sOrig, wingB, tipActual, {
+      color: cBase,
+      edgeColor: cTip,
+      steps: 16,
+      thickness: 2,
+      colorFn: discreteFn,
+      matKey: SHARED_DSV_MATERIAL_KEY,
+    });
+    recordPart(partTag);
+  }
+
+  function addFoliageCanopy(cx, cy, cz, rx, ry, rz, darkHex, midHex, tipHex, seed = 17, clusters = 5, partTag = 'foliage_canopy') {
+    craftGrid.sculptLayeredCanopy(sx(cx), sx(cy), sx(cz), sr(rx), sr(ry), sr(rz), {
+      clusters,
+      shadowColor: modColor(darkHex),
+      baseColor: modColor(midHex),
+      highlightColor: modColor(tipHex),
+      seed,
+      matKey: SHARED_DSV_MATERIAL_KEY,
+    });
+    recordPart(partTag);
+  }
+
+  function addDomeMound(cx, cy, cz, rx, ry, rz, hexBase, hexTop = hexBase, partTag = 'dome_mound') {
+    const c0 = modColor(hexBase);
+    const c1 = modColor(hexTop);
+    const cMid = lerpColorHex(c0, c1, 0.5);
+    const scx = sx(cx);
+    const scy = sx(cy);
+    const scz = sx(cz);
+    const srx = Math.max(1.1, sr(rx));
+    const sry = Math.max(1.1, sr(ry));
+    const srz = Math.max(1.1, sr(rz));
+
+    const x0 = Math.max(0, Math.floor(scx - srx));
+    const x1 = Math.min(nx - 1, Math.ceil(scx + srx));
+    const y0 = Math.max(0, Math.floor(scy - sry));
+    const y1 = Math.min(ny - 1, Math.ceil(scy + sry));
+    const z0 = Math.max(0, Math.floor(scz - srz));
+    const z1 = Math.min(nz - 1, Math.ceil(scz + srz));
+    const invSpan = 1 / Math.max(1, y1 - y0);
+
+    for (let iy = y0; iy <= y1; iy += 1) {
+      const nyD = (iy - scy) / sry;
+      const t = (iy - y0) * invSpan;
+      const bandCol = t < 0.36 ? c0 : t < 0.72 ? cMid : c1;
+      for (let iz = z0; iz <= z1; iz += 1) {
+        const nzD = (iz - scz) / srz;
+        for (let ix = x0; ix <= x1; ix += 1) {
+          const nxD = (ix - scx) / srx;
+          if (nxD * nxD + nyD * nyD + nzD * nzD <= 1.02) {
+            craftGrid.set(ix, iy, iz, bandCol, SHARED_DSV_MATERIAL_KEY);
+          }
+        }
+      }
+    }
+    recordPart(partTag);
   }
 
   function dab(ix, iy, iz, hexColor, partTag = 'mineral_accent') {
-    const x = Math.round(ix);
-    const y = Math.round(iy);
-    const z = Math.round(iz);
-    if (x < 0 || x >= nx || y < 0 || y >= ny || z < 0 || z >= nz) return;
-    dabs.push({
-      x,
-      y,
-      z,
-      hexColor: Number(hexColor) & 0xffffff,
-    });
+    const x = Math.max(0, Math.min(nx - 1, Math.round(sx(ix))));
+    let y = Math.max(0, Math.min(ny - 1, Math.round(sx(iy))));
+    const z = Math.max(0, Math.min(nz - 1, Math.round(sx(iz))));
+    while (y > 0 && !craftGrid.isSolid(x, y, z) && !hasSolidNeighbor6(x, y, z)) {
+      y -= 1;
+    }
+    craftGrid.set(x, y, z, modColor(hexColor), SHARED_DSV_MATERIAL_KEY);
     if (partTag) partTagSet.add(`${partTag}`);
   }
 
   function dabList(points, partTag = 'mineral_accent') {
     for (let i = 0; i < points.length; i += 1) {
       const [x, y, z, col] = points[i];
-      dab(x, y, z, col, partTag);
+      dab(x, y, z, col, null);
     }
+    recordPart(partTag);
   }
 
   return {
@@ -249,151 +646,23 @@ export function createLandformVoxelCollector(nx = 24, ny = 24, nz = 24, options 
     ny,
     nz,
     voxelSizeMeters,
-    boxes,
-    dabs,
+    craftGrid,
     partTagSet,
+    get primitiveCount() {
+      return primitiveCount;
+    },
+    clearBox,
     addBox,
     addOctSlab,
+    addBasinPool,
     addSteppedHexPrism,
+    addTaperedSpine,
+    addThinMembrane,
+    addFoliageCanopy,
+    addDomeMound,
     dab,
     dabList,
   };
-}
-
-/**
- * 6-connected BFS seeded from ground slice iy === 0.
- * Prunes any unsupported floating voxels and returns the count of pruned cells.
- */
-export function pruneFloatingLandformGrid(grid, nx, ny, nz) {
-  const strideY = nx;
-  const strideZ = nx * ny;
-  const total = nx * ny * nz;
-  const visited = new Uint8Array(total);
-  const queue = new Int32Array(total);
-  let head = 0;
-  let tail = 0;
-
-  for (let iz = 0; iz < nz; iz += 1) {
-    const zOff = iz * strideZ;
-    for (let ix = 0; ix < nx; ix += 1) {
-      const idx = zOff + ix;
-      if (grid[idx] !== 0) {
-        visited[idx] = 1;
-        queue[tail] = idx;
-        tail += 1;
-      }
-    }
-  }
-
-  while (head < tail) {
-    const curr = queue[head];
-    head += 1;
-    const iz = (curr / strideZ) | 0;
-    const rem = curr - iz * strideZ;
-    const iy = (rem / strideY) | 0;
-    const ix = rem - iy * strideY;
-
-    if (ix > 0) {
-      const n = curr - 1;
-      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
-    }
-    if (ix + 1 < nx) {
-      const n = curr + 1;
-      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
-    }
-    if (iy > 0) {
-      const n = curr - strideY;
-      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
-    }
-    if (iy + 1 < ny) {
-      const n = curr + strideY;
-      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
-    }
-    if (iz > 0) {
-      const n = curr - strideZ;
-      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
-    }
-    if (iz + 1 < nz) {
-      const n = curr + strideZ;
-      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
-    }
-  }
-
-  let pruned = 0;
-  for (let i = 0; i < total; i += 1) {
-    if (grid[i] !== 0 && !visited[i]) {
-      grid[i] = 0;
-      pruned += 1;
-    }
-  }
-  return pruned;
-}
-
-function resolveLandformPattern(pattern, ix, iy, iz, baseTok, altTok) {
-  if (!pattern || altTok === baseTok) return baseTok;
-  if (pattern === 'sediment_layer') {
-    return ((iy % 2) === 0) ? altTok : baseTok;
-  }
-  if (pattern === 'sand_ripple') {
-    return (((ix + (iz >> 1)) % 3) === 0) ? altTok : baseTok;
-  }
-  if (pattern === 'tafoni_pits') {
-    return (((ix * 3 + iy * 2 + iz) % 4) === 0) ? altTok : baseTok;
-  }
-  if (pattern === 'ropy_lava') {
-    return ((((ix >> 1) + iz) % 3) === 0) ? altTok : baseTok;
-  }
-  if (pattern === 'obsidian_facet') {
-    return (((ix + iy + iz) % 3) === 0) ? altTok : baseTok;
-  }
-  if (pattern === 'foliage_dapple') {
-    return ((((ix >> 1) + iy + (iz >> 1)) & 1) === 1) ? altTok : baseTok;
-  }
-  if (pattern === 'ember_crack') {
-    return (((ix * 5 + iy + iz * 3) % 4) === 0) ? altTok : baseTok;
-  }
-  return baseTok;
-}
-
-export function rasterizeLandformToGrid(collector, options = {}) {
-  const { nx, ny, nz, boxes, dabs } = collector;
-  const prosperityState = options.prosperityState || 'flourishing';
-  const variantSeed = Number(options.variantSeed ?? 0);
-
-  const totalCells = nx * ny * nz;
-  const grid = new Int32Array(totalCells);
-  const strideY = nx;
-  const strideZ = nx * ny;
-
-  for (let b = 0; b < boxes.length; b += 1) {
-    const box = boxes[b];
-    const modBase = modulateLandformHex(box.hexColor, prosperityState, variantSeed);
-    const baseTok = 0x01000000 | (modBase & 0xffffff);
-    const altTok =
-      box.altHex !== null
-        ? (0x01000000 | (modulateLandformHex(box.altHex, prosperityState, variantSeed) & 0xffffff))
-        : baseTok;
-
-    for (let iz = box.z0; iz < box.z1; iz += 1) {
-      const zOff = iz * strideZ;
-      for (let iy = box.y0; iy < box.y1; iy += 1) {
-        let idx = zOff + iy * strideY + box.x0;
-        for (let ix = box.x0; ix < box.x1; ix += 1) {
-          grid[idx] = resolveLandformPattern(box.pattern, ix, iy, iz, baseTok, altTok);
-          idx += 1;
-        }
-      }
-    }
-  }
-
-  for (let d = 0; d < dabs.length; d += 1) {
-    const pt = dabs[d];
-    const modHex = modulateLandformHex(pt.hexColor, prosperityState, variantSeed);
-    grid[pt.z * strideZ + pt.y * strideY + pt.x] = 0x01000000 | (modHex & 0xffffff);
-  }
-
-  const floatingVoxelsPruned = pruneFloatingLandformGrid(grid, nx, ny, nz);
-  return { grid, floatingVoxelsPruned };
 }
 
 /**
@@ -404,7 +673,7 @@ export function sampleLandformElevationDelta(wx, wz, familyId = 'desert_oasis', 
   const z = Number(wz) || 0;
   if (familyId === 'redrock_canyon_yardang') {
     const raw = Math.exp(-(x * x + z * z) / 48) * 2.4;
-    return Math.round(Math.floor(raw * 3) / 3 * 1000) / 1000;
+    return Math.round((Math.floor(raw * 3) / 3) * 1000) / 1000;
   }
   if (familyId === 'volcanic_scoria_basalt') {
     const domePeak = Math.exp(-(x * x + z * z) / 40) * 1.9;
@@ -416,7 +685,7 @@ export function sampleLandformElevationDelta(wx, wz, familyId = 'desert_oasis', 
 }
 
 /**
- * Stamps a BiomeAndLandformBase micro-voxel landform cluster into an external voxel painter.
+ * Stamps a BiomeAndLandformBase voxel landform cluster into an external voxel painter.
  */
 export function stampLandformOntoPainter(recipeFn, painter, wx = 0, wy = 0, wz = 0, variantSeed = 0) {
   if (!painter) return 0;
@@ -431,20 +700,20 @@ export function stampLandformOntoPainter(recipeFn, painter, wx = 0, wy = 0, wz =
   if (!setFn) return 0;
 
   const collector = recipeFn({ variantSeed });
-  const { grid } = rasterizeLandformToGrid(collector, { variantSeed });
-  const { nx, ny, nz } = collector;
-  const strideY = nx;
-  const strideZ = nx * ny;
-  const halfX = (nx >> 1);
-  const halfZ = (nz >> 1);
+  pruneFloatingCraftGridFromGround(collector.craftGrid);
+  const { dimX, dimY, dimZ, cells } = collector.craftGrid;
+  const strideZ = dimX;
+  const strideY = dimX * dimZ;
+  const halfX = dimX >> 1;
+  const halfZ = dimZ >> 1;
   let stamped = 0;
 
-  for (let iz = 0; iz < nz; iz += 1) {
-    const zOff = iz * strideZ;
-    for (let iy = 0; iy < ny; iy += 1) {
-      const yOff = zOff + iy * strideY;
-      for (let ix = 0; ix < nx; ix += 1) {
-        const tok = grid[yOff + ix];
+  for (let iy = 0; iy < dimY; iy += 1) {
+    const yOff = iy * strideY;
+    for (let iz = 0; iz < dimZ; iz += 1) {
+      const zOff = yOff + iz * strideZ;
+      for (let ix = 0; ix < dimX; ix += 1) {
+        const tok = cells[zOff + ix];
         if (tok !== 0) {
           setFn(wx + ix - halfX, wy + iy, wz + iz - halfZ, tok & 0xffffff);
           stamped += 1;
@@ -456,376 +725,39 @@ export function stampLandformOntoPainter(recipeFn, painter, wx = 0, wy = 0, wz =
 }
 
 /**
- * Emits a single-draw-call greedy-merged quad geometry buffer from a landform collector.
- */
-export function buildSingleBatchGreedyLandformGeometry(collector, options = {}) {
-  const { nx, ny, nz, boxes, partTagSet } = collector;
-  const voxelSize =
-    Number(options.voxelSizeMeters) > 0
-      ? Number(options.voxelSizeMeters)
-      : collector.voxelSizeMeters;
-
-  const { grid, floatingVoxelsPruned } = rasterizeLandformToGrid(collector, options);
-  const strideY = nx;
-  const strideZ = nx * ny;
-
-  let filledVoxelCount = 0;
-  let minVx = nx;
-  let minVy = ny;
-  let minVz = nz;
-  let maxVx = 0;
-  let maxVy = 0;
-  let maxVz = 0;
-
-  for (let iz = 0; iz < nz; iz += 1) {
-    const zOff = iz * strideZ;
-    for (let iy = 0; iy < ny; iy += 1) {
-      const yOff = zOff + iy * strideY;
-      for (let ix = 0; ix < nx; ix += 1) {
-        if (grid[yOff + ix] !== 0) {
-          filledVoxelCount += 1;
-          if (ix < minVx) minVx = ix;
-          if (iy < minVy) minVy = iy;
-          if (iz < minVz) minVz = iz;
-          if (ix + 1 > maxVx) maxVx = ix + 1;
-          if (iy + 1 > maxVy) maxVy = iy + 1;
-          if (iz + 1 > maxVz) maxVz = iz + 1;
-        }
-      }
-    }
-  }
-
-  if (filledVoxelCount === 0) {
-    minVx = 0;
-    minVy = 0;
-    minVz = 0;
-  }
-
-  const originOffsetX = -nx * 0.5 * voxelSize;
-  const originOffsetZ = -nz * 0.5 * voxelSize;
-
-  const positions = [];
-  const normals = [];
-  const colors = [];
-  const indices = [];
-  const exposedColorSet = new Set();
-  let vertexCount = 0;
-  let quadCount = 0;
-
-  function sampleCell(ix, iy, iz) {
-    if (ix < 0 || ix >= nx || iy < 0 || iy >= ny || iz < 0 || iz >= nz) {
-      return 0;
-    }
-    return grid[iz * strideZ + iy * strideY + ix];
-  }
-
-  function emitQuad(token, corners, nxNorm, nyNorm, nzNorm) {
-    const hex = token & 0xffffff;
-    exposedColorSet.add(hex);
-    const [cr, cg, cb] = unpackRgbNormalized(hex);
-    const baseVertex = vertexCount;
-
-    for (let c = 0; c < 4; c += 1) {
-      const pt = corners[c];
-      positions.push(
-        Math.round((originOffsetX + pt[0] * voxelSize) * 10000) / 10000,
-        Math.round(pt[1] * voxelSize * 10000) / 10000,
-        Math.round((originOffsetZ + pt[2] * voxelSize) * 10000) / 10000
-      );
-      normals.push(nxNorm, nyNorm, nzNorm);
-      colors.push(cr, cg, cb);
-    }
-
-    indices.push(
-      baseVertex,
-      baseVertex + 1,
-      baseVertex + 2,
-      baseVertex,
-      baseVertex + 2,
-      baseVertex + 3
-    );
-    vertexCount += 4;
-    quadCount += 1;
-  }
-
-  function greedyMergeMask(mask, uSpan, vSpan, emitRectFn) {
-    for (let v = 0; v < vSpan; v += 1) {
-      for (let u = 0; u < uSpan; ) {
-        const idx = v * uSpan + u;
-        const token = mask[idx];
-        if (token === 0) {
-          u += 1;
-          continue;
-        }
-
-        let w = 1;
-        while (u + w < uSpan && mask[v * uSpan + u + w] === token) {
-          w += 1;
-        }
-
-        let h = 1;
-        let canExtend = true;
-        while (v + h < vSpan && canExtend) {
-          const rowBase = (v + h) * uSpan + u;
-          for (let k = 0; k < w; k += 1) {
-            if (mask[rowBase + k] !== token) {
-              canExtend = false;
-              break;
-            }
-          }
-          if (canExtend) h += 1;
-        }
-
-        emitRectFn(token, u, v, w, h);
-
-        for (let dv = 0; dv < h; dv += 1) {
-          const clearBase = (v + dv) * uSpan + u;
-          for (let du = 0; du < w; du += 1) {
-            mask[clearBase + du] = 0;
-          }
-        }
-        u += w;
-      }
-    }
-  }
-
-  // +X / -X faces
-  {
-    const maskPos = new Int32Array(nz * ny);
-    const maskNeg = new Int32Array(nz * ny);
-    for (let ix = 0; ix < nx; ix += 1) {
-      maskPos.fill(0);
-      maskNeg.fill(0);
-      for (let iy = 0; iy < ny; iy += 1) {
-        for (let iz = 0; iz < nz; iz += 1) {
-          const tok = sampleCell(ix, iy, iz);
-          if (tok === 0) continue;
-          const mIdx = iy * nz + iz;
-          if (sampleCell(ix + 1, iy, iz) === 0) maskPos[mIdx] = tok;
-          if (sampleCell(ix - 1, iy, iz) === 0) maskNeg[mIdx] = tok;
-        }
-      }
-      const xPosPlane = ix + 1;
-      const xNegPlane = ix;
-      greedyMergeMask(maskPos, nz, ny, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [xPosPlane, v, u + w],
-            [xPosPlane, v, u],
-            [xPosPlane, v + h, u],
-            [xPosPlane, v + h, u + w],
-          ],
-          1,
-          0,
-          0
-        );
-      });
-      greedyMergeMask(maskNeg, nz, ny, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [xNegPlane, v, u],
-            [xNegPlane, v, u + w],
-            [xNegPlane, v + h, u + w],
-            [xNegPlane, v + h, u],
-          ],
-          -1,
-          0,
-          0
-        );
-      });
-    }
-  }
-
-  // +Y / -Y faces
-  {
-    const maskPos = new Int32Array(nx * nz);
-    const maskNeg = new Int32Array(nx * nz);
-    for (let iy = 0; iy < ny; iy += 1) {
-      maskPos.fill(0);
-      maskNeg.fill(0);
-      for (let iz = 0; iz < nz; iz += 1) {
-        for (let ix = 0; ix < nx; ix += 1) {
-          const tok = sampleCell(ix, iy, iz);
-          if (tok === 0) continue;
-          const mIdx = iz * nx + ix;
-          if (sampleCell(ix, iy + 1, iz) === 0) maskPos[mIdx] = tok;
-          if (sampleCell(ix, iy - 1, iz) === 0) maskNeg[mIdx] = tok;
-        }
-      }
-      const yPosPlane = iy + 1;
-      const yNegPlane = iy;
-      greedyMergeMask(maskPos, nx, nz, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [u, yPosPlane, v + h],
-            [u + w, yPosPlane, v + h],
-            [u + w, yPosPlane, v],
-            [u, yPosPlane, v],
-          ],
-          0,
-          1,
-          0
-        );
-      });
-      greedyMergeMask(maskNeg, nx, nz, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [u, yNegPlane, v],
-            [u + w, yNegPlane, v],
-            [u + w, yNegPlane, v + h],
-            [u, yNegPlane, v + h],
-          ],
-          0,
-          -1,
-          0
-        );
-      });
-    }
-  }
-
-  // +Z / -Z faces
-  {
-    const maskPos = new Int32Array(nx * ny);
-    const maskNeg = new Int32Array(nx * ny);
-    for (let iz = 0; iz < nz; iz += 1) {
-      maskPos.fill(0);
-      maskNeg.fill(0);
-      for (let iy = 0; iy < ny; iy += 1) {
-        for (let ix = 0; ix < nx; ix += 1) {
-          const tok = sampleCell(ix, iy, iz);
-          if (tok === 0) continue;
-          const mIdx = iy * nx + ix;
-          if (sampleCell(ix, iy, iz + 1) === 0) maskPos[mIdx] = tok;
-          if (sampleCell(ix, iy, iz - 1) === 0) maskNeg[mIdx] = tok;
-        }
-      }
-      const zPosPlane = iz + 1;
-      const zNegPlane = iz;
-      greedyMergeMask(maskPos, nx, ny, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [u, v, zPosPlane],
-            [u + w, v, zPosPlane],
-            [u + w, v + h, zPosPlane],
-            [u, v + h, zPosPlane],
-          ],
-          0,
-          0,
-          1
-        );
-      });
-      greedyMergeMask(maskNeg, nx, ny, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [u + w, v, zNegPlane],
-            [u, v, zNegPlane],
-            [u, v + h, zNegPlane],
-            [u + w, v + h, zNegPlane],
-          ],
-          0,
-          0,
-          -1
-        );
-      });
-    }
-  }
-
-  const posArray = new Float32Array(positions);
-  const normArray = new Float32Array(normals);
-  const colArray = new Float32Array(colors);
-  const idxArray = vertexCount > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
-
-  const singleBuffer = {
-    materialKey: SHARED_DSV_MATERIAL_KEY,
-    positions: posArray,
-    normals: normArray,
-    colors: colArray,
-    indices: idxArray,
-    vertexCount,
-    quadCount,
-    triangleCount: quadCount * 2,
-    distinctColors: exposedColorSet.size,
-  };
-
-  const geometry = {
-    isBufferGeometry: true,
-    type: 'GreedyMicroVoxelBufferGeometry',
-    attributes: {
-      position: { itemSize: 3, count: vertexCount, array: posArray },
-      normal: { itemSize: 3, count: vertexCount, array: normArray },
-      color: { itemSize: 3, count: vertexCount, array: colArray },
-    },
-    index: { itemSize: 1, count: idxArray.length, array: idxArray },
-    vertexCount,
-    quadCount,
-    triangleCount: quadCount * 2,
-    distinctColors: exposedColorSet.size,
-    disposed: false,
-    dispose() {
-      if (this.disposed) return;
-      this.disposed = true;
-      const emptyF32 = new Float32Array(0);
-      const emptyU16 = new Uint16Array(0);
-      this.attributes.position.array = emptyF32;
-      this.attributes.normal.array = emptyF32;
-      this.attributes.color.array = emptyF32;
-      this.index.array = emptyU16;
-      singleBuffer.positions = emptyF32;
-      singleBuffer.normals = emptyF32;
-      singleBuffer.colors = emptyF32;
-      singleBuffer.indices = emptyU16;
-    },
-  };
-
-  const computedBounds = {
-    min: {
-      x: Math.round((originOffsetX + minVx * voxelSize) * 10000) / 10000,
-      y: Math.round(minVy * voxelSize * 10000) / 10000,
-      z: Math.round((originOffsetZ + minVz * voxelSize) * 10000) / 10000,
-    },
-    max: {
-      x: Math.round((originOffsetX + maxVx * voxelSize) * 10000) / 10000,
-      y: Math.round(maxVy * voxelSize * 10000) / 10000,
-      z: Math.round((originOffsetZ + maxVz * voxelSize) * 10000) / 10000,
-    },
-  };
-
-  return {
-    primitiveCount: boxes.length,
-    filledVoxelCount,
-    floatingVoxelsPruned,
-    zeroFloatingVoxelsVerified: floatingVoxelsPruned === 0,
-    totalVertices: vertexCount,
-    totalQuads: quadCount,
-    totalTriangles: quadCount * 2,
-    distinctColors: exposedColorSet.size,
-    drawCalls: vertexCount > 0 ? 1 : 0,
-    voxelSizeMeters: voxelSize,
-    computedBounds,
-    partTags: Array.from(partTagSet),
-    geometry,
-    buffers: [singleBuffer],
-  };
-}
-
-/**
- * Lazily constructs a single-draw-call BuiltAssetHandle ({ assetId, buffers, object3D, dispose })
- * with deterministic ResourceScope lifecycle cleanup.
+ * Lazily constructs a V2 sculpted single-draw-call BuiltAssetHandle via VoxelCraftKernel
+ * with 26-neighbor Baked Vertex AO and deterministic ResourceScope lifecycle cleanup.
  */
 export function buildLandformVisualHandle(entryId, recipeFn, ctx = {}) {
   const safeCtx = ctx && typeof ctx === 'object' ? ctx : {};
-  const collector = recipeFn(safeCtx);
-  const meshData = buildSingleBatchGreedyLandformGeometry(collector, {
-    voxelSizeMeters: collector.voxelSizeMeters,
+  const collector = recipeFn({
     prosperityState: safeCtx.prosperityState || 'flourishing',
     variantSeed: safeCtx.variantSeed ?? 0,
   });
+
+  const floatingVoxelsPruned = pruneFloatingCraftGridFromGround(collector.craftGrid);
+
+  const craftHandle = buildCraftAssetHandle(entryId, collector.craftGrid, {
+    lodLevel: safeCtx.lodLevel ?? 0,
+    aoStrength: 0.92,
+    heightGroundShade: 0.12,
+    pivotOrigin: 'feet_bottom_center',
+  });
+
+  const rawBuf = craftHandle.object3D.buffers[0] || {
+    materialKey: SHARED_DSV_MATERIAL_KEY,
+    positions: new Float32Array(0),
+    normals: new Float32Array(0),
+    colors: new Float32Array(0),
+    indices: new Uint16Array(0),
+    vertexCount: 0,
+    quadCount: 0,
+    triangleCount: 0,
+  };
+
+  enforceOutwardRightHandedWinding(rawBuf.positions, rawBuf.normals, rawBuf.indices);
+  const distinctColors = countDistinctRgbInFloatColors(rawBuf.colors);
+  rawBuf.distinctColors = distinctColors;
 
   const sharedMats =
     safeCtx.sharedMaterials && typeof safeCtx.sharedMaterials === 'object'
@@ -838,14 +770,45 @@ export function buildLandformVisualHandle(entryId, recipeFn, ctx = {}) {
     metalness: 0.12,
   };
 
+  const geometry = {
+    isBufferGeometry: true,
+    type: 'GreedyMicroVoxelBufferGeometry',
+    attributes: {
+      position: { itemSize: 3, count: rawBuf.vertexCount, array: rawBuf.positions },
+      normal: { itemSize: 3, count: rawBuf.vertexCount, array: rawBuf.normals },
+      color: { itemSize: 3, count: rawBuf.vertexCount, array: rawBuf.colors },
+    },
+    index: { itemSize: 1, count: rawBuf.indices.length, array: rawBuf.indices },
+    vertexCount: rawBuf.vertexCount,
+    quadCount: rawBuf.quadCount,
+    triangleCount: rawBuf.triangleCount,
+    distinctColors,
+    disposed: false,
+    dispose() {
+      if (this.disposed) return;
+      this.disposed = true;
+      const emptyF32 = new Float32Array(0);
+      const emptyU16 = new Uint16Array(0);
+      this.attributes.position.array = emptyF32;
+      this.attributes.normal.array = emptyF32;
+      this.attributes.color.array = emptyF32;
+      this.index.array = emptyU16;
+      rawBuf.positions = emptyF32;
+      rawBuf.normals = emptyF32;
+      rawBuf.colors = emptyF32;
+      rawBuf.indices = emptyU16;
+    },
+  };
+
   const batchedMesh = {
     isObject3D: true,
     isMesh: true,
     type: 'GreedyMicroVoxelMesh',
     name: `${entryId}_mesh_0_${SHARED_DSV_MATERIAL_KEY}`,
     materialKey: SHARED_DSV_MATERIAL_KEY,
+    sharedMaterialKey: SHARED_DSV_MATERIAL_KEY,
     material: sharedMat,
-    geometry: meshData.geometry,
+    geometry,
     castShadow: true,
     receiveShadow: true,
     disposed: false,
@@ -856,33 +819,43 @@ export function buildLandformVisualHandle(entryId, recipeFn, ctx = {}) {
     },
   };
 
-  const buffers = meshData.buffers;
+  const buffers = [rawBuf];
+  const mergedStats = Object.freeze({
+    ...craftHandle.stats,
+    primitiveCount: collector.primitiveCount,
+    filledVoxelCount: craftHandle.stats.solidVoxels,
+    floatingVoxelsPruned,
+    zeroFloatingVoxelsVerified: floatingVoxelsPruned === 0,
+    vertexCount: rawBuf.vertexCount,
+    quadCount: rawBuf.quadCount,
+    triangleCount: rawBuf.triangleCount,
+    distinctColors,
+    drawCalls: rawBuf.vertexCount > 0 ? 1 : 0,
+    voxelSizeMeters: craftHandle.stats.voxelSizeMeters,
+    hasBakedAO: true,
+    usesSmoothPrimitives: false,
+  });
 
   const rootObject3D = {
     isObject3D: true,
     type: 'GreedyMicroVoxelLandformGroup',
     name: entryId,
     assetId: entryId,
+    craftTier: 'v2_sculpted',
     pivotOrigin: 'feet_bottom_center',
     position: { x: 0, y: 0, z: 0 },
     rotation: { x: 0, y: 0, z: 0 },
     scale: { x: 1, y: 1, z: 1 },
-    bounds: meshData.computedBounds,
-    partTags: meshData.partTags,
+    bounds: craftHandle.bounds,
+    partTags: Array.from(collector.partTagSet),
     buffers,
-    stats: Object.freeze({
-      primitiveCount: meshData.primitiveCount,
-      filledVoxelCount: meshData.filledVoxelCount,
-      floatingVoxelsPruned: meshData.floatingVoxelsPruned,
-      zeroFloatingVoxelsVerified: meshData.zeroFloatingVoxelsVerified,
-      vertexCount: meshData.totalVertices,
-      quadCount: meshData.totalQuads,
-      triangleCount: meshData.totalTriangles,
-      distinctColors: meshData.distinctColors,
-      drawCalls: meshData.drawCalls,
-      voxelSizeMeters: meshData.voxelSizeMeters,
-      usesSmoothPrimitives: false,
-    }),
+    stats: mergedStats,
+    userData: {
+      assetId: entryId,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
+      stats: mergedStats,
+    },
     children: [batchedMesh],
     disposed: false,
     dispose() {
@@ -890,6 +863,7 @@ export function buildLandformVisualHandle(entryId, recipeFn, ctx = {}) {
       this.disposed = true;
       batchedMesh.dispose();
       buffers.length = 0;
+      craftHandle.dispose();
     },
   };
 
@@ -897,11 +871,11 @@ export function buildLandformVisualHandle(entryId, recipeFn, ctx = {}) {
   let retainedHandle = null;
   if (scope && typeof scope.retain === 'function' && !scope.disposed) {
     const estimatedBytes =
-      meshData.geometry.attributes.position.array.byteLength +
-      meshData.geometry.attributes.normal.array.byteLength +
-      meshData.geometry.attributes.color.array.byteLength +
-      meshData.geometry.index.array.byteLength;
-    retainedHandle = scope.retain(meshData.geometry, {
+      geometry.attributes.position.array.byteLength +
+      geometry.attributes.normal.array.byteLength +
+      geometry.attributes.color.array.byteLength +
+      geometry.index.array.byteLength;
+    retainedHandle = scope.retain(geometry, {
       id: `${entryId}:geom:0`,
       kind: 'geometry',
       estimatedGpuBytes: estimatedBytes,
@@ -912,11 +886,17 @@ export function buildLandformVisualHandle(entryId, recipeFn, ctx = {}) {
   let handleDisposed = false;
   const handle = {
     assetId: entryId,
+    craftTier: 'v2_sculpted',
+    bounds: craftHandle.bounds,
+    stats: mergedStats,
     buffers,
     object3D: rootObject3D,
-    distinctColors: meshData.distinctColors,
-    vertexCount: meshData.totalVertices,
+    distinctColors,
+    vertexCount: rawBuf.vertexCount,
     get disposed() {
+      return handleDisposed || rootObject3D.disposed;
+    },
+    isDisposed() {
       return handleDisposed || rootObject3D.disposed;
     },
     dispose() {

@@ -197,6 +197,7 @@ test('2. Source hygiene, zero middle-dot, zero smooth geometry words, and 4-leve
   const allowedExternalTargets = new Set([
     path.join(REPO_ROOT, 'src/registry/PolymorphicBaseClasses.js'),
     path.join(REPO_ROOT, 'src/contracts/validators.js'),
+    path.join(REPO_ROOT, 'src/core/VoxelCraftKernel.js'),
   ]);
   const smoothWordRe =
     /\b(sphere|cylinder|cone|torus|torusknot|icosahedron|dodecahedron|octahedron|tetrahedron|capsule|lathe|tube|ring|circle)\b/i;
@@ -410,6 +411,8 @@ test('5. Micro-voxel visual audit across 32x4 builds: >= 11 exposed colors, 6-BF
       });
 
       assert.equal(handle.assetId, entry.id);
+      assert.equal(handle.craftTier, 'v2_sculpted');
+      assert.equal(handle.stats.hasBakedAO, true);
       assert.ok(handle.object3D && handle.object3D.isGroup === true);
       assert.equal(handle.object3D.children.length, 2);
 

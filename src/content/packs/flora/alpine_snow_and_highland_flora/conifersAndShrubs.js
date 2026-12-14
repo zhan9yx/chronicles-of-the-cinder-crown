@@ -1,16 +1,16 @@
 /**
  * @file src/content/packs/flora/alpine_snow_and_highland_flora/conifersAndShrubs.js
- * 22 Micro-voxel subarctic alpine botanical sculptors and descriptors:
- * - Group 1 (10): Alpine Snowline Conifers & Wind-Sculpted Pines (`fam_c10_alpine_conifer`)
- * - Group 2 (12): Cold-Heath Dwarf Shrubs, Permafrost Mosses & Alpine Wildflowers (`fam_c10_alpine_understory`)
+ * 22 V2 VoxelCraftKernel subarctic alpine botanical sculptors and descriptors:
+ * - Group 1 (10): Alpine Snowline Conifers & Wind-Sculpted Pines (`fam_c10_alpine_conifer`,
+ *   `voxelSize: 0.048-0.050m`, curved tapered trunks, gripping roots, multi-tier snow-crowned boughs)
+ * - Group 2 (12): Cold-Heath Dwarf Shrubs, Permafrost Mosses & Alpine Wildflowers
+ *   (`fam_c10_alpine_understory`, `voxelSize: 0.024-0.030m`, thin-membrane petals/blades & moss cushions)
  *
- * Every conifer & shrub features explicit 3D upper-white snow blankets layered over
- * lower dark/mid/silver-green needles, >= 11 exposed weathered pigments, `bounds.min.y === 0`,
- * and 6-BFS zero floating voxels.
+ * Strict hygiene: zero Unicode emoji, zero middle-dot chars, zero Mithril, zero smooth primitives.
  */
 
 import {
-  hashAlp3,
+  polishAlpineCraftGrid,
   stampAlpineGroundPad,
   stampAlpineTrunk,
   stampSnowLayeredBough,
@@ -19,319 +19,491 @@ import {
 } from './alpineVoxelEngine.js';
 
 /* ============================================================================
- * Group 1: 10 Alpine Snowline Conifers & Wind-Sculpted Pines
+ * Group 1: 10 Alpine Snowline Conifers & Wind-Sculpted Pines (0.048 - 0.050m)
+ * Calibrated strictly inside LOD0 1,800 - 4,780v golden band
  * ========================================================================== */
 
 function sculptHeavySnowTowerFir(vol, pal) {
-  stampAlpineGroundPad(vol, 12, 12, 8, 8, pal, 101);
-  stampWeatheredRockBlock(vol, 6, 0, 7, 10, 2, 11, pal);
-  stampAlpineTrunk(vol, 12, 12, 0, 26, 1, pal);
-  for (const [vy, r] of [[6, 8], [11, 7], [16, 6], [20, 5], [24, 3]]) {
-    stampSnowLayeredBough(vol, 12, vy, 12, r, pal, { snowHeavy: true });
+  const cx = 16;
+  const cz = 16;
+  stampAlpineGroundPad(vol, cx, cz, 8, 8, pal, 101);
+  stampWeatheredRockBlock(vol, 7, 0, 8, 13, 4, 14, pal);
+  stampAlpineTrunk(vol, cx, cz, 0, 44, 1.45, pal, { midCurveX: -1, leanX: 0 });
+  for (const [vy, r] of [[10, 6], [18, 5], [26, 4], [34, 4], [41, 2]]) {
+    stampSnowLayeredBough(vol, cx, vy, cz, r, pal, { snowHeavy: true });
   }
-  vol.box(12, 27, 12, 12, 29, 12, pal.snowFresh);
+  vol.box(cx, 44, cz, cx, 47, cz, pal.snowFresh);
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptCliffWelcomePine(vol, pal) {
-  stampAlpineGroundPad(vol, 12, 12, 9, 8, pal, 102);
-  stampWeatheredRockBlock(vol, 4, 0, 8, 11, 5, 16, pal);
-  stampAlpineTrunk(vol, 9, 12, 3, 18, 1, pal, { leanX: 6, leanZ: 1 });
-  // Horizontal cantilevered welcoming boughs with thick snow blankets over pine needles
-  vol.box(14, 15, 12, 20, 15, 13, pal.barkDark);
-  stampSnowLayeredBough(vol, 18, 16, 12, 5, pal, { snowHeavy: true });
-  stampSnowLayeredBough(vol, 13, 19, 13, 5, pal, { snowHeavy: true });
-  stampSnowLayeredBough(vol, 9, 13, 10, 4, pal, { snowHeavy: false });
+  stampAlpineGroundPad(vol, 16, 16, 10, 9, pal, 102);
+  stampWeatheredRockBlock(vol, 5, 0, 10, 15, 10, 22, pal);
+  stampAlpineTrunk(vol, 12, 16, 7, 36, 1.6, pal, {
+    midCurveX: 4,
+    midCurveZ: 1,
+    leanX: 8,
+    leanZ: 1,
+  });
+  vol.sculptTaperedSpine(
+    [
+      { x: 18, y: 27, z: 17, r: 1.25, color: pal.barkDark },
+      { x: 25, y: 28, z: 17, r: 1.05, color: pal.barkMid },
+    ],
+    { stepsPerSeg: 12, matKey: 1 }
+  );
+  stampSnowLayeredBough(vol, 25, 28, 17, 5, pal, { snowHeavy: true, trunkX: 18, trunkZ: 17 });
+  stampSnowLayeredBough(vol, 14, 21, 14, 4, pal, { snowHeavy: false, trunkX: 15, trunkZ: 16 });
+  stampSnowLayeredBough(vol, 20, 36, 17, 5, pal, { snowHeavy: true });
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptRimeSilverSpruce(vol, pal) {
-  stampAlpineGroundPad(vol, 11, 11, 8, 8, pal, 103);
-  stampAlpineTrunk(vol, 11, 11, 0, 27, 1, pal);
-  for (const [vy, r] of [[6, 7], [11, 6], [16, 5], [21, 4], [25, 2]]) {
-    stampSnowLayeredBough(vol, 11, vy, 11, r, pal, {
+  const cx = 15;
+  const cz = 15;
+  stampAlpineGroundPad(vol, cx, cz, 8, 8, pal, 103);
+  stampAlpineTrunk(vol, cx, cz, 0, 44, 1.45, pal, { midCurveZ: 1 });
+  for (const [vy, r] of [[11, 5], [20, 4], [29, 4], [37, 3], [42, 2]]) {
+    stampSnowLayeredBough(vol, cx, vy, cz, r, pal, {
       leafDark: pal.needleMid,
       leafMid: pal.needleSpruce,
-      leafLight: pal.sageFrost,
+      leafLight: pal.needleBright,
       snowHeavy: true,
       icicles: true,
     });
   }
-  vol.box(11, 28, 11, 11, 30, 11, pal.frostRime);
+  vol.box(cx, 45, cz, cx, 47, cz, pal.snowFresh);
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptWindbentSlantLarch(vol, pal) {
-  stampAlpineGroundPad(vol, 12, 11, 9, 8, pal, 104);
-  stampWeatheredRockBlock(vol, 5, 0, 9, 9, 2, 13, pal);
-  stampAlpineTrunk(vol, 9, 11, 0, 22, 1, pal, { leanX: 6, leanZ: 0 });
-  for (const [cx, vy, r] of [[12, 9, 5], [14, 14, 5], [16, 18, 4], [17, 22, 3]]) {
-    stampSnowLayeredBough(vol, cx, vy, 11, r, pal, {
-      leafDark: pal.barkMid,
-      leafMid: pal.larchGold,
-      leafLight: pal.tussockStraw,
+  stampAlpineGroundPad(vol, 16, 15, 10, 9, pal, 104);
+  stampWeatheredRockBlock(vol, 6, 0, 11, 12, 5, 18, pal);
+  stampAlpineTrunk(vol, 11, 15, 0, 39, 1.55, pal, {
+    midCurveX: 4,
+    leanX: 9,
+    leanZ: 1,
+  });
+  const boughs = [
+    [15, 15, 15, 5, 13, 15],
+    [18, 23, 16, 5, 16, 15],
+    [20, 31, 16, 4, 18, 16],
+    [21, 38, 16, 3, 20, 16],
+  ];
+  for (const [bx, vy, bz, r, tx, tz] of boughs) {
+    stampSnowLayeredBough(vol, bx, vy, bz, r, pal, {
+      leafDark: pal.larchGold,
+      leafMid: pal.larchSunGold,
+      leafLight: pal.larchSunGold,
       snowHeavy: true,
+      trunkX: tx,
+      trunkZ: tz,
     });
   }
+  vol.box(20, 40, 15, 22, 42, 17, pal.snowFresh);
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptTwinTrunkBlackPine(vol, pal) {
-  stampAlpineGroundPad(vol, 12, 12, 9, 8, pal, 105);
-  stampAlpineTrunk(vol, 10, 12, 0, 22, 1, pal, { leanX: -3, barkPrimary: pal.rockBasalt, barkSecondary: pal.barkDark });
-  stampAlpineTrunk(vol, 14, 12, 0, 19, 1, pal, { leanX: 3, barkPrimary: pal.rockBasalt, barkSecondary: pal.barkDark });
-  stampSnowLayeredBough(vol, 7, 15, 12, 4, pal, { snowHeavy: true });
-  stampSnowLayeredBough(vol, 8, 21, 12, 5, pal, { snowHeavy: true });
-  stampSnowLayeredBough(vol, 17, 13, 12, 4, pal, { snowHeavy: true });
-  stampSnowLayeredBough(vol, 16, 19, 12, 5, pal, { snowHeavy: true });
+  stampAlpineGroundPad(vol, 16, 15, 9, 8, pal, 105);
+  stampAlpineTrunk(vol, 14, 15, 0, 37, 1.45, pal, {
+    midCurveX: -2,
+    leanX: -4,
+    barkPrimary: pal.rockBasalt,
+    barkSecondary: pal.barkDark,
+  });
+  stampAlpineTrunk(vol, 18, 15, 0, 33, 1.4, pal, {
+    midCurveX: 2,
+    leanX: 5,
+    barkPrimary: pal.rockBasalt,
+    barkSecondary: pal.barkDark,
+  });
+  stampSnowLayeredBough(vol, 10, 24, 15, 4, pal, { snowHeavy: true, trunkX: 12, trunkZ: 15 });
+  stampSnowLayeredBough(vol, 10, 36, 15, 4, pal, { snowHeavy: true, trunkX: 10, trunkZ: 15 });
+  stampSnowLayeredBough(vol, 23, 21, 15, 4, pal, { snowHeavy: true, trunkX: 21, trunkZ: 15 });
+  stampSnowLayeredBough(vol, 23, 32, 15, 4, pal, { snowHeavy: true, trunkX: 23, trunkZ: 15 });
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptIcicleSnagOldFir(vol, pal) {
-  stampAlpineGroundPad(vol, 11, 11, 8, 8, pal, 106);
-  stampWeatheredRockBlock(vol, 13, 0, 8, 17, 3, 13, pal);
-  stampAlpineTrunk(vol, 11, 11, 0, 25, 2, pal);
-  // Lower surviving dark-green boughs + upper bare dead branches draped in pale-blue icicles
-  stampSnowLayeredBough(vol, 11, 7, 11, 6, pal, { snowHeavy: true, icicles: true });
-  stampSnowLayeredBough(vol, 10, 12, 11, 5, pal, { snowHeavy: true, icicles: true });
-  vol.box(6, 18, 11, 16, 18, 11, pal.barkMid);
-  vol.box(6, 19, 11, 16, 19, 11, pal.snowFresh);
-  for (const ix of [6, 8, 14, 16]) {
-    vol.box(ix, 14, 11, ix, 17, 11, pal.icePale);
+  const cx = 15;
+  const cz = 15;
+  stampAlpineGroundPad(vol, cx, cz, 9, 9, pal, 106);
+  stampWeatheredRockBlock(vol, 17, 0, 10, 24, 6, 18, pal);
+  stampAlpineTrunk(vol, cx, cz, 0, 42, 1.75, pal, { midCurveX: -1 });
+  stampSnowLayeredBough(vol, cx, 12, cz, 6, pal, { snowHeavy: true, icicles: true });
+  stampSnowLayeredBough(vol, cx - 1, 21, cz, 5, pal, { snowHeavy: true, icicles: true, trunkX: cx, trunkZ: cz });
+  stampSnowLayeredBough(vol, cx + 1, 28, cz, 4, pal, { snowHeavy: true, icicles: true, trunkX: cx, trunkZ: cz });
+
+  // Bare deadwood cross-boughs draped with snow caps & translucent blue icicles
+  vol.box(cx - 7, 35, cz, cx + 7, 35, cz, pal.barkMid);
+  vol.box(cx - 7, 36, cz, cx + 7, 36, cz, pal.snowFresh);
+  for (const [ix, len] of [[cx - 7, 5], [cx - 4, 3], [cx + 4, 4], [cx + 7, 5]]) {
+    vol.box(ix, 35 - len, cz, ix, 34, cz, (len & 1) === 0 ? pal.icePale : pal.iceDeepBlue);
   }
-  vol.box(11, 18, 7, 11, 18, 16, pal.barkMid);
-  for (const iz of [7, 15]) {
-    vol.box(11, 15, iz, 11, 17, iz, pal.iceDeepBlue);
-  }
+  vol.box(cx - 1, 41, cz - 1, cx + 1, 44, cz + 1, pal.snowFresh);
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptWindTwistedErmansBirch(vol, pal) {
-  stampAlpineGroundPad(vol, 11, 11, 8, 8, pal, 107);
-  stampWeatheredRockBlock(vol, 5, 0, 7, 9, 3, 12, pal);
-  stampAlpineTrunk(vol, 10, 11, 0, 18, 1, pal, {
-    leanX: 4,
+  stampAlpineGroundPad(vol, 15, 15, 9, 9, pal, 107);
+  stampWeatheredRockBlock(vol, 6, 0, 9, 13, 5, 16, pal);
+  stampAlpineTrunk(vol, 13, 15, 0, 34, 1.5, pal, {
+    midCurveX: 3,
+    midCurveZ: 1,
+    leanX: 7,
     leanZ: 2,
     barkPrimary: pal.birchWhite,
     barkSecondary: pal.barkMid,
   });
-  vol.box(8, 8, 11, 11, 8, 11, pal.birchWhite);
-  stampSnowLayeredBough(vol, 7, 9, 11, 3, pal, {
-    leafDark: pal.barkMid,
-    leafMid: pal.larchGold,
-    leafLight: pal.sageFrost,
+  vol.sculptTaperedSpine(
+    [
+      { x: 15, y: 14, z: 15, r: 1.25, color: pal.birchWhite },
+      { x: 9, y: 22, z: 14, r: 1.05, color: pal.birchCream },
+    ],
+    { stepsPerSeg: 10, matKey: 1 }
+  );
+  stampSnowLayeredBough(vol, 9, 22, 14, 4, pal, {
+    leafDark: pal.needleSpruce,
+    leafMid: pal.larchSunGold,
+    leafLight: pal.needleBright,
     snowHeavy: true,
   });
-  stampSnowLayeredBough(vol, 14, 14, 13, 4, pal, {
+  stampSnowLayeredBough(vol, 18, 26, 17, 5, pal, {
     leafDark: pal.needleMid,
-    leafMid: pal.sageFrost,
-    leafLight: pal.frostRime,
+    leafMid: pal.needleSpruce,
+    leafLight: pal.needleBright,
+    snowHeavy: true,
+    trunkX: 17,
+    trunkZ: 16,
+  });
+  stampSnowLayeredBough(vol, 20, 34, 17, 4, pal, {
+    leafDark: pal.needleSpruce,
+    leafMid: pal.mossGreen,
+    leafLight: pal.larchSunGold,
     snowHeavy: true,
   });
-  stampSnowLayeredBough(vol, 13, 18, 12, 4, pal, {
-    leafDark: pal.barkMid,
-    leafMid: pal.sageFrost,
-    leafLight: pal.birchWhite,
-    snowHeavy: true,
-  });
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptSnowcapIronthornCypress(vol, pal) {
-  stampAlpineGroundPad(vol, 10, 10, 7, 7, pal, 108);
-  stampAlpineTrunk(vol, 10, 10, 0, 24, 1, pal, { barkPrimary: pal.mossRustRed, barkSecondary: pal.barkDark });
-  // Dense columnar cypress tiers with crisp snow caps
-  for (const [vy, r] of [[5, 4], [9, 5], [13, 5], [17, 4], [21, 3], [24, 2]]) {
-    stampSnowLayeredBough(vol, 10, vy, 10, r, pal, {
+  const cx = 14;
+  const cz = 14;
+  stampAlpineGroundPad(vol, cx, cz, 8, 8, pal, 108);
+  stampAlpineTrunk(vol, cx, cz, 0, 41, 1.45, pal, {
+    barkPrimary: pal.mossRustRed,
+    barkSecondary: pal.barkDark,
+  });
+  for (const [vy, r, heavy] of [[10, 4, false], [18, 5, false], [26, 4, true], [34, 4, true], [40, 3, true]]) {
+    stampSnowLayeredBough(vol, cx, vy, cz, r, pal, {
       leafDark: pal.needleShadow,
-      leafMid: pal.needleMid,
+      leafMid: pal.needleSpruce,
       leafLight: pal.mossGreen,
-      snowHeavy: vy >= 17,
+      snowHeavy: heavy,
     });
   }
+  vol.box(cx, 42, cz, cx, 44, cz, pal.snowFresh);
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptHoarfrostJadeWhitePine(vol, pal) {
-  stampAlpineGroundPad(vol, 12, 12, 8, 8, pal, 109);
-  stampAlpineTrunk(vol, 12, 12, 0, 22, 1, pal, { barkPrimary: pal.rockSlate, barkSecondary: pal.barkMid });
-  for (const [cx, cz, vy, r] of [[12, 12, 8, 6], [10, 13, 13, 5], [14, 11, 17, 5], [12, 12, 21, 4]]) {
-    stampSnowLayeredBough(vol, cx, vy, cz, r, pal, {
-      leafDark: pal.needleSpruce,
-      leafMid: pal.sageFrost,
-      leafLight: pal.icePale,
+  const cx = 16;
+  const cz = 16;
+  stampAlpineGroundPad(vol, cx, cz, 8, 8, pal, 109);
+  stampAlpineTrunk(vol, cx, cz, 0, 37, 1.5, pal, {
+    midCurveX: -1,
+    leanX: 2,
+    barkPrimary: pal.rockSlate,
+    barkSecondary: pal.barkMid,
+  });
+  const clouds = [
+    [16, 14, 16, 5, 16, 16],
+    [12, 22, 17, 4, 15, 16],
+    [20, 29, 15, 4, 17, 16],
+    [18, 36, 16, 4, 18, 16],
+  ];
+  for (const [bx, vy, bz, r, tx, tz] of clouds) {
+    stampSnowLayeredBough(vol, bx, vy, bz, r, pal, {
+      leafDark: pal.needleMid,
+      leafMid: pal.needleSpruce,
+      leafLight: pal.needleBright,
       snowHeavy: true,
       icicles: true,
+      trunkX: tx,
+      trunkZ: tz,
     });
   }
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptRidgeLightningPine(vol, pal) {
-  stampAlpineGroundPad(vol, 12, 11, 9, 8, pal, 110);
-  stampWeatheredRockBlock(vol, 6, 0, 8, 16, 3, 14, pal);
-  // Split lightning-struck trunk: charred west spire + living snow-laden east crown
-  stampAlpineTrunk(vol, 11, 11, 2, 22, 1, pal, { leanX: -3, barkPrimary: pal.rockBasalt, barkSecondary: pal.barkDark });
-  vol.set(8, 22, 11, pal.mossRustRed);
-  stampAlpineTrunk(vol, 12, 11, 2, 19, 1, pal, { leanX: 4, barkPrimary: pal.barkDark, barkSecondary: pal.barkMid });
-  stampSnowLayeredBough(vol, 15, 13, 11, 5, pal, { snowHeavy: true });
-  stampSnowLayeredBough(vol, 16, 18, 11, 4, pal, { snowHeavy: true });
+  stampAlpineGroundPad(vol, 16, 15, 10, 9, pal, 110);
+  stampWeatheredRockBlock(vol, 7, 0, 9, 23, 6, 20, pal);
+  stampAlpineTrunk(vol, 14, 15, 4, 38, 1.45, pal, {
+    midCurveX: -2,
+    leanX: -5,
+    barkPrimary: pal.rockBasalt,
+    barkSecondary: pal.barkDark,
+  });
+  vol.box(9, 37, 15, 10, 40, 15, pal.mossRustRed);
+  stampAlpineTrunk(vol, 16, 15, 4, 35, 1.5, pal, {
+    midCurveX: 3,
+    leanX: 6,
+    barkPrimary: pal.barkDark,
+    barkSecondary: pal.barkMid,
+  });
+  stampSnowLayeredBough(vol, 21, 24, 15, 5, pal, { snowHeavy: true, trunkX: 19, trunkZ: 15 });
+  stampSnowLayeredBough(vol, 22, 34, 15, 5, pal, { snowHeavy: true, trunkX: 22, trunkZ: 15 });
+  vol.box(21, 36, 14, 23, 39, 16, pal.snowFresh);
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 /* ============================================================================
- * Group 2: 12 Cold-Heath Dwarf Shrubs, Permafrost Mosses & Alpine Wildflowers
- * (All category: 'flora', drawCalls = 1, maxVertices <= 2400, distinctColors >= 12)
+ * Group 2: 12 Cold-Heath Dwarf Shrubs, Mosses & Alpine Wildflowers (0.024 - 0.030m)
+ * Strict flora vertex cap: 850 <= vertexCount <= 2400, drawCalls = 1
  * ========================================================================== */
 
 function sculptSnowRedberryShrub(vol, pal) {
-  stampAlpineGroundPad(vol, 7, 7, 5, 5, pal, 201);
-  vol.box(6, 1, 6, 8, 3, 8, pal.barkDark);
-  stampSnowLayeredBough(vol, 7, 3, 7, 4, pal, { snowHeavy: false });
-  for (const [bx, by, bz] of [[4, 3, 7], [10, 3, 7], [7, 3, 4], [7, 3, 10], [5, 4, 5], [9, 4, 9]]) {
+  const cx = 12;
+  const cz = 12;
+  stampAlpineGroundPad(vol, cx, cz, 8, 8, pal, 201);
+  for (const [dx, dz, topY] of [[-3, -1, 7], [3, -1, 8], [0, 3, 7], [0, 0, 10]]) {
+    vol.sculptTaperedSpine(
+      [
+        { x: cx, y: 1, z: cz, r: 1.15, color: pal.barkDark },
+        { x: cx + dx, y: topY, z: cz + dz, r: 1.05, color: pal.barkMid },
+      ],
+      { stepsPerSeg: 10, matKey: 1 }
+    );
+    stampSnowLayeredBough(vol, cx + dx, topY, cz + dz, 3, pal, { snowHeavy: false });
+  }
+  for (const [bx, by, bz] of [[7, 7, 11], [17, 8, 11], [12, 7, 17], [10, 10, 10], [14, 10, 14], [12, 9, 8]]) {
     vol.set(bx, by, bz, pal.berryCrimson);
   }
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptHighlandRhododendron(vol, pal) {
-  stampAlpineGroundPad(vol, 7, 7, 5, 5, pal, 202);
-  vol.box(6, 1, 6, 8, 3, 8, pal.barkMid);
-  stampSnowLayeredBough(vol, 7, 2, 7, 4, pal, { snowHeavy: false });
-  for (const [fx, fy, fz, c] of [
-    [5, 4, 6, pal.flowerViolet], [9, 4, 7, pal.berryCrimson],
-    [7, 4, 5, pal.flowerViolet], [7, 4, 9, pal.berryCrimson],
-    [6, 4, 7, pal.flowerViolet],
-  ]) {
-    vol.set(fx, fy, fz, c);
+  const cx = 12;
+  const cz = 12;
+  stampAlpineGroundPad(vol, cx, cz, 8, 8, pal, 202);
+  const clusters = [
+    [-3, -2, 6, pal.flowerViolet],
+    [3, -1, 7, pal.berryCrimson],
+    [0, 3, 6, pal.flowerViolet],
+    [0, 0, 8, pal.berryCrimson],
+  ];
+  for (const [dx, dz, cy, bloomCol] of clusters) {
+    vol.box(cx - 1, 1, cz - 1, cx + 1, cy, cz + 1, pal.barkMid);
+    vol.ellipsoid(cx + dx, cy, cz + dz, 3.1, 1.6, 3.0, (_x, y) => (y > cy ? pal.needleBright : pal.needleMid), 1);
+    vol.box(cx + dx - 1, cy + 1, cz + dz - 1, cx + dx + 1, cy + 2, cz + dz + 1, bloomCol);
+    vol.set(cx + dx, cy + 2, cz + dz, pal.sulfurGold);
   }
+  vol.box(8, 6, 9, 9, 6, 10, pal.snowFresh);
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptEdelweissTuft(vol, pal) {
-  stampAlpineGroundPad(vol, 7, 7, 5, 5, pal, 203);
-  stampWeatheredRockBlock(vol, 4, 0, 5, 6, 2, 8, pal);
-  for (const [sx, sz, h] of [[7, 7, 5], [9, 6, 4], [6, 9, 4]]) {
+  const cx = 12;
+  const cz = 12;
+  stampAlpineGroundPad(vol, cx, cz, 8, 8, pal, 203);
+  stampWeatheredRockBlock(vol, 5, 0, 7, 10, 4, 13, pal);
+  for (const [sx, sz, h] of [[12, 12, 12], [16, 10, 10], [11, 16, 9]]) {
     vol.box(sx, 1, sz, sx, h, sz, pal.sageFrost);
-    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      vol.set(sx + dx, h, sz + dz, pal.snowFresh);
-    }
+    vol.sculptThinMembrane(
+      { x: sx, y: 2, z: sz },
+      { x: sx + 2, y: 5, z: sz + 1 },
+      { x: sx + 3, y: 4, z: sz + 1 },
+      { color: pal.sageFrost, edgeColor: pal.frostRime, thickness: 1, steps: 6, matKey: 1 }
+    );
+    vol.box(sx - 2, h, sz, sx + 2, h, sz, pal.snowFresh);
+    vol.box(sx, h, sz - 2, sx, h, sz + 2, pal.snowFresh);
+    vol.set(sx - 1, h, sz - 1, pal.birchCream);
+    vol.set(sx + 1, h, sz + 1, pal.birchCream);
     vol.set(sx, h + 1, sz, pal.sulfurGold);
   }
-  vol.set(8, 1, 8, pal.barkDark);
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptTundraPurpleHeather(vol, pal) {
-  stampAlpineGroundPad(vol, 7, 7, 5, 5, pal, 204);
-  for (let dz = -4; dz <= 4; dz += 1) {
-    for (let dx = -4; dx <= 4; dx += 1) {
-      if (Math.abs(dx) + Math.abs(dz) > 6) continue;
-      const vx = 7 + dx;
-      const vz = 7 + dz;
-      const h = hashAlp3(vx, 2, vz, 204) % 4;
-      vol.set(vx, 1, vz, (dx + dz) % 2 === 0 ? pal.barkDark : pal.needleMid);
-      vol.set(vx, 2, vz, h === 0 ? pal.snowFresh : (h === 1 ? pal.berryCrimson : pal.flowerViolet));
-      if (h === 2) vol.set(vx, 3, vz, pal.flowerViolet);
-    }
+  const cx = 12;
+  const cz = 12;
+  stampAlpineGroundPad(vol, cx, cz, 8, 8, pal, 204);
+  const mounds = [
+    [cx - 3, 2, cz - 2, 3.8, 2.0, 3.6, pal.flowerViolet],
+    [cx + 3, 2, cz - 1, 3.6, 2.0, 3.4, pal.berryCrimson],
+    [cx, 2, cz + 3, 3.8, 2.1, 3.6, pal.flowerViolet],
+    [cx, 4, cz, 3.2, 2.0, 3.2, pal.flowerViolet],
+  ];
+  for (const [mx, my, mz, rx, ry, rz, topCol] of mounds) {
+    vol.ellipsoid(mx, my, mz, rx, ry, rz, (_x, vy) => (vy <= 1 ? pal.needleMid : topCol), 1);
   }
+  for (const [sx, sz, h] of [[10, 11, 7], [12, 12, 8], [15, 11, 7], [12, 15, 7]]) {
+    vol.box(sx, 2, sz, sx, h, sz, pal.flowerViolet);
+    vol.set(sx, h + 1, sz, pal.snowFresh);
+  }
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptHighlandRedMossMeadow(vol, pal) {
-  stampAlpineGroundPad(vol, 8, 8, 6, 6, pal, 205);
-  for (let dz = -5; dz <= 5; dz += 1) {
-    for (let dx = -5; dx <= 5; dx += 1) {
-      if (Math.abs(dx) + Math.abs(dz) > 7) continue;
-      const vx = 8 + dx;
-      const vz = 8 + dz;
-      const h = hashAlp3(vx, 1, vz, 205) % 6;
-      const col =
-        h <= 1 ? pal.mossRustRed : h === 2 ? pal.mossTender : h === 3 ? pal.lichenOchre : h === 4 ? pal.snowFresh : pal.barkMid;
-      vol.set(vx, 1, vz, col);
-      if (h === 0) vol.set(vx, 2, vz, pal.mossRustRed);
-    }
+  const cx = 12;
+  const cz = 12;
+  stampAlpineGroundPad(vol, cx, cz, 9, 9, pal, 205);
+  stampWeatheredRockBlock(vol, 5, 0, 6, 11, 4, 12, pal);
+  const hummocks = [
+    [cx + 2, 2, cz + 1, 4.4, 2.0, 4.2, pal.mossRustRed],
+    [cx - 2, 2, cz + 3, 4.0, 1.8, 3.6, pal.mossTender],
+    [cx + 3, 2, cz - 3, 3.8, 1.8, 3.6, pal.lichenOchre],
+  ];
+  for (const [hx, hy, hz, rx, ry, rz, cMain] of hummocks) {
+    vol.ellipsoid(hx, hy, hz, rx, ry, rz, (_x, vy) => (vy >= hy ? cMain : pal.mossGreen), 1);
   }
-  stampWeatheredRockBlock(vol, 5, 0, 5, 7, 2, 7, pal);
+  for (const [sx, sz, topY] of [[13, 13, 6], [15, 14, 5], [11, 15, 5]]) {
+    vol.box(sx, 2, sz, sx, topY, sz, pal.lichenOchre);
+    vol.set(sx, topY + 1, sz, pal.berryCrimson);
+  }
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptHardyThornScrub(vol, pal) {
-  stampAlpineGroundPad(vol, 7, 7, 5, 5, pal, 206);
-  for (const [bx, bz] of [[5, 6], [9, 6], [7, 9], [7, 5]]) {
-    vol.box(bx, 1, bz, 7, 3, 7, (vx, vy, vz) => (((vx + vy + vz) & 1) === 0 ? pal.barkDark : pal.barkMid));
+  const cx = 12;
+  const cz = 12;
+  stampAlpineGroundPad(vol, cx, cz, 8, 8, pal, 206);
+  for (const [dx, dz, topY] of [[-4, -3, 7], [4, -2, 8], [-3, 4, 7], [4, 3, 7]]) {
+    vol.sculptTaperedSpine(
+      [
+        { x: cx, y: 1, z: cz, r: 1.2, color: pal.barkDark },
+        { x: cx + dx, y: topY, z: cz + dz, r: 1.0, color: pal.tussockStraw },
+      ],
+      { stepsPerSeg: 10, matKey: 1 }
+    );
   }
-  vol.box(5, 3, 5, 9, 3, 9, (vx, _y, vz) => (((vx + vz) % 3 === 0) ? pal.needleShadow : pal.tussockStraw));
-  vol.box(6, 4, 6, 8, 4, 8, pal.snowPacked);
-  vol.set(5, 3, 7, pal.berryCrimson);
-  vol.set(9, 3, 7, pal.berryCrimson);
+  vol.box(cx - 4, 6, cz - 4, cx + 4, 7, cz + 4, pal.barkMid);
+  vol.box(cx - 3, 8, cz - 3, cx + 3, 8, cz + 3, pal.snowPacked);
+  vol.box(cx - 2, 9, cz - 2, cx + 2, 9, cz + 2, pal.snowFresh);
+  for (const [bx, by, bz] of [[8, 7, 10], [16, 7, 11], [10, 7, 16], [15, 7, 15]]) {
+    vol.set(bx, by, bz, pal.berryCrimson);
+  }
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptIceedgeGlobeflower(vol, pal) {
-  stampAlpineGroundPad(vol, 7, 7, 5, 5, pal, 207);
-  vol.box(4, 1, 4, 7, 1, 6, pal.icePale);
-  vol.set(5, 1, 5, pal.iceDeepBlue);
-  for (const [fx, fz, h] of [[8, 8, 5], [10, 7, 4], [7, 10, 4], [8, 6, 3]]) {
-    vol.box(fx, 1, fz, fx, h - 1, fz, pal.mossGreen);
-    vol.set(fx - 1, 2, fz, pal.mossTender);
-    vol.set(fx, h, fz, pal.sulfurGold);
-    vol.set(fx, h, fz + 1, pal.thermalGlow);
+  const cx = 12;
+  const cz = 12;
+  stampAlpineGroundPad(vol, cx, cz, 8, 8, pal, 207);
+  vol.box(6, 1, 8, 10, 2, 13, pal.iceDeepBlue);
+  vol.box(7, 3, 9, 9, 3, 12, pal.icePale);
+  vol.ellipsoid(13, 2, 13, 3.8, 1.5, 3.6, pal.mossGreen, 1);
+  for (const [fx, fz, h] of [[13, 13, 12], [16, 11, 10], [11, 16, 10]]) {
+    vol.box(fx, 2, fz, fx, h - 1, fz, pal.mossTender);
+    vol.box(fx - 1, h - 1, fz - 1, fx + 1, h + 1, fz + 1, pal.sulfurGold);
+    vol.set(fx, h + 1, fz, pal.thermalGlow);
   }
-  vol.set(9, 1, 9, pal.barkDark);
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptCreviceSnowLotus(vol, pal) {
-  stampAlpineGroundPad(vol, 7, 7, 5, 5, pal, 208);
-  stampWeatheredRockBlock(vol, 3, 0, 5, 6, 3, 9, pal);
-  stampWeatheredRockBlock(vol, 8, 0, 5, 11, 3, 9, pal);
-  // Translucent pale-green snow-lotus bracts cradling dark violet-crimson core in rock cleft
-  vol.box(6, 1, 6, 8, 2, 8, pal.mossTender);
-  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]]) {
-    vol.set(7 + dx, 3, 7 + dz, pal.birchWhite);
-    vol.set(7 + dx, 4, 7 + dz, pal.mossTender);
+  const cx = 12;
+  const cz = 12;
+  stampAlpineGroundPad(vol, cx, cz, 8, 8, pal, 208);
+  stampWeatheredRockBlock(vol, 4, 0, 7, 9, 7, 17, pal);
+  stampWeatheredRockBlock(vol, 15, 0, 7, 20, 7, 17, pal);
+  vol.box(cx - 2, 1, cz - 2, cx + 2, 3, cz + 2, pal.mossTender);
+  for (const [dx, dz] of [[3, 0], [-3, 0], [0, 3], [0, -3]]) {
+    vol.sculptThinMembrane(
+      { x: cx, y: 2, z: cz },
+      { x: cx + dx, y: 6, z: cz + dz },
+      { x: cx + Math.sign(dx) * 2, y: 10, z: cz + Math.sign(dz) * 2 },
+      { color: pal.birchCream, edgeColor: pal.mossTender, thickness: 1, steps: 8, matKey: 1 }
+    );
   }
-  vol.box(7, 3, 7, 7, 5, 7, pal.flowerViolet);
-  vol.set(7, 5, 7, pal.barkDark);
+  vol.box(cx - 1, 4, cz - 1, cx + 1, 8, cz + 1, pal.flowerViolet);
+  vol.set(cx, 9, cz, pal.barkLenticel);
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptFrostleafLingonberry(vol, pal) {
-  stampAlpineGroundPad(vol, 7, 7, 5, 5, pal, 209);
-  for (let dz = -4; dz <= 4; dz += 1) {
-    for (let dx = -4; dx <= 4; dx += 1) {
-      if (Math.abs(dx) + Math.abs(dz) > 6) continue;
-      const vx = 7 + dx;
-      const vz = 7 + dz;
-      const h = hashAlp3(vx, 1, vz, 209) % 5;
-      vol.set(vx, 1, vz, h === 0 ? pal.barkDark : (h <= 2 ? pal.needleMid : pal.mossRustRed));
-      if (h === 1) vol.set(vx, 2, vz, pal.berryCrimson);
-      else if (h === 3) vol.set(vx, 2, vz, pal.snowFresh);
-      else if (h === 4) vol.set(vx, 2, vz, pal.flowerViolet);
-    }
+  const cx = 12;
+  const cz = 12;
+  stampAlpineGroundPad(vol, cx, cz, 8, 8, pal, 209);
+  const mats = [
+    [cx - 2, 2, cz - 2, 3.8, 1.8, 3.6, pal.needleSpruce],
+    [cx + 3, 2, cz + 1, 3.8, 1.8, 3.6, pal.mossRustRed],
+    [cx, 2, cz + 3, 3.6, 1.8, 3.4, pal.needleMid],
+  ];
+  for (const [mx, my, mz, rx, ry, rz, leafCol] of mats) {
+    vol.ellipsoid(mx, my, mz, rx, ry, rz, (_x, vy) => (vy <= 1 ? pal.barkDark : leafCol), 1);
   }
+  for (const [bx, by, bz] of [[9, 4, 10], [15, 4, 13], [12, 4, 11], [11, 4, 15]]) {
+    vol.box(bx, by, bz, bx + 1, by, bz, pal.berryCrimson);
+  }
+  vol.box(9, 4, 8, 11, 4, 9, pal.snowFresh);
+  vol.set(14, 4, 15, pal.flowerViolet);
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptCreepingAlpineJuniper(vol, pal) {
-  stampAlpineGroundPad(vol, 8, 7, 6, 5, pal, 210);
-  stampWeatheredRockBlock(vol, 3, 0, 5, 6, 3, 9, pal);
-  vol.box(6, 1, 6, 12, 1, 8, pal.barkMid);
-  stampSnowLayeredBough(vol, 9, 2, 7, 4, pal, { snowHeavy: true });
-  vol.set(11, 2, 5, pal.flowerViolet);
-  vol.set(12, 2, 8, pal.iceDeepBlue);
+  stampAlpineGroundPad(vol, 13, 12, 9, 8, pal, 210);
+  stampWeatheredRockBlock(vol, 4, 0, 7, 10, 6, 17, pal);
+  vol.sculptTaperedSpine(
+    [
+      { x: 9, y: 3, z: 12, r: 1.25, color: pal.barkDark },
+      { x: 19, y: 2, z: 12, r: 1.05, color: pal.barkMid },
+    ],
+    { stepsPerSeg: 12, matKey: 1 }
+  );
+  stampSnowLayeredBough(vol, 14, 4, 12, 4, pal, { snowHeavy: true });
+  stampSnowLayeredBough(vol, 19, 3, 12, 3, pal, { snowHeavy: true });
+  for (const [bx, by, bz] of [[16, 4, 9], [20, 3, 10], [15, 4, 15]]) {
+    vol.set(bx, by, bz, pal.flowerViolet);
+    vol.set(bx, by + 1, bz, pal.iceDeepBlue);
+  }
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptColdwindTussockGrass(vol, pal) {
-  stampAlpineGroundPad(vol, 7, 7, 5, 5, pal, 211);
-  vol.box(5, 1, 5, 9, 1, 9, pal.barkDark);
-  for (const [gx, gz, h] of [[5, 6, 5], [7, 5, 6], [8, 7, 5], [6, 8, 4], [9, 9, 4], [6, 6, 5]]) {
-    for (let y = 2; y <= h; y += 1) {
-      const windShift = y >= 4 ? 1 : 0;
-      if (y === 4) vol.set(gx, 4, gz, pal.larchGold);
-      vol.set(gx + windShift, y, gz, (y & 1) === 0 ? pal.tussockStraw : pal.larchGold);
-    }
+  const cx = 12;
+  const cz = 12;
+  stampAlpineGroundPad(vol, cx, cz, 8, 8, pal, 211);
+  vol.ellipsoid(cx, 2, cz, 3.8, 1.8, 3.6, (_x, vy) => (vy <= 1 ? pal.barkDark : pal.larchGold), 1);
+  const blades = [
+    [-2, -2, 13, 5],
+    [-1, 0, 15, 6],
+    [-2, 2, 12, 5],
+    [1, -2, 14, 5],
+    [1, 2, 13, 5],
+  ];
+  for (let i = 0; i < blades.length; i += 1) {
+    const [ox, oz, h, driftX] = blades[i];
+    const colA = (i & 1) === 0 ? pal.tussockStraw : pal.larchGold;
+    vol.sculptThinMembrane(
+      { x: cx + ox, y: 2, z: cz + oz },
+      { x: cx + ox + Math.round(driftX * 0.45), y: Math.round(h * 0.7), z: cz + oz },
+      { x: cx + ox + driftX, y: h, z: cz + oz },
+      { color: colA, edgeColor: pal.larchSunGold, thickness: 1, steps: 10, matKey: 1 }
+    );
   }
-  vol.set(4, 1, 7, pal.rockBasalt);
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptSnowmeltGreenMossPad(vol, pal) {
-  stampAlpineGroundPad(vol, 8, 8, 6, 6, pal, 212);
-  for (let dz = -4; dz <= 4; dz += 1) {
-    for (let dx = -4; dx <= 4; dx += 1) {
-      if (Math.abs(dx) + Math.abs(dz) > 6) continue;
-      const vx = 8 + dx;
-      const vz = 8 + dz;
-      const h = hashAlp3(vx, 2, vz, 212) % 5;
-      vol.set(vx, 1, vz, h <= 1 ? pal.mossTender : h === 2 ? pal.mossGreen : h === 3 ? pal.sulfurGold : pal.barkDark);
-      if (Math.abs(dx) + Math.abs(dz) <= 3) {
-        vol.set(vx, 2, vz, (h & 1) === 0 ? pal.mossTender : pal.mossGreen);
-      }
-    }
+  const cx = 12;
+  const cz = 12;
+  stampAlpineGroundPad(vol, cx, cz, 9, 9, pal, 212);
+  vol.box(6, 1, 7, 10, 2, 11, pal.icePale);
+  const cushions = [
+    [cx + 1, 2, cz + 1, 4.6, 2.2, 4.4, pal.mossTender],
+    [cx - 3, 2, cz + 3, 3.4, 1.8, 3.2, pal.mossGreen],
+    [cx + 3, 2, cz - 3, 3.4, 1.8, 3.2, pal.sulfurGold],
+  ];
+  for (const [mx, my, mz, rx, ry, rz, cTop] of cushions) {
+    vol.ellipsoid(mx, my, mz, rx, ry, rz, (_x, vy) => (vy >= my ? cTop : pal.mossGreen), 1);
   }
-  vol.set(11, 1, 8, pal.icePale);
+  for (const [sx, sz, h] of [[13, 13, 6], [15, 12, 5], [11, 14, 5]]) {
+    vol.box(sx, 2, sz, sx, h, sz, pal.sulfurGold);
+    vol.set(sx, h + 1, sz, pal.lichenOchre);
+  }
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 /* ============================================================================
@@ -339,7 +511,7 @@ function sculptSnowmeltGreenMossPad(vol, pal) {
  * ========================================================================== */
 
 const CONIFER_AND_SHRUB_SPECS = [
-  // --- Group 1: 10 Alpine Snowline Conifers & Wind-Sculpted Pines ---
+  // --- Group 1: 10 Alpine Snowline Conifers & Wind-Sculpted Pines (voxelSize: 0.048-0.050m) ---
   {
     id: 'c10_alp_heavy_snow_tower_fir',
     name: '厚雪塔冷杉',
@@ -347,10 +519,10 @@ const CONIFER_AND_SHRUB_SPECS = [
     lore: '五层伞状枝叶上覆厚实白雪而下垂深绿松针，树根紧扣覆霜板岩，抵御铁荆山口彻骨北风。',
     category: 'biome_wonder',
     isSolid: true,
-    voxelSize: 0.16,
-    sx: 25, sy: 31, sz: 25,
+    voxelSize: 0.05,
+    sx: 32, sy: 50, sz: 32,
     declaredPrimitives: 140,
-    declaredVertices: 9500,
+    declaredVertices: 4800,
     rarityTier: 1,
     familyId: 'fam_c10_alpine_conifer',
     appearanceSignature: 'five_tier_white_snow_over_deep_fir_green',
@@ -365,10 +537,10 @@ const CONIFER_AND_SHRUB_SPECS = [
     lore: '虬曲灰褐主干自风化岩缝斜探而出，平展侧枝积满新雪，常为攀越陡崖的行商指引山道。',
     category: 'biome_wonder',
     isSolid: true,
-    voxelSize: 0.16,
-    sx: 26, sy: 24, sz: 24,
+    voxelSize: 0.05,
+    sx: 34, sy: 42, sz: 32,
     declaredPrimitives: 120,
-    declaredVertices: 8500,
+    declaredVertices: 4800,
     rarityTier: 2,
     familyId: 'fam_c10_alpine_conifer',
     appearanceSignature: 'cliff_leaning_pine_flat_snow_boughs',
@@ -383,10 +555,10 @@ const CONIFER_AND_SHRUB_SPECS = [
     lore: '挺拔树冠披挂晶莹白霜，上层积雪与下层灰绿银针分明交错，树皮皴裂间嵌有暗绿地衣。',
     category: 'biome_wonder',
     isSolid: true,
-    voxelSize: 0.16,
-    sx: 23, sy: 32, sz: 23,
+    voxelSize: 0.05,
+    sx: 30, sy: 50, sz: 30,
     declaredPrimitives: 135,
-    declaredVertices: 9500,
+    declaredVertices: 4800,
     rarityTier: 1,
     familyId: 'fam_c10_alpine_conifer',
     appearanceSignature: 'rime_icicle_silver_green_spruce_spire',
@@ -401,10 +573,10 @@ const CONIFER_AND_SHRUB_SPECS = [
     lore: '顺应高原盛行寒风向一侧倾斜生长，金褐余针与枝头薄雪相映，裸露盘根牢锁冻土碎石。',
     category: 'biome_wonder',
     isSolid: true,
-    voxelSize: 0.16,
-    sx: 24, sy: 26, sz: 23,
+    voxelSize: 0.05,
+    sx: 32, sy: 44, sz: 30,
     declaredPrimitives: 120,
-    declaredVertices: 8200,
+    declaredVertices: 4800,
     rarityTier: 1,
     familyId: 'fam_c10_alpine_conifer',
     appearanceSignature: 'wind_swept_amber_larch_under_snow_cap',
@@ -419,10 +591,10 @@ const CONIFER_AND_SHRUB_SPECS = [
     lore: '同根并立的双株墨黑松干在厚雪重压下微弯相依，层叠针簇托着洁白雪帽与冰晶细挂。',
     category: 'biome_wonder',
     isSolid: true,
-    voxelSize: 0.16,
-    sx: 25, sy: 25, sz: 24,
+    voxelSize: 0.05,
+    sx: 32, sy: 44, sz: 30,
     declaredPrimitives: 125,
-    declaredVertices: 8600,
+    declaredVertices: 4800,
     rarityTier: 1,
     familyId: 'fam_c10_alpine_conifer',
     appearanceSignature: 'twin_dark_bark_trunks_snow_crowned',
@@ -437,10 +609,10 @@ const CONIFER_AND_SHRUB_SPECS = [
     lore: '半枯沧桑老杉仅余下枝吐露墨绿寒针，高处横枝垂满剔透冰凌，树洞内积着松果与干苔。',
     category: 'biome_wonder',
     isSolid: true,
-    voxelSize: 0.16,
-    sx: 23, sy: 27, sz: 23,
+    voxelSize: 0.05,
+    sx: 30, sy: 46, sz: 30,
     declaredPrimitives: 120,
-    declaredVertices: 8200,
+    declaredVertices: 4800,
     rarityTier: 1,
     familyId: 'fam_c10_alpine_conifer',
     appearanceSignature: 'snag_fir_deadwood_icicles_lower_needles',
@@ -455,10 +627,10 @@ const CONIFER_AND_SHRUB_SPECS = [
     lore: '雪线边缘生长的浅白剥皮岳桦被狂风吹塑成低矮曲干，疏枝挂雪，根畔簇拥耐寒红褐苔藓。',
     category: 'biome_wonder',
     isSolid: true,
-    voxelSize: 0.15,
-    sx: 23, sy: 22, sz: 23,
+    voxelSize: 0.048,
+    sx: 30, sy: 40, sz: 30,
     declaredPrimitives: 115,
-    declaredVertices: 7800,
+    declaredVertices: 4800,
     rarityTier: 1,
     familyId: 'fam_c10_alpine_conifer',
     appearanceSignature: 'peeling_pale_bark_gnarled_timberline_birch',
@@ -473,10 +645,10 @@ const CONIFER_AND_SHRUB_SPECS = [
     lore: '密实鳞叶凝聚成厚重深翠树冠，顶端覆着皑皑白雪，暗红树皮坚硬耐寒，常见于霜关古道。',
     category: 'biome_wonder',
     isSolid: true,
-    voxelSize: 0.16,
-    sx: 21, sy: 28, sz: 21,
+    voxelSize: 0.05,
+    sx: 28, sy: 46, sz: 28,
     declaredPrimitives: 120,
-    declaredVertices: 8200,
+    declaredVertices: 4800,
     rarityTier: 1,
     familyId: 'fam_c10_alpine_conifer',
     appearanceSignature: 'dense_columnar_cypress_snow_crest',
@@ -491,10 +663,10 @@ const CONIFER_AND_SHRUB_SPECS = [
     lore: '夜雾凝华在苍绿松枝表层结满洁白雾凇，朝霞映照下宛若琼枝玉叶，枝底仍露深翠针簇。',
     category: 'biome_wonder',
     isSolid: true,
-    voxelSize: 0.16,
-    sx: 25, sy: 26, sz: 25,
+    voxelSize: 0.05,
+    sx: 32, sy: 42, sz: 32,
     declaredPrimitives: 130,
-    declaredVertices: 9200,
+    declaredVertices: 4800,
     rarityTier: 2,
     familyId: 'fam_c10_alpine_conifer',
     appearanceSignature: 'crystalline_hoarfrost_over_jade_pine_boughs',
@@ -509,10 +681,10 @@ const CONIFER_AND_SHRUB_SPECS = [
     lore: '矗立裸岩山脊的古松曾遭雷火劈裂焦黑半干，残存侧冠依旧顶雪苍翠，根底散落灰白碎石。',
     category: 'biome_wonder',
     isSolid: true,
-    voxelSize: 0.16,
-    sx: 25, sy: 25, sz: 23,
+    voxelSize: 0.05,
+    sx: 32, sy: 44, sz: 30,
     declaredPrimitives: 120,
-    declaredVertices: 8400,
+    declaredVertices: 4800,
     rarityTier: 2,
     familyId: 'fam_c10_alpine_conifer',
     appearanceSignature: 'charred_split_trunk_with_snowladen_side_crown',
@@ -521,7 +693,7 @@ const CONIFER_AND_SHRUB_SPECS = [
     sculptFn: sculptRidgeLightningPine,
   },
 
-  // --- Group 2: 12 Cold-Heath Dwarf Shrubs, Permafrost Mosses & Alpine Wildflowers ---
+  // --- Group 2: 12 Cold-Heath Dwarf Shrubs, Permafrost Mosses & Alpine Wildflowers (0.024-0.030m) ---
   {
     id: 'c10_alp_snow_redberry_shrub',
     name: '雪地红果灌',
@@ -529,10 +701,10 @@ const CONIFER_AND_SHRUB_SPECS = [
     lore: '低矮交错的暗褐枝条顶着零星白雪，深绿革质叶片间缀满鲜红浆果，是寒冬飞鸟的口粮。',
     category: 'flora',
     isSolid: false,
-    voxelSize: 0.09,
-    sx: 15, sy: 8, sz: 15,
+    voxelSize: 0.028,
+    sx: 24, sy: 15, sz: 24,
     declaredPrimitives: 34,
-    declaredVertices: 2200,
+    declaredVertices: 2400,
     rarityTier: 0,
     familyId: 'fam_c10_alpine_understory',
     appearanceSignature: 'crimson_winter_berries_under_snow_tufts',
@@ -547,10 +719,10 @@ const CONIFER_AND_SHRUB_SPECS = [
     lore: '贴地丛生的厚实墨绿叶簇半掩于残雪之中，枝顶盛放粉紫与绯红花团，点亮荒凉碎石山坡。',
     category: 'flora',
     isSolid: false,
-    voxelSize: 0.09,
-    sx: 15, sy: 8, sz: 15,
+    voxelSize: 0.028,
+    sx: 24, sy: 14, sz: 24,
     declaredPrimitives: 36,
-    declaredVertices: 2200,
+    declaredVertices: 2400,
     rarityTier: 1,
     familyId: 'fam_c10_alpine_understory',
     appearanceSignature: 'violet_crimson_rhododendron_blooms_in_snow',
@@ -565,10 +737,10 @@ const CONIFER_AND_SHRUB_SPECS = [
     lore: '覆满银白细绒的星状花瓣簇拥着鹅黄花蕊，扎根覆霜灰岩浅土，在凛冽高寒山风中挺立。',
     category: 'flora',
     isSolid: false,
-    voxelSize: 0.08,
-    sx: 15, sy: 9, sz: 15,
+    voxelSize: 0.024,
+    sx: 24, sy: 16, sz: 24,
     declaredPrimitives: 32,
-    declaredVertices: 2100,
+    declaredVertices: 2400,
     rarityTier: 2,
     familyId: 'fam_c10_alpine_understory',
     appearanceSignature: 'star_shaped_white_petals_golden_stamens',
@@ -583,10 +755,10 @@ const CONIFER_AND_SHRUB_SPECS = [
     lore: '细密紫红花穗铺满耐寒矮灌枝头，叶隙残留细碎霜粒，根部与灰绿冻土地衣紧密交织成片。',
     category: 'flora',
     isSolid: false,
-    voxelSize: 0.09,
-    sx: 15, sy: 7, sz: 15,
+    voxelSize: 0.028,
+    sx: 24, sy: 12, sz: 24,
     declaredPrimitives: 34,
-    declaredVertices: 2200,
+    declaredVertices: 2400,
     rarityTier: 0,
     familyId: 'fam_c10_alpine_understory',
     appearanceSignature: 'purple_heather_carpet_with_frost_granules',
@@ -601,10 +773,10 @@ const CONIFER_AND_SHRUB_SPECS = [
     lore: '湿冷融雪浸润出锈红与翠绿交错的厚实苔藓草甸，边缘散落浅灰砾石与零星未化的白雪斑。',
     category: 'flora',
     isSolid: false,
-    voxelSize: 0.1,
-    sx: 17, sy: 6, sz: 17,
+    voxelSize: 0.03,
+    sx: 24, sy: 10, sz: 24,
     declaredPrimitives: 36,
-    declaredVertices: 2200,
+    declaredVertices: 2400,
     rarityTier: 0,
     familyId: 'fam_c10_alpine_understory',
     appearanceSignature: 'rust_red_and_emerald_moss_patchwork',
@@ -619,10 +791,10 @@ const CONIFER_AND_SHRUB_SPECS = [
     lore: '灰褐硬刺密布的贴地灌木抱团抵御风雪，枝端残留暗红干果，顶面覆着一层被风吹平的硬雪。',
     category: 'flora',
     isSolid: false,
-    voxelSize: 0.09,
-    sx: 15, sy: 7, sz: 15,
+    voxelSize: 0.028,
+    sx: 24, sy: 12, sz: 24,
     declaredPrimitives: 32,
-    declaredVertices: 2100,
+    declaredVertices: 2400,
     rarityTier: 0,
     familyId: 'fam_c10_alpine_understory',
     appearanceSignature: 'interlocked_brown_thorns_windpacked_snow_crust',
@@ -637,10 +809,10 @@ const CONIFER_AND_SHRUB_SPECS = [
     lore: '紧邻融冰水洼生长的翠绿掌状叶丛，托起明黄饱满的花朵，与周遭蓝白残冰形成鲜明冷暖对比。',
     category: 'flora',
     isSolid: false,
-    voxelSize: 0.08,
-    sx: 15, sy: 8, sz: 15,
+    voxelSize: 0.024,
+    sx: 24, sy: 16, sz: 24,
     declaredPrimitives: 34,
-    declaredVertices: 2100,
+    declaredVertices: 2400,
     rarityTier: 1,
     familyId: 'fam_c10_alpine_understory',
     appearanceSignature: 'bright_gold_blossoms_beside_blue_melt_ice',
@@ -655,10 +827,10 @@ const CONIFER_AND_SHRUB_SPECS = [
     lore: '层叠半透淡绿苞叶自积雪玄武岩裂隙间舒展，包裹紫褐花心，周边岩石斑驳着霜白与黄绿地衣。',
     category: 'flora',
     isSolid: false,
-    voxelSize: 0.08,
-    sx: 15, sy: 8, sz: 15,
+    voxelSize: 0.024,
+    sx: 24, sy: 14, sz: 24,
     declaredPrimitives: 36,
-    declaredVertices: 2200,
+    declaredVertices: 2400,
     rarityTier: 2,
     familyId: 'fam_c10_alpine_understory',
     appearanceSignature: 'pale_jade_bracts_violet_core_in_basalt_cleft',
@@ -673,10 +845,10 @@ const CONIFER_AND_SHRUB_SPECS = [
     lore: '经霜染成紫红与深绿的越橘矮丛伏地蔓延，薄雪缝隙里露出成串暗红酸果与潮湿腐殖黑土。',
     category: 'flora',
     isSolid: false,
-    voxelSize: 0.09,
-    sx: 15, sy: 6, sz: 15,
+    voxelSize: 0.028,
+    sx: 24, sy: 10, sz: 24,
     declaredPrimitives: 34,
-    declaredVertices: 2200,
+    declaredVertices: 2400,
     rarityTier: 1,
     familyId: 'fam_c10_alpine_understory',
     appearanceSignature: 'russet_purple_leaves_tart_red_lingonberries',
@@ -691,10 +863,10 @@ const CONIFER_AND_SHRUB_SPECS = [
     lore: '紧贴斜坡岩石横向匍匐生长的苍翠矮柏，上层针叶积着白雪条带，枝底隐现蓝紫粉霜球果。',
     category: 'flora',
     isSolid: false,
-    voxelSize: 0.09,
-    sx: 17, sy: 7, sz: 15,
+    voxelSize: 0.028,
+    sx: 26, sy: 12, sz: 24,
     declaredPrimitives: 38,
-    declaredVertices: 2300,
+    declaredVertices: 2400,
     rarityTier: 1,
     familyId: 'fam_c10_alpine_understory',
     appearanceSignature: 'prostrate_evergreen_mat_with_snow_ribbons',
@@ -709,10 +881,10 @@ const CONIFER_AND_SHRUB_SPECS = [
     lore: '成簇枯黄与浅褐的高原茅草顺风倒伏在冻土小丘上，草根夹杂残雪与灰绿苔斑，野趣苍凉。',
     category: 'flora',
     isSolid: false,
-    voxelSize: 0.09,
-    sx: 15, sy: 8, sz: 15,
+    voxelSize: 0.026,
+    sx: 24, sy: 18, sz: 24,
     declaredPrimitives: 30,
-    declaredVertices: 2000,
+    declaredVertices: 2400,
     rarityTier: 0,
     familyId: 'fam_c10_alpine_understory',
     appearanceSignature: 'golden_straw_tussock_blades_leaning_downwind',
@@ -727,10 +899,10 @@ const CONIFER_AND_SHRUB_SPECS = [
     lore: '向阳碎石间初融雪水滋养出绒毯般的嫩绿与金绿苔垫，边缘尚留白雪薄壳与湿润暗褐泥土。',
     category: 'flora',
     isSolid: false,
-    voxelSize: 0.09,
-    sx: 17, sy: 6, sz: 17,
+    voxelSize: 0.028,
+    sx: 24, sy: 10, sz: 24,
     declaredPrimitives: 32,
-    declaredVertices: 2100,
+    declaredVertices: 2400,
     rarityTier: 0,
     familyId: 'fam_c10_alpine_understory',
     appearanceSignature: 'velvety_lime_green_moss_cushion_in_meltwater',

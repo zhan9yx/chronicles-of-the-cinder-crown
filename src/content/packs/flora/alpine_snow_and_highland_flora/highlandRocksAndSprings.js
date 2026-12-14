@@ -1,134 +1,184 @@
 /**
  * @file src/content/packs/flora/alpine_snow_and_highland_flora/highlandRocksAndSprings.js
- * Group 3 (10 species/formations): Highland Crags, Icicle Pillars, Blue-Ice Crevasses,
+ * Group 3 (10 V2 sculpted formations): Highland Crags, Icicle Pillars, Blue-Ice Crevasses,
  * Dwarven Boundary Cairns, Frozen Brook Cascades & Geothermal Hot-Spring Pools
- * (`fam_c10_highland_geology`) for `pack_c10_alpine_snow_and_highland_flora`.
+ * (`fam_c10_highland_geology`, `voxelSize: 0.032-0.035m`, 26-neighbor Baked Vertex AO)
+ * for `pack_c10_alpine_snow_and_highland_flora`.
  *
- * Every formation exposes >= 11 distinct weathered rock, moss, ice, snow, and mineral colors,
- * sits strictly at `bounds.min.y === 0`, and guarantees 6-BFS zero floating voxels.
+ * Strict hygiene: zero Unicode emoji, zero middle-dot chars, zero Mithril, zero smooth primitives.
  */
 
 import {
   MAT_EMISSIVE,
+  polishAlpineCraftGrid,
   stampAlpineGroundPad,
   stampWeatheredRockBlock,
   createAlpineFloraDescriptor,
 } from './alpineVoxelEngine.js';
 
 function sculptRedMossBoulderPile(vol, pal) {
-  stampAlpineGroundPad(vol, 9, 9, 7, 7, pal, 301);
-  stampWeatheredRockBlock(vol, 4, 0, 5, 11, 6, 12, pal);
-  stampWeatheredRockBlock(vol, 10, 0, 7, 15, 4, 13, pal);
-  vol.box(5, 3, 4, 9, 5, 4, pal.mossRustRed);
-  vol.box(11, 2, 6, 13, 3, 6, pal.mossGreen);
-  vol.set(7, 2, 13, pal.barkDark);
+  stampAlpineGroundPad(vol, 13, 13, 10, 10, pal, 301);
+  stampWeatheredRockBlock(vol, 5, 0, 6, 16, 12, 16, pal);
+  stampWeatheredRockBlock(vol, 13, 0, 9, 22, 8, 19, pal);
+  stampWeatheredRockBlock(vol, 8, 0, 14, 15, 6, 21, pal);
+  vol.box(7, 6, 6, 13, 9, 7, pal.mossRustRed);
+  vol.box(15, 4, 9, 20, 6, 10, pal.mossGreen);
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptWindErodedShaleOutcrop(vol, pal) {
-  stampAlpineGroundPad(vol, 9, 9, 7, 6, pal, 302);
-  // Horizontal wind-scoured sedimentary shale ledges with snow & lichen bands
-  stampWeatheredRockBlock(vol, 3, 0, 6, 15, 3, 12, pal);
-  stampWeatheredRockBlock(vol, 4, 4, 7, 13, 6, 11, pal);
-  stampWeatheredRockBlock(vol, 5, 7, 7, 11, 9, 10, pal);
-  vol.box(3, 4, 6, 4, 4, 11, pal.snowFresh);
-  vol.set(14, 1, 8, pal.barkMid);
+  stampAlpineGroundPad(vol, 13, 13, 10, 9, pal, 302);
+  stampWeatheredRockBlock(vol, 4, 0, 7, 22, 6, 19, pal, { taperSteps: 1 });
+  stampWeatheredRockBlock(vol, 6, 6, 8, 20, 11, 17, pal, { taperSteps: 1 });
+  stampWeatheredRockBlock(vol, 8, 11, 9, 17, 16, 15, pal, { taperSteps: 1 });
+  vol.box(4, 7, 8, 7, 7, 17, pal.snowFresh);
+  vol.box(6, 12, 9, 9, 12, 15, pal.snowPacked);
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptIcicleDrapedPillar(vol, pal) {
-  stampAlpineGroundPad(vol, 10, 10, 7, 7, pal, 303);
-  stampWeatheredRockBlock(vol, 7, 0, 7, 13, 19, 13, pal);
-  // Overhanging upper rock shelf crowned with deep snow + hanging pale/deep-blue icicles
-  stampWeatheredRockBlock(vol, 5, 15, 5, 15, 18, 15, pal);
-  for (const [ix, iz, len] of [
-    [5, 5, 5], [15, 5, 6], [5, 15, 6], [15, 15, 4],
-    [10, 5, 5], [5, 10, 4], [15, 10, 5], [10, 15, 6],
-  ]) {
-    vol.box(ix, 15 - len, iz, ix, 14, iz, (len & 1) === 0 ? pal.icePale : pal.iceDeepBlue);
+  const cx = 15;
+  const cz = 15;
+  stampAlpineGroundPad(vol, cx, cz, 10, 10, pal, 303);
+  stampWeatheredRockBlock(vol, 9, 0, 9, 21, 30, 21, pal, { taperSteps: 1, snowCap: false });
+  stampWeatheredRockBlock(vol, 7, 25, 7, 23, 31, 23, pal, { taperSteps: 0, snowCap: true });
+  vol.box(9, 32, 9, 21, 33, 21, pal.snowFresh);
+  const icicles = [
+    [7, 8, 10], [23, 8, 11], [7, 22, 11], [23, 22, 9],
+    [15, 7, 12], [7, 15, 10], [23, 15, 11], [15, 23, 11],
+  ];
+  for (let i = 0; i < icicles.length; i += 1) {
+    const [ix, iz, len] = icicles[i];
+    const col = (i & 1) === 0 ? pal.icePale : pal.iceDeepBlue;
+    vol.box(ix, 25 - len, iz, ix, 24, iz, col);
+    vol.set(ix, 24, iz, pal.frostRime);
   }
-  vol.box(6, 0, 6, 14, 1, 14, (vx, _y, vz) => (vol.get(vx, 1, vz) || pal.icePale));
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptBlueIceCrevasseDrift(vol, pal) {
-  stampAlpineGroundPad(vol, 11, 10, 8, 7, pal, 304);
+  stampAlpineGroundPad(vol, 16, 15, 12, 10, pal, 304);
   // Twin wind-packed snowdrift flanks split by a deep luminous glacial blue-ice fault
-  vol.box(4, 1, 5, 10, 7, 15, (vx, vy) => (vy >= 6 ? pal.snowFresh : ((vx & 1) === 0 ? pal.snowPacked : pal.frostRime)));
-  vol.box(13, 1, 5, 18, 6, 15, (vx, vy) => (vy >= 5 ? pal.snowFresh : ((vx & 1) === 0 ? pal.snowPacked : pal.frostRime)));
-  vol.box(9, 1, 6, 13, 4, 14, pal.iceDeepBlue);
-  vol.box(10, 5, 8, 11, 10, 12, pal.icePale);
-  vol.box(11, 5, 9, 12, 12, 11, pal.iceDeepBlue, MAT_EMISSIVE);
-  stampWeatheredRockBlock(vol, 4, 0, 4, 7, 2, 6, pal);
+  stampWeatheredRockBlock(vol, 5, 0, 7, 14, 11, 23, pal, { snowCap: true });
+  vol.box(6, 3, 8, 13, 12, 22, (_x, vy) => (vy >= 10 ? pal.snowFresh : pal.snowPacked));
+  vol.box(19, 1, 8, 26, 10, 22, (_x, vy) => (vy >= 8 ? pal.snowFresh : pal.frostRime));
+  // Glacial blue-ice fault floor + oblique crystalline ice spires
+  vol.box(12, 1, 8, 20, 6, 22, pal.iceDeepBlue);
+  vol.sculptTaperedSpine(
+    [
+      { x: 15, y: 4, z: 12, r: 1.8, color: pal.iceDeepBlue },
+      { x: 14, y: 18, z: 14, r: 0.85, color: pal.icePale },
+    ],
+    { stepsPerSeg: 14, matKey: 1 }
+  );
+  vol.sculptTaperedSpine(
+    [
+      { x: 17, y: 4, z: 17, r: 1.7, color: pal.iceDeepBlue },
+      { x: 18, y: 20, z: 16, r: 0.85, color: pal.icePale },
+    ],
+    { stepsPerSeg: 16, matKey: MAT_EMISSIVE }
+  );
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptHotspringSteamPool(vol, pal) {
-  stampAlpineGroundPad(vol, 12, 12, 9, 9, pal, 305);
-  // Snow-rimmed basalt basin enclosing a warm turquoise geothermal pool & travertine ledges
-  stampWeatheredRockBlock(vol, 4, 0, 4, 20, 3, 20, pal);
-  vol.box(7, 2, 7, 17, 3, 17, pal.birchWhite); // travertine sinter rim
-  vol.box(8, 2, 8, 16, 2, 16, pal.iceDeepBlue);
-  vol.box(9, 2, 9, 15, 2, 15, pal.icePale, MAT_EMISSIVE);
-  vol.set(12, 2, 12, pal.thermalGlow, MAT_EMISSIVE);
-  // Connected rising white steam plumes anchored directly to pool surface (vy=3..8)
-  for (const [sx, sz, h] of [[10, 10, 7], [13, 12, 8], [11, 14, 6]]) {
-    for (let vy = 3; vy <= h; vy += 1) {
-      vol.set(sx, vy, sz, (vy & 1) === 0 ? pal.steamMist : pal.snowFresh);
-    }
+  const cx = 16;
+  const cz = 16;
+  stampAlpineGroundPad(vol, cx, cz, 12, 12, pal, 305);
+  // Snow-rimmed basalt basin + cream travertine sinter terrace
+  stampWeatheredRockBlock(vol, 5, 0, 5, 27, 5, 27, pal, { taperSteps: 1, snowCap: true });
+  vol.box(8, 2, 8, 24, 5, 24, pal.birchCream);
+  vol.carveBox(10, 3, 10, 22, 8, 22);
+  // Warm turquoise geothermal water mirror & glowing spring vent
+  vol.box(10, 2, 10, 22, 2, 22, pal.iceDeepBlue);
+  vol.box(12, 2, 12, 20, 2, 20, pal.icePale, MAT_EMISSIVE);
+  vol.box(15, 2, 15, 17, 3, 17, pal.thermalGlow, MAT_EMISSIVE);
+  // Rising white steam plumes anchored directly to pool surface
+  for (const [sx, sz, h, lean] of [[13, 14, 13, -1], [18, 16, 15, 1], [15, 19, 11, 1]]) {
+    vol.sculptTaperedSpine(
+      [
+        { x: sx, y: 2, z: sz, r: 1.15, color: pal.steamMist },
+        { x: sx + lean, y: h, z: sz, r: 0.85, color: pal.snowFresh },
+      ],
+      { stepsPerSeg: 12, matKey: 1 }
+    );
   }
+  vol.box(8, 5, 14, 9, 5, 18, pal.mossGreen);
+  vol.box(23, 5, 13, 24, 5, 17, pal.lichenOchre);
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptSulfurWarmMudSpring(vol, pal) {
-  stampAlpineGroundPad(vol, 11, 11, 8, 8, pal, 306);
-  stampWeatheredRockBlock(vol, 4, 0, 4, 18, 2, 18, pal, { snowCap: false });
-  // Bright yellow sulfur crystalline collar + bubbling warm slate-brown mud vent
-  vol.box(6, 2, 6, 16, 2, 16, (vx, _y, vz) => (((vx + vz) & 1) === 0 ? pal.sulfurGold : pal.lichenOchre));
-  vol.box(8, 2, 8, 14, 2, 14, pal.barkMid);
-  vol.box(10, 2, 10, 12, 3, 12, pal.thermalGlow, MAT_EMISSIVE);
-  // Connected rising geothermal vapor wisp
-  vol.box(11, 4, 11, 11, 7, 11, pal.steamMist);
-  vol.box(4, 3, 4, 6, 3, 6, pal.snowFresh);
+  const cx = 15;
+  const cz = 15;
+  stampAlpineGroundPad(vol, cx, cz, 11, 11, pal, 306);
+  stampWeatheredRockBlock(vol, 5, 0, 5, 25, 4, 25, pal, { taperSteps: 1, snowCap: false });
+  vol.box(8, 2, 8, 22, 4, 22, pal.sulfurGold);
+  vol.box(8, 4, 8, 10, 4, 14, pal.lichenOchre);
+  vol.carveBox(10, 3, 10, 20, 7, 20);
+  vol.box(10, 2, 10, 20, 2, 20, pal.barkMid);
+  vol.box(14, 2, 14, 16, 4, 16, pal.thermalGlow, MAT_EMISSIVE);
+  vol.box(11, 2, 16, 12, 3, 17, pal.sulfurGold, MAT_EMISSIVE);
+  vol.sculptTaperedSpine(
+    [
+      { x: cx, y: 3, z: cz, r: 1.1, color: pal.steamMist },
+      { x: cx + 1, y: 13, z: cz, r: 0.85, color: pal.snowFresh },
+    ],
+    { stepsPerSeg: 12, matKey: 1 }
+  );
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptSnowcladGraniteMegalith(vol, pal) {
-  stampAlpineGroundPad(vol, 9, 9, 7, 7, pal, 307);
-  stampWeatheredRockBlock(vol, 4, 0, 5, 14, 8, 13, pal);
-  stampWeatheredRockBlock(vol, 6, 8, 6, 12, 10, 11, pal);
-  // Windward frost-rime crust on -X face & sheltered green moss pocket on +X base
-  vol.box(4, 2, 6, 4, 7, 12, pal.frostRime);
-  vol.box(14, 1, 7, 14, 3, 11, pal.mossTender);
-  vol.set(13, 1, 13, pal.barkDark);
+  stampAlpineGroundPad(vol, 13, 13, 10, 10, pal, 307);
+  stampWeatheredRockBlock(vol, 5, 0, 6, 21, 14, 20, pal, { taperSteps: 2 });
+  stampWeatheredRockBlock(vol, 8, 13, 9, 17, 19, 17, pal, { taperSteps: 1 });
+  vol.box(5, 3, 9, 6, 11, 17, pal.frostRime);
+  vol.box(20, 2, 10, 21, 5, 16, pal.mossTender);
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptDwarvenBoundaryCairn(vol, pal) {
-  stampAlpineGroundPad(vol, 8, 8, 6, 6, pal, 308);
-  // Stepped Copperanvil basalt boundary cairn + bronze rune plaque + warm guide lantern
-  stampWeatheredRockBlock(vol, 4, 0, 4, 12, 3, 12, pal);
-  stampWeatheredRockBlock(vol, 5, 4, 5, 11, 7, 11, pal);
-  stampWeatheredRockBlock(vol, 6, 8, 6, 10, 11, 10, pal);
-  vol.box(7, 5, 11, 9, 6, 11, pal.larchGold); // bronze boundary plaque
-  vol.box(7, 12, 7, 9, 13, 9, pal.rockBasalt);
-  vol.set(8, 13, 8, pal.thermalGlow, MAT_EMISSIVE);
-  vol.set(8, 14, 8, pal.snowFresh);
+  const cx = 12;
+  const cz = 12;
+  stampAlpineGroundPad(vol, cx, cz, 9, 9, pal, 308);
+  stampWeatheredRockBlock(vol, 5, 0, 5, 19, 6, 19, pal, { taperSteps: 1 });
+  stampWeatheredRockBlock(vol, 7, 6, 7, 17, 12, 17, pal, { taperSteps: 1 });
+  stampWeatheredRockBlock(vol, 9, 12, 9, 15, 18, 15, pal, { taperSteps: 0 });
+  // Recessed bronze boundary rune plaque on +Z face
+  vol.box(10, 8, 16, 14, 11, 17, pal.larchGold);
+  vol.box(11, 9, 17, 13, 10, 17, pal.larchSunGold);
+  // Iron-framed dwarven guide lantern housing + glowing amber core + snow cap
+  vol.box(10, 18, 10, 14, 22, 14, pal.rockBasalt);
+  vol.box(11, 19, 10, 13, 21, 14, pal.thermalGlow, MAT_EMISSIVE);
+  vol.box(10, 19, 11, 14, 21, 13, pal.thermalGlow, MAT_EMISSIVE);
+  vol.box(9, 22, 9, 15, 22, 15, pal.rockGranite);
+  vol.box(10, 23, 10, 14, 24, 14, pal.snowFresh);
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptFrozenCascadeBrookRock(vol, pal) {
-  stampAlpineGroundPad(vol, 9, 9, 7, 7, pal, 309);
-  stampWeatheredRockBlock(vol, 3, 0, 4, 15, 7, 10, pal);
-  stampWeatheredRockBlock(vol, 4, 0, 10, 14, 3, 14, pal);
-  // Stepped frozen blue-ice waterfall cascade tumbling from z=8 down to z=15
-  vol.box(7, 7, 7, 11, 7, 10, pal.iceDeepBlue);
-  vol.box(7, 4, 10, 11, 7, 11, pal.icePale);
-  vol.box(7, 1, 11, 11, 4, 14, pal.iceDeepBlue);
-  vol.box(8, 1, 14, 10, 1, 15, pal.snowFresh);
-  vol.set(6, 2, 13, pal.mossTender);
+  stampAlpineGroundPad(vol, 13, 13, 10, 10, pal, 309);
+  stampWeatheredRockBlock(vol, 4, 0, 5, 22, 12, 14, pal, { taperSteps: 1 });
+  stampWeatheredRockBlock(vol, 6, 0, 13, 20, 6, 20, pal, { taperSteps: 1 });
+  // Stepped frozen blue-ice waterfall cascade tumbling down +Z ledges
+  vol.box(10, 11, 10, 16, 12, 14, pal.iceDeepBlue);
+  vol.box(10, 6, 13, 16, 11, 15, pal.icePale);
+  vol.box(10, 1, 15, 16, 6, 20, pal.iceDeepBlue);
+  vol.box(11, 1, 20, 15, 2, 22, pal.snowFresh);
+  vol.box(7, 2, 17, 9, 4, 19, pal.mossTender);
+  vol.box(17, 2, 17, 19, 4, 19, pal.mossGreen);
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 function sculptCrowPerchWeatheredCrag(vol, pal) {
-  stampAlpineGroundPad(vol, 9, 9, 7, 6, pal, 310);
-  stampWeatheredRockBlock(vol, 5, 0, 6, 12, 11, 12, pal);
-  // Cantilevered upper rock ledge + twig rook-perch nest trace & orange crustose lichen
-  stampWeatheredRockBlock(vol, 5, 9, 8, 15, 11, 12, pal);
-  vol.box(12, 12, 9, 14, 12, 11, pal.barkDark);
-  vol.set(13, 12, 10, pal.tussockStraw);
-  vol.box(5, 5, 12, 8, 7, 12, pal.lichenOchre);
+  stampAlpineGroundPad(vol, 13, 13, 10, 9, pal, 310);
+  stampWeatheredRockBlock(vol, 6, 0, 7, 17, 18, 18, pal, { taperSteps: 1 });
+  stampWeatheredRockBlock(vol, 9, 14, 9, 22, 19, 17, pal, { taperSteps: 0 });
+  vol.box(17, 20, 11, 21, 20, 15, pal.barkDark);
+  vol.box(18, 21, 12, 20, 21, 14, pal.tussockStraw);
+  vol.box(7, 7, 17, 13, 11, 18, pal.lichenOchre);
+  polishAlpineCraftGrid(vol, { ySmoothStart: 2, passes: 1, shaveBurrs: false });
 }
 
 const HIGHLAND_ROCK_AND_SPRING_SPECS = [
@@ -139,10 +189,10 @@ const HIGHLAND_ROCK_AND_SPRING_SPECS = [
     lore: '棱角分明的灰黑高原花岗岩块层叠相倚，背风岩面爬满铁锈红与黄绿苔藓，顶积皑皑新雪。',
     category: 'prop',
     isSolid: true,
-    voxelSize: 0.14,
-    sx: 19, sy: 10, sz: 19,
+    voxelSize: 0.034,
+    sx: 26, sy: 16, sz: 26,
     declaredPrimitives: 46,
-    declaredVertices: 2600,
+    declaredVertices: 3200,
     rarityTier: 0,
     familyId: 'fam_c10_highland_geology',
     appearanceSignature: 'angular_granite_boulders_rust_moss_snow_cap',
@@ -157,10 +207,10 @@ const HIGHLAND_ROCK_AND_SPRING_SPECS = [
     lore: '经年山风砂砾雕琢出深浅交错的水平页岩层理，阶状岩台积留薄雪，岩脚生长耐旱灰绿地衣。',
     category: 'prop',
     isSolid: true,
-    voxelSize: 0.14,
-    sx: 19, sy: 12, sz: 19,
+    voxelSize: 0.034,
+    sx: 26, sy: 18, sz: 26,
     declaredPrimitives: 48,
-    declaredVertices: 2700,
+    declaredVertices: 3200,
     rarityTier: 0,
     familyId: 'fam_c10_highland_geology',
     appearanceSignature: 'horizontal_shale_ledges_with_snow_shelves',
@@ -175,10 +225,10 @@ const HIGHLAND_ROCK_AND_SPRING_SPECS = [
     lore: '高耸青灰玄武石柱顶冠厚雪，四壁岩檐垂挂长短错落的透亮蓝白冰棱，柱底凝结光滑冰壳。',
     category: 'biome_wonder',
     isSolid: true,
-    voxelSize: 0.16,
-    sx: 21, sy: 22, sz: 21,
+    voxelSize: 0.035,
+    sx: 30, sy: 36, sz: 30,
     declaredPrimitives: 110,
-    declaredVertices: 7200,
+    declaredVertices: 4800,
     rarityTier: 1,
     familyId: 'fam_c10_highland_geology',
     appearanceSignature: 'basalt_monolith_draped_in_translucent_icicles',
@@ -193,10 +243,11 @@ const HIGHLAND_ROCK_AND_SPRING_SPECS = [
     lore: '风积厚雪堆裂开深邃幽蓝的万年古冰断层，晶莹冰棱自裂口斜指天空，底座嵌有冻裂碎岩。',
     category: 'biome_wonder',
     isSolid: true,
-    voxelSize: 0.16,
-    sx: 23, sy: 15, sz: 21,
+    usesEmissive: true,
+    voxelSize: 0.035,
+    sx: 32, sy: 24, sz: 30,
     declaredPrimitives: 105,
-    declaredVertices: 6800,
+    declaredVertices: 4800,
     rarityTier: 2,
     familyId: 'fam_c10_highland_geology',
     appearanceSignature: 'split_snowdrift_revealing_deep_azure_glacier_ice',
@@ -211,10 +262,11 @@ const HIGHLAND_ROCK_AND_SPRING_SPECS = [
     lore: '覆雪山岩围拢一汪碧蓝微泛暖光的地热温泉，池壁凝结奶白钙华与绿苔，水面升腾袅袅白汽。',
     category: 'biome_wonder',
     isSolid: true,
-    voxelSize: 0.16,
-    sx: 25, sy: 11, sz: 25,
+    usesEmissive: true,
+    voxelSize: 0.035,
+    sx: 32, sy: 18, sz: 32,
     declaredPrimitives: 120,
-    declaredVertices: 7600,
+    declaredVertices: 4800,
     rarityTier: 2,
     familyId: 'fam_c10_highland_geology',
     appearanceSignature: 'turquoise_thermal_pool_white_travertine_steam',
@@ -229,10 +281,11 @@ const HIGHLAND_ROCK_AND_SPRING_SPECS = [
     lore: '灰褐火山岩环绕咕嘟冒气的暖灰泥浆泉眼，泉沿沉积明黄硫磺结晶与赭红矿斑，外圈积雪消融。',
     category: 'biome_wonder',
     isSolid: true,
-    voxelSize: 0.15,
-    sx: 23, sy: 10, sz: 23,
+    usesEmissive: true,
+    voxelSize: 0.035,
+    sx: 30, sy: 16, sz: 30,
     declaredPrimitives: 110,
-    declaredVertices: 6800,
+    declaredVertices: 4800,
     rarityTier: 2,
     familyId: 'fam_c10_highland_geology',
     appearanceSignature: 'crystalline_yellow_sulfur_collar_warm_mud_vent',
@@ -247,10 +300,10 @@ const HIGHLAND_ROCK_AND_SPRING_SPECS = [
     lore: '冰川搬运遗留的斑驳灰白花岗巨砾稳卧冻土，迎风面结满白霜硬雪，背阴岩窝藏着翠绿寒苔。',
     category: 'prop',
     isSolid: true,
-    voxelSize: 0.15,
-    sx: 19, sy: 13, sz: 19,
+    voxelSize: 0.034,
+    sx: 26, sy: 22, sz: 26,
     declaredPrimitives: 48,
-    declaredVertices: 2800,
+    declaredVertices: 3200,
     rarityTier: 0,
     familyId: 'fam_c10_highland_geology',
     appearanceSignature: 'rime_crusted_erratic_granite_boulder_moss_hollow',
@@ -265,10 +318,11 @@ const HIGHLAND_ROCK_AND_SPRING_SPECS = [
     lore: '铜砧山国先民垒砌的阶梯状玄武界石堆，中嵌青铜铭牌与微亮引路矿灯，石缝积满风雪黄苔。',
     category: 'prop',
     isSolid: true,
-    voxelSize: 0.13,
-    sx: 17, sy: 16, sz: 17,
+    usesEmissive: true,
+    voxelSize: 0.032,
+    sx: 24, sy: 26, sz: 24,
     declaredPrimitives: 52,
-    declaredVertices: 2800,
+    declaredVertices: 3200,
     rarityTier: 1,
     familyId: 'fam_c10_highland_geology',
     appearanceSignature: 'stepped_basalt_cairn_bronze_plaque_guide_lamp',
@@ -283,10 +337,10 @@ const HIGHLAND_ROCK_AND_SPRING_SPECS = [
     lore: '阶状溪涧青石间凝结着半冻幽蓝冰瀑与洁白雪沫，石畔湿苔犹带暗绿生机，重现寒山涧景。',
     category: 'prop',
     isSolid: true,
-    voxelSize: 0.14,
-    sx: 19, sy: 10, sz: 19,
+    voxelSize: 0.034,
+    sx: 26, sy: 16, sz: 26,
     declaredPrimitives: 50,
-    declaredVertices: 2800,
+    declaredVertices: 3200,
     rarityTier: 1,
     familyId: 'fam_c10_highland_geology',
     appearanceSignature: 'frozen_blue_waterfall_over_mossy_brook_ledges',
@@ -301,10 +355,10 @@ const HIGHLAND_ROCK_AND_SPRING_SPECS = [
     lore: '孤立山道的嶙峋风化褐岩探出平缓石檐，顶覆残雪与枯枝鸟巢痕迹，岩腰点缀橙黄壳状地衣。',
     category: 'prop',
     isSolid: true,
-    voxelSize: 0.14,
-    sx: 19, sy: 14, sz: 19,
+    voxelSize: 0.034,
+    sx: 26, sy: 24, sz: 26,
     declaredPrimitives: 50,
-    declaredVertices: 2800,
+    declaredVertices: 3200,
     rarityTier: 1,
     familyId: 'fam_c10_highland_geology',
     appearanceSignature: 'overhanging_crag_orange_lichen_twig_eyrie',

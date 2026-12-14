@@ -207,6 +207,7 @@ test('2. all 4 JS files pass auditPackJsSource, check-copy-and-ip (0 errors / 0 
   const allowedResolvedImports = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
   ]);
 
   for (const absPath of jsFiles) {
@@ -347,6 +348,8 @@ test('4. all 32 subterranean wonders build grounded micro-voxel meshes with >= 1
     const stats = handle.stats;
 
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(stats.hasBakedAO, true);
     assert.equal(handle.isDisposed(), false);
     assert.equal(handle.object3D.isGroup, true);
     assert.equal(stats.boundsMinY, 0, `${entry.id} must rest grounded at y === 0`);

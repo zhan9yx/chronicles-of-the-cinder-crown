@@ -214,6 +214,7 @@ test('all JS modules in ambient_wildlife_and_critters pass auditPackJsSource, ch
   const allowedResolvedImports = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
   ]);
 
   for (const fileName of jsFiles) {
@@ -272,6 +273,8 @@ test('all 32 wildlife and micro-ecology cluster visuals satisfy >=10 distinct ex
     const handle = entry.buildVisual({ scope });
     handles.push(handle);
 
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(handle.stats.hasBakedAO, true);
     const ud = handle.object3D.userData;
     assert.equal(ud.zeroFloatingVoxelsVerified, true);
     assert.equal(ud.floatingVoxelCount, 0);

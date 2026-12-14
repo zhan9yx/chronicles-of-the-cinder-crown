@@ -3,7 +3,8 @@
  * Six slow-life fishing and livestock husbandry interactive props
  * (`category: 'prop'`, `baseClass: 'IsekaiRelicAndGuildArtifactBase'`).
  *
- * Every entry uses a 5-character plain Chinese `name` and 25..60 character `lore`.
+ * Resculpt Wave R1-01: refined micro-voxel resolution (0.015m - 0.022m) and realistic
+ * human-scale physical dimensions for 26-neighbor Baked Vertex AO V2 craft.
  */
 
 export const SLOW_LIFE_TOOLS_SPECS = Object.freeze([
@@ -17,17 +18,13 @@ export const SLOW_LIFE_TOOLS_SPECS = Object.freeze([
     sculptArchetype: 'tool_bamboo_fishing_rod',
     defaultPolityId: 'kingdom_morningstar',
     tags: ['flora', 'prop', 'fishing_tool', 'bamboo_rod', 'angling', 'slow_life'],
-    voxelSizeMeters: 0.05,
-    grid: { sx: 12, sy: 24, sz: 18 },
-    bounds: { min: { x: -0.15, y: 0, z: -0.35 }, max: { x: 0.2, y: 1.15, z: 0.35 } },
-    declaredPrimitives: 11,
-    declaredVertices: 344,
-    declaredDrawCalls: 2,
+    voxelSizeMeters: 0.015,
+    grid: { sx: 18, sy: 36, sz: 44 },
     palette: {
       woodDark: 0x5c3a21,
       bambooGreen: 0x65a30d,
       bambooGold: 0xca8a04,
-      brassMetal: 0xfacc15,
+      brassMetal: 0xeab308,
       lineSilk: 0xe2e8f0,
       floatRed: 0xdc2626,
       floatWhite: 0xf8fafc,
@@ -49,12 +46,8 @@ export const SLOW_LIFE_TOOLS_SPECS = Object.freeze([
     sculptArchetype: 'tool_tackle_box',
     defaultPolityId: 'kingdom_greyharbor_south',
     tags: ['flora', 'prop', 'fishing_tool', 'tackle_box', 'bait_storage', 'slow_life'],
-    voxelSizeMeters: 0.04,
-    grid: { sx: 16, sy: 12, sz: 14 },
-    bounds: { min: { x: -0.24, y: 0, z: -0.2 }, max: { x: 0.28, y: 0.44, z: 0.24 } },
-    declaredPrimitives: 9,
-    declaredVertices: 224,
-    declaredDrawCalls: 2,
+    voxelSizeMeters: 0.016,
+    grid: { sx: 26, sy: 22, sz: 22 },
     palette: {
       woodDark: 0x5c3a21,
       woodLight: 0x9a6b43,
@@ -81,12 +74,8 @@ export const SLOW_LIFE_TOOLS_SPECS = Object.freeze([
     sculptArchetype: 'tool_landing_net',
     defaultPolityId: 'concord_emerald_bough',
     tags: ['flora', 'prop', 'fishing_tool', 'landing_net', 'shrimp_scoop', 'slow_life'],
-    voxelSizeMeters: 0.05,
-    grid: { sx: 14, sy: 10, sz: 24 },
-    bounds: { min: { x: -0.25, y: 0, z: -0.5 }, max: { x: 0.3, y: 0.3, z: 0.55 } },
-    declaredPrimitives: 9,
-    declaredVertices: 300,
-    declaredDrawCalls: 2,
+    voxelSizeMeters: 0.020,
+    grid: { sx: 20, sy: 14, sz: 34 },
     palette: {
       woodDark: 0x5c3a21,
       woodLight: 0x8c6239,
@@ -105,19 +94,15 @@ export const SLOW_LIFE_TOOLS_SPECS = Object.freeze([
   {
     id: 'c7_life_twinblade_wool_shears',
     name: '双刃剪毛剪',
-    nameEn: 'Spring-Bow Twin-Blade Sheep Wool Shears',
+    nameEn: 'Forged-Bow Twin-Blade Sheep Wool Shears',
     lore: '一体锻打回弹铁弓与双斜刃钢刀的牧场剪毛剪，握柄包裹防滑生牛皮并附磨刀油石，春末剪取完整羊毛不伤羊皮。',
     category: 'prop',
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
     sculptArchetype: 'tool_wool_shears',
     defaultPolityId: 'neutral_steppe_nomad_khanate',
     tags: ['flora', 'prop', 'husbandry_tool', 'wool_shears', 'pasture_craft', 'slow_life'],
-    voxelSizeMeters: 0.04,
-    grid: { sx: 14, sy: 8, sz: 20 },
-    bounds: { min: { x: -0.2, y: 0, z: -0.28 }, max: { x: 0.24, y: 0.2, z: 0.32 } },
-    declaredPrimitives: 9,
-    declaredVertices: 240,
-    declaredDrawCalls: 2,
+    voxelSizeMeters: 0.016,
+    grid: { sx: 24, sy: 14, sz: 28 },
     palette: {
       stoneBase: 0x57534e,
       leatherWrap: 0x6b3e26,
@@ -143,12 +128,8 @@ export const SLOW_LIFE_TOOLS_SPECS = Object.freeze([
     sculptArchetype: 'tool_shepherd_crook',
     defaultPolityId: 'kingdom_morningstar',
     tags: ['flora', 'prop', 'husbandry_tool', 'shepherd_crook', 'herding', 'slow_life'],
-    voxelSizeMeters: 0.05,
-    grid: { sx: 14, sy: 26, sz: 12 },
-    bounds: { min: { x: -0.15, y: 0, z: -0.15 }, max: { x: 0.25, y: 1.25, z: 0.2 } },
-    declaredPrimitives: 7,
-    declaredVertices: 176,
-    declaredDrawCalls: 2,
+    voxelSizeMeters: 0.022,
+    grid: { sx: 20, sy: 48, sz: 16 },
     palette: {
       standStone: 0x57534e,
       ironFerrule: 0x334155,
@@ -174,12 +155,8 @@ export const SLOW_LIFE_TOOLS_SPECS = Object.freeze([
     sculptArchetype: 'tool_straw_brood_nest',
     defaultPolityId: 'kingdom_morningstar',
     tags: ['flora', 'prop', 'husbandry_tool', 'brood_nest', 'poultry_coop', 'slow_life'],
-    voxelSizeMeters: 0.04,
-    grid: { sx: 16, sy: 10, sz: 16 },
-    bounds: { min: { x: -0.24, y: 0, z: -0.24 }, max: { x: 0.28, y: 0.28, z: 0.28 } },
-    declaredPrimitives: 14,
-    declaredVertices: 308,
-    declaredDrawCalls: 2,
+    voxelSizeMeters: 0.020,
+    grid: { sx: 20, sy: 14, sz: 20 },
     palette: {
       willowRim: 0x6b4423,
       strawGold: 0xd99e26,

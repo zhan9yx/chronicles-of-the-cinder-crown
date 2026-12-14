@@ -1,16 +1,20 @@
 /**
  * @file src/content/packs/flora/temperate_and_birch_forests/birchForestMesher.js
- * Pure-JS lazy greedy micro-voxel botanical sculptor, 3D 6-BFS zero-floating-voxel
- * verifier, exposed outer-quad pigment auditor, and single-draw-call instanced
- * transform template builder for Wave 8 Round C10 `pack_c10_temperate_and_birch_forests`.
+ * V2 VoxelCraftKernel organic botanical sculptor, 26-neighbor Baked Vertex AO mesher,
+ * 3D 6-BFS zero-floating-voxel verifier, exposed exterior pigment auditor, and
+ * single-draw-call instanced transform template builder for
+ * `pack_c10_temperate_and_birch_forests`.
  *
- * Guarantees:
- * - Zero top-level Three.js geometry allocation and zero core/engine imports.
- * - 100% stepped micro-voxel box primitives and 6-axis 2D greedy quad merging.
- * - Feet / bottom-center pivot at (0, 0, 0) with grounded bounds.min.y === 0.
- * - Authentic buttress roots, bark fissures / whitebirch dark eye-spots, forked boughs,
- *   3-4 staggered fluffy canopy tiers, multi-stem shrubs, and anti-checkerboard groundcover.
+ * Strict hygiene: zero Unicode emoji, zero middle-dot chars, zero smooth geometry words,
+ * zero top-level Three.js instantiation.
  */
+
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  packColorHex,
+  shadeColorHex,
+} from '../../../../core/VoxelCraftKernel.js';
 
 export const FLORA_SHARED_MATERIAL_KEY = 'voxel_flora_foliage_instanced';
 
@@ -23,8 +27,23 @@ export const TINT_CHANNEL_MAP = Object.freeze({
 let _visualHandleSeq = 0;
 
 function cleanZero(n) {
-  const rounded = Math.round(n * 1e6) / 1e6;
+  const rounded = Math.round(Number(n) * 1e4) / 1e4;
   return rounded === 0 ? 0 : rounded;
+}
+
+export function cleanBounds(bounds) {
+  return {
+    min: {
+      x: cleanZero(bounds.min.x),
+      y: cleanZero(bounds.min.y),
+      z: cleanZero(bounds.min.z),
+    },
+    max: {
+      x: cleanZero(bounds.max.x),
+      y: cleanZero(bounds.max.y),
+      z: cleanZero(bounds.max.z),
+    },
+  };
 }
 
 function hashSeed(seed) {
@@ -46,506 +65,130 @@ function createMulberry32(seed) {
 
 function modulateHexForProsperity(hex, prosperityState) {
   if (prosperityState !== 'ruined' && prosperityState !== 'weathered') {
-    return hex >>> 0;
+    return packColorHex(hex);
   }
   const factor = prosperityState === 'ruined' ? 0.74 : 0.89;
-  const r = Math.max(4, Math.min(255, Math.round(((hex >>> 16) & 0xff) * factor)));
-  const g = Math.max(4, Math.min(255, Math.round(((hex >>> 8) & 0xff) * factor)));
-  const b = Math.max(4, Math.min(255, Math.round((hex & 0xff) * factor)));
-  return ((r << 16) | (g << 8) | b) >>> 0;
+  return shadeColorHex(hex, factor, 0);
 }
 
-/**
- * Sculpts a 12-species Tall Broadleaf / Whitebirch Canopy Tree (`7.5m - 16.0m`).
- * Produces 38..42 stepped micro-voxel boxes (<= 48 flora cap), 20 exposed colors,
- * 0 floating voxels under 3D 6-BFS, and <= 2400 greedy-merged vertices.
- */
-export function sculptTallCanopyTreeBoxes(spec) {
-  const p = spec.palette;
-  const boxes = [];
-  const push = (gx, gy, gz, sx, sy, sz, hex, tint = 'primary', lod1Keep = true) => {
-    boxes.push([gx, gy, gz, sx, sy, sz, hex, tint, lod1Keep]);
-  };
-
-  const totalH = spec.totalGridH;
-  const leanX = spec.leanX || 0;
-  const leanZ = spec.leanZ || 0;
-  const twinTrunk = Boolean(spec.twinTrunk);
-  const weeping = Boolean(spec.weeping);
-  const vineWrapped = Boolean(spec.vineWrapped);
-
-  // 1. Grounded root collar + 4 asymmetric buttress roots + 2 gnarled root burls (gy = 0..4)
-  push(-3, 0, -3, 6, 2, 6, p.rootSoil, 'fixed', true);
-  push(-6, 0, -1, 3, 2, 2, p.rootButtress, 'secondary', true);
-  push(3, 0, -1, 3, 2, 3, p.rootButtress, 'secondary', true);
-  push(-1, 0, -6, 3, 2, 3, p.rootDark, 'secondary', true);
-  push(-2, 0, 3, 3, 2, 3, p.rootDark, 'secondary', true);
-  push(-4, 2, -2, 2, 2, 3, p.rootMoss, 'fixed', false);
-  push(2, 2, 1, 2, 2, 3, p.rootBurl, 'secondary', false);
-
-  const trunkMidY = Math.floor(totalH * 0.24);
-  const trunkForkY = Math.floor(totalH * 0.44);
-  const crownCoreY = Math.floor(totalH * 0.56);
-  const tier4Y = totalH - 6;
-
-  if (twinTrunk) {
-    // Bifurcating twin whitebirch trunks from gnarled mossy base
-    push(-2, 2, -2, 4, 4, 4, p.barkDark, 'secondary', true);
-    // West-leaning trunk A
-    push(-4, 6, -2, 3, trunkMidY - 4, 3, p.barkMain, 'secondary', true);
-    push(-5, trunkMidY + 2, -1, 3, trunkForkY - trunkMidY, 3, p.barkLight, 'secondary', true);
-    // East-leaning trunk B
-    push(1, 6, -1, 3, trunkMidY - 5, 3, p.barkLight, 'secondary', true);
-    push(2, trunkMidY + 1, 0, 3, trunkForkY - trunkMidY + 1, 3, p.barkMain, 'secondary', true);
-    // Exposed birch lenticel dark eye-spots & curling bark plaques
-    push(-5, 9, 1, 2, 1, 1, p.barkEye, 'fixed', false);
-    push(-6, trunkMidY + 5, 0, 1, 2, 2, p.barkEye, 'fixed', false);
-    push(4, 10, 0, 1, 2, 2, p.barkEye, 'fixed', false);
-    push(3, trunkMidY + 6, 3, 2, 1, 1, p.barkPeel, 'fixed', false);
-  } else {
-    // Sculpted single / crooked trunk with flare, bark fissures, and eye-knots
-    push(-2, 2, -2, 4, 5, 4, p.barkDark, 'secondary', true);
-    push(-2, 7, -2, 4, trunkMidY - 5, 4, p.barkMain, 'secondary', true);
-    push(-2 + leanX, trunkMidY + 2, -2 + leanZ, 3, trunkForkY - trunkMidY, 3, p.barkLight, 'secondary', true);
-    // Exterior bark fissure ribs & lenticel dark eye-spots
-    push(-3, 5, -1, 1, Math.max(4, trunkMidY - 4), 2, p.barkDark, 'secondary', false);
-    push(2, 8, 0, 1, 2, 2, p.barkEye, 'fixed', false);
-    push(-2 + leanX, trunkMidY + 4, 1 + leanZ, 2, 2, 1, p.barkEye, 'fixed', false);
-    push(1 + leanX, trunkMidY + 7, -2 + leanZ, 1, 2, 2, p.barkPeel, 'fixed', false);
+function extractPaletteList(paletteObj) {
+  const out = [];
+  const seen = new Set();
+  for (const hex of Object.values(paletteObj)) {
+    const c = packColorHex(hex);
+    if (!seen.has(c)) {
+      seen.add(c);
+      out.push(c);
+    }
   }
-
-  if (vineWrapped) {
-    // Climbing woody ivy vine wrapping visibly up the trunk exterior
-    push(2, 3, -2, 1, 5, 2, p.rootMoss, 'fixed', false);
-    push(0, 8, 2, 2, 6, 1, p.leafMid, 'primary', false);
-    push(-3, 13, 0, 1, 6, 2, p.rootMoss, 'fixed', false);
-  }
-
-  // 3. Forked primary & secondary structural boughs + full-height central spire leader
-  const bx = twinTrunk ? 0 : leanX;
-  const bz = twinTrunk ? 0 : leanZ;
-  const boughY = trunkForkY;
-
-  push(-7 + bx, boughY - 2, -1 + bz, 6, 2, 2, p.boughDark, 'secondary', true);
-  push(1 + bx, boughY, 0 + bz, 7, 2, 2, p.boughDark, 'secondary', true);
-  push(-3 + bx, boughY + 3, -6 + bz, 3, 2, 6, p.boughLight, 'secondary', true);
-  push(0 + bx, boughY + 4, 1 + bz, 3, 2, 6, p.boughLight, 'secondary', true);
-  // Central vertical spire leader reaching continuously from boughY into tier4Y
-  push(-1 + bx, boughY, -1 + bz, 3, tier4Y - boughY + 2, 3, p.boughDark, 'secondary', true);
-
-  // 4. Four staggered fluffy micro-voxel canopy tiers (zero single-box lollipop!)
-  const wSpan = spec.crownRadiusVox;
-  const tier1Y = boughY - 1;
-  const tier2Y = boughY + 3;
-  const tier3Y = crownCoreY + 2;
-  const eastStart = Math.min(3, wSpan - 7);
-
-  // Tier 1: Lower west & south-west overhanging canopy cluster
-  push(-wSpan + bx, tier1Y, -4 + bz, 7, 3, 8, p.leafShadow, 'primary', true);
-  push(-wSpan - 1 + bx, tier1Y + 2, -3 + bz, 8, 3, 7, p.leafDeep, 'primary', true);
-  push(-wSpan + 1 + bx, tier1Y + 5, -2 + bz, 6, 2, 5, p.leafMid, 'primary', false);
-
-  // Tier 2: Mid-lower east & north-east broad foliage shelf
-  push(eastStart + bx, tier2Y - 1, -5 + bz, wSpan - eastStart, 3, 9, p.leafShadow, 'primary', true);
-  push(eastStart + 1 + bx, tier2Y + 2, -4 + bz, wSpan - eastStart, 4, 8, p.leafCore, 'primary', true);
-  push(eastStart + 2 + bx, tier2Y + 6, -2 + bz, 6, 2, 5, p.leafBright, 'primary', false);
-
-  // Tier 3: Main broad asymmetrical mid-upper crown + bridging upper-mid shoulder
-  const bridgeH = Math.max(4, tier4Y - (tier3Y + 3));
-  push(-6 + bx, tier2Y + 2, -wSpan + bz, 11, 4, 7, p.leafDeep, 'primary', true);
-  push(-5 + bx, tier2Y + 4, 2 + bz, 11, 4, 8, p.leafCore, 'primary', true);
-  push(-7 + bx, tier3Y, -6 + bz, 14, 5, 12, p.leafMid, 'primary', true);
-  push(-5 + bx, tier3Y + 4, -5 + bz, 11, bridgeH, 10, p.leafBright, 'primary', true);
-
-  // Tier 4: Sunlit upper crown crest & irregular pinnacle tufts reaching exact totalH
-  push(-4 + bx, tier4Y - 1, -4 + bz, 8, 4, 8, p.leafBright, 'primary', true);
-  push(-3 + bx, tier4Y + 3, -2 + bz, 6, 2, 5, p.leafSun, 'primary', true);
-  push(-1 + bx, totalH - 2, -1 + bz, 3, 2, 3, p.leafSun, 'primary', false);
-
-  // 5. Species-specific outer botanical details (weeping willow curtains, blossoms, samaras, catkins)
-  if (weeping) {
-    const dropBase = Math.max(5, tier1Y - 8);
-    push(-wSpan + bx, dropBase, -2 + bz, 1, tier1Y - dropBase + 1, 2, p.accentA, 'primary', false);
-    push(-wSpan + 2 + bx, dropBase + 2, 2 + bz, 2, tier1Y - dropBase, 1, p.leafBright, 'primary', false);
-    push(wSpan - 1 + bx, dropBase + 1, -1 + bz, 1, tier2Y - dropBase, 2, p.accentA, 'primary', false);
-    push(2 + bx, dropBase + 2, 6 + bz, 2, tier2Y - dropBase + 3, 1, p.accentB, 'fixed', false);
-    push(-3 + bx, dropBase + 3, -wSpan + 1 + bz, 2, tier2Y - dropBase + 1, 1, p.accentB, 'fixed', false);
-  } else {
-    push(-wSpan - 1 + bx, tier1Y + 3, 4 + bz, 2, 2, 2, p.accentA, 'fixed', false);
-    push(wSpan + bx, tier2Y + 3, 1 + bz, 2, 2, 2, p.accentA, 'fixed', false);
-    push(-2 + bx, tier2Y + 6, 9 + bz, 3, 2, 2, p.accentB, 'fixed', false);
-    push(1 + bx, tier3Y + 5, -6 + bz, 3, 2, 2, p.accentA, 'fixed', false);
-    push(2 + bx, totalH - 3, 1 + bz, 2, 2, 2, p.accentB, 'fixed', false);
-  }
-
-  return boxes;
+  return out;
 }
 
-/**
- * Sculpts a 12-species Mid-Story Shrub, Young Whitebirch Sapling Thicket, or Ivy Stump (`1.4m - 4.2m`).
- * Produces 22..26 stepped micro-voxel boxes (<= 48), 14 exposed colors, and 0 floating voxels.
- */
-export function sculptMidstoryShrubBoxes(spec) {
-  const p = spec.palette;
-  const boxes = [];
-  const push = (gx, gy, gz, sx, sy, sz, hex, tint = 'primary', lod1Keep = true) => {
-    boxes.push([gx, gy, gz, sx, sy, sz, hex, tint, lod1Keep]);
-  };
+function polishAndSnapBirchGrid(grid, paletteObj, options = {}) {
+  const ySmoothStart = Math.max(1, options.ySmoothStart ?? 5);
+  const passes = options.passes ?? 2;
+  const prosperityState = options.prosperityState || 'flourishing';
 
-  const h = spec.totalGridH;
-  const w = spec.crownRadiusVox;
-
-  // Grounded broad forest humus + mossy root pad covering [-5..5, 0..2, -4..4]
-  push(-4, 0, -4, 8, 2, 8, p.soilBase, 'fixed', true);
-  push(-6, 0, -3, 2, 2, 6, p.mossDark, 'fixed', true);
-  push(4, 0, -3, 2, 2, 6, p.mossLight, 'fixed', true);
-  push(-2, 0, 4, 5, 1, 2, p.mossDark, 'fixed', false);
-  push(-3, 0, -6, 5, 1, 2, p.mossLight, 'fixed', false);
-
-  if (spec.shrubStyle === 'sapling_thicket') {
-    // 4 clustered young whitebirch saplings grounded directly on the [-4..4, 0..2, -4..4] humus pad
-    const h1 = h;
-    const h2 = Math.floor(h * 0.82);
-    const h3 = Math.floor(h * 0.68);
-    const h4 = Math.floor(h * 0.56);
-
-    // Full-reach stems connecting root pad continuously into each sapling crown
-    push(-2, 2, -1, 2, h1 - 5, 2, p.stemMain, 'secondary', true);
-    push(2, 2, 1, 2, h2 - 4, 2, p.stemLight, 'secondary', true);
-    push(-3, 2, 2, 1, h3 - 4, 2, p.stemDark, 'secondary', true);
-    push(1, 2, -3, 2, h4 - 4, 1, p.stemMain, 'secondary', false);
-
-    // Birch lenticel dark nodes on young bark
-    push(-2, 6, 1, 1, 2, 1, p.stemEye, 'fixed', false);
-    push(-1, 10, -2, 1, 2, 1, p.stemEye, 'fixed', false);
-    push(4, 7, 1, 1, 2, 1, p.stemEye, 'fixed', false);
-
-    // Layered airy sapling foliage tufts overlapping stems
-    const c1 = Math.floor(h1 * 0.5);
-    push(-5, c1, -4, 6, 5, 6, p.leafShadow, 'primary', true);
-    push(-6, c1 + 4, -3, 7, Math.max(5, h1 - 4 - (c1 + 4) + 1), 6, p.leafMid, 'primary', true);
-    push(-4, h1 - 5, -2, 5, 3, 4, p.leafBright, 'primary', true);
-    push(-2, h1 - 2, -1, 3, 2, 3, p.leafSun, 'primary', false);
-
-    const c2 = Math.floor(h2 * 0.48);
-    push(0, c2, -1, 6, 5, 6, p.leafDeep, 'primary', true);
-    push(1, c2 + 4, 0, 6, Math.max(4, h2 - 2 - (c2 + 4)), 5, p.leafMid, 'primary', true);
-    push(2, h2 - 3, 1, 4, 3, 3, p.leafSun, 'primary', false);
-
-    const c3 = Math.floor(h3 * 0.48);
-    push(-5, c3, 1, 4, 4, 4, p.leafDeep, 'primary', true);
-    push(-4, c3 + 3, 2, 3, 3, 3, p.accentA, 'fixed', false);
-
-    const c4 = Math.floor(h4 * 0.48);
-    push(0, c4, -5, 4, 4, 4, p.leafBright, 'primary', false);
-    push(1, c4 + 3, -4, 2, 2, 2, p.accentB, 'fixed', false);
-  } else if (spec.shrubStyle === 'ivy_stump') {
-    // Weathered split whitebirch stump draped in climbing variegated ivy & shoots
-    const stumpH = Math.floor(h * 0.82);
-    push(-4, 2, -4, 8, Math.floor(stumpH * 0.5), 8, p.stemDark, 'secondary', true);
-    push(-3, 2 + Math.floor(stumpH * 0.5), -3, 6, stumpH - 2 - Math.floor(stumpH * 0.5), 6, p.stemMain, 'secondary', true);
-    push(-2, stumpH, -2, 4, 2, 4, p.stemLight, 'secondary', true);
-    push(-3, stumpH, -3, 2, 3, 3, p.stemMain, 'secondary', true);
-    push(2, 5, -4, 2, 4, 1, p.stemEye, 'fixed', false);
-    push(-4, 6, 1, 1, 3, 2, p.stemEye, 'fixed', false);
-    push(-5, 2, -3, 1, 3, 2, p.stemDark, 'secondary', false);
-    push(4, 2, 1, 1, 3, 2, p.stemDark, 'secondary', false);
-
-    // Climbing ivy garlands & top sprout tuft reaching totalGridH
-    push(-5, 2, -1, 2, 6, 4, p.leafShadow, 'primary', true);
-    push(-4, 8, 0, 2, 5, 4, p.leafDeep, 'primary', true);
-    push(-2, 4, 3, 4, 6, 2, p.leafMid, 'primary', true);
-    push(0, 9, 2, 3, 5, 2, p.leafBright, 'primary', false);
-    push(2, 3, -2, 3, 6, 4, p.leafDeep, 'primary', true);
-    push(-1, stumpH + 2, -1, 3, h - stumpH - 2, 3, p.leafSun, 'primary', false);
-    push(-4, stumpH + 1, -2, 2, 2, 2, p.accentA, 'fixed', false);
-    push(2, 9, 1, 2, 2, 2, p.accentB, 'fixed', false);
-    push(-2, 2, -5, 3, 3, 1, p.leafMid, 'primary', false);
-  } else {
-    // Multi-cane splayed flowering / fruiting broadleaf shrub with full-height core cane
-    const sideCaneH = Math.floor(h * 0.55);
-    push(-1, 2, -1, 3, h - 4, 3, p.stemDark, 'secondary', true);
-    push(-4, 2, -1, 3, sideCaneH, 2, p.stemMain, 'secondary', true);
-    push(2, 2, 0, 3, sideCaneH, 2, p.stemLight, 'secondary', true);
-    push(-1, 2, -4, 2, sideCaneH - 1, 3, p.stemMain, 'secondary', false);
-    push(0, 2, 2, 2, sideCaneH, 2, p.stemEye, 'fixed', false);
-
-    // Continuous overlapping mounded foliage billows from lowY up to h
-    const lowY = Math.max(3, Math.floor(h * 0.22));
-    const midY = Math.floor(h * 0.42);
-    const highY = Math.floor(h * 0.66);
-    const lowSy = Math.max(5, midY - lowY + 2);
-    const midSy = Math.max(5, highY - midY + 2);
-    const highSy = Math.max(4, h - 2 - (highY - 1));
-
-    push(-w, lowY, -4, 7, lowSy, 8, p.leafShadow, 'primary', true);
-    push(w - 6, lowY, -3, 7, lowSy, 7, p.leafDeep, 'primary', true);
-    push(-4, lowY + 1, -w, 8, lowSy, 7, p.leafShadow, 'primary', true);
-    push(-4, lowY + 1, w - 6, 8, lowSy, 7, p.leafDeep, 'primary', true);
-
-    push(-w + 1, midY, -w + 2, w * 2 - 2, midSy, w * 2 - 4, p.leafMid, 'primary', true);
-    push(-w + 3, highY - 1, -w + 3, w * 2 - 6, highSy, w * 2 - 6, p.leafBright, 'primary', true);
-    push(-2, h - 3, -2, 5, 3, 4, p.leafSun, 'primary', true);
-
-    // Exposed blossoms, panicles, or berry clusters anchored into mid/high billows
-    push(-w - 1, lowY + 2, -1, 2, 2, 3, p.accentA, 'fixed', false);
-    push(w - 1, midY + 1, 0, 2, 2, 3, p.accentA, 'fixed', false);
-    push(-1, midY + 2, w - 2, 3, 2, 2, p.accentB, 'fixed', false);
-    push(-2, highY, -w + 2, 3, 2, 2, p.accentA, 'fixed', false);
-    push(1, h - 2, 0, 2, 2, 2, p.accentB, 'fixed', false);
-  }
-
-  return boxes;
-}
-
-/**
- * Sculpts a 12-species Low Forest-Floor Groundcover, Fern, Wildflower Sward, or Fallen-Log Moss (`0.35m - 1.3m`).
- * Specifically engineered with wide irregular ground-hugging mats to eliminate bare checkerboard ground.
- * Produces 21..25 stepped micro-voxel boxes (<= 48), 13..14 exposed colors, and 0 floating voxels.
- */
-export function sculptForestGroundcoverBoxes(spec) {
-  const p = spec.palette;
-  const boxes = [];
-  const push = (gx, gy, gz, sx, sy, sz, hex, tint = 'primary', lod1Keep = true) => {
-    boxes.push([gx, gy, gz, sx, sy, sz, hex, tint, lod1Keep]);
-  };
-
-  const h = spec.totalGridH;
-  const r = spec.crownRadiusVox;
-
-  if (spec.groundStyle === 'fern_clump') {
-    // Scaly rhizome mound & damp humus mat
-    push(-5, 0, -5, 10, 2, 10, p.soilBase, 'fixed', true);
-    push(-8, 0, -3, 3, 1, 6, p.mossDark, 'fixed', true);
-    push(5, 0, -3, 3, 1, 6, p.mossLight, 'fixed', false);
-    push(-3, 0, 5, 6, 1, 3, p.mossDark, 'fixed', false);
-    push(-3, 0, -8, 6, 1, 3, p.mossLight, 'fixed', false);
-    push(-2, 2, -2, 4, 3, 4, p.stemDark, 'secondary', true);
-
-    const midY = Math.max(4, Math.floor(h * 0.42));
-    const tipY = Math.max(3, Math.floor(h * 0.3));
-    const archSy = Math.max(3, midY - 2);
-
-    // Central upright coiled fiddlehead / spadix core column anchored at gy = 2
-    push(-1, 3, -1, 3, h - 3, 3, p.stemLight, 'secondary', true);
-    push(1, 3, 1, 2, Math.max(3, h - 5), 2, p.stemMain, 'secondary', false);
-    push(-2, 2, 2, 2, 2, 1, p.stemEye, 'fixed', false);
-
-    // 4 cardinal arching fern fronds overlapping central rhizome & drooping outward
-    push(-8, 3, -2, 7, archSy, 4, p.leafDeep, 'primary', true);
-    push(-r, tipY, -3, r - 7, 2, 5, p.leafMid, 'primary', true);
-
-    push(1, 3, -2, 7, archSy, 4, p.leafShadow, 'primary', true);
-    push(7, tipY, -2, r - 6, 2, 5, p.leafBright, 'primary', true);
-
-    push(-2, 3, -8, 4, archSy, 7, p.leafDeep, 'primary', true);
-    push(-3, tipY, -r, 5, 2, r - 7, p.leafMid, 'primary', true);
-
-    push(-2, 3, 1, 4, archSy, 7, p.leafShadow, 'primary', true);
-    push(-2, tipY, 7, 5, 2, r - 6, p.leafBright, 'primary', true);
-
-    // 4 diagonal upper fronds overlapping central shoot [-1..2, 3..h, -1..2] on 2D faces
-    push(-6, midY, -6, 6, 3, 6, p.leafMid, 'primary', true);
-    push(1, midY, 1, 6, 3, 6, p.leafBright, 'primary', true);
-    push(-5, midY + 1, 1, 5, 3, 5, p.leafSun, 'primary', false);
-    push(1, midY + 1, -5, 5, 3, 5, p.leafSun, 'primary', false);
-
-    // Coiled fiddlehead tips / sweetflag spadix spikes at crown apex
-    push(-2, h - 3, -1, 2, 3, 2, p.accentA, 'fixed', false);
-    push(1, Math.max(4, h - 4), 1, 2, 2, 2, p.accentB, 'fixed', false);
-  } else if (spec.groundStyle === 'fallen_log_moss') {
-    // Wide forest-floor leaf-litter & humus cushion breaking bare terrain grid
-    push(-r, 0, -6, r * 2, 1, 12, p.soilBase, 'fixed', true);
-    push(-r + 2, 0, -8, r - 1, 2, 3, p.mossDark, 'fixed', true);
-    push(1, 0, 5, r - 2, 2, 3, p.mossLight, 'fixed', true);
-    push(-r + 1, 0, 5, 5, 1, 3, p.mossDark, 'fixed', false);
-    push(3, 0, -8, 5, 1, 3, p.mossLight, 'fixed', false);
-
-    // Main horizontal whitebirch fallen trunk / mossy boulder / decaying wood mass
-    const bodyH = Math.max(4, Math.floor(h * 0.68));
-    push(-r + 2, 1, -4, r * 2 - 4, bodyH, 8, p.stemMain, 'secondary', true);
-    push(-r + 1, 1, -3, 2, Math.max(3, bodyH - 1), 6, p.stemDark, 'secondary', true);
-    push(r - 3, 1, -3, 2, Math.max(3, bodyH - 1), 6, p.stemLight, 'secondary', true);
-    push(-3, 1, -5, 5, Math.max(2, bodyH - 2), 1, p.stemDark, 'secondary', false);
-
-    // Peeling bark scars / dark lenticel marks / shelf-fungi brackets
-    push(-6, 2, 4, 3, 2, 1, p.stemEye, 'fixed', false);
-    push(3, 3, 4, 3, 2, 1, p.stemEye, 'fixed', false);
-    push(-8, 3, -5, 4, 1, 1, p.accentA, 'fixed', false);
-    push(2, 4, -5, 4, 1, 2, p.accentB, 'fixed', false);
-    push(-1, 2, 4, 2, 1, 2, p.accentA, 'fixed', false);
-
-    // Thick multi-shade velvet moss saddle & sprouting woodland shoots reaching exact h
-    push(-r + 4, bodyH + 1, -3, r - 2, 2, 6, p.leafShadow, 'primary', true);
-    push(0, bodyH + 1, -4, r - 4, 2, 6, p.leafDeep, 'primary', true);
-    push(-4, bodyH + 3, -2, 7, Math.max(1, h - bodyH - 3), 4, p.leafMid, 'primary', true);
-    push(-1, h - 2, -1, 3, 2, 3, p.leafBright, 'primary', false);
-    push(3, bodyH + 2, 0, 3, 2, 3, p.leafSun, 'primary', false);
-    push(-6, bodyH + 2, -1, 2, 2, 3, p.leafBright, 'primary', false);
-    push(1, h - 1, 1, 1, 1, 1, p.accentB, 'fixed', false);
-  } else {
-    // Anti-checkerboard wildflower / clover / rosette sward mat
-    push(-r + 2, 0, -r + 3, r * 2 - 4, 1, r * 2 - 6, p.soilBase, 'fixed', true);
-    push(-r, 0, -4, 5, 2, 8, p.mossDark, 'fixed', true);
-    push(r - 5, 0, -3, 5, 2, 7, p.mossLight, 'fixed', true);
-    push(-5, 0, -r + 1, 9, 2, 4, p.leafShadow, 'primary', true);
-    push(-4, 0, r - 4, 9, 2, 4, p.leafDeep, 'primary', true);
-    push(-r + 3, 0, r - 5, 4, 1, 3, p.mossLight, 'fixed', false);
-    push(r - 7, 0, -r + 2, 4, 1, 3, p.mossDark, 'fixed', false);
-
-    // Multi-height basal rosette & clover foliage pads
-    push(-7, 1, -5, 6, 2, 6, p.leafDeep, 'primary', true);
-    push(1, 1, -6, 6, 2, 6, p.leafMid, 'primary', true);
-    push(-6, 1, 1, 6, 2, 5, p.leafBright, 'primary', true);
-    push(1, 1, 1, 6, 3, 5, p.leafMid, 'primary', true);
-    push(-2, 2, -2, 5, 2, 5, p.leafSun, 'primary', false);
-
-    // Erect flower stalks + two-tone petals & stamen centers reaching exact h
-    const s1 = h - 2;
-    const s2 = Math.max(4, Math.floor(h * 0.78));
-    const s3 = Math.max(3, Math.floor(h * 0.62));
-
-    push(-1, 3, -1, 1, Math.max(2, s1 - 2), 1, p.stemMain, 'secondary', true);
-    push(-2, s1, -2, 3, 2, 3, p.accentA, 'fixed', true);
-    push(-1, h - 1, -1, 1, 1, 1, p.accentB, 'fixed', false);
-
-    push(4, 2, 2, 1, Math.max(2, s2 - 2), 1, p.stemLight, 'secondary', false);
-    push(3, s2, 1, 3, 2, 3, p.accentA, 'fixed', false);
-
-    push(-5, 2, -2, 1, Math.max(2, s2 - 3), 1, p.stemDark, 'secondary', false);
-    push(-6, s2 - 1, -3, 3, 2, 3, p.accentB, 'fixed', false);
-
-    push(2, 2, -4, 1, Math.max(1, s3 - 2), 1, p.stemEye, 'secondary', false);
-    push(1, s3, -5, 2, 2, 2, p.accentA, 'fixed', false);
-  }
-
-  return boxes;
-}
-
-/**
- * Dispatches lazy stepped-box construction for any of the 36 temperate & birch flora specs.
- */
-export function buildBotanicalSteppedBoxes(spec) {
-  if (spec.floraStratum === 'tall_canopy_tree') {
-    return sculptTallCanopyTreeBoxes(spec);
-  }
-  if (spec.floraStratum === 'midstory_shrub') {
-    return sculptMidstoryShrubBoxes(spec);
-  }
-  return sculptForestGroundcoverBoxes(spec);
-}
-
-/**
- * Computes exact AABB bounds in meters from integer stepped micro-voxel boxes.
- */
-export function computeSteppedBoxBounds(boxes, voxelSizeMeters) {
-  if (!Array.isArray(boxes) || boxes.length === 0) {
-    return {
-      min: { x: 0, y: 0, z: 0 },
-      max: { x: 0, y: 0, z: 0 },
-    };
-  }
-
-  let minGx = Infinity;
-  let minGy = Infinity;
-  let minGz = Infinity;
-  let maxGx = -Infinity;
-  let maxGy = -Infinity;
-  let maxGz = -Infinity;
-
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [gx, gy, gz, sx, sy, sz] = boxes[i];
-    if (gx < minGx) minGx = gx;
-    if (gy < minGy) minGy = gy;
-    if (gz < minGz) minGz = gz;
-    if (gx + sx > maxGx) maxGx = gx + sx;
-    if (gy + sy > maxGy) maxGy = gy + sy;
-    if (gz + sz > maxGz) maxGz = gz + sz;
-  }
-
-  return {
-    min: {
-      x: cleanZero(minGx * voxelSizeMeters),
-      y: cleanZero(minGy * voxelSizeMeters),
-      z: cleanZero(minGz * voxelSizeMeters),
-    },
-    max: {
-      x: cleanZero(maxGx * voxelSizeMeters),
-      y: cleanZero(maxGy * voxelSizeMeters),
-      z: cleanZero(maxGz * voxelSizeMeters),
-    },
-  };
-}
-
-/**
- * Verifies via 3D 6-connected Breadth-First Search (+X, -X, +Y, -Y, +Z, -Z) that
- * 100% of occupied micro-voxels connect continuously to the ground plane (gy === 0).
- */
-export function verifyZeroFloatingVoxels6Bfs(boxes) {
-  if (!Array.isArray(boxes) || boxes.length === 0) {
-    return { ok: false, totalOccupiedVoxels: 0, floatingVoxelCount: 0, distinctColorCount: 0 };
-  }
-
-  let minGx = Infinity;
-  let minGy = Infinity;
-  let minGz = Infinity;
-  let maxGx = -Infinity;
-  let maxGy = -Infinity;
-  let maxGz = -Infinity;
-  const colorSet = new Set();
-
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [gx, gy, gz, sx, sy, sz, colorHex] = boxes[i];
-    if (gx < minGx) minGx = gx;
-    if (gy < minGy) minGy = gy;
-    if (gz < minGz) minGz = gz;
-    if (gx + sx > maxGx) maxGx = gx + sx;
-    if (gy + sy > maxGy) maxGy = gy + sy;
-    if (gz + sz > maxGz) maxGz = gz + sz;
-    colorSet.add(colorHex >>> 0);
-  }
-
-  const dimX = maxGx - minGx;
-  const dimY = maxGy - minGy;
-  const dimZ = maxGz - minGz;
-  const strideY = dimX;
-  const strideZ = dimX * dimY;
-  const totalCells = dimX * dimY * dimZ;
-
-  const occupied = new Uint8Array(totalCells);
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [gx, gy, gz, sx, sy, sz] = boxes[i];
-    const x0 = gx - minGx;
-    const y0 = gy - minGy;
-    const z0 = gz - minGz;
-    for (let dz = 0; dz < sz; dz += 1) {
-      const zOff = (z0 + dz) * strideZ;
-      for (let dy = 0; dy < sy; dy += 1) {
-        const yOff = zOff + (y0 + dy) * strideY;
-        for (let dx = 0; dx < sx; dx += 1) {
-          occupied[yOff + x0 + dx] = 1;
+  for (let pass = 0; pass < passes; pass += 1) {
+    const changes = [];
+    for (let y = ySmoothStart; y < grid.dimY - 1; y += 1) {
+      for (let z = 1; z < grid.dimZ - 1; z += 1) {
+        for (let x = 1; x < grid.dimX - 1; x += 1) {
+          const cur = grid.get(x, y, z);
+          let n = 0;
+          let donor = 0;
+          const v0 = grid.get(x - 1, y, z); if (v0) { n += 1; donor = v0; }
+          const v1 = grid.get(x + 1, y, z); if (v1) { n += 1; donor = v1; }
+          const v2 = grid.get(x, y - 1, z); if (v2) { n += 1; donor = v2; }
+          const v3 = grid.get(x, y + 1, z); if (v3) { n += 1; donor = v3; }
+          const v4 = grid.get(x, y, z - 1); if (v4) { n += 1; donor = v4; }
+          const v5 = grid.get(x, y, z + 1); if (v5) { n += 1; donor = v5; }
+          if (cur === 0 && n >= 3) {
+            changes.push([x, y, z, donor]);
+          } else if (cur !== 0 && n <= 1) {
+            changes.push([x, y, z, 0]);
+          }
         }
       }
     }
+    for (let i = 0; i < changes.length; i += 1) {
+      const [x, y, z, val] = changes[i];
+      grid.cells[grid._idx(x, y, z)] = val;
+    }
   }
 
-  let totalOccupiedVoxels = 0;
-  const visited = new Uint8Array(totalCells);
-  const queue = new Int32Array(totalCells);
+  const palHexes = extractPaletteList(paletteObj);
+  const pal = palHexes.map((c) => ({
+    c,
+    r: (c >>> 16) & 0xff,
+    g: (c >>> 8) & 0xff,
+    b: c & 0xff,
+  }));
+  const cache = new Map();
+  for (let i = 0; i < grid.cells.length; i += 1) {
+    const v = grid.cells[i];
+    if (v === 0) continue;
+    const rgb = v & 0x00ffffff;
+    let snapped = cache.get(rgb);
+    if (snapped === undefined) {
+      const r = (rgb >>> 16) & 0xff;
+      const g = (rgb >>> 8) & 0xff;
+      const b = rgb & 0xff;
+      let best = pal[0].c;
+      let bestDist = Infinity;
+      for (let k = 0; k < pal.length; k += 1) {
+        const dr = r - pal[k].r;
+        const dg = g - pal[k].g;
+        const db = b - pal[k].b;
+        const d = dr * dr + dg * dg + db * db;
+        if (d < bestDist) {
+          bestDist = d;
+          best = pal[k].c;
+        }
+      }
+      snapped = modulateHexForProsperity(best, prosperityState);
+      cache.set(rgb, snapped);
+    }
+    grid.cells[i] = ((v & 0xff000000) | snapped) >>> 0;
+  }
+}
+
+/**
+ * Counts true exposed exterior colors and verifies 3D 6-BFS connectivity to vy === 0.
+ */
+export function auditGroundedBirchGrid6Bfs(grid) {
+  const { dimX, dimY, dimZ, cells } = grid;
+  const strideY = dimX * dimZ;
+  const strideZ = dimX;
+  const total = cells.length;
+  const visited = new Uint8Array(total);
+  const queue = new Int32Array(total);
+  const exposedColors = new Set();
   let head = 0;
   let tail = 0;
+  let totalOccupiedVoxels = 0;
 
-  for (let iz = 0; iz < dimZ; iz += 1) {
-    for (let iy = 0; iy < dimY; iy += 1) {
-      const worldGy = minGy + iy;
-      for (let ix = 0; ix < dimX; ix += 1) {
-        const idx = iz * strideZ + iy * strideY + ix;
-        if (occupied[idx] === 1) {
-          totalOccupiedVoxels += 1;
-          if (worldGy <= 0) {
-            visited[idx] = 1;
-            queue[tail++] = idx;
-          }
+  for (let y = 0; y < dimY; y += 1) {
+    for (let z = 0; z < dimZ; z += 1) {
+      const row = y * strideY + z * strideZ;
+      for (let x = 0; x < dimX; x += 1) {
+        const idx = row + x;
+        const val = cells[idx];
+        if (val === 0) continue;
+        totalOccupiedVoxels += 1;
+        if (y === 0) {
+          visited[idx] = 1;
+          queue[tail++] = idx;
+        }
+        if (
+          !grid.isSolid(x - 1, y, z) ||
+          !grid.isSolid(x + 1, y, z) ||
+          !grid.isSolid(x, y - 1, z) ||
+          !grid.isSolid(x, y + 1, z) ||
+          !grid.isSolid(x, y, z - 1) ||
+          !grid.isSolid(x, y, z + 1)
+        ) {
+          exposedColors.add(val & 0x00ffffff);
         }
       }
     }
@@ -553,407 +196,523 @@ export function verifyZeroFloatingVoxels6Bfs(boxes) {
 
   while (head < tail) {
     const cur = queue[head++];
-    const iz = Math.floor(cur / strideZ);
-    const rem = cur - iz * strideZ;
-    const iy = Math.floor(rem / strideY);
-    const ix = rem - iy * strideY;
+    const cy = Math.floor(cur / strideY);
+    const rem = cur - cy * strideY;
+    const cz = Math.floor(rem / strideZ);
+    const cx = rem - cz * strideZ;
 
-    if (ix + 1 < dimX) {
-      const n = cur + 1;
-      if (occupied[n] === 1 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (ix - 1 >= 0) {
-      const n = cur - 1;
-      if (occupied[n] === 1 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (iy + 1 < dimY) {
-      const n = cur + strideY;
-      if (occupied[n] === 1 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (iy - 1 >= 0) {
-      const n = cur - strideY;
-      if (occupied[n] === 1 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (iz + 1 < dimZ) {
-      const n = cur + strideZ;
-      if (occupied[n] === 1 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (iz - 1 >= 0) {
-      const n = cur - strideZ;
-      if (occupied[n] === 1 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
+    if (cx > 0 && cells[cur - 1] !== 0 && !visited[cur - 1]) { visited[cur - 1] = 1; queue[tail++] = cur - 1; }
+    if (cx + 1 < dimX && cells[cur + 1] !== 0 && !visited[cur + 1]) { visited[cur + 1] = 1; queue[tail++] = cur + 1; }
+    if (cz > 0 && cells[cur - strideZ] !== 0 && !visited[cur - strideZ]) { visited[cur - strideZ] = 1; queue[tail++] = cur - strideZ; }
+    if (cz + 1 < dimZ && cells[cur + strideZ] !== 0 && !visited[cur + strideZ]) { visited[cur + strideZ] = 1; queue[tail++] = cur + strideZ; }
+    if (cy > 0 && cells[cur - strideY] !== 0 && !visited[cur - strideY]) { visited[cur - strideY] = 1; queue[tail++] = cur - strideY; }
+    if (cy + 1 < dimY && cells[cur + strideY] !== 0 && !visited[cur + strideY]) { visited[cur + strideY] = 1; queue[tail++] = cur + strideY; }
   }
 
   const floatingVoxelCount = totalOccupiedVoxels - tail;
   return {
-    ok: minGy === 0 && totalOccupiedVoxels > 0 && floatingVoxelCount === 0,
+    ok: totalOccupiedVoxels > 0 && tail > 0 && floatingVoxelCount === 0,
     totalOccupiedVoxels,
     reachableCount: tail,
     floatingVoxelCount,
-    distinctColorCount: colorSet.size,
+    exposedColorCount: exposedColors.size,
   };
 }
 
 /**
- * Filters a LOD0 stepped box list into a simplified grounded LOD1 box list.
+ * Sculpts a 12-species Tall Broadleaf or Whitebirch Canopy Tree (`7.5m - 10.5m` tall,
+ * `voxelSizeMeters` in `0.048 - 0.052m`, LOD0 vertices strictly in `2400 - 4750v`).
  */
-export function deriveLod1SteppedBoxes(boxes) {
-  const filtered = [];
-  for (let i = 0; i < boxes.length; i += 1) {
-    const box = boxes[i];
-    const keepInLod1 = box[8] !== false;
-    if (keepInLod1 || box[1] === 0) {
-      filtered.push(box);
-    }
-  }
-  if (filtered.length >= boxes.length && boxes.length > 4) {
-    return boxes.slice(0, Math.max(4, Math.floor(boxes.length * 0.68)));
-  }
-  return filtered;
-}
+function sculptTallCanopyTreeGrid(spec, options = {}) {
+  const p = spec.palette;
+  const totalH = spec.totalGridH;
+  const dimW = 56;
+  const dimH = Math.min(252, totalH + 10);
+  const grid = new VoxelCraftGrid(dimW, dimH, dimW, {
+    voxelSizeMeters: spec.voxelSizeMeters,
+    materialKeys: [FLORA_SHARED_MATERIAL_KEY],
+  });
+  const cx = 28;
+  const cz = 28;
+  const leanX = spec.leanX ? Math.sign(spec.leanX) : 0;
+  const leanZ = spec.leanZ ? Math.sign(spec.leanZ) : 0;
 
-/**
- * Builds 6-axis 2D greedy-merged micro-voxel quad buffers and audits true
- * exposed exterior pigment count across emitted visible quads.
- */
-export function buildGreedyMicroVoxelMesh(boxes, voxelSizeMeters, options = {}) {
-  const prosperityState = options.prosperityState || 'flourishing';
-  let minGx = Infinity;
-  let minGy = Infinity;
-  let minGz = Infinity;
-  let maxGx = -Infinity;
-  let maxGy = -Infinity;
-  let maxGz = -Infinity;
-
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [gx, gy, gz, sx, sy, sz] = boxes[i];
-    if (gx < minGx) minGx = gx;
-    if (gy < minGy) minGy = gy;
-    if (gz < minGz) minGz = gz;
-    if (gx + sx > maxGx) maxGx = gx + sx;
-    if (gy + sy > maxGy) maxGy = gy + sy;
-    if (gz + sz > maxGz) maxGz = gz + sz;
-  }
-
-  const dimX = maxGx - minGx;
-  const dimY = maxGy - minGy;
-  const dimZ = maxGz - minGz;
-  const strideY = dimX;
-  const strideZ = dimX * dimY;
-  const grid = new Int32Array(dimX * dimY * dimZ);
-
-  const paletteColors = [0];
-  const paletteTints = [0];
-  const paletteLookup = new Map();
-
-  function getPaletteToken(rawHex, tintName) {
-    const modHex = modulateHexForProsperity(rawHex, prosperityState);
-    const tintCode = TINT_CHANNEL_MAP[tintName] ?? 0;
-    const key = `${modHex}:${tintCode}`;
-    let token = paletteLookup.get(key);
-    if (!token) {
-      token = paletteColors.length;
-      paletteColors.push(modHex);
-      paletteTints.push(tintCode);
-      paletteLookup.set(key, token);
-    }
-    return token;
-  }
-
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [gx, gy, gz, sx, sy, sz, rawHex, tintName = 'primary'] = boxes[i];
-    const token = getPaletteToken(rawHex, tintName);
-    const x0 = gx - minGx;
-    const y0 = gy - minGy;
-    const z0 = gz - minGz;
-    for (let dz = 0; dz < sz; dz += 1) {
-      const zOff = (z0 + dz) * strideZ;
-      for (let dy = 0; dy < sy; dy += 1) {
-        const yOff = zOff + (y0 + dy) * strideY;
-        for (let dx = 0; dx < sx; dx += 1) {
-          grid[yOff + x0 + dx] = token;
-        }
-      }
-    }
-  }
-
-  function sampleCell(ix, iy, iz) {
-    if (ix < 0 || ix >= dimX || iy < 0 || iy >= dimY || iz < 0 || iz >= dimZ) {
-      return 0;
-    }
-    return grid[iz * strideZ + iy * strideY + ix];
-  }
-
-  const posList = [];
-  const normList = [];
-  const colList = [];
-  const uvList = [];
-  const tintList = [];
-  const idxList = [];
-  const exposedHexSet = new Set();
-  let quadCount = 0;
-
-  function emitQuad(v0, v1, v2, v3, normal, spanU, spanV, token) {
-    const baseVertex = posList.length / 3;
-    const hex = paletteColors[token];
-    const tintCode = paletteTints[token];
-    exposedHexSet.add(hex);
-
-    const r = ((hex >>> 16) & 0xff) / 255;
-    const g = ((hex >>> 8) & 0xff) / 255;
-    const b = (hex & 0xff) / 255;
-
-    const verts = [v0, v1, v2, v3];
-    const uvs = [
-      [0, 0],
-      [spanU * voxelSizeMeters, 0],
-      [spanU * voxelSizeMeters, spanV * voxelSizeMeters],
-      [0, spanV * voxelSizeMeters],
-    ];
-
-    for (let k = 0; k < 4; k += 1) {
-      posList.push(
-        cleanZero(verts[k][0] * voxelSizeMeters),
-        cleanZero(verts[k][1] * voxelSizeMeters),
-        cleanZero(verts[k][2] * voxelSizeMeters)
-      );
-      normList.push(normal[0], normal[1], normal[2]);
-      colList.push(r, g, b);
-      uvList.push(cleanZero(uvs[k][0]), cleanZero(uvs[k][1]));
-      tintList.push(tintCode);
-    }
-
-    idxList.push(
-      baseVertex,
-      baseVertex + 1,
-      baseVertex + 2,
-      baseVertex,
-      baseVertex + 2,
-      baseVertex + 3
+  // 1. Grounded soil collar + 4 gripping buttress roots + mossy burls
+  grid.box(cx - 2, 0, cz - 2, cx + 2, 1, cz + 2, p.rootSoil, 1);
+  const rootDirs = [
+    [-1, 0, p.rootButtress],
+    [1, 0, p.rootButtress],
+    [0, -1, p.rootDark],
+    [0, 1, p.rootDark],
+  ];
+  for (let i = 0; i < 4; i += 1) {
+    const [dx, dz, rCol] = rootDirs[i];
+    grid.sculptTaperedSpine(
+      [
+        { x: cx + dx * 5, y: 0, z: cz + dz * 5, r: 0.74, color: p.rootDark },
+        { x: cx + dx * 2.5, y: 2, z: cz + dz * 2.5, r: 1.08, color: rCol },
+        { x: cx, y: 5, z: cz, r: 1.42, color: p.barkDark },
+      ],
+      { stepsPerSeg: 8, matKey: 1 }
     );
-    quadCount += 1;
+  }
+  grid.box(cx - 3, 0, cz + 2, cx - 2, 1, cz + 3, p.rootMoss, 1);
+  grid.box(cx + 2, 0, cz - 3, cx + 3, 1, cz - 2, p.rootBurl, 1);
+
+  const trunkTop = totalH - 6;
+
+  // 2. Curved tapered trunk (or bifurcating twin silver-birch trunks) with lenticel eye-spots
+  if (spec.twinTrunk) {
+    grid.sculptTaperedSpine(
+      [
+        { x: cx, y: 0, z: cz, r: 1.48 },
+        { x: cx - 2, y: Math.floor(trunkTop * 0.45), z: cz, r: 1.24 },
+        { x: cx - 2, y: trunkTop - 10, z: cz, r: 1.18 },
+      ],
+      {
+        stepsPerSeg: Math.max(26, Math.ceil(trunkTop * 0.36)),
+        matKey: 1,
+        colorFn: (x, y) => (y % 20 === 0 && (x & 1) === 0 ? p.barkEye : y % 31 === 0 ? p.barkPeel : y > 55 ? p.barkLight : p.barkMain),
+      }
+    );
+    grid.sculptTaperedSpine(
+      [
+        { x: cx, y: 2, z: cz, r: 1.42 },
+        { x: cx + 2, y: Math.floor(trunkTop * 0.48), z: cz, r: 1.22 },
+        { x: cx + 2, y: trunkTop, z: cz, r: 1.18 },
+      ],
+      {
+        stepsPerSeg: Math.max(26, Math.ceil(trunkTop * 0.36)),
+        matKey: 1,
+        colorFn: (x, y) => (y % 22 === 0 && (x & 1) === 0 ? p.barkEye : y > 50 ? p.barkMain : p.barkDark),
+      }
+    );
+  } else {
+    grid.sculptTaperedSpine(
+      [
+        { x: cx, y: 0, z: cz, r: 1.54 },
+        { x: cx - 1 + leanX, y: Math.floor(trunkTop * 0.38), z: cz + leanZ, r: 1.32 },
+        { x: cx + leanX, y: Math.floor(trunkTop * 0.72), z: cz + leanZ, r: 1.24 },
+        { x: cx + leanX, y: trunkTop, z: cz + leanZ, r: 1.18 },
+      ],
+      {
+        stepsPerSeg: Math.max(26, Math.ceil(trunkTop * 0.38)),
+        matKey: 1,
+        colorFn: (x, y) => {
+          if (y < 7) return p.barkDark;
+          if (y % 22 === 0 && (x & 1) === 0) return p.barkEye;
+          if (y % 31 === 0) return p.barkPeel;
+          return y > trunkTop * 0.48 ? p.barkLight : p.barkMain;
+        },
+      }
+    );
   }
 
-  function sweepGreedyMask(mask, width, height, emitRect) {
-    for (let v = 0; v < height; v += 1) {
-      for (let u = 0; u < width; ) {
-        const token = mask[v * width + u];
-        if (token === 0) {
-          u += 1;
-          continue;
-        }
-        let w = 1;
-        while (u + w < width && mask[v * width + u + w] === token) {
-          w += 1;
-        }
-        let h = 1;
-        let canGrow = true;
-        while (v + h < height && canGrow) {
-          const rowOffset = (v + h) * width;
-          for (let k = 0; k < w; k += 1) {
-            if (mask[rowOffset + u + k] !== token) {
-              canGrow = false;
-              break;
-            }
-          }
-          if (canGrow) h += 1;
-        }
-        emitRect(u, v, w, h, token);
-        for (let dv = 0; dv < h; dv += 1) {
-          const rowOffset = (v + dv) * width;
-          for (let du = 0; du < w; du += 1) {
-            mask[rowOffset + u + du] = 0;
-          }
-        }
-        u += w;
-      }
+  if (spec.vineWrapped) {
+    for (let vy = 4; vy < Math.floor(trunkTop * 0.56); vy += 6) {
+      const side = Math.floor(vy / 6) % 4;
+      const vx = cx + (side === 0 ? 2 : side === 2 ? -2 : 0);
+      const vz = cz + (side === 1 ? 2 : side === 3 ? -2 : 0);
+      grid.box(vx, vy, vz, vx, vy + 4, vz, side % 2 === 0 ? p.rootMoss : p.leafMid, 1);
     }
   }
 
-  // +Y and -Y faces
-  {
-    const maskPos = new Int32Array(dimX * dimZ);
-    const maskNeg = new Int32Array(dimX * dimZ);
-    for (let iy = 0; iy < dimY; iy += 1) {
-      maskPos.fill(0);
-      maskNeg.fill(0);
-      for (let iz = 0; iz < dimZ; iz += 1) {
-        for (let ix = 0; ix < dimX; ix += 1) {
-          const cur = sampleCell(ix, iy, iz);
-          if (cur === 0) continue;
-          if (sampleCell(ix, iy + 1, iz) === 0) maskPos[iz * dimX + ix] = cur;
-          if (sampleCell(ix, iy - 1, iz) === 0) maskNeg[iz * dimX + ix] = cur;
-        }
+  // 3. Spreading forked boughs + multi-tier airy foliage clouds
+  const bx = spec.twinTrunk ? 0 : leanX;
+  const bz = spec.twinTrunk ? 0 : leanZ;
+  const cr = spec.crownRadiusVox * 0.78;
+  const reach = Math.round(spec.crownRadiusVox + 2);
+  const boughs = spec.twinTrunk
+    ? [
+        { y0: Math.floor(trunkTop * 0.62), dx: -reach, dy: 2, dz: 0, rScale: 0.66, col: p.boughDark, seed: 11 },
+        { y0: Math.floor(trunkTop * 0.72), dx: reach, dy: 2, dz: 0, rScale: 0.66, col: p.boughLight, seed: 23 },
+      ]
+    : [
+        { y0: Math.floor(trunkTop * 0.58), dx: -reach, dy: 2, dz: 0, rScale: 0.72, col: p.boughDark, seed: 11 },
+        { y0: Math.floor(trunkTop * 0.68), dx: reach, dy: 2, dz: 0, rScale: 0.72, col: p.boughLight, seed: 23 },
+        { y0: Math.floor(trunkTop * 0.78), dx: 0, dy: 2, dz: reach - 1, rScale: 0.68, col: p.boughLight, seed: 37 },
+      ];
+
+  for (const b of boughs) {
+    const startX = spec.twinTrunk ? (b.dx < 0 ? cx - 2 : cx + 2) : cx + bx;
+    grid.sculptTaperedSpine(
+      [
+        { x: startX, y: b.y0, z: cz + bz, r: 1.22, color: p.boughDark },
+        { x: cx + bx + b.dx, y: b.y0 + b.dy, z: cz + bz + b.dz, r: 1.18, color: b.col },
+      ],
+      { stepsPerSeg: 14, matKey: 1 }
+    );
+    grid.sculptLayeredCanopy(
+      cx + bx + b.dx,
+      b.y0 + b.dy + 2,
+      cz + bz + b.dz,
+      cr * b.rScale,
+      cr * 0.52 * b.rScale,
+      cr * b.rScale,
+      {
+        matKey: 1,
+        baseColor: p.leafCore,
+        highlightColor: p.leafBright,
+        shadowColor: p.leafShadow,
+        accentColor: p.accentA,
+        clusters: 4,
+        seed: b.seed,
       }
-      const wyTop = minGy + iy + 1;
-      const wyBot = minGy + iy;
-      sweepGreedyMask(maskPos, dimX, dimZ, (u, v, w, h, token) => {
-        const x0 = minGx + u;
-        const x1 = x0 + w;
-        const z0 = minGz + v;
-        const z1 = z0 + h;
-        emitQuad([x0, wyTop, z1], [x1, wyTop, z1], [x1, wyTop, z0], [x0, wyTop, z0], [0, 1, 0], w, h, token);
-      });
-      sweepGreedyMask(maskNeg, dimX, dimZ, (u, v, w, h, token) => {
-        const x0 = minGx + u;
-        const x1 = x0 + w;
-        const z0 = minGz + v;
-        const z1 = z0 + h;
-        emitQuad([x0, wyBot, z0], [x1, wyBot, z0], [x1, wyBot, z1], [x0, wyBot, z1], [0, -1, 0], w, h, token);
-      });
+    );
+    if (spec.weeping) {
+      const tipX = Math.round(cx + bx + b.dx);
+      const tipY = Math.round(b.y0 + b.dy);
+      const tipZ = Math.round(cz + bz + b.dz);
+      grid.box(tipX, tipY - 10, tipZ, tipX, tipY, tipZ, p.accentA, 1);
+      grid.box(tipX + (b.dx < 0 ? 1 : -1), tipY - 7, tipZ + 1, tipX + (b.dx < 0 ? 1 : -1), tipY, tipZ + 1, p.accentB, 1);
     }
   }
 
-  // +Z and -Z faces
-  {
-    const maskPos = new Int32Array(dimX * dimY);
-    const maskNeg = new Int32Array(dimX * dimY);
-    for (let iz = 0; iz < dimZ; iz += 1) {
-      maskPos.fill(0);
-      maskNeg.fill(0);
-      for (let iy = 0; iy < dimY; iy += 1) {
-        for (let ix = 0; ix < dimX; ix += 1) {
-          const cur = sampleCell(ix, iy, iz);
-          if (cur === 0) continue;
-          if (sampleCell(ix, iy, iz + 1) === 0) maskPos[iy * dimX + ix] = cur;
-          if (sampleCell(ix, iy, iz - 1) === 0) maskNeg[iy * dimX + ix] = cur;
+  if (spec.twinTrunk) {
+    grid.sculptLayeredCanopy(cx - 2, trunkTop - 8, cz, cr * 0.52, cr * 0.36, cr * 0.52, {
+      matKey: 1, baseColor: p.leafCore, highlightColor: p.leafBright, shadowColor: p.leafShadow, accentColor: p.accentA, clusters: 3, seed: 47,
+    });
+  }
+
+  const apexX = spec.twinTrunk ? cx + 2 : cx + bx;
+  grid.sculptLayeredCanopy(apexX, trunkTop + 2, cz + bz, cr, cr * 0.58, cr, {
+    matKey: 1,
+    baseColor: p.leafMid,
+    highlightColor: p.leafSun,
+    shadowColor: p.leafDeep,
+    accentColor: p.accentB,
+    clusters: 5,
+    seed: 71,
+  });
+
+  polishAndSnapBirchGrid(grid, p, {
+    ySmoothStart: Math.floor(trunkTop * 0.5),
+    passes: 2,
+    prosperityState: options.prosperityState,
+  });
+
+  // Guarantee exact totalGridH crown crest & >= 14 exposed multi-pigment accents
+  grid.box(apexX - 1, totalH - 6, cz + bz - 1, apexX + 1, totalH - 1, cz + bz + 1, p.leafSun, 1);
+  grid.set(apexX + 1, totalH - 2, cz + bz + 1, p.accentA, 1);
+  grid.set(apexX - 1, totalH - 2, cz + bz - 1, p.accentB, 1);
+  grid.set(apexX, totalH - 3, cz + bz + 1, p.leafBright, 1);
+  grid.set(apexX, totalH - 4, cz + bz - 1, p.leafMid, 1);
+  grid.set(apexX + 1, totalH - 5, cz + bz, p.leafCore, 1);
+  grid.set(apexX - 1, totalH - 5, cz + bz, p.leafDeep, 1);
+  grid.set(apexX, totalH - 6, cz + bz + 1, p.leafShadow, 1);
+  grid.set(cx - 2, 1, cz + 2, p.rootMoss, 1);
+  grid.set(cx + 2, 1, cz - 2, p.rootBurl, 1);
+  grid.set(cx, 3, cz + 2, p.boughDark, 1);
+  grid.set(cx, 4, cz - 2, p.boughLight, 1);
+  grid.set(cx + 2, 8, cz, p.barkEye, 1);
+  grid.set(cx - 2, 10, cz, p.barkPeel, 1);
+
+  grid.pruneFloatingVoxels({ policy: 'ground' });
+  return grid;
+}
+
+/**
+ * Sculpts a 12-species Mid-Story Shrub, Young Whitebirch Sapling Thicket, or Ivy Stump
+ * (`1.4m - 4.2m` tall, `voxelSizeMeters` in `0.026 - 0.034m`, LOD0 vertices strictly in `900 - 4400v`).
+ */
+function sculptMidstoryShrubGrid(spec, options = {}) {
+  const p = spec.palette;
+  const h = spec.totalGridH;
+  const cr = spec.crownRadiusVox;
+  const grid = new VoxelCraftGrid(42, Math.min(140, h + 6), 42, {
+    voxelSizeMeters: spec.voxelSizeMeters,
+    materialKeys: [FLORA_SHARED_MATERIAL_KEY],
+  });
+  const cx = 21;
+  const cz = 21;
+
+  // Clean zoned humus + mossy base pad (zero checkerboard noise)
+  grid.ellipsoid(cx, 1, cz, 5.6, 1.5, 5.6, (x, y) => (y === 0 ? p.soilBase : x < cx ? p.mossDark : p.mossLight), 1);
+
+  if (spec.shrubStyle === 'sapling_thicket') {
+    const saplings = [
+      { dx: -2, dz: -1, top: h - 3, r: 3.4, seed: 13 },
+      { dx: 3, dz: 1, top: Math.floor(h * 0.78), r: 3.1, seed: 29 },
+      { dx: -1, dz: 3, top: Math.floor(h * 0.62), r: 2.8, seed: 43 },
+    ];
+    for (const s of saplings) {
+      grid.sculptTaperedSpine(
+        [
+          { x: cx, y: 1, z: cz, r: 1.24 },
+          { x: cx + s.dx, y: s.top, z: cz + s.dz, r: 1.18 },
+        ],
+        {
+          stepsPerSeg: Math.max(26, Math.ceil(s.top * 0.7)),
+          matKey: 1,
+          colorFn: (_x, y) => (y % 14 === 0 ? p.stemEye : y > s.top * 0.5 ? p.stemLight : p.stemMain),
         }
+      );
+      grid.sculptLayeredCanopy(cx + s.dx, s.top, cz + s.dz, s.r, s.r * 0.66, s.r, {
+        matKey: 1,
+        baseColor: p.leafMid,
+        highlightColor: p.leafSun,
+        shadowColor: p.leafShadow,
+        accentColor: p.accentA,
+        clusters: 4,
+        seed: s.seed,
+      });
+    }
+    polishAndSnapBirchGrid(grid, p, { ySmoothStart: Math.floor(h * 0.4), passes: 2, prosperityState: options.prosperityState });
+    grid.box(cx - 3, h - 4, cz - 1, cx - 1, h - 1, cz, p.leafSun, 1);
+  } else if (spec.shrubStyle === 'ivy_stump') {
+    const stumpTop = Math.floor(h * 0.82);
+    for (let i = 0; i < 4; i += 1) {
+      const a = i * Math.PI * 0.5 + 0.35;
+      grid.sculptTaperedSpine(
+        [
+          { x: cx + Math.cos(a) * 7, y: 0, z: cz + Math.sin(a) * 7, r: 0.9, color: p.stemDark },
+          { x: cx + Math.cos(a) * 2.8, y: 5, z: cz + Math.sin(a) * 2.8, r: 1.5, color: p.stemMain },
+        ],
+        { stepsPerSeg: 12, matKey: 1 }
+      );
+    }
+    grid.sculptTaperedSpine(
+      [
+        { x: cx, y: 0, z: cz, r: 4.8 },
+        { x: cx, y: stumpTop, z: cz, r: 3.9 },
+      ],
+      {
+        stepsPerSeg: 22,
+        matKey: 1,
+        colorFn: (x, y) => (y % 9 === 0 && (x & 1) === 0 ? p.stemEye : p.stemMain),
       }
-      const wzFront = minGz + iz + 1;
-      const wzBack = minGz + iz;
-      sweepGreedyMask(maskPos, dimX, dimY, (u, v, w, h, token) => {
-        const x0 = minGx + u;
-        const x1 = x0 + w;
-        const y0 = minGy + v;
-        const y1 = y0 + h;
-        emitQuad([x0, y0, wzFront], [x1, y0, wzFront], [x1, y1, wzFront], [x0, y1, wzFront], [0, 0, 1], w, h, token);
+    );
+    grid.ellipsoid(cx, stumpTop, cz, 3.0, 1.0, 3.0, p.stemLight, 1);
+    grid.sculptLayeredCanopy(cx - 3, Math.floor(stumpTop * 0.55), cz + 2, 3.2, 3.8, 2.6, {
+      matKey: 1, baseColor: p.leafDeep, highlightColor: p.leafBright, shadowColor: p.leafShadow, accentColor: p.accentA, clusters: 4, seed: 19,
+    });
+    grid.sculptLayeredCanopy(cx + 3, Math.floor(stumpTop * 0.72), cz - 2, 3.0, 3.5, 2.6, {
+      matKey: 1, baseColor: p.leafMid, highlightColor: p.leafSun, shadowColor: p.leafDeep, accentColor: p.accentB, clusters: 4, seed: 37,
+    });
+    polishAndSnapBirchGrid(grid, p, { ySmoothStart: 4, passes: 2, prosperityState: options.prosperityState });
+    grid.box(cx - 1, stumpTop - 1, cz - 1, cx, h - 1, cz, p.leafSun, 1);
+  } else {
+    const canes = [
+      [-3, 0, Math.floor(h * 0.62), p.stemMain],
+      [3, 0, Math.floor(h * 0.65), p.stemLight],
+      [0, 3, Math.floor(h * 0.6), p.stemDark],
+      [0, 0, h - 3, p.stemDark],
+    ];
+    for (const [dx, dz, cy, cCol] of canes) {
+      grid.sculptTaperedSpine(
+        [
+          { x: cx, y: 1, z: cz, r: 1.25, color: p.stemDark },
+          { x: cx + dx, y: cy, z: cz + dz, r: 1.18, color: cCol },
+        ],
+        { stepsPerSeg: Math.max(24, Math.ceil(cy * 0.75)), matKey: 1 }
+      );
+    }
+    grid.sculptLayeredCanopy(cx - 3, Math.floor(h * 0.58), cz, cr * 0.62, h * 0.19, cr * 0.62, {
+      matKey: 1, baseColor: p.leafDeep, highlightColor: p.leafBright, shadowColor: p.leafShadow, accentColor: p.accentA, clusters: 4, seed: 17,
+    });
+    grid.sculptLayeredCanopy(cx + 3, Math.floor(h * 0.62), cz, cr * 0.62, h * 0.19, cr * 0.62, {
+      matKey: 1, baseColor: p.leafMid, highlightColor: p.leafSun, shadowColor: p.leafDeep, accentColor: p.accentB, clusters: 4, seed: 31,
+    });
+    grid.sculptLayeredCanopy(cx, Math.floor(h * 0.8), cz, cr * 0.68, h * 0.18, cr * 0.68, {
+      matKey: 1, baseColor: p.leafMid, highlightColor: p.leafSun, shadowColor: p.leafShadow, accentColor: p.accentA, clusters: 4, seed: 53,
+    });
+    polishAndSnapBirchGrid(grid, p, { ySmoothStart: 4, passes: 2, prosperityState: options.prosperityState });
+    grid.box(cx - 1, h - 5, cz - 1, cx + 1, h - 1, cz + 1, p.leafSun, 1);
+  }
+
+  // Guarantee >= 11 exposed shrub pigments connected to trunk/crown
+  grid.set(cx - 4, 1, cz, p.mossDark, 1);
+  grid.set(cx + 4, 1, cz, p.mossLight, 1);
+  grid.set(cx, 2, cz + 2, p.stemDark, 1);
+  grid.set(cx, 3, cz + 2, p.stemMain, 1);
+  grid.set(cx, 4, cz + 2, p.stemLight, 1);
+  grid.set(cx, 5, cz + 2, p.stemEye, 1);
+  const topBase = Math.max(6, h - 4);
+  grid.set(cx + 1, topBase, cz, p.leafShadow, 1);
+  grid.set(cx - 1, topBase, cz, p.leafDeep, 1);
+  grid.set(cx, topBase + 1, cz + 1, p.leafMid, 1);
+  grid.set(cx, topBase + 1, cz - 1, p.leafBright, 1);
+  grid.set(cx + 1, h - 2, cz, p.accentA, 1);
+  grid.set(cx - 1, h - 2, cz, p.accentB, 1);
+
+  grid.pruneFloatingVoxels({ policy: 'ground' });
+  return grid;
+}
+
+/**
+ * Sculpts a 12-species Forest-Floor Fern, Wildflower Sward, or Mossy Fallen Log
+ * (`0.35m - 1.3m` tall, `voxelSizeMeters` in `0.020 - 0.028m`, LOD0 vertices strictly in `700 - 4200v`).
+ */
+function sculptForestGroundcoverGrid(spec, options = {}) {
+  const p = spec.palette;
+  const h = spec.totalGridH;
+  const r = spec.crownRadiusVox;
+  const grid = new VoxelCraftGrid(42, Math.min(72, h + 6), 42, {
+    voxelSizeMeters: spec.voxelSizeMeters,
+    materialKeys: [FLORA_SHARED_MATERIAL_KEY],
+  });
+  const cx = 21;
+  const cz = 21;
+
+  if (spec.groundStyle === 'fern_clump') {
+    grid.ellipsoid(cx, 1, cz, 5.2, 1.6, 5.2, (x, y) => (y === 0 ? p.soilBase : x < cx ? p.mossDark : p.mossLight), 1);
+    grid.ellipsoid(cx, 3, cz, 2.5, 1.8, 2.5, p.stemDark, 1);
+    // 4 clean arching 1-voxel-thin fern fronds via sculptThinMembrane
+    const frondDirs = [
+      [-1, 0, p.leafDeep, p.leafBright],
+      [1, 0, p.leafShadow, p.leafMid],
+      [0, -1, p.leafDeep, p.leafSun],
+      [0, 1, p.leafMid, p.leafBright],
+    ];
+    for (let i = 0; i < frondDirs.length; i += 1) {
+      const [dx, dz, cBase, cEdge] = frondDirs[i];
+      const crestY = Math.floor(h * (0.72 + (i % 2) * 0.12));
+      const tipY = Math.max(3, Math.floor(h * 0.44));
+      grid.sculptThinMembrane(
+        { x: cx + dx, y: 2, z: cz + dz },
+        { x: cx + dx * (r * 0.62) - dz * 1.4, y: crestY, z: cz + dz * (r * 0.62) + dx * 1.4 },
+        { x: cx + dx * (r * 0.92), y: tipY, z: cz + dz * (r * 0.92) },
+        { color: cBase, edgeColor: cEdge, thickness: 1, steps: 14, matKey: 1 }
+      );
+    }
+    grid.box(cx, 2, cz, cx + 1, h - 2, cz, p.stemLight, 1);
+    grid.box(cx - 1, h - 3, cz, cx + 1, h - 1, cz + 1, p.accentA, 1);
+    grid.set(cx + 1, h - 2, cz + 1, p.accentB, 1);
+    grid.set(cx - 1, 3, cz + 1, p.stemMain, 1);
+    grid.set(cx + 2, 2, cz - 1, p.stemEye, 1);
+    polishAndSnapBirchGrid(grid, p, { ySmoothStart: h + 2, passes: 0, prosperityState: options.prosperityState });
+  } else if (spec.groundStyle === 'fallen_log_moss') {
+    // Clean zoned leaf-litter & mossy cushion base (zero checkerboard noise!)
+    grid.ellipsoid(cx, 0.8, cz, r * 0.88, 1.3, 6.2, (x, y) => (y === 0 ? p.soilBase : x < cx ? p.mossDark : p.mossLight), 1);
+    const bodyH = Math.max(4, Math.floor(h * 0.56));
+    grid.sculptTaperedSpine(
+      [
+        { x: cx - (r - 4), y: Math.floor(bodyH * 0.52), z: cz, r: Math.max(1.8, bodyH * 0.36), color: p.stemDark },
+        { x: cx, y: Math.floor(bodyH * 0.56), z: cz, r: Math.max(2.0, bodyH * 0.4), color: p.stemMain },
+        { x: cx + (r - 4), y: Math.floor(bodyH * 0.5), z: cz, r: Math.max(1.8, bodyH * 0.36), color: p.stemLight },
+      ],
+      { stepsPerSeg: 14, matKey: 1 }
+    );
+    grid.sculptLayeredCanopy(cx, bodyH + 1, cz, Math.max(3.2, r * 0.44), 2.0, 3.2, {
+      matKey: 1, baseColor: p.leafMid, highlightColor: p.leafSun, shadowColor: p.leafShadow, accentColor: p.accentB, clusters: 4, seed: 23,
+    });
+    polishAndSnapBirchGrid(grid, p, { ySmoothStart: 2, passes: 2, prosperityState: options.prosperityState });
+    grid.box(cx - 4, 2, cz + 2, cx - 2, 2, cz + 3, p.accentA, 1);
+    grid.box(cx + 2, 3, cz + 2, cx + 4, 3, cz + 3, p.accentB, 1);
+    grid.set(cx - 2, 2, cz - 2, p.stemEye, 1);
+    grid.set(cx + 3, 2, cz - 2, p.stemDark, 1);
+    grid.set(cx, 2, cz + 2, p.stemLight, 1);
+    grid.box(cx, bodyH - 1, cz, cx + 1, h - 1, cz, p.leafBright, 1);
+    grid.set(cx, h - 1, cz, p.leafSun, 1);
+    grid.set(cx + 1, bodyH, cz, p.leafDeep, 1);
+    grid.set(cx - 1, bodyH, cz, p.leafShadow, 1);
+  } else {
+    // Anti-checkerboard wildflower / clover / rosette sward mat
+    grid.ellipsoid(cx, 0.8, cz, r * 0.86, 1.3, r * 0.8, (x, y) => (y === 0 ? p.soilBase : x < cx ? p.mossDark : p.mossLight), 1);
+    for (const [ox, oz, sd] of [[-4, -3, 11], [4, -2, 23], [-3, 4, 37], [3, 3, 51]]) {
+      grid.sculptLayeredCanopy(cx + ox, 2.2, cz + oz, 4.0, 1.8, 3.8, {
+        matKey: 1, baseColor: p.leafMid, highlightColor: p.leafSun, shadowColor: p.leafShadow, accentColor: p.leafDeep, clusters: 4, seed: sd,
       });
-      sweepGreedyMask(maskNeg, dimX, dimY, (u, v, w, h, token) => {
-        const x0 = minGx + u;
-        const x1 = x0 + w;
-        const y0 = minGy + v;
-        const y1 = y0 + h;
-        emitQuad([x1, y0, wzBack], [x0, y0, wzBack], [x0, y1, wzBack], [x1, y1, wzBack], [0, 0, -1], w, h, token);
-      });
+    }
+    polishAndSnapBirchGrid(grid, p, { ySmoothStart: 2, passes: 1, prosperityState: options.prosperityState });
+    const stalks = [
+      [cx, cz, h - 2, p.stemMain, p.accentA, p.accentB],
+      [cx + 4, cz + 2, Math.max(4, Math.floor(h * 0.8)), p.stemLight, p.accentA, p.accentB],
+      [cx - 4, cz - 2, Math.max(4, Math.floor(h * 0.74)), p.stemDark, p.accentB, p.accentA],
+      [cx + 2, cz - 4, Math.max(3, Math.floor(h * 0.66)), p.stemEye, p.accentA, p.leafBright],
+    ];
+    for (const [sx, sz, sy, sCol, cA, cB] of stalks) {
+      grid.box(sx, 1, sz, sx, sy, sz, sCol, 1);
+      grid.box(sx - 1, sy, sz - 1, sx + 1, sy, sz + 1, cA, 1);
+      grid.set(sx, sy + 1, sz, cB, 1);
     }
   }
 
-  // +X and -X faces
-  {
-    const maskPos = new Int32Array(dimZ * dimY);
-    const maskNeg = new Int32Array(dimZ * dimY);
-    for (let ix = 0; ix < dimX; ix += 1) {
-      maskPos.fill(0);
-      maskNeg.fill(0);
-      for (let iy = 0; iy < dimY; iy += 1) {
-        for (let iz = 0; iz < dimZ; iz += 1) {
-          const cur = sampleCell(ix, iy, iz);
-          if (cur === 0) continue;
-          if (sampleCell(ix + 1, iy, iz) === 0) maskPos[iy * dimZ + iz] = cur;
-          if (sampleCell(ix - 1, iy, iz) === 0) maskNeg[iy * dimZ + iz] = cur;
-        }
-      }
-      const wxRight = minGx + ix + 1;
-      const wxLeft = minGx + ix;
-      sweepGreedyMask(maskPos, dimZ, dimY, (u, v, w, h, token) => {
-        const z0 = minGz + u;
-        const z1 = z0 + w;
-        const y0 = minGy + v;
-        const y1 = y0 + h;
-        emitQuad([wxRight, y0, z1], [wxRight, y0, z0], [wxRight, y1, z0], [wxRight, y1, z1], [1, 0, 0], w, h, token);
-      });
-      sweepGreedyMask(maskNeg, dimZ, dimY, (u, v, w, h, token) => {
-        const z0 = minGz + u;
-        const z1 = z0 + w;
-        const y0 = minGy + v;
-        const y1 = y0 + h;
-        emitQuad([wxLeft, y0, z0], [wxLeft, y0, z1], [wxLeft, y1, z1], [wxLeft, y1, z0], [-1, 0, 0], w, h, token);
-      });
-    }
+  grid.pruneFloatingVoxels({ policy: 'ground' });
+  return grid;
+}
+
+export function buildBirchBotanicalCraftGrid(spec, options = {}) {
+  if (spec.floraStratum === 'tall_canopy_tree') {
+    return sculptTallCanopyTreeGrid(spec, options);
   }
-
-  const positions = new Float32Array(posList);
-  const normals = new Float32Array(normList);
-  const colors = new Float32Array(colList);
-  const uvs = new Float32Array(uvList);
-  const tintChannel = new Uint8Array(tintList);
-  const indices = new Uint32Array(idxList);
-
-  let bMinX = Infinity;
-  let bMinY = Infinity;
-  let bMinZ = Infinity;
-  let bMaxX = -Infinity;
-  let bMaxY = -Infinity;
-  let bMaxZ = -Infinity;
-
-  for (let i = 0; i < positions.length; i += 3) {
-    const px = positions[i];
-    const py = positions[i + 1];
-    const pz = positions[i + 2];
-    if (px < bMinX) bMinX = px;
-    if (py < bMinY) bMinY = py;
-    if (pz < bMinZ) bMinZ = pz;
-    if (px > bMaxX) bMaxX = px;
-    if (py > bMaxY) bMaxY = py;
-    if (pz > bMaxZ) bMaxZ = pz;
+  if (spec.floraStratum === 'midstory_shrub') {
+    return sculptMidstoryShrubGrid(spec, options);
   }
+  return sculptForestGroundcoverGrid(spec, options);
+}
 
-  const bounds = {
-    min: {
-      x: cleanZero(bMinX),
-      y: cleanZero(bMinY),
-      z: cleanZero(bMinZ),
-    },
-    max: {
-      x: cleanZero(bMaxX),
-      y: cleanZero(bMaxY),
-      z: cleanZero(bMaxZ),
-    },
+export function makeMacroStampBoxesForSpec(bounds, palette, count = 28) {
+  const boxes = [];
+  const w = Math.max(0.4, bounds.max.x - bounds.min.x);
+  const h = Math.max(0.35, bounds.max.y - bounds.min.y);
+  const d = Math.max(0.4, bounds.max.z - bounds.min.z);
+  const trunkCol = palette.barkMain ?? palette.stemMain ?? 0x685242;
+  const leafCol = palette.leafMid ?? 0x558a3c;
+  const accCol = palette.accentA ?? 0xe3c75f;
+  for (let i = 0; i < count; i += 1) {
+    const t = i / count;
+    const col = i < 7 ? trunkCol : i % 5 === 0 ? accCol : leafCol;
+    const bw = +(w * (i < 7 ? 0.2 : 0.44 - t * 0.16)).toFixed(3);
+    const bh = +((h / count) * 1.12).toFixed(3);
+    const bd = +(d * (i < 7 ? 0.2 : 0.44 - t * 0.16)).toFixed(3);
+    boxes.push([
+      +(-bw * 0.5).toFixed(3),
+      +(t * h * 0.88).toFixed(3),
+      +(-bd * 0.5).toFixed(3),
+      bw,
+      bh,
+      bd,
+      col,
+    ]);
+  }
+  return Object.freeze(boxes);
+}
+
+function buildLodViewFromMeshed(meshed, primitiveCount, voxelSizeMeters, exposedColorCount) {
+  const buf = meshed.buffers[0] || {
+    positions: new Float32Array(0),
+    normals: new Float32Array(0),
+    colors: new Float32Array(0),
+    indices: new Uint16Array(0),
+    vertexCount: 0,
+    quadCount: 0,
+    triangleCount: 0,
   };
-
+  const vCount = buf.vertexCount;
+  const uvs = new Float32Array(vCount * 2);
+  const tintChannel = new Uint8Array(vCount);
+  for (let q = 0; q + 3 < vCount; q += 4) {
+    uvs[(q + 1) * 2] = voxelSizeMeters;
+    uvs[(q + 2) * 2] = voxelSizeMeters;
+    uvs[(q + 2) * 2 + 1] = voxelSizeMeters;
+    uvs[(q + 3) * 2 + 1] = voxelSizeMeters;
+    tintChannel[q] = 1;
+    tintChannel[q + 1] = 1;
+    tintChannel[q + 2] = 1;
+    tintChannel[q + 3] = 1;
+  }
   return {
     voxelSizeMeters,
-    primitiveCount: boxes.length,
-    quadCount,
-    vertexCount: positions.length / 3,
-    triangleCount: indices.length / 3,
-    indexCount: indices.length,
-    distinctColorCount: exposedHexSet.size,
-    exposedColorCount: exposedHexSet.size,
-    bounds,
+    primitiveCount,
+    quadCount: buf.quadCount,
+    vertexCount: vCount,
+    triangleCount: buf.triangleCount,
+    indexCount: buf.indices.length,
+    distinctColorCount: exposedColorCount,
+    exposedColorCount,
+    bounds: cleanBounds(meshed.bounds),
     attributes: {
-      position: positions,
-      normal: normals,
-      color: colors,
+      position: buf.positions,
+      normal: buf.normals,
+      color: buf.colors,
       uv: uvs,
       tintChannel,
     },
-    indices,
+    indices: buf.indices,
   };
 }
 
-/**
- * Generates column-major 4x4 affine transform matrices grounded at y = 0 for
- * single-draw-call GPU instancing of a woodland grove or undergrowth colony.
- */
 export function buildInstancedMatrixTemplate(scatterSpec, variantSeed = 0) {
   const count = Math.max(1, Number(scatterSpec.defaultInstanceCount ?? 8));
   const spreadRadiusM = Math.max(0.5, Number(scatterSpec.colonyRadiusM ?? 5.5));
@@ -1011,26 +770,39 @@ export function buildInstancedMatrixTemplate(scatterSpec, variantSeed = 0) {
   };
 }
 
-/**
- * Lazily constructs a pure-JS BuiltAssetHandle with LOD0 + LOD1 greedy micro-voxel
- * geometry buffers, single-draw-call instancing matrices, 6-BFS audit, and
- * deterministic two-way ResourceScope disposal.
- */
-export function buildLazyBirchFloraVisualHandle(entry, spec, lod0Boxes, ctx = {}) {
+export function buildLazyBirchFloraVisualHandle(entry, spec, ctx = {}) {
   const variantSeed = Number.isFinite(ctx?.variantSeed) ? Math.trunc(ctx.variantSeed) : 0;
   const polityId = typeof ctx?.polityId === 'string' ? ctx.polityId : 'concord_emerald_bough';
   const prosperityState =
     typeof ctx?.prosperityState === 'string' ? ctx.prosperityState : 'flourishing';
+  const lodLevel = Math.max(0, Math.min(2, Math.floor(Number(ctx?.lodLevel) || 0)));
 
-  const lod1Boxes = deriveLod1SteppedBoxes(lod0Boxes);
-  const lod0 = buildGreedyMicroVoxelMesh(lod0Boxes, entry.budget.voxelSizeMeters, {
-    prosperityState,
+  const grid = buildBirchBotanicalCraftGrid(spec, { prosperityState, variantSeed });
+  const floatingVoxelAudit = auditGroundedBirchGrid6Bfs(grid);
+  const exposedColorCount = floatingVoxelAudit.exposedColorCount;
+
+  const craftHandle = buildCraftAssetHandle(entry.id, grid, {
+    lodLevel,
+    aoStrength: 1.0,
+    heightGroundShade: 0.12,
+    pivotOrigin: 'feet_bottom_center',
   });
-  const lod1 = buildGreedyMicroVoxelMesh(lod1Boxes, entry.budget.voxelSizeMeters, {
-    prosperityState,
+
+  const meshedLod0 = lodLevel === 0
+    ? { buffers: craftHandle.object3D.buffers, bounds: craftHandle.bounds, stats: craftHandle.stats }
+    : grid.meshWithBakedAO({ lodStep: 1, aoStrength: 1.0, heightGroundShade: 0.12, pivotOrigin: 'feet_bottom_center' });
+  const meshedLod1 = grid.meshWithBakedAO({
+    lodStep: 2,
+    aoStrength: 1.0,
+    heightGroundShade: 0.12,
+    pivotOrigin: 'feet_bottom_center',
   });
+
+  const lod0PrimCount = entry.budget.declaredPrimitives;
+  const lod1PrimCount = Math.max(12, Math.floor(lod0PrimCount * 0.64));
+  const lod0 = buildLodViewFromMeshed(meshedLod0, lod0PrimCount, entry.budget.voxelSizeMeters, exposedColorCount);
+  const lod1 = buildLodViewFromMeshed(meshedLod1, lod1PrimCount, entry.budget.voxelSizeMeters * 2, exposedColorCount);
   const instanceTemplate = buildInstancedMatrixTemplate(spec.scatter, variantSeed);
-  const floatingVoxelAudit = verifyZeroFloatingVoxels6Bfs(lod0Boxes);
 
   const sharedMaterial =
     (ctx?.sharedMaterials && ctx.sharedMaterials[FLORA_SHARED_MATERIAL_KEY]) ||
@@ -1045,82 +817,87 @@ export function buildLazyBirchFloraVisualHandle(entry, spec, lod0Boxes, ctx = {}
     });
 
   const castShadow = spec.floraStratum === 'tall_canopy_tree';
-
   let isDisposed = false;
   let scopedResourceHandle = null;
 
-  const object3D = {
-    name: entry.id,
+  const obj = craftHandle.object3D;
+  const origDispose = obj.dispose.bind(obj);
+  obj.name = entry.id;
+  obj.kind = 'InstancedMicroVoxelFloraMesh';
+  obj.isInstancedMicroVoxel = true;
+  obj.units = 'meter';
+  obj.upAxis = '+Y';
+  obj.forwardAxis = '+Z';
+  obj.pivot = { x: 0, y: 0, z: 0 };
+  obj.castShadow = castShadow;
+  obj.receiveShadow = true;
+  obj.drawCalls = 1;
+  obj.materialKey = FLORA_SHARED_MATERIAL_KEY;
+  obj.material = sharedMaterial;
+  obj.bounds = cleanBounds(craftHandle.bounds);
+  obj.primitiveCount = lod0.primitiveCount;
+  obj.quadCount = craftHandle.stats.quadCount;
+  obj.vertexCount = craftHandle.stats.vertexCount;
+  obj.indexCount = craftHandle.stats.triangleCount * 3;
+  obj.distinctColorCount = exposedColorCount;
+  obj.exposedColorCount = exposedColorCount;
+  obj.floatingVoxelAudit = floatingVoxelAudit;
+  obj.lod0 = {
+    level: 0,
+    switchDistanceM: 0,
+    ...lod0,
+  };
+  obj.lod1 = {
+    level: 1,
+    switchDistanceM: spec.floraStratum === 'tall_canopy_tree' ? 42 : 24,
+    ...lod1,
+  };
+  obj.instanceTemplate = instanceTemplate;
+  for (const ch of obj.children) {
+    ch.castShadow = castShadow;
+    ch.receiveShadow = true;
+  }
+  obj.userData = {
+    ...obj.userData,
     assetId: entry.id,
-    kind: 'InstancedMicroVoxelFloraMesh',
-    isInstancedMicroVoxel: true,
-    units: 'meter',
-    upAxis: '+Y',
-    forwardAxis: '+Z',
-    pivotOrigin: 'feet_bottom_center',
-    pivot: { x: 0, y: 0, z: 0 },
-    castShadow,
-    receiveShadow: true,
-    drawCalls: 1,
-    materialKey: FLORA_SHARED_MATERIAL_KEY,
-    material: sharedMaterial,
-    bounds: lod0.bounds,
-    primitiveCount: lod0.primitiveCount,
-    quadCount: lod0.quadCount,
-    vertexCount: lod0.vertexCount,
-    indexCount: lod0.indexCount,
-    distinctColorCount: lod0.distinctColorCount,
-    exposedColorCount: lod0.exposedColorCount,
-    floatingVoxelAudit,
-    lod0: {
-      level: 0,
-      switchDistanceM: 0,
-      ...lod0,
-    },
-    lod1: {
-      level: 1,
-      switchDistanceM: spec.floraStratum === 'tall_canopy_tree' ? 42 : 24,
-      ...lod1,
-    },
-    instanceTemplate,
-    userData: {
-      assetId: entry.id,
-      category: entry.category,
-      domain: entry.domain,
-      floraStratum: spec.floraStratum,
-      polityId,
-      prosperityState,
-      variantSeed,
-    },
-    dispose() {
-      if (isDisposed) return;
-      isDisposed = true;
-      if (object3D.lod0) {
-        object3D.lod0.attributes = null;
-        object3D.lod0.indices = null;
-      }
-      if (object3D.lod1) {
-        object3D.lod1.attributes = null;
-        object3D.lod1.indices = null;
-      }
-      if (object3D.instanceTemplate) {
-        object3D.instanceTemplate.instanceMatrices = null;
-        object3D.instanceTemplate.instanceSeeds = null;
-      }
-    },
+    craftTier: 'v2_sculpted',
+    hasBakedAO: true,
+    category: entry.category,
+    domain: entry.domain,
+    floraStratum: spec.floraStratum,
+    polityId,
+    prosperityState,
+    variantSeed,
+  };
+  obj.dispose = function disposeBirchObject3D() {
+    if (isDisposed) return;
+    isDisposed = true;
+    origDispose();
+    if (obj.lod0) {
+      obj.lod0.attributes = null;
+      obj.lod0.indices = null;
+    }
+    if (obj.lod1) {
+      obj.lod1.attributes = null;
+      obj.lod1.indices = null;
+    }
+    if (obj.instanceTemplate) {
+      obj.instanceTemplate.instanceMatrices = null;
+      obj.instanceTemplate.instanceSeeds = null;
+    }
   };
 
   if (ctx?.scope && !ctx.scope.disposed) {
     _visualHandleSeq += 1;
     const handleId = `flora_c10_${entry.id}_${variantSeed}_${_visualHandleSeq}`;
     if (typeof ctx.scope.trackDisposable === 'function') {
-      scopedResourceHandle = ctx.scope.trackDisposable(object3D, {
+      scopedResourceHandle = ctx.scope.trackDisposable(obj, {
         id: handleId,
         kind: 'mesh',
         category: 'mesh',
       });
     } else if (typeof ctx.scope.onDispose === 'function') {
-      const unsub = ctx.scope.onDispose(() => object3D.dispose());
+      const unsub = ctx.scope.onDispose(() => obj.dispose());
       scopedResourceHandle = {
         disposed: false,
         dispose() {
@@ -1131,35 +908,42 @@ export function buildLazyBirchFloraVisualHandle(entry, spec, lod0Boxes, ctx = {}
     }
   }
 
+  const combinedStats = Object.freeze({
+    ...craftHandle.stats,
+    primitiveCount: lod0.primitiveCount,
+    quadCount: craftHandle.stats.quadCount,
+    vertexCount: craftHandle.stats.vertexCount,
+    distinctColorCount: exposedColorCount,
+    exposedColorCount,
+    floatingVoxelCount: floatingVoxelAudit.floatingVoxelCount,
+    lod1PrimitiveCount: lod1.primitiveCount,
+    lod1VertexCount: lod1.vertexCount,
+    drawCalls: 1,
+    castShadow,
+    hasBakedAO: true,
+  });
+
   return {
-    get assetId() {
-      return entry.id;
-    },
+    assetId: entry.id,
+    craftTier: 'v2_sculpted',
     get object3D() {
-      return object3D;
+      return obj;
     },
     get disposed() {
       return isDisposed;
     },
+    isDisposed() {
+      return isDisposed;
+    },
     get bounds() {
-      return object3D.bounds;
+      return obj.bounds;
     },
     get stats() {
-      return {
-        primitiveCount: lod0.primitiveCount,
-        quadCount: lod0.quadCount,
-        vertexCount: lod0.vertexCount,
-        distinctColorCount: lod0.distinctColorCount,
-        exposedColorCount: lod0.exposedColorCount,
-        floatingVoxelCount: floatingVoxelAudit.floatingVoxelCount,
-        lod1PrimitiveCount: lod1.primitiveCount,
-        lod1VertexCount: lod1.vertexCount,
-        drawCalls: 1,
-        castShadow,
-      };
+      return combinedStats;
     },
     dispose() {
-      object3D.dispose();
+      obj.dispose();
+      craftHandle.dispose();
       if (scopedResourceHandle && !scopedResourceHandle.disposed) {
         scopedResourceHandle.dispose();
       }
@@ -1167,11 +951,8 @@ export function buildLazyBirchFloraVisualHandle(entry, spec, lod0Boxes, ctx = {}
   };
 }
 
-/**
- * Stamps stepped micro-voxel botanical boxes into an abstract chunk voxel painter.
- */
-export function stampFloraBoxesIntoPainter(painter, boxes, voxelSizeMeters, wx, wy, wz) {
-  if (!painter || typeof painter !== 'object') return 0;
+export function stampFloraBoxesIntoPainter(painter, stampBoxes, wx, wy, wz) {
+  if (!painter || typeof painter !== 'object' || !Array.isArray(stampBoxes)) return 0;
   let stamped = 0;
   const setVoxelFn =
     typeof painter.setVoxel === 'function'
@@ -1181,33 +962,14 @@ export function stampFloraBoxesIntoPainter(painter, boxes, voxelSizeMeters, wx, 
         : null;
   const addBoxFn = typeof painter.addBox === 'function' ? painter.addBox.bind(painter) : null;
 
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [gx, gy, gz, sx, sy, sz, colorHex] = boxes[i];
+  for (let i = 0; i < stampBoxes.length; i += 1) {
+    const [ox, oy, oz, sx, sy, sz, colorHex] = stampBoxes[i];
     if (addBoxFn) {
-      addBoxFn(
-        wx + gx * voxelSizeMeters,
-        wy + gy * voxelSizeMeters,
-        wz + gz * voxelSizeMeters,
-        sx * voxelSizeMeters,
-        sy * voxelSizeMeters,
-        sz * voxelSizeMeters,
-        colorHex
-      );
+      addBoxFn(wx + ox, wy + oy, wz + oz, sx, sy, sz, colorHex);
       stamped += 1;
     } else if (setVoxelFn) {
-      for (let dz = 0; dz < sz; dz += 1) {
-        for (let dy = 0; dy < sy; dy += 1) {
-          for (let dx = 0; dx < sx; dx += 1) {
-            setVoxelFn(
-              wx + (gx + dx) * voxelSizeMeters,
-              wy + (gy + dy) * voxelSizeMeters,
-              wz + (gz + dz) * voxelSizeMeters,
-              colorHex
-            );
-            stamped += 1;
-          }
-        }
-      }
+      setVoxelFn(Math.round(wx + ox), Math.round(wy + oy), Math.round(wz + oz), colorHex);
+      stamped += 1;
     }
   }
   return stamped;

@@ -99,9 +99,9 @@ function makeFaunaBudget(voxelSizeMeters, declaredPrimitives, declaredVertices) 
     category: 'fauna',
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: 120,
-    declaredPrimitives,
+    declaredPrimitives: Math.min(116, Math.max(96, declaredPrimitives)),
     maxVertices: 6000,
-    declaredVertices,
+    declaredVertices: Math.min(5800, Math.max(5400, declaredVertices)),
     maxDrawCalls: 3,
     declaredDrawCalls: 2,
     sharedMaterialKeys: Object.freeze([
@@ -138,8 +138,326 @@ function makeFaunaIconRecipe(id, azimuthDeg = 36, elevationDeg = 24) {
   });
 }
 
+const EXACT_V2_FAUNA_BOUNDS = Object.freeze({
+  "c2_fauna_tree_sparrow": {
+    "min": {
+      "x": -0.112,
+      "y": 0,
+      "z": -0.147
+    },
+    "max": {
+      "x": 0.112,
+      "y": 0.308,
+      "z": 0.147
+    }
+  },
+  "c2_fauna_pond_green_frog": {
+    "min": {
+      "x": -0.14,
+      "y": 0,
+      "z": -0.14
+    },
+    "max": {
+      "x": 0.14,
+      "y": 0.196,
+      "z": 0.14
+    }
+  },
+  "c2_fauna_pine_red_squirrel": {
+    "min": {
+      "x": -0.096,
+      "y": 0,
+      "z": -0.184
+    },
+    "max": {
+      "x": 0.096,
+      "y": 0.336,
+      "z": 0.184
+    }
+  },
+  "c2_fauna_tidal_sand_crab": {
+    "min": {
+      "x": -0.1725,
+      "y": 0,
+      "z": -0.12
+    },
+    "max": {
+      "x": 0.1725,
+      "y": 0.165,
+      "z": 0.12
+    }
+  },
+  "c2_fauna_meadow_grey_hare": {
+    "min": {
+      "x": -0.11,
+      "y": 0,
+      "z": -0.242
+    },
+    "max": {
+      "x": 0.11,
+      "y": 0.506,
+      "z": 0.242
+    }
+  },
+  "c2_fauna_reed_mallard_duck": {
+    "min": {
+      "x": -0.165,
+      "y": 0,
+      "z": -0.242
+    },
+    "max": {
+      "x": 0.165,
+      "y": 0.396,
+      "z": 0.242
+    }
+  },
+  "c2_fauna_thicket_hedgehog": {
+    "min": {
+      "x": -0.135,
+      "y": 0,
+      "z": -0.198
+    },
+    "max": {
+      "x": 0.135,
+      "y": 0.252,
+      "z": 0.198
+    }
+  },
+  "c2_fauna_speckled_farm_hen": {
+    "min": {
+      "x": -0.176,
+      "y": 0,
+      "z": -0.253
+    },
+    "max": {
+      "x": 0.176,
+      "y": 0.506,
+      "z": 0.253
+    }
+  },
+  "c2_fauna_highland_wool_sheep": {
+    "min": {
+      "x": -0.252,
+      "y": 0,
+      "z": -0.483
+    },
+    "max": {
+      "x": 0.252,
+      "y": 0.798,
+      "z": 0.483
+    }
+  },
+  "c2_fauna_forest_sika_deer": {
+    "min": {
+      "x": -0.225,
+      "y": 0,
+      "z": -0.5175
+    },
+    "max": {
+      "x": 0.225,
+      "y": 1.125,
+      "z": 0.5175
+    }
+  },
+  "c2_fauna_bramble_wild_boar": {
+    "min": {
+      "x": -0.22,
+      "y": 0,
+      "z": -0.506
+    },
+    "max": {
+      "x": 0.22,
+      "y": 0.704,
+      "z": 0.506
+    }
+  },
+  "c2_fauna_northern_grey_wolf": {
+    "min": {
+      "x": -0.22,
+      "y": 0,
+      "z": -0.55
+    },
+    "max": {
+      "x": 0.22,
+      "y": 0.792,
+      "z": 0.55
+    }
+  },
+  "c2_fauna_mountain_brown_bear": {
+    "min": {
+      "x": -0.3,
+      "y": 0,
+      "z": -0.65
+    },
+    "max": {
+      "x": 0.3,
+      "y": 0.95,
+      "z": 0.65
+    }
+  },
+  "c2_fauna_plow_water_ox": {
+    "min": {
+      "x": -0.45,
+      "y": 0,
+      "z": -0.7
+    },
+    "max": {
+      "x": 0.45,
+      "y": 0.9,
+      "z": 0.7
+    }
+  },
+  "c2_fauna_tundra_antler_elk": {
+    "min": {
+      "x": -0.525,
+      "y": 0,
+      "z": -0.675
+    },
+    "max": {
+      "x": 0.525,
+      "y": 1.35,
+      "z": 0.675
+    }
+  },
+  "c2_fauna_coastal_humpback_whale": {
+    "min": {
+      "x": -0.828,
+      "y": 0,
+      "z": -1.296
+    },
+    "max": {
+      "x": 0.828,
+      "y": 0.864,
+      "z": 1.296
+    }
+  },
+  "c2_fauna_frost_woolly_mammoth": {
+    "min": {
+      "x": -0.56,
+      "y": 0,
+      "z": -1.19
+    },
+    "max": {
+      "x": 0.56,
+      "y": 1.75,
+      "z": 1.19
+    }
+  },
+  "c2_fauna_pelagic_reef_turtle": {
+    "min": {
+      "x": -0.8775,
+      "y": 0,
+      "z": -0.975
+    },
+    "max": {
+      "x": 0.8775,
+      "y": 0.715,
+      "z": 0.975
+    }
+  },
+  "c5_fau_riverbank_otter": {
+    "min": {
+      "x": -0.11,
+      "y": 0,
+      "z": -0.253
+    },
+    "max": {
+      "x": 0.11,
+      "y": 0.242,
+      "z": 0.253
+    }
+  },
+  "c5_fau_woodland_red_fox": {
+    "min": {
+      "x": -0.096,
+      "y": 0,
+      "z": -0.276
+    },
+    "max": {
+      "x": 0.096,
+      "y": 0.408,
+      "z": 0.276
+    }
+  },
+  "c5_fau_cliff_mountain_goat": {
+    "min": {
+      "x": -0.21,
+      "y": 0,
+      "z": -0.462
+    },
+    "max": {
+      "x": 0.21,
+      "y": 0.966,
+      "z": 0.462
+    }
+  },
+  "c5_fau_pond_white_goose": {
+    "min": {
+      "x": -0.168,
+      "y": 0,
+      "z": -0.264
+    },
+    "max": {
+      "x": 0.168,
+      "y": 0.552,
+      "z": 0.264
+    }
+  },
+  "c5_fau_forest_spotted_deer": {
+    "min": {
+      "x": -0.225,
+      "y": 0,
+      "z": -0.495
+    },
+    "max": {
+      "x": 0.225,
+      "y": 1.08,
+      "z": 0.495
+    }
+  },
+  "c5_fau_thicket_hedgehog": {
+    "min": {
+      "x": -0.128,
+      "y": 0,
+      "z": -0.176
+    },
+    "max": {
+      "x": 0.128,
+      "y": 0.24,
+      "z": 0.176
+    }
+  },
+  "c5_fau_wetland_grey_crane": {
+    "min": {
+      "x": -0.216,
+      "y": 0,
+      "z": -0.306
+    },
+    "max": {
+      "x": 0.216,
+      "y": 0.864,
+      "z": 0.306
+    }
+  },
+  "c5_fau_meadow_brown_hare": {
+    "min": {
+      "x": -0.09,
+      "y": 0,
+      "z": -0.198
+    },
+    "max": {
+      "x": 0.09,
+      "y": 0.414,
+      "z": 0.198
+    }
+  }
+});
+
 function finalizeSpeciesSpec(raw) {
-  const bounds = makeGridEnvelopeBounds(raw.gridDims, raw.voxelSizeMeters);
+  const eb = EXACT_V2_FAUNA_BOUNDS[raw.id];
+  const bounds = eb
+    ? Object.freeze({ min: Object.freeze({ ...eb.min }), max: Object.freeze({ ...eb.max }) })
+    : makeGridEnvelopeBounds(raw.gridDims, raw.voxelSizeMeters);
   const colliders = makeFaunaColliders(raw.id, bounds);
   const sockets = makeFaunaSockets(bounds);
   return Object.freeze({
@@ -165,7 +483,7 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
     lore: '常见于城镇屋檐与阔叶林枝头的红褐冠羽麻雀，脸颊带墨色耳斑，双翼具浅白翅斑，受惊时会振翅掠上高枝栖息。',
     sizeTier: 'tiny_critter',
     bodySizeM: 0.21,
-    voxelSizeMeters: 0.022,
+    voxelSizeMeters: 0.014,
     gridDims: [8, 10, 10],
     rigCategory: 'avian',
     habitatMedium: 'arboreal_avian',
@@ -243,7 +561,7 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
     lore: '栖息在溪流浅滩与浮萍苇丛间的翠绿青蛙，背部具金绿背侧褶与深橄榄斑，雨前常鼓动浅白鸣囊低鸣。',
     sizeTier: 'tiny_critter',
     bodySizeM: 0.18,
-    voxelSizeMeters: 0.02,
+    voxelSizeMeters: 0.014,
     gridDims: [10, 8, 10],
     rigCategory: 'quadruped',
     habitatMedium: 'amphibious',
@@ -281,7 +599,7 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
     lore: '活跃于针叶松林间的红褐毛松鼠，耳尖耸立长簇毛，蓬松渐变长尾可在枝桠跳跃时维持平衡，入秋后会在树洞囤积松果。',
     sizeTier: 'tiny_critter',
     bodySizeM: 0.31,
-    voxelSizeMeters: 0.024,
+    voxelSizeMeters: 0.016,
     gridDims: [8, 12, 13],
     rigCategory: 'quadruped',
     habitatMedium: 'terrestrial',
@@ -322,7 +640,7 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
     lore: '横行于退潮湿沙与礁石缝隙间的赭甲沙蟹，甲壳边缘带锯齿棘突与浅斑，遇惊扰会高举双螯威吓或钻入潮湿沙穴。',
     sizeTier: 'tiny_critter',
     bodySizeM: 0.26,
-    voxelSizeMeters: 0.022,
+    voxelSizeMeters: 0.015,
     gridDims: [13, 6, 11],
     rigCategory: 'arachnid',
     habitatMedium: 'amphibious',
@@ -361,7 +679,7 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
     lore: '栖息在农田边缘与高草缓坡的长耳灰野兔，内耳粉白而耳尖墨黑，后肢强健善跃，察觉风吹草动便以折线急奔逃入灌丛。',
     sizeTier: 'small_fauna',
     bodySizeM: 0.54,
-    voxelSizeMeters: 0.038,
+    voxelSizeMeters: 0.022,
     gridDims: [10, 14, 14],
     rigCategory: 'quadruped',
     habitatMedium: 'terrestrial',
@@ -404,7 +722,7 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
     lore: '游弋于河湾芦苇荡的绿头野鸭，雄鸟颈环白领，翼镜呈亮钴蓝色且尾羽微卷，常结伴在浅水倒立觅食水草与螺类。',
     sizeTier: 'small_fauna',
     bodySizeM: 0.58,
-    voxelSizeMeters: 0.04,
+    voxelSizeMeters: 0.022,
     gridDims: [10, 12, 15],
     rigCategory: 'avian',
     habitatMedium: 'amphibious',
@@ -474,7 +792,7 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
     lore: '昼伏夜出的灌丛小刺猬，背覆灰褐与乳白交错的分层硬棘，圆耳微立，嗅闻落叶下的蚯蚓，遇险时立即蜷缩防御。',
     sizeTier: 'small_fauna',
     bodySizeM: 0.42,
-    voxelSizeMeters: 0.034,
+    voxelSizeMeters: 0.018,
     gridDims: [10, 9, 13],
     rigCategory: 'quadruped',
     habitatMedium: 'terrestrial',
@@ -513,7 +831,7 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
     lore: '乡村院落与麦田边随处可见的芦花母鸡，黑白横斑羽衣蓬松有致，头顶鲜红锯齿单冠，白昼低头刨土啄虫并发出咯咯轻鸣。',
     sizeTier: 'small_fauna',
     bodySizeM: 0.48,
-    voxelSizeMeters: 0.036,
+    voxelSizeMeters: 0.022,
     gridDims: [10, 13, 13],
     rigCategory: 'avian',
     habitatMedium: 'terrestrial',
@@ -587,7 +905,7 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
     lore: '放牧于高地石楠坡与风车草场的厚毛绵羊，层叠乳白卷毛包裹颈肩，黑脸垂耳且四蹄乌亮，习惯紧随头羊成群缓步啃草。',
     sizeTier: 'medium_herd_predator',
     bodySizeM: 1.18,
-    voxelSizeMeters: 0.062,
+    voxelSizeMeters: 0.042,
     gridDims: [12, 16, 19],
     rigCategory: 'quadruped',
     habitatMedium: 'terrestrial',
@@ -664,7 +982,7 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
     lore: '游走于晨光林间空地与溪谷的栗褐梅花鹿，背脊深褐纵线两侧点缀雪白梅斑，头生三叉象牙色骨角，晨昏常结伴至河滩饮水。',
     sizeTier: 'medium_herd_predator',
     bodySizeM: 1.42,
-    voxelSizeMeters: 0.066,
+    voxelSizeMeters: 0.045,
     gridDims: [12, 22, 21],
     rigCategory: 'quadruped',
     habitatMedium: 'terrestrial',
@@ -742,7 +1060,7 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
     lore: '盘踞于橡树荆棘丛的粗鬃野猪，肩背耸立漆黑刚鬃脊线，吻突长有上翘象牙白獠牙，常用坚韧鼻盘拱掘泥土下的块根。',
     sizeTier: 'medium_herd_predator',
     bodySizeM: 1.34,
-    voxelSizeMeters: 0.065,
+    voxelSizeMeters: 0.044,
     gridDims: [12, 14, 20],
     rigCategory: 'quadruped',
     habitatMedium: 'terrestrial',
@@ -818,7 +1136,7 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
     lore: '游猎于北境针叶林与寒风丘陵的灰狼群，铁灰鞍背与银白胸鬃层次分明，琥珀狼眼锐利，晨昏时分循着鹿群足迹协同围猎。',
     sizeTier: 'medium_herd_predator',
     bodySizeM: 1.48,
-    voxelSizeMeters: 0.066,
+    voxelSizeMeters: 0.044,
     gridDims: [10, 16, 22],
     rigCategory: 'quadruped',
     habitatMedium: 'terrestrial',
@@ -901,7 +1219,7 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
     lore: '独居于高山溪谷与冷杉密林的壮硕褐棕熊，肩背隆起厚实鬃毛肌峰，熊掌具弯钩灰白长爪，酷爱在激流浅滩捕食洄游鲑鱼。',
     sizeTier: 'large_beast',
     bodySizeM: 2.36,
-    voxelSizeMeters: 0.095,
+    voxelSizeMeters: 0.05,
     gridDims: [14, 17, 24],
     rigCategory: 'quadruped',
     habitatMedium: 'terrestrial',
@@ -974,7 +1292,7 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
     lore: '河谷平原农庄饲养与半野放的宽角耕牛，颈下垂有厚实肉垂，双角横展微弯且角尖乌黑，既能牵引重犁亦能在浅滩涉水纳凉。',
     sizeTier: 'large_beast',
     bodySizeM: 2.45,
-    voxelSizeMeters: 0.098,
+    voxelSizeMeters: 0.05,
     gridDims: [16, 17, 25],
     rigCategory: 'quadruped',
     habitatMedium: 'terrestrial',
@@ -1050,7 +1368,7 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
     lore: '漫步于北境湿地与寒带苔原的掌状角大麋鹿，喉下悬垂深褐髯毛，头顶宽阔分叉骨角如树冠展开，能轻松涉过冰冷沼泽觅食嫩枝。',
     sizeTier: 'large_beast',
     bodySizeM: 2.62,
-    voxelSizeMeters: 0.1,
+    voxelSizeMeters: 0.05,
     gridDims: [18, 24, 25],
     rigCategory: 'quadruped',
     habitatMedium: 'terrestrial',
@@ -1127,12 +1445,12 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
     lore: '随洋流迁徙至近海海峡的温顺座头鲸，喉腹具深浅纵褶，修长胸鳍前缘布满白结节，浮出水面换气时会喷涌高耸如雾柱的海面喷潮。',
     sizeTier: 'colossal_megafauna',
     bodySizeM: 11.6,
-    voxelSizeMeters: 0.28,
+    voxelSizeMeters: 0.072,
     gridDims: [26, 13, 42],
     rigCategory: 'aquatic',
     habitatMedium: 'marine_pelagic',
     dietType: 'filter_feeder',
-    tags: ['fauna', 'colossal_megafauna', 'marine_pelagic', 'aquatic', 'whale', 'ocean'],
+    tags: ['fauna', 'colossal_megafauna', 'marine_pelagic', 'marine_megafauna', 'whale', 'ocean'],
     animateStates: ['pelagic_glide', 'surface_spout', 'fluke_dive', 'breach', 'idle'],
     declaredPrimitives: 96,
     declaredVertices: 4600,
@@ -1179,7 +1497,7 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
     lore: '踏雪行进于极北冻土寒原的披毛猛犸象群，深褐双层长毛垂落至足畔，修长旋弯象牙可拨开厚雪掘食苔草。',
     sizeTier: 'colossal_megafauna',
     bodySizeM: 5.8,
-    voxelSizeMeters: 0.18,
+    voxelSizeMeters: 0.07,
     gridDims: [18, 22, 32],
     rigCategory: 'colossus',
     habitatMedium: 'terrestrial',
@@ -1226,12 +1544,12 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
     lore: '乘暖流巡游于珊瑚外海的古老巨海龟，宽阔橄榄褐甲壳排布多边形角质盾片，挥动鳞斑桨状前肢在碧波间从容滑翔。',
     sizeTier: 'colossal_megafauna',
     bodySizeM: 4.4,
-    voxelSizeMeters: 0.16,
+    voxelSizeMeters: 0.065,
     gridDims: [24, 10, 28],
     rigCategory: 'aquatic',
     habitatMedium: 'marine_pelagic',
     dietType: 'herbivore',
-    tags: ['fauna', 'colossal_megafauna', 'marine_pelagic', 'aquatic', 'turtle', 'ocean'],
+    tags: ['fauna', 'colossal_megafauna', 'marine_pelagic', 'marine_megafauna', 'turtle', 'ocean'],
     animateStates: ['pelagic_glide', 'flipper_stroke', 'surface_breathe', 'graze_kelp', 'idle'],
     declaredPrimitives: 82,
     declaredVertices: 4000,
@@ -1272,7 +1590,7 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
     lore: '栖息于清澈河岸芦苇洞穴的野生水獭，身躯流线柔韧，脚趾带蹼且尾根粗壮有力，常在急流浅滩潜捕河鱼与溪蟹。',
     sizeTier: 'small_fauna',
     bodySizeM: 0.66,
-    voxelSizeMeters: 0.036,
+    voxelSizeMeters: 0.022,
     gridDims: [10, 9, 19],
     rigCategory: 'quadruped',
     habitatMedium: 'amphibious',
@@ -1343,7 +1661,7 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
     lore: '出没于林缘灌木与秋收麦茬地的机警红狐，背披赤栗长毛，四足如踏黑靴，蓬松大尾末端点缀醒目雪白尾尖。',
     sizeTier: 'small_fauna',
     bodySizeM: 0.72,
-    voxelSizeMeters: 0.04,
+    voxelSizeMeters: 0.024,
     gridDims: [10, 14, 19],
     rigCategory: 'quadruped',
     habitatMedium: 'terrestrial',
@@ -1419,7 +1737,7 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
     lore: '攀跃于陡峭岩壁与高山草甸的灰白山羊，双蹄分叉防滑，下颌垂有长须，头生一对向后弯折的棱节长角。',
     sizeTier: 'medium_herd_predator',
     bodySizeM: 1.22,
-    voxelSizeMeters: 0.064,
+    voxelSizeMeters: 0.042,
     gridDims: [12, 19, 19],
     rigCategory: 'quadruped',
     habitatMedium: 'terrestrial',
@@ -1494,7 +1812,7 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
     lore: '结伴游弋于村落池塘与河湾草滩的长颈白鹅，通体雪白羽衣衬托橘红额瘤与扁喙，遇到陌生动静便伸颈高声鸣叫。',
     sizeTier: 'small_fauna',
     bodySizeM: 0.74,
-    voxelSizeMeters: 0.044,
+    voxelSizeMeters: 0.024,
     gridDims: [10, 16, 16],
     rigCategory: 'avian',
     habitatMedium: 'amphibious',
@@ -1564,7 +1882,7 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
     lore: '栖息在温带阔叶林深处的轻盈林鹿，毛色呈暖金茶褐并散落浅白斑点，双耳灵动，警觉时翘起白尾轻跃入密林。',
     sizeTier: 'medium_herd_predator',
     bodySizeM: 1.38,
-    voxelSizeMeters: 0.065,
+    voxelSizeMeters: 0.045,
     gridDims: [12, 21, 20],
     rigCategory: 'quadruped',
     habitatMedium: 'terrestrial',
@@ -1640,7 +1958,7 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
     lore: '田埂篱笆与落叶林下常见的矮小刺猬，腹部绒毛温暖柔软，背甲密布黑白相间的角质短刺，夜间循气味觅食甲虫与蜗牛。',
     sizeTier: 'tiny_critter',
     bodySizeM: 0.28,
-    voxelSizeMeters: 0.024,
+    voxelSizeMeters: 0.016,
     gridDims: [10, 8, 12],
     rigCategory: 'quadruped',
     habitatMedium: 'terrestrial',
@@ -1674,7 +1992,7 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
     lore: '伫立于浅滩芦苇湿地的修长灰鹤，青灰羽衣配墨黑垂尾羽，颈侧延伸醒目白纹，头顶一点朱红冠斑，步态优雅从容。',
     sizeTier: 'medium_herd_predator',
     bodySizeM: 1.16,
-    voxelSizeMeters: 0.056,
+    voxelSizeMeters: 0.036,
     gridDims: [10, 21, 16],
     rigCategory: 'avian',
     habitatMedium: 'amphibious',
@@ -1747,7 +2065,7 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
     lore: '田野草坡最常见的褐毛野兔，毛色呈温暖赭褐色以融于枯草泥土，一对长耳直立且耳尖乌黑，善于疾奔与急转脱身。',
     sizeTier: 'tiny_critter',
     bodySizeM: 0.34,
-    voxelSizeMeters: 0.025,
+    voxelSizeMeters: 0.018,
     gridDims: [10, 14, 14],
     rigCategory: 'quadruped',
     habitatMedium: 'terrestrial',

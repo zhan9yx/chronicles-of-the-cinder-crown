@@ -27,16 +27,14 @@ import {
 
 /** 1. 微光裂隙残碑 (`biome_wonder`) */
 function sculptGlowingFissureStele() {
-  const c = createClueVoxelCollector(28, 30, 26, { voxelSizeMeters: CLUE_WONDER_VOXEL_M });
+  const c = createClueVoxelCollector(28, 30, 26, { voxelSizeMeters: CLUE_WONDER_VOXEL_M, gridScale: 3 });
   c.addOctSlab(0, 2, 14, 13, 12, 11, P.soilDark, 'grounded_earth_apron', 'turf_mottle', P.turfDeep);
   c.addOctSlab(2, 4, 14, 13, 10, 9, P.turfMid, 'moss_pedestal', 'turf_mottle', P.mossBright);
   c.addBox(7, 4, 9, 20, 7, 17, P.graniteMid, 'sunken_stele_socket', 'strata_band', P.slateGrey);
-  // Tilted dark basalt monolith split diagonally with glowing cyan-gold leyline fissure
   c.addBox(8, 7, 10, 14, 24, 15, P.basaltBlack, 'stele_west_half', 'strata_band', P.basaltDark);
   c.addBox(14, 7, 11, 19, 21, 16, P.basaltDark, 'stele_east_half');
   c.addBox(13, 8, 10, 15, 22, 16, P.riftCyan, 'glowing_ley_fissure', 'rift_vein', P.riftAzure);
   c.addBox(9, 24, 11, 13, 27, 14, P.basaltBlack, 'jagged_stele_crest');
-  // Fallen tablet shard & rime-frost burns at base
   c.addBox(19, 4, 15, 23, 6, 19, P.basaltDark, 'fallen_rune_shard');
   c.addBox(5, 4, 14, 9, 5, 18, P.frostIce, 'frost_burn_patch', 'turf_mottle', P.lichenPale);
   c.dabList([
@@ -44,12 +42,24 @@ function sculptGlowingFissureStele() {
     [21, 6, 17, P.riftCyan], [11, 16, 15, P.brassGilded], [16, 13, 16, P.brassTarnished],
     [6, 4, 9, P.flowerWhite], [21, 4, 10, P.amethystCrystal],
   ], 'fissure_sparks_and_glyphs');
+  // V2 recessed diagonal leyline fissure channel & carved horizontal rune grooves
+  for (let seg = 0; seg < 6; seg += 1) {
+    const fy0 = 24 + seg * 7;
+    const fx = 39 + (seg >> 1);
+    c.carveFineBox(fx, fy0, 46, fx + 3, fy0 + 7, 51);
+    c.carveFineBox(fx, fy0, 30, fx + 3, fy0 + 7, 32);
+    c.fineBox(fx, fy0, 44, fx + 3, fy0 + 7, 46, (seg & 1) ? P.lanternCore : P.riftCyan, 'recessed_fissure_core');
+  }
+  for (const gy of [30, 42, 54, 64]) {
+    c.carveFineBox(27, gy, 44, 37, gy + 1, 45);
+    c.carveFineBox(45, gy - 3, 47, 54, gy - 2, 48);
+  }
   return c;
 }
 
 /** 2. 逆流结霜泉眼 (`biome_wonder`) */
 function sculptUpflowFrostFount() {
-  const c = createClueVoxelCollector(28, 28, 28, { voxelSizeMeters: CLUE_WONDER_VOXEL_M });
+  const c = createClueVoxelCollector(28, 28, 28, { voxelSizeMeters: CLUE_WONDER_VOXEL_M, gridScale: 3 });
   c.addOctSlab(0, 2, 14, 14, 12, 12, P.pebbleWet, 'wet_rock_plinth', 'turf_mottle', P.turfDeep);
   c.addOctSlab(2, 5, 14, 14, 10, 10, P.slateGrey, 'fount_stone_rim', 'strata_band', P.basaltDark);
   c.addOctSlab(4, 6, 14, 14, 8, 8, P.waterShoal, 'chilled_pool_surface', 'turf_mottle', P.frostDeep);
@@ -72,7 +82,7 @@ function sculptUpflowFrostFount() {
 
 /** 3. 磁浮碎石石盘 (`biome_wonder`) */
 function sculptLodestoneHoverArray() {
-  const c = createClueVoxelCollector(28, 28, 28, { voxelSizeMeters: CLUE_WONDER_VOXEL_M });
+  const c = createClueVoxelCollector(28, 28, 28, { voxelSizeMeters: CLUE_WONDER_VOXEL_M, gridScale: 3 });
   c.addOctSlab(0, 2, 14, 14, 12, 12, P.gravelDry, 'gravel_plinth', 'turf_mottle', P.soilDark);
   c.addOctSlab(2, 5, 14, 14, 10, 10, P.basaltBlack, 'magnetite_slab', 'strata_band', P.ironForged);
   // Inward-arching magnetite claws & azure magnetic flux tethers supporting hovering ore blocks
@@ -98,7 +108,7 @@ function sculptLodestoneHoverArray() {
 
 /** 4. 琉璃雷击沙坑 (`biome_wonder`) */
 function sculptVitrifiedLightningPit() {
-  const c = createClueVoxelCollector(28, 24, 28, { voxelSizeMeters: CLUE_WONDER_VOXEL_M });
+  const c = createClueVoxelCollector(28, 24, 28, { voxelSizeMeters: CLUE_WONDER_VOXEL_M, gridScale: 3 });
   c.addOctSlab(0, 2, 14, 14, 13, 13, P.sandOchre, 'desert_sand_apron', 'turf_mottle', P.sandScorched);
   // Raised scorched crater rim & blackened vitrified pit bowl
   c.addOctSlab(2, 5, 14, 14, 11, 11, P.sandScorched, 'crater_rim');
@@ -120,7 +130,7 @@ function sculptVitrifiedLightningPit() {
 
 /** 5. 双影错时日晷 (`prop`) */
 function sculptTwinShadowSundial() {
-  const c = createClueVoxelCollector(24, 22, 24, { voxelSizeMeters: CLUE_PROP_VOXEL_M });
+  const c = createClueVoxelCollector(24, 22, 24, { voxelSizeMeters: CLUE_PROP_VOXEL_M, gridScale: 2 });
   c.addOctSlab(0, 2, 12, 12, 10, 10, P.turfDeep, 'mossy_turf_base', 'turf_mottle', P.mossBright);
   c.addOctSlab(2, 4, 12, 12, 8, 8, P.limestoneLight, 'carved_step_plinth', 'strata_band', P.graniteMid);
   c.addOctSlab(4, 10, 12, 12, 4, 4, P.marbleWhite, 'fluted_sundial_pedestal');
@@ -143,7 +153,7 @@ function sculptTwinShadowSundial() {
 
 /** 6. 紫烟地脉石缝 (`prop`) */
 function sculptVioletFumeRockSeam() {
-  const c = createClueVoxelCollector(24, 24, 22, { voxelSizeMeters: CLUE_PROP_VOXEL_M });
+  const c = createClueVoxelCollector(24, 24, 22, { voxelSizeMeters: CLUE_PROP_VOXEL_M, gridScale: 2 });
   c.addOctSlab(0, 2, 12, 11, 10, 9, P.soilDark, 'scorched_earth_pad', 'turf_mottle', P.gravelDry);
   // Split slate outcrop jaws flanking glowing mineral vent
   c.addBox(4, 2, 6, 11, 12, 16, P.slateGrey, 'fissure_jaw_west', 'strata_band', P.basaltDark);
@@ -171,30 +181,40 @@ function sculptVioletFumeRockSeam() {
 
 /** 7. 倾覆鎏金马车 (`biome_wonder`) */
 function sculptOverturnedGildedCoach() {
-  const c = createClueVoxelCollector(30, 24, 26, { voxelSizeMeters: CLUE_WONDER_VOXEL_M });
+  const c = createClueVoxelCollector(30, 24, 26, { voxelSizeMeters: CLUE_WONDER_VOXEL_M, gridScale: 3 });
   c.addBox(2, 0, 2, 28, 2, 24, P.mudRut, 'muddy_road_verge', 'turf_mottle', P.turfDeep);
-  // Side-toppled crimson & gilded carriage cabin lying on its flank (y: 2..15)
   c.addBox(6, 2, 6, 21, 13, 16, P.cordCrimson, 'toppled_coach_cabin', 'plank_grain', P.oakDark);
   c.addBox(6, 12, 6, 21, 14, 16, P.brassGilded, 'gilded_roof_rail');
   c.addBox(11, 6, 16, 16, 11, 17, P.bannerNavy, 'shattered_velvet_door');
-  // One upright unbroken wheel in air + one snapped wheel lying in mud
   c.addBox(8, 13, 8, 14, 19, 10, P.oakWarm, 'skyward_spoked_wheel');
   c.addBox(10, 10, 9, 12, 14, 11, P.ironForged, 'exposed_iron_axle');
   c.addBox(21, 2, 15, 26, 4, 20, P.oakDark, 'broken_wheel_in_mud');
-  // Burst iron-bound strongbox spilling parchment ledgers, wax seals & gold coins (+Z)
   c.addBox(8, 2, 18, 13, 6, 22, P.ironForged, 'pried_strongbox');
+  c.addBox(20, 2, 8, 25, 6, 13, P.cedarWeathered, 'scattered_cargo_crate', 'plank_grain', P.oakWarm);
   c.addBox(14, 2, 18, 19, 3, 22, P.parchmentPage, 'spilled_account_ledgers');
   c.dabList([
     [15, 3, 19, P.waxSealRed], [17, 3, 20, P.waxSealRed],
     [11, 6, 20, P.goldLeaf], [13, 2, 17, P.goldLeaf], [12, 2, 22, P.silverBright],
     [11, 16, 9, P.brassGilded], [4, 2, 10, P.mossBright], [25, 2, 7, P.gravelDry],
   ], 'scattered_ledgers_and_coins');
+  // V2 open spoked wheel quadrants + fractured upper rim & recessed coach window
+  c.carveFineBox(26, 41, 24, 32, 47, 30);
+  c.carveFineBox(34, 41, 24, 40, 47, 30);
+  c.carveFineBox(26, 49, 24, 32, 55, 30);
+  c.carveFineBox(35, 50, 24, 42, 57, 30); // snapped wheel rim gap!
+  c.fineBox(31, 46, 23, 35, 50, 31, P.brassGilded, 'wheel_axle_cap');
+  // Mud wheel spoke hollows
+  c.carveFineBox(65, 6, 47, 70, 12, 52);
+  c.carveFineBox(72, 6, 53, 76, 12, 58);
+  // Recessed coach side window & pried crate lid gap
+  c.carveFineBox(35, 21, 47, 46, 31, 51);
+  c.fineBox(35, 21, 46, 46, 31, 47, P.bannerNavy, 'velvet_cabin_interior');
   return c;
 }
 
 /** 8. 折旗荒弃营地 (`biome_wonder`) */
 function sculptSnappedBannerCamp() {
-  const c = createClueVoxelCollector(28, 24, 26, { voxelSizeMeters: CLUE_WONDER_VOXEL_M });
+  const c = createClueVoxelCollector(28, 24, 26, { voxelSizeMeters: CLUE_WONDER_VOXEL_M, gridScale: 3 });
   c.addOctSlab(0, 2, 14, 13, 12, 11, P.turfDeep, 'trampled_camp_turf', 'turf_mottle', P.mudRut);
   // Half-collapsed canvas ridge tent & snapped timber ridgepole
   c.addBox(5, 2, 6, 16, 9, 15, P.canvasTorn, 'collapsed_tent_canvas', 'plank_grain', P.cedarWeathered);
@@ -216,7 +236,7 @@ function sculptSnappedBannerCamp() {
 
 /** 9. 余温无人石灶 (`prop`) */
 function sculptWarmUnattendedHearth() {
-  const c = createClueVoxelCollector(24, 20, 24, { voxelSizeMeters: CLUE_PROP_VOXEL_M });
+  const c = createClueVoxelCollector(24, 20, 24, { voxelSizeMeters: CLUE_PROP_VOXEL_M, gridScale: 2 });
   c.addOctSlab(0, 2, 12, 12, 10, 10, P.turfMid, 'roadside_clearing', 'turf_mottle', P.soilDark);
   // River-cobble hearth kerb with live glowing embers & suspended copper stew kettle
   c.addOctSlab(2, 5, 11, 11, 5, 5, P.pebbleWet, 'river_stone_hearth', 'strata_band', P.graniteMid);
@@ -239,7 +259,7 @@ function sculptWarmUnattendedHearth() {
 
 /** 10. 断桥遗落行囊 (`biome_wonder`) */
 function sculptSeveredBridgeSatchel() {
-  const c = createClueVoxelCollector(28, 26, 26, { voxelSizeMeters: CLUE_WONDER_VOXEL_M });
+  const c = createClueVoxelCollector(28, 26, 26, { voxelSizeMeters: CLUE_WONDER_VOXEL_M, gridScale: 3 });
   c.addBox(2, 0, 2, 26, 4, 18, P.ochreCliff, 'gorge_ledge_bedrock', 'strata_band', P.graniteMid);
   c.addBox(3, 4, 3, 25, 6, 15, P.turfDeep, 'cliff_verge_turf', 'turf_mottle', P.mossBright);
   // Twin stone-and-timber suspension bridge bollards at chasm edge (+Z)
@@ -262,7 +282,7 @@ function sculptSeveredBridgeSatchel() {
 
 /** 11. 攒箭旧指路牌 (`prop`) */
 function sculptArrowRiddledSignpost() {
-  const c = createClueVoxelCollector(22, 28, 22, { voxelSizeMeters: CLUE_PROP_VOXEL_M });
+  const c = createClueVoxelCollector(22, 28, 22, { voxelSizeMeters: CLUE_PROP_VOXEL_M, gridScale: 2 });
   c.addOctSlab(0, 2, 11, 11, 9, 9, P.gravelDry, 'crossroads_cairn_pad', 'turf_mottle', P.turfDeep);
   c.addOctSlab(2, 6, 11, 11, 5, 5, P.graniteMid, 'milestone_stone_collar', 'strata_band', P.slateGrey);
   // Tall weathered oak signpost with two directional arms & tilted iron lantern
@@ -285,7 +305,7 @@ function sculptArrowRiddledSignpost() {
 
 /** 12. 三重锁沉铁箱 (`prop`) */
 function sculptTripleLockedIronChest() {
-  const c = createClueVoxelCollector(24, 18, 22, { voxelSizeMeters: CLUE_PROP_VOXEL_M });
+  const c = createClueVoxelCollector(24, 18, 22, { voxelSizeMeters: CLUE_PROP_VOXEL_M, gridScale: 2 });
   c.addBox(2, 0, 2, 22, 3, 20, P.mudRut, 'sunken_bog_mud', 'turf_mottle', P.turfDeep);
   c.addBox(4, 2, 4, 20, 4, 17, P.pebbleWet, 'stone_settle_bed');
   // Heavy black-iron coffer bound in crisscrossed brass chains
@@ -313,15 +333,13 @@ function sculptTripleLockedIronChest() {
 
 /** 13. 挂铃枯树祭坛 (`biome_wonder`) */
 function sculptBellHungWitheredAltar() {
-  const c = createClueVoxelCollector(28, 30, 26, { voxelSizeMeters: CLUE_WONDER_VOXEL_M });
+  const c = createClueVoxelCollector(28, 30, 26, { voxelSizeMeters: CLUE_WONDER_VOXEL_M, gridScale: 3 });
   c.addOctSlab(0, 2, 14, 13, 12, 11, P.turfDeep, 'forest_glade_base', 'turf_mottle', P.soilDark);
   c.addOctSlab(2, 6, 14, 13, 8, 8, P.graniteMid, 'dry_stone_altar_cairn', 'strata_band', P.slateGrey);
-  // Gnarled bleached deadwood trunk & spreading limbs (y: 6..28)
   c.addBox(12, 6, 11, 16, 20, 15, P.deadwoodBleached, 'gnarled_trunk', 'plank_grain', P.boneAged);
   c.addBox(6, 18, 11, 13, 21, 14, P.deadwoodBleached, 'limb_west');
   c.addBox(15, 19, 12, 22, 22, 15, P.deadwoodBleached, 'limb_east');
   c.addBox(12, 20, 7, 15, 26, 12, P.boneAged, 'limb_north_crown');
-  // Scarlet hemp cords & tarnished brass bells dangling from limbs + cracked offering bowl
   c.addBox(7, 14, 12, 9, 18, 13, P.cordCrimson, 'bell_cord_w1');
   c.addBox(7, 12, 12, 9, 14, 14, P.brassGilded, 'hanging_bell_w1');
   c.addBox(19, 15, 13, 21, 19, 14, P.cordCrimson, 'bell_cord_e1');
@@ -332,12 +350,26 @@ function sculptBellHungWitheredAltar() {
     [13, 22, 7, P.brassGilded], [14, 8, 17, P.emberRed],
     [9, 6, 17, P.parchmentPage], [6, 2, 18, P.mossBright], [21, 2, 9, P.lichenPale],
   ], 'scarlet_ribbons_and_ash');
+  // V2 forked deadwood twigs, hollow trunk knot, flared bronze bell skirts & fluttering crimson ribbons
+  c.carveFineBox(39, 28, 42, 44, 38, 45);
+  c.fineBox(39, 28, 41, 44, 38, 42, P.charredBark, 'hollow_trunk_interior');
+  c.fineBox(15, 61, 33, 20, 68, 37, P.boneAged, 'forked_twig_west_up');
+  c.fineBox(63, 64, 37, 68, 72, 41, P.boneAged, 'forked_twig_east_up');
+  // Flared bell skirts + clappers + dangling scarlet silk tails
+  c.fineBox(20, 34, 35, 28, 37, 43, P.brassGilded, 'flared_bell_rim_w');
+  c.fineBox(23, 31, 38, 25, 34, 40, P.goldLeaf, 'bell_clapper_w');
+  c.fineBox(23, 25, 39, 25, 31, 40, P.tasselScarlet, 'bell_ribbon_tail_w');
+  c.fineBox(56, 37, 38, 64, 40, 46, P.bronzeVerdigris, 'flared_bell_rim_e');
+  c.fineBox(59, 34, 41, 61, 37, 43, P.goldLeaf, 'bell_clapper_e');
+  c.fineBox(59, 28, 42, 61, 34, 43, P.cordCrimson, 'bell_ribbon_tail_e');
+  c.carveFineBox(38, 21, 47, 46, 27, 55);
+  c.fineBox(41, 21, 50, 44, 23, 53, P.emberRed, 'basin_ember_ash');
   return c;
 }
 
 /** 14. 熄灭石灯方阵 (`biome_wonder`) */
 function sculptSnuffedStoneLanterns() {
-  const c = createClueVoxelCollector(28, 22, 28, { voxelSizeMeters: CLUE_WONDER_VOXEL_M });
+  const c = createClueVoxelCollector(28, 22, 28, { voxelSizeMeters: CLUE_WONDER_VOXEL_M, gridScale: 3 });
   c.addBox(2, 0, 2, 26, 2, 26, P.turfDeep, 'moss_court_earth', 'turf_mottle', P.mossBright);
   c.addBox(4, 2, 4, 24, 4, 24, P.slateGrey, 'flagstone_paving', 'turf_mottle', P.graniteMid);
   // Four outer granite pillar lanterns choked with black soot + one central jade-lit stone lantern!
@@ -365,7 +397,7 @@ function sculptSnuffedStoneLanterns() {
 
 /** 15. 苔衣无面石像 (`biome_wonder`) */
 function sculptFacelessMossStatues() {
-  const c = createClueVoxelCollector(28, 24, 28, { voxelSizeMeters: CLUE_WONDER_VOXEL_M });
+  const c = createClueVoxelCollector(28, 24, 28, { voxelSizeMeters: CLUE_WONDER_VOXEL_M, gridScale: 3 });
   c.addOctSlab(0, 2, 14, 14, 12, 12, P.turfDeep, 'sunken_hollow_turf', 'turf_mottle', P.mossBright);
   c.addOctSlab(2, 4, 14, 14, 9, 9, P.slateGrey, 'sunken_altar_basin');
   // Four inward-facing kneeling limestone statues with flat chiselled-off faces & moss cloaks
@@ -389,7 +421,7 @@ function sculptFacelessMossStatues() {
 
 /** 16. 红绳封口古井 (`prop`) */
 function sculptRedCordSealedWell() {
-  const c = createClueVoxelCollector(24, 22, 24, { voxelSizeMeters: CLUE_PROP_VOXEL_M });
+  const c = createClueVoxelCollector(24, 22, 24, { voxelSizeMeters: CLUE_PROP_VOXEL_M, gridScale: 2 });
   c.addOctSlab(0, 2, 12, 12, 10, 10, P.pebbleWet, 'damp_well_courtyard', 'turf_mottle', P.mossBright);
   // Octagonal lichen-spotted granite wellhead wall (y: 2..10)
   c.addOctSlab(2, 10, 12, 12, 7, 7, P.graniteMid, 'ancient_well_curb', 'strata_band', P.slateGrey);
@@ -411,7 +443,7 @@ function sculptRedCordSealedWell() {
 
 /** 17. 盐壳海神木雕 (`prop`) */
 function sculptSaltCrustedTotemPile() {
-  const c = createClueVoxelCollector(24, 26, 22, { voxelSizeMeters: CLUE_PROP_VOXEL_M });
+  const c = createClueVoxelCollector(24, 26, 22, { voxelSizeMeters: CLUE_PROP_VOXEL_M, gridScale: 2 });
   c.addOctSlab(0, 2, 12, 11, 10, 9, P.sandOchre, 'shingle_beach_base', 'turf_mottle', P.pebbleWet);
   c.addBox(5, 2, 6, 19, 5, 16, P.basaltDark, 'wave_worn_reef_plinth');
   // Weathered driftwood sea-deity totem encrusted half-way in white sea-salt crystals
@@ -432,7 +464,7 @@ function sculptSaltCrustedTotemPile() {
 
 /** 18. 彩绘兽骨洞门 (`biome_wonder`) */
 function sculptPaintedBoneCaveArch() {
-  const c = createClueVoxelCollector(30, 28, 24, { voxelSizeMeters: CLUE_WONDER_VOXEL_M });
+  const c = createClueVoxelCollector(30, 28, 24, { voxelSizeMeters: CLUE_WONDER_VOXEL_M, gridScale: 3 });
   c.addBox(2, 0, 3, 28, 3, 21, P.ochreCliff, 'cave_threshold_rock', 'strata_band', P.soilDark);
   // Dark rock-shelter cliff mouth at rear (-Z)
   c.addBox(4, 3, 4, 26, 22, 11, P.basaltDark, 'cliff_mouth_mass', 'strata_band', P.slateGrey);
@@ -458,12 +490,10 @@ function sculptPaintedBoneCaveArch() {
 
 /** 19. 半透巨蛇蜕皮 (`biome_wonder`) */
 function sculptTranslucentSerpentSlough() {
-  const c = createClueVoxelCollector(30, 20, 26, { voxelSizeMeters: CLUE_WONDER_VOXEL_M });
+  const c = createClueVoxelCollector(30, 20, 26, { voxelSizeMeters: CLUE_WONDER_VOXEL_M, gridScale: 3 });
   c.addBox(2, 0, 2, 28, 2, 24, P.turfDeep, 'crushed_fern_glade', 'turf_mottle', P.mossBright);
-  // Jagged rubbing boulders where the giant serpent scraped free of its husk
   c.addBox(5, 2, 7, 12, 11, 14, P.graniteMid, 'scrape_boulder_w', 'strata_band', P.slateGrey);
   c.addBox(17, 2, 11, 24, 10, 18, P.slateGrey, 'scrape_boulder_e');
-  // S-curved translucent pearl-cyan shed serpent skin draping over boulders (y: 2..15)
   c.addBox(4, 2, 14, 11, 6, 19, P.serpentScalePale, 'slough_tail_coil', 'rift_vein', P.serpentScaleIrid);
   c.addBox(8, 6, 10, 18, 13, 15, P.serpentScaleIrid, 'slough_arched_torso', 'claw_gash', P.frostIce);
   c.addBox(16, 10, 12, 23, 15, 17, P.serpentScalePale, 'slough_hood_crest', 'rift_vein', P.sulfurYellow);
@@ -473,12 +503,28 @@ function sculptTranslucentSerpentSlough() {
     [24, 9, 19, P.riftCyan], [7, 11, 9, P.lichenPale],
     [14, 2, 19, P.flowerWhite], [20, 2, 6, P.vineGreen], [9, 2, 5, P.soilDark],
   ], 'iridescent_dorsal_scales');
+  // V2 curved tapered scale spine + carved hollow tubular husk cavity & split jaw opening
+  c.sculptSpine(
+    [
+      { x: 18, y: 11, z: 50, rx: 4.0, ry: 3.5, rz: 4.0, color: P.serpentScalePale },
+      { x: 35, y: 29, z: 38, rx: 5.0, ry: 4.5, rz: 5.0, color: P.serpentScaleIrid },
+      { x: 56, y: 36, z: 43, rx: 5.2, ry: 4.5, rz: 5.0, color: P.serpentScalePale },
+      { x: 70, y: 22, z: 53, rx: 5.0, ry: 4.5, rz: 5.0, color: P.frostIce },
+    ],
+    { stepsPerSeg: 6 },
+    'curved_serpent_husk_tube'
+  );
+  // Carve hollow shed-skin tunnel cavity & dorsal emergence split seam
+  c.carveFineBox(66, 17, 49, 78, 28, 59);
+  c.carveFineBox(51, 33, 41, 63, 42, 46);
+  c.carveFineBox(29, 26, 36, 48, 35, 41);
+  c.carveFineBox(12, 8, 47, 22, 15, 53);
   return c;
 }
 
 /** 20. 焦痕巨爪古木 (`biome_wonder`) */
 function sculptClawCharredGreatTrunk() {
-  const c = createClueVoxelCollector(28, 28, 26, { voxelSizeMeters: CLUE_WONDER_VOXEL_M });
+  const c = createClueVoxelCollector(28, 28, 26, { voxelSizeMeters: CLUE_WONDER_VOXEL_M, gridScale: 3 });
   c.addOctSlab(0, 2, 14, 13, 12, 11, P.soilDark, 'forest_root_earth', 'turf_mottle', P.turfDeep);
   c.addOctSlab(2, 5, 14, 13, 9, 9, P.oakDark, 'buttress_roots', 'plank_grain', P.mossBright);
   // Massive ancient cedar stump riven cleanly at top, fronted by 3 smoldering diagonal claw trenches!
@@ -499,7 +545,7 @@ function sculptClawCharredGreatTrunk() {
 
 /** 21. 晶化悬崖蜂巢 (`prop`) */
 function sculptCrystallizedCliffHive() {
-  const c = createClueVoxelCollector(24, 28, 22, { voxelSizeMeters: CLUE_PROP_VOXEL_M });
+  const c = createClueVoxelCollector(24, 28, 22, { voxelSizeMeters: CLUE_PROP_VOXEL_M, gridScale: 2 });
   c.addBox(2, 0, 2, 22, 3, 20, P.graniteMid, 'crag_foot_ledge', 'strata_band', P.turfDeep);
   // Steep rock cliff face & upper overhang (-Z, y: 3..26)
   c.addBox(4, 3, 3, 20, 26, 10, P.slateGrey, 'cliff_wall', 'strata_band', P.basaltDark);
@@ -520,14 +566,14 @@ function sculptCrystallizedCliffHive() {
 
 /** 22. 余温巨兽石巢 (`prop`) */
 function sculptSteamingUnhatchedEgg() {
-  const c = createClueVoxelCollector(24, 22, 24, { voxelSizeMeters: CLUE_PROP_VOXEL_M });
+  const c = createClueVoxelCollector(24, 22, 24, { voxelSizeMeters: CLUE_PROP_VOXEL_M, gridScale: 2 });
   c.addOctSlab(0, 2, 12, 12, 10, 10, P.ochreCliff, 'volcanic_gravel_pad', 'turf_mottle', P.soilDark);
   // Bordered nest of interwoven charred branches, warm river pebbles & down feathers
   c.addOctSlab(2, 6, 12, 12, 8, 8, P.oakDark, 'woven_bough_nest', 'plank_grain', P.charredBark);
-  c.addOctSlab(4, 7, 12, 12, 6, 6, P.pebbleWet, 'heated_nest_pebbles', 'ember_pulse', P.emberRed);
-  // Waist-high obsidian-and-crimson speckled beast egg pulsing with golden heat veins (y: 7..19)
-  c.addOctSlab(7, 16, 12, 12, 4, 4, P.basaltBlack, 'egg_lower_shell', 'rift_vein', P.cordCrimson);
-  c.addOctSlab(16, 19, 12, 12, 3, 3, P.cordCrimson, 'egg_crown_dome', 'rift_vein', P.goldLeaf);
+  c.addOctSlab(4, 7, 12, 12, 6, 6, P.pebbleWet, 'heated_nest_pebbles', 'strata_band', P.emberRed);
+  // Waist-high obsidian-and-crimson speckled beast egg pulsing with golden heat bands (y: 7..19)
+  c.addOctSlab(7, 16, 12, 12, 4, 4, P.basaltBlack, 'egg_lower_shell', 'strata_band', P.cordCrimson);
+  c.addOctSlab(16, 19, 12, 12, 3, 3, P.cordCrimson, 'egg_crown_dome', 'strata_band', P.goldLeaf);
   c.addBox(11, 19, 11, 13, 20, 13, P.lanternAmber, 'egg_apex_crest');
   c.dabList([
     [12, 12, 16, P.lanternCore], [13, 14, 16, P.emberOrange], [9, 11, 15, P.goldLeaf],
@@ -539,7 +585,7 @@ function sculptSteamingUnhatchedEgg() {
 
 /** 23. 蓝菌覆骨兽冢 (`biome_wonder`) */
 function sculptBlueFungusBoneMound() {
-  const c = createClueVoxelCollector(30, 24, 26, { voxelSizeMeters: CLUE_WONDER_VOXEL_M });
+  const c = createClueVoxelCollector(30, 24, 26, { voxelSizeMeters: CLUE_WONDER_VOXEL_M, gridScale: 3 });
   c.addOctSlab(0, 2, 15, 13, 13, 11, P.turfDeep, 'spore_damp_turf', 'turf_mottle', P.fungusBlue);
   c.addOctSlab(2, 4, 15, 13, 10, 9, P.soilDark, 'peat_mound_bed', 'turf_mottle', P.mossBright);
   // Giant horned behemoth skull (-X) & three towering rib arches along X
@@ -563,7 +609,7 @@ function sculptBlueFungusBoneMound() {
 
 /** 24. 金羽散落岩巢 (`prop`) */
 function sculptGoldPlumeCragEyrie() {
-  const c = createClueVoxelCollector(24, 24, 24, { voxelSizeMeters: CLUE_PROP_VOXEL_M });
+  const c = createClueVoxelCollector(24, 24, 24, { voxelSizeMeters: CLUE_PROP_VOXEL_M, gridScale: 2 });
   c.addOctSlab(0, 4, 12, 12, 10, 10, P.graniteMid, 'crag_pinnacle_base', 'strata_band', P.slateGrey);
   c.addOctSlab(4, 9, 12, 12, 8, 8, P.ochreCliff, 'crag_upper_table', 'strata_band', P.limestoneLight);
   // Thick woven pine-branch eyrie bowl atop crag (y: 9..14)
@@ -588,7 +634,7 @@ function sculptGoldPlumeCragEyrie() {
 
 /** 25. 藤链封锁古门 (`biome_wonder`) */
 function sculptChainedVineVaultDoor() {
-  const c = createClueVoxelCollector(30, 28, 22, { voxelSizeMeters: CLUE_WONDER_VOXEL_M });
+  const c = createClueVoxelCollector(30, 28, 22, { voxelSizeMeters: CLUE_WONDER_VOXEL_M, gridScale: 3 });
   c.addBox(2, 0, 2, 28, 3, 20, P.turfDeep, 'hillside_threshold', 'turf_mottle', P.slateGrey);
   // Earthen hillside bank & carved ancient ashlar portal frame (-Z, y: 3..25)
   c.addBox(3, 3, 3, 27, 22, 10, P.soilDark, 'hillside_earth_bank', 'turf_mottle', P.turfMid);
@@ -610,7 +656,7 @@ function sculptChainedVineVaultDoor() {
 
 /** 26. 半露黄铜齿井 (`biome_wonder`) */
 function sculptHalfExposedGearShaft() {
-  const c = createClueVoxelCollector(28, 22, 28, { voxelSizeMeters: CLUE_WONDER_VOXEL_M });
+  const c = createClueVoxelCollector(28, 22, 28, { voxelSizeMeters: CLUE_WONDER_VOXEL_M, gridScale: 3 });
   c.addOctSlab(0, 3, 14, 14, 12, 12, P.turfMid, 'collapsed_meadow_rim', 'turf_mottle', P.soilDark);
   c.addOctSlab(2, 6, 14, 14, 9, 9, P.slateGrey, 'exposed_masonry_collar', 'strata_band', P.basaltDark);
   // Sunken shaft housing giant interlocking tarnished-brass & steel cogwheels jammed by fallen rock
@@ -628,7 +674,7 @@ function sculptHalfExposedGearShaft() {
 
 /** 27. 星图刻纹石盘 (`prop`) */
 function sculptStarEngravedStoneDial() {
-  const c = createClueVoxelCollector(24, 16, 24, { voxelSizeMeters: CLUE_PROP_VOXEL_M });
+  const c = createClueVoxelCollector(24, 16, 24, { voxelSizeMeters: CLUE_PROP_VOXEL_M, gridScale: 2 });
   c.addOctSlab(0, 2, 12, 12, 11, 11, P.turfDeep, 'highland_turf_apron', 'turf_mottle', P.lichenPale);
   // Three concentric stepped basalt & indigo-slate rotatable star tiers
   c.addOctSlab(2, 5, 12, 12, 9, 9, P.basaltDark, 'outer_zodiac_table', 'strata_band', P.slateGrey);
@@ -648,7 +694,7 @@ function sculptStarEngravedStoneDial() {
 
 /** 28. 涸溪暗窖铁盖 (`prop`) */
 function sculptDryRiverbedTrapdoor() {
-  const c = createClueVoxelCollector(24, 16, 24, { voxelSizeMeters: CLUE_PROP_VOXEL_M });
+  const c = createClueVoxelCollector(24, 16, 24, { voxelSizeMeters: CLUE_PROP_VOXEL_M, gridScale: 2 });
   c.addBox(2, 0, 2, 22, 3, 22, P.gravelDry, 'cracked_streambed', 'turf_mottle', P.sandOchre);
   c.addBox(3, 3, 3, 9, 6, 10, P.pebbleWet, 'stream_boulder_nw');
   c.addBox(16, 3, 15, 21, 5, 20, P.deadwoodBleached, 'stranded_driftwood');
@@ -668,7 +714,7 @@ function sculptDryRiverbedTrapdoor() {
 
 /** 29. 嵌壁断崖吊笼 (`biome_wonder`) */
 function sculptCliffRecessedLiftCage() {
-  const c = createClueVoxelCollector(26, 32, 24, { voxelSizeMeters: CLUE_WONDER_VOXEL_M });
+  const c = createClueVoxelCollector(26, 32, 24, { voxelSizeMeters: CLUE_WONDER_VOXEL_M, gridScale: 3 });
   c.addBox(2, 0, 3, 24, 3, 21, P.graniteMid, 'cliff_landing_apron', 'strata_band', P.turfDeep);
   // Tall vertical crag niche & top timber winch headframe (-Z, y: 3..31)
   c.addBox(4, 3, 3, 22, 28, 10, P.ochreCliff, 'recessed_cliff_shaft', 'strata_band', P.slateGrey);
@@ -690,7 +736,7 @@ function sculptCliffRecessedLiftCage() {
 
 /** 30. 浅滩微光铜闸 (`biome_wonder`) */
 function sculptSubmergedBronzeSluice() {
-  const c = createClueVoxelCollector(28, 24, 26, { voxelSizeMeters: CLUE_WONDER_VOXEL_M });
+  const c = createClueVoxelCollector(28, 24, 26, { voxelSizeMeters: CLUE_WONDER_VOXEL_M, gridScale: 3 });
   c.addBox(2, 0, 2, 26, 3, 24, P.pebbleWet, 'shoal_gravel_bed', 'turf_mottle', P.waterShoal);
   c.addBox(4, 2, 11, 24, 4, 23, P.waterShoal, 'clear_shoal_pool', 'turf_mottle', P.frostDeep);
   // Sunken ashlar abutment piers framing verdigris-green bronze sluice gate (-Z)
@@ -715,28 +761,34 @@ function sculptSubmergedBronzeSluice() {
 
 /** 31. 自沸荒野药釜 (`prop`) */
 function sculptBoilingAlchemyCauldron() {
-  const c = createClueVoxelCollector(24, 22, 24, { voxelSizeMeters: CLUE_PROP_VOXEL_M });
-  c.addOctSlab(0, 2, 12, 12, 10, 10, P.turfDeep, 'herb_clearing_pad', 'turf_mottle', P.mossBright);
-  // Unlit cold grey stone kerb — yet the copper-banded iron cauldron boils emerald-gold foam!
-  c.addOctSlab(2, 5, 11, 11, 5, 5, P.slateGrey, 'cold_unlit_hearth_stones');
-  c.addOctSlab(5, 12, 11, 11, 5, 5, P.ironForged, 'alchemy_cauldron_belly');
-  c.addOctSlab(9, 10, 11, 11, 5, 5, P.copperWarm, 'copper_rune_hoop');
-  c.addOctSlab(12, 14, 11, 11, 4, 4, P.potionEmerald, 'self_boiling_brew', 'rift_vein', P.jadeFlame);
+  const c = createClueVoxelCollector(24, 22, 24, { voxelSizeMeters: CLUE_PROP_VOXEL_M, gridScale: 2 });
+  c.addOctSlab(0, 2, 12, 12, 10, 10, P.turfDeep, 'herb_clearing_pad');
+  c.addBox(5, 2, 14, 9, 3, 18, P.mossBright, 'herb_moss_patch');
+  c.addBox(6, 2, 6, 16, 4, 16, P.slateGrey, 'cold_unlit_hearth_stones');
+  c.addBox(7, 6, 7, 15, 12, 15, P.ironForged, 'alchemy_cauldron_belly');
+  c.addBox(7, 9, 7, 15, 10, 15, P.copperWarm, 'copper_rune_hoop');
+  c.addBox(8, 12, 8, 14, 14, 14, P.potionEmerald, 'self_boiling_brew');
   c.addBox(10, 14, 10, 13, 16, 13, P.lanternCore, 'rising_bubble_crest');
-  // Wooden reagent rack with ruby & azure phials + oilskin recipe journal on stump
   c.addBox(16, 2, 7, 21, 9, 11, P.oakWarm, 'reagent_bottle_rack');
   c.addBox(16, 2, 14, 20, 7, 18, P.cedarWeathered, 'notes_tree_stump');
   c.addBox(16, 7, 14, 20, 8, 18, P.parchmentPage, 'open_alchemy_notes');
   c.dabList([
     [17, 9, 8, P.cordCrimson], [19, 9, 8, P.riftAzure], [20, 9, 9, P.amethystCrystal],
-    [18, 8, 16, P.waxSealRed], [7, 2, 17, P.sulfurYellow], [5, 2, 9, P.flowerWhite],
+    [18, 8, 16, P.waxSealRed], [7, 3, 17, P.sulfurYellow], [5, 2, 9, P.flowerWhite],
   ], 'reagent_vials_and_journal');
+  // V2 tripod cast-iron cauldron legs, side carry lugs & multi-tier bubbling emerald potion domes
+  c.fineBox(15, 8, 15, 18, 12, 18, P.ironForged, 'tripod_leg_nw');
+  c.fineBox(26, 8, 15, 29, 12, 18, P.ironForged, 'tripod_leg_ne');
+  c.fineBox(20, 8, 26, 24, 12, 29, P.ironForged, 'tripod_leg_s');
+  c.fineBox(12, 20, 20, 14, 23, 24, P.brassTarnished, 'cauldron_ear_handle_w');
+  c.fineBox(30, 20, 20, 32, 23, 24, P.brassTarnished, 'cauldron_ear_handle_e');
+  c.fineBox(18, 28, 22, 21, 31, 25, P.jadeFlame, 'emerald_foam_dome_1');
   return c;
 }
 
 /** 32. 风鸣自奏木琴 (`prop`) */
 function sculptWindSelfPlayingHarp() {
-  const c = createClueVoxelCollector(24, 26, 20, { voxelSizeMeters: CLUE_PROP_VOXEL_M });
+  const c = createClueVoxelCollector(24, 26, 20, { voxelSizeMeters: CLUE_PROP_VOXEL_M, gridScale: 2 });
   c.addOctSlab(0, 4, 12, 10, 10, 8, P.graniteMid, 'windy_ridge_boulder', 'strata_band', P.mossBright);
   // Carved walnut soundboard & tall curved-stepped harp pillar bolted onto boulder
   c.addBox(5, 4, 8, 19, 8, 12, P.oakDark, 'walnut_soundbox', 'plank_grain', P.oakWarm);
@@ -759,7 +811,7 @@ function sculptWindSelfPlayingHarp() {
 
 /** 33. 插石青纹古剑 (`prop`) */
 function sculptUnrustedStoneBlade() {
-  const c = createClueVoxelCollector(22, 28, 22, { voxelSizeMeters: CLUE_PROP_VOXEL_M });
+  const c = createClueVoxelCollector(22, 28, 22, { voxelSizeMeters: CLUE_PROP_VOXEL_M, gridScale: 2 });
   c.addOctSlab(0, 3, 11, 11, 9, 9, P.turfDeep, 'mountain_knoll_turf', 'turf_mottle', P.mossBright);
   // Lichened split granite boulder gripping the buried blade
   c.addOctSlab(3, 11, 11, 11, 6, 6, P.graniteMid, 'split_sword_boulder', 'strata_band', P.slateGrey);
@@ -781,7 +833,7 @@ function sculptUnrustedStoneBlade() {
 
 /** 34. 星图残破望楼 (`biome_wonder`) */
 function sculptStarChartRuinedTower() {
-  const c = createClueVoxelCollector(30, 28, 28, { voxelSizeMeters: CLUE_WONDER_VOXEL_M });
+  const c = createClueVoxelCollector(30, 28, 28, { voxelSizeMeters: CLUE_WONDER_VOXEL_M, gridScale: 3 });
   c.addOctSlab(0, 3, 15, 14, 13, 12, P.turfDeep, 'hilltop_ruin_base', 'turf_mottle', P.graniteMid);
   // Half-crumbled octagonal-stepped stone watchtower wall & timber observation deck (y: 3..16)
   c.addOctSlab(3, 12, 15, 14, 10, 10, P.limestoneLight, 'ruined_tower_drum', 'strata_band', P.slateGrey);
@@ -803,7 +855,7 @@ function sculptStarChartRuinedTower() {
 
 /** 35. 异香无人果圃 (`biome_wonder`) */
 function sculptCenturyFragrantOrchard() {
-  const c = createClueVoxelCollector(28, 26, 28, { voxelSizeMeters: CLUE_WONDER_VOXEL_M });
+  const c = createClueVoxelCollector(28, 26, 28, { voxelSizeMeters: CLUE_WONDER_VOXEL_M, gridScale: 3 });
   c.addOctSlab(0, 2, 14, 14, 12, 12, P.turfMid, 'orchard_terrace_pad', 'turf_mottle', P.mossBright);
   // Low dry-stone garden wall enclosing rich loam bed
   c.addOctSlab(2, 5, 14, 14, 10, 10, P.limestoneLight, 'dry_stone_kerb', 'strata_band', P.graniteMid);
@@ -825,7 +877,7 @@ function sculptCenturyFragrantOrchard() {
 
 /** 36. 系筒传书木桩 (`prop`) */
 function sculptLetterTubeOldPost() {
-  const c = createClueVoxelCollector(20, 28, 20, { voxelSizeMeters: CLUE_PROP_VOXEL_M });
+  const c = createClueVoxelCollector(20, 28, 20, { voxelSizeMeters: CLUE_PROP_VOXEL_M, gridScale: 2 });
   c.addOctSlab(0, 2, 10, 10, 8, 8, P.turfDeep, 'trail_verge_turf', 'turf_mottle', P.gravelDry);
   c.addOctSlab(2, 5, 10, 10, 5, 5, P.slateGrey, 'cairn_collar_stones', 'strata_band', P.graniteMid);
   // Weathered cedar post wrapped in faded scarlet trail-scarf under a pitched copper shingle cap

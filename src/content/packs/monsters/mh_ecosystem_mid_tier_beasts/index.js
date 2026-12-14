@@ -27,6 +27,7 @@ import {
 import {
   SHARED_C11_BEAST_MATERIAL_KEYS,
   buildC11MidTierAssetVisual,
+  computeExactC11CraftBounds,
 } from './midTierBeastVoxelEngine.js';
 import {
   MID_TIER_CARVED_PART_SPECS,
@@ -183,10 +184,10 @@ function buildDiscoveryMeta({
 function materializeMidTierBeastEntry(spec) {
   const i18nKey = `pack.c11.monsters.${spec.id}.name`;
   const i18nLoreKey = `pack.c11.monsters.${spec.id}.lore`;
-  const bounds = computeExactC11Bounds(spec.sculptMode, spec.voxelSizeMeters);
+  const bounds = computeExactC11CraftBounds({ ...spec, category: 'creature' });
   const colliders = makeColliders(spec.id, bounds, 'mid_tier_beast_hitbox', 4);
   const iconRecipe = makeIconRecipe(spec.id, 38, 25);
-  const budget = makeBudget('creature', 96, 2200, spec.voxelSizeMeters);
+  const budget = makeBudget('creature', 148, 7200, spec.voxelSizeMeters);
 
   const creatureMeta = Object.freeze({
     rigCategory: spec.rigCategory,
@@ -299,14 +300,14 @@ function materializeMidTierBeastEntry(spec) {
 function materializeFieldTrackEntry(spec) {
   const i18nKey = `pack.c11.monsters.${spec.id}.name`;
   const i18nLoreKey = `pack.c11.monsters.${spec.id}.lore`;
-  const bounds = computeExactC11Bounds(spec.sculptMode, spec.voxelSizeMeters);
+  const bounds = computeExactC11CraftBounds(spec);
   const colliders = makeColliders(spec.id, bounds, 'monster_field_track', 2);
   const iconRecipe = makeIconRecipe(spec.id, 34, 30);
   const isWonder = spec.category === 'biome_wonder';
   const budget = makeBudget(
     spec.category,
-    isWonder ? 64 : 44,
-    isWonder ? 1600 : 1200,
+    isWonder ? 120 : 62,
+    isWonder ? 3600 : 3100,
     spec.voxelSizeMeters
   );
 
@@ -384,10 +385,10 @@ function materializeFieldTrackEntry(spec) {
 function materializeCarvedPartEntry(spec) {
   const i18nKey = `pack.c11.monsters.${spec.id}.name`;
   const i18nLoreKey = `pack.c11.monsters.${spec.id}.lore`;
-  const bounds = computeExactC11Bounds('carved_monster_part', spec.voxelSizeMeters);
+  const bounds = computeExactC11CraftBounds({ ...spec, category: 'relic', sculptMode: 'carved_monster_part' });
   const colliders = makeColliders(spec.id, bounds, 'carved_monster_part_hitbox', 2);
   const iconRecipe = makeIconRecipe(spec.id, 35, 27);
-  const budget = makeBudget('relic', 56, 1600, spec.voxelSizeMeters);
+  const budget = makeBudget('relic', 70, 3400, spec.voxelSizeMeters);
 
   const discoveryMeta = buildDiscoveryMeta({
     id: spec.id,

@@ -141,6 +141,7 @@ test('auditPackJsSource and hard import isolation pass with 0 violations across 
   const allowedTargets = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
     ...jsFiles.map((f) => `src/content/packs/monsters/${f}`),
   ]);
 
@@ -291,7 +292,7 @@ test('animateThreeRig and buildVisual/dispose satisfy articulated micro-voxel bu
       assert.ok(jointNode.mesh.attributes.position instanceof Float32Array);
       assert.ok(jointNode.mesh.attributes.normal instanceof Float32Array);
       assert.ok(jointNode.mesh.attributes.color instanceof Float32Array);
-      assert.ok(jointNode.mesh.indices instanceof Uint32Array);
+      assert.ok(jointNode.mesh.indices instanceof Uint32Array || jointNode.mesh.indices instanceof Uint16Array);
       assert.ok(jointNode.mesh.vertexCount > 0);
     }
 

@@ -16,6 +16,7 @@ import {
 import {
   SHARED_C9_DEEPWELL_MATERIAL_KEYS,
   buildC9DeepwellAssetVisual,
+  computeExactC9DeepwellBounds,
 } from './secretFloorVoxelEngine.js';
 import {
   BREAKABLE_MONSTER_RELIC_SPECS,
@@ -147,9 +148,9 @@ function createStructureRuntimeInstance(spec, iconRecipeId) {
     lore: spec.lore,
     tags: [...spec.tags],
     icon: iconRecipeId,
-    voxelSize: 0.25,
+    voxelSize: spec.voxelSizeMeters || 0.11,
     stories: 1,
-    foundationSkirtDepthM: 2.5,
+    foundationSkirtDepthM: spec.assetGroup === 'enclave_building' ? 2.42 : 2.5,
     footprintWidthM: 5.5,
     footprintDepthM: 4.5,
     wallHeightM: 3.5,
@@ -161,13 +162,8 @@ function materializeStructureEntry(spec) {
   const i18nKey = `pack.c9.labyrinth_structures.${spec.id}.name`;
   const i18nLoreKey = `pack.c9.labyrinth_structures.${spec.id}.lore`;
   const isBuilding = spec.category === 'building';
-  const voxelSizeMeters = isBuilding ? 0.25 : spec.voxelSizeMeters;
-  const bounds = isBuilding
-    ? ENCLAVE_BUILDING_BOUNDS
-    : Object.freeze({
-        min: Object.freeze({ ...spec.bounds.min }),
-        max: Object.freeze({ ...spec.bounds.max }),
-      });
+  const voxelSizeMeters = spec.voxelSizeMeters || (spec.assetGroup === 'enclave_building' ? 0.11 : 0.1);
+  const bounds = computeExactC9DeepwellBounds({ ...spec, category: 'building', voxelSizeMeters });
 
   const colliders = Object.freeze([
     Object.freeze({
@@ -185,8 +181,8 @@ function materializeStructureEntry(spec) {
 
   const budget = makeBudget(
     spec.category,
-    isBuilding ? 120 : 48,
-    isBuilding ? 4800 : 1800,
+    isBuilding ? 260 : 48,
+    isBuilding ? 16000 : 1800,
     voxelSizeMeters
   );
   const iconRecipe = makeIconRecipe(spec.id);
@@ -195,7 +191,7 @@ function materializeStructureEntry(spec) {
     rarityTier: spec.rarityTier,
     provenanceEligible: spec.provenanceEligible,
     rewardCategory: 'life_masterwork',
-    familyId: isBuilding ? 'fam_c9_lost_enclave' : 'fam_c9_secret_shortcut',
+    familyId: spec.assetGroup === 'enclave_building' ? 'fam_c9_lost_enclave' : 'fam_c9_secret_shortcut',
     polityId: spec.polityId,
     i18nKey,
     i18nLoreKey,
@@ -241,7 +237,7 @@ function materializeStructureEntry(spec) {
       buildingRole: 'deepwell_lost_enclave_shelter',
       polityId: spec.polityId,
       stories: 1,
-      foundationSkirtDepthM: 2.5,
+      foundationSkirtDepthM: spec.assetGroup === 'enclave_building' ? 2.42 : 2.5,
       prosperityStatesSupported: Object.freeze([
         'ruined',
         'weathered',
@@ -287,10 +283,7 @@ function materializeStructureEntry(spec) {
 function materializeMonsterEntry(spec) {
   const i18nKey = `pack.c9.labyrinth_structures.${spec.id}.name`;
   const i18nLoreKey = `pack.c9.labyrinth_structures.${spec.id}.lore`;
-  const bounds = Object.freeze({
-    min: Object.freeze({ ...spec.bounds.min }),
-    max: Object.freeze({ ...spec.bounds.max }),
-  });
+  const bounds = computeExactC9DeepwellBounds({ ...spec, category: 'creature', assetGroup: 'secret_monster' });
   const colliders = Object.freeze([
     Object.freeze({
       id: `col_${spec.id}_body`,
@@ -305,7 +298,7 @@ function materializeMonsterEntry(spec) {
     }),
   ]);
 
-  const budget = makeBudget('creature', 96, 3600, spec.voxelSizeMeters);
+  const budget = makeBudget('creature', 152, 7800, spec.voxelSizeMeters);
   const iconRecipe = makeIconRecipe(spec.id);
   const creatureMeta = Object.freeze({
     rigCategory: spec.rigCategory,
@@ -389,10 +382,7 @@ function materializeMonsterEntry(spec) {
 function materializeBreakableRelicEntry(spec) {
   const i18nKey = `pack.c9.labyrinth_structures.${spec.id}.name`;
   const i18nLoreKey = `pack.c9.labyrinth_structures.${spec.id}.lore`;
-  const bounds = Object.freeze({
-    min: Object.freeze({ ...spec.bounds.min }),
-    max: Object.freeze({ ...spec.bounds.max }),
-  });
+  const bounds = computeExactC9DeepwellBounds({ ...spec, category: 'relic', assetGroup: 'breakable_relic' });
   const colliders = Object.freeze([
     Object.freeze({
       id: `col_${spec.id}_trophy`,
@@ -407,7 +397,7 @@ function materializeBreakableRelicEntry(spec) {
     }),
   ]);
 
-  const budget = makeBudget('relic', 56, 2200, spec.voxelSizeMeters);
+  const budget = makeBudget('relic', 68, 2800, spec.voxelSizeMeters);
   const iconRecipe = makeIconRecipe(spec.id);
   const discoveryMeta = buildDiscoveryMeta({
     id: spec.id,

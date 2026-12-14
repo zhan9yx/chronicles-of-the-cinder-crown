@@ -38,7 +38,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'listen', actionId: 'act_listen_leyline_resonance', labelZh: '贴耳听石缝声', dx: -0.7, dz: 0.5 },
     ],
     declaredPrimitives: 11,
-    declaredVertices: 2260,
+    declaredVertices: 4688,
     bounds: { min: { x: -1.44, y: 0, z: -1.32 }, max: { x: 1.44, y: 3.24, z: 1.32 } },
   },
   {
@@ -62,7 +62,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'pry', actionId: 'act_pry_frozen_copper_flask', labelZh: '撬下冻住铜壶', dx: -0.65, dz: 0.7 },
     ],
     declaredPrimitives: 13,
-    declaredVertices: 2720,
+    declaredVertices: 3552,
     bounds: { min: { x: -1.44, y: 0, z: -1.44 }, max: { x: 1.44, y: 3.12, z: 1.44 } },
   },
   {
@@ -87,7 +87,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'ore', actionId: 'act_tap_suspended_ore_shard', labelZh: '轻敲悬停矿石', dx: 0.75, dz: 0.4 },
     ],
     declaredPrimitives: 15,
-    declaredVertices: 2300,
+    declaredVertices: 3416,
     bounds: { min: { x: -1.44, y: 0, z: -1.44 }, max: { x: 1.44, y: 2.76, z: 1.44 } },
   },
   {
@@ -111,7 +111,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'glass', actionId: 'act_snap_fulgurite_twig', labelZh: '采集雷击琉璃', dx: 0.7, dz: 0.6 },
     ],
     declaredPrimitives: 12,
-    declaredVertices: 2428,
+    declaredVertices: 2780,
     bounds: { min: { x: -1.56, y: 0, z: -1.56 }, max: { x: 1.56, y: 2.52, z: 1.56 } },
   },
   {
@@ -136,7 +136,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'slate', actionId: 'act_read_dropped_almanac', labelZh: '翻看石刻历表', dx: 0.65, dz: 0.65 },
     ],
     declaredPrimitives: 14,
-    declaredVertices: 1456,
+    declaredVertices: 2972,
     bounds: { min: { x: -0.8, y: 0, z: -0.8 }, max: { x: 0.8, y: 1.68, z: 0.8 } },
   },
   {
@@ -161,7 +161,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'scrape', actionId: 'act_scrape_sulfur_crystal', labelZh: '刮取缝口硫晶', dx: -0.5, dz: 0.8 },
     ],
     declaredPrimitives: 11,
-    declaredVertices: 1548,
+    declaredVertices: 2744,
     bounds: { min: { x: -0.8, y: 0, z: -0.72 }, max: { x: 0.8, y: 1.76, z: 0.72 } },
   },
 
@@ -189,8 +189,8 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'box', actionId: 'act_inspect_pried_strongbox', labelZh: '检查撬痕铁箱', dx: -0.5, dz: 0.9 },
       { suffix: 'cabin', actionId: 'act_search_coach_compartment', labelZh: '搜寻车厢暗格', dx: 0.85, dz: 0.2 },
     ],
-    declaredPrimitives: 9,
-    declaredVertices: 1544,
+    declaredPrimitives: 10,
+    declaredVertices: 3864,
     bounds: { min: { x: -1.56, y: 0, z: -1.32 }, max: { x: 1.56, y: 2.28, z: 1.32 } },
   },
   {
@@ -215,7 +215,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'tracks', actionId: 'act_trace_ash_bootprints', labelZh: '追踪灰烬脚印', dx: -0.3, dz: 1 },
     ],
     declaredPrimitives: 9,
-    declaredVertices: 1928,
+    declaredVertices: 2448,
     bounds: { min: { x: -1.44, y: 0, z: -1.32 }, max: { x: 1.44, y: 2.16, z: 1.32 } },
   },
   {
@@ -240,7 +240,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'brooch', actionId: 'act_pickup_silver_cloak_clasp', labelZh: '拾起银斗篷扣', dx: 0.3, dz: 1 },
     ],
     declaredPrimitives: 12,
-    declaredVertices: 1488,
+    declaredVertices: 2696,
     bounds: { min: { x: -0.8, y: 0, z: -0.8 }, max: { x: 0.8, y: 1.2, z: 0.8 } },
   },
   {
@@ -264,7 +264,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'satchel', actionId: 'act_hook_snagged_courier_bag', labelZh: '勾取崖边皮囊', dx: 0.15, dz: 1 },
     ],
     declaredPrimitives: 10,
-    declaredVertices: 1004,
+    declaredVertices: 2200,
     bounds: { min: { x: -1.44, y: 0, z: -1.32 }, max: { x: 1.44, y: 2.16, z: 1.2 } },
   },
   {
@@ -289,7 +289,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'fletch', actionId: 'act_inspect_arrow_fletching', labelZh: '辨识箭羽制式', dx: 0.6, dz: 0.7 },
     ],
     declaredPrimitives: 12,
-    declaredVertices: 1324,
+    declaredVertices: 2192,
     bounds: { min: { x: -0.72, y: 0, z: -0.72 }, max: { x: 0.72, y: 2.08, z: 0.72 } },
   },
   {
@@ -315,7 +315,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'map', actionId: 'act_pull_mud_oilskin_corner', labelZh: '抽出箱底油布', dx: -0.65, dz: 0.75 },
     ],
     declaredPrimitives: 10,
-    declaredVertices: 1252,
+    declaredVertices: 2252,
     bounds: { min: { x: -0.8, y: 0, z: -0.72 }, max: { x: 0.8, y: 1.04, z: 0.72 } },
   },
 
@@ -343,7 +343,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'bell', actionId: 'act_touch_swaying_east_bell', labelZh: '按住自晃铜铃', dx: 0.75, dz: 0.45 },
     ],
     declaredPrimitives: 13,
-    declaredVertices: 1668,
+    declaredVertices: 3780,
     bounds: { min: { x: -1.44, y: 0, z: -1.32 }, max: { x: 1.44, y: 3.12, z: 1.32 } },
   },
   {
@@ -367,7 +367,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'salt', actionId: 'act_pinch_white_salt_line', labelZh: '捻看灯座白盐', dx: -0.65, dz: 0.65 },
     ],
     declaredPrimitives: 17,
-    declaredVertices: 2192,
+    declaredVertices: 2960,
     bounds: { min: { x: -1.44, y: 0, z: -1.44 }, max: { x: 1.44, y: 2.4, z: 1.44 } },
   },
   {
@@ -392,7 +392,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'face', actionId: 'act_touch_smooth_chiselled_face', labelZh: '抚摸平削石面', dx: 0.75, dz: 0.3 },
     ],
     declaredPrimitives: 12,
-    declaredVertices: 2012,
+    declaredVertices: 3280,
     bounds: { min: { x: -1.44, y: 0, z: -1.44 }, max: { x: 1.44, y: 2.16, z: 1.44 } },
   },
   {
@@ -417,7 +417,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'seal', actionId: 'act_inspect_rope_wax_talisman', labelZh: '查验火漆符纸', dx: 0.65, dz: 0.65 },
     ],
     declaredPrimitives: 10,
-    declaredVertices: 1692,
+    declaredVertices: 3000,
     bounds: { min: { x: -0.8, y: 0, z: -0.8 }, max: { x: 0.8, y: 1.68, z: 0.8 } },
   },
   {
@@ -442,7 +442,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'float', actionId: 'act_inspect_turquoise_net_float', labelZh: '查看玻璃浮球', dx: 0.6, dz: 0.7 },
     ],
     declaredPrimitives: 9,
-    declaredVertices: 1644,
+    declaredVertices: 2640,
     bounds: { min: { x: -0.8, y: 0, z: -0.72 }, max: { x: 0.8, y: 2, z: 0.72 } },
   },
   {
@@ -466,7 +466,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'ribs', actionId: 'act_examine_striped_rib_totem', labelZh: '辨认肋骨彩纹', dx: 0.55, dz: 0.9 },
     ],
     declaredPrimitives: 8,
-    declaredVertices: 1616,
+    declaredVertices: 3000,
     bounds: { min: { x: -1.56, y: 0, z: -1.08 }, max: { x: 1.56, y: 3.24, z: 1.08 } },
   },
 
@@ -494,7 +494,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'rock', actionId: 'act_inspect_polished_scrape_rock', labelZh: '查看磨亮岩棱', dx: -0.7, dz: 0.6 },
     ],
     declaredPrimitives: 7,
-    declaredVertices: 3036,
+    declaredVertices: 6676,
     bounds: { min: { x: -1.56, y: 0, z: -1.32 }, max: { x: 1.56, y: 1.92, z: 1.32 } },
   },
   {
@@ -518,7 +518,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'furrow', actionId: 'act_measure_charred_claw_span', labelZh: '比量焦黑爪距', dx: -0.5, dz: 0.9 },
     ],
     declaredPrimitives: 11,
-    declaredVertices: 1968,
+    declaredVertices: 2592,
     bounds: { min: { x: -1.44, y: 0, z: -1.32 }, max: { x: 1.44, y: 3, z: 1.32 } },
   },
   {
@@ -543,7 +543,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'smoker', actionId: 'act_check_dropped_bee_smoker', labelZh: '检查采蜜熏罐', dx: -0.55, dz: 0.8 },
     ],
     declaredPrimitives: 7,
-    declaredVertices: 1544,
+    declaredVertices: 2216,
     bounds: { min: { x: -0.8, y: 0, z: -0.72 }, max: { x: 0.8, y: 2.08, z: 0.72 } },
   },
   {
@@ -568,7 +568,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'nest', actionId: 'act_search_nest_rim_fragments', labelZh: '翻找巢边碎壳', dx: 0.65, dz: 0.65 },
     ],
     declaredPrimitives: 11,
-    declaredVertices: 2428,
+    declaredVertices: 3012,
     bounds: { min: { x: -0.8, y: 0, z: -0.8 }, max: { x: 0.8, y: 1.6, z: 0.8 } },
   },
   {
@@ -593,7 +593,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'skull', actionId: 'act_inspect_horned_beast_skull', labelZh: '勘查巨兽头骨', dx: -0.85, dz: 0.35 },
     ],
     declaredPrimitives: 13,
-    declaredVertices: 2456,
+    declaredVertices: 4148,
     bounds: { min: { x: -1.56, y: 0, z: -1.32 }, max: { x: 1.56, y: 2.04, z: 1.32 } },
   },
   {
@@ -618,7 +618,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'armor', actionId: 'act_inspect_dented_silver_pauldron', labelZh: '查验压瘪肩甲', dx: 0.55, dz: 0.75 },
     ],
     declaredPrimitives: 12,
-    declaredVertices: 1044,
+    declaredVertices: 2432,
     bounds: { min: { x: -0.8, y: 0, z: -0.8 }, max: { x: 0.8, y: 1.44, z: 0.8 } },
   },
 
@@ -647,7 +647,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'keyhole', actionId: 'act_peer_into_bronze_keyhole', labelZh: '窥看铜门锁孔', dx: -0.35, dz: 0.95 },
     ],
     declaredPrimitives: 9,
-    declaredVertices: 1860,
+    declaredVertices: 3268,
     bounds: { min: { x: -1.56, y: 0, z: -1.08 }, max: { x: 1.56, y: 3.12, z: 1.08 } },
   },
   {
@@ -671,7 +671,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'pipe', actionId: 'act_sniff_copper_exhaust_mist', labelZh: '查验铜管油雾', dx: -0.65, dz: 0.75 },
     ],
     declaredPrimitives: 9,
-    declaredVertices: 1900,
+    declaredVertices: 2860,
     bounds: { min: { x: -1.44, y: 0, z: -1.44 }, max: { x: 1.44, y: 2.04, z: 1.44 } },
   },
   {
@@ -696,7 +696,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'notes', actionId: 'act_read_chalk_alignment_notes', labelZh: '翻阅粉笔草图', dx: 0.7, dz: 0.7 },
     ],
     declaredPrimitives: 11,
-    declaredVertices: 2216,
+    declaredVertices: 2492,
     bounds: { min: { x: -0.88, y: 0, z: -0.88 }, max: { x: 0.88, y: 1.2, z: 0.88 } },
   },
   {
@@ -721,7 +721,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'seam', actionId: 'act_peek_lit_hatch_corner', labelZh: '贴缝窥视灯光', dx: 0.5, dz: 0.8 },
     ],
     declaredPrimitives: 7,
-    declaredVertices: 1240,
+    declaredVertices: 1900,
     bounds: { min: { x: -0.8, y: 0, z: -0.8 }, max: { x: 0.8, y: 0.72, z: 0.8 } },
   },
   {
@@ -745,7 +745,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'cage', actionId: 'act_inspect_jammed_cage_crate', labelZh: '探查笼内木箱', dx: 0, dz: 1 },
     ],
     declaredPrimitives: 8,
-    declaredVertices: 1564,
+    declaredVertices: 2256,
     bounds: { min: { x: -1.32, y: 0, z: -1.08 }, max: { x: 1.32, y: 3.72, z: 1.08 } },
   },
   {
@@ -769,7 +769,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'capstan', actionId: 'act_check_greased_top_capstan', labelZh: '检查涂油螺杆', dx: 0.55, dz: 0.5 },
     ],
     declaredPrimitives: 8,
-    declaredVertices: 2260,
+    declaredVertices: 3280,
     bounds: { min: { x: -1.44, y: 0, z: -1.32 }, max: { x: 1.44, y: 2.88, z: 1.32 } },
   },
 
@@ -798,8 +798,8 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'journal', actionId: 'act_read_stump_alchemy_notes', labelZh: '翻看树桩药册', dx: 0.65, dz: 0.75 },
       { suffix: 'vials', actionId: 'act_inspect_colored_reagents', labelZh: '清点木架药瓶', dx: 0.75, dz: -0.2 },
     ],
-    declaredPrimitives: 14,
-    declaredVertices: 1728,
+    declaredPrimitives: 11,
+    declaredVertices: 2588,
     bounds: { min: { x: -0.8, y: 0, z: -0.8 }, max: { x: 0.8, y: 1.28, z: 0.8 } },
   },
   {
@@ -824,7 +824,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'rotor', actionId: 'act_adjust_copper_wind_vanes', labelZh: '拨动红铜风叶', dx: 0.75, dz: 0.2 },
     ],
     declaredPrimitives: 11,
-    declaredVertices: 924,
+    declaredVertices: 2008,
     bounds: { min: { x: -0.8, y: 0, z: -0.64 }, max: { x: 0.8, y: 1.92, z: 0.64 } },
   },
   {
@@ -849,7 +849,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'cups', actionId: 'act_check_whetstone_and_cups', labelZh: '查看酒杯磨石', dx: 0.35, dz: 1 },
     ],
     declaredPrimitives: 11,
-    declaredVertices: 1648,
+    declaredVertices: 2552,
     bounds: { min: { x: -0.72, y: 0, z: -0.72 }, max: { x: 0.72, y: 2.16, z: 0.72 } },
   },
   {
@@ -873,7 +873,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'charts', actionId: 'act_inspect_weighted_star_map', labelZh: '检视镇石星图', dx: -0.45, dz: 0.9 },
     ],
     declaredPrimitives: 12,
-    declaredVertices: 2052,
+    declaredVertices: 2996,
     bounds: { min: { x: -1.56, y: 0, z: -1.44 }, max: { x: 1.56, y: 2.64, z: 1.44 } },
   },
   {
@@ -897,7 +897,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'fruit', actionId: 'act_sniff_glowing_golden_pear', labelZh: '细闻金红异果', dx: 0.45, dz: 0.95 },
     ],
     declaredPrimitives: 13,
-    declaredVertices: 2400,
+    declaredVertices: 3148,
     bounds: { min: { x: -1.44, y: 0, z: -1.44 }, max: { x: 1.44, y: 2.88, z: 1.44 } },
   },
   {
@@ -922,7 +922,7 @@ export const C9_CLUE_CATALOG_SPECS = Object.freeze([
       { suffix: 'chalk', actionId: 'act_trace_fresh_chalk_glyph', labelZh: '辨认白粉暗记', dx: 0.55, dz: 0.7 },
     ],
     declaredPrimitives: 10,
-    declaredVertices: 1380,
+    declaredVertices: 2384,
     bounds: { min: { x: -0.64, y: 0, z: -0.64 }, max: { x: 0.64, y: 2.16, z: 0.64 } },
   },
 ]);

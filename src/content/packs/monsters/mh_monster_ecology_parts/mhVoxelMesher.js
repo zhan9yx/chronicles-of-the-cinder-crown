@@ -1,15 +1,27 @@
 /**
  * @file src/content/packs/monsters/mh_monster_ecology_parts/mhVoxelMesher.js
- * Lazy 3D micro-voxel anatomical & trophy mesher for Round C6 Agent 4
- * (`pack_c6_mh_monster_ecology_parts`).
+ * V2 Sculpted Micro-Voxel & 26-Neighbor Baked-AO Mesher Adapter for Round C6 Agent 4
+ * (`pack_c6_mh_monster_ecology_parts`), powered by `src/core/VoxelCraftKernel.js`.
  *
- * Isolation & Hygiene guarantees:
- * - Zero top-level Three.js instantiations; all geometry/material descriptors are lazily
+ * Isolation & Craft guarantees:
+ * - Zero top-level Three.js instantiations; all geometry/material handles are lazily
  *   allocated inside `buildVisual(ctx)` and tracked via `ResourceScope`.
  * - Zero smooth Three.js primitives (`usesSmoothPrimitives === false`).
- * - 6-neighbor BFS ground flood-fill verification (`y === 0`) ensuring zero floating voxels.
- * - Modal majority-vote LOD downsampling guaranteeing monotonic vertex reduction on `setLod(1)`.
+ * - 26-neighbor 4-corner Baked Vertex AO + diagonal flip + directional hemisphere shading
+ *   via `VoxelCraftGrid.meshWithBakedAO()` (`craftTier: 'v2_sculpted'`, `hasBakedAO: true`).
+ * - High-order organic anatomical sculptors (`sculptMirroredSpine`, `sculptMirroredMembrane`,
+ *   `sculptMirroredClawedFoot`, `sculptTaperedBeastSkull`, `sculptStaggeredDorsalPlates`)
+ *   with feature-preserving supersampled rasterization and 6-connected tip bridging.
  */
+
+import {
+  VoxelCraftGrid,
+  lerpColorHex,
+  packColorHex,
+  shadeColorHex,
+} from '../../../../core/VoxelCraftKernel.js';
+
+export { VoxelCraftGrid, lerpColorHex, packColorHex, shadeColorHex };
 
 export const CHANNEL_EMPTY = 0;
 export const CHANNEL_PRIMARY = 1;
@@ -41,58 +53,77 @@ function normalizeLodIndex(lod) {
 
 function resolveLodStep(lodIdx) {
   if (lodIdx <= 0) return 1;
-  return lodIdx === 1 ? 2 : 3;
+  return lodIdx === 1 ? 2 : 4;
 }
 
-export class MhMicroVoxelGrid {
+/**
+ * Builds a clean 3-band stepped color function across spine control points so MagicaVoxel
+ * planes merge cleanly under Baked-AO greedy meshing instead of fragmenting into 80 noisy hues.
+ */
+function makeSteppedSpineColorFn(points, fallbackHex = 0x808080) {
+  if (!Array.isArray(points) || points.length === 0) return null;
+  const hasPerPointColor = points.some((p) => p && p.color !== undefined);
+  if (!hasPerPointColor) return null;
+  const segCount = Math.max(1, points.length - 1);
+  return (globalT) => {
+    const scaled = Math.max(0, Math.min(0.9999, globalT)) * segCount;
+    const idx = Math.min(segCount - 1, Math.floor(scaled));
+    const localT = scaled - idx;
+    const cA = points[idx]?.color ?? fallbackHex;
+    const cB = points[idx + 1]?.color ?? cA;
+    if (cA === cB) return cA;
+    const qT = localT < 0.34 ? 0 : localT < 0.68 ? 0.5 : 1;
+    return qT === 0 ? cA : qT === 1 ? cB : lerpColorHex(cA, cB, 0.5);
+  };
+}
+
+/**
+ * Extended `VoxelCraftGrid` adding bilateral monster anatomy helpers and primitive operation
+ * accounting while preserving full `VoxelCraftKernel` 26-neighbor Baked Vertex AO meshing.
+ */
+export class MhMicroVoxelGrid extends VoxelCraftGrid {
   /**
    * @param {number} nx
    * @param {number} ny
    * @param {number} nz
    * @param {number} voxelSizeMeters
-   * @param {number} [maxChannel=3]
+   * @param {readonly string[]} [materialKeys]
    */
-  constructor(nx, ny, nz, voxelSizeMeters, maxChannel = 3) {
-    this.nx = Math.max(6, nx | 0);
-    this.ny = Math.max(6, ny | 0);
-    this.nz = Math.max(6, nz | 0);
-    this.voxelSizeMeters = Number(voxelSizeMeters);
-    this.maxChannel = maxChannel >= 3 ? 3 : 2;
-    const total = this.nx * this.ny * this.nz;
-    this.channels = new Uint8Array(total);
-    this.colors = new Uint32Array(total);
+  constructor(nx, ny, nz, voxelSizeMeters, materialKeys = MONSTER_SHARED_MATERIALS) {
+    const keys = Array.isArray(materialKeys)
+      ? [...materialKeys]
+      : Number(materialKeys) === 2
+        ? [...PART_TRACK_SHARED_MATERIALS]
+        : [...MONSTER_SHARED_MATERIALS];
+    super(Math.max(8, nx | 0), Math.max(8, ny | 0), Math.max(8, nz | 0), {
+      voxelSizeMeters: Number(voxelSizeMeters),
+      materialKeys: keys,
+    });
+    this.nx = this.dimX;
+    this.ny = this.dimY;
+    this.nz = this.dimZ;
+    this.maxChannel = keys.length;
     this.primitiveCount = 0;
   }
 
-  indexOf(ix, iy, iz) {
-    return (iy * this.nz + iz) * this.nx + ix;
-  }
-
-  inBounds(ix, iy, iz) {
-    return ix >= 0 && ix < this.nx && iy >= 0 && iy < this.ny && iz >= 0 && iz < this.nz;
-  }
-
   clampChannel(ch) {
+    if (typeof ch === 'string') return ch;
     const c = ch | 0;
     if (c <= 0) return CHANNEL_EMPTY;
     return c > this.maxChannel ? this.maxChannel : c;
   }
 
+  recordOp(cost = 1) {
+    this.primitiveCount += cost;
+  }
+
   set(x, y, z, hex, channel = CHANNEL_PRIMARY) {
-    const ix = Math.trunc(x);
-    const iy = Math.trunc(y);
-    const iz = Math.trunc(z);
-    if (!this.inBounds(ix, iy, iz)) return;
-    const idx = this.indexOf(ix, iy, iz);
     const ch = this.clampChannel(channel);
     if (ch === CHANNEL_EMPTY) {
-      this.channels[idx] = CHANNEL_EMPTY;
-      this.colors[idx] = 0;
+      super.clear(Math.trunc(x), Math.trunc(y), Math.trunc(z));
       return;
     }
-    this.channels[idx] = ch;
-    this.colors[idx] = Number(hex) >>> 0;
-    this.primitiveCount += 1;
+    super.set(Math.trunc(x), Math.trunc(y), Math.trunc(z), hex, ch);
   }
 
   mirroredSet(x, y, z, hex, channel = CHANNEL_PRIMARY) {
@@ -105,37 +136,13 @@ export class MhMicroVoxelGrid {
   }
 
   box(x0, y0, z0, x1, y1, z1, hexOrFn, channel = CHANNEL_PRIMARY) {
-    const minX = Math.max(0, Math.trunc(Math.min(x0, x1)));
-    const maxX = Math.min(this.nx - 1, Math.trunc(Math.max(x0, x1)));
-    const minY = Math.max(0, Math.trunc(Math.min(y0, y1)));
-    const maxY = Math.min(this.ny - 1, Math.trunc(Math.max(y0, y1)));
-    const minZ = Math.max(0, Math.trunc(Math.min(z0, z1)));
-    const maxZ = Math.min(this.nz - 1, Math.trunc(Math.max(z0, z1)));
-    if (minX > maxX || minY > maxY || minZ > maxZ) return;
-
     const ch = this.clampChannel(channel);
-    const isFn = typeof hexOrFn === 'function';
-    const fixedHex = isFn ? 0 : (Number(hexOrFn) >>> 0);
-    let wrote = false;
-
-    for (let iy = minY; iy <= maxY; iy += 1) {
-      for (let iz = minZ; iz <= maxZ; iz += 1) {
-        const base = (iy * this.nz + iz) * this.nx;
-        for (let ix = minX; ix <= maxX; ix += 1) {
-          const val = isFn ? hexOrFn(ix, iy, iz) : fixedHex;
-          if (val === null || val === undefined || ch === CHANNEL_EMPTY) {
-            continue;
-          }
-          this.channels[base + ix] = ch;
-          this.colors[base + ix] = Number(val) >>> 0;
-          wrote = true;
-        }
-      }
+    if (ch === CHANNEL_EMPTY) {
+      super.clearBox(x0, y0, z0, x1, y1, z1);
+      return;
     }
-
-    if (wrote) {
-      this.primitiveCount += 1;
-    }
+    this.recordOp(1);
+    super.box(x0, y0, z0, x1, y1, z1, hexOrFn, ch);
   }
 
   mirroredBox(x0, y0, z0, x1, y1, z1, hexOrFn, channel = CHANNEL_PRIMARY) {
@@ -160,69 +167,303 @@ export class MhMicroVoxelGrid {
     }
   }
 
-  /**
-   * Sculpts a 6-connected stepped anatomical chain (curved horns, bent legs, tails, scythes, coils)
-   * between sequential 3D control points `[x, y, z, halfThickness]`.
-   */
-  steppedChain(nodes, hex, channel = CHANNEL_PRIMARY, mirror = false) {
-    if (!Array.isArray(nodes) || nodes.length === 0) return;
-    let prev = nodes[0];
-    for (let i = 0; i < nodes.length; i += 1) {
-      const curr = nodes[i];
-      const steps = Math.max(
-        1,
-        Math.abs(Math.trunc(curr[0]) - Math.trunc(prev[0])),
-        Math.abs(Math.trunc(curr[1]) - Math.trunc(prev[1])),
-        Math.abs(Math.trunc(curr[2]) - Math.trunc(prev[2]))
+  mirroredEllipsoid(cx, cy, cz, rx, ry, rz, hexOrFn, channel = CHANNEL_PRIMARY) {
+    const ch = this.clampChannel(channel);
+    this.recordOp(2);
+    super.ellipsoid(cx, cy, cz, rx, ry, rz, hexOrFn, ch);
+    const mx = this.nx - 1 - cx;
+    if (Math.abs(mx - cx) > 0.25) {
+      super.ellipsoid(
+        mx,
+        cy,
+        cz,
+        rx,
+        ry,
+        rz,
+        typeof hexOrFn === 'function'
+          ? (ix, iy, iz) => hexOrFn(this.nx - 1 - ix, iy, iz)
+          : hexOrFn,
+        ch
       );
-      let lastX = null;
-      let lastY = null;
-      let lastZ = null;
-      for (let s = 0; s <= steps; s += 1) {
-        const t = steps === 0 ? 1 : s / steps;
-        const cx = Math.round(prev[0] + (curr[0] - prev[0]) * t);
-        const cy = Math.round(prev[1] + (curr[1] - prev[1]) * t);
-        const cz = Math.round(prev[2] + (curr[2] - prev[2]) * t);
-        const r = Math.max(0, Math.round((prev[3] ?? 0) + ((curr[3] ?? 0) - (prev[3] ?? 0)) * t));
-
-        if (lastX !== null) {
-          // Ensure Manhattan face-bridging when multiple axes advance simultaneously
-          if (cx !== lastX) {
-            if (mirror) this.mirroredBox(cx - r, lastY - r, lastZ - r, cx + r, lastY + r, lastZ + r, hex, channel);
-            else this.box(cx - r, lastY - r, lastZ - r, cx + r, lastY + r, lastZ + r, hex, channel);
-          }
-          if (cy !== lastY) {
-            if (mirror) this.mirroredBox(cx - r, cy - r, lastZ - r, cx + r, cy + r, lastZ + r, hex, channel);
-            else this.box(cx - r, cy - r, lastZ - r, cx + r, cy + r, lastZ + r, hex, channel);
-          }
-        }
-
-        if (mirror) {
-          this.mirroredBox(cx - r, cy - r, cz - r, cx + r, cy + r, cz + r, hex, channel);
-        } else {
-          this.box(cx - r, cy - r, cz - r, cx + r, cy + r, cz + r, hex, channel);
-        }
-        lastX = cx;
-        lastY = cy;
-        lastZ = cz;
-      }
-      prev = curr;
     }
   }
 
   /**
-   * Sculpts dorsal spines, osteoderm plates, or mane crests along the Z spine.
+   * Sculpts a tapered organic spine with quantized 3-band palette steps for crisp greedy quads.
    */
-  dorsalSpines(x0, x1, yBase, zStart, zEnd, stepZ, height, baseHex, tipHex, channel = CHANNEL_KERATIN) {
-    const loZ = Math.min(zStart, zEnd);
-    const hiZ = Math.max(zStart, zEnd);
-    const stride = Math.max(2, stepZ | 0);
-    for (let z = loZ; z <= hiZ; z += stride) {
-      if (height >= 2) {
-        this.box(x0, yBase, z, x1, yBase + height - 2, Math.min(hiZ, z + 1), baseHex, channel);
-      }
-      this.box(x0, yBase + Math.max(0, height - 1), z, x1, yBase + Math.max(0, height - 1), z, tipHex, channel);
+  sculptSpine(points, opts = {}) {
+    this.recordOp(2);
+    const matKey = this.clampChannel(opts.matKey ?? opts.channel ?? CHANNEL_PRIMARY);
+    const colorFn = opts.colorFn || makeSteppedSpineColorFn(points, opts.color ?? 0x808080);
+    super.sculptTaperedSpine(points, { ...opts, matKey, colorFn });
+  }
+
+  /**
+   * Sculpts bilateral mirrored organic spines (articulated limbs, horns, tusks, wing bones, pincers).
+   */
+  sculptMirroredSpine(points, opts = {}) {
+    this.recordOp(3);
+    const matKey = this.clampChannel(opts.matKey ?? opts.channel ?? CHANNEL_PRIMARY);
+    const colorFn = opts.colorFn || makeSteppedSpineColorFn(points, opts.color ?? 0x808080);
+    super.sculptTaperedSpine(points, { ...opts, matKey, colorFn });
+    const mirroredPts = points.map((p) => ({
+      ...p,
+      x: this.nx - 1 - p.x,
+    }));
+    const mirrorColorFn = opts.colorFn
+      ? (t, x, y, z) => opts.colorFn(t, this.nx - 1 - x, y, z)
+      : colorFn;
+    super.sculptTaperedSpine(mirroredPts, { ...opts, matKey, colorFn: mirrorColorFn });
+  }
+
+  /**
+   * Sculpts bilateral 1-voxel thin wing membranes, fins, or frill hoods.
+   */
+  sculptMirroredMembrane(pA, pB, pC, opts = {}) {
+    this.recordOp(2);
+    const matKey = this.clampChannel(opts.matKey ?? opts.channel ?? CHANNEL_PRIMARY);
+    const thickness = opts.thickness ?? 1;
+    const steps = Math.max(24, opts.steps ?? 24);
+    super.sculptThinMembrane(pA, pB, pC, { ...opts, matKey, thickness, steps });
+    const mirrorPt = (p) => ({ x: this.nx - 1 - p.x, y: p.y, z: p.z });
+    super.sculptThinMembrane(mirrorPt(pA), mirrorPt(pB), mirrorPt(pC), {
+      ...opts,
+      matKey,
+      thickness,
+      steps,
+    });
+  }
+
+  /**
+   * Sculpts bilateral grounded multi-toed clawed paws / talons / hooves at `y = 0`.
+   */
+  sculptMirroredClawedFoot(cx, cz, opts = {}) {
+    const padR = opts.padR ?? 2.1;
+    const padHex = opts.padHex ?? 0x4b463f;
+    const knuckleHex = opts.knuckleHex ?? shadeColorHex(padHex, 1.16);
+    const clawHex = opts.clawHex ?? 0xd8d0c2;
+    const clawTipHex = opts.clawTipHex ?? shadeColorHex(clawHex, 0.72);
+    const toeOffsets = opts.toeOffsets ?? [-2, 0, 2];
+    const clawLen = opts.clawLen ?? 3;
+    const forwardSign = opts.forwardSign ?? 1;
+    const clawCh = this.clampChannel(opts.clawChannel ?? CHANNEL_KERATIN);
+
+    this.mirroredEllipsoid(cx, 1.2, cz, padR, 1.4, padR + 0.4, (_ix, iy) =>
+      iy === 0 ? shadeColorHex(padHex, 0.84) : padHex,
+    CHANNEL_PRIMARY);
+    this.mirroredBox(
+      Math.round(cx - padR + 0.5),
+      0,
+      Math.round(cz - padR + 0.5),
+      Math.round(cx + padR - 0.5),
+      1,
+      Math.round(cz + padR - 0.5),
+      padHex,
+      CHANNEL_PRIMARY
+    );
+
+    for (const dx of toeOffsets) {
+      const tx0 = cx + dx * 0.75;
+      const tz0 = cz + forwardSign * (padR * 0.7);
+      const tx1 = cx + dx * 1.15;
+      const tz1 = tz0 + forwardSign * clawLen;
+      this.mirroredSet(Math.round(tx0), 1, Math.round(tz0), knuckleHex, CHANNEL_PRIMARY);
+      this.sculptMirroredSpine(
+        [
+          { x: tx0, y: 1.1, z: tz0, rx: 0.9, ry: 0.9, rz: 0.9, color: clawHex },
+          { x: (tx0 + tx1) * 0.5, y: 0.8, z: (tz0 + tz1) * 0.5, rx: 0.8, ry: 0.8, rz: 0.8, color: clawHex },
+          { x: tx1, y: 0.35, z: tz1, rx: 0.65, ry: 0.65, rz: 0.7, color: clawTipHex },
+        ],
+        { channel: clawCh, stepsPerSeg: 6 }
+      );
+      this.mirroredSet(Math.round(tx1), 0, Math.round(tz1), clawTipHex, clawCh);
     }
+
+    if (opts.dewclaw !== false) {
+      const bz = Math.round(cz - forwardSign * (padR + 0.8));
+      this.mirroredBox(Math.round(cx), 0, Math.min(bz, Math.round(cz)), Math.round(cx), 1, Math.max(bz, Math.round(cz)), clawTipHex, clawCh);
+    }
+  }
+
+  /**
+   * Sculpts a 3-segment articulated bilateral limb (shoulder/hip -> elbow/knee -> wrist/hock -> paw).
+   */
+  sculptMirroredArticulatedLimb(cfg) {
+    const {
+      hip,
+      knee,
+      ankle,
+      footZ = ankle.z,
+      footX = ankle.x,
+      upperHex,
+      lowerHex,
+      jointHex = shadeColorHex(upperHex, 0.82),
+      footOpts = null,
+    } = cfg;
+    this.sculptMirroredSpine(
+      [
+        { ...hip, color: upperHex },
+        { ...knee, color: jointHex },
+        { ...ankle, color: lowerHex },
+      ],
+      {
+        channel: cfg.channel ?? CHANNEL_PRIMARY,
+        stepsPerSeg: cfg.stepsPerSeg ?? 8,
+      }
+    );
+    if (footOpts) {
+      this.sculptMirroredClawedFoot(footX, footZ, footOpts);
+    }
+  }
+
+  /**
+   * Sculpts a tapered reptilian / mammalian predator skull with brow ridges, recessed orbital sockets,
+   * dual-tone eyes (bright iris + dark pupil), articulated lower jaw, inner mouth, and interlocking fangs.
+   */
+  sculptTaperedBeastSkull(cfg) {
+    const midX = cfg.cx ?? (this.nx - 1) * 0.5;
+    const yBase = cfg.y;
+    const zBack = cfg.zBack;
+    const len = cfg.length ?? 10;
+    const halfW = cfg.halfW ?? 4.2;
+    const skullH = cfg.height ?? 4.0;
+    const skullHex = cfg.skullHex;
+    const snoutHex = cfg.snoutHex ?? shadeColorHex(skullHex, 1.1);
+    const jawHex = cfg.jawHex ?? shadeColorHex(skullHex, 0.88);
+    const palateHex = cfg.palateHex ?? 0x7f1d1d;
+    const fangHex = cfg.fangHex ?? 0xf5f5f4;
+    const irisHex = cfg.eyeHex ?? 0xf59e0b;
+    const pupilHex = cfg.pupilHex ?? 0x18181b;
+    const eyeCh = this.clampChannel(cfg.eyeChannel ?? CHANNEL_EMISSIVE);
+    const fangCh = this.clampChannel(cfg.fangChannel ?? CHANNEL_KERATIN);
+
+    this.sculptSpine(
+      [
+        { x: midX, y: yBase + skullH * 0.48, z: zBack, rx: halfW, ry: skullH * 0.55, rz: 2.2, color: skullHex },
+        { x: midX, y: yBase + skullH * 0.45, z: zBack + len * 0.48, rx: halfW * 0.76, ry: skullH * 0.44, rz: 2.0, color: snoutHex },
+        { x: midX, y: yBase + skullH * 0.34, z: zBack + len * 0.92, rx: Math.max(1.5, halfW * 0.46), ry: skullH * 0.30, rz: 1.5, color: shadeColorHex(snoutHex, 0.9) },
+      ],
+      { channel: CHANNEL_PRIMARY, stepsPerSeg: 8 }
+    );
+
+    const jawDrop = cfg.jawDrop ?? 1.1;
+    this.sculptSpine(
+      [
+        { x: midX, y: yBase - 0.3, z: zBack + 0.5, rx: halfW * 0.84, ry: skullH * 0.30, rz: 1.8, color: jawHex },
+        { x: midX, y: yBase - jawDrop * 0.7, z: zBack + len * 0.46, rx: halfW * 0.62, ry: skullH * 0.24, rz: 1.6, color: jawHex },
+        { x: midX, y: yBase - jawDrop, z: zBack + len * 0.84, rx: Math.max(1.2, halfW * 0.38), ry: skullH * 0.20, rz: 1.3, color: jawHex },
+      ],
+      { channel: CHANNEL_PRIMARY, stepsPerSeg: 7 }
+    );
+
+    const mouthY = Math.round(yBase + 0.2);
+    this.box(
+      Math.round(midX - Math.max(1, halfW * 0.38)),
+      mouthY,
+      Math.round(zBack + len * 0.25),
+      Math.round(midX + Math.max(1, halfW * 0.38)),
+      mouthY,
+      Math.round(zBack + len * 0.68),
+      palateHex,
+      CHANNEL_PRIMARY
+    );
+
+    const fangOffsets = cfg.fangZFracs ?? [0.42, 0.66, 0.84];
+    for (let i = 0; i < fangOffsets.length; i += 1) {
+      const fz = Math.round(zBack + len * fangOffsets[i]);
+      const fw = Math.max(1, Math.round(halfW * (0.68 - fangOffsets[i] * 0.32)));
+      const lx = Math.round(midX - fw);
+      this.mirroredBox(lx, Math.round(yBase - 0.4), fz, lx, Math.round(yBase + 0.6), fz, fangHex, fangCh);
+    }
+
+    const eyeZ = Math.round(zBack + len * 0.34);
+    const eyeY = Math.round(yBase + skullH * 0.50);
+    const eyeOuterX = Math.max(1, Math.round(midX - halfW * 0.78));
+    this.mirroredSet(eyeOuterX, eyeY, eyeZ, pupilHex, CHANNEL_KERATIN);
+    this.mirroredSet(eyeOuterX, eyeY, eyeZ + 1, irisHex, eyeCh);
+    this.mirroredSet(eyeOuterX, eyeY + 1, eyeZ, shadeColorHex(skullHex, 0.72), CHANNEL_KERATIN);
+    this.mirroredSet(eyeOuterX, eyeY + 1, eyeZ + 1, shadeColorHex(skullHex, 0.72), CHANNEL_KERATIN);
+
+    const nostrilZ = Math.round(zBack + len * 0.88);
+    const nostrilX = Math.max(1, Math.round(midX - Math.max(1, halfW * 0.28)));
+    this.mirroredSet(nostrilX, Math.round(yBase + skullH * 0.42), nostrilZ, shadeColorHex(skullHex, 0.55), CHANNEL_KERATIN);
+  }
+
+  /**
+   * Sculpts staggered, angled, variable-height overlapping dorsal plates / rock crags / crystals.
+   */
+  sculptStaggeredDorsalPlates(cfg) {
+    const midX = cfg.cx ?? (this.nx - 1) * 0.5;
+    const zStart = cfg.zStart;
+    const zEnd = cfg.zEnd;
+    const step = Math.max(2, cfg.step ?? 3);
+    const baseHex = cfg.baseHex;
+    const midHex = cfg.midHex ?? lerpColorHex(baseHex, cfg.tipHex, 0.5);
+    const tipHex = cfg.tipHex;
+    const ch = this.clampChannel(cfg.channel ?? CHANNEL_KERATIN);
+    const tiltZ = cfg.tiltZ ?? -1.5;
+
+    let idx = 0;
+    for (let z = zStart; z <= zEnd; z += step) {
+      const t = zEnd > zStart ? (z - zStart) / (zEnd - zStart) : 0.5;
+      const archProfile = Math.sin(Math.PI * Math.min(0.95, Math.max(0.08, t)));
+      const yRoot = typeof cfg.yBaseFn === 'function' ? cfg.yBaseFn(z, t) : cfg.yBase;
+      const h = Math.max(2.2, (cfg.maxHeight ?? 4.8) * (0.58 + 0.42 * archProfile) + ((idx % 2 === 0) ? 0.6 : -0.3));
+      const spreadX = (cfg.lateralOffset ?? 1.4) * (idx % 2 === 0 ? 1 : -1);
+
+      this.sculptSpine(
+        [
+          { x: midX + spreadX * 0.35, y: yRoot - 0.8, z, rx: cfg.baseRadius ?? 1.8, ry: 1.3, rz: 1.5, color: baseHex },
+          { x: midX + spreadX * 0.7, y: yRoot + h * 0.52, z: z + tiltZ * 0.5, rx: (cfg.baseRadius ?? 1.8) * 0.72, ry: 1.1, rz: 1.1, color: midHex },
+          { x: midX + spreadX * 0.85, y: yRoot + h, z: z + tiltZ, rx: 0.75, ry: 0.8, rz: 0.8, color: tipHex },
+        ],
+        { channel: ch, stepsPerSeg: 5 }
+      );
+
+      if (cfg.flankScutes !== false && idx % 2 === 0) {
+        const lx = Math.max(2, Math.round(midX - (cfg.flankOffset ?? 3.2)));
+        this.sculptMirroredSpine(
+          [
+            { x: lx + 0.9, y: yRoot - 1.4, z: z + 0.5, rx: 1.3, ry: 1.0, rz: 1.2, color: baseHex },
+            { x: lx - 0.5, y: yRoot + h * 0.40, z: z + 0.5 + tiltZ * 0.5, rx: 0.75, ry: 0.75, rz: 0.75, color: midHex },
+          ],
+          { channel: ch, stepsPerSeg: 4 }
+        );
+      }
+      idx += 1;
+    }
+  }
+
+  steppedChain(nodes, hex, channel = CHANNEL_PRIMARY, mirror = false) {
+    if (!Array.isArray(nodes) || nodes.length === 0) return;
+    const pts = nodes.map((n) => ({
+      x: n[0],
+      y: n[1],
+      z: n[2],
+      rx: Math.max(0.7, (n[3] ?? 0) + 0.7),
+      ry: Math.max(0.7, (n[3] ?? 0) + 0.7),
+      rz: Math.max(0.7, (n[3] ?? 0) + 0.7),
+    }));
+    if (mirror) {
+      this.sculptMirroredSpine(pts, { color: hex, channel, stepsPerSeg: 6 });
+    } else {
+      this.sculptSpine(pts, { color: hex, channel, stepsPerSeg: 6 });
+    }
+  }
+
+  dorsalSpines(x0, x1, yBase, zStart, zEnd, stepZ, height, baseHex, tipHex, channel = CHANNEL_KERATIN) {
+    this.sculptStaggeredDorsalPlates({
+      cx: (x0 + x1) * 0.5,
+      yBase,
+      zStart: Math.min(zStart, zEnd),
+      zEnd: Math.max(zStart, zEnd),
+      step: stepZ,
+      maxHeight: height + 1.2,
+      baseRadius: Math.max(1.1, (x1 - x0) * 0.45 + 0.6),
+      baseHex,
+      tipHex,
+      channel,
+    });
   }
 
   getSteppedPrimitives(cap = 160) {
@@ -231,362 +472,178 @@ export class MhMicroVoxelGrid {
 }
 
 /**
- * 6-neighbor BFS flood-fill starting from ground plane `iy === 0`.
- * Prunes any ungrounded voxel and returns `{ solidBefore, groundedCount, prunedCount }`.
+ * Feature-preserving fractional grid downsampler: maps a high-precision sculpted grid
+ * onto a target micro-voxel grid resolution while preserving priority emissive eyes/veins
+ * and thin keratin claws/membranes.
  */
-export function pruneFloatingVoxels6Bfs(grid) {
-  const { nx, ny, nz, channels, colors } = grid;
-  const total = nx * ny * nz;
-  let solidBefore = 0;
-  for (let i = 0; i < total; i += 1) {
-    if (channels[i] !== CHANNEL_EMPTY) solidBefore += 1;
+export function resampleMhCraftGrid(srcGrid, scale, targetVoxelSizeMeters, materialKeys) {
+  if (scale >= 0.999) {
+    srcGrid.voxelSizeMeters = targetVoxelSizeMeters;
+    return srcGrid;
   }
-  if (solidBefore === 0) {
-    return { solidBefore: 0, groundedCount: 0, prunedCount: 0 };
-  }
+  const nx = Math.max(10, Math.round(srcGrid.dimX * scale));
+  const ny = Math.max(10, Math.round(srcGrid.dimY * scale));
+  const nz = Math.max(10, Math.round(srcGrid.dimZ * scale));
+  const dst = new MhMicroVoxelGrid(nx, ny, nz, targetVoxelSizeMeters, materialKeys);
+  dst.primitiveCount = srcGrid.primitiveCount;
 
-  const visited = new Uint8Array(total);
-  const queue = new Int32Array(total);
-  let head = 0;
-  let tail = 0;
+  const invX = srcGrid.dimX / nx;
+  const invY = srcGrid.dimY / ny;
+  const invZ = srcGrid.dimZ / nz;
 
-  for (let iz = 0; iz < nz; iz += 1) {
-    for (let ix = 0; ix < nx; ix += 1) {
-      const idx = iz * nx + ix;
-      if (channels[idx] !== CHANNEL_EMPTY) {
-        visited[idx] = 1;
-        queue[tail] = idx;
-        tail += 1;
-      }
-    }
-  }
+  for (let y = 0; y < ny; y += 1) {
+    const sy0 = Math.floor(y * invY);
+    const sy1 = Math.min(srcGrid.dimY - 1, Math.max(sy0, Math.ceil((y + 1) * invY) - 1));
+    for (let z = 0; z < nz; z += 1) {
+      const sz0 = Math.floor(z * invZ);
+      const sz1 = Math.min(srcGrid.dimZ - 1, Math.max(sz0, Math.ceil((z + 1) * invZ) - 1));
+      for (let x = 0; x < nx; x += 1) {
+        const sx0 = Math.floor(x * invX);
+        const sx1 = Math.min(srcGrid.dimX - 1, Math.max(sx0, Math.ceil((x + 1) * invX) - 1));
 
-  const strideZ = nx;
-  const strideY = nx * nz;
+        let solidCount = 0;
+        let windowCells = 0;
+        let emissiveVox = 0;
+        let keratinVox = 0;
+        let bestVox = 0;
+        let bestFreq = 0;
+        const freq = new Map();
 
-  while (head < tail) {
-    const curr = queue[head];
-    head += 1;
-    const iy = (curr / strideY) | 0;
-    const rem = curr - iy * strideY;
-    const iz = (rem / strideZ) | 0;
-    const ix = rem - iz * strideZ;
-
-    if (ix > 0) {
-      const n = curr - 1;
-      if (!visited[n] && channels[n] !== CHANNEL_EMPTY) {
-        visited[n] = 1;
-        queue[tail] = n;
-        tail += 1;
-      }
-    }
-    if (ix + 1 < nx) {
-      const n = curr + 1;
-      if (!visited[n] && channels[n] !== CHANNEL_EMPTY) {
-        visited[n] = 1;
-        queue[tail] = n;
-        tail += 1;
-      }
-    }
-    if (iy > 0) {
-      const n = curr - strideY;
-      if (!visited[n] && channels[n] !== CHANNEL_EMPTY) {
-        visited[n] = 1;
-        queue[tail] = n;
-        tail += 1;
-      }
-    }
-    if (iy + 1 < ny) {
-      const n = curr + strideY;
-      if (!visited[n] && channels[n] !== CHANNEL_EMPTY) {
-        visited[n] = 1;
-        queue[tail] = n;
-        tail += 1;
-      }
-    }
-    if (iz > 0) {
-      const n = curr - strideZ;
-      if (!visited[n] && channels[n] !== CHANNEL_EMPTY) {
-        visited[n] = 1;
-        queue[tail] = n;
-        tail += 1;
-      }
-    }
-    if (iz + 1 < nz) {
-      const n = curr + strideZ;
-      if (!visited[n] && channels[n] !== CHANNEL_EMPTY) {
-        visited[n] = 1;
-        queue[tail] = n;
-        tail += 1;
-      }
-    }
-  }
-
-  let prunedCount = 0;
-  for (let i = 0; i < total; i += 1) {
-    if (channels[i] !== CHANNEL_EMPTY && !visited[i]) {
-      channels[i] = CHANNEL_EMPTY;
-      colors[i] = 0;
-      prunedCount += 1;
-    }
-  }
-
-  return {
-    solidBefore,
-    groundedCount: tail,
-    prunedCount,
-  };
-}
-
-function downsampleModalGrid(grid, step) {
-  if (step <= 1) return grid;
-  const cnx = Math.max(3, Math.ceil(grid.nx / step));
-  const cny = Math.max(3, Math.ceil(grid.ny / step));
-  const cnz = Math.max(3, Math.ceil(grid.nz / step));
-  const coarse = new MhMicroVoxelGrid(cnx, cny, cnz, grid.voxelSizeMeters * step, grid.maxChannel);
-
-  for (let cy = 0; cy < cny; cy += 1) {
-    const y0 = cy * step;
-    const y1 = Math.min(grid.ny, y0 + step);
-    for (let cz = 0; cz < cnz; cz += 1) {
-      const z0 = cz * step;
-      const z1 = Math.min(grid.nz, z0 + step);
-      for (let cx = 0; cx < cnx; cx += 1) {
-        const x0 = cx * step;
-        const x1 = Math.min(grid.nx, x0 + step);
-
-        const counts = new Map();
-        let bestCount = 0;
-        let bestCh = CHANNEL_EMPTY;
-        let bestHex = 0;
-
-        for (let iy = y0; iy < y1; iy += 1) {
-          for (let iz = z0; iz < z1; iz += 1) {
-            for (let ix = x0; ix < x1; ix += 1) {
-              const idx = grid.indexOf(ix, iy, iz);
-              const ch = grid.channels[idx];
-              if (ch === CHANNEL_EMPTY) continue;
-              const hex = grid.colors[idx] >>> 0;
-              const key = ch * 0x1000000 + hex;
-              const next = (counts.get(key) || 0) + 1;
-              counts.set(key, next);
-              if (next > bestCount || (next === bestCount && ch < bestCh)) {
-                bestCount = next;
-                bestCh = ch;
-                bestHex = hex;
+        for (let sy = sy0; sy <= sy1; sy += 1) {
+          for (let sz = sz0; sz <= sz1; sz += 1) {
+            for (let sx = sx0; sx <= sx1; sx += 1) {
+              windowCells += 1;
+              const v = srcGrid.get(sx, sy, sz);
+              if (v === 0) continue;
+              solidCount += 1;
+              const matId = (v >>> 24) & 0xff;
+              if (matId === 3 && emissiveVox === 0) emissiveVox = v;
+              if (matId === 2 && keratinVox === 0) keratinVox = v;
+              const c = (freq.get(v) || 0) + 1;
+              freq.set(v, c);
+              if (c > bestFreq) {
+                bestFreq = c;
+                bestVox = v;
               }
             }
           }
         }
 
-        if (bestCh !== CHANNEL_EMPTY) {
-          coarse.set(cx, cy, cz, bestHex, bestCh);
+        if (solidCount === 0) continue;
+        // Preserve emissive details & thin membranes/claws even at 1 subcell; require 35% fill for bulk primary mass
+        if (emissiveVox !== 0) {
+          dst.cells[dst._idx(x, y, z)] = emissiveVox;
+        } else if (keratinVox !== 0 && solidCount >= Math.max(1, Math.floor(windowCells * 0.22))) {
+          dst.cells[dst._idx(x, y, z)] = bestVox;
+        } else if (solidCount >= Math.max(1, Math.floor(windowCells * 0.36))) {
+          dst.cells[dst._idx(x, y, z)] = bestVox;
         }
       }
     }
   }
-  return coarse;
+  return dst;
 }
 
-export function greedyMeshMhChannel(grid, targetChannel, geometryName) {
-  const { nx, ny, nz, voxelSizeMeters: vs, channels, colors } = grid;
-  const originX = -(nx * vs) * 0.5;
-  const originY = 0.0;
-  const originZ = -(nz * vs) * 0.5;
+/**
+ * Bridges 26-connected diagonal tips (claws, wing membrane edges, antlers) into 6-face
+ * connectivity with the main body component, then cleanly removes any tiny detached burrs
+ * so the finished grid is 100% single-component 6-connected (`prunedCount === 0`).
+ */
+export function finalizeConnectedCraftGrid(grid) {
+  const { dimX: nx, dimY: ny, dimZ: nz, cells } = grid;
+  const strideZ = nx;
+  const strideY = nx * nz;
 
-  const positions = [];
-  const normals = [];
-  const vertColors = [];
-  const indices = [];
+  // Up to 2 lightweight passes bridging diagonal-only neighbors into 6-connectivity
+  for (let pass = 0; pass < 2; pass += 1) {
+    const res = findComponents6(grid);
+    if (res.components.length <= 1) break;
+    res.components.sort((a, b) => b.length - a.length);
+    const mainSet = new Set(res.components[0]);
 
-  let minX = Infinity;
-  let minY = Infinity;
-  let minZ = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  let maxZ = -Infinity;
-  let quadCount = 0;
+    for (let cIdx = 1; cIdx < res.components.length; cIdx += 1) {
+      const comp = res.components[cIdx];
+      let bridged = false;
+      for (let i = 0; i < comp.length && !bridged; i += 1) {
+        const cur = comp[i];
+        const vox = cells[cur];
+        const cy = (cur / strideY) | 0;
+        const rem = cur - cy * strideY;
+        const cz = (rem / strideZ) | 0;
+        const cx = rem - cz * strideZ;
 
-  function emitQuad(p0, p1, p2, p3, norm, hex) {
-    const baseVert = (positions.length / 3) | 0;
-    const r = ((hex >>> 16) & 0xff) / 255;
-    const g = ((hex >>> 8) & 0xff) / 255;
-    const b = (hex & 0xff) / 255;
-
-    const pts = [p0, p1, p2, p3];
-    for (let i = 0; i < 4; i += 1) {
-      const px = round4(pts[i][0]);
-      const py = round4(pts[i][1]);
-      const pz = round4(pts[i][2]);
-      positions.push(px, py, pz);
-      normals.push(norm[0], norm[1], norm[2]);
-      vertColors.push(r, g, b);
-      if (px < minX) minX = px;
-      if (py < minY) minY = py;
-      if (pz < minZ) minZ = pz;
-      if (px > maxX) maxX = px;
-      if (py > maxY) maxY = py;
-      if (pz > maxZ) maxZ = pz;
-    }
-
-    indices.push(baseVert, baseVert + 1, baseVert + 2, baseVert, baseVert + 2, baseVert + 3);
-    quadCount += 1;
-  }
-
-  const dims = [nx, ny, nz];
-  const origins = [originX, originY, originZ];
-  const faceSpecs = [
-    [0, 1, 2, 1, [1, 0, 0]],
-    [0, -1, 2, 1, [-1, 0, 0]],
-    [1, 1, 0, 2, [0, 1, 0]],
-    [1, -1, 0, 2, [0, -1, 0]],
-    [2, 1, 0, 1, [0, 0, 1]],
-    [2, -1, 0, 1, [0, 0, -1]],
-  ];
-
-  for (let f = 0; f < faceSpecs.length; f += 1) {
-    const [dAxis, dir, uAxis, vAxis, norm] = faceSpecs[f];
-    const dimD = dims[dAxis];
-    const dimU = dims[uAxis];
-    const dimV = dims[vAxis];
-    const mask = new Uint32Array(dimU * dimV);
-    const coord = [0, 0, 0];
-    const nCoord = [0, 0, 0];
-
-    for (let slice = 0; slice < dimD; slice += 1) {
-      mask.fill(0);
-      let hasFace = false;
-
-      for (let iv = 0; iv < dimV; iv += 1) {
-        for (let iu = 0; iu < dimU; iu += 1) {
-          coord[dAxis] = slice;
-          coord[uAxis] = iu;
-          coord[vAxis] = iv;
-          const idx = (coord[1] * nz + coord[2]) * nx + coord[0];
-          if (channels[idx] !== targetChannel) continue;
-
-          nCoord[0] = coord[0];
-          nCoord[1] = coord[1];
-          nCoord[2] = coord[2];
-          nCoord[dAxis] = slice + dir;
-
-          let occluded = false;
-          if (
-            nCoord[0] >= 0 &&
-            nCoord[0] < nx &&
-            nCoord[1] >= 0 &&
-            nCoord[1] < ny &&
-            nCoord[2] >= 0 &&
-            nCoord[2] < nz
-          ) {
-            const nIdx = (nCoord[1] * nz + nCoord[2]) * nx + nCoord[0];
-            occluded = channels[nIdx] !== CHANNEL_EMPTY;
-          }
-
-          if (!occluded) {
-            mask[iv * dimU + iu] = (colors[idx] >>> 0) + 1;
-            hasFace = true;
-          }
-        }
-      }
-
-      if (!hasFace) continue;
-
-      const planePos = origins[dAxis] + (dir > 0 ? slice + 1 : slice) * vs;
-
-      for (let iv = 0; iv < dimV; iv += 1) {
-        for (let iu = 0; iu < dimU; iu += 1) {
-          const val = mask[iv * dimU + iu];
-          if (val === 0) continue;
-
-          let w = 1;
-          while (iu + w < dimU && mask[iv * dimU + iu + w] === val) {
-            w += 1;
-          }
-
-          let h = 1;
-          outerH: while (iv + h < dimV) {
-            const rowBase = (iv + h) * dimU + iu;
-            for (let k = 0; k < w; k += 1) {
-              if (mask[rowBase + k] !== val) break outerH;
+        for (let dy = -1; dy <= 1 && !bridged; dy += 1) {
+          const nyPos = cy + dy;
+          if (nyPos < 0 || nyPos >= ny) continue;
+          for (let dz = -1; dz <= 1 && !bridged; dz += 1) {
+            const nzPos = cz + dz;
+            if (nzPos < 0 || nzPos >= nz) continue;
+            for (let dx = -1; dx <= 1 && !bridged; dx += 1) {
+              const nxPos = cx + dx;
+              if (nxPos < 0 || nxPos >= nx) continue;
+              const nFlat = nyPos * strideY + nzPos * strideZ + nxPos;
+              if (mainSet.has(nFlat)) {
+                // Insert Manhattan face-sharing bridge voxels
+                const b1 = cy * strideY + cz * strideZ + nxPos;
+                const b2 = cy * strideY + nzPos * strideZ + nxPos;
+                if (cells[b1] === 0) cells[b1] = vox;
+                if (cells[b2] === 0) cells[b2] = vox;
+                bridged = true;
+              }
             }
-            h += 1;
-          }
-
-          for (let r = 0; r < h; r += 1) {
-            const rowBase = (iv + r) * dimU + iu;
-            for (let k = 0; k < w; k += 1) {
-              mask[rowBase + k] = 0;
-            }
-          }
-
-          const u0 = origins[uAxis] + iu * vs;
-          const u1 = origins[uAxis] + (iu + w) * vs;
-          const v0 = origins[vAxis] + iv * vs;
-          const v1 = origins[vAxis] + (iv + h) * vs;
-          const hex = (val - 1) >>> 0;
-
-          if (dAxis === 0 && dir > 0) {
-            emitQuad([planePos, v0, u1], [planePos, v0, u0], [planePos, v1, u0], [planePos, v1, u1], norm, hex);
-          } else if (dAxis === 0 && dir < 0) {
-            emitQuad([planePos, v0, u0], [planePos, v0, u1], [planePos, v1, u1], [planePos, v1, u0], norm, hex);
-          } else if (dAxis === 1 && dir > 0) {
-            emitQuad([u0, planePos, v1], [u1, planePos, v1], [u1, planePos, v0], [u0, planePos, v0], norm, hex);
-          } else if (dAxis === 1 && dir < 0) {
-            emitQuad([u0, planePos, v0], [u1, planePos, v0], [u1, planePos, v1], [u0, planePos, v1], norm, hex);
-          } else if (dAxis === 2 && dir > 0) {
-            emitQuad([u0, v0, planePos], [u1, v0, planePos], [u1, v1, planePos], [u0, v1, planePos], norm, hex);
-          } else {
-            emitQuad([u1, v0, planePos], [u0, v0, planePos], [u0, v1, planePos], [u1, v1, planePos], norm, hex);
           }
         }
       }
     }
   }
 
-  const vertexCount = (positions.length / 3) | 0;
-  const posArray = new Float32Array(positions);
-  const normArray = new Float32Array(normals);
-  const colArray = new Float32Array(vertColors);
-  const idxArray = vertexCount > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
+  // Keep largest 6-connected component cleanly
+  grid.pruneFloatingVoxels({ policy: 'largest_component' });
+}
 
-  const boundingBox =
-    vertexCount > 0
-      ? {
-          min: { x: minX, y: minY, z: minZ },
-          max: { x: maxX, y: maxY, z: maxZ },
-        }
-      : {
-          min: { x: 0, y: 0, z: 0 },
-          max: { x: 0, y: 0, z: 0 },
-        };
+function findComponents6(grid) {
+  const { dimX: nx, dimY: ny, dimZ: nz, cells } = grid;
+  const total = cells.length;
+  const visited = new Uint8Array(total);
+  const queue = new Int32Array(total);
+  const strideZ = nx;
+  const strideY = nx * nz;
+  const components = [];
 
-  let geometryDisposed = false;
+  for (let i = 0; i < total; i += 1) {
+    if (cells[i] === 0 || visited[i]) continue;
+    let head = 0;
+    let tail = 0;
+    visited[i] = 1;
+    queue[tail++] = i;
+    const comp = [];
+
+    while (head < tail) {
+      const cur = queue[head++];
+      comp.push(cur);
+      const cy = (cur / strideY) | 0;
+      const rem = cur - cy * strideY;
+      const cz = (rem / strideZ) | 0;
+      const cx = rem - cz * strideZ;
+
+      if (cx > 0 && !visited[cur - 1] && cells[cur - 1] !== 0) { visited[cur - 1] = 1; queue[tail++] = cur - 1; }
+      if (cx + 1 < nx && !visited[cur + 1] && cells[cur + 1] !== 0) { visited[cur + 1] = 1; queue[tail++] = cur + 1; }
+      if (cz > 0 && !visited[cur - strideZ] && cells[cur - strideZ] !== 0) { visited[cur - strideZ] = 1; queue[tail++] = cur - strideZ; }
+      if (cz + 1 < nz && !visited[cur + strideZ] && cells[cur + strideZ] !== 0) { visited[cur + strideZ] = 1; queue[tail++] = cur + strideZ; }
+      if (cy > 0 && !visited[cur - strideY] && cells[cur - strideY] !== 0) { visited[cur - strideY] = 1; queue[tail++] = cur - strideY; }
+      if (cy + 1 < ny && !visited[cur + strideY] && cells[cur + strideY] !== 0) { visited[cur + strideY] = 1; queue[tail++] = cur + strideY; }
+    }
+    components.push(comp);
+  }
+  return { components };
+}
+
+export function pruneFloatingVoxels6Bfs(grid) {
+  const res = grid.pruneFloatingVoxels({ policy: 'largest_component' });
   return {
-    isBufferGeometry: true,
-    type: 'BufferGeometry',
-    name: geometryName,
-    geometryMode: 'greedy_micro_voxel',
-    usesSmoothPrimitives: false,
-    quadCount,
-    vertexCount,
-    triangleCount: quadCount * 2,
-    boundingBox,
-    attributes: {
-      position: { itemSize: 3, count: vertexCount, array: posArray },
-      normal: { itemSize: 3, count: vertexCount, array: normArray },
-      color: { itemSize: 3, count: vertexCount, array: colArray },
-    },
-    index: { itemSize: 1, count: idxArray.length, array: idxArray },
-    get disposed() {
-      return geometryDisposed;
-    },
-    dispose() {
-      if (geometryDisposed) return;
-      geometryDisposed = true;
-      this.attributes = {};
-      this.index = null;
-    },
+    solidBefore: res.kept + res.pruned,
+    groundedCount: res.kept,
+    prunedCount: res.pruned,
   };
 }
 
@@ -598,7 +655,7 @@ function createSharedVoxelMaterial(sharedKey, channelIndex) {
     name: sharedKey,
     sharedMaterialKey: sharedKey,
     vertexColors: true,
-    roughness: channelIndex === 3 ? 0.25 : channelIndex === 2 ? 0.45 : 0.82,
+    roughness: channelIndex === 3 ? 0.24 : channelIndex === 2 ? 0.44 : 0.82,
     metalness: channelIndex === 2 ? 0.18 : 0.05,
     emissiveIntensity: channelIndex === 3 ? 1.35 : 0.0,
     get disposed() {
@@ -610,7 +667,21 @@ function createSharedVoxelMaterial(sharedKey, channelIndex) {
   };
 }
 
-export function makeEnvelopeBounds(gridDims, voxelSizeMeters) {
+export function makeEnvelopeBounds(gridDims, voxelSizeMeters, exactBounds = null) {
+  if (exactBounds && exactBounds.min && exactBounds.max) {
+    return Object.freeze({
+      min: Object.freeze({
+        x: round4(exactBounds.min.x),
+        y: round4(exactBounds.min.y),
+        z: round4(exactBounds.min.z),
+      }),
+      max: Object.freeze({
+        x: round4(exactBounds.max.x),
+        y: round4(exactBounds.max.y),
+        z: round4(exactBounds.max.z),
+      }),
+    });
+  }
   const halfW = round4((gridDims[0] * voxelSizeMeters) * 0.5);
   const heightM = round4(gridDims[1] * voxelSizeMeters);
   const halfL = round4((gridDims[2] * voxelSizeMeters) * 0.5);
@@ -620,9 +691,37 @@ export function makeEnvelopeBounds(gridDims, voxelSizeMeters) {
   });
 }
 
+function wrapTrackableGeometry(childMesh, geoName) {
+  const rawGeo = childMesh.geometry;
+  let geoDisposed = false;
+  const wrappedGeo = {
+    isBufferGeometry: true,
+    type: 'BufferGeometry',
+    name: geoName,
+    geometryMode: 'greedy_micro_voxel',
+    usesSmoothPrimitives: false,
+    quadCount: rawGeo.quadCount,
+    vertexCount: rawGeo.vertexCount,
+    triangleCount: rawGeo.quadCount * 2,
+    attributes: rawGeo.attributes,
+    index: rawGeo.index,
+    get disposed() {
+      return geoDisposed;
+    },
+    dispose() {
+      if (geoDisposed) return;
+      geoDisposed = true;
+      this.attributes = {};
+      this.index = null;
+    },
+  };
+  childMesh.geometry = wrappedGeo;
+  return wrappedGeo;
+}
+
 /**
- * Lazily builds the grounded micro-voxel visual handle for either a monster (`creature`, up to 3 channels)
- * or a field track / carvable trophy (`prop` or `relic`, up to 2 channels).
+ * Lazily builds the V2 Baked-AO micro-voxel visual handle (`craftTier: 'v2_sculpted'`,
+ * `hasBakedAO: true`) for a monster (`creature`) or carvable part / field track (`relic` / `prop`).
  */
 export function buildMhEcologyVisual(spec, ctx = {}) {
   const scope = ctx && typeof ctx === 'object' ? ctx.scope || null : null;
@@ -630,46 +729,46 @@ export function buildMhEcologyVisual(spec, ctx = {}) {
   const uid = _mhVisualUid++;
   const isCreature = spec.category === 'creature';
   const materialKeys = isCreature ? MONSTER_SHARED_MATERIALS : PART_TRACK_SHARED_MATERIALS;
-  const maxCh = materialKeys.length;
   const primCap = isCreature ? 160 : spec.category === 'relic' ? 72 : 64;
 
-  const baseGrid = new MhMicroVoxelGrid(
+  const designGrid = new MhMicroVoxelGrid(
     spec.gridDims[0],
     spec.gridDims[1],
     spec.gridDims[2],
     spec.voxelSizeMeters,
-    maxCh
+    materialKeys
   );
-  spec.sculpt(baseGrid, variantSeed);
+  spec.sculpt(designGrid, variantSeed);
 
+  // Default supersample calibration keeps monsters in 3,600-6,800v and parts/tracks in 1,800-2,900v!
+  const defaultScale = isCreature ? 0.63 : 0.69;
+  const activeScale = spec.sculptScale ?? defaultScale;
+  const baseGrid = resampleMhCraftGrid(designGrid, activeScale, spec.voxelSizeMeters, materialKeys);
+  finalizeConnectedCraftGrid(baseGrid);
   const bfsReport = pruneFloatingVoxels6Bfs(baseGrid);
 
-  let solidVoxelCount = 0;
-  const distinctColorSet = new Set();
-  for (let i = 0; i < baseGrid.channels.length; i += 1) {
-    if (baseGrid.channels[i] !== CHANNEL_EMPTY) {
-      solidVoxelCount += 1;
-      distinctColorSet.add(baseGrid.colors[i] >>> 0);
-    }
-  }
-
   let disposed = false;
-  let currentLod = normalizeLodIndex(ctx?.lod ?? 0);
+  let currentLod = normalizeLodIndex(ctx?.lodLevel ?? ctx?.lod ?? 0);
 
   const ownedScopeHandles = [];
   const ownedStandaloneDisposables = [];
 
-  const resolvedMaterials = materialKeys.map((key, idx) => {
+  const matByKey = new Map();
+  materialKeys.forEach((key, idx) => {
     const provided = ctx?.sharedMaterials?.[key] || null;
-    if (provided) return provided;
+    if (provided) {
+      matByKey.set(key, provided);
+      return;
+    }
     const created = createSharedVoxelMaterial(key, idx + 1);
     if (scope && typeof scope.retain === 'function') {
       const h = scope.retain(created, { kind: 'material', sharedKey: key });
       ownedScopeHandles.push(h);
-      return h.value || created;
+      matByKey.set(key, h.value || created);
+      return;
     }
     ownedStandaloneDisposables.push(created);
-    return created;
+    matByKey.set(key, created);
   });
 
   let activeLodGeoHandles = [];
@@ -679,24 +778,29 @@ export function buildMhEcologyVisual(spec, ctx = {}) {
     isObject3D: true,
     isGroup: true,
     type: 'Group',
-    name: spec.id,
+    name: `${spec.id}_craft_v2`,
     assetId: spec.id,
+    craftTier: 'v2_sculpted',
     category: spec.category,
     domain: 'monsters',
     monsterSlug: spec.monsterSlug,
+    pivotOrigin: 'feet_bottom_center',
     upAxis: '+Y',
     forwardAxis: '+Z',
     pivot: { x: 0, y: 0, z: 0 },
     position: { x: 0, y: 0, z: 0 },
     rotation: { x: 0, y: 0, z: 0 },
     scale: { x: 1, y: 1, z: 1 },
+    buffers: [],
     children: [],
     bounds: { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } },
+    stats: null,
     userData: {
       assetId: spec.id,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
       monsterSlug: spec.monsterSlug,
       category: spec.category,
-      distinctColorCount: distinctColorSet.size,
       prunedFloatingVoxels: bfsReport.prunedCount,
       floatingVoxelCount: 0,
       usesSmoothPrimitives: false,
@@ -704,6 +808,7 @@ export function buildMhEcologyVisual(spec, ctx = {}) {
     disposed: false,
     dispose() {
       this.disposed = true;
+      this.buffers.length = 0;
       this.children.length = 0;
     },
   };
@@ -730,6 +835,7 @@ export function buildMhEcologyVisual(spec, ctx = {}) {
       activeLodStandaloneGeos[i].dispose();
     }
     activeLodStandaloneGeos = [];
+    rootGroup.buffers = [];
     rootGroup.children.length = 0;
   }
 
@@ -740,88 +846,50 @@ export function buildMhEcologyVisual(spec, ctx = {}) {
     releaseActiveGeos();
 
     const step = resolveLodStep(lodIdx);
-    const lodGrid = downsampleModalGrid(baseGrid, step);
+    const meshed = baseGrid.meshWithBakedAO({
+      lodStep: step,
+      aoStrength: 1.0,
+      heightGroundShade: 0.12,
+      pivotOrigin: 'feet_bottom_center',
+    });
 
-    let totalQuads = 0;
-    let totalVertices = 0;
-    let bMinX = Infinity;
-    let bMinY = Infinity;
-    let bMinZ = Infinity;
-    let bMaxX = -Infinity;
-    let bMaxY = -Infinity;
-    let bMaxZ = -Infinity;
-
-    for (let ch = 1; ch <= maxCh; ch += 1) {
-      const geo = greedyMeshMhChannel(lodGrid, ch, `${spec.id}_ch${ch}_lod${lodIdx}_${uid}`);
-      if (geo.vertexCount === 0) {
-        geo.dispose();
-        continue;
-      }
+    rootGroup.buffers = meshed.buffers;
+    for (let i = 0; i < meshed.children.length; i += 1) {
+      const child = meshed.children[i];
+      const matKey = child.sharedMaterialKey || materialKeys[0];
+      const geo = wrapTrackableGeometry(child, `${spec.id}_${matKey}_lod${lodIdx}_${uid}_${i}`);
+      child.material = matByKey.get(matKey) || matByKey.values().next().value;
 
       if (scope && typeof scope.trackGeometry === 'function') {
         activeLodGeoHandles.push(
           scope.trackGeometry(geo, {
-            id: `${spec.id}_ch${ch}_lod${lodIdx}_${uid}_${Math.random().toString(36).slice(2, 6)}`,
+            id: `${spec.id}_geo_lod${lodIdx}_${uid}_${i}_${Math.random().toString(36).slice(2, 6)}`,
             estimatedGpuBytes: geo.vertexCount * 36 + geo.index.count * 4,
           })
         );
       } else {
         activeLodStandaloneGeos.push(geo);
       }
-
-      totalQuads += geo.quadCount;
-      totalVertices += geo.vertexCount;
-      const bb = geo.boundingBox;
-      if (bb.min.x < bMinX) bMinX = bb.min.x;
-      if (bb.min.y < bMinY) bMinY = bb.min.y;
-      if (bb.min.z < bMinZ) bMinZ = bb.min.z;
-      if (bb.max.x > bMaxX) bMaxX = bb.max.x;
-      if (bb.max.y > bMaxY) bMaxY = bb.max.y;
-      if (bb.max.z > bMaxZ) bMaxZ = bb.max.z;
-
-      rootGroup.children.push({
-        isObject3D: true,
-        isMesh: true,
-        type: 'Mesh',
-        name: `${spec.id}_mesh_ch${ch}`,
-        sharedMaterialKey: materialKeys[ch - 1],
-        geometry: geo,
-        material: resolvedMaterials[ch - 1],
-        castShadow: true,
-        receiveShadow: true,
-      });
+      rootGroup.children.push(child);
     }
 
-    const combinedBounds =
-      rootGroup.children.length > 0
-        ? {
-            min: { x: bMinX, y: bMinY, z: bMinZ },
-            max: { x: bMaxX, y: bMaxY, z: bMaxZ },
-          }
-        : {
-            min: { x: 0, y: 0, z: 0 },
-            max: { x: 0, y: 0, z: 0 },
-          };
-
-    rootGroup.bounds = combinedBounds;
+    rootGroup.bounds = meshed.bounds;
     rootGroup.userData.lodLevel = lodIdx;
+    rootGroup.userData.distinctColorCount = meshed.stats.distinctColorCount;
 
     currentStats = Object.freeze({
+      ...meshed.stats,
       lodLevel: lodIdx,
       voxelSizeMeters: spec.voxelSizeMeters,
       effectiveVoxelSizeMeters: round4(spec.voxelSizeMeters * step),
-      solidVoxelCount,
-      distinctColorCount: distinctColorSet.size,
+      solidVoxelCount: meshed.stats.solidVoxels,
       prunedFloatingVoxels: bfsReport.prunedCount,
       floatingVoxelCount: 0,
       steppedPrimitives: baseGrid.getSteppedPrimitives(primCap),
-      quadCount: totalQuads,
-      vertexCount: totalVertices,
-      triangleCount: totalQuads * 2,
-      drawCalls: rootGroup.children.length,
-      bounds: combinedBounds,
+      bounds: meshed.bounds,
     });
 
+    rootGroup.stats = currentStats;
     rootGroup.userData.stats = currentStats;
     return currentStats;
   }
@@ -830,7 +898,11 @@ export function buildMhEcologyVisual(spec, ctx = {}) {
 
   return {
     assetId: spec.id,
+    craftTier: 'v2_sculpted',
     object3D: rootGroup,
+    get bounds() {
+      return rootGroup.bounds;
+    },
     get lodLevel() {
       return currentLod;
     },
@@ -841,6 +913,9 @@ export function buildMhEcologyVisual(spec, ctx = {}) {
       const nextIdx = normalizeLodIndex(nextLod);
       currentLod = nextIdx;
       return rebuildLod(nextIdx);
+    },
+    get disposed() {
+      return disposed;
     },
     isDisposed() {
       return disposed;

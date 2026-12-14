@@ -1,8 +1,9 @@
 /**
  * @file tests/packs/c7/mh_apex_monsters_and_gear.test.js
- * Verification suite for Wave 7 Round C7 — Agent 9 (`pack_c7_mh_apex_monsters_and_gear`):
+ * Verification suite for Wave 7 Round C7 + Resculpt Wave R1-04 (`pack_c7_mh_apex_monsters_and_gear`):
  * 16 Apex Hunting Monster Families across 5 Extreme Ecological Zones
- * (16 Apex Monsters + 16 Breakable Parts + 16 Monster-Material Weapons & Route-C Armors = 48 items).
+ * (16 Apex Monsters + 16 Breakable Parts + 16 Monster-Material Weapons & Route-C Armors = 48 items),
+ * all sculpted via `VoxelCraftKernel` (`craftTier: 'v2_sculpted'`, `hasBakedAO: true`).
  */
 
 import test from 'node:test';
@@ -148,6 +149,10 @@ test('pack_c7_mh_apex_monsters_and_gear passes validateAssetPackDescriptor 100% 
     assert.equal(entry.bounds.min.y, 0);
     assert.equal(entry.budget.geometryMode, 'greedy_micro_voxel');
     assert.equal(entry.budget.usesSmoothPrimitives, false);
+    assert.ok(
+      entry.budget.voxelSizeMeters <= 0.075,
+      `${entry.id} voxelSizeMeters (${entry.budget.voxelSizeMeters}) must be <= 0.075m`
+    );
   }
 });
 
@@ -158,6 +163,7 @@ test('auditPackJsSource, 4-level import isolation, and check-copy-and-ip scan al
   const allowedSharedImports = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
   ]);
 
   for (const absFile of jsFiles) {
@@ -350,12 +356,13 @@ test('5 extreme ecological zones, 16 1:1:1 monster-part-gear closed loops, and 6
   assert.equal(loadScope.disposed, true);
 });
 
-test('buildVisual(ctx) constructs 6-BFS grounded micro-voxel meshes within budget for all 48 entries and disposes with 0 leaks', () => {
+test('buildVisual(ctx) constructs V2 sculpted Baked-AO meshes within budget for all 48 entries (including #6 Frostwing 6.7m wingspan) and disposes with 0 leaks', () => {
   const scope = new ResourceScope('test_c7_apex_visuals');
 
   for (const entry of pack.entries) {
     const handle = entry.buildVisual({ scope, variantSeed: 5, lod: 0 });
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted', `${entry.id} must report craftTier='v2_sculpted'`);
     assert.equal(handle.isDisposed(), false);
 
     const root = handle.object3D;
@@ -364,19 +371,40 @@ test('buildVisual(ctx) constructs 6-BFS grounded micro-voxel meshes within budge
     assert.ok(root.children.length >= 2, `${entry.id} must emit multi-material submeshes`);
 
     const s0 = handle.stats;
-    assert.equal(
-      s0.prunedFloatingVoxels,
-      0,
-      `${entry.id} must be natively 6-BFS grounded with 0 pruned floating voxels (got ${s0.prunedFloatingVoxels})`
-    );
-    assert.equal(s0.floatingVoxelCount, 0);
+    assert.equal(s0.craftTier, 'v2_sculpted');
+    assert.equal(s0.hasBakedAO, true, `${entry.id} must bake 26-neighbor vertex AO`);
+    assert.equal(s0.floatingVoxelCount, 0, `${entry.id} must prune all disconnected floating voxels`);
     assert.equal(s0.bounds.min.y, 0, `${entry.id} must sit grounded at y = 0`);
+    assert.deepEqual(entry.bounds, s0.bounds, `${entry.id} entry.bounds must match sculpted visual bounds`);
 
-    const minColors = entry.category === 'creature' ? 5 : 4;
     assert.ok(
-      s0.distinctColorCount >= minColors,
-      `${entry.id} must have >= ${minColors} distinct shades, got ${s0.distinctColorCount}`
+      s0.distinctColorCount >= 7,
+      `${entry.id} must have >= 7 distinct shades, got ${s0.distinctColorCount}`
     );
+
+    const vs = entry.budget.voxelSizeMeters;
+    if (entry.category === 'creature') {
+      assert.equal(entry.creatureMeta.voxelSizeMeters, vs);
+      assert.ok(vs >= 0.055 && vs <= 0.072, `${entry.id} creature voxelSizeMeters (${vs}) must be in [0.055, 0.072]`);
+      assert.ok(s0.vertexCount >= 3200 && s0.vertexCount <= 8000, `${entry.id} creature vertices (${s0.vertexCount}) out of [3200, 8000]`);
+    } else if (entry.category === 'weapon_tool') {
+      assert.ok(vs >= 0.014 && vs <= 0.020, `${entry.id} weapon voxelSizeMeters (${vs}) must be in [0.014, 0.020]`);
+      assert.ok(s0.vertexCount >= 1600 && s0.vertexCount <= 3000, `${entry.id} weapon vertices (${s0.vertexCount}) out of [1600, 3000]`);
+    } else if (entry.category === 'garment') {
+      assert.ok(vs >= 0.022 && vs <= 0.030, `${entry.id} garment voxelSizeMeters (${vs}) must be in [0.022, 0.030]`);
+      assert.ok(s0.vertexCount >= 1600 && s0.vertexCount <= 4200, `${entry.id} garment vertices (${s0.vertexCount}) out of [1600, 4200]`);
+    } else {
+      assert.ok(vs >= 0.020 && vs <= 0.035, `${entry.id} relic part voxelSizeMeters (${vs}) must be in [0.020, 0.035]`);
+      assert.ok(s0.vertexCount >= 1600 && s0.vertexCount <= 3200, `${entry.id} relic part vertices (${s0.vertexCount}) out of [1600, 3200]`);
+    }
+
+    if (entry.id === 'c7_apex_frostwing_icedrake' || entry.id === 'c7_apex_ashplume_firebird') {
+      const wingspanM = +(s0.bounds.max.x - s0.bounds.min.x).toFixed(4);
+      assert.ok(
+        wingspanM >= 5.6 && wingspanM <= 7.8,
+        `${entry.id} spread wingspan (${wingspanM}m) must be in [5.6, 7.8]m`
+      );
+    }
 
     assert.ok(
       s0.steppedPrimitives > 0 &&

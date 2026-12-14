@@ -1,11 +1,17 @@
 /**
  * @file src/content/packs/flora/rare_crops_orchards_and_crafts/rareCropsAndOrchardsCatalog.js
  * 12 three-stage rare mutant crops and heirloom orchard trees (category: 'flora',
- * baseClass: 'BiomeAndLandformBase') with dynamic `growthStage` ('seedling' -> 'flowering' -> 'fruiting')
- * 3D micro-voxel geometry and C9 `discoveryMeta`.
+ * baseClass: 'BiomeAndLandformBase') resculpted with VoxelCraftKernel organic primitives
+ * (`sculptTaperedSpine`, `sculptLayeredCanopy`, `sculptThinMembrane`) and 26-neighbor Baked AO.
  */
 
-import { RareHarvestVoxelVolume, normalizeGrowthStage } from './rareHarvestVoxelMesher.js';
+import {
+  RareHarvestVoxelVolume,
+  SHARED_RARE_HARVEST_MATERIALS,
+  lerpColorHex,
+  normalizeGrowthStage,
+  shadeColorHex,
+} from './rareHarvestVoxelMesher.js';
 
 function makeThreeStages(cfg) {
   return Object.freeze([
@@ -42,157 +48,375 @@ function makeThreeStages(cfg) {
   ]);
 }
 
-/**
- * Sculpts the shared stone-curbed fertile terrace bed + wooden cultivator label stake
- * so even the seedling stage has rich botanical craft and >= 10 exposed colors.
- */
 function stampCultivatedPlotBase(vol, p) {
   const maxX = vol.sx - 1;
   const maxZ = vol.sz - 1;
-  // Stone curb border + mossy corners (y = 0..1)
-  vol.box(1, 0, 1, maxX - 1, 1, maxZ - 1, p.curbStone);
-  vol.box(1, 1, 1, 2, 1, 2, p.curbMoss);
-  vol.box(maxX - 2, 1, maxZ - 2, maxX - 1, 1, maxZ - 1, p.curbMoss);
-  // Dark subsoil + rich topsoil + mineral mulch ridge (y = 0..2)
-  vol.box(2, 0, 2, maxX - 2, 1, maxZ - 2, p.soilDark);
-  vol.box(2, 2, 2, maxX - 2, 2, maxZ - 2, p.soilLoam);
-  vol.box(3, 2, 3, 4, 2, maxZ - 3, p.mulchFleck);
-  // Corner wooden nursery tag stake + painted plaque
-  vol.box(maxX - 3, 2, 2, maxX - 3, 5, 2, p.stakeWood);
-  vol.box(maxX - 4, 4, 2, maxX - 2, 5, 2, p.tagPlaque);
+  const stoneDeep = shadeColorHex(p.curbStone, 0.78, -0.2);
+
+  // Clean dressed-stone curb perimeter (`y = 0..2`)
+  vol.stampBox(1, 0, 1, maxX - 1, 1, maxZ - 1, stoneDeep);
+  vol.stampBox(1, 2, 1, maxX - 1, 2, 1, p.curbStone);
+  vol.stampBox(1, 2, maxZ - 1, maxX - 1, 2, maxZ - 1, p.curbStone);
+  vol.stampBox(1, 2, 2, 1, 2, maxZ - 2, p.curbStone);
+  vol.stampBox(maxX - 1, 2, 2, maxX - 1, 2, maxZ - 2, p.curbStone);
+
+  // Moss cushions on damp stone corners
+  vol.stampBox(1, 2, 1, 2, 2, 2, p.curbMoss);
+  vol.stampBox(maxX - 2, 2, maxZ - 2, maxX - 1, 2, maxZ - 1, p.curbMoss);
+
+  // Subsoil + fertile loam bed + mineral mulch strip (`y = 0..2`)
+  vol.stampBox(2, 0, 2, maxX - 2, 1, maxZ - 2, p.soilDark);
+  vol.stampBox(2, 2, 2, maxX - 2, 2, maxZ - 2, p.soilLoam);
+  vol.stampBox(3, 2, 3, 5, 2, maxZ - 3, p.mulchFleck);
+
+  // Corner wooden nursery tag stake + painted plaque + color dot
+  vol.stampBox(maxX - 3, 2, 2, maxX - 3, 6, 2, p.stakeWood);
+  vol.stampBox(maxX - 4, 5, 2, maxX - 2, 6, 2, p.tagPlaque);
+  vol.set(maxX - 3, 6, 2, p.flowerCore);
+  vol.set(2, 2, maxZ - 3, p.flowerPetal);
 }
 
-/**
- * Dynamic 3-stage micro-voxel sculptor across 6 botanical growth archetypes.
- * Guaranteed: bounds.min.y === 0, 0 floating voxels (6-BFS), >= 10 exposed colors on every stage,
- * primitiveStamps <= 44 (cap 48), vertexCount <= 2200 (cap 2400), drawCalls === 1.
- */
+function sculptGilledMushroomCap(vol, cx, yBase, cz, rx, rz, capH, gillHex, capMainHex, capSpotHex) {
+  // Clean orthogonal + diagonal radial gill ribs under cap (`y = yBase`)
+  vol.box(cx - Math.floor(rx) + 1, yBase, cz, cx + Math.floor(rx) - 1, yBase, cz, gillHex);
+  vol.box(cx, yBase, cz - Math.floor(rz) + 1, cx, yBase, cz + Math.floor(rz) - 1, gillHex);
+  // Smooth height-graded cap dome (`y = yBase + 1 .. yBase + capH`)
+  vol.stampEllipsoid(cx, yBase + 1, cz, rx, capH, rz, (_x, y) => {
+    if (y <= yBase) return gillHex;
+    if (y >= yBase + capH) return capSpotHex;
+    return capMainHex;
+  });
+}
+
 export function sculptRareCropOrOrchard(spec, rawStage = 'fruiting') {
   const stage = normalizeGrowthStage(rawStage);
   const p = spec.palette;
-  const vol = new RareHarvestVoxelVolume(spec.grid.sx, spec.grid.sy, spec.grid.sz, spec.voxelSizeMeters, 1);
+  const matKeys = SHARED_RARE_HARVEST_MATERIALS.flora;
+  const vol = new RareHarvestVoxelVolume(
+    spec.grid.sx,
+    spec.grid.sy,
+    spec.grid.sz,
+    spec.voxelSizeMeters,
+    matKeys
+  );
   const cx = vol.cx;
   const cz = vol.cz;
 
   stampCultivatedPlotBase(vol, p);
 
   const arch = spec.sculptArchetype;
+  const isSunflower = spec.id === 'c9_har_gilded_sunflower_crown';
 
   if (arch === 'crystal_grain_terrace') {
-    const stalkTop = stage === 'seedling' ? 6 : stage === 'flowering' ? 10 : 13;
-    for (const [ox, oz] of [
-      [-3, -2],
-      [0, -2],
-      [3, -2],
-      [-3, 2],
-      [0, 2],
-      [3, 2],
-    ]) {
-      vol.box(cx + ox, 3, cz + oz, cx + ox, stalkTop, cz + oz, stage === 'seedling' ? p.leafSprout : p.stemBase);
-      vol.box(cx + ox - 1, stalkTop - 1, cz + oz, cx + ox + 1, stalkTop - 1, cz + oz, p.leafMain);
+    const stalks = [
+      [-3, -2, -1, 0],
+      [1, -2, 1, -1],
+      [-2, 2, -1, 1],
+      [2, 2, 1, 1],
+    ];
+    const topY = stage === 'seedling' ? 7 : stage === 'flowering' ? 12 : 16;
+
+    for (let i = 0; i < stalks.length; i += 1) {
+      const [bx, bz, lx, lz] = stalks[i];
+      const sx = cx + bx;
+      const sz = cz + bz;
+      const midY = Math.floor((2 + topY) * 0.55);
+      const tipX = sx + (stage === 'fruiting' ? lx : 0);
+      const tipZ = sz + (stage === 'fruiting' ? lz : 0);
+
+      vol.stampSpine(
+        [
+          { x: sx, y: 2, z: sz, r: 1.0, color: p.stemBase },
+          { x: sx, y: midY, z: sz, r: 0.9, color: p.leafMain },
+          { x: tipX, y: topY, z: tipZ, r: 0.85, color: stage === 'seedling' ? p.leafSprout : p.leafMain },
+        ],
+        { stepsPerSeg: 7 }
+      );
+
+      const dir = i % 2 === 0 ? -1 : 1;
+      vol.stampMembrane(
+        { x: sx, y: midY, z: sz },
+        { x: sx + dir * 2, y: midY + 1, z: sz + 1 },
+        { x: sx + dir * 2, y: midY - 1, z: sz },
+        { color: p.leafMain, edgeColor: p.leafSprout, thickness: 2, steps: 6 }
+      );
+
       if (stage === 'seedling') {
-        vol.set(cx + ox, stalkTop + 1, cz + oz, p.fruitHighlight);
+        vol.set(tipX, topY + 1, tipZ, p.fruitHighlight);
       } else if (stage === 'flowering') {
-        vol.box(cx + ox, stalkTop + 1, cz + oz, cx + ox, stalkTop + 2, cz + oz, p.flowerPetal);
-        vol.set(cx + ox + 1, stalkTop + 1, cz + oz, p.flowerCore);
+        if (isSunflower) {
+          vol.stampEllipsoid(tipX, topY + 1, tipZ + 1, 1.8, 1.8, 1.0, p.flowerPetal);
+          vol.set(tipX, topY + 1, tipZ + 2, p.flowerCore);
+        } else {
+          vol.stampBox(tipX, topY, tipZ, tipX + lx, topY + 2, tipZ, p.flowerPetal);
+          vol.set(tipX, topY + 2, tipZ, p.flowerCore);
+        }
+      } else if (isSunflower) {
+        vol.stampEllipsoid(tipX, topY + 1, tipZ + 1, 2.2, 2.2, 1.1, p.flowerPetal);
+        vol.stampBox(tipX - 1, topY, tipZ + 2, tipX + 1, topY + 2, tipZ + 2, p.fruitMain);
+        vol.set(tipX, topY + 1, tipZ + 2, p.fruitHighlight);
       } else {
-        vol.box(cx + ox, stalkTop + 1, cz + oz, cx + ox + 1, stalkTop + 2, cz + oz, p.fruitMain);
-        vol.set(cx + ox + 1, stalkTop, cz + oz, p.fruitHighlight);
+        // Drooping crystal-grain panicle arch (`星霜晶穗稻`)
+        vol.stampSpine(
+          [
+            { x: tipX, y: topY, z: tipZ, r: 1.0, color: p.fruitMain },
+            { x: tipX + lx, y: topY + 1, z: tipZ + 1, r: 1.0, color: p.fruitHighlight },
+            { x: tipX + lx * 2, y: topY - 1, z: tipZ + 1, r: 0.85, color: p.flowerPetal },
+          ],
+          { stepsPerSeg: 6 }
+        );
       }
     }
   } else if (arch === 'trellis_vine_crop') {
-    // Stone/timber A-trellis frame grounded in bed
-    const postTop = stage === 'seedling' ? 8 : 13;
-    vol.box(3, 3, cz, 3, postTop, cz, p.stemBase);
-    vol.box(vol.sx - 4, 3, cz, vol.sx - 4, postTop, cz, p.stemBase);
-    vol.box(3, postTop, cz, vol.sx - 4, postTop, cz, p.stakeWood);
+    const postTop = stage === 'seedling' ? 9 : stage === 'flowering' ? 14 : 16;
+    vol.stampBox(3, 2, cz, 4, postTop, cz, p.stemBase);
+    vol.stampBox(vol.sx - 5, 2, cz, vol.sx - 4, postTop, cz, p.stemBase);
+    vol.stampBox(3, postTop, cz - 1, vol.sx - 4, postTop, cz + 1, p.stakeWood);
+
+    // Climbing vine trunk via sculptTaperedSpine
+    vol.stampSpine(
+      [
+        { x: 5, y: 2, z: cz, r: 1.0, color: p.stemBase },
+        { x: 5, y: Math.floor(postTop * 0.65), z: cz + 1, r: 0.95, color: p.stemBase },
+        { x: cx, y: postTop, z: cz, r: 0.9, color: p.leafMain },
+      ],
+      { stepsPerSeg: 8 }
+    );
+
     if (stage === 'seedling') {
-      vol.box(4, 3, cz - 1, 6, 6, cz + 1, p.leafSprout);
-      vol.box(vol.sx - 7, 3, cz - 1, vol.sx - 5, 6, cz + 1, p.leafMain);
-      vol.set(5, 7, cz, p.fruitHighlight);
+      vol.stampMembrane(
+        { x: 5, y: 5, z: cz },
+        { x: 8, y: 7, z: cz + 2 },
+        { x: 7, y: 4, z: cz + 1 },
+        { color: p.leafSprout, edgeColor: p.leafMain, thickness: 2, steps: 6 }
+      );
+      vol.set(cx, postTop + 1, cz, p.fruitHighlight);
     } else if (stage === 'flowering') {
-      vol.box(3, 6, cz - 1, vol.sx - 4, 12, cz + 1, [p.leafMain, p.leafSprout]);
-      vol.box(5, 8, cz - 2, 7, 10, cz + 2, p.flowerPetal);
-      vol.box(9, 9, cz - 2, 11, 11, cz + 2, p.flowerCore);
+      vol.stampCanopy(cx, postTop, cz, 4.8, 2.2, 3.0, {
+        baseColor: p.leafMain,
+        highlightColor: p.leafSprout,
+        accentColor: p.flowerPetal,
+        clusters: 4,
+        seed: 31,
+      });
+      vol.stampBox(cx - 2, postTop - 3, cz + 1, cx - 1, postTop - 1, cz + 1, p.flowerPetal);
+      vol.stampBox(cx + 1, postTop - 3, cz - 1, cx + 2, postTop - 1, cz - 1, p.flowerCore);
     } else {
-      vol.box(3, 7, cz - 2, vol.sx - 4, 13, cz + 2, [p.leafMain, p.leafSprout]);
-      vol.box(5, 5, cz - 1, 6, 7, cz + 1, p.fruitMain);
-      vol.box(8, 4, cz - 1, 9, 7, cz + 1, p.fruitMain);
-      vol.box(11, 5, cz - 1, 12, 7, cz + 1, p.fruitHighlight);
-      vol.set(8, 8, cz + 2, p.flowerPetal);
+      vol.stampCanopy(cx, postTop + 1, cz, 5.4, 2.5, 3.4, {
+        baseColor: p.leafMain,
+        highlightColor: p.leafSprout,
+        accentColor: p.flowerPetal,
+        clusters: 5,
+        seed: 47,
+      });
+      // Hanging grape clusters / vanilla pod bundles
+      for (const [gx, gz] of [
+        [cx - 3, cz + 1],
+        [cx + 1, cz - 1],
+        [cx + 3, cz + 1],
+      ]) {
+        vol.stampSpine(
+          [
+            { x: gx, y: postTop - 1, z: gz, r: 1.35, color: p.fruitMain },
+            { x: gx, y: postTop - 4, z: gz, r: 1.0, color: p.fruitHighlight },
+          ],
+          { stepsPerSeg: 6 }
+        );
+      }
     }
   } else if (arch === 'cloud_tea_terrace') {
+    const crownY = stage === 'seedling' ? 6 : stage === 'flowering' ? 11 : 14;
+    vol.stampSpine(
+      [
+        { x: cx, y: 2, z: cz, r: 1.4, color: p.stemBase },
+        { x: cx - 1, y: crownY - 2, z: cz, r: 1.1, color: p.stemBase },
+      ],
+      { stepsPerSeg: 6 }
+    );
     if (stage === 'seedling') {
-      vol.box(cx - 3, 3, cz - 2, cx - 1, 5, cz + 2, p.leafSprout);
-      vol.box(cx + 1, 3, cz - 2, cx + 3, 5, cz + 2, p.leafMain);
-      vol.set(cx - 2, 6, cz, p.fruitHighlight);
+      vol.stampCanopy(cx, 6, cz, 3.4, 2.0, 2.8, {
+        baseColor: p.leafMain,
+        highlightColor: p.leafSprout,
+        clusters: 4,
+        seed: 19,
+      });
+      vol.set(cx, 8, cz, p.fruitHighlight);
     } else if (stage === 'flowering') {
-      vol.box(cx - 4, 3, cz - 3, cx + 4, 7, cz + 3, [p.leafMain, p.leafSprout]);
-      vol.box(cx - 3, 8, cz - 2, cx + 3, 9, cz + 2, p.leafSprout);
-      vol.box(cx - 2, 9, cz - 2, cx - 1, 10, cz - 1, p.flowerPetal);
-      vol.box(cx + 1, 9, cz + 1, cx + 2, 10, cz + 2, p.flowerCore);
+      vol.stampCanopy(cx, 8, cz, 4.8, 2.2, 3.8, {
+        baseColor: p.leafMain,
+        highlightColor: p.leafSprout,
+        accentColor: p.flowerPetal,
+        clusters: 4,
+        seed: 23,
+      });
+      vol.stampCanopy(cx, 11, cz, 3.4, 1.8, 2.8, {
+        baseColor: p.leafSprout,
+        highlightColor: p.flowerPetal,
+        clusters: 4,
+        seed: 29,
+      });
     } else {
-      vol.box(cx - 5, 3, cz - 3, cx + 5, 8, cz + 3, [p.leafMain, p.stemBase]);
-      vol.box(cx - 4, 9, cz - 2, cx + 4, 11, cz + 2, [p.leafSprout, p.fruitMain]);
-      vol.box(cx - 2, 12, cz - 1, cx + 2, 12, cz + 1, p.fruitHighlight);
-      vol.set(cx, 12, cz + 1, p.flowerPetal);
+      vol.stampCanopy(cx, 8, cz, 5.4, 2.4, 4.2, {
+        baseColor: p.leafMain,
+        highlightColor: p.leafSprout,
+        accentColor: p.fruitMain,
+        clusters: 5,
+        seed: 37,
+      });
+      vol.stampCanopy(cx, 13, cz, 4.0, 2.2, 3.2, {
+        baseColor: p.leafSprout,
+        highlightColor: p.fruitHighlight,
+        accentColor: p.flowerPetal,
+        clusters: 4,
+        seed: 41,
+      });
     }
   } else if (arch === 'luminescent_fungus_cluster') {
-    // Grounded mossy nurse-log across center
-    vol.box(3, 3, cz - 2, vol.sx - 4, 4, cz + 2, p.stemBase);
+    // Mossy nurse-log grounded on soil bed
+    vol.stampSpine(
+      [
+        { x: 3, y: 3, z: cz, r: 1.6, color: p.stemBase },
+        { x: vol.sx - 4, y: 3, z: cz, r: 1.5, color: p.stemBase },
+      ],
+      { stepsPerSeg: 8 }
+    );
+
     if (stage === 'seedling') {
-      vol.box(cx - 2, 5, cz - 1, cx - 1, 6, cz, p.leafSprout);
-      vol.box(cx + 1, 5, cz, cx + 2, 7, cz + 1, p.fruitMain);
-      vol.set(cx + 1, 8, cz, p.fruitHighlight);
+      vol.stampSpine(
+        [
+          { x: cx - 1, y: 3, z: cz, r: 1.1, color: p.leafSprout },
+          { x: cx - 2, y: 6, z: cz, r: 1.0, color: p.leafSprout },
+        ],
+        { stepsPerSeg: 5 }
+      );
+      sculptGilledMushroomCap(vol, cx - 2, 6, cz, 2.2, 2.0, 1.8, p.flowerPetal, p.fruitMain, p.fruitHighlight);
     } else if (stage === 'flowering') {
-      vol.box(cx - 3, 5, cz - 1, cx - 2, 8, cz, p.leafSprout);
-      vol.box(cx - 4, 8, cz - 2, cx - 1, 9, cz + 1, p.flowerPetal);
-      vol.box(cx + 1, 5, cz, cx + 2, 9, cz + 1, p.leafMain);
-      vol.box(cx, 9, cz - 1, cx + 3, 10, cz + 2, p.flowerCore);
+      vol.stampSpine(
+        [
+          { x: cx - 2, y: 3, z: cz, r: 1.2, color: p.leafSprout },
+          { x: cx - 3, y: 9, z: cz, r: 1.0, color: p.leafSprout },
+        ],
+        { stepsPerSeg: 6 }
+      );
+      sculptGilledMushroomCap(vol, cx - 3, 9, cz, 3.2, 3.0, 2.2, p.flowerPetal, p.leafMain, p.flowerCore);
+      vol.stampSpine(
+        [
+          { x: cx + 2, y: 3, z: cz, r: 1.0, color: p.leafSprout },
+          { x: cx + 2, y: 7, z: cz + 1, r: 0.95, color: p.leafSprout },
+        ],
+        { stepsPerSeg: 5 }
+      );
+      sculptGilledMushroomCap(vol, cx + 2, 7, cz + 1, 2.4, 2.2, 1.8, p.flowerPetal, p.fruitMain, p.fruitHighlight);
     } else {
-      vol.box(cx - 3, 5, cz - 1, cx - 2, 9, cz, p.leafSprout);
-      vol.box(cx - 5, 9, cz - 3, cx, 11, cz + 2, [p.fruitMain, p.flowerPetal]);
-      vol.box(cx + 1, 5, cz, cx + 2, 11, cz + 1, p.leafSprout);
-      vol.box(cx - 1, 11, cz - 2, cx + 4, 13, cz + 3, [p.fruitMain, p.fruitHighlight]);
-      vol.box(cx + 3, 5, cz - 2, cx + 4, 7, cz - 1, p.flowerCore);
+      vol.stampSpine(
+        [
+          { x: cx - 2, y: 3, z: cz, r: 1.35, color: p.leafSprout },
+          { x: cx - 3, y: 12, z: cz - 1, r: 1.05, color: p.flowerPetal },
+        ],
+        { stepsPerSeg: 7 }
+      );
+      sculptGilledMushroomCap(vol, cx - 3, 12, cz - 1, 4.0, 3.8, 2.6, p.fruitHighlight, p.fruitMain, p.flowerPetal);
+
+      vol.stampSpine(
+        [
+          { x: cx + 2, y: 3, z: cz, r: 1.15, color: p.leafSprout },
+          { x: cx + 3, y: 9, z: cz + 1, r: 1.0, color: p.leafSprout },
+        ],
+        { stepsPerSeg: 6 }
+      );
+      sculptGilledMushroomCap(vol, cx + 3, 9, cz + 1, 3.0, 2.8, 2.2, p.fruitHighlight, p.leafMain, p.flowerCore);
     }
   } else if (arch === 'bush_fruit_ridge') {
+    const topY = stage === 'seedling' ? 6 : stage === 'flowering' ? 10 : 13;
+    vol.stampSpine(
+      [
+        { x: cx, y: 2, z: cz, r: 1.3, color: p.stemBase },
+        { x: cx, y: topY - 1, z: cz, r: 1.0, color: p.stemBase },
+      ],
+      { stepsPerSeg: 6 }
+    );
     if (stage === 'seedling') {
-      vol.box(cx - 1, 3, cz - 1, cx + 1, 5, cz + 1, p.stemBase);
-      vol.box(cx - 2, 5, cz - 2, cx + 2, 6, cz + 2, p.leafSprout);
-      vol.set(cx, 7, cz, p.leafMain);
+      vol.stampCanopy(cx, 6, cz, 3.2, 2.0, 2.8, {
+        baseColor: p.leafSprout,
+        highlightColor: p.leafMain,
+        clusters: 4,
+        seed: 13,
+      });
+      vol.set(cx, 8, cz, p.fruitMain);
     } else if (stage === 'flowering') {
-      vol.box(cx - 1, 3, cz - 1, cx + 1, 7, cz + 1, p.stemBase);
-      vol.box(cx - 4, 6, cz - 3, cx + 4, 9, cz + 3, [p.leafMain, p.leafSprout]);
-      vol.box(cx - 3, 10, cz - 2, cx - 1, 10, cz, p.flowerPetal);
-      vol.box(cx + 1, 10, cz, cx + 3, 10, cz + 2, p.flowerCore);
+      vol.stampCanopy(cx, 9, cz, 4.8, 2.6, 4.0, {
+        baseColor: p.leafMain,
+        highlightColor: p.leafSprout,
+        accentColor: p.flowerPetal,
+        clusters: 4,
+        seed: 27,
+      });
+      vol.stampBox(cx - 3, 9, cz + 2, cx - 2, 10, cz + 2, p.flowerPetal);
+      vol.stampBox(cx + 2, 9, cz - 2, cx + 3, 10, cz - 2, p.flowerCore);
     } else {
-      vol.box(cx - 1, 3, cz - 1, cx + 1, 8, cz + 1, p.stemBase);
-      vol.box(cx - 4, 6, cz - 4, cx + 4, 11, cz + 4, [p.leafMain, p.leafSprout]);
-      vol.box(cx - 4, 5, cz - 2, cx - 2, 7, cz, p.fruitMain);
-      vol.box(cx + 2, 5, cz + 1, cx + 4, 7, cz + 3, p.fruitMain);
-      vol.box(cx - 1, 11, cz - 1, cx + 2, 13, cz + 2, [p.fruitMain, p.fruitHighlight]);
-      vol.set(cx - 3, 11, cz + 2, p.flowerPetal);
+      vol.stampCanopy(cx, 11, cz, 5.4, 3.0, 4.4, {
+        baseColor: p.leafMain,
+        highlightColor: p.leafSprout,
+        accentColor: p.flowerPetal,
+        clusters: 5,
+        seed: 53,
+      });
+      for (const [fx, fy, fz] of [
+        [cx - 3, 6, cz + 2],
+        [cx + 3, 6, cz + 1],
+        [cx, 7, cz - 2],
+      ]) {
+        vol.stampEllipsoid(fx, fy, fz, 1.8, 2.1, 1.8, (_x, y) =>
+          y > fy ? p.fruitHighlight : p.fruitMain
+        );
+      }
     }
   } else {
-    // 'gnarled_orchard_tree' (for雪线冰糖苹, 古藤血橙树, 赤金向阳葵 tall stalk/crown)
+    // 'gnarled_orchard_tree' (`雪线冰糖苹`, `古藤血橙树`)
+    const trunkTop = stage === 'seedling' ? 8 : stage === 'flowering' ? 12 : 14;
+    vol.stampSpine(
+      [
+        { x: cx, y: 2, z: cz, r: stage === 'seedling' ? 1.3 : 1.9, color: p.stemBase },
+        { x: cx - 1, y: Math.floor(trunkTop * 0.6), z: cz + 1, r: stage === 'seedling' ? 1.1 : 1.5, color: p.stemBase },
+        { x: cx, y: trunkTop + 3, z: cz, r: 1.3, color: p.stemBase },
+      ],
+      { stepsPerSeg: 8 }
+    );
+
     if (stage === 'seedling') {
-      vol.box(cx - 1, 3, cz - 1, cx + 1, 7, cz + 1, p.stemBase);
-      vol.box(cx - 2, 7, cz - 2, cx + 2, 9, cz + 2, [p.leafSprout, p.leafMain]);
-      vol.set(cx, 10, cz, p.fruitHighlight);
+      vol.stampCanopy(cx, trunkTop + 2, cz, 3.4, 2.4, 3.4, {
+        baseColor: p.leafMain,
+        highlightColor: p.leafSprout,
+        clusters: 4,
+        seed: 17,
+      });
+      vol.set(cx, trunkTop + 4, cz, p.fruitMain);
     } else if (stage === 'flowering') {
-      vol.box(cx - 1, 3, cz - 1, cx + 1, 10, cz + 1, p.stemBase);
-      vol.octagonalStack(cx, cz, 4, 9, 13, [p.leafMain, p.leafSprout]);
-      vol.box(cx - 3, 13, cz - 2, cx - 1, 14, cz, p.flowerPetal);
-      vol.box(cx + 1, 12, cz + 1, cx + 3, 14, cz + 3, p.flowerCore);
+      vol.stampCanopy(cx, trunkTop + 3, cz, 4.6, 2.8, 4.5, {
+        baseColor: p.leafMain,
+        highlightColor: p.flowerPetal,
+        accentColor: p.flowerCore,
+        clusters: 4,
+        seed: 61,
+      });
     } else {
-      vol.box(cx - 1, 3, cz - 1, cx + 1, 11, cz + 1, p.stemBase);
-      vol.octagonalStack(cx, cz, 5, 10, 15, [p.leafMain, p.leafSprout]);
-      vol.octagonalStack(cx, cz, 3, 15, 17, [p.leafMain, p.flowerPetal]);
-      vol.box(cx - 4, 10, cz - 2, cx - 3, 11, cz - 1, p.fruitMain);
-      vol.box(cx + 3, 10, cz + 1, cx + 4, 11, cz + 2, p.fruitMain);
-      vol.box(cx - 2, 12, cz + 3, cx - 1, 13, cz + 4, p.fruitHighlight);
-      vol.box(cx + 1, 13, cz - 4, cx + 2, 14, cz - 3, p.fruitMain);
+      vol.stampCanopy(cx, trunkTop + 3, cz, 5.2, 3.3, 5.0, {
+        baseColor: p.leafMain,
+        highlightColor: p.leafSprout,
+        accentColor: p.flowerPetal,
+        clusters: 4,
+        seed: 73,
+      });
+      for (const [fx, fy, fz] of [
+        [cx - 4, trunkTop + 2, cz + 2],
+        [cx + 4, trunkTop + 2, cz - 2],
+        [cx - 2, trunkTop + 3, cz - 4],
+        [cx + 2, trunkTop + 3, cz + 4],
+      ]) {
+        vol.stampEllipsoid(fx, fy, fz, 1.4, 1.5, 1.4, (_x, y) =>
+          y > fy ? p.fruitHighlight : p.fruitMain
+        );
+      }
     }
   }
 
@@ -215,10 +439,10 @@ export const RARE_CROPS_AND_ORCHARDS_SPECS = Object.freeze([
     biomeTags: ['alpine_terrace', 'cold_spring'],
     climateTags: ['cool_mist', 'frost_night'],
     cultureTags: ['neutral_astral_monastic_order', 'kingdom_morningstar'],
-    voxelSizeMeters: 0.05,
-    grid: { sx: 16, sy: 18, sz: 14 },
-    declaredPrimitives: 38,
-    declaredVertices: 1800,
+    voxelSizeMeters: 0.036,
+    grid: { sx: 18, sy: 22, sz: 16 },
+    declaredPrimitives: 44,
+    declaredVertices: 2400,
     tags: ['c9', 'flora', 'rare_crop', 'rice', 'three_stage', 'slow_life'],
     palette: {
       curbStone: 0x64748b,
@@ -267,10 +491,10 @@ export const RARE_CROPS_AND_ORCHARDS_SPECS = Object.freeze([
     biomeTags: ['limestone_slope', 'river_valley'],
     climateTags: ['clear_autumn', 'dewy_night'],
     cultureTags: ['concord_emerald_bough', 'kingdom_morningstar'],
-    voxelSizeMeters: 0.05,
-    grid: { sx: 16, sy: 16, sz: 14 },
-    declaredPrimitives: 32,
-    declaredVertices: 1600,
+    voxelSizeMeters: 0.036,
+    grid: { sx: 18, sy: 22, sz: 16 },
+    declaredPrimitives: 44,
+    declaredVertices: 2400,
     tags: ['c9', 'flora', 'rare_crop', 'grape', 'trellis_vine', 'slow_life'],
     palette: {
       curbStone: 0x71717a,
@@ -319,10 +543,10 @@ export const RARE_CROPS_AND_ORCHARDS_SPECS = Object.freeze([
     biomeTags: ['cloud_cliff', 'mist_highland'],
     climateTags: ['humid_fog', 'spring_drizzle'],
     cultureTags: ['concord_emerald_bough', 'neutral_astral_monastic_order'],
-    voxelSizeMeters: 0.05,
-    grid: { sx: 16, sy: 16, sz: 14 },
-    declaredPrimitives: 28,
-    declaredVertices: 1500,
+    voxelSizeMeters: 0.036,
+    grid: { sx: 18, sy: 20, sz: 16 },
+    declaredPrimitives: 44,
+    declaredVertices: 2400,
     tags: ['c9', 'flora', 'rare_crop', 'tea_shrub', 'slow_life'],
     palette: {
       curbStone: 0x57534e,
@@ -371,10 +595,10 @@ export const RARE_CROPS_AND_ORCHARDS_SPECS = Object.freeze([
     biomeTags: ['moss_woodland', 'damp_grotto'],
     climateTags: ['shaded_humid', 'misty_night'],
     cultureTags: ['neutral_mistfen_apothecary_coven', 'concord_emerald_bough'],
-    voxelSizeMeters: 0.05,
-    grid: { sx: 16, sy: 16, sz: 14 },
-    declaredPrimitives: 28,
-    declaredVertices: 1500,
+    voxelSizeMeters: 0.034,
+    grid: { sx: 18, sy: 20, sz: 16 },
+    declaredPrimitives: 44,
+    declaredVertices: 2400,
     tags: ['c9', 'flora', 'rare_crop', 'mushroom', 'luminescent', 'slow_life'],
     palette: {
       curbStone: 0x475569,
@@ -423,10 +647,10 @@ export const RARE_CROPS_AND_ORCHARDS_SPECS = Object.freeze([
     biomeTags: ['volcanic_loam', 'warm_terrace'],
     climateTags: ['arid_sun', 'warm_breeze'],
     cultureTags: ['commonwealth_copperanvil', 'marches_ironthorn'],
-    voxelSizeMeters: 0.05,
-    grid: { sx: 16, sy: 16, sz: 14 },
-    declaredPrimitives: 30,
-    declaredVertices: 1550,
+    voxelSizeMeters: 0.036,
+    grid: { sx: 18, sy: 20, sz: 16 },
+    declaredPrimitives: 44,
+    declaredVertices: 2400,
     tags: ['c9', 'flora', 'rare_crop', 'pepper', 'spice_crop', 'slow_life'],
     palette: {
       curbStone: 0x57534e,
@@ -475,10 +699,10 @@ export const RARE_CROPS_AND_ORCHARDS_SPECS = Object.freeze([
     biomeTags: ['highland_orchard', 'snowline_meadow'],
     climateTags: ['crisp_frost', 'alpine_sun'],
     cultureTags: ['kingdom_morningstar', 'marches_ironthorn'],
-    voxelSizeMeters: 0.06,
-    grid: { sx: 16, sy: 20, sz: 16 },
-    declaredPrimitives: 32,
-    declaredVertices: 1750,
+    voxelSizeMeters: 0.044,
+    grid: { sx: 20, sy: 24, sz: 20 },
+    declaredPrimitives: 44,
+    declaredVertices: 2400,
     tags: ['c9', 'flora', 'orchard_tree', 'apple', 'three_stage', 'slow_life'],
     palette: {
       curbStone: 0x78716c,
@@ -527,10 +751,10 @@ export const RARE_CROPS_AND_ORCHARDS_SPECS = Object.freeze([
     biomeTags: ['pine_understory', 'resin_grove'],
     climateTags: ['autumn_dew', 'temperate_forest'],
     cultureTags: ['concord_emerald_bough', 'commonwealth_copperanvil'],
-    voxelSizeMeters: 0.05,
-    grid: { sx: 16, sy: 16, sz: 14 },
-    declaredPrimitives: 28,
-    declaredVertices: 1500,
+    voxelSizeMeters: 0.034,
+    grid: { sx: 18, sy: 20, sz: 16 },
+    declaredPrimitives: 44,
+    declaredVertices: 2400,
     tags: ['c9', 'flora', 'rare_crop', 'fungus', 'amber_bolete', 'slow_life'],
     palette: {
       curbStone: 0x6b7280,
@@ -579,10 +803,10 @@ export const RARE_CROPS_AND_ORCHARDS_SPECS = Object.freeze([
     biomeTags: ['coastal_terrace', 'saltmarsh_garden'],
     climateTags: ['sea_breeze', 'warm_summer'],
     cultureTags: ['kingdom_greyharbor_south'],
-    voxelSizeMeters: 0.05,
-    grid: { sx: 16, sy: 16, sz: 14 },
-    declaredPrimitives: 30,
-    declaredVertices: 1550,
+    voxelSizeMeters: 0.036,
+    grid: { sx: 18, sy: 20, sz: 16 },
+    declaredPrimitives: 44,
+    declaredVertices: 2400,
     tags: ['c9', 'flora', 'rare_crop', 'eggplant', 'coastal_crop', 'slow_life'],
     palette: {
       curbStone: 0x64748b,
@@ -631,10 +855,10 @@ export const RARE_CROPS_AND_ORCHARDS_SPECS = Object.freeze([
     biomeTags: ['warm_glade', 'canopy_terrace'],
     climateTags: ['humid_warm', 'filtered_sun'],
     cultureTags: ['concord_emerald_bough', 'neutral_mistfen_apothecary_coven'],
-    voxelSizeMeters: 0.05,
-    grid: { sx: 16, sy: 16, sz: 14 },
-    declaredPrimitives: 32,
-    declaredVertices: 1600,
+    voxelSizeMeters: 0.036,
+    grid: { sx: 18, sy: 22, sz: 16 },
+    declaredPrimitives: 44,
+    declaredVertices: 2400,
     tags: ['c9', 'flora', 'rare_crop', 'vanilla_orchid', 'aromatic', 'slow_life'],
     palette: {
       curbStone: 0x6b7280,
@@ -683,10 +907,10 @@ export const RARE_CROPS_AND_ORCHARDS_SPECS = Object.freeze([
     biomeTags: ['oasis_sand', 'riverbank_loam'],
     climateTags: ['hot_day_cool_night', 'dry_summer'],
     cultureTags: ['neutral_steppe_nomad_khanate', 'kingdom_morningstar'],
-    voxelSizeMeters: 0.05,
-    grid: { sx: 16, sy: 16, sz: 14 },
-    declaredPrimitives: 30,
-    declaredVertices: 1550,
+    voxelSizeMeters: 0.036,
+    grid: { sx: 18, sy: 20, sz: 16 },
+    declaredPrimitives: 44,
+    declaredVertices: 2400,
     tags: ['c9', 'flora', 'rare_crop', 'melon', 'sweet_fruit', 'slow_life'],
     palette: {
       curbStone: 0x78716c,
@@ -735,10 +959,10 @@ export const RARE_CROPS_AND_ORCHARDS_SPECS = Object.freeze([
     biomeTags: ['sunlit_plain', 'hillside_farm'],
     climateTags: ['bright_summer', 'warm_autumn'],
     cultureTags: ['kingdom_morningstar', 'neutral_steppe_nomad_khanate'],
-    voxelSizeMeters: 0.05,
-    grid: { sx: 16, sy: 18, sz: 14 },
-    declaredPrimitives: 38,
-    declaredVertices: 1800,
+    voxelSizeMeters: 0.036,
+    grid: { sx: 18, sy: 22, sz: 16 },
+    declaredPrimitives: 44,
+    declaredVertices: 2400,
     tags: ['c9', 'flora', 'rare_crop', 'sunflower', 'oilseed', 'slow_life'],
     palette: {
       curbStone: 0x78716c,
@@ -787,10 +1011,10 @@ export const RARE_CROPS_AND_ORCHARDS_SPECS = Object.freeze([
     biomeTags: ['coastal_orchard', 'warm_valley'],
     climateTags: ['mild_winter', 'mediterranean_sun'],
     cultureTags: ['kingdom_greyharbor_south', 'kingdom_morningstar'],
-    voxelSizeMeters: 0.06,
-    grid: { sx: 16, sy: 20, sz: 16 },
-    declaredPrimitives: 32,
-    declaredVertices: 1750,
+    voxelSizeMeters: 0.044,
+    grid: { sx: 20, sy: 24, sz: 20 },
+    declaredPrimitives: 44,
+    declaredVertices: 2400,
     tags: ['c9', 'flora', 'orchard_tree', 'blood_orange', 'citrus', 'slow_life'],
     palette: {
       curbStone: 0x71717a,

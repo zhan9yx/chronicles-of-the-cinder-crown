@@ -1,6 +1,6 @@
 /**
  * @file tests/packs/c6/mh_monster_ecology_parts.test.js
- * Contract, hygiene, IP cleanliness, 1-to-1 ecology pairing, micro-voxel anatomy,
+ * Contract, hygiene, IP cleanliness, 1-to-1 ecology pairing, V2 Baked-AO micro-voxel anatomy,
  * and zero-leak lifecycle suite for Round C6 — Agent 4 (`pack_c6_mh_monster_ecology_parts`).
  */
 
@@ -142,6 +142,10 @@ test('pack_c6_mh_monster_ecology_parts passes validateAssetPackDescriptor 100% w
     assert.equal(entry.pivotOrigin, 'feet_bottom_center');
     assert.deepEqual(entry.pivot, { x: 0, y: 0, z: 0 });
     assert.equal(entry.bounds.min.y, 0, `bounds.min.y must be 0 on ${entry.id}`);
+    assert.ok(entry.budget.voxelSizeMeters <= 0.075, `voxelSizeMeters (${entry.budget.voxelSizeMeters}) exceeds 0.075m on ${entry.id}`);
+    if (entry.creatureMeta) {
+      assert.equal(entry.creatureMeta.voxelSizeMeters, entry.budget.voxelSizeMeters);
+    }
     assert.equal(entry.budget.geometryMode, 'greedy_micro_voxel');
     assert.equal(entry.budget.usesSmoothPrimitives, false);
     assert.deepEqual(entry.budget.geometryPrimitives, [
@@ -158,6 +162,7 @@ test('auditPackJsSource and strict 4-level import isolation pass with 0 violatio
   const allowedSharedImports = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
   ]);
 
   for (const absFile of jsFiles) {
@@ -314,32 +319,36 @@ test('24 monsters and 24 tracks/trophies pair 1-to-1 via locked monsterSlug and 
   assert.equal(loadScope.disposed, true);
 });
 
-test('buildVisual(ctx) constructs 6-BFS grounded high-relief micro-voxel meshes within budget for all 48 entries and disposes with 0 leaks', () => {
+test('buildVisual(ctx) constructs V2 Baked-AO high-relief micro-voxel meshes within budget for all 48 entries and disposes with 0 leaks', () => {
   const scope = new ResourceScope('test_c6_mhe_visuals');
 
   for (const entry of pack.entries) {
     const handle = entry.buildVisual({ scope, variantSeed: 7, lod: 0 });
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
     assert.equal(handle.isDisposed(), false);
 
     const root = handle.object3D;
     assert.equal(root.isObject3D, true);
     assert.equal(root.isGroup, true);
+    assert.equal(root.craftTier, 'v2_sculpted');
     assert.ok(root.children.length >= 2, `${entry.id} must emit multi-material micro-voxel submeshes`);
 
     const s0 = handle.stats;
+    assert.equal(s0.hasBakedAO, true, `${entry.id} must have 26-neighbor Baked Vertex AO`);
+    assert.ok(s0.aoModulatedVertexRatio > 0.1, `${entry.id} AO modulation ratio must be > 0.1`);
     assert.equal(
       s0.prunedFloatingVoxels,
       0,
-      `${entry.id} sculpt must be natively 6-BFS grounded without disconnected voxels (pruned=${s0.prunedFloatingVoxels})`
+      `${entry.id} sculpt must be single-component 6-connected without disconnected voxels (pruned=${s0.prunedFloatingVoxels})`
     );
     assert.equal(s0.floatingVoxelCount, 0);
     assert.equal(s0.bounds.min.y, 0, `${entry.id} mesh bottom must rest on y = 0`);
+    assert.deepEqual(s0.bounds, entry.bounds, `${entry.id} static bounds must match exact LOD0 mesh bounds`);
 
-    const minColors = entry.category === 'creature' ? 5 : 4;
     assert.ok(
-      s0.distinctColorCount >= minColors,
-      `${entry.id} must have >= ${minColors} distinct anatomical/material shades, got ${s0.distinctColorCount}`
+      s0.distinctColorCount >= 7,
+      `${entry.id} must have >= 7 distinct anatomical/material shades, got ${s0.distinctColorCount}`
     );
 
     assert.ok(
@@ -349,10 +358,10 @@ test('buildVisual(ctx) constructs 6-BFS grounded high-relief micro-voxel meshes 
       `${entry.id} steppedPrimitives (${s0.steppedPrimitives}) exceeds budget (${entry.budget.declaredPrimitives})`
     );
     assert.ok(
-      s0.vertexCount > 0 &&
+      s0.vertexCount >= 1600 &&
         s0.vertexCount <= entry.budget.declaredVertices &&
         s0.vertexCount <= entry.budget.maxVertices,
-      `${entry.id} vertexCount (${s0.vertexCount}) exceeds budget (${entry.budget.declaredVertices})`
+      `${entry.id} vertexCount (${s0.vertexCount}) out of V2 craft range [1600, ${entry.budget.declaredVertices}]`
     );
     assert.ok(
       s0.drawCalls >= 2 &&

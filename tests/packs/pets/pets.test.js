@@ -163,6 +163,7 @@ test('auditPackJsSource and import isolation scan all JS files under src/content
   const allowedResolvedImports = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
   ]);
 
   for (const file of jsFiles) {
@@ -333,6 +334,8 @@ test('buildVisual generates 6-BFS grounded multi-coat anatomical & wearable micr
 
     for (const h of [h0, h1, h2]) {
       assert.equal(h.assetId, entry.id);
+      assert.equal(h.craftTier, 'v2_sculpted');
+      assert.equal(h.stats.hasBakedAO, true);
       assert.equal(
         h.object3D.voxelStats.prunedFloatingVoxels,
         0,

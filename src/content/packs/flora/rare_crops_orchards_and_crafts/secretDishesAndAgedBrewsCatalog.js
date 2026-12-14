@@ -1,99 +1,227 @@
 /**
  * @file src/content/packs/flora/rare_crops_orchards_and_crafts/secretDishesAndAgedBrewsCatalog.js
- * 16 secret private-kitchen dishes (10) and aged cellar brews (6) for Round C9
- * (`category: 'dish_tableware'`, `baseClass: 'MonsterCulinaryIngredientAndDishBase'`, `domain: 'flora'`).
- *
- * Every dish/brew exposes >= 10 distinct RGB colors in a single draw call (maxDrawCalls: 1),
- * grounded at bounds.min.y === 0 with 0 floating voxels.
+ * 16 secret private-kitchen dishes (10) and aged cellar brews (6) resculpted at 0.020m
+ * fine tabletop resolution with rolled vessel rims, curved handles, and 26-neighbor Baked AO.
  */
 
-import { RareHarvestVoxelVolume } from './rareHarvestVoxelMesher.js';
+import {
+  RareHarvestVoxelVolume,
+  SHARED_RARE_HARVEST_MATERIALS,
+  shadeColorHex,
+} from './rareHarvestVoxelMesher.js';
 
-/**
- * Sculpts bespoke tabletop culinary dishes and aged bottles/jars on wooden mats or trays.
- */
 export function sculptSecretDishOrBrew(spec) {
   const p = spec.palette;
-  const vol = new RareHarvestVoxelVolume(spec.grid.sx, spec.grid.sy, spec.grid.sz, spec.voxelSizeMeters, 1);
+  const matKeys = SHARED_RARE_HARVEST_MATERIALS.dish_tableware;
+  const vol = new RareHarvestVoxelVolume(
+    spec.grid.sx,
+    spec.grid.sy,
+    spec.grid.sz,
+    spec.voxelSizeMeters,
+    matKeys
+  );
   const cx = vol.cx;
   const cz = vol.cz;
+  const woodShadow = shadeColorHex(p.matWood, 0.76, -0.2);
 
-  // Shared artisan coaster / dining mat + napkin & brass spoon/utensil on ground plane y = 0
-  vol.box(1, 0, 1, vol.sx - 2, 0, vol.sz - 2, p.matWood);
-  vol.box(2, 0, 2, vol.sx - 3, 0, vol.sz - 3, p.matInlay);
-  vol.box(vol.sx - 3, 1, 2, vol.sx - 2, 1, vol.sz - 4, p.napkinCloth);
-  vol.box(vol.sx - 2, 1, 3, vol.sx - 2, 1, vol.sz - 5, p.utensilMetal);
+  // Clean beveled marquetry wooden tray + folded napkin & spoon (`y = 0..1`)
+  vol.stampBox(1, 0, 1, vol.sx - 2, 0, vol.sz - 2, woodShadow);
+  vol.stampBox(2, 0, 2, vol.sx - 3, 0, vol.sz - 3, p.matWood);
+  vol.stampBox(3, 0, 3, vol.sx - 4, 0, vol.sz - 4, p.matInlay);
+  vol.stampBox(vol.sx - 4, 1, 3, vol.sx - 2, 1, vol.sz - 4, p.napkinCloth);
+  vol.stampBox(vol.sx - 3, 1, 4, vol.sx - 3, 1, vol.sz - 6, p.utensilMetal);
 
   const arch = spec.sculptArchetype;
 
   if (arch === 'puff_tureen_soup') {
-    // Two-handled porcelain soup tureen + golden layered puff-pastry dome
-    vol.octagonalStack(cx - 1, cz, 4, 1, 2, p.vesselBase);
-    vol.octagonalStack(cx - 1, cz, 5, 3, 6, p.vesselBody);
-    vol.box(cx - 7, 5, cz - 1, cx - 6, 5, cz + 1, p.vesselTrim);
-    vol.box(cx + 4, 5, cz - 1, cx + 5, 5, cz + 1, p.vesselTrim);
-    vol.octagonalStack(cx - 1, cz, 5, 7, 8, [p.mainFoodA, p.mainFoodB]);
-    vol.octagonalStack(cx - 1, cz, 3, 9, 10, p.glazeTop);
-    vol.set(cx - 1, 11, cz, p.garnishHerb);
-    vol.set(cx, 9, cz + 2, p.garnishAccent);
+    vol.sculptHollowVessel({
+      cx: cx - 1,
+      cz,
+      y0: 1,
+      y1: 6,
+      rxBottom: 3.4,
+      rzBottom: 3.2,
+      rxTop: 4.8,
+      rzTop: 4.5,
+      wallThickness: 1.4,
+      floorLayers: 2,
+      outerColor: p.vesselBody,
+      innerColor: p.vesselBase,
+      rimColor: p.vesselTrim,
+    });
+    // Twin tureen ear handles
+    vol.stampBox(cx - 7, 4, cz - 1, cx - 6, 5, cz + 1, p.vesselTrim);
+    vol.stampBox(cx + 4, 4, cz - 1, cx + 5, 5, cz + 1, p.vesselTrim);
+    // Clean horizontal-banded puff pastry dome + herb & truffle crown
+    vol.stampEllipsoid(cx - 1, 7, cz, 4.4, 2.6, 4.1, (_x, y) =>
+      y >= 9 ? p.glazeTop : y === 8 ? p.mainFoodB : p.mainFoodA
+    );
+    vol.stampBox(cx - 2, 9, cz, cx, 10, cz, p.garnishAccent);
+    vol.set(cx - 1, 10, cz, p.garnishHerb);
   } else if (arch === 'roast_platter_feast') {
-    // Oval porcelain platter + carved roast meat/lobster + glaze + herb & berry garnish
-    vol.box(2, 1, 2, vol.sx - 4, 1, vol.sz - 3, p.vesselBase);
-    vol.box(3, 2, 3, vol.sx - 5, 2, vol.sz - 4, p.vesselBody);
-    vol.box(2, 2, 2, vol.sx - 4, 2, 2, p.vesselTrim);
-    vol.box(4, 3, 4, cx + 2, 6, cz + 2, [p.mainFoodA, p.mainFoodB]);
-    vol.box(5, 7, 5, cx + 1, 7, cz + 1, p.glazeTop);
-    vol.box(cx + 2, 3, 4, cx + 3, 4, 5, p.garnishHerb);
-    vol.box(4, 3, cz + 2, 6, 4, cz + 3, p.garnishAccent);
+    // Rimmed porcelain banquet platter
+    vol.sculptHollowVessel({
+      cx: cx - 1,
+      cz,
+      y0: 1,
+      y1: 3,
+      rxBottom: 5.2,
+      rzBottom: 4.2,
+      rxTop: 6.4,
+      rzTop: 5.0,
+      wallThickness: 1.4,
+      floorLayers: 1,
+      outerColor: p.vesselBody,
+      innerColor: p.vesselBase,
+      rimColor: p.vesselTrim,
+    });
+    // Tapered roast rack / split lobster / scored glazed ham
+    vol.stampSpine(
+      [
+        { x: cx - 4, y: 3.5, z: cz, rx: 1.8, ry: 2.0, rz: 2.0, color: p.mainFoodA },
+        { x: cx - 1, y: 4.2, z: cz, rx: 2.8, ry: 2.6, rz: 2.5, color: p.mainFoodB },
+        { x: cx + 2, y: 3.5, z: cz, rx: 1.7, ry: 1.8, rz: 1.8, color: p.mainFoodA },
+      ],
+      { stepsPerSeg: 6 }
+    );
+    vol.stampBox(cx - 3, 6, cz - 1, cx + 1, 6, cz + 1, p.glazeTop);
+    vol.stampBox(cx - 4, 3, cz + 2, cx - 1, 4, cz + 3, p.garnishHerb);
+    vol.stampBox(cx + 1, 3, cz - 3, cx + 3, 4, cz - 2, p.garnishAccent);
   } else if (arch === 'steamer_lotus_platter') {
-    // Bamboo steamer / celadon fish dish + lotus/tea bed + glistening main delicacy
-    vol.octagonalStack(cx - 1, cz, 5, 1, 3, [p.vesselBase, p.vesselBody]);
-    vol.octagonalStack(cx - 1, cz, 4, 3, 4, p.vesselTrim);
-    vol.box(cx - 4, 4, cz - 3, cx + 2, 4, cz + 3, p.garnishHerb);
-    vol.box(cx - 3, 5, cz - 2, cx + 1, 7, cz + 2, [p.mainFoodA, p.mainFoodB]);
-    vol.box(cx - 2, 8, cz - 1, cx, 8, cz + 1, p.glazeTop);
-    vol.set(cx + 1, 7, cz, p.garnishAccent);
+    vol.sculptHollowVessel({
+      cx: cx - 1,
+      cz,
+      y0: 1,
+      y1: 5,
+      rxBottom: 5.0,
+      rzBottom: 4.6,
+      rxTop: 5.4,
+      rzTop: 4.8,
+      wallThickness: 1.4,
+      floorLayers: 1,
+      outerColor: p.vesselBody,
+      innerColor: p.vesselBase,
+      rimColor: p.vesselTrim,
+    });
+    // Lotus / tea leaf bed + steamed seabream / parcel delicacy
+    vol.stampBox(cx - 4, 3, cz - 3, cx + 2, 3, cz + 3, p.garnishHerb);
+    vol.stampSpine(
+      [
+        { x: cx - 4, y: 4.5, z: cz, rx: 1.5, ry: 1.6, rz: 1.5, color: p.mainFoodA },
+        { x: cx - 1, y: 5.2, z: cz, rx: 2.6, ry: 2.2, rz: 2.2, color: p.mainFoodB },
+        { x: cx + 2, y: 4.5, z: cz, rx: 1.3, ry: 1.4, rz: 1.2, color: p.mainFoodA },
+      ],
+      { stepsPerSeg: 6 }
+    );
+    vol.stampBox(cx - 2, 7, cz - 1, cx, 7, cz + 1, p.glazeTop);
+    vol.set(cx - 1, 7, cz, p.garnishAccent);
   } else if (arch === 'braised_iron_cocotte') {
-    // Heavy cast-iron Dutch cocotte pot + rich red/cream stew + herb & mushroom topping
-    vol.octagonalStack(cx - 1, cz, 5, 1, 6, [p.vesselBase, p.vesselBody]);
-    vol.box(cx - 7, 5, cz - 1, cx - 6, 6, cz + 1, p.vesselTrim);
-    vol.box(cx + 4, 5, cz - 1, cx + 5, 6, cz + 1, p.vesselTrim);
-    vol.octagonalStack(cx - 1, cz, 4, 6, 7, [p.mainFoodA, p.mainFoodB]);
-    vol.box(cx - 3, 8, cz - 2, cx + 1, 8, cz + 1, p.glazeTop);
-    vol.box(cx - 2, 8, cz + 1, cx, 9, cz + 2, p.garnishHerb);
+    vol.sculptHollowVessel({
+      cx: cx - 1,
+      cz,
+      y0: 1,
+      y1: 7,
+      rxBottom: 4.2,
+      rzBottom: 4.0,
+      rxTop: 5.0,
+      rzTop: 4.6,
+      wallThickness: 1.4,
+      floorLayers: 2,
+      outerColor: p.vesselBody,
+      innerColor: p.vesselBase,
+      rimColor: p.vesselTrim,
+    });
+    vol.stampBox(cx - 7, 5, cz - 1, cx - 6, 6, cz + 1, p.vesselTrim);
+    vol.stampBox(cx + 4, 5, cz - 1, cx + 5, 6, cz + 1, p.vesselTrim);
+    vol.stampEllipsoid(cx - 1, 6, cz, 3.6, 2.0, 3.3, (_x, y) =>
+      y >= 7 ? p.mainFoodB : p.mainFoodA
+    );
+    vol.stampBox(cx - 2, 8, cz - 1, cx, 8, cz + 1, p.glazeTop);
+    vol.stampBox(cx - 1, 8, cz + 1, cx, 9, cz + 1, p.garnishHerb);
     vol.set(cx + 1, 8, cz - 1, p.garnishAccent);
   } else if (arch === 'bottle_and_goblet_set') {
-    // Tall glass/ceramic vintage bottle + wax seal + filled tasting goblet + fruit garnish slice
-    vol.octagonalStack(cx - 2, cz - 1, 2, 1, 8, [p.vesselBody, p.vesselBase]);
-    vol.box(cx - 3, 4, cz + 1, cx - 1, 7, cz + 1, p.vesselTrim);
-    vol.box(cx - 3, 9, cz - 2, cx - 1, 11, cz, p.vesselBody);
-    vol.box(cx - 3, 12, cz - 2, cx - 1, 13, cz, p.glazeTop);
-    // Adjacent tasting goblet + golden/ruby brew + fruit slice on rim
-    vol.box(cx + 2, 1, cz, cx + 4, 1, cz + 2, p.mainFoodB);
-    vol.box(cx + 3, 2, cz + 1, cx + 3, 4, cz + 1, p.mainFoodB);
-    vol.box(cx + 2, 5, cz, cx + 4, 7, cz + 2, p.mainFoodA);
-    vol.set(cx + 4, 7, cz + 2, p.garnishAccent);
-    vol.set(cx + 1, 1, cz - 2, p.garnishHerb);
+    // Slender tapered vintage wine bottle (`sculptTaperedSpine`) + label + wax top
+    vol.stampSpine(
+      [
+        { x: cx - 3, y: 1, z: cz - 1, r: 2.5, color: p.vesselBase },
+        { x: cx - 3, y: 8, z: cz - 1, r: 2.4, color: p.vesselBody },
+        { x: cx - 3, y: 11, z: cz - 1, r: 1.3, color: p.vesselBody },
+        { x: cx - 3, y: 15, z: cz - 1, r: 1.1, color: p.glazeTop },
+      ],
+      { stepsPerSeg: 7 }
+    );
+    vol.stampBox(cx - 4, 4, cz + 1, cx - 2, 7, cz + 1, p.vesselTrim);
+
+    // Stemmed crystal tasting goblet (`cx + 2, cz + 1`) strictly 6-connected
+    vol.stampBox(cx + 1, 1, cz, cx + 3, 1, cz + 2, p.mainFoodB);
+    vol.stampBox(cx + 2, 2, cz + 1, cx + 2, 5, cz + 1, p.mainFoodB);
+    vol.sculptHollowVessel({
+      cx: cx + 2,
+      cz: cz + 1,
+      y0: 5,
+      y1: 9,
+      rxBottom: 1.4,
+      rzBottom: 1.4,
+      rxTop: 2.2,
+      rzTop: 2.2,
+      wallThickness: 1.1,
+      floorLayers: 1,
+      outerColor: p.mainFoodB,
+      innerColor: p.mainFoodA,
+      rimColor: p.mainFoodB,
+    });
+    vol.set(cx + 2, 7, cz + 1, p.mainFoodA);
+    vol.set(cx + 4, 9, cz + 1, p.garnishAccent);
+    vol.set(cx, 1, cz - 2, p.garnishHerb);
   } else {
-    // 'aged_jar_and_cups' (celadon rice-wine jar / oak malt mini-cask + twin tasting cups)
-    vol.octagonalStack(cx - 2, cz, 3, 1, 7, [p.vesselBase, p.vesselBody]);
-    vol.octagonalStack(cx - 2, cz, 2, 8, 9, p.vesselTrim);
-    vol.box(cx - 3, 10, cz - 1, cx - 1, 10, cz + 1, p.glazeTop);
-    // Twin tasting cups filled with warm amber/osmanthus brew
-    vol.box(cx + 2, 1, cz - 2, cx + 4, 3, cz, p.vesselBody);
-    vol.set(cx + 3, 3, cz - 1, p.mainFoodA);
-    vol.box(cx + 2, 1, cz + 1, cx + 4, 3, cz + 3, p.mainFoodB);
-    vol.set(cx + 3, 3, cz + 2, p.garnishAccent);
-    vol.set(cx + 1, 1, cz + 3, p.garnishHerb);
+    // 'aged_jar_and_cups' (celadon wine jar / oak malt cask-jug + twin hollow tasting cups)
+    vol.sculptHollowVessel({
+      cx: cx - 3,
+      cz: cz - 1,
+      y0: 1,
+      y1: 10,
+      rxBottom: 2.8,
+      rzBottom: 2.8,
+      rxTop: 2.2,
+      rzTop: 2.2,
+      wallThickness: 1.3,
+      floorLayers: 2,
+      outerColor: p.vesselBody,
+      innerColor: p.vesselBase,
+      rimColor: p.vesselTrim,
+    });
+    vol.stampEllipsoid(cx - 3, 5, cz - 1, 3.6, 2.8, 3.6, p.vesselBody);
+    vol.stampBox(cx - 4, 11, cz - 2, cx - 2, 12, cz, p.glazeTop);
+
+    for (const [ox, oz, brewHex] of [
+      [2, -2, p.mainFoodA],
+      [2, 2, p.mainFoodB],
+    ]) {
+      vol.sculptHollowVessel({
+        cx: cx + ox,
+        cz: cz + oz,
+        y0: 1,
+        y1: 4,
+        rxBottom: 1.5,
+        rzBottom: 1.5,
+        rxTop: 1.9,
+        rzTop: 1.9,
+        wallThickness: 1.0,
+        floorLayers: 1,
+        outerColor: p.vesselBody,
+        innerColor: brewHex,
+        rimColor: p.vesselTrim,
+      });
+      vol.set(cx + ox, 3, cz + oz, brewHex);
+    }
+    vol.set(cx + 2, 4, cz + 2, p.garnishAccent);
+    vol.set(cx + 1, 1, cz + 4, p.garnishHerb);
   }
 
   return vol;
 }
 
 export const SECRET_DISHES_AND_BREWS_SPECS = Object.freeze([
-  // =========================================================================
-  // 10 道秘传私房大菜
-  // =========================================================================
   {
     id: 'c9_har_truffle_puff_bisque',
     name: '松露酥浓汤',
@@ -120,10 +248,10 @@ export const SECRET_DISHES_AND_BREWS_SPECS = Object.freeze([
     biomeTags: ['oak_forest', 'hearth_kitchen'],
     climateTags: ['cool_autumn', 'winter_hearth'],
     cultureTags: ['kingdom_morningstar', 'concord_emerald_bough'],
-    voxelSizeMeters: 0.025,
-    grid: { sx: 16, sy: 14, sz: 14 },
-    declaredPrimitives: 24,
-    declaredVertices: 1300,
+    voxelSizeMeters: 0.020,
+    grid: { sx: 18, sy: 14, sz: 16 },
+    declaredPrimitives: 44,
+    declaredVertices: 2380,
     tags: ['c9', 'culinary', 'secret_dish', 'soup', 'truffle', 'slow_life'],
     palette: {
       matWood: 0x5c3a21,
@@ -166,10 +294,10 @@ export const SECRET_DISHES_AND_BREWS_SPECS = Object.freeze([
     biomeTags: ['highland_woods', 'orchard_hearth'],
     climateTags: ['crisp_autumn', 'winter_feast'],
     cultureTags: ['marches_ironthorn', 'kingdom_morningstar'],
-    voxelSizeMeters: 0.025,
-    grid: { sx: 16, sy: 12, sz: 14 },
-    declaredPrimitives: 22,
-    declaredVertices: 1200,
+    voxelSizeMeters: 0.020,
+    grid: { sx: 18, sy: 12, sz: 16 },
+    declaredPrimitives: 44,
+    declaredVertices: 2380,
     tags: ['c9', 'culinary', 'secret_dish', 'venison', 'smoked_roast', 'slow_life'],
     palette: {
       matWood: 0x4a2e1b,
@@ -212,10 +340,10 @@ export const SECRET_DISHES_AND_BREWS_SPECS = Object.freeze([
     biomeTags: ['coastal_bay', 'cloud_cliff'],
     climateTags: ['sea_breeze', 'spring_mist'],
     cultureTags: ['kingdom_greyharbor_south', 'concord_emerald_bough'],
-    voxelSizeMeters: 0.025,
-    grid: { sx: 16, sy: 12, sz: 14 },
-    declaredPrimitives: 22,
-    declaredVertices: 1600,
+    voxelSizeMeters: 0.020,
+    grid: { sx: 18, sy: 12, sz: 16 },
+    declaredPrimitives: 44,
+    declaredVertices: 2380,
     tags: ['c9', 'culinary', 'secret_dish', 'seafood', 'tea_cuisine', 'slow_life'],
     palette: {
       matWood: 0x573b26,
@@ -258,10 +386,10 @@ export const SECRET_DISHES_AND_BREWS_SPECS = Object.freeze([
     biomeTags: ['lotus_pond', 'alpine_terrace'],
     climateTags: ['warm_summer', 'cool_evening'],
     cultureTags: ['kingdom_morningstar', 'kingdom_greyharbor_south'],
-    voxelSizeMeters: 0.025,
-    grid: { sx: 16, sy: 12, sz: 14 },
-    declaredPrimitives: 22,
-    declaredVertices: 1600,
+    voxelSizeMeters: 0.020,
+    grid: { sx: 18, sy: 12, sz: 16 },
+    declaredPrimitives: 44,
+    declaredVertices: 2380,
     tags: ['c9', 'culinary', 'secret_dish', 'rice', 'lotus_leaf', 'slow_life'],
     palette: {
       matWood: 0x6b4423,
@@ -304,10 +432,10 @@ export const SECRET_DISHES_AND_BREWS_SPECS = Object.freeze([
     biomeTags: ['pastoral_shire', 'highland_orchard'],
     climateTags: ['autumn_harvest', 'winter_hearth'],
     cultureTags: ['kingdom_morningstar', 'commonwealth_copperanvil'],
-    voxelSizeMeters: 0.025,
-    grid: { sx: 16, sy: 12, sz: 14 },
-    declaredPrimitives: 22,
-    declaredVertices: 1200,
+    voxelSizeMeters: 0.020,
+    grid: { sx: 18, sy: 12, sz: 16 },
+    declaredPrimitives: 44,
+    declaredVertices: 2380,
     tags: ['c9', 'culinary', 'secret_dish', 'roast_goose', 'apple_glaze', 'slow_life'],
     palette: {
       matWood: 0x5c3a21,
@@ -350,10 +478,10 @@ export const SECRET_DISHES_AND_BREWS_SPECS = Object.freeze([
     biomeTags: ['rocky_coast', 'harbor_market'],
     climateTags: ['sea_breeze', 'summer_night'],
     cultureTags: ['kingdom_greyharbor_south'],
-    voxelSizeMeters: 0.025,
-    grid: { sx: 16, sy: 12, sz: 14 },
-    declaredPrimitives: 22,
-    declaredVertices: 1200,
+    voxelSizeMeters: 0.020,
+    grid: { sx: 18, sy: 12, sz: 16 },
+    declaredPrimitives: 44,
+    declaredVertices: 2380,
     tags: ['c9', 'culinary', 'secret_dish', 'lobster', 'seafood_feast', 'slow_life'],
     palette: {
       matWood: 0x473325,
@@ -396,10 +524,10 @@ export const SECRET_DISHES_AND_BREWS_SPECS = Object.freeze([
     biomeTags: ['pastoral_meadow', 'hearth_kitchen'],
     climateTags: ['cold_rain', 'winter_hearth'],
     cultureTags: ['commonwealth_copperanvil', 'marches_ironthorn'],
-    voxelSizeMeters: 0.025,
-    grid: { sx: 16, sy: 12, sz: 14 },
-    declaredPrimitives: 22,
-    declaredVertices: 1600,
+    voxelSizeMeters: 0.020,
+    grid: { sx: 18, sy: 12, sz: 16 },
+    declaredPrimitives: 44,
+    declaredVertices: 2380,
     tags: ['c9', 'culinary', 'secret_dish', 'beef_brisket', 'stew', 'slow_life'],
     palette: {
       matWood: 0x5c3a21,
@@ -442,10 +570,10 @@ export const SECRET_DISHES_AND_BREWS_SPECS = Object.freeze([
     biomeTags: ['moss_woodland', 'tavern_hearth'],
     climateTags: ['misty_night', 'temperate_autumn'],
     cultureTags: ['concord_emerald_bough', 'neutral_mistfen_apothecary_coven'],
-    voxelSizeMeters: 0.025,
-    grid: { sx: 16, sy: 12, sz: 14 },
-    declaredPrimitives: 22,
-    declaredVertices: 1600,
+    voxelSizeMeters: 0.020,
+    grid: { sx: 18, sy: 12, sz: 16 },
+    declaredPrimitives: 44,
+    declaredVertices: 2380,
     tags: ['c9', 'culinary', 'secret_dish', 'cream_pasta', 'nightglow_mushroom', 'slow_life'],
     palette: {
       matWood: 0x4a3222,
@@ -488,10 +616,10 @@ export const SECRET_DISHES_AND_BREWS_SPECS = Object.freeze([
     biomeTags: ['oak_pasture', 'manor_hall'],
     climateTags: ['autumn_harvest', 'winter_festival'],
     cultureTags: ['kingdom_morningstar', 'commonwealth_copperanvil'],
-    voxelSizeMeters: 0.025,
-    grid: { sx: 16, sy: 12, sz: 14 },
-    declaredPrimitives: 22,
-    declaredVertices: 1200,
+    voxelSizeMeters: 0.020,
+    grid: { sx: 18, sy: 12, sz: 16 },
+    declaredPrimitives: 44,
+    declaredVertices: 2380,
     tags: ['c9', 'culinary', 'secret_dish', 'roast_ham', 'feast_centerpiece', 'slow_life'],
     palette: {
       matWood: 0x5c371e,
@@ -534,10 +662,10 @@ export const SECRET_DISHES_AND_BREWS_SPECS = Object.freeze([
     biomeTags: ['courtyard_homestead', 'river_market'],
     climateTags: ['clear_autumn', 'dry_breeze'],
     cultureTags: ['kingdom_greyharbor_south', 'kingdom_morningstar'],
-    voxelSizeMeters: 0.025,
-    grid: { sx: 16, sy: 12, sz: 14 },
-    declaredPrimitives: 22,
-    declaredVertices: 1200,
+    voxelSizeMeters: 0.020,
+    grid: { sx: 18, sy: 12, sz: 16 },
+    declaredPrimitives: 44,
+    declaredVertices: 2380,
     tags: ['c9', 'culinary', 'secret_dish', 'crispy_squab', 'roast_poultry', 'slow_life'],
     palette: {
       matWood: 0x4e301d,
@@ -554,10 +682,6 @@ export const SECRET_DISHES_AND_BREWS_SPECS = Object.freeze([
       garnishAccent: 0xef4444,
     },
   },
-
-  // =========================================================================
-  // 6 款陈年佳酿
-  // =========================================================================
   {
     id: 'c9_har_moondew_ice_white_wine',
     name: '月露冰白酿',
@@ -584,10 +708,10 @@ export const SECRET_DISHES_AND_BREWS_SPECS = Object.freeze([
     biomeTags: ['limestone_slope', 'frost_cellar'],
     climateTags: ['frost_night', 'cool_cellar'],
     cultureTags: ['concord_emerald_bough', 'kingdom_morningstar'],
-    voxelSizeMeters: 0.025,
-    grid: { sx: 14, sy: 16, sz: 12 },
-    declaredPrimitives: 22,
-    declaredVertices: 1200,
+    voxelSizeMeters: 0.020,
+    grid: { sx: 16, sy: 18, sz: 16 },
+    declaredPrimitives: 44,
+    declaredVertices: 2380,
     tags: ['c9', 'culinary', 'aged_brew', 'ice_wine', 'grape_vintage', 'slow_life'],
     palette: {
       matWood: 0x4a3525,
@@ -630,10 +754,10 @@ export const SECRET_DISHES_AND_BREWS_SPECS = Object.freeze([
     biomeTags: ['peat_moor', 'deep_cellar'],
     climateTags: ['highland_fog', 'winter_gale'],
     cultureTags: ['commonwealth_copperanvil', 'marches_ironthorn'],
-    voxelSizeMeters: 0.025,
-    grid: { sx: 14, sy: 14, sz: 12 },
-    declaredPrimitives: 22,
-    declaredVertices: 1200,
+    voxelSizeMeters: 0.020,
+    grid: { sx: 16, sy: 16, sz: 16 },
+    declaredPrimitives: 44,
+    declaredVertices: 2380,
     tags: ['c9', 'culinary', 'aged_brew', 'oak_malt', 'smoky_spirit', 'slow_life'],
     palette: {
       matWood: 0x3e2723,
@@ -676,10 +800,10 @@ export const SECRET_DISHES_AND_BREWS_SPECS = Object.freeze([
     biomeTags: ['courtyard_grove', 'river_terrace'],
     climateTags: ['autumn_breeze', 'mild_winter'],
     cultureTags: ['kingdom_morningstar', 'concord_emerald_bough'],
-    voxelSizeMeters: 0.025,
-    grid: { sx: 14, sy: 14, sz: 12 },
-    declaredPrimitives: 22,
-    declaredVertices: 1200,
+    voxelSizeMeters: 0.020,
+    grid: { sx: 16, sy: 16, sz: 16 },
+    declaredPrimitives: 44,
+    declaredVertices: 2380,
     tags: ['c9', 'culinary', 'aged_brew', 'osmanthus_wine', 'rice_brew', 'slow_life'],
     palette: {
       matWood: 0x5c3a21,
@@ -722,10 +846,10 @@ export const SECRET_DISHES_AND_BREWS_SPECS = Object.freeze([
     biomeTags: ['coastal_orchard', 'cold_spring'],
     climateTags: ['bright_summer', 'warm_breeze'],
     cultureTags: ['kingdom_greyharbor_south', 'kingdom_morningstar'],
-    voxelSizeMeters: 0.025,
-    grid: { sx: 14, sy: 16, sz: 12 },
-    declaredPrimitives: 22,
-    declaredVertices: 1200,
+    voxelSizeMeters: 0.020,
+    grid: { sx: 16, sy: 18, sz: 16 },
+    declaredPrimitives: 44,
+    declaredVertices: 2380,
     tags: ['c9', 'culinary', 'aged_brew', 'sparkling_citrus', 'non_alcoholic', 'slow_life'],
     palette: {
       matWood: 0x6b4423,
@@ -768,10 +892,10 @@ export const SECRET_DISHES_AND_BREWS_SPECS = Object.freeze([
     biomeTags: ['alpine_cedar', 'monastery_herbary'],
     climateTags: ['crisp_frost', 'mountain_breeze'],
     cultureTags: ['neutral_astral_monastic_order', 'neutral_mistfen_apothecary_coven'],
-    voxelSizeMeters: 0.025,
-    grid: { sx: 14, sy: 16, sz: 12 },
-    declaredPrimitives: 22,
-    declaredVertices: 1200,
+    voxelSizeMeters: 0.020,
+    grid: { sx: 16, sy: 18, sz: 16 },
+    declaredPrimitives: 44,
+    declaredVertices: 2380,
     tags: ['c9', 'culinary', 'aged_brew', 'herbal_liqueur', 'cedar', 'slow_life'],
     palette: {
       matWood: 0x3f2e21,
@@ -814,10 +938,10 @@ export const SECRET_DISHES_AND_BREWS_SPECS = Object.freeze([
     biomeTags: ['wildflower_meadow', 'forest_apiary'],
     climateTags: ['warm_summer', 'clear_autumn'],
     cultureTags: ['kingdom_morningstar', 'neutral_steppe_nomad_khanate'],
-    voxelSizeMeters: 0.025,
-    grid: { sx: 14, sy: 16, sz: 12 },
-    declaredPrimitives: 22,
-    declaredVertices: 1200,
+    voxelSizeMeters: 0.020,
+    grid: { sx: 16, sy: 18, sz: 16 },
+    declaredPrimitives: 44,
+    declaredVertices: 2380,
     tags: ['c9', 'culinary', 'aged_brew', 'honey_mead', 'beeswax_seal', 'slow_life'],
     palette: {
       matWood: 0x5c3a21,

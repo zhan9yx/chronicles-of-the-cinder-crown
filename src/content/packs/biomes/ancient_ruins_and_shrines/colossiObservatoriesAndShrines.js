@@ -23,31 +23,54 @@ import {
  * ========================================================================== */
 
 function sculptSummitBrassObservatory(vol, pal) {
+  const k = vol.k;
   const bVy = vol.foundationVoxels;
   stampRuinBuildingSkirt(vol, 7, 7, 28, 28, pal);
   stampRuinedMasonryShell(vol, 8, bVy, 8, 27, bVy + 15, 27, pal, { wallThick: 2, jaggedTop: false });
-  // Roof platform + tarnished brass & verdigris bronze stepped armillary sighting frame
+  // Star-degree parapet bollards + multi-frame tarnished-brass & verdigris-bronze armillary observatory
   vol.box(8, bVy + 15, 8, 27, bVy + 16, 27, pal.stonePale);
-  vol.box(15, bVy + 17, 15, 20, bVy + 19, 20, pal.stoneDark);
-  vol.box(13, bVy + 20, 17, 22, bVy + 26, 18, pal.brassTarnished);
-  vol.box(17, bVy + 20, 13, 18, bVy + 26, 22, pal.bronzeVerdigris);
-  vol.box(15, bVy + 21, 15, 20, bVy + 25, 20, 0);
-  vol.box(17, bVy + 19, 17, 17, bVy + 26, 17, pal.brassTarnished);
+  for (const [bx, bz] of [[9, 9], [26, 9], [9, 26], [26, 26]]) {
+    vol.box(bx, bVy + 17, bz, bx, bVy + 18, bz, pal.sandstoneWarm);
+    vol.set(bx, bVy + 19, bz, pal.candleGlow, MAT_EMISSIVE);
+  }
+  vol.box(14, bVy + 17, 14, 21, bVy + 19, 21, pal.stoneDark);
+  // Outer brass meridian frame + perpendicular verdigris equatorial band + diagonal sighting alidade
+  vol.box(12, bVy + 20, 17, 23, bVy + 26, 18, pal.brassTarnished);
+  vol.box(17, bVy + 20, 12, 18, bVy + 26, 23, pal.bronzeVerdigris);
+  vol.box(14, bVy + 21, 14, 21, bVy + 25, 21, 0);
+  vol.box(13, bVy + 22, 13, 22, bVy + 23, 22, pal.bronzeVerdigris);
+  vol.box(15, bVy + 22, 15, 20, bVy + 23, 20, 0);
+  vol.fineBox(17 * k, (bVy + 19) * k, 17 * k, 18 * k - 1, (bVy + 27) * k - 1, 18 * k - 1, pal.brassTarnished);
   vol.set(17, bVy + 23, 17, pal.crystalGlow, MAT_EMISSIVE);
   carveRuinedPortal(vol, 27, 2, 17, bVy, pal, 1);
 }
 
 function sculptHeadlessShieldColossus(vol, pal) {
+  const k = vol.k;
   stampWildernessRuinGround(vol, 11, 11, 8, 8, pal, 22);
-  // Plinth + massive granite greaves, torso, mossy pauldrons, headless neck & grounded kite shield
+  // Stepped pedestal + articulated greaves, breastplate, waist tassets, cloak drapery folds & tower shield
   vol.box(7, 1, 7, 15, 3, 15, pal.stoneDark);
   vol.box(8, 4, 9, 10, 10, 12, pal.stoneMid);
   vol.box(12, 4, 9, 14, 10, 12, pal.stoneMid);
+  vol.fineBox(8 * k, 7 * k, 12 * k, 10 * k + k - 1, 8 * k - 1, 12 * k + 1, pal.stonePale);
+  vol.fineBox(12 * k, 7 * k, 12 * k, 14 * k + k - 1, 8 * k - 1, 12 * k + 1, pal.stonePale);
+  // Armored torso breastplate + waist tasset plates + fractured headless neck socket
   vol.box(7, 11, 9, 15, 18, 13, pal.stonePale);
-  vol.box(6, 16, 8, 8, 19, 13, pal.mossMid); // mossy left pauldron
+  vol.fineBox(8 * k, 13 * k, 13 * k, 11 * k - 1, 17 * k - 1, 13 * k + 2, pal.sandstoneWarm);
+  vol.fineBox(12 * k, 13 * k, 13 * k, 15 * k - 1, 17 * k - 1, 13 * k + 2, pal.sandstoneWarm);
+  vol.fineBox(8 * k, 10 * k, 13 * k, 10 * k, 11 * k + 1, 13 * k + 1, pal.stoneDark);
+  vol.fineBox(13 * k, 10 * k, 13 * k, 15 * k, 11 * k + 1, 13 * k + 1, pal.stoneDark);
+  vol.fineBox(10 * k, 18 * k, 10 * k, 13 * k - 1, 18 * k + 2, 12 * k + 1, pal.crackShadow);
+  // Vertical cloak drapery folds down rear (-Z) & mossy pauldrons
+  for (const fx of [8 * k, 10 * k + 2, 13 * k]) {
+    vol.fineBox(fx, 5 * k, 8 * k - 2, fx + 2, 17 * k, 9 * k - 1, pal.stoneMid);
+  }
+  vol.box(6, 16, 8, 8, 19, 13, pal.mossMid);
   vol.box(14, 16, 8, 16, 19, 13, pal.mossDeep);
-  // Two-handed carved stone tower shield resting in front (z=14)
-  vol.box(9, 3, 13, 13, 14, 14, pal.sandstoneWarm);
+  // Two-handed carved stone tower shield with beveled border, cross-rib & brass boss
+  vol.box(9, 3, 14, 13, 14, 14, pal.sandstoneWarm);
+  vol.fineBox(9 * k, 3 * k, 14 * k + k, 14 * k - 1, 15 * k - 1, 14 * k + k, pal.stoneMid);
+  vol.fineClear(10 * k, 4 * k, 14 * k + k, 13 * k - 1, 14 * k - 1, 14 * k + k);
   vol.box(11, 5, 14, 11, 12, 14, pal.lichenGold);
   vol.set(11, 10, 14, pal.brassTarnished);
 }
@@ -70,18 +93,29 @@ function sculptWingedLionGuardian(vol, pal) {
 }
 
 function sculptAbandonedMinecartTrack(vol, pal) {
+  const k = vol.k;
   stampWildernessRuinGround(vol, 12, 12, 9, 9, pal, 24);
-  // Sealed stone mine adit at North + rotting timber sleepers, rusted rails & overturned ore cart
+  // Timber-shored collapsed stone mine adit portal at North (-Z)
   vol.box(7, 1, 4, 17, 10, 8, pal.stoneBasalt);
-  vol.box(9, 1, 8, 15, 7, 8, pal.timberDark);
+  vol.box(8, 1, 8, 9, 8, 9, pal.timberDark);
+  vol.box(15, 1, 8, 16, 8, 9, pal.timberDark);
+  vol.box(8, 8, 8, 16, 9, 9, pal.timberAged);
+  vol.box(10, 1, 8, 14, 5, 8, pal.crackShadow);
+  // Fine-sculpted wooden cross-ties (sleepers) & twin narrow raised rusted-iron rails
   for (let vz = 9; vz <= 20; vz += 2) {
-    vol.box(9, 1, vz, 15, 1, vz, pal.timberAged);
+    vol.fineBox(9 * k, k, vz * k + 1, 16 * k - 1, k + 1, vz * k + 3, pal.timberAged);
   }
-  vol.box(10, 1, 9, 10, 2, 20, pal.ironRusted);
-  vol.box(14, 1, 9, 14, 2, 20, pal.ironRusted);
-  // Tilted rusted iron ore cart + spilled glowing cyan-silver ore chunks
+  vol.fineBox(10 * k + 1, k, 9 * k, 10 * k + 2, k + 3, 21 * k - 1, pal.ironRusted);
+  vol.fineBox(14 * k + 1, k, 9 * k, 14 * k + 2, k + 3, 21 * k - 1, pal.ironRusted);
+  // Detailed riveted iron ore cart with 4 flanged wheels, hollow tub & spilled glowing veinsilver ore
+  vol.fineBox(11 * k, k + 3, 13 * k + 1, 12 * k, 2 * k + 2, 14 * k + 1, pal.stoneBasalt);
+  vol.fineBox(15 * k, k + 3, 13 * k + 1, 16 * k, 2 * k + 2, 14 * k + 1, pal.stoneBasalt);
+  vol.fineBox(11 * k, k + 3, 16 * k + 1, 12 * k, 2 * k + 2, 17 * k + 1, pal.stoneBasalt);
+  vol.fineBox(15 * k, k + 3, 16 * k + 1, 16 * k, 2 * k + 2, 17 * k + 1, pal.stoneBasalt);
   vol.box(11, 2, 13, 16, 5, 17, pal.ironRusted);
-  vol.set(16, 2, 15, pal.crystalGlow, MAT_EMISSIVE);
+  vol.fineClear(11 * k + 2, 3 * k + 1, 13 * k + 2, 16 * k + 1, 6 * k - 1, 17 * k + 1);
+  vol.fineBox(12 * k, 3 * k + 1, 14 * k, 15 * k, 4 * k + 2, 16 * k, pal.bronzeVerdigris);
+  vol.set(16, 1, 15, pal.crystalGlow, MAT_EMISSIVE);
   vol.set(17, 1, 16, pal.bronzeVerdigris);
 }
 
@@ -176,14 +210,20 @@ function sculptCoastalBeaconStump(vol, pal) {
  * ========================================================================== */
 
 function sculptRoadsideEarthShrine(vol, pal) {
+  const k = vol.k;
   stampWildernessRuinGround(vol, 8, 8, 5, 5, pal, 31);
-  vol.box(5, 1, 5, 11, 3, 10, pal.stoneDark);
+  // Stepped bluestone pedestal with projecting front offering table
+  vol.box(5, 1, 5, 11, 3, 11, pal.stoneDark);
+  vol.fineBox(5 * k - 1, 3 * k - 1, 5 * k - 1, 12 * k, 3 * k + 1, 12 * k, pal.stoneMid);
+  // Carved stone shrine chamber with recessed arched niche & earth-keeper figurine
   vol.box(6, 4, 5, 10, 8, 9, pal.stonePale);
-  vol.box(7, 4, 7, 9, 7, 9, 0);
-  vol.set(8, 4, 7, pal.sandstoneWarm); // clay earth-deity statuette
-  // Pitched mossy tile roof + warm candle & fresh apple/flatbread offerings
-  vol.box(5, 9, 4, 11, 9, 10, pal.brickTerracotta);
-  vol.box(6, 10, 5, 10, 10, 9, pal.mossMid);
+  vol.box(7, 4, 6, 9, 7, 9, 0);
+  vol.fineBox(8 * k, 4 * k, 7 * k, 9 * k - 1, 6 * k + 1, 8 * k - 1, pal.sandstoneWarm);
+  vol.fineBox(8 * k + 1, 6 * k + 2, 7 * k + 1, 8 * k + 2, 7 * k, 7 * k + 2, pal.shellIvory);
+  // Overhanging pitched terracotta-tile gable eaves with upturned tips & mossy ridge crest
+  vol.fineBox(4 * k + 1, 8 * k + 2, 4 * k, 12 * k + 1, 9 * k + 1, 10 * k + 2, pal.brickTerracotta);
+  vol.fineBox(5 * k + 1, 9 * k + 2, 4 * k + 2, 11 * k + 1, 10 * k + 1, 10 * k, pal.brickTerracotta);
+  vol.fineBox(7 * k, 10 * k + 2, 4 * k + 2, 10 * k - 1, 11 * k, 10 * k, pal.mossMid);
   stampShrineOfferings(vol, 8, 4, 10, pal);
 }
 
@@ -201,19 +241,46 @@ function sculptBluestoneFruitAltar(vol, pal) {
 }
 
 function sculptMossRoofPrayerPavilion(vol, pal) {
+  const k = vol.k;
   const bVy = vol.foundationVoxels;
   stampRuinBuildingSkirt(vol, 7, 7, 24, 24, pal);
-  // Open 4-post aged-timber forest prayer pavilion + thick moss-carpeted hipped stone-tile roof
+  // Open 4-post aged-timber forest prayer pavilion + balustrade + corbel brackets + moss hipped roof
   vol.box(8, bVy, 8, 23, bVy + 1, 23, pal.stoneMid);
-  for (const [px, pz] of [[9, 9], [22, 9], [9, 22], [22, 22]]) {
-    vol.box(px, bVy + 1, pz, px + 1, bVy + 13, pz + 1, pal.timberDark);
+  for (const [px, pz] of [[9, 9], [21, 9], [9, 21], [21, 21]]) {
+    vol.box(px - 1, bVy + 2, pz - 1, px + 2, bVy + 2, pz + 2, pal.stoneDark);
+    vol.box(px, bVy + 2, pz, px + 1, bVy + 13, pz + 1, pal.timberDark);
+    // Corbeled wooden eave brackets crowning each pillar
+    vol.fineBox((px - 1) * k, (bVy + 12) * k, pz * k, (px + 3) * k - 1, (bVy + 13) * k + 1, (pz + 2) * k - 1, pal.timberAged);
+    vol.fineBox(px * k, (bVy + 12) * k, (pz - 1) * k, (px + 2) * k - 1, (bVy + 13) * k + 1, (pz + 3) * k - 1, pal.timberAged);
   }
-  // Low timber benches & central stone incense table + wooden prayer plaques & glowing paper lanterns
-  vol.box(9, bVy + 2, 11, 10, bVy + 3, 20, pal.timberAged);
-  vol.box(21, bVy + 2, 11, 22, bVy + 3, 20, pal.timberAged);
+  // Carved timber perimeter balustrade & vertical balusters along West, East, and North sides
+  vol.fineBox(9 * k, (bVy + 5) * k, 9 * k, 10 * k + 1, (bVy + 5) * k + 1, 22 * k + 1, pal.timberDark);
+  vol.fineBox(21 * k, (bVy + 5) * k, 9 * k, 22 * k + 1, (bVy + 5) * k + 1, 22 * k + 1, pal.timberDark);
+  vol.fineBox(9 * k, (bVy + 5) * k, 9 * k, 22 * k + 1, (bVy + 5) * k + 1, 10 * k + 1, pal.timberDark);
+  for (let bz = 11; bz <= 20; bz += 2) {
+    vol.fineBox(9 * k + 1, (bVy + 2) * k, bz * k, 9 * k + 2, (bVy + 5) * k - 1, bz * k + 1, pal.timberAged);
+    vol.fineBox(21 * k + 1, (bVy + 2) * k, bz * k, 21 * k + 2, (bVy + 5) * k - 1, bz * k + 1, pal.timberAged);
+  }
+  for (let bx = 11; bx <= 20; bx += 2) {
+    vol.fineBox(bx * k, (bVy + 2) * k, 9 * k + 1, bx * k + 1, (bVy + 5) * k - 1, 9 * k + 2, pal.timberAged);
+  }
+  // Timber ring-beam & hanging wooden prayer plaques along North beam
+  vol.box(8, bVy + 13, 8, 23, bVy + 13, 9, pal.timberDark);
+  vol.box(8, bVy + 13, 22, 23, bVy + 13, 23, pal.timberDark);
+  vol.box(8, bVy + 13, 9, 9, bVy + 13, 22, pal.timberDark);
+  vol.box(22, bVy + 13, 9, 23, bVy + 13, 22, pal.timberDark);
+  for (const qx of [12, 14, 17, 19]) {
+    vol.fineBox(qx * k, (bVy + 12) * k, 9 * k, qx * k + 1, (bVy + 13) * k - 1, 9 * k + 1, pal.ribbonCrimson);
+    vol.fineBox(qx * k, (bVy + 10) * k + 1, 9 * k, qx * k + 2, (bVy + 12) * k - 1, 9 * k + 1, pal.sandstoneWarm);
+  }
+  // Low timber benches & central carved stone incense table
+  vol.box(10, bVy + 2, 12, 11, bVy + 3, 19, pal.timberAged);
+  vol.box(20, bVy + 2, 12, 21, bVy + 3, 19, pal.timberAged);
   vol.box(14, bVy + 2, 14, 17, bVy + 4, 17, pal.stonePale);
   stampShrineOfferings(vol, 15, bVy + 5, 15, pal);
 
+  // Stepped stone-tile & lush moss hipped roof with overhanging eaves & finial
+  vol.fineBox(6 * k + 1, (bVy + 14) * k - 1, 6 * k + 1, 25 * k, (bVy + 14) * k, 25 * k, pal.stoneDark);
   for (let layer = 0; layer < 6; layer += 1) {
     vol.box(
       7 + layer,
@@ -225,9 +292,10 @@ function sculptMossRoofPrayerPavilion(vol, pal) {
       layer >= 3 ? pal.mossLime : ((layer & 1) === 0 ? pal.mossDeep : pal.mossMid)
     );
   }
-  for (const lx of [12, 19]) {
-    vol.set(lx, bVy + 13, 22, pal.ribbonCrimson);
-    vol.set(lx, bVy + 12, 22, pal.candleGlow, MAT_EMISSIVE);
+  vol.box(15, bVy + 20, 15, 16, bVy + 21, 16, pal.brassTarnished);
+  for (const [lx, lz] of [[12, 22], [19, 22], [12, 9], [19, 9]]) {
+    vol.set(lx, bVy + 12, lz, pal.ribbonCrimson);
+    vol.set(lx, bVy + 11, lz, pal.candleGlow, MAT_EMISSIVE);
   }
 }
 

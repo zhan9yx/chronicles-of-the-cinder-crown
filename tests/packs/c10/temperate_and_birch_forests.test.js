@@ -1,9 +1,10 @@
 /**
  * @file tests/packs/c10/temperate_and_birch_forests.test.js
  * Contract, source hygiene, 4-level import isolation, discoveryMeta/i18n,
- * multi-stratum height & exposed pigment gradation, 3D 6-BFS zero-floating-voxel,
+ * V2 VoxelCraftKernel 26-neighbor Baked Vertex AO, multi-stratum height &
+ * exposed pigment gradation, 3D 6-BFS zero-floating-voxel, LOD0/1/2 downsampling,
  * WorldContentRegistry integration, and zero-leak ResourceScope lifecycle tests
- * for Wave 8 Round C10 Subagent 1/10 (`pack_c10_temperate_and_birch_forests`).
+ * for Wave 8 Round C10 / R1-02 (`pack_c10_temperate_and_birch_forests`).
  */
 
 import test from 'node:test';
@@ -148,7 +149,6 @@ test('pack_c10_temperate_and_birch_forests passes AssetPackContract, i18n, disco
     assert.deepEqual(entry.pivot, { x: 0, y: 0, z: 0 });
     assert.equal(Object.is(entry.bounds.min.y, 0), true, `${entry.id} bounds.min.y must be 0`);
 
-    // Copy & De-AI naming gates
     assert.match(entry.name, /^[\u4e00-\u9fff]{2,6}$/, `${entry.id} name "${entry.name}" must be 2-6 pure Hanzi`);
     assert.ok(
       entry.lore.length >= 25 && entry.lore.length <= 60,
@@ -159,18 +159,15 @@ test('pack_c10_temperate_and_birch_forests passes AssetPackContract, i18n, disco
     assert.equal(SMOOTH_WORD_RE.test(entry.id), false, `Smooth word in id ${entry.id}`);
     assert.equal(SMOOTH_WORD_RE.test(entry.nameEn), false, `Smooth word in nameEn ${entry.nameEn}`);
 
-    // Top-level i18n keys
     const expectedNameKey = `pack.c10.flora.${entry.id}.name`;
     const expectedLoreKey = `pack.c10.flora.${entry.id}.lore`;
     assert.equal(entry.i18nKey, expectedNameKey);
     assert.equal(entry.i18nLoreKey, expectedLoreKey);
 
-    // IconRecipe prefix & fields
     assert.equal(entry.iconRecipe.recipeId, `icon_${entry.id}`);
     assert.ok(entry.iconRecipe.recipeId.startsWith('icon_c10_bir_'));
     assert.equal(entry.iconRecipe.assetId, entry.id);
 
-    // Budget checks
     const b = entry.budget;
     assert.equal(b.category, 'flora');
     assert.equal(b.maxPrimitives, ASSET_BUDGETS.flora.maxPrimitives);
@@ -180,10 +177,14 @@ test('pack_c10_temperate_and_birch_forests passes AssetPackContract, i18n, disco
     assert.equal(b.maxDrawCalls, 1);
     assert.equal(b.declaredDrawCalls, 1);
     assert.equal(b.instanced, true);
+    if (entry.floraStratum === 'tall_canopy_tree') {
+      assert.ok(b.voxelSizeMeters >= 0.035 && b.voxelSizeMeters <= 0.052);
+    } else {
+      assert.ok(b.voxelSizeMeters >= 0.018 && b.voxelSizeMeters <= 0.035);
+    }
     assert.equal(b.usesSmoothPrimitives, false);
     assert.deepEqual(b.geometryPrimitives, ['greedy_voxel_quads', 'stepped_micro_voxel_boxes']);
 
-    // discoveryMeta validation
     const dm = entry.discoveryMeta;
     assert.ok(dm && typeof dm === 'object', `${entry.id} missing discoveryMeta`);
     const dmCheck = validateAssetDiscoveryMeta(dm);
@@ -215,6 +216,7 @@ test('strict 4-level import isolation, zero smooth primitives, zero middle-dots,
   const allowedResolvedTargets = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
     ...jsFiles.map((f) => `src/content/packs/flora/temperate_and_birch_forests/${f}`),
   ]);
 
@@ -299,7 +301,7 @@ test('WorldContentRegistry integration and BiomeAndLandformBase methods work det
   assert.equal(loaded.disposed, true);
 });
 
-test('all 36 flora entries satisfy multi-scale height tiers, exposed color gradation, 3D 6-BFS zero floating voxels, and leak-free ResourceScope disposal', () => {
+test('all 36 flora entries satisfy V2 Baked AO, 600-4800v golden band, multi-scale height tiers, exposed color gradation, 3D 6-BFS zero floating voxels, and leak-free ResourceScope disposal', () => {
   const batchScope = new ResourceScope('c10_birch_batch_scope');
   const batchHandles = [];
 
@@ -330,26 +332,30 @@ test('all 36 flora entries satisfy multi-scale height tiers, exposed color grada
     const singleScope = new ResourceScope(`scope_${entry.id}`);
     const handle = entry.buildVisual({
       scope: singleScope,
+      lodLevel: 0,
       variantSeed: 303,
       polityId: 'concord_emerald_bough',
       prosperityState: 'flourishing',
     });
 
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(handle.stats.hasBakedAO, true);
     assert.equal(handle.disposed, false);
 
     const obj = handle.object3D;
+    assert.equal(obj.craftTier, 'v2_sculpted');
+    assert.ok(Array.isArray(obj.buffers) && obj.buffers.length === 1);
+    assert.ok(Array.isArray(obj.children) && obj.children.length === 1);
     assert.equal(obj.drawCalls, 1);
     assert.equal(obj.materialKey, 'voxel_flora_foliage_instanced');
     assert.equal(Object.is(obj.bounds.min.y, 0), true);
     assert.deepEqual(obj.bounds, entry.bounds);
 
-    // 3D 6-BFS zero floating voxel verification
     assert.equal(obj.floatingVoxelAudit.floatingVoxelCount, 0, `${entry.id} has floating voxels`);
     assert.equal(obj.floatingVoxelAudit.ok, true, `${entry.id} 6-BFS grounded check failed`);
     assert.equal(handle.stats.floatingVoxelCount, 0);
 
-    // Exposed outer-quad pigment gradation gate
     const minExposedShades = idx < 12 ? 12 : 10;
     assert.ok(
       obj.exposedColorCount >= minExposedShades,
@@ -357,19 +363,26 @@ test('all 36 flora entries satisfy multi-scale height tiers, exposed color grada
     );
     assert.equal(obj.distinctColorCount, obj.exposedColorCount);
 
-    // Shadow casting rule & LOD0/LOD1 budget integrity
     assert.equal(obj.castShadow, idx < 12);
     assert.equal(obj.lod0.primitiveCount, entry.budget.declaredPrimitives);
-    assert.equal(obj.lod0.vertexCount, entry.budget.declaredVertices);
-    assert.ok(obj.lod0.vertexCount <= 2400, `${entry.id} vertexCount (${obj.lod0.vertexCount}) exceeds 2400`);
+    assert.ok(
+      obj.lod0.vertexCount >= 600 && obj.lod0.vertexCount <= 4800,
+      `${entry.id} vertexCount (${obj.lod0.vertexCount}) must fall in V2 golden band [600, 4800]`
+    );
+    assert.equal(
+      entry.budget.declaredVertices,
+      Math.min(obj.lod0.vertexCount, ASSET_BUDGETS.flora.maxVertices)
+    );
+    assert.ok(obj.lod0.indices instanceof Uint16Array || obj.lod0.indices instanceof Uint32Array);
     assert.ok(obj.lod1.primitiveCount < obj.lod0.primitiveCount);
     assert.ok(obj.lod1.vertexCount < obj.lod0.vertexCount);
     assert.equal(Object.is(obj.lod1.bounds.min.y, 0), true);
 
-    // Explicit handle.dispose() cleans up ResourceScope activeHandles immediately
     assert.equal(singleScope.getStats().activeHandles, 1);
     handle.dispose();
     assert.equal(handle.disposed, true);
+    assert.equal(obj.buffers.length, 0);
+    assert.equal(obj.children.length, 0);
     assert.equal(obj.lod0.attributes, null);
     assert.equal(obj.lod1.attributes, null);
     assert.equal(obj.instanceTemplate.instanceMatrices, null);

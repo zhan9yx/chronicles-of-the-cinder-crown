@@ -173,6 +173,7 @@ test('all JS files in ranch_livestock_pets_and_coops pass source hygiene, 4-leve
   const allowedShared = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
   ]);
 
   for (const absFile of files) {
@@ -227,6 +228,19 @@ test('all 36 micro-voxel sculpts build grounded y=0 meshes with 0 floating 6-BFS
     });
 
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(handle.stats.hasBakedAO, true);
+    assert.ok(
+      handle.stats.vertexCount >= 1650 && handle.stats.vertexCount <= 4600,
+      `${entry.id} vertexCount (${handle.stats.vertexCount}) must be in [1650, 4600]`
+    );
+    assert.ok(
+      entry.budget.voxelSizeMeters >= 0.018 && entry.budget.voxelSizeMeters <= 0.052,
+      `${entry.id} voxelSizeMeters (${entry.budget.voxelSizeMeters}) must be in [0.018, 0.052]`
+    );
+    if (entry.creatureMeta) {
+      assert.equal(entry.creatureMeta.voxelSizeMeters, entry.budget.voxelSizeMeters);
+    }
     assert.equal(handle.disposed, false);
     assert.equal(handle.stats.prunedFloatingVoxelCount, 0, `${entry.id} had floating voxels`);
     assert.equal(handle.bounds.min.y, 0, `${entry.id} bounds.min.y must be 0`);

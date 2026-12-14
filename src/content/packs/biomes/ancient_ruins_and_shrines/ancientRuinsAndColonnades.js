@@ -19,30 +19,49 @@ import {
 } from './ruinVoxelEngine.js';
 
 function sculptBrokenPillarColonnade(vol, pal) {
+  const k = vol.k;
   stampWildernessRuinGround(vol, 13, 13, 10, 9, pal, 11);
-  // Broken stepped stylobate + 6 fluted columns of varying fractured heights + ivy-draped architrave
-  vol.box(5, 1, 7, 21, 2, 19, (vx, _y, vz) => (((vx + vz) % 4 === 0) ? pal.mossMid : pal.stoneMid));
+  // Clean 2-stepped Doric stylobate platform + mossy corners + fallen fluted column drum
+  vol.box(5, 1, 7, 21, 1, 19, pal.stoneDark);
+  vol.box(6, 2, 8, 20, 2, 18, pal.stoneMid);
+  vol.box(5, 1, 7, 8, 2, 10, pal.mossMid);
+  vol.box(18, 1, 16, 21, 2, 19, pal.mossDeep);
   for (const [cx, cz, h] of [
     [7, 9, 15], [13, 9, 15], [19, 9, 9],
     [7, 17, 11], [13, 17, 7], [19, 17, 13],
   ]) {
     stampBrokenFlutedPillar(vol, cx, cz, 2, h, pal);
   }
+  // Profiled Doric architrave & triglyph frieze beam spanning north intact columns + draping ivy
   vol.box(6, 15, 8, 15, 16, 10, pal.stonePale);
-  vol.box(8, 14, 10, 12, 16, 10, pal.ivyLeaf);
+  vol.fineBox(6 * k, 16 * k, 8 * k - 1, 15 * k + k - 1, 16 * k + 1, 10 * k + k, pal.sandstoneWarm);
+  vol.box(8, 13, 10, 11, 16, 10, pal.ivyLeaf);
+  // Fallen fluted column drum resting diagonally on stylobate
+  vol.fineBox(14 * k, 3 * k, 12 * k, 17 * k + 2, 4 * k + 1, 14 * k - 1, pal.stonePale);
   vol.set(17, 3, 13, pal.crystalGlow, MAT_EMISSIVE);
 }
 
 function sculptVineBrokenBelfry(vol, pal) {
+  const k = vol.k;
   const bVy = vol.foundationVoxels;
   stampRuinBuildingSkirt(vol, 7, 7, 26, 26, pal);
   stampRuinedMasonryShell(vol, 8, bVy, 8, 25, bVy + 24, 25, pal, { wallThick: 2, jaggedTop: true });
-  // Collapsed North-East upper corner & verdigris bronze bell hung from oak yoke beam
-  vol.box(19, bVy + 20, 7, 26, bVy + 25, 14, 0);
-  vol.box(9, bVy + 19, 16, 23, bVy + 19, 17, pal.timberDark);
-  vol.box(15, bVy + 15, 15, 18, bVy + 18, 18, pal.bronzeVerdigris);
-  // Cascading ivy & blossoms along West & South walls
+  // Open arched bell-chamber louvers on all 4 upper walls + collapsed NE corner exposing hanging bell!
+  vol.box(13, bVy + 14, 8, 20, bVy + 21, 9, 0);
+  vol.box(13, bVy + 14, 24, 20, bVy + 21, 25, 0);
+  vol.box(8, bVy + 14, 13, 9, bVy + 21, 20, 0);
+  vol.box(24, bVy + 14, 13, 25, bVy + 21, 20, 0);
+  vol.box(18, bVy + 18, 7, 26, bVy + 25, 15, 0);
+  // Heavy oak cross-yoke beam + forged iron hanger + flared verdigris bronze bell & golden clapper
+  vol.box(9, bVy + 20, 16, 24, bVy + 21, 17, pal.timberDark);
+  vol.fineBox(16 * k, (bVy + 18) * k, 16 * k, 17 * k + 1, (bVy + 20) * k - 1, 17 * k + 1, pal.ironRusted);
+  vol.fineBox(15 * k, (bVy + 15) * k, 15 * k, 18 * k + 1, (bVy + 18) * k - 1, 18 * k + 1, pal.bronzeVerdigris);
+  vol.fineBox(14 * k + 1, (bVy + 14) * k, 14 * k + 1, 19 * k, (bVy + 15) * k - 1, 19 * k, pal.bronzeVerdigris);
+  vol.fineClear(15 * k + 1, (bVy + 14) * k, 15 * k + 1, 18 * k, (bVy + 15) * k, 18 * k);
+  vol.fineBox(16 * k + 1, (bVy + 13) * k + 1, 16 * k + 1, 17 * k, (bVy + 15) * k + 1, 17 * k, pal.brassTarnished);
+  // Cascading climbing ivy & wildflowers along West & South walls
   vol.box(7, bVy + 3, 12, 7, bVy + 18, 15, pal.ivyLeaf);
+  vol.box(11, bVy + 10, 26, 13, bVy + 21, 26, pal.ivyLeaf);
   vol.set(7, bVy + 10, 14, pal.flowerGold);
   vol.set(7, bVy + 14, 13, pal.flowerViolet);
   carveRuinedPortal(vol, 25, 2, 16, bVy, pal, 1);
@@ -52,11 +71,10 @@ function sculptHalfCollapsedCloister(vol, pal) {
   const bVy = vol.foundationVoxels;
   stampRuinBuildingSkirt(vol, 6, 7, 31, 26, pal);
   stampRuinedMasonryShell(vol, 7, bVy, 8, 30, bVy + 16, 25, pal, { wallThick: 2, jaggedTop: true });
-  // Partially collapsed Eastern vault revealing terracotta voussoir ribs & fallen rubble
+  // Partially collapsed Eastern vault revealing clean terracotta voussoir ribs & fallen rubble
   vol.box(21, bVy + 9, 10, 31, bVy + 17, 23, 0);
-  vol.box(10, bVy + 15, 10, 20, bVy + 17, 23, (vx, _y, vz) =>
-    ((vx + vz) % 3 === 0 ? pal.mossMid : pal.brickTerracotta)
-  );
+  vol.box(10, bVy + 15, 10, 20, bVy + 16, 23, pal.brickTerracotta);
+  vol.box(12, bVy + 17, 11, 18, bVy + 17, 22, pal.mossMid);
   vol.box(23, bVy, 13, 27, bVy + 2, 19, pal.stoneMid);
   vol.set(25, bVy + 3, 16, pal.flowerGold);
   carveRuinedPortal(vol, 25, 2, 15, bVy, pal, 1);
@@ -64,14 +82,13 @@ function sculptHalfCollapsedCloister(vol, pal) {
 
 function sculptWeatheredReliefWall(vol, pal) {
   stampWildernessRuinGround(vol, 13, 11, 10, 7, pal, 14);
-  // Thick ancient mural wall with stepped broken skyline + inlaid brass/lapis star relief
-  vol.box(4, 1, 9, 22, 13, 12, (vx, vy, vz) => {
-    if (vy >= 10 && ((vx * 3 + vz) % 5 <= 1)) return 0;
-    const h = hashRuin3(vx, vy, vz, 14);
-    if (h % 8 === 0) return pal.crackShadow;
-    if (vy <= 3 && (h & 1) === 0) return pal.mossMid;
-    return (h & 1) === 0 ? pal.stonePale : pal.stoneMid;
-  });
+  // Clean stratified mural wall with stepped broken skyline + inlaid brass/crystal star bas-relief
+  vol.box(4, 1, 9, 22, 2, 12, pal.mossDeep);
+  vol.box(4, 3, 9, 22, 6, 12, pal.stoneMid);
+  vol.box(4, 7, 9, 22, 10, 12, pal.stonePale);
+  vol.box(6, 11, 9, 19, 12, 12, pal.stoneMid);
+  vol.box(9, 13, 9, 15, 13, 12, pal.stonePale);
+  vol.box(14, 6, 12, 15, 11, 12, pal.crackShadow);
   // First-Age astral bas-relief on South face (z=12)
   vol.box(9, 5, 12, 17, 9, 12, pal.sandstoneWarm);
   vol.box(12, 6, 12, 14, 8, 12, pal.brassTarnished);
@@ -82,31 +99,34 @@ function sculptWeatheredReliefWall(vol, pal) {
 
 function sculptMossySacredAltar(vol, pal) {
   stampWildernessRuinGround(vol, 12, 12, 9, 9, pal, 15);
-  // Three-stepped octagonal moss-draped stone altar + central rainwater font
-  for (const [vy, r] of [[1, 7], [2, 5], [3, 4]]) {
-    for (let dz = -r; dz <= r; dz += 1) {
-      for (let dx = -r; dx <= r; dx += 1) {
-        if (Math.abs(dx) + Math.abs(dz) > r + Math.floor(r * 0.45)) continue;
-        const h = hashRuin3(12 + dx, vy, 12 + dz, 15) % 4;
-        vol.set(12 + dx, vy, 12 + dz, h === 0 ? pal.mossDeep : h === 1 ? pal.mossLime : pal.stoneMid);
-      }
-    }
-  }
+  // Clean three-stepped octagonal moss-draped stone altar + central rainwater font
+  vol.box(6, 1, 5, 18, 1, 19, pal.mossDeep);
+  vol.box(5, 1, 6, 19, 1, 18, pal.stoneDark);
+  vol.box(7, 2, 7, 17, 2, 17, pal.mossMid);
+  vol.box(8, 3, 8, 16, 3, 16, pal.stoneMid);
+  vol.box(8, 3, 15, 11, 3, 16, pal.mossLime);
   vol.box(10, 4, 10, 14, 5, 14, pal.stonePale);
   vol.box(11, 5, 11, 13, 5, 13, pal.waterClear);
   vol.set(12, 5, 12, pal.crystalGlow, MAT_EMISSIVE);
 }
 
 function sculptHalfSunkenStoneGate(vol, pal) {
+  const k = vol.k;
   stampWildernessRuinGround(vol, 13, 11, 10, 7, pal, 16);
-  // Marsh water seep at base + tilted half-submerged monolithic trilithon portal
+  // Marsh water seep around sunken threshold + chamfered monolithic jamb piers & rune-carved lintel
   vol.box(7, 1, 8, 19, 1, 14, pal.waterClear);
   vol.box(6, 1, 10, 9, 13, 12, pal.stoneDark);
   vol.box(17, 1, 10, 20, 12, 12, pal.stoneMid);
-  vol.box(5, 12, 9, 21, 15, 13, (vx, vy) => (vy === 15 ? pal.mossMid : ((vx & 1) === 0 ? pal.stonePale : pal.sandstoneWarm)));
+  // Fine inner jamb chamfers & sunken lintel inscription frieze
+  vol.fineClear(9 * k - 1, 2 * k, 12 * k, 9 * k + k - 1, 12 * k - 1, 13 * k - 1);
+  vol.fineClear(17 * k, 2 * k, 12 * k, 17 * k + 1, 12 * k - 1, 13 * k - 1);
+  vol.box(5, 12, 9, 21, 14, 13, pal.stonePale);
+  vol.box(6, 15, 9, 19, 15, 13, pal.mossMid);
+  vol.fineBox(5 * k, 12 * k, 9 * k - 1, 22 * k - 1, 12 * k + 2, 13 * k + k, pal.sandstoneWarm);
   vol.box(11, 13, 13, 15, 14, 13, pal.bronzeVerdigris);
   vol.set(13, 13, 13, pal.crystalGlow, MAT_EMISSIVE);
   vol.box(6, 2, 13, 7, 11, 13, pal.ivyLeaf);
+  vol.box(19, 2, 13, 20, 8, 13, pal.mossLime);
 }
 
 function sculptFallenSwordObelisk(vol, pal) {
@@ -123,16 +143,16 @@ function sculptFallenSwordObelisk(vol, pal) {
 
 function sculptBrokenCheckerPavement(vol, pal) {
   stampWildernessRuinGround(vol, 12, 12, 9, 9, pal, 18);
-  for (let dz = -6; dz <= 6; dz += 1) {
-    for (let dx = -6; dx <= 6; dx += 1) {
-      const h = hashRuin3(12 + dx, 1, 12 + dz, 18);
-      if (h % 7 === 0) {
-        vol.set(12 + dx, 1, 12 + dz, pal.mossLime);
-        if (h % 14 === 0) vol.set(12 + dx, 2, 12 + dz, pal.flowerAppleRed ?? pal.fruitAppleRed);
-        continue;
+  for (let bz = 0; bz < 4; bz += 1) {
+    for (let bx = 0; bx < 4; bx += 1) {
+      const x0 = 6 + bx * 3;
+      const z0 = 6 + bz * 3;
+      if (bx === 2 && bz === 2) {
+        vol.box(x0, 1, z0, x0 + 2, 1, z0 + 2, pal.mossLime);
+        vol.set(x0 + 1, 2, z0 + 1, pal.fruitAppleRed);
+      } else {
+        vol.box(x0, 1, z0, x0 + 2, 1, z0 + 2, ((bx + bz) & 1) === 0 ? pal.shellIvory : pal.stoneBasalt);
       }
-      const checker = (((dx + 6) >> 1) + ((dz + 6) >> 1)) & 1;
-      vol.set(12 + dx, 1, 12 + dz, checker === 0 ? pal.shellIvory : pal.stoneBasalt);
     }
   }
   // Half-broken carved stone gaming pedestal & fallen knight piece
@@ -173,20 +193,16 @@ function sculptCrackedMosaicCourt(vol, pal) {
 
 function sculptAncientTheaterTiers(vol, pal) {
   stampWildernessRuinGround(vol, 14, 13, 11, 10, pal, 21);
-  // Stepped semicircular amphitheater stone seating tiers embracing sunken orchestra floor
-  for (let tier = 0; tier < 4; tier += 1) {
-    const rOuter = 10 - tier * 2;
-    const vy = 4 - tier;
-    for (let dz = -rOuter; dz <= 2; dz += 1) {
-      for (let dx = -rOuter; dx <= rOuter; dx += 1) {
-        const d = Math.abs(dx) + Math.abs(dz);
-        if (d >= rOuter - 1 && d <= rOuter + 2) {
-          const h = hashRuin3(14 + dx, vy, 13 + dz, 21) % 5;
-          vol.box(14 + dx, 1, 13 + dz, 14 + dx, vy, 13 + dz, h === 0 ? pal.mossMid : pal.stonePale);
-        }
-      }
-    }
-  }
+  // Clean stepped amphitheater stone seating tiers embracing sunken orchestra floor
+  vol.box(4, 1, 4, 24, 4, 7, pal.stonePale);
+  vol.box(4, 1, 7, 7, 4, 15, pal.stonePale);
+  vol.box(21, 1, 7, 24, 4, 15, pal.stonePale);
+  vol.box(6, 1, 7, 22, 3, 9, pal.stoneMid);
+  vol.box(7, 1, 9, 9, 3, 15, pal.stoneMid);
+  vol.box(19, 1, 9, 21, 3, 15, pal.stoneMid);
+  vol.box(8, 1, 9, 20, 2, 11, pal.sandstoneWarm);
+  vol.box(5, 4, 5, 9, 4, 6, pal.mossMid);
+  vol.box(19, 4, 5, 23, 4, 6, pal.mossLime);
   // Toppled proscenium column across stage front
   vol.box(9, 1, 17, 18, 2, 18, pal.stoneMid);
   vol.set(14, 1, 14, pal.stonePale);

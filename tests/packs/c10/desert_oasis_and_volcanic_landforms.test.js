@@ -255,6 +255,7 @@ test('2. Source hygiene & 4-level relative import isolation: auditPackJsSource r
   const allowedExternalTargets = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
   ]);
 
   const smoothWordRegex = /\b(SphereGeometry|CylinderGeometry|ConeGeometry|CapsuleGeometry|TorusGeometry|RingGeometry|CircleGeometry|sphere|cylinder|cone|torus|capsule|ring|circle|tube)\b/;
@@ -419,6 +420,8 @@ test('5. buildVisual(ctx) verifies buffers.length === 1, distinctColors >= 12, 6
     handles.push(handle);
 
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(handle.object3D.stats.hasBakedAO, true);
     assert.equal(handle.disposed, false);
     assert.ok(Array.isArray(handle.buffers));
     assert.equal(handle.buffers.length, 1, `${entry.id} must merge into single vertex-colored buffer`);
