@@ -38,6 +38,241 @@ export const INPUT_CONTEXT_ORDER = Object.freeze([
   'EXPLORATION',
 ]);
 
+/**
+ * Extended W6-A3 / Astra §6.6 priority tiers (strict superset of InputContextPriority).
+ */
+export const EXTENDED_INPUT_CONTEXT_PRIORITY = Object.freeze({
+  EXPLORATION: InputContextPriority.EXPLORATION,
+  MOUNTED: InputContextPriority.MOUNTED,
+  VEHICLE_SHIP: InputContextPriority.VEHICLE_SHIP,
+  PLANNING: 720,
+  COMBAT: InputContextPriority.COMBAT,
+  COMBAT_TARGETING: InputContextPriority.COMBAT_TARGETING,
+  PLACEMENT_OR_FARM: 850,
+  BUILD_PLACEMENT: 850,
+  CUTSCENE_DIALOGUE: InputContextPriority.CUTSCENE_DIALOGUE,
+  REACTION_PROMPT: 950,
+  MODAL_UI: InputContextPriority.MODAL_UI,
+  REBIND_CAPTURE: 1100,
+  TEXT_ENTRY: 1200,
+});
+
+/**
+ * Frozen Astra V20 5-State PC interaction states.
+ */
+export const PC_INPUT_STATES = Object.freeze({
+  EXPLORATION: 'EXPLORATION',
+  COMBAT_TURN: 'COMBAT_TURN',
+  DIALOGUE: 'DIALOGUE',
+  MODAL_UI: 'MODAL_UI',
+  PLACEMENT_OR_FARM: 'PLACEMENT_OR_FARM',
+});
+
+export const PC_INPUT_STATE_ORDER = Object.freeze([
+  PC_INPUT_STATES.MODAL_UI,
+  PC_INPUT_STATES.DIALOGUE,
+  PC_INPUT_STATES.PLACEMENT_OR_FARM,
+  PC_INPUT_STATES.COMBAT_TURN,
+  PC_INPUT_STATES.EXPLORATION,
+]);
+
+/**
+ * Orthogonal runtime mode enums (Astra §6.6):
+ * CameraMode (how the player looks), SimulationMode (whether world advances),
+ * and EncounterMode (whether turn-based combat arbitration is active) are strictly decoupled.
+ */
+export const CAMERA_MODES = Object.freeze({
+  CLOSE_EXPLORE: 'close_explore',
+  STANDARD_EXPLORE: 'standard_explore',
+  TACTICAL_OBSERVE: 'tactical_observe',
+  OVERHEAD_TACTICAL: 'overhead_tactical',
+  DIALOGUE: 'dialogue',
+  PLACEMENT: 'placement',
+});
+
+export const SIMULATION_MODES = Object.freeze({
+  REALTIME: 'realtime',
+  PLANNING_PAUSE: 'planning_pause',
+  MENU_PAUSE: 'menu_pause',
+});
+
+export const ENCOUNTER_MODES = Object.freeze({
+  FREE_ROAM: 'free_roam',
+  COMBAT_TURN: 'combat_turn',
+});
+
+export const PC_INPUT_STATE_META = Object.freeze({
+  [PC_INPUT_STATES.EXPLORATION]: Object.freeze({
+    id: PC_INPUT_STATES.EXPLORATION,
+    i18nKey: 'input.state.exploration',
+    label: '自由探索',
+    defaultPriority: EXTENDED_INPUT_CONTEXT_PRIORITY.EXPLORATION,
+    defaultBlocking: false,
+    capabilities: Object.freeze({
+      orbit: true,
+      pan: true,
+      zoom: true,
+      highlight: true,
+      moveWorld: true,
+      cameraPanWASD: false,
+    }),
+  }),
+  [PC_INPUT_STATES.COMBAT_TURN]: Object.freeze({
+    id: PC_INPUT_STATES.COMBAT_TURN,
+    i18nKey: 'input.state.combatTurn',
+    label: '战术回合',
+    defaultPriority: EXTENDED_INPUT_CONTEXT_PRIORITY.COMBAT,
+    defaultBlocking: true,
+    capabilities: Object.freeze({
+      orbit: true,
+      pan: true,
+      zoom: true,
+      highlight: true,
+      moveWorld: false,
+      cameraPanWASD: true,
+    }),
+  }),
+  [PC_INPUT_STATES.DIALOGUE]: Object.freeze({
+    id: PC_INPUT_STATES.DIALOGUE,
+    i18nKey: 'input.state.dialogue',
+    label: '剧情对话',
+    defaultPriority: EXTENDED_INPUT_CONTEXT_PRIORITY.CUTSCENE_DIALOGUE,
+    defaultBlocking: true,
+    capabilities: Object.freeze({
+      orbit: false,
+      pan: false,
+      zoom: false,
+      highlight: false,
+      moveWorld: false,
+      cameraPanWASD: false,
+    }),
+  }),
+  [PC_INPUT_STATES.MODAL_UI]: Object.freeze({
+    id: PC_INPUT_STATES.MODAL_UI,
+    i18nKey: 'input.state.modalUi',
+    label: '界面弹窗',
+    defaultPriority: EXTENDED_INPUT_CONTEXT_PRIORITY.MODAL_UI,
+    defaultBlocking: true,
+    capabilities: Object.freeze({
+      orbit: false,
+      pan: false,
+      zoom: false,
+      highlight: false,
+      moveWorld: false,
+      cameraPanWASD: false,
+    }),
+  }),
+  [PC_INPUT_STATES.PLACEMENT_OR_FARM]: Object.freeze({
+    id: PC_INPUT_STATES.PLACEMENT_OR_FARM,
+    i18nKey: 'input.state.placementOrFarm',
+    label: '建造与农耕',
+    defaultPriority: EXTENDED_INPUT_CONTEXT_PRIORITY.PLACEMENT_OR_FARM,
+    defaultBlocking: true,
+    capabilities: Object.freeze({
+      orbit: true,
+      pan: true,
+      zoom: true,
+      highlight: true,
+      moveWorld: false,
+      cameraPanWASD: true,
+    }),
+  }),
+});
+
+/**
+ * Map any active InputContext (explicit `pcState`, priority tier, or legacy context ID)
+ * seamlessly into one of the 5 frozen PC input states.
+ *
+ * @param {object | null | undefined} context
+ * @returns {'EXPLORATION' | 'COMBAT_TURN' | 'DIALOGUE' | 'MODAL_UI' | 'PLACEMENT_OR_FARM'}
+ */
+export function resolveContextPcState(context) {
+  if (!context || typeof context !== 'object') {
+    return PC_INPUT_STATES.EXPLORATION;
+  }
+
+  if (typeof context.pcState === 'string' && PC_INPUT_STATES[context.pcState]) {
+    return PC_INPUT_STATES[context.pcState];
+  }
+
+  const priority = Number.isFinite(context.priority) ? context.priority : InputContextPriority.EXPLORATION;
+  const idLower = typeof context.id === 'string' ? context.id.toLowerCase() : '';
+
+  if (priority >= InputContextPriority.MODAL_UI || idLower.includes('modal') || idLower.includes('rebind')) {
+    return PC_INPUT_STATES.MODAL_UI;
+  }
+  if (
+    priority === EXTENDED_INPUT_CONTEXT_PRIORITY.REACTION_PROMPT ||
+    idLower.includes('reaction')
+  ) {
+    return PC_INPUT_STATES.COMBAT_TURN;
+  }
+  if (
+    priority >= InputContextPriority.CUTSCENE_DIALOGUE ||
+    idLower.includes('dialogue') ||
+    idLower.includes('cutscene')
+  ) {
+    return PC_INPUT_STATES.DIALOGUE;
+  }
+  if (
+    priority === EXTENDED_INPUT_CONTEXT_PRIORITY.PLACEMENT_OR_FARM ||
+    idLower.includes('placement') ||
+    idLower.includes('build') ||
+    idLower.includes('farm') ||
+    idLower.includes('shop_edit')
+  ) {
+    return PC_INPUT_STATES.PLACEMENT_OR_FARM;
+  }
+  if (
+    priority >= InputContextPriority.COMBAT ||
+    idLower.includes('combat')
+  ) {
+    return PC_INPUT_STATES.COMBAT_TURN;
+  }
+  return PC_INPUT_STATES.EXPLORATION;
+}
+
+/**
+ * Resolve fine-grained gameplay sub-mode (mounted, aerial_flight, vehicle_ship, planning,
+ * combat_targeting, reaction_prompt, etc.) from an active InputContext.
+ */
+export function resolveContextSubMode(context) {
+  if (!context || typeof context !== 'object') {
+    return 'exploration';
+  }
+  if (typeof context.subMode === 'string' && context.subMode.trim().length > 0) {
+    return context.subMode.trim().toLowerCase();
+  }
+
+  const priority = Number.isFinite(context.priority) ? context.priority : InputContextPriority.EXPLORATION;
+  const idLower = typeof context.id === 'string' ? context.id.toLowerCase() : '';
+
+  if (idLower.includes('flight') || idLower.includes('aerial')) return 'aerial_flight';
+  if (priority >= InputContextPriority.MODAL_UI || idLower.includes('modal')) return 'modal_ui';
+  if (priority === EXTENDED_INPUT_CONTEXT_PRIORITY.REACTION_PROMPT || idLower.includes('reaction')) {
+    return 'reaction_prompt';
+  }
+  if (priority >= InputContextPriority.CUTSCENE_DIALOGUE || idLower.includes('dialogue')) return 'dialogue';
+  if (
+    priority === EXTENDED_INPUT_CONTEXT_PRIORITY.PLACEMENT_OR_FARM ||
+    idLower.includes('placement') ||
+    idLower.includes('farm') ||
+    idLower.includes('build')
+  ) {
+    return 'placement_or_farm';
+  }
+  if (priority >= InputContextPriority.COMBAT_TARGETING || idLower.includes('targeting')) {
+    return 'combat_targeting';
+  }
+  if (priority >= InputContextPriority.COMBAT || idLower.includes('combat')) return 'combat_turn';
+  if (priority === EXTENDED_INPUT_CONTEXT_PRIORITY.PLANNING || idLower.includes('planning')) return 'planning';
+  if (priority >= InputContextPriority.VEHICLE_SHIP || idLower.includes('ship') || idLower.includes('vessel')) {
+    return 'vehicle_ship';
+  }
+  if (priority >= InputContextPriority.MOUNTED || idLower.includes('mount')) return 'mounted';
+  return 'exploration';
+}
+
 function isNonEmptyString(value) {
   return typeof value === 'string' && value.trim().length > 0;
 }
@@ -493,6 +728,114 @@ export class InputContextStack {
     return this._entries.some(
       (e) => !e.released && e.blocking && e.priority > InputContextPriority.EXPLORATION
     );
+  }
+
+  /**
+   * Resolve the active canonical PC 5-state mode from the highest-priority active context.
+   *
+   * @returns {'EXPLORATION' | 'COMBAT_TURN' | 'DIALOGUE' | 'MODAL_UI' | 'PLACEMENT_OR_FARM'}
+   */
+  getActivePcState() {
+    const top = this.getTopContext();
+    return resolveContextPcState(top);
+  }
+
+  /**
+   * Resolve the active fine-grained sub-mode (e.g. exploration, mounted, aerial_flight,
+   * vehicle_ship, planning, combat_turn, combat_targeting, dialogue, modal_ui, placement_or_farm).
+   */
+  getActiveSubMode() {
+    const top = this.getTopContext();
+    return resolveContextSubMode(top);
+  }
+
+  /**
+   * Compute effective capabilities (`orbit`, `pan`, `zoom`, `highlight`, `moveWorld`, `cameraPanWASD`)
+   * for the currently active top context, honoring explicit `context.capabilities` overrides.
+   */
+  getActiveCapabilities() {
+    const top = this.getTopContext();
+    const state = resolveContextPcState(top);
+    const base = PC_INPUT_STATE_META[state]?.capabilities || PC_INPUT_STATE_META.EXPLORATION.capabilities;
+    if (top && top.capabilities && typeof top.capabilities === 'object') {
+      return Object.freeze({
+        orbit: top.capabilities.orbit !== undefined ? Boolean(top.capabilities.orbit) : base.orbit,
+        pan: top.capabilities.pan !== undefined ? Boolean(top.capabilities.pan) : base.pan,
+        zoom: top.capabilities.zoom !== undefined ? Boolean(top.capabilities.zoom) : base.zoom,
+        highlight: top.capabilities.highlight !== undefined ? Boolean(top.capabilities.highlight) : base.highlight,
+        moveWorld: top.capabilities.moveWorld !== undefined ? Boolean(top.capabilities.moveWorld) : base.moveWorld,
+        cameraPanWASD:
+          top.capabilities.cameraPanWASD !== undefined
+            ? Boolean(top.capabilities.cameraPanWASD)
+            : base.cameraPanWASD,
+      });
+    }
+    return base;
+  }
+
+  /**
+   * Check whether a specific interaction capability (`orbit`, `pan`, `zoom`, `highlight`,
+   * `moveWorld`, `cameraPanWASD`) is currently authorized by the active context.
+   */
+  isCapabilityAllowed(capabilityName) {
+    if (!isNonEmptyString(capabilityName)) return false;
+    const caps = this.getActiveCapabilities();
+    return Boolean(caps[capabilityName]);
+  }
+
+  /**
+   * Build a contract-compliant InputContext pre-configured with 5-state priority, blocking,
+   * subMode, and capability authorization.
+   */
+  createStateContext(pcState, options = {}) {
+    const canonicalState = PC_INPUT_STATES[pcState] || PC_INPUT_STATES.EXPLORATION;
+    const meta = PC_INPUT_STATE_META[canonicalState];
+    const subMode = typeof options.subMode === 'string' ? options.subMode.trim().toLowerCase() : null;
+
+    let defaultPriority = meta.defaultPriority;
+    if (subMode === 'mounted' || subMode === 'aerial_flight') {
+      defaultPriority = EXTENDED_INPUT_CONTEXT_PRIORITY.MOUNTED;
+    } else if (subMode === 'vehicle_ship') {
+      defaultPriority = EXTENDED_INPUT_CONTEXT_PRIORITY.VEHICLE_SHIP;
+    } else if (subMode === 'planning') {
+      defaultPriority = EXTENDED_INPUT_CONTEXT_PRIORITY.PLANNING;
+    } else if (subMode === 'combat_targeting') {
+      defaultPriority = EXTENDED_INPUT_CONTEXT_PRIORITY.COMBAT_TARGETING;
+    } else if (subMode === 'reaction_prompt') {
+      defaultPriority = EXTENDED_INPUT_CONTEXT_PRIORITY.REACTION_PROMPT;
+    } else if (subMode === 'rebind_capture') {
+      defaultPriority = EXTENDED_INPUT_CONTEXT_PRIORITY.REBIND_CAPTURE;
+    } else if (subMode === 'text_entry') {
+      defaultPriority = EXTENDED_INPUT_CONTEXT_PRIORITY.TEXT_ENTRY;
+    }
+
+    const baseCaps = meta.capabilities;
+    const mergedCaps = options.capabilities
+      ? Object.freeze({ ...baseCaps, ...options.capabilities })
+      : baseCaps;
+
+    return {
+      id: isNonEmptyString(options.id)
+        ? options.id.trim()
+        : subMode || canonicalState.toLowerCase(),
+      priority: Number.isFinite(options.priority) ? options.priority : defaultPriority,
+      blocking: options.blocking !== undefined ? Boolean(options.blocking) : meta.defaultBlocking,
+      owner: options.owner,
+      pcState: canonicalState,
+      subMode: subMode || canonicalState.toLowerCase(),
+      capabilities: mergedCaps,
+      handle: typeof options.handle === 'function' ? options.handle : () => false,
+      onEnter: options.onEnter,
+      onExit: options.onExit,
+      onResetTransientInput: options.onResetTransientInput,
+    };
+  }
+
+  /**
+   * Convenience wrapper that builds and pushes a 5-state InputContext and returns its token.
+   */
+  pushStateContext(pcState, options = {}) {
+    return this.push(this.createStateContext(pcState, options));
   }
 
   /**

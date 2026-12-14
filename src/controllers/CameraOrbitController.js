@@ -23,6 +23,8 @@ export const CAMERA_PROFILE_NAMES = Object.freeze({
   EXPLORATION: 'exploration',
   DIALOGUE: 'dialogue',
   TACTICAL: 'tactical',
+  OVERHEAD: 'overhead',
+  PLACEMENT: 'placement',
   MOUNTED: 'mounted',
   SHIP: 'ship',
 });
@@ -203,6 +205,44 @@ export const CAMERA_PROFILES = Object.freeze({
     orbitDampingTau: 0.08,
     zoomDampingTau: 0.11,
     targetDampingTau: 0.085,
+    allowOrbit: true,
+    allowZoom: true,
+    allowPan: true,
+  }),
+  overhead: Object.freeze({
+    name: 'overhead',
+    minPitchDeg: 62,
+    maxPitchDeg: 80,
+    defaultPitchDeg: 76,
+    minPitch: 62 * DEG_TO_RAD,
+    maxPitch: 80 * DEG_TO_RAD,
+    defaultPitch: 76 * DEG_TO_RAD,
+    minDistance: 14.0,
+    maxDistance: 32.0,
+    defaultDistance: 20.0,
+    fov: 36,
+    orbitDampingTau: 0.065,
+    zoomDampingTau: 0.105,
+    targetDampingTau: 0.12,
+    allowOrbit: true,
+    allowZoom: true,
+    allowPan: true,
+  }),
+  placement: Object.freeze({
+    name: 'placement',
+    minPitchDeg: 26,
+    maxPitchDeg: 78,
+    defaultPitchDeg: 50,
+    minPitch: 26 * DEG_TO_RAD,
+    maxPitch: 78 * DEG_TO_RAD,
+    defaultPitch: 50 * DEG_TO_RAD,
+    minDistance: 5.0,
+    maxDistance: 26.0,
+    defaultDistance: 13.0,
+    fov: 36,
+    orbitDampingTau: 0.065,
+    zoomDampingTau: 0.105,
+    targetDampingTau: 0.1,
     allowOrbit: true,
     allowZoom: true,
     allowPan: true,
@@ -463,6 +503,10 @@ export class CameraOrbitController {
     this.stickDeadzone = Number.isFinite(options.stickDeadzone) ? options.stickDeadzone : 0.16;
     this.dragThresholdPx = Number.isFinite(options.dragThresholdPx) ? options.dragThresholdPx : 5;
     this.maxWheelDeltaPx = Number.isFinite(options.maxWheelDeltaPx) ? options.maxWheelDeltaPx : 180;
+    this.panSensitivity = Number.isFinite(options.panSensitivity) ? options.panSensitivity : 0.0018;
+    this.panKeySpeed = Number.isFinite(options.panKeySpeed) ? options.panKeySpeed : 14.0;
+    this._followTargetProvider =
+      typeof options.followTargetProvider === 'function' ? options.followTargetProvider : null;
 
     this.bounds = options.bounds
       ? { ...options.bounds }
@@ -508,6 +552,9 @@ export class CameraOrbitController {
       this._activeProfile.maxDistance
     );
     this.currentDistance = this.targetDistance;
+    this._lastFollowDistance = this.targetDistance;
+    this._collisionDistance = this.targetDistance;
+    this._renderedDistance = this.targetDistance;
 
     this.targetFov = this._activeProfile.fov;
     this.currentFov = this.targetFov;
@@ -520,9 +567,11 @@ export class CameraOrbitController {
     this._lastValidForward = { x: 0, y: 0, z: -1 };
     this._basisView = { forward: this._basisForward, right: this._basisRight };
 
-    // Transient input state (orbit keys, gamepad right stick, pointer drag)
+    // Transient input state (orbit keys, WASD tactical pan keys, gamepad right stick, pointer drag/pan)
     this._orbitLeftHeld = false;
     this._orbitRightHeld = false;
+    this._panKeys = { forward: false, backward: false, left: false, right: false };
+    this._wasdPanEnabled = Boolean(options.wasdPanEnabled);
     this._stickX = 0;
     this._stickY = 0;
     this._dragActive = false;
@@ -532,6 +581,13 @@ export class CameraOrbitController {
     this._lastPointerX = 0;
     this._lastPointerY = 0;
     this._lastInteractionWasDrag = false;
+    this._panDragActive = false;
+    this._panDragStarted = false;
+    this._panDragAccumPx = 0;
+    this._lastPanPointerX = 0;
+    this._lastPanPointerY = 0;
+    this._hasUserOverride = false;
+    this._tacticalOverheadActive = false;
     this._disposed = false;
 
     this._syncCameraTransform();
@@ -584,6 +640,53 @@ export class CameraOrbitController {
 
   get maxDistance() {
     return this._activeProfile.maxDistance;
+  }
+
+  /**
+   * Astra §6.3.3 explicit distance separation:
+   * desiredDistance (player intent) vs collisionDistance (environment limit) vs renderedDistance.
+   */
+  get desiredDistance() {
+    return this.targetDistance;
+  }
+
+  get collisionDistance() {
+    return this._collisionDistance;
+  }
+
+  get renderedDistance() {
+    return this._renderedDistance;
+  }
+
+  get hasUserOverride() {
+    return this._hasUserOverride;
+  }
+
+  clearUserOverride() {
+    this._hasUserOverride = false;
+  }
+
+  setFollowTargetProvider(providerFn) {
+    this._followTargetProvider = typeof providerFn === 'function' ? providerFn : null;
+  }
+
+  setWasdPanEnabled(enabled) {
+    const next = Boolean(enabled);
+    if (!next && this._wasdPanEnabled) {
+      this._panKeys.forward = false;
+      this._panKeys.backward = false;
+      this._panKeys.left = false;
+      this._panKeys.right = false;
+    }
+    this._wasdPanEnabled = next;
+  }
+
+  isTacticalOverheadActive() {
+    return (
+      this._tacticalOverheadActive ||
+      this._activeProfileName === CAMERA_PROFILE_NAMES.OVERHEAD ||
+      this._activeProfileName === CAMERA_PROFILE_NAMES.TACTICAL
+    );
   }
 
   /**
@@ -823,7 +926,65 @@ export class CameraOrbitController {
 
   exitTacticalProfile(options = {}) {
     if (this._activeProfileName !== CAMERA_PROFILE_NAMES.TACTICAL) return this._activeProfile;
+    this._tacticalOverheadActive = false;
     return this.popProfile(options);
+  }
+
+  /**
+   * Toggle Tactical Overhead view (`O` key) cleanly across Exploration, Combat, and Placement
+   * while preserving the user's prior follow profile & zoom distance.
+   */
+  toggleTacticalOverhead(centerWorldPos = null, options = {}) {
+    const targetProfileName = options.profileName || CAMERA_PROFILE_NAMES.OVERHEAD;
+    if (
+      this._activeProfileName === CAMERA_PROFILE_NAMES.OVERHEAD ||
+      this._activeProfileName === CAMERA_PROFILE_NAMES.TACTICAL
+    ) {
+      this._tacticalOverheadActive = false;
+      this.popProfile({
+        restorePose: options.restorePose !== false,
+        immediate: Boolean(options.immediate),
+      });
+      return { active: false, profile: this._activeProfileName };
+    }
+
+    if (this._activeProfileName === CAMERA_PROFILE_NAMES.EXPLORATION) {
+      this._lastFollowDistance = this.targetDistance;
+    }
+
+    this.pushProfile(targetProfileName, options.profileOverrides || null, {
+      applyDefaults: true,
+      immediate: Boolean(options.immediate),
+    });
+    if (centerWorldPos) {
+      this.focusOn(centerWorldPos, { immediate: Boolean(options.immediate) });
+    }
+    this._tacticalOverheadActive = true;
+    return { active: true, profile: this._activeProfileName };
+  }
+
+  /**
+   * Recenter camera on the active follow target (`Home` key), restoring the player's
+   * remembered follow distance rather than resetting to a hardcoded distance.
+   */
+  recenterOnFollowTarget(fallbackPos = null, options = {}) {
+    const pos = fallbackPos || (this._followTargetProvider ? this._followTargetProvider() : null);
+    const restoreDistance = Number.isFinite(options.distance)
+      ? options.distance
+      : clampScalar(
+          this._lastFollowDistance,
+          this._activeProfile.minDistance,
+          this._activeProfile.maxDistance
+        );
+    this.focusOn(pos || this.target, {
+      distance: restoreDistance,
+      immediate: Boolean(options.immediate),
+    });
+    this._hasUserOverride = false;
+    return {
+      target: { x: this.target.x, y: this.target.y, z: this.target.z },
+      distance: this.targetDistance,
+    };
   }
 
   setBounds(bounds) {
@@ -931,7 +1092,135 @@ export class CameraOrbitController {
       this._activeProfile.minPitch,
       this._activeProfile.maxPitch
     );
+    this._hasUserOverride = true;
     return true;
+  }
+
+  /**
+   * Apply screen-space pan delta (pixels) projected onto camera horizontal XZ basis,
+   * scaled by current distance and clamped to world bounds.
+   */
+  applyPanDelta(deltaX, deltaY = 0, opts = {}) {
+    if (!this._activeProfile.allowPan && !opts.force) return false;
+    const dx = Number(deltaX) || 0;
+    const dy = Number(deltaY) || 0;
+    if (dx === 0 && dy === 0) return false;
+
+    const basis = this.getHorizontalBasis();
+    const panScale =
+      (Number.isFinite(opts.panSensitivity) ? opts.panSensitivity : this.panSensitivity) *
+      Math.max(4, this.currentDistance);
+
+    // Dragging mouse right pulls world right -> camera target moves opposite (-right)
+    // Dragging mouse down pulls world down -> camera target moves forward (+forward)
+    const moveRight = -dx * panScale;
+    const moveForward = dy * panScale;
+
+    this.target.x += basis.right.x * moveRight + basis.forward.x * moveForward;
+    this.target.z += basis.right.z * moveRight + basis.forward.z * moveForward;
+    this._clampTargetInPlace(this.target);
+    this._hasUserOverride = true;
+    return true;
+  }
+
+  /**
+   * Apply continuous horizontal camera pan rate along camera XZ basis over `dt`.
+   */
+  applyPanRate(rightAxis, forwardAxis, dt, opts = {}) {
+    if (!this._activeProfile.allowPan && !opts.force) return false;
+    if (!Number.isFinite(dt) || dt <= 0) return false;
+    let r = Number.isFinite(rightAxis) ? rightAxis : 0;
+    let f = Number.isFinite(forwardAxis) ? forwardAxis : 0;
+    const len = Math.hypot(r, f);
+    if (len <= 1e-6) return false;
+    if (len > 1) {
+      r /= len;
+      f /= len;
+    }
+
+    const basis = this.getHorizontalBasis();
+    const baseSpeed = Number.isFinite(opts.panKeySpeed) ? opts.panKeySpeed : this.panKeySpeed;
+    const distScale = clampScalar(this.currentDistance / 12, 0.6, 2.2);
+    const step = baseSpeed * distScale * dt;
+
+    this.target.x += (basis.right.x * r + basis.forward.x * f) * step;
+    this.target.z += (basis.right.z * r + basis.forward.z * f) * step;
+    this._clampTargetInPlace(this.target);
+    this._hasUserOverride = true;
+    return true;
+  }
+
+  beginPanDrag(clientX, clientY) {
+    if (!this._activeProfile.allowPan) return false;
+    this._panDragActive = true;
+    this._panDragStarted = false;
+    this._panDragAccumPx = 0;
+    this._lastPanPointerX = Number(clientX) || 0;
+    this._lastPanPointerY = Number(clientY) || 0;
+    return true;
+  }
+
+  updatePanDrag(clientX, clientY) {
+    const x = Number(clientX) || 0;
+    const y = Number(clientY) || 0;
+    if (!this._panDragActive) {
+      return { isPanning: false, didPan: false, deltaX: 0, deltaY: 0 };
+    }
+    const dx = x - this._lastPanPointerX;
+    const dy = y - this._lastPanPointerY;
+    this._lastPanPointerX = x;
+    this._lastPanPointerY = y;
+
+    this._panDragAccumPx += Math.hypot(dx, dy);
+    if (!this._panDragStarted) {
+      if (this._panDragAccumPx <= this.dragThresholdPx) {
+        return { isPanning: false, didPan: false, deltaX: dx, deltaY: dy };
+      }
+      this._panDragStarted = true;
+    }
+    const didPan = this.applyPanDelta(dx, dy);
+    return { isPanning: true, didPan, deltaX: dx, deltaY: dy };
+  }
+
+  endPanDrag() {
+    const wasPan = this._panDragStarted;
+    this._panDragActive = false;
+    this._panDragStarted = false;
+    this._panDragAccumPx = 0;
+    return { wasPan };
+  }
+
+  setPanKeys({
+    forward = this._panKeys.forward,
+    backward = this._panKeys.backward,
+    left = this._panKeys.left,
+    right = this._panKeys.right,
+  } = {}) {
+    this._panKeys.forward = Boolean(forward);
+    this._panKeys.backward = Boolean(backward);
+    this._panKeys.left = Boolean(left);
+    this._panKeys.right = Boolean(right);
+  }
+
+  setPanKey(keyOrCode, pressed) {
+    const isPressed = Boolean(pressed);
+    if (keyOrCode === 'KeyW' || keyOrCode === 'ArrowUp' || keyOrCode === 'move_forward') {
+      this._panKeys.forward = isPressed;
+      return true;
+    }
+    if (keyOrCode === 'KeyS' || keyOrCode === 'ArrowDown' || keyOrCode === 'move_backward') {
+      this._panKeys.backward = isPressed;
+      return true;
+    }
+    if (keyOrCode === 'KeyA' || keyOrCode === 'ArrowLeft' || keyOrCode === 'move_left') {
+      this._panKeys.left = isPressed;
+      return true;
+    }
+    if (keyOrCode === 'KeyD' || keyOrCode === 'ArrowRight' || keyOrCode === 'move_right') {
+      this._panKeys.right = isPressed;
+      return true;
+    }
+    return false;
   }
 
   /**
@@ -1047,6 +1336,10 @@ export class CameraOrbitController {
       this._activeProfile.minDistance,
       this._activeProfile.maxDistance
     );
+    if (this._activeProfileName === CAMERA_PROFILE_NAMES.EXPLORATION) {
+      this._lastFollowDistance = this.targetDistance;
+    }
+    this._hasUserOverride = true;
     return this.targetDistance;
   }
 
@@ -1059,20 +1352,29 @@ export class CameraOrbitController {
     const pressed = phase === 'pressed' || phase === 'held';
 
     if (id === 'camera_orbit_left') {
+      if (!this._activeProfile.allowOrbit && pressed) return false;
       this._orbitLeftHeld = pressed;
       return true;
     }
     if (id === 'camera_orbit_right') {
+      if (!this._activeProfile.allowOrbit && pressed) return false;
       this._orbitRightHeld = pressed;
       return true;
     }
     if (id === 'camera_orbit_drag') {
+      if (!this._activeProfile.allowOrbit) {
+        if (phase === 'released') this.endPointerDrag(2);
+        return false;
+      }
       if (phase === 'pressed') {
         this.beginRightDrag(action.pointerX ?? 0, action.pointerY ?? 0);
         return true;
       }
       if (phase === 'held') {
+        if (action.isDrag === false) return false;
         if (Number.isFinite(axisX) || Number.isFinite(axisY)) {
+          this._dragStarted = true;
+          this._lastInteractionWasDrag = true;
           this.applyOrbitDelta(axisX ?? 0, axisY ?? 0);
         } else {
           this.updatePointerDrag(action.pointerX ?? this._lastPointerX, action.pointerY ?? this._lastPointerY);
@@ -1084,14 +1386,63 @@ export class CameraOrbitController {
         return true;
       }
     }
+    if (id === 'camera_pan_drag') {
+      if (!this._activeProfile.allowPan) {
+        if (phase === 'released') this.endPanDrag();
+        return false;
+      }
+      if (phase === 'pressed') {
+        this.beginPanDrag(action.pointerX ?? 0, action.pointerY ?? 0);
+        return true;
+      }
+      if (phase === 'held') {
+        if (action.isDrag === false) return false;
+        if (Number.isFinite(axisX) || Number.isFinite(axisY)) {
+          this._panDragStarted = true;
+          this.applyPanDelta(axisX ?? 0, axisY ?? 0);
+        } else {
+          this.updatePanDrag(
+            action.pointerX ?? this._lastPanPointerX,
+            action.pointerY ?? this._lastPanPointerY
+          );
+        }
+        return true;
+      }
+      if (phase === 'released') {
+        this.endPanDrag();
+        return true;
+      }
+    }
     if (id === 'camera_zoom') {
+      if (!this._activeProfile.allowZoom) return false;
       const deltaY = Number.isFinite(axisY) ? axisY : Number.isFinite(value) ? value : 0;
       this.applyWheelZoom(deltaY, 0);
       return true;
     }
-    if (id === 'camera_orbit_stick') {
-      this.setRightStick(axisX ?? 0, axisY ?? 0);
+    if (id === 'camera_orbit_axis' || id === 'camera_orbit_stick') {
+      if (!this._activeProfile.allowOrbit && pressed) return false;
+      this.setRightStick(phase === 'released' ? 0 : (axisX ?? 0), phase === 'released' ? 0 : (axisY ?? 0));
       return true;
+    }
+    if (id === 'camera_tactical_toggle' && phase === 'pressed') {
+      if (this._activeProfileName === CAMERA_PROFILE_NAMES.DIALOGUE) return false;
+      this.toggleTacticalOverhead();
+      return true;
+    }
+    if (id === 'camera_reset' && phase === 'pressed') {
+      if (this._activeProfileName === CAMERA_PROFILE_NAMES.DIALOGUE) return false;
+      this.recenterOnFollowTarget();
+      return true;
+    }
+    if (
+      this._wasdPanEnabled &&
+      this._activeProfile.allowPan &&
+      (id === 'move_forward' ||
+        id === 'move_backward' ||
+        id === 'move_left' ||
+        id === 'move_right')
+    ) {
+      return this.setPanKey(id, pressed);
     }
     return false;
   }
@@ -1116,16 +1467,23 @@ export class CameraOrbitController {
   resetTransientInput() {
     this._orbitLeftHeld = false;
     this._orbitRightHeld = false;
+    this._panKeys.forward = false;
+    this._panKeys.backward = false;
+    this._panKeys.left = false;
+    this._panKeys.right = false;
     this._stickX = 0;
     this._stickY = 0;
     this._dragActive = false;
     this._dragStarted = false;
     this._dragButton = -1;
     this._dragAccumPx = 0;
+    this._panDragActive = false;
+    this._panDragStarted = false;
+    this._panDragAccumPx = 0;
   }
 
   /**
-   * Advance orbit keys, gamepad right stick, and exponential damping.
+   * Advance orbit keys, continuous WASD tactical pan, gamepad right stick, and exponential damping.
    * Zero per-frame heap allocations.
    */
   update(dt) {
@@ -1140,6 +1498,7 @@ export class CameraOrbitController {
       if (this._orbitRightHeld) yawDir += 1;
       if (yawDir !== 0) {
         this.targetYaw += yawDir * this.orbitKeySpeedRad * clampedDt;
+        this._hasUserOverride = true;
       }
 
       const stickMag = Math.hypot(this._stickX, this._stickY);
@@ -1153,6 +1512,15 @@ export class CameraOrbitController {
           profile.minPitch,
           profile.maxPitch
         );
+        this._hasUserOverride = true;
+      }
+    }
+
+    if (profile.allowPan && this._wasdPanEnabled) {
+      const panFwd = (this._panKeys.forward ? 1 : 0) - (this._panKeys.backward ? 1 : 0);
+      const panRight = (this._panKeys.right ? 1 : 0) - (this._panKeys.left ? 1 : 0);
+      if (panFwd !== 0 || panRight !== 0) {
+        this.applyPanRate(panRight, panFwd, clampedDt);
       }
     }
 
@@ -1239,6 +1607,12 @@ export class CameraOrbitController {
       targetPitch: this.targetPitch,
       distance: this.currentDistance,
       targetDistance: this.targetDistance,
+      desiredDistance: this.targetDistance,
+      collisionDistance: this._collisionDistance,
+      renderedDistance: this._renderedDistance,
+      lastFollowDistance: this._lastFollowDistance,
+      hasUserOverride: this._hasUserOverride,
+      tacticalOverhead: this.isTacticalOverheadActive(),
       fov: this.currentFov,
     };
   }
@@ -1293,6 +1667,12 @@ export class CameraOrbitController {
       this.cameraPosition.y = this._desiredCamPos.y;
       this.cameraPosition.z = this._desiredCamPos.z;
     }
+
+    const rdx = this.cameraPosition.x - this.currentTarget.x;
+    const rdy = this.cameraPosition.y - this.currentTarget.y;
+    const rdz = this.cameraPosition.z - this.currentTarget.z;
+    this._renderedDistance = Math.hypot(rdx, rdy, rdz);
+    this._collisionDistance = this._collisionResolver ? this._renderedDistance : this.currentDistance;
 
     if (this.camera) {
       if (this.camera.position && typeof this.camera.position.set === 'function') {

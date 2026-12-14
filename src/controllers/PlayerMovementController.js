@@ -41,6 +41,19 @@ export const MOVEMENT_MODES = Object.freeze({
   SHIP: 'ship',
 });
 
+/**
+ * Astra §6.2.2 unified MovementIntent ownership sources.
+ */
+export const MOVEMENT_INTENT_SOURCES = Object.freeze({
+  IDLE: 'idle',
+  KEYBOARD: 'keyboard',
+  GAMEPAD: 'gamepad',
+  CLICK: 'click',
+  APPROACH: 'approach',
+  FORMATION: 'formation',
+  COMBAT: 'combat',
+});
+
 export const DEFAULT_MOVEMENT_CONFIG = Object.freeze({
   walkSpeed: 1.65,
   runSpeed: 3.6,
@@ -684,6 +697,11 @@ export class PlayerMovementController {
     // Movement & navigation state
     this.mode = MOVEMENT_MODES.IDLE;
     this.pathRequestSeq = 0;
+    this._intentGeneration = 0;
+    this._intentSource = MOVEMENT_INTENT_SOURCES.IDLE;
+    this._inputState = 'EXPLORATION';
+    this._stealth = Boolean(options.stealth);
+    this._partyFollowEnabled = options.partyFollowEnabled !== false;
     this._pendingPathSeq = 0;
     this._activePath = null; // { seq, waypoints, index, goal, reachable, truncated, mode, onArrive, onCancel }
     this._stalePathRejections = 0;
@@ -863,6 +881,87 @@ export class PlayerMovementController {
     this._inCombat = next;
   }
 
+  /**
+   * Synchronize active 5-state PC mode (`EXPLORATION`, `COMBAT_TURN`, `DIALOGUE`,
+   * `MODAL_UI`, `PLACEMENT_OR_FARM`). Entering a non-exploration state immediately clears
+   * transient manual movement keys so world locomotion never leaks.
+   */
+  setInputState(pcState) {
+    const next = typeof pcState === 'string' && pcState.trim() ? pcState.trim() : 'EXPLORATION';
+    if (this._inputState === next) return;
+    this._inputState = next;
+    this.setCombatMode(next === 'COMBAT_TURN');
+    if (next !== 'EXPLORATION') {
+      this.resetTransientInput(`state_${next.toLowerCase()}`);
+    }
+  }
+
+  getInputState() {
+    return this._inputState;
+  }
+
+  setStealth(enabled) {
+    this._stealth = Boolean(enabled);
+    return this._stealth;
+  }
+
+  toggleStealth() {
+    this._stealth = !this._stealth;
+    return this._stealth;
+  }
+
+  isStealth() {
+    return this._stealth;
+  }
+
+  setPartyFollow(enabled) {
+    this._partyFollowEnabled = Boolean(enabled);
+    return this._partyFollowEnabled;
+  }
+
+  togglePartyFollow() {
+    this._partyFollowEnabled = !this._partyFollowEnabled;
+    return this._partyFollowEnabled;
+  }
+
+  isPartyFollowEnabled() {
+    return this._partyFollowEnabled;
+  }
+
+  getIntentGeneration() {
+    return this._intentGeneration;
+  }
+
+  /**
+   * Return an immutable snapshot of Astra §6.2.2 unified MovementIntent.
+   */
+  getMovementIntent() {
+    const rawKeyFwd = (this._keys.forward ? 1 : 0) - (this._keys.backward ? 1 : 0);
+    const rawKeyRight = (this._keys.right ? 1 : 0) - (this._keys.left ? 1 : 0);
+    const hasDir =
+      rawKeyFwd !== 0 ||
+      rawKeyRight !== 0 ||
+      Math.hypot(this._directAxes.forward, this._directAxes.right) > 1e-4 ||
+      Math.hypot(this._stick.x, this._stick.y) > this.config.stickDeadzone;
+
+    return {
+      actorId: this.actorId,
+      generation: this._intentGeneration,
+      source: this._intentSource,
+      destination: this._activePath ? { ...this._activePath.goal } : null,
+      direction: hasDir
+        ? {
+            x: clampScalar(rawKeyRight + this._directAxes.right + this._stick.x, -1, 1),
+            y: clampScalar(rawKeyFwd + this._directAxes.forward + this._stick.y, -1, 1),
+          }
+        : null,
+      cancellable: !this._forcedMotion,
+      stealth: this._stealth,
+      partyFollowEnabled: this._partyFollowEnabled,
+      mode: this.mode,
+    };
+  }
+
   setForcedMotion(active) {
     const next = Boolean(active);
     if (next && !this._forcedMotion) {
@@ -931,6 +1030,7 @@ export class PlayerMovementController {
       case 'ShiftRight':
       case 'Shift':
       case 'sprint':
+      case 'move_sprint':
         this._keys.sprint = isDown;
         break;
       case 'AltLeft':
@@ -943,7 +1043,7 @@ export class PlayerMovementController {
     }
 
     if (directional && isDown) {
-      this._handleManualDirectionalOverride();
+      this._handleManualDirectionalOverride(MOVEMENT_INTENT_SOURCES.KEYBOARD);
     }
     return true;
   }
@@ -959,7 +1059,7 @@ export class PlayerMovementController {
     if (opts.sprint !== undefined) this._keys.sprint = Boolean(opts.sprint);
     if (opts.walk !== undefined) this._keys.walk = Boolean(opts.walk);
     if (Math.hypot(f, r) > 1e-4) {
-      this._handleManualDirectionalOverride();
+      this._handleManualDirectionalOverride(opts.source || MOVEMENT_INTENT_SOURCES.KEYBOARD);
     }
   }
 
@@ -973,7 +1073,7 @@ export class PlayerMovementController {
     this._stick.x = sx;
     this._stick.y = this._invertStickY ? -sy : sy;
     if (Math.hypot(this._stick.x, this._stick.y) > this.config.stickDeadzone) {
-      this._handleManualDirectionalOverride();
+      this._handleManualDirectionalOverride(MOVEMENT_INTENT_SOURCES.GAMEPAD);
     }
   }
 
@@ -985,25 +1085,48 @@ export class PlayerMovementController {
     const { id, phase, axisX, axisY } = action;
     const active = phase === 'pressed' || phase === 'held';
 
+    // Non-exploration states (COMBAT_TURN, DIALOGUE, MODAL_UI, PLACEMENT_OR_FARM) do not
+    // consume free-roam WASD locomotion; WASD pans camera in combat/placement instead.
+    const freeRoamAllowed = this._inputState === 'EXPLORATION' && !this._inCombat;
+
     if (
       id === 'move_forward' ||
       id === 'move_backward' ||
       id === 'move_left' ||
       id === 'move_right' ||
+      id === 'move_sprint' ||
       id === 'sprint' ||
       id === 'walk'
     ) {
+      if (!freeRoamAllowed) {
+        if (phase === 'released') this.setKeyInput(id, false);
+        return false;
+      }
       return this.setKeyInput(id, active);
     }
     if (id === 'move_axis' || id === 'move_stick') {
+      if (!freeRoamAllowed) {
+        if (phase === 'released') {
+          this.setGamepadStick(0, 0);
+          this.setMoveAxes(0, 0);
+        }
+        return false;
+      }
       if (action.device === 'gamepad') {
-        this.setGamepadStick(axisX ?? 0, axisY ?? 0);
+        this.setGamepadStick(phase === 'released' ? 0 : (axisX ?? 0), phase === 'released' ? 0 : (axisY ?? 0));
       } else {
-        this.setMoveAxes(axisY ?? 0, axisX ?? 0);
+        this.setMoveAxes(phase === 'released' ? 0 : (axisY ?? 0), phase === 'released' ? 0 : (axisX ?? 0));
       }
       return true;
     }
-    if (id === 'cancel' && phase === 'pressed') {
+    if (id === 'stealth_toggle' && phase === 'pressed') {
+      if (this._inputState === 'DIALOGUE' || this._inputState === 'MODAL_UI' || this._inputState === 'PLACEMENT_OR_FARM') {
+        return false;
+      }
+      this.toggleStealth();
+      return true;
+    }
+    if ((id === 'cancel' || id === 'cancel_or_menu') && phase === 'pressed') {
       if (this.isPathActive() || this.isPathPending()) {
         this.cancelPath('USER_CANCELLED');
         return true;
@@ -1207,6 +1330,7 @@ export class PlayerMovementController {
 
     if (hadActive || hadPending) {
       this.pathRequestSeq += 1;
+      this._intentGeneration += 1;
       this._pendingPathSeq = 0;
       this._lastCancelTick = this._tickCount;
     }
@@ -1228,6 +1352,7 @@ export class PlayerMovementController {
         this.mode === MOVEMENT_MODES.APPROACH ||
         this.mode === MOVEMENT_MODES.COMBAT_MOVE)
     ) {
+      this._intentSource = MOVEMENT_INTENT_SOURCES.IDLE;
       this._setMode(MOVEMENT_MODES.IDLE);
     }
 
@@ -1448,6 +1573,7 @@ export class PlayerMovementController {
     }
 
     if (arrivedThisTick && arrivedPath) {
+      this._intentSource = MOVEMENT_INTENT_SOURCES.IDLE;
       this._setMode(MOVEMENT_MODES.IDLE);
       const arrivalInfo = {
         requestSeq: arrivedPath.seq,
@@ -1461,6 +1587,7 @@ export class PlayerMovementController {
     } else if (!hasManual && !this._activePath && Math.hypot(this._velX, this._velZ) < 0.01) {
       this._velX = 0;
       this._velZ = 0;
+      this._intentSource = MOVEMENT_INTENT_SOURCES.IDLE;
       this._setMode(MOVEMENT_MODES.IDLE);
     }
 
@@ -1481,7 +1608,9 @@ export class PlayerMovementController {
 
   // ---- Internal Helpers ----
 
-  _handleManualDirectionalOverride() {
+  _handleManualDirectionalOverride(source = MOVEMENT_INTENT_SOURCES.KEYBOARD) {
+    this._intentGeneration += 1;
+    this._intentSource = source;
     const hadActiveOrPending = this._activePath !== null || this._pendingPathSeq !== 0;
     if (hadActiveOrPending) {
       this._manualOverrideCount += 1;
@@ -1749,6 +1878,13 @@ export class PlayerMovementController {
       onCancel: typeof options.onCancel === 'function' ? options.onCancel : null,
     };
     this._stallTicks = 0;
+    this._intentGeneration += 1;
+    this._intentSource =
+      targetMode === MOVEMENT_MODES.APPROACH
+        ? MOVEMENT_INTENT_SOURCES.APPROACH
+        : targetMode === MOVEMENT_MODES.COMBAT_MOVE
+          ? MOVEMENT_INTENT_SOURCES.COMBAT
+          : MOVEMENT_INTENT_SOURCES.CLICK;
     this._setMode(targetMode);
 
     const accepted = {
@@ -1830,6 +1966,11 @@ export class PlayerMovementController {
   }
 
   _getManualMoveSpeed() {
+    if (this._stealth) {
+      return Number.isFinite(this.config.stealthSpeed)
+        ? this.config.stealthSpeed
+        : this.config.walkSpeed;
+    }
     if (this._keys.sprint) return this.config.sprintSpeed;
     if (this._keys.walk) return this.config.walkSpeed;
     return this.config.runSpeed;
@@ -1903,6 +2044,8 @@ export class PlayerMovementController {
       floorId: this._floorId,
       domainId: this._domainId,
       pathRequestSeq: this.pathRequestSeq,
+      intentGeneration: this._intentGeneration,
+      stealth: this._stealth,
     };
   }
 }

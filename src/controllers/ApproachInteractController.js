@@ -23,6 +23,7 @@
  */
 
 import { MOVEMENT_MODES } from './PlayerMovementController.js';
+import { InteractionResolver } from './InteractionResolver.js';
 
 export const INTERACTION_PHASES = Object.freeze({
   IDLE: 'Idle',
@@ -157,6 +158,16 @@ export class ApproachInteractController {
     this._onPhaseChange =
       typeof options.onPhaseChange === 'function' ? options.onPhaseChange : null;
 
+    this.interactionResolver =
+      options.interactionResolver ||
+      new InteractionResolver({
+        hasLineOfSight: (from, to, target) => this._checkLineOfSight(from, to, target),
+        isReachable: (actorPos, target) => {
+          const tp = extractPosition(target);
+          return tp ? this._checkReachable(actorPos, target, tp) : false;
+        },
+      });
+
     this.eyeHeightOffset = Number.isFinite(options.eyeHeightOffset) ? options.eyeHeightOffset : 1.2;
     this.distanceEpsilon = Number.isFinite(options.distanceEpsilon) ? options.distanceEpsilon : 0.08;
     this.maxVerticalDelta = Number.isFinite(options.maxVerticalDelta)
@@ -232,6 +243,66 @@ export class ApproachInteractController {
 
   getLastFailureReason() {
     return this._lastFailureReason;
+  }
+
+  /**
+   * Resolve the deterministic unified `[F]` / Gamepad `[A]` focus target from candidates:
+   *   1. Explicitly focused target
+   *   2. Nearest / highest-scoring valid interactable (NPC/door/chest/workbench/etc.)
+   *   3. Water/resource gather ONLY when actively facing & adjacent (zero rogue fishing fallback)
+   */
+  resolveUnifiedFocus(candidates = [], context = {}) {
+    const actorPos = context.actorPos || this.movementController.getPosition();
+    const actorYaw = Number.isFinite(context.actorYaw)
+      ? context.actorYaw
+      : typeof this.movementController.getYaw === 'function'
+        ? this.movementController.getYaw()
+        : 0;
+    const actorFloorId = Number.isInteger(context.actorFloorId)
+      ? context.actorFloorId
+      : typeof this.movementController.getFloorId === 'function'
+        ? this.movementController.getFloorId()
+        : 0;
+    const actorDomainId = Number.isInteger(context.actorDomainId)
+      ? context.actorDomainId
+      : typeof this.movementController.getDomainId === 'function'
+        ? this.movementController.getDomainId()
+        : 0;
+
+    return this.interactionResolver.resolvePrimaryInteract(candidates, {
+      ...context,
+      actorPos,
+      actorYaw,
+      actorFloorId,
+      actorDomainId,
+    });
+  }
+
+  /**
+   * Unified `[F]` / Gamepad `[A]` interact entry point: resolves focus target deterministically
+   * and feeds it directly into `requestInteract(target)`. Never triggers rogue fishing fallback.
+   */
+  requestUnifiedInteract(candidates = [], context = {}, interactOptions = {}) {
+    const resolved = this.resolveUnifiedFocus(candidates, context);
+    if (!resolved.ok || !resolved.target) {
+      return {
+        ok: false,
+        triggered: false,
+        phase: this.phase,
+        reason: resolved.reason || 'NO_VALID_INTERACTABLE',
+        interactionId: null,
+        resolved,
+      };
+    }
+    const res = this.requestInteract(resolved.target, {
+      ...interactOptions,
+      resolvedTier: resolved.tier,
+      prompt: resolved.prompt,
+    });
+    if (res && typeof res.then === 'function') {
+      return res.then((r) => ({ ...r, resolved }));
+    }
+    return { ...res, resolved };
   }
 
   /**

@@ -48,6 +48,16 @@ import {
   selectDialogueCameraShot,
 } from '../physics/CameraCollision.js';
 import { CutawayController, CUTAWAY_ROLES } from './CutawayController.js';
+import { normalizeShaderQualityTier, resolveShaderQualityConfig } from './ShaderQuality.js';
+import {
+  createFlowWaterMaterial,
+  createCascadeRibbonMesh,
+  HEIGHT_FOG_GLSL_CHUNK,
+  REGION_FOG_PRESETS,
+  RENDER_DOMAINS,
+  tagRenderDomain,
+  validateMeshByRenderDomain,
+} from './hybrid/index.js';
 
 const {
   updateShaderUniforms,
@@ -5349,6 +5359,9 @@ export class SceneRenderer3D {
       shadowThresholds: options.shadowThresholds,
     });
     this.renderQualityTier = initialTier;
+    this.shaderQualityTier = normalizeShaderQualityTier(
+      options.shaderQualityTier ?? initialTier
+    );
     this.highQuality = Boolean(initialPreset.bloomEnabled);
     this.maxDrawCalls = initialPreset.maxDrawCalls;
     this.maxShadowCalls = initialPreset.maxShadowCalls;
@@ -5797,11 +5810,26 @@ export class SceneRenderer3D {
       this.setCutawayController(options.cutawayController);
     }
 
+    // Wave 7 Route C flow-map water materials, cascade ribbons & shared height fog state
+    this._routeCWaterMaterials = [];
+    this._routeCCascades = [];
+    this._routeCWaterMeta = new WeakMap();
+    this._routeCCascadeMeta = new WeakMap();
+    this._routeCWindScratch = { x: 0.25, z: 0.65 };
+    this._routeCFallbackFogUniforms = null;
+    this._routeCDisposalCounters = {
+      waterMaterialsDisposed: 0,
+      cascadesDisposed: 0,
+    };
+
     this._syncShaderLightingContrastParams(
       this.lightingContrastMode,
       LIGHTING_CONTRAST_PROFILES[this.lightingContrastMode]
     );
-    this.setRenderQualityTier(initialTier, { force: true });
+    this.setRenderQualityTier(initialTier, {
+      force: true,
+      _skipShaderTierSync: options.shaderQualityTier !== undefined,
+    });
     this._bindResize();
   }
 
@@ -7820,13 +7848,521 @@ export class SceneRenderer3D {
       }
     }
 
+    // 5. Sync Wave 7 Route C ShaderQuality tier for flow water materials, cascades & height fog
+    if (!options._skipShaderTierSync) {
+      const nextShaderTier = normalizeShaderQualityTier(nextTier);
+      const shaderTierChanged = this.shaderQualityTier !== nextShaderTier;
+      this.shaderQualityTier = nextShaderTier;
+      if (shaderTierChanged || force) {
+        this._rebuildRouteCFluidAssetsForTier(nextShaderTier);
+        this.atmosphere?.routeCAtmosphere?.setQualityTier?.(nextShaderTier);
+        if (this._routeCFallbackFogUniforms) {
+          this._routeCFallbackFogUniforms.uQualityLevel.value =
+            resolveShaderQualityConfig(nextShaderTier).level;
+        }
+      }
+    }
+
     return {
       changed,
       previousTier,
       tier: nextTier,
+      shaderQualityTier: this.shaderQualityTier,
       preset,
       viewport,
     };
+  }
+
+  /**
+   * Switches active Route C ShaderQuality tier (`LOW` / `MEDIUM` / `HIGH`) between frames,
+   * recreating tiered flow-water materials & cascade ribbons and disposing superseded GPU resources.
+   */
+  setShaderQualityTier(tier, options = {}) {
+    const previousTier = this.shaderQualityTier;
+    const nextShaderTier = normalizeShaderQualityTier(tier);
+    const force = Boolean(options.force);
+    const changed = previousTier !== nextShaderTier;
+    this.shaderQualityTier = nextShaderTier;
+
+    const rebuilt =
+      changed || force
+        ? this._rebuildRouteCFluidAssetsForTier(nextShaderTier, { force })
+        : { recreatedWaterMaterials: 0, recreatedCascades: 0 };
+
+    if (changed || force) {
+      this.atmosphere?.routeCAtmosphere?.setQualityTier?.(nextShaderTier);
+      if (this._routeCFallbackFogUniforms) {
+        this._routeCFallbackFogUniforms.uQualityLevel.value =
+          resolveShaderQualityConfig(nextShaderTier).level;
+      }
+    }
+
+    return {
+      changed,
+      previousTier,
+      tier: nextShaderTier,
+      ...rebuilt,
+    };
+  }
+
+  _getRouteCWindVec() {
+    const atmoWind = this.atmosphere?.routeCAtmosphere?.uniforms?.uWindVec?.value;
+    if (atmoWind && Number.isFinite(atmoWind.x) && Number.isFinite(atmoWind.z)) {
+      this._routeCWindScratch.x = atmoWind.x;
+      this._routeCWindScratch.z = atmoWind.z;
+      return this._routeCWindScratch;
+    }
+    const calDir = this.atmosphere?.calendar?._windDirectionXZ;
+    if (calDir && Number.isFinite(calDir.x) && Number.isFinite(calDir.z)) {
+      const spd =
+        typeof this.atmosphere.calendar.getWindSpeedMps === 'function'
+          ? this.atmosphere.calendar.getWindSpeedMps()
+          : 1.0;
+      const safeSpd = Number.isFinite(spd) ? spd : 1.0;
+      this._routeCWindScratch.x = calDir.x * safeSpd;
+      this._routeCWindScratch.z = calDir.z * safeSpd;
+      return this._routeCWindScratch;
+    }
+    return this._routeCWindScratch;
+  }
+
+  /**
+   * Registers an existing Route C flow-water material or creates and registers a new one
+   * respecting the active `shaderQualityTier`.
+   */
+  registerRouteCWaterMaterial(optionsOrMat = {}) {
+    let mat = null;
+    let savedOptions = {};
+    const boundMeshes = new Set();
+    let onReplace = null;
+
+    if (optionsOrMat && (optionsOrMat.isMaterial || optionsOrMat.isShaderMaterial)) {
+      mat = optionsOrMat;
+      if (this._routeCWaterMaterials.includes(mat)) {
+        return mat;
+      }
+      savedOptions = {
+        waterPreset: mat.userData?.waterPreset || 'morningstar_river',
+      };
+      if (Number.isFinite(mat.uniforms?.uFlowSpeed?.value)) {
+        savedOptions.flowSpeed = mat.uniforms.uFlowSpeed.value;
+      }
+      if (Number.isFinite(mat.uniforms?.uFlowCycleRate?.value)) {
+        savedOptions.flowCycleRate = mat.uniforms.uFlowCycleRate.value;
+      }
+      if (Number.isFinite(mat.uniforms?.uFlowStrength?.value)) {
+        savedOptions.flowStrength = mat.uniforms.uFlowStrength.value;
+      }
+      if (Number.isFinite(mat.uniforms?.uFlowMapScale?.value)) {
+        savedOptions.flowMapScale = mat.uniforms.uFlowMapScale.value;
+      }
+      if (Number.isFinite(mat.uniforms?.uDetailScale?.value)) {
+        savedOptions.detailScale = mat.uniforms.uDetailScale.value;
+      }
+      if (Number.isFinite(mat.uniforms?.uShoreFoamDepthM?.value)) {
+        savedOptions.shoreFoamDepthM = mat.uniforms.uShoreFoamDepthM.value;
+      }
+      if (Number.isFinite(mat.uniforms?.uOpacity?.value)) {
+        savedOptions.opacity = mat.uniforms.uOpacity.value;
+      }
+      if (mat.uniforms?.uShallowColor?.value?.isColor) {
+        savedOptions.shallowColor = mat.uniforms.uShallowColor.value.getHex();
+      }
+      if (mat.uniforms?.uMidColor?.value?.isColor) {
+        savedOptions.midColor = mat.uniforms.uMidColor.value.getHex();
+      }
+      if (mat.uniforms?.uDeepColor?.value?.isColor) {
+        savedOptions.deepColor = mat.uniforms.uDeepColor.value.getHex();
+      }
+      if (mat.uniforms?.uBedRefractColor?.value?.isColor) {
+        savedOptions.bedRefractColor = mat.uniforms.uBedRefractColor.value.getHex();
+      }
+      if (mat.uniforms?.uFoamColor?.value?.isColor) {
+        savedOptions.foamColor = mat.uniforms.uFoamColor.value.getHex();
+      }
+      if (mat.uniforms?.uSkyReflectColor?.value?.isColor) {
+        savedOptions.skyReflectColor = mat.uniforms.uSkyReflectColor.value.getHex();
+      }
+      if (mat.uniforms?.uSunColor?.value?.isColor) {
+        savedOptions.sunColor = mat.uniforms.uSunColor.value.getHex();
+      }
+    } else {
+      const opts = optionsOrMat && typeof optionsOrMat === 'object' ? { ...optionsOrMat } : {};
+      if (opts.material && (opts.material.isMaterial || opts.material.isShaderMaterial)) {
+        mat = opts.material;
+      }
+      if (opts.mesh) boundMeshes.add(opts.mesh);
+      if (Array.isArray(opts.meshes)) {
+        for (let i = 0; i < opts.meshes.length; i += 1) {
+          if (opts.meshes[i]) boundMeshes.add(opts.meshes[i]);
+        }
+      }
+      if (typeof opts.onReplace === 'function') {
+        onReplace = opts.onReplace;
+      }
+      const {
+        mesh: _omitMesh,
+        meshes: _omitMeshes,
+        material: _omitMaterial,
+        onReplace: _omitOnReplace,
+        tier: explicitTier,
+        qualityTier: explicitQualityTier,
+        ...cleanOpts
+      } = opts;
+      savedOptions = cleanOpts;
+      if (!mat) {
+        const tier = normalizeShaderQualityTier(
+          explicitTier ?? explicitQualityTier ?? this.shaderQualityTier
+        );
+        mat = createFlowWaterMaterial({
+          ...cleanOpts,
+          tier,
+          sunDir: cleanOpts.sunDir ?? this._shaderSunDir,
+          windVec: cleanOpts.windVec ?? this._getRouteCWindVec(),
+        });
+      } else if (this._routeCWaterMaterials.includes(mat)) {
+        const existingMeta = this._routeCWaterMeta.get(mat);
+        for (const m of boundMeshes) {
+          m.material = mat;
+          if (!m.userData?.renderDomain) {
+            tagRenderDomain(m, RENDER_DOMAINS.FLUID_WATER);
+          }
+          existingMeta?.boundMeshes?.add(m);
+        }
+        return mat;
+      }
+    }
+
+    for (const m of boundMeshes) {
+      m.material = mat;
+      if (!m.userData?.renderDomain) {
+        tagRenderDomain(m, RENDER_DOMAINS.FLUID_WATER);
+      }
+    }
+
+    this._routeCWaterMaterials.push(mat);
+    this._routeCWaterMeta.set(mat, {
+      options: savedOptions,
+      boundMeshes,
+      onReplace,
+    });
+    return mat;
+  }
+
+  /**
+   * Unregisters a Route C flow-water material and optionally disposes it.
+   */
+  unregisterRouteCWaterMaterial(mat, options = {}) {
+    const idx = this._routeCWaterMaterials.indexOf(mat);
+    if (idx === -1) return false;
+    this._routeCWaterMaterials.splice(idx, 1);
+    this._routeCWaterMeta.delete(mat);
+    if (options.dispose && typeof mat?.dispose === 'function') {
+      mat.dispose();
+      this._routeCDisposalCounters.waterMaterialsDisposed += 1;
+    }
+    return true;
+  }
+
+  /**
+   * Creates a Route C parabolic cascade ribbon + splash mist group at the active
+   * `shaderQualityTier`, mounts it into `parent` (default `this.scene`), and tracks it.
+   */
+  createAndMountCascade(options = {}) {
+    const opts = options && typeof options === 'object' ? { ...options } : {};
+    const {
+      parent,
+      mount = true,
+      position,
+      rotation,
+      scale,
+      tier: explicitTier,
+      qualityTier: explicitQualityTier,
+      ...cascadeOpts
+    } = opts;
+
+    const tier = normalizeShaderQualityTier(
+      explicitTier ?? explicitQualityTier ?? this.shaderQualityTier
+    );
+    const cascade = createCascadeRibbonMesh({
+      ...cascadeOpts,
+      tier,
+      sunDir: cascadeOpts.sunDir ?? this._shaderSunDir,
+      windVec: cascadeOpts.windVec ?? this._getRouteCWindVec(),
+    });
+
+    if (position) {
+      if (Array.isArray(position)) {
+        cascade.position.set(position[0] || 0, position[1] || 0, position[2] || 0);
+      } else if (typeof position === 'object') {
+        cascade.position.set(position.x || 0, position.y || 0, position.z || 0);
+      }
+    }
+    if (rotation) {
+      if (Array.isArray(rotation)) {
+        cascade.rotation.set(rotation[0] || 0, rotation[1] || 0, rotation[2] || 0);
+      } else if (typeof rotation === 'object') {
+        cascade.rotation.set(rotation.x || 0, rotation.y || 0, rotation.z || 0);
+      }
+    }
+    if (typeof scale === 'number' && Number.isFinite(scale)) {
+      cascade.scale.setScalar(scale);
+    } else if (Array.isArray(scale)) {
+      cascade.scale.set(scale[0] ?? 1, scale[1] ?? 1, scale[2] ?? 1);
+    } else if (scale && typeof scale === 'object') {
+      cascade.scale.set(scale.x ?? 1, scale.y ?? 1, scale.z ?? 1);
+    }
+
+    const targetParent = mount === false ? null : parent ?? this.scene;
+    if (targetParent && typeof targetParent.add === 'function') {
+      targetParent.add(cascade);
+    }
+
+    this._routeCCascades.push(cascade);
+    this._routeCCascadeMeta.set(cascade, {
+      options: cascadeOpts,
+      parent: targetParent,
+    });
+    return cascade;
+  }
+
+  _getOrCreateFallbackRouteCHeightFogUniforms() {
+    if (!this._routeCFallbackFogUniforms) {
+      const preset = REGION_FOG_PRESETS.morningstar_valley;
+      const sunDir = this._shaderSunDir || new THREE.Vector3(0.45, 0.72, 0.52).normalize();
+      const wind = this._getRouteCWindVec();
+      const resolvedQ = resolveShaderQualityConfig(this.shaderQualityTier);
+      this._routeCFallbackFogUniforms = {
+        uGroundMistColor: { value: new THREE.Color(preset.groundMistColor) },
+        uGroundMistDensity: { value: preset.groundMistDensity },
+        uGroundMistBaseY: { value: preset.groundMistBaseY },
+        uGroundMistFalloff: { value: preset.groundMistFalloff },
+        uValleyBandColor: { value: new THREE.Color(preset.valleyBandColor) },
+        uValleyBandDensity: { value: preset.valleyBandDensity },
+        uValleyBandCenterY: { value: preset.valleyBandCenterY },
+        uValleyBandHalfHeight: { value: preset.valleyBandHalfHeight },
+        uHorizonScatterColor: { value: new THREE.Color(preset.horizonScatterColor) },
+        uHorizonScatterDensity: { value: preset.horizonScatterDensity },
+        uHorizonStartM: { value: preset.horizonStartM },
+        uHorizonEndM: { value: preset.horizonEndM },
+        uSunScatterColor: { value: new THREE.Color(preset.sunScatterColor) },
+        uSunScatterPower: { value: preset.sunScatterPower },
+        uSunDir: { value: sunDir.clone() },
+        uWindVec: { value: new THREE.Vector3(wind.x, 0.0, wind.z) },
+        uTime: { value: this._elapsedSec || 0.0 },
+        uFogEnabled: { value: 1.0 },
+        uQualityLevel: { value: resolvedQ.level },
+      };
+    }
+    return this._routeCFallbackFogUniforms;
+  }
+
+  _syncFallbackRouteCHeightFogUniforms() {
+    if (!this._routeCFallbackFogUniforms) return;
+    const u = this._routeCFallbackFogUniforms;
+    u.uTime.value = this._elapsedSec || 0.0;
+    if (this._shaderSunDir) {
+      u.uSunDir.value.copy(this._shaderSunDir);
+    }
+    const wind = this._getRouteCWindVec();
+    u.uWindVec.value.set(wind.x, 0.0, wind.z);
+  }
+
+  /**
+   * Returns the live Route C 3-tier height fog uniform block (delegating to attached
+   * `AtmosphereAndWeather3D` when present, or falling back to a synced standalone block).
+   */
+  getRouteCHeightFogUniforms() {
+    const live =
+      this.atmosphere?.getRouteCFogUniforms?.() ??
+      this.atmosphere?.routeCAtmosphere?.getFogUniforms?.() ??
+      null;
+    if (live) {
+      return live;
+    }
+    return this._getOrCreateFallbackRouteCHeightFogUniforms();
+  }
+
+  /**
+   * Returns the reusable Route C 3-tier height fog GLSL chunk for terrain/world shaders.
+   */
+  getRouteCHeightFogGlslChunk() {
+    return HEIGHT_FOG_GLSL_CHUNK;
+  }
+
+  /**
+   * Validates a Route C fluid object against the canonical `FLUID_WATER` render domain policy.
+   */
+  validateRouteCFluidObject(object3D) {
+    return validateMeshByRenderDomain(object3D, RENDER_DOMAINS.FLUID_WATER);
+  }
+
+  _rebuildRouteCFluidAssetsForTier(nextShaderTier, options = {}) {
+    const canonicalTier = normalizeShaderQualityTier(nextShaderTier);
+    const force = Boolean(options.force);
+    const windVec = this._getRouteCWindVec();
+    const sunDir = this._shaderSunDir;
+    let recreatedWaterMaterials = 0;
+    let recreatedCascades = 0;
+
+    if (Array.isArray(this._routeCWaterMaterials) && this._routeCWaterMaterials.length > 0) {
+      const replacementPairs = [];
+      for (let i = 0; i < this._routeCWaterMaterials.length; i += 1) {
+        const oldMat = this._routeCWaterMaterials[i];
+        if (!oldMat) continue;
+        if (!force && oldMat.tier === canonicalTier) continue;
+
+        const meta = this._routeCWaterMeta.get(oldMat) || {
+          options: { waterPreset: oldMat.userData?.waterPreset || 'morningstar_river' },
+          boundMeshes: new Set(),
+          onReplace: null,
+        };
+        const nextMat = createFlowWaterMaterial({
+          ...meta.options,
+          tier: canonicalTier,
+          sunDir,
+          windVec,
+        });
+        nextMat.update(0, this._elapsedSec || 0, windVec, sunDir);
+
+        for (const m of meta.boundMeshes) {
+          if (!m) continue;
+          if (Array.isArray(m.material)) {
+            m.material = m.material.map((entry) => (entry === oldMat ? nextMat : entry));
+          } else if (m.material === oldMat) {
+            m.material = nextMat;
+          }
+        }
+
+        this._routeCWaterMaterials[i] = nextMat;
+        this._routeCWaterMeta.delete(oldMat);
+        this._routeCWaterMeta.set(nextMat, meta);
+        replacementPairs.push([oldMat, nextMat, meta.onReplace]);
+        recreatedWaterMaterials += 1;
+      }
+
+      if (replacementPairs.length > 0 && this.scene && typeof this.scene.traverse === 'function') {
+        const pairMap = new Map(replacementPairs.map(([o, n]) => [o, n]));
+        this.scene.traverse((obj) => {
+          if (!obj || !obj.isMesh || !obj.material) return;
+          if (Array.isArray(obj.material)) {
+            let swapped = false;
+            const nextArr = obj.material.map((entry) => {
+              const rep = pairMap.get(entry);
+              if (rep) {
+                swapped = true;
+                return rep;
+              }
+              return entry;
+            });
+            if (swapped) obj.material = nextArr;
+          } else {
+            const rep = pairMap.get(obj.material);
+            if (rep) obj.material = rep;
+          }
+        });
+      }
+
+      for (let i = 0; i < replacementPairs.length; i += 1) {
+        const [oldMat, nextMat, onReplace] = replacementPairs[i];
+        if (typeof onReplace === 'function') {
+          onReplace(nextMat, oldMat);
+        }
+        oldMat.dispose?.();
+        this._routeCDisposalCounters.waterMaterialsDisposed += 1;
+      }
+    }
+
+    if (Array.isArray(this._routeCCascades) && this._routeCCascades.length > 0) {
+      for (let i = 0; i < this._routeCCascades.length; i += 1) {
+        const oldCascade = this._routeCCascades[i];
+        if (!oldCascade) continue;
+        if (!force && oldCascade.tier === canonicalTier) continue;
+
+        const meta = this._routeCCascadeMeta.get(oldCascade) || {
+          options: {},
+          parent: oldCascade.parent || this.scene,
+        };
+        const activeParent = oldCascade.parent || meta.parent || null;
+        const nextCascade = createCascadeRibbonMesh({
+          ...meta.options,
+          tier: canonicalTier,
+          sunDir,
+          windVec,
+        });
+        nextCascade.position.copy(oldCascade.position);
+        nextCascade.rotation.copy(oldCascade.rotation);
+        nextCascade.scale.copy(oldCascade.scale);
+        nextCascade.visible = oldCascade.visible;
+        nextCascade.update(0, this._elapsedSec || 0, windVec, sunDir);
+
+        oldCascade.dispose?.();
+        this._routeCDisposalCounters.cascadesDisposed += 1;
+
+        if (activeParent && typeof activeParent.add === 'function') {
+          activeParent.add(nextCascade);
+        }
+
+        this._routeCCascades[i] = nextCascade;
+        this._routeCCascadeMeta.delete(oldCascade);
+        this._routeCCascadeMeta.set(nextCascade, {
+          ...meta,
+          parent: activeParent,
+        });
+        recreatedCascades += 1;
+      }
+    }
+
+    return { recreatedWaterMaterials, recreatedCascades };
+  }
+
+  _updateRouteCFluids(worldDt) {
+    if (this._worldFrozen || !(Number.isFinite(worldDt) && worldDt > 0)) return;
+    const windVec = this._getRouteCWindVec();
+    const sunDir = this._shaderSunDir;
+
+    const waterMats = this._routeCWaterMaterials;
+    for (let i = 0; i < waterMats.length; i += 1) {
+      const mat = waterMats[i];
+      if (mat && typeof mat.update === 'function') {
+        mat.update(worldDt, this._elapsedSec, windVec, sunDir);
+      }
+    }
+
+    const cascades = this._routeCCascades;
+    for (let i = 0; i < cascades.length; i += 1) {
+      const cascade = cascades[i];
+      if (cascade && typeof cascade.update === 'function') {
+        cascade.update(worldDt, this._elapsedSec, windVec, sunDir);
+      }
+    }
+
+    if (this._routeCFallbackFogUniforms) {
+      this._syncFallbackRouteCHeightFogUniforms();
+    }
+  }
+
+  _disposeRouteCFluidAssets() {
+    if (Array.isArray(this._routeCWaterMaterials)) {
+      for (let i = 0; i < this._routeCWaterMaterials.length; i += 1) {
+        const mat = this._routeCWaterMaterials[i];
+        if (mat && typeof mat.dispose === 'function') {
+          mat.dispose();
+          this._routeCDisposalCounters.waterMaterialsDisposed += 1;
+        }
+      }
+      this._routeCWaterMaterials.length = 0;
+    }
+    if (Array.isArray(this._routeCCascades)) {
+      for (let i = 0; i < this._routeCCascades.length; i += 1) {
+        const cascade = this._routeCCascades[i];
+        if (cascade && typeof cascade.dispose === 'function') {
+          cascade.dispose();
+          this._routeCDisposalCounters.cascadesDisposed += 1;
+        }
+      }
+      this._routeCCascades.length = 0;
+    }
   }
 
   /**
@@ -8396,6 +8932,7 @@ export class SceneRenderer3D {
     }
     this._updateDiurnalHeightFogAndShaderBounce(false);
     updateShaderUniforms(this._elapsedSec, this._shaderEnvState);
+    this._updateRouteCFluids(worldDt);
     this.vfx.update(worldDt, this._elapsedSec);
   }
 
@@ -8866,6 +9403,7 @@ export class SceneRenderer3D {
     this.tacticalCombatCamera?.dispose?.();
     this.cameraController.dispose();
     this.vfx.dispose();
+    this._disposeRouteCFluidAssets();
     this._disposePostProcessingPipeline();
     if (this._injectedComposerBundle) {
       this._injectedComposerBundle.bloomPass?.dispose?.();

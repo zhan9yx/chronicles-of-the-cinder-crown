@@ -19,6 +19,7 @@ import { ResourceScope } from '../core/ResourceScope.js';
 import { InputContextStack, InputContextPriority } from './InputContextStack.js';
 import {
   KeyBindingMap,
+  KEY_BINDING_PRESETS,
   INPUT_ACTIONS,
   normalizeKeyboardEventCode,
   pointerButtonToCode,
@@ -102,7 +103,8 @@ export class InputRouter {
   constructor(options = {}) {
     this._ownsStack = !options.stack;
     this.stack = options.stack || new InputContextStack();
-    this.keyBindings = options.keyBindings || new KeyBindingMap();
+    const resolvedPreset = options.keymapPreset || options.preset || KEY_BINDING_PRESETS.LEGACY_WP02;
+    this.keyBindings = options.keyBindings || new KeyBindingMap({ preset: resolvedPreset });
     this._now = typeof options.now === 'function' ? options.now : () => Date.now();
     this.dragThresholdPx =
       Number.isFinite(options.dragThresholdPx) && options.dragThresholdPx >= 0
@@ -114,6 +116,7 @@ export class InputRouter {
     this.gamepad =
       options.gamepadAdapter ||
       new GamepadAdapter({
+        preset: resolvedPreset,
         ...(options.gamepadOptions || {}),
         now: this._now,
       });
@@ -249,6 +252,8 @@ export class InputRouter {
       this._scope.trackListener(viewport, 'pointermove', (e) => this.handlePointerMove(e));
       this._scope.trackListener(viewport, 'pointerup', (e) => this.handlePointerUp(e));
       this._scope.trackListener(viewport, 'pointercancel', (e) => this.handlePointerCancel(e));
+      this._scope.trackListener(viewport, 'mousedown', (e) => this.handleMouseDown(e));
+      this._scope.trackListener(viewport, 'auxclick', (e) => this.handleAuxClick(e));
       this._scope.trackListener(viewport, 'wheel', (e) => this.handleWheel(e), { passive: false });
       this._scope.trackListener(viewport, 'contextmenu', (e) => this.handleContextMenu(e));
     }
@@ -353,8 +358,10 @@ export class InputRouter {
       this._stalePressedCodes.delete(code);
     }
 
-    // 4. Resolve semantic action via KeyBindingMap
-    const resolved = this.keyBindings.resolveKeyboardEvent(event);
+    // 4. Resolve semantic action via KeyBindingMap (state-aware for 5-state PC keymaps)
+    const activePcState = this.stack.getActivePcState();
+    const activeSubMode = this.stack.getActiveSubMode();
+    const resolved = this.keyBindings.resolveKeyboardEvent(event, { state: activePcState });
     if (!resolved) {
       return false;
     }
@@ -376,6 +383,9 @@ export class InputRouter {
       phase,
       device: 'keyboard',
       value: 1,
+      code,
+      pcState: activePcState,
+      subMode: activeSubMode,
       timestamp: this._now(event),
       repeat: isRepeat,
       isComposing: false,
@@ -447,6 +457,9 @@ export class InputRouter {
       phase: 'released',
       device: 'keyboard',
       value: 0,
+      code,
+      pcState: this.stack.getActivePcState(),
+      subMode: this.stack.getActiveSubMode(),
       timestamp: this._now(event),
       repeat: false,
       isComposing: this._isImeComposing(event),
@@ -479,9 +492,21 @@ export class InputRouter {
     this._pointerPosition.x = pointerX;
     this._pointerPosition.y = pointerY;
 
-    const resolved = this.keyBindings.resolvePointerButton(button, event);
+    const activePcState = this.stack.getActivePcState();
+    const activeSubMode = this.stack.getActiveSubMode();
+    const resolved = this.keyBindings.resolvePointerButton(button, event, { state: activePcState });
     if (!resolved) {
       return false;
+    }
+
+    // Prevent browser middle-click autoscroll whenever MMB camera pan is active
+    if (
+      button === 1 &&
+      !this.stack.isModalActive() &&
+      this.stack.isCapabilityAllowed('pan') &&
+      typeof event.preventDefault === 'function'
+    ) {
+      event.preventDefault();
     }
 
     this._lastActiveDevice = 'mouse';
@@ -490,6 +515,11 @@ export class InputRouter {
       phase: 'pressed',
       device: 'mouse',
       value: 1,
+      button,
+      isDrag: false,
+      wasShortClick: false,
+      pcState: activePcState,
+      subMode: activeSubMode,
       axisX: 0,
       axisY: 0,
       pointerX,
@@ -539,6 +569,7 @@ export class InputRouter {
       startY: pointerY,
       lastX: pointerX,
       lastY: pointerY,
+      accumPx: 0,
       isDragging: false,
       capturedElement,
     });
@@ -564,6 +595,8 @@ export class InputRouter {
     let anyConsumed = false;
 
     if (this._heldPointerButtons.size > 0) {
+      const activePcState = this.stack.getActivePcState();
+      const activeSubMode = this.stack.getActiveSubMode();
       for (const state of Array.from(this._heldPointerButtons.values())) {
         if (state.ownerTokenId && !this.stack.has(state.ownerTokenId)) {
           continue;
@@ -572,22 +605,39 @@ export class InputRouter {
         const dy = pointerY - state.lastY;
         state.lastX = pointerX;
         state.lastY = pointerY;
+        state.accumPx = (state.accumPx || 0) + Math.hypot(dx, dy);
+
+        // Capability gate: forbid RMB orbit drag when orbit is disallowed (e.g. Dialogue / ModalUI)
+        // and forbid MMB pan drag when pan is disallowed.
+        const dragPermitted =
+          state.actionId === INPUT_ACTIONS.CAMERA_ORBIT_DRAG
+            ? this.stack.isCapabilityAllowed('orbit')
+            : state.actionId === INPUT_ACTIONS.CAMERA_PAN_DRAG
+              ? this.stack.isCapabilityAllowed('pan')
+              : true;
 
         if (!state.isDragging) {
-          const dist = Math.hypot(pointerX - state.startX, pointerY - state.startY);
-          if (dist >= this.dragThresholdPx) {
+          const distFromStart = Math.hypot(pointerX - state.startX, pointerY - state.startY);
+          const effectiveDist = Math.max(distFromStart, state.accumPx);
+          // Strict > dragThresholdPx (default 5 CSS px) deadzone separating click vs drag
+          if (effectiveDist > this.dragThresholdPx) {
             state.isDragging = true;
             this._lastButtonWasDrag.set(state.button, true);
           }
         }
 
-        if (state.isDragging && (dx !== 0 || dy !== 0)) {
+        if (state.isDragging && dragPermitted && (dx !== 0 || dy !== 0)) {
           this._lastActiveDevice = 'mouse';
           const consumed = this.stack.dispatch({
             id: state.actionId,
             phase: 'held',
             device: 'mouse',
             value: Math.hypot(dx, dy),
+            button: state.button,
+            isDrag: true,
+            wasShortClick: false,
+            pcState: activePcState,
+            subMode: activeSubMode,
             axisX: dx,
             axisY: dy,
             pointerX,
@@ -599,7 +649,12 @@ export class InputRouter {
             altKey: Boolean(event.altKey),
             metaKey: Boolean(event.metaKey),
           });
-          if (consumed) anyConsumed = true;
+          if (consumed) {
+            anyConsumed = true;
+            if (state.button === 1 && typeof event.preventDefault === 'function') {
+              event.preventDefault();
+            }
+          }
         }
       }
       return anyConsumed;
@@ -663,23 +718,70 @@ export class InputRouter {
     this._pointerPosition.x = pointerX;
     this._pointerPosition.y = pointerY;
 
-    return this.stack.dispatch({
+    const ts = this._now(event);
+    const activePcState = this.stack.getActivePcState();
+    const activeSubMode = this.stack.getActiveSubMode();
+    const isDrag = Boolean(state.isDragging);
+    const wasShortClick = !isDrag;
+    const epochBefore = this._resetEpoch;
+
+    const releaseConsumed = this.stack.dispatch({
       id: state.actionId,
       phase: 'released',
       device: 'mouse',
       // For primary click, value=1 signals a clean click (not a drag), value=0 signals drag end
-      value: state.actionId === INPUT_ACTIONS.PRIMARY_CLICK && !state.isDragging ? 1 : 0,
+      value: state.actionId === INPUT_ACTIONS.PRIMARY_CLICK && wasShortClick ? 1 : 0,
+      button,
+      isDrag,
+      wasShortClick,
+      pcState: activePcState,
+      subMode: activeSubMode,
       axisX: pointerX - state.startX,
       axisY: pointerY - state.startY,
       pointerX,
       pointerY,
-      timestamp: this._now(event),
+      timestamp: ts,
       repeat: false,
       shiftKey: Boolean(event.shiftKey),
       ctrlKey: Boolean(event.ctrlKey),
       altKey: Boolean(event.altKey),
       metaKey: Boolean(event.metaKey),
     });
+
+    // RMB short click (<= dragThresholdPx, never dragged): emit semantic CONTEXT_ACTION
+    // for context cancel / clear target / radial or context menu trigger.
+    // Once a drag started (>5px), release NEVER triggers CONTEXT_ACTION.
+    if (
+      button === 2 &&
+      wasShortClick &&
+      !this._disposed &&
+      this._resetEpoch === epochBefore
+    ) {
+      const ctxConsumed = this.stack.dispatch({
+        id: INPUT_ACTIONS.CONTEXT_ACTION,
+        phase: 'pressed',
+        device: 'mouse',
+        value: 1,
+        button: 2,
+        isDrag: false,
+        wasShortClick: true,
+        pcState: this.stack.getActivePcState(),
+        subMode: this.stack.getActiveSubMode(),
+        axisX: pointerX - state.startX,
+        axisY: pointerY - state.startY,
+        pointerX,
+        pointerY,
+        timestamp: ts,
+        repeat: false,
+        shiftKey: Boolean(event.shiftKey),
+        ctrlKey: Boolean(event.ctrlKey),
+        altKey: Boolean(event.altKey),
+        metaKey: Boolean(event.metaKey),
+      });
+      return Boolean(releaseConsumed || ctxConsumed);
+    }
+
+    return releaseConsumed;
   }
 
   /**
@@ -706,7 +808,8 @@ export class InputRouter {
     }
 
     this._stats.wheelEvents += 1;
-    const resolved = this.keyBindings.resolveWheel();
+    const activePcState = this.stack.getActivePcState();
+    const resolved = this.keyBindings.resolveWheel({ state: activePcState });
     if (!resolved) return false;
 
     const deltaX = normalizeWheelDelta(event.deltaX ?? 0, event.deltaMode ?? 0);
@@ -720,6 +823,8 @@ export class InputRouter {
       phase: 'pressed',
       device: 'mouse',
       value: deltaY,
+      pcState: activePcState,
+      subMode: this.stack.getActiveSubMode(),
       axisX: deltaX,
       axisY: deltaY,
       pointerX,
@@ -738,6 +843,41 @@ export class InputRouter {
     }
 
     return result.consumed;
+  }
+
+  /**
+   * Handle mousedown on viewport to suppress browser middle-click autoscroll cleanly.
+   */
+  handleMouseDown(event) {
+    if (this._disposed || !event) return false;
+    if (isTextInputTarget(event.target)) return false;
+    if (
+      event.button === 1 &&
+      !this.stack.isModalActive() &&
+      this.stack.isCapabilityAllowed('pan') &&
+      typeof event.preventDefault === 'function'
+    ) {
+      event.preventDefault();
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Handle auxclick on viewport to suppress browser middle-click paste/navigation leaks.
+   */
+  handleAuxClick(event) {
+    if (this._disposed || !event) return false;
+    if (isTextInputTarget(event.target)) return false;
+    if (
+      event.button === 1 &&
+      !this.stack.isModalActive() &&
+      typeof event.preventDefault === 'function'
+    ) {
+      event.preventDefault();
+      return true;
+    }
+    return false;
   }
 
   /**
@@ -892,6 +1032,21 @@ export class InputRouter {
     return this._lastActiveDevice;
   }
 
+  getActivePcState() {
+    return this.stack.getActivePcState();
+  }
+
+  getActiveSubMode() {
+    return this.stack.getActiveSubMode();
+  }
+
+  getActiveKeyHints(options = {}) {
+    return this.keyBindings.getHintsForState(this.getActivePcState(), {
+      subMode: this.getActiveSubMode(),
+      ...options,
+    });
+  }
+
   getStats() {
     return {
       ...this._stats,
@@ -927,4 +1082,15 @@ export class InputRouter {
 
 export function createInputRouter(options = {}) {
   return new InputRouter(options);
+}
+
+/**
+ * Create an InputRouter pre-configured with Astra's frozen V20 5-state PC keyboard/mouse
+ * and aligned Gamepad preset.
+ */
+export function createFiveStateInputRouter(options = {}) {
+  return new InputRouter({
+    ...options,
+    preset: options.preset || options.keymapPreset || KEY_BINDING_PRESETS.V20_FIVE_STATE,
+  });
 }

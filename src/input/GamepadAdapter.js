@@ -10,13 +10,14 @@
  * - Routes every semantic GameAction strictly through InputContextStack.
  */
 
-import { INPUT_ACTIONS } from './KeyBindingMap.js';
+import { INPUT_ACTIONS, KEY_BINDING_PRESETS } from './KeyBindingMap.js';
 
 export const DEFAULT_LEFT_STICK_DEADZONE = 0.16;
 export const DEFAULT_RIGHT_STICK_DEADZONE = 0.18;
 export const DEFAULT_BUTTON_THRESHOLD = 0.5;
 export const DEFAULT_DPAD_INITIAL_DELAY_SEC = 0.34;
 export const DEFAULT_DPAD_REPEAT_INTERVAL_SEC = 0.11;
+export const DEFAULT_END_TURN_HOLD_SEC = 0.55;
 
 export const STANDARD_GAMEPAD_BUTTONS = Object.freeze({
   SOUTH: 0, // A / Cross
@@ -50,6 +51,37 @@ export const DEFAULT_GAMEPAD_BUTTON_MAP = Object.freeze({
   [STANDARD_GAMEPAD_BUTTONS.R2]: INPUT_ACTIONS.CAMERA_ORBIT_RIGHT,
   [STANDARD_GAMEPAD_BUTTONS.SELECT]: INPUT_ACTIONS.PANEL_MAP,
   [STANDARD_GAMEPAD_BUTTONS.START]: INPUT_ACTIONS.CANCEL_OR_MENU,
+  [STANDARD_GAMEPAD_BUTTONS.L3]: INPUT_ACTIONS.MOVE_SPRINT,
+  [STANDARD_GAMEPAD_BUTTONS.R3]: INPUT_ACTIONS.CAMERA_RESET,
+  [STANDARD_GAMEPAD_BUTTONS.DPAD_UP]: INPUT_ACTIONS.DPAD_UP,
+  [STANDARD_GAMEPAD_BUTTONS.DPAD_DOWN]: INPUT_ACTIONS.DPAD_DOWN,
+  [STANDARD_GAMEPAD_BUTTONS.DPAD_LEFT]: INPUT_ACTIONS.DPAD_LEFT,
+  [STANDARD_GAMEPAD_BUTTONS.DPAD_RIGHT]: INPUT_ACTIONS.DPAD_RIGHT,
+});
+
+/**
+ * Astra §6.7 V20 5-State aligned Gamepad & Steam Deck button map:
+ * - A (SOUTH): Unified Focus Interact / Confirm (shared InteractionResolver with keyboard F)
+ * - B (EAST): Cancel / Back
+ * - X (WEST): Secondary / Context Menu
+ * - Y (NORTH): Plan Observe (and long-press confirms End Turn in combat)
+ * - LB / RB: Party / Target cycle
+ * - LT: Hold Highlight / Tactical Inspect
+ * - RT: Radial Skill Menu
+ * - Select: World Map; Start: Pause Menu (cleanly separated from Planning Pause)
+ * - L3: Sprint; R3: Camera Recenter
+ */
+export const V20_GAMEPAD_BUTTON_MAP = Object.freeze({
+  [STANDARD_GAMEPAD_BUTTONS.SOUTH]: INPUT_ACTIONS.INTERACT,
+  [STANDARD_GAMEPAD_BUTTONS.EAST]: INPUT_ACTIONS.CANCEL_OR_MENU,
+  [STANDARD_GAMEPAD_BUTTONS.WEST]: INPUT_ACTIONS.CONTEXT_ACTION,
+  [STANDARD_GAMEPAD_BUTTONS.NORTH]: INPUT_ACTIONS.PLANNING_PAUSE,
+  [STANDARD_GAMEPAD_BUTTONS.L1]: INPUT_ACTIONS.PARTY_CYCLE_PREV,
+  [STANDARD_GAMEPAD_BUTTONS.R1]: INPUT_ACTIONS.PARTY_CYCLE_NEXT,
+  [STANDARD_GAMEPAD_BUTTONS.L2]: INPUT_ACTIONS.HIGHLIGHT_INTERACTABLES,
+  [STANDARD_GAMEPAD_BUTTONS.R2]: INPUT_ACTIONS.RADIAL_MENU,
+  [STANDARD_GAMEPAD_BUTTONS.SELECT]: INPUT_ACTIONS.PANEL_MAP,
+  [STANDARD_GAMEPAD_BUTTONS.START]: INPUT_ACTIONS.PAUSE_MENU,
   [STANDARD_GAMEPAD_BUTTONS.L3]: INPUT_ACTIONS.MOVE_SPRINT,
   [STANDARD_GAMEPAD_BUTTONS.R3]: INPUT_ACTIONS.CAMERA_RESET,
   [STANDARD_GAMEPAD_BUTTONS.DPAD_UP]: INPUT_ACTIONS.DPAD_UP,
@@ -257,10 +289,27 @@ export class GamepadAdapter {
     this.dpadRepeatInterval = Number.isFinite(options.dpadRepeatInterval)
       ? options.dpadRepeatInterval
       : DEFAULT_DPAD_REPEAT_INTERVAL_SEC;
+    this._preset =
+      options.preset === KEY_BINDING_PRESETS.V20_FIVE_STATE ||
+      options.preset === KEY_BINDING_PRESETS.V20_CLASSIC_SPACE_END_TURN
+        ? options.preset
+        : KEY_BINDING_PRESETS.LEGACY_WP02;
+    this.longPressEndTurnSec =
+      Number.isFinite(options.longPressEndTurnSec) && options.longPressEndTurnSec > 0
+        ? options.longPressEndTurnSec
+        : DEFAULT_END_TURN_HOLD_SEC;
+    this.enableLongPressEndTurn =
+      options.enableLongPressEndTurn !== undefined
+        ? Boolean(options.enableLongPressEndTurn)
+        : this._preset !== KEY_BINDING_PRESETS.LEGACY_WP02;
 
     /** @type {Map<number, string>} */
     this._buttonMap = new Map();
-    this.setButtonMap(options.buttonMap || DEFAULT_GAMEPAD_BUTTON_MAP);
+    const defaultMap =
+      this._preset === KEY_BINDING_PRESETS.LEGACY_WP02
+        ? DEFAULT_GAMEPAD_BUTTON_MAP
+        : V20_GAMEPAD_BUTTON_MAP;
+    this.setButtonMap(options.buttonMap || defaultMap);
 
     this.connected = false;
     this.activeGamepadIndex = -1;
@@ -273,6 +322,8 @@ export class GamepadAdapter {
     this._staleButtons = new Set();
     /** @type {Map<number, { elapsed: number, repeating: boolean }>} */
     this._dpadTimers = new Map();
+    /** @type {{ elapsed: number, fired: boolean }} */
+    this._northHoldState = { elapsed: 0, fired: false };
 
     this._leftStick = { x: 0, y: 0, magnitude: 0, active: false };
     this._rightStick = { x: 0, y: 0, magnitude: 0, active: false };
@@ -319,7 +370,31 @@ export class GamepadAdapter {
   }
 
   resetButtonMap() {
-    this.setButtonMap(DEFAULT_GAMEPAD_BUTTON_MAP);
+    const defaultMap =
+      this._preset === KEY_BINDING_PRESETS.LEGACY_WP02
+        ? DEFAULT_GAMEPAD_BUTTON_MAP
+        : V20_GAMEPAD_BUTTON_MAP;
+    this.setButtonMap(defaultMap);
+  }
+
+  applyPreset(presetName) {
+    if (
+      presetName === KEY_BINDING_PRESETS.V20_FIVE_STATE ||
+      presetName === KEY_BINDING_PRESETS.V20_CLASSIC_SPACE_END_TURN
+    ) {
+      this._preset = presetName;
+      this.enableLongPressEndTurn = true;
+      this.setButtonMap(V20_GAMEPAD_BUTTON_MAP);
+    } else {
+      this._preset = KEY_BINDING_PRESETS.LEGACY_WP02;
+      this.enableLongPressEndTurn = false;
+      this.setButtonMap(DEFAULT_GAMEPAD_BUTTON_MAP);
+    }
+    return this._preset;
+  }
+
+  getPreset() {
+    return this._preset;
   }
 
   getButtonMap() {
@@ -592,6 +667,10 @@ export class GamepadAdapter {
         if (isDpad) {
           this._dpadTimers.set(btnIdx, { elapsed: 0, repeating: false });
         }
+        if (btnIdx === STANDARD_GAMEPAD_BUTTONS.NORTH) {
+          this._northHoldState.elapsed = 0;
+          this._northHoldState.fired = false;
+        }
         this._emitAction(
           {
             id: actionId,
@@ -606,6 +685,10 @@ export class GamepadAdapter {
       } else if (!down && wasDown) {
         this._prevButtons.set(btnIdx, false);
         this._dpadTimers.delete(btnIdx);
+        if (btnIdx === STANDARD_GAMEPAD_BUTTONS.NORTH) {
+          this._northHoldState.elapsed = 0;
+          this._northHoldState.fired = false;
+        }
         this._emitAction(
           {
             id: actionId,
@@ -617,6 +700,25 @@ export class GamepadAdapter {
           },
           emitted
         );
+      } else if (down && wasDown && btnIdx === STANDARD_GAMEPAD_BUTTONS.NORTH && this.enableLongPressEndTurn) {
+        if (!this._northHoldState.fired) {
+          this._northHoldState.elapsed += dt;
+          if (this._northHoldState.elapsed + 1e-9 >= this.longPressEndTurnSec) {
+            this._northHoldState.fired = true;
+            this._emitAction(
+              {
+                id: INPUT_ACTIONS.END_TURN,
+                phase: 'pressed',
+                device: 'gamepad',
+                value: 1,
+                longPress: true,
+                timestamp: ts,
+                repeat: false,
+              },
+              emitted
+            );
+          }
+        }
       } else if (down && wasDown && isDpad) {
         const timer = this._dpadTimers.get(btnIdx) || { elapsed: 0, repeating: false };
         timer.elapsed += dt;
@@ -656,6 +758,8 @@ export class GamepadAdapter {
     }
     this._prevButtons.clear();
     this._dpadTimers.clear();
+    this._northHoldState.elapsed = 0;
+    this._northHoldState.fired = false;
     this._leftStick = { x: 0, y: 0, magnitude: 0, active: false };
     this._rightStick = { x: 0, y: 0, magnitude: 0, active: false };
   }

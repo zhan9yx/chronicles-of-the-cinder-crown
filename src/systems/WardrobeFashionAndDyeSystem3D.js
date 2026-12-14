@@ -42,6 +42,10 @@ import {
   GARMENT_SHELL_LAYERS,
   SHARED_GARMENT_FIT_RESOLVER
 } from '../physics/GarmentFitResolver.js';
+import {
+  createSoftClothAttachmentsForEntry,
+  createSoftClothAttachment
+} from '../engine/hybrid/index.js';
 
 /* ============================================================================
  * 1. CORE CONSTANTS, 7 MODULAR SLOTS, DYE CHANNELS & 6 ACQUISITION CHANNELS
@@ -841,9 +845,28 @@ export function buildGreedyFashionBufferGeometry(grid, voxelSize, originOffset, 
  * Resolves a dye ID or hex string to linear RGB `[r, g, b]` + canonical dye metadata.
  */
 export function resolveFashionDyeEntry(dyeIdOrHex, fallbackId = 'dye_raw_flax_oat') {
-  if (!dyeIdOrHex) return FASHION_DYES_36_CATALOG[fallbackId];
+  if (dyeIdOrHex === null || dyeIdOrHex === undefined || dyeIdOrHex === '') {
+    return FASHION_DYES_36_CATALOG[fallbackId];
+  }
+  if (typeof dyeIdOrHex === 'number' && Number.isFinite(dyeIdOrHex)) {
+    const hex = `#${((Math.trunc(dyeIdOrHex) & 0xffffff) >>> 0).toString(16).padStart(6, '0')}`;
+    return {
+      id: `custom_hex_${hex.slice(1)}`,
+      nameZh: `自调色(${hex})`,
+      hex,
+      linearRgb: hexToLinearRgb(hex)
+    };
+  }
   if (typeof dyeIdOrHex === 'object' && dyeIdOrHex.id && FASHION_DYES_36_CATALOG[dyeIdOrHex.id]) {
     return FASHION_DYES_36_CATALOG[dyeIdOrHex.id];
+  }
+  if (typeof dyeIdOrHex === 'object' && typeof dyeIdOrHex.hex === 'string' && dyeIdOrHex.hex.startsWith('#')) {
+    return {
+      id: dyeIdOrHex.id || `custom_hex_${dyeIdOrHex.hex.slice(1).toLowerCase()}`,
+      nameZh: dyeIdOrHex.nameZh || `自调色(${dyeIdOrHex.hex})`,
+      hex: dyeIdOrHex.hex,
+      linearRgb: hexToLinearRgb(dyeIdOrHex.hex)
+    };
   }
   const key = String(dyeIdOrHex).trim();
   if (FASHION_DYES_36_CATALOG[key]) return FASHION_DYES_36_CATALOG[key];
@@ -853,6 +876,24 @@ export function resolveFashionDyeEntry(dyeIdOrHex, fallbackId = 'dye_raw_flax_oa
       nameZh: `自调色(${key})`,
       hex: key,
       linearRgb: hexToLinearRgb(key)
+    };
+  }
+  if (/^0x[0-9a-fA-F]{6}$/i.test(key)) {
+    const hex = `#${key.slice(2).toLowerCase()}`;
+    return {
+      id: `custom_hex_${hex.slice(1)}`,
+      nameZh: `自调色(${hex})`,
+      hex,
+      linearRgb: hexToLinearRgb(hex)
+    };
+  }
+  if (/^custom_hex_[0-9a-fA-F]{6}$/i.test(key)) {
+    const hex = `#${key.slice(11).toLowerCase()}`;
+    return {
+      id: `custom_hex_${hex.slice(1)}`,
+      nameZh: `自调色(${hex})`,
+      hex,
+      linearRgb: hexToLinearRgb(hex)
     };
   }
   return FASHION_DYES_36_CATALOG[fallbackId];
@@ -2212,27 +2253,65 @@ function deriveCanonicalGarmentFitMetadata(slotId, silhouette, patternsList, exp
   };
 }
 
+function mapPackChannelTokenToCanonical(token) {
+  const s = String(token || '').trim().toLowerCase();
+  if (FASHION_ACQUISITION_CHANNELS_6[s]) return s;
+  if (s.includes('quartermaster') || s.includes('armory') || s.includes('bastion')) {
+    return 'faction_quartermaster_tailor';
+  }
+  if (s.includes('auction')) return 'royal_auction_house';
+  if (s.includes('caravan') || s.includes('peddler') || s.includes('trader') || s.includes('roadside')) {
+    return 'wandering_peddler_find';
+  }
+  if (s.includes('craft') || s.includes('loom') || s.includes('weaver')) {
+    return 'homestead_tailoring_craft';
+  }
+  return 'silk_boutique_shop';
+}
+
 export function registerFashionGarment(blueprint, options = {}) {
   if (!blueprint || typeof blueprint !== 'object') {
     throw new Error('[registerFashionGarment] Blueprint object is required');
   }
   const id = String(blueprint.id || '').trim();
   if (!id) throw new Error('[registerFashionGarment] Garment `id` is required');
-  if (!FASHION_SLOTS_7[blueprint.slot]) {
-    throw new Error(`[registerFashionGarment] Invalid slot "${blueprint.slot}" on "${id}"`);
+  const resolvedSlot = blueprint.slot || blueprint.garmentMeta?.slot;
+  if (!FASHION_SLOTS_7[resolvedSlot]) {
+    throw new Error(`[registerFashionGarment] Invalid slot "${resolvedSlot}" on "${id}"`);
   }
   if (_fashionGarmentMutableMap.has(id) && options.allowOverwrite !== true) {
     throw new Error(`[registerFashionGarment] Duplicate garment id "${id}"`);
   }
 
-  const rawRoutes = Array.isArray(blueprint.acquisitionChannels) ? blueprint.acquisitionChannels : [];
+  const hasHybridHints = Boolean(blueprint.hybridRenderHints && typeof blueprint.hybridRenderHints === 'object');
+  const rawRoutesInput = Array.isArray(blueprint.acquisitionChannels)
+    ? blueprint.acquisitionChannels
+    : Array.isArray(blueprint.garmentMeta?.acquisitionChannels)
+      ? blueprint.garmentMeta.acquisitionChannels
+      : [];
+  const rawRoutes = hasHybridHints && rawRoutesInput.length === 0
+    ? [{ channelType: 'silk_boutique_shop', priceGp: 45 }]
+    : rawRoutesInput.map((r) => {
+        if (typeof r === 'string' && hasHybridHints) {
+          return { channelType: mapPackChannelTokenToCanonical(r), priceGp: 45, locationHintZh: r };
+        }
+        return r;
+      });
   if (rawRoutes.length === 0) {
     throw new Error(`[registerFashionGarment] Garment "${id}" must define >= 1 diegetic acquisition channel`);
   }
   const normalizedRoutes = Object.freeze(rawRoutes.map((r) => normalizeAcquisitionRoute(r, id)));
 
-  const pri = resolveFashionDyeEntry(blueprint.defaultPrimaryDye, 'dye_raw_flax_oat');
-  const acc = resolveFashionDyeEntry(blueprint.defaultAccentDye, 'dye_turmeric_dark_gold');
+  const rawPrimaryDye =
+    blueprint.defaultPrimaryDye ||
+    blueprint.defaultPrimaryHex ||
+    blueprint.garmentMeta?.defaultPrimaryDyeId;
+  const rawAccentDye =
+    blueprint.defaultAccentDye ||
+    blueprint.defaultSecondaryHex ||
+    blueprint.garmentMeta?.defaultSecondaryDyeId;
+  const pri = resolveFashionDyeEntry(rawPrimaryDye, 'dye_raw_flax_oat');
+  const acc = resolveFashionDyeEntry(rawAccentDye, 'dye_turmeric_dark_gold');
   const collectionId = FASHION_COLLECTIONS_8[blueprint.collectionId]
     ? blueprint.collectionId
     : 'commoner_artisan_wayfarer';
@@ -2240,7 +2319,14 @@ export function registerFashionGarment(blueprint, options = {}) {
   const patternsList = Object.freeze(Array.isArray(blueprint.patterns) ? [...blueprint.patterns] : []);
   const hwPaletteKey = HARDWARE_PALETTES[blueprint.hardwarePalette] ? blueprint.hardwarePalette : 'antique_brass';
 
-  const fitSpec = deriveCanonicalGarmentFitMetadata(blueprint.slot, silhouette, patternsList, blueprint);
+  const fitSpec = deriveCanonicalGarmentFitMetadata(resolvedSlot, silhouette, patternsList, {
+    ...blueprint,
+    slot: resolvedSlot,
+    shellLayer: blueprint.shellLayer ?? blueprint.garmentMeta?.shellLayer,
+    shellOffsetMeters: blueprint.shellOffsetMeters ?? blueprint.garmentMeta?.shellOffsetMeters,
+    coverageMask: blueprint.coverageMask ?? blueprint.garmentMeta?.bodyMask,
+    preserveMask: blueprint.preserveMask ?? blueprint.garmentMeta?.preserveMask
+  });
   const shapeModifiers = patternsList
     .filter((p) =>
       p === 'tall_wizard_spire' ||
@@ -2252,7 +2338,7 @@ export function registerFashionGarment(blueprint, options = {}) {
     )
     .sort();
   const silhouetteArchetypeId = String(
-    blueprint.silhouetteArchetypeId || `${blueprint.slot}__${silhouette}`
+    blueprint.silhouetteArchetypeId || `${resolvedSlot}__${silhouette}`
   );
   const geometryId = String(
     blueprint.geometryId ||
@@ -2302,7 +2388,7 @@ export function registerFashionGarment(blueprint, options = {}) {
   });
 
   const garmentMeta = Object.freeze({
-    slot: blueprint.slot,
+    slot: resolvedSlot,
     shellLayer: fitSpec.shellLayerIndex,
     shellOffsetMeters: fitSpec.shellOffsetMeters,
     bodyMask: fitSpec.coverageMask,
@@ -2327,9 +2413,9 @@ export function registerFashionGarment(blueprint, options = {}) {
     garmentId: id,
     nameZh: String(blueprint.nameZh || blueprint.name || id),
     nameEn: String(blueprint.nameEn || id),
-    slot: blueprint.slot,
-    slotId: blueprint.slot,
-    slotNameZh: FASHION_SLOTS_7[blueprint.slot].nameZh,
+    slot: resolvedSlot,
+    slotId: resolvedSlot,
+    slotNameZh: FASHION_SLOTS_7[resolvedSlot].nameZh,
     collectionId,
     collectionNameZh: FASHION_COLLECTIONS_8[collectionId].nameZh,
     silhouette,
@@ -2350,13 +2436,18 @@ export function registerFashionGarment(blueprint, options = {}) {
     patterns: patternsList,
     defaultPrimaryDye: pri.id,
     defaultAccentDye: acc.id,
+    defaultPrimaryHex: blueprint.defaultPrimaryHex ?? null,
+    defaultSecondaryHex: blueprint.defaultSecondaryHex ?? null,
     hardwarePalette: hwPaletteKey,
     rarity: String(blueprint.rarity || 'common'),
     socialTier: String(blueprint.socialTier || FASHION_COLLECTIONS_8[collectionId].socialStratum),
-    iconKey: String(blueprint.iconKey || FASHION_SLOTS_7[blueprint.slot].iconKey),
+    iconKey: String(blueprint.iconKey || FASHION_SLOTS_7[resolvedSlot].iconKey),
     iconRecipe,
     garmentMeta,
-    loreZh: String(blueprint.loreZh || `${FASHION_COLLECTIONS_8[collectionId].nameZh}代表性${FASHION_SLOTS_7[blueprint.slot].nameZh}，支持双通道草木矿物染色。`),
+    bounds: blueprint.bounds || null,
+    hybridRenderHints: hasHybridHints ? blueprint.hybridRenderHints : null,
+    isHybridPackEntry: Boolean(hasHybridHints && !blueprint.silhouette),
+    loreZh: String(blueprint.loreZh || blueprint.lore || `${FASHION_COLLECTIONS_8[collectionId].nameZh}代表性${FASHION_SLOTS_7[resolvedSlot].nameZh}，支持双通道草木矿物染色。`),
     acquisitionChannels: normalizedRoutes
   });
 
@@ -2948,10 +3039,470 @@ const VIVID_CEREMONIAL_DYE_SET = new Set([
  * 7. PUBLIC DUAL-CHANNEL DYEING & 3D RIG MOUNTING FUNCTIONS
  * ========================================================================== */
 
+export const DEFAULT_FACIAL_EXPRESSION_SLOT_MASK = Object.freeze(['brow', 'eyelid', 'mouth']);
+
+function _resolveHybridRigHandles(heroRootOrRig) {
+  const root = heroRootOrRig?.root?.isObject3D ? heroRootOrRig.root : heroRootOrRig;
+  if (!root || !root.isObject3D) return { rig: null, root: null, facialRig: null };
+  const rig = root.userData?.rig || (heroRootOrRig?.root === root ? heroRootOrRig : null);
+  const facialRig = rig?.facialRig || root.facialRig || root.userData?.facialRig || null;
+  return { rig, root, facialRig };
+}
+
+function _ensureHybridCapePivot(rig, root) {
+  const existing =
+    rig?.capePivot?.isObject3D
+      ? rig.capePivot
+      : root?.capePivot?.isObject3D
+        ? root.capePivot
+        : root?.getObjectByName?.('capePivot') || null;
+  if (existing) {
+    if (rig && !rig.capePivot) rig.capePivot = existing;
+    if (root && !root.capePivot) root.capePivot = existing;
+    return existing;
+  }
+  const torso =
+    rig?.torsoMesh?.isObject3D
+      ? rig.torsoMesh
+      : root?.torsoMesh?.isObject3D
+        ? root.torsoMesh
+        : root?.getObjectByName?.('torsoMesh') || root;
+  const vs = Number(rig?.voxelSize || root?.userData?.voxelSize || HEROIC_RIG_VOXEL_M);
+  const cp = new THREE.Group();
+  cp.name = 'capePivot';
+  cp.position.set(0, 14 * vs, -3.8 * vs);
+  cp.rotation.set(0, 0, 0);
+  torso.add(cp);
+  if (rig) rig.capePivot = cp;
+  if (root) root.capePivot = cp;
+  return cp;
+}
+
+function _resolveHybridSoftClothMountTarget(rig, root, anchorBone) {
+  const bone = String(anchorBone || 'cape.root').trim().toLowerCase();
+  if (bone === 'head') {
+    const headPivot =
+      rig?.headPivot?.isObject3D
+        ? rig.headPivot
+        : root?.headPivot?.isObject3D
+          ? root.headPivot
+          : root?.getObjectByName?.('headPivot') || root;
+    return { pivot: headPivot, offset: { x: 0, y: 0.22, z: 0 }, usesCapePivot: false };
+  }
+  if (bone === 'neck') {
+    const headPivot =
+      rig?.headPivot?.isObject3D
+        ? rig.headPivot
+        : root?.headPivot?.isObject3D
+          ? root.headPivot
+          : root?.getObjectByName?.('headPivot') || root;
+    return { pivot: headPivot, offset: { x: 0, y: 0, z: 0 }, usesCapePivot: false };
+  }
+  if (bone === 'pelvis' || bone === 'belt.l' || bone === 'belt.r') {
+    const torsoMesh =
+      rig?.torsoMesh?.isObject3D
+        ? rig.torsoMesh
+        : root?.torsoMesh?.isObject3D
+          ? root.torsoMesh
+          : root?.getObjectByName?.('torsoMesh') || root;
+    return { pivot: torsoMesh, offset: { x: 0, y: 0, z: 0 }, usesCapePivot: false };
+  }
+  // 'cape.root', 'spine', 'chest', 'back.high', 'back.low', or fallback -> capePivot
+  return { pivot: _ensureHybridCapePivot(rig, root), offset: { x: 0, y: 0, z: 0 }, usesCapePivot: true };
+}
+
+function _resolveHybridDyePair(entry, dyeOverrides = null) {
+  const ov = dyeOverrides && typeof dyeOverrides === 'object' ? dyeOverrides : {};
+  const rawPri =
+    ov.colorPrimary ??
+    ov.primaryHex ??
+    ov.primaryDyeId ??
+    ov.primaryChannel ??
+    entry?.colorPrimary ??
+    entry?.defaultPrimaryHex ??
+    entry?.defaultPrimaryDye ??
+    entry?.garmentMeta?.defaultPrimaryDyeId;
+  const rawAcc =
+    ov.colorSecondary ??
+    ov.secondaryHex ??
+    ov.accentHex ??
+    ov.accentDyeId ??
+    ov.secondaryDyeId ??
+    ov.accentTrimChannel ??
+    entry?.colorSecondary ??
+    entry?.defaultSecondaryHex ??
+    entry?.defaultAccentDye ??
+    entry?.garmentMeta?.defaultSecondaryDyeId;
+
+  const priEntry = resolveFashionDyeEntry(rawPri, 'dye_raw_flax_oat');
+  const accEntry = resolveFashionDyeEntry(rawAcc, 'dye_turmeric_dark_gold');
+  return {
+    primaryDyeId: priEntry.id,
+    accentDyeId: accEntry.id,
+    primaryHex: priEntry.hex,
+    secondaryHex: accEntry.hex
+  };
+}
+
+function _computeCombinedExpressionSlotMask(hybridBySlot) {
+  let allowed = [...DEFAULT_FACIAL_EXPRESSION_SLOT_MASK];
+  for (const rec of Object.values(hybridBySlot || {})) {
+    const mask = rec?.hybridRenderHints?.expressionSlotMask;
+    if (!Array.isArray(mask)) continue;
+    const maskSet = new Set(mask.map((s) => String(s).toLowerCase()));
+    allowed = allowed.filter((slot) => maskSet.has(slot));
+  }
+  return allowed;
+}
+
+function _disposeHybridSlotRecord(rec) {
+  if (!rec || !Array.isArray(rec.attachments)) return 0;
+  let count = 0;
+  for (const att of rec.attachments) {
+    if (att && typeof att.dispose === 'function') {
+      att.dispose();
+      count += 1;
+    }
+  }
+  rec.attachments.length = 0;
+  return count;
+}
+
+function _syncHybridRigAttachmentsAndMasks(rig, root, hybridBySlot, hadPrevHybrid, mountedSlots = null) {
+  const flatAttachments = [];
+  const bySlot = {};
+  let hasCapeSoftCloth = false;
+
+  for (const slotId of FASHION_SLOT_IDS) {
+    const rec = hybridBySlot[slotId];
+    if (!rec) continue;
+    const liveAtts = Array.isArray(rec.attachments) ? rec.attachments.filter((a) => a && !a.disposed) : [];
+    if (liveAtts.length > 0) {
+      bySlot[slotId] = liveAtts;
+      for (const att of liveAtts) {
+        flatAttachments.push(att);
+        if (att.mesh?.userData?.usesCapePivot) {
+          hasCapeSoftCloth = true;
+        }
+      }
+    }
+    if (mountedSlots && typeof mountedSlots === 'object') {
+      if (mountedSlots[slotId]) {
+        mountedSlots[slotId].softClothAttachments = liveAtts;
+        mountedSlots[slotId].hybridRenderHints = rec.hybridRenderHints;
+        mountedSlots[slotId].primaryHex = rec.primaryHex;
+        mountedSlots[slotId].secondaryHex = rec.secondaryHex;
+      } else {
+        mountedSlots[slotId] = {
+          garmentId: rec.garmentId,
+          slotId,
+          fitCacheKey: null,
+          usedDirectTemplateGeom: false,
+          shellLayer: rec.shellLayer || 'L4',
+          shellLayerIndex: rec.shellLayerIndex || 4,
+          shellOffsetMeters: rec.shellOffsetMeters || 0.058,
+          primaryDyeId: rec.primaryDyeId,
+          accentDyeId: rec.accentDyeId,
+          primaryHex: rec.primaryHex,
+          secondaryHex: rec.secondaryHex,
+          hybridRenderHints: rec.hybridRenderHints,
+          softClothAttachments: liveAtts,
+          partMeshes: []
+        };
+      }
+    }
+  }
+
+  if (rig) {
+    if (Array.isArray(rig.softClothAttachments)) {
+      rig.softClothAttachments.length = 0;
+      rig.softClothAttachments.push(...flatAttachments);
+    } else {
+      rig.softClothAttachments = flatAttachments;
+    }
+    rig.softClothAttachmentsBySlot = bySlot;
+    rig.hybridWardrobeBySlot = hybridBySlot;
+  }
+  root.userData.softClothAttachments = rig ? rig.softClothAttachments : flatAttachments;
+  root.userData.softClothAttachmentsBySlot = bySlot;
+  root.userData.hybridWardrobeBySlot = hybridBySlot;
+
+  const capeMesh = rig?.capeMesh || root.getObjectByName?.('capeMesh') || null;
+  if (capeMesh && capeMesh.isMesh) {
+    if (capeMesh.userData.__baselineCapeVisible === undefined) {
+      capeMesh.userData.__baselineCapeVisible = capeMesh.visible !== false;
+    }
+    const hasRegularCloak = Boolean(mountedSlots?.cloak_backpiece?.partMeshes?.length);
+    if (hasCapeSoftCloth || Boolean(hybridBySlot.cloak_backpiece)) {
+      capeMesh.visible = false;
+      if (rig?.capePivot) {
+        rig.capePivot.rotation.set(0, 0, 0);
+      }
+    } else if (!hasRegularCloak) {
+      capeMesh.visible = capeMesh.userData.__baselineCapeVisible;
+    }
+  } else if (hasCapeSoftCloth && rig?.capePivot) {
+    rig.capePivot.rotation.set(0, 0, 0);
+  }
+
+  const effectiveMask = _computeCombinedExpressionSlotMask(hybridBySlot);
+  const hasActiveHybrid = Object.keys(hybridBySlot).length > 0;
+  if (hasActiveHybrid || hadPrevHybrid) {
+    const facialRig = rig?.facialRig || root.facialRig || root.userData?.facialRig || null;
+    if (facialRig && typeof facialRig.setExpressionSlotMask === 'function') {
+      facialRig.setExpressionSlotMask(effectiveMask);
+    }
+    root.userData.activeExpressionSlotMask = effectiveMask;
+    if (rig) rig.activeExpressionSlotMask = effectiveMask;
+  }
+
+  return { flatAttachments, bySlot, effectiveMask };
+}
+
+function _mountSoftClothForHybridEntry(rig, root, slotId, garmentId, entry, colors) {
+  const zones = entry?.hybridRenderHints?.softClothZones;
+  let attachments = [];
+  if (Array.isArray(zones) && zones.length > 0) {
+    attachments = createSoftClothAttachmentsForEntry(entry, {
+      colorPrimary: colors.primaryHex,
+      colorSecondary: colors.secondaryHex
+    });
+  } else if (entry?.hybridRenderHints?.softClothSpec && typeof entry.hybridRenderHints.softClothSpec === 'object') {
+    attachments = [
+      createSoftClothAttachment({
+        ...entry.hybridRenderHints.softClothSpec,
+        colorPrimary: colors.primaryHex,
+        colorSecondary: colors.secondaryHex
+      })
+    ];
+  }
+  if (attachments.length === 0) return [];
+  for (const att of attachments) {
+    const mount = _resolveHybridSoftClothMountTarget(rig, root, att.anchorBone);
+    att.mesh.position.set(mount.offset.x, mount.offset.y, mount.offset.z);
+    att.mesh.userData.wardrobeSlotId = slotId;
+    att.mesh.userData.garmentId = garmentId;
+    att.mesh.userData.usesCapePivot = mount.usesCapePivot;
+    att.mesh.userData.softClothAttachment = att;
+    mount.pivot.add(att.mesh);
+  }
+  return attachments;
+}
+
+/**
+ * Equips a single Route C hybrid-capable garment entry (e.g. from `pack_c6_route_c_cloaks_hair_expressions`)
+ * onto a character rig: mounts Verlet soft cloth ribbons on matching pivots, disposes any previous
+ * slot attachments cleanly, and forwards `expressionSlotMask` to `rig.facialRig`.
+ */
+export function equipHybridGarmentOnRig3D(heroRootOrRig, entryOrDescriptor, dyeOverrides = null) {
+  const { rig, root } = _resolveHybridRigHandles(heroRootOrRig);
+  if (!root) {
+    throw new Error('[equipHybridGarmentOnRig3D] Expected a valid Three.js character root or rig');
+  }
+  const entry =
+    typeof entryOrDescriptor === 'string'
+      ? getFashionGarmentById(entryOrDescriptor)
+      : entryOrDescriptor?.entry || entryOrDescriptor;
+  if (!entry || typeof entry !== 'object') {
+    throw new Error('[equipHybridGarmentOnRig3D] Expected a valid garment descriptor or Round C6 entry');
+  }
+
+  const slotId = entry.slot || entry.garmentMeta?.slot || 'cloak_backpiece';
+  const garmentId = entry.garmentId || entry.id || `${slotId}_hybrid`;
+  const colors = _resolveHybridDyePair(entry, dyeOverrides);
+
+  const prevHybrid = root.userData.hybridWardrobeBySlot || {};
+  const hadPrevHybrid = Object.keys(prevHybrid).length > 0;
+  const nextHybrid = { ...prevHybrid };
+
+  if (nextHybrid[slotId]) {
+    _disposeHybridSlotRecord(nextHybrid[slotId]);
+  }
+
+  const attachments = _mountSoftClothForHybridEntry(rig, root, slotId, garmentId, entry, colors);
+  nextHybrid[slotId] = {
+    garmentId,
+    slotId,
+    entry,
+    hybridRenderHints: entry.hybridRenderHints || null,
+    attachments,
+    primaryDyeId: colors.primaryDyeId,
+    accentDyeId: colors.accentDyeId,
+    primaryHex: colors.primaryHex,
+    secondaryHex: colors.secondaryHex,
+    shellLayer: typeof entry.shellLayer === 'string' ? entry.shellLayer : `L${entry.garmentMeta?.shellLayer || 4}`,
+    shellLayerIndex: Number(entry.shellLayerIndex || entry.garmentMeta?.shellLayer || 4),
+    shellOffsetMeters: Number(entry.shellOffsetMeters || entry.garmentMeta?.shellOffsetMeters || 0.058)
+  };
+
+  const mountedSlots = root.userData.mountedFashionBySlot || (root.userData.mountedFashionBySlot = {});
+  const sync = _syncHybridRigAttachmentsAndMasks(rig, root, nextHybrid, hadPrevHybrid, mountedSlots);
+
+  return {
+    slotId,
+    garmentId,
+    attachments,
+    expressionSlotMask: sync.effectiveMask,
+    primaryDyeId: colors.primaryDyeId,
+    accentDyeId: colors.accentDyeId,
+    primaryHex: colors.primaryHex,
+    secondaryHex: colors.secondaryHex
+  };
+}
+
+/**
+ * Unequips a single Route C hybrid wardrobe slot, disposing its soft cloth attachments and
+ * restoring `rig.facialRig`'s `expressionSlotMask` (defaulting back to `['brow', 'eyelid', 'mouth']`).
+ */
+export function unequipHybridSlotOnRig3D(heroRootOrRig, slotId) {
+  const { rig, root } = _resolveHybridRigHandles(heroRootOrRig);
+  if (!root) return { slotId, disposedCount: 0, expressionSlotMask: [...DEFAULT_FACIAL_EXPRESSION_SLOT_MASK] };
+
+  const prevHybrid = root.userData.hybridWardrobeBySlot || {};
+  const hadPrevHybrid = Object.keys(prevHybrid).length > 0;
+  const nextHybrid = { ...prevHybrid };
+  let disposedCount = 0;
+
+  if (nextHybrid[slotId]) {
+    disposedCount = _disposeHybridSlotRecord(nextHybrid[slotId]);
+    delete nextHybrid[slotId];
+  }
+
+  const mountedSlots = root.userData.mountedFashionBySlot;
+  if (mountedSlots?.[slotId]) {
+    if (!mountedSlots[slotId].partMeshes || mountedSlots[slotId].partMeshes.length === 0) {
+      delete mountedSlots[slotId];
+    } else {
+      mountedSlots[slotId].softClothAttachments = [];
+    }
+  }
+
+  const sync = _syncHybridRigAttachmentsAndMasks(rig, root, nextHybrid, hadPrevHybrid, mountedSlots);
+  return {
+    slotId,
+    disposedCount,
+    expressionSlotMask: sync.effectiveMask
+  };
+}
+
+/**
+ * Live dual-channel dye update for Route C soft cloth ribbons without rebuilding geometry.
+ * Invokes `att.setColors(primaryHex, secondaryHex)` on all matching slot attachments.
+ */
+export function updateHybridSlotDyeColorsOnRig3D(heroRootOrRig, slotId, dyeOptions = {}) {
+  const { rig, root } = _resolveHybridRigHandles(heroRootOrRig);
+  if (!root) return { updatedAttachments: 0, primaryHex: null, secondaryHex: null };
+
+  const hybridBySlot = root.userData.hybridWardrobeBySlot || {};
+  const targetSlots = !slotId || slotId === '*' ? Object.keys(hybridBySlot) : [slotId];
+  let updatedAttachments = 0;
+  let lastPriHex = null;
+  let lastSecHex = null;
+
+  for (const sId of targetSlots) {
+    const rec = hybridBySlot[sId];
+    if (!rec) continue;
+    const mergedOv = {
+      primaryDyeId: dyeOptions.primaryDyeId ?? dyeOptions.primaryChannel,
+      accentDyeId: dyeOptions.accentDyeId ?? dyeOptions.secondaryDyeId ?? dyeOptions.accentTrimChannel,
+      primaryHex: dyeOptions.primaryHex ?? dyeOptions.colorPrimary,
+      secondaryHex: dyeOptions.secondaryHex ?? dyeOptions.accentHex ?? dyeOptions.colorSecondary
+    };
+    const fallbackEntry = {
+      ...rec.entry,
+      defaultPrimaryHex: rec.primaryHex,
+      defaultSecondaryHex: rec.secondaryHex,
+      defaultPrimaryDye: rec.primaryDyeId,
+      defaultAccentDye: rec.accentDyeId
+    };
+    const colors = _resolveHybridDyePair(fallbackEntry, mergedOv);
+    rec.primaryDyeId = colors.primaryDyeId;
+    rec.accentDyeId = colors.accentDyeId;
+    rec.primaryHex = colors.primaryHex;
+    rec.secondaryHex = colors.secondaryHex;
+    lastPriHex = colors.primaryHex;
+    lastSecHex = colors.secondaryHex;
+
+    for (const att of rec.attachments || []) {
+      if (att && !att.disposed && typeof att.setColors === 'function') {
+        att.setColors(colors.primaryHex, colors.secondaryHex);
+        updatedAttachments += 1;
+      }
+    }
+    const mountedRec = root.userData.mountedFashionBySlot?.[sId];
+    if (mountedRec) {
+      mountedRec.primaryDyeId = colors.primaryDyeId;
+      mountedRec.accentDyeId = colors.accentDyeId;
+      mountedRec.primaryHex = colors.primaryHex;
+      mountedRec.secondaryHex = colors.secondaryHex;
+    }
+  }
+
+  return {
+    updatedAttachments,
+    primaryHex: lastPriHex,
+    secondaryHex: lastSecHex
+  };
+}
+
+/**
+ * Disposes all Route C hybrid wardrobe soft cloth attachments on a rig and restores
+ * default facial expression slot visibility (`['brow', 'eyelid', 'mouth']`). Idempotent.
+ */
+export function disposeHybridWardrobeOnRig3D(heroRootOrRig, options = {}) {
+  const { rig, root } = _resolveHybridRigHandles(heroRootOrRig);
+  if (!root) return { disposedCount: 0, expressionSlotMask: [...DEFAULT_FACIAL_EXPRESSION_SLOT_MASK] };
+
+  const prevHybrid = root.userData.hybridWardrobeBySlot || {};
+  const hadPrevHybrid = Object.keys(prevHybrid).length > 0;
+  let disposedCount = 0;
+
+  for (const rec of Object.values(prevHybrid)) {
+    disposedCount += _disposeHybridSlotRecord(rec);
+  }
+  // Also dispose any untracked softClothAttachments directly attached on rig
+  const extraList = Array.isArray(rig?.softClothAttachments) ? [...rig.softClothAttachments] : [];
+  for (const att of extraList) {
+    if (att && !att.disposed && typeof att.dispose === 'function') {
+      att.dispose();
+      disposedCount += 1;
+    }
+  }
+
+  const nextHybrid = {};
+  if (rig) {
+    if (Array.isArray(rig.softClothAttachments)) rig.softClothAttachments.length = 0;
+    else rig.softClothAttachments = [];
+    rig.softClothAttachmentsBySlot = {};
+    rig.hybridWardrobeBySlot = nextHybrid;
+  }
+  root.userData.softClothAttachments = rig ? rig.softClothAttachments : [];
+  root.userData.softClothAttachmentsBySlot = {};
+  root.userData.hybridWardrobeBySlot = nextHybrid;
+
+  const capeMesh = rig?.capeMesh || root.getObjectByName?.('capeMesh') || null;
+  if (capeMesh && capeMesh.isMesh && capeMesh.userData.__baselineCapeVisible !== undefined) {
+    capeMesh.visible = capeMesh.userData.__baselineCapeVisible;
+  }
+
+  const defaultMask = [...DEFAULT_FACIAL_EXPRESSION_SLOT_MASK];
+  if ((hadPrevHybrid || disposedCount > 0) && options.restoreExpressionMask !== false) {
+    const facialRig = rig?.facialRig || root.facialRig || root.userData?.facialRig || null;
+    if (facialRig && typeof facialRig.setExpressionSlotMask === 'function' && !facialRig.getState?.().disposed) {
+      facialRig.setExpressionSlotMask(defaultMask);
+    }
+    root.userData.activeExpressionSlotMask = defaultMask;
+    if (rig) rig.activeExpressionSlotMask = defaultMask;
+  }
+
+  return { disposedCount, expressionSlotMask: defaultMask };
+}
+
 /**
  * Applies dual-channel (`primaryChannel` + `accentTrimChannel`) botanical/mineral dyeing to:
  * - A compiled Three.js garment `Group` or `Mesh` (re-baking 3D vertex colors in-place while protecting
  *   `hardwareFixedChannel` metal buckles, lenses, bamboo frames, and boot soles), OR
+ * - A Route C `SoftClothAttachment` (calling `setColors(primaryHex, secondaryHex)` live), OR
  * - A garment state descriptor `{ garmentId, primaryDyeId, accentDyeId }`.
  */
 export function applyDualChannelGarmentDye(targetMeshOrState, dyeOptions = {}) {
@@ -2975,16 +3526,26 @@ export function applyDualChannelGarmentDye(targetMeshOrState, dyeOptions = {}) {
     bp?.defaultAccentDye ||
     'dye_turmeric_dark_gold';
 
-  const priEntry = resolveFashionDyeEntry(dyeOptions.primaryDyeId || dyeOptions.primaryChannel || curPri, curPri);
-  const accEntry = resolveFashionDyeEntry(dyeOptions.accentDyeId || dyeOptions.accentTrimChannel || curAcc, curAcc);
+  const priEntry = resolveFashionDyeEntry(
+    dyeOptions.primaryHex ?? dyeOptions.colorPrimary ?? dyeOptions.primaryDyeId ?? dyeOptions.primaryChannel ?? curPri,
+    curPri
+  );
+  const accEntry = resolveFashionDyeEntry(
+    dyeOptions.secondaryHex ?? dyeOptions.accentHex ?? dyeOptions.colorSecondary ?? dyeOptions.accentDyeId ?? dyeOptions.secondaryDyeId ?? dyeOptions.accentTrimChannel ?? curAcc,
+    curAcc
+  );
 
   let totalUpdatedVertices = 0;
   let totalPrimaryVertices = 0;
   let totalAccentVertices = 0;
   let totalHardwareProtectedVertices = 0;
   let updatedMeshes = 0;
+  let updatedSoftClothAttachments = 0;
 
-  if (targetMeshOrState.isObject3D) {
+  if (typeof targetMeshOrState.setColors === 'function' && targetMeshOrState.mesh) {
+    targetMeshOrState.setColors(priEntry.hex, accEntry.hex);
+    updatedSoftClothAttachments += 1;
+  } else if (targetMeshOrState.isObject3D) {
     targetMeshOrState.traverse((node) => {
       if (node.isMesh && node.geometry?.userData?.dyeBakeData) {
         const res = bakeGeometryDualChannelVertexColors(node.geometry, priEntry.id, accEntry.id);
@@ -2993,6 +3554,11 @@ export function applyDualChannelGarmentDye(targetMeshOrState, dyeOptions = {}) {
         totalAccentVertices += res.accentVertices;
         totalHardwareProtectedVertices += res.hardwareProtectedVertices;
         updatedMeshes++;
+      } else if (node.userData?.softClothAttachment && typeof node.userData.softClothAttachment.setColors === 'function') {
+        if (!dyeOptions.slotId || node.userData.wardrobeSlotId === dyeOptions.slotId) {
+          node.userData.softClothAttachment.setColors(priEntry.hex, accEntry.hex);
+          updatedSoftClothAttachments += 1;
+        }
       }
     });
     targetMeshOrState.userData.primaryDyeId = priEntry.id;
@@ -3004,6 +3570,14 @@ export function applyDualChannelGarmentDye(targetMeshOrState, dyeOptions = {}) {
     targetMeshOrState.accentDyeId = accEntry.id;
     targetMeshOrState.primaryHex = priEntry.hex;
     targetMeshOrState.accentHex = accEntry.hex;
+    if (Array.isArray(targetMeshOrState.softClothAttachments)) {
+      for (const att of targetMeshOrState.softClothAttachments) {
+        if (att && !att.disposed && typeof att.setColors === 'function') {
+          att.setColors(priEntry.hex, accEntry.hex);
+          updatedSoftClothAttachments += 1;
+        }
+      }
+    }
   }
 
   return {
@@ -3015,6 +3589,7 @@ export function applyDualChannelGarmentDye(targetMeshOrState, dyeOptions = {}) {
     accentDyeNameZh: accEntry.nameZh,
     accentHex: accEntry.hex,
     updatedMeshes,
+    updatedSoftClothAttachments,
     updatedVertices: totalUpdatedVertices,
     primaryVertices: totalPrimaryVertices,
     accentVertices: totalAccentVertices,
@@ -3040,9 +3615,10 @@ export function compileFashionGarmentMesh3D(garmentIdOrBlueprint, dyeOverrides =
  * Mounts any 7-slot outfit loadout onto a `HeroicMiniatureSculptor3D` articulated character rig
  * so headwear, spectacles, sleeves, coats, skirts/trousers, boots, cloaks/baskets, and waist ornaments
  * animate seamlessly with breathing, walking, climbing, and combat!
+ * Also consumes Route C `hybridRenderHints` (soft cloth zones + expression slot masks) cleanly.
  */
 export function mountOutfitOnHeroicRig3D(heroRootOrRig, slotLoadoutMap = {}, options = {}) {
-  const root = heroRootOrRig?.root || heroRootOrRig;
+  const { rig, root } = _resolveHybridRigHandles(heroRootOrRig);
   if (!root || !root.isObject3D) {
     throw new Error('[mountOutfitOnHeroicRig3D] Expected a valid Three.js character root or rig');
   }
@@ -3052,35 +3628,140 @@ export function mountOutfitOnHeroicRig3D(heroRootOrRig, slotLoadoutMap = {}, opt
   const cleanLoadout = slotLoadoutMap && typeof slotLoadoutMap === 'object' ? slotLoadoutMap : {};
 
   const resolvedSlotRequests = {};
+  const hybridSlotRequests = {};
+
   for (const slotId of FASHION_SLOT_IDS) {
-    const entry = cleanLoadout[slotId];
-    if (!entry) continue;
-    const garmentId = typeof entry === 'string' ? entry : entry.garmentId || entry.id;
-    if (!garmentId) continue;
-    const bp = getFashionGarmentById(garmentId);
-    if (!bp || bp.slot !== slotId) continue;
+    const rawSlotVal = cleanLoadout[slotId];
+    if (!rawSlotVal) continue;
 
-    const priId = resolveFashionDyeEntry(
-      typeof entry === 'object' ? entry.primaryDyeId : null,
-      bp.defaultPrimaryDye
-    ).id;
-    const accId = resolveFashionDyeEntry(
-      typeof entry === 'object' ? entry.accentDyeId : null,
-      bp.defaultAccentDye
-    ).id;
+    let bp = null;
+    let dyeOv = null;
+    if (typeof rawSlotVal === 'string') {
+      bp = getFashionGarmentById(rawSlotVal);
+    } else if (typeof rawSlotVal === 'object') {
+      dyeOv = rawSlotVal;
+      if (rawSlotVal.entry && typeof rawSlotVal.entry === 'object') {
+        bp = rawSlotVal.entry;
+      } else if (rawSlotVal.hybridRenderHints) {
+        bp = rawSlotVal;
+      } else {
+        const garmentId = rawSlotVal.garmentId || rawSlotVal.id;
+        bp = garmentId ? getFashionGarmentById(garmentId) : null;
+      }
+    }
 
-    resolvedSlotRequests[slotId] = {
-      descriptor: bp,
-      primaryDyeId: priId,
-      accentDyeId: accId
-    };
+    if (!bp) continue;
+    const bpSlot = bp.slot || bp.garmentMeta?.slot;
+    if (bpSlot !== slotId) continue;
+
+    const hasHybridHints = Boolean(bp.hybridRenderHints && typeof bp.hybridRenderHints === 'object');
+    const isHybridOnly = Boolean(bp.isHybridPackEntry || (hasHybridHints && !bp.silhouette));
+
+    if (!isHybridOnly && getFashionGarmentById(bp.garmentId || bp.id)) {
+      const regBp = getFashionGarmentById(bp.garmentId || bp.id);
+      const priId = resolveFashionDyeEntry(
+        dyeOv?.primaryHex ?? dyeOv?.primaryDyeId ?? null,
+        regBp.defaultPrimaryDye
+      ).id;
+      const accId = resolveFashionDyeEntry(
+        dyeOv?.secondaryHex ?? dyeOv?.accentDyeId ?? dyeOv?.secondaryDyeId ?? null,
+        regBp.defaultAccentDye
+      ).id;
+
+      resolvedSlotRequests[slotId] = {
+        descriptor: regBp,
+        primaryDyeId: priId,
+        accentDyeId: accId
+      };
+    }
+
+    if (hasHybridHints) {
+      const colors = _resolveHybridDyePair(bp, dyeOv);
+      hybridSlotRequests[slotId] = {
+        entry: bp,
+        garmentId: bp.garmentId || bp.id || `${slotId}_hybrid`,
+        slotId,
+        ...colors,
+        shellLayer: typeof bp.shellLayer === 'string' ? bp.shellLayer : `L${bp.garmentMeta?.shellLayer || 4}`,
+        shellLayerIndex: Number(bp.shellLayerIndex || bp.garmentMeta?.shellLayer || 4),
+        shellOffsetMeters: Number(bp.shellOffsetMeters || bp.garmentMeta?.shellOffsetMeters || 0.058)
+      };
+    }
   }
 
-  return fitResolver.mountFittedOutfit(heroRootOrRig, resolvedSlotRequests, {
+  const mountedSlots = fitResolver.mountFittedOutfit(heroRootOrRig, resolvedSlotRequests, {
     buildPrototypeParts: (desc) => compiler.compilePrototypePartSpecs(desc),
     bakeVertexDye: bakeGeometryDualChannelVertexColors,
     getMaterial: getSharedFashionVoxelMaterial
   });
+
+  // Sync Route C hybrid soft cloth attachments & facial expression slot masks
+  const prevHybrid = root.userData.hybridWardrobeBySlot || {};
+  const hadPrevHybrid = Object.keys(prevHybrid).length > 0;
+  const hasNextHybrid = Object.keys(hybridSlotRequests).length > 0;
+
+  if (hadPrevHybrid || hasNextHybrid) {
+    const nextHybrid = {};
+    for (const slotId of FASHION_SLOT_IDS) {
+      const prevRec = prevHybrid[slotId];
+      const nextReq = hybridSlotRequests[slotId];
+      if (!nextReq) {
+        if (prevRec) _disposeHybridSlotRecord(prevRec);
+        continue;
+      }
+
+      const canReuseInPlace =
+        prevRec &&
+        prevRec.garmentId === nextReq.garmentId &&
+        Array.isArray(prevRec.attachments) &&
+        prevRec.attachments.every((a) => a && !a.disposed && a.mesh?.parent !== null);
+
+      if (canReuseInPlace) {
+        if (prevRec.primaryHex !== nextReq.primaryHex || prevRec.secondaryHex !== nextReq.secondaryHex) {
+          for (const att of prevRec.attachments) {
+            if (typeof att.setColors === 'function') {
+              att.setColors(nextReq.primaryHex, nextReq.secondaryHex);
+            }
+          }
+        }
+        nextHybrid[slotId] = {
+          ...prevRec,
+          primaryDyeId: nextReq.primaryDyeId,
+          accentDyeId: nextReq.accentDyeId,
+          primaryHex: nextReq.primaryHex,
+          secondaryHex: nextReq.secondaryHex
+        };
+      } else {
+        if (prevRec) _disposeHybridSlotRecord(prevRec);
+        const attachments = _mountSoftClothForHybridEntry(
+          rig,
+          root,
+          slotId,
+          nextReq.garmentId,
+          nextReq.entry,
+          nextReq
+        );
+        nextHybrid[slotId] = {
+          garmentId: nextReq.garmentId,
+          slotId,
+          entry: nextReq.entry,
+          hybridRenderHints: nextReq.entry.hybridRenderHints,
+          attachments,
+          primaryDyeId: nextReq.primaryDyeId,
+          accentDyeId: nextReq.accentDyeId,
+          primaryHex: nextReq.primaryHex,
+          secondaryHex: nextReq.secondaryHex,
+          shellLayer: nextReq.shellLayer,
+          shellLayerIndex: nextReq.shellLayerIndex,
+          shellOffsetMeters: nextReq.shellOffsetMeters
+        };
+      }
+    }
+
+    _syncHybridRigAttachmentsAndMasks(rig, root, nextHybrid, hadPrevHybrid, mountedSlots);
+  }
+
+  return mountedSlots;
 }
 
 /* ============================================================================
@@ -3172,14 +3853,40 @@ export class WardrobeFashionAndDyeSystem3D {
     return this.equippedByActor.get(key);
   }
 
-  equipGarment(actorId, instanceUidOrGarmentId) {
+  equipGarment(actorId, instanceUidOrGarmentId, dyeOverrides = null) {
     const loadout = this._ensureActorLoadout(actorId);
-    let inst = this.ownedGarments.get(instanceUidOrGarmentId);
-    if (!inst) {
+    let inst = null;
+    if (instanceUidOrGarmentId && typeof instanceUidOrGarmentId === 'object' && instanceUidOrGarmentId.hybridRenderHints) {
+      const entry = instanceUidOrGarmentId;
+      if (!getFashionGarmentById(entry.id)) {
+        registerFashionGarment(entry, { allowOverwrite: false });
+      }
       for (const rec of this.ownedGarments.values()) {
-        if (rec.garmentId === instanceUidOrGarmentId) {
+        if (rec.garmentId === entry.id) {
           inst = rec;
           break;
+        }
+      }
+      if (!inst) {
+        inst = this._mintGarmentInstance(entry.id, 'route_c_hybrid_pack', dyeOverrides);
+      } else if (dyeOverrides) {
+        if (dyeOverrides.primaryDyeId || dyeOverrides.primaryHex) {
+          inst.primaryDyeId = resolveFashionDyeEntry(dyeOverrides.primaryHex ?? dyeOverrides.primaryDyeId).id;
+        }
+        if (dyeOverrides.accentDyeId || dyeOverrides.secondaryDyeId || dyeOverrides.secondaryHex) {
+          inst.accentDyeId = resolveFashionDyeEntry(
+            dyeOverrides.secondaryHex ?? dyeOverrides.accentDyeId ?? dyeOverrides.secondaryDyeId
+          ).id;
+        }
+      }
+    } else {
+      inst = this.ownedGarments.get(instanceUidOrGarmentId);
+      if (!inst) {
+        for (const rec of this.ownedGarments.values()) {
+          if (rec.garmentId === instanceUidOrGarmentId) {
+            inst = rec;
+            break;
+          }
         }
       }
     }
@@ -3201,14 +3908,21 @@ export class WardrobeFashionAndDyeSystem3D {
 
   /**
    * Dyes an owned garment instance (both `primaryChannel` and `accentTrimChannel`), updates live 3D vertex
-   * colors on any mounted character rig immediately, and persists in wardrobe state.
+   * colors on any mounted character rig (including Route C soft cloth ribbons) immediately, and persists in wardrobe state.
    */
-  dyeOwnedGarment(instanceUid, { primaryDyeId, accentDyeId, consumeDyePouches = false } = {}) {
+  dyeOwnedGarment(
+    instanceUid,
+    { primaryDyeId, accentDyeId, secondaryDyeId, primaryHex, secondaryHex, consumeDyePouches = false } = {}
+  ) {
     const inst = this.ownedGarments.get(instanceUid);
     if (!inst) throw new Error(`[Wardrobe] Unknown garment instance "${instanceUid}"`);
 
-    const nextPri = primaryDyeId ? resolveFashionDyeEntry(primaryDyeId).id : inst.primaryDyeId;
-    const nextAcc = accentDyeId ? resolveFashionDyeEntry(accentDyeId).id : inst.accentDyeId;
+    const rawPriInput = primaryHex ?? primaryDyeId;
+    const rawAccInput = secondaryHex ?? accentDyeId ?? secondaryDyeId;
+    const priResolved = rawPriInput !== undefined ? resolveFashionDyeEntry(rawPriInput) : resolveFashionDyeEntry(inst.primaryDyeId);
+    const accResolved = rawAccInput !== undefined ? resolveFashionDyeEntry(rawAccInput) : resolveFashionDyeEntry(inst.accentDyeId);
+    const nextPri = priResolved.id;
+    const nextAcc = accResolved.id;
 
     if (consumeDyePouches) {
       if (primaryDyeId && nextPri !== inst.primaryDyeId) {
@@ -3245,6 +3959,14 @@ export class WardrobeFashionAndDyeSystem3D {
           mountedSlot.primaryDyeId = nextPri;
           mountedSlot.accentDyeId = nextAcc;
         }
+        if (rig) {
+          updateHybridSlotDyeColorsOnRig3D(rig, inst.slot, {
+            primaryDyeId: nextPri,
+            accentDyeId: nextAcc,
+            primaryHex: priResolved.hex,
+            secondaryHex: accResolved.hex
+          });
+        }
       }
     }
 
@@ -3253,7 +3975,9 @@ export class WardrobeFashionAndDyeSystem3D {
       uid: inst.uid,
       garmentId: inst.garmentId,
       primaryDyeId: nextPri,
-      accentDyeId: nextAcc
+      accentDyeId: nextAcc,
+      primaryHex: priResolved.hex,
+      secondaryHex: accResolved.hex
     };
   }
 
@@ -4248,6 +4972,11 @@ export default {
   compileFashionGarmentMesh3D,
   applyDualChannelGarmentDye,
   mountOutfitOnHeroicRig3D,
+  DEFAULT_FACIAL_EXPRESSION_SLOT_MASK,
+  equipHybridGarmentOnRig3D,
+  unequipHybridSlotOnRig3D,
+  updateHybridSlotDyeColorsOnRig3D,
+  disposeHybridWardrobeOnRig3D,
   craftGarmentAtPhysicalTailorBench,
   saveOutfitLookbookPreset,
   equipOutfitLookbookPreset,

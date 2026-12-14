@@ -45,7 +45,16 @@ import {
   applyDualChannelGarmentDye,
   getFashionGarmentById,
   FASHION_SLOT_IDS,
+  updateHybridSlotDyeColorsOnRig3D,
+  disposeHybridWardrobeOnRig3D,
 } from '../systems/WardrobeFashionAndDyeSystem3D.js';
+import {
+  createFacialExpressionRig,
+  createSoftClothAttachment,
+  resolveRaceFacialProfile,
+  RENDER_DOMAINS,
+  tagRenderDomain,
+} from '../engine/hybrid/index.js';
 
 export {
   STUDIO_THREE_POINT_DRAMATIC_LIGHTING_SPEC,
@@ -8844,8 +8853,8 @@ export class HeroicMiniatureSculptor3D {
     return HeroicMiniatureSculptor3D._getDefault().buildCharacter(archetypeOrConfig, options);
   }
 
-  static animate(actorGroup, state = 'idle', elapsed = 0, dt = 0.016) {
-    return HeroicMiniatureSculptor3D._getDefault().animate(actorGroup, state, elapsed, dt);
+  static animate(actorGroup, state = 'idle', elapsed = 0, dt = 0.016, animContext = null) {
+    return HeroicMiniatureSculptor3D._getDefault().animate(actorGroup, state, elapsed, dt, animContext);
   }
 
   static faceDirection(actorGroup, dx, dz, turnSpeed = 14.0, dt = 0.016) {
@@ -9206,6 +9215,7 @@ export class HeroicMiniatureSculptor3D {
     const neckY = 35 * vs;
 
     const torsoMesh = makeSinglePartMesh('torsoMesh', proto.torso, pbrMat, emissiveMat, multiMatPair);
+    tagRenderDomain(torsoMesh, RENDER_DOMAINS.VOXEL_STRUCTURE, { propagate: false, trackDisposal: false });
     torsoMesh.position.set(0, hipY, 0);
     root.add(torsoMesh);
 
@@ -9218,6 +9228,7 @@ export class HeroicMiniatureSculptor3D {
       capePivot.position.set(0, 14 * vs, -3.8 * vs);
       capePivot.rotation.x = restCapePitch;
       capeMesh = makeSinglePartMesh('capeMesh', proto.cape, pbrMat, emissiveMat, multiMatPair);
+      tagRenderDomain(capeMesh, RENDER_DOMAINS.VOXEL_STRUCTURE, { propagate: false, trackDisposal: false });
       capePivot.add(capeMesh);
       torsoMesh.add(capePivot);
     }
@@ -9229,6 +9240,7 @@ export class HeroicMiniatureSculptor3D {
       tailPivot.name = 'tailPivot';
       tailPivot.position.set(0, 0.5 * vs, -3.5 * vs);
       tailMesh = makeSinglePartMesh('tailMesh', proto.tail, pbrMat, emissiveMat, multiMatPair);
+      tagRenderDomain(tailMesh, RENDER_DOMAINS.VOXEL_STRUCTURE, { propagate: false, trackDisposal: false });
       tailPivot.add(tailMesh);
       torsoMesh.add(tailPivot);
     }
@@ -9245,13 +9257,43 @@ export class HeroicMiniatureSculptor3D {
       );
     }
     const headMesh = makeSinglePartMesh('headMesh', proto.head, pbrMat, emissiveMat, multiMatPair);
+    tagRenderDomain(headMesh, RENDER_DOMAINS.VOXEL_STRUCTURE, { propagate: false, trackDisposal: false });
     headPivot.add(headMesh);
+
+    const facialRaceId =
+      String(
+        cfgRaceId ||
+          cfg.appearanceMorph?.raceId ||
+          cfg.v19Appearance?.raceId ||
+          cfg.faceMorphSpec?.raceId ||
+          cfg.voxelMorph?.raceId ||
+          (preset.isGoblin ? 'goblin' : 'human')
+      )
+        .trim()
+        .toLowerCase() || 'human';
+    const facialSubraceId = String(cfgSubraceId || cfg.voxelMorph?.subraceId || '').trim().toLowerCase() || null;
+    const facialProfile = resolveRaceFacialProfile(facialRaceId, facialSubraceId);
+    const facialRig = createFacialExpressionRig({
+      raceId: facialRaceId,
+      subraceId: facialSubraceId,
+      irisHex: cfg.eyes ?? morph?.eyeHex ?? (facialProfile.raceId !== 'human' ? facialProfile.defaultIrisHex : preset.eyes),
+      skinHex: cfg.skin ?? morph?.skinHex ?? (facialProfile.raceId !== 'human' ? facialProfile.eyelidHex : preset.skin),
+      hairHex: cfg.hair ?? morph?.hairHex ?? (facialProfile.raceId !== 'human' ? facialProfile.browColorHex : preset.hair),
+      lodHideDistanceM: Number.isFinite(cfg.facialLodHideDistanceM) ? cfg.facialLodHideDistanceM : 18.0,
+      seed: cfg.seed !== undefined ? hashSeedInt(cfg.seed) : undefined,
+      expressionSlotMask: Array.isArray(cfg.expressionSlotMask) ? cfg.expressionSlotMask : undefined,
+    });
+    if (Math.abs(vs - HEROIC_VOXEL_SIZE) > 1e-6) {
+      facialRig.root.scale.setScalar(vs / HEROIC_VOXEL_SIZE);
+    }
+    facialRig.attachToHead(headPivot);
     root.add(headPivot);
 
     const leftArmPivot = new THREE.Group();
     leftArmPivot.name = 'leftArmPivot';
     leftArmPivot.position.set(-shoulderOffsetX, shoulderY, 0);
     const leftArmMesh = makeSinglePartMesh('leftArmMesh', proto.leftArm, pbrMat, emissiveMat, multiMatPair);
+    tagRenderDomain(leftArmMesh, RENDER_DOMAINS.VOXEL_STRUCTURE, { propagate: false, trackDisposal: false });
     leftArmPivot.add(leftArmMesh);
     const leftGripPivot = new THREE.Group();
     leftGripPivot.name = 'leftGripPivot';
@@ -9263,6 +9305,7 @@ export class HeroicMiniatureSculptor3D {
     rightArmPivot.name = 'rightArmPivot';
     rightArmPivot.position.set(shoulderOffsetX, shoulderY, 0);
     const rightArmMesh = makeSinglePartMesh('rightArmMesh', proto.rightArm, pbrMat, emissiveMat, multiMatPair);
+    tagRenderDomain(rightArmMesh, RENDER_DOMAINS.VOXEL_STRUCTURE, { propagate: false, trackDisposal: false });
     rightArmPivot.add(rightArmMesh);
     const rightGripPivot = new THREE.Group();
     rightGripPivot.name = 'rightGripPivot';
@@ -9273,13 +9316,17 @@ export class HeroicMiniatureSculptor3D {
     const leftLegPivot = new THREE.Group();
     leftLegPivot.name = 'leftLegPivot';
     leftLegPivot.position.set(-hipOffsetX, hipY, 0);
-    leftLegPivot.add(makeSinglePartMesh('leftLegMesh', proto.leftLeg, pbrMat, emissiveMat, multiMatPair));
+    const leftLegMesh = makeSinglePartMesh('leftLegMesh', proto.leftLeg, pbrMat, emissiveMat, multiMatPair);
+    tagRenderDomain(leftLegMesh, RENDER_DOMAINS.VOXEL_STRUCTURE, { propagate: false, trackDisposal: false });
+    leftLegPivot.add(leftLegMesh);
     root.add(leftLegPivot);
 
     const rightLegPivot = new THREE.Group();
     rightLegPivot.name = 'rightLegPivot';
     rightLegPivot.position.set(hipOffsetX, hipY, 0);
-    rightLegPivot.add(makeSinglePartMesh('rightLegMesh', proto.rightLeg, pbrMat, emissiveMat, multiMatPair));
+    const rightLegMesh = makeSinglePartMesh('rightLegMesh', proto.rightLeg, pbrMat, emissiveMat, multiMatPair);
+    tagRenderDomain(rightLegMesh, RENDER_DOMAINS.VOXEL_STRUCTURE, { propagate: false, trackDisposal: false });
+    rightLegPivot.add(rightLegMesh);
     root.add(rightLegPivot);
 
     const restTorsoPitch = cfg.restTorsoPitch ?? preset.restTorsoPitch ?? 0;
@@ -9358,6 +9405,9 @@ export class HeroicMiniatureSculptor3D {
       restCapePitch,
       headPivot,
       headMesh,
+      facialRig,
+      softClothAttachments: [],
+      softClothAttachmentsBySlot: {},
       leftArmPivot,
       rightArmPivot,
       leftArmMesh,
@@ -9397,6 +9447,7 @@ export class HeroicMiniatureSculptor3D {
     root.tailPivot = tailPivot;
     root.headPivot = headPivot;
     root.headMesh = headMesh;
+    root.facialRig = facialRig;
     root.leftArmPivot = leftArmPivot;
     root.rightArmPivot = rightArmPivot;
     root.leftLegPivot = leftLegPivot;
@@ -9409,6 +9460,9 @@ export class HeroicMiniatureSculptor3D {
 
     const ud = root.userData;
     ud.rig = rig;
+    ud.facialRig = facialRig;
+    ud.softClothAttachments = rig.softClothAttachments;
+    ud.disposeRig = () => disposeHeroicMiniatureRig(root);
     ud.raceId = resolvedRigRaceId;
     ud.bodyBuildId = resolvedBodyBuildId;
     ud.heightScale = sliderHeightScale;
@@ -9830,15 +9884,26 @@ export class HeroicMiniatureSculptor3D {
           rig.capePivot = cp;
           characterGroup.capePivot = cp;
         }
-        while (rig.capePivot.children.length > 0) {
-          rig.capePivot.remove(rig.capePivot.children[0]);
+        for (let ci = rig.capePivot.children.length - 1; ci >= 0; ci -= 1) {
+          const ch = rig.capePivot.children[ci];
+          if (ch?.userData?.renderDomain !== RENDER_DOMAINS.SOFT_CLOTH) {
+            rig.capePivot.remove(ch);
+          }
         }
         const freshCape = makeSinglePartMesh('capeMesh', newCapePart, pbrMat, emissiveMat, multiMatPair);
+        tagRenderDomain(freshCape, RENDER_DOMAINS.VOXEL_STRUCTURE, { propagate: false, trackDisposal: false });
+        if (hasActiveCapeSoftClothV20(rig)) {
+          freshCape.userData.__baselineCapeVisible = true;
+          freshCape.visible = false;
+        }
         rig.capePivot.add(freshCape);
         rig.capeMesh = freshCape;
       } else if (rig.capePivot) {
-        while (rig.capePivot.children.length > 0) {
-          rig.capePivot.remove(rig.capePivot.children[0]);
+        for (let ci = rig.capePivot.children.length - 1; ci >= 0; ci -= 1) {
+          const ch = rig.capePivot.children[ci];
+          if (ch?.userData?.renderDomain !== RENDER_DOMAINS.SOFT_CLOTH) {
+            rig.capePivot.remove(ch);
+          }
         }
         rig.capeMesh = null;
       }
@@ -9929,7 +9994,7 @@ export class HeroicMiniatureSculptor3D {
     actorGroup.rotation.y += diff * Math.min(1, turnSpeed * dt);
   }
 
-  animate(actorGroup, rawState = 'idle', elapsed = 0, dt = 0.016) {
+  animate(actorGroup, rawState = 'idle', elapsed = 0, dt = 0.016, animContext = null) {
     const rig = actorGroup?.userData?.rig;
     if (!rig) return;
     maybeUpgradeAttachedShowcaseTurntable(actorGroup, null, null);
@@ -9942,6 +10007,7 @@ export class HeroicMiniatureSculptor3D {
         blender.transitionTo(mappedV19Action);
       }
       blender.update(dt, elapsed, actorGroup?.userData?.actionPoseParams || {});
+      stepRigRouteCHybridAnimationV20(rig, actorGroup, sRaw, elapsed, dt, animContext, this._windField);
       return;
     }
     if (rig._activeLifePropRightId || rig._activeLifePropLeftId) {
@@ -10263,22 +10329,27 @@ export class HeroicMiniatureSculptor3D {
     );
 
     if (rig.capePivot && actorGroup.userData?.shouldAnimateClothThisFrame !== false) {
-      const wf = this._windField || { strength: 0.42, dirX: 0.55, dirZ: -0.83, gustFreq: 1.85 };
-      const localWind = Math.max(0, Number(actorGroup.userData?.windStrength ?? wf.strength));
-      const gust =
-        0.55 * Math.sin(t * wf.gustFreq + 0.4) +
-        0.30 * Math.sin(t * (wf.gustFreq * 2.17) - 1.1) +
-        0.15 * Math.cos(t * (wf.gustFreq * 3.41) + 0.7);
-      const actorYaw = actorGroup.rotation?.y || 0;
-      const tailAlign = -Math.sin(actorYaw) * wf.dirX - Math.cos(actorYaw) * wf.dirZ;
-      const crossWind = Math.cos(actorYaw) * wf.dirX - Math.sin(actorYaw) * wf.dirZ;
-      const windPitchAdd = Math.max(0, localWind * (0.14 + 0.10 * Math.max(-0.3, tailAlign) + 0.08 * gust));
-      const windRollAdd = localWind * (crossWind * 0.09 + gust * 0.045);
-      const windYawAdd = localWind * (crossWind * 0.055 + Math.sin(t * 2.6) * 0.025);
+      if (hasActiveCapeSoftClothV20(rig)) {
+        // Verlet soft cloth drives cape drape directly; keep rigid capePivot neutral to prevent double-swinging
+        rig.capePivot.rotation.set(0, 0, 0);
+      } else {
+        const wf = this._windField || { strength: 0.42, dirX: 0.55, dirZ: -0.83, gustFreq: 1.85 };
+        const localWind = Math.max(0, Number(actorGroup.userData?.windStrength ?? wf.strength));
+        const gust =
+          0.55 * Math.sin(t * wf.gustFreq + 0.4) +
+          0.30 * Math.sin(t * (wf.gustFreq * 2.17) - 1.1) +
+          0.15 * Math.cos(t * (wf.gustFreq * 3.41) + 0.7);
+        const actorYaw = actorGroup.rotation?.y || 0;
+        const tailAlign = -Math.sin(actorYaw) * wf.dirX - Math.cos(actorYaw) * wf.dirZ;
+        const crossWind = Math.cos(actorYaw) * wf.dirX - Math.sin(actorYaw) * wf.dirZ;
+        const windPitchAdd = Math.max(0, localWind * (0.14 + 0.10 * Math.max(-0.3, tailAlign) + 0.08 * gust));
+        const windRollAdd = localWind * (crossWind * 0.09 + gust * 0.045);
+        const windYawAdd = localWind * (crossWind * 0.055 + Math.sin(t * 2.6) * 0.025);
 
-      rig.capePivot.rotation.x = lerp(rig.capePivot.rotation.x, capePitch + windPitchAdd);
-      rig.capePivot.rotation.z = lerp(rig.capePivot.rotation.z, capeRoll + windRollAdd);
-      rig.capePivot.rotation.y = lerp(rig.capePivot.rotation.y || 0, windYawAdd);
+        rig.capePivot.rotation.x = lerp(rig.capePivot.rotation.x, capePitch + windPitchAdd);
+        rig.capePivot.rotation.z = lerp(rig.capePivot.rotation.z, capeRoll + windRollAdd);
+        rig.capePivot.rotation.y = lerp(rig.capePivot.rotation.y || 0, windYawAdd);
+      }
     }
 
     if (rig.tailPivot) {
@@ -10342,6 +10413,7 @@ export class HeroicMiniatureSculptor3D {
     }
     refreshRigRigidGripPropsV19(rig);
     rig.attachmentResolver?.updateAttachments(rig.root);
+    stepRigRouteCHybridAnimationV20(rig, actorGroup, sRaw, elapsed, dt, animContext, this._windField);
   }
 
   static prewarmJIT() {
@@ -10387,13 +10459,13 @@ export class HeroicMiniatureSculptor3D {
   }
 }
 
-export function updateHeroicMiniatureAnimation(actorGroup, state = 'idle', elapsed = 0, dt = 0.016) {
-  return HeroicMiniatureSculptor3D.animate(actorGroup, state, elapsed, dt);
+export function updateHeroicMiniatureAnimation(actorGroup, state = 'idle', elapsed = 0, dt = 0.016, animContext = null) {
+  return HeroicMiniatureSculptor3D.animate(actorGroup, state, elapsed, dt, animContext);
 }
 
-function boundHeroicAnimate(state, elapsed, dt) {
+function boundHeroicAnimate(state, elapsed, dt, animContext = null) {
   if (this && this.rig) {
-    HeroicMiniatureSculptor3D._getDefault().animate(this.rig.root, state, elapsed, dt);
+    HeroicMiniatureSculptor3D._getDefault().animate(this.rig.root, state, elapsed, dt, animContext);
   }
 }
 
@@ -11559,8 +11631,12 @@ function commitPoseStructToRigV19(rig, p, enableLifeProps = true) {
   rig.rightLegPivot.position.y = rig.baseHipY + p.hipDropY;
 
   if (rig.capePivot) {
-    rig.capePivot.rotation.x = p.capePitch;
-    rig.capePivot.rotation.z = p.capeRoll;
+    if (hasActiveCapeSoftClothV20(rig)) {
+      rig.capePivot.rotation.set(0, 0, 0);
+    } else {
+      rig.capePivot.rotation.x = p.capePitch;
+      rig.capePivot.rotation.z = p.capeRoll;
+    }
   }
   if (rig.tailPivot) {
     rig.tailPivot.rotation.y = p.tailYaw;
@@ -13106,6 +13182,283 @@ function recomputeRigScopeGeometryCountsV19(rig) {
   return stats;
 }
 
+function hasActiveCapeSoftClothV20(rig) {
+  if (!rig || !Array.isArray(rig.softClothAttachments) || rig.softClothAttachments.length === 0) {
+    return false;
+  }
+  for (let i = 0; i < rig.softClothAttachments.length; i += 1) {
+    const att = rig.softClothAttachments[i];
+    if (!att || att.disposed) continue;
+    if (att.mesh?.userData?.usesCapePivot) return true;
+    if (rig.capePivot && att.mesh?.parent === rig.capePivot) return true;
+    const bone = String(att.anchorBone || '').toLowerCase();
+    if (bone === 'cape.root' || bone === 'spine' || bone === 'chest') return true;
+  }
+  return false;
+}
+
+function ensureRigFacialExpressionMountedV20(rig, nextRaceId = null, colorHints = null) {
+  if (!rig || !rig.headPivot) return rig?.facialRig || null;
+  const vs = rig.voxelSize || HEROIC_VOXEL_SIZE;
+
+  let facialRig = rig.facialRig || rig.root?.facialRig || rig.root?.userData?.facialRig || null;
+  if (facialRig && !facialRig.getState?.().disposed) {
+    const targetProfile = nextRaceId ? resolveRaceFacialProfile(nextRaceId) : null;
+    if (targetProfile && targetProfile.raceId !== facialRig.raceId) {
+      const prevState = facialRig.getState();
+      const preservedMask = ['brow', 'eyelid', 'mouth'].filter((k) => prevState.slotVisibility?.[k] !== false);
+      const prevLodDist = facialRig.lodHideDistanceM;
+      facialRig.dispose();
+
+      const nextFacial = createFacialExpressionRig({
+        raceId: nextRaceId,
+        irisHex: colorHints?.irisHex ?? targetProfile.defaultIrisHex,
+        skinHex: colorHints?.skinHex ?? targetProfile.eyelidHex,
+        hairHex: colorHints?.hairHex ?? targetProfile.browColorHex,
+        lodHideDistanceM: prevLodDist,
+        expressionSlotMask: preservedMask,
+      });
+      if (Math.abs(vs - HEROIC_VOXEL_SIZE) > 1e-6) {
+        nextFacial.root.scale.setScalar(vs / HEROIC_VOXEL_SIZE);
+      }
+      nextFacial.setExpression(prevState.expression, prevState.intensity, { immediate: true });
+      if (prevState.gaze) {
+        nextFacial.setGazeTarget(prevState.gaze.x, prevState.gaze.y);
+      }
+      facialRig = nextFacial;
+    }
+
+    // Remove any stray duplicate facial expression roots on headPivot before ensuring mount
+    for (let i = rig.headPivot.children.length - 1; i >= 0; i -= 1) {
+      const ch = rig.headPivot.children[i];
+      if (ch && ch !== facialRig.root && ch.userData?.renderDomain === RENDER_DOMAINS.FACIAL_EXPRESSION) {
+        rig.headPivot.remove(ch);
+      }
+    }
+    if (facialRig.root.parent !== rig.headPivot) {
+      facialRig.attachToHead(rig.headPivot);
+    }
+    rig.facialRig = facialRig;
+    if (rig.root) {
+      rig.root.facialRig = facialRig;
+      if (rig.root.userData) rig.root.userData.facialRig = facialRig;
+    }
+  }
+  return facialRig;
+}
+
+function stepRigRouteCHybridAnimationV20(rig, actorGroup, sRaw, elapsed, dt, animContext = null, windField = null) {
+  if (!rig) return;
+  const ud = actorGroup?.userData || {};
+  const ctx = animContext && typeof animContext === 'object' ? animContext : {};
+  const rawCamDist = ctx.cameraDistanceM ?? ud.cameraDistanceM;
+  const cameraDistanceM = Number.isFinite(Number(rawCamDist)) ? Number(rawCamDist) : undefined;
+
+  // 1. Step Route C Verlet Soft Cloth Attachments (capes, scarves, robe hems, hair plumes)
+  if (
+    Array.isArray(rig.softClothAttachments) &&
+    rig.softClothAttachments.length > 0 &&
+    ud.shouldAnimateClothThisFrame !== false
+  ) {
+    const actorYaw = Number(actorGroup?.rotation?.y || 0);
+    const prevYaw = Number.isFinite(rig._prevRouteCActorYaw) ? rig._prevRouteCActorYaw : actorYaw;
+    rig._prevRouteCActorYaw = actorYaw;
+
+    let angularVelocityY = Number(ctx.angularVelocityY ?? ud.angularVelocityY);
+    if (!Number.isFinite(angularVelocityY)) {
+      let dyaw = actorYaw - prevYaw;
+      while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+      while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+      angularVelocityY = dt > 1e-4 ? dyaw / dt : 0;
+    }
+
+    let windVec = ctx.windVec || ud.windVec || null;
+    if (!windVec) {
+      const wf = windField || { strength: 0.42, dirX: 0.55, dirZ: -0.83, gustFreq: 1.85 };
+      const localWind = Math.max(0, Number(ctx.windStrength ?? ud.windStrength ?? wf.strength));
+      const t = elapsed + (rig.animPhase || 0);
+      const gustScale = 1.0 + 0.35 * Math.sin(t * wf.gustFreq + 0.4);
+      const speed = localWind * 4.2 * gustScale;
+      const cosY = Math.cos(actorYaw);
+      const sinY = Math.sin(actorYaw);
+      const worldWx = (wf.dirX ?? 0.55) * speed;
+      const worldWz = (wf.dirZ ?? -0.83) * speed;
+      windVec = {
+        x: cosY * worldWx - sinY * worldWz,
+        y: 0,
+        z: sinY * worldWx + cosY * worldWz,
+      };
+    }
+
+    let characterVelocity = ctx.characterVelocity || ud.characterVelocity || ud.velocity || null;
+    if (!characterVelocity) {
+      const speedZ =
+        sRaw === 'sprint' || sRaw === 'run'
+          ? 5.6
+          : sRaw === 'walk' || sRaw === 'move' || sRaw === 'patrol'
+            ? 2.3
+            : 0;
+      characterVelocity = { x: 0, y: 0, z: speedZ };
+    }
+
+    const env = {
+      windVec,
+      characterVelocity,
+      angularVelocityY,
+      ...(cameraDistanceM !== undefined ? { cameraDistanceM } : null),
+    };
+    for (let i = 0; i < rig.softClothAttachments.length; i += 1) {
+      const att = rig.softClothAttachments[i];
+      if (att && !att.disposed && typeof att.update === 'function') {
+        att.update(dt, env);
+      }
+    }
+  }
+
+  // 2. Step Route C Facial Expression Layer & subtly drive expressions from actor state
+  const facialRig = rig.facialRig || actorGroup?.facialRig || ud.facialRig || null;
+  if (facialRig && !facialRig.getState?.().disposed) {
+    const explicitExpr = ctx.expression ?? ud.facialExpression ?? ud.expressionState;
+    if (typeof explicitExpr === 'string' && explicitExpr.trim().length > 0) {
+      const explicitInt = Number(ctx.expressionIntensity ?? ud.facialExpressionIntensity);
+      facialRig.setExpression(explicitExpr, Number.isFinite(explicitInt) ? explicitInt : 0.9);
+      rig._autoDrivenFacialExpression = null;
+    } else {
+      let hpRatio = null;
+      const rawHpRatio = ctx.hpRatio ?? ud.hpRatio;
+      if (Number.isFinite(Number(rawHpRatio))) {
+        hpRatio = Number(rawHpRatio);
+      } else {
+        const hpVal = Number(ctx.hp ?? ud.hp);
+        const maxHpVal = Number(ctx.maxHp ?? ud.maxHp);
+        if (Number.isFinite(hpVal) && Number.isFinite(maxHpVal) && maxHpVal > 0) {
+          hpRatio = hpVal / maxHpVal;
+        }
+      }
+
+      const isHurtState =
+        sRaw === 'hit' ||
+        sRaw === 'hurt' ||
+        sRaw === 'flinch' ||
+        sRaw === 'stagger' ||
+        sRaw === 'dead' ||
+        sRaw === 'death' ||
+        sRaw === 'downed';
+      const isTalkingState = Boolean(
+        ctx.isTalking ||
+          ctx.talking ||
+          ctx.inDialogue ||
+          ud.isTalking ||
+          ud.talking ||
+          ud.inDialogue ||
+          sRaw === 'talking' ||
+          sRaw === 'speak' ||
+          sRaw === 'dialogue' ||
+          sRaw === 'social_chat_gesture' ||
+          rig.guildIdlePose === 'conversing' ||
+          rig.guildIdlePose === 'guild_receptionist_greet'
+      );
+      const isAttackState = Boolean(
+        ctx.isAttacking ||
+          ud.isAttacking ||
+          sRaw === 'attack' ||
+          sRaw === 'swing' ||
+          sRaw === 'cast' ||
+          sRaw === 'shoot'
+      );
+      const isCombatState = Boolean(
+        ctx.inCombat ||
+          ctx.combatTarget ||
+          ud.inCombat ||
+          ud.combatTarget ||
+          sRaw === 'combat'
+      );
+
+      let autoExpr = null;
+      let autoIntensity = 0.85;
+      if ((hpRatio !== null && hpRatio < 0.3) || isHurtState) {
+        autoExpr = 'injured';
+        autoIntensity = 0.9;
+      } else if (isTalkingState) {
+        autoExpr = 'talking';
+        autoIntensity = 0.85;
+      } else if (isAttackState) {
+        autoExpr = 'angry';
+        autoIntensity = 0.82;
+      } else if (isCombatState) {
+        autoExpr = 'focused';
+        autoIntensity = 0.78;
+      }
+
+      if (autoExpr) {
+        facialRig.setExpression(autoExpr, autoIntensity);
+        rig._autoDrivenFacialExpression = autoExpr;
+      } else if (rig._autoDrivenFacialExpression) {
+        facialRig.setExpression('neutral', 1.0);
+        rig._autoDrivenFacialExpression = null;
+      }
+    }
+
+    const gazeTarget = ctx.gazeTarget ?? ud.gazeTarget;
+    if (gazeTarget) {
+      facialRig.setGazeTarget(gazeTarget);
+    }
+
+    facialRig.update(dt, {
+      ...(cameraDistanceM !== undefined ? { cameraDistanceM } : null),
+      ...(ctx.cameraPos || ud.cameraPos ? { cameraPos: ctx.cameraPos || ud.cameraPos } : null),
+    });
+  }
+}
+
+/**
+ * Idempotently disposes a character rig's Route C facial expression rig, all soft cloth
+ * attachments, and all mounted V19 face/fashion/instrument attachments.
+ */
+export function disposeHeroicMiniatureRig(rigOrActor) {
+  const rig = resolveRigFromInputV19(rigOrActor);
+  if (!rig) {
+    return { disposed: false, facialDisposed: false, softClothDisposedCount: 0 };
+  }
+
+  let facialDisposed = false;
+  const facialRig = rig.facialRig || rig.root?.facialRig || rig.root?.userData?.facialRig || null;
+  if (facialRig && !facialRig.getState?.().disposed && typeof facialRig.dispose === 'function') {
+    facialRig.dispose();
+    facialDisposed = true;
+  }
+
+  const hybridRes = disposeHybridWardrobeOnRig3D(rig, { restoreExpressionMask: false });
+  let softClothDisposedCount = hybridRes?.disposedCount || 0;
+
+  if (Array.isArray(rig.softClothAttachments) && rig.softClothAttachments.length > 0) {
+    for (const att of [...rig.softClothAttachments]) {
+      if (att && !att.disposed && typeof att.dispose === 'function') {
+        att.dispose();
+        softClothDisposedCount += 1;
+      }
+    }
+    rig.softClothAttachments.length = 0;
+  }
+
+  disposeV19RigMountedAttachments3D(rig, {
+    face: true,
+    fashion: true,
+    instrument: true,
+    restoreExpressionMask: false,
+  });
+
+  rig.disposed = true;
+  if (rig.root?.userData) {
+    rig.root.userData.rigDisposed = true;
+  }
+  return {
+    disposed: true,
+    facialDisposed,
+    softClothDisposedCount,
+  };
+}
+
 export function disposeV19RigMountedAttachments3D(
   rigOrActor,
   scopes = { face: true, fashion: true, instrument: true }
@@ -13118,6 +13471,7 @@ export function disposeV19RigMountedAttachments3D(
     disposeRigOwnedSubtreeV19(rig, rig.v19CustomHeadGroup);
     rig.v19CustomHeadGroup = null;
     if (rig.headMesh) rig.headMesh.visible = true;
+    ensureRigFacialExpressionMountedV20(rig);
   }
 
   if (scopes.fashion !== false && rig.root) {
@@ -13126,6 +13480,9 @@ export function disposeV19RigMountedAttachments3D(
       rig.v19CustomHeadGroup = null;
       if (rig.headMesh) rig.headMesh.visible = true;
     }
+    disposeHybridWardrobeOnRig3D(rig, {
+      restoreExpressionMask: scopes.restoreExpressionMask !== false,
+    });
     const staleFashion = [];
     rig.root.traverse((obj) => {
       if (obj.userData?.isMountedFashionPart) staleFashion.push(obj);
@@ -13138,6 +13495,7 @@ export function disposeV19RigMountedAttachments3D(
     if (scopes.face === false && rig.v19CustomHeadGroup && rig.v19CustomHeadGroup.userData?.hatClearanceApplied) {
       calibrateGarmentAndInstrumentJointClearance3D(rig, { forceHeadRebuildCheck: true });
     }
+    ensureRigFacialExpressionMountedV20(rig);
   }
 
   if (scopes.instrument !== false && rig.v19MountedInstrumentState) {
@@ -13334,6 +13692,11 @@ export function applyV19AppearanceFashionAndInstrumentToRig3D(rigOrActor, payloa
     rig.headPivot.add(customHead);
     rig.v19CustomHeadGroup = customHead;
     registerRigOwnedSubtreeGeometriesV19(rig, customHead, 'face_morph');
+    ensureRigFacialExpressionMountedV20(rig, normSpec.raceId, {
+      irisHex: normSpec.eyeColorHex,
+      skinHex: normSpec.skinToneHex,
+      hairHex: normSpec.hairColorHex,
+    });
 
     const clampedHeightMult = clampFiniteV19(
       rawAppearance.heightScale ?? normSpec.heightScale ?? HEIGHT_SCALE_DEFAULT,
@@ -13388,12 +13751,14 @@ export function applyV19AppearanceFashionAndInstrumentToRig3D(rigOrActor, payloa
   if (payload.reDyeSlots && typeof payload.reDyeSlots === 'object' && rig.v19MountedFashionBySlot) {
     for (const [slotId, dyeCfg] of Object.entries(payload.reDyeSlots)) {
       const slotRec = rig.v19MountedFashionBySlot[slotId];
-      if (!slotRec || !Array.isArray(slotRec.partMeshes)) continue;
-      for (const pm of slotRec.partMeshes) {
-        applyDualChannelGarmentDye(pm, dyeCfg);
+      if (slotRec && Array.isArray(slotRec.partMeshes)) {
+        for (const pm of slotRec.partMeshes) {
+          applyDualChannelGarmentDye(pm, dyeCfg);
+        }
+        if (dyeCfg.primaryDyeId) slotRec.primaryDyeId = dyeCfg.primaryDyeId;
+        if (dyeCfg.accentDyeId) slotRec.accentDyeId = dyeCfg.accentDyeId;
       }
-      if (dyeCfg.primaryDyeId) slotRec.primaryDyeId = dyeCfg.primaryDyeId;
-      if (dyeCfg.accentDyeId) slotRec.accentDyeId = dyeCfg.accentDyeId;
+      updateHybridSlotDyeColorsOnRig3D(rig, slotId, dyeCfg);
     }
   }
 
@@ -13774,6 +14139,7 @@ export function calibrateGarmentAndInstrumentJointClearance3D(rigOrActor, contex
       rig.headPivot.add(rebuiltHead);
       rig.v19CustomHeadGroup = rebuiltHead;
       registerRigOwnedSubtreeGeometriesV19(rig, rebuiltHead, 'face_morph');
+      ensureRigFacialExpressionMountedV20(rig);
     } else if (rig.v19CustomHeadGroup) {
       rig.v19CustomHeadGroup.position.y = headNeckSocketOffsetY;
     }
@@ -13794,6 +14160,7 @@ export function calibrateGarmentAndInstrumentJointClearance3D(rigOrActor, contex
     rig.headPivot.add(autoHead);
     rig.v19CustomHeadGroup = autoHead;
     registerRigOwnedSubtreeGeometriesV19(rig, autoHead, 'fashion_garment');
+    ensureRigFacialExpressionMountedV20(rig);
   }
 
   const lArmX = Number(rig.leftArmPivot?.rotation?.x || 0);
@@ -13898,7 +14265,7 @@ export function calibrateGarmentAndInstrumentJointClearance3D(rigOrActor, contex
     );
   }
 
-  if (rig.capePivot && (cloakBackpieceMesh || rig.capeMesh?.visible)) {
+  if (rig.capePivot && (cloakBackpieceMesh || rig.capeMesh?.visible) && !hasActiveCapeSoftClothV20(rig)) {
     if (isMountedPose) {
       rig.capePivot.rotation.x = Math.max(rig.capePivot.rotation.x, 0.56);
     } else if (foldRatio > 0.25) {
@@ -14969,6 +15336,8 @@ HeroicMiniatureSculptor3D.extractRigDefinition = extractRigDefinition;
 HeroicMiniatureSculptor3D.resolveCanonicalActionId = resolveCanonicalActionId;
 HeroicMiniatureSculptor3D.evaluateActionPose = evaluateActionPose;
 HeroicMiniatureSculptor3D.RigAttachmentResolver = RigAttachmentResolver;
+HeroicMiniatureSculptor3D.disposeRig = disposeHeroicMiniatureRig;
+HeroicMiniatureSculptor3D.createSoftClothAttachment = createSoftClothAttachment;
 
 // V19 Wave 12: Strictly zero top-level synchronous character mesh sculpting on module load.
 export default HeroicMiniatureSculptor3D;

@@ -91,6 +91,11 @@ import {
   createReadonlyCalendarProxy,
   projectCalendarViewFromClock,
 } from '../time/WorldTimeAdapters.js';
+import {
+  HeightFogAtmosphereController,
+  WEATHER_PARTICLE_MODES,
+} from './hybrid/index.js';
+import { normalizeShaderQualityTier } from './ShaderQuality.js';
 
 export {
   SEASON_IDS,
@@ -551,6 +556,119 @@ export const WEATHER_KINDS = [
   'necro_graveyard_mist',
 ];
 
+function mapTokenToRouteCWeatherMode(token) {
+  if (typeof token !== 'string') return null;
+  const k = token.trim().toLowerCase();
+  if (!k) return null;
+  if (
+    k === 'none' ||
+    k === 'clear' ||
+    k === 'clear_radiant_breeze' ||
+    k === 'clear_sky' ||
+    k === 'sunny' ||
+    k === 'cloudy' ||
+    k === 'overcast' ||
+    k === 'mist' ||
+    k === 'fog' ||
+    k === 'dense_valley_spirit_fog' ||
+    k === 'morning_mist' ||
+    k === 'nether_cold_mist' ||
+    k === 'necro_graveyard_mist'
+  ) {
+    return WEATHER_PARTICLE_MODES.NONE;
+  }
+  // Check ash/ember before rain so volcanic_ash_rain resolves to ember_ash
+  if (
+    k === 'ember_ash' ||
+    k === 'volcanic_ash_rain' ||
+    k === 'volcanic_cinder_ashfall' ||
+    k === 'volcanic_ash_embers' ||
+    k === 'ash_embers' ||
+    k === 'ash' ||
+    k === 'ember' ||
+    k.includes('ash') ||
+    k.includes('ember') ||
+    k.includes('cinder') ||
+    k.includes('volcan')
+  ) {
+    return WEATHER_PARTICLE_MODES.EMBER_ASH;
+  }
+  if (
+    k === 'rain' ||
+    k === 'storm' ||
+    k === 'thunderstorm' ||
+    k === 'downpour' ||
+    k === 'light_rain' ||
+    k === 'drizzle' ||
+    k === 'canyon_rain' ||
+    k === 'coastal_monsoon' ||
+    k === 'monsoon_downpour_storm' ||
+    k === 'thunder_tempest_lightning' ||
+    k === 'summer_sunshower_rainbow_mist' ||
+    k.includes('rain') ||
+    k.includes('storm') ||
+    k.includes('monsoon') ||
+    k.includes('drizzle') ||
+    k.includes('downpour') ||
+    k.includes('tempest') ||
+    k.includes('shower') ||
+    k.includes('squall')
+  ) {
+    return WEATHER_PARTICLE_MODES.RAIN;
+  }
+  if (
+    k === 'snow' ||
+    k === 'blizzard' ||
+    k === 'northern_blizzard' ||
+    k === 'winter_snowfall_flurry' ||
+    k === 'howling_alpine_blizzard' ||
+    k.includes('snow') ||
+    k.includes('blizzard') ||
+    k.includes('sleet')
+  ) {
+    return WEATHER_PARTICLE_MODES.SNOW;
+  }
+  if (
+    k === 'pollen' ||
+    k === 'spores' ||
+    k === 'spring' ||
+    k === 'spring_blossoms' ||
+    k === 'spring_blossom_petal_gust' ||
+    k === 'spring_meadow' ||
+    k === 'isekai_mana_aurora_spore_tide' ||
+    k.includes('pollen') ||
+    k.includes('spore') ||
+    k.includes('spring') ||
+    k.includes('blossom') ||
+    k.includes('sakura') ||
+    k.includes('petal')
+  ) {
+    return WEATHER_PARTICLE_MODES.POLLEN;
+  }
+  if (
+    k === 'autumn_leaves' ||
+    k === 'leaves' ||
+    k === 'falling_leaves' ||
+    k === 'autumn_leaf_wind' ||
+    k === 'autumn_amber_leaf_gale' ||
+    k === 'autumn_forest' ||
+    k.includes('leaf') ||
+    k.includes('leaves') ||
+    k.includes('maple')
+  ) {
+    return WEATHER_PARTICLE_MODES.AUTUMN_LEAVES;
+  }
+  return null;
+}
+
+function resolveRouteCWeatherParticleMode(...candidates) {
+  for (let i = 0; i < candidates.length; i += 1) {
+    const mapped = mapTokenToRouteCWeatherMode(candidates[i]);
+    if (mapped !== null) return mapped;
+  }
+  return WEATHER_PARTICLE_MODES.NONE;
+}
+
 const PRESET_TO_HOURS = {
   misty_dawn: 6.0,
   golden_hour: 16.5,
@@ -788,6 +906,7 @@ function formatClockHours(hours) {
 export class AtmosphereAndWeather3D {
   constructor(sceneRenderer, options = {}) {
     this.sceneRenderer = sceneRenderer;
+    this.scene = options.scene || this.sceneRenderer?.scene || null;
     this.isSoftwareRenderer = Boolean(
       options.isSoftwareRenderer ?? sceneRenderer?.isSoftwareRenderer
     );
@@ -868,6 +987,24 @@ export class AtmosphereAndWeather3D {
     this.weatherMesh = this.volumetricCurtain.weatherMesh;
     this.maxInstances = this.volumetricCurtain.maxInstances;
     this.activeInstanceCount = 0;
+
+    // Wave 7 Route C 3-Tier Analytic Height Fog, Sun Shafts & Instanced GPU Weather Field
+    const routeCQualityTier = normalizeShaderQualityTier(
+      options.shaderQualityTier ??
+        options.qualityTier ??
+        options.tier ??
+        sceneRenderer?.shaderQualityTier ??
+        sceneRenderer?.renderQualityTier ??
+        'MEDIUM'
+    );
+    this.routeCAtmosphere = new HeightFogAtmosphereController({
+      tier: routeCQualityTier,
+      regionPreset: options.regionPreset ?? 'morningstar_valley',
+      weatherMode: options.routeCWeatherMode ?? WEATHER_PARTICLE_MODES.NONE,
+      parentScene: this.scene,
+    });
+    this._routeCSurfaceRegionPreset = this.routeCAtmosphere.regionPreset;
+    this._routeCWindVecScratch = new THREE.Vector3(0.4, 0.0, 0.25);
 
     // Procedural Celestial Sky & Flowing Emerald-Violet Astral Aurora Dome (Zero-GC)
     this.skyAuroraDome = new CelestialSkyAndAuroraDome3D({
@@ -1036,6 +1173,7 @@ export class AtmosphereAndWeather3D {
   _syncParticlesImmediate(cameraPos = null, cameraForward = null) {
     const subState = this.volumetricCurtain.getSubterraneanStratumParticleMode();
     if (this.sceneRenderer?.scene) {
+      this.scene = this.sceneRenderer.scene;
       this.volumetricCurtain.attachToScene(this.sceneRenderer.scene);
       this.skyAuroraDome.attachToScene(this.sceneRenderer.scene);
     }
@@ -1124,6 +1262,7 @@ export class AtmosphereAndWeather3D {
       this.currentWeather = this.calendar.v18WeatherId;
       this.currentWeatherNameZh = getV18WeatherDisplayNameZh(this.currentWeather);
       this.volumetricCurtain._subterraneanFloorIndex = 0;
+      this._syncRouteCWeatherMode(rawStr, options.weatherIntensity);
       this._applyAtmosphereForHours(this.timeOfDayHours);
     }
 
@@ -1132,6 +1271,7 @@ export class AtmosphereAndWeather3D {
     const effCamPos = cameraPos || camObj?.position || this._focusPos;
 
     if (this.sceneRenderer?.scene) {
+      this.scene = this.sceneRenderer.scene;
       this.volumetricCurtain.attachToScene(this.sceneRenderer.scene);
       this.skyAuroraDome.attachToScene(this.sceneRenderer.scene);
     }
@@ -1194,6 +1334,15 @@ export class AtmosphereAndWeather3D {
     }
     this._resolvedParticleMode = res.active ? res.profileId : this.calendar.currentWeather;
     this.activeInstanceCount = this.volumetricCurtain.activeInstanceCount;
+    if (this.routeCAtmosphere) {
+      if (res.active) {
+        this.routeCAtmosphere.setRegionFogPreset('subterranean_mist');
+      } else {
+        this.routeCAtmosphere.setRegionFogPreset(
+          this._routeCSurfaceRegionPreset || 'morningstar_valley'
+        );
+      }
+    }
     return res;
   }
 
@@ -1654,6 +1803,7 @@ export class AtmosphereAndWeather3D {
     this.calendar.setWeather(canonical, options);
     this.currentWeather = this.calendar.v18WeatherId;
     this.currentWeatherNameZh = getV18WeatherDisplayNameZh(this.currentWeather);
+    this._syncRouteCWeatherMode(rawStr, options.intensity ?? options.weatherIntensity);
     this._applyAtmosphereForHours(this.timeOfDayHours);
     if (options.immediate !== false) {
       this._syncParticlesImmediate();
@@ -1686,9 +1836,105 @@ export class AtmosphereAndWeather3D {
     const shaderPayload = this.calendar.setWeatherStateImmediate(this.weatherKind, intensity);
     this.currentWeather = this.calendar.v18WeatherId;
     this.currentWeatherNameZh = getV18WeatherDisplayNameZh(this.currentWeather);
+    this._syncRouteCWeatherMode(rawStr, intensity);
     this._applyAtmosphereForHours(this.timeOfDayHours);
     this._syncParticlesImmediate();
     return shaderPayload;
+  }
+
+  /**
+   * Synchronizes active weather state into the Route C GPU weather particle field.
+   */
+  _syncRouteCWeatherMode(rawWeather = null, explicitIntensity = undefined) {
+    if (!this.routeCAtmosphere) return WEATHER_PARTICLE_MODES.NONE;
+    const mode = resolveRouteCWeatherParticleMode(
+      rawWeather,
+      this.weatherKind,
+      this.currentWeather
+    );
+    const rawIntensity =
+      typeof explicitIntensity === 'number' && Number.isFinite(explicitIntensity)
+        ? explicitIntensity
+        : Number.isFinite(this.calendar?.weatherIntensity)
+          ? this.calendar.weatherIntensity
+          : 1.0;
+    const clampedIntensity = THREE.MathUtils.clamp(rawIntensity, 0.0, 1.0);
+    this.routeCAtmosphere.setWeatherMode(mode, clampedIntensity);
+    return mode;
+  }
+
+  /**
+   * Delegates regional 3-tier height fog preset selection to Route C HeightFogAtmosphereController.
+   */
+  setRegionFogPreset(presetId) {
+    if (!this.routeCAtmosphere) return null;
+    this.routeCAtmosphere.setRegionFogPreset(presetId);
+    if (this.routeCAtmosphere.regionPreset !== 'subterranean_mist') {
+      this._routeCSurfaceRegionPreset = this.routeCAtmosphere.regionPreset;
+    }
+    return this.routeCAtmosphere.regionPreset;
+  }
+
+  /**
+   * Exposes the shared Route C 3-tier analytic height fog uniform block for world/water shaders.
+   */
+  getRouteCFogUniforms() {
+    return this.routeCAtmosphere ? this.routeCAtmosphere.getFogUniforms() : null;
+  }
+
+  /**
+   * Synchronizes ShaderQuality tier (`LOW` / `MEDIUM` / `HIGH`) on Route C height fog & GPU weather.
+   */
+  setRouteCQualityTier(tier) {
+    if (!this.routeCAtmosphere) return null;
+    const canonical = normalizeShaderQualityTier(tier);
+    this.routeCAtmosphere.setQualityTier(canonical);
+    return canonical;
+  }
+
+  _updateRouteCAtmosphere(clampedDt) {
+    if (!this.routeCAtmosphere) return null;
+    const activeScene = this.sceneRenderer?.scene || this.scene || null;
+    if (
+      activeScene &&
+      !this.routeCAtmosphere._disposed &&
+      this.routeCAtmosphere.root &&
+      !this.routeCAtmosphere.root.parent &&
+      typeof activeScene.add === 'function'
+    ) {
+      activeScene.add(this.routeCAtmosphere.root);
+    }
+
+    const windDir = this.calendar?._windDirectionXZ;
+    const rawWindSpeed =
+      typeof this.calendar?.getWindSpeedMps === 'function'
+        ? this.calendar.getWindSpeedMps()
+        : 1.0;
+    const windSpeed = Number.isFinite(rawWindSpeed) ? rawWindSpeed : 1.0;
+    const wx = (Number.isFinite(windDir?.x) ? windDir.x : 0.866) * windSpeed;
+    const wz = (Number.isFinite(windDir?.z) ? windDir.z : 0.5) * windSpeed;
+    this._routeCWindVecScratch.set(wx, 0.0, wz);
+
+    const rawFogScale = Number.isFinite(this._lastComputedFogDensity)
+      ? this._lastComputedFogDensity / 0.00064
+      : 1.0;
+    const fogDensityScale = THREE.MathUtils.clamp(rawFogScale, 0.35, 2.5);
+    const cloudCover = Number.isFinite(this._skyDomeUpdateState?.cloudCover)
+      ? THREE.MathUtils.clamp(this._skyDomeUpdateState.cloudCover, 0.0, 1.0)
+      : 0.25;
+    const weatherIntensity = Number.isFinite(this.calendar?.weatherIntensity)
+      ? THREE.MathUtils.clamp(this.calendar.weatherIntensity, 0.0, 1.0)
+      : 1.0;
+
+    return this.routeCAtmosphere.update(clampedDt, undefined, {
+      focusPos: this._focusPos,
+      windVec: this._routeCWindVecScratch,
+      sunDir: this._curSunDir,
+      sunColor: this._curSunColor,
+      cloudCover,
+      fogDensityScale,
+      weatherIntensity,
+    });
   }
 
   /**
@@ -1702,6 +1948,7 @@ export class AtmosphereAndWeather3D {
   cycleWeather(options = {}) {
     const nextWeather = this.calendar.cycleWeather(options);
     this.weatherKind = nextWeather;
+    this._syncRouteCWeatherMode(nextWeather);
     this._applyAtmosphereForHours(this.timeOfDayHours);
     return nextWeather;
   }
@@ -2009,9 +2256,12 @@ export class AtmosphereAndWeather3D {
     const subState = this.volumetricCurtain.getSubterraneanStratumParticleMode();
 
     if (this.sceneRenderer?.scene) {
+      this.scene = this.sceneRenderer.scene;
       this.volumetricCurtain.attachToScene(this.sceneRenderer.scene);
       this.skyAuroraDome.attachToScene(this.sceneRenderer.scene);
     }
+
+    this._updateRouteCAtmosphere(clampedDt);
 
     if (teleportJumpDetected && this._lastFocusJumpMeters > TELEPORT_CURTAIN_PRIME_DISTANCE_M) {
       this._syncParticlesImmediate(curtainAnchor, null);
@@ -2859,6 +3109,7 @@ export class AtmosphereAndWeather3D {
     if (this.volumetricCurtain) {
       this.volumetricCurtain.dispose();
     }
+    this.routeCAtmosphere?.dispose();
     if (this.skyAuroraDome) {
       this.skyAuroraDome.dispose();
       this.skyAuroraDome = null;
