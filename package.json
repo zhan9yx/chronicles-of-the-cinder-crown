@@ -25,6 +25,7 @@
     "eng:craft-audit": "node scripts/engineering/check-asset-craft.mjs",
     "eng:wave0": "node scripts/engineering/run-wave.mjs 0 --strict --with-gates",
     "eng:copy-ip": "node scripts/engineering/check-copy-and-ip.mjs",
+    "eng:astra-standards": "node scripts/engineering/check-astra-standards.mjs",
     "eng:release-qa": "node scripts/release/run-release-qa.mjs",
     "net:four-client": "node scripts/network/four-client.mjs --clients 4 --latency-ms 100 --loss 0.02",
     "perf:bench-world": "node scripts/perf/baseline-world-bench.mjs"
