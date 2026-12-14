@@ -1,3 +1,4 @@
+import { upgradePart2Entry } from './mastercraftPart2.js';
 /**
  * @file src/content/packs/settlement_layouts/territory_town_building_kits/defenseMarketHousingKits.js
  * 12 V2-sculpted (0.10m micro-voxel, zero speckle noise, 26-neighbor Baked AO) modular territory
@@ -750,5 +751,5 @@ export const DEFENSE_MARKET_HOUSING_KIT_SPECS = [
 ];
 
 export const DEFENSE_MARKET_HOUSING_KIT_ENTRIES = Object.freeze(
-  DEFENSE_MARKET_HOUSING_KIT_SPECS.map((spec) => createTerritoryKitDescriptor(spec))
+  DEFENSE_MARKET_HOUSING_KIT_SPECS.map((spec) => upgradePart2Entry(createTerritoryKitDescriptor(spec)))
 );
