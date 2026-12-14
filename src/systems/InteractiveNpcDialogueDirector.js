@@ -1904,6 +1904,13 @@ function _resolveGiftEntry(giftInput) {
 export function verifyUiPayloadZeroAffinityLeak(payload, path = 'root') {
   if (payload === null || payload === undefined) return true;
   if (typeof payload === 'string') {
+    // Allow URL percent-encoded offline atlas SVG/PNG data URIs in dedicated icon fields (WP-04-05)
+    if (
+      /^data:image\//i.test(payload) ||
+      (/(?:^|\.)icon(?:DataUrl|ImgHtml)$/.test(path) && /data:image\/|<img\b|<svg\b/i.test(payload))
+    ) {
+      return true;
+    }
     if (_FORBIDDEN_UI_MECHANIC_TEXT_RE.test(payload)) {
       throw new Error(`Forbidden affinity/mechanic text leaked at ${path}: ${payload}`);
     }
