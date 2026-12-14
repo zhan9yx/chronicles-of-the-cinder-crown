@@ -1,9 +1,11 @@
 /**
  * @file src/app/CampaignFactory.js
- * Canonical CharacterFactory, CampaignFactory, and Legacy HUD Submission Adapter.
+ * Canonical CharacterFactory, CampaignFactory, Multi-Character Dual-World Orchestrator,
+ * and Legacy HUD Submission Adapter (WP-02-04 / W6-B6 / W8-B6-04).
  *
  * Invariants:
- * - Single authoritative producer of CharacterRecord and initial campaign SaveEnvelope.
+ * - Single authoritative producer of CharacterRecord, dual-slice { passport, worldInstance },
+ *   and initial campaign SaveEnvelope.
  * - Legacy aliases (characterRecord wrapper, backgroundOriginId, v19AppearanceSpec,
  *   heroName, bodyBuild: 'sturdy', gold/balance/money) are strictly confined to
  *   `adaptLegacyCreatorSubmission(payload)` and NEVER leak onto CharacterDraft or
@@ -12,11 +14,24 @@
  *   settlements & StartingRegionContext via `BirthplaceResolver`, eliminating the
  *   legacy Mill Gorge (0,0) / (-5.4, 4.6) hardcoded starter funnel while preserving
  *   100% backward compatibility with explicit/adapted coordinates and bare studio tests.
- * - Missing or invalid required fields (name, raceId, classId, originId, abilities,
- *   bodyProfile, appearanceMorph) fail explicitly with `CampaignValidationError`.
- * - Silent fallback to `monastery_scribe`, fixed level `3`, or default ability blocks
- *   is strictly forbidden.
- * - Canonical starting level is `1` unless explicitly overridden by campaign ruleset options.
+ * - Multi-Character Roster & Cross-World Carryover (W8-B6-04):
+ *   1) `characterSourceMode === 'create_new_character'`: creates a brand-new character
+ *      with decoupled permanent `passportId` (`pass_*`) and unified private `hiddenFortune`
+ *      (`HiddenLuckService.createInitialHiddenFortune` + portable 4-lane vector) without
+ *      leaking raw luck numbers to public CharacterRecord or UI layers.
+ *   2) `characterSourceMode === 'use_existing_passport'`: carries an existing
+ *      `CharacterPassport` from `ProfileRosterStore` into a brand-new world or external
+ *      friend world while preserving 100% of level, XP, appearance, bodyProfile, abilities,
+ *      inventory item `instanceId`s, provenance stamps, learned skills/recipes/blueprints,
+ *      mounts/pets/companions, and private `hiddenFortune`, defaulting target-world wallet
+ *      to 0 GP on a brand-new world (unless explicit `travelGoldGp` is specified) with zero
+ *      pollution of the character's original home world.
+ * - Dual-World Preset Modes (W8-B6-04):
+ *   1) `worldMode === 'free_random'`: custom/random/recommended-unseen seed + tunable
+ *      `rarityPresetId` (`RARITY_TUNING_PRESETS`).
+ *   2) `worldMode === 'official_standard'`: strictly locked to
+ *      `getOfficialWorldPreset('standard_01')` (`worldSeed`, `generatorVersion`,
+ *      `hubTopologyVersion`, `rarityPlanVersion`).
  * - Zero Unicode emoji and zero spaced middle-dot characters.
  */
 
@@ -33,11 +48,47 @@ import {
   validateTextHygiene,
   validateWorldClockState,
 } from '../contracts/validators.js';
+import {
+  GRAND_HUB_TOPOLOGY_VERSION,
+  getOfficialWorldPreset,
+} from '../core/GrandHubTopologySpec.js';
+import { createInitialHiddenFortune } from '../core/HiddenLuckService.js';
+import {
+  createCampaignId,
+  createPassportId,
+  createProfileId,
+  createWorldId,
+  isValidIdentityId,
+  validateDecoupledIdentityBundle,
+} from '../core/IdentityIds.js';
+import {
+  RARITY_PLAN_VERSION,
+  RARITY_TUNING_PRESETS,
+  createRarityTuningProfile,
+} from '../core/RarityTuningConfig.js';
 import { EXPANDED_PLAYABLE_RACES } from '../rules/expansions/PlayableRacesAndMorphs.js';
 import {
   EXPANDED_CLASSES,
   EXPANDED_SUBCLASSES_BY_ID,
 } from '../rules/expansions/ClassesSubclassesAndFeats.js';
+import {
+  scrubForbiddenAffinityKeysDeep,
+  signSavePayload,
+} from '../save/LegacySaveAdapter.js';
+import {
+  PASSPORT_SCHEMA_VERSION,
+  PORTABILITY_STORAGE_FORMAT_VERSION,
+  WORLD_INSTANCE_SCHEMA_VERSION,
+  computeDeterministicPortableHash,
+  createDeterministicHiddenFortune,
+  deriveDeterministicItemInstanceId,
+  preserveHiddenFortune,
+} from '../save/PortableSaveMigration.js';
+import {
+  DEFAULT_LOCAL_PROFILE_ID,
+  ProfileRosterStore,
+  createProfileRosterStore,
+} from '../save/ProfileRosterStore.js';
 import {
   HEIGHT_SCALE_MAX,
   HEIGHT_SCALE_MIN,
@@ -60,9 +111,20 @@ import {
   resolveBirthplace,
 } from '../worldgen/birth/index.js';
 import {
+  CAMPAIGN_WORLD_MODES,
+  CHARACTER_SOURCE_MODES,
+  DEFAULT_CHARACTER_SOURCE_MODE,
   DEFAULT_GENERATOR_VERSION,
+  DEFAULT_OFFICIAL_WORLD_PRESET_ID,
+  DEFAULT_RARITY_PRESET_ID,
   DEFAULT_RULESET_ID,
+  DEFAULT_WORLD_MODE,
   DEFAULT_WORLD_PRESET_ID,
+  generateRecommendedUnseenSeed,
+  getDraftPassportContext,
+  isValidCampaignWorldMode,
+  isValidCharacterSourceMode,
+  isValidRarityPresetId,
 } from './CampaignDraft.js';
 
 const FORBIDDEN_CURRENCY_ALIASES = Object.freeze(['gold', 'balance', 'money']);
@@ -72,6 +134,14 @@ const FORBIDDEN_LEGACY_CHARACTER_FIELDS = Object.freeze([
   'gold',
   'balance',
   'money',
+]);
+const FORBIDDEN_PUBLIC_FORTUNE_FIELDS = Object.freeze([
+  'hiddenFortune',
+  'baseLuck',
+  'karmaStreak',
+  'blessingShift',
+  'fateTurbulence',
+  'misfortuneDebt',
 ]);
 
 const ORIGIN_BY_ID = new Map(ORIGIN_BACKGROUNDS_8.map((o) => [o.id, o]));
@@ -85,7 +155,7 @@ const FACTION_BY_ID = new Map(STARTING_ALLEGIANCE_FACTIONS_6.map((f) => [f.id, f
 const _ADAPTED_DRAFT_OVERRIDES = new WeakMap();
 
 let _characterIdSeq = 0;
-let _campaignIdSeq = 0;
+let _defaultProfileRosterStore = null;
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -129,6 +199,98 @@ function clonePlain(value) {
     }
   }
   return out;
+}
+
+function uniqueStrings(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const raw of list) {
+    if (typeof raw === 'string' && raw.trim().length > 0) {
+      const clean = raw.trim();
+      if (!seen.has(clean)) {
+        seen.add(clean);
+        out.push(clean);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Returns or initializes the shared default in-process `ProfileRosterStore`.
+ */
+export function getDefaultProfileRosterStore() {
+  if (!_defaultProfileRosterStore) {
+    _defaultProfileRosterStore = createProfileRosterStore();
+  }
+  return _defaultProfileRosterStore;
+}
+
+/**
+ * Overrides the shared default `ProfileRosterStore` (or resets to null).
+ */
+export function setDefaultProfileRosterStore(store) {
+  _defaultProfileRosterStore = store instanceof ProfileRosterStore ? store : null;
+  return _defaultProfileRosterStore;
+}
+
+/**
+ * Creates a unified private `hiddenFortune` payload combining:
+ * - `HiddenLuckService.createInitialHiddenFortune` (`baseLuck`, `karmaStreak`,
+ *   `blessingShift`, `fateTurbulence`, `misfortuneDebt`, `echoCount`, `lastOutcomeTag`)
+ * - `PortableSaveMigration.createDeterministicHiddenFortune` (`schemaVersion: 1`,
+ *   `seedVector`, `entropyDigest`, `encounterDriftBias`, `epochCounter`, `sealed: true`)
+ * so both `HiddenLuckService` and `ProfileRosterStore` operate natively with zero loss.
+ */
+export function createUnifiedHiddenFortune(seedMaterial) {
+  const materialStr =
+    typeof seedMaterial === 'string' ? seedMaterial : JSON.stringify(seedMaterial);
+  const portableVector = createDeterministicHiddenFortune(materialStr);
+  const luckVector = createInitialHiddenFortune(materialStr);
+  return {
+    ...portableVector,
+    ...luckVector,
+  };
+}
+
+/**
+ * Preserves an existing character's private `hiddenFortune` across cross-world travel
+ * without reseeding or flattening either the 4-lane portable vector or `HiddenLuckService` axes.
+ */
+export function preserveUnifiedHiddenFortune(existingFortune, fallbackMaterial) {
+  const materialStr =
+    typeof fallbackMaterial === 'string' ? fallbackMaterial : JSON.stringify(fallbackMaterial);
+  const preservedPortable = preserveHiddenFortune(existingFortune, materialStr);
+  const hasHiddenLuckAxes =
+    isPlainObject(existingFortune) &&
+    isFiniteNumber(existingFortune.baseLuck) &&
+    isFiniteNumber(existingFortune.fateTurbulence);
+  const luckAxes = hasHiddenLuckAxes
+    ? {
+        version: Number.isInteger(existingFortune.version) ? existingFortune.version : 1,
+        baseLuck: Number(existingFortune.baseLuck),
+        karmaStreak: isFiniteNumber(existingFortune.karmaStreak)
+          ? Number(existingFortune.karmaStreak)
+          : 0,
+        blessingShift: isFiniteNumber(existingFortune.blessingShift)
+          ? Number(existingFortune.blessingShift)
+          : 0,
+        fateTurbulence: Number(existingFortune.fateTurbulence),
+        misfortuneDebt: isFiniteNumber(existingFortune.misfortuneDebt)
+          ? Number(existingFortune.misfortuneDebt)
+          : 0,
+        echoCount: Number.isInteger(existingFortune.echoCount) ? existingFortune.echoCount : 0,
+        lastOutcomeTag: isNonEmptyString(existingFortune.lastOutcomeTag)
+          ? existingFortune.lastOutcomeTag.trim()
+          : 'none',
+      }
+    : createInitialHiddenFortune(preservedPortable.entropyDigest || materialStr);
+
+  return {
+    ...preservedPortable,
+    ...luckAxes,
+  };
 }
 
 /**
@@ -210,12 +372,12 @@ function adaptAppearanceMorphCandidate(rawMorph, { raceId = '', subraceId = null
     hornType = `horn_crown_style_${rf.hornCrownStyle}`;
   }
 
-  let snoutType = isNonEmptyString(rawMorph.snoutType) ? rawMorph.snoutType.trim() : undefined;
+  const snoutType = isNonEmptyString(rawMorph.snoutType) ? rawMorph.snoutType.trim() : undefined;
   let beardType = isNonEmptyString(rawMorph.beardType) ? rawMorph.beardType.trim() : undefined;
   if (!beardType && rf && isFiniteNumber(rf.dwarfBeardRings) && rf.dwarfBeardRings > 0) {
     beardType = `dwarven_clasps_${rf.dwarfBeardRings}`;
   }
-  let auraType = isNonEmptyString(rawMorph.auraType) ? rawMorph.auraType.trim() : undefined;
+  const auraType = isNonEmptyString(rawMorph.auraType) ? rawMorph.auraType.trim() : undefined;
 
   const morphOut = {
     faceShapeId: typeof rawMorph.faceShapeId === 'string' ? rawMorph.faceShapeId.trim() : '',
@@ -682,7 +844,8 @@ export function validateCharacterDraft(draft, options = {}) {
 }
 
 /**
- * Validates a full `CampaignDraft` object.
+ * Validates a full `CampaignDraft` object (including dual-world preset locks
+ * and multi-character roster source mode invariants).
  */
 export function validateCampaignDraft(campaignDraft, options = {}) {
   const errors = [];
@@ -749,7 +912,110 @@ export function validateCampaignDraft(campaignDraft, options = {}) {
     });
   }
 
-  if (!options.allowCharacterRecord || !validateCharacterRecord(campaignDraft.character).ok) {
+  if (campaignDraft.worldMode !== undefined) {
+    if (!isValidCampaignWorldMode(campaignDraft.worldMode)) {
+      errors.push({
+        path: 'worldMode',
+        code: 'INVALID_WORLD_MODE',
+        message: `worldMode must be one of [${CAMPAIGN_WORLD_MODES.join(', ')}]`,
+      });
+    } else if (campaignDraft.worldMode === 'official_standard') {
+      const targetPresetId =
+        campaignDraft.officialPresetId ||
+        campaignDraft.worldPresetId ||
+        DEFAULT_OFFICIAL_WORLD_PRESET_ID;
+      const officialPreset = getOfficialWorldPreset(targetPresetId);
+      if (!officialPreset) {
+        errors.push({
+          path: 'officialPresetId',
+          code: 'UNKNOWN_OFFICIAL_WORLD_PRESET',
+          message: `Unknown official world preset "${String(targetPresetId)}"`,
+        });
+      } else {
+        if (
+          isNonEmptyString(campaignDraft.seed) &&
+          campaignDraft.seed.trim() !== officialPreset.worldSeed
+        ) {
+          errors.push({
+            path: 'seed',
+            code: 'LOCKED_OFFICIAL_WORLD_SEED_MISMATCH',
+            message: `Official preset "${officialPreset.presetId}" locks seed to "${officialPreset.worldSeed}"`,
+          });
+        }
+        if (
+          Number.isInteger(campaignDraft.generatorVersion) &&
+          campaignDraft.generatorVersion !== officialPreset.generatorVersion
+        ) {
+          errors.push({
+            path: 'generatorVersion',
+            code: 'LOCKED_OFFICIAL_GENERATOR_VERSION_MISMATCH',
+            message: `Official preset "${officialPreset.presetId}" locks generatorVersion to ${officialPreset.generatorVersion}`,
+          });
+        }
+      }
+    }
+  }
+
+  if (campaignDraft.rarityPresetId !== undefined && campaignDraft.rarityPresetId !== null) {
+    if (!isValidRarityPresetId(campaignDraft.rarityPresetId)) {
+      errors.push({
+        path: 'rarityPresetId',
+        code: 'UNKNOWN_RARITY_PRESET_ID',
+        message: `Unknown rarityPresetId "${String(campaignDraft.rarityPresetId)}"; expected key of RARITY_TUNING_PRESETS`,
+      });
+    }
+  }
+
+  const passportCtx =
+    getDraftPassportContext(campaignDraft) ||
+    getDraftPassportContext(campaignDraft.character) ||
+    null;
+
+  if (campaignDraft.characterSourceMode !== undefined) {
+    if (!isValidCharacterSourceMode(campaignDraft.characterSourceMode)) {
+      errors.push({
+        path: 'characterSourceMode',
+        code: 'INVALID_CHARACTER_SOURCE_MODE',
+        message: `characterSourceMode must be one of [${CHARACTER_SOURCE_MODES.join(', ')}]`,
+      });
+    } else if (campaignDraft.characterSourceMode === 'use_existing_passport') {
+      const hasSelectedPassportRef =
+        isNonEmptyString(campaignDraft.selectedPassportId) ||
+        isPlainObject(campaignDraft.existingPassport) ||
+        isPlainObject(options.existingPassport) ||
+        isNonEmptyString(passportCtx?.selectedPassportId) ||
+        isPlainObject(passportCtx?.existingPassport);
+      if (!hasSelectedPassportRef) {
+        errors.push({
+          path: 'selectedPassportId',
+          code: 'MISSING_SELECTED_PASSPORT_ID',
+          message: 'use_existing_passport requires selectedPassportId or existingPassport',
+        });
+      }
+    }
+  }
+
+  if (campaignDraft.travelGoldGp !== undefined && campaignDraft.travelGoldGp !== null) {
+    if (!isFiniteNumber(campaignDraft.travelGoldGp) || campaignDraft.travelGoldGp < 0) {
+      errors.push({
+        path: 'travelGoldGp',
+        code: 'INVALID_TRAVEL_GOLD_GP',
+        message: 'travelGoldGp must be a finite number >= 0 when provided',
+      });
+    }
+  }
+
+  const bypassCharacterDraftForEmbeddedPassport =
+    campaignDraft.characterSourceMode === 'use_existing_passport' &&
+    campaignDraft.character === undefined &&
+    (isPlainObject(campaignDraft.existingPassport) ||
+      isPlainObject(options.existingPassport) ||
+      isPlainObject(passportCtx?.existingPassport));
+
+  if (
+    !bypassCharacterDraftForEmbeddedPassport &&
+    (!options.allowCharacterRecord || !validateCharacterRecord(campaignDraft.character).ok)
+  ) {
     errors.push(
       ...validateCharacterDraft(campaignDraft.character, {
         ...options,
@@ -803,6 +1069,51 @@ function deriveSeedStateInt(seed) {
     h = Math.imul(h, 0x85ebca6b);
   }
   return (h >>> 0) || 1;
+}
+
+function assignPortableItemInstanceIds(rawInventory, passportId, worldId) {
+  if (!Array.isArray(rawInventory)) return { inventory: [], instanceIdMap: {}, provenanceRefs: [] };
+  const ordinalCounter = new Map();
+  const instanceIdMap = {};
+  const provenanceRefs = [];
+
+  const inventory = rawInventory.map((entry, idx) => {
+    const item = isPlainObject(entry)
+      ? scrubForbiddenAffinityKeysDeep(clonePlain(entry))
+      : { id: String(entry || `item_${idx + 1}`), quantity: 1 };
+    const itemId = isNonEmptyString(item.id) ? item.id.trim() : `item_${idx + 1}`;
+    const ord = ordinalCounter.get(itemId) || 0;
+    ordinalCounter.set(itemId, ord + 1);
+
+    const instanceId = isNonEmptyString(item.instanceId)
+      ? item.instanceId.trim()
+      : deriveDeterministicItemInstanceId(passportId, worldId, itemId, ord);
+    instanceIdMap[`${itemId}#${ord}`] = instanceId;
+
+    const normalized = {
+      ...item,
+      id: itemId,
+      instanceId,
+      quantity: Math.max(1, Math.floor(Number(item.quantity ?? 1) || 1)),
+    };
+    if (isPlainObject(item.provenanceStamp)) {
+      normalized.provenanceStamp = clonePlain(item.provenanceStamp);
+      if (!provenanceRefs.includes(instanceId)) {
+        provenanceRefs.push(instanceId);
+      }
+    }
+    return normalized;
+  });
+
+  return { inventory, instanceIdMap, provenanceRefs };
+}
+
+function scrubPublicCharacterRecord(record) {
+  const clean = clonePlain(record);
+  for (const forbidden of FORBIDDEN_PUBLIC_FORTUNE_FIELDS) {
+    delete clean[forbidden];
+  }
+  return clean;
 }
 
 /**
@@ -943,7 +1254,7 @@ export const CharacterFactory = Object.freeze({
       abilities[key] = Number(draft.abilities[key]);
     }
 
-    const record = {
+    const record = scrubPublicCharacterRecord({
       id: characterId,
       name: draft.name.trim(),
       level: startingLevel,
@@ -960,7 +1271,7 @@ export const CharacterFactory = Object.freeze({
       goldGp,
       inventory,
       equipped,
-    };
+    });
 
     const recordCheck = validateCharacterRecord(record);
     if (!recordCheck.ok) {
@@ -997,6 +1308,172 @@ export const CharacterFactory = Object.freeze({
   },
 });
 
+function buildCharacterRecordFromExistingPassport(
+  passport,
+  {
+    seed,
+    generatorVersion,
+    birthMode,
+    homelandId,
+    explicitSpawnWorldPos,
+    targetWorldWalletGoldGp,
+  }
+) {
+  if (!isPlainObject(passport) || !isPlainObject(passport.identity) || !isPlainObject(passport.progression)) {
+    throw new CampaignValidationError(
+      'INVALID_EXISTING_PASSPORT',
+      'use_existing_passport requires a valid CharacterPassport object with identity and progression',
+      [{ path: 'existingPassport', code: 'INVALID_EXISTING_PASSPORT', message: 'Invalid CharacterPassport structure' }]
+    );
+  }
+
+  const idObj = passport.identity;
+  const progObj = passport.progression;
+  const possObj = isPlainObject(passport.possessions) ? passport.possessions : {};
+
+  const raceId = isNonEmptyString(idObj.raceId) ? idObj.raceId.trim() : 'human';
+  if (!EXPANDED_PLAYABLE_RACES[raceId]) {
+    throw new CampaignValidationError(
+      'UNKNOWN_RACE_ID',
+      `Passport raceId "${raceId}" is not a recognized playable race`,
+      [{ path: 'existingPassport.identity.raceId', code: 'UNKNOWN_RACE_ID', message: `Unknown raceId "${raceId}"` }]
+    );
+  }
+
+  const classId = isNonEmptyString(progObj.classId) ? progObj.classId.trim() : 'fighter';
+  if (!EXPANDED_CLASSES[classId]) {
+    throw new CampaignValidationError(
+      'UNKNOWN_CLASS_ID',
+      `Passport classId "${classId}" is not a recognized playable class`,
+      [{ path: 'existingPassport.progression.classId', code: 'UNKNOWN_CLASS_ID', message: `Unknown classId "${classId}"` }]
+    );
+  }
+
+  const originId = isNonEmptyString(idObj.originId) ? idObj.originId.trim() : '';
+  if (!ORIGIN_BY_ID.has(originId)) {
+    throw new CampaignValidationError(
+      'UNKNOWN_ORIGIN_ID',
+      `Passport originId "${originId}" is not a recognized canonical origin`,
+      [{ path: 'existingPassport.identity.originId', code: 'UNKNOWN_ORIGIN_ID', message: `Unknown originId "${originId}"` }]
+    );
+  }
+
+  const subraceId = idObj.subraceId ?? null;
+  const subclassId = progObj.subclassId ?? null;
+  const allegianceFactionId =
+    idObj.allegianceFactionId && FACTION_BY_ID.has(idObj.allegianceFactionId)
+      ? idObj.allegianceFactionId
+      : null;
+
+  let resolvedBirthplace = null;
+  let spawnWorldPos;
+  if (isValidVec3(explicitSpawnWorldPos)) {
+    spawnWorldPos = {
+      x: Number(explicitSpawnWorldPos.x),
+      y: Number(explicitSpawnWorldPos.y),
+      z: Number(explicitSpawnWorldPos.z),
+    };
+  } else {
+    resolvedBirthplace = resolveBirthplace({
+      seed,
+      generatorVersion,
+      raceId,
+      subraceId,
+      classId,
+      originId,
+      allegianceFactionId: allegianceFactionId || STARTING_ALLEGIANCE_FACTIONS_6[0].id,
+      birthMode,
+      homelandId,
+    });
+    spawnWorldPos = clonePlain(resolvedBirthplace.spawnWorldPos);
+  }
+
+  const abilities = {};
+  for (const key of ABILITY_KEYS) {
+    const val = Number(progObj.abilities?.[key]);
+    abilities[key] = Number.isInteger(val) && val >= 1 && val <= 30 ? val : 10;
+  }
+
+  const rawAppearance = isPlainObject(idObj.appearance) ? clonePlain(idObj.appearance) : {};
+  const adaptedAppearance = adaptAppearanceMorphCandidate(rawAppearance, { raceId, subraceId });
+  const appearanceMorph =
+    adaptedAppearance && validateAppearanceMorph(adaptedAppearance).ok
+      ? adaptedAppearance
+      : rawAppearance;
+
+  const rawBody = isPlainObject(idObj.bodyProfile) ? clonePlain(idObj.bodyProfile) : null;
+  const bodyProfile =
+    rawBody && validateBodyProfile({ ...rawBody, raceId }).ok
+      ? { ...rawBody, raceId }
+      : buildCanonicalBodyProfile({
+          raceId,
+          bodyBuildId: appearanceMorph.bodyBuildId || 'balanced',
+          heightScale: isFiniteNumber(appearanceMorph.heightScale) ? appearanceMorph.heightScale : 1.0,
+        });
+
+  const { inventory } = assignPortableItemInstanceIds(
+    Array.isArray(possObj.inventory) ? possObj.inventory : [],
+    passport.passportId,
+    passport.homeWorldId || 'world_origin'
+  );
+
+  const level = Math.max(1, Math.floor(Number(progObj.level ?? 1) || 1));
+  _characterIdSeq += 1;
+  const actorId = isNonEmptyString(passport.legacyActorId)
+    ? passport.legacyActorId.trim()
+    : `char_v20_${String(_characterIdSeq).padStart(4, '0')}`;
+
+  const record = scrubPublicCharacterRecord({
+    id: actorId,
+    name: isNonEmptyString(idObj.name) ? idObj.name.trim() : '无名旅人',
+    level,
+    raceId,
+    subraceId,
+    classId,
+    subclassId,
+    originId,
+    allegianceFactionId,
+    abilities,
+    bodyProfile,
+    appearanceMorph,
+    spawnWorldPos,
+    goldGp: Math.max(0, Number(targetWorldWalletGoldGp) || 0),
+    inventory,
+    equipped: isPlainObject(possObj.equippedBySlot) ? clonePlain(possObj.equippedBySlot) : {},
+  });
+
+  if (progObj.experience !== undefined && isFiniteNumber(Number(progObj.experience))) {
+    record.xp = Math.max(0, Number(progObj.experience));
+  }
+  const vit = isPlainObject(progObj.vitality) ? progObj.vitality : {};
+  for (const numKey of ['hp', 'maxHp', 'tempHp', 'poise', 'maxPoise', 'ac']) {
+    if (vit[numKey] !== undefined && isFiniteNumber(Number(vit[numKey]))) {
+      record[numKey] = Number(vit[numKey]);
+    }
+  }
+  if (Array.isArray(progObj.feats) && progObj.feats.length > 0) {
+    record.feats = clonePlain(progObj.feats);
+  }
+  if (Array.isArray(progObj.knownActions) && progObj.knownActions.length > 0) {
+    record.knownActions = clonePlain(progObj.knownActions);
+  }
+
+  const recordCheck = validateCharacterRecord(record);
+  if (!recordCheck.ok) {
+    const summary = recordCheck.errors.map((e) => `${e.path} [${e.code}]`).join('; ');
+    throw new CampaignValidationError(
+      'CHARACTER_RECORD_INVALID',
+      `Carried-over CharacterRecord failed contract validation: ${summary}`,
+      recordCheck.errors
+    );
+  }
+
+  if (resolvedBirthplace) {
+    registerCharacterBirthContext(record, resolvedBirthplace);
+  }
+  return record;
+}
+
 /**
  * Constructs and signs a canonical `SaveEnvelope` (contractVersion = 1, schemaVersion = 20)
  * verified via `validateSaveEnvelope()`.
@@ -1016,6 +1493,13 @@ export function createInitialSaveEnvelope({
   party = [],
   clock = null,
   savedAtUtc = null,
+  profileId = undefined,
+  passportRef = undefined,
+  worldInstanceRef = undefined,
+  dualSliceVersion = undefined,
+  wardrobeOverride = null,
+  companionsOverride = null,
+  extraExtensions = null,
 } = {}) {
   const launchClock = clock || {
     schemaVersion: 1,
@@ -1035,6 +1519,8 @@ export function createInitialSaveEnvelope({
       clockCheck.errors
     );
   }
+
+  const cleanCharacter = scrubPublicCharacterRecord(character);
 
   const unsignedEnvelope = {
     contractVersion: CONTRACT_VERSION,
@@ -1060,26 +1546,32 @@ export function createInitialSaveEnvelope({
       difficultyId,
       worldDeltas: {},
     },
-    character: clonePlain(character),
-    party: Array.isArray(party) ? clonePlain(party) : [],
+    character: cleanCharacter,
+    party: Array.isArray(party) ? party.map((m) => scrubPublicCharacterRecord(m)) : [],
     clock: clonePlain(launchClock),
     systems: {
       combat: { activeEncounterId: null },
       quests: { activeQuestIds: [], completedQuestIds: [], worldFlags: {} },
-      inventory: { entries: clonePlain(character.inventory) },
-      wardrobe: {
-        equippedSlots: clonePlain(character.equipped || {}),
-        unlockedGarmentIds: character.equipped?.upper_outfit ? [character.equipped.upper_outfit] : [],
-        dyesByGarmentUid: {},
-      },
+      inventory: { entries: clonePlain(cleanCharacter.inventory) },
+      wardrobe: isPlainObject(wardrobeOverride)
+        ? clonePlain(wardrobeOverride)
+        : {
+            equippedSlots: clonePlain(cleanCharacter.equipped || {}),
+            unlockedGarmentIds: cleanCharacter.equipped?.upper_outfit
+              ? [cleanCharacter.equipped.upper_outfit]
+              : [],
+            dyesByGarmentUid: {},
+          },
       maritime: {
         activeMode: 'moored_in_port',
         ownedVesselIds: [],
         discoveredIslandIds: [],
       },
       leasedPremises: { leases: [], hiredStaff: [] },
-      economy: { goldGp: character.goldGp, copperMinor: 0 },
-      companions: { activePetId: null, roster: [] },
+      economy: { goldGp: cleanCharacter.goldGp, copperMinor: 0 },
+      companions: isPlainObject(companionsOverride)
+        ? clonePlain(companionsOverride)
+        : { activePetId: null, roster: [] },
     },
     rngState: {
       algorithm: 'mulberry32',
@@ -1107,16 +1599,15 @@ export function createInitialSaveEnvelope({
       ...(isPlainObject(startingRegionContext)
         ? { startingRegionContext: clonePlain(startingRegionContext) }
         : {}),
+      ...(isPlainObject(extraExtensions) ? clonePlain(extraExtensions) : {}),
     },
+    ...(profileId !== undefined ? { profileId } : {}),
+    ...(passportRef !== undefined ? { passportRef: clonePlain(passportRef) } : {}),
+    ...(worldInstanceRef !== undefined ? { worldInstanceRef: clonePlain(worldInstanceRef) } : {}),
+    ...(dualSliceVersion !== undefined ? { dualSliceVersion } : {}),
   };
 
-  const crc32Signature = computeSaveCrc32Hex(unsignedEnvelope);
-  const checksum = computeSaveChecksumHex({ ...unsignedEnvelope, crc32Signature });
-  const envelope = {
-    ...unsignedEnvelope,
-    crc32Signature,
-    checksum,
-  };
+  const envelope = signSavePayload(scrubForbiddenAffinityKeysDeep(unsignedEnvelope));
 
   const envCheck = validateSaveEnvelope(envelope);
   if (!envCheck.ok) {
@@ -1131,9 +1622,523 @@ export function createInitialSaveEnvelope({
   return envelope;
 }
 
+function buildPassportAndWorldSlices({
+  profileId,
+  passportId,
+  worldId,
+  campaignId,
+  slotId,
+  characterSourceMode,
+  existingPassport,
+  characterRecord,
+  startingSkills,
+  worldMode,
+  officialPreset,
+  worldPresetId,
+  rarityPresetId,
+  rarityTuningProfile,
+  seed,
+  generatorVersion,
+  hubTopologyVersion,
+  rarityPlanVersion,
+  rulesetId,
+  rulesetHash,
+  gameplayManifestHash,
+  difficultyId,
+  regionId,
+  regionName,
+  startingRegionContext,
+  clock,
+  savedAtUtc,
+  isExternalFriendWorld,
+  externalWorldDescriptor,
+}) {
+  const nowUtc = savedAtUtc || new Date().toISOString();
+  const { inventory: portableInventory, instanceIdMap, provenanceRefs: itemProvenanceRefs } =
+    assignPortableItemInstanceIds(characterRecord.inventory, passportId, worldId);
+
+  let passportCore;
+  if (characterSourceMode === 'use_existing_passport' && isPlainObject(existingPassport)) {
+    const preservedFortune = preserveUnifiedHiddenFortune(existingPassport.hiddenFortune, {
+      profileId,
+      passportId,
+      name: characterRecord.name,
+      raceId: characterRecord.raceId,
+    });
+    const mergedProvenanceRefs = uniqueStrings([
+      ...(Array.isArray(existingPassport.provenanceRefs) ? existingPassport.provenanceRefs : []),
+      ...itemProvenanceRefs,
+    ]);
+    const preservedHomeWorldId = existingPassport.homeWorldId || (isExternalFriendWorld ? null : worldId);
+
+    passportCore = {
+      ...clonePlain(existingPassport),
+      version: PASSPORT_SCHEMA_VERSION,
+      passportId,
+      profileId,
+      revision: Math.max(1, Math.floor(Number(existingPassport.revision ?? 1) || 1)),
+      archived: false,
+      updatedAtUtc: nowUtc,
+      legacyActorId: characterRecord.id,
+      identity: {
+        ...(isPlainObject(existingPassport.identity) ? clonePlain(existingPassport.identity) : {}),
+        name: characterRecord.name,
+        raceId: characterRecord.raceId,
+        subraceId: characterRecord.subraceId ?? null,
+        cultureId:
+          existingPassport.identity?.cultureId ||
+          characterRecord.allegianceFactionId ||
+          `culture_${characterRecord.raceId}`,
+        originId: characterRecord.originId,
+        allegianceFactionId: characterRecord.allegianceFactionId ?? null,
+        appearance: clonePlain(characterRecord.appearanceMorph),
+        bodyProfile: clonePlain(characterRecord.bodyProfile),
+      },
+      progression: {
+        ...(isPlainObject(existingPassport.progression) ? clonePlain(existingPassport.progression) : {}),
+        level: characterRecord.level,
+        experience: Math.max(
+          0,
+          Number(existingPassport.progression?.experience ?? characterRecord.xp ?? 0) || 0
+        ),
+        classId: characterRecord.classId,
+        subclassId: characterRecord.subclassId ?? null,
+        abilities: clonePlain(characterRecord.abilities),
+      },
+      possessions: {
+        ...(isPlainObject(existingPassport.possessions) ? clonePlain(existingPassport.possessions) : {}),
+        travelGoldGp: characterRecord.goldGp,
+        inventory: portableInventory,
+        equippedBySlot: clonePlain(characterRecord.equipped || {}),
+      },
+      ownedPlotRefs: Array.isArray(existingPassport.ownedPlotRefs)
+        ? clonePlain(existingPassport.ownedPlotRefs)
+        : [],
+      provenanceRefs: mergedProvenanceRefs,
+      homeWorldId: preservedHomeWorldId,
+      activeWorldId: worldId,
+      travelState: isExternalFriendWorld
+        ? {
+            status: 'at_home',
+            activeReceiptId: null,
+            targetRoomId: externalWorldDescriptor?.roomId || null,
+            targetWorldId: worldId,
+            departedAtUtc: nowUtc,
+          }
+        : isPlainObject(existingPassport.travelState)
+          ? clonePlain(existingPassport.travelState)
+          : {
+              status: 'at_home',
+              activeReceiptId: null,
+              targetRoomId: null,
+              targetWorldId: null,
+              departedAtUtc: null,
+            },
+      hiddenFortune: preservedFortune,
+    };
+    delete passportCore.checksum;
+    delete passportCore.crc32Signature;
+  } else {
+    const freshFortune = createUnifiedHiddenFortune({
+      profileId,
+      passportId,
+      worldId,
+      seed,
+      name: characterRecord.name,
+      raceId: characterRecord.raceId,
+      classId: characterRecord.classId,
+      originId: characterRecord.originId,
+    });
+
+    passportCore = {
+      version: PASSPORT_SCHEMA_VERSION,
+      passportId,
+      profileId,
+      revision: 1,
+      archived: false,
+      createdAtUtc: nowUtc,
+      updatedAtUtc: nowUtc,
+      trustDomain: 'personal',
+      legacyActorId: characterRecord.id,
+      identity: {
+        name: characterRecord.name,
+        raceId: characterRecord.raceId,
+        subraceId: characterRecord.subraceId ?? null,
+        cultureId: characterRecord.allegianceFactionId || `culture_${characterRecord.raceId}`,
+        originId: characterRecord.originId,
+        allegianceFactionId: characterRecord.allegianceFactionId ?? null,
+        appearance: clonePlain(characterRecord.appearanceMorph),
+        bodyProfile: clonePlain(characterRecord.bodyProfile),
+      },
+      progression: {
+        level: characterRecord.level,
+        experience: characterRecord.xp !== undefined ? Math.max(0, Number(characterRecord.xp) || 0) : 0,
+        classId: characterRecord.classId,
+        subclassId: characterRecord.subclassId ?? null,
+        classLevels: { [characterRecord.classId]: characterRecord.level },
+        abilities: clonePlain(characterRecord.abilities),
+        vitality: {},
+        learnedSkillIds: uniqueStrings(startingSkills),
+        feats: [],
+        knownActions: [],
+        professionProgress: [],
+        recipeIds: [],
+        blueprintIds: [],
+      },
+      possessions: {
+        travelGoldGp: characterRecord.goldGp,
+        inventory: portableInventory,
+        equippedBySlot: clonePlain(characterRecord.equipped || {}),
+        wardrobe: {
+          equippedSlots: clonePlain(characterRecord.equipped || {}),
+          unlockedGarmentIds: characterRecord.equipped?.upper_outfit
+            ? [characterRecord.equipped.upper_outfit]
+            : [],
+          dyesByGarmentUid: {},
+        },
+        pets: [],
+        companionIds: [],
+        mountIds: [],
+        titleIds: [],
+        activeTitleId: null,
+        claimBox: [],
+      },
+      ownedPlotRefs: [],
+      provenanceRefs: itemProvenanceRefs,
+      homeWorldId: worldId,
+      activeWorldId: worldId,
+      travelState: {
+        status: 'at_home',
+        activeReceiptId: null,
+        targetRoomId: null,
+        targetWorldId: null,
+        departedAtUtc: null,
+      },
+      lastCommittedReceiptSeq: 0,
+      appliedReceiptIds: [],
+      hiddenFortune: freshFortune,
+      v19Fidelity: null,
+      extensions: {},
+    };
+  }
+
+  const membershipId = `mem_${passportId}_${worldId}`;
+  const commitId = `cmp_${computeDeterministicPortableHash(
+    { profileId, passportId, worldId, campaignId },
+    'campaign_launch_v1'
+  ).slice(0, 12)}`;
+
+  const worldName = officialPreset
+    ? officialPreset.nameZh
+    : `自由随机疆域 ${seed.slice(-4).toUpperCase()}`;
+
+  const portabilityMeta = {
+    storageFormatVersion: PORTABILITY_STORAGE_FORMAT_VERSION,
+    profileId,
+    passportId,
+    passportRevision: passportCore.revision,
+    worldId,
+    worldRevision: 1,
+    membershipId,
+    commitId,
+    worldMode,
+    presetId: officialPreset ? officialPreset.presetId : null,
+    worldName,
+    rarityPresetId,
+    hubTopologyVersion,
+    rulesetHash,
+    gameplayManifestHash,
+    rarityPlanVersion,
+    instanceIdMap,
+    trustDomain: passportCore.trustDomain || 'personal',
+    createdAtUtc: passportCore.createdAtUtc || nowUtc,
+  };
+
+  const companionsSnapshot = {
+    activePetId: passportCore.possessions?.pets?.[0]?.id || null,
+    roster: Array.isArray(passportCore.possessions?.pets)
+      ? clonePlain(passportCore.possessions.pets)
+      : [],
+    pets: Array.isArray(passportCore.possessions?.pets)
+      ? clonePlain(passportCore.possessions.pets)
+      : [],
+    companionIds: Array.isArray(passportCore.possessions?.companionIds)
+      ? [...passportCore.possessions.companionIds]
+      : [],
+  };
+
+  const worldInstanceCore = {
+    version: WORLD_INSTANCE_SCHEMA_VERSION,
+    worldId,
+    ownerProfileId: isExternalFriendWorld
+      ? externalWorldDescriptor?.ownerProfileId || profileId
+      : profileId,
+    campaignId,
+    slotId,
+    gameVersion: '1.0.0-v20',
+    worldName,
+    worldMode,
+    presetId: officialPreset ? officialPreset.presetId : null,
+    revision: 1,
+    archived: false,
+    createdAtUtc: nowUtc,
+    updatedAtUtc: nowUtc,
+    worldSeed: seed,
+    generation: {
+      worldSeed: seed,
+      worldMode,
+      presetId: officialPreset ? officialPreset.presetId : null,
+      generatorVersion,
+      hubTopologyVersion,
+      rulesetHash,
+      gameplayManifestHash,
+      rarityPlanVersion,
+    },
+    difficultyId,
+    regionId,
+    regionName,
+    clock: clonePlain(clock),
+    regionIndex: {
+      activeRegionId: regionId,
+      revisions: { [regionId]: 1 },
+    },
+    regionDeltas: {
+      legacyWorldDeltas: {},
+      byRegionId: {},
+    },
+    worldFlags: {},
+    settlements: [],
+    territoryPlots: [],
+    deepwellProgress: {
+      deepwellId: `deepwell_${worldId}`,
+      deepestFloorReached: 0,
+      unlockedEntrances: ['enclave_caravan_greysail_cove_port'],
+      defeatedBossIds: [],
+      claimedFloorRewardKeys: [],
+      floorStates: {},
+    },
+    worldRarityState: {
+      planVersion: rarityPlanVersion,
+      rarityPresetId,
+      budgetLedger: { T1: 0, T2: 0, T3: 0, T4: 0 },
+      reservedEncounterIds: [],
+      revealedEncounterIds: [],
+      resolvedEncounterIds: [],
+      claimedUniqueKeys: [],
+    },
+    rarityTuningOverrides: {
+      presetId: rarityPresetId,
+      profile: clonePlain(rarityTuningProfile),
+    },
+    memberships: {
+      [passportId]: {
+        membershipId,
+        passportId,
+        worldId,
+        role: isExternalFriendWorld ? 'visitor' : 'owner',
+        regionId,
+        position: clonePlain(characterRecord.spawnWorldPos),
+        walletGoldGp: characterRecord.goldGp,
+        reputationByFaction: {},
+        lastVisitedAtUtc: nowUtc,
+      },
+    },
+    economy: { goldGp: characterRecord.goldGp, copperMinor: 0 },
+    ecology: null,
+    questState: { activeQuestIds: [], completedQuestIds: [], worldFlags: {} },
+    systems: {
+      combat: { activeEncounterId: null },
+      quests: { activeQuestIds: [], completedQuestIds: [], worldFlags: {} },
+      maritime: {
+        activeMode: 'moored_in_port',
+        ownedVesselIds: [],
+        discoveredIslandIds: [],
+      },
+      leasedPremises: { leases: [], hiredStaff: [] },
+      economy: { goldGp: characterRecord.goldGp, copperMinor: 0 },
+      companions: companionsSnapshot,
+    },
+    partySnapshot: [],
+    rngState: {
+      algorithm: 'mulberry32',
+      state: deriveSeedStateInt(seed),
+    },
+    transactionJournal: {
+      lastCommitId: commitId,
+      lastTransactionId: commitId,
+      commitSeq: 1,
+    },
+    v19Fidelity: null,
+    extensions: {
+      worldPresetId,
+      rulesetId,
+      worldMode,
+      officialPresetId: officialPreset ? officialPreset.presetId : null,
+      rarityPresetId,
+      ...(isPlainObject(startingRegionContext)
+        ? { startingRegionContext: clonePlain(startingRegionContext) }
+        : {}),
+      portabilityV1: portabilityMeta,
+    },
+  };
+
+  const signedPassport = signSavePayload(scrubForbiddenAffinityKeysDeep(passportCore));
+  const signedWorldInstance = signSavePayload(scrubForbiddenAffinityKeysDeep(worldInstanceCore));
+
+  return {
+    portableInventory,
+    signedPassport,
+    signedWorldInstance,
+    portabilityMeta,
+    companionsSnapshot,
+  };
+}
+
+async function syncCampaignDualSliceToRoster(rosterStore, launchResult, options = {}) {
+  if (!rosterStore || typeof rosterStore.getOrCreateDefaultProfile !== 'function') {
+    return null;
+  }
+
+  const {
+    profileId,
+    passportId,
+    worldId,
+    characterSourceMode,
+    worldMode,
+    officialPresetId,
+    regionId,
+    regionName,
+    character,
+    passport,
+    worldInstance,
+  } = launchResult;
+
+  const profEnsure = await rosterStore.getOrCreateDefaultProfile({
+    profileId,
+    displayName: options.profileDisplayName,
+  });
+  if (!profEnsure?.ok) {
+    return profEnsure;
+  }
+
+  const isExternalFriendWorld = isPlainObject(options.externalWorldDescriptor);
+
+  if (characterSourceMode === 'create_new_character') {
+    const adopted = await rosterStore.adoptMigratedDualSlice(
+      {
+        profilePatch: { profileId },
+        passport,
+        worldInstance,
+      },
+      {
+        profileId,
+        displayName: options.profileDisplayName,
+      }
+    );
+    if (!adopted?.ok) {
+      return adopted;
+    }
+
+    if (options.activate !== false) {
+      const bound = await rosterStore.bindCharacterToWorld(passportId, worldId, {
+        regionId,
+        position: character.spawnWorldPos,
+        initialWorldWalletGoldGp: character.goldGp,
+        setAsHomeWorld: false,
+        activate: true,
+      });
+      if (bound?.ok) {
+        return bound;
+      }
+    }
+    return adopted;
+  }
+
+  // characterSourceMode === 'use_existing_passport'
+  let storedPassRes = await rosterStore.getCharacterPassport(passportId);
+  if (!storedPassRes?.ok) {
+    // Seed passport into store if caller passed an in-memory passport not yet persisted in this store
+    const createdPass = await rosterStore.createCharacterPassport(profileId, {
+      ...passport,
+      passportId,
+      homeWorldId: passport.homeWorldId,
+      activeWorldId: passport.activeWorldId,
+      hiddenFortune: passport.hiddenFortune,
+    });
+    if (!createdPass?.ok) {
+      return createdPass;
+    }
+    storedPassRes = createdPass;
+  } else {
+    // Update only travelGoldGp & active metadata without touching homeWorldId, World 1, or hiddenFortune
+    const updatedPass = await rosterStore.updateCharacterPassport(passportId, {
+      legacyActorId: character.id,
+      possessions: {
+        travelGoldGp: character.goldGp,
+      },
+    });
+    if (updatedPass?.ok) {
+      storedPassRes = updatedPass;
+    }
+  }
+
+  if (isExternalFriendWorld) {
+    return rosterStore.bindCharacterToWorld(passportId, worldId, {
+      externalWorldDescriptor: options.externalWorldDescriptor,
+    });
+  }
+
+  let storedWorldRes = await rosterStore.getWorldInstance(worldId);
+  if (!storedWorldRes?.ok) {
+    const createWorldRes = await rosterStore.createWorldInstance(profileId, {
+      ...worldInstance,
+      worldId,
+      worldMode,
+      presetId: worldMode === 'official_standard' ? (officialPresetId || 'standard_01') : null,
+      worldSeed: worldInstance.worldSeed,
+      generatorVersion: worldInstance.generation.generatorVersion,
+      hubTopologyVersion: worldInstance.generation.hubTopologyVersion,
+      rarityPlanVersion: worldInstance.generation.rarityPlanVersion,
+      rulesetHash: worldInstance.generation.rulesetHash,
+      gameplayManifestHash: worldInstance.generation.gameplayManifestHash,
+      regionId,
+      regionName,
+    });
+    if (!createWorldRes?.ok) {
+      return createWorldRes;
+    }
+    // Synchronize exact GrandHubTopologySpec official_standard generation fields (seed & generatorVersion 3)
+    const syncedWorld = await rosterStore.updateWorldInstance(worldId, {
+      worldName: worldInstance.worldName,
+      worldSeed: worldInstance.worldSeed,
+      generation: worldInstance.generation,
+      worldRarityState: worldInstance.worldRarityState,
+      rarityTuningOverrides: worldInstance.rarityTuningOverrides,
+      economy: worldInstance.economy,
+      questState: worldInstance.questState,
+      systems: worldInstance.systems,
+      extensions: worldInstance.extensions,
+    });
+    if (syncedWorld?.ok) {
+      storedWorldRes = syncedWorld;
+    } else {
+      storedWorldRes = createWorldRes;
+    }
+  }
+
+  return rosterStore.bindCharacterToWorld(passportId, worldId, {
+    regionId,
+    position: character.spawnWorldPos,
+    initialWorldWalletGoldGp: character.goldGp,
+    setAsHomeWorld: false,
+    activate: options.activate !== false,
+  });
+}
+
 /**
- * Authoritative CampaignFactory: constructs a validated level-1 campaign descriptor
- * and initial `SaveEnvelope` from a `CampaignDraft` or `{ seed, difficultyId, generatorVersion, character }`.
+ * Authoritative CampaignFactory: constructs a validated campaign descriptor,
+ * decoupled dual slices (`{ passport, worldInstance }`), and V20 `SaveEnvelope`
+ * from a `CampaignDraft` or `{ seed, difficultyId, generatorVersion, character }`.
  */
 export const CampaignFactory = Object.freeze({
   createInitialSaveEnvelope,
@@ -1147,17 +2152,114 @@ export const CampaignFactory = Object.freeze({
       );
     }
 
+    const passportCtx =
+      getDraftPassportContext(input) ||
+      getDraftPassportContext(input.character) ||
+      null;
+
+    // Resolve World Preset Mode ('free_random' vs 'official_standard')
+    const inferredOfficialFromPreset =
+      input.worldMode === undefined &&
+      Boolean(getOfficialWorldPreset(input.officialPresetId || input.worldPresetId));
+    const resolvedWorldMode =
+      input.worldMode !== undefined
+        ? input.worldMode
+        : inferredOfficialFromPreset
+          ? 'official_standard'
+          : DEFAULT_WORLD_MODE;
+
+    const targetOfficialId =
+      input.officialPresetId ||
+      (getOfficialWorldPreset(input.worldPresetId) ? input.worldPresetId : DEFAULT_OFFICIAL_WORLD_PRESET_ID);
+    const officialPreset =
+      resolvedWorldMode === 'official_standard'
+        ? getOfficialWorldPreset(targetOfficialId)
+        : null;
+
+    let candidateSeed = input.seed;
+    if (resolvedWorldMode === 'official_standard' && officialPreset) {
+      if (candidateSeed === undefined || candidateSeed === null || candidateSeed === '') {
+        candidateSeed = officialPreset.worldSeed;
+      }
+    } else if (
+      resolvedWorldMode === 'free_random' &&
+      (options.recommendUnseenSeed === true ||
+        input.useRecommendedUnseenSeed === true ||
+        ((candidateSeed === undefined || candidateSeed === null || candidateSeed === '') &&
+          options.seenSeeds !== undefined))
+    ) {
+      candidateSeed = generateRecommendedUnseenSeed(
+        options.seenSeeds || [],
+        input.draftId || 'factory'
+      );
+    }
+
+    const candidateGeneratorVersion =
+      resolvedWorldMode === 'official_standard' &&
+      officialPreset &&
+      input.generatorVersion === undefined
+        ? officialPreset.generatorVersion
+        : input.generatorVersion;
+
+    const resolvedRarityPresetId =
+      resolvedWorldMode === 'official_standard' && officialPreset
+        ? input.rarityPresetId ?? officialPreset.defaultRarityPresetId ?? DEFAULT_RARITY_PRESET_ID
+        : input.rarityPresetId ?? options.rarityPresetId ?? DEFAULT_RARITY_PRESET_ID;
+
+    const resolvedCharacterSourceMode =
+      input.characterSourceMode ??
+      options.characterSourceMode ??
+      passportCtx?.characterSourceMode ??
+      (isPlainObject(options.existingPassport) || isPlainObject(input.existingPassport)
+        ? 'use_existing_passport'
+        : DEFAULT_CHARACTER_SOURCE_MODE);
+
+    const existingPassport =
+      (isPlainObject(options.existingPassport) && options.existingPassport) ||
+      (isPlainObject(input.existingPassport) && input.existingPassport) ||
+      (isPlainObject(passportCtx?.existingPassport) && passportCtx.existingPassport) ||
+      null;
+
+    const selectedPassportId =
+      options.selectedPassportId ??
+      input.selectedPassportId ??
+      passportCtx?.selectedPassportId ??
+      existingPassport?.passportId ??
+      null;
+
+    const explicitTravelGold =
+      options.travelGoldGp !== undefined
+        ? options.travelGoldGp
+        : input.travelGoldGp !== undefined
+          ? input.travelGoldGp
+          : passportCtx?.travelGoldGp !== undefined
+            ? passportCtx.travelGoldGp
+            : null;
+
     const normalizedDraft = {
       draftId: input.draftId,
-      seed: input.seed,
+      seed: candidateSeed,
       difficultyId: input.difficultyId,
-      worldPresetId: input.worldPresetId !== undefined ? input.worldPresetId : DEFAULT_WORLD_PRESET_ID,
-      generatorVersion: input.generatorVersion,
+      worldMode: resolvedWorldMode,
+      officialPresetId: officialPreset ? officialPreset.presetId : input.officialPresetId,
+      rarityPresetId: resolvedRarityPresetId,
+      worldPresetId:
+        officialPreset
+          ? officialPreset.presetId
+          : input.worldPresetId !== undefined
+            ? input.worldPresetId
+            : DEFAULT_WORLD_PRESET_ID,
+      generatorVersion: candidateGeneratorVersion,
       rulesetId: input.rulesetId !== undefined ? input.rulesetId : DEFAULT_RULESET_ID,
+      characterSourceMode: resolvedCharacterSourceMode,
+      selectedPassportId,
+      ...(explicitTravelGold !== null ? { travelGoldGp: explicitTravelGold } : {}),
+      ...(existingPassport ? { existingPassport } : {}),
       character: input.character,
     };
 
     const isAlreadyCharacterRecord =
+      resolvedCharacterSourceMode === 'create_new_character' &&
       isPlainObject(normalizedDraft.character) &&
       isNonEmptyString(normalizedDraft.character.id) &&
       isValidVec3(normalizedDraft.character.spawnWorldPos) &&
@@ -1177,9 +2279,174 @@ export const CampaignFactory = Object.freeze({
       );
     }
 
+    if (
+      resolvedWorldMode === 'official_standard' &&
+      officialPreset &&
+      resolvedRarityPresetId !== (officialPreset.defaultRarityPresetId || DEFAULT_RARITY_PRESET_ID)
+    ) {
+      throw new CampaignValidationError(
+        'LOCKED_OFFICIAL_RARITY_PRESET_MISMATCH',
+        `Official preset "${officialPreset.presetId}" locks rarityPresetId to "${officialPreset.defaultRarityPresetId}"`,
+        [
+          {
+            path: 'rarityPresetId',
+            code: 'LOCKED_OFFICIAL_RARITY_PRESET_MISMATCH',
+            message: `Official preset locks rarityPresetId to "${officialPreset.defaultRarityPresetId}"`,
+          },
+        ]
+      );
+    }
+
+    if (resolvedCharacterSourceMode === 'use_existing_passport' && !existingPassport) {
+      throw new CampaignValidationError(
+        'PASSPORT_LOAD_REQUIRED',
+        `CharacterPassport "${String(selectedPassportId)}" must be loaded from ProfileRosterStore (use CampaignFactory.createWithRoster or draft.selectExistingPassport)`,
+        [
+          {
+            path: 'existingPassport',
+            code: 'PASSPORT_LOAD_REQUIRED',
+            message: 'In-memory CharacterPassport required for synchronous CampaignFactory.create',
+          },
+        ]
+      );
+    }
+
+    // Allocate decoupled permanent identities (P0-5: profileId, passportId, worldId, campaignId)
+    const rawProfileId =
+      options.profileId ||
+      input.profileId ||
+      passportCtx?.profileId ||
+      existingPassport?.profileId ||
+      DEFAULT_LOCAL_PROFILE_ID;
+    const profileId = isValidIdentityId(rawProfileId, 'profile')
+      ? rawProfileId
+      : createProfileId({ deterministicSeed: String(rawProfileId) });
+
+    let passportId;
+    if (resolvedCharacterSourceMode === 'use_existing_passport') {
+      const existingPid = existingPassport.passportId;
+      if (!isNonEmptyString(existingPid) || !existingPid.startsWith('pass_')) {
+        throw new CampaignValidationError(
+          'INVALID_PASSPORT_ID',
+          `Existing CharacterPassport has invalid passportId "${String(existingPid)}"`,
+          [{ path: 'existingPassport.passportId', code: 'INVALID_PASSPORT_ID', message: 'Expected pass_* identifier' }]
+        );
+      }
+      passportId = isValidIdentityId(existingPid, 'passport')
+        ? existingPid
+        : createPassportId({ deterministicSeed: existingPid });
+    } else if (isNonEmptyString(options.passportId)) {
+      if (!isValidIdentityId(options.passportId.trim(), 'passport')) {
+        throw new CampaignValidationError(
+          'INVALID_PASSPORT_ID',
+          `options.passportId "${options.passportId}" is not a valid canonical passport ID`,
+          [{ path: 'passportId', code: 'INVALID_PASSPORT_ID', message: 'Expected valid pass_* identity ID' }]
+        );
+      }
+      passportId = options.passportId.trim();
+    } else {
+      passportId = createPassportId(
+        options.deterministicIdSeed
+          ? { deterministicSeed: `passport:${options.deterministicIdSeed}` }
+          : undefined
+      );
+    }
+
+    const isExternalFriendWorld = isPlainObject(options.externalWorldDescriptor);
+    const existingWorldObj = isPlainObject(options.existingWorldInstance)
+      ? options.existingWorldInstance
+      : null;
+
+    let worldId;
+    const candidateWorldId =
+      options.worldId ||
+      existingWorldObj?.worldId ||
+      options.externalWorldDescriptor?.worldId ||
+      null;
+    if (isNonEmptyString(candidateWorldId)) {
+      const trimmedWid = candidateWorldId.trim();
+      worldId = isValidIdentityId(trimmedWid, 'world')
+        ? trimmedWid
+        : createWorldId({ deterministicSeed: trimmedWid });
+    } else {
+      worldId = createWorldId(
+        options.deterministicIdSeed
+          ? { deterministicSeed: `world:${options.deterministicIdSeed}` }
+          : undefined
+      );
+    }
+
+    const campaignId = isNonEmptyString(options.campaignId)
+      ? options.campaignId.trim()
+      : createCampaignId(
+          options.deterministicIdSeed
+            ? { deterministicSeed: `campaign:${options.deterministicIdSeed}` }
+            : undefined
+        );
+
+    const idBundleCheck = validateDecoupledIdentityBundle({
+      profileId,
+      passportId,
+      worldId,
+      ...(isValidIdentityId(campaignId, 'campaign') ? { campaignId } : {}),
+    });
+    if (!idBundleCheck.valid) {
+      throw new CampaignValidationError(
+        'IDENTITY_DECOUPLING_VIOLATION',
+        `Decoupled identity check failed: ${idBundleCheck.errors.map((e) => `${e.field}[${e.code}]`).join('; ')}`,
+        idBundleCheck.errors.map((e) => ({ path: e.field, code: e.code, message: e.message }))
+      );
+    }
+
     const cleanSeed = normalizedDraft.seed.trim();
+    const generatorVersion = normalizedDraft.generatorVersion;
+    const hubTopologyVersion = officialPreset
+      ? officialPreset.hubTopologyVersion
+      : GRAND_HUB_TOPOLOGY_VERSION;
+    const rarityPlanVersion = officialPreset
+      ? officialPreset.rarityPlanVersion
+      : RARITY_PLAN_VERSION;
+    const rulesetHash = officialPreset
+      ? officialPreset.rulesetHash
+      : 'cinder_ruleset_v20_free';
+    const gameplayManifestHash = officialPreset
+      ? officialPreset.gameplayManifestHash
+      : 'cinder_gameplay_v20_free';
+    const rarityTuningProfile = createRarityTuningProfile(
+      RARITY_TUNING_PRESETS[resolvedRarityPresetId],
+      isPlainObject(options.rarityTuningOverrides) ? options.rarityTuningOverrides : undefined
+    );
+
     let characterRecord;
-    if (isAlreadyCharacterRecord) {
+    let startingSkills = [];
+
+    if (resolvedCharacterSourceMode === 'use_existing_passport') {
+      const existingMembership = isPlainObject(existingWorldObj?.memberships?.[passportId])
+        ? existingWorldObj.memberships[passportId]
+        : null;
+      // Protect Day-1 economy on brand-new worlds: default wallet is 0 GP unless explicit travelGoldGp is carried
+      const baseTargetWorldWallet = existingMembership
+        ? Math.max(0, Number(existingMembership.walletGoldGp) || 0)
+        : 0;
+      const allowanceGp =
+        explicitTravelGold !== null && explicitTravelGold !== undefined
+          ? Math.max(0, Number(explicitTravelGold) || 0)
+          : 0;
+      const targetWorldWalletGoldGp = baseTargetWorldWallet + allowanceGp;
+
+      characterRecord = buildCharacterRecordFromExistingPassport(existingPassport, {
+        seed: cleanSeed,
+        generatorVersion,
+        birthMode: normalizedDraft.character?.birthMode,
+        homelandId: normalizedDraft.character?.homelandId,
+        explicitSpawnWorldPos:
+          options.characterOptions?.spawnWorldPos ?? existingMembership?.position ?? null,
+        targetWorldWalletGoldGp,
+      });
+      startingSkills = Array.isArray(existingPassport.progression?.learnedSkillIds)
+        ? [...existingPassport.progression.learnedSkillIds]
+        : [];
+    } else if (isAlreadyCharacterRecord) {
       if (!ORIGIN_BY_ID.has(normalizedDraft.character.originId)) {
         throw new CampaignValidationError(
           'CHARACTER_RECORD_INVALID',
@@ -1193,20 +2460,36 @@ export const CampaignFactory = Object.freeze({
           ]
         );
       }
-      characterRecord = clonePlain(normalizedDraft.character);
+      characterRecord = scrubPublicCharacterRecord(normalizedDraft.character);
     } else {
       characterRecord = CharacterFactory.create(normalizedDraft.character, {
         ...(options.characterOptions || {}),
         seed: cleanSeed,
-        generatorVersion: normalizedDraft.generatorVersion,
+        generatorVersion,
       });
+      startingSkills = Array.isArray(normalizedDraft.character?.startingSkills)
+        ? [...normalizedDraft.character.startingSkills]
+        : [];
     }
+
+    // Ensure every inventory item on characterRecord carries its deterministic portable instanceId
+    const { inventory: instanceTaggedInventory } = assignPortableItemInstanceIds(
+      characterRecord.inventory,
+      passportId,
+      resolvedCharacterSourceMode === 'use_existing_passport'
+        ? existingPassport.homeWorldId || worldId
+        : worldId
+    );
+    characterRecord = {
+      ...characterRecord,
+      inventory: instanceTaggedInventory,
+    };
 
     let birthResolution = getCharacterBirthContext(characterRecord);
     if (!birthResolution) {
       birthResolution = resolveBirthplace({
         seed: cleanSeed,
-        generatorVersion: normalizedDraft.generatorVersion,
+        generatorVersion,
         raceId: characterRecord.raceId,
         subraceId: characterRecord.subraceId,
         classId: characterRecord.classId,
@@ -1218,16 +2501,10 @@ export const CampaignFactory = Object.freeze({
     }
 
     const startingRegionContext = clonePlain(birthResolution.startingRegionContext);
-    // Keep StartingRegionContext coordinates synchronized when an explicit override was supplied
     startingRegionContext.spawnWorldPos = clonePlain(characterRecord.spawnWorldPos);
     if (isPlainObject(startingRegionContext.spawn)) {
       startingRegionContext.spawn.position = clonePlain(characterRecord.spawnWorldPos);
     }
-
-    _campaignIdSeq += 1;
-    const campaignId = isNonEmptyString(options.campaignId)
-      ? options.campaignId.trim()
-      : `camp_v20_${String(_campaignIdSeq).padStart(4, '0')}`;
 
     const slotId = isNonEmptyString(options.slotId) ? options.slotId.trim() : 'initial_0';
     const regionId = isNonEmptyString(options.regionId)
@@ -1236,12 +2513,102 @@ export const CampaignFactory = Object.freeze({
     const regionName = isNonEmptyString(options.regionName)
       ? options.regionName.trim()
       : startingRegionContext.settlementNameZh;
+    const savedAtUtc = options.savedAtUtc || new Date().toISOString();
+
+    const launchClock = options.clock || {
+      schemaVersion: 1,
+      totalGameSeconds: 28800,
+      fractionalSecond: 0,
+      epochDay: 0,
+      calendarId: 'cinder_imperial',
+      baseRate: 60,
+      lastEventSequence: 0,
+    };
+
+    const {
+      signedPassport,
+      signedWorldInstance,
+      portabilityMeta,
+      companionsSnapshot,
+    } = buildPassportAndWorldSlices({
+      profileId,
+      passportId,
+      worldId,
+      campaignId,
+      slotId,
+      characterSourceMode: resolvedCharacterSourceMode,
+      existingPassport,
+      characterRecord,
+      startingSkills,
+      worldMode: resolvedWorldMode,
+      officialPreset,
+      worldPresetId: normalizedDraft.worldPresetId.trim(),
+      rarityPresetId: resolvedRarityPresetId,
+      rarityTuningProfile,
+      seed: cleanSeed,
+      generatorVersion,
+      hubTopologyVersion,
+      rarityPlanVersion,
+      rulesetId: normalizedDraft.rulesetId.trim(),
+      rulesetHash,
+      gameplayManifestHash,
+      difficultyId: normalizedDraft.difficultyId.trim(),
+      regionId,
+      regionName,
+      startingRegionContext,
+      clock: launchClock,
+      savedAtUtc,
+      isExternalFriendWorld,
+      externalWorldDescriptor: options.externalWorldDescriptor || null,
+    });
+
+    const passportRef = {
+      id: passportId,
+      revision: signedPassport.revision,
+      checksum: signedPassport.checksum,
+      storageFormatVersion: 1,
+    };
+    const worldInstanceRef = {
+      id: worldId,
+      revision: signedWorldInstance.revision,
+      checksum: signedWorldInstance.checksum,
+      storageFormatVersion: 1,
+    };
+
+    const extraExtensions = {
+      worldMode: resolvedWorldMode,
+      officialPresetId: officialPreset ? officialPreset.presetId : null,
+      rarityPresetId: resolvedRarityPresetId,
+      characterSourceMode: resolvedCharacterSourceMode,
+      portabilityV1: portabilityMeta,
+      _hiddenFortune: clonePlain(signedPassport.hiddenFortune),
+      ...(Array.isArray(signedPassport.progression?.learnedSkillIds) &&
+      signedPassport.progression.learnedSkillIds.length > 0
+        ? { learnedSkillIds: [...signedPassport.progression.learnedSkillIds] }
+        : {}),
+      ...(Array.isArray(signedPassport.progression?.recipeIds) &&
+      signedPassport.progression.recipeIds.length > 0
+        ? { recipeIds: [...signedPassport.progression.recipeIds] }
+        : {}),
+      ...(Array.isArray(signedPassport.progression?.blueprintIds) &&
+      signedPassport.progression.blueprintIds.length > 0
+        ? { blueprintIds: [...signedPassport.progression.blueprintIds] }
+        : {}),
+      ...(Array.isArray(signedPassport.possessions?.mountIds) &&
+      signedPassport.possessions.mountIds.length > 0
+        ? { mountStableState: { ownedMountIds: [...signedPassport.possessions.mountIds] } }
+        : {}),
+      ...(Array.isArray(signedPassport.provenanceRefs) &&
+      signedPassport.provenanceRefs.length > 0
+        ? { provenanceRefs: [...signedPassport.provenanceRefs] }
+        : {}),
+    };
 
     const initialSaveEnvelope = createInitialSaveEnvelope({
       campaignId,
       slotId,
       seed: cleanSeed,
-      generatorVersion: normalizedDraft.generatorVersion,
+      generatorVersion,
       difficultyId: normalizedDraft.difficultyId.trim(),
       worldPresetId: normalizedDraft.worldPresetId.trim(),
       rulesetId: normalizedDraft.rulesetId.trim(),
@@ -1250,17 +2617,34 @@ export const CampaignFactory = Object.freeze({
       startingRegionContext,
       character: characterRecord,
       party: [],
-      clock: options.clock || null,
-      savedAtUtc: options.savedAtUtc || null,
+      clock: launchClock,
+      savedAtUtc,
+      profileId,
+      passportRef,
+      worldInstanceRef,
+      dualSliceVersion: 1,
+      wardrobeOverride: signedPassport.possessions?.wardrobe || null,
+      companionsOverride: companionsSnapshot,
+      extraExtensions,
     });
 
-    return {
+    const result = {
       contractVersion: CONTRACT_VERSION,
+      profileId,
+      passportId,
+      worldId,
       campaignId,
+      characterSourceMode: resolvedCharacterSourceMode,
+      worldMode: resolvedWorldMode,
+      officialPresetId: officialPreset ? officialPreset.presetId : null,
+      rarityPresetId: resolvedRarityPresetId,
+      rarityTuningProfile,
       seed: cleanSeed,
       difficultyId: normalizedDraft.difficultyId.trim(),
       worldPresetId: normalizedDraft.worldPresetId.trim(),
-      generatorVersion: normalizedDraft.generatorVersion,
+      generatorVersion,
+      hubTopologyVersion,
+      rarityPlanVersion,
       rulesetId: normalizedDraft.rulesetId.trim(),
       regionId,
       regionName,
@@ -1268,7 +2652,190 @@ export const CampaignFactory = Object.freeze({
       character: characterRecord,
       party: [characterRecord],
       clock: clonePlain(initialSaveEnvelope.clock),
+      passport: signedPassport,
+      worldInstance: signedWorldInstance,
+      envelope: initialSaveEnvelope,
       initialSaveEnvelope,
+      dualSlice: {
+        passport: signedPassport,
+        worldInstance: signedWorldInstance,
+        envelope: initialSaveEnvelope,
+      },
+      rosterSyncPromise: null,
+    };
+
+    if (options.skipRosterRegistration !== true) {
+      const targetRosterStore = options.rosterStore || getDefaultProfileRosterStore();
+      result.rosterSyncPromise = syncCampaignDualSliceToRoster(targetRosterStore, result, options);
+    }
+
+    return result;
+  },
+
+  /**
+   * Async campaign creation entrypoint with full awaited `ProfileRosterStore` read/write/bind:
+   * - Automatically loads `selectedPassportId` from `ProfileRosterStore` when
+   *   `characterSourceMode === 'use_existing_passport'`.
+   * - Automatically inspects existing worlds in `ProfileRosterStore` when
+   *   `options.recommendUnseenSeed === true` so unseen seeds never collide with prior worlds.
+   * - Registers/binds `(profile, passport, worldInstance)` and returns synchronized
+   *   revision/checksum references on `envelope` (`initialSaveEnvelope`).
+   */
+  async createWithRoster(input, options = {}) {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+      throw new CampaignValidationError(
+        'INVALID_CAMPAIGN_INPUT',
+        'CampaignFactory.createWithRoster expects a CampaignDraft or campaign config object',
+        [{ path: 'campaignDraft', code: 'INVALID_CAMPAIGN_DRAFT', message: 'Expected campaign config object' }]
+      );
+    }
+
+    const rosterStore = options.rosterStore || getDefaultProfileRosterStore();
+    const passportCtx =
+      getDraftPassportContext(input) ||
+      getDraftPassportContext(input.character) ||
+      null;
+
+    const sourceMode =
+      input.characterSourceMode ??
+      options.characterSourceMode ??
+      passportCtx?.characterSourceMode ??
+      (isPlainObject(options.existingPassport) || isPlainObject(input.existingPassport)
+        ? 'use_existing_passport'
+        : DEFAULT_CHARACTER_SOURCE_MODE);
+
+    let resolvedExistingPassport =
+      (isPlainObject(options.existingPassport) && options.existingPassport) ||
+      (isPlainObject(input.existingPassport) && input.existingPassport) ||
+      (isPlainObject(passportCtx?.existingPassport) && passportCtx.existingPassport) ||
+      null;
+
+    const selectedPassportId =
+      options.selectedPassportId ??
+      input.selectedPassportId ??
+      passportCtx?.selectedPassportId ??
+      resolvedExistingPassport?.passportId ??
+      null;
+
+    if (sourceMode === 'use_existing_passport' && !resolvedExistingPassport) {
+      if (!isNonEmptyString(selectedPassportId)) {
+        throw new CampaignValidationError(
+          'MISSING_SELECTED_PASSPORT_ID',
+          'use_existing_passport requires a non-empty selectedPassportId',
+          [{ path: 'selectedPassportId', code: 'MISSING_SELECTED_PASSPORT_ID', message: 'selectedPassportId is required' }]
+        );
+      }
+      const fetched = await rosterStore.getCharacterPassport(selectedPassportId.trim());
+      if (!fetched?.ok || !isPlainObject(fetched.passport)) {
+        throw new CampaignValidationError(
+          fetched?.code || 'PASSPORT_NOT_FOUND',
+          fetched?.message || `CharacterPassport "${selectedPassportId}" not found in ProfileRosterStore`,
+          [{ path: 'selectedPassportId', code: 'PASSPORT_NOT_FOUND', message: 'Passport not found in roster store' }]
+        );
+      }
+      if (fetched.passport.archived) {
+        throw new CampaignValidationError(
+          'PASSPORT_ARCHIVED',
+          `CharacterPassport "${selectedPassportId}" is archived and cannot launch a new campaign`,
+          [{ path: 'selectedPassportId', code: 'PASSPORT_ARCHIVED', message: 'Archived passport cannot launch campaign' }]
+        );
+      }
+      resolvedExistingPassport = fetched.passport;
+    }
+
+    let seenSeeds = options.seenSeeds;
+    const targetProfileId =
+      options.profileId ||
+      input.profileId ||
+      passportCtx?.profileId ||
+      resolvedExistingPassport?.profileId ||
+      DEFAULT_LOCAL_PROFILE_ID;
+
+    if (
+      (options.recommendUnseenSeed === true || input.useRecommendedUnseenSeed === true) &&
+      seenSeeds === undefined &&
+      typeof rosterStore.listWorldInstances === 'function'
+    ) {
+      const worldsListed = await rosterStore.listWorldInstances(targetProfileId, {
+        includeArchived: true,
+      });
+      if (worldsListed?.ok && Array.isArray(worldsListed.worlds)) {
+        seenSeeds = worldsListed.worlds;
+      }
+    }
+
+    const created = this.create(input, {
+      ...options,
+      profileId: targetProfileId,
+      existingPassport: resolvedExistingPassport || undefined,
+      seenSeeds,
+      skipRosterRegistration: true,
+    });
+
+    const syncRes = await syncCampaignDualSliceToRoster(rosterStore, created, options);
+    if (syncRes && syncRes.ok === false) {
+      throw new CampaignValidationError(
+        syncRes.code || 'ROSTER_SYNC_FAILED',
+        syncRes.message || 'Failed to register campaign dual-slice in ProfileRosterStore',
+        [{ path: 'rosterStore', code: syncRes.code || 'ROSTER_SYNC_FAILED', message: syncRes.message || 'Roster sync failed' }]
+      );
+    }
+
+    const persistedPassport = isPlainObject(syncRes?.passport) ? syncRes.passport : created.passport;
+    const persistedWorld = isPlainObject(syncRes?.worldInstance)
+      ? syncRes.worldInstance
+      : created.worldInstance;
+    const persistedProfile = isPlainObject(syncRes?.profile) ? syncRes.profile : null;
+
+    const syncedEnvelope = signSavePayload(
+      scrubForbiddenAffinityKeysDeep({
+        ...clonePlain(created.initialSaveEnvelope),
+        passportRef: {
+          id: created.passportId,
+          revision: persistedPassport.revision,
+          checksum: persistedPassport.checksum,
+          storageFormatVersion: 1,
+        },
+        worldInstanceRef: {
+          id: created.worldId,
+          revision: persistedWorld.revision,
+          checksum: persistedWorld.checksum,
+          storageFormatVersion: 1,
+        },
+        extensions: {
+          ...clonePlain(created.initialSaveEnvelope.extensions),
+          portabilityV1: {
+            ...clonePlain(created.initialSaveEnvelope.extensions.portabilityV1),
+            passportRevision: persistedPassport.revision,
+            worldRevision: persistedWorld.revision,
+          },
+        },
+      })
+    );
+
+    const envCheck = validateSaveEnvelope(syncedEnvelope);
+    if (!envCheck.ok) {
+      const summary = envCheck.errors.map((e) => `${e.path} [${e.code}]`).join('; ');
+      throw new CampaignValidationError(
+        'INITIAL_SAVE_ENVELOPE_INVALID',
+        `Synchronized SaveEnvelope failed contract validation: ${summary}`,
+        envCheck.errors
+      );
+    }
+
+    return {
+      ...created,
+      profile: persistedProfile,
+      passport: persistedPassport,
+      worldInstance: persistedWorld,
+      envelope: syncedEnvelope,
+      initialSaveEnvelope: syncedEnvelope,
+      dualSlice: {
+        passport: persistedPassport,
+        worldInstance: persistedWorld,
+        envelope: syncedEnvelope,
+      },
+      rosterSyncPromise: Promise.resolve(syncRes),
     };
   },
 
@@ -1298,6 +2865,10 @@ export default {
   CharacterFactory,
   CampaignFactory,
   createInitialSaveEnvelope,
+  createUnifiedHiddenFortune,
+  preserveUnifiedHiddenFortune,
+  getDefaultProfileRosterStore,
+  setDefaultProfileRosterStore,
   computeSaveChecksumHex,
   computeSaveCrc32Hex,
 };

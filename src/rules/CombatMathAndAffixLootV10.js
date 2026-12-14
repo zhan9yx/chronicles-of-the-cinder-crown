@@ -5975,7 +5975,102 @@ export function runV19ComprehensiveAntiInflationMonteCarloAudit({
   });
 }
 
+
+export const V19_ANTI_INFLATION_CAPS = Object.freeze({
+  maxEnhancementPlus: 3,
+  maxSingleSourceAttackBonus: 3,
+  maxSingleSourceDamageBonus: 5,
+  maxCombinedUpgradeAttackBonus: 5,
+  maxCombinedUpgradeDamageBonus: 5,
+  maxShieldAndCoreAcBonus: 5,
+  maxWeaponSpellDcBonus: 3,
+  maxCritChanceBonusPct: 15,
+  maxPoiseBreakTotal: 64
+});
+
+/**
+ * Evaluates rare MechanicAffix stat contributions on a unit under strict W8-B6-09 & V19_ANTI_INFLATION_CAPS:
+ * - Deduplicates shared `exclusiveGroup` entries (only highest budgetCost active per group).
+ * - Rejects self-trigger loops (`selfTriggerAllowed === true`) and clamps `maxTriggerDepth` to `<= 2`.
+ * - Hard-clamps combined attack, damage, AC, spell DC, crit%, and poise break to `V19_ANTI_INFLATION_CAPS`
+ *   so rare mechanic affixes enter the exact same bounded accuracy budget without creating an unbounded tier.
+ */
+export function evaluateBoundedMechanicAffixBonusesV20(unit = {}, explicitMechanicAffixes = null) {
+  const rawList = Array.isArray(explicitMechanicAffixes)
+    ? explicitMechanicAffixes
+    : Array.isArray(unit?.activeMechanicAffixes)
+      ? unit.activeMechanicAffixes
+      : [];
+
+  const activeByGroup = new Map();
+  const suppressedAffixIds = [];
+  const rejectedAffixIds = [];
+
+  for (const spec of rawList) {
+    if (!spec || typeof spec !== 'object' || typeof spec.affixId !== 'string') continue;
+    if (
+      spec.selfTriggerAllowed === true ||
+      !Number.isInteger(spec.maxTriggerDepth) ||
+      spec.maxTriggerDepth < 1 ||
+      spec.maxTriggerDepth > 2 ||
+      (spec.oncePerTurn !== true && !(Number(spec.internalCooldown) > 0)) ||
+      typeof spec.exclusiveGroup !== 'string' ||
+      !spec.exclusiveGroup.trim()
+    ) {
+      rejectedAffixIds.push(spec.affixId);
+      continue;
+    }
+    const grp = spec.exclusiveGroup.trim();
+    const prev = activeByGroup.get(grp);
+    if (!prev) {
+      activeByGroup.set(grp, spec);
+    } else if (Number(spec.budgetCost ?? 0) > Number(prev.budgetCost ?? 0)) {
+      suppressedAffixIds.push(prev.affixId);
+      activeByGroup.set(grp, spec);
+    } else {
+      suppressedAffixIds.push(spec.affixId);
+    }
+  }
+
+  let atk = 0;
+  let dmg = 0;
+  let ac = 0;
+  let dc = 0;
+  let critPct = 0;
+  let poise = 0;
+  let sustainedDpsPct = 0;
+
+  const caps = V19_ANTI_INFLATION_CAPS;
+  for (const spec of activeByGroup.values()) {
+    const m = spec.statModifiers && typeof spec.statModifiers === 'object' ? spec.statModifiers : {};
+    atk += Math.min(caps.maxSingleSourceAttackBonus, Math.max(0, Number(m.attackBonus) || 0));
+    dmg += Math.min(caps.maxSingleSourceDamageBonus, Math.max(0, Number(m.damageBonus) || 0));
+    ac += Math.min(caps.maxShieldAndCoreAcBonus, Math.max(0, Number(m.acBonus) || 0));
+    dc += Math.min(caps.maxWeaponSpellDcBonus, Math.max(0, Number(m.spellDcBonus) || 0));
+    critPct += Math.min(caps.maxCritChanceBonusPct, Math.max(0, Number(m.critChanceBonusPct) || 0));
+    poise += Math.min(caps.maxPoiseBreakTotal, Math.max(0, Number(m.poiseBreakTotal) || 0));
+    sustainedDpsPct += Math.min(15, Math.max(0, Number(m.sustainedDpsUpliftPct) || 0));
+  }
+
+  return Object.freeze({
+    activeAffixIds: Object.freeze(Array.from(activeByGroup.values()).map((s) => s.affixId)),
+    suppressedAffixIds: Object.freeze(suppressedAffixIds),
+    rejectedAffixIds: Object.freeze(rejectedAffixIds),
+    bonuses: Object.freeze({
+      attackBonus: Math.min(caps.maxCombinedUpgradeAttackBonus, atk),
+      damageBonus: Math.min(caps.maxCombinedUpgradeDamageBonus, dmg),
+      acBonus: Math.min(caps.maxShieldAndCoreAcBonus, ac),
+      spellDcBonus: Math.min(caps.maxWeaponSpellDcBonus, dc),
+      critChanceBonusPct: Math.min(caps.maxCritChanceBonusPct, critPct),
+      poiseBreakTotal: Math.min(caps.maxPoiseBreakTotal, poise),
+      sustainedDpsUpliftPct: Math.min(15, sustainedDpsPct)
+    })
+  });
+}
+
 export default {
+  V19_ANTI_INFLATION_CAPS,
+  evaluateBoundedMechanicAffixBonusesV20,
   V10_ICON_KEYS,
   V10SeededRng,
   MAX_LEVEL_V10,

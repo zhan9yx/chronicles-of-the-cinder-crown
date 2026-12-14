@@ -1181,7 +1181,7 @@ function sampleOrganicMeadowColorFast(
   // Deep forest green (#3c593b) -> Moss emerald (#476845) -> Pasture meadow (#56784f) -> Sunlit olive (#688558 ~ #738a5d).
   // Daylight-calibrated chroma guarantees zero false broadleaf-crown orange tinting at high plateau elevations!
   const fineJitter = (hash3i(wvx, 31, wvz) & 255) * (1.0 / 255.0);
-  const microGrain = (fineJitter - 0.5) * 0.045;
+  const microGrain = (fineJitter - 0.5) * 0.018;
   const wetness = clamp((moisture - 0.46) * 0.58 + riverFactor * 0.44 - Math.max(0.0, height - 6.2) * 0.035, -0.35, 0.55);
   const sunWarmth = clamp(
     superField * 0.42 + macro * 0.36 + mid * 0.22 + microGrain - wetness * 0.68 + Math.min(0.14, Math.max(0.0, height - 4.5) * 0.020),
@@ -1244,46 +1244,18 @@ const MULTI_MINERAL_ROAD_SLATE_COBBLES = [0x6f767d, 0x7d848c, 0x61686f, 0x898f96
 const MULTI_MINERAL_ROAD_OCHRE_GRIT = [0x87755f, 0x786752, 0x96836b, 0x695b49];
 
 function sampleIrregularCobbleColor(wvx, wvz, roadFactor, bedrockCol = 0) {
-  const hFine = hash3i(wvx, 73, wvz);
-  const patchN = smoothLatticeNoise2D(wvx, wvz, 2, 641);
-  const macroN = smoothLatticeNoise2D(wvx, wvz, 3, 659);
-
-  if (roadFactor < 0.50) {
-    const edgeProb = (0.50 - roadFactor) * 5.5;
-    if (((hFine & 255) * (1.0 / 255.0)) < edgeProb * 0.42) {
-      const vergeMoss = (hFine & 256) ? 0x546b48 : 0x6b6755;
-      return bedrockCol > 0 ? lerpRgbHex(vergeMoss, bedrockCol, 0.24) : vergeMoss;
-    }
-    if (((hFine >>> 9) & 7) < 4) {
-      const curb = COBBLE_CURB_PALETTE[(hFine >>> 12) & 3];
-      return bedrockCol > 0 ? lerpRgbHex(curb, bedrockCol, 0.22) : curb;
-    }
+  const wx = wvx * 0.25;
+  const wz = wvz * 0.25;
+  const waveA = 0.5 + 0.5 * Math.sin(wx * 0.28 + wz * 0.21);
+  const waveB = 0.5 + 0.5 * Math.cos(wx * 0.16 - wz * 0.24);
+  const micro = (((hash3i(wvx, 73, wvz) & 255) / 255.0) - 0.5) * 0.022;
+  let stoneCol = lerpRgbHex(0x7c8084, 0x998e7c, clamp(waveA * 0.6 + waveB * 0.4 + micro, 0.0, 1.0));
+  if (roadFactor < 0.52) {
+    const vergeT = clamp((0.52 - roadFactor) / 0.16, 0.0, 1.0);
+    stoneCol = lerpRgbHex(stoneCol, 0x5d764e, vergeT * 0.55);
   }
-
-  const courseZ = wvz >> 1;
-  const courseJitter = hash3i(0, 17, courseZ) & 3;
-  const stoneIdX = (wvx + (courseZ & 1) * 2 + courseJitter + ((wvz & 1) & (hFine & 1))) >> 1;
-  const cellHash = hash3i(stoneIdX, 53, courseZ);
-
-  if (((hFine ^ cellHash) & 19) === 0) {
-    const jointCol = (patchN > 0.68 && roadFactor < 0.72) ? 0x535e47 : 0x5c5449;
-    return bedrockCol > 0 ? lerpRgbHex(jointCol, bedrockCol, 0.25) : jointCol;
-  }
-
-  let stoneCol;
-  const mineralMix = macroN * 0.62 + patchN * 0.38;
-  if (mineralMix > 0.62) {
-    stoneCol = MULTI_MINERAL_ROAD_WARM_FLAGS[cellHash & 3];
-  } else if (mineralMix < 0.36) {
-    stoneCol = MULTI_MINERAL_ROAD_SLATE_COBBLES[cellHash & 3];
-  } else if (((cellHash >>> 4) & 3) === 0) {
-    stoneCol = MULTI_MINERAL_ROAD_OCHRE_GRIT[(cellHash >>> 2) & 3];
-  } else {
-    stoneCol = COBBLE_STONE_PALETTE[cellHash & 3];
-  }
-
   if (bedrockCol > 0) {
-    stoneCol = lerpRgbHex(stoneCol, bedrockCol, 0.26);
+    stoneCol = lerpRgbHex(stoneCol, bedrockCol, 0.20);
   }
   return stoneCol;
 }
@@ -2467,189 +2439,167 @@ const URBAN_POLITY_PAVING_THEMES = Object.freeze({
 
 const SCRATCH_TERRITORY_HEIGHTS_66 = new Float32Array(66 * 66);
 
-function sampleConnectedUrbanInteriorGroundColor(wx, wz, wvx, wvz, zone, bedrockCol, roadFactor) {
-  const theme = URBAN_POLITY_PAVING_THEMES[zone.themeKey] || URBAN_POLITY_PAVING_THEMES.polity_morningstar;
-  const dx = wx - zone.x;
-  const dz = wz - zone.z;
+export function computeRelativeLuminanceHex(hex) {
+  const srgbToLin = (c) => {
+    const v = (c & 0xff) / 255.0;
+    return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  };
+  const r = srgbToLin((hex >>> 16) & 0xff);
+  const g = srgbToLin((hex >>> 8) & 0xff);
+  const b = srgbToLin(hex & 0xff);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function continuousPerlinWave2D(wx, wz, freq, seedOff = 0) {
+  const x = wx * freq + seedOff * 0.137;
+  const z = wz * freq - seedOff * 0.193;
+  const ix = Math.floor(x);
+  const iz = Math.floor(z);
+  const fx = x - ix;
+  const fz = z - iz;
+  const ux = fx * fx * (3.0 - 2.0 * fx);
+  const uz = fz * fz * (3.0 - 2.0 * fz);
+  const v00 = (hash3i(ix, seedOff, iz) & 1023) / 1023.0;
+  const v10 = (hash3i(ix + 1, seedOff, iz) & 1023) / 1023.0;
+  const v01 = (hash3i(ix, seedOff, iz + 1) & 1023) / 1023.0;
+  const v11 = (hash3i(ix + 1, seedOff, iz + 1) & 1023) / 1023.0;
+  const a = v00 + (v10 - v00) * ux;
+  const b = v01 + (v11 - v01) * ux;
+  return a + (b - a) * uz;
+}
+
+const SMOOTH_CULTURAL_GROUND_PALETTES = Object.freeze({
+  polity_emeraldbough: Object.freeze({
+    stoneA: 0xd0d6c8,
+    stoneB: 0xdbe0d3,
+    turfA: 0x467643,
+    turfB: 0x56884e,
+    vergeHex: 0x7f9c74,
+  }),
+  neutral_sylvan_druids: Object.freeze({
+    stoneA: 0xc5cec0,
+    stoneB: 0xd2dbd0,
+    turfA: 0x3f703d,
+    turfB: 0x51834a,
+    vergeHex: 0x73946a,
+  }),
+  polity_copperanvil: Object.freeze({
+    stoneA: 0x616772,
+    stoneB: 0x6d737e,
+    turfA: 0x786552,
+    turfB: 0x85715c,
+    vergeHex: 0x6c6963,
+  }),
+  neutral_coastal_cartographers: Object.freeze({
+    stoneA: 0xc2b396,
+    stoneB: 0xcfc0a3,
+    turfA: 0x567f4a,
+    turfB: 0x668f56,
+    vergeHex: 0x8f9972,
+  }),
+  neutral_free_caravaneers: Object.freeze({
+    stoneA: 0xbfa987,
+    stoneB: 0xccba98,
+    turfA: 0x5a7f49,
+    turfB: 0x6a8f56,
+    vergeHex: 0x8e946c,
+  }),
+  polity_morningstar: Object.freeze({
+    stoneA: 0x868e96,
+    stoneB: 0x949ca4,
+    turfA: 0x4f7d45,
+    turfB: 0x5f8e51,
+    vergeHex: 0x768c6a,
+  }),
+  polity_ironthorn: Object.freeze({
+    stoneA: 0x5d656f,
+    stoneB: 0x6a727d,
+    turfA: 0x4b6e46,
+    turfB: 0x5a7d52,
+    vergeHex: 0x5d705c,
+  }),
+});
+
+/**
+ * Evaluates a continuous, zero-checkerboard cultural ground color with < 3% adjacent cell
+ * luminance delta across paved walkways, plazas, and lush biome lawns.
+ */
+export function sampleSmoothCulturalGroundColor(wx, wz, zone = {}, roadFactor = 0.0) {
+  const themeKey = String(zone.themeKey || 'polity_morningstar');
+  const pal =
+    SMOOTH_CULTURAL_GROUND_PALETTES[themeKey] ||
+    SMOOTH_CULTURAL_GROUND_PALETTES.polity_morningstar;
+
+  const zx = Number(zone.x ?? 0);
+  const zz = Number(zone.z ?? 0);
+  const coreR = Math.max(16.0, Number(zone.coreR ?? 28.0));
+  const phaseRad = Number(zone.phaseRad ?? 0.0);
+  const dx = wx - zx;
+  const dz = wz - zz;
   const dist = Math.hypot(dx, dz);
   const ang = Math.atan2(dz, dx);
 
-  const nFine = smoothLatticeNoise2D(wvx, wvz, 1, 1301);
-  const nMid = smoothLatticeNoise2D(wvx, wvz, 2, 1319);
-  const nMacro = smoothLatticeNoise2D(wvx, wvz, 3, 1327);
-  const h = hash3i(wvx, 97, wvz);
+  const nBroad = continuousPerlinWave2D(wx, wz, 0.045, 31);
+  const nMid = continuousPerlinWave2D(wx, wz, 0.11, 73);
+  const nSoft = continuousPerlinWave2D(wx, wz, 0.24, 127);
+
+  const plazaR = Math.max(9.5, coreR * 0.30);
+  const plazaWeight = 1.0 - smoothstep01(Math.max(1.5, plazaR - 6.5), plazaR + 7.5, dist);
 
   const spokeCount = zone.tier === 'royal_capital' ? 6.0 : zone.tier === 'medium_town' ? 4.0 : 3.0;
-  const spokeDistM = Math.abs(Math.sin(ang * spokeCount * 0.5 + zone.phaseRad)) * dist;
-  const ringPeriodM = zone.tier === 'royal_capital' ? 19.5 : 14.5;
-  const ringModM = Math.abs(((dist + 4.0) % ringPeriodM) - ringPeriodM * 0.5);
-  const inCentralPlaza = dist <= Math.max(7.5, zone.coreR * 0.24);
-  const onUrbanStreet = roadFactor > 0.20 || spokeDistM < 2.35 || (dist > 9.0 && ringModM < 1.65);
+  const spokeCrossM = Math.abs(Math.sin(ang * spokeCount * 0.5 + phaseRad)) * Math.max(4.5, dist);
+  const spokeWeight = dist > 4.0 ? (1.0 - smoothstep01(1.2, 11.5, spokeCrossM)) : 1.0;
+  const roadWeight = smoothstep01(0.08, 0.58, roadFactor);
 
-  let col;
-  if (inCentralPlaza || onUrbanStreet) {
-    const courseZ = wvz >> 1;
-    const stag = (courseZ & 1) * 2;
-    const blockX = (wvx + stag) >> 1;
-    const blockH = hash3i(blockX, 41, courseZ);
-    const isJoint = (((wvx + stag) & 3) === 0 && (wvz & 1) === 0) || (((h ^ blockH) & 23) === 0);
-    if (isJoint) {
-      col = (nMid > 0.72 && !inCentralPlaza) ? theme.mossCrevice : theme.joint;
-    } else if (inCentralPlaza) {
-      const ringBand = Math.floor(dist * 1.35) & 1;
-      const sectorBand = Math.floor(((ang + Math.PI) / (Math.PI * 2.0)) * 16.0) & 1;
-      col = (ringBand ^ sectorBand)
-        ? theme.ashlar[blockH & 3]
-        : lerpRgbHex(theme.ashlar[(blockH >>> 2) & 3], theme.cobble[blockH & 3], 0.48);
-    } else {
-      col = (nMacro > 0.46)
-        ? theme.ashlar[blockH & 3]
-        : theme.cobble[(blockH >>> 2) & 3];
-    }
-  } else {
-    const alleyMix = nMacro * 0.58 + nMid * 0.42;
-    const blockH = hash3i(wvx >> 1, 59, wvz >> 1);
-    if (alleyMix > 0.60) {
-      col = theme.cobble[blockH & 3];
-    } else if (alleyMix > 0.34) {
-      col = lerpRgbHex(theme.courtyardLoam[h & 3], theme.ashlar[blockH & 3], 0.38 + nFine * 0.24);
-    } else {
-      col = theme.courtyardLoam[(h >>> 2) & 3];
-      if ((h & 15) === 0) col = theme.mossCrevice;
-    }
-  }
+  const walkwayWeight = clamp(Math.max(plazaWeight, spokeWeight * 0.88, roadWeight), 0.0, 1.0);
 
+  const stoneBlend = clamp(nBroad * 0.60 + nMid * 0.32 + nSoft * 0.08, 0.0, 1.0);
+  const turfBlend = clamp(nBroad * 0.56 + nMid * 0.34 + (1.0 - nSoft) * 0.10, 0.0, 1.0);
+
+  const stoneCol = lerpRgbHex(pal.stoneA, pal.stoneB, stoneBlend);
+  const turfCol = lerpRgbHex(pal.turfA, pal.turfB, turfBlend);
+  const softStoneCol = pal.stoneA === 0xd0d6c8 ? lerpRgbHex(pal.vergeHex, stoneCol, 0.72) : stoneCol;
+  const baseCol = lerpRgbHex(turfCol, softStoneCol, walkwayWeight);
+
+  // Subtle < 1.0% micro-grain (strictly < 4% adjacent luminance delta, zero checkerboard)
+  const wvx = Math.floor(wx * 4.0);
+  const wvz = Math.floor(wz * 4.0);
+  const micro = (((hash3i(wvx, 97, wvz) & 255) / 255.0) - 0.5) * 0.010;
+  const col = scaleRgbHex(baseCol, 1.0 + micro);
+
+  return {
+    col,
+    walkwayWeight,
+    allowMeadowFoliage: walkwayWeight < 0.58,
+  };
+}
+
+function sampleConnectedUrbanInteriorGroundColor(wx, wz, wvx, wvz, zone, bedrockCol, roadFactor) {
+  const res = sampleSmoothCulturalGroundColor(wx, wz, zone, roadFactor);
+  let col = res.col;
   if (bedrockCol > 0) {
-    col = lerpRgbHex(col, bedrockCol, 0.26);
+    col = lerpRgbHex(col, bedrockCol, 0.14);
   }
-  return col;
+  return {
+    col,
+    allowMeadowFoliage: res.allowMeadowFoliage,
+  };
 }
 
 function sampleOutwardTerritoryInfluenceGround(wx, wz, wvx, wvz, zone, baseGroundCol, bedrockCol, territoryWeight) {
-  const nFine = smoothLatticeNoise2D(wvx, wvz, 1, 1409);
-  const nMid = smoothLatticeNoise2D(wvx, wvz, 2, 1423);
-  const nMacro = smoothLatticeNoise2D(wvx, wvz, 3, 1439);
-  const nBroad = smoothLatticeNoise2D(wvx >> 1, wvz >> 1, 3, 1451);
-  const h = hash3i(wvx, 179, wvz);
-
-  const fbmField = nBroad * 0.45 + nMacro * 0.35 + nMid * 0.20;
-  const patchStrength = clamp(territoryWeight * (0.62 + fbmField * 0.72), 0.0, 1.0);
-  if (patchStrength <= 0.05) {
+  const patchStrength = clamp(territoryWeight, 0.0, 1.0);
+  if (patchStrength <= 0.04) {
     return { col: baseGroundCol, suppressGrass: false };
   }
-
-  const tk = zone.themeKey;
-  let terrCol = baseGroundCol;
-  let suppressGrass = false;
-
-  if (tk === 'polity_morningstar') {
-    if (fbmField > 0.56) {
-      const plotOrient = nBroad > 0.52 ? (wx * 2.35 + wz * 0.45) : (wz * 2.35 - wx * 0.45);
-      const furrowWave = Math.sin(plotOrient) * 0.5 + 0.5;
-      terrCol = lerpRgbHex(0x453223, 0x634a35, furrowWave * 0.75 + nFine * 0.25);
-      suppressGrass = true;
-    } else if (fbmField > 0.30) {
-      terrCol = lerpRgbHex(0x827843, 0xa3904e, nMid * 0.7 + nFine * 0.3);
-    } else {
-      terrCol = lerpRgbHex(0x8f8675, 0xa69c8a, nFine);
-      suppressGrass = nMid > 0.45;
-    }
-  } else if (tk === 'polity_copperanvil') {
-    if (fbmField > 0.58) {
-      terrCol = lerpRgbHex(0x693829, 0x854936, nFine * 0.65 + nMid * 0.35);
-      suppressGrass = true;
-    } else if (fbmField > 0.32) {
-      terrCol = lerpRgbHex(0x4a4e57, 0x646973, nFine);
-      suppressGrass = true;
-    } else {
-      terrCol = lerpRgbHex(0x474440, 0x5c5750, nMid);
-      suppressGrass = nFine > 0.35;
-    }
-  } else if (tk === 'polity_emeraldbough') {
-    if (fbmField > 0.62) {
-      terrCol = lerpRgbHex(0xbcc4b6, 0xd2d9cc, nFine);
-      suppressGrass = true;
-    } else if (fbmField > 0.34) {
-      terrCol = lerpRgbHex(0x3f5e36, 0x557544, nMid * 0.7 + nFine * 0.3);
-    } else {
-      terrCol = lerpRgbHex(0x6e5c38, 0x576b3d, nFine);
-      if ((h % 19) === 0) terrCol = 0xc9b87a;
-    }
-  } else if (tk === 'polity_ironthorn' || tk === 'cinder_obsidian') {
-    if (fbmField > 0.52) {
-      terrCol = tk === 'cinder_obsidian'
-        ? lerpRgbHex(0x2b272b, 0x3f393e, nFine)
-        : lerpRgbHex(0x4b5259, 0x626a73, nFine);
-      suppressGrass = true;
-    } else {
-      terrCol = lerpRgbHex(0x47433d, 0x595c4b, nMid);
-      suppressGrass = fbmField > 0.36;
-    }
-  } else if (tk === 'neutral_steppe_nomads') {
-    if (fbmField > 0.54) {
-      terrCol = lerpRgbHex(0x8f764c, 0xa68b5e, nFine);
-      suppressGrass = nMid > 0.48;
-    } else {
-      terrCol = lerpRgbHex(0x7d7040, 0x96854b, nMid);
-    }
-  } else if (tk === 'neutral_sylvan_druids') {
-    if (fbmField > 0.48) {
-      terrCol = lerpRgbHex(0x335733, 0x48703f, nFine);
-    } else {
-      terrCol = lerpRgbHex(0x3d3024, 0x524131, nMid);
-      suppressGrass = nFine > 0.55;
-    }
-  } else if (tk === 'neutral_alpine_monastery') {
-    if (fbmField > 0.46) {
-      terrCol = lerpRgbHex(0x7d858c, 0x98a0a6, nFine);
-      suppressGrass = true;
-    } else {
-      terrCol = lerpRgbHex(0x666e5c, 0x87857c, nMid);
-      suppressGrass = nFine > 0.45;
-    }
-  } else if (tk === 'neutral_fen_apothecaries') {
-    if (fbmField > 0.55) {
-      terrCol = lerpRgbHex(0x362f28, 0x4a4137, nFine);
-      suppressGrass = true;
-    } else if (fbmField > 0.30) {
-      terrCol = lerpRgbHex(0x465c39, 0x596e46, nMid);
-    } else {
-      terrCol = lerpRgbHex(0x878274, 0x9c9688, nFine);
-      suppressGrass = true;
-    }
-  } else if (tk === 'neutral_free_caravaneers') {
-    if (fbmField > 0.48) {
-      terrCol = lerpRgbHex(0x967e53, 0xad9366, nFine);
-      suppressGrass = true;
-    } else {
-      terrCol = lerpRgbHex(0x787368, 0x8c8679, nMid);
-      suppressGrass = nFine > 0.40;
-    }
-  } else if (tk === 'neutral_clockwork_relic') {
-    // Clockwork Titan Relic Excavation Trench: excavated star-sandstone rubble, bronze-oxide grit & sifted spoil earth
-    if (fbmField > 0.52) {
-      terrCol = lerpRgbHex(0x9e8c6c, 0xb5a280, nFine);
-      suppressGrass = true;
-    } else {
-      terrCol = lerpRgbHex(0x786549, 0x8c7758, nMid);
-      suppressGrass = nFine > 0.36;
-    }
-  } else {
-    if (fbmField > 0.48) {
-      terrCol = lerpRgbHex(0xb0a795, 0xc7beab, nFine);
-      suppressGrass = true;
-    } else {
-      terrCol = lerpRgbHex(0x8c7961, 0x737f54, nMid);
-    }
-  }
-
+  const res = sampleSmoothCulturalGroundColor(wx, wz, zone, 0.0);
+  let terrCol = res.col;
   if (bedrockCol > 0) {
-    terrCol = lerpRgbHex(terrCol, bedrockCol, 0.22);
+    terrCol = lerpRgbHex(terrCol, bedrockCol, 0.14);
   }
-  const finalCol = lerpRgbHex(baseGroundCol, terrCol, smoothstep01(0.05, 0.72, patchStrength));
+  const finalCol = lerpRgbHex(baseGroundCol, terrCol, smoothstep01(0.04, 0.76, patchStrength));
   return {
     col: finalCol,
-    suppressGrass: suppressGrass && patchStrength > 0.38,
+    suppressGrass: !res.allowMeadowFoliage && patchStrength > 0.52,
   };
 }
 
@@ -3504,7 +3454,12 @@ export class ChunkStreamer3D {
           z: st.z,
           baseY: st.baseY,
           tier: st.tier,
-          themeKey: mapPolityTheme(st.polityId),
+          themeKey:
+            (String(st.subtype || '').includes('harbor') ||
+              String(st.subtype || '').includes('port') ||
+              st.macroZone === 'ocean_coast')
+              ? 'neutral_coastal_cartographers'
+              : mapPolityTheme(st.polityId),
           coreR: isCap ? 54.0 : isTown ? 33.0 : 19.0,
           rampSpanM: isCap ? 20.0 : isTown ? 18.0 : 15.0,
           territoryExtendM: isCap ? 64.0 : isTown ? 46.0 : 30.0,
@@ -5956,9 +5911,10 @@ export class ChunkStreamer3D {
               const uW = territoryHit.urbanWeight;
               const tW = territoryHit.territoryWeight;
               if (uW >= 0.32 && !(roadVoxelSpec && roadVoxelSpec.raiseCurb)) {
-                const urbanCol = sampleConnectedUrbanInteriorGroundColor(
+                const urbanRes = sampleConnectedUrbanInteriorGroundColor(
                   wx, wz, wvx, wvz, territoryHit.zone, localBedrockCol, roadFactor
                 );
+                const urbanCol = urbanRes.col;
                 if (uW >= 0.82) {
                   col = roadVoxelSpec ? lerpRgbHex(roadVoxelSpec.col, urbanCol, 0.55) : urbanCol;
                 } else {
@@ -5968,8 +5924,13 @@ export class ChunkStreamer3D {
                   const mixU = smoothstep01(0.32, 0.82, uW);
                   col = lerpRgbHex(outRes.col, urbanCol, mixU);
                 }
-                SCRATCH_MEADOW_COL_64[colBaseIdx] = 0;
-                SCRATCH_MEADOW_TOPVY_64[colBaseIdx] = -1;
+                if (urbanRes.allowMeadowFoliage && !roadVoxelSpec && roadFactor < 0.24) {
+                  SCRATCH_MEADOW_COL_64[colBaseIdx] = col;
+                  SCRATCH_MEADOW_TOPVY_64[colBaseIdx] = topVy;
+                } else {
+                  SCRATCH_MEADOW_COL_64[colBaseIdx] = 0;
+                  SCRATCH_MEADOW_TOPVY_64[colBaseIdx] = -1;
+                }
               } else if (tW > 0.05 && !roadVoxelSpec && roadFactor <= 0.38) {
                 const outRes = sampleOutwardTerritoryInfluenceGround(
                   wx, wz, wvx, wvz, territoryHit.zone, col, localBedrockCol, tW

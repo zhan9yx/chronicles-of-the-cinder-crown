@@ -3,7 +3,8 @@
  * Real cross-process / cross-endpoint NetworkTransport implementation (src/contracts/Multiplayer.d.ts)
  * supporting browser WebSocket, zero-dependency Node.js RFC-6455 WebSocket over TCP/HTTP,
  * WebRTC DataChannel pairing, Challenge-Response signaling authentication, configurable
- * latency/jitter/packet-loss network impairment simulation, and sequence-numbered ACK retransmission.
+ * latency/jitter/packet-loss network impairment simulation, sequence-numbered ACK retransmission,
+ * and outbound WebSocket stale movement snapshot coalescing (Wave 8 W8-B6-05 P0-3).
  */
 
 import {
@@ -257,6 +258,8 @@ export class TransportLayer {
     this.connectTimeoutMs = clampNum(options.connectTimeoutMs ?? 5000, 250, 30000);
     this.heartbeatIntervalMs = clampNum(options.heartbeatIntervalMs ?? 1500, 200, 30000);
     this.promoteToConnectedOnHandshake = Boolean(options.promoteToConnectedOnHandshake);
+    this.coalesceMovementSnapshots = options.coalesceMovementSnapshots !== false;
+    this.movementCoalesceWindowMs = Math.max(0, Math.floor(Number(options.movementCoalesceWindowMs ?? 0) || 0));
 
     // Network impairment simulator (--latency-ms, --loss)
     this.impairment = {
@@ -287,6 +290,14 @@ export class TransportLayer {
     /** @type {Map<string, Set<number>>} */
     this._seenInboundSeqBySender = new Map();
 
+    // Outbound WebSocket stale movement snapshot coalescing queues (P0-3)
+    /** @type {Map<string, object>} */
+    this._pendingCoalescedEnvelopes = new Map();
+    /** @type {Map<string, any>} */
+    this._pendingDelayedCoalescedTimers = new Map();
+    this._coalesceFlushScheduled = false;
+    this._coalesceFlushTimer = null;
+
     this._stateListeners = new Set();
     this._messageListeners = new Set();
     this._reconnectListeners = new Set();
@@ -303,6 +314,7 @@ export class TransportLayer {
       packetsRetransmitted: 0,
       packetsAcked: 0,
       duplicatePacketsFiltered: 0,
+      coalescedMovementSnapshots: 0,
       reconnectCount: 0,
       rttMs: null,
     };
@@ -440,6 +452,16 @@ export class TransportLayer {
       clearTimeout(t);
     }
     this._activeTimers.clear();
+    for (const dt of this._pendingDelayedCoalescedTimers.values()) {
+      clearTimeout(dt);
+    }
+    this._pendingDelayedCoalescedTimers.clear();
+    this._pendingCoalescedEnvelopes.clear();
+    this._coalesceFlushScheduled = false;
+    if (this._coalesceFlushTimer) {
+      clearTimeout(this._coalesceFlushTimer);
+      this._coalesceFlushTimer = null;
+    }
     if (this._retransmitInterval) {
       clearInterval(this._retransmitInterval);
       this._retransmitInterval = null;
@@ -463,8 +485,6 @@ export class TransportLayer {
 
   _shouldDropPacketSimulated(wireType) {
     if (this.impairment.packetLossRate <= 0) return false;
-    // Signaling upgrade challenge frames happen over the initial TCP handshake;
-    // apply simulated packet loss across all runtime messages, commands, sync frames, and ACKs!
     if (
       wireType === WIRE_MESSAGE_TYPES.SIGNAL_CHALLENGE ||
       wireType === WIRE_MESSAGE_TYPES.SIGNAL_CHALLENGE_RESPONSE ||
@@ -514,7 +534,6 @@ export class TransportLayer {
     this._socketAuthenticated = false;
     this._transitionState(isReconnecting ? 'RECONNECTING' : 'HANDSHAKING', 'handshaking');
 
-    // Perform mandatory Challenge-Response authentication before allowing room traffic
     try {
       await this._awaitChallengeResponseHandshake(ws);
     } catch (err) {
@@ -762,18 +781,122 @@ export class TransportLayer {
     return true;
   }
 
-  _dispatchEnvelopeWithImpairment(wireEnvelope) {
+  _dispatchEnvelopeWithImpairment(wireEnvelope, coalesceKey = null) {
     if (this._disposed || !this._socketAuthenticated) return;
     if (this._shouldDropPacketSimulated(wireEnvelope.wireType)) {
       this.telemetry.packetsDroppedOutboundSimulated += 1;
       return;
     }
     const delayMs = this._computeSimulatedOneWayDelayMs();
+    if (delayMs > 0 && coalesceKey) {
+      const prevTimer = this._pendingDelayedCoalescedTimers.get(coalesceKey);
+      if (prevTimer) {
+        clearTimeout(prevTimer);
+        this._activeTimers.delete(prevTimer);
+        this._pendingDelayedCoalescedTimers.delete(coalesceKey);
+        this.telemetry.coalescedMovementSnapshots += 1;
+      }
+      const timer = setTimeout(() => {
+        this._activeTimers.delete(timer);
+        this._pendingDelayedCoalescedTimers.delete(coalesceKey);
+        if (!this._disposed && this._socketAuthenticated) {
+          this._writeToActiveSocket(wireEnvelope);
+        }
+      }, delayMs);
+      this._activeTimers.add(timer);
+      this._pendingDelayedCoalescedTimers.set(coalesceKey, timer);
+      return;
+    }
+
     this._scheduleDelayed(() => {
       if (!this._disposed && this._socketAuthenticated) {
         this._writeToActiveSocket(wireEnvelope);
       }
     }, delayMs);
+  }
+
+  _resolveMovementCoalesceKey(pktObj, options, wireType, channel, targetPeerId) {
+    if (!this.coalesceMovementSnapshots || options.coalesce === false) {
+      return null;
+    }
+    if (typeof options.coalesceKey === 'string' && options.coalesceKey.trim()) {
+      return options.coalesceKey.trim();
+    }
+    if (typeof pktObj.coalesceKey === 'string' && pktObj.coalesceKey.trim()) {
+      return pktObj.coalesceKey.trim();
+    }
+    const isMovementPacket =
+      wireType === WIRE_MESSAGE_TYPES.MOVEMENT_SNAPSHOT ||
+      pktObj.isMovementSnapshot === true ||
+      (channel === RELIABILITY_CHANNELS.UNRELIABLE_FAST &&
+        pktObj.position &&
+        typeof pktObj.position === 'object' &&
+        (pktObj.actorId || pktObj.peerId));
+    if (!isMovementPacket) {
+      return null;
+    }
+    const actorToken = String(pktObj.actorId || pktObj.peerId || this.localPeerId).trim();
+    return `move::${targetPeerId}::${actorToken}`;
+  }
+
+  _enqueueCoalescedOutbound(coalesceKey, fastEnvelope) {
+    if (this._pendingCoalescedEnvelopes.has(coalesceKey)) {
+      this.telemetry.coalescedMovementSnapshots += 1;
+    }
+    this._pendingCoalescedEnvelopes.set(coalesceKey, fastEnvelope);
+
+    if (this._coalesceFlushScheduled) return;
+    this._coalesceFlushScheduled = true;
+
+    if (this.movementCoalesceWindowMs > 0) {
+      this._coalesceFlushTimer = setTimeout(() => {
+        this._coalesceFlushTimer = null;
+        this.flushCoalescedSnapshots();
+      }, this.movementCoalesceWindowMs);
+    } else {
+      queueMicrotask(() => {
+        this.flushCoalescedSnapshots();
+      });
+    }
+  }
+
+  /**
+   * Flushes all queued coalesced movement snapshots to the underlying transport immediately.
+   */
+  flushCoalescedSnapshots() {
+    this._coalesceFlushScheduled = false;
+    if (this._coalesceFlushTimer) {
+      clearTimeout(this._coalesceFlushTimer);
+      this._coalesceFlushTimer = null;
+    }
+    if (this._disposed || this._pendingCoalescedEnvelopes.size === 0) return 0;
+
+    const entries = Array.from(this._pendingCoalescedEnvelopes.entries());
+    this._pendingCoalescedEnvelopes.clear();
+    for (let i = 0; i < entries.length; i += 1) {
+      const [key, env] = entries[i];
+      this._dispatchEnvelopeWithImpairment(env, key);
+    }
+    return entries.length;
+  }
+
+  /**
+   * Sends a coalescible movement snapshot over UNRELIABLE_FAST, superseding any unsent
+   * stale movement snapshot for the same actor before WebSocket flush.
+   */
+  sendMovementSnapshot(snapshot = {}, options = {}) {
+    return this.send(
+      {
+        ...snapshot,
+        wireType: WIRE_MESSAGE_TYPES.MOVEMENT_SNAPSHOT,
+        channel: RELIABILITY_CHANNELS.UNRELIABLE_FAST,
+        isMovementSnapshot: true,
+      },
+      {
+        ...options,
+        channel: RELIABILITY_CHANNELS.UNRELIABLE_FAST,
+      }
+    );
   }
 
   /**
@@ -788,6 +911,21 @@ export class TransportLayer {
       RELIABILITY_CHANNELS.RELIABLE_ORDERED;
     const targetPeerId = options.targetPeerId || pktObj.targetPeerId || '*';
     const wireType = pktObj.wireType || 'APP_PACKET';
+
+    const coalesceKey = this._resolveMovementCoalesceKey(pktObj, options, wireType, channel, targetPeerId);
+    if (coalesceKey && channel === RELIABILITY_CHANNELS.UNRELIABLE_FAST) {
+      const coalescedEnvelope = {
+        ...pktObj,
+        wireType,
+        channel,
+        fromPeerId: this.localPeerId,
+        targetPeerId,
+        coalesceKey,
+        sentAtMs: Date.now(),
+      };
+      this._enqueueCoalescedOutbound(coalesceKey, coalescedEnvelope);
+      return 0;
+    }
 
     if (channel === RELIABILITY_CHANNELS.RELIABLE_ORDERED && wireType !== WIRE_MESSAGE_TYPES.PACKET_ACK) {
       const msgSeq = this._nextOutboundSeq;
@@ -836,7 +974,6 @@ export class TransportLayer {
       return;
     }
 
-    // Apply inbound half of two-way latency simulation
     const inboundDelayMs = this._computeSimulatedOneWayDelayMs();
     this._scheduleDelayed(() => {
       this._deliverInboundPacket(pkt);
@@ -877,7 +1014,6 @@ export class TransportLayer {
       return;
     }
 
-    // Acknowledge every incoming reliable packet immediately (even if duplicate)
     if (
       pkt.channel === RELIABILITY_CHANNELS.RELIABLE_ORDERED &&
       Number.isInteger(pkt.msgSeq) &&

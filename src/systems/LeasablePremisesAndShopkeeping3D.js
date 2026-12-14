@@ -42,6 +42,8 @@ import {
   MIN_SINGLE_PORTAL_CLEAR_WIDTH_M,
 } from '../physics/BuildingPhysics.js';
 import { createInteractionSocket } from '../physics/InteractionSocket.js';
+import { validatePlotLocalDocument } from '../contracts/validators.js';
+import { createPlotId, createWorldId, isValidIdentityId } from '../core/IdentityIds.js';
 
 /* ============================================================================
  * 0. Constants, Palettes & Deterministic Math Helpers
@@ -2797,12 +2799,16 @@ export class PremisesInteriorBuilder3D {
     this.rootGroup.add(this.furnishingsGroup);
     this.rootGroup.add(this.actorsGroup);
 
+    this.plotYawRad = Number.isFinite(options.plotYawRad) ? Number(options.plotYawRad) : 0;
     if (options.worldOrigin) {
       this.rootGroup.position.set(
         Number(options.worldOrigin.x) || 0,
         Number(options.worldOrigin.y) || 0,
         Number(options.worldOrigin.z) || 0
       );
+    }
+    if (this.plotYawRad !== 0) {
+      this.rootGroup.rotation.y = this.plotYawRad;
     }
 
     if (options.buildingPhysics || options.interactionSockets) {
@@ -3696,6 +3702,14 @@ export class PremisesInteriorBuilder3D {
     record.servedDishes3DGroup = servedDishes3DGroup;
     record.placedByPeerId = String(options.peerId || 'local_host');
     record.slotVersion = Number(options.slotVersion ?? (this.layoutRevision + 1));
+    record.dyeChannels =
+      options.dyeChannels && typeof options.dyeChannels === 'object'
+        ? { ...options.dyeChannels }
+        : null;
+    record.materialSchemeId =
+      typeof options.materialSchemeId === 'string' && options.materialSchemeId.trim()
+        ? options.materialSchemeId.trim()
+        : null;
 
     this.placements.set(placementId, record);
     this.layoutRevision += 1;
@@ -3972,6 +3986,9 @@ export class PremisesInteriorBuilder3D {
         gridX: rec.gridX,
         gridZ: rec.gridZ,
         rotationDeg: rec.rotationDeg,
+        slotVersion: rec.slotVersion,
+        ...(rec.dyeChannels ? { dyeChannels: { ...rec.dyeChannels } } : {}),
+        ...(rec.materialSchemeId ? { materialSchemeId: rec.materialSchemeId } : {}),
         stockedMerchandise: rec.stockedMerchandise
           .filter((m) => m.quantity > 0)
           .map((m) => ({
@@ -4000,6 +4017,9 @@ export class PremisesInteriorBuilder3D {
         item.rotationDeg,
         {
           customPlacementId: item.placementId,
+          slotVersion: item.slotVersion,
+          dyeChannels: item.dyeChannels,
+          materialSchemeId: item.materialSchemeId,
           ignoreActorOccupancy: true,
           skipUndoHistory: true,
         }
@@ -4026,6 +4046,142 @@ export class PremisesInteriorBuilder3D {
       lockedCellCount: this._cellLockLedger.size,
       pairwiseOverlapM2: this.computeTotalPairwiseOverlapM2(),
       placements: this.serializePlacements(),
+    };
+  }
+
+  setPlotAnchorTransform(origin, yawRad = 0) {
+    if (origin && typeof origin === 'object') {
+      this.worldOrigin = {
+        x: Number(origin.x) || 0,
+        y: Number(origin.y) || 0,
+        z: Number(origin.z) || 0,
+      };
+      this.rootGroup.position.set(this.worldOrigin.x, this.worldOrigin.y, this.worldOrigin.z);
+    }
+    this.plotYawRad = Number(yawRad) || 0;
+    this.rootGroup.rotation.y = this.plotYawRad;
+    return {
+      origin: { ...this.worldOrigin },
+      yawRad: this.plotYawRad,
+    };
+  }
+
+  localToWorldCoords(localPos = { x: 0, y: 0, z: 0 }) {
+    const c = Math.cos(this.plotYawRad || 0);
+    const s = Math.sin(this.plotYawRad || 0);
+    const lx = Number(localPos.x) || 0;
+    const ly = Number(localPos.y) || 0;
+    const lz = Number(localPos.z) || 0;
+    return {
+      x: Number((this.worldOrigin.x + lx * c + lz * s).toFixed(6)),
+      y: Number((this.worldOrigin.y + ly).toFixed(6)),
+      z: Number((this.worldOrigin.z + (-lx * s + lz * c)).toFixed(6)),
+    };
+  }
+
+  worldToLocalCoords(worldPos = { x: 0, y: 0, z: 0 }) {
+    const c = Math.cos(this.plotYawRad || 0);
+    const s = Math.sin(this.plotYawRad || 0);
+    const dx = (Number(worldPos.x) || 0) - this.worldOrigin.x;
+    const dy = (Number(worldPos.y) || 0) - this.worldOrigin.y;
+    const dz = (Number(worldPos.z) || 0) - this.worldOrigin.z;
+    return {
+      x: Number((dx * c - dz * s).toFixed(6)),
+      y: Number(dy.toFixed(6)),
+      z: Number((dx * s + dz * c).toFixed(6)),
+    };
+  }
+
+  exportPlotLayoutDocument(options = {}) {
+    const plotId = isValidIdentityId(options.plotId, 'plot')
+      ? options.plotId
+      : createPlotId({ deterministicSeed: `premises_plot:${this.premises.id}` });
+    const worldId = isValidIdentityId(options.worldId, 'world')
+      ? options.worldId
+      : createWorldId({ deterministicSeed: 'premises_default_world' });
+    const floorId = Number.isInteger(options.floorId) ? options.floorId : 0;
+
+    const furnishings = [];
+    for (const rec of this.placements.values()) {
+      const placement = {
+        placementId: rec.placementId,
+        assetId: rec.archetypeId,
+        kind: 'furnishing',
+        transform: {
+          localPos: {
+            x: Number(rec.centerX.toFixed(4)),
+            y: 0,
+            z: Number(rec.centerZ.toFixed(4)),
+          },
+          localYawRad: Number(((rec.rotationDeg * Math.PI) / 180).toFixed(6)),
+          floorId,
+          gridX: Math.round(rec.minX / PREMISES_GRID_CELL_M),
+          gridZ: Math.round(rec.minZ / PREMISES_GRID_CELL_M),
+        },
+        objectVersion: Number.isInteger(rec.slotVersion) && rec.slotVersion >= 0 ? rec.slotVersion : 1,
+      };
+      if (rec.dyeChannels && typeof rec.dyeChannels === 'object') {
+        placement.dyeChannels = { ...rec.dyeChannels };
+      }
+      if (typeof rec.materialSchemeId === 'string' && rec.materialSchemeId.trim()) {
+        placement.materialSchemeId = rec.materialSchemeId.trim();
+      }
+      furnishings.push(placement);
+    }
+
+    const doc = {
+      schemaVersion: 1,
+      plotId,
+      worldId,
+      coordinateSpace: 'plot_local',
+      gridSizeM: PREMISES_GRID_CELL_M,
+      localBounds: {
+        min: { x: 0, y: 0, z: 0 },
+        max: { x: this.widthM, y: this.ceilingHeightM, z: this.depthM },
+      },
+      plotRevision: this.layoutRevision,
+      buildings: [],
+      furnishings,
+    };
+
+    if (options.signageAndMenu && typeof options.signageAndMenu === 'object') {
+      doc.signageAndMenu = { ...options.signageAndMenu };
+    }
+
+    const valid = validatePlotLocalDocument(doc, 'premisesPlotLayoutDocument');
+    if (!valid.ok) {
+      throw new Error(`exportPlotLayoutDocument invalid: ${valid.errors[0]?.message}`);
+    }
+    return doc;
+  }
+
+  importPlotLayoutDocument(plotDoc, options = {}) {
+    const valid = validatePlotLocalDocument(plotDoc, 'plotDoc');
+    if (!valid.ok) {
+      return {
+        ok: false,
+        code: valid.errors[0]?.code || 'INVALID_PLOT_DOCUMENT',
+        errors: valid.errors,
+      };
+    }
+    const serialized = (plotDoc.furnishings || []).map((f) => ({
+      placementId: f.placementId,
+      archetypeId: f.assetId,
+      gridX: snapToHalfMeterGrid(f.transform.gridX * PREMISES_GRID_CELL_M),
+      gridZ: snapToHalfMeterGrid(f.transform.gridZ * PREMISES_GRID_CELL_M),
+      rotationDeg: normalizeFurnishingRotationDeg(Math.round((f.transform.localYawRad * 180) / Math.PI)),
+      slotVersion: f.objectVersion,
+      dyeChannels: f.dyeChannels,
+      materialSchemeId: f.materialSchemeId,
+      stockedMerchandise: [],
+    }));
+    const res = this.restorePlacements(serialized);
+    if (Number.isInteger(plotDoc.plotRevision) && options.preserveIncomingRevision === true) {
+      this.layoutRevision = Math.max(this.layoutRevision, plotDoc.plotRevision);
+    }
+    return {
+      ...res,
+      layoutRevision: this.layoutRevision,
     };
   }
 
@@ -5945,6 +6101,56 @@ export class LeasablePremisesAndShopkeepingManager3D {
     return builder ? builder.exportCoopFurnishingSnapshot() : null;
   }
 
+  exportPremisesPlotLayoutDocument(premisesId, options = {}) {
+    const prem = LEASABLE_PREMISES_CATALOG[premisesId];
+    if (!prem) return null;
+    const { builder, director } = this._ensureInteriorAndStaffDirector(premisesId);
+    const contract = this.leaseContracts.get(premisesId);
+    const signageAndMenu = {};
+    if (contract?.customSignboardTitleZh) {
+      signageAndMenu.signboardTextKey = assertCleanTextInvariant(contract.customSignboardTitleZh);
+    }
+    if (director && director.unlockedSpecialties?.size > 0) {
+      signageAndMenu.menuRecipeIds = Array.from(director.unlockedSpecialties.keys());
+    }
+    if (contract?.archetypeMode) {
+      signageAndMenu.themeId = String(contract.archetypeMode);
+    }
+    return builder.exportPlotLayoutDocument({
+      ...options,
+      signageAndMenu: Object.keys(signageAndMenu).length > 0 ? signageAndMenu : options.signageAndMenu,
+    });
+  }
+
+  applyPlotLocalDesignToPremises(premisesId, plotDocOrBlueprint, options = {}) {
+    const contract = this.leaseContracts.get(premisesId);
+    if (!contract?.active) {
+      return { ok: false, code: 'PREMISES_NOT_ACTIVE_LEASE', premisesId };
+    }
+    const { builder, director } = this._ensureInteriorAndStaffDirector(premisesId);
+    const applied = builder.importPlotLayoutDocument(plotDocOrBlueprint, options);
+    if (!applied.ok) return applied;
+
+    const sm = plotDocOrBlueprint?.signageAndMenu;
+    if (sm && typeof sm === 'object') {
+      if (typeof sm.signboardTextKey === 'string' && sm.signboardTextKey.trim()) {
+        contract.customSignboardTitleZh = assertCleanTextInvariant(sm.signboardTextKey.trim());
+        this._refreshExteriorHub3D(premisesId);
+      }
+      if (typeof sm.themeId === 'string' && sm.themeId.trim() && director) {
+        contract.archetypeMode = sm.themeId.trim();
+        director.archetypeMode = sm.themeId.trim();
+      }
+    }
+    return {
+      ok: true,
+      premisesId,
+      restoredCount: applied.restoredCount,
+      layoutRevision: applied.layoutRevision,
+      pairwiseOverlapM2: applied.pairwiseOverlapM2,
+    };
+  }
+
   /**
    * Simulates `daysCount` days across all active leased premises, settling daily customers,
    * daily wages, iron strongbox deposits, and weekly rent deductions (deducted cleanly from
@@ -6184,6 +6390,20 @@ export function applyRemoteCoopFurnishingMutation(managerOrBuilder, mutationPack
     return managerOrBuilder.applyCoopFurnishingMutation(mutationPacket);
   }
   throw new Error('applyRemoteCoopFurnishingMutation requires a manager or PremisesInteriorBuilder3D instance');
+}
+
+export function exportPremisesPlotLayoutDocument(managerInstance, premisesId, options = {}) {
+  if (!managerInstance || typeof managerInstance.exportPremisesPlotLayoutDocument !== 'function') {
+    throw new Error('exportPremisesPlotLayoutDocument requires a LeasablePremisesAndShopkeepingManager3D instance');
+  }
+  return managerInstance.exportPremisesPlotLayoutDocument(premisesId, options);
+}
+
+export function applyPlotLocalDesignToPremises(managerInstance, premisesId, plotDocOrBlueprint, options = {}) {
+  if (!managerInstance || typeof managerInstance.applyPlotLocalDesignToPremises !== 'function') {
+    throw new Error('applyPlotLocalDesignToPremises requires a LeasablePremisesAndShopkeepingManager3D instance');
+  }
+  return managerInstance.applyPlotLocalDesignToPremises(premisesId, plotDocOrBlueprint, options);
 }
 
 export default LeasablePremisesAndShopkeepingManager3D;

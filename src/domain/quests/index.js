@@ -6,7 +6,8 @@
 export {
   QuestService,
   createQuestService,
-  normalizeObjectiveKind
+  normalizeObjectiveKind,
+  normalizeRewardSpec
 } from './QuestService.js';
 
 export {

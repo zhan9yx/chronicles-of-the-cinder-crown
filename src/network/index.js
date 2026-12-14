@@ -1,6 +1,7 @@
 /**
  * @file src/network/index.js
- * Public ESM barrel for the modular V19 host-authoritative multiplayer stack (WP-05-08).
+ * Public ESM barrel for the modular V19 / Wave 8 host-authoritative multiplayer stack
+ * (WP-05-08 & W8-B6-05).
  */
 
 export {
@@ -12,6 +13,7 @@ export {
   CONNECTION_PHASES,
   RELIABILITY_CHANNELS,
   WIRE_MESSAGE_TYPES,
+  DEFAULT_PROTOCOL_CAPABILITIES,
   roundDeterministic,
   normalizeCanonicalValue,
   canonicalStringify,
@@ -38,6 +40,33 @@ export {
   quatToYaw,
   slerpQuatShortestArc,
 } from './ClientReplicator3D.js';
+
+export {
+  RegionSubscriptionManager,
+  normalizeRegionKey,
+  formatRegionKey,
+  parseRegionKey,
+  resolveRegionKeyFromPosition,
+  sanitizeRegionOperationPayload,
+} from './RegionSubscriptionManager.js';
+
+export {
+  VALID_ECONOMY_TRUST_CIRCLES,
+  VALID_PASSPORT_CARRY_MODES,
+  VISUAL_FALLBACK_PLACEHOLDER_ASSET_ID,
+  CANONICAL_ACTOR_COLLISION_CAPSULE,
+  DEFAULT_PASSPORT_ADMISSION_POLICY,
+  isNewcomerCompanionCarryMode,
+  createDefaultWorldDescriptor,
+  normalizePassportAdmissionPolicy,
+  buildPassportJoinManifest,
+  sanitizePassportJoinManifest,
+  validateJoinIdentityDecoupling,
+  computeSessionCombatProjection,
+  evaluateWorldJoinHandshake,
+  TravelReceiptLedger,
+  applyTravelReceiptToPassportIdempotent,
+} from './WorldJoinHandshake.js';
 
 export { HostAuthoritativeSession } from './HostAuthoritativeSession.js';
 

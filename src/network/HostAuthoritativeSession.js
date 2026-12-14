@@ -1,8 +1,14 @@
 /**
  * @file src/network/HostAuthoritativeSession.js
- * Host-authoritative multiplayer session implementing MultiplayerSession (src/contracts/Multiplayer.d.ts)
- * and orchestrating authoritative WorldClock, EconomyLedger, TransactionCoordinator, InventoryService,
- * CombatService, world loot pickup locks, and QuestService across up to 4 independent connected peers.
+ * Host-authoritative multiplayer session implementing MultiplayerSession (src/contracts/Multiplayer.d.ts):
+ * - P0-2: Direct external host WorldSession domain service injection with strict ownership tracking
+ *   (leaveRoom() and dispose() NEVER dispose externally injected host services; zero dual-ledger drift).
+ * - P0-3: Partitioned incremental DeltaSyncFrame replication via RegionSubscriptionManager
+ *   (completely eliminates _exportFullDomainReplicationBundle() from regular sync frames and reconnects,
+ *   isolates private stashes, @internal hiddenFortune, and unrevealed secret encounters, and supports
+ *   RegionCheckpoint + trailing delta reconnect catch-up).
+ * - P0-5: Decoupled identity validation, WorldJoinHandshake (carry modes, economy trust circle isolation,
+ *   gameplay manifest checks, cosmetic visual fallback), and idempotent sequenced TravelReceipts.
  */
 
 import { CONTRACT_VERSION, validateCommandResult } from '../contracts/validators.js';
@@ -13,6 +19,7 @@ import { CombatService } from '../domain/combat/index.js';
 import { createCharacter } from '../rules/DnD5eCombatAndSpells.js';
 import { QuestService } from '../domain/quests/index.js';
 import {
+  DEFAULT_PROTOCOL_CAPABILITIES,
   MAX_PARTY_PEERS,
   RELIABILITY_CHANNELS,
   WIRE_MESSAGE_TYPES,
@@ -24,8 +31,29 @@ import {
   validateNetworkCommandEnvelope,
 } from './WireProtocol.js';
 import { yawToQuat } from './ClientReplicator3D.js';
+import {
+  RegionSubscriptionManager,
+  formatRegionKey,
+  normalizeRegionKey,
+  resolveRegionKeyFromPosition,
+} from './RegionSubscriptionManager.js';
+import {
+  DEFAULT_PASSPORT_ADMISSION_POLICY,
+  TravelReceiptLedger,
+  applyTravelReceiptToPassportIdempotent,
+  buildPassportJoinManifest,
+  computeSessionCombatProjection,
+  createDefaultWorldDescriptor,
+  evaluateWorldJoinHandshake,
+  normalizePassportAdmissionPolicy,
+  validateJoinIdentityDecoupling,
+} from './WorldJoinHandshake.js';
 
 function isPlainObject(v) {
+  return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+
+function isServiceObject(v) {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
 }
 
@@ -34,6 +62,7 @@ function isNonEmptyString(v) {
 }
 
 function deepCloneJson(v) {
+  if (v === undefined) return undefined;
   return JSON.parse(JSON.stringify(v));
 }
 
@@ -65,83 +94,180 @@ export class HostAuthoritativeSession {
     this._hostPeerId = isNonEmptyString(options.hostPeerId) ? options.hostPeerId.trim() : null;
     this._replicator3D = options.replicator3D || null;
 
-    // Authoritative / replicated domain services (read-only domain modules reused directly)
     this._sessionTag = isNonEmptyString(options.sessionId)
       ? options.sessionId.trim()
       : `mp_session_${this._localPeerId}`;
 
-    this.worldClock =
-      options.worldClock instanceof WorldClock
-        ? options.worldClock
-        : new WorldClock({
-            totalGameSeconds: Number(options.initialWorldClockSeconds ?? 36000), // 10:00 AM Day 1
-            baseRate: Number(options.clockBaseRate ?? 60),
-          });
+    // WorldDescriptor, AdmissionPolicy, Decoupled Passport & Protocol Capabilities (Wave 8 W8-B6-05)
+    const ws = isServiceObject(options.worldSession)
+      ? options.worldSession
+      : isServiceObject(options.services)
+        ? options.services
+        : null;
 
-    this.economyLedger =
-      options.economyLedger instanceof EconomyLedger
-        ? options.economyLedger
-        : new EconomyLedger({
-            sessionId: this._sessionTag,
-            clock: this.worldClock,
-          });
+    this._worldDescriptor = createDefaultWorldDescriptor(
+      options.worldDescriptor || ws?.worldDescriptor || {}
+    );
+    this._admissionPolicy = normalizePassportAdmissionPolicy(
+      options.admissionPolicy || ws?.admissionPolicy || DEFAULT_PASSPORT_ADMISSION_POLICY
+    );
+    this._protocolCapabilities = Object.freeze({
+      ...DEFAULT_PROTOCOL_CAPABILITIES,
+      ...(isPlainObject(options.protocolCapabilities) ? options.protocolCapabilities : {}),
+    });
+    this._supportedGeneratorVersions = Array.isArray(options.supportedGeneratorVersions)
+      ? [...options.supportedGeneratorVersions]
+      : [this._worldDescriptor.generatorVersion];
+    this._knownVisualAssetIds =
+      options.knownVisualAssetIds instanceof Set
+        ? new Set(options.knownVisualAssetIds)
+        : Array.isArray(options.knownVisualAssetIds)
+          ? new Set(options.knownVisualAssetIds)
+          : null;
 
-    this.inventoryService =
-      options.inventoryService instanceof InventoryService
-        ? options.inventoryService
-        : new InventoryService({
-            sessionId: this._sessionTag,
-          });
+    this._profileId = isNonEmptyString(options.profileId)
+      ? options.profileId.trim()
+      : isNonEmptyString(options.passport?.profileId)
+        ? options.passport.profileId.trim()
+        : null;
+    this._passportId = isNonEmptyString(options.passportId)
+      ? options.passportId.trim()
+      : isNonEmptyString(options.passport?.passportId)
+        ? options.passport.passportId.trim()
+        : null;
+    this._attachedCharacterPassport = isPlainObject(options.passport) ? options.passport : null;
+    this._autoApplyTravelReceipts = options.autoApplyTravelReceipts !== false;
 
-    this.transactionCoordinator =
-      options.transactionCoordinator instanceof TransactionCoordinator
-        ? options.transactionCoordinator
-        : new TransactionCoordinator({
-            economyLedger: this.economyLedger,
-            inventoryService: this.inventoryService,
-            sessionId: this._sessionTag,
-          });
+    // P0-2: Direct injection of external host WorldSession domain services with ownership tracking
+    const extClock = options.worldClock || options.clock || ws?.worldClock || ws?.clock || null;
+    const extEconomy = options.economyLedger || options.economy || ws?.economyLedger || ws?.economy || null;
+    const extInventory =
+      options.inventoryService || options.inventory || ws?.inventoryService || ws?.inventory || null;
+    const extTx = options.transactionCoordinator || ws?.transactionCoordinator || null;
+    const extCombat = options.combatService || options.combat || ws?.combatService || ws?.combat || null;
+    const extQuestCandidate =
+      options.questService ||
+      (!Array.isArray(options.quests) && isServiceObject(options.quests) ? options.quests : null) ||
+      ws?.questService ||
+      (!Array.isArray(ws?.quests) && isServiceObject(ws?.quests) ? ws.quests : null) ||
+      null;
+    const extRegionDeltaStore = options.regionDeltaStore || ws?.regionDeltaStore || null;
+    const extRewardGrantService = options.rewardGrantService || ws?.rewardGrantService || null;
 
-    this.combatService =
-      options.combatService instanceof CombatService
-        ? options.combatService
-        : new CombatService({
-            sessionId: this._sessionTag,
-            seed: String(options.seed || 'CINDER-MP-COMBAT-V1'),
-            enforceTurnOrder: true,
-          });
+    this._serviceOwnership = {
+      worldClock: isServiceObject(extClock) ? 'external' : 'internal',
+      economyLedger: isServiceObject(extEconomy) ? 'external' : 'internal',
+      inventoryService: isServiceObject(extInventory) ? 'external' : 'internal',
+      transactionCoordinator: isServiceObject(extTx) ? 'external' : 'internal',
+      combatService: isServiceObject(extCombat) ? 'external' : 'internal',
+      questService: isServiceObject(extQuestCandidate) ? 'external' : 'internal',
+      regionDeltaStore: isServiceObject(extRegionDeltaStore) ? 'external' : 'none',
+      rewardGrantService: isServiceObject(extRewardGrantService) ? 'external' : 'none',
+    };
 
-    this.questService =
-      options.questService instanceof QuestService
-        ? options.questService
-        : new QuestService({
-            sessionId: this._sessionTag,
-            autoSubscribeEvents: false,
-            onDispatchRewardSettlement: (settlement) => {
-              this._settleQuestRewardsOnHost(settlement);
-            },
-          });
+    this.worldClock = isServiceObject(extClock)
+      ? extClock
+      : new WorldClock({
+          totalGameSeconds: Number(options.initialWorldClockSeconds ?? 36000),
+          baseRate: Number(options.clockBaseRate ?? 60),
+        });
 
-    if (Array.isArray(options.quests) && options.quests.length > 0) {
-      this.questService.registerQuests(options.quests);
-    }
+    this.economyLedger = isServiceObject(extEconomy)
+      ? extEconomy
+      : new EconomyLedger({
+          sessionId: this._sessionTag,
+          clock: this.worldClock,
+        });
 
-    // Registered quest definitions catalog (replicated so reconnecting/joining clients register definitions before restore)
+    this.inventoryService = isServiceObject(extInventory)
+      ? extInventory
+      : new InventoryService({
+          sessionId: this._sessionTag,
+        });
+
+    this.transactionCoordinator = isServiceObject(extTx)
+      ? extTx
+      : new TransactionCoordinator({
+          economyLedger: this.economyLedger,
+          inventoryService: this.inventoryService,
+          sessionId: this._sessionTag,
+        });
+
+    this.combatService = isServiceObject(extCombat)
+      ? extCombat
+      : new CombatService({
+          sessionId: this._sessionTag,
+          seed: String(options.seed || 'CINDER-MP-COMBAT-V1'),
+          enforceTurnOrder: true,
+        });
+
+    this.questService = isServiceObject(extQuestCandidate)
+      ? extQuestCandidate
+      : new QuestService({
+          sessionId: this._sessionTag,
+          autoSubscribeEvents: false,
+          onDispatchRewardSettlement: (settlement) => {
+            this._settleQuestRewardsOnHost(settlement);
+          },
+        });
+
+    this.regionDeltaStore = extRegionDeltaStore;
+    this.rewardGrantService = extRewardGrantService;
+
+    // Quest definition catalog (replicated incrementally on quest registration/accept, NOT every frame)
     this._questDefinitionsById = new Map();
-    if (Array.isArray(options.quests)) {
-      for (const q of options.quests) {
+    const initialQuestDefs = Array.isArray(options.quests)
+      ? options.quests
+      : Array.isArray(options.questDefinitions)
+        ? options.questDefinitions
+        : [];
+    if (initialQuestDefs.length > 0) {
+      if (typeof this.questService.registerQuests === 'function') {
+        this.questService.registerQuests(initialQuestDefs);
+      } else if (typeof this.questService.registerQuest === 'function') {
+        for (const q of initialQuestDefs) this.questService.registerQuest(q);
+      }
+      for (const q of initialQuestDefs) {
         if (q && (q.id || q.questId)) {
           this._questDefinitionsById.set(String(q.id || q.questId), deepCloneJson(q));
         }
       }
     }
 
-    // Peer table, 3D actor snapshots, ground loot pickup locks, combat summary & revision log
+    // Partitioned RegionSubscriptionManager & TravelReceiptLedger
+    this.regionSubscriptionManager = new RegionSubscriptionManager({
+      worldId: this._worldDescriptor.worldId,
+      regionSpanMeters: Number(options.regionSpanMeters ?? 128),
+      autoGridAdjacency: Boolean(options.autoGridAdjacency),
+      maxRetainedPatchesPerRegion: Number(options.maxRetainedPatchesPerRegion ?? 48),
+      maxRetainedBytesPerRegion: Number(options.maxRetainedBytesPerRegion ?? 131072),
+      checkpointIntervalRevisions: Number(options.checkpointIntervalRevisions ?? 16),
+      externalRegionDeltaStore: this.regionDeltaStore,
+    });
+
+    this.travelReceiptLedger = new TravelReceiptLedger({
+      worldId: this._worldDescriptor.worldId,
+    });
+
+    // Host-private state isolated 100% from wire replication (P0-3 privacy redlines)
+    /** @type {Map<string, Array<object>>} */
+    this._privateStashesByActor = new Map();
+    /** @type {Map<string, object>} */
+    this._hiddenFortuneByActor = new Map();
+    /** @type {Map<string, { regionKey: object, encounterId: string, revealed: boolean, secretData: object, publicData: object | null }>} */
+    this._secretEncountersById = new Map();
+
+    // Peer table, 3D actor snapshots, session combat projections, appearance revision cache
     /** @type {Map<string, import('../contracts/Multiplayer.js').PeerIdentity>} */
     this._peersById = new Map();
-    /** @type {Map<string, import('../contracts/Multiplayer.js').PeerActorSnapshot>} */
+    /** @type {Map<string, import('../contracts/Multiplayer.js').PeerActorSnapshot & { visualFallbackAssetIds?: string[] }>} */
     this._actorSnapshotsByPeerId = new Map();
-    /** @type {Map<string, { dropId: string, itemId: string, quantity: number, position: object, claimedByActorId: string | null, claimedByPeerId: string | null, claimedByCommandId: string | null, claimedAtRevision: number | null }>} */
+    /** @type {Map<string, object>} */
+    this._sessionProjectionByPeerId = new Map();
+    /** @type {Map<string, { appearanceHash: string, equipmentRevision: number, fallbackKey: string }>} */
+    this._lastBroadcastAppearanceByPeer = new Map();
+
+    /** @type {Map<string, { dropId: string, itemId: string, quantity: number, position: object, regionKey: object, claimedByActorId: string | null, claimedByPeerId: string | null, claimedByCommandId: string | null, claimedAtRevision: number | null }>} */
     this._worldLootDrops = new Map();
     this._combatSummary = {
       inCombat: false,
@@ -157,28 +283,49 @@ export class HostAuthoritativeSession {
     this._hostStartRealMs = Date.now();
     this._lastStateHash = null;
 
-    // Client command sequencing & Host idempotency / reconnect vaults
+    // Client command sequencing, TravelReceipt tracking & Host idempotency / reconnect vaults
     this._localClientSeq = 0;
     this._reconnectToken = null;
     this._lastAckedServerRevision = 0;
+    this._lastAckedTravelReceiptSeq = Math.max(
+      0,
+      Math.floor(Number(this._attachedCharacterPassport?.lastCommittedReceiptSeq ?? 0) || 0)
+    );
+    /** @type {Set<string>} */
+    this._appliedTravelReceiptIds = new Set();
+    /** @type {Array<import('../contracts/Travel.js').TravelReceipt>} */
+    this._receivedTravelReceipts = [];
+    this._lastJoinDecision = null;
+    this._lastDepartureReceipt = null;
+    this._lastReturnReceipt = null;
+    this._lastReconnectCatchupEnvelope = null;
+
     /** @type {Record<string, number>} */
     this._ackedCommandSeqByPeer = {};
     /** @type {Map<string, object>} */
     this._commandReceiptsById = new Map();
     /** @type {Map<string, object>} */
     this._commandReceiptsByPeerSeq = new Map();
-    /** @type {Map<string, { peerId: string, actorId: string, displayName: string, reconnectToken: string }>} */
+    /** @type {Map<string, { peerId: string, actorId: string, passportId: string | null, profileId: string | null, displayName: string, reconnectToken: string }>} */
     this._reconnectVaultByPeerId = new Map();
-    /** @type {Array<{ revision: number, frameSeq: number, commandId: string, events: Array<object> }>} */
+
+    this._maxRevisionDeltaLogEntries = Math.max(8, Math.floor(Number(options.maxRevisionDeltaLogEntries ?? 512)));
+    /** @type {Array<{ revision: number, frameSeq: number, commandId: string, events: Array<object>, mutations: Array<object> }>} */
     this._revisionDeltaLog = [];
     this._domainEventSeq = 0;
 
-    /** @type {Map<string, { envelope: object, resolve: Function, reject: Function, retryTimer: any, timeoutTimer: any }>} */
+    /** @type {Map<string, { envelope: object, promise: Promise<any>, resolve: Function, reject: Function, retryTimer: any, timeoutTimer: any }>} */
     this._pendingClientCommands = new Map();
+    this._pendingCommandResolvesAwaitingRevision = [];
+    this._outboundStreamSeqByPeer = new Map();
+    this._cachedWelcomePacketByPeer = new Map();
+    this._expectedPeerStreamSeq = 1;
+    this._inboundStreamHoldback = new Map();
     this._pendingJoinPromise = null;
     this._pendingReconnectTimer = null;
 
     this._syncFrameListeners = new Set();
+    this._travelReceiptListeners = new Set();
     this._disposed = false;
 
     this._unsubTransportMsg = this.transport.onMessage((pkt) => this._handleTransportPacket(pkt));
@@ -203,6 +350,26 @@ export class HostAuthoritativeSession {
     return this._role;
   }
 
+  get passportId() {
+    return this._passportId;
+  }
+
+  get profileId() {
+    return this._profileId;
+  }
+
+  get worldDescriptor() {
+    return this._worldDescriptor;
+  }
+
+  get admissionPolicy() {
+    return this._admissionPolicy;
+  }
+
+  get protocolCapabilities() {
+    return this._protocolCapabilities;
+  }
+
   get serverRevision() {
     return this._serverRevision;
   }
@@ -219,11 +386,345 @@ export class HostAuthoritativeSession {
     return this._reconnectToken;
   }
 
+  get lastJoinDecision() {
+    return this._lastJoinDecision;
+  }
+
+  get lastDepartureReceipt() {
+    return this._lastDepartureReceipt;
+  }
+
+  get lastReturnReceipt() {
+    return this._lastReturnReceipt;
+  }
+
+  get lastReconnectCatchupEnvelope() {
+    return this._lastReconnectCatchupEnvelope;
+  }
+
+  getServiceOwnership() {
+    return Object.freeze({ ...this._serviceOwnership });
+  }
+
+  getSessionCombatProjection(peerId = this._localPeerId) {
+    return this._sessionProjectionByPeerId.get(peerId) || null;
+  }
+
+  getReceivedTravelReceipts() {
+    return this._receivedTravelReceipts.map((r) => deepCloneJson(r));
+  }
+
+  onTravelReceipt(listener) {
+    if (typeof listener !== 'function') return () => {};
+    this._travelReceiptListeners.add(listener);
+    return () => {
+      this._travelReceiptListeners.delete(listener);
+    };
+  }
+
   attachReplicator3D(replicator) {
     this._replicator3D = replicator || null;
     if (this._replicator3D && typeof this._replicator3D.setLocalIdentity === 'function') {
       this._replicator3D.setLocalIdentity(this._localPeerId, this._localActorId);
     }
+  }
+
+  /* ==========================================================================
+   * Host-Private Isolation Vaults (Never Broadcast Across Wire)
+   * ======================================================================== */
+
+  setPrivateStashForActor(actorId, items = []) {
+    if (!isNonEmptyString(actorId)) return;
+    this._privateStashesByActor.set(actorId.trim(), deepCloneJson(Array.isArray(items) ? items : []));
+  }
+
+  getPrivateStashForActor(actorId) {
+    if (!isNonEmptyString(actorId)) return [];
+    return deepCloneJson(this._privateStashesByActor.get(actorId.trim()) || []);
+  }
+
+  setHiddenFortuneForActor(actorId, fortuneVector) {
+    if (!isNonEmptyString(actorId) || !isPlainObject(fortuneVector)) return;
+    this._hiddenFortuneByActor.set(actorId.trim(), deepCloneJson(fortuneVector));
+  }
+
+  getHiddenFortuneForActor(actorId) {
+    if (!isNonEmptyString(actorId)) return null;
+    return deepCloneJson(this._hiddenFortuneByActor.get(actorId.trim()) || null);
+  }
+
+  /**
+   * Registers an undiscovered secret encounter on the Host. Zero bytes are transmitted
+   * to any client until `revealSecretEncounter(...)` is explicitly triggered.
+   */
+  registerSecretEncounter(regionKeyInput, encounterId, secretData = {}) {
+    const cleanId = String(encounterId || '').trim();
+    if (!cleanId) {
+      throw new TypeError('registerSecretEncounter requires a non-empty encounterId');
+    }
+    const regionKey = normalizeRegionKey(regionKeyInput, this._worldDescriptor.worldId);
+    this._secretEncountersById.set(cleanId, {
+      regionKey,
+      encounterId: cleanId,
+      revealed: false,
+      secretData: deepCloneJson(secretData),
+      publicData: null,
+    });
+    // Verify privacy gate blocks unrevealed operation from entering region patches
+    this.regionSubscriptionManager.recordOperation(regionKey, {
+      kind: 'encounter.hidden',
+      entityId: cleanId,
+      gameSeconds: this._getSafeWorldClockSeconds(),
+      payload: {
+        secretEncounter: true,
+        revealed: false,
+        ...secretData,
+      },
+    });
+    return cleanId;
+  }
+
+  /**
+   * Reveals a previously undiscovered secret encounter within its partitioned region,
+   * emitting an `encounter.revealed` RegionDeltaPatch ONLY to peers subscribed to that region.
+   */
+  revealSecretEncounter(regionKeyInput, encounterId, publicRevealPayload = {}) {
+    if (this._role !== 'host') return null;
+    const cleanId = String(encounterId || '').trim();
+    const existing = this._secretEncountersById.get(cleanId);
+    const regionKey = existing
+      ? existing.regionKey
+      : normalizeRegionKey(regionKeyInput, this._worldDescriptor.worldId);
+
+    const safePublic = deepCloneJson(publicRevealPayload || {});
+    delete safePublic.hiddenFortune;
+    delete safePublic.privateStash;
+
+    if (existing) {
+      existing.revealed = true;
+      existing.publicData = safePublic;
+    } else {
+      this._secretEncountersById.set(cleanId, {
+        regionKey,
+        encounterId: cleanId,
+        revealed: true,
+        secretData: {},
+        publicData: safePublic,
+      });
+    }
+
+    return this.recordRegionOperation(regionKey, {
+      kind: 'encounter.revealed',
+      entityId: cleanId,
+      gameSeconds: this._getSafeWorldClockSeconds(),
+      payload: {
+        encounterId: cleanId,
+        revealed: true,
+        ...safePublic,
+      },
+    });
+  }
+
+  /**
+   * Records an authoritative RegionOperation on the Host and immediately broadcasts
+   * region-filtered DeltaSyncFrames ONLY to peers subscribed to that region.
+   */
+  recordRegionOperation(regionKeyInput, opSpec = {}) {
+    if (this._role !== 'host') return null;
+    const regionKey = normalizeRegionKey(regionKeyInput, this._worldDescriptor.worldId);
+    const op = this.regionSubscriptionManager.recordOperation(regionKey, {
+      ...opSpec,
+      gameSeconds: opSpec.gameSeconds ?? this._getSafeWorldClockSeconds(),
+    });
+    if (!op) {
+      return null;
+    }
+
+    this._serverRevision += 1;
+    const ev = this._nextDomainEvent('world/region_delta', 'world', op.actorId || this._localActorId, null, {
+      regionId: regionKey.regionId,
+      domainId: regionKey.domainId,
+      floorId: regionKey.floorId,
+      opId: op.opId,
+      kind: op.kind,
+      entityId: op.entityId,
+    });
+    const { baseFrame, allPatches } = this._buildAuthoritativeSyncFrame([ev], {
+      regionScopedEventKey: regionKey,
+    });
+    this._appendRevisionDeltaLog(this._serverRevision, baseFrame.frameSeq, `regop_${op.opId}`, [ev], []);
+    this._broadcastSyncFrameFromHost(baseFrame, allPatches, []);
+    this._emitSyncFrame(baseFrame);
+    return op;
+  }
+
+  /**
+   * Updates a peer's active region subscription (on Host directly or from Client via wire notice).
+   */
+  updatePeerRegionSubscription(regionKeyInput, peerId = this._localPeerId) {
+    const regionKey = normalizeRegionKey(regionKeyInput, this._worldDescriptor.worldId);
+    this.regionSubscriptionManager.setPeerActiveRegion(peerId, regionKey, {
+      passportId: peerId === this._localPeerId ? this._passportId : this._peersById.get(peerId)?.passportId,
+    });
+    if (this._role === 'client' && this._roomId && peerId === this._localPeerId) {
+      this.transport.send(
+        {
+          wireType: WIRE_MESSAGE_TYPES.REGION_SUBSCRIPTION_UPDATE,
+          roomId: this._roomId,
+          peerId: this._localPeerId,
+          action: 'set_active',
+          regionKey,
+        },
+        {
+          channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
+          targetPeerId: this._hostPeerId || '*',
+        }
+      );
+    }
+    return this.regionSubscriptionManager.getPeerSubscriptions(peerId);
+  }
+
+  /**
+   * Sends a high-frequency movement snapshot over the coalescible WebSocket fast path.
+   */
+  sendCoalescedMovementSnapshot(posePayload = {}) {
+    if (!this._roomId || this._role === 'offline') return 0;
+    return this.transport.sendMovementSnapshot(
+      {
+        roomId: this._roomId,
+        peerId: this._localPeerId,
+        actorId: this._localActorId,
+        position: posePayload.position,
+        rotation: posePayload.rotation,
+        velocity: posePayload.velocity,
+        floorId: posePayload.floorId,
+        domainId: posePayload.domainId,
+        regionId: posePayload.regionId,
+        animState: posePayload.animState,
+      },
+      {
+        targetPeerId: this._role === 'client' ? this._hostPeerId || '*' : '*',
+        coalesceKey: `move::${this._localPeerId}::${this._localActorId}`,
+      }
+    );
+  }
+
+  /**
+   * Issues an idempotent mid-session TravelReceipt on Host and dispatches it to the visiting peer
+   * (or queues it in TravelReceiptLedger for automatic reconnect delivery if offline).
+   */
+  issueTravelReceiptForPeer(peerOrPassportId, receiptSpec = {}) {
+    if (this._role !== 'host') {
+      throw new Error('Only Host can issue authoritative TravelReceipts');
+    }
+    let targetPeer = this._peersById.get(peerOrPassportId) || null;
+    let passportId = isNonEmptyString(receiptSpec.passportId) ? receiptSpec.passportId.trim() : null;
+    if (!targetPeer) {
+      for (const p of this._peersById.values()) {
+        if (p.passportId === peerOrPassportId) {
+          targetPeer = p;
+          break;
+        }
+      }
+    }
+    if (!passportId) {
+      passportId = targetPeer?.passportId || String(peerOrPassportId || '').trim();
+    }
+
+    const { receipt, idempotentReplay } = this.travelReceiptLedger.issueTravelReceipt({
+      ...receiptSpec,
+      passportId,
+      worldId: this._worldDescriptor.worldId,
+      worldRevision: this._serverRevision,
+    });
+
+    if (this.rewardGrantService && !idempotentReplay && typeof this.rewardGrantService.recordTravelReceipt === 'function') {
+      this.rewardGrantService.recordTravelReceipt(receipt);
+    }
+
+    if (targetPeer && targetPeer.connected && targetPeer.peerId !== this._localPeerId) {
+      this.transport.send(
+        {
+          wireType: WIRE_MESSAGE_TYPES.TRAVEL_RECEIPT_ISSUED,
+          roomId: this._roomId,
+          hostPeerId: this._localPeerId,
+          receipt,
+        },
+        {
+          channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
+          targetPeerId: targetPeer.peerId,
+        }
+      );
+    } else if (targetPeer && targetPeer.peerId === this._localPeerId) {
+      this._applyIncomingTravelReceiptOnClient(receipt);
+    }
+
+    return { receipt, idempotentReplay };
+  }
+
+  _applyIncomingTravelReceiptOnClient(receipt) {
+    if (!isPlainObject(receipt) || !isNonEmptyString(receipt.receiptId)) {
+      return { applied: false, idempotentSkip: true };
+    }
+    const alreadySeen = this._appliedTravelReceiptIds.has(receipt.receiptId);
+    if (!alreadySeen && this._attachedCharacterPassport && this._autoApplyTravelReceipts) {
+      applyTravelReceiptToPassportIdempotent(
+        this._attachedCharacterPassport,
+        receipt,
+        this._appliedTravelReceiptIds
+      );
+    } else {
+      this._appliedTravelReceiptIds.add(receipt.receiptId);
+    }
+
+    if (!alreadySeen) {
+      this._receivedTravelReceipts.push(deepCloneJson(receipt));
+      for (const fn of this._travelReceiptListeners) {
+        fn(receipt);
+      }
+    }
+    if (Number.isInteger(receipt.sequence)) {
+      this._lastAckedTravelReceiptSeq = Math.max(this._lastAckedTravelReceiptSeq, receipt.sequence);
+    }
+
+    if (this._role === 'client' && this._roomId && isNonEmptyString(receipt.passportId)) {
+      this.transport.send(
+        {
+          wireType: WIRE_MESSAGE_TYPES.TRAVEL_RECEIPT_ACK,
+          roomId: this._roomId,
+          peerId: this._localPeerId,
+          passportId: receipt.passportId,
+          receiptId: receipt.receiptId,
+          sequence: receipt.sequence,
+        },
+        {
+          channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
+          targetPeerId: this._hostPeerId || '*',
+        }
+      );
+    }
+
+    return {
+      applied: !alreadySeen,
+      idempotentSkip: alreadySeen,
+    };
+  }
+
+  _getSafeWorldClockSeconds() {
+    if (typeof this.worldClock?.getTotalGameSeconds === 'function') {
+      return roundDeterministic(this.worldClock.getTotalGameSeconds(), 4);
+    }
+    if (typeof this.worldClock?.getState === 'function') {
+      return roundDeterministic(Number(this.worldClock.getState()?.totalGameSeconds || 0), 4);
+    }
+    return 0;
+  }
+
+  _getSafeWorldClockState() {
+    if (typeof this.worldClock?.getState === 'function') {
+      return deepCloneJson(this.worldClock.getState());
+    }
+    return { totalGameSeconds: this._getSafeWorldClockSeconds() };
   }
 
   /**
@@ -281,10 +782,10 @@ export class HostAuthoritativeSession {
     const stageId = settlement.rewardStageId || 'final';
 
     if (typeof rewards.goldGp === 'number' && rewards.goldGp > 0) {
-      if (!this.economyLedger.hasAccount(recipient)) {
+      if (typeof this.economyLedger.hasAccount === 'function' && !this.economyLedger.hasAccount(recipient)) {
         this.economyLedger.initializeAccount(recipient, { goldGp: 0 });
       }
-      this.economyLedger.credit({
+      this.economyLedger.credit?.({
         commandId: `quest_gold_${questId}_${stageId}`,
         sessionId: this._sessionTag,
         actorId: recipient,
@@ -295,8 +796,8 @@ export class HostAuthoritativeSession {
     }
 
     if (Array.isArray(rewards.items) && rewards.items.length > 0) {
-      this.inventoryService.ensureActor(recipient);
-      this.inventoryService.addItems(recipient, rewards.items, {
+      this.inventoryService.ensureActor?.(recipient);
+      this.inventoryService.addItems?.(recipient, rewards.items, {
         commandId: `quest_items_${questId}_${stageId}`,
         sessionId: this._sessionTag,
       });
@@ -322,6 +823,65 @@ export class HostAuthoritativeSession {
           ? 'host'
           : 'client';
 
+    if (isPlainObject(options.passport)) {
+      this._attachedCharacterPassport = options.passport;
+      if (isNonEmptyString(options.passport.passportId)) {
+        this._passportId = options.passport.passportId.trim();
+      }
+      if (isNonEmptyString(options.passport.profileId)) {
+        this._profileId = options.passport.profileId.trim();
+      }
+      this._lastAckedTravelReceiptSeq = Math.max(
+        this._lastAckedTravelReceiptSeq,
+        Math.floor(Number(options.passport.lastCommittedReceiptSeq ?? 0) || 0)
+      );
+    }
+    if (isNonEmptyString(options.passportId)) {
+      this._passportId = options.passportId.trim();
+    }
+    if (isNonEmptyString(options.profileId)) {
+      this._profileId = options.profileId.trim();
+    }
+    if (isPlainObject(options.worldDescriptor)) {
+      this._worldDescriptor = createDefaultWorldDescriptor({
+        ...this._worldDescriptor,
+        ...options.worldDescriptor,
+      });
+      this.regionSubscriptionManager.setWorldId(this._worldDescriptor.worldId);
+      this.travelReceiptLedger.setWorldId(this._worldDescriptor.worldId);
+    }
+    if (isPlainObject(options.admissionPolicy)) {
+      this._admissionPolicy = normalizePassportAdmissionPolicy({
+        ...this._admissionPolicy,
+        ...options.admissionPolicy,
+      });
+    }
+
+    // Immediate client/host pre-check if decoupled passport identity fields are explicitly supplied
+    const usesPassportMode = Boolean(
+      options.passport ||
+      options.passportManifest ||
+      this._attachedCharacterPassport ||
+      this._passportId ||
+      options.requirePassportHandshake
+    );
+    if (usesPassportMode && desiredRole === 'host') {
+      const hostActorId = isNonEmptyString(options.actorId) ? options.actorId.trim() : this._localActorId;
+      const check = validateJoinIdentityDecoupling({
+        profileId: this._profileId,
+        passportId: this._passportId,
+        worldId: this._worldDescriptor.worldId,
+        roomId: cleanRoomId,
+        peerId: this._localPeerId,
+        actorId: hostActorId,
+      });
+      if (!check.ok) {
+        const err = new Error(check.errors[0].message);
+        err.code = check.errors[0].code;
+        throw err;
+      }
+    }
+
     if (this.transport.state === 'DISCONNECTED') {
       const url = options.endpointUrl || this.transport.endpointUrl;
       if (!url) {
@@ -345,17 +905,78 @@ export class HostAuthoritativeSession {
     if (desiredRole === 'host') {
       this._hostPeerId = this._localPeerId;
       this._bootstrapHostRoomState(options);
-      const syncFrame = this._buildAuthoritativeSyncFrame([]);
+      const { baseFrame } = this._buildAuthoritativeSyncFrame([]);
       this._lastAckedServerRevision = this._serverRevision;
       this.transport.notifySessionPhase('CONNECTED', 'connected');
-      this._emitSyncFrame(syncFrame);
+      this._emitSyncFrame(baseFrame);
       return;
     }
 
-    // Client role: exchange ROOM_JOIN_REQUEST -> ROOM_JOIN_WELCOME with Host over real transport
+    this._expectedPeerStreamSeq = 1;
+    this._inboundStreamHoldback.clear();
+    this._pendingCommandResolvesAwaitingRevision = [];
+
     if (isNonEmptyString(options.hostPeerId)) {
       this._hostPeerId = options.hostPeerId.trim();
     }
+
+    let handshakeEnvelope = null;
+    if (usesPassportMode) {
+      const manifestSource =
+        options.passportManifest ||
+        (this._attachedCharacterPassport
+          ? buildPassportJoinManifest(this._attachedCharacterPassport, options)
+          : {
+              passportId: this._passportId,
+              profileId: this._profileId,
+              passportRevision: 1,
+              progressionDigest: 'prog_00000000',
+              trustDomain: options.trustDomain || 'personal',
+              loadout: Array.isArray(options.loadout) ? options.loadout : [],
+              learnedSkillIds: [],
+              appearanceDescriptor: {
+                raceId: 'human',
+                appearanceHash: String(options.appearanceHash || `app_${this._localPeerId}`),
+                equippedVisualIds: isPlainObject(options.equippedVisualIds) ? options.equippedVisualIds : {},
+              },
+              requestedCompanionIds: [],
+              requestedTravelFundsCp: Number(options.requestedTravelFundsCp || 0),
+              lastReceiptSeq: this._lastAckedTravelReceiptSeq,
+              declaredLevel: Number(options.declaredLevel || 1),
+            });
+
+      const clientWorldDesc = isPlainObject(options.clientWorldDescriptor)
+        ? { ...this._worldDescriptor, ...options.clientWorldDescriptor }
+        : { ...this._worldDescriptor };
+
+      handshakeEnvelope = {
+        protocolVersion: 1,
+        handshakeId: String(options.handshakeId || `hs_${cleanRoomId}_${this._localPeerId}_${Date.now()}`),
+        roomId: cleanRoomId,
+        peerId: this._localPeerId,
+        actorId: this._localActorId,
+        worldDescriptor: clientWorldDesc,
+        worldRevision: this._serverRevision,
+        admissionPolicy: this._admissionPolicy,
+        passportManifest: manifestSource,
+        clientCapabilities: [...(this._protocolCapabilities.supportedFeatureIds || [])],
+        visualManifestHash: String(
+          options.visualManifestHash || clientWorldDesc.visualManifestHash || this._worldDescriptor.visualManifestHash
+        ),
+      };
+    }
+
+    const activeRegionKey = resolveRegionKeyFromPosition({
+      worldId: this._worldDescriptor.worldId,
+      domainId: Number.isInteger(options.domainId) ? options.domainId : 0,
+      floorId: Number.isInteger(options.floorId) ? options.floorId : 0,
+      regionId: options.regionId,
+      position: options.initialPosition,
+      regionSpanMeters: this.regionSubscriptionManager.regionSpanMeters,
+    });
+    this.regionSubscriptionManager.setPeerActiveRegion(this._localPeerId, activeRegionKey, {
+      passportId: this._passportId,
+    });
 
     const joinReq = {
       wireType: WIRE_MESSAGE_TYPES.ROOM_JOIN_REQUEST,
@@ -364,11 +985,19 @@ export class HostAuthoritativeSession {
       peerId: this._localPeerId,
       actorId: this._localActorId,
       displayName: this._displayName,
-      appearanceHash: String(options.appearanceHash || `app_${this._localPeerId}`),
+      appearanceHash: String(
+        handshakeEnvelope?.passportManifest?.appearanceDescriptor?.appearanceHash ||
+          options.appearanceHash ||
+          `app_${this._localPeerId}`
+      ),
       equipmentRevision: Number.isInteger(options.equipmentRevision) ? options.equipmentRevision : 1,
       initialGoldGp: Number.isFinite(Number(options.initialGoldGp)) ? Number(options.initialGoldGp) : 100,
       initialItems: Array.isArray(options.initialItems) ? deepCloneJson(options.initialItems) : [],
       initialPosition: isPlainObject(options.initialPosition) ? { ...options.initialPosition } : null,
+      domainId: activeRegionKey.domainId,
+      floorId: activeRegionKey.floorId,
+      regionId: isNonEmptyString(options.regionId) ? options.regionId.trim() : undefined,
+      ...(handshakeEnvelope ? { worldJoinHandshake: handshakeEnvelope } : {}),
       targetPeerId: this._hostPeerId || '*',
     };
 
@@ -416,6 +1045,9 @@ export class HostAuthoritativeSession {
   _bootstrapHostRoomState(options = {}) {
     this._peersById.clear();
     this._actorSnapshotsByPeerId.clear();
+    this._lastBroadcastAppearanceByPeer.clear();
+    this._outboundStreamSeqByPeer.clear();
+    this._cachedWelcomePacketByPeer.clear();
     this._ackedCommandSeqByPeer = { [this._localPeerId]: 0 };
     this._serverRevision = 1;
     this._frameSeq = 0;
@@ -435,6 +1067,36 @@ export class HostAuthoritativeSession {
           z: roundDeterministic(options.initialPosition.z ?? 0, 4),
         }
       : { x: 0, y: 0, z: 0 };
+    const initDomainId = Number.isInteger(options.domainId) ? options.domainId : 0;
+    const initFloorId = Number.isInteger(options.floorId) ? options.floorId : 0;
+
+    const hostRegionKey = resolveRegionKeyFromPosition({
+      worldId: this._worldDescriptor.worldId,
+      domainId: initDomainId,
+      floorId: initFloorId,
+      regionId: options.regionId,
+      position: initPos,
+      regionSpanMeters: this.regionSubscriptionManager.regionSpanMeters,
+    });
+    this.regionSubscriptionManager.setPeerActiveRegion(this._localPeerId, hostRegionKey, {
+      passportId: this._passportId,
+    });
+
+    if (this._passportId && this._profileId) {
+      this._lastDepartureReceipt = this.travelReceiptLedger.createDepartureReceipt({
+        passportId: this._passportId,
+        profileId: this._profileId,
+        originWorldId: this._worldDescriptor.worldId,
+        targetWorldId: this._worldDescriptor.worldId,
+        roomId: this._roomId,
+        admissionPolicy: this._admissionPolicy,
+      });
+      const hostProj = computeSessionCombatProjection(
+        this._attachedCharacterPassport || { declaredLevel: options.declaredLevel || 4 },
+        this._admissionPolicy
+      );
+      this._sessionProjectionByPeerId.set(this._localPeerId, hostProj);
+    }
 
     this._peersById.set(this._localPeerId, {
       peerId: this._localPeerId,
@@ -445,6 +1107,7 @@ export class HostAuthoritativeSession {
       equipmentRevision,
       connected: true,
       latencyMs: 0,
+      ...(this._passportId ? { passportId: this._passportId } : {}),
     });
 
     this._actorSnapshotsByPeerId.set(this._localPeerId, {
@@ -453,34 +1116,59 @@ export class HostAuthoritativeSession {
       position: initPos,
       rotation: yawToQuat(0),
       velocity: { x: 0, y: 0, z: 0 },
-      floorId: 0,
-      domainId: 0,
+      floorId: initFloorId,
+      domainId: initDomainId,
       animState: 'idle_breathe',
       appearanceHash,
       equipmentRevision,
       hp: 36,
       maxHp: 36,
+      ...(this._passportId ? { passportId: this._passportId } : {}),
+    });
+
+    this._lastBroadcastAppearanceByPeer.set(this._localPeerId, {
+      appearanceHash,
+      equipmentRevision,
+      fallbackKey: '',
     });
 
     this._reconnectVaultByPeerId.set(this._localPeerId, {
       peerId: this._localPeerId,
       actorId: this._localActorId,
+      passportId: this._passportId,
+      profileId: this._profileId,
       displayName: this._displayName,
       reconnectToken,
     });
 
-    const initialGoldGp = Number.isFinite(Number(options.initialGoldGp)) ? Number(options.initialGoldGp) : 100;
-    this.economyLedger.initializeAccount(this._localActorId, { goldGp: initialGoldGp, overwrite: true });
-    this.inventoryService.ensureActor(
-      this._localActorId,
-      Array.isArray(options.initialItems) ? options.initialItems : []
-    );
+    // P0-2: Preserve pre-existing account balances on externally injected host EconomyLedger
+    // unless caller explicitly passed initialGoldGp override.
+    if (typeof this.economyLedger?.initializeAccount === 'function') {
+      const hasExisting =
+        typeof this.economyLedger.hasAccount === 'function' &&
+        this.economyLedger.hasAccount(this._localActorId);
+      if (options.initialGoldGp !== undefined) {
+        this.economyLedger.initializeAccount(this._localActorId, {
+          goldGp: Number(options.initialGoldGp),
+          overwrite: true,
+        });
+      } else if (!hasExisting) {
+        this.economyLedger.initializeAccount(this._localActorId, { goldGp: 100, overwrite: true });
+      }
+    }
+
+    if (typeof this.inventoryService?.ensureActor === 'function') {
+      this.inventoryService.ensureActor(
+        this._localActorId,
+        Array.isArray(options.initialItems) ? options.initialItems : []
+      );
+    }
 
     if (Array.isArray(options.quests)) {
       for (const q of options.quests) {
         if (q && (q.id || q.questId)) {
           this._questDefinitionsById.set(String(q.id || q.questId), deepCloneJson(q));
-          this.questService.registerQuest(q);
+          this.questService.registerQuest?.(q);
         }
       }
     }
@@ -488,12 +1176,24 @@ export class HostAuthoritativeSession {
 
   /**
    * MultiplayerSession.leaveRoom(reason)
+   * Releases active passport travel lock and NEVER disposes host domain services (P0-2).
    */
   async leaveRoom(reason = 'leave_room') {
     if (this._pendingReconnectTimer) {
       clearInterval(this._pendingReconnectTimer);
       this._pendingReconnectTimer = null;
     }
+
+    if (this._role === 'host' && this._passportId && this.travelReceiptLedger.isPassportActive(this._passportId)) {
+      this._lastReturnReceipt = this.travelReceiptLedger.releasePassportAndCreateReturnReceipt({
+        passportId: this._passportId,
+        profileId: this._profileId,
+        visitedWorldId: this._worldDescriptor.worldId,
+        homeWorldId: this._attachedCharacterPassport?.homeWorldId ?? this._worldDescriptor.worldId,
+        status: 'clean_return',
+      });
+    }
+
     if (this._roomId && this._role !== 'offline') {
       try {
         this.transport.send(
@@ -501,6 +1201,8 @@ export class HostAuthoritativeSession {
             wireType: WIRE_MESSAGE_TYPES.ROOM_LEAVE_NOTICE,
             roomId: this._roomId,
             peerId: this._localPeerId,
+            passportId: this._passportId,
+            preserveSession: false,
             reason: String(reason || 'leave_room'),
           },
           {
@@ -519,16 +1221,24 @@ export class HostAuthoritativeSession {
       pending.reject(new Error('SESSION_LEFT_ROOM'));
     }
     this._pendingClientCommands.clear();
+    for (const waiter of this._pendingCommandResolvesAwaitingRevision) {
+      waiter.reject(new Error('SESSION_LEFT_ROOM'));
+    }
+    this._pendingCommandResolvesAwaitingRevision = [];
+    this._inboundStreamHoldback.clear();
+    this._outboundStreamSeqByPeer.clear();
+    this._cachedWelcomePacketByPeer.clear();
 
     this._peersById.clear();
     this._actorSnapshotsByPeerId.clear();
+    this._sessionProjectionByPeerId.clear();
+    this._lastBroadcastAppearanceByPeer.clear();
     this._roomId = null;
     this._role = 'offline';
   }
 
   /**
    * MultiplayerSession.submitCommand(type, payload, options)
-   * Also normalizes legacy 1-arg object signature submitCommand({ type | commandType, payload, ... }).
    */
   async submitCommand(typeOrObject, payloadArg = {}, optionsArg = {}) {
     if (this._disposed) {
@@ -569,14 +1279,12 @@ export class HostAuthoritativeSession {
       };
     }
 
-    // Reuse identical clientSeq if caller explicitly replays an already-issued commandId
     const requestedCmdId = isNonEmptyString(options?.commandId) ? options.commandId.trim() : null;
-    let clientSeq;
     if (requestedCmdId && this._pendingClientCommands.has(requestedCmdId)) {
       return this._pendingClientCommands.get(requestedCmdId).promise;
     }
     this._localClientSeq += 1;
-    clientSeq = this._localClientSeq;
+    const clientSeq = this._localClientSeq;
 
     const envelope = createNetworkCommandEnvelope({
       commandId: requestedCmdId || `cmd_${this._roomId}_${this._localPeerId}_${clientSeq}`,
@@ -609,15 +1317,14 @@ export class HostAuthoritativeSession {
     }
 
     if (this._role === 'host') {
-      const { result, syncFrame } = await this._adjudicateEnvelopeOnHost(envelope);
-      if (syncFrame) {
-        this._broadcastSyncFrameFromHost(syncFrame);
-        this._emitSyncFrame(syncFrame);
+      const { result, baseFrame, allPatches, mutations } = await this._adjudicateEnvelopeOnHost(envelope);
+      if (baseFrame) {
+        this._broadcastSyncFrameFromHost(baseFrame, allPatches, mutations);
+        this._emitSyncFrame(baseFrame);
       }
       return result;
     }
 
-    // Client path: dispatch envelope to Host with automatic application-level idempotent retry
     const cmdTimeoutMs = Math.max(2000, Number(options?.timeoutMs ?? 8000));
     let outerResolve;
     let outerReject;
@@ -675,7 +1382,7 @@ export class HostAuthoritativeSession {
   }
 
   /* ==========================================================================
-   * Host Authoritative Command Adjudication & Domain Synchronization
+   * Host Authoritative Command Adjudication & Incremental Domain Deltas
    * ======================================================================== */
 
   async _adjudicateEnvelopeOnHost(envelope) {
@@ -683,24 +1390,27 @@ export class HostAuthoritativeSession {
     if (!valid.ok) {
       return {
         result: this._makeFailureResult(envelope?.commandId || 'invalid_cmd', 'INVALID_COMMAND', valid.reason),
-        syncFrame: null,
+        baseFrame: null,
+        allPatches: [],
+        mutations: [],
       };
     }
 
     if (envelope.roomId !== this._roomId) {
       return {
         result: this._makeFailureResult(envelope.commandId, 'SESSION_MISMATCH', 'Room ID mismatch'),
-        syncFrame: null,
+        baseFrame: null,
+        allPatches: [],
+        mutations: [],
       };
     }
 
-    // 1. Strict commandId & (clientId, clientSeq) idempotency protection (anti-double-spend & anti-dup-pickup!)
     if (this._commandReceiptsById.has(envelope.commandId)) {
       const cached = this._commandReceiptsById.get(envelope.commandId);
       const replayResult = cached.ok
         ? Object.freeze({ ...cached, idempotentReplay: true })
         : cached;
-      return { result: replayResult, syncFrame: null };
+      return { result: replayResult, baseFrame: null, allPatches: [], mutations: [] };
     }
 
     const peerSeqKey = `${envelope.clientId}::${envelope.clientSeq}`;
@@ -709,26 +1419,34 @@ export class HostAuthoritativeSession {
       const replayResult = cached.ok
         ? Object.freeze({ ...cached, idempotentReplay: true })
         : cached;
-      return { result: replayResult, syncFrame: null };
+      return { result: replayResult, baseFrame: null, allPatches: [], mutations: [] };
     }
 
-    // Update highest acknowledged clientSeq for Server Reconciliation
     const prevAck = this._ackedCommandSeqByPeer[envelope.clientId] || 0;
     if (envelope.clientSeq > prevAck) {
       this._ackedCommandSeqByPeer[envelope.clientId] = envelope.clientSeq;
     }
 
-    const outcome = await this._executeDomainCommandOnHost(envelope);
+    const execOut = await this._executeDomainCommandOnHost(envelope);
+    const outcome = execOut.result;
+    const mutations = execOut.mutations || [];
+
     this._commandReceiptsById.set(envelope.commandId, outcome);
     this._commandReceiptsByPeerSeq.set(peerSeqKey, outcome);
 
     if (!outcome.ok) {
-      return { result: outcome, syncFrame: null };
+      return { result: outcome, baseFrame: null, allPatches: [], mutations: [] };
     }
 
-    const syncFrame = this._buildAuthoritativeSyncFrame(outcome.events || []);
-    this._appendRevisionDeltaLog(this._serverRevision, syncFrame.frameSeq, envelope.commandId, outcome.events || []);
-    return { result: outcome, syncFrame };
+    const { baseFrame, allPatches } = this._buildAuthoritativeSyncFrame(outcome.events || []);
+    this._appendRevisionDeltaLog(
+      this._serverRevision,
+      baseFrame.frameSeq,
+      envelope.commandId,
+      outcome.events || [],
+      mutations
+    );
+    return { result: outcome, baseFrame, allPatches, mutations };
   }
 
   _makeFailureResult(commandId, code, message) {
@@ -744,7 +1462,7 @@ export class HostAuthoritativeSession {
     });
   }
 
-  _makeSuccessResult(commandId, events = [], data = {}) {
+  _makeSuccessResult(commandId, events = [], data = {}, mutations = []) {
     this._serverRevision += 1;
     const res = {
       ok: true,
@@ -758,18 +1476,50 @@ export class HostAuthoritativeSession {
     if (!check.ok) {
       throw new Error(`Invalid CommandResult generated on Host: ${check.errors[0].message}`);
     }
-    return Object.freeze(res);
+    return {
+      result: Object.freeze(res),
+      mutations,
+    };
+  }
+
+  _wrapFailure(commandId, code, message) {
+    return {
+      result: this._makeFailureResult(commandId, code, message),
+      mutations: [],
+    };
+  }
+
+  _getPeerRegionKey(peerId) {
+    return (
+      this.regionSubscriptionManager.getPeerActiveRegion(peerId) ||
+      normalizeRegionKey({}, this._worldDescriptor.worldId)
+    );
+  }
+
+  _exportSingleActorBalanceCp(actorId) {
+    if (!isNonEmptyString(actorId) || typeof this.economyLedger?.serialize !== 'function') return undefined;
+    const snap = this.economyLedger.serialize();
+    const found = Array.isArray(snap.accounts)
+      ? snap.accounts.find((a) => a.actorId === actorId)
+      : null;
+    return found ? found.balanceCp : undefined;
+  }
+
+  _exportSingleActorInventorySlice(actorId) {
+    if (!isNonEmptyString(actorId) || typeof this.inventoryService?.serialize !== 'function') return undefined;
+    const snap = this.inventoryService.serialize();
+    return snap.actors?.[actorId] ? deepCloneJson(snap.actors[actorId]) : undefined;
   }
 
   async _executeDomainCommandOnHost(env) {
     const { commandId, clientId, actorId, type, payload } = env;
     const p = isPlainObject(payload) ? payload : {};
 
-    // 1. Exploration 3D transform / movement
+    // 1. Exploration 3D transform / movement + region subscription tracking
     if (type === 'player/move') {
       const snap = this._actorSnapshotsByPeerId.get(clientId);
       if (!snap) {
-        return this._makeFailureResult(commandId, 'UNAUTHORIZED_ACTOR', `Unknown peer "${clientId}"`);
+        return this._wrapFailure(commandId, 'UNAUTHORIZED_ACTOR', `Unknown peer "${clientId}"`);
       }
       const prevPos = { ...snap.position };
       const nextPos = isPlainObject(p.position)
@@ -787,7 +1537,7 @@ export class HostAuthoritativeSession {
       const maxStepMeters = Number(p.maxStepMeters ?? 36);
       const stepDist = Math.hypot(nextPos.x - prevPos.x, nextPos.z - prevPos.z);
       if (stepDist > maxStepMeters) {
-        return this._makeFailureResult(commandId, 'OUT_OF_RANGE', `Movement step ${stepDist.toFixed(2)}m exceeds cap`);
+        return this._wrapFailure(commandId, 'OUT_OF_RANGE', `Movement step ${stepDist.toFixed(2)}m exceeds cap`);
       }
 
       const dtSec = Math.max(0.016, Number(p.dtSec ?? 0.05));
@@ -817,25 +1567,51 @@ export class HostAuthoritativeSession {
       if (Number.isInteger(p.domainId)) snap.domainId = p.domainId;
       if (isNonEmptyString(p.animState)) snap.animState = p.animState.trim();
 
+      if (isNonEmptyString(p.regionId) || p.updateRegionSubscription === true) {
+        const nextRegion = resolveRegionKeyFromPosition({
+          worldId: this._worldDescriptor.worldId,
+          domainId: snap.domainId,
+          floorId: snap.floorId,
+          regionId: p.regionId,
+          position: snap.position,
+          regionSpanMeters: this.regionSubscriptionManager.regionSpanMeters,
+        });
+        this.regionSubscriptionManager.setPeerActiveRegion(clientId, nextRegion, {
+          passportId: snap.passportId,
+        });
+      }
+
       const ev = this._nextDomainEvent('spatial/actor_moved', 'spatial', snap.actorId, commandId, {
         peerId: clientId,
         actorId: snap.actorId,
         position: { ...snap.position },
         floorId: snap.floorId,
       });
-      return this._makeSuccessResult(commandId, [ev], {
-        actorId: snap.actorId,
-        position: { ...snap.position },
-        rotation: { ...snap.rotation },
-      });
+      return this._makeSuccessResult(
+        commandId,
+        [ev],
+        {
+          actorId: snap.actorId,
+          position: { ...snap.position },
+          rotation: { ...snap.rotation },
+        },
+        [
+          {
+            kind: 'actor_pose',
+            globalPartyScope: true,
+            peerId: clientId,
+            snapshot: deepCloneJson(snap),
+          },
+        ]
+      );
     }
 
-    // 2. Appearance & equipment revision sync
+    // 2. Version-diffed appearance & equipment revision sync
     if (type === 'player/appearance') {
       const peer = this._peersById.get(clientId);
       const snap = this._actorSnapshotsByPeerId.get(clientId);
       if (!peer || !snap) {
-        return this._makeFailureResult(commandId, 'UNAUTHORIZED_ACTOR', `Unknown peer "${clientId}"`);
+        return this._wrapFailure(commandId, 'UNAUTHORIZED_ACTOR', `Unknown peer "${clientId}"`);
       }
       if (isNonEmptyString(p.appearanceHash)) {
         peer.appearanceHash = p.appearanceHash.trim();
@@ -850,17 +1626,61 @@ export class HostAuthoritativeSession {
         appearanceHash: peer.appearanceHash,
         equipmentRevision: peer.equipmentRevision,
       });
-      return this._makeSuccessResult(commandId, [ev], {
-        appearanceHash: peer.appearanceHash,
-        equipmentRevision: peer.equipmentRevision,
-      });
+      return this._makeSuccessResult(
+        commandId,
+        [ev],
+        {
+          appearanceHash: peer.appearanceHash,
+          equipmentRevision: peer.equipmentRevision,
+        },
+        [
+          {
+            kind: 'peer_appearance',
+            globalPartyScope: true,
+            peerId: clientId,
+            appearanceHash: peer.appearanceHash,
+            equipmentRevision: peer.equipmentRevision,
+          },
+        ]
+      );
     }
 
-    // 3. Authoritative WorldClock advance
+    // 3. Explicit partitioned region operation command
+    if (type === 'world/region_op') {
+      const regionKey = isPlainObject(p.regionKey)
+        ? normalizeRegionKey(p.regionKey, this._worldDescriptor.worldId)
+        : resolveRegionKeyFromPosition({
+            worldId: this._worldDescriptor.worldId,
+            domainId: p.domainId ?? 0,
+            floorId: p.floorId ?? 0,
+            regionId: p.regionId,
+            regionSpanMeters: this.regionSubscriptionManager.regionSpanMeters,
+          });
+      const op = this.regionSubscriptionManager.recordOperation(regionKey, {
+        kind: p.kind || 'custom.mutation',
+        entityId: p.entityId,
+        actorId,
+        passportId: this._peersById.get(clientId)?.passportId || null,
+        gameSeconds: this._getSafeWorldClockSeconds(),
+        payload: isPlainObject(p.payload) ? p.payload : {},
+      });
+      if (!op) {
+        return this._wrapFailure(commandId, 'BLOCKED', 'Region operation blocked by privacy policy');
+      }
+      const ev = this._nextDomainEvent('world/region_delta', 'world', actorId, commandId, {
+        regionId: regionKey.regionId,
+        opId: op.opId,
+        kind: op.kind,
+        entityId: op.entityId,
+      });
+      return this._makeSuccessResult(commandId, [ev], { regionKey, opId: op.opId, revision: op.revision }, []);
+    }
+
+    // 4. Authoritative WorldClock advance
     if (type === 'time/advance') {
       const seconds = Number(p.seconds ?? p.deltaSeconds ?? 0);
       if (!Number.isFinite(seconds) || seconds <= 0) {
-        return this._makeFailureResult(commandId, 'INVALID_COMMAND', 'time/advance requires seconds > 0');
+        return this._wrapFailure(commandId, 'INVALID_COMMAND', 'time/advance requires seconds > 0');
       }
       const reason = ['exploration', 'rest', 'travel', 'combat'].includes(p.reason)
         ? p.reason
@@ -872,51 +1692,90 @@ export class HostAuthoritativeSession {
         elapsedSec: interval.elapsedSec,
         reason,
       });
-      return this._makeSuccessResult(commandId, [ev], {
-        worldClockSeconds: this.worldClock.getTotalGameSeconds(),
-        interval,
-      });
+      return this._makeSuccessResult(
+        commandId,
+        [ev],
+        {
+          worldClockSeconds: this._getSafeWorldClockSeconds(),
+          interval,
+        },
+        [
+          {
+            kind: 'clock_state',
+            globalPartyScope: true,
+            worldClockState: this._getSafeWorldClockState(),
+          },
+        ]
+      );
     }
 
-    // 4. Spawn unique ground loot drop
+    // 5. Spawn unique ground loot drop
     if (type === 'world/spawn_loot') {
       const dropId = String(p.dropId || '').trim();
       const itemId = String(p.itemId || '').trim();
       const quantity = Math.max(1, Math.floor(Number(p.quantity ?? 1)));
       if (!dropId || !itemId) {
-        return this._makeFailureResult(commandId, 'INVALID_COMMAND', 'world/spawn_loot requires dropId and itemId');
+        return this._wrapFailure(commandId, 'INVALID_COMMAND', 'world/spawn_loot requires dropId and itemId');
       }
       if (this._worldLootDrops.has(dropId)) {
-        return this._makeFailureResult(commandId, 'ALREADY_OCCUPIED', `Loot drop "${dropId}" already exists`);
+        return this._wrapFailure(commandId, 'ALREADY_OCCUPIED', `Loot drop "${dropId}" already exists`);
       }
+      const pos = {
+        x: roundDeterministic(p.position?.x ?? 0, 4),
+        y: roundDeterministic(p.position?.y ?? 0, 4),
+        z: roundDeterministic(p.position?.z ?? 0, 4),
+      };
+      const regionKey = resolveRegionKeyFromPosition({
+        worldId: this._worldDescriptor.worldId,
+        domainId: Number.isInteger(p.domainId) ? p.domainId : 0,
+        floorId: Number.isInteger(p.floorId) ? p.floorId : 0,
+        regionId: p.regionId,
+        position: pos,
+        regionSpanMeters: this.regionSubscriptionManager.regionSpanMeters,
+      });
       const dropRecord = {
         dropId,
         itemId,
         quantity,
-        position: {
-          x: roundDeterministic(p.position?.x ?? 0, 4),
-          y: roundDeterministic(p.position?.y ?? 0, 4),
-          z: roundDeterministic(p.position?.z ?? 0, 4),
-        },
+        position: pos,
+        regionKey,
         claimedByActorId: null,
         claimedByPeerId: null,
         claimedByCommandId: null,
         claimedAtRevision: null,
       };
       this._worldLootDrops.set(dropId, dropRecord);
+      this.regionSubscriptionManager.recordOperation(regionKey, {
+        kind: 'container.mutated',
+        entityId: dropId,
+        actorId,
+        gameSeconds: this._getSafeWorldClockSeconds(),
+        payload: { action: 'loot_spawned', dropId, itemId, quantity, position: pos },
+      });
       const ev = this._nextDomainEvent('loot/spawned', 'world', actorId, commandId, { ...dropRecord });
-      return this._makeSuccessResult(commandId, [ev], { drop: { ...dropRecord } });
+      return this._makeSuccessResult(
+        commandId,
+        [ev],
+        { drop: { ...dropRecord } },
+        [
+          {
+            kind: 'loot_delta',
+            regionKey,
+            drop: deepCloneJson(dropRecord),
+          },
+        ]
+      );
     }
 
-    // 5. Atomic exclusive ground loot pickup (prevents duplicate item minting across concurrent racers!)
+    // 6. Atomic exclusive ground loot pickup
     if (type === 'world/pickup_loot') {
       const dropId = String(p.dropId || '').trim();
       const drop = this._worldLootDrops.get(dropId);
       if (!drop) {
-        return this._makeFailureResult(commandId, 'NOT_FOUND', `Ground drop "${dropId}" not found`);
+        return this._wrapFailure(commandId, 'NOT_FOUND', `Ground drop "${dropId}" not found`);
       }
       if (drop.claimedByActorId !== null) {
-        return this._makeFailureResult(
+        return this._wrapFailure(
           commandId,
           'ALREADY_OCCUPIED',
           `Ground drop "${dropId}" already claimed by "${drop.claimedByActorId}"`
@@ -930,7 +1789,7 @@ export class HostAuthoritativeSession {
         { commandId: `inv_pickup_${commandId}`, sessionId: this._sessionTag }
       );
       if (!addRes.ok) {
-        return this._makeFailureResult(commandId, addRes.code || 'BLOCKED', addRes.reason || 'Inventory full');
+        return this._wrapFailure(commandId, addRes.code || 'BLOCKED', addRes.reason || 'Inventory full');
       }
 
       drop.claimedByActorId = actorId;
@@ -938,11 +1797,20 @@ export class HostAuthoritativeSession {
       drop.claimedByCommandId = commandId;
       drop.claimedAtRevision = this._serverRevision + 1;
 
-      this.questService.applyEvent({
+      this.questService.applyEvent?.({
         eventId: `quest_evt_pickup_${dropId}`,
         type: 'pickup',
         actorId,
         payload: { itemId: drop.itemId, quantity: drop.quantity, dropId },
+      });
+
+      const regionKey = drop.regionKey || this._getPeerRegionKey(clientId);
+      this.regionSubscriptionManager.recordOperation(regionKey, {
+        kind: 'container.mutated',
+        entityId: dropId,
+        actorId,
+        gameSeconds: this._getSafeWorldClockSeconds(),
+        payload: { action: 'loot_claimed', dropId, claimedByActorId: actorId },
       });
 
       const ev = this._nextDomainEvent('loot/picked_up', 'inventory', actorId, commandId, {
@@ -952,31 +1820,70 @@ export class HostAuthoritativeSession {
         claimedByActorId: actorId,
         claimedByPeerId: clientId,
       });
-      return this._makeSuccessResult(commandId, [...(addRes.events || []), ev], {
-        dropId,
-        itemId: drop.itemId,
-        quantity: drop.quantity,
-        claimedByActorId: actorId,
-      });
+      return this._makeSuccessResult(
+        commandId,
+        [...(addRes.events || []), ev],
+        {
+          dropId,
+          itemId: drop.itemId,
+          quantity: drop.quantity,
+          claimedByActorId: actorId,
+        },
+        [
+          {
+            kind: 'loot_delta',
+            regionKey,
+            drop: deepCloneJson(drop),
+            actorInventories: {
+              [actorId]: this._exportSingleActorInventorySlice(actorId),
+            },
+            questSnapshotSlice: typeof this.questService?.serialize === 'function' ? this.questService.serialize() : null,
+          },
+        ]
+      );
     }
 
-    // 6. Seed merchant stock & account on Host
+    // 7. Seed merchant stock & account on Host
     if (type === 'economy/seed_merchant') {
       const merchantId = String(p.merchantId || '').trim();
       if (!merchantId) {
-        return this._makeFailureResult(commandId, 'INVALID_COMMAND', 'merchantId is required');
+        return this._wrapFailure(commandId, 'INVALID_COMMAND', 'merchantId is required');
       }
       const goldGp = Math.max(0, Number(p.initialGoldGp ?? 500));
       this.economyLedger.initializeAccount(merchantId, { goldGp, overwrite: true });
       this.inventoryService.ensureActor(merchantId, Array.isArray(p.items) ? p.items : []);
+      const regionKey = this._getPeerRegionKey(clientId);
+      this.regionSubscriptionManager.recordOperation(regionKey, {
+        kind: 'merchant.stock.changed',
+        entityId: merchantId,
+        actorId,
+        gameSeconds: this._getSafeWorldClockSeconds(),
+        payload: { merchantId, seeded: true },
+      });
       const ev = this._nextDomainEvent('economy/merchant_seeded', 'economy', actorId, commandId, {
         merchantId,
         goldGp,
       });
-      return this._makeSuccessResult(commandId, [ev], { merchantId, goldGp });
+      return this._makeSuccessResult(
+        commandId,
+        [ev],
+        { merchantId, goldGp },
+        [
+          {
+            kind: 'ledger_inventory_delta',
+            regionKey,
+            balancesCp: {
+              [merchantId]: this._exportSingleActorBalanceCp(merchantId),
+            },
+            actorInventories: {
+              [merchantId]: this._exportSingleActorInventorySlice(merchantId),
+            },
+          },
+        ]
+      );
     }
 
-    // 7. Bilateral atomic trade (Shop purchase/sale or Player-to-Player paid trade) via TransactionCoordinator
+    // 8. Bilateral atomic trade via TransactionCoordinator
     if (type === 'economy/trade') {
       const buyerId = String(p.buyerId || actorId).trim();
       const sellerId = isNonEmptyString(p.sellerId) ? p.sellerId.trim() : null;
@@ -995,19 +1902,47 @@ export class HostAuthoritativeSession {
         reason: String(p.reason || `Trade between ${buyerId} and ${sellerId || 'shop'}`),
       });
       if (!txRes.ok) {
-        return this._makeFailureResult(commandId, txRes.code || 'INSUFFICIENT_FUNDS', txRes.reason);
+        return this._wrapFailure(commandId, txRes.code || 'INSUFFICIENT_FUNDS', txRes.reason);
       }
-      return this._makeSuccessResult(commandId, [...(txRes.events || [])], {
-        transactionId: txRes.transactionId,
-        buyerId,
-        sellerId,
-        balanceAfterGp: txRes.balanceAfterGp,
-        balanceAfterCp: txRes.balanceAfterCp,
-        itemsAdded: txRes.itemsAdded,
+      const regionKey = this._getPeerRegionKey(clientId);
+      this.regionSubscriptionManager.recordOperation(regionKey, {
+        kind: 'merchant.stock.changed',
+        entityId: sellerId || buyerId,
+        actorId: buyerId,
+        gameSeconds: this._getSafeWorldClockSeconds(),
+        payload: { transactionId: txRes.transactionId, buyerId, sellerId },
       });
+
+      const balancesCp = { [buyerId]: this._exportSingleActorBalanceCp(buyerId) };
+      const actorInventories = { [buyerId]: this._exportSingleActorInventorySlice(buyerId) };
+      if (sellerId) {
+        balancesCp[sellerId] = this._exportSingleActorBalanceCp(sellerId);
+        actorInventories[sellerId] = this._exportSingleActorInventorySlice(sellerId);
+      }
+
+      return this._makeSuccessResult(
+        commandId,
+        [...(txRes.events || [])],
+        {
+          transactionId: txRes.transactionId,
+          buyerId,
+          sellerId,
+          balanceAfterGp: txRes.balanceAfterGp,
+          balanceAfterCp: txRes.balanceAfterCp,
+          itemsAdded: txRes.itemsAdded,
+        },
+        [
+          {
+            kind: 'ledger_inventory_delta',
+            regionKey,
+            balancesCp,
+            actorInventories,
+          },
+        ]
+      );
     }
 
-    // 8. Atomic player-to-player inventory transfer via InventoryService
+    // 9. Atomic player-to-player inventory transfer
     if (type === 'inventory/transfer') {
       const fromActorId = String(p.fromActorId || actorId).trim();
       const toActorId = String(p.toActorId || '').trim();
@@ -1020,32 +1955,63 @@ export class HostAuthoritativeSession {
         items,
       });
       if (!xfer.ok) {
-        return this._makeFailureResult(commandId, xfer.code || 'BLOCKED', xfer.reason);
+        return this._wrapFailure(commandId, xfer.code || 'BLOCKED', xfer.reason);
       }
-      return this._makeSuccessResult(commandId, [...(xfer.events || [])], {
-        fromActorId,
-        toActorId,
-        itemsTransferred: xfer.itemsTransferred,
-      });
+      const regionKey = this._getPeerRegionKey(clientId);
+      return this._makeSuccessResult(
+        commandId,
+        [...(xfer.events || [])],
+        {
+          fromActorId,
+          toActorId,
+          itemsTransferred: xfer.itemsTransferred,
+        },
+        [
+          {
+            kind: 'ledger_inventory_delta',
+            regionKey,
+            balancesCp: {},
+            actorInventories: {
+              [fromActorId]: this._exportSingleActorInventorySlice(fromActorId),
+              [toActorId]: this._exportSingleActorInventorySlice(toActorId),
+            },
+          },
+        ]
+      );
     }
 
-    // 9. Authoritative Quest lifecycle (register, accept, event, turn_in)
+    // 10. Authoritative Quest lifecycle (register, accept, event, turn_in)
     if (type === 'quest/register') {
       const questDef = p.quest;
       if (!isPlainObject(questDef) || !isNonEmptyString(questDef.id || questDef.questId)) {
-        return this._makeFailureResult(commandId, 'INVALID_COMMAND', 'quest/register requires valid quest definition');
+        return this._wrapFailure(commandId, 'INVALID_COMMAND', 'quest/register requires valid quest definition');
       }
       const qId = String(questDef.id || questDef.questId).trim();
-      this._questDefinitionsById.set(qId, deepCloneJson(questDef));
+      const clonedDef = deepCloneJson(questDef);
+      this._questDefinitionsById.set(qId, clonedDef);
       this.questService.registerQuest(questDef);
       const ev = this._nextDomainEvent('quest/registered', 'quest', actorId, commandId, { questId: qId });
-      return this._makeSuccessResult(commandId, [ev], { questId: qId });
+      return this._makeSuccessResult(
+        commandId,
+        [ev],
+        { questId: qId },
+        [
+          {
+            kind: 'quest_delta',
+            globalPartyScope: true,
+            newQuestDefinition: clonedDef,
+            questSnapshotSlice: this.questService.serialize(),
+          },
+        ]
+      );
     }
 
     if (type === 'quest/accept') {
       const questId = String(p.questId || '').trim();
+      let addedDef = null;
       if (p.questDefinition && !this._questDefinitionsById.has(questId)) {
-        this._questDefinitionsById.set(questId, deepCloneJson(p.questDefinition));
+        addedDef = deepCloneJson(p.questDefinition);
+        this._questDefinitionsById.set(questId, addedDef);
         this.questService.registerQuest(p.questDefinition);
       }
       const qRes = this.questService.acceptQuest({
@@ -1054,9 +2020,21 @@ export class HostAuthoritativeSession {
         questId,
       });
       if (!qRes.ok) {
-        return this._makeFailureResult(commandId, qRes.code || 'INVALID_COMMAND', qRes.message);
+        return this._wrapFailure(commandId, qRes.code || 'INVALID_COMMAND', qRes.message);
       }
-      return this._makeSuccessResult(commandId, [...(qRes.events || [])], qRes.data);
+      return this._makeSuccessResult(
+        commandId,
+        [...(qRes.events || [])],
+        qRes.data,
+        [
+          {
+            kind: 'quest_delta',
+            globalPartyScope: true,
+            ...(addedDef ? { newQuestDefinition: addedDef } : {}),
+            questSnapshotSlice: this.questService.serialize(),
+          },
+        ]
+      );
     }
 
     if (type === 'quest/event') {
@@ -1068,26 +2046,79 @@ export class HostAuthoritativeSession {
         payload: isPlainObject(p.eventPayload) ? p.eventPayload : p,
       });
       if (!qRes.ok) {
-        return this._makeFailureResult(commandId, qRes.code || 'INVALID_COMMAND', qRes.message);
+        return this._wrapFailure(commandId, qRes.code || 'INVALID_COMMAND', qRes.message);
       }
-      return this._makeSuccessResult(commandId, [...(qRes.events || [])], qRes.data);
+      return this._makeSuccessResult(
+        commandId,
+        [...(qRes.events || [])],
+        qRes.data,
+        [
+          {
+            kind: 'quest_delta',
+            globalPartyScope: true,
+            questSnapshotSlice: this.questService.serialize(),
+          },
+        ]
+      );
     }
 
     if (type === 'quest/turn_in') {
       const recipientActorId = String(p.recipientActorId || actorId).trim();
+      const questId = String(p.questId || '').trim();
       const qRes = this.questService.turnInAndClaimReward({
         commandId: `q_turnin_${commandId}`,
         actorId: recipientActorId,
-        questId: String(p.questId || '').trim(),
+        questId,
         rewardStageId: p.rewardStageId,
       });
       if (!qRes.ok) {
-        return this._makeFailureResult(commandId, qRes.code || 'INVALID_COMMAND', qRes.message);
+        return this._wrapFailure(commandId, qRes.code || 'INVALID_COMMAND', qRes.message);
       }
-      return this._makeSuccessResult(commandId, [...(qRes.events || [])], qRes.data);
+
+      // Ensure external QuestService instances without internal callback also settle idempotently
+      if (!qRes.idempotentReplay && qRes.data?.rewards) {
+        this._settleQuestRewardsOnHost({
+          questId,
+          rewardStageId: qRes.data.rewardStageId,
+          actorId: recipientActorId,
+          rewards: qRes.data.rewards,
+        });
+      }
+
+      const regionKey = this._getPeerRegionKey(clientId);
+      this.regionSubscriptionManager.recordOperation(regionKey, {
+        kind: 'quest.branch.resolved',
+        entityId: questId,
+        actorId: recipientActorId,
+        gameSeconds: this._getSafeWorldClockSeconds(),
+        payload: {
+          questId,
+          rewardStageId: qRes.data?.rewardStageId || 'final',
+          status: qRes.data?.status || 'COMPLETED',
+        },
+      });
+
+      return this._makeSuccessResult(
+        commandId,
+        [...(qRes.events || [])],
+        qRes.data,
+        [
+          {
+            kind: 'quest_delta',
+            globalPartyScope: true,
+            questSnapshotSlice: this.questService.serialize(),
+            balancesCp: {
+              [recipientActorId]: this._exportSingleActorBalanceCp(recipientActorId),
+            },
+            actorInventories: {
+              [recipientActorId]: this._exportSingleActorInventorySlice(recipientActorId),
+            },
+          },
+        ]
+      );
     }
 
-    // 10. Authoritative Turn-Based Co-op Combat (start, move, action, end_turn) via CombatService
+    // 11. Authoritative Turn-Based Co-op Combat
     if (type === 'combat/start') {
       const encounterId = String(p.encounterId || 'enc_coop_01').trim();
       const enemySpecs = Array.isArray(p.enemies) ? p.enemies : [];
@@ -1098,11 +2129,13 @@ export class HostAuthoritativeSession {
       );
       for (let idx = 0; idx < sortedSnapshots.length; idx += 1) {
         const snap = sortedSnapshots[idx];
+        const proj = this._sessionProjectionByPeerId.get(snap.peerId);
+        const sessionLevel = proj ? proj.effectiveSessionLevel : 4;
         const unit = createCharacter({
           id: snap.actorId,
           name: snap.actorId,
           classId: 'wizard',
-          level: 4,
+          level: sessionLevel,
           faction: 'party',
           isPlayer: true,
         });
@@ -1151,7 +2184,18 @@ export class HostAuthoritativeSession {
         activeCombatantId: this._combatSummary.activeCombatantId,
         initiativeOrder: [...this._combatSummary.initiativeOrder],
       });
-      return this._makeSuccessResult(commandId, [ev], deepCloneJson(this._combatSummary));
+      return this._makeSuccessResult(
+        commandId,
+        [ev],
+        deepCloneJson(this._combatSummary),
+        [
+          {
+            kind: 'combat_delta',
+            regionKey: this._getPeerRegionKey(clientId),
+            combatSummary: deepCloneJson(this._combatSummary),
+          },
+        ]
+      );
     }
 
     if (type === 'combat/move') {
@@ -1162,9 +2206,8 @@ export class HostAuthoritativeSession {
         floorId: p.floorId,
       });
       if (!moveRes.ok) {
-        return this._makeFailureResult(commandId, moveRes.code || 'BLOCKED', moveRes.reason);
+        return this._wrapFailure(commandId, moveRes.code || 'BLOCKED', moveRes.reason);
       }
-      // Sync authoritative combat movement back to PeerActorSnapshot
       for (const snap of this._actorSnapshotsByPeerId.values()) {
         if (snap.actorId === actorId) {
           snap.position = { ...moveRes.position };
@@ -1172,10 +2215,21 @@ export class HostAuthoritativeSession {
         }
       }
       this._syncCombatEngineToSummary(this._combatSummary.encounterId);
-      return this._makeSuccessResult(commandId, [...(moveRes.events || [])], {
-        moveResult: moveRes,
-        combat: deepCloneJson(this._combatSummary),
-      });
+      return this._makeSuccessResult(
+        commandId,
+        [...(moveRes.events || [])],
+        {
+          moveResult: moveRes,
+          combat: deepCloneJson(this._combatSummary),
+        },
+        [
+          {
+            kind: 'combat_delta',
+            regionKey: this._getPeerRegionKey(clientId),
+            combatSummary: deepCloneJson(this._combatSummary),
+          },
+        ]
+      );
     }
 
     if (type === 'combat/action') {
@@ -1188,39 +2242,52 @@ export class HostAuthoritativeSession {
         targetPoint: p.targetPoint,
       });
       if (!actRes.ok) {
-        return this._makeFailureResult(commandId, actRes.code || 'BLOCKED', actRes.reason);
+        return this._wrapFailure(commandId, actRes.code || 'BLOCKED', actRes.reason);
       }
 
-      // Forward any combat/unit_defeated events directly into authoritative QuestService!
       const questEvents = [];
       for (const ev of actRes.events || []) {
         if (ev.type === 'combat/unit_defeated') {
-          const qApply = this.questService.applyEvent({
+          const qApply = this.questService.applyEvent?.({
             eventId: ev.eventId,
             type: 'combat/unit_defeated',
             actorId,
             payload: ev.payload,
           });
-          if (qApply.ok && Array.isArray(qApply.events)) {
+          if (qApply?.ok && Array.isArray(qApply.events)) {
             questEvents.push(...qApply.events);
           }
         }
       }
 
       this._syncCombatEngineToSummary(this._combatSummary.encounterId);
-      return this._makeSuccessResult(commandId, [...(actRes.events || []), ...questEvents], {
-        actionResult: actRes,
-        combat: deepCloneJson(this._combatSummary),
-      });
+      return this._makeSuccessResult(
+        commandId,
+        [...(actRes.events || []), ...questEvents],
+        {
+          actionResult: actRes,
+          combat: deepCloneJson(this._combatSummary),
+        },
+        [
+          {
+            kind: 'combat_delta',
+            regionKey: this._getPeerRegionKey(clientId),
+            combatSummary: deepCloneJson(this._combatSummary),
+            ...(questEvents.length > 0 && typeof this.questService?.serialize === 'function'
+              ? { questSnapshotSlice: this.questService.serialize() }
+              : {}),
+          },
+        ]
+      );
     }
 
     if (type === 'combat/end_turn') {
       if (!this.combatService.engine.inCombat) {
-        return this._makeFailureResult(commandId, 'BLOCKED', 'Not currently in combat');
+        return this._wrapFailure(commandId, 'BLOCKED', 'Not currently in combat');
       }
       const active = this.combatService.engine.getActiveCombatant();
       if (active && active.id !== actorId && p.allowHostOverride !== true) {
-        return this._makeFailureResult(
+        return this._wrapFailure(
           commandId,
           'UNAUTHORIZED_ACTOR',
           `Cannot end turn of "${active.id}" from "${actorId}"`
@@ -1228,7 +2295,6 @@ export class HostAuthoritativeSession {
       }
 
       let snap = this.combatService.endTurn();
-      // Automatically step past AI enemy turns deterministically on Host until a living player turn or victory
       let safety = 0;
       while (this.combatService.engine.inCombat && safety < 16) {
         const cur = this.combatService.engine.getActiveCombatant();
@@ -1237,11 +2303,12 @@ export class HostAuthoritativeSession {
         safety += 1;
       }
 
-      // Advance authoritative WorldClock by 6s whenever combat round increments
       const prevRound = this._combatSummary.round || 1;
       this._syncCombatEngineToSummary(this._combatSummary.encounterId);
+      let clockUpdated = false;
       if (this._combatSummary.round > prevRound) {
         this.worldClock.advanceBy((this._combatSummary.round - prevRound) * 6, 'combat');
+        clockUpdated = true;
       }
 
       const ev = this._nextDomainEvent('combat/turn_advanced', 'combat', actorId, commandId, {
@@ -1249,10 +2316,22 @@ export class HostAuthoritativeSession {
         inCombat: snap.inCombat,
         activeCombatantId: snap.activeCombatantId,
       });
-      return this._makeSuccessResult(commandId, [ev], deepCloneJson(this._combatSummary));
+      return this._makeSuccessResult(
+        commandId,
+        [ev],
+        deepCloneJson(this._combatSummary),
+        [
+          {
+            kind: 'combat_delta',
+            regionKey: this._getPeerRegionKey(clientId),
+            combatSummary: deepCloneJson(this._combatSummary),
+            ...(clockUpdated ? { worldClockState: this._getSafeWorldClockState() } : {}),
+          },
+        ]
+      );
     }
 
-    return this._makeFailureResult(commandId, 'UNSUPPORTED_COMMAND', `Unsupported command type "${type}"`);
+    return this._wrapFailure(commandId, 'UNSUPPORTED_COMMAND', `Unsupported command type "${type}"`);
   }
 
   _syncCombatEngineToSummary(encounterId = 'enc_coop_01') {
@@ -1307,23 +2386,27 @@ export class HostAuthoritativeSession {
   }
 
   /* ==========================================================================
-   * Canonical Authoritative Domain Summary, Snapshot Bundle & SHA-256 State Hash
+   * Canonical Authoritative Domain Summary, Incremental DeltaSyncFrame & Hash
    * ======================================================================== */
 
   getAuthoritativeStateSummary() {
-    const economySnap = this.economyLedger.serialize();
     const balancesCpByActor = {};
-    for (const acc of economySnap.accounts) {
-      balancesCpByActor[acc.actorId] = acc.balanceCp;
+    if (typeof this.economyLedger?.serialize === 'function') {
+      const economySnap = this.economyLedger.serialize();
+      for (const acc of economySnap.accounts || []) {
+        balancesCpByActor[acc.actorId] = acc.balanceCp;
+      }
     }
 
-    const invSnap = this.inventoryService.serialize();
     const inventoriesByActor = {};
-    for (const actorId of Object.keys(invSnap.actors).sort()) {
-      const items = [...invSnap.actors[actorId].items]
-        .map((it) => ({ id: it.id, quantity: it.quantity }))
-        .sort((a, b) => a.id.localeCompare(b.id) || a.quantity - b.quantity);
-      inventoriesByActor[actorId] = items;
+    if (typeof this.inventoryService?.serialize === 'function') {
+      const invSnap = this.inventoryService.serialize();
+      for (const actorId of Object.keys(invSnap.actors || {}).sort()) {
+        const items = [...invSnap.actors[actorId].items]
+          .map((it) => ({ id: it.id, quantity: it.quantity }))
+          .sort((a, b) => a.id.localeCompare(b.id) || a.quantity - b.quantity);
+        inventoriesByActor[actorId] = items;
+      }
     }
 
     const lootDrops = {};
@@ -1337,16 +2420,20 @@ export class HostAuthoritativeSession {
       };
     }
 
-    const questSnap = this.questService.serialize();
     const questsSummary = {};
-    for (const qId of Object.keys(questSnap.quests).sort()) {
-      const q = questSnap.quests[qId];
-      questsSummary[qId] = {
-        status: q.status,
-        currentStageId: q.currentStageId,
-        completedStageIds: [...(q.completedStageIds || [])].sort(),
-        claimedRewardStageIds: [...(q.claimedRewardStageIds || [])].sort(),
-      };
+    let worldFlags = {};
+    if (typeof this.questService?.serialize === 'function') {
+      const questSnap = this.questService.serialize();
+      for (const qId of Object.keys(questSnap.quests || {}).sort()) {
+        const q = questSnap.quests[qId];
+        questsSummary[qId] = {
+          status: q.status,
+          currentStageId: q.currentStageId,
+          completedStageIds: [...(q.completedStageIds || [])].sort(),
+          claimedRewardStageIds: [...(q.claimedRewardStageIds || [])].sort(),
+        };
+      }
+      worldFlags = { ...(questSnap.worldFlags || {}) };
     }
 
     const peerPositions = {};
@@ -1365,12 +2452,12 @@ export class HostAuthoritativeSession {
     return {
       roomId: this._roomId,
       serverRevision: this._serverRevision,
-      worldClockSeconds: roundDeterministic(this.worldClock.getTotalGameSeconds(), 4),
+      worldClockSeconds: this._getSafeWorldClockSeconds(),
       balancesCpByActor,
       inventoriesByActor,
       lootDrops,
       quests: questsSummary,
-      worldFlags: { ...questSnap.worldFlags },
+      worldFlags,
       combat: deepCloneJson(this._combatSummary),
       peerPositions,
     };
@@ -1380,15 +2467,46 @@ export class HostAuthoritativeSession {
     return computeCanonicalStateHash(this.getAuthoritativeStateSummary());
   }
 
-  _exportFullDomainReplicationBundle() {
+  /**
+   * Builds a scoped one-time bootstrap checkpoint for a newly joining or checkpoint-recovering peer.
+   * Strictly excludes private stashes, @internal hiddenFortune, unrevealed secret encounters,
+   * and loot drops located outside the peer's subscribed regions.
+   */
+  _buildScopedBootstrapCheckpointForPeer(targetPeerId) {
+    const regionCheckpoints = this.regionSubscriptionManager.exportInitialCheckpointsForPeer(targetPeerId);
+    const subscribedDrops = [];
+    for (const d of this._worldLootDrops.values()) {
+      if (!d.regionKey || this.regionSubscriptionManager.isPeerSubscribed(targetPeerId, d.regionKey)) {
+        const copy = deepCloneJson(d);
+        subscribedDrops.push(copy);
+      }
+    }
+
+    const balancesCpByActor = {};
+    if (typeof this.economyLedger?.serialize === 'function') {
+      const ecoSnap = this.economyLedger.serialize();
+      for (const acc of ecoSnap.accounts || []) {
+        balancesCpByActor[acc.actorId] = acc.balanceCp;
+      }
+    }
+
+    const actorsInventory = {};
+    if (typeof this.inventoryService?.serialize === 'function') {
+      const invSnap = this.inventoryService.serialize();
+      for (const [aId, slice] of Object.entries(invSnap.actors || {})) {
+        actorsInventory[aId] = deepCloneJson(slice);
+      }
+    }
+
     return {
       serverRevision: this._serverRevision,
-      worldClockState: deepCloneJson(this.worldClock.getState()),
-      economySnapshot: this.economyLedger.serialize(),
-      inventorySnapshot: this.inventoryService.serialize(),
+      worldClockState: this._getSafeWorldClockState(),
+      regionCheckpoints,
+      balancesCpByActor,
+      actorsInventory,
       questDefinitions: Array.from(this._questDefinitionsById.values()).map((q) => deepCloneJson(q)),
-      questSnapshot: this.questService.serialize(),
-      worldLootDrops: Array.from(this._worldLootDrops.values()).map((d) => deepCloneJson(d)),
+      questSnapshot: typeof this.questService?.serialize === 'function' ? this.questService.serialize() : null,
+      worldLootDrops: subscribedDrops,
       combatSummary: deepCloneJson(this._combatSummary),
       peersIdentity: Array.from(this._peersById.values()).map((p) => ({ ...p })),
       actorSnapshots: Array.from(this._actorSnapshotsByPeerId.values()).map((s) => deepCloneJson(s)),
@@ -1396,113 +2514,424 @@ export class HostAuthoritativeSession {
     };
   }
 
-  _applyFullDomainReplicationBundleOnClient(bundle) {
-    if (!isPlainObject(bundle)) return;
-    if (Number.isInteger(bundle.serverRevision) && bundle.serverRevision < this._serverRevision) {
+  _applyScopedBootstrapCheckpointOnClient(bootstrap) {
+    if (!isPlainObject(bootstrap)) return;
+    if (Number.isInteger(bootstrap.serverRevision) && bootstrap.serverRevision < this._serverRevision) {
       return;
     }
 
-    if (isPlainObject(bundle.worldClockState)) {
-      this.worldClock.restoreState(bundle.worldClockState);
+    if (isPlainObject(bootstrap.worldClockState) && typeof this.worldClock?.restoreState === 'function') {
+      this.worldClock.restoreState(bootstrap.worldClockState);
     }
-    if (isPlainObject(bundle.economySnapshot)) {
-      this.economyLedger.restore(bundle.economySnapshot);
+    if (Array.isArray(bootstrap.regionCheckpoints) && bootstrap.regionCheckpoints.length > 0) {
+      this.regionSubscriptionManager.applyClientRegionReplication({
+        checkpoints: bootstrap.regionCheckpoints,
+      });
     }
-    if (isPlainObject(bundle.inventorySnapshot)) {
-      this.inventoryService.restore(bundle.inventorySnapshot);
+    if (isPlainObject(bootstrap.balancesCpByActor)) {
+      this._mergeAccountBalancesOnClient(bootstrap.balancesCpByActor);
     }
-    if (Array.isArray(bundle.questDefinitions)) {
-      for (const qDef of bundle.questDefinitions) {
+    if (isPlainObject(bootstrap.actorsInventory)) {
+      this._mergeActorInventoriesOnClient(bootstrap.actorsInventory, true);
+    }
+    if (Array.isArray(bootstrap.questDefinitions)) {
+      for (const qDef of bootstrap.questDefinitions) {
         if (qDef && (qDef.id || qDef.questId)) {
           this._questDefinitionsById.set(String(qDef.id || qDef.questId), deepCloneJson(qDef));
-          this.questService.registerQuest(qDef);
+          this.questService.registerQuest?.(qDef);
         }
       }
     }
-    if (isPlainObject(bundle.questSnapshot)) {
-      this.questService.restore(bundle.questSnapshot);
+    if (isPlainObject(bootstrap.questSnapshot) && typeof this.questService?.restore === 'function') {
+      this.questService.restore(bootstrap.questSnapshot);
     }
-    if (Array.isArray(bundle.worldLootDrops)) {
+    if (Array.isArray(bootstrap.worldLootDrops)) {
       this._worldLootDrops.clear();
-      for (const d of bundle.worldLootDrops) {
+      for (const d of bootstrap.worldLootDrops) {
         this._worldLootDrops.set(d.dropId, deepCloneJson(d));
       }
     }
-    if (isPlainObject(bundle.combatSummary)) {
-      this._combatSummary = deepCloneJson(bundle.combatSummary);
+    if (isPlainObject(bootstrap.combatSummary)) {
+      this._combatSummary = deepCloneJson(bootstrap.combatSummary);
     }
-    if (Array.isArray(bundle.peersIdentity)) {
+    if (Array.isArray(bootstrap.peersIdentity)) {
       this._peersById.clear();
-      for (const p of bundle.peersIdentity) {
+      for (const p of bootstrap.peersIdentity) {
         this._peersById.set(p.peerId, { ...p });
       }
     }
-    if (Array.isArray(bundle.actorSnapshots)) {
+    if (Array.isArray(bootstrap.actorSnapshots)) {
       this._actorSnapshotsByPeerId.clear();
-      for (const s of bundle.actorSnapshots) {
+      for (const s of bootstrap.actorSnapshots) {
         this._actorSnapshotsByPeerId.set(s.peerId, deepCloneJson(s));
       }
     }
-    if (isPlainObject(bundle.ackedCommandSeqByPeer)) {
-      this._ackedCommandSeqByPeer = { ...bundle.ackedCommandSeqByPeer };
+    if (isPlainObject(bootstrap.ackedCommandSeqByPeer)) {
+      this._ackedCommandSeqByPeer = { ...bootstrap.ackedCommandSeqByPeer };
     }
-    if (Number.isInteger(bundle.serverRevision)) {
-      this._serverRevision = bundle.serverRevision;
-      this._lastAckedServerRevision = Math.max(this._lastAckedServerRevision, bundle.serverRevision);
+    if (Number.isInteger(bootstrap.serverRevision)) {
+      this._serverRevision = bootstrap.serverRevision;
+      this._lastAckedServerRevision = Math.max(this._lastAckedServerRevision, bootstrap.serverRevision);
     }
   }
 
-  _buildAuthoritativeSyncFrame(events = []) {
+  _mergeAccountBalancesOnClient(balancesCpMap) {
+    if (!isPlainObject(balancesCpMap) || typeof this.economyLedger?.initializeAccount !== 'function') return;
+    for (const [actorId, cp] of Object.entries(balancesCpMap)) {
+      if (isNonEmptyString(actorId) && Number.isInteger(cp) && cp >= 0) {
+        this.economyLedger.initializeAccount(actorId, { balanceCp: cp, overwrite: true });
+      }
+    }
+  }
+
+  _mergeActorInventoriesOnClient(actorSlicesMap, replaceAll = false) {
+    if (!isPlainObject(actorSlicesMap) || typeof this.inventoryService?.serialize !== 'function') return;
+    const current = this.inventoryService.serialize();
+    const nextActors = replaceAll ? {} : { ...(current.actors || {}) };
+    for (const [actorId, slice] of Object.entries(actorSlicesMap)) {
+      if (isNonEmptyString(actorId) && isPlainObject(slice) && Array.isArray(slice.items)) {
+        nextActors[actorId] = deepCloneJson(slice);
+      }
+    }
+    this.inventoryService.restore({
+      ...current,
+      actors: nextActors,
+    });
+  }
+
+  _applyIncrementalMutationsOnClient(mutations = []) {
+    if (!Array.isArray(mutations) || mutations.length === 0) return;
+    for (let i = 0; i < mutations.length; i += 1) {
+      const m = mutations[i];
+      if (!isPlainObject(m)) continue;
+
+      if (m.kind === 'peer_joined' && isPlainObject(m.peerIdentity)) {
+        this._peersById.set(m.peerIdentity.peerId, { ...m.peerIdentity });
+        if (isPlainObject(m.actorSnapshot)) {
+          this._actorSnapshotsByPeerId.set(m.peerIdentity.peerId, deepCloneJson(m.actorSnapshot));
+        }
+        if (isPlainObject(m.balancesCp)) {
+          this._mergeAccountBalancesOnClient(m.balancesCp);
+        }
+        if (isPlainObject(m.actorInventories)) {
+          this._mergeActorInventoriesOnClient(m.actorInventories, false);
+        }
+        continue;
+      }
+
+      if (m.kind === 'peer_left' && isNonEmptyString(m.peerId)) {
+        if (m.preserved) {
+          const existing = this._peersById.get(m.peerId);
+          if (existing) existing.connected = false;
+        } else {
+          this._peersById.delete(m.peerId);
+          this._actorSnapshotsByPeerId.delete(m.peerId);
+        }
+        continue;
+      }
+
+      if (m.kind === 'peer_reconnected' && isNonEmptyString(m.peerId)) {
+        const existing = this._peersById.get(m.peerId);
+        if (existing) existing.connected = true;
+        continue;
+      }
+
+      if (m.kind === 'actor_pose' && isNonEmptyString(m.peerId) && isPlainObject(m.snapshot)) {
+        this._actorSnapshotsByPeerId.set(m.peerId, deepCloneJson(m.snapshot));
+        continue;
+      }
+
+      if (m.kind === 'peer_appearance' && isNonEmptyString(m.peerId)) {
+        const peer = this._peersById.get(m.peerId);
+        const snap = this._actorSnapshotsByPeerId.get(m.peerId);
+        if (peer) {
+          if (isNonEmptyString(m.appearanceHash)) peer.appearanceHash = m.appearanceHash;
+          if (Number.isInteger(m.equipmentRevision)) peer.equipmentRevision = m.equipmentRevision;
+        }
+        if (snap) {
+          if (isNonEmptyString(m.appearanceHash)) snap.appearanceHash = m.appearanceHash;
+          if (Number.isInteger(m.equipmentRevision)) snap.equipmentRevision = m.equipmentRevision;
+        }
+        continue;
+      }
+
+      if (m.kind === 'clock_state' && isPlainObject(m.worldClockState)) {
+        this.worldClock.restoreState?.(m.worldClockState);
+        continue;
+      }
+
+      if (m.kind === 'loot_delta' && isPlainObject(m.drop)) {
+        this._worldLootDrops.set(m.drop.dropId, deepCloneJson(m.drop));
+        if (isPlainObject(m.actorInventories)) {
+          this._mergeActorInventoriesOnClient(m.actorInventories, false);
+        }
+        if (isPlainObject(m.questSnapshotSlice)) {
+          this.questService.restore?.(m.questSnapshotSlice);
+        }
+        continue;
+      }
+
+      if (m.kind === 'ledger_inventory_delta') {
+        if (isPlainObject(m.balancesCp)) {
+          this._mergeAccountBalancesOnClient(m.balancesCp);
+        }
+        if (isPlainObject(m.actorInventories)) {
+          this._mergeActorInventoriesOnClient(m.actorInventories, false);
+        }
+        continue;
+      }
+
+      if (m.kind === 'quest_delta') {
+        if (isPlainObject(m.newQuestDefinition)) {
+          const qId = String(m.newQuestDefinition.id || m.newQuestDefinition.questId);
+          this._questDefinitionsById.set(qId, deepCloneJson(m.newQuestDefinition));
+          this.questService.registerQuest?.(m.newQuestDefinition);
+        }
+        if (isPlainObject(m.questSnapshotSlice)) {
+          this.questService.restore?.(m.questSnapshotSlice);
+        }
+        if (isPlainObject(m.balancesCp)) {
+          this._mergeAccountBalancesOnClient(m.balancesCp);
+        }
+        if (isPlainObject(m.actorInventories)) {
+          this._mergeActorInventoriesOnClient(m.actorInventories, false);
+        }
+        continue;
+      }
+
+      if (m.kind === 'combat_delta' && isPlainObject(m.combatSummary)) {
+        this._combatSummary = deepCloneJson(m.combatSummary);
+        if (isPlainObject(m.worldClockState)) {
+          this.worldClock.restoreState?.(m.worldClockState);
+        }
+        if (isPlainObject(m.questSnapshotSlice)) {
+          this.questService.restore?.(m.questSnapshotSlice);
+        }
+      }
+    }
+  }
+
+  _collectAppearanceDiffs() {
+    const diffs = [];
+    for (const [peerId, snap] of this._actorSnapshotsByPeerId.entries()) {
+      const fallbackIds = Array.isArray(snap.visualFallbackAssetIds) ? snap.visualFallbackAssetIds : [];
+      const fallbackKey = fallbackIds.join(',');
+      const prev = this._lastBroadcastAppearanceByPeer.get(peerId);
+      if (
+        !prev ||
+        prev.appearanceHash !== snap.appearanceHash ||
+        prev.equipmentRevision !== snap.equipmentRevision ||
+        prev.fallbackKey !== fallbackKey
+      ) {
+        this._lastBroadcastAppearanceByPeer.set(peerId, {
+          appearanceHash: snap.appearanceHash,
+          equipmentRevision: snap.equipmentRevision,
+          fallbackKey,
+        });
+        diffs.push({
+          peerId,
+          actorId: snap.actorId,
+          appearanceHash: snap.appearanceHash,
+          equipmentRevision: snap.equipmentRevision,
+          ...(fallbackIds.length > 0 ? { visualFallbackAssetIds: [...fallbackIds] } : {}),
+        });
+      }
+    }
+    return diffs;
+  }
+
+  /**
+   * Builds an authoritative incremental sync frame (P0-3: ZERO _exportFullDomainReplicationBundle()!).
+   */
+  _buildAuthoritativeSyncFrame(events = [], options = {}) {
     this._frameSeq += 1;
     const hostTimeSec = roundDeterministic((Date.now() - this._hostStartRealMs) / 1000, 4);
+    const worldClockSeconds = this._getSafeWorldClockSeconds();
     const peers = Array.from(this._actorSnapshotsByPeerId.values())
       .sort((a, b) => a.peerId.localeCompare(b.peerId))
       .map((s) => deepCloneJson(s));
     const stateHash = this.computeAuthoritativeStateHash();
 
-    return {
+    const allPatches = this.regionSubscriptionManager.flushPendingPatches();
+    const appearanceDiffs = this._collectAppearanceDiffs();
+    const deltaSyncFrame = this.regionSubscriptionManager.buildDeltaSyncFrame({
+      frameSeq: this._frameSeq,
+      worldId: this._worldDescriptor.worldId,
+      hostTimeSec,
+      worldClockSeconds,
+      patches: allPatches,
+      ackedCommandSeqByPeer: this._ackedCommandSeqByPeer,
+    });
+
+    const baseFrame = {
       frameSeq: this._frameSeq,
       hostTimeSec,
-      worldClockSeconds: roundDeterministic(this.worldClock.getTotalGameSeconds(), 4),
+      worldClockSeconds,
       stateHash,
       peers,
       ackedCommandSeqByPeer: { ...this._ackedCommandSeqByPeer },
       events: deepCloneJson(events),
       serverRevision: this._serverRevision,
-      domainBundle: this._exportFullDomainReplicationBundle(),
+      omitsFullDomainBundle: true,
+      regionPatches: allPatches,
+      deltaSyncFrame,
+      ...(appearanceDiffs.length > 0 ? { appearanceDiffs } : {}),
+      ...(options.regionScopedEventKey ? { _regionScopedEventKey: options.regionScopedEventKey } : {}),
+      worldDescriptor: this._worldDescriptor,
+      protocolCapabilities: this._protocolCapabilities,
     };
+
+    return { baseFrame, allPatches };
   }
 
-  _broadcastSyncFrameFromHost(syncFrame) {
-    if (this._role !== 'host') return;
-    this.transport.send(
-      {
-        wireType: WIRE_MESSAGE_TYPES.PEER_SYNC_FRAME,
-        roomId: this._roomId,
-        hostPeerId: this._localPeerId,
-        frame: syncFrame,
-      },
-      {
-        channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
-        targetPeerId: '*',
+  _filterMutationsForPeer(peerId, mutations = []) {
+    if (!Array.isArray(mutations) || mutations.length === 0) return [];
+    const filtered = [];
+    for (let i = 0; i < mutations.length; i += 1) {
+      const m = mutations[i];
+      if (!isPlainObject(m)) continue;
+      if (m.globalPartyScope === true || !m.regionKey) {
+        filtered.push(deepCloneJson(m));
+      } else if (this.regionSubscriptionManager.isPeerSubscribed(peerId, m.regionKey)) {
+        filtered.push(deepCloneJson(m));
       }
-    );
+    }
+    return filtered;
   }
 
-  _appendRevisionDeltaLog(revision, frameSeq, commandId, events) {
+  _scopeSyncFrameForPeer(baseFrame, allPatches, mutations, targetPeerId) {
+    const peerPatches = this.regionSubscriptionManager.filterPatchesForPeer(targetPeerId, allPatches);
+    const peerMutations = this._filterMutationsForPeer(targetPeerId, mutations);
+    const peerDeltaFrame = this.regionSubscriptionManager.buildDeltaSyncFrame({
+      frameSeq: baseFrame.frameSeq,
+      worldId: this._worldDescriptor.worldId,
+      hostTimeSec: baseFrame.hostTimeSec,
+      worldClockSeconds: baseFrame.worldClockSeconds,
+      patches: allPatches,
+      ackedCommandSeqByPeer: baseFrame.ackedCommandSeqByPeer,
+      targetPeerId,
+    });
+
+    let scopedEvents = baseFrame.events;
+    if (
+      baseFrame._regionScopedEventKey &&
+      !this.regionSubscriptionManager.isPeerSubscribed(targetPeerId, baseFrame._regionScopedEventKey)
+    ) {
+      scopedEvents = [];
+    }
+
+    const out = {
+      frameSeq: baseFrame.frameSeq,
+      hostTimeSec: baseFrame.hostTimeSec,
+      worldClockSeconds: baseFrame.worldClockSeconds,
+      stateHash: baseFrame.stateHash,
+      peers: baseFrame.peers,
+      ackedCommandSeqByPeer: { ...baseFrame.ackedCommandSeqByPeer },
+      events: scopedEvents,
+      serverRevision: baseFrame.serverRevision,
+      omitsFullDomainBundle: true,
+      regionPatches: peerPatches,
+      deltaSyncFrame: peerDeltaFrame,
+      ...(baseFrame.appearanceDiffs ? { appearanceDiffs: baseFrame.appearanceDiffs } : {}),
+      ...(peerMutations.length > 0 ? { incrementalMutations: peerMutations } : {}),
+      worldDescriptor: this._worldDescriptor,
+      protocolCapabilities: this._protocolCapabilities,
+    };
+    return out;
+  }
+
+  _nextOutboundPeerStreamSeq(peerId) {
+    const next = (this._outboundStreamSeqByPeer.get(peerId) || 0) + 1;
+    this._outboundStreamSeqByPeer.set(peerId, next);
+    return next;
+  }
+
+  _flushCommandResolvesUpToRevision() {
+    if (this._pendingCommandResolvesAwaitingRevision.length === 0) return;
+    const remaining = [];
+    for (let i = 0; i < this._pendingCommandResolvesAwaitingRevision.length; i += 1) {
+      const item = this._pendingCommandResolvesAwaitingRevision[i];
+      if (this._serverRevision >= item.requiredRevision) {
+        item.resolve(item.result);
+      } else {
+        remaining.push(item);
+      }
+    }
+    this._pendingCommandResolvesAwaitingRevision = remaining;
+  }
+
+  _broadcastSyncFrameFromHost(baseFrame, allPatches = [], mutations = [], excludePeerId = null) {
+    if (this._role !== 'host') return;
+    for (const [peerId, peer] of this._peersById.entries()) {
+      if (peerId === this._localPeerId || peerId === excludePeerId || !peer.connected) continue;
+      const peerScopedFrame = this._scopeSyncFrameForPeer(baseFrame, allPatches, mutations, peerId);
+      const peerStreamSeq = this._nextOutboundPeerStreamSeq(peerId);
+      this.transport.send(
+        {
+          wireType: WIRE_MESSAGE_TYPES.PEER_SYNC_FRAME,
+          roomId: this._roomId,
+          hostPeerId: this._localPeerId,
+          peerStreamSeq,
+          frame: peerScopedFrame,
+        },
+        {
+          channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
+          targetPeerId: peerId,
+        }
+      );
+    }
+  }
+
+  _applyIncomingSyncFrameOnClient(frame) {
+    if (!isPlainObject(frame)) return;
+    if (Array.isArray(frame.regionPatches) && frame.regionPatches.length > 0) {
+      this.regionSubscriptionManager.applyClientRegionReplication({
+        patches: frame.regionPatches,
+      });
+    }
+    if (Array.isArray(frame.incrementalMutations) && frame.incrementalMutations.length > 0) {
+      this._applyIncrementalMutationsOnClient(frame.incrementalMutations);
+    }
+    if (Array.isArray(frame.peers)) {
+      for (let i = 0; i < frame.peers.length; i += 1) {
+        const snap = frame.peers[i];
+        if (snap && isNonEmptyString(snap.peerId)) {
+          this._actorSnapshotsByPeerId.set(snap.peerId, deepCloneJson(snap));
+        }
+      }
+    }
+    if (isPlainObject(frame.ackedCommandSeqByPeer)) {
+      this._ackedCommandSeqByPeer = { ...frame.ackedCommandSeqByPeer };
+    }
+    if (typeof frame.worldClockSeconds === 'number' && typeof this.worldClock?.getTotalGameSeconds === 'function') {
+      const curSec = this.worldClock.getTotalGameSeconds();
+      if (frame.worldClockSeconds > curSec) {
+        this.worldClock.advanceBy(frame.worldClockSeconds - curSec, 'exploration');
+      }
+    }
+    if (Number.isInteger(frame.serverRevision) && frame.serverRevision >= this._serverRevision) {
+      this._serverRevision = frame.serverRevision;
+      this._lastAckedServerRevision = Math.max(this._lastAckedServerRevision, frame.serverRevision);
+    }
+    this._emitSyncFrame(frame);
+    this._flushCommandResolvesUpToRevision();
+  }
+
+  _appendRevisionDeltaLog(revision, frameSeq, commandId, events, mutations = []) {
     this._revisionDeltaLog.push({
       revision,
       frameSeq,
       commandId,
       events: deepCloneJson(events),
+      mutations: deepCloneJson(mutations),
     });
-    if (this._revisionDeltaLog.length > 512) {
+    while (this._revisionDeltaLog.length > this._maxRevisionDeltaLogEntries) {
       this._revisionDeltaLog.shift();
     }
   }
 
   /* ==========================================================================
-   * Wire Packet Dispatch & Automatic Disconnect/Rejoin Recovery
+   * Wire Packet Dispatch, WorldJoinHandshake & ReconnectCatchupEnvelope
    * ======================================================================== */
 
   _handleTransportPacket(pkt) {
@@ -1522,25 +2951,61 @@ export class HostAuthoritativeSession {
         this._handleClientLeaveOrDropOnHost(pkt.peerId || pkt.fromPeerId, pkt.preserveSession === true);
         return;
       }
+      if (pkt.wireType === WIRE_MESSAGE_TYPES.REGION_SUBSCRIPTION_UPDATE) {
+        const peerId = String(pkt.peerId || pkt.fromPeerId || '').trim();
+        if (peerId && isPlainObject(pkt.regionKey)) {
+          if (pkt.action === 'watch_party') {
+            this.regionSubscriptionManager.watchPartyRegion(peerId, pkt.regionKey);
+          } else if (pkt.action === 'unwatch_party') {
+            this.regionSubscriptionManager.unwatchPartyRegion(peerId, pkt.regionKey);
+          } else {
+            this.regionSubscriptionManager.setPeerActiveRegion(peerId, pkt.regionKey);
+          }
+        }
+        return;
+      }
+      if (pkt.wireType === WIRE_MESSAGE_TYPES.TRAVEL_RECEIPT_ACK) {
+        if (isNonEmptyString(pkt.passportId) && Number.isInteger(pkt.sequence)) {
+          this.travelReceiptLedger.ackReceipt(pkt.passportId, pkt.sequence);
+        }
+        return;
+      }
+      if (pkt.wireType === WIRE_MESSAGE_TYPES.MOVEMENT_SNAPSHOT) {
+        const peerId = String(pkt.peerId || pkt.fromPeerId || '').trim();
+        const snap = this._actorSnapshotsByPeerId.get(peerId);
+        if (snap && isPlainObject(pkt.position)) {
+          snap.position = {
+            x: roundDeterministic(pkt.position.x ?? snap.position.x, 4),
+            y: roundDeterministic(pkt.position.y ?? snap.position.y, 4),
+            z: roundDeterministic(pkt.position.z ?? snap.position.z, 4),
+          };
+          if (isPlainObject(pkt.rotation)) snap.rotation = { ...pkt.rotation };
+          if (isPlainObject(pkt.velocity)) snap.velocity = { ...pkt.velocity };
+          if (Number.isInteger(pkt.floorId)) snap.floorId = pkt.floorId;
+          if (Number.isInteger(pkt.domainId)) snap.domainId = pkt.domainId;
+          if (isNonEmptyString(pkt.animState)) snap.animState = pkt.animState.trim();
+        }
+        return;
+      }
       if (pkt.wireType === WIRE_MESSAGE_TYPES.COMMAND_SUBMIT && pkt.envelope) {
-        this._adjudicateEnvelopeOnHost(pkt.envelope).then(({ result, syncFrame }) => {
+        this._adjudicateEnvelopeOnHost(pkt.envelope).then(({ result, baseFrame, allPatches, mutations }) => {
+          const senderPeerId = pkt.fromPeerId || pkt.envelope.clientId;
+          if (baseFrame) {
+            this._broadcastSyncFrameFromHost(baseFrame, allPatches, mutations);
+            this._emitSyncFrame(baseFrame);
+          }
           this.transport.send(
             {
               wireType: WIRE_MESSAGE_TYPES.COMMAND_RESULT,
               roomId: this._roomId,
               commandId: pkt.envelope.commandId,
               result,
-              syncFrame: syncFrame || null,
             },
             {
               channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
-              targetPeerId: pkt.fromPeerId || pkt.envelope.clientId,
+              targetPeerId: senderPeerId,
             }
           );
-          if (syncFrame) {
-            this._broadcastSyncFrameFromHost(syncFrame);
-            this._emitSyncFrame(syncFrame);
-          }
         });
         return;
       }
@@ -1548,26 +3013,82 @@ export class HostAuthoritativeSession {
     }
 
     // Client incoming handlers
-    if (pkt.wireType === WIRE_MESSAGE_TYPES.ROOM_JOIN_WELCOME) {
-      this._hostPeerId = pkt.hostPeerId;
-      this._reconnectToken = pkt.reconnectToken;
-      if (pkt.domainBundle) {
-        this._applyFullDomainReplicationBundleOnClient(pkt.domainBundle);
+    if (pkt.wireType === WIRE_MESSAGE_TYPES.ROOM_JOIN_REJECT) {
+      if (isPlainObject(pkt.decision)) {
+        this._lastJoinDecision = pkt.decision;
       }
-      if (pkt.syncFrame) {
-        if (pkt.syncFrame.domainBundle) {
-          this._applyFullDomainReplicationBundleOnClient(pkt.syncFrame.domainBundle);
-        }
-        this._emitSyncFrame(pkt.syncFrame);
-      }
-      this.transport.notifySessionPhase('CONNECTED', 'connected');
-      this._pendingJoinPromise?.resolve();
+      this.transport.notifySessionPhase('FAILED', 'error');
+      const rejectErr = new Error(pkt.message || pkt.reason || 'ROOM_JOIN_REJECTED');
+      rejectErr.code = pkt.code || pkt.reason || 'ROOM_JOIN_REJECTED';
+      rejectErr.decision = pkt.decision || null;
+      this._pendingJoinPromise?.reject(rejectErr);
       return;
     }
 
-    if (pkt.wireType === WIRE_MESSAGE_TYPES.ROOM_JOIN_REJECT) {
-      this.transport.notifySessionPhase('FAILED', 'error');
-      this._pendingJoinPromise?.reject(new Error(pkt.reason || 'ROOM_JOIN_REJECTED'));
+    if (pkt.wireType === WIRE_MESSAGE_TYPES.TRAVEL_RECEIPT_ISSUED && pkt.receipt) {
+      this._applyIncomingTravelReceiptOnClient(pkt.receipt);
+      return;
+    }
+
+    if (pkt.wireType === WIRE_MESSAGE_TYPES.COMMAND_RESULT) {
+      const pending = this._pendingClientCommands.get(pkt.commandId);
+      if (pending) {
+        this._pendingClientCommands.delete(pkt.commandId);
+        clearInterval(pending.retryTimer);
+        clearTimeout(pending.timeoutTimer);
+        const reqRev = pkt.result?.ok && Number.isInteger(pkt.result?.committedRevision)
+          ? pkt.result.committedRevision
+          : 0;
+        if (reqRev <= 0 || this._serverRevision >= reqRev) {
+          pending.resolve(pkt.result);
+        } else {
+          this._pendingCommandResolvesAwaitingRevision.push({
+            requiredRevision: reqRev,
+            result: pkt.result,
+            resolve: pending.resolve,
+            reject: pending.reject,
+          });
+        }
+      }
+      return;
+    }
+
+    if (
+      pkt.wireType === WIRE_MESSAGE_TYPES.ROOM_JOIN_WELCOME ||
+      pkt.wireType === WIRE_MESSAGE_TYPES.ROOM_RECONNECT_BUNDLE ||
+      (pkt.wireType === WIRE_MESSAGE_TYPES.PEER_SYNC_FRAME && pkt.frame)
+    ) {
+      this._processOrderedClientStreamPacket(pkt);
+    }
+  }
+
+  _executeSingleClientStreamPacket(pkt) {
+    if (pkt.wireType === WIRE_MESSAGE_TYPES.ROOM_JOIN_WELCOME) {
+      this._hostPeerId = pkt.hostPeerId;
+      this._reconnectToken = pkt.reconnectToken;
+      if (isPlainObject(pkt.worldDescriptor)) {
+        this._worldDescriptor = pkt.worldDescriptor;
+        this.regionSubscriptionManager.setWorldId(this._worldDescriptor.worldId);
+      }
+      if (isPlainObject(pkt.joinDecision)) {
+        this._lastJoinDecision = pkt.joinDecision;
+      }
+      if (isPlainObject(pkt.departureReceipt)) {
+        this._lastDepartureReceipt = pkt.departureReceipt;
+      }
+      if (isPlainObject(pkt.sessionProjection)) {
+        this._sessionProjectionByPeerId.set(this._localPeerId, pkt.sessionProjection);
+      }
+      if (isPlainObject(pkt.initialBootstrap)) {
+        this._applyScopedBootstrapCheckpointOnClient(pkt.initialBootstrap);
+      }
+      if (pkt.syncFrame) {
+        this._applyIncomingSyncFrameOnClient(pkt.syncFrame);
+      } else {
+        this._flushCommandResolvesUpToRevision();
+      }
+      this.transport.notifySessionPhase('CONNECTED', 'connected');
+      this._pendingJoinPromise?.resolve();
       return;
     }
 
@@ -1576,38 +3097,80 @@ export class HostAuthoritativeSession {
         clearInterval(this._pendingReconnectTimer);
         this._pendingReconnectTimer = null;
       }
-      if (pkt.domainBundle) {
-        this._applyFullDomainReplicationBundleOnClient(pkt.domainBundle);
+      if (isPlainObject(pkt.catchupEnvelope)) {
+        this._lastReconnectCatchupEnvelope = pkt.catchupEnvelope;
+        this.regionSubscriptionManager.applyClientRegionReplication({
+          checkpoints: pkt.catchupEnvelope.checkpoints || [],
+          patches: pkt.catchupEnvelope.trailingPatches || [],
+        });
+      }
+      if (isPlainObject(pkt.scopedPartyCheckpoint)) {
+        this._applyScopedBootstrapCheckpointOnClient(pkt.scopedPartyCheckpoint);
+      }
+      if (Array.isArray(pkt.missedMutations) && pkt.missedMutations.length > 0) {
+        this._applyIncrementalMutationsOnClient(pkt.missedMutations);
+      }
+      if (Array.isArray(pkt.missedTravelReceipts)) {
+        for (let i = 0; i < pkt.missedTravelReceipts.length; i += 1) {
+          this._applyIncomingTravelReceiptOnClient(pkt.missedTravelReceipts[i]);
+        }
       }
       if (pkt.syncFrame) {
-        this._emitSyncFrame(pkt.syncFrame);
+        this._applyIncomingSyncFrameOnClient(pkt.syncFrame);
+      } else {
+        this._flushCommandResolvesUpToRevision();
       }
       this.transport.notifySessionPhase('CONNECTED', 'connected');
       return;
     }
 
-    if (pkt.wireType === WIRE_MESSAGE_TYPES.COMMAND_RESULT) {
-      if (pkt.syncFrame) {
-        if (pkt.syncFrame.domainBundle) {
-          this._applyFullDomainReplicationBundleOnClient(pkt.syncFrame.domainBundle);
-        }
-        this._emitSyncFrame(pkt.syncFrame);
+    if (pkt.wireType === WIRE_MESSAGE_TYPES.PEER_SYNC_FRAME && pkt.frame) {
+      this._applyIncomingSyncFrameOnClient(pkt.frame);
+    }
+  }
+
+  _processOrderedClientStreamPacket(pkt) {
+    const seq = pkt.peerStreamSeq;
+    if (!Number.isInteger(seq)) {
+      this._executeSingleClientStreamPacket(pkt);
+      return;
+    }
+
+    if (pkt.isReconnectBarrier === true) {
+      if (seq < this._expectedPeerStreamSeq) {
+        return;
       }
-      const pending = this._pendingClientCommands.get(pkt.commandId);
-      if (pending) {
-        this._pendingClientCommands.delete(pkt.commandId);
-        clearInterval(pending.retryTimer);
-        clearTimeout(pending.timeoutTimer);
-        pending.resolve(pkt.result);
+      for (const heldSeq of Array.from(this._inboundStreamHoldback.keys())) {
+        if (heldSeq <= seq) {
+          this._inboundStreamHoldback.delete(heldSeq);
+        }
+      }
+      this._executeSingleClientStreamPacket(pkt);
+      this._expectedPeerStreamSeq = seq + 1;
+      while (this._inboundStreamHoldback.has(this._expectedPeerStreamSeq)) {
+        const nextPkt = this._inboundStreamHoldback.get(this._expectedPeerStreamSeq);
+        this._inboundStreamHoldback.delete(this._expectedPeerStreamSeq);
+        this._executeSingleClientStreamPacket(nextPkt);
+        this._expectedPeerStreamSeq += 1;
       }
       return;
     }
 
-    if (pkt.wireType === WIRE_MESSAGE_TYPES.PEER_SYNC_FRAME && pkt.frame) {
-      if (pkt.frame.domainBundle) {
-        this._applyFullDomainReplicationBundleOnClient(pkt.frame.domainBundle);
-      }
-      this._emitSyncFrame(pkt.frame);
+    if (seq < this._expectedPeerStreamSeq) {
+      return;
+    }
+    if (seq > this._expectedPeerStreamSeq) {
+      this._inboundStreamHoldback.set(seq, pkt);
+      return;
+    }
+
+    this._executeSingleClientStreamPacket(pkt);
+    this._expectedPeerStreamSeq += 1;
+    while (this._inboundStreamHoldback.has(this._expectedPeerStreamSeq)) {
+      const nextPkt = this._inboundStreamHoldback.get(this._expectedPeerStreamSeq);
+      this._inboundStreamHoldback.delete(this._expectedPeerStreamSeq);
+      this._executeSingleClientStreamPacket(nextPkt);
+      this._expectedPeerStreamSeq += 1;
     }
   }
 
@@ -1615,14 +3178,93 @@ export class HostAuthoritativeSession {
     const peerId = String(pkt.peerId || pkt.fromPeerId || '').trim();
     if (!peerId) return;
 
+    const actorId = String(pkt.actorId || `actor_${peerId}`).trim();
     const existingVault = this._reconnectVaultByPeerId.get(peerId);
     const connectedCount = Array.from(this._peersById.values()).length;
-    if (!this._peersById.has(peerId) && connectedCount >= MAX_PARTY_PEERS) {
+    const isExistingPeer = this._peersById.has(peerId);
+
+    if (isExistingPeer && this._peersById.get(peerId)?.connected && this._cachedWelcomePacketByPeer.has(peerId)) {
+      this.transport.send(this._cachedWelcomePacketByPeer.get(peerId), {
+        channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
+        targetPeerId: peerId,
+      });
+      return;
+    }
+
+    let joinDecision = null;
+    let departureReceipt = null;
+    let sessionProjection = null;
+    let verifiedPassportId = null;
+    let verifiedProfileId = null;
+    let visualFallbackAssetIds = [];
+
+    if (isPlainObject(pkt.worldJoinHandshake)) {
+      const activePassportIds = this.travelReceiptLedger.getActivePassportIds();
+      // Allow idempotent retry of ROOM_JOIN_REQUEST from the same peer during packet loss
+      if (isExistingPeer && existingVault?.passportId) {
+        activePassportIds.delete(existingVault.passportId);
+      }
+
+      const evaluation = evaluateWorldJoinHandshake({
+        handshake: {
+          ...pkt.worldJoinHandshake,
+          roomId: this._roomId,
+          peerId,
+          actorId,
+        },
+        actorId,
+        hostWorldDescriptor: this._worldDescriptor,
+        hostAdmissionPolicy: this._admissionPolicy,
+        activePassportIds,
+        connectedPeerCount: isExistingPeer ? Math.max(0, connectedCount - 1) : connectedCount,
+        maxPeers: MAX_PARTY_PEERS,
+        supportedGeneratorVersions: this._supportedGeneratorVersions,
+        knownVisualAssetIds: this._knownVisualAssetIds,
+      });
+
+      joinDecision = evaluation.decision;
+      if (!joinDecision.accepted) {
+        this.transport.send(
+          {
+            wireType: WIRE_MESSAGE_TYPES.ROOM_JOIN_REJECT,
+            roomId: this._roomId,
+            reason: joinDecision.code,
+            code: joinDecision.code,
+            message: joinDecision.message,
+            decision: joinDecision,
+          },
+          {
+            channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
+            targetPeerId: peerId,
+          }
+        );
+        return;
+      }
+
+      sessionProjection = evaluation.sessionProjection;
+      verifiedPassportId = evaluation.sanitizedManifest.passportId;
+      verifiedProfileId = evaluation.sanitizedManifest.profileId;
+      visualFallbackAssetIds = Array.isArray(joinDecision.visualFallbackAssetIds)
+        ? [...joinDecision.visualFallbackAssetIds]
+        : [];
+      departureReceipt = this.travelReceiptLedger.createDepartureReceipt({
+        travelId: joinDecision.travelId,
+        passportId: verifiedPassportId,
+        profileId: verifiedProfileId,
+        originWorldId: null,
+        targetWorldId: this._worldDescriptor.worldId,
+        roomId: this._roomId,
+        manifest: evaluation.sanitizedManifest,
+        admissionPolicy: this._admissionPolicy,
+      });
+      this._sessionProjectionByPeerId.set(peerId, sessionProjection);
+    } else if (!isExistingPeer && connectedCount >= MAX_PARTY_PEERS) {
       this.transport.send(
         {
           wireType: WIRE_MESSAGE_TYPES.ROOM_JOIN_REJECT,
           roomId: this._roomId,
           reason: 'ROOM_FULL',
+          code: 'ROOM_FULL',
         },
         {
           channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
@@ -1632,7 +3274,6 @@ export class HostAuthoritativeSession {
       return;
     }
 
-    const actorId = String(pkt.actorId || `actor_${peerId}`).trim();
     const displayName = String(pkt.displayName || peerId).trim();
     const appearanceHash = String(pkt.appearanceHash || `app_${peerId}`);
     const equipmentRevision = Number.isInteger(pkt.equipmentRevision) ? pkt.equipmentRevision : 1;
@@ -1640,8 +3281,8 @@ export class HostAuthoritativeSession {
       existingVault?.reconnectToken ||
       sha256HexIsomorphic(`${this._roomId}::${peerId}::${createChallengeNonce('peer_tok')}`);
 
-    const isNewPeer = !this._peersById.has(peerId);
-    this._peersById.set(peerId, {
+    const isNewPeer = !isExistingPeer;
+    const peerIdentity = {
       peerId,
       displayName,
       actorId,
@@ -1650,37 +3291,58 @@ export class HostAuthoritativeSession {
       equipmentRevision,
       connected: true,
       latencyMs: this.transport.impairment.latencyMs || null,
-    });
+      ...(verifiedPassportId ? { passportId: verifiedPassportId } : {}),
+    };
+    this._peersById.set(peerId, peerIdentity);
+
+    const slotIndex = this._actorSnapshotsByPeerId.size;
+    const initPos = isPlainObject(pkt.initialPosition)
+      ? {
+          x: roundDeterministic(pkt.initialPosition.x ?? slotIndex * 2.0, 4),
+          y: roundDeterministic(pkt.initialPosition.y ?? 0, 4),
+          z: roundDeterministic(pkt.initialPosition.z ?? 0, 4),
+        }
+      : { x: roundDeterministic(slotIndex * 2.0, 4), y: 0, z: 0 };
+    const initDomainId = Number.isInteger(pkt.domainId) ? pkt.domainId : 0;
+    const initFloorId = Number.isInteger(pkt.floorId) ? pkt.floorId : 0;
 
     if (!this._actorSnapshotsByPeerId.has(peerId)) {
-      const slotIndex = this._actorSnapshotsByPeerId.size;
-      const initPos = isPlainObject(pkt.initialPosition)
-        ? {
-            x: roundDeterministic(pkt.initialPosition.x ?? slotIndex * 2.0, 4),
-            y: roundDeterministic(pkt.initialPosition.y ?? 0, 4),
-            z: roundDeterministic(pkt.initialPosition.z ?? 0, 4),
-          }
-        : { x: roundDeterministic(slotIndex * 2.0, 4), y: 0, z: 0 };
-
+      const effectiveMaxHp = sessionProjection ? sessionProjection.effectiveMaxHp : 36;
       this._actorSnapshotsByPeerId.set(peerId, {
         peerId,
         actorId,
         position: initPos,
         rotation: yawToQuat(0),
         velocity: { x: 0, y: 0, z: 0 },
-        floorId: 0,
-        domainId: 0,
+        floorId: initFloorId,
+        domainId: initDomainId,
         animState: 'idle_breathe',
         appearanceHash,
         equipmentRevision,
-        hp: 36,
-        maxHp: 36,
+        hp: effectiveMaxHp,
+        maxHp: effectiveMaxHp,
+        ...(verifiedPassportId ? { passportId: verifiedPassportId } : {}),
+        ...(visualFallbackAssetIds.length > 0 ? { visualFallbackAssetIds } : {}),
       });
     }
+
+    const peerRegionKey = resolveRegionKeyFromPosition({
+      worldId: this._worldDescriptor.worldId,
+      domainId: initDomainId,
+      floorId: initFloorId,
+      regionId: pkt.regionId,
+      position: initPos,
+      regionSpanMeters: this.regionSubscriptionManager.regionSpanMeters,
+    });
+    this.regionSubscriptionManager.setPeerActiveRegion(peerId, peerRegionKey, {
+      passportId: verifiedPassportId,
+    });
 
     this._reconnectVaultByPeerId.set(peerId, {
       peerId,
       actorId,
+      passportId: verifiedPassportId,
+      profileId: verifiedProfileId,
       displayName,
       reconnectToken,
     });
@@ -1691,10 +3353,10 @@ export class HostAuthoritativeSession {
 
     if (isNewPeer) {
       const goldGp = Number.isFinite(Number(pkt.initialGoldGp)) ? Number(pkt.initialGoldGp) : 100;
-      if (!this.economyLedger.hasAccount(actorId)) {
+      if (typeof this.economyLedger?.hasAccount === 'function' && !this.economyLedger.hasAccount(actorId)) {
         this.economyLedger.initializeAccount(actorId, { goldGp });
       }
-      this.inventoryService.ensureActor(actorId, Array.isArray(pkt.initialItems) ? pkt.initialItems : []);
+      this.inventoryService.ensureActor?.(actorId, Array.isArray(pkt.initialItems) ? pkt.initialItems : []);
       this._serverRevision += 1;
     }
 
@@ -1702,27 +3364,61 @@ export class HostAuthoritativeSession {
       peerId,
       actorId,
       displayName,
+      ...(verifiedPassportId ? { passportId: verifiedPassportId } : {}),
     });
-    const syncFrame = this._buildAuthoritativeSyncFrame([joinEv]);
 
-    this.transport.send(
+    const joinMutations = [
       {
-        wireType: WIRE_MESSAGE_TYPES.ROOM_JOIN_WELCOME,
-        roomId: this._roomId,
-        hostPeerId: this._localPeerId,
-        reconnectToken,
-        serverRevision: this._serverRevision,
-        domainBundle: syncFrame.domainBundle,
-        syncFrame,
+        kind: 'peer_joined',
+        globalPartyScope: true,
+        peerIdentity: { ...peerIdentity },
+        actorSnapshot: deepCloneJson(this._actorSnapshotsByPeerId.get(peerId)),
+        balancesCp: {
+          [actorId]: this._exportSingleActorBalanceCp(actorId),
+        },
+        actorInventories: {
+          [actorId]: this._exportSingleActorInventorySlice(actorId),
+        },
       },
-      {
-        channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
-        targetPeerId: peerId,
-      }
+    ];
+
+    const { baseFrame, allPatches } = this._buildAuthoritativeSyncFrame([joinEv]);
+    this._appendRevisionDeltaLog(
+      this._serverRevision,
+      baseFrame.frameSeq,
+      `join_${peerId}`,
+      [joinEv],
+      joinMutations
     );
 
-    this._broadcastSyncFrameFromHost(syncFrame);
-    this._emitSyncFrame(syncFrame);
+    const welcomeSyncFrame = this._scopeSyncFrameForPeer(baseFrame, allPatches, [], peerId);
+    const initialBootstrap = this._buildScopedBootstrapCheckpointForPeer(peerId);
+    this._outboundStreamSeqByPeer.set(peerId, 1);
+    const welcomePacket = {
+      wireType: WIRE_MESSAGE_TYPES.ROOM_JOIN_WELCOME,
+      roomId: this._roomId,
+      hostPeerId: this._localPeerId,
+      peerStreamSeq: 1,
+      reconnectToken,
+      serverRevision: this._serverRevision,
+      worldDescriptor: this._worldDescriptor,
+      protocolCapabilities: this._protocolCapabilities,
+      joinDecision,
+      departureReceipt,
+      sessionProjection,
+      initialBootstrap,
+      syncFrame: welcomeSyncFrame,
+    };
+    this._cachedWelcomePacketByPeer.set(peerId, welcomePacket);
+
+    this.transport.send(welcomePacket, {
+      channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
+      targetPeerId: peerId,
+    });
+
+    // Broadcast incremental peer_joined mutation to other already-connected peers
+    this._broadcastSyncFrameFromHost(baseFrame, allPatches, joinMutations, peerId);
+    this._emitSyncFrame(baseFrame);
   }
 
   _handleClientLeaveOrDropOnHost(peerId, preserveSession = true) {
@@ -1730,13 +3426,28 @@ export class HostAuthoritativeSession {
     const peer = this._peersById.get(peerId);
     if (!peer) return;
 
+    const vault = this._reconnectVaultByPeerId.get(peerId);
     if (preserveSession) {
       peer.connected = false;
     } else {
+      if (vault?.passportId && this.travelReceiptLedger.isPassportActive(vault.passportId)) {
+        this.travelReceiptLedger.releasePassportAndCreateReturnReceipt({
+          passportId: vault.passportId,
+          profileId: vault.profileId,
+          visitedWorldId: this._worldDescriptor.worldId,
+          status: 'clean_return',
+        });
+      }
+      this.regionSubscriptionManager.removePeer(peerId);
       this._peersById.delete(peerId);
       this._actorSnapshotsByPeerId.delete(peerId);
+      this._sessionProjectionByPeerId.delete(peerId);
+      this._lastBroadcastAppearanceByPeer.delete(peerId);
       this._reconnectVaultByPeerId.delete(peerId);
+      this._outboundStreamSeqByPeer.delete(peerId);
+      this._cachedWelcomePacketByPeer.delete(peerId);
     }
+
     this._serverRevision += 1;
     const ev = this._nextDomainEvent(
       preserveSession ? 'multiplayer/peer_disconnected' : 'multiplayer/peer_left',
@@ -1745,9 +3456,24 @@ export class HostAuthoritativeSession {
       null,
       { peerId, preservedForReconnect: preserveSession }
     );
-    const syncFrame = this._buildAuthoritativeSyncFrame([ev]);
-    this._broadcastSyncFrameFromHost(syncFrame);
-    this._emitSyncFrame(syncFrame);
+    const leaveMutations = [
+      {
+        kind: 'peer_left',
+        globalPartyScope: true,
+        peerId,
+        preserved: preserveSession,
+      },
+    ];
+    const { baseFrame, allPatches } = this._buildAuthoritativeSyncFrame([ev]);
+    this._appendRevisionDeltaLog(
+      this._serverRevision,
+      baseFrame.frameSeq,
+      `leave_${peerId}`,
+      [ev],
+      leaveMutations
+    );
+    this._broadcastSyncFrameFromHost(baseFrame, allPatches, leaveMutations);
+    this._emitSyncFrame(baseFrame);
   }
 
   _initiateAutomaticReconnectRecovery() {
@@ -1756,14 +3482,17 @@ export class HostAuthoritativeSession {
     }
     this.transport.notifySessionPhase('SYNCING', 'syncing');
 
-    const req = {
+    const buildReq = () => ({
       wireType: WIRE_MESSAGE_TYPES.ROOM_RECONNECT_REQUEST,
       roomId: this._roomId,
       peerId: this._localPeerId,
       actorId: this._localActorId,
+      passportId: this._passportId,
       reconnectToken: this._reconnectToken,
       lastAckedServerRevision: this._lastAckedServerRevision,
-    };
+      lastAckedRegionRevisions: this.regionSubscriptionManager.getClientKnownRevisionsMap(),
+      lastAckedTravelReceiptSeq: this._lastAckedTravelReceiptSeq,
+    });
 
     if (this._pendingReconnectTimer) {
       clearInterval(this._pendingReconnectTimer);
@@ -1774,13 +3503,13 @@ export class HostAuthoritativeSession {
         this._pendingReconnectTimer = null;
         return;
       }
-      this.transport.send(req, {
+      this.transport.send(buildReq(), {
         channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
         targetPeerId: this._hostPeerId || '*',
       });
     }, 220);
 
-    this.transport.send(req, {
+    this.transport.send(buildReq(), {
       channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
       targetPeerId: this._hostPeerId || '*',
     });
@@ -1795,6 +3524,7 @@ export class HostAuthoritativeSession {
           wireType: WIRE_MESSAGE_TYPES.ROOM_JOIN_REJECT,
           roomId: this._roomId,
           reason: 'INVALID_RECONNECT_TOKEN',
+          code: 'INVALID_RECONNECT_TOKEN',
         },
         {
           channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
@@ -1810,24 +3540,77 @@ export class HostAuthoritativeSession {
     }
 
     const fromRev = Number.isInteger(pkt.lastAckedServerRevision) ? pkt.lastAckedServerRevision : 0;
-    const missedDeltas = this._revisionDeltaLog.filter((entry) => entry.revision > fromRev);
+    const catchupEnvelope = this.regionSubscriptionManager.buildReconnectCatchupEnvelope({
+      peerId,
+      passportId: vault.passportId || pkt.passportId || 'pass_legacy0000000000',
+      requestedFromRevisions: isPlainObject(pkt.lastAckedRegionRevisions)
+        ? pkt.lastAckedRegionRevisions
+        : {},
+      currentWorldRevision: this._serverRevision,
+    });
+
+    const oldestRetainedRev =
+      this._revisionDeltaLog.length > 0 ? this._revisionDeltaLog[0].revision : this._serverRevision + 1;
+    const withinRevisionLog = fromRev >= this._serverRevision || oldestRetainedRev <= fromRev + 1;
+
+    let missedMutations = [];
+    let scopedPartyCheckpoint = null;
+    if (withinRevisionLog) {
+      const missedEntries = this._revisionDeltaLog.filter((entry) => entry.revision > fromRev);
+      for (let i = 0; i < missedEntries.length; i += 1) {
+        const filtered = this._filterMutationsForPeer(peerId, missedEntries[i].mutations || []);
+        missedMutations.push(...filtered);
+      }
+    } else {
+      scopedPartyCheckpoint = this._buildScopedBootstrapCheckpointForPeer(peerId);
+    }
+
+    const missedTravelReceipts = vault.passportId
+      ? this.travelReceiptLedger.getMissedReceiptsSince(
+          vault.passportId,
+          Number.isInteger(pkt.lastAckedTravelReceiptSeq) ? pkt.lastAckedTravelReceiptSeq : null
+        )
+      : [];
 
     this._serverRevision += 1;
     const ev = this._nextDomainEvent('multiplayer/peer_reconnected', 'multiplayer', vault.actorId, null, {
       peerId,
       recoveredFromRevision: fromRev,
       caughtUpToRevision: this._serverRevision,
+      catchupMode: catchupEnvelope.mode,
     });
-    const syncFrame = this._buildAuthoritativeSyncFrame([ev]);
+    const reconnectMutations = [
+      {
+        kind: 'peer_reconnected',
+        globalPartyScope: true,
+        peerId,
+      },
+    ];
+    const { baseFrame, allPatches } = this._buildAuthoritativeSyncFrame([ev]);
+    this._appendRevisionDeltaLog(
+      this._serverRevision,
+      baseFrame.frameSeq,
+      `reconn_${peerId}`,
+      [ev],
+      reconnectMutations
+    );
+
+    const peerScopedFrame = this._scopeSyncFrameForPeer(baseFrame, allPatches, reconnectMutations, peerId);
+    const reconnectStreamSeq = this._nextOutboundPeerStreamSeq(peerId);
 
     this.transport.send(
       {
         wireType: WIRE_MESSAGE_TYPES.ROOM_RECONNECT_BUNDLE,
         roomId: this._roomId,
         hostPeerId: this._localPeerId,
-        missedDeltas,
-        domainBundle: syncFrame.domainBundle,
-        syncFrame,
+        isReconnectBarrier: true,
+        peerStreamSeq: reconnectStreamSeq,
+        omitsFullDomainBundle: true,
+        catchupEnvelope,
+        missedMutations,
+        ...(scopedPartyCheckpoint ? { scopedPartyCheckpoint } : {}),
+        missedTravelReceipts,
+        syncFrame: peerScopedFrame,
       },
       {
         channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
@@ -1835,10 +3618,14 @@ export class HostAuthoritativeSession {
       }
     );
 
-    this._broadcastSyncFrameFromHost(syncFrame);
-    this._emitSyncFrame(syncFrame);
+    this._broadcastSyncFrameFromHost(baseFrame, allPatches, reconnectMutations, peerId);
+    this._emitSyncFrame(baseFrame);
   }
 
+  /**
+   * Disposes session network listeners and ONLY internally constructed fallback domain services.
+   * Externally injected host WorldSession services are NEVER disposed (cures Astra P0-2).
+   */
   async dispose() {
     if (this._disposed) return;
     await this.leaveRoom('dispose');
@@ -1846,11 +3633,23 @@ export class HostAuthoritativeSession {
     this._unsubTransportMsg?.();
     this._unsubTransportReconnect?.();
     this._syncFrameListeners.clear();
-    this.combatService?.dispose?.();
-    this.questService?.dispose?.();
-    this.inventoryService?.dispose?.();
-    this.economyLedger?.dispose?.();
-    this.worldClock?.dispose?.();
+    this._travelReceiptListeners.clear();
+
+    if (this._serviceOwnership.combatService === 'internal') {
+      this.combatService?.dispose?.();
+    }
+    if (this._serviceOwnership.questService === 'internal') {
+      this.questService?.dispose?.();
+    }
+    if (this._serviceOwnership.inventoryService === 'internal') {
+      this.inventoryService?.dispose?.();
+    }
+    if (this._serviceOwnership.economyLedger === 'internal') {
+      this.economyLedger?.dispose?.();
+    }
+    if (this._serviceOwnership.worldClock === 'internal') {
+      this.worldClock?.dispose?.();
+    }
   }
 }
 

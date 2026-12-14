@@ -1,9 +1,10 @@
 /**
  * @file src/ui/hud/TitleMenuView.js
- * Commercial CRPG 5-Item Title Screen Menu View (WP-04-03 / W6-B7a).
+ * Commercial CRPG 5-Item Title Screen Menu View (WP-04-03 / W6-B7a / W8-B6-04).
  *
- * Replaces legacy launch button clutter and dev-architecture brag badges with a clean,
- * restrained formal CRPG title presentation wired to `src/i18n/index.js`.
+ * Replaces legacy launch button clutter, dev-architecture brag badges, and hardcoded
+ * Mill Gorge starter-funnel epigraphs with a clean, restrained formal CRPG title
+ * presentation wired to `src/i18n/index.js` and optional `ProfileRosterStore` summaries.
  *
  * Canonical 5-Item Menu:
  *   1. 继续旅途 / 继续游戏 (continue_game) - Explicitly disabled when no valid recent save exists;
@@ -14,10 +15,17 @@
  *   5. 退出游戏 / 退出     (exit_game)     - Requests clean application exit.
  *
  * Hygiene: Zero Unicode emoji, zero spaced middle-dots, zero architecture jargon,
- * opaque brass and charcoal surfaces without GPU glass filters.
+ * zero hardcoded Mill Gorge funnel copy, opaque brass and charcoal surfaces without GPU glass filters.
  */
 
 import { t } from '../../i18n/index.js';
+
+export const DEFAULT_OPEN_WORLD_EPIGRAPH_ZH =
+  '四城一港灯火长明，携旅人名册踏入自由疆域与精选纪元。';
+export const LEGACY_EPIGRAPH_MAX_CHARS = 55;
+
+const DEFAULT_PORTABLE_PROFILE_STORAGE_KEY =
+  'cinder_crown_v20_portable::profile::prof_default_local';
 
 export const STANDARD_TITLE_MENU_ITEMS = Object.freeze([
   Object.freeze({
@@ -85,6 +93,34 @@ function escapeHtml(raw) {
     .replace(/"/g, '&quot;');
 }
 
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function nonNegativeIntOrZero(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+}
+
+function tryReadCachedLocalProfile(config = {}) {
+  if (config.disableAutoLocalRosterScan === true) return null;
+  try {
+    const storage =
+      config.localStorage !== undefined
+        ? config.localStorage
+        : typeof globalThis !== 'undefined' && globalThis.localStorage
+          ? globalThis.localStorage
+          : null;
+    if (!storage || typeof storage.getItem !== 'function') return null;
+    const raw = storage.getItem(DEFAULT_PORTABLE_PROFILE_STORAGE_KEY);
+    if (typeof raw !== 'string' || !raw.trim()) return null;
+    const parsed = JSON.parse(raw);
+    return isPlainObject(parsed) ? parsed : null;
+  } catch (_err) {
+    return null;
+  }
+}
+
 /**
  * Resolves the localized display label for a Title Screen menu button via `t()`.
  */
@@ -99,7 +135,115 @@ export function resolveTitleMenuItemLabel(item) {
 }
 
 /**
- * Resolves the normalized Title Screen save availability and focus target state.
+ * Normalizes optional local ProfileRosterStore summary counts for Title Screen display.
+ * Gracefully hides the badge when no profile or zero characters/worlds are registered,
+ * unless `config.showEmptyRosterBadge === true`.
+ */
+export function resolveTitleRosterSummary(config = {}) {
+  const summarySrc = isPlainObject(config.rosterSummary)
+    ? config.rosterSummary
+    : isPlainObject(config.rosterSnapshot)
+      ? config.rosterSnapshot
+      : null;
+  const profileSrc = isPlainObject(config.profile)
+    ? config.profile
+    : isPlainObject(summarySrc?.profile)
+      ? summarySrc.profile
+      : !summarySrc
+        ? tryReadCachedLocalProfile(config)
+        : null;
+
+  const profileId =
+    (typeof summarySrc?.profileId === 'string' && summarySrc.profileId.trim()) ||
+    (typeof profileSrc?.profileId === 'string' && profileSrc.profileId.trim()) ||
+    null;
+
+  const displayName =
+    (typeof summarySrc?.displayName === 'string' && summarySrc.displayName.trim()) ||
+    (typeof profileSrc?.displayName === 'string' && profileSrc.displayName.trim()) ||
+    '';
+
+  const characterCount =
+    summarySrc?.characterCount !== undefined
+      ? nonNegativeIntOrZero(summarySrc.characterCount)
+      : summarySrc?.passportCount !== undefined
+        ? nonNegativeIntOrZero(summarySrc.passportCount)
+        : Array.isArray(summarySrc?.passports)
+          ? summarySrc.passports.length
+          : Array.isArray(profileSrc?.passportIds)
+            ? profileSrc.passportIds.length
+            : 0;
+
+  const worldCount =
+    summarySrc?.worldCount !== undefined
+      ? nonNegativeIntOrZero(summarySrc.worldCount)
+      : Array.isArray(summarySrc?.worlds)
+        ? summarySrc.worlds.length
+        : Array.isArray(profileSrc?.worldIds)
+          ? profileSrc.worldIds.length
+          : 0;
+
+  const hasRegisteredEntries = characterCount > 0 || worldCount > 0;
+  const visible = Boolean(config.showEmptyRosterBadge) || hasRegisteredEntries;
+
+  const badgeLabelZh = visible
+    ? t(
+        'title.roster_summary_badge',
+        { characters: characterCount, worlds: worldCount },
+        `旅人名册：已登记 ${characterCount} 名角色 | ${worldCount} 个世界`
+      )
+    : '';
+
+  return {
+    hasRoster: Boolean(profileId) || hasRegisteredEntries,
+    visible,
+    profileId,
+    displayName,
+    characterCount,
+    worldCount,
+    badgeLabelZh,
+  };
+}
+
+/**
+ * Non-mutating async helper reading a Title Screen roster summary from `ProfileRosterStore`.
+ * Never creates empty placeholder profiles on disk when no profile exists yet.
+ */
+export async function loadTitleRosterSummary(rosterStore, options = {}) {
+  if (!rosterStore || typeof rosterStore.getProfile !== 'function') {
+    return resolveTitleRosterSummary({});
+  }
+  const preferredId =
+    typeof options.profileId === 'string' && options.profileId.trim()
+      ? options.profileId.trim()
+      : 'prof_default_local';
+
+  let profile = null;
+  const directRes = await rosterStore.getProfile(preferredId);
+  if (directRes?.ok && isPlainObject(directRes.profile)) {
+    profile = directRes.profile;
+  } else if (typeof rosterStore.listProfiles === 'function') {
+    const listed = await rosterStore.listProfiles();
+    if (listed?.ok && Array.isArray(listed.profiles) && listed.profiles.length > 0) {
+      profile = listed.profiles[0];
+    }
+  }
+
+  if (!profile) {
+    return resolveTitleRosterSummary({
+      showEmptyRosterBadge: Boolean(options.showEmptyRosterBadge),
+      disableAutoLocalRosterScan: true,
+    });
+  }
+
+  return resolveTitleRosterSummary({
+    profile,
+    showEmptyRosterBadge: Boolean(options.showEmptyRosterBadge),
+  });
+}
+
+/**
+ * Resolves the normalized Title Screen save availability, roster summary, and focus target state.
  * Never infers `hasValidSave = true` from unverified storage keys while a scan is in flight.
  */
 export function resolveTitleMenuState(config = {}) {
@@ -142,6 +286,8 @@ export function resolveTitleMenuState(config = {}) {
     );
   }
 
+  const rosterSummary = resolveTitleRosterSummary(config);
+
   return {
     isScanningSaves,
     hasValidSave,
@@ -150,6 +296,7 @@ export function resolveTitleMenuState(config = {}) {
     showExitItem,
     continueSubtitleZh,
     recentSaveSummary: recentSummary,
+    rosterSummary,
     errorBannerZh: typeof config.loadErrorBannerZh === 'string' ? config.loadErrorBannerZh.trim() : '',
   };
 }
@@ -165,20 +312,51 @@ function renderTitleCrestSvg(iconKey) {
     icon_book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22.5V5.5Zm0 14A2.5 2.5 0 0 1 6.5 17H20"/>',
     icon_gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6l1.4 1.4m10 10 1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>',
     icon_close: '<path d="M9 4H5v16h4m6-12 4 4-4 4m4-4H9"/>',
+    icon_roster: '<circle cx="9" cy="8" r="3"/><path d="M4 18a5 5 0 0 1 10 0M16 6h4m-4 4h4m-4 4h3"/>',
   };
   const body = paths[iconKey] || paths.icon_crown;
   return `<svg class="v20-title-glyph" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 }
 
-/**
- * Strips any legacy architecture self-praise tokens if accidentally passed via external config.
- */
-function sanitizeTitleEpigraph(rawEpigraph) {
-  if (typeof rawEpigraph !== 'string') return '';
-  const trimmed = rawEpigraph.trim();
+function sanitizeVersionBadge(rawLabel) {
+  if (typeof rawLabel !== 'string') return '';
+  const trimmed = rawLabel.trim();
   if (!trimmed) return '';
   if (/契约架构|单一权威状态|零玻璃拟态|微体素/.test(trimmed)) {
     return '';
+  }
+  return trimmed;
+}
+
+/**
+ * Sanitizes Title Screen epigraph text:
+ * - Strips legacy architecture self-praise tokens.
+ * - Replaces legacy hardcoded `"碎石水车峡谷"` / `"水车峡谷"` or bloated (> 55 chars)
+ *   default epigraphs (such as `src/main.js:1677`) with a concise, Mill-Gorge-free
+ *   i18n grand open-world epigraph.
+ * - Preserves short, valid custom epigraphs passed explicitly by callers or unit tests.
+ */
+export function sanitizeTitleEpigraph(rawEpigraph, options = {}) {
+  if (typeof rawEpigraph !== 'string') {
+    return options.fallbackWhenEmpty
+      ? t('title.epigraph_open_world', {}, DEFAULT_OPEN_WORLD_EPIGRAPH_ZH)
+      : '';
+  }
+  const trimmed = rawEpigraph.trim();
+  if (!trimmed) {
+    return options.fallbackWhenEmpty
+      ? t('title.epigraph_open_world', {}, DEFAULT_OPEN_WORLD_EPIGRAPH_ZH)
+      : '';
+  }
+  if (/契约架构|单一权威状态|零玻璃拟态|微体素/.test(trimmed)) {
+    return '';
+  }
+  if (
+    trimmed.includes('碎石水车峡谷') ||
+    trimmed.includes('水车峡谷') ||
+    Array.from(trimmed).length > LEGACY_EPIGRAPH_MAX_CHARS
+  ) {
+    return t('title.epigraph_open_world', {}, DEFAULT_OPEN_WORLD_EPIGRAPH_ZH);
   }
   return trimmed;
 }
@@ -191,8 +369,21 @@ export function renderStandardTitleMenuHtml(config = {}, options = {}) {
   const renderIcon =
     typeof options.renderIcon === 'function' ? options.renderIcon : renderTitleCrestSvg;
 
-  const epigraph = sanitizeTitleEpigraph(config.epigraph);
+  const epigraph = sanitizeTitleEpigraph(config.epigraph, {
+    fallbackWhenEmpty: Boolean(config.showDefaultEpigraph),
+  });
   const epigraphHtml = epigraph ? `<p class="title-epigraph">${escapeHtml(epigraph)}</p>` : '';
+
+  const rosterSummary = menuState.rosterSummary;
+  const rosterBadgeHtml = rosterSummary.visible
+    ? `<div
+        class="v20-title-roster-badge tabular-nums"
+        data-title-roster-badge="1"
+        data-roster-profile-id="${escapeHtml(rosterSummary.profileId || '')}"
+        data-roster-characters="${rosterSummary.characterCount}"
+        data-roster-worlds="${rosterSummary.worldCount}"
+      >${renderIcon('icon_roster')}<span>${escapeHtml(rosterSummary.badgeLabelZh)}</span></div>`
+    : '';
 
   const gameTitle = t('game.title', {}, t('app.title', {}, '烬冠之门'));
   const gameSubtitle = t(
@@ -201,7 +392,7 @@ export function renderStandardTitleMenuHtml(config = {}, options = {}) {
     t('app.subtitle', {}, 'Chronicles of the Cinder Crown')
   );
   const versionLabel =
-    sanitizeTitleEpigraph(config.versionLabel) ||
+    sanitizeVersionBadge(config.versionLabel) ||
     t('game.version_badge', {}, t('app.versionLabel', { version: '1.0' }, 'v1.0'));
 
   const baseItems = config.enableMultiplayer === true
@@ -272,6 +463,7 @@ export function renderStandardTitleMenuHtml(config = {}, options = {}) {
       </div>
       <h1 class="title-main-zh">${escapeHtml(gameTitle)}</h1>
       ${epigraphHtml}
+      ${rosterBadgeHtml}
       ${errorBannerHtml}
       <nav class="title-menu-blades v20-standard-five-menu" aria-label="${escapeHtml(navAriaLabel)}">
         ${buttonsHtml}
@@ -288,6 +480,21 @@ export function getTitleMenuStylesCss() {
       display: flex;
       flex-direction: column;
       gap: 14px;
+    }
+    .v20-title-roster-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      align-self: flex-start;
+      padding: 5px 12px;
+      border-radius: 6px;
+      border: 1px solid #7C613E;
+      background: #171A1D;
+      color: #E2B86C;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.35;
+      box-sizing: border-box;
     }
     .v20-standard-five-menu {
       display: flex;
@@ -349,8 +556,13 @@ export function getTitleMenuStylesCss() {
 }
 
 export default {
+  DEFAULT_OPEN_WORLD_EPIGRAPH_ZH,
+  LEGACY_EPIGRAPH_MAX_CHARS,
   STANDARD_TITLE_MENU_ITEMS,
   resolveTitleMenuItemLabel,
+  resolveTitleRosterSummary,
+  loadTitleRosterSummary,
+  sanitizeTitleEpigraph,
   resolveTitleMenuState,
   renderStandardTitleMenuHtml,
   getTitleMenuStylesCss,

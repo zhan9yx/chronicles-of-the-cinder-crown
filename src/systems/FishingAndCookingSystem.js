@@ -30,6 +30,8 @@ import {
 } from '../engine/VoxelMesherAndShaders.js';
 import { MacroWorldGraph } from '../world/MacroWorldGraph.js';
 import { resolveTerm, t } from '../i18n/index.js';
+import { pack as C7_SEASONAL_CROPS_ORCHARDS_FISH_PACK } from '../content/packs/flora/seasonal_crops_orchards_fish/index.js';
+import { pack as C7_TAVERN_FEASTS_BREWING_CRAFTS_PACK } from '../content/packs/culinary_tableware/tavern_feasts_brewing_crafts/index.js';
 
 const TERM_VEINSILVER = resolveTerm('material.veinsilver') || '青纹银';
 const TERM_BETTA_ELM = resolveTerm('npc.betta_elm') || '贝妲';
@@ -19320,6 +19322,9 @@ export class FishingAndCookingManager {
       goldEarnedFromCommissions: this.goldEarnedFromCommissions,
       renownEarnedFromCommissions: this.renownEarnedFromCommissions,
       sunkenTreasureBag: JSON.parse(JSON.stringify(this.sunkenTreasureBag)),
+      wave8TavernState: this.cooking._wave8TavernState
+        ? JSON.parse(JSON.stringify(this.cooking._wave8TavernState))
+        : null,
     };
   }
 
@@ -19344,6 +19349,9 @@ export class FishingAndCookingManager {
     }
     if (Array.isArray(data.sunkenTreasureBag)) {
       this.sunkenTreasureBag = JSON.parse(JSON.stringify(data.sunkenTreasureBag));
+    }
+    if (data.wave8TavernState && typeof data.wave8TavernState === 'object') {
+      this.cooking._wave8TavernState = JSON.parse(JSON.stringify(data.wave8TavernState));
     }
     return this;
   }
@@ -21195,6 +21203,595 @@ FishingAndCookingManager.prototype.executeFourStepCulinaryCraft = function execu
 
 FishingAndCookingManager.prototype.brewBeverageInCask = function brewBeverageInCaskProxy(params = {}) {
   return this.cooking.brewBeverageInCask(params);
+};
+
+/* ============================================================================
+ * Wave 8 (W8-B6-10): C7 Seasonal Aquatic Fish & Tavern Signature Menu /
+ * Regular Patron Word-of-Mouth Loop (Secret Recipes & Hundred-Feast Commissions)
+ * ========================================================================== */
+
+export const C7_SEASONAL_AQUATIC_FISH_ENTRIES = Object.freeze(
+  C7_SEASONAL_CROPS_ORCHARDS_FISH_PACK.entries.filter((entry) => entry.category === 'fauna')
+);
+
+export const C7_SEASONAL_AQUATIC_FISH_BY_ID = Object.freeze(
+  Object.fromEntries(C7_SEASONAL_AQUATIC_FISH_ENTRIES.map((entry) => [entry.id, entry]))
+);
+
+export const C7_TAVERN_FEASTS_AND_BREWS_ENTRIES = C7_TAVERN_FEASTS_BREWING_CRAFTS_PACK.entries;
+
+export const C7_TAVERN_FEASTS_AND_BREWS_BY_ID = Object.freeze(
+  Object.fromEntries(C7_TAVERN_FEASTS_AND_BREWS_ENTRIES.map((entry) => [entry.id, entry]))
+);
+
+export const TAVERN_WORD_OF_MOUTH_TIERS = Object.freeze([
+  Object.freeze({ tierId: 'alley_hearth', minScore: 0, labelZh: '街巷小灶', guestCapPerRound: 2 }),
+  Object.freeze({ tierId: 'neighborhood_regulars', minScore: 30, labelZh: '邻里熟客店', guestCapPerRound: 3 }),
+  Object.freeze({ tierId: 'renowned_tavern', minScore: 75, labelZh: '城邦名酒肆', guestCapPerRound: 4 }),
+  Object.freeze({ tierId: 'hundred_feast_hall', minScore: 130, labelZh: '四国百宴堂', guestCapPerRound: 5 }),
+]);
+
+export const TAVERN_REGULAR_PATRONS_CATALOG = Object.freeze([
+  Object.freeze({
+    patronId: 'patron_gorge_ferryman_hob',
+    nameZh: '老摆渡人霍布',
+    preferredSeasons: Object.freeze(['spring', 'winter']),
+    preferredTags: Object.freeze(['fish', 'river_shrimp', 'yellow_wine', 'mulled_wine']),
+    basePaymentGp: 18,
+    wordOfMouthGain: 16,
+    praiseLineZh: '河风吹了一整日，这一口鲜鱼热酒正合老汉胃口！',
+  }),
+  Object.freeze({
+    patronId: 'patron_copperanvil_mason_barta',
+    nameZh: '铜砧石匠巴塔',
+    preferredSeasons: Object.freeze(['autumn', 'winter']),
+    preferredTags: Object.freeze(['beef', 'roast_pork', 'sausage', 'stout_keg', 'dark_ale']),
+    basePaymentGp: 24,
+    wordOfMouthGain: 18,
+    praiseLineZh: '扎实肉香配橡木黑啤，干完石活就盼着你家这桌招牌！',
+  }),
+  Object.freeze({
+    patronId: 'patron_whitebirch_herbalist_lin',
+    nameZh: '白桦草药师琳恩',
+    preferredSeasons: Object.freeze(['spring', 'summer']),
+    preferredTags: Object.freeze(['seasonal_vernal', 'gongfu_tea', 'steamed_cake', 'honey_craft']),
+    basePaymentGp: 20,
+    wordOfMouthGain: 17,
+    praiseLineZh: '花香与茶汤清润不腻，下次采药归来定带同门同坐。',
+  }),
+  Object.freeze({
+    patronId: 'patron_southquay_factor_milo',
+    nameZh: '南码头管事米洛',
+    preferredSeasons: Object.freeze(['summer', 'autumn']),
+    preferredTags: Object.freeze(['seafood', 'iced_ale', 'cider_cask', 'aged_cheese']),
+    basePaymentGp: 26,
+    wordOfMouthGain: 20,
+    praiseLineZh: '海味鲜甜、果酒爽冽，码头船东们都在传你家的手艺！',
+  }),
+  Object.freeze({
+    patronId: 'patron_caravan_master_torg',
+    nameZh: '驼队掌柜托格',
+    preferredSeasons: Object.freeze(['autumn', 'winter', 'spring']),
+    preferredTags: Object.freeze(['lamb', 'venison', 'hearth_bread', 'cured_ham']),
+    basePaymentGp: 28,
+    wordOfMouthGain: 22,
+    praiseLineZh: '走遍四国驿路，论火候地道还得数你这间酒肆！',
+  }),
+  Object.freeze({
+    patronId: 'patron_wandering_luthier_sera',
+    nameZh: '游吟琴师瑟拉',
+    preferredSeasons: Object.freeze(['spring', 'summer', 'autumn']),
+    preferredTags: Object.freeze(['fruit_pie', 'custard', 'brandy', 'mead']),
+    basePaymentGp: 22,
+    wordOfMouthGain: 19,
+    praiseLineZh: '甜点与果香陈酿相得益彰，值得写进今夜的新曲里。',
+  }),
+]);
+
+export const TAVERN_SECRET_RECIPES_CATALOG = Object.freeze([
+  Object.freeze({
+    recipeId: 'secret_rcp_orchard_brandy_venison',
+    nameZh: '陈酿果香炙鹿排',
+    unlockWordOfMouthScore: 30,
+    requiredIngredients: Object.freeze(['c7_life_crisp_red_apple_tree', 'c7_tav_orchard_brandy_decanter']),
+    sellPriceGp: 48,
+    wordOfMouthBonus: 26,
+  }),
+  Object.freeze({
+    recipeId: 'secret_rcp_coldspring_taimen_broth',
+    nameZh: '冷泉哲罗清汤盅',
+    unlockWordOfMouthScore: 65,
+    requiredIngredients: Object.freeze(['c7_life_coldspring_taimen', 'c7_life_warmhouse_herb_plot']),
+    sellPriceGp: 54,
+    wordOfMouthBonus: 30,
+  }),
+  Object.freeze({
+    recipeId: 'secret_rcp_glen_nectar_osmanthus_cake',
+    nameZh: '甘露桂花蒸米糕',
+    unlockWordOfMouthScore: 100,
+    requiredIngredients: Object.freeze(['c7_life_glen_nectar_tree', 'c7_life_ripe_rice_paddy_plot']),
+    sellPriceGp: 58,
+    wordOfMouthBonus: 32,
+  }),
+]);
+
+export const TAVERN_BANQUET_TASTING_COMMISSIONS = Object.freeze([
+  Object.freeze({
+    commissionId: 'banquet_comm_vernal_river_tasting',
+    titleZh: '春溪鲜鱼品鉴席',
+    unlockWordOfMouthScore: 45,
+    requiredDishTags: Object.freeze(['fish', 'tavern_brew']),
+    minMenuCount: 2,
+    rewardGoldGp: 85,
+    rewardCivicStanding: 18,
+    grantsTitleId: null,
+  }),
+  Object.freeze({
+    commissionId: 'banquet_comm_autumn_cellar_feast',
+    titleZh: '秋果陈酿百味宴',
+    unlockWordOfMouthScore: 90,
+    requiredDishTags: Object.freeze(['tavern_dish', 'tavern_brew']),
+    minMenuCount: 3,
+    rewardGoldGp: 135,
+    rewardCivicStanding: 26,
+    grantsTitleId: 'rew_ttl_t3_hundred_feast_chef',
+  }),
+  Object.freeze({
+    commissionId: 'banquet_comm_four_realms_grand_table',
+    titleZh: '四国百宴宗师席',
+    unlockWordOfMouthScore: 130,
+    requiredDishTags: Object.freeze(['tavern_dish', 'tavern_brew', 'bakery_pastry']),
+    minMenuCount: 3,
+    rewardGoldGp: 190,
+    rewardCivicStanding: 35,
+    grantsTitleId: 'rew_ttl_t3_hundred_feast_chef',
+  }),
+]);
+
+function _ensureWave8TavernState(cookingSys) {
+  if (!cookingSys._wave8TavernState || typeof cookingSys._wave8TavernState !== 'object') {
+    cookingSys._wave8TavernState = {
+      preparedStockById: {},
+      signatureMenuIds: [],
+      wordOfMouthScore: 0,
+      totalPatronsServed: 0,
+      tavernGoldRevenueGp: 0,
+      civicStandingEarned: 0,
+      unlockedSecretRecipeIds: [],
+      unlockedBanquetCommissionIds: [],
+      completedBanquetCommissionIds: [],
+      unlockedTitleIds: [],
+      patronHistoryLog: [],
+    };
+  }
+  return cookingSys._wave8TavernState;
+}
+
+function _resolveWordOfMouthTier(score) {
+  let current = TAVERN_WORD_OF_MOUTH_TIERS[0];
+  for (const tier of TAVERN_WORD_OF_MOUTH_TIERS) {
+    if (score >= tier.minScore) current = tier;
+  }
+  return current;
+}
+
+FishingSystemV10.prototype.catchC7SeasonalFish = function catchC7SeasonalFish(options = {}) {
+  const season = String(options.seasonId || this.envContext?.seasonId || 'spring').toLowerCase();
+  const habitat = options.waterHabitat || null;
+  const qty = Math.max(1, Math.min(5, Math.floor(Number(options.quantity) || 1)));
+
+  let pool = C7_SEASONAL_AQUATIC_FISH_ENTRIES.filter((entry) => {
+    const seasons = entry.aquaticEcologyMeta?.activeSeasons || [];
+    return seasons.length === 0 || seasons.includes(season);
+  });
+  if (habitat) {
+    const habMatches = pool.filter((e) => e.aquaticEcologyMeta?.waterHabitat === habitat);
+    if (habMatches.length > 0) pool = habMatches;
+  }
+  if (pool.length === 0) pool = [...C7_SEASONAL_AQUATIC_FISH_ENTRIES];
+
+  const chosen =
+    (options.fishId && C7_SEASONAL_AQUATIC_FISH_BY_ID[options.fishId]) ||
+    pool[Math.floor((this.rng ? this.rng() : 0.25) * pool.length) % pool.length];
+
+  if (this.sharedInventory && typeof this.sharedInventory === 'object') {
+    this.sharedInventory[chosen.id] = (this.sharedInventory[chosen.id] || 0) + qty;
+  }
+  if (this._inventoryService && typeof this._inventoryService.addItems === 'function') {
+    this._inventoryService.addItems(this._actorId || 'player', [{ itemId: chosen.id, quantity: qty }]);
+  }
+
+  return {
+    ok: true,
+    fishId: chosen.id,
+    fishNameZh: chosen.name,
+    seasonId: season,
+    waterHabitat: chosen.aquaticEcologyMeta?.waterHabitat || 'river',
+    quantity: qty,
+    preferredBaitTag: chosen.aquaticEcologyMeta?.preferredBaitTag || null,
+  };
+};
+
+CookingSystemV10.prototype.prepareC7TavernDishOrBrew = function prepareC7TavernDishOrBrew(
+  entryId,
+  options = {}
+) {
+  const w8 = _ensureWave8TavernState(this);
+  const c7Entry = C7_TAVERN_FEASTS_AND_BREWS_BY_ID[entryId];
+  const secretSpec = TAVERN_SECRET_RECIPES_CATALOG.find((r) => r.recipeId === entryId);
+
+  if (!c7Entry && !secretSpec) {
+    return { ok: false, reason: 'unknown_tavern_entry_id', entryId };
+  }
+  if (secretSpec && !w8.unlockedSecretRecipeIds.includes(secretSpec.recipeId)) {
+    return {
+      ok: false,
+      reason: 'secret_recipe_not_unlocked',
+      recipeId: secretSpec.recipeId,
+      requiredWordOfMouth: secretSpec.unlockWordOfMouthScore,
+    };
+  }
+
+  const batches = Math.max(1, Math.min(8, Math.floor(Number(options.batches) || 1)));
+  const supply = options.ingredientSupply && typeof options.ingredientSupply === 'object'
+    ? options.ingredientSupply
+    : this.ingredients;
+
+  // Enforce real ingredient consumption (no zero-cost infinite creation)
+  const reqList = secretSpec
+    ? [...secretSpec.requiredIngredients]
+    : (options.consumeIngredientIds || []);
+
+  if (reqList.length > 0) {
+    for (const ingId of reqList) {
+      const have = Number(supply?.[ingId] ?? this.getIngredientCount(ingId) ?? 0);
+      if (have < batches) {
+        return {
+          ok: false,
+          reason: 'insufficient_culinary_ingredients',
+          missingIngredientId: ingId,
+          required: batches,
+          available: have,
+        };
+      }
+    }
+    for (const ingId of reqList) {
+      if (supply && typeof supply[ingId] === 'number') {
+        supply[ingId] = Math.max(0, supply[ingId] - batches);
+      } else if (typeof this.ingredients?.[ingId] === 'number') {
+        this.ingredients[ingId] = Math.max(0, this.ingredients[ingId] - batches);
+      }
+    }
+  } else {
+    // Consume at least 1 available fresh produce/fish ingredient from pantry or options.primaryIngredientId
+    const candidateIng =
+      options.primaryIngredientId ||
+      Object.keys(supply || {}).find((k) => Number(supply[k]) >= batches);
+    if (!candidateIng || Number(supply?.[candidateIng] || 0) < batches) {
+      return {
+        ok: false,
+        reason: 'empty_pantry_cannot_cook_for_free',
+        messageZh: '庖厨食材不足，酒馆名菜与精酿须消耗真实农渔原料方可烹制。',
+      };
+    }
+    supply[candidateIng] -= batches;
+  }
+
+  const resolvedId = secretSpec ? secretSpec.recipeId : c7Entry.id;
+  const resolvedNameZh = secretSpec ? secretSpec.nameZh : c7Entry.name;
+  const portionsProduced = batches * 2;
+  w8.preparedStockById[resolvedId] = (w8.preparedStockById[resolvedId] || 0) + portionsProduced;
+
+  if (this._inventoryService && typeof this._inventoryService.addItems === 'function') {
+    this._inventoryService.addItems(this._actorId || 'player', [
+      { itemId: resolvedId, quantity: portionsProduced },
+    ]);
+  }
+  this.addChefXp(16 * batches);
+
+  return {
+    ok: true,
+    entryId: resolvedId,
+    nameZh: resolvedNameZh,
+    isSecretRecipe: Boolean(secretSpec),
+    portionsProduced,
+    currentStock: w8.preparedStockById[resolvedId],
+    tags: secretSpec ? ['culinary', 'secret_masterwork', 'tavern_dish'] : [...c7Entry.tags],
+  };
+};
+
+CookingSystemV10.prototype.setTavernSignatureMenu = function setTavernSignatureMenu(
+  entryIds = [],
+  options = {}
+) {
+  const w8 = _ensureWave8TavernState(this);
+  if (!Array.isArray(entryIds) || entryIds.length === 0) {
+    return { ok: false, reason: 'empty_signature_menu' };
+  }
+  const normalized = [];
+  for (const rawId of entryIds.slice(0, 6)) {
+    const id = String(rawId || '').trim();
+    const valid =
+      Boolean(C7_TAVERN_FEASTS_AND_BREWS_BY_ID[id]) ||
+      TAVERN_SECRET_RECIPES_CATALOG.some((s) => s.recipeId === id && w8.unlockedSecretRecipeIds.includes(id));
+    if (!valid) {
+      return { ok: false, reason: 'invalid_or_locked_menu_item', entryId: id };
+    }
+    if (!options.allowZeroStock && Number(w8.preparedStockById[id] || 0) <= 0) {
+      return { ok: false, reason: 'menu_item_out_of_stock', entryId: id };
+    }
+    if (!normalized.includes(id)) normalized.push(id);
+  }
+
+  w8.signatureMenuIds = normalized;
+  return {
+    ok: true,
+    signatureMenuIds: [...w8.signatureMenuIds],
+    menuCount: w8.signatureMenuIds.length,
+  };
+};
+
+CookingSystemV10.prototype.serveTavernPatronRound = function serveTavernPatronRound(options = {}) {
+  const w8 = _ensureWave8TavernState(this);
+  const season = String(options.seasonId || 'spring').toLowerCase();
+  const activeMenu = w8.signatureMenuIds.filter((id) => Number(w8.preparedStockById[id] || 0) > 0);
+  if (activeMenu.length === 0) {
+    return {
+      ok: false,
+      reason: 'no_stocked_signature_menu_items',
+      messageZh: '招牌菜单暂无现成菜肴或桶装陈酿，请先备菜上架后再迎客。',
+    };
+  }
+
+  const tierBefore = _resolveWordOfMouthTier(w8.wordOfMouthScore);
+  const maxGuests = Math.min(
+    Number(options.patronCount || tierBefore.guestCapPerRound),
+    TAVERN_REGULAR_PATRONS_CATALOG.length
+  );
+
+  // Prioritize patrons active in the current season
+  const seasonalPatrons = [
+    ...TAVERN_REGULAR_PATRONS_CATALOG.filter((p) => p.preferredSeasons.includes(season)),
+    ...TAVERN_REGULAR_PATRONS_CATALOG.filter((p) => !p.preferredSeasons.includes(season)),
+  ].slice(0, maxGuests);
+
+  const servedOrders = [];
+  let roundGoldGp = 0;
+  let roundWordOfMouth = 0;
+
+  for (const patron of seasonalPatrons) {
+    const stockedMenuNow = w8.signatureMenuIds.filter((id) => Number(w8.preparedStockById[id] || 0) > 0);
+    if (stockedMenuNow.length === 0) break;
+
+    let bestItemId = stockedMenuNow[0];
+    let bestTagMatches = 0;
+    for (const candidateId of stockedMenuNow) {
+      const c7 = C7_TAVERN_FEASTS_AND_BREWS_BY_ID[candidateId];
+      const secret = TAVERN_SECRET_RECIPES_CATALOG.find((s) => s.recipeId === candidateId);
+      const itemTags = secret ? ['tavern_dish', 'secret_masterwork', 'brandy', 'venison', 'fish'] : (c7?.tags || []);
+      const hits = patron.preferredTags.filter((tTag) => itemTags.includes(tTag)).length;
+      if (hits > bestTagMatches || (secret && hits >= bestTagMatches)) {
+        bestTagMatches = hits;
+        bestItemId = candidateId;
+      }
+    }
+
+    w8.preparedStockById[bestItemId] -= 1;
+    const secretHit = TAVERN_SECRET_RECIPES_CATALOG.find((s) => s.recipeId === bestItemId);
+    const c7Hit = C7_TAVERN_FEASTS_AND_BREWS_BY_ID[bestItemId];
+    const dishNameZh = secretHit ? secretHit.nameZh : c7Hit.name;
+    const seasonMatch = patron.preferredSeasons.includes(season);
+    const flavorMatched = bestTagMatches > 0;
+
+    const orderGold =
+      (secretHit ? secretHit.sellPriceGp : patron.basePaymentGp) +
+      (seasonMatch ? 4 : 0) +
+      (flavorMatched ? 5 : 0);
+    const womDelta =
+      (secretHit ? secretHit.wordOfMouthBonus : patron.wordOfMouthGain) +
+      (seasonMatch && flavorMatched ? 6 : 0);
+
+    roundGoldGp += orderGold;
+    roundWordOfMouth += womDelta;
+    w8.totalPatronsServed += 1;
+
+    servedOrders.push({
+      patronId: patron.patronId,
+      patronNameZh: patron.nameZh,
+      servedEntryId: bestItemId,
+      servedDishNameZh: dishNameZh,
+      seasonMatch,
+      flavorMatched,
+      paidGoldGp: orderGold,
+      wordOfMouthGain: womDelta,
+      commentZh: patron.praiseLineZh,
+    });
+  }
+
+  w8.wordOfMouthScore += roundWordOfMouth;
+  w8.tavernGoldRevenueGp += roundGoldGp;
+  this.addChefXp(10 * servedOrders.length);
+
+  if (this._economyLedger && typeof this._economyLedger.transact === 'function' && roundGoldGp > 0) {
+    const seq = (this._tavernLedgerSeq = (this._tavernLedgerSeq || 0) + 1);
+    this._economyLedger.transact({
+      commandId: options.commandId || `cmd_tavern_patron_round_${seq}`,
+      actorId: this._actorId || 'player',
+      kind: 'trade_sell',
+      deltaCp: Math.round(roundGoldGp * 100),
+      reason: 'Tavern signature menu patron service',
+      gameSeconds: this._getCurrentGameSeconds(),
+    });
+  }
+
+  // Check newly unlocked private secret recipes & hundred-feast tasting commissions
+  const newlyUnlockedSecrets = [];
+  for (const sec of TAVERN_SECRET_RECIPES_CATALOG) {
+    if (
+      w8.wordOfMouthScore >= sec.unlockWordOfMouthScore &&
+      !w8.unlockedSecretRecipeIds.includes(sec.recipeId)
+    ) {
+      w8.unlockedSecretRecipeIds.push(sec.recipeId);
+      newlyUnlockedSecrets.push(sec);
+    }
+  }
+
+  const newlyUnlockedCommissions = [];
+  for (const comm of TAVERN_BANQUET_TASTING_COMMISSIONS) {
+    if (
+      w8.wordOfMouthScore >= comm.unlockWordOfMouthScore &&
+      !w8.unlockedBanquetCommissionIds.includes(comm.commissionId)
+    ) {
+      w8.unlockedBanquetCommissionIds.push(comm.commissionId);
+      newlyUnlockedCommissions.push(comm);
+    }
+  }
+
+  const tierAfter = _resolveWordOfMouthTier(w8.wordOfMouthScore);
+  w8.patronHistoryLog.push({
+    seasonId: season,
+    ordersCount: servedOrders.length,
+    roundGoldGp,
+    roundWordOfMouth,
+    tierLabelZh: tierAfter.labelZh,
+  });
+  if (w8.patronHistoryLog.length > 24) {
+    w8.patronHistoryLog.splice(0, w8.patronHistoryLog.length - 24);
+  }
+
+  return {
+    ok: true,
+    seasonId: season,
+    servedOrders,
+    roundGoldGp,
+    roundWordOfMouth,
+    wordOfMouthScore: w8.wordOfMouthScore,
+    reputationTier: tierAfter,
+    newlyUnlockedSecrets,
+    newlyUnlockedCommissions,
+  };
+};
+
+CookingSystemV10.prototype.completeBanquetTastingCommission = function completeBanquetTastingCommission(
+  commissionId,
+  options = {}
+) {
+  const w8 = _ensureWave8TavernState(this);
+  const comm = TAVERN_BANQUET_TASTING_COMMISSIONS.find((c) => c.commissionId === commissionId);
+  if (!comm) return { ok: false, reason: 'unknown_banquet_commission', commissionId };
+  if (!w8.unlockedBanquetCommissionIds.includes(commissionId)) {
+    return {
+      ok: false,
+      reason: 'banquet_commission_locked',
+      requiredWordOfMouth: comm.unlockWordOfMouthScore,
+      currentWordOfMouth: w8.wordOfMouthScore,
+    };
+  }
+  if (w8.completedBanquetCommissionIds.includes(commissionId)) {
+    return { ok: true, idempotentReplay: true, commissionId };
+  }
+
+  const candidateIds = Array.isArray(options.servedEntryIds) && options.servedEntryIds.length > 0
+    ? options.servedEntryIds
+    : w8.signatureMenuIds;
+  const stockedCandidates = candidateIds.filter((id) => Number(w8.preparedStockById[id] || 0) > 0);
+  if (stockedCandidates.length < comm.minMenuCount) {
+    return {
+      ok: false,
+      reason: 'insufficient_banquet_courses_stocked',
+      requiredCourses: comm.minMenuCount,
+      availableCourses: stockedCandidates.length,
+    };
+  }
+
+  const chosenCourses = stockedCandidates.slice(0, comm.minMenuCount);
+  for (const cid of chosenCourses) {
+    w8.preparedStockById[cid] -= 1;
+  }
+
+  w8.completedBanquetCommissionIds.push(commissionId);
+  w8.tavernGoldRevenueGp += comm.rewardGoldGp;
+  w8.civicStandingEarned += comm.rewardCivicStanding;
+  w8.wordOfMouthScore += 25;
+  if (comm.grantsTitleId && !w8.unlockedTitleIds.includes(comm.grantsTitleId)) {
+    w8.unlockedTitleIds.push(comm.grantsTitleId);
+  }
+  this.addChefXp(45);
+
+  if (this._economyLedger && typeof this._economyLedger.transact === 'function') {
+    const seq = (this._tavernLedgerSeq = (this._tavernLedgerSeq || 0) + 1);
+    this._economyLedger.transact({
+      commandId: options.commandId || `cmd_banquet_tasting_${commissionId}_${seq}`,
+      actorId: this._actorId || 'player',
+      kind: 'quest_reward',
+      deltaCp: Math.round(comm.rewardGoldGp * 100),
+      reason: `Hundred-feast tasting commission: ${commissionId}`,
+      gameSeconds: this._getCurrentGameSeconds(),
+    });
+  }
+
+  return {
+    ok: true,
+    idempotentReplay: false,
+    commissionId: comm.commissionId,
+    titleZh: comm.titleZh,
+    servedCourses: chosenCourses,
+    rewardGoldGp: comm.rewardGoldGp,
+    rewardCivicStanding: comm.rewardCivicStanding,
+    grantedTitleId: comm.grantsTitleId,
+    wordOfMouthScore: w8.wordOfMouthScore,
+    reputationTier: _resolveWordOfMouthTier(w8.wordOfMouthScore),
+  };
+};
+
+CookingSystemV10.prototype.getTavernReputationSnapshot = function getTavernReputationSnapshot() {
+  const w8 = _ensureWave8TavernState(this);
+  return {
+    wordOfMouthScore: w8.wordOfMouthScore,
+    reputationTier: _resolveWordOfMouthTier(w8.wordOfMouthScore),
+    signatureMenuIds: [...w8.signatureMenuIds],
+    preparedStockById: { ...w8.preparedStockById },
+    totalPatronsServed: w8.totalPatronsServed,
+    tavernGoldRevenueGp: w8.tavernGoldRevenueGp,
+    civicStandingEarned: w8.civicStandingEarned,
+    unlockedSecretRecipeIds: [...w8.unlockedSecretRecipeIds],
+    unlockedBanquetCommissionIds: [...w8.unlockedBanquetCommissionIds],
+    completedBanquetCommissionIds: [...w8.completedBanquetCommissionIds],
+    unlockedTitleIds: [...w8.unlockedTitleIds],
+  };
+};
+
+FishingAndCookingManager.prototype.catchC7SeasonalFish = function catchC7SeasonalFishProxy(options = {}) {
+  return this.fishing.catchC7SeasonalFish(options);
+};
+
+FishingAndCookingManager.prototype.prepareC7TavernDishOrBrew = function prepareC7TavernDishOrBrewProxy(
+  entryId,
+  options = {}
+) {
+  return this.cooking.prepareC7TavernDishOrBrew(entryId, options);
+};
+
+FishingAndCookingManager.prototype.setTavernSignatureMenu = function setTavernSignatureMenuProxy(
+  entryIds = [],
+  options = {}
+) {
+  return this.cooking.setTavernSignatureMenu(entryIds, options);
+};
+
+FishingAndCookingManager.prototype.serveTavernPatronRound = function serveTavernPatronRoundProxy(options = {}) {
+  return this.cooking.serveTavernPatronRound(options);
+};
+
+FishingAndCookingManager.prototype.completeBanquetTastingCommission = function completeBanquetCommissionProxy(
+  commissionId,
+  options = {}
+) {
+  return this.cooking.completeBanquetTastingCommission(commissionId, options);
+};
+
+FishingAndCookingManager.prototype.getTavernReputationSnapshot = function getTavernReputationSnapshotProxy() {
+  return this.cooking.getTavernReputationSnapshot();
 };
 
 export default FishingAndCookingManager;

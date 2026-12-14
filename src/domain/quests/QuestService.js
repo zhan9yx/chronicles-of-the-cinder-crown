@@ -1,19 +1,31 @@
 /**
  * @file src/domain/quests/QuestService.js
- * Authoritative multi-stage quest state machine and idempotent reward claim service
- * (contractVersion = 1).
+ * Authoritative multi-stage quest state machine and atomic idempotent reward claim service
+ * (contractVersion = 1, remediating Astra P0-4 in W8-B6-09).
  *
  * Lifecycle closed loop:
  *   acceptQuest -> applyEvent (kill / pickup / reach / talk / interact) -> stage advance
  *   -> READY_TO_TURN_IN -> turnInAndClaimReward -> serialize / restore.
  *
- * Double-layer idempotent reward guarantee:
- * 1. Command-level idempotency by commandId (direct & CommandBus).
- * 2. Persistent quest-state lock keyed by (questId, rewardStageId) surviving save/restore:
- *    submitting 100 turn-in commands (same or distinct commandIds) grants rewards ONCE.
+ * Astra P0-4 Remediation Guarantees:
+ * 1. Never flattens rare / unique rewards (`rareRewards`, `uniqueItems`) into stackable `{ id, quantity }`.
+ * 2. World-unique 4-player anti-farming via `computeRewardClaimKey({ scope: 'world' })` pinned to
+ *    `__WORLD_SCOPE__:${worldId}` (swapping passports or 4 players clicking simultaneously mints 1 entity).
+ * 3. Atomic Commit-After-Delivery: permanent claim locks and `COMPLETED` status commit ONLY after
+ *    `RewardGrantService` / `InventoryService` / `ClaimBox` / `onDispatchRewardSettlement` succeed.
+ *    If external settlement fails without ClaimBox fallback, rolls back cleanly with zero item loss.
  */
 
 import { CONTRACT_VERSION, validateTextHygiene } from '../../contracts/validators.js';
+import {
+  computeRewardClaimKey,
+  createInstanceId,
+  isValidIdentityId
+} from '../../core/IdentityIds.js';
+import {
+  ensureCanonicalEncounterId,
+  resolveGrantAndClaimKeyScope
+} from '../rewards/RewardGrantService.js';
 
 const KILL_EVENT_TYPES = new Set([
   'kill',
@@ -109,12 +121,69 @@ export function normalizeObjectiveKind(rawType) {
   return t || 'custom';
 }
 
-function normalizeRewardSpec(rawReward = {}) {
+function isUniqueItemEntrySpec(it) {
+  if (!isPlainObject(it)) return false;
+  return Boolean(
+    it.unique === true ||
+      isNonEmptyString(it.instanceId) ||
+      it.provenanceEligible === true ||
+      isPlainObject(it.provenance) ||
+      (Array.isArray(it.mechanicAffixIds) && it.mechanicAffixIds.length > 0) ||
+      (Array.isArray(it.affixIds) && it.affixIds.length > 0) ||
+      isNonEmptyString(it.binding) ||
+      typeof it.durability === 'number' ||
+      isPlainObject(it.dyeChannels) ||
+      isPlainObject(it.metadata)
+  );
+}
+
+function normalizeRareRewardEntry(rawEntry, idx) {
+  if (typeof rawEntry === 'string' && rawEntry.trim()) {
+    const id = rawEntry.trim();
+    return {
+      rewardDefinitionId: id,
+      rewardSlotId: `slot_${idx + 1}_${id}`,
+      grantScope: null,
+      witnessCommemorativeRewardId: null,
+      mechanicAffixIds: [],
+      sourceLocationKey: null,
+      sourceQuestNameKey: null
+    };
+  }
+  if (!isPlainObject(rawEntry)) return null;
+  const defId = String(rawEntry.rewardDefinitionId || rawEntry.rewardId || '').trim();
+  if (!defId) return null;
+  return {
+    rewardDefinitionId: defId,
+    rewardSlotId: isNonEmptyString(rawEntry.rewardSlotId)
+      ? rawEntry.rewardSlotId.trim()
+      : `slot_${idx + 1}_${defId}`,
+    grantScope: isNonEmptyString(rawEntry.grantScope || rawEntry.uniqueScope)
+      ? String(rawEntry.grantScope || rawEntry.uniqueScope).trim()
+      : null,
+    witnessCommemorativeRewardId: isNonEmptyString(rawEntry.witnessCommemorativeRewardId)
+      ? rawEntry.witnessCommemorativeRewardId.trim()
+      : null,
+    mechanicAffixIds: Array.isArray(rawEntry.mechanicAffixIds)
+      ? rawEntry.mechanicAffixIds.filter(isNonEmptyString).map((s) => s.trim())
+      : [],
+    sourceLocationKey: isNonEmptyString(rawEntry.sourceLocationKey)
+      ? rawEntry.sourceLocationKey.trim()
+      : null,
+    sourceQuestNameKey: isNonEmptyString(rawEntry.sourceQuestNameKey)
+      ? rawEntry.sourceQuestNameKey.trim()
+      : null
+  };
+}
+
+export function normalizeRewardSpec(rawReward = {}) {
   if (!isPlainObject(rawReward)) {
     return {
       goldGp: 0,
       xp: 0,
       items: [],
+      uniqueItems: [],
+      rareRewards: [],
       worldFlags: [],
       factionDeltas: {}
     };
@@ -126,20 +195,65 @@ function normalizeRewardSpec(rawReward = {}) {
     : isNonEmptyString(rawReward.itemRewardId)
       ? [{ id: rawReward.itemRewardId, quantity: 1 }]
       : [];
-  const items = rawItems
-    .map((it) => {
-      if (typeof it === 'string' && it.trim()) {
-        return { id: it.trim(), quantity: 1 };
-      }
-      if (isPlainObject(it) && isNonEmptyString(it.id || it.itemId)) {
-        return {
-          id: String(it.id || it.itemId).trim(),
-          quantity: Math.max(1, Math.round(Number(it.quantity ?? it.qty ?? 1) || 1))
-        };
-      }
-      return null;
-    })
-    .filter(Boolean);
+
+  const items = [];
+  const uniqueItems = [];
+  const rareRewards = [];
+
+  for (let idx = 0; idx < rawItems.length; idx += 1) {
+    const it = rawItems[idx];
+    if (typeof it === 'string' && it.trim()) {
+      items.push({ id: it.trim(), quantity: 1 });
+      continue;
+    }
+    if (!isPlainObject(it)) continue;
+
+    // Promote catalog-backed rare rewards directly to rareRewards (never flatten into stackable scroll!)
+    if (isNonEmptyString(it.rewardDefinitionId || it.rewardId)) {
+      const rareSpec = normalizeRareRewardEntry(it, rareRewards.length);
+      if (rareSpec) rareRewards.push(rareSpec);
+      continue;
+    }
+
+    const baseId = String(it.id || it.itemId || it.definitionId || '').trim();
+    if (!baseId) continue;
+
+    if (isUniqueItemEntrySpec(it)) {
+      const clonedUnique = deepCloneJson(it);
+      clonedUnique.id = baseId;
+      clonedUnique.definitionId = baseId;
+      clonedUnique.quantity = 1;
+      uniqueItems.push(clonedUnique);
+    } else {
+      items.push({
+        id: baseId,
+        quantity: Math.max(1, Math.round(Number(it.quantity ?? it.qty ?? 1) || 1))
+      });
+    }
+  }
+
+  if (Array.isArray(rawReward.uniqueItems)) {
+    for (const uit of rawReward.uniqueItems) {
+      if (!isPlainObject(uit)) continue;
+      const baseId = String(uit.id || uit.itemId || uit.definitionId || '').trim();
+      if (!baseId) continue;
+      const cloned = deepCloneJson(uit);
+      cloned.id = baseId;
+      cloned.definitionId = baseId;
+      cloned.quantity = 1;
+      uniqueItems.push(cloned);
+    }
+  }
+
+  const rawRareList = Array.isArray(rawReward.rareRewards)
+    ? rawReward.rareRewards
+    : isNonEmptyString(rawReward.rewardDefinitionId || rawReward.rewardId)
+      ? [rawReward]
+      : [];
+  for (let i = 0; i < rawRareList.length; i += 1) {
+    const norm = normalizeRareRewardEntry(rawRareList[i], rareRewards.length);
+    if (norm) rareRewards.push(norm);
+  }
 
   const worldFlags = Array.isArray(rawReward.worldFlags || rawReward.setWorldFlags)
     ? (rawReward.worldFlags || rawReward.setWorldFlags).filter(isNonEmptyString).map((s) => s.trim())
@@ -157,6 +271,8 @@ function normalizeRewardSpec(rawReward = {}) {
     goldGp,
     xp,
     items,
+    uniqueItems,
+    rareRewards,
     worldFlags,
     factionDeltas
   };
@@ -276,7 +392,13 @@ export class QuestService {
    * @param {number} [options.initialRevision=0]
    * @param {Record<string, boolean>} [options.worldFlags={}]
    * @param {boolean} [options.autoSubscribeEvents=true]
-   * @param {(settlement: object) => void} [options.onDispatchRewardSettlement=null]
+   * @param {(settlement: object) => unknown} [options.onDispatchRewardSettlement=null]
+   * @param {import('../rewards/RewardGrantService.js').RewardGrantService | null} [options.rewardGrantService=null]
+   * @param {import('../inventory/InventoryService.js').InventoryService | null} [options.inventoryService=null]
+   * @param {import('../rewards/ClaimBoxService.js').ClaimBoxService | null} [options.claimBoxService=null]
+   * @param {string | null} [options.worldId=null]
+   * @param {string} [options.worldName='晨星四国大陆']
+   * @param {string} [options.worldSeed='CINDER-7042-CROWN']
    * @param {string} [options.ownerTag='QuestService']
    */
   constructor(options = {}) {
@@ -288,6 +410,16 @@ export class QuestService {
     this._ownerTag = isNonEmptyString(options.ownerTag) ? options.ownerTag : 'QuestService';
     this._onDispatchRewardSettlement =
       typeof options.onDispatchRewardSettlement === 'function' ? options.onDispatchRewardSettlement : null;
+
+    this._rewardGrantService = options.rewardGrantService ?? null;
+    this._inventoryService = options.inventoryService ?? null;
+    this._claimBoxService =
+      options.claimBoxService ?? (this._rewardGrantService?.claimBoxService || null);
+    this._worldId = isValidIdentityId(options.worldId, 'world') ? options.worldId : null;
+    this._worldName = sanitizeText(options.worldName, '晨星四国大陆');
+    this._worldSeed = isNonEmptyString(options.worldSeed)
+      ? options.worldSeed.trim()
+      : 'CINDER-7042-CROWN';
 
     this._revision =
       typeof options.initialRevision === 'number' && Number.isInteger(options.initialRevision) && options.initialRevision >= 0
@@ -301,6 +433,8 @@ export class QuestService {
     this._questStates = new Map();
     /** @type {Map<string, object>} */
     this._claimedRewardLocks = new Map();
+    /** @type {Map<string, object>} claimKey -> lockRecord */
+    this._scopedClaimKeyLocks = new Map();
     /** @type {Map<string, Readonly<object>>} */
     this._commandReceipts = new Map();
     /** @type {Set<string>} */
@@ -350,7 +484,10 @@ export class QuestService {
     return deepFreeze(this._rewardGrantLedger.map((e) => deepCloneJson(e)));
   }
 
-  hasClaimedReward(questId, rewardStageId = 'final') {
+  hasClaimedReward(questId, rewardStageId = 'final', options = {}) {
+    if (isNonEmptyString(options?.claimKey)) {
+      return this._scopedClaimKeyLocks.has(options.claimKey.trim());
+    }
     const key = this._makeClaimLockKey(questId, rewardStageId);
     return this._claimedRewardLocks.has(key);
   }
@@ -1039,10 +1176,12 @@ export class QuestService {
   /**
    * Turn in a completed quest (or completed stage) and claim its reward strictly ONCE.
    *
-   * Enforces BOTH:
+   * Enforces:
    * - commandId deduplication (replays original receipt without side effects)
-   * - (questId, rewardStageId) state-level claim lock (rejects subsequent turn-ins with
-   *   REWARD_ALREADY_CLAIMED and emits 0 duplicate reward events across 100+ retries).
+   * - world-scoped claimKey lock (`computeRewardClaimKey`) for `world_unique` rewards across
+   *   4-player co-op & alt passports, and passport-scoped claimKey for `per_player` rewards
+   * - Atomic Commit-After-Delivery: locks are persisted ONLY after domain settlement or ClaimBox
+   *   overflow persistence succeeds.
    */
   turnInAndClaimReward(commandOrReq) {
     const { commandId } = this._unpackCommand(commandOrReq, 'cmd_turnin');
@@ -1084,17 +1223,126 @@ export class QuestService {
       : isNonEmptyString(payload.stageId)
         ? payload.stageId.trim()
         : (state?.currentStageId || def.stages[def.stages.length - 1].id);
-    const lockKey = this._makeClaimLockKey(questId, requestedStageId);
+    const stageDef = def.stages.find((s) => s.id === requestedStageId);
+    const isFinalStage = stageDef ? !stageDef.nextStageId : true;
 
-    // State-layer (questId, rewardStageId) lock check FIRST so duplicate claims are rejected immediately!
+    const emptyRewardSpec = {
+      goldGp: 0,
+      xp: 0,
+      items: [],
+      uniqueItems: [],
+      rareRewards: [],
+      worldFlags: [],
+      factionDeltas: {}
+    };
+    const stageRewards = stageDef?.rewards || emptyRewardSpec;
+    const finalRewards = isFinalStage ? def.rewards : emptyRewardSpec;
+    const combinedRareRewards = [...(stageRewards.rareRewards || []), ...(finalRewards.rareRewards || [])];
+    const combinedUniqueItems = [...(stageRewards.uniqueItems || []), ...(finalRewards.uniqueItems || [])];
+
+    const effectiveWorldId = isValidIdentityId(payload.worldId, 'world')
+      ? payload.worldId
+      : this._worldId;
+    const recipientPassportId = isValidIdentityId(payload.recipientPassportId, 'passport')
+      ? payload.recipientPassportId
+      : null;
+
+    // Determine whether this turn-in is a multi-player per_player passport claim or a world/stage-wide lock
+    let hasWorldUniqueReward = false;
+    let allRareRewardsPerPlayer = combinedRareRewards.length > 0 && combinedUniqueItems.length === 0;
+    const computedClaimKeys = [];
+
+    if (effectiveWorldId && (recipientPassportId || Array.isArray(payload.partyParticipantPassportIds))) {
+      const canonicalOppId = ensureCanonicalEncounterId(payload.opportunityId || questId);
+      for (const rr of combinedRareRewards) {
+        const catDef = this._rewardGrantService?.catalog?.get(rr.rewardDefinitionId) || null;
+        const { grantScope, claimKeyScope } = resolveGrantAndClaimKeyScope(catDef, rr.grantScope);
+        if (grantScope === 'world_unique') {
+          hasWorldUniqueReward = true;
+          allRareRewardsPerPlayer = false;
+        }
+        const benId = recipientPassportId || payload.partyParticipantPassportIds?.[0] || actorId;
+        const ck = computeRewardClaimKey({
+          worldId: effectiveWorldId,
+          opportunityId: canonicalOppId,
+          stageId: requestedStageId,
+          rewardSlotId: rr.rewardSlotId || rr.rewardDefinitionId,
+          scope: claimKeyScope,
+          beneficiaryId: benId
+        });
+        computedClaimKeys.push({ claimKey: ck, grantScope, rewardDefinitionId: rr.rewardDefinitionId });
+      }
+      for (let uIdx = 0; uIdx < combinedUniqueItems.length; uIdx += 1) {
+        const uIt = combinedUniqueItems[uIdx];
+        const isWorldUniqueItem =
+          uIt.uniqueScope === 'world' || uIt.grantScope === 'world_unique' || uIt.worldUnique === true;
+        if (isWorldUniqueItem) {
+          hasWorldUniqueReward = true;
+          allRareRewardsPerPlayer = false;
+        }
+        const benId = recipientPassportId || payload.partyParticipantPassportIds?.[0] || actorId;
+        const ck = computeRewardClaimKey({
+          worldId: effectiveWorldId,
+          opportunityId: canonicalOppId,
+          stageId: requestedStageId,
+          rewardSlotId: `unique_item_${uIdx}_${uIt.id}`,
+          scope: isWorldUniqueItem ? 'world' : 'passport',
+          beneficiaryId: benId
+        });
+        computedClaimKeys.push({
+          claimKey: ck,
+          grantScope: isWorldUniqueItem ? 'world_unique' : 'per_player',
+          rewardDefinitionId: uIt.id
+        });
+      }
+    }
+
+    const lockKey =
+      allRareRewardsPerPlayer && recipientPassportId && !Array.isArray(payload.partyParticipantPassportIds)
+        ? `${this._makeClaimLockKey(questId, requestedStageId)}::${recipientPassportId}`
+        : this._makeClaimLockKey(questId, requestedStageId);
+
+    // Check world-scoped / passport-scoped claimKey locks FIRST (unless witness fallback is explicitly requested)
+    if (payload.allowWitnessFallback !== true) {
+      for (const ckEntry of computedClaimKeys) {
+        if (this._scopedClaimKeyLocks.has(ckEntry.claimKey)) {
+          const prior = this._scopedClaimKeyLocks.get(ckEntry.claimKey);
+          const fail = this._makeFailureResult(
+            generatedCommandId,
+            ckEntry.grantScope === 'world_unique'
+              ? 'WORLD_UNIQUE_ALREADY_CLAIMED'
+              : 'REWARD_ALREADY_CLAIMED',
+            `任务 ${def.title} 奖励（${ckEntry.rewardDefinitionId}）已结算领取，拒绝重复发放。`,
+            {
+              questId,
+              rewardStageId: requestedStageId,
+              claimKey: ckEntry.claimKey,
+              alreadyClaimed: true,
+              originalClaimCommandId: prior?.claimedByCommandId || null,
+              originalClaimRevision: prior?.claimedAtRevision ?? null
+            }
+          );
+          if (commandId) this._commandReceipts.set(commandId, fail);
+          return fail;
+        }
+      }
+    }
+
+    // Classic (questId, rewardStageId) lock check
+    const stageAlreadyLockedInState =
+      !allRareRewardsPerPlayer &&
+      state &&
+      Array.isArray(state.claimedRewardStageIds) &&
+      state.claimedRewardStageIds.includes(requestedStageId);
+
     if (
-      this._claimedRewardLocks.has(lockKey) ||
-      (state && Array.isArray(state.claimedRewardStageIds) && state.claimedRewardStageIds.includes(requestedStageId))
+      payload.allowWitnessFallback !== true &&
+      (this._claimedRewardLocks.has(lockKey) || stageAlreadyLockedInState)
     ) {
       const priorLock = this._claimedRewardLocks.get(lockKey) || null;
       const fail = this._makeFailureResult(
         generatedCommandId,
-        'REWARD_ALREADY_CLAIMED',
+        hasWorldUniqueReward ? 'WORLD_UNIQUE_ALREADY_CLAIMED' : 'REWARD_ALREADY_CLAIMED',
         `任务 ${def.title} 阶段 ${requestedStageId} 的奖励已结算领取，拒绝重复发放。`,
         {
           questId,
@@ -1114,7 +1362,6 @@ export class QuestService {
       return fail;
     }
 
-    const stageDef = def.stages.find((s) => s.id === requestedStageId);
     if (!stageDef) {
       const fail = this._makeFailureResult(
         generatedCommandId,
@@ -1125,7 +1372,6 @@ export class QuestService {
       return fail;
     }
 
-    const isFinalStage = !stageDef.nextStageId;
     const expectedNpc = stageDef.turnInNpcId || (isFinalStage ? def.turnInNpcId : null);
     if (expectedNpc && isNonEmptyString(payload.npcId) && payload.npcId.trim() !== expectedNpc) {
       const fail = this._makeFailureResult(
@@ -1151,18 +1397,7 @@ export class QuestService {
       return fail;
     }
 
-    // Merge stage-specific rewards with quest-level final rewards (if final stage)
-    const stageRewards = stageDef.rewards || {
-      goldGp: 0,
-      xp: 0,
-      items: [],
-      worldFlags: [],
-      factionDeltas: {}
-    };
-    const finalRewards = isFinalStage
-      ? def.rewards
-      : { goldGp: 0, xp: 0, items: [], worldFlags: [], factionDeltas: {} };
-
+    // Merge stackable items by id ONLY; preserve uniqueItems & rareRewards completely unmerged!
     const mergedItemsMap = new Map();
     for (const item of [...stageRewards.items, ...finalRewards.items]) {
       mergedItemsMap.set(item.id, (mergedItemsMap.get(item.id) || 0) + item.quantity);
@@ -1173,27 +1408,366 @@ export class QuestService {
       mergedFactions[fKey] = (mergedFactions[fKey] || 0) + fVal;
     }
 
+    const materializedUniqueItems = combinedUniqueItems.map((uIt, idx) => {
+      const copy = deepCloneJson(uIt);
+      if (!isValidIdentityId(copy.instanceId, 'instance')) {
+        copy.instanceId = createInstanceId(
+          payload.deterministicInstanceSeed
+            ? { deterministicSeed: `${payload.deterministicInstanceSeed}_${questId}_${idx}` }
+            : undefined
+        );
+      }
+      copy.definitionId = copy.definitionId || copy.id;
+      copy.quantity = 1;
+      copy.binding = copy.binding || 'tradable';
+      copy.lifecycleState =
+        copy.lifecycleState ||
+        (copy.binding === 'bind_on_acquire' || copy.binding === 'world_bound' ? 'BOUND' : 'OWNED');
+      copy.originTrustDomain = copy.originTrustDomain || 'personal';
+      return copy;
+    });
+
     const grantedRewards = {
       goldGp: Number((stageRewards.goldGp + finalRewards.goldGp).toFixed(2)),
       xp: stageRewards.xp + finalRewards.xp,
       items: [...mergedItemsMap.entries()].map(([id, quantity]) => ({ id, quantity })),
+      ...(materializedUniqueItems.length > 0 ? { uniqueItems: materializedUniqueItems } : {}),
+      ...(combinedRareRewards.length > 0 ? { rareRewards: deepCloneJson(combinedRareRewards) } : {}),
       worldFlags: mergedFlags,
       factionDeltas: mergedFactions
     };
 
+    const candidateRev = this.getRevision() + 1;
+
+    // -------------------------------------------------------------------------
+    // STEP 1 (P0-4 Atomic Settlement BEFORE Lock): Settle RareCatalog rewards
+    // -------------------------------------------------------------------------
+    const rewardReceipts = [];
+    const partyOutcomeSummaries = [];
+
+    if (combinedRareRewards.length > 0 && this._rewardGrantService) {
+      if (!effectiveWorldId) {
+        const fail = this._makeFailureResult(
+          generatedCommandId,
+          'MISSING_WORLD_ID',
+          '结算稀有任务奖励需要有效的 worldId。'
+        );
+        if (commandId) this._commandReceipts.set(commandId, fail);
+        return fail;
+      }
+
+      const partyParticipants = Array.isArray(payload.partyParticipantPassportIds)
+        ? payload.partyParticipantPassportIds
+        : null;
+
+      for (const rr of combinedRareRewards) {
+        if (partyParticipants && partyParticipants.length > 0) {
+          const partyOut = this._rewardGrantService.grantMultiplayerOpportunity({
+            worldId: effectiveWorldId,
+            worldName: payload.worldName || this._worldName,
+            worldSeed: payload.worldSeed || this._worldSeed,
+            opportunityId: payload.opportunityId || questId,
+            stageId: requestedStageId,
+            rewardSlotId: rr.rewardSlotId,
+            rewardDefinitionId: rr.rewardDefinitionId,
+            grantScope: rr.grantScope,
+            witnessCommemorativeRewardId:
+              rr.witnessCommemorativeRewardId || payload.witnessCommemorativeRewardId || null,
+            participantPassportIds: partyParticipants,
+            designatedWinnerPassportId:
+              payload.designatedWinnerPassportId || recipientPassportId || partyParticipants[0],
+            passportsById: payload.passportsById,
+            displayNamesById: payload.displayNamesById,
+            recipientActorId: actorId,
+            recipientOnline: payload.recipientOnline,
+            sourceQuestNameKey: rr.sourceQuestNameKey || `quest.${questId}.name`,
+            sourceQuestName: def.title,
+            sourceLocationKey: rr.sourceLocationKey || payload.sourceLocationKey || 'provenance.location.frontier',
+            acquiredGameDay: payload.acquiredGameDay,
+            acquiredWorldTime: payload.acquiredWorldTime,
+            mechanicAffixIds: rr.mechanicAffixIds,
+            transactionId: `${generatedCommandId}_${rr.rewardSlotId}`
+          });
+          if (!partyOut.ok) {
+            const fail = this._makeFailureResult(
+              generatedCommandId,
+              partyOut.code || 'RARE_REWARD_GRANT_FAILED',
+              partyOut.message || '稀有奖励多人结算未通过，已回滚领奖锁。'
+            );
+            if (commandId) this._commandReceipts.set(commandId, fail);
+            return fail;
+          }
+          partyOutcomeSummaries.push(partyOut);
+          if (partyOut.primaryOutcome?.receipt) {
+            rewardReceipts.push(partyOut.primaryOutcome.receipt);
+          }
+          if (Array.isArray(partyOut.participantOutcomes)) {
+            for (const po of partyOut.participantOutcomes) {
+              if (po.receipt) rewardReceipts.push(po.receipt);
+            }
+          }
+        } else {
+          if (!recipientPassportId) {
+            const fail = this._makeFailureResult(
+              generatedCommandId,
+              'MISSING_PASSPORT_ID',
+              '结算稀有任务奖励需要有效的 recipientPassportId。'
+            );
+            if (commandId) this._commandReceipts.set(commandId, fail);
+            return fail;
+          }
+          const grantOut = this._rewardGrantService.grant({
+            worldId: effectiveWorldId,
+            worldName: payload.worldName || this._worldName,
+            worldSeed: payload.worldSeed || this._worldSeed,
+            opportunityId: payload.opportunityId || questId,
+            stageId: requestedStageId,
+            rewardSlotId: rr.rewardSlotId,
+            recipientPassportId,
+            targetPassport: payload.targetPassport,
+            recipientDisplayName: payload.recipientDisplayName,
+            recipientActorId: actorId,
+            recipientOnline: payload.recipientOnline,
+            rewardDefinitionId: rr.rewardDefinitionId,
+            grantScope: rr.grantScope,
+            allowWitnessFallback: Boolean(payload.allowWitnessFallback),
+            witnessCommemorativeRewardId:
+              rr.witnessCommemorativeRewardId || payload.witnessCommemorativeRewardId || null,
+            mechanicAffixIds: rr.mechanicAffixIds,
+            targetItemInstanceId: payload.targetItemInstanceId,
+            sourceQuestNameKey: rr.sourceQuestNameKey || `quest.${questId}.name`,
+            sourceQuestName: def.title,
+            sourceLocationKey: rr.sourceLocationKey || payload.sourceLocationKey || 'provenance.location.frontier',
+            acquiredGameDay: payload.acquiredGameDay,
+            acquiredWorldTime: payload.acquiredWorldTime,
+            transactionId: `${generatedCommandId}_${rr.rewardSlotId}`
+          });
+          if (!grantOut.ok) {
+            const fail = this._makeFailureResult(
+              generatedCommandId,
+              grantOut.code || 'RARE_REWARD_GRANT_FAILED',
+              grantOut.message || '稀有奖励结算未通过，已回滚领奖锁。',
+              grantOut.details
+            );
+            if (commandId) this._commandReceipts.set(commandId, fail);
+            return fail;
+          }
+          if (grantOut.receipt) {
+            rewardReceipts.push(grantOut.receipt);
+          }
+        }
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // STEP 2: Settle direct uniqueItems & stackable items when InventoryService is wired
+    // -------------------------------------------------------------------------
+    const claimBoxDeliveries = [];
+    if (this._inventoryService && (grantedRewards.items.length > 0 || materializedUniqueItems.length > 0)) {
+      // 2a. Unique items keep distinct instanceId & metadata, falling back to ClaimBox on INVENTORY_FULL
+      for (let uIdx = 0; uIdx < materializedUniqueItems.length; uIdx += 1) {
+        const uItem = materializedUniqueItems[uIdx];
+        const invEntry = {
+          id: uItem.definitionId,
+          quantity: 1,
+          instanceId: uItem.instanceId,
+          ...(typeof uItem.durability === 'number' ? { durability: uItem.durability } : {}),
+          metadata: {
+            ...(isPlainObject(uItem.metadata) ? uItem.metadata : {}),
+            binding: uItem.binding,
+            lifecycleState: uItem.lifecycleState,
+            originTrustDomain: uItem.originTrustDomain,
+            ...(uItem.provenance ? { provenance: uItem.provenance } : {}),
+            ...(Array.isArray(uItem.mechanicAffixIds) ? { mechanicAffixIds: uItem.mechanicAffixIds } : {}),
+            ...(Array.isArray(uItem.affixIds) ? { affixIds: uItem.affixIds } : {})
+          }
+        };
+        const addRes = this._inventoryService.addItems(actorId, [invEntry], {
+          commandId: `${generatedCommandId}_uitem_${uIdx}`
+        });
+        if (!addRes.ok) {
+          if (
+            addRes.code === 'INVENTORY_FULL' &&
+            this._claimBoxService &&
+            recipientPassportId &&
+            effectiveWorldId
+          ) {
+            const ck = computeRewardClaimKey({
+              worldId: effectiveWorldId,
+              opportunityId: ensureCanonicalEncounterId(payload.opportunityId || questId),
+              stageId: requestedStageId,
+              rewardSlotId: `unique_item_${uIdx}_${uItem.definitionId}`,
+              scope: 'passport',
+              beneficiaryId: recipientPassportId
+            });
+            const cbOut = this._claimBoxService.enqueue({
+              claimKey: ck,
+              recipientPassportId,
+              targetPassport: payload.targetPassport,
+              originWorldId: effectiveWorldId,
+              rewardDefinitionId: uItem.definitionId,
+              category: uItem.category || 'armor_relic',
+              itemInstance: {
+                instanceId: uItem.instanceId,
+                definitionId: uItem.definitionId,
+                quantity: 1,
+                binding: uItem.binding,
+                lifecycleState: uItem.lifecycleState,
+                originTrustDomain: uItem.originTrustDomain,
+                ...(uItem.provenance ? { provenance: uItem.provenance } : {})
+              },
+              ...(uItem.provenance ? { provenance: uItem.provenance } : {}),
+              reason: 'inventory_full'
+            });
+            claimBoxDeliveries.push(cbOut.entry);
+          } else {
+            const fail = this._makeFailureResult(
+              generatedCommandId,
+              addRes.code || 'INVENTORY_SETTLEMENT_FAILED',
+              addRes.reason || '背包已满且未配置持久领取箱，已拦截领奖锁以防丢物。'
+            );
+            if (commandId) this._commandReceipts.set(commandId, fail);
+            return fail;
+          }
+        }
+      }
+
+      // 2b. Stackable items
+      if (grantedRewards.items.length > 0) {
+        const stackAddRes = this._inventoryService.addItems(actorId, grantedRewards.items, {
+          commandId: `${generatedCommandId}_stack_items`
+        });
+        if (!stackAddRes.ok) {
+          const fail = this._makeFailureResult(
+            generatedCommandId,
+            stackAddRes.code || 'INVENTORY_SETTLEMENT_FAILED',
+            stackAddRes.reason || '任务普通物品入包失败，未锁定任务领奖状态。'
+          );
+          if (commandId) this._commandReceipts.set(commandId, fail);
+          return fail;
+        }
+      }
+    }
+
+    // Build authoritative downstream domain settlement commands (for EconomyLedger / InventoryService)
+    const settlementCommands = [];
+    if (grantedRewards.goldGp > 0) {
+      settlementCommands.push({
+        contractVersion: CONTRACT_VERSION,
+        commandId: `settle_gold_${questId}_${requestedStageId}`,
+        actorId,
+        sessionId: this._sessionId,
+        expectedRevision: candidateRev,
+        type: 'economy/grant-quest-reward',
+        payload: {
+          recipientActorId: actorId,
+          questId,
+          rewardStageId: requestedStageId,
+          goldGp: grantedRewards.goldGp
+        }
+      });
+    }
+    if (grantedRewards.items.length > 0) {
+      settlementCommands.push({
+        contractVersion: CONTRACT_VERSION,
+        commandId: `settle_items_${questId}_${requestedStageId}`,
+        actorId,
+        sessionId: this._sessionId,
+        expectedRevision: candidateRev,
+        type: 'inventory/grant-quest-items',
+        payload: {
+          recipientActorId: actorId,
+          questId,
+          rewardStageId: requestedStageId,
+          items: deepCloneJson(grantedRewards.items)
+        }
+      });
+    }
+    if (materializedUniqueItems.length > 0) {
+      settlementCommands.push({
+        contractVersion: CONTRACT_VERSION,
+        commandId: `settle_unique_items_${questId}_${requestedStageId}`,
+        actorId,
+        sessionId: this._sessionId,
+        expectedRevision: candidateRev,
+        type: 'inventory/grant-quest-unique-items',
+        payload: {
+          recipientActorId: actorId,
+          questId,
+          rewardStageId: requestedStageId,
+          uniqueItems: deepCloneJson(materializedUniqueItems)
+        }
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // STEP 3: Dispatch external settlement callback BEFORE committing locks!
+    // -------------------------------------------------------------------------
+    if (this._onDispatchRewardSettlement) {
+      let dispatchOutcome;
+      try {
+        dispatchOutcome = this._onDispatchRewardSettlement(
+          deepFreeze({
+            questId,
+            rewardStageId: requestedStageId,
+            actorId,
+            recipientPassportId,
+            revision: candidateRev,
+            rewards: deepCloneJson(grantedRewards),
+            rewardReceipts: deepCloneJson(rewardReceipts),
+            claimBoxDeliveries: deepCloneJson(claimBoxDeliveries),
+            settlementCommands: deepCloneJson(settlementCommands)
+          })
+        );
+      } catch (err) {
+        const fail = this._makeFailureResult(
+          generatedCommandId,
+          'REWARD_SETTLEMENT_FAILED',
+          err instanceof Error ? err.message : '任务奖励外部结算异常，未锁定任务领奖状态。'
+        );
+        if (commandId) this._commandReceipts.set(commandId, fail);
+        return fail;
+      }
+
+      if (isPlainObject(dispatchOutcome) && dispatchOutcome.ok === false) {
+        const fail = this._makeFailureResult(
+          generatedCommandId,
+          dispatchOutcome.code || 'REWARD_SETTLEMENT_FAILED',
+          dispatchOutcome.message || '任务奖励外部结算被拒绝，未锁定任务领奖状态。'
+        );
+        if (commandId) this._commandReceipts.set(commandId, fail);
+        return fail;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // STEP 4: Delivery confirmed! Atomically commit revision, locks & quest state
+    // -------------------------------------------------------------------------
     const nextRev = this._advanceRevision();
 
-    // Lock (questId, rewardStageId) permanently BEFORE emitting any event or settlement callback!
     const lockRecord = {
       lockKey,
       questId,
       rewardStageId: requestedStageId,
       actorId,
+      ...(recipientPassportId ? { recipientPassportId } : {}),
       claimedByCommandId: generatedCommandId,
       claimedAtRevision: nextRev,
-      rewards: deepCloneJson(grantedRewards)
+      rewards: deepCloneJson(grantedRewards),
+      ...(rewardReceipts.length > 0 ? { rewardReceiptIds: rewardReceipts.map((r) => r.receiptId) } : {})
     };
-    this._claimedRewardLocks.set(lockKey, lockRecord);
+
+    if (payload.allowWitnessFallback !== true) {
+      this._claimedRewardLocks.set(lockKey, lockRecord);
+      for (const ckEntry of computedClaimKeys) {
+        this._scopedClaimKeyLocks.set(ckEntry.claimKey, {
+          ...lockRecord,
+          claimKey: ckEntry.claimKey,
+          grantScope: ckEntry.grantScope
+        });
+      }
+    }
+
     if (!state.claimedRewardStageIds.includes(requestedStageId)) {
       state.claimedRewardStageIds.push(requestedStageId);
     }
@@ -1210,55 +1784,7 @@ export class QuestService {
       state.completedAtRevision = nextRev;
     }
 
-    // Build authoritative downstream domain settlement commands (for EconomyLedger / InventoryService)
-    const settlementCommands = [];
-    if (grantedRewards.goldGp > 0) {
-      settlementCommands.push({
-        contractVersion: CONTRACT_VERSION,
-        commandId: `settle_gold_${questId}_${requestedStageId}`,
-        actorId,
-        sessionId: this._sessionId,
-        expectedRevision: nextRev,
-        type: 'economy/grant-quest-reward',
-        payload: {
-          recipientActorId: actorId,
-          questId,
-          rewardStageId: requestedStageId,
-          goldGp: grantedRewards.goldGp
-        }
-      });
-    }
-    if (grantedRewards.items.length > 0) {
-      settlementCommands.push({
-        contractVersion: CONTRACT_VERSION,
-        commandId: `settle_items_${questId}_${requestedStageId}`,
-        actorId,
-        sessionId: this._sessionId,
-        expectedRevision: nextRev,
-        type: 'inventory/grant-quest-items',
-        payload: {
-          recipientActorId: actorId,
-          questId,
-          rewardStageId: requestedStageId,
-          items: deepCloneJson(grantedRewards.items)
-        }
-      });
-    }
-
     this._rewardGrantLedger.push(lockRecord);
-
-    if (this._onDispatchRewardSettlement) {
-      this._onDispatchRewardSettlement(
-        deepFreeze({
-          questId,
-          rewardStageId: requestedStageId,
-          actorId,
-          revision: nextRev,
-          rewards: deepCloneJson(grantedRewards),
-          settlementCommands: deepCloneJson(settlementCommands)
-        })
-      );
-    }
 
     const events = [
       this._createDomainEvent(
@@ -1281,7 +1807,12 @@ export class QuestService {
           questId,
           rewardStageId: requestedStageId,
           recipientActorId: actorId,
+          ...(recipientPassportId ? { recipientPassportId } : {}),
           rewards: deepCloneJson(grantedRewards),
+          ...(rewardReceipts.length > 0 ? { rewardReceipts: deepCloneJson(rewardReceipts) } : {}),
+          ...(claimBoxDeliveries.length > 0
+            ? { claimBoxDeliveries: deepCloneJson(claimBoxDeliveries) }
+            : {}),
           settlementCommands: deepCloneJson(settlementCommands)
         },
         {
@@ -1297,6 +1828,9 @@ export class QuestService {
       rewardStageId: requestedStageId,
       status: state.status,
       rewards: grantedRewards,
+      ...(rewardReceipts.length > 0 ? { rewardReceipts } : {}),
+      ...(partyOutcomeSummaries.length > 0 ? { partyOutcomeSummaries } : {}),
+      ...(claimBoxDeliveries.length > 0 ? { claimBoxDeliveries } : {}),
       settlementCommands,
       questState: deepCloneJson(state)
     });
@@ -1322,12 +1856,17 @@ export class QuestService {
     for (const [lKey, lock] of this._claimedRewardLocks.entries()) {
       locksObj[lKey] = deepCloneJson(lock);
     }
+    const scopedLocksObj = {};
+    for (const [cKey, lock] of this._scopedClaimKeyLocks.entries()) {
+      scopedLocksObj[cKey] = deepCloneJson(lock);
+    }
     return {
       schemaVersion: 1,
       contractVersion: CONTRACT_VERSION,
       revision: this.getRevision(),
       quests: questsObj,
       claimedRewardLocks: locksObj,
+      scopedClaimKeyLocks: scopedLocksObj,
       rewardGrantLedger: deepCloneJson(this._rewardGrantLedger),
       processedEventIds: [...this._processedEventIds],
       worldFlags: { ...this._worldFlags }
@@ -1335,7 +1874,7 @@ export class QuestService {
   }
 
   /**
-   * Restore quest progress and permanent (questId, rewardStageId) claim locks from a save snapshot.
+   * Restore quest progress and permanent (questId, rewardStageId) + world-scoped claimKey locks from a save snapshot.
    */
   restore(snapshot) {
     if (!isPlainObject(snapshot)) {
@@ -1350,6 +1889,7 @@ export class QuestService {
 
     this._questStates.clear();
     this._claimedRewardLocks.clear();
+    this._scopedClaimKeyLocks.clear();
     this._commandReceipts.clear();
     this._processedEventIds.clear();
     this._rewardGrantLedger = [];
@@ -1386,6 +1926,14 @@ export class QuestService {
       for (const [lKey, lock] of Object.entries(snapshot.claimedRewardLocks)) {
         if (isPlainObject(lock)) {
           this._claimedRewardLocks.set(lKey, deepCloneJson(lock));
+        }
+      }
+    }
+
+    if (isPlainObject(snapshot.scopedClaimKeyLocks)) {
+      for (const [cKey, lock] of Object.entries(snapshot.scopedClaimKeyLocks)) {
+        if (isPlainObject(lock)) {
+          this._scopedClaimKeyLocks.set(cKey, deepCloneJson(lock));
         }
       }
     }

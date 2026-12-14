@@ -368,7 +368,8 @@ export function previewHomelandChoice({
  * Authoritative seed-driven birthplace & StartingRegionContext resolver.
  */
 export function resolveBirthplace({
-  seed = DEFAULT_BIRTH_RESOLVER_SEED,
+  seed,
+  worldSeed = null,
   generatorVersion = 2,
   raceId = 'human',
   subraceId = null,
@@ -377,10 +378,26 @@ export function resolveBirthplace({
   allegianceFactionId = null,
   birthMode = DEFAULT_BIRTH_MODE,
   homelandId = null,
+  homelandChoice = null,
+  exclusionBoxes = null,
 } = {}) {
-  const cleanSeed =
-    typeof seed === 'string' && seed.trim() ? seed.trim() : DEFAULT_BIRTH_RESOLVER_SEED;
-  const normalizedMode = normalizeBirthMode(birthMode);
+  const rawSeed =
+    typeof seed === 'string' && seed.trim()
+      ? seed.trim()
+      : typeof worldSeed === 'string' && worldSeed.trim()
+        ? worldSeed.trim()
+        : DEFAULT_BIRTH_RESOLVER_SEED;
+  const cleanSeed = rawSeed;
+  const effectiveBirthMode =
+    homelandChoice && typeof homelandChoice === 'object' && homelandChoice.mode
+      ? homelandChoice.mode
+      : birthMode;
+  const effectiveHomelandId =
+    homelandChoice && typeof homelandChoice === 'object' && homelandChoice.homelandId
+      ? homelandChoice.homelandId
+      : homelandId;
+  const normalizedMode = normalizeBirthMode(effectiveBirthMode);
+  homelandId = effectiveHomelandId;
   const rec = resolveRecommendedHomelandProfile({
     raceId,
     subraceId,
@@ -447,6 +464,7 @@ export function resolveBirthplace({
     seed: cleanSeed,
     salt: `${raceId}:${subraceId || ''}:${originId}:${classId}:${normalizedMode}`,
     allowMillGorgeCustom,
+    exclusionBoxes,
   });
 
   const finalSpawn = fineSpawn.ok ? fineSpawn : chosenSiteEntry.baseSpawn;
@@ -454,7 +472,7 @@ export function resolveBirthplace({
     index.graph,
     finalSpawn.position.x,
     finalSpawn.position.z,
-    { allowMillGorgeCustom }
+    { allowMillGorgeCustom, exclusionBoxes }
   );
 
   const raceDisplayZh = resolveCanonicalRaceDisplayZh(raceId, subraceId);
@@ -482,6 +500,17 @@ export function resolveBirthplace({
     startingOpportunities,
   });
 
+  const plazaCenterX = Number((chosenSiteEntry.site.x ?? finalSpawn.position.x).toFixed(2));
+  const plazaCenterZ = Number((chosenSiteEntry.site.z ?? finalSpawn.position.z).toFixed(2));
+  const plazaCenterY = Number((chosenSiteEntry.site.y ?? finalSpawn.position.y).toFixed(2));
+  const distanceFromPlazaCenterM = Number(
+    Math.hypot(finalSpawn.position.x - plazaCenterX, finalSpawn.position.z - plazaCenterZ).toFixed(2)
+  );
+  if (startingRegionContext && startingRegionContext.spawn) {
+    startingRegionContext.plazaCenterWorldPos = { x: plazaCenterX, y: plazaCenterY, z: plazaCenterZ };
+    startingRegionContext.distanceFromPlazaCenterM = distanceFromPlazaCenterM;
+  }
+
   return {
     seed: cleanSeed,
     generatorVersion,
@@ -489,6 +518,8 @@ export function resolveBirthplace({
     homelandId: chosenHomeland.homelandId,
     homeland: chosenHomeland,
     settlement: chosenSiteEntry.site,
+    plazaCenterWorldPos: { x: plazaCenterX, y: plazaCenterY, z: plazaCenterZ },
+    distanceFromPlazaCenterM,
     spawnWorldPos: { ...finalSpawn.position },
     facingYaw: finalSpawn.facingYaw,
     safetyReport: safetyCheck,

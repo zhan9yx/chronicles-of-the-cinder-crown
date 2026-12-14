@@ -5,6 +5,14 @@ import {
   ALL_30_REGIONAL_AND_ISEKAI_BULK_GOODS_LIST,
 } from '../migration/legacy/TradeModuleDeduplicationRegistry.js';
 import { resolveTerm } from '../i18n/index.js';
+import {
+  DEFAULT_REWARD_DEFINITIONS,
+  RewardCatalog,
+  buildProvenanceStamp,
+  formatProvenanceSummary,
+  validateRewardDefinition,
+} from '../core/RewardCatalog.js';
+import { createIdentityId } from '../core/IdentityIds.js';
 
 const LEX_LONGBAY_COAST = resolveTerm('region.longbay_coast');
 const LEX_FOUR_REALMS = resolveTerm('region.four_realms');
@@ -6098,7 +6106,10 @@ export class RegionalTradeAndCaravanSystem {
       })),
       completedContracts: [...this.completedContracts],
       contractSeq: this.contractSeq,
-      tradeLedger: this.tradeLedger.slice(-120)
+      tradeLedger: this.tradeLedger.slice(-120),
+      wave8SlowLifeDelegation: this._wave8SlowLifeDelegation
+        ? JSON.parse(JSON.stringify(this._wave8SlowLifeDelegation))
+        : null
     };
   }
 
@@ -6203,6 +6214,9 @@ export class RegionalTradeAndCaravanSystem {
     if (Array.isArray(data.tradeLedger)) {
       this.tradeLedger = [...data.tradeLedger];
     }
+    if (data.wave8SlowLifeDelegation && typeof data.wave8SlowLifeDelegation === 'object') {
+      this._wave8SlowLifeDelegation = JSON.parse(JSON.stringify(data.wave8SlowLifeDelegation));
+    }
 
     return this;
   }
@@ -6212,6 +6226,624 @@ export class RegionalTradeAndCaravanSystem {
     return instance.deserialize(data);
   }
 }
+
+/* ============================================================================
+ * Wave 8 (W8-B6-10): Cross-City Artisan & Farm Caravan Delegation Contracts
+ * and Peaceful Slow-Life T4 Heirloom Masterwork Unlock Closed Loop
+ * ========================================================================== */
+
+export const CARAVAN_DELEGATION_CONTRACTS_CATALOG = Object.freeze({
+  deleg_morningstar_wheat_ale: Object.freeze({
+    id: 'deleg_morningstar_wheat_ale',
+    titleZh: '晨辉春麦精酿托管契',
+    originMarketId: 'market_windswept_farmstead',
+    destinationMarketId: 'market_ravencrown_royal_chamber',
+    polityId: 'kingdom_morningstar',
+    acceptedCargoCategories: Object.freeze(['crop', 'brew', 'bakery']),
+    preferredCargoIds: Object.freeze([
+      'c7_life_spring_gold_wheat_plot',
+      'c7_tav_vernal_elderflower_brew',
+      'c7_tav_walnut_rye_hearth_loaf',
+    ]),
+    requiredBatchUnits: 2,
+    brokerageFeeGold: 15,
+    transitDays: 2,
+    basePayoutGold: 95,
+    seasonalBonusSeason: 'spring',
+    standingReward: 18,
+    masteryXpReward: 32,
+  }),
+  deleg_whitebirch_orchard_brandy: Object.freeze({
+    id: 'deleg_whitebirch_orchard_brandy',
+    titleZh: '白桦果香陈酿托管契',
+    originMarketId: 'market_emerald_grove',
+    destinationMarketId: 'market_starfall_arcane_atelier',
+    polityId: 'concord_emerald_bough',
+    acceptedCargoCategories: Object.freeze(['orchard', 'brew', 'honey']),
+    preferredCargoIds: Object.freeze([
+      'c7_life_crisp_red_apple_tree',
+      'c7_tav_autumn_apple_golden_cider',
+      'c7_tav_orchard_brandy_decanter',
+      'item_orchard_amber_royal_jelly',
+    ]),
+    requiredBatchUnits: 2,
+    brokerageFeeGold: 20,
+    transitDays: 3,
+    basePayoutGold: 125,
+    seasonalBonusSeason: 'autumn',
+    standingReward: 22,
+    masteryXpReward: 38,
+  }),
+  deleg_copperanvil_aged_cheese: Object.freeze({
+    id: 'deleg_copperanvil_aged_cheese',
+    titleZh: '铜砧陈年酪轮联运契',
+    originMarketId: 'market_windswept_farmstead',
+    destinationMarketId: 'market_copperanvil_mining_exchange',
+    polityId: 'commonwealth_copperanvil',
+    acceptedCargoCategories: Object.freeze(['dairy', 'charcuterie', 'fleece']),
+    preferredCargoIds: Object.freeze([
+      'c7_tav_wax_sealed_aged_cheese_wheel',
+      'c7_tav_smoked_cured_ham_stand',
+      'item_highland_cloud_fleece',
+    ]),
+    requiredBatchUnits: 2,
+    brokerageFeeGold: 18,
+    transitDays: 2,
+    basePayoutGold: 112,
+    seasonalBonusSeason: 'winter',
+    standingReward: 20,
+    masteryXpReward: 35,
+  }),
+  deleg_southbay_smoked_trout: Object.freeze({
+    id: 'deleg_southbay_smoked_trout',
+    titleZh: '南湾鲜熏溪鳟商驿契',
+    originMarketId: 'market_mill_gorge_forge',
+    destinationMarketId: 'market_greyhaven_seatrade',
+    polityId: 'marches_ironthorn',
+    acceptedCargoCategories: Object.freeze(['fish', 'tavern_dish', 'tea']),
+    preferredCargoIds: Object.freeze([
+      'c7_life_redspot_brook_trout',
+      'c7_life_coldspring_taimen',
+      'c7_tav_herb_seared_fish_fillet',
+      'secret_rcp_coldspring_taimen_broth',
+    ]),
+    requiredBatchUnits: 2,
+    brokerageFeeGold: 16,
+    transitDays: 2,
+    basePayoutGold: 108,
+    seasonalBonusSeason: 'summer',
+    standingReward: 20,
+    masteryXpReward: 34,
+  }),
+});
+
+export const CARAVAN_DELEGATION_CONTRACT_LIST = Object.freeze(
+  Object.values(CARAVAN_DELEGATION_CONTRACTS_CATALOG)
+);
+
+export const WAVE8_T4_SLOW_LIFE_EXTRA_REWARD_DEFINITIONS = Object.freeze([
+  Object.freeze({
+    rewardId: 'rew_lif_t4_ancestral_drought_mother_grain',
+    definitionVersion: 1,
+    category: 'life_masterwork',
+    subtype: 'heirloom_crop_strain',
+    line: 'life',
+    rarityTier: 4,
+    defaultItemQuality: 'exquisite',
+    provenanceClass: 'world_unique',
+    familyId: 'fam_lif_ancestral_drought_grain',
+    gameplayEffectId: 'eff_lif_all_season_drought_resilience',
+    uniqueScope: 'world',
+    binding: 'tradable',
+    provenanceEligible: true,
+    assetRefs: ['c7_life_spring_gold_wheat_plot'],
+    balanceProfileId: 'bal_lif_t4_crop_mother',
+    nameKey: 'reward.lif.ancestral_drought_mother_grain.name',
+    nameZh: '耐旱古麦母株',
+    nameEn: 'Ancestral Drought-Hardy Mother Grain',
+    descriptionKey: 'reward.lif.ancestral_drought_mother_grain.desc',
+    descriptionZh: '历经多代选育与跨城试种重现的传世耐旱古种母株，旱季稳产且子代保留血统铭刻。',
+    descriptionEn: 'World-unique drought-hardy ancestral mother grain restored through patient breeding and regional trials.',
+    lifeSpec: {
+      lifeDomain: 'farming_breeding',
+      productionConstraints: ['arable_plot_slots', 'seasonal_growth_days', 'grafting_compost_cost'],
+      breedableOrCraftable: true,
+      offspringInheritsWorldUnique: false,
+      zeroCostInfiniteCopy: false,
+    },
+    powerBudget: { sustainedDpsUpliftPct: 0 },
+  }),
+  Object.freeze({
+    rewardId: 'rew_lif_t4_century_orchard_cask_formula',
+    definitionVersion: 1,
+    category: 'life_masterwork',
+    subtype: 'heirloom_brewing_formula',
+    line: 'life',
+    rarityTier: 4,
+    defaultItemQuality: 'exquisite',
+    provenanceClass: 'world_unique',
+    familyId: 'fam_lif_century_orchard_cellar',
+    gameplayEffectId: 'eff_lif_grand_banquet_vintage_toast',
+    uniqueScope: 'world',
+    binding: 'bind_on_learn',
+    provenanceEligible: true,
+    assetRefs: ['c7_tav_orchard_brandy_decanter'],
+    balanceProfileId: 'bal_lif_t4_brewing_formula',
+    nameKey: 'reward.lif.century_orchard_cask_formula.name',
+    nameZh: '百岁果香陈酿方',
+    nameEn: 'Century Orchard Cask Vintage Formula',
+    descriptionKey: 'reward.lif.century_orchard_cask_formula.desc',
+    descriptionZh: '汇集四国果园秋熟鲜果与橡木酒窖温控秘诀的传世陈酿配方，需当季果获与窖藏周期方可开坛。',
+    descriptionEn: 'World-unique cellar aging formula requiring seasonal orchard harvests and full oak-cask maturation.',
+    lifeSpec: {
+      lifeDomain: 'brewing_tavern',
+      productionConstraints: ['orchard_fruit_harvest', 'oak_cask_aging_days', 'patron_renown_gate'],
+      breedableOrCraftable: true,
+      offspringInheritsWorldUnique: false,
+      zeroCostInfiniteCopy: false,
+    },
+    powerBudget: { sustainedDpsUpliftPct: 0 },
+  }),
+]);
+
+export const SLOW_LIFE_REWARD_CATALOG = new RewardCatalog([
+  ...DEFAULT_REWARD_DEFINITIONS,
+  ...WAVE8_T4_SLOW_LIFE_EXTRA_REWARD_DEFINITIONS,
+]);
+
+export const T4_SLOW_LIFE_UNLOCK_RULES = Object.freeze([
+  Object.freeze({
+    rewardId: 'rew_lif_t4_ancestral_drought_mother_grain',
+    requiredThreeStageHarvests: 1,
+    requiredBredOffspring: 1,
+    requiredCompletedDelegations: 1,
+    requiredCivicStanding: 15,
+    questFallbackNameZh: '四季选育与商驿试种大成',
+    locationFallbackNameZh: '水车峡谷良种田庄',
+  }),
+  Object.freeze({
+    rewardId: 'rew_app_t4_double_lined_travel_cloak',
+    companionToolRewardId: 'rew_lif_t4_old_tailor_brass_shears',
+    requiredRareLivestockCare: 1,
+    requiredCompletedDelegations: 1,
+    requiredCivicStanding: 18,
+    questFallbackNameZh: '云绒远销与老裁缝传艺',
+    locationFallbackNameZh: '白桦城织锦商馆',
+  }),
+  Object.freeze({
+    rewardId: 'rew_lif_t4_century_orchard_cask_formula',
+    requiredTavernWordOfMouth: 45,
+    requiredCompletedDelegations: 1,
+    requiredCivicStanding: 20,
+    questFallbackNameZh: '百味酒肆口碑与果酿远航',
+    locationFallbackNameZh: '晨辉城老橡木酒窖',
+  }),
+]);
+
+function _ensureWave8DelegationState(tradeSys) {
+  if (!tradeSys._wave8SlowLifeDelegation || typeof tradeSys._wave8SlowLifeDelegation !== 'object') {
+    tradeSys._wave8SlowLifeDelegation = {
+      delegationSeq: 1,
+      activeDelegations: {},
+      completedDelegations: [],
+      slowLifeProgress: {
+        threeStageHarvestCount: 0,
+        bredOffspringCount: 0,
+        rareLivestockCareCount: 0,
+        tavernWordOfMouthScore: 0,
+        completedBanquetCommissions: 0,
+        completedDelegationsCount: 0,
+        totalCivicStanding: 0,
+        totalSlowLifeMasteryXp: 0,
+      },
+      claimedT4RewardReceiptsById: {},
+    };
+  }
+  return tradeSys._wave8SlowLifeDelegation;
+}
+
+RegionalTradeAndCaravanSystem.prototype.getCaravanDelegationContracts =
+  function getCaravanDelegationContracts() {
+    return CARAVAN_DELEGATION_CONTRACT_LIST;
+  };
+
+/**
+ * Consigns farmed crops, orchard fruits, livestock goods, or C7 tavern brews/dishes
+ * to an autonomous cross-city merchant caravan (zero main-quest combat required).
+ */
+RegionalTradeAndCaravanSystem.prototype.delegateArtisanCaravanContract =
+  function delegateArtisanCaravanContract(delegationContractId, options = {}) {
+    const w8 = _ensureWave8DelegationState(this);
+    const spec = CARAVAN_DELEGATION_CONTRACTS_CATALOG[delegationContractId];
+    if (!spec) {
+      return { ok: false, reason: 'unknown_delegation_contract', delegationContractId };
+    }
+
+    const externalCargo =
+      options.cargoSupply && typeof options.cargoSupply === 'object' ? options.cargoSupply : null;
+    const explicitCargoId =
+      options.cargoItemId ||
+      spec.preferredCargoIds.find((cid) => {
+        const extQty = Number(externalCargo?.[cid] || 0);
+        const partyQty = this.getPartyItemQuantity(cid);
+        return extQty + partyQty >= spec.requiredBatchUnits;
+      });
+
+    if (!explicitCargoId) {
+      return {
+        ok: false,
+        reason: 'insufficient_artisan_or_farm_cargo',
+        preferredCargoIds: [...spec.preferredCargoIds],
+        requiredUnits: spec.requiredBatchUnits,
+        messageZh: `缺少可托管的农牧或手工业成品（需至少 ${spec.requiredBatchUnits} 份当季产出），禁止空车套利。`,
+      };
+    }
+
+    const extAvail = Number(externalCargo?.[explicitCargoId] || 0);
+    const partyAvail = this.getPartyItemQuantity(explicitCargoId);
+    if (extAvail + partyAvail < spec.requiredBatchUnits) {
+      return {
+        ok: false,
+        reason: 'insufficient_cargo_quantity',
+        cargoItemId: explicitCargoId,
+        requiredUnits: spec.requiredBatchUnits,
+        availableUnits: extAvail + partyAvail,
+      };
+    }
+
+    if (this.gold < spec.brokerageFeeGold) {
+      return {
+        ok: false,
+        reason: 'insufficient_brokerage_fee_gold',
+        requiredGold: spec.brokerageFeeGold,
+        availableGold: this.gold,
+      };
+    }
+
+    // Deduct brokerage fee via authoritative EconomyLedger bridge
+    const instanceId = `deleg_inst_${w8.delegationSeq++}`;
+    const feeRes = this._settlementBridge.settleMonetaryMutation({
+      actorId: this.actorId,
+      counterpartyId: spec.polityId,
+      kind: 'craft_fee',
+      deltaGp: -spec.brokerageFeeGold,
+      allowZero: spec.brokerageFeeGold === 0,
+      reason: `Caravan delegation brokerage fee: ${spec.id} (${instanceId})`,
+    });
+    if (!feeRes.ok) {
+      return { ok: false, reason: 'brokerage_fee_settlement_failed', detail: feeRes };
+    }
+
+    // Consume consigned cargo units
+    let remainingToDeduct = spec.requiredBatchUnits;
+    if (externalCargo && extAvail > 0) {
+      const takeExt = Math.min(extAvail, remainingToDeduct);
+      externalCargo[explicitCargoId] -= takeExt;
+      remainingToDeduct -= takeExt;
+    }
+    if (remainingToDeduct > 0) {
+      this.removeItemFromParty(explicitCargoId, remainingToDeduct);
+    }
+
+    const record = {
+      instanceId,
+      contractId: spec.id,
+      titleZh: spec.titleZh,
+      polityId: spec.polityId,
+      originMarketId: spec.originMarketId,
+      destinationMarketId: spec.destinationMarketId,
+      consignedCargoId: explicitCargoId,
+      consignedUnits: spec.requiredBatchUnits,
+      brokerageFeeGold: spec.brokerageFeeGold,
+      departureDay: this.dayCount,
+      arrivalDay: this.dayCount + spec.transitDays,
+      seasonAtDeparture: this.getSeason(),
+      status: 'in_transit',
+    };
+
+    w8.activeDelegations[instanceId] = record;
+    return {
+      ok: true,
+      delegation: { ...record },
+      goldRemaining: this.gold,
+    };
+  };
+
+/**
+ * Advances active delegated caravans across days and settles completed cross-city sales,
+ * granting merchant profit, guild trade rank points, regional civic standing, and slow-life XP.
+ */
+RegionalTradeAndCaravanSystem.prototype.advanceAndSettleDelegatedCaravans =
+  function advanceAndSettleDelegatedCaravans(daysToAdvance = 1, options = {}) {
+    const w8 = _ensureWave8DelegationState(this);
+    const step = Math.max(0, Math.floor(Number(daysToAdvance) || 0));
+    if (step > 0) {
+      this.onLongRest({ advanceDays: step });
+    }
+
+    const settled = [];
+    for (const [instId, rec] of Object.entries(w8.activeDelegations)) {
+      if (rec.status !== 'in_transit') continue;
+      if (!options.forceSettleAll && this.dayCount < rec.arrivalDay) continue;
+
+      const spec = CARAVAN_DELEGATION_CONTRACTS_CATALOG[rec.contractId];
+      if (!spec) continue;
+
+      const seasonalBonusMult =
+        this.getSeason() === spec.seasonalBonusSeason || rec.seasonAtDeparture === spec.seasonalBonusSeason
+          ? 1.2
+          : 1.0;
+      const rankMeta = this.getGuildRank();
+      const rankBonusMult = 1 + Number(rankMeta?.sellBonus || 0) * 0.5;
+      const payoutGold = Math.round(spec.basePayoutGold * seasonalBonusMult * rankBonusMult);
+
+      const payRes = this._settlementBridge.settleMonetaryMutation({
+        actorId: this.actorId,
+        counterpartyId: spec.polityId,
+        kind: 'quest_reward',
+        deltaGp: payoutGold,
+        allowZero: payoutGold === 0,
+        reason: `Caravan delegation payout: ${spec.id} (${instId})`,
+      });
+      if (!payRes.ok) continue;
+
+      rec.status = 'settled';
+      rec.settledDay = this.dayCount;
+      rec.payoutGold = payoutGold;
+      rec.netProfitGold = payoutGold - rec.brokerageFeeGold;
+
+      delete w8.activeDelegations[instId];
+      w8.completedDelegations.push(rec);
+
+      this.awardGuildPoints(65, `商队托管圆满结算：${spec.titleZh}`);
+      this.adjustFifteenPowerStanding(spec.polityId, spec.standingReward, `商队特产供应：${spec.titleZh}`);
+      const prevLocal = Number(this.localFactionStandings.get(spec.polityId) || 0);
+      this.localFactionStandings.set(spec.polityId, prevLocal + spec.standingReward);
+
+      w8.slowLifeProgress.completedDelegationsCount += 1;
+      w8.slowLifeProgress.totalCivicStanding += spec.standingReward;
+      w8.slowLifeProgress.totalSlowLifeMasteryXp += spec.masteryXpReward;
+
+      settled.push({ ...rec });
+    }
+
+    return {
+      ok: true,
+      currentDay: this.dayCount,
+      settledCount: settled.length,
+      settledDelegations: settled,
+      pendingCount: Object.keys(w8.activeDelegations).length,
+      goldBalance: this.gold,
+      slowLifeProgress: { ...w8.slowLifeProgress },
+    };
+  };
+
+/**
+ * Synchronizes slow-life progress from FarmingAndHusbandrySystem and FishingAndCookingManager
+ * without requiring any combat or main-story war quests.
+ */
+RegionalTradeAndCaravanSystem.prototype.syncSlowLifeLoopState = function syncSlowLifeLoopState(
+  sources = {}
+) {
+  const w8 = _ensureWave8DelegationState(this);
+  const prog = w8.slowLifeProgress;
+
+  if (sources.farmingSystem && typeof sources.farmingSystem.getWave8SlowLifeFarmingSnapshot === 'function') {
+    const fSnap = sources.farmingSystem.getWave8SlowLifeFarmingSnapshot();
+    prog.threeStageHarvestCount = Math.max(prog.threeStageHarvestCount, Number(fSnap.c7ThreeStageHarvestCount || 0));
+    prog.bredOffspringCount = Math.max(prog.bredOffspringCount, Number(fSnap.bredOffspringCount || 0));
+    prog.rareLivestockCareCount = Math.max(prog.rareLivestockCareCount, Number(fSnap.rareLivestockCareCount || 0));
+  }
+
+  const cookingTarget =
+    sources.cookingManager && typeof sources.cookingManager.getTavernReputationSnapshot === 'function'
+      ? sources.cookingManager
+      : sources.cookingSystem && typeof sources.cookingSystem.getTavernReputationSnapshot === 'function'
+        ? sources.cookingSystem
+        : null;
+
+  if (cookingTarget) {
+    const tSnap = cookingTarget.getTavernReputationSnapshot();
+    prog.tavernWordOfMouthScore = Math.max(prog.tavernWordOfMouthScore, Number(tSnap.wordOfMouthScore || 0));
+    prog.completedBanquetCommissions = Math.max(
+      prog.completedBanquetCommissions,
+      Number(tSnap.completedBanquetCommissionIds?.length || 0)
+    );
+    prog.totalCivicStanding = Math.max(
+      prog.totalCivicStanding,
+      Number(tSnap.civicStandingEarned || 0) + prog.completedDelegationsCount * 18
+    );
+  }
+
+  return { ...prog };
+};
+
+/**
+ * Evaluates slow-life milestones and grants provenance-stamped T4 Life Masterwork rewards
+ * (delivering into CharacterPassport.possessions.inventory or CharacterPassport.claimBox when full).
+ */
+RegionalTradeAndCaravanSystem.prototype.evaluateAndGrantT4SlowLifeMasterworks =
+  function evaluateAndGrantT4SlowLifeMasterworks(context = {}) {
+    const w8 = _ensureWave8DelegationState(this);
+    if (context.farmingSystem || context.cookingManager || context.cookingSystem) {
+      this.syncSlowLifeLoopState(context);
+    }
+    const prog = w8.slowLifeProgress;
+
+    const originWorldId =
+      context.worldId ||
+      createIdentityId('world', { deterministicSeed: `slow_life_world:${this.worldSeed}` });
+    const originWorldName = context.worldName || '长湾田园漫游界';
+    const passport = context.passport || null;
+    const recipientPassportId =
+      passport?.passportId ||
+      context.passportId ||
+      createIdentityId('passport', { deterministicSeed: 'slow_life_artisan_passport' });
+    const recipientDisplayName =
+      passport?.identity?.name || context.ownerDisplayName || '田园匠师艾琳';
+    const inventoryCapacity = Number(context.inventoryCapacity ?? 32);
+
+    const newlyGranted = [];
+
+    const mintAndDeliver = (rewardDef, rule) => {
+      if (!rewardDef) return null;
+      const check = validateRewardDefinition(rewardDef);
+      if (!check.valid) {
+        throw new Error(`Invalid T4 slow-life reward definition: ${rewardDef.rewardId}`);
+      }
+      if (w8.claimedT4RewardReceiptsById[rewardDef.rewardId]) {
+        return {
+          ...w8.claimedT4RewardReceiptsById[rewardDef.rewardId],
+          idempotentReplay: true,
+        };
+      }
+
+      const instanceId = createIdentityId('instance', {
+        deterministicSeed: `t4_slow_life:${originWorldId}:${rewardDef.rewardId}:${recipientPassportId}`,
+      });
+      const encounterId = createIdentityId('encounter', {
+        deterministicSeed: `enc_slow_life:${rewardDef.rewardId}`,
+      });
+      const receiptId = `rcpt_t4_life_${rewardDef.rewardId}_${this.dayCount}`;
+
+      const provenance = buildProvenanceStamp({
+        instanceId,
+        definitionId: rewardDef.rewardId,
+        itemDisplayName: rewardDef.nameZh,
+        originWorldId,
+        originWorldName,
+        originWorldSeed: this.worldSeed,
+        generatorVersion: 3,
+        sourceEncounterId: encounterId,
+        sourceQuestNameKey: rewardDef.nameKey,
+        sourceQuestFallbackName: rule.questFallbackNameZh,
+        sourceLocationKey: 'region.four_realms',
+        sourceLocationFallbackName: rule.locationFallbackNameZh,
+        firstOwnerPassportId: recipientPassportId,
+        firstOwnerDisplayName: recipientDisplayName,
+        creatorPassportId: recipientPassportId,
+        creatorDisplayName: recipientDisplayName,
+        acquiredGameDay: this.dayCount,
+        trustDomain: context.trustDomain || 'personal',
+        receiptId,
+      });
+
+      const portableItem = {
+        id: rewardDef.rewardId,
+        instanceId,
+        definitionId: rewardDef.rewardId,
+        nameZh: rewardDef.nameZh,
+        quantity: 1,
+        rarityTier: rewardDef.rarityTier,
+        category: rewardDef.category,
+        binding: rewardDef.binding,
+        lifecycleState: 'OWNED',
+        originTrustDomain: provenance.trustDomain,
+        provenance,
+      };
+
+      let deliveryTarget = 'inventory';
+      if (passport && passport.possessions && Array.isArray(passport.possessions.inventory)) {
+        if (
+          context.forceClaimBoxOverflow ||
+          passport.possessions.inventory.length >= inventoryCapacity
+        ) {
+          deliveryTarget = 'claim_box';
+          if (!Array.isArray(passport.claimBox)) passport.claimBox = [];
+          passport.claimBox.push({
+            claimEntryId: `claim_${instanceId}`,
+            claimKey: `${originWorldId}::${rewardDef.rewardId}`,
+            recipientPassportId,
+            originWorldId,
+            rewardDefinitionId: rewardDef.rewardId,
+            category: rewardDef.category,
+            itemInstance: portableItem,
+            provenance,
+            reason: context.forceClaimBoxOverflow ? 'cross_world_settlement' : 'inventory_full',
+            status: 'pending',
+            createdAtUtc: new Date().toISOString(),
+            claimedAtUtc: null,
+          });
+        } else {
+          passport.possessions.inventory.push(portableItem);
+        }
+        if (
+          rewardDef.category === 'signature_appearance' &&
+          passport.possessions.wardrobe &&
+          Array.isArray(passport.possessions.wardrobe.unlockedAppearanceIds) &&
+          !passport.possessions.wardrobe.unlockedAppearanceIds.includes(rewardDef.rewardId)
+        ) {
+          passport.possessions.wardrobe.unlockedAppearanceIds.push(rewardDef.rewardId);
+        }
+      }
+
+      const receipt = {
+        version: 1,
+        receiptId,
+        rewardId: rewardDef.rewardId,
+        nameZh: rewardDef.nameZh,
+        category: rewardDef.category,
+        rarityTier: rewardDef.rarityTier,
+        deliveryTarget,
+        instanceId,
+        portableItem,
+        provenance,
+        provenanceSummary: formatProvenanceSummary(provenance, { definition: rewardDef }),
+        idempotentReplay: false,
+      };
+
+      w8.claimedT4RewardReceiptsById[rewardDef.rewardId] = receipt;
+      newlyGranted.push(receipt);
+      return receipt;
+    };
+
+    for (const rule of T4_SLOW_LIFE_UNLOCK_RULES) {
+      if (
+        rule.requiredThreeStageHarvests &&
+        prog.threeStageHarvestCount < rule.requiredThreeStageHarvests
+      ) {
+        continue;
+      }
+      if (rule.requiredBredOffspring && prog.bredOffspringCount < rule.requiredBredOffspring) {
+        continue;
+      }
+      if (
+        rule.requiredRareLivestockCare &&
+        prog.rareLivestockCareCount < rule.requiredRareLivestockCare
+      ) {
+        continue;
+      }
+      if (
+        rule.requiredTavernWordOfMouth &&
+        prog.tavernWordOfMouthScore < rule.requiredTavernWordOfMouth
+      ) {
+        continue;
+      }
+      if (
+        rule.requiredCompletedDelegations &&
+        prog.completedDelegationsCount < rule.requiredCompletedDelegations
+      ) {
+        continue;
+      }
+      if (rule.requiredCivicStanding && prog.totalCivicStanding < rule.requiredCivicStanding) {
+        continue;
+      }
+
+      const mainDef = SLOW_LIFE_REWARD_CATALOG.get(rule.rewardId);
+      mintAndDeliver(mainDef, rule);
+      if (rule.companionToolRewardId) {
+        const toolDef = SLOW_LIFE_REWARD_CATALOG.get(rule.companionToolRewardId);
+        mintAndDeliver(toolDef, rule);
+      }
+    }
+
+    return {
+      ok: true,
+      slowLifeProgress: { ...prog },
+      newlyGranted,
+      allClaimedT4Rewards: Object.values(w8.claimedT4RewardReceiptsById),
+    };
+  };
 
 export const GLOBAL_REGIONAL_TRADE_SYSTEM = new RegionalTradeAndCaravanSystem();
 export default RegionalTradeAndCaravanSystem;

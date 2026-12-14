@@ -2,7 +2,7 @@
  * @file src/network/WireProtocol.js
  * Isomorphic wire framing, deterministic canonical hashing, Challenge-Response handshake
  * proofs, NetworkCommandEnvelope validation, and zero-dependency RFC-6455 WebSocket codec
- * for Chronicles of the Cinder Crown (WP-05-08, contractVersion = 1).
+ * for Chronicles of the Cinder Crown (WP-05-08 / Wave 8 W8-B6-05, contractVersion = 1).
  */
 
 import {
@@ -49,6 +49,31 @@ export const WIRE_MESSAGE_TYPES = Object.freeze({
   COMMAND_RESULT: 'COMMAND_RESULT',
   PEER_SYNC_FRAME: 'PEER_SYNC_FRAME',
   RELAY_FORCE_DROP_PEER: 'RELAY_FORCE_DROP_PEER',
+  WORLD_JOIN_HANDSHAKE: 'WORLD_JOIN_HANDSHAKE',
+  WORLD_JOIN_DECISION: 'WORLD_JOIN_DECISION',
+  DELTA_SYNC_FRAME: 'DELTA_SYNC_FRAME',
+  MOVEMENT_SNAPSHOT: 'MOVEMENT_SNAPSHOT',
+  REGION_SUBSCRIPTION_UPDATE: 'REGION_SUBSCRIPTION_UPDATE',
+  TRAVEL_RECEIPT_ISSUED: 'TRAVEL_RECEIPT_ISSUED',
+  TRAVEL_RECEIPT_ACK: 'TRAVEL_RECEIPT_ACK',
+  RECONNECT_CATCHUP_ENVELOPE: 'RECONNECT_CATCHUP_ENVELOPE',
+});
+
+/**
+ * Default negotiated wire and replication capabilities (src/contracts/Multiplayer.d.ts).
+ */
+export const DEFAULT_PROTOCOL_CAPABILITIES = Object.freeze({
+  wireVersion: 1,
+  supportsRegionDeltaSync: true,
+  supportsPassportTravel: true,
+  supportsPlotCoopLeases: true,
+  supportsVisualAssetFallback: true,
+  supportedFeatureIds: Object.freeze([
+    'region_delta_v1',
+    'passport_handshake_v1',
+    'travel_receipt_v1',
+    'ws_movement_coalesce_v1',
+  ]),
 });
 
 function isPlainObject(val) {
@@ -235,7 +260,7 @@ export function verifyChallengeResponseProof(proof, nonce, peerId, protocolVersi
 
 /**
  * Constructs and seals a NetworkCommandEnvelope with unique commandId, monotonic clientSeq,
- * and tamper-evident SHA-256 digest.
+ * and tamper-evident digest.
  */
 export function createNetworkCommandEnvelope(spec = {}) {
   const clientId = String(spec.clientId || spec.peerId || '').trim();
