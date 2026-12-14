@@ -41,6 +41,31 @@ import {
   renderPolychromeUiIcon,
   resolvePolychromeVoxelIconId
 } from './PolychromeIconLibrary.js';
+import {
+  MAP_DOMAIN_KEYS,
+  MapDomainResolver,
+  PORTRAIT_SIZE_TIERS,
+  PortraitProvider,
+  SPATIAL_DOMAIN_IDS,
+  SubterraneanFogMapModel,
+  buildDeterministicSubterraneanTopology,
+  buildResolvedDomainGrandMapHtml,
+  normalizeMapDomainKey,
+  paintResolvedDomainMinimapCanvas
+} from './maps/index.js';
+
+export {
+  MAP_DOMAIN_KEYS,
+  MapDomainResolver,
+  PORTRAIT_SIZE_TIERS,
+  PortraitProvider,
+  SPATIAL_DOMAIN_IDS,
+  SubterraneanFogMapModel,
+  buildDeterministicSubterraneanTopology,
+  buildResolvedDomainGrandMapHtml,
+  normalizeMapDomainKey,
+  paintResolvedDomainMinimapCanvas
+};
 
 function svgClosedPathFromPoints(pointsStr = '') {
   const pairs = String(pointsStr)
@@ -8344,6 +8369,13 @@ function buildSubterraneanFactionEnclavesLayerSvg(enclaves = [], solvedById = ne
 }
 
 export function buildGrandCartographicAtlasTabHtml(data = {}, selectedRegionId = null, fallbackSettlements = [], fallbackFactions = []) {
+  if (data && typeof data === 'object' && data.forceOverworldAtlas !== true) {
+    const activeDomainKey = normalizeMapDomainKey(data);
+    if (activeDomainKey !== 'overworld') {
+      const domainModel = MapDomainResolver.resolve(data);
+      return buildResolvedDomainGrandMapHtml(domainModel, data);
+    }
+  }
   installAtlasDelegatedInteractions();
 
   const appLive = getLiveAppSafe();
@@ -10483,8 +10515,17 @@ export function resolvePortraitSpec(rawSubject = {}) {
       ? { id: rawSubject, name: rawSubject }
       : rawSubject || {};
 
+  const hasCustomMorphOrEquipped = Boolean(
+    subject.appearanceMorph ||
+    subject.v19Appearance ||
+    subject.equipped ||
+    subject.fashionLoadout ||
+    subject.primaryDyeId ||
+    subject.accentDyeId ||
+    subject.headgear
+  );
   const directKey = String(subject.portraitKey || subject.bakedKey || subject.id || '').trim();
-  if (BAKED_OIL_PORTRAITS[directKey] && !subject.seed && !subject.armorTint && !subject.kingdomId) {
+  if (BAKED_OIL_PORTRAITS[directKey] && !subject.seed && !subject.armorTint && !subject.kingdomId && !hasCustomMorphOrEquipped) {
     const meta = BAKED_OIL_PORTRAIT_META[directKey] || {};
     return {
       cacheKey: `oil_v12_exact_${directKey}`,
@@ -11048,16 +11089,37 @@ export function resolvePortraitSpec(rawSubject = {}) {
       subject.polityId
     );
     const meta = BAKED_OIL_PORTRAIT_META[baseKey] || {};
-    if (!hasProceduralNpcSignals && !customTintRgb && meta.role === cls) {
+    if (!hasProceduralNpcSignals && !hasCustomMorphOrEquipped && !customTintRgb && meta.role === cls) {
       isCanonicalExact = true;
     }
+  }
+  if (hasCustomMorphOrEquipped) {
+    isCanonicalExact = false;
   }
 
   if (!BAKED_OIL_PORTRAITS[baseKey]) {
     baseKey = isHostile ? 'foe_goblin_raider' : 'hero_human_paladin';
   }
 
-  const seedSource = `${subject.seed || ''}|${id}|${name}|${race}|${rawSub}|${cls}|${rawOcc}|${kingdomId}|${subject.armorTint || ''}|${subject.hairColor || ''}|${isHostile ? 'H' : 'A'}`;
+  const morphObj = subject.appearanceMorph || subject.v19Appearance || {};
+  const eqObj = subject.equipped || subject.fashionLoadout || {};
+  const morphAndEquipSig = hasCustomMorphOrEquipped
+    ? JSON.stringify([
+        morphObj.morphHash || '',
+        morphObj.faceShapeId || '',
+        morphObj.hairstyleId || '',
+        morphObj.hairColorId || '',
+        morphObj.skinToneId || '',
+        morphObj.bodyBuildId || '',
+        eqObj.headwear_hat || subject.headgear || '',
+        eqObj.face_accessory || '',
+        eqObj.upper_outfit || eqObj.armor || '',
+        eqObj.cloak_backpiece || '',
+        subject.primaryDyeId || '',
+        subject.accentDyeId || ''
+      ])
+    : '';
+  const seedSource = `${subject.seed || ''}|${id}|${name}|${race}|${rawSub}|${cls}|${rawOcc}|${kingdomId}|${subject.armorTint || ''}|${subject.hairColor || ''}|${morphAndEquipSig}|${isHostile ? 'H' : 'A'}`;
   const seedHash = fnv1aHash32(seedSource);
 
   const kPal = KINGDOM_CHROMATIC_PALETTES[kingdomId] || KINGDOM_CHROMATIC_PALETTES.kingdom_morningstar;
@@ -11399,7 +11461,7 @@ export function getPortraitDataUrl(subject = {}) {
     return lruSetPortrait(spec.cacheKey, spec.baseUri);
   }
 
-  schedulePrewarmAllOilPortraits();
+  // Lazy single-portrait decode only: strictly 0 cold-start batch pre-rendering of all portraits
   const decodedEntry = ensureDecodedOilPortraitImage(spec.baseKey);
   if (!decodedEntry) {
     return lruSetPortrait(spec.cacheKey, spec.baseUri);
@@ -13062,6 +13124,23 @@ function drawV10WorldPoiMarkersOnRadar(ctx, px, pz, halfS, radiusPx, scalePxPerM
   }
 }
 
+export function resolveSafeMinimapIntervalMs(optsOrInterval, fallbackMs = 100) {
+  const safeFallback = Number.isFinite(Number(fallbackMs)) && Number(fallbackMs) >= 0 ? Number(fallbackMs) : 100;
+  if (typeof optsOrInterval === 'number') {
+    return Number.isFinite(optsOrInterval) && optsOrInterval >= 0 ? optsOrInterval : safeFallback;
+  }
+  if (optsOrInterval && typeof optsOrInterval === 'object') {
+    const raw = optsOrInterval.minFrameIntervalMs ?? optsOrInterval.frameIntervalMs ?? optsOrInterval.intervalMs;
+    if (raw !== undefined && raw !== null && raw !== '') {
+      const parsed = Number(raw);
+      if (Number.isFinite(parsed) && parsed >= 0) {
+        return parsed;
+      }
+    }
+  }
+  return safeFallback;
+}
+
 export class LiveWorldMinimapWidget {
   constructor(parentOrOptions = {}, maybeOptions = {}) {
     const isDomArg =
@@ -13073,10 +13152,19 @@ export class LiveWorldMinimapWidget {
 
     this.radarSpanM = Number(opts.radarSpanM) || 220;
     this.canvasSize = Math.max(128, Number(opts.canvasSize) || 176);
-    this.minFrameIntervalMs = Number(opts.minFrameIntervalMs) ?? 72;
+    this.minFrameIntervalMs = resolveSafeMinimapIntervalMs(opts, 100);
     this.onOpenAtlas = opts.onOpenAtlas || opts.onOpenMap || opts.onClick || null;
+    this._nowFn = typeof opts.now === 'function' ? opts.now : null;
+    this._domainResolver =
+      opts.domainResolver instanceof MapDomainResolver
+        ? opts.domainResolver
+        : new MapDomainResolver();
 
     this._lastPaintMs = -1e9;
+    this._paintCount = 0;
+    this._lastDomainKey = 'overworld';
+    this._lastFloorIndex = 0;
+    this._lastDomainModel = null;
     this._terrainCenter = { x: NaN, z: NaN };
     this._terrainSeed = '';
     this._terrainMacroRef = null;
@@ -13095,12 +13183,16 @@ export class LiveWorldMinimapWidget {
     this._terrainSamples = 88;
     this._heightBuf = new Float32Array(this._terrainSamples * this._terrainSamples);
 
-    this.el = null;
-    this.element = null;
-    this.domElement = null;
-    this.rootEl = null;
+    this.el = opts.el || null;
+    this.element = this.el;
+    this.domElement = this.el;
+    this.rootEl = this.el;
+    this.canvas = opts.canvas || null;
+    this.ctx = opts.ctx || (this.canvas && typeof this.canvas.getContext === 'function' ? this.canvas.getContext('2d') : null);
+    this.regionEl = opts.regionEl || null;
+    this.coordsEl = opts.coordsEl || null;
 
-    if (typeof document !== 'undefined') {
+    if (typeof document !== 'undefined' && !opts.headless) {
       this._buildDom();
       const targetParent =
         explicitParent ||
@@ -13111,7 +13203,24 @@ export class LiveWorldMinimapWidget {
         this.mount(targetParent);
       }
       this.render({ ...(this._lastState || {}), force: true });
+    } else if (this.ctx && !this.el) {
+      this.el = { classList: { contains: () => !this._isVisible, add: () => {}, remove: () => {}, toggle: () => {} } };
+      this.element = this.el;
+      this.domElement = this.el;
+      this.rootEl = this.el;
     }
+  }
+
+  getPaintCount() {
+    return this._paintCount;
+  }
+
+  getLastDomainModel() {
+    return this._lastDomainModel;
+  }
+
+  getDomainResolver() {
+    return this._domainResolver;
   }
 
   _buildDom() {
@@ -13212,17 +13321,9 @@ export class LiveWorldMinimapWidget {
   }
 
   _isCanvasBlank() {
-    if (!this._hasPaintedOnce || !this._terrainBitmapReady) return true;
-    if (!this.canvas || this.canvas.width <= 0 || this.canvas.height <= 0) return true;
-    if (this.ctx && typeof this.ctx.getImageData === 'function') {
-      try {
-        const mid = this.canvas.width >> 1;
-        const pxData = this.ctx.getImageData(mid, mid, 1, 1).data;
-        if (!pxData || pxData[3] === 0) return true;
-      } catch (_err) {
-        // Ignore mocked canvas without readback
-      }
-    }
+    if (!this._hasPaintedOnce) return true;
+    if (this._lastDomainKey === 'overworld' && this.terrainCtx && !this._terrainBitmapReady) return true;
+    if (this.canvas && (this.canvas.width <= 0 || this.canvas.height <= 0)) return true;
     return false;
   }
 
@@ -13346,21 +13447,40 @@ export class LiveWorldMinimapWidget {
     }
   }
 
-  update(state = {}) {
+  update(state = {}, optsOrInterval = undefined) {
     this._ensureCanvasBuffers();
-    if (!this.ctx || !this.el) return;
+    if (!this.ctx || !this.el) return false;
 
-    if (state && typeof state === 'object') {
-      const { force: _ignoreForce, ...persistFields } = state;
+    const extraOpts =
+      optsOrInterval && typeof optsOrInterval === 'object' ? optsOrInterval : {};
+    const effectiveIntervalMs = resolveSafeMinimapIntervalMs(
+      optsOrInterval,
+      resolveSafeMinimapIntervalMs(state, resolveSafeMinimapIntervalMs({ minFrameIntervalMs: this.minFrameIntervalMs }, 100))
+    );
+    this.minFrameIntervalMs = effectiveIntervalMs;
+
+    const combinedInput = {
+      ...(state && typeof state === 'object' ? state : {}),
+      ...extraOpts,
+    };
+
+    if (combinedInput && typeof combinedInput === 'object') {
+      const {
+        force: _ignoreForce,
+        nowMs: _ignoreNowMs,
+        now: _ignoreNow,
+        minFrameIntervalMs: _ignoreInterval,
+        ...persistFields
+      } = combinedInput;
       if (Object.keys(persistFields).length > 0) {
         this._lastState = { ...(this._lastState || {}), ...persistFields };
       }
     }
-    const effState = { ...(this._lastState || {}), ...(state || {}) };
+    const effState = { ...(this._lastState || {}), ...combinedInput };
 
     const uiLayer = typeof document !== 'undefined' ? document.getElementById('crpg-ui-layer') : null;
     let hiddenOnTitle = false;
-    if (uiLayer && this.el.parentElement !== uiLayer) {
+    if (uiLayer && this.el.parentElement && this.el.parentElement !== uiLayer) {
       hiddenOnTitle = uiLayer.classList.contains('mode-title');
       if (hiddenOnTitle) {
         this.el.classList.add('is-hidden');
@@ -13374,26 +13494,43 @@ export class LiveWorldMinimapWidget {
       }
     }
 
+    const nextDomainKey = normalizeMapDomainKey(effState);
+    const nextFloorIdx = Math.trunc(
+      Number(effState.floorIndex ?? effState.dungeonFloor ?? effState.floorId ?? 0)
+    ) || 0;
+    const domainOrFloorChanged =
+      this._hasPaintedOnce &&
+      (nextDomainKey !== this._lastDomainKey || nextFloorIdx !== this._lastFloorIndex);
+
     const canvasBlank = this._isCanvasBlank();
-    const needsMacroUpgrade = Boolean(effState.macroGraph) && !this._hasPaintedWithMacro;
+    const needsTerrainReady = nextDomainKey === 'overworld' && Boolean(this.terrainCtx) && !this._terrainBitmapReady;
+    const needsMacroUpgrade = nextDomainKey === 'overworld' && Boolean(effState.macroGraph) && !this._hasPaintedWithMacro;
     const mustForceImmediate =
-      Boolean(state.force) ||
+      Boolean(combinedInput.force) ||
+      domainOrFloorChanged ||
       this._justBecameVisible ||
       !this._hasPaintedOnce ||
-      !this._terrainBitmapReady ||
+      needsTerrainReady ||
       needsMacroUpgrade ||
       canvasBlank;
 
     if (hiddenOnTitle && !mustForceImmediate) {
-      return;
+      return false;
     }
 
-    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    if (!mustForceImmediate && now - this._lastPaintMs < this.minFrameIntervalMs) {
-      return;
+    const explicitNow = combinedInput.nowMs ?? (typeof combinedInput.now === 'number' ? combinedInput.now : undefined);
+    const now = Number.isFinite(Number(explicitNow))
+      ? Number(explicitNow)
+      : this._nowFn
+        ? Number(this._nowFn())
+        : (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    if (!mustForceImmediate && now - this._lastPaintMs < effectiveIntervalMs) {
+      return false;
     }
     this._lastPaintMs = now;
     this._justBecameVisible = false;
+    this._lastDomainKey = nextDomainKey;
+    this._lastFloorIndex = nextFloorIdx;
 
     const pPos = this._extractXZ(effState.playerPos) || { x: 0, z: 4.5 };
     const px = pPos.x;
@@ -13412,13 +13549,52 @@ export class LiveWorldMinimapWidget {
     }
     this._prevPlayerPos = { x: px, z: pz };
 
+    // Non-overworld spatial domains (subterranean, interior, maritime, floating_island) route cleanly
+    // through MapDomainResolver with zero overworld river/settlement bleed
+    if (nextDomainKey !== 'overworld') {
+      const domainModel = this._domainResolver.resolve({
+        ...effState,
+        playerPos: { x: px, y: Number(effState.playerPos?.y ?? 0), z: pz },
+      });
+      this._lastDomainModel = domainModel;
+      const S = this.canvasSize;
+      const halfS = S * 0.5;
+      const radiusPx = halfS - 1.5;
+      const pAng = Number.isFinite(effState.playerYaw) ? effState.playerYaw : this._playerHeading;
+      paintResolvedDomainMinimapCanvas(
+        this.ctx,
+        { S, halfS, radiusPx, px, pz, pAng },
+        domainModel,
+        effState
+      );
+      this._hasPaintedOnce = true;
+      this._paintCount += 1;
+
+      if (this.regionEl && domainModel.plaqueRegionLabelZh !== this._lastLabelText) {
+        this._lastLabelText = domainModel.plaqueRegionLabelZh;
+        this.regionEl.textContent = domainModel.plaqueRegionLabelZh;
+      }
+      if (this.coordsEl && domainModel.plaqueCoordLabelZh !== this._lastCoordText) {
+        this._lastCoordText = domainModel.plaqueCoordLabelZh;
+        this.coordsEl.textContent = domainModel.plaqueCoordLabelZh;
+      }
+      return true;
+    }
+
+    this._lastDomainModel = this._domainResolver.resolve({
+      ...effState,
+      domainId: 'overworld',
+      playerPos: { x: px, y: Number(effState.playerPos?.y ?? 0), z: pz },
+    });
+
     const movedDist = Math.hypot(px - this._terrainCenter.x, pz - this._terrainCenter.z);
     if (
-      !this._terrainBitmapReady ||
-      !Number.isFinite(movedDist) ||
-      movedDist >= 2.5 ||
-      seedStr !== this._terrainSeed ||
-      (effState.macroGraph && effState.macroGraph !== this._terrainMacroRef)
+      this.terrainCtx &&
+      (!this._terrainBitmapReady ||
+        !Number.isFinite(movedDist) ||
+        movedDist >= 2.5 ||
+        seedStr !== this._terrainSeed ||
+        (effState.macroGraph && effState.macroGraph !== this._terrainMacroRef))
     ) {
       this._terrainSeed = seedStr;
       this._rebuildTerrainBitmap(px, pz, effState.macroGraph);
@@ -13442,7 +13618,7 @@ export class LiveWorldMinimapWidget {
     const shiftX = (px - this._terrainCenter.x) * scalePxPerM;
     const shiftZ = (pz - this._terrainCenter.z) * scalePxPerM;
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(this.terrainCanvas, -shiftX, -shiftZ, S, S);
+    if (this.terrainCanvas) { ctx.drawImage(this.terrainCanvas, -shiftX, -shiftZ, S, S); }
 
     drawTerritoryOutskirtsAurasOnRadar(ctx, px, pz, halfS, radiusPx, scalePxPerM, this.radarSpanM, effState);
     drawFourTierRoadCurvesOnRadar(ctx, px, pz, halfS, radiusPx, scalePxPerM, this.radarSpanM, effState);
@@ -13712,6 +13888,7 @@ export class LiveWorldMinimapWidget {
     ctx.restore();
 
     this._hasPaintedOnce = true;
+    this._paintCount += 1;
 
     const cleanNearName = translateProsperityTokensZh(nearestLoc.name || '碎石水车峡谷')
       .replace(/（[^）]*）?/g, '')
@@ -13731,6 +13908,7 @@ export class LiveWorldMinimapWidget {
       this._lastCoordText = coordLabel;
       this.coordsEl.textContent = coordLabel;
     }
+    return true;
   }
 }
 
@@ -13753,6 +13931,28 @@ export function renderLiveMinimapCanvas(canvasOrCtx, state = {}) {
   const px = Number(pSrc.x ?? 0);
   const pz = Number(pSrc.z ?? 4.5);
   const cameraYaw = Number(state.cameraYaw ?? 0.54);
+
+  const resolvedDomainKey = normalizeMapDomainKey(state);
+  if (resolvedDomainKey !== 'overworld') {
+    const domainModel = MapDomainResolver.resolve(state);
+    const pAng = Number.isFinite(state.playerYaw)
+      ? state.playerYaw
+      : Math.atan2(-Math.cos(cameraYaw), -Math.sin(cameraYaw));
+    return paintResolvedDomainMinimapCanvas(
+      ctx,
+      { S, halfS, radiusPx, px, pz, pAng },
+      domainModel,
+      state
+    );
+  }
+
+  if (ctx.canvas) {
+    ctx.canvas.__lastDomainRenderSummary = {
+      domainKey: 'overworld',
+      spatialDomainId: 0,
+      floorIndex: 0
+    };
+  }
 
   ctx.clearRect(0, 0, S, S);
   ctx.save();

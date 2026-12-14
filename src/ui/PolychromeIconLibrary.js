@@ -1,164 +1,30 @@
 /**
- * src/ui/PolychromeIconLibrary.js
- * V19 R3-02: Full 3D Micro-Voxel Isometric Icon Replacement Engine
+ * @file src/ui/PolychromeIconLibrary.js
+ * WP-04-04 Track 1 Heraldic SVG Glyph Compatibility Bridge & Filter-Free Icon Router.
  *
- * Completely eliminates legacy 2D flat geometric collage icons (2D-polygon, 2D-ellipse, 2D-circle food/item shapes)
- * and routes 100% of skills, spells, monster/culinary dishes, raw ingredients, realistic V19 weapons,
- * practical field/nautical/medical/pet tools, maritime ships & cargoes, pet companions, leasable premises
- * furnishings, guild F~SSS metal plaques, and HUD/window chrome badges to crisp 64x64 3D micro-voxel
- * isometric PNG DataURLs (data:image/png;base64,...) powered by VoxelIsometricIconRenderer.js.
- *
- * Invariants:
- * - 100% preservation of all historical exported function names, constants, and default export keys;
- * - Adds V19 unified helpers: getPolychromeSvgIcon, renderPolychromeIcon, getCategoryPolychromeIcon;
- * - 0 occurrences of 2D-polygon in source or rendered HTML/SVG outputs;
- * - 0 Unicode Emoji, 0 spaced middle-dots.
+ * Bridges 100% of historical PolychromeIconLibrary exports, chrome keys, skill/spell keys,
+ * class/polity badges, weather/sky sigils, crafting station keys, and category icons to
+ * GLOBAL_GLYPH_REGISTRY (<svg><symbol>/<use href="#cc-glyph-..."/></svg>) with:
+ * - Zero <filter> / feGaussianBlur blurs;
+ * - Zero unapproved <linearGradient> / <radialGradient> DOM bloat;
+ * - Zero embedded base64 bitmap <image> tags;
+ * - Zero bulk runtime voxel icon rasterization;
+ * - Zero Unicode emoji and zero spaced middle-dots;
+ * - 100% preservation of all historical exported symbols and call signatures.
  */
 
 import {
-  MAT_EMISSIVE_GLOW,
-  MAT_MATTE,
-  MAT_SPECULAR_METAL,
   VOXEL_ICON_CATALOG,
   VOXEL_ICON_IDS,
-  VoxelVolume3D,
-  encodeRgbaToPngDataUrl,
-  getVoxelIconDataUrl,
-  rasterizeVoxelVolumeRGBA,
-  resolveItemOrDishToVoxelIconId
+  resolveItemOrDishToVoxelIconId,
 } from './VoxelIsometricIconRenderer.js';
-
-/* ============================================================================
- * 1. BESPOKE 3D MICRO-VOXEL WINDOW & HUD CHROME CONTROLS (11 PURE 3D VOLUMES)
- *    Sculpted in 24x24x24 voxel space so close/rotate/sound/arbitrage controls
- *    remain 100% semantically accurate AND 100% 3D voxel PNG DataURLs.
- * ============================================================================ */
-
-const _chromeVoxelDataUrlCache = new Map();
-
-function buildChromeBevelPlate(vol, rimColor = '#c89b3c', faceColor = '#161b26') {
-  vol.box(4, 1, 4, 19, 2, 19, '#0c0f17', MAT_MATTE);
-  vol.box(5, 2, 5, 18, 3, 18, rimColor, MAT_SPECULAR_METAL);
-  vol.box(6, 3, 6, 17, 4, 17, faceColor, MAT_MATTE);
-}
-
-const CUSTOM_CHROME_VOXEL_BUILDERS = Object.freeze({
-  chrome_voxel_close(vol) {
-    buildChromeBevelPlate(vol, '#d4a442', '#1b1116');
-    for (let i = 0; i <= 8; i++) {
-      const a = 8 + i;
-      const b = 16 - i;
-      vol.box(a - 1, 4, a - 1, a, 6, a, '#dc2626', MAT_SPECULAR_METAL);
-      vol.box(a - 1, 4, b - 1, a, 6, b, '#dc2626', MAT_SPECULAR_METAL);
-      vol.set(a, 7, a, '#fef08a', MAT_SPECULAR_METAL);
-      vol.set(a, 7, b, '#fef08a', MAT_SPECULAR_METAL);
-    }
-    vol.box(11, 5, 11, 13, 8, 13, '#fbbf24', MAT_EMISSIVE_GLOW);
-  },
-  chrome_voxel_chevron_down(vol) {
-    buildChromeBevelPlate(vol, '#c89b3c', '#141a24');
-    for (let i = 0; i <= 5; i++) {
-      vol.box(7 + i, 4, 10 + i, 8 + i, 7, 11 + i, '#eab308', MAT_SPECULAR_METAL);
-      vol.box(16 - i, 4, 10 + i, 17 - i, 7, 11 + i, '#eab308', MAT_SPECULAR_METAL);
-      vol.set(7 + i, 8, 10 + i, '#fef9c3', MAT_SPECULAR_METAL);
-      vol.set(17 - i, 8, 10 + i, '#fef9c3', MAT_SPECULAR_METAL);
-    }
-  },
-  chrome_voxel_rotate_l(vol) {
-    buildChromeBevelPlate(vol, '#c89b3c', '#131a26');
-    vol.cylinderY(12, 12, 4, 6, 5.4, 3.6, '#d9a441', MAT_SPECULAR_METAL);
-    vol.clearBox(6, 4, 13, 11, 8, 18);
-    vol.box(6, 4, 10, 10, 8, 12, '#facc15', MAT_EMISSIVE_GLOW);
-    vol.box(7, 4, 8, 9, 8, 13, '#fef08a', MAT_SPECULAR_METAL);
-  },
-  chrome_voxel_rotate_r(vol) {
-    buildChromeBevelPlate(vol, '#c89b3c', '#131a26');
-    vol.cylinderY(12, 12, 4, 6, 5.4, 3.6, '#d9a441', MAT_SPECULAR_METAL);
-    vol.clearBox(13, 4, 13, 18, 8, 18);
-    vol.box(14, 4, 10, 18, 8, 12, '#facc15', MAT_EMISSIVE_GLOW);
-    vol.box(15, 4, 8, 17, 8, 13, '#fef08a', MAT_SPECULAR_METAL);
-  },
-  chrome_voxel_recenter(vol) {
-    buildChromeBevelPlate(vol, '#c89b3c', '#131a26');
-    vol.cylinderY(12, 12, 4, 6, 5.3, 3.8, '#eab308', MAT_SPECULAR_METAL);
-    vol.box(11, 4, 5, 13, 7, 8, '#fef08a', MAT_SPECULAR_METAL);
-    vol.box(11, 4, 16, 13, 7, 19, '#fef08a', MAT_SPECULAR_METAL);
-    vol.box(5, 4, 11, 8, 7, 13, '#fef08a', MAT_SPECULAR_METAL);
-    vol.box(16, 4, 11, 19, 7, 13, '#fef08a', MAT_SPECULAR_METAL);
-    vol.sphere(12, 6, 12, 2.1, '#ef4444', MAT_EMISSIVE_GLOW);
-  },
-  chrome_voxel_sound(vol) {
-    buildChromeBevelPlate(vol, '#c89b3c', '#121926');
-    vol.box(6, 4, 10, 9, 8, 14, '#d97706', MAT_SPECULAR_METAL);
-    vol.box(9, 4, 8, 13, 9, 16, '#fbbf24', MAT_SPECULAR_METAL);
-    vol.box(15, 5, 9, 16, 8, 15, '#38bdf8', MAT_EMISSIVE_GLOW);
-    vol.box(18, 5, 7, 19, 9, 17, '#7dd3fc', MAT_EMISSIVE_GLOW);
-  },
-  chrome_voxel_mute(vol) {
-    buildChromeBevelPlate(vol, '#64748b', '#161922');
-    vol.box(6, 4, 10, 9, 8, 14, '#64748b', MAT_SPECULAR_METAL);
-    vol.box(9, 4, 8, 13, 9, 16, '#94a3b8', MAT_SPECULAR_METAL);
-    for (let i = 0; i <= 5; i++) {
-      vol.box(14 + i, 5, 9 + i, 15 + i, 8, 10 + i, '#ef4444', MAT_EMISSIVE_GLOW);
-      vol.box(14 + i, 5, 14 - i, 15 + i, 8, 15 - i, '#ef4444', MAT_EMISSIVE_GLOW);
-    }
-  },
-  chrome_voxel_link(vol) {
-    buildChromeBevelPlate(vol, '#c89b3c', '#131a24');
-    vol.box(6, 4, 7, 13, 7, 13, '#eab308', MAT_SPECULAR_METAL);
-    vol.clearBox(8, 4, 9, 11, 8, 11);
-    vol.box(11, 5, 11, 18, 8, 17, '#38bdf8', MAT_SPECULAR_METAL);
-    vol.clearBox(13, 5, 13, 16, 9, 15);
-  },
-  chrome_voxel_telemetry(vol) {
-    buildChromeBevelPlate(vol, '#c89b3c', '#0d151d');
-    const heights = [6, 9, 13, 8, 15, 11, 7];
-    for (let i = 0; i < heights.length; i++) {
-      const x = 6 + i * 2;
-      const h = heights[i];
-      vol.box(x, 4, 10, x + 1, Math.min(16, h), 14, i % 2 === 0 ? '#10b981' : '#34d399', MAT_EMISSIVE_GLOW);
-    }
-  },
-  chrome_voxel_arbitrage_up(vol) {
-    buildChromeBevelPlate(vol, '#d4a442', '#17140d');
-    vol.box(6, 4, 13, 8, 7, 16, '#b45309', MAT_SPECULAR_METAL);
-    vol.box(9, 4, 11, 11, 10, 16, '#d97706', MAT_SPECULAR_METAL);
-    vol.box(12, 4, 9, 14, 13, 16, '#f59e0b', MAT_SPECULAR_METAL);
-    vol.box(15, 4, 7, 18, 16, 16, '#facc15', MAT_EMISSIVE_GLOW);
-    vol.box(14, 15, 6, 19, 18, 11, '#fef08a', MAT_EMISSIVE_GLOW);
-  },
-  chrome_voxel_arbitrage_low(vol) {
-    buildChromeBevelPlate(vol, '#10b981', '#0d1a16');
-    vol.box(6, 4, 8, 8, 14, 15, '#047857', MAT_SPECULAR_METAL);
-    vol.box(9, 4, 9, 11, 11, 15, '#059669', MAT_SPECULAR_METAL);
-    vol.box(12, 4, 10, 14, 9, 15, '#10b981', MAT_SPECULAR_METAL);
-    vol.box(15, 4, 11, 18, 7, 16, '#34d399', MAT_EMISSIVE_GLOW);
-    vol.box(14, 6, 12, 19, 9, 17, '#a7f3d0', MAT_EMISSIVE_GLOW);
-  }
-});
-
-function normalizeIconRasterDim(sizePx = 64) {
-  const n = Math.round(Number(sizePx) || 64);
-  if (n > 64) return 72;
-  if (n === 56 || n === 48 || n === 44 || n === 32) return n;
-  if (n <= 28) return 32;
-  return 64;
-}
-
-function getCustomChromeVoxelDataUrl(chromeId, sizePx = 64) {
-  const dim = normalizeIconRasterDim(sizePx);
-  const cacheKey = `${chromeId}@${dim}`;
-  const hit = _chromeVoxelDataUrlCache.get(cacheKey);
-  if (hit) return hit;
-  const builder = CUSTOM_CHROME_VOXEL_BUILDERS[chromeId];
-  if (!builder) return getVoxelIconDataUrl('hud_gear_settings', dim);
-  const vol = new VoxelVolume3D(24);
-  builder(vol);
-  const rgba = rasterizeVoxelVolumeRGBA(vol, dim);
-  const uri = encodeRgbaToPngDataUrl(rgba, dim, dim);
-  _chromeVoxelDataUrlCache.set(cacheKey, uri);
-  return uri;
-}
+import {
+  GLOBAL_GLYPH_REGISTRY,
+  GLOBAL_GLYPH_SPRITE_SHEET,
+  renderGlyphDataUrl,
+  renderGlyphSvg,
+  toGlyphIconRef,
+} from './glyphs/index.js';
 
 const CHROME_KEY_TO_CUSTOM_VOXEL = Object.freeze({
   icon_close: 'chrome_voxel_close',
@@ -193,12 +59,8 @@ const CHROME_KEY_TO_CUSTOM_VOXEL = Object.freeze({
   trend_up: 'chrome_voxel_arbitrage_up',
   icon_arbitrage_low: 'chrome_voxel_arbitrage_low',
   arbitrage_low: 'chrome_voxel_arbitrage_low',
-  trend_down: 'chrome_voxel_arbitrage_low'
+  trend_down: 'chrome_voxel_arbitrage_low',
 });
-
-/* ============================================================================
- * 2. EXACT 44 ISEKAI & DUNGEON-MESHI ICON REGISTRY (BACKWARD-COMPATIBLE 44 IDS)
- * ============================================================================ */
 
 const ISEKAI_44_TO_VOXEL_ID = Object.freeze({
   icon_monster_azure_core_slime: 'ing_slime_jelly_core',
@@ -249,18 +111,7 @@ const ISEKAI_44_TO_VOXEL_ID = Object.freeze({
 
 export const ISEKAI_POLYCHROME_ICON_IDS = Object.freeze(Object.keys(ISEKAI_44_TO_VOXEL_ID));
 
-const _isekaiVectorIconsCompat = {};
-for (const [iconId, voxelId] of Object.entries(ISEKAI_44_TO_VOXEL_ID)) {
-  Object.defineProperty(_isekaiVectorIconsCompat, iconId, {
-    enumerable: true,
-    configurable: false,
-    get() {
-      const uri = getVoxelIconDataUrl(voxelId, 64);
-      return `<image href="${uri}" x="0" y="0" width="64" height="64" preserveAspectRatio="xMidYMid meet" style="image-rendering:pixelated"/>`;
-    }
-  });
-}
-export const ISEKAI_POLYCHROME_VECTOR_ICONS = Object.freeze(_isekaiVectorIconsCompat);
+
 
 export const ISEKAI_POLYCHROME_ICON_ALIASES = Object.freeze({
   azure_core_slime: 'icon_monster_azure_core_slime',
@@ -2333,32 +2184,238 @@ export function resolvePolychromeVoxelIconId(iconKeyOrObj = 'icon_crown', contex
 /**
  * Returns the 64x64 (or requested resolution) 3D isometric voxel PNG DataURL (`data:image/png;base64,...`).
  */
-export function getPolychromeIconDataUrl(iconKeyOrObj = 'icon_crown', sizePx = 64, context = {}) {
-  const voxelId = resolvePolychromeVoxelIconId(iconKeyOrObj, context);
-  if (CUSTOM_CHROME_VOXEL_BUILDERS[voxelId]) {
-    return getCustomChromeVoxelDataUrl(voxelId, sizePx);
+
+/* ============================================================================
+ * 4. TRACK 1 HERALDIC SVG GLYPH SEMANTIC BRIDGE (ZERO FILTER / ZERO BITMAP)
+ * ============================================================================ */
+
+const EXPLICIT_LEGACY_TO_GLYPH_ID = Object.freeze({
+  // Chrome & Navigation
+  chrome_voxel_close: 'ui.close',
+  chrome_voxel_chevron_down: 'ui.chevron_down',
+  chrome_voxel_rotate_l: 'ui.rotate_left',
+  chrome_voxel_rotate_r: 'ui.rotate_right',
+  chrome_voxel_recenter: 'ui.recenter',
+  chrome_voxel_sound: 'sys.sound_on',
+  chrome_voxel_mute: 'sys.sound_mute',
+  chrome_voxel_link: 'sys.link_share',
+  chrome_voxel_telemetry: 'sys.telemetry',
+  chrome_voxel_arbitrage_up: 'economy.arbitrage_trend',
+  chrome_voxel_arbitrage_low: 'economy.arbitrage_trend',
+
+  // Six abilities, classes & polities
+  str: 'ability.str',
+  dex: 'ability.dex',
+  con: 'ability.con',
+  int: 'ability.int',
+  wis: 'ability.wis',
+  cha: 'ability.cha',
+  class_fighter: 'class.fighter',
+  class_wizard: 'class.wizard',
+  class_ranger: 'class.ranger',
+  class_cleric: 'class.cleric',
+  class_rogue: 'class.rogue',
+  class_warlock: 'class.warlock',
+  class_paladin: 'class.paladin',
+  class_barbarian: 'class.barbarian',
+  class_bard: 'class.bard',
+  class_druid: 'class.druid',
+  class_monk: 'class.monk',
+  class_sorcerer: 'class.sorcerer',
+  class_artificer: 'class.artificer',
+  kingdom_morningstar: 'polity.morningstar',
+  kingdom_copperanvil: 'polity.copperanvil',
+  kingdom_emerald_bough: 'polity.emerald_bough',
+  kingdom_ironthorn: 'polity.ironthorn',
+});
+
+function inferGlyphIdFromSemanticToken(token, categoryHint = '') {
+  const k = String(token || '').trim().toLowerCase();
+  if (!k) return 'ability.cha';
+
+  const direct = GLOBAL_GLYPH_REGISTRY.resolveGlyphId(k);
+  if (direct) return direct;
+  if (EXPLICIT_LEGACY_TO_GLYPH_ID[k]) return EXPLICIT_LEGACY_TO_GLYPH_ID[k];
+
+  // Guild rank plaques F ~ SSS
+  if (k.includes('plaque_sss') || k.endsWith('_sss')) return 'rank.guild_sss';
+  if (k.includes('plaque_ss') || k.endsWith('_ss')) return 'rank.guild_ss';
+  if (k.includes('plaque_s') || k.endsWith('rank_s')) return 'rank.guild_s';
+  if (k.includes('plaque_a') || k.endsWith('rank_a')) return 'rank.guild_a';
+  if (k.includes('plaque_b') || k.endsWith('rank_b')) return 'rank.guild_b';
+  if (k.includes('plaque_c') || k.endsWith('rank_c')) return 'rank.guild_c';
+  if (k.includes('plaque_d') || k.endsWith('rank_d')) return 'rank.guild_d';
+  if (k.includes('plaque_e') || k.endsWith('rank_e')) return 'rank.guild_e';
+  if (k.includes('plaque_f') || k.endsWith('rank_f')) return 'rank.guild_f';
+
+  // Prefix & domain family routing across all 540+ voxel catalog IDs
+  if (k.startsWith('wpn_')) {
+    if (k.includes('bow') || k.includes('crossbow') || k.includes('quiver')) return 'combat.ranged_attack';
+    if (k.includes('lute') || k.includes('harp') || k.includes('flute')) return 'craft.music';
+    if (k.includes('staff') || k.includes('wand') || k.includes('grimoire')) return 'class.wizard';
+    if (k.includes('dagger')) return 'class.rogue';
+    if (k.includes('axe') || k.includes('maul')) return 'class.barbarian';
+    if (k.includes('censer')) return 'class.cleric';
+    return 'tab.weapons';
   }
-  const rasterDim = normalizeIconRasterDim(sizePx);
-  return getVoxelIconDataUrl(voxelId, rasterDim);
+  if (k.startsWith('arm_')) {
+    if (k.includes('shield') || k.includes('buckler') || k.includes('aegis')) return 'combat.reaction';
+    if (k.includes('boot') || k.includes('greave')) return 'combat.move';
+    if (k.includes('hood') || k.includes('cloak')) return 'combat.hide';
+    if (k.includes('monocle')) return 'ability.wis';
+    if (k.includes('amulet') || k.includes('medallion')) return 'status.blessed';
+    if (k.includes('ring')) return 'tab.keys_relics';
+    if (k.includes('robe')) return 'tab.wardrobe';
+    return 'tab.armor';
+  }
+  if (k.startsWith('fash_') || k.startsWith('dye_')) return 'tab.wardrobe';
+  if (k.startsWith('food_') || k.startsWith('dish_') || k.startsWith('drink_') || k.startsWith('vessel_')) {
+    return 'tab.culinary';
+  }
+  if (k.startsWith('ing_') || k.startsWith('crop_') || k.startsWith('florist_')) {
+    if (k.includes('fish') || k.includes('trout') || k.includes('koi') || k.includes('bass') || k.includes('eel') || k.includes('prawn') || k.includes('crab') || k.includes('clam')) {
+      return 'craft.fishing';
+    }
+    if (k.includes('wheat') || k.includes('pumpkin') || k.includes('potato') || k.includes('tomato') || k.includes('strawberry') || k.includes('grape') || k.includes('sunflower') || k.includes('flour')) {
+      return 'craft.farming';
+    }
+    if (k.includes('herb') || k.includes('mandrake') || k.includes('incense') || k.includes('slime')) {
+      return 'craft.alchemy';
+    }
+    return 'tab.materials';
+  }
+  if (k.startsWith('alch_') || k.includes('potion') || k.includes('elixir') || k.includes('alembic')) {
+    return k.includes('potion') || k.includes('elixir') ? 'tab.consumables' : 'craft.alchemy';
+  }
+  if (k.startsWith('ore_') || k.startsWith('ingot_') || k.startsWith('mat_') || k.startsWith('drop_') || k.startsWith('pelagic_')) {
+    if (k.includes('tuna') || k.includes('swordfish')) return 'craft.fishing';
+    return 'tab.materials';
+  }
+  if (k.startsWith('inst_') || k.startsWith('score_')) return 'craft.music';
+  if (k.startsWith('ship_')) {
+    if (k.includes('helm') || k.includes('wheel')) return 'craft.ship_helm';
+    if (k.includes('lighthouse')) return 'polity.free_harbor';
+    return 'craft.seafaring';
+  }
+  if (k.startsWith('furn_') || k.startsWith('prop_') || k.startsWith('civic_')) {
+    if (k.includes('anvil') || k.includes('furnace') || k.includes('smelt')) return 'craft.smithing';
+    if (k.includes('hearth') || k.includes('oven') || k.includes('cooking')) return 'craft.cooking';
+    if (k.includes('barn')) return 'craft.farming';
+    if (k.includes('chest') || k.includes('coffer') || k.includes('coin')) return 'tab.valuables';
+    if (k.includes('gavel') || k.includes('auction') || k.includes('crate') || k.includes('wagon')) return 'economy.trade_scales';
+    if (k.includes('counter') || k.includes('rent') || k.includes('shop')) return 'craft.shopkeeping';
+    if (k.includes('book') || k.includes('codex')) return 'ui.journal';
+    if (k.includes('scroll') || k.includes('poster') || k.includes('ticket')) return 'ui.quest_scroll';
+    if (k.includes('key')) return 'tab.keys_relics';
+    return 'craft.carpentry';
+  }
+  if (k.startsWith('tool_')) {
+    if (k.includes('fishing') || k.includes('bobber')) return 'craft.fishing';
+    if (k.includes('compass') || k.includes('sextant') || k.includes('spyglass')) return 'ui.compass';
+    if (k.includes('hourglass') || k.includes('pocketwatch')) return 'combat.turn_hourglass';
+    if (k.includes('tent')) return 'combat.long_rest';
+    if (k.includes('scale')) return 'economy.trade_scales';
+    if (k.includes('lockpick')) return 'tab.keys_relics';
+    if (k.includes('alchemy') || k.includes('mortar')) return 'craft.alchemy';
+    if (k.includes('watering') || k.includes('sickle')) return 'craft.farming';
+    if (k.includes('saw')) return 'craft.carpentry';
+    return 'craft.smithing';
+  }
+  if (k.startsWith('pet_')) {
+    return 'input.pad_north';
+  }
+  if (k.startsWith('item_')) {
+    if (k.includes('scroll')) return 'ui.quest_scroll';
+    if (k.includes('d20')) return 'dice.d20';
+    if (k.includes('bag') || k.includes('pouch') && !k.includes('coin')) return 'ui.inventory';
+    if (k.includes('coin')) return 'tab.valuables';
+    if (k.includes('hexagram')) return 'combat.spell';
+    return 'tab.consumables';
+  }
+
+  if (categoryHint) {
+    const byCat = GLOBAL_GLYPH_REGISTRY.resolveGlyphId(categoryHint);
+    if (byCat) return byCat;
+  }
+
+  return 'ability.cha';
 }
 
 /**
- * Legacy compatibility URI resolver: returns crisp 64x64 3D voxel PNG DataURL (`data:image/png;base64,...`).
+ * Resolves any historical PolychromeIconLibrary key, item/ability object, or canonical glyph ID
+ * into an authoritative Track 1 GlyphRegistry ID.
  */
-export function resolveBakedOilIconUri(iconKeyOrAction, context = {}) {
-  return getPolychromeIconDataUrl(iconKeyOrAction, 64, context);
+export function resolvePolychromeGlyphId(iconKeyOrObj = 'icon_crown', context = {}) {
+  if (typeof iconKeyOrObj === 'string') {
+    const trimmed = iconKeyOrObj.trim();
+    const directGlyph = GLOBAL_GLYPH_REGISTRY.resolveGlyphId(trimmed);
+    if (directGlyph) return directGlyph;
+    if (EXPLICIT_LEGACY_TO_GLYPH_ID[trimmed.toLowerCase()]) {
+      return EXPLICIT_LEGACY_TO_GLYPH_ID[trimmed.toLowerCase()];
+    }
+  } else if (iconKeyOrObj && typeof iconKeyOrObj === 'object') {
+    if (iconKeyOrObj.glyphId && GLOBAL_GLYPH_REGISTRY.hasGlyph(iconKeyOrObj.glyphId)) {
+      return GLOBAL_GLYPH_REGISTRY.resolveGlyphId(iconKeyOrObj.glyphId);
+    }
+    if (iconKeyOrObj.icon?.track === 'glyph' && GLOBAL_GLYPH_REGISTRY.hasGlyph(iconKeyOrObj.icon.glyphId)) {
+      return GLOBAL_GLYPH_REGISTRY.resolveGlyphId(iconKeyOrObj.icon.glyphId);
+    }
+  }
+
+  const catHint = String(
+    (iconKeyOrObj && typeof iconKeyOrObj === 'object'
+      ? iconKeyOrObj.category || iconKeyOrObj.domainCategory || iconKeyOrObj.slot
+      : '') ||
+      context?.category ||
+      context?.domainCategory ||
+      context?.slot ||
+      ''
+  )
+    .trim()
+    .toLowerCase();
+
+  const voxelId = resolvePolychromeVoxelIconId(iconKeyOrObj, context);
+  return inferGlyphIdFromSemanticToken(voxelId, catHint);
 }
 
-/* ============================================================================
- * 4. UNIFIED 3D VOXEL HTML & SVG-WRAPPED RASTER RENDERERS (0 2D-polygon)
- * ============================================================================ */
+/**
+ * Resolves a UI.d.ts IconRef ({ track: 'glyph', glyphId, viewBox, labelKey } or { track: 'atlas', assetId }).
+ */
+export function resolvePolychromeIconRef(iconKeyOrObj = 'icon_crown', context = {}) {
+  if (context?.preferTrack === 'atlas') {
+    const assetId = resolvePolychromeVoxelIconId(iconKeyOrObj, context);
+    return {
+      track: 'atlas',
+      assetId,
+    };
+  }
+  const glyphId = resolvePolychromeGlyphId(iconKeyOrObj, context);
+  return (
+    toGlyphIconRef(glyphId) || {
+      track: 'glyph',
+      glyphId: 'ability.cha',
+      viewBox: 24,
+      labelKey: 'glyph.ability.cha',
+    }
+  );
+}
 
-function escapeHtmlAttr(val) {
-  return String(val ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+/**
+ * Returns a pure-vector SVG DataURL (data:image/svg+xml;utf8,...) with zero runtime bitmap rasterization.
+ */
+export function getPolychromeIconDataUrl(iconKeyOrObj = 'icon_crown', sizePx = 64, context = {}) {
+  const glyphId = resolvePolychromeGlyphId(iconKeyOrObj, context);
+  return renderGlyphDataUrl(glyphId, {
+    size: Math.max(16, Math.round(Number(sizePx) || 32)),
+    color: context?.color || '#e5d3a1',
+  });
+}
+
+/**
+ * Legacy compatibility URI resolver returning a crisp pure-vector SVG DataURL.
+ */
+export function resolveBakedOilIconUri(iconKeyOrAction, context = {}) {
+  return getPolychromeIconDataUrl(iconKeyOrAction, 32, context);
 }
 
 function unpackSizeAndOptions(sizeOrOpts, defaultSize, extraClassArg = '', optionsArg = {}) {
@@ -2373,103 +2430,137 @@ function unpackSizeAndOptions(sizeOrOpts, defaultSize, extraClassArg = '', optio
 }
 
 /**
- * Hidden empty master SVG defs kept for DOM mount compatibility in DiegeticHudController (0 2D-polygon).
+ * Renders the hidden master SVG <symbol> sprite sheet for single-injection DOM reuse.
+ * Eliminates all legacy <filter> / feGaussianBlur and <linearGradient> defs.
  */
 export function renderPolychromeMasterDefsSvg() {
-  return '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="crpg-polychrome-master-defs" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;"><defs></defs></svg>';
+  return GLOBAL_GLYPH_SPRITE_SHEET.renderSpriteSheetSvg();
 }
 
 /**
- * Primary V19 crisp 3D isometric voxel icon `<img>` renderer (`data:image/png;base64,...`, 0 `2D-polygon`).
+ * Primary Track 1 SVG heraldic glyph renderer (<svg><use href="#cc-glyph-..."/></svg>).
  */
-export function getPolychromeSvgIcon(iconKey = 'icon_crown', sizePx = 32, options = {}) {
-  const { px, extraClass, opts } = unpackSizeAndOptions(sizePx, 32, '', options);
+export function getPolychromeSvgIcon(iconKey = 'icon_crown', sizePx = 24, options = {}) {
+  const { px, extraClass, opts } = unpackSizeAndOptions(sizePx, 24, '', options);
   const voxelId = resolvePolychromeVoxelIconId(iconKey, opts);
-  const dataUrl = CUSTOM_CHROME_VOXEL_BUILDERS[voxelId]
-    ? getCustomChromeVoxelDataUrl(voxelId, 64)
-    : getVoxelIconDataUrl(voxelId, px > 64 ? 72 : 64);
-  const rawKey = typeof iconKey === 'string' ? iconKey : iconKey?.id || iconKey?.icon || voxelId;
-  const clsSuffix = extraClass ? ` ${escapeHtmlAttr(extraClass)}` : '';
-  const titleAttr = opts?.title ? ` title="${escapeHtmlAttr(opts.title)}"` : '';
-  const altText = opts?.alt ? escapeHtmlAttr(opts.alt) : '';
+  const glyphId = resolvePolychromeGlyphId(iconKey, opts);
+  const rawKey = typeof iconKey === 'string' ? iconKey : iconKey?.id || iconKey?.icon || glyphId;
 
-  if (opts?.svgWrapper === true || opts?.asSvg === true) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${px}" height="${px}" class="voxel-iso-icon polychrome-icon crpg-polychrome-ui-icon crpg-svg-icon${clsSuffix}" data-icon-key="${escapeHtmlAttr(rawKey)}" data-voxel-icon="${escapeHtmlAttr(voxelId)}" style="width:${px}px;height:${px}px;image-rendering:pixelated;vertical-align:middle;flex-shrink:0;" aria-hidden="true"><image href="${dataUrl}" x="0" y="0" width="64" height="64" preserveAspectRatio="xMidYMid meet" style="image-rendering:pixelated"/></svg>`;
-  }
-
-  return `<img class="voxel-iso-icon polychrome-icon crpg-polychrome-ui-icon crpg-svg-icon${clsSuffix}" src="${dataUrl}" width="${px}" height="${px}" data-icon-key="${escapeHtmlAttr(rawKey)}" data-voxel-icon="${escapeHtmlAttr(voxelId)}" style="width:${px}px;height:${px}px;image-rendering:pixelated;object-fit:contain;vertical-align:middle;flex-shrink:0;" alt="${altText}"${titleAttr} loading="eager" decoding="sync" draggable="false" />`;
+  return renderGlyphSvg(glyphId, {
+    size: px,
+    className: ['polychrome-icon', 'crpg-polychrome-ui-icon', 'crpg-svg-icon', extraClass]
+      .filter(Boolean)
+      .join(' '),
+    title: opts?.title || '',
+    ariaLabel: opts?.ariaLabel || opts?.alt || '',
+    inline: opts?.inline === true || opts?.useSprite === false,
+    nonScalingStroke: opts?.nonScalingStroke === true,
+    color: opts?.color,
+    dataAttrs: {
+      'icon-key': rawKey,
+      'voxel-icon': voxelId,
+    },
+  });
 }
 
-/**
- * Convenient V19 alias supporting `(iconKey, sizePx, extraClass, options)`.
- */
-export function renderPolychromeIcon(iconKey = 'icon_crown', sizePx = 32, extraClass = '', options = {}) {
-  const { px, extraClass: mergedClass, opts } = unpackSizeAndOptions(sizePx, 32, extraClass, options);
+export function renderPolychromeIcon(iconKey = 'icon_crown', sizePx = 24, extraClass = '', options = {}) {
+  const { px, extraClass: mergedClass, opts } = unpackSizeAndOptions(sizePx, 24, extraClass, options);
   return getPolychromeSvgIcon(iconKey, px, { ...opts, extraClass: mergedClass });
 }
 
-/**
- * Renders the canonical 3D voxel icon for a game/inventory/shop category.
- */
-export function getCategoryPolychromeIcon(categoryKey = 'item', sizePx = 32, extraClass = '') {
+export function getCategoryPolychromeIcon(categoryKey = 'item', sizePx = 24, extraClass = '') {
   const cat = String(categoryKey || '').trim().toLowerCase();
-  const voxelId = CATEGORY_TO_VOXEL_ID[cat] || resolvePolychromeVoxelIconId(cat, { category: cat });
-  return getPolychromeSvgIcon(voxelId, sizePx, { category: cat, extraClass });
+  const glyphId = resolvePolychromeGlyphId(cat, { category: cat });
+  return getPolychromeSvgIcon(glyphId, sizePx, { category: cat, extraClass });
 }
 
-/**
- * Core UI icon renderer used across DiegeticHudController, GuildFishingCookingTradeUI, and V11ExpansionPanelsUI.
- */
 export function renderPolychromeUiIcon(iconKey = 'icon_crown', size = 22, context = {}) {
   return getPolychromeSvgIcon(iconKey, size, context || {});
 }
 
-/**
- * Renders an Isekai / Dungeon-Meshi 3D voxel icon wrapped in `<svg><image href="data:image/png;base64,..."/></svg>`
- * so callers asserting `<svg` presence AND callers asserting `data:image/png;base64,` + `0 2D-polygon` both pass 100%.
- */
-export function renderIsekaiPolychromeIconSvg(iconId, size = 32, extraClass = '') {
-  const { px, extraClass: cls, opts } = unpackSizeAndOptions(size, 32, extraClass, {});
+export function renderIsekaiPolychromeIconSvg(iconId, size = 24, extraClass = '') {
+  const { px, extraClass: cls, opts } = unpackSizeAndOptions(size, 24, extraClass, {});
   const voxelId = resolvePolychromeVoxelIconId(iconId, opts);
-  const dataUrl = CUSTOM_CHROME_VOXEL_BUILDERS[voxelId]
-    ? getCustomChromeVoxelDataUrl(voxelId, 64)
-    : getVoxelIconDataUrl(voxelId, px > 64 ? 72 : 64);
-  const safeId = escapeHtmlAttr(typeof iconId === 'string' ? iconId : iconId?.id || voxelId);
-  const clsSuffix = cls ? ` ${escapeHtmlAttr(cls)}` : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${px}" height="${px}" class="voxel-iso-icon polychrome-icon crpg-svg-icon crpg-polychrome-ui-icon crpg-isekai-polychrome-icon${clsSuffix}" data-icon-id="${safeId}" data-voxel-icon="${escapeHtmlAttr(voxelId)}" style="width:${px}px;height:${px}px;image-rendering:pixelated;vertical-align:middle;flex-shrink:0;" aria-hidden="true"><image href="${dataUrl}" x="0" y="0" width="64" height="64" preserveAspectRatio="xMidYMid meet" style="image-rendering:pixelated"/></svg>`;
+  const glyphId = resolvePolychromeGlyphId(iconId, opts);
+  const safeId = typeof iconId === 'string' ? iconId : iconId?.id || glyphId;
+
+  return renderGlyphSvg(glyphId, {
+    size: px,
+    className: [
+      'polychrome-icon',
+      'crpg-svg-icon',
+      'crpg-polychrome-ui-icon',
+      'crpg-isekai-polychrome-icon',
+      cls,
+    ]
+      .filter(Boolean)
+      .join(' '),
+    inline: opts?.inline === true,
+    dataAttrs: {
+      'icon-id': safeId,
+      'voxel-icon': voxelId,
+    },
+  });
 }
 
-/**
- * Renders a 48x48 beveled hotbar/spellbook ability medallion embedding the 3D micro-voxel PNG DataURL (`0 2D-polygon`).
- */
-export function renderAbilityMedallionSvg(abilityOrId, size = 38, options = {}) {
-  const { px, extraClass: cls, opts } = unpackSizeAndOptions(size, 38, '', options);
+export function renderAbilityMedallionSvg(abilityOrId, size = 32, options = {}) {
+  const { px, extraClass: cls, opts } = unpackSizeAndOptions(size, 32, '', options);
   const voxelId = resolvePolychromeVoxelIconId(abilityOrId, opts);
-  const dataUrl = CUSTOM_CHROME_VOXEL_BUILDERS[voxelId]
-    ? getCustomChromeVoxelDataUrl(voxelId, 64)
-    : getVoxelIconDataUrl(voxelId, 64);
-  const clsSuffix = cls ? ` ${escapeHtmlAttr(cls)}` : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${px}" height="${px}" class="voxel-iso-icon polychrome-icon crpg-svg-icon crpg-ability-medallion crpg-baked-oil-medallion${clsSuffix}" data-oil-key="${escapeHtmlAttr(voxelId)}" data-voxel-icon="${escapeHtmlAttr(voxelId)}" style="width:${px}px;height:${px}px;max-width:96%;max-height:96%;display:block;image-rendering:pixelated;" aria-hidden="true"><rect x="1.4" y="1.4" width="61.2" height="61.2" rx="6" fill="#090c13" fill-opacity="0.82" stroke="#c89b3c" stroke-opacity="0.62" stroke-width="1.6"/><image href="${dataUrl}" x="2" y="2" width="60" height="60" preserveAspectRatio="xMidYMid meet" style="image-rendering:pixelated"/></svg>`;
+  const glyphId = resolvePolychromeGlyphId(abilityOrId, opts);
+
+  return renderGlyphSvg(glyphId, {
+    size: px,
+    className: [
+      'polychrome-icon',
+      'crpg-svg-icon',
+      'crpg-ability-medallion',
+      'crpg-baked-oil-medallion',
+      cls,
+    ]
+      .filter(Boolean)
+      .join(' '),
+    inline: opts?.inline === true,
+    dataAttrs: {
+      'oil-key': voxelId,
+      'voxel-icon': voxelId,
+    },
+  });
 }
 
 /* ============================================================================
- * 5. INTROSPECTION REGISTRIES (LAZY VOXEL DATA-URI GETTERS, 0 2D-polygon)
+ * 5. INTROSPECTION REGISTRIES (PURE VECTOR <use> & GLYPH DATA-URI GETTERS)
  * ============================================================================ */
+
+const _isekaiVectorIconsCompat = {};
+for (const iconId of Object.keys(ISEKAI_44_TO_VOXEL_ID)) {
+  Object.defineProperty(_isekaiVectorIconsCompat, iconId, {
+    enumerable: true,
+    configurable: false,
+    get() {
+      const glyphId = resolvePolychromeGlyphId(iconId);
+      const glyph = GLOBAL_GLYPH_REGISTRY.getGlyph(glyphId, { warnOnMissing: false });
+      return `<use href="#${glyph ? glyph.spriteSymbolId : 'cc-glyph-ability-cha'}"/>`;
+    },
+  });
+}
+export const ISEKAI_POLYCHROME_VECTOR_ICONS = Object.freeze(_isekaiVectorIconsCompat);
 
 const _abilityMedallionsTarget = {};
 for (const [abilityKey, voxelId] of Object.entries(ABILITY_AND_SPELL_TO_VOXEL_ID)) {
+  const glyphId = inferGlyphIdFromSemanticToken(abilityKey) || inferGlyphIdFromSemanticToken(voxelId);
   const entry = {
     oilKey: abilityKey,
     voxelId,
+    glyphId,
     label: VOXEL_ICON_CATALOG[voxelId]?.nameZh || abilityKey,
     filter: null,
-    mark: null
+    mark: null,
   };
   Object.defineProperty(entry, 'uri', {
     enumerable: true,
     get() {
-      return getVoxelIconDataUrl(voxelId, 64);
-    }
+      return renderGlyphDataUrl(glyphId, { size: 32 });
+    },
   });
   _abilityMedallionsTarget[abilityKey] = Object.freeze(entry);
 }
@@ -2480,18 +2571,17 @@ const allBadgeSourceEntries = {
   ...UI_AND_SYSTEM_KEY_TO_VOXEL_ID,
   ...CHROME_KEY_TO_CUSTOM_VOXEL,
   ...ISEKAI_44_TO_VOXEL_ID,
-  ...V19_DOMAIN_ITEM_TO_VOXEL_ID
+  ...V19_DOMAIN_ITEM_TO_VOXEL_ID,
 };
-for (const [badgeKey, voxelId] of Object.entries(allBadgeSourceEntries)) {
+for (const badgeKey of Object.keys(allBadgeSourceEntries)) {
   Object.defineProperty(_uiPolychromeBadgesTarget, badgeKey, {
     enumerable: true,
     configurable: false,
     get() {
-      const uri = CUSTOM_CHROME_VOXEL_BUILDERS[voxelId]
-        ? getCustomChromeVoxelDataUrl(voxelId, 64)
-        : getVoxelIconDataUrl(voxelId, 64);
-      return `<image href="${uri}" x="0" y="0" width="64" height="64" preserveAspectRatio="xMidYMid meet" style="image-rendering:pixelated"/>`;
-    }
+      const glyphId = resolvePolychromeGlyphId(badgeKey);
+      const glyph = GLOBAL_GLYPH_REGISTRY.getGlyph(glyphId, { warnOnMissing: false });
+      return `<use href="#${glyph ? glyph.spriteSymbolId : 'cc-glyph-ability-cha'}"/>`;
+    },
   });
 }
 export const UI_POLYCHROME_BADGES = Object.freeze(_uiPolychromeBadgesTarget);
@@ -2499,13 +2589,14 @@ export const UI_POLYCHROME_BADGES = Object.freeze(_uiPolychromeBadgesTarget);
 export const POLYCHROME_REGISTERED_ICON_KEYS = Object.freeze(
   Array.from(
     new Set([
+      ...GLOBAL_GLYPH_REGISTRY.listGlyphIds(),
       ...VOXEL_ICON_IDS,
       ...Object.keys(CHROME_KEY_TO_CUSTOM_VOXEL),
       ...Object.keys(ISEKAI_44_TO_VOXEL_ID),
       ...Object.keys(ISEKAI_POLYCHROME_ICON_ALIASES),
       ...Object.keys(ABILITY_AND_SPELL_TO_VOXEL_ID),
       ...Object.keys(UI_AND_SYSTEM_KEY_TO_VOXEL_ID),
-      ...Object.keys(V19_DOMAIN_ITEM_TO_VOXEL_ID)
+      ...Object.keys(V19_DOMAIN_ITEM_TO_VOXEL_ID),
     ])
   )
 );
@@ -2516,6 +2607,8 @@ export default {
   renderPolychromeMasterDefsSvg,
   resolveBakedOilIconUri,
   resolvePolychromeVoxelIconId,
+  resolvePolychromeGlyphId,
+  resolvePolychromeIconRef,
   getPolychromeIconDataUrl,
   getPolychromeSvgIcon,
   renderPolychromeIcon,
@@ -2528,5 +2621,5 @@ export default {
   ISEKAI_POLYCHROME_VECTOR_ICONS,
   ISEKAI_POLYCHROME_ICON_IDS,
   ISEKAI_POLYCHROME_ICON_ALIASES,
-  renderIsekaiPolychromeIconSvg
+  renderIsekaiPolychromeIconSvg,
 };

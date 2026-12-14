@@ -76,7 +76,8 @@ import {
   CharacterCreationRuleBuilder,
   STUDIO_WARDROBE_SLOT_CAMERA_MODE_MAP,
   resolveStudioCameraModeForFocusTarget,
-  createCharacterTurntableStudioRig3D
+  createCharacterTurntableStudioRig3D,
+  toCanonicalBodyBuildId
 } from '../systems/CharacterCreationAndFaceMorph3D.js';
 import {
   DIEGETIC_TAILOR_INTERACTION_RADIUS_M,
@@ -92,16 +93,66 @@ import {
   FASHION_DYES_36_CATALOG,
   FASHION_GARMENTS_140_LIST,
   getFashionGarmentById,
+  getGarmentDescriptor,
+  listAll140GarmentDescriptors,
   resolveFashionDyeEntry,
   describeEquippedFashionSocialImpression,
   WardrobeFashionAndDyeSystem3D
 } from '../systems/WardrobeFashionAndDyeSystem3D.js';
+import { CampaignDraft } from '../app/CampaignDraft.js';
+import { adaptLegacyCreatorSubmission } from '../app/CampaignFactory.js';
+import {
+  CANONICAL_VIEWPORT_PRESETS,
+  HUD_COVERAGE_BUDGETS,
+  EXPLORATION_AND_COMBAT_BAR_HOOKS,
+  computeRectanglesUnionAreaPx2,
+  computePairwiseOverlaps,
+  buildCanonicalWidgetRects,
+  computeHudModeLayoutMetrics,
+  computeCreatorWizardLayoutMetrics,
+  HUD_MODES,
+  HUD_MODE_VISIBILITY_RULES,
+  HUD_SEMANTIC_ACTIONS,
+  normalizeHudMode,
+  HudModeController,
+  dispatchSemanticHudAction,
+  createHudInputContext,
+  STANDARD_TITLE_MENU_ITEMS,
+  resolveTitleMenuState,
+  renderStandardTitleMenuHtml,
+  getTitleMenuStylesCss,
+  CREATOR_STEPS_4,
+  DIFFICULTY_OPTIONS_4,
+  syncCampaignDraftFromCreatorState,
+  buildCanonicalCreatorSubmission,
+  renderCreatorWizardHtml,
+  getCreatorWizardStylesCss,
+  extractCanonicalGarmentId,
+  resolveGarmentAtlasKey,
+  buildGarmentDisplayCardModel,
+  renderGarmentAtlasThumbnailHtml,
+  auditAll140WardrobeAtlasMappings,
+  getWardrobeGridStylesCss
+} from './hud/index.js';
 
 export {
   renderAbilityMedallionSvg,
   renderPolychromeUiIcon,
   renderVoxelIconImgHtml,
-  resolveItemOrDishToVoxelIconId
+  resolveItemOrDishToVoxelIconId,
+  CANONICAL_VIEWPORT_PRESETS,
+  HUD_COVERAGE_BUDGETS,
+  HUD_MODES,
+  HUD_MODE_VISIBILITY_RULES,
+  HUD_SEMANTIC_ACTIONS,
+  HudModeController,
+  STANDARD_TITLE_MENU_ITEMS,
+  CREATOR_STEPS_4,
+  computeHudModeLayoutMetrics,
+  computeCreatorWizardLayoutMetrics,
+  resolveGarmentAtlasKey,
+  buildGarmentDisplayCardModel,
+  auditAll140WardrobeAtlasMappings
 };
 
 export const GRAPHICS_SETTINGS_STORAGE_KEY = 'cinder_crown_graphics_dh_v14';
@@ -6049,8 +6100,10 @@ export function buildGameDomShell(rootEl = document.body) {
     </div>
     <aside class="v17-tactical-badge-rail is-hidden" data-hook="tacticalSituationBadgeStrip" role="status" aria-label="高低差掩体与元素地表连锁战术徽标"></aside>
 
-    <!-- 5. BG3 Bottom-Center Sculpted Tactical Action Deck -->
+    <!-- 5. BG3 Bottom-Center Sculpted Tactical Action Deck & Mode-Exclusive Bars -->
     <footer class="bg3-action-deck is-explore-compact brass-etched-frame brass-diamond-corners" data-hook="actionDeck" aria-label="战术动作控制台"></footer>
+    <aside class="v20-maritime-nav-hud is-hidden" data-hook="maritimeNavigationHud" aria-label="航海罗盘与吃水航速栏"></aside>
+    <aside class="v20-bardic-perf-hud is-hidden" data-hook="bardicPerformanceHud" aria-label="随身乐器节拍与键位演奏栏"></aside>
 
     <!-- 5B. Collapsible BG3 Bottom-Right Tactical Dice & Chronicle Drawer -->
     <aside class="bg3-combat-ticker is-collapsed" data-hook="combatTicker" aria-label="战术骰录与纪事抽屉">
@@ -6100,7 +6153,7 @@ export function buildGameDomShell(rootEl = document.body) {
     <!-- 8D. V18 Unified Bottom-Left Vertical Stack Dock (Mount Altimeter + Diurnal Ecology) & V11 Modals -->
     <div class="v18-bottom-left-stack-dock" data-hook="bottomLeftStackDock" aria-label="左下坐骑高度仪与昼夜生态垂直停靠栈">
       <aside class="v11-mount-flight-hud-host is-hidden" data-hook="mountFlightHud" aria-label="骑乘与高空飞行高度仪"></aside>
-      <aside class="v17-regional-ecology-strip v17-diurnal-ecology-ticker" data-hook="regionalEcologyBriefingBar" role="status" aria-label="当前区域昼夜人文生态与天气增益简报"></aside>
+      <aside class="v17-regional-ecology-strip v17-diurnal-ecology-ticker is-hidden" data-hook="regionalEcologyBriefingBar" role="status" aria-label="当前区域昼夜人文生态与天气增益简报"></aside>
     </div>
     <section class="v10-fullscreen-modal is-hidden" data-hook="labyrinthPortalModal" aria-label="艾恩葛朗特随机迷宫入口面板"></section>
     <section class="v10-fullscreen-modal is-hidden" data-hook="mountStableModal" aria-label="陆空双栖皇家马厩面板"></section>
@@ -6150,8 +6203,10 @@ export class DiegeticHudController {
       typeof window !== 'undefined' ? window.innerWidth <= 980 : false;
 
     this.state = {
-      mode: 'title', // 'title' | 'explore' | 'dialogue'
-      titleDrawer: null, // null | 'creator' | 'cipher'
+      mode: 'title', // 'title' | 'explore' | 'combat' | 'dialogue' | 'creator' | 'mounted' | 'maritime' | 'dungeon' | 'bardic'
+      hudMode: 'title',
+      titleDrawer: null,
+      titleLoadErrorBannerZh: '',
       creatorForm: {
         heroName: '艾尔文·星烬',
         originId: 'human',
@@ -6332,11 +6387,31 @@ export class DiegeticHudController {
         sculptor: this.ccSculptor
       });
     this._lastAppliedWizardCameraStep = 0;
+    this._legacyGlobalKeydownEnabled = Boolean(opts.enableLegacyGlobalKeydown ?? false);
+    this._globalKeydownAttached = false;
+    this._modeBeforeDialogue = 'exploration';
     this.ccRuleBuilder =
       opts.ccRuleBuilder ||
       new CharacterCreationRuleBuilder({
         characterName: this.state.creatorForm?.heroName || '艾林'
       });
+    this.campaignDraft =
+      opts.campaignDraft instanceof CampaignDraft
+        ? opts.campaignDraft
+        : new CampaignDraft({
+            seed: this.state.creatorForm?.seed || 'CINDER-7429-GORGE',
+            difficultyId: this.state.difficultyMode || 'balanced',
+            name: this.ccRuleBuilder.characterName || '艾林'
+          });
+    syncCampaignDraftFromCreatorState(
+      this.campaignDraft,
+      this.ccRuleBuilder,
+      this.state.ccMorphState
+    );
+    this.hudModeController = new HudModeController({
+      hud: this,
+      initialMode: normalizeHudMode(opts.initialHudMode || 'title', 'title')
+    });
     injectV13WeaponSmithyStyles();
     injectV14SettingsAndGuildHallStyles();
     injectV15TransportHostileAndContextStyles();
@@ -6383,11 +6458,62 @@ export class DiegeticHudController {
     this._bindGlobalEvents();
     this._bindAntiqueTelemetryEnhancer();
     this.renderTitleAndCreator(opts.titleConfig || {});
+    this.hudModeController.setMode(this.hudModeController.currentMode);
   }
 
   setCallbacks(nextCallbacks = {}) {
     Object.assign(this.callbacks, nextCallbacks);
     return this;
+  }
+
+  setHudMode(nextMode, options = {}) {
+    return this.hudModeController.setMode(nextMode, options);
+  }
+
+  getHudMode() {
+    return this.hudModeController ? this.hudModeController.currentMode : normalizeHudMode(this.state.mode, 'exploration');
+  }
+
+  onHudModeChange(listener) {
+    return this.hudModeController.onModeChange(listener);
+  }
+
+  getHudLayoutMetrics(options = {}) {
+    return computeHudModeLayoutMetrics({ hud: this, ...options });
+  }
+
+  getCreatorWizardLayoutMetrics(options = {}) {
+    return computeCreatorWizardLayoutMetrics({
+      step: this.campaignDraft?.currentStep || this.state.ccWizardStep || 1,
+      ...options
+    });
+  }
+
+  dispatchHudAction(actionOrId, payload = {}) {
+    return dispatchSemanticHudAction(this, actionOrId, payload);
+  }
+
+  createInputContext(options = {}) {
+    return createHudInputContext(this, options);
+  }
+
+  setLegacyGlobalKeydownEnabled(enabled) {
+    const next = Boolean(enabled);
+    this._legacyGlobalKeydownEnabled = next;
+    if (typeof window !== 'undefined' && this._onKeyDown) {
+      if (next && !this._globalKeydownAttached) {
+        window.addEventListener('keydown', this._onKeyDown);
+        this._globalKeydownAttached = true;
+      } else if (!next && this._globalKeydownAttached) {
+        window.removeEventListener('keydown', this._onKeyDown);
+        this._globalKeydownAttached = false;
+      }
+    }
+    return this._legacyGlobalKeydownEnabled;
+  }
+
+  isLegacyGlobalKeydownEnabled() {
+    return Boolean(this._legacyGlobalKeydownEnabled);
   }
 
   /* ==========================================================================
@@ -6961,16 +7087,18 @@ export class DiegeticHudController {
       }
     };
 
-    if (typeof window !== 'undefined') {
+    if (this._legacyGlobalKeydownEnabled && typeof window !== 'undefined') {
       window.addEventListener('keydown', this._onKeyDown);
+      this._globalKeydownAttached = true;
     }
 
     uiLayer.addEventListener('pointerleave', () => this.hideTooltip());
   }
 
   destroy() {
-    if (typeof window !== 'undefined' && this._onKeyDown) {
+    if (typeof window !== 'undefined' && this._onKeyDown && this._globalKeydownAttached) {
       window.removeEventListener('keydown', this._onKeyDown);
+      this._globalKeydownAttached = false;
     }
     if (typeof document !== 'undefined' && this._onDocumentPointerDown) {
       document.removeEventListener('pointerdown', this._onDocumentPointerDown);
@@ -7166,21 +7294,22 @@ export class DiegeticHudController {
    * ========================================================================== */
 
   setTitleVisible(visible) {
+    const showTitle = Boolean(visible);
     const inCombatNow = Boolean(this.state.combatState && this.state.combatState.active);
-    this.state.mode = visible ? 'title' : inCombatNow ? 'combat' : 'explore';
-    this.els.uiLayer.classList.toggle('mode-title', Boolean(visible));
-    this.els.titleScreen.classList.toggle('is-hidden', !visible);
-    if (visible) {
+    if (showTitle) {
       this.closeSettingsPopover();
       this.updateTargetPlaque(null);
-      if (this.state.titleDrawer === 'creator') {
-        this._syncHeroVoxelPreviewStage();
+      if (this.state.ccWizardOpen) {
+        this.closeCharacterCreationWizard({ enteringWorld: true });
       }
+      this.setHudMode('title');
     } else {
       this._hasEnteredWorldOnce = true;
       if (this._heroPreviewStage && !(this.state.codexOpen && this.state.codexTab === 'character')) {
         this._heroPreviewStage.pause();
       }
+      const nextMode = inCombatNow ? 'combat' : 'exploration';
+      this.setHudMode(nextMode);
       if (this.state.activeActor) {
         this.renderActionDeck(this.state.activeActor, this.state.combatState);
       }
@@ -7202,20 +7331,18 @@ export class DiegeticHudController {
     let spec = customSpec;
     if (this.state.codexOpen && this.state.codexTab === 'character' && this.els.codexModal) {
       targetCanvas = this.els.codexModal.querySelector('[data-hero-voxel-canvas="1"]');
-    } else if (this.state.mode === 'title' && this.state.titleDrawer === 'creator' && this.els.titleScreen) {
-      targetCanvas = this.els.titleScreen.querySelector('[data-hero-voxel-canvas="1"]');
     }
     if (!targetCanvas) {
       if (this._heroPreviewStage) this._heroPreviewStage.pause();
       return;
     }
     if (!spec) {
-      const f = this.state.creatorForm || {};
+      const c = this.campaignDraft?.character || {};
       spec = {
-        raceId: f.originId || 'human',
-        subraceId: f.subraceId || '',
-        classId: f.classId || 'fighter',
-        subclassId: f.subclassId || ''
+        raceId: c.raceId || 'human',
+        subraceId: c.subraceId || '',
+        classId: c.classId || 'fighter',
+        subclassId: c.subclassId || ''
       };
     }
     if (!this._heroPreviewStage) {
@@ -7246,461 +7373,161 @@ export class DiegeticHudController {
   renderTitleAndCreator(config = {}) {
     injectV13WeaponSmithyStyles();
     this._lastTitleConfig = config;
-    const rawOrigins = Array.isArray(config.origins) && config.origins.length > 0 ? config.origins : DEFAULT_ORIGINS;
-    const rawClasses = Array.isArray(config.classes) && config.classes.length > 0 ? config.classes : DEFAULT_CLASSES;
-    const relics = Array.isArray(config.relics) && config.relics.length > 0 ? config.relics : DEFAULT_RELICS;
-
-    const origins = rawOrigins.map((o, idx) => ({
-      id: cleanText(o.id || `origin_${idx}`),
-      name: stripEnglishDup(o.name || o.nameZh || '边疆旅人'),
-      shortName: stripEnglishDup(o.shortName || o.name || o.nameZh || '边疆旅人'),
-      desc: cleanText(o.desc || o.description || o.lore || ''),
-      icon: o.icon || 'icon_crown',
-      moveSpeed: o.moveSpeed,
-      abilityBonuses: o.abilityBonuses ? { ...o.abilityBonuses } : null,
-      subraces: this._normalizeForgeSubList(o.subraces)
-    }));
-
-    const classes = rawClasses.map((c, idx) => ({
-      id: cleanText(c.id || `class_${idx}`),
-      name: stripEnglishDup(c.name || c.shortName || '冒险道途'),
-      shortName: stripEnglishDup(c.shortName || c.name || '冒险道途'),
-      desc: cleanText(c.desc || c.description || c.lore || ''),
-      stats: cleanText(c.stats || ''),
-      icon: c.icon || 'icon_sword',
-      hitDie: c.hitDie,
-      primaryAbility: c.primaryAbility,
-      spellcastingAbility: c.spellcastingAbility,
-      subclasses: this._normalizeForgeSubList(c.subclasses)
-    }));
+    this.state.titleDrawer = null;
 
     const form = this.state.creatorForm;
-
     if (config.seed && !this._seedInitialized) {
       form.seed = cleanText(config.seed);
+      this.campaignDraft.setSeed(form.seed);
       this._seedInitialized = true;
     }
     if (config.heroName && !this._heroInitialized) {
       form.heroName = cleanText(config.heroName);
+      this.ccRuleBuilder.characterName = form.heroName;
+      this.campaignDraft.updateStep4OriginAndIdentity({ name: form.heroName });
       this._heroInitialized = true;
     }
 
-    let activeOrigin = origins.find((o) => o.id === form.originId);
-    if (!activeOrigin && origins.length > 0) {
-      activeOrigin = origins[0];
-      form.originId = activeOrigin.id;
-    }
-    if (activeOrigin && activeOrigin.subraces.length > 0) {
-      if (!activeOrigin.subraces.some((sr) => sr.id === form.subraceId)) {
-        form.subraceId = activeOrigin.subraces[0].id;
-      }
-    } else {
-      form.subraceId = '';
-    }
-
-    let activeClass = classes.find((c) => c.id === form.classId);
-    if (!activeClass && classes.length > 0) {
-      activeClass = classes[0];
-      form.classId = activeClass.id;
-    }
-    if (activeClass && activeClass.subclasses.length > 0) {
-      if (!activeClass.subclasses.some((sc) => sc.id === form.subclassId)) {
-        form.subclassId = activeClass.subclasses[0].id;
-      }
-    } else {
-      form.subclassId = '';
+    let effectiveHasSave = config.hasSave;
+    if (
+      effectiveHasSave === undefined &&
+      config.recentSaveSummary === undefined &&
+      !config.isScanningSaves
+    ) {
+      effectiveHasSave = Boolean(
+        typeof localStorage !== 'undefined' &&
+          (localStorage.getItem('cinder_crown_save_v7') ||
+            localStorage.getItem('cinder_crown_v7_save_slot_1'))
+      );
     }
 
-    if (!relics.some((r) => r.id === form.relicId) && relics.length > 0) {
-      form.relicId = relics[0].id;
+    const effectiveConfig = {
+      ...config,
+      hasSave: effectiveHasSave,
+      loadErrorBannerZh:
+        config.loadErrorBannerZh !== undefined
+          ? config.loadErrorBannerZh
+          : this.state.titleLoadErrorBannerZh
+    };
+
+    const menuState = resolveTitleMenuState(effectiveConfig);
+    if (this.els.titleScreen) {
+      this.els.titleScreen.innerHTML = renderStandardTitleMenuHtml(effectiveConfig);
+      this._bindTitleScreenActions(effectiveConfig, menuState);
     }
 
-    const activeSubrace = activeOrigin?.subraces.find((sr) => sr.id === form.subraceId) || null;
-    const activeSubclass = activeClass?.subclasses.find((sc) => sc.id === form.subclassId) || null;
-    const activeRelic = relics.find((r) => r.id === form.relicId) || relics[0] || null;
-    const previewSheet = computeCreatorPreviewSheet(activeOrigin, activeSubrace, activeClass, activeSubclass);
-
-    const previewPortraitHtml = renderOilPortraitImgHtml(
-      {
-        id: `creator_preview_${form.originId}_${form.subraceId}_${form.classId}_${form.subclassId}`,
-        name: form.heroName,
-        originId: form.originId,
-        raceId: form.originId,
-        subraceId: form.subraceId,
-        classId: form.classId,
-        subclassId: form.subclassId
-      },
-      'forge-live-bust-img',
-      form.heroName
-    );
-
-    const hasSave =
-      config.hasSave !== undefined
-        ? Boolean(config.hasSave)
-        : Boolean(
-            typeof localStorage !== 'undefined' &&
-              (localStorage.getItem('cinder_crown_save_v7') ||
-                localStorage.getItem('cinder_crown_v7_save_slot_1'))
-          );
-
-    const drawerMode = this.state.titleDrawer;
-    let drawerHtml = '';
-
-    if (drawerMode === 'creator') {
-      const subraceStripHtml =
-        activeOrigin && activeOrigin.subraces.length > 0
-          ? `
-            <div class="v13-inline-substrip" data-hook="subraceStrip">
-              ${activeOrigin.subraces
-                .map(
-                  (sr) => `
-                <button
-                  type="button"
-                  class="forge-substrip-btn ${form.subraceId === sr.id ? 'is-selected' : ''}"
-                  data-forge-pick="subraceId"
-                  data-val="${escapeHtml(sr.id)}"
-                >
-                  ${renderPolychromeUiIcon(sr.icon || activeOrigin.icon || 'icon_crown', 18, { category: 'subrace', id: sr.id, parentId: activeOrigin.id, name: sr.name })}
-                  <span>${escapeHtml(sr.name)}</span>
-                </button>`
-                )
-                .join('')}
-              ${
-                activeSubrace?.desc
-                  ? `<span class="v13-substrip-note">${escapeHtml(String(activeSubrace.desc).split(/[。；]/)[0])}</span>`
-                  : ''
-              }
-            </div>
-          `
-          : '';
-
-      const subclassStripHtml =
-        activeClass && activeClass.subclasses.length > 0
-          ? `
-            <div class="v13-inline-substrip" data-hook="subclassStrip">
-              ${activeClass.subclasses
-                .map(
-                  (sc) => `
-                <button
-                  type="button"
-                  class="forge-substrip-btn ${form.subclassId === sc.id ? 'is-selected' : ''}"
-                  data-forge-pick="subclassId"
-                  data-val="${escapeHtml(sc.id)}"
-                >
-                  ${renderPolychromeUiIcon(sc.icon || activeClass.icon || 'icon_sword', 18, { category: 'subclass', id: sc.id, parentId: activeClass.id, name: sc.name })}
-                  <span>${escapeHtml(sc.name)}</span>
-                </button>`
-                )
-                .join('')}
-              ${
-                activeSubclass?.desc
-                  ? `<span class="v13-substrip-note">${escapeHtml(String(activeSubclass.desc).split(/[。；]/)[0])}</span>`
-                  : ''
-              }
-            </div>
-          `
-          : '';
-
-      const sixStatsHtml = previewSheet.abilities
-        .map(
-          (ab) => `
-          <div class="v13-open-stat-col tabular-nums ${ab.bonus > 0 ? 'is-boosted' : ''}">
-            <span class="v13-open-stat-label">${escapeHtml(stripEnglishDup(ab.label))}</span>
-            <strong class="v13-open-stat-num">${ab.score}</strong>
-            <span class="v13-open-stat-mod">${escapeHtml(ab.modStr)}</span>
-          </div>
-        `
-        )
-        .join('');
-
-      drawerHtml = `
-        <div class="title-forge-drawer" data-forge-pane="creator">
-          <div class="forge-header">
-            <h2 class="forge-title">缔造旅人身世</h2>
-            <button type="button" class="crpg-brass-btn" data-title-cmd="close_drawer">收起卷宗</button>
-          </div>
-
-          <div class="v13-hero-stage-split">
-            <div class="v13-hero-turntable-box" title="按住拖拽可 360° 旋转检视微体素英雄模型">
-              <canvas class="v13-hero-voxel-canvas" data-hero-voxel-canvas="1" width="236" height="244"></canvas>
-              <span class="v13-hero-oil-pin">${previewPortraitHtml}</span>
-              <span class="v13-hero-orbit-tag">拖拽 360° 预览</span>
-            </div>
-
-            <div class="v13-hero-open-dossier">
-              <div class="forge-input-row">
-                <input type="text" class="forge-text-input" data-forge-input="heroName" value="${escapeHtml(form.heroName)}" maxlength="24" placeholder="输入旅人名讳" />
-                <button type="button" class="crpg-brass-btn" data-title-cmd="random_name">随机名讳</button>
-              </div>
-
-              <div class="v13-lineage-headline">
-                <strong data-hook="forgePreviewName">${escapeHtml(form.heroName || '无名旅人')}</strong>
-                <span>${escapeHtml(activeOrigin?.shortName || '')}${activeSubrace ? ` / ${escapeHtml(activeSubrace.name)}` : ''} | ${escapeHtml(activeClass?.shortName || '')}${activeSubclass ? ` / ${escapeHtml(activeSubclass.name)}` : ''}</span>
-              </div>
-
-              <div class="v13-open-metrics-strip tabular-nums">
-                <div class="v13-open-metric-cell">
-                  <small>生命上限</small>
-                  <strong>${previewSheet.maxHp} <span style="font-size:12px;font-weight:700;color:#6b5235;">d${previewSheet.hitDie}</span></strong>
-                </div>
-                <div class="v13-open-metric-cell">
-                  <small>护甲等级</small>
-                  <strong>AC ${previewSheet.ac}</strong>
-                </div>
-                <div class="v13-open-metric-cell is-accent">
-                  <small>法术豁免 / 命中</small>
-                  <strong>DC ${previewSheet.saveDc} <span style="font-size:12px;">${escapeHtml(previewSheet.atkBonusStr)}</span></strong>
-                </div>
-              </div>
-
-              <div class="v13-open-six-stats" aria-label="六维属性总览">
-                ${sixStatsHtml}
-              </div>
-            </div>
-          </div>
-
-          <div class="v13-creator-section">
-            <div class="v13-creator-sec-head">
-              <span class="v13-creator-sec-title">血脉族裔</span>
-              <span class="v13-creator-sec-note">${escapeHtml(activeOrigin?.name || '')}</span>
-            </div>
-            <div class="v13-clean-pill-grid">
-              ${origins
-                .map(
-                  (o) => `
-                <button type="button" class="v13-clean-pick-pill ${form.originId === o.id ? 'is-selected' : ''}" data-forge-pick="originId" data-val="${escapeHtml(o.id)}">
-                  ${renderPolychromeUiIcon(o.icon || 'icon_crown', 20, { category: 'race', id: o.id, name: o.name })}
-                  <span>${escapeHtml(o.name)}</span>
-                </button>`
-                )
-                .join('')}
-            </div>
-            ${subraceStripHtml}
-          </div>
-
-          <div class="v13-creator-section">
-            <div class="v13-creator-sec-head">
-              <span class="v13-creator-sec-title">战斗道途</span>
-              <span class="v13-creator-sec-note">${escapeHtml(activeClass?.name || '')}</span>
-            </div>
-            <div class="v13-clean-pill-grid">
-              ${classes
-                .map(
-                  (c) => `
-                <button type="button" class="v13-clean-pick-pill ${form.classId === c.id ? 'is-selected' : ''}" data-forge-pick="classId" data-val="${escapeHtml(c.id)}">
-                  ${renderPolychromeUiIcon(c.icon || 'icon_sword', 20, { category: 'class', id: c.id, name: c.name })}
-                  <span>${escapeHtml(c.name)}</span>
-                </button>`
-                )
-                .join('')}
-            </div>
-            ${subclassStripHtml}
-          </div>
-
-          <div class="v13-creator-section">
-            <div class="v13-creator-sec-head">
-              <span class="v13-creator-sec-title">随身信物</span>
-              <span class="v13-creator-sec-note">${escapeHtml(String(activeRelic?.desc || '').split(/[（。]/)[0])}</span>
-            </div>
-            <div class="v13-clean-pill-grid">
-              ${relics
-                .map(
-                  (r) => `
-                <button type="button" class="v13-clean-pick-pill ${form.relicId === r.id ? 'is-selected' : ''}" data-forge-pick="relicId" data-val="${escapeHtml(r.id)}">
-                  ${renderPolychromeUiIcon(r.icon || 'icon_scroll', 20, { category: 'relic', id: r.id, name: r.name })}
-                  <span>${escapeHtml(stripEnglishDup(r.name))}</span>
-                </button>`
-                )
-                .join('')}
-            </div>
-          </div>
-
-          <div class="forge-actions-footer">
-            <button type="button" class="crpg-brass-btn btn-crimson" data-title-cmd="launch_created">
-              ${renderPolychromeUiIcon('icon_sword', 20)}
-              <span>铭刻身世并踏入峡谷</span>
-            </button>
-          </div>
-        </div>
-      `;
-    } else if (drawerMode === 'cipher') {
-      drawerHtml = `
-        <div class="title-forge-drawer" data-forge-pane="cipher">
-          <div class="forge-header">
-            <h2 class="forge-title">界铭与卷宗密文</h2>
-            <button type="button" class="crpg-brass-btn" data-title-cmd="close_drawer">收起密文</button>
-          </div>
-
-          <div class="v13-creator-section">
-            <div class="v13-creator-sec-head">
-              <span class="v13-creator-sec-title">大陆流式生成界铭</span>
-            </div>
-            <div class="forge-input-row">
-              <input type="text" class="forge-text-input tabular-nums" data-forge-input="seed" value="${escapeHtml(form.seed)}" maxlength="32" />
-              <button type="button" class="crpg-brass-btn" data-title-cmd="reroll_seed">重铸界铭</button>
-            </div>
-          </div>
-
-          <div class="v13-revelation-banner" style="margin-bottom:14px;">
-            点击地面行进，右键或 Q / E 旋转视角；M 舆图 | I 百兵坊 | J 推演盘 | C 角色专长 | R 营火短休
-          </div>
-
-          <div class="forge-actions-footer">
-            ${
-              this._hasEnteredWorldOnce
-                ? `<button type="button" class="crpg-brass-btn" data-title-cmd="resume_current">返回当前峡谷</button>`
-                : ''
-            }
-            <button type="button" class="crpg-brass-btn btn-crimson" data-title-cmd="apply_seed_launch">
-              ${renderPolychromeUiIcon('icon_crown', 20)}
-              <span>以此界铭启程</span>
-            </button>
-          </div>
-        </div>
-      `;
-    }
-
-    this.els.titleScreen.innerHTML = `
-      <div class="title-left-column">
-        <div class="title-crest-row">
-          ${renderPolychromeUiIcon('icon_crown', 24)}
-          <span>烬冠编年史</span>
-          <span class="title-crest-line"></span>
-        </div>
-        <h1 class="title-main-zh">烬 冠 之 门</h1>
-        <p class="title-epigraph">
-          ${escapeHtml(
-            config.epigraph ||
-              '冬至弑君夜后，黑铁荆棘冠坠入鸦栖瀑布深渊。水车仍在雾中转动，等待裁决者的骰声。'
-          )}
-        </p>
-
-        <nav class="title-menu-blades" aria-label="主菜单">
-          <button type="button" class="brass-menu-blade" data-title-cmd="quick_start">
-            ${renderPolychromeUiIcon('icon_sword', 22)}
-            <span>踏入峡谷</span>
-          </button>
-          <button type="button" class="brass-menu-blade ${drawerMode === 'creator' ? 'is-active' : ''}" data-title-cmd="open_creator">
-            ${renderPolychromeUiIcon('icon_d20', 22)}
-            <span>缔造旅人身世</span>
-          </button>
-          <button type="button" class="brass-menu-blade" data-title-cmd="open_v19_wizard">
-            ${renderVoxelIconImgHtml('arm_archmage_robe', 22)}
-            <span>四步精细创角</span>
-          </button>
-          <button type="button" class="brass-menu-blade" data-title-cmd="continue_save" ${hasSave ? '' : 'disabled'}>
-            ${renderPolychromeUiIcon('icon_scroll', 22)}
-            <span>续写旧卷</span>
-          </button>
-          <button type="button" class="brass-menu-blade ${drawerMode === 'cipher' ? 'is-active' : ''}" data-title-cmd="open_cipher">
-            ${renderPolychromeUiIcon('icon_gear', 22)}
-            <span>界铭与卷宗密文</span>
-          </button>
-        </nav>
-
-        <div class="title-version-mark tabular-nums">
-          界铭：${escapeHtml(form.seed)} | 典藏正式版
-        </div>
-      </div>
-      ${drawerHtml}
-    `;
-
-    this._bindTitleScreenActions(config, origins, classes);
-    if (drawerMode === 'creator' && this.state.mode === 'title') {
-      this._syncHeroVoxelPreviewStage({
-        raceId: form.originId,
-        subraceId: form.subraceId,
-        classId: form.classId,
-        subclassId: form.subclassId
-      });
-    } else if (this._heroPreviewStage && !(this.state.codexOpen && this.state.codexTab === 'character')) {
+    if (this._heroPreviewStage && !(this.state.codexOpen && this.state.codexTab === 'character')) {
       this._heroPreviewStage.pause();
     }
+    return menuState;
   }
 
-  _bindTitleScreenActions(config, origins = [], classes = []) {
+  _bindTitleScreenActions(config = {}, menuState = null) {
     const screen = this.els.titleScreen;
-    const randomNames = ['艾尔文·星烬', '凯兰·断誓', '莱拉·夜语', '索林·铁砧', '薇洛拉·绯焰', '达里安·灰风'];
+    if (!screen) return;
+    const resolvedState = menuState || resolveTitleMenuState(config);
 
-    screen.querySelectorAll('[data-forge-input]').forEach((inp) => {
-      inp.addEventListener('input', (e) => {
-        const key = inp.getAttribute('data-forge-input');
-        this.state.creatorForm[key] = cleanText(e.target.value);
-        if (key === 'heroName') {
-          const nameEl = screen.querySelector('[data-hook="forgePreviewName"]');
-          if (nameEl) nameEl.textContent = this.state.creatorForm.heroName || '无名旅人';
-        }
-      });
-    });
+    const handleContinueOutcome = (outcome) => {
+      if (outcome && typeof outcome === 'object' && outcome.ok === false) {
+        this.state.titleLoadErrorBannerZh =
+          cleanText(outcome.message || outcome.error?.message || '') ||
+          '读取最近存档失败，请通过读取存档检查槽位或恢复备份。';
+        this.setTitleVisible(true);
+        this.renderTitleAndCreator({
+          ...config,
+          loadErrorBannerZh: this.state.titleLoadErrorBannerZh
+        });
+        return;
+      }
+      this.state.titleLoadErrorBannerZh = '';
+      if (config.autoHideOnContinue !== false) {
+        this.setTitleVisible(false);
+      }
+    };
 
-    screen.querySelectorAll('[data-forge-pick]').forEach((btn) => {
+    screen.querySelectorAll('[data-title-action]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const drawerEl = screen.querySelector('.title-forge-drawer');
-        const prevScroll = drawerEl ? drawerEl.scrollTop : 0;
-        const field = btn.getAttribute('data-forge-pick');
-        const val = btn.getAttribute('data-val');
-        this.state.creatorForm[field] = val;
+        const action = btn.getAttribute('data-title-action');
 
-        if (field === 'originId') {
-          const pickedOrigin = origins.find((o) => o.id === val);
-          this.state.creatorForm.subraceId =
-            pickedOrigin && pickedOrigin.subraces.length > 0 ? pickedOrigin.subraces[0].id : '';
-        } else if (field === 'classId') {
-          const pickedClass = classes.find((c) => c.id === val);
-          this.state.creatorForm.subclassId =
-            pickedClass && pickedClass.subclasses.length > 0 ? pickedClass.subclasses[0].id : '';
+        if (action === 'continue_game') {
+          if (!resolvedState.continueEnabled) {
+            return;
+          }
+          const onCont = config.onContinueGame || this.callbacks.onContinueGame;
+          if (typeof onCont !== 'function') {
+            handleContinueOutcome({
+              ok: false,
+              message: '未检测到可用的最近存档读取服务，绝不自动降级开启新游戏。'
+            });
+            return;
+          }
+          try {
+            const res = onCont(resolvedState.recentSaveSummary || null);
+            if (res && typeof res.then === 'function') {
+              res.then(
+                (asyncOutcome) => handleContinueOutcome(asyncOutcome),
+                (err) =>
+                  handleContinueOutcome({
+                    ok: false,
+                    message: err?.message || '读取最近存档异常中断。'
+                  })
+              );
+            } else {
+              handleContinueOutcome(res);
+            }
+          } catch (err) {
+            handleContinueOutcome({
+              ok: false,
+              message: err?.message || '读取最近存档异常中断。'
+            });
+          }
+          return;
         }
 
-        this.renderTitleAndCreator(config);
-        const nextDrawerEl = this.els.titleScreen.querySelector('.title-forge-drawer');
-        if (nextDrawerEl) nextDrawerEl.scrollTop = prevScroll;
-      });
-    });
-
-    screen.querySelectorAll('[data-title-cmd]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const cmd = btn.getAttribute('data-title-cmd');
-        if (cmd === 'quick_start' || cmd === 'launch_created' || cmd === 'apply_seed_launch') {
-          this.setTitleVisible(false);
-          const payload = { ...this.state.creatorForm };
-          const onStart = config.onStartGame || this.callbacks.onStartGame;
-          if (onStart) onStart(payload);
-        } else if (cmd === 'open_v19_wizard') {
+        if (action === 'new_game') {
+          this.state.titleLoadErrorBannerZh = '';
           this.openCharacterCreationWizard({
             step: 1,
-            onConfirm: (record) => {
-              this.setTitleVisible(false);
-              const onStart = config.onStartGame || this.callbacks.onStartGame;
-              if (onStart) onStart(record);
+            onConfirm: (draftSnapshot) => {
+              const onConfirmCb =
+                config.onCreateCharacter ||
+                this.callbacks.onCreateCharacter ||
+                config.onStartGame ||
+                this.callbacks.onStartGame;
+              if (typeof onConfirmCb === 'function') {
+                onConfirmCb(draftSnapshot);
+              }
             }
           });
-        } else if (cmd === 'open_creator') {
-          this.state.titleDrawer = this.state.titleDrawer === 'creator' ? null : 'creator';
-          this.renderTitleAndCreator(config);
-        } else if (cmd === 'open_cipher') {
-          this.state.titleDrawer = this.state.titleDrawer === 'cipher' ? null : 'cipher';
-          this.renderTitleAndCreator(config);
-        } else if (cmd === 'close_drawer') {
-          this.state.titleDrawer = null;
-          this.renderTitleAndCreator(config);
-        } else if (cmd === 'resume_current') {
-          this.setTitleVisible(false);
-        } else if (cmd === 'continue_save') {
-          this.setTitleVisible(false);
-          const onCont = config.onContinueGame || this.callbacks.onContinueGame;
-          if (onCont) onCont();
-        } else if (cmd === 'random_name') {
-          const pick = randomNames[Math.floor(Math.random() * randomNames.length)];
-          this.state.creatorForm.heroName = pick;
-          this.renderTitleAndCreator(config);
-        } else if (cmd === 'reroll_seed') {
-          const num = Math.floor(1000 + Math.random() * 9000);
-          const suffixes = ['GORGE', 'CROWN', 'ASHEN', 'ABYSS', 'RUNE'];
-          const suf = suffixes[Math.floor(Math.random() * suffixes.length)];
-          this.state.creatorForm.seed = `CINDER-${num}-${suf}`;
-          const onSeed = config.onSeedChange || this.callbacks.onSeedChange;
-          if (onSeed) onSeed(this.state.creatorForm.seed);
-          this.renderTitleAndCreator(config);
+          return;
+        }
+
+        if (action === 'load_save') {
+          const onLoad = config.onLoadSave || this.callbacks.onLoadSave;
+          if (typeof onLoad === 'function') {
+            onLoad();
+          } else {
+            this.openCodex('saves');
+          }
+          return;
+        }
+
+        if (action === 'open_settings') {
+          this.openSettingsPopover({ allowOnTitle: true });
+          if (
+            typeof config.onOpenSettings === 'function' &&
+            config.onOpenSettings !== this.callbacks.onOpenSettings
+          ) {
+            config.onOpenSettings(true);
+          }
+          return;
+        }
+
+        if (action === 'exit_game') {
+          const onExit = config.onExitGame || this.callbacks.onExitGame;
+          if (typeof onExit === 'function') {
+            onExit();
+          }
         }
       });
     });
@@ -7807,10 +7634,20 @@ export class DiegeticHudController {
 
     const combatFlag =
       combatState && typeof combatState.active === 'boolean' ? combatState.active : null;
-    if (combatFlag !== null && this.state.mode !== 'title' && this.state.mode !== 'dialogue') {
-      this.state.mode = combatFlag ? 'combat' : 'explore';
+    const curHudMode = this.getHudMode();
+    if (
+      combatFlag !== null &&
+      curHudMode !== 'title' &&
+      curHudMode !== 'creator' &&
+      curHudMode !== 'dialogue'
+    ) {
+      if (combatFlag) {
+        this.setHudMode('combat');
+      } else if (curHudMode === 'combat') {
+        this.setHudMode('exploration');
+      }
     }
-    const nowInCombat = this.state.mode === 'combat' || Boolean(combatState && combatState.active);
+    const nowInCombat = this.getHudMode() === 'combat' || Boolean(combatState && combatState.active);
 
     if (nowInCombat && !this._wasInCombatForTicker) {
       this.toggleCombatLog(true);
@@ -7851,8 +7688,30 @@ export class DiegeticHudController {
     const bonusLeft = Number(res.bonus ?? actor.bonusActionsLeft ?? actor.bonusAction ?? (actor.hasBonusAction === false ? 0 : 1));
     const reactionLeft = Number(res.reaction ?? actor.reactionsLeft ?? actor.reaction ?? (actor.hasReaction === false ? 0 : 1));
 
-    const moveLeft = Number(res.move ?? actor.moveLeft ?? actor.movementLeft ?? 9.0);
-    const maxMove = Math.max(1, Number(res.maxMove ?? actor.maxMove ?? actor.speedMeters ?? 9.0));
+    const rawMoveLeft =
+      actor.moveRemainingMeters ??
+      res.moveRemainingMeters ??
+      combatState?.budgetAfter?.moveRemainingMeters ??
+      actor.moveRemaining ??
+      res.moveRemaining ??
+      res.move ??
+      actor.moveLeft ??
+      actor.movementLeft ??
+      9.0;
+    const moveLeft = Math.max(0, Number.isFinite(Number(rawMoveLeft)) ? Number(rawMoveLeft) : 0);
+    const rawMaxMove =
+      actor.baseMoveSpeedMeters ??
+      res.baseMoveSpeedMeters ??
+      combatState?.budgetAfter?.baseMoveSpeedMeters ??
+      actor.baseMoveSpeed ??
+      res.maxMove ??
+      actor.maxMove ??
+      actor.speedMeters ??
+      9.0;
+    const maxMove = Math.max(
+      0.1,
+      Number.isFinite(Number(rawMaxMove)) && Number(rawMaxMove) > 0 ? Number(rawMaxMove) : 9.0
+    );
     const movePct = Math.max(0, Math.min(100, (moveLeft / maxMove) * 100));
 
     const spellSlots = this._normalizeSpellSlots(actor);
@@ -7989,8 +7848,8 @@ export class DiegeticHudController {
           </div>
         </div>
         <div class="deck-move-and-conc">
-          <div class="move-meter-track" title="本回合剩余移动距离">
-            <div class="move-meter-fill" style="width:${movePct.toFixed(1)}%"></div>
+          <div class="move-meter-track" data-move-remaining-meters="${moveLeft.toFixed(2)}" data-base-move-speed-meters="${maxMove.toFixed(2)}" title="本回合剩余移动距离">
+            <div class="move-meter-fill" data-move-pct="${movePct.toFixed(1)}" style="width:${movePct.toFixed(1)}%"></div>
             <span class="move-meter-label tabular-nums">移动 ${moveLeft.toFixed(1)}m / ${maxMove.toFixed(1)}m</span>
           </div>
           ${
@@ -9260,8 +9119,8 @@ export class DiegeticHudController {
     return this;
   }
 
-  openSettingsPopover() {
-    if (this.state.mode === 'title') return;
+  openSettingsPopover(opts = {}) {
+    if ((this.state.mode === 'title' || this.getHudMode() === 'title') && !opts.allowOnTitle) return;
     this.state.settingsOpen = true;
     this.state.settingsStatusNote = '';
     if (this.els.settingsPopover) {
@@ -9842,9 +9701,11 @@ export class DiegeticHudController {
   openCinematicDialogue(config = {}) {
     this.closeSettingsPopover();
     this.updateTargetPlaque(null);
-    this.state.mode = 'dialogue';
-    this.els.uiLayer.classList.add('mode-dialogue');
-    this.els.cinematicDialogue.classList.remove('is-hidden');
+    const prevMode = this.getHudMode();
+    if (prevMode !== 'dialogue' && prevMode !== 'title' && prevMode !== 'creator') {
+      this._modeBeforeDialogue = prevMode;
+    }
+    this.setHudMode('dialogue');
     this.els.d20Stage.classList.add('is-hidden');
 
     const speakerName = cleanText(config.speakerName || config.speaker || '峡谷守望者');
@@ -9976,10 +9837,11 @@ export class DiegeticHudController {
   }
 
   closeCinematicDialogue() {
-    this.state.mode = 'explore';
-    this.els.uiLayer.classList.remove('mode-dialogue');
-    this.els.cinematicDialogue.classList.add('is-hidden');
+    const restoreMode = this.state.combatState?.active
+      ? 'combat'
+      : this._modeBeforeDialogue || 'exploration';
     this.els.d20Stage.classList.add('is-hidden');
+    this.setHudMode(restoreMode);
   }
 
   /* ==========================================================================
@@ -14943,9 +14805,20 @@ export class DiegeticHudController {
     return rig.getStudioSnapshot?.()?.cameraMode || this.ccSculptor?.cameraMode || expectedMode;
   }
 
+  _syncCampaignDraft() {
+    syncCampaignDraftFromCreatorState(
+      this.campaignDraft,
+      this.ccRuleBuilder,
+      this.state.ccMorphState
+    );
+    this.campaignDraft.goToStep(this.state.ccWizardStep || 1);
+    return this.campaignDraft;
+  }
+
   setCharacterCreationWizardStep(nextStep = 1, options = {}) {
     const clamped = Math.max(1, Math.min(4, Math.round(Number(nextStep) || 1)));
     this.state.ccWizardStep = clamped;
+    this.campaignDraft.goToStep(clamped);
     this._syncWizardStepCameraRig(clamped, options);
     if (this.state.ccWizardOpen && options.rerender !== false) {
       this.renderCharacterCreationWizardModal({
@@ -14978,12 +14851,19 @@ export class DiegeticHudController {
     );
   }
 
-  closeCharacterCreationWizard() {
+  closeCharacterCreationWizard(options = {}) {
     this.state.ccWizardOpen = false;
     this.hideTooltip();
     if (this.els.characterCreationWizardModal) {
       this.els.characterCreationWizardModal.classList.add('is-hidden');
       this.els.characterCreationWizardModal.innerHTML = '';
+    }
+    if (!options.enteringWorld) {
+      if (options.returnToTitle || !this._hasEnteredWorldOnce) {
+        this.setHudMode('title');
+      } else {
+        this.setHudMode(this.state.combatState?.active ? 'combat' : 'exploration');
+      }
     }
     return this;
   }
@@ -14994,16 +14874,34 @@ export class DiegeticHudController {
         ? Math.max(1, Math.min(4, Math.round(Number(options.step) || 1)))
         : Math.max(1, Math.min(4, Math.round(Number(this.state.ccWizardStep) || 1)));
     this.state.ccWizardStep = targetStep;
-    if (options.raceId) this.ccRuleBuilder.setRace(options.raceId, options.subraceId || null);
+
+    if (options.raceId) {
+      this.ccRuleBuilder.setRace(options.raceId, options.subraceId || null);
+    }
     if (options.classId) {
-      this.ccRuleBuilder.setClass(options.classId);
-      this.ccRuleBuilder.applyRecommendedClassAllocation(options.classId);
+      this.ccRuleBuilder.setClass(options.classId, options.subclassId || null);
+      if (options.applyRecommendedAbilities !== false) {
+        this.ccRuleBuilder.applyRecommendedClassAllocation(options.classId);
+      }
     }
     if (options.originId) this.ccRuleBuilder.setOrigin(options.originId);
-    if (options.factionId) this.ccRuleBuilder.setAllegianceFaction(options.factionId);
-    if (options.characterName) {
-      this.ccRuleBuilder.characterName = cleanText(options.characterName) || '艾林';
+    if (options.factionId || options.allegianceFactionId) {
+      this.ccRuleBuilder.setAllegianceFaction(options.factionId || options.allegianceFactionId);
     }
+    if (options.characterName || options.name) {
+      this.ccRuleBuilder.characterName = cleanText(options.characterName || options.name) || '艾林';
+    }
+    if (options.seed) {
+      this.campaignDraft.setSeed(options.seed);
+      this.state.creatorForm.seed = this.campaignDraft.seed;
+    }
+    if (options.difficultyId) {
+      this.campaignDraft.setDifficulty(options.difficultyId);
+      this.state.difficultyMode = this.campaignDraft.difficultyId;
+    }
+
+    this._syncCampaignDraft();
+
     this._ccWizardOnConfirm =
       callbacks.onConfirm ||
       options.onConfirm ||
@@ -15012,6 +14910,7 @@ export class DiegeticHudController {
       null;
 
     this.state.ccWizardOpen = true;
+    this.setHudMode('creator');
     this._rebuildCreator3DPreviewMesh();
     this._syncWizardStepCameraRig(this.state.ccWizardStep, { immediateCamera: false });
     const html = this.renderCharacterCreationWizardModal({
@@ -15045,455 +14944,59 @@ export class DiegeticHudController {
       this._syncWizardStepCameraRig(step);
     }
 
+    this._syncCampaignDraft();
+
     const norm = this.ccSculptor.normalizeMorphSpec(this._getCombinedCreatorMorphSpec());
     const rig = this.getCharacterCreationStudioRig3D();
-    const camMode = rig?.getStudioSnapshot?.()?.cameraMode || this.ccSculptor.cameraMode || (step === 2 ? 'bust_closeup' : 'full_body');
+    const camMode =
+      rig?.getStudioSnapshot?.()?.cameraMode ||
+      this.ccSculptor.cameraMode ||
+      (step === 2 ? 'bust_closeup' : 'full_body');
 
-    const stepDefs = [
-      { n: 1, label: '种族体魄' },
-      { n: 2, label: '五官发型' },
-      { n: 3, label: '职业购点' },
-      { n: 4, label: '出身阵营' }
-    ];
-    const stepNavHtml = stepDefs
-      .map(
-        (st) => `
-        <button
-          type="button"
-          class="v19-wiz-step-pill ${st.n === step ? 'is-active' : ''}"
-          data-cc-wiz-step="${st.n}"
-        >
-          <span class="tabular-nums">${st.n}.</span><span>${st.label}</span>
-        </button>`
-      )
-      .join('');
-
-    let rightPanelBodyHtml = '';
-
-    if (step === 1) {
-      const raceLoreLookup = {};
-      for (const ro of DEFAULT_ORIGINS) {
-        raceLoreLookup[ro.id] = ro.desc;
-      }
-      const raceIds = Object.keys(RACE_CARD_PRESENTATION);
-      const raceGridHtml = raceIds
-        .map((rid) => {
-          const pres = RACE_CARD_PRESENTATION[rid];
-          const isSel = this.ccRuleBuilder.raceId === rid;
-          const shortTitle = this._clampWizardCardChars20(pres.titleZh || '旅人', 6);
-          const tipDesc = cleanText(
-            pres.traitZh || raceLoreLookup[rid] || `${pres.titleZh || shortTitle}血脉特质与旅途天赋，悬停检视形貌特征。`
-          );
-          return `
-            <button
-              type="button"
-              class="v19-wiz-badge-chip ${isSel ? 'is-selected' : ''}"
-              data-wiz-card="race"
-              data-cc-wiz-race="${escapeHtml(rid)}"
-              data-wiz-tip-title="${escapeHtml(pres.titleZh || shortTitle)}"
-              data-wiz-tip-sub="十七可玩种族血脉"
-              data-wiz-tip-desc="${escapeHtml(tipDesc)}"
-              data-wiz-tip-icon="${escapeHtml(pres.iconId)}"
-            >
-              ${renderVoxelIconImgHtml(pres.iconId, 28, 'v19-wiz-voxel-sm')}
-              <span class="v19-wiz-short-lbl">${escapeHtml(shortTitle)}</span>
-            </button>`;
-        })
-        .join('');
-
-      const genderOptions = [
-        { id: 'masculine_poise', label: '阳刚体态' },
-        { id: 'feminine_poise', label: '柔婉体态' },
-        { id: 'balanced_poise', label: '飒爽体态' }
-      ];
-      const genderHtml = genderOptions
-        .map(
-          (g) => `
-          <button
-            type="button"
-            class="v19-wiz-tag-chip ${this.state.ccGenderPosture === g.id ? 'is-selected' : ''}"
-            data-cc-wiz-gender="${g.id}"
-          >${g.label}</button>`
-        )
-        .join('');
-
-      const buildHtml = BODY_BUILDS_3.map(
-        (b) => `
-        <button
-          type="button"
-          class="v19-wiz-tag-chip ${norm.bodyBuild === b.id ? 'is-selected' : ''}"
-          data-cc-wiz-build="${b.id}"
-        >${escapeHtml(this._clampWizardCardChars20(b.titleZh, 4))}</button>`
-      ).join('');
-
-      const skinHtml = SKIN_TONES_10.map(
-        (sk) => `
-        <button
-          type="button"
-          class="v19-wiz-color-swatch ${norm.skinToneId === sk.id ? 'is-selected' : ''}"
-          style="background:${sk.hex};"
-          data-cc-wiz-skin="${sk.id}"
-          title="${escapeHtml(sk.nameZh)}"
-          aria-label="${escapeHtml(sk.nameZh)}"
-        ></button>`
-      ).join('');
-
-      rightPanelBodyHtml = `
-        <div class="v19-wiz-step1-scroll" data-wiz-pane="step1">
-          <div class="v19-wiz-sec-lbl">十七种族（悬停阅览天赋）</div>
-          <div class="v19-wiz-race-grid">${raceGridHtml}</div>
-
-          <div class="v19-wiz-sec-lbl">性别与体格</div>
-          <div class="v19-wiz-chip-wrap">${genderHtml}${buildHtml}</div>
-
-          <div class="v19-wiz-sec-lbl">身高比例</div>
-          <label class="v19-wiz-slider-bar">
-            <span class="v19-wiz-short-lbl tabular-nums">身高${norm.heightScale.toFixed(2)}</span>
-            <input type="range" min="${HEIGHT_SCALE_MIN}" max="${HEIGHT_SCALE_MAX}" step="0.01" value="${norm.heightScale}" data-cc-wiz-height="1" />
-          </label>
-
-          <div class="v19-wiz-sec-lbl">十种肤色</div>
-          <div class="v19-wiz-swatch-strip">${skinHtml}</div>
-        </div>
-      `;
-    } else if (step === 2) {
-      const faceHtml = FACE_JAW_SHAPES_12.map(
-        (f) => `
-        <button
-          type="button"
-          class="v19-wiz-tag-chip ${norm.faceShapeId === f.id ? 'is-selected' : ''}"
-          data-cc-wiz-face="${f.id}"
-        >${escapeHtml(this._clampWizardCardChars20(f.titleZh, 6))}</button>`
-      ).join('');
-
-      const hairHtml = HAIRSTYLES_20.map(
-        (h) => `
-        <button
-          type="button"
-          class="v19-wiz-tag-chip ${norm.hairstyleId === h.id ? 'is-selected' : ''}"
-          data-cc-wiz-hair="${h.id}"
-        >${escapeHtml(this._clampWizardCardChars20(h.titleZh, 6))}</button>`
-      ).join('');
-
-      const hairColorHtml = HAIR_COLORS_16.map(
-        (hc) => `
-        <button
-          type="button"
-          class="v19-wiz-color-swatch ${norm.hairColorId === hc.id ? 'is-selected' : ''}"
-          style="background:${hc.hex};"
-          data-cc-wiz-haircol="${hc.id}"
-          title="${escapeHtml(hc.nameZh)}"
-          aria-label="${escapeHtml(hc.nameZh)}"
-        ></button>`
-      ).join('');
-
-      const eyeHtml = EYE_STYLES_AND_COLORS_12.map(
-        (ey) => `
-        <button
-          type="button"
-          class="v19-wiz-eye-chip ${norm.eyeStyleId === ey.id ? 'is-selected' : ''}"
-          data-cc-wiz-eye="${ey.id}"
-          title="${escapeHtml(ey.titleZh)}"
-        >
-          <span class="v19-wiz-iris-pip" style="background:${ey.hex};"></span>
-          <span class="v19-wiz-short-lbl">${escapeHtml(this._clampWizardCardChars20(ey.titleZh, 6))}</span>
-        </button>`
-      ).join('');
-
-      const markHtml = FACIAL_MARKS_AND_BEARDS_12.map(
-        (mk) => `
-        <button
-          type="button"
-          class="v19-wiz-tag-chip ${norm.facialMarkId === mk.id ? 'is-selected' : ''}"
-          data-cc-wiz-mark="${mk.id}"
-        >${escapeHtml(this._clampWizardCardChars20(mk.titleZh, 6))}</button>`
-      ).join('');
-
-      rightPanelBodyHtml = `
-        <div class="v19-wiz-step2-face-scroll" data-wiz-pane="step2">
-          <div class="v19-wiz-sec-lbl">十二脸型</div>
-          <div class="v19-wiz-chip-wrap">${faceHtml}</div>
-
-          <div class="v19-wiz-sec-lbl">二十发型</div>
-          <div class="v19-wiz-chip-wrap">${hairHtml}</div>
-
-          <div class="v19-wiz-sec-lbl">十六发色</div>
-          <div class="v19-wiz-swatch-strip">${hairColorHtml}</div>
-
-          <div class="v19-wiz-sec-lbl">眼型瞳色</div>
-          <div class="v19-wiz-eye-grid">${eyeHtml}</div>
-
-          <div class="v19-wiz-sec-lbl">胡须面纹</div>
-          <div class="v19-wiz-chip-wrap">${markHtml}</div>
-        </div>
-      `;
-    } else if (step === 3) {
-      const classBrief12 = {
-        fighter: '刀剑甲胄攻守稳固',
-        wizard: '研习法典元素奥术',
-        ranger: '山林追踪百步穿杨',
-        cleric: '神圣祷言抚伤驱暗',
-        rogue: '潜行开锁伺机必杀',
-        warlock: '秘境契印魔能爆矢',
-        paladin: '立誓守义至圣剑斩',
-        barbarian: '热血狂怒重斧裂石',
-        bard: '拨弦咏唱鼓舞同伴',
-        druid: '四季藤蔓化身自然',
-        monk: '吐纳真气拳脚如电',
-        sorcerer: '血脉魔涌随心瞬发'
-      };
-      const classFullLoreMap = {};
-      for (const cl of DEFAULT_CLASSES) {
-        classFullLoreMap[cl.id] = `${cl.desc}（推荐配点：${cl.stats}）`;
-      }
-      const abilityBrief10 = {
-        STR: '近战劈砍与负重',
-        DEX: '闪避先攻与巧手',
-        CON: '生命上限与耐寒',
-        INT: '奥术法典与推演',
-        WIS: '洞察秋毫与祈祷',
-        CHA: '言辞交游与琴歌'
-      };
-      const abilityShort2 = {
-        STR: '力量',
-        DEX: '敏捷',
-        CON: '体质',
-        INT: '智力',
-        WIS: '感知',
-        CHA: '魅力'
-      };
-
-      const classChipsHtml = Object.keys(CLASS_CARD_PRESENTATION)
-        .map((cid) => {
-          const pres = CLASS_CARD_PRESENTATION[cid];
-          const isSel = this.ccRuleBuilder.classId === cid;
-          const titleShort = this._clampWizardCardChars20(pres.titleZh, 5);
-          const briefBudget = Math.max(4, 19 - Array.from(titleShort).length);
-          const briefShort = this._clampWizardCardChars20(classBrief12[cid] || '战技专修道途', briefBudget);
-          return `
-            <button
-              type="button"
-              class="v19-wiz-class-chip ${isSel ? 'is-selected' : ''}"
-              data-wiz-card="class"
-              data-cc-wiz-class="${escapeHtml(cid)}"
-              data-wiz-tip-title="${escapeHtml(pres.titleZh)}"
-              data-wiz-tip-sub="十二经典冒险道途"
-              data-wiz-tip-desc="${escapeHtml(classFullLoreMap[cid] || briefShort)}"
-              data-wiz-tip-icon="${escapeHtml(pres.iconId)}"
-            >
-              ${renderVoxelIconImgHtml(pres.iconId, 26, 'v19-wiz-voxel-sm')}
-              <span class="v19-wiz-class-copy">
-                <strong>${escapeHtml(titleShort)}</strong>
-                <small data-wiz-brief16="1">${escapeHtml(briefShort)}</small>
-              </span>
-            </button>`;
-        })
-        .join('');
-
-      const finals = this.ccRuleBuilder.getFinalAbilities();
-      const remPts = this.ccRuleBuilder.getRemainingPoints();
-
-      const abilityRowsHtml = ABILITY_KEYS_6.map((k) => {
-        const finalVal = finals[k];
-        const mod = computeAbilityModifier(finalVal);
-        const modStr = mod >= 0 ? `+${mod}` : `${mod}`;
-        const canDec = this.ccRuleBuilder.canAdjustAbility(k, -1);
-        const canInc = this.ccRuleBuilder.canAdjustAbility(k, 1);
-        return `
-          <div class="v19-wiz-ability-capsule" data-wiz-ability="${k}">
-            <div class="v19-wiz-ab-meta">
-              <strong>${abilityShort2[k]}</strong>
-              <small data-wiz-brief16="1">${abilityBrief10[k]}</small>
-            </div>
-            <div class="v19-wiz-ab-stepper tabular-nums">
-              <button type="button" class="v19-wiz-pm-btn" data-cc-wiz-ab-dec="${k}" ${canDec ? '' : 'disabled'}>-</button>
-              <span class="v19-wiz-ab-score">${finalVal} <em>(${modStr})</em></span>
-              <button type="button" class="v19-wiz-pm-btn" data-cc-wiz-ab-inc="${k}" ${canInc ? '' : 'disabled'}>+</button>
-            </div>
-          </div>`;
-      }).join('');
-
-      rightPanelBodyHtml = `
-        <div class="v19-wiz-step3-class-pane" data-wiz-pane="step3">
-          <div class="v19-wiz-sec-head-row">
-            <span class="v19-wiz-sec-lbl">十二道途（悬停阅览专精）</span>
-            <span class="v19-wiz-pts-badge tabular-nums">余点 ${remPts}/${POINT_BUY_BUDGET_27}</span>
-          </div>
-          <div class="v19-wiz-class-grid">${classChipsHtml}</div>
-          <div class="v19-wiz-mode-bar">
-            <button type="button" class="v19-wiz-tag-chip ${this.ccRuleBuilder.abilityMode === 'point_buy_27' ? 'is-selected' : ''}" data-cc-wiz-ab-mode="point_buy_27">27点购点</button>
-            <button type="button" class="v19-wiz-tag-chip ${this.ccRuleBuilder.abilityMode === 'standard_array' ? 'is-selected' : ''}" data-cc-wiz-ab-mode="standard_array">标准数组</button>
-            <button type="button" class="v19-wiz-tag-chip" data-cc-wiz-ab-rec="1">一键推荐</button>
-          </div>
-          <div class="v19-wiz-ability-list">${abilityRowsHtml}</div>
-        </div>
-      `;
-    } else {
-      const originCompactTag12 = {
-        origin_border_hunter: '携短弓与风干肉',
-        origin_smith_apprentice: '带修甲钳与围裙',
-        origin_south_sea_sailor: '备罗盘与铁缆钩',
-        origin_fallen_scholar: '怀旧墨札与银币',
-        origin_wandering_herbalist: '背石药臼与绷带',
-        origin_street_urchin: '藏开锁针与短靴',
-        origin_woodland_scout: '悬单筒镜与油灯',
-        origin_caravan_clerk: '携铜天平与怀表'
-      };
-      const factionCompactTag12 = {
-        faction_free_adventurer: '游历四方自由接榜',
-        faction_royal_guard: '驻守王都巡防靖边',
-        faction_seafaring_guild: '扬帆远洋通商八岛',
-        faction_sylvan_wardens: '护持古树灵脉草药',
-        faction_dwarven_forge_pact: '深耕地热矿脉铸器',
-        faction_understreet_mutual: '穿行暗巷互通密报'
-      };
-
-      const originCardsHtml = ORIGIN_BACKGROUNDS_8.map((org) => {
-        const isSel = this.ccRuleBuilder.originId === org.id;
-        const titleShort = this._clampWizardCardChars20(org.titleZh, 5);
-        const tagBudget = Math.max(4, 19 - Array.from(titleShort).length);
-        const shortLine = this._clampWizardCardChars20(
-          originCompactTag12[org.id] || org.cardDescZh || '',
-          tagBudget
-        );
-        const fullLoreTip = `${org.cardDescZh || ''} 初始盘缠 ${org.startingGoldGp} 金币；随身器物：${org.startingItems.join('、')}。`;
-        const kitIconsHtml = org.startingItems
-          .slice(0, 3)
-          .map((itemLabel) =>
-            renderVoxelIconImgHtml(
-              resolveItemOrDishToVoxelIconId(itemLabel),
-              18,
-              'v19-wiz-kit-mini-icon'
-            )
-          )
-          .join('');
-        return `
-          <div
-            class="v19-wiz-origin-card ${isSel ? 'is-selected' : ''}"
-            data-wiz-card="origin"
-            data-wiz-tip-title="${escapeHtml(org.titleZh)}"
-            data-wiz-tip-sub="出身行装 | 盘缠 ${org.startingGoldGp} 金币"
-            data-wiz-tip-desc="${escapeHtml(fullLoreTip)}"
-            data-wiz-tip-icon="${escapeHtml(org.iconId)}"
-          >
-            <button type="button" class="v19-wiz-origin-pick" data-cc-wiz-origin="${escapeHtml(org.id)}">
-              <span class="v19-wiz-origin-icon">${renderVoxelIconImgHtml(org.iconId, 34)}</span>
-              <span class="v19-wiz-origin-main">
-                <span class="v19-wiz-origin-top">
-                  <strong>${escapeHtml(titleShort)}</strong>
-                  <span class="v19-wiz-kit-strip" aria-hidden="true">${kitIconsHtml}</span>
-                </span>
-                <span class="v19-wiz-card-tagline" data-wiz-tagline19="1">${escapeHtml(shortLine)}</span>
-              </span>
-            </button>
-          </div>`;
-      }).join('');
-
-      const factionCardsHtml = STARTING_ALLEGIANCE_FACTIONS_6.map((fac) => {
-        const isSel = this.ccRuleBuilder.factionId === fac.id;
-        const titleShort = this._clampWizardCardChars20(fac.titleZh, 6);
-        const tagBudget = Math.max(4, 19 - Array.from(titleShort).length);
-        const shortStance = this._clampWizardCardChars20(
-          factionCompactTag12[fac.id] || fac.cardDescZh || '',
-          tagBudget
-        );
-        const fullFacTip = `${fac.cardDescZh || ''} 启程驻地：${fac.startingSettlementZh}；初始常服：${fac.regionalOutfitNameZh}。`;
-        return `
-          <div
-            class="v19-wiz-origin-card ${isSel ? 'is-selected' : ''}"
-            data-wiz-card="faction"
-            data-wiz-tip-title="${escapeHtml(fac.titleZh)}"
-            data-wiz-tip-sub="启程地：${escapeHtml(fac.startingSettlementZh)}"
-            data-wiz-tip-desc="${escapeHtml(fullFacTip)}"
-            data-wiz-tip-icon="${escapeHtml(fac.iconId)}"
-          >
-            <button type="button" class="v19-wiz-origin-pick" data-cc-wiz-faction="${escapeHtml(fac.id)}">
-              <span class="v19-wiz-origin-icon">${renderVoxelIconImgHtml(fac.iconId, 34)}</span>
-              <span class="v19-wiz-origin-main">
-                <strong>${escapeHtml(titleShort)}</strong>
-                <span class="v19-wiz-card-tagline" data-wiz-tagline19="1">${escapeHtml(shortStance)}</span>
-              </span>
-            </button>
-          </div>`;
-      }).join('');
-
-      rightPanelBodyHtml = `
-        <div class="v19-wiz-step4-pane" data-wiz-pane="step4">
-          <div class="v19-wiz-sec-lbl">八大出身（悬停阅览行装）</div>
-          <div class="v19-wiz-origin-grid">${originCardsHtml}</div>
-          <div class="v19-wiz-sec-lbl">六大启程阵营（悬停阅览驻地）</div>
-          <div class="v19-wiz-origin-grid">${factionCardsHtml}</div>
-          <div class="v19-wiz-depart-box">
-            <label class="v19-wiz-name-field" for="v19-cc-wizard-name-input">
-              <span>旅人名讳</span>
-              <input
-                id="v19-cc-wizard-name-input"
-                type="text"
-                class="v19-wiz-name-input"
-                maxlength="16"
-                value="${escapeHtml(this.ccRuleBuilder.characterName)}"
-                data-cc-wiz-name="1"
-              />
-            </label>
-            <button type="button" class="v19-wiz-tag-chip" data-cc-wiz-randname="1">随机名讳</button>
-          </div>
-        </div>
-      `;
-    }
-
-    const activeRacePres = RACE_CARD_PRESENTATION[this.ccRuleBuilder.raceId] || RACE_CARD_PRESENTATION.human;
-    const activeClsPres = CLASS_CARD_PRESENTATION[this.ccRuleBuilder.classId] || CLASS_CARD_PRESENTATION.fighter;
-
-    const modalHtml = `
-      <div class="v19-cc-wizard-backdrop" data-cc-wizard-root="1" data-current-step="${step}" data-camera-mode="${escapeHtml(camMode)}">
-        <div class="v19-cc-wizard-split">
-          <section class="v19-cc-left-3d-stage" data-cc-wizard-3d-stage="1" aria-label="三维角色360度预览舞台">
-            <div class="v19-cc-stage-badge">
-              ${renderVoxelIconImgHtml(activeRacePres.iconId, 24)}
-              <span>${escapeHtml(activeRacePres.titleZh)}</span>
-              <span>/</span>
-              <span>${escapeHtml(activeClsPres.titleZh)}</span>
-            </div>
-            <div class="v19-cc-stage-canvas-mount" data-cc-wizard-viewport="1"></div>
-            <div class="v19-cc-stage-orbit-bar">
-              <button type="button" class="v19-wiz-stage-btn" data-cc-wiz-rot="-28" aria-label="向左旋转">${renderPolychromeUiIcon('icon_rotate_l', 16)}<span>左旋</span></button>
-              <button type="button" class="v19-wiz-stage-btn ${camMode === 'bust_closeup' ? 'is-active' : ''}" data-cc-wiz-cam="bust_closeup">半身特写</button>
-              <button type="button" class="v19-wiz-stage-btn ${camMode === 'full_body' ? 'is-active' : ''}" data-cc-wiz-cam="full_body">全身总览</button>
-              <button type="button" class="v19-wiz-stage-btn" data-cc-wiz-rot="28" aria-label="向右旋转">${renderPolychromeUiIcon('icon_rotate_r', 16)}<span>右旋</span></button>
-              <button type="button" class="v19-wiz-stage-btn" data-cc-wiz-rand="1">随机形貌</button>
-            </div>
-          </section>
-
-          <aside class="v19-cc-right-control-panel brass-etched-frame">
-            <header class="v19-wiz-header">
-              <nav class="v19-wiz-steps-nav" role="tablist">${stepNavHtml}</nav>
-              <button type="button" class="v19-wiz-close-btn" data-cc-wiz-close="1" aria-label="关闭创角向导">${renderPolychromeUiIcon('icon_close', 18)}</button>
-            </header>
-
-            <div class="v19-wiz-body-host">${rightPanelBodyHtml}</div>
-
-            <footer class="v19-wiz-footer">
-              <div>
-                ${step > 1 ? `<button type="button" class="crpg-brass-btn" data-cc-wiz-prev="1">上一步</button>` : ''}
-              </div>
-              <div>
-                ${
-                  step < 4
-                    ? `<button type="button" class="crpg-brass-btn btn-crimson" data-cc-wiz-next="1">下一步</button>`
-                    : `<button type="button" class="crpg-brass-btn btn-crimson" data-cc-wiz-confirm="1">${renderVoxelIconImgHtml('hud_crown_sovereign', 18)}<span>踏入尘世</span></button>`
-                }
-              </div>
-            </footer>
-          </aside>
-        </div>
-      </div>
-    `;
+    const modalHtml = renderCreatorWizardHtml({
+      draft: this.campaignDraft,
+      ruleBuilder: this.ccRuleBuilder,
+      normMorph: norm,
+      cameraMode: camMode,
+      renderVoxelIcon: renderVoxelIconImgHtml
+    });
 
     if (options.mountToDom !== false && this.els.characterCreationWizardModal) {
       this.els.characterCreationWizardModal.innerHTML = modalHtml;
       this._bindCharacterCreationWizardDomEvents(this.els.characterCreationWizardModal);
     }
     return modalHtml;
+  }
+
+  submitCharacterCreationWizard(options = {}) {
+    this._syncCampaignDraft();
+    const canonicalDraftSnapshot = buildCanonicalCreatorSubmission(this.campaignDraft);
+
+    this.state.creatorForm.heroName = canonicalDraftSnapshot.character.name;
+    this.state.creatorForm.subraceId = canonicalDraftSnapshot.character.subraceId || '';
+    this.state.creatorForm.classId = canonicalDraftSnapshot.character.classId;
+    this.state.creatorForm.subclassId = canonicalDraftSnapshot.character.subclassId || '';
+    this.state.creatorForm.seed = canonicalDraftSnapshot.seed;
+
+    this.closeCharacterCreationWizard({ enteringWorld: true });
+    this.setTitleVisible(false);
+
+    const payload = options.legacyCallbackShape
+      ? {
+          ...canonicalDraftSnapshot,
+          characterDraft: adaptLegacyCreatorSubmission(canonicalDraftSnapshot)
+        }
+      : canonicalDraftSnapshot;
+
+    const cb =
+      options.onConfirm ||
+      this._ccWizardOnConfirm ||
+      this.callbacks.onCreateCharacter ||
+      this.callbacks.onStartGame;
+    if (typeof cb === 'function') {
+      cb(payload);
+    }
+    return payload;
   }
 
   _bindCharacterCreationWizardDomEvents(hostEl) {
@@ -15547,21 +15050,31 @@ export class DiegeticHudController {
     }
     const closeBtn = hostEl.querySelector('[data-cc-wiz-close]');
     if (closeBtn) {
-      closeBtn.addEventListener('click', () => this.closeCharacterCreationWizard());
+      closeBtn.addEventListener('click', () =>
+        this.closeCharacterCreationWizard({ returnToTitle: true })
+      );
+    }
+    const cancelBtn = hostEl.querySelector('[data-cc-wiz-cancel]');
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', () =>
+        this.closeCharacterCreationWizard({ returnToTitle: true })
+      );
     }
 
     hostEl.querySelectorAll('[data-cc-wiz-race]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.ccRuleBuilder.setRace(btn.getAttribute('data-cc-wiz-race'));
         this.state.ccMorphState.racialFeatures = {};
+        this._syncCampaignDraft();
         this._rebuildCreator3DPreviewMesh();
         rerender();
       });
     });
 
-    hostEl.querySelectorAll('[data-cc-wiz-gender]').forEach((btn) => {
+    hostEl.querySelectorAll('[data-cc-wiz-subrace]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        this.state.ccGenderPosture = btn.getAttribute('data-cc-wiz-gender') || 'balanced_poise';
+        this.ccRuleBuilder.setSubrace(btn.getAttribute('data-cc-wiz-subrace'));
+        this._syncCampaignDraft();
         this._rebuildCreator3DPreviewMesh();
         rerender();
       });
@@ -15569,15 +15082,37 @@ export class DiegeticHudController {
 
     hostEl.querySelectorAll('[data-cc-wiz-build]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        this.state.ccMorphState.bodyBuild = btn.getAttribute('data-cc-wiz-build') || 'balanced';
+        const canonicalBuild = toCanonicalBodyBuildId(
+          btn.getAttribute('data-cc-wiz-build') || 'balanced',
+          { strict: false }
+        );
+        this.state.ccMorphState.bodyBuild = canonicalBuild;
+        this.state.ccMorphState.bodyBuildId = canonicalBuild;
+        this._syncCampaignDraft();
         this._rebuildCreator3DPreviewMesh();
         rerender();
+      });
+    });
+
+    hostEl.querySelectorAll('[data-cc-wiz-rf]').forEach((slider) => {
+      slider.addEventListener('input', (ev) => {
+        const rfKey = slider.getAttribute('data-cc-wiz-rf');
+        const val = Number(ev.target.value);
+        if (rfKey && Number.isFinite(val)) {
+          this.state.ccMorphState.racialFeatures = {
+            ...(this.state.ccMorphState.racialFeatures || {}),
+            [rfKey]: val
+          };
+          this._syncCampaignDraft();
+          this._rebuildCreator3DPreviewMesh();
+        }
       });
     });
 
     hostEl.querySelectorAll('[data-cc-wiz-face]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.state.ccMorphState.faceShapeId = btn.getAttribute('data-cc-wiz-face');
+        this._syncCampaignDraft();
         this._rebuildCreator3DPreviewMesh();
         rerender();
       });
@@ -15586,6 +15121,7 @@ export class DiegeticHudController {
     hostEl.querySelectorAll('[data-cc-wiz-hair]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.state.ccMorphState.hairstyleId = btn.getAttribute('data-cc-wiz-hair');
+        this._syncCampaignDraft();
         this._rebuildCreator3DPreviewMesh();
         rerender();
       });
@@ -15594,6 +15130,7 @@ export class DiegeticHudController {
     hostEl.querySelectorAll('[data-cc-wiz-haircol]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.state.ccMorphState.hairColorId = btn.getAttribute('data-cc-wiz-haircol');
+        this._syncCampaignDraft();
         this._rebuildCreator3DPreviewMesh();
         rerender();
       });
@@ -15602,6 +15139,7 @@ export class DiegeticHudController {
     hostEl.querySelectorAll('[data-cc-wiz-eye]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.state.ccMorphState.eyeStyleId = btn.getAttribute('data-cc-wiz-eye');
+        this._syncCampaignDraft();
         this._rebuildCreator3DPreviewMesh();
         rerender();
       });
@@ -15610,6 +15148,7 @@ export class DiegeticHudController {
     hostEl.querySelectorAll('[data-cc-wiz-mark]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.state.ccMorphState.facialMarkId = btn.getAttribute('data-cc-wiz-mark');
+        this._syncCampaignDraft();
         this._rebuildCreator3DPreviewMesh();
         rerender();
       });
@@ -15618,6 +15157,7 @@ export class DiegeticHudController {
     hostEl.querySelectorAll('[data-cc-wiz-skin]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.state.ccMorphState.skinToneId = btn.getAttribute('data-cc-wiz-skin');
+        this._syncCampaignDraft();
         this._rebuildCreator3DPreviewMesh();
         rerender();
       });
@@ -15628,7 +15168,11 @@ export class DiegeticHudController {
       heightSlider.addEventListener('input', (ev) => {
         const val = Number(ev.target.value);
         if (Number.isFinite(val)) {
-          this.state.ccMorphState.heightScale = Math.max(HEIGHT_SCALE_MIN, Math.min(HEIGHT_SCALE_MAX, val));
+          this.state.ccMorphState.heightScale = Math.max(
+            HEIGHT_SCALE_MIN,
+            Math.min(HEIGHT_SCALE_MAX, val)
+          );
+          this._syncCampaignDraft();
           this._rebuildCreator3DPreviewMesh();
           rerender();
         }
@@ -15640,6 +15184,15 @@ export class DiegeticHudController {
         const cid = btn.getAttribute('data-cc-wiz-class');
         this.ccRuleBuilder.setClass(cid);
         this.ccRuleBuilder.applyRecommendedClassAllocation(cid);
+        this._syncCampaignDraft();
+        rerender();
+      });
+    });
+
+    hostEl.querySelectorAll('[data-cc-wiz-subclass]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.ccRuleBuilder.setSubclass(btn.getAttribute('data-cc-wiz-subclass'));
+        this._syncCampaignDraft();
         rerender();
       });
     });
@@ -15647,6 +15200,7 @@ export class DiegeticHudController {
     hostEl.querySelectorAll('[data-cc-wiz-ab-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.ccRuleBuilder.setAbilityMode(btn.getAttribute('data-cc-wiz-ab-mode'));
+        this._syncCampaignDraft();
         rerender();
       });
     });
@@ -15655,6 +15209,7 @@ export class DiegeticHudController {
     if (recBtn) {
       recBtn.addEventListener('click', () => {
         this.ccRuleBuilder.applyRecommendedClassAllocation(this.ccRuleBuilder.classId);
+        this._syncCampaignDraft();
         rerender();
       });
     }
@@ -15662,6 +15217,7 @@ export class DiegeticHudController {
     hostEl.querySelectorAll('[data-cc-wiz-ab-inc]').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (this.ccRuleBuilder.adjustAbility(btn.getAttribute('data-cc-wiz-ab-inc'), 1)) {
+          this._syncCampaignDraft();
           rerender();
         }
       });
@@ -15670,6 +15226,7 @@ export class DiegeticHudController {
     hostEl.querySelectorAll('[data-cc-wiz-ab-dec]').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (this.ccRuleBuilder.adjustAbility(btn.getAttribute('data-cc-wiz-ab-dec'), -1)) {
+          this._syncCampaignDraft();
           rerender();
         }
       });
@@ -15678,6 +15235,7 @@ export class DiegeticHudController {
     hostEl.querySelectorAll('[data-cc-wiz-origin]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.ccRuleBuilder.setOrigin(btn.getAttribute('data-cc-wiz-origin'));
+        this._syncCampaignDraft();
         this._rebuildCreator3DPreviewMesh();
         rerender();
       });
@@ -15686,6 +15244,7 @@ export class DiegeticHudController {
     hostEl.querySelectorAll('[data-cc-wiz-faction]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.ccRuleBuilder.setAllegianceFaction(btn.getAttribute('data-cc-wiz-faction'));
+        this._syncCampaignDraft();
         this._rebuildCreator3DPreviewMesh();
         rerender();
       });
@@ -15694,8 +15253,12 @@ export class DiegeticHudController {
     const nameInp = hostEl.querySelector('[data-cc-wiz-name]');
     if (nameInp) {
       nameInp.addEventListener('input', (ev) => {
-        this.ccRuleBuilder.characterName = cleanText(ev.target.value) || '艾林';
-        this.state.creatorForm.heroName = this.ccRuleBuilder.characterName;
+        const cleaned = cleanText(ev.target.value);
+        if (cleaned) {
+          this.ccRuleBuilder.characterName = cleaned;
+          this.state.creatorForm.heroName = cleaned;
+          this.campaignDraft.updateStep4OriginAndIdentity({ name: cleaned });
+        }
       });
     }
 
@@ -15705,6 +15268,44 @@ export class DiegeticHudController {
         const pool = ['艾林', '沈青梭', '莱拉', '索林', '薇洛拉', '陆潮生', '林松弦'];
         this.ccRuleBuilder.characterName = pool[Math.floor(Math.random() * pool.length)];
         this.state.creatorForm.heroName = this.ccRuleBuilder.characterName;
+        this._syncCampaignDraft();
+        rerender();
+      });
+    }
+
+    const advToggleBtn = hostEl.querySelector('[data-cc-wiz-toggle-adv]');
+    if (advToggleBtn) {
+      advToggleBtn.addEventListener('click', () => {
+        this.campaignDraft.toggleAdvancedWorldSettings();
+        rerender();
+      });
+    }
+
+    hostEl.querySelectorAll('[data-cc-wiz-difficulty]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const diffId = btn.getAttribute('data-cc-wiz-difficulty') || 'balanced';
+        this.campaignDraft.setDifficulty(diffId);
+        this.state.difficultyMode = this.campaignDraft.difficultyId;
+        rerender();
+      });
+    });
+
+    const seedInp = hostEl.querySelector('[data-cc-wiz-seed-input]');
+    if (seedInp) {
+      seedInp.addEventListener('input', (ev) => {
+        const nextSeed = cleanText(ev.target.value);
+        if (nextSeed) {
+          this.campaignDraft.setSeed(nextSeed);
+          this.state.creatorForm.seed = this.campaignDraft.seed;
+        }
+      });
+    }
+
+    const rerollSeedBtn = hostEl.querySelector('[data-cc-wiz-reroll-seed]');
+    if (rerollSeedBtn) {
+      rerollSeedBtn.addEventListener('click', () => {
+        this.campaignDraft.regenerateSeed();
+        this.state.creatorForm.seed = this.campaignDraft.seed;
         rerender();
       });
     }
@@ -15719,7 +15320,8 @@ export class DiegeticHudController {
 
     hostEl.querySelectorAll('[data-cc-wiz-cam]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const nextCam = btn.getAttribute('data-cc-wiz-cam') === 'bust_closeup' ? 'bust_closeup' : 'full_body';
+        const nextCam =
+          btn.getAttribute('data-cc-wiz-cam') === 'bust_closeup' ? 'bust_closeup' : 'full_body';
         const rig = this.getCharacterCreationStudioRig3D();
         rig.setCameraMode(nextCam);
         rig.update?.(0.05);
@@ -15738,6 +15340,7 @@ export class DiegeticHudController {
         this.state.ccMorphState.eyeStyleId = pick(EYE_STYLES_AND_COLORS_12).id;
         this.state.ccMorphState.facialMarkId = pick(FACIAL_MARKS_AND_BEARDS_12).id;
         this.state.ccMorphState.skinToneId = pick(SKIN_TONES_10).id;
+        this._syncCampaignDraft();
         this._rebuildCreator3DPreviewMesh();
         rerender();
       });
@@ -15746,28 +15349,7 @@ export class DiegeticHudController {
     const confirmBtn = hostEl.querySelector('[data-cc-wiz-confirm]');
     if (confirmBtn) {
       confirmBtn.addEventListener('click', () => {
-        const normMorph = this.ccSculptor.normalizeMorphSpec(this._getCombinedCreatorMorphSpec());
-        const record = this.ccRuleBuilder.buildFinalCharacterRecord(normMorph);
-        this.state.creatorForm.heroName = record.name;
-        this.state.creatorForm.originId = record.raceId;
-        this.state.creatorForm.subraceId = record.subraceId || '';
-        this.state.creatorForm.classId = record.classId;
-        this.closeCharacterCreationWizard();
-        const cb =
-          this._ccWizardOnConfirm ||
-          this.callbacks.onCreateCharacter ||
-          this.callbacks.onStartGame;
-        if (typeof cb === 'function') {
-          cb({
-            ...this.state.creatorForm,
-            heroName: record.name,
-            raceId: record.raceId,
-            classId: record.classId,
-            backgroundOriginId: record.originId,
-            allegianceFactionId: record.allegianceFactionId,
-            characterRecord: record
-          });
-        }
+        this.submitCharacterCreationWizard();
       });
     }
   }
@@ -15790,28 +15372,8 @@ export class DiegeticHudController {
     return map[slotId] || '服饰';
   }
 
-  _resolveFashionGarmentVoxelIconId(garmentOrBlueprint) {
-    if (!garmentOrBlueprint) return 'arm_archmage_robe';
-    const bp =
-      garmentOrBlueprint.blueprint ||
-      getFashionGarmentById(garmentOrBlueprint.garmentId || garmentOrBlueprint.id) ||
-      garmentOrBlueprint;
-    const slot = bp?.slot || garmentOrBlueprint.slot || 'upper_outfit';
-    const sil = String(bp?.silhouette || '').toLowerCase();
-    if (slot === 'headwear_hat') {
-      if (sil.includes('coronet')) return 'hud_crown_sovereign';
-      return 'arm_wizard_pointed_hat';
-    }
-    if (slot === 'face_accessory') return 'arm_true_eye_gold_monocle';
-    if (slot === 'upper_outfit') return 'arm_archmage_robe';
-    if (slot === 'lower_outfit') return 'arm_leather_brigandine';
-    if (slot === 'footwear_shoes') return 'arm_traveler_leather_boots';
-    if (slot === 'cloak_backpiece') {
-      if (sil.includes('basket')) return 'hud_backpack_knapsack';
-      return 'arm_travel_cloak_brooch';
-    }
-    if (slot === 'waist_ornament') return 'item_gold_coin_pouch';
-    return FASHION_SLOTS_7[slot]?.iconKey || 'arm_archmage_robe';
+  _resolveFashionGarmentVoxelIconId(garmentOrBlueprint, fallbackSlotId = 'upper_outfit') {
+    return resolveGarmentAtlasKey(garmentOrBlueprint, fallbackSlotId);
   }
 
   _resolveTailorMaterialVoxelIconId(matKey) {
@@ -16080,6 +15642,10 @@ export class DiegeticHudController {
     return this;
   }
 
+  closePhysicalBoutiqueOrDyeModal() {
+    return this.closePhysicalBoutiqueAndDyeBenchModal();
+  }
+
   openPhysicalBoutiqueAndDyeBenchModal(venueContext = {}, callbacks = {}) {
     const rawAnchor = String(
       venueContext.anchorType || venueContext.benchType || venueContext.placeCategory || ''
@@ -16212,25 +15778,43 @@ export class DiegeticHudController {
       const sevenSlotsHtml = FASHION_SLOT_IDS.map((slotId) => {
         const eqRec = summary.slots[slotId];
         const shortSlot = this._resolveFashionSlotShortLabel(slotId);
-        const iconId = eqRec
-          ? this._resolveFashionGarmentVoxelIconId(eqRec)
-          : FASHION_SLOTS_7[slotId].iconKey;
-        const priHex = eqRec ? resolveFashionDyeEntry(eqRec.primaryDyeId).hex : '#575248';
-        const accHex = eqRec ? resolveFashionDyeEntry(eqRec.accentDyeId).hex : '#cbb799';
         const isSel = activeSlot === slotId;
 
+        if (eqRec) {
+          const card = buildGarmentDisplayCardModel(eqRec, { slotId });
+          return `
+            <button
+              type="button"
+              class="v19-wardrobe-slot-cell ${isSel ? 'is-selected' : ''} is-equipped"
+              data-wardrobe-slot="${slotId}"
+              data-garment-id="${escapeHtml(card.garmentId)}"
+              data-atlas-key="${escapeHtml(card.atlasKey)}"
+              style="${escapeHtml(card.cssVarsStyle)}"
+              aria-label="${escapeHtml(shortSlot)}"
+            >
+              <span class="v19-wslot-label">${escapeHtml(shortSlot)}</span>
+              ${renderGarmentAtlasThumbnailHtml(eqRec, 44, 'v19-wslot-voxel-48', { slotId })}
+              <span class="v19-wslot-dye-pips">
+                <i style="background:${card.primaryHex};"></i>
+                <i style="background:${card.secondaryHex};"></i>
+              </span>
+            </button>`;
+        }
+
+        const emptyAtlasKey = resolveGarmentAtlasKey(null, slotId);
         return `
           <button
             type="button"
-            class="v19-wardrobe-slot-cell ${isSel ? 'is-selected' : ''} ${eqRec ? 'is-equipped' : 'is-empty'}"
+            class="v19-wardrobe-slot-cell ${isSel ? 'is-selected' : ''} is-empty"
             data-wardrobe-slot="${slotId}"
+            data-atlas-key="${escapeHtml(emptyAtlasKey)}"
             aria-label="${escapeHtml(shortSlot)}"
           >
             <span class="v19-wslot-label">${escapeHtml(shortSlot)}</span>
-            ${renderVoxelIconImgHtml(iconId, 44, 'v19-wslot-voxel-48')}
+            ${renderVoxelIconImgHtml(FASHION_SLOTS_7[slotId].iconKey, 44, 'v19-wslot-voxel-48')}
             <span class="v19-wslot-dye-pips">
-              <i style="background:${priHex};"></i>
-              <i style="background:${accHex};"></i>
+              <i style="background:#575248;"></i>
+              <i style="background:#cbb799;"></i>
             </span>
           </button>`;
       }).join('');
@@ -16248,24 +15832,32 @@ export class DiegeticHudController {
         this.state.selectedWardrobeUid = focusedRec.uid;
       }
 
-      const ownedGridHtml = ownedList
+      const catalogList =
+        options.showFull140Catalog === true
+          ? listAll140GarmentDescriptors()
+          : ownedList;
+
+      const ownedGridHtml = catalogList
         .map((rec) => {
-          const iconId = this._resolveFashionGarmentVoxelIconId(rec);
-          const pri = resolveFashionDyeEntry(rec.primaryDyeId);
-          const acc = resolveFashionDyeEntry(rec.accentDyeId);
-          const isWorn = summary.slots[rec.slot]?.uid === rec.uid;
-          const isSel = focusedRec?.uid === rec.uid;
+          const card = buildGarmentDisplayCardModel(rec);
+          const uid = rec.uid || card.garmentId;
+          const isWorn = Boolean(rec.uid && summary.slots[rec.slot]?.uid === rec.uid);
+          const isSel = Boolean(focusedRec && (focusedRec.uid ? focusedRec.uid === rec.uid : focusedRec.garmentId === card.garmentId));
           return `
             <button
               type="button"
               class="v19-wardrobe-garment-tile ${isSel ? 'is-selected' : ''} ${isWorn ? 'is-worn' : ''}"
-              data-wardrobe-equip-uid="${escapeHtml(rec.uid)}"
-              title="${escapeHtml(rec.nameZh)}"
+              data-wardrobe-equip-uid="${escapeHtml(uid)}"
+              data-garment-id="${escapeHtml(card.garmentId)}"
+              data-atlas-key="${escapeHtml(card.atlasKey)}"
+              style="${escapeHtml(card.cssVarsStyle)}"
+              title="${escapeHtml(card.name)}"
             >
-              ${renderVoxelIconImgHtml(iconId, 44, 'v19-wgarment-voxel-48')}
+              ${renderGarmentAtlasThumbnailHtml(rec, 44, 'v19-wgarment-voxel-48')}
+              <span class="v19-wgarment-name-short">${escapeHtml(card.name)}</span>
               <span class="v19-wslot-dye-pips">
-                <i style="background:${pri.hex};"></i>
-                <i style="background:${acc.hex};"></i>
+                <i style="background:${card.primaryHex};"></i>
+                <i style="background:${card.secondaryHex};"></i>
               </span>
               ${isWorn ? '<span class="v19-worn-tag">已穿</span>' : ''}
             </button>`;
@@ -16312,24 +15904,25 @@ export class DiegeticHudController {
         .join('');
 
       const activePresetRec = presets8[selSlotNum - 1] || { slotNum: selSlotNum, occupied: false };
-      const socialImp =
-        describeEquippedFashionSocialImpression(this.wardrobeSystem, 'player');
+      const socialImp = describeEquippedFashionSocialImpression(this.wardrobeSystem, 'player');
       const socialTag25 = this._clampFashionFocusText25(
         socialImp?.overallStyleHeadlineZh || socialImp?.impressionTagsZh?.[0] || '朴素整洁的行旅常服'
       );
 
-      let inspectorHtml = '<div class="v19-wardrobe-focus-card"><p class="v19-wfocus-note" data-wardrobe-card-desc="1">衣橱暂无已购服饰</p></div>';
+      let inspectorHtml =
+        '<div class="v19-wardrobe-focus-card"><p class="v19-wfocus-note" data-wardrobe-card-desc="1">衣橱暂无已购服饰</p></div>';
       if (focusedRec) {
-        const pri = resolveFashionDyeEntry(focusedRec.primaryDyeId);
-        const acc = resolveFashionDyeEntry(focusedRec.accentDyeId);
+        const focusedCard = buildGarmentDisplayCardModel(focusedRec);
         const isWorn = summary.slots[focusedRec.slot]?.uid === focusedRec.uid;
-        const shortNote25 = this._clampFashionFocusText25(`主色${pri.nameZh}，滚边${acc.nameZh}。`);
+        const shortNote25 = this._clampFashionFocusText25(
+          `主色${focusedCard.primaryDyeNameZh}，滚边${focusedCard.secondaryDyeNameZh}。`
+        );
         inspectorHtml = `
-          <div class="v19-wardrobe-focus-card" data-wardrobe-inspector="1">
+          <div class="v19-wardrobe-focus-card" data-wardrobe-inspector="1" data-garment-id="${escapeHtml(focusedCard.garmentId)}" data-atlas-key="${escapeHtml(focusedCard.atlasKey)}" style="${escapeHtml(focusedCard.cssVarsStyle)}">
             <div class="v19-wfocus-head">
-              ${renderVoxelIconImgHtml(this._resolveFashionGarmentVoxelIconId(focusedRec), 48)}
+              ${renderGarmentAtlasThumbnailHtml(focusedRec, 48)}
               <div class="v19-wfocus-titles">
-                <strong>${escapeHtml(focusedRec.nameZh)}</strong>
+                <strong>${escapeHtml(focusedCard.name)}</strong>
                 <span class="v19-wfocus-slot">${escapeHtml(this._resolveFashionSlotShortLabel(focusedRec.slot))}</span>
               </div>
             </div>
@@ -16434,13 +16027,18 @@ export class DiegeticHudController {
 
       const recipeCardsHtml = filteredRecipes
         .map((rec) => {
-          const bp = getFashionGarmentById(rec.garmentId) || rec;
+          const bp = getGarmentDescriptor(rec.garmentId) || getFashionGarmentById(rec.garmentId) || rec;
+          const card = buildGarmentDisplayCardModel(bp);
           const isSel = selectedRecipe?.garmentId === rec.garmentId;
           const reqList = normalizeReqList(rec);
           const matPillsHtml = reqList
             .map((req) => {
               const have = readOwnedQty(req.itemId);
-              const shortMat = Array.from(req.nameZh || TAILORING_CANONICAL_RAW_MATERIALS[req.itemId]?.nameZh || '布料').slice(-2).join('');
+              const shortMat = Array.from(
+                req.nameZh || TAILORING_CANONICAL_RAW_MATERIALS[req.itemId]?.nameZh || '布料'
+              )
+                .slice(-2)
+                .join('');
               return `<span class="v19-loom-mat-mini ${have >= req.qty ? 'is-ok' : 'is-lack'}">${renderVoxelIconImgHtml(this._resolveTailorMaterialVoxelIconId(req.itemId), 15)}<span>${escapeHtml(shortMat)}${have}/${req.qty}</span></span>`;
             })
             .join('');
@@ -16449,10 +16047,13 @@ export class DiegeticHudController {
               type="button"
               class="v19-boutique-rack-card v19-loom-recipe-card ${isSel ? 'is-selected' : ''}"
               data-loom-pick="${escapeHtml(rec.garmentId)}"
+              data-garment-id="${escapeHtml(card.garmentId)}"
+              data-atlas-key="${escapeHtml(card.atlasKey)}"
+              style="${escapeHtml(card.cssVarsStyle)}"
             >
-              ${renderVoxelIconImgHtml(this._resolveFashionGarmentVoxelIconId(bp), 42)}
+              ${renderGarmentAtlasThumbnailHtml(bp, 42)}
               <span class="v19-boutique-card-meta">
-                <strong>${escapeHtml(rec.garmentNameZh)}</strong>
+                <strong>${escapeHtml(rec.garmentNameZh || card.name)}</strong>
                 <span class="v19-loom-mat-row tabular-nums">${matPillsHtml}</span>
               </span>
             </button>`;
@@ -16461,7 +16062,11 @@ export class DiegeticHudController {
 
       let loomDetailHtml = '';
       if (selectedRecipe) {
-        const bp = getFashionGarmentById(selectedRecipe.garmentId) || selectedRecipe;
+        const bp =
+          getGarmentDescriptor(selectedRecipe.garmentId) ||
+          getFashionGarmentById(selectedRecipe.garmentId) ||
+          selectedRecipe;
+        const card = buildGarmentDisplayCardModel(bp);
         const reqList = normalizeReqList(selectedRecipe);
         const canCraftAll = reqList.every((req) => readOwnedQty(req.itemId) >= req.qty);
         const colShort = Array.from(FASHION_COLLECTIONS_8[selectedRecipe.collectionId]?.nameZh || '手工衣裳')
@@ -16484,11 +16089,11 @@ export class DiegeticHudController {
           .join('');
 
         loomDetailHtml = `
-          <aside class="v19-wardrobe-focus-card" data-loom-inspector="1">
+          <aside class="v19-wardrobe-focus-card" data-loom-inspector="1" data-garment-id="${escapeHtml(card.garmentId)}" data-atlas-key="${escapeHtml(card.atlasKey)}" style="${escapeHtml(card.cssVarsStyle)}">
             <div class="v19-wfocus-head">
-              ${renderVoxelIconImgHtml(this._resolveFashionGarmentVoxelIconId(bp), 48)}
+              ${renderGarmentAtlasThumbnailHtml(bp, 48)}
               <div class="v19-wfocus-titles">
-                <strong>${escapeHtml(selectedRecipe.garmentNameZh)}</strong>
+                <strong>${escapeHtml(selectedRecipe.garmentNameZh || card.name)}</strong>
                 <span class="v19-wfocus-slot">${escapeHtml(this._resolveFashionSlotShortLabel(selectedRecipe.slot))}</span>
               </div>
             </div>
@@ -16556,23 +16161,25 @@ export class DiegeticHudController {
         .map((bp) => {
           const route = bp.acquisitionChannels.find((c) => c.channelType === channelFilter);
           const priceGp = route?.priceGp ?? 48;
-          const pri = resolveFashionDyeEntry(bp.defaultPrimaryDye);
-          const acc = resolveFashionDyeEntry(bp.defaultAccentDye);
+          const card = buildGarmentDisplayCardModel(bp, { priceGp });
           const isSel = selectedBp?.id === bp.id;
           return `
             <button
               type="button"
               class="v19-boutique-rack-card ${isSel ? 'is-selected' : ''}"
               data-boutique-pick="${escapeHtml(bp.id)}"
+              data-garment-id="${escapeHtml(card.garmentId)}"
+              data-atlas-key="${escapeHtml(card.atlasKey)}"
+              style="${escapeHtml(card.cssVarsStyle)}"
             >
-              ${renderVoxelIconImgHtml(this._resolveFashionGarmentVoxelIconId(bp), 44)}
+              ${renderGarmentAtlasThumbnailHtml(bp, 44)}
               <span class="v19-boutique-card-meta">
-                <strong>${escapeHtml(bp.nameZh)}</strong>
+                <strong>${escapeHtml(card.name)}</strong>
                 <span class="tabular-nums">${priceGp} 金币</span>
               </span>
               <span class="v19-wslot-dye-pips">
-                <i style="background:${pri.hex};"></i>
-                <i style="background:${acc.hex};"></i>
+                <i style="background:${card.primaryHex};"></i>
+                <i style="background:${card.secondaryHex};"></i>
               </span>
             </button>`;
         })
@@ -16582,16 +16189,17 @@ export class DiegeticHudController {
       if (selectedBp) {
         const route = selectedBp.acquisitionChannels.find((c) => c.channelType === channelFilter);
         const priceGp = route?.priceGp ?? 48;
+        const card = buildGarmentDisplayCardModel(selectedBp, { priceGp });
         const colName = Array.from(FASHION_COLLECTIONS_8[selectedBp.collectionId]?.nameZh || '成衣佳品')
           .slice(0, 10)
           .join('');
         const cardNote25 = this._clampFashionFocusText25(`${colName}，售${priceGp}金币。`);
         detailHtml = `
-          <aside class="v19-wardrobe-focus-card">
+          <aside class="v19-wardrobe-focus-card" data-garment-id="${escapeHtml(card.garmentId)}" data-atlas-key="${escapeHtml(card.atlasKey)}" style="${escapeHtml(card.cssVarsStyle)}">
             <div class="v19-wfocus-head">
-              ${renderVoxelIconImgHtml(this._resolveFashionGarmentVoxelIconId(selectedBp), 48)}
+              ${renderGarmentAtlasThumbnailHtml(selectedBp, 48)}
               <div class="v19-wfocus-titles">
-                <strong>${escapeHtml(selectedBp.nameZh)}</strong>
+                <strong>${escapeHtml(card.name)}</strong>
                 <span class="v19-wfocus-slot">${escapeHtml(this._resolveFashionSlotShortLabel(selectedBp.slot))}</span>
               </div>
             </div>
@@ -16642,14 +16250,19 @@ export class DiegeticHudController {
     const ownedSelectorHtml = ownedList
       .map((rec) => {
         const isSel = targetGarment?.uid === rec.uid;
+        const card = buildGarmentDisplayCardModel(rec);
         return `
           <button
             type="button"
             class="v19-wardrobe-garment-tile ${isSel ? 'is-selected' : ''}"
             data-dyevat-garment="${escapeHtml(rec.uid)}"
-            title="${escapeHtml(rec.nameZh)}"
+            data-garment-id="${escapeHtml(card.garmentId)}"
+            data-atlas-key="${escapeHtml(card.atlasKey)}"
+            style="${escapeHtml(card.cssVarsStyle)}"
+            title="${escapeHtml(card.name)}"
           >
-            ${renderVoxelIconImgHtml(this._resolveFashionGarmentVoxelIconId(rec), 44)}
+            ${renderGarmentAtlasThumbnailHtml(rec, 44)}
+            <span class="v19-wgarment-name-short">${escapeHtml(card.name)}</span>
           </button>`;
       })
       .join('');
@@ -16671,6 +16284,13 @@ export class DiegeticHudController {
     const previewNote25 = this._clampFashionFocusText25(
       `主色${priEntry.nameZh}，辅色${accEntry.nameZh}。`
     );
+
+    const previewCard = targetGarment
+      ? buildGarmentDisplayCardModel(targetGarment, {
+          primaryDyeId: priEntry.id,
+          secondaryDyeId: accEntry.id
+        })
+      : null;
 
     return `
       <div class="v19-physical-dyevat-pane" data-wardrobe-mode="physical_dye_vat">
@@ -16704,14 +16324,17 @@ export class DiegeticHudController {
           </div>
         </div>
 
-        <aside class="v19-wardrobe-focus-card">
+        <aside class="v19-wardrobe-focus-card" ${previewCard ? `data-garment-id="${escapeHtml(previewCard.garmentId)}" data-atlas-key="${escapeHtml(previewCard.atlasKey)}" style="${escapeHtml(previewCard.cssVarsStyle)}"` : ''}>
           ${
-            targetGarment
+            targetGarment && previewCard
               ? `
               <div class="v19-wfocus-head">
-                ${renderVoxelIconImgHtml(this._resolveFashionGarmentVoxelIconId(targetGarment), 48)}
+                ${renderGarmentAtlasThumbnailHtml(targetGarment, 48, '', {
+                  primaryDyeId: priEntry.id,
+                  secondaryDyeId: accEntry.id
+                })}
                 <div class="v19-wfocus-titles">
-                  <strong>${escapeHtml(targetGarment.nameZh)}</strong>
+                  <strong>${escapeHtml(previewCard.name)}</strong>
                   <span class="v19-dyevat-paste-row">
                     ${renderVoxelIconImgHtml('tool_alchemy_mortar_pestle', 22)}
                     <span>草木矿物染膏</span>
@@ -17068,19 +16691,39 @@ function evaluateSingleHudBoundingBoxPass(hud, options = {}) {
     options.viewportHeight ||
       (typeof window !== 'undefined' && window.innerHeight ? window.innerHeight : 900)
   );
+  const viewportAreaPx2 = vw * vh;
 
   const els = hud?.els || {};
   const uiLayer = els.uiLayer;
-  const inTitleMode = Boolean(uiLayer?.classList?.contains?.('mode-title') && !options.ignoreTitleMode);
+  const activeHudMode = options.hudMode
+    ? normalizeHudMode(options.hudMode)
+    : hud?.getHudMode?.() || normalizeHudMode(hud?.state?.mode, 'exploration');
+
+  const inTitleMode = Boolean(
+    (activeHudMode === 'title' || uiLayer?.classList?.contains?.('mode-title')) &&
+      !options.ignoreTitleMode &&
+      !options.hudMode
+  );
 
   const domainOverride = options.domainMode || options.mode || null;
   const forceSubterranean =
     domainOverride === 'subterranean' ||
     domainOverride === 'subterranean_stratum' ||
-    domainOverride === 'labyrinth';
+    domainOverride === 'labyrinth' ||
+    activeHudMode === 'dungeon';
   const forceSurface =
     domainOverride === 'surface' ||
     domainOverride === 'surface_continent';
+
+  const effectiveMode = forceSubterranean
+    ? 'dungeon'
+    : forceSurface && (activeHudMode === 'title' || activeHudMode === 'creator')
+      ? 'exploration'
+      : inTitleMode
+        ? 'title'
+        : activeHudMode === 'title' && options.ignoreTitleMode
+          ? 'exploration'
+          : activeHudMode;
 
   const liveHasStratum = Boolean(uiLayer?.classList?.contains?.('has-v18-stratum-banner'));
   const hasStratum = forceSubterranean ? true : forceSurface ? false : liveHasStratum;
@@ -17104,179 +16747,84 @@ function evaluateSingleHudBoundingBoxPass(hud, options = {}) {
     return true;
   };
 
-  const liveHasLabyrinthOverlay = Boolean(
-    uiLayer?.classList?.contains?.('has-v18-labyrinth-overlay') ||
-      (isElVisible(els.labyrinthOverlayHud) && (els.labyrinthOverlayHud?.innerHTML || '').trim().length > 0)
-  );
-  const hasLabyrinthOverlay = forceSubterranean ? true : forceSurface ? false : liveHasLabyrinthOverlay;
-
-  const isExploreCompact = Boolean(
-    els.actionDeck?.classList?.contains?.('is-explore-compact') ?? true
-  );
-  const isAboveExpandedDeck =
-    !isExploreCompact ||
-    Boolean(els.bottomLeftStackDock?.classList?.contains?.('is-above-expanded-deck'));
   const hasBossEngaged = Boolean(
     !forceSurface && uiLayer?.classList?.contains?.('has-v18-boss-engaged')
   );
+  const tickerCollapsed = Boolean(els.combatTicker?.classList?.contains?.('is-collapsed') ?? true);
+
+  const fallbackRects = buildCanonicalWidgetRects(vw, vh, effectiveMode, {
+    hasStratum,
+    hasWeatherFloater: hasFloater,
+    hasBossEngaged,
+    tickerCollapsed
+  });
 
   const minimapEl =
     options.minimapEl ||
     hud?.rootEl?.querySelector?.('.crpg-live-minimap') ||
     (typeof document !== 'undefined' ? document.querySelector?.('.crpg-live-minimap') : null);
 
-  const stratumWidth = Math.min(464, Math.max(396, vw - 884));
-  const fallbackRects = {};
-  fallbackRects.partyRail = { left: 14, top: 28, width: 56, height: 300 };
-  fallbackRects.partyStatusStrip = { left: 80, top: 28, width: 154, height: 84 };
-  fallbackRects.seasonWeatherCapsule = { left: 254, top: 10, width: 164, height: 32 };
-  fallbackRects.labyrinthStratumBanner = {
-    left: 254,
-    top: 50,
-    width: 248,
-    height: 34
-  };
-  const floaterTop = hasStratum ? 120 : 50;
-  fallbackRects.weatherForecastFloater = {
-    left: 254,
-    top: floaterTop,
-    width: 344,
-    height: 152
-  };
-  const overlayTop = hasFloater
-    ? (hasStratum ? 280 : 210)
-    : (hasStratum ? 120 : 50);
-  const overlayHeight = hasBossEngaged ? 122 : 58;
-  fallbackRects.labyrinthOverlayHud = {
-    left: hasStratum ? 254 : Math.round((vw - Math.min(464, vw * 0.5)) / 2),
-    top: overlayTop,
-    width: stratumWidth,
-    height: overlayHeight
-  };
-  let targetTop = 50;
-  if (hasStratum) {
-    if (hasFloater && hasLabyrinthOverlay) targetTop = hasBossEngaged ? 416 : 350;
-    else if (hasFloater) targetTop = 280;
-    else if (hasLabyrinthOverlay) targetTop = hasBossEngaged ? 256 : 190;
-    else targetTop = 120;
-  } else if (hasFloater) {
-    targetTop = 210;
-  }
-  fallbackRects.targetPlaque = { left: 254, top: targetTop, width: 324, height: 92 };
-
-  const compassW = vw <= 1360 ? 536 : 624;
-  fallbackRects.cornerCompass = { left: vw - 14 - compassW, top: 6, width: compassW, height: 95 };
-  fallbackRects.liveMinimap = { left: vw - 16 - 156, top: 112, width: 156, height: 195 };
-
-  const urRightOffset = vw <= 1180 ? 188 : 228;
-  const urWidth = vw <= 1180 ? 242 : 268;
-  const urLeft = vw - urRightOffset - urWidth;
-  let urCursorY = 112;
   const patrolVis = options.simulateAllPeripheralWidgets ? true : isElVisible(els.factionPatrolAlertStrip);
   const sagaVis = options.simulateAllPeripheralWidgets ? true : isElVisible(els.sagaEchoToast);
-  if (patrolVis) {
-    fallbackRects.factionPatrolAlertStrip = { left: urLeft, top: urCursorY, width: urWidth, height: 56 };
-    urCursorY += 56 + 8;
-  }
-  if (sagaVis) {
-    fallbackRects.sagaEchoToast = { left: urLeft, top: urCursorY, width: urWidth, height: 96 };
-    urCursorY += 96 + 8;
-  }
-
-  const blWidth = 206;
-  const blLeft = 12;
-  const blBottomEdge = vh - (isAboveExpandedDeck ? 146 : 96);
-  let blCursorBottom = blBottomEdge;
   const ecoVis = bottomBarAvoidActive
     ? false
     : (options.simulateAllPeripheralWidgets ? true : isElVisible(els.regionalEcologyBriefingBar));
-  const mountVis = (forceSubterranean || bottomBarAvoidActive)
-    ? false
-    : (isElVisible(els.mountFlightHud) && (els.mountFlightHud?.innerHTML || '').trim().length > 0);
-  if (ecoVis) {
-    const ecoH = 66;
-    fallbackRects.regionalEcologyBriefingBar = {
-      left: blLeft,
-      top: blCursorBottom - ecoH,
-      width: blWidth,
-      height: ecoH
-    };
-    blCursorBottom -= ecoH + 8;
-  }
-  if (mountVis) {
-    const mountH = 124;
-    fallbackRects.mountFlightHud = {
-      left: blLeft,
-      top: blCursorBottom - mountH,
-      width: blWidth,
-      height: mountH
-    };
-    blCursorBottom -= mountH + 8;
-  }
-
-  const deckW = isExploreCompact ? Math.min(960, vw - 20) : Math.min(960, vw - 18);
-  const deckH = isExploreCompact ? 66 : 124;
-  const deckBottom = isExploreCompact ? 8 : 10;
-  fallbackRects.actionDeck = {
-    left: Math.round((vw - deckW) / 2),
-    top: vh - deckBottom - deckH,
-    width: deckW,
-    height: deckH
-  };
-  const proxBottom = isExploreCompact ? 104 : 190;
-  fallbackRects.proximityContextBar = {
-    left: Math.round((vw - 296) / 2),
-    top: vh - proxBottom - 34,
-    width: 296,
-    height: 34
-  };
-  const tacBottom =
-    !isExploreCompact || els.tacticalSituationBadgeStrip?.classList?.contains?.('is-combat-dock')
-      ? 160
-      : 148;
-  fallbackRects.tacticalSituationBadgeStrip = {
-    left: Math.round((vw - 448) / 2),
-    top: vh - tacBottom - 28,
-    width: 448,
-    height: 28
-  };
-  const tickerCollapsed = Boolean(els.combatTicker?.classList?.contains?.('is-collapsed') ?? true);
-  const tickerW = tickerCollapsed ? 124 : 268;
-  const tickerH = tickerCollapsed ? 32 : 196;
-  const tickerBottom = isExploreCompact ? 92 : 164;
-  fallbackRects.combatTicker = {
-    left: vw - 18 - tickerW,
-    top: vh - tickerBottom - tickerH,
-    width: tickerW,
-    height: tickerH
-  };
+  const mountVis =
+    effectiveMode === 'mounted' ||
+    (!(forceSubterranean || bottomBarAvoidActive) &&
+      isElVisible(els.mountFlightHud) &&
+      (els.mountFlightHud?.innerHTML || '').trim().length > 0);
 
   const simStub = { classList: { contains: () => false }, _simulated: true };
-  const candidateSpecs = [
-    ['partyRail', els.partyRail || simStub],
-    ['partyStatusStrip', els.partyStatusStrip || simStub],
-    ['seasonWeatherCapsule', els.seasonWeatherCapsule || simStub],
-    ['labyrinthStratumBanner', forceSubterranean ? simStub : (forceSurface ? null : els.labyrinthStratumBanner)],
-    ['weatherForecastFloater', hasFloater ? (els.weatherForecastFloater || simStub) : null],
-    ['labyrinthOverlayHud', forceSubterranean ? simStub : (forceSurface ? null : els.labyrinthOverlayHud)],
-    ['targetPlaque', els.targetPlaque],
-    ['cornerCompass', els.cornerCompass || simStub],
-    ['factionPatrolAlertStrip', patrolVis ? (els.factionPatrolAlertStrip || simStub) : null],
-    ['sagaEchoToast', sagaVis ? (els.sagaEchoToast || simStub) : null],
-    ['mountFlightHud', mountVis ? (els.mountFlightHud || simStub) : null],
-    ['regionalEcologyBriefingBar', ecoVis ? (els.regionalEcologyBriefingBar || simStub) : null],
-    ['tacticalSituationBadgeStrip', els.tacticalSituationBadgeStrip],
-    ['proximityContextBar', els.proximityContextBar],
-    ['actionDeck', els.actionDeck || simStub],
-    ['combatTicker', els.combatTicker || simStub]
-  ];
+  let candidateSpecs = [];
 
-  if (minimapEl || options.includeSimulatedMinimap !== false) {
-    candidateSpecs.push(['liveMinimap', minimapEl || simStub]);
+  if (effectiveMode === 'dialogue') {
+    candidateSpecs = [['cinematicDialogue', els.cinematicDialogue || simStub]];
+  } else if (effectiveMode === 'creator') {
+    candidateSpecs = [['characterCreationWizardModal', els.characterCreationWizardModal || simStub]];
+  } else if (effectiveMode === 'maritime') {
+    candidateSpecs = [
+      ['partyRail', els.partyRail || simStub],
+      ['seasonWeatherCapsule', els.seasonWeatherCapsule || simStub],
+      ['cornerCompass', els.cornerCompass || simStub],
+      ['maritimeNavigationHud', els.maritimeNavigationHud || simStub]
+    ];
+    if (minimapEl || options.includeSimulatedMinimap !== false) {
+      candidateSpecs.push(['liveMinimap', minimapEl || simStub]);
+    }
+  } else if (effectiveMode === 'bardic') {
+    candidateSpecs = [
+      ['partyRail', els.partyRail || simStub],
+      ['bardicPerformanceHud', els.bardicPerformanceHud || simStub]
+    ];
+  } else {
+    const isCombat = effectiveMode === 'combat';
+    candidateSpecs = [
+      ['partyRail', simStub],
+      ...(isCombat ? [['initRibbon', simStub]] : [['partyStatusStrip', simStub]]),
+      ...(!isCombat && !hasStratum ? [['seasonWeatherCapsule', simStub]] : []),
+      ['labyrinthStratumBanner', forceSubterranean ? simStub : (forceSurface ? null : els.labyrinthStratumBanner)],
+      ['weatherForecastFloater', hasFloater ? (els.weatherForecastFloater || simStub) : null],
+      ['labyrinthOverlayHud', forceSubterranean ? simStub : (forceSurface ? null : els.labyrinthOverlayHud)],
+      ['targetPlaque', els.targetPlaque],
+      ['cornerCompass', simStub],
+      ['factionPatrolAlertStrip', patrolVis ? (els.factionPatrolAlertStrip || simStub) : null],
+      ['sagaEchoToast', sagaVis ? (els.sagaEchoToast || simStub) : null],
+      ['mountFlightHud', mountVis ? simStub : null],
+      ['regionalEcologyBriefingBar', ecoVis ? (els.regionalEcologyBriefingBar || simStub) : null],
+      ['tacticalSituationBadgeStrip', els.tacticalSituationBadgeStrip],
+      ['proximityContextBar', els.proximityContextBar],
+      ['actionDeck', simStub],
+      ['combatTicker', simStub]
+    ];
+    if (minimapEl || options.includeSimulatedMinimap !== false) {
+      candidateSpecs.push(['liveMinimap', minimapEl || simStub]);
+    }
   }
 
   const matchesLiveWindowViewport =
     !domainOverride &&
+    !options.hudMode &&
     typeof window !== 'undefined' &&
     window.innerWidth === vw &&
     window.innerHeight === vh;
@@ -17320,32 +16868,23 @@ function evaluateSingleHudBoundingBoxPass(hud, options = {}) {
         };
       }
       if (box && box.width > 0 && box.height > 0) {
-        widgets.push({ id, ...box });
-      }
-    }
-  }
-
-  const pairOverlaps = [];
-  let totalHudOverlapPx2 = 0;
-  for (let i = 0; i < widgets.length; i += 1) {
-    for (let j = i + 1; j < widgets.length; j += 1) {
-      const a = widgets[i];
-      const b = widgets[j];
-      const ix = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
-      const iy = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
-      const area = Number((ix * iy).toFixed(2));
-      if (area > 0) {
-        totalHudOverlapPx2 = Number((totalHudOverlapPx2 + area).toFixed(2));
-        pairOverlaps.push({
-          widgetA: a.id,
-          widgetB: b.id,
-          overlapWidthPx: Number(ix.toFixed(2)),
-          overlapHeightPx: Number(iy.toFixed(2)),
-          overlapAreaPx2: area
+        widgets.push({
+          id,
+          ...box,
+          areaPx2: Number((box.width * box.height).toFixed(2))
         });
       }
     }
   }
+
+  const { pairOverlaps, totalHudOverlapPx2 } = computePairwiseOverlaps(widgets);
+  const rawSumAreaPx2 = Number(
+    widgets.reduce((acc, w) => acc + (w.areaPx2 || w.width * w.height), 0).toFixed(2)
+  );
+  const unionAreaPx2 = computeRectanglesUnionAreaPx2(widgets, vw, vh);
+  const rawSumCoverageRatio = Number((rawSumAreaPx2 / viewportAreaPx2).toFixed(6));
+  const unionCoverageRatio = Number((unionAreaPx2 / viewportAreaPx2).toFixed(6));
+  const budgetRatio = HUD_COVERAGE_BUDGETS[effectiveMode] ?? 0.25;
 
   const byId = Object.fromEntries(widgets.map((w) => [w.id, w]));
   let minMinimapGapPx = null;
@@ -17369,9 +16908,16 @@ function evaluateSingleHudBoundingBoxPass(hud, options = {}) {
 
   return {
     viewport: { width: vw, height: vh },
+    hudMode: effectiveMode,
     domainMode: hasStratum ? 'subterranean' : 'surface',
     widgetCount: widgets.length,
     widgets,
+    rawSumAreaPx2,
+    unionAreaPx2,
+    rawSumCoverageRatio,
+    unionCoverageRatio,
+    budgetRatio,
+    withinBudget: unionCoverageRatio <= budgetRatio && rawSumCoverageRatio <= budgetRatio,
     overlapCount: pairOverlaps.length,
     pairOverlaps,
     minMinimapGapPx,
@@ -18121,6 +17667,31 @@ function injectV19CreatorAndWardrobeStyles() {
       font-size: 11.5px;
       color: #eadac0;
     }
+    .bg3-action-deck.is-explore-compact {
+      max-width: 536px;
+      min-height: 56px;
+    }
+    .bg3-action-deck.is-combat-expanded {
+      max-width: 748px;
+      min-height: 108px;
+    }
+    .v20-maritime-nav-hud,
+    .v20-bardic-perf-hud {
+      position: fixed;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1px solid #96734B;
+      background: #191D20;
+      color: #EFE6D3;
+      pointer-events: auto;
+      z-index: 42;
+    }
+    ${getTitleMenuStylesCss()}
+    ${getCreatorWizardStylesCss()}
+    ${getWardrobeGridStylesCss()}
   `;
   document.head.appendChild(styleEl);
 }

@@ -1,0 +1,109 @@
+/* ============================================================================
+ * @file src/ui/design/motion.css
+ * Layer 4: Disciplined GPU-Composited Micro-Motion (120ms-220ms) (WP-04-01)
+ *
+ * Invariants:
+ * - Animates ONLY compositor-friendly `transform` and `opacity` properties.
+ * - Automatically honors `@media (prefers-reduced-motion: reduce)`.
+ * - Zero forced-priority declarations.
+ * ============================================================================ */
+
+@keyframes cc-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes cc-panel-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes cc-popover-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes cc-toast-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.cc-btn,
+.cc-tab,
+.cc-slot,
+.cc-interactive-lift {
+  transition:
+    transform var(--cc-motion-fast) var(--cc-ease-standard),
+    opacity var(--cc-motion-fast) var(--cc-ease-standard);
+}
+
+.cc-progress__fill {
+  transform-origin: left center;
+  transition:
+    transform var(--cc-motion-normal) var(--cc-ease-standard),
+    opacity var(--cc-motion-normal) var(--cc-ease-standard);
+}
+
+.cc-modal-backdrop,
+.cc-anim-fade {
+  animation: cc-fade-in var(--cc-motion-normal) var(--cc-ease-standard) both;
+}
+
+.cc-modal-shell,
+.cc-anim-panel {
+  animation: cc-panel-enter var(--cc-motion-panel) var(--cc-ease-standard) both;
+}
+
+.cc-popover,
+.cc-anim-popover {
+  animation: cc-popover-enter var(--cc-motion-fast) var(--cc-ease-standard) both;
+}
+
+.cc-toast,
+.cc-anim-toast {
+  animation: cc-toast-enter var(--cc-motion-normal) var(--cc-ease-standard) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-btn,
+  .cc-tab,
+  .cc-slot,
+  .cc-interactive-lift,
+  .cc-progress__fill {
+    transition-duration: 0.01ms;
+  }
+
+  .cc-modal-backdrop,
+  .cc-anim-fade,
+  .cc-modal-shell,
+  .cc-anim-panel,
+  .cc-popover,
+  .cc-anim-popover,
+  .cc-toast,
+  .cc-anim-toast {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+  }
+}

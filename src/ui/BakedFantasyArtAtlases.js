@@ -9,10 +9,17 @@
  */
 
 import {
-  VOXEL_ICON_CATALOG,
-  getVoxelIconDataUrl,
+  SHARED_ATLAS_MANIFEST_LOADER,
+  resolveItemAtlasSprite,
+  resolveGarmentAtlasSprite
+} from '../assets/atlas/index.js';
+import {
   resolveItemOrDishToVoxelIconId
 } from './VoxelIsometricIconRenderer.js';
+
+export const OFFLINE_ICON_ATLAS_LOADER = SHARED_ATLAS_MANIFEST_LOADER;
+export const resolveBakedItemAtlasSprite = resolveItemAtlasSprite;
+export const resolveBakedGarmentAtlasSprite = resolveGarmentAtlasSprite;
 
 const CANONICAL_SKILL_TO_VOXEL_ID = Object.freeze({
   melee_slash: 'wpn_longsword',
@@ -150,7 +157,7 @@ function bindLazyVoxelAtlasEntries(target, mapping) {
       enumerable: true,
       configurable: true,
       get() {
-        return getVoxelIconDataUrl(voxelId, 64);
+        return SHARED_ATLAS_MANIFEST_LOADER.getTileDataUrlSync(voxelId, 64);
       }
     });
   }
@@ -163,12 +170,12 @@ function createVoxelBackedIconAtlasProxy(baseObj) {
       if (typeof prop !== 'string' || prop in target || RESERVED_OBJ_PROPS.has(prop)) {
         return Reflect.get(target, prop, receiver);
       }
-      if (VOXEL_ICON_CATALOG[prop]) {
-        return getVoxelIconDataUrl(prop, 64);
+      if (SHARED_ATLAS_MANIFEST_LOADER.resolveAssetEntry(prop)) {
+        return SHARED_ATLAS_MANIFEST_LOADER.getTileDataUrlSync(prop, 64);
       }
       if (/^[a-z0-9_]{3,}$/i.test(prop)) {
         const resolved = resolveItemOrDishToVoxelIconId(prop);
-        if (resolved) return getVoxelIconDataUrl(resolved, 64);
+        if (resolved) return SHARED_ATLAS_MANIFEST_LOADER.getTileDataUrlSync(resolved, 64);
       }
       return undefined;
     }
