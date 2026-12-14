@@ -37,6 +37,8 @@ export const CRAFT_CATEGORY_RULES = Object.freeze({
     minVertices: 480,
     maxVertices: 8500,
     minDistinctColors: 5,
+    tallCanopyMinHeightM: 2.5,
+    minTallCanopyAspectRatio: 0.30,
   },
   weapon_tool: {
     maxVoxelSizeM: 0.025,
@@ -257,16 +259,37 @@ export async function runAssetCraftAudit(options = {}) {
             message: `${bucket} vertices=${geo.vertices} exceeds efficiency cap ${rule.maxVertices} (remove random wall noise)`,
           });
         }
-        if (rule.maxLongestDimM && entry.bounds?.min && entry.bounds?.max) {
+        if (entry.bounds?.min && entry.bounds?.max) {
           const dx = Math.abs(entry.bounds.max.x - entry.bounds.min.x);
           const dy = Math.abs(entry.bounds.max.y - entry.bounds.min.y);
           const dz = Math.abs(entry.bounds.max.z - entry.bounds.min.z);
-          const longest = Math.max(dx, dy, dz);
-          if (longest > rule.maxLongestDimM) {
-            entryIssues.push({
-              code: 'SCALE_BLOATED',
-              message: `${bucket} longest dim ${longest.toFixed(2)}m exceeds max ${rule.maxLongestDimM}m`,
-            });
+          if (rule.maxLongestDimM) {
+            const longest = Math.max(dx, dy, dz);
+            if (longest > rule.maxLongestDimM) {
+              entryIssues.push({
+                code: 'SCALE_BLOATED',
+                message: `${bucket} longest dim ${longest.toFixed(2)}m exceeds max ${rule.maxLongestDimM}m`,
+              });
+            }
+          }
+          if (rec.domain === 'flora' || bucket === 'flora') {
+            const widthM = Math.max(dx, dz);
+            const heightM = dy;
+            const minTallH = rule.tallCanopyMinHeightM ?? 2.5;
+            const minRatio = rule.minTallCanopyAspectRatio ?? 0.30;
+            const tags = Array.isArray(entry.tags)
+              ? entry.tags.map((t) => String(t).toLowerCase())
+              : [];
+            const idLower = String(entry.id || '').toLowerCase();
+            const isSlenderExempt = ['bamboo', 'reed', 'totem', 'pillar', 'vine_curtain'].some(
+              (kw) => tags.includes(kw) || idLower.includes(kw)
+            );
+            if (heightM >= minTallH && !isSlenderExempt && widthM / heightM < minRatio) {
+              entryIssues.push({
+                code: 'NARROW_CANOPY_POLE',
+                message: `flora canopy width/height ratio ${(widthM / heightM).toFixed(3)} (w=${widthM.toFixed(2)}m, h=${heightM.toFixed(2)}m) below minimum ${minRatio.toFixed(2)} for height >= ${minTallH}m`,
+              });
+            }
           }
         }
 

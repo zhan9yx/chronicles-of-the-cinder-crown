@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>烬冠之门 | 灰帆自由港在线展示门户</title>
+  <link rel="stylesheet" href="/src/ui/design/tokens.css" />
+  <style>
+    :root {
+      --ink: #0f2027;
+      --ink-deep: #09161c;
+      --teal: #18353f;
+      --teal-raised: #204552;
+      --paper: #f3ead8;
+      --paper-muted: #b6c9c8;
+      --vermilion: #b8422b;
+      --vermilion-deep: #8b2f1d;
+      --apricot: #d98e46;
+      --apricot-bright: #f2c484;
+      --rule: rgba(180, 222, 212, 0.22);
+      --rule-warm: rgba(217, 142, 70, 0.48);
+      --shadow-card: 0 12px 28px rgba(4, 14, 19, 0.52);
+      --shadow-card-hover: 0 16px 34px rgba(4, 14, 19, 0.68);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      min-height: 100%;
+      background: var(--ink);
+      color: var(--paper);
+      font-family: var(--cc-copy, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif);
+      font-size: 15px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background:
+        linear-gradient(160deg, rgba(9, 22, 28, 0.96) 0%, rgba(15, 32, 39, 0.94) 55%, rgba(24, 53, 63, 0.95) 100%);
+      display: flex;
+      flex-direction: column;
+      padding:
+        calc(24px + var(--cc-safe-top, 0px))
+        calc(20px + var(--cc-safe-right, 0px))
+        calc(28px + var(--cc-safe-bottom, 0px))
+        calc(20px + var(--cc-safe-left, 0px));
+    }
+
+    .portal-shell {
+      width: 100%;
+      max-width: 1080px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      flex: 1;
+    }
+
+    .portal-hero {
+      position: relative;
+      overflow: hidden;
+      background:
+        linear-gradient(112deg, rgba(15, 32, 39, 0.95) 0%, rgba(24, 53, 63, 0.86) 58%, rgba(15, 32, 39, 0.93) 100%),
+        var(--cc-scene) center / cover no-repeat;
+      border: 1px solid var(--rule);
+      border-top: 2px solid var(--apricot);
+      border-radius: 4px;
+      padding: 28px 32px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .hero-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .hero-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hero-crest {
+      width: 34px;
+      height: 34px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--vermilion);
+      border: 1px solid var(--apricot);
+      border-radius: 3px;
+      color: var(--paper);
+      flex-shrink: 0;
+    }
+
+    .hero-kicker {
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--apricot-bright);
+      font-weight: 600;
+    }
+
+    .hero-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px;
+      background: rgba(9, 22, 28, 0.88);
+      border: 1px solid var(--rule);
+      border-radius: 3px;
+      font-size: 12px;
+      color: var(--paper-muted);
+    }
+
+    .status-pip {
+      width: 7px;
+      height: 7px;
+      border-radius: 1px;
+      background: var(--apricot);
+      flex-shrink: 0;
+    }
+
+    .portal-hero h1 {
+      font-family: var(--cc-display, "Songti SC", "STSong", "Noto Serif CJK SC", serif);
+      font-size: clamp(26px, 3.2vw, 36px);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--paper);
+      line-height: 1.25;
+      margin-bottom: 10px;
+    }
+
+    .hero-lead {
+      max-width: 680px;
+      font-size: 14.5px;
+      color: var(--paper-muted);
+      line-height: 1.65;
+    }
+
+    .portal-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .portal-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 22px 22px 20px 24px;
+      background: linear-gradient(180deg, var(--teal) 0%, var(--ink) 100%);
+      border: 1px solid var(--rule);
+      border-left: 3px solid var(--vermilion);
+      border-radius: 4px;
+      color: var(--paper);
+      text-decoration: none;
+      box-shadow: var(--shadow-card);
+      transition: transform var(--cc-ease, 170ms ease), border-color var(--cc-ease, 170ms ease), background var(--cc-ease, 170ms ease), box-shadow var(--cc-ease, 170ms ease);
+    }
+
+    .portal-card:hover {
+      transform: translateY(-3px);
+      background: linear-gradient(180deg, var(--teal-raised) 0%, var(--teal) 100%);
+      border-color: var(--rule-warm);
+      border-left-color: var(--apricot-bright);
+      box-shadow: var(--shadow-card-hover);
+    }
+
+    .portal-card:focus-visible {
+      outline: 2px solid var(--apricot-bright);
+      outline-offset: 2px;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .card-icon {
+      width: 38px;
+      height: 38px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--ink-deep);
+      border: 1px solid var(--rule-warm);
+      border-radius: 3px;
+      color: var(--apricot-bright);
+      flex-shrink: 0;
+    }
+
+    .card-index {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      padding: 3px 8px;
+      background: rgba(9, 22, 28, 0.82);
+      border: 1px solid var(--rule);
+      border-radius: 3px;
+      color: var(--apricot);
+      white-space: nowrap;
+    }
+
+    .card-body {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .card-title {
+      font-family: var(--cc-display, "Songti SC", "STSong", "Noto Serif CJK SC", serif);
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--paper);
+      line-height: 1.3;
+    }
+
+    .card-desc {
+      font-size: 13.5px;
+      color: var(--paper-muted);
+      line-height: 1.65;
+    }
+
+    .card-desc code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: var(--apricot-bright);
+      background: rgba(9, 22, 28, 0.72);
+      border: 1px solid var(--rule);
+      border-radius: 3px;
+      padding: 1px 5px;
+    }
+
+    .card-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 12px;
+      border-top: 1px solid var(--rule);
+      font-size: 12.5px;
+      color: var(--apricot-bright);
+      font-weight: 600;
+    }
+
+    .card-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      background: linear-gradient(180deg, var(--vermilion) 0%, var(--vermilion-deep) 100%);
+      border: 1px solid var(--apricot);
+      border-radius: 3px;
+      color: var(--paper);
+      font-size: 12px;
+      letter-spacing: 0.04em;
+    }
+
+    .card-route {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      color: var(--paper-muted);
+      font-weight: 400;
+    }
+
+    .portal-footer {
+      margin-top: auto;
+      padding: 16px 20px;
+      background: var(--ink-deep);
+      border: 1px solid var(--rule);
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 20px;
+      font-size: 12.5px;
+      color: var(--paper-muted);
+    }
+
+    .footer-note strong {
+      color: var(--paper);
+      font-weight: 600;
+    }
+
+    .footer-meta {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      color: var(--apricot);
+    }
+
+    @media (max-width: 760px) {
+      .portal-hero {
+        padding: 20px 18px;
+      }
+
+      .portal-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .portal-card {
+        padding: 18px 18px 16px 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="portal-shell">
+    <header class="portal-hero">
+      <div class="hero-top">
+        <div class="hero-brand">
+          <span class="hero-crest" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 17l2-9 6 4 6-4 2 9H4z" />
+              <path d="M6 20h12" />
+            </svg>
+          </span>
+          <span class="hero-kicker">Chronicles of the Cinder Crown</span>
+        </div>
+        <span class="hero-status">
+          <span class="status-pip" aria-hidden="true"></span>
+          <span>在线轻量展台</span>
+        </span>
+      </div>
+      <h1>烬冠之门｜灰帆自由港展示门户</h1>
+      <p class="hero-lead">
+        面向远程浏览与实机评审的独立静态展示入口。可直接检视百包微体素 3D 素材馆、12 基准件精雕抽检、灰帆自由港实时光影引擎与重构界面实机交互。
+      </p>
+    </header>
+
+    <main class="portal-grid" aria-label="展示入口列表">
+      <a class="portal-card" href="./asset-viewer.html">
+        <div class="card-head">
+          <span class="card-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
+              <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
+            </svg>
+          </span>
+          <span class="card-index">01 / 100 PACKS</span>
+        </div>
+        <div class="card-body">
+          <h2 class="card-title">百包精雕 3D 素材馆</h2>
+          <p class="card-desc">
+            浏览全部 100 个懒加载资源包、2,661 件微体素模型，支持 360° 旋转、人像比例尺与工艺参数检查。
+          </p>
+        </div>
+        <div class="card-foot">
+          <span class="card-route">./asset-viewer.html</span>
+          <span class="card-cta">
+            <span>进入展馆</span>
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 8h10M9 4l4 4-4 4" />
+            </svg>
+          </span>
+        </div>
+      </a>
+
+      <a class="portal-card" href="./asset-viewer.html?preset=audit12">
+        <div class="card-head">
+          <span class="card-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="4" width="16" height="16" rx="2" />
+              <path d="M8.5 12.2l2.3 2.3 4.7-4.8" />
+            </svg>
+          </span>
+          <span class="card-index">02 / AUDIT 12</span>
+        </div>
+        <div class="card-body">
+          <h2 class="card-title">12 基准件精雕抽检</h2>
+          <p class="card-desc">
+            一键直达农舍、悬赏大厅、冰脊龙、霜角大剑、账房掌柜台、鱼类与衣着对比。
+          </p>
+        </div>
+        <div class="card-foot">
+          <span class="card-route">./asset-viewer.html?preset=audit12</span>
+          <span class="card-cta">
+            <span>直达抽检</span>
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 8h10M9 4l4 4-4 4" />
+            </svg>
+          </span>
+        </div>
+      </a>
+
+      <a class="portal-card" href="./lighting-preview.html">
+        <div class="card-head">
+          <span class="card-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8" />
+            </svg>
+          </span>
+          <span class="card-index">03 / LIGHTING</span>
+        </div>
+        <div class="card-body">
+          <h2 class="card-title">灰帆自由港实时光影</h2>
+          <p class="card-desc">
+            正午/黄昏/夜幕/雨后实时阴影 + <code>WarmLightPool</code> 暖光开关 A/B 对比。
+          </p>
+        </div>
+        <div class="card-foot">
+          <span class="card-route">./lighting-preview.html</span>
+          <span class="card-cta">
+            <span>开启实景</span>
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 8h10M9 4l4 4-4 4" />
+            </svg>
+          </span>
+        </div>
+      </a>
+
+      <a class="portal-card" href="./ui-preview.html">
+        <div class="card-head">
+          <span class="card-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <path d="M3 9h18M9 9v11" />
+            </svg>
+          </span>
+          <span class="card-index">04 / UI PREVIEW</span>
+        </div>
+        <div class="card-body">
+          <h2 class="card-title">灰帆港重构 UI 实机预览</h2>
+          <p class="card-desc">
+            标题页、创角流程、HUD、行旅手札与设置面板独立交互预览。
+          </p>
+        </div>
+        <div class="card-foot">
+          <span class="card-route">./ui-preview.html</span>
+          <span class="card-cta">
+            <span>体验界面</span>
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 8h10M9 4l4 4-4 4" />
+            </svg>
+          </span>
+        </div>
+      </a>
+    </main>
+
+    <footer class="portal-footer">
+      <p class="footer-note">
+        <strong>轻量级静态展台说明：</strong>本门户仅用于在线检视 3D 素材、实时光影与重构 UI，绝不自动载入重型开放世界主游戏包。
+      </p>
+      <span class="footer-meta">FREEPORT STATIC SHOWCASE</span>
+    </footer>
+  </div>
+</body>
+</html>

@@ -80,6 +80,62 @@ function finalizeTreeGrid(grid, palette, options = {}) {
   return grid;
 }
 
+/**
+ * Stamps a wide greedy-mesh-friendly terraced conifer bough whorl with layered
+ * evergreen needle skirt, stepped snow blanket, and optional hanging frost icicles.
+ */
+function stampSnowConiferTier(grid, cx, yBase, cz, rad, cols, opts = {}) {
+  const r = Math.max(3, Math.round(rad));
+  const midR = Math.max(2, r - 2);
+  const snowR = Math.max(2, r - 1);
+  const topR = Math.max(2, Math.round(r * 0.62));
+
+  // 1. Deep shaded needle underside + broad evergreen bough skirt
+  grid.box(cx - r, yBase, cz - r, cx + r, yBase + 1, cz + r, cols.needleDark, 1);
+  grid.box(cx - r, yBase + 2, cz - r, cx + r, yBase + 4, cz + r, cols.needleMid, 1);
+  // Flush bright needle edge accents on sunlit outer rims
+  grid.box(cx - r, yBase + 2, cz - midR, cx - r, yBase + 3, cz + midR, cols.needleLight, 1);
+  grid.box(cx + r, yBase + 2, cz - midR, cx + r, yBase + 3, cz + midR, cols.needleBright, 1);
+
+  // 2. Stepped frost-rimmed & fresh-white snow blanket resting directly atop the bough whorl
+  grid.box(cx - snowR, yBase + 5, cz - snowR, cx + snowR, yBase + 5, cz + snowR, cols.snowRim, 1);
+  grid.box(cx - midR, yBase + 6, cz - midR, cx + midR, yBase + 7, cz + midR, cols.snowMid, 1);
+  grid.box(cx - topR, yBase + 8, cz - topR, cx + topR, yBase + 8, cz + topR, cols.snowTop, 1);
+
+  // 3. Optional hanging ice-blue rime frost icicles grounded cleanly to bough undersides
+  if (opts.icicles && yBase >= 6) {
+    const icY = yBase - 2;
+    grid.box(cx - r, icY, cz, cx - r, yBase, cz, cols.rimeBright, 1);
+    grid.box(cx + r, icY, cz, cx + r, yBase, cz, cols.rimeMid, 1);
+    grid.box(cx, icY, cz - r, cx, yBase, cz - r, cols.rimePale, 1);
+    grid.box(cx, icY, cz + r, cx, yBase, cz + r, cols.rimeBright, 1);
+  }
+}
+
+/**
+ * Stamps a clean 2-step ascending branch from trunk into a broad golden ginkgo foliage pad.
+ */
+function stampGinkgoLimbAndCloud(grid, sx, sy, sz, dx, dy, dz, rx, rz, hVox, cols) {
+  const tx = sx + dx;
+  const ty = sy + dy;
+  const tz = sz + dz;
+  const mx = Math.round(sx + dx * 0.55);
+  const mz = Math.round(sz + dz * 0.55);
+  grid.box(Math.min(sx, mx) - 1, sy, Math.min(sz, mz) - 1, Math.max(sx, mx) + 1, sy + 2, Math.max(sz, mz) + 1, cols.barkDark, 1);
+  grid.box(Math.min(mx, tx) - 1, sy + 2, Math.min(mz, tz) - 1, Math.max(mx, tx) + 1, ty + 3, Math.max(mz, tz) + 1, cols.barkLight, 1);
+
+  const y0 = ty - 1;
+  const hLow = Math.max(3, Math.round(hVox * 0.55));
+  const yMid = y0 + hLow;
+  const yTop = y0 + hVox - 1;
+  const urx = Math.max(3, rx - 2);
+  const urz = Math.max(3, rz - 2);
+  grid.box(tx - rx, y0, tz - rz, tx + rx, y0 + 1, tz + rz, cols.leafShadow, 1);
+  grid.box(tx - rx, y0 + 2, tz - rz, tx + rx, yMid, tz + rz, cols.leafLower, 1);
+  grid.box(tx - urx, yMid + 1, tz - urz, tx + urx, yTop, tz + urz, cols.leafUpper, 1);
+  grid.box(tx + Math.max(1, urx - 3), yMid + 1, tz + urz, tx + urx - 1, yTop, tz + urz, cols.leafAccent, 1);
+}
+
 const RAW_FLORA_SPECS = [
   // =========================================================================
   // 1. C1 Seasonal Trees (4) -> 0.046m - 0.050m
@@ -410,39 +466,45 @@ const RAW_FLORA_SPECS = [
       0x94a3b8, 0xcbd5e1, 0xe2e8f0, 0xf1f5f9, 0xf8fafc,
     ],
     sculpt(ctx) {
-      const g = createFloraGrid(48, 86, 48, 0.048);
-      const cx = 24, cz = 24;
-      addButtressRoots(g, cx, cz, 5, 4, [0x2c1d15, 0x3b281e, 0x4a3326], [0xcbd5e1, 0xf1f5f9]);
-      g.sculptTaperedSpine(
-        [
-          { x: cx, y: 0, z: cz, r: 1.6, color: 0x3b281e },
-          { x: cx, y: 28, z: cz, r: 1.38, color: 0x4a3326 },
-          { x: cx + 1, y: 56, z: cz, r: 1.22, color: 0x5c3f2e },
-          { x: cx + 1, y: 74, z: cz, r: 0.95, color: 0xf8fafc },
-        ],
-        { stepsPerSeg: 24, matKey: 1 }
-      );
+      const g = createFloraGrid(64, 86, 64, 0.048);
+      const cx = 32;
+      const cz = 32;
+      // Flared snow-dusted buttress root pad anchored solidly to y = 0
+      g.box(cx - 5, 0, cz - 5, cx + 5, 1, cz + 5, 0xcbd5e1, 1);
+      g.box(cx - 8, 0, cz - 2, cx + 8, 2, cz + 2, 0x3b281e, 1);
+      g.box(cx - 2, 0, cz - 8, cx + 2, 2, cz + 8, 0x2c1d15, 1);
+      g.box(cx - 6, 0, cz + 3, cx - 3, 1, cz + 6, 0x475569, 1);
+      g.box(cx + 3, 0, cz - 6, cx + 6, 1, cz - 3, 0xf1f5f9, 1);
+      // Tapered upright larch trunk with scaly bark bands
+      g.box(cx - 2, 0, cz - 2, cx + 2, 26, cz + 2, 0x3b281e, 1);
+      g.box(cx - 2, 27, cz - 2, cx + 2, 50, cz + 2, 0x4a3326, 1);
+      g.box(cx - 1, 51, cz - 1, cx + 1, 70, cz + 1, 0x5c3f2e, 1);
+      g.box(cx - 2, 8, cz + 2, cx, 11, cz + 2, 0x2c1d15, 1);
+      g.box(cx + 2, 18, cz - 1, cx + 2, 22, cz + 1, 0x5c3f2e, 1);
+      // 5 wide sweeping snow-laden larch bough tiers (base diameter 33 vox = 1.58m, ratio ~ 0.44)
+      const cols = {
+        needleDark: 0x143628,
+        needleMid: 0x1f4e3b,
+        needleLight: 0x2b674f,
+        needleBright: 0x3f8266,
+        snowRim: 0x94a3b8,
+        snowMid: 0xe2e8f0,
+        snowTop: 0xf8fafc,
+      };
       const tiers = [
-        [18, 6.0, 11],
-        [31, 5.0, 23],
-        [44, 4.1, 37],
-        [56, 3.3, 51],
-        [66, 2.4, 67],
+        [14, 16, 0x1b4332],
+        [25, 13, 0x1f4e3b],
+        [36, 10, 0x1f4e3b],
+        [47, 8, 0x2b674f],
+        [58, 5, 0x2b674f],
       ];
-      for (const [ty, rad, sd] of tiers) {
-        const tx = ty >= 44 ? cx + 1 : cx;
-        g.sculptLayeredCanopy(tx, ty, cz, rad, 2.2, rad, {
-          matKey: 1,
-          baseColor: 0x1f4e3b,
-          highlightColor: 0xf8fafc,
-          shadowColor: 0x143628,
-          accentColor: 0xe2e8f0,
-          clusters: 4,
-          seed: sd,
-        });
-        g.ellipsoid(tx, ty + 1.5, cz, rad * 0.72, 1.15, rad * 0.72, 0xf8fafc, 1);
+      for (const [ty, rad, midCol] of tiers) {
+        stampSnowConiferTier(g, cx, ty, cz, rad, { ...cols, needleMid: midCol });
       }
-      return finalizeTreeGrid(g, this.palette, { prosperityState: ctx?.prosperityState });
+      // Crisp snow-hooded larch spire crest (height = 75 * 0.048 = 3.60m)
+      g.box(cx - 2, 67, cz - 2, cx + 2, 70, cz + 2, 0xf1f5f9, 1);
+      g.box(cx - 1, 71, cz - 1, cx + 1, 74, cz + 1, 0xf8fafc, 1);
+      return finalizeTreeGrid(g, this.palette, { ySmoothStart: 80, passes: 0, prosperityState: ctx?.prosperityState });
     },
   },
 
@@ -1440,42 +1502,48 @@ const RAW_FLORA_SPECS = [
       0x854d0e, 0xa16207, 0xb45309, 0xca8a04, 0xeab308, 0xfacc15, 0xfde047, 0xfef08a,
     ],
     sculpt(ctx) {
-      const g = createFloraGrid(52, 84, 52, 0.048);
-      const cx = 26, cz = 26;
-      addButtressRoots(g, cx, cz, 5, 4, [0x3d332c, 0x4e433a, 0x615348], [0xeab308, 0xfacc15]);
-      g.box(cx - 5, 0, cz + 3, cx - 3, 0, cz + 4, 0xfacc15, 1);
-      g.box(cx + 3, 0, cz - 4, cx + 5, 0, cz - 3, 0xeab308, 1);
-      g.sculptTaperedSpine(
-        [
-          { x: cx, y: 0, z: cz, r: 1.6, color: 0x4e433a },
-          { x: cx, y: 26, z: cz, r: 1.38, color: 0x615348 },
-          { x: cx, y: 50, z: cz, r: 1.25, color: 0x75665a },
-          { x: cx, y: 64, z: cz, r: 1.18, color: 0x4e433a },
-        ],
-        { stepsPerSeg: 22, matKey: 1 }
-      );
-      const boughs = [
-        { from: [cx, 32, cz], to: [cx - 7, 38, cz], r: 3.4, seed: 13 },
-        { from: [cx, 34, cz], to: [cx + 7, 40, cz], r: 3.4, seed: 29 },
-        { from: [cx, 38, cz], to: [cx, 44, cz - 7], r: 3.2, seed: 47 },
-        { from: [cx, 40, cz], to: [cx, 46, cz + 7], r: 3.2, seed: 59 },
-      ];
-      for (const b of boughs) {
-        g.sculptTaperedSpine(
-          [
-            { x: b.from[0], y: b.from[1], z: b.from[2], r: 1.22, color: 0x615348 },
-            { x: b.to[0], y: b.to[1], z: b.to[2], r: 1.18, color: 0x4e433a },
-          ],
-          { stepsPerSeg: 14, matKey: 1 }
-        );
-        g.sculptLayeredCanopy(b.to[0], b.to[1] + 2, b.to[2], b.r, b.r * 0.62, b.r, {
-          matKey: 1, baseColor: 0xca8a04, highlightColor: 0xfde047, shadowColor: 0x854d0e, accentColor: 0xfef08a, clusters: 4, seed: b.seed,
-        });
-      }
-      g.sculptLayeredCanopy(cx, 66, cz, 3.9, 3.8, 3.9, {
-        matKey: 1, baseColor: 0xeab308, highlightColor: 0xfef08a, shadowColor: 0xa16207, accentColor: 0xfde047, clusters: 5, seed: 83,
-      });
-      return finalizeTreeGrid(g, this.palette, { prosperityState: ctx?.prosperityState });
+      const g = createFloraGrid(64, 84, 64, 0.048);
+      const cx = 32;
+      const cz = 32;
+      // Flared buttress roots + mossy root cushion + golden fallen ginkgo leaf carpets
+      g.box(cx - 6, 0, cz - 6, cx + 6, 1, cz + 6, 0x4d7c0f, 1);
+      g.box(cx - 8, 0, cz - 2, cx + 8, 3, cz + 2, 0x4e433a, 1);
+      g.box(cx - 2, 0, cz - 8, cx + 2, 3, cz + 8, 0x3d332c, 1);
+      g.box(cx - 7, 0, cz + 3, cx - 3, 1, cz + 6, 0xfacc15, 1);
+      g.box(cx + 3, 0, cz - 6, cx + 7, 1, cz - 3, 0xeab308, 1);
+      // Sturdy fluted gray-brown temple ginkgo trunk
+      g.box(cx - 2, 0, cz - 2, cx + 2, 24, cz + 2, 0x4e433a, 1);
+      g.box(cx - 2, 25, cz - 2, cx + 2, 46, cz + 2, 0x615348, 1);
+      g.box(cx - 1, 47, cz - 1, cx + 1, 58, cz + 1, 0x75665a, 1);
+      g.box(cx - 2, 10, cz + 2, cx, 16, cz + 2, 0x3d332c, 1);
+      // 4 spreading fan-shaped ascending ginkgo boughs + broad golden foliage clouds (w ~ 1.82m, h = 3.36m, ratio ~ 0.54)
+      const limbColsA = {
+        barkDark: 0x4e433a,
+        barkLight: 0x615348,
+        leafShadow: 0x854d0e,
+        leafLower: 0xca8a04,
+        leafUpper: 0xfacc15,
+        leafAccent: 0xfef08a,
+      };
+      const limbColsB = {
+        barkDark: 0x615348,
+        barkLight: 0x75665a,
+        leafShadow: 0xa16207,
+        leafLower: 0xeab308,
+        leafUpper: 0xfde047,
+        leafAccent: 0xfef08a,
+      };
+      stampGinkgoLimbAndCloud(g, cx, 29, cz, -10, 7, 0, 9, 8, 11, limbColsA);
+      stampGinkgoLimbAndCloud(g, cx, 29, cz, 10, 7, 0, 9, 8, 11, limbColsA);
+      stampGinkgoLimbAndCloud(g, cx, 38, cz, 0, 7, -10, 8, 9, 11, limbColsB);
+      stampGinkgoLimbAndCloud(g, cx, 38, cz, 0, 7, 10, 8, 9, 11, limbColsB);
+      // Broad overarching golden fan mid-crown & radiant lemon-gold apex dome (y = 0..69 -> 3.36m)
+      g.box(cx - 14, 46, cz - 14, cx + 14, 48, cz + 14, 0xb45309, 1);
+      g.box(cx - 14, 49, cz - 14, cx + 14, 55, cz + 14, 0xeab308, 1);
+      g.box(cx - 11, 56, cz - 11, cx + 11, 62, cz + 11, 0xfacc15, 1);
+      g.box(cx - 7, 63, cz - 7, cx + 7, 67, cz + 7, 0xfde047, 1);
+      g.box(cx - 4, 68, cz - 4, cx + 4, 69, cz + 4, 0xfef08a, 1);
+      return finalizeTreeGrid(g, this.palette, { ySmoothStart: 78, passes: 0, prosperityState: ctx?.prosperityState });
     },
   },
 
@@ -1600,32 +1668,48 @@ const RAW_FLORA_SPECS = [
       0x7dd3fc, 0xbae6fd, 0xe0f2fe, 0xcbd5e1, 0xe2e8f0, 0xf1f5f9, 0xf8fafc,
     ],
     sculpt(ctx) {
-      const g = createFloraGrid(50, 88, 50, 0.048);
-      const cx = 25, cz = 25;
-      addButtressRoots(g, cx, cz, 6, 4, [0x291a12, 0x362218, 0x4f3526], [0xcbd5e1, 0xf1f5f9]);
-      g.sculptTaperedSpine(
-        [
-          { x: cx, y: 0, z: cz, r: 1.65, color: 0x362218 },
-          { x: cx, y: 34, z: cz, r: 1.38, color: 0x4f3526 },
-          { x: cx, y: 66, z: cz, r: 1.2, color: 0x362218 },
-          { x: cx, y: 78, z: cz, r: 0.95, color: 0xf8fafc },
-        ],
-        { stepsPerSeg: 26, matKey: 1 }
-      );
+      const g = createFloraGrid(64, 88, 64, 0.048);
+      const cx = 32;
+      const cz = 32;
+      // Frosted snow-banked root claws anchored cleanly to y = 0
+      g.box(cx - 6, 0, cz - 6, cx + 6, 1, cz + 6, 0xcbd5e1, 1);
+      g.box(cx - 9, 0, cz - 2, cx + 9, 2, cz + 2, 0x362218, 1);
+      g.box(cx - 2, 0, cz - 9, cx + 2, 2, cz + 9, 0x291a12, 1);
+      g.box(cx - 6, 0, cz + 3, cx - 3, 1, cz + 6, 0xf1f5f9, 1);
+      g.box(cx + 3, 0, cz - 6, cx + 6, 1, cz - 3, 0xe0f2fe, 1);
+      // Dark northern spruce trunk rising cleanly into frosted spire
+      g.box(cx - 2, 0, cz - 2, cx + 2, 28, cz + 2, 0x362218, 1);
+      g.box(cx - 2, 29, cz - 2, cx + 2, 54, cz + 2, 0x4f3526, 1);
+      g.box(cx - 1, 55, cz - 1, cx + 1, 72, cz + 1, 0x362218, 1);
+      g.box(cx - 2, 9, cz + 2, cx, 12, cz + 2, 0x291a12, 1);
+      // 6 lush wide tiered rime-frosted spruce whorls (base diameter 35 vox = 1.68m, h = 3.74m, ratio ~ 0.45)
+      const cols = {
+        needleDark: 0x112e24,
+        needleMid: 0x1b4332,
+        needleLight: 0x22543d,
+        needleBright: 0x285e48,
+        snowRim: 0xcbd5e1,
+        snowMid: 0xe2e8f0,
+        snowTop: 0xf8fafc,
+        rimeBright: 0x7dd3fc,
+        rimeMid: 0xbae6fd,
+        rimePale: 0xe0f2fe,
+      };
       const whorls = [
-        [16, 6.4, 13],
-        [30, 5.4, 29],
-        [44, 4.4, 43],
-        [57, 3.5, 61],
-        [68, 2.5, 79],
+        [12, 17, 0x163a2d, true],
+        [23, 14, 0x1b4332, true],
+        [34, 11, 0x1b4332, true],
+        [45, 9, 0x22543d, false],
+        [55, 6, 0x22543d, false],
+        [64, 4, 0x285e48, false],
       ];
-      for (const [wy, wr, sd] of whorls) {
-        g.sculptLayeredCanopy(cx, wy, cz, wr, 2.2, wr, {
-          matKey: 1, baseColor: 0x1b4332, highlightColor: 0xf1f5f9, shadowColor: 0x112e24, accentColor: 0xbae6fd, clusters: 4, seed: sd,
-        });
-        g.ellipsoid(cx, wy + 1.6, cz, wr * 0.76, 1.2, wr * 0.76, 0xf8fafc, 1);
+      for (const [wy, wr, midCol, icicles] of whorls) {
+        stampSnowConiferTier(g, cx, wy, cz, wr, { ...cols, needleMid: midCol }, { icicles });
       }
-      return finalizeTreeGrid(g, this.palette, { prosperityState: ctx?.prosperityState });
+      // Rime-frosted snow-hooded spruce apex spire (y = 0..77 -> 3.744m)
+      g.box(cx - 2, 73, cz - 2, cx + 2, 75, cz + 2, 0xf1f5f9, 1);
+      g.box(cx - 1, 76, cz - 1, cx + 1, 77, cz + 1, 0xf8fafc, 1);
+      return finalizeTreeGrid(g, this.palette, { ySmoothStart: 82, passes: 0, prosperityState: ctx?.prosperityState });
     },
   },
 

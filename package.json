@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:pages": "vite build --config vite.pages.config.js",
     "preview": "vite preview --port 4173",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",

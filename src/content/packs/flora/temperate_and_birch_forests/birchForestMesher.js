@@ -220,192 +220,349 @@ export function auditGroundedBirchGrid6Bfs(grid) {
 }
 
 /**
+ * Stamps a clean greedy-mesh-friendly terraced foliage cloud cluster made of
+ * stepped rectangular tiers with embedded 3x2 blossom, berry, or autumn highlight pads.
+ */
+function stampTerracedCanopyCloud(grid, cx, yBase, cz, rx, rz, hVox, p, opts = {}) {
+  const height = Math.max(8, Math.round(hVox));
+  const y0 = Math.max(4, Math.round(yBase));
+  const ix = Math.round(cx);
+  const iz = Math.round(cz);
+  const arx = Math.max(4, Math.round(rx));
+  const arz = Math.max(4, Math.round(rz));
+  const sunShiftX = opts.sunShiftX ?? 1;
+  const sunShiftZ = opts.sunShiftZ ?? 0;
+
+  const twoTier = opts.twoTier === true;
+  if (twoTier) {
+    const hLower = Math.max(4, Math.round(height * 0.56));
+    const yLowerEnd = y0 + hLower - 1;
+    const yTop = Math.min(grid.dimY - 2, y0 + height - 1);
+    const urx = Math.max(3, arx - 3);
+    const urz = Math.max(3, arz - 3);
+    // Shaded underside band (flush width along underside so AO stays crisp without extra seam ledges)
+    grid.box(ix - arx, y0, iz - arz, ix + arx, y0 + 2, iz + arz, opts.shadowCol ?? p.leafShadow, 1);
+    // Broad main foliage tier
+    grid.box(ix - arx, y0 + 3, iz - arz, ix + arx, yLowerEnd, iz + arz, opts.lowerCol ?? p.leafDeep, 1);
+    // Stepped upper sunlit terrace
+    grid.box(
+      ix + sunShiftX - urx,
+      yLowerEnd + 1,
+      iz + sunShiftZ - urz,
+      ix + sunShiftX + urx,
+      yTop,
+      iz + sunShiftZ + urz,
+      opts.upperCol ?? p.leafMid,
+      1
+    );
+    if (opts.accents !== false) {
+      const ox = Math.max(2, Math.round(urx * 0.5));
+      const ayA = Math.min(yTop, yLowerEnd + 2);
+      const ayB = Math.max(y0 + 4, yLowerEnd - 1);
+      grid.box(ix + ox - 1, ayA - 1, iz + sunShiftZ + urz, ix + ox + 1, ayA, iz + sunShiftZ + urz, p.accentA, 1);
+      grid.box(ix - arx, ayB - 1, iz - 2, ix - arx, ayB + 1, iz + 1, p.accentB, 1);
+      if (opts.extraBlossom) {
+        grid.box(ix - ox, yTop, iz + 1, ix - ox + 2, yTop, iz + 3, p.accentA, 1);
+      }
+    }
+    return;
+  }
+
+  const hShadow = Math.max(2, Math.round(height * 0.18));
+  const hBody = Math.max(4, Math.round(height * 0.44));
+  const hUpper = Math.max(2, height - hShadow - hBody);
+
+  const yShadowEnd = y0 + hShadow - 1;
+  const yBodyEnd = yShadowEnd + hBody;
+  const yTop = Math.min(grid.dimY - 2, yBodyEnd + hUpper);
+
+  // 1. Shaded underside
+  const urx = Math.max(3, arx - 3);
+  const urz = Math.max(3, arz - 3);
+  grid.box(ix - arx, y0, iz - arz, ix + arx, yShadowEnd, iz + arz, opts.shadowCol ?? p.leafShadow, 1);
+
+  // 2. Main broad foliage tier
+  grid.box(ix - arx, yShadowEnd + 1, iz - arz, ix + arx, yBodyEnd, iz + arz, opts.lowerCol ?? p.leafDeep, 1);
+
+  // 3. Stepped upper sunlit terrace
+  grid.box(
+    ix + sunShiftX - urx,
+    yBodyEnd + 1,
+    iz + sunShiftZ - urz,
+    ix + sunShiftX + urx,
+    yTop,
+    iz + sunShiftZ + urz,
+    opts.upperCol ?? p.leafMid,
+    1
+  );
+
+  // 4. Optional bright crown cap
+  if (opts.hasSunCap && yTop - yBodyEnd >= 4) {
+    const crx = Math.max(2, urx - 4);
+    const crz = Math.max(2, urz - 4);
+    grid.box(
+      ix + sunShiftX - crx,
+      yTop - 3,
+      iz + sunShiftZ - crz,
+      ix + sunShiftX + crx,
+      yTop,
+      iz + sunShiftZ + crz,
+      opts.sunCol ?? p.leafSun,
+      1
+    );
+  }
+
+  // 5. Crisp flush blossom, berry, or autumn highlight pads
+  if (opts.accents !== false) {
+    const ox = Math.max(2, Math.round(urx * 0.5));
+    const ayA = Math.min(yTop, yBodyEnd + 2);
+    grid.box(ix + ox - 1, ayA - 1, iz + sunShiftZ + urz, ix + ox + 1, ayA, iz + sunShiftZ + urz, p.accentA, 1);
+    if (opts.extraBlossom) {
+      grid.box(ix - ox, yTop, iz + 1, ix - ox + 2, yTop, iz + 3, p.accentB, 1);
+    }
+  }
+}
+
+/**
+ * Stamps a clean 3-step ascending timber bough from trunk into a canopy cloud core
+ * (horizontal base arm -> stepped mid arm -> slender tip riser into foliage core).
+ */
+function stampForkedLimb(grid, sx, sy, sz, tx, ty, tz, rBase, rTip, colBase, colTip) {
+  const mx = Math.round(sx + (tx - sx) * 0.54);
+  const mz = Math.round(sz + (tz - sz) * 0.54);
+  const my = Math.round(sy + (ty - sy) * 0.44);
+  // 1. Thick lower outreach arm anchored inside trunk
+  grid.box(
+    Math.min(sx, mx) - rBase,
+    sy,
+    Math.min(sz, mz) - rBase,
+    Math.max(sx, mx) + rBase,
+    sy + rBase + 2,
+    Math.max(sz, mz) + rBase,
+    colBase,
+    1
+  );
+  // 2. Stepped mid-branch bridge reaching to outer tip X/Z
+  grid.box(
+    Math.min(mx, tx) - rTip,
+    sy + rBase,
+    Math.min(mz, tz) - rTip,
+    Math.max(mx, tx) + rTip,
+    my + rTip + 1,
+    Math.max(mz, tz) + rTip,
+    colTip,
+    1
+  );
+  // 3. Slender vertical riser anchoring directly into the solid foliage cloud core
+  grid.box(
+    tx - rTip,
+    my,
+    tz - rTip,
+    tx + rTip,
+    ty + rTip + 2,
+    tz + rTip,
+    colTip,
+    1
+  );
+}
+
+/**
+ * Stamps a slender multi-segment upright sapling or shrub stem from ground root mound
+ * cleanly up into its foliage crown (preserving daylight gaps between sibling stems).
+ */
+function stampSlenderStem(grid, sx, sz, dx, dz, topY, rStem, colBase, colTop) {
+  const ix = Math.round(sx);
+  const iz = Math.round(sz);
+  const midX = ix + Math.round(dx * 0.48);
+  const midZ = iz + Math.round(dz * 0.48);
+  const tipX = ix + dx;
+  const tipZ = iz + dz;
+  const y1 = Math.max(4, Math.round(topY * 0.32));
+  const y2 = Math.max(y1 + 4, Math.round(topY * 0.66));
+
+  // Ground anchor into root mound + lower upright stem
+  grid.box(Math.min(ix, midX) - rStem, 0, Math.min(iz, midZ) - rStem, Math.max(ix, midX) + rStem, 3, Math.max(iz, midZ) + rStem, colBase, 1);
+  grid.box(midX - rStem, 2, midZ - rStem, midX + rStem, y1 + 2, midZ + rStem, colBase, 1);
+  // Short lateral step + upper slender stem reaching deep into foliage cloud
+  grid.box(Math.min(midX, tipX) - rStem, y1, Math.min(midZ, tipZ) - rStem, Math.max(midX, tipX) + rStem, y1 + 3, Math.max(midZ, tipZ) + rStem, colTop, 1);
+  grid.box(tipX - rStem, y1 + 2, tipZ - rStem, tipX + rStem, Math.max(y2, topY + 2), tipZ + rStem, colTop, 1);
+}
+
+/**
  * Sculpts a 12-species Tall Broadleaf or Whitebirch Canopy Tree (`7.5m - 10.5m` tall,
- * `voxelSizeMeters` in `0.048 - 0.052m`, LOD0 vertices strictly in `2400 - 4750v`).
+ * `voxelSizeMeters` in `0.048 - 0.052m`, lush `3.5m - 4.7m` wide multi-tier canopy,
+ * LOD0 vertices strictly in `2000 - 4650v`).
  */
 function sculptTallCanopyTreeGrid(spec, options = {}) {
   const p = spec.palette;
   const totalH = spec.totalGridH;
-  const dimW = 56;
-  const dimH = Math.min(252, totalH + 10);
+  const dimW = 96;
+  const dimH = Math.min(252, totalH + 6);
   const grid = new VoxelCraftGrid(dimW, dimH, dimW, {
     voxelSizeMeters: spec.voxelSizeMeters,
     materialKeys: [FLORA_SHARED_MATERIAL_KEY],
   });
-  const cx = 28;
-  const cz = 28;
-  const leanX = spec.leanX ? Math.sign(spec.leanX) : 0;
-  const leanZ = spec.leanZ ? Math.sign(spec.leanZ) : 0;
+  const cx = 48;
+  const cz = 48;
+  const archetype = spec.canopyArchetype || 'broad_maple';
+  const leanX = Number(spec.leanX) || 0;
+  const leanZ = Number(spec.leanZ) || 0;
+  const spread = Math.max(32, Math.min(44, Math.round(spec.crownRadiusVox || 39)));
 
-  // 1. Grounded soil collar + 4 gripping buttress roots + mossy burls
-  grid.box(cx - 2, 0, cz - 2, cx + 2, 1, cz + 2, p.rootSoil, 1);
-  const rootDirs = [
-    [-1, 0, p.rootButtress],
-    [1, 0, p.rootButtress],
-    [0, -1, p.rootDark],
-    [0, 1, p.rootDark],
-  ];
-  for (let i = 0; i < 4; i += 1) {
-    const [dx, dz, rCol] = rootDirs[i];
-    grid.sculptTaperedSpine(
-      [
-        { x: cx + dx * 5, y: 0, z: cz + dz * 5, r: 0.74, color: p.rootDark },
-        { x: cx + dx * 2.5, y: 2, z: cz + dz * 2.5, r: 1.08, color: rCol },
-        { x: cx, y: 5, z: cz, r: 1.42, color: p.barkDark },
-      ],
-      { stepsPerSeg: 8, matKey: 1 }
-    );
-  }
-  grid.box(cx - 3, 0, cz + 2, cx - 2, 1, cz + 3, p.rootMoss, 1);
-  grid.box(cx + 2, 0, cz - 3, cx + 3, 1, cz - 2, p.rootBurl, 1);
+  // 1. Grounded flared buttress root collar + 4 gripping buttress roots + moss & burls
+  const rootReach = archetype === 'ancient_oak' ? 11 : 9;
+  const baseHalf = archetype === 'ancient_oak' ? 4 : 3;
+  grid.box(cx - 5, 0, cz - 5, cx + 5, 2, cz + 5, p.rootSoil, 1);
+  grid.box(cx - rootReach, 0, cz - 2, cx + rootReach, 3, cz + 2, p.rootButtress, 1);
+  grid.box(cx - 2, 0, cz - rootReach, cx + 2, 3, cz + rootReach, p.rootDark, 1);
+  grid.box(cx - 6, 0, cz + 3, cx - 3, 2, cz + 6, p.rootMoss, 1);
+  grid.box(cx + 3, 0, cz - 6, cx + 6, 3, cz - 3, p.rootBurl, 1);
 
-  const trunkTop = totalH - 6;
+  const trunkTop = Math.round(totalH * 0.72);
+  let crownAnchorX = cx + (archetype === 'crooked_locust' ? 6 : leanX * 2);
+  let crownAnchorZ = cz + (archetype === 'crooked_locust' ? 2 : leanZ * 2);
 
-  // 2. Curved tapered trunk (or bifurcating twin silver-birch trunks) with lenticel eye-spots
+  // 2. Sturdy tapered gently-curved trunk (or twin diverging silver-birch trunks)
+  const ySec1 = Math.round(trunkTop * 0.34);
+  const ySec2 = Math.round(trunkTop * 0.68);
+  const ySec3 = Math.min(totalH - 18, trunkTop + 14);
+
   if (spec.twinTrunk) {
-    grid.sculptTaperedSpine(
-      [
-        { x: cx, y: 0, z: cz, r: 1.48 },
-        { x: cx - 2, y: Math.floor(trunkTop * 0.45), z: cz, r: 1.24 },
-        { x: cx - 2, y: trunkTop - 10, z: cz, r: 1.18 },
-      ],
-      {
-        stepsPerSeg: Math.max(26, Math.ceil(trunkTop * 0.36)),
-        matKey: 1,
-        colorFn: (x, y) => (y % 20 === 0 && (x & 1) === 0 ? p.barkEye : y % 31 === 0 ? p.barkPeel : y > 55 ? p.barkLight : p.barkMain),
-      }
-    );
-    grid.sculptTaperedSpine(
-      [
-        { x: cx, y: 2, z: cz, r: 1.42 },
-        { x: cx + 2, y: Math.floor(trunkTop * 0.48), z: cz, r: 1.22 },
-        { x: cx + 2, y: trunkTop, z: cz, r: 1.18 },
-      ],
-      {
-        stepsPerSeg: Math.max(26, Math.ceil(trunkTop * 0.36)),
-        matKey: 1,
-        colorFn: (x, y) => (y % 22 === 0 && (x & 1) === 0 ? p.barkEye : y > 50 ? p.barkMain : p.barkDark),
-      }
-    );
+    // Shared flared root-trunk base splitting cleanly into twin diverging silver-birch trunks
+    grid.box(cx - 4, 0, cz - 3, cx + 4, 16, cz + 3, p.barkDark, 1);
+    grid.box(cx - 6, 16, cz - 2, cx - 2, ySec2, cz + 2, p.barkMain, 1);
+    grid.box(cx - 9, ySec2 - 2, cz - 2, cx - 5, trunkTop + 4, cz + 2, p.barkLight, 1);
+    grid.box(cx + 2, 16, cz - 2, cx + 6, ySec2, cz + 2, p.barkLight, 1);
+    grid.box(cx + 5, ySec2 - 2, cz - 2, cx + 9, trunkTop + 12, cz + 2, p.barkMain, 1);
+    // Crisp horizontal dark birch lenticel bars & peeling bark strips flush on trunk faces
+    for (const ly of [28, 56, 82]) {
+      grid.box(cx - 5, ly, cz + 2, cx - 3, ly + 1, cz + 2, p.barkEye, 1);
+      grid.box(cx + 3, ly + 6, cz + 2, cx + 5, ly + 7, cz + 2, p.barkEye, 1);
+    }
+    grid.box(cx - 6, 40, cz - 1, cx - 6, 47, cz + 1, p.barkPeel, 1);
+    grid.box(cx + 6, 48, cz - 1, cx + 6, 55, cz + 1, p.barkPeel, 1);
+    crownAnchorX = cx + 1;
+    crownAnchorZ = cz;
   } else {
-    grid.sculptTaperedSpine(
-      [
-        { x: cx, y: 0, z: cz, r: 1.54 },
-        { x: cx - 1 + leanX, y: Math.floor(trunkTop * 0.38), z: cz + leanZ, r: 1.32 },
-        { x: cx + leanX, y: Math.floor(trunkTop * 0.72), z: cz + leanZ, r: 1.24 },
-        { x: cx + leanX, y: trunkTop, z: cz + leanZ, r: 1.18 },
-      ],
-      {
-        stepsPerSeg: Math.max(26, Math.ceil(trunkTop * 0.38)),
-        matKey: 1,
-        colorFn: (x, y) => {
-          if (y < 7) return p.barkDark;
-          if (y % 22 === 0 && (x & 1) === 0) return p.barkEye;
-          if (y % 31 === 0) return p.barkPeel;
-          return y > trunkTop * 0.48 ? p.barkLight : p.barkMain;
-        },
-      }
-    );
-  }
+    const mX = cx + (archetype === 'crooked_locust' ? 3 : leanX);
+    const mZ = cz + (archetype === 'crooked_locust' ? 1 : leanZ);
+    const midHalf = Math.max(2, baseHalf - 1);
+    grid.box(cx - baseHalf, 0, cz - baseHalf, cx + baseHalf, ySec1 + 2, cz + baseHalf, p.barkDark, 1);
+    grid.box(mX - midHalf, ySec1, mZ - midHalf, mX + midHalf, ySec2 + 2, mZ + midHalf, p.barkMain, 1);
+    grid.box(crownAnchorX - 2, ySec2, crownAnchorZ - 2, crownAnchorX + 2, ySec3, crownAnchorZ + 2, p.barkLight, 1);
 
-  if (spec.vineWrapped) {
-    for (let vy = 4; vy < Math.floor(trunkTop * 0.56); vy += 6) {
-      const side = Math.floor(vy / 6) % 4;
-      const vx = cx + (side === 0 ? 2 : side === 2 ? -2 : 0);
-      const vz = cz + (side === 1 ? 2 : side === 3 ? -2 : 0);
-      grid.box(vx, vy, vz, vx, vy + 4, vz, side % 2 === 0 ? p.rootMoss : p.leafMid, 1);
+    // Flush dark lenticel bars & warm peeling bark patches on trunk exterior
+    grid.box(cx - baseHalf + 1, 18, cz + baseHalf, cx + baseHalf - 1, 19, cz + baseHalf, p.barkEye, 1);
+    grid.box(mX - midHalf + 1, 46, mZ + midHalf, mX + midHalf - 1, 47, mZ + midHalf, p.barkEye, 1);
+    grid.box(mX - midHalf + 1, 68, mZ - midHalf, mX + midHalf - 1, 69, mZ - midHalf, p.barkEye, 1);
+    grid.box(mX + midHalf, ySec1 + 10, mZ - 1, mX + midHalf, ySec1 + 17, mZ + 1, p.barkPeel, 1);
+    grid.box(cx - baseHalf, 12, cz - 1, cx - baseHalf, 19, cz + 1, p.barkPeel, 1);
+
+    if (archetype === 'mossy_beech') {
+      grid.box(cx - baseHalf - 1, 8, cz - 1, cx - baseHalf, ySec1 - 4, cz + 1, p.rootMoss, 1);
+      grid.box(mX + midHalf, ySec1 + 6, mZ - 1, mX + midHalf + 1, ySec2 - 6, mZ + 1, p.rootMoss, 1);
+    }
+    if (spec.vineWrapped) {
+      grid.box(cx + baseHalf, 4, cz - 1, cx + baseHalf + 1, 28, cz + 1, p.rootMoss, 1);
+      grid.box(cx - 1, 26, cz + baseHalf, cx + baseHalf + 1, 29, cz + baseHalf + 1, p.leafDeep, 1);
+      grid.box(mX - 1, 28, mZ + midHalf, mX + 1, 56, mZ + midHalf + 1, p.leafMid, 1);
+      grid.box(mX - midHalf - 1, 54, mZ - 1, mX + 1, 57, mZ + midHalf + 1, p.leafDeep, 1);
+      grid.box(mX - midHalf - 1, 56, mZ - 1, mX - midHalf, ySec2 + 6, mZ + 1, p.rootMoss, 1);
     }
   }
 
-  // 3. Spreading forked boughs + multi-tier airy foliage clouds
-  const bx = spec.twinTrunk ? 0 : leanX;
-  const bz = spec.twinTrunk ? 0 : leanZ;
-  const cr = spec.crownRadiusVox * 0.78;
-  const reach = Math.round(spec.crownRadiusVox + 2);
-  const boughs = spec.twinTrunk
+  // 3. Spreading forked boughs + 4 lush outer broadleaf canopy clouds
+  const isPoplar = archetype === 'tall_poplar';
+  const isBlossom = archetype === 'blossom_cherry' || archetype === 'tulip_crown' || archetype === 'crooked_locust';
+  const isWillow = archetype === 'weeping_willow' || Boolean(spec.weeping);
+  const isBroadOak = archetype === 'ancient_oak' || archetype === 'vase_elm';
+
+  const reach = isPoplar ? Math.round(spread * 0.44) : Math.round(spread * 0.52);
+  const cloudRx = isPoplar ? Math.round(spread * 0.48) : Math.round(spread * 0.46);
+  const cloudRz = isPoplar ? Math.round(spread * 0.44) : Math.round(spread * 0.44);
+  // Crisp vertically-stepped tiers prevent chaotic 4-way corner slicing and reveal true layered foliage
+  const tierLowY = Math.round(totalH * (isPoplar ? 0.43 : 0.48));
+  const tierMidY = Math.round(totalH * (isPoplar ? 0.61 : 0.63));
+  const tierHighY = Math.round(totalH * 0.77);
+
+  const boughDefs = spec.twinTrunk
     ? [
-        { y0: Math.floor(trunkTop * 0.62), dx: -reach, dy: 2, dz: 0, rScale: 0.66, col: p.boughDark, seed: 11 },
-        { y0: Math.floor(trunkTop * 0.72), dx: reach, dy: 2, dz: 0, rScale: 0.66, col: p.boughLight, seed: 23 },
+        { sx: cx - 7, sy: Math.round(trunkTop * 0.7), sz: cz, dx: -reach + 2, dy: 10, dz: 0, rx: cloudRx, rz: cloudRz, h: 21, col: p.boughDark },
+        { sx: cx + 7, sy: Math.round(trunkTop * 0.7), sz: cz, dx: reach - 2, dy: 10, dz: 0, rx: cloudRx, rz: cloudRz, h: 21, col: p.boughLight },
+        { sx: cx - 7, sy: Math.round(trunkTop * 0.88), sz: cz, dx: 0, dy: 11, dz: reach - 2, rx: cloudRz, rz: cloudRx, h: 21, col: p.boughLight },
+        { sx: cx + 7, sy: Math.round(trunkTop * 0.88), sz: cz, dx: 0, dy: 11, dz: -(reach - 2), rx: cloudRz, rz: cloudRx, h: 21, col: p.boughDark },
       ]
     : [
-        { y0: Math.floor(trunkTop * 0.58), dx: -reach, dy: 2, dz: 0, rScale: 0.72, col: p.boughDark, seed: 11 },
-        { y0: Math.floor(trunkTop * 0.68), dx: reach, dy: 2, dz: 0, rScale: 0.72, col: p.boughLight, seed: 23 },
-        { y0: Math.floor(trunkTop * 0.78), dx: 0, dy: 2, dz: reach - 1, rScale: 0.68, col: p.boughLight, seed: 37 },
+        { sx: crownAnchorX, sy: tierLowY - 6, sz: crownAnchorZ, dx: -reach, dy: 10, dz: 0, rx: cloudRx, rz: cloudRz, h: 21, col: p.boughDark },
+        { sx: crownAnchorX, sy: tierLowY - 6, sz: crownAnchorZ, dx: reach, dy: 10, dz: 0, rx: cloudRx, rz: cloudRz, h: 21, col: p.boughLight },
+        { sx: crownAnchorX, sy: tierMidY - 7, sz: crownAnchorZ, dx: 0, dy: 11, dz: -reach, rx: cloudRz, rz: cloudRx, h: 21, col: p.boughDark },
+        { sx: crownAnchorX, sy: tierMidY - 7, sz: crownAnchorZ, dx: 0, dy: 11, dz: reach, rx: cloudRz, rz: cloudRx, h: 21, col: p.boughLight },
       ];
 
-  for (const b of boughs) {
-    const startX = spec.twinTrunk ? (b.dx < 0 ? cx - 2 : cx + 2) : cx + bx;
-    grid.sculptTaperedSpine(
-      [
-        { x: startX, y: b.y0, z: cz + bz, r: 1.22, color: p.boughDark },
-        { x: cx + bx + b.dx, y: b.y0 + b.dy, z: cz + bz + b.dz, r: 1.18, color: b.col },
-      ],
-      { stepsPerSeg: 14, matKey: 1 }
-    );
-    grid.sculptLayeredCanopy(
-      cx + bx + b.dx,
-      b.y0 + b.dy + 2,
-      cz + bz + b.dz,
-      cr * b.rScale,
-      cr * 0.52 * b.rScale,
-      cr * b.rScale,
-      {
-        matKey: 1,
-        baseColor: p.leafCore,
-        highlightColor: p.leafBright,
-        shadowColor: p.leafShadow,
-        accentColor: p.accentA,
-        clusters: 4,
-        seed: b.seed,
-      }
-    );
-    if (spec.weeping) {
-      const tipX = Math.round(cx + bx + b.dx);
-      const tipY = Math.round(b.y0 + b.dy);
-      const tipZ = Math.round(cz + bz + b.dz);
-      grid.box(tipX, tipY - 10, tipZ, tipX, tipY, tipZ, p.accentA, 1);
-      grid.box(tipX + (b.dx < 0 ? 1 : -1), tipY - 7, tipZ + 1, tipX + (b.dx < 0 ? 1 : -1), tipY, tipZ + 1, p.accentB, 1);
+  for (let bi = 0; bi < boughDefs.length; bi += 1) {
+    const b = boughDefs[bi];
+    const tipX = Math.max(10, Math.min(dimW - 11, b.sx + b.dx));
+    const tipY = Math.min(totalH - 24, b.sy + b.dy);
+    const tipZ = Math.max(10, Math.min(dimW - 11, b.sz + b.dz));
+
+    stampForkedLimb(grid, b.sx, b.sy, b.sz, tipX, tipY + 4, tipZ, 2, 1, p.boughDark, b.col);
+
+    stampTerracedCanopyCloud(grid, tipX, tipY - 2, tipZ, b.rx, b.rz, b.h, p, {
+      twoTier: true,
+      lowerCol: bi < 2 ? p.leafDeep : p.leafCore,
+      upperCol: bi < 2 ? p.leafMid : p.leafBright,
+      extraBlossom: isBlossom,
+    });
+
+    // Cascading weeping willow foliage curtains anchored directly inside each outer cloud
+    if (isWillow) {
+      const edgeX = b.dx !== 0 ? tipX + Math.sign(b.dx) * Math.round(b.rx * 0.78) : tipX + (bi % 2 === 0 ? 5 : -5);
+      const edgeZ = b.dz !== 0 ? tipZ + Math.sign(b.dz) * Math.round(b.rz * 0.78) : tipZ + (bi % 2 === 0 ? -5 : 5);
+      const cx1 = Math.max(4, Math.min(dimW - 5, edgeX));
+      const cz1 = Math.max(4, Math.min(dimW - 5, edgeZ));
+      const cx2 = Math.max(4, Math.min(dimW - 5, tipX + (b.dx !== 0 ? Math.sign(b.dx) * Math.round(b.rx * 0.42) : -7)));
+      const cz2 = Math.max(4, Math.min(dimW - 5, tipZ + (b.dz !== 0 ? Math.sign(b.dz) * Math.round(b.rz * 0.42) : 7)));
+      grid.box(cx1, Math.max(24, tipY - 34), cz1, cx1 + 1, tipY + 4, cz1 + 1, p.accentA, 1);
+      grid.box(cx2, Math.max(30, tipY - 24), cz2, cx2 + 1, tipY + 4, cz2, p.accentB, 1);
     }
   }
 
-  if (spec.twinTrunk) {
-    grid.sculptLayeredCanopy(cx - 2, trunkTop - 8, cz, cr * 0.52, cr * 0.36, cr * 0.52, {
-      matKey: 1, baseColor: p.leafCore, highlightColor: p.leafBright, shadowColor: p.leafShadow, accentColor: p.accentA, clusters: 3, seed: 47,
-    });
-  }
-
-  const apexX = spec.twinTrunk ? cx + 2 : cx + bx;
-  grid.sculptLayeredCanopy(apexX, trunkTop + 2, cz + bz, cr, cr * 0.58, cr, {
-    matKey: 1,
-    baseColor: p.leafMid,
-    highlightColor: p.leafSun,
-    shadowColor: p.leafDeep,
-    accentColor: p.accentB,
-    clusters: 5,
-    seed: 71,
+  // 4. Sweeping central mid-canopy + graceful tapered sunlit apex dome reaching exact y = totalH - 1
+  const centralR = isBroadOak ? Math.round(spread * 0.68) : isPoplar ? Math.round(spread * 0.64) : Math.round(spread * 0.62);
+  const centralBaseY = Math.round(totalH * (isPoplar ? 0.56 : 0.62));
+  const centralH = Math.max(20, totalH - centralBaseY - 16);
+  stampTerracedCanopyCloud(grid, crownAnchorX, centralBaseY, crownAnchorZ, centralR, centralR - 2, centralH, p, {
+    twoTier: true,
+    shadowCol: p.leafShadow,
+    lowerCol: p.leafCore,
+    upperCol: p.leafMid,
+    accents: !isWillow,
+    extraBlossom: isBlossom,
   });
 
+  // Upper tiered crown dome tapering smoothly to totalH - 1
+  const apexX = crownAnchorX + (spec.twinTrunk ? 3 : 0);
+  const apexBaseY = Math.max(tierHighY, totalH - 25);
+  const apexR = isPoplar ? Math.round(spread * 0.42) : Math.round(spread * 0.46);
+  stampTerracedCanopyCloud(grid, apexX, apexBaseY, crownAnchorZ, apexR, apexR - 1, totalH - apexBaseY, p, {
+    twoTier: true,
+    shadowCol: p.leafDeep,
+    lowerCol: p.leafBright,
+    upperCol: p.leafSun,
+    accents: !isWillow,
+    extraBlossom: isBlossom,
+  });
+
+  // Guarantee exact top height voxel crest (y === totalH - 1) seamlessly joined to apex
+  const crestR = Math.max(4, Math.round(apexR * 0.42));
+  grid.box(apexX - crestR, totalH - 4, crownAnchorZ - crestR, apexX + crestR, totalH - 1, crownAnchorZ + crestR, p.leafSun, 1);
+
+  // Clean palette snap + prosperity modulation with ZERO destructive erosion passes
   polishAndSnapBirchGrid(grid, p, {
-    ySmoothStart: Math.floor(trunkTop * 0.5),
-    passes: 2,
+    ySmoothStart: totalH,
+    passes: 0,
     prosperityState: options.prosperityState,
   });
-
-  // Guarantee exact totalGridH crown crest & >= 14 exposed multi-pigment accents
-  grid.box(apexX - 1, totalH - 6, cz + bz - 1, apexX + 1, totalH - 1, cz + bz + 1, p.leafSun, 1);
-  grid.set(apexX + 1, totalH - 2, cz + bz + 1, p.accentA, 1);
-  grid.set(apexX - 1, totalH - 2, cz + bz - 1, p.accentB, 1);
-  grid.set(apexX, totalH - 3, cz + bz + 1, p.leafBright, 1);
-  grid.set(apexX, totalH - 4, cz + bz - 1, p.leafMid, 1);
-  grid.set(apexX + 1, totalH - 5, cz + bz, p.leafCore, 1);
-  grid.set(apexX - 1, totalH - 5, cz + bz, p.leafDeep, 1);
-  grid.set(apexX, totalH - 6, cz + bz + 1, p.leafShadow, 1);
-  grid.set(cx - 2, 1, cz + 2, p.rootMoss, 1);
-  grid.set(cx + 2, 1, cz - 2, p.rootBurl, 1);
-  grid.set(cx, 3, cz + 2, p.boughDark, 1);
-  grid.set(cx, 4, cz - 2, p.boughLight, 1);
-  grid.set(cx + 2, 8, cz, p.barkEye, 1);
-  grid.set(cx - 2, 10, cz, p.barkPeel, 1);
 
   grid.pruneFloatingVoxels({ policy: 'ground' });
   return grid;
@@ -413,53 +570,23 @@ function sculptTallCanopyTreeGrid(spec, options = {}) {
 
 /**
  * Sculpts a 12-species Mid-Story Shrub, Young Whitebirch Sapling Thicket, or Ivy Stump
- * (`1.4m - 4.2m` tall, `voxelSizeMeters` in `0.026 - 0.034m`, LOD0 vertices strictly in `900 - 4400v`).
+ * (`1.4m - 4.2m` tall, `voxelSizeMeters` in `0.026 - 0.034m`, lush wide rounded shrub canopy
+ * with `w/h >= 0.48`, LOD0 vertices strictly in `900 - 4400v`).
  */
 function sculptMidstoryShrubGrid(spec, options = {}) {
   const p = spec.palette;
   const h = spec.totalGridH;
-  const cr = spec.crownRadiusVox;
-  const grid = new VoxelCraftGrid(42, Math.min(140, h + 6), 42, {
+  const isIvyStump = spec.shrubStyle === 'ivy_stump';
+  const dimW = isIvyStump ? 42 : 64;
+  const grid = new VoxelCraftGrid(dimW, Math.min(140, h + 6), dimW, {
     voxelSizeMeters: spec.voxelSizeMeters,
     materialKeys: [FLORA_SHARED_MATERIAL_KEY],
   });
-  const cx = 21;
-  const cz = 21;
+  const cx = Math.floor(dimW / 2);
+  const cz = Math.floor(dimW / 2);
 
-  // Clean zoned humus + mossy base pad (zero checkerboard noise)
-  grid.ellipsoid(cx, 1, cz, 5.6, 1.5, 5.6, (x, y) => (y === 0 ? p.soilBase : x < cx ? p.mossDark : p.mossLight), 1);
-
-  if (spec.shrubStyle === 'sapling_thicket') {
-    const saplings = [
-      { dx: -2, dz: -1, top: h - 3, r: 3.4, seed: 13 },
-      { dx: 3, dz: 1, top: Math.floor(h * 0.78), r: 3.1, seed: 29 },
-      { dx: -1, dz: 3, top: Math.floor(h * 0.62), r: 2.8, seed: 43 },
-    ];
-    for (const s of saplings) {
-      grid.sculptTaperedSpine(
-        [
-          { x: cx, y: 1, z: cz, r: 1.24 },
-          { x: cx + s.dx, y: s.top, z: cz + s.dz, r: 1.18 },
-        ],
-        {
-          stepsPerSeg: Math.max(26, Math.ceil(s.top * 0.7)),
-          matKey: 1,
-          colorFn: (_x, y) => (y % 14 === 0 ? p.stemEye : y > s.top * 0.5 ? p.stemLight : p.stemMain),
-        }
-      );
-      grid.sculptLayeredCanopy(cx + s.dx, s.top, cz + s.dz, s.r, s.r * 0.66, s.r, {
-        matKey: 1,
-        baseColor: p.leafMid,
-        highlightColor: p.leafSun,
-        shadowColor: p.leafShadow,
-        accentColor: p.accentA,
-        clusters: 4,
-        seed: s.seed,
-      });
-    }
-    polishAndSnapBirchGrid(grid, p, { ySmoothStart: Math.floor(h * 0.4), passes: 2, prosperityState: options.prosperityState });
-    grid.box(cx - 3, h - 4, cz - 1, cx - 1, h - 1, cz, p.leafSun, 1);
-  } else if (spec.shrubStyle === 'ivy_stump') {
+  if (isIvyStump) {
+    grid.ellipsoid(cx, 1, cz, 5.6, 1.5, 5.6, (x, y) => (y === 0 ? p.soilBase : x < cx ? p.mossDark : p.mossLight), 1);
     const stumpTop = Math.floor(h * 0.82);
     for (let i = 0; i < 4; i += 1) {
       const a = i * Math.PI * 0.5 + 0.35;
@@ -491,49 +618,117 @@ function sculptMidstoryShrubGrid(spec, options = {}) {
     });
     polishAndSnapBirchGrid(grid, p, { ySmoothStart: 4, passes: 2, prosperityState: options.prosperityState });
     grid.box(cx - 1, stumpTop - 1, cz - 1, cx, h - 1, cz, p.leafSun, 1);
-  } else {
-    const canes = [
-      [-3, 0, Math.floor(h * 0.62), p.stemMain],
-      [3, 0, Math.floor(h * 0.65), p.stemLight],
-      [0, 3, Math.floor(h * 0.6), p.stemDark],
-      [0, 0, h - 3, p.stemDark],
-    ];
-    for (const [dx, dz, cy, cCol] of canes) {
-      grid.sculptTaperedSpine(
-        [
-          { x: cx, y: 1, z: cz, r: 1.25, color: p.stemDark },
-          { x: cx + dx, y: cy, z: cz + dz, r: 1.18, color: cCol },
-        ],
-        { stepsPerSeg: Math.max(24, Math.ceil(cy * 0.75)), matKey: 1 }
-      );
-    }
-    grid.sculptLayeredCanopy(cx - 3, Math.floor(h * 0.58), cz, cr * 0.62, h * 0.19, cr * 0.62, {
-      matKey: 1, baseColor: p.leafDeep, highlightColor: p.leafBright, shadowColor: p.leafShadow, accentColor: p.accentA, clusters: 4, seed: 17,
-    });
-    grid.sculptLayeredCanopy(cx + 3, Math.floor(h * 0.62), cz, cr * 0.62, h * 0.19, cr * 0.62, {
-      matKey: 1, baseColor: p.leafMid, highlightColor: p.leafSun, shadowColor: p.leafDeep, accentColor: p.accentB, clusters: 4, seed: 31,
-    });
-    grid.sculptLayeredCanopy(cx, Math.floor(h * 0.8), cz, cr * 0.68, h * 0.18, cr * 0.68, {
-      matKey: 1, baseColor: p.leafMid, highlightColor: p.leafSun, shadowColor: p.leafShadow, accentColor: p.accentA, clusters: 4, seed: 53,
-    });
-    polishAndSnapBirchGrid(grid, p, { ySmoothStart: 4, passes: 2, prosperityState: options.prosperityState });
-    grid.box(cx - 1, h - 5, cz - 1, cx + 1, h - 1, cz + 1, p.leafSun, 1);
+    grid.set(cx - 4, 1, cz, p.mossDark, 1);
+    grid.set(cx + 4, 1, cz, p.mossLight, 1);
+    grid.set(cx, 2, cz + 2, p.stemDark, 1);
+    grid.set(cx, 3, cz + 2, p.stemMain, 1);
+    grid.set(cx, 4, cz + 2, p.stemLight, 1);
+    grid.set(cx, 5, cz + 2, p.stemEye, 1);
+    const topBase = Math.max(6, h - 4);
+    grid.set(cx + 1, topBase, cz, p.leafShadow, 1);
+    grid.set(cx - 1, topBase, cz, p.leafDeep, 1);
+    grid.set(cx, topBase + 1, cz + 1, p.leafMid, 1);
+    grid.set(cx, topBase + 1, cz - 1, p.leafBright, 1);
+    grid.set(cx + 1, h - 2, cz, p.accentA, 1);
+    grid.set(cx - 1, h - 2, cz, p.accentB, 1);
+    grid.pruneFloatingVoxels({ policy: 'ground' });
+    return grid;
   }
 
-  // Guarantee >= 11 exposed shrub pigments connected to trunk/crown
-  grid.set(cx - 4, 1, cz, p.mossDark, 1);
-  grid.set(cx + 4, 1, cz, p.mossLight, 1);
-  grid.set(cx, 2, cz + 2, p.stemDark, 1);
-  grid.set(cx, 3, cz + 2, p.stemMain, 1);
-  grid.set(cx, 4, cz + 2, p.stemLight, 1);
-  grid.set(cx, 5, cz + 2, p.stemEye, 1);
-  const topBase = Math.max(6, h - 4);
-  grid.set(cx + 1, topBase, cz, p.leafShadow, 1);
-  grid.set(cx - 1, topBase, cz, p.leafDeep, 1);
-  grid.set(cx, topBase + 1, cz + 1, p.leafMid, 1);
-  grid.set(cx, topBase + 1, cz - 1, p.leafBright, 1);
-  grid.set(cx + 1, h - 2, cz, p.accentA, 1);
-  grid.set(cx - 1, h - 2, cz, p.accentB, 1);
+  // Lush grounded mossy humus pad for sapling thickets & mounded woodland shrubs
+  grid.box(cx - 9, 0, cz - 9, cx + 9, 1, cz + 9, p.soilBase, 1);
+  grid.box(cx - 8, 1, cz - 5, cx - 1, 2, cz + 6, p.mossDark, 1);
+  grid.box(cx + 1, 1, cz - 6, cx + 8, 2, cz + 5, p.mossLight, 1);
+
+  const shrubPal = {
+    leafShadow: p.leafShadow,
+    leafDeep: p.leafDeep,
+    leafCore: p.leafMid,
+    leafMid: p.leafMid,
+    leafBright: p.leafBright,
+    leafSun: p.leafSun,
+    accentA: p.accentA,
+    accentB: p.accentB,
+  };
+
+  if (spec.shrubStyle === 'sapling_thicket') {
+    // 4 slender whitebirch sapling stems fanning outward into rich terraced birch crowns
+    const saplings = [
+      { dx: -10, dz: 0, top: h - 14, rx: 12, rz: 11, ch: 18 },
+      { dx: 11, dz: 0, top: Math.round(h * 0.72), rx: 12, rz: 11, ch: 17 },
+      { dx: 0, dz: 10, top: Math.round(h * 0.62), rx: 11, rz: 11, ch: 16 },
+      { dx: 0, dz: -10, top: Math.round(h * 0.58), rx: 10, rz: 10, ch: 15 },
+    ];
+    for (let si = 0; si < saplings.length; si += 1) {
+      const s = saplings[si];
+      stampSlenderStem(grid, cx, cz, s.dx, s.dz, s.top + 2, 1, p.stemDark, si % 2 === 0 ? p.stemMain : p.stemLight);
+      const midY = Math.round(s.top * 0.48);
+      grid.box(cx + s.dx - 1, midY, cz + s.dz + 1, cx + s.dx + 1, midY + 1, cz + s.dz + 1, p.stemEye, 1);
+
+      stampTerracedCanopyCloud(grid, cx + s.dx, s.top - 4, cz + s.dz, s.rx, s.rz, s.ch, shrubPal, {
+        twoTier: true,
+        lowerCol: si % 2 === 0 ? p.leafDeep : p.leafMid,
+        upperCol: si === 0 ? p.leafBright : p.leafMid,
+        extraBlossom: true,
+      });
+    }
+    // Tallest sapling crest reaching exact h - 1
+    grid.box(cx - 14, h - 5, cz - 4, cx - 6, h - 1, cz + 4, p.leafSun, 1);
+  } else {
+    // Lush mounded multi-stem blooming shrub / elderberry / hydrangea / briar hedge
+    const spreadR = Math.max(15, Math.min(22, spec.crownRadiusVox >= 14 ? spec.crownRadiusVox : Math.round(h * 0.31)));
+    const off = Math.round(spreadR * 0.48);
+    const lobeR = Math.round(spreadR * 0.54);
+    const midY = Math.round(h * 0.42);
+    const upperY = Math.round(h * 0.62);
+
+    // 4 cardinal woody canes fanning into broad foliage domes
+    const canes = [
+      { dx: -off, dz: 0, top: midY + 5, col: p.stemMain },
+      { dx: off, dz: 0, top: midY + 7, col: p.stemLight },
+      { dx: 0, dz: off, top: midY + 4, col: p.stemDark },
+      { dx: 0, dz: -off, top: midY + 6, col: p.stemMain },
+    ];
+    for (let ci = 0; ci < canes.length; ci += 1) {
+      const c = canes[ci];
+      stampSlenderStem(grid, cx, cz, c.dx, c.dz, c.top + 2, 1, p.stemDark, c.col);
+      stampTerracedCanopyCloud(
+        grid,
+        cx + c.dx,
+        Math.max(8, c.top - 9),
+        cz + c.dz,
+        lobeR,
+        lobeR - 1,
+        Math.max(14, Math.round(h * 0.34)),
+        shrubPal,
+        {
+          twoTier: true,
+          lowerCol: ci < 2 ? p.leafDeep : p.leafMid,
+          upperCol: ci < 2 ? p.leafMid : p.leafBright,
+          extraBlossom: true,
+        }
+      );
+    }
+    grid.box(cx - 2, 4, cz + 2, cx, 6, cz + 2, p.stemEye, 1);
+
+    // Sunlit upper shrub crown reaching exact h - 1
+    const topBase = Math.max(upperY - 4, h - 20);
+    const topR = Math.max(8, Math.round(spreadR * 0.6));
+    stampTerracedCanopyCloud(grid, cx, topBase, cz, topR, topR - 1, h - topBase, shrubPal, {
+      twoTier: true,
+      shadowCol: p.leafDeep,
+      lowerCol: p.leafBright,
+      upperCol: p.leafSun,
+      extraBlossom: true,
+    });
+    grid.box(cx - 4, h - 4, cz - 4, cx + 4, h - 1, cz + 4, p.leafSun, 1);
+  }
+
+  polishAndSnapBirchGrid(grid, p, {
+    ySmoothStart: h,
+    passes: 0,
+    prosperityState: options.prosperityState,
+  });
 
   grid.pruneFloatingVoxels({ policy: 'ground' });
   return grid;

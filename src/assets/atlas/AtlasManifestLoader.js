@@ -218,7 +218,7 @@ const EMBEDDED_PAGES = Object.freeze({
   "items_00": {
     "pageId": "items_00",
     "kind": "items",
-    "url": "/art/atlas/items-00.png",
+    "fileName": "items-00.png",
     "relativePath": "public/art/atlas/items-00.png",
     "width": 2048,
     "height": 2048,
@@ -231,7 +231,7 @@ const EMBEDDED_PAGES = Object.freeze({
   "items_01": {
     "pageId": "items_01",
     "kind": "items",
-    "url": "/art/atlas/items-01.png",
+    "fileName": "items-01.png",
     "relativePath": "public/art/atlas/items-01.png",
     "width": 2048,
     "height": 2048,
@@ -244,7 +244,7 @@ const EMBEDDED_PAGES = Object.freeze({
   "items_02": {
     "pageId": "items_02",
     "kind": "items",
-    "url": "/art/atlas/items-02.png",
+    "fileName": "items-02.png",
     "relativePath": "public/art/atlas/items-02.png",
     "width": 2048,
     "height": 2048,
@@ -257,7 +257,7 @@ const EMBEDDED_PAGES = Object.freeze({
   "garments_00": {
     "pageId": "garments_00",
     "kind": "garments_base",
-    "url": "/art/atlas/garments-00.png",
+    "fileName": "garments-00.png",
     "relativePath": "public/art/atlas/garments-00.png",
     "width": 2048,
     "height": 2048,
@@ -267,12 +267,12 @@ const EMBEDDED_PAGES = Object.freeze({
     "sha256": "283e66b55b458c32a4a4c19918f1103883379d1e4b8604d18da683f616e8594d",
     "tileCount": 140,
     "maskPageId": "garments_mask_00",
-    "maskUrl": "/art/atlas/garments-mask-00.png"
+    "maskFileName": "garments-mask-00.png"
   },
   "garments_mask_00": {
     "pageId": "garments_mask_00",
     "kind": "garments_mask",
-    "url": "/art/atlas/garments-mask-00.png",
+    "fileName": "garments-mask-00.png",
     "relativePath": "public/art/atlas/garments-mask-00.png",
     "width": 2048,
     "height": 2048,
@@ -2837,15 +2837,62 @@ const EMBEDDED_GARMENT_TUPLES_140 = Object.freeze([
   ]
 ]);
 
-function buildDeterministicManifestIndex(atlasBaseUrl = '/art/atlas') {
-  const cleanBase = String(atlasBaseUrl || '/art/atlas').replace(/\/+$/, '');
+const ATLAS_SUBPATH = 'art/atlas';
+
+function resolveDefaultAtlasBaseUrl() {
+  const rawBase =
+    typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL
+      ? String(import.meta.env.BASE_URL)
+      : '/';
+  const normalizedBase = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+  return `${normalizedBase}${ATLAS_SUBPATH}`;
+}
+
+function normalizeAtlasUrlForBase(rawUrl, atlasBaseUrl) {
+  if (typeof rawUrl !== 'string') return rawUrl;
+  const trimmed = rawUrl.startsWith('/') ? rawUrl.slice(1) : rawUrl;
+  if (!rawUrl.startsWith('/') || !trimmed.startsWith(`${ATLAS_SUBPATH}/`)) {
+    return rawUrl;
+  }
+  const cleanBase = String(atlasBaseUrl || resolveDefaultAtlasBaseUrl()).replace(/\/+$/, '');
+  return `${cleanBase}/${trimmed.slice(ATLAS_SUBPATH.length + 1)}`;
+}
+
+function normalizeManifestPageUrls(manifest, atlasBaseUrl) {
+  if (!manifest || typeof manifest !== 'object' || !manifest.pages) {
+    return manifest;
+  }
+  const cleanBase = String(atlasBaseUrl || resolveDefaultAtlasBaseUrl()).replace(/\/+$/, '');
+  if (cleanBase === `/${ATLAS_SUBPATH}`) {
+    return manifest;
+  }
+  const pages = {};
+  for (const [pid, page] of Object.entries(manifest.pages)) {
+    if (!page || typeof page !== 'object') {
+      pages[pid] = page;
+      continue;
+    }
+    const nextPage = { ...page };
+    if (typeof nextPage.url === 'string') {
+      nextPage.url = normalizeAtlasUrlForBase(nextPage.url, cleanBase);
+    }
+    if (typeof nextPage.maskUrl === 'string') {
+      nextPage.maskUrl = normalizeAtlasUrlForBase(nextPage.maskUrl, cleanBase);
+    }
+    pages[pid] = nextPage;
+  }
+  return { ...manifest, pages };
+}
+
+function buildDeterministicManifestIndex(atlasBaseUrl = resolveDefaultAtlasBaseUrl()) {
+  const cleanBase = String(atlasBaseUrl || resolveDefaultAtlasBaseUrl()).replace(/\/+$/, '');
   const pages = {};
   for (const [pid, p] of Object.entries(EMBEDDED_PAGES)) {
-    const fileName = p.url.split('/').pop();
+    const { fileName, maskFileName, ...rest } = p;
     pages[pid] = {
-      ...p,
+      ...rest,
       url: `${cleanBase}/${fileName}`,
-      ...(p.maskUrl ? { maskUrl: `${cleanBase}/${p.maskUrl.split('/').pop()}` } : {}),
+      ...(maskFileName ? { maskUrl: `${cleanBase}/${maskFileName}` } : {}),
     };
   }
 
@@ -3117,8 +3164,9 @@ export class AtlasManifestLoader {
    * @param {(pageInfo: object, signal?: AbortSignal) => Promise<{ width: number, height: number, rgba: Uint8Array }>} [options.pageLoader]
    */
   constructor(options = {}) {
-    this._manifestUrl = String(options.manifestUrl || '/art/atlas/icon-manifest.json');
-    this._atlasBaseUrl = String(options.atlasBaseUrl || '/art/atlas').replace(/\/+$/, '');
+    const defaultAtlasBaseUrl = resolveDefaultAtlasBaseUrl();
+    this._atlasBaseUrl = String(options.atlasBaseUrl || defaultAtlasBaseUrl).replace(/\/+$/, '');
+    this._manifestUrl = String(options.manifestUrl || `${this._atlasBaseUrl}/icon-manifest.json`);
     this._ownsQueue = !(options.queue instanceof LazyAssetQueue);
     this._queue = this._ownsQueue
       ? new LazyAssetQueue({
@@ -3146,7 +3194,9 @@ export class AtlasManifestLoader {
     this._manifestFetcher = typeof options.manifestFetcher === 'function' ? options.manifestFetcher : null;
     this._customPageLoader = typeof options.pageLoader === 'function' ? options.pageLoader : null;
 
-    this._manifest = options.manifest || buildDeterministicManifestIndex(this._atlasBaseUrl);
+    this._manifest = options.manifest
+      ? normalizeManifestPageUrls(options.manifest, this._atlasBaseUrl)
+      : buildDeterministicManifestIndex(this._atlasBaseUrl);
     this._manifestLoadedFromDiskOrNet = Boolean(options.manifest);
     this._manifestLoadPromise = null;
 
@@ -3227,7 +3277,7 @@ export class AtlasManifestLoader {
 
   setManifest(manifest) {
     if (manifest && typeof manifest === 'object' && manifest.contractVersion === 1) {
-      this._manifest = manifest;
+      this._manifest = normalizeManifestPageUrls(manifest, this._atlasBaseUrl);
       this._manifestLoadedFromDiskOrNet = true;
       if (this._policy && typeof this._policy.setManifest === 'function') {
         this._policy.setManifest(this._manifest, (pageInfo, signal) =>
