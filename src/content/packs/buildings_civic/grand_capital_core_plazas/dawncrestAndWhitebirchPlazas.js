@@ -24,6 +24,7 @@ import {
   stampPlazaPromenadeAccents,
   createCapitalLandmarkDescriptor,
 } from './capitalVoxelEngine.js';
+import { upgradeCapitalMastercraftEntry } from './mastercraftPart1.js';
 
 /* ============================================================================
  * 1. Dawncrest Royal Capital (`capital_morningstar_dawncrest`) — 6 V2 Sculptors
@@ -759,5 +760,5 @@ const DAWNCREST_AND_WHITEBIRCH_SPECS = [
 ];
 
 export const DAWNCREST_AND_WHITEBIRCH_ENTRIES = Object.freeze(
-  DAWNCREST_AND_WHITEBIRCH_SPECS.map((spec) => createCapitalLandmarkDescriptor(spec))
+  DAWNCREST_AND_WHITEBIRCH_SPECS.map((spec) => upgradeCapitalMastercraftEntry(createCapitalLandmarkDescriptor(spec)))
 );

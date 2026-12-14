@@ -29,6 +29,7 @@ import {
   stampPlazaPromenadeAccents,
   createCapitalLandmarkDescriptor,
 } from './capitalVoxelEngine.js';
+import { upgradeCapitalMastercraftEntry } from './mastercraftPart1.js';
 
 /* ============================================================================
  * 3. Ironvein Royal Hold (`capital_copperanvil_ironvein`) — 6 V2 Sculptors
@@ -732,5 +733,5 @@ const IRONVEIN_AND_FROSTGATE_SPECS = [
 ];
 
 export const IRONVEIN_AND_FROSTGATE_ENTRIES = Object.freeze(
-  IRONVEIN_AND_FROSTGATE_SPECS.map((spec) => createCapitalLandmarkDescriptor(spec))
+  IRONVEIN_AND_FROSTGATE_SPECS.map((spec) => upgradeCapitalMastercraftEntry(createCapitalLandmarkDescriptor(spec)))
 );
