@@ -747,8 +747,10 @@ function stampDeepAntiFloatingPlinth(vol, x0, z0, x1, z1, gV, pal, withFrontStep
 }
 
 /**
- * Stamps hollow timber-framed or ashlar stone walls with open front foyer doorway, warm mullioned windows,
- * corner timber/stone pilasters, and polity-specific cultural wall banding.
+ * Stamps hollow timber-framed or ashlar stone walls with open front foyer doorway,
+ * 3D recessed mullioned windows with projecting sills/lintels/hinged shutters/flowerboxes,
+ * stepped projecting corner ashlar quoins, horizontal water-table & under-eave corbels,
+ * 4-facade half-timber diagonal cross-bracing, doorway sconce lanterns, and base wall props.
  */
 function stampCompoundWingShell(vol, x0, z0, x1, z1, y0, y1, pal, opts = {}) {
   const doorCenterX = opts.doorCenterX !== undefined ? opts.doorCenterX : Math.round((x0 + x1) * 0.5);
@@ -759,12 +761,21 @@ function stampCompoundWingShell(vol, x0, z0, x1, z1, y0, y1, pal, opts = {}) {
   const winY0 = y0 + 3;
   const winY1 = Math.min(y1 - 2, y0 + 7);
   const midZ = Math.round((z0 + z1) * 0.5);
+  const midY = Math.round((y0 + y1) * 0.5);
+  const shutterCol =
+    motif === 'dwarven_basalt_brass_rivet'
+      ? pal.metalTrim
+      : motif === 'elven_living_heartwood_vine_arch'
+        ? pal.mossAccent
+        : (pal.timberLight || pal.timberFrame);
+  const shutterMat = motif === 'dwarven_basalt_brass_rivet' ? MAT_METAL : MAT_MATTE;
+  const flowerColors = [0xa85549, 0xd4a44a, 0x6c8868, 0x856c8f];
 
   // Interior plank/flagstone floor
   vol.box(x0 + 1, y0 - 1, z0 + 1, x1 - 1, y0 - 1, z1 - 1, pal.timberFrame, MAT_MATTE);
 
   for (let vy = y0; vy <= y1; vy++) {
-    const isPlate = vy === y1 || vy === y0;
+    const isPlate = vy === y1 || vy === y0 || (y1 - y0 >= 10 && vy === midY);
     for (let vz = z0; vz <= z1; vz++) {
       for (let vx = x0; vx <= x1; vx++) {
         const onX = vx === x0 || vx === x1;
@@ -790,20 +801,33 @@ function stampCompoundWingShell(vol, x0, z0, x1, z1, y0, y1, pal, opts = {}) {
           vy <= winY1;
 
         if (isSideWin || isBackWin || isFrontWin) {
-          const isMullion = vy === Math.round((winY0 + winY1) * 0.5) || (isSideWin && vz === midZ);
+          const isMullion =
+            vy === Math.round((winY0 + winY1) * 0.5) ||
+            (isSideWin && vz === midZ) ||
+            (isBackWin && vx === doorCenterX);
           vol.set(vx, vy, vz, isMullion ? pal.timberFrame : winGlow, isMullion ? MAT_MATTE : MAT_EMISSIVE);
           continue;
         }
 
         const isCorner = onX && onZ;
+        const dyFromBase = vy - y0;
         const isStud =
           motif === 'royal_limestone_half_timber'
             ? (vx % 5 === 0 || vz % 5 === 0)
             : motif === 'dwarven_basalt_brass_rivet'
-              ? (vy === y0 + 4)
-              : false;
-        if (isCorner || isPlate || isStud) {
-          const trimMat = motif === 'dwarven_basalt_brass_rivet' && vy === y0 + 4 ? MAT_METAL : MAT_MATTE;
+              ? (vy === y0 + 4 || (vy === y1 - 2 && ((vx + vz) % 3 === 0)))
+              : motif === 'elven_living_heartwood_vine_arch'
+                ? (vx % 6 === 0 || vz % 6 === 0)
+                : (vx % 6 === 0 || vz % 6 === 0);
+        const isDiagBrace =
+          motif === 'royal_limestone_half_timber' &&
+          dyFromBase >= 1 &&
+          dyFromBase <= 4 &&
+          ((onZ && (vx === x0 + dyFromBase || vx === x1 - dyFromBase)) ||
+            (onX && (vz === z0 + dyFromBase || vz === z1 - dyFromBase)));
+
+        if (isCorner || isPlate || isStud || isDiagBrace) {
+          const trimMat = motif === 'dwarven_basalt_brass_rivet' && (vy === y0 + 4 || vy === midY) ? MAT_METAL : MAT_MATTE;
           const trimCol = trimMat === MAT_METAL ? pal.metalTrim : pal.timberFrame;
           vol.set(vx, vy, vz, trimCol, trimMat);
         } else {
@@ -812,6 +836,126 @@ function stampCompoundWingShell(vol, x0, z0, x1, z1, y0, y1, pal, opts = {}) {
         }
       }
     }
+  }
+
+  // 3D Facade Relief Pass (1-voxel proud trims strictly inside vol bounds [1..sx-2, 1..sz-2])
+  const canOutNegX = x0 - 1 >= 1;
+  const canOutPosX = x1 + 1 <= vol.sx - 2;
+  const canOutNegZ = z0 - 1 >= 1;
+  const canOutPosZ = z1 + 1 <= vol.sz - 2;
+
+  // 1) Stepped alternating ashlar corner quoins on all 4 vertical exterior edges
+  for (let vy = y0; vy <= y1 - 1; vy++) {
+    const qStep = ((vy - y0) >> 1) & 1;
+    if (qStep === 0) {
+      if (canOutNegX) {
+        vol.set(x0 - 1, vy, z0, pal.plinthQuoin, MAT_MATTE);
+        vol.set(x0 - 1, vy, z1, pal.plinthQuoin, MAT_MATTE);
+      }
+      if (canOutPosX) {
+        vol.set(x1 + 1, vy, z0, pal.plinthQuoin, MAT_MATTE);
+        vol.set(x1 + 1, vy, z1, pal.plinthQuoin, MAT_MATTE);
+      }
+    } else {
+      if (canOutNegZ) {
+        vol.set(x0, vy, z0 - 1, pal.plinthQuoin, MAT_MATTE);
+        vol.set(x1, vy, z0 - 1, pal.plinthQuoin, MAT_MATTE);
+      }
+      if (canOutPosZ) {
+        vol.set(x0, vy, z1 + 1, pal.plinthQuoin, MAT_MATTE);
+        vol.set(x1, vy, z1 + 1, pal.plinthQuoin, MAT_MATTE);
+      }
+    }
+  }
+
+  // 2) Horizontal water-table drip plinth (y0) & rhythmic under-eave corbel dentils (y1) on all 4 walls
+  for (let vx = x0 + 1; vx <= x1 - 1; vx++) {
+    const inDoor = hasFrontDoor && Math.abs(vx - doorCenterX) <= doorHalfW + 1;
+    if (canOutNegZ) {
+      vol.set(vx, y0, z0 - 1, pal.plinthStoneB, MAT_MATTE);
+      if ((vx & 1) === 0) vol.set(vx, y1, z0 - 1, pal.timberFrame, MAT_MATTE);
+    }
+    if (canOutPosZ) {
+      if (!inDoor) vol.set(vx, y0, z1 + 1, pal.plinthStoneB, MAT_MATTE);
+      if ((vx & 1) === 0) vol.set(vx, y1, z1 + 1, pal.timberFrame, MAT_MATTE);
+    }
+  }
+  for (let vz = z0 + 1; vz <= z1 - 1; vz++) {
+    if (canOutNegX) {
+      vol.set(x0 - 1, y0, vz, pal.plinthStoneB, MAT_MATTE);
+      if ((vz & 1) === 0) vol.set(x0 - 1, y1, vz, pal.timberFrame, MAT_MATTE);
+    }
+    if (canOutPosX) {
+      vol.set(x1 + 1, y0, vz, pal.plinthStoneB, MAT_MATTE);
+      if ((vz & 1) === 0) vol.set(x1 + 1, y1, vz, pal.timberFrame, MAT_MATTE);
+    }
+  }
+
+  // 3) Sculpted doorway architrave canopy & twin warm wrought-iron sconce lanterns
+  if (hasFrontDoor && canOutPosZ && y0 + 8 <= y1) {
+    const dL = Math.max(x0 + 1, doorCenterX - doorHalfW - 1);
+    const dR = Math.min(x1 - 1, doorCenterX + doorHalfW + 1);
+    vol.box(dL, y0 + 8, z1 + 1, dR, y0 + 8, z1 + 1, pal.timberFrame, MAT_MATTE);
+    vol.set(dL, y0 + 7, z1 + 1, pal.ironTrim, MAT_METAL);
+    vol.set(dR, y0 + 7, z1 + 1, pal.ironTrim, MAT_METAL);
+    vol.set(dL, y0 + 6, z1 + 1, pal.lanternGlow, MAT_EMISSIVE);
+    vol.set(dR, y0 + 6, z1 + 1, pal.lanternGlow, MAT_EMISSIVE);
+  }
+
+  // 4) Projecting window sills, lintel hoods, open hinged shutters & flowerboxes on front, back, and sides
+  const stampZWindowRelief = (wx0, wx1, faceZ, outZ) => {
+    if (outZ < 1 || outZ > vol.sz - 2 || winY0 < y0 + 1 || winY1 >= y1) return;
+    vol.box(wx0, winY0 - 1, outZ, wx1, winY0 - 1, outZ, pal.plinthQuoin, MAT_MATTE);
+    vol.box(wx0, winY1 + 1, outZ, wx1, winY1 + 1, outZ, pal.timberFrame, MAT_MATTE);
+    if (wx0 - 1 > x0) vol.box(wx0 - 1, winY0, outZ, wx0 - 1, winY1, outZ, shutterCol, shutterMat);
+    if (wx1 + 1 < x1) vol.box(wx1 + 1, winY0, outZ, wx1 + 1, winY1, outZ, shutterCol, shutterMat);
+    // Low-saturation flowerbox perched on projecting sill
+    if (motif !== 'dwarven_basalt_brass_rivet') {
+      vol.set(wx0, winY0, outZ, pal.mossAccent, MAT_MATTE);
+      if (wx1 > wx0) vol.set(wx1, winY0, outZ, flowerColors[(wx0 + faceZ) % flowerColors.length], MAT_MATTE);
+    }
+  };
+  const stampXWindowRelief = (wz0, wz1, faceX, outX) => {
+    if (outX < 1 || outX > vol.sx - 2 || winY0 < y0 + 1 || winY1 >= y1) return;
+    vol.box(outX, winY0 - 1, wz0, outX, winY0 - 1, wz1, pal.plinthQuoin, MAT_MATTE);
+    vol.box(outX, winY1 + 1, wz0, outX, winY1 + 1, wz1, pal.timberFrame, MAT_MATTE);
+    if (wz0 - 1 > z0) vol.box(outX, winY0, wz0 - 1, outX, winY1, wz0 - 1, shutterCol, shutterMat);
+    if (wz1 + 1 < z1) vol.box(outX, winY0, wz1 + 1, outX, winY1, wz1 + 1, shutterCol, shutterMat);
+    if (motif !== 'dwarven_basalt_brass_rivet') {
+      vol.set(outX, winY0, wz0, pal.mossAccent, MAT_MATTE);
+      if (wz1 > wz0) vol.set(outX, winY0, wz1, flowerColors[(wz0 + faceX) % flowerColors.length], MAT_MATTE);
+    }
+  };
+
+  if (!opts.noFrontWindows && canOutPosZ) {
+    if (Math.abs((x0 + 4) - doorCenterX) >= doorHalfW + 4) {
+      stampZWindowRelief(x0 + 3, x0 + 5, z1, z1 + 1);
+    }
+    if (Math.abs((x1 - 4) - doorCenterX) >= doorHalfW + 4) {
+      stampZWindowRelief(x1 - 5, x1 - 3, z1, z1 + 1);
+    }
+  }
+  if (!opts.solidBack && canOutNegZ && doorCenterX - 2 > x0 && doorCenterX + 2 < x1) {
+    stampZWindowRelief(doorCenterX - 2, doorCenterX + 2, z0, z0 - 1);
+  }
+  if (!opts.solidSides && midZ - 2 > z0 && midZ + 2 < z1) {
+    if (canOutNegX) stampXWindowRelief(midZ - 2, midZ + 2, x0, x0 - 1);
+    if (canOutPosX) stampXWindowRelief(midZ - 2, midZ + 2, x1, x1 + 1);
+  }
+
+  // 5) Climbing ivy accents & grounded plinth oak barrel/crate detail on side flank
+  if (canOutNegX && z0 + 3 < z1 - 3) {
+    for (let vy = y0 + 1; vy <= Math.min(y1 - 2, y0 + 6); vy++) {
+      const vzVine = z0 + 2 + ((vy - y0) & 1);
+      if (vol.get(x0 - 1, vy, vzVine) === 0) {
+        vol.set(x0 - 1, vy, vzVine, pal.mossAccent, MAT_MATTE);
+      }
+    }
+  }
+  if (canOutPosX && z1 - 4 > z0 + 2 && y0 + 2 < y1) {
+    // Grounded oak storage barrel hugging side wall plinth
+    vol.box(x1 + 1, y0 + 1, z1 - 3, x1 + 1, y0 + 2, z1 - 2, pal.timberLight || pal.timberFrame, MAT_MATTE);
+    vol.set(x1 + 1, y0 + 1, z1 - 3, pal.ironTrim, MAT_METAL);
   }
 }
 
@@ -841,7 +985,20 @@ function stampGableRoofWithCulturalEaves(vol, x0, z0, x1, z1, eaveY, riseV, axis
             : (((vx >> 1) + vz) & 1) === 0 ? rMain : rAlt;
         vol.box(vx, Math.max(eaveY, ry - 1), vz, vx, ry, vz, col, MAT_MATTE);
         if ((vx === x0 + 1 || vx === x1 - 1) && ry - 2 >= eaveY) {
-          vol.box(vx, eaveY, vz, vx, ry - 2, vz, pal.wallPrimary, MAT_MATTE);
+          const midZi = Math.round(midZ);
+          for (let gy = eaveY; gy <= ry - 2; gy++) {
+            const isKingPost = vz === midZi;
+            const isCollar = gy === eaveY + Math.floor(riseV * 0.45);
+            const isOculus = Math.abs(vz - midZi) <= 1 && Math.abs(gy - (eaveY + Math.floor(riseV * 0.52))) <= 1 && riseV >= 6;
+            if (isOculus) {
+              const isPane = vz === midZi && gy === eaveY + Math.floor(riseV * 0.52);
+              vol.set(vx, gy, vz, isPane ? pal.windowGlow : pal.timberFrame, isPane ? MAT_EMISSIVE : MAT_MATTE);
+            } else if (isKingPost || isCollar) {
+              vol.set(vx, gy, vz, pal.timberFrame, MAT_MATTE);
+            } else {
+              vol.set(vx, gy, vz, ditherStone(vx, gy, vz, pal.wallPrimary, pal.wallSecondary), MAT_MATTE);
+            }
+          }
         }
       }
     }
@@ -862,7 +1019,20 @@ function stampGableRoofWithCulturalEaves(vol, x0, z0, x1, z1, eaveY, riseV, axis
             : (((vz >> 1) + vx) & 1) === 0 ? rMain : rAlt;
         vol.box(vx, Math.max(eaveY, ry - 1), vz, vx, ry, vz, col, MAT_MATTE);
         if ((vz === z0 + 1 || vz === z1 - 1) && ry - 2 >= eaveY) {
-          vol.box(vx, eaveY, vz, vx, ry - 2, vz, pal.wallPrimary, MAT_MATTE);
+          const midXi = Math.round(midX);
+          for (let gy = eaveY; gy <= ry - 2; gy++) {
+            const isKingPost = vx === midXi;
+            const isCollar = gy === eaveY + Math.floor(riseV * 0.45);
+            const isOculus = Math.abs(vx - midXi) <= 1 && Math.abs(gy - (eaveY + Math.floor(riseV * 0.52))) <= 1 && riseV >= 6;
+            if (isOculus) {
+              const isPane = vx === midXi && gy === eaveY + Math.floor(riseV * 0.52);
+              vol.set(vx, gy, vz, isPane ? pal.windowGlow : pal.timberFrame, isPane ? MAT_EMISSIVE : MAT_MATTE);
+            } else if (isKingPost || isCollar) {
+              vol.set(vx, gy, vz, pal.timberFrame, MAT_MATTE);
+            } else {
+              vol.set(vx, gy, vz, ditherStone(vx, gy, vz, pal.wallPrimary, pal.wallSecondary), MAT_MATTE);
+            }
+          }
         }
       }
     }

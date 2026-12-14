@@ -3301,15 +3301,69 @@ export class PremisesInteriorBuilder3D {
       return ((ix >> 2) + (iz >> 2)) % 2 === 0 ? floorColA : floorColB;
     }, MAT_MATTE);
 
-    // Cutaway diorama back wall (z = 0..1) and left/right side walls (stepped down toward front so camera has unobstructed view)
+    // Cutaway diorama back wall (z = 0..1) and left/right side walls with sculpted pilasters,
+    // chair-rail molding, recessed mullioned windows, half-timber bracing, and warm wall sconces
     const wallTopY = vy - 2;
-    vol.box(0, floorTopY + 1, 0, vx - 1, wallTopY, 1, (ix, iy) =>
-      iy <= floorTopY + 8 ? wainscotingCol : wallCol
+    const chairRailY = floorTopY + 8;
+    const midBeamY = Math.min(wallTopY - 3, floorTopY + Math.floor((wallTopY - floorTopY) * 0.62));
+    vol.box(0, floorTopY + 1, 0, vx - 1, wallTopY, 1, (ix, iy) => {
+      if (iy <= chairRailY) return (ix % 4 === 0) ? PREMISES_PALETTE.oakMid : wainscotingCol;
+      if (iy === wallTopY - 1 || iy === midBeamY) return wainscotingCol;
+      if (ix % 8 === 0 || ix === vx - 1) return wainscotingCol;
+      return ((ix + iy) & 3) === 0 ? PREMISES_PALETTE.plasterCream : wallCol;
+    }, MAT_MATTE);
+    vol.box(0, floorTopY + 1, 0, 1, wallTopY, vz - 1, (ix, iy, iz) => {
+      if (iy <= chairRailY) return (iz % 4 === 0) ? PREMISES_PALETTE.oakMid : wainscotingCol;
+      if (iy === wallTopY - 1 || iy === midBeamY) return wainscotingCol;
+      if (iz % 8 === 0 || iz === vz - 1) return wainscotingCol;
+      return ((iz + iy) & 3) === 0 ? PREMISES_PALETTE.plasterCream : wallCol;
+    }, MAT_MATTE);
+    vol.box(vx - 2, floorTopY + 1, 0, vx - 1, Math.floor(wallTopY * 0.58), vz - 1, (ix, iy, iz) =>
+      (iy === Math.floor(wallTopY * 0.58) || iz % 6 === 0) ? PREMISES_PALETTE.oakMid : wainscotingCol
     , MAT_MATTE);
-    vol.box(0, floorTopY + 1, 0, 1, wallTopY, vz - 1, (ix, iy) =>
-      iy <= floorTopY + 8 ? wainscotingCol : wallCol
-    , MAT_MATTE);
-    vol.box(vx - 2, floorTopY + 1, 0, vx - 1, Math.floor(wallTopY * 0.58), vz - 1, wainscotingCol, MAT_MATTE);
+
+    // Projecting interior chair-rail ledge, wall pilasters & warm brass wall sconce lanterns along back & left walls
+    vol.box(2, chairRailY, 2, vx - 3, chairRailY, 2, PREMISES_PALETTE.oakMid, MAT_MATTE);
+    vol.box(2, chairRailY, 2, 2, chairRailY, vz - 3, PREMISES_PALETTE.oakMid, MAT_MATTE);
+    const sconceY = Math.min(wallTopY - 4, chairRailY + 5);
+    for (let px = 8; px < vx - 6; px += 12) {
+      vol.box(px, floorTopY + 1, 2, px, wallTopY - 2, 2, wainscotingCol, MAT_MATTE);
+      if (sconceY > chairRailY + 2) {
+        vol.set(px, sconceY, 2, PREMISES_PALETTE.ironDark, MAT_METAL);
+        vol.set(px, sconceY + 1, 2, PREMISES_PALETTE.lanternAmber, MAT_EMISSIVE);
+      }
+    }
+    for (let pz = 8; pz < vz - 6; pz += 12) {
+      vol.box(2, floorTopY + 1, pz, 2, wallTopY - 2, pz, wainscotingCol, MAT_MATTE);
+      if (sconceY > chairRailY + 2) {
+        vol.set(2, sconceY, pz, PREMISES_PALETTE.ironDark, MAT_METAL);
+        vol.set(2, sconceY + 1, pz, PREMISES_PALETTE.lanternAmber, MAT_EMISSIVE);
+      }
+    }
+
+    // Recessed glowing mullioned casement windows with carved stone sills & timber mullions on back & left walls
+    const winBotY = chairRailY + 2;
+    const winTopY = Math.min(wallTopY - 4, chairRailY + 8);
+    if (winTopY - winBotY >= 4) {
+      const winMidY = (winBotY + winTopY) >> 1;
+      for (const wxCenter of [Math.floor(vx * 0.32), Math.floor(vx * 0.68)]) {
+        if (wxCenter - 3 >= 3 && wxCenter + 3 <= vx - 4) {
+          vol.box(wxCenter - 2, winBotY, 1, wxCenter + 2, winTopY, 1, PREMISES_PALETTE.lanternAmber, MAT_EMISSIVE);
+          vol.box(wxCenter - 3, winBotY - 1, 1, wxCenter + 3, winBotY - 1, 2, PREMISES_PALETTE.stoneLight, MAT_MATTE);
+          vol.box(wxCenter - 3, winTopY + 1, 1, wxCenter + 3, winTopY + 1, 2, wainscotingCol, MAT_MATTE);
+          vol.box(wxCenter, winBotY, 1, wxCenter, winTopY, 1, wainscotingCol, MAT_MATTE);
+          vol.box(wxCenter - 2, winMidY, 1, wxCenter + 2, winMidY, 1, wainscotingCol, MAT_MATTE);
+        }
+      }
+      const wzCenter = Math.floor(vz * 0.5);
+      if (wzCenter - 3 >= 4 && wzCenter + 3 <= vz - 4) {
+        vol.box(1, winBotY, wzCenter - 2, 1, winTopY, wzCenter + 2, PREMISES_PALETTE.lanternAmber, MAT_EMISSIVE);
+        vol.box(1, winBotY - 1, wzCenter - 3, 2, winBotY - 1, wzCenter + 3, PREMISES_PALETTE.stoneLight, MAT_MATTE);
+        vol.box(1, winTopY + 1, wzCenter - 3, 2, winTopY + 1, wzCenter + 3, wainscotingCol, MAT_MATTE);
+        vol.box(1, winBotY, wzCenter, 1, winTopY, wzCenter, wainscotingCol, MAT_MATTE);
+        vol.box(1, winMidY, wzCenter - 2, 1, winMidY, wzCenter + 2, wainscotingCol, MAT_MATTE);
+      }
+    }
 
     // Front threshold sill with open doorway gap at doorLocalPos.x
     const doorCenterVoxX = 2 + Math.round(this.premises.doorLocalPos.x / vs);

@@ -4653,31 +4653,55 @@ export class PolityArchitecturalModuleBuilder extends ArchitecturalBuildingBase 
     const profile = polity?.roofStyle?.profileType || 'tudor_steep';
 
     if (profile === 'tudor_steep') {
-      // Morningstar: Crisp warm-white limewash plaster with dark-walnut half-timber X-braces & royal heraldic shields
+      // Morningstar: Crisp warm-white limewash plaster with dark-walnut half-timber X-braces,
+      // full 4-facade studs/belt beams, corner quoins, eave corbels, & royal heraldic shields
       for (const cx of [x0, x1]) {
         for (const cz of [z0, z1]) {
           vol.box(cx, y0, cz, cx, y1, cz, palette.timberFrame);
+          // Alternating ashlar corner quoins anchoring the lower masonry-to-timber transition
+          for (let qy = y0; qy <= Math.min(y1 - 1, y0 + 5); qy += 2) {
+            vol.set(cx, qy, cz, palette.wallQuoin || palette.foundationTrim);
+          }
         }
       }
+      // Full 4-side sill plates & top wall plates (including x0 and x1 side walls)
       vol.box(x0, y0, z0, x1, y0, z0, palette.timberFrame);
       vol.box(x0, y0, z1, x1, y0, z1, palette.timberFrame);
+      vol.box(x0, y0, z0, x0, y0, z1, palette.timberFrame);
+      vol.box(x1, y0, z0, x1, y0, z1, palette.timberFrame);
       vol.box(x0, y1, z0, x1, y1, z0, palette.timberFrame);
       vol.box(x0, y1, z1, x1, y1, z1, palette.timberFrame);
       vol.box(x0, y1, z0, x0, y1, z1, palette.timberFrame);
       vol.box(x1, y1, z0, x1, y1, z1, palette.timberFrame);
 
       const midY = (y0 + y1) >> 1;
-      if (y1 - y0 >= 8) {
+      if (y1 - y0 >= 6) {
         vol.box(x0, midY, z0, x1, midY, z0, palette.timberFrame);
         vol.box(x0, midY, z1, x1, midY, z1, palette.timberFrame);
+        vol.box(x0, midY, z0, x0, midY, z1, palette.timberFrame);
+        vol.box(x1, midY, z0, x1, midY, z1, palette.timberFrame);
       }
 
+      // Vertical studs on front/back (z0/z1) AND left/right side walls (x0/x1)
       const spanX = x1 - x0;
-      const step = Math.max(4, Math.floor(spanX / 3));
-      for (let vx = x0 + step; vx <= x1 - 3; vx += step) {
+      const stepX = Math.max(4, Math.floor(spanX / 3));
+      for (let vx = x0 + stepX; vx <= x1 - 3; vx += stepX) {
         vol.box(vx, y0, z0, vx, y1, z0, palette.timberFrame);
         vol.box(vx, y0, z1, vx, y1, z1, palette.timberFrame);
+        // Projecting under-eave timber corbel dentils strictly inside roof overhang
+        if (z0 - 1 >= 0) vol.set(vx, y1, z0 - 1, palette.timberFrame);
+        if (z1 + 1 < vol.sz) vol.set(vx, y1, z1 + 1, palette.timberFrame);
       }
+      const spanZ = z1 - z0;
+      const stepZ = Math.max(4, Math.floor(spanZ / 3));
+      for (let vz = z0 + stepZ; vz <= z1 - 3; vz += stepZ) {
+        vol.box(x0, y0, vz, x0, y1, vz, palette.timberFrame);
+        vol.box(x1, y0, vz, x1, y1, vz, palette.timberFrame);
+        if (x0 - 1 >= 0) vol.set(x0 - 1, y1, vz, palette.timberFrame);
+        if (x1 + 1 < vol.sx) vol.set(x1 + 1, y1, vz, palette.timberFrame);
+      }
+
+      // Diagonal Tudor half-timber K/X braces on ALL 4 facades (front, back, left, right)
       const braceSpan = Math.min(5, y1 - y0 - 1);
       for (let i = 1; i < braceSpan; i++) {
         if (x0 + 1 + i < x1 - 1) {
@@ -4685,6 +4709,30 @@ export class PolityArchitecturalModuleBuilder extends ArchitecturalBuildingBase 
           vol.set(x1 - 1 - i, y0 + i, z0, palette.timberFrame);
           vol.set(x0 + 1 + i, y0 + i, z1, palette.timberFrame);
           vol.set(x1 - 1 - i, y0 + i, z1, palette.timberFrame);
+        }
+        if (z0 + 1 + i < z1 - 1) {
+          vol.set(x0, y0 + i, z0 + 1 + i, palette.timberFrame);
+          vol.set(x0, y0 + i, z1 - 1 - i, palette.timberFrame);
+          vol.set(x1, y0 + i, z0 + 1 + i, palette.timberFrame);
+          vol.set(x1, y0 + i, z1 - 1 - i, palette.timberFrame);
+        }
+      }
+      // Upper-story opposing diagonal chevron braces on tall walls for unmistakable Tudor rhythm
+      if (y1 - midY >= 4) {
+        const upBrace = Math.min(4, y1 - midY - 1);
+        for (let i = 1; i < upBrace; i++) {
+          if (x0 + 1 + i < x1 - 1) {
+            vol.set(x0 + 1 + i, y1 - i, z0, palette.timberFrame);
+            vol.set(x1 - 1 - i, y1 - i, z0, palette.timberFrame);
+            vol.set(x0 + 1 + i, y1 - i, z1, palette.timberFrame);
+            vol.set(x1 - 1 - i, y1 - i, z1, palette.timberFrame);
+          }
+          if (z0 + 1 + i < z1 - 1) {
+            vol.set(x0, y1 - i, z0 + 1 + i, palette.timberFrame);
+            vol.set(x0, y1 - i, z1 - 1 - i, palette.timberFrame);
+            vol.set(x1, y1 - i, z0 + 1 + i, palette.timberFrame);
+            vol.set(x1, y1 - i, z1 - 1 - i, palette.timberFrame);
+          }
         }
       }
       // Chivalric weathered heraldic shield crest mounted high on front timber beam
@@ -4694,7 +4742,7 @@ export class PolityArchitecturalModuleBuilder extends ArchitecturalBuildingBase 
         vol.set(midX, y1, z1, palette.metalAccent || 0x9c7e44, MAT_METAL);
       }
     } else if (profile === 'dwarven_stepped_gable') {
-      // Copperanvil: Deep-granite battered corner pilasters + hammered red-copper & brass riveted belt bands
+      // Copperanvil: Deep-granite battered corner pilasters + hammered red-copper & brass riveted belt bands on all 4 walls
       for (const cx of [x0, x1 - 1]) {
         for (const cz of [z0, z1 - 1]) {
           vol.box(cx, y0, cz, cx + 1, y1, cz + 1, palette.wallQuoin);
@@ -4711,25 +4759,36 @@ export class PolityArchitecturalModuleBuilder extends ArchitecturalBuildingBase 
         vol.set(vx, midY, z0, brassRivet, MAT_METAL);
         vol.set(vx, midY, z1, brassRivet, MAT_METAL);
       }
-      // Double-eave overhanging granite corbel cornice at wall crown
+      for (let vz = z0 + 1; vz < z1; vz += 3) {
+        vol.set(x0, midY, vz, brassRivet, MAT_METAL);
+        vol.set(x1, midY, vz, brassRivet, MAT_METAL);
+      }
+      // Vertical granite wall buttress ribs on wide side walls
+      const midZ = (z0 + z1) >> 1;
+      if (z1 - z0 >= 8) {
+        vol.box(x0, y0, midZ, x0, y1, midZ, palette.wallQuoin);
+        vol.box(x1, y0, midZ, x1, y1, midZ, palette.wallQuoin);
+      }
+      // Double-eave overhanging granite corbel cornice at wall crown on ALL 4 walls
       vol.box(x0, y1, z0, x1, y1, z0, palette.wallQuoin);
       vol.box(x0, y1, z1, x1, y1, z1, palette.wallQuoin);
+      vol.box(x0, y1, z0, x0, y1, z1, palette.wallQuoin);
+      vol.box(x1, y1, z0, x1, y1, z1, palette.wallQuoin);
     } else if (profile === 'elven_double_curve') {
-      // Emerald Bough: Warm Ivory Curved Stone-Carved Arcades (温润象牙白弧形石雕拱廊) + glowing moon-shadow vines
+      // Emerald Bough: Warm Ivory Curved Stone-Carved Arcades on ALL 4 facades + glowing moon-shadow vines
       const ivoryTrim = palette.wallQuoin || 0xfdfcf7;
       const spanX = x1 - x0;
-      const bayStep = Math.max(4, Math.floor(spanX / 3));
-      const cols = [x0];
-      for (let vx = x0 + bayStep; vx <= x1 - 3; vx += bayStep) cols.push(vx);
-      cols.push(x1);
+      const bayStepX = Math.max(4, Math.floor(spanX / 3));
+      const colsX = [x0];
+      for (let vx = x0 + bayStepX; vx <= x1 - 3; vx += bayStepX) colsX.push(vx);
+      colsX.push(x1);
 
-      for (let c = 0; c < cols.length; c++) {
-        const cx = cols[c];
+      for (let c = 0; c < colsX.length; c++) {
+        const cx = colsX[c];
         vol.box(cx, y0, z0, cx, y1, z0, ivoryTrim);
         vol.box(cx, y0, z1, cx, y1, z1, ivoryTrim);
-        if (c + 1 < cols.length) {
-          const nx = cols[c + 1];
-          // Sculpted curved ivory arch spandrels between columns
+        if (c + 1 < colsX.length) {
+          const nx = colsX[c + 1];
           vol.box(cx, y1, z0, nx, y1, z0, ivoryTrim);
           vol.box(cx, y1, z1, nx, y1, z1, ivoryTrim);
           if (y1 - 1 > y0 + 2 && nx - cx >= 3) {
@@ -4740,17 +4799,45 @@ export class PolityArchitecturalModuleBuilder extends ArchitecturalBuildingBase 
           }
         }
       }
-      // Spiraling moon-shadow flowering vines climbing the ivory corner piers
+
+      const spanZ = z1 - z0;
+      const bayStepZ = Math.max(4, Math.floor(spanZ / 3));
+      const colsZ = [z0];
+      for (let vz = z0 + bayStepZ; vz <= z1 - 3; vz += bayStepZ) colsZ.push(vz);
+      colsZ.push(z1);
+      for (let c = 0; c < colsZ.length; c++) {
+        const cz = colsZ[c];
+        vol.box(x0, y0, cz, x0, y1, cz, ivoryTrim);
+        vol.box(x1, y0, cz, x1, y1, cz, ivoryTrim);
+        if (c + 1 < colsZ.length) {
+          const nz = colsZ[c + 1];
+          vol.box(x0, y1, cz, x0, y1, nz, ivoryTrim);
+          vol.box(x1, y1, cz, x1, y1, nz, ivoryTrim);
+          if (y1 - 1 > y0 + 2 && nz - cz >= 3) {
+            vol.set(x0, y1 - 1, cz + 1, ivoryTrim);
+            vol.set(x0, y1 - 1, nz - 1, ivoryTrim);
+            vol.set(x1, y1 - 1, cz + 1, ivoryTrim);
+            vol.set(x1, y1 - 1, nz - 1, ivoryTrim);
+          }
+        }
+      }
+
+      // Spiraling moon-shadow flowering vines climbing all 4 ivory corner piers
       const fl = palette.flowerPalette || [0x67e8f9, 0xe879f9, 0xfef08a];
       for (let vy = y0; vy <= Math.min(y1, y0 + 7); vy++) {
         vol.set(x0, vy, z1, palette.vineHex);
         vol.set(x1, vy, z1, palette.vineHex);
+        vol.set(x0, vy, z0, palette.vineHex);
+        vol.set(x1, vy, z0, palette.vineHex);
         if ((vy & 1) === 1) {
           vol.set(Math.min(x1, x0 + 1), vy, z1, fl[vy % fl.length], MAT_EMISSIVE);
+          if (z0 + 1 < z1) {
+            vol.set(x0, vy, z0 + 1, fl[(vy + 1) % fl.length], MAT_EMISSIVE);
+          }
         }
       }
     } else {
-      // Ironthorn: Cold Obsidian-Basalt Gothic Spiked Flying Buttresses & Dark-Gold Trim (黑曜哥特尖刺飞扶壁与暗金镶边)
+      // Ironthorn: Cold Obsidian-Basalt Gothic Spiked Flying Buttresses & Dark-Gold Trim on all 4 facades
       const darkGold = palette.metalAccent || 0xc59b27;
       const blackIron = palette.metalPrimary || 0x1e2028;
       for (const cx of [x0, x1]) {
@@ -4771,15 +4858,16 @@ export class PolityArchitecturalModuleBuilder extends ArchitecturalBuildingBase 
             vol.set(bx, buttressMidY, bz, darkGold, MAT_METAL);
             if (buttressMidY + 2 < vol.sy) {
               vol.box(bx, buttressMidY + 1, bz, bx, buttressMidY + 2, bz, blackIron, MAT_METAL);
-              // Flying arch strut connecting buttress pier inward to upper wall
               vol.box(Math.min(bx, wallX), buttressMidY, bz, Math.max(bx, wallX), buttressMidY + 1, bz, palette.wallPrimary);
             }
           }
         }
       }
-      // Dark-gold frieze band below roof cornice
+      // Dark-gold frieze band below roof cornice on ALL 4 facades
       vol.box(x0, y1, z0, x1, y1, z0, darkGold, MAT_METAL);
       vol.box(x0, y1, z1, x1, y1, z1, darkGold, MAT_METAL);
+      vol.box(x0, y1, z0, x0, y1, z1, darkGold, MAT_METAL);
+      vol.box(x1, y1, z0, x1, y1, z1, darkGold, MAT_METAL);
     }
   }
 
@@ -5082,28 +5170,63 @@ export class PolityArchitecturalModuleBuilder extends ArchitecturalBuildingBase 
 
     const stampWindowPane = (wx0, wy0, wz0, wx1, wy1, wz1, isUpper, idxSalt) => {
       if (wy1 < wy0) return;
+      const shutterCol = isIronthorn
+        ? (palette.metalPrimary || 0x2c3038)
+        : (isElven ? (palette.vineHex || 0x4b6a48) : (palette.timberPlank || palette.timberFrame));
+      const shutterMat = isIronthorn ? MAT_METAL : MAT_MATTE;
+      const isZFace = wz0 === wz1;
+      const outZ = wz0 === z0 ? z0 - 1 : (wz1 === z1 ? z1 + 1 : null);
+      const outX = wx0 === x0 ? x0 - 1 : (wx1 === x1 ? x1 + 1 : null);
+
       if (state === PROSPERITY_STATES.WEATHERED && ((idxSalt & 3) === 2)) {
         // Selective dark shuttered window in weathered frontier settlements for realistic lived-in contrast
         vol.box(wx0, wy0, wz0, wx1, wy1, wz1, palette.timberPlank);
+        vol.box(wx0, wy0 - 1, wz0, wx1, wy0 - 1, wz1, frameCol, frameMat);
         return;
       }
       if (isIronthorn && glowActive) {
-        // Tall dark-gold-trimmed violet / crimson glowing magic-crystal lancets
+        // Tall dark-gold-trimmed violet / crimson glowing magic-crystal lancets with projecting sill/lintel
         const crys = ((idxSalt + (isUpper ? 1 : 0)) & 1) ? palette.crystalVioletGlow : palette.crystalCrimsonGlow;
         vol.box(wx0, wy0, wz0, wx1, wy1, wz1, crys, MAT_EMISSIVE);
         vol.box(wx0, wy0 - 1, wz0, wx1, wy0 - 1, wz1, frameCol, frameMat);
         if (wy1 + 1 < roofBaseVy) {
           vol.box(wx0, wy1 + 1, wz0, wx1, wy1 + 1, wz1, frameCol, frameMat);
         }
+        if (isZFace && outZ !== null && outZ >= 0 && outZ < vol.sz) {
+          vol.box(wx0, wy0 - 1, outZ, wx1, wy0 - 1, outZ, frameCol, frameMat);
+          if (wy1 + 1 < roofBaseVy) vol.box(wx0, wy1 + 1, outZ, wx1, wy1 + 1, outZ, frameCol, frameMat);
+        } else if (!isZFace && outX !== null && outX >= 0 && outX < vol.sx) {
+          vol.box(outX, wy0 - 1, wz0, outX, wy0 - 1, wz1, frameCol, frameMat);
+          if (wy1 + 1 < roofBaseVy) vol.box(outX, wy1 + 1, wz0, outX, wy1 + 1, wz1, frameCol, frameMat);
+        }
         return;
       }
       const paneCol = isUpper ? upperCol : hearthCol;
       vol.box(wx0, wy0, wz0, wx1, wy1, wz1, paneCol, winMat);
       vol.box(wx0, wy0 - 1, wz0, wx1, wy0 - 1, wz1, frameCol, frameMat);
+      if (wy1 + 1 < roofBaseVy) {
+        vol.box(wx0, wy1 + 1, wz0, wx1, wy1 + 1, wz1, palette.timberFrame);
+      }
       // Mullion crossbar for multi-pane depth on tall windows
       if (glowActive && wy1 - wy0 >= 3) {
         const barY = (wy0 + wy1) >> 1;
         vol.box(wx0, barY, wz0, wx1, barY, wz1, isElven ? palette.wallQuoin : palette.timberFrame);
+      }
+      // Projecting 3D window sill, lintel hood, & flanking hinged wooden shutters (strictly within 1-voxel eave envelope)
+      if (isZFace && outZ !== null && outZ >= 0 && outZ < vol.sz) {
+        vol.box(wx0, wy0 - 1, outZ, wx1, wy0 - 1, outZ, frameCol, frameMat);
+        if (wy1 + 1 < roofBaseVy) {
+          vol.box(wx0, wy1 + 1, outZ, wx1, wy1 + 1, outZ, palette.timberFrame);
+        }
+        if (wx0 - 1 > x0) vol.box(wx0 - 1, wy0, outZ, wx0 - 1, wy1, outZ, shutterCol, shutterMat);
+        if (wx1 + 1 < x1) vol.box(wx1 + 1, wy0, outZ, wx1 + 1, wy1, outZ, shutterCol, shutterMat);
+      } else if (!isZFace && outX !== null && outX >= 0 && outX < vol.sx) {
+        vol.box(outX, wy0 - 1, wz0, outX, wy0 - 1, wz1, frameCol, frameMat);
+        if (wy1 + 1 < roofBaseVy) {
+          vol.box(outX, wy1 + 1, wz0, outX, wy1 + 1, wz1, palette.timberFrame);
+        }
+        if (wz0 - 1 > z0) vol.box(outX, wy0, wz0 - 1, outX, wy1, wz0 - 1, shutterCol, shutterMat);
+        if (wz1 + 1 < z1) vol.box(outX, wy0, wz1 + 1, outX, wy1, wz1 + 1, shutterCol, shutterMat);
       }
     };
 
@@ -5135,6 +5258,37 @@ export class PolityArchitecturalModuleBuilder extends ArchitecturalBuildingBase 
           if (isTwoStory) {
             stampWindowPane(x0, upY0, wz, x0, upY1, wz + 1, true, sSalt + 2);
             stampWindowPane(x1, upY0, wz, x1, upY1, wz + 1, true, sSalt + 3);
+          }
+        }
+      }
+    } else if (z1 - z0 >= 6) {
+      // Narrower cottages still get centered framed side casements so side walls are never blank slabs
+      const sideWz = Math.max(z0 + 2, midZ - 1);
+      stampWindowPane(x0, lowY0, sideWz, x0, lowY1, Math.min(z1 - 2, sideWz + 1), false, 5);
+      stampWindowPane(x1, lowY0, sideWz, x1, lowY1, Math.min(z1 - 2, sideWz + 1), false, 6);
+      if (isTwoStory) {
+        stampWindowPane(x0, upY0, sideWz, x0, upY1, Math.min(z1 - 2, sideWz + 1), true, 7);
+        stampWindowPane(x1, upY0, sideWz, x1, upY1, Math.min(z1 - 2, sideWz + 1), true, 8);
+      }
+    }
+
+    // Side-wall & rear-wall climbing ivy accents + plinth water-table trim (strictly within 1-voxel overhang)
+    if (state !== PROSPERITY_STATES.RUINED && !isIronthorn && !isDwarven) {
+      const ivyCol = palette.mossHex || 0x4f6b3c;
+      const vineTopY = Math.min(roofBaseVy - 2, plinthTopVy + 7);
+      if (x0 - 1 >= 0 && z0 + 2 < z1 - 1) {
+        for (let vy = plinthTopVy + 1; vy <= vineTopY; vy++) {
+          const vzIvy = z0 + 1 + ((vy + x0) % 2);
+          if (vol.get(x0, vy, vzIvy) !== 0 && vol.get(x0 - 1, vy, vzIvy) === 0) {
+            vol.set(x0 - 1, vy, vzIvy, ivyCol);
+          }
+        }
+      }
+      if (x1 + 1 < vol.sx && z1 - 2 > z0 + 1) {
+        for (let vy = plinthTopVy + 1; vy <= vineTopY; vy++) {
+          const vzIvy = z1 - 1 - ((vy + x1) % 2);
+          if (vol.get(x1, vy, vzIvy) !== 0 && vol.get(x1 + 1, vy, vzIvy) === 0) {
+            vol.set(x1 + 1, vy, vzIvy, ivyCol);
           }
         }
       }

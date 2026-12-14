@@ -4082,17 +4082,64 @@ export class FreeMercenarySparringGuildyard extends NeutralHabitatArchetypeBase 
       accentPavingColor: 'mountainFlagstone',
     });
 
-    // Half-timbered Stone-and-Oak Armory Hall on North (-6.4)
+    // Half-timbered Stone-and-Oak Armory Hall on North (-6.4) with 3D corner quoins,
+    // 4-facade half-timber studs & belt beams, shuttered windows, flowerboxes, & doorway sconces
+    batcher.addBox(14.0, 0.52, 6.6, 'mountainFlagstone', 0, deckY + 0.26, -6.4);
     batcher.addBox(13.6, 3.6, 6.2, 'paleGranite', 0, deckY + 1.8, -6.4);
+    // Stepped ashlar stone corner quoins on all 4 ground-floor corners
+    for (const qx of [-6.82, 6.82]) {
+      for (const qz of [-9.52, -3.28]) {
+        for (let qi = 0; qi < 5; qi++) {
+          const wQ = (qi & 1) === 0 ? 0.62 : 0.42;
+          const dQ = (qi & 1) === 0 ? 0.42 : 0.62;
+          batcher.addBox(wQ, 0.52, dQ, 'mountainFlagstone', qx, deckY + 0.66 + qi * 0.66, qz);
+        }
+      }
+    }
+    // Arched stone-framed entrance doorway with timber canopy & twin warm iron sconce lanterns
     batcher.carveBox(2.0, 2.5, 1.4, 0, deckY + 1.25, -3.4);
     batcher.addBox(1.85, 2.4, 0.28, 'darkWalnut', 0, deckY + 1.2, -3.55);
+    batcher.addBox(2.65, 0.34, 0.72, 'darkWalnut', 0, deckY + 2.66, -3.12);
+    for (const sx of [-1.42, 1.42]) {
+      batcher.addBox(0.32, 2.6, 0.38, 'mountainFlagstone', sx, deckY + 1.32, -3.26);
+      batcher.addBox(0.24, 0.32, 0.24, 'warmCandleGlow', sx, deckY + 2.15, -3.02, 0, 0, 0, 'glow');
+    }
+    // Ground-floor flanking windows with sills & shutters + grounded oak supply barrels
+    for (const wx of [-4.2, 4.2]) {
+      batcher.addBox(1.16, 1.24, 0.26, 'warmCandleGlow', wx, deckY + 1.92, -3.28, 0, 0, 0, 'glow');
+      batcher.addBox(1.42, 0.22, 0.44, 'mountainFlagstone', wx, deckY + 1.22, -3.18);
+      batcher.addBox(1.42, 0.22, 0.44, 'darkWalnut', wx, deckY + 2.62, -3.18);
+      batcher.addBox(0.34, 1.22, 0.22, 'weatheredOak', wx - 0.76, deckY + 1.92, -3.18);
+      batcher.addBox(0.34, 1.22, 0.22, 'weatheredOak', wx + 0.76, deckY + 1.92, -3.18);
+    }
+    batcher.addBox(0.76, 0.88, 0.76, 'weatheredOak', -5.85, deckY + 0.44, -2.85);
+    batcher.addBox(0.70, 0.74, 0.70, 'rawCedar', -5.05, deckY + 0.37, -2.92);
+
+    // Jetty-overhanging upper half-timbered story with full 4-facade studs, belt beams, & shuttered windows
+    batcher.addBox(14.5, 0.34, 6.9, 'darkWalnut', 0, deckY + 3.68, -6.4);
     batcher.addBox(14.2, 3.1, 6.6, 'feltWarmIvory', 0, deckY + 5.15, -6.4);
+    batcher.addBox(14.48, 0.26, 6.84, 'darkWalnut', 0, deckY + 5.15, -6.4);
+    batcher.addBox(14.48, 0.28, 6.84, 'darkWalnut', 0, deckY + 6.62, -6.4);
     for (let tx = -6.8; tx <= 6.8; tx += 3.4) {
-      batcher.addBox(0.32, 3.1, 6.72, 'darkWalnut', tx, deckY + 5.15, -6.4);
+      batcher.addBox(0.32, 3.1, 6.84, 'darkWalnut', tx, deckY + 5.15, -6.4);
+    }
+    for (let tz = -9.4; tz <= -3.4; tz += 3.0) {
+      batcher.addBox(14.44, 3.1, 0.32, 'darkWalnut', 0, deckY + 5.15, tz);
     }
     batcher.addGableRoof(15.4, 2.45, 7.6, 'slateRoofTile', 'darkWalnut', 0, deckY + 6.72, -6.4);
-    batcher.addBox(1.12, 1.32, 0.36, 'warmCandleGlow', -3.6, deckY + 5.2, -3.05, 0, 0, 0, 'glow');
-    batcher.addBox(1.12, 1.32, 0.36, 'warmCandleGlow', 3.6, deckY + 5.2, -3.05, 0, 0, 0, 'glow');
+    // Front & side upper-story mullioned windows with sills, shutters & flowerboxes
+    for (const wx of [-3.6, 0, 3.6]) {
+      batcher.addBox(1.12, 1.32, 0.36, 'warmCandleGlow', wx, deckY + 5.2, -3.05, 0, 0, 0, 'glow');
+      batcher.addBox(1.36, 0.22, 0.46, 'darkWalnut', wx, deckY + 4.46, -2.98);
+      batcher.addBox(0.32, 1.28, 0.22, 'weatheredOak', wx - 0.72, deckY + 5.2, -2.98);
+      batcher.addBox(0.32, 1.28, 0.22, 'weatheredOak', wx + 0.72, deckY + 5.2, -2.98);
+      batcher.addBox(0.96, 0.26, 0.28, 'cloverMoss', wx, deckY + 4.64, -2.92);
+    }
+    for (const sx of [-7.12, 7.12]) {
+      batcher.addBox(0.34, 1.28, 1.18, 'warmCandleGlow', sx, deckY + 5.2, -6.4, 0, 0, 0, 'glow');
+      batcher.addBox(0.46, 0.22, 1.44, 'darkWalnut', sx, deckY + 4.46, -6.4);
+      batcher.addBox(0.46, 0.22, 1.44, 'darkWalnut', sx, deckY + 5.92, -6.4);
+    }
 
     // Raised octagonal stone sparring ring with corner posts in central courtyard
     batcher.addCylinder(4.6, 0.56, 8, 'mountainFlagstone', -1.8, deckY + 0.28, 2.2);
