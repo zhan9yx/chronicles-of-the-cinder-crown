@@ -290,10 +290,14 @@ test('all 30 kits satisfy LOD0 4-side relief density (verts >= 2800, x/zPlanes >
     const handle = entry.buildVisual({ scope });
 
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.ok(entry.budget.voxelSizeMeters >= 0.1 && entry.budget.voxelSizeMeters <= 0.12);
     assert.ok(handle.object3D && handle.object3D.isGroup === true);
     assert.ok(handle.object3D.children.length >= 2);
 
     const stats = handle.object3D.userData.voxelStats;
+    assert.equal(stats.hasBakedAO, true);
+    assert.equal(stats.prunedFloatingVoxels, 0, `${entry.id} had floating voxels before prune`);
     assert.equal(stats.floatingVoxelsAfterPrune, 0, `${entry.id} has floating voxels`);
     assert.equal(stats.boundsMinY, -2.5);
 
@@ -301,6 +305,7 @@ test('all 30 kits satisfy LOD0 4-side relief density (verts >= 2800, x/zPlanes >
     assert.equal(raw.totalVertices, stats.vertexCount);
     assert.ok(
       raw.totalVertices >= 2800 &&
+        raw.totalVertices <= 18000 &&
         raw.totalVertices <= entry.budget.declaredVertices &&
         raw.totalVertices <= cap.maxVertices,
       `${entry.id} vertexCount=${raw.totalVertices} out of [2800, ${entry.budget.declaredVertices}]`

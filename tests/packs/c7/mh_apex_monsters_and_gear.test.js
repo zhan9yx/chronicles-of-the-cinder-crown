@@ -80,7 +80,7 @@ const ALLOWED_PART_SLOTS = new Set([
 ]);
 
 const FORBIDDEN_EXTERNAL_IP_REGEX =
-  /rathalos|rathian|nergigante|zinogre|tigrex|diablos|lagiacrus|fatalis|owlbear|beholder|mind[\s_-]*flayer|illithid|githyanki|aincrad|ilfang|gleam[\s_-]*eyes|chocobo|moogle|rimuru|dungeon[\s_-]*meshi|\bmithril\b|雄火龙|雌火龙|灭尽龙|雷狼龙|轰龙|角龙|眼魔|夺心魔|吉斯洋基|艾恩葛朗特|伊尔方格|闪耀魔眼|陆行鸟|莫古力|利姆鲁|迷宫饭/i;
+  /rathalos|rathian|nergigante|zinogre|tigrex|diablos|lagiacrus|fatalis|owlbear|beholder|mind[\s_-]*flayer|illithid|githyanki|aincrad|ilfang|gleam[\s_-]*eyes|chocobo|moogle|rimuru|dungeon[\s_-]*meshi|\bmithril\b|雄火龙|雌火龙|灭尽龙|雷狼龙|轰龙|角龙|眼魔|\u593a心魔|\u5409斯洋基|\u827e恩葛朗特|\u4f0a尔方格|\u95ea耀魔眼|\u9646行鸟|莫古力|利姆鲁|\u8ff7宫饭/i;
 
 const FORBIDDEN_SMOOTH_WORD_REGEX =
   /\b(?:sphere|cylinder|cone|torus|torusknot|capsule|lathe|tube|ring|circle)\b/i;

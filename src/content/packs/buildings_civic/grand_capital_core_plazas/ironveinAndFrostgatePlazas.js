@@ -1,15 +1,18 @@
 /**
  * @file src/content/packs/buildings_civic/grand_capital_core_plazas/ironveinAndFrostgatePlazas.js
- * 12 Grand Capital Core Plaza architectural kits for:
+ * Wave R4 V2 Sculpted 12 Grand Capital Core Plaza architectural kits (0.125m voxel precision,
+ * zero wall/roof speckle noise, 26-neighbor Baked Vertex AO, true full-height pitched gable roofs,
+ * 2-voxel-deep 4-facade recessed windows, waterwheels, meshing steam gears, beast-horn monuments & battlements):
  * 3. Ironvein Royal Hold (`capital_copperanvil_ironvein`, `polity_copperanvil`, 6 kits)
  * 4. Frostgate Citadel (`capital_ironthorn_frostgate`, `polity_ironthorn`, 6 kits)
  *
  * Strict IP & copy hygiene:
  * - Zero `Mithril` (strictly uses `Veinsilver` / `青纹银`).
- * - Zero smooth primitive tokens, zero Unicode emoji, zero middle-dot characters.
+ * - Zero smooth Three.js primitives, zero Unicode emoji, zero middle-dot characters.
  */
 
 import {
+  MAT_MATTE,
   MAT_METAL,
   MAT_EMISSIVE,
   stampCapitalFoundationSkirt,
@@ -20,416 +23,444 @@ import {
   stampCapitalRoof,
   stampSteppedOctagonalDrum,
   stampSteppedCrownDome,
+  stampLivingTimberSpine,
+  stampToothedGearOrWaterwheel,
+  stampCrenellatedBattlements,
   stampPlazaPromenadeAccents,
   createCapitalLandmarkDescriptor,
 } from './capitalVoxelEngine.js';
 
 /* ============================================================================
- * 3. Ironvein Royal Hold (`capital_copperanvil_ironvein`) — 6 Sculptors
+ * 3. Ironvein Royal Hold (`capital_copperanvil_ironvein`) — 6 V2 Sculptors
  * ========================================================================== */
 
 function sculptIvWaterwheelFurnaceArch(vol, pal) {
   const bVy = vol.foundationVoxels;
-  stampCapitalFoundationSkirt(vol, 5, 6, 56, 46, pal);
+  stampCapitalFoundationSkirt(vol, 10, 12, 113, 93, pal, { throughPassage: true });
 
   // Monumental basalt triumphal furnace arch + upper bellows gallery
-  stampCapitalHallShell(vol, 13, bVy, 12, 48, bVy + 27, 39, pal, {
-    wallThick: 2,
-    floorSlabVys: [bVy + 15],
+  stampCapitalHallShell(vol, 26, bVy, 24, 97, bVy + 54, 78, pal, {
+    wallThick: 3,
+    floorSlabVys: [bVy + 30],
   });
-  stampCapitalRoof(vol, 13, 12, 48, 39, bVy + 28, pal, { style: 'ironvein', overhang: 2 });
+  stampCapitalRoof(vol, 26, 24, 97, 78, bVy + 55, pal, { style: 'ironvein', overhang: 3, pitch: 0.44 });
 
-  // Twin stepped brass-blade waterwheels mounted on West & East flanks (stepped box blades)
-  for (const wx of [8, 52]) {
-    vol.box(wx, bVy, 18, wx + 2, bVy + 14, 34, pal.plinthDark);
-    vol.box(wx - 1, bVy + 4, 21, wx + 3, bVy + 18, 31, pal.metalPrimary, MAT_METAL);
-    vol.box(wx - 1, bVy + 9, 17, wx + 3, bVy + 13, 35, pal.metalSecondary, MAT_METAL);
-    vol.box(wx, bVy + 10, 25, wx + 2, bVy + 12, 27, pal.metalDark, MAT_METAL);
+  // Twin multi-spoked brass-blade waterwheels mounted in masonry raceways on West & East flanks
+  for (const [wx, axleX] of [[15, 21], [103, 97]]) {
+    vol.box(wx - 1, bVy, 34, wx + 5, bVy + 14, 68, pal.plinthDark);
+    vol.box(Math.min(wx + 2, axleX), bVy + 21, 50, Math.max(wx + 2, axleX), bVy + 23, 52, pal.metalDark, MAT_METAL);
+    stampToothedGearOrWaterwheel(vol, wx, bVy + 22, 51, 15, 4, 'x', pal, { waterwheel: true });
   }
 
   // Rooftop roaring copper fire-cauldrons & molten slag channels in apron
-  for (const bx of [17, 43]) {
-    vol.box(bx, bVy + 30, 36, bx + 2, bVy + 33, 38, pal.metalSecondary, MAT_METAL);
-    vol.set(bx + 1, bVy + 34, 37, pal.brazierGlow, MAT_EMISSIVE);
+  for (const bx of [34, 85]) {
+    vol.box(bx, bVy + 56, 70, bx + 5, bVy + 65, 75, pal.metalSecondary, MAT_METAL);
+    vol.box(bx + 1, bVy + 65, 71, bx + 4, bVy + 68, 74, pal.brazierGlow, MAT_EMISSIVE);
   }
-  vol.box(16, bVy, 41, 21, bVy, 42, pal.brazierGlow, MAT_EMISSIVE);
-  vol.box(40, bVy, 41, 45, bVy, 42, pal.brazierGlow, MAT_EMISSIVE);
+  vol.box(32, bVy, 82, 42, bVy, 85, pal.brazierGlow, MAT_EMISSIVE);
+  vol.box(80, bVy, 82, 90, bVy, 85, pal.brazierGlow, MAT_EMISSIVE);
 
-  carveGrandCapitalPortal(vol, '+z', 39, 2, 30, bVy, 6, 14, pal);
-  carveGrandCapitalPortal(vol, '-z', 12, 2, 30, bVy, 6, 14, pal);
-  stampCapitalWindowBankZ(vol, 39, [19, 42], bVy + 18, bVy + 23, 1, pal);
-  stampCapitalWindowBankZ(vol, 12, [19, 42], bVy + 18, bVy + 23, -1, pal);
-  stampCapitalWindowBankX(vol, 13, [17, 34], bVy + 18, bVy + 23, -1, pal);
-  stampCapitalWindowBankX(vol, 48, [17, 34], bVy + 18, bVy + 23, 1, pal);
-  stampPlazaPromenadeAccents(vol, 8, 12, 53, 41, pal);
+  carveGrandCapitalPortal(vol, '+z', 78, 3, 61, bVy, 12, 28, pal);
+  carveGrandCapitalPortal(vol, '-z', 24, 3, 61, bVy, 12, 28, pal);
+  stampCapitalWindowBankZ(vol, 78, [38, 84], bVy + 36, bVy + 46, 1, pal);
+  stampCapitalWindowBankZ(vol, 24, [38, 84], bVy + 36, bVy + 46, -1, pal);
+  stampCapitalWindowBankX(vol, 26, [34, 68], bVy + 36, bVy + 46, -1, pal);
+  stampCapitalWindowBankX(vol, 97, [34, 68], bVy + 36, bVy + 46, 1, pal);
+  stampPlazaPromenadeAccents(vol, 16, 24, 107, 82, pal);
 }
 
 function sculptIvBrassGearClocktower(vol, pal) {
   const bVy = vol.foundationVoxels;
-  stampCapitalFoundationSkirt(vol, 5, 6, 50, 44, pal);
+  stampCapitalFoundationSkirt(vol, 10, 12, 101, 89, pal);
 
-  // 2-story clockwork assembly hall wing (east, x=21..47)
-  stampCapitalHallShell(vol, 21, bVy, 10, 47, bVy + 20, 39, pal, {
-    wallThick: 2,
-    floorSlabVys: [bVy + 10],
+  // 2-story clockwork assembly hall wing (east, x=42..95)
+  stampCapitalHallShell(vol, 42, bVy, 20, 95, bVy + 40, 78, pal, {
+    wallThick: 3,
+    floorSlabVys: [bVy + 20],
   });
-  stampCapitalRoof(vol, 21, 10, 47, 39, bVy + 21, pal, { style: 'ironvein', ridgeAlongZ: false, overhang: 2 });
+  stampCapitalRoof(vol, 42, 20, 95, 78, bVy + 41, pal, { style: 'ironvein', ridgeAlongZ: false, overhang: 3 });
 
-  // Tall basalt steam-gear tower (west, x=7..21) + stepped interlocking brass gears & copper steam risers
-  stampCapitalHallShell(vol, 7, bVy, 11, 21, bVy + 35, 39, pal, {
-    wallThick: 2,
-    floorSlabVys: [bVy + 12, bVy + 24],
+  // Tall riveted basalt steam-gear tower (west, x=14..42) + interlocking brass gears & copper steam risers
+  stampCapitalHallShell(vol, 14, bVy, 22, 42, bVy + 70, 78, pal, {
+    wallThick: 3,
+    floorSlabVys: [bVy + 24, bVy + 48],
   });
-  // Stepped square-toothed brass gear reliefs on South face (z=40)
-  vol.box(11, bVy + 23, 40, 17, bVy + 29, 40, pal.metalPrimary, MAT_METAL);
-  for (const [gx, gy] of [[14, bVy + 30], [14, bVy + 22], [10, bVy + 26], [18, bVy + 26]]) {
-    vol.set(gx, gy, 40, pal.domeGoldA, MAT_METAL);
-  }
-  vol.set(14, bVy + 26, 40, pal.windowGlow, MAT_EMISSIVE);
-  // Copper steam riser conduits along corner
-  vol.box(7, bVy + 2, 40, 8, bVy + 32, 40, pal.metalSecondary, MAT_METAL);
-  stampSteppedCrownDome(vol, 14, 25, bVy + 36, 7, 8, pal, { metallic: true });
+  // Pair of interlocking toothed brass steam gears mounted on South tower facade (z=79..80)
+  vol.box(23, bVy + 51, 78, 25, bVy + 53, 80, pal.metalDark, MAT_METAL);
+  stampToothedGearOrWaterwheel(vol, 24, bVy + 52, 79, 9, 2, 'z', pal);
+  vol.box(33, bVy + 41, 78, 35, bVy + 43, 80, pal.metalDark, MAT_METAL);
+  stampToothedGearOrWaterwheel(vol, 34, bVy + 42, 79, 6, 2, 'z', pal);
+  vol.box(23, bVy + 51, 81, 25, bVy + 53, 81, pal.windowGlow, MAT_EMISSIVE);
+
+  // Copper steam riser conduits along corner + cupola dome
+  vol.box(14, bVy + 4, 79, 16, bVy + 66, 80, pal.metalSecondary, MAT_METAL);
+  stampSteppedCrownDome(vol, 28, 50, bVy + 71, 13, 16, pal, { metallic: true });
 
   // Counterweight freight hoist platform on East flank
-  vol.box(46, bVy + 14, 40, 48, bVy + 15, 43, pal.metalDark, MAT_METAL);
-  vol.box(45, bVy, 40, 48, bVy + 2, 43, pal.timberDark);
+  vol.box(92, bVy + 28, 78, 97, bVy + 30, 86, pal.metalDark, MAT_METAL);
+  vol.box(94, bVy + 4, 85, 95, bVy + 28, 86, pal.metalDark, MAT_METAL);
+  vol.box(90, bVy, 80, 97, bVy + 4, 86, pal.timberDark);
 
-  carveGrandCapitalPortal(vol, '+z', 39, 2, 33, bVy, 6, 14, pal);
-  stampCapitalWindowBankZ(vol, 39, [25, 42], bVy + 13, bVy + 18, 1, pal);
-  stampCapitalWindowBankZ(vol, 10, [26, 35, 43], bVy + 4, bVy + 9, -1, pal);
-  stampCapitalWindowBankX(vol, 7, [18, 31], bVy + 5, bVy + 10, -1, pal);
-  stampCapitalWindowBankX(vol, 7, [18, 31], bVy + 17, bVy + 22, -1, pal);
-  stampCapitalWindowBankX(vol, 47, [17, 25, 33], bVy + 4, bVy + 9, 1, pal);
-  stampPlazaPromenadeAccents(vol, 7, 10, 48, 41, pal);
+  carveGrandCapitalPortal(vol, '+z', 78, 3, 67, bVy, 11, 28, pal);
+  stampCapitalWindowBankZ(vol, 78, [50, 84], bVy + 26, bVy + 36, 1, pal);
+  stampCapitalWindowBankZ(vol, 20, [52, 70, 86], bVy + 8, bVy + 18, -1, pal);
+  stampCapitalWindowBankX(vol, 14, [36, 62], bVy + 10, bVy + 20, -1, pal);
+  stampCapitalWindowBankX(vol, 14, [36, 62], bVy + 34, bVy + 44, -1, pal);
+  stampCapitalWindowBankX(vol, 95, [34, 50, 66], bVy + 8, bVy + 18, 1, pal);
+  stampPlazaPromenadeAccents(vol, 14, 20, 97, 82, pal);
 }
 
 function sculptIvRedanvilPrimeForge(vol, pal) {
   const bVy = vol.foundationVoxels;
-  stampCapitalFoundationSkirt(vol, 5, 6, 58, 50, pal);
+  stampCapitalFoundationSkirt(vol, 10, 12, 117, 101, pal);
 
   // Grand 3-story red-copper roofed prime forge cathedral
-  stampCapitalHallShell(vol, 13, bVy, 10, 50, bVy + 26, 41, pal, {
-    wallThick: 2,
-    floorSlabVys: [bVy + 12, bVy + 20],
+  stampCapitalHallShell(vol, 26, bVy, 20, 101, bVy + 52, 82, pal, {
+    wallThick: 3,
+    floorSlabVys: [bVy + 24, bVy + 40],
   });
-  stampCapitalRoof(vol, 13, 10, 50, 41, bVy + 27, pal, { style: 'ironvein', overhang: 2 });
+  stampCapitalRoof(vol, 26, 20, 101, 82, bVy + 53, pal, { style: 'ironvein', overhang: 3, pitch: 0.44 });
 
   // Twin towering blast-furnace chimney stacks flanking main hall
-  for (const [cx0, cx1] of [[7, 13], [50, 56]]) {
-    stampCapitalHallShell(vol, cx0, bVy, 16, cx1, bVy + 38, 32, pal, { wallThick: 2 });
-    vol.box(cx0 - 1, bVy + 38, 15, cx1 + 1, bVy + 39, 33, pal.metalDark, MAT_METAL);
-    vol.box(cx0 + 1, bVy + 39, 18, cx1 - 1, bVy + 40, 30, pal.brazierGlow, MAT_EMISSIVE);
+  for (const [cx0, cx1] of [[14, 26], [101, 113]]) {
+    stampCapitalHallShell(vol, cx0, bVy, 32, cx1, bVy + 76, 64, pal, { wallThick: 3 });
+    vol.box(cx0 - 1, bVy + 76, 30, cx1 + 1, bVy + 78, 66, pal.metalDark, MAT_METAL);
+    vol.box(cx0 + 2, bVy + 78, 36, cx1 - 2, bVy + 81, 60, pal.brazierGlow, MAT_EMISSIVE);
   }
 
   // Monumental runed red-copper anvil plinth in forecourt + glowing molten-bronze channels
-  vol.box(28, bVy, 44, 35, bVy + 2, 48, pal.plinthTrim);
-  vol.box(29, bVy + 3, 45, 34, bVy + 5, 47, pal.metalSecondary, MAT_METAL);
-  vol.box(27, bVy + 6, 45, 36, bVy + 7, 47, pal.domeGoldA, MAT_METAL);
-  vol.set(31, bVy + 6, 47, pal.featureA); // Veinsilver rune inlay
-  vol.box(16, bVy, 43, 26, bVy, 44, pal.brazierGlow, MAT_EMISSIVE);
-  vol.box(37, bVy, 43, 47, bVy, 44, pal.brazierGlow, MAT_EMISSIVE);
+  vol.box(55, bVy, 88, 72, bVy + 4, 96, pal.plinthTrim);
+  vol.box(58, bVy + 5, 90, 69, bVy + 10, 94, pal.metalSecondary, MAT_METAL);
+  vol.box(53, bVy + 11, 89, 74, bVy + 14, 95, pal.domeGoldA, MAT_METAL);
+  vol.box(62, bVy + 12, 95, 65, bVy + 13, 95, pal.featureA); // Veinsilver rune inlay
+  vol.box(32, bVy, 86, 52, bVy, 88, pal.brazierGlow, MAT_EMISSIVE);
+  vol.box(75, bVy, 86, 95, bVy, 88, pal.brazierGlow, MAT_EMISSIVE);
 
-  carveGrandCapitalPortal(vol, '+z', 41, 2, 31, bVy, 6, 14, pal);
-  stampCapitalWindowBankZ(vol, 41, [19, 44], bVy + 4, bVy + 9, 1, pal);
-  stampCapitalWindowBankZ(vol, 41, [19, 44], bVy + 15, bVy + 20, 1, pal);
-  stampCapitalWindowBankZ(vol, 10, [19, 27, 36, 44], bVy + 5, bVy + 10, -1, pal);
-  stampCapitalWindowBankX(vol, 7, [20, 28], bVy + 6, bVy + 12, -1, pal);
-  stampCapitalWindowBankX(vol, 56, [20, 28], bVy + 6, bVy + 12, 1, pal);
-  stampPlazaPromenadeAccents(vol, 7, 10, 56, 48, pal);
+  carveGrandCapitalPortal(vol, '+z', 82, 3, 63, bVy, 12, 28, pal);
+  stampCapitalWindowBankZ(vol, 82, [38, 88], bVy + 8, bVy + 18, 1, pal);
+  stampCapitalWindowBankZ(vol, 82, [38, 88], bVy + 30, bVy + 40, 1, pal);
+  stampCapitalWindowBankZ(vol, 20, [38, 54, 72, 88], bVy + 10, bVy + 20, -1, pal);
+  stampCapitalWindowBankX(vol, 14, [40, 56], bVy + 12, bVy + 24, -1, pal);
+  stampCapitalWindowBankX(vol, 113, [40, 56], bVy + 12, bVy + 24, 1, pal);
+  stampPlazaPromenadeAccents(vol, 14, 20, 113, 96, pal);
 }
 
 function sculptIvVeinsilverAssayVault(vol, pal) {
   const bVy = vol.foundationVoxels;
-  stampCapitalFoundationSkirt(vol, 5, 6, 50, 46, pal);
+  stampCapitalFoundationSkirt(vol, 10, 12, 101, 93, pal);
 
   // Heavy stepped basalt treasury & Veinsilver assay exchange hall
-  stampCapitalHallShell(vol, 8, bVy, 9, 47, bVy + 25, 41, pal, {
-    wallThick: 2,
-    floorSlabVys: [bVy + 12],
+  stampCapitalHallShell(vol, 16, bVy, 18, 95, bVy + 50, 82, pal, {
+    wallThick: 3,
+    floorSlabVys: [bVy + 24],
   });
-  stampCapitalRoof(vol, 8, 9, 47, 41, bVy + 26, pal, { style: 'ironvein', overhang: 2, pitch: 0.5 });
+  stampCapitalRoof(vol, 16, 18, 95, 82, bVy + 51, pal, { style: 'ironvein', overhang: 3, pitch: 0.44 });
 
   // Verdigris bronze crown vault + luminous Veinsilver cyan-silver ore vein inlays on pilasters
-  stampSteppedOctagonalDrum(vol, 27, 25, bVy + 28, bVy + 34, 8, pal);
-  stampSteppedCrownDome(vol, 27, 25, bVy + 35, 9, 7, pal, {
+  stampSteppedOctagonalDrum(vol, 55, 50, bVy + 55, bVy + 68, 16, pal);
+  stampSteppedCrownDome(vol, 55, 50, bVy + 69, 17, 15, pal, {
     metallic: true,
     primaryHex: pal.domeGoldB,
     secondaryHex: pal.roofRidge,
   });
-  for (const vx of [14, 20, 35, 41]) {
-    vol.box(vx, bVy + 3, 42, vx, bVy + 22, 42, pal.featureA);
-    vol.set(vx, bVy + 12, 42, pal.featureB);
+  for (const vx of [28, 40, 70, 82]) {
+    vol.box(vx, bVy + 6, 83, vx + 1, bVy + 44, 83, pal.featureA);
+    vol.box(vx, bVy + 22, 83, vx + 1, bVy + 26, 83, pal.featureB);
   }
   // Rear mine-cart rail gate spurs
-  vol.box(24, bVy, 6, 24, bVy, 9, pal.metalDark, MAT_METAL);
-  vol.box(30, bVy, 6, 30, bVy, 9, pal.metalDark, MAT_METAL);
+  vol.box(48, bVy, 12, 49, bVy, 18, pal.metalDark, MAT_METAL);
+  vol.box(61, bVy, 12, 62, bVy, 18, pal.metalDark, MAT_METAL);
 
-  carveGrandCapitalPortal(vol, '+z', 41, 2, 27, bVy, 6, 14, pal);
-  stampCapitalWindowBankZ(vol, 41, [16, 39], bVy + 15, bVy + 20, 1, pal);
-  stampCapitalWindowBankZ(vol, 9, [15, 23, 32, 40], bVy + 5, bVy + 10, -1, pal);
-  stampCapitalWindowBankZ(vol, 9, [17, 38], bVy + 15, bVy + 20, -1, pal);
-  stampCapitalWindowBankX(vol, 8, [16, 25, 34], bVy + 5, bVy + 10, -1, pal);
-  stampCapitalWindowBankX(vol, 47, [16, 25, 34], bVy + 5, bVy + 10, 1, pal);
-  stampPlazaPromenadeAccents(vol, 8, 9, 47, 42, pal);
+  carveGrandCapitalPortal(vol, '+z', 82, 3, 55, bVy, 11, 28, pal);
+  stampCapitalWindowBankZ(vol, 82, [32, 78], bVy + 30, bVy + 40, 1, pal);
+  stampCapitalWindowBankZ(vol, 18, [30, 46, 64, 80], bVy + 10, bVy + 20, -1, pal);
+  stampCapitalWindowBankZ(vol, 18, [34, 76], bVy + 30, bVy + 40, -1, pal);
+  stampCapitalWindowBankX(vol, 16, [32, 50, 68], bVy + 10, bVy + 20, -1, pal);
+  stampCapitalWindowBankX(vol, 95, [32, 50, 68], bVy + 10, bVy + 20, 1, pal);
+  stampPlazaPromenadeAccents(vol, 16, 18, 95, 84, pal);
 }
 
 function sculptIvGraniteTwinCauseway(vol, pal) {
   const bVy = vol.foundationVoxels;
-  stampCapitalFoundationSkirt(vol, 5, 6, 56, 46, pal);
+  stampCapitalFoundationSkirt(vol, 10, 12, 113, 93, pal, { throughPassage: true });
 
   // Twin copper-riveted granite bastion towers flanking the mountain causeway gate
-  for (const [tx0, tx1] of [[7, 21], [40, 54]]) {
-    stampCapitalHallShell(vol, tx0, bVy, 10, tx1, bVy + 31, 41, pal, {
-      wallThick: 2,
-      floorSlabVys: [bVy + 11, bVy + 22],
+  for (const [tx0, tx1] of [[14, 42], [81, 109]]) {
+    stampCapitalHallShell(vol, tx0, bVy, 20, tx1, bVy + 62, 82, pal, {
+      wallThick: 3,
+      floorSlabVys: [bVy + 22, bVy + 44],
     });
-    stampCapitalRoof(vol, tx0, 10, tx1, 41, bVy + 32, pal, { style: 'ironvein', ridgeAlongZ: true, overhang: 1 });
+    stampCapitalRoof(vol, tx0, 20, tx1, 82, bVy + 63, pal, { style: 'ironvein', ridgeAlongZ: true, overhang: 2 });
     const midX = (tx0 + tx1) >> 1;
-    vol.box(midX - 1, bVy + 36, 24, midX + 1, bVy + 38, 26, pal.metalDark, MAT_METAL);
-    vol.set(midX, bVy + 39, 25, pal.brazierGlow, MAT_EMISSIVE);
+    vol.box(midX - 2, bVy + 70, 48, midX + 2, bVy + 75, 53, pal.metalDark, MAT_METAL);
+    vol.box(midX - 1, bVy + 75, 49, midX + 1, bVy + 78, 52, pal.brazierGlow, MAT_EMISSIVE);
   }
 
   // Heavy spanned granite bridge gallery over the central caravan thoroughfare
-  stampCapitalHallShell(vol, 21, bVy, 13, 40, bVy + 24, 38, pal, {
-    wallThick: 2,
-    floorSlabVys: [bVy + 15],
+  stampCapitalHallShell(vol, 42, bVy, 26, 81, bVy + 48, 76, pal, {
+    wallThick: 3,
+    floorSlabVys: [bVy + 30],
   });
-  stampCapitalRoof(vol, 21, 13, 40, 38, bVy + 25, pal, { style: 'ironvein', overhang: 1, dormer: false });
+  stampCapitalRoof(vol, 42, 26, 81, 76, bVy + 49, pal, { style: 'ironvein', overhang: 2, dormer: false });
 
-  carveGrandCapitalPortal(vol, '+z', 38, 2, 30, bVy, 6, 14, pal);
-  carveGrandCapitalPortal(vol, '-z', 13, 2, 30, bVy, 6, 14, pal);
-  // Iron portcullis teeth under lintel (above clear doorway height)
-  for (let px = 26; px <= 34; px += 2) {
-    vol.set(px, bVy + 14, 39, pal.metalDark, MAT_METAL);
+  carveGrandCapitalPortal(vol, '+z', 76, 3, 61, bVy, 12, 28, pal);
+  carveGrandCapitalPortal(vol, '-z', 26, 3, 61, bVy, 12, 28, pal);
+  // Iron portcullis teeth under lintel (strictly above clear doorway height y=3.50m!)
+  for (let px = 52; px <= 70; px += 4) {
+    vol.box(px, bVy + 28, 77, px + 1, bVy + 29, 78, pal.metalDark, MAT_METAL);
   }
 
-  stampCapitalWindowBankZ(vol, 41, [14, 47], bVy + 6, bVy + 11, 1, pal);
-  stampCapitalWindowBankZ(vol, 38, [26, 35], bVy + 17, bVy + 22, 1, pal);
-  stampCapitalWindowBankZ(vol, 10, [14, 47], bVy + 6, bVy + 11, -1, pal);
-  stampCapitalWindowBankX(vol, 7, [17, 25, 33], bVy + 6, bVy + 11, -1, pal);
-  stampCapitalWindowBankX(vol, 54, [17, 25, 33], bVy + 6, bVy + 11, 1, pal);
-  stampPlazaPromenadeAccents(vol, 7, 10, 54, 41, pal);
+  stampCapitalWindowBankZ(vol, 82, [28, 95], bVy + 12, bVy + 22, 1, pal);
+  stampCapitalWindowBankZ(vol, 76, [52, 70], bVy + 34, bVy + 44, 1, pal);
+  stampCapitalWindowBankZ(vol, 20, [28, 95], bVy + 12, bVy + 22, -1, pal);
+  stampCapitalWindowBankX(vol, 14, [34, 51, 68], bVy + 12, bVy + 22, -1, pal);
+  stampCapitalWindowBankX(vol, 109, [34, 51, 68], bVy + 12, bVy + 22, 1, pal);
+  stampPlazaPromenadeAccents(vol, 14, 20, 109, 82, pal);
 }
 
 function sculptIvStoneVaultAlehall(vol, pal) {
   const bVy = vol.foundationVoxels;
-  stampCapitalFoundationSkirt(vol, 5, 6, 50, 46, pal);
+  stampCapitalFoundationSkirt(vol, 10, 12, 101, 93, pal);
 
-  // Main 2-story ribbed granite barrel-vaulted brewery hall + L-wing hearth roast gallery
-  stampCapitalHallShell(vol, 8, bVy, 9, 44, bVy + 20, 35, pal, {
-    wallThick: 2,
-    floorSlabVys: [bVy + 11],
+  // Main 2-story ribbed granite brewery hall + East L-wing hearth roast gallery
+  stampCapitalHallShell(vol, 16, bVy, 18, 89, bVy + 40, 70, pal, {
+    wallThick: 3,
+    floorSlabVys: [bVy + 22],
   });
-  stampCapitalRoof(vol, 8, 9, 44, 35, bVy + 21, pal, { style: 'ironvein', overhang: 2 });
+  stampCapitalRoof(vol, 16, 18, 89, 70, bVy + 41, pal, { style: 'ironvein', overhang: 3 });
 
-  // Projecting East L-wing outdoor roast hearth & oak ale-cask gallery
-  stampCapitalHallShell(vol, 34, bVy, 34, 47, bVy + 14, 43, pal, { wallThick: 2 });
-  stampCapitalRoof(vol, 34, 34, 47, 43, bVy + 15, pal, { style: 'ironvein', ridgeAlongZ: true, overhang: 1 });
+  stampCapitalHallShell(vol, 68, bVy, 68, 95, bVy + 28, 86, pal, { wallThick: 3 });
+  stampCapitalRoof(vol, 68, 68, 95, 86, bVy + 29, pal, { style: 'ironvein', ridgeAlongZ: true, overhang: 2 });
 
-  // Visible copper brew-kettle stack & stacked oak ale barrels on West terrace
-  vol.box(10, bVy, 37, 14, bVy + 5, 41, pal.metalSecondary, MAT_METAL);
-  vol.box(11, bVy + 6, 38, 13, bVy + 9, 40, pal.metalPrimary, MAT_METAL);
-  vol.box(16, bVy, 38, 19, bVy + 2, 41, pal.timberLight);
+  // Gleaming copper brew-kettle stack & stacked oak ale barrels on West terrace
+  vol.box(20, bVy, 74, 29, bVy + 10, 82, pal.metalSecondary, MAT_METAL);
+  vol.box(22, bVy + 11, 76, 27, bVy + 18, 80, pal.metalPrimary, MAT_METAL);
+  vol.box(32, bVy, 76, 39, bVy + 5, 82, pal.timberLight);
 
-  carveGrandCapitalPortal(vol, '+z', 35, 2, 23, bVy, 6, 14, pal);
-  stampCapitalWindowBankZ(vol, 35, [13], bVy + 4, bVy + 9, 1, pal);
-  stampCapitalWindowBankZ(vol, 35, [14, 30], bVy + 13, bVy + 18, 1, pal);
-  stampCapitalWindowBankZ(vol, 9, [14, 22, 30, 38], bVy + 4, bVy + 9, -1, pal);
-  stampCapitalWindowBankX(vol, 8, [15, 22, 29], bVy + 4, bVy + 9, -1, pal);
-  stampCapitalWindowBankX(vol, 47, [37], bVy + 4, bVy + 9, 1, pal);
-  stampCapitalWindowBankX(vol, 44, [15, 24], bVy + 4, bVy + 9, 1, pal);
-  stampPlazaPromenadeAccents(vol, 8, 9, 47, 43, pal);
+  carveGrandCapitalPortal(vol, '+z', 70, 3, 47, bVy, 11, 28, pal);
+  stampCapitalWindowBankZ(vol, 70, [26], bVy + 8, bVy + 18, 1, pal);
+  stampCapitalWindowBankZ(vol, 70, [28, 60], bVy + 26, bVy + 36, 1, pal);
+  stampCapitalWindowBankZ(vol, 18, [28, 44, 60, 76], bVy + 8, bVy + 18, -1, pal);
+  stampCapitalWindowBankX(vol, 16, [30, 44, 58], bVy + 8, bVy + 18, -1, pal);
+  stampCapitalWindowBankX(vol, 95, [76], bVy + 8, bVy + 18, 1, pal);
+  stampCapitalWindowBankX(vol, 89, [30, 48], bVy + 8, bVy + 18, 1, pal);
+  stampPlazaPromenadeAccents(vol, 16, 18, 95, 86, pal);
 }
 
 /* ============================================================================
- * 4. Frostgate Citadel (`capital_ironthorn_frostgate`) — 6 Sculptors
+ * 4. Frostgate Citadel (`capital_ironthorn_frostgate`) — 6 V2 Sculptors
  * ========================================================================== */
 
 function sculptFgBasaltMusterPlatform(vol, pal) {
   const bVy = vol.foundationVoxels;
-  stampCapitalFoundationSkirt(vol, 5, 6, 50, 46, pal);
+  stampCapitalFoundationSkirt(vol, 10, 12, 101, 93, pal);
 
   // Rear 2-story froststone frontier command hall
-  stampCapitalHallShell(vol, 8, bVy, 8, 47, bVy + 19, 28, pal, {
-    wallThick: 2,
-    floorSlabVys: [bVy + 10],
+  stampCapitalHallShell(vol, 16, bVy, 16, 95, bVy + 38, 56, pal, {
+    wallThick: 3,
+    floorSlabVys: [bVy + 20],
   });
-  stampCapitalRoof(vol, 8, 8, 47, 28, bVy + 20, pal, { style: 'frostgate', overhang: 2 });
+  stampCapitalRoof(vol, 16, 16, 95, 56, bVy + 39, pal, { style: 'frostgate', overhang: 3, pitch: 0.68 });
 
-  // Elevated iron-studded basalt review dais + 4 roaring corner iron fire-braziers & crimson standards
-  vol.box(9, bVy, 29, 46, bVy + 3, 43, pal.plinthMid);
-  vol.box(10, bVy + 3, 30, 45, bVy + 3, 42, pal.plinthTrim);
-  for (const [bx, bz] of [[11, 31], [43, 31], [11, 41], [43, 41]]) {
-    vol.box(bx, bVy + 4, bz, bx + 1, bVy + 6, bz + 1, pal.metalDark, MAT_METAL);
-    vol.box(bx, bVy + 7, bz, bx + 1, bVy + 7, bz + 1, pal.brazierGlow, MAT_EMISSIVE);
-    vol.box(bx, bVy + 4, bz - 1, bx, bVy + 12, bz - 1, pal.timberDark);
-    vol.box(bx + 1, bVy + 9, bz - 1, bx + 1, bVy + 12, bz - 1, pal.bannerPrimary);
+  // Elevated iron-studded basalt review dais + crenellations + 4 roaring iron fire-braziers & crimson standards
+  vol.box(18, bVy, 57, 93, bVy + 6, 86, pal.plinthMid);
+  vol.box(20, bVy + 6, 59, 91, bVy + 6, 84, pal.plinthTrim);
+  stampCrenellatedBattlements(vol, 18, 58, 93, 86, bVy + 6, pal);
+  // Clear central muster stair gap through front battlement
+  vol.clearBox(43, bVy + 6, 84, 68, bVy + 12, 87);
+
+  for (const [bx, bz] of [[22, 62], [86, 62], [22, 80], [86, 80]]) {
+    vol.box(bx, bVy + 7, bz, bx + 3, bVy + 12, bz + 3, pal.metalDark, MAT_METAL);
+    vol.box(bx, bVy + 13, bz, bx + 3, bVy + 15, bz + 3, pal.brazierGlow, MAT_EMISSIVE);
+    vol.box(bx, bVy + 7, bz - 2, bx + 1, bVy + 24, bz - 1, pal.timberDark);
+    vol.box(bx + 2, bVy + 16, bz - 2, bx + 3, bVy + 23, bz - 2, pal.bannerPrimary);
   }
 
-  carveGrandCapitalPortal(vol, '+z', 28, 2, 27, bVy + 3, 6, 14, pal);
-  stampCapitalWindowBankZ(vol, 28, [15, 40], bVy + 5, bVy + 10, 1, pal);
-  stampCapitalWindowBankZ(vol, 8, [14, 23, 32, 41], bVy + 4, bVy + 9, -1, pal);
-  stampCapitalWindowBankZ(vol, 8, [16, 39], bVy + 12, bVy + 16, -1, pal);
-  stampCapitalWindowBankX(vol, 8, [14, 22], bVy + 4, bVy + 9, -1, pal);
-  stampCapitalWindowBankX(vol, 47, [14, 22], bVy + 4, bVy + 9, 1, pal);
-  stampPlazaPromenadeAccents(vol, 8, 8, 47, 43, pal);
+  carveGrandCapitalPortal(vol, '+z', 56, 3, 55, bVy + 6, 11, 28, pal);
+  stampCapitalWindowBankZ(vol, 56, [30, 80], bVy + 10, bVy + 20, 1, pal);
+  stampCapitalWindowBankZ(vol, 16, [28, 46, 64, 82], bVy + 8, bVy + 18, -1, pal);
+  stampCapitalWindowBankZ(vol, 16, [32, 78], bVy + 24, bVy + 32, -1, pal);
+  stampCapitalWindowBankX(vol, 16, [28, 44], bVy + 8, bVy + 18, -1, pal);
+  stampCapitalWindowBankX(vol, 95, [28, 44], bVy + 8, bVy + 18, 1, pal);
+  stampPlazaPromenadeAccents(vol, 16, 16, 95, 86, pal);
 }
 
 function sculptFgBeastHuntMonument(vol, pal) {
   const bVy = vol.foundationVoxels;
-  stampCapitalFoundationSkirt(vol, 6, 6, 47, 46, pal);
+  stampCapitalFoundationSkirt(vol, 12, 12, 95, 93, pal);
 
   // Rear 2-story snow-laden slate expedition archive & memorial cloister
-  stampCapitalHallShell(vol, 8, bVy, 8, 45, bVy + 18, 26, pal, {
-    wallThick: 2,
-    floorSlabVys: [bVy + 10],
+  stampCapitalHallShell(vol, 16, bVy, 16, 91, bVy + 36, 52, pal, {
+    wallThick: 3,
+    floorSlabVys: [bVy + 20],
   });
-  stampCapitalRoof(vol, 8, 8, 45, 26, bVy + 19, pal, { style: 'frostgate', overhang: 2 });
+  stampCapitalRoof(vol, 16, 16, 91, 52, bVy + 37, pal, { style: 'frostgate', overhang: 3, pitch: 0.72 });
 
-  // Central dark-iron expedition stele plinth + stepped ivory beast-horn trophy crown
-  vol.box(19, bVy, 30, 34, bVy + 3, 42, pal.plinthDark);
-  vol.box(21, bVy + 3, 32, 32, bVy + 5, 40, pal.domeGoldA); // snowdrift ledge
-  vol.box(24, bVy + 5, 34, 29, bVy + 22, 38, pal.metalDark, MAT_METAL);
-  // Stepped ivory beast-horn arches flanking the stele summit
-  for (let step = 0; step < 6; step += 1) {
-    vol.box(23 - step, bVy + 18 + step, 35, 23 - step, bVy + 19 + step, 37, pal.featureA);
-    vol.box(30 + step, bVy + 18 + step, 35, 30 + step, bVy + 19 + step, 37, pal.featureA);
-  }
-  vol.box(25, bVy + 23, 35, 28, bVy + 25, 37, pal.brazierGlow, MAT_EMISSIVE);
+  // Central dark-iron expedition stele plinth + sweeping sculpted ivory megafauna horn crown
+  vol.box(38, bVy, 60, 69, bVy + 6, 84, pal.plinthDark);
+  vol.box(42, bVy + 6, 64, 65, bVy + 10, 80, pal.domeGoldA); // snowdrift ledge
+  vol.box(48, bVy + 10, 68, 59, bVy + 44, 76, pal.metalDark, MAT_METAL);
 
-  carveGrandCapitalPortal(vol, '+z', 26, 2, 26, bVy, 6, 14, pal);
-  stampCapitalWindowBankZ(vol, 26, [14, 39], bVy + 4, bVy + 9, 1, pal);
-  stampCapitalWindowBankZ(vol, 8, [14, 22, 31, 39], bVy + 4, bVy + 9, -1, pal);
-  stampCapitalWindowBankX(vol, 8, [14, 20], bVy + 4, bVy + 9, -1, pal);
-  stampCapitalWindowBankX(vol, 45, [14, 20], bVy + 4, bVy + 9, 1, pal);
-  stampPlazaPromenadeAccents(vol, 8, 8, 45, 43, pal);
+  // Twin curved ivory beast-horn trophy arches flanking stele summit via sculptTaperedSpine
+  stampLivingTimberSpine(
+    vol,
+    [
+      { x: 48, y: bVy + 34, z: 72, rx: 2.4, rz: 2.4, color: pal.featureA },
+      { x: 38, y: bVy + 42, z: 73, rx: 1.8, rz: 1.8, color: pal.featureA },
+      { x: 34, y: bVy + 52, z: 75, rx: 1.0, rz: 1.0, color: pal.awningCream },
+    ],
+    pal
+  );
+  stampLivingTimberSpine(
+    vol,
+    [
+      { x: 59, y: bVy + 34, z: 72, rx: 2.4, rz: 2.4, color: pal.featureA },
+      { x: 69, y: bVy + 42, z: 73, rx: 1.8, rz: 1.8, color: pal.featureA },
+      { x: 73, y: bVy + 52, z: 75, rx: 1.0, rz: 1.0, color: pal.awningCream },
+    ],
+    pal
+  );
+  vol.box(50, bVy + 45, 70, 57, bVy + 50, 74, pal.brazierGlow, MAT_EMISSIVE);
+
+  carveGrandCapitalPortal(vol, '+z', 52, 3, 53, bVy, 11, 28, pal);
+  stampCapitalWindowBankZ(vol, 52, [28, 78], bVy + 8, bVy + 18, 1, pal);
+  stampCapitalWindowBankZ(vol, 16, [28, 44, 62, 78], bVy + 8, bVy + 18, -1, pal);
+  stampCapitalWindowBankX(vol, 16, [28, 40], bVy + 8, bVy + 18, -1, pal);
+  stampCapitalWindowBankX(vol, 91, [28, 40], bVy + 8, bVy + 18, 1, pal);
+  stampPlazaPromenadeAccents(vol, 16, 16, 91, 86, pal);
 }
 
 function sculptFgThreeTierBeaconKeep(vol, pal) {
   const bVy = vol.foundationVoxels;
-  stampCapitalFoundationSkirt(vol, 6, 6, 55, 52, pal);
+  stampCapitalFoundationSkirt(vol, 12, 12, 111, 105, pal);
 
-  // Tier 1 battered frost-slate fortress base + corner snow-capped bartizans
-  stampCapitalHallShell(vol, 9, bVy, 10, 52, bVy + 15, 46, pal, { wallThick: 2 });
-  stampCapitalRoof(vol, 9, 10, 52, 46, bVy + 16, pal, { style: 'frostgate', overhang: 1, pitch: 0.32, dormer: false });
+  // Tier 1 battered frost-slate fortress base + snow-crested rampart walk & crenellations
+  stampCapitalHallShell(vol, 18, bVy, 20, 105, bVy + 30, 92, pal, { wallThick: 3 });
+  vol.box(17, bVy + 31, 19, 106, bVy + 31, 93, pal.plinthTrim);
+  stampCrenellatedBattlements(vol, 17, 19, 106, 93, bVy + 32, pal);
 
-  // Tier 2 garrison watchkeep
-  stampCapitalHallShell(vol, 14, bVy + 17, 14, 47, bVy + 29, 42, pal, { wallThick: 2 });
-  stampCapitalRoof(vol, 14, 14, 47, 42, bVy + 30, pal, { style: 'frostgate', overhang: 1, pitch: 0.35, dormer: false });
+  // Tier 2 garrison watchkeep + snow-crested rampart walk & crenellations
+  stampCapitalHallShell(vol, 28, bVy + 32, 28, 95, bVy + 58, 84, pal, { wallThick: 3 });
+  vol.box(27, bVy + 59, 27, 96, bVy + 59, 85, pal.plinthTrim);
+  stampCrenellatedBattlements(vol, 27, 27, 96, 85, bVy + 60, pal);
 
   // Tier 3 crenellated signal deck + colossal iron-caged northpass beacon bonfire
-  stampCapitalHallShell(vol, 20, bVy + 31, 20, 41, bVy + 40, 36, pal, { wallThick: 2 });
-  vol.box(19, bVy + 41, 19, 42, bVy + 41, 37, pal.domeGoldA); // snow-capped parapet
-  for (let vx = 19; vx <= 42; vx += 3) {
-    vol.set(vx, bVy + 42, 19, pal.wallQuoin);
-    vol.set(vx, bVy + 42, 37, pal.wallQuoin);
-  }
-  vol.box(27, bVy + 41, 25, 34, bVy + 45, 31, pal.metalDark, MAT_METAL);
-  vol.box(28, bVy + 44, 26, 33, bVy + 48, 30, pal.brazierGlow, MAT_EMISSIVE);
+  stampCapitalHallShell(vol, 40, bVy + 60, 40, 83, bVy + 80, 72, pal, { wallThick: 3 });
+  vol.box(39, bVy + 80, 39, 84, bVy + 81, 73, pal.plinthTrim);
+  stampCrenellatedBattlements(vol, 39, 39, 84, 73, bVy + 82, pal);
+  vol.box(54, bVy + 81, 50, 69, bVy + 90, 62, pal.metalDark, MAT_METAL);
+  vol.box(56, bVy + 88, 52, 67, bVy + 96, 60, pal.brazierGlow, MAT_EMISSIVE);
 
-  carveGrandCapitalPortal(vol, '+z', 46, 2, 30, bVy, 6, 14, pal);
-  stampCapitalWindowBankZ(vol, 46, [16, 45], bVy + 4, bVy + 10, 1, pal);
-  stampCapitalWindowBankZ(vol, 42, [21, 30, 39], bVy + 20, bVy + 25, 1, pal);
-  stampCapitalWindowBankZ(vol, 10, [16, 25, 36, 45], bVy + 4, bVy + 10, -1, pal);
-  stampCapitalWindowBankX(vol, 9, [18, 28, 38], bVy + 4, bVy + 10, -1, pal);
-  stampCapitalWindowBankX(vol, 52, [18, 28, 38], bVy + 4, bVy + 10, 1, pal);
-  stampPlazaPromenadeAccents(vol, 9, 10, 52, 47, pal);
+  carveGrandCapitalPortal(vol, '+z', 92, 3, 61, bVy, 12, 28, pal);
+  stampCapitalWindowBankZ(vol, 92, [32, 90], bVy + 8, bVy + 20, 1, pal);
+  stampCapitalWindowBankZ(vol, 84, [42, 61, 80], bVy + 40, bVy + 50, 1, pal);
+  stampCapitalWindowBankZ(vol, 20, [32, 50, 72, 90], bVy + 8, bVy + 20, -1, pal);
+  stampCapitalWindowBankX(vol, 18, [36, 56, 76], bVy + 8, bVy + 20, -1, pal);
+  stampCapitalWindowBankX(vol, 105, [36, 56, 76], bVy + 8, bVy + 20, 1, pal);
+  stampPlazaPromenadeAccents(vol, 18, 20, 105, 94, pal);
 }
 
 function sculptFgHeavyTimberHuntersHall(vol, pal) {
   const bVy = vol.foundationVoxels;
-  stampCapitalFoundationSkirt(vol, 5, 6, 56, 48, pal);
+  stampCapitalFoundationSkirt(vol, 10, 12, 113, 97, pal);
 
-  // Massive larch-log & frost-slate great trophy lodge + East tannery curing wing
-  stampCapitalHallShell(vol, 8, bVy, 10, 44, bVy + 19, 42, pal, {
-    wallThick: 2,
+  // Massive larch-log & steep snow-slate great trophy lodge + East tannery curing wing
+  stampCapitalHallShell(vol, 16, bVy, 20, 89, bVy + 38, 84, pal, {
+    wallThick: 3,
     timberFrame: true,
-    floorSlabVys: [bVy + 11],
+    floorSlabVys: [bVy + 22],
   });
-  stampCapitalRoof(vol, 8, 10, 44, 42, bVy + 20, pal, {
+  stampCapitalRoof(vol, 16, 20, 89, 84, bVy + 39, pal, {
     style: 'frostgate',
     ridgeAlongZ: true,
-    overhang: 2,
-    pitch: 0.85,
+    overhang: 3,
+    pitch: 0.78,
   });
 
   // East monster-hide tannery & tracking map room wing
-  stampCapitalHallShell(vol, 43, bVy, 15, 54, bVy + 13, 39, pal, { wallThick: 2, timberFrame: true });
-  stampCapitalRoof(vol, 43, 15, 54, 39, bVy + 14, pal, { style: 'frostgate', overhang: 1 });
+  stampCapitalHallShell(vol, 86, bVy, 30, 109, bVy + 26, 78, pal, { wallThick: 3, timberFrame: true });
+  stampCapitalRoof(vol, 86, 30, 109, 78, bVy + 27, pal, { style: 'frostgate', overhang: 2 });
 
-  // Trophy beast-rib gable crest above grand entrance + stretched hide drying frame
-  for (const dx of [-4, -2, 2, 4]) {
-    vol.box(26 + dx, bVy + 22, 43, 26 + dx, bVy + 26, 44, pal.featureA);
+  // Curved ivory megafauna beast-rib gable crest above grand entrance + stretched hide drying rack
+  for (const dx of [-8, -4, 4, 8]) {
+    stampLivingTimberSpine(
+      vol,
+      [
+        { x: 52 + dx, y: bVy + 42, z: 84, rx: 1.4, rz: 1.4, color: pal.featureA },
+        { x: 52 + Math.round(dx * 1.3), y: bVy + 52, z: 88, rx: 0.9, rz: 0.9, color: pal.awningCream },
+      ],
+      pal
+    );
   }
-  vol.box(46, bVy, 41, 52, bVy + 5, 41, pal.timberDark);
-  vol.box(47, bVy + 1, 41, 51, bVy + 4, 41, pal.featureB);
+  vol.box(92, bVy, 82, 105, bVy + 10, 83, pal.timberDark);
+  vol.box(94, bVy + 2, 82, 103, bVy + 8, 83, pal.featureB);
 
-  carveGrandCapitalPortal(vol, '+z', 42, 2, 26, bVy, 6, 14, pal);
-  stampCapitalWindowBankZ(vol, 42, [14, 38], bVy + 4, bVy + 9, 1, pal);
-  stampCapitalWindowBankZ(vol, 10, [14, 22, 30, 38], bVy + 4, bVy + 9, -1, pal);
-  stampCapitalWindowBankX(vol, 8, [17, 26, 35], bVy + 4, bVy + 9, -1, pal);
-  stampCapitalWindowBankX(vol, 54, [21, 32], bVy + 4, bVy + 9, 1, pal);
-  stampPlazaPromenadeAccents(vol, 8, 10, 54, 43, pal);
+  carveGrandCapitalPortal(vol, '+z', 84, 3, 52, bVy, 12, 28, pal);
+  stampCapitalWindowBankZ(vol, 84, [28, 76], bVy + 8, bVy + 18, 1, pal);
+  stampCapitalWindowBankZ(vol, 20, [28, 44, 60, 76], bVy + 8, bVy + 18, -1, pal);
+  stampCapitalWindowBankX(vol, 16, [34, 52, 70], bVy + 8, bVy + 18, -1, pal);
+  stampCapitalWindowBankX(vol, 109, [42, 64], bVy + 8, bVy + 18, 1, pal);
+  stampPlazaPromenadeAccents(vol, 16, 20, 109, 86, pal);
 }
 
 function sculptFgHeatedStoneStables(vol, pal) {
   const bVy = vol.foundationVoxels;
-  stampCapitalFoundationSkirt(vol, 5, 6, 52, 46, pal);
+  stampCapitalFoundationSkirt(vol, 10, 12, 105, 93, pal);
 
   // Thick-walled geothermal-heated stone stables + hayloft
-  stampCapitalHallShell(vol, 8, bVy, 9, 36, bVy + 18, 38, pal, {
-    wallThick: 2,
-    floorSlabVys: [bVy + 10],
+  stampCapitalHallShell(vol, 16, bVy, 18, 72, bVy + 36, 76, pal, {
+    wallThick: 3,
+    floorSlabVys: [bVy + 20],
   });
-  stampCapitalRoof(vol, 8, 9, 36, 38, bVy + 19, pal, { style: 'frostgate', overhang: 2 });
+  stampCapitalRoof(vol, 16, 18, 72, 76, bVy + 37, pal, { style: 'frostgate', overhang: 3 });
 
   // Master saddlery shed & fenced snow-cleared mount training paddock on East courtyard
-  stampCapitalHallShell(vol, 36, bVy, 9, 49, bVy + 12, 23, pal, { wallThick: 2, timberFrame: true });
-  stampCapitalRoof(vol, 36, 9, 49, 23, bVy + 13, pal, { style: 'frostgate', overhang: 1, dormer: false });
+  stampCapitalHallShell(vol, 72, bVy, 18, 99, bVy + 24, 46, pal, { wallThick: 3, timberFrame: true });
+  stampCapitalRoof(vol, 72, 18, 99, 46, bVy + 25, pal, { style: 'frostgate', overhang: 2, dormer: false });
 
-  vol.box(37, bVy, 24, 48, bVy, 40, pal.awningCream); // cleared sand paddock
-  vol.box(37, bVy + 1, 40, 48, bVy + 2, 40, pal.timberDark);
-  vol.box(48, bVy + 1, 24, 48, bVy + 2, 40, pal.timberDark);
-  vol.box(38, bVy + 1, 25, 43, bVy + 2, 26, pal.featureB); // heated feed trough
+  vol.box(74, bVy, 48, 97, bVy, 80, pal.awningCream); // cleared sand paddock
+  vol.box(74, bVy + 1, 79, 97, bVy + 4, 80, pal.timberDark);
+  vol.box(96, bVy + 1, 48, 97, bVy + 4, 80, pal.timberDark);
+  vol.box(76, bVy + 1, 50, 86, bVy + 4, 53, pal.featureB); // heated feed trough
 
-  carveGrandCapitalPortal(vol, '+z', 38, 2, 22, bVy, 6, 14, pal);
-  stampCapitalWindowBankZ(vol, 38, [12, 32], bVy + 4, bVy + 9, 1, pal);
-  stampCapitalWindowBankZ(vol, 9, [13, 22, 31, 42], bVy + 4, bVy + 9, -1, pal);
-  stampCapitalWindowBankX(vol, 8, [15, 24, 32], bVy + 4, bVy + 9, -1, pal);
-  stampCapitalWindowBankX(vol, 49, [15], bVy + 4, bVy + 8, 1, pal);
-  stampPlazaPromenadeAccents(vol, 8, 9, 49, 41, pal);
+  carveGrandCapitalPortal(vol, '+z', 76, 3, 44, bVy, 11, 28, pal);
+  stampCapitalWindowBankZ(vol, 76, [24, 64], bVy + 8, bVy + 18, 1, pal);
+  stampCapitalWindowBankZ(vol, 18, [26, 44, 62, 84], bVy + 8, bVy + 18, -1, pal);
+  stampCapitalWindowBankX(vol, 16, [30, 48, 64], bVy + 8, bVy + 18, -1, pal);
+  stampCapitalWindowBankX(vol, 99, [30], bVy + 8, bVy + 16, 1, pal);
+  stampPlazaPromenadeAccents(vol, 16, 18, 99, 82, pal);
 }
 
 function sculptFgThickwallSupplyArmory(vol, pal) {
   const bVy = vol.foundationVoxels;
-  stampCapitalFoundationSkirt(vol, 5, 6, 50, 46, pal);
+  stampCapitalFoundationSkirt(vol, 10, 12, 101, 93, pal);
 
   // Iron-strapped thick-wall lower supply vault + jettied timber-and-slate upper outfitter loft
-  stampCapitalHallShell(vol, 9, bVy, 10, 46, bVy + 11, 39, pal, { wallThick: 2 });
-  vol.box(8, bVy + 11, 9, 47, bVy + 12, 40, pal.timberDark);
-  stampCapitalHallShell(vol, 8, bVy + 12, 9, 47, bVy + 22, 40, pal, {
-    wallThick: 2,
+  stampCapitalHallShell(vol, 18, bVy, 20, 93, bVy + 22, 78, pal, { wallThick: 3 });
+  vol.box(16, bVy + 22, 18, 95, bVy + 24, 80, pal.timberDark);
+  stampCapitalHallShell(vol, 16, bVy + 24, 18, 95, bVy + 44, 80, pal, {
+    wallThick: 3,
     timberFrame: true,
   });
-  stampCapitalRoof(vol, 8, 9, 47, 40, bVy + 23, pal, { style: 'frostgate', overhang: 2 });
+  stampCapitalRoof(vol, 16, 18, 95, 80, bVy + 45, pal, { style: 'frostgate', overhang: 3 });
 
-  // Projecting upper-story pulley hoist beam + outdoor siege field-smithy hearth on West apron
-  vol.box(26, bVy + 21, 41, 28, bVy + 22, 44, pal.timberDark);
-  vol.box(27, bVy + 17, 44, 27, bVy + 20, 44, pal.metalDark, MAT_METAL);
-  vol.box(10, bVy, 41, 14, bVy + 3, 43, pal.plinthDark);
-  vol.set(12, bVy + 4, 42, pal.brazierGlow, MAT_EMISSIVE);
+  // Projecting upper-story pulley hoist beam (100% 6-connected!) + outdoor siege field-smithy hearth
+  vol.box(52, bVy + 42, 80, 57, bVy + 44, 88, pal.timberDark);
+  vol.box(54, bVy + 34, 87, 55, bVy + 42, 88, pal.metalDark, MAT_METAL);
+  vol.box(20, bVy, 82, 29, bVy + 6, 87, pal.plinthDark);
+  vol.box(23, bVy + 7, 84, 26, bVy + 9, 85, pal.brazierGlow, MAT_EMISSIVE);
 
-  carveGrandCapitalPortal(vol, '+z', 39, 2, 27, bVy, 6, 14, pal);
-  stampCapitalWindowBankZ(vol, 40, [15, 39], bVy + 15, bVy + 19, 1, pal);
-  stampCapitalWindowBankZ(vol, 9, [15, 23, 32, 40], bVy + 4, bVy + 9, -1, pal);
-  stampCapitalWindowBankZ(vol, 9, [16, 39], bVy + 15, bVy + 19, -1, pal);
-  stampCapitalWindowBankX(vol, 8, [16, 25, 33], bVy + 15, bVy + 19, -1, pal);
-  stampCapitalWindowBankX(vol, 47, [16, 25, 33], bVy + 15, bVy + 19, 1, pal);
-  stampPlazaPromenadeAccents(vol, 8, 9, 47, 43, pal);
+  carveGrandCapitalPortal(vol, '+z', 78, 3, 55, bVy, 11, 28, pal);
+  stampCapitalWindowBankZ(vol, 80, [30, 78], bVy + 30, bVy + 38, 1, pal);
+  stampCapitalWindowBankZ(vol, 20, [30, 46, 64, 80], bVy + 8, bVy + 18, -1, pal);
+  stampCapitalWindowBankZ(vol, 18, [32, 78], bVy + 30, bVy + 38, -1, pal);
+  stampCapitalWindowBankX(vol, 16, [32, 50, 66], bVy + 30, bVy + 38, -1, pal);
+  stampCapitalWindowBankX(vol, 95, [32, 50, 66], bVy + 30, bVy + 38, 1, pal);
+  stampPlazaPromenadeAccents(vol, 16, 18, 95, 86, pal);
 }
 
 /* ============================================================================
- * Exported 12 Descriptors (6 Ironvein + 6 Frostgate)
+ * Exported 12 Descriptors (6 Ironvein + 6 Frostgate, 0.125m V2 dimensions)
  * ========================================================================== */
 
 const IRONVEIN_AND_FROSTGATE_SPECS = [
@@ -445,11 +476,11 @@ const IRONVEIN_AND_FROSTGATE_SPECS = [
     baseClass: 'ArchitecturalComplexBase',
     throughPassage: true,
     stories: 3,
-    sx: 62, sy: 50, sz: 52,
+    sx: 124, sy: 100, sz: 104,
     doorClearWidthM: 3.0,
     doorClearHeightM: 3.5,
     declaredPrimitives: 390,
-    declaredVertices: 27000,
+    declaredVertices: 18000,
     rarityTier: 4,
     buildingRole: 'furnace_archway',
     interactionPurpose: 'great_furnace_bellows_gate',
@@ -468,11 +499,11 @@ const IRONVEIN_AND_FROSTGATE_SPECS = [
     massingTopology: 'turret_gable',
     anchorLabelZh: '机巧行会工台',
     stories: 3,
-    sx: 56, sy: 56, sz: 50,
+    sx: 112, sy: 112, sz: 100,
     doorClearWidthM: 2.75,
     doorClearHeightM: 3.5,
     declaredPrimitives: 270,
-    declaredVertices: 21500,
+    declaredVertices: 18000,
     rarityTier: 3,
     buildingRole: 'clockwork_arcade',
     interactionPurpose: 'clockwork_artisan_blueprints',
@@ -489,11 +520,11 @@ const IRONVEIN_AND_FROSTGATE_SPECS = [
     category: 'complex',
     baseClass: 'ArchitecturalComplexBase',
     stories: 3,
-    sx: 64, sy: 54, sz: 56,
+    sx: 128, sy: 108, sz: 112,
     doorClearWidthM: 3.0,
     doorClearHeightM: 3.5,
     declaredPrimitives: 420,
-    declaredVertices: 28500,
+    declaredVertices: 18000,
     rarityTier: 4,
     buildingRole: 'master_forge',
     interactionPurpose: 'prime_anvil_master_forging',
@@ -510,11 +541,11 @@ const IRONVEIN_AND_FROSTGATE_SPECS = [
     category: 'building',
     baseClass: 'ArchitecturalBuildingBase',
     stories: 3,
-    sx: 56, sy: 54, sz: 52,
+    sx: 112, sy: 108, sz: 104,
     doorClearWidthM: 2.75,
     doorClearHeightM: 3.5,
     declaredPrimitives: 270,
-    declaredVertices: 21500,
+    declaredVertices: 18000,
     rarityTier: 4,
     buildingRole: 'veinsilver_vault',
     interactionPurpose: 'veinsilver_ore_assay_exchange',
@@ -532,11 +563,11 @@ const IRONVEIN_AND_FROSTGATE_SPECS = [
     baseClass: 'ArchitecturalComplexBase',
     throughPassage: true,
     stories: 3,
-    sx: 62, sy: 52, sz: 52,
+    sx: 124, sy: 104, sz: 104,
     doorClearWidthM: 3.0,
     doorClearHeightM: 3.5,
     declaredPrimitives: 400,
-    declaredVertices: 27500,
+    declaredVertices: 18000,
     rarityTier: 4,
     buildingRole: 'causeway_gate',
     interactionPurpose: 'mountain_caravan_toll_gate',
@@ -555,11 +586,11 @@ const IRONVEIN_AND_FROSTGATE_SPECS = [
     massingTopology: 'L_wing',
     anchorLabelZh: '石穹酿酒吧台',
     stories: 2,
-    sx: 56, sy: 44, sz: 52,
+    sx: 112, sy: 88, sz: 104,
     doorClearWidthM: 2.75,
     doorClearHeightM: 3.5,
     declaredPrimitives: 250,
-    declaredVertices: 20500,
+    declaredVertices: 18000,
     rarityTier: 3,
     buildingRole: 'mountain_alehall',
     interactionPurpose: 'mountain_brewery_hearth_feast',
@@ -578,11 +609,11 @@ const IRONVEIN_AND_FROSTGATE_SPECS = [
     category: 'building',
     baseClass: 'ArchitecturalBuildingBase',
     stories: 2,
-    sx: 56, sy: 44, sz: 52,
+    sx: 112, sy: 88, sz: 104,
     doorClearWidthM: 2.75,
     doorClearHeightM: 3.5,
     declaredPrimitives: 250,
-    declaredVertices: 20500,
+    declaredVertices: 18000,
     rarityTier: 3,
     buildingRole: 'frontier_command',
     interactionPurpose: 'frontier_expedition_muster',
@@ -599,11 +630,11 @@ const IRONVEIN_AND_FROSTGATE_SPECS = [
     category: 'building',
     baseClass: 'ArchitecturalBuildingBase',
     stories: 2,
-    sx: 54, sy: 42, sz: 52,
+    sx: 108, sy: 84, sz: 104,
     doorClearWidthM: 2.75,
     doorClearHeightM: 3.5,
     declaredPrimitives: 240,
-    declaredVertices: 19500,
+    declaredVertices: 18000,
     rarityTier: 3,
     buildingRole: 'memorial_monument',
     interactionPurpose: 'apex_hunt_commemoration',
@@ -620,11 +651,11 @@ const IRONVEIN_AND_FROSTGATE_SPECS = [
     category: 'complex',
     baseClass: 'ArchitecturalComplexBase',
     stories: 3,
-    sx: 62, sy: 60, sz: 58,
+    sx: 124, sy: 120, sz: 116,
     doorClearWidthM: 3.0,
     doorClearHeightM: 3.5,
     declaredPrimitives: 420,
-    declaredVertices: 29500,
+    declaredVertices: 18000,
     rarityTier: 4,
     buildingRole: 'beacon_watchkeep',
     interactionPurpose: 'northpass_watchtower_command',
@@ -641,11 +672,11 @@ const IRONVEIN_AND_FROSTGATE_SPECS = [
     category: 'complex',
     baseClass: 'ArchitecturalComplexBase',
     stories: 2,
-    sx: 62, sy: 48, sz: 54,
+    sx: 124, sy: 96, sz: 108,
     doorClearWidthM: 3.0,
     doorClearHeightM: 3.5,
     declaredPrimitives: 380,
-    declaredVertices: 26500,
+    declaredVertices: 18000,
     rarityTier: 4,
     buildingRole: 'hunters_lodge',
     interactionPurpose: 'apex_hunt_board_and_tannery',
@@ -664,11 +695,11 @@ const IRONVEIN_AND_FROSTGATE_SPECS = [
     massingTopology: 'courtyard_compound',
     anchorLabelZh: '北境驯马兽栏',
     stories: 2,
-    sx: 58, sy: 42, sz: 52,
+    sx: 116, sy: 84, sz: 104,
     doorClearWidthM: 2.75,
     doorClearHeightM: 3.5,
     declaredPrimitives: 250,
-    declaredVertices: 20500,
+    declaredVertices: 18000,
     rarityTier: 3,
     buildingRole: 'mount_stables',
     interactionPurpose: 'frostmane_mount_breeding_saddlery',
@@ -687,11 +718,11 @@ const IRONVEIN_AND_FROSTGATE_SPECS = [
     massingTopology: 'jettied_upper',
     anchorLabelZh: '远征军需仓库',
     stories: 2,
-    sx: 56, sy: 46, sz: 52,
+    sx: 112, sy: 92, sz: 104,
     doorClearWidthM: 2.75,
     doorClearHeightM: 3.5,
     declaredPrimitives: 260,
-    declaredVertices: 21500,
+    declaredVertices: 18000,
     rarityTier: 3,
     buildingRole: 'expedition_armory',
     interactionPurpose: 'winter_quartermaster_outfitting',

@@ -467,6 +467,7 @@ export function createCivicLandmarkDescriptor(spec) {
     nameEn: spec.nameEn,
     lore: spec.lore,
     category: spec.category,
+    craftTier: 'v2_sculpted',
     domain: 'buildings_civic',
     baseClass: spec.baseClass,
     tags: Object.freeze([...spec.tags]),

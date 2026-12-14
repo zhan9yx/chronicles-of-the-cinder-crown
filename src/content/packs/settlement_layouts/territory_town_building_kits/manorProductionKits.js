@@ -1,6 +1,7 @@
 /**
  * @file src/content/packs/settlement_layouts/territory_town_building_kits/manorProductionKits.js
- * 18 Tier 1-to-3 modular territory buildings covering Lines 1-6:
+ * 18 V2-sculpted (0.10m micro-voxel, zero speckle noise, 26-neighbor Baked AO) Tier 1-to-3
+ * modular territory buildings covering Lines 1-6:
  * - Lord Manor (T1-T3), Granary Barn (T1-T3), Lumber Mill (T1-T3),
  *   Stone Quarry (T1-T3), Town Tavern (T1-T3), Adventurer Branch (T1-T3).
  *
@@ -21,53 +22,68 @@ import {
   stampTieredWindowsZ,
   stampTieredWindowsX,
   stampTieredPitchedRoof,
+  stampHeraldicBanner,
+  stampCarvedBalcony,
   stampYardAndIvyDetails,
   createTerritoryKitDescriptor,
 } from './townVoxelEngine.js';
 
 /**
- * Shared baseline compositor for a single/multi-story main hall + optional side wing + 4-side windows + yard details.
+ * Shared V2 0.10m architectural compositor for a single/multi-story main hall + optional side wing +
+ * 2-voxel-deep 4-side recessed windows + tier-authentic portal (`sculptArchway` on T3) + yard life props.
  */
 function sculptStandardHallWithWing(vol, pal, cfg) {
   const bVy = TOWN_FOUNDATION_VOXELS;
+  const wallThick = cfg.wallThick ?? 3;
   stampTieredFoundationSkirt(vol, cfg.px0, cfg.pz0, cfg.px1, cfg.pz1, pal);
 
   stampTieredBuildingShell(vol, cfg.x0, bVy, cfg.z0, cfg.x1, bVy + cfg.wallH, cfg.z1, pal, {
-    wallThick: 2,
+    wallThick,
     useHalfTimber: cfg.useHalfTimber,
     floorSlabVys: cfg.slabs || [],
   });
   stampTieredPitchedRoof(vol, cfg.x0, cfg.z0, cfg.x1, cfg.z1, bVy + cfg.wallH + 1, pal, {
     ridgeAlongZ: Boolean(cfg.ridgeAlongZ),
-    pitchRatio: cfg.pitchRatio ?? 0.72,
+    pitchRatio: cfg.pitchRatio,
+    chimney: cfg.chimney !== false,
   });
 
   if (cfg.wing) {
     const w = cfg.wing;
     stampTieredBuildingShell(vol, w.x0, bVy, w.z0, w.x1, bVy + w.wallH, w.z1, pal, {
-      wallThick: 2,
+      wallThick,
       useHalfTimber: w.useHalfTimber ?? cfg.useHalfTimber,
       floorSlabVys: w.slabs || [],
     });
     stampTieredPitchedRoof(vol, w.x0, w.z0, w.x1, w.z1, bVy + w.wallH + 1, pal, {
       ridgeAlongZ: Boolean(w.ridgeAlongZ),
-      pitchRatio: 0.68,
+      pitchRatio: w.pitchRatio ?? 0.66,
       chimney: false,
+      dormer: false,
     });
   }
 
-  const doorX = cfg.doorX ?? ((cfg.x0 + cfg.x1) >> 1);
-  const doorSpan = cfg.doorSpan ?? 4;
-  carveTieredPortal(vol, '+z', cfg.z1, 2, doorX, bVy, doorSpan, cfg.doorH ?? 11, pal);
+  const doorX = cfg.doorX ?? Math.round((cfg.x0 + cfg.x1) * 0.5);
+  const doorSpan = cfg.doorSpan ?? (pal.tier === 3 ? 11 : 9);
+  const doorH = cfg.doorH ?? (pal.tier === 3 ? 25 : 22);
+  carveTieredPortal(vol, '+z', cfg.z1, wallThick, doorX, bVy, doorSpan, doorH, pal);
 
-  if (cfg.winFrontX) stampTieredWindowsZ(vol, cfg.z1, cfg.winFrontX, bVy + 3, bVy + 7, pal, 1, 1);
-  if (cfg.winBackX) stampTieredWindowsZ(vol, cfg.z0, cfg.winBackX, bVy + 3, bVy + 7, pal, -1, 1);
-  if (cfg.winWestZ) stampTieredWindowsX(vol, cfg.x0, cfg.winWestZ, bVy + 3, bVy + 7, pal, -1, 1);
-  if (cfg.winEastZ) stampTieredWindowsX(vol, cfg.x1, cfg.winEastZ, bVy + 3, bVy + 7, pal, 1, 1);
+  const wLow0 = bVy + 8;
+  const wLow1 = pal.tier === 1 ? bVy + 13 : bVy + 14;
+  const wHalf = pal.tier >= 2 ? 2 : 1;
+  if (cfg.winFrontX) stampTieredWindowsZ(vol, cfg.z1, cfg.winFrontX, wLow0, wLow1, pal, 1, wHalf);
+  if (cfg.winBackX) stampTieredWindowsZ(vol, cfg.z0, cfg.winBackX.slice(0, pal.tier === 1 ? 1 : 2), wLow0, wLow1, pal, -1, 1);
+  if (cfg.winWestZ) stampTieredWindowsX(vol, cfg.x0, cfg.winWestZ.slice(0, 1), wLow0, wLow1, pal, -1, 1);
+  if (cfg.winEastZ) stampTieredWindowsX(vol, cfg.x1, cfg.winEastZ.slice(0, 1), wLow0, wLow1, pal, 1, 1);
 
-  if (cfg.upperWinFrontX && cfg.wallH >= 17) {
-    stampTieredWindowsZ(vol, cfg.z1, cfg.upperWinFrontX, bVy + 13, bVy + 16, pal, 1, 1);
-    if (cfg.winBackX) stampTieredWindowsZ(vol, cfg.z0, cfg.winBackX, bVy + 13, bVy + 16, pal, -1, 1);
+  if (cfg.upperWinFrontX && cfg.wallH >= 36) {
+    const u0 = bVy + 26;
+    const u1 = bVy + 32;
+    stampTieredWindowsZ(vol, cfg.z1, cfg.upperWinFrontX.slice(0, 2), u0, u1, pal, 1, 2);
+    if (cfg.winBackX) stampTieredWindowsZ(vol, cfg.z0, cfg.winBackX.slice(0, 1), u0, u1, pal, -1, 1);
+  }
+  if (cfg.topWinFrontX && cfg.wallH >= 52) {
+    stampTieredWindowsZ(vol, cfg.z1, cfg.topWinFrontX.slice(0, 1), bVy + 42, bVy + 47, pal, 1, 2);
   }
 
   stampYardAndIvyDetails(vol, cfg.px0, cfg.pz0, cfg.px1, cfg.pz1, pal, doorX, doorSpan);
@@ -80,78 +96,85 @@ function sculptStandardHallWithWing(vol, pal, cfg) {
 function sculptLordManorT1(vol, pal) {
   const bVy = TOWN_FOUNDATION_VOXELS;
   sculptStandardHallWithWing(vol, pal, {
-    px0: 5, pz0: 5, px1: 28, pz1: 24,
-    x0: 6, z0: 6, x1: 27, z1: 21,
-    wallH: 10,
-    doorX: 16,
-    winFrontX: [9, 24],
-    winBackX: [10, 17, 23],
-    winWestZ: [10, 17],
-    winEastZ: [10, 17],
+    px0: 10, pz0: 10, px1: 64, pz1: 54,
+    x0: 13, z0: 13, x1: 61, z1: 46,
+    wallH: 25,
+    doorX: 37,
+    doorSpan: 9,
+    winFrontX: [21, 53],
+    winBackX: [21, 37, 53],
+    winWestZ: [22, 36],
+    winEastZ: [22, 36],
   });
-  // Front timber veranda posts & lord pennant mast
-  for (const vx of [8, 12, 20, 25]) {
-    vol.box(vx, bVy, 23, vx, bVy + 8, 23, pal.timberDark);
+  // Front peeled-log veranda colonnade & overhanging thatch porch roof + pioneer pennant mast
+  for (const vx of [16, 25, 49, 58]) {
+    vol.box(vx, bVy, 51, vx + 1, bVy + 18, 52, pal.timberDark);
   }
-  vol.box(7, bVy + 8, 21, 26, bVy + 9, 24, pal.roofAlt);
-  vol.box(26, bVy, 23, 26, bVy + 14, 23, pal.timberDark);
-  vol.box(27, bVy + 11, 23, 28, bVy + 13, 23, pal.awningA);
+  vol.box(14, bVy + 18, 46, 60, bVy + 20, 53, pal.roofAlt);
+  vol.box(59, bVy, 52, 60, bVy + 34, 53, pal.timberDark);
+  stampHeraldicBanner(vol, { x: 59, yTop: bVy + 33, z: 53, width: 4, height: 9, facing: '+z', pal });
 }
 
 function sculptLordManorT2(vol, pal) {
   const bVy = TOWN_FOUNDATION_VOXELS;
   sculptStandardHallWithWing(vol, pal, {
-    px0: 5, pz0: 5, px1: 36, pz1: 30,
-    x0: 6, z0: 7, x1: 28, z1: 27,
-    wallH: 18,
-    slabs: [bVy + 10],
-    wing: { x0: 27, z0: 10, x1: 35, z1: 25, wallH: 11, ridgeAlongZ: true },
-    doorX: 17,
-    winFrontX: [10, 24],
-    upperWinFrontX: [10, 17, 24],
-    winBackX: [11, 18, 24],
-    winWestZ: [12, 21],
-    winEastZ: [14, 21],
+    px0: 10, pz0: 10, px1: 82, pz1: 66,
+    x0: 13, z0: 14, x1: 63, z1: 57,
+    wallH: 40,
+    slabs: [bVy + 21],
+    wing: { x0: 61, z0: 20, x1: 79, z1: 52, wallH: 25, ridgeAlongZ: true },
+    doorX: 38,
+    doorSpan: 9,
+    winFrontX: [21, 55],
+    upperWinFrontX: [21, 55],
+    winBackX: [21, 38, 55],
+    winWestZ: [24, 45],
+    winEastZ: [28, 44],
   });
-  // 2F cantilevered watch balcony over front portal
-  vol.box(13, bVy + 10, 28, 21, bVy + 10, 30, pal.timberLight);
-  vol.box(13, bVy + 11, 30, 21, bVy + 12, 30, pal.timberDark);
+  // 2F cantilevered watch balcony over manor portal
+  stampCarvedBalcony(vol, 29, 47, bVy + 22, 57, 1, pal);
 }
 
 function sculptLordManorT3(vol, pal) {
   const bVy = TOWN_FOUNDATION_VOXELS;
   sculptStandardHallWithWing(vol, pal, {
-    px0: 5, pz0: 5, px1: 50, pz1: 40,
-    x0: 13, z0: 7, x1: 42, z1: 32,
-    wallH: 25,
+    px0: 10, pz0: 10, px1: 110, pz1: 86,
+    x0: 28, z0: 15, x1: 90, z1: 68,
+    wallH: 55,
     useHalfTimber: false,
-    slabs: [bVy + 10, bVy + 19],
-    wing: { x0: 5, z0: 11, x1: 14, z1: 30, wallH: 17, useHalfTimber: false, slabs: [bVy + 10], ridgeAlongZ: true },
-    doorX: 27,
-    doorSpan: 5,
-    doorH: 12,
-    winFrontX: [18, 37],
-    upperWinFrontX: [18, 27, 37],
-    winBackX: [18, 27, 37],
-    winWestZ: [15, 25],
-    winEastZ: [15, 25],
+    slabs: [bVy + 20, bVy + 38],
+    wing: { x0: 12, z0: 22, x1: 30, z1: 62, wallH: 38, useHalfTimber: false, slabs: [bVy + 20], ridgeAlongZ: true },
+    doorX: 59,
+    doorSpan: 12,
+    doorH: 27,
+    winFrontX: [38, 80],
+    upperWinFrontX: [38, 80],
+    topWinFrontX: [46, 72],
+    winBackX: [38, 59, 80],
+    winWestZ: [32, 50],
+    winEastZ: [32, 50],
   });
-  // East 3-story crenellated guard turret & forecourt carved stone fountain
-  stampTieredBuildingShell(vol, 41, bVy, 11, 50, bVy + 29, 28, pal, {
-    wallThick: 2,
+  // East 3-story crenellated granite guard turret with pyramidal copper-crested spire
+  stampTieredBuildingShell(vol, 88, bVy, 22, 108, bVy + 62, 60, pal, {
+    wallThick: 3,
     useHalfTimber: false,
-    floorSlabVys: [bVy + 10, bVy + 19],
+    floorSlabVys: [bVy + 20, bVy + 38],
   });
-  for (let vx = 41; vx <= 50; vx += 2) {
-    vol.set(vx, bVy + 30, 11, pal.wallQuoin);
-    vol.set(vx, bVy + 30, 28, pal.wallQuoin);
+  for (let vx = 89; vx <= 105; vx += 7) {
+    vol.box(vx, bVy + 63, 22, vx + 2, bVy + 65, 24, pal.wallQuoin);
+    vol.box(vx, bVy + 63, 58, vx + 2, bVy + 65, 60, pal.wallQuoin);
   }
-  stampTieredPitchedRoof(vol, 42, 12, 49, 27, bVy + 30, pal, { ridgeAlongZ: true, chimney: false });
+  stampTieredPitchedRoof(vol, 90, 24, 106, 58, bVy + 63, pal, { ridgeAlongZ: true, chimney: false, dormer: false });
 
-  // Forecourt stone fountain basin (strictly west of main door clearance)
-  vol.box(16, bVy, 35, 20, bVy + 1, 39, pal.plinthTrim);
-  vol.box(17, bVy + 1, 36, 19, bVy + 1, 38, pal.waterGlow, MAT_EMISSIVE);
-  vol.box(18, bVy + 1, 37, 18, bVy + 3, 37, pal.metalBronze, MAT_METAL);
+  // Carved 2F council balcony & twin 1-voxel-thin heraldic banners (`sculptThinMembrane`)
+  stampCarvedBalcony(vol, 49, 69, bVy + 39, 68, 1, pal);
+  stampHeraldicBanner(vol, { x: 42, yTop: bVy + 36, z: 68, width: 5, height: 12, facing: '+z', pal });
+  stampHeraldicBanner(vol, { x: 72, yTop: bVy + 36, z: 68, width: 5, height: 12, facing: '+z', pal });
+
+  // Forecourt carved stone fountain with glowing water & bronze finial (west of portal corridor)
+  vol.box(33, bVy, 73, 43, bVy + 3, 82, pal.plinthTrim);
+  vol.box(35, bVy + 3, 75, 41, bVy + 3, 80, pal.waterGlow, MAT_EMISSIVE);
+  vol.box(37, bVy + 3, 77, 39, bVy + 8, 78, pal.metalBronze, MAT_METAL);
 }
 
 /* ============================================================================
@@ -161,70 +184,79 @@ function sculptLordManorT3(vol, pal) {
 function sculptGranaryT1(vol, pal) {
   const bVy = TOWN_FOUNDATION_VOXELS;
   sculptStandardHallWithWing(vol, pal, {
-    px0: 5, pz0: 5, px1: 24, pz1: 22,
-    x0: 6, z0: 6, x1: 23, z1: 20,
-    wallH: 9,
-    doorX: 14,
-    winFrontX: [8, 20],
-    winBackX: [9, 15, 20],
-    winWestZ: [10, 16],
-    winEastZ: [10, 16],
+    px0: 10, pz0: 10, px1: 58, pz1: 50,
+    x0: 13, z0: 13, x1: 55, z1: 44,
+    wallH: 23,
+    doorX: 34,
+    doorSpan: 9,
+    winFrontX: [20, 48],
+    winBackX: [21, 34, 47],
+    winWestZ: [21, 35],
+    winEastZ: [21, 35],
   });
-  // Golden grain sack stack & timber unloading ramp beside door
-  vol.box(6, bVy, 21, 9, bVy + 2, 22, pal.awningB);
-  vol.set(7, bVy + 3, 21, pal.roofWeather);
+  // Damp-proof stone corner piers, timber unloading ramp & stacked golden grain sacks
+  vol.box(14, bVy, 45, 22, bVy + 5, 49, pal.awningB);
+  vol.box(16, bVy + 6, 46, 20, bVy + 8, 48, pal.roofWeather);
+  vol.box(29, bVy, 45, 39, bVy + 1, 49, pal.timberLight);
 }
 
 function sculptGranaryT2(vol, pal) {
   const bVy = TOWN_FOUNDATION_VOXELS;
-  stampTieredFoundationSkirt(vol, 5, 5, 32, 26, pal);
-  // Twin side-by-side brick-and-stone granary bays
-  for (const [bx0, bx1] of [[6, 18], [19, 31]]) {
-    stampTieredBuildingShell(vol, bx0, bVy, 7, bx1, bVy + 15, 23, pal, {
-      wallThick: 2,
-      floorSlabVys: [bVy + 9],
+  stampTieredFoundationSkirt(vol, 10, 10, 76, 58, pal);
+  // Twin side-by-side cut-stone & half-timber granary bays with twin full pitched roofs
+  for (const [bx0, bx1] of [[13, 43], [43, 73]]) {
+    stampTieredBuildingShell(vol, bx0, bVy, 14, bx1, bVy + 36, 51, pal, {
+      wallThick: 3,
+      floorSlabVys: [bVy + 20],
     });
-    stampTieredPitchedRoof(vol, bx0, 7, bx1, 23, bVy + 16, pal, {
+    stampTieredPitchedRoof(vol, bx0, 14, bx1, 51, bVy + 37, pal, {
       ridgeAlongZ: true,
-      chimney: bx0 === 6,
+      chimney: bx0 === 13,
+      dormer: false,
     });
   }
-  carveTieredPortal(vol, '+z', 23, 2, 18, bVy, 4, 11, pal);
-  stampTieredWindowsZ(vol, 23, [10, 27], bVy + 4, bVy + 7, pal, 1, 1);
-  stampTieredWindowsZ(vol, 23, [12, 25], bVy + 11, bVy + 14, pal, 1, 1);
-  stampTieredWindowsZ(vol, 7, [11, 25], bVy + 4, bVy + 13, pal, -1, 1);
-  stampTieredWindowsX(vol, 6, [11, 19], bVy + 4, bVy + 12, pal, -1, 1);
-  stampTieredWindowsX(vol, 31, [11, 19], bVy + 4, bVy + 12, pal, 1, 1);
-  // Overhead hayloft hoist beam & pulley
-  vol.box(12, bVy + 15, 23, 12, bVy + 16, 26, pal.timberDark);
-  vol.set(12, bVy + 14, 26, pal.metalIron, MAT_METAL);
-  stampYardAndIvyDetails(vol, 5, 5, 32, 26, pal, 18, 4);
+  carveTieredPortal(vol, '+z', 51, 3, 43, bVy, 9, 22, pal);
+  stampTieredWindowsZ(vol, 51, [24, 62], bVy + 8, bVy + 15, pal, 1, 2);
+  stampTieredWindowsZ(vol, 51, [26, 60], bVy + 25, bVy + 32, pal, 1, 2);
+  stampTieredWindowsZ(vol, 14, [26, 60], bVy + 10, bVy + 28, pal, -1, 2);
+  stampTieredWindowsX(vol, 13, [24, 40], bVy + 10, bVy + 28, pal, -1, 2);
+  stampTieredWindowsX(vol, 73, [24, 40], bVy + 10, bVy + 28, pal, 1, 2);
+
+  // Overhead 2F hayloft hoist beam & forged iron pulley + rat-guard stone grain trough
+  vol.box(26, bVy + 33, 50, 29, bVy + 35, 57, pal.timberDark);
+  vol.box(27, bVy + 28, 55, 28, bVy + 33, 56, pal.metalIron, MAT_METAL);
+  vol.box(55, bVy, 52, 68, bVy + 3, 56, pal.plinthTrim);
+  stampYardAndIvyDetails(vol, 10, 10, 76, 58, pal, 43, 9);
 }
 
 function sculptGranaryT3(vol, pal) {
   const bVy = TOWN_FOUNDATION_VOXELS;
   sculptStandardHallWithWing(vol, pal, {
-    px0: 5, pz0: 5, px1: 40, pz1: 32,
-    x0: 6, z0: 7, x1: 39, z1: 28,
-    wallH: 20,
+    px0: 10, pz0: 10, px1: 94, pz1: 72,
+    x0: 14, z0: 15, x1: 90, z1: 62,
+    wallH: 46,
     useHalfTimber: false,
-    slabs: [bVy + 11],
-    doorX: 22,
-    doorSpan: 5,
-    winFrontX: [11, 34],
-    upperWinFrontX: [11, 22, 34],
-    winBackX: [11, 22, 34],
-    winWestZ: [12, 22],
-    winEastZ: [12, 22],
+    slabs: [bVy + 23],
+    doorX: 52,
+    doorSpan: 11,
+    doorH: 25,
+    winFrontX: [26, 78],
+    upperWinFrontX: [26, 78],
+    winBackX: [26, 52, 78],
+    winWestZ: [26, 48],
+    winEastZ: [26, 48],
   });
-  // Stone buttress piers & three rooftop bronze ventilation cupolas
-  for (const bx of [10, 18, 27, 35]) {
-    vol.box(bx, bVy, 6, bx + 1, bVy + 16, 6, pal.wallQuoin);
+  // Heavy granite buttress piers & three rooftop bronze-domed ventilation cupolas + banners
+  for (const bx of [22, 38, 66, 82]) {
+    vol.box(bx, bVy, 12, bx + 2, bVy + 36, 14, pal.wallQuoin);
+    vol.box(bx, bVy, 63, bx + 2, bVy + 20, 64, pal.wallQuoin);
   }
-  for (const vx of [14, 22, 30]) {
-    vol.box(vx - 1, bVy + 28, 16, vx + 1, bVy + 31, 18, pal.wallQuoin);
-    vol.box(vx - 2, bVy + 31, 15, vx + 2, bVy + 32, 19, pal.metalBronze, MAT_METAL);
+  for (const vx of [34, 52, 70]) {
+    vol.box(vx - 3, bVy + 60, 35, vx + 3, bVy + 69, 41, pal.wallQuoin);
+    vol.box(vx - 4, bVy + 69, 34, vx + 4, bVy + 72, 42, pal.metalBronze, MAT_METAL);
   }
+  stampHeraldicBanner(vol, { x: 36, yTop: bVy + 34, z: 62, width: 4, height: 11, facing: '+z', pal });
+  stampHeraldicBanner(vol, { x: 65, yTop: bVy + 34, z: 62, width: 4, height: 11, facing: '+z', pal });
 }
 
 /* ============================================================================
@@ -234,46 +266,53 @@ function sculptGranaryT3(vol, pal) {
 function sculptLumberT1(vol, pal) {
   const bVy = TOWN_FOUNDATION_VOXELS;
   sculptStandardHallWithWing(vol, pal, {
-    px0: 5, pz0: 5, px1: 26, pz1: 22,
-    x0: 6, z0: 6, x1: 20, z1: 20,
-    wallH: 9,
-    doorX: 13,
-    winFrontX: [8],
-    winBackX: [10, 16],
-    winWestZ: [10, 16],
-    winEastZ: [13],
+    px0: 10, pz0: 10, px1: 62, pz1: 50,
+    x0: 13, z0: 13, x1: 46, z1: 44,
+    wallH: 23,
+    doorX: 29,
+    doorSpan: 9,
+    winFrontX: [18],
+    winBackX: [21, 38],
+    winWestZ: [21, 35],
+    winEastZ: [28],
   });
-  // Open timber saw-shed canopy on East side + stacked raw logs & sawhorse
-  vol.box(21, bVy, 8, 25, bVy + 8, 19, 0);
-  for (const pz of [8, 19]) vol.box(25, bVy, pz, 25, bVy + 7, pz, pal.timberDark);
-  vol.box(20, bVy + 8, 7, 26, bVy + 9, 20, pal.roofMain);
-  vol.box(22, bVy, 10, 24, bVy + 2, 17, pal.timberLight);
-  vol.box(22, bVy + 2, 13, 24, bVy + 3, 14, pal.metalIron, MAT_METAL);
+  // Open-sided timber saw-shed canopy on East yard + stacked raw bark logs & iron crosscut saw
+  for (const pz of [16, 41]) {
+    vol.box(58, bVy, pz, 59, bVy + 18, pz + 1, pal.timberDark);
+  }
+  vol.box(46, bVy + 18, 14, 61, bVy + 20, 43, pal.roofMain);
+  vol.box(49, bVy, 20, 56, bVy + 5, 37, pal.timberLight);
+  vol.box(50, bVy + 6, 27, 57, bVy + 8, 29, pal.metalIron, MAT_METAL);
 }
 
 function sculptLumberT2(vol, pal) {
   const bVy = TOWN_FOUNDATION_VOXELS;
   sculptStandardHallWithWing(vol, pal, {
-    px0: 5, pz0: 5, px1: 34, pz1: 28,
-    x0: 11, z0: 7, x1: 33, z1: 25,
-    wallH: 15,
-    slabs: [bVy + 9],
-    doorX: 22,
-    winFrontX: [14, 30],
-    upperWinFrontX: [15, 29],
-    winBackX: [15, 22, 29],
-    winWestZ: [11, 21],
-    winEastZ: [11, 21],
+    px0: 10, pz0: 10, px1: 80, pz1: 62,
+    x0: 23, z0: 14, x1: 77, z1: 54,
+    wallH: 37,
+    slabs: [bVy + 20],
+    doorX: 50,
+    doorSpan: 9,
+    winFrontX: [32, 68],
+    upperWinFrontX: [34, 66],
+    winBackX: [33, 50, 67],
+    winWestZ: [24, 44],
+    winEastZ: [24, 44],
   });
-  // West stone water-flume channel + glowing stream + stepped octagonal timber waterwheel (x=6..9)
-  vol.box(5, bVy - 1, 7, 9, bVy + 1, 25, pal.plinthA);
-  vol.box(6, bVy, 7, 8, bVy, 25, pal.waterGlow, MAT_EMISSIVE);
-  vol.box(7, bVy + 5, 15, 11, bVy + 6, 16, pal.metalIron, MAT_METAL);
-  for (let dy = -4; dy <= 4; dy += 1) {
-    for (let dz = -4; dz <= 4; dz += 1) {
-      const m = Math.abs(dy) + Math.abs(dz);
-      if (m >= 4 && m <= 6) {
-        vol.set(7, bVy + 5 + dy, 15 + dz, pal.timberDark);
+  // West stone headrace flume + glowing stream + spoked octagonal timber paddle waterwheel (x=13..19)
+  vol.box(11, bVy - 1, 14, 21, bVy + 4, 54, pal.plinthA);
+  vol.box(13, bVy + 2, 16, 19, bVy + 4, 52, pal.waterGlow, MAT_EMISSIVE);
+  vol.box(14, bVy + 13, 33, 24, bVy + 15, 35, pal.metalIron, MAT_METAL);
+  for (let dy = -9; dy <= 9; dy += 1) {
+    for (let dz = -9; dz <= 9; dz += 1) {
+      const ady = Math.abs(dy);
+      const adz = Math.abs(dz);
+      if (ady > 9 || adz > 9 || (ady > 6 && adz > 6)) continue;
+      const isRim = ady >= 7 || adz >= 7 || (ady + adz >= 11);
+      const isSpoke = ady <= 1 || adz <= 1;
+      if (isRim || isSpoke) {
+        vol.box(15, bVy + 14 + dy, 34 + dz, 17, bVy + 14 + dy, 34 + dz, isRim ? pal.timberDark : pal.timberLight);
       }
     }
   }
@@ -282,25 +321,30 @@ function sculptLumberT2(vol, pal) {
 function sculptLumberT3(vol, pal) {
   const bVy = TOWN_FOUNDATION_VOXELS;
   sculptStandardHallWithWing(vol, pal, {
-    px0: 5, pz0: 5, px1: 42, pz1: 32,
-    x0: 6, z0: 7, x1: 33, z1: 28,
-    wallH: 20,
+    px0: 10, pz0: 10, px1: 98, pz1: 72,
+    x0: 14, z0: 15, x1: 76, z1: 62,
+    wallH: 46,
     useHalfTimber: false,
-    slabs: [bVy + 10],
-    wing: { x0: 33, z0: 9, x1: 41, z1: 25, wallH: 13, useHalfTimber: true, ridgeAlongZ: true },
-    doorX: 19,
-    doorSpan: 5,
-    winFrontX: [10, 29],
-    upperWinFrontX: [10, 19, 29],
-    winBackX: [10, 19, 29],
-    winWestZ: [12, 22],
-    winEastZ: [12, 22],
+    slabs: [bVy + 22],
+    wing: { x0: 74, z0: 18, x1: 95, z1: 54, wallH: 30, useHalfTimber: true, ridgeAlongZ: true },
+    doorX: 45,
+    doorSpan: 11,
+    doorH: 25,
+    winFrontX: [24, 66],
+    upperWinFrontX: [24, 66],
+    winBackX: [24, 45, 66],
+    winWestZ: [26, 48],
+    winEastZ: [26, 46],
   });
-  // Tall red-brick wood-seasoning kiln chimney & bronze-geared timber jib crane on East yard
-  vol.box(38, bVy, 9, 40, bVy + 26, 11, pal.chimneyBrick);
-  vol.set(39, bVy + 26, 10, pal.hearthGlow, MAT_EMISSIVE);
-  vol.box(37, bVy, 27, 38, bVy + 16, 28, pal.timberDark);
-  vol.box(34, bVy + 15, 27, 41, bVy + 16, 28, pal.metalBronze, MAT_METAL);
+  // Tall red-brick wood-seasoning kiln chimney with glowing firebox & bronze-geared timber jib crane
+  vol.box(85, bVy, 18, 92, bVy + 60, 25, pal.chimneyBrick);
+  vol.box(84, bVy + 59, 17, 93, bVy + 61, 26, pal.plinthTrim);
+  vol.box(87, bVy + 3, 25, 90, bVy + 7, 26, pal.hearthGlow, MAT_EMISSIVE);
+  vol.box(83, bVy, 57, 86, bVy + 38, 60, pal.timberDark);
+  vol.box(76, bVy + 36, 57, 94, bVy + 38, 60, pal.metalBronze, MAT_METAL);
+  vol.box(91, bVy + 24, 58, 92, bVy + 36, 59, pal.metalIron, MAT_METAL);
+  vol.box(88, bVy + 21, 56, 95, bVy + 24, 61, pal.timberLight);
+  stampHeraldicBanner(vol, { x: 29, yTop: bVy + 34, z: 62, width: 4, height: 11, facing: '+z', pal });
 }
 
 /* ============================================================================
@@ -310,67 +354,72 @@ function sculptLumberT3(vol, pal) {
 function sculptQuarryT1(vol, pal) {
   const bVy = TOWN_FOUNDATION_VOXELS;
   sculptStandardHallWithWing(vol, pal, {
-    px0: 5, pz0: 5, px1: 26, pz1: 22,
-    x0: 6, z0: 6, x1: 21, z1: 19,
-    wallH: 9,
-    doorX: 13,
-    winFrontX: [8, 19],
-    winBackX: [9, 17],
-    winWestZ: [10, 15],
-    winEastZ: [12],
+    px0: 10, pz0: 10, px1: 62, pz1: 50,
+    x0: 13, z0: 13, x1: 48, z1: 43,
+    wallH: 23,
+    doorX: 30,
+    doorSpan: 9,
+    winFrontX: [18, 42],
+    winBackX: [20, 40],
+    winWestZ: [21, 35],
+    winEastZ: [28],
   });
-  // Stepped quarry rock bench & rough-hewn ashlar blocks on East side
-  vol.box(22, bVy, 7, 25, bVy + 4, 15, pal.plinthA);
-  vol.box(22, bVy, 17, 24, bVy + 2, 19, pal.wallQuoin);
-  vol.box(23, bVy + 2, 18, 25, bVy + 4, 18, pal.metalIron, MAT_METAL);
+  // Stepped quarry rock bench, rough-hewn masonry blocks & iron pry-bars on East yard
+  vol.box(49, bVy, 15, 59, bVy + 10, 32, pal.plinthA);
+  vol.box(52, bVy + 11, 17, 59, bVy + 16, 28, pal.plinthB);
+  vol.box(50, bVy, 35, 56, bVy + 5, 42, pal.wallQuoin);
+  vol.box(53, bVy + 6, 38, 58, bVy + 10, 39, pal.metalIron, MAT_METAL);
 }
 
 function sculptQuarryT2(vol, pal) {
   const bVy = TOWN_FOUNDATION_VOXELS;
   sculptStandardHallWithWing(vol, pal, {
-    px0: 5, pz0: 5, px1: 34, pz1: 28,
-    x0: 6, z0: 7, x1: 26, z1: 24,
-    wallH: 15,
-    slabs: [bVy + 9],
-    doorX: 16,
-    winFrontX: [9, 23],
-    upperWinFrontX: [10, 22],
-    winBackX: [10, 16, 22],
-    winWestZ: [11, 19],
-    winEastZ: [11, 19],
+    px0: 10, pz0: 10, px1: 80, pz1: 62,
+    x0: 13, z0: 14, x1: 60, z1: 53,
+    wallH: 37,
+    slabs: [bVy + 20],
+    doorX: 36,
+    doorSpan: 9,
+    winFrontX: [21, 52],
+    upperWinFrontX: [22, 50],
+    winBackX: [22, 36, 50],
+    winWestZ: [24, 42],
+    winEastZ: [24, 42],
   });
-  // East A-frame heavy timber hoist pulley & iron rail flatbed with dressed stone block
-  vol.box(28, bVy, 10, 28, bVy + 13, 10, pal.timberDark);
-  vol.box(28, bVy, 20, 28, bVy + 13, 20, pal.timberDark);
-  vol.box(27, bVy + 13, 9, 32, bVy + 14, 21, pal.timberDark);
-  vol.box(30, bVy + 8, 15, 30, bVy + 13, 15, pal.metalIron, MAT_METAL);
-  vol.box(29, bVy + 5, 14, 31, bVy + 7, 16, pal.wallPrimary);
-  vol.box(28, bVy, 8, 32, bVy, 23, pal.metalIron, MAT_METAL);
+  // East heavy timber A-frame stone-hoist derrick & iron rail flatbed carrying dressed ashlar block
+  vol.box(64, bVy, 21, 66, bVy + 30, 23, pal.timberDark);
+  vol.box(64, bVy, 44, 66, bVy + 30, 46, pal.timberDark);
+  vol.box(62, bVy + 30, 19, 76, bVy + 32, 48, pal.timberDark);
+  vol.box(70, bVy + 17, 33, 71, bVy + 30, 34, pal.metalIron, MAT_METAL);
+  vol.box(67, bVy + 11, 30, 74, bVy + 17, 37, pal.wallPrimary);
+  vol.box(65, bVy, 17, 75, bVy + 1, 50, pal.metalIron, MAT_METAL);
 }
 
 function sculptQuarryT3(vol, pal) {
   const bVy = TOWN_FOUNDATION_VOXELS;
   sculptStandardHallWithWing(vol, pal, {
-    px0: 5, pz0: 5, px1: 42, pz1: 34,
-    x0: 6, z0: 7, x1: 31, z1: 28,
-    wallH: 20,
+    px0: 10, pz0: 10, px1: 98, pz1: 74,
+    x0: 14, z0: 15, x1: 72, z1: 62,
+    wallH: 46,
     useHalfTimber: false,
-    slabs: [bVy + 10],
-    wing: { x0: 31, z0: 8, x1: 41, z1: 20, wallH: 13, useHalfTimber: false, ridgeAlongZ: true },
-    doorX: 18,
-    doorSpan: 5,
-    winFrontX: [10, 27],
-    upperWinFrontX: [10, 18, 27],
-    winBackX: [10, 18, 27],
-    winWestZ: [12, 22],
-    winEastZ: [24],
+    slabs: [bVy + 22],
+    wing: { x0: 70, z0: 17, x1: 95, z1: 44, wallH: 30, useHalfTimber: false, ridgeAlongZ: true },
+    doorX: 43,
+    doorSpan: 11,
+    doorH: 25,
+    winFrontX: [24, 62],
+    upperWinFrontX: [24, 62],
+    winBackX: [24, 43, 62],
+    winWestZ: [26, 48],
+    winEastZ: [53],
   });
-  // Overhead gantry bronze-pulley crane & water-polishing trough in South-East yard
-  vol.box(33, bVy, 22, 33, bVy + 15, 22, pal.timberDark);
-  vol.box(40, bVy, 22, 40, bVy + 15, 22, pal.timberDark);
-  vol.box(32, bVy + 15, 21, 41, bVy + 16, 23, pal.metalBronze, MAT_METAL);
-  vol.box(34, bVy, 25, 39, bVy + 2, 28, pal.plinthTrim);
-  vol.box(35, bVy + 2, 26, 38, bVy + 2, 27, pal.waterGlow, MAT_EMISSIVE);
+  // Overhead bronze-pulley gantry crane & glowing water stone-polishing trough in South-East courtyard
+  vol.box(76, bVy, 48, 78, bVy + 34, 50, pal.timberDark);
+  vol.box(92, bVy, 48, 94, bVy + 34, 50, pal.timberDark);
+  vol.box(74, bVy + 34, 47, 96, bVy + 37, 51, pal.metalBronze, MAT_METAL);
+  vol.box(78, bVy, 55, 92, bVy + 5, 63, pal.plinthTrim);
+  vol.box(80, bVy + 5, 57, 90, bVy + 5, 61, pal.waterGlow, MAT_EMISSIVE);
+  stampHeraldicBanner(vol, { x: 28, yTop: bVy + 34, z: 62, width: 4, height: 11, facing: '+z', pal });
 }
 
 /* ============================================================================
@@ -380,63 +429,70 @@ function sculptQuarryT3(vol, pal) {
 function sculptTavernT1(vol, pal) {
   const bVy = TOWN_FOUNDATION_VOXELS;
   sculptStandardHallWithWing(vol, pal, {
-    px0: 5, pz0: 5, px1: 26, pz1: 22,
-    x0: 6, z0: 6, x1: 25, z1: 19,
-    wallH: 9,
-    doorX: 15,
-    winFrontX: [9, 22],
-    winBackX: [9, 15, 22],
-    winWestZ: [10, 15],
-    winEastZ: [10, 15],
+    px0: 10, pz0: 10, px1: 62, pz1: 50,
+    x0: 13, z0: 13, x1: 59, z1: 43,
+    wallH: 23,
+    doorX: 36,
+    doorSpan: 9,
+    winFrontX: [21, 51],
+    winBackX: [21, 36, 51],
+    winWestZ: [21, 35],
+    winEastZ: [21, 35],
   });
-  // Roadside ale barrels & striped drinking canopy on front apron
-  vol.box(6, bVy, 20, 8, bVy + 2, 21, pal.timberLight);
-  vol.set(7, bVy + 1, 21, pal.metalIron, MAT_METAL);
+  // Roadside striped drinking canopy, coopered oak ale barrels & long wooden bench
+  vol.box(14, bVy + 16, 44, 26, bVy + 17, 48, pal.awningA);
+  vol.box(15, bVy, 45, 20, bVy + 5, 48, pal.timberLight);
+  vol.box(15, bVy + 2, 45, 20, bVy + 3, 48, pal.metalIron, MAT_METAL);
 }
 
 function sculptTavernT2(vol, pal) {
   const bVy = TOWN_FOUNDATION_VOXELS;
   sculptStandardHallWithWing(vol, pal, {
-    px0: 5, pz0: 5, px1: 34, pz1: 28,
-    x0: 8, z0: 7, x1: 33, z1: 25,
-    wallH: 17,
-    slabs: [bVy + 9],
-    doorX: 20,
-    winFrontX: [12, 29],
-    upperWinFrontX: [12, 20, 29],
-    winBackX: [12, 20, 29],
-    winWestZ: [12, 20],
-    winEastZ: [12, 20],
+    px0: 10, pz0: 10, px1: 80, pz1: 62,
+    x0: 18, z0: 14, x1: 77, z1: 54,
+    wallH: 40,
+    slabs: [bVy + 21],
+    doorX: 47,
+    doorSpan: 9,
+    winFrontX: [28, 66],
+    upperWinFrontX: [28, 66],
+    winBackX: [28, 47, 66],
+    winWestZ: [24, 44],
+    winEastZ: [24, 44],
   });
   // Massive exterior red-brick roast-hearth chimney projecting on West gable
-  vol.box(5, bVy, 13, 8, bVy + 26, 17, pal.chimneyBrick);
-  vol.box(4, bVy + 26, 12, 9, bVy + 27, 18, pal.plinthTrim);
-  vol.set(6, bVy + 2, 18, pal.hearthGlow, MAT_EMISSIVE);
+  vol.box(11, bVy, 29, 18, bVy + 60, 39, pal.chimneyBrick);
+  vol.box(10, bVy + 59, 28, 19, bVy + 61, 40, pal.plinthTrim);
+  vol.box(13, bVy + 3, 39, 16, bVy + 7, 40, pal.hearthGlow, MAT_EMISSIVE);
 }
 
 function sculptTavernT3(vol, pal) {
   const bVy = TOWN_FOUNDATION_VOXELS;
   sculptStandardHallWithWing(vol, pal, {
-    px0: 5, pz0: 5, px1: 48, pz1: 38,
-    x0: 10, z0: 8, x1: 41, z1: 31,
-    wallH: 23,
-    useHalfTimber: true,
-    slabs: [bVy + 10, bVy + 18],
-    wing: { x0: 41, z0: 10, x1: 48, z1: 28, wallH: 13, ridgeAlongZ: true },
-    doorX: 25,
-    doorSpan: 5,
-    winFrontX: [15, 36],
-    upperWinFrontX: [15, 25, 36],
-    winBackX: [15, 25, 36],
-    winWestZ: [14, 24],
-    winEastZ: [14, 24],
+    px0: 10, pz0: 10, px1: 108, pz1: 82,
+    x0: 20, z0: 16, x1: 88, z1: 66,
+    wallH: 52,
+    useHalfTimber: false,
+    slabs: [bVy + 21, bVy + 38],
+    wing: { x0: 86, z0: 20, x1: 105, z1: 60, wallH: 30, useHalfTimber: true, ridgeAlongZ: true },
+    doorX: 54,
+    doorSpan: 11,
+    doorH: 25,
+    winFrontX: [33, 75],
+    upperWinFrontX: [33, 75],
+    topWinFrontX: [42, 66],
+    winBackX: [33, 54, 75],
+    winWestZ: [28, 52],
+    winEastZ: [28, 52],
   });
-  // Wraparound 2F cantilevered banquet dining gallery & twin brick kitchen chimneys
-  vol.box(8, bVy + 10, 32, 42, bVy + 10, 34, pal.timberLight);
-  vol.box(8, bVy + 11, 34, 42, bVy + 12, 34, pal.timberDark);
-  for (const cz of [12, 22]) {
-    vol.box(6, bVy, cz, 9, bVy + 29, cz + 3, pal.chimneyBrick);
+  // Wraparound 2F cantilevered banquet dining gallery, twin tall kitchen chimneys, goblet signboard & banners
+  stampCarvedBalcony(vol, 24, 84, bVy + 22, 66, 1, pal);
+  for (const cz of [24, 46]) {
+    vol.box(13, bVy, cz, 19, bVy + 66, cz + 6, pal.chimneyBrick);
+    vol.box(12, bVy + 65, cz - 1, 20, bVy + 67, cz + 7, pal.plinthTrim);
   }
+  stampHeraldicBanner(vol, { x: 38, yTop: bVy + 36, z: 66, width: 5, height: 11, facing: '+z', pal });
+  stampHeraldicBanner(vol, { x: 66, yTop: bVy + 36, z: 66, width: 5, height: 11, facing: '+z', pal });
 }
 
 /* ============================================================================
@@ -446,71 +502,91 @@ function sculptTavernT3(vol, pal) {
 function sculptGuildT1(vol, pal) {
   const bVy = TOWN_FOUNDATION_VOXELS;
   sculptStandardHallWithWing(vol, pal, {
-    px0: 5, pz0: 5, px1: 26, pz1: 22,
-    x0: 6, z0: 6, x1: 25, z1: 19,
-    wallH: 10,
-    doorX: 15,
-    winFrontX: [9, 22],
-    winBackX: [10, 21],
-    winWestZ: [10, 15],
-    winEastZ: [10, 15],
+    px0: 10, pz0: 10, px1: 62, pz1: 50,
+    x0: 13, z0: 13, x1: 59, z1: 43,
+    wallH: 24,
+    doorX: 36,
+    doorSpan: 9,
+    winFrontX: [21, 51],
+    winBackX: [23, 49],
+    winWestZ: [21, 35],
+    winEastZ: [21, 35],
   });
-  // Outdoor thatch-roofed wooden bounty notice board & hitching post on front left
-  vol.box(6, bVy, 21, 10, bVy + 5, 21, pal.timberDark);
-  vol.box(7, bVy + 2, 21, 9, bVy + 4, 21, pal.awningB);
-  vol.box(5, bVy + 5, 20, 11, bVy + 6, 22, pal.roofMain);
+  // Outdoor thatch-hooded wooden bounty notice board & timber hitching rail on front-left plaza
+  vol.box(14, bVy, 46, 24, bVy + 11, 47, pal.timberDark);
+  vol.box(16, bVy + 4, 47, 22, bVy + 9, 47, pal.awningB);
+  vol.box(13, bVy + 11, 45, 25, bVy + 13, 49, pal.roofMain);
+  vol.box(48, bVy, 47, 49, bVy + 5, 47, pal.timberDark);
+  vol.box(55, bVy, 47, 56, bVy + 5, 47, pal.timberDark);
+  vol.box(48, bVy + 4, 47, 56, bVy + 5, 47, pal.timberLight);
 }
 
 function sculptGuildT2(vol, pal) {
   const bVy = TOWN_FOUNDATION_VOXELS;
   sculptStandardHallWithWing(vol, pal, {
-    px0: 5, pz0: 5, px1: 34, pz1: 28,
-    x0: 6, z0: 7, x1: 27, z1: 25,
-    wallH: 17,
-    slabs: [bVy + 9],
-    wing: { x0: 27, z0: 10, x1: 34, z1: 23, wallH: 10, ridgeAlongZ: true },
-    doorX: 16,
-    winFrontX: [9, 23],
-    upperWinFrontX: [10, 16, 23],
-    winBackX: [10, 16, 23],
-    winWestZ: [11, 20],
-    winEastZ: [13, 20],
+    px0: 10, pz0: 10, px1: 80, pz1: 62,
+    x0: 13, z0: 14, x1: 62, z1: 54,
+    wallH: 40,
+    slabs: [bVy + 21],
+    wing: { x0: 60, z0: 20, x1: 77, z1: 50, wallH: 24, ridgeAlongZ: true },
+    doorX: 37,
+    doorSpan: 9,
+    winFrontX: [21, 53],
+    upperWinFrontX: [21, 53],
+    winBackX: [21, 37, 53],
+    winWestZ: [24, 44],
+    winEastZ: [28, 44],
   });
-  // Wrought-iron sword-and-shield guild crest above front portal
-  vol.box(15, bVy + 13, 26, 17, bVy + 16, 27, pal.metalBronze, MAT_METAL);
+  // Forged bronze sword-and-shield guild crest mounted above main porch
+  vol.box(34, bVy + 29, 55, 40, bVy + 36, 56, pal.metalBronze, MAT_METAL);
+  vol.box(36, bVy + 27, 56, 38, bVy + 38, 56, pal.metalIron, MAT_METAL);
 }
 
 function sculptGuildT3(vol, pal) {
   const bVy = TOWN_FOUNDATION_VOXELS;
   sculptStandardHallWithWing(vol, pal, {
-    px0: 5, pz0: 5, px1: 48, pz1: 38,
-    x0: 12, z0: 8, x1: 40, z1: 31,
-    wallH: 22,
+    px0: 10, pz0: 10, px1: 108, pz1: 82,
+    x0: 26, z0: 16, x1: 86, z1: 66,
+    wallH: 50,
     useHalfTimber: false,
-    slabs: [bVy + 10],
-    wing: { x0: 5, z0: 11, x1: 12, z1: 28, wallH: 14, useHalfTimber: false, ridgeAlongZ: true },
-    doorX: 26,
-    doorSpan: 5,
-    winFrontX: [16, 35],
-    upperWinFrontX: [16, 26, 35],
-    winBackX: [16, 26, 35],
-    winWestZ: [14, 24],
-    winEastZ: [14, 24],
+    slabs: [bVy + 22],
+    wing: { x0: 12, z0: 22, x1: 28, z1: 60, wallH: 32, useHalfTimber: false, ridgeAlongZ: true },
+    doorX: 56,
+    doorSpan: 11,
+    doorH: 25,
+    winFrontX: [36, 76],
+    upperWinFrontX: [36, 76],
+    winBackX: [36, 56, 76],
+    winWestZ: [28, 50],
+    winEastZ: [28, 50],
   });
-  // Southeast stepped octagonal watch-bell tower rising 3 stories + bronze bellspire
-  for (let vy = bVy; vy <= bVy + 28; vy += 1) {
-    for (let dz = -5; dz <= 5; dz += 1) {
-      for (let dx = -5; dx <= 5; dx += 1) {
-        if (Math.abs(dx) + Math.abs(dz) > 7) continue;
-        const inner = Math.abs(dx) <= 3 && Math.abs(dz) <= 3 && vy < bVy + 28;
-        vol.set(43 + dx, vy, 26 + dz, inner ? 0 : (vy % 7 === 0 ? pal.plinthTrim : pal.wallPrimary));
-      }
-    }
+  // Southeast 3-story chamfered ashlar watch-bell tower crowned with steep bronze bellspire
+  const tcx = 95;
+  const tcz = 56;
+  stampTieredBuildingShell(vol, tcx - 8, bVy, tcz - 8, tcx + 8, bVy + 62, tcz + 8, pal, {
+    wallThick: 3,
+    useHalfTimber: false,
+    floorSlabVys: [bVy + 22, bVy + 44],
+  });
+  vol.box(tcx - 3, bVy + 52, tcz - 9, tcx + 3, bVy + 59, tcz + 9, 0);
+  vol.box(tcx - 2, bVy + 55, tcz - 2, tcx + 2, bVy + 61, tcz + 2, pal.metalBronze, MAT_METAL);
+  for (let s = 0; s < 5; s += 1) {
+    const r = Math.max(1, 9 - s * 2);
+    const isTip = s === 4;
+    vol.box(
+      tcx - r,
+      bVy + 63 + s * 3,
+      tcz - r,
+      tcx + r,
+      bVy + 65 + s * 3,
+      tcz + r,
+      isTip ? pal.metalBronze : pal.roofMain,
+      isTip ? MAT_METAL : MAT_MATTE
+    );
   }
-  for (let s = 0; s <= 6; s += 1) {
-    const r = Math.max(1, 6 - s);
-    vol.box(43 - r, bVy + 29 + s, 26 - r, 43 + r, bVy + 29 + s, 26 + r, s === 6 ? pal.metalBronze : pal.roofMain, s === 6 ? MAT_METAL : MAT_MATTE);
-  }
+  stampCarvedBalcony(vol, 46, 66, bVy + 23, 66, 1, pal);
+  stampHeraldicBanner(vol, { x: 40, yTop: bVy + 36, z: 66, width: 5, height: 12, facing: '+z', pal });
+  stampHeraldicBanner(vol, { x: 68, yTop: bVy + 36, z: 66, width: 5, height: 12, facing: '+z', pal });
 }
 
 export const MANOR_PRODUCTION_KIT_SPECS = [
@@ -525,9 +601,10 @@ export const MANOR_PRODUCTION_KIT_SPECS = [
     baseClass: 'ArchitecturalBuildingBase',
     buildingRole: 'territory_lord_manor_t1',
     stories: 1,
-    doorClearWidthM: 1.75,
-    sx: 34, sy: 34, sz: 30,
-    declaredPrimitives: 180, declaredVertices: 14000,
+    doorClearWidthM: 1.8,
+    sx: 76, sy: 80, sz: 66,
+    declaredPrimitives: 180, declaredVertices: 6124,
+    bounds: { min: { x: -3.2, y: -2.5, z: -2.7 }, max: { x: 3.1, y: 4.2, z: 2.6 } },
     tags: ['territory_kit', 'lord_manor', 'tier_1', 'timber_thatch', 'governance'],
     kit: {
       upgradeLineId: 'lord_manor', tier: 1, maxTier: 3, prerequisiteId: null,
@@ -546,9 +623,10 @@ export const MANOR_PRODUCTION_KIT_SPECS = [
     baseClass: 'ArchitecturalBuildingBase',
     buildingRole: 'territory_lord_manor_t2',
     stories: 2,
-    doorClearWidthM: 1.75,
-    sx: 42, sy: 44, sz: 36,
-    declaredPrimitives: 240, declaredVertices: 19000,
+    doorClearWidthM: 1.8,
+    sx: 94, sy: 98, sz: 78,
+    declaredPrimitives: 240, declaredVertices: 9652,
+    bounds: { min: { x: -4.1, y: -2.5, z: -3.3 }, max: { x: 4, y: 6, z: 3.2 } },
     tags: ['territory_kit', 'lord_manor', 'tier_2', 'half_timber', 'governance'],
     kit: {
       upgradeLineId: 'lord_manor', tier: 2, maxTier: 3, prerequisiteId: 'c7_town_lord_manor_t1',
@@ -567,9 +645,10 @@ export const MANOR_PRODUCTION_KIT_SPECS = [
     baseClass: 'ArchitecturalComplexBase',
     buildingRole: 'territory_lord_manor_t3',
     stories: 3,
-    doorClearWidthM: 2.25,
-    sx: 56, sy: 56, sz: 46,
-    declaredPrimitives: 420, declaredVertices: 34000,
+    doorClearWidthM: 2.4,
+    sx: 122, sy: 120, sz: 98,
+    declaredPrimitives: 420, declaredVertices: 15772,
+    bounds: { min: { x: -5.5, y: -2.5, z: -4.3 }, max: { x: 5.4, y: 8.1, z: 4.2 } },
     tags: ['territory_kit', 'lord_manor', 'tier_3', 'ashlar_keep', 'governance'],
     kit: {
       upgradeLineId: 'lord_manor', tier: 3, maxTier: 3, prerequisiteId: 'c7_town_lord_manor_t2',
@@ -591,8 +670,9 @@ export const MANOR_PRODUCTION_KIT_SPECS = [
     buildingRole: 'territory_granary_t1',
     stories: 1,
     doorClearWidthM: 1.75,
-    sx: 30, sy: 30, sz: 28,
-    declaredPrimitives: 160, declaredVertices: 13000,
+    sx: 70, sy: 76, sz: 62,
+    declaredPrimitives: 160, declaredVertices: 5008,
+    bounds: { min: { x: -2.9, y: -2.5, z: -2.5 }, max: { x: 2.8, y: 3.9, z: 2.4 } },
     tags: ['territory_kit', 'granary_barn', 'tier_1', 'agriculture', 'storage'],
     kit: {
       upgradeLineId: 'granary_barn', tier: 1, maxTier: 3, prerequisiteId: null,
@@ -611,9 +691,10 @@ export const MANOR_PRODUCTION_KIT_SPECS = [
     baseClass: 'ArchitecturalBuildingBase',
     buildingRole: 'territory_granary_t2',
     stories: 2,
-    doorClearWidthM: 1.75,
-    sx: 38, sy: 38, sz: 32,
-    declaredPrimitives: 220, declaredVertices: 18500,
+    doorClearWidthM: 1.8,
+    sx: 88, sy: 92, sz: 70,
+    declaredPrimitives: 220, declaredVertices: 9992,
+    bounds: { min: { x: -3.8, y: -2.5, z: -2.9 }, max: { x: 3.7, y: 5.3, z: 2.8 } },
     tags: ['territory_kit', 'granary_barn', 'tier_2', 'agriculture', 'storage'],
     kit: {
       upgradeLineId: 'granary_barn', tier: 2, maxTier: 3, prerequisiteId: 'c7_town_granary_t1',
@@ -632,9 +713,10 @@ export const MANOR_PRODUCTION_KIT_SPECS = [
     baseClass: 'ArchitecturalBuildingBase',
     buildingRole: 'territory_granary_t3',
     stories: 2,
-    doorClearWidthM: 2.0,
-    sx: 46, sy: 48, sz: 38,
-    declaredPrimitives: 270, declaredVertices: 22500,
+    doorClearWidthM: 2.2,
+    sx: 106, sy: 106, sz: 84,
+    declaredPrimitives: 270, declaredVertices: 12140,
+    bounds: { min: { x: -4.7, y: -2.5, z: -3.6 }, max: { x: 4.6, y: 7.3, z: 3.5 } },
     tags: ['territory_kit', 'granary_barn', 'tier_3', 'agriculture', 'storage'],
     kit: {
       upgradeLineId: 'granary_barn', tier: 3, maxTier: 3, prerequisiteId: 'c7_town_granary_t2',
@@ -656,8 +738,9 @@ export const MANOR_PRODUCTION_KIT_SPECS = [
     buildingRole: 'territory_lumber_t1',
     stories: 1,
     doorClearWidthM: 1.75,
-    sx: 32, sy: 30, sz: 28,
-    declaredPrimitives: 170, declaredVertices: 13500,
+    sx: 74, sy: 76, sz: 62,
+    declaredPrimitives: 170, declaredVertices: 5004,
+    bounds: { min: { x: -3.1, y: -2.5, z: -2.5 }, max: { x: 3, y: 3.9, z: 2.4 } },
     tags: ['territory_kit', 'lumber_mill', 'tier_1', 'forestry', 'production'],
     kit: {
       upgradeLineId: 'lumber_mill', tier: 1, maxTier: 3, prerequisiteId: null,
@@ -676,9 +759,10 @@ export const MANOR_PRODUCTION_KIT_SPECS = [
     baseClass: 'ArchitecturalBuildingBase',
     buildingRole: 'territory_lumber_t2',
     stories: 2,
-    doorClearWidthM: 1.75,
-    sx: 40, sy: 38, sz: 34,
-    declaredPrimitives: 230, declaredVertices: 19000,
+    doorClearWidthM: 1.8,
+    sx: 92, sy: 94, sz: 74,
+    declaredPrimitives: 230, declaredVertices: 9496,
+    bounds: { min: { x: -4, y: -2.5, z: -3.1 }, max: { x: 3.9, y: 5.6, z: 3 } },
     tags: ['territory_kit', 'lumber_mill', 'tier_2', 'waterwheel', 'production'],
     kit: {
       upgradeLineId: 'lumber_mill', tier: 2, maxTier: 3, prerequisiteId: 'c7_town_lumber_t1',
@@ -697,9 +781,10 @@ export const MANOR_PRODUCTION_KIT_SPECS = [
     baseClass: 'ArchitecturalBuildingBase',
     buildingRole: 'territory_lumber_t3',
     stories: 2,
-    doorClearWidthM: 2.0,
-    sx: 48, sy: 46, sz: 38,
-    declaredPrimitives: 275, declaredVertices: 22500,
+    doorClearWidthM: 2.2,
+    sx: 110, sy: 106, sz: 84,
+    declaredPrimitives: 275, declaredVertices: 12116,
+    bounds: { min: { x: -4.9, y: -2.5, z: -3.6 }, max: { x: 4.8, y: 7, z: 3.5 } },
     tags: ['territory_kit', 'lumber_mill', 'tier_3', 'drying_kiln', 'production'],
     kit: {
       upgradeLineId: 'lumber_mill', tier: 3, maxTier: 3, prerequisiteId: 'c7_town_lumber_t2',
@@ -721,8 +806,9 @@ export const MANOR_PRODUCTION_KIT_SPECS = [
     buildingRole: 'territory_quarry_t1',
     stories: 1,
     doorClearWidthM: 1.75,
-    sx: 32, sy: 30, sz: 28,
-    declaredPrimitives: 170, declaredVertices: 13500,
+    sx: 74, sy: 76, sz: 62,
+    declaredPrimitives: 170, declaredVertices: 5108,
+    bounds: { min: { x: -3.1, y: -2.5, z: -2.5 }, max: { x: 3, y: 3.9, z: 2.4 } },
     tags: ['territory_kit', 'stone_quarry', 'tier_1', 'masonry', 'production'],
     kit: {
       upgradeLineId: 'stone_quarry', tier: 1, maxTier: 3, prerequisiteId: null,
@@ -741,9 +827,10 @@ export const MANOR_PRODUCTION_KIT_SPECS = [
     baseClass: 'ArchitecturalBuildingBase',
     buildingRole: 'territory_quarry_t2',
     stories: 2,
-    doorClearWidthM: 1.75,
-    sx: 40, sy: 38, sz: 34,
-    declaredPrimitives: 230, declaredVertices: 19000,
+    doorClearWidthM: 1.8,
+    sx: 92, sy: 94, sz: 74,
+    declaredPrimitives: 230, declaredVertices: 8844,
+    bounds: { min: { x: -4, y: -2.5, z: -3.1 }, max: { x: 3.9, y: 5.6, z: 3 } },
     tags: ['territory_kit', 'stone_quarry', 'tier_2', 'pulley_hoist', 'production'],
     kit: {
       upgradeLineId: 'stone_quarry', tier: 2, maxTier: 3, prerequisiteId: 'c7_town_quarry_t1',
@@ -762,9 +849,10 @@ export const MANOR_PRODUCTION_KIT_SPECS = [
     baseClass: 'ArchitecturalBuildingBase',
     buildingRole: 'territory_quarry_t3',
     stories: 2,
-    doorClearWidthM: 2.0,
-    sx: 48, sy: 48, sz: 40,
-    declaredPrimitives: 280, declaredVertices: 23000,
+    doorClearWidthM: 2.2,
+    sx: 110, sy: 106, sz: 86,
+    declaredPrimitives: 280, declaredVertices: 11800,
+    bounds: { min: { x: -4.9, y: -2.5, z: -3.7 }, max: { x: 4.8, y: 7, z: 3.6 } },
     tags: ['territory_kit', 'stone_quarry', 'tier_3', 'gantry_mason', 'production'],
     kit: {
       upgradeLineId: 'stone_quarry', tier: 3, maxTier: 3, prerequisiteId: 'c7_town_quarry_t2',
@@ -786,8 +874,9 @@ export const MANOR_PRODUCTION_KIT_SPECS = [
     buildingRole: 'territory_tavern_t1',
     stories: 1,
     doorClearWidthM: 1.75,
-    sx: 32, sy: 30, sz: 28,
-    declaredPrimitives: 170, declaredVertices: 13500,
+    sx: 74, sy: 76, sz: 62,
+    declaredPrimitives: 170, declaredVertices: 5072,
+    bounds: { min: { x: -3.1, y: -2.5, z: -2.5 }, max: { x: 3, y: 3.9, z: 2.4 } },
     tags: ['territory_kit', 'town_tavern', 'tier_1', 'hospitality', 'recruitment'],
     kit: {
       upgradeLineId: 'town_tavern', tier: 1, maxTier: 3, prerequisiteId: null,
@@ -806,9 +895,10 @@ export const MANOR_PRODUCTION_KIT_SPECS = [
     baseClass: 'ArchitecturalBuildingBase',
     buildingRole: 'territory_tavern_t2',
     stories: 2,
-    doorClearWidthM: 1.75,
-    sx: 40, sy: 42, sz: 34,
-    declaredPrimitives: 235, declaredVertices: 19500,
+    doorClearWidthM: 1.8,
+    sx: 92, sy: 98, sz: 74,
+    declaredPrimitives: 235, declaredVertices: 8824,
+    bounds: { min: { x: -4, y: -2.5, z: -3.1 }, max: { x: 3.9, y: 6.2, z: 3 } },
     tags: ['territory_kit', 'town_tavern', 'tier_2', 'hearth_inn', 'recruitment'],
     kit: {
       upgradeLineId: 'town_tavern', tier: 2, maxTier: 3, prerequisiteId: 'c7_town_tavern_t1',
@@ -827,9 +917,10 @@ export const MANOR_PRODUCTION_KIT_SPECS = [
     baseClass: 'ArchitecturalComplexBase',
     buildingRole: 'territory_tavern_t3',
     stories: 3,
-    doorClearWidthM: 2.0,
-    sx: 54, sy: 52, sz: 44,
-    declaredPrimitives: 410, declaredVertices: 33000,
+    doorClearWidthM: 2.2,
+    sx: 120, sy: 116, sz: 94,
+    declaredPrimitives: 410, declaredVertices: 15184,
+    bounds: { min: { x: -5.4, y: -2.5, z: -4.1 }, max: { x: 5.3, y: 7.6, z: 4 } },
     tags: ['territory_kit', 'town_tavern', 'tier_3', 'banquet_hall', 'recruitment'],
     kit: {
       upgradeLineId: 'town_tavern', tier: 3, maxTier: 3, prerequisiteId: 'c7_town_tavern_t2',
@@ -851,8 +942,9 @@ export const MANOR_PRODUCTION_KIT_SPECS = [
     buildingRole: 'territory_guild_t1',
     stories: 1,
     doorClearWidthM: 1.75,
-    sx: 32, sy: 32, sz: 28,
-    declaredPrimitives: 175, declaredVertices: 14000,
+    sx: 74, sy: 78, sz: 62,
+    declaredPrimitives: 175, declaredVertices: 5348,
+    bounds: { min: { x: -3.1, y: -2.5, z: -2.5 }, max: { x: 3, y: 4, z: 2.4 } },
     tags: ['territory_kit', 'adventurer_branch', 'tier_1', 'bounty_board', 'guild'],
     kit: {
       upgradeLineId: 'adventurer_branch', tier: 1, maxTier: 3, prerequisiteId: null,
@@ -871,9 +963,10 @@ export const MANOR_PRODUCTION_KIT_SPECS = [
     baseClass: 'ArchitecturalBuildingBase',
     buildingRole: 'territory_guild_t2',
     stories: 2,
-    doorClearWidthM: 1.75,
-    sx: 40, sy: 42, sz: 34,
-    declaredPrimitives: 240, declaredVertices: 19500,
+    doorClearWidthM: 1.8,
+    sx: 92, sy: 98, sz: 74,
+    declaredPrimitives: 240, declaredVertices: 9396,
+    bounds: { min: { x: -4, y: -2.5, z: -3.1 }, max: { x: 3.9, y: 5.9, z: 3 } },
     tags: ['territory_kit', 'adventurer_branch', 'tier_2', 'guild_lodge', 'guild'],
     kit: {
       upgradeLineId: 'adventurer_branch', tier: 2, maxTier: 3, prerequisiteId: 'c7_town_guild_t1',
@@ -892,9 +985,10 @@ export const MANOR_PRODUCTION_KIT_SPECS = [
     baseClass: 'ArchitecturalComplexBase',
     buildingRole: 'territory_guild_t3',
     stories: 3,
-    doorClearWidthM: 2.0,
-    sx: 54, sy: 54, sz: 44,
-    declaredPrimitives: 420, declaredVertices: 34000,
+    doorClearWidthM: 2.2,
+    sx: 120, sy: 118, sz: 94,
+    declaredPrimitives: 420, declaredVertices: 14332,
+    bounds: { min: { x: -5.4, y: -2.5, z: -4.1 }, max: { x: 5.3, y: 7.8, z: 4 } },
     tags: ['territory_kit', 'adventurer_branch', 'tier_3', 'guild_headquarters', 'guild'],
     kit: {
       upgradeLineId: 'adventurer_branch', tier: 3, maxTier: 3, prerequisiteId: 'c7_town_guild_t2',

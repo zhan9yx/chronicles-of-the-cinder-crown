@@ -1112,9 +1112,11 @@ export class MountainBastionCitadelLayoutPlanner extends SettlementLayoutPlanner
 }
 
 /**
- * Projects a live generated SettlementLayoutPlannerBase layout onto a 3D stepped
- * micro-voxel Architectural Sand-Table Diorama (`36x22x36` at 0.25m = 9.0m x 5.5m x 9.0m,
- * submerged masonry skirt down to y = -1.5m).
+/**
+ * Projects a live generated SettlementLayoutPlannerBase layout onto a V2 3D stepped
+ * micro-voxel Architectural Sand-Table Diorama (`72x44x72` at 0.125m = 9.0m x 5.5m x 9.0m,
+ * submerged masonry skirt down to y = -1.5m) with VoxelCraftKernel 26-neighbor Baked Vertex AO
+ * and zero random terrain/wall checkerboard noise.
  */
 function buildSettlementSandTableDioramaHandle(planner, ctx = {}) {
   const polity = resolvePolityArchetype(ctx?.polityId || 'kingdom_morningstar');
@@ -1123,68 +1125,88 @@ function buildSettlementSandTableDioramaHandle(planner, ctx = {}) {
   const seedStr = `sandtable_${planner.id}_${ctx?.variantSeed ?? 0}`;
   const plan = planner.generateLayout(polity, state, seedStr);
 
-  const SX = 36;
-  const SY = 22;
-  const SZ = 36;
-  const grid = new MicroVoxelGrid(SX, SY, SZ, 0.25);
+  const SX = 72;
+  const SY = 44;
+  const SZ = 72;
+  const grid = new MicroVoxelGrid(SX, SY, SZ, 0.125);
 
-  // 1. Submerged masonry table plinth & corner piers (vy = 0..5 -> y = -1.5m .. 0.0m)
-  grid.box(1, 0, 1, SX - 2, 4, SZ - 2, (vx, vy, vz) =>
-    (((vx + vy + vz) & 1) === 0 ? pal.foundationStone : pal.cobbleSecondary),
+  // 1. Submerged dressed-stone strategist sand-table pedestal (vy = 0..11 -> y = -1.50m .. 0.00m)
+  grid.box(2, 0, 2, SX - 3, 1, SZ - 3, pal.wallQuoin, MAT_BUCKET_MATTE);
+  grid.box(3, 2, 3, SX - 4, 9, SZ - 4, (_vx, vy) =>
+    (vy === 5 ? pal.foundationTrim : pal.foundationStone),
     MAT_BUCKET_MATTE
   );
-  // Carved table border molding & brass corner brackets at vy = 5..6 (y = -0.25m .. +0.25m)
-  grid.box(0, 5, 0, SX - 1, 6, SZ - 1, pal.foundationTrim, MAT_BUCKET_MATTE);
-  for (const cx of [0, SX - 2]) {
-    for (const cz of [0, SZ - 2]) {
-      grid.box(cx, 0, cz, cx + 1, 7, cz + 1, pal.wallQuoin, MAT_BUCKET_MATTE);
-      grid.box(cx, 7, cz, cx + 1, 7, cz + 1, pal.metalAccent, MAT_BUCKET_METAL);
+  // Recessed coffered side panels on all 4 table skirts for clean architectural shadow relief
+  grid.box(12, 3, 3, SX - 13, 8, 3, pal.cobbleSecondary, MAT_BUCKET_MATTE);
+  grid.box(12, 3, SZ - 4, SX - 13, 8, SZ - 4, pal.cobbleSecondary, MAT_BUCKET_MATTE);
+  grid.box(3, 3, 12, 3, 8, SZ - 13, pal.cobbleSecondary, MAT_BUCKET_MATTE);
+  grid.box(SX - 4, 3, 12, SX - 4, 8, SZ - 13, pal.cobbleSecondary, MAT_BUCKET_MATTE);
+
+  // Overhanging carved stone table molding & brass corner brackets (vy = 10..14 -> y = -0.25m .. +0.375m)
+  grid.box(0, 10, 0, SX - 1, 13, SZ - 1, pal.foundationTrim, MAT_BUCKET_MATTE);
+  grid.box(1, 13, 1, SX - 2, 13, SZ - 2, pal.wallQuoin, MAT_BUCKET_MATTE);
+  for (const cx of [0, SX - 4]) {
+    for (const cz of [0, SZ - 4]) {
+      grid.box(cx, 0, cz, cx + 3, 14, cz + 3, pal.wallQuoin, MAT_BUCKET_MATTE);
+      grid.box(cx, 14, cz, cx + 3, 15, cz + 3, pal.metalAccent, MAT_BUCKET_METAL);
     }
   }
 
-  // Terrain interior bed at vy = 6 (y = 0.0m .. 0.25m)
+  // Clean contoured terrain interior bed at vy = 12 (y = 0.00m .. 0.125m, zero checkerboard noise!)
   const isHarbor = planner.id === 'c1_settle_planner_coastal_harbor_port';
   const isMountain = planner.id === 'c1_settle_planner_mountain_bastion_citadel';
-  grid.box(2, 6, 2, SX - 3, 6, SZ - 3, (vx, _vy, vz) => {
-    if (isHarbor && vz >= 22) {
-      return ((vx + vz) & 1) === 0 ? 0x2c596e : 0x366980;
+  grid.box(4, 11, 4, SX - 5, 12, SZ - 5, (vx, _vy, vz) => {
+    if (isHarbor && vz >= 44) {
+      if (vz >= 56) return 0x264e63;
+      if (vz >= 49) return 0x31637a;
+      return 0x3f7991;
     }
-    return ((hashCoords3(vx, 6, vz) & 1) === 0) ? pal.mossHex : pal.cobbleSecondary;
+    const edgeDist = Math.min(vx - 4, SX - 5 - vx, vz - 4, SZ - 5 - vz);
+    return edgeDist <= 2 ? pal.vineHex : pal.mossHex;
   }, MAT_BUCKET_MATTE);
 
-  // Coordinate mapper from layout meters [-R, +R] into sand-table interior [2, SX-3]
+  // Coordinate mapper from layout meters [-R, +R] into sand-table interior [4, SX-5]
   const R = Math.max(10, plan.footprintRadius);
   const toVox = (coordM, maxSpan) => {
     const norm = (coordM + R) / (2 * R);
-    return Math.max(2, Math.min(maxSpan - 3, Math.round(2 + norm * (maxSpan - 5))));
+    return Math.max(4, Math.min(maxSpan - 5, Math.round(4 + norm * (maxSpan - 9))));
   };
 
-  // Mountain gorge flank ridges
+  // Mountain gorge stepped rock strata ridges on East & West flanks
   if (isMountain) {
-    grid.box(2, 7, 2, 5, 13, SZ - 3, pal.foundationStone, MAT_BUCKET_MATTE);
-    grid.box(SX - 6, 7, 2, SX - 3, 13, SZ - 3, pal.foundationStone, MAT_BUCKET_MATTE);
+    grid.box(4, 13, 4, 10, 23, SZ - 5, pal.foundationStone, MAT_BUCKET_MATTE);
+    grid.box(4, 24, 6, 8, 27, SZ - 7, pal.wallQuoin, MAT_BUCKET_MATTE);
+    grid.box(SX - 11, 13, 4, SX - 5, 23, SZ - 5, pal.foundationStone, MAT_BUCKET_MATTE);
+    grid.box(SX - 9, 24, 6, SX - 5, 27, SZ - 7, pal.wallQuoin, MAT_BUCKET_MATTE);
   }
 
-  // 2. Elevated terraces
+  // 2. Elevated stepped masonry terraces
   for (const ter of plan.terraces) {
     const x0 = toVox(ter.minX, SX);
     const x1 = toVox(ter.maxX, SX);
     const z0 = toVox(ter.minZ, SZ);
     const z1 = toVox(ter.maxZ, SZ);
-    const hSteps = Math.max(0, Math.min(3, Math.round((ter.y || 0) / 1.5)));
+    const hSteps = Math.max(0, Math.min(6, Math.round((ter.y || 0) / 0.75)));
     if (hSteps > 0) {
-      grid.box(x0, 7, z0, x1, 6 + hSteps, z1, pal.foundationStone, MAT_BUCKET_MATTE);
+      grid.box(x0, 13, z0, x1, 12 + hSteps, z1, pal.foundationStone, MAT_BUCKET_MATTE);
+      grid.box(x0 + 1, 12 + hSteps, z0 + 1, x1 - 1, 12 + hSteps, z1 - 1, pal.mossHex, MAT_BUCKET_MATTE);
     }
   }
 
-  // Harbor wooden jetties extending over southern water basin
+  // Harbor wooden jetties & mooring piles extending over southern water basin
   if (isHarbor) {
-    for (const jx of [11, 17, 23]) {
-      grid.box(jx, 7, 22, jx + 1, 7, 31, pal.timberPlank, MAT_BUCKET_MATTE);
+    for (const jx of [22, 34, 46]) {
+      grid.box(jx, 14, 44, jx + 3, 14, 62, pal.timberPlank, MAT_BUCKET_MATTE);
+      for (const pz of [48, 54, 60]) {
+        grid.set(jx, 13, pz, pal.timberFrame, MAT_BUCKET_MATTE);
+        grid.set(jx + 3, 13, pz, pal.timberFrame, MAT_BUCKET_MATTE);
+      }
+      grid.set(jx, 15, 61, pal.metalPrimary, MAT_BUCKET_METAL);
+      grid.set(jx + 3, 15, 61, pal.metalPrimary, MAT_BUCKET_METAL);
     }
   }
 
-  // 3. Cobble road corridors
+  // 3. Clean dressed cobble road corridors
   for (const road of plan.roadCorridors) {
     const x0 = toVox(road.minX, SX);
     const x1 = toVox(road.maxX, SX);
@@ -1192,14 +1214,15 @@ function buildSettlementSandTableDioramaHandle(planner, ctx = {}) {
     const z1 = toVox(road.maxZ, SZ);
     for (let vz = z0; vz <= z1; vz += 1) {
       for (let vx = x0; vx <= x1; vx += 1) {
-        let topVy = 6;
-        while (topVy + 1 < 12 && grid.get(vx, topVy + 1, vz) !== 0) topVy += 1;
-        grid.set(vx, topVy, vz, pal.cobblePrimary, MAT_BUCKET_MATTE);
+        let topVy = 12;
+        while (topVy + 1 < 22 && grid.get(vx, topVy + 1, vz) !== 0) topVy += 1;
+        const isEdge = vx === x0 || vx === x1 || vz === z0 || vz === z1;
+        grid.set(vx, topVy, vz, isEdge ? pal.cobbleSecondary : pal.cobblePrimary, MAT_BUCKET_MATTE);
       }
     }
   }
 
-  // 4. Central Core Zone Monument / Keep
+  // 4. Central Core Zone Monument / Keep / Fountain
   if (plan.coreZone) {
     const cx0 = toVox(plan.coreZone.minX, SX);
     const cx1 = toVox(plan.coreZone.maxX, SX);
@@ -1207,72 +1230,118 @@ function buildSettlementSandTableDioramaHandle(planner, ctx = {}) {
     const cz1 = toVox(plan.coreZone.maxZ, SZ);
     const midX = (cx0 + cx1) >> 1;
     const midZ = (cz0 + cz1) >> 1;
-    const baseY = 7 + Math.min(3, Math.round((plan.coreZone.elevationY || 0) / 1.5));
+    const baseY = 13 + Math.min(6, Math.round((plan.coreZone.elevationY || 0) / 0.75));
     grid.box(cx0, baseY - 1, cz0, cx1, baseY - 1, cz1, pal.foundationTrim, MAT_BUCKET_MATTE);
 
     if (planner.tier >= 5) {
-      // Miniature keep spire in core
-      grid.box(midX - 2, baseY, midZ - 2, midX + 2, baseY + 5, midZ + 2, pal.wallPrimary, MAT_BUCKET_MATTE);
-      grid.box(midX - 2, baseY + 6, midZ - 2, midX + 2, baseY + 6, midZ + 2, pal.roofPrimary, MAT_BUCKET_MATTE);
-      grid.box(midX - 1, baseY + 7, midZ - 1, midX + 1, baseY + 8, midZ + 1, pal.metalAccent, MAT_BUCKET_METAL);
-      grid.set(midX, baseY + 9, midZ, pal.sanctumGlow, MAT_BUCKET_EMISSIVE);
+      // Grand miniature citadel keep with 4 corner turrets & pitched spire
+      grid.box(midX - 4, baseY, midZ - 4, midX + 4, baseY + 8, midZ + 4, pal.wallPrimary, MAT_BUCKET_MATTE);
+      for (const [tx, tz] of [[-4, -4], [3, -4], [-4, 3], [3, 3]]) {
+        grid.box(midX + tx, baseY, midZ + tz, midX + tx + 1, baseY + 10, midZ + tz + 1, pal.wallQuoin, MAT_BUCKET_MATTE);
+      }
+      grid.box(midX - 3, baseY + 9, midZ - 3, midX + 3, baseY + 10, midZ + 3, pal.roofPrimary, MAT_BUCKET_MATTE);
+      grid.box(midX - 2, baseY + 11, midZ - 2, midX + 2, baseY + 12, midZ + 2, pal.roofSecondary, MAT_BUCKET_MATTE);
+      grid.box(midX - 1, baseY + 13, midZ - 1, midX + 1, baseY + 15, midZ + 1, pal.metalAccent, MAT_BUCKET_METAL);
+      grid.set(midX, baseY + 16, midZ, pal.sanctumGlow, MAT_BUCKET_EMISSIVE);
+    } else if (planner.tier >= 3) {
+      // Stepped civic plaza fountain & tall sundial charter obelisk
+      grid.box(midX - 3, baseY, midZ - 3, midX + 3, baseY + 1, midZ + 3, pal.foundationTrim, MAT_BUCKET_MATTE);
+      grid.box(midX - 2, baseY + 1, midZ - 2, midX + 2, baseY + 1, midZ + 2, pal.sanctumGlow, MAT_BUCKET_EMISSIVE);
+      grid.box(midX - 1, baseY + 2, midZ - 1, midX + 1, baseY + 10, midZ + 1, pal.wallPrimary, MAT_BUCKET_MATTE);
+      grid.box(midX - 1, baseY + 11, midZ - 1, midX + 1, baseY + 12, midZ + 1, pal.metalAccent, MAT_BUCKET_METAL);
+      grid.set(midX, baseY + 13, midZ, pal.sanctumGlow, MAT_BUCKET_EMISSIVE);
     } else {
-      // Miniature civic fountain / village well
-      grid.box(midX - 1, baseY, midZ - 1, midX + 1, baseY + 1, midZ + 1, pal.foundationTrim, MAT_BUCKET_MATTE);
-      grid.set(midX, baseY + 2, midZ, pal.sanctumGlow, MAT_BUCKET_EMISSIVE);
+      // Village stone wellhouse, pitched timber canopy & bell-vane mast
+      grid.box(midX - 2, baseY, midZ - 2, midX + 2, baseY + 2, midZ + 2, pal.foundationStone, MAT_BUCKET_MATTE);
+      grid.box(midX - 2, baseY + 3, midZ - 2, midX - 2, baseY + 6, midZ - 2, pal.timberFrame, MAT_BUCKET_MATTE);
+      grid.box(midX + 2, baseY + 3, midZ - 2, midX + 2, baseY + 6, midZ - 2, pal.timberFrame, MAT_BUCKET_MATTE);
+      grid.box(midX - 2, baseY + 3, midZ + 2, midX - 2, baseY + 6, midZ + 2, pal.timberFrame, MAT_BUCKET_MATTE);
+      grid.box(midX + 2, baseY + 3, midZ + 2, midX + 2, baseY + 6, midZ + 2, pal.timberFrame, MAT_BUCKET_MATTE);
+      grid.box(midX - 2, baseY + 7, midZ - 2, midX + 2, baseY + 7, midZ + 2, pal.roofPrimary, MAT_BUCKET_MATTE);
+      grid.box(midX - 1, baseY + 8, midZ - 1, midX + 1, baseY + 9, midZ + 1, pal.roofSecondary, MAT_BUCKET_MATTE);
+      grid.box(midX, baseY + 10, midZ, midX, baseY + 13, midZ, pal.metalAccent, MAT_BUCKET_METAL);
+      grid.set(midX, baseY + 3, midZ, pal.sanctumGlow, MAT_BUCKET_EMISSIVE);
     }
   }
 
-  // 5. Miniature District Buildings on Allocated Lots
+  // 5. Miniature District Buildings with True Stepped Pitched Gable Roofs on Allocated Lots
   for (let i = 0; i < plan.lots.length; i += 1) {
     const lot = plan.lots[i];
     const lx0 = toVox(lot.minX, SX);
-    const lx1 = Math.max(lx0 + 1, toVox(lot.maxX, SX));
+    const lx1 = Math.max(lx0 + 2, toVox(lot.maxX, SX));
     const lz0 = toVox(lot.minZ, SZ);
-    const lz1 = Math.max(lz0 + 1, toVox(lot.maxZ, SZ));
-    const baseY = 7 + Math.min(3, Math.round((lot.elevationY || 0) / 1.5));
-    const wallH = lot.role === 'coastal_lighthouse' ? 6 : (2 + ((i + planner.tier) % 3));
+    const lz1 = Math.max(lz0 + 2, toVox(lot.maxZ, SZ));
+    const baseY = 13 + Math.min(6, Math.round((lot.elevationY || 0) / 0.75));
 
-    grid.box(lx0, baseY, lz0, lx1, baseY + wallH - 1, lz1, pal.wallPrimary, MAT_BUCKET_MATTE);
-    grid.box(lx0, baseY + wallH, lz0, lx1, baseY + wallH, lz1, pal.roofPrimary, MAT_BUCKET_MATTE);
-    if (lx1 - lx0 >= 2 && lz1 - lz0 >= 2) {
-      grid.box(lx0 + 1, baseY + wallH + 1, lz0 + 1, lx1 - 1, baseY + wallH + 1, lz1 - 1, pal.roofSecondary, MAT_BUCKET_MATTE);
+    if (lot.role === 'coastal_lighthouse') {
+      const mX = (lx0 + lx1) >> 1;
+      const mZ = (lz0 + lz1) >> 1;
+      grid.box(mX - 2, baseY, mZ - 2, mX + 2, baseY + 3, mZ + 2, pal.foundationStone, MAT_BUCKET_MATTE);
+      grid.box(mX - 1, baseY + 4, mZ - 1, mX + 1, baseY + 11, mZ + 1, pal.wallPrimary, MAT_BUCKET_MATTE);
+      grid.box(mX - 2, baseY + 12, mZ - 2, mX + 2, baseY + 12, mZ + 2, pal.metalAccent, MAT_BUCKET_METAL);
+      grid.box(mX - 1, baseY + 13, mZ - 1, mX + 1, baseY + 14, mZ + 1, pal.sanctumGlow, MAT_BUCKET_EMISSIVE);
+      grid.set(mX, baseY + 15, mZ, pal.roofPrimary, MAT_BUCKET_MATTE);
+      continue;
     }
-    if (lot.role === 'coastal_lighthouse' || (state !== PROSPERITY_STATES.RUINED && (i & 1) === 0)) {
-      const glowHex = lot.role === 'coastal_lighthouse' ? pal.sanctumGlow : pal.windowGlow;
-      grid.set(lx0, baseY + Math.max(0, wallH - 1), lz1, glowHex, MAT_BUCKET_EMISSIVE);
+
+    const wallH = 3 + ((i + planner.tier) % 3) * 2;
+    grid.box(lx0, baseY, lz0, lx1, baseY, lz1, pal.foundationStone, MAT_BUCKET_MATTE);
+    grid.box(lx0, baseY + 1, lz0, lx1, baseY + wallH - 1, lz1, pal.wallPrimary, MAT_BUCKET_MATTE);
+
+    // Pitched miniature roof oriented along longer parcel axis
+    const ridgeAlongZ = (lz1 - lz0) >= (lx1 - lx0);
+    const span = ridgeAlongZ ? (lx1 - lx0) : (lz1 - lz0);
+    const steps = Math.max(2, Math.ceil((span + 1) * 0.5));
+    for (let s = 0; s < steps; s += 1) {
+      const rCol = (s & 1) === 0 ? pal.roofPrimary : pal.roofSecondary;
+      if (ridgeAlongZ) {
+        if (lx0 + s > lx1 - s) break;
+        grid.box(lx0 + s, baseY + wallH + s, lz0, lx1 - s, baseY + wallH + s, lz1, rCol, MAT_BUCKET_MATTE);
+      } else {
+        if (lz0 + s > lz1 - s) break;
+        grid.box(lx0, baseY + wallH + s, lz0 + s, lx1, baseY + wallH + s, lz1 - s, rCol, MAT_BUCKET_MATTE);
+      }
+    }
+
+    if (state !== PROSPERITY_STATES.RUINED && (i & 1) === 0) {
+      const winX = (lx0 + lx1) >> 1;
+      grid.set(winX, baseY + Math.max(1, wallH - 2), lz1, pal.windowGlow, MAT_BUCKET_EMISSIVE);
     }
   }
 
-  // 6. Perimeter Walls, Towers & Unobstructed Gate Arches
+  // 6. Perimeter Curtain Walls, Bastion Towers & Unobstructed Gatehouse Arches
   for (const def of plan.defenses) {
     const dx0 = toVox(def.minX, SX);
-    const dx1 = toVox(def.maxX, SX);
+    const dx1 = Math.max(dx0 + 1, toVox(def.maxX, SX));
     const dz0 = toVox(def.minZ, SZ);
-    const dz1 = toVox(def.maxZ, SZ);
-    const baseY = 7 + Math.min(3, Math.round((def.elevationY || 0) / 1.5));
+    const dz1 = Math.max(dz0 + 1, toVox(def.maxZ, SZ));
+    const baseY = 13 + Math.min(6, Math.round((def.elevationY || 0) / 0.75));
 
     if (def.isGatePassage) {
-      // Clear ground passage with overhead lintel arch bridge
-      grid.box(dx0, baseY, dz0, dx1, baseY + 1, dz1, pal.cobblePrimary, MAT_BUCKET_MATTE);
-      grid.box(dx0, baseY + 1, dz0, dx1, baseY + 2, dz1, 0);
-      grid.box(dx0, baseY + 3, dz0, dx1, baseY + 3, dz1, pal.wallQuoin, MAT_BUCKET_MATTE);
+      grid.box(dx0, baseY - 1, dz0, dx1, baseY, dz1, pal.cobblePrimary, MAT_BUCKET_MATTE);
+      grid.clearBox(dx0, baseY + 1, dz0, dx1, baseY + 4, dz1);
+      grid.box(dx0, baseY + 5, dz0, dx1, baseY + 6, dz1, pal.wallQuoin, MAT_BUCKET_MATTE);
     } else if (def.kind === 'bastion_tower') {
-      grid.box(dx0, baseY, dz0, dx1, Math.min(SY - 2, baseY + 4), dz1, pal.wallQuoin, MAT_BUCKET_MATTE);
-      grid.set((dx0 + dx1) >> 1, Math.min(SY - 1, baseY + 5), (dz0 + dz1) >> 1, pal.metalAccent, MAT_BUCKET_METAL);
+      const topY = Math.min(SY - 3, baseY + 7);
+      grid.box(dx0, baseY, dz0, dx1, topY, dz1, pal.wallQuoin, MAT_BUCKET_MATTE);
+      if (dx1 - dx0 >= 2 && dz1 - dz0 >= 2) {
+        grid.box(dx0 + 1, topY + 1, dz0 + 1, dx1 - 1, topY + 1, dz1 - 1, pal.roofPrimary, MAT_BUCKET_MATTE);
+      }
+      grid.set((dx0 + dx1) >> 1, Math.min(SY - 1, topY + 2), (dz0 + dz1) >> 1, pal.metalAccent, MAT_BUCKET_METAL);
     } else {
-      const wH = planner.tier === 1 ? 1 : 2;
+      const wH = planner.tier === 1 ? 2 : 4;
       grid.box(dx0, baseY, dz0, dx1, baseY + wH, dz1, pal.foundationStone, MAT_BUCKET_MATTE);
+      grid.box(dx0, baseY + wH, dz0, dx1, baseY + wH, dz1, pal.foundationTrim, MAT_BUCKET_MATTE);
     }
   }
 
-  // Ruined decay fracture on one corner if ruined
+  // Ruined battle fracture on one corner while preserving 100% ground pedestal continuity
   if (state === PROSPERITY_STATES.RUINED) {
-    grid.box(SX - 9, 10, SZ - 9, SX - 3, SY - 1, SZ - 3, 0);
-    grid.set(SX - 6, 7, SZ - 6, pal.emberGlow, MAT_BUCKET_EMISSIVE);
+    grid.clearBox(SX - 16, 17, SZ - 16, SX - 5, SY - 1, SZ - 5);
+    grid.box(SX - 12, 13, SZ - 12, SX - 11, 13, SZ - 11, pal.emberGlow, MAT_BUCKET_EMISSIVE);
   }
 
-  grid.pruneFloatingVoxels();
+  grid.pruneFloatingVoxels('ground');
 
   return buildGreedyVoxelAssetHandle(planner.id, grid, ctx, {
     yOffset: -1.5,
@@ -1422,9 +1491,9 @@ export const PLANNER_ENTRIES = Object.freeze(
         category: 'complex',
         geometryMode: 'greedy_micro_voxel',
         maxPrimitives: 640,
-        declaredPrimitives: 380,
+        declaredPrimitives: 460,
         maxVertices: 48000,
-        declaredVertices: 18000,
+        declaredVertices: 17800,
         maxDrawCalls: 12,
         declaredDrawCalls: 3,
         sharedMaterialKeys: [
@@ -1433,7 +1502,7 @@ export const PLANNER_ENTRIES = Object.freeze(
           'mat_c1_settle_emissive',
         ],
         instanced: false,
-        voxelSizeMeters: 0.25,
+        voxelSizeMeters: 0.125,
         usesSmoothPrimitives: false,
         geometryPrimitives: ['greedy_voxel_quads', 'stepped_micro_voxel_boxes'],
       },

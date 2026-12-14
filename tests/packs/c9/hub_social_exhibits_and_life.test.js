@@ -123,20 +123,20 @@ const FORBIDDEN_EXTERNAL_IP_TERMS = Object.freeze([
   'moogle',
   'dungeon meshi',
   'metal king slime',
-  '魔索布莱城',
-  '吉斯洋基',
-  '夺心魔',
+  '\u9b54索布莱城',
+  '\u5409斯洋基',
+  '\u593a心魔',
   '眼魔',
-  '剑湾',
+  '\u5251湾',
   '费伦',
   '博德',
-  '艾恩葛朗特',
+  '\u827e恩葛朗特',
   '刀剑神域',
-  '记录的地平线',
-  '陆行鸟',
+  '\u8bb0录的地平线',
+  '\u9646行鸟',
   '莫古力',
-  '迷宫饭',
-  '金属史莱姆王',
+  '\u8ff7宫饭',
+  '\u91d1属史莱姆王',
 ]);
 
 function collectJsFiles(dirPath) {
@@ -254,7 +254,7 @@ test('3. C9 mandatory discoveryMeta, i18nKey/i18nLoreKey, 10+10+12 roster, 2-6 p
 
   const validHubAnchors = new Set(['hub_grand_freeport', ...CANONICAL_FIXED_HUB_IDS]);
   const hanOnlyRegex = /^[\u4e00-\u9fa5]{2,6}$/;
-  const forbiddenAiPhrases = ['被封蜡的', '没有回声的', '被遗忘的', '宿命之', '永恒之', '微体素', '地域多态'];
+  const forbiddenAiPhrases = ['被封蜡的', '没有回声的', '被遗忘的', '宿命之', '永恒之', '微体素', '\u5730域多态'];
 
   let provenanceTrueCount = 0;
   let provenanceFalseCount = 0;

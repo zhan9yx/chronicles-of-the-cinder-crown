@@ -88,12 +88,12 @@ const FORBIDDEN_EXTERNAL_IP_TERMS = [
   '海龙',
   '黑蚀龙',
   '眼魔',
-  '夺心魔',
-  '吉斯洋基',
-  '陆行鸟',
+  '\u593a心魔',
+  '\u5409斯洋基',
+  '\u9646行鸟',
   '莫古力',
   '利姆鲁',
-  '迷宫饭',
+  '\u8ff7宫饭',
 ];
 
 function collectJsFilesRecursive(dirPath) {

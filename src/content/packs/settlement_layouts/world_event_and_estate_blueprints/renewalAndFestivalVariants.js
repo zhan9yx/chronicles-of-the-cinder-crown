@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/settlement_layouts/world_event_and_estate_blueprints/renewalAndFestivalVariants.js
- * 10 World-Event Architectural Renewal Building Variants for Wave 8 Round C9:
+ * 10 V2 Sculpted (`0.11m`, Baked-AO, zero speckle noise) World-Event Architectural Renewal Variants:
  * - 5 Post-War Reconstruction Renewal Variants
  * - 5 Four-Season & Grand Festival Renewal Variants
  *
@@ -19,7 +19,9 @@ import {
   stampBlueprintPitchedRoof,
   stampBlueprintWindowsZ,
   stampBlueprintWindowsX,
-  carveBlueprintPortal,
+  sculptArchway,
+  stampThinBanner,
+  stampLushFoliageCluster,
   stampBlueprintCourtyardRelief,
   createEstateOrRenewalDescriptor,
 } from './blueprintVoxelEngine.js';
@@ -31,274 +33,433 @@ import {
 function sculptRenewedStoneWatchtower(vol, pal) {
   const bVy = BLUEPRINT_FOUNDATION_VOXELS;
   sculptRichBlueprintHall(vol, pal, {
-    px0: 4, pz0: 4, px1: 34, pz1: 32,
-    x0: 9, z0: 9, x1: 27, z1: 25,
-    wallH: 23,
-    wainscotH: 7,
-    slabs: [bVy + 9, bVy + 17],
-    doorX: 18,
-    winFrontX: [12, 24],
-    upperWinFrontX: [12, 18, 24],
-    winBackX: [12, 18, 24],
-    winWestZ: [14, 20],
-    winEastZ: [14, 20],
+    px0: 8, pz0: 8, px1: 76, pz1: 70,
+    x0: 18, z0: 18, x1: 60, z1: 54,
+    wallH: 50,
+    wainscotH: 14,
+    useHalfTimber: false,
+    roofStyle: 'turret_spire',
+    dormers: false,
+    chimney: false,
+    slabs: [bVy + 18, bVy + 34],
+    doorX: 39,
+    winFrontX: [24, 54],
+    upperWinFrontX: [24, 39, 54],
+    thirdWinFrontX: [26, 52],
+    winBackX: [24, 39, 54],
+    winWestZ: [28, 44],
+    winEastZ: [28, 44],
   });
-  // Fresh light-ashlar repair masonry patches inlaid across battle-scarred walls
-  vol.box(9, bVy + 10, 25, 13, bVy + 15, 25, pal.wallPlaster);
-  vol.box(23, bVy + 11, 9, 27, bVy + 16, 9, pal.wallPlaster);
-  vol.box(27, bVy + 8, 15, 27, bVy + 14, 19, pal.wallSecondary);
-  // Newly carpentered oak watch-belfry & truce banner mast anchored to east battlement
-  vol.box(26, bVy + 23, 24, 26, bVy + 30, 24, pal.timberLight);
-  vol.box(27, bVy + 27, 24, 30, bVy + 29, 24, pal.awningB);
-  vol.set(28, bVy + 28, 24, pal.roofRidge);
+
+  // Crisp freshly dressed pale-ashlar repair masonry blocks inlaid into battle-weathered grey stone walls
+  vol.box(18, bVy + 19, 54, 28, bVy + 28, 54, pal.wallPlaster);
+  vol.box(20, bVy + 28, 54, 25, bVy + 33, 54, pal.wallSecondary);
+  vol.box(49, bVy + 21, 18, 60, bVy + 31, 18, pal.wallPlaster);
+  vol.box(60, bVy + 16, 30, 60, bVy + 27, 41, pal.wallSecondary);
+  vol.box(18, bVy + 30, 26, 18, bVy + 39, 36, pal.wallPlaster);
+
+  // Crenelated stone parapet & newly carpentered oak rooftop watch-belfry with bronze alarm bell
+  for (let x = 17; x <= 61; x += 6) {
+    vol.box(x, bVy + 50, 55, Math.min(61, x + 3), bVy + 53, 55, pal.wallQuoin);
+    vol.box(x, bVy + 50, 17, Math.min(61, x + 3), bVy + 53, 17, pal.wallQuoin);
+  }
+  vol.box(35, bVy + 42, 55, 43, bVy + 51, 58, pal.timberLight);
+  vol.box(38, bVy + 45, 57, 40, bVy + 48, 58, pal.metalBronze);
+  vol.box(34, bVy + 52, 55, 44, bVy + 53, 59, pal.roofAlt);
+
+  // Morningstar armistice banner flying from east parapet mast (`sculptThinMembrane`)
+  vol.box(60, bVy + 50, 54, 60, bVy + 66, 54, pal.timberLight);
+  stampThinBanner(
+    vol,
+    { x: 60, y: bVy + 65, z: 54 },
+    { x: 60, y: bVy + 55, z: 54 },
+    { x: 70, y: bVy + 60, z: 54 },
+    pal.awningB,
+    pal.roofRidge
+  );
 }
 
 function sculptRebracedTimberGranary(vol, pal) {
   const bVy = BLUEPRINT_FOUNDATION_VOXELS;
   sculptRichBlueprintHall(vol, pal, {
-    px0: 4, pz0: 4, px1: 36, pz1: 32,
-    x0: 7, z0: 8, x1: 31, z1: 25,
-    wallH: 16,
-    wainscotH: 5,
-    slabs: [bVy + 9],
-    doorX: 19,
-    winFrontX: [11, 27],
-    winBackX: [11, 19, 27],
-    winWestZ: [13, 20],
-    winEastZ: [13, 20],
+    px0: 8, pz0: 8, px1: 80, pz1: 70,
+    x0: 14, z0: 17, x1: 68, z1: 54,
+    wallH: 35,
+    wainscotH: 11,
+    slabs: [bVy + 18],
+    doorX: 41,
+    winFrontX: [23, 59],
+    upperWinFrontX: [23, 41, 59],
+    winBackX: [23, 41, 59],
+    winWestZ: [27, 43],
+    winEastZ: [27, 43],
   });
-  // Freshly hewn pine raking buttress struts anchored from plinth to upper eaves
-  for (const bx of [9, 14, 24, 29]) {
-    vol.box(bx, bVy + 1, 26, bx, bVy + 6, 27, pal.timberLight);
-    vol.box(bx, bVy + 6, 25, bx, bVy + 14, 26, pal.timberLight);
+
+  // Newly hewn pine diagonal raking buttress trusses & wrought-iron anchor plates reinforcing front & rear walls
+  for (const bx of [17, 29, 53, 65]) {
+    vol.box(bx, bVy + 1, 58, bx + 1, bVy + 8, 60, pal.plinthTrim);
+    for (let s = 0; s <= 12; s += 1) {
+      const zOff = Math.floor((12 - s) / 3);
+      vol.box(bx, bVy + 8 + s * 2, 54 + zOff, bx + 1, bVy + 9 + s * 2, 55 + zOff, pal.timberLight);
+    }
+    vol.box(bx, bVy + 22, 54, bx + 1, bVy + 23, 56, pal.metalIron);
   }
-  // Harvest grain sacks & oak measuring bushels stacked on front-east apron
-  vol.box(26, bVy + 1, 27, 31, bVy + 3, 29, pal.awningB);
-  vol.box(27, bVy + 4, 28, 29, bVy + 4, 29, pal.crateWood);
+
+  // First-peacetime-harvest burlap grain sacks & oak bushel tubs stacked on front-east cobble apron
+  vol.box(55, bVy + 1, 58, 66, bVy + 5, 64, pal.awningB);
+  vol.box(57, bVy + 6, 59, 63, bVy + 8, 63, pal.awningB);
+  vol.box(67, bVy + 1, 59, 71, bVy + 5, 63, pal.crateWood);
+  vol.box(68, bVy + 6, 60, 70, bVy + 6, 62, pal.bloomB);
 }
 
 function sculptPeaceArborMemorialArch(vol, pal) {
   const bVy = BLUEPRINT_FOUNDATION_VOXELS;
-  stampBlueprintFoundationSkirt(vol, 4, 4, 36, 32, pal);
-  // 4-pillar 3-bay ceremonial stone treaty pavilion-arch with flanked treaty scriptorium lodges
-  stampBlueprintShell4Facade(vol, 6, bVy, 10, 34, bVy + 17, 24, pal, {
-    wallThick: 2,
-    wainscotH: 5,
-    slabs: [bVy + 14],
+  stampBlueprintFoundationSkirt(vol, 8, 8, 80, 70, pal);
+
+  // Grand 4-pillar 3-bay cut-ashlar ceremonial treaty arch-pavilion with Hip-and-Gable overhanging roof
+  stampBlueprintShell4Facade(vol, 13, bVy, 21, 75, bVy + 37, 51, pal, {
+    wallThick: 3,
+    wainscotH: 10,
+    useHalfTimber: false,
+    floorSlabVys: [bVy + 32],
   });
-  stampBlueprintPitchedRoof(vol, 6, 10, 34, 24, bVy + 18, pal, { pitchRatio: 0.62 });
+  stampBlueprintPitchedRoof(vol, 13, 21, 75, 51, bVy + 38, pal, {
+    roofStyle: 'hip_and_gable',
+    pitchRatio: 0.68,
+    dormers: false,
+    chimney: false,
+  });
 
-  // Straight through-archway carved cleanly through both +Z and -Z facades (2.5m wide x 3.25m high)
-  carveBlueprintPortal(vol, '+z', 24, 2, 20, bVy, pal, { halfSpan: 5, clearH: 13 });
-  carveBlueprintPortal(vol, '-z', 10, 2, 20, bVy, pal, { halfSpan: 5, clearH: 13 });
-  vol.carveBox(16, bVy + 1, 10, 25, bVy + 13, 24);
-  // Paved central ceremonial flagstone causeway
-  vol.box(16, bVy, 6, 25, bVy, 30, pal.wallPlaster);
+  // Straight ceremonial walk-through stone archway (`>= 2.5m x 3.25m`, 24 x 30 voxels) from +Z to -Z
+  sculptArchway(vol, '+z', 51, 3, 44, bVy, pal, { halfSpan: 12, clearH: 30, withSignboard: false, throughPassage: true });
+  sculptArchway(vol, '-z', 21, 3, 44, bVy, pal, { halfSpan: 12, clearH: 30, withSignboard: false, throughPassage: true });
+  vol.carveBox(33, bVy + 1, 21, 56, bVy + 30, 51);
 
-  stampBlueprintWindowsZ(vol, 24, [10, 30], bVy + 4, bVy + 8, pal, 1, true);
-  stampBlueprintWindowsZ(vol, 10, [10, 30], bVy + 4, bVy + 8, pal, -1, true);
-  stampBlueprintWindowsX(vol, 6, [17], bVy + 4, bVy + 8, pal, -1, true);
-  stampBlueprintWindowsX(vol, 34, [17], bVy + 4, bVy + 8, pal, 1, true);
+  // Clean dressed flagstone treaty promenade running straight through the memorial arch
+  vol.box(33, bVy, 11, 56, bVy, 67, pal.wallPlaster);
+  vol.box(35, bVy, 11, 54, bVy, 67, pal.cobbleA);
 
-  // Birch floral arbor trellises & twin-color peace blossoms flanking the south causeway
-  for (const ax of [13, 27]) {
-    vol.box(ax, bVy + 1, 25, ax, bVy + 9, 29, pal.timberLight);
-    vol.box(ax - 1, bVy + 9, 25, ax + 1, bVy + 9, 29, pal.foliageA);
-    vol.set(ax, bVy + 10, 26, pal.bloomA);
-    vol.set(ax, bVy + 10, 28, pal.bloomB);
+  stampBlueprintWindowsZ(vol, 51, [22, 66], bVy + 10, bVy + 18, pal, 1, true);
+  stampBlueprintWindowsZ(vol, 21, [22, 66], bVy + 10, bVy + 18, pal, -1, true);
+  stampBlueprintWindowsX(vol, 13, [36], bVy + 10, bVy + 18, pal, -1, true);
+  stampBlueprintWindowsX(vol, 75, [36], bVy + 10, bVy + 18, pal, 1, true);
+
+  // Engraved bronze peace covenant plaque centered above south keystone
+  vol.box(38, bVy + 33, 52, 50, bVy + 36, 52, pal.wallQuoin);
+  vol.box(39, bVy + 34, 53, 49, bVy + 35, 53, pal.metalBronze);
+
+  // Twin white-birch floral arbor trellises overgrown with evergreen ivy & dual-color blossoms
+  for (const ax of [25, 63]) {
+    vol.box(ax - 3, bVy + 1, 55, ax - 2, bVy + 18, 56, pal.timberLight);
+    vol.box(ax + 2, bVy + 1, 55, ax + 3, bVy + 18, 56, pal.timberLight);
+    vol.box(ax - 3, bVy + 1, 63, ax - 2, bVy + 18, 64, pal.timberLight);
+    vol.box(ax + 2, bVy + 1, 63, ax + 3, bVy + 18, 64, pal.timberLight);
+    vol.box(ax - 4, bVy + 18, 54, ax + 4, bVy + 19, 65, pal.timberLight);
+    stampLushFoliageCluster(vol, ax, bVy + 21, 59.5, 4.5, 2.4, 5.2, pal, true);
   }
-  // Engraved bronze covenant plaque centered above south archway
-  vol.box(18, bVy + 15, 25, 23, bVy + 16, 25, pal.metalBronze);
-  stampBlueprintCourtyardRelief(vol, 4, 4, 36, 32, pal, 20);
+  stampBlueprintCourtyardRelief(vol, 8, 8, 80, 70, pal, 44);
 }
 
 function sculptReopenedHearthSmithy(vol, pal) {
   const bVy = BLUEPRINT_FOUNDATION_VOXELS;
   sculptRichBlueprintHall(vol, pal, {
-    px0: 4, pz0: 4, px1: 36, pz1: 32,
-    x0: 7, z0: 8, x1: 30, z1: 25,
-    wallH: 15,
-    wainscotH: 5,
-    doorX: 18,
-    winFrontX: [11, 25],
-    winBackX: [11, 18, 25],
-    winWestZ: [13, 20],
-    winEastZ: [13, 20],
+    px0: 8, pz0: 8, px1: 80, pz1: 70,
+    x0: 14, z0: 17, x1: 64, z1: 54,
+    wallH: 34,
+    wainscotH: 11,
+    doorX: 39,
+    winFrontX: [22, 56],
+    winBackX: [22, 39, 56],
+    winWestZ: [27, 43],
+    winEastZ: [27, 43],
   });
-  // Rebuilt east gable patched with fresh red kiln-brick & wrought-iron tie rods
-  vol.box(30, bVy + 5, 10, 30, bVy + 14, 22, pal.chimneyBrick);
-  vol.box(30, bVy + 9, 11, 31, bVy + 9, 21, pal.metalIron);
-  // Newly relit open forge hood & crimson reopening ribbon banner at front porch
-  vol.box(31, bVy + 1, 14, 34, bVy + 5, 19, pal.plinthB);
-  vol.box(32, bVy + 5, 15, 33, bVy + 5, 18, pal.hearthGlow);
-  vol.box(22, bVy + 12, 26, 25, bVy + 13, 26, pal.awningA);
+
+  // Rebuilt east gable wall patched with fresh kiln-red brick courses & wrought-iron S-tie anchor rods
+  vol.box(64, bVy + 11, 21, 64, bVy + 33, 49, pal.chimneyBrick);
+  vol.box(64, bVy + 20, 23, 65, bVy + 20, 47, pal.metalIron);
+  vol.box(65, bVy + 18, 26, 65, bVy + 22, 26, pal.metalIron);
+  vol.box(65, bVy + 18, 44, 65, bVy + 22, 44, pal.metalIron);
+
+  // Newly rekindled hooded outdoor forge blazing with glowing coals + iron anvil
+  vol.box(65, bVy + 1, 29, 74, bVy + 10, 42, pal.plinthB);
+  vol.box(67, bVy + 9, 32, 72, bVy + 10, 39, pal.hearthGlow);
+  vol.box(65, bVy + 18, 29, 73, bVy + 21, 42, pal.metalIron);
+  vol.box(65, bVy + 11, 29, 66, bVy + 17, 30, pal.metalIron);
+  vol.box(65, bVy + 11, 41, 66, bVy + 17, 42, pal.metalIron);
+
+  // Celebratory 1-voxel-thin crimson silk reopening ribbons flanking front portico (`sculptThinMembrane`)
+  stampThinBanner(
+    vol,
+    { x: 49, y: bVy + 31, z: 55 },
+    { x: 54, y: bVy + 31, z: 55 },
+    { x: 52, y: bVy + 18, z: 55 },
+    pal.awningA,
+    pal.roofRidge
+  );
+  stampThinBanner(
+    vol,
+    { x: 24, y: bVy + 31, z: 55 },
+    { x: 29, y: bVy + 31, z: 55 },
+    { x: 26, y: bVy + 18, z: 55 },
+    pal.awningA,
+    pal.roofRidge
+  );
 }
 
 function sculptRedredgedCanalWatermill(vol, pal) {
   const bVy = BLUEPRINT_FOUNDATION_VOXELS;
   sculptRichBlueprintHall(vol, pal, {
-    px0: 3, pz0: 4, px1: 37, pz1: 32,
-    x0: 10, z0: 8, x1: 33, z1: 25,
-    wallH: 16,
-    wainscotH: 5,
-    slabs: [bVy + 9],
-    doorX: 21,
-    winFrontX: [14, 29],
-    winBackX: [14, 21, 29],
-    winWestZ: [13, 20],
-    winEastZ: [13, 20],
+    px0: 6, pz0: 8, px1: 80, pz1: 70,
+    x0: 22, z0: 17, x1: 72, z1: 54,
+    wallH: 35,
+    wainscotH: 11,
+    slabs: [bVy + 18],
+    doorX: 47,
+    winFrontX: [30, 64],
+    upperWinFrontX: [30, 47, 64],
+    winBackX: [30, 47, 64],
+    winWestZ: [27, 43],
+    winEastZ: [27, 43],
   });
-  // Newly redredged cut-ashlar stone canal brimming with clear glowing water on west side
-  vol.box(4, bVy, 6, 9, bVy + 4, 29, pal.wallPlaster);
-  vol.box(5, bVy + 3, 7, 8, bVy + 4, 28, pal.waterGlow);
-  // Old iron hub fitted with bright new white-oak stepped paddles connected to west wall
-  vol.box(7, bVy + 7, 16, 10, bVy + 7, 17, pal.metalIron);
-  vol.box(7, bVy + 3, 13, 7, bVy + 11, 20, pal.timberLight);
-  vol.box(7, bVy + 5, 12, 7, bVy + 9, 21, pal.awningB);
+
+  // Freshly redredged pale cut-ashlar canal lock brimming with clear flowing water along west side
+  vol.box(8, bVy - 2, 12, 20, bVy + 7, 64, pal.wallPlaster);
+  vol.box(10, bVy + 5, 14, 18, bVy + 7, 62, pal.waterGlow);
+  // Footbridge connecting canal bank to mill courtyard
+  vol.box(8, bVy + 8, 52, 21, bVy + 9, 58, pal.timberLight);
+  vol.box(8, bVy + 10, 52, 21, bVy + 12, 52, pal.timberDark);
+
+  // Old forged-iron wheel hub refitted with bright new white-oak stepped paddle blades
+  const wx = 15;
+  const wy = bVy + 15;
+  const wz = 35;
+  vol.box(14, wy - 1, wz - 1, 23, wy + 1, wz + 1, pal.metalIron);
+  for (let dy = -9; dy <= 9; dy += 1) {
+    for (let dz = -9; dz <= 9; dz += 1) {
+      const r = Math.sqrt(dy * dy + dz * dz);
+      if (r >= 6.8 && r <= 9.2) {
+        vol.box(wx - 1, wy + dy, wz + dz, wx + 1, wy + dy, wz + dz, (dy + dz) % 2 === 0 ? pal.awningB : pal.timberLight);
+      } else if (Math.abs(dy) <= 1 || Math.abs(dz) <= 1 || Math.abs(Math.abs(dy) - Math.abs(dz)) <= 1) {
+        if (r < 7.0) vol.set(wx, wy + dy, wz + dz, pal.metalIron);
+      }
+    }
+  }
 }
 
 /* ============================================================================
- * B. 5 Grand Festival & Seasonal Renewal Variants
+ * B. 5 Grand Festival & Four-Season Renewal Variants
  * ========================================================================== */
 
 function sculptLanternGalaTavern(vol, pal) {
   const bVy = BLUEPRINT_FOUNDATION_VOXELS;
   sculptRichBlueprintHall(vol, pal, {
-    px0: 4, pz0: 4, px1: 36, pz1: 33,
-    x0: 6, z0: 7, x1: 32, z1: 25,
-    wallH: 18,
-    slabs: [bVy + 10],
-    doorX: 19,
-    winFrontX: [10, 28],
-    upperWinFrontX: [10, 19, 28],
-    winBackX: [11, 19, 27],
-    winWestZ: [12, 20],
-    winEastZ: [12, 20],
+    px0: 8, pz0: 8, px1: 80, pz1: 72,
+    x0: 13, z0: 15, x1: 71, z1: 54,
+    wallH: 38,
+    roofStyle: 'hip_and_gable',
+    slabs: [bVy + 20],
+    doorX: 42,
+    winFrontX: [22, 62],
+    upperWinFrontX: [22, 42, 62],
+    winBackX: [22, 42, 62],
+    winWestZ: [26, 44],
+    winEastZ: [26, 44],
   });
-  // 2F festive balcony beam hung with warm paper lanterns & madder-crimson bunting
-  for (const px of [8, 14, 24, 30]) {
-    vol.box(px, bVy + 1, 27, px, bVy + 11, 27, pal.timberDark);
+
+  // 2F festive wooden veranda strung with glowing paper lanterns & 1-voxel-thin crimson gala bunting
+  for (const px of [16, 29, 55, 68]) {
+    vol.box(px, bVy + 1, 59, px + 1, bVy + 22, 60, pal.timberDark);
   }
-  vol.box(8, bVy + 11, 25, 30, bVy + 11, 27, pal.timberLight);
-  for (let x = 9; x <= 29; x += 2) {
-    vol.set(x, bVy + 10, 27, x % 4 === 1 ? pal.windowGlow : pal.awningA);
+  vol.box(15, bVy + 22, 54, 70, bVy + 23, 60, pal.timberLight);
+  vol.box(15, bVy + 24, 60, 30, bVy + 26, 60, pal.timberDark);
+  vol.box(54, bVy + 24, 60, 70, bVy + 26, 60, pal.timberDark);
+
+  for (let x = 17; x <= 67; x += 6) {
+    vol.box(x, bVy + 19, 60, x + 1, bVy + 21, 60, pal.windowGlow);
+    if (x + 5 <= 68) {
+      stampThinBanner(
+        vol,
+        { x: x + 2, y: bVy + 22, z: 60 },
+        { x: x + 5, y: bVy + 22, z: 60 },
+        { x: x + 3, y: bVy + 17, z: 60 },
+        pal.awningA,
+        pal.roofRidge
+      );
+    }
   }
-  // Pine-garland arch framing front portal & outdoor banquet cask table
-  vol.box(15, bVy + 14, 26, 23, bVy + 14, 26, pal.foliageA);
-  vol.box(8, bVy + 1, 28, 12, bVy + 3, 30, pal.crateWood);
+
+  // Evergreen pine-bough floral garland arch over portal & outdoor celebration trestle banquet table
+  vol.box(32, bVy + 31, 56, 52, bVy + 32, 57, pal.foliageA);
+  vol.set(36, bVy + 32, 57, pal.bloomA);
+  vol.set(42, bVy + 33, 57, pal.bloomB);
+  vol.set(48, bVy + 32, 57, pal.bloomA);
+
+  vol.box(15, bVy + 1, 62, 28, bVy + 5, 66, pal.crateWood);
+  vol.box(17, bVy + 6, 63, 19, bVy + 8, 65, pal.timberDark);
+  vol.set(23, bVy + 6, 64, pal.windowGlow);
 }
 
 function sculptGarlandRibbonBelltower(vol, pal) {
   const bVy = BLUEPRINT_FOUNDATION_VOXELS;
   sculptRichBlueprintHall(vol, pal, {
-    px0: 4, pz0: 4, px1: 34, pz1: 32,
-    x0: 9, z0: 9, x1: 27, z1: 25,
-    wallH: 24,
-    wainscotH: 6,
-    slabs: [bVy + 10, bVy + 18],
-    doorX: 18,
-    winFrontX: [12, 24],
-    upperWinFrontX: [12, 24],
-    winBackX: [12, 18, 24],
-    winWestZ: [14, 20],
-    winEastZ: [14, 20],
+    px0: 8, pz0: 8, px1: 76, pz1: 70,
+    x0: 19, z0: 19, x1: 59, z1: 54,
+    wallH: 52,
+    wainscotH: 13,
+    useHalfTimber: false,
+    roofStyle: 'turret_spire',
+    dormers: false,
+    chimney: false,
+    slabs: [bVy + 18, bVy + 35],
+    doorX: 39,
+    winFrontX: [25, 53],
+    upperWinFrontX: [25, 53],
+    winBackX: [25, 39, 53],
+    winWestZ: [28, 44],
+    winEastZ: [28, 44],
   });
-  // Long royal-blue & gilded celebration ribbons draped down all 4 tower corners
-  for (const [rx, rz] of [[9, 26], [27, 26], [9, 8], [27, 8]]) {
-    vol.box(rx, bVy + 8, rz, rx, bVy + 22, rz, rx === 9 ? pal.roofMain : pal.roofRidge);
+
+  // Open belfry loggia archways at 3F housing cast-bronze ceremonial jubilee bell
+  vol.carveBox(33, bVy + 39, 19, 45, bVy + 48, 54);
+  vol.carveBox(19, bVy + 39, 31, 59, bVy + 48, 42);
+  vol.box(31, bVy + 49, 35, 47, bVy + 50, 38, pal.timberDark);
+  vol.box(36, bVy + 42, 34, 42, bVy + 48, 39, pal.metalBronze);
+  vol.box(35, bVy + 41, 33, 43, bVy + 42, 40, pal.roofRidge);
+
+  // Floral ivy garland wreath encircling belfry cornice
+  vol.box(18, bVy + 37, 54, 60, bVy + 38, 55, pal.foliageB);
+  vol.box(18, bVy + 37, 18, 60, bVy + 38, 19, pal.foliageB);
+  for (let x = 22; x <= 56; x += 6) {
+    vol.set(x, bVy + 38, 55, x % 12 === 4 ? pal.bloomA : pal.bloomB);
   }
-  // Floral ivy garland belt at belfry cornice + bronze ceremonial bell + 4 corner braziers
-  vol.box(8, bVy + 21, 25, 28, bVy + 21, 26, pal.foliageB);
-  vol.set(14, bVy + 21, 26, pal.bloomA);
-  vol.set(22, bVy + 21, 26, pal.bloomB);
-  vol.box(9, bVy + 23, 17, 27, bVy + 24, 18, pal.timberDark);
-  vol.box(17, bVy + 21, 17, 19, bVy + 23, 18, pal.metalBronze);
-  vol.box(6, bVy + 1, 28, 7, bVy + 3, 29, pal.metalIron);
-  vol.set(6, bVy + 4, 28, pal.hearthGlow);
+
+  // 4 gilded bronze corner ribbon bosses + royal-blue & gilded 1-voxel-thin celebration silk ribbons
+  vol.box(19, bVy + 47, 54, 23, bVy + 48, 55, pal.metalBronze);
+  vol.box(55, bVy + 47, 54, 59, bVy + 48, 55, pal.metalBronze);
+  vol.box(19, bVy + 47, 18, 23, bVy + 48, 19, pal.metalBronze);
+  vol.box(55, bVy + 47, 18, 59, bVy + 48, 19, pal.metalBronze);
+  stampThinBanner(vol, { x: 19, y: bVy + 47, z: 55 }, { x: 23, y: bVy + 47, z: 55 }, { x: 20, y: bVy + 16, z: 55 }, pal.roofMain, pal.roofRidge);
+  stampThinBanner(vol, { x: 55, y: bVy + 47, z: 55 }, { x: 59, y: bVy + 47, z: 55 }, { x: 58, y: bVy + 16, z: 55 }, pal.roofRidge, pal.roofMain);
+  stampThinBanner(vol, { x: 19, y: bVy + 47, z: 18 }, { x: 23, y: bVy + 47, z: 18 }, { x: 20, y: bVy + 16, z: 18 }, pal.roofRidge, pal.roofMain);
+  stampThinBanner(vol, { x: 55, y: bVy + 47, z: 18 }, { x: 59, y: bVy + 47, z: 18 }, { x: 58, y: bVy + 16, z: 18 }, pal.roofMain, pal.roofRidge);
+
+  // 4 welcoming corner fire braziers on stone plinth
+  for (const [bx, bz] of [[12, 62], [66, 62], [12, 13], [66, 13]]) {
+    vol.box(bx, bVy + 1, bz, bx + 3, bVy + 5, bz + 3, pal.metalIron);
+    vol.box(bx + 1, bVy + 6, bz + 1, bx + 2, bVy + 7, bz + 2, pal.hearthGlow);
+  }
 }
 
 function sculptWheatsheafFestiveHall(vol, pal) {
   const bVy = BLUEPRINT_FOUNDATION_VOXELS;
   sculptRichBlueprintHall(vol, pal, {
-    px0: 3, pz0: 4, px1: 37, pz1: 33,
-    x0: 6, z0: 7, x1: 34, z1: 25,
-    wallH: 19,
-    wainscotH: 5,
-    slabs: [bVy + 10],
-    doorX: 20,
-    winFrontX: [11, 29],
-    upperWinFrontX: [11, 20, 29],
-    winBackX: [11, 20, 29],
-    winWestZ: [12, 20],
-    winEastZ: [12, 20],
+    px0: 6, pz0: 8, px1: 82, pz1: 72,
+    x0: 12, z0: 15, x1: 76, z1: 54,
+    wallH: 40,
+    wainscotH: 11,
+    roofStyle: 'hip_and_gable',
+    slabs: [bVy + 20],
+    doorX: 44,
+    winFrontX: [23, 65],
+    upperWinFrontX: [23, 44, 65],
+    winBackX: [23, 44, 65],
+    winWestZ: [26, 44],
+    winEastZ: [26, 44],
   });
-  // Civic front colonnade pillars wrapped in golden harvest wheatsheaves & crimson sashes
-  for (const cx of [8, 14, 26, 32]) {
-    vol.box(cx, bVy + 1, 27, cx, bVy + 13, 27, pal.wallPlaster);
-    vol.box(cx, bVy + 4, 28, cx, bVy + 8, 28, pal.bloomB);
-    vol.set(cx, bVy + 6, 28, pal.awningA);
-    vol.box(cx, bVy + 13, 25, cx, bVy + 13, 27, pal.wallQuoin);
+
+  // Grand 4-column civic stone portico wrapped in golden harvest wheatsheaves & crimson sashes
+  for (const cx of [17, 31, 57, 71]) {
+    vol.box(cx - 1, bVy + 1, 58, cx + 1, bVy + 28, 60, pal.wallPlaster);
+    vol.box(cx - 1, bVy + 28, 54, cx + 1, bVy + 29, 60, pal.wallQuoin);
+    // Golden wheatsheaf bundle & crimson sash around each column
+    vol.box(cx - 1, bVy + 8, 61, cx + 1, bVy + 17, 61, pal.bloomB);
+    vol.box(cx - 1, bVy + 12, 61, cx + 1, bVy + 13, 62, pal.awningA);
   }
-  // Harvest emblem relief on front gable & pumpkin flower baskets flanking entry steps
-  vol.box(18, bVy + 16, 26, 22, bVy + 18, 26, pal.roofRidge);
-  vol.box(13, bVy + 1, 28, 14, bVy + 2, 29, pal.hearthGlow);
-  vol.box(26, bVy + 1, 28, 27, bVy + 2, 29, pal.hearthGlow);
+
+  // Carved golden harvest wheatsheaf emblem relief centered on front entablature + pumpkin baskets
+  vol.box(39, bVy + 34, 55, 49, bVy + 38, 55, pal.roofRidge);
+  vol.box(42, bVy + 35, 56, 46, bVy + 37, 56, pal.bloomB);
+
+  vol.box(29, bVy + 1, 62, 33, bVy + 4, 65, pal.crateWood);
+  vol.box(30, bVy + 5, 63, 32, bVy + 6, 64, pal.hearthGlow);
+  vol.box(55, bVy + 1, 62, 59, bVy + 4, 65, pal.crateWood);
+  vol.box(56, bVy + 5, 63, 58, bVy + 6, 64, pal.hearthGlow);
 }
 
 function sculptPineboughLanternWaystation(vol, pal) {
   const bVy = BLUEPRINT_FOUNDATION_VOXELS;
   sculptRichBlueprintHall(vol, pal, {
-    px0: 4, pz0: 4, px1: 38, pz1: 32,
-    x0: 6, z0: 8, x1: 28, z1: 25,
-    wallH: 16,
-    slabs: [bVy + 9],
-    wing: { x0: 28, z0: 10, x1: 36, z1: 24, wallH: 11, ridgeAlongZ: true },
-    doorX: 17,
-    winFrontX: [10, 24],
-    winBackX: [10, 17, 24],
-    winWestZ: [13, 20],
-    winEastZ: [13, 20],
+    px0: 8, pz0: 8, px1: 84, pz1: 70,
+    x0: 12, z0: 17, x1: 60, z1: 54,
+    wallH: 35,
+    slabs: [bVy + 18],
+    wing: { x0: 60, z0: 21, x1: 78, z1: 52, wallH: 24, ridgeAlongZ: true },
+    doorX: 36,
+    winFrontX: [20, 52],
+    upperWinFrontX: [20, 36, 52],
+    winBackX: [20, 36, 52],
+    winWestZ: [27, 43],
+    winEastZ: [27, 43],
   });
-  // Winter-solstice evergreen pine garlands & winterberry clusters along front eaves
-  vol.box(7, bVy + 14, 26, 27, bVy + 14, 26, pal.foliageA);
-  for (let x = 8; x <= 26; x += 3) {
-    vol.set(x, bVy + 14, 26, pal.bloomA);
-    vol.set(x + 1, bVy + 13, 26, pal.windowGlow);
+
+  // Winter-solstice evergreen pine-bough & red-winterberry garlands draping eaves & portal hood
+  vol.box(14, bVy + 32, 55, 58, bVy + 33, 56, pal.foliageA);
+  for (let x = 16; x <= 56; x += 6) {
+    vol.set(x, bVy + 33, 56, pal.bloomA);
+    vol.box(x + 2, bVy + 30, 56, x + 2, bVy + 31, 56, pal.windowGlow);
   }
-  // Side stable haystacks & steaming copper soup cauldron over hearth stones
-  vol.box(30, bVy + 1, 26, 34, bVy + 3, 28, pal.bloomB);
-  vol.box(25, bVy + 1, 27, 27, bVy + 2, 29, pal.metalBronze);
-  vol.set(26, bVy + 1, 28, pal.hearthGlow);
+
+  // Steaming cast-copper solstice soup cauldron over hearth stones & stable golden haystacks
+  vol.box(53, bVy + 1, 58, 59, bVy + 2, 64, pal.plinthTrim);
+  vol.box(55, bVy + 2, 60, 57, bVy + 3, 62, pal.hearthGlow);
+  vol.box(54, bVy + 4, 59, 58, bVy + 7, 63, pal.metalBronze);
+
+  vol.box(64, bVy + 1, 56, 74, bVy + 7, 62, pal.bloomB);
+  vol.box(66, bVy + 8, 57, 72, bVy + 10, 61, pal.bloomB);
 }
 
 function sculptPennantGuildExchange(vol, pal) {
   const bVy = BLUEPRINT_FOUNDATION_VOXELS;
   sculptRichBlueprintHall(vol, pal, {
-    px0: 3, pz0: 4, px1: 37, pz1: 33,
-    x0: 6, z0: 7, x1: 34, z1: 25,
-    wallH: 21,
-    wainscotH: 6,
-    slabs: [bVy + 9, bVy + 15],
-    doorX: 20,
-    winFrontX: [11, 29],
-    upperWinFrontX: [11, 20, 29],
-    winBackX: [11, 20, 29],
-    winWestZ: [12, 20],
-    winEastZ: [12, 20],
+    px0: 6, pz0: 8, px1: 82, pz1: 72,
+    x0: 12, z0: 15, x1: 76, z1: 54,
+    wallH: 48,
+    wainscotH: 12,
+    roofStyle: 'mansard',
+    slabs: [bVy + 18, bVy + 33],
+    doorX: 44,
+    winFrontX: [23, 65],
+    upperWinFrontX: [23, 44, 65],
+    thirdWinFrontX: [23, 44, 65],
+    winBackX: [23, 44, 65],
+    winWestZ: [26, 44],
+    winEastZ: [26, 44],
   });
-  // Angled multi-polity triangular trade pennants projecting from 3F cornice brackets
+
+  // 4 projecting cornice flagstaffs flying 1-voxel-thin multi-polity triangular trade pennants
   const pennantColors = [pal.awningA, pal.roofMain, pal.foliageB, pal.bloomB];
-  const flagXs = [8, 14, 26, 32];
+  const flagXs = [17, 32, 56, 71];
   for (let i = 0; i < flagXs.length; i += 1) {
     const fx = flagXs[i];
-    vol.box(fx, bVy + 18, 25, fx, bVy + 20, 28, pal.timberDark);
-    vol.box(fx, bVy + 16, 27, fx + 1, bVy + 18, 28, pennantColors[i]);
+    vol.box(fx, bVy + 44, 54, fx, bVy + 44, 63, pal.timberDark);
+    stampThinBanner(
+      vol,
+      { x: fx, y: bVy + 43, z: 56 },
+      { x: fx, y: bVy + 43, z: 63 },
+      { x: fx, y: bVy + 34, z: 60 },
+      pennantColors[i],
+      pal.roofRidge
+    );
   }
-  // Gold-fringed velvet window valances & ceremonial trade showcase podium by main portal
-  vol.box(9, bVy + 13, 26, 13, bVy + 13, 26, pal.roofRidge);
-  vol.box(27, bVy + 13, 26, 31, bVy + 13, 26, pal.roofRidge);
-  vol.box(8, bVy + 1, 27, 12, bVy + 3, 29, pal.wallQuoin);
-  vol.set(10, bVy + 4, 28, pal.veinsilverLamp);
+
+  // Gold-fringed crimson velvet window valances & ceremonial charter showcase podium by main portal
+  vol.box(19, bVy + 23, 55, 27, bVy + 24, 56, pal.awningA);
+  vol.box(19, bVy + 22, 56, 27, bVy + 22, 56, pal.roofRidge);
+  vol.box(61, bVy + 23, 55, 69, bVy + 24, 56, pal.awningA);
+  vol.box(61, bVy + 22, 56, 69, bVy + 22, 56, pal.roofRidge);
+
+  vol.box(16, bVy + 1, 59, 25, bVy + 6, 64, pal.wallQuoin);
+  vol.box(19, bVy + 7, 61, 22, bVy + 9, 62, pal.veinsilverLamp);
 }
 
 /* ============================================================================
@@ -325,7 +486,7 @@ const RENEWAL_AND_FESTIVAL_SPECS = [
     climateTags: ['cool_temperate', 'clear_autumn'],
     cultureTags: ['marches_ironthorn', 'morningstar_truce_corps'],
     sourceEventTags: ['world_event_postwar_rebuild', 'armistice_beacon_lit'],
-    nx: 38, ny: 46, nz: 36,
+    nx: 84, ny: 114, nz: 78,
     stories: 3,
     tags: ['renewal', 'postwar_rebuild', 'watchtower', 'fresh_ashlar'],
     lore: '旧灰战损塔身嵌满新凿浅白补砌方石，顶层新架橡木望楼与铜制警钟，垛口插上象征停战的晨星旗。',
@@ -352,7 +513,7 @@ const RENEWAL_AND_FESTIVAL_SPECS = [
     climateTags: ['temperate', 'sunny_autumn'],
     cultureTags: ['kingdom_morningstar', 'yeoman_relief_guild'],
     sourceEventTags: ['world_event_postwar_rebuild', 'first_peacetime_harvest'],
-    nx: 40, ny: 40, nz: 36,
+    nx: 88, ny: 96, nz: 78,
     stories: 2,
     tags: ['renewal', 'postwar_rebuild', 'granary', 'timber_bracing'],
     lore: '焦痕未褪的老石墙上架起崭新松木斜撑桁架，屋脊换铺双色新陶瓦，仓门外堆满秋收新装麻袋与木斗。',
@@ -379,7 +540,7 @@ const RENEWAL_AND_FESTIVAL_SPECS = [
     sourceEventTags: ['world_event_postwar_rebuild', 'concord_peace_treaty'],
     doorClearWidthM: 2.5,
     doorClearHeightM: 3.25,
-    nx: 40, ny: 40, nz: 36,
+    nx: 88, ny: 96, nz: 78,
     stories: 2,
     tags: ['renewal', 'peace_arch', 'floral_arbor', 'memorial'],
     lore: '四柱三间浅灰方石门坊重镌盟约铭牌，新搭桦木花架爬满常春藤与双色花簇，拱道下铺整洁青石板路。',
@@ -406,7 +567,7 @@ const RENEWAL_AND_FESTIVAL_SPECS = [
     climateTags: ['temperate', 'four_season'],
     cultureTags: ['commonwealth_copperanvil', 'plowshare_smiths'],
     sourceEventTags: ['world_event_postwar_rebuild', 'guild_hearth_rekindled'],
-    nx: 40, ny: 40, nz: 36,
+    nx: 88, ny: 96, nz: 78,
     stories: 1,
     tags: ['renewal', 'postwar_rebuild', 'smithy', 'reopened_shop'],
     lore: '坍塌半边山墙以新烧红砖与锻铁拉杆补齐，重砌风箱炉膛燃起赤红炭火，门前新挂红绸开张铁砧木牌。',
@@ -433,7 +594,7 @@ const RENEWAL_AND_FESTIVAL_SPECS = [
     climateTags: ['temperate', 'clear_spring'],
     cultureTags: ['kingdom_greyharbor_south', 'canal_millwrights'],
     sourceEventTags: ['world_event_postwar_rebuild', 'waterway_reopened'],
-    nx: 40, ny: 40, nz: 36,
+    nx: 88, ny: 96, nz: 78,
     stories: 2,
     tags: ['renewal', 'postwar_rebuild', 'watermill', 'stone_canal'],
     lore: '清淤后的青石引水渠重新注入清亮活水，新换浅色白橡叶片嵌入老水轮毂，磨坊檐下悬新麦开磨木匾。',
@@ -462,7 +623,7 @@ const RENEWAL_AND_FESTIVAL_SPECS = [
     climateTags: ['warm_summer', 'temperate'],
     cultureTags: ['kingdom_greyharbor_south', 'freeport_vintners'],
     sourceEventTags: ['world_event_grand_festival', 'harbor_lantern_night'],
-    nx: 40, ny: 42, nz: 38,
+    nx: 88, ny: 100, nz: 80,
     stories: 2,
     tags: ['festival', 'lantern_gala', 'tavern', 'celebration'],
     lore: '二层外廊横拉暖光纸灯笼与茜红彩旗串，门框缠绕松枝花环，露台增设庆典长木桌与新开封麦酒木桶。',
@@ -487,7 +648,7 @@ const RENEWAL_AND_FESTIVAL_SPECS = [
     climateTags: ['warm_spring', 'temperate'],
     cultureTags: ['kingdom_morningstar', 'civic_bellringers'],
     sourceEventTags: ['world_event_grand_festival', 'spring_blossom_jubilee'],
-    nx: 38, ny: 46, nz: 36,
+    nx: 84, ny: 114, nz: 78,
     stories: 3,
     tags: ['festival', 'belltower', 'garland_ribbons', 'jubilee'],
     lore: '高耸方石钟塔四壁垂挂金蓝双色庆典长绸，敞轩铜钟下围满鲜花常春藤花环，基座四角燃起迎宾火盆。',
@@ -514,7 +675,7 @@ const RENEWAL_AND_FESTIVAL_SPECS = [
     climateTags: ['golden_autumn', 'temperate'],
     cultureTags: ['kingdom_morningstar', 'burgher_council'],
     sourceEventTags: ['world_event_grand_festival', 'autumn_harvest_convocation'],
-    nx: 40, ny: 44, nz: 38,
+    nx: 88, ny: 102, nz: 80,
     stories: 2,
     tags: ['festival', 'town_hall', 'harvest_wheatsheaf', 'civic'],
     lore: '市政厅石柱廊捆扎金黄丰收麦束与彩缎，山墙正中悬丰年木雕徽记，门前台阶两侧摆满南瓜花篮与灯柱。',
@@ -541,7 +702,7 @@ const RENEWAL_AND_FESTIVAL_SPECS = [
     climateTags: ['winter_frost', 'snow_hearth'],
     cultureTags: ['marches_ironthorn', 'courier_post_guild'],
     sourceEventTags: ['world_event_grand_festival', 'winter_solstice_truce'],
-    nx: 42, ny: 40, nz: 36,
+    nx: 92, ny: 96, nz: 78,
     stories: 2,
     tags: ['festival', 'waystation', 'winter_pinebough', 'warm_lanterns'],
     lore: '冬节松枝与红果花环覆满驿站木门楣，四面窗台点亮防风琥珀油灯，马厩侧棚备齐热汤铜锅与干草垛。',
@@ -566,7 +727,7 @@ const RENEWAL_AND_FESTIVAL_SPECS = [
     climateTags: ['temperate', 'four_season'],
     cultureTags: ['commonwealth_copperanvil', 'pan_polity_commerce_league'],
     sourceEventTags: ['world_event_grand_festival', 'charter_trade_concord'],
-    nx: 40, ny: 46, nz: 38,
+    nx: 88, ny: 112, nz: 80,
     stories: 3,
     tags: ['festival', 'guild_exchange', 'trade_pennants', 'commerce_hall'],
     lore: '三层石木商会大楼檐口斜挑各邦通商三角彩旗，拱窗外挂金穗绒布垂幔，正门设庆典展台与迎客青铜灯。',

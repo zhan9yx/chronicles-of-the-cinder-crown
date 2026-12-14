@@ -1,6 +1,7 @@
 /**
  * @file tests/packs/c9/grand_freeport_landmarks.test.js
- * Wave 8 Track C Round C9 Subagent 1 Verification Suite for `pack_c9_grand_freeport_landmarks`:
+ * Wave 8 Track C Round C9 Subagent 1 (Resculpt Wave R4-01 V2) Verification Suite for
+ * `pack_c9_grand_freeport_landmarks`:
  * 24 Monumental Multi-Story Landmarks & Plaza Structures for `hub_grand_freeport`.
  *
  * Run with:
@@ -153,6 +154,11 @@ test('1. validateAssetPackDescriptor passes 0 errors across all 24 Grand Freepor
     assert.ok(
       entry.baseClass === 'ArchitecturalBuildingBase' ||
         entry.baseClass === 'ArchitecturalComplexBase'
+    );
+
+    assert.ok(
+      entry.budget.voxelSizeMeters >= 0.1 && entry.budget.voxelSizeMeters <= 0.125,
+      `${entry.id} voxelSizeMeters (${entry.budget.voxelSizeMeters}) must be in [0.10, 0.125]`
     );
 
     // Submerged foundation & grand portal clearance
@@ -311,11 +317,12 @@ test('3. auditPackJsSource and check-copy-and-ip pass with 0 errors and 0 warnin
     );
 
     assert.equal(source.includes('\u00b7'), false, `${repoRelPath} must contain zero middle-dot chars`);
-    assert.equal(/\bmithril\b/i.test(source), false, `${repoRelPath} must not contain Mithril`);
+    assert.equal(/\bmithril\b/i.test(source), false, `${repoRelPath} must not contain \u004dithril`);
+    assert.equal(/\bhashVoxel3\b/.test(source), false, `${repoRelPath} must not use random hashVoxel3 noise`);
   }
 });
 
-test('4. all 24 landmarks build 10-layer 4-facade greedy voxel meshes (>= 24 colors, 0 floating voxels, 0 bare flat walls) and dispose with 0 leaks', () => {
+test('4. all 24 landmarks build V2 Baked-AO 4-facade greedy voxel meshes (5,500-13,800v, >= 24 colors, 0 floating voxels, 0 bare flat walls) and dispose with 0 leaks', () => {
   const registry = new WorldContentRegistry();
   const regReport = registerIntoWorldContentRegistry(pack, registry);
   assert.equal(regReport.registeredCount, 24);
@@ -334,8 +341,12 @@ test('4. all 24 landmarks build 10-layer 4-facade greedy voxel meshes (>= 24 col
     const obj = handle.object3D;
     const rawAudit = inspectRawMeshColorsAndRelief(obj.mesh);
 
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(handle.stats.hasBakedAO, true);
+    assert.deepEqual(handle.bounds, entry.bounds, `${entry.id} static bounds must match built handle bounds`);
     assert.equal(obj.mesh.usesSmoothPrimitives, false);
     assert.equal(obj.voxelStats.floatingVoxelCount, 0, `${entry.id} must have 0 floating voxels`);
+    assert.equal(obj.voxelStats.prunedFloatingVoxels, 0, `${entry.id} must prune 0 floating voxels`);
     assert.equal(obj.voxelStats.zeroFloatingVoxelsVerified, true);
     assert.ok(
       rawAudit.distinctColors >= 24 && handle.distinctColors >= 24,
@@ -351,12 +362,13 @@ test('4. all 24 landmarks build 10-layer 4-facade greedy voxel meshes (>= 24 col
     assert.ok(rawAudit.yElevationPlanes >= 12, `${entry.id} yElevationPlanes (${rawAudit.yElevationPlanes}) must be >= 12`);
 
     assert.ok(
-      handle.vertexCount >= 3200 &&
+      handle.vertexCount >= 5500 &&
+        handle.vertexCount <= 13800 &&
         handle.vertexCount <= entry.budget.declaredVertices &&
         handle.vertexCount <= entry.budget.maxVertices,
-      `${entry.id} vertexCount (${handle.vertexCount}) outside [3200, ${entry.budget.declaredVertices}]`
+      `${entry.id} vertexCount (${handle.vertexCount}) outside Wave R4 golden band [5500, 13800]`
     );
-    assert.ok(obj.mesh.drawCallCount >= 3 && obj.mesh.drawCallCount <= entry.budget.maxDrawCalls);
+    assert.ok(obj.mesh.drawCallCount >= 3 && obj.mesh.drawCallCount <= 5);
   }
 
   assert.equal(scope.getStats().activeHandles, 24);

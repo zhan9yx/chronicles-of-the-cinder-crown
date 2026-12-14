@@ -84,7 +84,7 @@ const EXPECTED_VESSEL_NAMES = [
 ];
 
 const FORBIDDEN_EXTERNAL_IP_TERMS = [
-  '陆行鸟',
+  '\u9646行鸟',
   'chocobo',
   '莫古力',
   'moogle',

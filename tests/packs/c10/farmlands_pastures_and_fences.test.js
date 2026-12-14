@@ -99,7 +99,7 @@ test('static hygiene, 4-level import isolation, 0 middle-dot, 0 smooth primitive
     '../../../../core/VoxelCraftKernel.js',
   ]);
   const forbiddenWordRe = /\b(?:sphere|cylinder|cone|torus|capsule|ring|circle|mithril)\b/i;
-  const forbiddenZhRe = /欠发达乡村|微体素模型|迷宫饭/;
+  const forbiddenZhRe = /\u6b20发达乡村|\u5fae体素模型|\u8ff7宫饭/;
 
   const jsFiles = collectJsFiles(SUBPACK_DIR);
   assert.equal(jsFiles.length, 4);

@@ -58,7 +58,7 @@ const FORBIDDEN_DISCOVERY_KEYS = [
 const FORBIDDEN_SMOOTH_WORDS_RE =
   /\b(sphere|spheres|cylinder|cylinders|cone|cones|torus|torusknot|capsule|capsules|ring|ringed|rings|circle|circles|tube|tubes|lathe|octahedron|icosahedron|dodecahedron|tetrahedron)\b/i;
 
-const FORBIDDEN_COPY_RE = /微体素佳肴|迷宫饭|Dungeon\s*Meshi|\bMithril\b/i;
+const FORBIDDEN_COPY_RE = /\u5fae体素佳肴|\u8ff7宫饭|Dungeon\s*Meshi|\bMithril\b/i;
 
 test('pack_c11_tavern_banquets_and_regional_snacks satisfies V1 contract and 10+8+10+8=36 composition', () => {
   assert.equal(defaultPack, pack);

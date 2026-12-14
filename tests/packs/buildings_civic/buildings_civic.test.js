@@ -454,8 +454,10 @@ test('every civic facility enforces -3.25m foundation, doorClearWidthM >= 1.6 (>
     assert.ok(entry.budget.declaredVertices <= entry.budget.maxVertices);
     assert.ok(entry.budget.maxDrawCalls <= cap.maxDrawCalls);
     assert.ok(entry.budget.declaredDrawCalls <= entry.budget.maxDrawCalls);
+    assert.equal(entry.craftTier, 'v2_sculpted');
     assert.equal(entry.budget.usesSmoothPrimitives, false);
-    assert.equal(entry.budget.voxelSizeMeters, 0.25);
+    assert.equal(entry.budget.voxelSizeMeters, 0.125);
+    assert.ok(entry.budget.voxelSizeMeters <= 0.125);
     assert.deepEqual(entry.budget.geometryPrimitives, [
       'greedy_voxel_quads',
       'stepped_micro_voxel_boxes',
@@ -490,12 +492,37 @@ test('buildVisual across all 20 entries x 4 prosperity states enforces 0 floatin
       );
       assert.ok(stats.solidVoxels > 1000, `${entry.id} solidVoxels=${stats.solidVoxels}`);
       assert.equal(stats.boundsMinY, -3.25, `${entry.id} (${state}) plinth must reach -3.25m`);
+      assert.equal(handle.craftTier, 'v2_sculpted');
+      assert.equal(handle.stats.hasBakedAO, true);
+      assert.equal(stats.hasBakedAO, true);
       assert.ok(
-        stats.vertexCount > 0 &&
+        stats.vertexCount >= 2400 &&
+          stats.vertexCount <= 18000 &&
           stats.vertexCount <= entry.budget.declaredVertices &&
           stats.vertexCount <= entry.budget.maxVertices,
-        `${entry.id} (${state}) vertexCount=${stats.vertexCount} exceeds declared=${entry.budget.declaredVertices} or cap=${entry.budget.maxVertices}`
+        `${entry.id} (${state}) vertexCount=${stats.vertexCount} outside V2 [2400, 18000] or declared=${entry.budget.declaredVertices}`
       );
+      for (const child of handle.object3D.children) {
+        const pos = child.geometry.attributes.position.array;
+        const nrm = child.geometry.attributes.normal.array;
+        const idxArr = child.geometry.index.array;
+        for (let ti = 0; ti + 2 < idxArr.length; ti += 3) {
+          const a = idxArr[ti] * 3;
+          const b = idxArr[ti + 1] * 3;
+          const c = idxArr[ti + 2] * 3;
+          const ux = pos[b] - pos[a];
+          const uy = pos[b + 1] - pos[a + 1];
+          const uz = pos[b + 2] - pos[a + 2];
+          const vx = pos[c] - pos[a];
+          const vy = pos[c + 1] - pos[a + 1];
+          const vz = pos[c + 2] - pos[a + 2];
+          const dot =
+            (uy * vz - uz * vy) * nrm[a] +
+            (uz * vx - ux * vz) * nrm[a + 1] +
+            (ux * vy - uy * vx) * nrm[a + 2];
+          assert.ok(dot > 0, `${entry.id} (${state}) inward triangle detected`);
+        }
+      }
       assert.ok(
         stats.drawCalls >= 2 && stats.drawCalls <= entry.budget.maxDrawCalls,
         `${entry.id} (${state}) drawCalls=${stats.drawCalls} out of range`

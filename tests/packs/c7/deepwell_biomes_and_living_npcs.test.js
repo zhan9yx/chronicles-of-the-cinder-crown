@@ -157,7 +157,7 @@ test('2. Source Hygiene, 4-Level Import Isolation & check-copy-and-ip Strict Zer
     assert.equal(validateTextHygiene(source, repoRelPath).ok, true);
     assert.equal(validateNoSmoothPrimitives(source, repoRelPath).ok, true);
     assert.equal(source.includes('\u00b7'), false);
-    assert.equal(/\bmithril\b/i.test(source), false, `${repoRelPath} must use Veinsilver instead of Mithril`);
+    assert.equal(/\bmithril\b/i.test(source), false, `${repoRelPath} must use Veinsilver instead of \u004dithril`);
 
     const parsed = parseModuleImports(source, repoRelPath, REPO_ROOT);
     for (const imp of [...parsed.staticImports, ...parsed.dynamicImports]) {

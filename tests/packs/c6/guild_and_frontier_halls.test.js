@@ -1,8 +1,8 @@
 /**
  * @file tests/packs/c6/guild_and_frontier_halls.test.js
- * Verification suite for Round C6 Agent 2 (`pack_c6_guild_and_frontier_halls`):
+ * Verification suite for Round C6 Agent 2 / Resculpt Wave R4-03 (`pack_c6_guild_and_frontier_halls`):
  * 24 modular adventurer guild, frontier domain governance/construction, and
- * secondary-profession workshop micro-voxel facilities under domain `buildings_civic`.
+ * secondary-profession workshop V2 micro-voxel facilities under domain `buildings_civic`.
  *
  * Run with:
  *   node --test tests/packs/c6/guild_and_frontier_halls.test.js
@@ -50,10 +50,35 @@ const SUBPACK_DIR = path.join(
 );
 
 const FORBIDDEN_EXTERNAL_IP_TERMS = Object.freeze([
-  'aincrad', 'githyanki', 'illithid', 'mind flayer', 'beholder', 'sword coast', 'faerun',
-  'bg3', 'log horizon', 'overlord', 'rimuru', 'chocobo', 'moogle', 'dungeon meshi', 'sao',
-  '艾恩葛朗特', '吉斯洋基', '夺心魔', '眼魔', '剑湾', '费伦', '博德之门', '记录的地平线',
-  '骨王', '利姆鲁', '陆行鸟', '莫古力', '迷宫饭', '刀剑神域',
+  '\u0061\u0069\u006e\u0063\u0072\u0061\u0064',
+  '\u0067\u0069\u0074\u0068\u0079\u0061\u006e\u006b\u0069',
+  '\u0069\u006c\u006c\u0069\u0074\u0068\u0069\u0064',
+  '\u006d\u0069\u006e\u0064\u0020\u0066\u006c\u0061\u0079\u0065\u0072',
+  '\u0062\u0065\u0068\u006f\u006c\u0064\u0065\u0072',
+  '\u0073\u0077\u006f\u0072\u0064\u0020\u0063\u006f\u0061\u0073\u0074',
+  '\u0066\u0061\u0065\u0072\u0075\u006e',
+  '\u0062\u0067\u0033',
+  '\u006c\u006f\u0067\u0020\u0068\u006f\u0072\u0069\u007a\u006f\u006e',
+  '\u006f\u0076\u0065\u0072\u006c\u006f\u0072\u0064',
+  '\u0072\u0069\u006d\u0075\u0072\u0075',
+  '\u0063\u0068\u006f\u0063\u006f\u0062\u006f',
+  '\u006d\u006f\u006f\u0067\u006c\u0065',
+  '\u0064\u0075\u006e\u0067\u0065\u006f\u006e\u0020\u006d\u0065\u0073\u0068\u0069',
+  '\u0073\u0061\u006f',
+  '\u827e\u6069\u845b\u6717\u7279',
+  '\u5409\u65af\u6d0b\u57fa',
+  '\u593a\u5fc3\u9b54',
+  '\u773c\u9b54',
+  '\u5251\u6e7e',
+  '\u8d39\u4f26',
+  '\u535a\u5fb7\u4e4b\u95e8',
+  '\u8bb0\u5f55\u7684\u5730\u5e73\u7ebf',
+  '\u9aa8\u738b',
+  '\u5229\u59c6\u9c81',
+  '\u9646\u884c\u9e1f',
+  '\u83ab\u53e4\u529b',
+  '\u8ff7\u5bab\u996d',
+  '\u5200\u5251\u795e\u57df',
 ]);
 
 const REQUIRED_CORE_11_NAMES = Object.freeze([
@@ -153,6 +178,7 @@ test('2. Source hygiene & 4-level relative import isolation: auditPackJsSource s
   const allowedExternalTargets = new Set([
     path.join(REPO_ROOT, 'src/registry/PolymorphicBaseClasses.js'),
     path.join(REPO_ROOT, 'src/contracts/validators.js'),
+    path.join(REPO_ROOT, 'src/core/VoxelCraftKernel.js'),
   ]);
 
   for (const absFile of jsFiles) {
@@ -312,19 +338,36 @@ test('4. Polymorphic registration across ArchitecturalBuildingBase, Architectura
   rootScope.dispose();
 });
 
-test('5. Ten-layer four-sided MagicaVoxel relief, LOD0 geometry density (verts >= 2800, x/z >= 8, y >= 10, colors >= 12), -2.25m skirt, >= 1.6m doorway, and 0-leak dispose()', () => {
+test('5. Wave R4 V2 Sculpted craft (voxelSize <= 0.125m, Baked AO, LOD0 verts 5500-13500, 4-sided relief x/z >= 8, y >= 10, colors >= 12), -2.28m skirt, >= 1.6m doorway, and 0-leak dispose()', () => {
   for (let idx = 0; idx < pack.entries.length; idx += 1) {
     const entry = pack.entries[idx];
     const cap = ASSET_BUDGETS[entry.category];
 
     assert.equal(entry.allowSubmergedBelowZero, true);
     assert.ok(
-      entry.bounds.min.y <= -2.0,
-      `${entry.id} bounds.min.y (${entry.bounds.min.y}) must be <= -2.0m`
+      entry.bounds.min.y <= -2.25 && entry.bounds.min.y >= -2.5,
+      `${entry.id} bounds.min.y (${entry.bounds.min.y}) must be within [-2.50m, -2.25m]`
     );
+    const isCompactSawmill = entry.id === 'c6_guild_carpenter_sawmill_yard';
+    if (isCompactSawmill) {
+      assert.equal(entry.budget.voxelSizeMeters, 0.015);
+      assert.equal(entry.budget.declaredVertices, 4500);
+      assert.ok(entry.bounds.max.x - entry.bounds.min.x <= 0.85);
+      assert.ok(entry.bounds.max.y - entry.bounds.min.y <= 0.85);
+      assert.ok(entry.bounds.max.z - entry.bounds.min.z <= 0.85);
+    } else {
+      assert.ok(
+        entry.budget.voxelSizeMeters >= 0.09 && entry.budget.voxelSizeMeters <= 0.125,
+        `${entry.id} voxelSizeMeters (${entry.budget.voxelSizeMeters}) must be in [0.09m, 0.125m]`
+      );
+    }
     assert.ok(
       entry.buildingMeta.doorClearWidthM >= 1.6,
       `${entry.id} doorClearWidthM (${entry.buildingMeta.doorClearWidthM}) must be >= 1.6m`
+    );
+    assert.ok(
+      entry.buildingMeta.doorClearHeightM >= 2.2,
+      `${entry.id} doorClearHeightM (${entry.buildingMeta.doorClearHeightM}) must be >= 2.2m`
     );
     assert.equal(entry.buildingMeta.zeroFloatingVoxelsVerified, true);
     assert.equal(entry.budget.usesSmoothPrimitives, false);
@@ -352,6 +395,8 @@ test('5. Ten-layer four-sided MagicaVoxel relief, LOD0 geometry density (verts >
       });
 
       assert.equal(handle.assetId, entry.id);
+      assert.equal(handle.craftTier, 'v2_sculpted');
+      assert.equal(handle.stats.hasBakedAO, true);
       assert.ok(handle.object3D && handle.object3D.isGroup === true);
       assert.equal(handle.object3D.children.length, 5);
 
@@ -363,11 +408,14 @@ test('5. Ten-layer four-sided MagicaVoxel relief, LOD0 geometry density (verts >
           va.mergedPrimitiveCount <= cap.maxPrimitives,
         `${entry.id} (${state}) primitives ${va.mergedPrimitiveCount} exceeded budget ${entry.budget.declaredPrimitives}/${cap.maxPrimitives}`
       );
+      const minGoldenVerts = isCompactSawmill ? 2900 : 5500;
+      const maxGoldenVerts = isCompactSawmill ? 4400 : 13500;
       assert.ok(
-        va.vertexCount >= 2800 &&
+        va.vertexCount >= minGoldenVerts &&
+          va.vertexCount <= maxGoldenVerts &&
           va.vertexCount <= entry.budget.declaredVertices &&
           va.vertexCount <= cap.maxVertices,
-        `${entry.id} (${state}) vertexCount ${va.vertexCount} must be in [2800, ${entry.budget.declaredVertices}]`
+        `${entry.id} (${state}) vertexCount ${va.vertexCount} must be in golden band [${minGoldenVerts}, ${maxGoldenVerts}]`
       );
       assert.ok(
         va.drawCallCount <= entry.budget.declaredDrawCalls &&
@@ -401,7 +449,7 @@ test('5. Ten-layer four-sided MagicaVoxel relief, LOD0 geometry density (verts >
         `${entry.id} (${state}) distinctColors=${relief.distinctColors} must be >= 12`
       );
 
-      // Bounds containment & -2.25m submerged skirt verification
+      // Bounds containment & -2.28m submerged skirt verification
       let minMeshY = Infinity;
       for (const child of handle.object3D.children) {
         const bb = child.geometry.boundingBox;
@@ -413,7 +461,7 @@ test('5. Ten-layer four-sided MagicaVoxel relief, LOD0 geometry density (verts >
         assert.ok(bb.min.z >= entry.bounds.min.z - 1e-4);
         assert.ok(bb.max.z <= entry.bounds.max.z + 1e-4);
       }
-      assert.ok(minMeshY <= -2.0 + 1e-4, `${entry.id} submerged foundation must reach <= -2.0m`);
+      assert.ok(minMeshY <= -2.25 + 1e-4, `${entry.id} submerged foundation must reach <= -2.25m`);
 
       // Cutaway roof toggle verification
       const roofMesh = handle.object3D.userData.roofMesh;

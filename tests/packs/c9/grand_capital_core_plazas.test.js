@@ -365,7 +365,12 @@ test('all 24 Grand Capital kits satisfy 10-layer 4-side relief, >= 24 exposed co
     assert.ok(handle.object3D && handle.object3D.isGroup === true);
     assert.equal(handle.object3D.children.length, 3);
 
+    assert.equal(handle.craftTier, 'v2_sculpted', `${entry.id} must report v2_sculpted craftTier`);
+    assert.ok(entry.budget.voxelSizeMeters <= 0.125, `${entry.id} voxelSizeMeters=${entry.budget.voxelSizeMeters} > 0.125`);
+
     const stats = handle.object3D.userData.voxelStats;
+    assert.equal(stats.craftTier, 'v2_sculpted');
+    assert.equal(stats.hasBakedAO, true, `${entry.id} must enable 26-neighbor Baked Vertex AO`);
     assert.equal(stats.prunedFloatingVoxels, 0, `${entry.id} had disconnected voxels before prune`);
     assert.equal(stats.floatingVoxelsAfterPrune, 0, `${entry.id} has floating voxels`);
     assert.equal(stats.boundsMinY, -2.5);
@@ -373,10 +378,11 @@ test('all 24 Grand Capital kits satisfy 10-layer 4-side relief, >= 24 exposed co
     const raw = inspectRawCapitalMesh(handle.object3D);
     assert.equal(raw.totalVertices, stats.vertexCount);
     assert.ok(
-      raw.totalVertices >= 8000 &&
+      raw.totalVertices >= 5500 &&
+        raw.totalVertices <= 13800 &&
         raw.totalVertices <= entry.budget.declaredVertices &&
         raw.totalVertices <= cap.maxVertices,
-      `${entry.id} vertexCount=${raw.totalVertices} out of [8000, ${entry.budget.declaredVertices}]`
+      `${entry.id} vertexCount=${raw.totalVertices} out of Wave R4 golden band [5500, 13800]`
     );
 
     // 10-layer 4-side relief & >= 24 exposed colors

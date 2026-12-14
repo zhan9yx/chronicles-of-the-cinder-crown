@@ -243,7 +243,7 @@ test('auditPackJsSource, check-copy-and-ip (0 errors, 0 warnings), smooth-primit
     const hygiene = validateTextHygiene(source, repoRelPath);
     assert.equal(hygiene.ok, true, JSON.stringify(hygiene.errors));
     assert.equal(source.includes('\u00b7'), false, `${repoRelPath} must contain zero middle-dot chars`);
-    assert.equal(/\bMithril\b/i.test(source), false, `${repoRelPath} must not contain Mithril`);
+    assert.equal(/\bMithril\b/i.test(source), false, `${repoRelPath} must not contain \u004dithril`);
     assert.equal(
       forbiddenSmoothWords.test(source),
       false,

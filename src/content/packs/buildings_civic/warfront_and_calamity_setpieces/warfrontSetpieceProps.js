@@ -1,14 +1,17 @@
 /**
  * @file src/content/packs/buildings_civic/warfront_and_calamity_setpieces/warfrontSetpieceProps.js
- * 14 non-building world-event setpieces (9 prop, 3 relic, 1 vessel, 1 biome_wonder)
- * for Round C8 pack_c8_warfront_and_calamity_setpieces.
+ * 14 non-building world-event V2 resculpted setpieces (9 prop, 3 relic, 1 vessel, 1 biome_wonder)
+ * for Wave R4 (R4-08) pack_c8_warfront_and_calamity_setpieces.
  *
  * Enforces:
+ * - V2 micro-voxel resolution voxelSizeMeters in 0.036m..0.045m (zero random box noise, Baked AO)
  * - Grounded bounds.min.y === 0, pivot { x: 0, y: 0, z: 0 }
  * - 6-BFS 0 floating voxels (seeded from vy === 0), 0 pruned floating voxels
  * - distinctColors >= 9 on every setpiece
- * - Strict adherence to ASSET_BUDGETS caps (prop/relic maxDrawCalls <= 2, maxVertices <= 3200/3600)
- * - Polymorphic base classes: FactionTerritoryBase, IsekaiRelicAndGuildArtifactBase, SeafaringVesselArchetypeBase
+ * - Cross-gate precision:
+ *   * prop: 2,400 <= vertices <= 3,200, primitiveStamps <= 64, drawCalls <= 2
+ *   * relic: 2,400 <= vertices <= 3,600, primitiveStamps <= 72, drawCalls <= 2
+ *   * vessel / biome_wonder: 2,400 <= vertices <= 18,000, drawCalls <= 3
  */
 
 import {
@@ -35,10 +38,89 @@ const CATEGORY_CAPS = Object.freeze({
 });
 
 /**
- * Stamps 12 distinct palette swatches onto the grounded base rim/details if needed,
- * though each bespoke sculptor already uses rich multi-material palettes (>= 11 colors).
+ * 2-box corner-chamfered octagonal prism (4 clean chamfered corners, zero noisy notches).
  */
-function sculptSetpieceVolume(spec, seed = 17) {
+function fillChamferedPrism(vol, axis, cA, cB, span0, span1, radiusM, chamferM, hex, matId = MAT_MASONRY) {
+  vol.notePrimitive(1);
+  const r = radiusM;
+  const ch = Math.min(r * 0.45, Math.max(vol.voxelSize, chamferM));
+  if (axis === 'y') {
+    vol.fillWorldBox(cA - r + ch, span0, cB - r, cA + r - ch, span1, cB + r, hex, matId, false);
+    vol.fillWorldBox(cA - r, span0, cB - r + ch, cA + r, span1, cB + r - ch, hex, matId, false);
+  } else if (axis === 'x') {
+    vol.fillWorldBox(span0, cA - r + ch, cB - r, span1, cA + r - ch, cB + r, hex, matId, false);
+    vol.fillWorldBox(span0, cA - r, cB - r + ch, span1, cA + r, cB + r - ch, hex, matId, false);
+  } else {
+    vol.fillWorldBox(cA - r + ch, cB - r, span0, cA + r - ch, cB + r, span1, hex, matId, false);
+    vol.fillWorldBox(cA - r, cB - r + ch, span0, cA + r, cB + r - ch, span1, hex, matId, false);
+  }
+}
+
+/**
+ * Planar constant-width stepped diagonal carpentry beam / stake in the YZ plane (flush X sides!)
+ * so AO-aware greedy meshing merges side faces cleanly while keeping sharp forged iron tips.
+ */
+function fillPlanarYZBeam(
+  vol,
+  x0,
+  x1,
+  yStart,
+  zStart,
+  yEnd,
+  zEnd,
+  halfThickM,
+  steps,
+  hexBody,
+  hexTip,
+  matBody = MAT_MASONRY,
+  matTip = MAT_METAL
+) {
+  vol.notePrimitive(1);
+  const n = Math.max(2, steps | 0);
+  for (let i = 0; i < n; i += 1) {
+    const t0 = Math.max(0, (i - 0.28) / n);
+    const t1 = Math.min(1, (i + 1.28) / n);
+    const ay = yStart + (yEnd - yStart) * t0;
+    const by = yStart + (yEnd - yStart) * t1;
+    const az = zStart + (zEnd - zStart) * t0;
+    const bz = zStart + (zEnd - zStart) * t1;
+    const isTip = i === n - 1 && hexTip !== hexBody;
+    vol.fillWorldBox(
+      x0,
+      Math.max(0, Math.min(ay, by) - halfThickM),
+      Math.min(az, bz) - halfThickM,
+      x1,
+      Math.max(ay, by) + halfThickM,
+      Math.max(az, bz) + halfThickM,
+      isTip ? hexTip : hexBody,
+      isTip ? matTip : matBody,
+      false
+    );
+  }
+}
+
+/**
+ * Clean 4-tooth mechanical ratchet gear wheel (disc + projecting cardinal gear teeth + brass hub).
+ */
+function stampLeanRatchetGear(vol, axis, wx, wy, wz, radiusM, thickM, rimHex, hubHex, toothHex) {
+  vol.notePrimitive(2);
+  const hT = thickM * 0.5;
+  const tOut = radiusM + vol.voxelSize * 1.4;
+  const tBar = Math.max(vol.voxelSize * 1.1, radiusM * 0.22);
+  if (axis === 'x') {
+    vol.fillWorldBox(wx - hT, wy - radiusM, wz - radiusM, wx + hT, wy + radiusM, wz + radiusM, rimHex, MAT_METAL, false);
+    vol.fillWorldBox(wx - hT, wy - tBar, wz - tOut, wx + hT, wy + tBar, wz + tOut, toothHex, MAT_METAL, false);
+    vol.fillWorldBox(wx - hT, wy - tOut, wz - tBar, wx + hT, wy + tOut, wz + tBar, toothHex, MAT_METAL, false);
+    vol.fillWorldBox(wx - hT - vol.voxelSize, wy - tBar, wz - tBar, wx + hT + vol.voxelSize, wy + tBar, wz + tBar, hubHex, MAT_METAL, false);
+  } else if (axis === 'y') {
+    vol.fillWorldBox(wx - radiusM, wy - hT, wz - radiusM, wx + radiusM, wy + hT, wz + radiusM, rimHex, MAT_METAL, false);
+    vol.fillWorldBox(wx - tOut, wy - hT, wz - tBar, wx + tOut, wy + hT, wz + tBar, toothHex, MAT_METAL, false);
+    vol.fillWorldBox(wx - tBar, wy - hT, wz - tOut, wx + tBar, wy + hT, wz + tOut, toothHex, MAT_METAL, false);
+    vol.fillWorldBox(wx - tBar, wy - hT, wz - tBar, wx + tBar, wy + hT + vol.voxelSize, wz + tBar, hubHex, MAT_METAL, false);
+  }
+}
+
+function sculptSetpieceVolume(spec) {
   const cap = CATEGORY_CAPS[spec.category];
   const vs = spec.voxelSize;
   const vol = new WarfrontVoxelVolume(
@@ -55,394 +137,565 @@ function sculptSetpieceVolume(spec, seed = 17) {
   const id = spec.id;
 
   if (id === 'c8_war_counterweight_trebuchet') {
-    const oak = [0x6b4428, 0x7c5030, 0x59371f];
-    const stone = [0x6d685f, 0x7f796f, 0x5c574f];
-    // Grounded oak skid frame + cross sleepers
-    vol.fillCoursedWorldBox(-1.3, 0.0, -1.8, -0.9, 0.3, 1.8, oak, MAT_MASONRY, seed + 1);
-    vol.fillCoursedWorldBox(0.9, 0.0, -1.8, 1.3, 0.3, 1.8, oak, MAT_MASONRY, seed + 2);
-    vol.fillCoursedWorldBox(-1.3, 0.0, -1.7, 1.3, 0.3, -1.2, oak, MAT_MASONRY, seed + 3);
-    vol.fillCoursedWorldBox(-1.3, 0.0, -0.3, 1.3, 0.3, 0.3, oak, MAT_MASONRY, seed + 4);
-    vol.fillCoursedWorldBox(-1.3, 0.0, 1.2, 1.3, 0.3, 1.7, oak, MAT_MASONRY, seed + 5);
-    // Center sling launch trough & tallow grease bucket
-    vol.fillWorldBox(-0.3, 0.0, -1.5, 0.3, 0.2, 1.5, 0x9c7a4c, MAT_MASONRY);
-    vol.fillWorldBox(0.45, 0.3, 1.25, 0.8, 0.7, 1.6, 0xc29b48, MAT_MASONRY);
-    vol.fillWorldBox(0.5, 0.6, 1.3, 0.75, 0.75, 1.55, 0x3f4854, MAT_METAL);
-    // Stepped A-frame uprights & iron axle
-    for (let s = 0; s < 8; s += 1) {
-      const y0 = 0.3 + s * 0.3;
-      const zSpan = Math.max(0.3, 1.1 - s * 0.1);
-      vol.fillCoursedWorldBox(-1.15, y0, -zSpan, -0.85, y0 + 0.3, zSpan, oak, MAT_MASONRY, seed + 10 + s);
-      vol.fillCoursedWorldBox(0.85, y0, -zSpan, 1.15, y0 + 0.3, zSpan, oak, MAT_MASONRY, seed + 20 + s);
+    const oakDark = 0x59371f;
+    const oakMain = 0x6f472a;
+    const oakLight = 0x8a5b36;
+    const ironDark = 0x39424d;
+    const ironSteel = 0x546170;
+    const brass = 0xd19c3e;
+    const stone = 0x736d64;
+    const rope = 0xcab082;
+
+    // Grounded oak skid rails & twin mortised end cross-sleepers
+    vol.fillWorldBox(-1.22, 0.0, -1.80, -0.92, 0.24, 1.80, oakDark, MAT_MASONRY);
+    vol.fillWorldBox(0.92, 0.0, -1.80, 1.22, 0.24, 1.80, oakDark, MAT_MASONRY);
+    vol.fillWorldBox(-1.22, 0.0, -1.72, 1.22, 0.24, -1.36, oakMain, MAT_MASONRY);
+    vol.fillWorldBox(-1.22, 0.0, 1.36, 1.22, 0.24, 1.72, oakMain, MAT_MASONRY);
+
+    // Center tallow-greased launch trough + grease bucket + red maintenance chest & lantern
+    vol.fillWorldBox(-0.24, 0.0, -1.36, 0.24, 0.14, 1.36, 0x9c7a4c, MAT_MASONRY);
+    vol.fillWorldBox(0.46, 0.24, 1.38, 0.80, 0.62, 1.70, 0xc29b48, MAT_MASONRY);
+    vol.fillWorldBox(-0.78, 0.24, -1.68, -0.36, 0.58, -1.38, 0x9b2c2c, MAT_MASONRY);
+    vol.fillWorldBox(-0.64, 0.58, -1.58, -0.50, 0.80, -1.44, 0xffae42, MAT_METAL);
+
+    // Clean 3-tier battered A-frame timber trestle towers
+    for (const [x0, x1] of [[-1.18, -0.92], [0.92, 1.18]]) {
+      vol.fillWorldBox(x0, 0.24, -0.92, x1, 0.96, 0.92, oakMain, MAT_MASONRY);
+      vol.fillWorldBox(x0, 0.96, -0.56, x1, 1.80, 0.56, oakMain, MAT_MASONRY);
+      vol.fillWorldBox(x0, 1.80, -0.24, x1, 2.68, 0.24, oakDark, MAT_MASONRY);
     }
-    // Top iron main axle + brass bearings
-    vol.fillWorldBox(-1.25, 2.5, -0.2, 1.25, 2.8, 0.2, 0x454f5c, MAT_METAL);
-    vol.fillWorldBox(-1.3, 2.45, -0.25, -1.15, 2.85, 0.25, 0xd19c3e, MAT_METAL);
-    vol.fillWorldBox(1.15, 2.45, -0.25, 1.3, 2.85, 0.25, 0xd19c3e, MAT_METAL);
-    // Counterweight hanger straps + iron-bound rubble chest (connected directly to axle)
-    vol.fillWorldBox(-0.45, 1.2, -0.15, -0.25, 2.5, 0.15, 0x3a424d, MAT_METAL);
-    vol.fillWorldBox(0.25, 1.2, -0.15, 0.45, 2.5, 0.15, 0x3a424d, MAT_METAL);
-    vol.fillCoursedWorldBox(-0.55, 0.7, -0.45, 0.55, 1.5, 0.45, stone, MAT_MASONRY, seed + 31);
-    vol.fillWorldBox(-0.6, 0.7, -0.5, 0.6, 0.9, 0.5, 0x2f3640, MAT_METAL);
-    // Stepped inclined throwing arm + rear hemp winch drum & taut rope
-    for (let a = 0; a < 7; a += 1) {
-      const ay = 2.6 - a * 0.2;
-      const az = -0.3 + a * 0.28;
-      vol.fillWorldBox(-0.15, ay, az, 0.15, ay + 0.3, az + 0.4, 0x8a5b36, MAT_MASONRY);
-    }
-    vol.fillWorldBox(-0.85, 0.3, 1.25, 0.35, 0.9, 1.55, 0xb89c6d, MAT_MASONRY);
-    vol.fillWorldBox(-0.1, 0.9, 1.3, 0.1, 1.6, 1.5, 0xcab082, MAT_MASONRY);
-    vol.fillWorldBox(-0.75, 0.3, -1.65, -0.35, 0.7, -1.25, 0x9b2c2c, MAT_MASONRY);
-    vol.fillWorldBox(-0.65, 0.7, -1.55, -0.45, 0.95, -1.35, 0xffae42, MAT_METAL);
+
+    // Top main iron axle + flush brass bearing blocks
+    vol.fillWorldBox(-0.92, 2.48, -0.14, 0.92, 2.68, 0.14, ironSteel, MAT_METAL);
+    vol.fillWorldBox(-1.18, 2.48, -0.14, -0.92, 2.68, 0.14, brass, MAT_METAL);
+    vol.fillWorldBox(0.92, 2.48, -0.14, 1.18, 2.68, 0.14, brass, MAT_METAL);
+
+    // Hanging iron-strapped rubble counterweight hopper
+    vol.fillWorldBox(-0.14, 1.38, -0.10, 0.14, 2.48, 0.10, ironDark, MAT_METAL);
+    vol.fillWorldBox(-0.54, 0.68, -0.44, 0.54, 1.38, 0.44, stone, MAT_MASONRY);
+    vol.fillWorldBox(-0.54, 0.68, -0.44, 0.54, 0.84, 0.44, ironDark, MAT_METAL);
+
+    // 3-tier inclined throwing arm + iron sling hook + windlass drum + toothed ratchet winch gear!
+    fillPlanarYZBeam(vol, -0.12, 0.12, 2.72, -0.54, 1.26, 1.62, 0.12, 3, oakLight, ironSteel, MAT_MASONRY, MAT_METAL);
+    vol.fillWorldBox(-0.92, 0.46, 1.42, 0.42, 0.72, 1.66, rope, MAT_MASONRY);
+    stampLeanRatchetGear(vol, 'x', -0.84, 0.60, 1.54, 0.32, 0.14, ironDark, brass, ironSteel);
+    vol.fillWorldBox(-0.08, 0.72, 1.46, 0.08, 1.30, 1.58, rope, MAT_MASONRY);
   } else if (id === 'c8_war_iron_spike_chevaux') {
-    const bag = [0xb39c74, 0xa28b63, 0xc4ae87];
-    const wood = [0x5e3c23, 0x70482b, 0x4b2f1b];
-    // Grounded sandbag & stone sill strip + hinged bypass gate post
-    vol.fillCoursedWorldBox(-1.8, 0.0, -0.65, 1.1, 0.35, 0.65, bag, MAT_MASONRY, seed + 1);
-    vol.fillWorldBox(1.1, 0.0, -0.45, 1.8, 0.2, 0.45, 0x67625a, MAT_MASONRY);
-    // Vertical timber cradles connecting sandbags to central beam
-    for (const sx of [-1.4, -0.4, 0.6]) {
-      vol.fillWorldBox(sx - 0.15, 0.35, -0.2, sx + 0.15, 0.95, 0.2, wood[0], MAT_MASONRY);
+    const bagMain = 0xb39c74;
+    const bagShade = 0x9e8760;
+    const woodDark = 0x4b2f1b;
+    const woodMain = 0x6a4327;
+    const ironDark = 0x3b444f;
+    const ironTip = 0x5c697a;
+    const brass = 0xd4a03e;
+
+    // Tiered sandbag ballast berm + bluestone bypass threshold
+    vol.fillWorldBox(-1.80, 0.0, -0.58, 0.96, 0.24, 0.58, bagShade, MAT_MASONRY);
+    vol.fillWorldBox(-1.68, 0.24, -0.44, 0.86, 0.42, 0.44, bagMain, MAT_MASONRY);
+    vol.fillWorldBox(0.96, 0.0, -0.44, 1.80, 0.16, 0.44, 0x67625a, MAT_MASONRY);
+
+    // Twin timber saddle cradles + iron-collared central spine beam
+    for (const sx of [-1.46, 0.58]) {
+      vol.fillWorldBox(sx - 0.14, 0.42, -0.16, sx + 0.14, 1.00, 0.16, woodDark, MAT_MASONRY);
     }
-    // Central iron-banded spine beam
-    vol.fillCoursedWorldBox(-1.7, 0.75, -0.2, 1.0, 1.05, 0.2, wood, MAT_MASONRY, seed + 2);
-    // Crossed diagonal stakes with forged iron tips
-    for (const sx of [-1.35, -0.65, 0.05, 0.7]) {
-      for (let t = -2; t <= 2; t += 1) {
-        const y0 = 0.8 + t * 0.2;
-        const zA = t * 0.18;
-        const zB = -t * 0.18;
-        const isTip = Math.abs(t) === 2;
-        vol.fillWorldBox(
-          sx - 0.12,
-          Math.max(0.2, y0),
-          zA - 0.14,
-          sx + 0.12,
-          Math.max(0.45, y0 + 0.26),
-          zA + 0.14,
-          isTip ? 0x3b444f : wood[1],
-          isTip ? MAT_METAL : MAT_MASONRY
-        );
-        vol.fillWorldBox(
-          sx - 0.12,
-          Math.max(0.2, y0),
-          zB - 0.14,
-          sx + 0.12,
-          Math.max(0.45, y0 + 0.26),
-          zB + 0.14,
-          isTip ? 0x525e6d : wood[2],
-          isTip ? MAT_METAL : MAT_MASONRY
-        );
-      }
+    vol.fillWorldBox(-1.72, 0.76, -0.16, 0.96, 1.00, 0.16, woodMain, MAT_MASONRY);
+    vol.fillWorldBox(-0.56, 0.74, -0.20, -0.32, 1.02, 0.20, ironDark, MAT_METAL);
+
+    // 2 pairs of sharpened X-crossed hardwood stakes with forged iron pike tips!
+    for (const sx of [-0.98, 0.08]) {
+      fillPlanarYZBeam(vol, sx - 0.16, sx - 0.02, 0.42, -0.48, 1.62, 0.52, 0.11, 2, woodMain, ironTip, MAT_MASONRY, MAT_METAL);
+      fillPlanarYZBeam(vol, sx + 0.02, sx + 0.16, 0.42, 0.48, 1.62, -0.52, 0.11, 2, woodDark, ironDark, MAT_MASONRY, MAT_METAL);
     }
-    // Civilian bypass hinged post + brass latch + signal lantern + red flag
-    vol.fillWorldBox(1.0, 0.2, -0.2, 1.3, 1.55, 0.2, 0x7e5333, MAT_MASONRY);
-    vol.fillWorldBox(1.3, 0.75, -0.1, 1.75, 0.95, 0.1, 0xd4a03e, MAT_METAL);
-    vol.fillWorldBox(1.05, 1.55, -0.15, 1.25, 1.8, 0.15, 0xffb347, MAT_METAL);
-    vol.fillWorldBox(1.3, 1.15, -0.05, 1.65, 1.45, 0.05, 0xa8322d, MAT_MASONRY);
+
+    // Civilian hinged bypass gate post + brass drop-latch bar + storm lantern + crimson warning pennant
+    vol.fillWorldBox(0.96, 0.16, -0.16, 1.24, 1.62, 0.16, 0x7e5333, MAT_MASONRY);
+    vol.fillWorldBox(1.60, 0.16, -0.14, 1.80, 1.22, 0.14, woodDark, MAT_MASONRY);
+    vol.fillWorldBox(1.24, 0.82, -0.08, 1.60, 0.96, 0.08, brass, MAT_METAL);
+    vol.fillWorldBox(1.00, 1.62, -0.14, 1.20, 1.88, 0.14, 0xffb347, MAT_METAL);
+    vol.fillWorldBox(1.24, 1.20, -0.04, 1.60, 1.48, 0.04, 0xa8322d, MAT_MASONRY);
+    vol.fillWorldBox(1.24, 1.44, -0.04, 1.60, 1.52, 0.04, 0xe5c07b, MAT_MASONRY);
   } else if (id === 'c8_war_ordnance_crate_stack') {
-    const pallet = [0x593a22, 0x6b462a];
-    const crateA = [0x8b5e38, 0x9c6b42, 0x7a512f];
-    const crateB = [0x745032, 0x845c3b];
-    const tarp = [0x556b4f, 0x647d5d, 0x485b43];
-    // Grounded timber dunnage pallet
-    vol.fillCoursedWorldBox(-1.4, 0.0, -1.2, 1.4, 0.2, 1.2, pallet, MAT_MASONRY, seed + 1);
-    // Lower tier ordnance crates + iron corner straps + red fire-seals
-    vol.fillCoursedWorldBox(-1.3, 0.2, -1.1, -0.05, 1.0, 0.1, crateA, MAT_MASONRY, seed + 2);
-    vol.fillCoursedWorldBox(0.05, 0.2, -1.1, 1.3, 1.0, 0.1, crateB, MAT_MASONRY, seed + 3);
-    vol.fillCoursedWorldBox(-1.2, 0.2, 0.15, 0.2, 0.9, 1.1, crateB, MAT_MASONRY, seed + 4);
-    // Iron corner bindings & red wax quartermaster brands
-    vol.fillWorldBox(-1.32, 0.2, -1.12, -1.15, 1.02, -0.95, 0x3d4652, MAT_METAL);
-    vol.fillWorldBox(1.15, 0.2, -1.12, 1.32, 1.02, -0.95, 0x3d4652, MAT_METAL);
-    vol.fillWorldBox(-0.8, 0.5, 0.05, -0.5, 0.75, 0.15, 0xa82e2e, MAT_MASONRY);
-    // Upper tier crate + olive waxed tarpaulin drape
-    vol.fillCoursedWorldBox(-0.85, 1.0, -0.95, 0.55, 1.7, 0.0, crateA, MAT_MASONRY, seed + 5);
-    vol.fillCoursedWorldBox(-0.9, 1.55, -1.0, 0.6, 1.8, 0.05, tarp, MAT_MASONRY, seed + 6);
-    // Grain sacks + arrow quiver barrel + tally board + brass lantern on front-right pallet
-    vol.fillCoursedWorldBox(0.3, 0.2, 0.25, 1.25, 0.75, 1.05, [0xcab68f, 0xb8a37c], MAT_MASONRY, seed + 7);
-    vol.fillWorldBox(0.45, 0.75, 0.4, 0.85, 1.3, 0.8, 0x4e321d, MAT_MASONRY);
-    vol.fillWorldBox(0.5, 1.3, 0.45, 0.8, 1.55, 0.75, 0xd9c7a3, MAT_MASONRY);
-    vol.fillWorldBox(0.95, 0.75, 0.55, 1.2, 1.15, 0.8, 0xffb84d, MAT_METAL);
-    vol.fillWorldBox(-0.3, 0.9, 0.45, 0.15, 1.0, 0.85, 0xe8dcc4, MAT_MASONRY);
+    const pallet = 0x5c3c24;
+    const crateA = 0x8d6039;
+    const crateFrame = 0x6f492a;
+    const crateB = 0x7a5333;
+    const iron = 0x3d4652;
+    const tarp = 0x556b4f;
+    const tarpEdge = 0x6c8564;
+
+    for (const rz of [-1.00, 0.0, 1.00]) {
+      vol.fillWorldBox(-1.38, 0.0, rz - 0.14, 1.38, 0.12, rz + 0.14, pallet, MAT_MASONRY, false);
+    }
+    vol.fillWorldBox(-1.40, 0.12, -1.18, 1.40, 0.20, 1.18, crateFrame, MAT_MASONRY);
+    vol.notePrimitive(2);
+
+    const stampCleanCrate = (x0, y0, z0, x1, y1, z1, bodyHex) => {
+      vol.fillWorldBox(x0, y0, z0, x1, y1, z1, crateFrame, MAT_MASONRY);
+      vol.fillWorldBox(x0 + 0.10, y0 + 0.10, z0, x1 - 0.10, y1 - 0.10, z1, bodyHex, MAT_MASONRY, false);
+      vol.fillWorldBox(x0, y0, z0, x0 + 0.10, y1, z0 + 0.10, iron, MAT_METAL, false);
+      vol.fillWorldBox(x1 - 0.10, y0, z1 - 0.10, x1, y1, z1, iron, MAT_METAL, false);
+    };
+
+    stampCleanCrate(-1.30, 0.20, -1.06, -0.08, 0.98, 0.06, crateA);
+    stampCleanCrate(0.08, 0.20, -1.06, 1.28, 0.98, 0.06, crateB);
+    stampCleanCrate(-1.18, 0.20, 0.16, 0.14, 0.88, 1.06, crateB);
+    stampCleanCrate(-0.82, 0.98, -0.94, 0.54, 1.66, -0.02, crateA);
+
+    vol.fillWorldBox(-0.76, 0.48, 1.04, -0.44, 0.72, 1.12, 0xa82e2e, MAT_MASONRY);
+    vol.fillWorldBox(-0.86, 1.66, -0.98, 0.58, 1.74, 0.04, tarp, MAT_MASONRY);
+    vol.sculptThinClothDrapeWorld(
+      { x: -0.84, y: 1.66, z: 0.04 },
+      { x: 0.56, y: 1.66, z: 0.04 },
+      { x: -0.14, y: 1.12, z: 0.04 },
+      tarp,
+      tarpEdge,
+      MAT_MASONRY
+    );
+
+    vol.fillWorldBox(0.28, 0.20, 0.24, 1.24, 0.56, 1.02, 0xcab68f, MAT_MASONRY);
+    vol.fillWorldBox(0.34, 0.56, 0.30, 1.16, 0.78, 0.96, 0xb8a37c, MAT_MASONRY);
+    fillChamferedPrism(vol, 'y', 0.62, 0.62, 0.78, 1.32, 0.20, vs * 2, 0x4e321d, MAT_MASONRY);
+    vol.fillWorldBox(0.50, 1.32, 0.50, 0.74, 1.60, 0.74, 0xe8dcc4, MAT_MASONRY);
+    vol.fillWorldBox(0.94, 0.78, 0.54, 1.18, 1.14, 0.78, 0xffb84d, MAT_METAL);
   } else if (id === 'c8_war_defense_supply_wagon') {
-    const hullWood = [0x6e472b, 0x7f5333, 0x5c3a22];
-    const canopy = [0xd8ccb5, 0xc7b99f, 0xe5dac6];
+    const hullDark = 0x583720;
+    const hullMain = 0x72492c;
+    const hullTrim = 0x8e5d39;
     const wheelIron = 0x3b434e;
-    // 4 grounded octagonal stepped wheels (y = 0.0 .. 1.1m) + heavy axles
-    for (const wx of [-1.05, 0.85]) {
-      for (const wz of [-1.45, 1.15]) {
-        vol.fillWorldBox(wx, 0.0, wz - 0.3, wx + 0.2, 0.2, wz + 0.5, wheelIron, MAT_METAL);
-        vol.fillWorldBox(wx, 0.2, wz - 0.45, wx + 0.2, 0.9, wz + 0.65, hullWood[0], MAT_MASONRY);
-        vol.fillWorldBox(wx, 0.9, wz - 0.3, wx + 0.2, 1.1, wz + 0.5, wheelIron, MAT_METAL);
-        vol.fillWorldBox(wx - 0.05, 0.45, wz, wx + 0.25, 0.65, wz + 0.2, 0xc9963b, MAT_METAL);
+    const armorSteel = 0x525e6e;
+    const brass = 0xc9963b;
+    const canopyMain = 0xd9cdb6;
+    const canopyRib = 0xbdae93;
+
+    for (const wx of [-1.00, 1.00]) {
+      for (const wz of [-1.35, 1.25]) {
+        vol.sculptToothedWheelWorld({
+          axis: 'x',
+          wx,
+          wy: 0.52,
+          wz,
+          radiusM: 0.52,
+          thickM: 0.18,
+          rimHex: wheelIron,
+          spokeHex: hullMain,
+          hubHex: brass,
+          toothHex: null,
+        });
       }
     }
-    // Front & rear timber/iron axle trees bridging wheels to barge-bellied hull
-    vol.fillWorldBox(-1.05, 0.45, -1.45, 1.05, 0.7, -1.15, wheelIron, MAT_METAL);
-    vol.fillWorldBox(-1.05, 0.45, 1.15, 1.05, 0.7, 1.45, wheelIron, MAT_METAL);
-    // Barge-bellied waterproof cargo hull (y = 0.6 .. 1.55m, length 4.6m)
-    vol.fillCoursedWorldBox(-0.9, 0.6, -2.1, 0.9, 0.95, 2.1, hullWood, MAT_MASONRY, seed + 1);
-    vol.fillCoursedWorldBox(-1.05, 0.95, -2.3, 1.05, 1.55, 2.3, hullWood, MAT_MASONRY, seed + 2);
-    // Hollow cargo bed filled with mortar barrels, grain sacks, and repair timber
-    vol.clearWorldBox(-0.8, 1.05, -1.9, 0.8, 1.6, 1.9);
-    vol.fillCoursedWorldBox(-0.75, 1.05, -1.75, 0.0, 1.65, -0.4, [0xcab58d, 0xb7a179], MAT_MASONRY, seed + 3);
-    vol.fillCoursedWorldBox(0.1, 1.05, -1.65, 0.75, 1.6, -0.6, [0x8b7e70, 0x766a5d], MAT_MASONRY, seed + 4);
-    vol.fillWorldBox(0.1, 1.35, -1.65, 0.75, 1.45, -0.6, wheelIron, MAT_METAL);
-    vol.fillCoursedWorldBox(-0.7, 1.05, 0.1, 0.7, 1.55, 1.6, [0x9b6b43, 0xad794e], MAT_MASONRY, seed + 5);
-    // Arched rib canopy over rear half + front driver bench + warm storm lantern & pennant
-    vol.fillCoursedWorldBox(-1.0, 1.55, -1.9, 1.0, 2.35, 0.4, canopy, MAT_MASONRY, seed + 6);
-    vol.fillCoursedWorldBox(-0.75, 2.35, -1.8, 0.75, 2.6, 0.3, canopy, MAT_MASONRY, seed + 7);
-    vol.fillWorldBox(-0.95, 1.55, 1.5, -0.75, 2.25, 1.7, hullWood[2], MAT_MASONRY);
-    vol.fillWorldBox(-1.0, 1.95, 1.7, -0.7, 2.25, 1.95, 0xffb84d, MAT_GLOW);
-    vol.fillWorldBox(0.75, 1.55, 1.5, 0.95, 2.55, 1.7, wheelIron, MAT_METAL);
-    vol.fillWorldBox(0.75, 2.2, 1.7, 0.95, 2.5, 2.2, 0xa6322d, MAT_MASONRY);
+    for (const wx of [-1.08, 0.92]) {
+      for (const wz of [-1.35, 1.25]) {
+        vol.fillWorldBox(wx, 0.0, wz - 0.18, wx + 0.16, 0.09, wz + 0.18, wheelIron, MAT_METAL, false);
+      }
+    }
+    vol.fillWorldBox(-1.04, 0.46, -1.46, 1.04, 0.64, -1.24, wheelIron, MAT_METAL);
+    vol.fillWorldBox(-1.04, 0.46, 1.14, 1.04, 0.64, 1.36, wheelIron, MAT_METAL);
+
+    vol.fillWorldBox(-0.84, 0.60, -2.04, 0.84, 0.92, 2.04, hullDark, MAT_MASONRY);
+    vol.fillWorldBox(-1.02, 0.92, -2.26, 1.02, 1.56, 2.26, hullMain, MAT_MASONRY);
+    vol.fillWorldBox(-1.06, 1.46, -2.28, 1.06, 1.58, 2.28, hullTrim, MAT_MASONRY);
+
+    for (const sz of [-1.44, -0.44, 0.56]) {
+      vol.fillWorldBox(-1.08, 0.98, sz - 0.34, -1.02, 1.44, sz + 0.34, armorSteel, MAT_METAL, false);
+      vol.fillWorldBox(1.02, 0.98, sz - 0.34, 1.08, 1.44, sz + 0.34, armorSteel, MAT_METAL, false);
+      vol.clearWorldBox(-1.09, 1.18, sz - 0.18, -0.96, 1.30, sz + 0.18);
+      vol.clearWorldBox(0.96, 1.18, sz - 0.18, 1.09, 1.30, sz + 0.18);
+      vol.fillWorldBox(-1.10, 1.32, sz - 0.22, -1.04, 1.38, sz + 0.22, brass, MAT_METAL, false);
+      vol.fillWorldBox(1.04, 1.32, sz - 0.22, 1.10, 1.38, sz + 0.22, brass, MAT_METAL, false);
+    }
+    vol.notePrimitive(4);
+
+    vol.clearWorldBox(-0.84, 1.02, -2.00, 0.84, 1.60, 1.94);
+    vol.fillOctagonalWorldPrism('y', 0.44, -1.35, 1.02, 1.62, 0.28, 0x85786a, MAT_MASONRY);
+    vol.fillOctagonalWorldPrism('y', 0.44, -0.72, 1.02, 1.62, 0.28, 0x766a5d, MAT_MASONRY);
+    vol.fillWorldBox(-0.76, 1.02, -1.75, 0.04, 1.56, -0.45, 0xcab58d, MAT_MASONRY);
+    vol.fillWorldBox(-0.72, 1.02, 0.15, 0.72, 1.48, 1.55, hullTrim, MAT_MASONRY);
+
+    vol.fillWorldBox(-0.98, 1.56, -1.94, 0.98, 2.20, 0.36, canopyMain, MAT_MASONRY);
+    vol.fillWorldBox(-0.76, 2.20, -1.88, 0.76, 2.48, 0.30, canopyMain, MAT_MASONRY);
+    vol.fillWorldBox(-0.46, 2.48, -1.82, 0.46, 2.62, 0.24, canopyRib, MAT_MASONRY);
+    vol.clearWorldBox(-0.82, 1.58, -1.80, 0.82, 2.16, 0.38);
+    for (const rz of [-1.86, -1.12, -0.38, 0.26]) {
+      vol.fillWorldBox(-1.02, 1.56, rz, 1.02, 2.24, rz + 0.09, canopyRib, MAT_MASONRY, false);
+    }
+    vol.notePrimitive(2);
+
+    vol.fillWorldBox(-0.88, 1.44, 1.60, 0.88, 1.68, 2.06, hullDark, MAT_MASONRY);
+    vol.fillWorldBox(-0.94, 1.56, 1.70, -0.78, 2.28, 1.86, hullDark, MAT_MASONRY);
+    vol.fillWorldBox(-0.98, 1.98, 1.86, -0.74, 2.28, 2.10, 0xffb84d, MAT_GLOW);
+    vol.fillWorldBox(0.78, 1.56, 1.70, 0.92, 2.62, 1.84, wheelIron, MAT_METAL);
+    vol.sculptThinClothDrapeWorld(
+      { x: 0.85, y: 2.58, z: 1.84 },
+      { x: 0.85, y: 2.14, z: 1.84 },
+      { x: 0.85, y: 2.36, z: 2.30 },
+      0xa6322d,
+      brass,
+      MAT_MASONRY
+    );
   } else if (id === 'c8_war_calamity_rift_stele') {
-    const basalt = [0x2e303b, 0x3a3d4a, 0x474b5b];
-    const crystal = [0x8b46e8, 0xa864ff, 0x642bb8];
-    // Stepped basalt plinth
-    vol.fillCoursedWorldBox(-1.0, 0.0, -0.8, 1.0, 0.3, 0.8, basalt, MAT_MASONRY, seed + 1);
-    vol.fillCoursedWorldBox(-0.8, 0.3, -0.6, 0.8, 0.55, 0.6, [0x4c5061, 0x5c6073], MAT_MASONRY, seed + 2);
-    // Jagged ancient monolith stele with notched tide-marks
-    vol.fillCoursedWorldBox(-0.55, 0.55, -0.25, 0.55, 2.45, 0.25, basalt, MAT_MASONRY, seed + 3);
-    vol.fillCoursedWorldBox(-0.45, 2.45, -0.2, 0.25, 2.85, 0.2, basalt, MAT_MASONRY, seed + 4);
-    vol.fillWorldBox(-0.3, 2.85, -0.15, 0.05, 3.1, 0.15, basalt[1], MAT_MASONRY);
-    // Carved horizontal silver-white tide notches & branching violet crystal veins
-    for (const ty of [0.95, 1.45, 1.95, 2.35]) {
-      vol.fillWorldBox(-0.58, ty, -0.27, -0.15, ty + 0.08, 0.27, 0xbec5d6, MAT_MASONRY);
-    }
-    for (let c = 0; c < 6; c += 1) {
-      const cy = 0.55 + c * 0.35;
-      const cx = -0.1 + (c % 3) * 0.15;
-      vol.fillWorldBox(cx, cy, -0.3, cx + 0.22, cy + 0.4, 0.3, crystal[c % 3], MAT_METAL);
-    }
-    // Scholar's rubbing paper scroll, charcoal inkstone, and brass lamp on front plinth
-    vol.fillWorldBox(-0.65, 0.55, 0.3, -0.1, 0.68, 0.55, 0xefe7d6, MAT_MASONRY);
-    vol.fillWorldBox(0.05, 0.55, 0.32, 0.3, 0.68, 0.52, 0x1d1e24, MAT_MASONRY);
-    vol.fillWorldBox(0.42, 0.55, 0.3, 0.68, 0.9, 0.55, 0xd4a445, MAT_METAL);
-    vol.fillWorldBox(0.47, 0.85, 0.35, 0.63, 1.02, 0.5, 0x52e5ff, MAT_METAL);
-  } else if (id === 'c8_war_warding_seal_pillar') {
-    const diabase = [0x344246, 0x415257, 0x2a3538];
-    // Stepped square diabase pedestal
-    vol.fillCoursedWorldBox(-0.95, 0.0, -0.95, 0.95, 0.3, 0.95, diabase, MAT_MASONRY, seed + 1);
-    vol.fillCoursedWorldBox(-0.75, 0.3, -0.75, 0.75, 0.6, 0.75, [0x4e6166, 0x5d7278], MAT_MASONRY, seed + 2);
-    // Upright square warding shaft
-    vol.fillCoursedWorldBox(-0.45, 0.6, -0.45, 0.45, 2.8, 0.45, diabase, MAT_MASONRY, seed + 3);
-    // Forged iron chain bands + 4 cardinal veinsilver rune plaques
-    for (const cy of [1.0, 1.65, 2.3]) {
-      vol.fillWorldBox(-0.52, cy, -0.52, 0.52, cy + 0.14, 0.52, 0x2c333d, MAT_METAL);
-    }
-    vol.fillWorldBox(-0.2, 1.2, 0.45, 0.2, 1.85, 0.56, 0xdbe6f2, MAT_METAL);
-    vol.fillWorldBox(-0.2, 1.2, -0.56, 0.2, 1.85, -0.45, 0xdbe6f2, MAT_METAL);
-    vol.fillWorldBox(0.45, 1.2, -0.2, 0.56, 1.85, 0.2, 0xc3d4e6, MAT_METAL);
-    vol.fillWorldBox(-0.56, 1.2, -0.2, -0.45, 1.85, 0.2, 0xc3d4e6, MAT_METAL);
-    // Crown cornice + azure warding lantern flame
-    vol.fillWorldBox(-0.6, 2.8, -0.6, 0.6, 3.0, 0.6, 0x62777d, MAT_MASONRY);
-    vol.fillWorldBox(-0.35, 3.0, -0.35, 0.35, 3.5, 0.35, 0x3ef0ff, MAT_METAL);
-    vol.fillWorldBox(-0.45, 3.5, -0.45, 0.45, 3.7, 0.45, 0xc79b42, MAT_MASONRY);
-  } else if (id === 'c8_war_amethyst_erosion_cluster') {
-    const ashRock = [0x3d3b46, 0x4b4856, 0x2f2d36];
-    const oldWall = [0x827b70, 0x948c80, 0x6e685e];
-    const amyBody = [0x6e2ec9, 0x8340e0, 0x5721a3];
-    const amyTip = [0xc285ff, 0x59e8ff];
-    // Cracked ash-covered ground shelf
-    vol.fillCoursedWorldBox(-1.8, 0.0, -1.6, 1.8, 0.35, 1.6, ashRock, MAT_MASONRY, seed + 1);
-    // Half-engulfed old ashlar masonry wall corner
-    vol.fillCoursedWorldBox(-1.4, 0.35, -1.2, 0.4, 1.75, -0.7, oldWall, MAT_MASONRY, seed + 2);
-    vol.fillCoursedWorldBox(-1.4, 0.35, -0.7, -0.9, 1.45, 0.7, oldWall, MAT_MASONRY, seed + 3);
-    // 5 stepped prismatic amethyst spires bursting from fissure
-    const spires = [
-      { x: -0.2, z: -0.2, w: 0.45, h: 3.1, dx: 0.06, dz: 0.04 },
-      { x: 0.45, z: -0.4, w: 0.38, h: 2.4, dx: 0.08, dz: -0.05 },
-      { x: -0.65, z: 0.25, w: 0.36, h: 2.2, dx: -0.06, dz: 0.06 },
-      { x: 0.35, z: 0.35, w: 0.34, h: 1.9, dx: 0.05, dz: 0.07 },
-      { x: 0.9, z: 0.0, w: 0.28, h: 1.45, dx: 0.07, dz: 0.02 },
-    ];
-    for (let sIdx = 0; sIdx < spires.length; sIdx += 1) {
-      const sp = spires[sIdx];
-      const steps = Math.max(4, Math.round(sp.h / 0.3));
-      for (let k = 0; k < steps; k += 1) {
-        const y0 = 0.35 + k * 0.28;
-        const taper = Math.max(0.14, sp.w * (1 - k / (steps + 2)));
-        const cx = sp.x + k * sp.dx;
-        const cz = sp.z + k * sp.dz;
-        const isTip = k >= steps - 2;
-        vol.fillCoursedWorldBox(
-          cx - taper,
-          y0,
-          cz - taper,
-          cx + taper,
-          y0 + 0.32,
-          cz + taper,
-          isTip ? amyTip : amyBody,
-          isTip ? MAT_GLOW : MAT_METAL,
-          seed + 20 + sIdx * 10 + k
-        );
+    const basaltDark = 0x2d303b;
+    const basaltMid = 0x3e4252;
+    const plinth = 0x52576b;
+    const crystalDeep = 0x6b2ec7;
+    const crystalBright = 0xb16eff;
+    const silverNotch = 0xc9d1e3;
+
+    vol.fillWorldBox(-1.00, 0.0, -0.80, 1.00, 0.26, 0.80, basaltDark, MAT_MASONRY);
+    vol.fillWorldBox(-0.82, 0.26, -0.62, 0.82, 0.52, 0.62, plinth, MAT_MASONRY);
+    for (const sx of [-0.96, 0.72]) {
+      for (const sz of [-0.76, 0.52]) {
+        vol.fillWorldBox(sx, 0.26, sz, sx + 0.24, 0.42, sz + 0.24, basaltMid, MAT_MASONRY, false);
       }
     }
-    // Miner's white-chalk safety perimeter posts & warning line along front/right edge
-    for (const [px, pz] of [
-      [-1.55, 1.35],
-      [0.0, 1.35],
-      [1.55, 1.35],
-      [1.55, -0.2],
-    ]) {
-      vol.fillWorldBox(px - 0.12, 0.35, pz - 0.12, px + 0.12, 1.15, pz + 0.12, 0x7c5333, MAT_MASONRY);
-      vol.fillWorldBox(px - 0.14, 0.35, pz - 0.14, px + 0.14, 0.5, pz + 0.14, 0xf1f5f9, MAT_MASONRY);
+    vol.notePrimitive(2);
+
+    vol.fillWorldBox(-0.56, 0.52, -0.24, 0.56, 2.38, 0.24, basaltMid, MAT_MASONRY);
+    vol.fillWorldBox(-0.46, 2.38, -0.20, 0.28, 2.82, 0.20, basaltDark, MAT_MASONRY);
+    vol.fillWorldBox(-0.30, 2.82, -0.16, 0.04, 3.12, 0.16, basaltMid, MAT_MASONRY);
+    vol.clearWorldBox(-0.42, 0.74, 0.18, 0.42, 2.22, 0.26);
+
+    for (const ty of [0.88, 1.24, 1.60, 1.96, 2.32]) {
+      vol.fillWorldBox(-0.58, ty, -0.26, -0.10, ty + 0.08, 0.26, silverNotch, MAT_MASONRY, false);
     }
-    vol.fillWorldBox(-1.55, 0.9, 1.28, 1.55, 1.02, 1.42, 0xf8fafc, MAT_MASONRY);
-    vol.fillWorldBox(1.48, 0.9, -0.2, 1.62, 1.02, 1.42, 0xeab308, MAT_MASONRY);
+    vol.notePrimitive(2);
+    vol.fillTaperedWorldSegment(0.08, 0.56, 0.0, 0.34, 2.46, 0.0, 0.15, 0.07, crystalDeep, crystalBright, MAT_METAL);
+    vol.fillTaperedWorldSegment(0.16, 1.24, 0.0, -0.22, 2.68, 0.0, 0.11, 0.06, crystalDeep, 0x52e5ff, MAT_METAL);
+
+    vol.fillWorldBox(-0.68, 0.52, 0.28, -0.08, 0.62, 0.56, 0xefe7d6, MAT_MASONRY);
+    vol.fillWorldBox(-0.68, 0.62, 0.28, -0.58, 0.70, 0.56, 0x8b5e38, MAT_MASONRY);
+    vol.fillWorldBox(0.04, 0.52, 0.32, 0.30, 0.64, 0.52, 0x1d1e24, MAT_MASONRY);
+    vol.fillWorldBox(0.42, 0.52, 0.28, 0.68, 0.86, 0.54, 0xd4a445, MAT_METAL);
+    vol.fillWorldBox(0.48, 0.86, 0.34, 0.62, 1.04, 0.48, 0x52e5ff, MAT_METAL);
+  } else if (id === 'c8_war_warding_seal_pillar') {
+    const diabaseDark = 0x2b363a;
+    const diabaseMain = 0x3a4a4f;
+    const diabaseTrim = 0x566b72;
+    const ironChain = 0x2a313b;
+    const ironMid = 0x465261;
+    const veinsilver = 0xdce8f5;
+    const silverShade = 0xb8cbe0;
+    const azureFlame = 0x3ef0ff;
+    const azureCore = 0x9cf7ff;
+    const brass = 0xc79b42;
+    const redSeal = 0xa8322d;
+
+    // Stepped square diabase pedestal + 4 corner ward bollards with brass caps
+    vol.fillWorldBox(-0.94, 0.0, -0.94, 0.94, 0.28, 0.94, diabaseDark, MAT_MASONRY);
+    vol.fillWorldBox(-0.74, 0.28, -0.74, 0.74, 0.58, 0.74, diabaseTrim, MAT_MASONRY);
+    for (const sx of [-0.90, 0.68]) {
+      for (const sz of [-0.90, 0.68]) {
+        vol.fillWorldBox(sx, 0.28, sz, sx + 0.22, 0.58, sz + 0.22, diabaseMain, MAT_MASONRY, false);
+        vol.fillWorldBox(sx + 0.04, 0.58, sz + 0.04, sx + 0.18, 0.66, sz + 0.18, brass, MAT_METAL, false);
+      }
+    }
+    vol.notePrimitive(2);
+
+    // Upright square diabase warding pillar shaft + twin forged iron chain collars
+    vol.fillWorldBox(-0.44, 0.58, -0.44, 0.44, 2.82, 0.44, diabaseMain, MAT_MASONRY);
+    for (const cy of [0.84, 2.48]) {
+      vol.fillWorldBox(-0.50, cy, -0.50, 0.50, cy + 0.14, 0.50, ironChain, MAT_METAL, false);
+    }
+    vol.notePrimitive(2);
+
+    // 4 cardinal raised veinsilver rune plaques + red wax ward seal + forged iron grounding bar
+    for (const dir of [-1, 1]) {
+      vol.fillWorldBox(-0.20, 1.06, dir * 0.44, 0.20, 1.58, dir * 0.52, veinsilver, MAT_METAL);
+      vol.fillWorldBox(dir * 0.44, 1.88, -0.20, dir * 0.52, 2.40, 0.20, silverShade, MAT_METAL);
+    }
+    vol.fillWorldBox(-0.12, 1.24, 0.52, 0.12, 1.40, 0.56, redSeal, MAT_MASONRY);
+    vol.fillWorldBox(-0.08, 0.58, -0.72, 0.08, 0.84, 0.72, ironMid, MAT_METAL);
+
+    // Corbelled stone capital + forged lantern posts + glowing azure warding flame & brass finial
+    vol.fillWorldBox(-0.60, 2.82, -0.60, 0.60, 3.02, 0.60, diabaseTrim, MAT_MASONRY);
+    vol.fillWorldBox(-0.26, 3.02, -0.26, 0.26, 3.44, 0.26, azureFlame, MAT_METAL);
+    vol.fillWorldBox(-0.14, 3.44, -0.14, 0.14, 3.54, 0.14, azureCore, MAT_METAL);
+    vol.fillWorldBox(-0.40, 3.02, -0.10, -0.28, 3.54, 0.10, ironChain, MAT_METAL);
+    vol.fillWorldBox(0.28, 3.02, -0.10, 0.40, 3.54, 0.10, ironChain, MAT_METAL);
+    vol.fillWorldBox(-0.46, 3.54, -0.46, 0.46, 3.68, 0.46, brass, MAT_MASONRY);
+    vol.fillWorldBox(-0.16, 3.68, -0.16, 0.16, 3.76, 0.16, brass, MAT_METAL);
+  } else if (id === 'c8_war_amethyst_erosion_cluster') {
+    const ashDark = 0x32303a;
+    const ashMid = 0x454250;
+    const wallStone = 0x857e73;
+    const wallQuoin = 0x6b655c;
+    const amyDeep = 0x5c22ad;
+    const amyBody = 0x7b38d8;
+    const amyGlow = 0xc98fff;
+    const cyanTip = 0x5ceeff;
+
+    vol.fillWorldBox(-1.82, 0.0, -1.62, 1.82, 0.24, 1.62, ashDark, MAT_MASONRY);
+    vol.fillWorldBox(-1.56, 0.24, -1.38, 1.44, 0.42, 1.24, ashMid, MAT_MASONRY);
+
+    vol.fillWorldBox(-1.46, 0.42, -1.24, 0.42, 1.76, -0.78, wallStone, MAT_MASONRY);
+    vol.fillWorldBox(-1.46, 0.42, -0.78, -1.00, 1.52, 0.68, wallStone, MAT_MASONRY);
+    vol.fillWorldBox(-1.50, 0.42, -1.28, -0.96, 1.88, -0.74, wallQuoin, MAT_MASONRY);
+    vol.clearWorldBox(-0.62, 0.88, -1.26, -0.06, 1.46, -0.76);
+
+    vol.fillTaperedWorldSegment(-0.18, 0.36, -0.18, 0.16, 3.44, 0.08, 0.34, 0.08, amyBody, amyGlow, MAT_METAL, MAT_GLOW);
+    vol.fillTaperedWorldSegment(0.36, 0.36, -0.38, 0.78, 2.74, -0.58, 0.26, 0.08, amyDeep, cyanTip, MAT_METAL, MAT_GLOW);
+    vol.fillTaperedWorldSegment(-0.64, 0.36, 0.18, -0.98, 2.42, 0.52, 0.24, 0.07, amyBody, amyGlow, MAT_METAL, MAT_GLOW);
+    vol.fillTaperedWorldSegment(0.28, 0.36, 0.32, 0.62, 2.18, 0.72, 0.22, 0.07, amyDeep, amyGlow, MAT_METAL, MAT_GLOW);
+    vol.fillTaperedWorldSegment(0.84, 0.36, -0.04, 1.28, 1.72, 0.12, 0.20, 0.06, amyBody, cyanTip, MAT_METAL, MAT_GLOW);
+    vol.fillTaperedWorldSegment(-0.36, 0.36, -0.62, -0.52, 2.12, -1.02, 0.20, 0.06, amyDeep, amyGlow, MAT_METAL, MAT_GLOW);
+    vol.fillTaperedWorldSegment(-0.04, 0.36, 0.58, -0.12, 1.56, 0.96, 0.18, 0.06, amyBody, cyanTip, MAT_METAL, MAT_GLOW);
+
+    const posts = [
+      [-1.56, 1.36],
+      [-0.04, 1.36],
+      [1.52, 1.36],
+      [1.52, -0.18],
+    ];
+    for (const [px, pz] of posts) {
+      vol.fillWorldBox(px - 0.10, 0.24, pz - 0.10, px + 0.10, 1.14, pz + 0.10, 0x7c5333, MAT_MASONRY, false);
+      vol.fillWorldBox(px - 0.14, 0.24, pz - 0.14, px + 0.14, 0.44, pz + 0.14, 0xf1f5f9, MAT_MASONRY, false);
+    }
+    vol.notePrimitive(2);
+    vol.fillWorldBox(-1.56, 0.92, 1.30, 1.52, 1.00, 1.42, 0xf8fafc, MAT_MASONRY);
+    vol.fillWorldBox(1.46, 0.92, -0.18, 1.58, 1.00, 1.42, 0xeab308, MAT_MASONRY);
   } else if (id === 'c8_war_purifying_brazier_array') {
-    const apron = [0x4c525e, 0x5c6370, 0x3e434d];
-    // Triangular stepped bluestone ritual platform
-    vol.fillCoursedWorldBox(-1.4, 0.0, -1.3, 1.4, 0.22, 1.3, apron, MAT_MASONRY, seed + 1);
-    vol.fillWorldBox(-1.1, 0.22, -1.0, 1.1, 0.32, 1.0, 0x6f7787, MAT_MASONRY);
-    // 3 cast-iron tripod salt braziers with camphor wood & golden-white purifying flames
+    const stoneDark = 0x3e434d;
+    const stoneMid = 0x545b68;
+    const stoneTop = 0x6f7787;
+    const castIron = 0x2f3640;
+    const ironRim = 0x46505e;
+    const flameOrange = 0xff9f1c;
+    const flameGold = 0xffe66d;
+    const emberRed = 0xe85d04;
+
+    // Stepped bluestone ritual dais
+    vol.fillWorldBox(-1.40, 0.0, -1.30, 1.40, 0.18, 1.30, stoneDark, MAT_MASONRY);
+    vol.fillWorldBox(-1.16, 0.18, -1.06, 1.16, 0.30, 1.06, stoneMid, MAT_MASONRY);
+    vol.fillWorldBox(-0.92, 0.30, -0.84, 0.92, 0.36, 0.84, stoneTop, MAT_MASONRY);
+
+    // 3 cast-iron braziers with recessed glowing front firebox grates, coarse salt & 3-tier purifying flames!
     const centers = [
-      [0.0, -0.65],
-      [-0.72, 0.55],
-      [0.72, 0.55],
+      [0.0, -0.64],
+      [-0.72, 0.52],
+      [0.72, 0.52],
     ];
     for (const [bx, bz] of centers) {
-      vol.fillWorldBox(bx - 0.28, 0.32, bz - 0.28, bx + 0.28, 0.95, bz + 0.28, 0x2f3640, MAT_METAL);
-      vol.fillWorldBox(bx - 0.42, 0.95, bz - 0.42, bx + 0.42, 1.28, bz + 0.42, 0x434d5b, MAT_METAL);
-      // White coarse salt bed + camphor logs + purifying fire
-      vol.fillWorldBox(bx - 0.32, 1.22, bz - 0.32, bx + 0.32, 1.35, bz + 0.32, 0xf1f5f9, MAT_MASONRY);
-      vol.fillWorldBox(bx - 0.24, 1.35, bz - 0.12, bx + 0.24, 1.48, bz + 0.12, 0x7c5132, MAT_MASONRY);
-      vol.fillWorldBox(bx - 0.24, 1.48, bz - 0.24, bx + 0.24, 1.85, bz + 0.24, 0xff9f1c, MAT_METAL);
-      vol.fillWorldBox(bx - 0.14, 1.85, bz - 0.14, bx + 0.14, 2.15, bz + 0.14, 0xffe66d, MAT_METAL);
+      vol.fillWorldBox(bx - 0.22, 0.30, bz - 0.22, bx + 0.22, 0.96, bz + 0.22, castIron, MAT_METAL);
+      vol.clearWorldBox(bx - 0.10, 0.50, bz + 0.16, bx + 0.10, 0.76, bz + 0.24);
+      vol.fillWorldBox(bx - 0.10, 0.50, bz + 0.12, bx + 0.10, 0.76, bz + 0.18, emberRed, MAT_METAL, false);
+
+      vol.fillWorldBox(bx - 0.36, 0.96, bz - 0.36, bx + 0.36, 1.26, bz + 0.36, ironRim, MAT_METAL);
+      vol.fillWorldBox(bx - 0.28, 1.26, bz - 0.28, bx + 0.28, 1.35, bz + 0.28, 0xf1f5f9, MAT_MASONRY, false);
+      vol.fillWorldBox(bx - 0.20, 1.35, bz - 0.09, bx + 0.20, 1.45, bz + 0.09, 0x7c5132, MAT_MASONRY, false);
+      vol.fillWorldBox(bx - 0.20, 1.45, bz - 0.20, bx + 0.20, 1.82, bz + 0.20, flameOrange, MAT_METAL, false);
+      vol.fillWorldBox(bx - 0.12, 1.82, bz - 0.12, bx + 0.12, 2.08, bz + 0.12, flameGold, MAT_METAL, false);
+      vol.fillWorldBox(bx - 0.06, 2.08, bz - 0.06, bx + 0.06, 2.22, bz + 0.06, 0xffffff, MAT_METAL, false);
     }
-    // Central coarse-salt woven basket & brass scoop
-    vol.fillWorldBox(-0.25, 0.32, -0.1, 0.25, 0.68, 0.35, 0x9b7346, MAT_MASONRY);
-    vol.fillWorldBox(-0.18, 0.68, -0.04, 0.18, 0.78, 0.28, 0xffffff, MAT_MASONRY);
-    vol.fillWorldBox(0.1, 0.68, 0.05, 0.32, 0.85, 0.2, 0xd4a23e, MAT_METAL);
+    vol.notePrimitive(4);
+
+    // Central woven coarse-salt chest & brass ladle scoop
+    vol.fillWorldBox(-0.22, 0.36, -0.10, 0.22, 0.72, 0.30, 0x9b7346, MAT_MASONRY);
+    vol.fillWorldBox(-0.16, 0.72, -0.04, 0.16, 0.80, 0.24, 0xffffff, MAT_MASONRY);
+    vol.fillWorldBox(0.08, 0.76, 0.04, 0.34, 0.88, 0.18, 0xd4a23e, MAT_METAL);
   } else if (id === 'c8_war_leyline_stabilizer_anchor') {
-    const stone = [0x474c59, 0x575d6d, 0x393d47];
-    const brass = [0xc8983c, 0xdfb052, 0xa87c2b];
-    // Bedrock stone plinth + 4 carved corner counterweight blocks
-    vol.fillCoursedWorldBox(-1.15, 0.0, -1.15, 1.15, 0.28, 1.15, stone, MAT_MASONRY, seed + 1);
-    for (const sx of [-1.1, 0.55]) {
-      for (const sz of [-1.1, 0.55]) {
-        vol.fillCoursedWorldBox(sx, 0.28, sz, sx + 0.55, 0.78, sz + 0.55, stone, MAT_MASONRY, seed + 2);
-        vol.fillWorldBox(sx + 0.1, 0.78, sz + 0.1, sx + 0.45, 0.9, sz + 0.45, 0x4ae8ff, MAT_METAL);
+    const stoneDark = 0x393d47;
+    const stoneMid = 0x4f5564;
+    const stoneTrim = 0x676f82;
+    const brassMain = 0xc8983c;
+    const brassLight = 0xdfb052;
+    const ironStake = 0x374151;
+    const ironLight = 0x718096;
+    const cyanGlow = 0x4ae8ff;
+    const cyanCore = 0xb8f8ff;
+    const redHandle = 0x9b2c2c;
+
+    // Bedrock plinth + 4 corner counterweight blocks with cyan leyline inlays
+    vol.fillWorldBox(-1.12, 0.0, -1.12, 1.12, 0.26, 1.12, stoneDark, MAT_MASONRY);
+    vol.fillWorldBox(-0.12, 0.26, -1.06, 0.12, 0.34, 1.06, ironLight, MAT_MASONRY);
+    for (const sx of [-1.06, 0.56]) {
+      for (const sz of [-1.06, 0.56]) {
+        vol.fillWorldBox(sx, 0.26, sz, sx + 0.50, 0.72, sz + 0.50, stoneMid, MAT_MASONRY, false);
+        vol.fillWorldBox(sx + 0.14, 0.72, sz + 0.14, sx + 0.36, 0.82, sz + 0.36, cyanGlow, MAT_METAL, false);
       }
     }
-    // Heavy square brass stabilizer plate + central multi-faceted iron anchor stake
-    vol.fillCoursedWorldBox(-0.75, 0.28, -0.75, 0.75, 0.55, 0.75, brass, MAT_MASONRY, seed + 3);
-    vol.fillWorldBox(-0.38, 0.55, -0.38, 0.38, 2.25, 0.38, 0x374151, MAT_METAL);
-    vol.fillWorldBox(-0.52, 1.35, -0.52, 0.52, 1.6, 0.52, brass[0], MAT_MASONRY);
-    vol.fillWorldBox(-0.24, 2.25, -0.24, 0.24, 2.65, 0.24, 0x52f2ff, MAT_METAL);
-    // Calibration cross-wrench bar engaged on upper collar
-    vol.fillWorldBox(-0.95, 1.42, -0.1, 0.95, 1.56, 0.1, 0x8b2e2e, MAT_MASONRY);
-    vol.fillWorldBox(-0.12, 0.55, -0.65, 0.12, 1.35, 0.65, 0x718096, MAT_MASONRY);
+    vol.fillWorldBox(-0.92, 0.26, 0.92, 0.92, 0.34, 1.04, stoneTrim, MAT_MASONRY);
+    vol.notePrimitive(3);
+
+    // Heavy square brass stabilizer baseplate + horizontal toothed locking ratchet gear!
+    vol.fillWorldBox(-0.68, 0.26, -0.68, 0.68, 0.54, 0.68, brassMain, MAT_MASONRY);
+    stampLeanRatchetGear(vol, 'y', 0, 0.62, 0, 0.48, 0.14, brassLight, ironStake, brassMain);
+
+    // Multi-stepped iron grounding anchor stake + upper brass collar + stepped cyan tuning crystal + wrench bar
+    vol.fillWorldBox(-0.28, 0.54, -0.28, 0.28, 2.22, 0.28, ironStake, MAT_METAL);
+    vol.fillWorldBox(-0.42, 1.36, -0.42, 0.42, 1.60, 0.42, brassMain, MAT_MASONRY);
+    vol.fillWorldBox(-0.20, 2.22, -0.20, 0.20, 2.54, 0.20, cyanGlow, MAT_METAL);
+    vol.fillWorldBox(-0.10, 2.54, -0.10, 0.10, 2.74, 0.10, cyanCore, MAT_METAL);
+    vol.fillWorldBox(-0.96, 1.44, -0.09, 0.96, 1.56, 0.09, redHandle, MAT_MASONRY);
   } else if (id === 'c8_war_ash_quarantine_barrier') {
-    const limeBag = [0xd6d1c4, 0xc4beb0, 0xe5e1d5];
-    // Grounded lime-sack & gravel quarantine berm
-    vol.fillCoursedWorldBox(-1.75, 0.0, -0.55, 1.75, 0.45, 0.55, limeBag, MAT_MASONRY, seed + 1);
-    // Upright oak fence posts
-    for (const px of [-1.55, -0.5, 0.5, 1.55]) {
-      vol.fillWorldBox(px - 0.12, 0.45, -0.15, px + 0.12, 1.55, 0.15, 0x4e331e, MAT_MASONRY);
+    const limeMain = 0xd6d1c4;
+    const limeShade = 0xc0bab0;
+    const oakPost = 0x4e331e;
+    const hazardYellow = 0xeab308;
+    const hazardBlack = 0x22252a;
+
+    vol.fillWorldBox(-1.74, 0.0, -0.52, 1.74, 0.24, 0.52, limeShade, MAT_MASONRY);
+    vol.fillWorldBox(-1.66, 0.24, -0.40, 1.66, 0.44, 0.40, limeMain, MAT_MASONRY);
+    for (const sx of [-0.65, 0.65]) {
+      vol.clearWorldBox(sx - 0.05, 0.26, -0.42, sx + 0.05, 0.46, 0.42);
     }
-    // Alternating yellow-and-black hazard-painted cross rails
-    for (let seg = 0; seg < 10; seg += 1) {
-      const x0 = -1.5 + seg * 0.3;
-      const hazardHex = seg % 2 === 0 ? 0xeab308 : 0x22252a;
-      vol.fillWorldBox(x0, 1.2, -0.1, x0 + 0.3, 1.4, 0.1, hazardHex, MAT_MASONRY);
-      vol.fillWorldBox(x0, 0.75, -0.1, x0 + 0.3, 0.92, 0.1, hazardHex, MAT_MASONRY);
+
+    for (const px of [-1.54, -0.52, 0.52, 1.54]) {
+      vol.fillWorldBox(px - 0.11, 0.44, -0.12, px + 0.11, 1.56, 0.12, oakPost, MAT_MASONRY, false);
+      vol.fillWorldBox(px - 0.13, 1.56, -0.14, px + 0.13, 1.64, 0.14, 0x3b444f, MAT_METAL, false);
     }
-    // Hanging damp linen filter cloths + wooden detour sign + rinse water bucket + amber lamp
-    vol.fillWorldBox(-1.15, 0.65, 0.1, -0.7, 1.2, 0.2, 0x93c5fd, MAT_MASONRY);
-    vol.fillWorldBox(0.7, 0.65, 0.1, 1.15, 1.2, 0.2, 0xbfdbfe, MAT_MASONRY);
-    vol.fillWorldBox(-0.35, 0.85, 0.1, 0.35, 1.35, 0.22, 0x9a3412, MAT_MASONRY);
-    vol.fillWorldBox(1.2, 0.45, 0.15, 1.6, 0.85, 0.5, 0x6b462a, MAT_MASONRY);
-    vol.fillWorldBox(1.26, 0.78, 0.2, 1.54, 0.88, 0.45, 0x38bdf8, MAT_METAL);
-    vol.fillWorldBox(-1.65, 1.55, -0.15, -1.45, 1.82, 0.15, 0xffb74d, MAT_METAL);
+    vol.notePrimitive(2);
+
+    for (let seg = 0; seg < 6; seg += 1) {
+      const x0 = -1.50 + seg * 0.50;
+      const hazardHex = seg % 2 === 0 ? hazardYellow : hazardBlack;
+      vol.fillWorldBox(x0, 1.22, -0.07, x0 + 0.50, 1.38, 0.07, hazardHex, MAT_MASONRY, false);
+      vol.fillWorldBox(x0, 0.74, -0.07, x0 + 0.50, 0.88, 0.07, hazardHex, MAT_MASONRY, false);
+    }
+    vol.notePrimitive(4);
+
+    vol.fillWorldBox(-1.32, 0.66, 0.07, -0.74, 1.22, 0.11, 0x93c5fd, MAT_MASONRY);
+    vol.fillWorldBox(-1.26, 0.60, 0.07, -0.80, 0.66, 0.11, 0xdbeafe, MAT_MASONRY);
+    vol.fillWorldBox(0.74, 0.68, 0.07, 1.30, 1.22, 0.11, 0xbfdbfe, MAT_MASONRY);
+    vol.fillWorldBox(0.80, 0.62, 0.07, 1.24, 0.68, 0.11, 0xeff6ff, MAT_MASONRY);
+    vol.fillWorldBox(-0.36, 0.88, 0.07, 0.36, 1.34, 0.16, 0x9a3412, MAT_MASONRY);
+    fillChamferedPrism(vol, 'y', 1.32, 0.34, 0.44, 0.84, 0.20, vs, 0x6b462a, MAT_MASONRY);
+    vol.fillWorldBox(1.20, 0.78, 0.22, 1.44, 0.86, 0.46, 0x38bdf8, MAT_METAL);
+    vol.fillWorldBox(-1.64, 1.64, -0.12, -1.44, 1.86, 0.12, 0xffb74d, MAT_METAL);
+    vol.fillWorldBox(1.44, 1.64, -0.12, 1.64, 1.86, 0.12, 0xffb74d, MAT_METAL);
   } else if (id === 'c8_war_wall_repair_hoist_frame') {
-    const elm = [0x6e492d, 0x805636, 0x593a22];
-    const ashlar = [0xa8a095, 0xbab2a6, 0x918a7f];
-    // Grounded heavy elm sill frame + stone ballast blocks
-    vol.fillCoursedWorldBox(-1.35, 0.0, -1.0, -0.95, 0.28, 1.0, elm, MAT_MASONRY, seed + 1);
-    vol.fillCoursedWorldBox(0.95, 0.0, -1.0, 1.35, 0.28, 1.0, elm, MAT_MASONRY, seed + 2);
-    vol.fillCoursedWorldBox(-1.35, 0.0, -0.95, 1.35, 0.28, -0.55, ashlar, MAT_MASONRY, seed + 3);
-    vol.fillCoursedWorldBox(-1.35, 0.0, 0.55, 1.35, 0.28, 0.95, ashlar, MAT_MASONRY, seed + 4);
-    // Twin upright gantry posts + diagonal knee braces + top header beam
-    vol.fillCoursedWorldBox(-1.2, 0.28, -0.2, -0.9, 3.0, 0.2, elm, MAT_MASONRY, seed + 5);
-    vol.fillCoursedWorldBox(0.9, 0.28, -0.2, 1.2, 3.0, 0.2, elm, MAT_MASONRY, seed + 6);
-    vol.fillWorldBox(-1.2, 0.28, -0.6, -0.9, 1.1, -0.2, elm[2], MAT_MASONRY);
-    vol.fillWorldBox(0.9, 0.28, -0.6, 1.2, 1.1, -0.2, elm[2], MAT_MASONRY);
-    vol.fillCoursedWorldBox(-1.35, 2.85, -0.3, 1.35, 3.25, 0.3, elm, MAT_MASONRY, seed + 7);
-    // Dual grooved iron pulley sheaves + continuous taut hemp rope down to suspended stone cradle
-    vol.fillWorldBox(-0.4, 2.55, -0.25, 0.4, 2.9, 0.25, 0x3b434f, MAT_METAL);
-    vol.fillWorldBox(-0.35, 2.6, -0.3, -0.15, 2.85, 0.3, 0xd4a03e, MAT_METAL);
-    vol.fillWorldBox(0.15, 2.6, -0.3, 0.35, 2.85, 0.3, 0xd4a03e, MAT_METAL);
-    // Taut hemp hoist cables connecting sheaves to timber stone-cradle (6-connected!)
-    vol.fillWorldBox(-0.28, 1.2, -0.1, -0.12, 2.6, 0.1, 0xcab284, MAT_MASONRY);
-    vol.fillWorldBox(0.12, 1.2, -0.1, 0.28, 2.6, 0.1, 0xcab284, MAT_MASONRY);
-    // Suspended stone cradle + freshly chiselled ashlar block + side hand-winch drum & red safety flag
-    vol.fillWorldBox(-0.55, 0.95, -0.45, 0.55, 1.22, 0.45, elm[0], MAT_MASONRY);
-    vol.fillCoursedWorldBox(-0.42, 1.22, -0.32, 0.42, 1.72, 0.32, ashlar, MAT_MASONRY, seed + 8);
-    vol.fillWorldBox(0.55, 0.95, -0.12, 0.9, 1.12, 0.12, 0x4b5563, MAT_METAL);
-    vol.fillWorldBox(-0.9, 1.1, 0.15, -0.6, 1.45, 0.4, 0xb83b2e, MAT_MASONRY);
+    const elmDark = 0x593a22;
+    const elmMain = 0x734c2f;
+    const elmLight = 0x8f623e;
+    const ashlar = 0xb2aaa0;
+    const ashlarShade = 0x948c82;
+    const iron = 0x3b434f;
+    const steel = 0x596575;
+    const brass = 0xd4a03e;
+    const rope = 0xcab284;
+
+    vol.fillWorldBox(-1.34, 0.0, -0.98, -0.96, 0.26, 0.98, elmDark, MAT_MASONRY);
+    vol.fillWorldBox(0.96, 0.0, -0.98, 1.34, 0.26, 0.98, elmDark, MAT_MASONRY);
+    vol.fillWorldBox(-1.34, 0.0, -0.94, 1.34, 0.26, -0.56, ashlarShade, MAT_MASONRY);
+    vol.fillWorldBox(-1.34, 0.0, 0.56, 1.34, 0.26, 0.94, ashlarShade, MAT_MASONRY);
+    vol.fillWorldBox(-0.86, 0.26, 0.58, -0.50, 0.64, 0.92, elmLight, MAT_MASONRY);
+
+    vol.fillWorldBox(-1.20, 0.26, -0.20, -0.94, 3.04, 0.20, elmMain, MAT_MASONRY);
+    vol.fillWorldBox(0.94, 0.26, -0.20, 1.20, 3.04, 0.20, elmMain, MAT_MASONRY);
+    for (const [x0, x1] of [[-1.20, -0.94], [0.94, 1.20]]) {
+      vol.fillWorldBox(x0, 0.26, -0.68, x1, 0.86, 0.68, elmDark, MAT_MASONRY);
+      vol.fillWorldBox(x0, 0.86, -0.44, x1, 1.38, 0.44, elmDark, MAT_MASONRY);
+    }
+    vol.fillWorldBox(-1.38, 2.92, -0.26, 1.38, 3.28, 0.26, elmDark, MAT_MASONRY);
+
+    stampLeanRatchetGear(vol, 'x', 1.26, 1.12, 0.0, 0.34, 0.14, iron, brass, steel);
+    vol.fillWorldBox(-0.42, 2.58, -0.22, 0.42, 2.92, 0.22, iron, MAT_METAL);
+    vol.fillWorldBox(-0.34, 2.52, -0.26, -0.14, 2.84, 0.26, brass, MAT_METAL);
+    vol.fillWorldBox(0.14, 2.52, -0.26, 0.34, 2.84, 0.26, brass, MAT_METAL);
+
+    vol.fillWorldBox(-0.26, 1.18, -0.08, -0.14, 2.58, 0.08, rope, MAT_MASONRY);
+    vol.fillWorldBox(0.14, 1.18, -0.08, 0.26, 2.58, 0.08, rope, MAT_MASONRY);
+    vol.fillWorldBox(-0.56, 0.96, -0.44, 0.56, 1.18, 0.44, elmMain, MAT_MASONRY);
+    vol.fillWorldBox(-0.42, 1.18, -0.32, 0.42, 1.72, 0.32, ashlar, MAT_MASONRY);
+    vol.fillWorldBox(-0.94, 1.36, -0.04, -0.56, 1.66, 0.04, 0xb83b2e, MAT_MASONRY);
   } else if (id === 'c8_war_fallen_heroes_memorial') {
-    const granite = [0xdcd8cf, 0xeae6de, 0xc8c3b8];
-    const trim = [0x8b857b, 0x736e65];
-    // 3-tier white granite stepped podium
-    vol.fillCoursedWorldBox(-1.25, 0.0, -1.25, 1.25, 0.24, 1.25, trim, MAT_MASONRY, seed + 1);
-    vol.fillCoursedWorldBox(-1.0, 0.24, -1.0, 1.0, 0.48, 1.0, granite, MAT_MASONRY, seed + 2);
-    vol.fillCoursedWorldBox(-0.75, 0.48, -0.75, 0.75, 0.72, 0.75, granite, MAT_MASONRY, seed + 3);
-    // Dignified tapered obelisk shaft + engraved bronze dedication plaque
-    vol.fillCoursedWorldBox(-0.42, 0.72, -0.42, 0.42, 2.35, 0.42, granite, MAT_MASONRY, seed + 4);
-    vol.fillCoursedWorldBox(-0.3, 2.35, -0.3, 0.3, 2.95, 0.3, granite, MAT_MASONRY, seed + 5);
-    vol.fillWorldBox(-0.18, 2.95, -0.18, 0.18, 3.25, 0.18, 0xd8a648, MAT_METAL);
-    vol.fillWorldBox(-0.28, 1.15, 0.4, 0.28, 1.85, 0.5, 0xb88635, MAT_METAL);
-    // Hand-woven golden wheat bouquets, wildflowers, and warm vigil lamps on podium steps
-    vol.fillWorldBox(-0.55, 0.72, 0.45, -0.15, 0.9, 0.72, 0xeab308, MAT_MASONRY);
-    vol.fillWorldBox(0.15, 0.72, 0.45, 0.55, 0.9, 0.72, 0x4d7c0f, MAT_MASONRY);
-    vol.fillWorldBox(0.22, 0.88, 0.5, 0.48, 1.0, 0.68, 0xe11d48, MAT_MASONRY);
-    vol.fillWorldBox(-0.88, 0.48, 0.65, -0.65, 0.85, 0.88, 0xffb84d, MAT_METAL);
-    vol.fillWorldBox(0.65, 0.48, 0.65, 0.88, 0.85, 0.88, 0xffb84d, MAT_METAL);
+    const baseTrim = 0x7c766d;
+    const graniteMid = 0xd9d4ca;
+    const graniteBright = 0xebe7df;
+    const bronze = 0xb88635;
+    const gold = 0xe0ad4a;
+
+    vol.fillWorldBox(-1.24, 0.0, -1.24, 1.24, 0.22, 1.24, baseTrim, MAT_MASONRY);
+    vol.fillWorldBox(-1.00, 0.22, -1.00, 1.00, 0.46, 1.00, graniteMid, MAT_MASONRY);
+    vol.fillWorldBox(-0.76, 0.46, -0.76, 0.76, 0.70, 0.76, graniteBright, MAT_MASONRY);
+
+    for (const sx of [-1.18, 0.94]) {
+      for (const sz of [-1.18, 0.94]) {
+        vol.fillWorldBox(sx, 0.22, sz, sx + 0.24, 0.62, sz + 0.24, graniteMid, MAT_MASONRY, false);
+        vol.fillWorldBox(sx + 0.04, 0.62, sz + 0.04, sx + 0.20, 0.84, sz + 0.20, 0xffb84d, MAT_METAL, false);
+      }
+    }
+    vol.notePrimitive(2);
+
+    fillChamferedPrism(vol, 'y', 0, 0, 0.70, 2.18, 0.44, vs * 2, graniteBright, MAT_MASONRY);
+    fillChamferedPrism(vol, 'y', 0, 0, 2.18, 2.92, 0.32, vs * 2, graniteMid, MAT_MASONRY);
+    vol.fillWorldBox(-0.22, 2.92, -0.22, 0.22, 3.10, 0.22, gold, MAT_METAL);
+    vol.fillWorldBox(-0.14, 3.10, -0.14, 0.14, 3.24, 0.14, gold, MAT_METAL);
+    vol.fillWorldBox(-0.07, 3.24, -0.07, 0.07, 3.36, 0.07, gold, MAT_METAL);
+    vol.fillWorldBox(-0.26, 1.08, 0.38, 0.26, 1.88, 0.48, bronze, MAT_METAL);
+    vol.fillWorldBox(-0.26, 1.08, -0.48, 0.26, 1.88, -0.38, bronze, MAT_METAL);
+
+    vol.fillWorldBox(-0.58, 0.70, 0.44, -0.14, 0.86, 0.72, 0xeab308, MAT_MASONRY);
+    vol.fillWorldBox(0.14, 0.70, 0.44, 0.58, 0.86, 0.72, 0x4d7c0f, MAT_MASONRY);
+    vol.fillWorldBox(0.20, 0.86, 0.48, 0.50, 0.98, 0.68, 0xe11d48, MAT_MASONRY);
+    vol.fillWorldBox(-0.50, 0.86, 0.48, -0.20, 0.96, 0.66, 0xf59e0b, MAT_MASONRY);
   } else if (id === 'c8_war_temporary_timber_pontoon') {
-    const barrel = [0x5c3b23, 0x6e472b, 0x4a2f1c];
-    const deck = [0x9c6e44, 0xad7b4d, 0x875e39];
-    // 4 sealed iron-hooped float barrels resting flush on y = 0
-    for (const bz of [-1.55, -0.55, 0.45, 1.45]) {
-      vol.fillCoursedWorldBox(-1.1, 0.0, bz - 0.32, 1.1, 0.55, bz + 0.32, barrel, MAT_MASONRY, seed + 1);
-      vol.fillWorldBox(-0.95, 0.0, bz - 0.35, -0.78, 0.58, bz + 0.35, 0x3b434e, MAT_METAL);
-      vol.fillWorldBox(0.78, 0.0, bz - 0.35, 0.95, 0.58, bz + 0.35, 0x3b434e, MAT_METAL);
+    const barrelWood = 0x5c3b23;
+    const stringer = 0x4a2f1c;
+    const deckMain = 0x9e7045;
+    const deckPlank = 0xb08052;
+    const deckCurb = 0x7d5634;
+    const ironHoop = 0x3b434e;
+    const brassCleat = 0xc9963b;
+    const rope = 0xd4be94;
+
+    // 3 chamfered sealed float barrels resting flush on y = 0 with central forged iron strap band
+    for (const bz of [-1.48, 0.0, 1.48]) {
+      fillChamferedPrism(vol, 'x', 0.28, bz, -1.08, 1.08, 0.28, vs * 2, barrelWood, MAT_MASONRY);
     }
-    // Longitudinal timber stringers + pine deck planks
-    vol.fillWorldBox(-0.95, 0.55, -2.1, -0.65, 0.72, 2.1, barrel[0], MAT_MASONRY);
-    vol.fillWorldBox(0.65, 0.55, -2.1, 0.95, 0.72, 2.1, barrel[0], MAT_MASONRY);
-    vol.fillCoursedWorldBox(-1.15, 0.72, -2.15, 1.15, 0.9, 2.15, deck, MAT_MASONRY, seed + 2);
-    // Hemp-rope handrail stanchions + rope rails + amber crossing lanterns + mooring cleats
-    for (const pz of [-1.9, -0.65, 0.65, 1.9]) {
-      vol.fillWorldBox(-1.12, 0.9, pz - 0.1, -0.94, 1.65, pz + 0.1, barrel[2], MAT_MASONRY);
-      vol.fillWorldBox(0.94, 0.9, pz - 0.1, 1.12, 1.65, pz + 0.1, barrel[2], MAT_MASONRY);
+    fillChamferedPrism(vol, 'x', 0.28, 0.0, -0.16, 0.16, 0.28, vs * 2, ironHoop, MAT_METAL);
+
+    // Longitudinal timber stringers + planked pine deck with wheel-guard curbs & brass mooring cleat
+    vol.fillWorldBox(-0.88, 0.54, -2.14, -0.58, 0.70, 2.14, stringer, MAT_MASONRY);
+    vol.fillWorldBox(0.58, 0.54, -2.14, 0.88, 0.70, 2.14, stringer, MAT_MASONRY);
+    vol.fillWorldBox(-1.16, 0.70, -2.18, 1.16, 0.86, 2.18, deckMain, MAT_MASONRY);
+    vol.fillWorldBox(-1.16, 0.70, 2.18, 1.16, 0.84, 2.24, deckPlank, MAT_MASONRY);
+    vol.fillWorldBox(-1.18, 0.86, -2.18, -0.98, 0.96, 2.18, deckCurb, MAT_MASONRY);
+    vol.fillWorldBox(0.98, 0.86, -2.18, 1.18, 0.96, 2.18, deckCurb, MAT_MASONRY);
+    vol.fillWorldBox(-0.88, 0.86, 1.92, -0.68, 0.98, 2.12, brassCleat, MAT_METAL);
+
+    // Corner handrail stanchions + taut hemp rope guardrails + amber crossing lanterns & coiled green hawser
+    for (const pz of [-1.92, 1.92]) {
+      vol.fillWorldBox(-1.14, 0.96, pz - 0.11, -0.98, 1.64, pz + 0.11, stringer, MAT_MASONRY, false);
+      vol.fillWorldBox(0.98, 0.96, pz - 0.11, 1.14, 1.64, pz + 0.11, stringer, MAT_MASONRY, false);
     }
-    vol.fillWorldBox(-1.08, 1.42, -1.9, -0.96, 1.54, 1.9, 0xd4be94, MAT_MASONRY);
-    vol.fillWorldBox(0.96, 1.42, -1.9, 1.08, 1.54, 1.9, 0xd4be94, MAT_MASONRY);
-    vol.fillWorldBox(-1.14, 1.65, 1.8, -0.92, 1.92, 2.0, 0xffb84d, MAT_METAL);
-    vol.fillWorldBox(0.92, 1.65, -2.0, 1.14, 1.92, -1.8, 0xffb84d, MAT_METAL);
-    vol.fillWorldBox(-0.4, 0.9, 1.85, 0.4, 1.0, 2.1, 0x2f6f4e, MAT_MASONRY);
+    vol.notePrimitive(2);
+    vol.fillWorldBox(-1.10, 1.44, -1.92, -1.00, 1.54, 1.92, rope, MAT_MASONRY);
+    vol.fillWorldBox(1.00, 1.44, -1.92, 1.10, 1.54, 1.92, rope, MAT_MASONRY);
+    vol.fillWorldBox(-1.16, 1.64, 1.82, -0.96, 1.92, 2.02, 0xffb84d, MAT_METAL);
+    vol.fillWorldBox(0.96, 1.64, -2.02, 1.16, 1.92, -1.82, 0xffb84d, MAT_METAL);
+    vol.fillWorldBox(-0.24, 0.86, 1.72, 0.24, 1.02, 2.10, 0x2f6f4e, MAT_MASONRY);
+    vol.fillWorldBox(0.28, 0.86, -2.06, 0.68, 0.96, -1.84, 0xa8322d, MAT_MASONRY);
   } else if (id === 'c8_war_homecoming_waypost') {
-    const cairn = [0x5b626b, 0x6d7580, 0x4b5159];
-    const oak = [0x6b4529, 0x7d5232, 0x573720];
-    // Bluestone cairn base + wildflowers at foot
-    vol.fillCoursedWorldBox(-0.75, 0.0, -0.75, 0.75, 0.35, 0.75, cairn, MAT_MASONRY, seed + 1);
-    vol.fillCoursedWorldBox(-0.55, 0.35, -0.55, 0.55, 0.7, 0.55, cairn, MAT_MASONRY, seed + 2);
-    vol.fillWorldBox(-0.7, 0.35, 0.45, -0.35, 0.52, 0.72, 0x4d7c0f, MAT_MASONRY);
-    vol.fillWorldBox(-0.62, 0.5, 0.52, -0.42, 0.6, 0.68, 0xf59e0b, MAT_MASONRY);
-    // Sturdy central oak waypost + brass finial cap
-    vol.fillCoursedWorldBox(-0.18, 0.7, -0.18, 0.18, 2.95, 0.18, oak, MAT_MASONRY, seed + 3);
-    vol.fillWorldBox(-0.22, 2.95, -0.22, 0.22, 3.15, 0.22, 0xd4a03e, MAT_METAL);
-    // Rainproof family-message wooden box + hanging safe-arrival wooden tallies
-    vol.fillWorldBox(-0.42, 1.15, 0.18, 0.42, 1.65, 0.52, oak[1], MAT_MASONRY);
-    vol.fillWorldBox(-0.48, 1.65, 0.14, 0.48, 1.8, 0.58, 0x8c3b2b, MAT_MASONRY);
-    vol.fillWorldBox(-0.34, 0.92, 0.24, 0.34, 1.15, 0.36, 0xe8d8b5, MAT_MASONRY);
-    // Multi-directional painted signboard arms + hanging road lantern
-    vol.fillWorldBox(0.18, 2.45, -0.12, 1.05, 2.7, 0.12, 0xd9c8a9, MAT_MASONRY);
-    vol.fillWorldBox(-1.05, 2.15, -0.12, -0.18, 2.4, 0.12, 0xc7b290, MAT_MASONRY);
-    vol.fillWorldBox(-0.12, 2.6, 0.18, 0.12, 2.85, 1.0, 0x2f6b55, MAT_MASONRY);
-    vol.fillWorldBox(-0.12, 1.95, -0.95, 0.12, 2.2, -0.18, 0x6b4529, MAT_MASONRY);
-    vol.fillWorldBox(0.55, 2.18, -0.12, 0.8, 2.45, 0.12, 0xffb84d, MAT_METAL);
+    const cairnDark = 0x4b5159;
+    const cairnMid = 0x626a75;
+    const oakDark = 0x573720;
+    const oakMain = 0x734a2c;
+    const brass = 0xd4a03e;
+
+    vol.fillWorldBox(-0.82, 0.0, -0.82, 0.82, 0.26, 0.82, cairnDark, MAT_MASONRY);
+    fillChamferedPrism(vol, 'y', 0, 0, 0.26, 0.64, 0.56, vs * 2, cairnMid, MAT_MASONRY);
+    vol.fillWorldBox(-0.76, 0.26, 0.46, -0.36, 0.44, 0.76, 0x4d7c0f, MAT_MASONRY);
+    vol.fillWorldBox(-0.66, 0.44, 0.52, -0.44, 0.56, 0.70, 0xf59e0b, MAT_MASONRY);
+
+    fillChamferedPrism(vol, 'y', 0, 0, 0.64, 2.98, 0.18, vs, oakDark, MAT_MASONRY);
+    vol.fillWorldBox(-0.36, 0.64, -0.10, 0.36, 0.88, 0.10, oakMain, MAT_MASONRY);
+    vol.fillWorldBox(-0.10, 0.64, -0.36, 0.10, 0.88, 0.36, oakMain, MAT_MASONRY);
+    vol.fillWorldBox(-0.22, 2.98, -0.22, 0.22, 3.14, 0.22, brass, MAT_METAL);
+    vol.fillWorldBox(-0.10, 3.14, -0.10, 0.10, 3.26, 0.10, brass, MAT_METAL);
+
+    vol.fillWorldBox(-0.42, 1.22, 0.16, 0.42, 1.68, 0.50, oakMain, MAT_MASONRY);
+    vol.fillWorldBox(-0.48, 1.68, 0.12, 0.48, 1.78, 0.56, 0x8c3b2b, MAT_MASONRY);
+    vol.fillWorldBox(-0.34, 1.78, 0.16, 0.34, 1.88, 0.52, 0x8c3b2b, MAT_MASONRY);
+    for (const tx of [-0.26, 0.0, 0.26]) {
+      vol.fillWorldBox(tx - 0.06, 0.94, 0.24, tx + 0.06, 1.22, 0.34, 0xe8d8b5, MAT_MASONRY, false);
+    }
+    vol.notePrimitive(2);
+
+    vol.fillWorldBox(0.16, 2.46, -0.09, 1.04, 2.70, 0.09, 0xd9c8a9, MAT_MASONRY);
+    vol.fillWorldBox(1.04, 2.52, -0.07, 1.14, 2.64, 0.07, 0xd9c8a9, MAT_MASONRY);
+    vol.fillWorldBox(-1.04, 2.16, -0.09, -0.16, 2.40, 0.09, 0xc7b290, MAT_MASONRY);
+    vol.fillWorldBox(-0.09, 2.62, 0.16, 0.09, 2.86, 1.02, 0x2f6b55, MAT_MASONRY);
+    vol.fillWorldBox(-0.09, 1.98, -0.96, 0.09, 2.22, -0.16, oakMain, MAT_MASONRY);
+    vol.fillWorldBox(0.56, 2.16, -0.11, 0.80, 2.46, 0.11, 0xffb84d, MAT_METAL);
   }
 
   return vol;
@@ -524,8 +777,7 @@ function createWarfrontSetpieceDescriptor(spec) {
   });
 
   function buildVisual(ctx = {}) {
-    const seed = Number((ctx && ctx.variantSeed) ?? spec.ownerNum);
-    const vol = sculptSetpieceVolume(spec, seed);
+    const vol = sculptSetpieceVolume(spec);
     return buildWarfrontVisualHandle(spec.id, vol, ctx, {
       category: spec.category,
       worldEventStageMeta,
@@ -636,12 +888,12 @@ const SETPIECE_SPECS = Object.freeze([
     eventTrack: 'realm_war',
     escalationPhase: 3,
     civilianAidActionTag: 'grease_winch_timber_axle',
-    voxelSize: 0.1,
+    voxelSize: 0.045,
     halfW: 1.4,
     halfD: 2.0,
     maxY: 3.0,
-    declaredPrimitives: 48,
-    declaredVertices: 2600,
+    declaredPrimitives: 58,
+    declaredVertices: 3180,
     tags: ['c8', 'warfront', 'realm_war', 'trebuchet', 'siege_engine'],
   },
   {
@@ -656,12 +908,12 @@ const SETPIECE_SPECS = Object.freeze([
     eventTrack: 'realm_war',
     escalationPhase: 2,
     civilianAidActionTag: 'check_civilian_bypass_latch',
-    voxelSize: 0.1,
+    voxelSize: 0.045,
     halfW: 1.9,
     halfD: 0.9,
     maxY: 2.0,
-    declaredPrimitives: 56,
-    declaredVertices: 2800,
+    declaredPrimitives: 58,
+    declaredVertices: 3180,
     tags: ['c8', 'warfront', 'realm_war', 'barricade', 'civilian_bypass'],
   },
   {
@@ -676,12 +928,12 @@ const SETPIECE_SPECS = Object.freeze([
     eventTrack: 'realm_war',
     escalationPhase: 1,
     civilianAidActionTag: 'tally_waxed_supply_manifests',
-    voxelSize: 0.1,
+    voxelSize: 0.04,
     halfW: 1.5,
     halfD: 1.3,
     maxY: 1.9,
-    declaredPrimitives: 36,
-    declaredVertices: 2400,
+    declaredPrimitives: 56,
+    declaredVertices: 3180,
     tags: ['c8', 'warfront', 'realm_war', 'supply_crates', 'logistics'],
   },
   {
@@ -695,12 +947,12 @@ const SETPIECE_SPECS = Object.freeze([
     eventTrack: 'realm_war',
     escalationPhase: 2,
     civilianAidActionTag: 'load_grain_sacks_and_mortar',
-    voxelSize: 0.1,
+    voxelSize: 0.044,
     halfW: 1.2,
     halfD: 2.4,
     maxY: 2.7,
-    declaredPrimitives: 96,
-    declaredVertices: 9600,
+    declaredPrimitives: 120,
+    declaredVertices: 17500,
     tags: ['c8', 'warfront', 'realm_war', 'supply_wagon', 'amphibious_barge'],
   },
 
@@ -718,12 +970,12 @@ const SETPIECE_SPECS = Object.freeze([
     eventTrack: 'calamity_tide',
     escalationPhase: 2,
     civilianAidActionTag: 'take_charcoal_stele_rubbing',
-    voxelSize: 0.1,
+    voxelSize: 0.036,
     halfW: 1.1,
     halfD: 0.9,
     maxY: 3.2,
-    declaredPrimitives: 42,
-    declaredVertices: 2600,
+    declaredPrimitives: 58,
+    declaredVertices: 3550,
     tags: ['c8', 'calamity_tide', 'rift_stele', 'tide_chronicle'],
   },
   {
@@ -739,12 +991,12 @@ const SETPIECE_SPECS = Object.freeze([
     eventTrack: 'calamity_tide',
     escalationPhase: 3,
     civilianAidActionTag: 'brush_ash_from_rune_plaques',
-    voxelSize: 0.1,
+    voxelSize: 0.045,
     halfW: 1.0,
     halfD: 1.0,
     maxY: 3.8,
-    declaredPrimitives: 38,
-    declaredVertices: 2500,
+    declaredPrimitives: 58,
+    declaredVertices: 3550,
     tags: ['c8', 'calamity_tide', 'warding_pillar', 'veinsilver_seal'],
   },
   {
@@ -760,12 +1012,12 @@ const SETPIECE_SPECS = Object.freeze([
     eventTrack: 'calamity_tide',
     escalationPhase: 3,
     civilianAidActionTag: 'mark_chalk_quarantine_perimeter',
-    voxelSize: 0.1,
+    voxelSize: 0.042,
     halfW: 1.9,
     halfD: 1.7,
     maxY: 3.6,
-    declaredPrimitives: 110,
-    declaredVertices: 11000,
+    declaredPrimitives: 120,
+    declaredVertices: 14500,
     tags: ['c8', 'calamity_tide', 'amethyst_cluster', 'biome_wonder'],
   },
   {
@@ -780,12 +1032,12 @@ const SETPIECE_SPECS = Object.freeze([
     eventTrack: 'calamity_tide',
     escalationPhase: 2,
     civilianAidActionTag: 'toss_coarse_salt_into_brazier',
-    voxelSize: 0.1,
+    voxelSize: 0.045,
     halfW: 1.5,
     halfD: 1.4,
     maxY: 2.3,
-    declaredPrimitives: 40,
-    declaredVertices: 2400,
+    declaredPrimitives: 56,
+    declaredVertices: 3180,
     tags: ['c8', 'calamity_tide', 'purifying_brazier', 'village_ward'],
   },
   {
@@ -801,12 +1053,12 @@ const SETPIECE_SPECS = Object.freeze([
     eventTrack: 'calamity_tide',
     escalationPhase: 3,
     civilianAidActionTag: 'tighten_brass_grounding_bolts',
-    voxelSize: 0.1,
+    voxelSize: 0.045,
     halfW: 1.2,
     halfD: 1.2,
     maxY: 2.8,
-    declaredPrimitives: 40,
-    declaredVertices: 2600,
+    declaredPrimitives: 58,
+    declaredVertices: 3550,
     tags: ['c8', 'calamity_tide', 'leyline_anchor', 'seismic_stabilizer'],
   },
   {
@@ -821,12 +1073,12 @@ const SETPIECE_SPECS = Object.freeze([
     eventTrack: 'calamity_tide',
     escalationPhase: 1,
     civilianAidActionTag: 'hang_fresh_damp_filter_cloths',
-    voxelSize: 0.1,
+    voxelSize: 0.044,
     halfW: 1.8,
     halfD: 0.7,
     maxY: 1.9,
-    declaredPrimitives: 46,
-    declaredVertices: 2400,
+    declaredPrimitives: 56,
+    declaredVertices: 3180,
     tags: ['c8', 'calamity_tide', 'quarantine_barrier', 'public_safety'],
   },
 
@@ -843,12 +1095,12 @@ const SETPIECE_SPECS = Object.freeze([
     eventTrack: 'postwar_rebuild',
     escalationPhase: 2,
     civilianAidActionTag: 'steady_stone_hoist_guide_rope',
-    voxelSize: 0.1,
+    voxelSize: 0.045,
     halfW: 1.5,
     halfD: 1.1,
     maxY: 3.4,
-    declaredPrimitives: 42,
-    declaredVertices: 2600,
+    declaredPrimitives: 58,
+    declaredVertices: 3180,
     tags: ['c8', 'postwar_rebuild', 'hoist_frame', 'masonry_lifting'],
   },
   {
@@ -863,12 +1115,12 @@ const SETPIECE_SPECS = Object.freeze([
     eventTrack: 'postwar_rebuild',
     escalationPhase: 3,
     civilianAidActionTag: 'lay_wildflower_and_wheat_bouquet',
-    voxelSize: 0.1,
+    voxelSize: 0.038,
     halfW: 1.3,
     halfD: 1.3,
     maxY: 3.4,
-    declaredPrimitives: 38,
-    declaredVertices: 2400,
+    declaredPrimitives: 56,
+    declaredVertices: 3180,
     tags: ['c8', 'postwar_rebuild', 'memorial_stele', 'remembrance'],
   },
   {
@@ -883,12 +1135,12 @@ const SETPIECE_SPECS = Object.freeze([
     eventTrack: 'postwar_rebuild',
     escalationPhase: 1,
     civilianAidActionTag: 'check_pontoon_lash_knots',
-    voxelSize: 0.1,
+    voxelSize: 0.045,
     halfW: 1.3,
     halfD: 2.3,
     maxY: 2.0,
-    declaredPrimitives: 46,
-    declaredVertices: 2700,
+    declaredPrimitives: 58,
+    declaredVertices: 3180,
     tags: ['c8', 'postwar_rebuild', 'timber_pontoon', 'river_crossing'],
   },
   {
@@ -903,12 +1155,12 @@ const SETPIECE_SPECS = Object.freeze([
     eventTrack: 'postwar_rebuild',
     escalationPhase: 3,
     civilianAidActionTag: 'pin_family_safe_arrival_tally',
-    voxelSize: 0.1,
+    voxelSize: 0.044,
     halfW: 1.2,
     halfD: 1.2,
     maxY: 3.3,
-    declaredPrimitives: 36,
-    declaredVertices: 2200,
+    declaredPrimitives: 56,
+    declaredVertices: 3180,
     tags: ['c8', 'postwar_rebuild', 'homecoming_waypost', 'family_reunion'],
   },
 ]);

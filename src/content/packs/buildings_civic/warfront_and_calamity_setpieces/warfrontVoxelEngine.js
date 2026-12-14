@@ -1,16 +1,21 @@
 /**
  * @file src/content/packs/buildings_civic/warfront_and_calamity_setpieces/warfrontVoxelEngine.js
- * Pure-ESM micro-voxel volume, 10-layer 4-facade architectural relief helpers,
- * 6-connected BFS ground-support verifier, greedy quad mesher, and ResourceScope-tracked
- * visual handle builder for Round C8 pack_c8_warfront_and_calamity_setpieces.
+ * Pure-ESM V2 micro-voxel volume, 10-layer 4-facade architectural relief helpers,
+ * 6-connected BFS ground-support verifier, and VoxelCraftKernel 26-neighbor Baked-AO
+ * greedy quad mesher for Wave R4 (R4-08) pack_c8_warfront_and_calamity_setpieces.
  *
  * Strict hygiene:
- * - Only 4-level relative imports to PolymorphicBaseClasses / validators.
+ * - Only 4-level relative imports to VoxelCraftKernel, PolymorphicBaseClasses, or validators.
+ * - Zero speckle noise on flat walls, roofs, canvas tents, and submerged foundation skirts.
  * - Zero Unicode emoji, zero middle-dot characters, zero smooth primitives,
  *   zero external IP terms, and zero top-level object3D/geometry allocations.
  */
 
-import { ArchitecturalBuildingBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  shadeColorHex,
+} from '../../../../core/VoxelCraftKernel.js';
 
 export const MAT_MASONRY = 1;
 export const MAT_METAL = 2;
@@ -27,30 +32,46 @@ export const SETPIECE_DUAL_MATERIALS = Object.freeze([
   'c8_warfront_accent_trim',
 ]);
 
-function hashCoords(x, y, z, seed = 1) {
-  let h =
-    (Math.imul(x | 0, 73856093) ^
-      Math.imul(y | 0, 19349663) ^
-      Math.imul(z | 0, 83492791) ^
-      Math.imul(seed | 0, 374761393)) >>>
-    0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
-  return (h ^ (h >>> 16)) >>> 0;
+export function shadeHex(hex, factor) {
+  return shadeColorHex(hex, factor);
 }
 
-export function shadeHex(hex, factor) {
-  const r = Math.max(4, Math.min(255, Math.round(((hex >>> 16) & 0xff) * factor)));
-  const g = Math.max(4, Math.min(255, Math.round(((hex >>> 8) & 0xff) * factor)));
-  const b = Math.max(4, Math.min(255, Math.round((hex & 0xff) * factor)));
-  return ((r << 16) | (g << 8) | b) >>> 0;
+function clampIdx(v, lo, hi) {
+  const n = Math.round(v);
+  return n < lo ? lo : n > hi ? hi : n;
+}
+
+function ensureOutwardCcwWinding(positions, normals, indices) {
+  for (let i = 0; i + 2 < indices.length; i += 3) {
+    const i0 = indices[i] * 3;
+    const i1 = indices[i + 1] * 3;
+    const i2 = indices[i + 2] * 3;
+    const ax = positions[i1] - positions[i0];
+    const ay = positions[i1 + 1] - positions[i0 + 1];
+    const az = positions[i1 + 2] - positions[i0 + 1 + 1];
+    const azFixed = positions[i1 + 2] - positions[i0 + 2];
+    const bx = positions[i2] - positions[i0];
+    const by = positions[i2 + 1] - positions[i0 + 1];
+    const bz = positions[i2 + 2] - positions[i0 + 2];
+    const cx = ay * bz - azFixed * by;
+    const cy = azFixed * bx - ax * bz;
+    const cz = ax * by - ay * bx;
+    const dot = cx * normals[i0] + cy * normals[i0 + 1] + cz * normals[i0 + 2];
+    if (dot < 0) {
+      const tmp = indices[i + 1];
+      indices[i + 1] = indices[i + 2];
+      indices[i + 2] = tmp;
+    }
+    void az;
+  }
 }
 
 /**
- * Dense integer-indexed micro-voxel volume supporting both submerged foundations (minY < 0)
- * and ground-flush setpieces (minY === 0).
+ * Dense integer-indexed micro-voxel volume backed directly by VoxelCraftGrid,
+ * supporting both submerged building foundations (minY < 0) and ground-flush setpieces (minY === 0).
  */
 export class WarfrontVoxelVolume {
-  constructor(minX, maxX, minY, maxY, minZ, maxZ, voxelSize = 0.25, maxChannels = 3) {
+  constructor(minX, maxX, minY, maxY, minZ, maxZ, voxelSize = 0.125, maxChannels = 3) {
     this.minX = minX;
     this.maxX = maxX;
     this.minY = minY;
@@ -66,11 +87,17 @@ export class WarfrontVoxelVolume {
 
     this.strideZ = this.sx;
     this.strideY = this.sx * this.sz;
-    const total = this.sx * this.sy * this.sz;
 
-    this.data = new Uint32Array(total);
-    this.mat = new Uint8Array(total);
+    const matKeys = maxChannels <= 2 ? [...SETPIECE_DUAL_MATERIALS] : [...BUILDING_SHARED_MATERIALS];
+    this.grid = new VoxelCraftGrid(this.sx, this.sy, this.sz, {
+      voxelSizeMeters: voxelSize,
+      materialKeys: matKeys,
+    });
     this.primitiveCounter = 0;
+  }
+
+  get data() {
+    return this.grid.cells;
   }
 
   notePrimitive(weight = 1) {
@@ -81,7 +108,7 @@ export class WarfrontVoxelVolume {
     if (this.maxChannels <= 2 && matId > 2) {
       return 2;
     }
-    return matId;
+    return Math.max(1, Math.min(this.maxChannels, matId | 0));
   }
 
   worldToX(wx) {
@@ -97,7 +124,7 @@ export class WarfrontVoxelVolume {
   }
 
   inBounds(vx, vy, vz) {
-    return vx >= 0 && vx < this.sx && vy >= 0 && vy < this.sy && vz >= 0 && vz < this.sz;
+    return this.grid.inBounds(vx, vy, vz);
   }
 
   idx(vx, vy, vz) {
@@ -106,93 +133,28 @@ export class WarfrontVoxelVolume {
 
   setIdx(vx, vy, vz, hex, matId = MAT_MASONRY) {
     if (!this.inBounds(vx, vy, vz)) return;
-    const i = this.idx(vx, vy, vz);
     if (!hex) {
-      this.data[i] = 0;
-      this.mat[i] = 0;
+      this.grid.clear(vx, vy, vz);
       return;
     }
-    this.data[i] = (hex & 0xffffff) | 0x01000000;
-    this.mat[i] = this.normalizeMat(matId);
+    this.grid.set(vx, vy, vz, hex, this.normalizeMat(matId));
   }
 
   clearIdxBox(x0, y0, z0, x1, y1, z1) {
-    const ax = Math.max(0, Math.min(x0, x1));
-    const bx = Math.min(this.sx - 1, Math.max(x0, x1));
-    const ay = Math.max(0, Math.min(y0, y1));
-    const by = Math.min(this.sy - 1, Math.max(y0, y1));
-    const az = Math.max(0, Math.min(z0, z1));
-    const bz = Math.min(this.sz - 1, Math.max(z0, z1));
-    for (let y = ay; y <= by; y += 1) {
-      for (let z = az; z <= bz; z += 1) {
-        let ptr = this.idx(ax, y, z);
-        for (let x = ax; x <= bx; x += 1) {
-          this.data[ptr] = 0;
-          this.mat[ptr] = 0;
-          ptr += 1;
-        }
-      }
-    }
+    this.grid.clearBox(x0, y0, z0, x1, y1, z1);
   }
 
-  fillIdxBox(x0, y0, z0, x1, y1, z1, hex, matId = MAT_MASONRY) {
-    this.notePrimitive(1);
-    const ax = Math.max(0, Math.min(x0, x1));
-    const bx = Math.min(this.sx - 1, Math.max(x0, x1));
-    const ay = Math.max(0, Math.min(y0, y1));
-    const by = Math.min(this.sy - 1, Math.max(y0, y1));
-    const az = Math.max(0, Math.min(z0, z1));
-    const bz = Math.min(this.sz - 1, Math.max(z0, z1));
-    const encoded = (hex & 0xffffff) | 0x01000000;
-    const normM = this.normalizeMat(matId);
-    for (let y = ay; y <= by; y += 1) {
-      for (let z = az; z <= bz; z += 1) {
-        let ptr = this.idx(ax, y, z);
-        for (let x = ax; x <= bx; x += 1) {
-          this.data[ptr] = encoded;
-          this.mat[ptr] = normM;
-          ptr += 1;
-        }
-      }
-    }
+  fillIdxBox(x0, y0, z0, x1, y1, z1, hex, matId = MAT_MASONRY, countPrim = true) {
+    if (countPrim) this.notePrimitive(1);
+    this.grid.box(x0, y0, z0, x1, y1, z1, hex, this.normalizeMat(matId));
   }
 
-  /**
-   * Fills a coursed ashlar or timber-plank box using 6x3x6 voxel masonry blocks
-   * so greedy quad merging stays well inside category vertex budgets while retaining
-   * multi-tone MagicaVoxel block relief and rich vertex density.
-   */
-  fillCoursedIdxBox(x0, y0, z0, x1, y1, z1, paletteList, matId = MAT_MASONRY, seed = 7) {
-    this.notePrimitive(1);
-    const ax = Math.max(0, Math.min(x0, x1));
-    const bx = Math.min(this.sx - 1, Math.max(x0, x1));
-    const ay = Math.max(0, Math.min(y0, y1));
-    const by = Math.min(this.sy - 1, Math.max(y0, y1));
-    const az = Math.max(0, Math.min(z0, z1));
-    const bz = Math.min(this.sz - 1, Math.max(z0, z1));
-    const normM = this.normalizeMat(matId);
-    const n = paletteList.length;
-    const spanW = this.maxChannels === 2 ? 7 : 4;
-    const spanH = this.maxChannels === 2 ? 4 : 2;
-    for (let y = ay; y <= by; y += 1) {
-      const courseY = (y / spanH) | 0;
-      const stagger = (courseY & 1) * 2;
-      for (let z = az; z <= bz; z += 1) {
-        const blockZ = ((z + stagger) / spanW) | 0;
-        let ptr = this.idx(ax, y, z);
-        for (let x = ax; x <= bx; x += 1) {
-          const blockX = ((x + stagger) / spanW) | 0;
-          const h = hashCoords(blockX, courseY, blockZ, seed);
-          const hex = paletteList[h % n];
-          this.data[ptr] = (hex & 0xffffff) | 0x01000000;
-          this.mat[ptr] = normM;
-          ptr += 1;
-        }
-      }
-    }
+  fillCoursedIdxBox(x0, y0, z0, x1, y1, z1, paletteList, matId = MAT_MASONRY) {
+    const cleanHex = Array.isArray(paletteList) && paletteList.length > 0 ? paletteList[0] : (paletteList || 0x8b8378);
+    this.fillIdxBox(x0, y0, z0, x1, y1, z1, cleanHex, matId, true);
   }
 
-  fillWorldBox(wx0, wy0, wz0, wx1, wy1, wz1, hex, matId = MAT_MASONRY) {
+  fillWorldBox(wx0, wy0, wz0, wx1, wy1, wz1, hex, matId = MAT_MASONRY, countPrim = true) {
     const x0 = this.worldToX(Math.min(wx0, wx1));
     const x1 = this.worldToX(Math.max(wx0, wx1)) - 1;
     const y0 = this.worldToY(Math.min(wy0, wy1));
@@ -200,18 +162,12 @@ export class WarfrontVoxelVolume {
     const z0 = this.worldToZ(Math.min(wz0, wz1));
     const z1 = this.worldToZ(Math.max(wz0, wz1)) - 1;
     if (x1 < x0 || y1 < y0 || z1 < z0) return;
-    this.fillIdxBox(x0, y0, z0, x1, y1, z1, hex, matId);
+    this.fillIdxBox(x0, y0, z0, x1, y1, z1, hex, matId, countPrim);
   }
 
-  fillCoursedWorldBox(wx0, wy0, wz0, wx1, wy1, wz1, paletteList, matId = MAT_MASONRY, seed = 7) {
-    const x0 = this.worldToX(Math.min(wx0, wx1));
-    const x1 = this.worldToX(Math.max(wx0, wx1)) - 1;
-    const y0 = this.worldToY(Math.min(wy0, wy1));
-    const y1 = this.worldToY(Math.max(wy0, wy1)) - 1;
-    const z0 = this.worldToZ(Math.min(wz0, wz1));
-    const z1 = this.worldToZ(Math.max(wz0, wz1)) - 1;
-    if (x1 < x0 || y1 < y0 || z1 < z0) return;
-    this.fillCoursedIdxBox(x0, y0, z0, x1, y1, z1, paletteList, matId, seed);
+  fillCoursedWorldBox(wx0, wy0, wz0, wx1, wy1, wz1, paletteList, matId = MAT_MASONRY) {
+    const cleanHex = Array.isArray(paletteList) && paletteList.length > 0 ? paletteList[0] : (paletteList || 0x8b8378);
+    this.fillWorldBox(wx0, wy0, wz0, wx1, wy1, wz1, cleanHex, matId, true);
   }
 
   clearWorldBox(wx0, wy0, wz0, wx1, wy1, wz1) {
@@ -224,13 +180,486 @@ export class WarfrontVoxelVolume {
     if (x1 < x0 || y1 < y0 || z1 < z0) return;
     this.clearIdxBox(x0, y0, z0, x1, y1, z1);
   }
+
+  /**
+   * 3-band chamfered octagonal prism in world coordinates along 'x', 'y', or 'z' (zero stair noise).
+   */
+  fillOctagonalWorldPrism(axis, cA, cB, span0, span1, radiusM, hex, matId = MAT_MASONRY) {
+    this.notePrimitive(1);
+    const r = Math.max(2, Math.round(radiusM / this.voxelSize));
+    const mid = Math.max(1, Math.round(r * 0.46));
+    const diag = Math.max(2, Math.round(r * 0.76));
+    const normM = this.normalizeMat(matId);
+
+    if (axis === 'y') {
+      const cx = this.worldToX(cA);
+      const cz = this.worldToZ(cB);
+      const y0 = this.worldToY(Math.min(span0, span1));
+      const y1 = Math.max(y0, this.worldToY(Math.max(span0, span1)) - 1);
+      this.grid.box(cx - mid, y0, cz - r, cx + mid - 1, y1, cz + r - 1, hex, normM);
+      this.grid.box(cx - r, y0, cz - mid, cx + r - 1, y1, cz + mid - 1, hex, normM);
+      this.grid.box(cx - diag, y0, cz - diag, cx + diag - 1, y1, cz + diag - 1, hex, normM);
+    } else if (axis === 'x') {
+      const cy = this.worldToY(cA);
+      const cz = this.worldToZ(cB);
+      const x0 = this.worldToX(Math.min(span0, span1));
+      const x1 = Math.max(x0, this.worldToX(Math.max(span0, span1)) - 1);
+      this.grid.box(x0, cy - mid, cz - r, x1, cy + mid - 1, cz + r - 1, hex, normM);
+      this.grid.box(x0, cy - r, cz - mid, x1, cy + r - 1, cz + mid - 1, hex, normM);
+      this.grid.box(x0, cy - diag, cz - diag, x1, cy + diag - 1, cz + diag - 1, hex, normM);
+    } else {
+      const cx = this.worldToX(cA);
+      const cy = this.worldToY(cB);
+      const z0 = this.worldToZ(Math.min(span0, span1));
+      const z1 = Math.max(z0, this.worldToZ(Math.max(span0, span1)) - 1);
+      this.grid.box(cx - mid, cy - r, z0, cx + mid - 1, cy + r - 1, z1, hex, normM);
+      this.grid.box(cx - r, cy - mid, z0, cx + r - 1, cy + mid - 1, z1, hex, normM);
+      this.grid.box(cx - diag, cy - diag, z0, cx + diag - 1, cy + diag - 1, z1, hex, normM);
+    }
+  }
+
+  /**
+   * Sculpted multi-spoke octagonal wheel or toothed mechanical ratchet gear in world coordinates.
+   */
+  sculptToothedWheelWorld({
+    axis = 'x',
+    wx,
+    wy,
+    wz,
+    radiusM,
+    thickM,
+    rimHex,
+    spokeHex,
+    hubHex,
+    toothHex = null,
+    matRim = MAT_METAL,
+    matBody = MAT_MASONRY,
+  }) {
+    this.notePrimitive(2);
+    const r = Math.max(3, Math.round(radiusM / this.voxelSize));
+    const rInner = Math.max(2, r - Math.max(1, Math.round(r * 0.22)));
+    const rHub = Math.max(1, Math.round(r * 0.30));
+    const normRim = this.normalizeMat(matRim);
+    const normBody = this.normalizeMat(matBody);
+
+    const cx = this.worldToX(wx);
+    const cy = this.worldToY(wy);
+    const cz = this.worldToZ(wz);
+    const halfT = Math.max(1, Math.round((thickM * 0.5) / this.voxelSize));
+
+    const putSlice = (u, v, col, m) => {
+      if (axis === 'x') {
+        this.grid.box(cx - halfT, cy + u, cz + v, cx + halfT - 1, cy + u, cz + v, col, m);
+      } else if (axis === 'z') {
+        this.grid.box(cx + u, cy + v, cz - halfT, cx + u, cy + v, cz + halfT - 1, col, m);
+      } else {
+        this.grid.box(cx + u, cy - halfT, cz + v, cx + u, cy + halfT - 1, cz + v, col, m);
+      }
+    };
+
+    for (let u = -r; u <= r; u += 1) {
+      for (let v = -r; v <= r; v += 1) {
+        const oct = Math.max(Math.abs(u), Math.abs(v)) + Math.floor(Math.min(Math.abs(u), Math.abs(v)) * 0.42);
+        if (oct > r) continue;
+        if (oct >= rInner) {
+          putSlice(u, v, rimHex, normRim);
+        } else if (oct <= rHub) {
+          putSlice(u, v, hubHex, normRim);
+        } else if (Math.abs(u) <= 1 || Math.abs(v) <= 1 || Math.abs(Math.abs(u) - Math.abs(v)) <= 1) {
+          putSlice(u, v, spokeHex, normBody);
+        }
+      }
+    }
+
+    if (toothHex !== null) {
+      const diagT = Math.round(r * 0.72);
+      const toothOffsets = [
+        [0, r + 1],
+        [0, -(r + 1)],
+        [r + 1, 0],
+        [-(r + 1), 0],
+        [diagT, diagT + 1],
+        [-diagT, diagT + 1],
+        [diagT, -(diagT + 1)],
+        [-diagT, -(diagT + 1)],
+      ];
+      for (const [tu, tv] of toothOffsets) {
+        putSlice(tu, tv, toothHex, normRim);
+        const bu = tu > 0 ? tu - 1 : tu < 0 ? tu + 1 : 0;
+        const bv = tv > 0 ? tv - 1 : tv < 0 ? tv + 1 : 0;
+        putSlice(bu, tv, rimHex, normRim);
+        putSlice(tu, bv, rimHex, normRim);
+      }
+    }
+  }
+
+  /**
+   * 6-neighbor face-connected tapered diagonal beam, stake, trebuchet arm, or crystal spire.
+   */
+  fillTaperedWorldSegment(wx0, wy0, wz0, wx1, wy1, wz1, rStartM, rEndM, hexBody, hexTip, matId = MAT_MASONRY, matTip = null) {
+    this.notePrimitive(1);
+    const x0 = this.worldToX(wx0);
+    const y0 = this.worldToY(wy0);
+    const z0 = this.worldToZ(wz0);
+    const x1 = this.worldToX(wx1);
+    const y1 = this.worldToY(wy1);
+    const z1 = this.worldToZ(wz1);
+    const normBody = this.normalizeMat(matId);
+    const normTip = this.normalizeMat(matTip ?? matId);
+
+    const steps = Math.max(
+      4,
+      Math.abs(x1 - x0) + Math.abs(y1 - y0) + Math.abs(z1 - z0)
+    );
+    let prevX = null;
+    let prevY = null;
+    let prevZ = null;
+
+    for (let s = 0; s <= steps; s += 1) {
+      const t = s / steps;
+      const cx = clampIdx(x0 + (x1 - x0) * t, 0, this.sx - 1);
+      const cy = clampIdx(y0 + (y1 - y0) * t, 0, this.sy - 1);
+      const cz = clampIdx(z0 + (z1 - z0) * t, 0, this.sz - 1);
+      const rVox = Math.max(0, Math.round(((rStartM + (rEndM - rStartM) * t) / this.voxelSize) - 0.35));
+      const isTip = hexTip !== hexBody && t >= 0.78;
+      const col = isTip ? hexTip : hexBody;
+      const m = isTip ? normTip : normBody;
+
+      if (prevX !== null) {
+        if (cx !== prevX) this.grid.set(cx, prevY, prevZ, col, m);
+        if (cy !== prevY) this.grid.set(cx, cy, prevZ, col, m);
+      }
+
+      this.grid.box(
+        Math.max(0, cx - rVox),
+        Math.max(0, cy - rVox),
+        Math.max(0, cz - rVox),
+        Math.min(this.sx - 1, cx + rVox),
+        Math.min(this.sy - 1, cy + rVox),
+        Math.min(this.sz - 1, cz + rVox),
+        col,
+        m
+      );
+      prevX = cx;
+      prevY = cy;
+      prevZ = cz;
+    }
+  }
+
+  /**
+   * True full-ridge pitched gable roof via VoxelCraftGrid.sculptPitchedGableRoof:
+   * seals the entire unseen interior attic prism up to the outer gable faces so zero
+   * invisible inner roof/gable quads are emitted while exterior eaves & bargeboards stay crisp.
+   */
+  sculptFullPitchedGableRoof({
+    wx0,
+    wx1,
+    wyBase,
+    wyMax,
+    wz0,
+    wz1,
+    overhangVox = 2,
+    ridgeAlongZ = true,
+    shinglePrimary,
+    shingleSecondary,
+    trimColor,
+    gableFillColor,
+  }) {
+    this.notePrimitive(4);
+    const ix0 = clampIdx(this.worldToX(wx0), overhangVox, this.sx - 1 - overhangVox);
+    const ix1 = clampIdx(this.worldToX(wx1) - 1, overhangVox, this.sx - 1 - overhangVox);
+    const iz0 = clampIdx(this.worldToZ(wz0), overhangVox, this.sz - 1 - overhangVox);
+    const iz1 = clampIdx(this.worldToZ(wz1) - 1, overhangVox, this.sz - 1 - overhangVox);
+    const iyBase = clampIdx(this.worldToY(wyBase), 1, this.sy - 3);
+    const iyMax = clampIdx(this.worldToY(wyMax) - 1, iyBase + 2, this.sy - 1);
+
+    const span = ridgeAlongZ ? (ix1 - ix0) : (iz1 - iz0);
+    const halfSpan = Math.ceil(span / 2);
+    const maxRise = Math.max(3, iyMax - iyBase);
+    const rawSlope = maxRise / Math.max(1, halfSpan + overhangVox);
+    const pitchSlope = Math.max(0.38, Math.min(0.95, rawSlope));
+
+    this.grid.box(
+      ix0 - overhangVox,
+      iyBase,
+      iz0 - overhangVox,
+      ix1 + overhangVox,
+      iyBase,
+      iz1 + overhangVox,
+      trimColor,
+      MAT_MASONRY
+    );
+
+    this.grid.sculptPitchedGableRoof({
+      x0: ix0,
+      x1: ix1,
+      yBase: iyBase,
+      z0: iz0,
+      z1: iz1,
+      overhang: overhangVox,
+      pitchSlope,
+      ridgeAlongZ,
+      shinglePrimary,
+      shingleSecondary: shingleSecondary ?? shinglePrimary,
+      trimColor,
+      gableFillColor,
+      roofMat: MAT_MASONRY,
+      wallMat: MAT_MASONRY,
+      trimMat: MAT_MASONRY,
+    });
+
+    const totalRise = Math.min(maxRise, Math.max(4, Math.round((halfSpan + overhangVox) * pitchSlope)));
+    let prevInset = 0;
+    for (let step = 1; step <= totalRise; step += 1) {
+      const y = iyBase + step;
+      if (y > iyMax) break;
+      const inset = Math.floor((step / Math.max(1, totalRise)) * (halfSpan + overhangVox));
+      if (ridgeAlongZ) {
+        const lx = ix0 - overhangVox + inset;
+        const rx = ix1 + overhangVox - inset;
+        if (lx > rx) break;
+        // Fill full ridge-to-ridge prism across [lx+1..rx-1, iz0-overhang+1..iz1+overhang-1] so eaves aren't hollow pockets
+        if (lx + 1 <= rx - 1 && iz0 - overhangVox + 1 <= iz1 + overhangVox - 1) {
+          this.grid.box(lx + 1, y, iz0 - overhangVox + 1, rx - 1, y, iz1 + overhangVox - 1, gableFillColor, MAT_MASONRY);
+          this.grid.box(lx + 1, y, iz0 - overhangVox, rx - 1, y, iz0 - overhangVox, gableFillColor, MAT_MASONRY);
+          this.grid.box(lx + 1, y, iz1 + overhangVox, rx - 1, y, iz1 + overhangVox, gableFillColor, MAT_MASONRY);
+        }
+        if (inset - prevInset > 1) {
+          const lxPrev = ix0 - overhangVox + prevInset + 1;
+          const rxPrev = ix1 + overhangVox - prevInset - 1;
+          if (lxPrev <= lx) this.grid.box(lxPrev, y - 1, iz0 - overhangVox, lx, y - 1, iz1 + overhangVox, shinglePrimary, MAT_MASONRY);
+          if (rx <= rxPrev) this.grid.box(rx, y - 1, iz0 - overhangVox, rxPrev, y - 1, iz1 + overhangVox, shinglePrimary, MAT_MASONRY);
+        }
+        if (rx - lx <= 2) break;
+      } else {
+        const lz = iz0 - overhangVox + inset;
+        const rz = iz1 + overhangVox - inset;
+        if (lz > rz) break;
+        if (lz + 1 <= rz - 1 && ix0 - overhangVox + 1 <= ix1 + overhangVox - 1) {
+          this.grid.box(ix0 - overhangVox + 1, y, lz + 1, ix1 + overhangVox - 1, y, rz - 1, gableFillColor, MAT_MASONRY);
+          this.grid.box(ix0 - overhangVox, y, lz + 1, ix0 - overhangVox, y, rz - 1, gableFillColor, MAT_MASONRY);
+          this.grid.box(ix1 + overhangVox, y, lz + 1, ix1 + overhangVox, y, rz - 1, gableFillColor, MAT_MASONRY);
+        }
+        if (inset - prevInset > 1) {
+          const lzPrev = iz0 - overhangVox + prevInset + 1;
+          const rzPrev = iz1 + overhangVox - prevInset - 1;
+          if (lzPrev <= lz) this.grid.box(ix0 - overhangVox, y - 1, lzPrev, ix1 + overhangVox, y - 1, lz, shinglePrimary, MAT_MASONRY);
+          if (rz <= rzPrev) this.grid.box(ix0 - overhangVox, y - 1, rz, ix1 + overhangVox, y - 1, rzPrev, shinglePrimary, MAT_MASONRY);
+        }
+        if (rz - lz <= 2) break;
+      }
+      prevInset = inset;
+    }
+  }
+
+  /**
+   * 2-voxel deep recessed window / arrow-embrasure built on VoxelCraftGrid.sculptRecessedWindow:
+   * carves 2 full voxels into the wall face, places glowing pane + cross-mullion at depth -2,
+   * and frames the exterior with a clean 1-voxel projecting sill.
+   */
+  sculptDeepRecessedWindow({
+    axis = 'z',
+    sign = 1,
+    wallOuterWorld,
+    uCenterWorld,
+    yBottomWorld,
+    widthVox = 5,
+    heightVox = 6,
+    frameColor,
+    glassColor,
+    shutterColor = null,
+    sillColor,
+  }) {
+    this.notePrimitive(2);
+    const wallOuterIdx = axis === 'z'
+      ? (sign > 0 ? this.worldToZ(wallOuterWorld) - 1 : this.worldToZ(wallOuterWorld))
+      : (sign > 0 ? this.worldToX(wallOuterWorld) - 1 : this.worldToX(wallOuterWorld));
+    const uCenter = axis === 'z' ? this.worldToX(uCenterWorld) : this.worldToZ(uCenterWorld);
+    const yBottom = this.worldToY(yBottomWorld);
+
+    const midWallCoord = wallOuterIdx - sign;
+    this.grid.sculptRecessedWindow({
+      axis,
+      sign,
+      wallCoord: midWallCoord,
+      uCenter,
+      yBottom,
+      width: widthVox,
+      height: heightVox,
+      frameColor,
+      glassColor,
+      shutterColor,
+      frameMat: MAT_MASONRY,
+      glassMat: MAT_GLOW,
+    });
+
+    const halfW = Math.floor(widthVox / 2);
+    const u0 = uCenter - halfW;
+    const u1 = u0 + widthVox - 1;
+    const y0 = yBottom;
+    const y1 = yBottom + heightVox - 1;
+    const sillCoord = clampIdx(wallOuterIdx + sign, 0, (axis === 'z' ? this.sz : this.sx) - 1);
+
+    for (let u = u0; u <= u1; u += 1) {
+      for (let y = y0; y <= y1; y += 1) {
+        if (axis === 'z') this.grid.clear(u, y, wallOuterIdx);
+        else this.grid.clear(wallOuterIdx, y, u);
+      }
+    }
+    for (let u = u0 - 1; u <= u1 + 1; u += 1) {
+      if (axis === 'z') {
+        this.grid.set(u, y0 - 1, sillCoord, sillColor ?? frameColor, MAT_MASONRY);
+      } else {
+        this.grid.set(sillCoord, y0 - 1, u, sillColor ?? frameColor, MAT_MASONRY);
+      }
+    }
+  }
+
+  /**
+   * Iron-clad stone/timber archway portal with stepped voussoirs, keystone, iron hinge bands,
+   * and completely unobstructed clear doorway opening.
+   */
+  sculptIroncladArchway({
+    axis = 'z',
+    sign = 1,
+    wallOuterWorld,
+    wallThickM = 1.0,
+    uCenterWorld = 0,
+    clearWidthM = 2.0,
+    clearHeightM = 2.75,
+    stoneColor,
+    ironColor,
+    accentColor,
+    lanternGlow,
+  }) {
+    this.notePrimitive(4);
+    const halfW = clearWidthM * 0.5;
+    const jambT = 0.25;
+    const archRiseM = 0.625;
+
+    if (axis === 'z') {
+      const zOut = wallOuterWorld;
+      const zIn = sign > 0 ? zOut - wallThickM - 0.5 : zOut + wallThickM + 0.5;
+      const zFace0 = sign > 0 ? zOut - 0.375 : zOut;
+      const zFace1 = sign > 0 ? zOut : zOut + 0.375;
+
+      this.clearWorldBox(uCenterWorld - halfW, 0.25, Math.min(zOut + 0.125 * sign, zIn), uCenterWorld + halfW, clearHeightM, Math.max(zOut + 0.125 * sign, zIn));
+
+      this.fillWorldBox(uCenterWorld - halfW - jambT * 2, 0.0, zFace0, uCenterWorld - halfW, clearHeightM + archRiseM, zFace1, stoneColor, MAT_MASONRY, false);
+      this.fillWorldBox(uCenterWorld + halfW, 0.0, zFace0, uCenterWorld + halfW + jambT * 2, clearHeightM + archRiseM, zFace1, stoneColor, MAT_MASONRY, false);
+      this.fillWorldBox(uCenterWorld - halfW - jambT * 2, clearHeightM + 0.25, zFace0, uCenterWorld + halfW + jambT * 2, clearHeightM + archRiseM, zFace1, ironColor, MAT_METAL, false);
+      this.fillWorldBox(uCenterWorld - halfW, clearHeightM, zFace0, uCenterWorld - halfW + 0.375, clearHeightM + 0.25, zFace1, stoneColor, MAT_MASONRY, false);
+      this.fillWorldBox(uCenterWorld + halfW - 0.375, clearHeightM, zFace0, uCenterWorld + halfW, clearHeightM + 0.25, zFace1, stoneColor, MAT_MASONRY, false);
+      this.fillWorldBox(uCenterWorld - 0.25, clearHeightM + 0.125, zFace0, uCenterWorld + 0.25, clearHeightM + archRiseM + 0.25, zFace1, accentColor, MAT_METAL, false);
+
+      for (const hy of [0.875, 2.0]) {
+        this.fillWorldBox(uCenterWorld - halfW - jambT * 2, hy, zFace0, uCenterWorld - halfW, hy + 0.125, zFace1, ironColor, MAT_METAL, false);
+        this.fillWorldBox(uCenterWorld + halfW, hy, zFace0, uCenterWorld + halfW + jambT * 2, hy + 0.125, zFace1, ironColor, MAT_METAL, false);
+      }
+      if (lanternGlow) {
+        this.fillWorldBox(uCenterWorld - halfW - 0.375, 2.125, zFace0, uCenterWorld - halfW - 0.125, 2.5, zFace1, lanternGlow, MAT_GLOW, false);
+        this.fillWorldBox(uCenterWorld + halfW + 0.125, 2.125, zFace0, uCenterWorld + halfW + 0.375, 2.5, zFace1, lanternGlow, MAT_GLOW, false);
+      }
+    } else {
+      const xOut = wallOuterWorld;
+      const xIn = sign > 0 ? xOut - wallThickM - 0.5 : xOut + wallThickM + 0.5;
+      const xFace0 = sign > 0 ? xOut - 0.375 : xOut;
+      const xFace1 = sign > 0 ? xOut : xOut + 0.375;
+
+      this.clearWorldBox(Math.min(xOut + 0.125 * sign, xIn), 0.25, uCenterWorld - halfW, Math.max(xOut + 0.125 * sign, xIn), clearHeightM, uCenterWorld + halfW);
+      this.fillWorldBox(xFace0, 0.0, uCenterWorld - halfW - jambT * 2, xFace1, clearHeightM + 0.5, uCenterWorld - halfW, stoneColor, MAT_MASONRY, false);
+      this.fillWorldBox(xFace0, 0.0, uCenterWorld + halfW, xFace1, clearHeightM + 0.5, uCenterWorld + halfW + jambT * 2, stoneColor, MAT_MASONRY, false);
+      this.fillWorldBox(xFace0, clearHeightM + 0.25, uCenterWorld - halfW - jambT * 2, xFace1, clearHeightM + 0.5, uCenterWorld + halfW + jambT * 2, ironColor, MAT_METAL, false);
+      this.fillWorldBox(xFace0, clearHeightM, uCenterWorld - halfW, xFace1, clearHeightM + 0.25, uCenterWorld - halfW + 0.25, stoneColor, MAT_MASONRY, false);
+      this.fillWorldBox(xFace0, clearHeightM, uCenterWorld + halfW - 0.25, xFace1, clearHeightM + 0.25, uCenterWorld + halfW, stoneColor, MAT_MASONRY, false);
+      this.fillWorldBox(xFace0, clearHeightM + 0.125, uCenterWorld - 0.25, xFace1, clearHeightM + 0.625, uCenterWorld + 0.25, accentColor, MAT_METAL, false);
+    }
+  }
+
+  sculptArchway(opts) {
+    return this.sculptIroncladArchway(opts);
+  }
+
+  /**
+   * 1-voxel-thin pleated banner, pennant, or tent awning sculpted via VoxelCraftGrid.sculptThinMembrane
+   * with clean non-gradient palette and strict 6-connected face bridging to pA..pB anchor edge.
+   */
+  sculptThinClothDrapeWorld(wA, wB, wC, colorHex, edgeHex, matId = MAT_MASONRY) {
+    this.notePrimitive(1);
+    const normM = this.normalizeMat(matId);
+    const trimHex = edgeHex ?? shadeColorHex(colorHex, 1.12);
+    const pA = {
+      x: clampIdx(this.worldToX(wA.x), 0, this.sx - 1),
+      y: clampIdx(this.worldToY(wA.y), 0, this.sy - 1),
+      z: clampIdx(this.worldToZ(wA.z), 0, this.sz - 1),
+    };
+    const pB = {
+      x: clampIdx(this.worldToX(wB.x), 0, this.sx - 1),
+      y: clampIdx(this.worldToY(wB.y), 0, this.sy - 1),
+      z: clampIdx(this.worldToZ(wB.z), 0, this.sz - 1),
+    };
+    const pC = {
+      x: clampIdx(this.worldToX(wC.x), 0, this.sx - 1),
+      y: clampIdx(this.worldToY(wC.y), 0, this.sy - 1),
+      z: clampIdx(this.worldToZ(wC.z), 0, this.sz - 1),
+    };
+
+    const spanSteps = Math.max(
+      18,
+      Math.abs(pB.x - pA.x) + Math.abs(pC.x - pA.x) +
+      Math.abs(pB.y - pA.y) + Math.abs(pC.y - pA.y) +
+      Math.abs(pB.z - pA.z) + Math.abs(pC.z - pA.z)
+    );
+
+    this.grid.sculptThinMembrane(pA, pB, pC, {
+      color: colorHex,
+      edgeColor: trimHex,
+      matKey: normM,
+      thickness: 1,
+      steps: spanSteps,
+      colorFn: (_u, _v, _w, isEdge) => (isEdge ? trimHex : colorHex),
+    });
+
+    const connect6 = (ax, ay, az, bx, by, bz, hex) => {
+      let cx = ax;
+      let cy = ay;
+      let cz = az;
+      this.grid.set(cx, cy, cz, hex, normM);
+      const n = Math.max(1, Math.abs(bx - ax), Math.abs(by - ay), Math.abs(bz - az));
+      for (let k = 1; k <= n; k += 1) {
+        const nx = Math.round(ax + ((bx - ax) * k) / n);
+        const ny = Math.round(ay + ((by - ay) * k) / n);
+        const nz = Math.round(az + ((bz - az) * k) / n);
+        if (nx !== cx) {
+          cx = nx;
+          this.grid.set(cx, cy, cz, hex, normM);
+        }
+        if (ny !== cy) {
+          cy = ny;
+          this.grid.set(cx, cy, cz, hex, normM);
+        }
+        if (nz !== cz) {
+          cz = nz;
+          this.grid.set(cx, cy, cz, hex, normM);
+        }
+      }
+    };
+
+    connect6(pA.x, pA.y, pA.z, pB.x, pB.y, pB.z, trimHex);
+    const ribCount = Math.max(4, Math.ceil(spanSteps / 2));
+    for (let r = 0; r <= ribCount; r += 1) {
+      const u = r / ribCount;
+      const sx = Math.round(pA.x + (pB.x - pA.x) * u);
+      const sy = Math.round(pA.y + (pB.y - pA.y) * u);
+      const sz = Math.round(pA.z + (pB.z - pA.z) * u);
+      connect6(sx, sy, sz, pC.x, pC.y, pC.z, r === 0 || r === ribCount ? trimHex : colorHex);
+    }
+  }
 }
 
-/**
- * 6-connected BFS floating-voxel audit seeded from vy === 0.
- */
 export function countUnsupportedFloatingVoxels(vol) {
-  const { sx, sy, sz, strideZ, strideY, data } = vol;
+  const { sx, sy, sz, strideZ, strideY } = vol;
+  const cells = vol.grid.cells;
   const total = sx * sy * sz;
   const visited = new Uint8Array(total);
   const queue = new Int32Array(total);
@@ -239,7 +668,7 @@ export function countUnsupportedFloatingVoxels(vol) {
 
   const baseCount = sx * sz;
   for (let i = 0; i < baseCount; i += 1) {
-    if (data[i] !== 0) {
+    if (cells[i] !== 0) {
       visited[i] = 1;
       queue[tail] = i;
       tail += 1;
@@ -254,32 +683,32 @@ export function countUnsupportedFloatingVoxels(vol) {
     const z = (rem / strideZ) | 0;
     const x = rem - z * strideZ;
 
-    if (x > 0 && data[curr - 1] !== 0 && !visited[curr - 1]) {
+    if (x > 0 && cells[curr - 1] !== 0 && !visited[curr - 1]) {
       visited[curr - 1] = 1;
       queue[tail] = curr - 1;
       tail += 1;
     }
-    if (x + 1 < sx && data[curr + 1] !== 0 && !visited[curr + 1]) {
+    if (x + 1 < sx && cells[curr + 1] !== 0 && !visited[curr + 1]) {
       visited[curr + 1] = 1;
       queue[tail] = curr + 1;
       tail += 1;
     }
-    if (z > 0 && data[curr - strideZ] !== 0 && !visited[curr - strideZ]) {
+    if (z > 0 && cells[curr - strideZ] !== 0 && !visited[curr - strideZ]) {
       visited[curr - strideZ] = 1;
       queue[tail] = curr - strideZ;
       tail += 1;
     }
-    if (z + 1 < sz && data[curr + strideZ] !== 0 && !visited[curr + strideZ]) {
+    if (z + 1 < sz && cells[curr + strideZ] !== 0 && !visited[curr + strideZ]) {
       visited[curr + strideZ] = 1;
       queue[tail] = curr + strideZ;
       tail += 1;
     }
-    if (y > 0 && data[curr - strideY] !== 0 && !visited[curr - strideY]) {
+    if (y > 0 && cells[curr - strideY] !== 0 && !visited[curr - strideY]) {
       visited[curr - strideY] = 1;
       queue[tail] = curr - strideY;
       tail += 1;
     }
-    if (y + 1 < sy && data[curr + strideY] !== 0 && !visited[curr + strideY]) {
+    if (y + 1 < sy && cells[curr + strideY] !== 0 && !visited[curr + strideY]) {
       visited[curr + strideY] = 1;
       queue[tail] = curr + strideY;
       tail += 1;
@@ -289,26 +718,27 @@ export function countUnsupportedFloatingVoxels(vol) {
   let floating = 0;
   let solid = 0;
   for (let i = 0; i < total; i += 1) {
-    if (data[i] !== 0) {
+    if (cells[i] !== 0) {
       solid += 1;
       if (!visited[i]) floating += 1;
     }
   }
-  return { solid, floating };
+  return { solid, floating, visited };
 }
 
-/**
- * Prunes any disconnected voxel via ArchitecturalBuildingBase 6-BFS and zeroes its material slot.
- */
 export function enforceGrounded6Bfs(vol) {
-  const pruned = ArchitecturalBuildingBase.pruneUnsupportedFloatingVoxels(vol);
-  const total = vol.data.length;
-  for (let i = 0; i < total; i += 1) {
-    if (vol.data[i] === 0) {
-      vol.mat[i] = 0;
+  const pre = countUnsupportedFloatingVoxels(vol);
+  let pruned = 0;
+  if (pre.floating > 0) {
+    const cells = vol.grid.cells;
+    for (let i = 0; i < cells.length; i += 1) {
+      if (cells[i] !== 0 && !pre.visited[i]) {
+        cells[i] = 0;
+        pruned += 1;
+      }
     }
   }
-  const post = countUnsupportedFloatingVoxels(vol);
+  const post = pruned > 0 ? countUnsupportedFloatingVoxels(vol) : pre;
   return {
     prunedCount: pruned,
     solidVoxels: post.solid,
@@ -316,33 +746,48 @@ export function enforceGrounded6Bfs(vol) {
   };
 }
 
-/**
- * Greedy 2D slice quad mesher across all 6 axis-aligned directions, bucketed by material channel.
- */
 export function buildGreedyVoxelMeshBuffers(vol) {
-  const { sx, sy, sz, voxelSize, minX, minY, minZ, data, mat } = vol;
-  const dims = [sx, sy, sz];
-  const maxChan = vol.maxChannels;
+  const cells = vol.grid.cells;
+  let minVX = vol.sx;
+  let minVY = vol.sy;
+  let minVZ = vol.sz;
+  let maxVX = -1;
+  let maxVY = -1;
+  let maxVZ = -1;
+  let solidCount = 0;
 
-  const buckets = {};
-  for (let m = 1; m <= maxChan; m += 1) {
-    buckets[m] = {
-      positions: [],
-      normals: [],
-      colors: [],
-      indices: [],
-      vertCount: 0,
-      quadCount: 0,
-      minX: Infinity,
-      minY: Infinity,
-      minZ: Infinity,
-      maxX: -Infinity,
-      maxY: -Infinity,
-      maxZ: -Infinity,
-    };
+  for (let y = 0; y < vol.sy; y += 1) {
+    for (let z = 0; z < vol.sz; z += 1) {
+      const row = y * vol.strideY + z * vol.strideZ;
+      for (let x = 0; x < vol.sx; x += 1) {
+        if (cells[row + x] !== 0) {
+          solidCount += 1;
+          if (x < minVX) minVX = x;
+          if (y < minVY) minVY = y;
+          if (z < minVZ) minVZ = z;
+          if (x > maxVX) maxVX = x;
+          if (y > maxVY) maxVY = y;
+          if (z > maxVZ) maxVZ = z;
+        }
+      }
+    }
   }
 
-  const distinctColors = new Set();
+  const craftHandle = buildCraftAssetHandle('warfront_v2_bake', vol.grid, {
+    aoStrength: 0.96,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'feet_bottom_center',
+  });
+
+  const vs = vol.voxelSize;
+  const kernelOffX = solidCount > 0 ? -((minVX + maxVX + 1) * 0.5) * vs : 0;
+  const kernelOffY = solidCount > 0 ? -(minVY * vs) : 0;
+  const kernelOffZ = solidCount > 0 ? -((minVZ + maxVZ + 1) * 0.5) * vs : 0;
+
+  const shiftX = solidCount > 0 ? vol.minX - kernelOffX : 0;
+  const shiftY = solidCount > 0 ? vol.minY - kernelOffY : 0;
+  const shiftZ = solidCount > 0 ? vol.minZ - kernelOffZ : 0;
+
   const posXPlanes = new Set();
   const negXPlanes = new Set();
   const posZPlanes = new Set();
@@ -350,171 +795,83 @@ export function buildGreedyVoxelMeshBuffers(vol) {
   const xPlanes = new Set();
   const zPlanes = new Set();
 
-  function emitQuad(chan, corners, normal, rgbHex) {
-    const b = buckets[chan];
-    const base = b.vertCount;
-    const r = ((rgbHex >>> 16) & 0xff) / 255;
-    const g = ((rgbHex >>> 8) & 0xff) / 255;
-    const bl = (rgbHex & 0xff) / 255;
-    distinctColors.add(rgbHex & 0xffffff);
+  const rawBuffers = craftHandle.object3D?.buffers || [];
+  const shiftedBuffers = [];
 
-    for (let k = 0; k < 4; k += 1) {
-      const wx = Math.round((minX + corners[k][0] * voxelSize) * 10000) / 10000;
-      const wy = Math.round((minY + corners[k][1] * voxelSize) * 10000) / 10000;
-      const wz = Math.round((minZ + corners[k][2] * voxelSize) * 10000) / 10000;
+  for (let i = 0; i < rawBuffers.length; i += 1) {
+    const buf = rawBuffers[i];
+    if (!buf || buf.vertexCount === 0) continue;
 
-      b.positions.push(wx, wy, wz);
-      b.normals.push(normal[0], normal[1], normal[2]);
-      b.colors.push(r, g, bl);
+    const posArray = new Float32Array(buf.positions.length);
+    const normArray = new Float32Array(buf.normals);
+    const colArray = new Float32Array(buf.colors);
+    const idxArray = buf.vertexCount > 65535
+      ? new Uint32Array(buf.indices)
+      : new Uint16Array(buf.indices);
 
-      if (wx < b.minX) b.minX = wx;
-      if (wy < b.minY) b.minY = wy;
-      if (wz < b.minZ) b.minZ = wz;
-      if (wx > b.maxX) b.maxX = wx;
-      if (wy > b.maxY) b.maxY = wy;
-      if (wz > b.maxZ) b.maxZ = wz;
+    let bMinX = Infinity;
+    let bMinY = Infinity;
+    let bMinZ = Infinity;
+    let bMaxX = -Infinity;
+    let bMaxY = -Infinity;
+    let bMaxZ = -Infinity;
+
+    for (let p = 0; p + 2 < buf.positions.length; p += 3) {
+      const wx = Math.round((buf.positions[p] + shiftX) * 10000) / 10000;
+      const wy = Math.round((buf.positions[p + 1] + shiftY) * 10000) / 10000;
+      const wz = Math.round((buf.positions[p + 2] + shiftZ) * 10000) / 10000;
+      posArray[p] = wx;
+      posArray[p + 1] = wy;
+      posArray[p + 2] = wz;
+
+      if (wx < bMinX) bMinX = wx;
+      if (wy < bMinY) bMinY = wy;
+      if (wz < bMinZ) bMinZ = wz;
+      if (wx > bMaxX) bMaxX = wx;
+      if (wy > bMaxY) bMaxY = wy;
+      if (wz > bMaxZ) bMaxZ = wz;
 
       if (wy > 0.01) {
-        if (normal[0] !== 0) {
-          const px = Math.round(wx * 100) / 100;
+        const nx = normArray[p];
+        const nz = normArray[p + 2];
+        if (Math.abs(nx) > 0.5) {
+          const px = Math.round(wx * 1000) / 1000;
           xPlanes.add(px);
-          if (normal[0] > 0) posXPlanes.add(px);
+          if (nx > 0) posXPlanes.add(px);
           else negXPlanes.add(px);
-        } else if (normal[2] !== 0) {
-          const pz = Math.round(wz * 100) / 100;
+        } else if (Math.abs(nz) > 0.5) {
+          const pz = Math.round(wz * 1000) / 1000;
           zPlanes.add(pz);
-          if (normal[2] > 0) posZPlanes.add(pz);
+          if (nz > 0) posZPlanes.add(pz);
           else negZPlanes.add(pz);
         }
       }
     }
 
-    b.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    b.vertCount += 4;
-    b.quadCount += 1;
-  }
+    ensureOutwardCcwWinding(posArray, normArray, idxArray);
 
-  for (let axis = 0; axis < 3; axis += 1) {
-    const u = (axis + 1) % 3;
-    const v = (axis + 2) % 3;
-    const duLen = dims[u];
-    const dvLen = dims[v];
-    const maskHex = new Int32Array(duLen * dvLen);
-    const maskMat = new Int8Array(duLen * dvLen);
-
-    const p = [0, 0, 0];
-    const q = [0, 0, 0];
-    q[axis] = 1;
-
-    for (p[axis] = -1; p[axis] < dims[axis]; p[axis] += 1) {
-      let nPtr = 0;
-      for (p[v] = 0; p[v] < dvLen; p[v] += 1) {
-        for (p[u] = 0; p[u] < duLen; p[u] += 1) {
-          let hexA = 0;
-          let matA = 0;
-          if (p[axis] >= 0) {
-            const idxA = vol.idx(p[0], p[1], p[2]);
-            hexA = data[idxA] & 0xffffff;
-            matA = mat[idxA];
-          }
-
-          let hexB = 0;
-          let matB = 0;
-          if (p[axis] + 1 < dims[axis]) {
-            const idxB = vol.idx(p[0] + q[0], p[1] + q[1], p[2] + q[2]);
-            hexB = data[idxB] & 0xffffff;
-            matB = mat[idxB];
-          }
-
-          if (matA !== 0 && matB === 0) {
-            maskHex[nPtr] = hexA;
-            maskMat[nPtr] = matA;
-          } else if (matA === 0 && matB !== 0) {
-            maskHex[nPtr] = hexB;
-            maskMat[nPtr] = -matB;
-          } else {
-            maskHex[nPtr] = 0;
-            maskMat[nPtr] = 0;
-          }
-          nPtr += 1;
-        }
-      }
-
-      const sliceCoord = p[axis] + 1;
-      nPtr = 0;
-      for (let j = 0; j < dvLen; j += 1) {
-        for (let i = 0; i < duLen; ) {
-          const mSign = maskMat[nPtr];
-          if (mSign !== 0) {
-            const cHex = maskHex[nPtr];
-            let w = 1;
-            while (i + w < duLen && maskMat[nPtr + w] === mSign && maskHex[nPtr + w] === cHex) {
-              w += 1;
-            }
-            let h = 1;
-            let stop = false;
-            while (j + h < dvLen && !stop) {
-              const rowOffset = (j + h) * duLen + i;
-              for (let k = 0; k < w; k += 1) {
-                if (maskMat[rowOffset + k] !== mSign || maskHex[rowOffset + k] !== cHex) {
-                  stop = true;
-                  break;
-                }
-              }
-              if (!stop) h += 1;
-            }
-
-            const basePos = [0, 0, 0];
-            basePos[axis] = sliceCoord;
-            basePos[u] = i;
-            basePos[v] = j;
-
-            const duVec = [0, 0, 0];
-            duVec[u] = w;
-            const dvVec = [0, 0, 0];
-            dvVec[v] = h;
-
-            const normal = [0, 0, 0];
-            normal[axis] = mSign > 0 ? 1 : -1;
-            const chan = Math.abs(mSign);
-
-            const c0 = [basePos[0], basePos[1], basePos[2]];
-            const c1 = [basePos[0] + duVec[0], basePos[1] + duVec[1], basePos[2] + duVec[2]];
-            const c2 = [
-              basePos[0] + duVec[0] + dvVec[0],
-              basePos[1] + duVec[1] + dvVec[1],
-              basePos[2] + duVec[2] + dvVec[2],
-            ];
-            const c3 = [basePos[0] + dvVec[0], basePos[1] + dvVec[1], basePos[2] + dvVec[2]];
-
-            if (mSign > 0) {
-              emitQuad(chan, [c0, c1, c2, c3], normal, cHex);
-            } else {
-              emitQuad(chan, [c0, c3, c2, c1], normal, cHex);
-            }
-
-            for (let hh = 0; hh < h; hh += 1) {
-              const clearRow = (j + hh) * duLen + i;
-              for (let ww = 0; ww < w; ww += 1) {
-                maskMat[clearRow + ww] = 0;
-                maskHex[clearRow + ww] = 0;
-              }
-            }
-            i += w;
-            nPtr += w;
-          } else {
-            i += 1;
-            nPtr += 1;
-          }
-        }
-      }
-    }
+    shiftedBuffers.push({
+      materialKey: buf.materialKey,
+      posArray,
+      normArray,
+      colArray,
+      idxArray,
+      vertCount: buf.vertexCount,
+      quadCount: buf.quadCount,
+      minX: bMinX,
+      minY: bMinY,
+      minZ: bMinZ,
+      maxX: bMaxX,
+      maxY: bMaxY,
+      maxZ: bMaxZ,
+    });
   }
 
   return {
-    buckets,
+    shiftedBuffers,
+    craftStats: craftHandle.stats,
     facadeReliefStats: Object.freeze({
-      distinctColors: distinctColors.size,
+      distinctColors: craftHandle.stats.distinctColorCount,
       xPlanesCount: xPlanes.size,
       zPlanesCount: zPlanes.size,
       posXPlanesCount: posXPlanes.size,
@@ -525,12 +882,9 @@ export function buildGreedyVoxelMeshBuffers(vol) {
   };
 }
 
-/**
- * Builds a pure-ESM ResourceScope-managed VisualAssetHandle from a grounded WarfrontVoxelVolume.
- */
 export function buildWarfrontVisualHandle(assetId, vol, ctx = {}, extraMeta = {}) {
   const bfsReport = enforceGrounded6Bfs(vol);
-  const { buckets, facadeReliefStats } = buildGreedyVoxelMeshBuffers(vol);
+  const { shiftedBuffers, craftStats, facadeReliefStats } = buildGreedyVoxelMeshBuffers(vol);
   const scope = ctx && ctx.scope && typeof ctx.scope.retain === 'function' ? ctx.scope : null;
   const shared = ctx && ctx.sharedMaterials ? ctx.sharedMaterials : null;
   const matKeys = vol.maxChannels === 2 ? SETPIECE_DUAL_MATERIALS : BUILDING_SHARED_MATERIALS;
@@ -539,38 +893,43 @@ export function buildWarfrontVisualHandle(assetId, vol, ctx = {}, extraMeta = {}
   const ownedGeometries = [];
   const ownedMaterials = [];
   const children = [];
-  const subMeshes = [];
 
   let totalVertices = 0;
   let totalTriangles = 0;
   let totalQuads = 0;
   let drawCalls = 0;
+  let globalMinX = Infinity;
   let globalMinY = Infinity;
+  let globalMinZ = Infinity;
+  let globalMaxX = -Infinity;
   let globalMaxY = -Infinity;
+  let globalMaxZ = -Infinity;
 
-  for (let m = 1; m <= vol.maxChannels; m += 1) {
-    const b = buckets[m];
-    if (!b || b.vertCount === 0) continue;
+  for (let i = 0; i < shiftedBuffers.length; i += 1) {
+    const b = shiftedBuffers[i];
+    const matKey = b.materialKey;
+    const isMetal = matKey === BUILDING_SHARED_MATERIALS[1];
+    const isGlow = matKey === BUILDING_SHARED_MATERIALS[2] || matKey === SETPIECE_DUAL_MATERIALS[1];
 
-    const matKey = matKeys[m - 1];
-    const posArray = new Float32Array(b.positions);
-    const normArray = new Float32Array(b.normals);
-    const colArray = new Float32Array(b.colors);
-    const idxArray = b.vertCount > 65535 ? new Uint32Array(b.indices) : new Uint16Array(b.indices);
-
+    if (b.minX < globalMinX) globalMinX = b.minX;
     if (b.minY < globalMinY) globalMinY = b.minY;
+    if (b.minZ < globalMinZ) globalMinZ = b.minZ;
+    if (b.maxX > globalMaxX) globalMaxX = b.maxX;
     if (b.maxY > globalMaxY) globalMaxY = b.maxY;
+    if (b.maxZ > globalMaxZ) globalMaxZ = b.maxZ;
 
     let geomDisposed = false;
     const geometry = {
       isBufferGeometry: true,
       name: `${assetId}_${matKey}_geo`,
       attributes: {
-        position: { array: posArray, itemSize: 3, count: b.vertCount },
-        normal: { array: normArray, itemSize: 3, count: b.vertCount },
-        color: { array: colArray, itemSize: 3, count: b.vertCount },
+        position: { array: b.posArray, itemSize: 3, count: b.vertCount },
+        normal: { array: b.normArray, itemSize: 3, count: b.vertCount },
+        color: { array: b.colArray, itemSize: 3, count: b.vertCount },
       },
-      index: { array: idxArray, itemSize: 1, count: idxArray.length },
+      index: { array: b.idxArray, itemSize: 1, count: b.idxArray.length },
+      vertexCount: b.vertCount,
+      quadCount: b.quadCount,
       boundingBox: {
         min: { x: b.minX, y: b.minY, z: b.minZ },
         max: { x: b.maxX, y: b.maxY, z: b.maxZ },
@@ -595,7 +954,7 @@ export function buildWarfrontVisualHandle(assetId, vol, ctx = {}, extraMeta = {}
         scope.retain(geometry, {
           kind: 'geometry',
           estimatedGpuBytes:
-            posArray.byteLength + normArray.byteLength + colArray.byteLength + idxArray.byteLength,
+            b.posArray.byteLength + b.normArray.byteLength + b.colArray.byteLength + b.idxArray.byteLength,
         })
       );
     }
@@ -607,9 +966,9 @@ export function buildWarfrontVisualHandle(assetId, vol, ctx = {}, extraMeta = {}
         isMaterial: true,
         key: matKey,
         vertexColors: true,
-        roughness: m === MAT_METAL ? 0.35 : 0.78,
-        metalness: m === MAT_METAL ? 0.82 : 0.06,
-        emissiveIntensity: m === MAT_GLOW || (vol.maxChannels === 2 && m === 2) ? 0.55 : 0,
+        roughness: isMetal ? 0.35 : 0.78,
+        metalness: isMetal ? 0.82 : 0.06,
+        emissiveIntensity: isGlow ? 0.55 : 0,
         get disposed() {
           return matDisposed;
         },
@@ -628,35 +987,29 @@ export function buildWarfrontVisualHandle(assetId, vol, ctx = {}, extraMeta = {}
       }
     }
 
-    const meshChild = {
+    children.push({
       isObject3D: true,
       isMesh: true,
       name: `${assetId}_${matKey}`,
+      materialKey: matKey,
+      sharedMaterialKey: matKey,
       geometry,
       material,
       castShadow: true,
       receiveShadow: true,
-    };
-    children.push(meshChild);
-
-    subMeshes.push({
-      materialKey: matKey,
-      primitiveKind: 'greedy_voxel_quads',
-      quadCount: b.quadCount,
-      vertexCount: b.vertCount,
-      positions: posArray,
-      normals: normArray,
-      colors: colArray,
-      indices: idxArray,
     });
 
     totalVertices += b.vertCount;
-    totalTriangles += idxArray.length / 3;
+    totalTriangles += b.idxArray.length / 3;
     totalQuads += b.quadCount;
     drawCalls += 1;
   }
 
-  const voxelStats = {
+  const voxelStats = Object.freeze({
+    craftTier: 'v2_sculpted',
+    hasBakedAO: true,
+    aoModulatedVertexRatio: craftStats.aoModulatedVertexRatio,
+    greedyCompressionRatio: craftStats.greedyCompressionRatio,
     gridDimensions: { sx: vol.sx, sy: vol.sy, sz: vol.sz },
     voxelSizeMeters: vol.voxelSize,
     solidVoxels: bfsReport.solidVoxels,
@@ -670,11 +1023,25 @@ export function buildWarfrontVisualHandle(assetId, vol, ctx = {}, extraMeta = {}
     quadCount: totalQuads,
     drawCalls,
     distinctColors: facadeReliefStats.distinctColors,
+    distinctColorCount: facadeReliefStats.distinctColors,
     primitiveStamps: vol.primitiveCounter,
     boundsMinY: Number.isFinite(globalMinY) ? Math.round(globalMinY * 1000) / 1000 : vol.minY,
     boundsMaxY: Number.isFinite(globalMaxY) ? Math.round(globalMaxY * 1000) / 1000 : vol.maxY,
     facadeReliefStats,
-  };
+  });
+
+  const computedBounds = Object.freeze({
+    min: Object.freeze({
+      x: Number.isFinite(globalMinX) ? globalMinX : vol.minX,
+      y: voxelStats.boundsMinY,
+      z: Number.isFinite(globalMinZ) ? globalMinZ : vol.minZ,
+    }),
+    max: Object.freeze({
+      x: Number.isFinite(globalMaxX) ? globalMaxX : vol.maxX,
+      y: voxelStats.boundsMaxY,
+      z: Number.isFinite(globalMaxZ) ? globalMaxZ : vol.maxZ,
+    }),
+  });
 
   let disposed = false;
   const object3D = {
@@ -682,27 +1049,24 @@ export function buildWarfrontVisualHandle(assetId, vol, ctx = {}, extraMeta = {}
     isGroup: true,
     name: assetId,
     assetId,
+    craftTier: 'v2_sculpted',
     domain: 'buildings_civic',
     position: { x: 0, y: 0, z: 0 },
     rotation: { x: 0, y: 0, z: 0 },
     scale: { x: 1, y: 1, z: 1 },
+    bounds: computedBounds,
     children,
+    stats: voxelStats,
     voxelStats,
     facadeReliefStats,
-    mesh: {
-      geometryMode: 'greedy_micro_voxel',
-      usesSmoothPrimitives: false,
-      voxelSizeMeters: vol.voxelSize,
-      totalQuads,
-      totalVertices,
-      drawCallCount: drawCalls,
-      subMeshes,
-    },
     sharedMaterialKeys: [...matKeys],
     userData: {
       assetId,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
       domain: 'buildings_civic',
       ...extraMeta,
+      stats: voxelStats,
       voxelStats,
       facadeReliefStats,
       disposed: false,
@@ -728,13 +1092,15 @@ export function buildWarfrontVisualHandle(assetId, vol, ctx = {}, extraMeta = {}
       }
       ownedMaterials.length = 0;
       children.length = 0;
-      subMeshes.length = 0;
       object3D.userData.disposed = true;
     },
   };
 
   return Object.freeze({
     assetId,
+    craftTier: 'v2_sculpted',
+    bounds: computedBounds,
+    stats: voxelStats,
     object3D,
     get disposed() {
       return disposed;

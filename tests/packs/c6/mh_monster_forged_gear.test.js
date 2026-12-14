@@ -79,7 +79,7 @@ const EXPECTED_8_ARCHETYPES = [
 ];
 
 const FORBIDDEN_EXTERNAL_IP_REGEX =
-  /rathalos|nergigante|zinogre|owlbear|beholder|mind[\s_-]*flayer|illithid|githyanki|aincrad|chocobo|moogle|rimuru|dungeon[\s_-]*meshi|雄火龙|火龙王|灭尽龙|雷狼龙|枭熊|眼魔|夺心魔|灵吸怪|吉斯洋基|艾恩葛朗特|陆行鸟|莫古力|利姆鲁|迷宫饭/i;
+  /rathalos|nergigante|zinogre|owlbear|beholder|mind[\s_-]*flayer|illithid|githyanki|aincrad|chocobo|moogle|rimuru|dungeon[\s_-]*meshi|雄火龙|火龙王|灭尽龙|雷狼龙|枭熊|眼魔|\u593a心魔|灵吸怪|\u5409斯洋基|\u827e恩葛朗特|\u9646行鸟|莫古力|利姆鲁|\u8ff7宫饭/i;
 
 const FORBIDDEN_SMOOTH_WORD_REGEX =
   /\b(?:sphere|cylinder|cone|torus|torusknot|capsule|lathe|tube|ring|circle)\b/i;

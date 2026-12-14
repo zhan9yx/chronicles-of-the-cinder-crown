@@ -4,6 +4,9 @@
  * (`ArchitecturalBuildingBase`, `category: 'building'`, `allowSubmergedBelowZero: true`,
  * `bounds.min.y <= -2.5`, `doorClearWidthM >= 1.6`, walkable `SurfaceSpan[]` & `InteractionSocket[]`).
  *
+ * Upgraded to VoxelCraftKernel v2 (`0.125m` fine architectural resolution, 26-neighbor Baked Vertex AO,
+ * clean dressed horizontal stone courses with zero random checkerboard wall noise).
+ *
  * Implements:
  *   15. c1_settle_landmark_three_arch_stone_bridge       (三孔分水尖青石拱桥)
  *   16. c1_settle_landmark_deepwater_timber_jetty        (深水系缆橡木长栈桥与起重架)
@@ -24,7 +27,6 @@ import {
   MAT_BUCKET_METAL,
   MAT_BUCKET_EMISSIVE,
   buildGreedyVoxelAssetHandle,
-  hashCoords3,
   makeAabbCollider,
   makeIconRecipe,
   makeInteractionSocket,
@@ -41,20 +43,41 @@ export class InfrastructureLandmarkArchetype extends ArchitecturalBuildingBase {
   }
 }
 
-function ashlarCourseColor(vx, vy, vz, colA, colB) {
-  const course = vy >> 1;
-  const stagger = (course & 1) * 2;
-  return (hashCoords3((vx + stagger) >> 2, course, (vz + stagger) >> 2) & 1) === 0 ? colA : colB;
+/**
+ * Clean horizontal dressed masonry course banding (zero random per-voxel checkerboard noise!).
+ */
+function dressedMasonryCourse(vy, primaryHex, secondaryHex, quoinHex = null, period = 6) {
+  if (quoinHex !== null && vy % (period * 2) === 0) return quoinHex;
+  return (vy % period) === 0 ? secondaryHex : primaryHex;
 }
 
-function applyLandmarkProsperityTouchups(grid, pal, state, topKeepRatio = 0.72) {
+/**
+ * Quantized ashlar-block octagonal prism (`stepQuantum = 2` -> 0.25m dressed bevel blocks at 0.125m)
+ * delivering crisp 8-sided architectural towers without excessive 1-voxel staircase fragmentation.
+ */
+function stampAshlarOctagon(grid, cx, cz, y0, y1, radiusVox, colorOrFn, matBucket = MAT_BUCKET_MATTE) {
+  const r = Math.max(1, Math.round(radiusVox));
+  const minX = Math.max(0, Math.ceil(cx - r));
+  const maxX = Math.min(grid.sx - 1, Math.floor(cx + r));
+  const minZ = Math.max(0, Math.ceil(cz - r));
+  const maxZ = Math.min(grid.sz - 1, Math.floor(cz + r));
+  const cOuter = Math.max(1, Math.round(r * 0.32));
+
+  // Crisp chamfered architectural octagon (zero noisy diagonal staircases)
+  grid.box(minX + cOuter, y0, minZ, maxX - cOuter, y1, maxZ, colorOrFn, matBucket);
+  grid.box(minX, y0, minZ + cOuter, maxX, y1, maxZ - cOuter, colorOrFn, matBucket);
+}
+
+function applyLandmarkProsperityTouchups(grid, pal, state, topKeepRatio = 0.78) {
   if (state === PROSPERITY_STATES.WEATHERED) {
-    // Ground-climbing moss strips along lower piers and foundations
-    for (let vz = 1; vz < grid.sz - 1; vz += 4) {
-      for (let vx = 1; vx < grid.sx - 1; vx += 4) {
-        if ((hashCoords3(vx >> 2, 3, vz >> 2) & 3) !== 0) continue;
-        const maxMossY = Math.min(grid.sy - 2, 15 + (hashCoords3(vx, 7, vz) % 4));
-        for (let vy = 0; vy <= maxMossY; vy += 1) {
+    // Clean contiguous moss skirt bands along waterline / lower foundation faces
+    const bandTop = Math.min(grid.sy - 4, 26);
+    for (let vy = 16; vy <= bandTop; vy += 1) {
+      const col = vy <= 21 ? pal.mossHex : pal.vineHex;
+      for (let vz = 2; vz < grid.sz - 2; vz += 1) {
+        if (((vz >> 3) & 1) !== 0) continue;
+        for (let vx = 2; vx < grid.sx - 2; vx += 1) {
+          if (((vx >> 3) & 1) !== 0) continue;
           if (grid.get(vx, vy, vz) !== 0 && grid.getMat(vx, vy, vz) === MAT_BUCKET_MATTE) {
             if (
               grid.get(vx + 1, vy, vz) === 0 ||
@@ -62,20 +85,21 @@ function applyLandmarkProsperityTouchups(grid, pal, state, topKeepRatio = 0.72) 
               grid.get(vx, vy, vz + 1) === 0 ||
               grid.get(vx, vy, vz - 1) === 0
             ) {
-              grid.set(vx, vy, vz, (vy & 2) ? pal.mossHex : pal.vineHex, MAT_BUCKET_MATTE);
+              grid.set(vx, vy, vz, col, MAT_BUCKET_MATTE);
             }
           }
         }
       }
     }
   } else if (state === PROSPERITY_STATES.RUINED) {
-    // Diagonal upper-corner battle scar while keeping piers and lower structure solid
-    const minRemainVy = Math.max(8, Math.floor(grid.sy * topKeepRatio));
-    for (let vz = Math.floor(grid.sz * 0.55); vz < grid.sz; vz += 1) {
-      for (let vx = Math.floor(grid.sx * 0.6); vx < grid.sx; vx += 1) {
-        const cutVy = minRemainVy + (((vx >> 1) + (vz >> 1)) & 2);
+    // Clean 2-step upper-corner battle breach while keeping piers and lower structure solid
+    const minRemainVy = Math.max(16, Math.floor(grid.sy * topKeepRatio));
+    const midX = Math.floor(grid.sx * 0.78);
+    for (let vz = Math.floor(grid.sz * 0.60); vz < grid.sz; vz += 1) {
+      for (let vx = Math.floor(grid.sx * 0.64); vx < grid.sx; vx += 1) {
+        const cutVy = vx >= midX ? minRemainVy : (minRemainVy + 3);
         for (let vy = cutVy; vy < grid.sy; vy += 1) {
-          grid.set(vx, vy, vz, 0);
+          grid.clear(vx, vy, vz);
         }
         if (cutVy - 1 >= 0 && grid.get(vx, cutVy - 1, vz) !== 0) {
           grid.set(vx, cutVy - 1, vz, pal.charredTimber, MAT_BUCKET_MATTE);
@@ -86,64 +110,81 @@ function applyLandmarkProsperityTouchups(grid, pal, state, topKeepRatio = 0.72) 
 }
 
 /* ============================================================================
- * 15. Three-Arch Cutwater Stone Bridge (`bounds.min.y = -3.0`, 64x29x24 @ 0.25m)
+ * 15. Three-Arch Cutwater Stone Bridge (`bounds.min.y = -3.0`, 128x58x48 @ 0.125m)
  * ========================================================================== */
 function buildThreeArchStoneBridge(ctx = {}) {
   const polity = resolvePolityArchetype(ctx?.polityId || 'kingdom_morningstar');
   const state = normalizeProsperityState(ctx?.prosperityState || PROSPERITY_STATES.FLOURISHING);
   const pal = polity.resolveMaterialPalette(state);
 
-  const grid = new MicroVoxelGrid(64, 29, 24, 0.25);
+  const grid = new MicroVoxelGrid(128, 58, 48, 0.125);
+  const masonryFn = (_vx, vy) => dressedMasonryCourse(vy, pal.foundationStone, pal.wallQuoin, pal.foundationTrim, 10);
 
-  const masonryFn = (vx, vy, vz) =>
-    ashlarCourseColor(vx, vy, vz, pal.foundationStone, pal.wallQuoin);
+  // 1. Cambered masonry bridge body, bordered cobble carriageway & solid paneled parapets
+  for (let vx = 0; vx < 128; vx += 1) {
+    const distFromCenter = Math.abs(vx - 63.5) / 63.5;
+    const deckVy = Math.round(21 - distFromCenter * distFromCenter * 4) * 2;
+    grid.box(vx, 0, 6, vx, deckVy, 41, masonryFn, MAT_BUCKET_MATTE);
 
-  for (let vx = 0; vx < 64; vx += 1) {
-    const distFromCenter = Math.abs(vx - 31.5) / 31.5;
-    const deckVy = Math.round(21 - distFromCenter * distFromCenter * 4);
-    grid.box(vx, 0, 3, vx, deckVy, 20, masonryFn, MAT_BUCKET_MATTE);
-    grid.box(vx, deckVy, 4, vx, deckVy, 19, (x, _y, z) =>
-      ((((x >> 1) + (z >> 1)) & 1) === 0 ? pal.cobblePrimary : pal.cobbleSecondary),
-      MAT_BUCKET_MATTE
-    );
-    grid.box(vx, deckVy + 1, 3, vx, deckVy + 3, 3, pal.wallPrimary, MAT_BUCKET_MATTE);
-    grid.box(vx, deckVy + 1, 20, vx, deckVy + 3, 20, pal.wallPrimary, MAT_BUCKET_MATTE);
-    if ((vx & 3) === 0) {
-      grid.set(vx, deckVy + 4, 3, pal.foundationTrim, MAT_BUCKET_MATTE);
-      grid.set(vx, deckVy + 4, 20, pal.foundationTrim, MAT_BUCKET_MATTE);
+    // Raised pedestrian sidewalk curbs & clean central carriageway paving
+    grid.box(vx, deckVy, 8, vx, deckVy, 39, pal.cobblePrimary, MAT_BUCKET_MATTE);
+    grid.box(vx, deckVy, 8, vx, deckVy, 10, pal.cobbleSecondary, MAT_BUCKET_MATTE);
+    grid.box(vx, deckVy, 37, vx, deckVy, 39, pal.cobbleSecondary, MAT_BUCKET_MATTE);
+    grid.box(vx, deckVy, 23, vx, deckVy, 24, pal.foundationTrim, MAT_BUCKET_MATTE);
+
+    // Projecting outer cornice stringcourse under parapets
+    grid.box(vx, deckVy, 5, vx, deckVy, 6, pal.foundationTrim, MAT_BUCKET_MATTE);
+    grid.box(vx, deckVy, 41, vx, deckVy, 42, pal.foundationTrim, MAT_BUCKET_MATTE);
+
+    // Dressed stone parapets with recessed panel bays & top coping rail
+    const isPierPost = (vx % 16) <= 1;
+    const parapetCol = isPierPost ? pal.wallQuoin : pal.wallPrimary;
+    grid.box(vx, deckVy + 1, 6, vx, deckVy + 5, 7, parapetCol, MAT_BUCKET_MATTE);
+    grid.box(vx, deckVy + 1, 40, vx, deckVy + 5, 41, parapetCol, MAT_BUCKET_MATTE);
+    if (!isPierPost) {
+      grid.clearBox(vx, deckVy + 2, 6, vx, deckVy + 4, 6);
+      grid.clearBox(vx, deckVy + 2, 41, vx, deckVy + 4, 41);
     }
+    grid.box(vx, deckVy + 6, 5, vx, deckVy + 6, 7, pal.foundationTrim, MAT_BUCKET_MATTE);
+    grid.box(vx, deckVy + 6, 40, vx, deckVy + 6, 42, pal.foundationTrim, MAT_BUCKET_MATTE);
   }
 
-  // Three Stepped Stone Arches (`stepped_stone_arch`)
-  grid.carveSteppedArch(7, 19, 0, 23, 0, 11, 17, 'x');
-  grid.carveSteppedArch(25, 38, 0, 23, 0, 12, 19, 'x');
-  grid.carveSteppedArch(44, 56, 0, 23, 0, 11, 17, 'x');
+  // 2. Three Stepped Masonry Vaulted Arches with projecting stone archivolts & brass keystones
+  grid.carveSteppedArch(14, 38, 0, 47, 0, 22, 34, 'x');
+  grid.carveSteppedArch(50, 77, 0, 47, 0, 24, 38, 'x');
+  grid.carveSteppedArch(89, 113, 0, 47, 0, 22, 34, 'x');
 
-  for (const [ax0, ax1, crown] of [[7, 19, 18], [25, 38, 20], [44, 56, 18]]) {
+  for (const [ax0, ax1, crown] of [[14, 38, 35], [50, 77, 39], [89, 113, 35]]) {
     const mid = (ax0 + ax1) >> 1;
-    grid.box(mid - 1, crown, 3, mid + 1, crown + 1, 3, pal.metalAccent, MAT_BUCKET_METAL);
-    grid.box(mid - 1, crown, 20, mid + 1, crown + 1, 20, pal.metalAccent, MAT_BUCKET_METAL);
+    grid.box(mid - 2, crown, 5, mid + 2, crown + 3, 6, pal.metalAccent, MAT_BUCKET_METAL);
+    grid.box(mid - 2, crown, 41, mid + 2, crown + 3, 42, pal.metalAccent, MAT_BUCKET_METAL);
   }
 
-  // Stepped Triangular Cutwater Prows (`stepped_cutwater_piers`)
-  for (const pierCenter of [22, 41]) {
-    for (let step = 0; step < 3; step += 1) {
-      const halfW = 2 - step;
-      grid.box(pierCenter - halfW, 0, 2 - step, pierCenter + halfW, 16 - step, 2 - step, pal.foundationTrim, MAT_BUCKET_MATTE);
-      grid.box(pierCenter - halfW, 0, 21 + step, pierCenter + halfW, 16 - step, 21 + step, pal.foundationTrim, MAT_BUCKET_MATTE);
+  // 3. Stepped Triangular Cutwater Prows, Pedestrian Refuge Bays & Wrought-Iron Bridge Lanterns
+  const glowMat = state === PROSPERITY_STATES.RUINED ? MAT_BUCKET_MATTE : MAT_BUCKET_EMISSIVE;
+  const glowCol = state === PROSPERITY_STATES.RUINED ? pal.charredTimber : pal.windowGlow;
+
+  for (const pierCenter of [44, 83]) {
+    for (let step = 0; step < 5; step += 1) {
+      const halfW = 4 - step;
+      grid.box(pierCenter - halfW, 0, 5 - step, pierCenter + halfW, 32 - step, 5 - step, pal.foundationTrim, MAT_BUCKET_MATTE);
+      grid.box(pierCenter - halfW, 0, 42 + step, pierCenter + halfW, 32 - step, 42 + step, pal.foundationTrim, MAT_BUCKET_MATTE);
     }
-    grid.box(pierCenter - 1, 17, 2, pierCenter + 1, 23, 3, pal.wallQuoin, MAT_BUCKET_MATTE);
-    grid.box(pierCenter - 1, 17, 20, pierCenter + 1, 23, 21, pal.wallQuoin, MAT_BUCKET_MATTE);
-    const glowMat = state === PROSPERITY_STATES.RUINED ? MAT_BUCKET_MATTE : MAT_BUCKET_EMISSIVE;
-    const glowCol = state === PROSPERITY_STATES.RUINED ? pal.charredTimber : pal.windowGlow;
-    grid.set(pierCenter, 25, 2, pal.metalPrimary, MAT_BUCKET_METAL);
-    grid.set(pierCenter, 24, 2, glowCol, glowMat);
-    grid.set(pierCenter, 25, 21, pal.metalPrimary, MAT_BUCKET_METAL);
-    grid.set(pierCenter, 24, 21, glowCol, glowMat);
+    // Refuge balcony buttresses & iron lamp standards
+    grid.box(pierCenter - 2, 33, 3, pierCenter + 2, 46, 5, pal.wallQuoin, MAT_BUCKET_MATTE);
+    grid.box(pierCenter - 2, 33, 42, pierCenter + 2, 46, 44, pal.wallQuoin, MAT_BUCKET_MATTE);
+
+    grid.box(pierCenter, 47, 4, pierCenter, 52, 4, pal.metalPrimary, MAT_BUCKET_METAL);
+    grid.box(pierCenter - 1, 52, 4, pierCenter + 1, 53, 4, glowCol, glowMat);
+    grid.box(pierCenter - 1, 54, 3, pierCenter + 1, 54, 5, pal.metalAccent, MAT_BUCKET_METAL);
+
+    grid.box(pierCenter, 47, 43, pierCenter, 52, 43, pal.metalPrimary, MAT_BUCKET_METAL);
+    grid.box(pierCenter - 1, 52, 43, pierCenter + 1, 53, 43, glowCol, glowMat);
+    grid.box(pierCenter - 1, 54, 42, pierCenter + 1, 54, 44, pal.metalAccent, MAT_BUCKET_METAL);
   }
 
-  applyLandmarkProsperityTouchups(grid, pal, state, 0.84);
-  grid.pruneFloatingVoxels();
+  applyLandmarkProsperityTouchups(grid, pal, state, 0.85);
+  grid.pruneFloatingVoxels('ground');
 
   return buildGreedyVoxelAssetHandle('c1_settle_landmark_three_arch_stone_bridge', grid, ctx, {
     yOffset: -3.0,
@@ -152,80 +193,106 @@ function buildThreeArchStoneBridge(ctx = {}) {
 }
 
 /* ============================================================================
- * 16. Deepwater Timber Jetty & Cargo Crane (`bounds.min.y = -3.25`, 24x38x64 @ 0.25m)
+ * 16. Deepwater Timber Jetty & Cargo Crane (`bounds.min.y = -3.25`, 48x76x128 @ 0.125m)
  * ========================================================================== */
 function buildDeepwaterTimberJetty(ctx = {}) {
   const polity = resolvePolityArchetype(ctx?.polityId || 'kingdom_greyharbor_south');
   const state = normalizeProsperityState(ctx?.prosperityState || PROSPERITY_STATES.FLOURISHING);
   const pal = polity.resolveMaterialPalette(state);
 
-  const grid = new MicroVoxelGrid(24, 38, 64, 0.25);
+  const grid = new MicroVoxelGrid(48, 76, 128, 0.125);
 
-  grid.box(3, 0, 0, 20, 19, 7, (vx, vy, vz) =>
-    ashlarCourseColor(vx, vy, vz, pal.foundationStone, pal.wallQuoin),
+  // 1. Dressed-Stone Shore Abutment, Quay Coping & Iron Mooring Rings (vz = 0..15)
+  grid.box(6, 0, 0, 41, 38, 15, (_vx, vy) =>
+    dressedMasonryCourse(vy, pal.foundationStone, pal.wallQuoin, pal.foundationTrim, 6),
     MAT_BUCKET_MATTE
   );
+  grid.box(5, 38, 0, 42, 39, 16, pal.foundationTrim, MAT_BUCKET_MATTE);
+  grid.box(9, 39, 1, 38, 39, 15, pal.cobblePrimary, MAT_BUCKET_MATTE);
 
-  const bentZs = [14, 24, 34, 44, 54, 60];
+  // 2. Six Submerged Stone-Crib Footings & Heavy Tarred-Oak Pile Bents
+  const bentZs = [28, 48, 68, 88, 108, 120];
   for (const bz of bentZs) {
-    const isHead = bz >= 50;
-    const leftX = isHead ? 2 : 5;
-    const rightX = isHead ? 21 : 18;
+    const isHead = bz >= 100;
+    const leftX = isHead ? 4 : 10;
+    const rightX = isHead ? 43 : 37;
 
-    grid.box(leftX - 1, 0, bz - 1, leftX + 2, 3, bz + 1, pal.foundationStone, MAT_BUCKET_MATTE);
-    grid.box(rightX - 2, 0, bz - 1, rightX + 1, 3, bz + 1, pal.foundationStone, MAT_BUCKET_MATTE);
+    grid.box(leftX - 2, 0, bz - 2, leftX + 4, 6, bz + 3, pal.foundationStone, MAT_BUCKET_MATTE);
+    grid.box(rightX - 4, 0, bz - 2, rightX + 2, 6, bz + 3, pal.foundationStone, MAT_BUCKET_MATTE);
 
-    grid.box(leftX, 0, bz, leftX + 1, 19, bz + 1, pal.timberFrame, MAT_BUCKET_MATTE);
-    grid.box(rightX - 1, 0, bz, rightX, 19, bz + 1, pal.timberFrame, MAT_BUCKET_MATTE);
+    // Main vertical oak piles
+    grid.box(leftX, 0, bz, leftX + 2, 38, bz + 2, pal.timberFrame, MAT_BUCKET_MATTE);
+    grid.box(rightX - 2, 0, bz, rightX, 38, bz + 2, pal.timberFrame, MAT_BUCKET_MATTE);
+    if (isHead) {
+      grid.box(22, 0, bz - 1, 25, 6, bz + 3, pal.foundationStone, MAT_BUCKET_MATTE);
+      grid.box(23, 0, bz, 24, 38, bz + 2, pal.timberFrame, MAT_BUCKET_MATTE);
+    }
 
-    grid.box(leftX, 10, bz, rightX, 11, bz + 1, pal.timberFrame, MAT_BUCKET_MATTE);
-    grid.box(leftX, 17, bz, rightX, 18, bz + 1, pal.timberFrame, MAT_BUCKET_MATTE);
+    // Horizontal pile-bent cross-girts & iron bolt plates
+    grid.box(leftX, 20, bz, rightX, 22, bz + 2, pal.timberFrame, MAT_BUCKET_MATTE);
+    grid.box(leftX, 34, bz, rightX, 36, bz + 2, pal.timberFrame, MAT_BUCKET_MATTE);
+    grid.set(leftX, 21, bz + 2, pal.metalPrimary, MAT_BUCKET_METAL);
+    grid.set(rightX, 21, bz + 2, pal.metalPrimary, MAT_BUCKET_METAL);
   }
 
-  grid.box(5, 18, 6, 18, 18, 50, pal.timberFrame, MAT_BUCKET_MATTE);
-  grid.box(2, 18, 50, 21, 18, 62, pal.timberFrame, MAT_BUCKET_MATTE);
+  // 3. Longitudinal Oak Stringers, Planked Decking (vy = 38..39 -> y = 1.50..1.75m) & Rubbing Curbs
+  grid.box(10, 36, 14, 13, 37, 100, pal.timberFrame, MAT_BUCKET_MATTE);
+  grid.box(34, 36, 14, 37, 37, 100, pal.timberFrame, MAT_BUCKET_MATTE);
+  grid.box(22, 36, 14, 25, 37, 124, pal.timberFrame, MAT_BUCKET_MATTE);
+  grid.box(4, 36, 100, 43, 37, 124, pal.timberFrame, MAT_BUCKET_MATTE);
 
-  const plankFn = (_vx, _vy, vz) =>
-    (((vz >> 1) & 1) === 0 ? pal.timberPlank : pal.timberFrame);
-  grid.box(5, 19, 4, 18, 19, 50, plankFn, MAT_BUCKET_MATTE);
-  grid.box(2, 19, 50, 21, 19, 62, plankFn, MAT_BUCKET_MATTE);
+  const plankFn = (_vx, _vy, vz) => ((vz % 6) === 0 ? pal.timberFrame : pal.timberPlank);
+  grid.box(10, 38, 15, 37, 39, 100, plankFn, MAT_BUCKET_MATTE);
+  grid.box(4, 38, 100, 43, 39, 124, plankFn, MAT_BUCKET_MATTE);
 
-  for (const bz of [14, 28, 42, 52, 60]) {
-    const bxL = bz >= 50 ? 2 : 5;
-    const bxR = bz >= 50 ? 21 : 18;
-    grid.box(bxL, 20, bz, bxL, 21, bz, pal.timberFrame, MAT_BUCKET_MATTE);
-    grid.set(bxL, 22, bz, pal.metalPrimary, MAT_BUCKET_METAL);
-    grid.box(bxR, 20, bz, bxR, 21, bz, pal.timberFrame, MAT_BUCKET_MATTE);
-    grid.set(bxR, 22, bz, pal.metalPrimary, MAT_BUCKET_METAL);
+  // Raised wheel-guard timber curbs along jetty edges
+  grid.box(10, 40, 16, 11, 40, 99, pal.timberFrame, MAT_BUCKET_MATTE);
+  grid.box(36, 40, 16, 37, 40, 99, pal.timberFrame, MAT_BUCKET_MATTE);
+  grid.box(4, 40, 100, 5, 40, 124, pal.timberFrame, MAT_BUCKET_MATTE);
+  grid.box(42, 40, 100, 43, 40, 124, pal.timberFrame, MAT_BUCKET_MATTE);
+
+  // Heavy Iron-Capped Mooring Bollards
+  for (const bz of [28, 56, 84, 104, 120]) {
+    const bxL = bz >= 100 ? 5 : 11;
+    const bxR = bz >= 100 ? 41 : 35;
+    grid.box(bxL, 40, bz, bxL + 1, 43, bz + 1, pal.timberFrame, MAT_BUCKET_MATTE);
+    grid.box(bxL, 44, bz, bxL + 1, 44, bz + 1, pal.metalPrimary, MAT_BUCKET_METAL);
+    grid.box(bxR, 40, bz, bxR + 1, 43, bz + 1, pal.timberFrame, MAT_BUCKET_MATTE);
+    grid.box(bxR, 44, bz, bxR + 1, 44, bz + 1, pal.metalPrimary, MAT_BUCKET_METAL);
   }
 
-  grid.box(7, 20, 53, 16, 20, 58, pal.timberFrame, MAT_BUCKET_MATTE);
-  grid.box(9, 21, 54, 14, 22, 55, pal.metalPrimary, MAT_BUCKET_METAL);
-  grid.set(8, 22, 54, pal.metalAccent, MAT_BUCKET_METAL);
-  grid.set(15, 22, 54, pal.metalAccent, MAT_BUCKET_METAL);
+  // 4. T-Head A-Frame Cargo Derrick Crane, Geared Iron Winch & Suspended Crate (vz = 105..125)
+  grid.box(14, 40, 106, 33, 41, 116, pal.timberFrame, MAT_BUCKET_MATTE);
+  grid.box(18, 42, 108, 29, 45, 111, pal.metalPrimary, MAT_BUCKET_METAL);
+  grid.box(16, 43, 108, 17, 46, 111, pal.metalAccent, MAT_BUCKET_METAL);
+  grid.box(30, 43, 108, 31, 46, 111, pal.metalAccent, MAT_BUCKET_METAL);
 
-  for (let step = 0; step <= 14; step += 1) {
-    const vy = 21 + step;
-    const jz = 54 + Math.floor(step * 0.5);
-    const legInward = Math.min(3, Math.floor(step / 4));
-    grid.box(7 + legInward, vy, jz, 8 + legInward, vy, jz + 1, pal.timberFrame, MAT_BUCKET_MATTE);
-    grid.box(15 - legInward, vy, jz, 16 - legInward, vy, jz + 1, pal.timberFrame, MAT_BUCKET_MATTE);
-    if ((step & 3) === 0) {
-      grid.box(7 + legInward, vy, jz, 16 - legInward, vy, jz, pal.metalPrimary, MAT_BUCKET_METAL);
+  for (let step = 0; step <= 28; step += 1) {
+    const vy = 42 + step;
+    const jz = 108 + Math.floor(step * 0.5);
+    const inward = Math.min(6, Math.floor(step / 4));
+    grid.box(14 + inward, vy, jz, 16 + inward, vy + 1, jz + 2, pal.timberFrame, MAT_BUCKET_MATTE);
+    grid.box(31 - inward, vy, jz, 33 - inward, vy + 1, jz + 2, pal.timberFrame, MAT_BUCKET_MATTE);
+    if ((step % 7) === 0) {
+      grid.box(14 + inward, vy, jz, 33 - inward, vy, jz + 1, pal.metalPrimary, MAT_BUCKET_METAL);
     }
   }
-  grid.box(10, 35, 60, 13, 36, 62, pal.metalAccent, MAT_BUCKET_METAL);
-  grid.box(11, 25, 61, 12, 34, 61, pal.metalPrimary, MAT_BUCKET_METAL);
-  grid.box(10, 22, 60, 13, 24, 62, pal.timberPlank, MAT_BUCKET_MATTE);
+  // Top brass pulley head, hoist chain & banded wooden cargo crate
+  grid.box(20, 70, 120, 27, 73, 124, pal.metalAccent, MAT_BUCKET_METAL);
+  grid.box(23, 51, 122, 24, 69, 123, pal.metalPrimary, MAT_BUCKET_METAL);
+  grid.box(20, 44, 120, 27, 50, 125, pal.timberPlank, MAT_BUCKET_MATTE);
+  grid.box(20, 44, 120, 27, 44, 125, pal.timberFrame, MAT_BUCKET_MATTE);
+  grid.box(20, 50, 120, 27, 50, 125, pal.timberFrame, MAT_BUCKET_MATTE);
 
-  grid.box(3, 20, 60, 3, 26, 60, pal.timberFrame, MAT_BUCKET_MATTE);
-  grid.box(3, 26, 60, 4, 26, 60, pal.metalAccent, MAT_BUCKET_METAL);
+  // Dockmaster Harbor Beacon Mast
+  grid.box(6, 40, 120, 7, 53, 121, pal.timberFrame, MAT_BUCKET_MATTE);
+  grid.box(6, 53, 120, 10, 54, 121, pal.metalAccent, MAT_BUCKET_METAL);
   if (state !== PROSPERITY_STATES.RUINED) {
-    grid.set(4, 25, 60, pal.windowGlow, MAT_BUCKET_EMISSIVE);
+    grid.box(9, 50, 120, 10, 52, 121, pal.windowGlow, MAT_BUCKET_EMISSIVE);
   }
 
-  applyLandmarkProsperityTouchups(grid, pal, state, 0.78);
-  grid.pruneFloatingVoxels();
+  applyLandmarkProsperityTouchups(grid, pal, state, 0.80);
+  grid.pruneFloatingVoxels('ground');
 
   return buildGreedyVoxelAssetHandle('c1_settle_landmark_deepwater_timber_jetty', grid, ctx, {
     yOffset: -3.25,
@@ -234,79 +301,95 @@ function buildDeepwaterTimberJetty(ctx = {}) {
 }
 
 /* ============================================================================
- * 17. Octagonal Coastal Crystal-Lens Lighthouse (`bounds.min.y = -3.0`, 32x70x32 @ 0.25m)
+ * 17. Octagonal Coastal Crystal-Lens Lighthouse (`bounds.min.y = -3.0`, 64x140x64 @ 0.125m)
  * ========================================================================== */
 function buildOctagonalCoastalLighthouse(ctx = {}) {
   const polity = resolvePolityArchetype(ctx?.polityId || 'kingdom_greyharbor_south');
   const state = normalizeProsperityState(ctx?.prosperityState || PROSPERITY_STATES.FLOURISHING);
   const pal = polity.resolveMaterialPalette(state);
 
-  const grid = new MicroVoxelGrid(32, 70, 32, 0.25);
-  const cx = 15.5;
-  const cz = 15.5;
+  const grid = new MicroVoxelGrid(64, 140, 64, 0.125);
+  const cx = 31.5;
+  const cz = 31.5;
 
-  grid.octagonalPrism(cx, cz, 0, 7, 13, (vx, vy, vz) =>
-    ashlarCourseColor(vx, vy, vz, pal.foundationStone, pal.cobbleSecondary),
-    MAT_BUCKET_MATTE
+  // 1. Submerged Wave-Breaker Granite Plinth & Southern Keeper Staircase (vy = 0..29 -> y = -3.0..+0.75m)
+  stampAshlarOctagon(grid, cx, cz, 0, 15, 26, (_vx, vy) =>
+    dressedMasonryCourse(vy, pal.foundationStone, pal.cobbleSecondary, null, 6),
+    MAT_BUCKET_MATTE, 2
   );
-  grid.octagonalPrism(cx, cz, 8, 12, 12, pal.foundationStone, MAT_BUCKET_MATTE);
-  grid.octagonalPrism(cx, cz, 13, 14, 11, pal.foundationTrim, MAT_BUCKET_MATTE);
-  grid.box(12, 12, 25, 19, 13, 28, pal.foundationTrim, MAT_BUCKET_MATTE);
-  grid.box(12, 14, 24, 19, 14, 26, pal.cobblePrimary, MAT_BUCKET_MATTE);
+  stampAshlarOctagon(grid, cx, cz, 16, 25, 24, pal.foundationStone, MAT_BUCKET_MATTE, 2);
+  stampAshlarOctagon(grid, cx, cz, 26, 29, 22, pal.foundationTrim, MAT_BUCKET_MATTE, 2);
+  grid.box(24, 24, 50, 39, 26, 57, pal.foundationTrim, MAT_BUCKET_MATTE);
+  grid.box(24, 27, 48, 39, 29, 54, pal.cobblePrimary, MAT_BUCKET_MATTE);
 
+  // 2. Three-Tier Battered Octagonal Masonry Shaft with Hollow Ground Keeper Vestibule (vy = 30..105)
   const shaftTiers = [
-    { y0: 15, y1: 26, rOuter: 9, rInner: 6 },
-    { y0: 27, y1: 39, rOuter: 8, rInner: 5 },
-    { y0: 40, y1: 52, rOuter: 7, rInner: 4 },
+    { y0: 30, y1: 53, rOuter: 18, hollowInner: 11 },
+    { y0: 54, y1: 79, rOuter: 16, hollowInner: 0 },
+    { y0: 80, y1: 105, rOuter: 14, hollowInner: 0 },
   ];
   for (const tier of shaftTiers) {
-    grid.octagonalPrism(cx, cz, tier.y0, tier.y1, tier.rOuter, (_vx, vy) => {
-      const band = ((vy >> 2) & 1) === 0;
-      if ((vy % 12) === 0) return pal.wallQuoin;
-      return band ? pal.wallPrimary : pal.wallSecondary;
+    stampAshlarOctagon(grid, cx, cz, tier.y0, tier.y1, tier.rOuter, (_vx, vy) => {
+      if (vy === tier.y0 || vy === tier.y1) return pal.wallQuoin;
+      return ((vy >> 4) & 1) === 0 ? pal.wallPrimary : pal.wallSecondary;
     }, MAT_BUCKET_MATTE);
-    grid.octagonalPrism(cx, cz, tier.y0 + 1, tier.y1, tier.rInner, 0, 0);
-    grid.octagonalPrism(cx, cz, tier.y0, tier.y0, tier.rInner, pal.timberPlank, MAT_BUCKET_MATTE);
+    if (tier.hollowInner > 0) {
+      stampAshlarOctagon(grid, cx, cz, tier.y0 + 2, tier.y1 - 2, tier.hollowInner, 0, 0);
+      stampAshlarOctagon(grid, cx, cz, tier.y0, tier.y0 + 1, tier.hollowInner, pal.timberPlank, MAT_BUCKET_MATTE);
+    }
   }
 
-  for (const bandVy of [26, 39, 52]) {
-    const rBand = bandVy === 26 ? 9 : bandVy === 39 ? 8 : 7;
-    grid.octagonalPrism(cx, cz, bandVy, bandVy, rBand, pal.metalAccent, MAT_BUCKET_METAL);
-    grid.octagonalPrism(cx, cz, bandVy, bandVy, rBand - 2, pal.timberPlank, MAT_BUCKET_MATTE);
+  // Brass Compression Rings & Cornice Stringcourses
+  for (const [bandVy, rBand] of [[52, 18], [78, 16], [104, 14]]) {
+    stampAshlarOctagon(grid, cx, cz, bandVy, bandVy + 1, rBand, pal.metalAccent, MAT_BUCKET_METAL, 2);
+    stampAshlarOctagon(grid, cx, cz, bandVy, bandVy + 1, rBand - 4, pal.timberPlank, MAT_BUCKET_MATTE, 2);
   }
 
-  grid.box(12, 15, 20, 19, 22, 26, 0);
-  grid.box(11, 23, 23, 20, 23, 25, pal.wallQuoin, MAT_BUCKET_MATTE);
+  // Keeper Vestibule Arched Portal (vx = 24..39 -> 2.0m clear width >= 1.6m!) & Stone Porch Hood
+  grid.carveSteppedArch(24, 39, 40, 53, 30, 41, 45, 'x');
+  grid.box(22, 46, 46, 41, 47, 51, pal.wallQuoin, MAT_BUCKET_MATTE);
 
+  // Recessed Glowing Watch Windows up the Spiral Staircase
   const glowMat = state === PROSPERITY_STATES.RUINED ? MAT_BUCKET_MATTE : MAT_BUCKET_EMISSIVE;
   const winCol = state === PROSPERITY_STATES.RUINED ? pal.charredTimber : pal.windowGlow;
-  grid.box(23, 21, 15, 24, 23, 16, winCol, glowMat);
-  grid.box(15, 32, 7, 16, 35, 8, winCol, glowMat);
-  grid.box(8, 44, 15, 9, 47, 16, winCol, glowMat);
+  grid.sculptRecessedWindow({
+    axis: 'x', sign: 1, wallCoord: 49, uCenter: 31, yBottom: 42, width: 4, height: 6,
+    frameColor: pal.wallQuoin, glassColor: winCol, shutterColor: null, frameMat: MAT_BUCKET_MATTE, glassMat: glowMat,
+  });
+  grid.sculptRecessedWindow({
+    axis: 'z', sign: -1, wallCoord: 16, uCenter: 31, yBottom: 64, width: 4, height: 6,
+    frameColor: pal.wallQuoin, glassColor: winCol, shutterColor: null, frameMat: MAT_BUCKET_MATTE, glassMat: glowMat,
+  });
+  grid.sculptRecessedWindow({
+    axis: 'x', sign: -1, wallCoord: 18, uCenter: 31, yBottom: 88, width: 4, height: 6,
+    frameColor: pal.wallQuoin, glassColor: winCol, shutterColor: null, frameMat: MAT_BUCKET_MATTE, glassMat: glowMat,
+  });
 
-  grid.octagonalPrism(cx, cz, 53, 53, 8, pal.foundationTrim, MAT_BUCKET_MATTE);
-  grid.octagonalPrism(cx, cz, 54, 54, 9, pal.foundationTrim, MAT_BUCKET_MATTE);
-  grid.octagonalPrism(cx, cz, 55, 56, 9, pal.metalPrimary, MAT_BUCKET_METAL);
-  grid.octagonalPrism(cx, cz, 55, 56, 8, 0, 0);
+  // 3. Corbeled Watch Gallery & Wrought-Iron Parapet Railing (vy = 106..113)
+  stampAshlarOctagon(grid, cx, cz, 106, 107, 16, pal.foundationTrim, MAT_BUCKET_MATTE, 2);
+  stampAshlarOctagon(grid, cx, cz, 108, 109, 18, pal.foundationTrim, MAT_BUCKET_MATTE, 2);
+  stampAshlarOctagon(grid, cx, cz, 110, 113, 18, pal.metalPrimary, MAT_BUCKET_METAL, 2);
+  stampAshlarOctagon(grid, cx, cz, 110, 113, 16, 0, 0, 2);
 
-  for (const [mx, mz] of [
-    [10, 13], [10, 18], [21, 13], [21, 18],
-    [13, 10], [18, 10], [13, 21], [18, 21],
-  ]) {
-    grid.box(mx, 55, mz, mx, 62, mz, pal.metalAccent, MAT_BUCKET_METAL);
-  }
+  // 4. Brass-Framed Crystal-Prism Lantern Room & Stepped Copper Cupola Spire (vy = 110..139)
+  stampAshlarOctagon(grid, cx, cz, 110, 112, 10, pal.metalPrimary, MAT_BUCKET_METAL, 2);
   const beaconHex = state === PROSPERITY_STATES.RUINED ? pal.emberGlow : pal.sanctumGlow;
-  grid.octagonalPrism(cx, cz, 56, 61, 4, beaconHex, MAT_BUCKET_EMISSIVE);
-  grid.octagonalPrism(cx, cz, 54, 55, 4, pal.metalPrimary, MAT_BUCKET_METAL);
+  stampAshlarOctagon(grid, cx, cz, 113, 123, 8, beaconHex, MAT_BUCKET_EMISSIVE, 2);
+  for (const [mx, mz] of [
+    [21, 26], [21, 36], [41, 26], [41, 36],
+    [26, 21], [36, 21], [26, 41], [36, 41],
+  ]) {
+    grid.box(mx, 110, mz, mx + 1, 125, mz + 1, pal.metalAccent, MAT_BUCKET_METAL);
+  }
 
-  grid.octagonalPrism(cx, cz, 63, 63, 7, pal.roofPrimary, MAT_BUCKET_MATTE);
-  grid.octagonalPrism(cx, cz, 64, 64, 6, pal.roofSecondary, MAT_BUCKET_MATTE);
-  grid.octagonalPrism(cx, cz, 65, 65, 4, pal.roofPrimary, MAT_BUCKET_MATTE);
-  grid.octagonalPrism(cx, cz, 66, 66, 2, pal.metalAccent, MAT_BUCKET_METAL);
-  grid.box(15, 67, 15, 16, 69, 16, pal.metalAccent, MAT_BUCKET_METAL);
+  stampAshlarOctagon(grid, cx, cz, 125, 126, 14, pal.roofPrimary, MAT_BUCKET_MATTE, 2);
+  stampAshlarOctagon(grid, cx, cz, 127, 128, 11, pal.roofSecondary, MAT_BUCKET_MATTE, 2);
+  stampAshlarOctagon(grid, cx, cz, 129, 130, 8, pal.roofPrimary, MAT_BUCKET_MATTE, 2);
+  stampAshlarOctagon(grid, cx, cz, 131, 133, 4, pal.metalAccent, MAT_BUCKET_METAL, 1);
+  grid.box(31, 134, 31, 32, 139, 32, pal.metalAccent, MAT_BUCKET_METAL);
 
   applyLandmarkProsperityTouchups(grid, pal, state, 0.88);
-  grid.pruneFloatingVoxels();
+  grid.pruneFloatingVoxels('ground');
 
   return buildGreedyVoxelAssetHandle('c1_settle_landmark_octagonal_coastal_lighthouse', grid, ctx, {
     yOffset: -3.0,
@@ -315,75 +398,85 @@ function buildOctagonalCoastalLighthouse(ctx = {}) {
 }
 
 /* ============================================================================
- * 18. Twin-Tower Portcullis Barbican Gatehouse (`bounds.min.y = -3.0`, 56x52x32 @ 0.25m)
+ * 18. Twin-Tower Portcullis Barbican Gatehouse (`bounds.min.y = -3.0`, 112x104x64 @ 0.125m)
  * ========================================================================== */
 function buildTwinTowerBarbicanGatehouse(ctx = {}) {
   const polity = resolvePolityArchetype(ctx?.polityId || 'kingdom_morningstar');
   const state = normalizeProsperityState(ctx?.prosperityState || PROSPERITY_STATES.FLOURISHING);
   const pal = polity.resolveMaterialPalette(state);
 
-  const grid = new MicroVoxelGrid(56, 52, 32, 0.25);
+  const grid = new MicroVoxelGrid(112, 104, 64, 0.125);
+  const wallFn = (_vx, vy) => dressedMasonryCourse(vy, pal.wallPrimary, pal.wallSecondary, pal.wallQuoin, 16);
 
-  const wallFn = (vx, vy, vz) =>
-    ashlarCourseColor(vx, vy, vz, pal.wallPrimary, pal.wallSecondary);
-
-  // 1. Deep Anti-Sapping Ashlar Foundation Skirt & Cobble Carriageway Bed (vy = 0..12)
-  grid.box(2, 0, 3, 53, 11, 28, (vx, vy, vz) =>
-    ashlarCourseColor(vx, vy, vz, pal.foundationStone, pal.wallQuoin),
+  // 1. Deep Anti-Sapping Dressed Ashlar Foundation & Bordered Cobble Carriageway (vy = 0..24)
+  grid.box(4, 0, 6, 107, 23, 57, (_vx, vy) =>
+    dressedMasonryCourse(vy, pal.foundationStone, pal.wallQuoin, null, 12),
     MAT_BUCKET_MATTE
   );
-  grid.box(2, 12, 2, 53, 12, 29, (vx, _vy, vz) =>
-    ((((vx >> 1) + (vz >> 1)) & 1) === 0 ? pal.cobblePrimary : pal.cobbleSecondary),
-    MAT_BUCKET_MATTE
-  );
+  grid.box(4, 24, 4, 107, 24, 59, pal.cobbleSecondary, MAT_BUCKET_MATTE);
+  grid.box(38, 24, 4, 73, 24, 59, pal.cobblePrimary, MAT_BUCKET_MATTE);
 
-  // 2. Central Curtain Gatehouse Block (vx = 18..37, vz = 6..25, vy = 13..35)
-  grid.box(18, 13, 6, 37, 35, 25, wallFn, MAT_BUCKET_MATTE);
+  // 2. Central Fortified Curtain Gatehouse Block (vx = 36..75, vz = 12..51, vy = 25..70)
+  grid.box(36, 25, 12, 75, 70, 51, wallFn, MAT_BUCKET_MATTE);
 
-  // 3. Twin Flanking Octagonal-Chamfered Bastion Towers (left cx = 11, right cx = 44, vy = 0..45)
-  for (const tcx of [11, 44]) {
-    grid.octagonalPrism(tcx, 15.5, 0, 14, 10, pal.foundationStone, MAT_BUCKET_MATTE);
-    grid.octagonalPrism(tcx, 15.5, 15, 42, 9, wallFn, MAT_BUCKET_MATTE);
-    grid.octagonalPrism(tcx, 15.5, 43, 44, 10, pal.wallQuoin, MAT_BUCKET_MATTE);
-    grid.octagonalPrism(tcx, 15.5, 45, 46, 10, pal.wallQuoin, MAT_BUCKET_MATTE);
-    grid.octagonalPrism(tcx, 15.5, 44, 46, 8, pal.cobbleSecondary, MAT_BUCKET_MATTE);
-    grid.octagonalPrism(tcx, 15.5, 45, 46, 8, 0, 0);
-    grid.octagonalPrism(tcx, 15.5, 45, 46, 6, pal.roofPrimary, MAT_BUCKET_MATTE);
-    grid.octagonalPrism(tcx, 15.5, 47, 48, 4, pal.roofSecondary, MAT_BUCKET_MATTE);
-    grid.octagonalPrism(tcx, 15.5, 49, 50, 2, pal.metalAccent, MAT_BUCKET_METAL);
+  // 3. Twin Flanking Chamfered Octagonal Bastion Towers (left cx = 22, right cx = 89)
+  const glowMat = state === PROSPERITY_STATES.RUINED ? MAT_BUCKET_MATTE : MAT_BUCKET_EMISSIVE;
+  const glowCol = state === PROSPERITY_STATES.RUINED ? pal.charredTimber : pal.windowGlow;
 
-    const glowMat = state === PROSPERITY_STATES.RUINED ? MAT_BUCKET_MATTE : MAT_BUCKET_EMISSIVE;
-    const glowCol = state === PROSPERITY_STATES.RUINED ? pal.charredTimber : pal.windowGlow;
-    grid.box(tcx, 24, 24, tcx, 28, 25, glowCol, glowMat);
-    grid.box(tcx, 34, 24, tcx, 37, 25, glowCol, glowMat);
+  for (const tcx of [22, 89]) {
+    stampAshlarOctagon(grid, tcx, 31.5, 0, 29, 20, pal.foundationStone, MAT_BUCKET_MATTE, 2);
+    stampAshlarOctagon(grid, tcx, 31.5, 30, 84, 18, wallFn, MAT_BUCKET_MATTE, 2);
+    stampAshlarOctagon(grid, tcx, 31.5, 56, 57, 19, pal.foundationTrim, MAT_BUCKET_MATTE, 2);
+    stampAshlarOctagon(grid, tcx, 31.5, 85, 88, 20, pal.wallQuoin, MAT_BUCKET_MATTE, 2);
+    stampAshlarOctagon(grid, tcx, 31.5, 89, 92, 20, pal.wallQuoin, MAT_BUCKET_MATTE, 2);
+    stampAshlarOctagon(grid, tcx, 31.5, 88, 92, 16, pal.cobbleSecondary, MAT_BUCKET_MATTE, 2);
+    stampAshlarOctagon(grid, tcx, 31.5, 90, 92, 16, 0, 0, 2);
+
+    // Stepped octagonal slate spire cap & brass lightning finial
+    stampAshlarOctagon(grid, tcx, 31.5, 90, 93, 12, pal.roofPrimary, MAT_BUCKET_MATTE, 2);
+    stampAshlarOctagon(grid, tcx, 31.5, 94, 96, 8, pal.roofSecondary, MAT_BUCKET_MATTE, 2);
+    stampAshlarOctagon(grid, tcx, 31.5, 97, 99, 4, pal.roofPrimary, MAT_BUCKET_MATTE, 1);
+    grid.box(tcx, 100, 31, tcx + 1, 103, 32, pal.metalAccent, MAT_BUCKET_METAL);
+
+    // Recessed glowing tower arrow-slit windows
+    grid.box(tcx - 1, 48, 49, tcx + 1, 55, 50, glowCol, glowMat);
+    grid.box(tcx - 1, 68, 49, tcx + 1, 75, 50, glowCol, glowMat);
   }
 
-  // 4. Carve Unobstructed Vaulted Carriageway Passage (vx = 21..34 -> 3.5m clear width >= 1.6m!)
-  grid.carveSteppedArch(21, 34, 0, 31, 13, 23, 28, 'x');
+  // 4. Carve Unobstructed Vaulted Carriageway Passage (vx = 42..69 -> 3.5m clear width >= 1.6m!)
+  grid.carveSteppedArch(42, 69, 0, 63, 25, 46, 56, 'x');
+  // Outer & inner stone archivolt surround + brass keystone
+  grid.box(53, 57, 51, 58, 60, 52, pal.metalAccent, MAT_BUCKET_METAL);
+  grid.box(53, 57, 11, 58, 60, 12, pal.metalAccent, MAT_BUCKET_METAL);
 
-  // Raised Heavy Iron Portcullis Grate & Spikes in upper gate groove (vz = 22, vy = 25..31)
-  for (let px = 22; px <= 33; px += 2) {
-    grid.box(px, 25, 22, px, 31, 22, pal.metalPrimary, MAT_BUCKET_METAL);
+  // Raised Heavy Iron Portcullis Grate, Spikes & Winch Crossbeams (vz = 44, vy = 50..63)
+  for (let px = 44; px <= 67; px += 4) {
+    grid.box(px, 50, 44, px + 1, 63, 44, pal.metalPrimary, MAT_BUCKET_METAL);
   }
-  grid.box(21, 27, 22, 34, 27, 22, pal.metalPrimary, MAT_BUCKET_METAL);
-  grid.box(21, 30, 22, 34, 30, 22, pal.metalAccent, MAT_BUCKET_METAL);
+  grid.box(42, 54, 44, 69, 55, 44, pal.metalPrimary, MAT_BUCKET_METAL);
+  grid.box(42, 60, 44, 69, 61, 44, pal.metalAccent, MAT_BUCKET_METAL);
 
-  // 5. Overhanging Machicolations, Wall-Walk Parapet Merlons & Heraldic Banners
-  grid.box(19, 34, 25, 36, 35, 26, pal.foundationTrim, MAT_BUCKET_MATTE);
-  for (let mx = 19; mx <= 35; mx += 3) {
-    grid.box(mx, 36, 25, mx + 1, 38, 26, pal.wallQuoin, MAT_BUCKET_MATTE);
-    grid.box(mx, 36, 6, mx + 1, 38, 7, pal.wallQuoin, MAT_BUCKET_MATTE);
+  // 5. Overhanging Machicolations, Wall-Walk Merlons & Draped Polity Heraldic Banners
+  grid.box(38, 68, 51, 73, 70, 53, pal.foundationTrim, MAT_BUCKET_MATTE);
+  grid.box(38, 68, 10, 73, 70, 12, pal.foundationTrim, MAT_BUCKET_MATTE);
+  for (let mx = 38; mx <= 70; mx += 6) {
+    grid.box(mx, 71, 51, mx + 3, 76, 53, pal.wallQuoin, MAT_BUCKET_MATTE);
+    grid.box(mx, 71, 10, mx + 3, 76, 12, pal.wallQuoin, MAT_BUCKET_MATTE);
   }
+
   const bannerHex = pal.bannerPrimary || polity.heraldry.primaryHex;
+  const bannerSec = pal.bannerSecondary || polity.heraldry.secondaryHex;
   const emblemHex = pal.bannerEmblem || polity.heraldry.emblemHex;
-  for (const bx of [19, 35]) {
-    grid.box(bx, 22, 26, bx + 1, 31, 26, bannerHex, MAT_BUCKET_MATTE);
-    grid.box(bx, 26, 26, bx + 1, 27, 26, emblemHex, MAT_BUCKET_METAL);
-    grid.box(bx, 32, 26, bx + 1, 32, 26, pal.metalAccent, MAT_BUCKET_METAL);
+  for (const bx of [37, 71]) {
+    grid.box(bx, 44, 52, bx + 3, 63, 52, bannerHex, MAT_BUCKET_MATTE);
+    grid.box(bx, 44, 52, bx, 63, 52, bannerSec, MAT_BUCKET_MATTE);
+    grid.box(bx + 3, 44, 52, bx + 3, 63, 52, bannerSec, MAT_BUCKET_MATTE);
+    grid.box(bx + 1, 52, 53, bx + 2, 56, 53, emblemHex, MAT_BUCKET_METAL);
+    grid.box(bx - 1, 64, 52, bx + 4, 64, 52, pal.metalAccent, MAT_BUCKET_METAL);
   }
 
-  applyLandmarkProsperityTouchups(grid, pal, state, 0.80);
-  grid.pruneFloatingVoxels();
+  applyLandmarkProsperityTouchups(grid, pal, state, 0.82);
+  grid.pruneFloatingVoxels('ground');
 
   return buildGreedyVoxelAssetHandle('c1_settle_landmark_twin_tower_barbican_gatehouse', grid, ctx, {
     yOffset: -3.0,
@@ -392,71 +485,88 @@ function buildTwinTowerBarbicanGatehouse(ctx = {}) {
 }
 
 /* ============================================================================
- * 19. Roadside Six-Column Wayfarer Pavilion & Signpost Stele (`bounds.min.y = -2.5`, 32x32x28 @ 0.25m)
+ * 19. Roadside Six-Column Wayfarer Pavilion & Signpost Stele (`bounds.min.y = -2.5`, 64x64x56 @ 0.125m)
  * ========================================================================== */
 function buildRoadsideWayfarerPavilion(ctx = {}) {
   const polity = resolvePolityArchetype(ctx?.polityId || 'concord_emerald_bough');
   const state = normalizeProsperityState(ctx?.prosperityState || PROSPERITY_STATES.FLOURISHING);
   const pal = polity.resolveMaterialPalette(state);
 
-  const grid = new MicroVoxelGrid(32, 32, 28, 0.25);
+  const grid = new MicroVoxelGrid(64, 64, 56, 0.125);
 
-  grid.box(2, 0, 4, 29, 9, 23, (vx, vy, vz) =>
-    ashlarCourseColor(vx, vy, vz, pal.foundationStone, pal.cobbleSecondary),
+  // 1. Submerged Retaining Masonry Base & Cobbled Roadside Shoulder (vy = 0..20 -> y = -2.5..0.125m)
+  grid.box(4, 0, 8, 59, 19, 47, (_vx, vy) =>
+    dressedMasonryCourse(vy, pal.foundationStone, pal.cobbleSecondary, pal.wallQuoin, 5),
     MAT_BUCKET_MATTE
   );
+  grid.box(4, 20, 8, 59, 20, 47, pal.cobbleSecondary, MAT_BUCKET_MATTE);
 
-  grid.box(2, 10, 4, 29, 10, 23, pal.cobbleSecondary, MAT_BUCKET_MATTE);
-  grid.box(3, 11, 5, 21, 12, 22, pal.foundationTrim, MAT_BUCKET_MATTE);
-  grid.box(4, 12, 6, 20, 12, 21, (vx, _vy, vz) =>
-    ((((vx >> 1) + (vz >> 1)) & 1) === 0 ? pal.cobblePrimary : pal.cobbleSecondary),
-    MAT_BUCKET_MATTE
-  );
-  grid.box(8, 11, 23, 16, 11, 24, pal.foundationTrim, MAT_BUCKET_MATTE);
-  grid.box(8, 11, 3, 16, 11, 4, pal.foundationTrim, MAT_BUCKET_MATTE);
+  // 2. Raised Pavilion Stone Terrace & North/South Approach Steps (vx = 6..43, vz = 10..45, vy = 21..24)
+  grid.box(6, 21, 10, 43, 24, 45, pal.foundationTrim, MAT_BUCKET_MATTE);
+  grid.box(8, 24, 12, 41, 24, 43, pal.cobblePrimary, MAT_BUCKET_MATTE);
+  grid.box(16, 21, 46, 33, 22, 49, pal.foundationTrim, MAT_BUCKET_MATTE);
+  grid.box(16, 21, 6, 33, 22, 9, pal.foundationTrim, MAT_BUCKET_MATTE);
 
+  // 3. Six Carved Stone Plinths, Timber Pillars & Upper Bracket Ring Beam (vy = 25..45)
   const sixColumns = [
-    [5, 8],
-    [12, 6],
-    [19, 8],
-    [5, 19],
-    [12, 21],
-    [19, 19],
+    [10, 15],
+    [24, 12],
+    [38, 15],
+    [10, 38],
+    [24, 41],
+    [38, 38],
   ];
   for (const [px, pz] of sixColumns) {
-    grid.box(px, 13, pz, px + 1, 14, pz + 1, pal.wallQuoin, MAT_BUCKET_MATTE);
-    grid.box(px, 15, pz, px + 1, 22, pz + 1, pal.timberFrame, MAT_BUCKET_MATTE);
+    grid.box(px - 1, 25, pz - 1, px + 2, 27, pz + 2, pal.wallQuoin, MAT_BUCKET_MATTE);
+    grid.box(px, 28, pz, px + 1, 44, pz + 1, pal.timberFrame, MAT_BUCKET_MATTE);
+    grid.box(px - 1, 42, pz - 1, px + 2, 43, pz + 2, pal.timberPlank, MAT_BUCKET_MATTE);
   }
 
-  grid.box(5, 13, 10, 6, 14, 17, pal.wallPrimary, MAT_BUCKET_MATTE);
-  grid.box(18, 13, 10, 19, 14, 17, pal.wallPrimary, MAT_BUCKET_MATTE);
+  // Carved stone traveler benches & central octagonal tea table
+  grid.box(10, 25, 20, 13, 28, 35, pal.wallPrimary, MAT_BUCKET_MATTE);
+  grid.box(36, 25, 20, 39, 28, 35, pal.wallPrimary, MAT_BUCKET_MATTE);
+  grid.box(22, 25, 25, 27, 29, 30, pal.wallQuoin, MAT_BUCKET_MATTE);
+  grid.box(21, 29, 24, 28, 29, 31, pal.foundationTrim, MAT_BUCKET_MATTE);
 
-  grid.box(4, 22, 6, 20, 22, 21, pal.timberFrame, MAT_BUCKET_MATTE);
-  grid.set(12, 21, 13, pal.metalAccent, MAT_BUCKET_METAL);
+  // Ceiling Tie-Beams & Suspended Brass Wayfarer Lantern
+  grid.box(8, 44, 12, 41, 45, 43, pal.timberFrame, MAT_BUCKET_MATTE);
+  grid.clearBox(12, 44, 16, 37, 44, 39);
+  grid.box(24, 42, 27, 25, 44, 28, pal.metalAccent, MAT_BUCKET_METAL);
   if (state !== PROSPERITY_STATES.RUINED) {
-    grid.set(12, 20, 13, pal.windowGlow, MAT_BUCKET_EMISSIVE);
+    grid.box(24, 39, 27, 25, 41, 28, pal.windowGlow, MAT_BUCKET_EMISSIVE);
   }
 
-  for (let step = 0; step <= 6; step += 1) {
-    const vy = 23 + step;
+  // 4. Double-Eave Overhanging Stepped Hipped Roof & Lotus Brass Finial (vy = 45..62)
+  for (let step = 0; step <= 5; step += 1) {
+    const vy = 46 + step;
     const col = (step & 1) === 0 ? pal.roofPrimary : pal.roofSecondary;
-    grid.box(2 + step, vy, 4 + step, 22 - step, vy, 23 - step, col, MAT_BUCKET_MATTE);
+    grid.box(4 + step * 2, vy, 8 + step * 2, 45 - step * 2, vy, 47 - step * 2, col, MAT_BUCKET_MATTE);
   }
-  grid.box(11, 30, 13, 13, 31, 14, pal.metalAccent, MAT_BUCKET_METAL);
+  // Upper clerestory neck & upper eave tier
+  grid.box(15, 52, 19, 34, 53, 36, pal.timberFrame, MAT_BUCKET_MATTE);
+  for (let step = 0; step <= 6; step += 1) {
+    const vy = 54 + step;
+    const col = (step & 1) === 0 ? pal.roofPrimary : pal.roofSecondary;
+    grid.box(13 + step, vy, 17 + step, 36 - step, vy, 38 - step, col, MAT_BUCKET_MATTE);
+  }
+  grid.box(23, 61, 26, 26, 63, 29, pal.metalAccent, MAT_BUCKET_METAL);
 
-  grid.box(24, 11, 11, 29, 12, 16, pal.foundationTrim, MAT_BUCKET_MATTE);
-  grid.box(25, 13, 12, 28, 22, 15, pal.wallPrimary, MAT_BUCKET_MATTE);
-  grid.box(26, 16, 15, 27, 19, 15, pal.metalAccent, MAT_BUCKET_METAL);
-  grid.box(26, 23, 13, 27, 26, 14, pal.timberFrame, MAT_BUCKET_MATTE);
-  grid.box(26, 25, 15, 26, 25, 19, pal.timberPlank, MAT_BUCKET_MATTE);
-  grid.box(27, 24, 13, 30, 24, 13, pal.timberPlank, MAT_BUCKET_MATTE);
+  // 5. Flanking Granite Highway Milestone Stele & Directional Signpost Mast (vx = 48..60)
+  grid.box(48, 21, 22, 58, 24, 33, pal.foundationTrim, MAT_BUCKET_MATTE);
+  grid.box(50, 25, 24, 56, 44, 31, pal.wallPrimary, MAT_BUCKET_MATTE);
+  grid.box(49, 44, 23, 57, 45, 32, pal.wallQuoin, MAT_BUCKET_MATTE);
+  grid.box(51, 31, 31, 55, 38, 32, pal.metalAccent, MAT_BUCKET_METAL);
+
+  grid.box(52, 46, 26, 54, 54, 28, pal.timberFrame, MAT_BUCKET_MATTE);
+  grid.box(52, 50, 29, 53, 52, 39, pal.timberPlank, MAT_BUCKET_MATTE);
+  grid.box(55, 48, 26, 61, 50, 27, pal.timberPlank, MAT_BUCKET_MATTE);
   if (state !== PROSPERITY_STATES.RUINED) {
-    grid.set(26, 23, 18, pal.windowGlow, MAT_BUCKET_EMISSIVE);
-    grid.set(26, 24, 18, pal.metalPrimary, MAT_BUCKET_METAL);
+    grid.box(52, 46, 37, 53, 48, 38, pal.windowGlow, MAT_BUCKET_EMISSIVE);
+    grid.box(52, 49, 37, 53, 49, 38, pal.metalPrimary, MAT_BUCKET_METAL);
   }
 
-  applyLandmarkProsperityTouchups(grid, pal, state, 0.82);
-  grid.pruneFloatingVoxels();
+  applyLandmarkProsperityTouchups(grid, pal, state, 0.84);
+  grid.pruneFloatingVoxels('ground');
 
   return buildGreedyVoxelAssetHandle('c1_settle_landmark_roadside_wayfarer_pavilion', grid, ctx, {
     yOffset: -2.5,
@@ -465,62 +575,71 @@ function buildRoadsideWayfarerPavilion(ctx = {}) {
 }
 
 /* ============================================================================
- * 20. Stepped Civic Plaza Fountain & Obelisk (`bounds.min.y = -2.75`, 36x46x36 @ 0.25m)
+ * 20. Stepped Civic Plaza Fountain & Obelisk (`bounds.min.y = -2.75`, 72x92x72 @ 0.125m)
  * ========================================================================== */
 function buildSteppedPlazaFountainObelisk(ctx = {}) {
   const polity = resolvePolityArchetype(ctx?.polityId || 'kingdom_morningstar');
   const state = normalizeProsperityState(ctx?.prosperityState || PROSPERITY_STATES.FLOURISHING);
   const pal = polity.resolveMaterialPalette(state);
 
-  const grid = new MicroVoxelGrid(36, 46, 36, 0.25);
-  const cx = 17.5;
-  const cz = 17.5;
+  const grid = new MicroVoxelGrid(72, 92, 72, 0.125);
+  const cx = 35.5;
+  const cz = 35.5;
 
-  grid.octagonalPrism(cx, cz, 0, 10, 16, (vx, vy, vz) =>
-    ashlarCourseColor(vx, vy, vz, pal.foundationStone, pal.cobbleSecondary),
-    MAT_BUCKET_MATTE
+  // 1. Submerged Octagonal Cistern Masonry Foundation & 2-Step Plaza Podium (vy = 0..27 -> y = -2.75..+0.75m)
+  stampAshlarOctagon(grid, cx, cz, 0, 21, 32, (_vx, vy) =>
+    dressedMasonryCourse(vy, pal.foundationStone, pal.cobbleSecondary, null, 6),
+    MAT_BUCKET_MATTE, 2
   );
+  stampAshlarOctagon(grid, cx, cz, 22, 23, 32, pal.foundationTrim, MAT_BUCKET_MATTE, 2);
+  stampAshlarOctagon(grid, cx, cz, 24, 27, 28, pal.cobblePrimary, MAT_BUCKET_MATTE, 2);
+  stampAshlarOctagon(grid, cx, cz, 27, 27, 24, pal.cobbleSecondary, MAT_BUCKET_MATTE, 2);
 
-  grid.octagonalPrism(cx, cz, 11, 11, 16, pal.foundationTrim, MAT_BUCKET_MATTE);
-  grid.octagonalPrism(cx, cz, 12, 13, 14, (vx, _vy, vz) =>
-    ((((vx >> 1) + (vz >> 1)) & 1) === 0 ? pal.cobblePrimary : pal.cobbleSecondary),
-    MAT_BUCKET_MATTE
-  );
+  // 2. Carved Octagonal Fountain Basin & Luminous Spring-Water Pool (vy = 28..33)
+  stampAshlarOctagon(grid, cx, cz, 28, 32, 20, pal.wallPrimary, MAT_BUCKET_MATTE, 2);
+  stampAshlarOctagon(grid, cx, cz, 33, 33, 21, pal.foundationTrim, MAT_BUCKET_MATTE, 2);
+  stampAshlarOctagon(grid, cx, cz, 30, 33, 16, 0, 0, 2);
 
-  grid.octagonalPrism(cx, cz, 14, 16, 10, pal.wallPrimary, MAT_BUCKET_MATTE);
-  grid.octagonalPrism(cx, cz, 16, 16, 10, pal.foundationTrim, MAT_BUCKET_MATTE);
-  grid.octagonalPrism(cx, cz, 15, 16, 8, 0, 0);
   const waterCol =
     state === PROSPERITY_STATES.RUINED
       ? pal.eerieGlow
       : (pal.fountainGlow || 0x4fd1e8);
   const waterMat = state === PROSPERITY_STATES.WEATHERED ? MAT_BUCKET_MATTE : MAT_BUCKET_EMISSIVE;
-  grid.octagonalPrism(cx, cz, 15, 15, 8, waterCol, waterMat);
+  stampAshlarOctagon(grid, cx, cz, 30, 31, 16, waterCol, waterMat, 2);
 
-  grid.box(14, 14, 14, 21, 20, 21, pal.wallQuoin, MAT_BUCKET_MATTE);
-  grid.box(13, 20, 13, 22, 21, 22, pal.foundationTrim, MAT_BUCKET_MATTE);
-  for (const [sx, sz, wx, wz] of [
-    [17, 22, 17, 23],
-    [17, 13, 17, 12],
-    [22, 17, 23, 17],
-    [13, 17, 12, 17],
+  // 3. Central Fountain Pedestal, Four Bronze Beast-Head Spouts & Cascading Water Jets (vy = 28..43)
+  grid.box(28, 28, 28, 43, 40, 43, pal.wallQuoin, MAT_BUCKET_MATTE);
+  grid.box(26, 40, 26, 45, 42, 45, pal.foundationTrim, MAT_BUCKET_MATTE);
+  grid.box(28, 43, 28, 43, 43, 43, waterCol, waterMat);
+
+  for (const [sx0, sx1, sz0, sz1, wx0, wx1, wz0, wz1] of [
+    [34, 37, 44, 46, 35, 36, 47, 48],
+    [34, 37, 25, 27, 35, 36, 23, 24],
+    [44, 46, 34, 37, 47, 48, 35, 36],
+    [25, 27, 34, 37, 23, 24, 35, 36],
   ]) {
-    grid.box(sx, 18, sz, sx + 1, 18, sz, pal.metalAccent, MAT_BUCKET_METAL);
+    grid.box(sx0, 36, sz0, sx1, 38, sz1, pal.metalAccent, MAT_BUCKET_METAL);
     if (state !== PROSPERITY_STATES.RUINED) {
-      grid.box(wx, 16, wz, wx, 18, wz, waterCol, waterMat);
+      grid.box(wx0, 32, wz0, wx1, 37, wz1, waterCol, waterMat);
     }
   }
 
-  grid.box(15, 22, 15, 20, 30, 20, pal.wallPrimary, MAT_BUCKET_MATTE);
-  grid.box(15, 26, 15, 20, 26, 20, pal.metalAccent, MAT_BUCKET_METAL);
-  grid.box(16, 31, 16, 19, 39, 19, pal.wallSecondary, MAT_BUCKET_MATTE);
-  grid.box(16, 35, 16, 19, 35, 19, pal.metalAccent, MAT_BUCKET_METAL);
-  grid.box(16, 40, 16, 19, 41, 19, pal.metalAccent, MAT_BUCKET_METAL);
-  grid.box(17, 42, 17, 18, 43, 18, pal.metalAccent, MAT_BUCKET_METAL);
-  grid.box(17, 44, 17, 18, 45, 18, pal.sanctumGlow, MAT_BUCKET_EMISSIVE);
+  // 4. Tapered 3-Stage Sundial Charter Obelisk, Bronze Rings & Glowing Apex Crystal (vy = 44..91)
+  grid.box(30, 44, 30, 41, 60, 41, pal.wallPrimary, MAT_BUCKET_MATTE);
+  grid.box(33, 48, 41, 38, 56, 42, pal.metalAccent, MAT_BUCKET_METAL);
+  grid.box(33, 48, 29, 38, 56, 30, pal.metalAccent, MAT_BUCKET_METAL);
+  grid.box(29, 60, 29, 42, 61, 42, pal.metalAccent, MAT_BUCKET_METAL);
 
-  applyLandmarkProsperityTouchups(grid, pal, state, 0.85);
-  grid.pruneFloatingVoxels();
+  grid.box(31, 62, 31, 40, 75, 40, pal.wallSecondary, MAT_BUCKET_MATTE);
+  grid.box(31, 70, 31, 40, 71, 40, pal.metalAccent, MAT_BUCKET_METAL);
+
+  grid.box(32, 76, 32, 39, 83, 39, pal.wallPrimary, MAT_BUCKET_MATTE);
+  grid.box(32, 84, 32, 39, 85, 39, pal.metalAccent, MAT_BUCKET_METAL);
+  grid.box(33, 86, 33, 38, 87, 38, pal.metalAccent, MAT_BUCKET_METAL);
+  grid.box(34, 88, 34, 37, 91, 37, pal.sanctumGlow, MAT_BUCKET_EMISSIVE);
+
+  applyLandmarkProsperityTouchups(grid, pal, state, 0.86);
+  grid.pruneFloatingVoxels('ground');
 
   return buildGreedyVoxelAssetHandle('c1_settle_landmark_stepped_plaza_fountain_obelisk', grid, ctx, {
     yOffset: -2.75,
@@ -959,9 +1078,9 @@ export const LANDMARK_ENTRIES = Object.freeze(
         category: 'building',
         geometryMode: 'greedy_micro_voxel',
         maxPrimitives: 320,
-        declaredPrimitives: 240,
+        declaredPrimitives: 280,
         maxVertices: 24000,
-        declaredVertices: 16000,
+        declaredVertices: 17600,
         maxDrawCalls: 6,
         declaredDrawCalls: 3,
         sharedMaterialKeys: [
@@ -970,7 +1089,7 @@ export const LANDMARK_ENTRIES = Object.freeze(
           'mat_c1_settle_emissive',
         ],
         instanced: false,
-        voxelSizeMeters: 0.25,
+        voxelSizeMeters: 0.125,
         usesSmoothPrimitives: false,
         geometryPrimitives: ['greedy_voxel_quads', 'stepped_micro_voxel_boxes'],
       },
@@ -1002,7 +1121,7 @@ export const LANDMARK_ENTRIES = Object.freeze(
           tags: [...spec.tags],
           icon: `icon_${spec.id}`,
           buildingRole: spec.buildingRole,
-          voxelSize: 0.25,
+          voxelSize: 0.125,
           stories: spec.stories,
           landmarkKind: spec.landmarkKind,
           submergedDepthM: Math.abs(spec.bounds.min.y),

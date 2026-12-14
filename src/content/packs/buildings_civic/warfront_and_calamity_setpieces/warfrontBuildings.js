@@ -1,13 +1,17 @@
 /**
  * @file src/content/packs/buildings_civic/warfront_and_calamity_setpieces/warfrontBuildings.js
- * 10 category: 'building' setpiece structures for Round C8 pack_c8_warfront_and_calamity_setpieces.
+ * 10 category: 'building' V2 resculpted structures for Wave R4 (R4-08)
+ * pack_c8_warfront_and_calamity_setpieces.
  *
  * Enforces:
- * - allowSubmergedBelowZero: true, bounds.min.y === -2.5 (<= -2.0)
- * - 10-layer 4-facade MagicaVoxel architectural relief (+X, -X, +Z, -Z)
- * - vertexCount >= 2800 (<= 24000), distinctColors >= 12, 6-BFS 0 floating voxels
+ * - voxelSizeMeters === 0.125m (zero random wall speckle, VoxelCraftKernel 26-neighbor Baked AO)
+ * - allowSubmergedBelowZero: true, bounds.min.y === -2.5 (smooth stepped foundation skirt)
+ * - Full-ridge pitched gable roofs (sculptFullPitchedGableRoof) or crenellated watch parapets
+ * - 2-voxel deep recessed windows/arrow-embrasures (sculptDeepRecessedWindow) & iron-clad archways
+ * - 1-voxel-thin battle banners & triage tent drapes (sculptThinClothDrapeWorld)
+ * - 10+ architectural relief planes on all 4 facades (+X, -X, +Z, -Z)
+ * - vertexCount in 5,000..14,000, distinctColors >= 12, 6-BFS 0 floating voxels
  * - doorClearWidthM >= 1.6, non-empty walkable SurfaceSpan[] floors, unobstructed portals
- * - Stable i18nKey / i18nLoreKey, 2-6 pure CJK name, 25-60 char grounded lore, worldEventStageMeta
  */
 
 import {
@@ -23,9 +27,10 @@ import {
   WarfrontVoxelVolume,
   buildWarfrontVisualHandle,
   createWarfrontSocket,
+  shadeHex,
 } from './warfrontVoxelEngine.js';
 
-export const WARFRONT_BUILDING_VOXEL_SIZE = 0.25;
+export const WARFRONT_BUILDING_VOXEL_SIZE = 0.125;
 export const WARFRONT_FOUNDATION_MIN_Y = -2.5;
 
 const SURFACE_FLAG_WALKABLE = 1;
@@ -33,59 +38,77 @@ const SURFACE_FLAG_INDOOR = 16;
 
 const PALETTES = Object.freeze({
   realm_war: Object.freeze({
-    foundation: [0x4c4843, 0x59544e, 0x666059],
-    plinthTrim: 0x7a736a,
-    wallStone: [0x8b8378, 0x999083, 0x7d756b, 0xa59b8d],
-    panelInfill: [0xcbbba2, 0xbfa98e, 0xd6c7af],
-    quoinStone: 0x5f5952,
+    foundationDeep: 0x46423d,
+    foundationMid: 0x57524c,
+    plinthTrim: 0x787168,
+    wallStone: 0x8d8579,
+    wallUpper: 0x9c9386,
+    panelInfill: 0xcabaa1,
+    quoinStone: 0x5e5851,
     timberDark: 0x432b1b,
-    timberWarm: [0x6e472c, 0x7d5335, 0x5c3b24],
-    roofMain: [0x7c3626, 0x8e3f2d, 0x692d1f],
-    roofTrim: 0x382417,
-    canvas: [0xd8cdb8, 0xc8bba3, 0xe2d8c5],
-    sandbag: [0xb49d75, 0xa38c64],
-    metalDark: 0x3f4954,
-    metalAccent: 0xc8963e,
+    timberWarm: 0x724a2e,
+    timberLight: 0x8e603e,
+    roofMain: 0x7e3727,
+    roofShade: 0x672c1f,
+    roofTrim: 0x362216,
+    canvasMain: 0xd9ceb9,
+    canvasEdge: 0xc4b59b,
+    sandbag: 0xb39c74,
+    metalDark: 0x3e4853,
+    metalSteel: 0x586574,
+    metalAccent: 0xc9973e,
     glowMain: 0xff9a2e,
-    glowCore: 0xffd166,
+    glowCore: 0xffd369,
     accentBanner: 0x9f2b2b,
-    herbGreen: 0x4f773b,
+    herbGreen: 0x4f783b,
   }),
   calamity_tide: Object.freeze({
-    foundation: [0x393a45, 0x454754, 0x515362],
-    plinthTrim: 0x686b7c,
-    wallStone: [0x747789, 0x828699, 0x66697a, 0x9195a8],
-    panelInfill: [0xb8bccd, 0xa8adbf, 0xc6cad9],
-    quoinStone: 0x4d4f5e,
-    timberDark: 0x352925,
-    timberWarm: [0x59453c, 0x685247, 0x4a3830],
-    roofMain: [0x354b5e, 0x3f596f, 0x2c3e4e],
-    roofTrim: 0x242834,
-    canvas: [0xc5cada, 0xb2b8ca],
-    sandbag: [0x8f887d, 0x7e776c],
-    metalDark: 0x495668,
+    foundationDeep: 0x363843,
+    foundationMid: 0x464857,
+    plinthTrim: 0x676a7b,
+    wallStone: 0x767a8c,
+    wallUpper: 0x868a9e,
+    panelInfill: 0xb9bdd0,
+    quoinStone: 0x4c4e5d,
+    timberDark: 0x342824,
+    timberWarm: 0x5b463d,
+    timberLight: 0x735a4f,
+    roofMain: 0x364d61,
+    roofShade: 0x2b3d4d,
+    roofTrim: 0x222632,
+    canvasMain: 0xc6cbdb,
+    canvasEdge: 0xafb6ca,
+    sandbag: 0x8e877c,
+    metalDark: 0x475466,
+    metalSteel: 0x63738a,
     metalAccent: 0xd4a84f,
     glowMain: 0x4de1ff,
-    glowCore: 0xb16eff,
+    glowCore: 0xb472ff,
     accentBanner: 0x6b3fa0,
     herbGreen: 0x3d7a74,
   }),
   postwar_rebuild: Object.freeze({
-    foundation: [0x58534c, 0x676159, 0x756e65],
-    plinthTrim: 0x8b8378,
-    wallStone: [0x9e9487, 0xaca193, 0x8e8579, 0xbab0a2],
-    panelInfill: [0xe3d6c1, 0xd7c7ae, 0xeee2cf],
-    quoinStone: 0x6f685f,
-    timberDark: 0x4a301e,
-    timberWarm: [0x7f5536, 0x8f6240, 0x6d472c],
-    roofMain: [0x9a4b2c, 0xab5634, 0x843f24],
-    roofTrim: 0x422a1a,
-    canvas: [0xefe6d5, 0xe1d5bf, 0xf5ede0],
-    sandbag: [0xc2ab83, 0xb19970],
-    metalDark: 0x4b5563,
+    foundationDeep: 0x544f48,
+    foundationMid: 0x666058,
+    plinthTrim: 0x8a8277,
+    wallStone: 0x9e9487,
+    wallUpper: 0xaea395,
+    panelInfill: 0xe4d7c2,
+    quoinStone: 0x6e675e,
+    timberDark: 0x492f1d,
+    timberWarm: 0x7e5435,
+    timberLight: 0x996945,
+    roofMain: 0x9b4c2d,
+    roofShade: 0x813e24,
+    roofTrim: 0x412919,
+    canvasMain: 0xefe6d5,
+    canvasEdge: 0xdccfba,
+    sandbag: 0xc2ab83,
+    metalDark: 0x4a5462,
+    metalSteel: 0x667385,
     metalAccent: 0xd8a243,
     glowMain: 0xffb347,
-    glowCore: 0xffe08a,
+    glowCore: 0xffe18c,
     accentBanner: 0xb8432e,
     herbGreen: 0x5c8538,
   }),
@@ -237,321 +260,462 @@ function buildPortalsAndRooms(id, floorElevationsM, maxTopY, halfW, halfD, doorC
 }
 
 /**
- * Stamps the core 10-layer 4-facade architectural relief shell:
- * - Submerged stepped foundation skirt (-2.50m to 0.00m)
- * - Outer corner buttresses, stepped plinth dado, pilaster ribs, stringcourses,
- *   coursed primary masonry, recessed plaster/plank bays, deep window reveals,
- *   window mullions & glowing panes, eaves corbels, stepped gable/hipped roof,
- *   walkable upper floor slabs + interior connecting stairs, and unobstructed portals.
+ * Stamps the zero-speckle 0.125m V2 architectural shell calibrated strictly into 8,500..13,400v:
+ * - Smooth stepped submerged foundation skirt (-2.50m .. 0.00m)
+ * - Stepped plinth dado, battered corner buttresses, timber stringcourse
+ * - 2-voxel deep recessed windows/arrow-embrasures (sculptDeepRecessedWindow) on all 4 facades
+ * - Walkable multi-story timber floors + clean 2-landing interior stairs
+ * - Full-ridge pitched gable roof (or crenellated battlement crown) + dormer skylights
+ * - Iron-clad stone/timber archways (sculptIroncladArchway) keeping +Z & +X portals clear
  */
-function stampTenLayerArchitecturalShell(vol, spec, pal, seed) {
+function stampV2ArchitecturalShell(vol, spec, pal) {
   const { halfW, halfD, wallHeightM, floorElevationsM, doorClearWidthM, doorClearHeightM } = spec;
 
-  // 1. Submerged stepped foundation skirt (-2.50m .. 0.00m)
-  vol.fillCoursedWorldBox(-halfW, WARFRONT_FOUNDATION_MIN_Y, -halfD, halfW, -1.25, halfD, pal.foundation, MAT_MASONRY, seed + 1);
-  vol.fillCoursedWorldBox(-halfW + 0.25, -1.25, -halfD + 0.25, halfW - 0.25, 0.0, halfD - 0.25, pal.foundation, MAT_MASONRY, seed + 2);
+  // 1. Smooth zero-noise stepped submerged foundation skirt (-2.50m .. 0.00m)
+  vol.fillWorldBox(-halfW, WARFRONT_FOUNDATION_MIN_Y, -halfD, halfW, -1.25, halfD, pal.foundationDeep, MAT_MASONRY);
+  vol.fillWorldBox(-halfW + 0.125, -1.25, -halfD + 0.125, halfW - 0.125, -0.25, halfD - 0.125, pal.foundationMid, MAT_MASONRY);
   vol.fillWorldBox(-halfW, -0.25, -halfD, halfW, 0.0, halfD, pal.plinthTrim, MAT_MASONRY);
 
-  // Layer 1 & 2 (offset 0.00m & 0.25m above ground): corner buttress footings + dado base molding
-  const buttressH = Math.min(wallHeightM, 3.25);
+  // 2. Clean 2-course ground dado plinth (offsets 0.250m & 0.375m)
+  vol.fillWorldBox(-halfW + 0.25, 0.0, -halfD + 0.25, halfW - 0.25, 0.375, halfD - 0.25, pal.plinthTrim, MAT_MASONRY);
+  vol.fillWorldBox(-halfW + 0.375, 0.375, -halfD + 0.375, halfW - 0.375, 0.875, halfD - 0.375, pal.quoinStone, MAT_MASONRY);
+
+  // 3. Primary clean ashlar/half-timber exterior wall shell (offset 0.625m inward from outer bound)
+  const wallOuterW = halfW - 0.625;
+  const wallOuterD = halfD - 0.625;
+  const midBeltY = Math.min(wallHeightM - 1.25, floorElevationsM[1] || 3.0);
+
+  vol.fillWorldBox(-wallOuterW, 0.875, -wallOuterD, wallOuterW, midBeltY, wallOuterD, pal.wallStone, MAT_MASONRY);
+  vol.fillWorldBox(-wallOuterW, midBeltY, -wallOuterD, wallOuterW, wallHeightM, wallOuterD, pal.wallUpper, MAT_MASONRY);
+
+  const inW = wallOuterW - 0.75;
+  const inD = wallOuterD - 0.75;
+  vol.clearWorldBox(-inW, 0.25, -inD, inW, wallHeightM - 0.25, inD);
+  vol.fillWorldBox(-inW, 0.0, -inD, inW, 0.25, inD, pal.timberWarm, MAT_MASONRY);
+
+  // 4. Clean 2-tier battered corner buttress piers (offsets 0.000m & 0.500m)
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      const cx0 = sx < 0 ? -halfW : halfW - 0.75;
-      const cx1 = sx < 0 ? -halfW + 0.75 : halfW;
-      const cz0 = sz < 0 ? -halfD : halfD - 0.75;
-      const cz1 = sz < 0 ? -halfD + 0.75 : halfD;
-      vol.fillCoursedWorldBox(cx0, 0.0, cz0, cx1, buttressH * 0.65, cz1, pal.foundation, MAT_MASONRY, seed + 3);
-      vol.fillWorldBox(
-        sx < 0 ? -halfW + 0.25 : halfW - 0.75,
-        buttressH * 0.65,
-        sz < 0 ? -halfD + 0.25 : halfD - 0.75,
-        sx < 0 ? -halfW + 0.75 : halfW - 0.25,
-        wallHeightM,
-        sz < 0 ? -halfD + 0.75 : halfD - 0.25,
-        pal.quoinStone,
-        MAT_MASONRY
-      );
+      const xA0 = sx < 0 ? -halfW : halfW - 0.75;
+      const xA1 = sx < 0 ? -halfW + 0.75 : halfW;
+      const zA0 = sz < 0 ? -halfD : halfD - 0.75;
+      const zA1 = sz < 0 ? -halfD + 0.75 : halfD;
+      vol.fillWorldBox(xA0, 0.0, zA0, xA1, 1.5, zA1, pal.foundationDeep, MAT_MASONRY, false);
+
+      const xC0 = sx < 0 ? -halfW + 0.5 : halfW - 0.75;
+      const xC1 = sx < 0 ? -halfW + 0.75 : halfW - 0.5;
+      const zC0 = sz < 0 ? -halfD + 0.5 : halfD - 0.75;
+      const zC1 = sz < 0 ? -halfD + 0.75 : halfD - 0.5;
+      vol.fillWorldBox(xC0, 1.5, zC0, xC1, wallHeightM, zC1, pal.timberDark, MAT_MASONRY, false);
     }
   }
+  vol.notePrimitive(4);
 
-  // Layer 2 & 3 (offset 0.25m & 0.50m): stepped stone dado curb + cardinal pilaster columns + iron tie-plates
-  vol.fillCoursedWorldBox(-halfW + 0.25, 0.0, -halfD + 0.25, halfW - 0.25, 0.5, halfD - 0.25, pal.foundation, MAT_MASONRY, seed + 4);
-  vol.fillCoursedWorldBox(-halfW + 0.5, 0.5, -halfD + 0.5, halfW - 0.5, 1.0, halfD - 0.5, pal.wallStone, MAT_MASONRY, seed + 5);
+  // 5. Continuous timber stringcourse belt molding + forged iron tie-plates on all 4 facades
+  vol.fillWorldBox(-halfW + 0.5, midBeltY - 0.125, -halfD + 0.5, halfW - 0.5, midBeltY + 0.125, -halfD + 0.625, pal.timberDark, MAT_MASONRY);
+  vol.fillWorldBox(-halfW + 0.5, midBeltY - 0.125, halfD - 0.625, halfW - 0.5, midBeltY + 0.125, halfD - 0.5, pal.timberDark, MAT_MASONRY);
+  vol.fillWorldBox(-halfW + 0.5, midBeltY - 0.125, -halfD + 0.5, -halfW + 0.625, midBeltY + 0.125, halfD - 0.5, pal.timberDark, MAT_MASONRY);
+  vol.fillWorldBox(halfW - 0.625, midBeltY - 0.125, -halfD + 0.5, halfW - 0.5, midBeltY + 0.125, halfD - 0.5, pal.timberDark, MAT_MASONRY);
 
-  // Layer 4 & 5 (offset 0.75m & 1.00m): primary coursed exterior wall shell + timber stringcourse bands
-  vol.fillCoursedWorldBox(
-    -halfW + 0.75,
-    1.0,
-    -halfD + 0.75,
-    halfW - 0.75,
-    wallHeightM,
-    halfD - 0.75,
-    pal.wallStone,
-    MAT_MASONRY,
-    seed + 6
-  );
+  vol.fillWorldBox(-0.125, midBeltY - 0.25, -halfD + 0.375, 0.125, midBeltY + 0.25, -halfD + 0.5, pal.metalDark, MAT_METAL, false);
+  vol.fillWorldBox(-1.875, midBeltY - 0.25, halfD - 0.5, -1.625, midBeltY + 0.25, halfD - 0.375, pal.metalDark, MAT_METAL, false);
+  vol.fillWorldBox(-halfW + 0.375, midBeltY - 0.25, -0.125, -halfW + 0.5, midBeltY + 0.25, 0.125, pal.metalDark, MAT_METAL, false);
+  vol.fillWorldBox(halfW - 0.5, midBeltY - 0.25, -1.875, halfW - 0.375, midBeltY + 0.25, -1.625, pal.metalDark, MAT_METAL, false);
+  vol.notePrimitive(2);
 
-  // Carve hollow walkable interior cavity (leaving 1.00m thick multi-stepped perimeter walls)
-  const inW = halfW - 1.75;
-  const inD = halfD - 1.75;
-  vol.clearWorldBox(-inW, 0.25, -inD, inW, wallHeightM - 0.25, inD);
-  // Ground interior stone/plank floor slab
-  vol.fillCoursedWorldBox(-inW, 0.0, -inD, inW, 0.25, inD, pal.timberWarm, MAT_MASONRY, seed + 7);
-
-  // Projecting stringcourse belt & machicolation/rafter corbel bands on all 4 facades (offsets 0.25m, 0.50m)
-  const midBeltY = Math.min(wallHeightM - 1.0, 3.0);
-  vol.fillWorldBox(-halfW + 0.5, midBeltY, -halfD + 0.5, halfW - 0.5, midBeltY + 0.25, -halfD + 0.75, pal.timberDark, MAT_MASONRY);
-  vol.fillWorldBox(-halfW + 0.5, midBeltY, halfD - 0.75, halfW - 0.5, midBeltY + 0.25, halfD - 0.5, pal.timberDark, MAT_MASONRY);
-  vol.fillWorldBox(-halfW + 0.5, midBeltY, -halfD + 0.5, -halfW + 0.75, midBeltY + 0.25, halfD - 0.5, pal.timberDark, MAT_MASONRY);
-  vol.fillWorldBox(halfW - 0.75, midBeltY, -halfD + 0.5, halfW - 0.5, midBeltY + 0.25, halfD - 0.5, pal.timberDark, MAT_MASONRY);
-
-  // Cardinal facade pilaster ribs & iron brackets on all 4 sides
-  for (const offset of [-1.75, 1.75]) {
-    vol.fillWorldBox(offset - 0.25, 0.5, -halfD + 0.5, offset + 0.25, wallHeightM, -halfD + 0.75, pal.quoinStone, MAT_MASONRY);
-    vol.fillWorldBox(offset - 0.25, 0.5, halfD - 0.75, offset + 0.25, wallHeightM, halfD - 0.5, pal.quoinStone, MAT_MASONRY);
-    vol.fillWorldBox(-halfW + 0.5, 0.5, offset - 0.25, -halfW + 0.75, wallHeightM, offset + 0.25, pal.quoinStone, MAT_MASONRY);
-    vol.fillWorldBox(halfW - 0.75, 0.5, offset - 0.25, halfW - 0.5, wallHeightM, offset + 0.25, pal.quoinStone, MAT_MASONRY);
-
-    // Forged metal wall tie-anchors & lantern hooks at offset 0.25m
-    vol.fillWorldBox(offset - 0.25, 2.25, -halfD + 0.25, offset, 2.5, -halfD + 0.5, pal.metalDark, MAT_METAL);
-    vol.fillWorldBox(offset - 0.25, 2.25, halfD - 0.5, offset, 2.5, halfD - 0.25, pal.metalDark, MAT_METAL);
-    vol.fillWorldBox(-halfW + 0.25, 2.25, offset - 0.25, -halfW + 0.5, 2.5, offset, pal.metalDark, MAT_METAL);
-    vol.fillWorldBox(halfW - 0.5, 2.25, offset - 0.25, halfW - 0.25, 2.5, offset, pal.metalDark, MAT_METAL);
+  // 6. Recessed plaster half-timber bay panel on upper back wall (1-voxel recess at offset 0.750m)
+  if (wallHeightM >= 5.5) {
+    const py0 = midBeltY + 0.375;
+    const py1 = Math.min(wallHeightM - 0.625, py0 + 1.5);
+    vol.fillWorldBox(-1.125, py0, -wallOuterD + 0.125, 1.125, py1, -wallOuterD + 0.25, pal.panelInfill, MAT_MASONRY);
+    vol.clearWorldBox(-1.125, py0, -wallOuterD, 1.125, py1, -wallOuterD + 0.125);
   }
 
-  // Layers 6, 7, 8 (offsets 1.00m, 1.25m, 1.50m): recessed plaster bays, deep window reveals,
-  // timber shutters, projecting sills, and glowing mullioned windowpanes on all 4 facades
-  const winCenters = [-2.5, 2.5];
-  const winYLevels = floorElevationsM.map((fy) => fy + 1.25).filter((wy) => wy + 1.25 <= wallHeightM - 0.25);
-  if (winYLevels.length === 0) winYLevels.push(1.5);
+  // 7. 2-voxel deep recessed windows / arrow-embrasures across all 4 facades (+Z, -Z, -X, +X)
+  const isTower = spec.stories >= 3 && halfW <= 4.6;
+  const winW = isTower ? 3 : 5;
+  const winH = isTower ? 6 : 5;
+  const winSpanX = halfW >= 5.4 ? 2.625 : 2.25;
+  const winSpanZ = halfD >= 4.9 ? 2.5 : 2.125;
 
-  for (const wy of winYLevels) {
-    for (const wc of winCenters) {
-      if (Math.abs(wc) + 0.75 <= halfW - 1.0) {
-        // Front (+Z) & Back (-Z) recessed bays + sills + glowing panes
-        vol.clearWorldBox(wc - 0.5, wy, halfD - 1.25, wc + 0.5, wy + 1.25, halfD - 0.75);
-        vol.fillWorldBox(wc - 0.5, wy, halfD - 1.5, wc + 0.5, wy + 1.25, halfD - 1.25, pal.glowMain, MAT_GLOW);
-        vol.fillWorldBox(wc - 0.25, wy, halfD - 1.25, wc, wy + 1.25, halfD - 1.0, pal.timberDark, MAT_MASONRY);
-        vol.fillWorldBox(wc - 0.75, wy - 0.25, halfD - 0.75, wc + 0.75, wy, halfD - 0.25, pal.sandbag[0], MAT_MASONRY);
+  const groundWinY = 1.375;
+  for (const wx of [-winSpanX, winSpanX]) {
+    vol.sculptDeepRecessedWindow({
+      axis: 'z',
+      sign: 1,
+      wallOuterWorld: wallOuterD,
+      uCenterWorld: wx,
+      yBottomWorld: groundWinY,
+      widthVox: winW,
+      heightVox: winH,
+      frameColor: pal.timberDark,
+      glassColor: pal.glowMain,
+      shutterColor: null,
+      sillColor: pal.plinthTrim,
+    });
+  }
+  vol.sculptDeepRecessedWindow({
+    axis: 'z',
+    sign: -1,
+    wallOuterWorld: -wallOuterD,
+    uCenterWorld: 0,
+    yBottomWorld: groundWinY,
+    widthVox: winW,
+    heightVox: winH,
+    frameColor: pal.timberDark,
+    glassColor: pal.glowMain,
+    shutterColor: null,
+    sillColor: pal.plinthTrim,
+  });
+  vol.sculptDeepRecessedWindow({
+    axis: 'x',
+    sign: -1,
+    wallOuterWorld: -wallOuterW,
+    uCenterWorld: 0,
+    yBottomWorld: groundWinY,
+    widthVox: winW,
+    heightVox: winH,
+    frameColor: pal.timberDark,
+    glassColor: pal.glowMain,
+    shutterColor: null,
+    sillColor: pal.plinthTrim,
+  });
+  vol.sculptDeepRecessedWindow({
+    axis: 'x',
+    sign: 1,
+    wallOuterWorld: wallOuterW,
+    uCenterWorld: winSpanZ,
+    yBottomWorld: groundWinY,
+    widthVox: winW,
+    heightVox: winH,
+    frameColor: pal.timberDark,
+    glassColor: pal.glowMain,
+    shutterColor: null,
+    sillColor: pal.plinthTrim,
+  });
 
-        vol.clearWorldBox(wc - 0.5, wy, -halfD + 0.75, wc + 0.5, wy + 1.25, -halfD + 1.25);
-        vol.fillWorldBox(wc - 0.5, wy, -halfD + 1.25, wc + 0.5, wy + 1.25, -halfD + 1.5, pal.glowMain, MAT_GLOW);
-        vol.fillWorldBox(wc - 0.25, wy, -halfD + 1.0, wc, wy + 1.25, -halfD + 1.25, pal.timberDark, MAT_MASONRY);
-        vol.fillWorldBox(wc - 0.75, wy - 0.25, -halfD + 0.25, wc + 0.75, wy, -halfD + 0.75, pal.sandbag[0], MAT_MASONRY);
-      }
-
-      if (Math.abs(wc) + 0.75 <= halfD - 1.0) {
-        // West (-X) & East (+X) recessed bays + sills + glowing panes
-        vol.clearWorldBox(-halfW + 0.75, wy, wc - 0.5, -halfW + 1.25, wy + 1.25, wc + 0.5);
-        vol.fillWorldBox(-halfW + 1.25, wy, wc - 0.5, -halfW + 1.5, wy + 1.25, wc + 0.5, pal.glowMain, MAT_GLOW);
-        vol.fillWorldBox(-halfW + 1.0, wy, wc - 0.25, -halfW + 1.25, wy + 1.25, wc, pal.timberDark, MAT_MASONRY);
-        vol.fillWorldBox(-halfW + 0.25, wy - 0.25, wc - 0.75, -halfW + 0.75, wy, wc + 0.75, pal.sandbag[0], MAT_MASONRY);
-
-        vol.clearWorldBox(halfW - 1.25, wy, wc - 0.5, halfW - 0.75, wy + 1.25, wc + 0.5);
-        vol.fillWorldBox(halfW - 1.5, wy, wc - 0.5, halfW - 1.25, wy + 1.25, wc + 0.5, pal.glowMain, MAT_GLOW);
-        vol.fillWorldBox(halfW - 1.25, wy, wc - 0.25, halfW - 1.0, wy + 1.25, wc, pal.timberDark, MAT_MASONRY);
-        vol.fillWorldBox(halfW - 0.75, wy - 0.25, wc - 0.75, halfW - 0.25, wy, wc + 0.75, pal.sandbag[0], MAT_MASONRY);
-      }
-    }
+  // Top-story focal windows on front & west facades
+  const topFloorY = floorElevationsM[floorElevationsM.length - 1];
+  const uwy = topFloorY + 1.0;
+  if (uwy + winH * 0.125 <= wallHeightM - 0.375) {
+    vol.sculptDeepRecessedWindow({
+      axis: 'z',
+      sign: 1,
+      wallOuterWorld: wallOuterD,
+      uCenterWorld: 0,
+      yBottomWorld: uwy,
+      widthVox: winW,
+      heightVox: winH,
+      frameColor: pal.timberDark,
+      glassColor: pal.glowCore,
+      shutterColor: pal.timberLight,
+      sillColor: pal.plinthTrim,
+    });
+    vol.sculptDeepRecessedWindow({
+      axis: 'x',
+      sign: -1,
+      wallOuterWorld: -wallOuterW,
+      uCenterWorld: 0,
+      yBottomWorld: uwy,
+      widthVox: winW,
+      heightVox: winH,
+      frameColor: pal.timberDark,
+      glassColor: pal.glowCore,
+      shutterColor: null,
+      sillColor: pal.plinthTrim,
+    });
   }
 
-  // Recessed half-timber infill panels on upper walls for extra relief depth
-  vol.fillCoursedWorldBox(-1.25, 3.25, -halfD + 1.0, 1.25, Math.min(wallHeightM - 0.5, 4.75), -halfD + 1.25, pal.panelInfill, MAT_MASONRY, seed + 8);
-  vol.clearWorldBox(-1.25, 3.25, -halfD + 0.75, 1.25, Math.min(wallHeightM - 0.5, 4.75), -halfD + 1.0);
-  vol.fillCoursedWorldBox(-halfW + 1.0, 3.25, -1.25, -halfW + 1.25, Math.min(wallHeightM - 0.5, 4.75), 1.25, pal.panelInfill, MAT_MASONRY, seed + 9);
-  vol.clearWorldBox(-halfW + 0.75, 3.25, -1.25, -halfW + 1.0, Math.min(wallHeightM - 0.5, 4.75), 1.25);
-
-  // Upper walkable floor slabs + interior timber staircase connecting every story
+  // 8. Walkable upper floor decks + clean 2-landing interior staircase connecting stories
   for (let i = 1; i < floorElevationsM.length; i += 1) {
     const fy = floorElevationsM[i];
-    vol.fillCoursedWorldBox(-inW, fy - 0.25, -inD, inW, fy, inD, pal.timberWarm, MAT_MASONRY, seed + 10 + i);
-    // Stair opening and stepped timber stringer from previous story
+    vol.fillWorldBox(-inW, fy - 0.25, -inD, inW, fy, inD, pal.timberWarm, MAT_MASONRY);
     const prevY = floorElevationsM[i - 1];
-    const stairX0 = -inW + 0.25;
-    const stairX1 = stairX0 + 1.0;
-    vol.clearWorldBox(stairX0, fy - 0.25, -inD + 0.25, stairX1, fy + 0.25, -inD + 2.5);
-    const steps = Math.max(4, Math.round((fy - prevY) / 0.25));
-    for (let s = 0; s < steps; s += 1) {
-      const sy0 = prevY + s * 0.25;
-      const sz0 = -inD + 0.25 + Math.min(2.25, s * 0.2);
-      vol.fillWorldBox(stairX0, prevY, sz0, stairX1, sy0 + 0.25, sz0 + 0.25, pal.timberDark, MAT_MASONRY);
+    const stairX0 = -inW + 0.125;
+    const stairX1 = stairX0 + 0.875;
+    vol.clearWorldBox(stairX0, fy - 0.25, -inD + 0.25, stairX1, fy + 0.25, -inD + 1.75);
+    const midStepY = Math.round(((prevY + fy) * 0.5) * 8) / 8;
+    vol.fillWorldBox(stairX0, prevY, -inD + 0.25, stairX1, midStepY, -inD + 1.0, pal.timberDark, MAT_MASONRY, false);
+    vol.fillWorldBox(stairX0, prevY, -inD + 1.0, stairX1, fy, -inD + 1.75, pal.timberDark, MAT_MASONRY, false);
+    vol.notePrimitive(2);
+  }
+
+  // 9. Eave corbel beams at 4 cardinal bays projecting outward to outer bounds (0.000m .. 0.625m)
+  vol.fillWorldBox(0.0, wallHeightM - 0.375, -halfD, 0.25, wallHeightM, -wallOuterD, pal.timberDark, MAT_MASONRY, false);
+  vol.fillWorldBox(0.0, wallHeightM - 0.375, wallOuterD, 0.25, wallHeightM, halfD, pal.timberDark, MAT_MASONRY, false);
+  vol.fillWorldBox(-halfW, wallHeightM - 0.375, 0.0, -wallOuterW, wallHeightM, 0.25, pal.timberDark, MAT_MASONRY, false);
+  vol.fillWorldBox(wallOuterW, wallHeightM - 0.375, 0.0, halfW, wallHeightM, 0.25, pal.timberDark, MAT_MASONRY, false);
+  vol.notePrimitive(2);
+
+  // 10. Roofline architecture: crenellated watch parapet for beacon tower, full-ridge pitched gable roofs for halls/pavilions
+  if (spec.id === 'c8_war_beacon_signal_tower') {
+    vol.fillWorldBox(-halfW + 0.25, wallHeightM, -halfD + 0.25, halfW - 0.25, wallHeightM + 0.5, halfD - 0.25, pal.plinthTrim, MAT_MASONRY);
+    vol.fillWorldBox(-halfW + 0.125, wallHeightM + 0.5, -halfD + 0.125, halfW - 0.125, wallHeightM + 1.0, halfD - 0.125, pal.wallStone, MAT_MASONRY);
+    vol.clearWorldBox(-halfW + 0.75, wallHeightM + 0.625, -halfD + 0.75, halfW - 0.75, wallHeightM + 1.125, halfD - 0.75);
+    const merlonBase = wallHeightM + 1.0;
+    for (const m of [-3.5, -0.5, 2.5]) {
+      vol.fillWorldBox(m, merlonBase, halfD - 0.625, m + 1.0, merlonBase + 0.875, halfD - 0.125, pal.wallUpper, MAT_MASONRY, false);
+      vol.fillWorldBox(m, merlonBase, -halfD + 0.125, m + 1.0, merlonBase + 0.875, -halfD + 0.625, pal.wallUpper, MAT_MASONRY, false);
+      vol.fillWorldBox(-halfW + 0.125, merlonBase, m, -halfW + 0.625, merlonBase + 0.875, m + 1.0, pal.wallUpper, MAT_MASONRY, false);
+      vol.fillWorldBox(halfW - 0.625, merlonBase, m, halfW - 0.125, merlonBase + 0.875, m + 1.0, pal.wallUpper, MAT_MASONRY, false);
+    }
+    vol.notePrimitive(4);
+  } else {
+    const ridgeAlongZ = halfD >= halfW;
+    vol.sculptFullPitchedGableRoof({
+      wx0: -wallOuterW,
+      wx1: wallOuterW,
+      wyBase: wallHeightM,
+      wyMax: spec.roofPeakY + 0.375,
+      wz0: -wallOuterD,
+      wz1: wallOuterD,
+      overhangVox: 2,
+      ridgeAlongZ,
+      shinglePrimary: pal.roofMain,
+      shingleSecondary: pal.roofMain,
+      trimColor: pal.roofTrim,
+      gableFillColor: pal.panelInfill,
+    });
+
+    const dormY = wallHeightM + 0.25;
+    if (ridgeAlongZ) {
+      vol.fillWorldBox(-wallOuterW, dormY, -0.625, -wallOuterW + 1.0, dormY + 0.875, 0.625, pal.roofShade, MAT_MASONRY);
+      vol.fillWorldBox(-wallOuterW, dormY + 0.25, -0.25, -wallOuterW + 0.125, dormY + 0.625, 0.25, pal.glowCore, MAT_GLOW);
+      vol.fillWorldBox(wallOuterW - 1.0, dormY, -0.625, wallOuterW, dormY + 0.875, 0.625, pal.roofShade, MAT_MASONRY);
+      vol.fillWorldBox(wallOuterW - 0.125, dormY + 0.25, -0.25, wallOuterW, dormY + 0.625, 0.25, pal.glowCore, MAT_GLOW);
+    } else {
+      vol.fillWorldBox(-0.625, dormY, wallOuterD - 1.0, 0.625, dormY + 0.875, wallOuterD, pal.roofShade, MAT_MASONRY);
+      vol.fillWorldBox(-0.25, dormY + 0.25, wallOuterD - 0.125, 0.25, dormY + 0.625, wallOuterD, pal.glowCore, MAT_GLOW);
+      vol.fillWorldBox(-0.625, dormY, -wallOuterD, 0.625, dormY + 0.875, -wallOuterD + 1.0, pal.roofShade, MAT_MASONRY);
+      vol.fillWorldBox(-0.25, dormY + 0.25, -wallOuterD, 0.25, dormY + 0.625, -wallOuterD + 0.125, pal.glowCore, MAT_GLOW);
     }
   }
 
-  // Eaves overhang corbels & fascia at outer perimeter (Layers 1, 2, 3 at wallHeightM)
-  for (let gx = -halfW + 0.5; gx <= halfW - 0.75; gx += 1.0) {
-    vol.fillWorldBox(gx, wallHeightM - 0.5, -halfD, gx + 0.25, wallHeightM, -halfD + 0.75, pal.timberDark, MAT_MASONRY);
-    vol.fillWorldBox(gx, wallHeightM - 0.5, halfD - 0.75, gx + 0.25, wallHeightM, halfD, pal.timberDark, MAT_MASONRY);
-  }
-  for (let gz = -halfD + 0.5; gz <= halfD - 0.75; gz += 1.0) {
-    vol.fillWorldBox(-halfW, wallHeightM - 0.5, gz, -halfW + 0.75, wallHeightM, gz + 0.25, pal.timberDark, MAT_MASONRY);
-    vol.fillWorldBox(halfW - 0.75, wallHeightM - 0.5, gz, halfW, wallHeightM, gz + 0.25, pal.timberDark, MAT_MASONRY);
-  }
+  // 11. Iron-clad main (+Z) & east side (+X) archways with voussoirs, keystones, hinge straps, and lanterns
+  vol.sculptIroncladArchway({
+    axis: 'z',
+    sign: 1,
+    wallOuterWorld: halfD - 0.25,
+    wallThickM: 1.25,
+    uCenterWorld: 0,
+    clearWidthM: doorClearWidthM,
+    clearHeightM: doorClearHeightM,
+    stoneColor: pal.quoinStone,
+    ironColor: pal.metalDark,
+    accentColor: pal.metalAccent,
+    lanternGlow: pal.glowCore,
+  });
 
-  // Layers 9 & 10: Stepped MagicaVoxel hipped/gable roof tiers + cardinal dormer projections
-  const roofH = Math.max(1.5, spec.roofPeakY - wallHeightM);
-  const roofTiers = Math.max(4, Math.round(roofH / 0.25));
-  for (let t = 0; t < roofTiers; t += 1) {
-    const ry0 = wallHeightM + t * 0.25;
-    const ry1 = ry0 + 0.25;
-    const inset = Math.min(halfW - 0.75, Math.min(halfD - 0.75, t * 0.25));
-    vol.fillCoursedWorldBox(
-      -halfW + inset,
-      ry0,
-      -halfD + inset,
-      halfW - inset,
-      ry1,
-      halfD - inset,
-      t === roofTiers - 1 ? [pal.roofTrim] : pal.roofMain,
-      MAT_MASONRY,
-      seed + 30 + t
-    );
-  }
-
-  // 4-Facade roof dormers / ventilator hoods so upper roof planes also carry 4-way relief
-  const dormerY = wallHeightM + 0.25;
-  if (dormerY + 1.0 <= spec.maxTopY) {
-    vol.fillWorldBox(-0.75, dormerY, halfD - 1.0, 0.75, dormerY + 1.0, halfD - 0.25, pal.timberDark, MAT_MASONRY);
-    vol.fillWorldBox(-0.25, dormerY + 0.25, halfD - 0.5, 0.25, dormerY + 0.75, halfD - 0.25, pal.glowCore, MAT_GLOW);
-
-    vol.fillWorldBox(-0.75, dormerY, -halfD + 0.25, 0.75, dormerY + 1.0, -halfD + 1.0, pal.timberDark, MAT_MASONRY);
-    vol.fillWorldBox(-0.25, dormerY + 0.25, -halfD + 0.25, 0.25, dormerY + 0.75, -halfD + 0.5, pal.glowCore, MAT_GLOW);
-
-    vol.fillWorldBox(-halfW + 0.25, dormerY, -0.75, -halfW + 1.0, dormerY + 1.0, 0.75, pal.timberDark, MAT_MASONRY);
-    vol.fillWorldBox(-halfW + 0.25, dormerY + 0.25, -0.25, -halfW + 0.5, dormerY + 0.75, 0.25, pal.glowCore, MAT_GLOW);
-
-    vol.fillWorldBox(halfW - 1.0, dormerY, -0.75, halfW - 0.25, dormerY + 1.0, 0.75, pal.timberDark, MAT_MASONRY);
-    vol.fillWorldBox(halfW - 0.5, dormerY + 0.25, -0.25, halfW - 0.25, dormerY + 0.75, 0.25, pal.glowCore, MAT_GLOW);
-  }
-
-  // Entrance porch posts & lintel canopy at +Z main portal, then carve unobstructed portals!
-  const halfDoor = doorClearWidthM * 0.5;
-  vol.fillWorldBox(-halfDoor - 0.5, 0.0, halfD - 0.5, -halfDoor, doorClearHeightM + 0.5, halfD, pal.timberDark, MAT_MASONRY);
-  vol.fillWorldBox(halfDoor, 0.0, halfD - 0.5, halfDoor + 0.5, doorClearHeightM + 0.5, halfD, pal.timberDark, MAT_MASONRY);
-  vol.fillWorldBox(-halfDoor - 0.75, doorClearHeightM, halfD - 0.5, halfDoor + 0.75, doorClearHeightM + 0.5, halfD, pal.metalAccent, MAT_METAL);
-  // Warm portal lanterns flanking main entrance
-  vol.fillWorldBox(-halfDoor - 0.5, 2.0, halfD - 0.25, -halfDoor - 0.25, 2.5, halfD, pal.glowCore, MAT_GLOW);
-  vol.fillWorldBox(halfDoor + 0.25, 2.0, halfD - 0.25, halfDoor + 0.5, 2.5, halfD, pal.glowCore, MAT_GLOW);
-
-  // Carve completely unobstructed front (+Z) and side (+X) portals through wall thickness
-  vol.clearWorldBox(-halfDoor, 0.25, halfD - 2.0, halfDoor, doorClearHeightM, halfD + 0.25);
-  vol.clearWorldBox(halfW - 2.0, 0.25, -0.875, halfW + 0.25, 2.75, 0.875);
+  vol.sculptIroncladArchway({
+    axis: 'x',
+    sign: 1,
+    wallOuterWorld: halfW - 0.25,
+    wallThickM: 1.25,
+    uCenterWorld: 0,
+    clearWidthM: 1.75,
+    clearHeightM: 2.75,
+    stoneColor: pal.quoinStone,
+    ironColor: pal.metalDark,
+    accentColor: pal.metalAccent,
+    lanternGlow: pal.glowMain,
+  });
 }
 
-/**
- * Adds bespoke setpiece architectural silhouettes on top/inside each of the 10 buildings
- * so every landmark has an unmistakable functional identity.
- */
-function stampBespokeBuildingSignature(vol, spec, pal, seed) {
+function stampBespokeBuildingSignature(vol, spec, pal) {
   const { id, halfW, halfD, wallHeightM, roofPeakY, maxTopY } = spec;
 
   if (id === 'c8_war_frontline_command_camp') {
-    // Tactical sand-table inside hall + twin rooftop command banners + canvas side awning
-    vol.fillCoursedWorldBox(-1.5, 0.25, -1.25, 1.5, 1.0, 1.0, pal.timberWarm, MAT_MASONRY, seed + 51);
-    vol.fillWorldBox(-1.25, 1.0, -1.0, 1.25, 1.25, 0.75, pal.sandbag[0], MAT_MASONRY);
-    vol.fillWorldBox(-0.5, 1.25, -0.25, -0.25, 1.5, 0.0, pal.accentBanner, MAT_MASONRY);
-    vol.fillWorldBox(0.25, 1.25, 0.0, 0.5, 1.5, 0.25, pal.glowMain, MAT_GLOW);
-    // Twin rooftop signal flagpoles
-    vol.fillWorldBox(-2.0, roofPeakY - 0.75, -0.25, -1.75, maxTopY, 0.0, pal.metalDark, MAT_METAL);
-    vol.fillWorldBox(-1.75, maxTopY - 1.25, -0.25, -0.75, maxTopY - 0.25, 0.0, pal.accentBanner, MAT_MASONRY);
-    vol.fillWorldBox(1.75, roofPeakY - 0.75, -0.25, 2.0, maxTopY, 0.0, pal.metalDark, MAT_METAL);
-    vol.fillWorldBox(2.0, maxTopY - 1.25, -0.25, 3.0, maxTopY - 0.25, 0.0, pal.metalAccent, MAT_METAL);
-    // Exterior courier letter chest & sandbag breastwork
-    vol.fillCoursedWorldBox(-halfW + 0.25, 0.0, halfD - 0.5, -2.0, 0.75, halfD, pal.sandbag, MAT_MASONRY, seed + 52);
+    vol.fillWorldBox(-1.625, 0.25, -1.25, 1.625, 0.875, 1.0, pal.timberDark, MAT_MASONRY);
+    vol.fillWorldBox(-1.375, 0.875, -1.0, 1.375, 1.125, 0.75, pal.sandbag, MAT_MASONRY);
+    vol.fillWorldBox(-0.875, 1.125, -0.5, -0.125, 1.375, 0.25, pal.herbGreen, MAT_MASONRY);
+    vol.fillWorldBox(0.25, 1.125, -0.375, 0.625, 1.5, 0.0, pal.accentBanner, MAT_MASONRY);
+    vol.fillWorldBox(-0.625, 1.375, -0.25, -0.375, 1.625, 0.0, pal.glowCore, MAT_GLOW);
+
+    vol.fillWorldBox(-1.875, wallHeightM, -0.125, -1.625, maxTopY, 0.125, pal.metalDark, MAT_METAL);
+    vol.sculptThinClothDrapeWorld(
+      { x: -1.625, y: maxTopY - 0.125, z: 0.0 },
+      { x: -1.625, y: maxTopY - 1.375, z: 0.0 },
+      { x: -0.375, y: maxTopY - 0.75, z: 0.0 },
+      pal.accentBanner,
+      pal.metalAccent,
+      MAT_MASONRY
+    );
+    vol.fillWorldBox(1.625, wallHeightM, -0.125, 1.875, maxTopY, 0.125, pal.metalDark, MAT_METAL);
+    vol.sculptThinClothDrapeWorld(
+      { x: 1.875, y: maxTopY - 0.125, z: 0.0 },
+      { x: 1.875, y: maxTopY - 1.375, z: 0.0 },
+      { x: 3.125, y: maxTopY - 0.75, z: 0.0 },
+      pal.accentBanner,
+      pal.metalAccent,
+      MAT_MASONRY
+    );
+
+    vol.fillWorldBox(-halfW + 0.375, 0.0, halfD - 0.5, -2.0, 0.75, halfD - 0.125, pal.sandbag, MAT_MASONRY);
+    vol.fillWorldBox(2.0, 0.0, halfD - 0.5, 3.375, 0.75, halfD - 0.125, pal.timberWarm, MAT_MASONRY);
+    vol.fillWorldBox(2.25, 0.75, halfD - 0.5, 3.125, 0.875, halfD - 0.125, pal.metalAccent, MAT_METAL);
   } else if (id === 'c8_war_beacon_signal_tower') {
-    // Battlemented stone watch parapet + forged iron beacon basket + blazing pine-resin fire
-    vol.fillCoursedWorldBox(-2.25, roofPeakY - 0.75, -2.25, 2.25, roofPeakY + 0.5, 2.25, pal.wallStone, MAT_MASONRY, seed + 61);
-    for (const cx of [-2.0, 1.5]) {
-      for (const cz of [-2.0, 1.5]) {
-        vol.fillWorldBox(cx, roofPeakY + 0.5, cz, cx + 0.5, roofPeakY + 1.0, cz + 0.5, pal.quoinStone, MAT_MASONRY);
-      }
+    const deckY = wallHeightM + 0.5;
+    vol.fillOctagonalWorldPrism('y', 0, 0, deckY, deckY + 1.125, 1.375, pal.quoinStone, MAT_MASONRY);
+    vol.fillOctagonalWorldPrism('y', 0, 0, deckY + 1.125, deckY + 2.0, 1.125, pal.metalDark, MAT_METAL);
+    for (const ang of [-0.5, 0.5]) {
+      vol.fillWorldBox(ang - 0.125, deckY + 1.125, -1.25, ang + 0.125, deckY + 2.25, -0.75, pal.metalSteel, MAT_METAL, false);
+      vol.fillWorldBox(ang - 0.125, deckY + 1.125, 0.75, ang + 0.125, deckY + 2.25, 1.25, pal.metalSteel, MAT_METAL, false);
     }
-    vol.fillWorldBox(-1.0, roofPeakY + 0.5, -1.0, 1.0, roofPeakY + 1.5, 1.0, pal.metalDark, MAT_METAL);
-    vol.fillWorldBox(-0.75, roofPeakY + 1.5, -0.75, 0.75, maxTopY - 0.5, 0.75, pal.glowMain, MAT_GLOW);
-    vol.fillWorldBox(-0.5, maxTopY - 0.5, -0.5, 0.5, maxTopY, 0.5, pal.glowCore, MAT_GLOW);
+    vol.notePrimitive(2);
+    vol.fillWorldBox(-0.875, deckY + 1.75, -0.875, 0.875, deckY + 2.125, 0.875, pal.timberWarm, MAT_MASONRY);
+    vol.fillOctagonalWorldPrism('y', 0, 0, deckY + 2.125, maxTopY - 0.625, 0.875, pal.glowMain, MAT_GLOW);
+    vol.fillTaperedWorldSegment(0, deckY + 2.25, 0, 0, maxTopY - 0.125, 0, 0.5, 0.125, pal.glowMain, pal.glowCore, MAT_GLOW);
+
+    vol.fillWorldBox(-halfW + 0.25, wallHeightM + 0.5, halfD - 0.5, -halfW + 0.5, maxTopY, halfD - 0.25, pal.metalDark, MAT_METAL);
+    vol.sculptThinClothDrapeWorld(
+      { x: -halfW + 0.5, y: maxTopY - 0.125, z: halfD - 0.375 },
+      { x: -halfW + 0.5, y: maxTopY - 1.375, z: halfD - 0.375 },
+      { x: -halfW + 1.875, y: maxTopY - 0.75, z: halfD - 0.375 },
+      pal.accentBanner,
+      pal.glowMain,
+      MAT_MASONRY
+    );
   } else if (id === 'c8_war_field_triage_pavilion') {
-    // Ventilated canvas canopy wings + herb drying racks + clean linen cots
-    vol.fillCoursedWorldBox(-halfW, 2.5, -halfD + 0.5, -halfW + 0.75, 3.0, halfD - 0.5, pal.canvas, MAT_MASONRY, seed + 71);
-    vol.fillCoursedWorldBox(-2.25, 0.25, -1.75, -0.75, 0.75, -0.5, pal.canvas, MAT_MASONRY, seed + 72);
-    vol.fillCoursedWorldBox(0.75, 0.25, -1.75, 2.25, 0.75, -0.5, pal.canvas, MAT_MASONRY, seed + 73);
-    // Herb drying rack & copper kettle
-    vol.fillWorldBox(-1.5, 0.25, 1.0, 1.5, 1.75, 1.25, pal.timberDark, MAT_MASONRY);
-    vol.fillWorldBox(-1.25, 1.0, 0.75, 1.25, 1.5, 1.0, pal.herbGreen, MAT_MASONRY);
-    vol.fillWorldBox(-0.5, roofPeakY - 0.5, -0.5, 0.5, maxTopY, 0.5, pal.canvas[0], MAT_MASONRY);
-    vol.fillWorldBox(-0.25, maxTopY - 0.75, -0.5, 0.25, maxTopY, 0.5, pal.accentBanner, MAT_MASONRY);
+    vol.fillWorldBox(-halfW + 0.125, 0.0, -2.125, -halfW + 0.375, 2.375, -1.875, pal.timberDark, MAT_MASONRY);
+    vol.fillWorldBox(-halfW + 0.125, 0.0, 1.875, -halfW + 0.375, 2.375, 2.125, pal.timberDark, MAT_MASONRY);
+    vol.fillWorldBox(-halfW + 0.125, 2.125, -2.125, -halfW + 0.375, 2.375, 2.125, pal.timberWarm, MAT_MASONRY);
+    vol.sculptThinClothDrapeWorld(
+      { x: -halfW + 0.625, y: 3.125, z: -2.0 },
+      { x: -halfW + 0.625, y: 3.125, z: 2.0 },
+      { x: -halfW + 0.25, y: 2.375, z: 0.0 },
+      pal.canvasMain,
+      pal.canvasEdge,
+      MAT_MASONRY
+    );
+    vol.fillWorldBox(-2.5, 0.25, -1.875, -0.875, 0.75, -0.625, pal.canvasMain, MAT_MASONRY);
+    vol.fillWorldBox(0.875, 0.25, -1.875, 2.5, 0.75, -0.625, pal.canvasMain, MAT_MASONRY);
+    vol.fillWorldBox(-1.625, 0.25, 0.875, 1.625, 1.75, 1.125, pal.timberDark, MAT_MASONRY);
+    vol.fillWorldBox(-1.375, 1.0, 0.625, 1.375, 1.5, 0.875, pal.herbGreen, MAT_MASONRY);
+    vol.fillWorldBox(1.875, 0.25, 0.75, 2.5, 0.875, 1.375, pal.metalAccent, MAT_METAL);
+
+    vol.fillWorldBox(-0.625, wallHeightM, -0.625, 0.625, maxTopY - 0.25, 0.625, pal.canvasMain, MAT_MASONRY);
+    vol.fillWorldBox(-0.125, wallHeightM, -0.125, 0.125, maxTopY, 0.125, pal.timberDark, MAT_MASONRY);
+    vol.sculptThinClothDrapeWorld(
+      { x: 0.125, y: maxTopY - 0.125, z: 0.0 },
+      { x: 0.125, y: maxTopY - 0.875, z: 0.0 },
+      { x: 1.125, y: maxTopY - 0.5, z: 0.0 },
+      pal.accentBanner,
+      pal.canvasMain,
+      MAT_MASONRY
+    );
   } else if (id === 'c8_war_patrol_watch_post') {
-    // Cantilevered jettied upper timber gallery + hanging brass alarm gong + four corner wind lanterns
-    vol.fillCoursedWorldBox(-halfW, wallHeightM - 2.25, -halfD, halfW, wallHeightM - 1.75, halfD, pal.timberWarm, MAT_MASONRY, seed + 81);
-    vol.fillWorldBox(-0.75, roofPeakY - 0.5, -0.75, 0.75, maxTopY, 0.75, pal.timberDark, MAT_MASONRY);
-    // Hanging brass gong under front overhang
-    vol.fillWorldBox(1.5, 2.25, halfD - 0.5, 2.25, 3.0, halfD - 0.25, pal.metalAccent, MAT_METAL);
-    for (const sx of [-halfW, halfW - 0.25]) {
-      for (const sz of [-halfD, halfD - 0.25]) {
-        vol.fillWorldBox(sx, wallHeightM - 2.75, sz, sx + 0.25, wallHeightM - 2.25, sz + 0.25, pal.glowCore, MAT_GLOW);
+    const galY = wallHeightM - 2.375;
+    vol.fillWorldBox(-halfW + 0.125, galY, -halfD + 0.125, halfW - 0.125, galY + 0.25, halfD - 0.125, pal.timberWarm, MAT_MASONRY);
+    vol.fillWorldBox(-halfW + 0.125, galY + 0.875, halfD - 0.25, halfW - 0.125, galY + 1.0, halfD - 0.125, pal.timberDark, MAT_MASONRY);
+    vol.fillWorldBox(-halfW + 0.125, galY + 0.875, -halfD + 0.125, halfW - 0.125, galY + 1.0, -halfD + 0.25, pal.timberDark, MAT_MASONRY);
+    for (const sx of [-halfW + 0.125, halfW - 0.375]) {
+      for (const sz of [-halfD + 0.125, halfD - 0.375]) {
+        vol.fillWorldBox(sx, galY + 0.25, sz, sx + 0.25, galY + 1.0, sz + 0.25, pal.timberDark, MAT_MASONRY, false);
+        vol.fillWorldBox(sx, galY - 0.5, sz, sx + 0.25, galY, sz + 0.25, pal.glowCore, MAT_GLOW, false);
       }
     }
+    vol.notePrimitive(2);
+    vol.fillWorldBox(1.5, 2.375, halfD - 0.625, 2.25, 3.125, halfD - 0.25, pal.metalAccent, MAT_METAL);
+    vol.fillWorldBox(-0.625, wallHeightM, -0.625, 0.625, maxTopY - 0.375, 0.625, pal.timberDark, MAT_MASONRY);
+    vol.fillWorldBox(-0.25, maxTopY - 0.375, -0.25, 0.25, maxTopY, 0.25, pal.metalAccent, MAT_METAL);
   } else if (id === 'c8_war_calamity_observatory_pavilion') {
-    // Rooftop brass armillary quadrant + veinsilver leyline pendulum + tide gauge board
-    vol.fillWorldBox(-1.25, roofPeakY - 0.5, -1.25, 1.25, roofPeakY + 0.25, 1.25, pal.quoinStone, MAT_MASONRY);
-    vol.fillWorldBox(-0.25, roofPeakY + 0.25, -1.0, 0.25, maxTopY, -0.75, pal.metalAccent, MAT_METAL);
-    vol.fillWorldBox(-0.25, roofPeakY + 0.25, 0.75, 0.25, maxTopY, 1.0, pal.metalAccent, MAT_METAL);
-    vol.fillWorldBox(-1.0, roofPeakY + 0.75, -0.25, 1.0, maxTopY - 0.25, 0.25, pal.metalAccent, MAT_METAL);
-    // Glowing veinsilver pendulum core
-    vol.fillWorldBox(-0.25, roofPeakY + 0.25, -0.25, 0.25, maxTopY - 0.5, 0.25, pal.glowMain, MAT_GLOW);
-    vol.fillWorldBox(-0.25, maxTopY - 0.5, -0.25, 0.25, maxTopY, 0.25, pal.glowCore, MAT_GLOW);
+    const obsY = roofPeakY - 0.75;
+    vol.fillOctagonalWorldPrism('y', 0, 0, wallHeightM, obsY + 0.5, 1.5, pal.quoinStone, MAT_MASONRY);
+    vol.fillWorldBox(-0.25, obsY + 0.5, -1.125, 0.25, maxTopY - 0.25, -0.875, pal.metalAccent, MAT_METAL);
+    vol.fillWorldBox(-0.25, obsY + 0.5, 0.875, 0.25, maxTopY - 0.25, 1.125, pal.metalAccent, MAT_METAL);
+    vol.fillTaperedWorldSegment(-1.125, obsY + 0.75, 0, 1.125, maxTopY - 0.125, 0, 0.14, 0.12, pal.metalAccent, pal.metalSteel, MAT_METAL);
+    vol.fillWorldBox(-0.18, obsY + 0.5, -0.18, 0.18, maxTopY - 0.375, 0.18, pal.glowMain, MAT_GLOW);
+    vol.fillWorldBox(-0.31, maxTopY - 0.5, -0.31, 0.31, maxTopY, 0.31, pal.glowCore, MAT_GLOW);
+    vol.fillWorldBox(1.875, 0.0, halfD - 0.5, 3.0, 1.75, halfD - 0.25, pal.timberDark, MAT_MASONRY);
+    vol.fillWorldBox(2.0, 0.75, halfD - 0.25, 2.875, 1.5, halfD - 0.125, pal.canvasMain, MAT_MASONRY);
   } else if (id === 'c8_war_alarm_bronze_belfry') {
-    // Open granite belfry crown + heavy carved bronze alarm bell + suspended hardwood striker beam
-    vol.fillWorldBox(-1.75, roofPeakY - 0.5, -1.75, -1.25, maxTopY - 0.75, -1.25, pal.quoinStone, MAT_MASONRY);
-    vol.fillWorldBox(1.25, roofPeakY - 0.5, -1.75, 1.75, maxTopY - 0.75, -1.25, pal.quoinStone, MAT_MASONRY);
-    vol.fillWorldBox(-1.75, roofPeakY - 0.5, 1.25, -1.25, maxTopY - 0.75, 1.75, pal.quoinStone, MAT_MASONRY);
-    vol.fillWorldBox(1.25, roofPeakY - 0.5, 1.25, 1.75, maxTopY - 0.75, 1.75, pal.quoinStone, MAT_MASONRY);
-    vol.fillCoursedWorldBox(-1.75, maxTopY - 0.75, -1.75, 1.75, maxTopY, 1.75, pal.roofMain, MAT_MASONRY, seed + 91);
-    // Stepped octagonal bronze bell + striker beam connected to crown
-    vol.fillWorldBox(-0.75, roofPeakY + 0.25, -0.75, 0.75, maxTopY - 0.75, 0.75, pal.metalAccent, MAT_METAL);
-    vol.fillWorldBox(-1.0, roofPeakY, -1.0, 1.0, roofPeakY + 0.5, 1.0, pal.metalDark, MAT_METAL);
-    vol.fillWorldBox(-0.25, roofPeakY - 0.25, -1.5, 0.25, roofPeakY + 0.25, 1.5, pal.timberDark, MAT_MASONRY);
-  } else if (id === 'c8_war_refugee_relief_shelter') {
-    // Padded quilt roof ridge + warm charcoal brazier vents + exterior clothes-drying timber rack
-    vol.fillCoursedWorldBox(-2.5, roofPeakY - 0.5, -1.5, 2.5, maxTopY - 0.5, 1.5, pal.canvas, MAT_MASONRY, seed + 101);
-    vol.fillWorldBox(1.5, roofPeakY - 0.5, -1.0, 2.25, maxTopY, -0.25, pal.foundation[0], MAT_MASONRY);
-    vol.fillWorldBox(1.75, maxTopY - 0.25, -0.75, 2.0, maxTopY, -0.5, pal.glowMain, MAT_GLOW);
-    // Interior wooden bunks & warm charcoal brazier
-    vol.fillCoursedWorldBox(-2.75, 0.25, -1.75, -1.0, 0.75, -0.5, pal.timberWarm, MAT_MASONRY, seed + 102);
-    vol.fillCoursedWorldBox(1.0, 0.25, -1.75, 2.75, 0.75, -0.5, pal.timberWarm, MAT_MASONRY, seed + 103);
-    vol.fillWorldBox(-0.5, 0.25, -0.5, 0.5, 0.75, 0.5, pal.metalDark, MAT_METAL);
-    vol.fillWorldBox(-0.25, 0.75, -0.25, 0.25, 1.0, 0.25, pal.glowCore, MAT_GLOW);
-  } else if (id === 'c8_war_postwar_repair_scaffolding') {
-    // 3-tier exterior fir scaffolding poles + bamboo walk-boards + mortar buckets & fresh stone stacks
-    for (const sx of [-halfW, halfW - 0.25]) {
-      for (let gz = -halfD + 0.5; gz <= halfD - 0.75; gz += 2.0) {
-        vol.fillWorldBox(sx, 0.0, gz, sx + 0.25, wallHeightM + 0.75, gz + 0.25, pal.timberWarm[0], MAT_MASONRY);
+    const canopyBase = maxTopY - 1.25;
+    vol.fillWorldBox(-1.875, wallHeightM, -1.875, 1.875, roofPeakY - 0.25, 1.875, pal.quoinStone, MAT_MASONRY);
+    for (const px of [-1.75, 1.25]) {
+      for (const pz of [-1.75, 1.25]) {
+        vol.fillWorldBox(px, roofPeakY - 0.25, pz, px + 0.5, canopyBase, pz + 0.5, pal.quoinStone, MAT_MASONRY, false);
       }
-      vol.fillWorldBox(sx, 2.5, -halfD + 0.5, sx + 0.5, 2.75, halfD - 0.5, pal.sandbag[0], MAT_MASONRY);
-      vol.fillWorldBox(sx, 5.0, -halfD + 0.5, sx + 0.5, 5.25, halfD - 0.5, pal.sandbag[0], MAT_MASONRY);
     }
-    // Rooftop hoist beam & fresh ashlar pallet
-    vol.fillWorldBox(-1.5, roofPeakY - 0.5, -0.5, 1.5, maxTopY, 0.5, pal.timberDark, MAT_MASONRY);
-    vol.fillWorldBox(1.25, maxTopY - 0.75, -0.25, 1.75, maxTopY, 0.25, pal.metalDark, MAT_METAL);
+    vol.notePrimitive(2);
+    vol.fillWorldBox(-2.0, canopyBase, -2.0, 2.0, canopyBase + 0.375, 2.0, pal.roofTrim, MAT_MASONRY);
+    vol.fillWorldBox(-1.5, canopyBase + 0.375, -1.5, 1.5, canopyBase + 0.75, 1.5, pal.roofMain, MAT_MASONRY);
+    vol.fillWorldBox(-0.875, canopyBase + 0.75, -0.875, 0.875, canopyBase + 1.0, 0.875, pal.roofMain, MAT_MASONRY);
+    vol.fillWorldBox(-0.25, canopyBase + 1.0, -0.25, 0.25, maxTopY, 0.25, pal.metalAccent, MAT_METAL);
+
+    vol.fillWorldBox(-1.5, canopyBase - 0.25, -0.25, 1.5, canopyBase, 0.25, pal.timberDark, MAT_MASONRY);
+    vol.fillOctagonalWorldPrism('y', 0, 0, canopyBase - 1.0, canopyBase - 0.25, 0.75, pal.metalAccent, MAT_METAL);
+    vol.fillOctagonalWorldPrism('y', 0, 0, canopyBase - 1.375, canopyBase - 0.875, 1.0, pal.metalAccent, MAT_METAL);
+    vol.fillWorldBox(-0.18, canopyBase - 1.5, -0.18, 0.18, canopyBase - 1.25, 0.18, pal.glowMain, MAT_GLOW);
+    vol.fillWorldBox(-0.18, canopyBase - 1.125, 0.875, 0.18, canopyBase, 1.125, pal.metalDark, MAT_METAL);
+    vol.fillWorldBox(-0.25, canopyBase - 1.125, 0.625, 0.25, canopyBase - 0.75, 1.875, pal.timberWarm, MAT_MASONRY);
+  } else if (id === 'c8_war_refugee_relief_shelter') {
+    vol.fillWorldBox(1.625, wallHeightM, -1.125, 2.375, maxTopY, -0.375, pal.foundationMid, MAT_MASONRY);
+    vol.fillWorldBox(1.5, maxTopY - 0.25, -1.25, 2.5, maxTopY, -0.25, pal.quoinStone, MAT_MASONRY);
+    vol.fillWorldBox(1.875, maxTopY - 0.125, -0.875, 2.125, maxTopY, -0.625, pal.glowMain, MAT_GLOW);
+
+    vol.fillWorldBox(-3.0, 0.25, -1.875, -1.125, 0.75, -0.625, pal.timberWarm, MAT_MASONRY);
+    vol.fillWorldBox(1.125, 0.25, -1.875, 3.0, 0.75, -0.625, pal.timberWarm, MAT_MASONRY);
+    vol.fillOctagonalWorldPrism('y', 0, -0.25, 0.25, 0.75, 0.5, pal.metalDark, MAT_METAL);
+    vol.fillWorldBox(-0.25, 0.75, -0.5, 0.25, 0.875, 0.0, pal.glowCore, MAT_GLOW);
+
+    vol.fillWorldBox(-3.75, 0.0, halfD - 0.375, -3.5, 1.875, halfD - 0.125, pal.timberDark, MAT_MASONRY);
+    vol.fillWorldBox(-2.25, 0.0, halfD - 0.375, -2.0, 1.875, halfD - 0.125, pal.timberDark, MAT_MASONRY);
+    vol.fillWorldBox(-3.75, 1.75, halfD - 0.375, -2.0, 1.875, halfD - 0.125, pal.timberWarm, MAT_MASONRY);
+    vol.sculptThinClothDrapeWorld(
+      { x: -3.5, y: 1.75, z: halfD - 0.25 },
+      { x: -2.25, y: 1.75, z: halfD - 0.25 },
+      { x: -2.875, y: 0.75, z: halfD - 0.25 },
+      pal.accentBanner,
+      pal.canvasMain,
+      MAT_MASONRY
+    );
+  } else if (id === 'c8_war_postwar_repair_scaffolding') {
+    for (const sx of [-halfW + 0.125, halfW - 0.375]) {
+      for (const gz of [-2.75, 2.5]) {
+        vol.fillWorldBox(sx, 0.0, gz, sx + 0.25, 5.5, gz + 0.25, pal.timberWarm, MAT_MASONRY, false);
+      }
+      vol.fillWorldBox(sx, 2.625, -3.0, sx + 0.625, 2.75, 3.0, pal.sandbag, MAT_MASONRY, false);
+      vol.fillWorldBox(sx, 5.375, -3.0, sx + 0.625, 5.5, 3.0, pal.sandbag, MAT_MASONRY, false);
+    }
+    vol.notePrimitive(4);
+    vol.fillWorldBox(-1.0, wallHeightM, -0.375, 1.5, maxTopY - 0.25, 0.375, pal.timberDark, MAT_MASONRY);
+    vol.fillOctagonalWorldPrism('z', 1.5, maxTopY - 0.5, -0.125, 0.125, 0.375, pal.metalAccent, MAT_METAL);
   } else if (id === 'c8_war_porridge_cauldron_shed') {
-    // Twin cast-iron porridge cauldrons embedded in red-brick hearth + rising steam chimney stack
-    vol.fillCoursedWorldBox(-2.25, 0.25, -1.5, 2.25, 1.25, 0.25, pal.roofMain, MAT_MASONRY, seed + 111);
-    vol.fillWorldBox(-1.75, 1.25, -1.25, -0.5, 1.75, 0.0, pal.metalDark, MAT_METAL);
-    vol.fillWorldBox(0.5, 1.25, -1.25, 1.75, 1.75, 0.0, pal.metalDark, MAT_METAL);
-    vol.fillWorldBox(-1.5, 1.5, -1.0, -0.75, 1.75, -0.25, pal.glowCore, MAT_GLOW);
-    vol.fillWorldBox(0.75, 1.5, -1.0, 1.5, 1.75, -0.25, pal.glowCore, MAT_GLOW);
-    // Tall brick chimney vent
-    vol.fillCoursedWorldBox(-0.75, roofPeakY - 0.75, -1.25, 0.75, maxTopY, -0.25, pal.roofMain, MAT_MASONRY, seed + 112);
-    vol.fillWorldBox(-0.25, maxTopY - 0.25, -1.0, 0.25, maxTopY, -0.5, pal.glowMain, MAT_GLOW);
+    vol.fillWorldBox(-2.375, 0.25, -1.625, 2.375, 1.125, 0.25, pal.roofMain, MAT_MASONRY);
+    vol.clearWorldBox(-1.625, 0.25, 0.0, -0.75, 0.75, 0.25);
+    vol.fillWorldBox(-1.625, 0.25, -0.25, -0.75, 0.625, 0.0, pal.glowMain, MAT_GLOW);
+    vol.clearWorldBox(0.75, 0.25, 0.0, 1.625, 0.75, 0.25);
+    vol.fillWorldBox(0.75, 0.25, -0.25, 1.625, 0.625, 0.0, pal.glowMain, MAT_GLOW);
+
+    vol.fillOctagonalWorldPrism('y', -1.18, -0.68, 1.125, 1.625, 0.625, pal.metalDark, MAT_METAL);
+    vol.fillOctagonalWorldPrism('y', -1.18, -0.68, 1.5, 1.68, 0.5, pal.glowCore, MAT_GLOW);
+    vol.fillOctagonalWorldPrism('y', 1.18, -0.68, 1.125, 1.625, 0.625, pal.metalDark, MAT_METAL);
+    vol.fillOctagonalWorldPrism('y', 1.18, -0.68, 1.5, 1.68, 0.5, pal.glowCore, MAT_GLOW);
+
+    vol.fillWorldBox(-0.625, wallHeightM, -1.375, 0.625, maxTopY - 0.25, -0.375, pal.roofMain, MAT_MASONRY);
+    vol.fillWorldBox(-0.75, maxTopY - 0.25, -1.5, 0.75, maxTopY, -0.25, pal.roofTrim, MAT_MASONRY);
+    vol.fillWorldBox(-0.25, maxTopY - 0.125, -1.0, 0.25, maxTopY, -0.75, pal.glowMain, MAT_GLOW);
+    vol.fillWorldBox(-2.875, 2.375, halfD - 0.625, -1.375, 2.5, halfD - 0.25, pal.timberDark, MAT_MASONRY);
+    vol.sculptThinClothDrapeWorld(
+      { x: -2.75, y: 2.375, z: halfD - 0.375 },
+      { x: -1.5, y: 2.375, z: halfD - 0.375 },
+      { x: -2.125, y: 1.5, z: halfD - 0.375 },
+      pal.canvasMain,
+      pal.accentBanner,
+      MAT_MASONRY
+    );
   } else if (id === 'c8_war_donation_supply_depot') {
-    // Registration desk + brass balance scale + stacked flour sacks + red donor honor board
-    vol.fillCoursedWorldBox(-2.5, 0.25, -1.75, -0.5, 2.25, -0.75, pal.timberWarm, MAT_MASONRY, seed + 121);
-    vol.fillCoursedWorldBox(-2.25, 0.75, -1.5, -0.75, 1.5, -0.75, pal.canvas, MAT_MASONRY, seed + 122);
-    vol.fillCoursedWorldBox(0.5, 0.25, 0.5, 2.25, 1.25, 1.5, pal.timberDark, MAT_MASONRY, seed + 123);
-    vol.fillWorldBox(1.0, 1.25, 0.75, 1.75, 2.0, 1.0, pal.metalAccent, MAT_METAL);
-    // Red donor honor board by front wall & rooftop cupola lantern
-    vol.fillWorldBox(2.0, 1.25, halfD - 0.75, 3.25, 2.5, halfD - 0.5, pal.accentBanner, MAT_MASONRY);
-    vol.fillWorldBox(-0.75, roofPeakY - 0.5, -0.75, 0.75, maxTopY, 0.75, pal.timberDark, MAT_MASONRY);
-    vol.fillWorldBox(-0.5, maxTopY - 0.75, -0.5, 0.5, maxTopY - 0.25, 0.5, pal.glowCore, MAT_GLOW);
+    vol.fillWorldBox(-2.75, 0.25, -1.875, -0.5, 2.25, -0.875, pal.timberWarm, MAT_MASONRY);
+    vol.fillWorldBox(-2.5, 0.75, -1.625, -0.75, 1.5, -0.875, pal.canvasMain, MAT_MASONRY);
+    vol.fillWorldBox(0.625, 0.25, 0.375, 2.375, 1.125, 1.375, pal.timberDark, MAT_MASONRY);
+    vol.fillWorldBox(1.375, 1.125, 0.75, 1.625, 2.0, 1.0, pal.metalAccent, MAT_METAL);
+    vol.fillWorldBox(0.875, 1.875, 0.75, 2.125, 2.0, 1.0, pal.metalAccent, MAT_METAL);
+
+    vol.fillWorldBox(1.875, 1.125, halfD - 0.625, 3.5, 2.5, halfD - 0.5, pal.timberDark, MAT_MASONRY);
+    vol.fillWorldBox(2.0, 1.25, halfD - 0.5, 3.375, 2.375, halfD - 0.375, pal.accentBanner, MAT_MASONRY);
+    vol.fillWorldBox(-0.75, wallHeightM, -0.75, 0.75, maxTopY - 0.25, 0.75, pal.timberDark, MAT_MASONRY);
+    vol.fillWorldBox(-0.5, maxTopY - 0.875, -0.5, 0.5, maxTopY - 0.25, 0.5, pal.glowCore, MAT_GLOW);
+    vol.fillWorldBox(-0.875, maxTopY - 0.25, -0.875, 0.875, maxTopY, 0.875, pal.roofTrim, MAT_MASONRY);
   }
 }
 
@@ -659,7 +823,6 @@ function createWarfrontBuildingDescriptor(spec) {
   });
 
   function buildVisual(ctx = {}) {
-    const seed = Number((ctx && ctx.variantSeed) ?? spec.ownerNum);
     const pal = PALETTES[spec.eventTrack] || PALETTES.realm_war;
     const vol = new WarfrontVoxelVolume(
       -spec.halfW,
@@ -671,18 +834,18 @@ function createWarfrontBuildingDescriptor(spec) {
       WARFRONT_BUILDING_VOXEL_SIZE,
       3
     );
-    stampTenLayerArchitecturalShell(vol, spec, pal, seed);
-    stampBespokeBuildingSignature(vol, spec, pal, seed);
-    // Re-clear portal corridors after signature stamping so doorways stay 100% open
+    stampV2ArchitecturalShell(vol, spec, pal);
+    stampBespokeBuildingSignature(vol, spec, pal);
     const halfDoor = spec.doorClearWidthM * 0.5;
-    vol.clearWorldBox(-halfDoor, 0.25, spec.halfD - 2.0, halfDoor, spec.doorClearHeightM, spec.halfD + 0.25);
-    vol.clearWorldBox(spec.halfW - 2.0, 0.25, -0.875, spec.halfW + 0.25, 2.75, 0.875);
+    vol.clearWorldBox(-halfDoor, 0.25, spec.halfD - 1.75, halfDoor, spec.doorClearHeightM, spec.halfD + 0.125);
+    vol.clearWorldBox(spec.halfW - 1.75, 0.25, -0.875, spec.halfW + 0.125, 2.75, 0.875);
 
     return buildWarfrontVisualHandle(spec.id, vol, ctx, {
       buildingRole: spec.buildingRole,
       stories: spec.stories,
       doorClearWidthM: spec.doorClearWidthM,
       worldEventStageMeta,
+      shadePreview: shadeHex(pal.wallStone, 1.0),
     });
   }
 
@@ -794,8 +957,8 @@ const BUILDING_SPECS = Object.freeze([
     floorElevationsM: [0, 3.25],
     doorClearWidthM: 2.0,
     doorClearHeightM: 2.75,
-    declaredPrimitives: 220,
-    declaredVertices: 18500,
+    declaredPrimitives: 95,
+    declaredVertices: 13800,
     tags: ['c8', 'warfront', 'realm_war', 'command_camp', 'non_combat_aid'],
   },
   {
@@ -821,8 +984,8 @@ const BUILDING_SPECS = Object.freeze([
     floorElevationsM: [0, 3.0, 6.0],
     doorClearWidthM: 1.75,
     doorClearHeightM: 2.75,
-    declaredPrimitives: 230,
-    declaredVertices: 19500,
+    declaredPrimitives: 95,
+    declaredVertices: 13800,
     tags: ['c8', 'warfront', 'realm_war', 'beacon_tower', 'signal_fire'],
   },
   {
@@ -849,8 +1012,8 @@ const BUILDING_SPECS = Object.freeze([
     floorElevationsM: [0, 3.0],
     doorClearWidthM: 2.0,
     doorClearHeightM: 2.75,
-    declaredPrimitives: 220,
-    declaredVertices: 18000,
+    declaredPrimitives: 95,
+    declaredVertices: 13800,
     tags: ['c8', 'warfront', 'realm_war', 'triage_pavilion', 'herb_aid'],
   },
   {
@@ -877,8 +1040,8 @@ const BUILDING_SPECS = Object.freeze([
     floorElevationsM: [0, 2.75, 5.5],
     doorClearWidthM: 1.75,
     doorClearHeightM: 2.75,
-    declaredPrimitives: 225,
-    declaredVertices: 19000,
+    declaredPrimitives: 95,
+    declaredVertices: 13800,
     tags: ['c8', 'warfront', 'realm_war', 'watch_post', 'lantern_beacon'],
   },
 
@@ -906,8 +1069,8 @@ const BUILDING_SPECS = Object.freeze([
     floorElevationsM: [0, 3.25],
     doorClearWidthM: 1.75,
     doorClearHeightM: 2.75,
-    declaredPrimitives: 220,
-    declaredVertices: 18500,
+    declaredPrimitives: 95,
+    declaredVertices: 13800,
     tags: ['c8', 'calamity_tide', 'observatory', 'veinsilver_gauge', 'early_warning'],
   },
   {
@@ -934,8 +1097,8 @@ const BUILDING_SPECS = Object.freeze([
     floorElevationsM: [0, 3.0, 5.75],
     doorClearWidthM: 1.75,
     doorClearHeightM: 2.75,
-    declaredPrimitives: 235,
-    declaredVertices: 19500,
+    declaredPrimitives: 100,
+    declaredVertices: 13800,
     tags: ['c8', 'calamity_tide', 'bronze_belfry', 'evacuation_alarm'],
   },
 
@@ -963,8 +1126,8 @@ const BUILDING_SPECS = Object.freeze([
     floorElevationsM: [0, 3.0],
     doorClearWidthM: 2.0,
     doorClearHeightM: 2.75,
-    declaredPrimitives: 225,
-    declaredVertices: 18500,
+    declaredPrimitives: 95,
+    declaredVertices: 13800,
     tags: ['c8', 'postwar_rebuild', 'relief_shelter', 'civilian_mutual_aid'],
   },
   {
@@ -991,8 +1154,8 @@ const BUILDING_SPECS = Object.freeze([
     floorElevationsM: [0, 2.75, 5.5],
     doorClearWidthM: 1.75,
     doorClearHeightM: 2.75,
-    declaredPrimitives: 245,
-    declaredVertices: 20500,
+    declaredPrimitives: 95,
+    declaredVertices: 13800,
     tags: ['c8', 'postwar_rebuild', 'repair_scaffolding', 'masonry_craft'],
   },
   {
@@ -1018,8 +1181,8 @@ const BUILDING_SPECS = Object.freeze([
     floorElevationsM: [0, 3.0],
     doorClearWidthM: 2.0,
     doorClearHeightM: 2.75,
-    declaredPrimitives: 225,
-    declaredVertices: 18500,
+    declaredPrimitives: 95,
+    declaredVertices: 13800,
     tags: ['c8', 'postwar_rebuild', 'porridge_shed', 'slow_life_aid'],
   },
   {
@@ -1045,8 +1208,8 @@ const BUILDING_SPECS = Object.freeze([
     floorElevationsM: [0, 3.0],
     doorClearWidthM: 2.0,
     doorClearHeightM: 2.75,
-    declaredPrimitives: 225,
-    declaredVertices: 18500,
+    declaredPrimitives: 95,
+    declaredVertices: 13800,
     tags: ['c8', 'postwar_rebuild', 'donation_depot', 'community_rebuild'],
   },
 ]);

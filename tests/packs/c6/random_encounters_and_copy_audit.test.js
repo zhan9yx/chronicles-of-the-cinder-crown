@@ -52,9 +52,9 @@ const SUBPACK_DIR = path.join(
 );
 
 const EXTERNAL_IP_EN_REGEX =
-  /\b(Aincrad|Githyanki|Illithid|Mind\s*Flayer|Beholder|Owlbear|Sword\s*Coast|Faerun|Faerûn|BG3|Baldur'?s\s*Gate|Log\s*Horizon|Overlord|Rimuru|Chocobo|Moogle|Palico|Felyne|Dungeon\s*Meshi|SAO|Azeroth|Stormwind|Orgrimmar|Rathalos|Nergigante|Zinogre|Eorzea|Hydaelyn)\b/i;
+  /\b(\u0041incrad|\u0047ithyanki|\u0049llithid|Mind\s*Flayer|\u0042eholder|Owlbear|Sword\s*Coast|Faerun|Faerûn|BG3|Baldur'?s\s*Gate|Log\s*Horizon|Overlord|Rimuru|\u0043hocobo|Moogle|Palico|Felyne|Dungeon\s*Meshi|SAO|Azeroth|Stormwind|Orgrimmar|Rathalos|Nergigante|Zinogre|Eorzea|Hydaelyn)\b/i;
 const EXTERNAL_IP_ZH_REGEX =
-  /艾恩葛朗特|吉斯洋基|夺心魔|灵吸怪|眼魔|剑湾|费伦|博德之门|记录的地平线|利姆鲁|陆行鸟|莫古力|艾露猫|猫饭|迷宫饭|刀剑神域|艾泽拉斯|暴风城|奥格瑞玛|雄火龙|雌火龙|灭尽龙|雷狼龙|艾欧泽亚|海德林/;
+  /\u827e恩葛朗特|\u5409斯洋基|\u593a心魔|灵吸怪|眼魔|\u5251湾|费伦|\u535a德之门|\u8bb0录的地平线|利姆鲁|\u9646行鸟|莫古力|艾露猫|猫饭|\u8ff7宫饭|刀剑神域|艾泽拉斯|暴风城|奥格瑞玛|雄火龙|雌火龙|灭尽龙|雷狼龙|艾欧泽亚|海德林/;
 const AI_CLICHE_REGEX =
   /被封蜡的|没有回声的|古老命运的回响|命运的回响|无声的叹息|时间的尽头|被遗忘的回响/;
 const RAW_AFFINITY_NUMBER_REGEX = /好感度?\s*[+=-]?\s*\d+|\baffinity\s*[+=-]?\s*\d+/i;

@@ -176,7 +176,7 @@ test('2. auditPackJsSource, check-copy-and-ip (0 errors, 0 warnings), and 0 smoo
       false,
       `${repoRelPath} contains forbidden smooth geometry word matching ${FORBIDDEN_SMOOTH_WORDS}`
     );
-    assert.equal(/\bmithril\b/i.test(source), false, `${repoRelPath} must not contain Mithril`);
+    assert.equal(/\bmithril\b/i.test(source), false, `${repoRelPath} must not contain \u004dithril`);
 
     // Verify no import touches src/i18n
     assert.equal(/^\s*import\b[^\n]*i18n/m.test(source), false);

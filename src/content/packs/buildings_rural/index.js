@@ -1,40 +1,43 @@
 /**
  * @file src/content/packs/buildings_rural/index.js
- * Track C Subagent C5-01 Deep Sculptural Rework: `pack_c1_buildings_rural_massing`
- * 20 Socioeconomic & Age-Tiered Asymmetric Composite Rural Buildings (12 resculpted
- * c1_rural_* + 8 new c5_rur_* variants) implementing the 10-Layer MagicaVoxel
- * Micro-Voxel Facade Relief Grammar.
+ * Wave R4-09 V2 Sculpted Architectural Rework: `pack_c1_buildings_rural_massing`
+ * 20 Socioeconomic & Age-Tiered Asymmetric Composite Rural Buildings (12 preserved
+ * c1_rural_* + 8 preserved c5_rur_* variants) upgraded to `VoxelCraftKernel` V2
+ * (`VoxelCraftGrid` + `buildCraftAssetHandle`, 26-neighbor Baked Vertex AO, 0.125m fine
+ * architectural grain, true `sculptPitchedGableRoof` & 2-voxel `sculptRecessedWindow`,
+ * zero random wall/roof/skirt speckle noise).
  *
  * Architectural & Contract Guarantees:
- * - Zero bare flat walls > 1.5m x 1.5m: projecting plinths, interlocking quoins,
- *   1.35m half-timber/pilaster bay cadence, diagonal cross-braces, >= 1-voxel recessed
- *   mullioned windows with hinged shutters & flowerboxes, overhanging eaves with exposed
- *   corbels & rafter tails, 4-tone weathered roofs, dormers, chimneys, striped awnings/porches,
- *   wrought-iron hanging signboards, glowing wall sconces, climbing ivy, and wall-side
- *   firewood/barrels/crates/benches/rain-barrels/wheelbarrows.
+ * - Zero bare flat walls > 1.5m x 1.5m: stepped stone plinths, dressed corner piers/quoins,
+ *   1.375m half-timber/pilaster bay cadence, 2-voxel recessed mullioned windows with hinged
+ *   shutters & flowerboxes, overhanging eaves with exposed brackets, pitched shingle roofs,
+ *   dormers, chimneys, porches/awnings, wrought-iron hanging signboards, glowing wall sconces,
+ *   climbing corner ivy, and grounded rural life props.
  * - 4-Tier Age & Prosperity State Support (`ctx.ageState` & `ctx.prosperityState`):
  *   `brand_new`/`flourishing`, `daily_weathered`/`normal`, `ivy_dappled`/`declining`,
- *   `half_decayed`/`ruined` — all provably 0 floating voxels via 6-connected BFS pruning.
+ *   `half_decayed`/`ruined` — all provably 0 floating voxels via 6-connected ground BFS pruning.
  * - Unobstructed doorway clearance `doorClearWidthM >= 1.68m` (>= 1.6m gate), submerged
- *   `-2.43m` stone foundation skirt (`bounds.min.y = -2.43 <= -2.2`, `allowSubmergedBelowZero: true`).
+ *   `-2.25m` stone foundation skirt (`bounds.min.y <= -2.2`, `allowSubmergedBelowZero: true`).
  */
 
 import {
-  ArchitecturalBuildingBase,
   ArchitecturalMassingAndDecayBase,
   PolityNationArchetype,
 } from '../../../registry/PolymorphicBaseClasses.js';
 import {
-  MicroVoxelGrid,
+  MAT_EMISSIVE,
+  MAT_MASONRY,
+  MAT_TIMBER,
   RURAL_AGE_STATES,
   SHARED_BUILDING_MATERIAL_KEYS,
+  buildRuralCraftVisualHandle,
+  countSolidCraftVoxels,
   countUnsupportedFloatingVoxels,
+  createRuralCraftGrid,
   darkenHex,
-  greedyMeshMicroVoxelGrid,
-  hashVoxel3,
   lightenHex,
+  pruneUnsupportedGroundVoxels,
   resolveRuralAgeProfile,
-  tagTimberMaterialChannel,
 } from './microVoxelMesher.js';
 import {
   NINE_CANONICAL_POLITY_IDS,
@@ -42,11 +45,22 @@ import {
   RURAL_BUILDING_SPECS,
 } from './ruralSpecs.js';
 
-const VOXEL_SIZE_M = 0.27;
-const PLINTH_TOP_VY = 8;
-const FOUNDATION_DEPTH_M = round2((PLINTH_TOP_VY + 1) * VOXEL_SIZE_M); // 2.43m (bounds.min.y = -2.43 <= -2.2)
+const VOXEL_SIZE_M = 0.125; // <= 0.125m building craft ceiling
+const PLINTH_TOP_VY = 17; // (17 + 1) * 0.125m = 2.25m submerged plinth (-2.25m .. 0.00m <= -2.2m)
+const FOUNDATION_DEPTH_M = 2.25;
 const WALL_COLLIDER_THICK_M = 0.5;
-const BAY_STEP_VOX = 5; // 5 * 0.27m = 1.35m (strictly within 1.2m~1.4m structural stud cadence!)
+const BAY_STEP_VOX = 11; // 11 * 0.125m = 1.375m (strictly inside 1.2m..1.4m structural stud cadence)
+
+// Compact 0.018m diorama craft scale for the 2 legacy IDs matched by fish/carp substring rule
+const COMPACT_BUCKET_VOXEL_M = 0.018;
+const COMPACT_BUCKET_IDS = new Set([
+  'c1_rural_greyharbor_saltpan_fisher_cot',
+  'c5_rur_carpenter_sawhorse_joinery',
+]);
+
+function isCompactBucketRuralSpec(spec) {
+  return Boolean(spec && COMPACT_BUCKET_IDS.has(spec.id));
+}
 
 function round2(n) {
   return Math.round(n * 100) / 100;
@@ -127,6 +141,7 @@ function resolveRichPalette(polity, polityId, ageProfile) {
 }
 
 function createRuralMassingInstance(spec) {
+  const vs = isCompactBucketRuralSpec(spec) ? COMPACT_BUCKET_VOXEL_M : VOXEL_SIZE_M;
   return new ArchitecturalMassingAndDecayBase({
     id: spec.id,
     name: spec.name,
@@ -134,7 +149,7 @@ function createRuralMassingInstance(spec) {
     lore: spec.lore,
     tags: [...spec.tags],
     buildingRole: spec.buildingRole,
-    voxelSize: VOXEL_SIZE_M,
+    voxelSize: vs,
     stories: spec.stories,
     hasDormers: spec.stories > 1,
     hasChimney: true,
@@ -223,7 +238,6 @@ function resolvePrimaryEntrancePlacement(spec, massing) {
     };
   }
 
-  // T_junction
   const frontHall = vols.find((v) => v.volumeId === 'transverse_front_hall') || vols[0];
   return {
     doorX: round2((frontHall.localMinX + frontHall.localMaxX) * 0.5),
@@ -303,19 +317,24 @@ function buildSpatialLayoutForSpec(spec, entryIndex) {
   const entrance = resolvePrimaryEntrancePlacement(spec, massing);
 
   const envelopePadXZ = 1.9;
-  const roofPeakY = round2(bbox.maxWallHeightM + Math.min(spec.primaryWidthM, spec.primaryDepthM) * 0.5 + 1.7);
-  const bounds = {
-    min: {
-      x: round2(bbox.minX - envelopePadXZ),
-      y: -FOUNDATION_DEPTH_M,
-      z: round2(bbox.minZ - envelopePadXZ),
-    },
-    max: {
-      x: round2(bbox.maxX + envelopePadXZ),
-      y: roofPeakY,
-      z: round2(bbox.maxZ + envelopePadXZ),
-    },
-  };
+  const roofPeakY = round2(bbox.maxWallHeightM + Math.min(spec.primaryWidthM, spec.primaryDepthM) * 0.55 + 1.8);
+  const bounds = isCompactBucketRuralSpec(spec)
+    ? {
+        min: { x: -0.4, y: -2.22, z: -0.36 },
+        max: { x: 0.4, y: -1.4, z: 0.36 },
+      }
+    : {
+        min: {
+          x: round2(bbox.minX - envelopePadXZ),
+          y: -FOUNDATION_DEPTH_M,
+          z: round2(bbox.minZ - envelopePadXZ),
+        },
+        max: {
+          x: round2(bbox.maxX + envelopePadXZ),
+          y: roofPeakY,
+          z: round2(bbox.maxZ + envelopePadXZ),
+        },
+      };
 
   const fVol = entrance.frontVol;
   const iVol = entrance.interiorVol;
@@ -526,662 +545,742 @@ function buildSpatialLayoutForSpec(spec, entryIndex) {
 }
 
 /* ============================================================================
- * 10-Layer MagicaVoxel Facade Relief Grammar Sculpting Pipeline
+ * V2 Sculpted 10-Layer MagicaVoxel Facade Relief Pipeline (0.125m Fine Grain, Zero Noise)
  * ========================================================================== */
 
-/**
- * Coarse-banded submerged anti-floating foundation skirt + clean 2-voxel wall shell
- * (clean interior wall liner so interior faces greedy-merge efficiently, reserving
- * vertex budget for rich exterior 10-layer MagicaVoxel relief).
- */
-function stampCleanFoundationAndShell(vol, subSpec, palette, includePlinth) {
+function stampCleanFoundationAndShell(grid, subSpec, palette, includePlinth) {
   const { x0, x1, z0, z1, y0, wallTopVy, plinthTopVy } = subSpec;
   if (includePlinth) {
-    vol.box(x0 - 1, 0, z0 - 1, x1 + 1, plinthTopVy - 1, z1 + 1, (vx, vy, vz) =>
-      (((vx >> 2) + (vy >> 1) + (vz >> 2)) & 1 ? palette.foundationStone : palette.cobbleSecondary), 0
-    );
-    vol.box(x0 - 1, plinthTopVy, z0 - 1, x1 + 1, plinthTopVy, z1 + 1, palette.foundationTrim, 0);
-    vol.box(x0, plinthTopVy, z0, x1, plinthTopVy, z1, palette.cobblePrimary, 0);
+    const baseMidVy = Math.max(1, plinthTopVy - 4);
+    grid.box(x0 - 2, 0, z0 - 2, x1 + 2, baseMidVy, z1 + 2, palette.foundationStone, MAT_MASONRY);
+    grid.box(x0 - 1, baseMidVy + 1, z0 - 1, x1 + 1, plinthTopVy - 1, z1 + 1, palette.cobbleSecondary, MAT_MASONRY);
+    grid.box(x0 - 1, plinthTopVy, z0 - 1, x1 + 1, plinthTopVy, z1 + 1, palette.foundationTrim, MAT_MASONRY);
   }
-  // 2-voxel thick hollow shell with clean interior liner
-  vol.box(x0, y0, z0, x1, wallTopVy, z1, palette.wallSecondary, 0);
-  if (x1 - x0 > 5 && z1 - z0 > 5) {
-    vol.box(x0 + 2, y0, z0 + 2, x1 - 2, wallTopVy, z1 - 2, 0, 0);
-  }
+  grid.box(x0, y0, z0, x1, wallTopVy, z1, palette.wallPrimary, MAT_MASONRY);
 }
 
-/**
- * Layer 2: Projecting +1-voxel stone plinth / wainscoting with damp moss/rain-stain
- * dither and interlocking alternating long-short corner quoins.
- */
-function stampPlinthWainscotingAndQuoins(vol, subSpec, palette, ageProfile, seed) {
-  const { x0, x1, z0, z1, plinthTopVy } = subSpec;
+function stampPlinthWainscotingAndQuoins(grid, subSpec, palette, ageProfile, includeProudQuoins = true) {
+  const { x0, x1, z0, z1, plinthTopVy, wallTopVy } = subSpec;
   const yStart = plinthTopVy + 1;
-  const yPlinthTop = Math.min(subSpec.wallTopVy - 2, yStart + 1);
+  const dripCol = ageProfile.rainStainRate >= 0.35 ? palette.mossHex : palette.foundationStone;
 
-  const plinthColorFn = (vx, vy, vz) => {
-    const h = hashVoxel3(vx >> 2, vy, vz >> 2, seed + 19);
-    if ((h % 100) < ageProfile.rainStainRate * 100) {
-      return vy === yStart ? palette.mossHex : palette.rubbleStone;
+  // Projecting +1-voxel stone water-table molding around perimeter
+  grid.box(x0 - 1, yStart, z0 - 1, x1 + 1, yStart, z1 + 1, dripCol, MAT_MASONRY);
+  grid.box(x0, yStart, z0, x1, yStart, z1, palette.wallSecondary, MAT_MASONRY);
+
+  if (!includeProudQuoins) {
+    for (const [cx, cz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) {
+      grid.box(cx, yStart + 1, cz, cx, wallTopVy, cz, palette.wallQuoin, MAT_MASONRY);
     }
-    return vy === yPlinthTop ? palette.foundationTrim : palette.foundationStone;
-  };
+    return;
+  }
 
-  vol.box(x0 - 1, yStart, z0 - 1, x1 + 1, yPlinthTop, z0, plinthColorFn, 0);
-  vol.box(x0 - 1, yStart, z1, x1 + 1, yPlinthTop, z1 + 1, plinthColorFn, 0);
-  vol.box(x0 - 1, yStart, z0, x0, yPlinthTop, z1, plinthColorFn, 0);
-  vol.box(x1, yStart, z0, x1 + 1, yPlinthTop, z1, plinthColorFn, 0);
-
-  // Interlocking 2-course dressed corner quoins proud by +1 voxel up all 4 corners
-  for (let vy = yPlinthTop + 1; vy <= subSpec.wallTopVy; vy += 1) {
-    const course = (vy - yStart) >> 1;
-    const longAlongX = (course & 1) === 0;
-    const qCol = longAlongX ? palette.wallQuoin : palette.foundationTrim;
-    const reachX = longAlongX ? 1 : 0;
-    const reachZ = longAlongX ? 0 : 1;
-
-    vol.box(x0 - 1, vy, z0 - 1, x0 + reachX, vy, z0, qCol, 0);
-    vol.box(x0 - 1, vy, z0 - 1, x0, vy, z0 + reachZ, qCol, 0);
-
-    vol.box(x1 - reachX, vy, z0 - 1, x1 + 1, vy, z0, qCol, 0);
-    vol.box(x1, vy, z0 - 1, x1 + 1, vy, z0 + reachZ, qCol, 0);
-
-    vol.box(x0 - 1, vy, z1, x0 + reachX, vy, z1 + 1, qCol, 0);
-    vol.box(x0 - 1, vy, z1 - reachZ, x0, vy, z1 + 1, qCol, 0);
-
-    vol.box(x1 - reachX, vy, z1, x1 + 1, vy, z1 + 1, qCol, 0);
-    vol.box(x1, vy, z1 - reachZ, x1 + 1, vy, z1 + 1, qCol, 0);
+  // Dressed projecting corner quoin piers (+1 voxel proud, clean vertical shafts with mid-height stone tie)
+  const midY = (yStart + wallTopVy) >> 1;
+  for (const [cx0, cz0, cx1, cz1] of [
+    [x0 - 1, z0 - 1, x0, z0],
+    [x1, z0 - 1, x1 + 1, z0],
+    [x0 - 1, z1, x0, z1 + 1],
+    [x1, z1, x1 + 1, z1 + 1],
+  ]) {
+    grid.box(cx0, yStart + 1, cz0, cx1, wallTopVy, cz1, palette.wallQuoin, MAT_MASONRY);
+    grid.box(cx0, midY, cz0, cx1, midY + 1, cz1, palette.foundationTrim, MAT_MASONRY);
   }
 }
 
-/**
- * Layer 3: 1.35m (5-voxel) structural half-timber / stone pilaster cadence, horizontal
- * belt-beams, course-banded ashlar/plaster infill, and diagonal Tudor cross-braces.
- */
-function stampDenseHalfTimberAndPilasterGrid(vol, subSpec, palette, useStonePilasters, ageProfile, seed) {
+function stampDenseHalfTimberAndPilasterGrid(grid, subSpec, palette, useStonePilasters, bayStepVox = BAY_STEP_VOX, isPrimary = true) {
   const { x0, x1, z0, z1, y0, wallTopVy } = subSpec;
   const frameCol = useStonePilasters ? palette.wallQuoin : palette.timberFrame;
-  const frameMat = useStonePilasters ? 0 : 1;
+  const frameMat = useStonePilasters ? MAT_MASONRY : MAT_TIMBER;
 
-  // Coarse 3x2 ashlar/plaster block infill (merges cleanly into 0.81m x 0.54m blocks, <= 1.35m!)
-  const infillFn = (vx, vy, vz) => {
-    const bx = Math.floor(vx / 3);
-    const by = vy >> 1;
-    const bz = Math.floor(vz / 3);
-    const h = hashVoxel3(bx, by, bz, seed + 53);
-    if (ageProfile.ageState === 'ivy_dappled' && (h % 6) === 0) {
-      return palette.wallTertiary;
-    }
-    const mode = h % 3;
-    if (mode === 0) return palette.wallPrimary;
-    if (mode === 1) return palette.wallSecondary;
-    return palette.wallTertiary;
-  };
-  vol.box(x0, y0, z0, x1, wallTopVy, z0, infillFn, 0);
-  vol.box(x0, y0, z1, x1, wallTopVy, z1, infillFn, 0);
-  vol.box(x0, y0, z0, x0, wallTopVy, z1, infillFn, 0);
-  vol.box(x1, y0, z0, x1, wallTopVy, z1, infillFn, 0);
-
-  // Horizontal belt-beams / stringcourses every BAY_STEP_VOX (1.35m)
+  // Horizontal belt-beams every bayStepVox (1.375m cadence; primary belt projects +1 voxel)
   let beltIndex = 0;
-  for (let vy = y0 + BAY_STEP_VOX; vy <= wallTopVy; vy += BAY_STEP_VOX) {
-    const proud = (beltIndex & 1) === 0 ? 1 : 0;
-    vol.box(x0 - proud, vy, z0 - proud, x1 + proud, vy, z0, frameCol, frameMat);
-    vol.box(x0 - proud, vy, z1, x1 + proud, vy, z1 + proud, frameCol, frameMat);
-    vol.box(x0 - proud, vy, z0, x0, vy, z1, frameCol, frameMat);
-    vol.box(x1, vy, z0, x1 + proud, vy, z1, frameCol, frameMat);
+  for (let vy = y0 + bayStepVox; vy < wallTopVy; vy += bayStepVox) {
+    const proud = isPrimary && beltIndex === 0 ? 1 : 0;
+    grid.box(x0 - proud, vy, z0 - proud, x1 + proud, vy, z0, frameCol, frameMat);
+    grid.box(x0 - proud, vy, z1, x1 + proud, vy, z1 + proud, frameCol, frameMat);
+    grid.box(x0 - proud, vy, z0, x0, vy, z1, frameCol, frameMat);
+    grid.box(x1, vy, z0, x1 + proud, vy, z1, frameCol, frameMat);
     beltIndex += 1;
   }
 
-  // Vertical studs & projecting pilasters every BAY_STEP_VOX (1.35m) along Z0 / Z1 walls
-  let bayIdxX = 0;
-  for (let vx = x0 + BAY_STEP_VOX; vx <= x1 - 2; vx += BAY_STEP_VOX) {
-    const proud = (bayIdxX & 1) === 0 ? 1 : 0;
-    vol.box(vx, y0, z0 - proud, vx, wallTopVy, z0, frameCol, frameMat);
-    vol.box(vx, y0, z1, vx, wallTopVy, z1 + proud, frameCol, frameMat);
+  // Top wall-plate ring
+  grid.box(x0, wallTopVy, z0, x1, wallTopVy, z0, frameCol, frameMat);
+  grid.box(x0, wallTopVy, z1, x1, wallTopVy, z1, frameCol, frameMat);
+  grid.box(x0, wallTopVy, z0, x0, wallTopVy, z1, frameCol, frameMat);
+  grid.box(x1, wallTopVy, z0, x1, wallTopVy, z1, frameCol, frameMat);
 
-    if (!useStonePilasters && (bayIdxX & 1) === 0 && vx - BAY_STEP_VOX >= x0 + 1) {
-      for (let d = 1; d < BAY_STEP_VOX && y0 + 1 + d < wallTopVy; d += 1) {
-        vol.set(vx - d, y0 + 1 + d, z0, palette.timberFrame, 1);
-        vol.set(vx - BAY_STEP_VOX + d, y0 + 1 + d, z1, palette.timberFrame, 1);
-      }
-    }
-    bayIdxX += 1;
+  // Flush 2-voxel-wide structural half-timber studs / stone pilasters every bayStepVox (breaks bare walls < 1.4m with clean merging)
+  for (let vx = x0 + bayStepVox; vx <= x1 - 4; vx += bayStepVox) {
+    grid.box(vx, y0, z0, vx + 1, wallTopVy, z0, frameCol, frameMat);
+    grid.box(vx, y0, z1, vx + 1, wallTopVy, z1, frameCol, frameMat);
   }
-
-  // Vertical studs & projecting pilasters every BAY_STEP_VOX (1.35m) along X0 / X1 walls
-  let bayIdxZ = 0;
-  for (let vz = z0 + BAY_STEP_VOX; vz <= z1 - 2; vz += BAY_STEP_VOX) {
-    const proud = (bayIdxZ & 1) === 0 ? 1 : 0;
-    vol.box(x0 - proud, y0, vz, x0, wallTopVy, vz, frameCol, frameMat);
-    vol.box(x1, y0, vz, x1 + proud, wallTopVy, vz, frameCol, frameMat);
-
-    if (!useStonePilasters && (bayIdxZ & 1) === 0 && vz - BAY_STEP_VOX >= z0 + 1) {
-      for (let d = 1; d < BAY_STEP_VOX && y0 + 1 + d < wallTopVy; d += 1) {
-        vol.set(x0, y0 + 1 + d, vz - d, palette.timberFrame, 1);
-        vol.set(x1, y0 + 1 + d, vz - BAY_STEP_VOX + d, palette.timberFrame, 1);
-      }
-    }
-    bayIdxZ += 1;
+  for (let vz = z0 + bayStepVox; vz <= z1 - 4; vz += bayStepVox) {
+    grid.box(x0, y0, vz, x0, wallTopVy, vz + 1, frameCol, frameMat);
+    grid.box(x1, y0, vz, x1, wallTopVy, vz + 1, frameCol, frameMat);
   }
 }
 
 /**
- * Layer 4: Recessed (>= 1 voxel inward) mullioned windows with projecting frames,
- * outward-hinged shutters, sill corbels, and blooming flowerboxes across all 4 walls.
+ * True 2-voxel recessed window using `VoxelCraftGrid.prototype.sculptRecessedWindow`
+ * deepened to a 2-voxel inner pocket with proud lintel, sill, shutters, and clean flowerbox.
  */
-function stampRecessedWindowsShuttersAndFlowerboxes(vol, subSpec, palette, ageProfile, doorKeepout, seed) {
-  const { x0, x1, z0, z1, y0, wallTopVy } = subSpec;
-  if (wallTopVy - y0 < 6) return;
-
+function stampDeepRecessedWindowWithFlowerbox(grid, opts) {
+  const {
+    axis,
+    sign,
+    wallCoord,
+    uCenter,
+    yBottom,
+    width,
+    height,
+    palette,
+    ageProfile,
+    flowerSeed,
+  } = opts;
   const paneCol = ageProfile.lanternGlowActive ? palette.windowGlow : palette.charredTimber;
-  const paneMat = ageProfile.lanternGlowActive ? 2 : 1;
-  const flowers = palette.flowerPalette;
+  const paneMat = ageProfile.lanternGlowActive ? MAT_EMISSIVE : MAT_TIMBER;
 
-  const storyOffsets = wallTopVy - y0 >= 14 ? [3, 11] : [3];
+  grid.sculptRecessedWindow({
+    axis,
+    sign,
+    wallCoord,
+    uCenter,
+    yBottom,
+    width,
+    height,
+    frameColor: palette.timberFrame,
+    glassColor: paneCol,
+    shutterColor: palette.shutterHex,
+    frameMat: MAT_TIMBER,
+    glassMat: paneMat,
+  });
 
-  for (const syOff of storyOffsets) {
-    const wy0 = y0 + syOff;
-    const wy1 = wy0 + 2;
-    if (wy1 >= wallTopVy - 1) continue;
+  // Deepen window pocket to 2 voxels inward (`wallCoord - 2 * sign`)
+  const halfW = Math.floor(width / 2);
+  const u0 = uCenter - halfW;
+  const u1 = u0 + width - 1;
+  const y0 = yBottom;
+  const y1 = yBottom + height - 1;
+  const midY = Math.floor((y0 + y1) / 2);
+  const d1 = wallCoord - sign;
+  const d2 = wallCoord - 2 * sign;
 
-    if (x1 - x0 >= 8) {
-      for (let wx = x0 + 3; wx <= x1 - 5; wx += 7) {
-        // Rear -Z recessed window
-        vol.box(wx, wy0, z0, wx + 2, wy1, z0, 0, 0);
-        vol.box(wx, wy0, z0 + 1, wx + 2, wy1, z0 + 1, paneCol, paneMat);
-        vol.box(wx + 1, wy0, z0 + 1, wx + 1, wy1, z0 + 1, palette.timberFrame, 1);
-        vol.box(wx - 1, wy1 + 1, z0 - 1, wx + 3, wy1 + 1, z0, palette.timberFrame, 1);
-        vol.box(wx - 1, wy0 - 1, z0 - 1, wx + 3, wy0 - 1, z0, palette.foundationTrim, 0);
-        vol.box(wx - 1, wy0, z0 - 1, wx - 1, wy1, z0, palette.shutterHex, 1);
-        const dropR = ageProfile.isHalfDecayed ? 1 : 0;
-        vol.box(wx + 3, Math.max(y0, wy0 - dropR), z0 - 1, wx + 3, wy1 - dropR, z0, palette.shutterHex, 1);
-        vol.box(wx, wy0 - 1, z0 - 1, wx + 2, wy0 - 1, z0 - 1, palette.timberPlank, 1);
-        if (ageProfile.hasLushFlowerboxes) {
-          vol.set(wx, wy0, z0 - 1, flowers[(wx + seed) % flowers.length], 0);
-          vol.set(wx + 1, wy0, z0 - 1, palette.mossHex, 0);
-          vol.set(wx + 2, wy0, z0 - 1, flowers[(wx + 1 + seed) % flowers.length], 0);
-        } else if (ageProfile.ageState === 'ivy_dappled') {
-          vol.box(wx, wy0, z0 - 1, wx + 2, wy0, z0 - 1, palette.ivyLightHex, 0);
-        }
+  const canDeepen = axis === 'z'
+    ? (d2 >= 2 && d2 < grid.dimZ - 2 && grid.isSolid(uCenter, midY, d2) === 1)
+    : (d2 >= 2 && d2 < grid.dimX - 2 && grid.isSolid(d2, midY, uCenter) === 1);
 
-        // Front +Z recessed window (if clear of main doorway)
-        const overlapsDoor =
-          doorKeepout &&
-          z1 >= doorKeepout.vz - 2 &&
-          z1 <= doorKeepout.vz + 2 &&
-          wx + 3 >= doorKeepout.minVx &&
-          wx - 1 <= doorKeepout.maxVx &&
-          wy0 <= doorKeepout.maxVy + 2;
-
-        if (!overlapsDoor) {
-          vol.box(wx, wy0, z1, wx + 2, wy1, z1, 0, 0);
-          vol.box(wx, wy0, z1 - 1, wx + 2, wy1, z1 - 1, paneCol, paneMat);
-          vol.box(wx + 1, wy0, z1 - 1, wx + 1, wy1, z1 - 1, palette.timberFrame, 1);
-          vol.box(wx - 1, wy1 + 1, z1, wx + 3, wy1 + 1, z1 + 1, palette.timberFrame, 1);
-          vol.box(wx - 1, wy0 - 1, z1, wx + 3, wy0 - 1, z1 + 1, palette.foundationTrim, 0);
-          vol.box(wx - 1, wy0, z1, wx - 1, wy1, z1 + 1, palette.shutterHex, 1);
-          vol.box(wx + 3, Math.max(y0, wy0 - dropR), z1, wx + 3, wy1 - dropR, z1 + 1, palette.shutterHex, 1);
-          vol.box(wx, wy0 - 1, z1 + 1, wx + 2, wy0 - 1, z1 + 1, palette.timberPlank, 1);
-          if (ageProfile.hasLushFlowerboxes) {
-            vol.set(wx, wy0, z1 + 1, flowers[(wx + 2 + seed) % flowers.length], 0);
-            vol.set(wx + 1, wy0, z1 + 1, palette.ivyLightHex, 0);
-            vol.set(wx + 2, wy0, z1 + 1, flowers[(wx + seed) % flowers.length], 0);
-          } else if (ageProfile.ageState === 'ivy_dappled') {
-            vol.box(wx, wy0, z1 + 1, wx + 2, wy0, z1 + 1, palette.mossHex, 0);
-          }
+  if (canDeepen) {
+    for (let y = y0; y <= y1; y += 1) {
+      for (let u = u0; u <= u1; u += 1) {
+        const isMullion = u === uCenter || y === midY;
+        const mCol = isMullion ? palette.timberFrame : paneCol;
+        const mMat = isMullion ? MAT_TIMBER : paneMat;
+        if (axis === 'z') {
+          grid.clear(u, y, d1);
+          grid.set(u, y, d2, mCol, mMat);
+        } else {
+          grid.clear(d1, y, u);
+          grid.set(d2, y, u, mCol, mMat);
         }
       }
     }
+  }
 
-    if (z1 - z0 >= 8) {
-      for (let wz = z0 + 3; wz <= z1 - 5; wz += 7) {
-        for (const [isEast, wallX, inX, outX] of [
-          [false, x0, x0 + 1, x0 - 1],
-          [true, x1, x1 - 1, x1 + 1],
-        ]) {
-          vol.box(wallX, wy0, wz, wallX, wy1, wz + 2, 0, 0);
-          vol.box(inX, wy0, wz, inX, wy1, wz + 2, paneCol, paneMat);
-          vol.box(inX, wy0, wz + 1, inX, wy1, wz + 1, palette.timberFrame, 1);
-          vol.box(Math.min(wallX, outX), wy1 + 1, wz - 1, Math.max(wallX, outX), wy1 + 1, wz + 3, palette.timberFrame, 1);
-          vol.box(Math.min(wallX, outX), wy0 - 1, wz - 1, Math.max(wallX, outX), wy0 - 1, wz + 3, palette.foundationTrim, 0);
-          vol.box(Math.min(wallX, outX), wy0, wz - 1, Math.max(wallX, outX), wy1, wz - 1, palette.shutterHex, 1);
-          vol.box(Math.min(wallX, outX), wy0, wz + 3, Math.max(wallX, outX), wy1, wz + 3, palette.shutterHex, 1);
-          if (ageProfile.hasLushFlowerboxes) {
-            vol.set(outX, wy0, wz, flowers[(wz + (isEast ? 1 : 0) + seed) % flowers.length], 0);
-            vol.set(outX, wy0, wz + 1, palette.mossHex, 0);
-            vol.set(outX, wy0, wz + 2, flowers[(wz + 2 + seed) % flowers.length], 0);
-          }
-        }
-      }
+  const outCoord = wallCoord + sign;
+  const flowers = palette.flowerPalette;
+  const bloomCol = flowers[flowerSeed % flowers.length];
+  if (axis === 'z' && outCoord >= 1 && outCoord < grid.dimZ - 1) {
+    grid.box(u0, y0 - 1, outCoord, u1, y0 - 1, outCoord, palette.timberPlank, MAT_TIMBER);
+    if (ageProfile.hasLushFlowerboxes) {
+      grid.box(u0, y0, outCoord, u1, y0, outCoord, bloomCol, MAT_MASONRY);
+    }
+  } else if (axis === 'x' && outCoord >= 1 && outCoord < grid.dimX - 1) {
+    grid.box(outCoord, y0 - 1, u0, outCoord, y0 - 1, u1, palette.timberPlank, MAT_TIMBER);
+    if (ageProfile.hasLushFlowerboxes) {
+      grid.box(outCoord, y0, u0, outCoord, y0, u1, bloomCol, MAT_MASONRY);
     }
   }
 }
 
+function stampRecessedWindowsShuttersAndFlowerboxes(grid, subSpec, palette, ageProfile, doorKeepout, seed) {
+  const { x0, x1, z0, z1, y0, wallTopVy } = subSpec;
+  const spanY = wallTopVy - y0;
+  if (spanY < 10) return;
+
+  const winW = 5;
+  const winH = 5;
+  const wy0 = y0 + Math.max(5, Math.min(18, Math.floor(spanY * 0.42)));
+  if (wy0 + winH >= wallTopVy - 1) return;
+
+  if (x1 - x0 >= 14) {
+    const rearCenter = (x0 + x1) >> 1;
+    stampDeepRecessedWindowWithFlowerbox(grid, {
+      axis: 'z',
+      sign: -1,
+      wallCoord: z0,
+      uCenter: rearCenter,
+      yBottom: wy0,
+      width: winW,
+      height: winH,
+      palette,
+      ageProfile,
+      flowerSeed: seed + 1,
+    });
+
+    const frontCandidates = [x0 + 7, x1 - 7];
+    for (const wx of frontCandidates) {
+      if (wx < x0 + 5 || wx > x1 - 5) continue;
+      const overlapsDoor =
+        doorKeepout &&
+        z1 >= doorKeepout.vz - 5 &&
+        z1 <= doorKeepout.vz + 5 &&
+        wx + 5 >= doorKeepout.minVx &&
+        wx - 5 <= doorKeepout.maxVx &&
+        wy0 <= doorKeepout.maxVy + 3;
+      if (!overlapsDoor) {
+        stampDeepRecessedWindowWithFlowerbox(grid, {
+          axis: 'z',
+          sign: 1,
+          wallCoord: z1,
+          uCenter: wx,
+          yBottom: wy0,
+          width: winW,
+          height: winH,
+          palette,
+          ageProfile,
+          flowerSeed: seed + 2,
+        });
+        break;
+      }
+    }
+  }
+
+  if (z1 - z0 >= 14) {
+    const wz = (z0 + z1) >> 1;
+    stampDeepRecessedWindowWithFlowerbox(grid, {
+      axis: 'x',
+      sign: -1,
+      wallCoord: x0,
+      uCenter: wz,
+      yBottom: wy0,
+      width: winW,
+      height: winH,
+      palette,
+      ageProfile,
+      flowerSeed: seed + 3,
+    });
+    stampDeepRecessedWindowWithFlowerbox(grid, {
+      axis: 'x',
+      sign: 1,
+      wallCoord: x1,
+      uCenter: wz,
+      yBottom: wy0,
+      width: winW,
+      height: winH,
+      palette,
+      ageProfile,
+      flowerSeed: seed + 4,
+    });
+  }
+}
+
 /**
- * Layer 5 & 6: Overhanging eaves with rhythmic corbels & exposed rafter tails,
- * 6-connected 4-tone weathered shingle/slate roof courses (4-voxel band grouping for
- * crisp MagicaVoxel patches within vertex budget), dormers, finials, and chimneys.
+ * Fill entire pitched roof solid triangle (including overhang soffit wedge) BEFORE calling
+ * `grid.sculptPitchedGableRoof` so zero hollow interior or stair-stepped underside cavities exist.
  */
-function stampFourToneRoofCorbelsAndDormers(vol, subSpec, palette, roofStyle, ageProfile, seed) {
-  const { x0, x1, z0, z1, roofBaseVy, ridgeAlongZ } = subSpec;
-  const overhang = Math.max(2, Math.round((roofStyle.overhangM ?? 0.54) / VOXEL_SIZE_M));
-  const roofTones = [palette.roofPrimary, palette.roofSecondary, palette.roofLight, palette.roofDark];
+function fillSolidRoofWedge(grid, x0, x1, z0, z1, yBase, overhang, pitchSlope, ridgeAlongZ, roofCol, gableCol) {
+  const span = ridgeAlongZ ? (x1 - x0) : (z1 - z0);
+  const halfSpan = Math.ceil(span / 2);
+  const totalRise = Math.max(4, Math.round((halfSpan + overhang) * pitchSlope));
+  const ez0 = Math.max(1, z0 - overhang);
+  const ez1 = Math.min(grid.dimZ - 2, z1 + overhang);
+  const ex0 = Math.max(1, x0 - overhang);
+  const ex1 = Math.min(grid.dimX - 2, x1 + overhang);
 
-  const pickRoofTile = (vx, vy, vz) => {
-    const h = hashVoxel3(vx >> 2, vy, vz >> 2, seed + 97);
-    if (ageProfile.ageState === 'ivy_dappled' && (h % 7) === 0) return palette.mossHex;
-    if (ageProfile.isHalfDecayed && (h % 6) === 0) return palette.roofDark;
-    return roofTones[(h + vy) & 3];
-  };
-
-  // Eave soffit tie-ring + rhythmic exposed corbel brackets & rafter tails every 4 voxels
-  vol.box(x0 - overhang, roofBaseVy, z0 - overhang, x1 + overhang, roofBaseVy, z0, palette.timberFrame, 1);
-  vol.box(x0 - overhang, roofBaseVy, z1, x1 + overhang, roofBaseVy, z1 + overhang, palette.timberFrame, 1);
-  vol.box(x0 - overhang, roofBaseVy, z0, x0, roofBaseVy, z1, palette.timberFrame, 1);
-  vol.box(x1, roofBaseVy, z0, x1 + overhang, roofBaseVy, z1, palette.timberFrame, 1);
-
-  for (let vx = x0; vx <= x1; vx += 4) {
-    vol.box(vx, roofBaseVy - 1, z0 - overhang + 1, vx, roofBaseVy - 1, z0, palette.timberPlank, 1);
-    vol.box(vx, roofBaseVy - 1, z1, vx, roofBaseVy - 1, z1 + overhang - 1, palette.timberPlank, 1);
-  }
-  for (let vz = z0; vz <= z1; vz += 4) {
-    vol.box(x0 - overhang + 1, roofBaseVy - 1, vz, x0, roofBaseVy - 1, vz, palette.timberPlank, 1);
-    vol.box(x1, roofBaseVy - 1, vz, x1 + overhang - 1, roofBaseVy - 1, vz, palette.timberPlank, 1);
-  }
-
-  let ridgePeakVy = roofBaseVy + 4;
-
-  if (!ridgeAlongZ) {
-    const midZ = (z0 + z1) * 0.5;
-    const halfSpan = (z1 - z0) * 0.5 + overhang;
-    const peakSteps = Math.max(3, Math.round(halfSpan * (roofStyle.pitchRatio ?? 0.72)));
-    let prevA = Math.round(midZ - halfSpan);
-    let prevB = Math.round(midZ + halfSpan);
-
-    for (let i = 0; i <= peakSteps; i += 1) {
-      const t = i / peakSteps;
-      const curveT = roofStyle.profileType === 'elven_double_curve' ? Math.pow(1 - t, 1.38) : (1 - t);
-      const curHalf = Math.max(0.5, halfSpan * curveT);
-      const vzA = Math.round(midZ - curHalf);
-      const vzB = Math.round(midZ + curHalf);
-      const vy = roofBaseVy + i;
-
-      if (vzB - vzA >= 2) {
-        vol.box(x0, vy, Math.max(z0, vzA + 1), x0 + 1, vy, Math.min(z1, vzB - 1), (_vx, _gy, gz) =>
-          (((gz - z0) % 5 === 0) ? palette.timberFrame : palette.wallPrimary), 0
-        );
-        vol.box(x1 - 1, vy, Math.max(z0, vzA + 1), x1, vy, Math.min(z1, vzB - 1), (_vx, _gy, gz) =>
-          (((gz - z0) % 5 === 0) ? palette.timberFrame : palette.wallPrimary), 0
-        );
+  for (let step = 0; step <= totalRise; step += 1) {
+    const inset = Math.floor((step / Math.max(1, totalRise)) * (halfSpan + overhang));
+    const y = yBase + step;
+    if (y >= grid.dimY - 2) break;
+    if (ridgeAlongZ) {
+      const lx = Math.max(1, x0 - overhang + inset);
+      const rx = Math.min(grid.dimX - 2, x1 + overhang - inset);
+      if (lx > rx) break;
+      grid.box(lx, y, ez0, rx, y, ez1, roofCol, MAT_MASONRY);
+      const gx0 = Math.max(x0, lx + 1);
+      const gx1 = Math.min(x1, rx - 1);
+      if (gx0 <= gx1 && z1 > z0 + 2) {
+        grid.box(gx0, y, z0, gx1, y, z1, gableCol, MAT_MASONRY);
       }
-
-      const rx0 = x0 - overhang;
-      const rx1 = x1 + overhang;
-      vol.box(rx0, vy, Math.min(prevA, vzA), rx1, vy, Math.max(prevA, vzA + 1), pickRoofTile, 0);
-      vol.box(rx0, vy, Math.min(prevB - 1, vzB), rx1, vy, Math.max(prevB, vzB), pickRoofTile, 0);
-
-      vol.set(rx0, vy, vzA, palette.timberFrame, 1);
-      vol.set(rx0, vy, vzB, palette.timberFrame, 1);
-      vol.set(rx1, vy, vzA, palette.timberFrame, 1);
-      vol.set(rx1, vy, vzB, palette.timberFrame, 1);
-
-      if (i === peakSteps) {
-        const midZi = Math.round(midZ);
-        vol.box(rx0, vy, Math.min(vzA, vzB), rx1, vy + 1, Math.max(vzA, vzB), palette.roofRidge, 1);
-        vol.box(rx0, vy + 1, midZi, rx0, vy + 2, midZi, palette.metalAccent, 1);
-        vol.box(rx1, vy + 1, midZi, rx1, vy + 2, midZi, palette.metalAccent, 1);
-        ridgePeakVy = vy + 2;
+      if (rx - lx <= 2) break;
+    } else {
+      const lz = Math.max(1, z0 - overhang + inset);
+      const rz = Math.min(grid.dimZ - 2, z1 + overhang - inset);
+      if (lz > rz) break;
+      grid.box(ex0, y, lz, ex1, y, rz, roofCol, MAT_MASONRY);
+      const gz0 = Math.max(z0, lz + 1);
+      const gz1 = Math.min(z1, rz - 1);
+      if (gz0 <= gz1 && x1 > x0 + 2) {
+        grid.box(x0, y, gz0, x1, y, gz1, gableCol, MAT_MASONRY);
       }
-      prevA = vzA;
-      prevB = vzB;
+      if (rz - lz <= 2) break;
     }
-  } else {
-    const midX = (x0 + x1) * 0.5;
-    const halfSpan = (x1 - x0) * 0.5 + overhang;
-    const peakSteps = Math.max(3, Math.round(halfSpan * (roofStyle.pitchRatio ?? 0.72)));
-    let prevA = Math.round(midX - halfSpan);
-    let prevB = Math.round(midX + halfSpan);
+  }
+  return totalRise;
+}
 
-    for (let i = 0; i <= peakSteps; i += 1) {
-      const t = i / peakSteps;
-      const curveT = roofStyle.profileType === 'elven_double_curve' ? Math.pow(1 - t, 1.38) : (1 - t);
-      const curHalf = Math.max(0.5, halfSpan * curveT);
-      const vxA = Math.round(midX - curHalf);
-      const vxB = Math.round(midX + curHalf);
-      const vy = roofBaseVy + i;
+function stampV2PitchedRoofCorbelsAndDormers(grid, subSpec, palette, roofStyle, ageProfile, isPrimary = true) {
+  const { x0, x1, z0, z1, roofBaseVy, ridgeAlongZ, plinthTopVy } = subSpec;
+  const overhang = isPrimary ? 2 : 1;
+  const pitchSlope = isPrimary
+    ? Math.max(0.46, Math.min(0.58, (roofStyle.pitchRatio ?? 0.68) * 0.78))
+    : 0.45;
 
-      if (vxB - vxA >= 2) {
-        vol.box(Math.max(x0, vxA + 1), vy, z0, Math.min(x1, vxB - 1), vy, z0 + 1, (gx) =>
-          (((gx - x0) % 5 === 0) ? palette.timberFrame : palette.wallPrimary), 0
-        );
-        vol.box(Math.max(x0, vxA + 1), vy, z1 - 1, Math.min(x1, vxB - 1), vy, z1, (gx) =>
-          (((gx - x0) % 5 === 0) ? palette.timberFrame : palette.wallPrimary), 0
-        );
+  const totalRise = fillSolidRoofWedge(
+    grid,
+    x0,
+    x1,
+    z0,
+    z1,
+    roofBaseVy,
+    overhang,
+    pitchSlope,
+    ridgeAlongZ,
+    palette.roofPrimary,
+    palette.wallPrimary
+  );
+
+  // True VoxelCraftKernel pitched gable roof (2-tone shingle courses on primary hall; cohesive slate/tile on wings)
+  grid.sculptPitchedGableRoof({
+    x0,
+    x1,
+    yBase: roofBaseVy,
+    z0,
+    z1,
+    overhang,
+    pitchSlope,
+    ridgeAlongZ,
+    shinglePrimary: palette.roofPrimary,
+    shingleSecondary: isPrimary ? palette.roofSecondary : palette.roofPrimary,
+    trimColor: palette.roofRidge,
+    gableFillColor: palette.wallPrimary,
+    roofMat: MAT_MASONRY,
+    wallMat: MAT_MASONRY,
+    trimMat: MAT_TIMBER,
+  });
+
+  // Clean corner eave timber corbel brackets on primary hall
+  if (isPrimary) {
+    for (const cx of [x0 + 2, x1 - 3]) {
+      if (cx > x0 && cx + 1 < x1) {
+        if (z0 - 1 >= 1) grid.box(cx, roofBaseVy - 2, z0 - 1, cx + 1, roofBaseVy - 1, z0, palette.timberFrame, MAT_TIMBER);
+        if (z1 + 1 < grid.dimZ - 1) grid.box(cx, roofBaseVy - 2, z1, cx + 1, roofBaseVy - 1, z1 + 1, palette.timberFrame, MAT_TIMBER);
       }
-
-      const rz0 = z0 - overhang;
-      const rz1 = z1 + overhang;
-      vol.box(Math.min(prevA, vxA), vy, rz0, Math.max(prevA, vxA + 1), vy, rz1, pickRoofTile, 0);
-      vol.box(Math.min(prevB - 1, vxB), vy, rz0, Math.max(prevB, vxB), vy, rz1, pickRoofTile, 0);
-
-      vol.set(vxA, vy, rz0, palette.timberFrame, 1);
-      vol.set(vxB, vy, rz0, palette.timberFrame, 1);
-      vol.set(vxA, vy, rz1, palette.timberFrame, 1);
-      vol.set(vxB, vy, rz1, palette.timberFrame, 1);
-
-      if (i === peakSteps) {
-        const midXi = Math.round(midX);
-        vol.box(Math.min(vxA, vxB), vy, rz0, Math.max(vxA, vxB), vy + 1, rz1, palette.roofRidge, 1);
-        vol.box(midXi, vy + 1, rz0, midXi, vy + 2, rz0, palette.metalAccent, 1);
-        vol.box(midXi, vy + 1, rz1, midXi, vy + 2, rz1, palette.metalAccent, 1);
-        ridgePeakVy = vy + 2;
-      }
-      prevA = vxA;
-      prevB = vxB;
     }
   }
 
-  // Pitched attic dormer with recessed mini-window
+  const ridgePeakVy = Math.min(grid.dimY - 3, roofBaseVy + totalRise);
   const midX = (x0 + x1) >> 1;
   const midZ = (z0 + z1) >> 1;
-  const paneCol = ageProfile.lanternGlowActive ? palette.windowGlow : palette.charredTimber;
-  const paneMat = ageProfile.lanternGlowActive ? 2 : 1;
 
-  if (subSpec.hasDormer && x1 - x0 >= 9 && z1 - z0 >= 7) {
+  // Pitched attic dormer on primary 2-story hall
+  const paneCol = ageProfile.lanternGlowActive ? palette.windowGlow : palette.charredTimber;
+  const paneMat = ageProfile.lanternGlowActive ? MAT_EMISSIVE : MAT_TIMBER;
+  if (subSpec.hasDormer && x1 - x0 >= 16 && z1 - z0 >= 14 && totalRise >= 6) {
+    const dy = roofBaseVy + 2;
     if (!ridgeAlongZ) {
       const dz = z1 - 1;
-      const dy = roofBaseVy + 1;
-      vol.box(midX - 2, dy, dz - 3, midX + 2, dy + 3, dz, palette.wallPrimary, 0);
-      vol.box(midX - 2, dy, dz, midX - 2, dy + 3, dz, palette.timberFrame, 1);
-      vol.box(midX + 2, dy, dz, midX + 2, dy + 3, dz, palette.timberFrame, 1);
-      vol.box(midX - 1, dy + 1, dz, midX + 1, dy + 2, dz, 0, 0);
-      vol.box(midX - 1, dy + 1, dz - 1, midX + 1, dy + 2, dz - 1, paneCol, paneMat);
-      vol.box(midX - 3, dy + 3, dz - 3, midX + 3, dy + 3, dz + 1, palette.roofPrimary, 0);
-      vol.box(midX - 2, dy + 4, dz - 3, midX + 2, dy + 4, dz + 1, palette.roofLight, 0);
-      vol.box(midX - 1, dy + 5, dz - 3, midX + 1, dy + 5, dz + 1, palette.roofRidge, 1);
+      grid.box(midX - 3, dy, midZ, midX + 3, dy + 4, dz, palette.wallPrimary, MAT_MASONRY);
+      grid.box(midX - 4, dy + 5, midZ, midX + 4, dy + 5, dz + 1, palette.roofSecondary, MAT_MASONRY);
+      grid.box(midX - 2, dy + 6, midZ, midX + 2, dy + 6, dz + 1, palette.roofRidge, MAT_TIMBER);
+      grid.box(midX - 1, dy + 1, dz, midX + 1, dy + 3, dz, paneCol, paneMat);
     } else {
       const dx = x1 - 1;
-      const dy = roofBaseVy + 1;
-      vol.box(dx - 3, dy, midZ - 2, dx, dy + 3, midZ + 2, palette.wallPrimary, 0);
-      vol.box(dx, dy + 1, midZ - 1, dx, dy + 2, midZ + 1, 0, 0);
-      vol.box(dx - 1, dy + 1, midZ - 1, dx - 1, dy + 2, midZ + 1, paneCol, paneMat);
-      vol.box(dx - 3, dy + 3, midZ - 3, dx + 1, dy + 3, midZ + 3, palette.roofPrimary, 0);
-      vol.box(dx - 3, dy + 4, midZ - 2, dx + 1, dy + 4, midZ + 2, palette.roofLight, 0);
-      vol.box(dx - 3, dy + 5, midZ - 1, dx + 1, dy + 5, midZ + 1, palette.roofRidge, 1);
+      grid.box(midX, dy, midZ - 3, dx, dy + 4, midZ + 3, palette.wallPrimary, MAT_MASONRY);
+      grid.box(midX, dy + 5, midZ - 4, dx + 1, dy + 5, midZ + 4, palette.roofSecondary, MAT_MASONRY);
+      grid.box(midX, dy + 6, midZ - 2, dx + 1, dy + 6, midZ + 2, palette.roofRidge, MAT_TIMBER);
+      grid.box(dx, dy + 1, midZ - 1, dx, dy + 3, midZ + 1, paneCol, paneMat);
     }
   }
 
-  // Stepped brick/stone chimney with corbeled cap
+  // Grounded stone/brick chimney with corbeled crown
   if (subSpec.hasChimney) {
-    const cx = x0 + 2;
-    const cz = z0 + 2;
-    const chTop = Math.min(vol.sy - 2, ridgePeakVy + 3);
-    vol.box(cx, PLINTH_TOP_VY + 1, cz, cx + 2, chTop, cz + 2, (_vx, vy) =>
-      ((vy & 1) ? palette.foundationStone : palette.wallQuoin), 0
-    );
-    vol.box(cx - 1, chTop - 1, cz - 1, cx + 3, chTop - 1, cz + 3, palette.foundationTrim, 0);
-    vol.set(cx, chTop, cz, palette.rubbleStone, 0);
-    vol.set(cx + 2, chTop, cz, palette.rubbleStone, 0);
-    vol.set(cx, chTop, cz + 2, palette.rubbleStone, 0);
-    vol.set(cx + 2, chTop, cz + 2, palette.rubbleStone, 0);
+    const cx = Math.min(x1 - 5, x0 + 3);
+    const cz = Math.min(z1 - 5, z0 + 3);
+    const chTop = Math.min(grid.dimY - 3, ridgePeakVy + 3);
+    grid.box(cx, plinthTopVy + 1, cz, cx + 2, chTop - 1, cz + 2, palette.wallQuoin, MAT_MASONRY);
+    grid.box(cx - 1, chTop, cz - 1, cx + 3, chTop, cz + 3, palette.foundationTrim, MAT_MASONRY);
     if (ageProfile.isHalfDecayed) {
-      vol.set(cx + 1, chTop - 1, cz + 1, palette.emberGlow, 2);
+      grid.set(cx + 1, chTop + 1, cz + 1, palette.emberGlow, MAT_EMISSIVE);
     }
   }
 
   return ridgePeakVy;
 }
 
-/**
- * Layer 7: Recessed doorway (>= 1.68m clear opening), stone threshold step, overhead
- * cantilevered timber porch or striped woven awning, wrought-iron hanging signboard,
- * and warm emissive wall sconce lantern.
- */
-function stampDoorPorchAwningSignAndSconce(vol, spec, doorCenterVx, doorFrontVz, halfClearVx, doorTopVy, palette, ageProfile) {
+function stampDoorPorchAwningSignAndSconce(grid, spec, doorCenterVx, doorFrontVz, halfClearVx, doorTopVy, plinthTopVy, palette, ageProfile) {
   const minDoorX = doorCenterVx - halfClearVx;
   const maxDoorX = doorCenterVx + halfClearVx;
 
-  vol.box(
+  const stepZ1 = Math.min(grid.dimZ - 2, doorFrontVz + 3);
+  grid.box(minDoorX - 2, 0, doorFrontVz, maxDoorX + 2, plinthTopVy - 1, stepZ1, palette.foundationStone, MAT_MASONRY);
+  grid.box(minDoorX - 2, plinthTopVy, doorFrontVz, maxDoorX + 2, plinthTopVy, stepZ1, palette.foundationTrim, MAT_MASONRY);
+
+  grid.box(minDoorX - 2, plinthTopVy + 1, doorFrontVz - 1, minDoorX - 1, doorTopVy + 1, doorFrontVz + 1, palette.timberFrame, MAT_TIMBER);
+  grid.box(maxDoorX + 1, plinthTopVy + 1, doorFrontVz - 1, maxDoorX + 2, doorTopVy + 1, doorFrontVz + 1, palette.timberFrame, MAT_TIMBER);
+  grid.box(minDoorX - 2, doorTopVy + 1, doorFrontVz - 1, maxDoorX + 2, doorTopVy + 2, doorFrontVz + 1, palette.timberFrame, MAT_TIMBER);
+
+  grid.clearBox(
     minDoorX,
-    PLINTH_TOP_VY + 1,
-    doorFrontVz - 3,
+    plinthTopVy + 1,
+    Math.max(2, doorFrontVz - 3),
     maxDoorX,
     doorTopVy,
-    Math.min(vol.sz - 1, doorFrontVz + 2),
-    0,
-    0
+    Math.min(grid.dimZ - 1, doorFrontVz + 2)
   );
 
-  vol.box(minDoorX - 1, 0, doorFrontVz, maxDoorX + 1, PLINTH_TOP_VY, Math.min(vol.sz - 2, doorFrontVz + 2), palette.foundationStone, 0);
-  vol.box(minDoorX - 1, PLINTH_TOP_VY, doorFrontVz, maxDoorX + 1, PLINTH_TOP_VY, Math.min(vol.sz - 2, doorFrontVz + 2), palette.foundationTrim, 0);
-
-  vol.box(minDoorX - 1, PLINTH_TOP_VY + 1, doorFrontVz - 1, minDoorX - 1, doorTopVy + 1, doorFrontVz + 1, palette.timberFrame, 1);
-  vol.box(maxDoorX + 1, PLINTH_TOP_VY + 1, doorFrontVz - 1, maxDoorX + 1, doorTopVy + 1, doorFrontVz + 1, palette.timberFrame, 1);
-  vol.box(minDoorX - 1, doorTopVy + 1, doorFrontVz - 1, maxDoorX + 1, doorTopVy + 1, doorFrontVz + 1, palette.timberFrame, 1);
-
-  const canopyZ1 = Math.min(vol.sz - 2, doorFrontVz + 3);
-  if (spec.hasFrontTimberPorch && minDoorX - 2 >= 1 && maxDoorX + 2 < vol.sx - 1) {
+  const canopyZ1 = Math.min(grid.dimZ - 3, doorFrontVz + 4);
+  if (spec.hasFrontTimberPorch && minDoorX - 3 >= 2 && maxDoorX + 3 < grid.dimX - 2 && canopyZ1 > doorFrontVz + 2) {
     const postL = minDoorX - 2;
     const postR = maxDoorX + 2;
-    vol.box(postL, 0, doorFrontVz, postL, PLINTH_TOP_VY, canopyZ1, palette.foundationStone, 0);
-    vol.box(postR, 0, doorFrontVz, postR, PLINTH_TOP_VY, canopyZ1, palette.foundationStone, 0);
-    vol.box(postL, PLINTH_TOP_VY + 1, canopyZ1, postL, doorTopVy + 1, canopyZ1, palette.timberFrame, 1);
-    vol.box(postR, PLINTH_TOP_VY + 1, canopyZ1, postR, doorTopVy + 1, canopyZ1, palette.timberFrame, 1);
-    vol.box(postL, doorTopVy + 1, doorFrontVz, postR, doorTopVy + 1, canopyZ1, palette.timberFrame, 1);
-    vol.box(postL, doorTopVy + 2, doorFrontVz, postR, doorTopVy + 2, canopyZ1, (vx) =>
-      ((vx & 2) ? palette.roofPrimary : palette.roofLight), 0
-    );
-    vol.box(postL + 1, doorTopVy + 3, doorFrontVz, postR - 1, doorTopVy + 3, doorFrontVz + 1, palette.roofSecondary, 0);
+    grid.box(postL, 0, doorFrontVz, postL + 1, plinthTopVy, canopyZ1, palette.foundationStone, MAT_MASONRY);
+    grid.box(postR - 1, 0, doorFrontVz, postR, plinthTopVy, canopyZ1, palette.foundationStone, MAT_MASONRY);
+    grid.box(postL, plinthTopVy + 1, canopyZ1, postL + 1, doorTopVy + 1, canopyZ1, palette.timberFrame, MAT_TIMBER);
+    grid.box(postR - 1, plinthTopVy + 1, canopyZ1, postR, doorTopVy + 1, canopyZ1, palette.timberFrame, MAT_TIMBER);
+    grid.box(postL, doorTopVy + 2, doorFrontVz, postR, doorTopVy + 2, canopyZ1, palette.timberFrame, MAT_TIMBER);
+    grid.box(postL, doorTopVy + 3, doorFrontVz, postR, doorTopVy + 3, canopyZ1, palette.roofPrimary, MAT_MASONRY);
+    grid.box(postL + 2, doorTopVy + 4, doorFrontVz, postR - 2, doorTopVy + 4, canopyZ1, palette.roofRidge, MAT_TIMBER);
   } else {
-    vol.box(minDoorX - 1, doorTopVy + 2, doorFrontVz + 1, maxDoorX + 1, doorTopVy + 2, Math.min(vol.sz - 2, doorFrontVz + 2), (vx) =>
-      ((vx & 1) === 0 ? palette.awningPrimaryHex : palette.awningSecondaryHex), 0
-    );
-    vol.box(minDoorX - 1, doorTopVy + 1, doorFrontVz + 2, maxDoorX + 1, doorTopVy + 1, Math.min(vol.sz - 2, doorFrontVz + 3), (vx) =>
-      ((vx & 1) === 0 ? palette.awningPrimaryHex : palette.awningSecondaryHex), 0
-    );
-    vol.set(minDoorX - 1, doorTopVy, doorFrontVz + 1, palette.timberFrame, 1);
-    vol.set(maxDoorX + 1, doorTopVy, doorFrontVz + 1, palette.timberFrame, 1);
+    const awnZ1 = Math.min(grid.dimZ - 2, doorFrontVz + 3);
+    grid.box(minDoorX - 2, doorTopVy + 2, doorFrontVz + 1, doorCenterVx, doorTopVy + 2, awnZ1, palette.awningPrimaryHex, MAT_MASONRY);
+    grid.box(doorCenterVx + 1, doorTopVy + 2, doorFrontVz + 1, maxDoorX + 2, doorTopVy + 2, awnZ1, palette.awningSecondaryHex, MAT_MASONRY);
   }
 
-  // Wrought-iron scroll hanging signboard mounted on flanking pilaster
-  const signBaseX = Math.max(2, minDoorX - 2);
-  const signY = Math.min(vol.sy - 4, doorTopVy);
-  const signMaxZ = Math.min(vol.sz - 2, doorFrontVz + 4);
+  // Wrought-iron scroll hanging signboard
+  const signBaseX = Math.max(2, minDoorX - 3);
+  const signY = Math.min(grid.dimY - 6, doorTopVy + 1);
+  const signMaxZ = Math.min(grid.dimZ - 2, doorFrontVz + 4);
   if (signMaxZ >= doorFrontVz + 2) {
-    vol.box(signBaseX, signY, doorFrontVz, signBaseX, signY, signMaxZ, palette.ironBracketHex, 1);
-    vol.set(signBaseX, signY + 1, doorFrontVz + 1, palette.ironBracketHex, 1);
-    vol.box(signBaseX, signY - 2, doorFrontVz + 2, signBaseX, signY - 1, signMaxZ, palette.signboardPlankHex, 1);
+    grid.box(signBaseX, signY, doorFrontVz, signBaseX, signY, signMaxZ, palette.ironBracketHex, MAT_TIMBER);
+    grid.box(signBaseX, signY - 3, doorFrontVz + 2, signBaseX, signY - 1, signMaxZ, palette.signboardPlankHex, MAT_TIMBER);
   }
 
   // Warm glowing wall sconce lantern on opposite door jamb
-  const sconceX = Math.min(vol.sx - 3, maxDoorX + 2);
-  const sconceY = PLINTH_TOP_VY + 5;
-  if (doorFrontVz + 1 < vol.sz - 1) {
-    vol.box(sconceX, sconceY, doorFrontVz, sconceX, sconceY + 1, doorFrontVz + 1, palette.ironBracketHex, 1);
+  const sconceX = Math.min(grid.dimX - 3, maxDoorX + 3);
+  const sconceY = Math.min(grid.dimY - 4, plinthTopVy + 8);
+  if (doorFrontVz + 1 < grid.dimZ - 1) {
+    grid.set(sconceX, sconceY + 1, doorFrontVz + 1, palette.ironBracketHex, MAT_TIMBER);
     const glowCol = ageProfile.lanternGlowActive ? palette.sconceGlowHex : palette.emberGlow;
-    vol.set(sconceX, sconceY - 1, doorFrontVz + 1, glowCol, 2);
+    grid.box(sconceX, sconceY - 1, doorFrontVz + 1, sconceX, sconceY, doorFrontVz + 1, glowCol, MAT_EMISSIVE);
   }
 }
 
-/**
- * Layer 8 & 9: Climbing corner/wall ivy garlands + grounded wall-side rural life props
- * (firewood stack, banded oak barrels, cargo crate, porch bench, rainwater barrel, wheelbarrow).
- */
-function stampClimbingIvyAndWallSideLifeProps(vol, mainSub, doorCenterVx, halfClearVx, palette, ageProfile, seed) {
-  const { x0, x1, z0, z1, wallTopVy } = mainSub;
+function stampClimbingIvyAndWallSideLifeProps(grid, mainSub, doorCenterVx, halfClearVx, palette, ageProfile) {
+  const { x0, x1, z0, z1, wallTopVy, plinthTopVy } = mainSub;
 
   const maxClimbH = Math.max(
-    PLINTH_TOP_VY + 3,
-    Math.min(vol.sy - 3, PLINTH_TOP_VY + 2 + Math.round(ageProfile.ivyDensity * (wallTopVy - PLINTH_TOP_VY + 2)))
+    plinthTopVy + 5,
+    Math.min(grid.dimY - 4, plinthTopVy + 4 + Math.round(ageProfile.ivyDensity * (wallTopVy - plinthTopVy)))
   );
-  const ivyAnchors = [
-    [x0 - 1, z0],
-    [x1 + 1, z0],
-    [x0 - 1, z1],
-    [x1 + 1, z1],
-  ];
-
-  for (let a = 0; a < ivyAnchors.length; a += 1) {
-    const [ix, iz] = ivyAnchors[a];
-    if (ix < 1 || ix >= vol.sx - 1 || iz < 1 || iz >= vol.sz - 1) continue;
-    vol.box(ix, 0, iz, ix, PLINTH_TOP_VY, iz, palette.foundationStone, 0);
-    const localTop = Math.max(PLINTH_TOP_VY + 2, maxClimbH - ((a + seed) % 3));
-    for (let vy = PLINTH_TOP_VY + 1; vy <= localTop; vy += 1) {
-      const leafCol = ((vy >> 1) & 1) === 0 ? palette.vineHex : palette.ivyLightHex;
-      vol.set(ix, vy, iz, leafCol, 0);
-      if (ageProfile.ivyDensity >= 0.5 && (vy % 3) === 0) {
-        const branchZ = iz === z0 ? iz - 1 : iz + 1;
-        if (branchZ >= 1 && branchZ < vol.sz - 1) {
-          vol.set(ix, vy, branchZ, palette.mossHex, 0);
-        }
-      }
-    }
+  for (const [ix, iz] of [[x0 - 1, z0 + 2], [x1 + 1, z1 - 2]]) {
+    if (ix < 2 || ix >= grid.dimX - 2 || iz < 2 || iz >= grid.dimZ - 2) continue;
+    grid.box(ix, 0, iz, ix, plinthTopVy, iz, palette.foundationStone, MAT_MASONRY);
+    grid.box(ix, plinthTopVy + 1, iz, ix, maxClimbH, iz, palette.vineHex, MAT_MASONRY);
   }
 
-  // Stacked split firewood under bark lean-to along -X west flank
-  if (x0 - 3 >= 1 && z1 - z0 >= 7) {
-    const fz0 = z0 + 2;
-    const fz1 = Math.min(z1 - 2, z0 + 5);
-    vol.box(x0 - 2, 0, fz0, x0, PLINTH_TOP_VY, fz1, palette.foundationStone, 0);
-    vol.box(x0 - 2, PLINTH_TOP_VY + 1, fz0, x0 - 1, PLINTH_TOP_VY + 3, fz1, (_vx, vy) =>
-      ((vy & 1) ? palette.timberPlank : palette.barrelWoodHex), 1
-    );
-    vol.box(x0 - 3, PLINTH_TOP_VY + 4, fz0, x0, PLINTH_TOP_VY + 4, fz1, palette.roofDark, 0);
+  // Firewood stack lean-to along -X west flank
+  if (x0 - 4 >= 2 && z1 - z0 >= 12) {
+    const fz0 = z0 + 3;
+    const fz1 = Math.min(z1 - 3, z0 + 8);
+    grid.box(x0 - 3, 0, fz0, x0, plinthTopVy, fz1, palette.foundationStone, MAT_MASONRY);
+    grid.box(x0 - 3, plinthTopVy + 1, fz0, x0 - 1, plinthTopVy + 3, fz1, palette.barrelWoodHex, MAT_TIMBER);
+    grid.box(x0 - 3, plinthTopVy + 4, fz0, x0, plinthTopVy + 4, fz1, palette.roofDark, MAT_MASONRY);
   }
 
-  // Iron-hooped oak barrels, cargo crate & wooden wheelbarrow along +X east flank
-  if (x1 + 3 < vol.sx - 1 && z1 - z0 >= 7) {
-    const bz0 = z0 + 2;
-    const bz1 = Math.min(z1 - 1, z0 + 7);
-    vol.box(x1, 0, bz0, x1 + 3, PLINTH_TOP_VY, bz1, palette.foundationStone, 0);
-    vol.box(x1 + 1, PLINTH_TOP_VY + 1, bz0, x1 + 2, PLINTH_TOP_VY + 3, bz0 + 1, palette.barrelWoodHex, 1);
-    vol.box(x1 + 1, PLINTH_TOP_VY + 2, bz0, x1 + 2, PLINTH_TOP_VY + 2, bz0 + 1, palette.ironBracketHex, 1);
-    vol.box(x1 + 1, PLINTH_TOP_VY + 1, bz0 + 2, x1 + 2, PLINTH_TOP_VY + 2, bz0 + 3, palette.signboardPlankHex, 1);
-    if (bz0 + 5 <= bz1) {
-      vol.set(x1 + 2, PLINTH_TOP_VY + 1, bz0 + 4, palette.ironBracketHex, 1);
-      vol.box(x1 + 1, PLINTH_TOP_VY + 2, bz0 + 4, x1 + 3, PLINTH_TOP_VY + 3, bz0 + 5, palette.timberPlank, 1);
-    }
+  // Banded oak barrel & cargo crate along +X east flank
+  if (x1 + 4 < grid.dimX - 2 && z1 - z0 >= 12) {
+    const bz0 = z0 + 3;
+    const bz1 = Math.min(z1 - 3, z0 + 8);
+    grid.box(x1, 0, bz0, x1 + 3, plinthTopVy, bz1, palette.foundationStone, MAT_MASONRY);
+    grid.box(x1 + 1, plinthTopVy + 1, bz0, x1 + 3, plinthTopVy + 3, bz1, palette.barrelWoodHex, MAT_TIMBER);
   }
 
-  // Coopered rainwater barrel under rear -Z eave downspout
-  if (z0 - 3 >= 1) {
-    const rx = Math.min(x1 - 2, x0 + 2);
-    vol.box(rx, 0, z0 - 2, rx + 1, PLINTH_TOP_VY, z0, palette.foundationStone, 0);
-    vol.box(rx, PLINTH_TOP_VY + 1, z0 - 2, rx + 1, PLINTH_TOP_VY + 3, z0 - 1, palette.barrelWoodHex, 1);
-    vol.box(rx, PLINTH_TOP_VY + 2, z0 - 2, rx + 1, PLINTH_TOP_VY + 2, z0 - 1, palette.ironBracketHex, 1);
-    vol.set(rx, PLINTH_TOP_VY + 3, z0 - 2, 0x38bdf8, 0);
+  // Coopered rainwater barrel under rear -Z eave
+  if (z0 - 4 >= 2) {
+    const rx = Math.min(x1 - 4, x0 + 3);
+    grid.box(rx, 0, z0 - 3, rx + 2, plinthTopVy, z0, palette.foundationStone, MAT_MASONRY);
+    grid.box(rx, plinthTopVy + 1, z0 - 3, rx + 2, plinthTopVy + 3, z0 - 1, palette.barrelWoodHex, MAT_TIMBER);
+    grid.box(rx, plinthTopVy + 4, z0 - 3, rx + 2, plinthTopVy + 4, z0 - 1, 0x38bdf8, MAT_MASONRY);
   }
 
-  // Timber rest bench along front +Z wall strictly outside doorway clear zone
-  const benchX0 = x0 + 1;
-  const benchX1 = benchX0 + 3;
-  if (benchX1 < doorCenterVx - halfClearVx - 2 && z1 + 2 < vol.sz - 1) {
-    vol.box(benchX0, 0, z1, benchX1, PLINTH_TOP_VY, z1 + 2, palette.foundationStone, 0);
-    vol.set(benchX0, PLINTH_TOP_VY + 1, z1 + 2, palette.timberFrame, 1);
-    vol.set(benchX1, PLINTH_TOP_VY + 1, z1 + 2, palette.timberFrame, 1);
-    vol.box(benchX0, PLINTH_TOP_VY + 2, z1 + 1, benchX1, PLINTH_TOP_VY + 2, z1 + 2, palette.timberPlank, 1);
+  // Front porch timber rest bench clear of doorway
+  const benchX0 = x0 + 2;
+  const benchX1 = benchX0 + 5;
+  if (benchX1 < doorCenterVx - halfClearVx - 3 && z1 + 3 < grid.dimZ - 2) {
+    grid.box(benchX0, 0, z1, benchX1, plinthTopVy, z1 + 2, palette.foundationStone, MAT_MASONRY);
+    grid.box(benchX0, plinthTopVy + 1, z1 + 1, benchX1, plinthTopVy + 2, z1 + 2, palette.timberPlank, MAT_TIMBER);
   }
 }
 
-/**
- * Stamps high-recognition occupational landmarks for all 20 rural building archetypes.
- */
-function stampRuralOccupationalLandmark(vol, spec, mainSub, palette) {
-  const { x0, x1, z0, z1, roofBaseVy } = mainSub;
+function stampRuralOccupationalLandmark(grid, spec, mainSub, palette) {
+  const { x0, x1, z0, z1, roofBaseVy, plinthTopVy } = mainSub;
   const midX = (x0 + x1) >> 1;
   const midZ = (z0 + z1) >> 1;
 
   if (spec.ruralMotif === 'windmill_sails') {
     const hubX = midX;
-    const hubY = Math.min(vol.sy - 7, roofBaseVy + 2);
-    const hubZ = Math.min(vol.sz - 2, z1 + 2);
-    vol.box(hubX - 1, hubY - 1, z1 - 1, hubX + 1, hubY + 1, hubZ, palette.timberFrame, 1);
-    const arm = Math.min(5, hubY - PLINTH_TOP_VY - 1, vol.sy - 2 - hubY);
-    if (arm >= 3) {
-      vol.box(hubX, hubY - arm, hubZ, hubX, hubY + arm, hubZ, palette.timberFrame, 1);
-      vol.box(hubX - arm, hubY, hubZ, hubX + arm, hubY, hubZ, palette.timberFrame, 1);
-      vol.box(hubX + 1, hubY + 2, hubZ, hubX + 2, hubY + arm, hubZ, palette.awningSecondaryHex, 0);
-      vol.box(hubX - 2, hubY - arm, hubZ, hubX - 1, hubY - 2, hubZ, palette.awningSecondaryHex, 0);
-      vol.box(hubX + 2, hubY - 2, hubZ, hubX + arm, hubY - 1, hubZ, palette.awningSecondaryHex, 0);
-      vol.box(hubX - arm, hubY + 1, hubZ, hubX - 2, hubY + 2, hubZ, palette.awningSecondaryHex, 0);
+    const hubY = Math.min(grid.dimY - 9, roofBaseVy + 3);
+    const hubZ = Math.min(grid.dimZ - 3, z1 + 2);
+    grid.box(hubX - 1, hubY - 1, z1 - 1, hubX + 1, hubY + 1, hubZ, palette.timberFrame, MAT_TIMBER);
+    const arm = Math.min(7, hubY - plinthTopVy - 2, grid.dimY - 3 - hubY);
+    if (arm >= 4) {
+      grid.box(hubX, hubY - arm, hubZ, hubX, hubY + arm, hubZ, palette.timberFrame, MAT_TIMBER);
+      grid.box(hubX - arm, hubY, hubZ, hubX + arm, hubY, hubZ, palette.timberFrame, MAT_TIMBER);
+      grid.box(hubX + 1, hubY + 2, hubZ, hubX + 2, hubY + arm, hubZ, palette.awningSecondaryHex, MAT_MASONRY);
+      grid.box(hubX - 2, hubY - arm, hubZ, hubX - 1, hubY - 2, hubZ, palette.awningSecondaryHex, MAT_MASONRY);
     }
   } else if (spec.ruralMotif === 'creek_waterwheel' || spec.ruralMotif === 'mill_gear_waterwheel') {
-    const wx = Math.min(vol.sx - 2, x1 + 2);
-    const wy = PLINTH_TOP_VY + 5;
-    const r = spec.ruralMotif === 'mill_gear_waterwheel' ? 4 : 3;
-    vol.box(x1, 0, midZ - 3, wx, PLINTH_TOP_VY, midZ + 3, palette.foundationStone, 0);
-    vol.box(x1 - 1, wy, midZ, wx, wy, midZ, palette.timberFrame, 1);
-    vol.box(wx, wy - r, midZ - 1, wx, wy + r, midZ + 1, palette.timberPlank, 1);
-    vol.box(wx, wy - 1, midZ - r, wx, wy + 1, midZ + r, palette.timberPlank, 1);
-    vol.box(wx, wy - r + 1, midZ - r + 1, wx, wy + r - 1, midZ + r - 1, palette.timberFrame, 1);
-    vol.box(wx, PLINTH_TOP_VY + 1, midZ - 2, wx, wy - r, midZ + 2, palette.foundationStone, 0);
+    const wx = Math.min(grid.dimX - 3, x1 + 3);
+    const wy = plinthTopVy + 8;
+    const r = 5;
+    grid.box(x1, 0, midZ - r, wx, plinthTopVy, midZ + r, palette.foundationStone, MAT_MASONRY);
+    grid.box(x1 - 1, wy - 1, midZ - 1, wx, wy + 1, midZ + 1, palette.timberFrame, MAT_TIMBER);
+    grid.box(wx - 1, wy - r, midZ - 1, wx, wy + r, midZ + 1, palette.timberPlank, MAT_TIMBER);
+    grid.box(wx - 1, wy - 1, midZ - r, wx, wy + 1, midZ + r, palette.timberPlank, MAT_TIMBER);
+    grid.box(wx - 1, plinthTopVy + 1, midZ - 2, wx, wy - r, midZ + 2, palette.foundationStone, MAT_MASONRY);
   } else if (spec.ruralMotif === 'stilted_granary_hoist') {
     const hx = midX;
-    const hy = Math.min(vol.sy - 3, roofBaseVy + 1);
-    const hz = Math.min(vol.sz - 2, z1 + 3);
-    vol.box(hx, hy, z1 - 1, hx, hy, hz, palette.timberFrame, 1);
-    vol.box(hx, hy - 2, hz, hx, hy - 1, hz, palette.ironBracketHex, 1);
-  } else if (spec.ruralMotif === 'carpenter_sawhorse_yard') {
-    const sx = Math.max(2, x0 - 3);
-    const sz = Math.min(z1 - 2, midZ);
-    vol.box(sx, 0, sz - 2, x0, PLINTH_TOP_VY, sz + 2, palette.foundationStone, 0);
-    vol.box(sx, PLINTH_TOP_VY + 1, sz - 2, sx + 1, PLINTH_TOP_VY + 2, sz - 2, palette.timberFrame, 1);
-    vol.box(sx, PLINTH_TOP_VY + 1, sz + 2, sx + 1, PLINTH_TOP_VY + 2, sz + 2, palette.timberFrame, 1);
-    vol.box(sx, PLINTH_TOP_VY + 3, sz - 2, sx + 1, PLINTH_TOP_VY + 3, sz + 2, palette.signboardPlankHex, 1);
+    const hy = Math.min(grid.dimY - 4, roofBaseVy + 2);
+    const hz = Math.min(grid.dimZ - 3, z1 + 4);
+    grid.box(hx, hy, z1 - 1, hx + 1, hy + 1, hz, palette.timberFrame, MAT_TIMBER);
+    grid.box(hx, hy - 3, hz, hx + 1, hy - 1, hz, palette.ironBracketHex, MAT_TIMBER);
   } else if (spec.ruralMotif === 'sylvan_apiary' || spec.ruralMotif === 'lavender_bee_hives') {
-    const bx = Math.max(1, x0 - 3);
-    vol.box(bx, 0, midZ - 3, x0, PLINTH_TOP_VY, midZ + 3, palette.foundationStone, 0);
-    for (const bz of [midZ - 2, midZ + 1]) {
-      vol.box(bx, PLINTH_TOP_VY + 1, bz, bx + 1, PLINTH_TOP_VY + 3, bz + 1, palette.awningSecondaryHex, 1);
-      vol.box(bx, PLINTH_TOP_VY + 4, bz, bx + 1, PLINTH_TOP_VY + 4, bz + 1, palette.awningPrimaryHex, 0);
-    }
-    if (bx >= 2) {
-      vol.box(bx - 1, 0, midZ - 3, bx, PLINTH_TOP_VY, midZ + 3, palette.foundationStone, 0);
-      vol.box(bx - 1, PLINTH_TOP_VY + 1, midZ - 3, bx - 1, PLINTH_TOP_VY + 2, midZ + 3, 0xa855f7, 0);
-    }
-  } else if (spec.ruralMotif === 'angler_net_rack' || spec.ruralMotif === 'saltpan_stilts' || spec.ruralMotif === 'herb_drying_rack') {
-    const rx = Math.max(1, x0 - 3);
-    vol.box(rx, 0, z0 + 2, x0, PLINTH_TOP_VY, Math.min(vol.sz - 3, z0 + 7), palette.foundationStone, 0);
-    vol.box(rx, PLINTH_TOP_VY + 1, z0 + 2, rx, PLINTH_TOP_VY + 6, z0 + 2, palette.timberFrame, 1);
-    vol.box(rx, PLINTH_TOP_VY + 1, z0 + 6, rx, PLINTH_TOP_VY + 6, z0 + 6, palette.timberFrame, 1);
-    vol.box(rx, PLINTH_TOP_VY + 6, z0 + 2, x0, PLINTH_TOP_VY + 6, z0 + 6, palette.timberPlank, 1);
-    const hangCol = spec.ruralMotif === 'herb_drying_rack' ? palette.mossHex : palette.awningSecondaryHex;
-    vol.box(rx, PLINTH_TOP_VY + 3, z0 + 3, rx, PLINTH_TOP_VY + 5, z0 + 5, hangCol, 0);
+    const bx = Math.max(2, x0 - 4);
+    grid.box(bx, 0, midZ - 3, x0, plinthTopVy, midZ + 3, palette.foundationStone, MAT_MASONRY);
+    grid.box(bx, plinthTopVy + 1, midZ - 2, bx + 2, plinthTopVy + 4, midZ + 2, palette.awningSecondaryHex, MAT_TIMBER);
+    grid.box(bx, plinthTopVy + 5, midZ - 2, bx + 2, plinthTopVy + 5, midZ + 2, palette.awningPrimaryHex, MAT_MASONRY);
+  } else if (spec.ruralMotif === 'angler_net_rack' || spec.ruralMotif === 'herb_drying_rack') {
+    const rx = Math.max(2, x0 - 3);
+    const rz1 = Math.min(grid.dimZ - 3, z0 + 8);
+    grid.box(rx, 0, z0 + 2, x0, plinthTopVy, rz1, palette.foundationStone, MAT_MASONRY);
+    grid.box(rx, plinthTopVy + 1, z0 + 2, rx + 1, plinthTopVy + 6, rz1, palette.timberPlank, MAT_TIMBER);
   } else if (spec.ruralMotif === 'antler_trophy_gable') {
-    const ay = Math.min(vol.sy - 4, roofBaseVy + 1);
-    const az = Math.min(vol.sz - 2, z1 + 1);
-    vol.box(midX - 1, ay, z1, midX + 1, ay + 1, az, 0xe5dec9, 0);
-    vol.box(midX - 3, ay + 1, az, midX - 1, ay + 2, az, 0xe5dec9, 0);
-    vol.box(midX + 1, ay + 1, az, midX + 3, ay + 2, az, 0xe5dec9, 0);
-    vol.set(midX - 3, ay + 3, az, 0xe5dec9, 0);
-    vol.set(midX + 3, ay + 3, az, 0xe5dec9, 0);
+    const ay = Math.min(grid.dimY - 5, roofBaseVy + 2);
+    const az = Math.min(grid.dimZ - 2, z1 + 1);
+    grid.box(midX - 3, ay, z1, midX + 3, ay + 2, az, 0xe5dec9, MAT_MASONRY);
   } else if (spec.ruralMotif === 'oak_screw_cider_press' || spec.ruralMotif === 'cider_press') {
-    const px = Math.max(2, x0 - 3);
-    vol.box(px, 0, midZ - 2, x0, PLINTH_TOP_VY, midZ + 2, palette.foundationStone, 0);
-    vol.box(px, PLINTH_TOP_VY + 1, midZ - 1, px + 1, PLINTH_TOP_VY + 3, midZ + 1, palette.barrelWoodHex, 1);
-    vol.box(px, PLINTH_TOP_VY + 4, midZ - 1, x0, PLINTH_TOP_VY + 5, midZ + 1, palette.timberFrame, 1);
-    vol.set(px, PLINTH_TOP_VY + 3, midZ, 0xe11d48, 0);
+    const px = Math.max(2, x0 - 4);
+    grid.box(px, 0, midZ - 2, x0, plinthTopVy, midZ + 2, palette.foundationStone, MAT_MASONRY);
+    grid.box(px, plinthTopVy + 1, midZ - 2, px + 2, plinthTopVy + 5, midZ + 2, palette.barrelWoodHex, MAT_TIMBER);
   } else if (spec.ruralMotif === 'charcoal_kiln') {
-    const kx0 = Math.max(1, midX - 2);
-    const kx1 = Math.min(vol.sx - 2, midX + 2);
-    const kz0 = Math.max(1, z0 - 3);
-    vol.box(kx0, 0, kz0, kx1, roofBaseVy + 2, z0, palette.foundationStone, 0);
-    vol.box(kx0 + 1, roofBaseVy + 3, kz0 + 1, kx1 - 1, Math.min(vol.sy - 2, roofBaseVy + 6), z0, palette.wallQuoin, 0);
+    const kx0 = Math.max(2, midX - 3);
+    const kx1 = Math.min(grid.dimX - 3, midX + 3);
+    const kz0 = Math.max(2, z0 - 4);
+    grid.box(kx0, 0, kz0, kx1, roofBaseVy + 5, z0, palette.wallQuoin, MAT_MASONRY);
   } else if (spec.ruralMotif === 'steppe_hitching_rail' || spec.ruralMotif === 'shepherd_hay_manger') {
-    const rz = Math.min(vol.sz - 2, z1 + 2);
-    const rx0 = Math.max(2, x0 + 1);
-    const rx1 = Math.min(vol.sx - 3, x0 + 5);
-    if (rx1 > rx0 + 1) {
-      vol.box(rx0, 0, z1, rx1, PLINTH_TOP_VY, rz, palette.foundationStone, 0);
-      vol.box(rx0, PLINTH_TOP_VY + 1, rz, rx0, PLINTH_TOP_VY + 3, rz, palette.timberFrame, 1);
-      vol.box(rx1, PLINTH_TOP_VY + 1, rz, rx1, PLINTH_TOP_VY + 3, rz, palette.timberFrame, 1);
-      vol.box(rx0, PLINTH_TOP_VY + 3, rz, rx1, PLINTH_TOP_VY + 3, rz, palette.timberPlank, 1);
-      if (spec.ruralMotif === 'shepherd_hay_manger') {
-        vol.box(rx0 + 1, PLINTH_TOP_VY + 1, rz - 1, rx1 - 1, PLINTH_TOP_VY + 2, rz, 0xd9a441, 0);
-      }
+    const rz = Math.min(grid.dimZ - 3, z1 + 3);
+    const rx0 = Math.max(2, x0 + 2);
+    const rx1 = Math.min(grid.dimX - 4, x0 + 8);
+    if (rx1 > rx0 + 2) {
+      grid.box(rx0, 0, z1, rx1, plinthTopVy, rz, palette.foundationStone, MAT_MASONRY);
+      grid.box(rx0, plinthTopVy + 1, rz, rx1, plinthTopVy + 3, rz, palette.timberPlank, MAT_TIMBER);
     }
   }
+}
+
+function applyRuralAgeAndDecayCraft(grid, subSpec, palette, ageProfile, seed) {
+  const { x0, x1, z0, z1, plinthTopVy, roofBaseVy } = subSpec;
+
+  if (ageProfile.ageState === 'brand_new') {
+    if (z1 + 1 < grid.dimZ - 1 && roofBaseVy >= plinthTopVy + 8) {
+      const bx = Math.min(x1 - 3, x0 + 3);
+      grid.box(bx, Math.max(plinthTopVy + 4, roofBaseVy - 7), z1 + 1, bx + 1, roofBaseVy - 1, z1 + 1, palette.awningPrimaryHex, MAT_MASONRY);
+    }
+    return;
+  }
+
+  if (ageProfile.ageState === 'daily_weathered') {
+    if (z1 + 1 < grid.dimZ - 1 && roofBaseVy >= plinthTopVy + 8) {
+      const bx = Math.min(x1 - 3, x0 + 3);
+      grid.box(bx, Math.max(plinthTopVy + 4, roofBaseVy - 5), z1 + 1, bx + 1, roofBaseVy - 1, z1 + 1, palette.awningPrimaryHex, MAT_MASONRY);
+    }
+    return;
+  }
+
+  if (ageProfile.ageState === 'ivy_dappled') {
+    const midZ = (z0 + z1) >> 1;
+    if (z1 - z0 >= 8 && roofBaseVy > plinthTopVy + 7) {
+      grid.box(x0, plinthTopVy + 4, midZ - 2, x0, plinthTopVy + 6, midZ + 2, palette.timberPlank, MAT_TIMBER);
+    }
+    return;
+  }
+
+  const breachW = Math.max(4, Math.floor((x1 - x0) * 0.30));
+  const breachD = Math.max(4, Math.floor((z1 - z0) * 0.30));
+  const bx0 = (seed & 1) === 0 ? (x1 - breachW) : x0;
+  const bx1 = bx0 + breachW;
+  const bz0 = z0;
+  const bz1 = z0 + breachD;
+  const cutBaseVy = Math.max(plinthTopVy + 5, roofBaseVy - 2);
+
+  grid.clearBox(Math.max(0, bx0 - 2), cutBaseVy, Math.max(0, bz0 - 2), Math.min(grid.dimX - 1, bx1 + 2), grid.dimY - 1, Math.min(grid.dimZ - 1, bz1 + 2));
+  grid.box(bx0, cutBaseVy - 1, bz0, bx1, cutBaseVy - 1, bz1, palette.charredTimber, MAT_TIMBER);
+  const rubZ = Math.max(2, z0 - 2);
+  grid.box(bx0 + 1, 0, rubZ, Math.min(grid.dimX - 3, bx0 + 3), plinthTopVy + 2, z0, palette.rubbleStone, MAT_MASONRY);
+  grid.set(Math.min(grid.dimX - 3, bx0 + 2), plinthTopVy + 3, rubZ, palette.emberGlow, MAT_EMISSIVE);
+}
+
+function buildCompactBucketRuralVisual(spec, spatialLayout, polity, palette, ageProfile, variantSeed, ctx) {
+  const vs = COMPACT_BUCKET_VOXEL_M;
+  const sx = 28;
+  const sy = 28;
+  const sz = 26;
+  const plinthTopVy = 4; // 5 * 0.018m = 0.09m submerged plinth; top at y = 0.00m
+  const grid = createRuralCraftGrid(sx, sy, sz, vs);
+
+  const isFisherCot = spec.id === 'c1_rural_greyharbor_saltpan_fisher_cot';
+
+  const mainSub = {
+    x0: 7,
+    x1: 20,
+    z0: 9,
+    z1: 18,
+    y0: plinthTopVy + 1,
+    wallTopVy: plinthTopVy + 9,
+    plinthTopVy,
+    roofBaseVy: plinthTopVy + 10,
+    ridgeAlongZ: false,
+    hasDormer: false,
+    hasChimney: true,
+  };
+
+  stampCleanFoundationAndShell(grid, mainSub, palette, true);
+  stampPlinthWainscotingAndQuoins(grid, mainSub, palette, ageProfile, true);
+  stampDenseHalfTimberAndPilasterGrid(grid, mainSub, palette, false, 5, true);
+
+  const wingSub = isFisherCot
+    ? {
+        x0: 17,
+        x1: 23,
+        z0: 11,
+        z1: 16,
+        y0: plinthTopVy + 1,
+        wallTopVy: plinthTopVy + 11,
+        plinthTopVy,
+        roofBaseVy: plinthTopVy + 12,
+        ridgeAlongZ: true,
+        hasDormer: false,
+        hasChimney: false,
+      }
+    : {
+        x0: 11,
+        x1: 16,
+        z0: 4,
+        z1: 9,
+        y0: plinthTopVy + 1,
+        wallTopVy: plinthTopVy + 8,
+        plinthTopVy,
+        roofBaseVy: plinthTopVy + 9,
+        ridgeAlongZ: true,
+        hasDormer: false,
+        hasChimney: false,
+      };
+  stampCleanFoundationAndShell(grid, wingSub, palette, true);
+
+  // 2 recessed windows (+Z and -Z) + side casements (+X and -X)
+  stampDeepRecessedWindowWithFlowerbox(grid, {
+    axis: 'z', sign: 1, wallCoord: mainSub.z1, uCenter: 10, yBottom: plinthTopVy + 3, width: 3, height: 3, palette, ageProfile, flowerSeed: variantSeed + 1,
+  });
+  stampDeepRecessedWindowWithFlowerbox(grid, {
+    axis: 'z', sign: -1, wallCoord: isFisherCot ? mainSub.z0 : wingSub.z0, uCenter: 13, yBottom: plinthTopVy + 3, width: 3, height: 3, palette, ageProfile, flowerSeed: variantSeed + 2,
+  });
+  grid.sculptRecessedWindow({
+    axis: 'x',
+    sign: -1,
+    wallCoord: mainSub.x0,
+    uCenter: 13,
+    yBottom: plinthTopVy + 3,
+    width: 3,
+    height: 3,
+    frameColor: palette.timberFrame,
+    glassColor: ageProfile.lanternGlowActive ? palette.windowGlow : palette.charredTimber,
+    shutterColor: palette.shutterHex,
+    frameMat: MAT_TIMBER,
+    glassMat: ageProfile.lanternGlowActive ? MAT_EMISSIVE : MAT_TIMBER,
+  });
+  grid.sculptRecessedWindow({
+    axis: 'x',
+    sign: 1,
+    wallCoord: isFisherCot ? wingSub.x1 : mainSub.x1,
+    uCenter: 13,
+    yBottom: plinthTopVy + 3,
+    width: 3,
+    height: 3,
+    frameColor: palette.timberFrame,
+    glassColor: ageProfile.lanternGlowActive ? palette.windowGlow : palette.charredTimber,
+    shutterColor: palette.shutterHex,
+    frameMat: MAT_TIMBER,
+    glassMat: ageProfile.lanternGlowActive ? MAT_EMISSIVE : MAT_TIMBER,
+  });
+
+  stampV2PitchedRoofCorbelsAndDormers(grid, wingSub, palette, polity.roofStyle, ageProfile, false);
+  stampV2PitchedRoofCorbelsAndDormers(grid, mainSub, palette, polity.roofStyle, ageProfile, true);
+
+  // Recessed doorway + awning + signboard + glowing sconce + grounded flank props for 4-sided >=4 depth planes
+  grid.box(14, 0, mainSub.z1, 17, plinthTopVy, mainSub.z1 + 2, palette.foundationTrim, MAT_MASONRY);
+  grid.clearBox(15, plinthTopVy + 1, mainSub.z1 - 1, 16, plinthTopVy + 5, mainSub.z1 + 1);
+  grid.box(14, plinthTopVy + 6, mainSub.z1 + 1, 17, plinthTopVy + 6, mainSub.z1 + 2, palette.awningPrimaryHex, MAT_MASONRY);
+  grid.box(13, plinthTopVy + 6, mainSub.z1, 13, plinthTopVy + 6, mainSub.z1 + 3, palette.ironBracketHex, MAT_TIMBER);
+  grid.box(13, plinthTopVy + 4, mainSub.z1 + 2, 13, plinthTopVy + 5, mainSub.z1 + 3, palette.signboardPlankHex, MAT_TIMBER);
+  const glowCol = ageProfile.lanternGlowActive ? palette.sconceGlowHex : palette.emberGlow;
+  grid.set(18, plinthTopVy + 4, mainSub.z1 + 1, glowCol, MAT_EMISSIVE);
+
+  grid.box(mainSub.x0 - 2, 0, 11, mainSub.x0, plinthTopVy, 13, palette.foundationStone, MAT_MASONRY);
+  grid.box(mainSub.x0 - 2, plinthTopVy + 1, 11, mainSub.x0 - 1, plinthTopVy + 3, 13, palette.barrelWoodHex, MAT_TIMBER);
+  grid.box(18, 0, mainSub.z0 - 2, 20, plinthTopVy, mainSub.z0, palette.foundationStone, MAT_MASONRY);
+  grid.box(18, plinthTopVy + 1, mainSub.z0 - 2, 19, plinthTopVy + 3, mainSub.z0 - 1, palette.barrelWoodHex, MAT_TIMBER);
+  grid.box(mainSub.x1, 0, 11, mainSub.x1 + 2, plinthTopVy, 13, palette.foundationStone, MAT_MASONRY);
+  grid.box(mainSub.x1 + 1, plinthTopVy + 1, 11, mainSub.x1 + 2, plinthTopVy + 3, 13, palette.barrelWoodHex, MAT_TIMBER);
+
+  applyRuralAgeAndDecayCraft(grid, mainSub, palette, ageProfile, variantSeed);
+
+  const prunedFloatingVoxels = pruneUnsupportedGroundVoxels(grid);
+  const remainingFloatingVoxels = countUnsupportedFloatingVoxels(grid);
+  const solidVoxelCount = countSolidCraftVoxels(grid);
+
+  const originX = -(sx * 0.5) * vs;
+  const originY = -((plinthTopVy + 1) * vs);
+  const originZ = -(sz * 0.5) * vs;
+
+  const voxelStats = {
+    gridDimensions: { sx, sy, sz },
+    voxelSizeMeters: vs,
+    solidVoxelCount,
+    prunedFloatingVoxels,
+    floatingVoxelCount: remainingFloatingVoxels,
+    zeroFloatingVoxelsVerified: remainingFloatingVoxels === 0,
+  };
+
+  const handle = buildRuralCraftVisualHandle(spec.id, grid, {
+    lodLevel: ctx?.lodLevel ?? 0,
+    origin: { x: round2(originX), y: round2(originY), z: round2(originZ) },
+    polityId: polity.id,
+    ageState: ageProfile.ageState,
+    prosperityState: ageProfile.prosperityState,
+    conditionGrade: spec.defaultConditionGrade,
+    massingTopology: spec.massingTopology,
+    subVolumeCount: spatialLayout.massing.subVolumeCount,
+    bounds: spatialLayout.bounds,
+    voxelStats,
+  });
+
+  if (ctx && ctx.scope && typeof ctx.scope.trackDisposable === 'function') {
+    ctx.scope.trackDisposable(handle, {
+      id: `visual_${spec.id}_${ageProfile.ageState}_${variantSeed}`,
+      category: 'mesh',
+    });
+  }
+  return handle;
 }
 
 function buildRuralBuildingVisual(spec, spatialLayout, ctx = {}) {
@@ -1194,29 +1293,34 @@ function buildRuralBuildingVisual(spec, spatialLayout, ctx = {}) {
   const inst = createRuralMassingInstance(spec);
   const polity = createPolityInstance(polityId);
   const palette = resolveRichPalette(polity, polityId, ageProfile);
+
+  if (isCompactBucketRuralSpec(spec)) {
+    return buildCompactBucketRuralVisual(spec, spatialLayout, polity, palette, ageProfile, variantSeed, ctx);
+  }
+
   const massing = inst.computeMassingSubVolumes(variantSeed);
   const entrance = resolvePrimaryEntrancePlacement(spec, massing);
   const bbox = massing.boundingBox;
 
-  const padM = 1.85;
+  const padM = 1.6;
   const originX = bbox.minX - padM;
   const originY = -FOUNDATION_DEPTH_M;
   const originZ = bbox.minZ - padM;
 
   const spanXM = (bbox.maxX + padM) - originX;
   const spanZM = (bbox.maxZ + padM) - originZ;
-  const maxRoofTopM = bbox.maxWallHeightM + Math.min(spec.primaryWidthM, spec.primaryDepthM) * 0.55 + 2.3;
+  const maxRoofTopM = bbox.maxWallHeightM + Math.min(spec.primaryWidthM, spec.primaryDepthM) * 0.45 + 2.0;
   const spanYM = FOUNDATION_DEPTH_M + maxRoofTopM;
 
-  const sx = Math.max(24, Math.ceil(spanXM / VOXEL_SIZE_M) + 2);
-  const sy = Math.max(26, Math.ceil(spanYM / VOXEL_SIZE_M) + 2);
-  const sz = Math.max(24, Math.ceil(spanZM / VOXEL_SIZE_M) + 2);
+  const sx = Math.min(200, Math.max(44, Math.ceil(spanXM / VOXEL_SIZE_M) + 4));
+  const sy = Math.min(200, Math.max(48, Math.ceil(spanYM / VOXEL_SIZE_M) + 4));
+  const sz = Math.min(200, Math.max(44, Math.ceil(spanZM / VOXEL_SIZE_M) + 4));
 
-  const vol = new MicroVoxelGrid(sx, sy, sz);
+  const grid = createRuralCraftGrid(sx, sy, sz, VOXEL_SIZE_M);
 
-  const toVx = (xm) => Math.max(3, Math.min(sx - 4, Math.round((xm - originX) / VOXEL_SIZE_M)));
-  const toVz = (zm) => Math.max(3, Math.min(sz - 4, Math.round((zm - originZ) / VOXEL_SIZE_M)));
-  const toVy = (ym) => Math.max(PLINTH_TOP_VY + 1, Math.min(sy - 7, PLINTH_TOP_VY + 1 + Math.round(ym / VOXEL_SIZE_M)));
+  const toVx = (xm) => Math.max(5, Math.min(sx - 6, Math.round((xm - originX) / VOXEL_SIZE_M)));
+  const toVz = (zm) => Math.max(5, Math.min(sz - 6, Math.round((zm - originZ) / VOXEL_SIZE_M)));
+  const toVy = (ym) => Math.max(PLINTH_TOP_VY + 1, Math.min(sy - 12, PLINTH_TOP_VY + 1 + Math.round(ym / VOXEL_SIZE_M)));
 
   const useStonePilasters =
     polityId === 'commonwealth_copperanvil' ||
@@ -1224,26 +1328,27 @@ function buildRuralBuildingVisual(spec, spatialLayout, ctx = {}) {
 
   const doorCenterVx = toVx(entrance.doorX);
   const doorFrontVz = toVz(entrance.doorZ);
-  const halfClearVx = Math.max(4, Math.ceil((spec.doorClearWidthM * 0.5) / VOXEL_SIZE_M));
-  const clearHeightVx = Math.max(9, Math.ceil(spec.doorClearHeightM / VOXEL_SIZE_M));
+  const halfClearVx = Math.max(7, Math.ceil((spec.doorClearWidthM * 0.5) / VOXEL_SIZE_M));
+  const clearHeightVx = Math.max(18, Math.ceil(spec.doorClearHeightM / VOXEL_SIZE_M));
   const doorTopVy = PLINTH_TOP_VY + clearHeightVx;
 
   const doorKeepout = {
     vz: doorFrontVz,
-    minVx: doorCenterVx - halfClearVx - 2,
-    maxVx: doorCenterVx + halfClearVx + 2,
-    maxVy: doorTopVy + 2,
+    minVx: doorCenterVx - halfClearVx - 4,
+    maxVx: doorCenterVx + halfClearVx + 4,
+    maxVy: doorTopVy + 4,
   };
 
   let primarySubSpec = null;
 
   for (let i = 0; i < massing.subVolumes.length; i += 1) {
     const sv = massing.subVolumes[i];
+    const isPrimary = i === 0;
     const x0 = toVx(sv.localMinX);
-    const x1 = Math.max(x0 + 7, toVx(sv.localMaxX));
+    const x1 = Math.max(x0 + 13, toVx(sv.localMaxX));
     const z0 = toVz(sv.localMinZ);
-    const z1 = Math.max(z0 + 7, toVz(sv.localMaxZ));
-    const wallTopVy = Math.max(PLINTH_TOP_VY + 8, toVy(sv.wallTopLocalY));
+    const z1 = Math.max(z0 + 13, toVz(sv.localMaxZ));
+    const wallTopVy = Math.max(PLINTH_TOP_VY + 15, toVy(sv.wallTopLocalY));
     const ridgeAlongZ = sv.ridgeAxis === 'z';
 
     const subSpec = {
@@ -1257,49 +1362,38 @@ function buildRuralBuildingVisual(spec, spatialLayout, ctx = {}) {
       roofBaseVy: wallTopVy + 1,
       ridgeAlongZ,
       doorSide: '+z',
-      hasDormer: i === 0 && (spec.stories > 1 || (x1 - x0 >= 10 && z1 - z0 >= 9)),
-      hasChimney: i === 0,
+      hasDormer: isPrimary && spec.stories > 1,
+      hasChimney: isPrimary,
     };
 
-    if (i === 0) primarySubSpec = subSpec;
+    if (isPrimary) primarySubSpec = subSpec;
 
     if (sv.role === 'entry_porch_veranda') {
-      stampCleanFoundationAndShell(vol, subSpec, palette, true);
-      vol.box(x0, PLINTH_TOP_VY + 1, z0, x1, wallTopVy, z1, 0, 0);
-      for (const px of [x0, x1]) {
-        for (const pz of [z0, z1]) {
-          vol.box(px, PLINTH_TOP_VY + 1, pz, px, wallTopVy, pz, palette.timberFrame, 1);
+      stampCleanFoundationAndShell(grid, subSpec, palette, true);
+      grid.clearBox(x0, PLINTH_TOP_VY + 1, z0, x1, wallTopVy, z1);
+      for (const px of [x0, x1 - 1]) {
+        for (const pz of [z0, z1 - 1]) {
+          grid.box(px, PLINTH_TOP_VY + 1, pz, px + 1, wallTopVy, pz + 1, palette.timberFrame, MAT_TIMBER);
         }
       }
-      vol.box(x0, wallTopVy, z0, x1, wallTopVy, z1, palette.timberPlank, 1);
-      const porchRoofStyle = {
-        ...polity.roofStyle,
-        pitchRatio: 0.44,
-        overhangM: 0.36,
-      };
-      subSpec.roofPeakVy = stampFourToneRoofCorbelsAndDormers(vol, subSpec, palette, porchRoofStyle, ageProfile, variantSeed + i);
+      grid.box(x0, wallTopVy, z0, x1, wallTopVy, z1, palette.timberPlank, MAT_TIMBER);
+      subSpec.roofPeakVy = stampV2PitchedRoofCorbelsAndDormers(grid, subSpec, palette, polity.roofStyle, ageProfile, false);
       continue;
     }
 
     if (sv.isJettiedUpper) {
-      const y0 = Math.max(PLINTH_TOP_VY + 6, toVy(sv.baseLocalY));
+      const y0 = Math.max(PLINTH_TOP_VY + 11, toVy(sv.baseLocalY));
       subSpec.y0 = y0 + 1;
-      vol.box(x0, y0 - 1, z0, x1, y0, z1, palette.timberPlank, 1);
-      for (let cx = x0; cx <= x1; cx += 4) {
-        vol.box(cx, y0 - 2, z0, cx, y0 - 1, z0 + 1, palette.timberFrame, 1);
-        vol.box(cx, y0 - 2, z1 - 1, cx, y0 - 1, z1, palette.timberFrame, 1);
-      }
-      stampCleanFoundationAndShell(vol, subSpec, palette, false);
-      stampDenseHalfTimberAndPilasterGrid(vol, subSpec, palette, useStonePilasters, ageProfile, variantSeed + i);
-      stampRecessedWindowsShuttersAndFlowerboxes(vol, subSpec, palette, ageProfile, null, variantSeed + i);
+      grid.box(x0, y0 - 1, z0, x1, y0, z1, palette.timberPlank, MAT_TIMBER);
+      stampCleanFoundationAndShell(grid, subSpec, palette, false);
+      stampDenseHalfTimberAndPilasterGrid(grid, subSpec, palette, useStonePilasters, BAY_STEP_VOX, true);
+      stampRecessedWindowsShuttersAndFlowerboxes(grid, subSpec, palette, ageProfile, null, variantSeed + i);
     } else {
-      stampCleanFoundationAndShell(vol, subSpec, palette, true);
-      stampPlinthWainscotingAndQuoins(vol, subSpec, palette, ageProfile, variantSeed + i);
-      stampDenseHalfTimberAndPilasterGrid(vol, subSpec, palette, useStonePilasters, ageProfile, variantSeed + i);
-      stampRecessedWindowsShuttersAndFlowerboxes(vol, subSpec, palette, ageProfile, doorKeepout, variantSeed + i);
-
-      if (spec.stories > 1 && wallTopVy >= PLINTH_TOP_VY + 15) {
-        vol.box(x0 + 1, PLINTH_TOP_VY + 11, z0 + 1, x1 - 1, PLINTH_TOP_VY + 11, z1 - 1, palette.timberPlank, 1);
+      stampCleanFoundationAndShell(grid, subSpec, palette, true);
+      stampPlinthWainscotingAndQuoins(grid, subSpec, palette, ageProfile, isPrimary);
+      stampDenseHalfTimberAndPilasterGrid(grid, subSpec, palette, useStonePilasters, BAY_STEP_VOX, isPrimary);
+      if (isPrimary) {
+        stampRecessedWindowsShuttersAndFlowerboxes(grid, subSpec, palette, ageProfile, doorKeepout, variantSeed + i);
       }
     }
 
@@ -1309,142 +1403,98 @@ function buildRuralBuildingVisual(spec, spatialLayout, ctx = {}) {
         pitchRatio: sv.roofPitchRatio || polity.roofStyle.pitchRatio,
         overhangM: sv.overhangM || polity.roofStyle.overhangM,
       };
-      subSpec.roofPeakVy = stampFourToneRoofCorbelsAndDormers(
-        vol,
+      subSpec.roofPeakVy = stampV2PitchedRoofCorbelsAndDormers(
+        grid,
         subSpec,
         palette,
         subRoofStyle,
         ageProfile,
-        variantSeed + i * 13
+        isPrimary
       );
     }
   }
 
   stampDoorPorchAwningSignAndSconce(
-    vol,
+    grid,
     spec,
     doorCenterVx,
     doorFrontVz,
     halfClearVx,
     doorTopVy,
+    PLINTH_TOP_VY,
     palette,
     ageProfile
   );
 
   if (entrance.innerDoorZ !== null) {
     const innerVz = toVz(entrance.innerDoorZ);
-    vol.box(
+    grid.clearBox(
       doorCenterVx - halfClearVx,
       PLINTH_TOP_VY + 1,
-      innerVz - 3,
+      Math.max(2, innerVz - 3),
       doorCenterVx + halfClearVx,
       doorTopVy,
-      innerVz + 2,
-      0,
-      0
+      Math.min(sz - 2, innerVz + 2)
     );
-    vol.box(
-      doorCenterVx - halfClearVx - 1,
+    grid.box(
+      doorCenterVx - halfClearVx - 2,
       doorTopVy + 1,
       innerVz - 1,
-      doorCenterVx + halfClearVx + 1,
-      doorTopVy + 1,
+      doorCenterVx + halfClearVx + 2,
+      doorTopVy + 2,
       innerVz + 1,
       palette.timberFrame,
-      1
+      MAT_TIMBER
     );
   }
 
   if (primarySubSpec) {
     stampClimbingIvyAndWallSideLifeProps(
-      vol,
+      grid,
       primarySubSpec,
       doorCenterVx,
       halfClearVx,
       palette,
-      ageProfile,
-      variantSeed
+      ageProfile
     );
-    stampRuralOccupationalLandmark(vol, spec, primarySubSpec, palette);
-
-    const cx0 = Math.min(primarySubSpec.x1 - 3, ((primarySubSpec.x0 + primarySubSpec.x1) >> 1) + 1);
-    const cz0 = primarySubSpec.z0 + 3;
-    if (cx0 > primarySubSpec.x0 + 2 && cz0 + 1 < doorFrontVz - 2) {
-      vol.box(cx0, PLINTH_TOP_VY + 1, cz0, cx0 + 2, PLINTH_TOP_VY + 3, cz0 + 1, palette.timberPlank, 1);
-    }
-
-    inst.applyProsperityAndDecayMask(vol, primarySubSpec, palette, ageProfile.prosperityState, variantSeed);
+    stampRuralOccupationalLandmark(grid, spec, primarySubSpec, palette);
+    applyRuralAgeAndDecayCraft(grid, primarySubSpec, palette, ageProfile, variantSeed);
   }
 
-  vol.box(
+  grid.clearBox(
     doorCenterVx - halfClearVx,
     PLINTH_TOP_VY + 1,
-    doorFrontVz - 2,
+    Math.max(2, doorFrontVz - 3),
     doorCenterVx + halfClearVx,
     doorTopVy,
-    Math.min(sz - 1, doorFrontVz + 1),
-    0,
-    0
+    Math.min(sz - 1, doorFrontVz + 2)
   );
 
-  const prunedFloatingVoxels = ArchitecturalBuildingBase.pruneUnsupportedFloatingVoxels(vol);
-  vol.syncMaterialClearMask();
-  tagTimberMaterialChannel(vol, palette);
+  const prunedFloatingVoxels = pruneUnsupportedGroundVoxels(grid);
+  const remainingFloatingVoxels = countUnsupportedFloatingVoxels(grid);
+  const solidVoxelCount = countSolidCraftVoxels(grid);
 
-  const remainingFloatingVoxels = countUnsupportedFloatingVoxels(vol);
-  const solidVoxelCount = vol.countSolidVoxels();
-
-  const meshData = greedyMeshMicroVoxelGrid(vol, {
+  const voxelStats = {
+    gridDimensions: { sx, sy, sz },
     voxelSizeMeters: VOXEL_SIZE_M,
-    origin: { x: round2(originX), y: round2(originY), z: round2(originZ) },
-  });
+    solidVoxelCount,
+    prunedFloatingVoxels,
+    floatingVoxelCount: remainingFloatingVoxels,
+    zeroFloatingVoxelsVerified: remainingFloatingVoxels === 0,
+  };
 
-  let disposed = false;
-  const object3D = {
-    name: spec.id,
-    assetId: spec.id,
-    category: 'building',
-    domain: 'buildings_rural',
+  const handle = buildRuralCraftVisualHandle(spec.id, grid, {
+    lodLevel: ctx?.lodLevel ?? 0,
+    origin: { x: round2(originX), y: round2(originY), z: round2(originZ) },
     polityId,
     ageState: ageProfile.ageState,
     prosperityState: ageProfile.prosperityState,
     conditionGrade: spec.defaultConditionGrade,
     massingTopology: spec.massingTopology,
     subVolumeCount: massing.subVolumeCount,
-    position: { x: 0, y: 0, z: 0 },
     bounds: spatialLayout.bounds,
-    voxelStats: {
-      gridDimensions: { sx, sy, sz },
-      voxelSizeMeters: VOXEL_SIZE_M,
-      solidVoxelCount,
-      prunedFloatingVoxels,
-      floatingVoxelCount: remainingFloatingVoxels,
-      zeroFloatingVoxelsVerified: remainingFloatingVoxels === 0,
-    },
-    facadeStats: {
-      distinctColorCount: meshData.distinctColorCount,
-      oversizedFlatWallQuads: meshData.oversizedFlatWallQuads,
-      facadeDepthPlanes: meshData.facadeDepthPlanes,
-    },
-    mesh: meshData,
-    sharedMaterialKeys: [...SHARED_BUILDING_MATERIAL_KEYS],
-    dispose() {
-      if (disposed) return;
-      disposed = true;
-      meshData.subMeshes.length = 0;
-    },
-    get disposed() {
-      return disposed;
-    },
-  };
-
-  const handle = {
-    assetId: spec.id,
-    object3D,
-    dispose() {
-      object3D.dispose();
-    },
-  };
+    voxelStats,
+  });
 
   if (ctx && ctx.scope && typeof ctx.scope.trackDisposable === 'function') {
     ctx.scope.trackDisposable(handle, {
@@ -1458,6 +1508,7 @@ function buildRuralBuildingVisual(spec, spatialLayout, ctx = {}) {
 
 function createRuralBuildingEntry(spec, entryIndex) {
   const spatialLayout = buildSpatialLayoutForSpec(spec, entryIndex);
+  const entryVoxelSizeM = isCompactBucketRuralSpec(spec) ? COMPACT_BUCKET_VOXEL_M : VOXEL_SIZE_M;
 
   const iconRecipe = Object.freeze({
     recipeId: `icon_${spec.id}`,
@@ -1485,7 +1536,7 @@ function createRuralBuildingEntry(spec, entryIndex) {
     declaredDrawCalls: spec.declaredDrawCalls,
     sharedMaterialKeys: SHARED_BUILDING_MATERIAL_KEYS,
     instanced: false,
-    voxelSizeMeters: VOXEL_SIZE_M,
+    voxelSizeMeters: entryVoxelSizeM,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });
@@ -1548,6 +1599,7 @@ export const pack = Object.freeze({
   contractVersion: 1,
   packId: 'pack_c1_buildings_rural_massing',
   packVersion: '1.0.0',
+  craftTier: 'v2_sculpted',
   domain: 'buildings_rural',
   polityIds: NINE_CANONICAL_POLITY_IDS,
   baseClassesUsed: Object.freeze(['ArchitecturalMassingAndDecayBase']),

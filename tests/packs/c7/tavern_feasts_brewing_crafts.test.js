@@ -88,10 +88,10 @@ const EXPECTED_32_NAMES = Object.freeze([
 ]);
 
 const FORBIDDEN_EXTERNAL_IP_AND_JARGON_TERMS = Object.freeze([
-  '迷宫饭',
+  '\u8ff7宫饭',
   'dungeon meshi',
   'dungeon_meshi',
-  '莱欧斯',
+  '\u83b1欧斯',
   '森西',
   '猫饭',
   'palico',

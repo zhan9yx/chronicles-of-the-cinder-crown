@@ -82,7 +82,7 @@ const FORBIDDEN_DISCOVERY_KEYS = [
 ];
 
 const FORBIDDEN_IP_REGEX =
-  /吉斯洋基|Githyanki|魔索布莱城|Menzoberranzan|夺心魔|Mind\s*Flayer|Illithid|三维试衣|Mithril|剑湾|Sword\s*Coast|博德|Baldur|艾恩葛朗特|Aincrad|迷宫饭|Dungeon\s*Meshi|陆行鸟|Chocobo/i;
+  /\u5409斯洋基|\u0047ithyanki|\u9b54索布莱城|\u004denzoberranzan|\u593a心魔|Mind\s*Flayer|\u0049llithid|\u4e09维试衣|\u004dithril|\u5251湾|Sword\s*Coast|博德|Baldur|\u827e恩葛朗特|\u0041incrad|\u8ff7宫饭|Dungeon\s*Meshi|\u9646行鸟|\u0043hocobo/i;
 
 function floatArraysDiffer(arrA, arrB) {
   if (arrA.length !== arrB.length) return true;

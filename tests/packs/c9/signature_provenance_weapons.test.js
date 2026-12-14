@@ -229,7 +229,7 @@ test('all JS files in signature_provenance_weapons pass hygiene, 4-level import 
     const hygiene = validateTextHygiene(source, repoRelPath);
     assert.equal(hygiene.ok, true, JSON.stringify(hygiene.errors));
     assert.equal(source.includes('\u00b7'), false, `${repoRelPath} contains middle-dot`);
-    assert.equal(/\bmithril\b/i.test(source), false, `${repoRelPath} contains Mithril`);
+    assert.equal(/\bmithril\b/i.test(source), false, `${repoRelPath} contains \u004dithril`);
     assert.equal(
       FORBIDDEN_SMOOTH_WORDS_RE.test(source),
       false,

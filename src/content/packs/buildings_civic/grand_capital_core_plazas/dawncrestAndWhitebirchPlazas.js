@@ -1,15 +1,14 @@
 /**
  * @file src/content/packs/buildings_civic/grand_capital_core_plazas/dawncrestAndWhitebirchPlazas.js
- * 12 Grand Capital Core Plaza architectural kits for:
+ * Wave R4 V2 Sculpted 12 Grand Capital Core Plaza architectural kits (0.125m voxel precision,
+ * zero wall/roof speckle noise, 26-neighbor Baked Vertex AO, true full-height pitched gable roofs,
+ * 2-voxel-deep 4-facade recessed windows, gilded sun-crown domes, and living whitebirch root spines):
  * 1. Dawncrest Royal Capital (`capital_morningstar_dawncrest`, `polity_morningstar`, 6 kits)
  * 2. Whitebirch Sylvan Capital (`capital_emeraldbough_whitebirch`, `polity_emeraldbough`, 6 kits)
- *
- * Every kit uses 10-layer 4-side micro-voxel relief, >= 24 exposed distinct colors,
- * -2.50m anti-floating masonry skirt, doorClearWidthM >= 2.5m, doorClearHeightM >= 3.5m,
- * and complete `i18nKey`, `hubPlazaMeta`, and `discoveryMeta`.
  */
 
 import {
+  MAT_MATTE,
   MAT_METAL,
   MAT_EMISSIVE,
   stampCapitalFoundationSkirt,
@@ -20,436 +19,474 @@ import {
   stampCapitalRoof,
   stampSteppedOctagonalDrum,
   stampSteppedCrownDome,
+  stampLivingTimberSpine,
+  stampSylvanCanopyCrown,
   stampPlazaPromenadeAccents,
   createCapitalLandmarkDescriptor,
 } from './capitalVoxelEngine.js';
 
 /* ============================================================================
- * 1. Dawncrest Royal Capital (`capital_morningstar_dawncrest`) — 6 Sculptors
+ * 1. Dawncrest Royal Capital (`capital_morningstar_dawncrest`) — 6 V2 Sculptors
  * ========================================================================== */
 
 function sculptDcSunCrownChancery(vol, pal) {
-  const bVy = vol.foundationVoxels;
-  stampCapitalFoundationSkirt(vol, 5, 6, 58, 51, pal);
+  const bVy = vol.foundationVoxels; // 20
+  stampCapitalFoundationSkirt(vol, 10, 12, 117, 103, pal);
 
-  // Central 2-story royal rotunda plinth hall + flanking treaty archive wings
-  stampCapitalHallShell(vol, 14, bVy, 10, 49, bVy + 25, 44, pal, {
-    wallThick: 2,
-    floorSlabVys: [bVy + 13],
+  // Central 3-story limestone royal rotunda podium + balustraded terrace deck
+  stampCapitalHallShell(vol, 32, bVy, 20, 95, bVy + 52, 88, pal, {
+    wallThick: 3,
+    floorSlabVys: [bVy + 26],
   });
-  stampCapitalHallShell(vol, 6, bVy, 15, 15, bVy + 18, 40, pal, {
-    wallThick: 2,
-    floorSlabVys: [bVy + 10],
-  });
-  stampCapitalHallShell(vol, 48, bVy, 15, 57, bVy + 18, 40, pal, {
-    wallThick: 2,
-    floorSlabVys: [bVy + 10],
-  });
+  vol.box(30, bVy + 53, 18, 97, bVy + 54, 90, pal.plinthTrim);
 
-  stampCapitalRoof(vol, 6, 15, 15, 40, bVy + 19, pal, { ridgeAlongZ: true, overhang: 1 });
-  stampCapitalRoof(vol, 48, 15, 57, 40, bVy + 19, pal, { ridgeAlongZ: true, overhang: 1 });
-  stampCapitalRoof(vol, 14, 10, 49, 44, bVy + 26, pal, { ridgeAlongZ: false, overhang: 2, pitch: 0.36 });
-
-  // Six-column gilded portico & front treaty fountain basin
-  for (const cx of [18, 24, 29, 34, 39, 45]) {
-    vol.box(cx, bVy, 49, cx + 1, bVy + 15, 50, pal.pilasterStone);
-    vol.set(cx, bVy + 15, 50, pal.metalPrimary, MAT_METAL);
+  // Clean non-intersecting flanking treaty archive wings + hipped slate caps
+  for (const [wx0, wx1] of [[14, 31], [96, 113]]) {
+    vol.box(wx0, bVy, 30, wx1, bVy + 34, 80, pal.wallPrimary);
+    vol.box(wx0 - 1, bVy, 29, wx1 + 1, bVy + 2, 81, pal.pilasterStone);
+    vol.box(wx0 - 1, bVy + 34, 29, wx1 + 1, bVy + 36, 81, pal.plinthTrim);
+    vol.box(wx0, bVy + 37, 31, wx1, bVy + 39, 79, pal.roofMain);
   }
-  vol.box(17, bVy + 16, 44, 46, bVy + 18, 50, pal.plinthTrim);
-  stampCapitalRoof(vol, 18, 44, 45, 50, bVy + 19, pal, { ridgeAlongZ: false, overhang: 1, dormer: false, chimney: false });
 
-  // Stepped octagonal clerestory drum & gilded sun-crown dome
-  stampSteppedOctagonalDrum(vol, 31, 27, bVy + 28, bVy + 36, 10, pal);
-  stampCapitalWindowBankZ(vol, 37, [28, 31, 34], bVy + 30, bVy + 34, 1, pal, { planter: false });
-  stampCapitalWindowBankZ(vol, 17, [28, 31, 34], bVy + 30, bVy + 34, -1, pal, { planter: false });
-  stampSteppedCrownDome(vol, 31, 27, bVy + 37, 11, 10, pal, { metallic: true });
+  // Four-column fluted gilded portico + stepped neoclassical triangular pediment
+  for (const cx of [38, 50, 75, 87]) {
+    vol.box(cx, bVy, 97, cx + 2, bVy + 30, 99, pal.pilasterStone);
+    vol.box(cx, bVy + 29, 97, cx + 2, bVy + 31, 99, pal.metalPrimary, MAT_METAL);
+  }
+  vol.box(36, bVy + 32, 89, 91, bVy + 35, 100, pal.plinthTrim);
+  vol.box(40, bVy + 36, 90, 87, bVy + 38, 99, pal.roofMain);
+  vol.box(48, bVy + 39, 91, 79, bVy + 41, 98, pal.roofMain);
+  vol.box(56, bVy + 42, 91, 71, bVy + 43, 98, pal.roofRidge, MAT_METAL);
 
-  carveGrandCapitalPortal(vol, '+z', 44, 2, 31, bVy, 6, 14, pal);
-  stampCapitalWindowBankZ(vol, 44, [20, 43], bVy + 4, bVy + 9, 1, pal);
-  stampCapitalWindowBankZ(vol, 44, [20, 43], bVy + 16, bVy + 21, 1, pal);
-  stampCapitalWindowBankZ(vol, 10, [20, 27, 36, 43], bVy + 4, bVy + 9, -1, pal);
-  stampCapitalWindowBankZ(vol, 10, [20, 31, 43], bVy + 16, bVy + 21, -1, pal);
-  stampCapitalWindowBankX(vol, 6, [21, 28, 35], bVy + 4, bVy + 9, -1, pal);
-  stampCapitalWindowBankX(vol, 57, [21, 28, 35], bVy + 4, bVy + 9, 1, pal);
-  stampPlazaPromenadeAccents(vol, 6, 10, 57, 50, pal);
+  // Forecourt twin royal treaty basins & gilded heraldic lion statues flanking portal
+  for (const fx of [22, 104]) {
+    vol.box(fx - 4, bVy, 90, fx + 4, bVy + 2, 98, pal.plinthTrim);
+    vol.box(fx - 2, bVy + 2, 92, fx + 2, bVy + 2, 96, pal.featureA);
+    vol.box(fx - 1, bVy + 2, 93, fx + 1, bVy + 7, 95, pal.domeGoldA, MAT_METAL);
+  }
+
+  // Stepped octagonal clerestory drum & 8-ribbed gilded sun-crown dome
+  stampSteppedOctagonalDrum(vol, 63, 54, bVy + 55, bVy + 71, 19, pal);
+  vol.box(62, bVy + 59, 73, 64, bVy + 66, 73, pal.windowGlow, MAT_EMISSIVE);
+  vol.box(62, bVy + 59, 35, 64, bVy + 66, 35, pal.windowGlow, MAT_EMISSIVE);
+  stampSteppedCrownDome(vol, 63, 54, bVy + 72, 20, 20, pal, { metallic: true });
+
+  carveGrandCapitalPortal(vol, '+z', 88, 3, 63, bVy, 12, 28, pal);
+  stampCapitalWindowBankZ(vol, 88, [42, 84], bVy + 8, bVy + 18, 1, pal);
+  stampCapitalWindowBankZ(vol, 88, [42, 84], bVy + 34, bVy + 44, 1, pal);
+  stampCapitalWindowBankZ(vol, 20, [45, 81], bVy + 8, bVy + 18, -1, pal);
+  stampCapitalWindowBankZ(vol, 20, [45, 81], bVy + 34, bVy + 44, -1, pal);
+  stampCapitalWindowBankX(vol, 14, [44, 66], bVy + 8, bVy + 18, -1, pal);
+  stampCapitalWindowBankX(vol, 113, [44, 66], bVy + 8, bVy + 18, 1, pal);
+  stampPlazaPromenadeAccents(vol, 14, 20, 113, 100, pal);
 }
 
 function sculptDcSundialObeliskFountain(vol, pal) {
   const bVy = vol.foundationVoxels;
-  stampCapitalFoundationSkirt(vol, 5, 5, 46, 44, pal);
+  stampCapitalFoundationSkirt(vol, 10, 10, 93, 89, pal);
 
   // Rear 2-story royal proclamation colonnade hall
-  stampCapitalHallShell(vol, 7, bVy, 7, 44, bVy + 18, 23, pal, {
-    wallThick: 2,
-    floorSlabVys: [bVy + 10],
+  stampCapitalHallShell(vol, 14, bVy, 14, 89, bVy + 36, 46, pal, {
+    wallThick: 3,
+    floorSlabVys: [bVy + 20],
   });
-  stampCapitalRoof(vol, 7, 7, 44, 23, bVy + 19, pal, { ridgeAlongZ: false, overhang: 2 });
+  stampCapitalRoof(vol, 14, 14, 89, 46, bVy + 37, pal, { ridgeAlongZ: false, overhang: 3 });
 
-  // Flanking banner colonnade wings framing the sunlit fountain court
-  for (const [wx0, wx1] of [[7, 12], [39, 44]]) {
-    stampCapitalHallShell(vol, wx0, bVy, 23, wx1, bVy + 12, 41, pal, { wallThick: 1 });
-    stampCapitalRoof(vol, wx0, 23, wx1, 41, bVy + 13, pal, { ridgeAlongZ: true, overhang: 1, dormer: false, chimney: false });
+  // Flanking sandstone banner colonnade wings framing the sunlit fountain court
+  for (const [wx0, wx1] of [[14, 25], [78, 89]]) {
+    stampCapitalHallShell(vol, wx0, bVy, 46, wx1, bVy + 24, 82, pal, { wallThick: 3 });
+    stampCapitalRoof(vol, wx0, 46, wx1, 82, bVy + 25, pal, { ridgeAlongZ: true, overhang: 2, dormer: false, chimney: false });
   }
 
   // Central octagonal stepped limestone fountain basin + towering gilded sundial obelisk
-  stampSteppedOctagonalDrum(vol, 25, 33, bVy, bVy + 2, 8, pal, { hollow: false });
-  vol.box(20, bVy + 2, 28, 30, bVy + 2, 38, pal.featureA);
-  vol.box(23, bVy + 2, 31, 27, bVy + 6, 35, pal.plinthTrim);
-  vol.box(24, bVy + 7, 32, 26, bVy + 22, 34, pal.pilasterStone);
-  vol.box(24, bVy + 23, 32, 26, bVy + 26, 34, pal.domeGoldA, MAT_METAL);
-  vol.box(25, bVy + 27, 33, 25, bVy + 30, 33, pal.metalPrimary, MAT_METAL);
-  vol.set(25, bVy + 30, 33, pal.brazierGlow, MAT_EMISSIVE);
+  stampSteppedOctagonalDrum(vol, 51, 66, bVy, bVy + 4, 16, pal, { hollow: false });
+  vol.box(40, bVy + 4, 55, 62, bVy + 5, 77, pal.featureA);
+  vol.box(46, bVy + 5, 61, 56, bVy + 13, 71, pal.plinthTrim);
+  vol.box(48, bVy + 14, 63, 54, bVy + 44, 69, pal.pilasterStone);
+  // Bronze sundial gnomon fin & gilded sun-disc crown
+  vol.box(51, bVy + 22, 69, 51, bVy + 34, 74, pal.metalSecondary, MAT_METAL);
+  vol.box(48, bVy + 45, 63, 54, bVy + 53, 69, pal.domeGoldA, MAT_METAL);
+  vol.box(50, bVy + 54, 65, 52, bVy + 61, 67, pal.metalPrimary, MAT_METAL);
+  vol.box(50, bVy + 61, 65, 52, bVy + 62, 67, pal.brazierGlow, MAT_EMISSIVE);
 
-  carveGrandCapitalPortal(vol, '+z', 23, 2, 25, bVy, 6, 14, pal);
-  stampCapitalWindowBankZ(vol, 23, [14, 37], bVy + 4, bVy + 9, 1, pal);
-  stampCapitalWindowBankZ(vol, 7, [14, 22, 29, 37], bVy + 4, bVy + 9, -1, pal);
-  stampCapitalWindowBankZ(vol, 7, [16, 35], bVy + 12, bVy + 16, -1, pal);
-  stampCapitalWindowBankX(vol, 7, [14, 30, 37], bVy + 4, bVy + 8, -1, pal);
-  stampCapitalWindowBankX(vol, 44, [14, 30, 37], bVy + 4, bVy + 8, 1, pal);
-  stampPlazaPromenadeAccents(vol, 7, 7, 44, 41, pal);
+  carveGrandCapitalPortal(vol, '+z', 46, 3, 51, bVy, 11, 28, pal);
+  stampCapitalWindowBankZ(vol, 46, [30, 73], bVy + 8, bVy + 18, 1, pal);
+  stampCapitalWindowBankZ(vol, 14, [28, 44, 59, 75], bVy + 8, bVy + 18, -1, pal);
+  stampCapitalWindowBankZ(vol, 14, [32, 71], bVy + 24, bVy + 32, -1, pal);
+  stampCapitalWindowBankX(vol, 14, [28, 58, 72], bVy + 8, bVy + 16, -1, pal);
+  stampCapitalWindowBankX(vol, 89, [28, 58, 72], bVy + 8, bVy + 16, 1, pal);
+  stampPlazaPromenadeAccents(vol, 14, 14, 89, 82, pal);
 }
 
 function sculptDcKnightsConcordKeep(vol, pal) {
   const bVy = vol.foundationVoxels;
-  stampCapitalFoundationSkirt(vol, 5, 6, 56, 50, pal);
+  stampCapitalFoundationSkirt(vol, 10, 12, 113, 101, pal);
 
-  // Main 3-story sandstone chapterhouse keep
-  stampCapitalHallShell(vol, 12, bVy, 9, 49, bVy + 28, 38, pal, {
-    wallThick: 2,
-    floorSlabVys: [bVy + 10, bVy + 20],
+  // Main 3-story honey-sandstone chapterhouse keep flanked cleanly by twin front bastion towers
+  stampCapitalHallShell(vol, 31, bVy, 18, 92, bVy + 54, 76, pal, {
+    wallThick: 3,
+    floorSlabVys: [bVy + 24],
   });
-  stampCapitalRoof(vol, 12, 9, 49, 38, bVy + 29, pal, { ridgeAlongZ: false, overhang: 2 });
+  stampCapitalRoof(vol, 31, 18, 92, 76, bVy + 55, pal, { ridgeAlongZ: false, overhang: 2, pitch: 0.44 });
 
-  // Twin projecting front heraldic corner bastion turrets with crenellations & banners
-  for (const [tx0, tx1] of [[7, 16], [45, 54]]) {
-    stampCapitalHallShell(vol, tx0, bVy, 34, tx1, bVy + 33, 45, pal, {
-      wallThick: 2,
-      floorSlabVys: [bVy + 12, bVy + 23],
+  // Twin projecting front heraldic bastion towers with crenellations, lance racks & banners
+  for (const [tx0, tx1] of [[14, 32], [91, 109]]) {
+    stampCapitalHallShell(vol, tx0, bVy, 68, tx1, bVy + 64, 90, pal, {
+      wallThick: 3,
+      floorSlabVys: [bVy + 24, bVy + 46],
     });
-    for (let vx = tx0; vx <= tx1; vx += 2) {
-      vol.set(vx, bVy + 34, 34, pal.pilasterStone);
-      vol.set(vx, bVy + 34, 45, pal.pilasterStone);
-    }
-    stampCapitalRoof(vol, tx0 + 1, 35, tx1 - 1, 44, bVy + 34, pal, { ridgeAlongZ: true, overhang: 1, dormer: false, chimney: false });
-    vol.box((tx0 + tx1) >> 1, bVy + 16, 46, (tx0 + tx1) >> 1, bVy + 26, 46, pal.bannerPrimary);
-    vol.set((tx0 + tx1) >> 1, bVy + 21, 46, pal.bannerSecondary);
+    stampCapitalRoof(vol, tx0, 68, tx1, 90, bVy + 65, pal, { ridgeAlongZ: true, overhang: 1, dormer: false, chimney: false });
+    const midTx = (tx0 + tx1) >> 1;
+    vol.box(midTx - 1, bVy + 32, 91, midTx + 1, bVy + 52, 91, pal.bannerPrimary);
+    vol.box(midTx - 1, bVy + 40, 91, midTx + 1, bVy + 44, 91, pal.bannerSecondary);
   }
 
-  // Cantilevered tournament viewing gallery & fenced sparring weapon racks
-  vol.box(17, bVy + 11, 39, 44, bVy + 12, 43, pal.timberDark);
-  vol.box(17, bVy + 13, 43, 44, bVy + 14, 43, pal.plinthTrim);
-  for (const cx of [19, 42]) vol.box(cx, bVy, 42, cx + 1, bVy + 10, 43, pal.pilasterStone);
+  // Cantilevered tournament viewing gallery & honor lance rack
+  vol.box(34, bVy + 22, 77, 89, bVy + 24, 86, pal.timberDark);
+  vol.box(34, bVy + 25, 85, 89, bVy + 28, 86, pal.plinthTrim);
+  for (const cx of [38, 84]) {
+    vol.box(cx, bVy, 84, cx + 2, bVy + 21, 86, pal.pilasterStone);
+  }
 
-  carveGrandCapitalPortal(vol, '+z', 38, 2, 30, bVy, 6, 14, pal);
-  stampCapitalWindowBankZ(vol, 38, [20, 41], bVy + 15, bVy + 20, 1, pal);
-  stampCapitalWindowBankZ(vol, 38, [20, 30, 41], bVy + 23, bVy + 27, 1, pal);
-  stampCapitalWindowBankZ(vol, 9, [18, 26, 35, 43], bVy + 5, bVy + 10, -1, pal);
-  stampCapitalWindowBankZ(vol, 9, [18, 30, 43], bVy + 16, bVy + 21, -1, pal);
-  stampCapitalWindowBankX(vol, 12, [16, 25], bVy + 5, bVy + 10, -1, pal);
-  stampCapitalWindowBankX(vol, 49, [16, 25], bVy + 5, bVy + 10, 1, pal);
-  stampPlazaPromenadeAccents(vol, 7, 9, 54, 46, pal);
+  carveGrandCapitalPortal(vol, '+z', 76, 3, 61, bVy, 11, 28, pal);
+  stampCapitalWindowBankZ(vol, 76, [41, 82], bVy + 30, bVy + 40, 1, pal);
+  stampCapitalWindowBankZ(vol, 76, [41, 61, 82], bVy + 44, bVy + 51, 1, pal);
+  stampCapitalWindowBankZ(vol, 18, [36, 52, 70, 86], bVy + 10, bVy + 20, -1, pal);
+  stampCapitalWindowBankZ(vol, 18, [36, 61, 86], bVy + 32, bVy + 42, -1, pal);
+  stampCapitalWindowBankX(vol, 31, [32, 50], bVy + 10, bVy + 20, -1, pal);
+  stampCapitalWindowBankX(vol, 92, [32, 50], bVy + 10, bVy + 20, 1, pal);
+  stampPlazaPromenadeAccents(vol, 14, 18, 109, 92, pal);
 }
 
 function sculptDcVaultedGrainArcade(vol, pal) {
   const bVy = vol.foundationVoxels;
-  stampCapitalFoundationSkirt(vol, 5, 5, 50, 44, pal);
+  stampCapitalFoundationSkirt(vol, 10, 10, 101, 89, pal, { throughPassage: true });
 
-  // Twin-nave vaulted grain exchange hall with raised clerestory monitor
-  stampCapitalHallShell(vol, 7, bVy, 8, 48, bVy + 19, 41, pal, {
-    wallThick: 2,
-    floorSlabVys: [bVy + 11],
+  // Twin-nave vaulted grain exchange hall with raised clerestory lantern gallery
+  stampCapitalHallShell(vol, 14, bVy, 16, 97, bVy + 38, 82, pal, {
+    wallThick: 3,
+    floorSlabVys: [bVy + 22],
   });
-  stampCapitalRoof(vol, 7, 8, 48, 41, bVy + 20, pal, { ridgeAlongZ: true, overhang: 2, pitch: 0.48 });
+  stampCapitalRoof(vol, 14, 16, 97, 82, bVy + 39, pal, { ridgeAlongZ: true, overhang: 3, pitch: 0.42 });
 
-  // Raised central clerestory lantern gallery
-  stampCapitalHallShell(vol, 19, bVy + 21, 13, 36, bVy + 27, 36, pal, { wallThick: 1 });
-  stampCapitalRoof(vol, 19, 13, 36, 36, bVy + 28, pal, { ridgeAlongZ: true, overhang: 1, dormer: false });
+  stampCapitalHallShell(vol, 38, bVy + 42, 26, 73, bVy + 54, 72, pal, { wallThick: 2 });
+  stampCapitalRoof(vol, 38, 26, 73, 72, bVy + 55, pal, { ridgeAlongZ: true, overhang: 2, pitch: 0.45, dormer: false });
 
-  // Drive-through caravan weighbridge portals (+Z and -Z) + bronze assay scales & golden grain bins
-  carveGrandCapitalPortal(vol, '+z', 41, 2, 27, bVy, 6, 14, pal);
-  carveGrandCapitalPortal(vol, '-z', 8, 2, 27, bVy, 6, 14, pal);
-  vol.box(23, bVy, 20, 32, bVy, 29, pal.metalSecondary, MAT_METAL);
-  vol.box(11, bVy, 16, 15, bVy + 3, 22, pal.timberLight);
-  vol.box(12, bVy + 3, 17, 14, bVy + 4, 21, pal.bannerSecondary);
+  // Drive-through caravan weighbridge portals (+Z and -Z) + bronze weighplate & golden grain sample bins
+  carveGrandCapitalPortal(vol, '+z', 82, 3, 55, bVy, 12, 28, pal);
+  carveGrandCapitalPortal(vol, '-z', 16, 3, 55, bVy, 12, 28, pal);
+  vol.box(46, bVy, 40, 65, bVy + 1, 58, pal.metalSecondary, MAT_METAL);
+  vol.box(22, bVy, 32, 31, bVy + 6, 45, pal.timberLight);
+  vol.box(24, bVy + 6, 34, 29, bVy + 8, 43, pal.bannerSecondary);
 
-  stampCapitalWindowBankZ(vol, 41, [13, 42], bVy + 4, bVy + 9, 1, pal);
-  stampCapitalWindowBankZ(vol, 41, [13, 42], bVy + 13, bVy + 17, 1, pal);
-  stampCapitalWindowBankZ(vol, 8, [13, 42], bVy + 4, bVy + 9, -1, pal);
-  stampCapitalWindowBankX(vol, 7, [15, 24, 33], bVy + 4, bVy + 9, -1, pal);
-  stampCapitalWindowBankX(vol, 48, [15, 24, 33], bVy + 4, bVy + 9, 1, pal);
-  stampPlazaPromenadeAccents(vol, 7, 8, 48, 41, pal);
+  stampCapitalWindowBankZ(vol, 82, [26, 85], bVy + 8, bVy + 18, 1, pal);
+  stampCapitalWindowBankZ(vol, 82, [26, 85], bVy + 26, bVy + 34, 1, pal);
+  stampCapitalWindowBankZ(vol, 16, [26, 85], bVy + 8, bVy + 18, -1, pal);
+  stampCapitalWindowBankX(vol, 14, [30, 49, 68], bVy + 8, bVy + 18, -1, pal);
+  stampCapitalWindowBankX(vol, 97, [30, 49, 68], bVy + 8, bVy + 18, 1, pal);
+  stampPlazaPromenadeAccents(vol, 14, 16, 97, 82, pal);
 }
 
 function sculptDcBelfryTapestryAtelier(vol, pal) {
   const bVy = vol.foundationVoxels;
-  stampCapitalFoundationSkirt(vol, 5, 6, 48, 44, pal);
+  stampCapitalFoundationSkirt(vol, 10, 12, 97, 89, pal);
 
-  // 2-story jettied tapestry atelier wing (east) + rooftop silk-tapestry drying frame
-  stampCapitalHallShell(vol, 19, bVy, 10, 45, bVy + 11, 39, pal, { wallThick: 2 });
-  vol.box(18, bVy + 11, 9, 46, bVy + 12, 40, pal.timberDark);
-  stampCapitalHallShell(vol, 18, bVy + 12, 9, 46, bVy + 22, 40, pal, {
-    wallThick: 2,
+  // 2-story jettied tapestry atelier wing (east) + rooftop silk-tapestry drying frames
+  stampCapitalHallShell(vol, 38, bVy, 20, 91, bVy + 22, 78, pal, { wallThick: 3 });
+  vol.box(36, bVy + 22, 18, 93, bVy + 24, 80, pal.timberDark);
+  stampCapitalHallShell(vol, 36, bVy + 24, 18, 93, bVy + 44, 80, pal, {
+    wallThick: 3,
     timberFrame: true,
   });
-  stampCapitalRoof(vol, 18, 9, 36, 40, bVy + 23, pal, { ridgeAlongZ: true, overhang: 2 });
+  stampCapitalRoof(vol, 36, 18, 72, 80, bVy + 45, pal, { ridgeAlongZ: true, overhang: 3, pitch: 0.48 });
 
-  // Open rooftop tapestry-drying terrace on x=37..45
-  vol.box(37, bVy + 23, 12, 45, bVy + 23, 37, pal.plinthTrim);
-  for (const pz of [16, 28]) {
-    vol.box(38, bVy + 24, pz, 38, bVy + 30, pz, pal.timberDark);
-    vol.box(44, bVy + 24, pz, 44, bVy + 30, pz, pal.timberDark);
-    vol.box(38, bVy + 30, pz, 44, bVy + 30, pz, pal.timberDark);
-    vol.box(39, bVy + 26, pz, 41, bVy + 29, pz, pal.bannerPrimary);
-    vol.box(42, bVy + 26, pz, 43, bVy + 29, pz, pal.bannerSecondary);
+  // Rooftop tapestry-drying pergola on x=73..91
+  vol.box(73, bVy + 45, 24, 91, bVy + 46, 74, pal.plinthTrim);
+  for (const pz of [32, 56]) {
+    vol.box(75, bVy + 47, pz, 76, bVy + 60, pz + 1, pal.timberDark);
+    vol.box(88, bVy + 47, pz, 89, bVy + 60, pz + 1, pal.timberDark);
+    vol.box(75, bVy + 60, pz, 89, bVy + 61, pz + 1, pal.timberDark);
+    vol.box(78, bVy + 51, pz, 82, bVy + 59, pz, pal.bannerPrimary);
+    vol.box(83, bVy + 51, pz, 86, bVy + 59, pz, pal.bannerSecondary);
   }
 
-  // Tall 4-sided stone carillon clock-belfry tower (west, x=7..19)
-  stampCapitalHallShell(vol, 7, bVy, 12, 19, bVy + 34, 38, pal, {
-    wallThick: 2,
-    floorSlabVys: [bVy + 12, bVy + 24],
+  // Tall 4-sided stone carillon clock-belfry tower (west, x=14..38)
+  stampCapitalHallShell(vol, 14, bVy, 24, 38, bVy + 68, 76, pal, {
+    wallThick: 3,
+    floorSlabVys: [bVy + 24, bVy + 48],
   });
-  // Gilded clock dial + open belfry arches with bronze carillon bell
-  vol.box(11, bVy + 26, 39, 15, bVy + 30, 39, pal.domeGoldA, MAT_METAL);
-  vol.set(13, bVy + 28, 39, pal.metalDark, MAT_METAL);
-  vol.box(8, bVy + 34, 25, 18, bVy + 34, 25, pal.timberDark);
-  vol.box(12, bVy + 31, 24, 14, bVy + 33, 26, pal.metalPrimary, MAT_METAL);
-  stampSteppedCrownDome(vol, 13, 25, bVy + 35, 6, 8, pal, { metallic: true });
+  // Gilded clock dial + open belfry chamber with suspended bronze carillon bell
+  vol.box(21, bVy + 52, 77, 31, bVy + 61, 77, pal.domeGoldA, MAT_METAL);
+  vol.box(25, bVy + 56, 78, 27, bVy + 59, 78, pal.metalDark, MAT_METAL);
+  vol.box(16, bVy + 68, 49, 36, bVy + 69, 51, pal.timberDark);
+  vol.box(24, bVy + 62, 48, 28, bVy + 67, 52, pal.metalPrimary, MAT_METAL);
+  stampSteppedCrownDome(vol, 26, 50, bVy + 69, 12, 16, pal, { metallic: true });
 
-  carveGrandCapitalPortal(vol, '+z', 39, 2, 29, bVy, 6, 14, pal);
-  stampCapitalWindowBankZ(vol, 40, [24, 35, 42], bVy + 15, bVy + 19, 1, pal);
-  stampCapitalWindowBankZ(vol, 9, [24, 33, 41], bVy + 4, bVy + 9, -1, pal);
-  stampCapitalWindowBankX(vol, 7, [18, 30], bVy + 5, bVy + 10, -1, pal);
-  stampCapitalWindowBankX(vol, 7, [18, 30], bVy + 17, bVy + 22, -1, pal);
-  stampCapitalWindowBankX(vol, 46, [17, 25, 33], bVy + 15, bVy + 19, 1, pal);
-  stampPlazaPromenadeAccents(vol, 7, 9, 46, 40, pal);
+  carveGrandCapitalPortal(vol, '+z', 78, 3, 58, bVy, 11, 28, pal);
+  stampCapitalWindowBankZ(vol, 80, [48, 70, 84], bVy + 30, bVy + 38, 1, pal);
+  stampCapitalWindowBankZ(vol, 20, [48, 66, 82], bVy + 8, bVy + 18, -1, pal);
+  stampCapitalWindowBankX(vol, 14, [36, 60], bVy + 10, bVy + 20, -1, pal);
+  stampCapitalWindowBankX(vol, 14, [36, 60], bVy + 34, bVy + 44, -1, pal);
+  stampCapitalWindowBankX(vol, 93, [34, 50, 66], bVy + 30, bVy + 38, 1, pal);
+  stampPlazaPromenadeAccents(vol, 14, 18, 93, 80, pal);
 }
 
 function sculptDcTwinArchRivergate(vol, pal) {
   const bVy = vol.foundationVoxels;
-  stampCapitalFoundationSkirt(vol, 5, 6, 56, 46, pal);
+  stampCapitalFoundationSkirt(vol, 10, 12, 113, 93, pal, { throughPassage: true });
 
-  // Shimmering river canal bed carved shallowly into apron under twin watergate arches
-  vol.box(17, bVy, 6, 26, bVy, 46, pal.featureA);
-  vol.box(35, bVy, 6, 44, bVy, 46, pal.featureA);
+  // Shimmering river canal channels under twin watergate arches
+  vol.box(34, bVy, 12, 52, bVy, 93, pal.featureA);
+  vol.box(70, bVy, 12, 88, bVy, 93, pal.featureA);
 
-  // Massive piered stone rivergate structure spanning both barge channels + central customs pier
-  stampCapitalHallShell(vol, 7, bVy, 11, 54, bVy + 24, 41, pal, {
-    wallThick: 2,
-    floorSlabVys: [bVy + 14],
+  // Piered stone rivergate structure spanning both barge channels + central customs pier
+  stampCapitalHallShell(vol, 14, bVy, 22, 109, bVy + 48, 82, pal, {
+    wallThick: 3,
+    floorSlabVys: [bVy + 28],
   });
-  stampCapitalRoof(vol, 7, 11, 54, 41, bVy + 25, pal, { ridgeAlongZ: false, overhang: 2 });
+  stampCapitalRoof(vol, 14, 22, 109, 82, bVy + 49, pal, { ridgeAlongZ: false, overhang: 3, pitch: 0.44 });
 
-  // Twin barge arches + central traveler gateway
-  vol.box(18, bVy + 1, 9, 25, bVy + 11, 43, 0);
-  vol.box(36, bVy + 1, 9, 43, bVy + 11, 43, 0);
-  carveGrandCapitalPortal(vol, '+z', 41, 2, 30, bVy, 5, 14, pal);
-  carveGrandCapitalPortal(vol, '-z', 11, 2, 30, bVy, 5, 14, pal);
+  // Twin barge canal arches + central traveler gateway
+  vol.clearBox(36, bVy + 1, 18, 50, bVy + 22, 86);
+  vol.clearBox(72, bVy + 1, 18, 86, bVy + 22, 86);
+  carveGrandCapitalPortal(vol, '+z', 82, 3, 61, bVy, 10, 28, pal);
+  carveGrandCapitalPortal(vol, '-z', 22, 3, 61, bVy, 10, 28, pal);
 
-  // Projecting oak barge-loading crane jib on East pier
-  vol.box(50, bVy + 16, 42, 51, bVy + 17, 47, pal.timberDark);
-  vol.box(50, bVy + 11, 47, 50, bVy + 15, 47, pal.metalDark, MAT_METAL);
-  vol.box(49, bVy + 9, 46, 51, bVy + 10, 48, pal.propAccent);
+  // Projecting oak barge-loading crane jib on East pier (100% 6-connected!)
+  vol.box(100, bVy + 32, 82, 103, bVy + 35, 94, pal.timberDark);
+  vol.box(101, bVy + 22, 93, 102, bVy + 32, 94, pal.metalDark, MAT_METAL);
+  vol.box(99, bVy + 18, 92, 104, bVy + 22, 95, pal.propAccent);
 
-  stampCapitalWindowBankZ(vol, 41, [12, 21, 39, 49], bVy + 16, bVy + 21, 1, pal);
-  stampCapitalWindowBankZ(vol, 11, [12, 21, 39, 49], bVy + 16, bVy + 21, -1, pal);
-  stampCapitalWindowBankX(vol, 7, [18, 26, 34], bVy + 5, bVy + 10, -1, pal);
-  stampCapitalWindowBankX(vol, 54, [18, 26, 34], bVy + 5, bVy + 10, 1, pal);
-  stampPlazaPromenadeAccents(vol, 7, 11, 54, 43, pal);
+  stampCapitalWindowBankZ(vol, 82, [24, 43, 79, 98], bVy + 32, bVy + 42, 1, pal);
+  stampCapitalWindowBankZ(vol, 22, [24, 43, 79, 98], bVy + 32, bVy + 42, -1, pal);
+  stampCapitalWindowBankX(vol, 14, [36, 52, 68], bVy + 10, bVy + 20, -1, pal);
+  stampCapitalWindowBankX(vol, 109, [36, 52, 68], bVy + 10, bVy + 20, 1, pal);
+  stampPlazaPromenadeAccents(vol, 14, 22, 109, 86, pal);
 }
 
 /* ============================================================================
- * 2. Whitebirch Sylvan Capital (`capital_emeraldbough_whitebirch`) — 6 Sculptors
+ * 2. Whitebirch Sylvan Capital (`capital_emeraldbough_whitebirch`) — 6 V2 Sculptors
  * ========================================================================== */
 
 function sculptWbRootwovenCouncilSpire(vol, pal) {
   const bVy = vol.foundationVoxels;
-  stampCapitalFoundationSkirt(vol, 6, 6, 55, 51, pal);
+  stampCapitalFoundationSkirt(vol, 12, 12, 111, 103, pal);
 
-  // Intertwined living white-birch giant root buttresses anchoring the 4 corners
-  for (const [rx, rz, dx, dz] of [[8, 9, 1, 1], [53, 9, -1, 1], [8, 48, 1, -1], [53, 48, -1, -1]]) {
-    for (let step = 0; step < 7; step += 1) {
-      vol.box(rx + dx * step, bVy + step * 2, rz + dz * step, rx + dx * step + 1, bVy + step * 2 + 2, rz + dz * step + 1, pal.pilasterStone);
-    }
+  // Tier 1 & Tier 2 woven whitebirch council hall + upturned emerald leaf eaves & star-reading terrace
+  stampCapitalHallShell(vol, 22, bVy, 22, 101, bVy + 28, 90, pal, { wallThick: 3, timberFrame: true });
+  vol.box(20, bVy + 29, 20, 103, bVy + 30, 92, pal.roofMain);
+  vol.box(24, bVy + 31, 24, 99, bVy + 32, 88, pal.roofAlt);
+
+  stampCapitalHallShell(vol, 34, bVy + 30, 34, 89, bVy + 56, 78, pal, { wallThick: 3, timberFrame: true });
+  vol.box(32, bVy + 57, 32, 91, bVy + 58, 80, pal.roofMain);
+
+  // Four sweeping living white-birch giant root buttress arches
+  for (const [rx, rz, tx, tz] of [
+    [17, 19, 34, 34],
+    [106, 19, 89, 34],
+    [17, 93, 34, 78],
+    [106, 93, 89, 78],
+  ]) {
+    stampLivingTimberSpine(
+      vol,
+      [
+        { x: rx, y: bVy, z: rz, rx: 2.2, rz: 2.2, color: pal.pilasterStone },
+        { x: tx, y: bVy + 35, z: tz, rx: 1.8, rz: 1.8, color: pal.pilasterStone },
+      ],
+      pal
+    );
   }
 
-  // Tier 1 & Tier 2 woven whitebirch council hall + emerald leaf eaves
-  stampCapitalHallShell(vol, 11, bVy, 11, 50, bVy + 14, 45, pal, { wallThick: 2, timberFrame: true });
-  stampCapitalRoof(vol, 11, 11, 50, 45, bVy + 15, pal, { style: 'whitebirch', overhang: 2, pitch: 0.35, chimney: false });
+  // Tier 3 canopy star-reading octagonal gallery + emerald leaf spire crown + twin corner sylvan bough crowns
+  stampSteppedOctagonalDrum(vol, 61, 56, bVy + 59, bVy + 75, 18, pal);
+  stampSteppedCrownDome(vol, 61, 56, bVy + 76, 19, 18, pal, { metallic: false });
+  stampSylvanCanopyCrown(vol, 61, bVy + 33, 27, 11, 5, 7, pal, 101);
 
-  stampCapitalHallShell(vol, 16, bVy + 17, 16, 45, bVy + 28, 40, pal, { wallThick: 2, timberFrame: true });
-  stampCapitalRoof(vol, 16, 16, 45, 40, bVy + 29, pal, { style: 'whitebirch', overhang: 2, pitch: 0.4, chimney: false });
-
-  // Tier 3 canopy star-reading terrace + emerald leaf spire crown
-  stampSteppedOctagonalDrum(vol, 30, 28, bVy + 32, bVy + 39, 9, pal);
-  stampSteppedCrownDome(vol, 30, 28, bVy + 40, 10, 9, pal, { metallic: false });
-
-  carveGrandCapitalPortal(vol, '+z', 45, 2, 30, bVy, 6, 14, pal);
-  stampCapitalWindowBankZ(vol, 45, [17, 43], bVy + 4, bVy + 10, 1, pal);
-  stampCapitalWindowBankZ(vol, 40, [22, 30, 38], bVy + 20, bVy + 25, 1, pal);
-  stampCapitalWindowBankZ(vol, 11, [17, 26, 35, 43], bVy + 4, bVy + 10, -1, pal);
-  stampCapitalWindowBankX(vol, 11, [18, 28, 38], bVy + 4, bVy + 10, -1, pal);
-  stampCapitalWindowBankX(vol, 50, [18, 28, 38], bVy + 4, bVy + 10, 1, pal);
-  stampPlazaPromenadeAccents(vol, 10, 11, 51, 46, pal);
+  carveGrandCapitalPortal(vol, '+z', 90, 3, 61, bVy, 12, 28, pal);
+  stampCapitalWindowBankZ(vol, 90, [34, 88], bVy + 8, bVy + 20, 1, pal);
+  stampCapitalWindowBankZ(vol, 78, [48, 74], bVy + 38, bVy + 48, 1, pal);
+  stampCapitalWindowBankZ(vol, 22, [40, 82], bVy + 8, bVy + 20, -1, pal);
+  stampCapitalWindowBankX(vol, 22, [42, 70], bVy + 8, bVy + 20, -1, pal);
+  stampCapitalWindowBankX(vol, 101, [42, 70], bVy + 8, bVy + 20, 1, pal);
+  stampPlazaPromenadeAccents(vol, 20, 22, 103, 92, pal);
 }
 
 function sculptWbCanopyLanternBridge(vol, pal) {
   const bVy = vol.foundationVoxels;
-  stampCapitalFoundationSkirt(vol, 5, 6, 52, 42, pal);
+  stampCapitalFoundationSkirt(vol, 10, 12, 105, 85, pal);
 
   // Clear sylvan stream flowing beneath the bridge span
-  vol.box(21, bVy, 6, 36, bVy, 42, pal.featureA);
+  vol.box(42, bVy, 12, 73, bVy, 85, pal.featureA);
 
-  // Twin living-birch bridge towers (West x=7..20, East x=37..50)
-  for (const [tx0, tx1] of [[7, 20], [37, 50]]) {
-    stampCapitalHallShell(vol, tx0, bVy, 10, tx1, bVy + 23, 38, pal, {
-      wallThick: 2,
+  // Twin living-birch bridge towers (West x=14..41, East x=74..101)
+  for (const [tx0, tx1] of [[14, 41], [74, 101]]) {
+    stampCapitalHallShell(vol, tx0, bVy, 20, tx1, bVy + 46, 76, pal, {
+      wallThick: 3,
       timberFrame: true,
-      floorSlabVys: [bVy + 12],
+      floorSlabVys: [bVy + 24],
     });
-    stampCapitalRoof(vol, tx0, 10, tx1, 38, bVy + 24, pal, { style: 'whitebirch', ridgeAlongZ: true, overhang: 2, chimney: false });
+    stampCapitalRoof(vol, tx0, 20, tx1, 76, bVy + 47, pal, { style: 'whitebirch', ridgeAlongZ: true, overhang: 3, chimney: false });
   }
 
-  // Arched suspended timber canopy gallery connecting the twin towers + glowing moon lanterns
-  vol.box(20, bVy + 12, 14, 37, bVy + 13, 34, pal.timberLight);
-  stampCapitalHallShell(vol, 20, bVy + 13, 15, 37, bVy + 21, 33, pal, { wallThick: 1, timberFrame: true });
-  stampCapitalRoof(vol, 20, 15, 37, 33, bVy + 22, pal, { style: 'whitebirch', ridgeAlongZ: false, overhang: 2, dormer: false, chimney: false });
-  for (const lx of [23, 28, 33]) {
-    vol.set(lx, bVy + 11, 15, pal.metalPrimary, MAT_METAL);
-    vol.set(lx, bVy + 10, 15, pal.brazierGlow, MAT_EMISSIVE);
-    vol.set(lx, bVy + 11, 33, pal.metalPrimary, MAT_METAL);
-    vol.set(lx, bVy + 10, 33, pal.windowGlow, MAT_EMISSIVE);
+  // Living arched bough ribs supporting suspended canopy gallery + glowing moon lanterns
+  for (const bz of [30, 66]) {
+    stampLivingTimberSpine(
+      vol,
+      [
+        { x: 40, y: bVy + 16, z: bz, rx: 2.0, rz: 2.0, color: pal.timberDark },
+        { x: 57, y: bVy + 24, z: bz, rx: 2.0, rz: 2.0, color: pal.pilasterStone },
+        { x: 75, y: bVy + 16, z: bz, rx: 2.0, rz: 2.0, color: pal.timberDark },
+      ],
+      pal
+    );
+  }
+  vol.box(41, bVy + 24, 28, 74, bVy + 26, 68, pal.timberLight);
+  stampCapitalHallShell(vol, 41, bVy + 26, 30, 74, bVy + 42, 66, pal, { wallThick: 2, timberFrame: true });
+  stampCapitalRoof(vol, 41, 30, 74, 66, bVy + 43, pal, { style: 'whitebirch', ridgeAlongZ: false, overhang: 3, dormer: false, chimney: false });
+
+  for (const lx of [47, 57, 67]) {
+    vol.box(lx, bVy + 21, 30, lx + 1, bVy + 24, 31, pal.metalPrimary, MAT_METAL);
+    vol.box(lx, bVy + 19, 30, lx + 1, bVy + 20, 31, pal.brazierGlow, MAT_EMISSIVE);
+    vol.box(lx, bVy + 21, 65, lx + 1, bVy + 24, 66, pal.metalPrimary, MAT_METAL);
+    vol.box(lx, bVy + 19, 65, lx + 1, bVy + 20, 66, pal.windowGlow, MAT_EMISSIVE);
   }
 
-  // Ground-level wide arched passage through West & East towers
-  carveGrandCapitalPortal(vol, '+z', 38, 2, 13, bVy, 5, 14, pal);
-  carveGrandCapitalPortal(vol, '+z', 38, 2, 43, bVy, 5, 14, pal);
-  stampCapitalWindowBankZ(vol, 33, [24, 29, 33], bVy + 15, bVy + 19, 1, pal, { planter: false });
-  stampCapitalWindowBankZ(vol, 15, [24, 29, 33], bVy + 15, bVy + 19, -1, pal, { planter: false });
-  stampCapitalWindowBankX(vol, 7, [16, 24, 32], bVy + 4, bVy + 9, -1, pal);
-  stampCapitalWindowBankX(vol, 50, [16, 24, 32], bVy + 4, bVy + 9, 1, pal);
-  stampPlazaPromenadeAccents(vol, 7, 10, 50, 38, pal);
+  carveGrandCapitalPortal(vol, '+z', 76, 3, 27, bVy, 10, 28, pal);
+  carveGrandCapitalPortal(vol, '+z', 76, 3, 87, bVy, 10, 28, pal);
+  stampCapitalWindowBankZ(vol, 66, [48, 58, 67], bVy + 30, bVy + 38, 1, pal, { planter: false });
+  stampCapitalWindowBankZ(vol, 30, [48, 58, 67], bVy + 30, bVy + 38, -1, pal, { planter: false });
+  stampCapitalWindowBankX(vol, 14, [32, 48, 64], bVy + 8, bVy + 18, -1, pal);
+  stampCapitalWindowBankX(vol, 101, [32, 48, 64], bVy + 8, bVy + 18, 1, pal);
+  stampPlazaPromenadeAccents(vol, 14, 20, 101, 76, pal);
 }
 
 function sculptWbLatticeFloraConservatory(vol, pal) {
   const bVy = vol.foundationVoxels;
-  stampCapitalFoundationSkirt(vol, 5, 5, 52, 48, pal);
+  stampCapitalFoundationSkirt(vol, 10, 10, 105, 97, pal);
 
   // Cruciform curved-timber & sea-glass botanical conservatory wings
-  stampCapitalHallShell(vol, 9, bVy, 13, 48, bVy + 17, 40, pal, {
-    wallThick: 2,
+  stampCapitalHallShell(vol, 18, bVy, 26, 97, bVy + 34, 80, pal, {
+    wallThick: 3,
     timberFrame: true,
-    floorSlabVys: [bVy + 10],
+    floorSlabVys: [bVy + 20],
   });
-  stampCapitalRoof(vol, 9, 13, 48, 40, bVy + 18, pal, { style: 'whitebirch', overhang: 2, pitch: 0.42, chimney: false });
+  stampCapitalRoof(vol, 18, 26, 97, 80, bVy + 35, pal, { style: 'whitebirch', overhang: 2, pitch: 0.22, dormer: false, chimney: false });
 
   // Central translucent sea-glass botanical dome + raised herb nursery beds
-  stampSteppedOctagonalDrum(vol, 28, 26, bVy + 20, bVy + 27, 10, pal);
-  stampSteppedCrownDome(vol, 28, 26, bVy + 28, 10, 9, pal, {
+  stampSteppedOctagonalDrum(vol, 57, 53, bVy + 39, bVy + 54, 20, pal);
+  stampSteppedCrownDome(vol, 57, 53, bVy + 55, 20, 18, pal, {
     metallic: false,
     primaryHex: pal.featureA,
     secondaryHex: pal.domeGoldA,
   });
 
   // Perimeter spring-water channels & medicinal blossom beds
-  vol.box(10, bVy, 42, 19, bVy + 1, 44, pal.plinthTrim);
-  vol.box(11, bVy + 1, 43, 18, bVy + 1, 43, pal.featureA);
-  vol.box(38, bVy, 42, 47, bVy + 1, 44, pal.plinthTrim);
-  vol.box(39, bVy + 2, 43, 46, bVy + 2, 43, pal.featureB);
+  vol.box(20, bVy, 84, 38, bVy + 2, 89, pal.plinthTrim);
+  vol.box(22, bVy + 2, 86, 36, bVy + 2, 87, pal.featureA);
+  vol.box(77, bVy, 84, 95, bVy + 2, 89, pal.plinthTrim);
+  vol.box(79, bVy + 3, 86, 93, bVy + 4, 87, pal.featureB);
 
-  carveGrandCapitalPortal(vol, '+z', 40, 2, 28, bVy, 6, 14, pal);
-  stampCapitalWindowBankZ(vol, 40, [15, 42], bVy + 3, bVy + 13, 1, pal);
-  stampCapitalWindowBankZ(vol, 13, [15, 24, 33, 42], bVy + 3, bVy + 13, -1, pal);
-  stampCapitalWindowBankX(vol, 9, [19, 26, 33], bVy + 3, bVy + 13, -1, pal);
-  stampCapitalWindowBankX(vol, 48, [19, 26, 33], bVy + 3, bVy + 13, 1, pal);
-  stampPlazaPromenadeAccents(vol, 9, 13, 48, 44, pal);
+  carveGrandCapitalPortal(vol, '+z', 80, 3, 57, bVy, 12, 28, pal);
+  stampCapitalWindowBankZ(vol, 80, [30, 84], bVy + 6, bVy + 26, 1, pal);
+  stampCapitalWindowBankZ(vol, 26, [30, 48, 66, 84], bVy + 6, bVy + 26, -1, pal);
+  stampCapitalWindowBankX(vol, 18, [38, 53, 68], bVy + 6, bVy + 26, -1, pal);
+  stampCapitalWindowBankX(vol, 97, [38, 53, 68], bVy + 6, bVy + 26, 1, pal);
+  stampPlazaPromenadeAccents(vol, 18, 26, 97, 88, pal);
 }
 
 function sculptWbSilvermirrorMoonPavilion(vol, pal) {
   const bVy = vol.foundationVoxels;
-  stampCapitalFoundationSkirt(vol, 6, 6, 45, 45, pal);
+  stampCapitalFoundationSkirt(vol, 12, 12, 91, 91, pal);
 
   // Shimmering Silvermirror lake water moat framing the octagonal birch pavilion
-  vol.box(7, bVy, 7, 44, bVy, 44, pal.featureA);
-  vol.box(11, bVy, 11, 40, bVy + 1, 40, pal.plinthTrim);
-  vol.box(21, bVy, 40, 30, bVy + 1, 45, pal.timberLight); // skiff landing boardwalk
+  vol.box(14, bVy, 14, 89, bVy, 89, pal.featureA);
+  vol.box(22, bVy, 22, 81, bVy + 2, 81, pal.plinthTrim);
+  vol.box(42, bVy, 81, 61, bVy + 2, 91, pal.timberLight); // skiff landing boardwalk
 
   // Double-eave 2-story whitebirch lakeside pavilion
-  stampCapitalHallShell(vol, 13, bVy + 1, 13, 38, bVy + 14, 38, pal, { wallThick: 2, timberFrame: true });
-  stampCapitalRoof(vol, 13, 13, 38, 38, bVy + 15, pal, { style: 'whitebirch', overhang: 2, pitch: 0.38, chimney: false });
+  stampCapitalHallShell(vol, 26, bVy + 2, 26, 77, bVy + 28, 77, pal, { wallThick: 3, timberFrame: true });
+  stampCapitalRoof(vol, 26, 26, 77, 77, bVy + 29, pal, { style: 'whitebirch', overhang: 3, pitch: 0.36, chimney: false });
 
-  stampCapitalHallShell(vol, 17, bVy + 17, 17, 34, bVy + 25, 34, pal, { wallThick: 1, timberFrame: true });
-  stampCapitalRoof(vol, 17, 17, 34, 34, bVy + 26, pal, { style: 'whitebirch', overhang: 2, pitch: 0.65, dormer: false, chimney: false });
+  stampCapitalHallShell(vol, 34, bVy + 34, 34, 69, bVy + 50, 69, pal, { wallThick: 2, timberFrame: true });
+  stampCapitalRoof(vol, 34, 34, 69, 69, bVy + 51, pal, { style: 'whitebirch', overhang: 3, pitch: 0.62, dormer: false, chimney: false });
 
-  carveGrandCapitalPortal(vol, '+z', 38, 2, 25, bVy + 1, 6, 14, pal);
-  stampCapitalWindowBankZ(vol, 34, [21, 29], bVy + 19, bVy + 23, 1, pal, { planter: false });
-  stampCapitalWindowBankZ(vol, 13, [19, 25, 32], bVy + 4, bVy + 10, -1, pal);
-  stampCapitalWindowBankX(vol, 13, [19, 25, 32], bVy + 4, bVy + 10, -1, pal);
-  stampCapitalWindowBankX(vol, 38, [19, 25, 32], bVy + 4, bVy + 10, 1, pal);
-  stampPlazaPromenadeAccents(vol, 11, 11, 40, 42, pal);
+  carveGrandCapitalPortal(vol, '+z', 77, 3, 51, bVy + 2, 11, 28, pal);
+  stampCapitalWindowBankZ(vol, 69, [42, 60], bVy + 38, bVy + 46, 1, pal, { planter: false });
+  stampCapitalWindowBankZ(vol, 26, [38, 51, 64], bVy + 8, bVy + 20, -1, pal);
+  stampCapitalWindowBankX(vol, 26, [38, 51, 64], bVy + 8, bVy + 20, -1, pal);
+  stampCapitalWindowBankX(vol, 77, [38, 51, 64], bVy + 8, bVy + 20, 1, pal);
+  stampPlazaPromenadeAccents(vol, 22, 22, 81, 84, pal);
 }
 
 function sculptWbSpringLyricStage(vol, pal) {
   const bVy = vol.foundationVoxels;
-  stampCapitalFoundationSkirt(vol, 5, 6, 48, 44, pal);
+  stampCapitalFoundationSkirt(vol, 10, 12, 97, 89, pal);
 
   // Rear 2-story acoustic resonance hall & luthier gallery
-  stampCapitalHallShell(vol, 8, bVy, 8, 45, bVy + 19, 25, pal, {
-    wallThick: 2,
+  stampCapitalHallShell(vol, 16, bVy, 16, 91, bVy + 38, 50, pal, {
+    wallThick: 3,
     timberFrame: true,
-    floorSlabVys: [bVy + 10],
+    floorSlabVys: [bVy + 20],
   });
-  stampCapitalRoof(vol, 8, 8, 45, 25, bVy + 20, pal, { style: 'whitebirch', overhang: 2, chimney: false });
+  stampCapitalRoof(vol, 16, 16, 91, 50, bVy + 39, pal, { style: 'whitebirch', overhang: 3, chimney: false });
 
   // Semi-enclosed whitebirch recital stage + cascading clear-spring water moat
-  vol.box(12, bVy, 26, 41, bVy + 2, 39, pal.pilasterStone);
-  vol.box(14, bVy + 2, 27, 39, bVy + 2, 37, pal.timberLight);
-  vol.box(10, bVy, 40, 43, bVy, 41, pal.featureA);
-  for (const [cx, cz] of [[14, 37], [39, 37]]) {
-    vol.box(cx, bVy + 3, cz, cx + 1, bVy + 12, cz + 1, pal.pilasterStone);
+  vol.box(24, bVy, 52, 83, bVy + 4, 78, pal.pilasterStone);
+  vol.box(28, bVy + 4, 54, 79, bVy + 4, 74, pal.timberLight);
+  vol.box(20, bVy, 80, 87, bVy, 83, pal.featureA);
+  for (const [cx, cz] of [[28, 74], [77, 74]]) {
+    vol.box(cx, bVy + 5, cz, cx + 2, bVy + 24, cz + 2, pal.pilasterStone);
   }
-  stampCapitalRoof(vol, 13, 26, 40, 38, bVy + 13, pal, { style: 'whitebirch', overhang: 1, pitch: 0.45, dormer: false, chimney: false });
+  stampCapitalRoof(vol, 26, 52, 81, 76, bVy + 25, pal, { style: 'whitebirch', overhang: 2, pitch: 0.42, dormer: false, chimney: false });
 
-  carveGrandCapitalPortal(vol, '+z', 25, 2, 26, bVy, 6, 14, pal);
-  stampCapitalWindowBankZ(vol, 25, [14, 39], bVy + 4, bVy + 9, 1, pal);
-  stampCapitalWindowBankZ(vol, 8, [14, 22, 31, 39], bVy + 4, bVy + 9, -1, pal);
-  stampCapitalWindowBankZ(vol, 8, [16, 37], bVy + 12, bVy + 16, -1, pal);
-  stampCapitalWindowBankX(vol, 8, [14, 20], bVy + 4, bVy + 9, -1, pal);
-  stampCapitalWindowBankX(vol, 45, [14, 20], bVy + 4, bVy + 9, 1, pal);
-  stampPlazaPromenadeAccents(vol, 8, 8, 45, 41, pal);
+  carveGrandCapitalPortal(vol, '+z', 50, 3, 53, bVy, 11, 28, pal);
+  stampCapitalWindowBankZ(vol, 50, [28, 78], bVy + 8, bVy + 18, 1, pal);
+  stampCapitalWindowBankZ(vol, 16, [28, 44, 62, 78], bVy + 8, bVy + 18, -1, pal);
+  stampCapitalWindowBankZ(vol, 16, [32, 74], bVy + 24, bVy + 32, -1, pal);
+  stampCapitalWindowBankX(vol, 16, [28, 40], bVy + 8, bVy + 18, -1, pal);
+  stampCapitalWindowBankX(vol, 91, [28, 40], bVy + 8, bVy + 18, 1, pal);
+  stampPlazaPromenadeAccents(vol, 16, 16, 91, 82, pal);
 }
 
 function sculptWbLivingBoughGatehouse(vol, pal) {
   const bVy = vol.foundationVoxels;
-  stampCapitalFoundationSkirt(vol, 5, 6, 48, 44, pal);
+  stampCapitalFoundationSkirt(vol, 10, 12, 97, 89, pal, { throughPassage: true });
 
   // Main 2-story living-bough archway gatehouse + L-wing herbal tea rest cloister
-  stampCapitalHallShell(vol, 8, bVy, 11, 38, bVy + 20, 37, pal, {
-    wallThick: 2,
+  stampCapitalHallShell(vol, 16, bVy, 22, 76, bVy + 40, 74, pal, {
+    wallThick: 3,
     timberFrame: true,
-    floorSlabVys: [bVy + 12],
+    floorSlabVys: [bVy + 24],
   });
-  stampCapitalRoof(vol, 8, 11, 38, 37, bVy + 21, pal, { style: 'whitebirch', overhang: 2, chimney: false });
+  stampCapitalRoof(vol, 16, 22, 76, 74, bVy + 41, pal, { style: 'whitebirch', overhang: 3, chimney: false });
 
   // East L-wing ranger tea waystation & woodland mount rest shed
-  stampCapitalHallShell(vol, 36, bVy, 18, 46, bVy + 13, 41, pal, { wallThick: 2, timberFrame: true });
-  stampCapitalRoof(vol, 36, 18, 46, 41, bVy + 14, pal, { style: 'whitebirch', ridgeAlongZ: true, overhang: 1 });
+  stampCapitalHallShell(vol, 72, bVy, 36, 93, bVy + 26, 82, pal, { wallThick: 3, timberFrame: true });
+  stampCapitalRoof(vol, 72, 36, 93, 82, bVy + 27, pal, { style: 'whitebirch', ridgeAlongZ: true, overhang: 2 });
 
-  // Intertwined living bough canopy crown atop the gatehouse ridge
-  vol.box(14, bVy + 26, 18, 32, bVy + 30, 30, (vx, vy, vz) =>
-    ((vx + vy + vz) % 4 === 0) ? pal.featureB : ((vy & 1) === 0 ? pal.roofMain : pal.roofAlt)
+  // Intertwined living bough arch ribs & airy layered emerald canopy crown atop gatehouse ridge!
+  stampLivingTimberSpine(
+    vol,
+    [
+      { x: 18, y: bVy + 36, z: 48, rx: 2.5, rz: 2.5, color: pal.timberLight },
+      { x: 46, y: bVy + 56, z: 48, rx: 3.0, rz: 3.0, color: pal.pilasterStone },
+      { x: 74, y: bVy + 36, z: 48, rx: 2.5, rz: 2.5, color: pal.timberLight },
+    ],
+    pal
   );
+  stampSylvanCanopyCrown(vol, 46, bVy + 58, 48, 18, 8, 14, pal, 207);
 
-  carveGrandCapitalPortal(vol, '+z', 37, 2, 23, bVy, 6, 14, pal);
-  carveGrandCapitalPortal(vol, '-z', 11, 2, 23, bVy, 6, 14, pal);
-  stampCapitalWindowBankZ(vol, 37, [12, 33], bVy + 14, bVy + 18, 1, pal);
-  stampCapitalWindowBankZ(vol, 11, [12, 33], bVy + 14, bVy + 18, -1, pal);
-  stampCapitalWindowBankX(vol, 8, [17, 24, 31], bVy + 4, bVy + 9, -1, pal);
-  stampCapitalWindowBankX(vol, 46, [24, 34], bVy + 4, bVy + 9, 1, pal);
-  stampPlazaPromenadeAccents(vol, 8, 11, 46, 41, pal);
+  carveGrandCapitalPortal(vol, '+z', 74, 3, 46, bVy, 11, 28, pal);
+  carveGrandCapitalPortal(vol, '-z', 22, 3, 46, bVy, 11, 28, pal);
+  stampCapitalWindowBankZ(vol, 74, [24, 66], bVy + 28, bVy + 36, 1, pal);
+  stampCapitalWindowBankZ(vol, 22, [24, 66], bVy + 28, bVy + 36, -1, pal);
+  stampCapitalWindowBankX(vol, 16, [34, 48, 62], bVy + 8, bVy + 18, -1, pal);
+  stampCapitalWindowBankX(vol, 93, [48, 68], bVy + 8, bVy + 18, 1, pal);
+  stampPlazaPromenadeAccents(vol, 16, 22, 93, 82, pal);
 }
 
 /* ============================================================================
- * Exported 12 Descriptors (6 Dawncrest + 6 Whitebirch)
+ * Exported 12 Descriptors (6 Dawncrest + 6 Whitebirch, 0.125m V2 dimensions)
  * ========================================================================== */
 
 const DAWNCREST_AND_WHITEBIRCH_SPECS = [
@@ -464,11 +501,11 @@ const DAWNCREST_AND_WHITEBIRCH_SPECS = [
     category: 'complex',
     baseClass: 'ArchitecturalComplexBase',
     stories: 3,
-    sx: 64, sy: 60, sz: 58,
+    sx: 128, sy: 120, sz: 116,
     doorClearWidthM: 3.0,
     doorClearHeightM: 3.5,
     declaredPrimitives: 420,
-    declaredVertices: 34000,
+    declaredVertices: 18000,
     rarityTier: 4,
     buildingRole: 'royal_chancery',
     interactionPurpose: 'royal_chancery_governance',
@@ -485,11 +522,11 @@ const DAWNCREST_AND_WHITEBIRCH_SPECS = [
     category: 'building',
     baseClass: 'ArchitecturalBuildingBase',
     stories: 2,
-    sx: 52, sy: 44, sz: 50,
+    sx: 104, sy: 88, sz: 100,
     doorClearWidthM: 2.75,
     doorClearHeightM: 3.5,
     declaredPrimitives: 240,
-    declaredVertices: 18500,
+    declaredVertices: 18000,
     rarityTier: 3,
     buildingRole: 'ceremonial_plaza',
     interactionPurpose: 'civic_fountain_waypoint',
@@ -506,11 +543,11 @@ const DAWNCREST_AND_WHITEBIRCH_SPECS = [
     category: 'complex',
     baseClass: 'ArchitecturalComplexBase',
     stories: 3,
-    sx: 62, sy: 50, sz: 56,
+    sx: 124, sy: 100, sz: 112,
     doorClearWidthM: 2.75,
     doorClearHeightM: 3.5,
     declaredPrimitives: 380,
-    declaredVertices: 30000,
+    declaredVertices: 18000,
     rarityTier: 4,
     buildingRole: 'knight_chapterhouse',
     interactionPurpose: 'knight_order_training',
@@ -530,11 +567,11 @@ const DAWNCREST_AND_WHITEBIRCH_SPECS = [
     anchorLabelZh: '丰饶粮市柜台',
     throughPassage: true,
     stories: 2,
-    sx: 56, sy: 44, sz: 50,
+    sx: 112, sy: 88, sz: 100,
     doorClearWidthM: 3.0,
     doorClearHeightM: 3.5,
     declaredPrimitives: 250,
-    declaredVertices: 22000,
+    declaredVertices: 18000,
     rarityTier: 3,
     buildingRole: 'agricultural_exchange',
     interactionPurpose: 'grain_exchange_trade',
@@ -553,11 +590,11 @@ const DAWNCREST_AND_WHITEBIRCH_SPECS = [
     massingTopology: 'turret_gable',
     anchorLabelZh: '王都织毯工坊',
     stories: 3,
-    sx: 54, sy: 56, sz: 50,
+    sx: 108, sy: 112, sz: 100,
     doorClearWidthM: 2.75,
     doorClearHeightM: 3.5,
     declaredPrimitives: 260,
-    declaredVertices: 23000,
+    declaredVertices: 18000,
     rarityTier: 3,
     buildingRole: 'tailor_atelier',
     interactionPurpose: 'royal_tapestry_tailoring',
@@ -575,11 +612,11 @@ const DAWNCREST_AND_WHITEBIRCH_SPECS = [
     baseClass: 'ArchitecturalComplexBase',
     throughPassage: true,
     stories: 2,
-    sx: 62, sy: 44, sz: 52,
+    sx: 124, sy: 88, sz: 104,
     doorClearWidthM: 2.5,
     doorClearHeightM: 3.5,
     declaredPrimitives: 360,
-    declaredVertices: 25000,
+    declaredVertices: 18000,
     rarityTier: 4,
     buildingRole: 'rivergate_customs',
     interactionPurpose: 'river_barge_ferry_customs',
@@ -598,11 +635,11 @@ const DAWNCREST_AND_WHITEBIRCH_SPECS = [
     category: 'complex',
     baseClass: 'ArchitecturalComplexBase',
     stories: 3,
-    sx: 62, sy: 62, sz: 58,
+    sx: 124, sy: 124, sz: 116,
     doorClearWidthM: 3.0,
     doorClearHeightM: 3.5,
     declaredPrimitives: 420,
-    declaredVertices: 29000,
+    declaredVertices: 18000,
     rarityTier: 4,
     buildingRole: 'sylvan_council',
     interactionPurpose: 'sylvan_council_omen_archive',
@@ -619,11 +656,11 @@ const DAWNCREST_AND_WHITEBIRCH_SPECS = [
     category: 'building',
     baseClass: 'ArchitecturalBuildingBase',
     stories: 2,
-    sx: 58, sy: 44, sz: 48,
+    sx: 116, sy: 88, sz: 96,
     doorClearWidthM: 2.5,
     doorClearHeightM: 3.5,
     declaredPrimitives: 250,
-    declaredVertices: 22500,
+    declaredVertices: 18000,
     rarityTier: 3,
     buildingRole: 'canopy_skywalk',
     interactionPurpose: 'canopy_promenade_crossing',
@@ -640,11 +677,11 @@ const DAWNCREST_AND_WHITEBIRCH_SPECS = [
     category: 'complex',
     baseClass: 'ArchitecturalComplexBase',
     stories: 2,
-    sx: 58, sy: 50, sz: 54,
+    sx: 116, sy: 100, sz: 108,
     doorClearWidthM: 3.0,
     doorClearHeightM: 3.5,
     declaredPrimitives: 380,
-    declaredVertices: 26000,
+    declaredVertices: 18000,
     rarityTier: 4,
     buildingRole: 'botanical_conservatory',
     interactionPurpose: 'botanical_alchemy_grafting',
@@ -661,11 +698,11 @@ const DAWNCREST_AND_WHITEBIRCH_SPECS = [
     category: 'building',
     baseClass: 'ArchitecturalBuildingBase',
     stories: 2,
-    sx: 52, sy: 44, sz: 52,
+    sx: 104, sy: 88, sz: 104,
     doorClearWidthM: 2.75,
     doorClearHeightM: 3.5,
     declaredPrimitives: 230,
-    declaredVertices: 18500,
+    declaredVertices: 18000,
     rarityTier: 3,
     buildingRole: 'lakeside_pavilion',
     interactionPurpose: 'lakeside_skiff_tea_rest',
@@ -684,11 +721,11 @@ const DAWNCREST_AND_WHITEBIRCH_SPECS = [
     massingTopology: 'courtyard_compound',
     anchorLabelZh: '林泉吟唱乐台',
     stories: 2,
-    sx: 54, sy: 40, sz: 50,
+    sx: 108, sy: 80, sz: 100,
     doorClearWidthM: 2.75,
     doorClearHeightM: 3.5,
     declaredPrimitives: 230,
-    declaredVertices: 18500,
+    declaredVertices: 18000,
     rarityTier: 3,
     buildingRole: 'lyric_amphitheater',
     interactionPurpose: 'bard_recital_and_luthier',
@@ -708,11 +745,11 @@ const DAWNCREST_AND_WHITEBIRCH_SPECS = [
     anchorLabelZh: '翠枝迎客茶亭',
     throughPassage: true,
     stories: 2,
-    sx: 54, sy: 44, sz: 50,
+    sx: 108, sy: 88, sz: 100,
     doorClearWidthM: 2.75,
     doorClearHeightM: 3.5,
     declaredPrimitives: 240,
-    declaredVertices: 19500,
+    declaredVertices: 18000,
     rarityTier: 3,
     buildingRole: 'pilgrim_gatehouse',
     interactionPurpose: 'pilgrim_wayfinder_stables',

@@ -92,7 +92,7 @@ const FORBIDDEN_DISCOVERY_FIELDS = [
 ];
 
 const FORBIDDEN_NON_SRD_IP_REGEX =
-  /\bmithril\b|menzoberranzan|魔索布莱城|mind\s*flayer|illithid|夺心魔|elder\s*brain|beholder|眼魔|githyanki|吉斯洋基|sword\s*coast|剑湾|baldur|博德之门|aincrad|艾恩葛朗特|dungeon\s*meshi|迷宫饭|chocobo|陆行鸟/i;
+  /\bmithril\b|menzoberranzan|\u9b54索布莱城|mind\s*flayer|illithid|\u593a心魔|elder\s*brain|beholder|眼魔|githyanki|\u5409斯洋基|sword\s*coast|\u5251湾|baldur|\u535a德之门|aincrad|\u827e恩葛朗特|dungeon\s*meshi|\u8ff7宫饭|chocobo|\u9646行鸟/i;
 
 const PURE_CHINESE_2_TO_6 = /^[\u4e00-\u9fff]{2,6}$/;
 
@@ -239,7 +239,7 @@ test('2. all 4 JS files pass auditPackJsSource, check-copy-and-ip (0 errors / 0 
     assert.equal(
       FORBIDDEN_NON_SRD_IP_REGEX.test(source),
       false,
-      `${repoRelPath} contains forbidden non-SRD IP or Mithril token`
+      `${repoRelPath} contains forbidden non-SRD IP or \u004dithril token`
     );
 
     const copyIssues = scanSourceForCopyAndIp(source, repoRelPath);

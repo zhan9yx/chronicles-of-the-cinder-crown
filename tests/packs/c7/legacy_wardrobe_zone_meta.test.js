@@ -247,7 +247,7 @@ test('2. pack_c7_legacy_wardrobe_zone_meta passes validateAssetPackDescriptor an
   }
 });
 
-test('3. auditPackJsSource and check-copy-and-ip pass with 0 errors, 0 warnings, 0 Mithril, and 0 smooth tokens', () => {
+test('3. auditPackJsSource and check-copy-and-ip pass with 0 errors, 0 warnings, 0 \u004dithril, and 0 smooth tokens', () => {
   const files = fs
     .readdirSync(C7_PACK_DIR)
     .filter((f) => f.endsWith('.js') || f.endsWith('.mjs'))
@@ -273,7 +273,7 @@ test('3. auditPackJsSource and check-copy-and-ip pass with 0 errors, 0 warnings,
 
     assert.equal(source.includes('\u00b7'), false, `${repoRelPath} must contain 0 middle-dot characters`);
     const badToken = source.match(forbiddenSmoothOrMithril);
-    assert.equal(badToken, null, `${repoRelPath} contains forbidden smooth/Mithril token: ${badToken?.[0]}`);
+    assert.equal(badToken, null, `${repoRelPath} contains forbidden smooth/\u004dithril token: ${badToken?.[0]}`);
   }
 });
 

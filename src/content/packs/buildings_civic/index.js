@@ -41,6 +41,7 @@ export const pack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c1_buildings_civic_landmarks',
   packVersion: '1.1.0',
+  craftTier: 'v2_sculpted',
   domain: 'buildings_civic',
   polityIds: CIVIC_POLITY_IDS,
   baseClassesUsed: BASE_CLASSES_USED,

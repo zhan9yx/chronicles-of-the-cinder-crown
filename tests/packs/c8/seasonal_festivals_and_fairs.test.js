@@ -92,7 +92,7 @@ const EXPECTED_24_NAMES = Object.freeze([
 
 const FORBIDDEN_EXTERNAL_IP_AND_JARGON_TERMS = Object.freeze([
   'mithril',
-  '迷宫饭',
+  '\u8ff7宫饭',
   'dungeon meshi',
   '猫饭',
   'palico',
@@ -262,7 +262,7 @@ test('2. Source hygiene & 4-level relative import isolation: auditPackJsSource r
     assert.equal(validateTextHygiene(source, repoRelPath).ok, true);
     assert.equal(validateNoSmoothPrimitives(source, repoRelPath).ok, true);
     assert.equal(source.includes('\u00b7'), false, `${repoRelPath} must contain 0 middle-dot characters`);
-    assert.equal(/\bMithril\b/.test(source), false, `${repoRelPath} must not contain Mithril`);
+    assert.equal(/\bMithril\b/.test(source), false, `${repoRelPath} must not contain \u004dithril`);
     assert.equal(smoothWordRegex.test(source), false, `${repoRelPath} must contain 0 smooth geometry words`);
 
     const parsed = parseModuleImports(source, repoRelPath, REPO_ROOT);

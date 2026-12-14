@@ -1,19 +1,34 @@
 /**
  * @file src/content/packs/settlement_layouts/voxelMesher.js
- * Isolated lazy greedy micro-voxel volume builder and spatial helper utilities
+ * Isolated lazy VoxelCraftKernel v2 micro-voxel volume builder and spatial helper utilities
  * for Track C pack `pack_c1_settlement_layouts_landmarks`.
  *
  * Strict invariants:
+ * - Wraps `VoxelCraftGrid` from `src/core/VoxelCraftKernel.js` for 26-neighbor 4-corner Baked
+ *   Vertex AO, directional hemisphere + height-grounding shading, and AO-aware 2D greedy meshing.
  * - Zero top-level Three.js instances (all geometry/material/mesh objects created inside buildVisual).
  * - Zero external package or core engine/world/systems/ui imports (isomorphic in Node test runner and browser).
  * - Zero smooth primitives (100% stepped axis-aligned greedy voxel quads).
  */
 
-import { ArchitecturalBuildingBase } from '../../../registry/PolymorphicBaseClasses.js';
+import {
+  VoxelCraftGrid,
+  packColorHex,
+  lerpColorHex,
+  shadeColorHex,
+} from '../../../core/VoxelCraftKernel.js';
+
+export { lerpColorHex, shadeColorHex };
 
 export const MAT_BUCKET_MATTE = 0;
 export const MAT_BUCKET_METAL = 1;
 export const MAT_BUCKET_EMISSIVE = 2;
+
+const BUCKET_KIND_BY_KEY = Object.freeze({
+  matte: 'matte',
+  metal: 'metal',
+  emissive: 'emissive',
+});
 
 export function hashCoords3(x, y, z) {
   let h = (Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(z | 0, 83492791)) >>> 0;
@@ -22,71 +37,96 @@ export function hashCoords3(x, y, z) {
 }
 
 export function clampNonZeroHex(hex) {
-  const clean = (Number(hex) >>> 0) & 0xffffff;
+  const clean = packColorHex(hex) & 0xffffff;
   return clean === 0 ? 0x040404 : clean;
 }
 
+function bucketToMatId(matBucket) {
+  if (matBucket === MAT_BUCKET_EMISSIVE || matBucket === 'emissive') return 3;
+  if (matBucket === MAT_BUCKET_METAL || matBucket === 'metal') return 2;
+  return 1;
+}
+
 /**
- * 3D discrete voxel volume compatible with ArchitecturalBuildingBase stampers
- * and 6-connected ground BFS floating-voxel pruning.
+ * 3D discrete voxel volume backed by `VoxelCraftGrid` (V2 26-neighbor Baked Vertex AO +
+ * architectural sculpting primitives + 6-connected ground connectivity pruning).
  */
 export class MicroVoxelGrid {
-  constructor(sx, sy, sz, voxelSize = 0.25) {
-    this.sx = Math.max(1, sx | 0);
-    this.sy = Math.max(1, sy | 0);
-    this.sz = Math.max(1, sz | 0);
-    this.voxelSize = Number(voxelSize) > 0 ? Number(voxelSize) : 0.25;
-    this.strideZ = this.sx;
-    this.strideY = this.sx * this.sz;
-    const total = this.sx * this.sy * this.sz;
-    this.data = new Uint32Array(total);
-    this.mat = new Uint8Array(total);
+  constructor(sx, sy, sz, voxelSize = 0.125) {
+    this.sx = Math.max(2, sx | 0);
+    this.sy = Math.max(2, sy | 0);
+    this.sz = Math.max(2, sz | 0);
+    this.voxelSize = Number(voxelSize) > 0 ? Number(voxelSize) : 0.125;
+    this.craftGrid = new VoxelCraftGrid(this.sx, this.sy, this.sz, {
+      voxelSizeMeters: this.voxelSize,
+      materialKeys: ['matte', 'metal', 'emissive'],
+    });
   }
 
   inBounds(vx, vy, vz) {
-    return vx >= 0 && vx < this.sx && vy >= 0 && vy < this.sy && vz >= 0 && vz < this.sz;
-  }
-
-  index(vx, vy, vz) {
-    return vy * this.strideY + vz * this.strideZ + vx;
+    return this.craftGrid.inBounds(vx, vy, vz);
   }
 
   get(vx, vy, vz) {
-    if (!this.inBounds(vx, vy, vz)) return 0;
-    return this.data[this.index(vx, vy, vz)];
+    const raw = this.craftGrid.get(vx, vy, vz);
+    return raw === 0 ? 0 : (raw & 0x00ffffff);
   }
 
   getMat(vx, vy, vz) {
-    if (!this.inBounds(vx, vy, vz)) return 0;
-    return this.mat[this.index(vx, vy, vz)];
+    const raw = this.craftGrid.get(vx, vy, vz);
+    if (raw === 0) return 0;
+    const matId = (raw >>> 24) & 0xff;
+    return Math.max(0, matId - 1);
+  }
+
+  clear(vx, vy, vz) {
+    this.craftGrid.clear(vx, vy, vz);
+  }
+
+  clearBox(x0, y0, z0, x1, y1, z1) {
+    this.craftGrid.clearBox(x0, y0, z0, x1, y1, z1);
   }
 
   set(vx, vy, vz, colorHex, matBucket = MAT_BUCKET_MATTE) {
-    if (!this.inBounds(vx, vy, vz)) return;
-    const idx = this.index(vx, vy, vz);
-    if (!colorHex || colorHex <= 0) {
-      this.data[idx] = 0;
-      this.mat[idx] = 0;
+    const ix = Math.round(vx);
+    const iy = Math.round(vy);
+    const iz = Math.round(vz);
+    if (!this.inBounds(ix, iy, iz)) return;
+    if (colorHex === 0 || colorHex === null || colorHex === undefined || colorHex === false) {
+      this.craftGrid.clear(ix, iy, iz);
       return;
     }
-    this.data[idx] = clampNonZeroHex(colorHex);
-    this.mat[idx] = matBucket & 0xff;
+    this.craftGrid.set(ix, iy, iz, clampNonZeroHex(colorHex), bucketToMatId(matBucket));
   }
 
   box(x0, y0, z0, x1, y1, z1, colorOrFn, matBucket = MAT_BUCKET_MATTE) {
+    if (colorOrFn === 0 || colorOrFn === null || colorOrFn === undefined) {
+      this.craftGrid.clearBox(x0, y0, z0, x1, y1, z1);
+      return;
+    }
     const minX = Math.max(0, Math.min(x0, x1) | 0);
     const maxX = Math.min(this.sx - 1, Math.max(x0, x1) | 0);
     const minY = Math.max(0, Math.min(y0, y1) | 0);
     const maxY = Math.min(this.sy - 1, Math.max(y0, y1) | 0);
     const minZ = Math.max(0, Math.min(z0, z1) | 0);
     const maxZ = Math.min(this.sz - 1, Math.max(z0, z1) | 0);
-    const isFn = typeof colorOrFn === 'function';
+    if (minX > maxX || minY > maxY || minZ > maxZ) return;
 
+    if (typeof colorOrFn !== 'function') {
+      this.craftGrid.box(minX, minY, minZ, maxX, maxY, maxZ, clampNonZeroHex(colorOrFn), bucketToMatId(matBucket));
+      return;
+    }
+
+    const matId = bucketToMatId(matBucket);
     for (let vy = minY; vy <= maxY; vy += 1) {
       for (let vz = minZ; vz <= maxZ; vz += 1) {
         for (let vx = minX; vx <= maxX; vx += 1) {
-          const col = isFn ? colorOrFn(vx, vy, vz) : colorOrFn;
-          this.set(vx, vy, vz, col, matBucket);
+          const col = colorOrFn(vx, vy, vz);
+          if (!col || col <= 0) {
+            this.craftGrid.clear(vx, vy, vz);
+          } else {
+            this.craftGrid.set(vx, vy, vz, clampNonZeroHex(col), matId);
+          }
         }
       }
     }
@@ -136,314 +176,50 @@ export class MicroVoxelGrid {
       for (let vy = baseVy; vy <= topVy; vy += 1) {
         for (let d = Math.floor(depthMin); d <= Math.ceil(depthMax); d += 1) {
           if (spanAxis === 'x') {
-            this.set(s, vy, d, 0, 0);
+            this.clear(s, vy, d);
           } else {
-            this.set(d, vy, s, 0, 0);
+            this.clear(d, vy, s);
           }
         }
       }
     }
+  }
+
+  /**
+   * Delegates pitched gable roof sculpting to VoxelCraftGrid using canonical bucket IDs.
+   */
+  sculptPitchedGableRoof(options = {}) {
+    this.craftGrid.sculptPitchedGableRoof({
+      ...options,
+      roofMat: bucketToMatId(options.roofMat ?? MAT_BUCKET_MATTE),
+      wallMat: bucketToMatId(options.wallMat ?? MAT_BUCKET_MATTE),
+      trimMat: bucketToMatId(options.trimMat ?? MAT_BUCKET_MATTE),
+    });
+  }
+
+  /**
+   * Delegates recessed window sculpting with timber cross-mullions & glowing glass to VoxelCraftGrid.
+   */
+  sculptRecessedWindow(options = {}) {
+    this.craftGrid.sculptRecessedWindow({
+      ...options,
+      frameMat: bucketToMatId(options.frameMat ?? MAT_BUCKET_MATTE),
+      glassMat: bucketToMatId(options.glassMat ?? MAT_BUCKET_EMISSIVE),
+    });
   }
 
   countSolidVoxels() {
     let count = 0;
-    for (let i = 0; i < this.data.length; i += 1) {
-      if (this.data[i] !== 0) count += 1;
+    const cells = this.craftGrid.cells;
+    for (let i = 0; i < cells.length; i += 1) {
+      if (cells[i] !== 0) count += 1;
     }
     return count;
   }
 
-  pruneFloatingVoxels() {
-    return ArchitecturalBuildingBase.pruneUnsupportedFloatingVoxels(this);
+  pruneFloatingVoxels(policy = 'ground') {
+    return this.craftGrid.pruneFloatingVoxels({ policy });
   }
-}
-
-function pushQuadToBucket(bucket, v0, v1, v2, v3, nx, ny, nz, colorHex) {
-  const baseVertex = bucket.positions.length / 3;
-  bucket.positions.push(
-    v0[0], v0[1], v0[2],
-    v1[0], v1[1], v1[2],
-    v2[0], v2[1], v2[2],
-    v3[0], v3[1], v3[2]
-  );
-  bucket.normals.push(
-    nx, ny, nz,
-    nx, ny, nz,
-    nx, ny, nz,
-    nx, ny, nz
-  );
-
-  const r = ((colorHex >>> 16) & 0xff) / 255;
-  const g = ((colorHex >>> 8) & 0xff) / 255;
-  const b = (colorHex & 0xff) / 255;
-  bucket.colors.push(
-    r, g, b,
-    r, g, b,
-    r, g, b,
-    r, g, b
-  );
-
-  bucket.indices.push(
-    baseVertex, baseVertex + 1, baseVertex + 2,
-    baseVertex, baseVertex + 2, baseVertex + 3
-  );
-  bucket.quadCount += 1;
-}
-
-/**
- * Runs 2D greedy face merging across all 6 axis directions of a MicroVoxelGrid.
- */
-function extractGreedyBuckets(grid, options = {}) {
-  const vs = grid.voxelSize;
-  const xOffset = options.xOffset ?? (-grid.sx * vs * 0.5);
-  const yOffset = options.yOffset ?? 0;
-  const zOffset = options.zOffset ?? (-grid.sz * vs * 0.5);
-  const mergeEmissiveIntoMetal = Boolean(options.maxBuckets === 2);
-
-  const buckets = [
-    { kind: 'matte', positions: [], normals: [], colors: [], indices: [], quadCount: 0 },
-    { kind: 'metal', positions: [], normals: [], colors: [], indices: [], quadCount: 0 },
-    { kind: 'emissive', positions: [], normals: [], colors: [], indices: [], quadCount: 0 },
-  ];
-
-  const resolveBucketIndex = (rawMat) => {
-    if (rawMat === MAT_BUCKET_EMISSIVE) {
-      return mergeEmissiveIntoMetal ? MAT_BUCKET_METAL : MAT_BUCKET_EMISSIVE;
-    }
-    if (rawMat === MAT_BUCKET_METAL) return MAT_BUCKET_METAL;
-    return MAT_BUCKET_MATTE;
-  };
-
-  const greedyMerge2D = (dimU, dimV, maskColor, maskMat, emitQuadFn) => {
-    const used = new Uint8Array(dimU * dimV);
-    for (let v = 0; v < dimV; v += 1) {
-      for (let u = 0; u < dimU; u += 1) {
-        const idx = v * dimU + u;
-        const col = maskColor[idx];
-        if (col === 0 || used[idx]) continue;
-        const matB = maskMat[idx];
-
-        let w = 1;
-        while (u + w < dimU) {
-          const nextIdx = v * dimU + (u + w);
-          if (used[nextIdx] || maskColor[nextIdx] !== col || maskMat[nextIdx] !== matB) break;
-          w += 1;
-        }
-
-        let h = 1;
-        outerH: while (v + h < dimV) {
-          for (let du = 0; du < w; du += 1) {
-            const checkIdx = (v + h) * dimU + (u + du);
-            if (used[checkIdx] || maskColor[checkIdx] !== col || maskMat[checkIdx] !== matB) {
-              break outerH;
-            }
-          }
-          h += 1;
-        }
-
-        for (let dv = 0; dv < h; dv += 1) {
-          for (let du = 0; du < w; du += 1) {
-            used[(v + dv) * dimU + (u + du)] = 1;
-          }
-        }
-
-        emitQuadFn(u, v, w, h, col, matB);
-      }
-    }
-  };
-
-  const { sx, sy, sz } = grid;
-
-  // 1. +X and -X slices (u = z, v = y)
-  {
-    const maskColPos = new Uint32Array(sz * sy);
-    const maskMatPos = new Uint8Array(sz * sy);
-    const maskColNeg = new Uint32Array(sz * sy);
-    const maskMatNeg = new Uint8Array(sz * sy);
-
-    for (let vx = 0; vx < sx; vx += 1) {
-      maskColPos.fill(0);
-      maskColNeg.fill(0);
-      for (let vy = 0; vy < sy; vy += 1) {
-        for (let vz = 0; vz < sz; vz += 1) {
-          const c = grid.get(vx, vy, vz);
-          if (c === 0) continue;
-          const m = resolveBucketIndex(grid.getMat(vx, vy, vz));
-          const mIdx = vy * sz + vz;
-          if (grid.get(vx + 1, vy, vz) === 0) {
-            maskColPos[mIdx] = c;
-            maskMatPos[mIdx] = m;
-          }
-          if (grid.get(vx - 1, vy, vz) === 0) {
-            maskColNeg[mIdx] = c;
-            maskMatNeg[mIdx] = m;
-          }
-        }
-      }
-
-      const xPos = xOffset + (vx + 1) * vs;
-      greedyMerge2D(sz, sy, maskColPos, maskMatPos, (u, v, w, h, col, matB) => {
-        const z0 = zOffset + u * vs;
-        const z1 = zOffset + (u + w) * vs;
-        const y0 = yOffset + v * vs;
-        const y1 = yOffset + (v + h) * vs;
-        pushQuadToBucket(
-          buckets[matB],
-          [xPos, y0, z1],
-          [xPos, y0, z0],
-          [xPos, y1, z0],
-          [xPos, y1, z1],
-          1, 0, 0,
-          col
-        );
-      });
-
-      const xNeg = xOffset + vx * vs;
-      greedyMerge2D(sz, sy, maskColNeg, maskMatNeg, (u, v, w, h, col, matB) => {
-        const z0 = zOffset + u * vs;
-        const z1 = zOffset + (u + w) * vs;
-        const y0 = yOffset + v * vs;
-        const y1 = yOffset + (v + h) * vs;
-        pushQuadToBucket(
-          buckets[matB],
-          [xNeg, y0, z0],
-          [xNeg, y0, z1],
-          [xNeg, y1, z1],
-          [xNeg, y1, z0],
-          -1, 0, 0,
-          col
-        );
-      });
-    }
-  }
-
-  // 2. +Y and -Y slices (u = x, v = z)
-  {
-    const maskColPos = new Uint32Array(sx * sz);
-    const maskMatPos = new Uint8Array(sx * sz);
-    const maskColNeg = new Uint32Array(sx * sz);
-    const maskMatNeg = new Uint8Array(sx * sz);
-
-    for (let vy = 0; vy < sy; vy += 1) {
-      maskColPos.fill(0);
-      maskColNeg.fill(0);
-      for (let vz = 0; vz < sz; vz += 1) {
-        for (let vx = 0; vx < sx; vx += 1) {
-          const c = grid.get(vx, vy, vz);
-          if (c === 0) continue;
-          const m = resolveBucketIndex(grid.getMat(vx, vy, vz));
-          const mIdx = vz * sx + vx;
-          if (grid.get(vx, vy + 1, vz) === 0) {
-            maskColPos[mIdx] = c;
-            maskMatPos[mIdx] = m;
-          }
-          if (grid.get(vx, vy - 1, vz) === 0) {
-            maskColNeg[mIdx] = c;
-            maskMatNeg[mIdx] = m;
-          }
-        }
-      }
-
-      const yPos = yOffset + (vy + 1) * vs;
-      greedyMerge2D(sx, sz, maskColPos, maskMatPos, (u, v, w, h, col, matB) => {
-        const x0 = xOffset + u * vs;
-        const x1 = xOffset + (u + w) * vs;
-        const z0 = zOffset + v * vs;
-        const z1 = zOffset + (v + h) * vs;
-        pushQuadToBucket(
-          buckets[matB],
-          [x0, yPos, z1],
-          [x1, yPos, z1],
-          [x1, yPos, z0],
-          [x0, yPos, z0],
-          0, 1, 0,
-          col
-        );
-      });
-
-      const yNeg = yOffset + vy * vs;
-      greedyMerge2D(sx, sz, maskColNeg, maskMatNeg, (u, v, w, h, col, matB) => {
-        const x0 = xOffset + u * vs;
-        const x1 = xOffset + (u + w) * vs;
-        const z0 = zOffset + v * vs;
-        const z1 = zOffset + (v + h) * vs;
-        pushQuadToBucket(
-          buckets[matB],
-          [x0, yNeg, z0],
-          [x1, yNeg, z0],
-          [x1, yNeg, z1],
-          [x0, yNeg, z1],
-          0, -1, 0,
-          col
-        );
-      });
-    }
-  }
-
-  // 3. +Z and -Z slices (u = x, v = y)
-  {
-    const maskColPos = new Uint32Array(sx * sy);
-    const maskMatPos = new Uint8Array(sx * sy);
-    const maskColNeg = new Uint32Array(sx * sy);
-    const maskMatNeg = new Uint8Array(sx * sy);
-
-    for (let vz = 0; vz < sz; vz += 1) {
-      maskColPos.fill(0);
-      maskColNeg.fill(0);
-      for (let vy = 0; vy < sy; vy += 1) {
-        for (let vx = 0; vx < sx; vx += 1) {
-          const c = grid.get(vx, vy, vz);
-          if (c === 0) continue;
-          const m = resolveBucketIndex(grid.getMat(vx, vy, vz));
-          const mIdx = vy * sx + vx;
-          if (grid.get(vx, vy, vz + 1) === 0) {
-            maskColPos[mIdx] = c;
-            maskMatPos[mIdx] = m;
-          }
-          if (grid.get(vx, vy, vz - 1) === 0) {
-            maskColNeg[mIdx] = c;
-            maskMatNeg[mIdx] = m;
-          }
-        }
-      }
-
-      const zPos = zOffset + (vz + 1) * vs;
-      greedyMerge2D(sx, sy, maskColPos, maskMatPos, (u, v, w, h, col, matB) => {
-        const x0 = xOffset + u * vs;
-        const x1 = xOffset + (u + w) * vs;
-        const y0 = yOffset + v * vs;
-        const y1 = yOffset + (v + h) * vs;
-        pushQuadToBucket(
-          buckets[matB],
-          [x0, y0, zPos],
-          [x1, y0, zPos],
-          [x1, y1, zPos],
-          [x0, y1, zPos],
-          0, 0, 1,
-          col
-        );
-      });
-
-      const zNeg = zOffset + vz * vs;
-      greedyMerge2D(sx, sy, maskColNeg, maskMatNeg, (u, v, w, h, col, matB) => {
-        const x0 = xOffset + u * vs;
-        const x1 = xOffset + (u + w) * vs;
-        const y0 = yOffset + v * vs;
-        const y1 = yOffset + (v + h) * vs;
-        pushQuadToBucket(
-          buckets[matB],
-          [x1, y0, zNeg],
-          [x0, y0, zNeg],
-          [x0, y1, zNeg],
-          [x1, y1, zNeg],
-          0, 0, -1,
-          col
-        );
-      });
-    }
-  }
-
-  return buckets;
 }
 
 function computePositionsAabb(positions) {
@@ -532,10 +308,9 @@ function createIsomorphicThreeAdapter(ctx) {
     };
   }
 
-  // Headless Node.js zero-dependency Three.js-compatible structural representation
   return {
     createGroup(name) {
-      const group = {
+      return {
         isObject3D: true,
         isGroup: true,
         type: 'Group',
@@ -565,16 +340,15 @@ function createIsomorphicThreeAdapter(ctx) {
           return this;
         },
       };
-      return group;
     },
     createGeometry(bucket) {
-      const posArr = new Float32Array(bucket.positions);
-      const normArr = new Float32Array(bucket.normals);
-      const colArr = new Float32Array(bucket.colors);
+      const posArr = bucket.positions instanceof Float32Array ? bucket.positions : new Float32Array(bucket.positions);
+      const normArr = bucket.normals instanceof Float32Array ? bucket.normals : new Float32Array(bucket.normals);
+      const colArr = bucket.colors instanceof Float32Array ? bucket.colors : new Float32Array(bucket.colors);
       const idxArr =
-        posArr.length / 3 > 65535
-          ? new Uint32Array(bucket.indices)
-          : new Uint16Array(bucket.indices);
+        bucket.indices instanceof Uint32Array || bucket.indices instanceof Uint16Array
+          ? bucket.indices
+          : (posArr.length / 3 > 65535 ? new Uint32Array(bucket.indices) : new Uint16Array(bucket.indices));
       const geom = {
         isBufferGeometry: true,
         type: 'BufferGeometry',
@@ -640,14 +414,66 @@ function createIsomorphicThreeAdapter(ctx) {
 }
 
 /**
- * Lazily constructs a Group containing greedy-merged micro-voxel Mesh layers
- * and returns a BuiltAssetHandle with deterministic idempotent dispose().
+ * Lazily constructs a Group containing VoxelCraftKernel v2 AO-baked greedy-merged Mesh layers
+ * and returns a BuiltAssetHandle (`craftTier: 'v2_sculpted'`, `hasBakedAO: true`) with
+ * deterministic idempotent `dispose()` and `ResourceScope` retention.
  */
 export function buildGreedyVoxelAssetHandle(assetId, grid, ctx = {}, options = {}) {
   const adapter = createIsomorphicThreeAdapter(ctx);
-  const buckets = extractGreedyBuckets(grid, options);
-  const group = adapter.createGroup(assetId);
+  const rawLod = Number(ctx?.lodLevel ?? options?.lodLevel ?? 0) || 0;
+  const lodLevel = rawLod <= 0 ? 0 : rawLod === 1 ? 1 : 2;
+  const lodStep = lodLevel === 0 ? 1 : lodLevel === 1 ? 2 : 4;
 
+  // Merge emissive channel into metal channel when prop drawCall cap requires <= 2 buckets
+  if (options.maxBuckets === 2) {
+    const cells = grid.craftGrid.cells;
+    for (let i = 0; i < cells.length; i += 1) {
+      const val = cells[i];
+      if (val !== 0 && ((val >>> 24) & 0xff) === 3) {
+        cells[i] = ((2 << 24) | (val & 0x00ffffff)) >>> 0;
+      }
+    }
+  }
+
+  const activeGrid = lodStep > 1 ? grid.craftGrid.downsample(lodStep) : grid.craftGrid;
+  const vs = activeGrid.voxelSizeMeters;
+
+  let minVX = activeGrid.dimX;
+  let minVZ = activeGrid.dimZ;
+  let maxVX = -1;
+  let maxVZ = -1;
+  for (let y = 0; y < activeGrid.dimY; y += 1) {
+    for (let z = 0; z < activeGrid.dimZ; z += 1) {
+      const base = y * activeGrid._strideY + z * activeGrid._strideZ;
+      for (let x = 0; x < activeGrid.dimX; x += 1) {
+        if (activeGrid.cells[base + x] !== 0) {
+          if (x < minVX) minVX = x;
+          if (z < minVZ) minVZ = z;
+          if (x > maxVX) maxVX = x;
+          if (z > maxVZ) maxVZ = z;
+        }
+      }
+    }
+  }
+
+  const meshed = activeGrid.meshWithBakedAO({
+    lodStep: 1,
+    aoStrength: options.aoStrength ?? 0.96,
+    heightGroundShade: options.heightGroundShade ?? 0.12,
+    pivotOrigin: 'feet_bottom_center',
+  });
+
+  const hasSolid = maxVX >= 0;
+  const kernelOffX = hasSolid ? -((minVX + maxVX + 1) * 0.5) * vs : 0;
+  const kernelOffZ = hasSolid ? -((minVZ + maxVZ + 1) * 0.5) * vs : 0;
+  const targetOffX = options.xOffset ?? (-activeGrid.dimX * vs * 0.5);
+  const targetOffY = options.yOffset ?? 0;
+  const targetOffZ = options.zOffset ?? (-activeGrid.dimZ * vs * 0.5);
+  const shiftX = targetOffX - kernelOffX;
+  const shiftY = targetOffY;
+  const shiftZ = targetOffZ - kernelOffZ;
+
+  const group = adapter.createGroup(assetId);
   const ownedGeometries = [];
   const ownedMaterials = [];
   const scopeHandles = [];
@@ -661,36 +487,45 @@ export function buildGreedyVoxelAssetHandle(assetId, grid, ctx = {}, options = {
   let totalQuads = 0;
   let drawCalls = 0;
 
-  for (const bucket of buckets) {
-    if (bucket.quadCount === 0) continue;
+  for (const buf of meshed.buffers) {
+    if (!buf.quadCount || buf.positions.length === 0) continue;
 
-    const geom = adapter.createGeometry(bucket);
+    if (Math.abs(shiftX) > 1e-7 || Math.abs(shiftY) > 1e-7 || Math.abs(shiftZ) > 1e-7) {
+      const pos = buf.positions;
+      for (let i = 0; i < pos.length; i += 3) {
+        pos[i] += shiftX;
+        pos[i + 1] += shiftY;
+        pos[i + 2] += shiftZ;
+      }
+    }
+
+    const kind = BUCKET_KIND_BY_KEY[buf.materialKey] || 'matte';
+    const geom = adapter.createGeometry(buf);
 
     if (scope) {
       scopeHandles.push(
         scope.retain(geom, {
-          id: `${assetId}_geom_${bucket.kind}`,
+          id: `${assetId}_geom_${kind}`,
           kind: 'geometry',
           estimatedGpuBytes:
-            bucket.positions.length * 4 +
-            bucket.normals.length * 4 +
-            bucket.colors.length * 4 +
-            bucket.indices.length * 4,
+            buf.positions.byteLength +
+            buf.normals.byteLength +
+            buf.colors.byteLength +
+            buf.indices.byteLength,
         })
       );
     } else {
       ownedGeometries.push(geom);
     }
 
-    const sharedKey = options.materialKeys?.[bucket.kind] || `mat_c1_settle_${bucket.kind}`;
+    const sharedKey = options.materialKeys?.[kind] || `mat_c1_settle_${kind}`;
     let mat = sharedMats?.[sharedKey] || null;
     if (!mat) {
-      mat = adapter.createMaterial(bucket.kind);
-
+      mat = adapter.createMaterial(kind);
       if (scope) {
         scopeHandles.push(
           scope.retain(mat, {
-            id: `${assetId}_mat_${bucket.kind}`,
+            id: `${assetId}_mat_${kind}`,
             kind: 'material',
             sharedKey,
           })
@@ -700,18 +535,45 @@ export function buildGreedyVoxelAssetHandle(assetId, grid, ctx = {}, options = {
       }
     }
 
-    const mesh = adapter.createMesh(geom, mat, `${assetId}_${bucket.kind}`);
+    const mesh = adapter.createMesh(geom, mat, `${assetId}_${kind}`);
+    mesh.sharedMaterialKey = sharedKey;
     group.add(mesh);
 
-    totalVertices += bucket.positions.length / 3;
-    totalQuads += bucket.quadCount;
+    totalVertices += buf.vertexCount;
+    totalQuads += buf.quadCount;
     drawCalls += 1;
   }
 
+  const shiftedBounds = {
+    min: {
+      x: +(meshed.bounds.min.x + shiftX).toFixed(4),
+      y: +(meshed.bounds.min.y + shiftY).toFixed(4),
+      z: +(meshed.bounds.min.z + shiftZ).toFixed(4),
+    },
+    max: {
+      x: +(meshed.bounds.max.x + shiftX).toFixed(4),
+      y: +(meshed.bounds.max.y + shiftY).toFixed(4),
+      z: +(meshed.bounds.max.z + shiftZ).toFixed(4),
+    },
+  };
+
+  const stats = Object.freeze({
+    ...meshed.stats,
+    vertexCount: totalVertices,
+    quadCount: totalQuads,
+    drawCalls,
+    hasBakedAO: true,
+    voxelSizeMeters: grid.voxelSize,
+  });
+
   group.userData = {
     assetId,
+    craftTier: 'v2_sculpted',
+    hasBakedAO: true,
+    stats,
+    bounds: shiftedBounds,
     voxelSizeMeters: grid.voxelSize,
-    solidVoxelCount: grid.countSolidVoxels(),
+    solidVoxelCount: meshed.stats.solidVoxels,
     quadCount: totalQuads,
     vertexCount: totalVertices,
     drawCalls,
@@ -748,6 +610,9 @@ export function buildGreedyVoxelAssetHandle(assetId, grid, ctx = {}, options = {
 
   return Object.freeze({
     assetId,
+    craftTier: 'v2_sculpted',
+    stats,
+    bounds: shiftedBounds,
     object3D: group,
     dispose,
   });
