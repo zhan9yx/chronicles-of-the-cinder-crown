@@ -1,12 +1,12 @@
 /**
  * @file src/content/packs/cultures/concord_emerald_bough/emeraldBoughAssets.js
- * Complete 12-piece cultural micro-voxel asset specifications for Concord of the Emerald Bough
- * (`concord_emerald_bough` — 翠环精灵林间古盟, Track C C3-03).
+ * Complete 12-piece V2 VoxelCraftKernel cultural asset specifications for Concord of the
+ * Emerald Bough (`concord_emerald_bough`, Resculpt Wave R2-10b).
  *
  * Aesthetic leitmotif:
  * - Living heartwood vine blossom arches (`0x5c422c`, `0x2d6a4f`, `0x52b788`)
  * - Moon-white fluorite ashlar masonry (`0xf1f5f9`, `0xe2e8f0`, `0xcbd5e1`)
- * - Mossy verdigris scale-tile double-curved eaves (`0x2a9d8f`, `0x1f7a6e`, `0x64dfdf`)
+ * - Mossy verdigris scale-tile pitched eaves (`0x2a9d8f`, `0x1f7a6e`, `0x64dfdf`)
  * - Moonlight orchid & silver-thread brocade (`0xc084fc`, `0xe9d5ff`, `0xd8e2dc`)
  */
 
@@ -14,6 +14,40 @@ import {
   CHANNEL_ACCENT,
   CHANNEL_PRIMARY,
 } from './emeraldBoughVoxelMesher.js';
+
+const P = Object.freeze({
+  fluoriteBright: 0xf8fafc,
+  fluoriteLight: 0xf1f5f9,
+  fluoriteMid: 0xe2e8f0,
+  fluoriteQuoin: 0xcbd5e1,
+  fluoriteBase: 0x94a3b8,
+  heartwoodDark: 0x46301f,
+  heartwoodMid: 0x5c422c,
+  heartwoodWarm: 0x7a583b,
+  elderwoodLight: 0x9c7248,
+  canopyDeep: 0x1b4332,
+  canopyMid: 0x2d6a4f,
+  canopyLeaf: 0x40916c,
+  canopySprout: 0x52b788,
+  verdigrisDark: 0x1f7a6e,
+  verdigrisTile: 0x2a9d8f,
+  verdigrisCrest: 0x64dfdf,
+  moonlightBlue: 0x7dd3fc,
+  moonlightPale: 0xbae6fd,
+  dewEmerald: 0x34d399,
+  dewGlow: 0x6ee7b7,
+  orchidDeep: 0x7e22ce,
+  orchidMid: 0xc084fc,
+  orchidPale: 0xe9d5ff,
+  silverBrocade: 0xd8e2dc,
+  amberHoney: 0xf59e0b,
+  tartCrust: 0xd97706,
+  berryIndigo: 0x312e81,
+  pineNutCream: 0xfef3c7,
+  sunCore: 0xfef08a,
+  obsidianEye: 0x18181b,
+  slateTalon: 0x475569,
+});
 
 const UNIT_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
@@ -130,9 +164,45 @@ function makeInteractionSocket(id, entityId, actionId, approachZ, contactZ) {
   });
 }
 
+function stampElvenRootButtress(grid, wallX, wallZ, dirX, dirZ, y0, yTop) {
+  const yMid = Math.floor((y0 + yTop) * 0.55);
+  const xA = Math.min(wallX + dirX, wallX + dirX * 2);
+  const xB = Math.max(wallX + dirX, wallX + dirX * 2);
+  const zA = Math.min(wallZ + dirZ, wallZ + dirZ * 2);
+  const zB = Math.max(wallZ + dirZ, wallZ + dirZ * 2);
+  grid.fillSteppedBox(
+    dirX !== 0 ? xA : wallX,
+    y0,
+    dirZ !== 0 ? zA : wallZ,
+    dirX !== 0 ? xB : wallX,
+    yMid,
+    dirZ !== 0 ? zB : wallZ,
+    P.heartwoodMid,
+    CHANNEL_PRIMARY
+  );
+  grid.fillSteppedBox(
+    wallX + dirX,
+    yMid + 1,
+    wallZ + dirZ,
+    wallX + dirX,
+    yTop,
+    wallZ + dirZ,
+    P.canopyMid,
+    CHANNEL_PRIMARY
+  );
+  grid.setVoxel(wallX + dirX, yTop + 1, wallZ + dirZ, P.orchidPale, CHANNEL_ACCENT);
+}
+
+function stampMoonLanternSconce(grid, x, y, z, dx, dz) {
+  grid.setVoxel(x, y + 1, z, P.heartwoodDark, CHANNEL_PRIMARY);
+  grid.setVoxel(x + dx, y + 1, z + dz, P.heartwoodMid, CHANNEL_PRIMARY);
+  grid.setVoxel(x + dx, y, z + dz, P.moonlightPale, CHANNEL_ACCENT);
+  grid.setVoxel(x + dx, y - 1, z + dz, P.orchidMid, CHANNEL_ACCENT);
+}
+
 export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
   // =========================================================================
-  // 1. ARCHITECTURAL BUILDINGS (2x ArchitecturalMassingAndDecayBase, bounds.min.y = -2.4)
+  // 1. ARCHITECTURAL BUILDINGS (2x ArchitecturalMassingAndDecayBase, 0.12m, min.y = -2.4)
   // =========================================================================
   {
     id: 'c3_eb_bld_heartwood_moonwell_pavilion',
@@ -145,25 +215,25 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
     originY: -2.4,
     allowSubmergedBelowZero: true,
     verify6Bfs: true,
-    gridDims: [40, 44, 34],
+    gridDims: [60, 78, 52],
     emissiveHex: 0x7dd3fc,
-    bounds: makeBounds([40, 44, 34], 0.24, -2.4),
+    bounds: makeBounds([60, 78, 52], 0.12, -2.4),
     colliders: [
-      makeAabbCollider('col_c3_eb_pavilion_plinth', 'c3_eb_bld_heartwood_moonwell_pavilion', 0, -4.8, -2.4, -4.08, 4.8, 0.0, 4.08, false, 'foundation_plinth'),
-      makeAabbCollider('col_c3_eb_pavilion_west_wall', 'c3_eb_bld_heartwood_moonwell_pavilion', 0, -4.32, 0.0, -3.6, -0.75, 5.76, 3.6, false, 'pavilion_west_structure'),
-      makeAabbCollider('col_c3_eb_pavilion_east_turret', 'c3_eb_bld_heartwood_moonwell_pavilion', 0, 0.75, 0.0, -3.6, 4.32, 7.68, 3.6, false, 'pavilion_turret_structure'),
-      makeAabbCollider('col_c3_eb_pavilion_moonwell', 'c3_eb_bld_heartwood_moonwell_pavilion', 0, -0.96, 0.0, -1.2, 0.96, 1.44, 0.96, true, 'moonwell_loom_font'),
+      makeAabbCollider('col_c3_eb_pavilion_plinth', 'c3_eb_bld_heartwood_moonwell_pavilion', 0, -3.6, -2.4, -3.12, 3.6, 0.0, 3.12, false, 'foundation_plinth'),
+      makeAabbCollider('col_c3_eb_pavilion_west_wall', 'c3_eb_bld_heartwood_moonwell_pavilion', 0, -3.24, 0.0, -2.76, -0.92, 5.76, 2.76, false, 'pavilion_west_structure'),
+      makeAabbCollider('col_c3_eb_pavilion_east_turret', 'c3_eb_bld_heartwood_moonwell_pavilion', 0, 0.92, 0.0, -2.76, 3.24, 7.68, 2.76, false, 'pavilion_turret_structure'),
+      makeAabbCollider('col_c3_eb_pavilion_moonwell', 'c3_eb_bld_heartwood_moonwell_pavilion', 0, -0.84, 0.0, -1.08, 0.84, 1.32, 0.72, true, 'moonwell_loom_font'),
     ],
     budget: makeBudget({
       category: 'building',
       maxPrimitives: 320,
-      declaredPrimitives: 148,
+      declaredPrimitives: 58,
       maxVertices: 24000,
-      declaredVertices: 11200,
+      declaredVertices: 11892,
       maxDrawCalls: 6,
       declaredDrawCalls: 2,
       sharedMaterialKeys: ['voxel_eb_arch_stone_timber_shared', 'voxel_eb_moonlight_accent_shared'],
-      voxelSizeMeters: 0.24,
+      voxelSizeMeters: 0.12,
     }),
     iconRecipe: makeIconRecipe(
       'c3_eb_bld_heartwood_moonwell_pavilion',
@@ -177,7 +247,7 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
       polityId: 'concord_emerald_bough',
       stories: 2,
       prosperityStatesSupported: Object.freeze(['ruined', 'weathered', 'flourishing', 'prosperous']),
-      doorClearWidthM: 1.44,
+      doorClearWidthM: 1.8,
       doorClearHeightM: 2.4,
       floors: Object.freeze([
         Object.freeze({
@@ -208,16 +278,16 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
         }),
       ]),
       colliders: [
-        makeAabbCollider('col_c3_eb_pavilion_plinth_meta', 'c3_eb_bld_heartwood_moonwell_pavilion', 0, -4.8, -2.4, -4.08, 4.8, 0.0, 4.08, false, 'foundation_plinth'),
+        makeAabbCollider('col_c3_eb_pavilion_plinth_meta', 'c3_eb_bld_heartwood_moonwell_pavilion', 0, -3.6, -2.4, -3.12, 3.6, 0.0, 3.12, false, 'foundation_plinth'),
       ],
       portals: Object.freeze([
         Object.freeze({
           id: 'portal_c3_eb_pavilion_main_arch',
           fromRoom: 0,
           toRoom: 1,
-          center: Object.freeze({ x: 0, y: 1.2, z: 3.12 }),
+          center: Object.freeze({ x: 0, y: 1.2, z: 2.16 }),
           normal: Object.freeze({ x: 0, y: 0, z: 1 }),
-          width: 1.44,
+          width: 1.8,
           height: 2.4,
           thresholdY: 0.0,
           doorState: 'open',
@@ -228,58 +298,136 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
     instanceConfig: {
       massingTopology: 'turret_gable',
       stories: 2,
-      primaryWidthM: 8.6,
-      primaryDepthM: 7.0,
+      primaryWidthM: 7.0,
+      primaryDepthM: 6.0,
       primaryWallHeightM: 5.8,
       foundationSkirtDepthM: 2.4,
       defaultConditionGrade: 'prosperous_dressed_stone',
     },
     sculptVolume(grid) {
-      // iy = 0..9 maps to y = -2.40m .. 0.00m anti-floating moonstone & heartwood root plinth
-      grid.fillSteppedBox(3, 0, 3, 36, 9, 30, 0xcbd5e1, CHANNEL_PRIMARY);
-      // Corner turret deep plinth down to iy = 0
-      grid.fillSteppedBox(26, 0, 2, 37, 9, 13, 0xb6c4d4, CHANNEL_PRIMARY);
-      // Ground floor moon-white fluorite pavement at iy = 9..10
-      grid.fillSteppedBox(4, 9, 4, 35, 10, 29, 0xf1f5f9, CHANNEL_PRIMARY);
+      const cx = 30;
+      const cz = 26;
 
-      // First-story moon-white walls (iy = 10..22)
-      grid.fillSteppedBox(5, 10, 5, 33, 22, 6, 0xe2e8f0, CHANNEL_PRIMARY); // North back wall
-      grid.fillSteppedBox(5, 10, 27, 16, 22, 28, 0xe2e8f0, CHANNEL_PRIMARY); // South front left wall
-      grid.fillSteppedBox(23, 10, 27, 33, 22, 28, 0xe2e8f0, CHANNEL_PRIMARY); // South front right wall (6-voxel = 1.44m clear doorway at ix=17..22)
-      grid.fillSteppedBox(16, 20, 27, 23, 22, 28, 0xe2e8f0, CHANNEL_PRIMARY); // Doorway arch lintel
-      grid.fillSteppedBox(5, 10, 6, 6, 22, 27, 0xe2e8f0, CHANNEL_PRIMARY); // West wall
-      grid.fillSteppedBox(32, 10, 12, 33, 22, 27, 0xe2e8f0, CHANNEL_PRIMARY); // East wall
+      // L1: -2.40m..0.00m (20 * 0.12m = vy 0..19) submerged moonstone & heartwood root plinth + turret pad
+      grid.fillSteppedBox(cx - 24, 0, cz - 18, cx + 24, 19, cz + 20, P.fluoriteBase, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx + 10, 0, cz - 22, cx + 26, 19, cz - 6, P.fluoriteQuoin, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx - 25, 18, cz - 19, cx + 25, 20, cz + 21, P.fluoriteQuoin, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx + 9, 18, cz - 23, cx + 27, 20, cz - 5, P.fluoriteMid, CHANNEL_PRIMARY);
 
-      // Living heartwood corner pillars & flowering vine arch around +Z doorway
-      grid.fillSteppedBox(4, 10, 4, 6, 31, 6, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(4, 10, 27, 6, 31, 29, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(32, 10, 27, 34, 31, 29, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(16, 10, 29, 16, 21, 29, 0x2d6a4f, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(23, 10, 29, 23, 21, 29, 0x2d6a4f, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(16, 21, 29, 23, 22, 29, 0x40916c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(18, 22, 29, 21, 22, 29, 0xc084fc, CHANNEL_ACCENT);
+      // L2: Two-story moon-white fluorite pavilion hall (vy = 21..48) + heartwood gallery cornice & tie-slab vy = 49
+      grid.hollowBox(cx - 21, 21, cz - 15, cx + 21, 48, cz + 17, 2, P.fluoriteLight, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx - 21, 49, cz - 15, cx + 21, 49, cz + 17, P.heartwoodMid, CHANNEL_PRIMARY);
+      grid.hollowBox(cx - 22, 35, cz - 16, cx + 22, 36, cz + 18, 1, P.heartwoodMid, CHANNEL_PRIMARY);
 
-      // Glowing interior moonwell basin & silver-brocade loom frame
-      grid.fillSteppedBox(16, 10, 14, 22, 12, 20, 0xcbd5e1, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(17, 11, 15, 21, 12, 19, 0x7dd3fc, CHANNEL_ACCENT);
+      // Glowing interior moonwell basin visible through main portal
+      grid.fillSteppedBox(cx - 5, 21, cz - 4, cx + 4, 23, cz + 4, P.fluoriteQuoin, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx - 4, 23, cz - 3, cx + 3, 24, cz + 3, P.moonlightBlue, CHANNEL_ACCENT);
 
-      // Second-story gallery slab (iy = 22..23) & upper walls (iy = 23..31)
-      grid.fillSteppedBox(4, 22, 4, 34, 23, 29, 0x735438, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(6, 23, 6, 32, 30, 7, 0xf1f5f9, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(6, 23, 26, 32, 30, 27, 0xf1f5f9, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(6, 23, 7, 7, 30, 26, 0xf1f5f9, CHANNEL_PRIMARY);
-      // Glowing moonlight stained-lattice windows
-      grid.fillSteppedBox(12, 25, 27, 15, 28, 27, 0xbae6fd, CHANNEL_ACCENT);
-      grid.fillSteppedBox(23, 25, 27, 26, 28, 27, 0xbae6fd, CHANNEL_ACCENT);
+      // Living heartwood root buttresses & climbing emerald vine pillars
+      for (const bz of [cz - 8, cz + 8]) {
+        stampElvenRootButtress(grid, cx - 21, bz, -1, 0, 21, 46);
+      }
+      stampElvenRootButtress(grid, cx + 21, cz + 8, 1, 0, 21, 46);
+      for (const bx of [cx - 10, cx + 4]) {
+        stampElvenRootButtress(grid, bx, cz - 15, 0, -1, 21, 46);
+      }
 
-      // Main hall verdigris scale-tile double-curved roof (iy = 30..38)
-      grid.sculptElvenDoubleCurveRoof(2, 35, 3, 30, 30, 'x', 0x2a9d8f, 0x52b788);
+      // L3: Northeast octagonal-stepped starlight turret rising to vy = 58 + verdigris spire
+      grid.hollowBox(cx + 11, 21, cz - 20, cx + 24, 57, cz - 7, 2, P.fluoriteMid, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx + 11, 58, cz - 20, cx + 24, 58, cz - 7, P.heartwoodDark, CHANNEL_PRIMARY);
+      grid.pitchedRoof({
+        x0: cx + 11,
+        x1: cx + 24,
+        yBase: 59,
+        z0: cz - 20,
+        z1: cz - 7,
+        overhang: 1,
+        pitchSlope: 0.90,
+        ridgeAlongZ: true,
+        shinglePrimary: P.verdigrisDark,
+        shingleSecondary: P.verdigrisTile,
+        trimColor: P.heartwoodMid,
+        gableFillColor: P.fluoriteLight,
+      });
 
-      // Northeast corner octagonal-stepped elven turret tower rising to iy = 43
-      grid.fillSteppedBox(27, 10, 3, 36, 36, 12, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(27, 31, 2, 36, 34, 2, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(30, 32, 12, 33, 34, 12, 0x7dd3fc, CHANNEL_ACCENT);
-      grid.sculptElvenDoubleCurveRoof(25, 38, 1, 14, 36, 'pyramid', 0x1f7a6e, 0x64dfdf);
+      // L4: True 2-voxel-deep `sculptRecessedWindow` moonlight windows + orchid flower boxes
+      for (const [wx, wy] of [
+        [cx - 14, 26],
+        [cx + 14, 26],
+        [cx - 14, 39],
+        [cx + 14, 39],
+      ]) {
+        grid.recessedWindow({
+          axis: 'z',
+          sign: 1,
+          wallCoord: cz + 17,
+          uCenter: wx,
+          yBottom: wy,
+          width: 4,
+          height: 5,
+          frameColor: P.heartwoodMid,
+          glassColor: P.moonlightPale,
+          shutterColor: P.canopyMid,
+        });
+      }
+      grid.recessedWindow({
+        axis: 'z',
+        sign: -1,
+        wallCoord: cz - 15,
+        uCenter: cx - 5,
+        yBottom: 27,
+        width: 5,
+        height: 6,
+        frameColor: P.heartwoodMid,
+        glassColor: P.moonlightBlue,
+        shutterColor: P.canopyMid,
+      });
+      grid.recessedWindow({
+        axis: 'x',
+        sign: -1,
+        wallCoord: cx - 21,
+        uCenter: cz,
+        yBottom: 38,
+        width: 5,
+        height: 6,
+        frameColor: P.heartwoodMid,
+        glassColor: P.orchidPale,
+        shutterColor: P.canopyLeaf,
+      });
+
+      // L5: Unobstructed 1.80m x 2.40m portal (15 voxels: cx-7..cx+7, vy=21..40) + living vine-blossom porch arch
+      grid.clearBox(cx - 7, 21, cz + 14, cx + 7, 40, cz + 21);
+      grid.fillSteppedBox(cx - 9, 21, cz + 18, cx - 8, 41, cz + 20, P.heartwoodMid, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx + 8, 21, cz + 18, cx + 9, 41, cz + 20, P.heartwoodMid, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx - 9, 41, cz + 18, cx + 9, 42, cz + 21, P.canopyMid, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx - 4, 42, cz + 21, cx + 4, 43, cz + 21, P.orchidMid, CHANNEL_ACCENT);
+
+      // L6: Full-height `sculptPitchedGableRoof` (`overhang: 1` onto vy = 49 tie-slab)
+      grid.pitchedRoof({
+        x0: cx - 21,
+        x1: cx + 21,
+        yBase: 50,
+        z0: cz - 15,
+        z1: cz + 17,
+        overhang: 1,
+        pitchSlope: 0.58,
+        ridgeAlongZ: false,
+        shinglePrimary: P.verdigrisTile,
+        shingleSecondary: P.verdigrisTile,
+        trimColor: P.heartwoodMid,
+        gableFillColor: P.fluoriteLight,
+      });
+
+      // L7..L10: Brocade-loom signboard, moonstone sconces & forecourt bench / orchid planter
+      grid.fillSteppedBox(cx + 9, 38, cz + 20, cx + 9, 38, cz + 24, P.heartwoodDark, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx + 9, 34, cz + 22, cx + 9, 37, cz + 24, P.orchidMid, CHANNEL_ACCENT);
+      stampMoonLanternSconce(grid, cx - 9, 33, cz + 20, 0, 1);
+      stampMoonLanternSconce(grid, cx + 9, 33, cz + 20, 0, 1);
+
+      grid.fillSteppedBox(cx - 18, 21, cz + 18, cx - 13, 23, cz + 20, P.fluoriteQuoin, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx + 13, 21, cz + 18, cx + 17, 23, cz + 20, P.heartwoodMid, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx + 14, 24, cz + 18, cx + 16, 25, cz + 20, P.orchidPale, CHANNEL_ACCENT);
+      grid.setSteppedPrimitives(58);
     },
   },
 
@@ -294,25 +442,25 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
     originY: -2.4,
     allowSubmergedBelowZero: true,
     verify6Bfs: true,
-    gridDims: [38, 40, 36],
+    gridDims: [58, 74, 54],
     emissiveHex: 0xa7f3d0,
-    bounds: makeBounds([38, 40, 36], 0.24, -2.4),
+    bounds: makeBounds([58, 74, 54], 0.12, -2.4),
     colliders: [
-      makeAabbCollider('col_c3_eb_teahouse_plinth', 'c3_eb_bld_canopy_herb_tea_house', 0, -4.56, -2.4, -4.32, 4.56, 0.0, 4.32, false, 'foundation_plinth'),
-      makeAabbCollider('col_c3_eb_teahouse_nave', 'c3_eb_bld_canopy_herb_tea_house', 0, -4.08, 0.0, -3.84, 4.08, 5.52, 0.72, false, 'main_tea_nave'),
-      makeAabbCollider('col_c3_eb_teahouse_wing', 'c3_eb_bld_canopy_herb_tea_house', 0, 0.72, 0.0, 0.72, 4.08, 5.04, 3.84, false, 'ell_tea_wing'),
-      makeAabbCollider('col_c3_eb_teahouse_veranda', 'c3_eb_bld_canopy_herb_tea_house', 0, -3.84, 0.0, 0.72, 0.48, 2.88, 3.6, true, 'vine_veranda_seating'),
+      makeAabbCollider('col_c3_eb_teahouse_plinth', 'c3_eb_bld_canopy_herb_tea_house', 0, -3.48, -2.4, -3.24, 3.48, 0.0, 3.24, false, 'foundation_plinth'),
+      makeAabbCollider('col_c3_eb_teahouse_nave', 'c3_eb_bld_canopy_herb_tea_house', 0, -3.0, 0.0, -2.76, 3.0, 5.52, 0.24, false, 'main_tea_nave'),
+      makeAabbCollider('col_c3_eb_teahouse_wing', 'c3_eb_bld_canopy_herb_tea_house', 0, 0.6, 0.0, 0.24, 3.0, 5.04, 2.88, false, 'ell_tea_wing'),
+      makeAabbCollider('col_c3_eb_teahouse_veranda', 'c3_eb_bld_canopy_herb_tea_house', 0, -2.88, 0.0, 0.36, 0.48, 2.88, 2.64, true, 'vine_veranda_seating'),
     ],
     budget: makeBudget({
       category: 'building',
       maxPrimitives: 320,
-      declaredPrimitives: 142,
+      declaredPrimitives: 54,
       maxVertices: 24000,
-      declaredVertices: 10800,
+      declaredVertices: 10168,
       maxDrawCalls: 6,
       declaredDrawCalls: 2,
       sharedMaterialKeys: ['voxel_eb_arch_stone_timber_shared', 'voxel_eb_moonlight_accent_shared'],
-      voxelSizeMeters: 0.24,
+      voxelSizeMeters: 0.12,
     }),
     iconRecipe: makeIconRecipe(
       'c3_eb_bld_canopy_herb_tea_house',
@@ -326,7 +474,7 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
       polityId: 'concord_emerald_bough',
       stories: 2,
       prosperityStatesSupported: Object.freeze(['ruined', 'weathered', 'flourishing', 'prosperous']),
-      doorClearWidthM: 1.44,
+      doorClearWidthM: 1.8,
       doorClearHeightM: 2.4,
       floors: Object.freeze([
         Object.freeze({
@@ -357,16 +505,16 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
         }),
       ]),
       colliders: [
-        makeAabbCollider('col_c3_eb_teahouse_plinth_meta', 'c3_eb_bld_canopy_herb_tea_house', 0, -4.56, -2.4, -4.32, 4.56, 0.0, 4.32, false, 'foundation_plinth'),
+        makeAabbCollider('col_c3_eb_teahouse_plinth_meta', 'c3_eb_bld_canopy_herb_tea_house', 0, -3.48, -2.4, -3.24, 3.48, 0.0, 3.24, false, 'foundation_plinth'),
       ],
       portals: Object.freeze([
         Object.freeze({
           id: 'portal_c3_eb_teahouse_veranda_door',
           fromRoom: 0,
           toRoom: 1,
-          center: Object.freeze({ x: -1.44, y: 1.2, z: 0.96 }),
+          center: Object.freeze({ x: -0.96, y: 1.2, z: 0.48 }),
           normal: Object.freeze({ x: 0, y: 0, z: 1 }),
-          width: 1.44,
+          width: 1.8,
           height: 2.4,
           thresholdY: 0.0,
           doorState: 'open',
@@ -377,49 +525,137 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
     instanceConfig: {
       massingTopology: 'L_wing',
       stories: 2,
-      primaryWidthM: 8.2,
-      primaryDepthM: 6.8,
+      primaryWidthM: 6.8,
+      primaryDepthM: 6.2,
       primaryWallHeightM: 5.4,
       foundationSkirtDepthM: 2.4,
       defaultConditionGrade: 'prosperous_dressed_stone',
     },
     sculptVolume(grid) {
-      // L-shaped grounded foundation skirt iy = 0..9 (-2.40m .. 0.00m) + terrace deck
-      grid.fillSteppedBox(3, 0, 3, 34, 9, 20, 0xcbd5e1, CHANNEL_PRIMARY); // Rear main nave foundation
-      grid.fillSteppedBox(20, 0, 18, 34, 9, 32, 0xcbd5e1, CHANNEL_PRIMARY); // East forward L-wing foundation
-      grid.fillSteppedBox(3, 0, 20, 20, 9, 31, 0x94a3b8, CHANNEL_PRIMARY); // West vine veranda terrace plinth
-      grid.fillSteppedBox(4, 9, 4, 33, 10, 31, 0xf1f5f9, CHANNEL_PRIMARY);
+      const cx = 29;
+      const cz = 27;
 
-      // Rear main hall 2-story moonstone & heartwood walls (iy = 10..28) with 6-voxel (1.44m) clear doorway at ix=10..15, iz=19..20
-      grid.fillSteppedBox(4, 10, 4, 33, 28, 5, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(4, 10, 5, 5, 28, 19, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(32, 10, 5, 33, 28, 31, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(4, 10, 19, 9, 28, 20, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(16, 10, 19, 21, 28, 20, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(9, 20, 19, 16, 28, 20, 0xe2e8f0, CHANNEL_PRIMARY); // Doorway lintel above 2.4m opening
+      // L1: L-shaped submerged foundation skirt (-2.40m..0.00m -> vy 0..19) + vine-veranda terrace plinth
+      grid.fillSteppedBox(cx - 23, 0, cz - 21, cx + 23, 19, cz + 4, P.fluoriteBase, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx + 4, 0, cz + 4, cx + 23, 19, cz + 22, P.fluoriteBase, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx - 21, 0, cz + 4, cx + 4, 19, cz + 19, P.fluoriteQuoin, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx - 24, 18, cz - 22, cx + 24, 20, cz + 23, P.fluoriteMid, CHANNEL_PRIMARY);
 
-      // East forward L-wing walls (iy = 10..26)
-      grid.fillSteppedBox(21, 10, 20, 22, 26, 31, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(21, 10, 30, 33, 26, 31, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(25, 14, 31, 29, 19, 31, 0xa7f3d0, CHANNEL_ACCENT);
-      grid.fillSteppedBox(4, 21, 4, 33, 22, 20, 0x735438, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(21, 20, 20, 33, 21, 31, 0x735438, CHANNEL_PRIMARY);
+      // L2: Rear 2-story herb-tea nave (vy = 21..46) + tie-slab vy = 47
+      grid.hollowBox(cx - 21, 21, cz - 19, cx + 21, 46, cz + 2, 2, P.fluoriteLight, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx - 21, 47, cz - 19, cx + 21, 47, cz + 2, P.heartwoodMid, CHANNEL_PRIMARY);
+      grid.hollowBox(cx - 22, 34, cz - 20, cx + 22, 35, cz + 3, 1, P.heartwoodMid, CHANNEL_PRIMARY);
 
-      // West open tea veranda living heartwood vine arches & orchid blossoms
-      grid.fillSteppedBox(4, 10, 29, 5, 20, 30, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(12, 10, 29, 13, 20, 30, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(4, 19, 20, 21, 20, 30, 0x2d6a4f, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(7, 20, 30, 10, 20, 30, 0xe9d5ff, CHANNEL_ACCENT);
-      grid.fillSteppedBox(15, 20, 30, 18, 20, 30, 0xc084fc, CHANNEL_ACCENT);
+      // East forward L-wing tasting parlor (x: cx+5..cx+21, z: cz+2..cz+20, vy = 21..43) + tie-slab vy = 44
+      grid.hollowBox(cx + 5, 21, cz + 2, cx + 21, 43, cz + 20, 2, P.fluoriteMid, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx + 5, 44, cz + 2, cx + 21, 44, cz + 20, P.heartwoodMid, CHANNEL_PRIMARY);
+      grid.clearBox(cx + 8, 21, cz, cx + 18, 40, cz + 4);
 
-      // Intersecting L-wing verdigris scale-tile double-curved roofs
-      grid.sculptElvenDoubleCurveRoof(2, 35, 2, 22, 28, 'x', 0x2a9d8f, 0x52b788);
-      grid.sculptElvenDoubleCurveRoof(19, 35, 18, 33, 26, 'z', 0x1f7a6e, 0x64dfdf);
+      // Root buttresses
+      for (const bx of [cx - 13, cx + 13]) {
+        stampElvenRootButtress(grid, bx, cz - 19, 0, -1, 21, 44);
+      }
+      for (const bz of [cz - 10, cz + 11]) {
+        stampElvenRootButtress(grid, cx + 21, bz, 1, 0, 21, 42);
+      }
+      stampElvenRootButtress(grid, cx + 13, cz + 20, 0, 1, 21, 42);
+
+      // L3: Open west vine-trellis tea veranda (x: cx-20..cx+3, z: cz+4..cz+18) + low heartwood tea table
+      for (const px of [cx - 20, cx - 10, cx]) {
+        grid.fillSteppedBox(px, 21, cz + 17, px + 1, 34, cz + 18, P.heartwoodMid, CHANNEL_PRIMARY);
+      }
+      grid.fillSteppedBox(cx - 21, 34, cz + 3, cx + 4, 35, cz + 19, P.canopyMid, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx - 17, 35, cz + 18, cx - 12, 36, cz + 19, P.orchidPale, CHANNEL_ACCENT);
+      grid.fillSteppedBox(cx - 7, 35, cz + 18, cx - 2, 36, cz + 19, P.orchidMid, CHANNEL_ACCENT);
+      grid.fillSteppedBox(cx - 16, 21, cz + 10, cx - 11, 23, cz + 14, P.heartwoodWarm, CHANNEL_PRIMARY);
+      grid.setVoxel(cx - 13, 24, cz + 12, P.dewGlow, CHANNEL_ACCENT);
+
+      // L4: True 2-voxel-deep `sculptRecessedWindow` glowing windows
+      grid.recessedWindow({
+        axis: 'z',
+        sign: 1,
+        wallCoord: cz + 20,
+        uCenter: cx + 13,
+        yBottom: 27,
+        width: 5,
+        height: 6,
+        frameColor: P.heartwoodMid,
+        glassColor: P.dewGlow,
+        shutterColor: P.canopyMid,
+      });
+      for (const wx of [cx - 10, cx + 6]) {
+        grid.recessedWindow({
+          axis: 'z',
+          sign: -1,
+          wallCoord: cz - 19,
+          uCenter: wx,
+          yBottom: 27,
+          width: 5,
+          height: 6,
+          frameColor: P.heartwoodMid,
+          glassColor: P.moonlightPale,
+          shutterColor: P.canopyLeaf,
+        });
+      }
+      grid.recessedWindow({
+        axis: 'x',
+        sign: 1,
+        wallCoord: cx + 21,
+        uCenter: cz + 11,
+        yBottom: 27,
+        width: 5,
+        height: 6,
+        frameColor: P.heartwoodMid,
+        glassColor: P.dewGlow,
+        shutterColor: P.canopyMid,
+      });
+
+      // L5: Unobstructed 1.80m x 2.40m veranda doorway (15 voxels: cx-15..cx-1, vy=21..40)
+      grid.clearBox(cx - 15, 21, cz - 1, cx - 1, 40, cz + 5);
+
+      // L6: Intersecting cross-gable mossy verdigris roofs (`sculptPitchedGableRoof`, `overhang: 1`) + chimney
+      grid.pitchedRoof({
+        x0: cx - 21,
+        x1: cx + 21,
+        yBase: 48,
+        z0: cz - 19,
+        z1: cz + 2,
+        overhang: 1,
+        pitchSlope: 0.58,
+        ridgeAlongZ: false,
+        shinglePrimary: P.verdigrisTile,
+        shingleSecondary: P.verdigrisTile,
+        trimColor: P.heartwoodMid,
+        gableFillColor: P.fluoriteLight,
+      });
+      grid.pitchedRoof({
+        x0: cx + 5,
+        x1: cx + 21,
+        yBase: 45,
+        z0: cz + 2,
+        z1: cz + 20,
+        overhang: 1,
+        pitchSlope: 0.60,
+        ridgeAlongZ: true,
+        shinglePrimary: P.verdigrisDark,
+        shingleSecondary: P.verdigrisDark,
+        trimColor: P.heartwoodMid,
+        gableFillColor: P.fluoriteMid,
+      });
+      grid.fillSteppedBox(cx - 15, 47, cz - 16, cx - 10, 66, cz - 11, P.fluoriteQuoin, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx - 16, 66, cz - 17, cx - 9, 67, cz - 10, P.verdigrisDark, CHANNEL_PRIMARY);
+
+      // L7..L10: Jade-teapot hanging signboard & moonstone sconces
+      grid.fillSteppedBox(cx + 5, 38, cz + 21, cx + 5, 38, cz + 25, P.heartwoodDark, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx + 5, 34, cz + 23, cx + 5, 37, cz + 25, P.dewGlow, CHANNEL_ACCENT);
+      stampMoonLanternSconce(grid, cx - 20, 31, cz + 18, 0, 1);
+      stampMoonLanternSconce(grid, cx + 8, 32, cz + 20, 0, 1);
+      grid.setSteppedPrimitives(54);
     },
   },
 
   // =========================================================================
-  // 2. INTERIOR FURNISHINGS (2x PlaceableInteriorFurnishingBase, bounds.min.y = 0)
+  // 2. INTERIOR FURNISHINGS (2x PlaceableInteriorFurnishingBase, 0.028-0.032m, 900..4,200v)
   // =========================================================================
   {
     id: 'c3_eb_furn_vine_inlaid_silk_display_rack',
@@ -430,9 +666,9 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
     baseClass: 'PlaceableInteriorFurnishingBase',
     tags: ['cultures', 'concord_emerald_bough', 'furnishing', 'display_shelf', 'brocade'],
     originY: 0,
-    gridDims: [24, 32, 12],
+    gridDims: [44, 58, 22],
     emissiveHex: 0xe9d5ff,
-    bounds: makeBounds([24, 32, 12], 0.06, 0),
+    bounds: makeBounds([44, 58, 22], 0.032, 0),
     colliders: [
       makeAabbCollider('col_c3_eb_silk_rack_body', 'c3_eb_furn_vine_inlaid_silk_display_rack', 0, -0.72, 0, -0.36, 0.72, 1.92, 0.36, false, 'display_shelf_body'),
     ],
@@ -442,13 +678,13 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
     budget: makeBudget({
       category: 'furnishing',
       maxPrimitives: 96,
-      declaredPrimitives: 52,
+      declaredPrimitives: 30,
       maxVertices: 4800,
-      declaredVertices: 2400,
+      declaredVertices: 3036,
       maxDrawCalls: 2,
       declaredDrawCalls: 2,
       sharedMaterialKeys: ['voxel_eb_furnishing_wood_shared', 'voxel_eb_brocade_accent_shared'],
-      voxelSizeMeters: 0.06,
+      voxelSizeMeters: 0.032,
     }),
     iconRecipe: makeIconRecipe(
       'c3_eb_furn_vine_inlaid_silk_display_rack',
@@ -489,28 +725,42 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
       footprintW: 2,
       footprintD: 1,
       heightM: 1.92,
-      voxelSize: 0.06,
+      voxelSize: 0.032,
       purchaseCostGp: 38,
       requiresFrontAccessClearance: true,
       contributionSpec: { comfortScoreDelta: 4, displaySlotCapacity: 8, storageSlotCapacity: 2, customerSeatCapacity: 0, lightRadiusM: 0 },
       voxelPalette: { primaryHex: 0x5c422c, secondaryHex: 0x2a9d8f, accentHex: 0xd8e2dc, emissiveHex: 0xe9d5ff },
     },
     sculptVolume(grid) {
-      // Grounded bentwood sleigh feet & bottom shelf deck at y = 0..2
-      grid.fillMirroredX(2, 0, 2, 4, 2, 9, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(3, 2, 3, 20, 3, 8, 0x735438, CHANNEL_PRIMARY);
-      // Uprights with living vine inlay & top floral arch crest
-      grid.fillMirroredX(3, 3, 5, 4, 28, 6, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillMirroredX(3, 8, 4, 3, 24, 4, 0x40916c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(3, 27, 5, 20, 29, 6, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(7, 29, 5, 16, 31, 6, 0x2d6a4f, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(10, 30, 5, 13, 31, 6, 0xe9d5ff, CHANNEL_ACCENT);
-      // Silver-inlaid crossbar & draped emerald-and-silver silk brocade bolts
-      grid.fillSteppedBox(5, 24, 5, 18, 25, 6, 0xcbd5e1, CHANNEL_ACCENT);
-      grid.fillSteppedBox(6, 9, 4, 10, 24, 7, 0x2a9d8f, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(7, 10, 4, 9, 23, 7, 0xd8e2dc, CHANNEL_ACCENT);
-      grid.fillSteppedBox(13, 11, 4, 17, 24, 7, 0x4c1d95, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(14, 12, 4, 16, 23, 7, 0xe9d5ff, CHANNEL_ACCENT);
+      // Carved bentwood sleigh feet, lower slatted shoe/bolt shelf & diagonal vine braces (vy = 0..8)
+      grid.fillMirroredX(3, 0, 3, 6, 3, 18, P.heartwoodDark, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(5, 3, 5, 38, 5, 16, P.heartwoodWarm, CHANNEL_PRIMARY);
+      for (let i = 0; i < 6; i += 1) {
+        grid.fillMirroredX(5 + i, 5 + i, 10, 6 + i, 6 + i, 11, P.heartwoodMid, CHANNEL_PRIMARY);
+      }
+
+      // Rolled silk bolt basket & folded brocade stacks resting on lower shelf
+      grid.fillSteppedBox(10, 6, 7, 18, 9, 14, P.canopyMid, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(25, 6, 7, 33, 8, 14, P.orchidMid, CHANNEL_ACCENT);
+
+      // Twin living-heartwood uprights inlaid with climbing emerald vine tendrils (vy = 4..50)
+      grid.fillMirroredX(4, 4, 9, 6, 50, 12, P.heartwoodMid, CHANNEL_PRIMARY);
+      for (let y = 10; y <= 44; y += 6) {
+        grid.fillMirroredX(3, y, 10, 3, y + 3, 11, P.canopyLeaf, CHANNEL_PRIMARY);
+      }
+
+      // Arched floral heartwood crown & moonlight orchid blossom crest (vy = 49..56)
+      grid.fillSteppedBox(4, 50, 9, 39, 52, 12, P.heartwoodMid, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(11, 52, 9, 32, 54, 12, P.canopyMid, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(18, 54, 9, 25, 56, 12, P.orchidPale, CHANNEL_ACCENT);
+
+      // Veinsilver hanging rod (vy = 45..46) + 4 vertical 1-voxel-thin draped silk brocade panels (`thinQuad`)
+      grid.fillSteppedBox(6, 45, 9, 37, 46, 12, P.fluoriteMid, CHANNEL_ACCENT);
+      grid.thinQuad([9, 15, 12], [16, 15, 12], [9, 45, 12], [16, 45, 12], P.verdigrisTile, CHANNEL_PRIMARY, 1);
+      grid.thinQuad([9, 14, 9], [16, 14, 9], [9, 45, 9], [16, 45, 9], P.silverBrocade, CHANNEL_ACCENT, 1);
+      grid.thinQuad([19, 17, 12], [25, 17, 12], [19, 45, 12], [25, 45, 12], P.orchidDeep, CHANNEL_PRIMARY, 1);
+      grid.thinQuad([28, 15, 12], [35, 15, 12], [28, 45, 12], [35, 45, 12], P.orchidPale, CHANNEL_ACCENT, 1);
+      grid.setSteppedPrimitives(30);
     },
   },
 
@@ -523,9 +773,9 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
     baseClass: 'PlaceableInteriorFurnishingBase',
     tags: ['cultures', 'concord_emerald_bough', 'furnishing', 'lighting', 'moonstone_lamp'],
     originY: 0,
-    gridDims: [12, 32, 12],
+    gridDims: [24, 60, 24],
     emissiveHex: 0xbae6fd,
-    bounds: makeBounds([12, 32, 12], 0.055, 0),
+    bounds: makeBounds([24, 60, 24], 0.028, 0),
     colliders: [
       makeAabbCollider('col_c3_eb_lamp_stand', 'c3_eb_furn_moonstone_lotus_hanging_lamp', 0, -0.33, 0, -0.33, 0.33, 1.76, 0.33, false, 'standing_lamp_body'),
     ],
@@ -535,13 +785,13 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
     budget: makeBudget({
       category: 'furnishing',
       maxPrimitives: 96,
-      declaredPrimitives: 44,
+      declaredPrimitives: 24,
       maxVertices: 4800,
-      declaredVertices: 2000,
+      declaredVertices: 1384,
       maxDrawCalls: 2,
-      declaredDrawCalls: 2,
+      declaredDrawCalls: 1,
       sharedMaterialKeys: ['voxel_eb_furnishing_wood_shared', 'voxel_eb_moonlight_accent_shared'],
-      voxelSizeMeters: 0.055,
+      voxelSizeMeters: 0.028,
     }),
     iconRecipe: makeIconRecipe(
       'c3_eb_furn_moonstone_lotus_hanging_lamp',
@@ -582,31 +832,43 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
       footprintW: 1,
       footprintD: 1,
       heightM: 1.76,
-      voxelSize: 0.055,
+      voxelSize: 0.028,
       purchaseCostGp: 32,
       requiresFrontAccessClearance: false,
       contributionSpec: { comfortScoreDelta: 5, displaySlotCapacity: 0, storageSlotCapacity: 0, customerSeatCapacity: 0, lightRadiusM: 6.8 },
       voxelPalette: { primaryHex: 0x5c422c, secondaryHex: 0xf1f5f9, accentHex: 0x52b788, emissiveHex: 0xbae6fd },
     },
     sculptVolume(grid) {
-      // Root-flared moonstone & heartwood base grounded at y = 0..3
-      grid.fillSteppedBox(3, 0, 3, 8, 1, 8, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(4, 1, 4, 7, 3, 7, 0x5c422c, CHANNEL_PRIMARY);
-      // Curved living stem rising along back (-Z) and arching forward (+Z)
-      grid.fillSteppedBox(5, 3, 3, 6, 22, 4, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(5, 8, 5, 6, 19, 5, 0x40916c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(5, 22, 4, 6, 29, 6, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(5, 29, 6, 6, 31, 9, 0x5c422c, CHANNEL_PRIMARY);
-      // Hanging silver chain & moon-white fluorite lotus petal shade + glowing core
-      grid.fillSteppedBox(5, 26, 8, 6, 29, 9, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(3, 23, 6, 8, 26, 11, 0xf8fafc, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(4, 19, 7, 7, 23, 10, 0xbae6fd, CHANNEL_ACCENT);
-      grid.fillSteppedBox(5, 17, 8, 6, 19, 9, 0xe9d5ff, CHANNEL_ACCENT);
+      const cx = 12;
+      const cz = 12;
+
+      // Root-flared moonstone & carved heartwood pedestal grounded at vy = 0..7
+      grid.fillSteppedBox(cx - 7, 0, cz - 7, cx + 6, 2, cz + 6, P.fluoriteMid, CHANNEL_PRIMARY);
+      grid.clearBox(cx - 7, 0, cz - 7, cx - 6, 2, cz - 6);
+      grid.clearBox(cx + 5, 0, cz - 7, cx + 6, 2, cz - 6);
+      grid.clearBox(cx - 7, 0, cz + 5, cx - 6, 2, cz + 6);
+      grid.clearBox(cx + 5, 0, cz + 5, cx + 6, 2, cz + 6);
+      grid.fillSteppedBox(cx - 4, 3, cz - 5, cx + 3, 7, cz + 3, P.heartwoodMid, CHANNEL_PRIMARY);
+
+      // Graceful S-curved living heartwood stem arching back (-Z) then sweeping forward (+Z, vy = 8..57)
+      grid.fillSteppedBox(cx - 2, 8, cz - 5, cx + 1, 38, cz - 2, P.heartwoodMid, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx - 1, 14, cz - 1, cx, 34, cz - 1, P.canopyLeaf, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx - 2, 38, cz - 4, cx + 1, 50, cz + 1, P.heartwoodMid, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx - 2, 50, cz, cx + 1, 56, cz + 7, P.heartwoodWarm, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx - 1, 55, cz + 5, cx, 58, cz + 8, P.canopyMid, CHANNEL_PRIMARY);
+
+      // Veinsilver suspension chain + scalloped moon-white fluorite lotus shade & glowing dew-crystal core
+      grid.fillSteppedBox(cx - 1, 47, cz + 6, cx, 55, cz + 7, P.fluoriteBright, CHANNEL_PRIMARY);
+      grid.hollowBox(cx - 5, 41, cz + 2, cx + 4, 45, cz + 10, 1, P.fluoriteBright, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx - 5, 45, cz + 2, cx + 4, 47, cz + 10, P.fluoriteLight, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx - 3, 37, cz + 4, cx + 2, 45, cz + 8, P.moonlightPale, CHANNEL_ACCENT);
+      grid.fillSteppedBox(cx - 1, 34, cz + 5, cx, 37, cz + 7, P.orchidPale, CHANNEL_ACCENT);
+      grid.setSteppedPrimitives(24);
     },
   },
 
   // =========================================================================
-  // 3. CULTURAL GARMENTS (2x IsekaiRelicAndGuildArtifactBase, category = 'garment')
+  // 3. CULTURAL GARMENTS (2x IsekaiRelicAndGuildArtifactBase, 0.020-0.024m, 650..2,400v)
   // =========================================================================
   {
     id: 'c3_eb_garment_silverleaf_evening_mantle',
@@ -617,22 +879,22 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
     tags: ['cultures', 'concord_emerald_bough', 'garment', 'cloak_backpiece', 'silverleaf_mantle'],
     originY: 0,
-    gridDims: [18, 30, 10],
+    gridDims: [28, 42, 16],
     emissiveHex: 0xe2e8f0,
-    bounds: makeBounds([18, 30, 10], 0.045, 0),
+    bounds: makeBounds([28, 42, 16], 0.026, 0),
     colliders: [
-      makeAabbCollider('col_c3_eb_mantle_drape', 'c3_eb_garment_silverleaf_evening_mantle', 0, -0.405, 0, -0.225, 0.405, 1.35, 0.225, true, 'garment_bounds'),
+      makeAabbCollider('col_c3_eb_mantle_drape', 'c3_eb_garment_silverleaf_evening_mantle', 0, -0.364, 0, -0.208, 0.364, 1.092, 0.208, true, 'garment_bounds'),
     ],
     budget: makeBudget({
       category: 'garment',
       maxPrimitives: 84,
-      declaredPrimitives: 42,
+      declaredPrimitives: 18,
       maxVertices: 4200,
-      declaredVertices: 2100,
+      declaredVertices: 1312,
       maxDrawCalls: 2,
       declaredDrawCalls: 2,
       sharedMaterialKeys: ['voxel_eb_brocade_cloth_shared', 'voxel_eb_silver_trim_shared'],
-      voxelSizeMeters: 0.045,
+      voxelSizeMeters: 0.026,
     }),
     iconRecipe: makeIconRecipe(
       'c3_eb_garment_silverleaf_evening_mantle',
@@ -688,16 +950,24 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
       },
     },
     sculptVolume(grid) {
-      // Swallowtail leaf-tip hem touching y = 0..4
-      grid.fillMirroredX(3, 0, 2, 6, 4, 3, 0xd8e2dc, CHANNEL_ACCENT);
-      // Flowing emerald brocade drape (y = 4..24) with silver-vein center embroidery
-      grid.fillSteppedBox(3, 4, 2, 14, 24, 4, 0x2d6a4f, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(8, 5, 2, 9, 23, 2, 0xe2e8f0, CHANNEL_ACCENT);
-      grid.fillMirroredX(3, 4, 2, 3, 23, 3, 0x95d5b2, CHANNEL_ACCENT);
-      // Draped shoulder capelet & mithril leaf clasps (y = 23..29)
-      grid.fillSteppedBox(2, 23, 2, 15, 28, 7, 0x1b4332, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(4, 28, 3, 13, 29, 6, 0x40916c, CHANNEL_PRIMARY);
-      grid.fillMirroredX(4, 26, 7, 5, 28, 8, 0xf8fafc, CHANNEL_ACCENT);
+      const cx = 14;
+
+      // 1-voxel-thin (`sculptThinMembrane` via `thinQuad`, `thickness: 1`) swallowtail emerald mantle panels grounded at vy = 0
+      grid.thinQuad([4, 0, 4], [12, 5, 4], [5, 33, 4], [13, 33, 4], P.canopyMid, CHANNEL_PRIMARY, 1);
+      grid.thinQuad([16, 5, 4], [23, 0, 4], [15, 33, 4], [22, 33, 4], P.canopyMid, CHANNEL_PRIMARY, 1);
+      grid.thinQuad([12, 5, 4], [16, 5, 4], [12, 33, 4], [16, 33, 4], P.canopyLeaf, CHANNEL_PRIMARY, 1);
+
+      // Crisp 1-voxel silverleaf hem border & central moonwoven leaf-vein spine
+      grid.fillMirroredX(4, 0, 4, 7, 2, 4, P.silverBrocade, CHANNEL_ACCENT);
+      grid.fillSteppedBox(cx - 1, 6, 3, cx, 32, 4, P.fluoriteMid, CHANNEL_ACCENT);
+
+      // Draped dark-canopy shoulder capelet & twin faceted veinsilver leaf clasps (vy = 32..40)
+      grid.hollowBox(4, 32, 4, 23, 38, 12, 2, P.canopyDeep, CHANNEL_PRIMARY);
+      grid.clearBox(9, 32, 9, 18, 38, 13);
+      grid.hollowBox(7, 38, 5, 20, 40, 11, 2, P.canopyLeaf, CHANNEL_PRIMARY);
+      grid.clearBox(10, 38, 8, 17, 40, 12);
+      grid.fillMirroredX(6, 35, 12, 8, 37, 13, P.fluoriteBright, CHANNEL_ACCENT);
+      grid.setSteppedPrimitives(18);
     },
   },
 
@@ -710,22 +980,22 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
     tags: ['cultures', 'concord_emerald_bough', 'garment', 'headwear_hat', 'mithril_diadem'],
     originY: 0,
-    gridDims: [16, 12, 14],
+    gridDims: [22, 18, 20],
     emissiveHex: 0xc084fc,
-    bounds: makeBounds([16, 12, 14], 0.02, 0),
+    bounds: makeBounds([22, 18, 20], 0.020, 0),
     colliders: [
-      makeAabbCollider('col_c3_eb_diadem_crown', 'c3_eb_garment_antler_blossom_diadem', 0, -0.16, 0, -0.14, 0.16, 0.24, 0.14, true, 'headwear_bounds'),
+      makeAabbCollider('col_c3_eb_diadem_crown', 'c3_eb_garment_antler_blossom_diadem', 0, -0.22, 0, -0.20, 0.22, 0.36, 0.20, true, 'headwear_bounds'),
     ],
     budget: makeBudget({
       category: 'garment',
       maxPrimitives: 84,
-      declaredPrimitives: 38,
+      declaredPrimitives: 18,
       maxVertices: 4200,
-      declaredVertices: 1700,
+      declaredVertices: 1592,
       maxDrawCalls: 2,
       declaredDrawCalls: 2,
       sharedMaterialKeys: ['voxel_eb_silver_trim_shared', 'voxel_eb_moonlight_accent_shared'],
-      voxelSizeMeters: 0.02,
+      voxelSizeMeters: 0.020,
     }),
     iconRecipe: makeIconRecipe(
       'c3_eb_garment_antler_blossom_diadem',
@@ -779,23 +1049,28 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
       },
     },
     sculptVolume(grid) {
-      // Grounded mithril brow band sitting cleanly on y = 0..2
-      grid.fillSteppedBox(3, 0, 10, 12, 2, 11, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillMirroredX(2, 0, 3, 3, 2, 10, 0xcbd5e1, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(4, 0, 2, 11, 1, 3, 0xcbd5e1, CHANNEL_PRIMARY);
-      // Forehead emerald dew gem (+Z)
-      grid.fillSteppedBox(7, 1, 12, 8, 4, 12, 0x34d399, CHANNEL_ACCENT);
-      // Twin rising spirit-deer antler boughs & moonlight orchid blossoms
-      grid.fillMirroredX(2, 2, 8, 3, 7, 9, 0xf1f5f9, CHANNEL_PRIMARY);
-      grid.fillMirroredX(1, 6, 7, 2, 11, 8, 0xf8fafc, CHANNEL_PRIMARY);
-      grid.fillMirroredX(3, 7, 10, 4, 10, 11, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillMirroredX(2, 4, 9, 3, 6, 10, 0xc084fc, CHANNEL_ACCENT);
-      grid.fillMirroredX(0, 8, 7, 1, 10, 8, 0xe9d5ff, CHANNEL_ACCENT);
+      // Trailing 1-voxel-thin silk ribbons grounded at vy = 0..4 (`thinQuad`) + delicate veinsilver circlet ring (vy = 3..5)
+      grid.thinQuad([7, 0, 2], [9, 0, 2], [7, 4, 3], [9, 4, 3], P.orchidPale, CHANNEL_ACCENT, 1);
+      grid.thinQuad([12, 0, 2], [14, 0, 2], [12, 4, 3], [14, 4, 3], P.orchidPale, CHANNEL_ACCENT, 1);
+      grid.hollowBox(4, 3, 3, 17, 5, 16, 1, P.fluoriteMid, CHANNEL_PRIMARY);
+
+      // Forehead V-shaped silver filigree crest & faceted emerald dewdrop jewel (+Z)
+      grid.fillSteppedBox(9, 4, 16, 12, 8, 17, P.fluoriteBright, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(10, 5, 17, 11, 7, 18, P.dewEmerald, CHANNEL_ACCENT);
+
+      // Twin branching spirit-deer veinsilver antler boughs & blooming moonlight-orchid petals (vy = 6..16)
+      grid.fillMirroredX(3, 5, 11, 4, 11, 13, P.fluoriteLight, CHANNEL_PRIMARY);
+      grid.fillMirroredX(2, 10, 9, 3, 16, 11, P.fluoriteBright, CHANNEL_PRIMARY);
+      grid.fillMirroredX(4, 10, 13, 5, 14, 15, P.fluoriteMid, CHANNEL_PRIMARY);
+      grid.fillMirroredX(1, 13, 7, 2, 16, 9, P.fluoriteBright, CHANNEL_PRIMARY);
+      grid.fillMirroredX(3, 7, 13, 4, 9, 14, P.orchidMid, CHANNEL_ACCENT);
+      grid.fillMirroredX(1, 11, 10, 2, 13, 11, P.orchidPale, CHANNEL_ACCENT);
+      grid.setSteppedPrimitives(18);
     },
   },
 
   // =========================================================================
-  // 4. WEAPON & MUSICAL INSTRUMENT (2x IsekaiRelicAndGuildArtifactBase, category = 'weapon_tool')
+  // 4. WEAPON & MUSICAL INSTRUMENT (2x IsekaiRelicAndGuildArtifactBase, 0.015-0.016m, 800..2,600v)
   // =========================================================================
   {
     id: 'c3_eb_wep_moonbeam_twin_leafblade',
@@ -806,11 +1081,11 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
     tags: ['cultures', 'concord_emerald_bough', 'weapon_tool', 'leafblade', 'finesse_sword'],
     originY: 0,
-    gridDims: [8, 36, 6],
+    gridDims: [18, 66, 10],
     emissiveHex: 0x7dd3fc,
-    bounds: makeBounds([8, 36, 6], 0.03, 0),
+    bounds: makeBounds([18, 66, 10], 0.016, 0),
     colliders: [
-      makeAabbCollider('col_c3_eb_leafblade_box', 'c3_eb_wep_moonbeam_twin_leafblade', 0, -0.12, 0, -0.09, 0.12, 1.08, 0.09, true, 'weapon_clearance'),
+      makeAabbCollider('col_c3_eb_leafblade_box', 'c3_eb_wep_moonbeam_twin_leafblade', 0, -0.144, 0, -0.08, 0.144, 1.056, 0.08, true, 'weapon_clearance'),
     ],
     attachmentProfile: Object.freeze({
       primarySocket: 'grip.R',
@@ -819,20 +1094,20 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
       stowGrip: makeSocketTransform('belt.L', 'pelvis', -0.18, -0.05, 0.02, false),
       inheritScale: false,
       clearanceShapes: Object.freeze([
-        makeAabbCollider('col_c3_eb_leafblade_attach', 'c3_eb_wep_moonbeam_twin_leafblade', 0, -0.12, 0, -0.09, 0.12, 1.08, 0.09, true, 'weapon_clearance'),
+        makeAabbCollider('col_c3_eb_leafblade_attach', 'c3_eb_wep_moonbeam_twin_leafblade', 0, -0.144, 0, -0.08, 0.144, 1.056, 0.08, true, 'weapon_clearance'),
       ]),
       exclusiveChannels: Object.freeze(['HAND_R']),
     }),
     budget: makeBudget({
       category: 'weapon_tool',
       maxPrimitives: 64,
-      declaredPrimitives: 32,
+      declaredPrimitives: 14,
       maxVertices: 3000,
-      declaredVertices: 1500,
+      declaredVertices: 1028,
       maxDrawCalls: 2,
       declaredDrawCalls: 2,
       sharedMaterialKeys: ['voxel_eb_silver_trim_shared', 'voxel_eb_moonlight_accent_shared'],
-      voxelSizeMeters: 0.03,
+      voxelSizeMeters: 0.016,
     }),
     iconRecipe: makeIconRecipe(
       'c3_eb_wep_moonbeam_twin_leafblade',
@@ -858,19 +1133,36 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
       },
     },
     sculptVolume(grid) {
-      // Dewdrop emerald pommel at y = 0..1 & vine-wrapped heartwood grip (y = 2..7)
-      grid.fillSteppedBox(3, 0, 2, 4, 1, 3, 0x34d399, CHANNEL_ACCENT);
-      grid.fillSteppedBox(3, 2, 2, 4, 7, 3, 0x5c422c, CHANNEL_PRIMARY);
-      // Swept leaf-arch crossguard & knuckle bow (y = 7..10)
-      grid.fillSteppedBox(1, 7, 2, 6, 8, 3, 0x2a9d8f, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(1, 8, 2, 2, 10, 3, 0x52b788, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(5, 6, 2, 6, 7, 3, 0x52b788, CHANNEL_PRIMARY);
-      // Double-curved stepped silver leafblade with glowing moonbeam fuller vein (y = 8..35)
-      grid.fillSteppedBox(3, 8, 2, 4, 16, 3, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(2, 16, 2, 4, 24, 3, 0xf1f5f9, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(3, 24, 2, 5, 31, 3, 0xf8fafc, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(4, 31, 2, 4, 35, 3, 0xf8fafc, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(3, 10, 2, 3, 30, 3, 0x7dd3fc, CHANNEL_ACCENT);
+      const cx = 9;
+      const cz = 5;
+
+      // Dewdrop emerald pommel grounded at vy = 0..3 & vine-wrapped heartwood grip (vy = 4..14)
+      grid.fillSteppedBox(cx - 1, 0, cz - 1, cx + 1, 2, cz + 1, P.dewEmerald, CHANNEL_ACCENT);
+      grid.fillSteppedBox(cx - 1, 3, cz - 1, cx + 1, 14, cz + 1, P.heartwoodMid, CHANNEL_PRIMARY);
+      for (const gy of [5, 9, 12]) {
+        grid.fillSteppedBox(cx - 2, gy, cz - 1, cx + 2, gy, cz + 1, P.canopyLeaf, CHANNEL_PRIMARY);
+      }
+
+      // Swept verdigris-and-silver leaf-arch crossguard & knuckle-bow (vy = 4..18)
+      grid.fillSteppedBox(cx - 6, 14, cz - 1, cx + 6, 16, cz + 1, P.verdigrisTile, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx - 7, 16, cz - 1, cx - 5, 19, cz + 1, P.canopySprout, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx + 4, 4, cz, cx + 6, 14, cz, P.canopySprout, CHANNEL_PRIMARY);
+      grid.clearBox(cx + 2, 5, cz - 1, cx + 4, 13, cz + 1);
+
+      // True V2 `sculptTaperedBlade` leafblade (vy = 16..64) with diamond spine, 1-vox silver edges & glowing fuller
+      grid.taperedBlade({
+        cx,
+        cz,
+        yStart: 16,
+        yTip: 64,
+        baseHalfW: 3,
+        edgeColor: P.fluoriteBright,
+        coreColor: P.fluoriteQuoin,
+        fullerColor: P.moonlightBlue,
+        channel: CHANNEL_PRIMARY,
+      });
+      grid.fillSteppedBox(cx, 19, cz - 1, cx, 52, cz + 1, P.moonlightBlue, CHANNEL_ACCENT);
+      grid.setSteppedPrimitives(14);
     },
   },
 
@@ -883,11 +1175,11 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
     tags: ['cultures', 'concord_emerald_bough', 'weapon_tool', 'instrument', 'pan_flute'],
     originY: 0,
-    gridDims: [14, 14, 5],
+    gridDims: [24, 26, 12],
     emissiveHex: 0xa7f3d0,
-    bounds: makeBounds([14, 14, 5], 0.022, 0),
+    bounds: makeBounds([24, 26, 12], 0.015, 0),
     colliders: [
-      makeAabbCollider('col_c3_eb_pan_flute_box', 'c3_eb_inst_elderwood_pan_flute', 0, -0.154, 0, -0.055, 0.154, 0.308, 0.055, true, 'instrument_clearance'),
+      makeAabbCollider('col_c3_eb_pan_flute_box', 'c3_eb_inst_elderwood_pan_flute', 0, -0.18, 0, -0.09, 0.18, 0.39, 0.09, true, 'instrument_clearance'),
     ],
     attachmentProfile: Object.freeze({
       primarySocket: 'grip.L',
@@ -898,20 +1190,20 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
       stowGrip: makeSocketTransform('belt.R', 'pelvis', 0.17, -0.03, 0.03, false),
       inheritScale: false,
       clearanceShapes: Object.freeze([
-        makeAabbCollider('col_c3_eb_pan_flute_attach', 'c3_eb_inst_elderwood_pan_flute', 0, -0.154, 0, -0.055, 0.154, 0.308, 0.055, true, 'instrument_clearance'),
+        makeAabbCollider('col_c3_eb_pan_flute_attach', 'c3_eb_inst_elderwood_pan_flute', 0, -0.18, 0, -0.09, 0.18, 0.39, 0.09, true, 'instrument_clearance'),
       ]),
       exclusiveChannels: Object.freeze(['HAND_L', 'HAND_R']),
     }),
     budget: makeBudget({
       category: 'weapon_tool',
       maxPrimitives: 64,
-      declaredPrimitives: 30,
+      declaredPrimitives: 20,
       maxVertices: 3000,
-      declaredVertices: 1400,
+      declaredVertices: 1712,
       maxDrawCalls: 2,
       declaredDrawCalls: 2,
       sharedMaterialKeys: ['voxel_eb_furnishing_wood_shared', 'voxel_eb_silver_trim_shared'],
-      voxelSizeMeters: 0.022,
+      voxelSizeMeters: 0.015,
     }),
     iconRecipe: makeIconRecipe(
       'c3_eb_inst_elderwood_pan_flute',
@@ -937,23 +1229,30 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
       },
     },
     sculptVolume(grid) {
-      // Graduated row of stepped elderwood reed pipes grounded on longest bass pipe at y = 0..13
-      const pipeBottoms = [0, 1, 2, 3, 4, 5, 6, 7];
-      for (let i = 0; i < pipeBottoms.length; i += 1) {
-        const px = 2 + i;
-        const y0 = pipeBottoms[i];
-        const woodHex = i % 2 === 0 ? 0x855e3c : 0x6e492d;
-        grid.fillSteppedBox(px, y0, 2, px, 13, 2, woodHex, CHANNEL_PRIMARY);
+      // Carved moonstone & heartwood display cradle grounded at vy = 0..3
+      grid.fillSteppedBox(2, 0, 3, 21, 2, 8, P.heartwoodDark, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(3, 2, 4, 8, 5, 7, P.fluoriteMid, CHANNEL_ACCENT);
+
+      // 8 graduated elderwood reed pipes (2 voxels wide each, subtle slight curve in Z)
+      for (let i = 0; i < 8; i += 1) {
+        const px = 3 + i * 2;
+        const y0 = 2 + Math.floor(i * 1.4);
+        const zOff = (i === 0 || i === 7) ? 6 : 5;
+        const woodHex = i % 2 === 0 ? P.elderwoodLight : P.heartwoodWarm;
+        grid.fillSteppedBox(px, y0, zOff, px + 1, 24, zOff + 1, woodHex, CHANNEL_PRIMARY);
+        grid.setVoxel(px, 24, zOff, P.heartwoodDark, CHANNEL_PRIMARY);
       }
-      // Curved mithril cross-clasp band & emerald silk tassel
-      grid.fillSteppedBox(1, 8, 1, 10, 9, 3, 0xe2e8f0, CHANNEL_ACCENT);
-      grid.fillSteppedBox(1, 5, 1, 7, 6, 3, 0x2a9d8f, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(10, 4, 2, 11, 8, 2, 0x34d399, CHANNEL_ACCENT);
+
+      // Twin veinsilver leaf-filigree binding straps & hanging 1-voxel emerald silk tassel
+      grid.fillSteppedBox(2, 15, 4, 19, 17, 8, P.fluoriteBright, CHANNEL_ACCENT);
+      grid.fillSteppedBox(2, 10, 4, 14, 11, 8, P.verdigrisTile, CHANNEL_PRIMARY);
+      grid.thinQuad([19, 4, 6], [21, 4, 6], [19, 15, 6], [21, 15, 6], P.dewEmerald, CHANNEL_ACCENT, 1);
+      grid.setSteppedPrimitives(20);
     },
   },
 
   // =========================================================================
-  // 5. FOREST BANQUET DISHES & TABLEWARE (2x MonsterCulinaryIngredientAndDishBase, declaredDrawCalls: 1)
+  // 5. FOREST BANQUET DISHES & TABLEWARE (2x MonsterCulinaryIngredientAndDishBase, 1 DC, <= 2,200v)
   // =========================================================================
   {
     id: 'c3_eb_dish_chanterelle_blossom_clear_broth',
@@ -964,21 +1263,21 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
     baseClass: 'MonsterCulinaryIngredientAndDishBase',
     tags: ['cultures', 'concord_emerald_bough', 'dish_tableware', 'dish', 'clear_broth'],
     originY: 0,
-    gridDims: [12, 7, 12],
-    bounds: makeBounds([12, 7, 12], 0.025, 0),
+    gridDims: [22, 13, 22],
+    bounds: makeBounds([22, 13, 22], 0.015, 0),
     colliders: [
-      makeAabbCollider('col_c3_eb_broth_bowl', 'c3_eb_dish_chanterelle_blossom_clear_broth', 0, -0.15, 0, -0.15, 0.15, 0.175, 0.15, false, 'tableware_dish'),
+      makeAabbCollider('col_c3_eb_broth_bowl', 'c3_eb_dish_chanterelle_blossom_clear_broth', 0, -0.165, 0, -0.165, 0.165, 0.195, 0.165, false, 'tableware_dish'),
     ],
     budget: makeBudget({
       category: 'dish_tableware',
       maxPrimitives: 48,
-      declaredPrimitives: 24,
+      declaredPrimitives: 14,
       maxVertices: 2400,
-      declaredVertices: 1200,
+      declaredVertices: 1028,
       maxDrawCalls: 1,
       declaredDrawCalls: 1,
       sharedMaterialKeys: ['voxel_eb_tableware_dish_shared'],
-      voxelSizeMeters: 0.025,
+      voxelSizeMeters: 0.015,
     }),
     iconRecipe: makeIconRecipe(
       'c3_eb_dish_chanterelle_blossom_clear_broth',
@@ -1019,16 +1318,25 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
       defaultTastingLineZh: '金菌清甜与幽兰花香融于一碗，饮下后眉宇间魔素充盈舒畅。',
     },
     sculptVolume(grid) {
-      // Footed white-jade lotus bowl grounded at y = 0..5
-      grid.fillSteppedBox(4, 0, 4, 7, 1, 7, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(2, 1, 2, 9, 3, 9, 0xf8fafc, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(1, 3, 1, 10, 5, 10, 0xf1f5f9, CHANNEL_PRIMARY);
-      // Clear golden-emerald dew broth fill (y = 4) + chanterelle caps & violet orchid petals (y = 5..6)
-      grid.fillSteppedBox(2, 3, 2, 9, 4, 9, 0xa7f3d0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(3, 5, 4, 5, 5, 6, 0xf59e0b, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(6, 5, 6, 8, 5, 8, 0xfbbf24, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(6, 5, 3, 7, 6, 4, 0xc084fc, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(4, 5, 7, 5, 5, 8, 0x52b788, CHANNEL_PRIMARY);
+      const cx = 11;
+      const cz = 11;
+
+      // Carved emerald-leaf bentwood coaster & footed white-jade scalloped lotus bowl (vy = 0..9, 1 DC!)
+      grid.fillSteppedBox(cx - 8, 0, cz - 8, cx + 8, 0, cz + 8, P.canopyDeep, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx - 4, 1, cz - 4, cx + 4, 2, cz + 4, P.fluoriteMid, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx - 7, 3, cz - 7, cx + 7, 5, cz + 7, P.fluoriteBright, CHANNEL_PRIMARY);
+      grid.hollowBox(cx - 8, 6, cz - 8, cx + 8, 8, cz + 8, 1, P.fluoriteLight, CHANNEL_PRIMARY);
+
+      // Shimmering dew-emerald clear broth surface (vy = 6..7)
+      grid.fillSteppedBox(cx - 7, 6, cz - 7, cx + 7, 7, cz + 7, P.dewGlow, CHANNEL_PRIMARY);
+
+      // Sculpted golden chanterelle mushrooms, floating moon-orchid petals, herb leaf & white-jade spoon
+      grid.fillSteppedBox(cx - 4, 8, cz - 3, cx - 1, 9, cz, P.amberHoney, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx + 2, 8, cz + 1, cx + 5, 9, cz + 4, P.tartCrust, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx + 1, 8, cz - 5, cx + 4, 9, cz - 3, P.orchidMid, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx - 5, 8, cz + 3, cx - 2, 8, cz + 5, P.canopySprout, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx + 5, 8, cz - 2, cx + 9, 10, cz - 1, P.fluoriteBright, CHANNEL_PRIMARY);
+      grid.setSteppedPrimitives(14);
     },
   },
 
@@ -1041,21 +1349,21 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
     baseClass: 'MonsterCulinaryIngredientAndDishBase',
     tags: ['cultures', 'concord_emerald_bough', 'dish_tableware', 'dish', 'berry_tart'],
     originY: 0,
-    gridDims: [13, 6, 11],
-    bounds: makeBounds([13, 6, 11], 0.024, 0),
+    gridDims: [24, 11, 20],
+    bounds: makeBounds([24, 11, 20], 0.015, 0),
     colliders: [
-      makeAabbCollider('col_c3_eb_tart_platter', 'c3_eb_dish_honeyed_pinecone_berry_tart', 0, -0.156, 0, -0.132, 0.156, 0.144, 0.132, false, 'tableware_dish'),
+      makeAabbCollider('col_c3_eb_tart_platter', 'c3_eb_dish_honeyed_pinecone_berry_tart', 0, -0.18, 0, -0.15, 0.18, 0.165, 0.15, false, 'tableware_dish'),
     ],
     budget: makeBudget({
       category: 'dish_tableware',
       maxPrimitives: 48,
-      declaredPrimitives: 24,
+      declaredPrimitives: 16,
       maxVertices: 2400,
-      declaredVertices: 1200,
+      declaredVertices: 1148,
       maxDrawCalls: 1,
       declaredDrawCalls: 1,
       sharedMaterialKeys: ['voxel_eb_tableware_dish_shared'],
-      voxelSizeMeters: 0.024,
+      voxelSizeMeters: 0.015,
     }),
     iconRecipe: makeIconRecipe(
       'c3_eb_dish_honeyed_pinecone_berry_tart',
@@ -1097,22 +1405,38 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
       defaultTastingLineZh: '酥皮混着焙烤松子香与蓝莓酸甜果浆，配一杯林间热茶恰到好处。',
     },
     sculptVolume(grid) {
-      // Tapered leaf-shaped bentwood & emerald-glazed platter grounded at y = 0..1
-      grid.fillSteppedBox(2, 0, 2, 10, 1, 8, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(1, 1, 3, 11, 1, 7, 0x2d6a4f, CHANNEL_PRIMARY);
-      // Golden shortcrust tart shell (y = 2..3)
-      grid.fillSteppedBox(3, 2, 3, 9, 3, 7, 0xd97706, CHANNEL_PRIMARY);
-      // Wild blueberry filling, golden honey glaze & roasted ivory pine nuts + mint leaf (y = 4..5)
-      grid.fillSteppedBox(4, 3, 4, 8, 4, 6, 0x312e81, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(5, 4, 5, 7, 4, 5, 0xfbbf24, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(4, 4, 4, 4, 5, 4, 0xfef3c7, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(8, 4, 6, 8, 5, 6, 0xfef3c7, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(6, 5, 5, 6, 5, 5, 0x34d399, CHANNEL_PRIMARY);
+      const cx = 12;
+      const cz = 10;
+
+      // Tapered leaf-shaped bentwood & emerald-glazed tea platter grounded at vy = 0..2 (1 DC!)
+      grid.fillSteppedBox(cx - 8, 0, cz - 6, cx + 8, 1, cz + 6, P.heartwoodMid, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx - 9, 1, cz - 7, cx + 9, 1, cz + 7, P.canopyMid, CHANNEL_PRIMARY);
+      grid.hollowBox(cx - 9, 2, cz - 7, cx + 9, 2, cz + 7, 1, P.canopyMid, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx - 11, 1, cz - 1, cx - 9, 2, cz + 1, P.heartwoodDark, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx + 9, 1, cz - 2, cx + 10, 2, cz + 2, P.canopyLeaf, CHANNEL_PRIMARY);
+
+      // Fluted golden-baked shortcrust tart shell (vy = 2..5)
+      grid.fillSteppedBox(cx - 6, 2, cz - 5, cx + 6, 3, cz + 5, P.tartCrust, CHANNEL_PRIMARY);
+      grid.hollowBox(cx - 6, 4, cz - 5, cx + 6, 5, cz + 5, 1, P.amberHoney, CHANNEL_PRIMARY);
+
+      // Wild blueberry compote filling, honey glaze ribbons, roasted pine nuts & emerald mint sprig (vy = 4..8)
+      grid.fillSteppedBox(cx - 5, 4, cz - 4, cx + 5, 6, cz + 4, P.berryIndigo, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx - 4, 7, cz - 1, cx + 4, 7, cz, P.amberHoney, CHANNEL_PRIMARY);
+      for (const [px, pz] of [
+        [cx - 3, cz - 3],
+        [cx + 2, cz - 3],
+        [cx - 2, cz + 2],
+        [cx + 3, cz + 2],
+      ]) {
+        grid.fillSteppedBox(px, 7, pz, px + 1, 8, pz + 1, P.pineNutCream, CHANNEL_PRIMARY);
+      }
+      grid.fillSteppedBox(cx - 1, 8, cz - 1, cx + 1, 9, cz + 1, P.dewEmerald, CHANNEL_PRIMARY);
+      grid.setSteppedPrimitives(16);
     },
   },
 
   // =========================================================================
-  // 6. SACRED S-RANK RELIC & PLAIN SONGBIRD FAUNA (2 items, bounds.min.y = 0)
+  // 6. SACRED S-RANK RELIC (800..2,600v) & PLAIN SONGBIRD FAUNA (1,800..4,800v)
   // =========================================================================
   {
     id: 'c3_eb_relic_ancient_bough_seed_lantern',
@@ -1123,22 +1447,22 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
     tags: ['cultures', 'concord_emerald_bough', 'relic', 's_rank_plate', 'seed_lantern'],
     originY: 0,
-    gridDims: [10, 18, 10],
+    gridDims: [20, 32, 20],
     emissiveHex: 0x6ee7b7,
-    bounds: makeBounds([10, 18, 10], 0.03, 0),
+    bounds: makeBounds([20, 32, 20], 0.018, 0),
     colliders: [
-      makeAabbCollider('col_c3_eb_seed_lantern', 'c3_eb_relic_ancient_bough_seed_lantern', 0, -0.15, 0, -0.15, 0.15, 0.54, 0.15, false, 'sacred_relic_lantern'),
+      makeAabbCollider('col_c3_eb_seed_lantern', 'c3_eb_relic_ancient_bough_seed_lantern', 0, -0.18, 0, -0.18, 0.18, 0.576, 0.18, false, 'sacred_relic_lantern'),
     ],
     budget: makeBudget({
       category: 'relic',
       maxPrimitives: 72,
-      declaredPrimitives: 38,
+      declaredPrimitives: 20,
       maxVertices: 3600,
-      declaredVertices: 1800,
+      declaredVertices: 2248,
       maxDrawCalls: 2,
       declaredDrawCalls: 2,
       sharedMaterialKeys: ['voxel_eb_silver_trim_shared', 'voxel_eb_moonlight_accent_shared'],
-      voxelSizeMeters: 0.03,
+      voxelSizeMeters: 0.018,
     }),
     iconRecipe: makeIconRecipe(
       'c3_eb_relic_ancient_bough_seed_lantern',
@@ -1167,21 +1491,34 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
       },
     },
     sculptVolume(grid) {
-      // Mithril & heartwood root base grounded at y = 0..2
-      grid.fillSteppedBox(2, 0, 2, 7, 1, 7, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(3, 1, 3, 6, 3, 6, 0x5c422c, CHANNEL_PRIMARY);
-      // Four intertwined living-wood & mithril corner ribs (y = 3..12)
-      grid.fillMirroredX(2, 3, 2, 2, 12, 2, 0xcbd5e1, CHANNEL_PRIMARY);
-      grid.fillMirroredX(2, 3, 7, 2, 12, 7, 0x2d6a4f, CHANNEL_PRIMARY);
-      // Glowing emerald-gold Firstseed heart suspended on rooted calyx inside cage (y = 3..10)
-      grid.fillSteppedBox(4, 3, 4, 5, 5, 5, 0x40916c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(3, 5, 3, 6, 9, 6, 0x6ee7b7, CHANNEL_ACCENT);
-      grid.fillSteppedBox(4, 7, 4, 5, 10, 5, 0xfef08a, CHANNEL_ACCENT);
-      // Verdigris scale-leaf lantern crown & top mithril bail handle (y = 12..17)
-      grid.fillSteppedBox(2, 12, 2, 7, 13, 7, 0x2a9d8f, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(3, 13, 3, 6, 15, 6, 0x1f7a6e, CHANNEL_PRIMARY);
-      grid.fillMirroredX(3, 15, 4, 3, 17, 5, 0xf8fafc, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(4, 17, 4, 5, 17, 5, 0xf8fafc, CHANNEL_PRIMARY);
+      const cx = 10;
+      const cz = 10;
+
+      // Intertwined veinsilver & heartwood root pedestal grounded at vy = 0..5
+      grid.fillSteppedBox(cx - 7, 0, cz - 7, cx + 6, 2, cz + 6, P.fluoriteMid, CHANNEL_PRIMARY);
+      grid.clearBox(cx - 7, 0, cz - 7, cx - 6, 2, cz - 6);
+      grid.clearBox(cx + 5, 0, cz - 7, cx + 6, 2, cz - 6);
+      grid.clearBox(cx - 7, 0, cz + 5, cx - 6, 2, cz + 6);
+      grid.clearBox(cx + 5, 0, cz + 5, cx + 6, 2, cz + 6);
+      grid.fillSteppedBox(cx - 6, 3, cz - 6, cx + 5, 5, cz + 5, P.heartwoodMid, CHANNEL_PRIMARY);
+
+      // Four arched living-wood & veinsilver lantern ribs (vy = 6..21)
+      grid.hollowBox(4, 13, 4, 15, 14, 15, 1, P.fluoriteBright, CHANNEL_PRIMARY);
+      grid.fillMirroredX(4, 6, 4, 5, 21, 5, P.fluoriteLight, CHANNEL_PRIMARY);
+      grid.fillMirroredX(4, 6, 14, 5, 21, 15, P.canopyMid, CHANNEL_PRIMARY);
+
+      // Rooted emerald calyx cradling the radiant Firstseed crystal core (vy = 6..18)
+      grid.fillSteppedBox(cx - 2, 6, cz - 2, cx + 1, 9, cz + 1, P.canopyLeaf, CHANNEL_PRIMARY);
+      grid.ellipsoid(cx - 0.5, 13, cz - 0.5, 3.2, 4.5, 3.2, (_x, y) =>
+        (y >= 14 ? P.sunCore : P.dewGlow),
+      CHANNEL_ACCENT);
+
+      // Mossy verdigris scale-leaf pagoda crown & veinsilver bail handle ring (vy = 21..30)
+      grid.fillSteppedBox(cx - 7, 21, cz - 7, cx + 6, 22, cz + 6, P.verdigrisTile, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx - 5, 23, cz - 5, cx + 4, 25, cz + 4, P.verdigrisDark, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(cx - 2, 26, cz - 2, cx + 1, 27, cz + 1, P.orchidMid, CHANNEL_ACCENT);
+      grid.hollowBox(cx - 3, 27, cz - 1, cx + 2, 30, cz, 1, P.fluoriteBright, CHANNEL_PRIMARY);
+      grid.setSteppedPrimitives(20);
     },
   },
 
@@ -1194,22 +1531,22 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
     baseClass: 'NaturalFaunaSizeTierArchetypeBase',
     tags: ['cultures', 'concord_emerald_bough', 'fauna', 'tiny_critter', 'arboreal_avian', 'songbird'],
     originY: 0,
-    gridDims: [8, 10, 10],
+    gridDims: [24, 28, 30],
     emissiveHex: 0xf8fafc,
-    bounds: makeBounds([8, 10, 10], 0.02, 0),
+    bounds: makeBounds([24, 28, 30], 0.014, 0),
     colliders: [
-      makeAabbCollider('col_c3_eb_songbird_body', 'c3_eb_fauna_silver_crest_songbird', 0, -0.08, 0, -0.1, 0.08, 0.2, 0.1, false, 'fauna_hitbox'),
+      makeAabbCollider('col_c3_eb_songbird_body', 'c3_eb_fauna_silver_crest_songbird', 0, -0.12, 0, -0.15, 0.12, 0.34, 0.15, false, 'fauna_hitbox'),
     ],
     creatureMeta: Object.freeze({
       rigCategory: 'avian',
       sizeTier: 'tiny_critter',
-      voxelSizeMeters: 0.02,
+      voxelSizeMeters: 0.014,
       sockets: Object.freeze([
-        makeSocketTransform('head', 'head', 0, 0.15, 0.06, true),
-        makeSocketTransform('back.high', 'spine', 0, 0.11, 0.0, true),
+        makeSocketTransform('head', 'head', 0, 0.24, 0.08, true),
+        makeSocketTransform('back.high', 'spine', 0, 0.17, 0.0, true),
       ]),
       colliders: Object.freeze([
-        makeAabbCollider('col_c3_eb_songbird_meta', 'c3_eb_fauna_silver_crest_songbird', 0, -0.08, 0, -0.1, 0.08, 0.2, 0.1, false, 'fauna_hitbox'),
+        makeAabbCollider('col_c3_eb_songbird_meta', 'c3_eb_fauna_silver_crest_songbird', 0, -0.12, 0, -0.15, 0.12, 0.34, 0.15, false, 'fauna_hitbox'),
       ]),
       plainNamingVerified: true,
       animateStates: Object.freeze(['idle', 'perch', 'sing', 'roam', 'flush_fly']),
@@ -1217,13 +1554,13 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
     budget: makeBudget({
       category: 'fauna',
       maxPrimitives: 120,
-      declaredPrimitives: 36,
+      declaredPrimitives: 24,
       maxVertices: 6000,
-      declaredVertices: 1500,
+      declaredVertices: 4180,
       maxDrawCalls: 3,
       declaredDrawCalls: 2,
       sharedMaterialKeys: ['voxel_eb_fauna_plumage_shared', 'voxel_eb_silver_trim_shared'],
-      voxelSizeMeters: 0.02,
+      voxelSizeMeters: 0.014,
     }),
     iconRecipe: makeIconRecipe(
       'c3_eb_fauna_silver_crest_songbird',
@@ -1234,9 +1571,9 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
     ),
     instanceConfig: {
       sizeTier: 'tiny_critter',
-      bodySizeM: 0.19,
+      bodySizeM: 0.24,
       rigCategory: 'avian',
-      voxelSize: 0.02,
+      voxelSize: 0.014,
       habitatMedium: 'arboreal_avian',
       dietType: 'insectivore',
       boidsSpec: { minGroupSize: 3, maxGroupSize: 10, cruiseSpeedMps: 2.4, fleeBurstSpeedMps: 6.8 },
@@ -1247,20 +1584,56 @@ export const EMERALD_BOUGH_ASSET_SPECS = Object.freeze([
       },
     },
     sculptVolume(grid) {
-      // Slender songbird talons grounded at y = 0..2
-      grid.fillMirroredX(2, 0, 4, 2, 0, 6, 0x94a3b8, CHANNEL_ACCENT);
-      grid.fillMirroredX(2, 1, 5, 2, 2, 5, 0x94a3b8, CHANNEL_ACCENT);
-      // Pale moon-cream breast & moss-emerald back plumage + folded teal wings
-      grid.fillSteppedBox(2, 2, 3, 5, 5, 7, 0xf1f5f9, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(2, 4, 3, 5, 5, 6, 0x40916c, CHANNEL_PRIMARY);
-      grid.fillMirroredX(1, 3, 3, 1, 5, 6, 0x2a9d8f, CHANNEL_PRIMARY);
-      // Slender forked tail feathers (-Z)
-      grid.fillSteppedBox(3, 4, 0, 4, 5, 2, 0x1b4332, CHANNEL_PRIMARY);
-      // Emerald head, upright silver feather crest, dark eyes & slender song-beak (+Z)
-      grid.fillSteppedBox(2, 5, 6, 5, 8, 8, 0x52b788, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(3, 8, 5, 4, 9, 7, 0xf8fafc, CHANNEL_ACCENT);
-      grid.fillMirroredX(2, 6, 7, 2, 6, 7, 0x18181b, CHANNEL_ACCENT);
-      grid.fillSteppedBox(3, 6, 9, 4, 6, 9, 0x334155, CHANNEL_ACCENT);
+      const cx = 12;
+
+      // Grounded mossy flowering heartwood perch bough (vy = 0..4) with emerald leaves & violet orchid blossom
+      grid.fillSteppedBox(3, 0, 12, 20, 2, 15, P.heartwoodDark, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(2, 2, 13, 21, 3, 16, P.heartwoodMid, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(4, 3, 15, 7, 4, 18, P.canopySprout, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(17, 3, 11, 20, 5, 14, P.orchidMid, CHANNEL_ACCENT);
+      grid.setVoxel(18, 5, 12, P.orchidPale, CHANNEL_ACCENT);
+
+      // Articulated slender slate-silver avian talons & tibiotarsus legs gripping the bough (vy = 2..8)
+      for (const lx of [cx - 3, cx + 2]) {
+        grid.fillSteppedBox(lx, 2, 12, lx + 1, 4, 17, P.slateTalon, CHANNEL_ACCENT);
+        grid.fillSteppedBox(lx, 4, 14, lx + 1, 8, 15, P.slateTalon, CHANNEL_ACCENT);
+      }
+
+      // Plump songbird torso (`ellipsoid`): moon-cream breast, warm buff underbelly & moss-emerald dorsal mantle (vy = 7..17)
+      grid.ellipsoid(cx - 0.5, 12.5, 15, 5.2, 5.0, 6.8, (x, y, z) => {
+        if (y >= 14 && z <= 18) return P.canopyLeaf;
+        if (y >= 12 && Math.abs(x - (cx - 0.5)) >= 3.6) return P.verdigrisTile;
+        if (y <= 9.5) return P.pineNutCream;
+        return P.fluoriteLight;
+      }, CHANNEL_PRIMARY);
+
+      // Layered 1-voxel-thin folded teal & silver-edged wing feathers (`thinQuad`, `thickness: 1`)
+      grid.thinQuad([6, 9, 8], [6, 13, 8], [7, 11, 19], [7, 15, 19], P.verdigrisTile, CHANNEL_PRIMARY, 1);
+      grid.thinQuad([17, 9, 8], [17, 13, 8], [16, 11, 19], [16, 15, 19], P.verdigrisTile, CHANNEL_PRIMARY, 1);
+      grid.fillMirroredX(6, 10, 9, 6, 11, 17, P.fluoriteBright, CHANNEL_ACCENT);
+
+      // Long 1-voxel-thin forked swallowtail feathers (`thinQuad`, z = 1..10)
+      grid.thinQuad([9, 10, 1], [11, 11, 9], [10, 12, 2], [11, 13, 10], P.canopyDeep, CHANNEL_PRIMARY, 1);
+      grid.thinQuad([12, 11, 9], [14, 10, 1], [12, 13, 10], [13, 12, 2], P.canopyDeep, CHANNEL_PRIMARY, 1);
+      grid.fillMirroredX(9, 11, 1, 10, 12, 3, P.silverBrocade, CHANNEL_ACCENT);
+
+      // Rounded emerald head, obsidian eyes with white eye-ring, tapered song-beak & 3-plume silver crest (vy = 15..26)
+      grid.ellipsoid(cx - 0.5, 18.5, 20.5, 3.8, 3.6, 4.0, (_x, y, z) =>
+        (y <= 17.5 && z >= 21 ? P.fluoriteLight : P.canopySprout),
+      CHANNEL_PRIMARY);
+      grid.setVoxel(8, 19, 22, P.obsidianEye, CHANNEL_ACCENT);
+      grid.setVoxel(15, 19, 22, P.obsidianEye, CHANNEL_ACCENT);
+      grid.setVoxel(8, 20, 21, P.fluoriteBright, CHANNEL_ACCENT);
+      grid.setVoxel(15, 20, 21, P.fluoriteBright, CHANNEL_ACCENT);
+
+      // Tapered song-beak (+Z)
+      grid.fillSteppedBox(11, 18, 24, 12, 19, 26, P.slateTalon, CHANNEL_ACCENT);
+      grid.setVoxel(11, 18, 27, P.obsidianEye, CHANNEL_ACCENT);
+
+      // Upright 3-plume silver feather crest sweeping back (`vy = 21..26`)
+      grid.thinQuad([11, 21, 18], [12, 21, 21], [11, 26, 15], [12, 25, 19], P.fluoriteBright, CHANNEL_ACCENT, 1);
+      grid.setVoxel(11, 26, 15, P.moonlightPale, CHANNEL_ACCENT);
+      grid.setSteppedPrimitives(24);
     },
   },
 ]);

@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/wardrobe/civilian_wardrobe_17race_b/wardrobe17RaceBSpecs.js
- * 36 Micro-Voxel Ethnic & Civilian Garment Sculptors and Route C v2 Specifications
+ * V2 Thin-Layer Micro-Voxel Ethnic & Civilian Garment Sculptors and Route C v2 Specifications
  * across 10 Distinctive Playable Races for `pack_c11_17race_civilian_wardrobe_b`:
  *
  *   - Group 1 (8 items): Drow (`drow`) & Duergar (`duergar`) Underdark Deep-Cavern Attire
@@ -8,6 +8,10 @@
  *   - Group 3 (8 items): Catfolk (`catfolk`) & Lizardfolk (`lizardfolk`) Agile Gear & Marsh Garb
  *   - Group 4 (12 items): Clifferry Folk (`clifferry_folk`), Lampborn (`lampborn`),
  *                         Ridgeborn (`ridgeborn`) & Woodland Giant (`woodland_giant`) Regalia
+ *
+ * Uses 1-voxel-thin `sculptThinMembrane(..., { thickness: 1 })` pleated cloaks, skirts,
+ * and sashes, `wallThick = 1` tailored bodices with lapels, button plackets, belt buckles,
+ * hip pouches, and explicit racial ear/horn/tail/dorsal cutouts (`<= 84` greedy boxes, `650..2,300v`).
  */
 
 import {
@@ -25,20 +29,22 @@ import {
 } from './wardrobe17RaceBMesher.js';
 
 // ============================================================================
-// Reusable Structural Garment Base Sculptors (100% 6-BFS Grounded & <= 84 Boxes)
+// Reusable V2 Thin-Layer Racial Garment Base Sculptors (6-BFS Grounded, <= 84 Boxes)
 // ============================================================================
 
 /**
- * Builds a stepped draped cloak/mantle panel grounded at `vy = 0` with primary body bands,
- * secondary border hem, shoulder yoke, and optional rear tail/spine split cutout.
+ * Sculpts a 1-voxel-thin (`sculptThinMembrane(..., { thickness: 1 })`) draped cloak/mantle
+ * grounded at `vy = 0` with `wallThick = 1` shoulder collar yoke and optional racial ear/tail/dorsal cutouts.
  */
 function buildRacialCapeShell(g, opts = {}) {
   const {
-    x0 = 3,
-    x1 = 17,
-    yTop = 23,
-    zBack = 5,
-    thick = 2,
+    cx = 10,
+    cz = 9,
+    topHalfW = 4,
+    bottomHalfW = 7,
+    yTop = 18,
+    collarRx = 4,
+    collarRz = 3,
     rearTailArchW = 0,
     rearTailArchH = 0,
     dorsalSlotY0 = -1,
@@ -46,131 +52,189 @@ function buildRacialCapeShell(g, opts = {}) {
     earShoulderNotch = false,
   } = opts;
 
-  const cx = Math.floor((x0 + x1) * 0.5);
-  // 5 vertical drape tiers from hem (`vy = 0`) up to shoulder (`yTop`)
-  g.box(x0, 0, zBack, x1, 2, zBack + thick - 1, CH_SECONDARY, SHADE_BRIGHT);
-  g.box(x0, 3, zBack, x1, 4, zBack + thick - 1, CH_SECONDARY, SHADE_DARK);
-  g.box(x0 + 1, 5, zBack + 1, x1 - 1, 10, zBack + thick, CH_PRIMARY, SHADE_DEEP);
-  g.box(x0 + 1, 11, zBack + 1, x1 - 1, 16, zBack + thick, CH_PRIMARY, SHADE_BASE);
-  g.box(x0 + 2, 17, zBack + 2, x1 - 2, yTop, zBack + thick + 1, CH_PRIMARY, SHADE_HIGHLIGHT);
+  const topZ = cz - collarRz;
+  g.sculptDrapePanel({
+    cx,
+    y0: 0,
+    y1: yTop - 2,
+    topHalfW,
+    bottomHalfW,
+    topZ,
+    flareBackSteps: 1,
+  });
 
-  // Shoulder wrap yoke curving forward on left & right clavicles
-  g.box(x0 + 2, yTop - 2, zBack + 2, x0 + 5, yTop, zBack + thick + 4, CH_SECONDARY, SHADE_BASE);
-  g.box(x1 - 5, yTop - 2, zBack + 2, x1 - 2, yTop, zBack + thick + 4, CH_SECONDARY, SHADE_BASE);
-  g.box(x0 + 5, yTop - 2, zBack + thick + 3, x1 - 5, yTop - 1, zBack + thick + 4, CH_PRIMARY, SHADE_DARK);
+  // 1-voxel-thin shoulder wrap collar yoke (`wallThick = 1`)
+  g.octagonalBand(cx, cz, yTop - 2, yTop, collarRx, collarRz, 1, CH_SECONDARY, SHADE_BASE);
+  g.setPrimary(cx, yTop, cz + collarRz, SHADE_HIGHLIGHT);
 
   if (earShoulderNotch) {
-    // Wide flared ear-clearance notches at outer upper collar
-    g.box(x0 + 2, yTop, zBack + 3, x0 + 3, yTop, zBack + thick + 3, CH_EMPTY);
-    g.box(x1 - 3, yTop, zBack + 3, x1 - 2, yTop, zBack + thick + 3, CH_EMPTY);
+    g.box(cx - collarRx, yTop, cz - 1, cx - collarRx, yTop, cz + 1, CH_EMPTY);
+    g.box(cx + collarRx, yTop, cz - 1, cx + collarRx, yTop, cz + 1, CH_EMPTY);
   }
 
   if (rearTailArchW > 0 && rearTailArchH > 0) {
-    g.box(cx - rearTailArchW, 0, zBack, cx + rearTailArchW, rearTailArchH, zBack + thick + 1, CH_EMPTY);
+    g.box(cx - rearTailArchW, 0, 0, cx + rearTailArchW, rearTailArchH, topZ + 1, CH_EMPTY);
   }
 
   if (dorsalSlotY0 >= 0 && dorsalSlotY1 >= dorsalSlotY0) {
-    g.box(cx, dorsalSlotY0, zBack, cx, dorsalSlotY1, zBack + thick + 1, CH_EMPTY);
+    g.box(cx, dorsalSlotY0, 0, cx, dorsalSlotY1, topZ + 1, CH_EMPTY);
   }
 }
 
 /**
- * Builds a hollow grounded upper tunic/coat/jerkin (`vy = 0..20`) with open neck & sleeve ports.
+ * Sculpts a 1-voxel-thin (`wallThick = 1`) tailored upper tunic/coat/jerkin with
+ * `sculptThinMembrane` lower flared coattails, waist belt + buckle + hip pouch,
+ * folded lapels, button placket, and optional racial tail/dorsal cutouts.
  */
 function buildRacialTorsoShell(g, opts = {}) {
   const {
-    yTop = 19,
+    cx = 10,
+    cz = 9,
+    rx = 4,
+    rz = 3,
+    hemY1 = 5,
+    yTop = 16,
     openVCollarDepth = 2,
     rearTailCropH = 0,
     dorsalSpineSlot = false,
     shortSleeves = false,
   } = opts;
 
-  // Lower coattail / tunic hem grounded at vy = 0..5
-  g.hollowFrameBand(4, 0, 4, 15, 2, 13, 2, CH_SECONDARY, SHADE_BRIGHT);
-  g.hollowFrameBand(4, 3, 4, 15, 6, 13, 2, CH_PRIMARY, SHADE_DARK);
-  // Waist & chest hollow shell (`vy = 7..yTop`)
-  g.hollowFrameBand(5, 7, 5, 14, 11, 12, 2, CH_SECONDARY, SHADE_DEEP);
-  g.hollowFrameBand(4, 12, 4, 15, yTop, 13, 2, CH_PRIMARY, SHADE_BASE);
+  g.sculptThinPleatedSkirt({
+    cx,
+    cz,
+    y0: 0,
+    yTop: hemY1 + 1,
+    waistRx: rx,
+    waistRz: rz,
+    flare: 1,
+  });
 
-  // Sleeve cuffs extending on left & right shoulders (`vy = 13..yTop-1`)
+  const beltY = hemY1 + 1;
+  g.octagonalBand(cx, cz, beltY, beltY + 1, rx, rz, 1, CH_SECONDARY, SHADE_DEEP);
+  // Hip utility pouch at left hip
+  g.box(cx - rx, beltY - 1, cz - 1, cx - rx, beltY + 1, cz + 1, CH_SECONDARY, SHADE_DARK);
+
+  // 1-voxel-thin tailored upper bodice (`wallThick = 1`)
+  const midY = beltY + Math.max(2, Math.floor((yTop - beltY) * 0.5));
+  g.octagonalBand(cx, cz, beltY + 2, midY, rx, rz, 1, CH_PRIMARY, SHADE_DARK);
+  g.octagonalBand(cx, cz, midY + 1, yTop, rx, rz, 1, CH_PRIMARY, SHADE_BASE);
+
   if (!shortSleeves) {
-    g.box(2, 12, 6, 3, yTop - 1, 11, CH_PRIMARY, SHADE_BRIGHT);
-    g.box(16, 12, 6, 17, yTop - 1, 11, CH_PRIMARY, SHADE_BRIGHT);
-    g.box(2, 12, 6, 3, 13, 11, CH_SECONDARY, SHADE_HIGHLIGHT);
-    g.box(16, 12, 6, 17, 13, 11, CH_SECONDARY, SHADE_HIGHLIGHT);
+    g.box(cx - rx - 1, yTop - 4, cz - 1, cx - rx - 1, yTop - 1, cz + 1, CH_PRIMARY, SHADE_BRIGHT);
+    g.box(cx + rx + 1, yTop - 4, cz - 1, cx + rx + 1, yTop - 1, cz + 1, CH_PRIMARY, SHADE_BRIGHT);
+    g.box(cx - rx - 1, yTop - 4, cz - 1, cx - rx - 1, yTop - 4, cz + 1, CH_SECONDARY, SHADE_HIGHLIGHT);
+    g.box(cx + rx + 1, yTop - 4, cz - 1, cx + rx + 1, yTop - 4, cz + 1, CH_SECONDARY, SHADE_HIGHLIGHT);
   }
 
-  // Open front V-collar notch for neck comfort
+  // Open V-collar notch + folded lapels & front button placket
   if (openVCollarDepth > 0) {
-    g.box(8, yTop - openVCollarDepth + 1, 12, 11, yTop, 13, CH_EMPTY);
+    g.box(cx - 1, yTop - openVCollarDepth + 1, cz + rz - 1, cx + 1, yTop, cz + rz, CH_EMPTY);
+    g.box(cx - 2, yTop - 3, cz + rz, cx - 2, yTop, cz + rz, CH_SECONDARY, SHADE_HIGHLIGHT);
+    g.box(cx + 2, yTop - 3, cz + rz, cx + 2, yTop, cz + rz, CH_SECONDARY, SHADE_HIGHLIGHT);
   }
+  g.box(cx, beltY + 2, cz + rz, cx, Math.max(beltY + 2, yTop - openVCollarDepth), cz + rz, CH_SECONDARY, SHADE_BRIGHT);
 
-  // Rear tail clearance arch on lower back hem
   if (rearTailCropH > 0) {
-    g.box(8, 0, 4, 11, rearTailCropH, 5, CH_EMPTY);
+    g.box(cx - 1, 0, 0, cx + 1, rearTailCropH, cz - rz + 1, CH_EMPTY);
   }
 
-  // Dorsal spine/fin ventilation channel along upper back
   if (dorsalSpineSlot) {
-    g.box(9, 8, 4, 10, yTop - 1, 5, CH_EMPTY);
+    g.box(cx, beltY + 2, 0, cx, yTop - 1, cz - rz + 1, CH_EMPTY);
   }
 }
 
 /**
- * Builds a hollow grounded skirt/kilt (`vy = 0..16`) with waist belt and optional tail/side slits.
+ * Sculpts a 1-voxel-thin (`sculptThinMembrane(..., { thickness: 1 })`) pleated skirt/kilt
+ * with `wallThick = 1` waist belt and optional racial side-slits or arched rear tail port.
  */
 function buildRacialSkirtShell(g, opts = {}) {
   const {
-    yTop = 16,
+    cx = 10,
+    cz = 9,
+    waistRx = 4,
+    waistRz = 3,
+    yTop = 14,
     sideSlitH = 0,
     rearTailPortH = 0,
   } = opts;
 
-  g.hollowFrameBand(3, 0, 3, 16, 2, 14, 2, CH_SECONDARY, SHADE_BRIGHT);
-  g.hollowFrameBand(3, 3, 3, 16, 7, 14, 2, CH_PRIMARY, SHADE_DARK);
-  g.hollowFrameBand(4, 8, 4, 15, 13, 13, 2, CH_PRIMARY, SHADE_BASE);
-  g.hollowFrameBand(5, 14, 5, 14, yTop, 12, 2, CH_SECONDARY, SHADE_DEEP);
+  g.sculptThinPleatedSkirt({
+    cx,
+    cz,
+    y0: 0,
+    yTop,
+    waistRx,
+    waistRz,
+    flare: 2,
+  });
 
   if (sideSlitH > 0) {
-    g.box(3, 0, 7, 4, sideSlitH, 10, CH_EMPTY);
-    g.box(15, 0, 7, 16, sideSlitH, 10, CH_EMPTY);
+    g.box(0, 0, cz - 1, cx - waistRx, sideSlitH, cz + 1, CH_EMPTY);
+    g.box(cx + waistRx, 0, cz - 1, g.sx - 1, sideSlitH, cz + 1, CH_EMPTY);
   }
 
   if (rearTailPortH > 0) {
-    // Arched tail port on rear waist/upper-back panel (`vy = 7..7+rearTailPortH`)
-    g.box(8, 7, 3, 11, Math.min(yTop - 1, 7 + rearTailPortH), 5, CH_EMPTY);
+    g.box(cx - 1, 6, 0, cx + 1, Math.min(yTop - 1, 6 + rearTailPortH), cz - waistRz + 1, CH_EMPTY);
   }
 }
 
 /**
- * Builds a grounded headwear base (`vy = 0..4` rear/side ribbons or hood shoulders + `vy = 5..12` crown).
+ * Sculpts a grounded V2 headwear base (`sculptThinMembrane` 1-voxel-thin nape ribbons `vy = 0..7`
+ * overlapping `wallThick = 1` hollow hat band & crown `vy = 6..crownTopY`).
  */
 function buildRacialHeadwearBase(g, crownTopY = 12) {
-  // Twin trailing nape ribbons grounded at `vy = 0..5`
-  g.box(6, 0, 4, 7, 2, 5, CH_SECONDARY, SHADE_BRIGHT);
-  g.box(11, 0, 4, 12, 2, 5, CH_SECONDARY, SHADE_BRIGHT);
-  g.box(6, 3, 4, 7, 5, 5, CH_SECONDARY, SHADE_DARK);
-  g.box(11, 3, 4, 12, 5, 5, CH_SECONDARY, SHADE_DARK);
-  // Hollow hat band & crown (`vy = 5..crownTopY`)
-  g.hollowFrameBand(4, 5, 4, 14, 7, 13, 2, CH_SECONDARY, SHADE_BASE);
-  g.hollowFrameBand(4, 8, 4, 14, crownTopY, 13, 2, CH_PRIMARY, SHADE_BASE);
+  g.sculptThinMembrane(
+    { x: 7, y: 7, z: 5 },
+    { x: 11, y: 7, z: 5 },
+    { x: 7, y: 0, z: 4 },
+    { channel: CH_SECONDARY, shade: SHADE_BRIGHT, thickness: 1, steps: 14 }
+  );
+  g.sculptThinMembrane(
+    { x: 11, y: 7, z: 5 },
+    { x: 9, y: 0, z: 4 },
+    { x: 11, y: 0, z: 4 },
+    { channel: CH_SECONDARY, shade: SHADE_DARK, thickness: 1, steps: 14 }
+  );
+  g.octagonalBand(9, 9, 6, 7, 4, 4, 1, CH_SECONDARY, SHADE_BASE);
+  g.octagonalBand(9, 9, 8, crownTopY, 4, 4, 1, CH_PRIMARY, SHADE_BASE);
 }
 
 /**
- * Builds a grounded waist sash/girdle (`vy = 0..8` front/side hanging streamers + `vy = 8..12` belt).
+ * Sculpts a grounded V2 waist sash/girdle (`sculptThinMembrane` 1-voxel-thin pleated front
+ * streamers `vy = 0..9` overlapping `wallThick = 1` waist girdle `vy = 8..12`).
  */
 function buildRacialWaistSashBase(g, rearTailBypass = false) {
-  // Grounded twin sash streamers at front-left & front-right (`vy = 0..8`)
-  g.box(6, 0, 12, 7, 3, 13, CH_SECONDARY, SHADE_HIGHLIGHT);
-  g.box(11, 0, 12, 12, 3, 13, CH_SECONDARY, SHADE_HIGHLIGHT);
-  g.box(6, 4, 12, 7, 8, 13, CH_PRIMARY, SHADE_DARK);
-  g.box(11, 4, 12, 12, 8, 13, CH_PRIMARY, SHADE_DARK);
-  // Waist girdle band (`vy = 8..12`)
-  g.hollowFrameBand(4, 8, 4, 14, 10, 13, 2, CH_PRIMARY, SHADE_BASE);
-  g.hollowFrameBand(4, 11, 4, 14, 12, 13, 2, CH_SECONDARY, SHADE_DEEP);
+  // 1-voxel-thin pleated front hanging sash streamers in z = 12 plane + central pleat fold at z = 13
+  g.sculptThinMembrane(
+    { x: 6, y: 9, z: 12 },
+    { x: 9, y: 9, z: 12 },
+    { x: 5, y: 0, z: 12 },
+    { channel: CH_SECONDARY, shade: SHADE_HIGHLIGHT, thickness: 1, steps: 16 }
+  );
+  g.sculptThinMembrane(
+    { x: 9, y: 9, z: 12 },
+    { x: 5, y: 0, z: 12 },
+    { x: 8, y: 0, z: 12 },
+    { channel: CH_SECONDARY, shade: SHADE_BRIGHT, thickness: 1, steps: 16 }
+  );
+  g.sculptThinMembrane(
+    { x: 9, y: 9, z: 12 },
+    { x: 12, y: 9, z: 12 },
+    { x: 10, y: 0, z: 12 },
+    { channel: CH_PRIMARY, shade: SHADE_DARK, thickness: 1, steps: 16 }
+  );
+  g.sculptThinMembrane(
+    { x: 12, y: 9, z: 12 },
+    { x: 10, y: 0, z: 12 },
+    { x: 13, y: 0, z: 12 },
+    { channel: CH_PRIMARY, shade: SHADE_DEEP, thickness: 1, steps: 16 }
+  );
+  g.box(9, 1, 13, 9, 8, 13, CH_SECONDARY, SHADE_BASE);
+  g.octagonalBand(9, 9, 8, 10, 4, 3, 1, CH_PRIMARY, SHADE_BASE);
+  g.octagonalBand(9, 9, 11, 12, 4, 3, 1, CH_SECONDARY, SHADE_DEEP);
   if (rearTailBypass) {
-    g.box(8, 8, 4, 10, 10, 5, CH_EMPTY);
+    g.box(8, 8, 5, 10, 10, 6, CH_EMPTY);
   }
 }
 
@@ -179,99 +243,111 @@ function buildRacialWaistSashBase(g, rearTailBypass = false) {
 // ============================================================================
 
 function sculptDrowSpidersilkMantle() {
-  const g = new Wardrobe17RaceVoxelGrid(20, 26, 16, 0.030);
-  buildRacialCapeShell(g, { yTop: 23, earShoulderNotch: true });
-  // Asymmetric diagonal spidersilk shoulder drape & veinsilver web clasps
-  g.box(5, 19, 9, 13, 22, 11, CH_SECONDARY, SHADE_HIGHLIGHT);
-  g.box(6, 21, 11, 8, 23, 12, CH_FIXED, HW_TRIM_PALETTE.veinsilver);
-  g.stampPaletteWeaveStrip(10, 6, 5, HW_TRIM_PALETTE.veinsilver, HW_TRIM_PALETTE.gloamAmethyst, HW_TRIM_PALETTE.obsidianBlack);
+  const g = new Wardrobe17RaceVoxelGrid(22, 24, 16, 0.026);
+  buildRacialCapeShell(g, { cx: 11, yTop: 19, earShoulderNotch: true });
+  // Asymmetric diagonal spidersilk shoulder drape & veinsilver web clasps on front collar (z = 12)
+  g.box(8, 17, 12, 13, 19, 12, CH_SECONDARY, SHADE_HIGHLIGHT);
+  g.stampPaletteWeaveStrip(11, 17, 12, HW_TRIM_PALETTE.veinsilver, HW_TRIM_PALETTE.gloamAmethyst, HW_TRIM_PALETTE.obsidianBlack);
   return g;
 }
 
 function sculptDrowNightcapTunic() {
-  const g = new Wardrobe17RaceVoxelGrid(20, 24, 18, 0.026);
-  buildRacialTorsoShell(g, { yTop: 19, openVCollarDepth: 2 });
-  // High standing night-mushroom flare collar (`vy = 20..22`) sparing front throat
-  g.box(5, 20, 5, 14, 22, 7, CH_SECONDARY, SHADE_HIGHLIGHT);
-  g.box(5, 20, 7, 6, 22, 11, CH_SECONDARY, SHADE_BRIGHT);
-  g.box(13, 20, 7, 14, 22, 11, CH_SECONDARY, SHADE_BRIGHT);
-  g.stampPaletteWeaveStrip(10, 13, 13, HW_TRIM_PALETTE.veinsilver, HW_TRIM_PALETTE.gloamAmethyst, HW_TRIM_PALETTE.veinsilverDark);
+  const g = new Wardrobe17RaceVoxelGrid(20, 22, 18, 0.025);
+  buildRacialTorsoShell(g, { yTop: 15, openVCollarDepth: 2 });
+  // High standing night-mushroom flare collar (`vy = 16..18`) sparing front throat
+  g.octagonalBand(10, 9, 16, 18, 4, 3, 1, CH_SECONDARY, SHADE_HIGHLIGHT);
+  g.box(8, 16, 11, 12, 18, 12, CH_EMPTY);
+  g.stampPaletteWeaveStrip(10, 9, 12, HW_TRIM_PALETTE.veinsilver, HW_TRIM_PALETTE.gloamAmethyst, HW_TRIM_PALETTE.veinsilverDark);
   return g;
 }
 
 function sculptDrowGloamcrystalShadehat() {
-  const g = new Wardrobe17RaceVoxelGrid(19, 16, 18, 0.022);
-  buildRacialHeadwearBase(g, 12);
-  // Wide sun-shielding brim (`vy = 6..7`) with left & right pointed-ear diagonal slots
-  g.hollowFrameBand(2, 6, 2, 16, 7, 15, 2, CH_PRIMARY, SHADE_DEEP);
-  g.box(2, 6, 7, 5, 8, 10, CH_EMPTY);
-  g.box(13, 6, 7, 16, 8, 10, CH_EMPTY);
-  // Flat top cap + gloam-crystal front tassel drops
-  g.box(5, 12, 5, 13, 13, 12, CH_PRIMARY, SHADE_HIGHLIGHT);
+  const g = new Wardrobe17RaceVoxelGrid(20, 16, 20, 0.022);
+  buildRacialHeadwearBase(g, 11);
+  // 1-voxel-thin wide sun-shielding brim (`vy = 6`) with left & right pointed-ear diagonal slots
+  g.octagonalBand(9, 9, 6, 6, 7, 7, 4, CH_PRIMARY, SHADE_DEEP);
+  g.box(2, 6, 8, 5, 7, 10, CH_EMPTY);
+  g.box(13, 6, 8, 16, 7, 10, CH_EMPTY);
+  // Thin top crown cap + gloam-crystal front clasps
+  g.octagonalBand(9, 9, 12, 12, 4, 4, 4, CH_PRIMARY, SHADE_HIGHLIGHT);
   g.stampPaletteWeaveStrip(9, 8, 13, HW_TRIM_PALETTE.gloamAmethyst, HW_TRIM_PALETTE.veinsilver, HW_TRIM_PALETTE.obsidianBlack);
   return g;
 }
 
 function sculptDrowCavernSplitSkirt() {
-  const g = new Wardrobe17RaceVoxelGrid(20, 19, 18, 0.025);
-  buildRacialSkirtShell(g, { yTop: 16, sideSlitH: 9 });
-  // Inner mushroom-hide knee-guard straps visible inside side slits
-  g.box(5, 5, 7, 5, 7, 10, CH_FIXED, HW_TRIM_PALETTE.obsidianBlack);
-  g.box(14, 5, 7, 14, 7, 10, CH_FIXED, HW_TRIM_PALETTE.obsidianBlack);
-  g.stampPaletteWeaveStrip(10, 10, 13, HW_TRIM_PALETTE.veinsilver, HW_TRIM_PALETTE.gloamAmethyst, HW_TRIM_PALETTE.darkIron);
+  const g = new Wardrobe17RaceVoxelGrid(20, 20, 18, 0.024);
+  buildRacialSkirtShell(g, { yTop: 14, sideSlitH: 7 });
+  // Inner mushroom-hide knee-guard straps adjacent to front/back slit edges
+  g.box(6, 7, 8, 6, 9, 10, CH_FIXED, HW_TRIM_PALETTE.obsidianBlack);
+  g.box(14, 7, 8, 14, 9, 10, CH_FIXED, HW_TRIM_PALETTE.obsidianBlack);
+  g.stampPaletteWeaveStrip(10, 12, 12, HW_TRIM_PALETTE.veinsilver, HW_TRIM_PALETTE.gloamAmethyst, HW_TRIM_PALETTE.darkIron);
   return g;
 }
 
 function sculptDuergarRivetedFireapron() {
-  const g = new Wardrobe17RaceVoxelGrid(20, 19, 18, 0.026);
-  buildRacialSkirtShell(g, { yTop: 16 });
-  // Heavy overlapped front leather blast-apron slab + dark-iron square rivets
-  g.box(6, 1, 14, 13, 13, 15, CH_SECONDARY, SHADE_DARK);
-  for (const rx of [6, 9, 13]) {
-    g.setFixed(rx, 2, 15, HW_TRIM_PALETTE.darkIron);
-    g.setFixed(rx, 8, 15, HW_TRIM_PALETTE.warmBronze);
-  }
-  g.stampPaletteWeaveStrip(10, 10, 15, HW_TRIM_PALETTE.darkIron, HW_TRIM_PALETTE.warmBronze, HW_TRIM_PALETTE.obsidianBlack);
+  const g = new Wardrobe17RaceVoxelGrid(20, 20, 18, 0.024);
+  buildRacialSkirtShell(g, { yTop: 14 });
+  // 1-voxel-thin overlapped front leather blast-apron via sculptThinMembrane + dark-iron rivets
+  g.sculptThinMembrane(
+    { x: 7, y: 14, z: 13 },
+    { x: 13, y: 14, z: 13 },
+    { x: 7, y: 1, z: 13 },
+    { channel: CH_SECONDARY, shade: SHADE_DARK, thickness: 1, steps: 16 }
+  );
+  g.sculptThinMembrane(
+    { x: 13, y: 14, z: 13 },
+    { x: 7, y: 1, z: 13 },
+    { x: 13, y: 1, z: 13 },
+    { channel: CH_SECONDARY, shade: SHADE_BASE, thickness: 1, steps: 16 }
+  );
+  g.stampPaletteWeaveStrip(10, 12, 13, HW_TRIM_PALETTE.darkIron, HW_TRIM_PALETTE.warmBronze, HW_TRIM_PALETTE.obsidianBlack);
   return g;
 }
 
 function sculptDuergarObsidianWorkcoat() {
-  const g = new Wardrobe17RaceVoxelGrid(20, 23, 18, 0.028);
-  buildRacialTorsoShell(g, { yTop: 19, openVCollarDepth: 1 });
-  // Double-reinforced shoulder & elbow rock-guard pads + 3 square obsidian clasps
-  g.box(2, 16, 6, 4, 19, 11, CH_SECONDARY, SHADE_DARK);
-  g.box(15, 16, 6, 17, 19, 11, CH_SECONDARY, SHADE_DARK);
-  for (const cy of [9, 13, 16]) {
-    g.box(9, cy, 13, 10, cy, 14, CH_FIXED, HW_TRIM_PALETTE.obsidianBlack);
-  }
-  g.stampPaletteWeaveStrip(10, 4, 13, HW_TRIM_PALETTE.obsidianBlack, HW_TRIM_PALETTE.darkIron, HW_TRIM_PALETTE.warmBronze);
+  const g = new Wardrobe17RaceVoxelGrid(20, 22, 18, 0.025);
+  buildRacialTorsoShell(g, { yTop: 15, openVCollarDepth: 1 });
+  // 1-voxel shoulder rock-guard pads + square obsidian clasps
+  g.box(5, 14, 8, 6, 15, 10, CH_SECONDARY, SHADE_DARK);
+  g.box(14, 14, 8, 15, 15, 10, CH_SECONDARY, SHADE_DARK);
+  g.stampPaletteWeaveStrip(10, 9, 12, HW_TRIM_PALETTE.obsidianBlack, HW_TRIM_PALETTE.darkIron, HW_TRIM_PALETTE.warmBronze);
   return g;
 }
 
 function sculptDuergarDeepmineDustwrap() {
-  const g = new Wardrobe17RaceVoxelGrid(16, 14, 16, 0.020);
-  // Roomy beard-pocket lower drape (`vy = 0..5`) + pleated nose-filter mask (`vy = 5..11`)
-  g.hollowFrameBand(4, 0, 5, 11, 4, 12, 2, CH_SECONDARY, SHADE_DARK);
-  g.hollowFrameBand(3, 5, 4, 12, 10, 13, 2, CH_PRIMARY, SHADE_BASE);
-  // Forged iron nose-bridge clamp & side filter vents
-  g.box(6, 10, 12, 9, 11, 13, CH_FIXED, HW_TRIM_PALETTE.darkIron);
-  g.stampPaletteWeaveStrip(8, 6, 13, HW_TRIM_PALETTE.darkIron, HW_TRIM_PALETTE.warmBronze, HW_TRIM_PALETTE.obsidianBlack);
+  const g = new Wardrobe17RaceVoxelGrid(18, 16, 18, 0.022);
+  // 1-voxel-thin beard-pocket lower drape (`vy = 0..6`) via sculptThinMembrane + thin-shell filter mask (`vy = 6..12`)
+  g.sculptThinMembrane(
+    { x: 6, y: 7, z: 12 },
+    { x: 12, y: 7, z: 12 },
+    { x: 6, y: 0, z: 12 },
+    { channel: CH_SECONDARY, shade: SHADE_DEEP, thickness: 1, steps: 14 }
+  );
+  g.sculptThinMembrane(
+    { x: 12, y: 7, z: 12 },
+    { x: 6, y: 0, z: 12 },
+    { x: 12, y: 0, z: 12 },
+    { channel: CH_SECONDARY, shade: SHADE_BRIGHT, thickness: 1, steps: 14 }
+  );
+  g.octagonalBand(9, 9, 6, 8, 4, 3, 1, CH_PRIMARY, SHADE_DARK);
+  g.octagonalBand(9, 9, 9, 10, 4, 3, 1, CH_PRIMARY, SHADE_BASE);
+  g.octagonalBand(9, 9, 11, 12, 4, 3, 1, CH_PRIMARY, SHADE_HIGHLIGHT);
+  g.setSecondary(9, 2, 13, SHADE_BASE);
+  // Forged iron nose-bridge clamp & side filter vents on z = 12
+  g.stampPaletteWeaveStrip(9, 8, 12, HW_TRIM_PALETTE.darkIron, HW_TRIM_PALETTE.warmBronze, HW_TRIM_PALETTE.obsidianBlack);
   return g;
 }
 
 function sculptDuergarForgeIronboots() {
-  const g = new Wardrobe17RaceVoxelGrid(19, 14, 16, 0.024);
-  // Twin left (`x = 2..7`) & right (`x = 11..16`) smelter boots grounded at `vy = 0`
-  for (const bx of [2, 11]) {
-    // Thick asbestos-layered sole (`vy = 0..1`) + iron toe-cap (`z = 10..13, vy = 1..3`)
-    g.box(bx, 0, 3, bx + 5, 1, 13, CH_SECONDARY, SHADE_DEEP);
-    g.box(bx, 2, 9, bx + 5, 4, 13, CH_FIXED, HW_TRIM_PALETTE.darkIron);
-    // Sturdy ankle shaft (`vy = 2..11`) + cuffed collar
-    g.box(bx, 2, 3, bx + 5, 8, 9, CH_PRIMARY, SHADE_BASE);
-    g.box(bx, 9, 3, bx + 5, 11, 9, CH_SECONDARY, SHADE_BRIGHT);
-    g.box(bx + 1, 5, 5, bx + 4, 11, 7, CH_EMPTY);
+  const g = new Wardrobe17RaceVoxelGrid(20, 16, 16, 0.023);
+  // Twin 1-voxel-thin hollow smelter boots (`x = 5` & `x = 14`) grounded at `vy = 0..12`
+  for (const bx of [5, 14]) {
+    g.box(bx - 2, 0, 5, bx + 2, 1, 12, CH_SECONDARY, SHADE_DEEP);
+    g.box(bx - 2, 2, 10, bx + 2, 3, 12, CH_FIXED, HW_TRIM_PALETTE.darkIron);
+    g.octagonalBand(bx, 7, 2, 9, 2, 2, 1, CH_PRIMARY, SHADE_BASE);
+    g.octagonalBand(bx, 7, 10, 12, 2, 2, 1, CH_SECONDARY, SHADE_BRIGHT);
   }
-  g.stampPaletteWeaveStrip(4, 5, 9, HW_TRIM_PALETTE.darkIron, HW_TRIM_PALETTE.warmBronze, HW_TRIM_PALETTE.obsidianBlack);
+  g.stampPaletteWeaveStrip(5, 5, 9, HW_TRIM_PALETTE.darkIron, HW_TRIM_PALETTE.warmBronze, HW_TRIM_PALETTE.obsidianBlack);
   return g;
 }
 
@@ -280,79 +356,77 @@ function sculptDuergarForgeIronboots() {
 // ============================================================================
 
 function sculptDragonbornScaleweaveRobe() {
-  const g = new Wardrobe17RaceVoxelGrid(20, 23, 18, 0.028);
-  buildRacialTorsoShell(g, { yTop: 19, openVCollarDepth: 4, dorsalSpineSlot: true, rearTailCropH: 3 });
-  // Wide stepped open collar lapels for broad dragonborn neck ridges
-  g.box(6, 15, 13, 7, 19, 14, CH_SECONDARY, SHADE_HIGHLIGHT);
-  g.box(12, 15, 13, 13, 19, 14, CH_SECONDARY, SHADE_HIGHLIGHT);
-  g.stampPaletteWeaveStrip(10, 9, 13, HW_TRIM_PALETTE.agedBrass, HW_TRIM_PALETTE.starGold, HW_TRIM_PALETTE.crimsonGem);
+  const g = new Wardrobe17RaceVoxelGrid(20, 22, 18, 0.026);
+  buildRacialTorsoShell(g, { yTop: 16, openVCollarDepth: 3, dorsalSpineSlot: true, rearTailCropH: 3 });
+  g.stampPaletteWeaveStrip(10, 9, 12, HW_TRIM_PALETTE.agedBrass, HW_TRIM_PALETTE.starGold, HW_TRIM_PALETTE.crimsonGem);
   return g;
 }
 
 function sculptDragonbornTailslitKilt() {
-  const g = new Wardrobe17RaceVoxelGrid(20, 19, 18, 0.027);
-  buildRacialSkirtShell(g, { yTop: 16, rearTailPortH: 6 });
-  // Brass-reinforced arch collar framing the rear tail port (`z = 3..4`)
-  g.box(7, 13, 4, 12, 14, 5, CH_FIXED, HW_TRIM_PALETTE.agedBrass);
-  g.stampPaletteWeaveStrip(10, 10, 13, HW_TRIM_PALETTE.agedBrass, HW_TRIM_PALETTE.starGold, HW_TRIM_PALETTE.warmBronze);
+  const g = new Wardrobe17RaceVoxelGrid(20, 20, 18, 0.025);
+  buildRacialSkirtShell(g, { yTop: 14, rearTailPortH: 6 });
+  // Brass-reinforced arch collar framing the rear tail port (`z = 6`)
+  g.box(8, 12, 6, 12, 13, 6, CH_FIXED, HW_TRIM_PALETTE.agedBrass);
+  g.stampPaletteWeaveStrip(10, 11, 12, HW_TRIM_PALETTE.agedBrass, HW_TRIM_PALETTE.starGold, HW_TRIM_PALETTE.warmBronze);
   return g;
 }
 
 function sculptDragonbornBrasscrestMantle() {
-  const g = new Wardrobe17RaceVoxelGrid(20, 24, 16, 0.030);
-  buildRacialCapeShell(g, { yTop: 21, dorsalSlotY0: 6, dorsalSlotY1: 18, rearTailArchW: 2, rearTailArchH: 5 });
-  // Embossed brass dragon-horn shoulder pauldrons
-  g.box(3, 19, 7, 6, 22, 11, CH_FIXED, HW_TRIM_PALETTE.agedBrass);
-  g.box(14, 19, 7, 17, 22, 11, CH_FIXED, HW_TRIM_PALETTE.agedBrass);
-  g.stampPaletteWeaveStrip(7, 8, 6, HW_TRIM_PALETTE.agedBrass, HW_TRIM_PALETTE.starGold, HW_TRIM_PALETTE.crimsonGem);
+  const g = new Wardrobe17RaceVoxelGrid(22, 24, 16, 0.027);
+  buildRacialCapeShell(g, { cx: 11, yTop: 19, dorsalSlotY0: 6, dorsalSlotY1: 15, rearTailArchW: 1, rearTailArchH: 5 });
+  // Embossed brass dragon-horn shoulder pauldrons on collar sides
+  g.box(6, 17, 8, 7, 19, 10, CH_FIXED, HW_TRIM_PALETTE.agedBrass);
+  g.box(15, 17, 8, 16, 19, 10, CH_FIXED, HW_TRIM_PALETTE.agedBrass);
+  g.stampPaletteWeaveStrip(11, 17, 12, HW_TRIM_PALETTE.agedBrass, HW_TRIM_PALETTE.starGold, HW_TRIM_PALETTE.crimsonGem);
   return g;
 }
 
 function sculptDragonbornFlamegoldSash() {
-  const g = new Wardrobe17RaceVoxelGrid(19, 15, 18, 0.025);
+  const g = new Wardrobe17RaceVoxelGrid(20, 16, 18, 0.024);
   buildRacialWaistSashBase(g, true);
-  // Wide front obi plaque with flame-stepped gold border
-  g.box(7, 8, 13, 11, 12, 14, CH_SECONDARY, SHADE_HIGHLIGHT);
-  g.stampPaletteWeaveStrip(9, 9, 14, HW_TRIM_PALETTE.starGold, HW_TRIM_PALETTE.agedBrass, HW_TRIM_PALETTE.crimsonGem);
+  // Wide front obi plaque with flame-stepped gold border on z = 12
+  g.box(7, 8, 12, 11, 12, 12, CH_SECONDARY, SHADE_HIGHLIGHT);
+  g.stampPaletteWeaveStrip(9, 9, 12, HW_TRIM_PALETTE.starGold, HW_TRIM_PALETTE.agedBrass, HW_TRIM_PALETTE.crimsonGem);
   return g;
 }
 
 function sculptTieflingHornwrapHeadscarf() {
-  const g = new Wardrobe17RaceVoxelGrid(19, 15, 18, 0.022);
+  const g = new Wardrobe17RaceVoxelGrid(20, 16, 18, 0.022);
   buildRacialHeadwearBase(g, 12);
   // Draped silk turban folds across crown + twin open temple notches for curved tiefling horns
-  g.box(5, 11, 5, 13, 13, 12, CH_SECONDARY, SHADE_BRIGHT);
-  g.box(4, 8, 10, 6, 13, 13, CH_EMPTY);
-  g.box(12, 8, 10, 14, 13, 13, CH_EMPTY);
+  g.octagonalBand(9, 9, 12, 12, 4, 4, 4, CH_SECONDARY, SHADE_BRIGHT);
+  g.box(5, 9, 11, 6, 12, 13, CH_EMPTY);
+  g.box(12, 9, 11, 13, 12, 13, CH_EMPTY);
   g.stampPaletteWeaveStrip(9, 7, 13, HW_TRIM_PALETTE.starGold, HW_TRIM_PALETTE.crimsonGem, HW_TRIM_PALETTE.warmBronze);
   return g;
 }
 
 function sculptTieflingCrimsonFestshawl() {
-  const g = new Wardrobe17RaceVoxelGrid(20, 25, 16, 0.028);
-  // Swallowtail twin-forked festival shawl leaving wide center-back tail swing window (`vy = 0..8`)
-  buildRacialCapeShell(g, { yTop: 22, rearTailArchW: 2, rearTailArchH: 8 });
-  g.stampPaletteWeaveStrip(10, 12, 6, HW_TRIM_PALETTE.starGold, HW_TRIM_PALETTE.crimsonGem, HW_TRIM_PALETTE.agedBrass);
+  const g = new Wardrobe17RaceVoxelGrid(22, 24, 16, 0.026);
+  // Swallowtail twin-forked 1-voxel-thin festival shawl leaving rear tail swing arch (`vy = 0..7`)
+  buildRacialCapeShell(g, { cx: 11, yTop: 19, rearTailArchW: 1, rearTailArchH: 7 });
+  g.stampPaletteWeaveStrip(11, 17, 12, HW_TRIM_PALETTE.starGold, HW_TRIM_PALETTE.crimsonGem, HW_TRIM_PALETTE.agedBrass);
   return g;
 }
 
 function sculptTieflingStarbiasWaycoat() {
-  const g = new Wardrobe17RaceVoxelGrid(20, 22, 18, 0.026);
-  buildRacialTorsoShell(g, { yTop: 19, openVCollarDepth: 2, rearTailCropH: 4 });
+  const g = new Wardrobe17RaceVoxelGrid(20, 22, 18, 0.025);
+  buildRacialTorsoShell(g, { yTop: 15, openVCollarDepth: 2, rearTailCropH: 4 });
   // Asymmetric bias-cut front lapel diagonal band + bronze star buttons
-  g.box(6, 7, 13, 10, 16, 14, CH_SECONDARY, SHADE_BRIGHT);
-  g.stampPaletteWeaveStrip(9, 11, 14, HW_TRIM_PALETTE.warmBronze, HW_TRIM_PALETTE.starGold, HW_TRIM_PALETTE.crimsonGem);
+  for (let step = 0; step < 5; step += 1) {
+    g.setSecondary(8 + step, 13 - step, 12, SHADE_BRIGHT);
+  }
+  g.stampPaletteWeaveStrip(10, 9, 12, HW_TRIM_PALETTE.warmBronze, HW_TRIM_PALETTE.starGold, HW_TRIM_PALETTE.crimsonGem);
   return g;
 }
 
 function sculptTieflingBellchimePleatskirt() {
-  const g = new Wardrobe17RaceVoxelGrid(20, 19, 18, 0.025);
-  buildRacialSkirtShell(g, { yTop: 16, rearTailPortH: 5 });
-  // Small flat bronze bells along lower front & side hem (`vy = 1`)
-  for (const bx of [5, 8, 11, 14]) {
-    g.setFixed(bx, 1, 14, HW_TRIM_PALETTE.warmBronze);
-  }
-  g.stampPaletteWeaveStrip(10, 10, 13, HW_TRIM_PALETTE.warmBronze, HW_TRIM_PALETTE.starGold, HW_TRIM_PALETTE.crimsonGem);
+  const g = new Wardrobe17RaceVoxelGrid(20, 20, 18, 0.024);
+  buildRacialSkirtShell(g, { yTop: 14, rearTailPortH: 5 });
+  // Flat bronze bells along lower front hem (`vy = 1, z = 13`)
+  g.setFixed(8, 1, 12, HW_TRIM_PALETTE.warmBronze);
+  g.setFixed(12, 1, 12, HW_TRIM_PALETTE.warmBronze);
+  g.stampPaletteWeaveStrip(10, 12, 12, HW_TRIM_PALETTE.warmBronze, HW_TRIM_PALETTE.starGold, HW_TRIM_PALETTE.crimsonGem);
   return g;
 }
 
@@ -361,97 +435,90 @@ function sculptTieflingBellchimePleatskirt() {
 // ============================================================================
 
 function sculptCatfolkEarslotHoodcape() {
-  const g = new Wardrobe17RaceVoxelGrid(19, 17, 18, 0.024);
-  // Shoulder-draped scout capelet (`vy = 0..4`) + peaked hood (`vy = 5..15`)
-  g.hollowFrameBand(2, 0, 3, 16, 4, 14, 2, CH_SECONDARY, SHADE_BASE);
-  g.hollowFrameBand(4, 5, 4, 14, 13, 13, 2, CH_PRIMARY, SHADE_BASE);
-  g.box(5, 13, 4, 13, 15, 12, CH_PRIMARY, SHADE_HIGHLIGHT);
-  // Open face window at front (`z = 11..13, vy = 6..12`)
-  g.box(6, 6, 11, 12, 12, 13, CH_EMPTY);
-  // Twin square cat-ear rotation apertures carved cleanly through hood roof (`vy = 13..15`)
-  g.box(5, 13, 8, 6, 15, 10, CH_EMPTY);
-  g.box(12, 13, 8, 13, 15, 10, CH_EMPTY);
-  g.stampPaletteWeaveStrip(9, 2, 14, HW_TRIM_PALETTE.agedBrass, HW_TRIM_PALETTE.amberGlow, HW_TRIM_PALETTE.warmBronze);
+  const g = new Wardrobe17RaceVoxelGrid(20, 18, 20, 0.023);
+  // 1-voxel-thin shoulder-draped scout capelet (`vy = 0..5`) + thin-shell peaked hood (`vy = 6..14`)
+  g.sculptThinPleatedSkirt({ cx: 10, cz: 10, y0: 0, yTop: 5, waistRx: 4, waistRz: 4, flare: 1 });
+  g.octagonalBand(10, 10, 6, 12, 4, 4, 1, CH_PRIMARY, SHADE_BASE);
+  g.octagonalBand(10, 10, 13, 14, 4, 4, 4, CH_PRIMARY, SHADE_HIGHLIGHT);
+  // Open front face window (`z = 13..14, vy = 6..11`)
+  g.box(8, 6, 13, 12, 11, 14, CH_EMPTY);
+  // Twin square cat-ear rotation apertures carved cleanly through hood roof (`vy = 12..14`)
+  g.box(7, 12, 9, 8, 14, 11, CH_EMPTY);
+  g.box(12, 12, 9, 13, 14, 11, CH_EMPTY);
+  g.stampPaletteWeaveStrip(10, 3, 14, HW_TRIM_PALETTE.agedBrass, HW_TRIM_PALETTE.amberGlow, HW_TRIM_PALETTE.warmBronze);
   return g;
 }
 
 function sculptCatfolkSandgauzeBloomers() {
-  const g = new Wardrobe17RaceVoxelGrid(20, 19, 16, 0.024);
-  // Twin cuffed ankle wraps (`vy = 0..2`) + billowing gauze trouser legs (`vy = 3..12`) + pelvis waist (`vy = 12..16`)
-  for (const lx of [3, 11]) {
-    g.hollowFrameBand(lx, 0, 5, lx + 5, 2, 10, 2, CH_SECONDARY, SHADE_HIGHLIGHT);
-    g.hollowFrameBand(lx - 1, 3, 4, lx + 6, 11, 11, 2, CH_PRIMARY, SHADE_BRIGHT);
+  const g = new Wardrobe17RaceVoxelGrid(20, 20, 18, 0.024);
+  // Twin `wallThick = 1` cuffed ankle wraps (`vy = 0..2`) + billowing lantern trouser legs (`vy = 3..10`) + waist
+  for (const lx of [7, 13]) {
+    g.octagonalBand(lx, 9, 0, 2, 2, 2, 1, CH_SECONDARY, SHADE_HIGHLIGHT);
+    g.octagonalBand(lx, 9, 3, 10, 2, 2, 1, CH_PRIMARY, SHADE_BRIGHT);
   }
-  g.hollowFrameBand(3, 12, 4, 16, 16, 11, 2, CH_SECONDARY, SHADE_BASE);
-  // Rear tail-port notch at center-back waistband (`z = 4..5, vy = 12..14`)
-  g.box(9, 12, 4, 10, 14, 5, CH_EMPTY);
-  g.stampPaletteWeaveStrip(10, 13, 11, HW_TRIM_PALETTE.agedBrass, HW_TRIM_PALETTE.starGold, HW_TRIM_PALETTE.carvedBone);
+  g.octagonalBand(10, 9, 10, 14, 5, 3, 1, CH_SECONDARY, SHADE_BASE);
+  // Rear cat-tail port notch at center-back waistband (`z = 6, vy = 11..13`)
+  g.box(9, 11, 5, 11, 13, 6, CH_EMPTY);
+  g.stampPaletteWeaveStrip(10, 11, 12, HW_TRIM_PALETTE.agedBrass, HW_TRIM_PALETTE.starGold, HW_TRIM_PALETTE.carvedBone);
   return g;
 }
 
 function sculptCatfolkBellcordAgilitysash() {
-  const g = new Wardrobe17RaceVoxelGrid(19, 14, 18, 0.022);
+  const g = new Wardrobe17RaceVoxelGrid(20, 16, 18, 0.022);
   buildRacialWaistSashBase(g, true);
-  // Soft coin pouch on left hip (`x = 2..3`) + mute-clasped square brass bell on right hip (`x = 15..16`)
-  g.box(2, 7, 8, 3, 10, 11, CH_SECONDARY, SHADE_DARK);
-  g.box(15, 7, 8, 16, 9, 10, CH_FIXED, HW_TRIM_PALETTE.agedBrass);
-  g.stampPaletteWeaveStrip(9, 9, 13, HW_TRIM_PALETTE.agedBrass, HW_TRIM_PALETTE.starGold, HW_TRIM_PALETTE.warmBronze);
+  // Soft coin pouch on left hip (`x = 5`) + mute-clasped square brass bell on right hip (`x = 13`)
+  g.box(5, 8, 8, 5, 11, 10, CH_SECONDARY, SHADE_DARK);
+  g.box(13, 8, 8, 13, 10, 10, CH_FIXED, HW_TRIM_PALETTE.agedBrass);
+  g.stampPaletteWeaveStrip(9, 9, 12, HW_TRIM_PALETTE.agedBrass, HW_TRIM_PALETTE.starGold, HW_TRIM_PALETTE.warmBronze);
   return g;
 }
 
 function sculptCatfolkSoftsoleNightboots() {
-  const g = new Wardrobe17RaceVoxelGrid(19, 13, 16, 0.022);
-  // Twin split-toe suede silent nightstalk boots (`x = 2..7` & `x = 11..16`) grounded on felt pads (`vy = 0`)
-  for (const bx of [2, 11]) {
-    g.box(bx, 0, 3, bx + 5, 1, 12, CH_SECONDARY, SHADE_DEEP);
+  const g = new Wardrobe17RaceVoxelGrid(20, 16, 16, 0.023);
+  // Twin `wallThick = 1` split-toe suede silent nightstalk boots (`x = 5` & `x = 14`, `vy = 0..12`)
+  for (const bx of [5, 14]) {
+    g.box(bx - 2, 0, 5, bx + 2, 1, 12, CH_SECONDARY, SHADE_DEEP);
     // Split-toe cleft notch at tip (`z = 11..12`)
-    g.box(bx + 2, 0, 11, bx + 2, 2, 12, CH_EMPTY);
-    g.box(bx, 2, 3, bx + 5, 7, 11, CH_PRIMARY, SHADE_DARK);
-    g.box(bx, 8, 3, bx + 5, 10, 9, CH_SECONDARY, SHADE_BASE);
-    g.box(bx + 1, 4, 5, bx + 4, 10, 7, CH_EMPTY);
+    g.box(bx, 0, 11, bx, 2, 12, CH_EMPTY);
+    g.box(bx - 1, 2, 10, bx + 1, 3, 11, CH_PRIMARY, SHADE_DARK);
+    g.octagonalBand(bx, 7, 2, 9, 2, 2, 1, CH_PRIMARY, SHADE_DARK);
+    g.octagonalBand(bx, 7, 10, 12, 2, 2, 1, CH_SECONDARY, SHADE_BASE);
   }
-  g.stampPaletteWeaveStrip(4, 5, 11, HW_TRIM_PALETTE.darkIron, HW_TRIM_PALETTE.obsidianBlack, HW_TRIM_PALETTE.agedBrass);
+  g.stampPaletteWeaveStrip(5, 5, 9, HW_TRIM_PALETTE.darkIron, HW_TRIM_PALETTE.obsidianBlack, HW_TRIM_PALETTE.agedBrass);
   return g;
 }
 
 function sculptLizardfolkReedweaveRaincape() {
-  const g = new Wardrobe17RaceVoxelGrid(20, 24, 16, 0.030);
-  buildRacialCapeShell(g, { yTop: 21, rearTailArchW: 3, rearTailArchH: 7 });
-  // Three stepped thatched reed rain-shedding ridges across back
-  g.box(4, 6, 4, 16, 7, 5, CH_SECONDARY, SHADE_BRIGHT);
-  g.box(4, 12, 5, 16, 13, 6, CH_SECONDARY, SHADE_BASE);
-  g.box(5, 17, 6, 15, 18, 7, CH_SECONDARY, SHADE_HIGHLIGHT);
-  // Re-open rear tail arch cleanly through lower thatch ridge
-  g.box(7, 0, 4, 13, 7, 7, CH_EMPTY);
-  g.stampPaletteWeaveStrip(10, 13, 6, HW_TRIM_PALETTE.carvedBone, HW_TRIM_PALETTE.marshJade, HW_TRIM_PALETTE.warmBronze);
+  const g = new Wardrobe17RaceVoxelGrid(22, 24, 16, 0.027);
+  buildRacialCapeShell(g, { cx: 11, yTop: 19, rearTailArchW: 2, rearTailArchH: 6 });
+  g.stampPaletteWeaveStrip(11, 17, 12, HW_TRIM_PALETTE.carvedBone, HW_TRIM_PALETTE.marshJade, HW_TRIM_PALETTE.warmBronze);
   return g;
 }
 
 function sculptLizardfolkBonebeadRitualkilt() {
-  const g = new Wardrobe17RaceVoxelGrid(20, 19, 18, 0.026);
-  buildRacialSkirtShell(g, { yTop: 16, rearTailPortH: 7 });
-  // Vertical fish-bone bead & marsh-jade ritual columns on front panel
-  for (const bx of [6, 13]) {
-    g.box(bx, 3, 14, bx, 12, 14, CH_FIXED, HW_TRIM_PALETTE.carvedBone);
-  }
-  g.stampPaletteWeaveStrip(10, 10, 13, HW_TRIM_PALETTE.carvedBone, HW_TRIM_PALETTE.marshJade, HW_TRIM_PALETTE.agedBrass);
+  const g = new Wardrobe17RaceVoxelGrid(20, 20, 18, 0.025);
+  buildRacialSkirtShell(g, { yTop: 14, rearTailPortH: 6 });
+  // Vertical fish-bone bead & marsh-jade ritual columns on front belt/apron
+  g.box(8, 10, 12, 8, 14, 12, CH_FIXED, HW_TRIM_PALETTE.carvedBone);
+  g.box(12, 10, 12, 12, 14, 12, CH_FIXED, HW_TRIM_PALETTE.carvedBone);
+  g.stampPaletteWeaveStrip(10, 12, 12, HW_TRIM_PALETTE.carvedBone, HW_TRIM_PALETTE.marshJade, HW_TRIM_PALETTE.agedBrass);
   return g;
 }
 
 function sculptLizardfolkFishskinJerkin() {
-  const g = new Wardrobe17RaceVoxelGrid(20, 22, 18, 0.025);
-  buildRacialTorsoShell(g, { yTop: 19, openVCollarDepth: 2, dorsalSpineSlot: true, shortSleeves: true, rearTailCropH: 3 });
-  g.stampPaletteWeaveStrip(10, 11, 13, HW_TRIM_PALETTE.carvedBone, HW_TRIM_PALETTE.marshJade, HW_TRIM_PALETTE.darkIron);
+  const g = new Wardrobe17RaceVoxelGrid(20, 22, 18, 0.018);
+  buildRacialTorsoShell(g, { yTop: 17, openVCollarDepth: 2, dorsalSpineSlot: true, shortSleeves: true, rearTailCropH: 3 });
+  g.stampPaletteWeaveStrip(10, 10, 12, HW_TRIM_PALETTE.carvedBone, HW_TRIM_PALETTE.marshJade, HW_TRIM_PALETTE.darkIron);
   return g;
 }
 
 function sculptLizardfolkPlumevineHunthat() {
-  const g = new Wardrobe17RaceVoxelGrid(19, 18, 19, 0.024);
+  const g = new Wardrobe17RaceVoxelGrid(20, 18, 20, 0.023);
   buildRacialHeadwearBase(g, 11);
-  // Forward-slanted snout sun-visor (`z = 13..16, vy = 6..7`) + tall marsh-bird feather crest (`vy = 11..16`)
-  g.box(5, 6, 13, 13, 7, 16, CH_SECONDARY, SHADE_DARK);
-  g.box(8, 11, 5, 10, 12, 12, CH_PRIMARY, SHADE_BRIGHT);
-  g.box(9, 12, 6, 9, 16, 9, CH_SECONDARY, SHADE_HIGHLIGHT);
+  // 1-voxel-thin forward snout sun-visor (`z = 13..16, vy = 6`) + marsh-bird feather crest (`vy = 12..15`)
+  g.box(6, 6, 13, 12, 6, 16, CH_SECONDARY, SHADE_DARK);
+  g.octagonalBand(9, 9, 12, 12, 4, 4, 4, CH_PRIMARY, SHADE_BRIGHT);
+  g.box(9, 12, 7, 9, 15, 10, CH_SECONDARY, SHADE_HIGHLIGHT);
   g.stampPaletteWeaveStrip(9, 8, 13, HW_TRIM_PALETTE.marshJade, HW_TRIM_PALETTE.carvedBone, HW_TRIM_PALETTE.warmBronze);
   return g;
 }
@@ -461,132 +528,135 @@ function sculptLizardfolkPlumevineHunthat() {
 // ============================================================================
 
 function sculptClifferryWindsailStole() {
-  const g = new Wardrobe17RaceVoxelGrid(20, 26, 16, 0.030);
-  // Twin long windsail streamer panels (`x = 3..7` & `x = 13..17`) joined at upper wind-vane shoulder bar
-  buildRacialCapeShell(g, { yTop: 23, rearTailArchW: 2, rearTailArchH: 15 });
-  g.stampPaletteWeaveStrip(10, 18, 7, HW_TRIM_PALETTE.veinsilver, HW_TRIM_PALETTE.agedBrass, HW_TRIM_PALETTE.teaCrystal);
+  const g = new Wardrobe17RaceVoxelGrid(22, 24, 16, 0.026);
+  // Twin long windsail 1-voxel-thin streamer panels joined at upper wind-vane shoulder collar
+  buildRacialCapeShell(g, { cx: 11, yTop: 19, rearTailArchW: 1, rearTailArchH: 13 });
+  g.stampPaletteWeaveStrip(11, 17, 12, HW_TRIM_PALETTE.veinsilver, HW_TRIM_PALETTE.agedBrass, HW_TRIM_PALETTE.teaCrystal);
   return g;
 }
 
 function sculptClifferryCloudknotTunic() {
-  const g = new Wardrobe17RaceVoxelGrid(20, 23, 18, 0.024);
-  buildRacialTorsoShell(g, { yTop: 19, openVCollarDepth: 0 });
-  // Trim standing collar + horizontal cord-knot frog clasps down front placket
-  g.hollowFrameBand(5, 19, 5, 14, 21, 12, 2, CH_SECONDARY, SHADE_HIGHLIGHT);
-  for (const ky of [10, 13, 16, 18]) {
-    g.box(8, ky, 13, 11, ky, 14, CH_SECONDARY, SHADE_BRIGHT);
+  const g = new Wardrobe17RaceVoxelGrid(20, 22, 18, 0.024);
+  buildRacialTorsoShell(g, { yTop: 15, openVCollarDepth: 0 });
+  // Trim 1-voxel standing collar + horizontal cord-knot frog clasps down front placket
+  g.octagonalBand(10, 9, 16, 17, 4, 3, 1, CH_SECONDARY, SHADE_HIGHLIGHT);
+  for (const ky of [9, 12, 15]) {
+    g.box(9, ky, 12, 11, ky, 12, CH_SECONDARY, SHADE_BRIGHT);
   }
-  g.stampPaletteWeaveStrip(10, 5, 13, HW_TRIM_PALETTE.veinsilver, HW_TRIM_PALETTE.agedBrass, HW_TRIM_PALETTE.teaCrystal);
+  g.stampPaletteWeaveStrip(10, 6, 12, HW_TRIM_PALETTE.veinsilver, HW_TRIM_PALETTE.agedBrass, HW_TRIM_PALETTE.teaCrystal);
   return g;
 }
 
 function sculptClifferryAstrolabeCrest() {
-  const g = new Wardrobe17RaceVoxelGrid(19, 16, 18, 0.022);
+  const g = new Wardrobe17RaceVoxelGrid(20, 18, 18, 0.022);
   buildRacialHeadwearBase(g, 10);
-  // Open-work brass astrolabe arc crest (`vy = 10..14`) + lean lateral ear recesses
-  g.box(4, 6, 7, 5, 9, 10, CH_EMPTY);
-  g.box(13, 6, 7, 14, 9, 10, CH_EMPTY);
-  g.box(6, 10, 11, 12, 13, 12, CH_FIXED, HW_TRIM_PALETTE.agedBrass);
-  g.box(8, 11, 11, 10, 12, 12, CH_EMPTY);
+  // Open-work brass astrolabe arc crest (`vy = 10..13`) + lean lateral ear recesses
+  g.box(5, 7, 8, 5, 9, 10, CH_EMPTY);
+  g.box(13, 7, 8, 13, 9, 10, CH_EMPTY);
+  g.box(7, 10, 13, 11, 13, 13, CH_FIXED, HW_TRIM_PALETTE.agedBrass);
+  g.box(8, 11, 13, 10, 12, 13, CH_EMPTY);
   g.stampPaletteWeaveStrip(9, 7, 13, HW_TRIM_PALETTE.agedBrass, HW_TRIM_PALETTE.starGold, HW_TRIM_PALETTE.veinsilver);
   return g;
 }
 
 function sculptClifferryHighwindVisorwrap() {
-  const g = new Wardrobe17RaceVoxelGrid(17, 14, 17, 0.020);
-  // Crossed wind-tie neck tails (`vy = 0..4`) + leather face & brow visor (`vy = 5..11`)
-  g.hollowFrameBand(4, 0, 4, 12, 4, 12, 2, CH_SECONDARY, SHADE_DARK);
-  g.hollowFrameBand(3, 5, 4, 13, 11, 13, 2, CH_PRIMARY, SHADE_BASE);
-  // Twin rectangular tea-crystal anti-glare lenses set into brow frame
-  g.box(4, 8, 13, 7, 10, 14, CH_FIXED, HW_TRIM_PALETTE.teaCrystal);
-  g.box(9, 8, 13, 12, 10, 14, CH_FIXED, HW_TRIM_PALETTE.teaCrystal);
-  g.setFixed(8, 9, 14, HW_TRIM_PALETTE.agedBrass);
-  g.stampPaletteWeaveStrip(8, 5, 13, HW_TRIM_PALETTE.teaCrystal, HW_TRIM_PALETTE.agedBrass, HW_TRIM_PALETTE.veinsilver);
+  const g = new Wardrobe17RaceVoxelGrid(18, 16, 18, 0.022);
+  // 1-voxel-thin crossed wind-tie neck tails (`vy = 0..7`) + thin-shell wind visor (`vy = 6..12`)
+  g.sculptThinMembrane(
+    { x: 6, y: 7, z: 6 },
+    { x: 12, y: 7, z: 6 },
+    { x: 6, y: 0, z: 6 },
+    { channel: CH_SECONDARY, shade: SHADE_DEEP, thickness: 1, steps: 14 }
+  );
+  g.sculptThinMembrane(
+    { x: 12, y: 7, z: 6 },
+    { x: 6, y: 0, z: 6 },
+    { x: 12, y: 0, z: 6 },
+    { channel: CH_SECONDARY, shade: SHADE_BRIGHT, thickness: 1, steps: 14 }
+  );
+  g.octagonalBand(9, 9, 6, 8, 4, 3, 1, CH_PRIMARY, SHADE_DARK);
+  g.octagonalBand(9, 9, 9, 12, 4, 3, 1, CH_PRIMARY, SHADE_BASE);
+  g.setSecondary(9, 11, 12, SHADE_BASE);
+  // Twin rectangular tea-crystal anti-glare lenses set into brow frame (`z = 12`)
+  g.box(6, 9, 12, 8, 10, 12, CH_FIXED, HW_TRIM_PALETTE.teaCrystal);
+  g.box(10, 9, 12, 12, 10, 12, CH_FIXED, HW_TRIM_PALETTE.teaCrystal);
+  g.stampPaletteWeaveStrip(9, 6, 12, HW_TRIM_PALETTE.teaCrystal, HW_TRIM_PALETTE.agedBrass, HW_TRIM_PALETTE.veinsilver);
   return g;
 }
 
 function sculptLampbornWarmglowSilkshawl() {
-  const g = new Wardrobe17RaceVoxelGrid(20, 24, 16, 0.028);
-  buildRacialCapeShell(g, { yTop: 21 });
+  const g = new Wardrobe17RaceVoxelGrid(22, 24, 16, 0.026);
+  buildRacialCapeShell(g, { cx: 11, yTop: 19 });
   // Cloud-collar luminous shoulder lobes + glazed amber light-guide clasps
-  g.box(3, 17, 7, 17, 20, 11, CH_SECONDARY, SHADE_HIGHLIGHT);
-  g.box(7, 18, 9, 13, 21, 12, CH_EMPTY);
-  g.stampPaletteWeaveStrip(10, 9, 6, HW_TRIM_PALETTE.amberGlow, HW_TRIM_PALETTE.starGold, HW_TRIM_PALETTE.moonMica);
+  g.octagonalBand(11, 9, 16, 16, 5, 3, 1, CH_SECONDARY, SHADE_HIGHLIGHT);
+  g.stampPaletteWeaveStrip(11, 17, 12, HW_TRIM_PALETTE.amberGlow, HW_TRIM_PALETTE.starGold, HW_TRIM_PALETTE.moonMica);
   return g;
 }
 
 function sculptLampbornDawnstarRitualskirt() {
-  const g = new Wardrobe17RaceVoxelGrid(20, 19, 18, 0.026);
-  buildRacialSkirtShell(g, { yTop: 16 });
+  const g = new Wardrobe17RaceVoxelGrid(20, 20, 18, 0.025);
+  buildRacialSkirtShell(g, { yTop: 14 });
   // Stepped gold-filament & moon-mica light-refracting waist/hem plaques
-  for (const mx of [6, 10, 13]) {
-    g.setFixed(mx, 4, 14, HW_TRIM_PALETTE.moonMica);
-    g.setFixed(mx, 12, 13, HW_TRIM_PALETTE.amberGlow);
-  }
-  g.stampPaletteWeaveStrip(10, 9, 13, HW_TRIM_PALETTE.amberGlow, HW_TRIM_PALETTE.moonMica, HW_TRIM_PALETTE.starGold);
+  g.setFixed(8, 14, 12, HW_TRIM_PALETTE.moonMica);
+  g.setFixed(12, 14, 12, HW_TRIM_PALETTE.amberGlow);
+  g.stampPaletteWeaveStrip(10, 12, 12, HW_TRIM_PALETTE.amberGlow, HW_TRIM_PALETTE.moonMica, HW_TRIM_PALETTE.starGold);
   return g;
 }
 
 function sculptLampbornGlazelanternSash() {
-  const g = new Wardrobe17RaceVoxelGrid(20, 15, 18, 0.024);
+  const g = new Wardrobe17RaceVoxelGrid(20, 16, 18, 0.024);
   buildRacialWaistSashBase(g, false);
-  // Small octagonal-style stepped glazed lantern box suspended on right hip (`x = 14..17, vy = 3..8`)
-  g.box(14, 8, 8, 16, 9, 10, CH_FIXED, HW_TRIM_PALETTE.agedBrass);
-  g.box(15, 4, 8, 17, 7, 10, CH_FIXED, HW_TRIM_PALETTE.amberGlow);
-  g.box(15, 3, 8, 17, 3, 10, CH_FIXED, HW_TRIM_PALETTE.agedBrass);
-  g.stampPaletteWeaveStrip(9, 9, 13, HW_TRIM_PALETTE.amberGlow, HW_TRIM_PALETTE.agedBrass, HW_TRIM_PALETTE.moonMica);
+  // Small stepped glazed lantern box suspended on right hip (`x = 13..14, vy = 5..10`)
+  g.box(13, 9, 8, 14, 10, 10, CH_FIXED, HW_TRIM_PALETTE.agedBrass);
+  g.box(13, 6, 8, 14, 8, 10, CH_FIXED, HW_TRIM_PALETTE.amberGlow);
+  g.box(13, 5, 8, 14, 5, 10, CH_FIXED, HW_TRIM_PALETTE.agedBrass);
+  g.stampPaletteWeaveStrip(9, 9, 12, HW_TRIM_PALETTE.amberGlow, HW_TRIM_PALETTE.agedBrass, HW_TRIM_PALETTE.moonMica);
   return g;
 }
 
 function sculptLampbornMoonveilMitre() {
-  const g = new Wardrobe17RaceVoxelGrid(19, 18, 18, 0.023);
-  // Twin moon-white rear veil panels (`vy = 0..6`) + tall mitered crown (`vy = 5..16`) with open top skylight
-  g.box(5, 0, 4, 8, 6, 5, CH_SECONDARY, SHADE_HIGHLIGHT);
-  g.box(10, 0, 4, 13, 6, 5, CH_SECONDARY, SHADE_HIGHLIGHT);
-  g.hollowFrameBand(4, 5, 4, 14, 11, 13, 2, CH_PRIMARY, SHADE_BASE);
-  g.hollowFrameBand(5, 12, 5, 13, 16, 12, 2, CH_PRIMARY, SHADE_HIGHLIGHT);
-  // Top crown remains open (`x = 7..11, z = 7..10`) as heat & glow skylight
+  const g = new Wardrobe17RaceVoxelGrid(20, 18, 18, 0.023);
+  // Twin 1-voxel-thin moon-white rear veil panels (`vy = 0..7`) + tall hollow mitered crown (`vy = 6..15`) with open skylight
+  buildRacialHeadwearBase(g, 11);
+  g.octagonalBand(9, 9, 12, 15, 4, 4, 1, CH_PRIMARY, SHADE_HIGHLIGHT);
   g.stampPaletteWeaveStrip(9, 8, 13, HW_TRIM_PALETTE.moonMica, HW_TRIM_PALETTE.amberGlow, HW_TRIM_PALETTE.starGold);
   return g;
 }
 
 function sculptRidgebornSnowpeakFurmantle() {
-  const g = new Wardrobe17RaceVoxelGrid(22, 25, 16, 0.034);
-  // Extra-broad giant-kin mountain pelt mantle (`x = 1..20`) with thick snow-fur collar wall
-  buildRacialCapeShell(g, { x0: 1, x1: 20, yTop: 22, thick: 3 });
-  g.box(3, 21, 6, 18, 24, 9, CH_SECONDARY, SHADE_HIGHLIGHT);
-  g.stampPaletteWeaveStrip(11, 10, 5, HW_TRIM_PALETTE.darkIron, HW_TRIM_PALETTE.carvedBone, HW_TRIM_PALETTE.agedBrass);
+  // Giant-kin (`ridgeborn`): voxelSizeMeters = 0.033m (in 0.028..0.036m giant band)
+  const g = new Wardrobe17RaceVoxelGrid(24, 24, 18, 0.033);
+  buildRacialCapeShell(g, { cx: 12, topHalfW: 5, bottomHalfW: 8, collarRx: 5, collarRz: 3, yTop: 19 });
+  g.octagonalBand(12, 9, 19, 20, 5, 3, 1, CH_SECONDARY, SHADE_HIGHLIGHT);
+  g.stampPaletteWeaveStrip(12, 17, 12, HW_TRIM_PALETTE.darkIron, HW_TRIM_PALETTE.carvedBone, HW_TRIM_PALETTE.agedBrass);
   return g;
 }
 
 function sculptRidgebornPeakcrestGirdle() {
-  const g = new Wardrobe17RaceVoxelGrid(20, 15, 18, 0.030);
+  // Giant-kin (`ridgeborn`): voxelSizeMeters = 0.030m (in 0.028..0.036m giant band)
+  const g = new Wardrobe17RaceVoxelGrid(20, 16, 18, 0.030);
   buildRacialWaistSashBase(g, false);
   // Forged dark-iron snowpeak totem buckle plaque across front abdomen
-  g.box(7, 8, 13, 12, 12, 14, CH_FIXED, HW_TRIM_PALETTE.darkIron);
-  g.setFixed(9, 10, 14, HW_TRIM_PALETTE.veinsilver);
-  g.setFixed(10, 11, 14, HW_TRIM_PALETTE.veinsilver);
-  g.stampPaletteWeaveStrip(10, 9, 4, HW_TRIM_PALETTE.darkIron, HW_TRIM_PALETTE.veinsilver, HW_TRIM_PALETTE.carvedBone);
+  g.box(7, 9, 12, 11, 12, 12, CH_FIXED, HW_TRIM_PALETTE.darkIron);
+  g.setFixed(9, 10, 12, HW_TRIM_PALETTE.veinsilver);
+  g.stampPaletteWeaveStrip(9, 9, 6, HW_TRIM_PALETTE.darkIron, HW_TRIM_PALETTE.veinsilver, HW_TRIM_PALETTE.carvedBone);
   return g;
 }
 
 function sculptWoodgiantMossweaveTunic() {
-  const g = new Wardrobe17RaceVoxelGrid(22, 24, 18, 0.032);
-  buildRacialTorsoShell(g, { yTop: 20, openVCollarDepth: 2 });
-  // Broad giant-kin underarm triangular gusset pleats (`x = 2..3` & `x = 16..17, vy = 9..13`)
-  g.box(2, 9, 7, 3, 12, 10, CH_SECONDARY, SHADE_BASE);
-  g.box(16, 9, 7, 17, 12, 10, CH_SECONDARY, SHADE_BASE);
-  g.stampPaletteWeaveStrip(10, 12, 13, HW_TRIM_PALETTE.marshJade, HW_TRIM_PALETTE.amberGlow, HW_TRIM_PALETTE.warmBronze);
+  // Giant-kin (`woodland_giant`): voxelSizeMeters = 0.032m (in 0.028..0.036m giant band)
+  const g = new Wardrobe17RaceVoxelGrid(22, 22, 18, 0.032);
+  buildRacialTorsoShell(g, { cx: 11, rx: 5, rz: 3, hemY1: 5, yTop: 15, openVCollarDepth: 2 });
+  g.stampPaletteWeaveStrip(11, 9, 12, HW_TRIM_PALETTE.marshJade, HW_TRIM_PALETTE.amberGlow, HW_TRIM_PALETTE.warmBronze);
   return g;
 }
 
 function sculptWoodgiantVineblossomCape() {
-  const g = new Wardrobe17RaceVoxelGrid(22, 25, 16, 0.034);
-  buildRacialCapeShell(g, { x0: 2, x1: 19, yTop: 22, thick: 2 });
-  // Stepped spring vine-leaf shoulder mantle & carved amber-wood blossom brooches
-  g.box(3, 18, 7, 18, 21, 10, CH_SECONDARY, SHADE_BRIGHT);
-  g.box(7, 19, 9, 14, 22, 11, CH_EMPTY);
-  g.stampPaletteWeaveStrip(11, 9, 5, HW_TRIM_PALETTE.amberGlow, HW_TRIM_PALETTE.marshJade, HW_TRIM_PALETTE.warmBronze);
+  // Giant-kin (`woodland_giant`): voxelSizeMeters = 0.033m (in 0.028..0.036m giant band)
+  const g = new Wardrobe17RaceVoxelGrid(24, 24, 18, 0.033);
+  buildRacialCapeShell(g, { cx: 12, topHalfW: 5, bottomHalfW: 8, collarRx: 5, collarRz: 3, yTop: 19 });
+  g.octagonalBand(12, 9, 16, 16, 6, 3, 1, CH_SECONDARY, SHADE_BRIGHT);
+  g.stampPaletteWeaveStrip(12, 17, 12, HW_TRIM_PALETTE.amberGlow, HW_TRIM_PALETTE.marshJade, HW_TRIM_PALETTE.warmBronze);
   return g;
 }
 
@@ -624,12 +694,12 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['heavy_back_siege_frame'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'drow', 'long_cape'],
-    voxelSizeMeters: 0.030,
-    boundsHalfW: 0.30,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.78,
-    declaredPrimitives: 52,
-    declaredVertices: 1100,
+    voxelSizeMeters: 0.026,
+    boundsHalfW: 0.195,
+    boundsHalfD: 0.117,
+    boundsHeight: 0.52,
+    declaredPrimitives: 63,
+    declaredVertices: 1364,
     sculptFn: sculptDrowSpidersilkMantle,
     clothSpec: {
       partArchetype: 'long_cape',
@@ -671,12 +741,12 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R'],
     incompatibleTags: ['full_plate_cuirass'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'drow', 'split_robe_tail'],
-    voxelSizeMeters: 0.026,
-    boundsHalfW: 0.26,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.62,
-    declaredPrimitives: 58,
-    declaredVertices: 1280,
+    voxelSizeMeters: 0.025,
+    boundsHalfW: 0.138,
+    boundsHalfD: 0.1,
+    boundsHeight: 0.475,
+    declaredPrimitives: 69,
+    declaredVertices: 1752,
     sculptFn: sculptDrowNightcapTunic,
     clothSpec: {
       partArchetype: 'split_robe_tail',
@@ -719,11 +789,11 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     incompatibleTags: ['closed_visored_greathelm'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'drow', 'scarf_sash'],
     voxelSizeMeters: 0.022,
-    boundsHalfW: 0.21,
-    boundsHalfD: 0.20,
-    boundsHeight: 0.35,
-    declaredPrimitives: 54,
-    declaredVertices: 1120,
+    boundsHalfW: 0.165,
+    boundsHalfD: 0.165,
+    boundsHeight: 0.286,
+    declaredPrimitives: 55,
+    declaredVertices: 1196,
     sculptFn: sculptDrowGloamcrystalShadehat,
     clothSpec: {
       partArchetype: 'scarf_sash',
@@ -765,12 +835,12 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     requiredBones: ['pelvis', 'thigh.L', 'thigh.R'],
     incompatibleTags: ['heavy_greaves_skirt'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'drow', 'pleated_skirt_hem'],
-    voxelSizeMeters: 0.025,
-    boundsHalfW: 0.25,
-    boundsHalfD: 0.23,
-    boundsHeight: 0.48,
-    declaredPrimitives: 52,
-    declaredVertices: 1120,
+    voxelSizeMeters: 0.024,
+    boundsHalfW: 0.132,
+    boundsHalfD: 0.096,
+    boundsHeight: 0.384,
+    declaredPrimitives: 46,
+    declaredVertices: 1172,
     sculptFn: sculptDrowCavernSplitSkirt,
     clothSpec: {
       partArchetype: 'pleated_skirt_hem',
@@ -812,12 +882,12 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     requiredBones: ['pelvis', 'thigh.L', 'thigh.R'],
     incompatibleTags: ['silk_ballgown_crinoline'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'duergar', 'pleated_skirt_hem'],
-    voxelSizeMeters: 0.026,
-    boundsHalfW: 0.26,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.50,
-    declaredPrimitives: 48,
-    declaredVertices: 1060,
+    voxelSizeMeters: 0.024,
+    boundsHalfW: 0.132,
+    boundsHalfD: 0.096,
+    boundsHeight: 0.384,
+    declaredPrimitives: 44,
+    declaredVertices: 1080,
     sculptFn: sculptDuergarRivetedFireapron,
     clothSpec: {
       partArchetype: 'pleated_skirt_hem',
@@ -859,12 +929,12 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R'],
     incompatibleTags: ['full_plate_cuirass'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'duergar', 'traveler_cloak'],
-    voxelSizeMeters: 0.028,
-    boundsHalfW: 0.28,
-    boundsHalfD: 0.25,
-    boundsHeight: 0.64,
-    declaredPrimitives: 54,
-    declaredVertices: 1180,
+    voxelSizeMeters: 0.025,
+    boundsHalfW: 0.138,
+    boundsHalfD: 0.1,
+    boundsHeight: 0.4,
+    declaredPrimitives: 66,
+    declaredVertices: 1640,
     sculptFn: sculptDuergarObsidianWorkcoat,
     clothSpec: {
       partArchetype: 'traveler_cloak',
@@ -906,12 +976,12 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     requiredBones: ['head', 'neck'],
     incompatibleTags: ['closed_visored_greathelm'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'duergar', 'scarf_sash'],
-    voxelSizeMeters: 0.020,
-    boundsHalfW: 0.16,
-    boundsHalfD: 0.16,
-    boundsHeight: 0.28,
-    declaredPrimitives: 38,
-    declaredVertices: 840,
+    voxelSizeMeters: 0.022,
+    boundsHalfW: 0.099,
+    boundsHalfD: 0.088,
+    boundsHeight: 0.286,
+    declaredPrimitives: 44,
+    declaredVertices: 864,
     sculptFn: sculptDuergarDeepmineDustwrap,
     clothSpec: {
       partArchetype: 'scarf_sash',
@@ -953,12 +1023,12 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     requiredBones: ['shin.L', 'shin.R', 'foot.L', 'foot.R'],
     incompatibleTags: ['sabaton_full_greaves'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'duergar', 'pleated_skirt_hem'],
-    voxelSizeMeters: 0.024,
-    boundsHalfW: 0.23,
-    boundsHalfD: 0.19,
-    boundsHeight: 0.34,
-    declaredPrimitives: 46,
-    declaredVertices: 980,
+    voxelSizeMeters: 0.023,
+    boundsHalfW: 0.161,
+    boundsHalfD: 0.092,
+    boundsHeight: 0.299,
+    declaredPrimitives: 47,
+    declaredVertices: 1096,
     sculptFn: sculptDuergarForgeIronboots,
     clothSpec: {
       partArchetype: 'pleated_skirt_hem',
@@ -1004,12 +1074,12 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R'],
     incompatibleTags: ['full_plate_cuirass'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'dragonborn', 'split_robe_tail'],
-    voxelSizeMeters: 0.028,
-    boundsHalfW: 0.28,
-    boundsHalfD: 0.25,
-    boundsHeight: 0.64,
-    declaredPrimitives: 58,
-    declaredVertices: 1260,
+    voxelSizeMeters: 0.026,
+    boundsHalfW: 0.143,
+    boundsHalfD: 0.104,
+    boundsHeight: 0.442,
+    declaredPrimitives: 67,
+    declaredVertices: 1748,
     sculptFn: sculptDragonbornScaleweaveRobe,
     clothSpec: {
       partArchetype: 'split_robe_tail',
@@ -1051,12 +1121,12 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     requiredBones: ['pelvis', 'thigh.L', 'thigh.R'],
     incompatibleTags: ['heavy_greaves_skirt'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'dragonborn', 'pleated_skirt_hem'],
-    voxelSizeMeters: 0.027,
-    boundsHalfW: 0.27,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.51,
-    declaredPrimitives: 50,
-    declaredVertices: 1080,
+    voxelSizeMeters: 0.025,
+    boundsHalfW: 0.138,
+    boundsHalfD: 0.1,
+    boundsHeight: 0.4,
+    declaredPrimitives: 39,
+    declaredVertices: 1112,
     sculptFn: sculptDragonbornTailslitKilt,
     clothSpec: {
       partArchetype: 'pleated_skirt_hem',
@@ -1098,12 +1168,12 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['heavy_back_siege_frame'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'dragonborn', 'traveler_cloak'],
-    voxelSizeMeters: 0.030,
-    boundsHalfW: 0.30,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.72,
-    declaredPrimitives: 54,
-    declaredVertices: 1160,
+    voxelSizeMeters: 0.027,
+    boundsHalfW: 0.203,
+    boundsHalfD: 0.121,
+    boundsHeight: 0.54,
+    declaredPrimitives: 62,
+    declaredVertices: 1480,
     sculptFn: sculptDragonbornBrasscrestMantle,
     clothSpec: {
       partArchetype: 'traveler_cloak',
@@ -1145,12 +1215,12 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     requiredBones: ['spine', 'pelvis'],
     incompatibleTags: ['oversized_siege_belt'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'dragonborn', 'scarf_sash'],
-    voxelSizeMeters: 0.025,
-    boundsHalfW: 0.24,
-    boundsHalfD: 0.23,
-    boundsHeight: 0.38,
-    declaredPrimitives: 46,
-    declaredVertices: 980,
+    voxelSizeMeters: 0.024,
+    boundsHalfW: 0.108,
+    boundsHalfD: 0.096,
+    boundsHeight: 0.312,
+    declaredPrimitives: 42,
+    declaredVertices: 868,
     sculptFn: sculptDragonbornFlamegoldSash,
     clothSpec: {
       partArchetype: 'scarf_sash',
@@ -1193,11 +1263,11 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     incompatibleTags: ['closed_visored_greathelm'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'tiefling', 'scarf_sash'],
     voxelSizeMeters: 0.022,
-    boundsHalfW: 0.21,
-    boundsHalfD: 0.20,
-    boundsHeight: 0.33,
-    declaredPrimitives: 48,
-    declaredVertices: 1020,
+    boundsHalfW: 0.099,
+    boundsHalfD: 0.11,
+    boundsHeight: 0.286,
+    declaredPrimitives: 44,
+    declaredVertices: 972,
     sculptFn: sculptTieflingHornwrapHeadscarf,
     clothSpec: {
       partArchetype: 'scarf_sash',
@@ -1239,12 +1309,12 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['heavy_back_siege_frame'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'tiefling', 'long_cape'],
-    voxelSizeMeters: 0.028,
-    boundsHalfW: 0.28,
-    boundsHalfD: 0.23,
-    boundsHeight: 0.70,
-    declaredPrimitives: 50,
-    declaredVertices: 1080,
+    voxelSizeMeters: 0.026,
+    boundsHalfW: 0.195,
+    boundsHalfD: 0.117,
+    boundsHeight: 0.52,
+    declaredPrimitives: 60,
+    declaredVertices: 1340,
     sculptFn: sculptTieflingCrimsonFestshawl,
     clothSpec: {
       partArchetype: 'long_cape',
@@ -1286,12 +1356,12 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R'],
     incompatibleTags: ['full_plate_cuirass'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'tiefling', 'split_robe_tail'],
-    voxelSizeMeters: 0.026,
-    boundsHalfW: 0.26,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.58,
-    declaredPrimitives: 54,
-    declaredVertices: 1180,
+    voxelSizeMeters: 0.025,
+    boundsHalfW: 0.138,
+    boundsHalfD: 0.1,
+    boundsHeight: 0.4,
+    declaredPrimitives: 70,
+    declaredVertices: 1732,
     sculptFn: sculptTieflingStarbiasWaycoat,
     clothSpec: {
       partArchetype: 'split_robe_tail',
@@ -1333,12 +1403,12 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     requiredBones: ['pelvis', 'thigh.L', 'thigh.R'],
     incompatibleTags: ['heavy_greaves_skirt'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'tiefling', 'pleated_skirt_hem'],
-    voxelSizeMeters: 0.025,
-    boundsHalfW: 0.25,
-    boundsHalfD: 0.23,
-    boundsHeight: 0.48,
-    declaredPrimitives: 52,
-    declaredVertices: 1100,
+    voxelSizeMeters: 0.024,
+    boundsHalfW: 0.132,
+    boundsHalfD: 0.096,
+    boundsHeight: 0.384,
+    declaredPrimitives: 43,
+    declaredVertices: 1116,
     sculptFn: sculptTieflingBellchimePleatskirt,
     clothSpec: {
       partArchetype: 'pleated_skirt_hem',
@@ -1384,12 +1454,12 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     requiredBones: ['head', 'neck', 'chest'],
     incompatibleTags: ['closed_visored_greathelm'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'catfolk', 'traveler_cloak'],
-    voxelSizeMeters: 0.024,
-    boundsHalfW: 0.23,
-    boundsHalfD: 0.22,
-    boundsHeight: 0.41,
-    declaredPrimitives: 56,
-    declaredVertices: 1200,
+    voxelSizeMeters: 0.023,
+    boundsHalfW: 0.127,
+    boundsHalfD: 0.115,
+    boundsHeight: 0.345,
+    declaredPrimitives: 48,
+    declaredVertices: 1440,
     sculptFn: sculptCatfolkEarslotHoodcape,
     clothSpec: {
       partArchetype: 'traveler_cloak',
@@ -1432,11 +1502,11 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     incompatibleTags: ['heavy_greaves_skirt'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'catfolk', 'pleated_skirt_hem'],
     voxelSizeMeters: 0.024,
-    boundsHalfW: 0.24,
-    boundsHalfD: 0.20,
-    boundsHeight: 0.46,
-    declaredPrimitives: 54,
-    declaredVertices: 1140,
+    boundsHalfW: 0.132,
+    boundsHalfD: 0.084,
+    boundsHeight: 0.36,
+    declaredPrimitives: 55,
+    declaredVertices: 1504,
     sculptFn: sculptCatfolkSandgauzeBloomers,
     clothSpec: {
       partArchetype: 'pleated_skirt_hem',
@@ -1479,11 +1549,11 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     incompatibleTags: ['oversized_siege_belt'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'catfolk', 'scarf_sash'],
     voxelSizeMeters: 0.022,
-    boundsHalfW: 0.21,
-    boundsHalfD: 0.20,
-    boundsHeight: 0.31,
-    declaredPrimitives: 48,
-    declaredVertices: 1020,
+    boundsHalfW: 0.099,
+    boundsHalfD: 0.088,
+    boundsHeight: 0.286,
+    declaredPrimitives: 45,
+    declaredVertices: 888,
     sculptFn: sculptCatfolkBellcordAgilitysash,
     clothSpec: {
       partArchetype: 'scarf_sash',
@@ -1525,12 +1595,12 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     requiredBones: ['shin.L', 'shin.R', 'foot.L', 'foot.R'],
     incompatibleTags: ['sabaton_full_greaves'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'catfolk', 'pleated_skirt_hem'],
-    voxelSizeMeters: 0.022,
-    boundsHalfW: 0.21,
-    boundsHalfD: 0.18,
-    boundsHeight: 0.29,
-    declaredPrimitives: 46,
-    declaredVertices: 980,
+    voxelSizeMeters: 0.023,
+    boundsHalfW: 0.161,
+    boundsHalfD: 0.092,
+    boundsHeight: 0.299,
+    declaredPrimitives: 56,
+    declaredVertices: 1260,
     sculptFn: sculptCatfolkSoftsoleNightboots,
     clothSpec: {
       partArchetype: 'pleated_skirt_hem',
@@ -1572,12 +1642,12 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['heavy_back_siege_frame'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'lizardfolk', 'traveler_cloak'],
-    voxelSizeMeters: 0.030,
-    boundsHalfW: 0.30,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.72,
-    declaredPrimitives: 54,
-    declaredVertices: 1160,
+    voxelSizeMeters: 0.027,
+    boundsHalfW: 0.203,
+    boundsHalfD: 0.121,
+    boundsHeight: 0.54,
+    declaredPrimitives: 59,
+    declaredVertices: 1348,
     sculptFn: sculptLizardfolkReedweaveRaincape,
     clothSpec: {
       partArchetype: 'traveler_cloak',
@@ -1619,12 +1689,12 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     requiredBones: ['pelvis', 'thigh.L', 'thigh.R'],
     incompatibleTags: ['heavy_greaves_skirt'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'lizardfolk', 'pleated_skirt_hem'],
-    voxelSizeMeters: 0.026,
-    boundsHalfW: 0.26,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.50,
-    declaredPrimitives: 52,
-    declaredVertices: 1100,
+    voxelSizeMeters: 0.025,
+    boundsHalfW: 0.138,
+    boundsHalfD: 0.1,
+    boundsHeight: 0.4,
+    declaredPrimitives: 40,
+    declaredVertices: 1112,
     sculptFn: sculptLizardfolkBonebeadRitualkilt,
     clothSpec: {
       partArchetype: 'pleated_skirt_hem',
@@ -1666,12 +1736,12 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     requiredBones: ['chest', 'spine'],
     incompatibleTags: ['full_plate_cuirass'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'lizardfolk', 'split_robe_tail'],
-    voxelSizeMeters: 0.025,
-    boundsHalfW: 0.25,
-    boundsHalfD: 0.23,
-    boundsHeight: 0.55,
-    declaredPrimitives: 50,
-    declaredVertices: 1080,
+    voxelSizeMeters: 0.018,
+    boundsHalfW: 0.099,
+    boundsHalfD: 0.072,
+    boundsHeight: 0.324,
+    declaredPrimitives: 63,
+    declaredVertices: 1564,
     sculptFn: sculptLizardfolkFishskinJerkin,
     clothSpec: {
       partArchetype: 'split_robe_tail',
@@ -1713,12 +1783,12 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     requiredBones: ['head', 'neck'],
     incompatibleTags: ['closed_visored_greathelm'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'lizardfolk', 'scarf_sash'],
-    voxelSizeMeters: 0.024,
-    boundsHalfW: 0.23,
-    boundsHalfD: 0.23,
-    boundsHeight: 0.43,
-    declaredPrimitives: 52,
-    declaredVertices: 1120,
+    voxelSizeMeters: 0.023,
+    boundsHalfW: 0.103,
+    boundsHalfD: 0.149,
+    boundsHeight: 0.368,
+    declaredPrimitives: 44,
+    declaredVertices: 1024,
     sculptFn: sculptLizardfolkPlumevineHunthat,
     clothSpec: {
       partArchetype: 'scarf_sash',
@@ -1764,12 +1834,12 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['heavy_back_siege_frame'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'clifferry_folk', 'long_cape'],
-    voxelSizeMeters: 0.030,
-    boundsHalfW: 0.30,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.78,
-    declaredPrimitives: 50,
-    declaredVertices: 1080,
+    voxelSizeMeters: 0.026,
+    boundsHalfW: 0.195,
+    boundsHalfD: 0.117,
+    boundsHeight: 0.52,
+    declaredPrimitives: 58,
+    declaredVertices: 1308,
     sculptFn: sculptClifferryWindsailStole,
     clothSpec: {
       partArchetype: 'long_cape',
@@ -1812,11 +1882,11 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     incompatibleTags: ['full_plate_cuirass'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'clifferry_folk', 'split_robe_tail'],
     voxelSizeMeters: 0.024,
-    boundsHalfW: 0.24,
-    boundsHalfD: 0.22,
-    boundsHeight: 0.55,
-    declaredPrimitives: 58,
-    declaredVertices: 1240,
+    boundsHalfW: 0.132,
+    boundsHalfD: 0.096,
+    boundsHeight: 0.432,
+    declaredPrimitives: 75,
+    declaredVertices: 1716,
     sculptFn: sculptClifferryCloudknotTunic,
     clothSpec: {
       partArchetype: 'split_robe_tail',
@@ -1859,11 +1929,11 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     incompatibleTags: ['closed_visored_greathelm'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'clifferry_folk', 'hair_cluster'],
     voxelSizeMeters: 0.022,
-    boundsHalfW: 0.21,
-    boundsHalfD: 0.20,
-    boundsHeight: 0.35,
-    declaredPrimitives: 52,
-    declaredVertices: 1100,
+    boundsHalfW: 0.099,
+    boundsHalfD: 0.11,
+    boundsHeight: 0.308,
+    declaredPrimitives: 49,
+    declaredVertices: 1024,
     sculptFn: sculptClifferryAstrolabeCrest,
     clothSpec: {
       partArchetype: 'hair_cluster',
@@ -1905,12 +1975,12 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     requiredBones: ['head', 'neck'],
     incompatibleTags: ['closed_visored_greathelm'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'clifferry_folk', 'scarf_sash'],
-    voxelSizeMeters: 0.020,
-    boundsHalfW: 0.17,
-    boundsHalfD: 0.17,
-    boundsHeight: 0.28,
-    declaredPrimitives: 46,
-    declaredVertices: 980,
+    voxelSizeMeters: 0.022,
+    boundsHalfW: 0.099,
+    boundsHalfD: 0.077,
+    boundsHeight: 0.286,
+    declaredPrimitives: 39,
+    declaredVertices: 744,
     sculptFn: sculptClifferryHighwindVisorwrap,
     clothSpec: {
       partArchetype: 'scarf_sash',
@@ -1952,12 +2022,12 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['heavy_back_siege_frame'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'lampborn', 'long_cape'],
-    voxelSizeMeters: 0.028,
-    boundsHalfW: 0.28,
-    boundsHalfD: 0.23,
-    boundsHeight: 0.68,
-    declaredPrimitives: 52,
-    declaredVertices: 1120,
+    voxelSizeMeters: 0.026,
+    boundsHalfW: 0.195,
+    boundsHalfD: 0.117,
+    boundsHeight: 0.52,
+    declaredPrimitives: 70,
+    declaredVertices: 1520,
     sculptFn: sculptLampbornWarmglowSilkshawl,
     clothSpec: {
       partArchetype: 'long_cape',
@@ -1999,12 +2069,12 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     requiredBones: ['pelvis', 'thigh.L', 'thigh.R'],
     incompatibleTags: ['heavy_greaves_skirt'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'lampborn', 'pleated_skirt_hem'],
-    voxelSizeMeters: 0.026,
-    boundsHalfW: 0.26,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.50,
-    declaredPrimitives: 50,
-    declaredVertices: 1080,
+    voxelSizeMeters: 0.025,
+    boundsHalfW: 0.138,
+    boundsHalfD: 0.1,
+    boundsHeight: 0.4,
+    declaredPrimitives: 36,
+    declaredVertices: 1028,
     sculptFn: sculptLampbornDawnstarRitualskirt,
     clothSpec: {
       partArchetype: 'pleated_skirt_hem',
@@ -2047,11 +2117,11 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     incompatibleTags: ['oversized_siege_belt'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'lampborn', 'scarf_sash'],
     voxelSizeMeters: 0.024,
-    boundsHalfW: 0.24,
-    boundsHalfD: 0.22,
-    boundsHeight: 0.36,
-    declaredPrimitives: 48,
-    declaredVertices: 1040,
+    boundsHalfW: 0.12,
+    boundsHalfD: 0.096,
+    boundsHeight: 0.312,
+    declaredPrimitives: 46,
+    declaredVertices: 952,
     sculptFn: sculptLampbornGlazelanternSash,
     clothSpec: {
       partArchetype: 'scarf_sash',
@@ -2094,11 +2164,11 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     incompatibleTags: ['closed_visored_greathelm'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'lampborn', 'scarf_sash'],
     voxelSizeMeters: 0.023,
-    boundsHalfW: 0.22,
-    boundsHalfD: 0.21,
-    boundsHeight: 0.42,
-    declaredPrimitives: 48,
-    declaredVertices: 1040,
+    boundsHalfW: 0.103,
+    boundsHalfD: 0.115,
+    boundsHeight: 0.368,
+    declaredPrimitives: 44,
+    declaredVertices: 920,
     sculptFn: sculptLampbornMoonveilMitre,
     clothSpec: {
       partArchetype: 'scarf_sash',
@@ -2140,12 +2210,12 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['heavy_back_siege_frame'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'ridgeborn', 'traveler_cloak'],
-    voxelSizeMeters: 0.034,
-    boundsHalfW: 0.38,
-    boundsHalfD: 0.28,
-    boundsHeight: 0.85,
-    declaredPrimitives: 52,
-    declaredVertices: 1120,
+    voxelSizeMeters: 0.033,
+    boundsHalfW: 0.281,
+    boundsHalfD: 0.148,
+    boundsHeight: 0.693,
+    declaredPrimitives: 72,
+    declaredVertices: 1488,
     sculptFn: sculptRidgebornSnowpeakFurmantle,
     clothSpec: {
       partArchetype: 'traveler_cloak',
@@ -2187,12 +2257,12 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     requiredBones: ['spine', 'pelvis'],
     incompatibleTags: ['oversized_siege_belt'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'ridgeborn', 'scarf_sash'],
-    voxelSizeMeters: 0.030,
-    boundsHalfW: 0.30,
-    boundsHalfD: 0.27,
-    boundsHeight: 0.45,
-    declaredPrimitives: 46,
-    declaredVertices: 980,
+    voxelSizeMeters: 0.03,
+    boundsHalfW: 0.135,
+    boundsHalfD: 0.12,
+    boundsHeight: 0.39,
+    declaredPrimitives: 48,
+    declaredVertices: 904,
     sculptFn: sculptRidgebornPeakcrestGirdle,
     clothSpec: {
       partArchetype: 'scarf_sash',
@@ -2235,11 +2305,11 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     incompatibleTags: ['full_plate_cuirass'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'woodland_giant', 'split_robe_tail'],
     voxelSizeMeters: 0.032,
-    boundsHalfW: 0.35,
-    boundsHalfD: 0.29,
-    boundsHeight: 0.76,
-    declaredPrimitives: 56,
-    declaredVertices: 1200,
+    boundsHalfW: 0.208,
+    boundsHalfD: 0.128,
+    boundsHeight: 0.512,
+    declaredPrimitives: 64,
+    declaredVertices: 1648,
     sculptFn: sculptWoodgiantMossweaveTunic,
     clothSpec: {
       partArchetype: 'split_robe_tail',
@@ -2281,12 +2351,12 @@ export const WARDROBE_17RACE_B_SPECS = Object.freeze([
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['heavy_back_siege_frame'],
     tags: ['wardrobe', 'c11_17race_b', 'route_c_v2', 'woodland_giant', 'long_cape'],
-    voxelSizeMeters: 0.034,
-    boundsHalfW: 0.37,
-    boundsHalfD: 0.27,
-    boundsHeight: 0.85,
-    declaredPrimitives: 52,
-    declaredVertices: 1120,
+    voxelSizeMeters: 0.033,
+    boundsHalfW: 0.281,
+    boundsHalfD: 0.148,
+    boundsHeight: 0.66,
+    declaredPrimitives: 69,
+    declaredVertices: 1560,
     sculptFn: sculptWoodgiantVineblossomCape,
     clothSpec: {
       partArchetype: 'long_cape',

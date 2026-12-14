@@ -299,15 +299,18 @@ test('4. buildVisual sculpts grounded 0-floating-voxel portrait busts reacting t
     const angerHandle = entry.buildVisual({ scope, emotion: 'anger', irisPresetIndex: 2 });
 
     for (const h of [calmHandle, joyHandle, angerHandle]) {
+      assert.equal(h.craftTier, 'v2_sculpted');
+      assert.equal(h.stats.hasBakedAO, true);
+      assert.ok(entry.budget.voxelSizeMeters >= 0.012 && entry.budget.voxelSizeMeters <= 0.018);
       assert.equal(h.object3D.mesh.usesSmoothPrimitives, false);
       assert.equal(h.object3D.voxelStats.floatingVoxelCount, 0);
       assert.equal(h.object3D.voxelStats.zeroFloatingVoxelsVerified, true);
       assert.ok(
-        h.vertexCount >= 240 && h.vertexCount <= entry.budget.declaredVertices && h.vertexCount <= 8000,
-        `${entry.id} [${h.emotion}] vertexCount (${h.vertexCount}) out of budget`
+        h.vertexCount >= 1600 && h.vertexCount <= 2400 && h.vertexCount <= entry.budget.declaredVertices,
+        `${entry.id} [${h.emotion}] vertexCount (${h.vertexCount}) must sit inside V2 window [1600, 2400]`
       );
       assert.ok(h.object3D.mesh.drawCallCount >= 1 && h.object3D.mesh.drawCallCount <= 4);
-      assert.ok(h.distinctColors >= 6);
+      assert.ok(h.distinctColors >= 7);
     }
 
     joyHandle.dispose();

@@ -3,7 +3,8 @@
  * Verification suite for Wave 8 Track C Round C11 — Subagent 4/10
  * (`pack_c11_music_arts_and_collectibles`):
  * 36 Slow-Life Musical Instruments (12), Fine Curios & Specimens (12),
- * and Tea Ceremony, Coffee Brewing & Tabletop Board-Game Collectibles (12).
+ * and Tea Ceremony, Coffee Brewing & Tabletop Board-Game Collectibles (12),
+ * upgraded in Resculpt Wave R2-07a to V2 Sculpted Baked-AO Craft (`0.012m-0.022m`, `750-2600v`).
  */
 
 import test from 'node:test';
@@ -177,8 +178,8 @@ test('pack_c11_music_arts_and_collectibles passes validateAssetPackDescriptor an
     assert.equal(entry.bounds.min.y, 0);
     assert.equal(entry.budget.usesSmoothPrimitives, false);
     assert.ok(
-      entry.budget.voxelSizeMeters >= 0.02 && entry.budget.voxelSizeMeters <= 0.04,
-      `${entry.id} voxelSizeMeters (${entry.budget.voxelSizeMeters}) must be in [0.02, 0.04]`
+      entry.budget.voxelSizeMeters >= 0.012 && entry.budget.voxelSizeMeters <= 0.022,
+      `${entry.id} voxelSizeMeters (${entry.budget.voxelSizeMeters}) must be in [0.012, 0.022]`
     );
 
     assert.ok(Array.isArray(entry.interactionSockets) && entry.interactionSockets.length >= 2);
@@ -228,6 +229,7 @@ test('auditPackJsSource, 4-level import isolation, zero middle-dots (even in com
   const allowedSharedImports = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
   ]);
 
   for (const absFile of jsFiles) {
@@ -330,21 +332,25 @@ test('all 36 names are 2-6 pure CJK chars, lores are 25-60 chars, 0 external IP 
   assert.equal(loaded.disposed, true);
 });
 
-test('buildVisual(ctx) constructs 6-BFS grounded 0.02m-0.04m micro-voxel meshes exposing >= 10 surface shades within budget and disposes with 0 leaks', () => {
+test('buildVisual(ctx) constructs V2 sculpted Baked-AO 6-BFS grounded 0.012m-0.022m meshes (750-2600v) exposing >= 10 surface shades within budget and disposes with 0 leaks', () => {
   const scope = new ResourceScope('test_c11_collectibles_visuals');
 
   for (const entry of pack.entries) {
     const cap = ASSET_BUDGETS[entry.category];
     const handle = entry.buildVisual({ scope, lod: 0 });
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
     assert.equal(handle.isDisposed(), false);
 
     const root = handle.object3D;
     assert.equal(root.isObject3D, true);
     assert.equal(root.isGroup, true);
+    assert.equal(root.userData.craftTier, 'v2_sculpted');
+    assert.equal(root.userData.hasBakedAO, true);
     assert.equal(root.children.length, 2, `${entry.id} must emit both matte and gloss submeshes`);
 
     const s0 = handle.stats;
+    assert.equal(s0.hasBakedAO, true);
     assert.equal(
       s0.prunedFloatingVoxels,
       0,
@@ -365,10 +371,11 @@ test('buildVisual(ctx) constructs 6-BFS grounded 0.02m-0.04m micro-voxel meshes 
       `${entry.id} steppedPrimitives (${s0.steppedPrimitives}) exceeds budget (${entry.budget.declaredPrimitives})`
     );
     assert.ok(
-      s0.vertexCount > 0 &&
+      s0.vertexCount >= 750 &&
+        s0.vertexCount <= 2600 &&
         s0.vertexCount <= entry.budget.declaredVertices &&
         s0.vertexCount <= cap.maxVertices,
-      `${entry.id} vertexCount (${s0.vertexCount}) exceeds budget (${entry.budget.declaredVertices})`
+      `${entry.id} vertexCount (${s0.vertexCount}) must be in [750, 2600] and within budget (${entry.budget.declaredVertices})`
     );
     assert.equal(s0.drawCalls, 2);
 

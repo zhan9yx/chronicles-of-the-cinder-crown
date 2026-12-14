@@ -176,6 +176,7 @@ function createHomesteadEntry(spec) {
     declaredPrimitives,
     declaredVertices,
     declaredDrawCalls,
+    voxelSizeMeters = HOMESTEAD_VOXEL_SIZE_M,
     contributionSpec,
     socketsSpec,
   } = spec;
@@ -219,7 +220,7 @@ function createHomesteadEntry(spec) {
       declaredDrawCalls: 1,
       sharedMaterialKeys: HOMESTEAD_FLORA_MATERIAL_KEYS,
       instanced: false,
-      voxelSizeMeters: HOMESTEAD_VOXEL_SIZE_M,
+      voxelSizeMeters,
       usesSmoothPrimitives: false,
       geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
     });
@@ -267,13 +268,13 @@ function createHomesteadEntry(spec) {
           },
           stampWonderFn(painter, wx, wy, wz, variantSeed = 0) {
             const collector = recipeFn({ variantSeed });
-            return stampHomesteadCollectorIntoPainter(painter, collector, HOMESTEAD_VOXEL_SIZE_M, wx, wy, wz);
+            return stampHomesteadCollectorIntoPainter(painter, collector, voxelSizeMeters, wx, wy, wz);
           },
         });
       },
       buildVisual(ctx = {}) {
         return buildHomesteadVisualHandle(id, recipeFn, ctx, {
-          voxelSizeMeters: HOMESTEAD_VOXEL_SIZE_M,
+          voxelSizeMeters,
           singleBucket: true,
         });
       },
@@ -316,12 +317,12 @@ function createHomesteadEntry(spec) {
     declaredDrawCalls: declaredDrawCalls ?? 2,
     sharedMaterialKeys: HOMESTEAD_FURNISHING_MATERIAL_KEYS,
     instanced: false,
-    voxelSizeMeters: HOMESTEAD_VOXEL_SIZE_M,
+    voxelSizeMeters,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });
 
-  const buildVoxelMeshFn = (materials = null, voxelSize = HOMESTEAD_VOXEL_SIZE_M, variantSeed = 0, entity = null) => {
+  const buildVoxelMeshFn = (materials = null, voxelSize = voxelSizeMeters, variantSeed = 0, entity = null) => {
     const collector = recipeFn({ sharedMaterials: materials, variantSeed });
     const meshData = buildHomesteadGreedyGeometryData(collector, {
       voxelSizeMeters: voxelSize,
@@ -385,7 +386,7 @@ function createHomesteadEntry(spec) {
         footprintW,
         footprintD,
         heightM,
-        voxelSize: HOMESTEAD_VOXEL_SIZE_M,
+        voxelSize: voxelSizeMeters,
         purchaseCostGp,
         requiresFrontAccessClearance,
         contributionSpec: normalizedContribution,
@@ -395,7 +396,7 @@ function createHomesteadEntry(spec) {
     },
     buildVisual(ctx = {}) {
       return buildHomesteadVisualHandle(id, recipeFn, ctx, {
-        voxelSizeMeters: HOMESTEAD_VOXEL_SIZE_M,
+        voxelSizeMeters,
         singleBucket: false,
       });
     },
@@ -408,18 +409,19 @@ const HOMESTEAD_SPECS = [
   // =========================================================================
   {
     id: 'c6_home_red_apple_tree',
+    voxelSizeMeters: 0.048,
     name: '红果苹果树',
     nameEn: 'Ripe Red Apple Orchard Tree',
     lore: '老树皮粗糙厚实，浓密绿叶间挂满红润脆甜的秋苹果，树根草窝旁摆着刚摘满的柳条果篮。',
     category: 'flora',
     homesteadGroup: 'orchard_tea_greenhouse',
     tags: ['homestead', 'orchard', 'apple_tree', 'harvest', 'concord_emerald_bough'],
-    heightM: 1.86,
+    heightM: 1.44,
     voxelPalette: { primaryHex: 0x3b7d46, secondaryHex: 0x543824, accentHex: 0xc92a32, emissiveHex: 0xeb983b },
-    boundsMin: { x: -0.6, z: -0.54 },
-    boundsMax: { x: 0.6, z: 0.54 },
-    declaredPrimitives: 25,
-    declaredVertices: 912,
+    boundsMin: { x: -0.384, z: -0.384 },
+    boundsMax: { x: 0.432, z: 0.384 },
+    declaredPrimitives: 20,
+    declaredVertices: 2252,
     declaredDrawCalls: 1,
     socketsSpec: [
       {
@@ -435,6 +437,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_wisteria_grape_trellis',
+    voxelSizeMeters: 0.048,
     name: '紫藤葡萄架',
     nameEn: 'Wisteria and Sweet Grape Timber Pergola',
     lore: '四根杉木柱撑起井字横梁，浓荫下垂挂紫黑饱满的甜葡萄与淡紫花串，架下木凳正适合乘凉。',
@@ -444,14 +447,14 @@ const HOMESTEAD_SPECS = [
     functionalSlotType: 'decor',
     footprintW: 3,
     footprintD: 2,
-    heightM: 1.92,
+    heightM: 1.536,
     requiresFrontAccessClearance: true,
     purchaseCostGp: 112,
     voxelPalette: { primaryHex: 0x2d693c, secondaryHex: 0x523622, accentHex: 0x59286e, emissiveHex: 0x9c78c9 },
-    boundsMin: { x: -1.02, z: -0.66 },
-    boundsMax: { x: 1.02, z: 0.66 },
-    declaredPrimitives: 35,
-    declaredVertices: 1284,
+    boundsMin: { x: -0.816, z: -0.528 },
+    boundsMax: { x: 0.816, z: 0.528 },
+    declaredPrimitives: 33,
+    declaredVertices: 3736,
     contributionSpec: { comfortScoreDelta: 7, displaySlotCapacity: 4, storageSlotCapacity: 0, customerSeatCapacity: 2, lightRadiusM: 0 },
     socketsSpec: [
       {
@@ -467,6 +470,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_lush_tea_ridge',
+    voxelSizeMeters: 0.03,
     name: '青翠茶田垄',
     nameEn: 'Emerald Terraced Tea Bush Ridge',
     lore: '红壤梯垄间铺着青石踏步，修剪齐整的老茶丛冒出鲜嫩春芽，垄头竹篓垫着白布盛满青叶。',
@@ -478,7 +482,7 @@ const HOMESTEAD_SPECS = [
     boundsMin: { x: -0.78, z: -0.54 },
     boundsMax: { x: 0.78, z: 0.54 },
     declaredPrimitives: 17,
-    declaredVertices: 440,
+    declaredVertices: 1508,
     declaredDrawCalls: 1,
     socketsSpec: [
       {
@@ -494,6 +498,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_gabled_wood_beehive',
+    voxelSizeMeters: 0.028,
     name: '尖顶木蜂箱',
     nameEn: 'Gable-Roofed Pine Apiary Beehive',
     lore: '青石垫脚隔开地面潮气，双层白漆松木箱散发微甜蜂蜡香，斜石板屋檐旁搁着刚封口的陶蜜罐。',
@@ -503,14 +508,14 @@ const HOMESTEAD_SPECS = [
     functionalSlotType: 'storage_chest',
     footprintW: 1,
     footprintD: 1,
-    heightM: 1.44,
+    heightM: 1.176,
     requiresFrontAccessClearance: true,
     purchaseCostGp: 74,
     voxelPalette: { primaryHex: 0xe6dcc5, secondaryHex: 0x45525e, accentHex: 0xf0b22e, emissiveHex: 0xb55737 },
-    boundsMin: { x: -0.36, z: -0.3 },
-    boundsMax: { x: 0.36, z: 0.42 },
-    declaredPrimitives: 20,
-    declaredVertices: 540,
+    boundsMin: { x: -0.336, z: -0.308 },
+    boundsMax: { x: 0.336, z: 0.392 },
+    declaredPrimitives: 18,
+    declaredVertices: 2588,
     contributionSpec: { comfortScoreDelta: 3, displaySlotCapacity: 1, storageSlotCapacity: 8, customerSeatCapacity: 0, lightRadiusM: 0 },
     socketsSpec: [
       {
@@ -526,6 +531,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_glass_greenhouse',
+    voxelSizeMeters: 0.036,
     name: '玻璃花房',
     nameEn: 'Red-Brick and Glazed Garden Greenhouse',
     lore: '矮红砖墙承托青绿窗框与透光玻璃斜顶，木花台上排满红陶盆栽与盛放鲜花，角落备有黄铜洒水壶。',
@@ -535,14 +541,14 @@ const HOMESTEAD_SPECS = [
     functionalSlotType: 'display_shelf',
     footprintW: 3,
     footprintD: 2,
-    heightM: 2.04,
+    heightM: 2.448,
     requiresFrontAccessClearance: true,
     purchaseCostGp: 168,
     voxelPalette: { primaryHex: 0xa8d8de, secondaryHex: 0x8c4738, accentHex: 0x2f5443, emissiveHex: 0xf0bd3e },
-    boundsMin: { x: -1.02, z: -0.6 },
-    boundsMax: { x: 1.02, z: 0.6 },
+    boundsMin: { x: -1.224, z: -0.72 },
+    boundsMax: { x: 1.224, z: 0.72 },
     declaredPrimitives: 39,
-    declaredVertices: 880,
+    declaredVertices: 3500,
     contributionSpec: { comfortScoreDelta: 8, displaySlotCapacity: 12, storageSlotCapacity: 6, customerSeatCapacity: 0, lightRadiusM: 0 },
     socketsSpec: [
       {
@@ -558,6 +564,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_pumpkin_veggie_bed',
+    voxelSizeMeters: 0.03,
     name: '南瓜菜畦',
     nameEn: 'Timber-Framed Pumpkin Vegetable Patch',
     lore: '粗木板围出肥沃松软的黑土菜畦，宽大瓜叶间卧着三只金黄饱满的老南瓜，田角插着顺手的铁泥铲。',
@@ -569,7 +576,7 @@ const HOMESTEAD_SPECS = [
     boundsMin: { x: -0.66, z: -0.66 },
     boundsMax: { x: 0.66, z: 0.66 },
     declaredPrimitives: 22,
-    declaredVertices: 640,
+    declaredVertices: 2184,
     declaredDrawCalls: 1,
     socketsSpec: [
       {
@@ -585,6 +592,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_herb_wood_planter',
+    voxelSizeMeters: 0.022,
     name: '香草木花箱',
     nameEn: 'Iron-Strapped Cedar Culinary Herb Planter',
     lore: '铁箍香杉木高脚花槽排水透气，黑土里分区种着罗勒、鼠尾草与紫穗薰衣草，底格收纳红铜喷壶。',
@@ -594,14 +602,14 @@ const HOMESTEAD_SPECS = [
     functionalSlotType: 'display_shelf',
     footprintW: 2,
     footprintD: 1,
-    heightM: 1.08,
+    heightM: 0.792,
     requiresFrontAccessClearance: true,
     purchaseCostGp: 62,
     voxelPalette: { primaryHex: 0x7d5436, secondaryHex: 0x4ba646, accentHex: 0x8459b8, emissiveHex: 0xc46b3b },
-    boundsMin: { x: -0.66, z: -0.3 },
-    boundsMax: { x: 0.66, z: 0.3 },
+    boundsMin: { x: -0.484, z: -0.22 },
+    boundsMax: { x: 0.484, z: 0.22 },
     declaredPrimitives: 17,
-    declaredVertices: 516,
+    declaredVertices: 1968,
     contributionSpec: { comfortScoreDelta: 4, displaySlotCapacity: 6, storageSlotCapacity: 2, customerSeatCapacity: 0, lightRadiusM: 0 },
     socketsSpec: [
       {
@@ -617,6 +625,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_compost_ferment_bin',
+    voxelSizeMeters: 0.045,
     name: '堆肥发酵箱',
     nameEn: 'Twin-Bay Slatted Larchwood Compost Crib',
     lore: '双格落叶松木条箱留有通风缝隙，干草、枯叶与菜叶层层沤成松软黑肥，侧架插着三齿熟铁翻肥叉。',
@@ -626,14 +635,14 @@ const HOMESTEAD_SPECS = [
     functionalSlotType: 'storage_chest',
     footprintW: 2,
     footprintD: 1,
-    heightM: 1.2,
+    heightM: 0.9,
     requiresFrontAccessClearance: true,
     purchaseCostGp: 54,
     voxelPalette: { primaryHex: 0x7a5436, secondaryHex: 0x2e1f16, accentHex: 0xd9ad48, emissiveHex: 0xb85828 },
-    boundsMin: { x: -0.66, z: -0.36 },
-    boundsMax: { x: 0.72, z: 0.3 },
+    boundsMin: { x: -0.495, z: -0.27 },
+    boundsMax: { x: 0.54, z: 0.225 },
     declaredPrimitives: 41,
-    declaredVertices: 1196,
+    declaredVertices: 2804,
     contributionSpec: { comfortScoreDelta: 1, displaySlotCapacity: 0, storageSlotCapacity: 14, customerSeatCapacity: 0, lightRadiusM: 0 },
     socketsSpec: [
       {
@@ -653,6 +662,7 @@ const HOMESTEAD_SPECS = [
   // =========================================================================
   {
     id: 'c6_home_timber_livestock_pen',
+    voxelSizeMeters: 0.036,
     name: '木栅畜栏',
     nameEn: 'Split-Oak Rail Livestock Paddock Pen',
     lore: '劈裂橡木横栏围出铺满干麦秸的温暖畜圈，正面装有插销木门与红瓦遮雨棚，墙角备齐饮水桶与盐砖。',
@@ -662,14 +672,14 @@ const HOMESTEAD_SPECS = [
     functionalSlotType: 'pet_bed',
     footprintW: 3,
     footprintD: 2,
-    heightM: 1.08,
+    heightM: 1.296,
     requiresFrontAccessClearance: true,
     purchaseCostGp: 118,
     voxelPalette: { primaryHex: 0x7a5334, secondaryHex: 0xe0b548, accentHex: 0x8f4632, emissiveHex: 0x589eb3 },
-    boundsMin: { x: -1.02, z: -0.66 },
-    boundsMax: { x: 0.96, z: 0.6 },
+    boundsMin: { x: -1.224, z: -0.792 },
+    boundsMax: { x: 1.152, z: 0.72 },
     declaredPrimitives: 39,
-    declaredVertices: 1240,
+    declaredVertices: 4132,
     contributionSpec: { comfortScoreDelta: 4, displaySlotCapacity: 0, storageSlotCapacity: 6, customerSeatCapacity: 0, lightRadiusM: 0 },
     socketsSpec: [
       {
@@ -685,6 +695,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_sloped_wood_henhouse',
+    voxelSizeMeters: 0.034,
     name: '斜顶木鸡舍',
     nameEn: 'Stilted Sloped-Roof Pine Henhouse Coop',
     lore: '高脚松木鸡舍防潮防兽，带防滑横条的木梯直通小门，侧边捡蛋箱铺满软草，窝里卧着温热土鸡蛋。',
@@ -694,14 +705,14 @@ const HOMESTEAD_SPECS = [
     functionalSlotType: 'pet_bed',
     footprintW: 2,
     footprintD: 2,
-    heightM: 1.56,
+    heightM: 1.768,
     requiresFrontAccessClearance: true,
     purchaseCostGp: 96,
     voxelPalette: { primaryHex: 0xb58650, secondaryHex: 0x993b30, accentHex: 0xe3b84b, emissiveHex: 0xf5efe0 },
-    boundsMin: { x: -0.66, z: -0.6 },
-    boundsMax: { x: 0.66, z: 0.66 },
+    boundsMin: { x: -0.748, z: -0.68 },
+    boundsMax: { x: 0.748, z: 0.748 },
     declaredPrimitives: 27,
-    declaredVertices: 688,
+    declaredVertices: 2496,
     contributionSpec: { comfortScoreDelta: 4, displaySlotCapacity: 0, storageSlotCapacity: 6, customerSeatCapacity: 0, lightRadiusM: 0 },
     socketsSpec: [
       {
@@ -717,6 +728,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_wood_milking_stand',
+    voxelSizeMeters: 0.03,
     name: '木制挤奶台',
     nameEn: 'Scrubbed-Oak Livestock Milking Stanchion',
     lore: '刷洗干净的橡木矮台配有斜坡踏板与柔和木颈夹，前槽盛着甜燕麦，矮木凳旁马口铁桶浮着绵密鲜奶泡。',
@@ -733,7 +745,7 @@ const HOMESTEAD_SPECS = [
     boundsMin: { x: -0.66, z: -0.3 },
     boundsMax: { x: 0.72, z: 0.42 },
     declaredPrimitives: 23,
-    declaredVertices: 608,
+    declaredVertices: 2120,
     contributionSpec: { comfortScoreDelta: 3, displaySlotCapacity: 1, storageSlotCapacity: 4, customerSeatCapacity: 1, lightRadiusM: 0 },
     socketsSpec: [
       {
@@ -749,6 +761,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_hay_feeding_trough',
+    voxelSizeMeters: 0.03,
     name: '干草饲喂槽',
     nameEn: 'Slatted Oak Hay Rack and Grain Manger',
     lore: '厚橡木十字托架撑起斜格草架，里头塞满晒透的清香金黄干草与苜蓿，底槽接住碎麦麸，侧挂黄铜牧铃。',
@@ -765,7 +778,7 @@ const HOMESTEAD_SPECS = [
     boundsMin: { x: -0.72, z: -0.3 },
     boundsMax: { x: 0.72, z: 0.3 },
     declaredPrimitives: 23,
-    declaredVertices: 700,
+    declaredVertices: 3188,
     contributionSpec: { comfortScoreDelta: 2, displaySlotCapacity: 0, storageSlotCapacity: 12, customerSeatCapacity: 0, lightRadiusM: 0 },
     socketsSpec: [
       {
@@ -781,6 +794,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_wool_shearing_table',
+    voxelSizeMeters: 0.03,
     name: '剪毛木台',
     nameEn: 'Slatted Elmwood Fleece Shearing Bench',
     lore: '宽厚榆木格栅台面方便抖落草屑，软皮扣带旁堆着刚剪下的蓬松奶白羊毛，台下柳筐收好钢剪与木梳。',
@@ -797,7 +811,7 @@ const HOMESTEAD_SPECS = [
     boundsMin: { x: -0.66, z: -0.36 },
     boundsMax: { x: 0.66, z: 0.36 },
     declaredPrimitives: 18,
-    declaredVertices: 556,
+    declaredVertices: 2204,
     contributionSpec: { comfortScoreDelta: 3, displaySlotCapacity: 2, storageSlotCapacity: 6, customerSeatCapacity: 0, lightRadiusM: 0 },
     socketsSpec: [
       {
@@ -813,6 +827,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_bluestone_water_trough',
+    voxelSizeMeters: 0.025,
     name: '青石饮水槽',
     nameEn: 'Chiselled Bluestone Spring Watering Trough',
     lore: '整块青石凿出的深水槽覆着湿润青苔，黄铜压水嘴注入清凉山泉，侧边嵌着红铜排水塞方便刷洗换水。',
@@ -822,14 +837,14 @@ const HOMESTEAD_SPECS = [
     functionalSlotType: 'storage_chest',
     footprintW: 2,
     footprintD: 1,
-    heightM: 1.08,
+    heightM: 0.9,
     requiresFrontAccessClearance: true,
     purchaseCostGp: 66,
     voxelPalette: { primaryHex: 0x5f6b75, secondaryHex: 0x2c6e85, accentHex: 0xd6a648, emissiveHex: 0x6ac2d9 },
-    boundsMin: { x: -0.66, z: -0.24 },
-    boundsMax: { x: 0.72, z: 0.3 },
+    boundsMin: { x: -0.55, z: -0.2 },
+    boundsMax: { x: 0.6, z: 0.25 },
     declaredPrimitives: 15,
-    declaredVertices: 364,
+    declaredVertices: 2196,
     contributionSpec: { comfortScoreDelta: 3, displaySlotCapacity: 0, storageSlotCapacity: 10, customerSeatCapacity: 0, lightRadiusM: 0 },
     socketsSpec: [
       {
@@ -849,6 +864,7 @@ const HOMESTEAD_SPECS = [
   // =========================================================================
   {
     id: 'c6_home_lakeside_fishing_dock',
+    voxelSizeMeters: 0.036,
     name: '湖畔木钓台',
     nameEn: 'Weathered Cedar Lakeside Angling Pier',
     lore: '涂油杉木桩稳扎浅滩，旧木板台面摆着帆布折凳与上好红浮漂的竹钓竿，栏角防风铜灯照亮傍晚水面。',
@@ -858,14 +874,14 @@ const HOMESTEAD_SPECS = [
     functionalSlotType: 'dining_table',
     footprintW: 3,
     footprintD: 2,
-    heightM: 1.2,
+    heightM: 1.44,
     requiresFrontAccessClearance: true,
     purchaseCostGp: 126,
     voxelPalette: { primaryHex: 0x8a6240, secondaryHex: 0x3b2a1e, accentHex: 0xd43b38, emissiveHex: 0xffc84d },
-    boundsMin: { x: -1.02, z: -0.6 },
-    boundsMax: { x: 1.02, z: 0.72 },
+    boundsMin: { x: -1.224, z: -0.72 },
+    boundsMax: { x: 1.224, z: 0.864 },
     declaredPrimitives: 23,
-    declaredVertices: 640,
+    declaredVertices: 2172,
     contributionSpec: { comfortScoreDelta: 7, displaySlotCapacity: 2, storageSlotCapacity: 4, customerSeatCapacity: 1, lightRadiusM: 4.2 },
     socketsSpec: [
       {
@@ -881,6 +897,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_willow_fish_creel',
+    voxelSizeMeters: 0.018,
     name: '柳编鱼篓',
     nameEn: 'Woven Golden-Willow Angler Fish Creel',
     lore: '柔韧金柳条编成束腰肚鱼篓，掀开的藤盖下铺着湿润水草，肥美银鳟鱼尾微露，石垫旁搁着软木塞饵罐。',
@@ -890,14 +907,14 @@ const HOMESTEAD_SPECS = [
     functionalSlotType: 'storage_chest',
     footprintW: 1,
     footprintD: 1,
-    heightM: 0.9,
+    heightM: 0.378,
     requiresFrontAccessClearance: true,
     purchaseCostGp: 44,
     voxelPalette: { primaryHex: 0xad8245, secondaryHex: 0x6e4b2a, accentHex: 0x9db8c9, emissiveHex: 0xd46a4c },
-    boundsMin: { x: -0.42, z: -0.3 },
-    boundsMax: { x: 0.36, z: 0.36 },
-    declaredPrimitives: 14,
-    declaredVertices: 444,
+    boundsMin: { x: -0.171, z: -0.135 },
+    boundsMax: { x: 0.171, z: 0.135 },
+    declaredPrimitives: 20,
+    declaredVertices: 1992,
     contributionSpec: { comfortScoreDelta: 2, displaySlotCapacity: 1, storageSlotCapacity: 10, customerSeatCapacity: 0, lightRadiusM: 0 },
     socketsSpec: [
       {
@@ -913,6 +930,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_net_drying_rack',
+    voxelSizeMeters: 0.038,
     name: '晒网木架',
     nameEn: 'Lakeshore Fir Fishing-Net Drying Frame',
     lore: '鹅卵石压稳松木人字高架，横杆披挂刚从湖里收起的麻线渔网，红白浮子与陶坠在微风里轻轻碰撞晾干。',
@@ -922,14 +940,14 @@ const HOMESTEAD_SPECS = [
     functionalSlotType: 'display_shelf',
     footprintW: 3,
     footprintD: 1,
-    heightM: 1.68,
+    heightM: 2.128,
     requiresFrontAccessClearance: true,
     purchaseCostGp: 68,
     voxelPalette: { primaryHex: 0xc4b38f, secondaryHex: 0x593c26, accentHex: 0xc93b34, emissiveHex: 0xebe2cc },
-    boundsMin: { x: -1.02, z: -0.24 },
-    boundsMax: { x: 1.02, z: 0.24 },
+    boundsMin: { x: -1.292, z: -0.304 },
+    boundsMax: { x: 1.292, z: 0.304 },
     declaredPrimitives: 24,
-    declaredVertices: 776,
+    declaredVertices: 2572,
     contributionSpec: { comfortScoreDelta: 3, displaySlotCapacity: 4, storageSlotCapacity: 4, customerSeatCapacity: 0, lightRadiusM: 0 },
     socketsSpec: [
       {
@@ -945,6 +963,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_live_fish_tub',
+    voxelSizeMeters: 0.024,
     name: '活水养鱼桶',
     nameEn: 'Bamboo-Fed Cypress Live-Fish Holding Tub',
     lore: '铁箍扁柏木大圆桶架在枕木上，竹槽引来过滤山泉冲出细密水花，清澈活水里游着两条肥壮红鲤与银鱼。',
@@ -954,14 +973,14 @@ const HOMESTEAD_SPECS = [
     functionalSlotType: 'storage_chest',
     footprintW: 2,
     footprintD: 1,
-    heightM: 0.96,
+    heightM: 0.768,
     requiresFrontAccessClearance: true,
     purchaseCostGp: 78,
     voxelPalette: { primaryHex: 0x8f643d, secondaryHex: 0x266c82, accentHex: 0xeb6e24, emissiveHex: 0x62bfd4 },
-    boundsMin: { x: -0.54, z: -0.3 },
-    boundsMax: { x: 0.6, z: 0.36 },
+    boundsMin: { x: -0.432, z: -0.24 },
+    boundsMax: { x: 0.48, z: 0.288 },
     declaredPrimitives: 16,
-    declaredVertices: 544,
+    declaredVertices: 2100,
     contributionSpec: { comfortScoreDelta: 4, displaySlotCapacity: 2, storageSlotCapacity: 12, customerSeatCapacity: 0, lightRadiusM: 0 },
     socketsSpec: [
       {
@@ -977,6 +996,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_mooring_wood_post',
+    voxelSizeMeters: 0.024,
     name: '系船木桩',
     nameEn: 'Copper-Capped Oak Boat Mooring Bollard',
     lore: '花岗岩护圈抱紧涂焦油的粗橡木桩，桩身盘绕几道粗实麻缆，顶覆红铜防雨帽并挂着暖黄码头防风灯。',
@@ -986,14 +1006,14 @@ const HOMESTEAD_SPECS = [
     functionalSlotType: 'decor',
     footprintW: 1,
     footprintD: 1,
-    heightM: 1.32,
+    heightM: 1.056,
     requiresFrontAccessClearance: false,
     purchaseCostGp: 48,
     voxelPalette: { primaryHex: 0x47301e, secondaryHex: 0xc9b282, accentHex: 0xc26c3b, emissiveHex: 0xffc84d },
-    boundsMin: { x: -0.3, z: -0.3 },
-    boundsMax: { x: 0.36, z: 0.36 },
+    boundsMin: { x: -0.24, z: -0.24 },
+    boundsMax: { x: 0.288, z: 0.288 },
     declaredPrimitives: 12,
-    declaredVertices: 404,
+    declaredVertices: 1936,
     contributionSpec: { comfortScoreDelta: 3, displaySlotCapacity: 0, storageSlotCapacity: 0, customerSeatCapacity: 0, lightRadiusM: 3.6 },
     socketsSpec: [
       {
@@ -1013,6 +1033,7 @@ const HOMESTEAD_SPECS = [
   // =========================================================================
   {
     id: 'c6_home_brewing_oak_cask',
+    voxelSizeMeters: 0.03,
     name: '酿酒橡木桶',
     nameEn: 'Toasted-Oak Fruit Wine Aging Cask',
     lore: '烘烤过的阶梯八角橡木桶卧在厚木鞍座上，顶口插着玻璃水封与果浆漏斗，拧开黄铜龙头便淌出醇香果酒。',
@@ -1029,7 +1050,7 @@ const HOMESTEAD_SPECS = [
     boundsMin: { x: -0.6, z: -0.36 },
     boundsMax: { x: 0.6, z: 0.42 },
     declaredPrimitives: 19,
-    declaredVertices: 668,
+    declaredVertices: 2316,
     contributionSpec: { comfortScoreDelta: 4, displaySlotCapacity: 1, storageSlotCapacity: 16, customerSeatCapacity: 0, lightRadiusM: 0 },
     socketsSpec: [
       {
@@ -1045,6 +1066,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_copper_alembic_still',
+    voxelSizeMeters: 0.03,
     name: '红铜蒸馏器',
     nameEn: 'Hammered Red-Copper Fruit Brandy Still',
     lore: '红砖小灶慢火温热锤纹红铜壶身，果酒蒸汽顺曲颈铜管盘入橡木冷水桶凝结，清亮烈酒滴入柳编绿玻璃坛。',
@@ -1061,7 +1083,7 @@ const HOMESTEAD_SPECS = [
     boundsMin: { x: -0.66, z: -0.36 },
     boundsMax: { x: 0.66, z: 0.36 },
     declaredPrimitives: 20,
-    declaredVertices: 724,
+    declaredVertices: 2552,
     contributionSpec: { comfortScoreDelta: 4, displaySlotCapacity: 2, storageSlotCapacity: 6, customerSeatCapacity: 0, lightRadiusM: 2.4 },
     socketsSpec: [
       {
@@ -1077,6 +1099,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_treadle_weaving_loom',
+    voxelSizeMeters: 0.032,
     name: '踏板织布机',
     nameEn: 'Cherrywood Four-Treadle Handweaving Loom',
     lore: '樱桃木高架织机配齐四根脚踏板与木梭，绷紧的米白亚麻经线上已织出靛蓝与茜红花纹，前设顺手木织凳。',
@@ -1086,14 +1109,14 @@ const HOMESTEAD_SPECS = [
     functionalSlotType: 'workbench_anvil',
     footprintW: 2,
     footprintD: 2,
-    heightM: 1.68,
+    heightM: 1.792,
     requiresFrontAccessClearance: true,
     purchaseCostGp: 132,
     voxelPalette: { primaryHex: 0x7d4c33, secondaryHex: 0xebe3ce, accentHex: 0x2c4a78, emissiveHex: 0xa32e38 },
-    boundsMin: { x: -0.66, z: -0.6 },
-    boundsMax: { x: 0.66, z: 0.66 },
+    boundsMin: { x: -0.704, z: -0.64 },
+    boundsMax: { x: 0.704, z: 0.704 },
     declaredPrimitives: 30,
-    declaredVertices: 948,
+    declaredVertices: 4024,
     contributionSpec: { comfortScoreDelta: 5, displaySlotCapacity: 2, storageSlotCapacity: 4, customerSeatCapacity: 1, lightRadiusM: 0 },
     socketsSpec: [
       {
@@ -1109,6 +1132,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_carpenter_planing_bench',
+    voxelSizeMeters: 0.017,
     name: '木工刨料台',
     nameEn: 'Beechwood Joiner Vise and Planing Workbench',
     lore: '厚重山毛榉木台装有木螺杆前夹钳，夹紧的松木板上停着红木平刨与卷曲金黄刨花，后槽插满钢凿与木槌。',
@@ -1118,14 +1142,14 @@ const HOMESTEAD_SPECS = [
     functionalSlotType: 'workbench_anvil',
     footprintW: 3,
     footprintD: 1,
-    heightM: 1.32,
+    heightM: 0.544,
     requiresFrontAccessClearance: true,
     purchaseCostGp: 114,
     voxelPalette: { primaryHex: 0x996d43, secondaryHex: 0x5c3d24, accentHex: 0x6e2b24, emissiveHex: 0xebd196 },
-    boundsMin: { x: -1.02, z: -0.3 },
-    boundsMax: { x: 1.08, z: 0.42 },
+    boundsMin: { x: -0.374, z: -0.136 },
+    boundsMax: { x: 0.408, z: 0.187 },
     declaredPrimitives: 22,
-    declaredVertices: 668,
+    declaredVertices: 2816,
     contributionSpec: { comfortScoreDelta: 3, displaySlotCapacity: 2, storageSlotCapacity: 8, customerSeatCapacity: 0, lightRadiusM: 0 },
     socketsSpec: [
       {
@@ -1141,6 +1165,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_brick_wood_pottery_kiln',
+    voxelSizeMeters: 0.034,
     name: '砖砌柴陶窑',
     nameEn: 'Vaulted Red-Firebrick Wood-Fired Pottery Kiln',
     lore: '耐火红砖砌成拱顶柴窑，膛口跃动橙金柴火，侧边木架晾着灰白素坯碗与刚出窑温润泛光的青瓷花瓶。',
@@ -1150,14 +1175,14 @@ const HOMESTEAD_SPECS = [
     functionalSlotType: 'cooking_hearth',
     footprintW: 2,
     footprintD: 2,
-    heightM: 2.04,
+    heightM: 2.312,
     requiresFrontAccessClearance: true,
     purchaseCostGp: 146,
     voxelPalette: { primaryHex: 0x944332, secondaryHex: 0x555d66, accentHex: 0x82b39e, emissiveHex: 0xffcf54 },
-    boundsMin: { x: -0.66, z: -0.66 },
-    boundsMax: { x: 0.66, z: 0.66 },
+    boundsMin: { x: -0.748, z: -0.748 },
+    boundsMax: { x: 0.748, z: 0.748 },
     declaredPrimitives: 17,
-    declaredVertices: 472,
+    declaredVertices: 2916,
     contributionSpec: { comfortScoreDelta: 4, displaySlotCapacity: 4, storageSlotCapacity: 4, customerSeatCapacity: 0, lightRadiusM: 5.6 },
     socketsSpec: [
       {
@@ -1173,6 +1198,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_herb_drying_rack',
+    voxelSizeMeters: 0.032,
     name: '药草晾晒架',
     nameEn: 'Bamboo-Tray Cedar Botanical Herb Drying Rack',
     lore: '香杉木斜架分设两层透气竹筛，摊晒着黄姜片与山林香菇，顶梁麻绳倒挂红辣椒串、薄荷与紫花干草束。',
@@ -1182,14 +1208,14 @@ const HOMESTEAD_SPECS = [
     functionalSlotType: 'display_shelf',
     footprintW: 2,
     footprintD: 1,
-    heightM: 1.8,
+    heightM: 1.92,
     requiresFrontAccessClearance: true,
     purchaseCostGp: 76,
     voxelPalette: { primaryHex: 0xb58e54, secondaryHex: 0x543823, accentHex: 0xc92c2c, emissiveHex: 0xe3b146 },
-    boundsMin: { x: -0.72, z: -0.24 },
-    boundsMax: { x: 0.72, z: 0.24 },
+    boundsMin: { x: -0.768, z: -0.256 },
+    boundsMax: { x: 0.768, z: 0.256 },
     declaredPrimitives: 24,
-    declaredVertices: 848,
+    declaredVertices: 3380,
     contributionSpec: { comfortScoreDelta: 4, displaySlotCapacity: 10, storageSlotCapacity: 6, customerSeatCapacity: 0, lightRadiusM: 0 },
     socketsSpec: [
       {
@@ -1205,6 +1231,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_stone_flour_quern',
+    voxelSizeMeters: 0.032,
     name: '石磨面粉台',
     nameEn: 'Hand-Cranked Granite Millstone Flour Quern',
     lore: '厚木架托稳刻槽花岗岩上下磨盘，顶眼添入饱满金黄麦粒，摇动手柄便有细白面粉顺木嘴落入亚麻布袋。',
@@ -1214,14 +1241,14 @@ const HOMESTEAD_SPECS = [
     functionalSlotType: 'workbench_anvil',
     footprintW: 2,
     footprintD: 2,
-    heightM: 1.32,
+    heightM: 1.408,
     requiresFrontAccessClearance: true,
     purchaseCostGp: 104,
     voxelPalette: { primaryHex: 0x7a828c, secondaryHex: 0x523621, accentHex: 0xe3b43e, emissiveHex: 0xf5f2e9 },
-    boundsMin: { x: -0.6, z: -0.6 },
-    boundsMax: { x: 0.6, z: 0.66 },
+    boundsMin: { x: -0.64, z: -0.64 },
+    boundsMax: { x: 0.64, z: 0.704 },
     declaredPrimitives: 22,
-    declaredVertices: 684,
+    declaredVertices: 2844,
     contributionSpec: { comfortScoreDelta: 3, displaySlotCapacity: 1, storageSlotCapacity: 8, customerSeatCapacity: 0, lightRadiusM: 0 },
     socketsSpec: [
       {
@@ -1237,6 +1264,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_sugar_iron_cauldron_stove',
+    voxelSizeMeters: 0.034,
     name: '熬糖铁锅灶',
     nameEn: 'Country Brick Cast-Iron Cane Sugar Boiling Stove',
     lore: '白灰抹面的红砖农家灶燃着甘蔗柴火，宽口黑铸铁大锅翻滚琥珀色浓稠糖浆，侧台整齐码放刚脱模的红糖块。',
@@ -1246,14 +1274,14 @@ const HOMESTEAD_SPECS = [
     functionalSlotType: 'cooking_hearth',
     footprintW: 2,
     footprintD: 2,
-    heightM: 1.44,
+    heightM: 1.632,
     requiresFrontAccessClearance: true,
     purchaseCostGp: 116,
     voxelPalette: { primaryHex: 0xdcd3be, secondaryHex: 0x2c3038, accentHex: 0xd97f24, emissiveHex: 0xf5be49 },
-    boundsMin: { x: -0.66, z: -0.66 },
-    boundsMax: { x: 0.66, z: 0.66 },
+    boundsMin: { x: -0.748, z: -0.748 },
+    boundsMax: { x: 0.748, z: 0.748 },
     declaredPrimitives: 15,
-    declaredVertices: 424,
+    declaredVertices: 2132,
     contributionSpec: { comfortScoreDelta: 4, displaySlotCapacity: 2, storageSlotCapacity: 6, customerSeatCapacity: 0, lightRadiusM: 4.8 },
     socketsSpec: [
       {
@@ -1269,6 +1297,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_indigo_dye_stone_vat',
+    voxelSizeMeters: 0.032,
     name: '染布青石缸',
     nameEn: 'Bluestone Indigo Ferment Vat and Cloth Drip Frame',
     lore: '深凿八角青石大缸盛满发酵起花的靛蓝染液，上方木架垂挂刚提染出的渐变蓝白棉布，缸边斜靠竹搅棍。',
@@ -1278,14 +1307,14 @@ const HOMESTEAD_SPECS = [
     functionalSlotType: 'workbench_anvil',
     footprintW: 2,
     footprintD: 1,
-    heightM: 1.68,
+    heightM: 1.792,
     requiresFrontAccessClearance: true,
     purchaseCostGp: 98,
     voxelPalette: { primaryHex: 0x355e9e, secondaryHex: 0x4b5661, accentHex: 0x7aaed4, emissiveHex: 0xeee7d5 },
-    boundsMin: { x: -0.66, z: -0.36 },
-    boundsMax: { x: 0.66, z: 0.36 },
+    boundsMin: { x: -0.704, z: -0.384 },
+    boundsMax: { x: 0.704, z: 0.384 },
     declaredPrimitives: 16,
-    declaredVertices: 508,
+    declaredVertices: 1628,
     contributionSpec: { comfortScoreDelta: 4, displaySlotCapacity: 2, storageSlotCapacity: 4, customerSeatCapacity: 0, lightRadiusM: 0 },
     socketsSpec: [
       {
@@ -1301,6 +1330,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_beeswax_candle_bench',
+    voxelSizeMeters: 0.03,
     name: '蜂蜡浇烛台',
     nameEn: 'Copper Kettle Beeswax Dipping Candlemaker Bench',
     lore: '小炭盆温热红铜双层熔蜡锅，金黄蜂蜡清香扑鼻，木挂架悬垂一排反复浇挂成型的蜜黄与象牙白细长蜡烛。',
@@ -1317,7 +1347,7 @@ const HOMESTEAD_SPECS = [
     boundsMin: { x: -0.72, z: -0.3 },
     boundsMax: { x: 0.72, z: 0.36 },
     declaredPrimitives: 25,
-    declaredVertices: 720,
+    declaredVertices: 2916,
     contributionSpec: { comfortScoreDelta: 4, displaySlotCapacity: 3, storageSlotCapacity: 6, customerSeatCapacity: 0, lightRadiusM: 1.8 },
     socketsSpec: [
       {
@@ -1333,6 +1363,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_hide_stretching_frame',
+    voxelSizeMeters: 0.03,
     name: '绷皮木框架',
     nameEn: 'Hemp-Laced Birch Leather Hide Stretching Frame',
     lore: '桦木人字底座立起结实方框，麻绳沿四边将鞣制好的暖棕鹿皮绷得平直紧致，底托搁着骨刮刀、铜锥与树皮罐。',
@@ -1349,7 +1380,7 @@ const HOMESTEAD_SPECS = [
     boundsMin: { x: -0.66, z: -0.24 },
     boundsMax: { x: 0.66, z: 0.3 },
     declaredPrimitives: 15,
-    declaredVertices: 484,
+    declaredVertices: 3692,
     contributionSpec: { comfortScoreDelta: 2, displaySlotCapacity: 1, storageSlotCapacity: 4, customerSeatCapacity: 0, lightRadiusM: 0 },
     socketsSpec: [
       {
@@ -1369,6 +1400,7 @@ const HOMESTEAD_SPECS = [
   // =========================================================================
   {
     id: 'c6_home_hearthside_bookcase',
+    voxelSizeMeters: 0.034,
     name: '壁炉书架',
     nameEn: 'Cozy Brick Fireplace and Flanking Oak Bookcase Wall',
     lore: '红砖小壁炉嵌在整面暖色橡木书架中央，铜围栏后柴火噼啪作响，两侧书格塞满游记与农书，炉台摆着油灯座钟。',
@@ -1378,14 +1410,14 @@ const HOMESTEAD_SPECS = [
     functionalSlotType: 'cooking_hearth',
     footprintW: 3,
     footprintD: 1,
-    heightM: 2.04,
+    heightM: 2.312,
     requiresFrontAccessClearance: true,
     purchaseCostGp: 164,
     voxelPalette: { primaryHex: 0x785032, secondaryHex: 0x8f3f32, accentHex: 0xd6a648, emissiveHex: 0xffcf52 },
-    boundsMin: { x: -1.08, z: -0.42 },
-    boundsMax: { x: 1.08, z: 0.42 },
+    boundsMin: { x: -1.224, z: -0.476 },
+    boundsMax: { x: 1.224, z: 0.476 },
     declaredPrimitives: 37,
-    declaredVertices: 988,
+    declaredVertices: 3880,
     contributionSpec: { comfortScoreDelta: 10, displaySlotCapacity: 12, storageSlotCapacity: 6, customerSeatCapacity: 0, lightRadiusM: 6.8 },
     socketsSpec: [
       {
@@ -1401,6 +1433,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_courtyard_wood_swing',
+    voxelSizeMeters: 0.036,
     name: '庭院木秋千',
     nameEn: 'Ivy-Twined Cedar A-Frame Courtyard Porch Swing',
     lore: '青石压脚的杉木人字架缠着绿藤与小黄花，两股粗麻绳稳吊双人条木坐椅，铺上亚麻软垫与靠枕最宜午后小憩。',
@@ -1410,14 +1443,14 @@ const HOMESTEAD_SPECS = [
     functionalSlotType: 'dining_table',
     footprintW: 3,
     footprintD: 2,
-    heightM: 1.92,
+    heightM: 2.304,
     requiresFrontAccessClearance: true,
     purchaseCostGp: 122,
     voxelPalette: { primaryHex: 0x855a38, secondaryHex: 0x523622, accentHex: 0xc95b6b, emissiveHex: 0xf0e7d2 },
-    boundsMin: { x: -1.08, z: -0.54 },
-    boundsMax: { x: 1.08, z: 0.54 },
+    boundsMin: { x: -1.296, z: -0.648 },
+    boundsMax: { x: 1.296, z: 0.648 },
     declaredPrimitives: 32,
-    declaredVertices: 896,
+    declaredVertices: 2776,
     contributionSpec: { comfortScoreDelta: 9, displaySlotCapacity: 0, storageSlotCapacity: 0, customerSeatCapacity: 2, lightRadiusM: 0 },
     socketsSpec: [
       {
@@ -1442,6 +1475,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_rattan_rocking_chair',
+    voxelSizeMeters: 0.028,
     name: '藤编摇椅',
     nameEn: 'Woven Honey-Rattan Cushioned Rocking Chair',
     lore: '胡桃木弯弧摇脚踩感平顺，蜜色细藤编出透气靠背与卷曲扶手，椅面铺青绿软垫并搭着针织毛毯，旁设小茶墩。',
@@ -1451,14 +1485,14 @@ const HOMESTEAD_SPECS = [
     functionalSlotType: 'dining_table',
     footprintW: 1,
     footprintD: 2,
-    heightM: 1.32,
+    heightM: 1.232,
     requiresFrontAccessClearance: true,
     purchaseCostGp: 72,
     voxelPalette: { primaryHex: 0xc99f62, secondaryHex: 0x4d321f, accentHex: 0x628c6a, emissiveHex: 0xebddc4 },
-    boundsMin: { x: -0.42, z: -0.48 },
-    boundsMax: { x: 0.48, z: 0.48 },
+    boundsMin: { x: -0.392, z: -0.448 },
+    boundsMax: { x: 0.448, z: 0.448 },
     declaredPrimitives: 23,
-    declaredVertices: 660,
+    declaredVertices: 2108,
     contributionSpec: { comfortScoreDelta: 7, displaySlotCapacity: 1, storageSlotCapacity: 0, customerSeatCapacity: 1, lightRadiusM: 0 },
     socketsSpec: [
       {
@@ -1474,6 +1508,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_wood_chopping_block',
+    voxelSizeMeters: 0.024,
     name: '劈柴木墩',
     nameEn: 'Iron-Hoop Oak Splitting Stump and Firewood Crib',
     lore: '铁箍加固的老橡树墩露出浅黄年轮，钢刃劈柴斧斜嵌木心，右侧木格整整齐齐码满白桦与橡木柴块，上搁皮手套。',
@@ -1483,14 +1518,14 @@ const HOMESTEAD_SPECS = [
     functionalSlotType: 'workbench_anvil',
     footprintW: 2,
     footprintD: 1,
-    heightM: 1.08,
+    heightM: 0.864,
     requiresFrontAccessClearance: true,
     purchaseCostGp: 52,
     voxelPalette: { primaryHex: 0x452d1c, secondaryHex: 0xd6b27c, accentHex: 0xb8c4cf, emissiveHex: 0xe8e1d3 },
-    boundsMin: { x: -0.66, z: -0.3 },
-    boundsMax: { x: 0.66, z: 0.3 },
+    boundsMin: { x: -0.528, z: -0.24 },
+    boundsMax: { x: 0.528, z: 0.24 },
     declaredPrimitives: 16,
-    declaredVertices: 516,
+    declaredVertices: 1828,
     contributionSpec: { comfortScoreDelta: 2, displaySlotCapacity: 0, storageSlotCapacity: 10, customerSeatCapacity: 0, lightRadiusM: 0 },
     socketsSpec: [
       {
@@ -1506,6 +1541,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_hemp_clothesline_rack',
+    voxelSizeMeters: 0.038,
     name: '麻绳晾衣架',
     nameEn: 'Sunlit Hemp Clothesline Posts and Laundry Basket',
     lore: '两根青石配重松木柱拉紧粗麻绳，木夹晾着洁白亚麻衬衫、蓝围裙与暖橙条纹浴巾，微风拂过满是阳光皂角香。',
@@ -1515,14 +1551,14 @@ const HOMESTEAD_SPECS = [
     functionalSlotType: 'decor',
     footprintW: 3,
     footprintD: 1,
-    heightM: 1.62,
+    heightM: 2.052,
     requiresFrontAccessClearance: true,
     purchaseCostGp: 48,
     voxelPalette: { primaryHex: 0xf5f2e9, secondaryHex: 0x5e4028, accentHex: 0x467eb3, emissiveHex: 0xc95f42 },
-    boundsMin: { x: -0.96, z: -0.24 },
-    boundsMax: { x: 0.96, z: 0.24 },
+    boundsMin: { x: -1.216, z: -0.304 },
+    boundsMax: { x: 1.216, z: 0.304 },
     declaredPrimitives: 21,
-    declaredVertices: 628,
+    declaredVertices: 1892,
     contributionSpec: { comfortScoreDelta: 4, displaySlotCapacity: 3, storageSlotCapacity: 4, customerSeatCapacity: 0, lightRadiusM: 0 },
     socketsSpec: [
       {
@@ -1538,6 +1574,7 @@ const HOMESTEAD_SPECS = [
   },
   {
     id: 'c6_home_patio_tea_table',
+    voxelSizeMeters: 0.028,
     name: '露台圆茶桌',
     nameEn: 'Patio Stepped Octagonal Teak Afternoon-Tea Table',
     lore: '阶梯八角柚木茶桌铺着蕾丝桌旗，摆好青瓷茶壶、双杯与草莓蜂蜜蛋糕架，配两只软垫藤墩便是惬意下午茶。',
@@ -1547,14 +1584,14 @@ const HOMESTEAD_SPECS = [
     functionalSlotType: 'dining_table',
     footprintW: 2,
     footprintD: 2,
-    heightM: 1.08,
+    heightM: 1.008,
     requiresFrontAccessClearance: true,
     purchaseCostGp: 96,
     voxelPalette: { primaryHex: 0x855836, secondaryHex: 0x7cb39d, accentHex: 0xd6a648, emissiveHex: 0xc93445 },
-    boundsMin: { x: -0.66, z: -0.36 },
-    boundsMax: { x: 0.66, z: 0.36 },
+    boundsMin: { x: -0.616, z: -0.336 },
+    boundsMax: { x: 0.616, z: 0.336 },
     declaredPrimitives: 18,
-    declaredVertices: 552,
+    declaredVertices: 1844,
     contributionSpec: { comfortScoreDelta: 8, displaySlotCapacity: 3, storageSlotCapacity: 0, customerSeatCapacity: 2, lightRadiusM: 0 },
     socketsSpec: [
       {

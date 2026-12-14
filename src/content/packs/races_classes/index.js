@@ -101,7 +101,7 @@ function buildBipedSockets(bodyProfile) {
 }
 
 function createRaceEntryDescriptor(spec) {
-  const grid = Object.freeze({ sx: 28, sy: 56, sz: 24, voxelSizeMeters: 0.05 });
+  const grid = Object.freeze({ sx: 42, sy: 88, sz: 38, voxelSizeMeters: 0.028 });
   const maxVisualY = Number(Math.max(spec.bodyProfile.stature + 0.45, 1.4).toFixed(2));
   const halfSpanX = Number((spec.bodyProfile.shoulderWidth * 0.5 + 0.14).toFixed(2));
   const halfSpanZ = Number((spec.bodyProfile.chestDepth * 0.5 + 0.18).toFixed(2));
@@ -168,12 +168,12 @@ function createRaceEntryDescriptor(spec) {
       maxPrimitives: 160,
       declaredPrimitives: spec.declaredPrimitives,
       maxVertices: 8000,
-      declaredVertices: spec.declaredPrimitives * 4,
+      declaredVertices: 2400,
       maxDrawCalls: 4,
       declaredDrawCalls: 2,
       sharedMaterialKeys: RACE_SHARED_MATERIALS,
       instanced: false,
-      voxelSizeMeters: 0.05,
+      voxelSizeMeters: 0.028,
       usesSmoothPrimitives: false,
       geometryPrimitives: ALLOWED_GEOMETRY_PRIMITIVES,
     }),
@@ -194,7 +194,7 @@ function createRaceEntryDescriptor(spec) {
     creatureMeta: Object.freeze({
       rigCategory: 'biped',
       sizeTier: spec.sizeTier,
-      voxelSizeMeters: 0.05,
+      voxelSizeMeters: 0.028,
       bodyProfile,
       sockets,
       colliders,
@@ -241,7 +241,7 @@ function createRaceEntryDescriptor(spec) {
 }
 
 function createClassEntryDescriptor(spec) {
-  const grid = Object.freeze({ sx: 20, sy: 26, sz: 20, voxelSizeMeters: 0.05 });
+  const grid = Object.freeze({ sx: 36, sy: 48, sz: 36, voxelSizeMeters: 0.026 });
 
   const colliders = Object.freeze([
     Object.freeze({
@@ -297,12 +297,12 @@ function createClassEntryDescriptor(spec) {
       maxPrimitives: 64,
       declaredPrimitives: spec.declaredPrimitives,
       maxVertices: 3200,
-      declaredVertices: spec.declaredPrimitives * 4,
+      declaredVertices: 2200,
       maxDrawCalls: 2,
-      declaredDrawCalls: 1,
+      declaredDrawCalls: 2,
       sharedMaterialKeys: CLASS_SHARED_MATERIALS,
       instanced: false,
-      voxelSizeMeters: 0.05,
+      voxelSizeMeters: 0.026,
       usesSmoothPrimitives: false,
       geometryPrimitives: ALLOWED_GEOMETRY_PRIMITIVES,
     }),

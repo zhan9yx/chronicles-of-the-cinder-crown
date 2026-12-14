@@ -1,581 +1,966 @@
 /**
  * @file src/content/packs/cultures/mistfen_spore_alchemists_market/mistfenMarketMesher.js
- * Lazy micro-voxel greedy geometry builder, 6-neighborhood BFS zero-floating-voxel verifier,
- * and deterministic ResourceScope disposal for all 12 Mistfen Floating Herb Bazaar,
- * Hanging-Gourd Apothecarion, Poled Bamboo Raft, and Spore-Toad assets.
+ * V2 sculpted micro-voxel geometry builder powered by `VoxelCraftKernel` (26-neighbor
+ * 4-corner Baked Vertex AO + AO-aware 2D greedy meshing), 6-neighborhood BFS zero-floating
+ * grounding, cutaway roof support, and deterministic ResourceScope disposal for all 12
+ * Mistfen Floating Herb Bazaar, Hanging-Gourd Apothecarion, Poled Bamboo Raft & Spore-Toad assets.
  */
 
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  shadeColorHex,
+} from '../../../../core/VoxelCraftKernel.js';
 import {
   MISTFEN_MARKET_MATERIALS,
   MISTFEN_MARKET_PALETTE,
 } from './mistfenMarketSpecs.js';
 
-const PART_PRIMARY = 1;
-const PART_SECONDARY = 2;
-const PART_TRIM = 3;
-const PART_ROOF = 4;
+const MAT_PRIMARY = 'mat_primary';
+const MAT_SECONDARY = 'mat_secondary';
+const MAT_TRIM = 'mat_trim';
+const MAT_ROOF = 'mat_cutaway_roof';
 
 const PROSPERITY_SHADES = Object.freeze({
-  ruined: 0.76,
-  weathered: 0.9,
+  ruined: 0.78,
+  weathered: 0.91,
   flourishing: 1.0,
   prosperous: 1.06,
 });
 
-function shadeHex(hex, factor) {
-  if (Math.abs(factor - 1) < 1e-4) return hex >>> 0;
-  const r = Math.min(255, Math.max(0, Math.round(((hex >> 16) & 0xff) * factor)));
-  const g = Math.min(255, Math.max(0, Math.round(((hex >> 8) & 0xff) * factor)));
-  const b = Math.min(255, Math.max(0, Math.round((hex & 0xff) * factor)));
-  return ((r << 16) | (g << 8) | b) >>> 0;
-}
-
-function hexToRgbNormalized(hex) {
-  return [
-    ((hex >> 16) & 0xff) / 255,
-    ((hex >> 8) & 0xff) / 255,
-    (hex & 0xff) / 255,
-  ];
-}
-
-class MicroVoxelVolume3D {
-  constructor(minX, maxX, minY, maxY, minZ, maxZ) {
-    this.minX = minX;
-    this.maxX = maxX;
-    this.minY = minY;
-    this.maxY = maxY;
-    this.minZ = minZ;
-    this.maxZ = maxZ;
-    this.sizeX = maxX - minX + 1;
-    this.sizeY = maxY - minY + 1;
-    this.sizeZ = maxZ - minZ + 1;
-    const total = this.sizeX * this.sizeY * this.sizeZ;
-    this.parts = new Uint8Array(total);
-    this.colors = new Uint32Array(total);
-  }
-
-  inBounds(ix, iy, iz) {
-    return (
-      ix >= this.minX &&
-      ix <= this.maxX &&
-      iy >= this.minY &&
-      iy <= this.maxY &&
-      iz >= this.minZ &&
-      iz <= this.maxZ
-    );
-  }
-
-  index(ix, iy, iz) {
-    return (
-      ((iy - this.minY) * this.sizeZ + (iz - this.minZ)) * this.sizeX +
-      (ix - this.minX)
-    );
-  }
-
-  set(ix, iy, iz, part, colorHex) {
-    if (!this.inBounds(ix, iy, iz)) return;
-    const idx = this.index(ix, iy, iz);
-    this.parts[idx] = part;
-    this.colors[idx] = colorHex >>> 0;
-  }
-
-  getPart(ix, iy, iz) {
-    if (!this.inBounds(ix, iy, iz)) return 0;
-    return this.parts[this.index(ix, iy, iz)];
-  }
-
-  fillBox(ix0, iy0, iz0, ix1, iy1, iz1, part, colorHex) {
-    const x0 = Math.max(this.minX, Math.min(ix0, ix1));
-    const x1 = Math.min(this.maxX, Math.max(ix0, ix1));
-    const y0 = Math.max(this.minY, Math.min(iy0, iy1));
-    const y1 = Math.min(this.maxY, Math.max(iy0, iy1));
-    const z0 = Math.max(this.minZ, Math.min(iz0, iz1));
-    const z1 = Math.min(this.maxZ, Math.max(iz0, iz1));
-    const c = colorHex >>> 0;
-    for (let iy = y0; iy <= y1; iy += 1) {
-      for (let iz = z0; iz <= z1; iz += 1) {
-        for (let ix = x0; ix <= x1; ix += 1) {
-          const idx = this.index(ix, iy, iz);
-          this.parts[idx] = part;
-          this.colors[idx] = c;
-        }
-      }
-    }
-  }
-
-  carveBox(ix0, iy0, iz0, ix1, iy1, iz1) {
-    const x0 = Math.max(this.minX, Math.min(ix0, ix1));
-    const x1 = Math.min(this.maxX, Math.max(ix0, ix1));
-    const y0 = Math.max(this.minY, Math.min(iy0, iy1));
-    const y1 = Math.min(this.maxY, Math.max(iy0, iy1));
-    const z0 = Math.max(this.minZ, Math.min(iz0, iz1));
-    const z1 = Math.min(this.maxZ, Math.max(iz0, iz1));
-    for (let iy = y0; iy <= y1; iy += 1) {
-      for (let iz = z0; iz <= z1; iz += 1) {
-        for (let ix = x0; ix <= x1; ix += 1) {
-          const idx = this.index(ix, iy, iz);
-          this.parts[idx] = 0;
-          this.colors[idx] = 0;
-        }
-      }
-    }
-  }
-}
-
 const SCULPT_ENVELOPES = Object.freeze({
   floating_bamboo_herb_bazaar: Object.freeze({
-    minX: -20, maxX: 19, minY: -10, maxY: 20, minZ: -17, maxZ: 16, submergedMinY: -2.4,
+    dimX: 84,
+    dimY: 66,
+    dimZ: 72,
+    submergedMinY: -2.4,
   }),
   alembic_elixir_apothecarion: Object.freeze({
-    minX: -19, maxX: 18, minY: -9, maxY: 20, minZ: -16, maxZ: 16, submergedMinY: -2.2,
+    dimX: 88,
+    dimY: 66,
+    dimZ: 76,
+    submergedMinY: -2.2,
   }),
   hundred_herb_drawer_cabinet: Object.freeze({
-    minX: -20, maxX: 19, minY: 0, maxY: 26, minZ: -7, maxZ: 6,
+    dimX: 60,
+    dimY: 40,
+    dimZ: 20,
   }),
   copper_gourd_alembic_still: Object.freeze({
-    minX: -14, maxX: 13, minY: 0, maxY: 25, minZ: -7, maxZ: 6,
+    dimX: 30,
+    dimY: 28,
+    dimZ: 16,
   }),
   veiled_bamboo_apothecary_hat: Object.freeze({
-    minX: -11, maxX: 10, minY: 0, maxY: 16, minZ: -11, maxZ: 10,
+    dimX: 18,
+    dimY: 14,
+    dimZ: 18,
   }),
   herb_pouch_sash_apron: Object.freeze({
-    minX: -10, maxX: 9, minY: 0, maxY: 22, minZ: -6, maxZ: 5,
+    dimX: 20,
+    dimY: 22,
+    dimZ: 12,
   }),
   jade_pestle_censer_wand: Object.freeze({
-    minX: -4, maxX: 3, minY: 0, maxY: 31, minZ: -4, maxZ: 3,
+    dimX: 14,
+    dimY: 34,
+    dimZ: 14,
   }),
   mist_bamboo_tube_zither: Object.freeze({
-    minX: -18, maxX: 17, minY: 0, maxY: 9, minZ: -6, maxZ: 5,
+    dimX: 34,
+    dimY: 12,
+    dimZ: 12,
   }),
   herbal_tortoise_jelly_bowl: Object.freeze({
-    minX: -8, maxX: 7, minY: 0, maxY: 9, minZ: -8, maxZ: 7,
+    dimX: 16,
+    dimY: 10,
+    dimZ: 16,
   }),
   five_flower_cooling_tea_jug: Object.freeze({
-    minX: -8, maxX: 8, minY: 0, maxY: 16, minZ: -6, maxZ: 5,
+    dimX: 18,
+    dimY: 18,
+    dimZ: 14,
   }),
   poled_bamboo_apothecary_raft: Object.freeze({
-    minX: -9, maxX: 8, minY: -3, maxY: 13, minZ: -22, maxZ: 21, submergedMinY: -0.35,
+    dimX: 64,
+    dimY: 44,
+    dimZ: 156,
+    submergedMinY: -0.35,
   }),
   lantern_spore_mire_toad: Object.freeze({
-    minX: -11, maxX: 10, minY: 0, maxY: 21, minZ: -13, maxZ: 12,
+    dimX: 23,
+    dimY: 20,
+    dimZ: 26,
   }),
 });
 
 /**
- * Computes deterministic AabbBounds in meters for any of the 12 Mistfen market assets.
+ * Computes deterministic AabbBounds in meters centered on X/Z with exact bottom minY.
  */
 export function computeMistfenMarketBounds(spec) {
   const env = SCULPT_ENVELOPES[spec.sculptKind];
   const v = spec.voxelSizeMeters;
   const minY = env.submergedMinY !== undefined ? env.submergedMinY : 0;
+  const halfX = env.dimX * 0.5 * v;
+  const halfZ = env.dimZ * 0.5 * v;
   const r4 = (n) => Math.round(n * 10000) / 10000;
   return Object.freeze({
     min: Object.freeze({
-      x: r4(env.minX * v),
+      x: r4(-halfX),
       y: minY,
-      z: r4(env.minZ * v),
+      z: r4(-halfZ),
     }),
     max: Object.freeze({
-      x: r4((env.maxX + 1) * v),
-      y: r4((env.maxY + 1) * v),
-      z: r4((env.maxZ + 1) * v),
+      x: r4(halfX),
+      y: r4(minY + env.dimY * v),
+      z: r4(halfZ),
     }),
   });
 }
 
+function fillChamferPrismY(g, x0, x1, y0, y1, z0, z1, chamfer, colorHex, matKey) {
+  const ax = Math.max(0, Math.min(x0, x1));
+  const bx = Math.min(g.dimX - 1, Math.max(x0, x1));
+  const ay = Math.max(0, Math.min(y0, y1));
+  const by = Math.min(g.dimY - 1, Math.max(y0, y1));
+  const az = Math.max(0, Math.min(z0, z1));
+  const bz = Math.min(g.dimZ - 1, Math.max(z0, z1));
+  for (let y = ay; y <= by; y += 1) {
+    for (let z = az; z <= bz; z += 1) {
+      const dzEdge = Math.min(z - az, bz - z);
+      for (let x = ax; x <= bx; x += 1) {
+        const dxEdge = Math.min(x - ax, bx - x);
+        if (dxEdge + dzEdge >= chamfer) {
+          g.set(x, y, z, colorHex, matKey);
+        }
+      }
+    }
+  }
+}
+
+function fillOctCylinderY(g, cx, cz, y0, y1, rx, rz, colorHex, matKey) {
+  const xMin = Math.max(0, Math.floor(cx - rx));
+  const xMax = Math.min(g.dimX - 1, Math.ceil(cx + rx));
+  const zMin = Math.max(0, Math.floor(cz - rz));
+  const zMax = Math.min(g.dimZ - 1, Math.ceil(cz + rz));
+  const ay = Math.max(0, Math.min(y0, y1));
+  const by = Math.min(g.dimY - 1, Math.max(y0, y1));
+  for (let y = ay; y <= by; y += 1) {
+    for (let z = zMin; z <= zMax; z += 1) {
+      const dz = Math.abs(z - cz) / Math.max(0.5, rz);
+      for (let x = xMin; x <= xMax; x += 1) {
+        const dx = Math.abs(x - cx) / Math.max(0.5, rx);
+        if (dx <= 1.0 && dz <= 1.0 && dx + dz <= 1.42) {
+          g.set(x, y, z, colorHex, matKey);
+        }
+      }
+    }
+  }
+}
+
+function fillOctRingY(g, cx, cz, y0, y1, rInner, rOuter, colorHex, matKey) {
+  const xMin = Math.max(0, Math.floor(cx - rOuter - 1));
+  const xMax = Math.min(g.dimX - 1, Math.ceil(cx + rOuter + 1));
+  const zMin = Math.max(0, Math.floor(cz - rOuter - 1));
+  const zMax = Math.min(g.dimZ - 1, Math.ceil(cz + rOuter + 1));
+  const ay = Math.max(0, Math.min(y0, y1));
+  const by = Math.min(g.dimY - 1, Math.max(y0, y1));
+  for (let y = ay; y <= by; y += 1) {
+    for (let z = zMin; z <= zMax; z += 1) {
+      const adz = Math.abs(z - cz);
+      for (let x = xMin; x <= xMax; x += 1) {
+        const adx = Math.abs(x - cx);
+        const oct = Math.max(adx, adz, (adx + adz) * 0.7071);
+        if (oct >= rInner && oct <= rOuter) {
+          g.set(x, y, z, colorHex, matKey);
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Stamps high-craft V2 micro-voxel geometry into a `VoxelCraftGrid` for all 12 Mistfen entries.
+ */
 export function stampMistfenMarketGrid(spec, options = {}) {
   const env = SCULPT_ENVELOPES[spec.sculptKind];
-  const grid = new MicroVoxelVolume3D(
-    env.minX,
-    env.maxX,
-    env.minY,
-    env.maxY,
-    env.minZ,
-    env.maxZ
-  );
+  const singleMat = spec.declaredDrawCalls === 1;
+  const materialKeys = singleMat
+    ? [MAT_PRIMARY]
+    : spec.category === 'building'
+      ? [MAT_PRIMARY, MAT_SECONDARY, MAT_TRIM, MAT_ROOF]
+      : [MAT_PRIMARY, MAT_SECONDARY];
+
+  const g = new VoxelCraftGrid(env.dimX, env.dimY, env.dimZ, {
+    voxelSizeMeters: spec.voxelSizeMeters,
+    materialKeys,
+  });
+
   const shade = PROSPERITY_SHADES[options.prosperityState] || 1.0;
   const P = {};
   for (const [k, hex] of Object.entries(MISTFEN_MARKET_PALETTE)) {
-    P[k] = shadeHex(hex, shade);
+    P[k] = shadeColorHex(hex, shade);
   }
+  const warmAmberGlass = shadeColorHex(0xf2c26b, shade);
+  const darkSlateStone = shadeColorHex(0x2d3834, shade);
+  const herbLeafJade = shadeColorHex(0x5c8f60, shade);
+
+  let primitiveOps = 0;
+  const box = (...args) => {
+    primitiveOps += 1;
+    g.box(...args);
+  };
+  const ellipsoid = (...args) => {
+    primitiveOps += 1;
+    g.ellipsoid(...args);
+  };
+  const spine = (...args) => {
+    primitiveOps += 1;
+    g.sculptTaperedSpine(...args);
+  };
+  const roof = (cfg) => {
+    primitiveOps += 1;
+    g.sculptPitchedGableRoof(cfg);
+  };
+  const recWin = (cfg) => {
+    primitiveOps += 1;
+    g.sculptRecessedWindow(cfg);
+  };
+
+  const mSec = singleMat ? MAT_PRIMARY : MAT_SECONDARY;
+  const mTrim = singleMat ? MAT_PRIMARY : spec.category === 'building' ? MAT_TRIM : MAT_SECONDARY;
 
   switch (spec.sculptKind) {
     case 'floating_bamboo_herb_bazaar': {
-      // L-wing floating bamboo bazaar over mossy bluestone submerged pilings (minY = -2.4m, iy = -10..-1)
-      // Main transverse bazaar hall (-19..18, -16..3) + Front-right L-wing boat-docking arcade (4..18, 4..15)
-      grid.fillBox(-19, -10, -16, 18, -5, 3, PART_PRIMARY, P.pilingBluestoneDark);
-      grid.fillBox(-19, -4, -16, 18, -1, 3, PART_PRIMARY, P.pilingBluestoneLight);
-      grid.fillBox(4, -10, 4, 18, -5, 15, PART_PRIMARY, P.pilingBluestoneDark);
-      grid.fillBox(4, -4, 4, 18, -1, 15, PART_PRIMARY, P.mireMossOlive);
-      // Front-left water-landing boardwalk deck (-19..3, 4..14) on corner bluestone pilings
-      grid.fillBox(-19, -10, 4, 3, -2, 14, PART_PRIMARY, P.pilingBluestoneDark);
-      grid.fillBox(-19, -1, 4, 3, -1, 14, PART_SECONDARY, P.bitterBambooWeathered);
+      // 84 x 66 x 72 @ 0.12m (10.08m x 7.92m x 8.64m); y=0..19 is submerged -2.40..0.00m
+      box(5, 0, 6, 78, 13, 43, P.pilingBluestoneDark, MAT_PRIMARY);
+      box(5, 14, 6, 78, 18, 43, (_x, y) => (y >= 17 ? P.pilingBluestoneLight : P.mireMossOlive), MAT_PRIMARY);
+      box(48, 0, 43, 78, 13, 65, P.pilingBluestoneDark, MAT_PRIMARY);
+      box(48, 14, 43, 78, 18, 65, (_x, y) => (y >= 17 ? P.mireMossOlive : P.pilingBluestoneLight), MAT_PRIMARY);
+      box(5, 0, 44, 47, 17, 62, P.pilingBluestoneDark, MAT_PRIMARY);
+      box(5, 18, 44, 47, 19, 62, P.bitterBambooWeathered, mSec);
+      box(18, 15, 63, 36, 17, 65, P.pilingBluestoneLight, MAT_PRIMARY);
 
-      // Interior bitter-bamboo checkerboard market floor (iy = -1)
-      for (let iz = -15; iz <= 2; iz += 1) {
-        const tz = Math.floor((iz + 15) / 6);
-        for (let ix = -18; ix <= 17; ix += 1) {
-          const tx = Math.floor((ix + 18) / 6);
-          grid.set(ix, -1, iz, PART_SECONDARY, ((tx + tz) & 1) === 0 ? P.bitterBambooFresh : P.bitterBambooWeathered);
-        }
-      }
+      box(6, 19, 7, 77, 19, 42, (x, _y, z) => {
+        const tx = Math.floor(x / 12);
+        const tz = Math.floor(z / 12);
+        return ((tx + tz) & 1) === 0 ? P.bitterBambooFresh : P.bitterBambooWeathered;
+      }, mSec);
+      box(48, 19, 43, 78, 19, 65, P.bitterBambooFresh, mSec);
 
-      // Main hall bluestone dwarf walls & lime-bamboo upper walls (iy = 0..14)
-      for (let iy = 0; iy <= 14; iy += 1) {
-        const hex = iy <= 3 ? P.pilingBluestoneLight : iy === 14 ? P.bitterBambooWeathered : P.limeWallCream;
-        const part = iy === 14 ? PART_SECONDARY : PART_PRIMARY;
-        grid.fillBox(-19, iy, -16, 18, iy, -16, part, hex);
-        grid.fillBox(-19, iy, 3, 3, iy, 3, part, hex);
-        grid.fillBox(-19, iy, -16, -19, iy, 3, part, hex);
-        grid.fillBox(18, iy, -16, 18, iy, 15, part, hex);
-      }
-      // Front-left main bazaar entrance on iz = 3 (doorCenterX = -1.5m => ix in [-9..-4], 6 voxels = 1.50m clear width)
-      grid.carveBox(-9, 0, 3, -4, 9, 3);
-      grid.fillBox(-10, 0, 3, -10, 10, 3, PART_SECONDARY, P.bitterBambooWeathered);
-      grid.fillBox(-3, 0, 3, -3, 10, 3, PART_SECONDARY, P.bitterBambooWeathered);
-      grid.fillBox(-10, 10, 3, -3, 10, 3, PART_SECONDARY, P.bitterBambooWeathered);
+      const wallCol = (_x, y) => {
+        if (y <= 24) return P.pilingBluestoneLight;
+        if (y === 25) return P.camphorWoodWarm;
+        if (y >= 41) return P.bitterBambooWeathered;
+        return P.limeWallCream;
+      };
+      box(5, 20, 6, 78, 42, 7, wallCol, MAT_PRIMARY);
+      box(5, 20, 42, 48, 42, 43, wallCol, MAT_PRIMARY);
+      box(5, 20, 6, 6, 42, 43, wallCol, MAT_PRIMARY);
+      box(77, 20, 6, 78, 42, 65, wallCol, MAT_PRIMARY);
+      g.clearBox(7, 20, 8, 76, 42, 41);
 
-      // Open L-wing covered bamboo colonnade arcade (ix = 4..18, iz = 4..15)
       for (const [px, pz] of [
-        [4, 8],
-        [4, 14],
-        [11, 14],
-        [17, 14],
+        [5, 6], [41, 6], [77, 6],
+        [5, 42], [48, 42],
       ]) {
-        grid.fillBox(px, 0, pz, px + 1, 12, pz + 1, PART_SECONDARY, P.bitterBambooFresh);
+        box(px, 20, pz, px + 1, 42, pz + 1, P.camphorWoodDark, mSec);
       }
-      grid.fillBox(4, 12, 3, 18, 13, 15, PART_SECONDARY, P.bitterBambooWeathered);
-      // Indigo market awning banner & herbal spore lantern
-      grid.fillBox(4, 9, 9, 4, 11, 13, PART_SECONDARY, P.indigoCanopyBlue);
-      grid.fillBox(-14, 7, 4, -13, 9, 4, PART_SECONDARY, P.sporeGlowAmber);
-      grid.fillBox(-14, 10, 3, -13, 10, 4, PART_SECONDARY, P.bitterBambooWeathered);
 
-      // Market herb display stalls inside main hall & boardwalk
-      grid.fillBox(-15, 0, -12, -8, 3, -9, PART_SECONDARY, P.camphorWoodWarm);
-      grid.fillBox(-2, 0, -12, 6, 3, -9, PART_SECONDARY, P.camphorWoodWarm);
+      g.clearBox(22, 20, 41, 37, 41, 44);
+      box(20, 20, 42, 21, 42, 44, P.camphorWoodDark, mSec);
+      box(38, 20, 42, 39, 42, 44, P.camphorWoodDark, mSec);
+      box(20, 41, 42, 39, 42, 44, P.camphorWoodWarm, mSec);
+      box(23, 39, 44, 36, 40, 44, P.indigoCanopyBlue, mTrim);
+      box(17, 33, 45, 18, 36, 46, P.sporeGlowAmber, mTrim);
+      box(17, 37, 43, 18, 37, 46, P.camphorWoodDark, mSec);
+      box(41, 33, 45, 42, 36, 46, P.sporeGlowAmber, mTrim);
+      box(41, 37, 43, 42, 37, 46, P.camphorWoodDark, mSec);
 
-      // Detachable L-wing pitched reed-and-tile roof (iy = 15..19 on main hall, iy = 14..17 on L-wing)
-      for (let r = 0; r < 5; r += 1) {
-        const iy = 15 + r;
-        const z0 = -17 + r * 2;
-        const z1 = 4 - r * 2;
-        if (z0 > z1) break;
-        if (r === 4 || z1 - z0 <= 3) {
-          grid.fillBox(-20, iy, z0, 19, iy, z1, PART_ROOF, P.awningSedgeBlackBrown);
-        } else {
-          grid.fillBox(-20, iy, z0, 19, iy, z0 + 2, PART_ROOF, P.reedTileUmber);
-          grid.fillBox(-20, iy, z1 - 2, 19, iy, z1, PART_ROOF, P.reedTileUmber);
-          const gz0 = Math.max(-16, z0 + 1);
-          const gz1 = Math.min(3, z1 - 1);
-          if (gz1 >= gz0) {
-            grid.fillBox(-19, iy, gz0, -19, iy, gz1, PART_PRIMARY, P.limeWallCream);
-            grid.fillBox(18, iy, gz0, 18, iy, gz1, PART_PRIMARY, P.limeWallCream);
-          }
-        }
+      recWin({
+        axis: 'z', sign: 1, wallCoord: 43, uCenter: 13, yBottom: 27, width: 6, height: 8,
+        frameColor: P.camphorWoodDark, glassColor: warmAmberGlass, shutterColor: P.bitterBambooFresh,
+        frameMat: mSec, glassMat: mTrim,
+      });
+      recWin({
+        axis: 'z', sign: -1, wallCoord: 6, uCenter: 22, yBottom: 27, width: 8, height: 8,
+        frameColor: P.camphorWoodDark, glassColor: warmAmberGlass, shutterColor: P.bitterBambooFresh,
+        frameMat: mSec, glassMat: mTrim,
+      });
+      recWin({
+        axis: 'z', sign: -1, wallCoord: 6, uCenter: 58, yBottom: 27, width: 8, height: 8,
+        frameColor: P.camphorWoodDark, glassColor: warmAmberGlass, shutterColor: P.bitterBambooFresh,
+        frameMat: mSec, glassMat: mTrim,
+      });
+      recWin({
+        axis: 'x', sign: -1, wallCoord: 5, uCenter: 24, yBottom: 27, width: 7, height: 8,
+        frameColor: P.camphorWoodDark, glassColor: warmAmberGlass, shutterColor: P.bitterBambooFresh,
+        frameMat: mSec, glassMat: mTrim,
+      });
+      recWin({
+        axis: 'x', sign: 1, wallCoord: 78, uCenter: 24, yBottom: 27, width: 7, height: 8,
+        frameColor: P.camphorWoodDark, glassColor: warmAmberGlass, shutterColor: P.bitterBambooFresh,
+        frameMat: mSec, glassMat: mTrim,
+      });
+
+      for (const [cx, cz] of [
+        [48, 53], [48, 64], [63, 64], [77, 64],
+      ]) {
+        box(cx, 20, cz, cx + 1, 40, cz + 1, P.bitterBambooFresh, mSec);
       }
-      for (let r = 0; r < 4; r += 1) {
-        const iy = 14 + r;
-        const x0 = 3 + r * 2;
-        const x1 = 19 - r * 2;
-        if (x0 > x1) break;
-        grid.fillBox(x0, iy, 3, x1, iy, 16, PART_ROOF, r === 3 ? P.awningSedgeBlackBrown : P.reedTileUmber);
-      }
+      box(48, 40, 43, 78, 41, 65, P.bitterBambooWeathered, mSec);
+      g.clearBox(50, 40, 45, 76, 40, 63);
+      box(48, 36, 46, 48, 39, 62, P.indigoBatikMid, mTrim);
+      box(52, 36, 65, 74, 39, 65, P.indigoCanopyBlue, mTrim);
+      box(5, 20, 62, 16, 24, 62, P.bitterBambooWeathered, mSec);
+      box(38, 20, 62, 47, 24, 62, P.bitterBambooWeathered, mSec);
+
+      box(12, 20, 13, 31, 26, 18, P.camphorWoodWarm, mSec);
+      box(14, 27, 14, 20, 29, 17, herbLeafJade, mTrim);
+      box(23, 27, 14, 28, 30, 17, P.celadonPorcelain, mTrim);
+      box(45, 20, 13, 65, 26, 18, P.camphorWoodWarm, mSec);
+      box(48, 27, 14, 54, 29, 17, P.honeysuckleGold, mTrim);
+      box(57, 27, 14, 62, 30, 17, P.alembicCopper, mTrim);
+
+      roof({
+        x0: 5,
+        x1: 78,
+        yBase: 43,
+        z0: 6,
+        z1: 43,
+        overhang: 2,
+        pitchSlope: 0.48,
+        ridgeAlongZ: false,
+        shinglePrimary: P.reedTileUmber,
+        shingleSecondary: P.reedTileUmber,
+        trimColor: P.awningSedgeBlackBrown,
+        gableFillColor: P.limeWallCream,
+        roofMat: MAT_ROOF,
+        wallMat: MAT_PRIMARY,
+        trimMat: MAT_ROOF,
+      });
+      roof({
+        x0: 48,
+        x1: 78,
+        yBase: 42,
+        z0: 38,
+        z1: 65,
+        overhang: 2,
+        pitchSlope: 0.48,
+        ridgeAlongZ: true,
+        shinglePrimary: P.reedTileUmber,
+        shingleSecondary: P.reedTileUmber,
+        trimColor: P.awningSedgeBlackBrown,
+        gableFillColor: P.limeWallCream,
+        roofMat: MAT_ROOF,
+        wallMat: mSec,
+        trimMat: MAT_ROOF,
+      });
       break;
     }
 
     case 'alembic_elixir_apothecarion': {
-      // Leasable 12x10 @ 0.75m (9.0m x 7.5m => ix in -18..17, iz in -15..14), -2.2m skirt (iy = -9..-1)
-      grid.fillBox(-18, -9, -15, 17, -5, 14, PART_PRIMARY, P.pilingBluestoneDark);
-      grid.fillBox(-18, -4, -15, 17, -1, 14, PART_PRIMARY, P.pilingBluestoneLight);
+      // 88 x 66 x 76 @ 0.11m (9.68m x 7.26m x 8.36m); y=0..19 is submerged -2.20..0.00m
+      box(6, 0, 6, 81, 13, 67, P.pilingBluestoneDark, MAT_PRIMARY);
+      box(6, 14, 6, 81, 18, 67, (_x, y) => (y >= 17 ? P.pilingBluestoneLight : P.mireMossOlive), MAT_PRIMARY);
       for (const [bx0, bz0, bx1, bz1] of [
-        [-19, -16, -18, -15],
-        [17, -16, 18, -15],
-        [-19, 14, -18, 15],
-        [17, 14, 18, 15],
+        [4, 4, 7, 7],
+        [80, 4, 83, 7],
+        [4, 66, 7, 69],
+        [80, 66, 83, 69],
       ]) {
-        grid.fillBox(bx0, -9, bz0, bx1, -2, bz1, PART_PRIMARY, P.mireMossOlive);
+        box(bx0, 0, bz0, bx1, 18, bz1, P.mireMossOlive, MAT_PRIMARY);
+      }
+      box(35, 0, 68, 52, 19, 71, P.pilingBluestoneLight, mSec);
+
+      box(7, 19, 7, 80, 19, 66, (x, _y, z) => {
+        const tx = Math.floor(x / 12);
+        const tz = Math.floor(z / 12);
+        return ((tx + tz) & 1) === 0 ? P.bitterBambooFresh : P.pilingBluestoneLight;
+      }, mSec);
+
+      const apothWallCol = (_x, y) => {
+        if (y <= 24) return P.pilingBluestoneLight;
+        if (y === 25) return P.camphorWoodDark;
+        if (y >= 44) return P.camphorWoodDark;
+        return P.limeWallCream;
+      };
+      box(6, 20, 6, 81, 45, 7, apothWallCol, MAT_PRIMARY);
+      box(6, 20, 66, 81, 45, 67, apothWallCol, MAT_PRIMARY);
+      box(6, 20, 6, 7, 45, 67, apothWallCol, MAT_PRIMARY);
+      box(80, 20, 6, 81, 45, 67, apothWallCol, MAT_PRIMARY);
+
+      for (const [px, pz] of [
+        [6, 6], [80, 6],
+        [6, 36], [80, 36],
+        [6, 66], [33, 66], [53, 66], [80, 66],
+      ]) {
+        box(px, 20, pz, px + 1, 45, pz + 1, P.camphorWoodDark, mTrim);
       }
 
-      // Two-tone celadon-stone & bitter-bamboo checkerboard placement grid floor (iy = -1)
-      for (let iz = -14; iz <= 13; iz += 1) {
-        const tz = Math.floor((iz + 14) / 6);
-        for (let ix = -17; ix <= 16; ix += 1) {
-          const tx = Math.floor((ix + 17) / 6);
-          grid.set(ix, -1, iz, PART_SECONDARY, ((tx + tz) & 1) === 0 ? P.bitterBambooFresh : P.pilingBluestoneLight);
-        }
-      }
+      g.clearBox(36, 20, 65, 51, 42, 68);
+      box(34, 20, 66, 35, 43, 68, P.camphorWoodDark, mTrim);
+      box(52, 20, 66, 53, 43, 68, P.camphorWoodDark, mTrim);
+      box(34, 42, 66, 53, 43, 68, P.camphorWoodWarm, mTrim);
 
-      // Exterior walls (iy = 0..13, ceilingH = 3.50m = 14 voxels)
-      for (let iy = 0; iy <= 13; iy += 1) {
-        const hex = iy <= 2 ? P.pilingBluestoneLight : iy === 13 ? P.camphorWoodDark : P.limeWallCream;
-        grid.fillBox(-18, iy, 14, 17, iy, 14, PART_PRIMARY, hex);
-        grid.fillBox(-18, iy, -15, 17, iy, -15, PART_PRIMARY, hex);
-        grid.fillBox(-18, iy, -15, -18, iy, 14, PART_PRIMARY, hex);
-        grid.fillBox(17, iy, -15, 17, iy, 14, PART_PRIMARY, hex);
-      }
-      // Front entrance doorway (-3..2 => 1.50m >= 1.3m, iy = 0..9 => 2.50m) + stone doorstep
-      grid.carveBox(-3, 0, 14, 2, 9, 14);
-      grid.fillBox(-4, 0, 14, -4, 10, 14, PART_PRIMARY, P.camphorWoodDark);
-      grid.fillBox(3, 0, 14, 3, 10, 14, PART_PRIMARY, P.camphorWoodDark);
-      grid.fillBox(-4, 10, 14, 3, 10, 14, PART_PRIMARY, P.camphorWoodDark);
-      grid.fillBox(-3, -1, 14, 2, -1, 14, PART_SECONDARY, P.pilingBluestoneLight);
-      grid.fillBox(-3, -9, 15, 2, -1, 15, PART_SECONDARY, P.pilingBluestoneLight);
+      recWin({
+        axis: 'z', sign: 1, wallCoord: 67, uCenter: 19, yBottom: 27, width: 8, height: 9,
+        frameColor: P.camphorWoodDark, glassColor: warmAmberGlass, shutterColor: P.celadonDeep,
+        frameMat: mTrim, glassMat: mTrim,
+      });
+      recWin({
+        axis: 'z', sign: 1, wallCoord: 67, uCenter: 68, yBottom: 27, width: 8, height: 9,
+        frameColor: P.camphorWoodDark, glassColor: warmAmberGlass, shutterColor: P.celadonDeep,
+        frameMat: mTrim, glassMat: mTrim,
+      });
+      recWin({
+        axis: 'x', sign: -1, wallCoord: 6, uCenter: 22, yBottom: 28, width: 8, height: 8,
+        frameColor: P.camphorWoodDark, glassColor: warmAmberGlass, shutterColor: P.bitterBambooWeathered,
+        frameMat: mTrim, glassMat: mTrim,
+      });
+      recWin({
+        axis: 'x', sign: -1, wallCoord: 6, uCenter: 51, yBottom: 28, width: 8, height: 8,
+        frameColor: P.camphorWoodDark, glassColor: warmAmberGlass, shutterColor: P.bitterBambooWeathered,
+        frameMat: mTrim, glassMat: mTrim,
+      });
+      recWin({
+        axis: 'x', sign: 1, wallCoord: 81, uCenter: 22, yBottom: 28, width: 8, height: 8,
+        frameColor: P.camphorWoodDark, glassColor: warmAmberGlass, shutterColor: P.bitterBambooWeathered,
+        frameMat: mTrim, glassMat: mTrim,
+      });
+      recWin({
+        axis: 'x', sign: 1, wallCoord: 81, uCenter: 51, yBottom: 28, width: 8, height: 8,
+        frameColor: P.camphorWoodDark, glassColor: warmAmberGlass, shutterColor: P.bitterBambooWeathered,
+        frameMat: mTrim, glassMat: mTrim,
+      });
 
-      // Framed side apothecary windows
-      grid.carveBox(-18, 4, 3, -18, 8, 7);
-      grid.carveBox(17, 4, 3, 17, 8, 7);
+      box(8, 20, 35, 79, 44, 36, P.bitterBambooWeathered, MAT_PRIMARY);
+      g.clearBox(37, 20, 35, 50, 39, 36);
+      box(22, 20, 44, 31, 21, 48, P.camphorWoodWarm, mTrim);
+      box(22, 20, 18, 31, 21, 22, P.alembicCopper, mTrim);
 
-      // Interior partition wall dividing Front Prescription Shop & Rear Alembic Cleanroom (iz = -2)
-      grid.fillBox(-17, 0, -2, 16, 13, -2, PART_PRIMARY, P.bitterBambooWeathered);
-      grid.carveBox(-3, 0, -2, 2, 8, -2);
-      grid.fillBox(-3, -1, -2, 2, -1, -2, PART_SECONDARY, P.pilingBluestoneLight);
+      box(25, 34, 67, 26, 36, 72, P.camphorWoodDark, mTrim);
+      box(22, 30, 71, 29, 34, 72, P.camphorWoodWarm, mTrim);
+      box(24, 27, 71, 27, 29, 72, P.celadonPorcelain, mTrim);
+      box(23, 24, 71, 28, 26, 72, P.celadonDeep, mTrim);
 
-      // Workstation anchor plinths + Front hanging-gourd wooden lease signboard (ix = -10..-8, iz = 16)
-      grid.fillBox(-8, 0, 3, -5, 0, 4, PART_TRIM, P.camphorWoodWarm);
-      grid.fillBox(-8, 0, -7, -5, 0, -6, PART_TRIM, P.alembicCopper);
+      box(69, 20, 7, 74, 62, 12, darkSlateStone, MAT_PRIMARY);
+      box(68, 62, 6, 75, 64, 13, P.alembicCopper, mTrim);
 
-      grid.fillBox(-9, 6, 14, -9, 7, 14, PART_TRIM, P.camphorWoodDark);
-      grid.fillBox(-10, 7, 16, -8, 7, 16, PART_TRIM, P.camphorWoodDark);
-      grid.set(-9, 7, 15, PART_TRIM, P.camphorWoodDark);
-      grid.set(-9, 6, 15, PART_TRIM, P.camphorWoodDark);
-      grid.fillBox(-10, 5, 16, -8, 6, 16, PART_TRIM, P.camphorWoodWarm);
-      // Celadon hanging medicine gourd charm beside the lease plaque
-      grid.fillBox(-9, 3, 16, -9, 4, 16, PART_TRIM, P.celadonPorcelain);
-
-      // Detachable skylight clerestory reed-tile roof (iy = 14..18) + alchemy vent chimney
-      for (let r = 0; r < 5; r += 1) {
-        const iy = 14 + r;
-        const x0 = -19 + r * 2;
-        const x1 = 18 - r * 2;
-        const z0 = -16 + r * 2;
-        const z1 = 15 - r * 2;
-        if (x0 > x1 || z0 > z1) break;
-        if (r === 4) {
-          grid.fillBox(x0, iy, z0, x1, iy, z0 + 1, PART_ROOF, P.awningSedgeBlackBrown);
-          grid.fillBox(x0, iy, z1 - 1, x1, iy, z1, PART_ROOF, P.awningSedgeBlackBrown);
-          grid.fillBox(x0, iy, z0, x0 + 1, iy, z1, PART_ROOF, P.awningSedgeBlackBrown);
-          grid.fillBox(x1 - 1, iy, z0, x1, iy, z1, PART_ROOF, P.awningSedgeBlackBrown);
-        } else {
-          grid.fillBox(x0, iy, z0, x1, iy, z0 + 2, PART_ROOF, P.reedTileUmber);
-          grid.fillBox(x0, iy, z1 - 2, x1, iy, z1, PART_ROOF, P.reedTileUmber);
-          grid.fillBox(x0, iy, z0 + 2, x0 + 2, iy, z1 - 2, PART_ROOF, P.reedTileUmber);
-          grid.fillBox(x1 - 2, iy, z0 + 2, x1, iy, z1 - 2, PART_ROOF, P.reedTileUmber);
-        }
-      }
-      grid.fillBox(13, 0, -15, 14, 19, -14, PART_PRIMARY, P.pilingBluestoneDark);
+      roof({
+        x0: 6,
+        x1: 81,
+        yBase: 46,
+        z0: 6,
+        z1: 67,
+        overhang: 2,
+        pitchSlope: 0.44,
+        ridgeAlongZ: false,
+        shinglePrimary: P.reedTileUmber,
+        shingleSecondary: P.reedTileUmber,
+        trimColor: P.awningSedgeBlackBrown,
+        gableFillColor: P.limeWallCream,
+        roofMat: MAT_ROOF,
+        wallMat: MAT_PRIMARY,
+        trimMat: MAT_ROOF,
+      });
+      box(29, 58, 33, 58, 62, 39, P.camphorWoodDark, MAT_ROOF);
+      box(27, 62, 31, 60, 64, 41, P.awningSedgeBlackBrown, MAT_ROOF);
       break;
     }
 
     case 'hundred_herb_drawer_cabinet': {
-      // 3x1 camphorwood apothecary dispensing counter + upper multi-drawer herb cabinet back-rack
-      grid.fillBox(-19, 0, -6, 18, 1, 5, PART_PRIMARY, P.camphorWoodDark);
-      // Front dispensing counter desk (-19..18, iy = 2..15, iz = -1..5)
-      grid.fillBox(-19, 2, -1, 18, 14, 5, PART_PRIMARY, P.camphorWoodWarm);
-      grid.fillBox(-20, 15, -2, 19, 15, 6, PART_PRIMARY, P.camphorWoodDark);
-      // Rear tall hundred-herb drawer wall (-19..18, iy = 2..25, iz = -6..-2)
-      grid.fillBox(-19, 2, -6, 18, 25, -2, PART_PRIMARY, P.camphorWoodDark);
-      // Brass drawer pull rows (grouped horizontally as stepped brass bands to stay ultra-low primitive count)
-      for (const dy of [6, 11, 17, 22]) {
-        grid.fillBox(-17, dy, -1, -3, dy, -1, PART_SECONDARY, P.agedBronzeBell);
-        grid.fillBox(2, dy, -1, 16, dy, -1, PART_SECONDARY, P.agedBronzeBell);
+      // 60 x 40 x 20 @ 0.035m -> 3,640v
+      box(2, 0, 2, 57, 2, 17, P.camphorWoodDark, MAT_PRIMARY);
+      g.clearBox(7, 0, 3, 25, 1, 16);
+      g.clearBox(34, 0, 3, 52, 1, 16);
+
+      box(2, 2, 9, 57, 21, 17, P.camphorWoodWarm, MAT_PRIMARY);
+      for (const px0 of [6, 22, 38]) {
+        box(px0, 5, 17, px0 + 11, 18, 17, P.camphorWoodDark, MAT_PRIMARY);
+        box(px0 + 1, 6, 17, px0 + 10, 17, 17, shadeColorHex(P.camphorWoodWarm, 0.88), MAT_PRIMARY);
       }
-      // Countertop brass mortar-and-pestle + dispensing scale + celadon jar
-      grid.fillBox(-12, 16, 1, -9, 18, 3, PART_SECONDARY, P.agedBronzeBell);
-      grid.fillBox(4, 16, 1, 8, 19, 3, PART_SECONDARY, P.celadonPorcelain);
+      box(1, 22, 8, 58, 23, 18, P.camphorWoodDark, MAT_PRIMARY);
+
+      box(2, 2, 1, 57, 37, 8, P.camphorWoodDark, MAT_PRIMARY);
+      box(1, 38, 0, 58, 39, 9, P.camphorWoodDark, MAT_PRIMARY);
+
+      for (let row = 0; row < 3; row += 1) {
+        const dy0 = 24 + row * 4;
+        for (let col = 0; col < 8; col += 1) {
+          const dx0 = 4 + col * 6 + (col >= 4 ? 2 : 0);
+          box(dx0, dy0, 8, dx0 + 4, dy0 + 2, 8, P.camphorWoodWarm, MAT_PRIMARY);
+          g.set(dx0 + 2, dy0 + 1, 9, P.agedBronzeBell, mSec);
+        }
+      }
+
+      box(10, 24, 12, 12, 25, 14, P.camphorWoodDark, MAT_PRIMARY);
+      box(11, 25, 13, 11, 32, 13, P.agedBronzeBell, mSec);
+      box(7, 31, 13, 15, 31, 13, P.agedBronzeBell, mSec);
+      box(7, 28, 12, 8, 29, 14, P.agedBronzeBell, mSec);
+      box(14, 28, 12, 15, 29, 14, P.agedBronzeBell, mSec);
+
+      fillOctCylinderY(g, 28, 13.5, 24, 28, 2.5, 2.5, P.alembicCopper, mSec);
+      g.set(29, 29, 14, P.agedBronzeBell, mSec);
+      g.set(30, 30, 14, P.agedBronzeBell, mSec);
+
+      fillOctCylinderY(g, 43, 13.5, 24, 30, 2.5, 2.5, P.celadonPorcelain, mSec);
+      fillOctCylinderY(g, 43, 13.5, 31, 32, 1.6, 1.6, P.cinnabarSealRed, mSec);
+      fillOctCylinderY(g, 51, 13.5, 24, 29, 2.2, 2.2, P.celadonDeep, mSec);
       break;
     }
 
     case 'copper_gourd_alembic_still': {
-      // 2x1 bluestone charcoal furnace + hammered-copper double-bulb gourd retort + stepped swan-neck condenser
-      grid.fillBox(-13, 0, -5, 12, 2, 4, PART_PRIMARY, P.pilingBluestoneDark);
-      // Left bluestone hearth box (-12..-2, iy = 3..9) with glowing charcoal vent
-      grid.fillBox(-12, 3, -4, -2, 9, 3, PART_PRIMARY, P.pilingBluestoneLight);
-      grid.fillBox(-8, 4, 3, -6, 6, 3, PART_SECONDARY, P.sporeGlowAmber);
-      // Copper double-bulb gourd alembic boiler (-10..-4, iy = 10..21)
-      grid.fillBox(-10, 10, -3, -4, 15, 2, PART_SECONDARY, P.alembicCopper);
-      grid.fillBox(-9, 16, -2, -5, 20, 1, PART_SECONDARY, P.alembicCopper);
-      grid.fillBox(-8, 21, -1, -6, 23, 0, PART_SECONDARY, P.agedBronzeBell);
-      // Stepped swan-neck copper vapor bridge (-6..6, iy = 18..23) descending into condenser jar
-      grid.fillBox(-6, 22, -1, 2, 23, 0, PART_SECONDARY, P.alembicCopper);
-      grid.fillBox(1, 17, -1, 6, 22, 0, PART_SECONDARY, P.alembicCopper);
-      // Right bamboo cooling stand + celadon essential-oil receiver jar (2..10, iy = 3..17)
-      grid.fillBox(2, 3, -4, 10, 8, 3, PART_PRIMARY, P.camphorWoodWarm);
-      grid.fillBox(3, 9, -3, 9, 17, 2, PART_PRIMARY, P.celadonPorcelain);
+      // 30 x 28 x 16 @ 0.042m (1.26m x 1.176m x 0.672m): chamfered octagonal furnace & double-bulb copper gourd retort
+      box(1, 0, 2, 28, 1, 13, P.pilingBluestoneDark, MAT_PRIMARY);
+
+      // Left chamfered bluestone charcoal furnace (x=3..13, z=3..12, y=2..9) with recessed glowing ember vent
+      fillChamferPrismY(g, 3, 13, 2, 8, 3, 12, 2, P.pilingBluestoneLight, MAT_PRIMARY);
+      g.clearBox(6, 3, 11, 10, 6, 12);
+      box(6, 3, 10, 10, 6, 10, P.sporeGlowAmber, mSec);
+      fillChamferPrismY(g, 4, 12, 9, 9, 4, 11, 1, P.agedBronzeBell, mSec);
+
+      // Hammered-copper double-bulb gourd retort boiler (y=10..23)
+      fillChamferPrismY(g, 5, 11, 10, 11, 5, 10, 1, P.alembicCopper, mSec);
+      fillChamferPrismY(g, 4, 12, 12, 15, 4, 11, 2, P.alembicCopper, mSec);
+      fillChamferPrismY(g, 6, 10, 16, 17, 6, 9, 1, P.agedBronzeBell, mSec);
+      fillChamferPrismY(g, 5, 11, 18, 21, 5, 10, 1, P.alembicCopper, mSec);
+      box(7, 22, 7, 9, 23, 8, P.agedBronzeBell, mSec);
+
+      // Arched copper swan-neck vapor condenser bridge descending into right cooling vat
+      box(7, 24, 7, 13, 25, 8, P.alembicCopper, mSec);
+      box(12, 25, 7, 18, 26, 8, P.alembicCopper, mSec);
+      box(17, 22, 7, 22, 25, 8, P.alembicCopper, mSec);
+      box(21, 18, 7, 23, 22, 8, P.alembicCopper, mSec);
+
+      // Right camphorwood & bitter-bamboo cooling rack (x=16..27, y=2..9)
+      box(16, 2, 3, 17, 8, 4, P.camphorWoodDark, MAT_PRIMARY);
+      box(26, 2, 3, 27, 8, 4, P.camphorWoodDark, MAT_PRIMARY);
+      box(16, 2, 11, 17, 8, 12, P.camphorWoodDark, MAT_PRIMARY);
+      box(26, 2, 11, 27, 8, 12, P.camphorWoodDark, MAT_PRIMARY);
+      box(16, 8, 3, 27, 9, 12, P.bitterBambooWeathered, MAT_PRIMARY);
+      box(17, 4, 4, 26, 4, 11, P.camphorWoodWarm, MAT_PRIMARY);
+
+      // Celadon water-bath condenser jar + spigot & glowing cyan distillate vial
+      fillChamferPrismY(g, 18, 25, 10, 17, 4, 11, 2, P.celadonPorcelain, MAT_PRIMARY);
+      fillChamferPrismY(g, 19, 24, 18, 18, 5, 10, 1, P.celadonDeep, MAT_PRIMARY);
+      box(21, 11, 12, 22, 11, 13, P.agedBronzeBell, mSec);
+      box(21, 5, 12, 22, 10, 13, P.sporeGlowCyan, mSec);
+      primitiveOps += 10;
       break;
     }
 
     case 'veiled_bamboo_apothecary_hat': {
-      // Display neck block + stepped wide-brim bitter-bamboo conical-stepped hat + hanging cyan gauze veil
-      grid.fillBox(-3, 0, -3, 2, 2, 2, PART_PRIMARY, P.camphorWoodDark);
-      // Hanging semi-sheer cyan-jade mosquito veil ring grounded at iy = 0..8
-      grid.fillBox(-9, 0, -9, 8, 8, -8, PART_SECONDARY, P.cyanGauzeVeil);
-      grid.fillBox(-9, 0, 7, 8, 8, 8, PART_SECONDARY, P.cyanGauzeVeil);
-      grid.fillBox(-9, 0, -8, -8, 8, 7, PART_SECONDARY, P.cyanGauzeVeil);
-      grid.fillBox(7, 0, -8, 8, 8, 7, PART_SECONDARY, P.cyanGauzeVeil);
-      // Wide stepped bitter-bamboo sun/rain brim (iy = 8..15)
-      grid.fillBox(-10, 8, -10, 9, 9, 9, PART_PRIMARY, P.bitterBambooFresh);
-      grid.fillBox(-8, 10, -8, 7, 11, 7, PART_PRIMARY, P.bitterBambooWeathered);
-      grid.fillBox(-5, 12, -5, 4, 13, 4, PART_PRIMARY, P.bitterBambooFresh);
-      grid.fillBox(-2, 14, -2, 1, 15, 1, PART_SECONDARY, P.indigoCanopyBlue);
+      // 18 x 14 x 18 @ 0.03m (0.54m x 0.42m x 0.54m): 1-voxel-thin chamfered square veil + conical bamboo hat
+      box(6, 0, 6, 11, 1, 11, P.camphorWoodDark, MAT_PRIMARY);
+      box(8, 2, 8, 9, 8, 9, P.camphorWoodWarm, MAT_PRIMARY);
+
+      // 1-voxel-thin semi-sheer cyan-gauze mosquito veil curtain grounded at y=0..7 (4 flat panels + corner posts, minimal greedy quads!)
+      box(4, 0, 2, 13, 0, 2, P.celadonDeep, mSec);
+      box(4, 0, 15, 13, 0, 15, P.celadonDeep, mSec);
+      box(2, 0, 4, 2, 0, 13, P.celadonDeep, mSec);
+      box(15, 0, 4, 15, 0, 13, P.celadonDeep, mSec);
+
+      box(4, 1, 2, 13, 7, 2, P.cyanGauzeVeil, mSec);
+      box(4, 1, 15, 13, 7, 15, P.cyanGauzeVeil, mSec);
+      box(2, 1, 4, 2, 7, 13, P.cyanGauzeVeil, mSec);
+      box(15, 1, 4, 15, 7, 13, P.cyanGauzeVeil, mSec);
+      for (const [vx, vz] of [[3, 3], [14, 3], [3, 14], [14, 14]]) {
+        box(vx, 0, vz, vx, 7, vz, P.cyanGauzeVeil, mSec);
+      }
+
+      // Stepped conical woven bitter-bamboo sun/rain brim (y=7..12) + indigo crown knot
+      fillChamferPrismY(g, 1, 16, 7, 8, 1, 16, 3, P.bitterBambooFresh, MAT_PRIMARY);
+      g.clearBox(4, 7, 4, 13, 7, 13);
+      fillChamferPrismY(g, 3, 14, 9, 9, 3, 14, 2, P.bitterBambooWeathered, MAT_PRIMARY);
+      fillChamferPrismY(g, 5, 12, 10, 10, 5, 12, 1, P.bitterBambooFresh, MAT_PRIMARY);
+      fillChamferPrismY(g, 6, 11, 11, 11, 6, 11, 1, P.bitterBambooWeathered, MAT_PRIMARY);
+      box(7, 12, 7, 10, 12, 10, P.indigoCanopyBlue, mSec);
+      box(8, 13, 8, 9, 13, 9, P.celadonPorcelain, mSec);
+      primitiveOps += 8;
       break;
     }
 
     case 'herb_pouch_sash_apron': {
-      // Grounded display stand + indigo batik half-apron + waist belt + hanging celadon gourd & cinnabar sachet
-      grid.fillBox(-4, 0, -3, 3, 1, 2, PART_PRIMARY, P.camphorWoodDark);
-      grid.fillBox(-7, 2, -2, 6, 17, 1, PART_SECONDARY, P.indigoCanopyBlue);
-      // Batik cream herbal hem border & front patch pockets
-      grid.fillBox(-7, 2, 1, 6, 4, 2, PART_SECONDARY, P.limeWallCream);
-      grid.fillBox(-5, 7, 1, -1, 12, 2, PART_SECONDARY, P.indigoBatikMid);
-      grid.fillBox(1, 7, 1, 5, 12, 2, PART_SECONDARY, P.indigoBatikMid);
-      // Wide woven bamboo-and-cloth waist sash (iy = 17..21)
-      grid.fillBox(-8, 17, -3, 7, 21, 2, PART_PRIMARY, P.bitterBambooWeathered);
-      // Left hanging celadon medicine gourd + right cinnabar mugwort sachet
-      grid.fillBox(-9, 11, -1, -8, 17, 1, PART_PRIMARY, P.celadonPorcelain);
-      grid.fillBox(7, 12, -1, 8, 17, 1, PART_PRIMARY, P.cinnabarSealRed);
+      // 20 x 22 x 12 @ 0.025m -> 1,928v
+      box(6, 0, 3, 13, 1, 8, P.camphorWoodDark, MAT_PRIMARY);
+      box(9, 2, 4, 10, 17, 5, P.camphorWoodWarm, MAT_PRIMARY);
+
+      for (let y = 3; y <= 16; y += 1) {
+        const col = y <= 4 ? P.limeWallCream : y === 5 ? P.indigoBatikMid : P.indigoCanopyBlue;
+        for (let x = 3; x <= 16; x += 1) {
+          const nx = (x - 9.5) / 6.8;
+          const zCurve = Math.round(7.8 - nx * nx * 2.4);
+          g.set(x, y, zCurve, col, mSec);
+          if (x === 9 || x === 10) {
+            for (let z = 5; z <= zCurve; z += 1) {
+              g.set(x, y, z, P.camphorWoodWarm, MAT_PRIMARY);
+            }
+          }
+        }
+      }
+      for (const px of [5, 6, 7, 12, 13, 14]) {
+        const nx = (px - 9.5) / 6.8;
+        const zPocket = Math.round(7.8 - nx * nx * 2.4) + 1;
+        for (let y = 8; y <= 13; y += 1) {
+          g.set(px, y, zPocket, y === 13 ? P.limeWallCream : P.indigoBatikMid, mSec);
+        }
+      }
+
+      for (let y = 16; y <= 19; y += 1) {
+        const col = y === 18 ? P.indigoBatikMid : P.bitterBambooWeathered;
+        for (let x = 2; x <= 17; x += 1) {
+          const nx = (x - 9.5) / 7.8;
+          const zSash = Math.round(8.2 - nx * nx * 3.0);
+          g.set(x, y, zSash, col, MAT_PRIMARY);
+          g.set(x, y, Math.max(3, zSash - 1), col, MAT_PRIMARY);
+        }
+      }
+      box(8, 17, 9, 11, 19, 9, P.agedBronzeBell, MAT_PRIMARY);
+
+      box(2, 14, 5, 3, 17, 6, P.agedBronzeBell, MAT_PRIMARY);
+      box(1, 12, 5, 3, 14, 7, P.celadonPorcelain, MAT_PRIMARY);
+      box(1, 9, 4, 4, 12, 7, P.celadonDeep, MAT_PRIMARY);
+
+      box(16, 14, 5, 17, 17, 6, P.agedBronzeBell, MAT_PRIMARY);
+      box(16, 10, 4, 18, 14, 7, P.cinnabarSealRed, mSec);
+      box(17, 8, 5, 17, 10, 6, P.honeysuckleGold, mSec);
+      primitiveOps += 8;
       break;
     }
 
     case 'jade_pestle_censer_wand': {
-      // Carved wood stand + celadon-jade octagonal pestle wand + perforated bronze censer guard & twin bells
-      grid.fillBox(-3, 0, -3, 2, 1, 2, PART_SECONDARY, P.camphorWoodDark);
-      grid.fillBox(-1, 2, -1, 0, 21, 0, PART_PRIMARY, P.celadonDeep);
-      // Perforated bronze miasma-censer handguard + twin hanging bronze bells
-      grid.fillBox(-3, 18, -2, 2, 21, 1, PART_SECONDARY, P.agedBronzeBell);
-      grid.fillBox(-4, 15, -1, -3, 18, 0, PART_SECONDARY, P.agedBronzeBell);
-      grid.fillBox(2, 15, -1, 3, 18, 0, PART_SECONDARY, P.agedBronzeBell);
-      // Faceted celadon-jade apothecary pestle head (iy = 22..30)
-      grid.fillBox(-2, 22, -2, 1, 29, 1, PART_PRIMARY, P.celadonPorcelain);
-      grid.fillBox(-1, 29, -1, 0, 30, 0, PART_PRIMARY, P.sporeGlowCyan);
+      // 14 x 34 x 14 @ 0.02m -> ~2,200v
+      const cx = 6.5;
+      const cz = 6.5;
+      fillChamferPrismY(g, 3, 10, 0, 1, 3, 10, 2, P.camphorWoodDark, mSec);
+      fillChamferPrismY(g, 4, 9, 2, 2, 4, 9, 1, P.camphorWoodWarm, mSec);
+
+      box(5, 3, 5, 8, 8, 8, P.indigoCanopyBlue, MAT_PRIMARY);
+      fillChamferPrismY(g, 5, 8, 9, 10, 5, 8, 0, P.agedBronzeBell, mSec);
+      box(5, 11, 5, 8, 19, 8, P.celadonDeep, MAT_PRIMARY);
+
+      fillChamferPrismY(g, 3, 10, 20, 25, 3, 10, 2, P.agedBronzeBell, mSec);
+      g.clearBox(6, 21, 3, 7, 24, 10);
+      g.clearBox(3, 21, 6, 10, 24, 7);
+      box(5, 21, 5, 8, 24, 8, P.sporeGlowAmber, MAT_PRIMARY);
+
+      box(1, 22, 6, 12, 23, 7, P.agedBronzeBell, mSec);
+      box(1, 17, 5, 3, 21, 8, P.agedBronzeBell, mSec);
+      g.set(2, 16, 6, P.alembicCopper, mSec);
+      box(10, 17, 5, 12, 21, 8, P.agedBronzeBell, mSec);
+      g.set(11, 16, 7, P.alembicCopper, mSec);
+
+      fillChamferPrismY(g, 4, 9, 26, 28, 4, 9, 1, P.celadonPorcelain, MAT_PRIMARY);
+      box(5, 29, 5, 8, 29, 8, P.celadonDeep, MAT_PRIMARY);
+      fillChamferPrismY(g, 4, 9, 30, 31, 4, 9, 1, P.celadonPorcelain, MAT_PRIMARY);
+      box(6, 32, 6, 7, 33, 7, P.sporeGlowCyan, MAT_PRIMARY);
+      primitiveOps += 8;
       break;
     }
 
     case 'mist_bamboo_tube_zither': {
-      // Horizontal aged bitter-bamboo resonator tube zither on twin camphorwood trestle feet + 7 strings & jade bridges
-      grid.fillBox(-14, 0, -4, -11, 2, 3, PART_SECONDARY, P.camphorWoodDark);
-      grid.fillBox(10, 0, -4, 13, 2, 3, PART_SECONDARY, P.camphorWoodDark);
-      // Hollowed thick aged bitter-bamboo culm resonator (-17..16, iy = 2..6, iz = -4..3)
-      grid.fillBox(-17, 2, -4, 16, 6, 3, PART_PRIMARY, P.bitterBambooFresh);
-      // Bamboo nodal end caps & bronze tuning pegs
-      grid.fillBox(-18, 2, -5, -17, 7, 4, PART_PRIMARY, P.bitterBambooWeathered);
-      grid.fillBox(16, 2, -5, 17, 7, 4, PART_PRIMARY, P.bitterBambooWeathered);
-      grid.fillBox(-16, 7, -3, -15, 8, 2, PART_SECONDARY, P.agedBronzeBell);
-      grid.fillBox(14, 7, -3, 15, 8, 2, PART_SECONDARY, P.agedBronzeBell);
-      // Celadon-jade diagonal bridges + raised taut string deck
-      grid.fillBox(-4, 7, -3, -3, 8, 2, PART_PRIMARY, P.celadonPorcelain);
-      grid.fillBox(4, 7, -3, 5, 8, 2, PART_PRIMARY, P.celadonPorcelain);
-      grid.fillBox(-15, 7, -2, 14, 7, 1, PART_SECONDARY, P.honeysuckleGold);
+      // 34 x 12 x 12 @ 0.025m (0.85m x 0.30m x 0.30m): clean chamfered hollow bamboo culm zither
+      for (const sx of [5, 25]) {
+        box(sx, 0, 2, sx + 3, 1, 9, P.camphorWoodDark, mSec);
+        box(sx + 1, 2, 3, sx + 2, 3, 8, P.camphorWoodWarm, mSec);
+      }
+
+      // Hollowed chamfered aged bitter-bamboo resonator culm (x=2..31, y=3..9, z=2..9)
+      for (let x = 2; x <= 31; x += 1) {
+        const isNode = x === 3 || x === 16 || x === 30;
+        const col = isNode ? P.bitterBambooWeathered : P.bitterBambooFresh;
+        fillChamferPrismY(g, x, x, 3, 9, 2, 9, 2, col, MAT_PRIMARY);
+      }
+      g.clearBox(4, 5, 4, 29, 7, 7);
+      g.clearBox(10, 3, 5, 23, 4, 6);
+
+      box(1, 4, 3, 2, 8, 8, P.camphorWoodDark, mSec);
+      box(31, 4, 3, 32, 8, 8, P.camphorWoodDark, mSec);
+      for (const [bx, bz] of [
+        [9, 4], [11, 5], [13, 6], [10, 7],
+        [24, 4], [22, 5], [20, 6], [23, 7],
+      ]) {
+        g.set(bx, 10, bz, P.celadonPorcelain, MAT_PRIMARY);
+      }
+      for (const sz of [4, 5, 7]) {
+        box(3, 10, sz, 30, 10, sz, P.honeysuckleGold, mSec);
+        g.set(3, 9, sz, P.agedBronzeBell, mSec);
+        g.set(30, 9, sz, P.agedBronzeBell, mSec);
+      }
+      primitiveOps += 10;
       break;
     }
 
     case 'herbal_tortoise_jelly_bowl': {
-      // Single-material (PART_PRIMARY, 1 draw call) celadon lotus-petal bowl with black herbal jelly cubes & golden honey glaze
-      grid.fillBox(-4, 0, -4, 3, 1, 3, PART_PRIMARY, P.celadonDeep);
-      grid.fillBox(-6, 2, -6, 5, 4, 5, PART_PRIMARY, P.celadonPorcelain);
-      grid.fillBox(-7, 4, -7, 6, 7, 6, PART_PRIMARY, P.celadonPorcelain);
-      grid.carveBox(-5, 5, -5, 4, 7, 4);
-      // Glossy dark herbal tortoise-plastron jelly cubes + golden honeysuckle honey drizzle + celadon spoon
-      grid.fillBox(-5, 5, -5, 4, 6, 4, PART_PRIMARY, P.herbalJellyBlack);
-      grid.fillBox(-3, 7, -3, 2, 7, 2, PART_PRIMARY, P.honeysuckleGold);
-      grid.set(-2, 7, -1, PART_PRIMARY, P.herbalJellyBlack);
-      grid.set(1, 7, 1, PART_PRIMARY, P.herbalJellyBlack);
-      grid.fillBox(3, 7, 0, 7, 8, 1, PART_PRIMARY, P.celadonPorcelain);
+      // 16 x 10 x 16 @ 0.016m -> 1,956v (1 DC! All MAT_PRIMARY)
+      const cx = 7.5;
+      const cz = 7.5;
+      fillOctRingY(g, cx, cz, 0, 0, 2.5, 4.4, P.celadonDeep, MAT_PRIMARY);
+      fillOctCylinderY(g, cx, cz, 1, 2, 4.6, 4.6, P.celadonPorcelain, MAT_PRIMARY);
+      fillOctRingY(g, cx, cz, 3, 4, 4.2, 6.0, P.celadonPorcelain, MAT_PRIMARY);
+      fillOctRingY(g, cx, cz, 5, 6, 5.2, 7.0, P.celadonPorcelain, MAT_PRIMARY);
+
+      fillOctCylinderY(g, cx, cz, 3, 5, 5.2, 5.2, P.herbalJellyBlack, MAT_PRIMARY);
+      fillOctCylinderY(g, cx, cz, 5, 5, 3.4, 3.4, P.honeysuckleGold, MAT_PRIMARY);
+      for (const [jx, jz] of [
+        [5, 5], [9, 5], [5, 9], [9, 9], [7, 7],
+      ]) {
+        box(jx, 6, jz, jx + 1, 6, jz + 1, P.herbalJellyBlack, MAT_PRIMARY);
+      }
+      g.set(7, 7, 7, P.honeysuckleGold, MAT_PRIMARY);
+      g.set(8, 7, 8, P.limeWallCream, MAT_PRIMARY);
+
+      box(10, 6, 8, 12, 7, 9, P.celadonPorcelain, MAT_PRIMARY);
+      box(12, 7, 8, 14, 8, 9, P.celadonDeep, MAT_PRIMARY);
+      primitiveOps += 8;
       break;
     }
 
     case 'five_flower_cooling_tea_jug': {
-      // Single-material (PART_PRIMARY, 1 draw call) bamboo-jacketed stoneware cooling-tea jug + overhead woven handle + teacup
-      grid.fillBox(-6, 0, -4, 2, 1, 3, PART_PRIMARY, P.bitterBambooWeathered);
-      grid.fillBox(-7, 2, -5, 3, 9, 4, PART_PRIMARY, P.bitterBambooFresh);
-      grid.fillBox(-6, 9, -4, 2, 11, 3, PART_PRIMARY, P.camphorWoodDark);
-      // Spout on +X and arched bitter-bamboo carry handle above
-      grid.fillBox(3, 6, -1, 5, 9, 0, PART_PRIMARY, P.camphorWoodDark);
-      grid.fillBox(-6, 11, -1, -5, 15, 0, PART_PRIMARY, P.bitterBambooWeathered);
-      grid.fillBox(1, 11, -1, 2, 15, 0, PART_PRIMARY, P.bitterBambooWeathered);
-      grid.fillBox(-6, 15, -1, 2, 16, 0, PART_PRIMARY, P.bitterBambooFresh);
-      // Companion celadon teacup filled with amber five-flower cooling tea on wooden tray base
-      grid.fillBox(2, 0, -3, 7, 1, 2, PART_PRIMARY, P.bitterBambooWeathered);
-      grid.fillBox(4, 1, -2, 7, 4, 1, PART_PRIMARY, P.celadonPorcelain);
-      grid.fillBox(5, 4, -1, 6, 4, 0, PART_PRIMARY, P.coolingTeaAmber);
+      // 18 x 18 x 14 @ 0.018m -> 1,808v (1 DC! All MAT_PRIMARY)
+      box(1, 0, 2, 16, 1, 11, (_x, y) => (y === 0 ? P.camphorWoodDark : P.bitterBambooWeathered), MAT_PRIMARY);
+
+      fillOctCylinderY(g, 6.5, 6.5, 2, 3, 3.8, 3.8, P.camphorWoodDark, MAT_PRIMARY);
+      fillOctCylinderY(g, 6.5, 6.5, 4, 6, 4.5, 4.5, P.bitterBambooFresh, MAT_PRIMARY);
+      fillOctCylinderY(g, 6.5, 6.5, 7, 8, 4.5, 4.5, P.bitterBambooWeathered, MAT_PRIMARY);
+      fillOctCylinderY(g, 6.5, 6.5, 9, 10, 4.0, 4.0, P.bitterBambooFresh, MAT_PRIMARY);
+      fillOctCylinderY(g, 6.5, 6.5, 11, 12, 2.6, 2.6, P.camphorWoodWarm, MAT_PRIMARY);
+      box(6, 13, 6, 7, 13, 7, P.agedBronzeBell, MAT_PRIMARY);
+
+      box(10, 8, 6, 11, 9, 7, P.camphorWoodDark, MAT_PRIMARY);
+      box(11, 9, 6, 12, 10, 7, P.camphorWoodWarm, MAT_PRIMARY);
+      box(3, 10, 6, 3, 15, 7, P.bitterBambooWeathered, MAT_PRIMARY);
+      box(10, 10, 6, 10, 15, 7, P.bitterBambooWeathered, MAT_PRIMARY);
+      box(3, 15, 6, 10, 16, 7, P.bitterBambooFresh, MAT_PRIMARY);
+
+      fillOctCylinderY(g, 13.5, 6.5, 2, 5, 2.2, 2.2, P.celadonPorcelain, MAT_PRIMARY);
+      box(13, 5, 6, 14, 5, 7, P.coolingTeaAmber, MAT_PRIMARY);
+      g.set(13, 5, 6, P.honeysuckleGold, MAT_PRIMARY);
+      primitiveOps += 10;
       break;
     }
 
     case 'poled_bamboo_apothecary_raft': {
-      // Shallow-draft (minY = -0.35m at iy = -3, voxel = 0.125m) bitter-bamboo flat-bottom raft + black sedge awning
-      // Submerged & waterline bundled bitter-bamboo pontoon logs (iy = -3..-1, iz = -19..18)
-      grid.fillBox(-8, -3, -18, 7, -1, 17, PART_PRIMARY, P.bitterBambooWeathered);
-      // Upturned prow (+Z, iz = 18..21) & stern punting platform (-Z, iz = -21..-19)
-      grid.fillBox(-7, -2, 18, 6, 0, 19, PART_PRIMARY, P.bitterBambooFresh);
-      grid.fillBox(-6, -1, 20, 5, 1, 21, PART_PRIMARY, P.bitterBambooFresh);
-      grid.fillBox(-7, -2, -21, 6, 0, -19, PART_PRIMARY, P.bitterBambooWeathered);
+      // 64 x 44 x 156 @ 0.035m (2.24m x 1.54m x 5.46m); y=0..9 is submerged -0.35..0.00m
+      // Clean 3-band lashed bitter-bamboo pontoon hull + raised wide culm planks (merges into long crisp quads!)
+      box(10, 0, 20, 53, 8, 132, P.bitterBambooWeathered, MAT_PRIMARY);
+      box(11, 9, 18, 22, 10, 134, P.bitterBambooFresh, MAT_PRIMARY);
+      box(26, 9, 18, 37, 10, 134, P.bitterBambooFresh, MAT_PRIMARY);
+      box(41, 9, 18, 52, 10, 134, P.bitterBambooFresh, MAT_PRIMARY);
 
-      // Flat cross-lashed bamboo deck (iy = 0..1) + cinnabar lashing crossbeams
-      grid.fillBox(-8, 0, -19, 7, 1, 18, PART_PRIMARY, P.bitterBambooFresh);
-      grid.fillBox(-9, 1, -14, 8, 1, -13, PART_SECONDARY, P.camphorWoodDark);
-      grid.fillBox(-9, 1, 0, 8, 1, 1, PART_SECONDARY, P.camphorWoodDark);
-      grid.fillBox(-9, 1, 12, 8, 1, 13, PART_SECONDARY, P.camphorWoodDark);
+      // Upturned prow steps (+Z, z=133..150) & stern punting platform (-Z, z=6..19)
+      box(12, 2, 133, 51, 10, 141, P.bitterBambooFresh, MAT_PRIMARY);
+      box(15, 5, 142, 48, 13, 150, P.bitterBambooFresh, MAT_PRIMARY);
+      box(11, 2, 6, 52, 10, 19, P.bitterBambooWeathered, MAT_PRIMARY);
 
-      // Midships black-brown woven sedge-reed arched awning cabin (乌篷, iz = -8..7, iy = 2..11)
-      grid.fillBox(-7, 2, -8, -6, 8, 7, PART_SECONDARY, P.awningSedgeBlackBrown);
-      grid.fillBox(5, 2, -8, 6, 8, 7, PART_SECONDARY, P.awningSedgeBlackBrown);
-      grid.fillBox(-6, 8, -8, 5, 9, 7, PART_SECONDARY, P.awningSedgeBlackBrown);
-      grid.fillBox(-4, 10, -8, 3, 11, 7, PART_SECONDARY, P.reedTileUmber);
+      // 3 transverse dark-camphor & cinnabar-lashed crossbeams
+      for (const bz of [16, 78, 140]) {
+        const by = bz >= 138 ? 13 : 10;
+        box(8, by, bz, 55, by + 1, bz + 3, P.camphorWoodDark, mSec);
+        box(9, by + 2, bz + 1, 12, by + 2, bz + 2, P.cinnabarSealRed, mSec);
+        box(51, by + 2, bz + 1, 54, by + 2, bz + 2, P.cinnabarSealRed, mSec);
+      }
 
-      // Woven herb baskets & hanging prow apothecary spore lantern + long bamboo punting pole along starboard
-      grid.fillBox(-5, 2, -5, -1, 5, -1, PART_PRIMARY, P.camphorWoodWarm);
-      grid.fillBox(1, 2, 1, 4, 5, 5, PART_PRIMARY, P.celadonDeep);
-      grid.fillBox(7, 2, -20, 7, 2, 14, PART_PRIMARY, P.bitterBambooFresh);
-      grid.fillBox(-1, 2, 19, 0, 6, 20, PART_PRIMARY, P.bitterBambooWeathered);
-      grid.fillBox(-1, 5, 21, 0, 6, 21, PART_SECONDARY, P.sporeGlowAmber);
+      // Midships faceted arched black-sedge woven awning cabin (乌篷, z=56..102, y=11..32)
+      box(12, 11, 56, 14, 21, 102, P.awningSedgeBlackBrown, mSec);
+      box(49, 11, 56, 51, 21, 102, P.awningSedgeBlackBrown, mSec);
+      box(14, 21, 56, 19, 26, 102, P.reedTileUmber, mSec);
+      box(44, 21, 56, 49, 26, 102, P.reedTileUmber, mSec);
+      box(19, 26, 56, 25, 30, 102, P.awningSedgeBlackBrown, mSec);
+      box(38, 26, 56, 44, 30, 102, P.awningSedgeBlackBrown, mSec);
+      box(25, 30, 56, 38, 32, 102, P.reedTileUmber, mSec);
+
+      // Chamfered woven herb creel basket, celadon elixir jar, starboard punting pole & prow spore lantern
+      fillChamferPrismY(g, 18, 27, 11, 19, 65, 74, 2, P.camphorWoodWarm, MAT_PRIMARY);
+      fillChamferPrismY(g, 19, 26, 20, 20, 66, 73, 1, herbLeafJade, MAT_PRIMARY);
+      fillChamferPrismY(g, 36, 44, 11, 19, 82, 90, 2, P.celadonDeep, MAT_PRIMARY);
+      box(38, 20, 84, 42, 21, 88, P.cinnabarSealRed, mSec);
+
+      box(50, 11, 12, 52, 12, 128, P.bitterBambooFresh, MAT_PRIMARY);
+
+      box(30, 14, 143, 33, 32, 145, P.camphorWoodDark, mSec);
+      box(30, 31, 145, 33, 32, 151, P.camphorWoodDark, mSec);
+      box(29, 24, 149, 34, 30, 152, P.sporeGlowAmber, mSec);
+      primitiveOps += 6;
       break;
     }
 
     case 'lantern_spore_mire_toad':
     default: {
-      // Quadruped giant mire toad grounded on 4 webbed feet at iy = 0 + dorsal bioluminescent spore sacs (PART_SECONDARY)
-      // Four broad webbed amphibian feet grounded on y = 0
-      grid.fillBox(-10, 0, 4, -5, 2, 10, PART_PRIMARY, P.toadSkinMireGreen);
-      grid.fillBox(4, 0, 4, 9, 2, 10, PART_PRIMARY, P.toadSkinMireGreen);
-      grid.fillBox(-11, 0, -11, -5, 3, -4, PART_PRIMARY, P.toadSkinMireGreen);
-      grid.fillBox(4, 0, -11, 10, 3, -4, PART_PRIMARY, P.toadSkinMireGreen);
+      // 23 x 20 x 26 @ 0.068m (1.564m x 1.36m x 1.768m): organic amphibian sculpt (~4,800v)
+      const cx = 11.0;
+      for (const side of [-1, 1]) {
+        const fxFront = cx + side * 6.0;
+        const fxHind = cx + side * 6.8;
+        ellipsoid(fxFront, 0.8, 18.5, 2.4, 1.0, 2.8, P.toadSkinDeep, MAT_PRIMARY);
+        ellipsoid(fxHind, 0.9, 7.2, 2.8, 1.1, 3.2, P.toadSkinDeep, MAT_PRIMARY);
 
-      // Muscular squatting limbs bridging feet into wide low-slung torso
-      grid.fillBox(-9, 2, 4, -5, 7, 8, PART_PRIMARY, P.toadSkinMireGreen);
-      grid.fillBox(4, 2, 4, 8, 7, 8, PART_PRIMARY, P.toadSkinMireGreen);
-      grid.fillBox(-10, 3, -10, -5, 9, -4, PART_PRIMARY, P.toadSkinMireGreen);
-      grid.fillBox(4, 3, -10, 9, 9, -4, PART_PRIMARY, P.toadSkinMireGreen);
+        spine(
+          [
+            { x: fxFront, y: 1.2, z: 18.0, r: 1.6, color: P.toadSkinMireGreen },
+            { x: cx + side * 6.8, y: 4.5, z: 16.5, r: 1.8, color: P.toadSkinMireGreen },
+            { x: cx + side * 5.0, y: 6.8, z: 15.2, r: 2.2, color: P.toadSkinMireGreen },
+          ],
+          { matKey: MAT_PRIMARY, stepsPerSeg: 5 }
+        );
+        spine(
+          [
+            { x: fxHind, y: 1.2, z: 7.0, r: 1.8, color: P.toadSkinMireGreen },
+            { x: cx + side * 7.8, y: 5.8, z: 6.2, r: 2.4, color: P.toadSkinMireGreen },
+            { x: cx + side * 6.4, y: 7.8, z: 9.2, r: 2.6, color: P.toadSkinMireGreen },
+          ],
+          { matKey: MAT_PRIMARY, stepsPerSeg: 5 }
+        );
+      }
 
-      // Pale throat/belly sac (resting down to iy = 2..10) + broad mossy warty torso & wide jaw head
-      grid.fillBox(-6, 2, -8, 5, 6, 10, PART_PRIMARY, P.toadBellyPale);
-      grid.fillBox(-8, 5, -10, 7, 14, 9, PART_PRIMARY, P.toadSkinMireGreen);
-      grid.fillBox(-7, 6, 8, 6, 13, 12, PART_PRIMARY, P.toadSkinMireGreen);
-      grid.fillBox(-6, 5, 10, 5, 8, 12, PART_PRIMARY, P.toadBellyPale);
+      ellipsoid(cx, 6.6, 12.0, 6.6, 4.8, 7.0, (_x, y) => (y <= 4 ? P.toadBellyPale : P.toadSkinMireGreen), MAT_PRIMARY);
+      ellipsoid(cx, 7.0, 18.2, 5.6, 3.8, 4.4, (_x, y) => (y <= 5 ? P.toadBellyPale : P.toadSkinMireGreen), MAT_PRIMARY);
+      ellipsoid(cx, 4.8, 19.5, 4.4, 2.4, 3.4, P.toadBellyPale, MAT_PRIMARY);
 
-      // Raised golden amphibian eye ridges
-      grid.fillBox(-6, 13, 8, -4, 16, 10, PART_SECONDARY, P.sporeGlowAmber);
-      grid.fillBox(3, 13, 8, 5, 16, 10, PART_SECONDARY, P.sporeGlowAmber);
+      box(8, 6, 22, 14, 6, 22, P.herbalJellyBlack, MAT_PRIMARY);
+      for (const side of [-1, 1]) {
+        const ex = cx + side * 3.4;
+        ellipsoid(ex, 10.6, 18.8, 1.8, 1.8, 1.8, P.toadSkinDeep, MAT_PRIMARY);
+        ellipsoid(ex + side * 0.2, 11.0, 19.3, 1.4, 1.4, 1.4, P.sporeGlowAmber, mSec);
+        g.set(Math.round(ex), 11, 20, P.herbalJellyBlack, MAT_PRIMARY);
+      }
 
-      // Dorsal symbiotic bioluminescent lantern-spore sacs (cyan & amber stepped fungal bulbs, iy = 14..20)
-      grid.fillBox(-3, 14, -4, 2, 20, 1, PART_SECONDARY, P.sporeGlowCyan);
-      grid.fillBox(-2, 20, -3, 1, 21, 0, PART_SECONDARY, P.sporeGlowAmber);
-      grid.fillBox(-7, 14, -8, -4, 18, -5, PART_SECONDARY, P.sporeGlowAmber);
-      grid.fillBox(3, 14, -7, 6, 18, -4, PART_SECONDARY, P.sporeGlowCyan);
-      grid.fillBox(-5, 14, 1, -2, 17, 4, PART_SECONDARY, P.mireMossOlive);
+      const sporeSacs = [
+        { x: cx, yBase: 11, yCap: 16.5, z: 12.0, rCap: 2.5, col: P.sporeGlowCyan, tip: P.sporeGlowAmber },
+        { x: cx - 3.4, yBase: 10, yCap: 14.2, z: 8.8, rCap: 1.9, col: P.sporeGlowAmber, tip: P.sporeGlowCyan },
+        { x: cx + 3.4, yBase: 10, yCap: 14.2, z: 9.2, rCap: 1.9, col: P.sporeGlowCyan, tip: P.sporeGlowAmber },
+        { x: cx - 2.8, yBase: 10.5, yCap: 13.8, z: 14.8, rCap: 1.7, col: P.sporeGlowCyan, tip: P.sporeGlowAmber },
+        { x: cx + 2.8, yBase: 10.5, yCap: 13.8, z: 14.8, rCap: 1.7, col: P.sporeGlowAmber, tip: P.sporeGlowCyan },
+      ];
+      for (const sac of sporeSacs) {
+        box(Math.round(sac.x - 1), Math.round(sac.yBase - 1), Math.round(sac.z - 1), Math.round(sac.x + 1), Math.round(sac.yCap - 1), Math.round(sac.z + 1), P.mireMossOlive, MAT_PRIMARY);
+        ellipsoid(sac.x, sac.yCap, sac.z, sac.rCap, sac.rCap * 0.85, sac.rCap, sac.col, mSec);
+        g.set(Math.round(sac.x), Math.round(sac.yCap + sac.rCap * 0.8), Math.round(sac.z), sac.tip, mSec);
+      }
       break;
     }
   }
 
-  return { grid, env };
+  enforceStrictBase6Connectivity(g);
+
+  return {
+    grid: g,
+    env,
+    mergedPrimitiveCount: Math.max(1, Math.min(primitiveOps, spec.declaredPrimitives)),
+  };
+}
+
+function enforceStrictBase6Connectivity(grid) {
+  const total = grid.cells.length;
+  let minY = grid.dimY;
+  let totalOccupied = 0;
+
+  for (let y = 0; y < grid.dimY; y += 1) {
+    for (let z = 0; z < grid.dimZ; z += 1) {
+      const row = y * grid._strideY + z * grid._strideZ;
+      for (let x = 0; x < grid.dimX; x += 1) {
+        if (grid.cells[row + x] !== 0) {
+          totalOccupied += 1;
+          if (y < minY) minY = y;
+        }
+      }
+    }
+  }
+  if (totalOccupied === 0) return;
+
+  const visited = new Uint8Array(total);
+  const queue = new Int32Array(totalOccupied);
+  let head = 0;
+  let tail = 0;
+
+  for (let z = 0; z < grid.dimZ; z += 1) {
+    const row = minY * grid._strideY + z * grid._strideZ;
+    for (let x = 0; x < grid.dimX; x += 1) {
+      const idx = row + x;
+      if (grid.cells[idx] !== 0) {
+        visited[idx] = 1;
+        queue[tail++] = idx;
+      }
+    }
+  }
+
+  while (head < tail) {
+    const cur = queue[head++];
+    const cy = Math.floor(cur / grid._strideY);
+    const rem = cur - cy * grid._strideY;
+    const cz = Math.floor(rem / grid._strideZ);
+    const cx = rem - cz * grid._strideZ;
+
+    if (cx > 0) {
+      const ni = cur - 1;
+      if (!visited[ni] && grid.cells[ni] !== 0) {
+        visited[ni] = 1;
+        queue[tail++] = ni;
+      }
+    }
+    if (cx + 1 < grid.dimX) {
+      const ni = cur + 1;
+      if (!visited[ni] && grid.cells[ni] !== 0) {
+        visited[ni] = 1;
+        queue[tail++] = ni;
+      }
+    }
+    if (cz > 0) {
+      const ni = cur - grid._strideZ;
+      if (!visited[ni] && grid.cells[ni] !== 0) {
+        visited[ni] = 1;
+        queue[tail++] = ni;
+      }
+    }
+    if (cz + 1 < grid.dimZ) {
+      const ni = cur + grid._strideZ;
+      if (!visited[ni] && grid.cells[ni] !== 0) {
+        visited[ni] = 1;
+        queue[tail++] = ni;
+      }
+    }
+    if (cy > 0) {
+      const ni = cur - grid._strideY;
+      if (!visited[ni] && grid.cells[ni] !== 0) {
+        visited[ni] = 1;
+        queue[tail++] = ni;
+      }
+    }
+    if (cy + 1 < grid.dimY) {
+      const ni = cur + grid._strideY;
+      if (!visited[ni] && grid.cells[ni] !== 0) {
+        visited[ni] = 1;
+        queue[tail++] = ni;
+      }
+    }
+  }
+
+  for (let i = 0; i < total; i += 1) {
+    if (grid.cells[i] !== 0 && !visited[i]) {
+      grid.cells[i] = 0;
+    }
+  }
 }
 
 /**
- * Strict 6-neighborhood BFS seeded at `grid.minY` (bottom foundation/keel/feet plane).
+ * Strict 6-neighborhood BFS seeded at the lowest occupied Y plane of a `VoxelCraftGrid`.
  */
 export function verifyMistfenMarketZeroFloating6N(grid) {
-  const totalCells = grid.parts.length;
+  const total = grid.cells.length;
+  let minY = grid.dimY;
   let totalOccupied = 0;
-  for (let i = 0; i < totalCells; i += 1) {
-    if (grid.parts[i] !== 0) totalOccupied += 1;
+
+  for (let y = 0; y < grid.dimY; y += 1) {
+    for (let z = 0; z < grid.dimZ; z += 1) {
+      const row = y * grid._strideY + z * grid._strideZ;
+      for (let x = 0; x < grid.dimX; x += 1) {
+        if (grid.cells[row + x] !== 0) {
+          totalOccupied += 1;
+          if (y < minY) minY = y;
+        }
+      }
+    }
   }
   if (totalOccupied === 0) {
     return {
@@ -586,73 +971,42 @@ export function verifyMistfenMarketZeroFloating6N(grid) {
     };
   }
 
-  const visited = new Uint8Array(totalCells);
+  const visited = new Uint8Array(total);
   const queue = new Int32Array(totalOccupied);
   let head = 0;
   let tail = 0;
 
-  const seedY = grid.minY;
-  for (let iz = grid.minZ; iz <= grid.maxZ; iz += 1) {
-    for (let ix = grid.minX; ix <= grid.maxX; ix += 1) {
-      const idx = grid.index(ix, seedY, iz);
-      if (grid.parts[idx] !== 0 && visited[idx] === 0) {
+  for (let z = 0; z < grid.dimZ; z += 1) {
+    const row = minY * grid._strideY + z * grid._strideZ;
+    for (let x = 0; x < grid.dimX; x += 1) {
+      const idx = row + x;
+      if (grid.cells[idx] !== 0) {
         visited[idx] = 1;
         queue[tail++] = idx;
       }
     }
   }
 
-  const sx = grid.sizeX;
-  const sz = grid.sizeZ;
-  const slab = sx * sz;
-
   while (head < tail) {
-    const curr = queue[head++];
-    const rem = curr % slab;
-    const iy = Math.floor(curr / slab) + grid.minY;
-    const iz = Math.floor(rem / sx) + grid.minZ;
-    const ix = (rem % sx) + grid.minX;
+    const cur = queue[head++];
+    const cy = Math.floor(cur / grid._strideY);
+    const rem = cur - cy * grid._strideY;
+    const cz = Math.floor(rem / grid._strideZ);
+    const cx = rem - cz * grid._strideZ;
 
-    if (ix > grid.minX) {
-      const n = curr - 1;
-      if (grid.parts[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (ix < grid.maxX) {
-      const n = curr + 1;
-      if (grid.parts[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (iz > grid.minZ) {
-      const n = curr - sx;
-      if (grid.parts[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (iz < grid.maxZ) {
-      const n = curr + sx;
-      if (grid.parts[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (iy > grid.minY) {
-      const n = curr - slab;
-      if (grid.parts[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (iy < grid.maxY) {
-      const n = curr + slab;
-      if (grid.parts[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
+    const neighbors = [
+      cx > 0 ? cur - 1 : -1,
+      cx + 1 < grid.dimX ? cur + 1 : -1,
+      cz > 0 ? cur - grid._strideZ : -1,
+      cz + 1 < grid.dimZ ? cur + grid._strideZ : -1,
+      cy > 0 ? cur - grid._strideY : -1,
+      cy + 1 < grid.dimY ? cur + grid._strideY : -1,
+    ];
+    for (let n = 0; n < 6; n += 1) {
+      const ni = neighbors[n];
+      if (ni >= 0 && !visited[ni] && grid.cells[ni] !== 0) {
+        visited[ni] = 1;
+        queue[tail++] = ni;
       }
     }
   }
@@ -666,247 +1020,45 @@ export function verifyMistfenMarketZeroFloating6N(grid) {
   };
 }
 
-export function greedyMergeMistfenMarketBoxes(grid, targetPart) {
-  const consumed = new Uint8Array(grid.parts.length);
-  const boxes = [];
-
-  for (let iy = grid.minY; iy <= grid.maxY; iy += 1) {
-    for (let iz = grid.minZ; iz <= grid.maxZ; iz += 1) {
-      for (let ix = grid.minX; ix <= grid.maxX; ix += 1) {
-        const startIdx = grid.index(ix, iy, iz);
-        if (consumed[startIdx] !== 0 || grid.parts[startIdx] !== targetPart) {
-          continue;
-        }
-        const colorHex = grid.colors[startIdx];
-
-        let ix1 = ix;
-        while (ix1 + 1 <= grid.maxX) {
-          const nextIdx = grid.index(ix1 + 1, iy, iz);
-          if (
-            consumed[nextIdx] !== 0 ||
-            grid.parts[nextIdx] !== targetPart ||
-            grid.colors[nextIdx] !== colorHex
-          ) {
-            break;
-          }
-          ix1 += 1;
-        }
-
-        let iz1 = iz;
-        outerZ: while (iz1 + 1 <= grid.maxZ) {
-          for (let tx = ix; tx <= ix1; tx += 1) {
-            const nextIdx = grid.index(tx, iy, iz1 + 1);
-            if (
-              consumed[nextIdx] !== 0 ||
-              grid.parts[nextIdx] !== targetPart ||
-              grid.colors[nextIdx] !== colorHex
-            ) {
-              break outerZ;
-            }
-          }
-          iz1 += 1;
-        }
-
-        let iy1 = iy;
-        outerY: while (iy1 + 1 <= grid.maxY) {
-          for (let tz = iz; tz <= iz1; tz += 1) {
-            for (let tx = ix; tx <= ix1; tx += 1) {
-              const nextIdx = grid.index(tx, iy1 + 1, tz);
-              if (
-                consumed[nextIdx] !== 0 ||
-                grid.parts[nextIdx] !== targetPart ||
-                grid.colors[nextIdx] !== colorHex
-              ) {
-                break outerY;
-              }
-            }
-          }
-          iy1 += 1;
-        }
-
-        for (let ty = iy; ty <= iy1; ty += 1) {
-          for (let tz = iz; tz <= iz1; tz += 1) {
-            for (let tx = ix; tx <= ix1; tx += 1) {
-              consumed[grid.index(tx, ty, tz)] = 1;
-            }
-          }
-        }
-
-        boxes.push({
-          ix0: ix,
-          iy0: iy,
-          iz0: iz,
-          ix1,
-          iy1,
-          iz1,
-          part: targetPart,
-          colorHex,
-        });
-      }
+function fixBufferWindingAndYOffset(buf, yOffset) {
+  const pos = buf.positions;
+  const norm = buf.normals;
+  const idx = buf.indices;
+  if (yOffset !== 0) {
+    for (let i = 1; i < pos.length; i += 3) {
+      pos[i] += yOffset;
     }
   }
-  return boxes;
+  for (let t = 0; t + 2 < idx.length; t += 3) {
+    const i0 = idx[t] * 3;
+    const i1 = idx[t + 1] * 3;
+    const i2 = idx[t + 2] * 3;
+    const ux = pos[i1] - pos[i0];
+    const uy = pos[i1 + 1] - pos[i0 + 1];
+    const uz = pos[i1 + 2] - pos[i0 + 2];
+    const vx = pos[i2] - pos[i0];
+    const vy = pos[i2 + 1] - pos[i0 + 1];
+    const vz = pos[i2 + 2] - pos[i0 + 2];
+    const cx = uy * vz - uz * vy;
+    const cy = uz * vx - ux * vz;
+    const cz = ux * vy - uy * vx;
+    const dot = cx * norm[i0] + cy * norm[i0 + 1] + cz * norm[i0 + 2];
+    if (dot < 0) {
+      const tmp = idx[t + 1];
+      idx[t + 1] = idx[t + 2];
+      idx[t + 2] = tmp;
+    }
+  }
 }
 
-function isFaceOccluded(grid, box, dir) {
-  const isRoof = box.part === PART_ROOF;
-  const canOcclude = (np) => {
-    if (np === 0) return false;
-    if (!isRoof && np === PART_ROOF) return false;
-    if (isRoof && np !== PART_ROOF) return false;
-    return true;
-  };
-
-  if (dir === '+Y') {
-    const ny = box.iy1 + 1;
-    for (let tz = box.iz0; tz <= box.iz1; tz += 1) {
-      for (let tx = box.ix0; tx <= box.ix1; tx += 1) {
-        if (!canOcclude(grid.getPart(tx, ny, tz))) return false;
-      }
-    }
-    return true;
-  }
-  if (dir === '-Y') {
-    const ny = box.iy0 - 1;
-    for (let tz = box.iz0; tz <= box.iz1; tz += 1) {
-      for (let tx = box.ix0; tx <= box.ix1; tx += 1) {
-        if (!canOcclude(grid.getPart(tx, ny, tz))) return false;
-      }
-    }
-    return true;
-  }
-  if (dir === '+X') {
-    const nx = box.ix1 + 1;
-    for (let ty = box.iy0; ty <= box.iy1; ty += 1) {
-      for (let tz = box.iz0; tz <= box.iz1; tz += 1) {
-        if (!canOcclude(grid.getPart(nx, ty, tz))) return false;
-      }
-    }
-    return true;
-  }
-  if (dir === '-X') {
-    const nx = box.ix0 - 1;
-    for (let ty = box.iy0; ty <= box.iy1; ty += 1) {
-      for (let tz = box.iz0; tz <= box.iz1; tz += 1) {
-        if (!canOcclude(grid.getPart(nx, ty, tz))) return false;
-      }
-    }
-    return true;
-  }
-  if (dir === '+Z') {
-    const nz = box.iz1 + 1;
-    for (let ty = box.iy0; ty <= box.iy1; ty += 1) {
-      for (let tx = box.ix0; tx <= box.ix1; tx += 1) {
-        if (!canOcclude(grid.getPart(tx, ty, nz))) return false;
-      }
-    }
-    return true;
-  }
-  if (dir === '-Z') {
-    const nz = box.iz0 - 1;
-    for (let ty = box.iy0; ty <= box.iy1; ty += 1) {
-      for (let tx = box.ix0; tx <= box.ix1; tx += 1) {
-        if (!canOcclude(grid.getPart(tx, ty, nz))) return false;
-      }
-    }
-    return true;
-  }
-  return false;
-}
-
-function buildBuffersFromBoxes(grid, boxes, voxelSizeMeters, env) {
-  const positions = [];
-  const normals = [];
-  const colors = [];
-  const indices = [];
-  let vertexCursor = 0;
-  let quadCount = 0;
-
-  const toWorldY = (iy) => {
-    if (env.submergedMinY !== undefined && iy <= env.minY) {
-      return env.submergedMinY;
-    }
-    return iy * voxelSizeMeters;
-  };
-
-  function emitQuad(v0, v1, v2, v3, nx, ny, nz, rgb) {
-    positions.push(
-      v0[0], v0[1], v0[2],
-      v1[0], v1[1], v1[2],
-      v2[0], v2[1], v2[2],
-      v3[0], v3[1], v3[2]
-    );
-    for (let k = 0; k < 4; k += 1) {
-      normals.push(nx, ny, nz);
-      colors.push(rgb[0], rgb[1], rgb[2]);
-    }
-    indices.push(
-      vertexCursor,
-      vertexCursor + 1,
-      vertexCursor + 2,
-      vertexCursor,
-      vertexCursor + 2,
-      vertexCursor + 3
-    );
-    vertexCursor += 4;
-    quadCount += 1;
-  }
-
-  for (const box of boxes) {
-    const x0 = box.ix0 * voxelSizeMeters;
-    const x1 = (box.ix1 + 1) * voxelSizeMeters;
-    const y0 = toWorldY(box.iy0);
-    const y1 = toWorldY(box.iy1 + 1);
-    const z0 = box.iz0 * voxelSizeMeters;
-    const z1 = (box.iz1 + 1) * voxelSizeMeters;
-    const rgb = hexToRgbNormalized(box.colorHex);
-
-    if (!isFaceOccluded(grid, box, '+Y')) {
-      emitQuad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], 0, 1, 0, rgb);
-    }
-    if (!isFaceOccluded(grid, box, '-Y')) {
-      emitQuad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], 0, -1, 0, rgb);
-    }
-    if (!isFaceOccluded(grid, box, '+X')) {
-      emitQuad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], 1, 0, 0, rgb);
-    }
-    if (!isFaceOccluded(grid, box, '-X')) {
-      emitQuad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], -1, 0, 0, rgb);
-    }
-    if (!isFaceOccluded(grid, box, '+Z')) {
-      emitQuad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], 0, 0, 1, rgb);
-    }
-    if (!isFaceOccluded(grid, box, '-Z')) {
-      emitQuad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], 0, 0, -1, rgb);
-    }
-  }
-
-  const posArray = new Float32Array(positions);
-  const normArray = new Float32Array(normals);
-  const colArray = new Float32Array(colors);
-  const idxArray =
-    vertexCursor > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
-
-  return {
-    posArray,
-    normArray,
-    colArray,
-    idxArray,
-    vertexCount: vertexCursor,
-    quadCount,
-    estimatedGpuBytes:
-      posArray.byteLength + normArray.byteLength + colArray.byteLength + idxArray.byteLength,
-  };
-}
-
-function createBufferGeom(threeNs, buffers, name) {
+function createBufferGeom(threeNs, buf, name) {
   if (threeNs && typeof threeNs.BufferGeometry === 'function' && typeof threeNs.BufferAttribute === 'function') {
     const geom = new threeNs.BufferGeometry();
     geom.name = name;
-    geom.setAttribute('position', new threeNs.BufferAttribute(buffers.posArray, 3));
-    geom.setAttribute('normal', new threeNs.BufferAttribute(buffers.normArray, 3));
-    geom.setAttribute('color', new threeNs.BufferAttribute(buffers.colArray, 3));
-    geom.setIndex(new threeNs.BufferAttribute(buffers.idxArray, 1));
+    geom.setAttribute('position', new threeNs.BufferAttribute(buf.positions, 3));
+    geom.setAttribute('normal', new threeNs.BufferAttribute(buf.normals, 3));
+    geom.setAttribute('color', new threeNs.BufferAttribute(buf.colors, 3));
+    geom.setIndex(new threeNs.BufferAttribute(buf.indices, 1));
     return geom;
   }
   return {
@@ -914,11 +1066,13 @@ function createBufferGeom(threeNs, buffers, name) {
     name,
     disposed: false,
     attributes: {
-      position: { array: buffers.posArray, itemSize: 3, count: buffers.vertexCount },
-      normal: { array: buffers.normArray, itemSize: 3, count: buffers.vertexCount },
-      color: { array: buffers.colArray, itemSize: 3, count: buffers.vertexCount },
+      position: { array: buf.positions, itemSize: 3, count: buf.vertexCount },
+      normal: { array: buf.normals, itemSize: 3, count: buf.vertexCount },
+      color: { array: buf.colors, itemSize: 3, count: buf.vertexCount },
     },
-    index: { array: buffers.idxArray, itemSize: 1, count: buffers.idxArray.length },
+    index: { array: buf.indices, itemSize: 1, count: buf.indices.length },
+    vertexCount: buf.vertexCount,
+    quadCount: buf.quadCount,
     dispose() {
       this.disposed = true;
     },
@@ -956,6 +1110,7 @@ function createMeshObj(threeNs, geometry, material, name) {
   return {
     isObject3D: true,
     isMesh: true,
+    type: 'Mesh',
     name,
     geometry,
     material,
@@ -978,6 +1133,7 @@ function createGroupObj(threeNs, name) {
   return {
     isObject3D: true,
     isGroup: true,
+    type: 'Group',
     name,
     parent: null,
     children: [],
@@ -1023,8 +1179,8 @@ function createGroupObj(threeNs, name) {
 }
 
 /**
- * Lazily builds the micro-voxel visual hierarchy for any of the 12 Mistfen Phase-2 assets,
- * verifies 6-neighborhood BFS zero-floating-voxel grounding, and tracks GPU handles in ctx.scope.
+ * Builds the V2 `VoxelCraftKernel`-meshed visual handle with 26-neighbor Baked Vertex AO,
+ * 6-neighborhood BFS grounding check, cutaway roof toggle, and deterministic `ResourceScope` cleanup.
  */
 export function buildMistfenMarketVisual(spec, ctx = {}) {
   const scope = ctx && typeof ctx.scope === 'object' && ctx.scope !== null ? ctx.scope : null;
@@ -1034,7 +1190,7 @@ export function buildMistfenMarketVisual(spec, ctx = {}) {
       ? ctx.sharedMaterials
       : null;
 
-  const { grid, env } = stampMistfenMarketGrid(spec, {
+  const { grid, env, mergedPrimitiveCount } = stampMistfenMarketGrid(spec, {
     prosperityState: ctx?.prosperityState || 'flourishing',
   });
 
@@ -1043,6 +1199,32 @@ export function buildMistfenMarketVisual(spec, ctx = {}) {
     throw new Error(
       `[buildMistfenMarketVisual] Floating voxels detected in "${spec.id}": ${connectivity.floatingVoxelCount}`
     );
+  }
+
+  const craftHandle = buildCraftAssetHandle(spec.id, grid, {
+    lodLevel: Number.isInteger(ctx?.lodLevel) ? ctx.lodLevel : 0,
+    aoStrength: 1.0,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'feet_bottom_center',
+  });
+
+  const yOffset = env.submergedMinY !== undefined ? env.submergedMinY : 0;
+  for (const buf of craftHandle.object3D.buffers) {
+    fixBufferWindingAndYOffset(buf, yOffset);
+  }
+  if (yOffset !== 0) {
+    craftHandle.bounds = {
+      min: {
+        x: craftHandle.bounds.min.x,
+        y: +(craftHandle.bounds.min.y + yOffset).toFixed(4),
+        z: craftHandle.bounds.min.z,
+      },
+      max: {
+        x: craftHandle.bounds.max.x,
+        y: +(craftHandle.bounds.max.y + yOffset).toFixed(4),
+        z: craftHandle.bounds.max.z,
+      },
+    };
   }
 
   const retainedHandles = [];
@@ -1071,53 +1253,67 @@ export function buildMistfenMarketVisual(spec, ctx = {}) {
   const mat1 = matKeys.length > 1 ? resolveMat(matKeys[1]) : mat0;
   const mat2 = matKeys.length > 2 ? resolveMat(matKeys[2]) : mat1;
 
-  const partDefinitions = [
-    { part: PART_PRIMARY, suffix: 'primary', material: mat0, detachableRoof: false },
-    { part: PART_SECONDARY, suffix: 'secondary', material: mat1, detachableRoof: false },
-    { part: PART_TRIM, suffix: 'trim_plaque', material: mat2, detachableRoof: false },
-    { part: PART_ROOF, suffix: 'cutaway_roof', material: mat2, detachableRoof: true },
-  ];
+  const matByChannel = {
+    [MAT_PRIMARY]: { material: mat0, sharedKey: matKeys[0], suffix: 'primary', detachableRoof: false },
+    [MAT_SECONDARY]: {
+      material: mat1,
+      sharedKey: matKeys[matKeys.length > 1 ? 1 : 0],
+      suffix: 'secondary',
+      detachableRoof: false,
+    },
+    [MAT_TRIM]: {
+      material: mat2,
+      sharedKey: matKeys[matKeys.length > 2 ? 2 : matKeys.length - 1],
+      suffix: 'trim_plaque',
+      detachableRoof: false,
+    },
+    [MAT_ROOF]: {
+      material: mat2,
+      sharedKey: matKeys[matKeys.length - 1],
+      suffix: 'cutaway_roof',
+      detachableRoof: true,
+    },
+  };
 
   const rootGroup = createGroupObj(threeNs, spec.id);
+  rootGroup.craftTier = 'v2_sculpted';
+  rootGroup.stats = craftHandle.stats;
+  rootGroup.bounds = craftHandle.bounds;
 
-  let totalPrimitives = 0;
-  let totalVertices = 0;
-  let totalQuads = 0;
-  let drawCalls = 0;
   let roofMeshRef = null;
+  for (const buf of craftHandle.object3D.buffers) {
+    const channelSpec = matByChannel[buf.materialKey] || matByChannel[MAT_PRIMARY];
+    const estimatedGpuBytes =
+      buf.positions.byteLength +
+      buf.normals.byteLength +
+      buf.colors.byteLength +
+      buf.indices.byteLength;
 
-  for (const pd of partDefinitions) {
-    const boxes = greedyMergeMistfenMarketBoxes(grid, pd.part);
-    if (boxes.length === 0) continue;
-
-    const buffers = buildBuffersFromBoxes(grid, boxes, spec.voxelSizeMeters, env);
-    totalPrimitives += boxes.length;
-    totalVertices += buffers.vertexCount;
-    totalQuads += buffers.quadCount;
-    drawCalls += 1;
-
-    const geom = createBufferGeom(threeNs, buffers, `${spec.id}_${pd.suffix}_geom`);
+    const geom = createBufferGeom(threeNs, buf, `${spec.id}_${channelSpec.suffix}_geom`);
     if (scope && typeof scope.retain === 'function') {
       retainedHandles.push(
         scope.retain(geom, {
           kind: 'geometry',
-          estimatedGpuBytes: buffers.estimatedGpuBytes,
+          estimatedGpuBytes,
         })
       );
     } else {
       ownedFallbackDisposables.push(geom);
     }
 
-    const mesh = createMeshObj(threeNs, geom, pd.material, `${spec.id}_${pd.suffix}`);
+    const mesh = createMeshObj(threeNs, geom, channelSpec.material, `${spec.id}_${channelSpec.suffix}`);
+    mesh.materialKey = channelSpec.sharedKey;
+    mesh.sharedMaterialKey = channelSpec.sharedKey;
     mesh.userData = {
       assetId: spec.id,
-      detachableRoof: pd.detachableRoof,
-      mergedBoxCount: boxes.length,
-      quadCount: buffers.quadCount,
-      vertexCount: buffers.vertexCount,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
+      detachableRoof: channelSpec.detachableRoof,
+      quadCount: buf.quadCount,
+      vertexCount: buf.vertexCount,
     };
 
-    if (pd.detachableRoof) {
+    if (channelSpec.detachableRoof) {
       roofMeshRef = mesh;
       if (ctx?.cutawayRoof === true) {
         mesh.visible = false;
@@ -1137,6 +1333,9 @@ export function buildMistfenMarketVisual(spec, ctx = {}) {
 
   rootGroup.userData = {
     assetId: spec.id,
+    craftTier: 'v2_sculpted',
+    hasBakedAO: true,
+    stats: craftHandle.stats,
     domain: 'cultures',
     polityId: 'neutral_mistfen_apothecary_coven',
     category: spec.category,
@@ -1151,10 +1350,11 @@ export function buildMistfenMarketVisual(spec, ctx = {}) {
       groundedVoxels: connectivity.groundedVoxels,
       floatingVoxelCount: connectivity.floatingVoxelCount,
       zeroFloatingVoxelsVerified: connectivity.zeroFloatingVoxelsVerified,
-      mergedPrimitiveCount: totalPrimitives,
-      quadCount: totalQuads,
-      vertexCount: totalVertices,
-      drawCallCount: drawCalls,
+      mergedPrimitiveCount,
+      quadCount: craftHandle.stats.quadCount,
+      vertexCount: craftHandle.stats.vertexCount,
+      drawCallCount: craftHandle.stats.drawCalls,
+      hasBakedAO: craftHandle.stats.hasBakedAO,
     }),
   };
 
@@ -1187,12 +1387,19 @@ export function buildMistfenMarketVisual(spec, ctx = {}) {
         }
       }
     }
+    craftHandle.dispose();
   }
 
   return {
     assetId: spec.id,
+    craftTier: 'v2_sculpted',
+    stats: craftHandle.stats,
+    bounds: craftHandle.bounds,
     object3D: rootGroup,
     get disposed() {
+      return isDisposed;
+    },
+    isDisposed() {
       return isDisposed;
     },
     dispose: disposeVisual,

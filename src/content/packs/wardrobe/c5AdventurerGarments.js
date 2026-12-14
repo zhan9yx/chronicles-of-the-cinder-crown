@@ -1,14 +1,8 @@
 /**
  * @file src/content/packs/wardrobe/c5AdventurerGarments.js
- * Round C5-10 expansion: 14 high-frequency everyday & adventurer layered micro-voxel
- * garments (2 per FASHION_SLOT across all 7 slots), bringing `wardrobe` from 21 to 35
- * balanced garments (7 slots x 5 garments).
- *
- * Every garment strictly features:
- * - Embroidered piping borders, buckle/clasp hardware, and pleated light/dark cloth folds
- * - Dual-channel dynamic fabric/leather dyeing (CH_PRIMARY + CH_SECONDARY)
- * - Invariant fixed metal/glass/plume/leather hardware channel (CH_FIXED)
- * - Explicit monotonic shellLayer (1..4) and shellOffsetMeters within Rig.d.ts bands
+ * Round C5-10 / Resculpt Wave R2-04a V2 expansion: 14 high-frequency everyday & adventurer
+ * layered micro-voxel garments (2 per FASHION_SLOT across all 7 slots, `0.018-0.026m`),
+ * bringing `pack_c2_wardrobe_fashion_dyes` to 35 balanced V2-sculpted garments (`650..2400v`).
  */
 
 import {
@@ -18,6 +12,8 @@ import {
   CH_FIXED,
   SHADE_BASE,
   SHADE_DARK,
+  SHADE_DEEP,
+  SHADE_HIGHLIGHT,
   SHADE_LIGHT,
   GarmentMicroVoxelGrid,
 } from './garmentVoxelMesher.js';
@@ -35,350 +31,407 @@ const HW_SADDLE_FIXED = 0x4a3222;
 const HW_PARCHMENT_SCROLL = 0xf2e8cf;
 
 /* ============================================================================
- * 1. headwear_hat (+2)
+ * 1. headwear_hat (+2, 0.022m)
  * ========================================================================== */
 
 function sculptPleatedLinenTravelerHood() {
-  const g = new GarmentMicroVoxelGrid(20, 18, 22, 0.024);
-  // Draped shoulder gorget mantle with embroidered piping border (vy = 0..4)
-  g.octagonalShellBand(10, 11, 0, 3, 8, 8, 2, CH_PRIMARY, SHADE_DARK);
-  g.embroideredPipingRing(10, 11, 0, 8, 8, CH_SECONDARY);
-  g.octagonalShellBand(10, 11, 3, 5, 6, 6, 2, CH_SECONDARY, SHADE_BASE);
-  // Cowl hood rising around head with open front face aperture (+Z) and vertical fold pleats
-  g.octagonalShellBand(10, 10, 5, 13, 6, 7, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalShellBand(10, 9, 13, 15, 4, 5, 4, CH_PRIMARY, SHADE_LIGHT);
-  // Alternating pleated folds along left/right hood cheeks
-  for (let vy = 6; vy <= 12; vy += 2) {
-    g.box(4, vy, 7, 4, vy, 13, CH_PRIMARY, SHADE_DARK);
-    g.box(16, vy, 7, 16, vy, 13, CH_PRIMARY, SHADE_DARK);
-  }
-  // Carve face opening on +Z and embroidered brow piping
-  g.box(7, 6, 13, 13, 13, 18, CH_EMPTY);
-  g.box(6, 13, 14, 14, 13, 15, CH_SECONDARY, SHADE_LIGHT);
-  // Rear liripipe tail & aged-brass throat clasp buckle
-  g.box(9, 6, 2, 11, 12, 4, CH_PRIMARY, SHADE_DARK);
-  g.buckleClaspZ(10, 3, 17, 1, HW_AGED_BRASS, HW_ROYAL_GOLD);
+  const g = new GarmentMicroVoxelGrid(18, 15, 20, 0.022);
+  // Draped shoulder gorget mantle (`y = 0..1`, y=1 wallThick=3 bridges 6-connected into neck rx=5)
+  g.octagonalShellBand(9, 10, 0, 0, 7, 7, 2, CH_PRIMARY, SHADE_DARK);
+  g.embroideredPipingRing(9, 10, 0, 7, 7, CH_SECONDARY);
+  g.octagonalShellBand(9, 10, 1, 1, 7, 7, 3, CH_PRIMARY, SHADE_DARK);
+  g.octagonalShellBand(9, 10, 2, 3, 5, 5, 0, CH_SECONDARY, SHADE_BASE);
+  // Cowl hood (`y = 4..11`, occluded rear dome with carved front face aperture) + 1-voxel liripipe tail
+  g.octagonalShellBand(9, 9, 4, 10, 5, 5, 0, CH_PRIMARY, SHADE_BASE);
+  g.octagonalShellBand(9, 8, 11, 12, 4, 4, 0, CH_PRIMARY, SHADE_HIGHLIGHT);
+  g.box(7, 5, 9, 11, 10, 16, CH_EMPTY);
+  g.box(6, 10, 12, 12, 10, 13, CH_SECONDARY, SHADE_LIGHT);
+  g.sculptThinMembrane(
+    { x: 8, y: 11, z: 4 },
+    { x: 10, y: 11, z: 4 },
+    { x: 9, y: 5, z: 2 },
+    { thickness: 1, steps: 10, channel: CH_PRIMARY, shade: SHADE_DARK, edgeChannel: CH_SECONDARY, edgeShade: SHADE_BASE }
+  );
+  g.buckleClaspZ(9, 2, 15, 1, HW_AGED_BRASS, HW_ROYAL_GOLD);
   return g;
 }
 
 function sculptPlumedFeltTricornHat() {
-  const g = new GarmentMicroVoxelGrid(22, 14, 24, 0.025);
-  // Moulded felt hat crown & sweatband
-  g.octagonalShellBand(11, 12, 0, 5, 6, 6, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalShellBand(11, 12, 5, 6, 5, 5, 5, CH_PRIMARY, SHADE_LIGHT);
-  // Three cocked triangular brim walls with contrasting embroidered piping crest
-  for (let s = 0; s < 8; s += 1) {
-    const halfSpan = Math.max(1, 8 - s);
-    const shade = (s & 1) === 0 ? SHADE_DARK : SHADE_BASE;
-    g.box(11 - halfSpan, 1, 8 + s, 11 - halfSpan + 1, 4, 9 + s, CH_PRIMARY, shade);
-    g.box(11 + halfSpan - 1, 1, 8 + s, 11 + halfSpan, 4, 9 + s, CH_PRIMARY, shade);
-    g.box(11 - halfSpan, 5, 8 + s, 11 - halfSpan + 1, 5, 9 + s, CH_SECONDARY, SHADE_LIGHT);
-    g.box(11 + halfSpan - 1, 5, 8 + s, 11 + halfSpan, 5, 9 + s, CH_SECONDARY, SHADE_LIGHT);
-  }
-  g.box(4, 1, 5, 18, 4, 6, CH_PRIMARY, SHADE_DARK);
-  g.box(4, 5, 5, 18, 5, 6, CH_SECONDARY, SHADE_LIGHT);
-  g.box(6, 0, 7, 16, 4, 15, CH_EMPTY);
-  // Brass cockade buckle on right fold + sweeping feather plume (CH_FIXED)
-  g.box(17, 2, 11, 18, 5, 14, CH_FIXED, HW_AGED_BRASS);
-  for (let p = 0; p < 7; p += 1) {
-    g.box(17, 5 + (p >> 1), 13 - p, 18, 7 + (p >> 1), 14 - p, CH_FIXED, HW_WHITE_PLUME);
-  }
+  const g = new GarmentMicroVoxelGrid(20, 14, 22, 0.022);
+  g.octagonalShellBand(10, 11, 0, 1, 5, 5, 1, CH_PRIMARY, SHADE_DARK);
+  g.octagonalShellBand(10, 11, 2, 4, 5, 5, 0, CH_PRIMARY, SHADE_BASE);
+  g.octagonalShellBand(10, 11, 5, 5, 4, 4, 0, CH_PRIMARY, SHADE_HIGHLIGHT);
+  // Three 1-voxel-thin upturned triangular brim walls (`sculptThinMembrane`)
+  g.sculptThinMembrane(
+    { x: 3, y: 2, z: 6 },
+    { x: 10, y: 2, z: 18 },
+    { x: 6, y: 6, z: 12 },
+    { thickness: 1, steps: 16, channel: CH_PRIMARY, shade: SHADE_DARK, edgeChannel: CH_SECONDARY, edgeShade: SHADE_LIGHT }
+  );
+  g.sculptThinMembrane(
+    { x: 17, y: 2, z: 6 },
+    { x: 10, y: 2, z: 18 },
+    { x: 14, y: 6, z: 12 },
+    { thickness: 1, steps: 16, channel: CH_PRIMARY, shade: SHADE_BASE, edgeChannel: CH_SECONDARY, edgeShade: SHADE_LIGHT }
+  );
+  g.box(4, 2, 5, 16, 5, 5, CH_PRIMARY, SHADE_DEEP);
+  g.box(4, 5, 5, 16, 5, 5, CH_SECONDARY, SHADE_HIGHLIGHT);
+  // Brass cockade buckle on right fold + 1-voxel sweeping white plume (`sculptThinMembrane`)
+  g.box(15, 3, 11, 16, 5, 13, CH_FIXED, HW_AGED_BRASS);
+  g.sculptThinMembrane(
+    { x: 16, y: 5, z: 12 },
+    { x: 17, y: 11, z: 5 },
+    { x: 15, y: 8, z: 7 },
+    { thickness: 1, steps: 14, channel: CH_FIXED, shade: HW_WHITE_PLUME, edgeChannel: CH_FIXED, edgeShade: HW_WHITE_PLUME }
+  );
   return g;
 }
 
 /* ============================================================================
- * 2. face_accessory (+2)
+ * 2. face_accessory (+2, 0.018-0.020m)
  * ========================================================================== */
 
 function sculptBrassHalfRimSpectacles() {
-  const g = new GarmentMicroVoxelGrid(20, 10, 18, 0.018);
-  // Leather-wrapped temple arms & silk ear tips (CH_PRIMARY + CH_SECONDARY)
-  g.box(3, 4, 3, 4, 5, 13, CH_PRIMARY, SHADE_BASE);
-  g.box(16, 4, 3, 17, 5, 13, CH_PRIMARY, SHADE_BASE);
-  g.box(3, 2, 2, 4, 4, 4, CH_SECONDARY, SHADE_LIGHT);
-  g.box(16, 2, 2, 17, 4, 4, CH_SECONDARY, SHADE_LIGHT);
-  // Twin half-rim lower aged-brass lens cradles + optic crystal glass + arched bridge (CH_FIXED)
+  const g = new GarmentMicroVoxelGrid(20, 12, 18, 0.018);
+  // Cordovan leather temple arms + rear reading strap (`z = 2..14`) with ivory silk ear cushions
+  g.box(4, 5, 3, 5, 7, 14, CH_PRIMARY, SHADE_BASE);
+  g.box(14, 5, 3, 15, 7, 14, CH_PRIMARY, SHADE_DARK);
+  g.box(4, 5, 2, 15, 6, 3, CH_PRIMARY, SHADE_DEEP);
+  g.box(4, 3, 3, 5, 5, 6, CH_SECONDARY, SHADE_HIGHLIGHT);
+  g.box(14, 3, 3, 15, 5, 6, CH_SECONDARY, SHADE_LIGHT);
+  // Twin half-rim aged-brass lens cradles + optic crystal glass + brow hinges (`z = 14..16`)
   for (const lx of [5, 11]) {
-    g.box(lx, 3, 14, lx + 4, 3, 15, CH_FIXED, HW_AGED_BRASS);
-    g.box(lx, 4, 14, lx + 4, 6, 15, CH_FIXED, HW_OPTIC_GLASS);
+    g.box(lx, 4, 14, lx + 3, 4, 16, CH_FIXED, HW_AGED_BRASS);
+    g.box(lx, 5, 14, lx + 3, 8, 15, CH_FIXED, HW_OPTIC_GLASS);
+    g.box(lx, 8, 14, lx + 3, 8, 15, CH_FIXED, HW_DARK_IRON);
   }
-  g.box(9, 5, 14, 11, 6, 15, CH_FIXED, HW_AGED_BRASS);
-  // Fine brass spectacles retaining chain dropping along right cheek to y = 0
-  g.box(16, 0, 11, 16, 4, 13, CH_FIXED, HW_ROYAL_GOLD);
+  g.box(8, 6, 14, 11, 7, 16, CH_FIXED, HW_AGED_BRASS);
+  // Draped gold-brass retaining chain on right cheek (`y = 0..5`) + silk ribbon tassel on left (`y = 0..5`)
+  g.box(15, 0, 11, 15, 5, 12, CH_FIXED, HW_ROYAL_GOLD);
+  g.box(14, 1, 12, 15, 2, 14, CH_FIXED, HW_AGED_BRASS);
+  g.sculptThinMembrane(
+    { x: 4, y: 5, z: 11 },
+    { x: 3, y: 0, z: 12 },
+    { x: 5, y: 0, z: 13 },
+    { thickness: 1, steps: 12, channel: CH_SECONDARY, shade: SHADE_BASE, edgeChannel: CH_SECONDARY, edgeShade: SHADE_DARK }
+  );
   return g;
 }
 
 function sculptEmbroideredDustBandana() {
-  const g = new GarmentMicroVoxelGrid(18, 14, 18, 0.02);
-  // Wrapped pleated cloth neck & lower-face dust kerchief tapering down to triangular front point
-  g.octagonalShellBand(9, 9, 7, 11, 6, 6, 1, CH_PRIMARY, SHADE_BASE);
-  for (let vy = 1; vy <= 6; vy += 1) {
-    const halfW = 1 + vy;
-    const shade = (vy & 1) === 0 ? SHADE_DARK : SHADE_LIGHT;
-    g.box(9 - halfW, vy, 13, 9 + halfW, vy, 14, CH_PRIMARY, shade);
-  }
-  // Embroidered chevron piping along triangular lower V-hem & rear knot tails (CH_SECONDARY)
-  for (let s = 0; s <= 5; s += 1) {
-    g.setSecondary(9 - s, s, 14, SHADE_LIGHT);
-    g.setSecondary(9 + s, s, 14, SHADE_LIGHT);
-  }
-  g.box(8, 3, 2, 10, 7, 3, CH_SECONDARY, SHADE_DARK);
-  // Sterling-silver slide cinch ring at front collar point & rear clasp (CH_FIXED)
-  g.box(8, 1, 14, 10, 2, 15, CH_FIXED, HW_STERLING_SILVER);
-  g.box(8, 7, 2, 10, 8, 3, CH_FIXED, HW_AGED_BRASS);
+  const g = new GarmentMicroVoxelGrid(18, 14, 18, 0.020);
+  // Wrapped pleated cloth neck & lower-face dust kerchief (`y = 6..12`)
+  g.octagonalShellBand(9, 9, 6, 10, 5, 5, 2, CH_PRIMARY, SHADE_BASE);
+  g.octagonalShellBand(9, 9, 11, 12, 5, 5, 1, CH_PRIMARY, SHADE_HIGHLIGHT);
+  g.embroideredPipingRing(9, 9, 10, 5, 5, CH_SECONDARY);
+  // 1-voxel thin pleated triangular front kerchief (`sculptThinMembrane`, `y = 1..7`)
+  g.sculptThinMembrane(
+    { x: 4, y: 7, z: 13 },
+    { x: 9, y: 7, z: 14 },
+    { x: 9, y: 1, z: 15 },
+    {
+      thickness: 1,
+      steps: 16,
+      styleFn: (_u, _v, _w, isEdge, _ix, iy) => ({
+        channel: isEdge ? CH_SECONDARY : CH_PRIMARY,
+        shadeOrHex: isEdge ? SHADE_HIGHLIGHT : (iy & 1) === 0 ? SHADE_DARK : SHADE_LIGHT,
+      }),
+    }
+  );
+  g.sculptThinMembrane(
+    { x: 14, y: 7, z: 13 },
+    { x: 9, y: 7, z: 14 },
+    { x: 9, y: 1, z: 15 },
+    {
+      thickness: 1,
+      steps: 16,
+      styleFn: (_u, _v, _w, isEdge, _ix, iy) => ({
+        channel: isEdge ? CH_SECONDARY : CH_PRIMARY,
+        shadeOrHex: isEdge ? SHADE_HIGHLIGHT : (iy & 1) === 0 ? SHADE_BASE : SHADE_DEEP,
+      }),
+    }
+  );
+  // Twin rear knot tails (`sculptThinMembrane`, `y = 1..7`) + silver slide cinch ring grounded at y = 0..2
+  g.sculptThinMembrane(
+    { x: 7, y: 7, z: 4 },
+    { x: 5, y: 1, z: 2 },
+    { x: 8, y: 1, z: 3 },
+    { thickness: 1, steps: 12, channel: CH_SECONDARY, shade: SHADE_DARK, edgeChannel: CH_SECONDARY, edgeShade: SHADE_HIGHLIGHT }
+  );
+  g.sculptThinMembrane(
+    { x: 11, y: 7, z: 4 },
+    { x: 10, y: 1, z: 3 },
+    { x: 13, y: 1, z: 2 },
+    { thickness: 1, steps: 12, channel: CH_PRIMARY, shade: SHADE_DEEP, edgeChannel: CH_SECONDARY, edgeShade: SHADE_LIGHT }
+  );
+  g.box(8, 0, 14, 10, 2, 15, CH_FIXED, HW_STERLING_SILVER);
+  g.attachFixedZ(9, 8, 3, HW_AGED_BRASS, true);
   return g;
 }
 
 /* ============================================================================
- * 3. upper_outfit (+2)
+ * 3. upper_outfit (+2, 0.025m)
  * ========================================================================== */
 
 function sculptPauldronBeltedAdventurerDoublet() {
-  const g = new GarmentMicroVoxelGrid(28, 24, 18, 0.03);
-  // Quilted gambeson-doublet torso with pleated skirt tabs & dark fold channels (CH_PRIMARY)
-  g.octagonalShellBand(14, 9, 0, 5, 8, 6, 2, CH_PRIMARY, SHADE_DARK);
-  g.octagonalShellBand(14, 9, 5, 17, 7, 5, 2, CH_PRIMARY, SHADE_BASE);
-  for (const fx of [11, 14, 17]) {
-    g.box(fx, 1, 13, fx, 15, 14, CH_PRIMARY, SHADE_LIGHT);
+  const g = new GarmentMicroVoxelGrid(20, 19, 15, 0.025);
+  // Quilted gambeson skirt tabs (`y = 0..1`) & belted adventurer torso (`y = 2..13`, occluded core)
+  g.octagonalShellBand(10, 7, 0, 0, 6, 5, 1, CH_PRIMARY, SHADE_DEEP);
+  g.octagonalShellBand(10, 7, 1, 1, 6, 5, 2, CH_PRIMARY, SHADE_DARK);
+  g.octagonalShellBand(10, 7, 2, 3, 5, 4, 0, CH_SECONDARY, SHADE_DARK);
+  g.octagonalShellBand(10, 7, 4, 10, 5, 4, 0, CH_PRIMARY, SHADE_BASE);
+  for (const fx of [8, 10, 12]) {
+    g.box(fx, 4, 11, fx, 11, 11, CH_PRIMARY, SHADE_HIGHLIGHT);
   }
-  // Layered leather shoulder capelet pauldrons, waist belt & diagonal chest baldric (CH_SECONDARY)
-  g.octagonalShellBand(14, 9, 6, 7, 8, 6, 1, CH_SECONDARY, SHADE_DARK);
-  g.octagonalShellBand(14, 9, 16, 19, 8, 6, 2, CH_SECONDARY, SHADE_BASE);
-  g.box(2, 15, 5, 7, 19, 13, CH_SECONDARY, SHADE_LIGHT);
-  g.box(21, 15, 5, 26, 19, 13, CH_SECONDARY, SHADE_LIGHT);
-  for (let s = 0; s < 8; s += 1) {
-    g.box(10 + (s >> 1), 8 + s, 14, 11 + (s >> 1), 9 + s, 14, CH_SECONDARY, SHADE_DARK);
-  }
+  // Layered oiled-leather shoulder capelet pauldrons (`y = 11..14`) & diagonal chest baldric
+  g.octagonalShellBand(10, 7, 11, 14, 6, 4, 0, CH_SECONDARY, SHADE_BASE);
+  g.octagonalShellBand(10, 7, 15, 16, 4, 3, 1, CH_SECONDARY, SHADE_LIGHT);
+  g.box(9, 15, 9, 11, 16, 12, CH_EMPTY);
+  g.box(2, 11, 5, 4, 14, 9, CH_SECONDARY, SHADE_HIGHLIGHT);
+  g.box(16, 11, 5, 18, 14, 9, CH_SECONDARY, SHADE_HIGHLIGHT);
+  g.box(7, 5, 11, 9, 7, 11, CH_SECONDARY, SHADE_DEEP);
+  g.box(9, 8, 11, 11, 10, 11, CH_SECONDARY, SHADE_DEEP);
+  g.box(11, 11, 11, 13, 13, 11, CH_SECONDARY, SHADE_DEEP);
   // Full sleeves with turned cuffs
-  g.box(2, 4, 6, 5, 15, 12, CH_PRIMARY, SHADE_BASE);
-  g.box(23, 4, 6, 26, 15, 12, CH_PRIMARY, SHADE_BASE);
-  g.box(2, 2, 6, 5, 4, 12, CH_SECONDARY, SHADE_LIGHT);
-  g.box(23, 2, 6, 26, 4, 12, CH_SECONDARY, SHADE_LIGHT);
-  // Carve hollow torso & arm channels
-  g.box(9, 0, 6, 19, 19, 12, CH_EMPTY);
-  g.box(3, 2, 8, 4, 15, 10, CH_EMPTY);
-  g.box(24, 2, 8, 25, 15, 10, CH_EMPTY);
-  // Brass chest baldric buckle, waist buckle & pauldron rivets (CH_FIXED)
-  g.buckleClaspZ(14, 6, 15, 1, HW_AGED_BRASS, HW_ROYAL_GOLD);
-  g.setFixed(12, 13, 15, HW_AGED_BRASS);
-  g.setFixed(4, 18, 13, HW_DARK_IRON);
-  g.setFixed(24, 18, 13, HW_DARK_IRON);
+  g.box(2, 5, 5, 4, 11, 9, CH_PRIMARY, SHADE_BASE);
+  g.box(16, 5, 5, 18, 11, 9, CH_PRIMARY, SHADE_BASE);
+  g.box(2, 3, 5, 4, 4, 9, CH_SECONDARY, SHADE_LIGHT);
+  g.box(16, 3, 5, 18, 4, 9, CH_SECONDARY, SHADE_LIGHT);
+  // Brass waist buckle, baldric clasp & dark-iron pauldron rivets
+  g.buckleClaspZ(10, 2, 12, 1, HW_AGED_BRASS, HW_ROYAL_GOLD);
+  g.attachFixedZ(10, 9, 12, HW_AGED_BRASS, true);
+  g.setFixed(3, 14, 9, HW_DARK_IRON);
+  g.setFixed(17, 14, 9, HW_DARK_IRON);
   return g;
 }
 
 function sculptInnkeeperEmbroideredApronVest() {
-  const g = new GarmentMicroVoxelGrid(26, 24, 16, 0.03);
-  // Tailored tavern waistcoat vest over crisp pleated linen sleeves (CH_PRIMARY)
-  g.octagonalShellBand(13, 8, 5, 18, 7, 5, 2, CH_PRIMARY, SHADE_BASE);
-  g.box(3, 8, 6, 6, 17, 10, CH_PRIMARY, SHADE_LIGHT);
-  g.box(20, 8, 6, 23, 17, 10, CH_PRIMARY, SHADE_LIGHT);
-  // Rolled shirt cuffs at elbow
-  g.box(3, 7, 6, 6, 8, 10, CH_SECONDARY, SHADE_LIGHT);
-  g.box(20, 7, 6, 23, 8, 10, CH_SECONDARY, SHADE_LIGHT);
-  // Front wrap-around innkeeper half-apron reaching vy = 0 with embroidered hem piping (CH_SECONDARY)
-  g.octagonalShellBand(13, 8, 6, 8, 7, 5, 1, CH_SECONDARY, SHADE_DARK);
-  g.box(8, 1, 12, 18, 7, 13, CH_SECONDARY, SHADE_BASE);
-  g.box(8, 0, 12, 18, 1, 13, CH_SECONDARY, SHADE_LIGHT);
-  g.box(10, 3, 13, 16, 5, 14, CH_SECONDARY, SHADE_DARK);
-  g.box(8, 0, 5, 18, 18, 11, CH_EMPTY);
-  // Brass waistcoat buttons & draped brass pocket-watch chain (CH_FIXED)
-  for (const by of [10, 13, 16]) {
-    g.setFixed(13, by, 13, HW_AGED_BRASS);
+  const g = new GarmentMicroVoxelGrid(22, 20, 15, 0.025);
+  // 1-voxel thin front wrap-around innkeeper half-apron (`sculptPleatedDrapeCurtain`, `y = 0..8`)
+  g.sculptPleatedDrapeCurtain({
+    cx: 11,
+    y0: 0,
+    y1: 8,
+    topHalfW: 5,
+    bottomHalfW: 6,
+    topZ: 11,
+    flareSteps: 1,
+    dirZ: 1,
+  });
+  // Tailored tavern waistcoat vest (`y = 7..17`) over crisp rolled linen sleeves
+  g.octagonalShellBand(11, 7, 7, 8, 6, 4, 0, CH_SECONDARY, SHADE_DARK);
+  g.octagonalShellBand(11, 7, 9, 14, 6, 4, 0, CH_PRIMARY, SHADE_BASE);
+  g.octagonalShellBand(11, 7, 15, 16, 6, 4, 0, CH_PRIMARY, SHADE_DARK);
+  g.octagonalShellBand(11, 7, 17, 18, 4, 3, 1, CH_SECONDARY, SHADE_HIGHLIGHT);
+  g.box(10, 17, 9, 12, 18, 12, CH_EMPTY);
+  g.box(3, 9, 5, 5, 16, 9, CH_PRIMARY, SHADE_HIGHLIGHT);
+  g.box(17, 9, 5, 19, 16, 9, CH_PRIMARY, SHADE_HIGHLIGHT);
+  g.box(3, 8, 5, 5, 8, 9, CH_SECONDARY, SHADE_LIGHT);
+  g.box(17, 8, 5, 19, 8, 9, CH_SECONDARY, SHADE_LIGHT);
+  // Brass waistcoat buttons & draped golden pocket-watch chain
+  for (const by of [10, 13, 15]) {
+    g.attachFixedZ(11, by, 12, HW_AGED_BRASS, true);
   }
-  g.box(14, 9, 13, 16, 10, 13, CH_FIXED, HW_ROYAL_GOLD);
+  g.box(12, 10, 11, 14, 10, 12, CH_FIXED, HW_ROYAL_GOLD);
   return g;
 }
 
 /* ============================================================================
- * 4. lower_outfit (+2)
+ * 4. lower_outfit (+2, 0.025-0.026m)
  * ========================================================================== */
 
 function sculptBuckledKneeRidingBreeches() {
-  const g = new GarmentMicroVoxelGrid(20, 26, 16, 0.03);
-  // Belted pelvic yoke & pleated wool breeches (CH_PRIMARY + CH_SECONDARY)
-  g.octagonalShellBand(10, 8, 18, 22, 7, 5, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalShellBand(10, 8, 22, 24, 7, 5, 2, CH_SECONDARY, SHADE_DARK);
-  for (const lx of [6, 14]) {
-    g.octagonalShellBand(lx, 8, 3, 18, 3, 4, 1, CH_PRIMARY, SHADE_BASE);
-    // Vertical front pleat highlight & inner saddle-leather knee guard
-    g.box(lx, 8, 12, lx, 17, 12, CH_PRIMARY, SHADE_LIGHT);
-    const innerX = lx < 10 ? lx + 2 : lx - 2;
-    g.box(innerX, 4, 6, innerX, 10, 10, CH_SECONDARY, SHADE_DARK);
-    // Cuffed lower knee band with twin aged-brass side buckles (CH_FIXED)
-    g.octagonalShellBand(lx, 8, 0, 3, 3, 3, 1, CH_SECONDARY, SHADE_BASE);
-    const outerX = lx < 10 ? lx - 3 : lx + 3;
-    g.setFixed(outerX, 1, 8, HW_AGED_BRASS);
-    g.setFixed(outerX, 3, 8, HW_AGED_BRASS);
+  const g = new GarmentMicroVoxelGrid(18, 22, 14, 0.026);
+  for (const lx of [5, 12]) {
+    g.octagonalShellBand(lx, 7, 0, 1, 3, 3, 1, CH_SECONDARY, SHADE_BASE);
+    g.octagonalShellBand(lx, 7, 2, 15, 3, 3, 0, CH_PRIMARY, SHADE_BASE);
+    g.box(lx, 6, 10, lx, 15, 10, CH_PRIMARY, SHADE_HIGHLIGHT);
+    const innerX = lx < 9 ? lx + 2 : lx - 2;
+    g.box(innerX, 4, 5, innerX, 10, 9, CH_SECONDARY, SHADE_DEEP);
+    const outerX = lx < 9 ? lx - 3 : lx + 3;
+    g.attachFixedZ(outerX, 1, 7, HW_AGED_BRASS, true);
+    g.attachFixedZ(outerX, 2, 7, HW_AGED_BRASS, true);
   }
-  g.buckleClaspZ(10, 22, 13, 1, HW_AGED_BRASS, HW_ROYAL_GOLD);
+  g.octagonalShellBand(9, 7, 16, 19, 6, 4, 0, CH_PRIMARY, SHADE_DARK);
+  g.octagonalShellBand(9, 7, 20, 20, 6, 4, 1, CH_SECONDARY, SHADE_DARK);
+  g.buckleClaspZ(9, 19, 11, 1, HW_AGED_BRASS, HW_ROYAL_GOLD);
   return g;
 }
 
 function sculptWrappedPutteeArtisanTrousers() {
-  const g = new GarmentMicroVoxelGrid(22, 26, 16, 0.03);
-  // Sturdy canvas waist yoke & tool-pocket thigh legs (CH_PRIMARY)
-  g.octagonalShellBand(11, 8, 18, 23, 7, 5, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalShellBand(11, 8, 23, 24, 7, 5, 2, CH_SECONDARY, SHADE_DARK);
-  for (const lx of [6, 16]) {
-    g.octagonalShellBand(lx, 8, 8, 18, 3, 4, 1, CH_PRIMARY, SHADE_BASE);
-    // Cargo utility pocket with contrast flap on outer thigh
-    const outerX = lx < 11 ? lx - 4 : lx + 4;
-    g.box(outerX, 11, 6, outerX, 15, 10, CH_PRIMARY, SHADE_DARK);
-    g.box(outerX, 15, 6, outerX, 16, 10, CH_SECONDARY, SHADE_LIGHT);
-    g.setFixed(outerX, 14, 8, HW_AGED_BRASS);
-    // Criss-crossed spiral puttee leg wraps from ankle to mid-shin (vy = 0..8)
-    for (let vy = 0; vy < 8; vy += 1) {
-      const ch = (vy & 1) === 0 ? CH_SECONDARY : CH_PRIMARY;
-      const sh = (vy & 1) === 0 ? SHADE_LIGHT : SHADE_DARK;
-      g.octagonalShellBand(lx, 8, vy, vy, 3, 3, 1, ch, sh);
-    }
+  const g = new GarmentMicroVoxelGrid(20, 19, 14, 0.026);
+  for (const lx of [5, 14]) {
+    // Criss-crossed puttee leg wraps (`y = 0..4`) + canvas thigh (`y = 5..12`)
+    g.octagonalShellBand(lx, 7, 0, 1, 3, 3, 1, CH_SECONDARY, SHADE_LIGHT);
+    g.octagonalShellBand(lx, 7, 2, 4, 3, 3, 0, CH_SECONDARY, SHADE_BASE);
+    g.octagonalShellBand(lx, 7, 5, 12, 3, 3, 0, CH_PRIMARY, SHADE_BASE);
+    const outerX = lx < 10 ? lx - 3 : lx + 3;
+    g.box(outerX, 8, 5, outerX, 11, 9, CH_PRIMARY, SHADE_DEEP);
+    g.box(outerX, 11, 5, outerX, 11, 9, CH_SECONDARY, SHADE_HIGHLIGHT);
+    g.setFixed(outerX, 10, 7, HW_AGED_BRASS);
   }
-  // Dark-iron tool D-ring on front belt
-  g.box(8, 22, 13, 9, 24, 13, CH_FIXED, HW_DARK_IRON);
-  g.box(11, 23, 13, 13, 24, 13, CH_FIXED, HW_AGED_BRASS);
+  g.octagonalShellBand(10, 7, 13, 16, 7, 4, 0, CH_PRIMARY, SHADE_DARK);
+  g.octagonalShellBand(10, 7, 17, 17, 7, 4, 1, CH_SECONDARY, SHADE_DARK);
+  g.box(7, 16, 11, 8, 17, 11, CH_FIXED, HW_DARK_IRON);
+  g.box(10, 16, 11, 12, 17, 11, CH_FIXED, HW_AGED_BRASS);
   return g;
 }
 
 /* ============================================================================
- * 5. footwear_shoes (+2)
+ * 5. footwear_shoes (+2, 0.022-0.023m)
  * ========================================================================== */
 
 function sculptCrossStrappedCalfskinBoots() {
-  const g = new GarmentMicroVoxelGrid(20, 20, 18, 0.025);
-  for (const bx of [5, 15]) {
-    // Dark-iron lugged trekking sole & heel grounded on vy = 0 (CH_FIXED)
-    g.box(bx - 2, 0, 4, bx + 2, 1, 8, CH_FIXED, HW_DARK_IRON);
-    g.box(bx - 2, 0, 9, bx + 2, 0, 14, CH_FIXED, HW_DARK_IRON);
-    // Supple calfskin toe cap & rising boot shaft (CH_PRIMARY)
-    g.box(bx - 2, 1, 4, bx + 2, 4, 14, CH_PRIMARY, SHADE_DARK);
-    g.octagonalShellBand(bx, 7, 4, 16, 3, 3, 1, CH_PRIMARY, SHADE_BASE);
-    // Embroidered top cuff trim & three horizontal cross-over leather straps (CH_SECONDARY)
-    g.octagonalShellBand(bx, 7, 16, 17, 3, 3, 1, CH_SECONDARY, SHADE_LIGHT);
+  const g = new GarmentMicroVoxelGrid(18, 18, 16, 0.023);
+  for (const bx of [5, 13]) {
+    g.box(bx - 2, 0, 3, bx + 2, 1, 7, CH_FIXED, HW_DARK_IRON);
+    g.box(bx - 2, 0, 8, bx + 2, 0, 13, CH_FIXED, HW_DARK_IRON);
+    g.box(bx - 2, 1, 3, bx + 2, 3, 13, CH_PRIMARY, SHADE_DARK);
+    g.octagonalShellBand(bx, 6, 4, 14, 2, 3, 0, CH_PRIMARY, SHADE_BASE);
+    g.octagonalShellBand(bx, 6, 15, 16, 3, 3, 1, CH_SECONDARY, SHADE_HIGHLIGHT);
     for (const sy of [5, 9, 13]) {
-      g.box(bx - 3, sy, 6, bx + 3, sy, 9, CH_SECONDARY, SHADE_DARK);
+      g.box(bx - 2, sy, 5, bx + 2, sy, 8, CH_SECONDARY, SHADE_DEEP);
     }
-    g.box(bx - 1, 3, 6, bx + 1, 17, 8, CH_EMPTY);
-    // Three brass strap buckles along outer boot shaft (CH_FIXED)
-    const outerX = bx < 10 ? bx - 3 : bx + 3;
+    const outerX = bx < 9 ? bx - 3 : bx + 3;
     for (const sy of [5, 9, 13]) {
-      g.setFixed(outerX, sy, 8, HW_AGED_BRASS);
+      g.attachFixedZ(outerX, sy, 7, HW_AGED_BRASS, true);
     }
   }
   return g;
 }
 
 function sculptCuffedBrassBuckleTownShoes() {
-  const g = new GarmentMicroVoxelGrid(20, 14, 18, 0.024);
-  for (const bx of [5, 15]) {
-    // Grounded leather heel & sole (CH_FIXED)
-    g.box(bx - 2, 0, 4, bx + 2, 1, 7, CH_FIXED, HW_SADDLE_FIXED);
-    g.box(bx - 2, 0, 8, bx + 2, 0, 14, CH_FIXED, HW_SADDLE_FIXED);
-    // Polished low-cut town shoe vamp & quarter (CH_PRIMARY)
-    g.box(bx - 2, 1, 4, bx + 2, 4, 14, CH_PRIMARY, SHADE_BASE);
-    g.box(bx - 1, 4, 10, bx + 1, 5, 13, CH_PRIMARY, SHADE_LIGHT);
-    // Turned-down suede ankle cuff & high scalloped shoe tongue (CH_SECONDARY)
-    g.octagonalShellBand(bx, 7, 4, 8, 3, 3, 1, CH_SECONDARY, SHADE_LIGHT);
-    g.box(bx - 1, 6, 10, bx + 1, 10, 11, CH_SECONDARY, SHADE_BASE);
-    g.box(bx - 1, 3, 6, bx + 1, 8, 8, CH_EMPTY);
-    // Prominent square aged-brass instep buckle on front vamp (CH_FIXED)
-    g.box(bx - 2, 4, 10, bx + 2, 6, 11, CH_FIXED, HW_AGED_BRASS);
-    g.setFixed(bx, 5, 11, HW_DARK_IRON);
+  const g = new GarmentMicroVoxelGrid(18, 12, 16, 0.022);
+  for (const bx of [5, 13]) {
+    g.box(bx - 2, 0, 3, bx + 2, 1, 6, CH_FIXED, HW_SADDLE_FIXED);
+    g.box(bx - 2, 0, 7, bx + 2, 0, 13, CH_FIXED, HW_SADDLE_FIXED);
+    g.box(bx - 2, 1, 3, bx + 2, 3, 13, CH_PRIMARY, SHADE_BASE);
+    g.box(bx - 1, 3, 9, bx + 1, 4, 12, CH_PRIMARY, SHADE_HIGHLIGHT);
+    g.octagonalShellBand(bx, 6, 4, 6, 3, 3, 0, CH_SECONDARY, SHADE_LIGHT);
+    g.octagonalShellBand(bx, 6, 7, 7, 3, 3, 1, CH_SECONDARY, SHADE_DARK);
+    g.box(bx - 1, 5, 9, bx + 1, 9, 10, CH_SECONDARY, SHADE_BASE);
+    g.box(bx - 2, 4, 9, bx + 2, 5, 10, CH_FIXED, HW_AGED_BRASS);
+    g.setFixed(bx, 5, 10, HW_DARK_IRON);
   }
   return g;
 }
 
 /* ============================================================================
- * 6. cloak_backpiece (+2)
+ * 6. cloak_backpiece (+2, 0.025-0.026m)
  * ========================================================================== */
 
 function sculptClaspedWoolShoulderCapelet() {
-  const g = new GarmentMicroVoxelGrid(24, 24, 16, 0.032);
-  // Warm rolled wool collar & shoulder yoke (vy = 17..22)
-  g.octagonalShellBand(12, 8, 19, 22, 6, 5, 2, CH_SECONDARY, SHADE_BASE);
-  g.box(9, 19, 9, 15, 22, 14, CH_EMPTY);
-  g.octagonalShellBand(12, 7, 14, 19, 9, 6, 2, CH_PRIMARY, SHADE_BASE);
-  g.box(8, 14, 8, 16, 19, 14, CH_EMPTY);
-  // Pleated half-length rain-shedding back capelet reaching vy = 0 with embroidered border
-  for (let vy = 1; vy <= 14; vy += 1) {
-    const flare = Math.round((14 - vy) * 0.16);
-    const zB = Math.max(2, 4 - Math.round((14 - vy) * 0.12));
-    for (let vx = Math.max(2, 4 - flare); vx <= Math.min(21, 20 + flare); vx += 1) {
-      const pleatShade = ((vx + vy) & 3) === 0 ? SHADE_DARK : SHADE_BASE;
-      g.box(vx, vy, zB, vx, vy, zB + 1, CH_PRIMARY, pleatShade);
-    }
-  }
-  g.box(2, 0, 2, 21, 1, 4, CH_SECONDARY, SHADE_LIGHT);
-  // Twin embossed silver-and-brass chest medallions & throat chain (CH_FIXED)
-  g.box(7, 18, 12, 9, 20, 13, CH_FIXED, HW_STERLING_SILVER);
-  g.box(15, 18, 12, 17, 20, 13, CH_FIXED, HW_STERLING_SILVER);
-  g.box(10, 18, 12, 14, 18, 13, CH_FIXED, HW_AGED_BRASS);
+  const g = new GarmentMicroVoxelGrid(20, 20, 14, 0.025);
+  // 1-voxel thin pleated rain-shedding back capelet (`y = 0..14`, `thickness: 1`)
+  g.sculptPleatedDrapeCurtain({
+    cx: 10,
+    y0: 0,
+    y1: 14,
+    topHalfW: 5,
+    bottomHalfW: 8,
+    topZ: 6,
+    flareSteps: 2,
+    dirZ: -1,
+  });
+  // Rolled wool shoulder yoke & open collar (`y = 13..18`)
+  g.octagonalShellBand(10, 7, 13, 15, 6, 4, 0, CH_PRIMARY, SHADE_LIGHT);
+  g.octagonalShellBand(10, 7, 16, 18, 4, 3, 1, CH_SECONDARY, SHADE_BASE);
+  g.box(8, 16, 9, 12, 18, 12, CH_EMPTY);
+  // Twin embossed silver medallions & brass throat chain
+  g.box(6, 15, 10, 7, 16, 11, CH_FIXED, HW_STERLING_SILVER);
+  g.box(13, 15, 10, 14, 16, 11, CH_FIXED, HW_STERLING_SILVER);
+  g.box(8, 15, 11, 12, 15, 11, CH_FIXED, HW_AGED_BRASS);
   return g;
 }
 
 function sculptBedrollLanternRangerPackCape() {
-  const g = new GarmentMicroVoxelGrid(26, 30, 18, 0.035);
-  // Hooded ranger collar & shoulder harness straps (CH_SECONDARY)
-  g.octagonalShellBand(13, 9, 24, 28, 6, 5, 2, CH_SECONDARY, SHADE_DARK);
-  g.box(10, 24, 10, 16, 28, 15, CH_EMPTY);
-  // Full-length weathered trail cloak reaching vy = 0 with pleated folds (CH_PRIMARY)
-  for (let vy = 0; vy <= 24; vy += 1) {
-    const flare = Math.round((24 - vy) * 0.14);
-    const zB = Math.max(3, 6 - Math.round((24 - vy) * 0.1));
-    const shade = ((vy >> 2) & 1) === 0 ? SHADE_BASE : SHADE_DARK;
-    g.box(Math.max(2, 5 - flare), vy, zB, Math.min(23, 21 + flare), vy, zB + 1, CH_PRIMARY, shade);
-  }
-  g.box(2, 0, 3, 23, 1, 5, CH_SECONDARY, SHADE_LIGHT);
-  // Strapped wool bedroll cylinder (stepped octagonal prism) across upper back (CH_SECONDARY + CH_FIXED)
-  g.box(5, 20, 2, 21, 24, 5, CH_SECONDARY, SHADE_LIGHT);
-  g.box(8, 20, 1, 9, 24, 5, CH_FIXED, HW_SADDLE_FIXED);
-  g.box(17, 20, 1, 18, 24, 5, CH_FIXED, HW_SADDLE_FIXED);
-  // Hanging brass-and-amber-glass hooded wind lantern on left pack hook (CH_FIXED)
-  g.box(3, 14, 2, 6, 15, 5, CH_FIXED, HW_DARK_IRON);
-  g.box(4, 15, 3, 5, 18, 4, CH_FIXED, HW_AMBER_LANTERN);
-  g.box(3, 18, 2, 6, 20, 5, CH_FIXED, HW_AGED_BRASS);
+  const g = new GarmentMicroVoxelGrid(22, 24, 15, 0.026);
+  // 1-voxel thin full-length weathered trail cloak (`y = 0..18`, `thickness: 1`)
+  g.sculptPleatedDrapeCurtain({
+    cx: 11,
+    y0: 0,
+    y1: 18,
+    topHalfW: 5,
+    bottomHalfW: 8,
+    topZ: 7,
+    flareSteps: 2,
+    dirZ: -1,
+  });
+  // Hooded ranger collar (`y = 17..22`)
+  g.octagonalShellBand(11, 8, 17, 19, 6, 4, 0, CH_SECONDARY, SHADE_DARK);
+  g.octagonalShellBand(11, 8, 20, 22, 5, 3, 1, CH_SECONDARY, SHADE_BASE);
+  g.box(9, 20, 10, 13, 22, 13, CH_EMPTY);
+  // Strapped wool bedroll bundle across upper back (`y = 15..18, z = 3..6`)
+  g.box(5, 15, 3, 17, 18, 6, CH_SECONDARY, SHADE_HIGHLIGHT);
+  g.box(7, 15, 2, 8, 18, 6, CH_FIXED, HW_SADDLE_FIXED);
+  g.box(14, 15, 2, 15, 18, 6, CH_FIXED, HW_SADDLE_FIXED);
+  // Hanging brass-and-amber-glass hooded wind lantern on left pack hook
+  g.box(3, 10, 4, 5, 11, 6, CH_FIXED, HW_DARK_IRON);
+  g.box(4, 11, 5, 4, 13, 5, CH_FIXED, HW_AMBER_LANTERN);
+  g.box(3, 14, 4, 5, 15, 6, CH_FIXED, HW_AGED_BRASS);
   return g;
 }
 
 /* ============================================================================
- * 7. waist_ornament (+2)
+ * 7. waist_ornament (+2, 0.022m)
  * ========================================================================== */
 
 function sculptAlchemistVialScrollUtilityBelt() {
-  const g = new GarmentMicroVoxelGrid(22, 14, 16, 0.025);
-  // Double-strapped adventurer leather utility belt & stitched pouch (CH_PRIMARY + CH_SECONDARY)
-  g.octagonalShellBand(11, 8, 8, 12, 8, 6, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalShellBand(11, 8, 9, 10, 8, 6, 1, CH_SECONDARY, SHADE_DARK);
-  // Diagonal leather scroll tube case slung on right hip reaching vy = 0 with parchment & brass caps
+  const g = new GarmentMicroVoxelGrid(20, 15, 16, 0.022);
+  g.octagonalShellBand(10, 8, 8, 12, 6, 5, 2, CH_PRIMARY, SHADE_BASE);
+  g.octagonalShellBand(10, 8, 9, 10, 6, 5, 1, CH_SECONDARY, SHADE_DARK);
+  // Diagonal leather scroll case slung on right hip reaching y = 0 with parchment & brass end-cap
   for (let s = 0; s < 7; s += 1) {
-    g.box(17, s, 5 + s, 19, s + 2, 7 + s, CH_SECONDARY, SHADE_LIGHT);
+    g.box(15, s, 5 + (s >> 1), 17, s + 2, 7 + (s >> 1), CH_SECONDARY, SHADE_LIGHT);
   }
-  g.box(17, 0, 5, 19, 1, 7, CH_FIXED, HW_AGED_BRASS);
-  g.box(17, 7, 11, 19, 8, 13, CH_FIXED, HW_PARCHMENT_SCROLL);
-  // Left-front rack of emerald & ruby glass alchemist potion vials + center iron buckle (CH_FIXED)
-  g.box(4, 3, 12, 5, 7, 13, CH_FIXED, HW_EMERALD_VIAL);
-  g.box(7, 3, 13, 8, 7, 14, CH_FIXED, HW_RUBY_VIAL);
-  g.box(4, 7, 12, 5, 8, 13, CH_FIXED, HW_AGED_BRASS);
-  g.box(7, 7, 13, 8, 8, 14, CH_FIXED, HW_AGED_BRASS);
-  g.buckleClaspZ(11, 8, 14, 1, HW_AGED_BRASS, HW_DARK_IRON);
+  g.box(15, 0, 5, 17, 1, 7, CH_FIXED, HW_AGED_BRASS);
+  g.box(15, 8, 8, 17, 9, 10, CH_FIXED, HW_PARCHMENT_SCROLL);
+  // Left-front rack of emerald & ruby glass potion vials + center iron buckle
+  g.box(5, 4, 12, 5, 7, 13, CH_FIXED, HW_EMERALD_VIAL);
+  g.box(7, 4, 12, 7, 7, 13, CH_FIXED, HW_RUBY_VIAL);
+  g.setFixed(5, 8, 13, HW_AGED_BRASS);
+  g.setFixed(7, 8, 13, HW_AGED_BRASS);
+  g.buckleClaspZ(10, 9, 13, 1, HW_AGED_BRASS, HW_DARK_IRON);
   return g;
 }
 
 function sculptEmbossedBuckleBrocadeSash() {
-  const g = new GarmentMicroVoxelGrid(20, 14, 16, 0.025);
-  // Multi-pleated wide brocade waist sash with alternating light/dark fold bands (CH_PRIMARY)
-  g.octagonalShellBand(10, 8, 7, 12, 8, 6, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalShellBand(10, 8, 9, 9, 8, 6, 2, CH_PRIMARY, SHADE_DARK);
-  g.octagonalShellBand(10, 8, 11, 11, 8, 6, 2, CH_PRIMARY, SHADE_LIGHT);
-  // Embroidered top & bottom piping borders + twin draped fringed hip tassels reaching vy = 0 (CH_SECONDARY)
-  g.embroideredPipingRing(10, 8, 7, 8, 6, CH_SECONDARY);
-  g.embroideredPipingRing(10, 8, 12, 8, 6, CH_SECONDARY);
-  for (const tx of [3, 16]) {
-    g.box(tx, 2, 9, tx + 1, 7, 11, CH_PRIMARY, SHADE_DARK);
-    g.box(tx, 0, 9, tx + 1, 2, 11, CH_SECONDARY, SHADE_LIGHT);
-  }
-  // Oversized embossed royal-brass plaque buckle at front center (CH_FIXED)
-  g.box(8, 8, 13, 12, 11, 14, CH_FIXED, HW_ROYAL_GOLD);
-  g.box(9, 9, 14, 11, 10, 14, CH_FIXED, HW_AGED_BRASS);
+  const g = new GarmentMicroVoxelGrid(20, 16, 16, 0.022);
+  // Multi-pleated wide brocade waist sash (`y = 9..14`)
+  g.octagonalShellBand(10, 8, 9, 13, 6, 5, 2, CH_PRIMARY, SHADE_BASE);
+  g.octagonalShellBand(10, 8, 11, 11, 6, 5, 2, CH_PRIMARY, SHADE_DEEP);
+  g.octagonalShellBand(10, 8, 14, 14, 6, 5, 1, CH_PRIMARY, SHADE_HIGHLIGHT);
+  g.embroideredPipingRing(10, 8, 9, 6, 5, CH_SECONDARY);
+  // Twin 1-voxel thin draped fringed hip streamers (`sculptThinMembrane`, `y = 0..9`)
+  g.sculptThinMembrane(
+    { x: 4, y: 9, z: 8 },
+    { x: 3, y: 0, z: 9 },
+    { x: 5, y: 0, z: 10 },
+    {
+      thickness: 1,
+      steps: 14,
+      styleFn: (_u, _v, _w, isEdge, _ix, iy) => ({
+        channel: iy <= 1 || isEdge ? CH_SECONDARY : CH_PRIMARY,
+        shadeOrHex: iy <= 1 ? SHADE_HIGHLIGHT : SHADE_DARK,
+      }),
+    }
+  );
+  g.sculptThinMembrane(
+    { x: 16, y: 9, z: 8 },
+    { x: 15, y: 0, z: 10 },
+    { x: 17, y: 0, z: 9 },
+    {
+      thickness: 1,
+      steps: 14,
+      styleFn: (_u, _v, _w, isEdge, _ix, iy) => ({
+        channel: iy <= 1 || isEdge ? CH_SECONDARY : CH_PRIMARY,
+        shadeOrHex: iy <= 1 ? SHADE_HIGHLIGHT : SHADE_DARK,
+      }),
+    }
+  );
+  // Embossed royal-brass plaque buckle at front center
+  g.box(8, 10, 13, 12, 13, 13, CH_FIXED, HW_ROYAL_GOLD);
+  g.box(9, 11, 13, 11, 12, 14, CH_FIXED, HW_AGED_BRASS);
   return g;
 }
 
@@ -387,7 +440,6 @@ function sculptEmbossedBuckleBrocadeSash() {
  * ========================================================================== */
 
 export const C5_ADVENTURER_GARMENT_SPECS = [
-  // 1. headwear_hat (+2)
   {
     id: 'c5_wrd_head_pleated_linen_traveler_hood',
     name: '褶皱垂领亚麻旅人风帽',
@@ -409,12 +461,7 @@ export const C5_ADVENTURER_GARMENT_SPECS = [
     requiredBones: ['head', 'neck'],
     incompatibleTags: ['full_closed_visor_helm'],
     tags: ['wardrobe', 'headwear_hat', 'adventurer', 'traveler_hood', 'linen', 'c5_expansion'],
-    boundsHalfW: 0.24,
-    boundsHalfD: 0.26,
-    boundsHeight: 0.38,
-    voxelSizeMeters: 0.024,
-    declaredPrimitives: 40,
-    declaredVertices: 1900,
+    voxelSizeMeters: 0.022,
     sculptFn: sculptPleatedLinenTravelerHood,
   },
   {
@@ -438,16 +485,10 @@ export const C5_ADVENTURER_GARMENT_SPECS = [
     requiredBones: ['head', 'neck'],
     incompatibleTags: ['full_closed_visor_helm'],
     tags: ['wardrobe', 'headwear_hat', 'tricorn', 'plumed_hat', 'wayfarer', 'c5_expansion'],
-    boundsHalfW: 0.28,
-    boundsHalfD: 0.3,
-    boundsHeight: 0.34,
-    voxelSizeMeters: 0.025,
-    declaredPrimitives: 42,
-    declaredVertices: 1950,
+    voxelSizeMeters: 0.022,
     sculptFn: sculptPlumedFeltTricornHat,
   },
 
-  // 2. face_accessory (+2)
   {
     id: 'c5_wrd_face_brass_half_rim_scholar_spectacles',
     name: '细链黄铜半框学者眼镜',
@@ -469,12 +510,7 @@ export const C5_ADVENTURER_GARMENT_SPECS = [
     requiredBones: ['head'],
     incompatibleTags: ['full_face_iron_visor'],
     tags: ['wardrobe', 'face_accessory', 'spectacles', 'scholar', 'brass_chain', 'c5_expansion'],
-    boundsHalfW: 0.18,
-    boundsHalfD: 0.16,
-    boundsHeight: 0.16,
     voxelSizeMeters: 0.018,
-    declaredPrimitives: 28,
-    declaredVertices: 1200,
     sculptFn: sculptBrassHalfRimSpectacles,
   },
   {
@@ -498,16 +534,10 @@ export const C5_ADVENTURER_GARMENT_SPECS = [
     requiredBones: ['head', 'neck'],
     incompatibleTags: ['full_face_iron_visor'],
     tags: ['wardrobe', 'face_accessory', 'bandana', 'kerchief', 'adventurer', 'c5_expansion'],
-    boundsHalfW: 0.18,
-    boundsHalfD: 0.18,
-    boundsHeight: 0.26,
-    voxelSizeMeters: 0.02,
-    declaredPrimitives: 34,
-    declaredVertices: 1500,
+    voxelSizeMeters: 0.020,
     sculptFn: sculptEmbroideredDustBandana,
   },
 
-  // 3. upper_outfit (+2)
   {
     id: 'c5_wrd_upper_pauldron_belted_adventurer_doublet',
     name: '叠层皮披肩铜扣冒险短上衣',
@@ -529,12 +559,7 @@ export const C5_ADVENTURER_GARMENT_SPECS = [
     requiredBones: ['spine', 'chest', 'neck', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R'],
     incompatibleTags: ['heavy_plate_cuirass_overcoat'],
     tags: ['wardrobe', 'upper_outfit', 'adventurer', 'doublet', 'leather_pauldron', 'c5_expansion'],
-    boundsHalfW: 0.42,
-    boundsHalfD: 0.27,
-    boundsHeight: 0.66,
-    voxelSizeMeters: 0.03,
-    declaredPrimitives: 68,
-    declaredVertices: 3400,
+    voxelSizeMeters: 0.025,
     sculptFn: sculptPauldronBeltedAdventurerDoublet,
   },
   {
@@ -558,16 +583,10 @@ export const C5_ADVENTURER_GARMENT_SPECS = [
     requiredBones: ['spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R'],
     incompatibleTags: ['heavy_plate_cuirass_overcoat'],
     tags: ['wardrobe', 'upper_outfit', 'innkeeper', 'apron_vest', 'merchant', 'c5_expansion'],
-    boundsHalfW: 0.39,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.62,
-    voxelSizeMeters: 0.03,
-    declaredPrimitives: 58,
-    declaredVertices: 2900,
+    voxelSizeMeters: 0.025,
     sculptFn: sculptInnkeeperEmbroideredApronVest,
   },
 
-  // 4. lower_outfit (+2)
   {
     id: 'c5_wrd_lower_buckled_knee_riding_breeches',
     name: '皮护膝铜扣羊毛骑行马裤',
@@ -589,12 +608,7 @@ export const C5_ADVENTURER_GARMENT_SPECS = [
     requiredBones: ['pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R'],
     incompatibleTags: ['full_plate_greaves_cuisses'],
     tags: ['wardrobe', 'lower_outfit', 'riding_breeches', 'adventurer', 'buckled', 'c5_expansion'],
-    boundsHalfW: 0.3,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.74,
-    voxelSizeMeters: 0.03,
-    declaredPrimitives: 56,
-    declaredVertices: 2900,
+    voxelSizeMeters: 0.026,
     sculptFn: sculptBuckledKneeRidingBreeches,
   },
   {
@@ -618,16 +632,10 @@ export const C5_ADVENTURER_GARMENT_SPECS = [
     requiredBones: ['pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R'],
     incompatibleTags: ['full_plate_greaves_cuisses'],
     tags: ['wardrobe', 'lower_outfit', 'artisan_trousers', 'puttee', 'utility', 'c5_expansion'],
-    boundsHalfW: 0.33,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.75,
-    voxelSizeMeters: 0.03,
-    declaredPrimitives: 62,
-    declaredVertices: 3400,
+    voxelSizeMeters: 0.026,
     sculptFn: sculptWrappedPutteeArtisanTrousers,
   },
 
-  // 5. footwear_shoes (+2)
   {
     id: 'c5_wrd_foot_cross_strapped_calfskin_boots',
     name: '多道绑带扣环小牛皮远行靴',
@@ -649,12 +657,7 @@ export const C5_ADVENTURER_GARMENT_SPECS = [
     requiredBones: ['shin.L', 'shin.R', 'foot.L', 'foot.R'],
     incompatibleTags: ['sabatons_heavy_iron'],
     tags: ['wardrobe', 'footwear_shoes', 'adventurer', 'strapped_boots', 'calfskin', 'c5_expansion'],
-    boundsHalfW: 0.25,
-    boundsHalfD: 0.22,
-    boundsHeight: 0.45,
-    voxelSizeMeters: 0.025,
-    declaredPrimitives: 52,
-    declaredVertices: 2600,
+    voxelSizeMeters: 0.023,
     sculptFn: sculptCrossStrappedCalfskinBoots,
   },
   {
@@ -678,16 +681,10 @@ export const C5_ADVENTURER_GARMENT_SPECS = [
     requiredBones: ['shin.L', 'shin.R', 'foot.L', 'foot.R'],
     incompatibleTags: ['sabatons_heavy_iron'],
     tags: ['wardrobe', 'footwear_shoes', 'town_shoes', 'brass_buckle', 'civilian', 'c5_expansion'],
-    boundsHalfW: 0.24,
-    boundsHalfD: 0.22,
-    boundsHeight: 0.28,
-    voxelSizeMeters: 0.024,
-    declaredPrimitives: 46,
-    declaredVertices: 2300,
+    voxelSizeMeters: 0.022,
     sculptFn: sculptCuffedBrassBuckleTownShoes,
   },
 
-  // 6. cloak_backpiece (+2)
   {
     id: 'c5_wrd_cloak_clasped_wool_shoulder_capelet',
     name: '浮雕胸扣防雨羊毛半身披肩',
@@ -709,12 +706,7 @@ export const C5_ADVENTURER_GARMENT_SPECS = [
     requiredBones: ['neck', 'chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['oversized_expedition_rucksack'],
     tags: ['wardrobe', 'cloak_backpiece', 'capelet', 'wool', 'adventurer', 'c5_expansion'],
-    boundsHalfW: 0.38,
-    boundsHalfD: 0.26,
-    boundsHeight: 0.74,
-    voxelSizeMeters: 0.032,
-    declaredPrimitives: 54,
-    declaredVertices: 2700,
+    voxelSizeMeters: 0.025,
     sculptFn: sculptClaspedWoolShoulderCapelet,
   },
   {
@@ -738,16 +730,10 @@ export const C5_ADVENTURER_GARMENT_SPECS = [
     requiredBones: ['neck', 'chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['court_feather_train_mantle'],
     tags: ['wardrobe', 'cloak_backpiece', 'ranger_pack', 'bedroll', 'lantern', 'c5_expansion'],
-    boundsHalfW: 0.44,
-    boundsHalfD: 0.32,
-    boundsHeight: 1.02,
-    voxelSizeMeters: 0.035,
-    declaredPrimitives: 64,
-    declaredVertices: 3100,
+    voxelSizeMeters: 0.026,
     sculptFn: sculptBedrollLanternRangerPackCape,
   },
 
-  // 7. waist_ornament (+2)
   {
     id: 'c5_wrd_waist_alchemist_vial_scroll_utility_belt',
     name: '斜挂药剂瓶与卷轴筒冒险腰带',
@@ -769,12 +755,7 @@ export const C5_ADVENTURER_GARMENT_SPECS = [
     requiredBones: ['pelvis', 'spine'],
     incompatibleTags: ['bulky_siege_ammo_bandolier'],
     tags: ['wardrobe', 'waist_ornament', 'utility_belt', 'potion_vials', 'scroll_case', 'c5_expansion'],
-    boundsHalfW: 0.27,
-    boundsHalfD: 0.2,
-    boundsHeight: 0.35,
-    voxelSizeMeters: 0.025,
-    declaredPrimitives: 44,
-    declaredVertices: 2100,
+    voxelSizeMeters: 0.022,
     sculptFn: sculptAlchemistVialScrollUtilityBelt,
   },
   {
@@ -798,12 +779,7 @@ export const C5_ADVENTURER_GARMENT_SPECS = [
     requiredBones: ['pelvis', 'spine'],
     incompatibleTags: ['bulky_siege_ammo_bandolier'],
     tags: ['wardrobe', 'waist_ornament', 'brocade_sash', 'embossed_buckle', 'festive', 'c5_expansion'],
-    boundsHalfW: 0.25,
-    boundsHalfD: 0.2,
-    boundsHeight: 0.35,
-    voxelSizeMeters: 0.025,
-    declaredPrimitives: 42,
-    declaredVertices: 2350,
+    voxelSizeMeters: 0.022,
     sculptFn: sculptEmbossedBuckleBrocadeSash,
   },
 ];

@@ -1,6 +1,6 @@
 /**
  * @file tests/packs/cultures/mistfen_spore_alchemists_market.test.js
- * Unit and contract verification suite for Track C C4-08:
+ * Unit and contract verification suite for Track C C4-08 (Resculpt Wave R2-10h1):
  * `pack_c4_culture_mistfen_spore_alchemists_market` (Mistfen Floating Bamboo Herb Bazaar,
  * Hanging-Gourd Elixir Apothecarion, Poled Bamboo Raft & Bioluminescent Spore-Toad pack).
  *
@@ -215,6 +215,7 @@ test('2. Source hygiene & 4-level relative import isolation: auditPackJsSource s
   const allowedResolvedTargets = new Set([
     path.join(REPO_ROOT, 'src/registry/PolymorphicBaseClasses.js'),
     path.join(REPO_ROOT, 'src/contracts/validators.js'),
+    path.join(REPO_ROOT, 'src/core/VoxelCraftKernel.js'),
   ]);
 
   for (const absFile of jsFiles) {
@@ -259,15 +260,15 @@ test('2. Source hygiene & 4-level relative import isolation: auditPackJsSource s
 test('3. Polymorphic mechanics: L_wing bazaar, 52 GP/wk leasable apothecarion (0 affinity leak), furnishings, garments, weapons, dishes, raft & frost-weak spore toad', () => {
   const byId = new Map(pack.entries.map((e) => [e.id, e]));
 
-  // 1) Floating Bamboo Herb Bazaar (L_wing, -2.4m, doorClearWidthM >= 1.35)
+  // 1) Floating Bamboo Herb Bazaar (L_wing, -2.4m, doorClearWidthM >= 1.6)
   const bazaar = byId.get('c4_mf_bld_floating_bamboo_herb_bazaar');
   assert.equal(bazaar.allowSubmergedBelowZero, true);
   assert.equal(bazaar.bounds.min.y, -2.4);
-  assert.ok(bazaar.buildingMeta.doorClearWidthM >= 1.35);
+  assert.ok(bazaar.buildingMeta.doorClearWidthM >= 1.6);
   const bazaarPortal = bazaar.buildingMeta.portals[0];
   for (const col of bazaar.colliders) {
     assert.equal(
-      pointInsideAabb({ x: bazaarPortal.center.x, y: 1.0, z: bazaarPortal.center.z - 0.125 }, col.bounds),
+      pointInsideAabb({ x: bazaarPortal.center.x, y: 1.0, z: bazaarPortal.center.z - 0.06 }, col.bounds),
       false
     );
   }
@@ -276,11 +277,11 @@ test('3. Polymorphic mechanics: L_wing bazaar, 52 GP/wk leasable apothecarion (0
   assert.equal(bazaarInst.massingTopology, 'L_wing');
   assert.ok(bazaarInst.computeMassingSubVolumes(11).subVolumeCount >= 2);
 
-  // 2) Leasable Hanging-Gourd Elixir Apothecarion (-2.2m, doorClearWidthM >= 1.3, 52 GP/wk, 0 raw affinity leak)
+  // 2) Leasable Hanging-Gourd Elixir Apothecarion (-2.2m, doorClearWidthM >= 1.6, 52 GP/wk, 0 raw affinity leak)
   const apoth = byId.get('c4_mf_prem_alembic_elixir_apothecarion');
   assert.equal(apoth.allowSubmergedBelowZero, true);
   assert.equal(apoth.bounds.min.y, -2.2);
-  assert.ok(apoth.buildingMeta.doorClearWidthM >= 1.3);
+  assert.ok(apoth.buildingMeta.doorClearWidthM >= 1.6);
   const apothSocketRoles = new Set(apoth.interactionSockets.map((s) => s.socketRole));
   assert.equal(apothSocketRoles.has('premises_lease_plaque'), true);
 
@@ -460,7 +461,7 @@ test('4. WorldContentRegistry multi-base-class registration dispatches all 12 en
   assert.equal(counts.isekaiMonsterEcologies, 1);
 });
 
-test('5. buildVisual(ctx), 6-neighborhood BFS zero-floating-voxel verification, cutaway roof, and zero-leak dispose()', async () => {
+test('5. buildVisual(ctx), V2 VoxelCraftKernel baked AO, 6-neighborhood zero-floating BFS, cutaway roof, and zero-leak dispose()', async () => {
   const rootScope = new ResourceScope('test_mistfen_market_scope', { sessionId: 'sess_c4_08' });
 
   for (let i = 0; i < pack.entries.length; i += 1) {
@@ -473,23 +474,36 @@ test('5. buildVisual(ctx), 6-neighborhood BFS zero-floating-voxel verification, 
     });
 
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(handle.stats.hasBakedAO, true);
     assert.ok(handle.object3D && handle.object3D.isObject3D === true);
+    assert.equal(handle.object3D.craftTier, 'v2_sculpted');
 
     const audit = handle.object3D.userData.voxelAudit;
     assert.equal(audit.floatingVoxelCount, 0, `${entry.id} has floating voxels`);
     assert.equal(audit.zeroFloatingVoxelsVerified, true);
+    assert.equal(audit.hasBakedAO, true);
     assert.ok(
       audit.mergedPrimitiveCount <= entry.budget.declaredPrimitives &&
         audit.mergedPrimitiveCount <= entry.budget.maxPrimitives
     );
     assert.ok(
       audit.vertexCount <= entry.budget.declaredVertices &&
-        audit.vertexCount <= entry.budget.maxVertices
+        audit.vertexCount <= entry.budget.maxVertices,
+      `${entry.id} vertexCount=${audit.vertexCount} exceeds declared=${entry.budget.declaredVertices} / max=${entry.budget.maxVertices}`
     );
     assert.ok(
       audit.drawCallCount <= entry.budget.declaredDrawCalls &&
         audit.drawCallCount <= entry.budget.maxDrawCalls
     );
+
+    if (entry.category === 'dish_tableware') {
+      assert.equal(audit.drawCallCount, 1);
+      assert.ok(audit.vertexCount >= 420 && audit.vertexCount <= 2200);
+    }
+    if (entry.category === 'creature') {
+      assert.ok(audit.vertexCount >= 1600 && audit.vertexCount <= 6800);
+    }
 
     let minY = Infinity;
     for (const mesh of handle.object3D.children) {

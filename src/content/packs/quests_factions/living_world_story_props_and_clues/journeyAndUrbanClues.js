@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/quests_factions/living_world_story_props_and_clues/journeyAndUrbanClues.js
- * 18 Fine Micro-Voxel (0.022m - 0.032m) Living-World Story Props & Multi-Branch Clues:
+ * 18 V2 Sculpted Ultra-Fine Micro-Voxel (0.010m - 0.018m) Living-World Story Props & Clues:
  * - Group 1 (9): Journey Home Letters, Merchant Banners & Missing-Caravan Mysteries (`fam_c11_journey_letters`)
  * - Group 2 (9): Urban Cold Cases, Secret-Passage Keys & Subterranean Undercurrents (`fam_c11_urban_cases`)
  *
@@ -15,6 +15,7 @@ import {
   stampParchmentAndWaxSeal,
   stampToothedKey,
   stampBoundWoodenBox,
+  stampLeatherCodex,
   createLivingStoryClueDescriptor,
 } from './storyPropVoxelEngine.js';
 
@@ -23,108 +24,174 @@ import {
  * ========================================================================== */
 
 function sculptUnbrokenWaxHomeLetter(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 17, 13, pal, 101);
-  // Bundled oilcloth mail pouch + folded cream envelope sealed with unbroken crimson wax crest
-  vol.box(3, 1, 4, 8, 2, 11, pal.pineLight);
-  stampParchmentAndWaxSeal(vol, 7, 1, 4, 15, 11, pal);
-  vol.box(10, 3, 7, 12, 3, 8, pal.waxCrimson);
-  vol.set(11, 3, 7, pal.brassBright);
-  vol.set(5, 3, 6, pal.herbEmerald);
+  stampClueBaseMat(vol, 2, 2, 29, 23, pal, 101);
+  // Folded oiled-canvas courier satchel pouch on left with brass buckle strap & reed-mud splatters
+  vol.box(4, 2, 5, 13, 4, 19, pal.pineLight);
+  vol.box(5, 5, 6, 12, 5, 18, pal.oakMid);
+  vol.box(8, 2, 5, 9, 5, 19, pal.walnutDark);
+  vol.box(8, 4, 19, 9, 5, 19, pal.brassBright);
+  vol.box(5, 3, 18, 7, 3, 19, pal.mudStain);
+  vol.set(6, 5, 8, pal.herbEmerald);
+  // Thick cream homeward envelope resting diagonally across satchel edge with unbroken 3D wax crest
+  stampParchmentAndWaxSeal(vol, 11, 2, 6, 26, 19, pal, { sealX: 19, sealZ: 12 });
+  // Envelope diagonal flap crease lines & reed-ash mud spots at corner
+  vol.line6(12, 3, 7, 19, 3, 12, pal.vellumAged);
+  vol.line6(25, 3, 7, 19, 3, 12, pal.vellumAged);
+  vol.box(23, 3, 16, 25, 3, 18, pal.mudStain);
+  vol.set(14, 3, 17, pal.silverAntique);
 }
 
 function sculptMudTornGreysailBanner(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 19, 13, pal, 102);
-  // Splintered oak lance shaft lying diagonally + torn slate-blue Greysail pennant caked in mud
-  vol.box(3, 1, 4, 18, 2, 5, pal.oakMid);
-  vol.set(18, 2, 5, pal.brassBright);
-  vol.box(5, 1, 6, 16, 2, 11, (vx, _y, vz) => {
-    if (vx >= 13 && vz >= 9) return 0; // jagged tear
-    if ((vx + vz) % 4 === 0) return pal.mudStain;
-    if (vz === 8) return pal.petalGold;
+  stampClueBaseMat(vol, 2, 2, 33, 23, pal, 102);
+  // Splintered oak caravan banner pole with brass ferrule & iron mounting collars
+  vol.box(4, 2, 5, 29, 3, 7, (vx) => (vx === 10 || vx === 20 ? pal.ironDark : pal.oakMid));
+  vol.box(29, 2, 5, 31, 3, 7, pal.brassBright);
+  vol.set(4, 3, 5, pal.pineLight);
+  vol.set(3, 2, 6, pal.pineLight);
+  // Draped undulating 3D slate-blue Greysail triangular pennant with jagged battle tears & mud hem
+  vol.box(7, 2, 8, 27, 3, 19, (vx, vy, vz) => {
+    const maxZ = 20 - Math.floor((vx - 7) * 0.45);
+    if (vz > maxZ) return 0;
+    if ((vx >= 21 && vz >= 13) || (vx === 17 && vz >= 15)) return 0; // jagged blade tear
+    if (vy === 3 && ((vx - 7) % 5 !== 0) && vz > 9) return 0; // cloth fold ridges
+    if (vz >= maxZ - 1 || (vx <= 11 && vz >= 16)) return pal.mudStain;
+    if (vx >= 12 && vx <= 16 && vz >= 10 && vz <= 13) return pal.petalGold; // golden sail crest
     return pal.clothSlate;
   });
-  vol.set(9, 2, 8, pal.waxCrimson);
+  // Charcoal distress cipher & crimson blood/wax mark near torn hem
+  vol.box(13, 3, 14, 15, 3, 15, pal.inkCharcoal);
+  vol.box(19, 3, 11, 20, 3, 12, pal.waxCrimson);
+  vol.set(12, 4, 11, pal.chalkIvory);
 }
 
 function sculptEngravedBrokenWatch(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 15, 15, pal, 103);
-  // Stepped octagonal antique silver pocket-watch case + cracked dial + exposed brass gears & chain
-  vol.box(5, 1, 5, 11, 2, 11, pal.silverAntique);
-  vol.box(6, 3, 6, 10, 3, 10, pal.chalkIvory);
-  vol.box(8, 3, 6, 8, 3, 9, pal.inkCharcoal); // frozen watch hands
-  vol.set(9, 3, 8, pal.brassBright);
-  vol.box(5, 3, 4, 11, 5, 5, pal.silverAntique); // hinged engraved lid flipped open
-  vol.box(12, 1, 8, 14, 1, 11, pal.brassTarnished);
-  vol.set(7, 4, 5, pal.rubyGem);
+  stampClueBaseMat(vol, 2, 2, 27, 27, pal, 103);
+  // Stepped octagonal antique silver pocket-watch body
+  vol.ellipsoid(14, 3, 15, 6.2, 1.8, 6.2, (vx, _y, vz) => {
+    const d = Math.hypot(vx - 14, vz - 15);
+    return d >= 5.0 ? pal.silverAntique : pal.brassTarnished;
+  });
+  // Ivory enamel dial frozen at midnight + exposed brass gear train & trapped red garnet grit
+  vol.ellipsoid(14, 4, 15, 4.6, 0.9, 4.6, pal.chalkIvory);
+  vol.box(14, 5, 11, 14, 5, 15, pal.inkCharcoal); // midnight hour/minute hands
+  vol.box(15, 4, 15, 17, 5, 17, pal.brassBright); // exposed escapement wheel
+  vol.set(16, 5, 16, pal.rubyGem); // red garnet grit jammed in gear teeth
+  // Hinged engraved silver lid flipped open at back + crown stem + snapped chain links
+  vol.box(10, 4, 8, 18, 9, 9, (vx, vy) =>
+    (vx >= 12 && vx <= 16 && vy >= 6 && vy <= 7) ? pal.vellumAged : pal.silverAntique
+  );
+  vol.box(13, 2, 21, 15, 4, 22, pal.brassBright);
+  vol.line6(16, 2, 21, 23, 2, 18, pal.silverAntique);
+  vol.line6(23, 2, 18, 24, 2, 13, pal.brassTarnished);
 }
 
 function sculptLockedEmptyBankCasket(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 17, 13, pal, 104);
-  stampBoundWoodenBox(vol, 4, 1, 4, 15, 6, 11, pal);
-  // Velvet lining peek at pried corner + dangling broken lead bank tag
-  vol.set(14, 5, 11, pal.waxCrimson);
-  vol.box(15, 1, 8, 16, 2, 9, pal.silverAntique);
-  vol.set(4, 7, 5, pal.mossPatina);
+  stampClueBaseMat(vol, 2, 2, 29, 23, pal, 104);
+  stampBoundWoodenBox(vol, 5, 2, 5, 24, 9, 17, pal);
+  // Slightly shifted false bottom plank at right + crimson velvet peek + severed lead escrow seal
+  vol.box(22, 2, 6, 26, 3, 16, pal.pineLight);
+  vol.box(24, 4, 8, 25, 4, 14, pal.waxCrimson);
+  vol.box(25, 2, 17, 27, 3, 19, pal.silverAntique);
+  vol.line6(15, 5, 18, 25, 2, 18, pal.brassTarnished);
+  // Pine-resin soot trace & iron pry tool mark near bottom corner
+  vol.box(5, 2, 18, 8, 2, 19, pal.inkCharcoal);
+  vol.set(15, 10, 11, pal.brassBright);
 }
 
 function sculptHalfShipwreckLogbook(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 17, 15, pal, 105);
-  // Salt-warped leather cover + half-charred waterlogged pages & brass compass divider
-  vol.box(4, 1, 4, 14, 2, 12, pal.walnutDark);
-  vol.box(5, 3, 5, 13, 4, 11, (vx, _y, vz) =>
-    vx >= 11 ? pal.inkCharcoal : (((vx + vz) & 1) === 0 ? pal.parchmentCream : pal.glassSea)
-  );
-  vol.box(14, 1, 7, 15, 2, 11, pal.brassBright);
-  vol.set(7, 5, 8, pal.waxCrimson);
+  stampClueBaseMat(vol, 2, 2, 29, 25, pal, 105);
+  // Salt-warped dark leather maritime logbook with torn-out rear half & charred corner
+  stampLeatherCodex(vol, 5, 2, 5, 21, 19, 3, pal, pal.walnutDark);
+  // Jagged torn page stubs & sea-salt stain across open top leaf
+  vol.box(7, 6, 6, 19, 6, 18, (vx, _y, vz) => {
+    if (vx >= 16 && ((vz * 3 + vx) % 4 === 0)) return 0; // torn page stubs
+    if (vx >= 17) return pal.inkCharcoal; // scorched wet margin
+    if (vz % 3 === 0 && vx >= 8 && vx <= 14) return pal.inkCharcoal;
+    return vx >= 13 ? pal.glassSea : pal.parchmentCream;
+  });
+  vol.box(10, 7, 14, 12, 7, 16, pal.waxCrimson);
+  // Brass navigator dividers lying beside the logbook
+  vol.line6(23, 2, 7, 22, 3, 17, pal.brassBright);
+  vol.line6(23, 2, 7, 26, 2, 17, pal.brassBright);
+  vol.set(23, 3, 7, pal.silverAntique);
 }
 
 function sculptBelledStrayPigeonCage(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 15, 15, pal, 106);
-  // Wicker-and-pine carrier cage + brass leg-bell, water cup & tied message scroll
-  vol.box(4, 1, 4, 13, 2, 13, pal.oakMid);
-  for (const [px, pz] of [[4, 4], [13, 4], [4, 13], [13, 13], [8, 4], [8, 13], [4, 8], [13, 8]]) {
-    vol.box(px, 3, pz, px, 9, pz, pal.pineLight);
+  stampClueBaseMat(vol, 2, 2, 25, 25, pal, 106);
+  // Grounded oak cage base tray + spilled grain + blue ceramic water dish + hidden dispatch scroll
+  vol.box(5, 2, 5, 20, 3, 20, pal.oakMid);
+  vol.box(7, 4, 7, 10, 5, 10, pal.glassSea);
+  vol.box(12, 4, 8, 17, 5, 11, pal.parchmentCream);
+  vol.set(14, 6, 9, pal.waxCrimson);
+  vol.box(8, 4, 14, 11, 4, 16, pal.petalGold);
+  // Wicker corner & mid Mullion bars rising to arched oak top frame (front door swung ajar!)
+  for (const [px, pz] of [
+    [5, 5], [12, 5], [20, 5],
+    [5, 12], [20, 12],
+    [5, 20], [20, 20],
+  ]) {
+    vol.box(px, 4, pz, px, 11, pz, (px === 5 || px === 20) && (pz === 5 || pz === 20) ? pal.walnutDark : pal.pineLight);
   }
-  vol.box(4, 10, 4, 13, 10, 13, pal.oakMid);
-  vol.box(8, 11, 8, 9, 12, 9, pal.brassBright); // carry handle & tiny bell
-  vol.box(6, 3, 6, 8, 3, 8, pal.glassSea);
-  vol.box(9, 3, 9, 11, 4, 10, pal.parchmentCream);
-  vol.set(10, 4, 10, pal.ribbonScarlet);
+  // Top oak frame + ajar front lattice door + brass carry handle & scout bell
+  vol.box(5, 12, 5, 20, 12, 20, pal.walnutDark);
+  vol.clearBox(7, 12, 7, 18, 12, 18);
+  vol.box(7, 12, 11, 18, 13, 13, pal.oakMid);
+  vol.box(11, 14, 11, 14, 15, 13, pal.brassBright);
+  vol.box(15, 11, 19, 16, 12, 21, pal.brassBright);
+  vol.set(15, 10, 20, pal.ribbonScarlet);
+  vol.box(6, 4, 20, 10, 9, 21, (vx, vy) => (vy === 4 || vy === 9 || vx === 6 || vx === 10 ? pal.pineLight : 0));
 }
 
 function sculptPressedFlowerOldDiary(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 17, 15, pal, 107);
-  // Open cloth-bound diary revealing pressed golden-and-violet mountain flower & ribbon bookmark
-  vol.box(3, 1, 4, 16, 2, 12, pal.herbEmerald);
-  vol.box(4, 3, 5, 9, 3, 11, pal.parchmentCream);
-  vol.box(10, 3, 5, 15, 3, 11, pal.vellumAged);
-  vol.box(9, 2, 4, 10, 3, 13, pal.ribbonScarlet);
-  vol.set(12, 4, 8, pal.petalGold);
-  vol.set(13, 4, 9, pal.potionViolet);
-  vol.set(12, 4, 7, pal.herbEmerald);
+  stampClueBaseMat(vol, 2, 2, 29, 25, pal, 107);
+  // Open emerald-linen travel diary laid flat with central spine gutter & scarlet silk bookmark
+  vol.box(4, 2, 5, 27, 3, 20, pal.herbEmerald);
+  vol.box(5, 4, 6, 14, 5, 19, (vx, _y, vz) =>
+    (vz % 3 === 0 && vx >= 7 && vx <= 12) ? pal.inkCharcoal : pal.parchmentCream
+  );
+  vol.box(17, 4, 6, 26, 5, 19, pal.vellumAged);
+  vol.box(15, 3, 5, 16, 4, 22, pal.ribbonScarlet);
+  // Pressed 3D golden trollius & violet heather botanical specimen on right page
+  vol.line6(20, 6, 16, 22, 6, 10, pal.herbEmerald);
+  vol.box(21, 6, 9, 23, 6, 11, pal.petalGold);
+  vol.set(22, 7, 10, pal.waxCrimson);
+  vol.box(18, 6, 12, 20, 6, 14, pal.potionViolet);
+  vol.set(19, 6, 13, pal.chalkIvory);
+  // Brass corner clasps on linen binding
+  vol.box(4, 2, 5, 5, 4, 6, pal.brassBright);
+  vol.box(26, 2, 19, 27, 4, 20, pal.brassBright);
 }
 
 function sculptFadedBountyPosterBoard(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 17, 13, pal, 108);
-  // Weathered pine notice plank + iron dagger pinning a rain-faded portrait sketch & red stamp
-  vol.box(4, 1, 5, 15, 2, 11, pal.pineLight);
-  vol.box(6, 3, 6, 13, 3, 10, pal.vellumAged);
-  vol.box(8, 3, 7, 11, 3, 8, pal.inkCharcoal);
-  vol.set(12, 3, 9, pal.waxCrimson);
-  // Iron dagger driven vertically into top-left corner of poster
-  vol.box(6, 3, 6, 6, 6, 6, pal.silverAntique);
-  vol.box(5, 6, 6, 7, 6, 6, pal.brassBright);
-  vol.box(6, 7, 6, 6, 8, 6, pal.walnutDark);
+  stampClueBaseMat(vol, 2, 2, 29, 23, pal, 108);
+  // Weathered tilted pine notice board resting on iron brackets
+  vol.box(4, 2, 5, 27, 3, 19, (_vx, _y, vz) => (vz === 9 || vz === 14 ? pal.walnutDark : pal.pineLight));
+  vol.box(5, 4, 6, 26, 4, 18, pal.oakMid);
+  // Rain-faded vellum bounty notice with curled torn corner, portrait silhouette & vermilion stamp
+  stampParchmentAndWaxSeal(vol, 7, 5, 7, 24, 17, pal, { sealX: 20, sealZ: 14 });
+  vol.box(11, 6, 9, 16, 6, 13, pal.inkCharcoal); // charcoal portrait & added beard strokes
+  vol.box(12, 6, 10, 15, 6, 11, pal.vellumAged);
+  // Steel dagger driven vertically into upper-left corner of the poster!
+  vol.box(9, 6, 8, 10, 11, 9, pal.silverAntique);
+  vol.box(7, 11, 8, 12, 12, 9, pal.brassBright); // crossguard
+  vol.box(9, 13, 8, 10, 16, 9, pal.walnutDark); // grip
+  vol.box(9, 17, 8, 10, 17, 9, pal.brassBright); // pommel
 }
 
 function sculptUnclaimedWaystationTrunk(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 19, 15, pal, 109);
-  stampBoundWoodenBox(vol, 4, 1, 4, 17, 8, 12, pal);
-  // Leather travel straps, customs chalk mark & dangling oiled baggage tally
-  vol.box(6, 1, 3, 7, 9, 12, pal.pineLight);
-  vol.box(14, 1, 3, 15, 9, 12, pal.pineLight);
-  vol.box(9, 9, 6, 12, 9, 9, pal.chalkIvory);
-  vol.set(10, 9, 7, pal.waxCrimson);
+  stampClueBaseMat(vol, 2, 2, 31, 25, pal, 109);
+  stampBoundWoodenBox(vol, 5, 2, 6, 28, 11, 19, pal);
+  // Twin buckled leather travel straps wrapping over the cambered camphor trunk
+  for (const sx of [9, 23]) {
+    vol.box(sx, 2, 5, sx + 1, 12, 20, pal.pineLight);
+    vol.box(sx, 6, 20, sx + 1, 8, 20, pal.brassBright);
+  }
+  // White customs chalk inspection cross on lid + dangling theatre luthier wooden baggage tally
+  vol.line6(13, 12, 9, 18, 12, 15, pal.chalkIvory);
+  vol.line6(18, 12, 9, 13, 12, 15, pal.chalkIvory);
+  vol.box(28, 5, 11, 30, 8, 14, pal.vellumAged);
+  vol.set(29, 7, 13, pal.waxCrimson);
+  vol.set(29, 6, 12, pal.herbEmerald);
 }
 
 /* ============================================================================
@@ -132,109 +199,164 @@ function sculptUnclaimedWaystationTrunk(vol, pal) {
  * ========================================================================== */
 
 function sculptMuddyTrapdoorKeyLoop(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 17, 15, pal, 201);
-  // Square forged iron shackle clasp holding 3 mismatched brass & rusted-iron cellar keys + dried sewer mud
-  vol.box(4, 1, 5, 8, 2, 9, pal.ironDark);
-  vol.box(5, 1, 6, 7, 2, 8, pal.mudStain);
-  stampToothedKey(vol, 8, 1, 5, 6, pal, pal.brassBright);
-  stampToothedKey(vol, 8, 1, 8, 7, pal, pal.ironRusted);
-  stampToothedKey(vol, 7, 2, 10, 5, pal, pal.silverAntique);
-  vol.set(5, 2, 10, pal.mossPatina);
+  stampClueBaseMat(vol, 2, 2, 29, 25, pal, 201);
+  // Heavy forged square iron shackle clasp caked with dark canal mud & green moss patina
+  vol.box(4, 2, 8, 11, 3, 16, pal.ironDark);
+  vol.clearBox(6, 2, 10, 9, 3, 14);
+  vol.box(4, 2, 14, 7, 4, 17, pal.mudStain);
+  vol.box(5, 3, 7, 7, 3, 9, pal.mossPatina);
+  // Three distinct sculpted toothed keys fanned across the tray (brass sluice, rusted iron, antique silver)
+  stampToothedKey(vol, 11, 2, 7, 13, pal, pal.brassBright);
+  stampToothedKey(vol, 11, 2, 13, 15, pal, pal.ironRusted);
+  stampToothedKey(vol, 10, 3, 18, 11, pal, pal.silverAntique);
+  // Canal mud clump clinging to rusted iron key teeth
+  vol.box(23, 2, 14, 25, 3, 16, pal.mudStain);
+  vol.set(24, 3, 15, pal.veinsilverCyan);
 }
 
 function sculptWaxdripCipherParchment(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 17, 15, pal, 202);
-  stampParchmentAndWaxSeal(vol, 4, 1, 4, 13, 12, pal);
-  // Half-burnt tallow candle stub dripping crimson & ivory wax beside cipher wheel tile
-  vol.box(14, 1, 5, 15, 5, 6, pal.chalkIvory);
-  vol.set(14, 6, 5, pal.warmGlint, MAT_EMISSIVE);
-  vol.box(13, 1, 6, 13, 3, 6, pal.waxCrimson);
-  vol.box(5, 3, 9, 7, 3, 11, pal.brassBright);
+  stampClueBaseMat(vol, 2, 2, 29, 25, pal, 202);
+  stampParchmentAndWaxSeal(vol, 4, 2, 5, 22, 20, pal, { sealX: 14, sealZ: 15, curlRight: false });
+  // Half-burnt ivory tallow candle on brass saucer with glowing flame & cascading crimson/ivory wax drips
+  vol.box(22, 2, 6, 27, 2, 11, pal.brassTarnished);
+  vol.box(23, 3, 7, 26, 9, 10, pal.chalkIvory);
+  vol.box(24, 10, 8, 25, 11, 9, pal.warmGlint, MAT_EMISSIVE);
+  vol.line6(23, 8, 9, 21, 3, 11, pal.waxCrimson);
+  vol.box(19, 3, 10, 21, 3, 12, pal.waxCrimson);
+  // Engraved square brass cipher grille resting over encoded grain-market rows
+  vol.box(8, 4, 8, 13, 4, 13, pal.brassBright);
+  vol.clearBox(9, 4, 9, 10, 4, 10);
+  vol.clearBox(11, 4, 11, 12, 4, 12);
 }
 
 function sculptForgedTaxCopperSeal(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 15, 15, pal, 203);
-  // Inkpad dish with vermilion paste + carved copper counterfeit tax stamp & test receipt slip
-  vol.box(4, 1, 5, 8, 2, 9, pal.chalkIvory);
-  vol.box(5, 2, 6, 7, 2, 8, pal.waxCrimson);
-  vol.box(10, 1, 5, 13, 3, 8, pal.ironRusted); // copper seal base
-  vol.box(11, 4, 6, 12, 7, 7, pal.walnutDark);
-  vol.set(11, 8, 6, pal.brassBright);
-  vol.box(5, 1, 10, 12, 1, 13, pal.parchmentCream);
-  vol.set(9, 1, 11, pal.ribbonScarlet);
+  stampClueBaseMat(vol, 2, 2, 27, 25, pal, 203);
+  // Porcelain vermilion inkpad box (open lid + bright red cinnabar paste bed)
+  vol.box(4, 2, 5, 11, 4, 12, pal.chalkIvory);
+  vol.box(5, 4, 6, 10, 4, 11, pal.waxCrimson);
+  vol.box(4, 2, 3, 11, 3, 4, pal.chalkIvory);
+  // Counterfeit purple-copper tax seal block with turned walnut handle & brass finial
+  vol.box(14, 2, 5, 21, 5, 12, pal.ironRusted);
+  vol.box(15, 2, 6, 20, 2, 11, pal.waxCrimson); // fresh red ink on die bottom edge
+  vol.box(16, 6, 7, 19, 11, 10, pal.walnutDark);
+  vol.box(17, 12, 8, 18, 13, 9, pal.brassBright);
+  // Test customs tax receipt slips stamped with slightly flawed red border
+  vol.box(6, 2, 14, 22, 3, 20, pal.parchmentCream);
+  vol.box(15, 3, 15, 19, 3, 19, (vx, _y, vz) =>
+    (vx === 15 || vx === 19 || vz === 15 || vz === 19) ? pal.ribbonScarlet : pal.parchmentCream
+  );
+  vol.set(17, 3, 17, pal.inkCharcoal);
 }
 
 function sculptCellarHiddenLedger(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 17, 15, pal, 204);
-  // Hollowed false brick casing + oilskin-wrapped secret smuggling ledger & brass abacus token
-  vol.box(4, 1, 4, 15, 3, 12, pal.ironRusted);
-  vol.box(6, 2, 6, 13, 4, 10, pal.clothSlate);
-  vol.box(7, 4, 6, 12, 5, 10, pal.parchmentCream);
-  vol.set(10, 5, 8, pal.inkCharcoal);
-  vol.set(11, 5, 9, pal.waxCrimson);
-  vol.box(13, 1, 11, 15, 2, 13, pal.brassBright);
+  stampClueBaseMat(vol, 2, 2, 29, 25, pal, 204);
+  // Hollowed terracotta cellar brick with mortared edges & chisel-carved secret cavity
+  vol.box(4, 2, 5, 24, 6, 18, (vx, vy, vz) => {
+    if (vy === 2 && (vx === 4 || vz === 5)) return pal.chalkIvory; // lime mortar trace
+    return vy >= 5 ? pal.pineLight : pal.ironRusted;
+  });
+  vol.clearBox(7, 4, 7, 21, 6, 16);
+  // Oilskin wrap + smuggler's secret ledger angled halfway out of brick cavity
+  vol.box(7, 4, 7, 20, 5, 16, pal.clothSlate);
+  stampLeatherCodex(vol, 9, 5, 8, 21, 16, 2, pal, pal.walnutDark);
+  vol.box(13, 8, 10, 15, 8, 13, pal.waxCrimson);
+  // Tavern back-kitchen stamped brass tally chip beside brick
+  vol.box(24, 2, 17, 27, 3, 20, pal.brassBright);
+  vol.set(25, 3, 18, pal.inkCharcoal);
 }
 
 function sculptSnappedBoltLockpickSet(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 17, 13, pal, 205);
-  // Unrolled leather tool wrap + snapped iron door-bolt fragment + 3 fine steel picks
-  vol.box(3, 1, 4, 14, 1, 11, pal.oakMid);
-  for (const [pz, col] of [[5, pal.silverAntique], [7, pal.brassBright], [9, pal.ironDark]]) {
-    vol.box(5, 2, pz, 12, 2, pz, col);
-    vol.set(12, 2, pz + 1, col);
+  stampClueBaseMat(vol, 2, 2, 29, 23, pal, 205);
+  // Unrolled stitched suede tool roll with tie cords & stitched pockets
+  vol.box(4, 2, 5, 22, 2, 18, (vx, _y, vz) =>
+    (vz === 5 || vz === 18 || vx === 4) ? pal.walnutDark : pal.oakMid
+  );
+  vol.box(5, 3, 6, 21, 3, 9, pal.pineLight); // stitched pocket flap
+  // Four fine steel & brass tension hooks / rakes protruding from pockets
+  const picks = [
+    [7, pal.silverAntique, 17],
+    [10, pal.brassBright, 16],
+    [13, pal.silverAntique, 18],
+    [16, pal.ironDark, 15],
+  ];
+  for (const [px, col, endZ] of picks) {
+    vol.box(px, 3, 8, px, 3, endZ, col);
+    vol.set(px + 1, 3, endZ, col);
   }
-  // Snapped heavy door-bolt bar with fresh metallic fracture glint
-  vol.box(9, 1, 10, 15, 3, 11, pal.ironRusted);
-  vol.set(15, 2, 11, pal.arcaneGlint, MAT_EMISSIVE);
+  // Heavy snapped iron door-bolt bar with bright freshly sheared fracture face
+  vol.box(18, 2, 13, 27, 5, 17, pal.ironDark);
+  vol.box(19, 3, 14, 26, 5, 16, pal.ironRusted);
+  vol.box(27, 3, 14, 27, 4, 16, pal.silverAntique);
+  vol.set(27, 4, 15, pal.arcaneGlint, MAT_EMISSIVE);
 }
 
 function sculptApothecaryMisdosedVial(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 15, 15, pal, 206);
-  // Tipped sea-glass medicine flask + spilled glowing violet residue + torn herbal prescription label
-  vol.box(5, 1, 5, 10, 5, 9, pal.glassSea);
-  vol.box(6, 2, 6, 9, 3, 8, pal.potionViolet);
-  vol.box(7, 6, 6, 8, 7, 8, pal.pineLight); // cork stopper
-  vol.box(9, 1, 10, 12, 1, 12, pal.potionViolet);
-  vol.set(10, 1, 11, pal.arcaneGlint, MAT_EMISSIVE);
-  vol.box(4, 1, 10, 8, 1, 13, pal.parchmentCream);
-  vol.set(6, 1, 11, pal.waxCrimson);
+  stampClueBaseMat(vol, 2, 2, 27, 25, pal, 206);
+  // Tipped faceted sea-glass apothecary bottle lying on its side with popped cork stopper
+  vol.box(6, 2, 6, 16, 7, 12, (vx, vy) =>
+    (vx >= 8 && vx <= 14 && vy <= 4) ? pal.potionViolet : pal.glassSea
+  );
+  vol.box(17, 3, 8, 19, 5, 10, pal.glassSea); // bottle neck
+  vol.box(21, 2, 9, 23, 4, 11, pal.pineLight); // popped cork stopper
+  // Luminous violet wormwood spill pooling across slate tray
+  vol.box(18, 2, 11, 23, 2, 16, pal.potionViolet);
+  vol.box(19, 3, 12, 21, 3, 14, pal.potionViolet);
+  vol.set(20, 3, 13, pal.arcaneGlint, MAT_EMISSIVE);
+  // Torn prescription slip with altered heavy charcoal dosage numeral & crimson apothecary seal
+  vol.box(5, 2, 14, 16, 3, 20, pal.parchmentCream);
+  vol.box(8, 3, 16, 12, 3, 17, pal.inkCharcoal);
+  vol.box(13, 3, 17, 14, 3, 18, pal.waxCrimson);
+  vol.set(7, 3, 18, pal.herbEmerald);
 }
 
 function sculptPawnshopRedeemTally(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 15, 15, pal, 207);
-  // Notched walnut pawn tally plaque + red cord + stamped brass broker coin
-  vol.box(5, 1, 4, 10, 2, 12, pal.walnutDark);
-  for (const nz of [6, 8, 10]) {
-    vol.set(5, 2, nz, pal.chalkIvory);
-    vol.set(9, 2, nz, pal.brassBright);
+  stampClueBaseMat(vol, 2, 2, 27, 25, pal, 207);
+  // Thick carved walnut pawn-redeem tally board with 3 deep V-notches & inlaid ivory serial dots
+  vol.box(7, 2, 5, 16, 4, 20, pal.walnutDark);
+  vol.box(8, 4, 6, 15, 4, 19, pal.oakMid);
+  for (const nz of [8, 12, 16]) {
+    vol.clearBox(7, 3, nz, 8, 4, nz);
+    vol.set(9, 4, nz, pal.chalkIvory);
+    vol.set(14, 4, nz, pal.brassBright);
   }
-  vol.box(7, 2, 3, 8, 2, 5, pal.ribbonScarlet);
-  vol.box(11, 1, 7, 13, 2, 9, pal.brassBright);
-  vol.set(12, 2, 8, pal.waxCrimson);
+  // Braided scarlet hanging cord + stamped brass pawn-broker token & red wax expiry seal
+  vol.line6(11, 3, 5, 11, 2, 3, pal.ribbonScarlet);
+  vol.line6(12, 3, 5, 14, 2, 3, pal.ribbonScarlet);
+  vol.box(18, 2, 10, 23, 3, 15, pal.brassBright);
+  vol.box(19, 4, 11, 22, 4, 14, pal.brassTarnished);
+  vol.box(10, 5, 16, 12, 5, 18, pal.waxCrimson);
 }
 
 function sculptAlteredRedLandDeed(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 17, 15, pal, 208);
-  // Vermilion-bordered official estate deed showing scraped ink alteration & magnifying glass lens
-  vol.box(4, 1, 4, 15, 1, 12, pal.ribbonScarlet);
-  vol.box(5, 1, 5, 14, 2, 11, pal.parchmentCream);
-  vol.box(7, 2, 7, 10, 2, 8, pal.inkCharcoal);
-  vol.set(9, 2, 8, pal.chalkIvory); // scraped ink erasure spot
-  vol.box(11, 2, 9, 13, 2, 10, pal.waxCrimson);
-  // Brass-framed square reading lens resting over altered boundary clause
-  vol.box(7, 3, 7, 10, 3, 10, pal.brassBright);
-  vol.box(8, 3, 8, 9, 3, 9, pal.glassSea);
-  vol.box(10, 3, 11, 11, 3, 13, pal.walnutDark);
+  stampClueBaseMat(vol, 2, 2, 29, 25, pal, 208);
+  // Vermilion-framed official estate deed with scraped white erasure patch & official wax seal
+  vol.box(4, 2, 4, 25, 2, 20, pal.ribbonScarlet);
+  stampParchmentAndWaxSeal(vol, 5, 2, 5, 24, 19, pal, { sealX: 20, sealZ: 15 });
+  vol.box(10, 3, 9, 14, 3, 12, pal.chalkIvory); // scraped ink erasure patch
+  vol.box(11, 3, 10, 13, 3, 11, pal.inkCharcoal); // re-inked boundary figure
+  // Square brass-framed reading magnifier with sea-glass lens & turned walnut handle resting over erasure
+  vol.box(9, 4, 8, 15, 5, 14, pal.brassBright);
+  vol.box(10, 4, 9, 14, 5, 13, pal.glassSea);
+  vol.line6(15, 4, 14, 20, 4, 20, pal.walnutDark);
+  vol.set(20, 4, 20, pal.brassBright);
 }
 
 function sculptNightwatchLostWhistle(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 15, 15, pal, 209);
-  // Dented brass patrol whistle + linked silver chain + cracked horn lantern pane in puddle mud
-  vol.box(5, 1, 6, 10, 3, 8, pal.brassBright);
-  vol.set(8, 3, 7, pal.inkCharcoal); // whistle sound slot
-  vol.box(10, 1, 7, 13, 1, 10, pal.silverAntique);
-  vol.box(5, 1, 10, 8, 2, 12, pal.glassSea);
-  vol.set(6, 2, 11, pal.waxCrimson);
+  stampClueBaseMat(vol, 2, 2, 27, 25, pal, 209);
+  // Dented octagonal brass patrol whistle with fipple sound window, pea chamber & mud splatters
+  vol.box(5, 2, 7, 16, 5, 12, (vx, vy) =>
+    (vx >= 12 && vy >= 5) ? pal.brassTarnished : pal.brassBright
+  );
+  vol.clearBox(10, 4, 8, 11, 5, 11); // whistle sound slot
+  vol.box(5, 3, 8, 6, 4, 11, pal.walnutDark); // mouthpiece inlay
+  // Broken antique silver lanyard chain trailing into coal-ash mud
+  vol.line6(16, 3, 9, 22, 2, 13, pal.silverAntique);
+  vol.line6(22, 2, 13, 20, 2, 18, pal.silverAntique);
+  // Shattered horn-and-glass wind-lantern pane & iron corner frame fragment
+  vol.box(6, 2, 15, 13, 3, 20, pal.ironDark);
+  vol.box(7, 3, 16, 12, 4, 19, pal.glassSea);
+  vol.box(14, 2, 16, 18, 2, 19, pal.mudStain);
+  vol.set(9, 4, 17, pal.waxCrimson);
 }
 
 /* ============================================================================
@@ -250,8 +372,8 @@ const JOURNEY_AND_URBAN_SPECS = [
     lore: '油布邮袋里躺着火漆完好的厚重家书，收信地址指向晨辉钟楼街，寄信护卫却已在驿道失联半月。',
     category: 'prop',
     baseClass: 'QuestChainGraphBase',
-    voxelSize: 0.024,
-    sx: 20, sy: 6, sz: 16,
+    voxelSize: 0.011,
+    sx: 32, sy: 10, sz: 26,
     rarityTier: 1,
     rewardCategory: 'title',
     familyId: 'fam_c11_journey_letters',
@@ -275,8 +397,8 @@ const JOURNEY_AND_URBAN_SPECS = [
     lore: '折断橡木旗杆缠着半幅撕裂的灰帆商队三角旗，泥渍之下隐约可见刀劈缺口与求援炭笔暗记。',
     category: 'prop',
     baseClass: 'InterconnectedSagaThreadNodeBase',
-    voxelSize: 0.028,
-    sx: 22, sy: 5, sz: 16,
+    voxelSize: 0.015,
+    sx: 36, sy: 10, sz: 26,
     rarityTier: 2,
     rewardCategory: 'title',
     familyId: 'fam_c11_journey_letters',
@@ -300,8 +422,8 @@ const JOURNEY_AND_URBAN_SPECS = [
     lore: '停在子夜的八角银怀表内盖刻着新婚赠言，表链被蛮力扯断，齿轮缝里卡着一粒罕见红石榴砂。',
     category: 'relic',
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
-    voxelSize: 0.022,
-    sx: 18, sy: 7, sz: 18,
+    voxelSize: 0.009,
+    sx: 30, sy: 12, sz: 30,
     rarityTier: 2,
     rewardCategory: 'life_masterwork',
     familyId: 'fam_c11_journey_letters',
@@ -325,8 +447,8 @@ const JOURNEY_AND_URBAN_SPECS = [
     lore: '包铁胡桃木钱庄押运匣锁舌未损却从底板暗钉处被抽空银票，仅剩半截铅封与一缕松脂烟味。',
     category: 'prop',
     baseClass: 'QuestChainGraphBase',
-    voxelSize: 0.026,
-    sx: 20, sy: 9, sz: 16,
+    voxelSize: 0.013,
+    sx: 32, sy: 14, sz: 26,
     rarityTier: 2,
     rewardCategory: 'title',
     familyId: 'fam_c11_journey_letters',
@@ -350,8 +472,8 @@ const JOURNEY_AND_URBAN_SPECS = [
     lore: '海水泡胀的牛皮航海志后半册被撕去，残页记录着暴风雨夜偏航暗礁坐标与船长匆忙留下的遗嘱。',
     category: 'relic',
     baseClass: 'InterconnectedSagaThreadNodeBase',
-    voxelSize: 0.025,
-    sx: 20, sy: 7, sz: 18,
+    voxelSize: 0.012,
+    sx: 32, sy: 12, sz: 28,
     rarityTier: 3,
     rewardCategory: 'title',
     familyId: 'fam_c11_journey_letters',
@@ -375,8 +497,8 @@ const JOURNEY_AND_URBAN_SPECS = [
     lore: '藤编信鸽笼落在林边树杈下，笼门半开不见白鸽，食槽底却藏着一卷未发出的边塞求援密报。',
     category: 'prop',
     baseClass: 'QuestChainGraphBase',
-    voxelSize: 0.026,
-    sx: 18, sy: 14, sz: 18,
+    voxelSize: 0.016,
+    sx: 28, sy: 20, sz: 28,
     rarityTier: 1,
     rewardCategory: 'title',
     familyId: 'fam_c11_journey_letters',
@@ -400,8 +522,8 @@ const JOURNEY_AND_URBAN_SPECS = [
     lore: '翠布封皮手账里夹着干枯的金莲与紫石楠标本，字里行间记述着年轻药师深入雪山寻药的心愿。',
     category: 'relic',
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
-    voxelSize: 0.024,
-    sx: 20, sy: 6, sz: 18,
+    voxelSize: 0.011,
+    sx: 32, sy: 10, sz: 28,
     rarityTier: 2,
     rewardCategory: 'life_masterwork',
     familyId: 'fam_c11_journey_letters',
@@ -425,8 +547,8 @@ const JOURNEY_AND_URBAN_SPECS = [
     lore: '短匕将雨水晕开的旧通缉令钉在歪斜木牌上，画像眉眼被人添了几笔胡须，似与镇上铁匠颇为神似。',
     category: 'prop',
     baseClass: 'InterconnectedSagaThreadNodeBase',
-    voxelSize: 0.026,
-    sx: 20, sy: 10, sz: 16,
+    voxelSize: 0.015,
+    sx: 32, sy: 20, sz: 26,
     rarityTier: 2,
     rewardCategory: 'title',
     familyId: 'fam_c11_journey_letters',
@@ -450,8 +572,8 @@ const JOURNEY_AND_URBAN_SPECS = [
     lore: '缠满双道皮带的樟木行旅箱在换乘驿搁置经年，粉笔关印犹在，晃动时箱内传出乐器琴弦轻响。',
     category: 'prop',
     baseClass: 'QuestChainGraphBase',
-    voxelSize: 0.028,
-    sx: 22, sy: 11, sz: 18,
+    voxelSize: 0.018,
+    sx: 34, sy: 16, sz: 28,
     rarityTier: 1,
     rewardCategory: 'life_masterwork',
     familyId: 'fam_c11_journey_letters',
@@ -477,8 +599,8 @@ const JOURNEY_AND_URBAN_SPECS = [
     lore: '方形熟铁扣串着三把齿纹迥异的黄铜与旧铁钥匙，扣眼沾满护城河暗渠特有的青黑腥泥。',
     category: 'relic',
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
-    voxelSize: 0.023,
-    sx: 20, sy: 5, sz: 18,
+    voxelSize: 0.010,
+    sx: 32, sy: 10, sz: 28,
     rarityTier: 2,
     rewardCategory: 'title',
     familyId: 'fam_c11_urban_cases',
@@ -502,8 +624,8 @@ const JOURNEY_AND_URBAN_SPECS = [
     lore: '半截残烛旁摊着滴满红白蜡泪的羊皮密卷，字句皆以粮市行话暗码写成，压着一枚黄铜译码方片。',
     category: 'relic',
     baseClass: 'InterconnectedSagaThreadNodeBase',
-    voxelSize: 0.024,
-    sx: 20, sy: 8, sz: 18,
+    voxelSize: 0.011,
+    sx: 32, sy: 14, sz: 28,
     rarityTier: 3,
     rewardCategory: 'title',
     familyId: 'fam_c11_urban_cases',
@@ -527,8 +649,8 @@ const JOURNEY_AND_URBAN_SPECS = [
     lore: '木柄紫铜私刻税印旁摆着朱砂印泥匣与试盖税单，印文边角比真品官印多了一道细微刻痕。',
     category: 'prop',
     baseClass: 'QuestChainGraphBase',
-    voxelSize: 0.024,
-    sx: 18, sy: 10, sz: 18,
+    voxelSize: 0.010,
+    sx: 30, sy: 16, sz: 28,
     rarityTier: 2,
     rewardCategory: 'title',
     familyId: 'fam_c11_urban_cases',
@@ -552,8 +674,8 @@ const JOURNEY_AND_URBAN_SPECS = [
     lore: '掏空红砖暗格内裹着油布小账册，详列酒窖夜半私运免税烈酒的进出暗账与几位管事花名。',
     category: 'prop',
     baseClass: 'InterconnectedSagaThreadNodeBase',
-    voxelSize: 0.025,
-    sx: 20, sy: 7, sz: 18,
+    voxelSize: 0.012,
+    sx: 32, sy: 12, sz: 28,
     rarityTier: 2,
     rewardCategory: 'title',
     familyId: 'fam_c11_urban_cases',
@@ -577,8 +699,8 @@ const JOURNEY_AND_URBAN_SPECS = [
     lore: '摊开的软皮工具卷内插着三根精钢探针，旁落半截新鲜崩断的铁门栓，显然窃贼仓皇间失手弃物。',
     category: 'prop',
     baseClass: 'QuestChainGraphBase',
-    voxelSize: 0.024,
-    sx: 20, sy: 5, sz: 16,
+    voxelSize: 0.011,
+    sx: 32, sy: 10, sz: 26,
     rarityTier: 2,
     rewardCategory: 'life_masterwork',
     familyId: 'fam_c11_urban_cases',
@@ -602,8 +724,8 @@ const JOURNEY_AND_URBAN_SPECS = [
     lore: '倾倒的青透药瓶流出微泛紫光的苦艾残液，破损药签上的剂量被人用墨迹悄悄改大了一倍。',
     category: 'relic',
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
-    voxelSize: 0.023,
-    sx: 18, sy: 9, sz: 18,
+    voxelSize: 0.010,
+    sx: 30, sy: 12, sz: 28,
     rarityTier: 3,
     rewardCategory: 'life_masterwork',
     familyId: 'fam_c11_urban_cases',
@@ -627,8 +749,8 @@ const JOURNEY_AND_URBAN_SPECS = [
     lore: '刻着三道契齿的胡桃木赎当牌系着红绳，离死当期限仅剩一日，所当之物竟是守城老卒的祖传佩剑。',
     category: 'prop',
     baseClass: 'QuestChainGraphBase',
-    voxelSize: 0.023,
-    sx: 18, sy: 5, sz: 18,
+    voxelSize: 0.010,
+    sx: 30, sy: 10, sz: 28,
     rarityTier: 1,
     rewardCategory: 'title',
     familyId: 'fam_c11_urban_cases',
@@ -652,8 +774,8 @@ const JOURNEY_AND_URBAN_SPECS = [
     lore: '朱红边框官印地契上压着黄铜方框放大镜，界桩丈量数字有刀尖轻刮重描的痕迹，涉及巷尾水井归属。',
     category: 'relic',
     baseClass: 'InterconnectedSagaThreadNodeBase',
-    voxelSize: 0.025,
-    sx: 20, sy: 5, sz: 18,
+    voxelSize: 0.011,
+    sx: 32, sy: 10, sz: 28,
     rarityTier: 3,
     rewardCategory: 'title',
     familyId: 'fam_c11_urban_cases',
@@ -677,8 +799,8 @@ const JOURNEY_AND_URBAN_SPECS = [
     lore: '压瘪半边的黄铜巡夜哨拖着断银链落在暗巷水洼旁，一侧散落摔碎的牛角风灯片与陌生皮靴印。',
     category: 'prop',
     baseClass: 'QuestChainGraphBase',
-    voxelSize: 0.023,
-    sx: 18, sy: 5, sz: 18,
+    voxelSize: 0.010,
+    sx: 30, sy: 10, sz: 28,
     rarityTier: 2,
     rewardCategory: 'title',
     familyId: 'fam_c11_urban_cases',

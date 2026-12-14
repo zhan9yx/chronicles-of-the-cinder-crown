@@ -194,6 +194,7 @@ test('2. Source hygiene & 4-level relative import isolation: auditPackJsSource s
   const allowedResolvedTargets = new Set([
     path.join(REPO_ROOT, 'src/registry/PolymorphicBaseClasses.js'),
     path.join(REPO_ROOT, 'src/contracts/validators.js'),
+    path.join(REPO_ROOT, 'src/core/VoxelCraftKernel.js'),
   ]);
 
   for (const absFile of jsFiles) {
@@ -534,5 +535,42 @@ test('6. Round C5 10-Layer MagicaVoxel Mistfen Facade Relief: >=1.6m unobstructe
       assert.ok(tones.size >= 12, `${bId} expected >= 12 cultural tones, got ${tones.size}`);
       handle.dispose();
     }
+  }
+});
+
+test('7. Resculpt Wave R2-10d V2 craft gate: all 12 Mistfen Apothecary entries verify v2_sculpted, Baked AO, fine voxelSizeMeters, and category vertex bands', () => {
+  for (const entry of pack.entries) {
+    const handle = entry.buildVisual({ prosperityState: 'prosperous', isAppraised: true });
+    const audit = handle.object3D.userData.voxelAudit;
+    const vs = entry.budget.voxelSizeMeters;
+    const v = audit.vertexCount;
+
+    assert.equal(handle.craftTier, 'v2_sculpted', `${entry.id} must be v2_sculpted`);
+    assert.equal(handle.object3D.userData.hasBakedAO, true, `${entry.id} must bake 26-neighbor AO`);
+
+    if (entry.category === 'building') {
+      assert.ok(vs >= 0.09 && vs <= 0.12, `${entry.id} building vs ${vs} out of 0.09..0.12m`);
+      assert.ok(v >= 4500 && v <= 13500, `${entry.id} building vertices ${v} out of 4500..13500`);
+      assert.ok(entry.buildingMeta.doorClearWidthM >= 1.6, `${entry.id} doorClearWidthM < 1.6m`);
+      assert.ok(handle.bounds.min.y <= -2.25, `${entry.id} foundation skirt must reach <= -2.25m`);
+    } else if (entry.category === 'furnishing') {
+      assert.ok(vs >= 0.025 && vs <= 0.042, `${entry.id} furnishing vs ${vs} out of 0.025..0.042m`);
+      assert.ok(v >= 900 && v <= 4200, `${entry.id} furnishing vertices ${v} out of 900..4200`);
+    } else if (entry.category === 'garment') {
+      assert.ok(vs >= 0.02 && vs <= 0.03, `${entry.id} garment vs ${vs} out of 0.020..0.030m`);
+      assert.ok(v >= 650 && v <= 2400, `${entry.id} garment vertices ${v} out of 650..2400`);
+    } else if (entry.category === 'dish_tableware') {
+      assert.ok(vs >= 0.014 && vs <= 0.018, `${entry.id} dish vs ${vs} out of 0.014..0.018m`);
+      assert.ok(v >= 420 && v <= 2200, `${entry.id} dish vertices ${v} out of 420..2200`);
+      assert.equal(audit.drawCallCount, 1, `${entry.id} dish must use 1 DrawCall`);
+    } else if (entry.category === 'flora') {
+      assert.ok(vs <= 0.035, `${entry.id} flora vs ${vs} > 0.035m`);
+      assert.ok(v >= 420 && v <= 2400, `${entry.id} flora vertices ${v} out of 420..2400`);
+      assert.equal(audit.drawCallCount, 1, `${entry.id} instanced flora must use 1 DrawCall`);
+    } else if (entry.category === 'relic' || entry.category === 'weapon_tool') {
+      assert.ok(vs >= 0.014 && vs <= 0.022, `${entry.id} prop vs ${vs} out of 0.014..0.022m`);
+      assert.ok(v >= 800 && v <= 2600, `${entry.id} prop vertices ${v} out of 800..2600`);
+    }
+    handle.dispose();
   }
 });

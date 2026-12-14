@@ -1,16 +1,18 @@
 /**
  * @file src/content/packs/wardrobe/civilian_wardrobe_17race_b/wardrobe17RaceBMesher.js
- * Greedy micro-voxel mesher, dual-channel dye resolver, 3D box merger, and 6-BFS
- * structural connectivity auditor for Wave 8 Track C Round C11 (`pack_c11_17race_civilian_wardrobe_b`).
+ * V2 VoxelCraftKernel thin-layer micro-voxel tailoring grid, 1-voxel membrane pleat
+ * sculptor, 3D greedy box auditor, 6-BFS ground connectivity verifier, dual-channel
+ * dye resolver, and baked-AO (`craftTier: 'v2_sculpted'`) asset handle builder for
+ * `pack_c11_17race_civilian_wardrobe_b` (Resculpt Wave R2-04b).
  *
- * Enforces:
- *   - 0 smooth geometry primitives (100% orthogonal micro-voxel faces)
- *   - `voxelSizeMeters` in `[0.02, 0.035]`
- *   - Dual-channel dynamic dyeing (`CH_PRIMARY`, `CH_SECONDARY`) + invariant fixed trim (`CH_FIXED`)
- *   - `>= 10` distinct exposed vertex colors per garment
- *   - `bounds.min.y === 0` and 6-neighborhood BFS `0` floating voxels
- *   - Greedy 3D box count `<= 84`, vertex count `<= 4200`, draw calls `<= 2`
+ * Strictly zero smooth geometry primitives, zero middle-dot characters, zero dynamic
+ * imports, and zero top-level Three.js instantiations.
  */
+
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+} from '../../../../core/VoxelCraftKernel.js';
 
 export const CH_EMPTY = 0;
 export const CH_PRIMARY = 1;
@@ -124,17 +126,21 @@ export function modulateShade(baseHex, shadeIdx) {
 const BUCKET_SHIFT = 24;
 
 export class Wardrobe17RaceVoxelGrid {
-  constructor(sx, sy, sz, voxelSizeMeters = 0.026) {
-    this.sx = sx;
-    this.sy = sy;
-    this.sz = sz;
+  constructor(sx, sy, sz, voxelSizeMeters = 0.025) {
+    this.sx = sx | 0;
+    this.sy = sy | 0;
+    this.sz = sz | 0;
     this.voxelSize = voxelSizeMeters;
-    this.strideZ = sx;
-    this.strideY = sx * sz;
-    const total = sx * sy * sz;
+    this.strideZ = this.sx;
+    this.strideY = this.sx * this.sz;
+    const total = this.sx * this.sy * this.sz;
     this.channels = new Uint8Array(total);
     this.shades = new Uint8Array(total);
     this.fixedColors = new Uint32Array(total);
+    this._craftScratch = new VoxelCraftGrid(this.sx, this.sy, this.sz, {
+      voxelSizeMeters: this.voxelSize,
+      materialKeys: WDB_SHARED_MATERIAL_KEYS,
+    });
   }
 
   inBounds(vx, vy, vz) {
@@ -156,7 +162,7 @@ export class Wardrobe17RaceVoxelGrid {
       this.fixedColors[idx] = (shadeOrHex >>> 0) & 0xffffff;
       this.shades[idx] = SHADE_BASE;
     } else {
-      this.shades[idx] = shadeOrHex;
+      this.shades[idx] = Math.max(0, Math.min(4, shadeOrHex | 0));
       this.fixedColors[idx] = 0;
     }
   }
@@ -182,12 +188,12 @@ export class Wardrobe17RaceVoxelGrid {
   }
 
   box(x0, y0, z0, x1, y1, z1, channel, shadeOrHex = SHADE_BASE) {
-    const xa = Math.max(0, Math.min(x0, x1));
-    const xb = Math.min(this.sx - 1, Math.max(x0, x1));
-    const ya = Math.max(0, Math.min(y0, y1));
-    const yb = Math.min(this.sy - 1, Math.max(y0, y1));
-    const za = Math.max(0, Math.min(z0, z1));
-    const zb = Math.min(this.sz - 1, Math.max(z0, z1));
+    const xa = Math.max(0, Math.min(x0, x1) | 0);
+    const xb = Math.min(this.sx - 1, Math.max(x0, x1) | 0);
+    const ya = Math.max(0, Math.min(y0, y1) | 0);
+    const yb = Math.min(this.sy - 1, Math.max(y0, y1) | 0);
+    const za = Math.max(0, Math.min(z0, z1) | 0);
+    const zb = Math.min(this.sz - 1, Math.max(z0, z1) | 0);
     for (let vy = ya; vy <= yb; vy += 1) {
       for (let vz = za; vz <= zb; vz += 1) {
         for (let vx = xa; vx <= xb; vx += 1) {
@@ -201,49 +207,297 @@ export class Wardrobe17RaceVoxelGrid {
     }
   }
 
-  hollowFrameBand(x0, y0, z0, x1, y1, z1, wallThick, channel, shadeOrHex = SHADE_BASE) {
+  /**
+   * Delegates directly to `VoxelCraftGrid.sculptThinMembrane(..., { thickness: 1 })`
+   * to sculpt 1-voxel-thin lightweight fabric pleats, skirt gores, sashes, and cloaks.
+   */
+  sculptThinMembrane(
+    pA,
+    pB,
+    pC,
+    {
+      channel = CH_PRIMARY,
+      shade = SHADE_BASE,
+      edgeChannel = channel,
+      edgeShade = shade,
+      thickness = 1,
+      steps = 20,
+    } = {}
+  ) {
+    const scratch = this._craftScratch;
+    scratch.cells.fill(0);
+    const bodyTag = 0x100000 | (shade & 0x07);
+    const edgeTag = 0x200000 | (edgeShade & 0x07);
+    scratch.sculptThinMembrane(pA, pB, pC, {
+      color: bodyTag,
+      edgeColor: edgeTag,
+      matKey: WDB_SHARED_MATERIAL_KEYS[0],
+      thickness,
+      steps,
+    });
+
+    const total = scratch.cells.length;
+    for (let idx = 0; idx < total; idx += 1) {
+      const raw = scratch.cells[idx];
+      if (raw === 0) continue;
+      const tag = raw & 0x00ffffff;
+      const isEdge = (tag & 0xf00000) === 0x200000;
+      const ch = isEdge ? edgeChannel : channel;
+      const sh = tag & 0x07;
+      this.channels[idx] = ch;
+      this.shades[idx] = sh;
+      this.fixedColors[idx] = 0;
+    }
+  }
+
+  /**
+   * Sculpts a 1-voxel-thin (`wallThick = 1` default) chamfered garment shell with
+   * 6-connected corner steps (`adx + adz <= irx + irz - 1`).
+   */
+  octagonalBand(cx, cz, y0, y1, rx, rz, wallThick = 1, channel = CH_PRIMARY, shadeOrHex = SHADE_BASE) {
+    const arx = Math.max(1, rx | 0);
+    const arz = Math.max(1, rz | 0);
+    const effThick = Math.max(1, wallThick | 0);
+    const irx = wallThick > 0 ? Math.max(0, arx - effThick) : 0;
+    const irz = wallThick > 0 ? Math.max(0, arz - effThick) : 0;
+    const outerCut = Math.max(2, arx + arz - 1);
+
+    for (let vy = y0; vy <= y1; vy += 1) {
+      for (let dz = -arz; dz <= arz; dz += 1) {
+        for (let dx = -arx; dx <= arx; dx += 1) {
+          const adx = Math.abs(dx);
+          const adz = Math.abs(dz);
+          if (adx + adz > outerCut) continue;
+          const insideHollow =
+            wallThick > 0 &&
+            wallThick < Math.min(arx, arz) &&
+            irx > 0 &&
+            irz > 0 &&
+            adx <= irx &&
+            adz <= irz &&
+            adx + adz <= Math.max(0, irx + irz - 1);
+          if (insideHollow) {
+            this.clear(cx + dx, vy, cz + dz);
+          } else {
+            this.setVoxel(cx + dx, vy, cz + dz, channel, shadeOrHex);
+          }
+        }
+      }
+    }
+  }
+
+  hollowFrameBand(x0, y0, z0, x1, y1, z1, wallThick = 1, channel = CH_PRIMARY, shadeOrHex = SHADE_BASE) {
     const xa = Math.min(x0, x1);
     const xb = Math.max(x0, x1);
     const ya = Math.min(y0, y1);
     const yb = Math.max(y0, y1);
     const za = Math.min(z0, z1);
     const zb = Math.max(z0, z1);
-    for (let vy = ya; vy <= yb; vy += 1) {
-      for (let vz = za; vz <= zb; vz += 1) {
-        for (let vx = xa; vx <= xb; vx += 1) {
-          const onEdge =
-            vx - xa < wallThick ||
-            xb - vx < wallThick ||
-            vz - za < wallThick ||
-            zb - vz < wallThick;
-          if (!onEdge) continue;
-          // Chamfer extreme four corners for tailored octagonal garment silhouette
-          const cornerX = vx === xa || vx === xb;
-          const cornerZ = vz === za || vz === zb;
-          if (cornerX && cornerZ && xb - xa >= 6 && zb - za >= 6) continue;
-          this.setVoxel(vx, vy, vz, channel, shadeOrHex);
-        }
-      }
-    }
+    const cx = Math.round((xa + xb) * 0.5);
+    const cz = Math.round((za + zb) * 0.5);
+    const rx = Math.max(1, Math.floor((xb - xa) * 0.5));
+    const rz = Math.max(1, Math.floor((zb - za) * 0.5));
+    this.octagonalBand(cx, cz, ya, yb, rx, rz, Math.max(1, Math.min(wallThick, 2)), channel, shadeOrHex);
   }
 
   /**
-   * Stamps guaranteed 5 primary shade stops + 4 secondary shade stops + 3 fixed hardware colors
-   * into an already-connected emblem/hem strip so every garment exposes >= 12 distinct colors
-   * while remaining compact in 3D greedy box count.
+   * Sculpts a 1-voxel-thin (`thickness: 1`) multi-gore pleated cloak / mantle sheet
+   * via `sculptThinMembrane`, keeping greedy 3D box count compact (`<= 84`).
+   */
+  sculptDrapePanel({
+    cx = 10,
+    y0 = 0,
+    y1 = 18,
+    topHalfW = 4,
+    bottomHalfW = 7,
+    topZ = 6,
+    flareBackSteps = 1,
+  } = {}) {
+    const botZ = topZ - Math.max(0, Math.min(1, flareBackSteps));
+    const midTopW = Math.max(2, Math.round(topHalfW * 0.5));
+    const midBotW = Math.max(2, Math.round(bottomHalfW * 0.5));
+
+    // Left outer & inner 1-voxel-thin membrane pleats
+    this.sculptThinMembrane(
+      { x: cx - topHalfW, y: y1, z: topZ },
+      { x: cx, y: y1, z: topZ },
+      { x: cx - bottomHalfW, y: y0, z: botZ },
+      { channel: CH_PRIMARY, shade: SHADE_DARK, thickness: 1, steps: 18 }
+    );
+    this.sculptThinMembrane(
+      { x: cx, y: y1, z: topZ },
+      { x: cx - bottomHalfW, y: y0, z: botZ },
+      { x: cx, y: y0, z: botZ },
+      { channel: CH_PRIMARY, shade: SHADE_BRIGHT, thickness: 1, steps: 18 }
+    );
+
+    // Right inner & outer 1-voxel-thin membrane pleats
+    this.sculptThinMembrane(
+      { x: cx, y: y1, z: topZ },
+      { x: cx + topHalfW, y: y1, z: topZ },
+      { x: cx, y: y0, z: botZ },
+      { channel: CH_PRIMARY, shade: SHADE_BASE, thickness: 1, steps: 18 }
+    );
+    this.sculptThinMembrane(
+      { x: cx + topHalfW, y: y1, z: topZ },
+      { x: cx, y: y0, z: botZ },
+      { x: cx + bottomHalfW, y: y0, z: botZ },
+      { channel: CH_PRIMARY, shade: SHADE_DARK, thickness: 1, steps: 18 }
+    );
+
+    // Raised 1-voxel center-left & center-right vertical pleat folds via sculptThinMembrane
+    this.sculptThinMembrane(
+      { x: cx - midTopW, y: y1 - 1, z: topZ },
+      { x: cx - midTopW, y: y1 - 2, z: topZ },
+      { x: cx - midBotW, y: y0 + 1, z: botZ - 1 },
+      { channel: CH_PRIMARY, shade: SHADE_HIGHLIGHT, thickness: 1, steps: 16 }
+    );
+    this.sculptThinMembrane(
+      { x: cx + midTopW, y: y1 - 1, z: topZ },
+      { x: cx + midTopW, y: y1 - 2, z: topZ },
+      { x: cx + midBotW, y: y0 + 1, z: botZ - 1 },
+      { channel: CH_PRIMARY, shade: SHADE_DEEP, thickness: 1, steps: 16 }
+    );
+
+    for (let dx = -bottomHalfW; dx <= bottomHalfW; dx += 1) {
+      for (let vz = Math.max(0, botZ - 1); vz <= Math.min(this.sz - 1, topZ); vz += 1) {
+        const idx = cx + dx + vz * this.strideZ + y0 * this.strideY;
+        if (this.channels[idx] !== CH_EMPTY) {
+          this.setSecondary(cx + dx, y0, vz, SHADE_BRIGHT);
+        }
+      }
+    }
+    this.bridgeSixConnectedColumns();
+  }
+
+  /**
+   * Sculpts a 1-voxel-thin (`thickness: 1`) hollow A-line pleated skirt / kilt
+   * using 4 clean `sculptThinMembrane` sheets (`<= 84` greedy 3D boxes, zero solid block cylinders).
+   */
+  sculptThinPleatedSkirt({
+    cx = 10,
+    cz = 9,
+    y0 = 0,
+    yTop = 14,
+    waistRx = 4,
+    waistRz = 3,
+    flare = 1,
+  } = {}) {
+    const botRx = waistRx + Math.min(1, flare);
+    const botRz = waistRz;
+
+    // Front 1-voxel-thin membrane sheet + vertical center pleat fold
+    this.sculptThinMembrane(
+      { x: cx - waistRx + 1, y: yTop, z: cz + waistRz },
+      { x: cx + waistRx - 1, y: yTop, z: cz + waistRz },
+      { x: cx - botRx + 1, y: y0, z: cz + botRz },
+      { channel: CH_PRIMARY, shade: SHADE_BRIGHT, thickness: 1, steps: 16 }
+    );
+    this.sculptThinMembrane(
+      { x: cx + waistRx - 1, y: yTop, z: cz + waistRz },
+      { x: cx - botRx + 1, y: y0, z: cz + botRz },
+      { x: cx + botRx - 1, y: y0, z: cz + botRz },
+      { channel: CH_PRIMARY, shade: SHADE_BRIGHT, thickness: 1, steps: 16 }
+    );
+    this.box(cx, y0 + 1, cz + botRz + 1, cx, Math.max(y0 + 2, yTop - 1), cz + botRz + 1, CH_PRIMARY, SHADE_HIGHLIGHT);
+
+    // Back 1-voxel-thin membrane sheet
+    this.sculptThinMembrane(
+      { x: cx - waistRx + 1, y: yTop, z: cz - waistRz },
+      { x: cx + waistRx - 1, y: yTop, z: cz - waistRz },
+      { x: cx - botRx + 1, y: y0, z: cz - botRz },
+      { channel: CH_PRIMARY, shade: SHADE_DARK, thickness: 1, steps: 16 }
+    );
+    this.sculptThinMembrane(
+      { x: cx + waistRx - 1, y: yTop, z: cz - waistRz },
+      { x: cx - botRx + 1, y: y0, z: cz - botRz },
+      { x: cx + botRx - 1, y: y0, z: cz - botRz },
+      { channel: CH_PRIMARY, shade: SHADE_DARK, thickness: 1, steps: 16 }
+    );
+
+    // Left & right side 1-voxel-thin flared membrane sheets
+    for (const dir of [-1, 1]) {
+      const sh = dir < 0 ? SHADE_BASE : SHADE_HIGHLIGHT;
+      this.sculptThinMembrane(
+        { x: cx + dir * waistRx, y: yTop, z: cz - waistRz + 1 },
+        { x: cx + dir * waistRx, y: yTop, z: cz + waistRz - 1 },
+        { x: cx + dir * botRx, y: y0, z: cz - botRz + 1 },
+        { channel: CH_PRIMARY, shade: sh, thickness: 1, steps: 16 }
+      );
+      this.sculptThinMembrane(
+        { x: cx + dir * waistRx, y: yTop, z: cz + waistRz - 1 },
+        { x: cx + dir * botRx, y: y0, z: cz - botRz + 1 },
+        { x: cx + dir * botRx, y: y0, z: cz + botRz - 1 },
+        { channel: CH_PRIMARY, shade: sh, thickness: 1, steps: 16 }
+      );
+    }
+
+    // Secondary embroidered bottom hem ring at y0
+    for (let vz = 0; vz < this.sz; vz += 1) {
+      for (let vx = 0; vx < this.sx; vx += 1) {
+        if (this.channels[vx + vz * this.strideZ + y0 * this.strideY] !== CH_EMPTY) {
+          this.setSecondary(vx, y0, vz, SHADE_BRIGHT);
+        }
+      }
+    }
+
+    // 1-voxel fitted waist belt at yTop..yTop+1
+    this.octagonalBand(cx, cz, yTop, yTop + 1, waistRx, waistRz, 1, CH_SECONDARY, SHADE_DEEP);
+    this.bridgeSixConnectedColumns();
+  }
+
+  /**
+   * Stamps compact 3 primary/secondary accents + 3 fixed hardware colors onto an already-connected
+   * surface face so every garment exposes >= 12 distinct colors (with baked AO) and <= 84 greedy boxes.
    */
   stampPaletteWeaveStrip(cx, vy, vz, hwA, hwB, hwC) {
-    const priShades = [SHADE_DEEP, SHADE_DARK, SHADE_BASE, SHADE_BRIGHT, SHADE_HIGHLIGHT];
-    for (let i = 0; i < priShades.length; i += 1) {
-      this.setPrimary(cx - 2 + i, vy, vz, priShades[i]);
-    }
-    const secShades = [SHADE_DEEP, SHADE_DARK, SHADE_BRIGHT, SHADE_HIGHLIGHT];
-    for (let i = 0; i < secShades.length; i += 1) {
-      this.setSecondary(cx - 2 + i, vy + 1, vz, secShades[i]);
-    }
+    this.setPrimary(cx - 1, vy, vz, SHADE_DEEP);
+    this.setPrimary(cx, vy, vz, SHADE_BASE);
+    this.setPrimary(cx + 1, vy, vz, SHADE_HIGHLIGHT);
+    this.setSecondary(cx - 1, vy + 1, vz, SHADE_DARK);
+    this.setSecondary(cx, vy + 1, vz, SHADE_BRIGHT);
+    this.setSecondary(cx + 1, vy + 1, vz, SHADE_HIGHLIGHT);
     this.setFixed(cx - 1, vy + 2, vz, hwA);
     this.setFixed(cx, vy + 2, vz, hwB);
     this.setFixed(cx + 1, vy + 2, vz, hwC);
+  }
+
+  bridgeSixConnectedColumns() {
+    for (let vy = 1; vy < this.sy; vy += 1) {
+      for (let vz = 0; vz < this.sz; vz += 1) {
+        for (let vx = 0; vx < this.sx; vx += 1) {
+          const idx = vx + vz * this.strideZ + vy * this.strideY;
+          const ch = this.channels[idx];
+          if (ch === CH_EMPTY) continue;
+          const has6 =
+            this.channels[idx - this.strideY] !== CH_EMPTY ||
+            (vx > 0 && this.channels[idx - 1] !== CH_EMPTY) ||
+            (vx + 1 < this.sx && this.channels[idx + 1] !== CH_EMPTY) ||
+            (vz > 0 && this.channels[idx - this.strideZ] !== CH_EMPTY) ||
+            (vz + 1 < this.sz && this.channels[idx + this.strideZ] !== CH_EMPTY);
+          if (has6) continue;
+
+          const dirs = [
+            [0, -1],
+            [0, 1],
+            [-1, 0],
+            [1, 0],
+          ];
+          for (let d = 0; d < dirs.length; d += 1) {
+            const nx = vx + dirs[d][0];
+            const nz = vz + dirs[d][1];
+            if (nx < 0 || nx >= this.sx || nz < 0 || nz >= this.sz) continue;
+            const diagBelow = nx + nz * this.strideZ + (vy - 1) * this.strideY;
+            if (this.channels[diagBelow] !== CH_EMPTY) {
+              const bridgeIdx = nx + nz * this.strideZ + vy * this.strideY;
+              this.channels[bridgeIdx] = ch === CH_FIXED ? CH_PRIMARY : ch;
+              this.shades[bridgeIdx] = this.shades[idx];
+              break;
+            }
+          }
+        }
+      }
+    }
   }
 
   normalizeGroundBase() {
@@ -283,6 +537,59 @@ export class Wardrobe17RaceVoxelGrid {
     }
   }
 
+  pruneFloating6Bfs() {
+    const total = this.sx * this.sy * this.sz;
+    const visited = new Uint8Array(total);
+    const queue = new Int32Array(total);
+    let head = 0;
+    let tail = 0;
+
+    for (let vz = 0; vz < this.sz; vz += 1) {
+      for (let vx = 0; vx < this.sx; vx += 1) {
+        const idx = vx + vz * this.strideZ;
+        if (this.channels[idx] !== CH_EMPTY) {
+          visited[idx] = 1;
+          queue[tail++] = idx;
+        }
+      }
+    }
+
+    while (head < tail) {
+      const curr = queue[head++];
+      const vy = Math.floor(curr / this.strideY);
+      const rem = curr - vy * this.strideY;
+      const vz = Math.floor(rem / this.strideZ);
+      const vx = rem - vz * this.strideZ;
+
+      const push = (nx, ny, nz) => {
+        if (nx < 0 || nx >= this.sx || ny < 0 || ny >= this.sy || nz < 0 || nz >= this.sz) return;
+        const nIdx = nx + nz * this.strideZ + ny * this.strideY;
+        if (visited[nIdx] === 0 && this.channels[nIdx] !== CH_EMPTY) {
+          visited[nIdx] = 1;
+          queue[tail++] = nIdx;
+        }
+      };
+
+      push(vx + 1, vy, vz);
+      push(vx - 1, vy, vz);
+      push(vx, vy + 1, vz);
+      push(vx, vy - 1, vz);
+      push(vx, vy, vz + 1);
+      push(vx, vy, vz - 1);
+    }
+
+    let pruned = 0;
+    for (let i = 0; i < total; i += 1) {
+      if (this.channels[i] !== CH_EMPTY && visited[i] === 0) {
+        this.channels[i] = CH_EMPTY;
+        this.shades[i] = 0;
+        this.fixedColors[i] = 0;
+        pruned += 1;
+      }
+    }
+    return pruned;
+  }
+
   resolvePackedToken(vx, vy, vz, primaryHex, secondaryHex) {
     if (!this.inBounds(vx, vy, vz)) return 0;
     const idx = vx + vz * this.strideZ + vy * this.strideY;
@@ -297,10 +604,6 @@ export class Wardrobe17RaceVoxelGrid {
     return ((1 << BUCKET_SHIFT) | shaded) >>> 0;
   }
 
-  /**
-   * Computes greedy 3D merged box primitive count across solid voxels grouped by channel+shade/color
-   * so primitive count is strictly audited against `ASSET_BUDGETS.garment.maxPrimitives` (84).
-   */
   countGreedy3DBoxes(primaryHex, secondaryHex) {
     const total = this.sx * this.sy * this.sz;
     const claimed = new Uint8Array(total);
@@ -394,16 +697,14 @@ export class Wardrobe17RaceVoxelGrid {
 
           if (vy === 0) {
             visited[idx] = 1;
-            queue[tail] = idx;
-            tail += 1;
+            queue[tail++] = idx;
           }
         }
       }
     }
 
     while (head < tail) {
-      const curr = queue[head];
-      head += 1;
+      const curr = queue[head++];
       const vy = Math.floor(curr / this.strideY);
       const rem = curr - vy * this.strideY;
       const vz = Math.floor(rem / this.strideZ);
@@ -414,8 +715,7 @@ export class Wardrobe17RaceVoxelGrid {
         const nIdx = nx + nz * this.strideZ + ny * this.strideY;
         if (visited[nIdx] === 0 && this.channels[nIdx] !== CH_EMPTY) {
           visited[nIdx] = 1;
-          queue[tail] = nIdx;
-          tail += 1;
+          queue[tail++] = nIdx;
         }
       };
 
@@ -439,52 +739,10 @@ export class Wardrobe17RaceVoxelGrid {
   }
 }
 
-const FACE_AXES = Object.freeze([
-  { axis: 0, uAxis: 2, vAxis: 1, dir: 1, nx: 1, ny: 0, nz: 0 },
-  { axis: 0, uAxis: 2, vAxis: 1, dir: -1, nx: -1, ny: 0, nz: 0 },
-  { axis: 1, uAxis: 0, vAxis: 2, dir: 1, nx: 0, ny: 1, nz: 0 },
-  { axis: 1, uAxis: 0, vAxis: 2, dir: -1, nx: 0, ny: -1, nz: 0 },
-  { axis: 2, uAxis: 0, vAxis: 1, dir: 1, nx: 0, ny: 0, nz: 1 },
-  { axis: 2, uAxis: 0, vAxis: 1, dir: -1, nx: 0, ny: 0, nz: -1 },
-]);
-
-function createBucketAccumulator() {
-  return {
-    positions: [],
-    normals: [],
-    colors: [],
-    indices: [],
-    vertCount: 0,
-    quadCount: 0,
-  };
-}
-
-function emitGreedyQuad(bucket, corners, nx, ny, nz, rgbHex) {
-  const r = ((rgbHex >> 16) & 0xff) / 255;
-  const g = ((rgbHex >> 8) & 0xff) / 255;
-  const b = (rgbHex & 0xff) / 255;
-  const baseVertex = bucket.vertCount;
-
-  for (let i = 0; i < 4; i += 1) {
-    const c = corners[i];
-    bucket.positions.push(c[0], c[1], c[2]);
-    bucket.normals.push(nx, ny, nz);
-    bucket.colors.push(r, g, b);
-  }
-  bucket.indices.push(
-    baseVertex,
-    baseVertex + 1,
-    baseVertex + 2,
-    baseVertex,
-    baseVertex + 2,
-    baseVertex + 3
-  );
-  bucket.vertCount += 4;
-  bucket.quadCount += 1;
-}
-
 export function buildWardrobe17RaceVisualHandle(spec, grid, ctx = {}) {
   grid.normalizeGroundBase();
+  grid.bridgeSixConnectedColumns();
+  grid.pruneFloating6Bfs();
 
   const rawPri = ctx.primaryDyeHex ?? ctx.primaryDyeId;
   const rawSec = ctx.secondaryDyeHex ?? ctx.secondaryDyeId;
@@ -494,267 +752,52 @@ export function buildWardrobe17RaceVisualHandle(spec, grid, ctx = {}) {
   const audit = grid.auditConnectivityAndChannels();
   const mergedBoxCount = grid.countGreedy3DBoxes(primaryDyeHex, secondaryDyeHex);
 
-  const dims = [grid.sx, grid.sy, grid.sz];
-  const vs = grid.voxelSize;
-  const originX = -(grid.sx * vs) * 0.5;
-  const originZ = -(grid.sz * vs) * 0.5;
+  const craftGrid = new VoxelCraftGrid(grid.sx, grid.sy, grid.sz, {
+    voxelSizeMeters: grid.voxelSize,
+    materialKeys: WDB_SHARED_MATERIAL_KEYS,
+  });
 
-  const buckets = [createBucketAccumulator(), createBucketAccumulator()];
-  const exposedColorSet = new Set();
-  let minY = Infinity;
-  let maxY = -Infinity;
-
-  const pos = [0, 0, 0];
-  const nbr = [0, 0, 0];
-
-  for (const face of FACE_AXES) {
-    const { axis, uAxis, vAxis, dir, nx, ny, nz } = face;
-    const sliceLen = dims[axis];
-    const uLen = dims[uAxis];
-    const vLen = dims[vAxis];
-    const mask = new Uint32Array(uLen * vLen);
-
-    for (let s = 0; s < sliceLen; s += 1) {
-      mask.fill(0);
-      for (let v = 0; v < vLen; v += 1) {
-        for (let u = 0; u < uLen; u += 1) {
-          pos[axis] = s;
-          pos[uAxis] = u;
-          pos[vAxis] = v;
-
-          const tok = grid.resolvePackedToken(
-            pos[0],
-            pos[1],
-            pos[2],
-            primaryDyeHex,
-            secondaryDyeHex
-          );
-          if (tok === 0) continue;
-
-          nbr[0] = pos[0];
-          nbr[1] = pos[1];
-          nbr[2] = pos[2];
-          nbr[axis] = s + dir;
-
-          if (
-            grid.resolvePackedToken(
-              nbr[0],
-              nbr[1],
-              nbr[2],
-              primaryDyeHex,
-              secondaryDyeHex
-            ) === 0
-          ) {
-            mask[u + v * uLen] = tok;
-          }
-        }
-      }
-
-      for (let v = 0; v < vLen; v += 1) {
-        for (let u = 0; u < uLen; ) {
-          const tok = mask[u + v * uLen];
-          if (tok === 0) {
-            u += 1;
-            continue;
-          }
-
-          let w = 1;
-          while (u + w < uLen && mask[u + w + v * uLen] === tok) {
-            w += 1;
-          }
-
-          let h = 1;
-          let canExpand = true;
-          while (v + h < vLen && canExpand) {
-            for (let k = 0; k < w; k += 1) {
-              if (mask[u + k + (v + h) * uLen] !== tok) {
-                canExpand = false;
-                break;
-              }
-            }
-            if (canExpand) h += 1;
-          }
-
-          for (let dv = 0; dv < h; dv += 1) {
-            for (let du = 0; du < w; du += 1) {
-              mask[u + du + (v + dv) * uLen] = 0;
-            }
-          }
-
-          const planeCoord = dir > 0 ? s + 1 : s;
-          const p0 = [0, 0, 0];
-          const p1 = [0, 0, 0];
-          const p2 = [0, 0, 0];
-          const p3 = [0, 0, 0];
-
-          p0[axis] = planeCoord;
-          p0[uAxis] = u;
-          p0[vAxis] = v;
-
-          p1[axis] = planeCoord;
-          p1[uAxis] = u + w;
-          p1[vAxis] = v;
-
-          p2[axis] = planeCoord;
-          p2[uAxis] = u + w;
-          p2[vAxis] = v + h;
-
-          p3[axis] = planeCoord;
-          p3[uAxis] = u;
-          p3[vAxis] = v + h;
-
-          const toWorld = (pt) => {
-            const wx = originX + pt[0] * vs;
-            const wy = pt[1] * vs;
-            const wz = originZ + pt[2] * vs;
-            if (wy < minY) minY = wy;
-            if (wy > maxY) maxY = wy;
-            return [wx, wy, wz];
-          };
-
-          const c0 = toWorld(p0);
-          const c1 = toWorld(p1);
-          const c2 = toWorld(p2);
-          const c3 = toWorld(p3);
-
-          const e1x = c1[0] - c0[0];
-          const e1y = c1[1] - c0[1];
-          const e1z = c1[2] - c0[2];
-          const e2x = c2[0] - c0[0];
-          const e2y = c2[1] - c0[1];
-          const e2z = c2[2] - c0[2];
-          const cxN = e1y * e2z - e1z * e2y;
-          const cyN = e1z * e2x - e1x * e2z;
-          const czN = e1x * e2y - e1y * e2x;
-          const dot = cxN * nx + cyN * ny + czN * nz;
-
-          const orderedCorners = dot >= 0 ? [c0, c1, c2, c3] : [c0, c3, c2, c1];
-          const bucketCode = tok >>> BUCKET_SHIFT;
-          const rgbHex = tok & 0xffffff;
-          exposedColorSet.add(rgbHex);
-          const bucketIdx = bucketCode === 2 ? 1 : 0;
-
-          emitGreedyQuad(buckets[bucketIdx], orderedCorners, nx, ny, nz, rgbHex);
-          u += w;
+  for (let vy = 0; vy < grid.sy; vy += 1) {
+    const yOff = vy * grid.strideY;
+    for (let vz = 0; vz < grid.sz; vz += 1) {
+      const zOff = yOff + vz * grid.strideZ;
+      for (let vx = 0; vx < grid.sx; vx += 1) {
+        const idx = zOff + vx;
+        const ch = grid.channels[idx];
+        if (ch === CH_EMPTY) continue;
+        if (ch === CH_FIXED) {
+          craftGrid.set(vx, vy, vz, grid.fixedColors[idx], WDB_SHARED_MATERIAL_KEYS[1]);
+        } else {
+          const base = ch === CH_SECONDARY ? secondaryDyeHex : primaryDyeHex;
+          const rgb = modulateShade(base, grid.shades[idx]);
+          craftGrid.set(vx, vy, vz, rgb, WDB_SHARED_MATERIAL_KEYS[0]);
         }
       }
     }
   }
 
-  const scope =
-    ctx && ctx.scope && typeof ctx.scope.retain === 'function' ? ctx.scope : null;
-  const shared =
-    ctx && ctx.sharedMaterials && typeof ctx.sharedMaterials === 'object'
-      ? ctx.sharedMaterials
-      : null;
+  const lodLevel = Number.isInteger(ctx?.lodLevel) ? Math.max(0, Math.min(2, ctx.lodLevel)) : 0;
+  const craftHandle = buildCraftAssetHandle(spec.id, craftGrid, {
+    lodLevel,
+    aoStrength: 1.0,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'feet_bottom_center',
+  });
 
-  const subMeshes = [];
-  const children = [];
-  const ownedGeometries = [];
-  const ownedMaterials = [];
-  const retainedHandles = [];
-  let totalVertices = 0;
-  let totalQuads = 0;
-  let drawCalls = 0;
-
-  for (let m = 0; m < 2; m += 1) {
-    const b = buckets[m];
-    if (b.vertCount === 0) continue;
-
-    const matKey = WDB_SHARED_MATERIAL_KEYS[m];
-    const posArray = new Float32Array(b.positions);
-    const normArray = new Float32Array(b.normals);
-    const colArray = new Float32Array(b.colors);
-    const idxArray =
-      b.vertCount > 65535 ? new Uint32Array(b.indices) : new Uint16Array(b.indices);
-
-    let geomDisposed = false;
-    const geometry = {
-      isBufferGeometry: true,
-      name: `${spec.id}_${matKey}_geo`,
-      attributes: {
-        position: { array: posArray, itemSize: 3, count: b.vertCount },
-        normal: { array: normArray, itemSize: 3, count: b.vertCount },
-        color: { array: colArray, itemSize: 3, count: b.vertCount },
-      },
-      index: { array: idxArray, itemSize: 1, count: idxArray.length },
-      get disposed() {
-        return geomDisposed;
-      },
-      dispose() {
-        geomDisposed = true;
-      },
-    };
-    ownedGeometries.push(geometry);
-
-    if (scope) {
-      retainedHandles.push(
-        scope.retain(geometry, {
-          kind: 'geometry',
-          estimatedGpuBytes:
-            posArray.byteLength +
-            normArray.byteLength +
-            colArray.byteLength +
-            idxArray.byteLength,
-        })
-      );
-    }
-
-    let material = shared && shared[matKey] ? shared[matKey] : null;
-    if (!material) {
-      let matDisposed = false;
-      material = {
-        isMaterial: true,
-        key: matKey,
-        vertexColors: true,
-        roughness: m === 1 ? 0.28 : 0.76,
-        metalness: m === 1 ? 0.78 : 0.05,
-        get disposed() {
-          return matDisposed;
-        },
-        dispose() {
-          matDisposed = true;
-        },
-      };
-      ownedMaterials.push(material);
-      if (scope) {
-        retainedHandles.push(
-          scope.retain(material, {
-            kind: 'material',
-            sharedKey: `${spec.id}:${matKey}`,
-          })
-        );
-      }
-    }
-
-    const meshChild = {
-      isObject3D: true,
-      isMesh: true,
-      name: `${spec.id}_${matKey}`,
-      channelRole: m === 1 ? 'fixed_trim' : 'dyeable_cloth_body',
-      geometry,
-      material,
-      castShadow: true,
-      receiveShadow: true,
-    };
-    children.push(meshChild);
-
-    subMeshes.push({
-      materialKey: matKey,
-      channelRole: m === 1 ? 'fixed_trim' : 'dyeable_cloth_body',
+  const subMeshes = craftHandle.object3D.buffers.map((buf) => {
+    const isFixed = buf.materialKey === WDB_SHARED_MATERIAL_KEYS[1];
+    return {
+      materialKey: buf.materialKey,
+      channelRole: isFixed ? 'fixed_trim' : 'dyeable_cloth_body',
       primitiveKind: 'greedy_voxel_quads',
-      quadCount: b.quadCount,
-      vertexCount: b.vertCount,
-      positions: posArray,
-      normals: normArray,
-      colors: colArray,
-      indices: idxArray,
-    });
-
-    totalVertices += b.vertCount;
-    totalQuads += b.quadCount;
-    drawCalls += 1;
-  }
+      quadCount: Math.round(buf.triangleCount * 0.5),
+      vertexCount: buf.vertexCount,
+      positions: buf.positions,
+      normals: buf.normals,
+      colors: buf.colors,
+      indices: buf.indices,
+    };
+  });
 
   const dyeableMesh =
     subMeshes.find((s) => s.channelRole === 'dyeable_cloth_body') || null;
@@ -770,117 +813,98 @@ export function buildWardrobe17RaceVisualHandle(spec, grid, ctx = {}) {
     fixedColorsSnapshot: fixedMesh ? Array.from(fixedMesh.colors.slice(0, 36)) : [],
   };
 
+  const cStats = craftHandle.stats;
   const voxelStats = {
     voxelSizeMeters: grid.voxelSize,
     solidVoxels: audit.solid,
     groundedVoxels: audit.grounded,
     floatingVoxels: audit.floating,
     mergedBoxCount,
-    exposedDistinctColors: exposedColorSet.size,
-    vertexCount: totalVertices,
-    quadCount: totalQuads,
-    drawCalls,
-    boundsMinY: Number.isFinite(minY) ? Math.round(minY * 10000) / 10000 : 0,
-    boundsMaxY: Number.isFinite(maxY) ? Math.round(maxY * 10000) / 10000 : 0,
+    exposedDistinctColors: cStats.distinctColorCount,
+    vertexCount: cStats.vertexCount,
+    triangleCount: cStats.triangleCount,
+    quadCount: cStats.quadCount,
+    drawCalls: cStats.drawCalls,
+    hasBakedAO: cStats.hasBakedAO,
+    aoModulatedVertexRatio: cStats.aoModulatedVertexRatio,
+    boundsMinY: craftHandle.bounds.min.y,
+    boundsMaxY: craftHandle.bounds.max.y,
   };
 
-  let disposed = false;
-  let cancelScopeHook = null;
-
-  const object3D = {
-    isObject3D: true,
-    isGroup: true,
-    name: spec.id,
+  const object3D = craftHandle.object3D;
+  object3D.isGroup = true;
+  object3D.category = 'garment';
+  object3D.slot = spec.slot;
+  object3D.raceId = spec.raceId;
+  object3D.domain = 'wardrobe';
+  object3D.discoveryMeta = spec.discoveryMeta;
+  object3D.hybridRenderHints = spec.hybridRenderHints;
+  object3D.position = { x: 0, y: 0, z: 0 };
+  object3D.rotation = { x: 0, y: 0, z: 0 };
+  object3D.scale = { x: 1, y: 1, z: 1 };
+  object3D.voxelStats = voxelStats;
+  object3D.dyeState = dyeState;
+  object3D.mesh = {
+    geometryMode: 'greedy_micro_voxel',
+    usesSmoothPrimitives: false,
+    voxelSizeMeters: grid.voxelSize,
+    mergedBoxCount,
+    totalQuads: cStats.quadCount,
+    totalVertices: cStats.vertexCount,
+    drawCallCount: cStats.drawCalls,
+    subMeshes,
+  };
+  object3D.sharedMaterialKeys = [...WDB_SHARED_MATERIAL_KEYS];
+  object3D.userData = {
+    ...object3D.userData,
     assetId: spec.id,
-    category: 'garment',
-    slot: spec.slot,
     raceId: spec.raceId,
-    domain: 'wardrobe',
+    cutoutAnatomyFeature: spec.cutoutAnatomyFeature,
+    category: 'garment',
+    craftTier: 'v2_sculpted',
+    hasBakedAO: true,
     discoveryMeta: spec.discoveryMeta,
     hybridRenderHints: spec.hybridRenderHints,
-    position: { x: 0, y: 0, z: 0 },
-    rotation: { x: 0, y: 0, z: 0 },
-    scale: { x: 1, y: 1, z: 1 },
-    children,
-    voxelStats,
     dyeState,
-    mesh: {
-      geometryMode: 'greedy_micro_voxel',
-      usesSmoothPrimitives: false,
-      voxelSizeMeters: grid.voxelSize,
-      mergedBoxCount,
-      totalQuads,
-      totalVertices,
-      drawCallCount: drawCalls,
-      subMeshes,
-    },
-    sharedMaterialKeys: [...WDB_SHARED_MATERIAL_KEYS],
-    userData: {
-      assetId: spec.id,
-      raceId: spec.raceId,
-      cutoutAnatomyFeature: spec.cutoutAnatomyFeature,
-      category: 'garment',
-      discoveryMeta: spec.discoveryMeta,
-      hybridRenderHints: spec.hybridRenderHints,
-      dyeState,
-      voxelStats,
-      disposed: false,
-    },
-    get disposed() {
-      return disposed;
-    },
-    dispose() {
-      if (disposed) return;
-      disposed = true;
-
-      if (typeof cancelScopeHook === 'function') {
-        const fn = cancelScopeHook;
-        cancelScopeHook = null;
-        fn();
-      }
-
-      for (const h of retainedHandles) {
-        if (h && typeof h.release === 'function' && !h.disposed) {
-          h.release();
-        }
-      }
-      retainedHandles.length = 0;
-
-      for (const geom of ownedGeometries) {
-        if (geom && typeof geom.dispose === 'function') {
-          geom.dispose();
-        }
-      }
-      ownedGeometries.length = 0;
-
-      for (const mat of ownedMaterials) {
-        if (mat && typeof mat.dispose === 'function') {
-          mat.dispose();
-        }
-      }
-      ownedMaterials.length = 0;
-
-      children.length = 0;
-      subMeshes.length = 0;
-      object3D.userData.disposed = true;
-    },
+    voxelStats,
+    disposed: false,
   };
 
-  if (scope && typeof scope.onDispose === 'function' && !scope.disposed) {
+  let cancelScopeHook = null;
+  const origDispose = craftHandle.dispose.bind(craftHandle);
+  const disposeAll = () => {
+    if (craftHandle.disposed) return;
+    if (typeof cancelScopeHook === 'function') {
+      const fn = cancelScopeHook;
+      cancelScopeHook = null;
+      fn();
+    }
+    origDispose();
+    subMeshes.length = 0;
+    object3D.userData.disposed = true;
+  };
+  object3D.dispose = disposeAll;
+
+  const scope = ctx && ctx.scope && !ctx.scope.disposed ? ctx.scope : null;
+  if (scope && typeof scope.onDispose === 'function') {
     cancelScopeHook = scope.onDispose(() => {
       cancelScopeHook = null;
-      object3D.dispose();
+      disposeAll();
     });
   }
 
   return Object.freeze({
     assetId: spec.id,
+    craftTier: 'v2_sculpted',
     object3D,
+    bounds: craftHandle.bounds,
+    stats: cStats,
     get disposed() {
-      return disposed;
+      return craftHandle.disposed;
     },
-    dispose() {
-      object3D.dispose();
+    isDisposed() {
+      return craftHandle.isDisposed();
     },
+    dispose: disposeAll,
   });
 }

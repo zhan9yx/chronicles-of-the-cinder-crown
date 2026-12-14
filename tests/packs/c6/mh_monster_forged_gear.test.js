@@ -299,7 +299,16 @@ test('buildVisual constructs 3D y=0 grounded monster-anatomical micro-voxel mesh
     handles.push(handle);
 
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(handle.stats.hasBakedAO, true);
     assert.equal(handle.disposed, false);
+    if (entry.category === 'weapon_tool') {
+      assert.ok(entry.budget.voxelSizeMeters >= 0.014 && entry.budget.voxelSizeMeters <= 0.020);
+      assert.ok(handle.stats.vertexCount >= 1000 && handle.stats.vertexCount <= 2600);
+    } else {
+      assert.ok(entry.budget.voxelSizeMeters >= 0.022 && entry.budget.voxelSizeMeters <= 0.030);
+      assert.ok(handle.stats.vertexCount >= 850 && handle.stats.vertexCount <= 2400);
+    }
 
     const ud = handle.object3D.userData;
     assert.equal(ud.zeroFloatingVoxelsVerified, true);

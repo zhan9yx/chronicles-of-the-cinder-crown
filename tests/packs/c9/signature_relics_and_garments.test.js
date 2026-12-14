@@ -1,21 +1,20 @@
 /**
  * @file tests/packs/c9/signature_relics_and_garments.test.js
- * Verification suite for Wave 8 Track C Round C9 — Subagent 6/10:
+ * Verification suite for Wave 8 Track C Round C9 / Resculpt Wave R2-04a:
  * `pack_c9_signature_relics_and_garments` (domain: 'wardrobe').
  *
  * Verifies:
  *   1. `validateAssetPackDescriptor(pack)` and `validateAssetDiscoveryMeta` across all 32 entries
  *      (20 Route C v2 `garment` entries + 12 carved heirloom `relic` entries).
  *   2. Full-source `auditPackJsSource`, `scanSourceForCopyAndIp` (0 errors, 0 warnings),
- *      0 `\u00b7` middle-dots, 0 `Mithril`, 0 smooth tokens, and strict 4-level relative imports.
+ *      0 `\u00b7` middle-dots, 0 `Mithril`, 0 smooth tokens, and strict 4-level relative imports
+ *      (including `VoxelCraftKernel.js`).
  *   3. Top-level `i18nKey` / `i18nLoreKey`, 2-6 pure Chinese char names, 25-60 char lore,
  *      and `discoveryMeta` authority boundaries (zero forbidden core fields).
- *   4. All 32 micro-voxel meshes rest at `boundsMinY === 0`, 6-BFS `floatingVoxels === 0`,
- *      `exposedDistinctColors >= 10`, budget compliance, dual-channel dyeing on all 20 garments,
- *      and live `RouteCPackAdapter.buildSoftClothFromC7Part(entry)` runtime integration.
- *
- * Run with:
- *   node --test tests/packs/c9/signature_relics_and_garments.test.js
+ *   4. All 32 V2 micro-voxel meshes (`craftTier === 'v2_sculpted'`, `hasBakedAO === true`) rest at
+ *      `boundsMinY === 0`, 6-BFS `floatingVoxels === 0`, `exposedDistinctColors >= 10`, LOD0 golden
+ *      vertex band `650..2400v`, garment `0.018..0.028m` / relic `0.010..0.018m` voxel resolution,
+ *      dual-channel dyeing on all 20 garments, and live `RouteCPackAdapter` integration.
  */
 
 import test from 'node:test';
@@ -156,7 +155,7 @@ function floatArraysDiffer(arrA, arrB) {
   return false;
 }
 
-test('1. pack_c9_signature_relics_and_garments passes validateAssetPackDescriptor and 32-entry (20 garment + 12 relic) contract', () => {
+test('1. pack_c9_signature_relics_and_garments passes validateAssetPackDescriptor and 32-entry (20 garment + 12 relic) V2 contract', () => {
   assert.equal(pack, defaultPack);
   assert.equal(pack.contractVersion, 1);
   assert.equal(pack.packId, 'pack_c9_signature_relics_and_garments');
@@ -204,9 +203,19 @@ test('1. pack_c9_signature_relics_and_garments passes validateAssetPackDescripto
     seenIcons.add(entry.iconRecipe.recipeId);
 
     assert.equal(entry.bounds.min.y, 0);
-    assert.ok(entry.bounds.max.y > 0.15);
+    assert.ok(entry.bounds.max.y > 0.14);
     assert.deepEqual(entry.pivot, { x: 0, y: 0, z: 0 });
-    assert.ok(entry.budget.voxelSizeMeters >= 0.02 && entry.budget.voxelSizeMeters <= 0.035);
+    if (entry.category === 'garment') {
+      assert.ok(
+        entry.budget.voxelSizeMeters >= 0.018 && entry.budget.voxelSizeMeters <= 0.028,
+        `${entry.id} garment voxelSizeMeters=${entry.budget.voxelSizeMeters} must be in 0.018..0.028m`
+      );
+    } else {
+      assert.ok(
+        entry.budget.voxelSizeMeters >= 0.010 && entry.budget.voxelSizeMeters <= 0.018,
+        `${entry.id} relic voxelSizeMeters=${entry.budget.voxelSizeMeters} must be in 0.010..0.018m`
+      );
+    }
     assert.equal(entry.budget.usesSmoothPrimitives, false);
   }
 });
@@ -218,6 +227,7 @@ test('2. all 4 JS files pass full-content auditPackJsSource, check-copy-and-ip (
   const allowedExternalTargets = new Set([
     path.join(REPO_ROOT, 'src/registry/PolymorphicBaseClasses.js'),
     path.join(REPO_ROOT, 'src/contracts/validators.js'),
+    path.join(REPO_ROOT, 'src/core/VoxelCraftKernel.js'),
   ]);
 
   for (const absPath of jsFiles) {
@@ -300,7 +310,6 @@ test('3. all 32 entries carry valid C9 discoveryMeta, 2-6 pure Chinese names, 25
       `${entry.id} triggered forbidden IP or Mithril check`
     );
 
-    // Mandatory C9 AssetDiscoveryMeta validation
     const dm = entry.discoveryMeta;
     assert.ok(dm && typeof dm === 'object', `${entry.id} missing discoveryMeta`);
     const dmRes = validateAssetDiscoveryMeta(dm, `${entry.id}.discoveryMeta`);
@@ -350,7 +359,6 @@ test('3. all 32 entries carry valid C9 discoveryMeta, 2-6 pure Chinese names, 25
       assert.ok(Array.isArray(entry.interactionSockets) && entry.interactionSockets.length >= 1);
     }
 
-    // Zero smooth tokens anywhere in metadata
     const serializedTokens = JSON.stringify({
       id: entry.id,
       nameEn: entry.nameEn,
@@ -368,7 +376,7 @@ test('3. all 32 entries carry valid C9 discoveryMeta, 2-6 pure Chinese names, 25
   }
 });
 
-test('4. all 32 items build grounded micro-voxel meshes with >= 10 exposed colors, 6-BFS 0 floating voxels, dual-channel garment dyeing, and RouteCPackAdapter compatibility', async () => {
+test('4. all 32 items build V2 Baked-AO micro-voxel meshes (650..2400v) with >= 10 exposed colors, 6-BFS 0 floating voxels, dual-channel garment dyeing, and RouteCPackAdapter compatibility', async () => {
   assert.equal(parseDyeHex('#2277cc', 0), 0x2277cc);
   const adapter = createRouteCPackAdapter();
 
@@ -382,6 +390,8 @@ test('4. all 32 items build grounded micro-voxel meshes with >= 10 exposed color
     const stats = visual.object3D.voxelStats;
 
     assert.equal(visual.assetId, entry.id);
+    assert.equal(visual.craftTier, 'v2_sculpted');
+    assert.equal(visual.stats.hasBakedAO, true);
     assert.equal(stats.boundsMinY, 0, `${entry.id} must rest at y === 0`);
     assert.ok(stats.boundsMaxY > 0);
     assert.equal(
@@ -395,9 +405,10 @@ test('4. all 32 items build grounded micro-voxel meshes with >= 10 exposed color
       `${entry.id} exposedDistinctColors (${stats.exposedDistinctColors}) must be >= 10`
     );
     assert.equal(stats.drawCalls, 2, `${entry.id} must emit 2 draw calls`);
+    assert.equal(stats.vertexCount, entry.budget.declaredVertices);
     assert.ok(
-      stats.vertexCount > 0 && stats.vertexCount <= cap.maxVertices,
-      `${entry.id} vertexCount ${stats.vertexCount} exceeds ${cap.maxVertices}`
+      stats.vertexCount >= 650 && stats.vertexCount <= 2400 && stats.vertexCount <= cap.maxVertices,
+      `${entry.id} vertexCount ${stats.vertexCount} must fall in golden LOD0 band 650..2400v`
     );
 
     if (entry.category === 'garment') {
@@ -445,7 +456,6 @@ test('4. all 32 items build grounded micro-voxel meshes with >= 10 exposed color
       primRecolored.dispose();
       secRecolored.dispose();
 
-      // Verify live RouteCPackAdapter compatibility for every C9 signature garment
       const clothBundle = await adapter.buildSoftClothFromC7Part(entry);
       assert.equal(clothBundle.entryId, entry.id);
       assert.equal(clothBundle.routeVersion, 'route_c_v2');

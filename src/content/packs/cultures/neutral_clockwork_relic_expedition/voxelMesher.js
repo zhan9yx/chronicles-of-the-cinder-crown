@@ -1,20 +1,27 @@
 /**
  * @file src/content/packs/cultures/neutral_clockwork_relic_expedition/voxelMesher.js
- * Isolated zero-dependency lazy greedy micro-voxel volume builder, stepped octagonal
- * cogwheel stamper (`stepped_octagonal_cogwheel`), and contract helpers for Track C3-09
- * `pack_c3_culture_clockwork_relic_expedition` (`domain: 'cultures'`).
- *
- * Strict invariants:
- * - Zero top-level Three.js instantiations (all geometry/material/mesh objects created lazily inside buildVisual).
- * - Zero core engine/world/systems/ui or external npm imports.
- * - Zero smooth primitives (100% stepped axis-aligned greedy voxel quads).
+ * V2 Sculpted Micro-Voxel & 26-Neighbor Baked-AO Greedy Mesher for Track C3-09
+ * `pack_c3_culture_clockwork_relic_expedition` (`domain: 'cultures'`),
+ * powered by `VoxelCraftKernel`.
  */
 
-import { ArchitecturalBuildingBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  lerpColorHex,
+  packColorHex,
+  shadeColorHex,
+} from '../../../../core/VoxelCraftKernel.js';
 
 export const MAT_BUCKET_MATTE = 0;
 export const MAT_BUCKET_METAL = 1;
 export const MAT_BUCKET_EMISSIVE = 2;
+
+const BUCKET_KEY_BY_ID = Object.freeze({
+  [MAT_BUCKET_MATTE]: 'matte',
+  [MAT_BUCKET_METAL]: 'metal',
+  [MAT_BUCKET_EMISSIVE]: 'emissive',
+});
 
 export const CLOCKWORK_PALETTE = Object.freeze({
   plinthStoneA: 0x56545c,
@@ -29,124 +36,94 @@ export const CLOCKWORK_PALETTE = Object.freeze({
   slateRoofA: 0x4b5159,
   slateRoofB: 0x3e434a,
   redCopper: 0xb86f42,
+  copperDark: 0x8f522e,
   agedBrass: 0xc99a49,
+  brightGold: 0xe6b84c,
   darkIron: 0x3c404a,
   steelGrey: 0x7a828f,
   skylightGlass: 0x9bd6e8,
   warmGlow: 0xffcf75,
   aetherAmber: 0xfbbf24,
   clothCanvas: 0xc9bba3,
+  canvasShade: 0xb0a086,
   leatherUmber: 0x66442e,
+  leatherDark: 0x4a3020,
   porcelainCream: 0xe8e2d5,
 });
 
-export function hashCoords3(x, y, z) {
-  let h = (Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(z | 0, 83492791)) >>> 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
-  return (h ^ (h >>> 16)) >>> 0;
-}
-
-export function masonryCourseColor(vx, vy, vz, colA, colB) {
-  const course = vy >> 1;
-  const shift = (course & 1) * 2;
-  return (hashCoords3((vx + shift) >> 2, course, (vz + shift) >> 2) & 1) === 0 ? colA : colB;
-}
-
-export function clampNonZeroHex(hex) {
-  const clean = (Number(hex) >>> 0) & 0xffffff;
-  return clean === 0 ? 0x040404 : clean;
-}
-
-export class ClockworkVoxelGrid {
-  constructor(sx, sy, sz, voxelSize = 0.1) {
-    this.sx = Math.max(1, sx | 0);
-    this.sy = Math.max(1, sy | 0);
-    this.sz = Math.max(1, sz | 0);
-    this.voxelSize = Number(voxelSize) > 0 ? Number(voxelSize) : 0.1;
-    this.strideZ = this.sx;
-    this.strideY = this.sx * this.sz;
-    const total = this.sx * this.sy * this.sz;
-    this.data = new Uint32Array(total);
-    this.mat = new Uint8Array(total);
+export class ClockworkVoxelGrid extends VoxelCraftGrid {
+  constructor(sx, sy, sz, voxelSize = 0.1, options = {}) {
+    const maxBuckets = Number(options.maxBuckets ?? 3);
+    const materialKeys =
+      maxBuckets <= 1
+        ? ['matte']
+        : maxBuckets === 2
+          ? ['matte', 'metal']
+          : ['matte', 'metal', 'emissive'];
+    super(sx, sy, sz, {
+      voxelSizeMeters: Number(voxelSize) > 0 ? Number(voxelSize) : 0.1,
+      materialKeys,
+    });
+    this.sx = this.dimX;
+    this.sy = this.dimY;
+    this.sz = this.dimZ;
+    this.voxelSize = this.voxelSizeMeters;
+    this._maxBuckets = maxBuckets;
   }
 
-  inBounds(vx, vy, vz) {
-    return vx >= 0 && vx < this.sx && vy >= 0 && vy < this.sy && vz >= 0 && vz < this.sz;
-  }
-
-  index(vx, vy, vz) {
-    return vy * this.strideY + vz * this.strideZ + vx;
-  }
-
-  get(vx, vy, vz) {
-    if (!this.inBounds(vx, vy, vz)) return 0;
-    return this.data[this.index(vx, vy, vz)];
-  }
-
-  getMat(vx, vy, vz) {
-    if (!this.inBounds(vx, vy, vz)) return 0;
-    return this.mat[this.index(vx, vy, vz)];
+  _bucketToMatKey(matBucket = MAT_BUCKET_MATTE) {
+    if (this._maxBuckets <= 1) return 'matte';
+    if (matBucket === MAT_BUCKET_EMISSIVE) {
+      return this._maxBuckets === 2 ? 'metal' : 'emissive';
+    }
+    if (matBucket === MAT_BUCKET_METAL) return 'metal';
+    return 'matte';
   }
 
   set(vx, vy, vz, colorHex, matBucket = MAT_BUCKET_MATTE) {
-    if (!this.inBounds(vx, vy, vz)) return;
-    const idx = this.index(vx, vy, vz);
     if (!colorHex || colorHex <= 0) {
-      this.data[idx] = 0;
-      this.mat[idx] = 0;
+      this.clear(vx, vy, vz);
       return;
     }
-    this.data[idx] = clampNonZeroHex(colorHex);
-    this.mat[idx] = matBucket & 0xff;
+    super.set(vx, vy, vz, packColorHex(colorHex), this._bucketToMatKey(matBucket));
   }
 
   box(x0, y0, z0, x1, y1, z1, colorOrFn, matBucket = MAT_BUCKET_MATTE) {
-    const minX = Math.max(0, Math.min(x0, x1) | 0);
-    const maxX = Math.min(this.sx - 1, Math.max(x0, x1) | 0);
-    const minY = Math.max(0, Math.min(y0, y1) | 0);
-    const maxY = Math.min(this.sy - 1, Math.max(y0, y1) | 0);
-    const minZ = Math.max(0, Math.min(z0, z1) | 0);
-    const maxZ = Math.min(this.sz - 1, Math.max(z0, z1) | 0);
-    const isFn = typeof colorOrFn === 'function';
-
-    for (let vy = minY; vy <= maxY; vy += 1) {
-      for (let vz = minZ; vz <= maxZ; vz += 1) {
-        for (let vx = minX; vx <= maxX; vx += 1) {
-          const col = isFn ? colorOrFn(vx, vy, vz) : colorOrFn;
-          this.set(vx, vy, vz, col, matBucket);
-        }
-      }
-    }
-  }
-
-  octagonalPrismY(cx, cz, y0, y1, radiusVox, colorOrFn, matBucket = MAT_BUCKET_MATTE) {
-    const r = Math.max(0, Math.round(radiusVox));
-    if (r === 0) {
-      this.box(Math.round(cx), y0, Math.round(cz), Math.round(cx), y1, Math.round(cz), colorOrFn, matBucket);
+    if (colorOrFn === 0 || colorOrFn === null) {
+      this.clearBox(x0, y0, z0, x1, y1, z1);
       return;
     }
-    const diagLimit = Math.max(1, Math.round(r * 1.42));
-    const minX = Math.max(0, Math.floor(cx - r));
-    const maxX = Math.min(this.sx - 1, Math.ceil(cx + r));
-    const minZ = Math.max(0, Math.floor(cz - r));
-    const maxZ = Math.min(this.sz - 1, Math.ceil(cz + r));
-    const minY = Math.max(0, Math.min(y0, y1) | 0);
-    const maxY = Math.min(this.sy - 1, Math.max(y0, y1) | 0);
-    const isFn = typeof colorOrFn === 'function';
-
-    for (let vy = minY; vy <= maxY; vy += 1) {
-      for (let vz = minZ; vz <= maxZ; vz += 1) {
-        const dz = Math.abs(vz - cz);
-        if (dz > r) continue;
-        for (let vx = minX; vx <= maxX; vx += 1) {
-          const dx = Math.abs(vx - cx);
-          if (dx <= r && dx + dz <= diagLimit) {
-            const col = isFn ? colorOrFn(vx, vy, vz) : colorOrFn;
+    const matKey = this._bucketToMatKey(matBucket);
+    if (typeof colorOrFn === 'function') {
+      const minX = Math.max(0, Math.min(x0, x1) | 0);
+      const maxX = Math.min(this.dimX - 1, Math.max(x0, x1) | 0);
+      const minY = Math.max(0, Math.min(y0, y1) | 0);
+      const maxY = Math.min(this.dimY - 1, Math.max(y0, y1) | 0);
+      const minZ = Math.max(0, Math.min(z0, z1) | 0);
+      const maxZ = Math.min(this.dimZ - 1, Math.max(z0, z1) | 0);
+      for (let vy = minY; vy <= maxY; vy += 1) {
+        for (let vz = minZ; vz <= maxZ; vz += 1) {
+          for (let vx = minX; vx <= maxX; vx += 1) {
+            const col = colorOrFn(vx, vy, vz);
             this.set(vx, vy, vz, col, matBucket);
           }
         }
       }
+      return;
     }
+    super.box(x0, y0, z0, x1, y1, z1, packColorHex(colorOrFn), matKey);
+  }
+
+  /**
+   * Clean 2-box chamfered octagonal prism along +Y that greedy-merges into crisp facets.
+   */
+  octagonalPrismY(cx, cz, y0, y1, radiusVox, colorOrFn, matBucket = MAT_BUCKET_MATTE) {
+    const r = Math.max(1, Math.round(radiusVox));
+    const cut = Math.max(1, Math.round(r * 0.68));
+    const icx = Math.round(cx);
+    const icz = Math.round(cz);
+    this.box(icx - cut, y0, icz - r, icx + cut, y1, icz + r, colorOrFn, matBucket);
+    this.box(icx - r, y0, icz - cut, icx + r, y1, icz + cut, colorOrFn, matBucket);
   }
 
   /**
@@ -166,299 +143,96 @@ export class ClockworkVoxelGrid {
     hollowSpokes = true,
   }) {
     const r = Math.max(2, Math.round(radiusVox));
-    const diag = Math.round(r * 1.42);
-    const innerR = Math.max(1, r - 1);
-    const innerDiag = Math.round(innerR * 1.42);
+    const cut = Math.max(1, Math.round(r * 0.65));
+    const icu = Math.round(cu);
+    const icv = Math.round(cv);
+    const iw0 = Math.min(w0, w1) | 0;
+    const iw1 = Math.max(w0, w1) | 0;
 
-    const put = (u, v, col) => {
-      for (let w = Math.min(w0, w1) | 0; w <= (Math.max(w0, w1) | 0); w += 1) {
-        if (plane === 'xy') {
-          this.set(u, v, w, col, matBucket);
-        } else if (plane === 'xz') {
-          this.set(u, w, v, col, matBucket);
-        } else {
-          this.set(w, u, v, col, matBucket);
-        }
+    const fillSpan = (u0, v0, u1, v1, col) => {
+      if (plane === 'xy') {
+        this.box(u0, v0, iw0, u1, v1, iw1, col, matBucket);
+      } else if (plane === 'xz') {
+        this.box(u0, iw0, v0, u1, iw1, v1, col, matBucket);
+      } else {
+        this.box(iw0, u0, v0, iw1, u1, v1, col, matBucket);
       }
     };
 
-    for (let u = Math.floor(cu - r - 1); u <= Math.ceil(cu + r + 1); u += 1) {
-      for (let v = Math.floor(cv - r - 1); v <= Math.ceil(cv + r + 1); v += 1) {
-        const du = Math.abs(u - cu);
-        const dv = Math.abs(v - cv);
-        const inDisc = du <= r && dv <= r && du + dv <= diag;
-        const inCore = du < innerR && dv < innerR && du + dv < innerDiag;
-        const isSpoke = du <= 0.6 || dv <= 0.6;
-        const isHub = du <= 1.0 && dv <= 1.0;
+    if (!hollowSpokes) {
+      fillSpan(icu - cut, icv - r, icu + cut, icv + r, rimHex);
+      fillSpan(icu - r, icv - cut, icu + r, icv + cut, rimHex);
+    } else {
+      // Chamfered octagonal rim + cross spokes + hub
+      fillSpan(icu - cut, icv + r - 1, icu + cut, icv + r, rimHex);
+      fillSpan(icu - cut, icv - r, icu + cut, icv - r + 1, rimHex);
+      fillSpan(icu - r, icv - cut, icu - r + 1, icv + cut, rimHex);
+      fillSpan(icu + r - 1, icv - cut, icu + r, icv + cut, rimHex);
+      // 4 diagonal rim connectors
+      fillSpan(icu - r + 1, icv + cut, icu - cut, icv + r - 1, rimHex);
+      fillSpan(icu + cut, icv + cut, icu + r - 1, icv + r - 1, rimHex);
+      fillSpan(icu - r + 1, icv - r + 1, icu - cut, icv - cut, rimHex);
+      fillSpan(icu + cut, icv - r + 1, icu + r - 1, icv - cut, rimHex);
+      // Cross spokes & central hub
+      fillSpan(icu, icv - r + 1, icu, icv + r - 1, rimHex);
+      fillSpan(icu - r + 1, icv, icu + r - 1, icv, rimHex);
+      fillSpan(icu - 1, icv - 1, icu + 1, icv + 1, rimHex);
+    }
 
-        if (inDisc) {
-          if (isHub || !hollowSpokes || !inCore || isSpoke) {
-            put(u, v, rimHex);
-          }
-        } else {
-          // 8 stepped cardinal & diagonal gear teeth protruding 1 voxel outside the octagon rim
-          const isCardinalTooth =
-            (du <= 0.6 && dv <= r + 1 && dv > r) ||
-            (dv <= 0.6 && du <= r + 1 && du > r);
-          const isDiagTooth =
-            Math.abs(du - dv) <= 0.6 && du + dv <= diag + 2 && du + dv > diag;
-          if (isCardinalTooth || isDiagTooth) {
-            put(u, v, toothHex);
-          }
+    // 8 cardinal & diagonal protruding teeth
+    fillSpan(icu, icv + r + 1, icu, icv + r + 1, toothHex);
+    fillSpan(icu, icv - r - 1, icu, icv - r - 1, toothHex);
+    fillSpan(icu + r + 1, icv, icu + r + 1, icv, toothHex);
+    fillSpan(icu - r - 1, icv, icu - r - 1, icv, toothHex);
+    const dTooth = Math.max(2, Math.round(r * 0.78));
+    fillSpan(icu + dTooth, icv + dTooth, icu + dTooth, icv + dTooth, toothHex);
+    fillSpan(icu - dTooth, icv + dTooth, icu - dTooth, icv + dTooth, toothHex);
+    fillSpan(icu + dTooth, icv - dTooth, icu + dTooth, icv - dTooth, toothHex);
+    fillSpan(icu - dTooth, icv - dTooth, icu - dTooth, icv - dTooth, toothHex);
+  }
+
+  sculptSolidPitchedRoof(opts) {
+    const roofMat = this._bucketToMatKey(opts.roofBucket ?? MAT_BUCKET_MATTE);
+    const wallMat = this._bucketToMatKey(opts.wallBucket ?? MAT_BUCKET_MATTE);
+    const trimMat = this._bucketToMatKey(opts.trimBucket ?? MAT_BUCKET_METAL);
+    this.sculptPitchedGableRoof({
+      ...opts,
+      roofMat,
+      wallMat,
+      trimMat,
+    });
+    const minX = Math.min(opts.x0, opts.x1);
+    const maxX = Math.max(opts.x0, opts.x1);
+    const minZ = Math.min(opts.z0, opts.z1);
+    const maxZ = Math.max(opts.z0, opts.z1);
+    const overhang = opts.overhang ?? 1;
+    const span = opts.ridgeAlongZ ? maxX - minX : maxZ - minZ;
+    const halfSpan = Math.ceil(span / 2);
+    const totalRise = Math.max(4, Math.round((halfSpan + overhang) * (opts.pitchSlope ?? 0.58)));
+
+    for (let step = 0; step <= totalRise; step += 1) {
+      const inset = Math.floor((step / Math.max(1, totalRise)) * (halfSpan + overhang));
+      const y = opts.yBase + step;
+      if (y >= this.dimY) break;
+      if (opts.ridgeAlongZ) {
+        const lx = Math.max(minX + 1, minX - overhang + inset + 2);
+        const rx = Math.min(maxX - 1, maxX + overhang - inset - 2);
+        if (lx <= rx && minZ + 1 <= maxZ - 1) {
+          super.box(lx, y, minZ + 1, rx, y, maxZ - 1, packColorHex(opts.gableFillColor), wallMat);
+        }
+      } else {
+        const lz = Math.max(minZ + 1, minZ - overhang + inset + 2);
+        const rz = Math.min(maxZ - 1, maxZ + overhang - inset - 2);
+        if (lz <= rz && minX + 1 <= maxX - 1) {
+          super.box(minX + 1, y, lz, maxX - 1, y, rz, packColorHex(opts.gableFillColor), wallMat);
         }
       }
     }
   }
 
-  countSolidVoxels() {
-    let count = 0;
-    for (let i = 0; i < this.data.length; i += 1) {
-      if (this.data[i] !== 0) count += 1;
-    }
-    return count;
+  pruneFloatingVoxels(options = {}) {
+    return super.pruneFloatingVoxels({ policy: options.policy || 'ground' });
   }
-
-  pruneFloatingVoxels() {
-    return ArchitecturalBuildingBase.pruneUnsupportedFloatingVoxels(this);
-  }
-}
-
-function pushQuadToBucket(bucket, v0, v1, v2, v3, nx, ny, nz, colorHex) {
-  const baseVertex = bucket.positions.length / 3;
-  bucket.positions.push(
-    v0[0], v0[1], v0[2],
-    v1[0], v1[1], v1[2],
-    v2[0], v2[1], v2[2],
-    v3[0], v3[1], v3[2]
-  );
-  bucket.normals.push(
-    nx, ny, nz,
-    nx, ny, nz,
-    nx, ny, nz,
-    nx, ny, nz
-  );
-
-  const r = ((colorHex >>> 16) & 0xff) / 255;
-  const g = ((colorHex >>> 8) & 0xff) / 255;
-  const b = (colorHex & 0xff) / 255;
-  bucket.colors.push(
-    r, g, b,
-    r, g, b,
-    r, g, b,
-    r, g, b
-  );
-
-  bucket.indices.push(
-    baseVertex, baseVertex + 1, baseVertex + 2,
-    baseVertex, baseVertex + 2, baseVertex + 3
-  );
-  bucket.quadCount += 1;
-}
-
-function extractGreedyBuckets(grid, options = {}) {
-  const vs = grid.voxelSize;
-  const xOffset = options.xOffset ?? (-grid.sx * vs * 0.5);
-  const yOffset = options.yOffset ?? 0;
-  const zOffset = options.zOffset ?? (-grid.sz * vs * 0.5);
-  const maxBuckets = Number(options.maxBuckets ?? 3);
-
-  const buckets = [
-    { kind: 'matte', positions: [], normals: [], colors: [], indices: [], quadCount: 0 },
-    { kind: 'metal', positions: [], normals: [], colors: [], indices: [], quadCount: 0 },
-    { kind: 'emissive', positions: [], normals: [], colors: [], indices: [], quadCount: 0 },
-  ];
-
-  const resolveBucketIndex = (rawMat) => {
-    if (maxBuckets <= 1) return MAT_BUCKET_MATTE;
-    if (rawMat === MAT_BUCKET_EMISSIVE) {
-      return maxBuckets === 2 ? MAT_BUCKET_METAL : MAT_BUCKET_EMISSIVE;
-    }
-    if (rawMat === MAT_BUCKET_METAL) return MAT_BUCKET_METAL;
-    return MAT_BUCKET_MATTE;
-  };
-
-  const greedyMerge2D = (dimU, dimV, maskColor, maskMat, emitQuadFn) => {
-    const used = new Uint8Array(dimU * dimV);
-    for (let v = 0; v < dimV; v += 1) {
-      for (let u = 0; u < dimU; u += 1) {
-        const idx = v * dimU + u;
-        const col = maskColor[idx];
-        if (col === 0 || used[idx]) continue;
-        const matB = maskMat[idx];
-
-        let w = 1;
-        while (u + w < dimU) {
-          const nextIdx = v * dimU + (u + w);
-          if (used[nextIdx] || maskColor[nextIdx] !== col || maskMat[nextIdx] !== matB) break;
-          w += 1;
-        }
-
-        let h = 1;
-        outerH: while (v + h < dimV) {
-          for (let du = 0; du < w; du += 1) {
-            const checkIdx = (v + h) * dimU + (u + du);
-            if (used[checkIdx] || maskColor[checkIdx] !== col || maskMat[checkIdx] !== matB) {
-              break outerH;
-            }
-          }
-          h += 1;
-        }
-
-        for (let dv = 0; dv < h; dv += 1) {
-          for (let du = 0; du < w; du += 1) {
-            used[(v + dv) * dimU + (u + du)] = 1;
-          }
-        }
-
-        emitQuadFn(u, v, w, h, col, matB);
-      }
-    }
-  };
-
-  const { sx, sy, sz } = grid;
-
-  // 1. +X and -X slices
-  {
-    const maskColPos = new Uint32Array(sz * sy);
-    const maskMatPos = new Uint8Array(sz * sy);
-    const maskColNeg = new Uint32Array(sz * sy);
-    const maskMatNeg = new Uint8Array(sz * sy);
-
-    for (let vx = 0; vx < sx; vx += 1) {
-      maskColPos.fill(0);
-      maskColNeg.fill(0);
-      for (let vy = 0; vy < sy; vy += 1) {
-        for (let vz = 0; vz < sz; vz += 1) {
-          const c = grid.get(vx, vy, vz);
-          if (c === 0) continue;
-          const m = resolveBucketIndex(grid.getMat(vx, vy, vz));
-          const mIdx = vy * sz + vz;
-          if (grid.get(vx + 1, vy, vz) === 0) {
-            maskColPos[mIdx] = c;
-            maskMatPos[mIdx] = m;
-          }
-          if (grid.get(vx - 1, vy, vz) === 0) {
-            maskColNeg[mIdx] = c;
-            maskMatNeg[mIdx] = m;
-          }
-        }
-      }
-
-      const xPos = xOffset + (vx + 1) * vs;
-      greedyMerge2D(sz, sy, maskColPos, maskMatPos, (u, v, w, h, col, matB) => {
-        const z0 = zOffset + u * vs;
-        const z1 = zOffset + (u + w) * vs;
-        const y0 = yOffset + v * vs;
-        const y1 = yOffset + (v + h) * vs;
-        pushQuadToBucket(buckets[matB], [xPos, y0, z1], [xPos, y0, z0], [xPos, y1, z0], [xPos, y1, z1], 1, 0, 0, col);
-      });
-
-      const xNeg = xOffset + vx * vs;
-      greedyMerge2D(sz, sy, maskColNeg, maskMatNeg, (u, v, w, h, col, matB) => {
-        const z0 = zOffset + u * vs;
-        const z1 = zOffset + (u + w) * vs;
-        const y0 = yOffset + v * vs;
-        const y1 = yOffset + (v + h) * vs;
-        pushQuadToBucket(buckets[matB], [xNeg, y0, z0], [xNeg, y0, z1], [xNeg, y1, z1], [xNeg, y1, z0], -1, 0, 0, col);
-      });
-    }
-  }
-
-  // 2. +Y and -Y slices
-  {
-    const maskColPos = new Uint32Array(sx * sz);
-    const maskMatPos = new Uint8Array(sx * sz);
-    const maskColNeg = new Uint32Array(sx * sz);
-    const maskMatNeg = new Uint8Array(sx * sz);
-
-    for (let vy = 0; vy < sy; vy += 1) {
-      maskColPos.fill(0);
-      maskColNeg.fill(0);
-      for (let vz = 0; vz < sz; vz += 1) {
-        for (let vx = 0; vx < sx; vx += 1) {
-          const c = grid.get(vx, vy, vz);
-          if (c === 0) continue;
-          const m = resolveBucketIndex(grid.getMat(vx, vy, vz));
-          const mIdx = vz * sx + vx;
-          if (grid.get(vx, vy + 1, vz) === 0) {
-            maskColPos[mIdx] = c;
-            maskMatPos[mIdx] = m;
-          }
-          if (grid.get(vx, vy - 1, vz) === 0) {
-            maskColNeg[mIdx] = c;
-            maskMatNeg[mIdx] = m;
-          }
-        }
-      }
-
-      const yPos = yOffset + (vy + 1) * vs;
-      greedyMerge2D(sx, sz, maskColPos, maskMatPos, (u, v, w, h, col, matB) => {
-        const x0 = xOffset + u * vs;
-        const x1 = xOffset + (u + w) * vs;
-        const z0 = zOffset + v * vs;
-        const z1 = zOffset + (v + h) * vs;
-        pushQuadToBucket(buckets[matB], [x0, yPos, z1], [x1, yPos, z1], [x1, yPos, z0], [x0, yPos, z0], 0, 1, 0, col);
-      });
-
-      const yNeg = yOffset + vy * vs;
-      greedyMerge2D(sx, sz, maskColNeg, maskMatNeg, (u, v, w, h, col, matB) => {
-        const x0 = xOffset + u * vs;
-        const x1 = xOffset + (u + w) * vs;
-        const z0 = zOffset + v * vs;
-        const z1 = zOffset + (v + h) * vs;
-        pushQuadToBucket(buckets[matB], [x0, yNeg, z0], [x1, yNeg, z0], [x1, yNeg, z1], [x0, yNeg, z1], 0, -1, 0, col);
-      });
-    }
-  }
-
-  // 3. +Z and -Z slices
-  {
-    const maskColPos = new Uint32Array(sx * sy);
-    const maskMatPos = new Uint8Array(sx * sy);
-    const maskColNeg = new Uint32Array(sx * sy);
-    const maskMatNeg = new Uint8Array(sx * sy);
-
-    for (let vz = 0; vz < sz; vz += 1) {
-      maskColPos.fill(0);
-      maskColNeg.fill(0);
-      for (let vy = 0; vy < sy; vy += 1) {
-        for (let vx = 0; vx < sx; vx += 1) {
-          const c = grid.get(vx, vy, vz);
-          if (c === 0) continue;
-          const m = resolveBucketIndex(grid.getMat(vx, vy, vz));
-          const mIdx = vy * sx + vx;
-          if (grid.get(vx, vy, vz + 1) === 0) {
-            maskColPos[mIdx] = c;
-            maskMatPos[mIdx] = m;
-          }
-          if (grid.get(vx, vy, vz - 1) === 0) {
-            maskColNeg[mIdx] = c;
-            maskMatNeg[mIdx] = m;
-          }
-        }
-      }
-
-      const zPos = zOffset + (vz + 1) * vs;
-      greedyMerge2D(sx, sy, maskColPos, maskMatPos, (u, v, w, h, col, matB) => {
-        const x0 = xOffset + u * vs;
-        const x1 = xOffset + (u + w) * vs;
-        const y0 = yOffset + v * vs;
-        const y1 = yOffset + (v + h) * vs;
-        pushQuadToBucket(buckets[matB], [x0, y0, zPos], [x1, y0, zPos], [x1, y1, zPos], [x0, y1, zPos], 0, 0, 1, col);
-      });
-
-      const zNeg = zOffset + vz * vs;
-      greedyMerge2D(sx, sy, maskColNeg, maskMatNeg, (u, v, w, h, col, matB) => {
-        const x0 = xOffset + u * vs;
-        const x1 = xOffset + (u + w) * vs;
-        const y0 = yOffset + v * vs;
-        const y1 = yOffset + (v + h) * vs;
-        pushQuadToBucket(buckets[matB], [x1, y0, zNeg], [x0, y0, zNeg], [x0, y1, zNeg], [x1, y1, zNeg], 0, 0, -1, col);
-      });
-    }
-  }
-
-  return buckets;
 }
 
 function computePositionsAabb(positions) {
@@ -488,236 +262,204 @@ function computePositionsAabb(positions) {
   };
 }
 
-function createIsomorphicThreeAdapter(ctx) {
-  const runtimeThree = (ctx && ctx.three) || (ctx && ctx.THREE) || globalThis.THREE || null;
-  if (runtimeThree && typeof runtimeThree.Group === 'function') {
-    return {
-      createGroup(name) {
-        const g = new runtimeThree.Group();
-        g.name = name;
-        return g;
-      },
-      createGeometry(bucket) {
-        const geom = new runtimeThree.BufferGeometry();
-        geom.setAttribute('position', new runtimeThree.Float32BufferAttribute(bucket.positions, 3));
-        geom.setAttribute('normal', new runtimeThree.Float32BufferAttribute(bucket.normals, 3));
-        geom.setAttribute('color', new runtimeThree.Float32BufferAttribute(bucket.colors, 3));
-        if (bucket.positions.length / 3 > 65535) {
-          geom.setIndex(new runtimeThree.Uint32BufferAttribute(bucket.indices, 1));
-        } else {
-          geom.setIndex(new runtimeThree.Uint16BufferAttribute(bucket.indices, 1));
-        }
-        geom.computeBoundingBox();
-        return geom;
-      },
-      createMaterial(kind) {
-        if (kind === 'metal') {
-          return new runtimeThree.MeshStandardMaterial({
-            vertexColors: true,
-            roughness: 0.34,
-            metalness: 0.85,
-          });
-        }
-        if (kind === 'emissive') {
-          return new runtimeThree.MeshStandardMaterial({
-            vertexColors: true,
-            roughness: 0.25,
-            metalness: 0.1,
-            emissive: new runtimeThree.Color(0xffcf75),
-            emissiveIntensity: 0.8,
-          });
-        }
-        return new runtimeThree.MeshStandardMaterial({
-          vertexColors: true,
-          roughness: 0.82,
-          metalness: 0.06,
-        });
-      },
-      createMesh(geom, mat, name) {
-        const m = new runtimeThree.Mesh(geom, mat);
-        m.name = name;
-        m.castShadow = true;
-        m.receiveShadow = true;
-        return m;
-      },
-    };
-  }
-
-  return {
-    createGroup(name) {
-      return {
-        isObject3D: true,
-        isGroup: true,
-        type: 'Group',
-        name,
-        position: { x: 0, y: 0, z: 0 },
-        rotation: { x: 0, y: 0, z: 0 },
-        scale: { x: 1, y: 1, z: 1 },
-        children: [],
-        parent: null,
-        userData: {},
-        add(child) {
-          if (child && child !== this) {
-            if (child.parent && typeof child.parent.remove === 'function') {
-              child.parent.remove(child);
-            }
-            child.parent = this;
-            this.children.push(child);
-          }
-          return this;
-        },
-        remove(child) {
-          const idx = this.children.indexOf(child);
-          if (idx >= 0) {
-            this.children.splice(idx, 1);
-            child.parent = null;
-          }
-          return this;
-        },
-      };
-    },
-    createGeometry(bucket) {
-      const posArr = new Float32Array(bucket.positions);
-      const normArr = new Float32Array(bucket.normals);
-      const colArr = new Float32Array(bucket.colors);
-      const idxArr =
-        posArr.length / 3 > 65535
-          ? new Uint32Array(bucket.indices)
-          : new Uint16Array(bucket.indices);
-      const geom = {
-        isBufferGeometry: true,
-        type: 'BufferGeometry',
-        disposed: false,
-        attributes: {
-          position: { array: posArr, itemSize: 3, count: posArr.length / 3 },
-          normal: { array: normArr, itemSize: 3, count: normArr.length / 3 },
-          color: { array: colArr, itemSize: 3, count: colArr.length / 3 },
-        },
-        index: { array: idxArr, itemSize: 1, count: idxArr.length },
-        boundingBox: null,
-        getAttribute(attrName) {
-          return this.attributes[attrName] || null;
-        },
-        getIndex() {
-          return this.index;
-        },
-        computeBoundingBox() {
-          this.boundingBox = computePositionsAabb(this.attributes.position.array);
-          return this.boundingBox;
-        },
-        dispose() {
-          this.disposed = true;
-        },
-      };
-      geom.computeBoundingBox();
-      return geom;
-    },
-    createMaterial(kind) {
-      return {
-        isMaterial: true,
-        type: 'MeshStandardMaterial',
-        kind,
+function createClockworkMaterial(runtimeThree, kind) {
+  if (runtimeThree && typeof runtimeThree.MeshStandardMaterial === 'function') {
+    if (kind === 'metal') {
+      return new runtimeThree.MeshStandardMaterial({
         vertexColors: true,
-        roughness: kind === 'metal' ? 0.34 : kind === 'emissive' ? 0.25 : 0.82,
-        metalness: kind === 'metal' ? 0.85 : 0.06,
-        emissiveHex: kind === 'emissive' ? 0xffcf75 : 0x000000,
-        disposed: false,
-        dispose() {
-          this.disposed = true;
-        },
-      };
-    },
-    createMesh(geom, mat, name) {
-      return {
-        isObject3D: true,
-        isMesh: true,
-        type: 'Mesh',
-        name,
-        geometry: geom,
-        material: mat,
-        castShadow: true,
-        receiveShadow: true,
-        position: { x: 0, y: 0, z: 0 },
-        rotation: { x: 0, y: 0, z: 0 },
-        scale: { x: 1, y: 1, z: 1 },
-        children: [],
-        parent: null,
-        userData: {},
-      };
+        roughness: 0.34,
+        metalness: 0.85,
+      });
+    }
+    if (kind === 'emissive') {
+      return new runtimeThree.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.25,
+        metalness: 0.1,
+        emissive: new runtimeThree.Color(0xffcf75),
+        emissiveIntensity: 0.8,
+      });
+    }
+    return new runtimeThree.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.82,
+      metalness: 0.06,
+    });
+  }
+  return {
+    isMaterial: true,
+    type: 'MeshStandardMaterial',
+    kind,
+    vertexColors: true,
+    roughness: kind === 'metal' ? 0.34 : kind === 'emissive' ? 0.25 : 0.82,
+    metalness: kind === 'metal' ? 0.85 : 0.06,
+    emissiveHex: kind === 'emissive' ? 0xffcf75 : 0x000000,
+    disposed: false,
+    dispose() {
+      this.disposed = true;
     },
   };
 }
 
 export function buildGreedyClockworkAssetHandle(assetId, grid, ctx = {}, options = {}) {
-  const adapter = createIsomorphicThreeAdapter(ctx);
-  const buckets = extractGreedyBuckets(grid, options);
-  const group = adapter.createGroup(assetId);
+  const runtimeThree = (ctx && ctx.three) || (ctx && ctx.THREE) || globalThis.THREE || null;
+  const craftHandle = buildCraftAssetHandle(assetId, grid, {
+    lodLevel: ctx?.lodLevel ?? 0,
+    aoStrength: 0.95,
+    heightGroundShade: 0.10,
+  });
 
-  const ownedGeometries = [];
-  const ownedMaterials = [];
-  const scopeHandles = [];
+  const yOffset = Number(options.yOffset ?? 0);
+  if (Math.abs(yOffset) > 1e-6) {
+    for (const buf of craftHandle.object3D.buffers) {
+      const pos = buf.positions;
+      for (let i = 1; i < pos.length; i += 3) {
+        pos[i] = Math.round((pos[i] + yOffset) * 10000) / 10000;
+      }
+    }
+    const shiftedBounds = {
+      min: {
+        x: craftHandle.bounds.min.x,
+        y: Math.round((craftHandle.bounds.min.y + yOffset) * 10000) / 10000,
+        z: craftHandle.bounds.min.z,
+      },
+      max: {
+        x: craftHandle.bounds.max.x,
+        y: Math.round((craftHandle.bounds.max.y + yOffset) * 10000) / 10000,
+        z: craftHandle.bounds.max.z,
+      },
+    };
+    craftHandle.bounds = shiftedBounds;
+    craftHandle.object3D.bounds = shiftedBounds;
+  }
+
   const scope = ctx && ctx.scope && typeof ctx.scope.retain === 'function' ? ctx.scope : null;
   const sharedMats =
     ctx && ctx.sharedMaterials && typeof ctx.sharedMaterials === 'object'
       ? ctx.sharedMaterials
       : null;
 
-  let totalVertices = 0;
-  let totalQuads = 0;
-  let drawCalls = 0;
+  const ownedGeometries = [];
+  const ownedMaterials = [];
+  const scopeHandles = [];
 
-  for (const bucket of buckets) {
-    if (bucket.quadCount === 0) continue;
+  const useThree = Boolean(runtimeThree && typeof runtimeThree.Group === 'function');
+  const group = useThree ? new runtimeThree.Group() : craftHandle.object3D;
+  group.name = assetId;
+  group.isGroup = true;
+  group.craftTier = 'v2_sculpted';
+  group.bounds = craftHandle.bounds;
+  group.buffers = craftHandle.object3D.buffers;
+  group.stats = craftHandle.stats;
 
-    const geom = adapter.createGeometry(bucket);
-    if (scope) {
-      scopeHandles.push(
-        scope.retain(geom, {
-          id: `${assetId}_geom_${bucket.kind}`,
-          kind: 'geometry',
-          estimatedGpuBytes:
-            bucket.positions.length * 4 +
-            bucket.normals.length * 4 +
-            bucket.colors.length * 4 +
-            bucket.indices.length * 4,
-        })
-      );
-    } else {
-      ownedGeometries.push(geom);
-    }
+  if (useThree) {
+    for (const buf of craftHandle.object3D.buffers) {
+      const kind = buf.materialKey;
+      const geom = new runtimeThree.BufferGeometry();
+      geom.setAttribute('position', new runtimeThree.Float32BufferAttribute(buf.positions, 3));
+      geom.setAttribute('normal', new runtimeThree.Float32BufferAttribute(buf.normals, 3));
+      geom.setAttribute('color', new runtimeThree.Float32BufferAttribute(buf.colors, 3));
+      if (buf.vertexCount > 65535) {
+        geom.setIndex(new runtimeThree.Uint32BufferAttribute(buf.indices, 1));
+      } else {
+        geom.setIndex(new runtimeThree.Uint16BufferAttribute(buf.indices, 1));
+      }
+      geom.computeBoundingBox();
 
-    const sharedKey = options.materialKeys?.[bucket.kind] || `mat_c3_cw_${bucket.kind}`;
-    let mat = sharedMats?.[sharedKey] || null;
-    if (!mat) {
-      mat = adapter.createMaterial(bucket.kind);
+      const bytes =
+        buf.positions.byteLength + buf.normals.byteLength + buf.colors.byteLength + buf.indices.byteLength;
       if (scope) {
         scopeHandles.push(
-          scope.retain(mat, {
-            id: `${assetId}_mat_${bucket.kind}`,
-            kind: 'material',
-            sharedKey,
+          scope.retain(geom, {
+            id: `${assetId}_geom_${kind}`,
+            kind: 'geometry',
+            estimatedGpuBytes: bytes,
           })
         );
       } else {
-        ownedMaterials.push(mat);
+        ownedGeometries.push(geom);
       }
+
+      const sharedKey = options.materialKeys?.[kind] || `mat_c3_cw_${kind}`;
+      let mat = sharedMats?.[sharedKey] || null;
+      if (!mat) {
+        mat = createClockworkMaterial(runtimeThree, kind);
+        if (scope) {
+          scopeHandles.push(
+            scope.retain(mat, {
+              id: `${assetId}_mat_${kind}`,
+              kind: 'material',
+              sharedKey,
+            })
+          );
+        } else {
+          ownedMaterials.push(mat);
+        }
+      }
+      const mesh = new runtimeThree.Mesh(geom, mat);
+      mesh.name = `${assetId}_${kind}`;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
     }
+  } else {
+    for (let i = 0; i < group.children.length; i += 1) {
+      const ch = group.children[i];
+      const buf = group.buffers[i];
+      const kind = buf.materialKey;
+      ch.name = `${assetId}_${kind}`;
+      ch.geometry.boundingBox = null;
+      ch.geometry.computeBoundingBox = function computeBoundingBox() {
+        this.boundingBox = computePositionsAabb(this.attributes.position.array);
+        return this.boundingBox;
+      };
+      ch.geometry.computeBoundingBox();
 
-    const mesh = adapter.createMesh(geom, mat, `${assetId}_${bucket.kind}`);
-    group.add(mesh);
+      const bytes =
+        buf.positions.byteLength + buf.normals.byteLength + buf.colors.byteLength + buf.indices.byteLength;
+      if (scope) {
+        scopeHandles.push(
+          scope.retain(ch.geometry, {
+            id: `${assetId}_geom_${kind}`,
+            kind: 'geometry',
+            estimatedGpuBytes: bytes,
+          })
+        );
+      } else {
+        ownedGeometries.push(ch.geometry);
+      }
 
-    totalVertices += bucket.positions.length / 3;
-    totalQuads += bucket.quadCount;
-    drawCalls += 1;
+      const sharedKey = options.materialKeys?.[kind] || `mat_c3_cw_${kind}`;
+      let mat = sharedMats?.[sharedKey] || null;
+      if (!mat) {
+        mat = createClockworkMaterial(null, kind);
+        if (scope) {
+          scopeHandles.push(
+            scope.retain(mat, {
+              id: `${assetId}_mat_${kind}`,
+              kind: 'material',
+              sharedKey,
+            })
+          );
+        } else {
+          ownedMaterials.push(mat);
+        }
+      }
+      ch.material = mat;
+    }
   }
 
+  const s = craftHandle.stats;
   group.userData = {
     assetId,
-    voxelSizeMeters: grid.voxelSize,
-    solidVoxelCount: grid.countSolidVoxels(),
-    quadCount: totalQuads,
-    vertexCount: totalVertices,
-    drawCalls,
+    craftTier: 'v2_sculpted',
+    hasBakedAO: true,
+    stats: s,
+    voxelSizeMeters: s.voxelSizeMeters,
+    solidVoxelCount: s.solidVoxels,
+    quadCount: s.quadCount,
+    vertexCount: s.vertexCount,
+    drawCalls: s.drawCalls,
     disposed: false,
   };
 
@@ -728,30 +470,46 @@ export function buildGreedyClockworkAssetHandle(assetId, grid, ctx = {}, options
     group.userData.disposed = true;
 
     for (const h of scopeHandles) {
-      if (h && typeof h.release === 'function') {
-        h.release();
+      if (h && !h.disposed && typeof h.release === 'function') {
+        if (!scope || !scope.disposed) {
+          h.release();
+        }
       }
     }
     scopeHandles.length = 0;
 
     for (const g of ownedGeometries) {
-      g.dispose();
+      if (g && typeof g.dispose === 'function') g.dispose();
     }
     ownedGeometries.length = 0;
 
     for (const m of ownedMaterials) {
-      m.dispose();
+      if (m && typeof m.dispose === 'function') m.dispose();
     }
     ownedMaterials.length = 0;
 
-    while (group.children.length > 0) {
-      group.remove(group.children[group.children.length - 1]);
+    if (useThree) {
+      while (group.children.length > 0) {
+        group.remove(group.children[group.children.length - 1]);
+      }
+    } else {
+      group.children.length = 0;
     }
+    craftHandle.dispose();
   };
 
   return Object.freeze({
     assetId,
+    craftTier: 'v2_sculpted',
     object3D: group,
+    bounds: craftHandle.bounds,
+    stats: s,
+    get disposed() {
+      return disposed;
+    },
+    isDisposed() {
+      return disposed;
+    },
     dispose,
   });
 }
@@ -847,3 +605,5 @@ export function makeIconRecipe(assetId, primaryMat, secondaryMat, options = {}) 
     fixedMaterialIds: ['mat_c3_cw_metal'],
   };
 }
+
+export { BUCKET_KEY_BY_ID, lerpColorHex, shadeColorHex };

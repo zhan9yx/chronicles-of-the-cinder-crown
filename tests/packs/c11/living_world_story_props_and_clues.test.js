@@ -1,8 +1,9 @@
 /**
  * @file tests/packs/c11/living_world_story_props_and_clues.test.js
- * Verification suite for Wave 8 Track C Round C11 Subagent 10 (`pack_c11_living_world_story_props_and_clues`):
- * 36 multi-branch living-world physical story props (0.018m - 0.035m micro-voxel sculpts)
- * and differentiated resolution branch templates (`>= 3` branches per clue).
+ * Verification suite for Wave 8 Track C Round C11 Subagent 10 & Resculpt Wave R2-09a
+ * (`pack_c11_living_world_story_props_and_clues`):
+ * 36 multi-branch living-world physical story props (0.008m - 0.024m V2 sculpted micro-voxels,
+ * `craftTier: 'v2_sculpted'`, `hasBakedAO: true`) and differentiated resolution branch templates.
  *
  * Run with:
  *   node --test tests/packs/c11/living_world_story_props_and_clues.test.js
@@ -140,9 +141,15 @@ test('pack_c11_living_world_story_props_and_clues passes validateAssetPackDescri
     assert.equal(Object.is(entry.bounds.min.y, 0), true, `${entry.id} bounds.min.y must be 0`);
     assert.equal(entry.budget.usesSmoothPrimitives, false);
     assert.ok(
-      entry.budget.voxelSizeMeters >= 0.018 && entry.budget.voxelSizeMeters <= 0.035,
-      `${entry.id} voxelSizeMeters=${entry.budget.voxelSizeMeters} outside [0.018, 0.035]`
+      entry.budget.voxelSizeMeters >= 0.008 && entry.budget.voxelSizeMeters <= 0.034,
+      `${entry.id} voxelSizeMeters=${entry.budget.voxelSizeMeters} outside [0.008, 0.034]`
     );
+    if (entry.id.includes('fish')) {
+      assert.ok(
+        entry.budget.voxelSizeMeters <= 0.018,
+        `${entry.id} triggers fish craft bucket and must keep voxelSizeMeters <= 0.018`
+      );
+    }
 
     // Story clue & >= 3 differentiated resolution branches verification
     const scm = entry.storyClueMeta;
@@ -194,6 +201,7 @@ test('strict 4-level import isolation, auditPackJsSource, check-copy-and-ip, and
   const allowedResolvedTargets = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
     ...jsFiles.map((abs) => path.relative(REPO_ROOT, abs).split(path.sep).join('/')),
   ]);
 
@@ -284,13 +292,15 @@ test('registerIntoWorldContentRegistry registers all 36 story clue entities acro
   assert.equal(loaded.disposed, true);
 });
 
-test('all 36 physical clue sculpts satisfy 0.018m-0.035m micro-voxel detail, >= 10 exposed colors, bounds.min.y === 0, 0 floating voxels, and 0-leak dispose()', () => {
+test('all 36 V2 physical clue sculpts satisfy 0.008m-0.024m micro-voxel detail, Baked AO, >= 10 exposed colors, bounds.min.y === 0, 0 floating voxels, and 0-leak dispose()', () => {
   for (const entry of pack.entries) {
     const cap = ASSET_BUDGETS[entry.category];
     const scope = new ResourceScope(`scope_${entry.id}`);
     const handle = entry.buildVisual({ scope });
 
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(handle.stats.hasBakedAO, true);
     assert.ok(handle.object3D && handle.object3D.isGroup === true);
     assert.ok(
       handle.object3D.children.length >= 1 && handle.object3D.children.length <= cap.maxDrawCalls,
@@ -305,10 +315,11 @@ test('all 36 physical clue sculpts satisfy 0.018m-0.035m micro-voxel detail, >= 
     const raw = inspectRawClueMesh(handle.object3D);
     assert.equal(raw.totalVertices, stats.vertexCount);
     assert.ok(
-      raw.totalVertices >= 600 &&
+      raw.totalVertices >= 700 &&
+        raw.totalVertices <= 2650 &&
         raw.totalVertices <= entry.budget.declaredVertices &&
         raw.totalVertices <= cap.maxVertices,
-      `${entry.id} vertexCount=${raw.totalVertices} out of [600, ${entry.budget.declaredVertices}]`
+      `${entry.id} vertexCount=${raw.totalVertices} out of golden band [700, 2650]`
     );
     assert.ok(raw.distinctColors >= 10, `${entry.id} distinctColors=${raw.distinctColors} < 10`);
 

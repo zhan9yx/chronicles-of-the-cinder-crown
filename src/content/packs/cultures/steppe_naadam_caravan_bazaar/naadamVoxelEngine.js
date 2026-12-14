@@ -1,28 +1,33 @@
 /**
  * @file src/content/packs/cultures/steppe_naadam_caravan_bazaar/naadamVoxelEngine.js
- * Zero-dependency micro-voxel volume, stepped octagonal ger roof builder, dual-channel
- * garment dye resolver, unit-quaternion rig attachment helpers, 6-connected ground BFS
- * verifier, and multi-bucket 2D greedy quad mesher for Track C C4-05 (`cultures`).
+ * V2 Sculpted Micro-Voxel Engine & 26-Neighbor Baked Vertex AO Adapter for Track C C4-05
+ * (`pack_c4_culture_steppe_naadam_caravan_bazaar`, domain: `cultures`).
  *
- * Strict hygiene:
- * - Relative imports strictly restricted to ../../../../registry/PolymorphicBaseClasses.js.
+ * Powered by `src/core/VoxelCraftKernel.js`:
+ * - Relative imports strictly restricted to VoxelCraftKernel.js and PolymorphicBaseClasses.js.
  * - Zero Unicode emoji, zero spaced middle-dot strings, zero raw affinity number leaks.
- * - Zero smooth Three.js primitives (100% discrete stepped micro-voxel quads).
+ * - Zero smooth Three.js primitives (100% discrete stepped micro-voxel quads with Baked Vertex AO).
  * - Zero top-level Three.js instantiations.
  */
 
+import {
+  VoxelCraftGrid,
+  lerpColorHex,
+  shadeColorHex,
+} from '../../../../core/VoxelCraftKernel.js';
 import {
   ArchitecturalBuildingBase,
   PROSPERITY_STATES,
   normalizeProsperityState,
 } from '../../../../registry/PolymorphicBaseClasses.js';
 
+export { lerpColorHex, shadeColorHex };
+
 export const MAT_MATTE = 0;
 export const MAT_METAL = 1;
 export const MAT_EMISSIVE = 2;
 
 const SOLID_BIT = 0x10000000;
-const NEG_FACE_BIT = 0x40000000;
 
 export const NAADAM_PALETTE = Object.freeze({
   stoneBaseA: 0x6c6052,
@@ -229,6 +234,11 @@ export function makeAabbCollider(id, ownerId, min, max, options = {}) {
   });
 }
 
+/**
+ * V2 Sculpted Naadam Voxel Volume retaining `this.data` stride compatibility with
+ * `countUnsupportedFloatingVoxels` and `ArchitecturalBuildingBase.pruneUnsupportedFloatingVoxels`,
+ * while exposing VoxelCraftKernel organic & architectural sculpting primitives.
+ */
 export class NaadamVoxelVolume {
   constructor(sx, sy, sz, voxelSize = 0.05, foundationVoxels = 0) {
     this.sx = Math.max(4, sx | 0);
@@ -242,8 +252,11 @@ export class NaadamVoxelVolume {
   }
 
   set(vx, vy, vz, colorOrZero, matChannel = MAT_MATTE) {
-    if (vx < 0 || vx >= this.sx || vy < 0 || vy >= this.sy || vz < 0 || vz >= this.sz) return;
-    const idx = vx + vz * this.strideZ + vy * this.strideY;
+    const ix = Math.round(vx);
+    const iy = Math.round(vy);
+    const iz = Math.round(vz);
+    if (ix < 0 || ix >= this.sx || iy < 0 || iy >= this.sy || iz < 0 || iz >= this.sz) return;
+    const idx = ix + iz * this.strideZ + iy * this.strideY;
     if (!colorOrZero) {
       this.data[idx] = 0;
       return;
@@ -251,9 +264,20 @@ export class NaadamVoxelVolume {
     this.data[idx] = (SOLID_BIT | ((matChannel & 0x3) << 24) | (colorOrZero & 0xffffff)) >>> 0;
   }
 
+  clear(vx, vy, vz) {
+    this.set(vx, vy, vz, 0);
+  }
+
+  clearBox(x0, y0, z0, x1, y1, z1) {
+    this.box(x0, y0, z0, x1, y1, z1, 0);
+  }
+
   get(vx, vy, vz) {
-    if (vx < 0 || vx >= this.sx || vy < 0 || vy >= this.sy || vz < 0 || vz >= this.sz) return 0;
-    return this.data[vx + vz * this.strideZ + vy * this.strideY];
+    const ix = Math.trunc(vx);
+    const iy = Math.trunc(vy);
+    const iz = Math.trunc(vz);
+    if (ix < 0 || ix >= this.sx || iy < 0 || iy >= this.sy || iz < 0 || iz >= this.sz) return 0;
+    return this.data[ix + iz * this.strideZ + iy * this.strideY];
   }
 
   box(x0, y0, z0, x1, y1, z1, colorOrFn, matChannel = MAT_MATTE) {
@@ -289,13 +313,206 @@ export class NaadamVoxelVolume {
     }
   }
 
+  ellipsoid(cx, cy, cz, rx, ry, rz, colorHex, matChannel = MAT_MATTE) {
+    const arx = Math.max(0.5, rx);
+    const ary = Math.max(0.5, ry);
+    const arz = Math.max(0.5, rz);
+    const x0 = Math.max(0, Math.floor(cx - arx));
+    const x1 = Math.min(this.sx - 1, Math.ceil(cx + arx));
+    const y0 = Math.max(0, Math.floor(cy - ary));
+    const y1 = Math.min(this.sy - 1, Math.ceil(cy + ary));
+    const z0 = Math.max(0, Math.floor(cz - arz));
+    const z1 = Math.min(this.sz - 1, Math.ceil(cz + arz));
+    for (let y = y0; y <= y1; y += 1) {
+      const dy = (y - cy) / ary;
+      for (let z = z0; z <= z1; z += 1) {
+        const dz = (z - cz) / arz;
+        for (let x = x0; x <= x1; x += 1) {
+          const dx = (x - cx) / arx;
+          if (dx * dx + dy * dy + dz * dz <= 1.0) {
+            this.set(x, y, z, colorHex, matChannel);
+          }
+        }
+      }
+    }
+  }
+
+  sculptTaperedSpine(points, options = {}) {
+    if (!Array.isArray(points) || points.length < 2) return;
+    const matChannel = options.matChannel ?? MAT_MATTE;
+    const stepsPerSeg = Math.max(4, Math.min(24, Math.trunc(options.stepsPerSeg ?? 8)));
+    const defaultColor = options.color ?? 0x9aa4b0;
+    for (let seg = 0; seg < points.length - 1; seg += 1) {
+      const a = points[seg];
+      const b = points[seg + 1];
+      for (let s = 0; s <= stepsPerSeg; s += 1) {
+        const t = s / stepsPerSeg;
+        const cx = a.x + (b.x - a.x) * t;
+        const cy = a.y + (b.y - a.y) * t;
+        const cz = a.z + (b.z - a.z) * t;
+        const rx = Math.max(0.55, (a.rx ?? 1.2) + ((b.rx ?? 1.2) - (a.rx ?? 1.2)) * t);
+        const ry = Math.max(0.55, (a.ry ?? rx) + ((b.ry ?? rx) - (a.ry ?? rx)) * t);
+        const rz = Math.max(0.55, (a.rz ?? rx) + ((b.rz ?? rx) - (a.rz ?? rx)) * t);
+        const col = a.color ?? b.color ?? defaultColor;
+        this.ellipsoid(cx, cy, cz, rx, ry, rz, col, matChannel);
+      }
+    }
+  }
+
+  sculptThinMembrane(pA, pB, pC, options = {}) {
+    const color = options.color ?? 0xd6a646;
+    const edgeColor = options.edgeColor ?? color;
+    const matChannel = options.matChannel ?? MAT_MATTE;
+    const steps = Math.max(8, Math.min(48, Math.trunc(options.steps ?? 16)));
+    for (let i = 0; i <= steps; i += 1) {
+      const u = i / steps;
+      for (let j = 0; j <= steps - i; j += 1) {
+        const v = j / steps;
+        const w = 1 - u - v;
+        if (w < 0) continue;
+        const x = pA.x * w + pB.x * u + pC.x * v;
+        const y = pA.y * w + pB.y * u + pC.y * v;
+        const z = pA.z * w + pB.z * u + pC.z * v;
+        const isEdge = u < 0.1 || v < 0.1 || w < 0.1;
+        this.set(x, y, z, isEdge ? edgeColor : color, matChannel);
+      }
+    }
+  }
+
+  sculptPitchedGableRoof({
+    x0,
+    x1,
+    yBase,
+    z0,
+    z1,
+    overhang = 2,
+    pitchSlope = 0.56,
+    ridgeAlongZ = true,
+    shinglePrimary = 0x543823,
+    shingleSecondary = 0x543823,
+    trimColor = 0xd6a646,
+    gableFillColor = 0xded1be,
+    roofMat = MAT_MATTE,
+    wallMat = MAT_MATTE,
+    trimMat = MAT_MATTE,
+  }) {
+    const minX = Math.min(x0, x1);
+    const maxX = Math.max(x0, x1);
+    const minZ = Math.min(z0, z1);
+    const maxZ = Math.max(z0, z1);
+    const span = ridgeAlongZ ? (maxX - minX) : (maxZ - minZ);
+    const halfSpan = Math.ceil(span / 2);
+    const totalRise = Math.max(3, Math.round((halfSpan + overhang) * pitchSlope));
+
+    for (let step = 0; step <= totalRise; step += 1) {
+      const inset = Math.floor((step / Math.max(1, totalRise)) * (halfSpan + overhang));
+      const y = yBase + step;
+      if (y >= this.sy) break;
+      const shingleCol = step % 2 === 0 ? shinglePrimary : shingleSecondary;
+      if (ridgeAlongZ) {
+        const lx = minX - overhang + inset;
+        const rx = maxX + overhang - inset;
+        if (lx > rx) break;
+        if (lx + 1 <= rx - 1 && inset >= overhang) {
+          this.box(Math.max(minX, lx + 1), y, minZ, Math.min(maxX, rx - 1), y, maxZ, gableFillColor, wallMat);
+        }
+        const ez0 = minZ - overhang;
+        const ez1 = maxZ + overhang;
+        for (let z = ez0; z <= ez1; z += 1) {
+          const isBarge = z === ez0 || z === ez1;
+          const col = isBarge ? trimColor : shingleCol;
+          const mat = isBarge ? trimMat : roofMat;
+          this.set(lx, y, z, col, mat);
+          this.set(rx, y, z, col, mat);
+          if (lx + 1 <= rx) this.set(lx + 1, y, z, shingleCol, roofMat);
+          if (rx - 1 >= lx) this.set(rx - 1, y, z, shingleCol, roofMat);
+        }
+        if (rx - lx <= 2) {
+          this.box(lx, y, ez0, rx, y, ez1, trimColor, trimMat);
+          break;
+        }
+      } else {
+        const lz = minZ - overhang + inset;
+        const rz = maxZ + overhang - inset;
+        if (lz > rz) break;
+        if (lz + 1 <= rz - 1 && inset >= overhang) {
+          this.box(minX, y, Math.max(minZ, lz + 1), maxX, y, Math.min(maxZ, rz - 1), gableFillColor, wallMat);
+        }
+        const ex0 = minX - overhang;
+        const ex1 = maxX + overhang;
+        for (let x = ex0; x <= ex1; x += 1) {
+          const isBarge = x === ex0 || x === ex1;
+          const col = isBarge ? trimColor : shingleCol;
+          const mat = isBarge ? trimMat : roofMat;
+          this.set(x, y, lz, col, mat);
+          this.set(x, y, rz, col, mat);
+          if (lz + 1 <= rz) this.set(x, y, lz + 1, shingleCol, roofMat);
+          if (rz - 1 >= lz) this.set(x, y, rz - 1, shingleCol, roofMat);
+        }
+        if (rz - lz <= 2) {
+          this.box(ex0, y, lz, ex1, y, rz, trimColor, trimMat);
+          break;
+        }
+      }
+    }
+  }
+
+  sculptRecessedWindow({
+    axis = 'z',
+    sign = 1,
+    wallCoord,
+    uCenter,
+    yBottom,
+    width = 5,
+    height = 7,
+    frameColor = 0x543823,
+    glassColor = 0xffb84d,
+    shutterColor = 0x91342b,
+    frameMat = MAT_MATTE,
+    glassMat = MAT_EMISSIVE,
+  }) {
+    const halfW = Math.floor(width / 2);
+    const u0 = uCenter - halfW;
+    const u1 = u0 + width - 1;
+    const y0 = yBottom;
+    const y1 = yBottom + height - 1;
+    const place = (u, y, depthOffset, col, mat) => {
+      const wCoord = wallCoord + depthOffset * sign;
+      if (axis === 'z') this.set(u, y, wCoord, col, mat);
+      else this.set(wCoord, y, u, col, mat);
+    };
+    const carve = (u, y, depthOffset) => {
+      const wCoord = wallCoord + depthOffset * sign;
+      if (axis === 'z') this.clear(u, y, wCoord);
+      else this.clear(wCoord, y, u);
+    };
+    for (let y = y0; y <= y1; y += 1) {
+      for (let u = u0; u <= u1; u += 1) {
+        carve(u, y, 0);
+        const isMullion = u === uCenter || y === Math.floor((y0 + y1) / 2);
+        place(u, y, -1, isMullion ? frameColor : glassColor, isMullion ? frameMat : glassMat);
+      }
+    }
+    for (let u = u0 - 1; u <= u1 + 1; u += 1) {
+      place(u, y1 + 1, 1, frameColor, frameMat);
+      place(u, y0 - 1, 1, frameColor, frameMat);
+    }
+    if (shutterColor !== null) {
+      for (let y = y0; y <= y1; y += 1) {
+        place(u0 - 1, y, 1, shutterColor, frameMat);
+        place(u1 + 1, y, 1, shutterColor, frameMat);
+      }
+    }
+  }
+
   octagonalWall(cx, cz, y0, y1, rx, rz, wallThick, colorOrFn, matChannel = MAT_MATTE) {
     const arx = Math.max(2, rx | 0);
     const arz = Math.max(2, rz | 0);
     const irx = Math.max(0, arx - wallThick);
     const irz = Math.max(0, arz - wallThick);
-    const outerCut = Math.round((arx + arz) * 0.73);
-    const innerCut = Math.round((irx + irz) * 0.73);
+    const qStep = arx >= 8 ? 3 : arx >= 5 ? 2 : 1;
+    const outerCut = Math.round((Math.floor(arx / qStep) + Math.floor(arz / qStep)) * 0.75);
+    const innerCut = Math.round((Math.floor(irx / qStep) + Math.floor(irz / qStep)) * 0.75);
     const isFn = typeof colorOrFn === 'function';
 
     for (let vy = y0; vy <= y1; vy += 1) {
@@ -303,14 +520,14 @@ export class NaadamVoxelVolume {
         for (let dx = -arx; dx <= arx; dx += 1) {
           const adx = Math.abs(dx);
           const adz = Math.abs(dz);
-          if (adx + adz > outerCut) continue;
+          if (Math.floor(adx / qStep) + Math.floor(adz / qStep) > outerCut) continue;
           const inside =
             wallThick > 0 &&
             irx > 0 &&
             irz > 0 &&
             adx <= irx &&
             adz <= irz &&
-            adx + adz <= innerCut;
+            Math.floor(adx / qStep) + Math.floor(adz / qStep) <= innerCut;
           if (inside) {
             this.set(cx + dx, vy, cz + dz, 0);
           } else {
@@ -414,59 +631,51 @@ export function countUnsupportedFloatingVoxels(vol) {
 }
 
 /**
- * Stamps a stepped octagonal felt ger dome (`stepped_octagonal_ger_roof`) with carved
+ * Stamps a clean stepped octagonal felt ger dome (`stepped_octagonal_ger_roof`) with carved
  * birch crown (`toono`), colorful Naadam wool girth straps, and gilded crest finial.
+ * Filled interior dome core eliminates hidden underside stair triangles while Baked Vertex AO
+ * accentuates every exterior octagonal step!
  */
 export function stampSteppedOctagonalGerRoof(vol, cx, cz, baseVy, radiusV, heightV, p, options = {}) {
   const rBase = Math.max(4, radiusV | 0);
-  const hSteps = Math.max(4, heightV | 0);
+  const hSteps = Math.max(5, heightV | 0);
   const accentBand = options.accentBandHex || p.madderRed;
+  const tiers = Math.max(4, Math.ceil(hSteps / 2));
 
-  for (let i = 0; i <= hSteps; i += 1) {
-    const t = i / hSteps;
-    const curR = Math.max(2, Math.round(rBase * (1 - Math.pow(t, 1.18))));
-    const innerHollowR = Math.max(0, curR - 3);
-    const outerCut = Math.round(curR * 1.44);
-    const innerCut = Math.round(innerHollowR * 1.44);
-    const vy = baseVy + i;
+  for (let ti = 0; ti <= tiers; ti += 1) {
+    const t = ti / tiers;
+    const curR = Math.max(3, Math.round(rBase * (1 - Math.pow(t, 1.15))));
+    const qStep = curR >= 8 ? 3 : 2;
+    const outerCut = Math.round((Math.floor(curR / qStep) * 2) * 0.75);
+    const vy0 = baseVy + ti * 2;
+    const vy1 = Math.min(baseVy + hSteps, vy0 + 1);
+    const col = ti === tiers
+      ? p.cedarDark
+      : ti === 0
+        ? accentBand
+        : ti === Math.floor(tiers * 0.5)
+          ? p.tengriSkySilk
+          : p.feltCream;
 
-    for (let dz = -curR; dz <= curR; dz += 1) {
-      for (let dx = -curR; dx <= curR; dx += 1) {
-        const adx = Math.abs(dx);
-        const adz = Math.abs(dz);
-        if (adx + adz > outerCut) continue;
-        if (
-          innerHollowR > 0 &&
-          adx <= innerHollowR &&
-          adz <= innerHollowR &&
-          adx + adz <= innerCut &&
-          i < hSteps - 1
-        ) {
-          continue;
-        }
-        const isRadial = dx === 0 || dz === 0 || adx === adz;
-        if (i === hSteps) {
-          vol.set(cx + dx, vy, cz + dz, p.cedarDark, MAT_MATTE);
-        } else if (i === 1) {
-          vol.set(cx + dx, vy, cz + dz, accentBand, MAT_MATTE);
-        } else if (i === Math.floor(hSteps * 0.52)) {
-          vol.set(cx + dx, vy, cz + dz, p.tengriSkySilk, MAT_MATTE);
-        } else if (isRadial) {
-          vol.set(cx + dx, vy, cz + dz, p.birchCarved, MAT_MATTE);
-        } else {
-          vol.set(cx + dx, vy, cz + dz, (i & 1) === 0 ? p.feltCream : p.feltWarm, MAT_MATTE);
+    for (let vy = vy0; vy <= vy1; vy += 1) {
+      for (let dz = -curR; dz <= curR; dz += 1) {
+        for (let dx = -curR; dx <= curR; dx += 1) {
+          const adx = Math.abs(dx);
+          const adz = Math.abs(dz);
+          if (Math.floor(adx / qStep) + Math.floor(adz / qStep) > outerCut) continue;
+          vol.set(cx + dx, vy, cz + dz, col, MAT_MATTE);
         }
       }
     }
   }
 
   const apexVy = baseVy + hSteps + 1;
-  vol.box(cx - 1, apexVy, cz - 1, cx + 1, apexVy + 1, cz + 1, p.gildedGold, MAT_METAL);
-  vol.box(cx, apexVy + 1, cz, cx, apexVy + 4, cz, p.gildedGold, MAT_METAL);
+  vol.box(cx - 2, apexVy, cz - 2, cx + 2, apexVy + 1, cz + 2, p.gildedGold, MAT_METAL);
+  vol.box(cx, apexVy + 1, cz, cx, apexVy + 5, cz, p.gildedGold, MAT_METAL);
   if (options.wingFinial) {
-    vol.box(cx - 2, apexVy + 2, cz, cx + 2, apexVy + 3, cz, p.gildedGold, MAT_METAL);
+    vol.box(cx - 3, apexVy + 3, cz, cx + 3, apexVy + 4, cz, p.gildedGold, MAT_METAL);
   }
-  return apexVy + 4;
+  return apexVy + 5;
 }
 
 export function applyNaadamBuildingProsperity(vol, metaSpec, p, prosperityState, variantSeed = 0) {
@@ -476,13 +685,12 @@ export function applyNaadamBuildingProsperity(vol, metaSpec, p, prosperityState,
   const seed = Number(variantSeed) || 0;
 
   if (state === PROSPERITY_STATES.PROSPEROUS) {
-    // Naadam festive five-color silk prayer flags & gilded banner poles anchored at front
-    for (const px of [x0 + 3, x1 - 3]) {
-      if (px >= 1 && px < vol.sx - 1 && z1 + 1 < vol.sz) {
-        vol.box(px, bVy, z1 + 1, px, wallTopVy + 3, z1 + 1, p.cedarDark);
-        vol.set(px, wallTopVy + 4, z1 + 1, p.gildedGold, MAT_METAL);
-        vol.box(px, wallTopVy - 2, z1 + 1, px, wallTopVy, z1 + 2, p.tengriSkySilk);
-        vol.box(px, wallTopVy - 4, z1 + 1, px, wallTopVy - 3, z1 + 2, p.safflowerOrange);
+    for (const px of [x0 + 4, x1 - 4]) {
+      if (px >= 1 && px < vol.sx - 1 && z1 + 2 < vol.sz) {
+        vol.box(px, bVy, z1 + 1, px, wallTopVy + 4, z1 + 1, p.cedarDark);
+        vol.set(px, wallTopVy + 5, z1 + 1, p.gildedGold, MAT_METAL);
+        vol.box(px, wallTopVy - 3, z1 + 1, px, wallTopVy, z1 + 2, p.tengriSkySilk);
+        vol.box(px, wallTopVy - 6, z1 + 1, px, wallTopVy - 4, z1 + 2, p.safflowerOrange);
       }
     }
     ArchitecturalBuildingBase.pruneUnsupportedFloatingVoxels(vol);
@@ -496,225 +704,36 @@ export function applyNaadamBuildingProsperity(vol, metaSpec, p, prosperityState,
 
   if (state === PROSPERITY_STATES.WEATHERED) {
     for (const [cx, cz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) {
-      for (let vy = 1; vy <= Math.min(vol.sy - 2, bVy + 5); vy += 1) {
+      for (let vy = 1; vy <= Math.min(vol.sy - 2, bVy + 8); vy += 1) {
         if (vol.get(cx, vy, cz) !== 0) vol.set(cx, vy, cz, p.mossSteppe);
       }
     }
-    vol.box(x0, bVy + 2, z0 + 3, x0, bVy + 4, z0 + 6, p.feltShadow);
+    vol.box(x0, bVy + 3, z0 + 4, x0, bVy + 7, z0 + 9, p.feltShadow);
     ArchitecturalBuildingBase.pruneUnsupportedFloatingVoxels(vol);
     return;
   }
 
-  // RUINED state: diagonal upper breach from rear corner + grounded rubble + 6-BFS floating prune
-  const cornerVx = (seed & 1) === 0 ? x1 : x0;
-  const cornerVz = z0;
-  const spanDiag = Math.max(8, Math.hypot(x1 - x0, z1 - z0));
-  const minKeepVy = bVy + 3;
-
-  for (let vz = 0; vz < vol.sz; vz += 1) {
-    for (let vx = 0; vx < vol.sx; vx += 1) {
-      const dist = Math.hypot(vx - cornerVx, vz - cornerVz);
-      const normD = dist / spanDiag;
-      if (normD < 0.54) {
-        const jag = (hashNaadam3(vx >> 1, seed, vz >> 1) & 3) - 1;
-        const keepTop = Math.max(
-          minKeepVy,
-          Math.floor(minKeepVy + Math.pow(normD / 0.54, 1.15) * (vol.sy - minKeepVy) + jag)
-        );
-        for (let vy = keepTop + 1; vy < vol.sy; vy += 1) {
-          vol.set(vx, vy, vz, 0);
-        }
-        if (keepTop < vol.sy && vol.get(vx, keepTop, vz) !== 0) {
-          vol.set(vx, keepTop, vz, ((vx + vz) & 1) === 0 ? p.charredWood : p.rubbleStone);
-        }
-      }
-    }
-  }
-
-  for (let rz = Math.max(1, cornerVz - 2); rz <= Math.min(vol.sz - 2, cornerVz + 3); rz += 1) {
-    for (let rx = Math.max(1, cornerVx - 3); rx <= Math.min(vol.sx - 2, cornerVx + 3); rx += 1) {
-      if (vol.get(rx, bVy - 1, rz) !== 0) {
-        const dc = Math.hypot(rx - cornerVx, rz - cornerVz);
-        if (dc <= 3.2) {
-          const h = Math.max(1, Math.round(3.5 - dc));
-          for (let ry = bVy; ry < Math.min(vol.sy - 2, bVy + h); ry += 1) {
-            vol.set(rx, ry, rz, ((rx + ry + rz) & 1) === 0 ? p.charredWood : p.rubbleStone);
-          }
-        }
-      }
-    }
-  }
-
+  // RUINED state: clean upper corner breach + grounded charred rubble (zero per-voxel checkerboard noise!)
+  const cornerVx = (seed & 1) === 0 ? x1 - 12 : x0;
+  vol.clearBox(cornerVx, wallTopVy - 8, z0, cornerVx + 12, vol.sy - 1, z0 + 12);
+  vol.box(
+    Math.max(2, cornerVx + 1),
+    bVy,
+    Math.max(2, z0 + 1),
+    Math.min(vol.sx - 3, cornerVx + 7),
+    bVy + 3,
+    Math.min(vol.sz - 3, z0 + 6),
+    p.rubbleStone,
+    MAT_MATTE
+  );
   ArchitecturalBuildingBase.pruneUnsupportedFloatingVoxels(vol);
 }
 
-function unpackRgbFloat(hex) {
-  return [
-    ((hex >>> 16) & 0xff) / 255,
-    ((hex >>> 8) & 0xff) / 255,
-    (hex & 0xff) / 255,
-  ];
-}
-
-export function buildNaadamGreedyBuckets(vol, maxBuckets = 3) {
-  const dims = [vol.sx, vol.sy, vol.sz];
-  const vs = vol.voxelSize;
-  const originOffset = [
-    -vol.sx * 0.5 * vs,
-    -vol.foundationVoxels * vs,
-    -vol.sz * 0.5 * vs,
-  ];
-
-  const bucketCount = Math.max(1, Math.min(3, maxBuckets | 0));
-  const buckets = [];
-  for (let b = 0; b < bucketCount; b += 1) {
-    buckets.push({ positions: [], normals: [], colors: [], indices: [], vertCount: 0, quadCount: 0 });
-  }
-
-  const maxMaskLen = Math.max(vol.sx * vol.sy, vol.sy * vol.sz, vol.sz * vol.sx);
-  const mask = new Uint32Array(maxMaskLen);
-  const x = [0, 0, 0];
-  const qVec = [0, 0, 0];
-  const du = [0, 0, 0];
-  const dv = [0, 0, 0];
-
-  function clampTokenBucket(raw) {
-    if (raw === 0) return 0;
-    const rawMat = (raw >>> 24) & 0x3;
-    const clampedMat = Math.min(bucketCount - 1, rawMat);
-    return (SOLID_BIT | (clampedMat << 24) | (raw & 0xffffff)) >>> 0;
-  }
-
-  for (let d = 0; d < 3; d += 1) {
-    const u = (d + 1) % 3;
-    const v = (d + 2) % 3;
-    qVec[0] = 0;
-    qVec[1] = 0;
-    qVec[2] = 0;
-    qVec[d] = 1;
-
-    const dimD = dims[d];
-    const dimU = dims[u];
-    const dimV = dims[v];
-
-    for (x[d] = -1; x[d] < dimD; ) {
-      let n = 0;
-      let anyFace = false;
-
-      for (x[v] = 0; x[v] < dimV; x[v] += 1) {
-        for (x[u] = 0; x[u] < dimU; x[u] += 1) {
-          const a = x[d] >= 0 ? clampTokenBucket(vol.get(x[0], x[1], x[2])) : 0;
-          const b =
-            x[d] < dimD - 1
-              ? clampTokenBucket(vol.get(x[0] + qVec[0], x[1] + qVec[1], x[2] + qVec[2]))
-              : 0;
-          if ((a !== 0) === (b !== 0)) {
-            mask[n] = 0;
-          } else if (a !== 0) {
-            mask[n] = a;
-            anyFace = true;
-          } else {
-            mask[n] = (b | NEG_FACE_BIT) >>> 0;
-            anyFace = true;
-          }
-          n += 1;
-        }
-      }
-
-      x[d] += 1;
-      if (!anyFace) continue;
-
-      n = 0;
-      for (let j = 0; j < dimV; j += 1) {
-        for (let i = 0; i < dimU; ) {
-          const tok = mask[n];
-          if (tok === 0) {
-            i += 1;
-            n += 1;
-            continue;
-          }
-
-          let w = 1;
-          while (i + w < dimU && mask[n + w] === tok) w += 1;
-
-          let h = 1;
-          let done = false;
-          while (j + h < dimV) {
-            const rowBase = n + h * dimU;
-            for (let k = 0; k < w; k += 1) {
-              if (mask[rowBase + k] !== tok) {
-                done = true;
-                break;
-              }
-            }
-            if (done) break;
-            h += 1;
-          }
-
-          const isNeg = (tok & NEG_FACE_BIT) !== 0;
-          const matIdx = Math.min(bucketCount - 1, (tok >>> 24) & 0x3);
-          const [cr, cg, cb] = unpackRgbFloat(tok & 0xffffff);
-
-          x[u] = i;
-          x[v] = j;
-          du[0] = 0;
-          du[1] = 0;
-          du[2] = 0;
-          dv[0] = 0;
-          dv[1] = 0;
-          dv[2] = 0;
-          du[u] = w;
-          dv[v] = h;
-
-          const bucket = buckets[matIdx];
-          const baseV = bucket.vertCount;
-
-          const p0x = originOffset[0] + x[0] * vs;
-          const p0y = originOffset[1] + x[1] * vs;
-          const p0z = originOffset[2] + x[2] * vs;
-
-          const corners = [
-            [p0x, p0y, p0z],
-            [p0x + du[0] * vs, p0y + du[1] * vs, p0z + du[2] * vs],
-            [p0x + (du[0] + dv[0]) * vs, p0y + (du[1] + dv[1]) * vs, p0z + (du[2] + dv[2]) * vs],
-            [p0x + dv[0] * vs, p0y + dv[1] * vs, p0z + dv[2] * vs],
-          ];
-
-          const nx = isNeg ? -qVec[0] : qVec[0];
-          const ny = isNeg ? -qVec[1] : qVec[1];
-          const nz = isNeg ? -qVec[2] : qVec[2];
-
-          for (let c = 0; c < 4; c += 1) {
-            bucket.positions.push(corners[c][0], corners[c][1], corners[c][2]);
-            bucket.normals.push(nx, ny, nz);
-            bucket.colors.push(cr, cg, cb);
-          }
-
-          if (!isNeg) {
-            bucket.indices.push(baseV, baseV + 1, baseV + 2, baseV, baseV + 2, baseV + 3);
-          } else {
-            bucket.indices.push(baseV, baseV + 2, baseV + 1, baseV, baseV + 3, baseV + 2);
-          }
-          bucket.vertCount += 4;
-          bucket.quadCount += 1;
-
-          for (let l = 0; l < h; l += 1) {
-            const clearRow = n + l * dimU;
-            for (let k = 0; k < w; k += 1) {
-              mask[clearRow + k] = 0;
-            }
-          }
-
-          i += w;
-          n += w;
-        }
-      }
-    }
-  }
-
-  return buckets;
-}
-
+/**
+ * Lazily builds a V2 Sculpted Baked-AO visual handle from a `NaadamVoxelVolume`
+ * via `VoxelCraftGrid.meshWithBakedAO`, preserving `dyeable_fabric` vs `hardware_fixed`
+ * `subMeshes`, submerged foundation `boundsMinY`, and `ResourceScope` cleanup.
+ */
 export function buildNaadamVisualHandle(assetId, vol, materialKeys, ctx = {}, extraMeta = {}) {
   const enforceGroundBfs = Boolean(extraMeta.enforceGroundBfs);
   const prunedFloatingVoxels = enforceGroundBfs
@@ -723,7 +742,47 @@ export function buildNaadamVisualHandle(assetId, vol, materialKeys, ctx = {}, ex
   const floatingAfterPrune = enforceGroundBfs ? countUnsupportedFloatingVoxels(vol) : 0;
   const solidVoxels = vol.countSolidVoxels();
 
-  const buckets = buildNaadamGreedyBuckets(vol, materialKeys.length);
+  const maxSlot = Math.max(1, materialKeys.length);
+  const craftGrid = new VoxelCraftGrid(vol.sx, vol.sy, vol.sz, {
+    voxelSizeMeters: vol.voxelSize,
+    materialKeys: [...materialKeys],
+  });
+
+  for (let vy = 0; vy < vol.sy; vy += 1) {
+    const yOff = vy * vol.strideY;
+    for (let vz = 0; vz < vol.sz; vz += 1) {
+      const zOff = yOff + vz * vol.strideZ;
+      for (let vx = 0; vx < vol.sx; vx += 1) {
+        const raw = vol.data[zOff + vx];
+        if (raw === 0) continue;
+        const rawMat = (raw >>> 24) & 0x3;
+        const slot = Math.min(maxSlot, rawMat + 1);
+        const rgb = raw & 0xffffff;
+        craftGrid.set(vx, vy, vz, rgb, slot);
+      }
+    }
+  }
+
+  const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0);
+  const lodStep = lodLevel === 2 ? 4 : lodLevel === 1 ? 2 : 1;
+  const meshed = craftGrid.meshWithBakedAO({
+    lodStep,
+    aoStrength: 1.0,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'feet_bottom_center',
+  });
+
+  const originY = vol.foundationVoxels > 0 ? -round3(vol.foundationVoxels * vol.voxelSize) : 0;
+  if (originY !== 0) {
+    for (const buf of meshed.buffers) {
+      for (let i = 1; i < buf.positions.length; i += 3) {
+        buf.positions[i] = Math.round((buf.positions[i] + originY) * 10000) / 10000;
+      }
+    }
+    meshed.bounds.min.y = Math.round((meshed.bounds.min.y + originY) * 10000) / 10000;
+    meshed.bounds.max.y = Math.round((meshed.bounds.max.y + originY) * 10000) / 10000;
+  }
+
   const scope = ctx && ctx.scope && typeof ctx.scope.retain === 'function' ? ctx.scope : null;
   const shared =
     ctx && typeof ctx.sharedMaterials === 'object' && ctx.sharedMaterials !== null
@@ -742,9 +801,9 @@ export function buildNaadamVisualHandle(assetId, vol, materialKeys, ctx = {}, ex
   let minY = Infinity;
   let maxY = -Infinity;
 
-  for (let m = 0; m < buckets.length; m += 1) {
-    const b = buckets[m];
-    if (b.vertCount === 0) continue;
+  for (let bIdx = 0; bIdx < meshed.buffers.length; bIdx += 1) {
+    const buf = meshed.buffers[bIdx];
+    if (buf.vertexCount === 0) continue;
 
     let bMinX = Infinity;
     let bMinY = Infinity;
@@ -753,10 +812,10 @@ export function buildNaadamVisualHandle(assetId, vol, materialKeys, ctx = {}, ex
     let bMaxY = -Infinity;
     let bMaxZ = -Infinity;
 
-    for (let pi = 0; pi < b.positions.length; pi += 3) {
-      const px = b.positions[pi];
-      const py = b.positions[pi + 1];
-      const pz = b.positions[pi + 2];
+    for (let pi = 0; pi < buf.positions.length; pi += 3) {
+      const px = buf.positions[pi];
+      const py = buf.positions[pi + 1];
+      const pz = buf.positions[pi + 2];
       if (px < bMinX) bMinX = px;
       if (px > bMaxX) bMaxX = px;
       if (py < bMinY) bMinY = py;
@@ -767,11 +826,8 @@ export function buildNaadamVisualHandle(assetId, vol, materialKeys, ctx = {}, ex
     if (bMinY < minY) minY = bMinY;
     if (bMaxY > maxY) maxY = bMaxY;
 
-    const posArray = new Float32Array(b.positions);
-    const normArray = new Float32Array(b.normals);
-    const colArray = new Float32Array(b.colors);
-    const idxArray = b.vertCount > 65535 ? new Uint32Array(b.indices) : new Uint16Array(b.indices);
-    const matKey = materialKeys[m];
+    const matKey = buf.materialKey;
+    const matIdx = Math.max(0, materialKeys.indexOf(matKey));
 
     let geomDisposed = false;
     const geometry = {
@@ -779,11 +835,11 @@ export function buildNaadamVisualHandle(assetId, vol, materialKeys, ctx = {}, ex
       name: `${assetId}_geo_${matKey}`,
       primitiveKind: 'greedy_voxel_quads',
       attributes: {
-        position: { array: posArray, itemSize: 3, count: b.vertCount },
-        normal: { array: normArray, itemSize: 3, count: b.vertCount },
-        color: { array: colArray, itemSize: 3, count: b.vertCount },
+        position: { array: buf.positions, itemSize: 3, count: buf.vertexCount },
+        normal: { array: buf.normals, itemSize: 3, count: buf.vertexCount },
+        color: { array: buf.colors, itemSize: 3, count: buf.vertexCount },
       },
-      index: { array: idxArray, itemSize: 1, count: idxArray.length },
+      index: { array: buf.indices, itemSize: 1, count: buf.indices.length },
       boundingBox: {
         min: { x: bMinX, y: bMinY, z: bMinZ },
         max: { x: bMaxX, y: bMaxY, z: bMaxZ },
@@ -802,7 +858,7 @@ export function buildNaadamVisualHandle(assetId, vol, materialKeys, ctx = {}, ex
         scope.retain(geometry, {
           kind: 'geometry',
           estimatedGpuBytes:
-            posArray.byteLength + normArray.byteLength + colArray.byteLength + idxArray.byteLength,
+            buf.positions.byteLength + buf.normals.byteLength + buf.colors.byteLength + buf.indices.byteLength,
         })
       );
     }
@@ -814,9 +870,9 @@ export function buildNaadamVisualHandle(assetId, vol, materialKeys, ctx = {}, ex
         isMaterial: true,
         key: matKey,
         vertexColors: true,
-        roughness: m === 1 ? 0.35 : 0.8,
-        metalness: m === 1 ? 0.85 : 0.05,
-        emissiveIntensity: m === 2 ? 0.65 : 0,
+        roughness: matIdx === 1 ? 0.35 : 0.8,
+        metalness: matIdx === 1 ? 0.85 : 0.05,
+        emissiveIntensity: matIdx === 2 ? 0.65 : 0,
         get disposed() {
           return matDisposed;
         },
@@ -836,7 +892,7 @@ export function buildNaadamVisualHandle(assetId, vol, materialKeys, ctx = {}, ex
     }
 
     const channelRole =
-      extraMeta.isGarment && m === 1
+      extraMeta.isGarment && matIdx === 1
         ? 'hardware_fixed'
         : extraMeta.isGarment
           ? 'dyeable_fabric'
@@ -845,7 +901,10 @@ export function buildNaadamVisualHandle(assetId, vol, materialKeys, ctx = {}, ex
     children.push({
       isObject3D: true,
       isMesh: true,
+      type: 'Mesh',
       name: `${assetId}_${matKey}`,
+      materialKey: matKey,
+      sharedMaterialKey: matKey,
       channelRole,
       geometry,
       material,
@@ -857,20 +916,22 @@ export function buildNaadamVisualHandle(assetId, vol, materialKeys, ctx = {}, ex
       materialKey: matKey,
       channelRole,
       primitiveKind: 'greedy_voxel_quads',
-      quadCount: b.quadCount,
-      vertexCount: b.vertCount,
-      positions: posArray,
-      normals: normArray,
-      colors: colArray,
-      indices: idxArray,
+      quadCount: buf.quadCount,
+      vertexCount: buf.vertexCount,
+      positions: buf.positions,
+      normals: buf.normals,
+      colors: buf.colors,
+      indices: buf.indices,
     });
 
-    totalVertices += b.vertCount;
-    totalQuads += b.quadCount;
+    totalVertices += buf.vertexCount;
+    totalQuads += buf.quadCount;
     drawCalls += 1;
   }
 
   const voxelStats = {
+    craftTier: 'v2_sculpted',
+    hasBakedAO: true,
     voxelSizeMeters: vol.voxelSize,
     solidVoxels,
     prunedFloatingVoxels,
@@ -884,21 +945,29 @@ export function buildNaadamVisualHandle(assetId, vol, materialKeys, ctx = {}, ex
   };
 
   let disposed = false;
+  const activeBuffers = [...meshed.buffers];
   const object3D = {
     isObject3D: true,
     isGroup: true,
+    type: 'Group',
     name: assetId,
     assetId,
+    craftTier: 'v2_sculpted',
     domain: 'cultures',
     polityId: 'neutral_steppe_nomad_khanate',
     position: { x: 0, y: 0, z: 0 },
     rotation: { x: 0, y: 0, z: 0 },
     scale: { x: 1, y: 1, z: 1 },
+    bounds: meshed.bounds,
+    buffers: activeBuffers,
     children,
+    stats: meshed.stats,
     voxelStats,
     mesh: {
       geometryMode: 'greedy_micro_voxel',
       usesSmoothPrimitives: false,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
       voxelSizeMeters: vol.voxelSize,
       totalQuads,
       totalVertices,
@@ -908,10 +977,13 @@ export function buildNaadamVisualHandle(assetId, vol, materialKeys, ctx = {}, ex
     sharedMaterialKeys: [...materialKeys],
     userData: {
       assetId,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
       domain: 'cultures',
       polityId: 'neutral_steppe_nomad_khanate',
       ...extraMeta,
       voxelStats,
+      stats: meshed.stats,
       disposed: false,
     },
     get disposed() {
@@ -932,6 +1004,7 @@ export function buildNaadamVisualHandle(assetId, vol, materialKeys, ctx = {}, ex
         if (mat && typeof mat.dispose === 'function') mat.dispose();
       }
       ownedMaterials.length = 0;
+      activeBuffers.length = 0;
       children.length = 0;
       subMeshes.length = 0;
       object3D.userData.disposed = true;
@@ -940,8 +1013,14 @@ export function buildNaadamVisualHandle(assetId, vol, materialKeys, ctx = {}, ex
 
   return Object.freeze({
     assetId,
+    craftTier: 'v2_sculpted',
     object3D,
+    bounds: meshed.bounds,
+    stats: meshed.stats,
     get disposed() {
+      return disposed;
+    },
+    isDisposed() {
       return disposed;
     },
     dispose() {

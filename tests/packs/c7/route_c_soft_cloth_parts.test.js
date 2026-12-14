@@ -520,3 +520,66 @@ test('pack registers all 32 IsekaiRelicAndGuildArtifactBase instances into World
   loaded.dispose();
   pack.dispose();
 });
+
+test('Wave R2-03 V2 Craft Gate: all 32 soft-cloth parts use VoxelCraftKernel v2_sculpted baked AO, 1-voxel thin membranes (0.018-0.026m), 480-2100v, #11 crimson velvet cape within 600-1600v, and 100% RouteCPackAdapter compatibility', async () => {
+  const { createRouteCPackAdapter } = await import(
+    '../../../src/engine/hybrid/RouteCPackAdapter.js'
+  );
+  const adapter = createRouteCPackAdapter();
+
+  try {
+    for (const entry of pack.entries) {
+      assert.ok(
+        entry.budget.voxelSizeMeters >= 0.018 && entry.budget.voxelSizeMeters <= 0.026,
+        `${entry.id} voxelSizeMeters ${entry.budget.voxelSizeMeters} must be within [0.018, 0.026]`
+      );
+
+      const handle = entry.buildVisual();
+      assert.equal(handle.craftTier, 'v2_sculpted', `${entry.id} must be v2_sculpted`);
+      assert.ok(handle.stats, `${entry.id} must expose V2 craft stats`);
+      assert.equal(handle.stats.hasBakedAO, true, `${entry.id} must enable baked AO`);
+      assert.ok(
+        handle.stats.aoModulatedVertexRatio >= 0.12,
+        `${entry.id} aoModulatedVertexRatio ${handle.stats.aoModulatedVertexRatio} must be >= 0.12`
+      );
+      assert.equal(handle.stats.drawCalls, 2, `${entry.id} must emit 2 draw calls`);
+      assert.ok(
+        handle.stats.vertexCount >= 480 && handle.stats.vertexCount <= 2100,
+        `${entry.id} vertexCount ${handle.stats.vertexCount} must be within [480, 2100]`
+      );
+      assert.ok(
+        handle.stats.vertexCount <= entry.budget.declaredVertices,
+        `${entry.id} vertexCount ${handle.stats.vertexCount} exceeds declaredVertices ${entry.budget.declaredVertices}`
+      );
+      assert.equal(
+        handle.object3D.buffers.length,
+        2,
+        `${entry.id} must populate unified single-pass object3D.buffers`
+      );
+
+      if (entry.id === 'c7_cloth_cape_crimson_velvet') {
+        assert.ok(
+          handle.stats.vertexCount >= 600 && handle.stats.vertexCount <= 1600,
+          `#11 crimson velvet cape vertexCount ${handle.stats.vertexCount} must be within [600, 1600]`
+        );
+        const depthM = handle.bounds.max.z - handle.bounds.min.z;
+        assert.ok(
+          depthM <= 0.16,
+          `#11 crimson velvet cape depth ${depthM}m must eliminate legacy 0.32m brick wall`
+        );
+      }
+
+      const built = await adapter.buildSoftClothFromC7Part(entry, {
+        pack,
+        primaryDyeHex: '#9c2230',
+        secondaryDyeHex: '#d4af53',
+      });
+      assert.equal(built.entryId, entry.id);
+      assert.ok(Array.isArray(built.attachments) && built.attachments.length >= 1);
+      built.dispose();
+      handle.dispose();
+    }
+  } finally {
+    adapter.dispose();
+  }
+});

@@ -2,7 +2,8 @@
  * @file tests/packs/c8/artisan_crafts_music_and_alchemy.test.js
  * Verification suite for Wave 8 Round C8 Agent 6 (`pack_c8_artisan_crafts_music_and_alchemy`):
  * 32 Masterwork Artisan Crafts, Playable Musical Instruments (`weapon_tool`),
- * Brewed Elixirs & Enchanted Lanterns, and Astrolabe / Naturalist Collector Journals (`relic`).
+ * Brewed Elixirs & Enchanted Lanterns, and Astrolabe / Naturalist Collector Journals (`relic`),
+ * upgraded in Resculpt Wave R2-07a to V2 Sculpted Baked-AO Micro-Voxel Craft (`0.012-0.022m`, `750-2600v`).
  *
  * Run with:
  *   node --test tests/packs/c8/artisan_crafts_music_and_alchemy.test.js
@@ -170,6 +171,10 @@ test('pack_c8_artisan_crafts_music_and_alchemy passes validateAssetPackDescripto
     assert.deepEqual(entry.pivot, { x: 0, y: 0, z: 0 });
     assert.equal(entry.bounds.min.y, 0);
     assert.ok(entry.bounds.max.y > 0.12 && entry.bounds.max.y <= 0.6);
+    assert.ok(
+      entry.budget.voxelSizeMeters >= 0.012 && entry.budget.voxelSizeMeters <= 0.022,
+      `${entry.id} voxelSizeMeters ${entry.budget.voxelSizeMeters} must be in [0.012, 0.022]`
+    );
 
     assert.equal(entry.iconRecipe.recipeId, `icon_${entry.id}`);
     assert.ok(entry.iconRecipe.recipeId.startsWith('icon_c8_art_'));
@@ -318,7 +323,7 @@ test('all 32 entries obey Round C8 naming (2-6 pure Chinese chars), concrete cra
   assert.equal(relicCount, 24);
 });
 
-test('all 32 masterworks build grounded greedy micro-voxel meshes with 6-BFS 0 floating voxels, distinctColors >= 8, budget compliance, and clean dispose()', () => {
+test('all 32 masterworks build V2 sculpted Baked-AO micro-voxel meshes (750-2600v) with 6-BFS 0 floating voxels, distinctColors >= 8, budget compliance, and clean dispose()', () => {
   for (const entry of pack.entries) {
     const cap = ASSET_BUDGETS[entry.category];
     assert.ok(cap, `Missing canonical budget for category ${entry.category}`);
@@ -335,6 +340,10 @@ test('all 32 masterworks build grounded greedy micro-voxel meshes with 6-BFS 0 f
     const stats = visual.object3D.voxelStats;
 
     assert.equal(visual.assetId, entry.id);
+    assert.equal(visual.craftTier, 'v2_sculpted');
+    assert.equal(visual.object3D.userData.craftTier, 'v2_sculpted');
+    assert.equal(visual.object3D.userData.hasBakedAO, true);
+    assert.equal(visual.stats.hasBakedAO, true);
     assert.equal(visual.object3D.isGroup, true);
     assert.equal(visual.object3D.artisanMasterworkMeta, entry.artisanMasterworkMeta);
     assert.equal(stats.boundsMinY, 0, `${entry.id} must rest on ground y === 0`);
@@ -355,8 +364,8 @@ test('all 32 masterworks build grounded greedy micro-voxel meshes with 6-BFS 0 f
     );
     assert.equal(stats.drawCalls, 2, `${entry.id} must emit 2 draw calls (matte + gloss)`);
     assert.ok(
-      stats.vertexCount > 0 && stats.vertexCount <= cap.maxVertices,
-      `${entry.id} vertexCount ${stats.vertexCount} exceeds ${cap.maxVertices}`
+      stats.vertexCount >= 750 && stats.vertexCount <= 2600 && stats.vertexCount <= cap.maxVertices,
+      `${entry.id} vertexCount ${stats.vertexCount} must be within [750, 2600]`
     );
 
     scope.dispose();

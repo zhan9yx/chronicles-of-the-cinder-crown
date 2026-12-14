@@ -343,7 +343,7 @@ function createDeepforgePolymorphicInstance(entry, spec) {
       requiresFrontAccessClearance: fc.requiresFrontAccessClearance,
       contributionSpec: fc.contributionSpec,
       buildVoxelMeshFn() {
-        return buildGreedyMicroVoxelMesh(spec.boxes, spec.voxelSizeMeters);
+        return buildGreedyMicroVoxelMesh(spec.boxes, spec.voxelSizeMeters, { assetId: spec.id });
       },
     });
   }
@@ -400,7 +400,7 @@ function createDeepforgePolymorphicInstance(entry, spec) {
 
 function createDeepforgeEntryDescriptor(spec) {
   const categoryCap = ASSET_BUDGETS[spec.category];
-  const bounds = computeSteppedBounds(spec.boxes, spec.voxelSizeMeters);
+  const bounds = computeSteppedBounds(spec.boxes, spec.voxelSizeMeters, spec.id);
 
   const collider = Object.freeze({
     id: `col_${spec.id}`,

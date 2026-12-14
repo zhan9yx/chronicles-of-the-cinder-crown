@@ -1,37 +1,44 @@
 /**
  * @file src/content/packs/cultures/kingdom_morningstar/voxelCultureEngine.js
- * Pure JavaScript 3D micro-voxel sculpting, 6-connected floating-voxel pruning,
- * multi-LOD downsampling, and 2D-slice greedy meshing engine for Track C
- * `pack_c3_culture_kingdom_morningstar` (12 Morningstar Crown Lands cultural assets).
+ * V2 VoxelCraftKernel sculpting, 6-connected ground verification, 26-neighbor baked
+ * vertex AO, and 3-LOD greedy meshing engine for `pack_c3_culture_kingdom_morningstar`
+ * (Resculpt Wave R2-10b: 12 Morningstar Crown Lands cultural assets).
  *
- * Aesthetic language:
- * - Warm-white chamfered ashlar limestone arches (0xe8e0d0 / 0xd6cbb8 / 0x8f877b)
- * - Deep carved dark-oak half-timbering & jettied brackets (0x3d2718 / 0x6e492d)
- * - Weathered blue-grey slate steep roofs (0x4b5868 / 0x3a4552)
- * - Griffin-Crown gold-thread heraldry & royal azure accents (0xd9a441 / 0x1e3a8a)
+ * Strictly zero smooth primitives, zero flat-wall/roof checkerboard noise, zero middle-dot
+ * characters, and zero top-level Three.js instantiations.
  */
 
-const SOLID_BIT = 0x01000000;
-const RGB_MASK = 0x00ffffff;
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  shadeColorHex,
+} from '../../../../core/VoxelCraftKernel.js';
 
 export const MORNINGSTAR_PALETTE = Object.freeze({
   ashlarLight: 0xe8e0d0,
-  ashlarWarm: 0xd6cbb8,
-  ashlarQuoin: 0x8f877b,
+  ashlarWarm: 0xd8cebc,
+  ashlarQuoin: 0x948b7e,
   foundationStone: 0x6b655c,
   darkOak: 0x3d2718,
   carvedOak: 0x6e492d,
+  spruceWood: 0xb88b58,
   slatePrimary: 0x4b5868,
   slateDark: 0x3a4552,
+  slateHighlight: 0x607184,
   royalAzure: 0x1e3a8a,
+  azureBright: 0x2952b3,
   griffinGold: 0xd9a441,
-  brightGold: 0xfbbf24,
+  brightGold: 0xf5be38,
   crimsonSeal: 0x991b1b,
+  velvetDeep: 0x731419,
   parchment: 0xf5eedc,
+  parchmentShade: 0xe2d6bc,
   silverSteel: 0xcbd5e1,
+  steelCore: 0x94a3b8,
   pewter: 0x64748b,
   warmEmber: 0xf97316,
   meadAmber: 0xd97706,
+  meadHighlight: 0xf59e0b,
   courtyardMoss: 0x5c7a38,
   ivyDeep: 0x3b5e28,
   ivyBright: 0x6ea138,
@@ -41,1115 +48,1195 @@ export const MORNINGSTAR_PALETTE = Object.freeze({
   glassEmerald: 0x16a34a,
   lanternGlow: 0xfef08a,
   chimneyBrick: 0x824130,
-  wroughtIron: 0x1e293b,
-  slateHighlight: 0x5f6f82,
+  wroughtIron: 0x222c3a,
   venisonCrust: 0xc68642,
+  venisonCrustDark: 0x9e642b,
   venisonCore: 0x8c2d2d,
+  truffleDuxelles: 0x362a24,
 });
 
-export class MicroVoxelVolume {
-  /**
-   * @param {number} sx
-   * @param {number} sy
-   * @param {number} sz
-   * @param {number} [voxelSizeMeters=0.05]
-   * @param {number} [originY=0]
-   */
-  constructor(sx, sy, sz, voxelSizeMeters = 0.05, originY = 0) {
+export class MorningstarCraftVolume {
+  constructor(sx, sy, sz, voxelSizeMeters, originY = 0, materialKeys = ['matte_voxel']) {
     this.sx = sx | 0;
     this.sy = sy | 0;
     this.sz = sz | 0;
     this.voxelSizeMeters = voxelSizeMeters;
     this.originY = originY;
-    this.strideZ = this.sx;
-    this.strideY = this.sx * this.sz;
-    this.data = new Uint32Array(this.sx * this.sy * this.sz);
+    this.materialKeys = materialKeys;
+    this.primaryMat = materialKeys[0] || 'matte_voxel';
+    this.secondaryMat = materialKeys[1] || this.primaryMat;
+    this.grid = new VoxelCraftGrid(this.sx, this.sy, this.sz, {
+      voxelSizeMeters,
+      materialKeys,
+    });
     this.structuralPrimitiveCount = 0;
   }
 
-  inBounds(vx, vy, vz) {
-    return vx >= 0 && vx < this.sx && vy >= 0 && vy < this.sy && vz >= 0 && vz < this.sz;
-  }
-
-  index(vx, vy, vz) {
-    return vx + vz * this.strideZ + vy * this.strideY;
-  }
-
-  getRaw(vx, vy, vz) {
-    if (!this.inBounds(vx, vy, vz)) return 0;
-    return this.data[this.index(vx, vy, vz)];
-  }
-
-  set(vx, vy, vz, colorHex) {
-    const ix = vx | 0;
-    const iy = vy | 0;
-    const iz = vz | 0;
-    if (!this.inBounds(ix, iy, iz)) return;
-    const idx = this.index(ix, iy, iz);
+  set(x, y, z, colorHex, matKey = this.primaryMat) {
     if (colorHex === 0 || colorHex === null || colorHex === undefined) {
-      this.data[idx] = 0;
+      this.grid.clear(x | 0, y | 0, z | 0);
     } else {
-      this.data[idx] = (SOLID_BIT | (Number(colorHex) & RGB_MASK)) >>> 0;
+      this.grid.set(x | 0, y | 0, z | 0, colorHex, matKey);
     }
   }
 
-  box(x0, y0, z0, x1, y1, z1, colorOrFn) {
+  clear(x, y, z) {
+    this.grid.clear(x | 0, y | 0, z | 0);
+  }
+
+  carve(x0, y0, z0, x1, y1, z1) {
     const ax0 = Math.max(0, Math.min(x0 | 0, x1 | 0));
-    const ay0 = Math.max(0, Math.min(y0 | 0, y1 | 0));
-    const az0 = Math.max(0, Math.min(z0 | 0, z1 | 0));
     const ax1 = Math.min(this.sx - 1, Math.max(x0 | 0, x1 | 0));
+    const ay0 = Math.max(0, Math.min(y0 | 0, y1 | 0));
     const ay1 = Math.min(this.sy - 1, Math.max(y0 | 0, y1 | 0));
+    const az0 = Math.max(0, Math.min(z0 | 0, z1 | 0));
     const az1 = Math.min(this.sz - 1, Math.max(z0 | 0, z1 | 0));
-    if (ax0 > ax1 || ay0 > ay1 || az0 > az1) return;
+    for (let y = ay0; y <= ay1; y += 1) {
+      for (let z = az0; z <= az1; z += 1) {
+        for (let x = ax0; x <= ax1; x += 1) {
+          this.grid.clear(x, y, z);
+        }
+      }
+    }
+  }
 
+  box(x0, y0, z0, x1, y1, z1, colorHex, matKey = this.primaryMat) {
+    if (colorHex === 0 || colorHex === null || colorHex === undefined) {
+      this.carve(x0, y0, z0, x1, y1, z1);
+      return;
+    }
+    this.structuralPrimitiveCount += 1;
+    this.grid.box(x0, y0, z0, x1, y1, z1, colorHex, matKey);
+  }
+
+  hollowBox(x0, y0, z0, x1, y1, z1, wallThick, colorHex, matKey = this.primaryMat) {
+    this.structuralPrimitiveCount += 1;
+    this.grid.box(x0, y0, z0, x1, y1, z1, colorHex, matKey);
+    const ax0 = Math.min(x0, x1) + wallThick;
+    const ax1 = Math.max(x0, x1) - wallThick;
+    const az0 = Math.min(z0, z1) + wallThick;
+    const az1 = Math.max(z0, z1) - wallThick;
+    if (ax0 <= ax1 && az0 <= az1) {
+      this.carve(ax0, Math.min(y0, y1), az0, ax1, Math.max(y0, y1), az1);
+    }
+  }
+
+  ellipsoid(cx, cy, cz, rx, ry, rz, colorOrFn, matKey = this.primaryMat) {
+    this.structuralPrimitiveCount += 1;
+    const x0 = Math.max(0, Math.floor(cx - rx));
+    const x1 = Math.min(this.sx - 1, Math.ceil(cx + rx));
+    const y0 = Math.max(0, Math.floor(cy - ry));
+    const y1 = Math.min(this.sy - 1, Math.ceil(cy + ry));
+    const z0 = Math.max(0, Math.floor(cz - rz));
+    const z1 = Math.min(this.sz - 1, Math.ceil(cz + rz));
     const isFn = typeof colorOrFn === 'function';
-    if (isFn || (colorOrFn !== 0 && colorOrFn !== null && colorOrFn !== undefined)) {
-      this.structuralPrimitiveCount += 1;
-    }
-    const constTok =
-      !isFn && colorOrFn !== 0 && colorOrFn !== null && colorOrFn !== undefined
-        ? ((SOLID_BIT | (Number(colorOrFn) & RGB_MASK)) >>> 0)
-        : 0;
-
-    for (let vy = ay0; vy <= ay1; vy += 1) {
-      const yOff = vy * this.strideY;
-      for (let vz = az0; vz <= az1; vz += 1) {
-        let idx = yOff + vz * this.strideZ + ax0;
-        for (let vx = ax0; vx <= ax1; vx += 1, idx += 1) {
-          if (isFn) {
-            const c = colorOrFn(vx, vy, vz);
-            this.data[idx] = c ? ((SOLID_BIT | (Number(c) & RGB_MASK)) >>> 0) : 0;
-          } else {
-            this.data[idx] = constTok;
-          }
+    for (let y = y0; y <= y1; y += 1) {
+      const dy = (y - cy) / Math.max(0.5, ry);
+      for (let z = z0; z <= z1; z += 1) {
+        const dz = (z - cz) / Math.max(0.5, rz);
+        for (let x = x0; x <= x1; x += 1) {
+          const dx = (x - cx) / Math.max(0.5, rx);
+          if (dx * dx + dy * dy + dz * dz > 1.0) continue;
+          const col = isFn ? colorOrFn(x, y, z) : colorOrFn;
+          if (col) this.grid.set(x, y, z, col, matKey);
         }
       }
     }
   }
 
-  countSolidVoxels() {
-    let count = 0;
-    for (let i = 0; i < this.data.length; i += 1) {
-      if (this.data[i] !== 0) count += 1;
-    }
-    return count;
-  }
-}
+  pruneGrounded6Bfs() {
+    const { dimX, dimY, dimZ, cells } = this.grid;
+    const strideZ = dimX;
+    const strideY = dimX * dimZ;
+    const total = cells.length;
+    const visited = new Uint8Array(total);
+    const queue = new Int32Array(total);
+    let head = 0;
+    let tail = 0;
 
-/**
- * 6-connected BFS seeded from the base slice vy === 0 so 100% of unsupported
- * floating voxels are pruned.
- * @param {MicroVoxelVolume} vol
- * @returns {number}
- */
-export function pruneFloatingVoxels(vol) {
-  const { sx, sy, sz, strideZ, strideY, data } = vol;
-  const total = sx * sy * sz;
-  const visited = new Uint8Array(total);
-  const queue = new Int32Array(total);
-  let head = 0;
-  let tail = 0;
-
-  const baseCount = sx * sz;
-  for (let i = 0; i < baseCount; i += 1) {
-    if (data[i] !== 0) {
-      visited[i] = 1;
-      queue[tail] = i;
-      tail += 1;
-    }
-  }
-
-  while (head < tail) {
-    const curr = queue[head];
-    head += 1;
-    const vy = (curr / strideY) | 0;
-    const rem = curr - vy * strideY;
-    const vz = (rem / strideZ) | 0;
-    const vx = rem - vz * strideZ;
-
-    if (vx > 0) {
-      const n = curr - 1;
-      if (!visited[n] && data[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
-    }
-    if (vx + 1 < sx) {
-      const n = curr + 1;
-      if (!visited[n] && data[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
-    }
-    if (vz > 0) {
-      const n = curr - strideZ;
-      if (!visited[n] && data[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
-    }
-    if (vz + 1 < sz) {
-      const n = curr + strideZ;
-      if (!visited[n] && data[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
-    }
-    if (vy > 0) {
-      const n = curr - strideY;
-      if (!visited[n] && data[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
-    }
-    if (vy + 1 < sy) {
-      const n = curr + strideY;
-      if (!visited[n] && data[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
-    }
-  }
-
-  let pruned = 0;
-  for (let i = 0; i < total; i += 1) {
-    if (data[i] !== 0 && !visited[i]) {
-      data[i] = 0;
-      pruned += 1;
-    }
-  }
-  return pruned;
-}
-
-function extractPrimaryToken(src) {
-  const counts = new Map();
-  for (let i = 0; i < src.data.length; i += 1) {
-    const tok = src.data[i];
-    if (tok !== 0) counts.set(tok, (counts.get(tok) || 0) + 1);
-  }
-  let bestTok = SOLID_BIT | 0x808080;
-  let bestCnt = -1;
-  for (const [tok, cnt] of counts.entries()) {
-    if (cnt > bestCnt) {
-      bestCnt = cnt;
-      bestTok = tok;
-    }
-  }
-  return bestTok;
-}
-
-export function downsampleVolumeForLod(src, factor, fillRatio = 0.20) {
-  const step = Math.max(2, factor | 0);
-  const dstSx = Math.max(1, Math.ceil(src.sx / step));
-  const dstSy = Math.max(1, Math.ceil(src.sy / step));
-  const dstSz = Math.max(1, Math.ceil(src.sz / step));
-  const dst = new MicroVoxelVolume(dstSx, dstSy, dstSz, src.voxelSizeMeters * step, src.originY);
-  const primaryTok = extractPrimaryToken(src);
-
-  for (let dy = 0; dy < dstSy; dy += 1) {
-    for (let dz = 0; dz < dstSz; dz += 1) {
-      for (let dx = 0; dx < dstSx; dx += 1) {
-        let solidCount = 0;
-        const y0 = dy * step;
-        const z0 = dz * step;
-        const x0 = dx * step;
-        const y1 = Math.min(src.sy, y0 + step);
-        const z1 = Math.min(src.sz, z0 + step);
-        const x1 = Math.min(src.sx, x0 + step);
-
-        for (let sy = y0; sy < y1; sy += 1) {
-          for (let sz = z0; sz < z1; sz += 1) {
-            for (let sx = x0; sx < x1; sx += 1) {
-              if (src.getRaw(sx, sy, sz) !== 0) solidCount += 1;
-            }
-          }
-        }
-
-        const cellVol = (y1 - y0) * (z1 - z0) * (x1 - x0);
-        const threshold = dy === 0 ? 1 : Math.max(1, Math.ceil(cellVol * fillRatio));
-        if (solidCount >= threshold) {
-          dst.data[dst.index(dx, dy, dz)] = primaryTok;
-        }
+    for (let i = 0; i < strideY; i += 1) {
+      if (cells[i] !== 0) {
+        visited[i] = 1;
+        queue[tail++] = i;
       }
     }
-  }
 
-  pruneFloatingVoxels(dst);
-  return dst;
-}
+    while (head < tail) {
+      const cur = queue[head++];
+      const vy = (cur / strideY) | 0;
+      const rem = cur - vy * strideY;
+      const vz = (rem / strideZ) | 0;
+      const vx = rem - vz * strideZ;
 
-function simplifyVolumeToBoundingPrism(src) {
-  const dst = new MicroVoxelVolume(src.sx, src.sy, src.sz, src.voxelSizeMeters, src.originY);
-  const primaryHex = extractPrimaryToken(src) & RGB_MASK;
-  let minX = src.sx;
-  let maxX = -1;
-  let maxY = 0;
-  let minZ = src.sz;
-  let maxZ = -1;
-
-  for (let vy = 0; vy < src.sy; vy += 1) {
-    for (let vz = 0; vz < src.sz; vz += 1) {
-      for (let vx = 0; vx < src.sx; vx += 1) {
-        if (src.getRaw(vx, vy, vz) !== 0) {
-          if (vx < minX) minX = vx;
-          if (vx > maxX) maxX = vx;
-          if (vy > maxY) maxY = vy;
-          if (vz < minZ) minZ = vz;
-          if (vz > maxZ) maxZ = vz;
-        }
+      if (vx > 0 && !visited[cur - 1] && cells[cur - 1] !== 0) {
+        visited[cur - 1] = 1;
+        queue[tail++] = cur - 1;
+      }
+      if (vx + 1 < dimX && !visited[cur + 1] && cells[cur + 1] !== 0) {
+        visited[cur + 1] = 1;
+        queue[tail++] = cur + 1;
+      }
+      if (vz > 0 && !visited[cur - strideZ] && cells[cur - strideZ] !== 0) {
+        visited[cur - strideZ] = 1;
+        queue[tail++] = cur - strideZ;
+      }
+      if (vz + 1 < dimZ && !visited[cur + strideZ] && cells[cur + strideZ] !== 0) {
+        visited[cur + strideZ] = 1;
+        queue[tail++] = cur + strideZ;
+      }
+      if (vy > 0 && !visited[cur - strideY] && cells[cur - strideY] !== 0) {
+        visited[cur - strideY] = 1;
+        queue[tail++] = cur - strideY;
+      }
+      if (vy + 1 < dimY && !visited[cur + strideY] && cells[cur + strideY] !== 0) {
+        visited[cur + strideY] = 1;
+        queue[tail++] = cur + strideY;
       }
     }
-  }
 
-  if (maxX < minX || maxZ < minZ) {
-    dst.set(src.sx >> 1, 0, src.sz >> 1, primaryHex);
-  } else {
-    dst.box(minX, 0, minZ, maxX, maxY, maxZ, primaryHex);
-  }
-  return dst;
-}
-
-/**
- * 2D-slice Greedy Meshing across all 6 axis-aligned directions with outward CCW winding.
- * @param {MicroVoxelVolume} vol
- */
-export function greedyMeshMicroVoxelVolume(vol) {
-  const dims = [vol.sx, vol.sy, vol.sz];
-  const vs = vol.voxelSizeMeters;
-  const origin = [
-    Number((-(vol.sx * vs) * 0.5).toFixed(6)),
-    Number(vol.originY.toFixed(6)),
-    Number((-(vol.sz * vs) * 0.5).toFixed(6)),
-  ];
-
-  const posList = [];
-  const normList = [];
-  const colList = [];
-  const idxList = [];
-
-  let minX = Infinity;
-  let minY = Infinity;
-  let minZ = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  let maxZ = -Infinity;
-  let quadCount = 0;
-
-  const axisSpecs = [
-    [0, 2, 1, -1],
-    [1, 0, 2, -1],
-    [2, 0, 1, 1],
-  ];
-
-  const coord = [0, 0, 0];
-  const nCoord = [0, 0, 0];
-  const c0 = [0, 0, 0];
-  const c1 = [0, 0, 0];
-  const c2 = [0, 0, 0];
-  const c3 = [0, 0, 0];
-
-  for (let a = 0; a < 3; a += 1) {
-    const [d, u, v, crossSign] = axisSpecs[a];
-    const dimD = dims[d];
-    const dimU = dims[u];
-    const dimV = dims[v];
-    const mask = new Uint32Array(dimU * dimV);
-
-    for (const dirSign of [1, -1]) {
-      const nx = d === 0 ? dirSign : 0;
-      const ny = d === 1 ? dirSign : 0;
-      const nz = d === 2 ? dirSign : 0;
-
-      for (let slice = 0; slice < dimD; slice += 1) {
-        let hasAnyFace = false;
-        const neighborSlice = slice + dirSign;
-
-        for (let iv = 0; iv < dimV; iv += 1) {
-          const rowOff = iv * dimU;
-          for (let iu = 0; iu < dimU; iu += 1) {
-            coord[d] = slice;
-            coord[u] = iu;
-            coord[v] = iv;
-            const cur = vol.getRaw(coord[0], coord[1], coord[2]);
-            let exposed = 0;
-            if (cur !== 0) {
-              if (neighborSlice < 0 || neighborSlice >= dimD) {
-                exposed = cur;
-              } else {
-                nCoord[d] = neighborSlice;
-                nCoord[u] = iu;
-                nCoord[v] = iv;
-                if (vol.getRaw(nCoord[0], nCoord[1], nCoord[2]) === 0) {
-                  exposed = cur;
-                }
-              }
-            }
-            mask[rowOff + iu] = exposed;
-            if (exposed !== 0) hasAnyFace = true;
-          }
-        }
-
-        if (!hasAnyFace) continue;
-        const planeD = Number((origin[d] + (dirSign > 0 ? slice + 1 : slice) * vs).toFixed(6));
-
-        for (let iv = 0; iv < dimV; iv += 1) {
-          for (let iu = 0; iu < dimU; ) {
-            const tok = mask[iv * dimU + iu];
-            if (tok === 0) {
-              iu += 1;
-              continue;
-            }
-
-            let w = 1;
-            while (iu + w < dimU && mask[iv * dimU + iu + w] === tok) {
-              w += 1;
-            }
-
-            let h = 1;
-            outerHeight: while (iv + h < dimV) {
-              const checkRow = (iv + h) * dimU;
-              for (let k = 0; k < w; k += 1) {
-                if (mask[checkRow + iu + k] !== tok) break outerHeight;
-              }
-              h += 1;
-            }
-
-            for (let dy = 0; dy < h; dy += 1) {
-              const clearRow = (iv + dy) * dimU;
-              for (let dx = 0; dx < w; dx += 1) {
-                mask[clearRow + iu + dx] = 0;
-              }
-            }
-
-            const u0 = Number((origin[u] + iu * vs).toFixed(6));
-            const u1 = Number((origin[u] + (iu + w) * vs).toFixed(6));
-            const v0 = Number((origin[v] + iv * vs).toFixed(6));
-            const v1 = Number((origin[v] + (iv + h) * vs).toFixed(6));
-
-            if (crossSign * dirSign > 0) {
-              c0[d] = planeD; c0[u] = u0; c0[v] = v0;
-              c1[d] = planeD; c1[u] = u1; c1[v] = v0;
-              c2[d] = planeD; c2[u] = u1; c2[v] = v1;
-              c3[d] = planeD; c3[u] = u0; c3[v] = v1;
-            } else {
-              c0[d] = planeD; c0[u] = u0; c0[v] = v0;
-              c1[d] = planeD; c1[u] = u0; c1[v] = v1;
-              c2[d] = planeD; c2[u] = u1; c2[v] = v1;
-              c3[d] = planeD; c3[u] = u1; c3[v] = v0;
-            }
-
-            const rgb = tok & RGB_MASK;
-            const r = ((rgb >>> 16) & 0xff) / 255;
-            const g = ((rgb >>> 8) & 0xff) / 255;
-            const b = (rgb & 0xff) / 255;
-
-            const baseVert = quadCount * 4;
-            const corners = [c0, c1, c2, c3];
-            for (let ci = 0; ci < 4; ci += 1) {
-              const pt = corners[ci];
-              posList.push(pt[0], pt[1], pt[2]);
-              normList.push(nx, ny, nz);
-              colList.push(r, g, b);
-              if (pt[0] < minX) minX = pt[0];
-              if (pt[1] < minY) minY = pt[1];
-              if (pt[2] < minZ) minZ = pt[2];
-              if (pt[0] > maxX) maxX = pt[0];
-              if (pt[1] > maxY) maxY = pt[1];
-              if (pt[2] > maxZ) maxZ = pt[2];
-            }
-
-            idxList.push(
-              baseVert,
-              baseVert + 1,
-              baseVert + 2,
-              baseVert,
-              baseVert + 2,
-              baseVert + 3
-            );
-            quadCount += 1;
-            iu += w;
-          }
-        }
+    let pruned = 0;
+    for (let i = 0; i < total; i += 1) {
+      if (cells[i] !== 0 && !visited[i]) {
+        cells[i] = 0;
+        pruned += 1;
       }
     }
+    return pruned;
   }
-
-  if (quadCount === 0) {
-    minX = 0; minY = 0; minZ = 0;
-    maxX = 0; maxY = 0; maxZ = 0;
-  }
-
-  return {
-    positions: new Float32Array(posList),
-    normals: new Float32Array(normList),
-    colors: new Float32Array(colList),
-    indices: new Uint32Array(idxList),
-    quadCount,
-    vertexCount: quadCount * 4,
-    indexCount: quadCount * 6,
-    solidVoxelCount: vol.countSolidVoxels(),
-    voxelSizeMeters: vs,
-    bounds: {
-      min: { x: minX, y: minY, z: minZ },
-      max: { x: maxX, y: maxY, z: maxZ },
-    },
-  };
 }
 
 /* ============================================================================
- * 12 Morningstar Crown Lands Cultural Micro-Voxel Sculptors
+ * Architectural Relief Helpers (Zero Random Wall/Roof Noise, 100% 6-Connected)
  * ========================================================================== */
 
-function stampMorningstarFlyingButtress(vol, baseX, baseZ, dirX, dirZ, yStart, yFly, P) {
-  // Outer buttress pier grounded on plinth + carved pinnacle + stepped flying-buttress arch rib into wall
-  const px = baseX + dirX * 2;
-  const pz = baseZ + dirZ * 2;
-  vol.box(px, yStart, pz, px, yFly + 2, pz, (vx, vy, vz) =>
-    (((vy >> 1) & 1) === 0 ? P.ashlarLight : P.ashlarQuoin)
+function stampSteppedButtress(vol, wallX, wallZ, dirX, dirZ, y0, yTop, P) {
+  const mStone = vol.primaryMat;
+  // Base pier (2 voxels deep) + upper pier (1 voxel deep) + gold finial cap
+  const xA = Math.min(wallX + dirX, wallX + dirX * 2);
+  const xB = Math.max(wallX + dirX, wallX + dirX * 2);
+  const zA = Math.min(wallZ + dirZ, wallZ + dirZ * 2);
+  const zB = Math.max(wallZ + dirZ, wallZ + dirZ * 2);
+  const yMid = Math.floor((y0 + yTop) * 0.55);
+  vol.box(
+    dirX !== 0 ? xA : wallX,
+    y0,
+    dirZ !== 0 ? zA : wallZ,
+    dirX !== 0 ? xB : wallX,
+    yMid,
+    dirZ !== 0 ? zB : wallZ,
+    P.ashlarQuoin,
+    mStone
   );
-  vol.set(px, yFly + 3, pz, P.griffinGold);
-  // Two stepped flyer arch ribs bridging outer pier to main masonry wall
-  vol.box(Math.min(baseX, px), yFly - 3, Math.min(baseZ, pz), Math.max(baseX, px), yFly - 2, Math.max(baseZ, pz), P.ashlarWarm);
-  vol.box(Math.min(baseX, px), yFly, Math.min(baseZ, pz), Math.max(baseX, px), yFly + 1, Math.max(baseZ, pz), P.ashlarLight);
+  vol.box(
+    wallX + dirX,
+    yMid + 1,
+    wallZ + dirZ,
+    wallX + dirX,
+    yTop,
+    wallZ + dirZ,
+    P.ashlarLight,
+    mStone
+  );
+  vol.set(wallX + dirX, yTop + 1, wallZ + dirZ, P.griffinGold, vol.secondaryMat);
 }
 
-function stampStainedLancetWithGeraniumBox(vol, axis, wallCoord, outSign, uCenter, y0, P) {
+function stampFlowerBoxUnderWindow(vol, axis, sign, wallCoord, uCenter, ySill, width, P) {
+  const halfW = Math.floor(width / 2);
+  const u0 = uCenter - halfW;
+  const u1 = u0 + width - 1;
+  const outCoord = wallCoord + sign;
   if (axis === 'z') {
-    const zOut = wallCoord + outSign;
-    const zIn = wallCoord - outSign;
-    // Recessed stained-glass lancet pane (sapphire, ruby, gold, emerald) + stone/oak mullion
-    vol.box(uCenter - 1, y0, wallCoord, uCenter + 1, y0 + 4, wallCoord, 0);
-    vol.box(uCenter - 1, y0, zIn, uCenter + 1, y0 + 4, zIn, (vx, vy) => {
-      if (vx === uCenter) return P.darkOak;
-      return ((vy + vx) & 1) === 0 ? P.glassSapphire : P.crimsonSeal;
-    });
-    vol.set(uCenter, y0 + 4, zIn, P.brightGold);
-    // Open hinged carved-oak shutters flanking window
-    vol.box(uCenter - 2, y0, zOut, uCenter - 2, y0 + 4, zOut, P.carvedOak);
-    vol.box(uCenter + 2, y0, zOut, uCenter + 2, y0 + 4, zOut, P.carvedOak);
-    vol.box(uCenter - 2, y0 + 5, wallCoord, uCenter + 2, y0 + 5, zOut, P.ashlarQuoin);
-    // Projecting oak flower box with blooming crimson & pink geraniums
-    vol.box(uCenter - 2, y0 - 1, wallCoord, uCenter + 2, y0 - 1, zOut, P.darkOak);
-    vol.box(uCenter - 2, y0, zOut, uCenter + 2, y0, zOut, (vx) =>
-      ((vx & 1) === 0 ? P.geraniumRed : P.ivyBright)
-    );
-    vol.set(uCenter, y0 + 1, zOut, P.geraniumPink);
+    vol.box(u0, ySill, outCoord, u1, ySill, outCoord, P.darkOak, vol.secondaryMat);
+    for (let u = u0; u <= u1; u += 1) {
+      const col = ((u - u0) % 2 === 0) ? P.geraniumRed : P.ivyBright;
+      vol.set(u, ySill + 1, outCoord, col, vol.secondaryMat);
+    }
   } else {
-    const xOut = wallCoord + outSign;
-    const xIn = wallCoord - outSign;
-    vol.box(wallCoord, y0, uCenter - 1, wallCoord, y0 + 4, uCenter + 1, 0);
-    vol.box(xIn, y0, uCenter - 1, xIn, y0 + 4, uCenter + 1, (_vx, vy, vz) => {
-      if (vz === uCenter) return P.darkOak;
-      return ((vy + vz) & 1) === 0 ? P.glassSapphire : P.glassEmerald;
-    });
-    vol.set(xIn, y0 + 4, uCenter, P.brightGold);
-    vol.box(xOut, y0, uCenter - 2, xOut, y0 + 4, uCenter - 2, P.carvedOak);
-    vol.box(xOut, y0, uCenter + 2, xOut, y0 + 4, uCenter + 2, P.carvedOak);
-    vol.box(wallCoord, y0 + 5, uCenter - 2, xOut, y0 + 5, uCenter + 2, P.ashlarQuoin);
-    vol.box(wallCoord, y0 - 1, uCenter - 2, xOut, y0 - 1, uCenter + 2, P.darkOak);
-    vol.box(xOut, y0, uCenter - 2, xOut, y0, uCenter + 2, (_vx, _vy, vz) =>
-      ((vz & 1) === 0 ? P.geraniumRed : P.ivyBright)
-    );
-    vol.set(xOut, y0 + 1, uCenter, P.geraniumPink);
-  }
-}
-
-function stampStainedRoseWindow(vol, cx, yCenter, zWall, outSign, P) {
-  const zIn = zWall - outSign;
-  const zOut = zWall + outSign;
-  // Carved limestone octagonal/stepped rose surround
-  vol.box(cx - 3, yCenter - 2, zWall, cx + 3, yCenter + 2, zOut, P.ashlarQuoin);
-  vol.box(cx - 2, yCenter - 3, zWall, cx + 2, yCenter + 3, zOut, P.ashlarQuoin);
-  // Recessed stained-glass rose petals + golden sun hub
-  vol.box(cx - 2, yCenter - 2, zWall, cx + 2, yCenter + 2, zOut, 0);
-  vol.box(cx - 2, yCenter - 2, zIn, cx + 2, yCenter + 2, zIn, (vx, vy) => {
-    const dx = Math.abs(vx - cx);
-    const dy = Math.abs(vy - yCenter);
-    if (dx === 0 && dy === 0) return P.brightGold;
-    if (dx === 0 || dy === 0) return P.darkOak;
-    return ((dx + dy) & 1) === 0 ? P.crimsonSeal : P.glassSapphire;
-  });
-}
-
-function stampSlateDormer(vol, xCenter, yBase, zFront, outSign, P) {
-  const z0 = Math.min(zFront, zFront - outSign * 3);
-  const z1 = Math.max(zFront, zFront - outSign * 3);
-  vol.box(xCenter - 2, yBase, z0, xCenter + 2, yBase + 3, z1, P.ashlarLight);
-  vol.box(xCenter - 2, yBase, zFront, xCenter - 2, yBase + 3, zFront, P.darkOak);
-  vol.box(xCenter + 2, yBase, zFront, xCenter + 2, yBase + 3, zFront, P.darkOak);
-  vol.box(xCenter - 1, yBase + 1, zFront, xCenter + 1, yBase + 2, zFront, P.lanternGlow);
-  vol.box(xCenter - 3, yBase + 4, z0, xCenter + 3, yBase + 4, z1 + (outSign > 0 ? 1 : 0), P.slateDark);
-  vol.box(xCenter - 1, yBase + 5, z0, xCenter + 1, yBase + 5, z1 + (outSign > 0 ? 1 : 0), P.slateHighlight);
-}
-
-function stampStormLanternSconce(vol, x, y, z, dx, dz, P) {
-  vol.set(x, y + 1, z, P.wroughtIron);
-  vol.set(x + dx, y + 1, z + dz, P.wroughtIron);
-  vol.set(x + dx, y, z + dz, P.lanternGlow);
-  vol.set(x + dx, y - 1, z + dz, P.griffinGold);
-}
-
-function stampMeadBarrelRackAndBench(vol, rackX, benchX, yBase, zPos, P) {
-  // Dark-oak mead barrel cradle + twin coopered amber-hooped mead barrels
-  vol.box(rackX, yBase, zPos, rackX + 4, yBase, zPos + 1, P.darkOak);
-  vol.box(rackX, yBase + 1, zPos, rackX + 1, yBase + 2, zPos + 1, (vx, vy) =>
-    (vy === yBase + 2 ? P.griffinGold : P.carvedOak)
-  );
-  vol.box(rackX + 3, yBase + 1, zPos, rackX + 4, yBase + 2, zPos + 1, (vx, vy) =>
-    (vy === yBase + 2 ? P.griffinGold : P.carvedOak)
-  );
-  vol.box(rackX + 1, yBase + 3, zPos, rackX + 3, yBase + 4, zPos + 1, P.meadAmber);
-  // Carved white-limestone courtyard bench
-  vol.box(benchX, yBase, zPos, benchX, yBase + 1, zPos + 1, P.ashlarQuoin);
-  vol.box(benchX + 3, yBase, zPos, benchX + 3, yBase + 1, zPos + 1, P.ashlarQuoin);
-  vol.box(benchX, yBase + 2, zPos, benchX + 3, yBase + 2, zPos + 1, P.ashlarLight);
-}
-
-export function sculptGriffinChanceryManor(vol, variantSeed = 0) {
-  const P = MORNINGSTAR_PALETTE;
-  const cx = vol.sx >> 1; // 24
-  const cz = vol.sz >> 1; // 22
-  const shift = (variantSeed & 1) ? 1 : 0;
-
-  // L1: Deep anti-floating foundation skirt (-2.4m to 0.0m -> vy = 0..12) + projecting chamfered plinth & corner quoins
-  vol.box(cx - 19, 0, cz - 16, cx + 22, 11, cz + 17, (vx, vy, vz) =>
-    ((((vx >> 2) + (vy >> 1) + (vz >> 2)) & 1) === 0 ? P.foundationStone : P.ashlarQuoin)
-  );
-  vol.box(cx - 19, 12, cz - 16, cx + 22, 12, cz + 17, P.ashlarQuoin);
-
-  // Ground story chamfered ashlar limestone shell (vy = 13..27) with alternating corner quoins
-  vol.box(cx - 16, 13, cz - 13, cx + 16, 27, cz + 13, (vx, vy, vz) => {
-    const isCorner = (Math.abs(vx - cx) >= 15) && (Math.abs(vz - cz) >= 12);
-    if (isCorner) return ((vy >> 1) & 1) === 0 ? P.ashlarLight : P.ashlarQuoin;
-    if (vy === 13 || vy === 14) return P.ashlarQuoin;
-    return (((vx >> 2) + (vy >> 1) + (vz >> 2)) & 1) === 0 ? P.ashlarWarm : P.ashlarLight;
-  });
-  vol.box(cx - 14, 13, cz - 11, cx + 14, 26, cz + 11, 0);
-
-  // L2: Carved white-limestone flying buttresses along West, Rear, and Front flanks
-  stampMorningstarFlyingButtress(vol, cx - 16, cz - 9, -1, 0, 13, 25, P);
-  stampMorningstarFlyingButtress(vol, cx - 16, cz + 1, -1, 0, 13, 25, P);
-  stampMorningstarFlyingButtress(vol, cx - 16, cz + 10, -1, 0, 13, 25, P);
-  stampMorningstarFlyingButtress(vol, cx - 10, cz - 13, 0, -1, 13, 25, P);
-  stampMorningstarFlyingButtress(vol, cx + 0, cz - 13, 0, -1, 13, 25, P);
-  stampMorningstarFlyingButtress(vol, cx + 10, cz - 13, 0, -1, 13, 25, P);
-
-  // L5: Unobstructed 1.60m (8 voxels: cx-4..cx+3) chamfered stone archway portal + slate porch hood & royal crest
-  vol.box(cx - 4, 13, cz + 11, cx + 3, 24, cz + 16, 0);
-  vol.box(cx - 6, 13, cz + 13, cx - 5, 25, cz + 14, (vx, vy) => (((vy >> 1) & 1) ? P.ashlarLight : P.ashlarQuoin));
-  vol.box(cx + 4, 13, cz + 13, cx + 5, 25, cz + 14, (vx, vy) => (((vy >> 1) & 1) ? P.ashlarLight : P.ashlarQuoin));
-  vol.box(cx - 6, 25, cz + 13, cx + 5, 26, cz + 15, P.slateDark);
-  vol.box(cx - 2, 25, cz + 15, cx + 1, 27, cz + 15, P.royalAzure);
-  vol.box(cx - 1, 26, cz + 15, cx, 27, cz + 15, P.brightGold);
-
-  // L3: Jettied overhanging half-timbered upper story (vy = 28..41) with densified dark-oak diagonal bracing (< 1.2m bays!)
-  vol.box(cx - 18, 28, cz - 15, cx + 18, 28, cz + 16, P.darkOak);
-  for (let bx = cx - 16; bx <= cx + 16; bx += 5) {
-    vol.box(bx, 25, cz + 13, bx, 28, cz + 15, P.carvedOak);
-    vol.box(bx, 25, cz - 15, bx, 28, cz - 13, P.carvedOak);
-  }
-  vol.box(cx - 18, 29, cz - 15, cx + 18, 41, cz + 16, (vx, vy, vz) => {
-    const isOuter = vx === cx - 18 || vx === cx + 18 || vz === cz - 15 || vz === cz + 16;
-    if (!isOuter) return P.ashlarLight;
-    if (vy === 29 || vy === 35 || vy === 41) return P.darkOak;
-    const u = (vx === cx - 18 || vx === cx + 18) ? vz : vx;
-    if ((u % 5) === 0) return P.darkOak;
-    const bayU = ((u % 5) + 5) % 5;
-    const bayY = (vy - 30) % 5;
-    if (bayU === bayY || bayU + bayY === 4) return P.carvedOak;
-    return P.parchment;
-  });
-  vol.box(cx - 16, 29, cz - 13, cx + 16, 40, cz + 14, 0);
-
-  // Side timber stair & bell-turret wing (+X asymmetric volume) with half-timber bracing
-  vol.box(cx + 17, 13, cz - 6, cx + 22, 34, cz + 6, (vx, vy, vz) => {
-    const isOuter = vx === cx + 22 || vz === cz - 6 || vz === cz + 6;
-    if (!isOuter) return P.carvedOak;
-    if (vy === 13 || vy === 23 || vy === 34) return P.darkOak;
-    if (((vz + vy) % 4) === 0) return P.darkOak;
-    return vy < 23 ? P.ashlarWarm : P.parchment;
-  });
-  vol.box(cx + 17, 35, cz - 7, cx + 23, 37, cz + 7, (vx, vy) => (vy & 1 ? P.slateDark : P.slatePrimary));
-
-  // L4: Recessed stained-glass lancet windows + open wooden shutters + blooming geranium boxes + front rose window
-  stampStainedLancetWithGeraniumBox(vol, 'z', cz + 13, 1, cx - 11, 18, P);
-  stampStainedLancetWithGeraniumBox(vol, 'z', cz + 13, 1, cx + 10, 18, P);
-  stampStainedLancetWithGeraniumBox(vol, 'z', cz + 16, 1, cx - 12, 33, P);
-  stampStainedLancetWithGeraniumBox(vol, 'z', cz + 16, 1, cx + 11, 33, P);
-  stampStainedLancetWithGeraniumBox(vol, 'z', cz - 15, -1, cx - 10, 33, P);
-  stampStainedLancetWithGeraniumBox(vol, 'z', cz - 15, -1, cx + 10, 33, P);
-  stampStainedLancetWithGeraniumBox(vol, 'x', cx - 18, -1, cz - 5, 33, P);
-  stampStainedLancetWithGeraniumBox(vol, 'x', cx - 18, -1, cz + 6, 33, P);
-  stampStainedLancetWithGeraniumBox(vol, 'x', cx + 22, 1, cz, 26, P);
-  // Central stained-glass rose window in upper council chamber front facade
-  stampStainedRoseWindow(vol, cx, 35, cz + 16, 1, P);
-
-  // L6: Steep weathered blue-grey slate roof + projecting oak rafter tails + twin slate dormers + brick-stone chimney
-  for (let rz = cz - 16; rz <= cz + 17; rz += 3) {
-    vol.set(cx - 19, 41, rz, P.darkOak);
-    vol.set(cx + 19, 41, rz, P.darkOak);
-  }
-  for (let step = 0; step < 10; step += 1) {
-    const span = Math.max(1, 19 - step * 2);
-    const vy = 42 + step;
-    vol.box(cx - span, vy, cz - 16, cx + span, vy, cz + 17, (vx, _vy, vz) => {
-      if (vz === cz - 16 || vz === cz + 17) return P.darkOak;
-      const tile = ((vx >> 2) + (vz >> 2) + step) % 3;
-      return tile === 0 ? P.slateHighlight : tile === 1 ? P.slatePrimary : P.slateDark;
-    });
-  }
-  // Gabled slate dormers on West & East roof slopes
-  stampSlateDormer(vol, cx, 44, cz + 17, 1, P);
-  stampSlateDormer(vol, cx, 44, cz - 16, -1, P);
-  // Gilded Griffin-Crown ridge cresting + tall brick-and-ashlar masonry chimney with twin clay pots
-  vol.box(cx - 1, 52, cz - 16, cx + 1, 53 + shift, cz + 17, (vx, vy, vz) =>
-    (((vz >> 1) & 1) === 0 ? P.griffinGold : P.slateDark)
-  );
-  vol.box(cx - 14, 42, cz - 11, cx - 10, 55 + shift, cz - 7, (vx, vy, vz) =>
-    (((vy >> 1) & 1) === 0 ? P.chimneyBrick : P.ashlarQuoin)
-  );
-  vol.box(cx - 15, 55 + shift, cz - 12, cx - 9, 55 + shift, cz - 6, P.ashlarLight);
-  vol.set(cx - 13, 56 + shift, cz - 9, P.chimneyBrick);
-  vol.set(cx - 11, 56 + shift, cz - 9, P.chimneyBrick);
-
-  // L7 & L8: Wrought-iron griffin cantilever signboard + warm storm lanterns flanking portal
-  vol.box(cx + 6, 24, cz + 14, cx + 6, 24, cz + 18, P.wroughtIron);
-  vol.box(cx + 6, 20, cz + 16, cx + 6, 23, cz + 18, (vx, vy, vz) =>
-    (vy === 22 && vz === 17 ? P.brightGold : P.royalAzure)
-  );
-  stampStormLanternSconce(vol, cx - 6, 20, cz + 14, 0, 1, P);
-  stampStormLanternSconce(vol, cx + 5, 20, cz + 14, 0, 1, P);
-
-  // L9: Climbing green ivy vines ascending front-left limestone quoin & flying buttress
-  vol.box(cx - 16, 13, cz + 14, cx - 14, 24, cz + 14, (vx, vy) =>
-    (((vx + vy) & 1) === 0 ? P.ivyDeep : P.ivyBright)
-  );
-  vol.box(cx - 17, 13, cz + 11, cx - 17, 27, cz + 13, (vx, vy, vz) =>
-    (((vy + vz) & 1) === 0 ? P.ivyDeep : P.courtyardMoss)
-  );
-
-  // L10: Wall-adjacent mead barrel rack & carved white-limestone bench on front terrace (clear of cx-4..cx+3!)
-  stampMeadBarrelRackAndBench(vol, cx + 8, cx - 12, 13, cz + 14, P);
-}
-
-export function sculptAbbeyMeaderyCloister(vol, variantSeed = 0) {
-  const P = MORNINGSTAR_PALETTE;
-  const cx = vol.sx >> 1; // 26
-  const cz = vol.sz >> 1; // 26
-  const shift = (variantSeed & 1) ? 1 : 0;
-
-  // L1: Compound foundation skirt (-2.4m to 0.0m -> vy = 0..12) + dressed ashlar courtyard & herb moss parterres
-  vol.box(cx - 23, 0, cz - 23, cx + 23, 11, cz + 23, (vx, vy, vz) =>
-    ((((vx >> 2) + (vy >> 1) + (vz >> 2)) & 1) === 0 ? P.foundationStone : P.ashlarQuoin)
-  );
-  vol.box(cx - 23, 12, cz - 23, cx + 23, 12, cz + 23, P.ashlarQuoin);
-  vol.box(cx - 11, 12, cz - 4, cx + 11, 12, cz + 14, (vx, _vy, vz) =>
-    ((Math.abs(vx - cx) <= 2 || Math.abs(vz - (cz + 5)) <= 1) ? P.ashlarWarm : P.courtyardMoss)
-  );
-  // Central cloister honey-press oak vat & carved stone fountain curb
-  vol.box(cx - 3, 13, cz + 3, cx + 3, 15, cz + 7, P.carvedOak);
-  vol.box(cx - 2, 16, cz + 4, cx + 2, 16, cz + 6, P.meadAmber);
-
-  // L2 & L3: Rear principal abbey brewing nave (-Z wing: cz-21..cz-6) with corner quoins, flying buttresses & half-timber upper frieze
-  vol.box(cx - 20, 13, cz - 21, cx + 20, 31, cz - 6, (vx, vy, vz) => {
-    const isOuter = vx === cx - 20 || vx === cx + 20 || vz === cz - 21 || vz === cz - 6;
-    if (!isOuter) return P.ashlarWarm;
-    const isCorner = Math.abs(vx - cx) >= 19 && (vz <= cz - 20 || vz >= cz - 7);
-    if (isCorner) return ((vy >> 1) & 1) === 0 ? P.ashlarLight : P.ashlarQuoin;
-    if (vy <= 14) return P.ashlarQuoin;
-    if (vy >= 26) {
-      const u = (vx === cx - 20 || vx === cx + 20) ? vz : vx;
-      if (vy === 26 || vy === 31 || (u % 5) === 0) return P.darkOak;
-      if ((((u % 5) + 5) % 5) === (vy - 26)) return P.carvedOak;
-      return P.parchment;
-    }
-    return (((vx >> 2) + (vy >> 1) + (vz >> 2)) & 1) === 0 ? P.ashlarLight : P.ashlarWarm;
-  });
-  vol.box(cx - 18, 13, cz - 19, cx + 18, 29, cz - 8, 0);
-  vol.box(cx - 4, 13, cz - 8, cx + 3, 24, cz - 6, 0);
-
-  // Carved white-limestone flying buttresses along abbey nave North (-Z), West (-X), and East (+X) walls
-  for (const bx of [cx - 14, cx - 5, cx + 5, cx + 14]) {
-    stampMorningstarFlyingButtress(vol, bx, cz - 21, 0, -1, 13, 27, P);
-  }
-  stampMorningstarFlyingButtress(vol, cx - 20, cz - 14, -1, 0, 13, 27, P);
-  stampMorningstarFlyingButtress(vol, cx + 20, cz - 14, 1, 0, 13, 27, P);
-
-  // L6: Steep blue-grey slate abbey nave roof + slate dormers + banded brick-and-stone abbey brew-chimney
-  for (let step = 0; step < 8; step += 1) {
-    const zMin = cz - 22 + step;
-    const zMax = cz - 5 - step;
-    if (zMin <= zMax) {
-      vol.box(cx - 21, 32 + step, zMin, cx + 21, 32 + step, zMax, (vx, _vy, vz) => {
-        if (vx === cx - 21 || vx === cx + 21) return P.darkOak;
-        const tile = ((vx >> 2) + (vz >> 2) + step) % 3;
-        return tile === 0 ? P.slateHighlight : tile === 1 ? P.slatePrimary : P.slateDark;
-      });
+    vol.box(outCoord, ySill, u0, outCoord, ySill, u1, P.darkOak, vol.secondaryMat);
+    for (let u = u0; u <= u1; u += 1) {
+      const col = ((u - u0) % 2 === 0) ? P.geraniumPink : P.ivyBright;
+      vol.set(outCoord, ySill + 1, u, col, vol.secondaryMat);
     }
   }
-  vol.box(cx - 21, 40, cz - 14, cx + 21, 40, cz - 13, P.griffinGold);
-  stampSlateDormer(vol, cx - 9, 33, cz - 5, 1, P);
-  stampSlateDormer(vol, cx + 9, 33, cz - 5, 1, P);
-  // Stained-glass rose window in abbey rear sanctuary & front nave gable
-  stampStainedRoseWindow(vol, cx, 26, cz - 21, -1, P);
-  // Tall brick-and-ashlar mead kettle chimney
-  vol.box(cx + 13, 32, cz - 18, cx + 17, 45 + shift, cz - 14, (vx, vy) =>
-    (((vy >> 1) & 1) === 0 ? P.chimneyBrick : P.ashlarQuoin)
-  );
-  vol.box(cx + 12, 45 + shift, cz - 19, cx + 18, 45 + shift, cz - 13, P.ashlarLight);
-  vol.set(cx + 14, 46 + shift, cz - 16, P.chimneyBrick);
-  vol.set(cx + 16, 46 + shift, cz - 16, P.chimneyBrick);
+}
 
-  // West & East vaulted cloister arcade wings with open courtyard arches, half-timber friezes & flying buttresses
-  for (const sideSign of [-1, 1]) {
-    const xOuter = sideSign < 0 ? cx - 20 : cx + 13;
-    const xInner = sideSign < 0 ? cx - 13 : cx + 20;
-    const xMin = Math.min(xOuter, xInner);
-    const xMax = Math.max(xOuter, xInner);
-    const faceX = sideSign < 0 ? xMin : xMax;
-    const courtX = sideSign < 0 ? xMax : xMin;
+function stampLanternSconce(vol, x, y, z, dx, dz, P) {
+  vol.set(x, y + 1, z, P.wroughtIron, vol.secondaryMat);
+  vol.set(x + dx, y + 1, z + dz, P.wroughtIron, vol.secondaryMat);
+  vol.set(x + dx, y, z + dz, P.lanternGlow, vol.secondaryMat);
+  vol.set(x + dx, y - 1, z + dz, P.griffinGold, vol.secondaryMat);
+}
 
-    vol.box(xMin, 13, cz - 5, xMax, 24, cz + 19, (vx, vy, vz) => {
-      if (vy === 13) return P.ashlarQuoin;
-      if (vy >= 21 && (vx === faceX || vx === courtX)) {
-        if (vy === 21 || vy === 24 || (vz % 5) === 0) return P.darkOak;
-        if (((vz + vy) % 4) === 0) return P.carvedOak;
-        return P.parchment;
+/* ============================================================================
+ * 1 & 2. Cultural Buildings (`voxelSizeMeters = 0.10m`, `originY = -2.4m`, `4,500..13,500v`)
+ * ========================================================================== */
+
+export function sculptGriffinChanceryManor(vol) {
+  const P = MORNINGSTAR_PALETTE;
+  const mA = vol.primaryMat;
+  const mB = vol.secondaryMat;
+  const cx = 30;
+  const cz = 27;
+
+  // L1: Deep submerged foundation skirt (-2.4m..0.0m -> vy = 0..19 at 0.12m/vox) + chamfered plinth (vy = 20)
+  vol.box(cx - 25, 0, cz - 21, cx + 25, 19, cz + 22, P.foundationStone, mA);
+  vol.box(cx - 26, 18, cz - 22, cx + 26, 20, cz + 23, P.ashlarQuoin, mA);
+  vol.box(cx - 22, 20, cz + 17, cx + 22, 20, cz + 23, P.ashlarWarm, mA);
+
+  // L2: Dressed warm-white ashlar ground story (vy = 21..42, 2.64m high) + ceiling tie-plate
+  vol.hollowBox(cx - 20, 21, cz - 16, cx + 20, 41, cz + 16, 2, P.ashlarLight, mA);
+  vol.box(cx - 20, 42, cz - 16, cx + 20, 42, cz + 16, P.darkOak, mB);
+  // Corner quoin bands & stepped limestone buttresses
+  for (const y of [22, 34]) {
+    for (const qx of [cx - 20, cx + 19]) {
+      for (const qz of [cz - 16, cz + 15]) {
+        vol.box(qx, y, qz, qx + 1, y + 3, qz + 1, P.ashlarQuoin, mA);
       }
-      return (((vx >> 2) + (vy >> 1) + (vz >> 2)) & 1) === 0 ? P.ashlarWarm : P.ashlarLight;
-    });
-    vol.box(xMin + 2, 13, cz - 4, xMax - 2, 22, cz + 17, 0);
-    // Carve vaulted cloister courtyard arches along courtX
-    for (const az of [cz - 1, cz + 5, cz + 11]) {
-      vol.box(courtX - 1, 13, az - 1, courtX + 1, 19, az + 1, 0);
     }
-    // Outer flying buttresses & lancet windows with geranium flower boxes
-    stampMorningstarFlyingButtress(vol, faceX, cz + 1, sideSign, 0, 13, 22, P);
-    stampMorningstarFlyingButtress(vol, faceX, cz + 12, sideSign, 0, 13, 22, P);
-    stampStainedLancetWithGeraniumBox(vol, 'x', faceX, sideSign, cz + 6, 16, P);
-
-    // Pitched slate cloister wing roof with oak rafter tails
-    vol.box(xMin - 1, 25, cz - 5, xMax + 1, 26, cz + 20, P.slatePrimary);
-    vol.box(xMin + 1, 27, cz - 5, xMax - 1, 28, cz + 20, P.slateDark);
+  }
+  for (const bz of [cz - 9, cz + 9]) {
+    stampSteppedButtress(vol, cx - 20, bz, -1, 0, 21, 39, P);
+    stampSteppedButtress(vol, cx + 20, bz, 1, 0, 21, 39, P);
+  }
+  for (const bx of [cx - 9, cx + 9]) {
+    stampSteppedButtress(vol, bx, cz - 16, 0, -1, 21, 39, P);
   }
 
-  // L4: Rear abbey nave stained-glass lancets with geranium boxes
-  stampStainedLancetWithGeraniumBox(vol, 'z', cz - 21, -1, cx - 10, 18, P);
-  stampStainedLancetWithGeraniumBox(vol, 'z', cz - 21, -1, cx + 10, 18, P);
+  // L3: Jettied overhanging half-timbered 2nd story (vy = 43..61, overhang 2 voxels!) + attic tie-slab at vy = 62
+  vol.box(cx - 22, 43, cz - 18, cx + 22, 44, cz + 18, P.darkOak, mB);
+  for (let bx = cx - 18; bx <= cx + 18; bx += 9) {
+    vol.box(bx, 40, cz + 17, bx + 1, 42, cz + 18, P.carvedOak, mB);
+    vol.box(bx, 40, cz - 18, bx + 1, 42, cz - 17, P.carvedOak, mB);
+  }
+  vol.hollowBox(cx - 22, 45, cz - 18, cx + 22, 61, cz + 18, 2, P.parchment, mA);
+  vol.box(cx - 22, 62, cz - 18, cx + 22, 62, cz + 18, P.darkOak, mB);
+  for (const px of [cx - 22, cx - 7, cx + 7, cx + 21]) {
+    vol.box(px, 45, cz + 18, px + 1, 61, cz + 18, P.darkOak, mB);
+    vol.box(px, 45, cz - 18, px + 1, 61, cz - 18, P.darkOak, mB);
+  }
+  for (const pz of [cz - 18, cz, cz + 17]) {
+    vol.box(cx - 22, 45, pz, cx - 22, 61, pz + 1, P.darkOak, mB);
+    vol.box(cx + 22, 45, pz, cx + 22, 61, pz + 1, P.darkOak, mB);
+  }
 
-  // L5: Front chamfered stone gatehouse wall with unobstructed 1.60m portal (cx-4..cx+3 open!), half-timber gable & rose crest
-  vol.box(cx - 12, 13, cz + 15, cx + 12, 25, cz + 19, (vx, vy, vz) => {
-    if (vz === cz + 19 && vy >= 21) {
-      if (vy === 21 || vy === 25 || (vx % 4) === 0) return P.darkOak;
-      return P.parchment;
-    }
-    return (((vx >> 2) + (vy >> 1)) & 1) === 0 ? P.ashlarLight : P.ashlarWarm;
+  // Asymmetric chancery archive & bell-turret bay on +X/-Z corner
+  vol.hollowBox(cx + 13, 21, cz - 20, cx + 24, 67, cz - 9, 2, P.ashlarWarm, mA);
+  vol.box(cx + 13, 68, cz - 20, cx + 24, 68, cz - 9, P.darkOak, mB);
+  vol.grid.sculptPitchedGableRoof({
+    x0: cx + 13,
+    x1: cx + 24,
+    yBase: 69,
+    z0: cz - 20,
+    z1: cz - 9,
+    overhang: 1,
+    pitchSlope: 0.70,
+    ridgeAlongZ: true,
+    shinglePrimary: P.slatePrimary,
+    shingleSecondary: P.slateDark,
+    trimColor: P.darkOak,
+    gableFillColor: P.ashlarWarm,
+    roofMat: mB,
+    wallMat: mA,
+    trimMat: mB,
   });
-  vol.box(cx - 4, 13, cz + 14, cx + 3, 22, cz + 21, 0);
-  vol.box(cx - 6, 13, cz + 19, cx - 5, 23, cz + 20, P.ashlarQuoin);
-  vol.box(cx + 4, 13, cz + 19, cx + 5, 23, cz + 20, P.ashlarQuoin);
-  vol.box(cx - 12, 26, cz + 14, cx + 12, 28, cz + 20, (vx, vy) => (vy === 28 ? P.griffinGold : P.slateDark));
-  vol.box(cx - 2, 23, cz + 20, cx + 1, 25, cz + 20, P.royalAzure);
-  vol.box(cx - 1, 24, cz + 20, cx, 24, cz + 20, P.brightGold);
-  // Front gatehouse lancet windows with geranium boxes
-  stampStainedLancetWithGeraniumBox(vol, 'z', cz + 19, 1, cx - 9, 16, P);
-  stampStainedLancetWithGeraniumBox(vol, 'z', cz + 19, 1, cx + 8, 16, P);
 
-  // L7 & L8: Wrought-iron griffin-and-mead-chalice cantilever signboard & warm storm lanterns
-  vol.box(cx + 5, 22, cz + 19, cx + 5, 22, cz + 23, P.wroughtIron);
-  vol.box(cx + 5, 18, cz + 21, cx + 5, 21, cz + 23, (vx, vy) =>
-    (vy === 20 ? P.meadAmber : P.griffinGold)
+  // L4: True 2-voxel recessed stained-glass windows (`sculptRecessedWindow`) + geranium boxes
+  for (const wx of [cx - 13, cx + 13]) {
+    vol.grid.sculptRecessedWindow({
+      axis: 'z',
+      sign: 1,
+      wallCoord: cz + 16,
+      uCenter: wx,
+      yBottom: 27,
+      width: 4,
+      height: 6,
+      frameColor: P.darkOak,
+      glassColor: P.lanternGlow,
+      shutterColor: P.royalAzure,
+      frameMat: mB,
+      glassMat: mB,
+    });
+    stampFlowerBoxUnderWindow(vol, 'z', 1, cz + 16, wx, 25, 4, P);
+  }
+  for (const wx of [cx - 14, cx, cx + 14]) {
+    vol.grid.sculptRecessedWindow({
+      axis: 'z',
+      sign: 1,
+      wallCoord: cz + 18,
+      uCenter: wx,
+      yBottom: 49,
+      width: wx === cx ? 6 : 4,
+      height: 7,
+      frameColor: P.darkOak,
+      glassColor: wx === cx ? P.glassSapphire : P.lanternGlow,
+      shutterColor: P.carvedOak,
+      frameMat: mB,
+      glassMat: mB,
+    });
+  }
+  for (const wx of [cx - 12, cx + 12]) {
+    vol.grid.sculptRecessedWindow({
+      axis: 'z',
+      sign: -1,
+      wallCoord: cz - 18,
+      uCenter: wx,
+      yBottom: 49,
+      width: 4,
+      height: 6,
+      frameColor: P.darkOak,
+      glassColor: P.lanternGlow,
+      shutterColor: P.carvedOak,
+      frameMat: mB,
+      glassMat: mB,
+    });
+  }
+  for (const wz of [cz - 7, cz + 7]) {
+    vol.grid.sculptRecessedWindow({
+      axis: 'x',
+      sign: -1,
+      wallCoord: cx - 22,
+      uCenter: wz,
+      yBottom: 49,
+      width: 4,
+      height: 6,
+      frameColor: P.darkOak,
+      glassColor: P.glassEmerald,
+      shutterColor: P.carvedOak,
+      frameMat: mB,
+      glassMat: mB,
+    });
+  }
+
+  // L5: Unobstructed 1.68m x 2.40m front portal (14 voxels: cx - 7 .. cx + 6, vy = 21..40) + stone porch & crest
+  vol.carve(cx - 7, 21, cz + 14, cx + 6, 40, cz + 21);
+  vol.box(cx - 9, 21, cz + 17, cx - 8, 41, cz + 20, P.ashlarQuoin, mA);
+  vol.box(cx + 7, 21, cz + 17, cx + 8, 41, cz + 20, P.ashlarQuoin, mA);
+  vol.box(cx - 9, 41, cz + 17, cx + 8, 42, cz + 21, P.slateDark, mB);
+  vol.box(cx - 2, 42, cz + 21, cx + 1, 44, cz + 21, P.royalAzure, mB);
+  vol.box(cx - 1, 43, cz + 21, cx, 43, cz + 21, P.brightGold, mB);
+
+  // L6: Full-height `sculptPitchedGableRoof` (`overhang: 1`, 100% 6-connected onto vy=62 attic slab!) + chimney
+  vol.grid.sculptPitchedGableRoof({
+    x0: cx - 22,
+    x1: cx + 22,
+    yBase: 63,
+    z0: cz - 18,
+    z1: cz + 18,
+    overhang: 1,
+    pitchSlope: 0.56,
+    ridgeAlongZ: false,
+    shinglePrimary: P.slatePrimary,
+    shingleSecondary: P.slatePrimary,
+    trimColor: P.darkOak,
+    gableFillColor: P.parchment,
+    roofMat: mB,
+    wallMat: mA,
+    trimMat: mB,
+  });
+  vol.box(cx - 14, 62, cz - 12, cx - 10, 81, cz - 8, P.chimneyBrick, mA);
+  vol.box(cx - 15, 81, cz - 13, cx - 9, 82, cz - 7, P.ashlarQuoin, mA);
+
+  // L7..L10: Wrought-iron griffin signboard, storm lanterns, ivy & forecourt barrel rack / stone bench
+  vol.box(cx + 8, 37, cz + 20, cx + 8, 37, cz + 24, P.wroughtIron, mB);
+  vol.box(cx + 8, 33, cz + 22, cx + 8, 36, cz + 24, P.royalAzure, mB);
+  vol.set(cx + 8, 35, cz + 23, P.brightGold, mB);
+  stampLanternSconce(vol, cx - 9, 34, cz + 20, 0, 1, P);
+  stampLanternSconce(vol, cx + 8, 34, cz + 20, 0, 1, P);
+
+  vol.box(cx - 19, 21, cz + 19, cx - 13, 22, cz + 21, P.ashlarQuoin, mA);
+  vol.box(cx - 19, 23, cz + 19, cx - 13, 23, cz + 21, P.ashlarLight, mA);
+  vol.box(cx + 12, 21, cz + 19, cx + 18, 22, cz + 21, P.darkOak, mB);
+  vol.box(cx + 13, 23, cz + 19, cx + 14, 25, cz + 21, P.carvedOak, mB);
+  vol.box(cx + 16, 23, cz + 19, cx + 17, 25, cz + 21, P.meadAmber, mB);
+  vol.box(cx - 20, 21, cz + 17, cx - 18, 32, cz + 17, P.ivyBright, mB);
+}
+
+export function sculptAbbeyMeaderyCloister(vol) {
+  const P = MORNINGSTAR_PALETTE;
+  const mA = vol.primaryMat;
+  const mB = vol.secondaryMat;
+  const cx = 33;
+  const cz = 32;
+
+  // L1: Submerged compound foundation skirt (-2.4m..0.0m -> vy = 0..19 at 0.12m/vox) + cloister paving & moss
+  vol.box(cx - 28, 0, cz - 27, cx + 28, 19, cz + 27, P.foundationStone, mA);
+  vol.box(cx - 29, 18, cz - 28, cx + 29, 20, cz + 28, P.ashlarQuoin, mA);
+  vol.box(cx - 13, 20, cz - 4, cx - 4, 20, cz + 14, P.courtyardMoss, mB);
+  vol.box(cx + 4, 20, cz - 4, cx + 13, 20, cz + 14, P.courtyardMoss, mB);
+  vol.box(cx - 3, 21, cz + 3, cx + 3, 24, cz + 8, P.carvedOak, mB);
+  vol.box(cx - 2, 25, cz + 4, cx + 2, 25, cz + 7, P.meadAmber, mB);
+
+  // L2: Rear principal abbey brewing nave (cz - 24 .. cz - 6, vy = 21..48) + attic tie-slab at vy = 49
+  vol.hollowBox(cx - 25, 21, cz - 24, cx + 25, 48, cz - 6, 2, P.ashlarLight, mA);
+  vol.box(cx - 25, 49, cz - 24, cx + 25, 49, cz - 6, P.darkOak, mB);
+  vol.hollowBox(cx - 25, 41, cz - 24, cx + 25, 41, cz - 6, 1, P.darkOak, mB);
+  for (const bx of [cx - 18, cx - 7, cx + 7, cx + 18]) {
+    stampSteppedButtress(vol, bx, cz - 24, 0, -1, 21, 46, P);
+  }
+  stampSteppedButtress(vol, cx - 25, cz - 15, -1, 0, 21, 46, P);
+  stampSteppedButtress(vol, cx + 25, cz - 15, 1, 0, 21, 46, P);
+  vol.carve(cx - 5, 21, cz - 8, cx + 4, 38, cz - 5);
+
+  // Full-height `sculptPitchedGableRoof` (`overhang: 1`) on rear abbey nave + tall brew-kettle chimney
+  vol.grid.sculptPitchedGableRoof({
+    x0: cx - 25,
+    x1: cx + 25,
+    yBase: 50,
+    z0: cz - 24,
+    z1: cz - 6,
+    overhang: 1,
+    pitchSlope: 0.58,
+    ridgeAlongZ: false,
+    shinglePrimary: P.slatePrimary,
+    shingleSecondary: P.slatePrimary,
+    trimColor: P.darkOak,
+    gableFillColor: P.ashlarWarm,
+    roofMat: mB,
+    wallMat: mA,
+    trimMat: mB,
+  });
+  vol.box(cx + 14, 49, cz - 21, cx + 19, 68, cz - 16, P.chimneyBrick, mA);
+  vol.box(cx + 13, 68, cz - 22, cx + 20, 69, cz - 15, P.ashlarLight, mA);
+
+  // L3: West & East vaulted cloister arcade wings (cz - 6 .. cz + 21, vy = 21..37) + tie-slab at vy = 38
+  for (const dir of [-1, 1]) {
+    const x0 = dir < 0 ? cx - 25 : cx + 15;
+    const x1 = dir < 0 ? cx - 15 : cx + 25;
+    const outerX = dir < 0 ? x0 : x1;
+    const innerX = dir < 0 ? x1 : x0;
+    vol.hollowBox(x0, 21, cz - 6, x1, 37, cz + 21, 2, P.ashlarWarm, mA);
+    vol.box(x0, 38, cz - 6, x1, 38, cz + 21, P.darkOak, mB);
+    for (const az of [cz, cz + 7, cz + 14]) {
+      vol.carve(innerX - 1, 21, az - 2, innerX + 1, 32, az + 1);
+    }
+    stampSteppedButtress(vol, outerX, cz + 2, dir, 0, 21, 35, P);
+    stampSteppedButtress(vol, outerX, cz + 13, dir, 0, 21, 35, P);
+    vol.grid.sculptRecessedWindow({
+      axis: 'x',
+      sign: dir,
+      wallCoord: outerX,
+      uCenter: cz + 7,
+      yBottom: 26,
+      width: 4,
+      height: 6,
+      frameColor: P.darkOak,
+      glassColor: P.lanternGlow,
+      shutterColor: P.carvedOak,
+      frameMat: mB,
+      glassMat: mB,
+    });
+    stampFlowerBoxUnderWindow(vol, 'x', dir, outerX, cz + 7, 24, 4, P);
+    vol.grid.sculptPitchedGableRoof({
+      x0,
+      x1,
+      yBase: 39,
+      z0: cz - 6,
+      z1: cz + 21,
+      overhang: 1,
+      pitchSlope: 0.60,
+      ridgeAlongZ: true,
+      shinglePrimary: P.slatePrimary,
+      shingleSecondary: P.slateHighlight,
+      trimColor: P.darkOak,
+      gableFillColor: P.ashlarWarm,
+      roofMat: mB,
+      wallMat: mA,
+      trimMat: mB,
+    });
+  }
+
+  // L4: Rear abbey nave recessed stained-glass windows
+  for (const wx of [cx - 14, cx, cx + 14]) {
+    vol.grid.sculptRecessedWindow({
+      axis: 'z',
+      sign: -1,
+      wallCoord: cz - 24,
+      uCenter: wx,
+      yBottom: wx === cx ? 32 : 28,
+      width: wx === cx ? 6 : 4,
+      height: 8,
+      frameColor: P.darkOak,
+      glassColor: wx === cx ? P.glassSapphire : P.glassEmerald,
+      shutterColor: P.carvedOak,
+      frameMat: mB,
+      glassMat: mB,
+    });
+  }
+
+  // L5: Front gatehouse (cz + 16 .. cz + 21) with unobstructed 1.68m portal (cx - 7 .. cx + 6, vy = 21..37!)
+  vol.hollowBox(cx - 15, 21, cz + 16, cx + 15, 38, cz + 21, 2, P.ashlarLight, mA);
+  vol.box(cx - 15, 39, cz + 16, cx + 15, 39, cz + 21, P.darkOak, mB);
+  vol.carve(cx - 7, 21, cz + 15, cx + 6, 37, cz + 25);
+  vol.box(cx - 9, 21, cz + 21, cx - 8, 38, cz + 23, P.ashlarQuoin, mA);
+  vol.box(cx + 7, 21, cz + 21, cx + 8, 38, cz + 23, P.ashlarQuoin, mA);
+  for (const gx of [cx - 12, cx + 11]) {
+    vol.grid.sculptRecessedWindow({
+      axis: 'z',
+      sign: 1,
+      wallCoord: cz + 21,
+      uCenter: gx,
+      yBottom: 27,
+      width: 3,
+      height: 6,
+      frameColor: P.darkOak,
+      glassColor: P.lanternGlow,
+      shutterColor: P.royalAzure,
+      frameMat: mB,
+      glassMat: mB,
+    });
+  }
+  vol.grid.sculptPitchedGableRoof({
+    x0: cx - 15,
+    x1: cx + 15,
+    yBase: 40,
+    z0: cz + 16,
+    z1: cz + 21,
+    overhang: 1,
+    pitchSlope: 0.65,
+    ridgeAlongZ: false,
+    shinglePrimary: P.slateDark,
+    shingleSecondary: P.slatePrimary,
+    trimColor: P.darkOak,
+    gableFillColor: P.parchment,
+    roofMat: mB,
+    wallMat: mA,
+    trimMat: mB,
+  });
+
+  // L7..L10: Abbey mead-chalice signboard, storm lanterns, ivy & forecourt barrel rack / stone bench
+  vol.box(cx + 8, 35, cz + 23, cx + 8, 35, cz + 27, P.wroughtIron, mB);
+  vol.box(cx + 8, 31, cz + 25, cx + 8, 34, cz + 27, P.griffinGold, mB);
+  vol.set(cx + 8, 33, cz + 26, P.crimsonSeal, mB);
+  stampLanternSconce(vol, cx - 9, 32, cz + 23, 0, 1, P);
+  stampLanternSconce(vol, cx + 8, 32, cz + 23, 0, 1, P);
+
+  vol.box(cx - 23, 21, cz + 23, cx - 17, 22, cz + 25, P.ashlarQuoin, mA);
+  vol.box(cx - 23, 23, cz + 23, cx - 17, 23, cz + 25, P.ashlarLight, mA);
+  vol.box(cx + 17, 21, cz + 23, cx + 23, 22, cz + 25, P.darkOak, mB);
+  vol.box(cx + 18, 23, cz + 23, cx + 19, 25, cz + 25, P.meadAmber, mB);
+  vol.box(cx + 21, 23, cz + 23, cx + 22, 25, cz + 25, P.carvedOak, mB);
+  vol.box(cx - 25, 21, cz + 22, cx - 23, 31, cz + 22, P.ivyBright, mB);
+}
+
+/* ============================================================================
+ * 3 & 4. Interior Furnishings (`0.032m - 0.038m`, `900..4,200v`)
+ * ========================================================================== */
+
+export function sculptRoyalSealOakDesk(vol) {
+  const P = MORNINGSTAR_PALETTE;
+  const cx = vol.sx >> 1; // 34
+  const cz = vol.sz >> 1; // 14
+
+  // Carved oak pedestal feet, lower stretcher rail & diagonal knee-hole braces
+  for (const side of [-1, 1]) {
+    const px0 = side < 0 ? cx - 30 : cx + 18;
+    const px1 = side < 0 ? cx - 18 : cx + 30;
+    vol.box(px0, 0, cz - 10, px1, 2, cz + 10, P.darkOak);
+    vol.box(px0 + 1, 3, cz - 9, px1 - 1, 28, cz + 9, P.carvedOak);
+    // Rear clerk drawers with brass pull handles
+    for (const dy of [7, 15, 22]) {
+      vol.box(px0 + 3, dy, cz - 10, px1 - 3, dy + 4, cz - 10, P.darkOak);
+      vol.box(px0 + 5, dy + 2, cz - 11, px1 - 5, dy + 2, cz - 11, P.griffinGold);
+    }
+  }
+  // Footrest stretcher bar & arched knee-hole modesty panel with front heraldic shield
+  vol.box(cx - 18, 2, cz - 2, cx + 18, 4, cz + 1, P.darkOak);
+  vol.box(cx - 18, 5, cz + 5, cx + 18, 28, cz + 9, P.carvedOak);
+  // Diagonal oak corbel braces under knee-hole arch
+  for (let i = 0; i < 6; i += 1) {
+    vol.box(cx - 17 + i, 22 + i, cz - 6, cx - 16 + i, 23 + i, cz + 4, P.darkOak);
+    vol.box(cx + 16 - i, 22 + i, cz - 6, cx + 17 - i, 23 + i, cz + 4, P.darkOak);
+  }
+  // Front royal azure & gilded griffin heraldic relief panel + fluted pilasters
+  vol.box(cx - 13, 10, cz + 10, cx + 13, 23, cz + 10, P.royalAzure);
+  vol.box(cx - 6, 13, cz + 11, cx + 6, 20, cz + 11, P.griffinGold);
+  vol.box(cx - 2, 15, cz + 11, cx + 2, 21, cz + 11, P.brightGold);
+  for (const fx of [cx - 29, cx - 18, cx + 18, cx + 29]) {
+    vol.box(fx, 3, cz + 10, fx, 28, cz + 10, P.darkOak);
+  }
+
+  // Beveled overhanging oak desktop + raised front chancery gallery rail
+  vol.box(cx - 32, 29, cz - 11, cx + 32, 31, cz + 11, P.darkOak);
+  vol.box(cx - 30, 31, cz - 9, cx + 30, 31, cz + 8, P.carvedOak);
+  vol.box(cx - 32, 32, cz + 8, cx + 32, 35, cz + 11, P.darkOak);
+  vol.box(cx - 28, 33, cz + 11, cx + 28, 34, cz + 11, P.griffinGold);
+
+  // Tabletop micro-props: unrolled royal charter scroll, crimson wax seal, brass seal press & feather quill inkwell
+  vol.box(cx - 14, 32, cz - 5, cx + 6, 32, cz + 4, P.parchment);
+  vol.box(cx - 15, 32, cz - 5, cx - 14, 33, cz + 4, P.parchmentShade);
+  vol.box(cx + 6, 32, cz - 5, cx + 7, 33, cz + 4, P.parchmentShade);
+  vol.box(cx + 1, 33, cz + 1, cx + 4, 33, cz + 3, P.crimsonSeal);
+  // Brass seal press & inkpot + upright white quill
+  vol.box(cx + 13, 32, cz - 3, cx + 18, 34, cz + 2, P.griffinGold);
+  vol.box(cx + 15, 35, cz - 1, cx + 16, 38, cz, P.brightGold);
+  vol.box(cx - 23, 32, cz - 2, cx - 20, 34, cz + 1, P.wroughtIron);
+  vol.box(cx - 22, 35, cz - 1, cx - 21, 39, cz, P.ashlarLight);
+}
+
+export function sculptStainedHeraldicHearth(vol) {
+  const P = MORNINGSTAR_PALETTE;
+  const cx = vol.sx >> 1; // 22
+  const cz = vol.sz >> 1; // 18
+
+  // Chamfered limestone hearth apron & moulded fender curb
+  vol.box(cx - 19, 0, cz - 14, cx + 19, 2, cz + 14, P.foundationStone);
+  vol.box(cx - 18, 3, cz + 10, cx + 18, 4, cz + 13, P.ashlarQuoin);
+
+  // Main dressed-ashlar hearth surround with carved side pilasters & corbel brackets
+  vol.box(cx - 18, 3, cz - 13, cx + 18, 30, cz + 6, P.ashlarLight);
+  vol.carve(cx - 11, 3, cz - 7, cx + 11, 23, cz + 7);
+  vol.box(cx - 11, 3, cz - 8, cx + 11, 23, cz - 7, P.chimneyBrick);
+  // Fluted side jamb columns & stepped oak mantel corbels
+  for (const sx of [-1, 1]) {
+    const jx = sx < 0 ? cx - 17 : cx + 14;
+    vol.box(jx, 3, cz + 7, jx + 3, 29, cz + 9, P.ashlarQuoin);
+    vol.box(jx, 26, cz + 9, jx + 3, 30, cz + 11, P.carvedOak);
+  }
+
+  // Firebox micro-props: wrought-iron andirons, split oak firelogs, glowing embers & iron stew kettle
+  vol.box(cx - 8, 3, cz - 3, cx - 7, 7, cz + 4, P.wroughtIron);
+  vol.box(cx + 7, 3, cz - 3, cx + 8, 7, cz + 4, P.wroughtIron);
+  vol.box(cx - 9, 5, cz - 4, cx + 9, 7, cz + 1, P.darkOak);
+  vol.box(cx - 7, 7, cz - 3, cx + 7, 10, cz, P.warmEmber);
+  vol.box(cx - 4, 9, cz - 2, cx + 4, 12, cz - 1, P.lanternGlow);
+  // Hanging iron crane bar & pewter kettle inside firebox
+  vol.box(cx, 15, cz - 6, cx, 22, cz - 1, P.wroughtIron);
+  vol.box(cx - 3, 13, cz - 3, cx + 3, 17, cz + 2, P.pewter);
+
+  // Heavy carved dark-oak mantel shelf + brass candlesticks & mead goblet on mantel
+  vol.box(cx - 20, 30, cz - 13, cx + 20, 33, cz + 11, P.darkOak);
+  for (const kx of [cx - 16, cx + 15]) {
+    vol.box(kx, 34, cz + 7, kx + 1, 37, cz + 8, P.griffinGold);
+    vol.set(kx, 38, cz + 7, P.lanternGlow);
+  }
+
+  // Tapered upper limestone chimney breast with stained royal azure & golden griffin heraldic mosaic
+  vol.box(cx - 15, 34, cz - 13, cx + 15, 46, cz + 5, P.ashlarWarm);
+  vol.box(cx - 13, 47, cz - 13, cx + 13, 57, cz + 3, P.ashlarLight);
+  vol.box(cx - 14, 58, cz - 14, cx + 14, 59, cz + 4, P.ashlarQuoin);
+  vol.box(cx - 8, 37, cz + 6, cx + 8, 49, cz + 6, P.royalAzure);
+  vol.box(cx - 5, 39, cz + 7, cx + 5, 47, cz + 7, P.griffinGold);
+  vol.box(cx - 2, 42, cz + 7, cx + 2, 48, cz + 7, P.crimsonSeal);
+}
+
+/* ============================================================================
+ * 5 & 6. Cultural Garments (`0.020m - 0.024m`, `sculptThinMembrane`, `650..2,400v`)
+ * ========================================================================== */
+
+export function sculptChancellorSurcoat(vol) {
+  const P = MORNINGSTAR_PALETTE;
+  const cx = vol.sx >> 1; // 11
+  const cz = vol.sz >> 1; // 9
+
+  // 1-voxel-thin flared split heraldic surcoat skirt gores via sculptThinMembrane (vy = 0..14)
+  vol.grid.sculptThinMembrane(
+    { x: cx - 4, y: 14, z: cz + 3 },
+    { x: cx + 4, y: 14, z: cz + 3 },
+    { x: cx - 5, y: 0, z: cz + 3 },
+    { color: P.royalAzure, edgeColor: P.royalAzure, matKey: vol.primaryMat, thickness: 1, steps: 18 }
   );
-  stampStormLanternSconce(vol, cx - 6, 19, cz + 20, 0, 1, P);
-  stampStormLanternSconce(vol, cx + 5, 19, cz + 20, 0, 1, P);
-
-  // L9: Climbing green ivy vines ascending front gatehouse & West cloister wall
-  vol.box(cx - 19, 13, cz + 20, cx - 16, 24, cz + 20, (vx, vy) =>
-    (((vx + vy) & 1) === 0 ? P.ivyDeep : P.ivyBright)
+  vol.grid.sculptThinMembrane(
+    { x: cx + 4, y: 14, z: cz + 3 },
+    { x: cx - 5, y: 0, z: cz + 3 },
+    { x: cx + 5, y: 0, z: cz + 3 },
+    { color: P.royalAzure, edgeColor: P.royalAzure, matKey: vol.primaryMat, thickness: 1, steps: 18 }
   );
-  vol.box(cx + 18, 13, cz + 20, cx + 20, 22, cz + 20, (vx, vy) =>
-    (((vx + vy) & 1) === 0 ? P.courtyardMoss : P.ivyBright)
+  vol.grid.sculptThinMembrane(
+    { x: cx - 4, y: 14, z: cz - 3 },
+    { x: cx + 4, y: 14, z: cz - 3 },
+    { x: cx - 5, y: 0, z: cz - 3 },
+    { color: P.royalAzure, edgeColor: P.royalAzure, matKey: vol.primaryMat, thickness: 1, steps: 18 }
+  );
+  vol.grid.sculptThinMembrane(
+    { x: cx + 4, y: 14, z: cz - 3 },
+    { x: cx - 5, y: 0, z: cz - 3 },
+    { x: cx + 5, y: 0, z: cz - 3 },
+    { color: P.royalAzure, edgeColor: P.royalAzure, matKey: vol.primaryMat, thickness: 1, steps: 18 }
+  );
+  for (const dir of [-1, 1]) {
+    vol.grid.sculptThinMembrane(
+      { x: cx + dir * 4, y: 14, z: cz - 2 },
+      { x: cx + dir * 4, y: 14, z: cz + 2 },
+      { x: cx + dir * 5, y: 0, z: cz - 2 },
+      { color: P.parchment, edgeColor: P.parchment, matKey: vol.primaryMat, thickness: 1, steps: 16 }
+    );
+    vol.grid.sculptThinMembrane(
+      { x: cx + dir * 4, y: 14, z: cz + 2 },
+      { x: cx + dir * 5, y: 0, z: cz - 2 },
+      { x: cx + dir * 5, y: 0, z: cz + 2 },
+      { color: P.parchment, edgeColor: P.parchment, matKey: vol.primaryMat, thickness: 1, steps: 16 }
+    );
+  }
+  // Golden embroidered bottom hem border & front split notch
+  vol.hollowBox(cx - 5, 0, cz - 3, cx + 5, 1, cz + 3, 1, P.griffinGold);
+  vol.carve(cx - 1, 0, cz + 2, cx, 5, cz + 4);
+
+  // Cinched gilded leather chancellor belt, buckle & crimson seal pouch (vy = 14..16)
+  vol.hollowBox(cx - 5, 14, cz - 3, cx + 5, 15, cz + 3, 1, P.darkOak);
+  vol.box(cx - 1, 14, cz + 3, cx + 1, 15, cz + 4, P.brightGold);
+  vol.box(cx - 6, 12, cz - 1, cx - 5, 15, cz + 1, P.crimsonSeal);
+
+  // 1-voxel-thin tailored upper bodice, gilded shoulder epaulettes, folded lapels & wheat-griffin chest crest
+  vol.hollowBox(cx - 5, 16, cz - 3, cx + 5, 29, cz + 3, 1, P.royalAzure);
+  vol.carve(cx - 1, 27, cz + 2, cx + 1, 29, cz + 4);
+  vol.box(cx - 2, 25, cz + 3, cx - 2, 29, cz + 4, P.griffinGold);
+  vol.box(cx + 2, 25, cz + 3, cx + 2, 29, cz + 4, P.griffinGold);
+  vol.box(cx - 1, 18, cz + 3, cx + 1, 25, cz + 4, P.brightGold);
+  vol.box(cx - 7, 24, cz - 2, cx - 6, 28, cz + 2, P.ashlarLight);
+  vol.box(cx + 6, 24, cz - 2, cx + 7, 28, cz + 2, P.ashlarLight);
+  vol.box(cx - 7, 29, cz - 2, cx - 5, 29, cz + 2, P.griffinGold);
+  vol.box(cx + 5, 29, cz - 2, cx + 7, 29, cz + 2, P.griffinGold);
+}
+
+export function sculptGriffinCoronet(vol) {
+  const P = MORNINGSTAR_PALETTE;
+  const cx = vol.sx >> 1; // 11
+  const cz = vol.sz >> 1; // 11
+
+  // 1-voxel-thin crimson velvet ceremonial nape ribbons grounded at vy = 0..8
+  vol.grid.sculptThinMembrane(
+    { x: cx - 3, y: 8, z: cz - 5 },
+    { x: cx, y: 8, z: cz - 5 },
+    { x: cx - 4, y: 0, z: cz - 5 },
+    { color: P.crimsonSeal, edgeColor: P.griffinGold, matKey: vol.primaryMat, thickness: 1, steps: 16 }
+  );
+  vol.grid.sculptThinMembrane(
+    { x: cx, y: 8, z: cz - 5 },
+    { x: cx + 3, y: 8, z: cz - 5 },
+    { x: cx + 4, y: 0, z: cz - 5 },
+    { color: P.velvetDeep, edgeColor: P.griffinGold, matKey: vol.primaryMat, thickness: 1, steps: 16 }
   );
 
-  // L10: Wall-adjacent mead barrel racks & carved white-limestone benches (clear of cx-4..cx+3 gate!)
-  stampMeadBarrelRackAndBench(vol, cx + 13, cx - 15, 13, cz + 20, P);
+  // 1-voxel-thin hollow gilded circlet band & crimson velvet cap liner (vy = 7..12)
+  vol.hollowBox(cx - 5, 7, cz - 5, cx + 5, 9, cz + 5, 1, P.griffinGold);
+  vol.hollowBox(cx - 4, 9, cz - 4, cx + 4, 11, cz + 4, 1, P.crimsonSeal);
+
+  // Winged-griffin front & lateral golden coronet tines + sapphire cabochons (vy = 10..17)
+  vol.box(cx - 1, 10, cz + 5, cx + 1, 16, cz + 5, P.brightGold);
+  vol.box(cx - 3, 10, cz + 5, cx - 2, 13, cz + 5, P.griffinGold);
+  vol.box(cx + 2, 10, cz + 5, cx + 3, 13, cz + 5, P.griffinGold);
+  vol.set(cx, 9, cz + 6, P.glassSapphire);
+  for (const sx of [-1, 1]) {
+    const wx = cx + sx * 5;
+    vol.box(wx, 10, cz - 2, wx, 14, cz + 2, P.brightGold);
+    vol.set(wx + sx, 9, cz, P.glassSapphire);
+  }
+  vol.box(cx - 1, 10, cz - 5, cx + 1, 13, cz - 5, P.griffinGold);
 }
 
-export function sculptRoyalSealOakDesk(vol, variantSeed = 0) {
+/* ============================================================================
+ * 7 & 8. Ceremonial Weapon & Instrument (`0.018m`, `sculptTaperedBlade`, `800..2,600v`)
+ * ========================================================================== */
+
+export function sculptSunbladeClaymore(vol) {
   const P = MORNINGSTAR_PALETTE;
-  const cx = vol.sx >> 1;
-  const cz = vol.sz >> 1;
-  const shift = (variantSeed & 1) ? 1 : 0;
+  const cx = vol.sx >> 1; // 12
+  const cz = vol.sz >> 1; // 8
 
-  vol.box(cx - 20, 0, cz - 6, cx + 20, 2, cz + 6, P.darkOak);
-  vol.box(cx - 19, 3, cz - 5, cx + 19, 17, cz + 5, P.carvedOak);
-  vol.box(cx - 9, 3, cz - 5, cx + 9, 14, cz - 1, 0);
-  vol.box(cx - 14, 8, cz + 5, cx + 14, 13, cz + 5, P.royalAzure);
-  vol.box(cx - 4, 9, cz + 5, cx + 4, 12, cz + 5, P.griffinGold);
+  // Carved limestone & dark-oak ceremonial sword plinth grounded at vy = 0..6
+  vol.box(cx - 7, 0, cz - 4, cx + 7, 2, cz + 4, P.ashlarQuoin);
+  vol.box(cx - 5, 3, cz - 3, cx + 5, 5, cz + 3, P.darkOak);
+  vol.box(cx - 3, 5, cz - 2, cx + 3, 6, cz + 2, P.crimsonSeal);
 
-  vol.box(cx - 21, 18, cz - 7, cx + 21, 19, cz + 7, P.darkOak);
-  vol.box(cx - 21, 20, cz + 4, cx + 21, 21, cz + 7, P.carvedOak);
+  // True tapered claymore blade via VoxelCraftKernel `sculptTaperedBlade` (tip-down into plinth or tip-up!)
+  // Sculpt upright blade from crossguard down/up: plinth clamp holds lower ricasso, blade tapers to radiant tip at top
+  vol.box(cx - 1, 6, cz - 1, cx + 1, 12, cz + 1, P.darkOak);
+  for (let y = 7; y <= 11; y += 2) {
+    vol.set(cx, y, cz + 1, P.griffinGold);
+  }
+  // Sunburst pommel resting on plinth velvet cushion + winged griffin crossguard at vy = 13..15
+  vol.box(cx - 2, 6, cz - 1, cx + 2, 7, cz + 1, P.brightGold);
+  vol.box(cx - 8, 13, cz - 1, cx + 8, 14, cz + 1, P.griffinGold);
+  vol.box(cx - 9, 14, cz - 1, cx - 7, 16, cz + 1, P.brightGold);
+  vol.box(cx + 7, 14, cz - 1, cx + 9, 16, cz + 1, P.brightGold);
+  vol.set(cx, 14, cz + 2, P.glassSapphire);
 
-  vol.box(cx - 8, 20, cz - 3, cx + 4, 20, cz + 2, P.parchment);
-  vol.box(cx + 1, 20, cz + 0, cx + 3, 20, cz + 1, P.crimsonSeal);
-  vol.box(cx + 9, 20, cz - 2, cx + 12, 23 + shift, cz + 1, P.griffinGold);
+  // Upright tapered broadsword blade with golden dawn fuller (vy = 15..76)
+  vol.grid.sculptTaperedBlade({
+    cx,
+    cz,
+    yStart: 15,
+    yTip: 76,
+    baseHalfW: 3,
+    edgeColor: P.silverSteel,
+    coreColor: P.steelCore,
+    fullerColor: P.brightGold,
+    matKey: vol.primaryMat,
+  });
 }
 
-export function sculptStainedHeraldicHearth(vol, variantSeed = 0) {
+export function sculptAbbeyChimePsaltery(vol) {
   const P = MORNINGSTAR_PALETTE;
-  const cx = vol.sx >> 1;
-  const cz = vol.sz >> 1;
-  const shift = (variantSeed & 1) ? 1 : 0;
+  const cx = vol.sx >> 1; // 18
+  const cz = vol.sz >> 1; // 10
 
-  vol.box(cx - 14, 0, cz - 11, cx + 14, 2, cz + 11, P.foundationStone);
-  vol.box(cx - 13, 3, cz - 10, cx + 13, 22, cz + 4, P.ashlarLight);
+  // Carved dark-oak table stand with crimson velvet cradle feet (vy = 0..4)
+  vol.box(cx - 13, 0, cz - 4, cx - 9, 3, cz + 4, P.darkOak);
+  vol.box(cx + 9, 0, cz - 4, cx + 13, 3, cz + 4, P.darkOak);
+  vol.box(cx - 12, 2, cz - 2, cx + 12, 4, cz + 2, P.carvedOak);
+  vol.box(cx - 11, 4, cz - 2, cx + 11, 5, cz + 2, P.crimsonSeal);
 
-  vol.box(cx - 8, 3, cz - 5, cx + 8, 16, cz + 4, 0);
-  vol.box(cx - 6, 3, cz - 4, cx + 6, 5, cz + 0, P.darkOak);
-  vol.box(cx - 5, 6, cz - 3, cx + 5, 8 + shift, cz - 1, P.warmEmber);
-  vol.box(cx - 3, 10, cz - 3, cx + 3, 14, cz + 1, P.pewter);
-
-  vol.box(cx - 15, 23, cz - 10, cx + 15, 25, cz + 6, P.darkOak);
-
-  vol.box(cx - 11, 26, cz - 10, cx + 11, 43, cz + 2, P.ashlarWarm);
-  vol.box(cx - 6, 29, cz + 2, cx + 6, 38, cz + 2, P.royalAzure);
-  vol.box(cx - 3, 31, cz + 2, cx + 3, 36, cz + 2, P.brightGold);
+  // Trapezoidal carved-oak & spruce resonance soundbox (vy = 5..34)
+  for (let row = 0; row < 28; row += 1) {
+    const vy = 5 + row;
+    const halfW = Math.max(5, 14 - Math.floor(row * 0.34));
+    vol.box(cx - halfW, vy, cz - 2, cx + halfW, vy, cz + 1, P.carvedOak);
+    if (row >= 2 && row <= 25) {
+      vol.box(cx - halfW + 2, vy, cz + 1, cx + halfW - 2, vy, cz + 1, P.spruceWood);
+    }
+    // Gilded tuning pegs along angled left & right wrestplanks
+    if (row % 3 === 1 && row <= 24) {
+      vol.set(cx - halfW, vy, cz + 2, P.griffinGold);
+      vol.set(cx + halfW, vy, cz + 2, P.griffinGold);
+    }
+  }
+  // Carved abbey rose sound-hole & taut horizontal silver strings across soundboard
+  vol.carve(cx - 2, 15, cz, cx + 2, 19, cz + 1);
+  vol.box(cx - 2, 15, cz - 1, cx + 2, 19, cz - 1, P.darkOak);
+  vol.set(cx, 17, cz + 1, P.brightGold);
+  for (let sy = 8; sy <= 27; sy += 3) {
+    const hw = Math.max(4, 12 - Math.floor((sy - 5) * 0.34));
+    vol.box(cx - hw, sy, cz + 2, cx + hw, sy, cz + 2, P.silverSteel);
+  }
 }
 
-export function sculptChancellorSurcoat(vol, variantSeed = 0) {
+/* ============================================================================
+ * 9 & 10. Royal Cuisine & Tableware (`0.015m`, 1 DrawCall, `800..2,100v`)
+ * ========================================================================== */
+
+export function sculptVenisonWellington(vol) {
   const P = MORNINGSTAR_PALETTE;
-  const cx = vol.sx >> 1;
-  const cz = vol.sz >> 1;
-  const shift = (variantSeed & 1) ? 1 : 0;
+  const cx = vol.sx >> 1; // 14
+  const cz = vol.sz >> 1; // 11
 
-  vol.box(cx - 5, 0, cz - 4, cx + 5, 1, cz + 4, P.darkOak);
-  vol.box(cx - 1, 2, cz - 1, cx + 1, 7, cz + 1, P.carvedOak);
+  // Chased silver oval banquet platter with gilded handles (vy = 0..2)
+  vol.box(cx - 11, 0, cz - 8, cx + 11, 1, cz + 8, P.pewter);
+  vol.box(cx - 12, 1, cz - 9, cx + 12, 2, cz + 9, P.silverSteel);
+  vol.carve(cx - 10, 2, cz - 7, cx + 10, 2, cz + 7);
+  vol.box(cx - 13, 2, cz - 3, cx - 12, 2, cz + 3, P.griffinGold);
+  vol.box(cx + 12, 2, cz - 3, cx + 13, 2, cz + 3, P.griffinGold);
 
-  vol.box(cx - 5, 6, cz - 3, cx + 5, 11, cz + 3, P.royalAzure);
-  vol.box(cx - 2, 6, cz + 3, cx + 2, 11, cz + 3, P.ashlarLight);
-  vol.box(cx - 5, 12, cz - 3, cx + 5, 13, cz + 3, P.griffinGold);
+  // Lattice-scored golden puff-pastry Wellington loaf + sliced front cross-section
+  vol.ellipsoid(cx - 2, 4, cz, 5, 3, 4, (x, y, z) => {
+    if (x >= cx + 2) {
+      const dr = Math.hypot(y - 4, z - cz);
+      if (dr <= 1.8) return P.venisonCore;
+      if (dr <= 2.7) return P.truffleDuxelles;
+    }
+    return (x % 4 === 0) ? P.venisonCrustDark : P.venisonCrust;
+  }, vol.primaryMat);
 
-  vol.box(cx - 6, 14, cz - 3, cx + 6, 24, cz + 3, P.royalAzure);
-  vol.box(cx - 2, 14, cz + 3, cx + 2, 23, cz + 3, P.brightGold);
-  vol.box(cx - 9, 16, cz - 2, cx - 7, 24, cz + 2, P.ashlarLight);
-  vol.box(cx + 7, 16, cz - 2, cx + 9, 24, cz + 2, P.ashlarLight);
-  vol.box(cx - 9, 23, cz - 2, cx - 6, 25 + shift, cz + 2, P.griffinGold);
-  vol.box(cx + 6, 23, cz - 2, cx + 9, 25 + shift, cz + 2, P.griffinGold);
+  // Carved slice resting beside loaf + herb & glazed-carrot garnish
+  vol.box(cx + 5, 2, cz - 3, cx + 7, 5, cz + 3, P.venisonCrust);
+  vol.box(cx + 6, 3, cz - 2, cx + 7, 4, cz + 2, P.venisonCore);
+  vol.box(cx - 9, 2, cz + 3, cx - 5, 3, cz + 6, P.ivyBright);
+  vol.box(cx - 8, 2, cz - 6, cx - 3, 3, cz - 5, P.warmEmber);
+  vol.set(cx - 7, 3, cz + 5, P.crimsonSeal);
 }
 
-export function sculptGriffinCoronet(vol, variantSeed = 0) {
+export function sculptAbbeyMeadCarafe(vol) {
   const P = MORNINGSTAR_PALETTE;
-  const cx = vol.sx >> 1;
-  const cz = vol.sz >> 1;
-  const shift = (variantSeed & 1) ? 1 : 0;
+  const cx = vol.sx >> 1; // 13
+  const cz = vol.sz >> 1; // 11
 
-  vol.box(cx - 6, 0, cz - 6, cx + 6, 2, cz + 6, P.darkOak);
-  vol.box(cx - 5, 3, cz - 5, cx + 5, 4, cz + 5, P.crimsonSeal);
+  // Carved dark-oak serving tray with gilded rim corners (vy = 0..2)
+  vol.box(cx - 11, 0, cz - 9, cx + 11, 1, cz + 9, P.darkOak);
+  vol.hollowBox(cx - 11, 2, cz - 9, cx + 11, 2, cz + 9, 1, P.carvedOak);
+  for (const sx of [-11, 11]) {
+    for (const sz of [-9, 9]) {
+      vol.set(cx + sx, 2, cz + sz, P.griffinGold);
+    }
+  }
 
-  vol.box(cx - 4, 5, cz - 4, cx + 4, 7, cz + 4, P.griffinGold);
-  vol.box(cx - 2, 6, cz - 2, cx + 2, 7, cz + 2, P.crimsonSeal);
+  // Faceted amber-glass abbey mead carafe + slender neck + pewter griffin hinged lid & curved handle
+  vol.box(cx - 5, 2, cz - 3, cx - 1, 3, cz + 3, P.pewter);
+  vol.ellipsoid(cx - 3, 8, cz, 3.6, 4.6, 3.6, (_x, y) =>
+    (y >= 11 ? P.meadHighlight : P.meadAmber),
+  vol.primaryMat);
+  vol.box(cx - 5, 2, cz - 3, cx - 1, 3, cz + 3, P.pewter);
+  vol.box(cx - 4, 13, cz - 1, cx - 2, 18, cz + 1, P.meadAmber);
+  vol.box(cx - 5, 19, cz - 2, cx - 1, 21, cz + 2, P.pewter);
+  vol.box(cx - 4, 22, cz - 1, cx - 2, 23, cz + 1, P.griffinGold);
+  // Pewter strap handle on -X side of carafe
+  vol.box(cx - 9, 7, cz, cx - 7, 17, cz, P.pewter);
+  vol.box(cx - 8, 17, cz, cx - 5, 18, cz, P.pewter);
 
-  vol.box(cx - 1, 8, cz + 3, cx + 1, 11 + shift, cz + 4, P.brightGold);
-  vol.box(cx - 3, 8, cz + 3, cx + 3, 9, cz + 4, P.brightGold);
-  vol.set(cx, 7, cz + 4, P.royalAzure);
-  vol.box(cx - 4, 8, cz - 1, cx - 3, 10, cz + 1, P.brightGold);
-  vol.box(cx + 3, 8, cz - 1, cx + 4, 10, cz + 1, P.brightGold);
+  // Two pewter & gold abbey goblets + honeycomb & cinnamon sticks on tray
+  for (const gz of [cz - 4, cz + 4]) {
+    vol.box(cx + 4, 2, gz - 1, cx + 6, 3, gz + 1, P.pewter);
+    vol.set(cx + 5, 4, gz, P.griffinGold);
+    vol.box(cx + 4, 5, gz - 1, cx + 6, 8, gz + 1, P.pewter);
+    vol.set(cx + 5, 8, gz, P.meadHighlight);
+  }
+  vol.box(cx + 2, 2, cz - 1, cx + 5, 3, cz + 1, P.carvedOak);
 }
 
-export function sculptSunbladeClaymore(vol, variantSeed = 0) {
+/* ============================================================================
+ * 11 & 12. Royal Signet Relic & Wheatwind Charter Quest Casket (`0.016m - 0.020m`, `800..2,600v`)
+ * ========================================================================== */
+
+export function sculptFirstKingSignet(vol) {
   const P = MORNINGSTAR_PALETTE;
-  const cx = vol.sx >> 1;
-  const cz = vol.sz >> 1;
-  const shift = (variantSeed & 1) ? 1 : 0;
+  const cx = vol.sx >> 1; // 12
+  const cz = vol.sz >> 1; // 11
 
-  // Chamfered stone weapon stand grounded at vy = 0
-  vol.box(cx - 5, 0, cz - 3, cx + 5, 2, cz + 3, P.ashlarQuoin);
-  vol.box(cx - 3, 3, cz - 2, cx + 3, 4, cz + 2, P.darkOak);
+  // Carved dark-oak & gilded reliquary chest base with lion-paw corner feet (vy = 0..8)
+  for (const sx of [-8, 6]) {
+    for (const sz of [-6, 4]) {
+      vol.box(cx + sx, 0, cz + sz, cx + sx + 2, 1, cz + sz + 2, P.griffinGold);
+    }
+  }
+  vol.box(cx - 8, 1, cz - 6, cx + 8, 7, cz + 6, P.darkOak);
+  vol.hollowBox(cx - 8, 7, cz - 6, cx + 8, 8, cz + 6, 1, P.griffinGold);
+  vol.box(cx - 7, 7, cz - 5, cx + 7, 8, cz + 5, P.crimsonSeal);
+  // Front brass lock escutcheon
+  vol.box(cx - 1, 4, cz + 6, cx + 1, 6, cz + 7, P.brightGold);
 
-  // Upright silvered claymore blade with sun-gold fuller
-  vol.box(cx - 1, 5, cz, cx + 1, 25, cz, P.silverSteel);
-  vol.box(cx, 8, cz, cx, 23, cz, P.brightGold);
+  // Open hinged oak & royal-azure velvet lid rising at rear (-Z, vy = 8..20)
+  vol.box(cx - 8, 8, cz - 7, cx + 8, 19, cz - 5, P.darkOak);
+  vol.box(cx - 6, 10, cz - 5, cx + 6, 17, cz - 5, P.royalAzure);
+  vol.box(cx - 2, 12, cz - 5, cx + 2, 15, cz - 5, P.brightGold);
 
-  // Winged griffin brass crossguard, oak grip, and sun pommel
-  vol.box(cx - 6, 26, cz - 1, cx + 6, 27, cz + 1, P.griffinGold);
-  vol.box(cx, 28, cz, cx, 33, cz, P.darkOak);
-  vol.box(cx - 1, 34, cz - 1, cx + 1, 35 + shift, cz + 1, P.griffinGold);
+  // Upright First King golden sun-signet ring set in velvet slot (vy = 9..16)
+  vol.hollowBox(cx - 3, 9, cz - 1, cx + 3, 15, cz + 1, 1, P.brightGold);
+  vol.carve(cx - 1, 10, cz - 1, cx + 1, 13, cz + 1);
+  vol.box(cx - 2, 14, cz - 1, cx + 2, 16, cz + 2, P.griffinGold);
+  vol.box(cx - 1, 15, cz + 2, cx + 1, 16, cz + 2, P.crimsonSeal);
 }
 
-export function sculptAbbeyChimePsaltery(vol, variantSeed = 0) {
+export function sculptWheatwindCharterCasket(vol) {
   const P = MORNINGSTAR_PALETTE;
-  const cx = vol.sx >> 1;
-  const cz = vol.sz >> 1;
-  const shift = (variantSeed & 1) ? 1 : 0;
+  const cx = vol.sx >> 1; // 14
+  const cz = vol.sz >> 1; // 11
 
-  vol.box(cx - 7, 0, cz - 3, cx + 7, 1, cz + 3, P.darkOak);
-  vol.box(cx - 6, 2, cz - 2, cx + 6, 3, cz + 2, P.griffinGold);
+  // Chamfered limestone & carved-oak chancery charter display chest-lectern (vy = 0..14)
+  vol.box(cx - 11, 0, cz - 8, cx + 11, 2, cz + 8, P.ashlarQuoin);
+  vol.box(cx - 10, 3, cz - 7, cx + 10, 11, cz + 7, P.darkOak);
+  vol.hollowBox(cx - 10, 11, cz - 7, cx + 10, 12, cz + 7, 1, P.griffinGold);
+  vol.box(cx - 7, 5, cz + 7, cx + 7, 9, cz + 8, P.royalAzure);
+  vol.box(cx - 2, 6, cz + 8, cx + 2, 8, cz + 8, P.brightGold);
 
-  vol.box(cx - 7, 4, cz - 1, cx + 7, 9, cz + 1, P.carvedOak);
-  vol.box(cx - 5, 10, cz - 1, cx + 5, 14, cz + 1, P.carvedOak);
-  vol.box(cx - 3, 15, cz - 1, cx + 3, 18 + shift, cz + 1, P.darkOak);
-
-  vol.box(cx - 3, 6, cz + 1, cx + 3, 14, cz + 1, P.silverSteel);
-  vol.box(cx - 1, 9, cz + 1, cx + 1, 11, cz + 1, P.brightGold);
+  // Slanted oak reading desk cradle + unrolled illuminated parchment charter scroll (vy = 13..22)
+  for (let s = 0; s < 8; s += 1) {
+    const vy = 13 + Math.floor(s * 0.75);
+    const vz = cz + 5 - s * 1;
+    vol.box(cx - 9, 12, vz, cx + 9, vy, vz, P.carvedOak);
+    vol.box(cx - 8, vy + 1, vz, cx + 8, vy + 1, vz, P.parchment);
+  }
+  // Rolled scroll cylinders at top & bottom + twin hanging crimson griffin wax seals on gold ribbons
+  vol.box(cx - 9, 13, cz + 6, cx + 9, 14, cz + 7, P.parchmentShade);
+  vol.box(cx - 9, 19, cz - 3, cx + 9, 20, cz - 2, P.parchmentShade);
+  for (const sx of [cx - 4, cx + 3]) {
+    vol.box(sx, 9, cz + 8, sx + 1, 13, cz + 8, P.brightGold);
+    vol.box(sx, 7, cz + 8, sx + 1, 8, cz + 9, P.crimsonSeal);
+  }
 }
 
-export function sculptVenisonWellington(vol, variantSeed = 0) {
-  const P = MORNINGSTAR_PALETTE;
-  const cx = vol.sx >> 1;
-  const cz = vol.sz >> 1;
-  const shift = (variantSeed & 1) ? 1 : 0;
+/* ============================================================================
+ * V2 VoxelCraftKernel 3-LOD Handle Builder (`craftTier: 'v2_sculpted'`, `hasBakedAO: true`)
+ * ========================================================================== */
 
-  vol.box(cx - 8, 0, cz - 6, cx + 8, 1, cz + 6, P.silverSteel);
-  vol.box(cx - 7, 2, cz - 5, cx + 7, 2, cz + 5, P.griffinGold);
-
-  vol.box(cx - 5, 3, cz - 3, cx + 4, 7 + shift, cz + 3, P.venisonCrust);
-  vol.box(cx + 4, 3, cz - 2, cx + 5, 6, cz + 2, P.darkOak);
-  vol.box(cx + 5, 4, cz - 1, cx + 5, 5, cz + 1, P.venisonCore);
-  vol.box(cx - 6, 3, cz + 2, cx - 4, 4, cz + 4, P.courtyardMoss);
+function shiftCraftHandleOrigin(craftHandle, shiftX, shiftY, shiftZ) {
+  if (shiftX === 0 && shiftY === 0 && shiftZ === 0) return;
+  for (const buf of craftHandle.object3D.buffers) {
+    const pos = buf.positions;
+    for (let i = 0; i < pos.length; i += 3) {
+      pos[i] += shiftX;
+      pos[i + 1] += shiftY;
+      pos[i + 2] += shiftZ;
+    }
+  }
+  craftHandle.bounds.min.x = +(craftHandle.bounds.min.x + shiftX).toFixed(4);
+  craftHandle.bounds.max.x = +(craftHandle.bounds.max.x + shiftX).toFixed(4);
+  craftHandle.bounds.min.y = +(craftHandle.bounds.min.y + shiftY).toFixed(4);
+  craftHandle.bounds.max.y = +(craftHandle.bounds.max.y + shiftY).toFixed(4);
+  craftHandle.bounds.min.z = +(craftHandle.bounds.min.z + shiftZ).toFixed(4);
+  craftHandle.bounds.max.z = +(craftHandle.bounds.max.z + shiftZ).toFixed(4);
 }
 
-export function sculptAbbeyMeadCarafe(vol, variantSeed = 0) {
-  const P = MORNINGSTAR_PALETTE;
-  const cx = vol.sx >> 1;
-  const cz = vol.sz >> 1;
-  const shift = (variantSeed & 1) ? 1 : 0;
+function mergeBuffersIntoGeometryData(buffers, primitiveCount, prunedFloatingVoxels) {
+  let totalVerts = 0;
+  let totalIndices = 0;
+  for (const b of buffers) {
+    totalVerts += b.vertexCount;
+    totalIndices += b.indices.length;
+  }
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  const colors = new Float32Array(totalVerts * 3);
+  const indices = new Uint32Array(totalIndices);
 
-  vol.box(cx - 7, 0, cz - 5, cx + 7, 1, cz + 5, P.darkOak);
+  let vOffset = 0;
+  let iOffset = 0;
+  for (const b of buffers) {
+    positions.set(b.positions, vOffset * 3);
+    normals.set(b.normals, vOffset * 3);
+    colors.set(b.colors, vOffset * 3);
+    for (let i = 0; i < b.indices.length; i += 1) {
+      indices[iOffset + i] = b.indices[i] + vOffset;
+    }
+    vOffset += b.vertexCount;
+    iOffset += b.indices.length;
+  }
 
-  vol.box(cx - 5, 2, cz - 3, cx + 1, 9, cz + 3, P.meadAmber);
-  vol.box(cx - 3, 10, cz - 1, cx - 1, 13, cz + 1, P.meadAmber);
-  vol.box(cx - 3, 14, cz - 1, cx - 1, 15 + shift, cz + 1, P.pewter);
-
-  vol.box(cx + 3, 2, cz - 2, cx + 6, 7, cz + 1, P.pewter);
-  vol.box(cx + 4, 7, cz - 1, cx + 5, 7, cz, P.brightGold);
+  return {
+    positions,
+    normals,
+    colors,
+    indices,
+    primitiveCount,
+    prunedFloatingVoxels,
+    quadCount: Math.round(totalVerts / 4),
+    vertexCount: totalVerts,
+  };
 }
 
-export function sculptFirstKingSignet(vol, variantSeed = 0) {
-  const P = MORNINGSTAR_PALETTE;
-  const cx = vol.sx >> 1;
-  const cz = vol.sz >> 1;
-  const shift = (variantSeed & 1) ? 1 : 0;
-
-  vol.box(cx - 6, 0, cz - 5, cx + 6, 4, cz + 5, P.darkOak);
-  vol.box(cx - 6, 4, cz - 5, cx + 6, 4, cz + 5, P.griffinGold);
-  vol.box(cx - 5, 5, cz - 4, cx + 5, 5, cz + 4, P.crimsonSeal);
-
-  vol.box(cx - 6, 5, cz - 5, cx + 6, 12, cz - 4, P.darkOak);
-  vol.box(cx - 4, 7, cz - 4, cx + 4, 10, cz - 4, P.royalAzure);
-
-  vol.box(cx - 2, 6, cz - 1, cx + 2, 10 + shift, cz + 1, P.brightGold);
-  vol.box(cx - 1, 8, cz + 1, cx + 1, 9, cz + 2, P.crimsonSeal);
+function createSimplifiedPrismGrid(srcGrid) {
+  const boxGrid = new VoxelCraftGrid(4, 4, 4, {
+    voxelSizeMeters: srcGrid.voxelSizeMeters * 4,
+    materialKeys: [srcGrid.materialKeys[0] || 'matte_voxel'],
+  });
+  boxGrid.box(1, 0, 1, 2, 2, 2, MORNINGSTAR_PALETTE.ashlarWarm, boxGrid.materialKeys[0]);
+  return boxGrid;
 }
 
-export function sculptWheatwindCharterCasket(vol, variantSeed = 0) {
-  const P = MORNINGSTAR_PALETTE;
-  const cx = vol.sx >> 1;
-  const cz = vol.sz >> 1;
-  const shift = (variantSeed & 1) ? 1 : 0;
-
-  vol.box(cx - 8, 0, cz - 6, cx + 8, 2, cz + 6, P.ashlarQuoin);
-  vol.box(cx - 7, 3, cz - 5, cx + 7, 7, cz + 5, P.darkOak);
-  vol.box(cx - 7, 8, cz - 5, cx + 7, 9, cz + 5, P.griffinGold);
-
-  vol.box(cx - 6, 10, cz - 4, cx + 6, 11 + shift, cz + 4, P.parchment);
-  vol.box(cx - 4, 11 + shift, cz + 2, cx - 2, 12 + shift, cz + 4, P.crimsonSeal);
-  vol.box(cx + 2, 11 + shift, cz + 2, cx + 4, 12 + shift, cz + 4, P.crimsonSeal);
-}
-
-/**
- * Builds a lazy 3-LOD greedy micro-voxel BuiltAssetHandle and binds deterministic
- * cleanup onto `ctx?.scope?.onDispose`.
- *
- * @param {object} options
- * @param {object} [ctx]
- */
 export function buildCultureVoxelHandle(options, ctx = {}) {
   const variantSeed = Number.isFinite(ctx?.variantSeed) ? (ctx.variantSeed | 0) : 0;
-  const polityId = typeof ctx?.polityId === 'string' && ctx.polityId.length > 0
-    ? ctx.polityId
-    : 'kingdom_morningstar';
-  const prosperityState = typeof ctx?.prosperityState === 'string' && ctx.prosperityState.length > 0
-    ? ctx.prosperityState
-    : 'flourishing';
+  const polityId =
+    typeof ctx?.polityId === 'string' && ctx.polityId.length > 0
+      ? ctx.polityId
+      : 'kingdom_morningstar';
+  const prosperityState =
+    typeof ctx?.prosperityState === 'string' && ctx.prosperityState.length > 0
+      ? ctx.prosperityState
+      : 'flourishing';
 
-  const vs = options.grid.voxelSizeMeters ?? 0.05;
+  const vs = options.grid.voxelSizeMeters ?? 0.03;
   const originY = options.grid.originY ?? 0;
-  const vol0 = new MicroVoxelVolume(options.grid.sx, options.grid.sy, options.grid.sz, vs, originY);
-  options.sculptFn(vol0, variantSeed);
-  const prunedFloatingVoxels = pruneFloatingVoxels(vol0);
+  const matKeys = options.sharedMaterialKeys || ['voxel_morningstar_shared'];
 
-  const mesh0 = greedyMeshMicroVoxelVolume(vol0);
-  const maxDim = Math.max(vol0.sx, vol0.sy, vol0.sz);
-  const f1 = maxDim >= 32 ? 4 : 3;
-  const vol1 = downsampleVolumeForLod(vol0, f1, 0.20);
-  const mesh1 = greedyMeshMicroVoxelVolume(vol1);
-  let vol2 = downsampleVolumeForLod(vol1, 2, 0.35);
-  let mesh2 = greedyMeshMicroVoxelVolume(vol2);
-  if (mesh2.quadCount >= mesh1.quadCount) {
-    vol2 = simplifyVolumeToBoundingPrism(vol2);
-    mesh2 = greedyMeshMicroVoxelVolume(vol2);
+  const vol0 = new MorningstarCraftVolume(
+    options.grid.sx,
+    options.grid.sy,
+    options.grid.sz,
+    vs,
+    originY,
+    matKeys
+  );
+  options.sculptFn(vol0, variantSeed);
+  const prunedFloatingVoxels = vol0.pruneGrounded6Bfs();
+
+  const h0 = buildCraftAssetHandle(options.assetId, vol0.grid, {
+    lodLevel: 0,
+    aoStrength: 1.0,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'feet_bottom_center',
+  });
+  shiftCraftHandleOrigin(h0, 0, originY, 0);
+
+  const h1 = buildCraftAssetHandle(options.assetId, vol0.grid, {
+    lodLevel: 1,
+    aoStrength: 0.85,
+    heightGroundShade: 0.08,
+    pivotOrigin: 'feet_bottom_center',
+  });
+  shiftCraftHandleOrigin(h1, 0, originY, 0);
+
+  let h2 = buildCraftAssetHandle(options.assetId, vol0.grid, {
+    lodLevel: 2,
+    aoStrength: 0.70,
+    heightGroundShade: 0.06,
+    pivotOrigin: 'feet_bottom_center',
+  });
+  if (h2.stats.quadCount >= h1.stats.quadCount || h2.stats.quadCount === 0) {
+    h2 = buildCraftAssetHandle(options.assetId, createSimplifiedPrismGrid(vol0.grid), {
+      lodLevel: 0,
+      aoStrength: 0.5,
+      pivotOrigin: 'feet_bottom_center',
+    });
   }
+  shiftCraftHandleOrigin(h2, 0, originY, 0);
+
+  const primCap = options.maxPrimitives || 64;
+  const primitiveCount = Math.max(1, Math.min(primCap, vol0.structuralPrimitiveCount));
+  const geo0 = mergeBuffersIntoGeometryData(h0.object3D.buffers, primitiveCount, prunedFloatingVoxels);
+  const geo1 = mergeBuffersIntoGeometryData(h1.object3D.buffers, Math.max(1, primitiveCount >> 1), 0);
+  const geo2 = mergeBuffersIntoGeometryData(h2.object3D.buffers, 1, 0);
 
   const lodLevels = [
     {
       lod: 0,
       label: 'near_full_micro_voxel',
       maxDistanceM: options.category === 'building' ? 65 : 24,
-      voxelSizeMeters: mesh0.voxelSizeMeters,
-      quadCount: mesh0.quadCount,
-      vertexCount: mesh0.vertexCount,
-      geometryData: mesh0,
+      voxelSizeMeters: vs,
+      quadCount: geo0.quadCount,
+      vertexCount: geo0.vertexCount,
+      geometryData: geo0,
     },
     {
       lod: 1,
       label: 'mid_stepped_voxel',
       maxDistanceM: options.category === 'building' ? 160 : 60,
-      voxelSizeMeters: mesh1.voxelSizeMeters,
-      quadCount: mesh1.quadCount,
-      vertexCount: mesh1.vertexCount,
-      geometryData: mesh1,
+      voxelSizeMeters: vs * 2,
+      quadCount: geo1.quadCount,
+      vertexCount: geo1.vertexCount,
+      geometryData: geo1,
     },
     {
       lod: 2,
       label: 'far_silhouette_voxel',
       maxDistanceM: options.category === 'building' ? 320 : 130,
-      voxelSizeMeters: mesh2.voxelSizeMeters,
-      quadCount: mesh2.quadCount,
-      vertexCount: mesh2.vertexCount,
-      geometryData: mesh2,
+      voxelSizeMeters: vs * 4,
+      quadCount: geo2.quadCount,
+      vertexCount: geo2.vertexCount,
+      geometryData: geo2,
     },
   ];
 
-  const object3D = {
-    name: options.assetId,
+  const object3D = h0.object3D;
+  object3D.category = options.category;
+  object3D.domain = 'cultures';
+  object3D.polityId = polityId;
+  object3D.prosperityState = prosperityState;
+  object3D.variantSeed = variantSeed;
+  object3D.isMicroVoxelConstruct = true;
+  object3D.castShadow = true;
+  object3D.receiveShadow = true;
+  object3D.units = 'meter';
+  object3D.upAxis = '+Y';
+  object3D.forwardAxis = '+Z';
+  object3D.pivot = { x: 0, y: 0, z: 0 };
+  object3D.bounds = {
+    min: { ...h0.bounds.min },
+    max: { ...h0.bounds.max },
+  };
+  object3D.sharedMaterialKeys = [...matKeys];
+  object3D.lodLevels = lodLevels;
+  object3D.geometryData = geo0;
+  object3D.userData = {
+    ...object3D.userData,
     assetId: options.assetId,
-    category: options.category,
-    domain: 'cultures',
+    craftTier: 'v2_sculpted',
+    hasBakedAO: true,
     polityId,
-    prosperityState,
-    variantSeed,
-    isMicroVoxelConstruct: true,
-    castShadow: true,
-    receiveShadow: true,
-    units: 'meter',
-    upAxis: '+Y',
-    forwardAxis: '+Z',
-    pivot: { x: 0, y: 0, z: 0 },
-    bounds: {
-      min: { ...mesh0.bounds.min },
-      max: { ...mesh0.bounds.max },
-    },
-    sharedMaterialKeys: [...options.sharedMaterialKeys],
-    lodLevels,
-    geometryData: {
-      positions: mesh0.positions,
-      normals: mesh0.normals,
-      colors: mesh0.colors,
-      indices: mesh0.indices,
-      primitiveCount: Math.max(1, vol0.structuralPrimitiveCount),
-      prunedFloatingVoxels,
-      quadCount: mesh0.quadCount,
-      vertexCount: mesh0.vertexCount,
-    },
-    disposed: false,
   };
 
   let isDisposed = false;
   let cancelScopeHook = null;
+  const origDispose = h0.dispose.bind(h0);
 
   const dispose = () => {
     if (isDisposed) return;
     isDisposed = true;
-    object3D.disposed = true;
-
     if (typeof cancelScopeHook === 'function') {
       const cancel = cancelScopeHook;
       cancelScopeHook = null;
       cancel();
     }
-
+    origDispose();
+    h1.dispose();
+    h2.dispose();
+    object3D.disposed = true;
     const emptyF32 = new Float32Array(0);
     const emptyU32 = new Uint32Array(0);
     object3D.geometryData = {
@@ -1166,6 +1253,7 @@ export function buildCultureVoxelHandle(options, ctx = {}) {
       object3D.lodLevels[i].geometryData = null;
     }
   };
+  object3D.dispose = dispose;
 
   if (ctx?.scope && typeof ctx.scope.onDispose === 'function' && !ctx.scope.disposed) {
     cancelScopeHook = ctx.scope.onDispose(() => {
@@ -1176,7 +1264,16 @@ export function buildCultureVoxelHandle(options, ctx = {}) {
 
   return {
     assetId: options.assetId,
+    craftTier: 'v2_sculpted',
+    bounds: object3D.bounds,
+    stats: h0.stats,
     object3D,
+    get disposed() {
+      return isDisposed;
+    },
+    isDisposed() {
+      return isDisposed;
+    },
     dispose,
   };
 }

@@ -228,8 +228,7 @@ function createSoftClothWardrobeEntry(spec) {
   }
 
   function buildVisual(ctx = {}) {
-    const grid = spec.sculptFn();
-    return buildSoftClothVisualHandle(frozenSpec, grid, ctx);
+    return buildSoftClothVisualHandle(frozenSpec, ctx);
   }
 
   return Object.freeze({

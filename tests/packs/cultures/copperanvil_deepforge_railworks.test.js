@@ -146,6 +146,7 @@ test('auditPackJsSource and 4-level relative import isolation pass with 0 violat
   const allowedTargets = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
     ...jsFiles.map((f) => `src/content/packs/cultures/copperanvil_deepforge_railworks/${f}`),
   ]);
 
@@ -183,9 +184,11 @@ test('auditPackJsSource and 4-level relative import isolation pass with 0 violat
 test('6-BFS zero-floating-voxel audit, 7-base-class registry dispatch, and zero-raw-affinity rules pass', async () => {
   // 1. 6-connected BFS 0-floating-voxel check across all 12 sculpts
   for (const spec of DEEPFORGE_ASSET_SPECS) {
-    const bfs = verifyZeroFloatingVoxels6Bfs(spec.boxes);
-    assert.equal(bfs.ok, true, `${spec.id} failed 6-BFS connectivity`);
+    const bfs = verifyZeroFloatingVoxels6Bfs(spec.id);
+    assert.equal(bfs.ok, true, `${spec.id} failed V2 6-BFS connectivity`);
     assert.equal(bfs.floatingVoxelCount, 0, `${spec.id} has floating voxels`);
+    const boxBfs = verifyZeroFloatingVoxels6Bfs(spec.boxes);
+    assert.equal(boxBfs.ok, true, `${spec.id} boxes failed 6-BFS connectivity`);
   }
 
   // 2. Register into WorldContentRegistry across all 7 maps
@@ -343,6 +346,8 @@ test('all 12 entries buildVisual fit within category budgets and dispose buffers
     });
 
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(handle.stats.hasBakedAO, true);
     assert.equal(handle.disposed, false);
     assert.deepEqual(handle.bounds, entry.bounds);
 

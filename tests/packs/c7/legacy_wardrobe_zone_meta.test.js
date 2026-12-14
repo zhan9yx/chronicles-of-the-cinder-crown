@@ -1,19 +1,20 @@
 /**
  * @file tests/packs/c7/legacy_wardrobe_zone_meta.test.js
- * Verification suite for Wave 7 Round C7 — Agent 3:
+ * Verification suite for Wave 7 Round C7 — Agent 3 / Resculpt Wave R2-04a:
  * `pack_c7_legacy_wardrobe_zone_meta` (domain: 'wardrobe').
  *
  * Verifies:
  * 1. Dynamic manifest scan: all 119 historical C1-C6 `category === 'garment'` IDs exist 100%
  *    in `LEGACY_WARDROBE_ZONE_INDEX` with zero omissions, alongside 140 core wardrobe blueprints
- *    and 20 new C7 occupational workwear garments (279 indexed garments total).
+ *    and 20 C7 occupational workwear garments (279 indexed garments total).
  * 2. `validateAssetPackDescriptor(pack)` passes with 0 errors across all 24 entries
  *    (4 `narrative` slot-group zone atlases + 20 `garment` multi-cultural daily workwear items),
  *    with mandatory `i18nKey` and `i18nLoreKey`.
  * 3. `auditPackJsSource` & `scanSourceForCopyAndIp` pass with 0 errors and 0 warnings
  *    (0 high-risk IP terms, 0 `Mithril`, 0 smooth geometry tokens, 2-6 Chinese char names, 25-60 char lore).
- * 4. All 20 new workwear garments pass `buildVisual(ctx)`, dual-channel dyeing with fixed hardware
- *    invariance, `hybridRenderHints`, `WorldContentRegistry` registration, and `ResourceScope.dispose()`.
+ * 4. All 20 V2 workwear garments (`craftTier === 'v2_sculpted'`, `hasBakedAO === true`,
+ *    `voxelSizeMeters` in `0.018..0.028m`, LOD0 `650..2400v`) pass `buildVisual(ctx)`,
+ *    dual-channel dyeing with fixed hardware invariance, `hybridRenderHints`, and `ResourceScope.dispose()`.
  */
 
 import test from 'node:test';
@@ -80,29 +81,23 @@ const CANONICAL_BONES = new Set([
 ]);
 
 const EXPECTED_20_WORKWEAR_NAMES = [
-  // 农牧 (4)
   '粗麻农夫衫',
   '草编遮阳帽',
   '牧羊毛毡背',
   '防泥绑腿裤',
-  // 厨酿 (3)
   '白布厨师服',
   '双排扣围裙',
   '酒窖防潮衣',
-  // 锻矿 (3)
   '厚牛皮锻裙',
   '隔热护臂衫',
   '矿工帆布服',
-  // 炼金采药 (3)
   '多袋药师袍',
   '防溅皮围胸',
   '采药轻便衫',
-  // 商旅行脚 (4)
   '丝领行商褂',
   '多扣账房衣',
   '驼队防风袍',
   '驿卒短夹克',
-  // 渔港船工 (3)
   '桐油渔夫衣',
   '涉水高腰裤',
   '船工粗布衫',
@@ -123,7 +118,6 @@ test('1. Dynamic manifest scan: all 119 historical C1-C6 garment IDs exist 100% 
   const historicalGarments = [];
   for (const p of manifest.packs) {
     if (p.packId === 'pack_c7_legacy_wardrobe_zone_meta') continue;
-    // Only scan C1-C6 packs (or any pre-C7 pack in manifest)
     if (!/^pack_c[1-6]_/.test(p.packId)) continue;
     const abs = path.resolve(PACKS_ROOT, p.modulePath);
     const mod = await import(pathToFileURL(abs).href);
@@ -188,14 +182,12 @@ test('1. Dynamic manifest scan: all 119 historical C1-C6 garment IDs exist 100% 
   assert.ok(toggleableCount > 40, 'Must classify soft-cloth toggleable garments');
   assert.ok(pureRigidCount > 20, 'Must classify pure-rigid boots/helms/visors with canToggleRouteC=false');
 
-  // Verify slot-level fallback resolution for all 7 canonical FASHION_SLOTS
   for (const slot of FASHION_SLOTS) {
     const fallback = resolveGarmentRigidSoftZones(slot);
     assert.ok(fallback && fallback.slot === slot);
   }
   assert.equal(resolveGarmentRigidSoftZones('nonexistent_slot_or_id'), null);
 
-  // Verify the 4 narrative slot-group atlases partition all 279 records without loss or duplication
   const atlasRecordSum = ZONE_ATLAS_NARRATIVE_ENTRIES.reduce(
     (acc, e) => acc + e.zoneAtlasMeta.totalRecords,
     0
@@ -285,7 +277,7 @@ test('3. auditPackJsSource and check-copy-and-ip pass with 0 errors, 0 warnings,
   }
 });
 
-test('4. 20 daily workwear garments pass buildVisual, dual-channel dyeing, fixed hardware invariance, hybridRenderHints, and ResourceScope cleanup', async () => {
+test('4. 20 V2 daily workwear garments (0.018..0.028m, 650..2400v, Baked AO) pass buildVisual, dual-channel dyeing, fixed hardware invariance, hybridRenderHints, and ResourceScope cleanup', async () => {
   const worldRegistry = new WorldContentRegistry();
   const regSummary = registerIntoWorldContentRegistry(pack, worldRegistry);
   assert.equal(regSummary.registeredCount, 24);
@@ -296,7 +288,6 @@ test('4. 20 daily workwear garments pass buildVisual, dual-channel dyeing, fixed
     assert.ok(inst instanceof IsekaiRelicAndGuildArtifactBase);
   }
 
-  // Test narrative atlas visual handle disposal
   const atlasScope = new ResourceScope('test_c7_zone_atlas');
   for (const atlasEntry of ZONE_ATLAS_NARRATIVE_ENTRIES) {
     const h = atlasEntry.buildVisual({ scope: atlasScope });
@@ -306,7 +297,6 @@ test('4. 20 daily workwear garments pass buildVisual, dual-channel dyeing, fixed
   atlasScope.dispose();
   assert.equal(atlasScope.getStats().activeHandles, 0);
 
-  // Test all 20 workwear garments for 3D micro-voxel geometry, dual-channel dyeing, and GPU cleanup
   for (const entry of DAILY_WORKWEAR_GARMENT_ENTRIES) {
     const gm = entry.garmentMeta;
     assert.ok(FASHION_SLOTS.includes(gm.slot));
@@ -316,13 +306,24 @@ test('4. 20 daily workwear garments pass buildVisual, dual-channel dyeing, fixed
     assert.ok(gm.requiredBones.every((b) => CANONICAL_BONES.has(b)));
     assert.ok(entry.hybridRenderHints && entry.hybridRenderHints.routeVersion === 'route_c_v1');
     assert.equal(entry.hybridRenderHints.dualDyeMaskReady, true);
+    assert.ok(
+      entry.budget.voxelSizeMeters >= 0.018 && entry.budget.voxelSizeMeters <= 0.028,
+      `${entry.id} voxelSizeMeters=${entry.budget.voxelSizeMeters} must be in 0.018..0.028m`
+    );
 
     const scope = new ResourceScope(`scope_${entry.id}`);
     const hDefault = entry.buildVisual({ scope });
     assert.equal(hDefault.assetId, entry.id);
+    assert.equal(hDefault.craftTier, 'v2_sculpted');
+    assert.equal(hDefault.stats.hasBakedAO, true);
     assert.equal(hDefault.object3D.voxelStats.boundsMinY, 0);
     assert.equal(hDefault.object3D.voxelStats.vertexCount, entry.budget.declaredVertices);
-    assert.ok(hDefault.object3D.voxelStats.vertexCount <= ASSET_BUDGETS.garment.maxVertices);
+    assert.ok(
+      hDefault.object3D.voxelStats.vertexCount >= 650 &&
+        hDefault.object3D.voxelStats.vertexCount <= 2400 &&
+        hDefault.object3D.voxelStats.vertexCount <= ASSET_BUDGETS.garment.maxVertices,
+      `${entry.id} vertexCount=${hDefault.object3D.voxelStats.vertexCount} must be in 650..2400v`
+    );
     assert.equal(hDefault.object3D.voxelStats.drawCalls, 2);
     assert.ok(hDefault.object3D.voxelStats.distinctColorCount >= 8);
 
@@ -353,7 +354,6 @@ test('4. 20 daily workwear garments pass buildVisual, dual-channel dyeing, fixed
     hSec.dispose();
   }
 
-  // Lazy load via PackRegistry + PackLoader
   const packRegistry = new PackRegistry({
     manifest: {
       schemaVersion: 1,

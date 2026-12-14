@@ -238,6 +238,7 @@ test('2. Source hygiene & 4-level relative import isolation: auditPackJsSource r
   const allowedExternalTargets = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
   ]);
 
   const smoothWordRegex = /\b(SphereGeometry|CylinderGeometry|ConeGeometry|CapsuleGeometry|TorusGeometry|RingGeometry|CircleGeometry|sphere|cylinder|cone|torus|capsule|ring|circle)\b/;
@@ -451,6 +452,8 @@ test('5. buildVisual(ctx) verifies buffers.length === 1, distinctColors >= 10, 6
     assert.equal(handle.object3D.children.length, 1);
 
     const stats = handle.object3D.stats;
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(stats.hasBakedAO, true);
     assert.equal(stats.drawCalls, 1);
     assert.equal(stats.usesSmoothPrimitives, false);
     assert.equal(stats.floatingVoxelsPruned, 0, `${entry.id} must have 0 floating voxels`);

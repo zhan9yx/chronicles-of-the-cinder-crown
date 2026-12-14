@@ -32,11 +32,11 @@ import {
   buildRouteCV2GarmentBundle,
 } from './mhMidTierRigHelpers.js';
 import {
-  MH_GEAR_SCULPTORS,
   SHARED_MH_MID_TIER_MATERIALS,
   buildGreedyMonsterGearMesh,
   buildMidTierMonsterGearVisualHandle,
   computeSteppedBoxBounds,
+  getCompiledMidTierGearRecord,
 } from './mhMidTierVoxelEngine.js';
 
 export const PACK_ID = 'pack_c11_mh_mid_tier_forged_arsenal';
@@ -107,22 +107,9 @@ function createMonsterForgedRelicInstance(entry, spec) {
 }
 
 function createMidTierMonsterGearDescriptor(spec) {
-  const sculptFn = MH_GEAR_SCULPTORS[spec.sculptKey];
-  if (typeof sculptFn !== 'function') {
-    throw new Error(`Missing monster gear sculptor "${spec.sculptKey}" for "${spec.id}"`);
-  }
-
-  let cachedBoxes = null;
-  function getBoxes() {
-    if (!cachedBoxes) {
-      cachedBoxes = Object.freeze(sculptFn(spec.palette));
-    }
-    return cachedBoxes;
-  }
-
-  const initialBoxes = getBoxes();
-  const bounds = computeSteppedBoxBounds(initialBoxes, spec.voxelSizeMeters);
-  const measuredLod0 = buildGreedyMonsterGearMesh(initialBoxes, spec.voxelSizeMeters);
+  const compiledRec = getCompiledMidTierGearRecord(spec);
+  const bounds = computeSteppedBoxBounds(compiledRec);
+  const measuredLod0 = buildGreedyMonsterGearMesh(compiledRec, spec.voxelSizeMeters);
   const cap = ASSET_BUDGETS[spec.category];
 
   const i18nKey = `pack.c11.weapons_tools.${spec.id}.name`;
@@ -135,7 +122,7 @@ function createMidTierMonsterGearDescriptor(spec) {
     category: spec.category,
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: cap.maxPrimitives,
-    declaredPrimitives: initialBoxes.length,
+    declaredPrimitives: measuredLod0.primitiveCount,
     maxVertices: cap.maxVertices,
     declaredVertices: measuredLod0.vertexCount,
     maxDrawCalls: cap.maxDrawCalls,
@@ -182,7 +169,7 @@ function createMidTierMonsterGearDescriptor(spec) {
       return createMonsterForgedRelicInstance(descriptor, spec);
     },
     buildVisual(ctx = {}) {
-      return buildMidTierMonsterGearVisualHandle(descriptor, spec, getBoxes(), ctx);
+      return buildMidTierMonsterGearVisualHandle(descriptor, spec, compiledRec, ctx);
     },
   };
 

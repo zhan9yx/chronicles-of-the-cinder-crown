@@ -1,7 +1,7 @@
 /**
  * @file tests/packs/cultures/kingdom_greyharbor_south.test.js
  * Contract, source hygiene, polymorphic registry, and 6-category behavioral unit
- * test suite for Track C C3-06 (`pack_c3_culture_greyharbor_south`).
+ * test suite for Track C C3-06 (`pack_c3_culture_greyharbor_south`, V2 Sculpted).
  */
 
 import assert from 'node:assert/strict';
@@ -154,7 +154,7 @@ test('registerIntoWorldContentRegistry registers all 12 Greyharbor assets across
   assert.equal(registry.monsterCulinaryEntries.size, 2);
   assert.equal(registry.seafaringVessels.size, 1);
 
-  // 1. Verify buildings (L_wing & jettied_upper, doorClearWidthM >= 1.4, -2.6m skirt)
+  // 1. Verify buildings (L_wing & jettied_upper, doorClearWidthM >= 1.6, -2.6m skirt)
   const customs = registry.architecturalMassingArchetypes.get('c3_gh_bld_coral_arcade_customs_house');
   const inn = registry.architecturalMassingArchetypes.get('c3_gh_bld_shiprib_cantilever_sailor_inn');
   assert.ok(customs instanceof ArchitecturalMassingAndDecayBase);
@@ -168,7 +168,8 @@ test('registerIntoWorldContentRegistry registers all 12 Greyharbor assets across
   assert.equal(innMass.subVolumes.some((v) => v.isJettiedUpper === true), true);
   assert.equal(innMass.boundingBox.foundationBottomY, -2.6);
   for (const bEntry of pack.entries.slice(0, 2)) {
-    assert.ok(bEntry.buildingMeta.doorClearWidthM >= 1.4);
+    assert.ok(bEntry.buildingMeta.doorClearWidthM >= 1.6);
+    assert.ok(bEntry.budget.voxelSizeMeters <= 0.125);
     assert.equal(bEntry.buildingMeta.zeroFloatingVoxelsVerified, true);
   }
 
@@ -260,7 +261,7 @@ test('registerIntoWorldContentRegistry registers all 12 Greyharbor assets across
   loadScope.dispose();
 });
 
-test('buildVisual lazily builds 6-BFS zero-floating micro-voxel meshes across all 12 cultural entries and disposes cleanly', () => {
+test('buildVisual lazily builds V2 Baked-AO 6-BFS zero-floating micro-voxel meshes across all 12 cultural entries and disposes cleanly', () => {
   const scope = new ResourceScope('test_c3_gh_visuals');
   const handles = [];
 
@@ -271,7 +272,10 @@ test('buildVisual lazily builds 6-BFS zero-floating micro-voxel meshes across al
     handles.push(handle);
 
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
     const ud = handle.object3D.userData;
+    assert.equal(ud.craftTier, 'v2_sculpted');
+    assert.equal(ud.hasBakedAO, true);
     assert.equal(ud.zeroFloatingVoxelsVerified, true);
     assert.equal(ud.floatingVoxelCount, 0);
     assert.equal(
@@ -299,6 +303,7 @@ test('buildVisual lazily builds 6-BFS zero-floating micro-voxel meshes across al
     if (entry.category === 'dish_tableware') {
       assert.equal(entry.budget.declaredDrawCalls, 1);
       assert.equal(ud.drawCallCount, 1);
+      assert.ok(ud.vertexCount <= 2200);
     }
   }
 

@@ -1,12 +1,16 @@
 /**
  * @file src/content/packs/weather_curtains/voxelParticlePrototypes.js
- * Lazy instanced micro-voxel particle prototype mesher and deterministic 3D curtain
- * field sampler for Track C domain `weather_curtains` (C1-10).
+ * V2 sculpted lazy instanced micro-voxel particle prototype mesher (powered by
+ * `VoxelCraftKernel` 26-neighbor Baked Vertex AO) and deterministic 3D curtain
+ * field sampler for Track C domain `weather_curtains` (`pack_c1_weather_curtains_volumetric`).
  *
  * Enforces:
  * - Zero top-level geometry or mesh instantiation (all work happens lazily inside buildWeatherCurtainVisual).
- * - 100% stepped axis-aligned micro-voxel boxes meshed into greedy coplanar voxel quads.
+ * - Fine micro-voxel resolution `WEATHER_VOXEL_SIZE_METERS = 0.024` (<= 0.035m craft ceiling).
+ * - Rich 3D volumetric particle cluster prototypes sculpted on `VoxelCraftGrid` with 26-neighbor
+ *   4-corner Baked Vertex AO + directional hemisphere shading (`craftTier: 'v2_sculpted'`).
  * - Zero smooth analytic primitives, zero external asset loaders, castShadow strictly false.
+ * - Outward right-handed triangle winding (`dot > 0`) across all 6 face normals.
  * - Deterministic ResourceScope registration and idempotent dispose().
  */
 
@@ -14,28 +18,82 @@ import {
   VOLUMETRIC_WEATHER_PARTICLE_MORPHOLOGIES,
   deterministicRoll01,
 } from '../../../registry/PolymorphicBaseClasses.js';
+import {
+  VoxelCraftGrid,
+  lerpColorHex,
+  shadeColorHex,
+} from '../../../core/VoxelCraftKernel.js';
 
-export const WEATHER_VOXEL_SIZE_METERS = 0.04;
+export const WEATHER_VOXEL_SIZE_METERS = 0.024;
 export const SHARED_WEATHER_PARTICLE_MATERIAL_KEY = 'voxel_weather_particle_instanced';
 
+function makePalette(primaryHex, secondaryHex) {
+  const p = Number(primaryHex ?? 0xdfb8be) & 0xffffff;
+  const s = Number(secondaryHex ?? 0xece0df) & 0xffffff;
+  return {
+    deep: shadeColorHex(p, 0.72, -0.18),
+    primary: p,
+    mid: lerpColorHex(p, s, 0.45),
+    secondary: s,
+    bright: shadeColorHex(s, 1.14, 0.22),
+    rim: lerpColorHex(s, 0xffffff, 0.35),
+    warm: shadeColorHex(p, 1.06, 0.35),
+  };
+}
+
+function enforceOutwardRightHandedWinding(pos, nrm, idx) {
+  for (let t = 0; t + 2 < idx.length; t += 3) {
+    const i0 = idx[t] * 3;
+    const i1 = idx[t + 1] * 3;
+    const i2 = idx[t + 2] * 3;
+    const ux = pos[i1] - pos[i0];
+    const uy = pos[i1 + 1] - pos[i0 + 1];
+    const uz = pos[i1 + 2] - pos[i0 + 2];
+    const vx = pos[i2] - pos[i0];
+    const vy = pos[i2 + 1] - pos[i0 + 1];
+    const vz = pos[i2 + 2] - pos[i0 + 2];
+    const cx = uy * vz - uz * vy;
+    const cy = uz * vx - ux * vz;
+    const cz = ux * vy - uy * vx;
+    if (cx * nrm[i0] + cy * nrm[i0 + 1] + cz * nrm[i0 + 2] < 0) {
+      const tmp = idx[t + 1];
+      idx[t + 1] = idx[t + 2];
+      idx[t + 2] = tmp;
+    }
+  }
+}
+
 /**
- * Stepped micro-voxel box prototype blueprints keyed by morphology / variant key.
- * Each box tuple is [x0, y0, z0, w, h, d, role] in integer micro-voxel grid units,
- * with zero overlapping voxels inside each layer.
+ * V2 3D volumetric cluster blueprints keyed by morphology / variant override.
+ * Each layer defines `layerId`, `emissive`, `primitiveCount` (4..24 total across layers),
+ * `dims`, and `sculpt(grid, pal)` on `VoxelCraftGrid`.
  */
 const PROTOTYPE_BLUEPRINTS = Object.freeze({
   [VOLUMETRIC_WEATHER_PARTICLE_MORPHOLOGIES.SAKURA_PETALS]: Object.freeze([
     Object.freeze({
       layerId: 'petal_lamina',
       emissive: false,
-      boxes: Object.freeze([
-        Object.freeze([0, -2, 0, 1, 1, 1, 'secondary']),
-        Object.freeze([-1, -1, 0, 3, 1, 1, 'primary']),
-        Object.freeze([-2, 0, 0, 5, 1, 1, 'primary']),
-        Object.freeze([-2, 1, 0, 2, 2, 1, 'primary']),
-        Object.freeze([1, 1, 0, 2, 2, 1, 'secondary']),
-        Object.freeze([0, 0, 1, 1, 2, 1, 'secondary']),
-      ]),
+      primitiveCount: 14,
+      dims: [18, 16, 14],
+      sculpt(g, pal) {
+        // Swirling 3D cupped sakura blossom cluster: main notched petal + twin fluttering companion petals
+        g.box(6, 4, 6, 11, 5, 8, pal.deep);
+        g.box(4, 5, 5, 13, 8, 8, pal.primary);
+        g.box(3, 8, 5, 7, 11, 7, pal.mid);
+        g.box(10, 8, 5, 14, 11, 7, pal.mid);
+        g.box(4, 11, 6, 6, 13, 7, pal.secondary);
+        g.box(11, 11, 6, 13, 13, 7, pal.secondary);
+        g.box(7, 8, 6, 10, 10, 8, pal.warm);
+        // Curled forward & rear petal ribs for 3D depth
+        g.box(7, 6, 8, 10, 9, 10, pal.bright);
+        g.box(5, 3, 4, 8, 5, 6, pal.rim);
+        // Companion fluttering micro-petals
+        g.box(1, 9, 8, 4, 12, 10, pal.secondary);
+        g.box(2, 11, 9, 4, 13, 11, pal.rim);
+        g.box(13, 3, 3, 16, 6, 5, pal.mid);
+        g.box(14, 5, 2, 16, 7, 4, pal.bright);
+        g.box(8, 2, 6, 9, 4, 7, pal.deep);
+      },
     }),
   ]),
 
@@ -43,15 +101,28 @@ const PROTOTYPE_BLUEPRINTS = Object.freeze({
     Object.freeze({
       layerId: 'pollen_pappus',
       emissive: false,
-      boxes: Object.freeze([
-        Object.freeze([0, -2, 0, 1, 2, 1, 'primary']),
-        Object.freeze([0, 0, 0, 1, 1, 1, 'secondary']),
-        Object.freeze([1, 0, 0, 2, 1, 1, 'secondary']),
-        Object.freeze([-2, 0, 0, 2, 1, 1, 'secondary']),
-        Object.freeze([0, 0, 1, 1, 1, 2, 'secondary']),
-        Object.freeze([0, 0, -2, 1, 1, 2, 'secondary']),
-        Object.freeze([0, 1, 0, 1, 1, 1, 'primary']),
-      ]),
+      primitiveCount: 15,
+      dims: [17, 18, 17],
+      sculpt(g, pal) {
+        // Tapered golden achene seed base + radial 3D dandelion pappus umbrella crown
+        g.box(8, 1, 8, 8, 4, 8, pal.deep);
+        g.box(7, 4, 7, 9, 6, 9, pal.primary);
+        g.box(8, 6, 8, 8, 10, 8, pal.warm);
+        // Multi-directional pappus starburst crown filaments
+        g.box(4, 10, 8, 12, 11, 8, pal.secondary);
+        g.box(8, 10, 4, 8, 11, 12, pal.secondary);
+        g.box(5, 11, 5, 11, 12, 11, pal.mid);
+        g.clearBox(7, 11, 7, 9, 11, 9);
+        g.box(3, 12, 7, 5, 13, 9, pal.bright);
+        g.box(11, 12, 7, 13, 13, 9, pal.bright);
+        g.box(7, 12, 3, 9, 13, 5, pal.bright);
+        g.box(7, 12, 11, 9, 13, 13, pal.bright);
+        g.box(6, 13, 6, 10, 14, 10, pal.rim);
+        g.clearBox(7, 13, 7, 9, 13, 9);
+        // Floating companion pollen motes
+        g.box(2, 6, 3, 3, 7, 4, pal.warm);
+        g.box(13, 8, 12, 14, 9, 13, pal.bright);
+      },
     }),
   ]),
 
@@ -59,16 +130,32 @@ const PROTOTYPE_BLUEPRINTS = Object.freeze({
     Object.freeze({
       layerId: 'maple_blade',
       emissive: false,
-      boxes: Object.freeze([
-        Object.freeze([0, -3, 0, 1, 2, 1, 'secondary']),
-        Object.freeze([-1, -1, 0, 3, 2, 1, 'primary']),
-        Object.freeze([0, 1, 0, 1, 3, 1, 'primary']),
-        Object.freeze([-2, 1, 0, 2, 1, 1, 'primary']),
-        Object.freeze([1, 1, 0, 2, 1, 1, 'secondary']),
-        Object.freeze([-3, -1, 0, 2, 1, 1, 'secondary']),
-        Object.freeze([2, -1, 0, 2, 1, 1, 'primary']),
-        Object.freeze([0, 0, 1, 1, 2, 1, 'secondary']),
-      ]),
+      primitiveCount: 16,
+      dims: [19, 18, 13],
+      sculpt(g, pal) {
+        // Curled 5-lobed crimson-amber maple leaf with raised midrib veins & petiole
+        g.box(9, 1, 6, 9, 4, 7, pal.deep);
+        g.box(7, 4, 5, 11, 8, 7, pal.primary);
+        // Central palmate spear lobe
+        g.box(8, 8, 5, 10, 13, 7, pal.primary);
+        g.box(9, 13, 6, 9, 16, 7, pal.bright);
+        // Upper-left & upper-right serrated lobes
+        g.box(3, 9, 5, 7, 12, 7, pal.mid);
+        g.box(2, 11, 6, 4, 14, 7, pal.secondary);
+        g.box(11, 9, 5, 15, 12, 7, pal.mid);
+        g.box(14, 11, 6, 16, 14, 7, pal.secondary);
+        // Lower basal lobes curled in Z for aerodynamic tumble
+        g.box(4, 5, 6, 6, 7, 8, pal.warm);
+        g.box(2, 6, 7, 4, 8, 9, pal.secondary);
+        g.box(12, 5, 6, 14, 7, 8, pal.warm);
+        g.box(14, 6, 7, 16, 8, 9, pal.secondary);
+        // Raised golden midrib vein relief
+        g.box(9, 5, 7, 9, 12, 8, pal.bright);
+        g.box(6, 8, 7, 12, 9, 8, pal.warm);
+        // Trailing smaller amber leaf fragment
+        g.box(13, 2, 3, 16, 4, 5, pal.secondary);
+        g.box(15, 3, 2, 17, 5, 4, pal.rim);
+      },
     }),
   ]),
 
@@ -76,13 +163,30 @@ const PROTOTYPE_BLUEPRINTS = Object.freeze({
     Object.freeze({
       layerId: 'rain_streak_prism',
       emissive: false,
-      boxes: Object.freeze([
-        Object.freeze([-1, -4, 0, 1, 2, 1, 'primary']),
-        Object.freeze([0, -2, 0, 1, 3, 1, 'primary']),
-        Object.freeze([1, 1, 0, 1, 3, 1, 'secondary']),
-        Object.freeze([2, 4, 0, 1, 2, 1, 'secondary']),
-        Object.freeze([-1, 1, 1, 1, 2, 1, 'secondary']),
-      ]),
+      primitiveCount: 15,
+      dims: [16, 20, 14],
+      sculpt(g, pal) {
+        // Multi-strand 3D slanted monsoon rain-streak volley with teardrop heads & fine wake filaments
+        // Primary central rain streak
+        g.box(5, 1, 6, 7, 4, 8, pal.bright);
+        g.box(6, 4, 6, 7, 8, 7, pal.secondary);
+        g.box(7, 8, 6, 8, 13, 7, pal.mid);
+        g.box(8, 13, 6, 9, 17, 7, pal.primary);
+        g.box(9, 17, 6, 9, 19, 6, pal.deep);
+        // Secondary forward rain streak
+        g.box(2, 4, 9, 3, 7, 11, pal.rim);
+        g.box(3, 7, 9, 4, 12, 10, pal.secondary);
+        g.box(4, 12, 9, 5, 16, 10, pal.primary);
+        // Tertiary rear rain streak
+        g.box(10, 2, 3, 12, 5, 5, pal.bright);
+        g.box(11, 5, 3, 12, 10, 4, pal.mid);
+        g.box(12, 10, 3, 13, 15, 4, pal.primary);
+        // Splash micro-beads
+        g.box(4, 1, 8, 5, 2, 9, pal.rim);
+        g.box(13, 6, 8, 14, 10, 9, pal.secondary);
+        g.box(14, 10, 8, 14, 13, 9, pal.deep);
+        g.box(2, 11, 4, 3, 15, 5, pal.mid);
+      },
     }),
   ]),
 
@@ -90,24 +194,37 @@ const PROTOTYPE_BLUEPRINTS = Object.freeze({
     Object.freeze({
       layerId: 'hailstone_core',
       emissive: false,
-      boxes: Object.freeze([
-        Object.freeze([-1, -1, -1, 2, 2, 2, 'primary']),
-        Object.freeze([-1, 1, 0, 2, 1, 1, 'secondary']),
-        Object.freeze([0, -2, -1, 1, 1, 2, 'primary']),
-        Object.freeze([1, -1, 0, 1, 2, 1, 'secondary']),
-        Object.freeze([-2, 0, -1, 1, 1, 2, 'secondary']),
-        Object.freeze([0, 0, 1, 1, 1, 1, 'primary']),
-      ]),
+      primitiveCount: 11,
+      dims: [16, 16, 16],
+      sculpt(g, pal) {
+        // Faceted layered ice-rime hailstone cluster
+        g.ellipsoid(8, 7, 8, 4.2, 4.2, 4.2, (x, y) => (y > 8 ? pal.bright : y < 5 ? pal.deep : pal.primary));
+        g.box(6, 10, 6, 10, 12, 10, pal.rim);
+        g.box(4, 6, 6, 6, 9, 10, pal.secondary);
+        g.box(10, 5, 6, 12, 8, 10, pal.mid);
+        g.box(6, 5, 11, 10, 9, 13, pal.bright);
+        g.box(7, 2, 7, 9, 4, 9, pal.deep);
+        // Secondary satellite hailstone shard
+        g.box(2, 10, 3, 5, 13, 6, pal.secondary);
+        g.box(3, 12, 4, 4, 14, 5, pal.rim);
+      },
     }),
     Object.freeze({
       layerId: 'tempest_rain_wake',
       emissive: false,
-      boxes: Object.freeze([
-        Object.freeze([0, 2, 0, 1, 3, 1, 'secondary']),
-        Object.freeze([1, 4, 0, 1, 3, 1, 'secondary']),
-        Object.freeze([-2, 2, 1, 1, 2, 1, 'primary']),
-        Object.freeze([2, 1, -1, 1, 2, 1, 'primary']),
-      ]),
+      primitiveCount: 9,
+      dims: [16, 18, 14],
+      sculpt(g, pal) {
+        g.box(6, 3, 6, 7, 8, 7, pal.bright);
+        g.box(7, 8, 6, 8, 13, 7, pal.secondary);
+        g.box(8, 13, 6, 9, 17, 7, pal.primary);
+        g.box(2, 5, 9, 3, 10, 10, pal.secondary);
+        g.box(3, 10, 9, 4, 15, 10, pal.deep);
+        g.box(11, 2, 4, 12, 7, 5, pal.rim);
+        g.box(12, 7, 4, 13, 13, 5, pal.mid);
+        g.box(10, 11, 10, 11, 16, 11, pal.primary);
+        g.box(4, 1, 3, 5, 5, 4, pal.bright);
+      },
     }),
   ]),
 
@@ -115,14 +232,21 @@ const PROTOTYPE_BLUEPRINTS = Object.freeze({
     Object.freeze({
       layerId: 'mist_spray_cluster',
       emissive: false,
-      boxes: Object.freeze([
-        Object.freeze([-1, 0, -1, 3, 1, 2, 'primary']),
-        Object.freeze([0, 1, 0, 2, 1, 1, 'secondary']),
-        Object.freeze([-2, 0, 0, 1, 1, 2, 'secondary']),
-        Object.freeze([0, -1, -1, 2, 1, 1, 'primary']),
-        Object.freeze([2, 1, 1, 1, 1, 1, 'secondary']),
-        Object.freeze([-2, -1, -1, 1, 1, 1, 'secondary']),
-      ]),
+      primitiveCount: 14,
+      dims: [18, 14, 16],
+      sculpt(g, pal) {
+        // Billowing breaking-surf foam & fine brine-mist droplet clouds
+        g.ellipsoid(8, 6, 8, 4.8, 2.8, 3.6, (x, y) => (y >= 7 ? pal.bright : pal.primary));
+        g.ellipsoid(12, 8, 7, 3.2, 2.4, 2.8, pal.secondary);
+        g.ellipsoid(5, 7, 10, 2.8, 2.2, 2.6, pal.mid);
+        g.clearBox(7, 5, 7, 9, 6, 9);
+        g.box(6, 8, 6, 11, 10, 9, pal.rim);
+        g.box(2, 4, 4, 5, 6, 7, pal.secondary);
+        g.box(13, 4, 10, 16, 6, 13, pal.bright);
+        g.box(9, 10, 11, 12, 12, 13, pal.rim);
+        g.box(3, 10, 5, 5, 11, 7, pal.secondary);
+        g.box(7, 2, 5, 11, 4, 8, pal.deep);
+      },
     }),
   ]),
 
@@ -130,18 +254,31 @@ const PROTOTYPE_BLUEPRINTS = Object.freeze({
     Object.freeze({
       layerId: 'snow_star_dendrite',
       emissive: false,
-      boxes: Object.freeze([
-        Object.freeze([0, 0, 0, 1, 1, 1, 'secondary']),
-        Object.freeze([1, 0, 0, 2, 1, 1, 'primary']),
-        Object.freeze([-2, 0, 0, 2, 1, 1, 'primary']),
-        Object.freeze([0, 1, 0, 1, 2, 1, 'primary']),
-        Object.freeze([0, -2, 0, 1, 2, 1, 'primary']),
-        Object.freeze([1, 1, 0, 1, 1, 1, 'secondary']),
-        Object.freeze([-1, 1, 0, 1, 1, 1, 'secondary']),
-        Object.freeze([1, -1, 0, 1, 1, 1, 'secondary']),
-        Object.freeze([0, 0, 1, 1, 1, 1, 'secondary']),
-        Object.freeze([0, 0, -1, 1, 1, 1, 'secondary']),
-      ]),
+      primitiveCount: 16,
+      dims: [19, 19, 13],
+      sculpt(g, pal) {
+        // 3D branched dendritic snow crystal with axial cross-arms, diagonal fern barbs & central prism hub
+        g.box(8, 8, 5, 10, 10, 7, pal.rim);
+        g.box(9, 9, 3, 9, 9, 9, pal.bright);
+        // Horizontal & vertical main crystal arms
+        g.box(2, 9, 6, 16, 9, 6, pal.primary);
+        g.box(9, 2, 6, 9, 16, 6, pal.primary);
+        g.box(3, 8, 6, 15, 10, 6, pal.secondary);
+        g.box(8, 3, 6, 10, 15, 6, pal.secondary);
+        // Diagonal crystal branches & dendrite side-barbs
+        g.box(5, 5, 6, 7, 7, 6, pal.mid);
+        g.box(11, 11, 6, 13, 13, 6, pal.mid);
+        g.box(5, 11, 6, 7, 13, 6, pal.mid);
+        g.box(11, 5, 6, 13, 7, 6, pal.mid);
+        // Outer fern-tip facets + Z-depth crystal vanes
+        g.box(4, 7, 5, 5, 11, 7, pal.bright);
+        g.box(13, 7, 5, 14, 11, 7, pal.bright);
+        g.box(7, 4, 5, 11, 5, 7, pal.bright);
+        g.box(7, 13, 5, 11, 14, 7, pal.bright);
+        g.box(8, 8, 4, 10, 10, 8, pal.rim);
+        g.clearBox(9, 9, 5, 9, 9, 7);
+        g.set(9, 9, 6, pal.deep);
+      },
     }),
   ]),
 
@@ -149,25 +286,39 @@ const PROTOTYPE_BLUEPRINTS = Object.freeze({
     Object.freeze({
       layerId: 'ice_prism_cross',
       emissive: false,
-      boxes: Object.freeze([
-        Object.freeze([0, 0, 0, 1, 1, 1, 'secondary']),
-        Object.freeze([1, 0, 0, 2, 1, 1, 'primary']),
-        Object.freeze([-2, 0, 0, 2, 1, 1, 'primary']),
-        Object.freeze([0, 1, 0, 1, 2, 1, 'primary']),
-        Object.freeze([0, -2, 0, 1, 2, 1, 'primary']),
-        Object.freeze([0, 0, 1, 1, 1, 1, 'secondary']),
-        Object.freeze([0, 0, -1, 1, 1, 1, 'secondary']),
-      ]),
+      primitiveCount: 11,
+      dims: [17, 17, 15],
+      sculpt(g, pal) {
+        // Hexagonal plate-and-column glacier ice prism cluster
+        g.box(7, 7, 6, 9, 9, 8, pal.rim);
+        g.box(2, 8, 7, 14, 8, 7, pal.primary);
+        g.box(8, 2, 7, 8, 14, 7, pal.primary);
+        g.box(8, 8, 2, 8, 8, 12, pal.primary);
+        g.box(5, 6, 6, 11, 10, 8, pal.mid);
+        g.box(6, 5, 6, 10, 11, 8, pal.bright);
+        g.clearBox(7, 7, 7, 9, 9, 7);
+        g.box(4, 4, 7, 5, 5, 8, pal.rim);
+        g.box(11, 11, 6, 12, 12, 7, pal.rim);
+        g.box(4, 11, 6, 5, 12, 7, pal.deep);
+        g.box(11, 4, 7, 12, 5, 8, pal.deep);
+      },
     }),
     Object.freeze({
       layerId: 'halo_refraction_glints',
       emissive: true,
-      boxes: Object.freeze([
-        Object.freeze([2, 2, 1, 1, 1, 1, 'secondary']),
-        Object.freeze([-2, 2, -1, 1, 1, 1, 'secondary']),
-        Object.freeze([2, -2, -1, 1, 1, 1, 'primary']),
-        Object.freeze([-2, -2, 1, 1, 1, 1, 'primary']),
-      ]),
+      primitiveCount: 8,
+      dims: [17, 17, 15],
+      sculpt(g, pal) {
+        // Four golden sun-halo parhelia refraction diamond glints
+        g.box(2, 12, 9, 4, 14, 11, pal.secondary);
+        g.box(3, 11, 10, 3, 15, 10, pal.bright);
+        g.box(12, 12, 3, 14, 14, 5, pal.secondary);
+        g.box(13, 11, 4, 13, 15, 4, pal.bright);
+        g.box(12, 2, 9, 14, 4, 11, pal.warm);
+        g.box(2, 2, 3, 4, 4, 5, pal.warm);
+        g.box(7, 13, 6, 9, 15, 8, pal.rim);
+        g.box(7, 1, 6, 9, 3, 8, pal.primary);
+      },
     }),
   ]),
 
@@ -175,22 +326,38 @@ const PROTOTYPE_BLUEPRINTS = Object.freeze({
     Object.freeze({
       layerId: 'basalt_ash_flake',
       emissive: false,
-      boxes: Object.freeze([
-        Object.freeze([-1, 0, -1, 3, 1, 2, 'primary']),
-        Object.freeze([-1, 1, 0, 2, 1, 1, 'primary']),
-        Object.freeze([0, -1, -1, 2, 1, 1, 'secondary']),
-        Object.freeze([2, 0, 0, 1, 1, 1, 'secondary']),
-        Object.freeze([-2, -1, 1, 1, 1, 1, 'secondary']),
-      ]),
+      primitiveCount: 11,
+      dims: [17, 15, 15],
+      sculpt(g, pal) {
+        // Jagged vesicular basalt pumice & charred volcanic soot flakes
+        g.box(5, 5, 5, 12, 8, 10, pal.primary);
+        g.box(4, 7, 6, 9, 10, 9, pal.deep);
+        g.box(8, 3, 4, 13, 6, 8, pal.deep);
+        g.box(3, 4, 7, 6, 7, 11, pal.mid);
+        g.box(11, 7, 7, 14, 10, 11, pal.primary);
+        // Carve vesicular pumice pores
+        g.clearBox(7, 7, 5, 8, 8, 6);
+        g.clearBox(10, 5, 9, 11, 6, 10);
+        // Companion soot flake
+        g.box(2, 10, 3, 5, 12, 6, pal.deep);
+        g.box(12, 2, 10, 15, 4, 12, pal.mid);
+      },
     }),
     Object.freeze({
       layerId: 'cinder_ember_core',
       emissive: true,
-      boxes: Object.freeze([
-        Object.freeze([0, 0, 1, 1, 1, 1, 'secondary']),
-        Object.freeze([1, 2, 0, 1, 1, 1, 'secondary']),
-        Object.freeze([-1, -2, 0, 1, 1, 1, 'primary']),
-      ]),
+      primitiveCount: 7,
+      dims: [17, 15, 15],
+      sculpt(g, pal) {
+        // Glowing molten orange-gold ember fissures & drifting sparks
+        g.box(7, 6, 8, 10, 9, 11, pal.secondary);
+        g.box(8, 7, 9, 9, 8, 12, pal.bright);
+        g.box(10, 10, 6, 12, 12, 8, pal.secondary);
+        g.box(11, 11, 7, 12, 13, 8, pal.rim);
+        g.box(4, 2, 5, 6, 4, 7, pal.warm);
+        g.box(13, 5, 3, 15, 7, 5, pal.bright);
+        g.box(2, 7, 11, 4, 9, 12, pal.secondary);
+      },
     }),
   ]),
 
@@ -198,15 +365,24 @@ const PROTOTYPE_BLUEPRINTS = Object.freeze({
     Object.freeze({
       layerId: 'ochre_grit_cluster',
       emissive: false,
-      boxes: Object.freeze([
-        Object.freeze([-1, 0, 0, 2, 1, 2, 'primary']),
-        Object.freeze([0, 1, 0, 1, 1, 1, 'secondary']),
-        Object.freeze([1, 0, -1, 2, 1, 1, 'primary']),
-        Object.freeze([-2, 1, 1, 1, 1, 1, 'secondary']),
-        Object.freeze([2, -1, 1, 1, 1, 1, 'primary']),
-        Object.freeze([-2, -1, -1, 1, 1, 1, 'secondary']),
-        Object.freeze([0, -2, 0, 1, 1, 1, 'primary']),
-      ]),
+      primitiveCount: 15,
+      dims: [18, 14, 16],
+      sculpt(g, pal) {
+        // Wind-sheared angular ochre sandstone grit & swirling desert dust strata
+        g.box(5, 5, 6, 12, 8, 10, pal.primary);
+        g.box(7, 7, 5, 14, 9, 8, pal.secondary);
+        g.box(3, 4, 8, 8, 6, 11, pal.deep);
+        g.box(9, 3, 6, 13, 5, 9, pal.warm);
+        g.box(6, 9, 7, 10, 11, 9, pal.bright);
+        // Wind-driven grit shards
+        g.box(1, 8, 4, 4, 10, 6, pal.secondary);
+        g.box(2, 9, 3, 5, 11, 5, pal.rim);
+        g.box(13, 5, 10, 16, 7, 13, pal.primary);
+        g.box(14, 4, 11, 16, 6, 14, pal.deep);
+        g.box(4, 2, 4, 7, 4, 6, pal.mid);
+        g.box(11, 10, 10, 14, 12, 12, pal.bright);
+        g.box(2, 5, 12, 4, 7, 14, pal.warm);
+      },
     }),
   ]),
 
@@ -214,24 +390,37 @@ const PROTOTYPE_BLUEPRINTS = Object.freeze({
     Object.freeze({
       layerId: 'aurora_spore_crown',
       emissive: false,
-      boxes: Object.freeze([
-        Object.freeze([-1, 1, -1, 3, 1, 3, 'primary']),
-        Object.freeze([0, 2, 0, 1, 1, 1, 'secondary']),
-        Object.freeze([2, 0, 0, 1, 1, 1, 'primary']),
-        Object.freeze([-2, 0, 0, 1, 1, 1, 'primary']),
-        Object.freeze([0, 0, 2, 1, 1, 1, 'secondary']),
-        Object.freeze([0, 0, -2, 1, 1, 1, 'secondary']),
-      ]),
+      primitiveCount: 11,
+      dims: [17, 18, 17],
+      sculpt(g, pal) {
+        // Levitating astral mana spore bell-crown with four radial crystal vanes
+        g.box(6, 10, 6, 10, 13, 10, pal.primary);
+        g.box(7, 13, 7, 9, 15, 9, pal.bright);
+        g.box(8, 15, 8, 8, 16, 8, pal.rim);
+        g.box(3, 9, 7, 6, 11, 9, pal.mid);
+        g.box(10, 9, 7, 13, 11, 9, pal.mid);
+        g.box(7, 9, 3, 9, 11, 6, pal.secondary);
+        g.box(7, 9, 10, 9, 11, 13, pal.secondary);
+        g.box(5, 8, 5, 6, 10, 6, pal.deep);
+        g.box(10, 8, 10, 11, 10, 11, pal.deep);
+      },
     }),
     Object.freeze({
       layerId: 'aurora_luminous_filaments',
       emissive: true,
-      boxes: Object.freeze([
-        Object.freeze([0, -1, 0, 1, 2, 1, 'secondary']),
-        Object.freeze([0, -3, 0, 1, 2, 1, 'primary']),
-        Object.freeze([2, 2, 1, 1, 1, 1, 'secondary']),
-        Object.freeze([-2, -2, -1, 1, 1, 1, 'primary']),
-      ]),
+      primitiveCount: 8,
+      dims: [17, 18, 17],
+      sculpt(g, pal) {
+        // Ascending bioluminescent cyan-indigo mana tail filaments & halo sparks
+        g.box(8, 5, 8, 9, 10, 9, pal.secondary);
+        g.box(7, 2, 8, 8, 6, 9, pal.primary);
+        g.box(6, 8, 10, 7, 10, 11, pal.bright);
+        g.box(10, 7, 6, 11, 10, 7, pal.bright);
+        g.box(12, 13, 11, 14, 15, 13, pal.rim);
+        g.box(3, 4, 4, 5, 6, 6, pal.secondary);
+        g.box(12, 3, 5, 13, 6, 6, pal.primary);
+        g.box(4, 13, 11, 5, 15, 12, pal.bright);
+      },
     }),
   ]),
 
@@ -239,23 +428,34 @@ const PROTOTYPE_BLUEPRINTS = Object.freeze({
     Object.freeze({
       layerId: 'crimson_miasma_shroud',
       emissive: false,
-      boxes: Object.freeze([
-        Object.freeze([-2, 0, -1, 4, 1, 2, 'primary']),
-        Object.freeze([-1, 1, 0, 3, 1, 1, 'secondary']),
-        Object.freeze([0, -1, -1, 3, 1, 1, 'primary']),
-        Object.freeze([2, 0, 0, 2, 1, 1, 'secondary']),
-        Object.freeze([-3, -1, 0, 1, 1, 2, 'primary']),
-        Object.freeze([-1, 0, 1, 2, 1, 1, 'secondary']),
-      ]),
+      primitiveCount: 11,
+      dims: [19, 14, 15],
+      sculpt(g, pal) {
+        // Sinuous creeping crimson-ash miasma tendril shroud
+        g.box(4, 6, 5, 12, 8, 9, pal.primary);
+        g.box(6, 8, 6, 14, 10, 8, pal.mid);
+        g.box(8, 4, 4, 15, 6, 7, pal.deep);
+        g.box(12, 6, 7, 17, 8, 10, pal.secondary);
+        g.box(1, 4, 7, 5, 7, 10, pal.deep);
+        g.box(3, 8, 8, 7, 10, 11, pal.primary);
+        g.box(10, 9, 8, 13, 11, 10, pal.warm);
+        g.clearBox(7, 6, 5, 8, 7, 6);
+      },
     }),
     Object.freeze({
       layerId: 'crimson_blight_spores',
       emissive: true,
-      boxes: Object.freeze([
-        Object.freeze([0, 1, 1, 1, 1, 1, 'secondary']),
-        Object.freeze([-2, 0, -2, 1, 1, 1, 'primary']),
-        Object.freeze([2, -1, 1, 1, 1, 1, 'secondary']),
-      ]),
+      primitiveCount: 7,
+      dims: [19, 14, 15],
+      sculpt(g, pal) {
+        // Pulsing crimson blight spore nuclei embedded in the miasma
+        g.box(7, 8, 9, 9, 10, 11, pal.secondary);
+        g.box(8, 9, 10, 9, 11, 11, pal.bright);
+        g.box(3, 6, 3, 5, 8, 5, pal.warm);
+        g.box(13, 4, 9, 15, 6, 11, pal.secondary);
+        g.box(14, 9, 4, 16, 11, 6, pal.rim);
+        g.box(5, 2, 8, 7, 4, 10, pal.primary);
+      },
     }),
   ]),
 
@@ -263,25 +463,37 @@ const PROTOTYPE_BLUEPRINTS = Object.freeze({
     Object.freeze({
       layerId: 'fungal_spore_umbrella',
       emissive: false,
-      boxes: Object.freeze([
-        Object.freeze([-1, 1, -1, 3, 1, 3, 'primary']),
-        Object.freeze([0, 2, 0, 1, 1, 1, 'secondary']),
-        Object.freeze([2, 0, -1, 1, 1, 2, 'primary']),
-        Object.freeze([-2, 0, 0, 1, 1, 2, 'primary']),
-        Object.freeze([-1, 0, 2, 2, 1, 1, 'secondary']),
-        Object.freeze([0, 0, -2, 2, 1, 1, 'secondary']),
-        Object.freeze([0, 0, 0, 1, 1, 1, 'primary']),
-      ]),
+      primitiveCount: 12,
+      dims: [17, 18, 17],
+      sculpt(g, pal) {
+        // Ribbed subterranean giant-mushroom spore umbrella cap with dark gill underside
+        g.box(5, 10, 5, 11, 12, 11, pal.primary);
+        g.box(6, 12, 6, 10, 14, 10, pal.mid);
+        g.box(7, 14, 7, 9, 15, 9, pal.bright);
+        // Scalloped umbrella skirt & gill ribs
+        g.box(4, 9, 6, 5, 11, 10, pal.secondary);
+        g.box(11, 9, 6, 12, 11, 10, pal.secondary);
+        g.box(6, 9, 4, 10, 11, 5, pal.secondary);
+        g.box(6, 9, 11, 10, 11, 12, pal.secondary);
+        g.box(6, 9, 6, 10, 10, 10, pal.deep);
+        g.box(8, 8, 8, 8, 10, 8, pal.primary);
+      },
     }),
     Object.freeze({
       layerId: 'biolum_hyphae_motes',
       emissive: true,
-      boxes: Object.freeze([
-        Object.freeze([0, -2, 0, 1, 2, 1, 'secondary']),
-        Object.freeze([1, -2, 1, 1, 1, 1, 'primary']),
-        Object.freeze([-2, 2, 1, 1, 1, 1, 'secondary']),
-        Object.freeze([2, 2, -1, 1, 1, 1, 'primary']),
-      ]),
+      primitiveCount: 8,
+      dims: [17, 18, 17],
+      sculpt(g, pal) {
+        // Trailing cyan-emerald bioluminescent hyphae stipe & floating spore motes
+        g.box(8, 4, 8, 9, 9, 9, pal.secondary);
+        g.box(7, 2, 7, 8, 5, 8, pal.primary);
+        g.box(9, 3, 10, 11, 5, 11, pal.bright);
+        g.box(3, 12, 10, 5, 14, 12, pal.rim);
+        g.box(12, 12, 4, 14, 14, 6, pal.bright);
+        g.box(4, 6, 4, 6, 8, 6, pal.secondary);
+        g.box(11, 6, 11, 13, 8, 13, pal.warm);
+      },
     }),
   ]),
 });
@@ -306,71 +518,93 @@ function hexToRgb01(hexValue) {
 }
 
 /**
- * Greedy 2D slice quad mesher over a stepped 3D micro-voxel box list.
- * Produces indexed position, normal, and vertex-color buffers with outward right-handed normals.
+ * V2 Baked-AO Greedy Micro-Voxel Layer Geometry Builder powered by `VoxelCraftGrid`.
+ * Produces indexed position, normal, and AO-modulated vertex-color buffers with outward right-handed normals.
  */
 export function buildGreedyMicroVoxelLayerGeometry({
   geometryName,
-  boxes,
+  layer,
+  boxes = null,
   voxelSizeMeters = WEATHER_VOXEL_SIZE_METERS,
   primaryHex = 0xdfb8be,
   secondaryHex = 0xece0df,
   stretchY = 1.0,
 }) {
-  let minX = Infinity;
-  let minY = Infinity;
-  let minZ = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  let maxZ = -Infinity;
+  const pal = makePalette(primaryHex, secondaryHex);
+  let grid;
+  let steppedBoxCount = 8;
 
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [x0, y0, z0, w, h, d] = boxes[i];
-    if (x0 < minX) minX = x0;
-    if (y0 < minY) minY = y0;
-    if (z0 < minZ) minZ = z0;
-    if (x0 + w > maxX) maxX = x0 + w;
-    if (y0 + h > maxY) maxY = y0 + h;
-    if (z0 + d > maxZ) maxZ = z0 + d;
+  if (layer && typeof layer.sculpt === 'function') {
+    const [dx, dy, dz] = layer.dims || [18, 18, 16];
+    grid = new VoxelCraftGrid(dx, dy, dz, {
+      voxelSizeMeters,
+      materialKeys: [layer.emissive ? 'weather_emissive_glow' : SHARED_WEATHER_PARTICLE_MATERIAL_KEY],
+    });
+    layer.sculpt(grid, pal);
+    steppedBoxCount = layer.primitiveCount || 10;
+  } else if (Array.isArray(boxes) && boxes.length > 0) {
+    let minX = Infinity;
+    let minY = Infinity;
+    let minZ = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    let maxZ = -Infinity;
+    for (let i = 0; i < boxes.length; i += 1) {
+      const [x0, y0, z0, w, h, d] = boxes[i];
+      if (x0 < minX) minX = x0;
+      if (y0 < minY) minY = y0;
+      if (z0 < minZ) minZ = z0;
+      if (x0 + w > maxX) maxX = x0 + w;
+      if (y0 + h > maxY) maxY = y0 + h;
+      if (z0 + d > maxZ) maxZ = z0 + d;
+    }
+    grid = new VoxelCraftGrid(maxX - minX + 2, maxY - minY + 2, maxZ - minZ + 2, {
+      voxelSizeMeters,
+      materialKeys: [SHARED_WEATHER_PARTICLE_MATERIAL_KEY],
+    });
+    for (let i = 0; i < boxes.length; i += 1) {
+      const [x0, y0, z0, w, h, d, role] = boxes[i];
+      const col = role === 'secondary' ? pal.secondary : pal.primary;
+      grid.box(
+        x0 - minX + 1,
+        y0 - minY + 1,
+        z0 - minZ + 1,
+        x0 - minX + w,
+        y0 - minY + h,
+        z0 - minZ + d,
+        col
+      );
+    }
+    steppedBoxCount = boxes.length;
+  } else {
+    grid = new VoxelCraftGrid(8, 8, 8, {
+      voxelSizeMeters,
+      materialKeys: [SHARED_WEATHER_PARTICLE_MATERIAL_KEY],
+    });
+    grid.box(2, 2, 2, 5, 5, 5, pal.primary);
   }
 
-  const dimX = maxX - minX;
-  const dimY = maxY - minY;
-  const dimZ = maxZ - minZ;
-  const grid = new Uint8Array(dimX * dimY * dimZ);
+  const meshed = grid.meshWithBakedAO({
+    aoStrength: 0.94,
+    heightGroundShade: 0.14,
+    pivotOrigin: 'center',
+  });
 
-  const cellIndex = (gx, gy, gz) => (gx * dimY + gy) * dimZ + gz;
-  const getCell = (gx, gy, gz) => {
-    if (gx < 0 || gx >= dimX || gy < 0 || gy >= dimY || gz < 0 || gz >= dimZ) {
-      return 0;
-    }
-    return grid[cellIndex(gx, gy, gz)];
+  const buf = meshed.buffers[0] || {
+    positions: new Float32Array(0),
+    normals: new Float32Array(0),
+    colors: new Float32Array(0),
+    indices: new Uint16Array(0),
+    vertexCount: 0,
+    quadCount: 0,
+    triangleCount: 0,
   };
 
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [x0, y0, z0, w, h, d, role] = boxes[i];
-    const code = role === 'secondary' ? 2 : 1;
-    for (let dx = 0; dx < w; dx += 1) {
-      for (let dy = 0; dy < h; dy += 1) {
-        for (let dz = 0; dz < d; dz += 1) {
-          grid[cellIndex(x0 - minX + dx, y0 - minY + dy, z0 - minZ + dz)] = code;
-        }
-      }
-    }
-  }
-
-  const primaryRgb = hexToRgb01(primaryHex);
-  const secondaryRgb = hexToRgb01(secondaryHex);
-
-  const positions = [];
-  const normals = [];
-  const colors = [];
-  const indices = [];
-  let quadCount = 0;
-
-  const sy = voxelSizeMeters * Math.max(1.0, Number(stretchY || 1.0));
-  const sx = voxelSizeMeters;
-  const sz = voxelSizeMeters;
+  const yStretch = Math.max(1.0, Number(stretchY || 1.0));
+  const posArray = buf.positions;
+  const normArray = buf.normals;
+  const colArray = buf.colors;
+  const idxArray = buf.indices;
 
   let boundMinX = Infinity;
   let boundMinY = Infinity;
@@ -379,241 +613,23 @@ export function buildGreedyMicroVoxelLayerGeometry({
   let boundMaxY = -Infinity;
   let boundMaxZ = -Infinity;
 
-  function emitQuad(corners, nx, ny, nz, roleCode) {
-    const baseVertex = positions.length / 3;
-    const rgb = roleCode === 2 ? secondaryRgb : primaryRgb;
-    for (let c = 0; c < 4; c += 1) {
-      const vx = corners[c][0] * sx;
-      const vy = corners[c][1] * sy;
-      const vz = corners[c][2] * sz;
-      positions.push(vx, vy, vz);
-      normals.push(nx, ny, nz);
-      colors.push(rgb[0], rgb[1], rgb[2]);
-      if (vx < boundMinX) boundMinX = vx;
-      if (vy < boundMinY) boundMinY = vy;
-      if (vz < boundMinZ) boundMinZ = vz;
-      if (vx > boundMaxX) boundMaxX = vx;
-      if (vy > boundMaxY) boundMaxY = vy;
-      if (vz > boundMaxZ) boundMaxZ = vz;
-    }
-    indices.push(
-      baseVertex,
-      baseVertex + 1,
-      baseVertex + 2,
-      baseVertex,
-      baseVertex + 2,
-      baseVertex + 3
-    );
-    quadCount += 1;
+  for (let i = 0; i + 2 < posArray.length; i += 3) {
+    posArray[i + 1] *= yStretch;
+    const vx = posArray[i];
+    const vy = posArray[i + 1];
+    const vz = posArray[i + 2];
+    if (vx < boundMinX) boundMinX = vx;
+    if (vy < boundMinY) boundMinY = vy;
+    if (vz < boundMinZ) boundMinZ = vz;
+    if (vx > boundMaxX) boundMaxX = vx;
+    if (vy > boundMaxY) boundMaxY = vy;
+    if (vz > boundMaxZ) boundMaxZ = vz;
   }
 
-  function greedyMerge2D(mask, uSize, vSize, emitRect) {
-    for (let v = 0; v < vSize; v += 1) {
-      for (let u = 0; u < uSize; u += 1) {
-        const role = mask[v * uSize + u];
-        if (role === 0) continue;
+  enforceOutwardRightHandedWinding(posArray, normArray, idxArray);
 
-        let rw = 1;
-        while (u + rw < uSize && mask[v * uSize + u + rw] === role) {
-          rw += 1;
-        }
-
-        let rh = 1;
-        let canGrow = true;
-        while (v + rh < vSize && canGrow) {
-          for (let k = 0; k < rw; k += 1) {
-            if (mask[(v + rh) * uSize + u + k] !== role) {
-              canGrow = false;
-              break;
-            }
-          }
-          if (canGrow) rh += 1;
-        }
-
-        for (let dv = 0; dv < rh; dv += 1) {
-          for (let du = 0; du < rw; du += 1) {
-            mask[(v + dv) * uSize + u + du] = 0;
-          }
-        }
-
-        emitRect(u, v, rw, rh, role);
-      }
-    }
-  }
-
-  // +Z and -Z faces (u = x, v = y)
-  {
-    const maskPosZ = new Uint8Array(dimX * dimY);
-    const maskNegZ = new Uint8Array(dimX * dimY);
-    for (let gz = 0; gz < dimZ; gz += 1) {
-      maskPosZ.fill(0);
-      maskNegZ.fill(0);
-      for (let gy = 0; gy < dimY; gy += 1) {
-        for (let gx = 0; gx < dimX; gx += 1) {
-          const c = getCell(gx, gy, gz);
-          if (c === 0) continue;
-          if (getCell(gx, gy, gz + 1) === 0) maskPosZ[gy * dimX + gx] = c;
-          if (getCell(gx, gy, gz - 1) === 0) maskNegZ[gy * dimX + gx] = c;
-        }
-      }
-      const zFront = minZ + gz + 1;
-      const zBack = minZ + gz;
-      greedyMerge2D(maskPosZ, dimX, dimY, (u, v, rw, rh, role) => {
-        const x0 = minX + u;
-        const x1 = x0 + rw;
-        const y0 = minY + v;
-        const y1 = y0 + rh;
-        emitQuad(
-          [
-            [x0, y0, zFront],
-            [x1, y0, zFront],
-            [x1, y1, zFront],
-            [x0, y1, zFront],
-          ],
-          0,
-          0,
-          1,
-          role
-        );
-      });
-      greedyMerge2D(maskNegZ, dimX, dimY, (u, v, rw, rh, role) => {
-        const x0 = minX + u;
-        const x1 = x0 + rw;
-        const y0 = minY + v;
-        const y1 = y0 + rh;
-        emitQuad(
-          [
-            [x1, y0, zBack],
-            [x0, y0, zBack],
-            [x0, y1, zBack],
-            [x1, y1, zBack],
-          ],
-          0,
-          0,
-          -1,
-          role
-        );
-      });
-    }
-  }
-
-  // +X and -X faces (u = z, v = y)
-  {
-    const maskPosX = new Uint8Array(dimZ * dimY);
-    const maskNegX = new Uint8Array(dimZ * dimY);
-    for (let gx = 0; gx < dimX; gx += 1) {
-      maskPosX.fill(0);
-      maskNegX.fill(0);
-      for (let gy = 0; gy < dimY; gy += 1) {
-        for (let gz = 0; gz < dimZ; gz += 1) {
-          const c = getCell(gx, gy, gz);
-          if (c === 0) continue;
-          if (getCell(gx + 1, gy, gz) === 0) maskPosX[gy * dimZ + gz] = c;
-          if (getCell(gx - 1, gy, gz) === 0) maskNegX[gy * dimZ + gz] = c;
-        }
-      }
-      const xRight = minX + gx + 1;
-      const xLeft = minX + gx;
-      greedyMerge2D(maskPosX, dimZ, dimY, (u, v, rw, rh, role) => {
-        const z0 = minZ + u;
-        const z1 = z0 + rw;
-        const y0 = minY + v;
-        const y1 = y0 + rh;
-        emitQuad(
-          [
-            [xRight, y0, z1],
-            [xRight, y0, z0],
-            [xRight, y1, z0],
-            [xRight, y1, z1],
-          ],
-          1,
-          0,
-          0,
-          role
-        );
-      });
-      greedyMerge2D(maskNegX, dimZ, dimY, (u, v, rw, rh, role) => {
-        const z0 = minZ + u;
-        const z1 = z0 + rw;
-        const y0 = minY + v;
-        const y1 = y0 + rh;
-        emitQuad(
-          [
-            [xLeft, y0, z0],
-            [xLeft, y0, z1],
-            [xLeft, y1, z1],
-            [xLeft, y1, z0],
-          ],
-          -1,
-          0,
-          0,
-          role
-        );
-      });
-    }
-  }
-
-  // +Y and -Y faces (u = x, v = z)
-  {
-    const maskPosY = new Uint8Array(dimX * dimZ);
-    const maskNegY = new Uint8Array(dimX * dimZ);
-    for (let gy = 0; gy < dimY; gy += 1) {
-      maskPosY.fill(0);
-      maskNegY.fill(0);
-      for (let gz = 0; gz < dimZ; gz += 1) {
-        for (let gx = 0; gx < dimX; gx += 1) {
-          const c = getCell(gx, gy, gz);
-          if (c === 0) continue;
-          if (getCell(gx, gy + 1, gz) === 0) maskPosY[gz * dimX + gx] = c;
-          if (getCell(gx, gy - 1, gz) === 0) maskNegY[gz * dimX + gx] = c;
-        }
-      }
-      const yTop = minY + gy + 1;
-      const yBottom = minY + gy;
-      greedyMerge2D(maskPosY, dimX, dimZ, (u, v, rw, rh, role) => {
-        const x0 = minX + u;
-        const x1 = x0 + rw;
-        const z0 = minZ + v;
-        const z1 = z0 + rh;
-        emitQuad(
-          [
-            [x0, yTop, z1],
-            [x1, yTop, z1],
-            [x1, yTop, z0],
-            [x0, yTop, z0],
-          ],
-          0,
-          1,
-          0,
-          role
-        );
-      });
-      greedyMerge2D(maskNegY, dimX, dimZ, (u, v, rw, rh, role) => {
-        const x0 = minX + u;
-        const x1 = x0 + rw;
-        const z0 = minZ + v;
-        const z1 = z0 + rh;
-        emitQuad(
-          [
-            [x0, yBottom, z0],
-            [x1, yBottom, z0],
-            [x1, yBottom, z1],
-            [x0, yBottom, z1],
-          ],
-          0,
-          -1,
-          0,
-          role
-        );
-      });
-    }
-  }
-
-  const posArray = new Float32Array(positions);
-  const normArray = new Float32Array(normals);
-  const colArray = new Float32Array(colors);
-  const idxArray = new Uint16Array(indices);
-  const vertexCount = posArray.length / 3;
+  const vertexCount = buf.vertexCount;
+  const quadCount = buf.quadCount;
 
   let geometryDisposed = false;
   const geometry = {
@@ -632,11 +648,13 @@ export function buildGreedyMicroVoxelLayerGeometry({
     },
     userData: {
       geometryMode: 'instanced_micro_voxel',
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
       geometryPrimitives: ['greedy_voxel_quads', 'stepped_micro_voxel_boxes'],
-      steppedBoxCount: boxes.length,
+      steppedBoxCount,
       greedyQuadCount: quadCount,
       vertexCount,
-      triangleCount: quadCount * 2,
+      triangleCount: buf.triangleCount,
     },
     get disposed() {
       return geometryDisposed;
@@ -694,7 +712,7 @@ export function sampleDeterministicCurtainField({
     const pz = bounds.min.z + padZ + rz * Math.max(0.1, spanZ - padZ * 2);
 
     const traj = profile.sampleParticleTrajectoryOffset(i + layerSalt * 97, (variantSeed % 17) * 0.35);
-    const s = Math.max(0.5, traj.scaleM / WEATHER_VOXEL_SIZE_METERS);
+    const s = Math.max(0.35, traj.scaleM / (WEATHER_VOXEL_SIZE_METERS * 1.65));
     const rgb = hexToRgb01(traj.colorHex);
 
     positions[i * 3] = px;
@@ -775,8 +793,8 @@ function createOwnedParticleMaterial(profile, layer) {
 }
 
 /**
- * Lazily builds the complete low-poly instanced micro-voxel prototype scene graph
- * and deterministic initial particle field for a weather curtain entry.
+ * Lazily builds the V2 `v2_sculpted` instanced micro-voxel prototype scene graph
+ * with 26-neighbor Baked Vertex AO and deterministic initial particle field.
  */
 export function buildWeatherCurtainVisual(entry, profile, ctx = {}, blueprintOverrideKey = null) {
   const scope = ctx && typeof ctx === 'object' ? ctx.scope || null : null;
@@ -806,7 +824,7 @@ export function buildWeatherCurtainVisual(entry, profile, ctx = {}, blueprintOve
     const layer = layers[layerIdx];
     const geometry = buildGreedyMicroVoxelLayerGeometry({
       geometryName: `${entry.iconRecipe.geometryId}_${layer.layerId}`,
-      boxes: layer.boxes,
+      layer,
       voxelSizeMeters: entry.budget.voxelSizeMeters,
       primaryHex: pc.primaryHex,
       secondaryHex: pc.secondaryHex,
@@ -877,16 +895,28 @@ export function buildWeatherCurtainVisual(entry, profile, ctx = {}, blueprintOve
     };
 
     instancedChildren.push(instancedNode);
-    totalPrimitives += layer.boxes.length;
+    totalPrimitives += geometry.userData.steppedBoxCount;
     totalVertices += geometry.userData.vertexCount;
     totalGreedyQuads += geometry.userData.greedyQuadCount;
     totalTriangles += geometry.userData.triangleCount;
   }
 
+  const stats = Object.freeze({
+    hasBakedAO: true,
+    voxelSizeMeters: entry.budget.voxelSizeMeters,
+    primitiveCount: totalPrimitives,
+    greedyQuadCount: totalGreedyQuads,
+    vertexCount: totalVertices,
+    triangleCount: totalTriangles,
+    drawCallCount: instancedChildren.length,
+    totalSampledInstances: instancedChildren.reduce((acc, ch) => acc + ch.count, 0),
+  });
+
   const rootObject3D = {
     isObject3D: true,
     type: 'Group',
     name: entry.id,
+    craftTier: 'v2_sculpted',
     castShadow: false,
     receiveShadow: false,
     position: { x: entry.pivot.x, y: entry.pivot.y, z: entry.pivot.z },
@@ -895,9 +925,12 @@ export function buildWeatherCurtainVisual(entry, profile, ctx = {}, blueprintOve
       min: { ...entry.bounds.min },
       max: { ...entry.bounds.max },
     },
+    stats,
     children: instancedChildren,
     userData: {
       assetId: entry.id,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
       weatherStateKey: profile.weatherStateKey,
       seasonAffinity: profile.seasonAffinity,
       morphology: pc.morphology,
@@ -906,14 +939,7 @@ export function buildWeatherCurtainVisual(entry, profile, ctx = {}, blueprintOve
       surfaceNormalOverlaySpec: profile.surfaceNormalOverlaySpec,
       windVectorSpec: profile.windVectorSpec,
       explorationAndCombatModifiers: profile.getExplorationAndCombatModifierBundle(),
-      stats: Object.freeze({
-        primitiveCount: totalPrimitives,
-        greedyQuadCount: totalGreedyQuads,
-        vertexCount: totalVertices,
-        triangleCount: totalTriangles,
-        drawCallCount: instancedChildren.length,
-        totalSampledInstances: instancedChildren.reduce((acc, ch) => acc + ch.count, 0),
-      }),
+      stats,
     },
   };
 
@@ -954,6 +980,8 @@ export function buildWeatherCurtainVisual(entry, profile, ctx = {}, blueprintOve
 
   return Object.freeze({
     assetId: entry.id,
+    craftTier: 'v2_sculpted',
+    stats,
     object3D: rootObject3D,
     get disposed() {
       return handleDisposed;

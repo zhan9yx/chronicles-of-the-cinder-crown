@@ -127,6 +127,7 @@ export const pack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c3_culture_concord_emerald_bough',
   packVersion: '1.0.0',
+  craftTier: 'v2_sculpted',
   domain: 'cultures',
   polityIds: Object.freeze(['concord_emerald_bough']),
   baseClassesUsed: BASE_CLASSES_USED,

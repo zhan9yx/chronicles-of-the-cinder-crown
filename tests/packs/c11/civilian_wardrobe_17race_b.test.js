@@ -256,7 +256,7 @@ test('garmentMeta slots, shellLayer bands, canonical bones, and WorldContentRegi
     assert.equal(entry.budget.maxDrawCalls, cap.maxDrawCalls);
     assert.equal(entry.budget.usesSmoothPrimitives, false);
     assert.ok(
-      entry.budget.voxelSizeMeters >= 0.02 && entry.budget.voxelSizeMeters <= 0.035,
+      entry.budget.voxelSizeMeters >= 0.018 && entry.budget.voxelSizeMeters <= 0.036,
       `${entry.id}: voxelSizeMeters=${entry.budget.voxelSizeMeters}`
     );
 
@@ -317,7 +317,7 @@ test('all 36 garments pass micro-voxel precision, 6-BFS grounded connectivity, >
     const baseVis = entry.buildVisual({ scope });
     const stats = baseVis.object3D.voxelStats;
 
-    assert.ok(stats.voxelSizeMeters >= 0.02 && stats.voxelSizeMeters <= 0.035);
+    assert.ok(stats.voxelSizeMeters >= 0.018 && stats.voxelSizeMeters <= 0.036);
     assert.equal(stats.boundsMinY, 0, `${entry.id}: boundsMinY must equal 0`);
     assert.equal(stats.floatingVoxels, 0, `${entry.id}: floatingVoxels must equal 0`);
     assert.ok(
@@ -333,6 +333,12 @@ test('all 36 garments pass micro-voxel precision, 6-BFS grounded connectivity, >
       `${entry.id}: vertexCount ${stats.vertexCount} > 4200`
     );
     assert.equal(stats.drawCalls, 2);
+    assert.equal(baseVis.craftTier, 'v2_sculpted');
+    assert.equal(stats.hasBakedAO, true);
+    assert.ok(
+      stats.vertexCount >= 650 && stats.vertexCount <= 2300,
+      `${entry.id}: V2 vertexCount ${stats.vertexCount} must be within 650..2300`
+    );
 
     const clothBase = baseVis.object3D.mesh.subMeshes.find(
       (s) => s.channelRole === 'dyeable_cloth_body'

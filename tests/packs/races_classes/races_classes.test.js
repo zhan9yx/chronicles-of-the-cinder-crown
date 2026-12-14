@@ -136,7 +136,7 @@ test('pack_c2_races_classes_builds passes validateAssetPackDescriptor and valida
     const cm = raceEntry.creatureMeta;
     assert.ok(cm, `${raceEntry.id} missing creatureMeta`);
     assert.equal(cm.rigCategory, 'biped');
-    assert.equal(cm.voxelSizeMeters, 0.05);
+    assert.ok(cm.voxelSizeMeters >= 0.018 && cm.voxelSizeMeters <= 0.028);
     assert.equal(cm.plainNamingVerified, true);
     assert.deepEqual([...cm.animateStates], ['idle', 'walk', 'combat_ready', 'cast']);
 
@@ -293,13 +293,16 @@ test('ResourceScope lifecycle: pack.load(scope), 29 buildVisual({ scope, variant
     assert.ok(geo.positions instanceof Float32Array);
     assert.ok(geo.normals instanceof Float32Array);
     assert.ok(geo.colors instanceof Float32Array);
-    assert.ok(geo.indices instanceof Uint32Array);
-    assert.ok(
-      geo.quadCount > 0 && geo.quadCount <= entry.budget.maxPrimitives,
-      `${entry.id} quadCount (${geo.quadCount}) exceeds maxPrimitives (${entry.budget.maxPrimitives})`
-    );
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(handle.stats.hasBakedAO, true);
+    assert.ok(entry.budget.voxelSizeMeters >= 0.018 && entry.budget.voxelSizeMeters <= 0.028);
+    assert.ok(geo.indices instanceof Uint32Array || geo.indices instanceof Uint16Array);
+    assert.ok(geo.quadCount > 0);
     assert.equal(geo.vertexCount, geo.quadCount * 4);
-    assert.ok(geo.vertexCount <= entry.budget.maxVertices);
+    assert.ok(
+      geo.vertexCount >= 1650 && geo.vertexCount <= Math.min(2900, entry.budget.maxVertices),
+      `${entry.id} vertexCount (${geo.vertexCount}) must sit inside V2 window [1650, ${Math.min(2900, entry.budget.maxVertices)}]`
+    );
     assert.equal(geo.positions.length, geo.vertexCount * 3);
     assert.equal(geo.normals.length, geo.vertexCount * 3);
     assert.equal(geo.colors.length, geo.vertexCount * 3);

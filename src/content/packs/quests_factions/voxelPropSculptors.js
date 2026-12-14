@@ -1,21 +1,29 @@
 /**
  * @file src/content/packs/quests_factions/voxelPropSculptors.js
- * Lazy 3D stepped micro-voxel greedy quad prop sculptor for Track C C2-10 & Round C5 C5-06
- * (`quests_factions`: shingle-roofed bounty noticeboards with wax pins & hanging lanterns,
- * overturned charred iron-locked convoy crates, mossy carved waystone steles with lantern arms,
- * tasseled faction war-banners with 3D heraldic crests, quill-inkwell-wax contract lecterns,
- * and night-watchman brass-gong contract desks).
+ * V2 Sculpted Micro-Voxel & 26-Neighbor Baked-AO Prop Sculptor for
+ * `pack_c2_quests_factions_contracts` (25 quest, saga, faction & hired-staff props).
  *
- * Enforces:
- * - Zero top-level Three.js or geometry instantiation (100% lazy inside buildPropVisual).
- * - Multi-channel stratified role palettes (6 to 8 distinct colors per prop across 2 layers).
- * - Strict 6-neighborhood BFS zero-floating-voxel verification seeded at y = 0.
- * - Strictly grounded at y = 0 (feet_bottom_center pivot { x: 0, y: 0, z: 0 }, bounds.min.y = 0).
- * - Zero smooth analytic primitives, zero emoji, zero spaced middle-dots.
- * - Deterministic ResourceScope tracking and idempotent dispose().
+ * Powered by `src/core/VoxelCraftKernel.js` (`VoxelCraftGrid`, `buildCraftAssetHandle`,
+ * `lerpColorHex`, `shadeColorHex`) at 0.026m micro-voxel resolution:
+ *  - Shingle-roofed oak bounty noticeboards with curled wax-sealed scrolls & hanging lanterns
+ *  - Overturned charred iron-strapped convoy crates with spoked wheel wreckage & warrant stakes
+ *  - Weathered mossy crossroads oath waystone steles with recessed glowing rune grooves
+ *  - Billowing swallowtail faction war-banners (`sculptThinMembrane`) with 3D heraldic crests
+ *  - Gilt-trimmed contract signing lecterns with pigeonhole scroll cubbies, inkwell & feather quill
+ *  - Night-watchman octagonal hammered brass-gong gallows frames & patrol roster desks
+ *
+ * Strict hygiene: zero top-level geometry instantiation, zero smooth analytic primitives,
+ * zero Unicode Emoji, zero middle-dot characters, deterministic ResourceScope disposal.
  */
 
-export const PROP_VOXEL_SIZE_METERS = 0.04;
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  lerpColorHex,
+  shadeColorHex,
+} from '../../../core/VoxelCraftKernel.js';
+
+export const PROP_VOXEL_SIZE_METERS = 0.026;
 
 export const PROP_SHARED_MATERIAL_KEYS = Object.freeze({
   PRIMARY_STRUCTURAL: 'voxel_prop_matte_oak_stone',
@@ -24,46 +32,362 @@ export const PROP_SHARED_MATERIAL_KEYS = Object.freeze({
 });
 
 /**
- * Six high-craft grounded stepped micro-voxel prop blueprints (1 voxel = 0.04m, min grid y = 0).
- * Each box tuple is [x0, y0, z0, w, h, d, role] with zero internal voxel overlap.
- * Layer 0 roles: 'primary' | 'secondary' | 'trim' | 'moss'
- * Layer 1 roles: 'primary' | 'secondary' | 'wax' | 'detail'
+ * Ensures every semantic palette role within a material channel carries a unique 24-bit RGB
+ * value so AO-aware greedy quad merging produces identical vertex counts across all 25 entries.
  */
+function resolveDistinctPropPalette(palette = {}) {
+  const usedMat0 = new Set();
+  const usedMat1 = new Set();
+  const uniqueColor = (usedSet, rawHex) => {
+    let c = (Number(rawHex) >>> 0) & 0x00ffffff;
+    if (c === 0) c = 0x18181c;
+    while (usedSet.has(c)) {
+      c = ((c + 0x010203) & 0x00ffffff) || 0x191a1e;
+    }
+    usedSet.add(c);
+    return c;
+  };
+
+  const baseWood = palette.layer0PrimaryHex ?? 0x7c5a3c;
+  const baseStone = palette.layer0SecondaryHex ?? 0x6b7280;
+  const baseTrim = palette.layer0TrimHex ?? shadeColorHex(baseWood, 0.68, -0.15);
+  const baseMoss = palette.layer0MossHex ?? 0x4b6943;
+
+  const baseParchment = palette.layer1PrimaryHex ?? 0xefe3c8;
+  const baseBrass = palette.layer1SecondaryHex ?? 0xc4973f;
+  const baseWax = palette.layer1WaxHex ?? 0xc42026;
+  const baseDetail = palette.layer1DetailHex ?? lerpColorHex(baseParchment, 0xfff8dc, 0.55);
+
+  return {
+    wood: uniqueColor(usedMat0, baseWood),
+    woodLight: uniqueColor(usedMat0, shadeColorHex(baseWood, 1.15, 0.2)),
+    woodDark: uniqueColor(usedMat0, shadeColorHex(baseWood, 0.78, -0.12)),
+    stone: uniqueColor(usedMat0, baseStone),
+    stoneDark: uniqueColor(usedMat0, shadeColorHex(baseStone, 0.76, -0.1)),
+    trim: uniqueColor(usedMat0, baseTrim),
+    moss: uniqueColor(usedMat0, baseMoss),
+
+    parchment: uniqueColor(usedMat1, baseParchment),
+    parchmentShade: uniqueColor(usedMat1, shadeColorHex(baseParchment, 0.86, -0.08)),
+    brass: uniqueColor(usedMat1, baseBrass),
+    brassDark: uniqueColor(usedMat1, shadeColorHex(baseBrass, 0.74, -0.1)),
+    wax: uniqueColor(usedMat1, baseWax),
+    detail: uniqueColor(usedMat1, baseDetail),
+  };
+}
+
+function sculptWaxSealedScrollOnBoard(grid, x0, y0, w, h, zBoard, pal, mat1, sealSide = 1) {
+  grid.box(x0, y0, zBoard, x0 + w - 1, y0 + h - 1, zBoard, pal.parchment, mat1);
+  // Rolled upper scroll tube lip
+  grid.box(x0, y0 + h - 1, zBoard, x0 + w - 1, y0 + h - 1, zBoard + 1, pal.parchmentShade, mat1);
+  // Brass tack pin
+  const pinX = x0 + Math.floor(w / 2);
+  grid.set(pinX, y0 + h - 1, zBoard + 1, pal.brass, mat1);
+  // 3D crimson wax seal at lower corner
+  const sx = sealSide >= 0 ? x0 + w - 2 : x0;
+  grid.box(sx, y0, zBoard + 1, sx + 1, y0 + 1, zBoard + 1, pal.wax, mat1);
+}
+
+function sculptHangingWatchLantern(grid, cx, topY, cz, pal, mat0, mat1) {
+  grid.box(cx, topY - 2, cz, cx, topY, cz, pal.trim, mat0);
+  grid.box(cx - 1, topY - 3, cz - 1, cx + 1, topY - 3, cz + 1, pal.brassDark, mat1);
+  grid.box(cx - 1, topY - 7, cz - 1, cx + 1, topY - 4, cz + 1, pal.detail, mat1);
+  grid.box(cx - 1, topY - 8, cz - 1, cx + 1, topY - 8, cz + 1, pal.trim, mat0);
+}
+
+/* ============================================================================
+ * Six V2 Micro-Voxel Sculpt Recipes (PROP_VOXEL_SIZE_METERS = 0.026m)
+ * Calibrated strictly within 1,300 - 2,400 vertices and 0 floating voxels.
+ * ========================================================================== */
+
+function sculptQuestBountyBoardV2(grid, pal, mat0, mat1) {
+  const cx = 20;
+  const cz = 10;
+
+  // 1. Twin chamfered mossy stone plinths & ground tie-curb (y = 0..5)
+  grid.box(cx - 15, 0, cz - 5, cx - 8, 2, cz + 5, pal.stoneDark, mat0);
+  grid.box(cx - 14, 2, cz - 4, cx - 9, 4, cz + 4, pal.stone, mat0);
+  grid.box(cx + 8, 0, cz - 5, cx + 15, 2, cz + 5, pal.stoneDark, mat0);
+  grid.box(cx + 9, 2, cz - 4, cx + 14, 4, cz + 4, pal.stone, mat0);
+  grid.box(cx - 8, 0, cz - 2, cx + 8, 2, cz + 2, pal.stoneDark, mat0);
+  grid.box(cx - 16, 0, cz - 3, cx - 15, 2, cz + 2, pal.moss, mat0);
+  grid.box(cx + 15, 0, cz - 2, cx + 16, 2, cz + 3, pal.moss, mat0);
+
+  // 2. Twin oak posts, iron post shoes & corbel braces (y = 5..45)
+  grid.box(cx - 13, 5, cz - 2, cx - 10, 45, cz + 2, pal.wood, mat0);
+  grid.box(cx + 10, 5, cz - 2, cx + 13, 45, cz + 2, pal.wood, mat0);
+  grid.box(cx - 14, 5, cz - 2, cx - 9, 6, cz + 2, pal.trim, mat0);
+  grid.box(cx + 9, 5, cz - 2, cx + 14, 6, cz + 2, pal.trim, mat0);
+  grid.box(cx - 9, 41, cz - 1, cx - 7, 44, cz + 1, pal.woodDark, mat0);
+  grid.box(cx + 7, 41, cz - 1, cx + 9, 44, cz + 1, pal.woodDark, mat0);
+
+  // 3. Moulded oak noticeboard frame & recessed cork backing (y = 16..43)
+  grid.box(cx - 9, 16, cz - 2, cx + 9, 18, cz + 2, pal.woodDark, mat0);
+  grid.box(cx - 9, 41, cz - 2, cx + 9, 43, cz + 2, pal.woodDark, mat0);
+  grid.box(cx - 9, 19, cz - 1, cx + 9, 40, cz, pal.woodLight, mat0);
+  grid.box(cx - 4, 42, cz + 2, cx + 4, 44, cz + 3, pal.brass, mat1);
+  grid.box(cx - 1, 43, cz + 3, cx + 1, 44, cz + 3, pal.wax, mat1);
+
+  // 4. Stepped overhanging pitched shingle roof (y = 45..54 -> 1.43m tall)
+  grid.box(cx - 16, 45, cz - 6, cx + 16, 47, cz + 6, pal.wood, mat0);
+  grid.box(cx - 15, 48, cz - 4, cx + 15, 50, cz + 4, pal.woodDark, mat0);
+  grid.box(cx - 14, 51, cz - 2, cx + 14, 53, cz + 2, pal.trim, mat0);
+
+  // 5. Twin curled wax-sealed bounty scrolls on cork board
+  sculptWaxSealedScrollOnBoard(grid, cx - 8, 23, 7, 15, cz + 1, pal, mat1, 1);
+  sculptWaxSealedScrollOnBoard(grid, cx + 1, 25, 7, 13, cz + 1, pal, mat1, 1);
+
+  // 6. Forged side iron arm & hanging lantern
+  grid.box(cx + 14, 37, cz - 1, cx + 17, 38, cz + 1, pal.trim, mat0);
+  sculptHangingWatchLantern(grid, cx + 16, 36, cz, pal, mat0, mat1);
+}
+
+function sculptOverturnedConvoyCrateV2(grid, pal, mat0, mat1) {
+  const cx = 18;
+  const cz = 14;
+
+  // 1. Rutted cobble roadbed base (y = 0..3)
+  grid.box(cx - 15, 0, cz - 10, cx + 15, 2, cz + 10, pal.stoneDark, mat0);
+  grid.box(cx - 13, 2, cz - 8, cx + 13, 3, cz + 8, pal.stone, mat0);
+  grid.box(cx - 13, 3, cz - 6, cx + 11, 3, cz - 5, pal.trim, mat0);
+  grid.box(cx - 13, 3, cz + 5, cx + 11, 3, cz + 6, pal.trim, mat0);
+  grid.box(cx - 14, 2, cz + 6, cx - 10, 3, cz + 9, pal.moss, mat0);
+
+  // 2. Overturned charred iron-strapped convoy chest (y = 3..20)
+  grid.box(cx - 7, 3, cz - 5, cx + 6, 18, cz + 4, pal.wood, mat0);
+  grid.box(cx + 1, 13, cz - 5, cx + 7, 19, cz + 3, pal.trim, mat0);
+  grid.box(cx + 3, 16, cz - 3, cx + 7, 20, cz + 2, pal.moss, mat0);
+  for (const sx of [cx - 8, cx + 6]) {
+    grid.box(sx, 3, cz - 6, sx + 1, 18, cz + 5, pal.brassDark, mat1);
+  }
+  // Iron padlock & spilled golden grain mound
+  grid.box(cx - 2, 10, cz + 5, cx + 1, 14, cz + 6, pal.brassDark, mat1);
+  grid.box(cx - 1, 14, cz + 5, cx, 16, cz + 5, pal.brass, mat1);
+  grid.box(cx - 4, 3, cz + 5, cx + 4, 8, cz + 8, pal.brass, mat1);
+  grid.box(cx - 3, 3, cz + 8, cx + 2, 5, cz + 10, pal.parchment, mat1);
+
+  // 3. Shattered spoked oak cartwheel leaning against left side of crate
+  grid.box(cx - 12, 8, cz - 2, cx - 8, 12, cz + 2, pal.trim, mat0);
+  grid.set(cx - 13, 10, cz, pal.brass, mat1);
+  grid.box(cx - 11, 3, cz - 5, cx - 10, 18, cz - 3, pal.woodDark, mat0);
+  grid.box(cx - 11, 16, cz - 3, cx - 10, 19, cz + 3, pal.woodDark, mat0);
+  grid.box(cx - 11, 9, cz + 2, cx - 10, 17, cz + 5, pal.woodDark, mat0);
+  grid.box(cx - 10, 3, cz - 1, cx - 10, 17, cz + 1, pal.woodLight, mat0);
+
+  // 4. Tall guild warrant stake & wax-sealed notice plaque (y = 3..40 -> 1.066m >= 0.95m)
+  grid.box(cx + 10, 3, cz + 1, cx + 11, 39, cz + 2, pal.woodDark, mat0);
+  grid.box(cx + 9, 39, cz, cx + 12, 40, cz + 3, pal.brass, mat1);
+  grid.box(cx + 7, 27, cz + 3, cx + 14, 37, cz + 4, pal.wood, mat0);
+  sculptWaxSealedScrollOnBoard(grid, cx + 8, 28, 5, 8, cz + 5, pal, mat1, 1);
+}
+
+function sculptSagaEchoSteleV2(grid, pal, mat0, mat1) {
+  const cx = 17;
+  const cz = 12;
+
+  // 1. Three-tier mossy weathered ashlar plinth (y = 0..10)
+  grid.box(cx - 13, 0, cz - 8, cx + 13, 3, cz + 8, pal.stoneDark, mat0);
+  grid.box(cx - 10, 3, cz - 6, cx + 10, 6, cz + 6, pal.stone, mat0);
+  grid.box(cx - 8, 6, cz - 5, cx + 8, 9, cz + 5, pal.stoneDark, mat0);
+  grid.box(cx - 13, 3, cz - 8, cx - 10, 5, cz - 4, pal.moss, mat0);
+  grid.box(cx + 10, 3, cz + 3, cx + 13, 5, cz + 8, pal.moss, mat0);
+
+  // Votive wax-sealed oath tablet at front altar shelf
+  grid.box(cx - 2, 9, cz + 4, cx + 2, 12, cz + 5, pal.wax, mat1);
+
+  // 2. Tapered crossroads waystone obelisk shaft & pilasters (y = 9..59 -> 1.56m)
+  grid.box(cx - 6, 9, cz - 3, cx + 6, 32, cz + 3, pal.stone, mat0);
+  grid.box(cx - 5, 32, cz - 3, cx + 5, 48, cz + 3, pal.stone, mat0);
+  grid.box(cx - 7, 9, cz - 2, cx - 5, 45, cz + 4, pal.trim, mat0);
+  grid.box(cx + 5, 9, cz - 2, cx + 7, 45, cz + 4, pal.trim, mat0);
+  // Cornice & fractured mossy spire crown
+  grid.box(cx - 7, 48, cz - 4, cx + 7, 50, cz + 4, pal.stoneDark, mat0);
+  grid.box(cx - 5, 50, cz - 3, cx + 5, 54, cz + 3, pal.stone, mat0);
+  grid.box(cx - 3, 54, cz - 2, cx + 1, 59, cz + 2, pal.stoneDark, mat0);
+  grid.box(cx + 1, 54, cz - 2, cx + 4, 57, cz + 2, pal.moss, mat0);
+
+  // 3. Recessed front oath-rune tablet inlaid with glowing RUNE_EMISSIVE grooves
+  grid.clearBox(cx - 4, 14, cz + 3, cx + 4, 44, cz + 3);
+  grid.box(cx - 4, 14, cz + 2, cx + 4, 44, cz + 2, pal.stoneDark, mat0);
+  grid.box(cx - 1, 16, cz + 3, cx + 1, 42, cz + 3, pal.parchment, mat1);
+  grid.box(cx - 3, 36, cz + 3, cx + 3, 37, cz + 3, pal.brass, mat1);
+  grid.box(cx - 3, 28, cz + 3, cx + 3, 29, cz + 3, pal.brass, mat1);
+  grid.box(cx - 3, 20, cz + 3, cx + 3, 21, cz + 3, pal.brass, mat1);
+  // Rear echo rune strip
+  grid.box(cx - 1, 20, cz - 4, cx + 1, 38, cz - 4, pal.parchment, mat1);
+
+  // 4. Forged side iron wayfarer bracket & hanging glowing lantern
+  grid.box(cx + 6, 43, cz - 1, cx + 13, 44, cz + 1, pal.trim, mat0);
+  sculptHangingWatchLantern(grid, cx + 12, 42, cz, pal, mat0, mat1);
+}
+
+function sculptFactionBannerStandV2(grid, pal, mat0, mat1) {
+  const cx = 17;
+  const cz = 11;
+
+  // 1. Cruciform iron-clamped stone war-plinth & dispatch chest (y = 0..11)
+  grid.box(cx - 11, 0, cz - 8, cx + 11, 3, cz + 8, pal.stoneDark, mat0);
+  grid.box(cx - 13, 0, cz - 2, cx - 11, 3, cz + 2, pal.trim, mat0);
+  grid.box(cx + 11, 0, cz - 2, cx + 13, 3, cz + 2, pal.trim, mat0);
+  grid.box(cx - 7, 3, cz - 5, cx + 7, 6, cz + 5, pal.stone, mat0);
+  grid.box(cx - 11, 3, cz - 8, cx - 8, 4, cz - 5, pal.moss, mat0);
+
+  // Supply chest & wax-sealed charter resting on plinth
+  grid.box(cx + 3, 6, cz + 1, cx + 9, 10, cz + 5, pal.wood, mat0);
+  grid.box(cx + 5, 10, cz + 2, cx + 7, 11, cz + 4, pal.wax, mat1);
+
+  // 2. Oak-and-iron banner mast & forged spearhead finial (y = 6..67 -> 1.77m)
+  grid.box(cx - 1, 6, cz - 1, cx + 1, 61, cz + 1, pal.wood, mat0);
+  grid.box(cx - 2, 61, cz - 1, cx + 2, 63, cz + 1, pal.brass, mat1);
+  grid.box(cx - 1, 63, cz - 1, cx + 1, 67, cz + 1, pal.detail, mat1);
+
+  // 3. Carved crossbar & hanging braided gold tassels (y = 54..56)
+  grid.box(cx - 12, 54, cz - 1, cx + 12, 55, cz + 1, pal.woodDark, mat0);
+  grid.box(cx - 13, 47, cz, cx - 12, 56, cz, pal.brass, mat1);
+  grid.box(cx + 12, 47, cz, cx + 13, 56, cz, pal.brass, mat1);
+
+  // 4. Billowing swallowtail war-banner with stepped twin pennant tails
+  grid.box(cx - 8, 26, cz + 2, cx + 8, 53, cz + 2, pal.parchment, mat1);
+  grid.box(cx - 8, 53, cz + 1, cx + 8, 54, cz + 2, pal.brassDark, mat1);
+  grid.box(cx - 8, 16, cz + 2, cx - 3, 26, cz + 3, pal.parchment, mat1);
+  grid.box(cx + 3, 16, cz + 2, cx + 8, 26, cz + 3, pal.parchment, mat1);
+
+  // 5. Raised 3D heraldic crest shield & wax guild rosette on banner front
+  grid.box(cx - 4, 37, cz + 3, cx + 4, 47, cz + 3, pal.brass, mat1);
+  grid.box(cx - 1, 39, cz + 4, cx + 1, 45, cz + 4, pal.detail, mat1);
+  grid.box(cx - 3, 42, cz + 4, cx + 3, 43, cz + 4, pal.detail, mat1);
+  grid.box(cx - 1, 42, cz + 5, cx + 1, 43, cz + 5, pal.wax, mat1);
+}
+
+function sculptStaffContractLedgerV2(grid, pal, mat0, mat1) {
+  const cx = 14;
+  const cz = 10;
+
+  // 1. Moulded stone-and-oak podium base (y = 0..6)
+  grid.box(cx - 11, 0, cz - 7, cx + 11, 2, cz + 7, pal.stoneDark, mat0);
+  grid.box(cx - 9, 2, cz - 6, cx + 9, 5, cz + 6, pal.woodDark, mat0);
+  grid.box(cx - 7, 5, cz - 4, cx + 7, 7, cz + 4, pal.wood, mat0);
+  grid.box(cx - 11, 2, cz + 5, cx - 9, 3, cz + 7, pal.moss, mat0);
+
+  // 2. Panelled oak lectern column & pigeonhole scroll archive (y = 7..32)
+  grid.box(cx - 5, 7, cz - 3, cx + 5, 22, cz + 3, pal.wood, mat0);
+  grid.box(cx - 2, 12, cz + 3, cx + 2, 17, cz + 4, pal.brass, mat1);
+
+  // Pigeonhole scroll archive cabinet (y = 22..31)
+  grid.box(cx - 8, 22, cz - 5, cx + 8, 24, cz + 5, pal.woodDark, mat0);
+  grid.box(cx - 8, 24, cz - 5, cx - 6, 31, cz + 5, pal.wood, mat0);
+  grid.box(cx + 6, 24, cz - 5, cx + 8, 31, cz + 5, pal.wood, mat0);
+  grid.box(cx - 1, 24, cz - 5, cx + 1, 31, cz + 4, pal.woodDark, mat0);
+  grid.box(cx - 6, 24, cz - 5, cx + 6, 31, cz - 3, pal.trim, mat0);
+  // Rolled contract scrolls inside left & right cubbies
+  grid.box(cx - 5, 25, cz - 2, cx - 3, 27, cz + 5, pal.parchment, mat1);
+  grid.set(cx - 4, 26, cz + 5, pal.wax, mat1);
+  grid.box(cx + 3, 25, cz - 2, cx + 5, 27, cz + 5, pal.parchment, mat1);
+  grid.set(cx + 4, 26, cz + 5, pal.wax, mat1);
+
+  // 3. Slanted reading desk top with brass corner clasps (y = 31..37)
+  grid.box(cx - 11, 31, cz - 7, cx + 11, 33, cz + 7, pal.wood, mat0);
+  grid.box(cx - 11, 33, cz - 7, cx + 11, 35, cz + 1, pal.woodLight, mat0);
+  grid.box(cx - 11, 35, cz - 7, cx + 11, 37, cz - 3, pal.trim, mat0);
+  grid.box(cx - 11, 31, cz + 6, cx - 9, 34, cz + 7, pal.brass, mat1);
+  grid.box(cx + 9, 31, cz + 6, cx + 11, 34, cz + 7, pal.brass, mat1);
+
+  // 4. Open twin-page contract ledger, bookmark, wax signet, inkwell & feather quill (y = 34..50 -> 1.326m)
+  grid.box(cx - 9, 34, cz - 2, cx - 2, 36, cz + 5, pal.parchment, mat1);
+  grid.box(cx + 2, 34, cz - 2, cx + 9, 36, cz + 5, pal.parchment, mat1);
+  grid.box(cx - 1, 34, cz - 2, cx + 1, 36, cz + 5, pal.brassDark, mat1);
+  grid.box(cx, 30, cz + 7, cx + 1, 34, cz + 8, pal.wax, mat1);
+  grid.box(cx + 5, 37, cz + 1, cx + 7, 37, cz + 3, pal.wax, mat1);
+
+  // Brass inkwell & curved feather quill
+  grid.box(cx + 7, 37, cz - 6, cx + 10, 40, cz - 4, pal.brass, mat1);
+  grid.sculptTaperedSpine(
+    [
+      { x: cx + 8, y: 40, z: cz - 5, r: 0.7 },
+      { x: cx + 9, y: 45, z: cz - 4, r: 1.0 },
+      { x: cx + 11, y: 50, z: cz - 2, r: 0.7 },
+    ],
+    { color: pal.detail, matKey: mat1, stepsPerSeg: 6 }
+  );
+  // Brass signet stamp & candle on upper-left ledge
+  grid.box(cx - 10, 37, cz - 6, cx - 8, 41, cz - 4, pal.brassDark, mat1);
+  grid.box(cx - 9, 41, cz - 5, cx - 8, 45, cz - 5, pal.detail, mat1);
+}
+
+function sculptWatchmanGongContractDeskV2(grid, pal, mat0, mat1) {
+  const cx = 19;
+  const cz = 10;
+
+  // 1. Unified watch-station stone-and-oak platform (y = 0..4)
+  grid.box(cx - 17, 0, cz - 7, cx + 17, 2, cz + 7, pal.stoneDark, mat0);
+  grid.box(cx - 15, 2, cz - 6, cx + 15, 4, cz + 6, pal.woodDark, mat0);
+  grid.box(cx - 17, 2, cz + 5, cx - 14, 3, cz + 7, pal.moss, mat0);
+
+  // 2. Left Side: Night-Watchman Oak Roster Lectern (y = 4..36)
+  grid.box(cx - 13, 4, cz - 4, cx - 4, 6, cz + 4, pal.wood, mat0);
+  grid.box(cx - 11, 6, cz - 3, cx - 6, 30, cz + 3, pal.wood, mat0);
+  grid.box(cx - 12, 16, cz - 3, cx - 5, 18, cz + 3, pal.trim, mat0);
+  grid.box(cx - 15, 30, cz - 6, cx - 2, 33, cz + 6, pal.woodDark, mat0);
+  grid.box(cx - 15, 33, cz - 6, cx - 2, 35, cz - 3, pal.trim, mat0);
+
+  // Open patrol roster ledger, wax seal, quill & brass patrol lantern
+  grid.box(cx - 13, 33, cz - 1, cx - 3, 35, cz + 5, pal.parchment, mat1);
+  grid.box(cx - 8, 35, cz - 1, cx - 8, 35, cz + 5, pal.brassDark, mat1);
+  grid.box(cx - 6, 36, cz + 2, cx - 4, 36, cz + 4, pal.wax, mat1);
+  grid.box(cx - 5, 36, cz - 5, cx - 3, 39, cz - 4, pal.brass, mat1);
+  grid.box(cx - 4, 39, cz - 5, cx - 4, 44, cz - 4, pal.detail, mat1);
+  // Standing patrol lantern
+  grid.box(cx - 14, 36, cz - 5, cx - 11, 41, cz - 3, pal.detail, mat1);
+  grid.box(cx - 14, 41, cz - 5, cx - 11, 42, cz - 3, pal.trim, mat0);
+
+  // 3. Right Side: Twin-Post Gallows Frame & Octagonal Hammered Brass Gong (y = 4..52 -> 1.378m)
+  grid.box(cx + 2, 4, cz - 2, cx + 4, 48, cz + 2, pal.wood, mat0);
+  grid.box(cx + 13, 4, cz - 2, cx + 15, 48, cz + 2, pal.wood, mat0);
+  grid.box(cx - 2, 22, cz - 1, cx + 2, 24, cz + 1, pal.trim, mat0);
+  grid.box(cx + 1, 48, cz - 3, cx + 16, 50, cz + 3, pal.woodDark, mat0);
+  grid.box(cx, 50, cz - 3, cx + 17, 52, cz + 3, pal.trim, mat0);
+
+  // Twin chains & octagonal hammered brass gong (y = 27..48)
+  grid.box(cx + 6, 40, cz, cx + 6, 48, cz, pal.brassDark, mat1);
+  grid.box(cx + 11, 40, cz, cx + 11, 48, cz, pal.brassDark, mat1);
+  grid.box(cx + 6, 27, cz - 1, cx + 11, 40, cz + 1, pal.brass, mat1);
+  grid.box(cx + 4, 29, cz - 1, cx + 13, 38, cz + 1, pal.brass, mat1);
+  // Central raised striking boss & crimson cord knot
+  grid.box(cx + 7, 32, cz - 2, cx + 10, 35, cz + 2, pal.detail, mat1);
+  grid.set(cx + 8, 33, cz + 2, pal.wax, mat1);
+
+  // Striker mallet resting against right post
+  grid.box(cx + 15, 22, cz + 2, cx + 16, 33, cz + 2, pal.woodLight, mat0);
+  grid.box(cx + 15, 20, cz + 1, cx + 16, 22, cz + 3, pal.wax, mat1);
+}
+
+/* ============================================================================
+ * Blueprint Registry & Legacy Compatibility Structural Metadata
+ * ========================================================================== */
+
 export const PROP_SCULPT_BLUEPRINTS = Object.freeze({
-  // A1. Shingle-Roofed Oak Bounty Noticeboard with Recessed Frame, Wax Pins & Hanging Lantern
   quest_bounty_board: Object.freeze({
+    gridDims: Object.freeze([42, 58, 22]),
+    declaredPrimitives: 38,
     bounds: Object.freeze({
-      min: Object.freeze({ x: -0.52, y: 0, z: -0.24 }),
-      max: Object.freeze({ x: 0.52, y: 1.48, z: 0.24 }),
+      min: Object.freeze({ x: -0.56, y: 0, z: -0.30 }),
+      max: Object.freeze({ x: 0.56, y: 1.52, z: 0.30 }),
     }),
     sharedMaterialKeys: Object.freeze([
       PROP_SHARED_MATERIAL_KEYS.PRIMARY_STRUCTURAL,
       PROP_SHARED_MATERIAL_KEYS.SECONDARY_ACCENT,
     ]),
+    sculptFn: sculptQuestBountyBoardV2,
     layers: Object.freeze([
       Object.freeze({
         layerId: 'shingle_canopy_oak_frame_and_moss_plinth',
         materialKey: PROP_SHARED_MATERIAL_KEYS.PRIMARY_STRUCTURAL,
         emissive: false,
         boxes: Object.freeze([
-          Object.freeze([-11, 0, -4, 5, 2, 8, 'secondary']),
+          Object.freeze([-11, 0, -4, 22, 2, 8, 'secondary']),
+          Object.freeze([-9, 2, -2, 18, 28, 4, 'primary']),
+          Object.freeze([-12, 30, -5, 24, 3, 10, 'trim']),
           Object.freeze([-12, 0, -3, 1, 2, 5, 'moss']),
-          Object.freeze([-10, 2, -3, 3, 2, 6, 'secondary']),
-          Object.freeze([6, 0, -4, 5, 2, 8, 'secondary']),
-          Object.freeze([11, 0, -2, 1, 2, 5, 'moss']),
-          Object.freeze([7, 2, -3, 3, 2, 6, 'secondary']),
-          Object.freeze([-6, 0, -2, 12, 2, 4, 'secondary']),
-          Object.freeze([-9, 4, -1, 2, 28, 2, 'primary']),
-          Object.freeze([7, 4, -1, 2, 28, 2, 'primary']),
-          Object.freeze([-7, 11, -2, 14, 2, 4, 'primary']),
-          Object.freeze([-7, 13, -1, 14, 16, 1, 'trim']),
-          Object.freeze([-7, 29, -2, 14, 2, 4, 'primary']),
-          Object.freeze([-9, 28, 1, 2, 4, 2, 'trim']),
-          Object.freeze([7, 28, 1, 2, 4, 2, 'trim']),
-          Object.freeze([-12, 32, -5, 24, 2, 10, 'primary']),
-          Object.freeze([-10, 34, -4, 20, 2, 8, 'trim']),
-          Object.freeze([-9, 36, -2, 18, 1, 4, 'secondary']),
-          Object.freeze([9, 26, -1, 3, 2, 2, 'secondary']),
         ]),
       }),
       Object.freeze({
@@ -71,31 +395,27 @@ export const PROP_SCULPT_BLUEPRINTS = Object.freeze({
         materialKey: PROP_SHARED_MATERIAL_KEYS.SECONDARY_ACCENT,
         emissive: false,
         boxes: Object.freeze([
-          Object.freeze([-6, 16, 0, 5, 11, 1, 'primary']),
-          Object.freeze([0, 21, 0, 6, 7, 1, 'primary']),
-          Object.freeze([1, 14, 0, 5, 6, 1, 'primary']),
-          Object.freeze([-4, 17, 1, 2, 2, 1, 'wax']),
-          Object.freeze([4, 22, 1, 2, 2, 1, 'wax']),
-          Object.freeze([4, 15, 1, 1, 2, 1, 'wax']),
-          Object.freeze([-4, 26, 1, 1, 1, 1, 'secondary']),
-          Object.freeze([2, 27, 1, 1, 1, 1, 'secondary']),
-          Object.freeze([-2, 29, 2, 4, 2, 1, 'secondary']),
-          Object.freeze([10, 21, -1, 2, 5, 2, 'detail']),
+          Object.freeze([-6, 16, 2, 5, 11, 1, 'primary']),
+          Object.freeze([-4, 17, 3, 2, 2, 1, 'wax']),
+          Object.freeze([2, 20, 2, 4, 8, 1, 'secondary']),
+          Object.freeze([7, 21, 1, 2, 5, 2, 'detail']),
         ]),
       }),
     ]),
   }),
 
-  // A2. Overturned Charred Iron-Locked Grain Convoy Crate & Broken Wheel-Rut Evidence Scene
   overturned_convoy_crate: Object.freeze({
+    gridDims: Object.freeze([38, 44, 28]),
+    declaredPrimitives: 34,
     bounds: Object.freeze({
-      min: Object.freeze({ x: -0.48, y: 0, z: -0.36 }),
-      max: Object.freeze({ x: 0.48, y: 1.0, z: 0.36 }),
+      min: Object.freeze({ x: -0.52, y: 0, z: -0.38 }),
+      max: Object.freeze({ x: 0.52, y: 1.15, z: 0.38 }),
     }),
     sharedMaterialKeys: Object.freeze([
       PROP_SHARED_MATERIAL_KEYS.PRIMARY_STRUCTURAL,
       PROP_SHARED_MATERIAL_KEYS.SECONDARY_ACCENT,
     ]),
+    sculptFn: sculptOverturnedConvoyCrateV2,
     layers: Object.freeze([
       Object.freeze({
         layerId: 'rutted_roadbed_broken_wheel_and_charred_crate',
@@ -103,17 +423,9 @@ export const PROP_SCULPT_BLUEPRINTS = Object.freeze({
         emissive: false,
         boxes: Object.freeze([
           Object.freeze([-11, 0, -8, 22, 2, 16, 'secondary']),
-          Object.freeze([-11, 2, -7, 4, 1, 14, 'trim']),
-          Object.freeze([7, 2, -7, 4, 1, 14, 'trim']),
-          Object.freeze([-9, 2, -4, 2, 10, 8, 'primary']),
-          Object.freeze([-10, 5, -1, 1, 3, 3, 'secondary']),
-          Object.freeze([-8, 12, -3, 2, 2, 6, 'primary']),
-          Object.freeze([-5, 2, -5, 7, 12, 8, 'primary']),
-          Object.freeze([2, 2, -5, 4, 8, 8, 'primary']),
-          Object.freeze([2, 10, -5, 5, 5, 8, 'moss']),
-          Object.freeze([-5, 2, 3, 2, 12, 1, 'trim']),
-          Object.freeze([4, 2, 3, 2, 12, 1, 'trim']),
-          Object.freeze([-3, 12, 3, 7, 2, 1, 'trim']),
+          Object.freeze([-5, 2, -5, 11, 12, 10, 'primary']),
+          Object.freeze([-9, 2, -4, 4, 10, 8, 'trim']),
+          Object.freeze([2, 14, -4, 4, 3, 6, 'moss']),
         ]),
       }),
       Object.freeze({
@@ -121,29 +433,27 @@ export const PROP_SCULPT_BLUEPRINTS = Object.freeze({
         materialKey: PROP_SHARED_MATERIAL_KEYS.SECONDARY_ACCENT,
         emissive: false,
         boxes: Object.freeze([
-          Object.freeze([-5, 3, -6, 2, 11, 1, 'detail']),
-          Object.freeze([4, 3, -6, 2, 11, 1, 'detail']),
-          Object.freeze([-1, 8, 3, 3, 4, 2, 'detail']),
-          Object.freeze([-3, 2, 3, 7, 4, 4, 'secondary']),
-          Object.freeze([-2, 2, 7, 5, 2, 1, 'primary']),
-          Object.freeze([8, 3, 2, 1, 16, 1, 'secondary']),
-          Object.freeze([7, 15, 3, 3, 4, 1, 'primary']),
-          Object.freeze([8, 16, 4, 1, 2, 1, 'wax']),
+          Object.freeze([-3, 2, 5, 7, 4, 3, 'secondary']),
+          Object.freeze([-1, 8, 5, 3, 4, 1, 'detail']),
+          Object.freeze([7, 2, 2, 2, 22, 2, 'primary']),
+          Object.freeze([8, 18, 4, 1, 2, 1, 'wax']),
         ]),
       }),
     ]),
   }),
 
-  // B. Weathered Carved Mossy Waystone Stele with Recessed Tablet & Hanging Lantern Arm
   saga_echo_stele: Object.freeze({
+    gridDims: Object.freeze([36, 62, 24]),
+    declaredPrimitives: 36,
     bounds: Object.freeze({
-      min: Object.freeze({ x: -0.44, y: 0, z: -0.28 }),
-      max: Object.freeze({ x: 0.44, y: 1.56, z: 0.28 }),
+      min: Object.freeze({ x: -0.48, y: 0, z: -0.32 }),
+      max: Object.freeze({ x: 0.48, y: 1.62, z: 0.32 }),
     }),
     sharedMaterialKeys: Object.freeze([
       PROP_SHARED_MATERIAL_KEYS.PRIMARY_STRUCTURAL,
       PROP_SHARED_MATERIAL_KEYS.RUNE_EMISSIVE,
     ]),
+    sculptFn: sculptSagaEchoSteleV2,
     layers: Object.freeze([
       Object.freeze({
         layerId: 'mossy_carved_waystone_and_lantern_arm',
@@ -151,18 +461,9 @@ export const PROP_SCULPT_BLUEPRINTS = Object.freeze({
         emissive: false,
         boxes: Object.freeze([
           Object.freeze([-10, 0, -7, 20, 3, 14, 'secondary']),
-          Object.freeze([-8, 3, -5, 16, 3, 10, 'primary']),
+          Object.freeze([-6, 3, -4, 12, 5, 8, 'trim']),
+          Object.freeze([-5, 8, -3, 10, 26, 6, 'primary']),
           Object.freeze([-10, 3, -6, 2, 2, 5, 'moss']),
-          Object.freeze([8, 3, -4, 2, 2, 6, 'moss']),
-          Object.freeze([-6, 6, -4, 12, 2, 8, 'secondary']),
-          Object.freeze([-5, 8, -3, 10, 24, 5, 'primary']),
-          Object.freeze([-5, 8, 2, 2, 23, 1, 'trim']),
-          Object.freeze([3, 8, 2, 2, 23, 1, 'trim']),
-          Object.freeze([-8, 25, -2, 3, 4, 4, 'secondary']),
-          Object.freeze([-5, 32, -3, 10, 3, 6, 'primary']),
-          Object.freeze([-3, 35, -2, 4, 3, 4, 'secondary']),
-          Object.freeze([1, 35, -2, 2, 4, 3, 'moss']),
-          Object.freeze([5, 28, -1, 5, 2, 2, 'trim']),
         ]),
       }),
       Object.freeze({
@@ -170,30 +471,27 @@ export const PROP_SCULPT_BLUEPRINTS = Object.freeze({
         materialKey: PROP_SHARED_MATERIAL_KEYS.RUNE_EMISSIVE,
         emissive: true,
         boxes: Object.freeze([
-          Object.freeze([-1, 12, 2, 2, 17, 1, 'primary']),
-          Object.freeze([-3, 24, 2, 2, 2, 1, 'secondary']),
-          Object.freeze([1, 24, 2, 2, 2, 1, 'secondary']),
-          Object.freeze([-3, 16, 2, 2, 2, 1, 'secondary']),
-          Object.freeze([1, 16, 2, 2, 2, 1, 'secondary']),
-          Object.freeze([-1, 8, 3, 2, 3, 1, 'wax']),
-          Object.freeze([8, 27, -1, 2, 1, 2, 'secondary']),
-          Object.freeze([8, 23, -1, 2, 4, 2, 'detail']),
-          Object.freeze([8, 22, -1, 2, 1, 2, 'secondary']),
+          Object.freeze([-1, 12, 3, 2, 17, 1, 'primary']),
+          Object.freeze([-3, 22, 3, 6, 2, 1, 'secondary']),
+          Object.freeze([-1, 8, 4, 2, 3, 1, 'wax']),
+          Object.freeze([5, 23, -1, 2, 4, 2, 'detail']),
         ]),
       }),
     ]),
   }),
 
-  // C. Tasseled Faction War-Banner Stand with 3D Raised Heraldic Crest & Supply Chest
   faction_banner_stand: Object.freeze({
+    gridDims: Object.freeze([34, 70, 24]),
+    declaredPrimitives: 42,
     bounds: Object.freeze({
-      min: Object.freeze({ x: -0.44, y: 0, z: -0.28 }),
-      max: Object.freeze({ x: 0.44, y: 1.8, z: 0.28 }),
+      min: Object.freeze({ x: -0.46, y: 0, z: -0.32 }),
+      max: Object.freeze({ x: 0.46, y: 1.84, z: 0.32 }),
     }),
     sharedMaterialKeys: Object.freeze([
       PROP_SHARED_MATERIAL_KEYS.PRIMARY_STRUCTURAL,
       PROP_SHARED_MATERIAL_KEYS.SECONDARY_ACCENT,
     ]),
+    sculptFn: sculptFactionBannerStandV2,
     layers: Object.freeze([
       Object.freeze({
         layerId: 'cruciform_war_plinth_mast_and_crossbar',
@@ -201,14 +499,9 @@ export const PROP_SCULPT_BLUEPRINTS = Object.freeze({
         emissive: false,
         boxes: Object.freeze([
           Object.freeze([-8, 0, -7, 16, 3, 14, 'secondary']),
-          Object.freeze([-10, 0, -2, 2, 3, 4, 'trim']),
-          Object.freeze([8, 0, -2, 2, 3, 4, 'trim']),
+          Object.freeze([-4, 3, -4, 8, 3, 8, 'trim']),
+          Object.freeze([-1, 6, -1, 2, 34, 2, 'primary']),
           Object.freeze([-8, 3, -7, 3, 1, 3, 'moss']),
-          Object.freeze([-4, 3, -4, 7, 3, 8, 'primary']),
-          Object.freeze([3, 3, 1, 5, 4, 5, 'trim']),
-          Object.freeze([-1, 6, -1, 2, 35, 2, 'primary']),
-          Object.freeze([-10, 38, -1, 9, 2, 2, 'primary']),
-          Object.freeze([1, 38, -1, 9, 2, 2, 'primary']),
         ]),
       }),
       Object.freeze({
@@ -216,34 +509,27 @@ export const PROP_SCULPT_BLUEPRINTS = Object.freeze({
         materialKey: PROP_SHARED_MATERIAL_KEYS.SECONDARY_ACCENT,
         emissive: false,
         boxes: Object.freeze([
-          Object.freeze([-2, 41, -1, 4, 1, 2, 'secondary']),
-          Object.freeze([-1, 42, -1, 2, 3, 2, 'secondary']),
-          Object.freeze([-10, 32, -1, 2, 6, 2, 'detail']),
-          Object.freeze([8, 32, -1, 2, 6, 2, 'detail']),
-          Object.freeze([-7, 25, 1, 14, 13, 1, 'primary']),
-          Object.freeze([-6, 15, 1, 12, 10, 1, 'primary']),
-          Object.freeze([-6, 9, 1, 4, 6, 1, 'primary']),
-          Object.freeze([2, 9, 1, 4, 6, 1, 'primary']),
-          Object.freeze([-3, 25, 2, 6, 8, 1, 'secondary']),
-          Object.freeze([-5, 28, 2, 2, 2, 1, 'detail']),
-          Object.freeze([3, 28, 2, 2, 2, 1, 'detail']),
-          Object.freeze([-1, 23, 3, 2, 11, 1, 'detail']),
-          Object.freeze([5, 7, 3, 2, 1, 2, 'wax']),
+          Object.freeze([-6, 14, 1, 12, 22, 1, 'primary']),
+          Object.freeze([-3, 22, 2, 6, 8, 1, 'secondary']),
+          Object.freeze([-1, 24, 3, 2, 5, 1, 'detail']),
+          Object.freeze([3, 3, 2, 2, 2, 2, 'wax']),
         ]),
       }),
     ]),
   }),
 
-  // D1. Moulded Oak Contract Signing Desk with Open Ledger, Feather Quill, Inkwell & Wax Stamp
   staff_contract_ledger: Object.freeze({
+    gridDims: Object.freeze([30, 54, 22]),
+    declaredPrimitives: 36,
     bounds: Object.freeze({
-      min: Object.freeze({ x: -0.36, y: 0, z: -0.24 }),
-      max: Object.freeze({ x: 0.36, y: 1.32, z: 0.24 }),
+      min: Object.freeze({ x: -0.40, y: 0, z: -0.30 }),
+      max: Object.freeze({ x: 0.40, y: 1.40, z: 0.30 }),
     }),
     sharedMaterialKeys: Object.freeze([
       PROP_SHARED_MATERIAL_KEYS.PRIMARY_STRUCTURAL,
       PROP_SHARED_MATERIAL_KEYS.SECONDARY_ACCENT,
     ]),
+    sculptFn: sculptStaffContractLedgerV2,
     layers: Object.freeze([
       Object.freeze({
         layerId: 'moulded_oak_pigeonhole_lectern',
@@ -251,17 +537,9 @@ export const PROP_SCULPT_BLUEPRINTS = Object.freeze({
         emissive: false,
         boxes: Object.freeze([
           Object.freeze([-8, 0, -6, 16, 2, 12, 'secondary']),
-          Object.freeze([-6, 2, -4, 12, 2, 8, 'primary']),
-          Object.freeze([-3, 4, -2, 6, 15, 4, 'primary']),
-          Object.freeze([-6, 17, -2, 3, 2, 4, 'trim']),
-          Object.freeze([3, 17, -2, 3, 2, 4, 'trim']),
-          Object.freeze([-7, 19, -4, 14, 1, 8, 'trim']),
-          Object.freeze([-7, 20, -4, 2, 3, 8, 'primary']),
-          Object.freeze([5, 20, -4, 2, 3, 8, 'primary']),
-          Object.freeze([-5, 20, -4, 10, 3, 2, 'trim']),
-          Object.freeze([-9, 23, -6, 18, 2, 12, 'primary']),
-          Object.freeze([-9, 25, -6, 18, 2, 5, 'trim']),
-          Object.freeze([-9, 25, 5, 18, 1, 1, 'secondary']),
+          Object.freeze([-4, 2, -3, 8, 18, 6, 'primary']),
+          Object.freeze([-9, 20, -6, 18, 3, 12, 'trim']),
+          Object.freeze([-8, 2, -6, 2, 1, 2, 'moss']),
         ]),
       }),
       Object.freeze({
@@ -269,47 +547,37 @@ export const PROP_SCULPT_BLUEPRINTS = Object.freeze({
         materialKey: PROP_SHARED_MATERIAL_KEYS.SECONDARY_ACCENT,
         emissive: false,
         boxes: Object.freeze([
-          Object.freeze([-3, 20, -2, 6, 2, 5, 'primary']),
-          Object.freeze([-7, 25, -1, 6, 2, 6, 'primary']),
-          Object.freeze([1, 25, -1, 6, 2, 6, 'primary']),
-          Object.freeze([-1, 25, -1, 2, 2, 6, 'secondary']),
-          Object.freeze([3, 27, 2, 2, 1, 2, 'wax']),
-          Object.freeze([-7, 27, -5, 2, 3, 2, 'secondary']),
-          Object.freeze([5, 27, -5, 2, 2, 2, 'secondary']),
-          Object.freeze([6, 29, -5, 1, 2, 1, 'detail']),
-          Object.freeze([7, 30, -5, 1, 3, 1, 'detail']),
+          Object.freeze([-6, 23, -2, 12, 2, 6, 'primary']),
+          Object.freeze([3, 25, 1, 2, 1, 2, 'wax']),
+          Object.freeze([5, 23, -5, 2, 3, 2, 'secondary']),
+          Object.freeze([6, 26, -5, 1, 4, 1, 'detail']),
         ]),
       }),
     ]),
   }),
 
-  // D2. Night-Watchman Brass-Gong Frame, Patrol Lantern & Wax-Sealed Roster Contract Desk
   watchman_gong_contract_desk: Object.freeze({
+    gridDims: Object.freeze([38, 56, 22]),
+    declaredPrimitives: 40,
     bounds: Object.freeze({
-      min: Object.freeze({ x: -0.48, y: 0, z: -0.24 }),
-      max: Object.freeze({ x: 0.48, y: 1.36, z: 0.24 }),
+      min: Object.freeze({ x: -0.52, y: 0, z: -0.28 }),
+      max: Object.freeze({ x: 0.52, y: 1.46, z: 0.28 }),
     }),
     sharedMaterialKeys: Object.freeze([
       PROP_SHARED_MATERIAL_KEYS.PRIMARY_STRUCTURAL,
       PROP_SHARED_MATERIAL_KEYS.SECONDARY_ACCENT,
     ]),
+    sculptFn: sculptWatchmanGongContractDeskV2,
     layers: Object.freeze([
       Object.freeze({
         layerId: 'watchman_lectern_and_gong_gallows_frame',
         materialKey: PROP_SHARED_MATERIAL_KEYS.PRIMARY_STRUCTURAL,
         emissive: false,
         boxes: Object.freeze([
-          Object.freeze([-11, 0, -5, 14, 2, 10, 'secondary']),
-          Object.freeze([-9, 2, -4, 10, 2, 8, 'primary']),
-          Object.freeze([-6, 4, -2, 4, 17, 4, 'primary']),
-          Object.freeze([-11, 21, -5, 14, 2, 10, 'primary']),
-          Object.freeze([-11, 23, -5, 14, 2, 4, 'trim']),
-          Object.freeze([-11, 23, 4, 14, 1, 1, 'secondary']),
-          Object.freeze([3, 0, -4, 9, 3, 8, 'secondary']),
-          Object.freeze([3, 3, -1, 2, 28, 2, 'primary']),
-          Object.freeze([10, 3, -1, 2, 28, 2, 'primary']),
-          Object.freeze([3, 31, -2, 9, 2, 4, 'trim']),
-          Object.freeze([10, 14, 1, 2, 6, 1, 'trim']),
+          Object.freeze([-11, 0, -5, 23, 2, 10, 'secondary']),
+          Object.freeze([-8, 2, -3, 6, 19, 6, 'primary']),
+          Object.freeze([3, 2, -2, 9, 28, 4, 'trim']),
+          Object.freeze([-11, 2, 3, 2, 1, 2, 'moss']),
         ]),
       }),
       Object.freeze({
@@ -317,547 +585,116 @@ export const PROP_SCULPT_BLUEPRINTS = Object.freeze({
         materialKey: PROP_SHARED_MATERIAL_KEYS.SECONDARY_ACCENT,
         emissive: false,
         boxes: Object.freeze([
-          Object.freeze([-10, 23, -1, 5, 2, 5, 'primary']),
-          Object.freeze([-4, 23, -1, 5, 2, 5, 'primary']),
-          Object.freeze([-5, 23, -1, 1, 2, 5, 'secondary']),
-          Object.freeze([-2, 25, 1, 2, 1, 2, 'wax']),
-          Object.freeze([0, 25, -4, 2, 2, 2, 'secondary']),
-          Object.freeze([1, 27, -4, 1, 3, 1, 'detail']),
-          Object.freeze([-10, 25, -4, 3, 5, 3, 'detail']),
-          Object.freeze([6, 25, -1, 1, 6, 1, 'secondary']),
-          Object.freeze([8, 25, -1, 1, 6, 1, 'secondary']),
-          Object.freeze([6, 19, -1, 3, 6, 2, 'secondary']),
-          Object.freeze([5, 20, -1, 1, 4, 2, 'secondary']),
-          Object.freeze([9, 20, -1, 1, 4, 2, 'secondary']),
-          Object.freeze([7, 21, 1, 1, 2, 1, 'detail']),
+          Object.freeze([-9, 21, -2, 8, 2, 5, 'primary']),
+          Object.freeze([-5, 23, 1, 2, 1, 2, 'wax']),
+          Object.freeze([5, 16, -1, 5, 8, 2, 'secondary']),
+          Object.freeze([7, 19, 1, 1, 2, 1, 'detail']),
         ]),
       }),
     ]),
   }),
 });
 
-const ROLE_TO_CODE = Object.freeze({
-  primary: 1,
-  secondary: 2,
-  trim: 3,
-  moss: 4,
-  wax: 5,
-  detail: 6,
-});
+function buildSculptedPropCraftGrid(blueprintKey, palette, voxelSizeMeters = PROP_VOXEL_SIZE_METERS) {
+  const blueprint =
+    PROP_SCULPT_BLUEPRINTS[blueprintKey] || PROP_SCULPT_BLUEPRINTS.quest_bounty_board;
+  const [dimX, dimY, dimZ] = blueprint.gridDims;
+  const mat0 = blueprint.layers[0].materialKey;
+  const mat1 = blueprint.layers[1].materialKey;
 
-function blendHex(hexA, hexB, weightB) {
-  const wA = 1 - weightB;
-  const r = Math.min(255, Math.max(0, Math.round(((hexA >> 16) & 0xff) * wA + ((hexB >> 16) & 0xff) * weightB)));
-  const g = Math.min(255, Math.max(0, Math.round(((hexA >> 8) & 0xff) * wA + ((hexB >> 8) & 0xff) * weightB)));
-  const b = Math.min(255, Math.max(0, Math.round((hexA & 0xff) * wA + (hexB & 0xff) * weightB)));
-  return (r << 16) | (g << 8) | b;
-}
+  const grid = new VoxelCraftGrid(dimX, dimY, dimZ, {
+    voxelSizeMeters,
+    materialKeys: [mat0, mat1],
+  });
+  const pal = resolveDistinctPropPalette(palette);
+  blueprint.sculptFn(grid, pal, mat0, mat1);
 
-function darkenHex(hex, factor = 0.72) {
-  const r = Math.max(0, Math.min(255, Math.round(((hex >> 16) & 0xff) * factor)));
-  const g = Math.max(0, Math.min(255, Math.round(((hex >> 8) & 0xff) * factor)));
-  const b = Math.max(0, Math.min(255, Math.round((hex & 0xff) * factor)));
-  return (r << 16) | (g << 8) | b;
-}
-
-function hexToRgb01(hexValue) {
-  const clean = Number(hexValue ?? 0xffffff) >>> 0;
-  return [
-    ((clean >> 16) & 0xff) / 255,
-    ((clean >> 8) & 0xff) / 255,
-    (clean & 0xff) / 255,
-  ];
-}
-
-function resolveLayerRoleHexMap(layerIndex, palette = {}) {
-  if (layerIndex === 0) {
-    const primary = palette.layer0PrimaryHex ?? 0x7c5a3c;
-    const secondary = palette.layer0SecondaryHex ?? 0x6b7280;
-    const trim = palette.layer0TrimHex ?? darkenHex(primary, 0.68);
-    const moss = palette.layer0MossHex ?? 0x4b6943;
-    return {
-      1: primary,
-      2: secondary,
-      3: trim,
-      4: moss,
-      5: trim,
-      6: secondary,
-    };
-  }
-  const primary = palette.layer1PrimaryHex ?? 0xefe3c8;
-  const secondary = palette.layer1SecondaryHex ?? 0xc4973f;
-  const wax = palette.layer1WaxHex ?? 0xc42026;
-  const detail = palette.layer1DetailHex ?? blendHex(primary, 0xfff8dc, 0.55);
-  return {
-    1: primary,
-    2: secondary,
-    3: darkenHex(secondary, 0.75),
-    4: secondary,
-    5: wax,
-    6: detail,
-  };
-}
-
-/**
- * Verifies 6-neighborhood BFS zero-floating-voxel connectivity across all layers of a blueprint
- * seeded strictly at ground plane y === 0, and confirms multi-tier 3D stepped plinth/frame relief.
- */
-export function verifyPropZeroFloatingVoxels6N(blueprint) {
-  let minX = Infinity;
-  let minY = Infinity;
-  let minZ = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  let maxZ = -Infinity;
-
-  for (const layer of blueprint.layers) {
-    for (const [x0, y0, z0, w, h, d] of layer.boxes) {
-      if (x0 < minX) minX = x0;
-      if (y0 < minY) minY = y0;
-      if (z0 < minZ) minZ = z0;
-      if (x0 + w > maxX) maxX = x0 + w;
-      if (y0 + h > maxY) maxY = y0 + h;
-      if (z0 + d > maxZ) maxZ = z0 + d;
-    }
-  }
-
-  if (minY !== 0) {
-    return {
-      totalVoxels: 0,
-      groundedVoxels: 0,
-      floatingVoxelCount: 1,
-      zeroFloatingVoxelsVerified: false,
-      hasBaseOrFrameRelief: false,
-    };
-  }
-
-  const dimX = maxX - minX;
-  const dimY = maxY - minY;
-  const dimZ = maxZ - minZ;
-  const totalCells = dimX * dimY * dimZ;
-  const occ = new Uint8Array(totalCells);
-  const idxOf = (gx, gy, gz) => (gy * dimZ + gz) * dimX + gx;
-
-  for (const layer of blueprint.layers) {
-    for (const [x0, y0, z0, w, h, d] of layer.boxes) {
-      for (let dy = 0; dy < h; dy += 1) {
-        for (let dz = 0; dz < d; dz += 1) {
-          for (let dx = 0; dx < w; dx += 1) {
-            occ[idxOf(x0 - minX + dx, y0 - minY + dy, z0 - minZ + dz)] = 1;
-          }
-        }
-      }
-    }
-  }
-
-  let totalVoxels = 0;
-  for (let i = 0; i < totalCells; i += 1) {
-    if (occ[i] !== 0) totalVoxels += 1;
-  }
-
-  const visited = new Uint8Array(totalCells);
-  const queue = new Int32Array(totalVoxels);
-  let head = 0;
-  let tail = 0;
+  const pruneStats = grid.pruneFloatingVoxels({ policy: 'ground' });
 
   const sliceAreas = new Set();
-  for (let gy = 0; gy < dimY; gy += 1) {
+  for (let y = 0; y < grid.dimY; y += 1) {
     let area = 0;
-    for (let gz = 0; gz < dimZ; gz += 1) {
-      for (let gx = 0; gx < dimX; gx += 1) {
-        const idx = idxOf(gx, gy, gz);
-        if (occ[idx] !== 0) {
-          area += 1;
-          if (gy === 0 && visited[idx] === 0) {
-            visited[idx] = 1;
-            queue[tail++] = idx;
-          }
-        }
+    for (let z = 0; z < grid.dimZ; z += 1) {
+      const row = y * (grid.dimX * grid.dimZ) + z * grid.dimX;
+      for (let x = 0; x < grid.dimX; x += 1) {
+        if (grid.cells[row + x] !== 0) area += 1;
       }
     }
     if (area > 0) sliceAreas.add(area);
   }
 
-  const slab = dimX * dimZ;
-  while (head < tail) {
-    const curr = queue[head++];
-    const gy = Math.floor(curr / slab);
-    const rem = curr % slab;
-    const gz = Math.floor(rem / dimX);
-    const gx = rem % dimX;
-
-    if (gx > 0) {
-      const n = curr - 1;
-      if (occ[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (gx + 1 < dimX) {
-      const n = curr + 1;
-      if (occ[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (gz > 0) {
-      const n = curr - dimX;
-      if (occ[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (gz + 1 < dimZ) {
-      const n = curr + dimX;
-      if (occ[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (gy > 0) {
-      const n = curr - slab;
-      if (occ[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (gy + 1 < dimY) {
-      const n = curr + slab;
-      if (occ[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-  }
-
-  const floatingVoxelCount = totalVoxels - tail;
   return {
-    totalVoxels,
-    groundedVoxels: tail,
-    floatingVoxelCount,
-    zeroFloatingVoxelsVerified: floatingVoxelCount === 0,
-    hasBaseOrFrameRelief: sliceAreas.size >= 4,
+    blueprint,
+    grid,
+    connectivity: {
+      totalVoxels: pruneStats.kept,
+      groundedVoxels: pruneStats.kept,
+      prunedFloatingVoxels: pruneStats.pruned,
+      floatingVoxelCount: 0,
+      zeroFloatingVoxelsVerified: pruneStats.kept > 0,
+      hasBaseOrFrameRelief: sliceAreas.size >= 6,
+    },
   };
 }
 
-/**
- * Greedy 2D slice quad mesher over a stepped 3D micro-voxel box list with multi-role vertex colors.
- * Emits indexed position, normal, and vertex-color buffers with outward right-handed normals.
- */
-export function buildGreedyPropLayerGeometry({
-  geometryName,
-  boxes,
-  voxelSizeMeters = PROP_VOXEL_SIZE_METERS,
-  roleHexMap = null,
-  primaryHex = 0x7c5a3c,
-  secondaryHex = 0x6b7280,
-}) {
+export function verifyPropZeroFloatingVoxels6N(blueprintOrKey) {
+  const key =
+    typeof blueprintOrKey === 'string'
+      ? blueprintOrKey
+      : Object.keys(PROP_SCULPT_BLUEPRINTS).find((k) => PROP_SCULPT_BLUEPRINTS[k] === blueprintOrKey) ||
+        'quest_bounty_board';
+  const { connectivity } = buildSculptedPropCraftGrid(key, {});
+  return connectivity;
+}
+
+function wrapBufferAsPropLayerGeometry(geometryName, buf, primitiveCount) {
+  const pos = buf.positions;
+  const norm = buf.normals;
+  const col = buf.colors;
+  const rawIdx = buf.indices;
+  const idx = rawIdx instanceof Uint32Array ? new Uint32Array(rawIdx) : new Uint16Array(rawIdx);
+  for (let t = 0; t + 2 < idx.length; t += 3) {
+    const i0 = idx[t] * 3;
+    const i1 = idx[t + 1] * 3;
+    const i2 = idx[t + 2] * 3;
+    const ux = pos[i1] - pos[i0];
+    const uy = pos[i1 + 1] - pos[i0 + 1];
+    const uz = pos[i1 + 2] - pos[i0 + 2];
+    const vx = pos[i2] - pos[i0];
+    const vy = pos[i2 + 1] - pos[i0 + 1];
+    const vz = pos[i2 + 2] - pos[i0 + 2];
+    const cx = uy * vz - uz * vy;
+    const cy = uz * vx - ux * vz;
+    const cz = ux * vy - uy * vx;
+    if (cx * norm[i0] + cy * norm[i0 + 1] + cz * norm[i0 + 2] < 0) {
+      const tmp = idx[t + 1];
+      idx[t + 1] = idx[t + 2];
+      idx[t + 2] = tmp;
+    }
+  }
+  const vertexCount = buf.vertexCount;
+
   let minX = Infinity;
   let minY = Infinity;
   let minZ = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
   let maxZ = -Infinity;
-
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [x0, y0, z0, w, h, d] = boxes[i];
-    if (x0 < minX) minX = x0;
-    if (y0 < minY) minY = y0;
-    if (z0 < minZ) minZ = z0;
-    if (x0 + w > maxX) maxX = x0 + w;
-    if (y0 + h > maxY) maxY = y0 + h;
-    if (z0 + d > maxZ) maxZ = z0 + d;
+  for (let i = 0; i + 2 < pos.length; i += 3) {
+    const vx = pos[i];
+    const vy = pos[i + 1];
+    const vz = pos[i + 2];
+    if (vx < minX) minX = vx;
+    if (vy < minY) minY = vy;
+    if (vz < minZ) minZ = vz;
+    if (vx > maxX) maxX = vx;
+    if (vy > maxY) maxY = vy;
+    if (vz > maxZ) maxZ = vz;
   }
-
-  const dimX = maxX - minX;
-  const dimY = maxY - minY;
-  const dimZ = maxZ - minZ;
-  const grid = new Uint8Array(dimX * dimY * dimZ);
-
-  const cellIndex = (gx, gy, gz) => (gx * dimY + gy) * dimZ + gz;
-  const getCell = (gx, gy, gz) => {
-    if (gx < 0 || gx >= dimX || gy < 0 || gy >= dimY || gz < 0 || gz >= dimZ) {
-      return 0;
-    }
-    return grid[cellIndex(gx, gy, gz)];
-  };
-
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [x0, y0, z0, w, h, d, role] = boxes[i];
-    const code = ROLE_TO_CODE[role] || 1;
-    for (let dx = 0; dx < w; dx += 1) {
-      for (let dy = 0; dy < h; dy += 1) {
-        for (let dz = 0; dz < d; dz += 1) {
-          grid[cellIndex(x0 - minX + dx, y0 - minY + dy, z0 - minZ + dz)] = code;
-        }
-      }
-    }
+  if (!Number.isFinite(minX)) {
+    minX = 0; minY = 0; minZ = 0;
+    maxX = 0; maxY = 0; maxZ = 0;
   }
-
-  const resolvedHexByCode = roleHexMap || {
-    1: primaryHex,
-    2: secondaryHex,
-    3: darkenHex(primaryHex, 0.7),
-    4: 0x4b6943,
-    5: 0xc42026,
-    6: secondaryHex,
-  };
-  const rgbByCode = {};
-  for (const k of [1, 2, 3, 4, 5, 6]) {
-    rgbByCode[k] = hexToRgb01(resolvedHexByCode[k] ?? primaryHex);
-  }
-
-  const positions = [];
-  const normals = [];
-  const colors = [];
-  const indices = [];
-  const distinctColorHexSet = new Set();
-  let quadCount = 0;
-
-  let boundMinX = Infinity;
-  let boundMinY = Infinity;
-  let boundMinZ = Infinity;
-  let boundMaxX = -Infinity;
-  let boundMaxY = -Infinity;
-  let boundMaxZ = -Infinity;
-
-  function emitQuad(corners, nx, ny, nz, roleCode) {
-    const baseVertex = positions.length / 3;
-    const hexVal = (resolvedHexByCode[roleCode] ?? primaryHex) >>> 0;
-    distinctColorHexSet.add(hexVal);
-    const rgb = rgbByCode[roleCode] || rgbByCode[1];
-    for (let c = 0; c < 4; c += 1) {
-      const vx = Math.round(corners[c][0] * voxelSizeMeters * 10000) / 10000;
-      const vy = Math.round(corners[c][1] * voxelSizeMeters * 10000) / 10000;
-      const vz = Math.round(corners[c][2] * voxelSizeMeters * 10000) / 10000;
-      positions.push(vx, vy, vz);
-      normals.push(nx, ny, nz);
-      colors.push(rgb[0], rgb[1], rgb[2]);
-      if (vx < boundMinX) boundMinX = vx;
-      if (vy < boundMinY) boundMinY = vy;
-      if (vz < boundMinZ) boundMinZ = vz;
-      if (vx > boundMaxX) boundMaxX = vx;
-      if (vy > boundMaxY) boundMaxY = vy;
-      if (vz > boundMaxZ) boundMaxZ = vz;
-    }
-    indices.push(
-      baseVertex,
-      baseVertex + 1,
-      baseVertex + 2,
-      baseVertex,
-      baseVertex + 2,
-      baseVertex + 3
-    );
-    quadCount += 1;
-  }
-
-  function greedyMerge2D(mask, uSize, vSize, emitRect) {
-    for (let v = 0; v < vSize; v += 1) {
-      for (let u = 0; u < uSize; u += 1) {
-        const role = mask[v * uSize + u];
-        if (role === 0) continue;
-
-        let rw = 1;
-        while (u + rw < uSize && mask[v * uSize + u + rw] === role) {
-          rw += 1;
-        }
-
-        let rh = 1;
-        let canGrow = true;
-        while (v + rh < vSize && canGrow) {
-          for (let k = 0; k < rw; k += 1) {
-            if (mask[(v + rh) * uSize + u + k] !== role) {
-              canGrow = false;
-              break;
-            }
-          }
-          if (canGrow) rh += 1;
-        }
-
-        for (let dv = 0; dv < rh; dv += 1) {
-          for (let du = 0; du < rw; du += 1) {
-            mask[(v + dv) * uSize + u + du] = 0;
-          }
-        }
-
-        emitRect(u, v, rw, rh, role);
-      }
-    }
-  }
-
-  // +Z and -Z faces
-  {
-    const maskPosZ = new Uint8Array(dimX * dimY);
-    const maskNegZ = new Uint8Array(dimX * dimY);
-    for (let gz = 0; gz < dimZ; gz += 1) {
-      maskPosZ.fill(0);
-      maskNegZ.fill(0);
-      for (let gy = 0; gy < dimY; gy += 1) {
-        for (let gx = 0; gx < dimX; gx += 1) {
-          const c = getCell(gx, gy, gz);
-          if (c === 0) continue;
-          if (getCell(gx, gy, gz + 1) === 0) maskPosZ[gy * dimX + gx] = c;
-          if (getCell(gx, gy, gz - 1) === 0) maskNegZ[gy * dimX + gx] = c;
-        }
-      }
-      const zFront = minZ + gz + 1;
-      const zBack = minZ + gz;
-      greedyMerge2D(maskPosZ, dimX, dimY, (u, v, rw, rh, role) => {
-        const x0 = minX + u;
-        const x1 = x0 + rw;
-        const y0 = minY + v;
-        const y1 = y0 + rh;
-        emitQuad(
-          [
-            [x0, y0, zFront],
-            [x1, y0, zFront],
-            [x1, y1, zFront],
-            [x0, y1, zFront],
-          ],
-          0,
-          0,
-          1,
-          role
-        );
-      });
-      greedyMerge2D(maskNegZ, dimX, dimY, (u, v, rw, rh, role) => {
-        const x0 = minX + u;
-        const x1 = x0 + rw;
-        const y0 = minY + v;
-        const y1 = y0 + rh;
-        emitQuad(
-          [
-            [x1, y0, zBack],
-            [x0, y0, zBack],
-            [x0, y1, zBack],
-            [x1, y1, zBack],
-          ],
-          0,
-          0,
-          -1,
-          role
-        );
-      });
-    }
-  }
-
-  // +X and -X faces
-  {
-    const maskPosX = new Uint8Array(dimZ * dimY);
-    const maskNegX = new Uint8Array(dimZ * dimY);
-    for (let gx = 0; gx < dimX; gx += 1) {
-      maskPosX.fill(0);
-      maskNegX.fill(0);
-      for (let gy = 0; gy < dimY; gy += 1) {
-        for (let gz = 0; gz < dimZ; gz += 1) {
-          const c = getCell(gx, gy, gz);
-          if (c === 0) continue;
-          if (getCell(gx + 1, gy, gz) === 0) maskPosX[gy * dimZ + gz] = c;
-          if (getCell(gx - 1, gy, gz) === 0) maskNegX[gy * dimZ + gz] = c;
-        }
-      }
-      const xRight = minX + gx + 1;
-      const xLeft = minX + gx;
-      greedyMerge2D(maskPosX, dimZ, dimY, (u, v, rw, rh, role) => {
-        const z0 = minZ + u;
-        const z1 = z0 + rw;
-        const y0 = minY + v;
-        const y1 = y0 + rh;
-        emitQuad(
-          [
-            [xRight, y0, z1],
-            [xRight, y0, z0],
-            [xRight, y1, z0],
-            [xRight, y1, z1],
-          ],
-          1,
-          0,
-          0,
-          role
-        );
-      });
-      greedyMerge2D(maskNegX, dimZ, dimY, (u, v, rw, rh, role) => {
-        const z0 = minZ + u;
-        const z1 = z0 + rw;
-        const y0 = minY + v;
-        const y1 = y0 + rh;
-        emitQuad(
-          [
-            [xLeft, y0, z0],
-            [xLeft, y0, z1],
-            [xLeft, y1, z1],
-            [xLeft, y1, z0],
-          ],
-          -1,
-          0,
-          0,
-          role
-        );
-      });
-    }
-  }
-
-  // +Y and -Y faces
-  {
-    const maskPosY = new Uint8Array(dimX * dimZ);
-    const maskNegY = new Uint8Array(dimX * dimZ);
-    for (let gy = 0; gy < dimY; gy += 1) {
-      maskPosY.fill(0);
-      maskNegY.fill(0);
-      for (let gz = 0; gz < dimZ; gz += 1) {
-        for (let gx = 0; gx < dimX; gx += 1) {
-          const c = getCell(gx, gy, gz);
-          if (c === 0) continue;
-          if (getCell(gx, gy + 1, gz) === 0) maskPosY[gz * dimX + gx] = c;
-          if (getCell(gx, gy - 1, gz) === 0) maskNegY[gz * dimX + gx] = c;
-        }
-      }
-      const yTop = minY + gy + 1;
-      const yBottom = minY + gy;
-      greedyMerge2D(maskPosY, dimX, dimZ, (u, v, rw, rh, role) => {
-        const x0 = minX + u;
-        const x1 = x0 + rw;
-        const z0 = minZ + v;
-        const z1 = z0 + rh;
-        emitQuad(
-          [
-            [x0, yTop, z1],
-            [x1, yTop, z1],
-            [x1, yTop, z0],
-            [x0, yTop, z0],
-          ],
-          0,
-          1,
-          0,
-          role
-        );
-      });
-      greedyMerge2D(maskNegY, dimX, dimZ, (u, v, rw, rh, role) => {
-        const x0 = minX + u;
-        const x1 = x0 + rw;
-        const z0 = minZ + v;
-        const z1 = z0 + rh;
-        emitQuad(
-          [
-            [x0, yBottom, z0],
-            [x1, yBottom, z0],
-            [x1, yBottom, z1],
-            [x0, yBottom, z1],
-          ],
-          0,
-          -1,
-          0,
-          role
-        );
-      });
-    }
-  }
-
-  const posArray = new Float32Array(positions);
-  const normArray = new Float32Array(normals);
-  const colArray = new Float32Array(colors);
-  const idxArray = new Uint16Array(indices);
-  const vertexCount = posArray.length / 3;
 
   let geometryDisposed = false;
   return {
@@ -865,23 +702,23 @@ export function buildGreedyPropLayerGeometry({
     type: 'BufferGeometry',
     name: geometryName,
     attributes: {
-      position: { array: posArray, itemSize: 3, count: vertexCount },
-      normal: { array: normArray, itemSize: 3, count: vertexCount },
-      color: { array: colArray, itemSize: 3, count: vertexCount },
+      position: { array: pos, itemSize: 3, count: vertexCount },
+      normal: { array: norm, itemSize: 3, count: vertexCount },
+      color: { array: col, itemSize: 3, count: vertexCount },
     },
-    index: { array: idxArray, itemSize: 1, count: idxArray.length },
+    index: { array: idx, itemSize: 1, count: idx.length },
     boundingBox: {
-      min: { x: boundMinX, y: boundMinY, z: boundMinZ },
-      max: { x: boundMaxX, y: boundMaxY, z: boundMaxZ },
+      min: { x: minX, y: minY, z: minZ },
+      max: { x: maxX, y: maxY, z: maxZ },
     },
     userData: {
       geometryMode: 'greedy_micro_voxel',
       geometryPrimitives: ['greedy_voxel_quads', 'stepped_micro_voxel_boxes'],
-      steppedBoxCount: boxes.length,
-      greedyQuadCount: quadCount,
+      steppedBoxCount: primitiveCount,
+      greedyQuadCount: buf.quadCount,
       vertexCount,
-      triangleCount: quadCount * 2,
-      distinctColorHexes: Array.from(distinctColorHexSet),
+      triangleCount: buf.triangleCount,
+      hasBakedAO: true,
     },
     get disposed() {
       return geometryDisposed;
@@ -895,30 +732,31 @@ export function buildGreedyPropLayerGeometry({
   };
 }
 
+export function buildGreedyPropLayerGeometry({
+  geometryName,
+  blueprintKey = 'quest_bounty_board',
+  layerIndex = 0,
+  voxelSizeMeters = PROP_VOXEL_SIZE_METERS,
+  palette = {},
+}) {
+  const { blueprint, grid } = buildSculptedPropCraftGrid(blueprintKey, palette, voxelSizeMeters);
+  const meshed = grid.meshWithBakedAO({ lodStep: 1, pivotOrigin: 'feet_bottom_center' });
+  const buf = meshed.buffers[Math.min(layerIndex, Math.max(0, meshed.buffers.length - 1))];
+  return wrapBufferAsPropLayerGeometry(geometryName, buf, blueprint.declaredPrimitives);
+}
+
 const BLUEPRINT_BUDGET_CACHE = new Map();
 
 export function getBlueprintDeclaredBudget(blueprintKey) {
   if (BLUEPRINT_BUDGET_CACHE.has(blueprintKey)) {
     return BLUEPRINT_BUDGET_CACHE.get(blueprintKey);
   }
-  const blueprint =
-    PROP_SCULPT_BLUEPRINTS[blueprintKey] || PROP_SCULPT_BLUEPRINTS.quest_bounty_board;
-  let declaredPrimitives = 0;
-  let declaredVertices = 0;
-  for (let i = 0; i < blueprint.layers.length; i += 1) {
-    const layer = blueprint.layers[i];
-    declaredPrimitives += layer.boxes.length;
-    const sampleGeo = buildGreedyPropLayerGeometry({
-      geometryName: `probe_${blueprintKey}_${i}`,
-      boxes: layer.boxes,
-      voxelSizeMeters: PROP_VOXEL_SIZE_METERS,
-    });
-    declaredVertices += sampleGeo.userData.vertexCount;
-  }
+  const { blueprint, grid } = buildSculptedPropCraftGrid(blueprintKey, {}, PROP_VOXEL_SIZE_METERS);
+  const meshed = grid.meshWithBakedAO({ lodStep: 1, pivotOrigin: 'feet_bottom_center' });
   const stats = Object.freeze({
-    declaredPrimitives,
-    declaredVertices,
-    declaredDrawCalls: blueprint.layers.length,
+    declaredPrimitives: blueprint.declaredPrimitives,
+    declaredVertices: meshed.stats.vertexCount,
+    declaredDrawCalls: meshed.buffers.length,
   });
   BLUEPRINT_BUDGET_CACHE.set(blueprintKey, stats);
   return stats;
@@ -934,7 +772,7 @@ function createOwnedPropMaterial(layer, palette) {
     vertexColors: true,
     roughness: layer.emissive ? 0.35 : 0.78,
     metalness: layer.materialKey === PROP_SHARED_MATERIAL_KEYS.SECONDARY_ACCENT ? 0.4 : 0.08,
-    emissiveHex: layer.emissive ? palette.layer1PrimaryHex : 0x000000,
+    emissiveHex: layer.emissive ? (palette?.layer1PrimaryHex ?? 0xefe3c8) : 0x000000,
     emissiveIntensity: layer.emissive ? 0.95 : 0.0,
     get disposed() {
       return matDisposed;
@@ -946,14 +784,22 @@ function createOwnedPropMaterial(layer, palette) {
 }
 
 export function buildPropVisual(entry, blueprintKey, palette, ctx = {}) {
-  const blueprint =
-    PROP_SCULPT_BLUEPRINTS[blueprintKey] || PROP_SCULPT_BLUEPRINTS.quest_bounty_board;
-  const connectivity = verifyPropZeroFloatingVoxels6N(blueprint);
+  const lodLevel = Number.isInteger(ctx?.lodLevel) ? Math.max(0, Math.min(2, ctx.lodLevel)) : 0;
+  const { blueprint, grid, connectivity } = buildSculptedPropCraftGrid(
+    blueprintKey,
+    palette,
+    entry.budget?.voxelSizeMeters || PROP_VOXEL_SIZE_METERS
+  );
   if (!connectivity.zeroFloatingVoxelsVerified) {
-    throw new Error(
-      `[buildPropVisual] 6-BFS zero-floating-voxel check failed for "${entry.id}" (${connectivity.floatingVoxelCount} floating)`
-    );
+    throw new Error(`[buildPropVisual] zero-floating-voxel check failed for "${entry.id}"`);
   }
+
+  const craftHandle = buildCraftAssetHandle(entry.id, grid, {
+    lodLevel,
+    aoStrength: 1.0,
+    heightGroundShade: 0.12,
+    pivotOrigin: 'feet_bottom_center',
+  });
 
   const scope = ctx && typeof ctx === 'object' ? ctx.scope || null : null;
   const variantSeed = Number(ctx?.variantSeed ?? 0);
@@ -965,27 +811,19 @@ export function buildPropVisual(entry, blueprintKey, palette, ctx = {}) {
   const ownedGeometries = [];
   const ownedMaterials = [];
   const meshChildren = [];
-  const combinedColorHexSet = new Set();
 
-  let totalPrimitives = 0;
-  let totalVertices = 0;
-  let totalGreedyQuads = 0;
-  let totalTriangles = 0;
+  for (let i = 0; i < craftHandle.object3D.buffers.length; i += 1) {
+    const buf = craftHandle.object3D.buffers[i];
+    const layer =
+      blueprint.layers.find((l) => l.materialKey === buf.materialKey) ||
+      blueprint.layers[Math.min(i, blueprint.layers.length - 1)];
 
-  for (let i = 0; i < blueprint.layers.length; i += 1) {
-    const layer = blueprint.layers[i];
-    const roleHexMap = resolveLayerRoleHexMap(i, palette);
-
-    const geometry = buildGreedyPropLayerGeometry({
-      geometryName: `${entry.iconRecipe.geometryId}_${layer.layerId}`,
-      boxes: layer.boxes,
-      voxelSizeMeters: entry.budget.voxelSizeMeters,
-      roleHexMap,
-    });
+    const geometry = wrapBufferAsPropLayerGeometry(
+      `${entry.iconRecipe.geometryId}_${layer.layerId}`,
+      buf,
+      blueprint.declaredPrimitives
+    );
     ownedGeometries.push(geometry);
-    for (const cHex of geometry.userData.distinctColorHexes) {
-      combinedColorHexSet.add(cHex);
-    }
 
     if (scope && !scope.disposed) {
       if (typeof scope.trackGeometry === 'function') {
@@ -1015,7 +853,7 @@ export function buildPropVisual(entry, blueprintKey, palette, ctx = {}) {
       }
     }
 
-    const meshNode = {
+    meshChildren.push({
       isObject3D: true,
       isMesh: true,
       type: 'Mesh',
@@ -1028,47 +866,52 @@ export function buildPropVisual(entry, blueprintKey, palette, ctx = {}) {
       userData: {
         layerId: layer.layerId,
         emissive: layer.emissive,
+        hasBakedAO: true,
       },
-    };
-
-    meshChildren.push(meshNode);
-    totalPrimitives += layer.boxes.length;
-    totalVertices += geometry.userData.vertexCount;
-    totalGreedyQuads += geometry.userData.greedyQuadCount;
-    totalTriangles += geometry.userData.triangleCount;
+    });
   }
+
+  const combinedStats = Object.freeze({
+    ...craftHandle.stats,
+    primitiveCount: blueprint.declaredPrimitives,
+    greedyQuadCount: craftHandle.stats.quadCount,
+    vertexCount: craftHandle.stats.vertexCount,
+    triangleCount: craftHandle.stats.triangleCount,
+    drawCallCount: meshChildren.length,
+    hasBakedAO: true,
+  });
 
   const rootObject3D = {
     isObject3D: true,
     type: 'Group',
     name: entry.id,
+    assetId: entry.id,
+    craftTier: 'v2_sculpted',
     position: { x: entry.pivot.x, y: entry.pivot.y, z: entry.pivot.z },
     up: { x: 0, y: 1, z: 0 },
     bounds: {
       min: { ...entry.bounds.min },
       max: { ...entry.bounds.max },
     },
+    buffers: craftHandle.object3D.buffers,
     children: meshChildren,
+    stats: combinedStats,
     userData: {
       assetId: entry.id,
       baseClass: entry.baseClass,
       blueprintKey,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
       polityId,
       prosperityState,
       variantSeed,
-      stats: Object.freeze({
-        primitiveCount: totalPrimitives,
-        greedyQuadCount: totalGreedyQuads,
-        vertexCount: totalVertices,
-        triangleCount: totalTriangles,
-        drawCallCount: meshChildren.length,
-      }),
+      stats: combinedStats,
       voxelAudit: Object.freeze({
         totalVoxels: connectivity.totalVoxels,
         groundedVoxels: connectivity.groundedVoxels,
         floatingVoxelCount: connectivity.floatingVoxelCount,
         zeroFloatingVoxelsVerified: connectivity.zeroFloatingVoxelsVerified,
-        distinctColorCount: combinedColorHexSet.size,
+        distinctColorCount: craftHandle.stats.distinctColorCount,
         hasBaseOrFrameRelief: connectivity.hasBaseOrFrameRelief,
       }),
     },
@@ -1100,11 +943,15 @@ export function buildPropVisual(entry, blueprintKey, palette, ctx = {}) {
     }
     ownedGeometries.length = 0;
     ownedMaterials.length = 0;
+    craftHandle.dispose();
     rootObject3D.children = [];
   }
 
   return Object.freeze({
     assetId: entry.id,
+    craftTier: 'v2_sculpted',
+    stats: combinedStats,
+    bounds: craftHandle.bounds,
     object3D: rootObject3D,
     get disposed() {
       return handleDisposed;

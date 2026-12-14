@@ -1,8 +1,8 @@
 /**
  * @file src/content/packs/wardrobe/route_c_cloaks_hair_expressions/sculptorsFaceAndHair.js
- * 16 bespoke 3D micro-voxel sculptors & Route C specifications for Groups 4-5:
- * - Group 4: 8 Ear Ornaments, Horn Ornaments & Facial Accessories
- * - Group 5: 8 Multi-Style 3D Hair Clusters with hair-strand swing ranges
+ * 16 V2 Sculpted 3D micro-voxel sculptors & Route C specifications for Groups 4-5:
+ * - Group 4: 8 Ear Ornaments, Horn Ornaments & Facial Accessories (0.018m fine filigree)
+ * - Group 5: 8 Multi-Style 3D Hair Clusters with 1-voxel-thin flowing hair locks (0.019m)
  */
 
 import {
@@ -23,259 +23,313 @@ const HW_DARK_IRON = 0x464e59;
 const HW_CYAN_CRYSTAL = 0x4fd1c5;
 const HW_OPTIC_LENS = 0xa8e6f0;
 const HW_CARVED_WOOD = 0x7c5233;
-const HW_HORN_IVORY = 0xded4be;
 
 const FULL_FACE_EXPRESSIONS = ['neutral', 'warm_smile', 'combat_glare', 'blink_soft', 'surprised'];
 const FULL_FACE_SLOTS = ['brow', 'eyelid', 'mouth'];
 
 /* ============================================================================
- * Group 4: Ear Ornaments, Horn Ornaments & Facial Accessories (8 sculptors)
+ * Group 4: Ear Ornaments, Horn Ornaments & Facial Accessories (8 V2 Sculptors)
  * ========================================================================== */
 
-function sculptBrassDropEarOrnament() {
-  const g = new RouteCVoxelGrid(18, 10, 14, 0.018);
-  for (const ex of [2, 15]) {
-    // Brass ear cuff hook + dyed silk bead & braided tassel drop reaching vy = 0
-    g.box(ex, 6, 6, ex + 1, 8, 8, CH_FIXED, HW_AGED_BRASS);
-    g.box(ex, 3, 6, ex + 1, 5, 8, CH_PRIMARY, SHADE_BASE);
-    g.box(ex, 0, 6, ex + 1, 2, 8, CH_SECONDARY, SHADE_LIGHT);
-    g.setFixed(ex, 2, 7, HW_STAR_GOLD);
+function sculptBrassDropEarOrnament(opts = {}) {
+  const g = new RouteCVoxelGrid(20, 12, 14, opts.voxelSize || 0.018, {
+    ...opts,
+    allowPairedComponents: true,
+  });
+  for (const [ex, dir] of [
+    [2, 1],
+    [17, -1],
+  ]) {
+    g.fillBox(ex, 8, 5, ex + dir, 10, 8, CH_FIXED, HW_AGED_BRASS);
+    g.clear(ex + dir, 8, 6);
+    g.setFixed(ex, 7, 6, HW_STAR_GOLD);
+    g.setFixed(ex, 7, 7, HW_STAR_GOLD);
+    g.fillBox(ex, 4, 5, ex + dir, 6, 8, CH_PRIMARY, SHADE_BASE);
+    g.setPrimary(ex, 5, 4, SHADE_LIGHT);
+    g.setPrimary(ex, 5, 9, SHADE_LIGHT);
+    g.fillBox(ex, 3, 6, ex + dir, 3, 7, CH_FIXED, HW_STAR_GOLD);
+    g.sculptLateralMembraneRect(ex, 0, 5, 2, 8, CH_SECONDARY, SHADE_LIGHT);
+    g.setSecondary(ex + dir, 0, 6, SHADE_DARK);
+    g.setSecondary(ex + dir, 0, 7, SHADE_DARK);
+    g.setSecondary(ex + dir, 1, 6, SHADE_BASE);
   }
   return g;
 }
 
-function sculptCyanCrystalStuds() {
-  const g = new RouteCVoxelGrid(18, 8, 14, 0.018);
-  for (const ex of [2, 15]) {
-    // Silver claw setting + luminous cyan crystal facet + tiny secondary silk backing ribbon
-    g.box(ex, 2, 6, ex + 1, 5, 9, CH_FIXED, HW_STERLING_SILVER);
-    g.box(ex, 3, 7, ex + 1, 4, 9, CH_FIXED, HW_CYAN_CRYSTAL);
-    g.box(ex, 1, 6, ex + 1, 2, 7, CH_PRIMARY, SHADE_BASE);
-    g.box(ex, 0, 6, ex + 1, 1, 7, CH_SECONDARY, SHADE_LIGHT);
+function sculptCyanCrystalStuds(opts = {}) {
+  const g = new RouteCVoxelGrid(20, 10, 14, opts.voxelSize || 0.018, {
+    ...opts,
+    allowPairedComponents: true,
+  });
+  for (const [ex, dir] of [
+    [2, 1],
+    [17, -1],
+  ]) {
+    g.fillBox(ex, 3, 5, ex + dir, 7, 9, CH_FIXED, HW_STERLING_SILVER);
+    g.fillBox(ex, 4, 6, ex, 6, 8, CH_FIXED, HW_CYAN_CRYSTAL);
+    g.setFixed(ex - dir < 0 || ex - dir >= 20 ? ex : ex - dir, 5, 7, HW_CYAN_CRYSTAL);
+    g.fillBox(ex + dir, 2, 6, ex + dir * 2, 6, 8, CH_PRIMARY, SHADE_BASE);
+    g.setPrimary(ex + dir, 4, 5, SHADE_LIGHT);
+    g.fillBox(ex + dir, 0, 6, ex + dir, 2, 8, CH_SECONDARY, SHADE_LIGHT);
+    g.setFixed(ex, 0, 7, HW_STERLING_SILVER);
+    g.setFixed(ex, 1, 7, HW_STERLING_SILVER);
+    g.setFixed(ex, 2, 7, HW_STERLING_SILVER);
   }
   return g;
 }
 
-function sculptCarvedHornCuff() {
-  const g = new RouteCVoxelGrid(20, 12, 16, 0.02);
-  for (const hx of [3, 15]) {
-    // Stepped carved brass-and-leather horn cuff sleeves with dangling cord wrap
-    g.box(hx, 3, 7, hx + 2, 9, 10, CH_FIXED, HW_AGED_BRASS);
-    g.box(hx, 5, 7, hx + 2, 7, 10, CH_PRIMARY, SHADE_BASE);
-    g.box(hx, 0, 8, hx + 1, 3, 9, CH_SECONDARY, SHADE_LIGHT);
-    g.setFixed(hx + 1, 8, 10, HW_STAR_GOLD);
+function sculptCarvedHornCuff(opts = {}) {
+  const g = new RouteCVoxelGrid(22, 14, 16, opts.voxelSize || 0.018, {
+    ...opts,
+    allowPairedComponents: true,
+  });
+  for (const cx of [5, 17]) {
+    g.sculptEllipticalBand({ cx, cz: 8, y0: 4, y1: 5, rx: 2, rz: 2, channel: CH_FIXED, fixedHex: HW_AGED_BRASS });
+    g.sculptEllipticalBand({ cx, cz: 8, y0: 6, y1: 8, rx: 2, rz: 2, channel: CH_PRIMARY, shade: SHADE_BASE });
+    g.sculptEllipticalBand({ cx, cz: 8, y0: 9, y1: 11, rx: 2, rz: 2, channel: CH_FIXED, fixedHex: HW_AGED_BRASS });
+    g.setFixed(cx, 10, 11, HW_STAR_GOLD);
+    g.setFixed(cx, 5, 11, HW_STAR_GOLD);
+    g.fillBox(cx, 0, 10, cx + 1, 3, 10, CH_SECONDARY, SHADE_LIGHT);
+    g.setFixed(cx, 2, 10, HW_STAR_GOLD);
   }
   return g;
 }
 
-function sculptTwinBuckleHornTrim() {
-  const g = new RouteCVoxelGrid(20, 14, 16, 0.02);
-  for (const hx of [3, 15]) {
-    // Double leather buckle bands clasping horn shafts + silver chain bridge
-    g.box(hx, 2, 7, hx + 2, 5, 10, CH_PRIMARY, SHADE_DARK);
-    g.box(hx, 7, 6, hx + 2, 10, 9, CH_PRIMARY, SHADE_BASE);
-    g.setFixed(hx + 1, 3, 10, HW_STERLING_SILVER);
-    g.setFixed(hx + 1, 8, 9, HW_STERLING_SILVER);
-    g.box(hx, 0, 8, hx + 1, 2, 9, CH_SECONDARY, SHADE_LIGHT);
+function sculptTwinBuckleHornTrim(opts = {}) {
+  const g = new RouteCVoxelGrid(22, 14, 16, opts.voxelSize || 0.018, opts);
+  for (const cx of [5, 17]) {
+    g.sculptEllipticalBand({ cx, cz: 8, y0: 3, y1: 5, rx: 2, rz: 2, channel: CH_PRIMARY, shade: SHADE_DARK });
+    g.sculptEllipticalBand({ cx, cz: 7, y0: 8, y1: 10, rx: 2, rz: 2, channel: CH_PRIMARY, shade: SHADE_BASE });
+    g.fillBox(cx - 1, 5, 6, cx + 1, 8, 6, CH_PRIMARY, SHADE_DARK);
+    g.setFixed(cx, 4, 10, HW_STERLING_SILVER);
+    g.setFixed(cx, 9, 9, HW_STERLING_SILVER);
+    g.fillBox(cx, 0, 9, cx, 3, 10, CH_SECONDARY, SHADE_LIGHT);
   }
-  // Thin cord bridge across brow
-  g.box(5, 6, 10, 15, 6, 11, CH_SECONDARY, SHADE_BASE);
-  g.setFixed(10, 6, 11, HW_STERLING_SILVER);
+  g.sculptRibbonStrip(
+    [
+      { x: 7, y: 5, z: 10, halfW: 0.6 },
+      { x: 11, y: 4, z: 11, halfW: 0.6 },
+      { x: 15, y: 5, z: 10, halfW: 0.6 },
+    ],
+    { channel: CH_SECONDARY, widthAxis: 'z' }
+  );
+  g.fillBox(10, 3, 11, 12, 5, 12, CH_FIXED, HW_STERLING_SILVER);
   return g;
 }
 
-function sculptHalfCarvedWoodMask() {
-  const g = new RouteCVoxelGrid(18, 12, 16, 0.02);
-  // Braided head tie cords (CH_SECONDARY)
-  g.box(2, 4, 3, 3, 6, 12, CH_SECONDARY, SHADE_DARK);
-  g.box(15, 4, 3, 16, 6, 12, CH_SECONDARY, SHADE_DARK);
-  // Carved upper-face heartwood mask leaving lower mouth uncovered, with painted brow motifs
-  g.box(3, 2, 12, 15, 9, 14, CH_PRIMARY, SHADE_BASE);
-  g.box(5, 4, 12, 7, 6, 14, CH_EMPTY);
-  g.box(11, 4, 12, 13, 6, 14, CH_EMPTY);
-  g.box(4, 7, 14, 8, 8, 14, CH_SECONDARY, SHADE_LIGHT);
-  g.box(10, 7, 14, 14, 8, 14, CH_SECONDARY, SHADE_LIGHT);
-  g.box(8, 0, 13, 10, 4, 15, CH_FIXED, HW_CARVED_WOOD);
-  g.setFixed(9, 8, 14, HW_AGED_BRASS);
+function sculptHalfCarvedWoodMask(opts = {}) {
+  const g = new RouteCVoxelGrid(20, 12, 18, opts.voxelSize || 0.018, opts);
+  g.sculptEllipticalBand({
+    cx: 10,
+    cz: 8,
+    y0: 5,
+    y1: 6,
+    rx: 6,
+    rz: 6,
+    channel: CH_SECONDARY,
+    shade: SHADE_DARK,
+    openFrontDeg: 80,
+    frontSign: 1,
+  });
+  g.sculptPlanarMembraneRect(4, 2, 6, 9, 13, CH_PRIMARY, SHADE_DARK);
+  g.sculptPlanarMembraneRect(14, 2, 16, 9, 13, CH_PRIMARY, SHADE_DARK);
+  g.sculptPlanarMembraneRect(6, 2, 14, 10, 14, CH_PRIMARY, SHADE_BASE);
+  g.fillBox(6, 4, 13, 8, 6, 15, CH_EMPTY);
+  g.fillBox(12, 4, 13, 14, 6, 15, CH_EMPTY);
+  g.sculptPlanarMembraneRect(5, 8, 8, 9, 14, CH_SECONDARY, SHADE_LIGHT);
+  g.sculptPlanarMembraneRect(12, 8, 15, 9, 14, CH_SECONDARY, SHADE_LIGHT);
+  g.fillBox(9, 0, 14, 11, 7, 15, CH_FIXED, HW_CARVED_WOOD);
+  g.setFixed(10, 8, 15, HW_AGED_BRASS);
+  g.sealLateralPleatSeams(0, 10);
   return g;
 }
 
-function sculptCrowbeakLeatherMask() {
-  const g = new RouteCVoxelGrid(18, 12, 20, 0.02);
-  // Buckled head straps & stitched oil-leather apothecary beak mask
-  g.octagonalShellBand(9, 8, 4, 7, 6, 6, 1, CH_SECONDARY, SHADE_DARK);
-  g.box(4, 2, 12, 14, 8, 14, CH_PRIMARY, SHADE_BASE);
-  // Stepped tapered herb-filter beak projecting along +Z (vy = 0..5)
-  g.box(6, 1, 14, 12, 6, 16, CH_PRIMARY, SHADE_DARK);
-  g.box(7, 0, 16, 11, 4, 18, CH_PRIMARY, SHADE_BASE);
-  g.box(8, 0, 18, 10, 2, 19, CH_SECONDARY, SHADE_DARK);
-  // Brass rivet seams & optic glass eye ports (CH_FIXED)
-  g.box(5, 5, 14, 7, 7, 15, CH_FIXED, HW_OPTIC_LENS);
-  g.box(11, 5, 14, 13, 7, 15, CH_FIXED, HW_OPTIC_LENS);
-  g.setFixed(9, 5, 16, HW_AGED_BRASS);
+function sculptCrowbeakLeatherMask(opts = {}) {
+  const g = new RouteCVoxelGrid(20, 14, 22, opts.voxelSize || 0.018, opts);
+  g.sculptEllipticalBand({ cx: 10, cz: 8, y0: 5, y1: 7, rx: 6, rz: 6, channel: CH_SECONDARY, shade: SHADE_DARK });
+  g.sculptPlanarMembraneRect(4, 2, 16, 10, 13, CH_PRIMARY, SHADE_BASE);
+  g.sculptLateralMembraneRect(4, 3, 11, 9, 13, CH_PRIMARY, SHADE_DARK);
+  g.sculptLateralMembraneRect(16, 3, 11, 9, 13, CH_PRIMARY, SHADE_DARK);
+  g.sculptDyeSpine(
+    [
+      { x: 10, y: 5.5, z: 14, rx: 3.0, ry: 2.5, rz: 1.5 },
+      { x: 10, y: 3.5, z: 17, rx: 2.0, ry: 1.8, rz: 1.6 },
+      { x: 10, y: 1.0, z: 20, rx: 1.0, ry: 1.0, rz: 1.2 },
+    ],
+    { channel: CH_PRIMARY, shade: SHADE_DARK }
+  );
+  g.fillBox(9, 0, 19, 11, 2, 20, CH_SECONDARY, SHADE_DARK);
+  g.fillBox(6, 6, 13, 8, 8, 14, CH_FIXED, HW_OPTIC_LENS);
+  g.fillBox(12, 6, 13, 14, 8, 14, CH_FIXED, HW_OPTIC_LENS);
+  g.setFixed(10, 8, 14, HW_AGED_BRASS);
+  g.setFixed(10, 6, 16, HW_AGED_BRASS);
+  g.setFixed(10, 4, 18, HW_AGED_BRASS);
   return g;
 }
 
-function sculptIronmeshFaceGuard() {
-  const g = new RouteCVoxelGrid(18, 10, 16, 0.02);
-  // Padded leather cheek & chin liner with adjustable rear strap (CH_PRIMARY + CH_SECONDARY)
-  g.octagonalShellBand(9, 8, 2, 5, 6, 6, 1, CH_SECONDARY, SHADE_DARK);
-  g.box(4, 0, 11, 14, 6, 13, CH_PRIMARY, SHADE_BASE);
-  // Stepped dark-iron lattice mouth/jaw guard leaving upper eyes & brows open (CH_FIXED)
-  g.box(5, 1, 13, 13, 5, 14, CH_FIXED, HW_DARK_IRON);
-  for (const vx of [6, 9, 12]) {
+function sculptIronmeshFaceGuard(opts = {}) {
+  const g = new RouteCVoxelGrid(20, 12, 18, opts.voxelSize || 0.018, opts);
+  g.sculptEllipticalBand({ cx: 10, cz: 8, y0: 3, y1: 5, rx: 6, rz: 6, channel: CH_SECONDARY, shade: SHADE_DARK });
+  g.sculptLateralMembraneRect(4, 1, 10, 7, 13, CH_PRIMARY, SHADE_BASE);
+  g.sculptLateralMembraneRect(16, 1, 10, 7, 13, CH_PRIMARY, SHADE_BASE);
+  g.sculptPlanarMembraneRect(5, 0, 15, 7, 13, CH_PRIMARY, SHADE_DARK);
+  g.sculptPlanarMembraneRect(6, 1, 14, 6, 14, CH_FIXED, HW_DARK_IRON);
+  for (const vx of [7, 10, 13]) {
     g.setSecondary(vx, 3, 14, SHADE_LIGHT);
+    g.setSecondary(vx, 5, 14, SHADE_LIGHT);
   }
-  g.setFixed(4, 4, 13, HW_AGED_BRASS);
-  g.setFixed(14, 4, 13, HW_AGED_BRASS);
+  g.fillBox(4, 4, 13, 5, 6, 14, CH_FIXED, HW_AGED_BRASS);
+  g.fillBox(15, 4, 13, 16, 6, 14, CH_FIXED, HW_AGED_BRASS);
+  g.sealLateralPleatSeams(0, 7);
   return g;
 }
 
-function sculptAngledEyepatch() {
-  const g = new RouteCVoxelGrid(18, 10, 16, 0.018);
-  // Diagonal head strap wrapping asymmetrically from left brow across right eye to nape
-  g.octagonalShellBand(9, 8, 4, 5, 6, 6, 1, CH_SECONDARY, SHADE_DARK);
-  // Molded leather eye shield over left eye (+X/left side) with stitched edge & brass stud
-  g.box(10, 1, 13, 14, 6, 14, CH_PRIMARY, SHADE_BASE);
-  g.box(10, 0, 13, 14, 1, 14, CH_SECONDARY, SHADE_LIGHT);
-  g.setFixed(12, 3, 14, HW_AGED_BRASS);
+function sculptAngledEyepatch(opts = {}) {
+  const g = new RouteCVoxelGrid(20, 12, 18, opts.voxelSize || 0.018, opts);
+  g.sculptEllipticalBand({ cx: 10, cz: 8, y0: 5, y1: 6, rx: 6, rz: 6, channel: CH_SECONDARY, shade: SHADE_DARK });
+  g.sculptRibbonStrip(
+    [
+      { x: 6, y: 8, z: 14, halfW: 0.7 },
+      { x: 11, y: 6, z: 14, halfW: 0.7 },
+      { x: 16, y: 4, z: 13, halfW: 0.7 },
+    ],
+    { channel: CH_SECONDARY }
+  );
+  g.sculptPlanarMembraneRect(11, 1, 15, 7, 14, CH_PRIMARY, SHADE_BASE);
+  g.sculptPlanarMembraneRect(12, 2, 14, 6, 15, CH_PRIMARY, SHADE_DARK);
+  g.sculptPlanarMembraneRect(11, 0, 15, 1, 14, CH_SECONDARY, SHADE_LIGHT);
+  g.fillBox(12, 3, 15, 13, 5, 16, CH_FIXED, HW_AGED_BRASS);
+  g.sealLateralPleatSeams(0, 8);
   return g;
 }
 
 /* ============================================================================
- * Group 5: Multi-Style 3D Hair Clusters (8 sculptors in `headwear_hat`)
+ * Group 5: Multi-Style 3D Hair Clusters (8 V2 Sculptors in `headwear_hat`)
  * ========================================================================== */
 
-function sculptHighPonytailHair() {
-  const g = new RouteCVoxelGrid(18, 20, 22, 0.022);
-  // Layered crown hair cap with swept front fringe (CH_PRIMARY)
-  g.octagonalShellBand(9, 12, 8, 15, 6, 6, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalShellBand(9, 12, 15, 17, 5, 5, 5, CH_PRIMARY, SHADE_LIGHT);
-  g.box(5, 8, 11, 13, 13, 17, CH_EMPTY);
-  g.box(5, 12, 17, 13, 15, 18, CH_PRIMARY, SHADE_LIGHT);
-  // Dyed silk hair tie cuff & brass hair clasp at high crown back (CH_SECONDARY + CH_FIXED)
-  g.box(7, 13, 4, 11, 16, 6, CH_SECONDARY, SHADE_LIGHT);
-  g.setFixed(9, 15, 4, HW_AGED_BRASS);
-  // Cascading 3D stepped ponytail cluster sweeping down back to vy = 0
-  for (let vy = 0; vy <= 14; vy += 1) {
-    const zP = 2 + Math.round(vy * 0.14);
-    const halfW = vy < 3 ? 1 : 2;
-    const sh = (vy & 2) === 0 ? SHADE_BASE : SHADE_DARK;
-    g.box(9 - halfW, vy, zP, 9 + halfW, vy, zP + 2, CH_PRIMARY, sh);
+function sculptHighPonytailHair(opts = {}) {
+  const g = new RouteCVoxelGrid(22, 24, 24, opts.voxelSize || 0.019, opts);
+  g.sculptCranialHairCap({ cx: 11, cz: 14, yBase: 12, yCrown: 21, rx: 5.4, rz: 5.6, partStyle: 'center' });
+  g.sculptPlanarMembraneRect(8, 15, 14, 19, 19, CH_PRIMARY, SHADE_LIGHT);
+  g.fillBox(9, 17, 7, 13, 19, 9, CH_SECONDARY, SHADE_LIGHT);
+  g.fillBox(10, 18, 6, 12, 20, 7, CH_FIXED, HW_AGED_BRASS);
+  g.sculptRibbonStrip([
+    { x: 11, y: 19, z: 6.5, halfW: 1.8 },
+    { x: 11, y: 14, z: 4.2, halfW: 2.3 },
+    { x: 11, y: 7, z: 3.0, halfW: 2.0 },
+    { x: 11, y: 0, z: 3.8, halfW: 1.0 },
+  ]);
+  return g;
+}
+
+function sculptTwinBraidsHair(opts = {}) {
+  const g = new RouteCVoxelGrid(24, 24, 20, opts.voxelSize || 0.019, opts);
+  g.sculptCranialHairCap({ cx: 12, cz: 10, yBase: 12, yCrown: 21, rx: 5.5, rz: 5.5, partStyle: 'center' });
+  for (const sign of [-1, 1]) {
+    const bx = 12 + sign * 5.6;
+    g.sculptDyeSpine(
+      [
+        { x: 12 + sign * 4.8, y: 13, z: 9, rx: 1.3, ry: 1.1, rz: 1.3 },
+        { x: bx, y: 7, z: 9.8, rx: 1.25, ry: 1.1, rz: 1.25 },
+        { x: bx + sign * 0.3, y: 0, z: 10.4, rx: 0.85, ry: 0.9, rz: 0.85 },
+      ],
+      { channel: CH_PRIMARY, shade: SHADE_BASE }
+    );
+    const ix = Math.round(bx + sign * 0.3);
+    g.fillBox(ix - 1, 2, 9, ix + 1, 3, 11, CH_SECONDARY, SHADE_LIGHT);
+    g.fillBox(ix, 2, 11, ix, 4, 12, CH_FIXED, HW_STERLING_SILVER);
   }
   return g;
 }
 
-function sculptTwinBraidsHair() {
-  const g = new RouteCVoxelGrid(20, 20, 18, 0.022);
-  // Center-parted crown hair shell & soft side bangs (CH_PRIMARY)
-  g.octagonalShellBand(10, 9, 10, 16, 6, 6, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalShellBand(10, 9, 16, 18, 5, 5, 5, CH_PRIMARY, SHADE_LIGHT);
-  g.setPrimary(10, 18, 10, SHADE_DARK);
-  g.box(6, 10, 7, 14, 14, 14, CH_EMPTY);
-  // Twin braided plaits hanging left and right to vy = 0 with ribbon ties & silver beads
-  for (const bx of [3, 16]) {
-    for (let vy = 2; vy <= 11; vy += 1) {
-      const sh = (vy & 1) === 0 ? SHADE_LIGHT : SHADE_DARK;
-      g.box(bx, vy, 6, bx + 1, vy, 8, CH_PRIMARY, sh);
-    }
-    g.box(bx, 1, 6, bx + 1, 2, 8, CH_SECONDARY, SHADE_LIGHT);
-    g.setFixed(bx, 2, 8, HW_STERLING_SILVER);
-    g.box(bx, 0, 6, bx + 1, 0, 8, CH_PRIMARY, SHADE_BASE);
-  }
+function sculptWavyShortHair(opts = {}) {
+  const g = new RouteCVoxelGrid(22, 16, 20, opts.voxelSize || 0.019, opts);
+  g.sculptCranialHairCap({ cx: 11, cz: 10, yBase: 3, yCrown: 13, rx: 5.6, rz: 5.6, partStyle: 'side' });
+  g.sculptLateralMembraneRect(5, 0, 8, 6, 13, CH_PRIMARY, SHADE_DARK);
+  g.sculptLateralMembraneRect(17, 0, 8, 6, 13, CH_PRIMARY, SHADE_DARK);
+  g.sculptPlanarMembraneRect(6, 0, 16, 4, 4, CH_PRIMARY, SHADE_DARK);
+  g.sculptEllipticalBand({
+    cx: 11,
+    cz: 10,
+    y0: 10,
+    y1: 11,
+    rx: 5.5,
+    rz: 5.5,
+    channel: CH_SECONDARY,
+    shade: SHADE_LIGHT,
+    openFrontDeg: 110,
+    frontSign: -1,
+  });
+  g.fillBox(15, 9, 14, 16, 11, 15, CH_FIXED, HW_AGED_BRASS);
   return g;
 }
 
-function sculptWavyShortHair() {
-  const g = new RouteCVoxelGrid(18, 14, 18, 0.022);
-  // Textured multi-layer wavy bob with stepped tousled locks (CH_PRIMARY)
-  g.octagonalShellBand(9, 9, 2, 10, 7, 7, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalShellBand(9, 9, 10, 12, 5, 5, 5, CH_PRIMARY, SHADE_LIGHT);
-  g.box(5, 2, 7, 13, 9, 15, CH_EMPTY);
-  // Tousled wave tips & sideburns + subtle headband ribbon & brass clip
-  for (const wx of [2, 15]) {
-    g.box(wx, 0, 7, wx + 1, 4, 11, CH_PRIMARY, SHADE_DARK);
-  }
-  g.box(4, 9, 11, 14, 10, 12, CH_SECONDARY, SHADE_LIGHT);
-  g.box(13, 8, 13, 14, 10, 14, CH_FIXED, HW_AGED_BRASS);
+function sculptShoulderLongHair(opts = {}) {
+  const g = new RouteCVoxelGrid(24, 26, 20, opts.voxelSize || 0.019, opts);
+  g.sculptCranialHairCap({ cx: 12, cz: 10, yBase: 14, yCrown: 23, rx: 5.5, rz: 5.6, partStyle: 'center' });
+  g.sculptPlanarMembraneRect(10, 0, 14, 16, 4, CH_PRIMARY, SHADE_LIGHT);
+  g.sculptPlanarMembraneRect(7, 0, 9, 16, 5, CH_PRIMARY, SHADE_BASE);
+  g.sculptPlanarMembraneRect(15, 0, 17, 16, 5, CH_PRIMARY, SHADE_BASE);
+  g.sealLateralPleatSeams(0, 16);
+  g.sculptLateralMembraneRect(6, 6, 13, 15, 15, CH_PRIMARY, SHADE_LIGHT);
+  g.sculptLateralMembraneRect(18, 6, 13, 15, 15, CH_PRIMARY, SHADE_LIGHT);
+  g.fillBox(8, 14, 4, 16, 15, 5, CH_SECONDARY, SHADE_LIGHT);
+  g.fillBox(11, 14, 3, 13, 15, 4, CH_FIXED, HW_STERLING_SILVER);
   return g;
 }
 
-function sculptShoulderLongHair() {
-  const g = new RouteCVoxelGrid(20, 22, 18, 0.022);
-  // Full crown & flowing shoulder-length back hair curtain with layered highlights
-  g.octagonalShellBand(10, 9, 12, 18, 6, 6, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalShellBand(10, 9, 18, 20, 5, 5, 5, CH_PRIMARY, SHADE_LIGHT);
-  g.box(6, 12, 7, 14, 16, 15, CH_EMPTY);
-  for (let vy = 0; vy <= 13; vy += 1) {
-    const sh = ((vy >> 1) & 1) === 0 ? SHADE_BASE : SHADE_DARK;
-    g.box(4, vy, 2, 16, vy, 4, CH_PRIMARY, sh);
-  }
-  // Front framing side locks + half-up ribbon & silver barrette at back
-  g.box(3, 4, 12, 4, 14, 14, CH_PRIMARY, SHADE_LIGHT);
-  g.box(16, 4, 12, 17, 14, 14, CH_PRIMARY, SHADE_LIGHT);
-  g.box(6, 12, 2, 14, 13, 3, CH_SECONDARY, SHADE_LIGHT);
-  g.box(9, 12, 1, 11, 13, 2, CH_FIXED, HW_STERLING_SILVER);
+function sculptWolftailShagHair(opts = {}) {
+  const g = new RouteCVoxelGrid(22, 22, 22, opts.voxelSize || 0.019, opts);
+  g.sculptCranialHairCap({ cx: 11, cz: 11, yBase: 9, yCrown: 19, rx: 5.5, rz: 5.6, partStyle: 'side' });
+  g.sculptLateralMembraneRect(5, 6, 9, 12, 13, CH_PRIMARY, SHADE_DARK);
+  g.sculptLateralMembraneRect(17, 6, 9, 12, 13, CH_PRIMARY, SHADE_DARK);
+  g.fillBox(9, 7, 4, 13, 9, 6, CH_SECONDARY, SHADE_DARK);
+  g.fillBox(10, 7, 3, 12, 9, 4, CH_FIXED, HW_DARK_IRON);
+  g.sculptRibbonStrip([
+    { x: 11, y: 8, z: 4.5, halfW: 2.2 },
+    { x: 11, y: 4, z: 3.5, halfW: 1.8 },
+    { x: 11, y: 0, z: 2.8, halfW: 1.0 },
+  ]);
   return g;
 }
 
-function sculptWolftailShagHair() {
-  const g = new RouteCVoxelGrid(18, 18, 20, 0.022);
-  // Spiky layered ranger crown & feathered side tufts
-  g.octagonalShellBand(9, 10, 7, 14, 6, 6, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalShellBand(9, 10, 14, 16, 5, 5, 5, CH_PRIMARY, SHADE_LIGHT);
-  g.box(5, 7, 9, 13, 12, 16, CH_EMPTY);
-  g.box(2, 6, 8, 3, 11, 12, CH_PRIMARY, SHADE_DARK);
-  g.box(15, 6, 8, 16, 11, 12, CH_PRIMARY, SHADE_DARK);
-  // Low-tied choppy wolf-tail nape tuft bound with leather cord & dark-iron clasp
-  g.box(7, 5, 3, 11, 7, 5, CH_SECONDARY, SHADE_DARK);
-  g.setFixed(9, 6, 2, HW_DARK_IRON);
-  g.box(6, 0, 2, 12, 5, 4, CH_PRIMARY, SHADE_DARK);
-  g.box(8, 0, 1, 10, 3, 2, CH_PRIMARY, SHADE_LIGHT);
+function sculptWoodpinUpdoHair(opts = {}) {
+  const g = new RouteCVoxelGrid(22, 18, 20, opts.voxelSize || 0.019, opts);
+  g.sculptCranialHairCap({ cx: 11, cz: 11, yBase: 0, yCrown: 11, rx: 5.5, rz: 5.6, partStyle: 'center' });
+  g.ellipsoid(11, 11, 4.5, 2.6, 2.6, 2.2, g.primaryColor(SHADE_DARK));
+  g.sculptEllipticalBand({ cx: 11, cz: 4.5, y0: 10, y1: 11, rx: 2.8, rz: 2.4, channel: CH_SECONDARY, shade: SHADE_LIGHT });
+  g.fillBox(5, 11, 4, 16, 12, 5, CH_FIXED, HW_CARVED_WOOD);
+  g.fillBox(16, 11, 4, 17, 12, 5, CH_FIXED, HW_CYAN_CRYSTAL);
   return g;
 }
 
-function sculptWoodpinUpdoHair() {
-  const g = new RouteCVoxelGrid(18, 16, 18, 0.022);
-  // Smooth swept-up hair shell + sculpted coiled top-back chignon bun
-  g.octagonalShellBand(9, 9, 0, 8, 6, 6, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalShellBand(9, 9, 8, 10, 5, 5, 5, CH_PRIMARY, SHADE_LIGHT);
-  g.box(5, 0, 7, 13, 7, 15, CH_EMPTY);
-  // Coiled updo bun at upper back with silk wrap & carved hardwood hairpin + jade tip
-  g.box(6, 8, 2, 12, 14, 6, CH_PRIMARY, SHADE_DARK);
-  g.box(6, 9, 2, 12, 10, 6, CH_SECONDARY, SHADE_LIGHT);
-  g.box(3, 11, 3, 15, 12, 4, CH_FIXED, HW_CARVED_WOOD);
-  g.setFixed(15, 11, 4, HW_CYAN_CRYSTAL);
+function sculptSidepartFringeHair(opts = {}) {
+  const g = new RouteCVoxelGrid(22, 16, 20, opts.voxelSize || 0.019, opts);
+  g.sculptCranialHairCap({ cx: 11, cz: 10, yBase: 3, yCrown: 13, rx: 5.4, rz: 5.5, partStyle: 'side' });
+  // Asymmetric diagonal 1-voxel fringe anchored directly to upper brow (y=11, z=15) + temple ribbon & gold clip
+  g.sculptClothMembrane(
+    { x: 7, y: 11, z: 15 },
+    { x: 15, y: 11, z: 15 },
+    { x: 15, y: 6, z: 15 },
+    { channel: CH_PRIMARY, shade: SHADE_LIGHT, steps: 14 }
+  );
+  g.sculptLateralMembraneRect(5, 0, 8, 5, 12, CH_PRIMARY, SHADE_DARK);
+  g.sculptLateralMembraneRect(17, 0, 8, 5, 12, CH_PRIMARY, SHADE_DARK);
+  g.fillBox(6, 9, 12, 7, 11, 15, CH_SECONDARY, SHADE_LIGHT);
+  g.fillBox(5, 9, 13, 6, 10, 15, CH_FIXED, HW_STAR_GOLD);
   return g;
 }
 
-function sculptSidepartFringeHair() {
-  const g = new RouteCVoxelGrid(18, 14, 18, 0.022);
-  // Neat tailored crown cut with sweeping asymmetric side-parted front bangs
-  g.octagonalShellBand(9, 9, 2, 10, 6, 6, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalShellBand(9, 9, 10, 12, 5, 5, 5, CH_PRIMARY, SHADE_LIGHT);
-  g.box(5, 2, 7, 13, 8, 15, CH_EMPTY);
-  // Asymmetric diagonal fringe sweeping left-to-right across upper forehead + temple pin
-  g.box(5, 7, 14, 13, 10, 16, CH_PRIMARY, SHADE_LIGHT);
-  g.box(11, 5, 14, 14, 7, 16, CH_PRIMARY, SHADE_BASE);
-  g.box(3, 0, 6, 4, 4, 10, CH_PRIMARY, SHADE_DARK);
-  g.box(14, 0, 6, 15, 4, 10, CH_PRIMARY, SHADE_DARK);
-  g.box(4, 8, 14, 6, 9, 16, CH_SECONDARY, SHADE_LIGHT);
-  g.setFixed(5, 8, 16, HW_STAR_GOLD);
-  return g;
-}
-
-function sculptFluffyCurledBunHair() {
-  const g = new RouteCVoxelGrid(20, 16, 18, 0.022);
-  // Soft rounded hair base + twin fluffy curled side-high buns with ribbon bows & bells
-  g.octagonalShellBand(10, 9, 0, 9, 6, 6, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalShellBand(10, 9, 9, 11, 5, 5, 5, CH_PRIMARY, SHADE_LIGHT);
-  g.box(6, 0, 7, 14, 8, 15, CH_EMPTY);
-  for (const bx of [2, 14]) {
-    const outerX = bx < 10 ? bx : bx + 4;
-    g.box(bx, 9, 6, bx + 4, 14, 11, CH_PRIMARY, SHADE_LIGHT);
-    g.box(bx, 8, 6, bx + 4, 9, 12, CH_SECONDARY, SHADE_LIGHT);
-    g.box(outerX, 7, 11, outerX, 8, 12, CH_FIXED, HW_STAR_GOLD);
+function sculptFluffyCurledBunHair(opts = {}) {
+  const g = new RouteCVoxelGrid(24, 18, 20, opts.voxelSize || 0.019, opts);
+  g.sculptCranialHairCap({ cx: 12, cz: 10, yBase: 0, yCrown: 11, rx: 5.5, rz: 5.6, partStyle: 'center' });
+  for (const sign of [-1, 1]) {
+    const bx = 12 + sign * 6.0;
+    g.ellipsoid(bx, 11.5, 9.5, 2.3, 2.4, 2.3, g.primaryColor(SHADE_LIGHT));
+    const ix = Math.round(bx);
+    g.fillBox(ix - 1, 9, 8, ix + 1, 10, 12, CH_SECONDARY, SHADE_LIGHT);
+    const beadX = sign < 0 ? ix - 2 : ix + 2;
+    g.fillBox(beadX, 9, 10, beadX, 10, 11, CH_FIXED, HW_STAR_GOLD);
   }
   return g;
 }
@@ -303,12 +357,12 @@ export const FACE_AND_HAIR_SPECS = [
     requiredBones: ['head'],
     incompatibleTags: ['sealed_full_greathelm'],
     tags: ['wardrobe', 'face_accessory', 'route_c', 'ear_drop', 'brass_trim'],
-    boundsHalfW: 0.16,
-    boundsHalfD: 0.13,
-    boundsHeight: 0.16,
+    boundsHalfW: 0.144,
+    boundsHalfD: 0.054,
+    boundsHeight: 0.198,
     voxelSizeMeters: 0.018,
-    declaredPrimitives: 24,
-    declaredVertices: 900,
+    declaredPrimitives: 26,
+    declaredVertices: 950,
     sculptFn: sculptBrassDropEarOrnament,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -350,12 +404,12 @@ export const FACE_AND_HAIR_SPECS = [
     requiredBones: ['head'],
     incompatibleTags: ['sealed_full_greathelm'],
     tags: ['wardrobe', 'face_accessory', 'route_c', 'ear_stud', 'crystal'],
-    boundsHalfW: 0.16,
-    boundsHalfD: 0.13,
-    boundsHeight: 0.12,
+    boundsHalfW: 0.162,
+    boundsHalfD: 0.045,
+    boundsHeight: 0.144,
     voxelSizeMeters: 0.018,
-    declaredPrimitives: 22,
-    declaredVertices: 850,
+    declaredPrimitives: 24,
+    declaredVertices: 950,
     sculptFn: sculptCyanCrystalStuds,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -388,12 +442,12 @@ export const FACE_AND_HAIR_SPECS = [
     requiredBones: ['head'],
     incompatibleTags: ['sealed_full_greathelm'],
     tags: ['wardrobe', 'face_accessory', 'route_c', 'horn_cuff', 'tiefling_horn'],
-    boundsHalfW: 0.20,
-    boundsHalfD: 0.16,
-    boundsHeight: 0.20,
-    voxelSizeMeters: 0.02,
+    boundsHalfW: 0.153,
+    boundsHalfD: 0.054,
+    boundsHeight: 0.216,
+    voxelSizeMeters: 0.018,
     declaredPrimitives: 28,
-    declaredVertices: 1100,
+    declaredVertices: 1500,
     sculptFn: sculptCarvedHornCuff,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -435,12 +489,12 @@ export const FACE_AND_HAIR_SPECS = [
     requiredBones: ['head'],
     incompatibleTags: ['sealed_full_greathelm'],
     tags: ['wardrobe', 'face_accessory', 'route_c', 'horn_trim', 'buckled'],
-    boundsHalfW: 0.20,
-    boundsHalfD: 0.16,
-    boundsHeight: 0.24,
-    voxelSizeMeters: 0.02,
+    boundsHalfW: 0.153,
+    boundsHalfD: 0.072,
+    boundsHeight: 0.198,
+    voxelSizeMeters: 0.018,
     declaredPrimitives: 32,
-    declaredVertices: 1350,
+    declaredVertices: 1950,
     sculptFn: sculptTwinBuckleHornTrim,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -482,12 +536,12 @@ export const FACE_AND_HAIR_SPECS = [
     requiredBones: ['head'],
     incompatibleTags: ['full_face_iron_visor'],
     tags: ['wardrobe', 'face_accessory', 'route_c', 'wood_mask', 'half_mask'],
-    boundsHalfW: 0.18,
-    boundsHalfD: 0.16,
-    boundsHeight: 0.20,
-    voxelSizeMeters: 0.02,
-    declaredPrimitives: 34,
-    declaredVertices: 1400,
+    boundsHalfW: 0.117,
+    boundsHalfD: 0.126,
+    boundsHeight: 0.198,
+    voxelSizeMeters: 0.018,
+    declaredPrimitives: 32,
+    declaredVertices: 1350,
     sculptFn: sculptHalfCarvedWoodMask,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -520,11 +574,11 @@ export const FACE_AND_HAIR_SPECS = [
     requiredBones: ['head'],
     incompatibleTags: ['full_face_iron_visor'],
     tags: ['wardrobe', 'face_accessory', 'route_c', 'crowbeak_mask', 'apothecary'],
-    boundsHalfW: 0.18,
-    boundsHalfD: 0.20,
-    boundsHeight: 0.20,
-    voxelSizeMeters: 0.02,
-    declaredPrimitives: 38,
+    boundsHalfW: 0.117,
+    boundsHalfD: 0.180,
+    boundsHeight: 0.198,
+    voxelSizeMeters: 0.018,
+    declaredPrimitives: 36,
     declaredVertices: 1650,
     sculptFn: sculptCrowbeakLeatherMask,
     hybridRenderHints: {
@@ -558,12 +612,12 @@ export const FACE_AND_HAIR_SPECS = [
     requiredBones: ['head'],
     incompatibleTags: ['full_face_iron_visor'],
     tags: ['wardrobe', 'face_accessory', 'route_c', 'ironmesh_guard', 'mercenary'],
-    boundsHalfW: 0.18,
-    boundsHalfD: 0.16,
-    boundsHeight: 0.16,
-    voxelSizeMeters: 0.02,
-    declaredPrimitives: 32,
-    declaredVertices: 1400,
+    boundsHalfW: 0.117,
+    boundsHalfD: 0.117,
+    boundsHeight: 0.144,
+    voxelSizeMeters: 0.018,
+    declaredPrimitives: 30,
+    declaredVertices: 1350,
     sculptFn: sculptIronmeshFaceGuard,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -596,12 +650,12 @@ export const FACE_AND_HAIR_SPECS = [
     requiredBones: ['head'],
     incompatibleTags: ['full_face_iron_visor'],
     tags: ['wardrobe', 'face_accessory', 'route_c', 'eyepatch', 'veteran'],
-    boundsHalfW: 0.16,
-    boundsHalfD: 0.15,
-    boundsHeight: 0.14,
+    boundsHalfW: 0.126,
+    boundsHalfD: 0.135,
+    boundsHeight: 0.162,
     voxelSizeMeters: 0.018,
-    declaredPrimitives: 24,
-    declaredVertices: 1050,
+    declaredPrimitives: 26,
+    declaredVertices: 1150,
     sculptFn: sculptAngledEyepatch,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -636,12 +690,12 @@ export const FACE_AND_HAIR_SPECS = [
     requiredBones: ['head', 'neck'],
     incompatibleTags: ['full_closed_visor_helm'],
     tags: ['wardrobe', 'headwear_hat', 'route_c', 'hair_cluster', 'ponytail'],
-    boundsHalfW: 0.20,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.40,
-    voxelSizeMeters: 0.022,
-    declaredPrimitives: 44,
-    declaredVertices: 2100,
+    boundsHalfW: 0.11,
+    boundsHalfD: 0.17,
+    boundsHeight: 0.42,
+    voxelSizeMeters: 0.019,
+    declaredPrimitives: 36,
+    declaredVertices: 1750,
     sculptFn: sculptHighPonytailHair,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -683,12 +737,12 @@ export const FACE_AND_HAIR_SPECS = [
     requiredBones: ['head', 'neck'],
     incompatibleTags: ['full_closed_visor_helm'],
     tags: ['wardrobe', 'headwear_hat', 'route_c', 'hair_cluster', 'twin_braids'],
-    boundsHalfW: 0.22,
-    boundsHalfD: 0.20,
-    boundsHeight: 0.40,
-    voxelSizeMeters: 0.022,
-    declaredPrimitives: 46,
-    declaredVertices: 2200,
+    boundsHalfW: 0.14,
+    boundsHalfD: 0.11,
+    boundsHeight: 0.42,
+    voxelSizeMeters: 0.019,
+    declaredPrimitives: 38,
+    declaredVertices: 2100,
     sculptFn: sculptTwinBraidsHair,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -738,12 +792,12 @@ export const FACE_AND_HAIR_SPECS = [
     requiredBones: ['head'],
     incompatibleTags: ['full_closed_visor_helm'],
     tags: ['wardrobe', 'headwear_hat', 'route_c', 'hair_cluster', 'wavy_short'],
-    boundsHalfW: 0.20,
-    boundsHalfD: 0.20,
-    boundsHeight: 0.28,
-    voxelSizeMeters: 0.022,
-    declaredPrimitives: 38,
-    declaredVertices: 1850,
+    boundsHalfW: 0.12,
+    boundsHalfD: 0.12,
+    boundsHeight: 0.27,
+    voxelSizeMeters: 0.019,
+    declaredPrimitives: 34,
+    declaredVertices: 1750,
     sculptFn: sculptWavyShortHair,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -785,12 +839,12 @@ export const FACE_AND_HAIR_SPECS = [
     requiredBones: ['head', 'neck'],
     incompatibleTags: ['full_closed_visor_helm'],
     tags: ['wardrobe', 'headwear_hat', 'route_c', 'hair_cluster', 'shoulder_long'],
-    boundsHalfW: 0.22,
-    boundsHalfD: 0.20,
-    boundsHeight: 0.45,
-    voxelSizeMeters: 0.022,
-    declaredPrimitives: 48,
-    declaredVertices: 2300,
+    boundsHalfW: 0.13,
+    boundsHalfD: 0.13,
+    boundsHeight: 0.46,
+    voxelSizeMeters: 0.019,
+    declaredPrimitives: 38,
+    declaredVertices: 1850,
     sculptFn: sculptShoulderLongHair,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -840,12 +894,12 @@ export const FACE_AND_HAIR_SPECS = [
     requiredBones: ['head', 'neck'],
     incompatibleTags: ['full_closed_visor_helm'],
     tags: ['wardrobe', 'headwear_hat', 'route_c', 'hair_cluster', 'wolftail'],
-    boundsHalfW: 0.20,
-    boundsHalfD: 0.22,
+    boundsHalfW: 0.12,
+    boundsHalfD: 0.14,
     boundsHeight: 0.38,
-    voxelSizeMeters: 0.022,
-    declaredPrimitives: 42,
-    declaredVertices: 2000,
+    voxelSizeMeters: 0.019,
+    declaredPrimitives: 36,
+    declaredVertices: 1750,
     sculptFn: sculptWolftailShagHair,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -887,11 +941,11 @@ export const FACE_AND_HAIR_SPECS = [
     requiredBones: ['head'],
     incompatibleTags: ['full_closed_visor_helm'],
     tags: ['wardrobe', 'headwear_hat', 'route_c', 'hair_cluster', 'woodpin_updo'],
-    boundsHalfW: 0.20,
-    boundsHalfD: 0.20,
-    boundsHeight: 0.32,
-    voxelSizeMeters: 0.022,
-    declaredPrimitives: 38,
+    boundsHalfW: 0.12,
+    boundsHalfD: 0.14,
+    boundsHeight: 0.27,
+    voxelSizeMeters: 0.019,
+    declaredPrimitives: 34,
     declaredVertices: 1850,
     sculptFn: sculptWoodpinUpdoHair,
     hybridRenderHints: {
@@ -934,12 +988,12 @@ export const FACE_AND_HAIR_SPECS = [
     requiredBones: ['head'],
     incompatibleTags: ['full_closed_visor_helm'],
     tags: ['wardrobe', 'headwear_hat', 'route_c', 'hair_cluster', 'sidepart_fringe'],
-    boundsHalfW: 0.20,
-    boundsHalfD: 0.20,
-    boundsHeight: 0.28,
-    voxelSizeMeters: 0.022,
-    declaredPrimitives: 38,
-    declaredVertices: 1850,
+    boundsHalfW: 0.12,
+    boundsHalfD: 0.11,
+    boundsHeight: 0.27,
+    voxelSizeMeters: 0.019,
+    declaredPrimitives: 34,
+    declaredVertices: 1750,
     sculptFn: sculptSidepartFringeHair,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -981,12 +1035,12 @@ export const FACE_AND_HAIR_SPECS = [
     requiredBones: ['head'],
     incompatibleTags: ['full_closed_visor_helm'],
     tags: ['wardrobe', 'headwear_hat', 'route_c', 'hair_cluster', 'curled_bun'],
-    boundsHalfW: 0.22,
-    boundsHalfD: 0.20,
-    boundsHeight: 0.33,
-    voxelSizeMeters: 0.022,
-    declaredPrimitives: 40,
-    declaredVertices: 1950,
+    boundsHalfW: 0.17,
+    boundsHalfD: 0.11,
+    boundsHeight: 0.29,
+    voxelSizeMeters: 0.019,
+    declaredPrimitives: 36,
+    declaredVertices: 2050,
     sculptFn: sculptFluffyCurledBunHair,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',

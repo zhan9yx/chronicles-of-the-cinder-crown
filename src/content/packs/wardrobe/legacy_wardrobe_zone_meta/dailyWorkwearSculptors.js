@@ -1,7 +1,8 @@
 /**
  * @file src/content/packs/wardrobe/legacy_wardrobe_zone_meta/dailyWorkwearSculptors.js
- * Deliverable B: 20 multi-cultural daily casual & occupational workwear garments
- * (`category: 'garment'`, domain: 'wardrobe') across 6 everyday professions:
+ * Deliverable B (Resculpt Wave R2-04a V2): 20 multi-cultural daily casual & occupational
+ * workwear garments (`category: 'garment'`, domain: 'wardrobe', `voxelSizeMeters: 0.018-0.022m`)
+ * across 6 everyday professions:
  * - Farming & Pastoral (4): 粗麻农夫衫, 草编遮阳帽, 牧羊毛毡背, 防泥绑腿裤
  * - Culinary & Cellar Brewing (3): 白布厨师服, 双排扣围裙, 酒窖防潮衣
  * - Forging & Mining (3): 厚牛皮锻裙, 隔热护臂衫, 矿工帆布服
@@ -9,8 +10,8 @@
  * - Commerce & Wayfaring (4): 丝领行商褂, 多扣账房衣, 驼队防风袍, 驿卒短夹克
  * - Fishery & Boatwork (3): 桐油渔夫衣, 涉水高腰裤, 船工粗布衫
  *
- * Every garment is grounded at y = 0, supports dual-channel dynamic fabric dyeing
- * with invariant fixed hardware, and carries Route C hybridRenderHints.
+ * Uses 1-voxel thin `sculptThinMembrane` & `sculptPleatedDrapeCurtain` (`thickness: 1`) for
+ * aprons, slickers, mantles, ribbons, and kerchiefs; zero smooth tokens; `650..2400v` at LOD0.
  */
 
 import {
@@ -20,6 +21,8 @@ import {
   CH_FIXED,
   SHADE_BASE,
   SHADE_DARK,
+  SHADE_DEEP,
+  SHADE_HIGHLIGHT,
   SHADE_LIGHT,
   WorkwearVoxelGrid,
 } from './workwearVoxelMesher.js';
@@ -34,54 +37,59 @@ const HW_REAGENT_GREEN = 0x4db382;
 const HW_REAGENT_AMBER = 0xe39b32;
 const HW_HEMP_CORD = 0xd9caa3;
 
-/**
- * Shared sculptural builders tailored per occupational garment silhouette.
- */
 function buildTunicTorsoShell(g, opts) {
   const {
-    hemY1 = 15,
+    hemY1 = 14,
     sleeveY0 = 8,
-    sleeveY1 = 14,
-    sleeveSpan = 3,
+    sleeveY1 = 13,
+    sleeveSpan = 2,
     hasElbowPatch = false,
     hasVambrace = false,
     buttonHex = HW_HORN_BUTTON,
     accentHex = HW_AGED_BRASS,
   } = opts;
 
-  // Lower hem band grounded at y = 0 + main torso shell
-  g.octagonalShellBand(11, 8, 0, 3, 7, 5, 2, CH_PRIMARY, SHADE_DARK);
-  g.stitchedPipingBand(11, 8, 0, 7, 5, CH_SECONDARY);
-  g.octagonalShellBand(11, 8, 3, hemY1 - 3, 6, 5, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalShellBand(11, 8, hemY1 - 3, hemY1, 7, 5, 2, CH_PRIMARY, SHADE_LIGHT);
+  // Lower skirt hem grounded at y = 0..1 (y=1 wallThick=2 bridges 6-connected into waist at y=2)
+  g.octagonalShellBand(10, 7, 0, 0, 6, 4, 1, CH_PRIMARY, SHADE_DARK);
+  g.stitchedPipingBand(10, 7, 0, 6, 4, CH_SECONDARY);
+  g.octagonalShellBand(10, 7, 1, 1, 6, 4, 2, CH_PRIMARY, SHADE_DARK);
+  g.octagonalShellBand(10, 7, 2, 3, 5, 4, 0, CH_SECONDARY, SHADE_DARK);
 
-  // Collar yoke & front button placket (+Z front at z = 12..13)
-  g.octagonalShellBand(11, 8, hemY1, hemY1 + 2, 4, 4, 2, CH_SECONDARY, SHADE_LIGHT);
-  g.box(10, 2, 12, 12, hemY1, 13, CH_SECONDARY, SHADE_BASE);
-  g.box(9, 4, 12, 9, hemY1 - 2, 12, CH_SECONDARY, SHADE_DARK);
+  // Tailored torso & shoulder flare (occluded interior core so unseen inner walls emit 0 quads)
+  g.octagonalShellBand(10, 7, 4, hemY1 - 4, 5, 4, 0, CH_PRIMARY, SHADE_BASE);
+  g.octagonalShellBand(10, 7, hemY1 - 3, hemY1 - 1, 6, 4, 0, CH_PRIMARY, SHADE_LIGHT);
+  g.octagonalShellBand(10, 7, hemY1 - 1, hemY1 - 1, 6, 4, 2, CH_PRIMARY, SHADE_HIGHLIGHT);
+
+  // Side seam shadow creases (`SHADE_DEEP`)
+  g.box(5, 5, 6, 5, hemY1 - 4, 8, CH_PRIMARY, SHADE_DEEP);
+  g.box(15, 5, 6, 15, hemY1 - 4, 8, CH_PRIMARY, SHADE_DEEP);
+
+  // Open hollow stand collar (`y = hemY1..hemY1+1`) & front button placket
+  g.octagonalShellBand(10, 7, hemY1, hemY1 + 1, 4, 3, 1, CH_SECONDARY, SHADE_LIGHT);
+  g.box(9, hemY1, 9, 11, hemY1 + 1, 11, CH_EMPTY);
+  g.box(9, 4, 11, 11, hemY1 - 1, 11, CH_SECONDARY, SHADE_BASE);
 
   // Rolled or cuffed left/right sleeves
-  g.box(4 - sleeveSpan, sleeveY0, 6, 4, sleeveY1, 10, CH_PRIMARY, SHADE_BASE);
-  g.box(18, sleeveY0, 6, 18 + sleeveSpan, sleeveY1, 10, CH_PRIMARY, SHADE_BASE);
-  g.box(4 - sleeveSpan, sleeveY0, 6, 4, sleeveY0 + 1, 10, CH_SECONDARY, SHADE_LIGHT);
-  g.box(18, sleeveY0, 6, 18 + sleeveSpan, sleeveY0 + 1, 10, CH_SECONDARY, SHADE_LIGHT);
+  g.box(4 - sleeveSpan, sleeveY0 + 1, 5, 4, sleeveY1, 9, CH_PRIMARY, SHADE_BASE);
+  g.box(16, sleeveY0 + 1, 5, 16 + sleeveSpan, sleeveY1, 9, CH_PRIMARY, SHADE_BASE);
+  g.box(4 - sleeveSpan, sleeveY0, 5, 4, sleeveY0, 9, CH_SECONDARY, SHADE_LIGHT);
+  g.box(16, sleeveY0, 5, 16 + sleeveSpan, sleeveY0, 9, CH_SECONDARY, SHADE_LIGHT);
 
   if (hasElbowPatch) {
-    g.box(4 - sleeveSpan, sleeveY0 + 2, 5, 3, sleeveY0 + 4, 7, CH_SECONDARY, SHADE_DARK);
-    g.box(19, sleeveY0 + 2, 5, 18 + sleeveSpan, sleeveY0 + 4, 7, CH_SECONDARY, SHADE_DARK);
+    g.box(4 - sleeveSpan, sleeveY0 + 2, 5, 3, sleeveY0 + 3, 6, CH_SECONDARY, SHADE_DEEP);
+    g.box(17, sleeveY0 + 2, 5, 16 + sleeveSpan, sleeveY0 + 3, 6, CH_SECONDARY, SHADE_DEEP);
   }
   if (hasVambrace) {
-    g.box(4 - sleeveSpan, sleeveY0, 5, 3, sleeveY0 + 3, 11, CH_FIXED, HW_RAW_LEATHER);
-    g.box(19, sleeveY0, 5, 18 + sleeveSpan, sleeveY0 + 3, 11, CH_FIXED, HW_RAW_LEATHER);
-    g.setFixed(4 - sleeveSpan, sleeveY0 + 1, 10, accentHex);
-    g.setFixed(18 + sleeveSpan, sleeveY0 + 1, 10, accentHex);
+    g.box(4 - sleeveSpan, sleeveY0 + 1, 5, 3, sleeveY0 + 3, 9, CH_FIXED, HW_RAW_LEATHER);
+    g.box(17, sleeveY0 + 1, 5, 16 + sleeveSpan, sleeveY0 + 3, 9, CH_FIXED, HW_RAW_LEATHER);
+    g.attachFixedZ(4 - sleeveSpan, sleeveY0 + 2, 10, accentHex, true);
+    g.attachFixedZ(16 + sleeveSpan, sleeveY0 + 2, 10, accentHex, true);
   }
 
-  // Front buttons & hardware studs
-  for (let by = 4; by <= hemY1 - 1; by += 3) {
-    g.setFixed(11, by, 13, buttonHex);
+  for (let by = 5; by <= hemY1 - 2; by += 3) {
+    g.attachFixedZ(10, by, 12, buttonHex, true);
   }
-  g.setFixed(11, hemY1, 12, accentHex);
+  g.attachFixedZ(10, 3, 12, accentHex, true);
 }
 
 // ============================================================================
@@ -89,87 +97,104 @@ function buildTunicTorsoShell(g, opts) {
 // ============================================================================
 
 function sculptFarmHempShirt() {
-  const g = new WorkwearVoxelGrid(22, 20, 16, 0.025);
+  const g = new WorkwearVoxelGrid(20, 18, 14, 0.022);
   buildTunicTorsoShell(g, {
-    hemY1: 15,
+    hemY1: 14,
     sleeveY0: 8,
-    sleeveY1: 14,
-    sleeveSpan: 3,
+    sleeveY1: 13,
+    sleeveSpan: 2,
     hasElbowPatch: true,
     buttonHex: HW_HEMP_CORD,
     accentHex: HW_HORN_BUTTON,
   });
-  // Side field-tool patch pocket & hemp cross-lacing at V-collar
-  g.box(6, 3, 12, 9, 7, 13, CH_SECONDARY, SHADE_DARK);
-  g.setFixed(10, 13, 13, HW_HEMP_CORD);
-  g.setFixed(12, 13, 13, HW_HEMP_CORD);
+  g.box(6, 4, 11, 7, 6, 11, CH_SECONDARY, SHADE_DEEP);
+  g.sculptThinMembrane(
+    { x: 8, y: 14, z: 11 },
+    { x: 12, y: 14, z: 11 },
+    { x: 10, y: 10, z: 12 },
+    { thickness: 1, steps: 12, channel: CH_SECONDARY, shade: SHADE_LIGHT, edgeChannel: CH_SECONDARY, edgeShade: SHADE_DARK }
+  );
+  g.attachFixedZ(9, 12, 12, HW_HEMP_CORD, true);
+  g.attachFixedZ(11, 12, 12, HW_AGED_BRASS, true);
   return g;
 }
 
 function sculptFarmStrawSunhat() {
-  const g = new WorkwearVoxelGrid(24, 12, 24, 0.024);
-  // Grounded chin-tie ribbon tails touching y = 0 + wide stepped wheat-straw brim (y = 2..4)
-  g.box(5, 0, 11, 6, 3, 13, CH_SECONDARY, SHADE_DARK);
-  g.box(18, 0, 11, 19, 3, 13, CH_SECONDARY, SHADE_DARK);
-  g.octagonalShellBand(12, 12, 2, 3, 10, 10, 4, CH_PRIMARY, SHADE_BASE);
-  g.stitchedPipingBand(12, 12, 2, 10, 10, CH_PRIMARY);
-  g.octagonalShellBand(12, 12, 3, 4, 8, 8, 2, CH_PRIMARY, SHADE_LIGHT);
-
-  // Dyed cotton sweatband ribbon & ventilated woven crown dome (y = 4..10)
-  g.octagonalShellBand(12, 12, 4, 5, 6, 6, 2, CH_SECONDARY, SHADE_BASE);
-  g.octagonalShellBand(12, 12, 6, 8, 6, 6, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalShellBand(12, 12, 8, 10, 4, 4, 4, CH_PRIMARY, SHADE_LIGHT);
-  g.box(8, 4, 6, 16, 5, 7, CH_SECONDARY, SHADE_LIGHT);
-  // Copper vent eyelets, straw knot & wheat-stalk hat pin
-  g.setFixed(6, 5, 12, HW_RED_COPPER);
-  g.setFixed(18, 5, 12, HW_RED_COPPER);
-  g.setFixed(12, 1, 12, HW_HORN_BUTTON);
-  g.box(17, 4, 14, 18, 6, 16, CH_FIXED, HW_AGED_BRASS);
+  const g = new WorkwearVoxelGrid(20, 14, 20, 0.020);
+  // 1-voxel thin chin-tie ribbon tails (`sculptThinMembrane`) anchored under brim at x=4 / x=16
+  g.sculptThinMembrane(
+    { x: 4, y: 4, z: 9 },
+    { x: 3, y: 0, z: 10 },
+    { x: 5, y: 0, z: 11 },
+    { thickness: 1, steps: 12, channel: CH_SECONDARY, shade: SHADE_DARK, edgeChannel: CH_SECONDARY, edgeShade: SHADE_LIGHT }
+  );
+  g.sculptThinMembrane(
+    { x: 16, y: 4, z: 9 },
+    { x: 17, y: 0, z: 10 },
+    { x: 15, y: 0, z: 11 },
+    { thickness: 1, steps: 12, channel: CH_SECONDARY, shade: SHADE_BASE, edgeChannel: CH_SECONDARY, edgeShade: SHADE_DEEP }
+  );
+  // Wide stepped woven wheat-straw sun brim (`y = 4..5`, 1-voxel hollow underside head well)
+  g.octagonalShellBand(10, 10, 4, 4, 8, 8, 3, CH_PRIMARY, SHADE_BASE);
+  g.stitchedPipingBand(10, 10, 4, 8, 8, CH_PRIMARY);
+  g.octagonalShellBand(10, 10, 5, 5, 6, 6, 0, CH_PRIMARY, SHADE_LIGHT);
+  // Dyed cotton sweatband ribbon (`y = 6..7`) & ventilated straw crown dome (`y = 8..10`)
+  g.octagonalShellBand(10, 10, 6, 7, 5, 5, 0, CH_SECONDARY, SHADE_BASE);
+  g.octagonalShellBand(10, 10, 8, 9, 5, 5, 0, CH_PRIMARY, SHADE_DARK);
+  g.octagonalShellBand(10, 10, 10, 10, 4, 4, 0, CH_PRIMARY, SHADE_HIGHLIGHT);
+  g.box(8, 6, 5, 12, 7, 5, CH_SECONDARY, SHADE_HIGHLIGHT);
+  g.attachFixedZ(5, 7, 10, HW_RED_COPPER, true);
+  g.attachFixedZ(15, 7, 10, HW_RED_COPPER, true);
+  g.box(14, 6, 13, 15, 7, 14, CH_FIXED, HW_AGED_BRASS);
+  g.setFixed(14, 7, 14, HW_HORN_BUTTON);
   return g;
 }
 
 function sculptFarmFeltShepherdVest() {
-  const g = new WorkwearVoxelGrid(22, 20, 16, 0.025);
-  // Sleeveless pressed-wool gilet grounded at waist hem y = 0 with fluffy shearling trim
-  g.octagonalShellBand(11, 8, 0, 2, 7, 5, 2, CH_SECONDARY, SHADE_LIGHT);
-  g.stitchedPipingBand(11, 8, 0, 7, 5, CH_SECONDARY);
-  g.octagonalShellBand(11, 8, 2, 15, 6, 5, 2, CH_PRIMARY, SHADE_BASE);
-  g.box(6, 4, 3, 16, 13, 4, CH_PRIMARY, SHADE_DARK);
+  const g = new WorkwearVoxelGrid(18, 18, 14, 0.022);
+  // Shearling fleece lower hem (`y = 0..1`, wallThick=2 bridges into waist) & wool gilet (`y = 2..14`)
+  g.octagonalShellBand(9, 7, 0, 0, 6, 4, 1, CH_SECONDARY, SHADE_LIGHT);
+  g.stitchedPipingBand(9, 7, 0, 6, 4, CH_SECONDARY);
+  g.octagonalShellBand(9, 7, 1, 1, 6, 4, 2, CH_SECONDARY, SHADE_BASE);
+  g.octagonalShellBand(9, 7, 2, 10, 5, 4, 0, CH_PRIMARY, SHADE_BASE);
+  g.octagonalShellBand(9, 7, 11, 14, 6, 4, 0, CH_PRIMARY, SHADE_DARK);
+  g.octagonalShellBand(9, 7, 15, 16, 4, 3, 1, CH_SECONDARY, SHADE_HIGHLIGHT);
+  g.box(8, 15, 9, 10, 16, 11, CH_EMPTY);
+  g.box(6, 4, 3, 12, 12, 3, CH_PRIMARY, SHADE_DEEP);
 
-  // Shearling fleece lapel borders & shoulder yokes
-  g.box(8, 3, 12, 10, 16, 13, CH_SECONDARY, SHADE_LIGHT);
-  g.box(12, 3, 12, 14, 16, 13, CH_SECONDARY, SHADE_LIGHT);
-  g.box(4, 13, 6, 6, 16, 10, CH_SECONDARY, SHADE_BASE);
-  g.box(16, 13, 6, 18, 16, 10, CH_SECONDARY, SHADE_BASE);
+  // Shearling fleece lapel borders
+  g.box(7, 3, 11, 8, 14, 11, CH_SECONDARY, SHADE_LIGHT);
+  g.box(10, 3, 11, 11, 14, 11, CH_SECONDARY, SHADE_BASE);
+  g.box(4, 12, 5, 4, 14, 9, CH_SECONDARY, SHADE_DARK);
+  g.box(14, 12, 5, 14, 14, 9, CH_SECONDARY, SHADE_DARK);
 
-  // Horn toggle clasps & brass shepherd whistle on cord
-  for (const ty of [4, 8, 12]) {
-    g.box(10, ty, 13, 12, ty, 13, CH_FIXED, HW_HORN_BUTTON);
+  // Horn toggle clasps & brass shepherd whistle
+  for (const ty of [5, 9, 13]) {
+    g.attachFixedZ(9, ty, 12, HW_HORN_BUTTON, true);
   }
-  g.box(6, 5, 12, 8, 8, 13, CH_PRIMARY, SHADE_LIGHT);
-  g.setFixed(7, 7, 13, HW_RED_COPPER);
-  g.box(14, 9, 13, 15, 12, 13, CH_FIXED, HW_AGED_BRASS);
+  g.box(5, 5, 11, 6, 7, 11, CH_PRIMARY, SHADE_HIGHLIGHT);
+  g.attachFixedZ(6, 6, 12, HW_RED_COPPER, true);
+  g.box(12, 10, 11, 13, 12, 12, CH_FIXED, HW_AGED_BRASS);
   return g;
 }
 
 function sculptFarmMudguardPuttees() {
-  const g = new WorkwearVoxelGrid(20, 24, 14, 0.025);
-  // Left & right ankle-wrapped puttee cuffs grounded at y = 0..8
-  for (const lx of [6, 13]) {
-    g.octagonalShellBand(lx, 7, 0, 7, 3, 3, 2, CH_SECONDARY, SHADE_BASE);
-    g.stitchedPipingBand(lx, 7, 0, 3, 3, CH_SECONDARY);
-    g.box(lx - 2, 2, 9, lx + 2, 3, 10, CH_SECONDARY, SHADE_DARK);
-    g.box(lx - 2, 5, 9, lx + 2, 6, 10, CH_SECONDARY, SHADE_LIGHT);
-    g.setFixed(lx + 2, 6, 8, HW_DARK_IRON);
+  const g = new WorkwearVoxelGrid(18, 22, 13, 0.022);
+  for (const lx of [5, 12]) {
+    g.octagonalShellBand(lx, 6, 0, 0, 3, 3, 1, CH_SECONDARY, SHADE_DARK);
+    g.octagonalShellBand(lx, 6, 1, 6, 3, 3, 0, CH_SECONDARY, SHADE_BASE);
+    g.box(lx - 1, 3, 9, lx + 1, 3, 9, CH_SECONDARY, SHADE_LIGHT);
+    g.box(lx - 1, 5, 9, lx + 1, 5, 9, CH_SECONDARY, SHADE_DEEP);
+    g.attachFixedZ(lx + 2, 5, 8, HW_DARK_IRON, true);
 
-    // Oiled-leather knee guard & upper twill thigh leg (y = 8..17)
-    g.octagonalShellBand(lx, 7, 8, 17, 3, 3, 2, CH_PRIMARY, SHADE_BASE);
-    g.box(lx - 2, 10, 10, lx + 1, 13, 11, CH_FIXED, HW_RAW_LEATHER);
+    g.octagonalShellBand(lx, 6, 7, 15, 3, 3, 0, CH_PRIMARY, SHADE_BASE);
+    g.box(lx - 1, 8, 3, lx + 1, 14, 3, CH_PRIMARY, SHADE_DEEP);
+    g.box(lx - 1, 9, 9, lx + 1, 12, 9, CH_FIXED, HW_RAW_LEATHER);
   }
-  // Joined pelvis waistband & forged iron buckle (y = 17..22)
-  g.octagonalShellBand(10, 7, 17, 21, 7, 4, 2, CH_PRIMARY, SHADE_DARK);
-  g.octagonalShellBand(10, 7, 21, 22, 7, 4, 2, CH_SECONDARY, SHADE_BASE);
-  g.box(9, 20, 11, 11, 22, 12, CH_FIXED, HW_AGED_BRASS);
+  g.octagonalShellBand(9, 6, 16, 19, 6, 4, 0, CH_PRIMARY, SHADE_DARK);
+  g.octagonalShellBand(9, 6, 19, 19, 6, 4, 0, CH_PRIMARY, SHADE_HIGHLIGHT);
+  g.octagonalShellBand(9, 6, 20, 20, 6, 4, 1, CH_SECONDARY, SHADE_LIGHT);
+  g.box(8, 19, 10, 10, 20, 10, CH_FIXED, HW_AGED_BRASS);
   return g;
 }
 
@@ -178,74 +203,80 @@ function sculptFarmMudguardPuttees() {
 // ============================================================================
 
 function sculptCookWhiteChefCoat() {
-  const g = new WorkwearVoxelGrid(22, 20, 16, 0.025);
+  const g = new WorkwearVoxelGrid(20, 18, 14, 0.022);
   buildTunicTorsoShell(g, {
-    hemY1: 15,
+    hemY1: 14,
     sleeveY0: 6,
-    sleeveY1: 14,
-    sleeveSpan: 3,
+    sleeveY1: 13,
+    sleeveSpan: 2,
     buttonHex: HW_VEINSILVER,
     accentHex: HW_RED_COPPER,
   });
-  // Double-breasted overlap front panel, knotted chef buttons & rolled neck kerchief
-  g.box(8, 2, 12, 14, 14, 13, CH_PRIMARY, SHADE_LIGHT);
-  for (const by of [4, 7, 10, 13]) {
-    g.setFixed(9, by, 13, HW_HORN_BUTTON);
-    g.setFixed(13, by, 13, HW_HORN_BUTTON);
+  g.box(8, 4, 11, 12, 13, 11, CH_PRIMARY, SHADE_HIGHLIGHT);
+  for (const by of [5, 8, 11]) {
+    g.attachFixedZ(8, by, 12, HW_HORN_BUTTON, true);
+    g.attachFixedZ(12, by, 12, HW_HORN_BUTTON, true);
   }
-  g.box(9, 13, 13, 13, 16, 14, CH_SECONDARY, SHADE_BASE);
-  g.box(10, 10, 13, 12, 13, 14, CH_SECONDARY, SHADE_DARK);
-  // Left sleeve tasting-spoon pocket
-  g.setFixed(2, 10, 9, HW_RED_COPPER);
+  g.sculptThinMembrane(
+    { x: 8, y: 14, z: 11 },
+    { x: 12, y: 14, z: 11 },
+    { x: 10, y: 9, z: 12 },
+    { thickness: 1, steps: 12, channel: CH_SECONDARY, shade: SHADE_BASE, edgeChannel: CH_SECONDARY, edgeShade: SHADE_DARK }
+  );
+  g.attachFixedZ(2, 9, 9, HW_RED_COPPER, true);
   return g;
 }
 
 function sculptCookDoubleButtonApron() {
-  const g = new WorkwearVoxelGrid(20, 18, 16, 0.024);
-  // Pleated wrap-around kitchen skirt apron grounded at y = 0..11 + rear waist bow
-  g.octagonalShellBand(10, 8, 0, 10, 7, 5, 2, CH_PRIMARY, SHADE_BASE);
-  g.stitchedPipingBand(10, 8, 0, 7, 5, CH_SECONDARY);
-  g.box(5, 2, 12, 6, 9, 13, CH_PRIMARY, SHADE_DARK);
-  g.box(14, 2, 12, 15, 9, 13, CH_PRIMARY, SHADE_DARK);
-  g.box(5, 1, 2, 15, 9, 4, CH_EMPTY);
-  g.octagonalShellBand(10, 8, 10, 12, 7, 5, 2, CH_SECONDARY, SHADE_DARK);
-  g.box(8, 8, 2, 12, 11, 3, CH_SECONDARY, SHADE_BASE);
-
-  // Upper bib panel (+Z front), shoulder straps, brass grommets, wooden spoon & side towel
-  g.box(7, 12, 12, 13, 17, 13, CH_PRIMARY, SHADE_LIGHT);
-  g.box(7, 15, 5, 8, 17, 12, CH_SECONDARY, SHADE_BASE);
-  g.box(12, 15, 5, 13, 17, 12, CH_SECONDARY, SHADE_BASE);
-  g.box(6, 4, 13, 14, 8, 13, CH_SECONDARY, SHADE_BASE);
+  const g = new WorkwearVoxelGrid(20, 20, 16, 0.021);
+  g.sculptPleatedDrapeCurtain({
+    cx: 10,
+    y0: 0,
+    y1: 11,
+    topHalfW: 5,
+    bottomHalfW: 7,
+    topZ: 11,
+    flareSteps: 2,
+    dirZ: 1,
+  });
+  g.octagonalShellBand(10, 8, 11, 12, 6, 4, 0, CH_SECONDARY, SHADE_DARK);
+  g.sculptThinMembrane(
+    { x: 10, y: 11, z: 4 },
+    { x: 7, y: 5, z: 3 },
+    { x: 13, y: 5, z: 3 },
+    { thickness: 1, steps: 14, channel: CH_SECONDARY, shade: SHADE_BASE, edgeChannel: CH_SECONDARY, edgeShade: SHADE_LIGHT }
+  );
+  g.box(7, 13, 11, 13, 17, 11, CH_PRIMARY, SHADE_HIGHLIGHT);
+  g.box(7, 15, 5, 8, 17, 11, CH_SECONDARY, SHADE_BASE);
+  g.box(12, 15, 5, 13, 17, 11, CH_SECONDARY, SHADE_BASE);
   for (const bx of [8, 12]) {
-    g.setFixed(bx, 13, 13, HW_AGED_BRASS);
-    g.setFixed(bx, 16, 13, HW_AGED_BRASS);
+    g.attachFixedZ(bx, 14, 12, HW_AGED_BRASS, true);
+    g.attachFixedZ(bx, 16, 12, HW_AGED_BRASS, true);
   }
-  g.box(10, 8, 13, 11, 11, 14, CH_FIXED, HW_HORN_BUTTON);
-  g.setFixed(16, 10, 10, HW_RED_COPPER);
-  g.box(16, 3, 9, 17, 10, 11, CH_SECONDARY, SHADE_LIGHT);
+  g.box(10, 8, 13, 10, 11, 13, CH_FIXED, HW_HORN_BUTTON);
+  g.attachFixedZ(16, 11, 9, HW_RED_COPPER, true);
   return g;
 }
 
 function sculptCookCellarDampcoat() {
-  const g = new WorkwearVoxelGrid(24, 22, 18, 0.026);
-  // Heavy waxed-wool cellar mantle grounded along rear/side hem at y = 0..18 with deep vertical pleats
-  g.octagonalShellBand(12, 9, 0, 14, 8, 6, 2, CH_PRIMARY, SHADE_BASE);
-  g.stitchedPipingBand(12, 9, 0, 8, 6, CH_SECONDARY);
-  g.box(8, 2, 3, 9, 13, 4, CH_PRIMARY, SHADE_DARK);
-  g.box(15, 2, 3, 16, 13, 4, CH_PRIMARY, SHADE_DARK);
-  g.box(11, 3, 3, 13, 13, 4, CH_PRIMARY, SHADE_LIGHT);
-  g.box(7, 0, 12, 17, 13, 16, CH_EMPTY);
-
-  // Double-layered waterproof oak-tanned shoulder capelet & upturned collar (y = 13..20)
-  g.octagonalShellBand(12, 9, 13, 17, 9, 6, 2, CH_SECONDARY, SHADE_BASE);
-  g.octagonalShellBand(12, 9, 17, 18, 8, 6, 2, CH_SECONDARY, SHADE_DARK);
-  g.octagonalShellBand(12, 9, 18, 20, 5, 5, 2, CH_SECONDARY, SHADE_LIGHT);
-
-  // Front brass chain clasp, dark-iron shoulder rivets & cellar master copper tasting-key fob
-  g.box(9, 17, 14, 15, 18, 15, CH_FIXED, HW_AGED_BRASS);
-  g.setFixed(5, 15, 12, HW_DARK_IRON);
-  g.setFixed(19, 15, 12, HW_DARK_IRON);
-  g.box(15, 11, 13, 16, 15, 14, CH_FIXED, HW_RED_COPPER);
+  const g = new WorkwearVoxelGrid(20, 22, 14, 0.022);
+  g.sculptPleatedDrapeCurtain({
+    cx: 10,
+    y0: 0,
+    y1: 17,
+    topHalfW: 5,
+    bottomHalfW: 8,
+    topZ: 6,
+    flareSteps: 2,
+    dirZ: -1,
+  });
+  g.octagonalShellBand(10, 7, 16, 18, 6, 3, 2, CH_SECONDARY, SHADE_BASE);
+  g.octagonalShellBand(10, 7, 19, 20, 4, 3, 1, CH_SECONDARY, SHADE_LIGHT);
+  g.box(8, 16, 9, 12, 20, 12, CH_EMPTY);
+  g.box(8, 17, 10, 12, 17, 10, CH_FIXED, HW_AGED_BRASS);
+  g.attachFixedZ(5, 17, 9, HW_DARK_IRON, true);
+  g.attachFixedZ(15, 17, 9, HW_DARK_IRON, true);
+  g.box(13, 13, 10, 13, 16, 10, CH_FIXED, HW_RED_COPPER);
   return g;
 }
 
@@ -254,71 +285,71 @@ function sculptCookCellarDampcoat() {
 // ============================================================================
 
 function sculptForgeOxhideApron() {
-  const g = new WorkwearVoxelGrid(20, 18, 16, 0.025);
-  // Split-leg heavy oxhide blacksmith apron grounded at y = 0..11 with scorched hem & knee patches
-  g.box(5, 0, 11, 9, 11, 13, CH_PRIMARY, SHADE_BASE);
-  g.box(11, 0, 11, 15, 11, 13, CH_PRIMARY, SHADE_BASE);
-  g.box(5, 0, 11, 9, 2, 13, CH_PRIMARY, SHADE_DARK);
-  g.box(11, 0, 11, 15, 2, 13, CH_PRIMARY, SHADE_DARK);
-  g.box(6, 4, 13, 8, 8, 13, CH_SECONDARY, SHADE_LIGHT);
-  g.box(12, 4, 13, 14, 8, 13, CH_SECONDARY, SHADE_LIGHT);
+  const g = new WorkwearVoxelGrid(20, 20, 16, 0.021);
+  g.sculptPleatedDrapeCurtain({
+    cx: 10,
+    y0: 0,
+    y1: 11,
+    topHalfW: 5,
+    bottomHalfW: 7,
+    topZ: 11,
+    flareSteps: 2,
+    dirZ: 1,
+    centerSlitHalfW: 1,
+    slitTopY: 7,
+  });
+  g.octagonalShellBand(10, 8, 11, 12, 6, 4, 0, CH_SECONDARY, SHADE_BASE);
+  g.box(7, 13, 11, 13, 17, 11, CH_PRIMARY, SHADE_HIGHLIGHT);
+  g.box(7, 15, 4, 8, 17, 11, CH_SECONDARY, SHADE_DARK);
+  g.box(12, 15, 4, 13, 17, 11, CH_SECONDARY, SHADE_DARK);
+  g.box(8, 15, 4, 12, 16, 4, CH_SECONDARY, SHADE_DEEP);
 
-  // Heavy riveted leather waist belt, cross-back straps & upper spark-shield chest bib (y = 10..17)
-  g.octagonalShellBand(10, 8, 10, 12, 7, 5, 2, CH_SECONDARY, SHADE_BASE);
-  g.stitchedPipingBand(10, 8, 10, 7, 5, CH_SECONDARY);
-  g.box(6, 12, 11, 14, 17, 13, CH_PRIMARY, SHADE_LIGHT);
-  g.box(6, 15, 4, 8, 17, 11, CH_SECONDARY, SHADE_DARK);
-  g.box(12, 15, 4, 14, 17, 11, CH_SECONDARY, SHADE_DARK);
-
-  // Copper corner rivets, brass belt buckle & side iron hammer-holster cradle
-  g.box(9, 10, 13, 11, 12, 14, CH_FIXED, HW_AGED_BRASS);
-  for (const rx of [6, 13]) {
-    g.setFixed(rx, 3, 13, HW_RED_COPPER);
-    g.setFixed(rx, 9, 13, HW_RED_COPPER);
-    g.setFixed(rx, 16, 13, HW_RED_COPPER);
+  g.box(9, 11, 12, 11, 12, 13, CH_FIXED, HW_AGED_BRASS);
+  for (const rx of [7, 13]) {
+    g.attachFixedZ(rx, 4, 13, HW_RED_COPPER, true);
+    g.attachFixedZ(rx, 9, 12, HW_RED_COPPER, true);
+    g.attachFixedZ(rx, 16, 12, HW_RED_COPPER, true);
   }
-  g.box(16, 8, 7, 18, 11, 10, CH_FIXED, HW_DARK_IRON);
+  g.box(16, 10, 7, 17, 12, 9, CH_FIXED, HW_DARK_IRON);
   return g;
 }
 
 function sculptForgeHeatguardShirt() {
-  const g = new WorkwearVoxelGrid(24, 20, 16, 0.025);
+  const g = new WorkwearVoxelGrid(22, 18, 14, 0.022);
   buildTunicTorsoShell(g, {
-    hemY1: 15,
-    sleeveY0: 4,
-    sleeveY1: 14,
-    sleeveSpan: 4,
+    hemY1: 14,
+    sleeveY0: 5,
+    sleeveY1: 13,
+    sleeveSpan: 3,
     hasVambrace: true,
     buttonHex: HW_RED_COPPER,
     accentHex: HW_AGED_BRASS,
   });
-  // Quilted padded spark-guard chest panel & high throat collar strap
-  g.box(7, 5, 12, 15, 14, 13, CH_SECONDARY, SHADE_DARK);
-  g.box(8, 7, 13, 14, 13, 13, CH_PRIMARY, SHADE_LIGHT);
-  g.setFixed(8, 13, 13, HW_RED_COPPER);
-  g.setFixed(14, 13, 13, HW_RED_COPPER);
-  g.setFixed(11, 16, 12, HW_DARK_IRON);
+  g.box(8, 5, 11, 12, 13, 11, CH_SECONDARY, SHADE_DARK);
+  g.box(9, 7, 12, 11, 12, 12, CH_PRIMARY, SHADE_HIGHLIGHT);
+  g.attachFixedZ(8, 12, 12, HW_RED_COPPER, true);
+  g.attachFixedZ(12, 12, 12, HW_RED_COPPER, true);
+  g.attachFixedZ(10, 15, 10, HW_DARK_IRON, true);
   return g;
 }
 
 function sculptForgeMinerCanvasSuit() {
-  const g = new WorkwearVoxelGrid(20, 24, 14, 0.025);
-  // Heavy cuffed duck-canvas miner trousers grounded at y = 0..17
-  for (const lx of [6, 13]) {
-    g.octagonalShellBand(lx, 7, 0, 2, 3, 3, 2, CH_SECONDARY, SHADE_LIGHT);
-    g.octagonalShellBand(lx, 7, 2, 17, 3, 3, 2, CH_PRIMARY, SHADE_BASE);
-    // Riveted double-canvas knee & shin rock-guards
-    g.box(lx - 2, 6, 10, lx + 1, 12, 11, CH_SECONDARY, SHADE_DARK);
-    g.setFixed(lx - 2, 11, 11, HW_RED_COPPER);
-    g.setFixed(lx + 1, 11, 11, HW_RED_COPPER);
+  const g = new WorkwearVoxelGrid(18, 22, 13, 0.022);
+  for (const lx of [5, 12]) {
+    g.octagonalShellBand(lx, 6, 0, 0, 3, 3, 1, CH_SECONDARY, SHADE_LIGHT);
+    g.octagonalShellBand(lx, 6, 1, 15, 3, 3, 0, CH_PRIMARY, SHADE_BASE);
+    g.box(lx - 1, 3, 3, lx + 1, 13, 3, CH_PRIMARY, SHADE_DEEP);
+    g.box(lx - 1, 6, 9, lx + 1, 10, 9, CH_SECONDARY, SHADE_DARK);
+    g.attachFixedZ(lx - 1, 10, 10, HW_RED_COPPER, true);
+    g.attachFixedZ(lx + 1, 10, 10, HW_RED_COPPER, true);
   }
-  // High tool-waistband, rear seat patch & brass mine-lamp suspension hook
-  g.octagonalShellBand(10, 7, 17, 22, 7, 4, 2, CH_PRIMARY, SHADE_DARK);
-  g.box(6, 16, 2, 14, 20, 3, CH_SECONDARY, SHADE_DARK);
-  g.box(9, 20, 11, 11, 22, 12, CH_FIXED, HW_DARK_IRON);
-  g.box(4, 18, 7, 5, 21, 9, CH_PRIMARY, SHADE_LIGHT);
-  g.setFixed(4, 20, 8, HW_RAW_LEATHER);
-  g.box(15, 18, 10, 17, 21, 12, CH_FIXED, HW_AGED_BRASS);
+  g.octagonalShellBand(9, 6, 16, 19, 6, 4, 0, CH_PRIMARY, SHADE_DARK);
+  g.octagonalShellBand(9, 6, 20, 20, 6, 4, 1, CH_SECONDARY, SHADE_BASE);
+  g.box(6, 16, 2, 12, 19, 2, CH_SECONDARY, SHADE_DEEP);
+  g.box(8, 19, 10, 10, 20, 10, CH_FIXED, HW_DARK_IRON);
+  g.box(3, 17, 6, 3, 19, 8, CH_PRIMARY, SHADE_HIGHLIGHT);
+  g.attachFixedZ(3, 18, 8, HW_RAW_LEATHER, true);
+  g.box(14, 17, 8, 15, 19, 10, CH_FIXED, HW_AGED_BRASS);
   return g;
 }
 
@@ -327,72 +358,76 @@ function sculptForgeMinerCanvasSuit() {
 // ============================================================================
 
 function sculptAlchMultipocketRobe() {
-  const g = new WorkwearVoxelGrid(24, 22, 16, 0.025);
-  // Pleated ankle/knee-length apothecary coat grounded at y = 0..17
-  g.octagonalShellBand(12, 8, 0, 6, 8, 5, 2, CH_PRIMARY, SHADE_DARK);
-  g.stitchedPipingBand(12, 8, 0, 8, 5, CH_SECONDARY);
-  g.octagonalShellBand(12, 8, 6, 17, 7, 5, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalShellBand(12, 8, 17, 19, 5, 4, 2, CH_SECONDARY, SHADE_LIGHT);
-
-  // Wide bell-cuff sleeves (x = 1..5 and x = 19..22)
-  g.box(1, 7, 6, 5, 15, 10, CH_PRIMARY, SHADE_BASE);
-  g.box(19, 7, 6, 23, 15, 10, CH_PRIMARY, SHADE_BASE);
-  g.box(1, 7, 6, 5, 8, 10, CH_SECONDARY, SHADE_LIGHT);
-  g.box(19, 7, 6, 23, 8, 10, CH_SECONDARY, SHADE_LIGHT);
-
-  // Tiered front reagent pockets stuffed with emerald & amber glass vials + brass clasps
-  g.box(6, 5, 13, 10, 9, 14, CH_SECONDARY, SHADE_DARK);
-  g.box(14, 5, 13, 18, 9, 14, CH_SECONDARY, SHADE_DARK);
-  g.setFixed(7, 9, 14, HW_REAGENT_GREEN);
-  g.setFixed(9, 9, 14, HW_REAGENT_AMBER);
-  g.setFixed(15, 9, 14, HW_REAGENT_GREEN);
-  g.box(9, 11, 13, 15, 14, 13, CH_PRIMARY, SHADE_LIGHT);
-  g.setFixed(12, 15, 13, HW_RED_COPPER);
-  g.setFixed(17, 9, 14, HW_AGED_BRASS);
+  const g = new WorkwearVoxelGrid(20, 20, 14, 0.022);
+  g.sculptPleatedDrapeCurtain({
+    cx: 10,
+    y0: 0,
+    y1: 7,
+    topHalfW: 4,
+    bottomHalfW: 6,
+    topZ: 5,
+    flareSteps: 2,
+    dirZ: -1,
+  });
+  buildTunicTorsoShell(g, {
+    hemY1: 15,
+    sleeveY0: 8,
+    sleeveY1: 14,
+    sleeveSpan: 2,
+    buttonHex: HW_RED_COPPER,
+    accentHex: HW_AGED_BRASS,
+  });
+  g.box(6, 5, 11, 8, 7, 12, CH_SECONDARY, SHADE_DEEP);
+  g.box(12, 5, 11, 14, 7, 12, CH_SECONDARY, SHADE_DEEP);
+  g.setFixed(6, 8, 12, HW_REAGENT_GREEN);
+  g.setFixed(8, 8, 12, HW_REAGENT_AMBER);
+  g.setFixed(12, 8, 12, HW_REAGENT_GREEN);
+  g.setFixed(14, 8, 12, HW_AGED_BRASS);
   return g;
 }
 
 function sculptAlchSplashguardBib() {
-  const g = new WorkwearVoxelGrid(22, 20, 16, 0.025);
-  // Oiled acid-resistant leather chest-and-lap bib grounded at lower apron tip y = 0
-  g.box(6, 0, 12, 16, 5, 13, CH_PRIMARY, SHADE_DARK);
-  g.stitchedPipingBand(11, 8, 4, 6, 5, CH_SECONDARY);
-  g.octagonalShellBand(11, 8, 4, 15, 6, 5, 2, CH_PRIMARY, SHADE_BASE);
-  g.box(8, 6, 13, 14, 13, 13, CH_PRIMARY, SHADE_LIGHT);
+  const g = new WorkwearVoxelGrid(20, 20, 16, 0.021);
+  g.sculptThinMembrane(
+    { x: 6, y: 10, z: 11 },
+    { x: 5, y: 0, z: 13 },
+    { x: 15, y: 0, z: 13 },
+    { thickness: 1, steps: 18, channel: CH_PRIMARY, shade: SHADE_DARK, edgeChannel: CH_SECONDARY, edgeShade: SHADE_LIGHT }
+  );
+  g.sculptThinMembrane(
+    { x: 6, y: 10, z: 11 },
+    { x: 14, y: 10, z: 11 },
+    { x: 15, y: 0, z: 13 },
+    { thickness: 1, steps: 18, channel: CH_PRIMARY, shade: SHADE_BASE, edgeChannel: CH_SECONDARY, edgeShade: SHADE_DARK }
+  );
+  g.octagonalShellBand(10, 8, 9, 10, 6, 4, 0, CH_SECONDARY, SHADE_DEEP);
+  g.octagonalShellBand(10, 8, 11, 15, 5, 4, 0, CH_PRIMARY, SHADE_BASE);
+  g.box(8, 11, 12, 12, 15, 12, CH_PRIMARY, SHADE_HIGHLIGHT);
+  g.octagonalShellBand(10, 8, 16, 18, 4, 3, 1, CH_SECONDARY, SHADE_LIGHT);
 
-  // High wrap-around throat splash guard, waist strap & shoulder straps
-  g.octagonalShellBand(11, 8, 7, 8, 7, 5, 1, CH_SECONDARY, SHADE_BASE);
-  g.octagonalShellBand(11, 8, 15, 18, 5, 4, 2, CH_SECONDARY, SHADE_LIGHT);
-  g.box(6, 14, 4, 8, 17, 12, CH_SECONDARY, SHADE_DARK);
-  g.box(14, 14, 4, 16, 17, 12, CH_SECONDARY, SHADE_DARK);
-
-  // Copper acid-proof buckles, brass waist stud & glass dosing pipette tubes across chest rack
-  g.box(6, 13, 13, 8, 15, 14, CH_FIXED, HW_RED_COPPER);
-  g.box(14, 13, 13, 16, 15, 14, CH_FIXED, HW_RED_COPPER);
-  g.setFixed(11, 7, 13, HW_AGED_BRASS);
-  g.box(9, 9, 13, 10, 12, 14, CH_FIXED, HW_REAGENT_GREEN);
-  g.box(12, 9, 13, 13, 12, 14, CH_FIXED, HW_REAGENT_AMBER);
+  g.box(6, 14, 12, 7, 15, 13, CH_FIXED, HW_RED_COPPER);
+  g.box(13, 14, 12, 14, 15, 13, CH_FIXED, HW_RED_COPPER);
+  g.attachFixedZ(10, 10, 13, HW_AGED_BRASS, true);
+  g.box(8, 12, 13, 8, 14, 13, CH_FIXED, HW_REAGENT_GREEN);
+  g.box(12, 12, 13, 12, 14, 13, CH_FIXED, HW_REAGENT_AMBER);
   return g;
 }
 
 function sculptAlchForagerLightTunic() {
-  const g = new WorkwearVoxelGrid(22, 20, 16, 0.025);
+  const g = new WorkwearVoxelGrid(20, 18, 14, 0.022);
   buildTunicTorsoShell(g, {
-    hemY1: 15,
-    sleeveY0: 9,
-    sleeveY1: 14,
-    sleeveSpan: 3,
+    hemY1: 14,
+    sleeveY0: 8,
+    sleeveY1: 13,
+    sleeveSpan: 2,
     buttonHex: HW_HORN_BUTTON,
     accentHex: HW_VEINSILVER,
   });
-  // Diagonal cross-body herb-satchel strap & leaf-stitched side slit vents
-  for (let s = 0; s < 10; s += 1) {
-    const vx = 6 + s;
-    const vy = 4 + s;
-    g.box(vx, vy, 12, vx + 1, vy + 1, 13, CH_SECONDARY, SHADE_DARK);
+  for (let s = 0; s < 8; s += 1) {
+    g.box(6 + s, 5 + s, 11, 7 + s, 5 + s, 11, CH_SECONDARY, SHADE_DEEP);
   }
-  g.box(15, 3, 11, 18, 7, 13, CH_FIXED, HW_RAW_LEATHER);
-  g.setFixed(16, 5, 13, HW_AGED_BRASS);
+  g.box(14, 3, 9, 16, 6, 11, CH_FIXED, HW_RAW_LEATHER);
+  g.setFixed(15, 5, 11, HW_AGED_BRASS);
   return g;
 }
 
@@ -401,156 +436,176 @@ function sculptAlchForagerLightTunic() {
 // ============================================================================
 
 function sculptTradeSilkCollarCoat() {
-  const g = new WorkwearVoxelGrid(22, 20, 16, 0.025);
+  const g = new WorkwearVoxelGrid(20, 18, 14, 0.022);
   buildTunicTorsoShell(g, {
-    hemY1: 16,
-    sleeveY0: 5,
-    sleeveY1: 15,
-    sleeveSpan: 3,
+    hemY1: 14,
+    sleeveY0: 6,
+    sleeveY1: 13,
+    sleeveSpan: 2,
     buttonHex: HW_AGED_BRASS,
     accentHex: HW_VEINSILVER,
   });
-  // Wide turned-down brocade silk lapels & hidden inner ledger-pocket trim
-  g.box(7, 9, 13, 9, 16, 14, CH_SECONDARY, SHADE_LIGHT);
-  g.box(13, 9, 13, 15, 16, 14, CH_SECONDARY, SHADE_LIGHT);
-  g.box(13, 4, 13, 16, 6, 13, CH_SECONDARY, SHADE_DARK);
-  g.setFixed(14, 5, 13, HW_AGED_BRASS);
+  g.sculptThinMembrane(
+    { x: 8, y: 14, z: 11 },
+    { x: 6, y: 10, z: 12 },
+    { x: 8, y: 8, z: 11 },
+    { thickness: 1, steps: 10, channel: CH_SECONDARY, shade: SHADE_LIGHT, edgeChannel: CH_SECONDARY, edgeShade: SHADE_BASE }
+  );
+  g.sculptThinMembrane(
+    { x: 12, y: 14, z: 11 },
+    { x: 14, y: 10, z: 12 },
+    { x: 12, y: 8, z: 11 },
+    { thickness: 1, steps: 10, channel: CH_SECONDARY, shade: SHADE_LIGHT, edgeChannel: CH_SECONDARY, edgeShade: SHADE_DARK }
+  );
+  g.box(12, 5, 11, 14, 6, 11, CH_SECONDARY, SHADE_DEEP);
+  g.attachFixedZ(13, 5, 12, HW_AGED_BRASS, true);
   return g;
 }
 
 function sculptTradeMultibuttonClerkVest() {
-  const g = new WorkwearVoxelGrid(22, 20, 16, 0.024);
-  // Tailored counting-house wool waistcoat + dark ink-guard oversleeves
+  const g = new WorkwearVoxelGrid(20, 18, 14, 0.021);
   buildTunicTorsoShell(g, {
-    hemY1: 15,
-    sleeveY0: 5,
-    sleeveY1: 14,
-    sleeveSpan: 3,
+    hemY1: 14,
+    sleeveY0: 6,
+    sleeveY1: 13,
+    sleeveSpan: 2,
     buttonHex: HW_AGED_BRASS,
-    accentHex: HW_AGED_BRASS,
+    accentHex: HW_HORN_BUTTON,
   });
-  // 6 closely spaced brass buttons down center & pocket-watch fob chain
-  for (let by = 3; by <= 13; by += 2) {
-    g.setFixed(11, by, 13, HW_AGED_BRASS);
+  for (let by = 4; by <= 12; by += 2) {
+    g.attachFixedZ(10, by, 12, HW_AGED_BRASS, true);
   }
-  g.box(1, 5, 6, 4, 9, 10, CH_SECONDARY, SHADE_DARK);
-  g.box(18, 5, 6, 21, 9, 10, CH_SECONDARY, SHADE_DARK);
-  g.setFixed(15, 6, 14, HW_VEINSILVER);
-  g.setFixed(2, 6, 10, HW_HORN_BUTTON);
-  g.box(12, 5, 13, 15, 7, 14, CH_FIXED, HW_AGED_BRASS);
+  g.box(2, 6, 5, 4, 8, 9, CH_SECONDARY, SHADE_DEEP);
+  g.box(16, 6, 5, 18, 8, 9, CH_SECONDARY, SHADE_DEEP);
+  g.box(11, 6, 11, 13, 6, 12, CH_FIXED, HW_AGED_BRASS);
+  g.attachFixedZ(13, 7, 12, HW_VEINSILVER, true);
   return g;
 }
 
 function sculptTradeCaravanWindrobe() {
-  const g = new WorkwearVoxelGrid(24, 22, 18, 0.026);
-  // Sweeping camel-wool desert mantle grounded at y = 0..17 with sun/shadow pleats & stride vent
-  g.octagonalShellBand(12, 9, 0, 16, 8, 6, 2, CH_PRIMARY, SHADE_BASE);
-  g.stitchedPipingBand(12, 9, 0, 8, 6, CH_SECONDARY);
-  g.box(7, 2, 3, 9, 15, 4, CH_PRIMARY, SHADE_DARK);
-  g.box(15, 2, 3, 17, 15, 4, CH_PRIMARY, SHADE_DARK);
-  g.box(11, 4, 3, 13, 15, 4, CH_PRIMARY, SHADE_LIGHT);
-  g.box(8, 0, 13, 16, 11, 16, CH_EMPTY);
-
-  // Layered sand-shield shoulder drape, cowl collar & asymmetric wind-scarf tail across chest
-  g.octagonalShellBand(12, 9, 13, 16, 9, 6, 1, CH_SECONDARY, SHADE_BASE);
-  g.octagonalShellBand(12, 9, 16, 20, 6, 5, 2, CH_SECONDARY, SHADE_LIGHT);
-  g.box(6, 9, 13, 9, 17, 15, CH_SECONDARY, SHADE_DARK);
-
-  // Red-copper & Veinsilver desert brooch + brass travel compass fob
-  g.box(10, 16, 14, 14, 18, 15, CH_FIXED, HW_RED_COPPER);
-  g.setFixed(12, 17, 15, HW_VEINSILVER);
-  g.box(16, 10, 13, 17, 13, 14, CH_FIXED, HW_AGED_BRASS);
+  const g = new WorkwearVoxelGrid(20, 22, 15, 0.022);
+  g.sculptPleatedDrapeCurtain({
+    cx: 10,
+    y0: 0,
+    y1: 17,
+    topHalfW: 5,
+    bottomHalfW: 8,
+    topZ: 6,
+    flareSteps: 2,
+    dirZ: -1,
+  });
+  g.octagonalShellBand(10, 7, 16, 18, 6, 4, 2, CH_SECONDARY, SHADE_BASE);
+  g.octagonalShellBand(10, 7, 19, 20, 4, 3, 1, CH_SECONDARY, SHADE_LIGHT);
+  g.sculptThinMembrane(
+    { x: 6, y: 17, z: 10 },
+    { x: 5, y: 7, z: 12 },
+    { x: 9, y: 9, z: 11 },
+    { thickness: 1, steps: 16, channel: CH_SECONDARY, shade: SHADE_DARK, edgeChannel: CH_SECONDARY, edgeShade: SHADE_LIGHT }
+  );
+  g.box(9, 17, 11, 11, 18, 11, CH_FIXED, HW_RED_COPPER);
+  g.setFixed(10, 17, 11, HW_VEINSILVER);
+  g.box(14, 14, 10, 15, 16, 11, CH_FIXED, HW_AGED_BRASS);
   return g;
 }
 
 function sculptTradeCourierShortJacket() {
-  const g = new WorkwearVoxelGrid(22, 18, 16, 0.024);
-  // Cropped waist-length post-rider dispatch jacket grounded at belted waist y = 0
+  const g = new WorkwearVoxelGrid(20, 17, 14, 0.021);
   buildTunicTorsoShell(g, {
-    hemY1: 14,
-    sleeveY0: 5,
-    sleeveY1: 13,
-    sleeveSpan: 3,
+    hemY1: 13,
+    sleeveY0: 6,
+    sleeveY1: 12,
+    sleeveSpan: 2,
     buttonHex: HW_AGED_BRASS,
     accentHex: HW_RED_COPPER,
   });
-  // Cinched courier belt & brass post-horn breast badge
-  g.octagonalShellBand(11, 8, 1, 3, 7, 5, 2, CH_SECONDARY, SHADE_DARK);
-  g.box(10, 1, 13, 12, 3, 14, CH_FIXED, HW_AGED_BRASS);
-  g.box(13, 10, 13, 15, 12, 14, CH_FIXED, HW_AGED_BRASS);
+  g.box(9, 2, 11, 11, 3, 12, CH_FIXED, HW_AGED_BRASS);
+  g.box(12, 10, 11, 13, 11, 12, CH_FIXED, HW_AGED_BRASS);
+  g.setFixed(13, 11, 12, HW_RED_COPPER);
   return g;
 }
 
 // ============================================================================
-// 6. 渔港船工 (3 件): 桐油渔夫衣, 涉水高腰裤, 船工粗布衫
+// 6. 渔港船工 (3 件, `voxelSizeMeters: 0.018m` strictly <= fish-bucket 0.018m cap!)
 // ============================================================================
 
 function sculptFishTungoilSlicker() {
-  const g = new WorkwearVoxelGrid(24, 22, 18, 0.026);
-  // Waterproof golden tung-oil fisherman storm capecoat grounded at y = 0..17 with storm-drip pleats
-  g.octagonalShellBand(12, 9, 0, 15, 8, 6, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalShellBand(12, 9, 0, 2, 8, 6, 2, CH_PRIMARY, SHADE_DARK);
-  g.stitchedPipingBand(12, 9, 0, 8, 6, CH_SECONDARY);
-  g.box(8, 3, 3, 10, 13, 4, CH_PRIMARY, SHADE_DARK);
-  g.box(14, 3, 3, 16, 13, 4, CH_PRIMARY, SHADE_DARK);
-  g.box(9, 0, 13, 15, 10, 16, CH_EMPTY);
-
-  // Rain-shedding shoulder storm-flap, pocket flaps & corduroy stand collar
-  g.octagonalShellBand(12, 9, 13, 17, 9, 6, 2, CH_PRIMARY, SHADE_LIGHT);
-  g.box(5, 6, 12, 8, 9, 14, CH_SECONDARY, SHADE_BASE);
-  g.box(16, 6, 12, 19, 9, 14, CH_SECONDARY, SHADE_BASE);
-  g.octagonalShellBand(12, 9, 17, 20, 5, 5, 2, CH_SECONDARY, SHADE_DARK);
-
-  // Brass storm-toggle clasps down front, copper throat rivet & dark-iron net hook
-  for (const ty of [11, 14, 17]) {
-    g.box(10, ty, 14, 14, ty, 15, CH_FIXED, HW_AGED_BRASS);
+  const g = new WorkwearVoxelGrid(20, 22, 15, 0.018);
+  g.sculptPleatedDrapeCurtain({
+    cx: 10,
+    y0: 0,
+    y1: 17,
+    topHalfW: 5,
+    bottomHalfW: 8,
+    topZ: 6,
+    flareSteps: 2,
+    dirZ: -1,
+  });
+  // Solid shoulder rain-shedding yoke (`wallThick = 0` at y=16..18 bridges 6-connected to topZ=6)
+  g.octagonalShellBand(10, 7, 16, 18, 6, 4, 0, CH_PRIMARY, SHADE_HIGHLIGHT);
+  g.octagonalShellBand(10, 7, 19, 20, 4, 3, 1, CH_SECONDARY, SHADE_DARK);
+  g.box(9, 19, 9, 11, 20, 12, CH_EMPTY);
+  g.sculptThinMembrane(
+    { x: 5, y: 17, z: 10 },
+    { x: 4, y: 11, z: 11 },
+    { x: 8, y: 12, z: 11 },
+    { thickness: 1, steps: 12, channel: CH_SECONDARY, shade: SHADE_BASE, edgeChannel: CH_PRIMARY, edgeShade: SHADE_LIGHT }
+  );
+  g.sculptThinMembrane(
+    { x: 15, y: 17, z: 10 },
+    { x: 16, y: 11, z: 11 },
+    { x: 12, y: 12, z: 11 },
+    { thickness: 1, steps: 12, channel: CH_SECONDARY, shade: SHADE_BASE, edgeChannel: CH_PRIMARY, edgeShade: SHADE_LIGHT }
+  );
+  for (const ty of [16, 18]) {
+    g.attachFixedZ(9, ty, 11, HW_AGED_BRASS, true);
+    g.attachFixedZ(11, ty, 11, HW_AGED_BRASS, true);
   }
-  g.setFixed(12, 18, 15, HW_RED_COPPER);
-  g.setFixed(18, 8, 14, HW_DARK_IRON);
+  g.attachFixedZ(10, 19, 10, HW_RED_COPPER, true);
+  g.attachFixedZ(15, 16, 10, HW_DARK_IRON, true);
   return g;
 }
 
 function sculptFishHighwaistWaders() {
-  const g = new WorkwearVoxelGrid(20, 24, 14, 0.025);
-  // Greased waterproof boot-foot cuffs & tarred wading legs (y = 0..15)
-  for (const lx of [6, 13]) {
-    g.octagonalShellBand(lx, 7, 0, 4, 3, 3, 2, CH_FIXED, HW_RAW_LEATHER);
-    g.octagonalShellBand(lx, 7, 4, 15, 3, 3, 2, CH_PRIMARY, SHADE_BASE);
-    g.box(lx - 2, 8, 10, lx + 1, 11, 11, CH_PRIMARY, SHADE_DARK);
+  const g = new WorkwearVoxelGrid(18, 24, 14, 0.018);
+  for (const lx of [5, 12]) {
+    g.octagonalShellBand(lx, 7, 0, 1, 3, 3, 1, CH_FIXED, HW_RAW_LEATHER);
+    g.octagonalShellBand(lx, 7, 2, 3, 3, 3, 0, CH_FIXED, HW_RAW_LEATHER);
+    g.octagonalShellBand(lx, 7, 4, 15, 3, 3, 0, CH_PRIMARY, SHADE_BASE);
+    g.box(lx - 1, 5, 4, lx + 1, 14, 4, CH_PRIMARY, SHADE_DEEP);
+    g.box(lx - 2, 8, 10, lx + 1, 11, 10, CH_PRIMARY, SHADE_DARK);
   }
-  // Chest-high waterproof bib trousers & cross-back canvas shoulder braces (y = 15..23)
-  g.octagonalShellBand(10, 7, 15, 20, 7, 4, 2, CH_PRIMARY, SHADE_LIGHT);
-  g.stitchedPipingBand(10, 7, 20, 7, 4, CH_SECONDARY);
-  g.box(6, 20, 4, 8, 23, 11, CH_SECONDARY, SHADE_BASE);
-  g.box(12, 20, 4, 14, 23, 11, CH_SECONDARY, SHADE_BASE);
-  g.setFixed(7, 20, 11, HW_AGED_BRASS);
-  g.setFixed(13, 20, 11, HW_AGED_BRASS);
-  g.setFixed(10, 17, 11, HW_DARK_IRON);
+  g.octagonalShellBand(9, 7, 16, 19, 6, 4, 0, CH_PRIMARY, SHADE_LIGHT);
+  g.octagonalShellBand(9, 7, 20, 20, 6, 4, 1, CH_PRIMARY, SHADE_HIGHLIGHT);
+  g.stitchedPipingBand(9, 7, 20, 6, 4, CH_SECONDARY);
+  g.box(6, 20, 4, 7, 23, 10, CH_SECONDARY, SHADE_BASE);
+  g.box(11, 20, 4, 12, 23, 10, CH_SECONDARY, SHADE_BASE);
+  g.box(7, 21, 4, 11, 22, 4, CH_SECONDARY, SHADE_DEEP);
+  g.attachFixedZ(6, 20, 11, HW_AGED_BRASS, true);
+  g.attachFixedZ(12, 20, 11, HW_AGED_BRASS, true);
+  g.attachFixedZ(9, 18, 11, HW_DARK_IRON, true);
   return g;
 }
 
 function sculptFishBoatmanCoarseSmock() {
-  const g = new WorkwearVoxelGrid(22, 20, 16, 0.025);
+  const g = new WorkwearVoxelGrid(20, 18, 14, 0.018);
   buildTunicTorsoShell(g, {
-    hemY1: 15,
+    hemY1: 14,
     sleeveY0: 7,
-    sleeveY1: 14,
-    sleeveSpan: 3,
+    sleeveY1: 13,
+    sleeveSpan: 2,
     buttonHex: HW_HEMP_CORD,
     accentHex: HW_AGED_BRASS,
   });
-  // Horizontal woven harbor stripes across chest & back + rope-laced V-gusset
-  for (const sy of [5, 9, 13]) {
-    g.octagonalShellBand(11, 8, sy, sy, 6, 5, 1, CH_SECONDARY, SHADE_LIGHT);
+  for (const sy of [6, 9, 12]) {
+    g.octagonalShellBand(10, 7, sy, sy, 5, 4, 0, CH_SECONDARY, sy === 9 ? SHADE_BASE : SHADE_LIGHT);
   }
-  g.box(10, 11, 12, 12, 15, 13, CH_SECONDARY, SHADE_DARK);
-  g.setFixed(11, 12, 13, HW_HEMP_CORD);
-  g.box(16, 3, 11, 17, 7, 12, CH_FIXED, HW_DARK_IRON);
+  g.box(9, 10, 11, 11, 13, 11, CH_SECONDARY, SHADE_DEEP);
+  g.attachFixedZ(10, 11, 12, HW_HEMP_CORD, true);
+  g.box(15, 3, 9, 16, 6, 10, CH_FIXED, HW_DARK_IRON);
   return g;
 }
 
 export const C7_DAILY_WORKWEAR_SPECS = Object.freeze([
-  // 1. 农牧 (4 件)
   {
     id: 'c7_wzone_farm_hemp_shirt',
     name: '粗麻农夫衫',
@@ -573,10 +628,7 @@ export const C7_DAILY_WORKWEAR_SPECS = Object.freeze([
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R'],
     incompatibleTags: [],
     tags: ['wardrobe', 'upper_outfit', 'workwear', 'farmer', 'hemp_shirt', 'c7_workwear'],
-    boundsHalfW: 0.28,
-    boundsHalfD: 0.2,
-    boundsHeight: 0.44,
-    voxelSizeMeters: 0.025,
+    voxelSizeMeters: 0.022,
     materialFinish: 'homespun_hemp_and_twill_patch',
     sculptFn: sculptFarmHempShirt,
   },
@@ -602,10 +654,7 @@ export const C7_DAILY_WORKWEAR_SPECS = Object.freeze([
     requiredBones: ['head', 'neck'],
     incompatibleTags: ['full_closed_visor_helm'],
     tags: ['wardrobe', 'headwear_hat', 'workwear', 'farmer', 'straw_sunhat', 'c7_workwear'],
-    boundsHalfW: 0.3,
-    boundsHalfD: 0.3,
-    boundsHeight: 0.28,
-    voxelSizeMeters: 0.024,
+    voxelSizeMeters: 0.020,
     materialFinish: 'braided_wheat_straw_and_cotton_ribbon',
     sculptFn: sculptFarmStrawSunhat,
   },
@@ -631,10 +680,7 @@ export const C7_DAILY_WORKWEAR_SPECS = Object.freeze([
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: [],
     tags: ['wardrobe', 'upper_outfit', 'workwear', 'shepherd', 'wool_vest', 'c7_workwear'],
-    boundsHalfW: 0.26,
-    boundsHalfD: 0.2,
-    boundsHeight: 0.44,
-    voxelSizeMeters: 0.025,
+    voxelSizeMeters: 0.022,
     materialFinish: 'fulled_wool_felt_and_shearling_fleece',
     sculptFn: sculptFarmFeltShepherdVest,
   },
@@ -660,15 +706,11 @@ export const C7_DAILY_WORKWEAR_SPECS = Object.freeze([
     requiredBones: ['pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R'],
     incompatibleTags: [],
     tags: ['wardrobe', 'lower_outfit', 'workwear', 'puttees', 'farmer', 'c7_workwear'],
-    boundsHalfW: 0.25,
-    boundsHalfD: 0.18,
-    boundsHeight: 0.56,
-    voxelSizeMeters: 0.025,
+    voxelSizeMeters: 0.022,
     materialFinish: 'heavy_twill_and_oiled_knee_leather',
     sculptFn: sculptFarmMudguardPuttees,
   },
 
-  // 2. 厨酿 (3 件)
   {
     id: 'c7_wzone_cook_white_chef_coat',
     name: '白布厨师服',
@@ -691,10 +733,7 @@ export const C7_DAILY_WORKWEAR_SPECS = Object.freeze([
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R'],
     incompatibleTags: [],
     tags: ['wardrobe', 'upper_outfit', 'workwear', 'chef_coat', 'culinary', 'c7_workwear'],
-    boundsHalfW: 0.28,
-    boundsHalfD: 0.2,
-    boundsHeight: 0.44,
-    voxelSizeMeters: 0.025,
+    voxelSizeMeters: 0.022,
     materialFinish: 'bleached_chef_cotton_and_horn_knots',
     sculptFn: sculptCookWhiteChefCoat,
   },
@@ -720,10 +759,7 @@ export const C7_DAILY_WORKWEAR_SPECS = Object.freeze([
     requiredBones: ['spine', 'pelvis'],
     incompatibleTags: [],
     tags: ['wardrobe', 'waist_ornament', 'workwear', 'apron', 'culinary', 'c7_workwear'],
-    boundsHalfW: 0.24,
-    boundsHalfD: 0.2,
-    boundsHeight: 0.42,
-    voxelSizeMeters: 0.024,
+    voxelSizeMeters: 0.021,
     materialFinish: 'heavy_duck_canvas_and_brass_grommets',
     sculptFn: sculptCookDoubleButtonApron,
   },
@@ -749,15 +785,11 @@ export const C7_DAILY_WORKWEAR_SPECS = Object.freeze([
     requiredBones: ['neck', 'chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: [],
     tags: ['wardrobe', 'cloak_backpiece', 'workwear', 'brewer', 'cellar_coat', 'c7_workwear'],
-    boundsHalfW: 0.31,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.54,
-    voxelSizeMeters: 0.026,
+    voxelSizeMeters: 0.022,
     materialFinish: 'beeswaxed_wool_and_tanned_leather_yoke',
     sculptFn: sculptCookCellarDampcoat,
   },
 
-  // 3. 锻矿 (3 件)
   {
     id: 'c7_wzone_forge_oxhide_apron',
     name: '厚牛皮锻裙',
@@ -780,10 +812,7 @@ export const C7_DAILY_WORKWEAR_SPECS = Object.freeze([
     requiredBones: ['spine', 'pelvis'],
     incompatibleTags: [],
     tags: ['wardrobe', 'waist_ornament', 'workwear', 'blacksmith', 'oxhide_apron', 'c7_workwear'],
-    boundsHalfW: 0.25,
-    boundsHalfD: 0.2,
-    boundsHeight: 0.44,
-    voxelSizeMeters: 0.025,
+    voxelSizeMeters: 0.021,
     materialFinish: 'scorched_thick_oxhide_and_copper_rivets',
     sculptFn: sculptForgeOxhideApron,
   },
@@ -809,10 +838,7 @@ export const C7_DAILY_WORKWEAR_SPECS = Object.freeze([
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R'],
     incompatibleTags: [],
     tags: ['wardrobe', 'upper_outfit', 'workwear', 'blacksmith', 'heatguard', 'c7_workwear'],
-    boundsHalfW: 0.3,
-    boundsHalfD: 0.2,
-    boundsHeight: 0.44,
-    voxelSizeMeters: 0.025,
+    voxelSizeMeters: 0.022,
     materialFinish: 'quilted_fireproof_linen_and_leather_vambraces',
     sculptFn: sculptForgeHeatguardShirt,
   },
@@ -838,15 +864,11 @@ export const C7_DAILY_WORKWEAR_SPECS = Object.freeze([
     requiredBones: ['pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R'],
     incompatibleTags: [],
     tags: ['wardrobe', 'lower_outfit', 'workwear', 'miner', 'canvas_trousers', 'c7_workwear'],
-    boundsHalfW: 0.25,
-    boundsHalfD: 0.18,
-    boundsHeight: 0.56,
-    voxelSizeMeters: 0.025,
+    voxelSizeMeters: 0.022,
     materialFinish: 'heavy_miner_canvas_and_copper_rivets',
     sculptFn: sculptForgeMinerCanvasSuit,
   },
 
-  // 4. 炼金采药 (3 件)
   {
     id: 'c7_wzone_alch_multipocket_robe',
     name: '多袋药师袍',
@@ -869,10 +891,7 @@ export const C7_DAILY_WORKWEAR_SPECS = Object.freeze([
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R'],
     incompatibleTags: [],
     tags: ['wardrobe', 'upper_outfit', 'workwear', 'apothecary', 'alchemist_robe', 'c7_workwear'],
-    boundsHalfW: 0.3,
-    boundsHalfD: 0.2,
-    boundsHeight: 0.5,
-    voxelSizeMeters: 0.025,
+    voxelSizeMeters: 0.022,
     materialFinish: 'waxed_apothecary_linen_and_glass_vials',
     sculptFn: sculptAlchMultipocketRobe,
   },
@@ -880,7 +899,7 @@ export const C7_DAILY_WORKWEAR_SPECS = Object.freeze([
     id: 'c7_wzone_alch_splashguard_bib',
     name: '防溅皮围胸',
     nameEn: 'Alum-Tanned Acid-Splash Alchemist Chest Bib',
-    lore: '白矾熟皮裁成高护领防溅护胸，肩带配防蚀红铜方扣，胸前皮环成对插着定量滴管，熬煮沸腾药釜时能护住前襟滴水不沾。',
+    lore: '白矾熟皮裁成高护领防溅护胸，肩带配防蚀红铜方扣，胸前皮扣成对插着定量滴管，熬煮沸腾药釜时能护住前襟滴水不沾。',
     occupationGroup: 'alchemy_herbalism',
     slot: 'upper_outfit',
     shellLayer: 3,
@@ -898,10 +917,7 @@ export const C7_DAILY_WORKWEAR_SPECS = Object.freeze([
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: [],
     tags: ['wardrobe', 'upper_outfit', 'workwear', 'alchemist', 'leather_bib', 'c7_workwear'],
-    boundsHalfW: 0.28,
-    boundsHalfD: 0.2,
-    boundsHeight: 0.46,
-    voxelSizeMeters: 0.025,
+    voxelSizeMeters: 0.021,
     materialFinish: 'alum_tanned_splash_leather_and_copper_clasps',
     sculptFn: sculptAlchSplashguardBib,
   },
@@ -927,15 +943,11 @@ export const C7_DAILY_WORKWEAR_SPECS = Object.freeze([
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R'],
     incompatibleTags: [],
     tags: ['wardrobe', 'upper_outfit', 'workwear', 'herbalist', 'forager_tunic', 'c7_workwear'],
-    boundsHalfW: 0.28,
-    boundsHalfD: 0.2,
-    boundsHeight: 0.44,
-    voxelSizeMeters: 0.025,
+    voxelSizeMeters: 0.022,
     materialFinish: 'breathable_ramie_weave_and_herb_pouch',
     sculptFn: sculptAlchForagerLightTunic,
   },
 
-  // 5. 商旅行脚 (4 件)
   {
     id: 'c7_wzone_trade_silk_collar_coat',
     name: '丝领行商褂',
@@ -958,10 +970,7 @@ export const C7_DAILY_WORKWEAR_SPECS = Object.freeze([
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R'],
     incompatibleTags: [],
     tags: ['wardrobe', 'upper_outfit', 'workwear', 'merchant', 'silk_collar', 'c7_workwear'],
-    boundsHalfW: 0.28,
-    boundsHalfD: 0.2,
-    boundsHeight: 0.46,
-    voxelSizeMeters: 0.025,
+    voxelSizeMeters: 0.022,
     materialFinish: 'fine_worsted_wool_and_brocade_silk_lapels',
     sculptFn: sculptTradeSilkCollarCoat,
   },
@@ -987,10 +996,7 @@ export const C7_DAILY_WORKWEAR_SPECS = Object.freeze([
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R'],
     incompatibleTags: [],
     tags: ['wardrobe', 'upper_outfit', 'workwear', 'clerk', 'counting_house', 'c7_workwear'],
-    boundsHalfW: 0.26,
-    boundsHalfD: 0.19,
-    boundsHeight: 0.44,
-    voxelSizeMeters: 0.024,
+    voxelSizeMeters: 0.021,
     materialFinish: 'tailored_counting_house_wool_and_brass_fob',
     sculptFn: sculptTradeMultibuttonClerkVest,
   },
@@ -1016,10 +1022,7 @@ export const C7_DAILY_WORKWEAR_SPECS = Object.freeze([
     requiredBones: ['neck', 'chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: [],
     tags: ['wardrobe', 'cloak_backpiece', 'workwear', 'caravan', 'windrobe', 'c7_workwear'],
-    boundsHalfW: 0.31,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.56,
-    voxelSizeMeters: 0.026,
+    voxelSizeMeters: 0.022,
     materialFinish: 'woven_camel_wool_and_veinsilver_clasp',
     sculptFn: sculptTradeCaravanWindrobe,
   },
@@ -1045,15 +1048,11 @@ export const C7_DAILY_WORKWEAR_SPECS = Object.freeze([
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R'],
     incompatibleTags: [],
     tags: ['wardrobe', 'upper_outfit', 'workwear', 'courier', 'short_jacket', 'c7_workwear'],
-    boundsHalfW: 0.26,
-    boundsHalfD: 0.19,
-    boundsHeight: 0.42,
-    voxelSizeMeters: 0.024,
+    voxelSizeMeters: 0.021,
     materialFinish: 'waxed_dispatch_twill_and_brass_horn_badge',
     sculptFn: sculptTradeCourierShortJacket,
   },
 
-  // 6. 渔港船工 (3 件)
   {
     id: 'c7_wzone_fish_tungoil_slicker',
     name: '桐油渔夫衣',
@@ -1076,10 +1075,7 @@ export const C7_DAILY_WORKWEAR_SPECS = Object.freeze([
     requiredBones: ['neck', 'chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: [],
     tags: ['wardrobe', 'cloak_backpiece', 'workwear', 'fisherman', 'tungoil_slicker', 'c7_workwear'],
-    boundsHalfW: 0.31,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.56,
-    voxelSizeMeters: 0.026,
+    voxelSizeMeters: 0.018,
     materialFinish: 'tung_oiled_sailcloth_and_brass_storm_toggles',
     sculptFn: sculptFishTungoilSlicker,
   },
@@ -1105,10 +1101,7 @@ export const C7_DAILY_WORKWEAR_SPECS = Object.freeze([
     requiredBones: ['spine', 'pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R'],
     incompatibleTags: [],
     tags: ['wardrobe', 'lower_outfit', 'workwear', 'fisherman', 'highwaist_waders', 'c7_workwear'],
-    boundsHalfW: 0.25,
-    boundsHalfD: 0.18,
-    boundsHeight: 0.58,
-    voxelSizeMeters: 0.025,
+    voxelSizeMeters: 0.018,
     materialFinish: 'tarred_waterproof_canvas_and_greased_cuffs',
     sculptFn: sculptFishHighwaistWaders,
   },
@@ -1134,10 +1127,7 @@ export const C7_DAILY_WORKWEAR_SPECS = Object.freeze([
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R'],
     incompatibleTags: [],
     tags: ['wardrobe', 'upper_outfit', 'workwear', 'boatman', 'sailcloth_smock', 'c7_workwear'],
-    boundsHalfW: 0.28,
-    boundsHalfD: 0.2,
-    boundsHeight: 0.44,
-    voxelSizeMeters: 0.025,
+    voxelSizeMeters: 0.018,
     materialFinish: 'salt_washed_sailcloth_and_hemp_lacing',
     sculptFn: sculptFishBoatmanCoarseSmock,
   },

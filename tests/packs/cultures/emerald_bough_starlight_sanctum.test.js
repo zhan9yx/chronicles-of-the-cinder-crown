@@ -133,6 +133,7 @@ test('all JS files under src/content/packs/cultures/emerald_bough_starlight_sanc
   const allowedResolvedImports = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
   ]);
 
   for (const absFile of jsFiles) {
@@ -171,12 +172,12 @@ test('all JS files under src/content/packs/cultures/emerald_bough_starlight_sanc
 test('all 12 entries satisfy architecture, 64 GP leasable premises, furnishing, ranger garment, <=+3 longbow/lyre, 1-draw-call dish, zero-numeric-affinity fawn pet, and weather curtain contracts', () => {
   const byId = new Map(pack.entries.map((e) => [e.id, e]));
 
-  // 1a. Courtyard compound atelier building (bounds.min.y = -2.4, doorClearWidthM >= 1.35)
+  // 1a. Courtyard compound atelier building (bounds.min.y = -2.4, doorClearWidthM >= 1.6)
   const atelier = byId.get('c4_eb_bld_silverloom_brocade_atelier');
   assert.equal(atelier.category, 'building');
   assert.equal(atelier.allowSubmergedBelowZero, true);
   assert.equal(atelier.bounds.min.y, -2.4);
-  assert.ok(atelier.buildingMeta.doorClearWidthM >= 1.35);
+  assert.ok(atelier.buildingMeta.doorClearWidthM >= 1.6);
   assert.equal(atelier.buildingMeta.zeroFloatingVoxelsVerified, true);
   const atelierInst = atelier.createInstance();
   assert.ok(atelierInst instanceof ArchitecturalMassingAndDecayBase);
@@ -189,7 +190,7 @@ test('all 12 entries satisfy architecture, 64 GP leasable premises, furnishing, 
   assert.equal(boutique.category, 'building');
   assert.equal(boutique.allowSubmergedBelowZero, true);
   assert.equal(boutique.bounds.min.y, -2.2);
-  assert.ok(boutique.buildingMeta.doorClearWidthM >= 1.35);
+  assert.ok(boutique.buildingMeta.doorClearWidthM >= 1.6);
   assert.equal(boutique.buildingMeta.zeroFloatingVoxelsVerified, true);
   const boutiqueInst = boutique.createInstance();
   assert.ok(boutiqueInst instanceof LeasablePremisesArchetypeBase);
@@ -352,16 +353,18 @@ test('registerIntoWorldContentRegistry registers all 12 Starlight Sanctum entrie
   assert.equal(loadScope.disposed, true);
 });
 
-test('buildVisual(ctx) verifies 6-BFS zero floating voxels on buildings/premises, exact grounded min.y, 1-draw-call dishes, LOD, and leak-free dispose()', () => {
+test('buildVisual(ctx) verifies V2 Baked AO, 6-BFS zero floating voxels on buildings/premises, exact grounded min.y, 1-draw-call dishes, LOD, and leak-free dispose()', () => {
   const scope = new ResourceScope('test_starlight_sanctum_visuals');
 
   for (const entry of pack.entries) {
     const catCap = ASSET_BUDGETS[entry.category];
     const handle = entry.buildVisual({ scope, variantSeed: 5, lod: 0 });
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
     assert.equal(handle.isDisposed(), false);
 
     const s0 = handle.stats;
+    assert.equal(s0.hasBakedAO, true);
     assert.ok(
       s0.steppedPrimitives > 0 &&
         s0.steppedPrimitives <= entry.budget.declaredPrimitives &&

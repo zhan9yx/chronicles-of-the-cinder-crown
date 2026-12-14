@@ -31,8 +31,8 @@ export const C8_FESTIVAL_CATALOG_SPECS = Object.freeze([
     interactiveActivityId: 'act_walk_under_plow_blessing_arch',
     townProsperityBoost: 12,
     tags: ['culture', 'festival', 'spring_fair', 'archway', 'c8'],
-    declaredPrimitives: 19,
-    declaredVertices: 2968,
+    declaredPrimitives: 26,
+    declaredVertices: 3464,
     bounds: {
       min: { x: -1.92, y: -0.84, z: -0.72 },
       max: { x: 1.92, y: 3.96, z: 0.72 },
@@ -52,11 +52,11 @@ export const C8_FESTIVAL_CATALOG_SPECS = Object.freeze([
     interactiveActivityId: 'act_toss_parade_blossom_petals',
     townProsperityBoost: 14,
     tags: ['culture', 'festival', 'spring_fair', 'parade_float', 'c8'],
-    declaredPrimitives: 16,
-    declaredVertices: 2380,
+    declaredPrimitives: 19,
+    declaredVertices: 2856,
     bounds: {
-      min: { x: -0.96, y: 0, z: -0.64 },
-      max: { x: 1.12, y: 1.92, z: 0.64 },
+      min: { x: -0.85, y: 0, z: -0.544 },
+      max: { x: 0.85, y: 1.7, z: 0.544 },
     },
   },
   {
@@ -74,10 +74,10 @@ export const C8_FESTIVAL_CATALOG_SPECS = Object.freeze([
     townProsperityBoost: 8,
     tags: ['culture', 'festival', 'spring_fair', 'pinwheel_rack', 'c8'],
     declaredPrimitives: 17,
-    declaredVertices: 1216,
+    declaredVertices: 2976,
     bounds: {
-      min: { x: -0.72, y: 0, z: -0.32 },
-      max: { x: 0.72, y: 2.16, z: 0.32 },
+      min: { x: -0.612, y: 0, z: -0.272 },
+      max: { x: 0.612, y: 1.802, z: 0.272 },
     },
   },
   {
@@ -98,7 +98,7 @@ export const C8_FESTIVAL_CATALOG_SPECS = Object.freeze([
     townProsperityBoost: 10,
     tags: ['culture', 'festival', 'spring_fair', 'tea_stall', 'c8'],
     declaredPrimitives: 15,
-    declaredVertices: 1008,
+    declaredVertices: 3648,
     bounds: {
       min: { x: -0.88, y: 0, z: -0.64 },
       max: { x: 0.88, y: 2, z: 0.64 },
@@ -122,7 +122,7 @@ export const C8_FESTIVAL_CATALOG_SPECS = Object.freeze([
     townProsperityBoost: 9,
     tags: ['culture', 'festival', 'spring_fair', 'outing_swing', 'c8'],
     declaredPrimitives: 11,
-    declaredVertices: 1016,
+    declaredVertices: 2568,
     bounds: {
       min: { x: -0.88, y: 0, z: -0.48 },
       max: { x: 0.88, y: 2.16, z: 0.48 },
@@ -146,10 +146,10 @@ export const C8_FESTIVAL_CATALOG_SPECS = Object.freeze([
     townProsperityBoost: 10,
     tags: ['culture', 'festival', 'spring_fair', 'flower_stall', 'c8'],
     declaredPrimitives: 18,
-    declaredVertices: 1296,
+    declaredVertices: 2540,
     bounds: {
-      min: { x: -0.88, y: 0, z: -0.56 },
-      max: { x: 0.88, y: 1.84, z: 0.64 },
+      min: { x: -0.88, y: 0, z: -0.6 },
+      max: { x: 0.88, y: 1.84, z: 0.6 },
     },
   },
 
@@ -172,8 +172,8 @@ export const C8_FESTIVAL_CATALOG_SPECS = Object.freeze([
     interactiveActivityId: 'act_release_floating_river_lantern',
     townProsperityBoost: 15,
     tags: ['culture', 'festival', 'summer_night', 'lantern_pier', 'c8'],
-    declaredPrimitives: 17,
-    declaredVertices: 3232,
+    declaredPrimitives: 26,
+    declaredVertices: 3468,
     bounds: {
       min: { x: -1.68, y: -0.84, z: -1.44 },
       max: { x: 1.68, y: 3.6, z: 1.44 },
@@ -194,10 +194,10 @@ export const C8_FESTIVAL_CATALOG_SPECS = Object.freeze([
     townProsperityBoost: 14,
     tags: ['culture', 'festival', 'summer_night', 'fireworks', 'c8'],
     declaredPrimitives: 12,
-    declaredVertices: 732,
+    declaredVertices: 2948,
     bounds: {
-      min: { x: -0.8, y: 0, z: -0.48 },
-      max: { x: 0.8, y: 1.76, z: 0.48 },
+      min: { x: -0.68, y: 0, z: -0.408 },
+      max: { x: 0.68, y: 1.462, z: 0.408 },
     },
   },
   {
@@ -218,7 +218,7 @@ export const C8_FESTIVAL_CATALOG_SPECS = Object.freeze([
     townProsperityBoost: 10,
     tags: ['culture', 'festival', 'summer_night', 'cooler_stall', 'c8'],
     declaredPrimitives: 14,
-    declaredVertices: 1408,
+    declaredVertices: 4140,
     bounds: {
       min: { x: -0.88, y: 0, z: -0.64 },
       max: { x: 0.88, y: 2, z: 0.64 },
@@ -242,10 +242,10 @@ export const C8_FESTIVAL_CATALOG_SPECS = Object.freeze([
     townProsperityBoost: 11,
     tags: ['culture', 'festival', 'summer_night', 'street_stage', 'c8'],
     declaredPrimitives: 16,
-    declaredVertices: 1540,
+    declaredVertices: 3928,
     bounds: {
-      min: { x: -0.96, y: 0, z: -0.88 },
-      max: { x: 0.96, y: 1.76, z: 0.96 },
+      min: { x: -0.96, y: 0, z: -0.92 },
+      max: { x: 0.96, y: 1.76, z: 0.92 },
     },
   },
   {
@@ -266,10 +266,10 @@ export const C8_FESTIVAL_CATALOG_SPECS = Object.freeze([
     townProsperityBoost: 10,
     tags: ['culture', 'festival', 'summer_night', 'mask_bazaar', 'c8'],
     declaredPrimitives: 16,
-    declaredVertices: 936,
+    declaredVertices: 2924,
     bounds: {
-      min: { x: -0.88, y: 0, z: -0.56 },
-      max: { x: 0.88, y: 1.84, z: 0.64 },
+      min: { x: -0.88, y: 0, z: -0.6 },
+      max: { x: 0.88, y: 1.84, z: 0.6 },
     },
   },
   {
@@ -290,7 +290,7 @@ export const C8_FESTIVAL_CATALOG_SPECS = Object.freeze([
     townProsperityBoost: 13,
     tags: ['culture', 'festival', 'summer_night', 'bonfire_dance', 'c8'],
     declaredPrimitives: 16,
-    declaredVertices: 2856,
+    declaredVertices: 3648,
     bounds: {
       min: { x: -1.04, y: 0, z: -1.04 },
       max: { x: 1.04, y: 1.6, z: 1.04 },
@@ -314,11 +314,11 @@ export const C8_FESTIVAL_CATALOG_SPECS = Object.freeze([
     interactiveActivityId: 'act_offer_first_harvest_sheaf',
     townProsperityBoost: 15,
     tags: ['culture', 'festival', 'autumn_harvest', 'sheaf_altar', 'c8'],
-    declaredPrimitives: 17,
-    declaredVertices: 2140,
+    declaredPrimitives: 19,
+    declaredVertices: 3020,
     bounds: {
-      min: { x: -0.88, y: 0, z: -0.88 },
-      max: { x: 0.88, y: 1.92, z: 0.88 },
+      min: { x: -0.748, y: 0, z: -0.748 },
+      max: { x: 0.748, y: 1.632, z: 0.748 },
     },
   },
   {
@@ -339,7 +339,7 @@ export const C8_FESTIVAL_CATALOG_SPECS = Object.freeze([
     townProsperityBoost: 12,
     tags: ['culture', 'festival', 'autumn_harvest', 'banquet_table', 'c8'],
     declaredPrimitives: 12,
-    declaredVertices: 908,
+    declaredVertices: 2324,
     bounds: {
       min: { x: -0.96, y: 0, z: -0.64 },
       max: { x: 0.96, y: 1.28, z: 0.64 },
@@ -363,7 +363,7 @@ export const C8_FESTIVAL_CATALOG_SPECS = Object.freeze([
     townProsperityBoost: 11,
     tags: ['culture', 'festival', 'autumn_harvest', 'game_stall', 'c8'],
     declaredPrimitives: 13,
-    declaredVertices: 944,
+    declaredVertices: 2904,
     bounds: {
       min: { x: -0.88, y: 0, z: -0.72 },
       max: { x: 0.88, y: 1.84, z: 0.72 },
@@ -387,7 +387,7 @@ export const C8_FESTIVAL_CATALOG_SPECS = Object.freeze([
     townProsperityBoost: 13,
     tags: ['culture', 'festival', 'autumn_harvest', 'cask_bar', 'c8'],
     declaredPrimitives: 12,
-    declaredVertices: 688,
+    declaredVertices: 2836,
     bounds: {
       min: { x: -0.88, y: 0, z: -0.64 },
       max: { x: 0.88, y: 1.84, z: 0.64 },
@@ -409,8 +409,8 @@ export const C8_FESTIVAL_CATALOG_SPECS = Object.freeze([
     interactiveActivityId: 'act_stroll_pumpkin_lantern_walkway',
     townProsperityBoost: 14,
     tags: ['culture', 'festival', 'autumn_harvest', 'pumpkin_arcade', 'c8'],
-    declaredPrimitives: 18,
-    declaredVertices: 4500,
+    declaredPrimitives: 26,
+    declaredVertices: 4044,
     bounds: {
       min: { x: -1.56, y: -0.84, z: -1.56 },
       max: { x: 1.56, y: 3.48, z: 1.56 },
@@ -434,10 +434,10 @@ export const C8_FESTIVAL_CATALOG_SPECS = Object.freeze([
     townProsperityBoost: 13,
     tags: ['culture', 'festival', 'autumn_harvest', 'wrestling_stage', 'c8'],
     declaredPrimitives: 14,
-    declaredVertices: 1944,
+    declaredVertices: 1916,
     bounds: {
-      min: { x: -0.88, y: 0, z: -0.88 },
-      max: { x: 0.88, y: 1.28, z: 1.04 },
+      min: { x: -0.88, y: 0, z: -0.96 },
+      max: { x: 0.88, y: 1.28, z: 0.96 },
     },
   },
 
@@ -460,8 +460,8 @@ export const C8_FESTIVAL_CATALOG_SPECS = Object.freeze([
     interactiveActivityId: 'act_warm_hands_at_solstice_brazier',
     townProsperityBoost: 16,
     tags: ['culture', 'festival', 'winter_solstice', 'hearth_pavilion', 'c8'],
-    declaredPrimitives: 16,
-    declaredVertices: 3984,
+    declaredPrimitives: 17,
+    declaredVertices: 3284,
     bounds: {
       min: { x: -1.8, y: -0.84, z: -1.8 },
       max: { x: 1.8, y: 4.08, z: 1.8 },
@@ -482,10 +482,10 @@ export const C8_FESTIVAL_CATALOG_SPECS = Object.freeze([
     townProsperityBoost: 13,
     tags: ['culture', 'festival', 'winter_solstice', 'ice_sculpture', 'c8'],
     declaredPrimitives: 16,
-    declaredVertices: 2664,
+    declaredVertices: 2692,
     bounds: {
-      min: { x: -0.64, y: 0, z: -0.64 },
-      max: { x: 0.64, y: 2.56, z: 0.64 },
+      min: { x: -0.544, y: 0, z: -0.544 },
+      max: { x: 0.544, y: 2.142, z: 0.544 },
     },
   },
   {
@@ -506,7 +506,7 @@ export const C8_FESTIVAL_CATALOG_SPECS = Object.freeze([
     townProsperityBoost: 14,
     tags: ['culture', 'festival', 'winter_solstice', 'charity_shed', 'c8'],
     declaredPrimitives: 16,
-    declaredVertices: 928,
+    declaredVertices: 3176,
     bounds: {
       min: { x: -0.96, y: 0, z: -0.72 },
       max: { x: 0.96, y: 2, z: 0.72 },
@@ -530,7 +530,7 @@ export const C8_FESTIVAL_CATALOG_SPECS = Object.freeze([
     townProsperityBoost: 10,
     tags: ['culture', 'festival', 'winter_solstice', 'evergreen_arch', 'c8'],
     declaredPrimitives: 12,
-    declaredVertices: 2436,
+    declaredVertices: 2312,
     bounds: {
       min: { x: -0.96, y: 0, z: -0.32 },
       max: { x: 0.96, y: 2.08, z: 0.32 },
@@ -551,10 +551,10 @@ export const C8_FESTIVAL_CATALOG_SPECS = Object.freeze([
     townProsperityBoost: 12,
     tags: ['culture', 'festival', 'winter_solstice', 'gift_sleigh', 'c8'],
     declaredPrimitives: 15,
-    declaredVertices: 1616,
+    declaredVertices: 2396,
     bounds: {
-      min: { x: -0.88, y: 0, z: -0.56 },
-      max: { x: 0.88, y: 1.36, z: 0.56 },
+      min: { x: -0.748, y: 0, z: -0.476 },
+      max: { x: 0.748, y: 1.122, z: 0.476 },
     },
   },
   {
@@ -575,7 +575,7 @@ export const C8_FESTIVAL_CATALOG_SPECS = Object.freeze([
     townProsperityBoost: 16,
     tags: ['culture', 'festival', 'winter_solstice', 'bronze_belfry', 'c8'],
     declaredPrimitives: 15,
-    declaredVertices: 1752,
+    declaredVertices: 3448,
     bounds: {
       min: { x: -0.88, y: 0, z: -0.56 },
       max: { x: 0.88, y: 2.16, z: 0.56 },

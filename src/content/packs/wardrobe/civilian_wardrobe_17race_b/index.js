@@ -319,6 +319,7 @@ export const pack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: '1.0.0',
+  craftTier: 'v2_sculpted',
   domain: 'wardrobe',
   polityIds: WARDROBE_17RACE_B_POLITY_IDS,
   baseClassesUsed: BASE_CLASSES_USED,

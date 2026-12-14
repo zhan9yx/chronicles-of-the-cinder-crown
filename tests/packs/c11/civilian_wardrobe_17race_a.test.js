@@ -209,7 +209,7 @@ test('1. pack_c11_17race_civilian_wardrobe_a passes validateAssetPackDescriptor 
     assert.equal(entry.bounds.min.y, 0);
     assert.ok(entry.bounds.max.y >= 0.25);
     assert.deepEqual(entry.pivot, { x: 0, y: 0, z: 0 });
-    assert.ok(entry.budget.voxelSizeMeters >= 0.02 && entry.budget.voxelSizeMeters <= 0.035);
+    assert.ok(entry.budget.voxelSizeMeters >= 0.018 && entry.budget.voxelSizeMeters <= 0.036);
     assert.equal(entry.budget.usesSmoothPrimitives, false);
   }
 
@@ -228,6 +228,7 @@ test('2. all 4 JS files pass full-content auditPackJsSource, check-copy-and-ip (
   const allowedExternalTargets = new Set([
     path.join(REPO_ROOT, 'src/registry/PolymorphicBaseClasses.js'),
     path.join(REPO_ROOT, 'src/contracts/validators.js'),
+    path.join(REPO_ROOT, 'src/core/VoxelCraftKernel.js'),
   ]);
 
   for (const absPath of jsFiles) {
@@ -393,6 +394,12 @@ test('4. all 36 garments build grounded micro-voxel meshes with >= 10 exposed co
     const stats = visual.object3D.voxelStats;
 
     assert.equal(visual.assetId, entry.id);
+    assert.equal(visual.craftTier, 'v2_sculpted');
+    assert.equal(stats.hasBakedAO, true);
+    assert.ok(
+      stats.vertexCount >= 650 && stats.vertexCount <= 2300,
+      `${entry.id} V2 vertexCount ${stats.vertexCount} must be within 650..2300`
+    );
     assert.equal(stats.boundsMinY, 0, `${entry.id} must rest at y === 0`);
     assert.ok(stats.boundsMaxY > 0);
     assert.equal(

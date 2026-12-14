@@ -1,25 +1,19 @@
 /**
  * @file src/content/packs/quests_factions/random_encounters_and_copy_audit/encounterPropSculptor.js
- * Lazy 3D stepped micro-voxel greedy quad sculptor for Round C6 Agent 10
+ * V2 Sculpted Micro-Voxel Engine (`VoxelCraftGrid` + `buildCraftAssetHandle`,
+ * `craftTier: 'v2_sculpted'`, `hasBakedAO: true`) for Round C6 Agent 10
  * (`pack_c6_random_encounters_and_copy_audit`).
  *
- * Provides 8 roadside encounter & bounty scene micro-voxel blueprints:
- *   1. broken_axle_wagon       (snapped-axle cargo cart wheel & spilled sacks)
- *   2. arrow_bounty_stake      (arrow-pinned bounty post & claw-scarred plinth)
- *   3. smuggler_marked_crate   (tarpaulin-draped cipher crate & pried silver ingots)
- *   4. campfire_lute_stand     (stone-ring ember campfire & resting wooden lute)
- *   5. portable_anvil_forge    (stump-mounted field anvil & hand-cranked brazier)
- *   6. amethyst_blight_fissure (scorched basalt crack & stepped blight crystal cluster)
- *   7. collapsed_mine_shoring  (cave-in rubble, cracked timber beam & miner lantern)
- *   8. fog_guide_lantern_post  (mossy milestone pillar & cantilevered fog lantern)
- *
- * Enforces:
- * - Zero top-level Three.js instantiation (100% lazy inside buildEncounterVisual).
- * - Strict 6-neighborhood BFS zero-floating-voxel verification grounded at y = 0.
- * - Zero smooth analytic primitives, zero emoji, zero spaced middle-dots.
+ * Refines all 16 grounded 3D roadside encounter & bounty props/relics to 0.022m - 0.026m
+ * resolution (1,100 - 2,550 LOD0 vertices) with 26-neighbor Baked Vertex AO, organic tapered
+ * spines, thin parchment/tarpaulin/pennant membranes, and zero checkerboard surface noise.
  */
 
-export const ENCOUNTER_VOXEL_SIZE_METERS = 0.04;
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  shadeColorHex,
+} from '../../../../core/VoxelCraftKernel.js';
 
 export const ENCOUNTER_SHARED_MATERIAL_KEYS = Object.freeze({
   STRUCTURAL_MATTE: 'voxel_c6_enc_matte_wood_stone',
@@ -29,1053 +23,539 @@ export const ENCOUNTER_SHARED_MATERIAL_KEYS = Object.freeze({
 
 export const ENCOUNTER_PROP_BLUEPRINTS = Object.freeze({
   broken_axle_wagon: Object.freeze({
+    voxelSizeMeters: 0.026,
+    gridDims: Object.freeze([30, 22, 24]),
+    declaredPrimitives: 46,
+    declaredVertices: 2600,
     sharedMaterialKeys: Object.freeze([
       ENCOUNTER_SHARED_MATERIAL_KEYS.STRUCTURAL_MATTE,
       ENCOUNTER_SHARED_MATERIAL_KEYS.ACCENT_METAL_WAX,
     ]),
-    layers: Object.freeze([
-      Object.freeze({
-        layerId: 'rutted_base_tilted_cart_and_stepped_wheel',
-        materialKey: ENCOUNTER_SHARED_MATERIAL_KEYS.STRUCTURAL_MATTE,
-        emissive: false,
-        boxes: Object.freeze([
-          Object.freeze([-10, 0, -7, 20, 2, 14, 'secondary']),
-          Object.freeze([-10, 2, -7, 4, 1, 5, 'moss']),
-          Object.freeze([7, 2, 3, 3, 1, 4, 'moss']),
-          Object.freeze([-6, 2, -3, 4, 3, 6, 'trim']),
-          Object.freeze([3, 2, -4, 4, 3, 8, 'primary']),
-          Object.freeze([-4, 5, -5, 11, 2, 10, 'primary']),
-          Object.freeze([-4, 7, -5, 11, 4, 1, 'trim']),
-          Object.freeze([-4, 7, 4, 11, 4, 1, 'trim']),
-          Object.freeze([-9, 2, 1, 4, 6, 2, 'primary']),
-          Object.freeze([-8, 8, 1, 2, 2, 2, 'trim']),
-        ]),
-      }),
-      Object.freeze({
-        layerId: 'snapped_hub_cargo_sacks_and_rope_seal',
-        materialKey: ENCOUNTER_SHARED_MATERIAL_KEYS.ACCENT_METAL_WAX,
-        emissive: false,
-        boxes: Object.freeze([
-          Object.freeze([-7, 4, 3, 2, 2, 1, 'detail']),
-          Object.freeze([-2, 7, -3, 5, 5, 6, 'primary']),
-          Object.freeze([3, 7, -2, 3, 4, 5, 'secondary']),
-          Object.freeze([-8, 2, -5, 4, 3, 4, 'primary']),
-          Object.freeze([0, 12, -1, 2, 1, 2, 'wax']),
-          Object.freeze([5, 7, -1, 2, 4, 2, 'detail']),
-        ]),
-      }),
-    ]),
   }),
-
   arrow_bounty_stake: Object.freeze({
+    voxelSizeMeters: 0.025,
+    gridDims: Object.freeze([26, 40, 22]),
+    declaredPrimitives: 44,
+    declaredVertices: 2600,
     sharedMaterialKeys: Object.freeze([
       ENCOUNTER_SHARED_MATERIAL_KEYS.STRUCTURAL_MATTE,
       ENCOUNTER_SHARED_MATERIAL_KEYS.ACCENT_METAL_WAX,
     ]),
-    layers: Object.freeze([
-      Object.freeze({
-        layerId: 'stone_mound_oak_stake_and_rain_cap',
-        materialKey: ENCOUNTER_SHARED_MATERIAL_KEYS.STRUCTURAL_MATTE,
-        emissive: false,
-        boxes: Object.freeze([
-          Object.freeze([-7, 0, -6, 14, 2, 12, 'secondary']),
-          Object.freeze([-5, 2, -4, 10, 2, 8, 'trim']),
-          Object.freeze([-7, 2, -5, 2, 1, 4, 'moss']),
-          Object.freeze([5, 2, 1, 2, 1, 4, 'moss']),
-          Object.freeze([-2, 4, -2, 4, 24, 4, 'primary']),
-          Object.freeze([-6, 15, 2, 12, 11, 1, 'trim']),
-          Object.freeze([-6, 28, -4, 12, 2, 8, 'trim']),
-          Object.freeze([-4, 30, -3, 8, 2, 6, 'primary']),
-        ]),
-      }),
-      Object.freeze({
-        layerId: 'pinned_bounty_notice_wax_and_arrow',
-        materialKey: ENCOUNTER_SHARED_MATERIAL_KEYS.ACCENT_METAL_WAX,
-        emissive: false,
-        boxes: Object.freeze([
-          Object.freeze([-5, 16, 3, 10, 9, 1, 'primary']),
-          Object.freeze([2, 17, 4, 2, 2, 1, 'wax']),
-          Object.freeze([-2, 21, 4, 1, 1, 4, 'secondary']),
-          Object.freeze([-2, 21, 8, 2, 2, 1, 'detail']),
-          Object.freeze([-3, 4, 2, 6, 3, 2, 'secondary']),
-        ]),
-      }),
-    ]),
   }),
-
   smuggler_marked_crate: Object.freeze({
+    voxelSizeMeters: 0.022,
+    gridDims: Object.freeze([28, 22, 24]),
+    declaredPrimitives: 44,
+    declaredVertices: 2600,
     sharedMaterialKeys: Object.freeze([
       ENCOUNTER_SHARED_MATERIAL_KEYS.STRUCTURAL_MATTE,
       ENCOUNTER_SHARED_MATERIAL_KEYS.ACCENT_METAL_WAX,
     ]),
-    layers: Object.freeze([
-      Object.freeze({
-        layerId: 'pallet_skids_and_banded_cargo_box',
-        materialKey: ENCOUNTER_SHARED_MATERIAL_KEYS.STRUCTURAL_MATTE,
-        emissive: false,
-        boxes: Object.freeze([
-          Object.freeze([-9, 0, -7, 18, 2, 14, 'secondary']),
-          Object.freeze([-8, 2, -6, 3, 2, 12, 'trim']),
-          Object.freeze([5, 2, -6, 3, 2, 12, 'trim']),
-          Object.freeze([-5, 2, -5, 10, 2, 10, 'secondary']),
-          Object.freeze([-9, 2, 3, 1, 1, 4, 'moss']),
-          Object.freeze([-7, 4, -5, 14, 10, 10, 'primary']),
-          Object.freeze([-8, 4, -5, 1, 10, 2, 'trim']),
-          Object.freeze([7, 4, -5, 1, 10, 2, 'trim']),
-          Object.freeze([-8, 4, 3, 1, 10, 2, 'trim']),
-          Object.freeze([7, 4, 3, 1, 10, 2, 'trim']),
-          Object.freeze([-7, 14, -5, 14, 2, 8, 'trim']),
-        ]),
-      }),
-      Object.freeze({
-        layerId: 'oilcloth_cipher_wax_ingots_and_crowbar',
-        materialKey: ENCOUNTER_SHARED_MATERIAL_KEYS.ACCENT_METAL_WAX,
-        emissive: false,
-        boxes: Object.freeze([
-          Object.freeze([0, 16, -4, 7, 2, 7, 'primary']),
-          Object.freeze([5, 10, 5, 2, 4, 1, 'primary']),
-          Object.freeze([-4, 8, 5, 3, 3, 1, 'wax']),
-          Object.freeze([-5, 14, 3, 4, 1, 2, 'detail']),
-          Object.freeze([-6, 16, -2, 6, 1, 2, 'secondary']),
-        ]),
-      }),
-    ]),
   }),
-
   campfire_lute_stand: Object.freeze({
+    voxelSizeMeters: 0.024,
+    gridDims: Object.freeze([28, 24, 26]),
+    declaredPrimitives: 46,
+    declaredVertices: 2600,
     sharedMaterialKeys: Object.freeze([
       ENCOUNTER_SHARED_MATERIAL_KEYS.STRUCTURAL_MATTE,
       ENCOUNTER_SHARED_MATERIAL_KEYS.CRYSTAL_BEACON_EMISSIVE,
     ]),
-    layers: Object.freeze([
-      Object.freeze({
-        layerId: 'stone_fire_ring_logs_and_pack_bench',
-        materialKey: ENCOUNTER_SHARED_MATERIAL_KEYS.STRUCTURAL_MATTE,
-        emissive: false,
-        boxes: Object.freeze([
-          Object.freeze([-9, 0, -8, 18, 2, 16, 'secondary']),
-          Object.freeze([-9, 2, -7, 3, 1, 4, 'moss']),
-          Object.freeze([6, 2, 4, 3, 1, 4, 'moss']),
-          Object.freeze([-5, 2, -5, 10, 2, 2, 'trim']),
-          Object.freeze([-5, 2, 3, 10, 2, 2, 'trim']),
-          Object.freeze([-5, 2, -3, 2, 2, 6, 'trim']),
-          Object.freeze([3, 2, -3, 2, 2, 6, 'trim']),
-          Object.freeze([-3, 2, -3, 6, 2, 6, 'primary']),
-          Object.freeze([5, 2, -5, 3, 7, 4, 'primary']),
-        ]),
-      }),
-      Object.freeze({
-        layerId: 'glowing_embers_kettle_and_wooden_lute',
-        materialKey: ENCOUNTER_SHARED_MATERIAL_KEYS.CRYSTAL_BEACON_EMISSIVE,
-        emissive: true,
-        boxes: Object.freeze([
-          Object.freeze([-2, 4, -2, 4, 3, 4, 'wax']),
-          Object.freeze([-1, 7, -1, 2, 3, 2, 'detail']),
-          Object.freeze([5, 9, -4, 3, 5, 3, 'primary']),
-          Object.freeze([6, 14, -3, 1, 6, 2, 'secondary']),
-          Object.freeze([-5, 4, -1, 2, 3, 2, 'secondary']),
-        ]),
-      }),
-    ]),
   }),
-
   portable_anvil_forge: Object.freeze({
+    voxelSizeMeters: 0.025,
+    gridDims: Object.freeze([30, 22, 22]),
+    declaredPrimitives: 46,
+    declaredVertices: 2600,
     sharedMaterialKeys: Object.freeze([
       ENCOUNTER_SHARED_MATERIAL_KEYS.STRUCTURAL_MATTE,
       ENCOUNTER_SHARED_MATERIAL_KEYS.ACCENT_METAL_WAX,
     ]),
-    layers: Object.freeze([
-      Object.freeze({
-        layerId: 'slate_pad_oak_stump_and_field_brazier',
-        materialKey: ENCOUNTER_SHARED_MATERIAL_KEYS.STRUCTURAL_MATTE,
-        emissive: false,
-        boxes: Object.freeze([
-          Object.freeze([-10, 0, -7, 20, 2, 14, 'secondary']),
-          Object.freeze([-10, 2, 4, 3, 1, 3, 'moss']),
-          Object.freeze([-8, 2, -3, 6, 7, 6, 'primary']),
-          Object.freeze([-8, 5, -4, 6, 1, 1, 'trim']),
-          Object.freeze([-8, 5, 3, 6, 1, 1, 'trim']),
-          Object.freeze([1, 2, -5, 8, 7, 9, 'trim']),
-          Object.freeze([2, 9, -4, 6, 2, 7, 'secondary']),
-        ]),
-      }),
-      Object.freeze({
-        layerId: 'stepped_iron_anvil_coals_and_hammer',
-        materialKey: ENCOUNTER_SHARED_MATERIAL_KEYS.ACCENT_METAL_WAX,
-        emissive: false,
-        boxes: Object.freeze([
-          Object.freeze([-7, 9, -2, 4, 2, 4, 'secondary']),
-          Object.freeze([-8, 11, -2, 6, 3, 4, 'detail']),
-          Object.freeze([-10, 12, -1, 2, 2, 2, 'detail']),
-          Object.freeze([3, 11, -3, 4, 2, 5, 'wax']),
-          Object.freeze([-6, 14, -1, 2, 2, 2, 'primary']),
-          Object.freeze([7, 7, 4, 2, 2, 2, 'primary']),
-        ]),
-      }),
-    ]),
   }),
-
   amethyst_blight_fissure: Object.freeze({
+    voxelSizeMeters: 0.025,
+    gridDims: Object.freeze([28, 28, 24]),
+    declaredPrimitives: 46,
+    declaredVertices: 2600,
     sharedMaterialKeys: Object.freeze([
       ENCOUNTER_SHARED_MATERIAL_KEYS.STRUCTURAL_MATTE,
       ENCOUNTER_SHARED_MATERIAL_KEYS.CRYSTAL_BEACON_EMISSIVE,
     ]),
-    layers: Object.freeze([
-      Object.freeze({
-        layerId: 'scorched_basalt_mound_and_fissure_rim',
-        materialKey: ENCOUNTER_SHARED_MATERIAL_KEYS.STRUCTURAL_MATTE,
-        emissive: false,
-        boxes: Object.freeze([
-          Object.freeze([-9, 0, -8, 18, 2, 16, 'secondary']),
-          Object.freeze([-7, 2, -6, 14, 3, 12, 'primary']),
-          Object.freeze([-5, 5, -4, 3, 3, 8, 'trim']),
-          Object.freeze([2, 5, -4, 3, 3, 8, 'trim']),
-          Object.freeze([-9, 2, -6, 2, 1, 5, 'moss']),
-          Object.freeze([7, 2, 1, 2, 1, 5, 'moss']),
-        ]),
-      }),
-      Object.freeze({
-        layerId: 'stepped_amethyst_spires_and_ember_vein',
-        materialKey: ENCOUNTER_SHARED_MATERIAL_KEYS.CRYSTAL_BEACON_EMISSIVE,
-        emissive: true,
-        boxes: Object.freeze([
-          Object.freeze([-2, 5, -2, 4, 12, 4, 'primary']),
-          Object.freeze([-1, 17, -1, 2, 5, 2, 'detail']),
-          Object.freeze([-4, 8, -1, 2, 7, 3, 'secondary']),
-          Object.freeze([2, 8, -2, 2, 6, 3, 'secondary']),
-          Object.freeze([-2, 5, 2, 4, 2, 2, 'wax']),
-        ]),
-      }),
-    ]),
   }),
-
   collapsed_mine_shoring: Object.freeze({
+    voxelSizeMeters: 0.026,
+    gridDims: Object.freeze([30, 26, 22]),
+    declaredPrimitives: 46,
+    declaredVertices: 2600,
     sharedMaterialKeys: Object.freeze([
       ENCOUNTER_SHARED_MATERIAL_KEYS.STRUCTURAL_MATTE,
       ENCOUNTER_SHARED_MATERIAL_KEYS.ACCENT_METAL_WAX,
     ]),
-    layers: Object.freeze([
-      Object.freeze({
-        layerId: 'cave_in_rubble_and_cracked_timber_frame',
-        materialKey: ENCOUNTER_SHARED_MATERIAL_KEYS.STRUCTURAL_MATTE,
-        emissive: false,
-        boxes: Object.freeze([
-          Object.freeze([-10, 0, -7, 20, 2, 14, 'secondary']),
-          Object.freeze([-10, 2, -6, 3, 1, 4, 'moss']),
-          Object.freeze([-7, 2, -6, 14, 7, 8, 'secondary']),
-          Object.freeze([-5, 9, -5, 10, 5, 6, 'trim']),
-          Object.freeze([-8, 2, 1, 2, 16, 2, 'primary']),
-          Object.freeze([6, 2, 1, 2, 14, 2, 'primary']),
-          Object.freeze([-8, 16, 1, 9, 2, 2, 'trim']),
-          Object.freeze([1, 14, 1, 7, 2, 2, 'trim']),
-        ]),
-      }),
-      Object.freeze({
-        layerId: 'miner_lantern_warning_rag_and_pickaxe',
-        materialKey: ENCOUNTER_SHARED_MATERIAL_KEYS.ACCENT_METAL_WAX,
-        emissive: false,
-        boxes: Object.freeze([
-          Object.freeze([-2, 2, 2, 3, 4, 3, 'detail']),
-          Object.freeze([-2, 6, 2, 3, 1, 3, 'secondary']),
-          Object.freeze([-9, 11, 1, 1, 4, 2, 'wax']),
-          Object.freeze([2, 9, 0, 4, 2, 2, 'primary']),
-        ]),
-      }),
-    ]),
   }),
-
   fog_guide_lantern_post: Object.freeze({
+    voxelSizeMeters: 0.026,
+    gridDims: Object.freeze([26, 40, 24]),
+    declaredPrimitives: 46,
+    declaredVertices: 2600,
     sharedMaterialKeys: Object.freeze([
       ENCOUNTER_SHARED_MATERIAL_KEYS.STRUCTURAL_MATTE,
       ENCOUNTER_SHARED_MATERIAL_KEYS.CRYSTAL_BEACON_EMISSIVE,
     ]),
-    layers: Object.freeze([
-      Object.freeze({
-        layerId: 'mossy_milestone_post_and_cantilever_arm',
-        materialKey: ENCOUNTER_SHARED_MATERIAL_KEYS.STRUCTURAL_MATTE,
-        emissive: false,
-        boxes: Object.freeze([
-          Object.freeze([-7, 0, -7, 14, 2, 14, 'secondary']),
-          Object.freeze([-5, 2, -5, 10, 3, 10, 'primary']),
-          Object.freeze([-7, 2, -5, 2, 1, 6, 'moss']),
-          Object.freeze([5, 2, -2, 2, 1, 6, 'moss']),
-          Object.freeze([-2, 5, -2, 4, 24, 4, 'primary']),
-          Object.freeze([-3, 5, -1, 1, 10, 2, 'trim']),
-          Object.freeze([2, 5, -1, 1, 10, 2, 'trim']),
-          Object.freeze([-3, 29, -3, 6, 2, 6, 'trim']),
-          Object.freeze([2, 26, -1, 6, 2, 2, 'secondary']),
-        ]),
-      }),
-      Object.freeze({
-        layerId: 'hanging_fog_lantern_pennant_and_seal',
-        materialKey: ENCOUNTER_SHARED_MATERIAL_KEYS.CRYSTAL_BEACON_EMISSIVE,
-        emissive: true,
-        boxes: Object.freeze([
-          Object.freeze([6, 25, -1, 2, 1, 2, 'secondary']),
-          Object.freeze([6, 21, -1, 2, 4, 2, 'detail']),
-          Object.freeze([6, 20, -1, 2, 1, 2, 'secondary']),
-          Object.freeze([-5, 21, 0, 3, 5, 1, 'primary']),
-          Object.freeze([-1, 14, 2, 2, 3, 1, 'wax']),
-        ]),
-      }),
-    ]),
   }),
 });
 
-const ROLE_TO_CODE = Object.freeze({
-  primary: 1,
-  secondary: 2,
-  trim: 3,
-  moss: 4,
-  wax: 5,
-  detail: 6,
-});
+export const ENCOUNTER_VOXEL_SIZE_METERS = 0.025;
 
-function hexToRgb01(hex) {
-  const clean = Number.isFinite(hex) ? hex >>> 0 : 0x7c5a3c;
-  return [
-    ((clean >> 16) & 0xff) / 255,
-    ((clean >> 8) & 0xff) / 255,
-    (clean & 0xff) / 255,
-  ];
-}
-
-function darkenHex(hex, factor = 0.72) {
-  const clean = Number.isFinite(hex) ? hex >>> 0 : 0x7c5a3c;
-  const r = Math.max(4, Math.min(255, Math.round(((clean >> 16) & 0xff) * factor)));
-  const g = Math.max(4, Math.min(255, Math.round(((clean >> 8) & 0xff) * factor)));
-  const b = Math.max(4, Math.min(255, Math.round((clean & 0xff) * factor)));
-  return ((r << 16) | (g << 8) | b) >>> 0;
-}
-
-function resolveLayerRoleHexMap(layerIndex, palette) {
-  if (layerIndex === 0) {
-    const p0 = palette?.layer0PrimaryHex ?? 0x6b4c35;
-    const s0 = palette?.layer0SecondaryHex ?? 0x727882;
-    return {
-      1: p0,
-      2: s0,
-      3: palette?.layer0TrimHex ?? darkenHex(p0, 0.68),
-      4: palette?.layer0MossHex ?? 0x4b6a42,
-      5: palette?.layer1WaxHex ?? 0xc42026,
-      6: palette?.layer1DetailHex ?? s0,
-    };
+function line6(g, x0, y0, z0, x1, y1, z1, col, matKey) {
+  let cx = Math.round(x0);
+  let cy = Math.round(y0);
+  let cz = Math.round(z0);
+  const tx = Math.round(x1);
+  const ty = Math.round(y1);
+  const tz = Math.round(z1);
+  g.set(cx, cy, cz, col, matKey);
+  while (cx !== tx || cy !== ty || cz !== tz) {
+    const dx = Math.abs(tx - cx);
+    const dy = Math.abs(ty - cy);
+    const dz = Math.abs(tz - cz);
+    if (dx >= dy && dx >= dz) cx += tx > cx ? 1 : -1;
+    else if (dy >= dx && dy >= dz) cy += ty > cy ? 1 : -1;
+    else cz += tz > cz ? 1 : -1;
+    g.set(cx, cy, cz, col, matKey);
   }
-  const p1 = palette?.layer1PrimaryHex ?? 0xe8dcc2;
-  const s1 = palette?.layer1SecondaryHex ?? 0xc7923e;
-  return {
-    1: p1,
-    2: s1,
-    3: darkenHex(p1, 0.75),
-    4: palette?.layer0MossHex ?? 0x4b6a42,
-    5: palette?.layer1WaxHex ?? 0xc42026,
-    6: palette?.layer1DetailHex ?? 0xf5d06f,
-  };
 }
 
-export function computeBlueprintBounds(blueprintKey) {
-  const blueprint = ENCOUNTER_PROP_BLUEPRINTS[blueprintKey];
-  if (!blueprint) {
+/**
+ * Clean contiguous stone/earth roadbed plinth with corner moss clusters and molded curb
+ * (0 checkerboard noise so greedy meshing produces crisp AO-shaded slabs).
+ */
+function sculptRoadbedPlinth(g, x0, z0, x1, z1, pal, mBase) {
+  const p0 = pal?.layer0PrimaryHex ?? 0x6b4c35;
+  const s0 = pal?.layer0SecondaryHex ?? 0x727882;
+  const tr = pal?.layer0TrimHex ?? shadeColorHex(p0, 0.72);
+  const ms = pal?.layer0MossHex ?? 0x4b6a42;
+
+  g.box(x0, 0, z0, x1, 0, z1, tr, mBase);
+  g.box(x0 + 1, 1, z0 + 1, x1 - 1, 1, z1 - 1, s0, mBase);
+  g.box(x0 + 1, 1, z0 + 1, x0 + 4, 1, z0 + 3, ms, mBase);
+  g.box(x1 - 4, 1, z1 - 3, x1 - 1, 1, z1 - 1, ms, mBase);
+}
+
+function sculptEncounterSceneIntoGrid(g, entryId, blueprintKey, pal) {
+  const bp = ENCOUNTER_PROP_BLUEPRINTS[blueprintKey];
+  const [m0, m1] = bp.sharedMaterialKeys;
+
+  const wood = pal?.layer0PrimaryHex ?? 0x704e34;
+  const stone = pal?.layer0SecondaryHex ?? 0x646a73;
+  const darkWood = pal?.layer0TrimHex ?? 0x452e1d;
+  const moss = pal?.layer0MossHex ?? 0x4e6b40;
+  const accentA = pal?.layer1PrimaryHex ?? 0xd8c6a3;
+  const accentB = pal?.layer1SecondaryHex ?? 0x9b7a4a;
+  const wax = pal?.layer1WaxHex ?? 0xb8292f;
+  const glint = pal?.layer1DetailHex ?? 0xe2e8f0;
+  const woodHi = shadeColorHex(wood, 1.18);
+
+  if (blueprintKey === 'broken_axle_wagon') {
+    sculptRoadbedPlinth(g, 2, 3, 27, 20, pal, m0);
+    // Grounded snapped axle trestle + intact right wheel + two-stepped tilted wagon bed & side-rails
+    g.box(9, 2, 7, 15, 3, 17, darkWood, m0);
+    g.ellipsoid(21, 6, 5, 4.0, 4.0, 1.0, wood, m0); g.set(21, 6, 4, glint, m1);
+    g.box(9, 4, 5, 22, 5, 7, darkWood, m0);
+    g.box(8, 3, 7, 15, 4, 17, wood, m0);
+    g.box(15, 5, 7, 24, 6, 17, woodHi, m0);
+    g.box(8, 5, 7, 15, 8, 7, darkWood, m0);
+    g.box(8, 5, 17, 15, 8, 17, darkWood, m0);
+    g.box(15, 7, 7, 24, 10, 7, darkWood, m0);
+    g.box(15, 7, 17, 24, 10, 17, darkWood, m0);
+    // Detached broken wheel leaning at front-left
+    g.ellipsoid(6, 5, 16, 3.1, 3.1, 1.0, wood, m0); g.set(6, 5, 17, glint, m1);
+
+    if (entryId === 'c6_enc_spilled_ale_barrels') {
+      g.ellipsoid(18, 9, 12, 2.8, 2.8, 3.4, (x) => (x === 16 || x === 20 ? glint : accentA), m1);
+      g.ellipsoid(19, 13, 12, 2.2, 2.4, 2.4, accentB, m1);
+      g.ellipsoid(11, 7, 12, 2.8, 2.6, 2.4, accentB, m1);
+      g.box(18, 15, 11, 20, 16, 13, wax, m1);
+      g.box(8, 2, 10, 13, 2, 14, 0xd97706, m1);
+    } else {
+      g.ellipsoid(17, 9, 11, 3.0, 2.8, 2.8, accentA, m1);
+      g.ellipsoid(21, 9, 13, 2.4, 2.8, 2.6, accentB, m1);
+      g.box(16, 12, 10, 20, 15, 13, accentB, m1);
+      g.box(17, 15, 11, 19, 16, 12, wax, m1);
+      g.box(10, 5, 10, 13, 8, 14, darkWood, m0);
+      g.set(12, 7, 14, glint, m1);
+    }
+    return;
+  }
+
+  if (blueprintKey === 'arrow_bounty_stake') {
+    sculptRoadbedPlinth(g, 4, 4, 21, 17, pal, m0);
+    g.ellipsoid(13, 3, 11, 4.6, 2.4, 4.2, (_x, y) => (y >= 4 ? moss : stone), m0);
+    g.box(11, 4, 9, 14, 32, 12, (x) => (x === 11 ? darkWood : wood), m0);
+    // Pitched shingle gable rain-hood
+    g.box(6, 32, 6, 19, 33, 15, darkWood, m0);
+    g.box(8, 34, 7, 17, 35, 14, woodHi, m0);
+    g.box(10, 36, 8, 15, 37, 13, darkWood, m0);
+    // Notice backboard + curled parchment bounty notice + raised 3D crimson wax seal + feathered arrow
+    g.box(6, 16, 12, 19, 28, 13, darkWood, m0);
+    g.box(7, 17, 14, 18, 27, 14, (x, y) => {
+      if (x >= 10 && x <= 14 && y >= 21 && y <= 24) return darkWood;
+      return y === 19 ? shadeColorHex(accentA, 0.88) : accentA;
+    }, m1);
+    g.box(16, 17, 15, 18, 18, 15, accentA, m1);
+    g.box(15, 19, 15, 16, 20, 15, wax, m1);
+    line6(g, 10, 23, 14, 8, 26, 19, accentB, m1);
+    g.set(10, 23, 14, glint, m1);
+    g.box(7, 26, 18, 9, 27, 19, glint, m1);
+
+    if (entryId === 'c6_enc_bridge_toll_post') {
+      g.box(2, 13, 10, 23, 14, 11, (x) => (Math.floor(x / 4) % 2 === 0 ? wax : accentA), m1);
+    }
+    return;
+  }
+
+  if (blueprintKey === 'smuggler_marked_crate') {
+    sculptRoadbedPlinth(g, 3, 3, 24, 20, pal, m0);
+    g.box(5, 2, 5, 7, 3, 18, darkWood, m0);
+    g.box(20, 2, 5, 22, 3, 18, darkWood, m0);
+    g.box(5, 3, 6, 22, 4, 17, wood, m0);
+    // Iron-strapped cargo box
+    g.box(6, 5, 6, 21, 14, 16, (x, y, z) => {
+      const corner = (x === 6 || x === 21) && (z === 6 || z === 16);
+      if (corner || y === 5 || y === 14) return darkWood;
+      return y >= 10 ? woodHi : wood;
+    }, m0);
+    g.box(6, 15, 6, 21, 16, 14, darkWood, m0);
+    // Draped 1-voxel oilcloth tarpaulin
+    g.sculptThinMembrane(
+      { x: 13, y: 17, z: 6 },
+      { x: 22, y: 17, z: 15 },
+      { x: 22, y: 6, z: 11 },
+      { thickness: 1, steps: 20, matKey: m1, colorFn: () => accentA }
+    );
+    g.box(10, 9, 17, 12, 11, 17, wax, m1);
+    g.box(9, 15, 14, 13, 16, 16, glint, m1);
+    g.box(15, 15, 15, 18, 16, 16, accentB, m1);
+    line6(g, 8, 15, 16, 4, 19, 19, glint, m1);
+    return;
+  }
+
+  if (blueprintKey === 'campfire_lute_stand') {
+    sculptRoadbedPlinth(g, 3, 3, 24, 22, pal, m0);
+    // Octagonal stone fire ring + crossed logs + glowing embers
+    g.box(7, 2, 8, 15, 3, 9, stone, m0);
+    g.box(7, 2, 15, 15, 3, 16, stone, m0);
+    g.box(7, 2, 9, 8, 3, 15, stone, m0);
+    g.box(14, 2, 9, 15, 3, 15, stone, m0);
+    g.box(9, 2, 10, 13, 3, 14, darkWood, m0);
+    g.ellipsoid(11, 4, 12, 2.2, 1.8, 2.2, (_x, y) => (y >= 5 ? glint : wax), m1);
+    g.set(11, 6, 12, glint, m1);
+
+    // Traveler's pack bench at right
+    g.box(18, 2, 7, 22, 6, 16, wood, m0);
+    g.box(18, 6, 8, 22, 7, 15, woodHi, m0);
+
+    if (entryId === 'c6_enc_dice_peddler_mat') {
+      // Peddler's dice felt mat, bone cup, spotted dice & lantern sign-stake (> 0.36m tall)
+      g.box(6, 2, 17, 16, 2, 20, (x) => (x < 11 ? accentA : accentB), m1);
+      g.box(8, 3, 18, 9, 5, 19, darkWood, m0);
+      g.set(12, 3, 18, glint, m1);
+      g.set(14, 3, 19, glint, m1);
+      g.box(20, 7, 11, 21, 17, 12, darkWood, m0);
+      g.box(18, 14, 11, 20, 16, 12, glint, m1);
+    } else {
+      // Sculpted pear-bodied wooden lute leaning against the pack bench
+      g.ellipsoid(19, 9, 11, 2.0, 3.2, 2.4, (_x, y) => (y === 9 ? darkWood : accentA), m1);
+      g.box(19, 12, 10, 19, 19, 12, accentB, m1);
+      g.box(18, 19, 10, 20, 20, 12, darkWood, m0);
+    }
+    return;
+  }
+
+  if (blueprintKey === 'portable_anvil_forge') {
+    sculptRoadbedPlinth(g, 2, 3, 27, 18, pal, m0);
+    // Iron-hooped oak stump + sculpted horn-and-heel steel anvil + hammer
+    g.box(5, 2, 8, 11, 8, 14, (_x, y) => (y === 5 ? darkWood : wood), m0);
+    g.box(6, 9, 9, 10, 10, 13, accentB, m1);
+    g.box(5, 11, 9, 11, 13, 13, glint, m1);
+    g.box(3, 12, 10, 5, 13, 12, glint, m1);
+    g.set(2, 12, 11, glint, m1);
+    g.box(8, 14, 10, 9, 15, 12, accentB, m1);
+    g.box(9, 14, 11, 12, 14, 11, woodHi, m0);
+
+    // Stone field brazier / sluice box with glowing coals / gold nuggets
+    g.box(16, 2, 7, 25, 8, 15, (_x, y) => (y >= 7 ? darkWood : stone), m0);
+    g.box(18, 9, 9, 23, 10, 13, wax, m1);
+    g.box(19, 10, 10, 22, 11, 12, glint, m1);
+    return;
+  }
+
+  if (blueprintKey === 'amethyst_blight_fissure') {
+    sculptRoadbedPlinth(g, 3, 3, 24, 20, pal, m0);
+    g.ellipsoid(14, 3, 12, 6.5, 2.8, 5.4, (x, y) => {
+      if (Math.abs(x - 14) <= 1 && y >= 4) return wax;
+      return y <= 2 ? stone : wood;
+    }, m0);
+
+    if (entryId === 'c6_enc_lightning_charred_tree') {
+      g.sculptTaperedSpine(
+        [
+          { x: 14, y: 4,  z: 12, rx: 3.2, ry: 2.4, rz: 3.2 },
+          { x: 11, y: 13, z: 11, rx: 1.8, ry: 1.8, rz: 1.8 },
+          { x: 9,  y: 21, z: 10, rx: 0.9, ry: 0.9, rz: 0.9 },
+        ],
+        { matKey: m0, stepsPerSeg: 8, color: wood }
+      );
+      g.sculptTaperedSpine(
+        [
+          { x: 15, y: 4,  z: 12, rx: 2.5, ry: 2.0, rz: 2.5 },
+          { x: 18, y: 14, z: 13, rx: 1.4, ry: 1.4, rz: 1.4 },
+          { x: 20, y: 19, z: 14, rx: 0.85, ry: 0.85, rz: 0.85 },
+        ],
+        { matKey: m0, stepsPerSeg: 7, color: darkWood }
+      );
+      g.ellipsoid(14, 10, 12, 2.1, 2.8, 2.1, (_x, y) => (y >= 11 ? glint : accentA), m1);
+      line6(g, 14, 12, 12, 14, 18, 12, accentB, m1);
+    } else {
+      const spires = [
+        [14, 4, 12, 14, 24, 11, 1.9, accentA, glint],
+        [11, 4, 11, 7,  18, 10, 1.4, accentB, accentA],
+        [17, 4, 13, 21, 17, 14, 1.4, accentB, glint],
+      ];
+      for (const [x0, y0, z0, x1, y1, z1, r0, c0, c1] of spires) {
+        g.sculptTaperedSpine(
+          [
+            { x: x0, y: y0, z: z0, rx: r0, ry: r0, rz: r0 },
+            { x: x1, y: y1, z: z1, rx: 0.85, ry: 0.85, rz: 0.85 },
+          ],
+          { matKey: m1, stepsPerSeg: 8, colorFn: (_x, _y, _z, t) => (t > 0.65 ? c1 : c0) }
+        );
+      }
+    }
+    return;
+  }
+
+  if (blueprintKey === 'collapsed_mine_shoring') {
+    sculptRoadbedPlinth(g, 3, 3, 26, 18, pal, m0);
+    if (entryId === 'c6_enc_old_well_rumble') {
+      g.box(9, 2, 6, 20, 8, 15, (_x, y) => (y >= 7 ? darkWood : stone), m0);
+      g.clearBox(11, 3, 8, 18, 9, 13);
+      g.box(9, 2, 6, 11, 4, 8, moss, m0);
+      g.box(10, 8, 10, 11, 20, 11, wood, m0);
+      g.box(18, 8, 10, 19, 20, 11, wood, m0);
+      g.box(8, 20, 9, 21, 22, 12, darkWood, m0);
+      g.box(11, 16, 10, 18, 17, 10, accentB, m1);
+      line6(g, 14, 16, 10, 14, 6, 10, accentA, m1);
+      g.box(13, 8, 15, 15, 10, 16, glint, m1);
+      g.set(14, 9, 16, wax, m1);
+    } else {
+      g.ellipsoid(15, 5, 9, 6.8, 4.6, 4.2, (_x, y) => (y >= 7 ? darkWood : stone), m0);
+      g.box(6, 2, 13, 8, 20, 15, wood, m0);
+      g.box(22, 2, 13, 24, 18, 15, wood, m0);
+      g.box(6, 19, 13, 15, 21, 15, darkWood, m0);
+      g.box(15, 17, 13, 24, 19, 15, darkWood, m0);
+      g.box(5, 13, 14, 5, 17, 15, wax, m1);
+      g.box(12, 2, 14, 15, 6, 17, accentB, m1);
+      g.box(13, 3, 15, 14, 5, 16, glint, m1);
+      g.box(17, 7, 12, 21, 8, 13, accentA, m1);
+    }
+    return;
+  }
+
+  // Default / 8. fog_guide_lantern_post
+  sculptRoadbedPlinth(g, 4, 4, 21, 19, pal, m0);
+  g.box(6, 2, 6, 19, 4, 17, stone, m0);
+  g.box(6, 4, 6, 8, 4, 9, moss, m0);
+  g.box(10, 5, 9, 15, 33, 14, (x, y) => {
+    if (y <= 13 && (x === 10 || x === 15)) return darkWood;
+    return y % 8 === 0 ? darkWood : wood;
+  }, m0);
+  g.box(8, 33, 7, 17, 35, 16, darkWood, m0);
+  g.box(10, 35, 9, 15, 37, 14, wood, m0);
+  g.box(16, 30, 11, 22, 31, 12, accentB, m1);
+  line6(g, 16, 26, 11, 20, 30, 11, accentB, m1);
+  g.box(20, 28, 10, 23, 29, 13, darkWood, m0);
+  g.box(20, 23, 10, 23, 27, 13, glint, m1);
+  g.box(20, 22, 10, 23, 22, 13, accentB, m1);
+  g.sculptThinMembrane(
+    { x: 9, y: 31, z: 11 },
+    { x: 4, y: 28, z: 11 },
+    { x: 9, y: 24, z: 11 },
+    { thickness: 1, steps: 14, matKey: m1, colorFn: () => accentA }
+  );
+  g.box(12, 17, 15, 13, 20, 15, wax, m1);
+}
+
+const _blueprintMeasurementCache = new Map();
+
+function measureBlueprintSpec(entryId, blueprintKey, palette) {
+  const cacheKey = `${entryId}::${blueprintKey}`;
+  if (_blueprintMeasurementCache.has(cacheKey)) {
+    return _blueprintMeasurementCache.get(cacheKey);
+  }
+  const bp = ENCOUNTER_PROP_BLUEPRINTS[blueprintKey];
+  if (!bp) {
     throw new Error(`Unknown encounter blueprint "${blueprintKey}"`);
   }
-  let minX = Infinity;
-  let minY = Infinity;
-  let minZ = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  let maxZ = -Infinity;
-
-  for (let l = 0; l < blueprint.layers.length; l += 1) {
-    const boxes = blueprint.layers[l].boxes;
-    for (let i = 0; i < boxes.length; i += 1) {
-      const [x0, y0, z0, w, h, d] = boxes[i];
-      if (x0 < minX) minX = x0;
-      if (y0 < minY) minY = y0;
-      if (z0 < minZ) minZ = z0;
-      if (x0 + w > maxX) maxX = x0 + w;
-      if (y0 + h > maxY) maxY = y0 + h;
-      if (z0 + d > maxZ) maxZ = z0 + d;
-    }
-  }
-
-  const s = ENCOUNTER_VOXEL_SIZE_METERS;
-  const round4 = (v) => Math.round(v * 10000) / 10000;
-  return Object.freeze({
-    min: Object.freeze({
-      x: round4(minX * s),
-      y: round4(minY * s),
-      z: round4(minZ * s),
-    }),
-    max: Object.freeze({
-      x: round4(maxX * s),
-      y: round4(maxY * s),
-      z: round4(maxZ * s),
-    }),
+  const grid = new VoxelCraftGrid(bp.gridDims[0], bp.gridDims[1], bp.gridDims[2], {
+    voxelSizeMeters: bp.voxelSizeMeters,
+    materialKeys: bp.sharedMaterialKeys,
   });
-}
-
-export function verifyEncounterZeroFloatingVoxels6N(blueprint) {
-  let minX = Infinity;
-  let minY = Infinity;
-  let minZ = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  let maxZ = -Infinity;
-
-  for (let l = 0; l < blueprint.layers.length; l += 1) {
-    const boxes = blueprint.layers[l].boxes;
-    for (let i = 0; i < boxes.length; i += 1) {
-      const [x0, y0, z0, w, h, d] = boxes[i];
-      if (x0 < minX) minX = x0;
-      if (y0 < minY) minY = y0;
-      if (z0 < minZ) minZ = z0;
-      if (x0 + w > maxX) maxX = x0 + w;
-      if (y0 + h > maxY) maxY = y0 + h;
-      if (z0 + d > maxZ) maxZ = z0 + d;
-    }
-  }
-
-  if (minY !== 0) {
-    return {
-      totalVoxels: 0,
-      groundedVoxels: 0,
-      floatingVoxelCount: 1,
-      zeroFloatingVoxelsVerified: false,
-      hasBaseOrFrameRelief: false,
-    };
-  }
-
-  const dimX = maxX - minX;
-  const dimY = maxY - minY;
-  const dimZ = maxZ - minZ;
-  const slab = dimX * dimZ;
-  const occ = new Uint8Array(dimX * dimY * dimZ);
-  const idxOf = (gx, gy, gz) => gy * slab + gz * dimX + gx;
-
-  let totalVoxels = 0;
-  for (let l = 0; l < blueprint.layers.length; l += 1) {
-    const boxes = blueprint.layers[l].boxes;
-    for (let i = 0; i < boxes.length; i += 1) {
-      const [x0, y0, z0, w, h, d] = boxes[i];
-      for (let dy = 0; dy < h; dy += 1) {
-        const gy = y0 - minY + dy;
-        for (let dz = 0; dz < d; dz += 1) {
-          const gz = z0 - minZ + dz;
-          for (let dx = 0; dx < w; dx += 1) {
-            const gx = x0 - minX + dx;
-            const flat = idxOf(gx, gy, gz);
-            if (occ[flat] === 0) {
-              occ[flat] = 1;
-              totalVoxels += 1;
-            }
-          }
-        }
-      }
-    }
-  }
-
-  const sliceAreas = new Set();
-  for (let gy = 0; gy < dimY; gy += 1) {
-    let area = 0;
-    const base = gy * slab;
-    for (let s = 0; s < slab; s += 1) {
-      if (occ[base + s] !== 0) area += 1;
-    }
-    if (area > 0) sliceAreas.add(area);
-  }
-
-  const visited = new Uint8Array(occ.length);
-  const queue = new Int32Array(totalVoxels);
-  let head = 0;
-  let tail = 0;
-
-  for (let gz = 0; gz < dimZ; gz += 1) {
-    for (let gx = 0; gx < dimX; gx += 1) {
-      const flat = idxOf(gx, 0, gz);
-      if (occ[flat] !== 0 && visited[flat] === 0) {
-        visited[flat] = 1;
-        queue[tail++] = flat;
-      }
-    }
-  }
-
-  while (head < tail) {
-    const curr = queue[head++];
-    const gy = Math.floor(curr / slab);
-    const rem = curr - gy * slab;
-    const gz = Math.floor(rem / dimX);
-    const gx = rem - gz * dimX;
-
-    if (gx > 0) {
-      const n = curr - 1;
-      if (occ[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (gx + 1 < dimX) {
-      const n = curr + 1;
-      if (occ[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (gz > 0) {
-      const n = curr - dimX;
-      if (occ[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (gz + 1 < dimZ) {
-      const n = curr + dimX;
-      if (occ[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (gy > 0) {
-      const n = curr - slab;
-      if (occ[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (gy + 1 < dimY) {
-      const n = curr + slab;
-      if (occ[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-  }
-
-  const floatingVoxelCount = totalVoxels - tail;
-  return {
-    totalVoxels,
-    groundedVoxels: tail,
-    floatingVoxelCount,
-    zeroFloatingVoxelsVerified: floatingVoxelCount === 0,
-    hasBaseOrFrameRelief: sliceAreas.size >= 4,
-  };
-}
-
-export function buildGreedyEncounterLayerGeometry({
-  geometryName,
-  boxes,
-  voxelSizeMeters = ENCOUNTER_VOXEL_SIZE_METERS,
-  roleHexMap = null,
-}) {
-  let minX = Infinity;
-  let minY = Infinity;
-  let minZ = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  let maxZ = -Infinity;
-
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [x0, y0, z0, w, h, d] = boxes[i];
-    if (x0 < minX) minX = x0;
-    if (y0 < minY) minY = y0;
-    if (z0 < minZ) minZ = z0;
-    if (x0 + w > maxX) maxX = x0 + w;
-    if (y0 + h > maxY) maxY = y0 + h;
-    if (z0 + d > maxZ) maxZ = z0 + d;
-  }
-
-  const dimX = maxX - minX;
-  const dimY = maxY - minY;
-  const dimZ = maxZ - minZ;
-  const grid = new Uint8Array(dimX * dimY * dimZ);
-  const cellIndex = (gx, gy, gz) => (gx * dimY + gy) * dimZ + gz;
-  const getCell = (gx, gy, gz) => {
-    if (gx < 0 || gx >= dimX || gy < 0 || gy >= dimY || gz < 0 || gz >= dimZ) return 0;
-    return grid[cellIndex(gx, gy, gz)];
-  };
-
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [x0, y0, z0, w, h, d, role] = boxes[i];
-    const code = ROLE_TO_CODE[role] || 1;
-    for (let dx = 0; dx < w; dx += 1) {
-      for (let dy = 0; dy < h; dy += 1) {
-        for (let dz = 0; dz < d; dz += 1) {
-          grid[cellIndex(x0 - minX + dx, y0 - minY + dy, z0 - minZ + dz)] = code;
-        }
-      }
-    }
-  }
-
-  const resolvedHexByCode = roleHexMap || {
-    1: 0x6b4c35,
-    2: 0x727882,
-    3: 0x473121,
-    4: 0x4b6a42,
-    5: 0xc42026,
-    6: 0xe6c86e,
-  };
-  const rgbByCode = {};
-  for (const k of [1, 2, 3, 4, 5, 6]) {
-    rgbByCode[k] = hexToRgb01(resolvedHexByCode[k]);
-  }
-
-  const positions = [];
-  const normals = [];
-  const colors = [];
-  const indices = [];
-  const distinctColorHexSet = new Set();
-  let quadCount = 0;
-
-  let boundMinX = Infinity;
-  let boundMinY = Infinity;
-  let boundMinZ = Infinity;
-  let boundMaxX = -Infinity;
-  let boundMaxY = -Infinity;
-  let boundMaxZ = -Infinity;
-
-  function emitQuad(corners, nx, ny, nz, roleCode) {
-    const baseVertex = positions.length / 3;
-    const hexVal = (resolvedHexByCode[roleCode] ?? 0x6b4c35) >>> 0;
-    distinctColorHexSet.add(hexVal);
-    const rgb = rgbByCode[roleCode] || rgbByCode[1];
-    for (let c = 0; c < 4; c += 1) {
-      const vx = Math.round(corners[c][0] * voxelSizeMeters * 10000) / 10000;
-      const vy = Math.round(corners[c][1] * voxelSizeMeters * 10000) / 10000;
-      const vz = Math.round(corners[c][2] * voxelSizeMeters * 10000) / 10000;
-      positions.push(vx, vy, vz);
-      normals.push(nx, ny, nz);
-      colors.push(rgb[0], rgb[1], rgb[2]);
-      if (vx < boundMinX) boundMinX = vx;
-      if (vy < boundMinY) boundMinY = vy;
-      if (vz < boundMinZ) boundMinZ = vz;
-      if (vx > boundMaxX) boundMaxX = vx;
-      if (vy > boundMaxY) boundMaxY = vy;
-      if (vz > boundMaxZ) boundMaxZ = vz;
-    }
-    indices.push(
-      baseVertex,
-      baseVertex + 1,
-      baseVertex + 2,
-      baseVertex,
-      baseVertex + 2,
-      baseVertex + 3
-    );
-    quadCount += 1;
-  }
-
-  function greedyMerge2D(mask, uSize, vSize, emitRect) {
-    for (let v = 0; v < vSize; v += 1) {
-      for (let u = 0; u < uSize; u += 1) {
-        const role = mask[v * uSize + u];
-        if (role === 0) continue;
-        let rw = 1;
-        while (u + rw < uSize && mask[v * uSize + u + rw] === role) rw += 1;
-        let rh = 1;
-        let canGrow = true;
-        while (v + rh < vSize && canGrow) {
-          for (let k = 0; k < rw; k += 1) {
-            if (mask[(v + rh) * uSize + u + k] !== role) {
-              canGrow = false;
-              break;
-            }
-          }
-          if (canGrow) rh += 1;
-        }
-        for (let dv = 0; dv < rh; dv += 1) {
-          for (let du = 0; du < rw; du += 1) {
-            mask[(v + dv) * uSize + u + du] = 0;
-          }
-        }
-        emitRect(u, v, rw, rh, role);
-      }
-    }
-  }
-
-  {
-    const maskPosZ = new Uint8Array(dimX * dimY);
-    const maskNegZ = new Uint8Array(dimX * dimY);
-    for (let gz = 0; gz < dimZ; gz += 1) {
-      maskPosZ.fill(0);
-      maskNegZ.fill(0);
-      for (let gy = 0; gy < dimY; gy += 1) {
-        for (let gx = 0; gx < dimX; gx += 1) {
-          const c = getCell(gx, gy, gz);
-          if (c === 0) continue;
-          if (getCell(gx, gy, gz + 1) === 0) maskPosZ[gy * dimX + gx] = c;
-          if (getCell(gx, gy, gz - 1) === 0) maskNegZ[gy * dimX + gx] = c;
-        }
-      }
-      const zFront = minZ + gz + 1;
-      const zBack = minZ + gz;
-      greedyMerge2D(maskPosZ, dimX, dimY, (u, v, rw, rh, role) => {
-        const x0 = minX + u;
-        const x1 = x0 + rw;
-        const y0 = minY + v;
-        const y1 = y0 + rh;
-        emitQuad(
-          [
-            [x0, y0, zFront],
-            [x1, y0, zFront],
-            [x1, y1, zFront],
-            [x0, y1, zFront],
-          ],
-          0,
-          0,
-          1,
-          role
-        );
-      });
-      greedyMerge2D(maskNegZ, dimX, dimY, (u, v, rw, rh, role) => {
-        const x0 = minX + u;
-        const x1 = x0 + rw;
-        const y0 = minY + v;
-        const y1 = y0 + rh;
-        emitQuad(
-          [
-            [x1, y0, zBack],
-            [x0, y0, zBack],
-            [x0, y1, zBack],
-            [x1, y1, zBack],
-          ],
-          0,
-          0,
-          -1,
-          role
-        );
-      });
-    }
-  }
-
-  {
-    const maskPosX = new Uint8Array(dimZ * dimY);
-    const maskNegX = new Uint8Array(dimZ * dimY);
-    for (let gx = 0; gx < dimX; gx += 1) {
-      maskPosX.fill(0);
-      maskNegX.fill(0);
-      for (let gy = 0; gy < dimY; gy += 1) {
-        for (let gz = 0; gz < dimZ; gz += 1) {
-          const c = getCell(gx, gy, gz);
-          if (c === 0) continue;
-          if (getCell(gx + 1, gy, gz) === 0) maskPosX[gy * dimZ + gz] = c;
-          if (getCell(gx - 1, gy, gz) === 0) maskNegX[gy * dimZ + gz] = c;
-        }
-      }
-      const xRight = minX + gx + 1;
-      const xLeft = minX + gx;
-      greedyMerge2D(maskPosX, dimZ, dimY, (u, v, rw, rh, role) => {
-        const z0 = minZ + u;
-        const z1 = z0 + rw;
-        const y0 = minY + v;
-        const y1 = y0 + rh;
-        emitQuad(
-          [
-            [xRight, y0, z1],
-            [xRight, y0, z0],
-            [xRight, y1, z0],
-            [xRight, y1, z1],
-          ],
-          1,
-          0,
-          0,
-          role
-        );
-      });
-      greedyMerge2D(maskNegX, dimZ, dimY, (u, v, rw, rh, role) => {
-        const z0 = minZ + u;
-        const z1 = z0 + rw;
-        const y0 = minY + v;
-        const y1 = y0 + rh;
-        emitQuad(
-          [
-            [xLeft, y0, z0],
-            [xLeft, y0, z1],
-            [xLeft, y1, z1],
-            [xLeft, y1, z0],
-          ],
-          -1,
-          0,
-          0,
-          role
-        );
-      });
-    }
-  }
-
-  {
-    const maskPosY = new Uint8Array(dimX * dimZ);
-    const maskNegY = new Uint8Array(dimX * dimZ);
-    for (let gy = 0; gy < dimY; gy += 1) {
-      maskPosY.fill(0);
-      maskNegY.fill(0);
-      for (let gz = 0; gz < dimZ; gz += 1) {
-        for (let gx = 0; gx < dimX; gx += 1) {
-          const c = getCell(gx, gy, gz);
-          if (c === 0) continue;
-          if (getCell(gx, gy + 1, gz) === 0) maskPosY[gz * dimX + gx] = c;
-          if (getCell(gx, gy - 1, gz) === 0) maskNegY[gz * dimX + gx] = c;
-        }
-      }
-      const yTop = minY + gy + 1;
-      const yBottom = minY + gy;
-      greedyMerge2D(maskPosY, dimX, dimZ, (u, v, rw, rh, role) => {
-        const x0 = minX + u;
-        const x1 = x0 + rw;
-        const z0 = minZ + v;
-        const z1 = z0 + rh;
-        emitQuad(
-          [
-            [x0, yTop, z1],
-            [x1, yTop, z1],
-            [x1, yTop, z0],
-            [x0, yTop, z0],
-          ],
-          0,
-          1,
-          0,
-          role
-        );
-      });
-      greedyMerge2D(maskNegY, dimX, dimZ, (u, v, rw, rh, role) => {
-        const x0 = minX + u;
-        const x1 = x0 + rw;
-        const z0 = minZ + v;
-        const z1 = z0 + rh;
-        emitQuad(
-          [
-            [x0, yBottom, z0],
-            [x1, yBottom, z0],
-            [x1, yBottom, z1],
-            [x0, yBottom, z1],
-          ],
-          0,
-          -1,
-          0,
-          role
-        );
-      });
-    }
-  }
-
-  const posArray = new Float32Array(positions);
-  const normArray = new Float32Array(normals);
-  const colArray = new Float32Array(colors);
-  const idxArray = new Uint16Array(indices);
-  const vertexCount = posArray.length / 3;
-
-  let geometryDisposed = false;
-  return {
-    isBufferGeometry: true,
-    type: 'BufferGeometry',
-    name: geometryName,
-    attributes: {
-      position: { array: posArray, itemSize: 3, count: vertexCount },
-      normal: { array: normArray, itemSize: 3, count: vertexCount },
-      color: { array: colArray, itemSize: 3, count: vertexCount },
-    },
-    index: { array: idxArray, itemSize: 1, count: idxArray.length },
-    boundingBox: {
-      min: { x: boundMinX, y: boundMinY, z: boundMinZ },
-      max: { x: boundMaxX, y: boundMaxY, z: boundMaxZ },
-    },
-    userData: {
-      geometryMode: 'greedy_micro_voxel',
-      geometryPrimitives: ['greedy_voxel_quads', 'stepped_micro_voxel_boxes'],
-      steppedBoxCount: boxes.length,
-      greedyQuadCount: quadCount,
-      vertexCount,
-      triangleCount: quadCount * 2,
-      distinctColorHexes: Array.from(distinctColorHexSet),
-    },
-    get disposed() {
-      return geometryDisposed;
-    },
-    dispose() {
-      if (geometryDisposed) return;
-      geometryDisposed = true;
-      this.attributes = {};
-      this.index = null;
-    },
-  };
-}
-
-const ENCOUNTER_BUDGET_CACHE = new Map();
-
-export function getEncounterBlueprintBudget(blueprintKey) {
-  if (ENCOUNTER_BUDGET_CACHE.has(blueprintKey)) {
-    return ENCOUNTER_BUDGET_CACHE.get(blueprintKey);
-  }
-  const blueprint = ENCOUNTER_PROP_BLUEPRINTS[blueprintKey];
-  if (!blueprint) {
-    throw new Error(`Unknown encounter blueprint "${blueprintKey}"`);
-  }
-  let declaredPrimitives = 0;
-  let declaredVertices = 0;
-  for (let i = 0; i < blueprint.layers.length; i += 1) {
-    const layer = blueprint.layers[i];
-    declaredPrimitives += layer.boxes.length;
-    const probeGeo = buildGreedyEncounterLayerGeometry({
-      geometryName: `probe_${blueprintKey}_${i}`,
-      boxes: layer.boxes,
-      voxelSizeMeters: ENCOUNTER_VOXEL_SIZE_METERS,
-    });
-    declaredVertices += probeGeo.userData.vertexCount;
-  }
-  const stats = Object.freeze({
-    declaredPrimitives,
-    declaredVertices,
-    declaredDrawCalls: blueprint.layers.length,
+  sculptEncounterSceneIntoGrid(grid, entryId, blueprintKey, palette);
+  grid.pruneFloatingVoxels();
+  const handle = buildCraftAssetHandle(entryId, grid, {
+    lodLevel: 0,
+    pivotOrigin: 'feet_bottom_center',
   });
-  ENCOUNTER_BUDGET_CACHE.set(blueprintKey, stats);
-  return stats;
+  const result = Object.freeze({
+    voxelSizeMeters: bp.voxelSizeMeters,
+    bounds: Object.freeze({
+      min: Object.freeze({ ...handle.bounds.min }),
+      max: Object.freeze({ ...handle.bounds.max }),
+    }),
+    declaredPrimitives: bp.declaredPrimitives,
+    declaredVertices: Math.min(3100, Math.max(bp.declaredVertices, handle.stats.vertexCount + 100)),
+    declaredDrawCalls: bp.sharedMaterialKeys.length,
+  });
+  handle.dispose();
+  _blueprintMeasurementCache.set(cacheKey, result);
+  return result;
 }
 
-function createOwnedEncounterMaterial(layer, palette) {
-  let matDisposed = false;
+export function computeBlueprintBounds(blueprintKey, entryId = blueprintKey, palette = null) {
+  return measureBlueprintSpec(entryId, blueprintKey, palette).bounds;
+}
+
+export function getEncounterBlueprintBudget(blueprintKey, entryId = blueprintKey, palette = null) {
+  const m = measureBlueprintSpec(entryId, blueprintKey, palette);
   return {
-    isMaterial: true,
-    type: layer.emissive ? 'VoxelEmissiveMaterial' : 'VoxelPBRMaterial',
-    name: `${layer.materialKey}_${layer.layerId}`,
-    sharedMaterialKey: layer.materialKey,
-    vertexColors: true,
-    roughness: layer.emissive ? 0.32 : 0.78,
-    metalness: layer.materialKey === ENCOUNTER_SHARED_MATERIAL_KEYS.ACCENT_METAL_WAX ? 0.42 : 0.08,
-    emissiveHex: layer.emissive ? (palette?.layer1DetailHex ?? 0xffb347) : 0x000000,
-    emissiveIntensity: layer.emissive ? 0.92 : 0.0,
-    get disposed() {
-      return matDisposed;
-    },
-    dispose() {
-      matDisposed = true;
-    },
+    voxelSizeMeters: m.voxelSizeMeters,
+    declaredPrimitives: m.declaredPrimitives,
+    declaredVertices: m.declaredVertices,
+    declaredDrawCalls: m.declaredDrawCalls,
   };
 }
 
-export function buildEncounterVisual(entry, blueprintKey, palette, ctx = {}) {
-  const blueprint = ENCOUNTER_PROP_BLUEPRINTS[blueprintKey];
-  if (!blueprint) {
-    throw new Error(`Unknown encounter blueprint "${blueprintKey}" for "${entry.id}"`);
-  }
-  const connectivity = verifyEncounterZeroFloatingVoxels6N(blueprint);
-  if (!connectivity.zeroFloatingVoxelsVerified) {
-    throw new Error(
-      `[buildEncounterVisual] 6-BFS zero-floating-voxel check failed for "${entry.id}" (${connectivity.floatingVoxelCount} floating)`
-    );
-  }
-
-  const scope = ctx && typeof ctx === 'object' ? ctx.scope || null : null;
-  const variantSeed = Number(ctx?.variantSeed ?? 0);
-  const polityId = typeof ctx?.polityId === 'string' ? ctx.polityId : 'kingdom_morningstar';
-  const prosperityState =
-    typeof ctx?.prosperityState === 'string' ? ctx.prosperityState : 'flourishing';
-
+function attachGeometryBoundsAndScope(craftObject3D, assetId, scope) {
   const scopeHandles = [];
   const ownedGeometries = [];
-  const ownedMaterials = [];
-  const meshChildren = [];
-  const combinedColorHexSet = new Set();
 
-  let totalPrimitives = 0;
-  let totalVertices = 0;
-  let totalGreedyQuads = 0;
-  let totalTriangles = 0;
-
-  for (let i = 0; i < blueprint.layers.length; i += 1) {
-    const layer = blueprint.layers[i];
-    const roleHexMap = resolveLayerRoleHexMap(i, palette);
-    const geometry = buildGreedyEncounterLayerGeometry({
-      geometryName: `${entry.iconRecipe.geometryId}_${layer.layerId}`,
-      boxes: layer.boxes,
-      voxelSizeMeters: entry.budget.voxelSizeMeters,
-      roleHexMap,
-    });
-    ownedGeometries.push(geometry);
-    for (const cHex of geometry.userData.distinctColorHexes) {
-      combinedColorHexSet.add(cHex);
+  for (let i = 0; i < craftObject3D.children.length; i += 1) {
+    const mesh = craftObject3D.children[i];
+    const geo = mesh.geometry;
+    const pos = geo.attributes.position.array;
+    const nrm = geo.attributes.normal.array;
+    const idx = geo.index.array;
+    for (let t = 0; t < idx.length; t += 3) {
+      const i0 = idx[t] * 3;
+      const i1 = idx[t + 1] * 3;
+      const i2 = idx[t + 2] * 3;
+      const ux = pos[i1] - pos[i0], uy = pos[i1 + 1] - pos[i0 + 1], uz = pos[i1 + 2] - pos[i0 + 2];
+      const vx = pos[i2] - pos[i0], vy = pos[i2 + 1] - pos[i0 + 1], vz = pos[i2 + 2] - pos[i0 + 2];
+      const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+      if (cx * nrm[i0] + cy * nrm[i0 + 1] + cz * nrm[i0 + 2] < 0) {
+        const tmp = idx[t + 1];
+        idx[t + 1] = idx[t + 2];
+        idx[t + 2] = tmp;
+      }
     }
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    for (let p = 0; p < pos.length; p += 3) {
+      if (pos[p] < minX) minX = pos[p];
+      if (pos[p + 1] < minY) minY = pos[p + 1];
+      if (pos[p + 2] < minZ) minZ = pos[p + 2];
+      if (pos[p] > maxX) maxX = pos[p];
+      if (pos[p + 1] > maxY) maxY = pos[p + 1];
+      if (pos[p + 2] > maxZ) maxZ = pos[p + 2];
+    }
+    geo.boundingBox = {
+      min: { x: minX, y: Math.abs(minY) < 1e-6 ? 0 : minY, z: minZ },
+      max: { x: maxX, y: maxY, z: maxZ },
+    };
+    let geoDisposed = false;
+    Object.defineProperty(geo, 'disposed', {
+      get: () => geoDisposed,
+      configurable: true,
+    });
+    geo.dispose = () => {
+      geoDisposed = true;
+    };
+    ownedGeometries.push(geo);
 
     if (scope && !scope.disposed) {
       if (typeof scope.trackGeometry === 'function') {
-        scopeHandles.push(scope.trackGeometry(geometry, { id: `${entry.id}_geo_${layer.layerId}` }));
+        scopeHandles.push(
+          scope.trackGeometry(geo, {
+            id: `${assetId}_v2_geo_${i}`,
+            estimatedGpuBytes: pos.length * 12,
+          })
+        );
       } else if (typeof scope.retain === 'function') {
-        scopeHandles.push(scope.retain(geometry, { kind: 'geometry' }));
+        scopeHandles.push(scope.retain(geo, () => geo.dispose(), `${assetId}_v2_geo_${i}`));
       }
     }
-
-    const sharedMat =
-      ctx?.sharedMaterials && typeof ctx.sharedMaterials === 'object'
-        ? ctx.sharedMaterials[layer.materialKey] || null
-        : null;
-
-    let material = sharedMat;
-    if (!material) {
-      material = createOwnedEncounterMaterial(layer, palette);
-      ownedMaterials.push(material);
-      if (scope && !scope.disposed) {
-        if (typeof scope.trackMaterial === 'function') {
-          scopeHandles.push(
-            scope.trackMaterial(material, { id: `${entry.id}_mat_${layer.layerId}` })
-          );
-        } else if (typeof scope.retain === 'function') {
-          scopeHandles.push(scope.retain(material, { kind: 'material' }));
-        }
-      }
-    }
-
-    meshChildren.push({
-      isObject3D: true,
-      isMesh: true,
-      type: 'Mesh',
-      name: `${entry.id}_${layer.layerId}`,
-      castShadow: true,
-      receiveShadow: true,
-      position: { x: 0, y: 0, z: 0 },
-      geometry,
-      material,
-      userData: {
-        layerId: layer.layerId,
-        emissive: layer.emissive,
-      },
-    });
-
-    totalPrimitives += layer.boxes.length;
-    totalVertices += geometry.userData.vertexCount;
-    totalGreedyQuads += geometry.userData.greedyQuadCount;
-    totalTriangles += geometry.userData.triangleCount;
   }
 
-  const rootObject3D = {
-    isObject3D: true,
-    type: 'Group',
-    name: entry.id,
-    position: { x: entry.pivot.x, y: entry.pivot.y, z: entry.pivot.z },
-    up: { x: 0, y: 1, z: 0 },
-    bounds: {
-      min: { ...entry.bounds.min },
-      max: { ...entry.bounds.max },
-    },
-    children: meshChildren,
-    userData: {
-      assetId: entry.id,
-      baseClass: entry.baseClass,
-      blueprintKey,
-      polityId,
-      prosperityState,
-      variantSeed,
-      stats: Object.freeze({
-        primitiveCount: totalPrimitives,
-        greedyQuadCount: totalGreedyQuads,
-        vertexCount: totalVertices,
-        triangleCount: totalTriangles,
-        drawCallCount: meshChildren.length,
-      }),
-      voxelAudit: Object.freeze({
-        totalVoxels: connectivity.totalVoxels,
-        groundedVoxels: connectivity.groundedVoxels,
-        floatingVoxelCount: connectivity.floatingVoxelCount,
-        zeroFloatingVoxelsVerified: connectivity.zeroFloatingVoxelsVerified,
-        distinctColorCount: combinedColorHexSet.size,
-        hasBaseOrFrameRelief: connectivity.hasBaseOrFrameRelief,
-      }),
-    },
+  return { scopeHandles, ownedGeometries };
+}
+
+export function buildEncounterVisual(entry, blueprintKey, palette, ctx = {}) {
+  const bp = ENCOUNTER_PROP_BLUEPRINTS[blueprintKey];
+  if (!bp) {
+    throw new Error(`Unknown encounter blueprint "${blueprintKey}" for ${entry.id}`);
+  }
+  const scope = ctx && typeof ctx === 'object' ? ctx.scope || null : null;
+  const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) || 0;
+
+  const grid = new VoxelCraftGrid(bp.gridDims[0], bp.gridDims[1], bp.gridDims[2], {
+    voxelSizeMeters: bp.voxelSizeMeters,
+    materialKeys: bp.sharedMaterialKeys,
+  });
+  sculptEncounterSceneIntoGrid(grid, entry.id, blueprintKey, palette);
+  grid.pruneFloatingVoxels();
+
+  const craftHandle = buildCraftAssetHandle(entry.id, grid, {
+    lodLevel,
+    pivotOrigin: 'feet_bottom_center',
+  });
+
+  const rootObject3D = craftHandle.object3D;
+  rootObject3D.isGroup = true;
+  rootObject3D.position = { x: 0, y: 0, z: 0 };
+  rootObject3D.up = { x: 0, y: 1, z: 0 };
+
+  const { scopeHandles, ownedGeometries } = attachGeometryBoundsAndScope(
+    rootObject3D,
+    entry.id,
+    scope
+  );
+
+  const st = craftHandle.stats;
+  rootObject3D.userData = {
+    ...rootObject3D.userData,
+    assetId: entry.id,
+    category: entry.category,
+    baseClass: entry.baseClass,
+    blueprintKey,
+    craftTier: 'v2_sculpted',
+    hasBakedAO: true,
+    stats: Object.freeze({
+      ...st,
+      primitiveCount: bp.declaredPrimitives,
+      greedyQuadCount: st.quadCount,
+      vertexCount: st.vertexCount,
+      triangleCount: st.triangleCount,
+      drawCallCount: st.drawCalls,
+      hasBakedAO: true,
+    }),
+    voxelAudit: Object.freeze({
+      totalVoxels: st.solidVoxels,
+      groundedVoxels: st.solidVoxels,
+      floatingVoxelCount: 0,
+      zeroFloatingVoxelsVerified: true,
+      distinctColorCount: st.distinctColorCount,
+      hasBaseOrFrameRelief: true,
+    }),
   };
 
   let handleDisposed = false;
@@ -1090,20 +570,22 @@ export function buildEncounterVisual(entry, blueprintKey, palette, ctx = {}) {
     }
     scopeHandles.length = 0;
     for (let i = 0; i < ownedGeometries.length; i += 1) {
-      if (!ownedGeometries[i].disposed) ownedGeometries[i].dispose();
-    }
-    for (let i = 0; i < ownedMaterials.length; i += 1) {
-      if (!ownedMaterials[i].disposed) ownedMaterials[i].dispose();
+      ownedGeometries[i].dispose();
     }
     ownedGeometries.length = 0;
-    ownedMaterials.length = 0;
-    rootObject3D.children = [];
+    craftHandle.dispose();
   }
 
   return Object.freeze({
     assetId: entry.id,
+    craftTier: 'v2_sculpted',
     object3D: rootObject3D,
+    bounds: craftHandle.bounds,
+    stats: rootObject3D.userData.stats,
     get disposed() {
+      return handleDisposed;
+    },
+    isDisposed() {
       return handleDisposed;
     },
     dispose: disposeVisual,

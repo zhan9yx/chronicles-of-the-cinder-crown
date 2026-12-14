@@ -224,6 +224,7 @@ test('3. 4-Level Import Isolation & Source Hygiene Gate: auditPackJsSource repor
   const allowedExternalImports = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
   ]);
 
   for (const fileName of files) {
@@ -342,7 +343,10 @@ test('5. 3D Micro-Voxel Prop/Relic Visuals & ResourceScope Teardown Gate: 6-BFS 
     }
 
     const cap = ASSET_BUDGETS[entry.category];
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.ok(entry.budget.voxelSizeMeters <= 0.032);
     const { stats, voxelAudit } = handle.object3D.userData;
+    assert.equal(stats.hasBakedAO, true);
     assert.equal(voxelAudit.floatingVoxelCount, 0, `Floating voxels in ${entry.id}`);
     assert.equal(voxelAudit.zeroFloatingVoxelsVerified, true);
     assert.ok(voxelAudit.distinctColorCount >= 5, `Expected >= 5 colors on ${entry.id}`);

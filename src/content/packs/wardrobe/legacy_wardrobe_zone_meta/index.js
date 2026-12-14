@@ -1,16 +1,16 @@
 /**
  * @file src/content/packs/wardrobe/legacy_wardrobe_zone_meta/index.js
- * Wave 7 Round C7 — Agent 3 Lazy-Loadable Asset Pack:
+ * Wave 7 Round C7 / Resculpt Wave R2-04a Lazy-Loadable Asset Pack:
  * `pack_c7_legacy_wardrobe_zone_meta` (domain: 'wardrobe').
  *
  * Deliverables:
  * A. Complete rigid micro-voxel vs Route C soft-cloth partition index (`LEGACY_WARDROBE_ZONE_INDEX`
  *    & `resolveGarmentRigidSoftZones`) covering all 119 historical C1-C6 garments across the 50
- *    manifest packs, all 140 core 7-slot x 20-set wardrobe garments, and 20 new C7 garments,
+ *    manifest packs, all 140 core 7-slot x 20-set wardrobe garments, and 20 C7 garments,
  *    packaged into 4 slot-group `category: 'narrative'` atlas entries + direct module/pack exports.
- * B. 20 multi-cultural daily casual & occupational workwear 3D micro-voxel garments
- *    (`category: 'garment'`) across farming, culinary/brewing, forging/mining, alchemy/herbalism,
- *    commerce/wayfaring, and fishery/boatwork with dual-channel dyeing and `hybridRenderHints`.
+ * B. 20 V2-sculpted multi-cultural daily casual & occupational workwear 3D micro-voxel garments
+ *    (`category: 'garment'`, `voxelSizeMeters: 0.018-0.022m`) with 26-neighbor Baked Vertex AO,
+ *    1-voxel thin draped aprons/slickers/mantles, dual-channel dyeing, and `hybridRenderHints`.
  */
 
 import { IsekaiRelicAndGuildArtifactBase } from '../../../../registry/PolymorphicBaseClasses.js';
@@ -26,6 +26,7 @@ import {
   WORKWEAR_SHARED_MATERIAL_KEYS,
   buildWorkwearVisualHandle,
   buildZoneAtlasDataHandle,
+  measureWorkwearLod0,
   parseDyeHex,
 } from './workwearVoxelMesher.js';
 import { C7_DAILY_WORKWEAR_SPECS } from './dailyWorkwearSculptors.js';
@@ -73,29 +74,6 @@ const NARRATIVE_BUDGET = Object.freeze({
   instanced: false,
   voxelSizeMeters: 0,
   usesSmoothPrimitives: false,
-});
-
-const GROUND_TRUTH_BUDGETS = Object.freeze({
-  c7_wzone_farm_hemp_shirt: { prims: 18, verts: 1484, maxY: 0.45 },
-  c7_wzone_farm_straw_sunhat: { prims: 15, verts: 1836, maxY: 0.264 },
-  c7_wzone_farm_felt_shepherd_vest: { prims: 15, verts: 1200, maxY: 0.425 },
-  c7_wzone_farm_mudguard_puttees: { prims: 21, verts: 1692, maxY: 0.575 },
-  c7_wzone_cook_white_chef_coat: { prims: 18, verts: 1464, maxY: 0.45 },
-  c7_wzone_cook_double_button_apron: { prims: 14, verts: 1064, maxY: 0.432 },
-  c7_wzone_cook_cellar_dampcoat: { prims: 14, verts: 1384, maxY: 0.546 },
-  c7_wzone_forge_oxhide_apron: { prims: 14, verts: 824, maxY: 0.45 },
-  c7_wzone_forge_heatguard_shirt: { prims: 19, verts: 1548, maxY: 0.45 },
-  c7_wzone_forge_miner_canvas_suit: { prims: 16, verts: 1192, maxY: 0.575 },
-  c7_wzone_alch_multipocket_robe: { prims: 14, verts: 1256, maxY: 0.5 },
-  c7_wzone_alch_splashguard_bib: { prims: 15, verts: 924, maxY: 0.475 },
-  c7_wzone_alch_forager_light_tunic: { prims: 26, verts: 1636, maxY: 0.45 },
-  c7_wzone_trade_silk_collar_coat: { prims: 18, verts: 1496, maxY: 0.475 },
-  c7_wzone_trade_multibutton_clerk_vest: { prims: 18, verts: 1476, maxY: 0.432 },
-  c7_wzone_trade_caravan_windrobe: { prims: 13, verts: 1172, maxY: 0.546 },
-  c7_wzone_trade_courier_short_jacket: { prims: 19, verts: 1472, maxY: 0.408 },
-  c7_wzone_fish_tungoil_slicker: { prims: 16, verts: 1488, maxY: 0.546 },
-  c7_wzone_fish_highwaist_waders: { prims: 15, verts: 1360, maxY: 0.6 },
-  c7_wzone_fish_boatman_coarse_smock: { prims: 23, verts: 1840, maxY: 0.45 },
 });
 
 const ZONE_ATLAS_NARRATIVE_SPECS = Object.freeze([
@@ -234,7 +212,7 @@ function createWorkwearGarmentEntry(spec) {
     throw new Error(`[pack_c7_legacy_wardrobe_zone_meta] Missing zone index entry for "${spec.id}"`);
   }
 
-  const metrics = GROUND_TRUTH_BUDGETS[spec.id];
+  const metrics = measureWorkwearLod0(spec);
   const clearanceByRegion = {};
   for (const region of spec.bodyMask) {
     clearanceByRegion[region] = spec.shellOffsetMeters;
@@ -298,10 +276,7 @@ function createWorkwearGarmentEntry(spec) {
     iconRecipe,
   });
 
-  const bounds = Object.freeze({
-    min: Object.freeze({ x: -spec.boundsHalfW, y: 0, z: -spec.boundsHalfD }),
-    max: Object.freeze({ x: spec.boundsHalfW, y: metrics.maxY, z: spec.boundsHalfD }),
-  });
+  const bounds = metrics.bounds;
 
   const colliders = Object.freeze([
     Object.freeze({
@@ -326,10 +301,10 @@ function createWorkwearGarmentEntry(spec) {
     maxVertices: cap.maxVertices,
     declaredVertices: metrics.verts,
     maxDrawCalls: cap.maxDrawCalls,
-    declaredDrawCalls: 2,
+    declaredDrawCalls: metrics.drawCalls,
     sharedMaterialKeys: WORKWEAR_SHARED_MATERIAL_KEYS,
     instanced: false,
-    voxelSizeMeters: spec.voxelSizeMeters,
+    voxelSizeMeters: metrics.voxelSizeMeters,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });

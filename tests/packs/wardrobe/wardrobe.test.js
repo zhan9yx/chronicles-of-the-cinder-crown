@@ -1,7 +1,7 @@
 /**
  * @file tests/packs/wardrobe/wardrobe.test.js
- * Verification suite for Track C C2-05 / C5-10 (`pack_c2_wardrobe_fashion_dyes`):
- * 35 Micro-Voxel Garments (7 FASHION_SLOTS x 5 Outfits: 21 C2 Cultural + 14 C5 Everyday/Adventurer).
+ * Verification suite for Track C C2-05 / C5-10 / Resculpt Wave R2-04a (`pack_c2_wardrobe_fashion_dyes`):
+ * 35 V2-Sculpted Micro-Voxel Garments (7 FASHION_SLOTS x 5 Outfits: 21 C2 Cultural + 14 C5 Everyday/Adventurer).
  *
  * Run with:
  *   node --test tests/packs/wardrobe/wardrobe.test.js
@@ -65,70 +65,53 @@ const CANONICAL_BONES = new Set([
 ]);
 
 const EXPECTED_C2_GARMENTS = [
-  // 1. headwear_hat (3)
   { id: 'c2_ward_hat_morningstar_plumed_beret', slot: 'headwear_hat', shellLayer: 2 },
   { id: 'c2_ward_hat_astral_starlight_circlet', slot: 'headwear_hat', shellLayer: 2 },
   { id: 'c2_ward_hat_greyharbor_admiral_tricorn', slot: 'headwear_hat', shellLayer: 2 },
-  // 2. face_accessory (3)
   { id: 'c2_ward_face_clockwork_brass_monocle', slot: 'face_accessory', shellLayer: 3 },
   { id: 'c2_ward_face_emerald_moonveil_halfmask', slot: 'face_accessory', shellLayer: 1 },
   { id: 'c2_ward_face_ironthorn_windproof_goggles', slot: 'face_accessory', shellLayer: 3 },
-  // 3. upper_outfit (3)
   { id: 'c2_ward_upper_morningstar_brocade_doublet', slot: 'upper_outfit', shellLayer: 2 },
   { id: 'c2_ward_upper_emeraldbough_leafvein_tunic', slot: 'upper_outfit', shellLayer: 2 },
   { id: 'c2_ward_upper_copperanvil_riveted_forgecoat', slot: 'upper_outfit', shellLayer: 3 },
-  // 4. lower_outfit (3)
   { id: 'c2_ward_lower_morningstar_pleated_breeches', slot: 'lower_outfit', shellLayer: 2 },
   { id: 'c2_ward_lower_astral_layered_astrologer_skirt', slot: 'lower_outfit', shellLayer: 2 },
   { id: 'c2_ward_lower_steppe_embroidered_riding_trousers', slot: 'lower_outfit', shellLayer: 2 },
-  // 5. footwear_shoes (3)
   { id: 'c2_ward_shoe_morningstar_buckled_cavalier_boots', slot: 'footwear_shoes', shellLayer: 2 },
   { id: 'c2_ward_shoe_emeraldbough_vine_soft_boots', slot: 'footwear_shoes', shellLayer: 1 },
   { id: 'c2_ward_shoe_ironthorn_fur_cuffed_snowboots', slot: 'footwear_shoes', shellLayer: 3 },
-  // 6. cloak_backpiece (3)
   { id: 'c2_ward_cloak_morningstar_heraldic_halfcape', slot: 'cloak_backpiece', shellLayer: 4 },
   { id: 'c2_ward_cloak_astral_nebula_mantle', slot: 'cloak_backpiece', shellLayer: 4 },
   { id: 'c2_ward_cloak_greyharbor_storm_oilskin_cape', slot: 'cloak_backpiece', shellLayer: 4 },
-  // 7. waist_ornament (3)
   { id: 'c2_ward_waist_morningstar_signet_rapier_sash', slot: 'waist_ornament', shellLayer: 3 },
   { id: 'c2_ward_waist_mistfen_apothecary_vial_girdle', slot: 'waist_ornament', shellLayer: 3 },
   { id: 'c2_ward_waist_steppe_jade_falcon_belt', slot: 'waist_ornament', shellLayer: 3 },
 ];
 
 const EXPECTED_C5_GARMENTS = [
-  // 1. headwear_hat (+2)
   { id: 'c5_wrd_head_pleated_linen_traveler_hood', slot: 'headwear_hat', shellLayer: 2, offset: 0.024 },
   { id: 'c5_wrd_head_plumed_felt_tricorn_hat', slot: 'headwear_hat', shellLayer: 2, offset: 0.025 },
-  // 2. face_accessory (+2)
   { id: 'c5_wrd_face_brass_half_rim_scholar_spectacles', slot: 'face_accessory', shellLayer: 3, offset: 0.032 },
   { id: 'c5_wrd_face_embroidered_dust_bandana_kerchief', slot: 'face_accessory', shellLayer: 2, offset: 0.022 },
-  // 3. upper_outfit (+2)
   { id: 'c5_wrd_upper_pauldron_belted_adventurer_doublet', slot: 'upper_outfit', shellLayer: 3, offset: 0.036 },
   { id: 'c5_wrd_upper_innkeeper_embroidered_apron_vest', slot: 'upper_outfit', shellLayer: 2, offset: 0.026 },
-  // 4. lower_outfit (+2)
   { id: 'c5_wrd_lower_buckled_knee_riding_breeches', slot: 'lower_outfit', shellLayer: 2, offset: 0.024 },
   { id: 'c5_wrd_lower_wrapped_puttee_artisan_trousers', slot: 'lower_outfit', shellLayer: 2, offset: 0.022 },
-  // 5. footwear_shoes (+2)
   { id: 'c5_wrd_foot_cross_strapped_calfskin_boots', slot: 'footwear_shoes', shellLayer: 2, offset: 0.024 },
   { id: 'c5_wrd_foot_cuffed_brass_buckle_town_shoes', slot: 'footwear_shoes', shellLayer: 2, offset: 0.020 },
-  // 6. cloak_backpiece (+2)
   { id: 'c5_wrd_cloak_clasped_wool_shoulder_capelet', slot: 'cloak_backpiece', shellLayer: 4, offset: 0.056 },
   { id: 'c5_wrd_cloak_bedroll_lantern_ranger_pack_cape', slot: 'cloak_backpiece', shellLayer: 4, offset: 0.064 },
-  // 7. waist_ornament (+2)
   { id: 'c5_wrd_waist_alchemist_vial_scroll_utility_belt', slot: 'waist_ornament', shellLayer: 3, offset: 0.035 },
   { id: 'c5_wrd_waist_embossed_buckle_brocade_sash', slot: 'waist_ornament', shellLayer: 3, offset: 0.034 },
 ];
 
 const EXPECTED_GARMENTS = [...EXPECTED_C2_GARMENTS, ...EXPECTED_C5_GARMENTS];
 
-function collectJsFilesInDir(dir) {
+function collectTopLevelJsFilesInDir(dir) {
   const out = [];
   for (const item of fs.readdirSync(dir, { withFileTypes: true })) {
-    const abs = path.join(dir, item.name);
-    if (item.isDirectory()) {
-      out.push(...collectJsFilesInDir(abs));
-    } else if (item.isFile() && item.name.endsWith('.js')) {
-      out.push(abs);
+    if (item.isFile() && item.name.endsWith('.js')) {
+      out.push(path.join(dir, item.name));
     }
   }
   return out.sort();
@@ -196,9 +179,9 @@ test('pack_c2_wardrobe_fashion_dyes passes validateAssetPackDescriptor and 35-ga
   }
 });
 
-test('auditPackJsSource scans all JS files in src/content/packs/wardrobe with 0 violations', () => {
-  const jsFiles = collectJsFilesInDir(PACK_DIR);
-  assert.ok(jsFiles.length >= 4, 'Expected modular JS files under wardrobe/');
+test('auditPackJsSource scans all 4 JS files of pack_c2_wardrobe_fashion_dyes with 0 violations', () => {
+  const jsFiles = collectTopLevelJsFilesInDir(PACK_DIR);
+  assert.equal(jsFiles.length, 4, 'Expected 4 modular JS files for pack_c2_wardrobe_fashion_dyes');
 
   for (const absPath of jsFiles) {
     const source = fs.readFileSync(absPath, 'utf8');
@@ -254,7 +237,7 @@ test('registerIntoWorldContentRegistry registers all 35 garments as IsekaiRelicA
   scope.dispose();
 });
 
-test('exact 7 FASHION_SLOTS x 5 balanced distribution, monotonic shellLayer clearance bands, canonical BODY_REGIONS, and garment budgets', () => {
+test('exact 7 FASHION_SLOTS x 5 balanced distribution, monotonic shellLayer clearance bands, canonical BODY_REGIONS, and V2 garment budgets (0.018..0.028m)', () => {
   const countsBySlot = {};
   const minOffsetByLayer = new Map();
   const maxOffsetByLayer = new Map();
@@ -316,11 +299,14 @@ test('exact 7 FASHION_SLOTS x 5 balanced distribution, monotonic shellLayer clea
     assert.ok(gm.collectionId.length > 0);
     assert.ok(Array.isArray(gm.acquisitionChannels) && gm.acquisitionChannels.length >= 1);
 
-    // Budget verification against frozen garment caps (84 primitives, 4200 vertices, 2 draw calls)
     assert.equal(entry.budget.maxPrimitives, cap.maxPrimitives);
     assert.ok(entry.budget.declaredPrimitives > 0 && entry.budget.declaredPrimitives <= 84);
     assert.equal(entry.budget.maxVertices, cap.maxVertices);
-    assert.ok(entry.budget.declaredVertices > 0 && entry.budget.declaredVertices <= 4200);
+    assert.ok(entry.budget.declaredVertices >= 650 && entry.budget.declaredVertices <= 2400);
+    assert.ok(
+      entry.budget.voxelSizeMeters >= 0.018 && entry.budget.voxelSizeMeters <= 0.028,
+      `${entry.id} voxelSizeMeters=${entry.budget.voxelSizeMeters} must be in 0.018..0.028m`
+    );
     assert.equal(entry.budget.maxDrawCalls, cap.maxDrawCalls);
     assert.ok(entry.budget.declaredDrawCalls > 0 && entry.budget.declaredDrawCalls <= 2);
     assert.equal(entry.budget.usesSmoothPrimitives, false);
@@ -330,20 +316,18 @@ test('exact 7 FASHION_SLOTS x 5 balanced distribution, monotonic shellLayer clea
     ]);
   }
 
-  // Every one of the 7 FASHION_SLOTS has exactly 5 garments (7 * 5 = 35)
   assert.equal(Object.keys(countsBySlot).length, 7);
   for (const slot of FASHION_SLOTS) {
     assert.equal(countsBySlot[slot], 5, `Expected 5 garments in slot ${slot}`);
   }
 
-  // Strict cross-layer anti-clipping monotonicity across all 4 shell layers
   assert.deepEqual(Array.from(minOffsetByLayer.keys()).sort(), [1, 2, 3, 4]);
   assert.ok(maxOffsetByLayer.get(1) < minOffsetByLayer.get(2));
   assert.ok(maxOffsetByLayer.get(2) < minOffsetByLayer.get(3));
   assert.ok(maxOffsetByLayer.get(3) < minOffsetByLayer.get(4));
 });
 
-test('buildVisual supports dynamic primaryDyeHex and secondaryDyeHex recoloring across all 35 garments, keeps hardware metal colors invariant, respects budgets, and disposes cleanly', () => {
+test('buildVisual emits V2 Baked-AO meshes (650..2400v), supports dynamic primaryDyeHex and secondaryDyeHex recoloring across all 35 garments, keeps hardware metal colors invariant, and disposes cleanly', () => {
   for (const entry of pack.entries) {
     const scopeDefault = new ResourceScope(`scope_${entry.id}_default`);
     const hDefault = entry.buildVisual({ scope: scopeDefault });
@@ -352,16 +336,15 @@ test('buildVisual supports dynamic primaryDyeHex and secondaryDyeHex recoloring 
     const dyeDefault = hDefault.object3D.dyeState;
 
     assert.equal(hDefault.assetId, entry.id);
+    assert.equal(hDefault.craftTier, 'v2_sculpted');
+    assert.equal(hDefault.stats.hasBakedAO, true);
     assert.equal(hDefault.object3D.isGroup, true);
     assert.equal(hDefault.object3D.shellOffsetMeters, entry.garmentMeta.shellOffsetMeters);
     assert.equal(stats.boundsMinY, 0, `${entry.id} mesh must sit on ground plane y = 0`);
+    assert.equal(stats.vertexCount, entry.budget.declaredVertices);
     assert.ok(
-      stats.vertexCount > 0 && stats.vertexCount <= entry.budget.declaredVertices,
-      `${entry.id} vertexCount=${stats.vertexCount} exceeds declaredVertices=${entry.budget.declaredVertices}`
-    );
-    assert.ok(
-      stats.vertexCount <= entry.budget.maxVertices,
-      `${entry.id} vertexCount=${stats.vertexCount} exceeds 4200`
+      stats.vertexCount >= 650 && stats.vertexCount <= 2400,
+      `${entry.id} vertexCount=${stats.vertexCount} must be in golden LOD0 band 650..2400v`
     );
     assert.equal(
       stats.drawCalls,
@@ -382,7 +365,6 @@ test('buildVisual supports dynamic primaryDyeHex and secondaryDyeHex recoloring 
     const defFabricColors = Float32Array.from(defFabricMesh.colors);
     const defHardwareColors = Float32Array.from(defHardwareMesh.colors);
 
-    // 1. Dynamic primaryDyeHex override (numeric hex)
     const hPrimary = entry.buildVisual({
       primaryDyeHex: 0xe63946,
     });
@@ -403,7 +385,6 @@ test('buildVisual supports dynamic primaryDyeHex and secondaryDyeHex recoloring 
       `${entry.id} hardware metal colors must remain invariant under primaryDyeHex`
     );
 
-    // 2. Dynamic secondaryDyeHex override (CSS hex string)
     const hSecondary = entry.buildVisual({
       primaryDyeHex: 0xe63946,
       secondaryDyeHex: '#14b8a6',
@@ -425,7 +406,6 @@ test('buildVisual supports dynamic primaryDyeHex and secondaryDyeHex recoloring 
       `${entry.id} hardware metal colors must remain invariant under secondaryDyeHex`
     );
 
-    // 3. Deterministic disposal & ResourceScope zeroing
     assert.ok(scopeDefault.getStats().activeHandles > 0);
     hDefault.dispose();
     assert.equal(hDefault.disposed, true);

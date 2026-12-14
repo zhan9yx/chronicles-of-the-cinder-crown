@@ -87,6 +87,7 @@ test('static hygiene, 4-level import isolation, 0 middle-dot, 0 smooth primitive
   const allowedExternalSpecs = new Set([
     '../../../../registry/PolymorphicBaseClasses.js',
     '../../../../contracts/validators.js',
+    '../../../../core/VoxelCraftKernel.js',
   ]);
   const forbiddenWordRe = /\b(?:sphere|cylinder|cone|torus|capsule|ring|circle|mithril|githyanki)\b/i;
   const forbiddenZhRe = /吉斯洋基|吉普赛|迷宫饭|微体素模型/;
@@ -236,6 +237,8 @@ test('all 28 vehicles enforce >= 12 exposed colors, 6-BFS 0 floating voxels, gro
 
     const scope = new ResourceScope(`scope_${entry.id}`);
     const handle = entry.buildVisual({ scope });
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(handle.object3D.userData.hasBakedAO, true);
     const stats = handle.object3D.userData.voxelStats;
 
     assert.equal(stats.prunedFloatingVoxels, 0, `${entry.id} had pre-prune floating voxels`);

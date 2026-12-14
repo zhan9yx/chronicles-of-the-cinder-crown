@@ -1,11 +1,14 @@
 /**
  * @file src/content/packs/maritime/carriages_ships_and_airships/skyAirshipsSculptors.js
  * Group 3 (8 Small Magitech Airships, Hot-Air Aerostats & Cloud-Berth Flyers)
- * for Round C11 `pack_c11_carriages_ships_and_airships`.
+ * for Round C11 + Resculpt Wave R2-08 `pack_c11_carriages_ships_and_airships`.
  *
- * Every airship/aerostat/glider/hoist rests on a grounded timber mooring cradle,
- * sandbag ballast anchor, launch rail, or stone cloud-berth pedestal at y = 0,
- * guaranteeing bounds.min.y === 0, 6-BFS 0 floating voxels, and >= 13 exposed colors.
+ * V2 craft highlights:
+ * - Faceted spindle dirigible gasbags wrapped with raised brass rib hoops
+ *   (`stampSpindleEnvelopeZ`), `sculptThinMembrane` 2-voxel-thin tail stabilizer fins,
+ *   4-blade brass propellers, rope-rigged rattan gondolas, and glowing magitech furnace cores.
+ * - Grounded on mooring cradles, sandbag ballast pads, launch rails, or stone cloud pedestals
+ *   at y = 0 (`bounds.min.y === 0`, 0 pre-prune floating voxels, >= 13 distinct RGB colors).
  */
 
 import { VehicleVoxelVolume } from './vehicleVoxelEngine.js';
@@ -28,135 +31,241 @@ export function sculptSkyAirshipOrAerostat(spec) {
   const arch = spec.sculptArchetype;
 
   if (arch === 'twinprop_magitech_dirigible') {
-    // Grounded timber mooring cradle & sandbags (y = 0..2) + copper-bound gondola + twin outrigger propellers + faceted gasbag
-    vol.box(3, 0, 6, maxX - 3, 1, maxZ - 6, [p.cradleWood, p.woodDark], 1, 1);
-    vol.box(2, 1, 7, 3, 2, 10, p.sandbagHex, 1, 2);
-    vol.box(maxX - 3, 1, maxZ - 10, maxX - 2, 2, maxZ - 7, p.sandbagHex, 1, 3);
-    // Gondola hull & glazed pilot nose
-    vol.box(cx - 2, 2, 7, cx + 2, 6, maxZ - 7, [p.woodMid, p.woodWarm], 1, 4);
-    vol.box(cx - 2, 4, maxZ - 8, cx + 2, 6, maxZ - 7, p.glassCyan, 2, 5);
-    // Twin brass outrigger struts + twin-blade brass propellers + veinsilver glow cores
-    vol.box(1, 4, cz - 1, maxX - 1, 5, cz + 1, p.metalAccent, 2, 6);
-    vol.box(1, 2, cz - 1, 2, 7, cz - 1, p.metalDark, 2, 7);
-    vol.box(maxX - 2, 2, cz - 1, maxX - 1, 7, cz - 1, p.metalDark, 2, 8);
-    vol.set(1, 4, cz, p.glowCore, maxChan);
-    vol.set(maxX - 2, 4, cz, p.glowCore, maxChan);
-    // Suspension rigging struts connecting gondola 6-way up to multi-faceted gasbag envelope
-    for (const sz of [9, cz, maxZ - 9]) {
-      vol.box(cx - 2, 6, sz, cx - 1, 10, sz, p.ropeHemp, 1, sz);
-      vol.box(cx + 1, 6, sz, cx + 2, 10, sz, p.ropeHemp, 1, sz + 1);
+    vol.box(cx - 5, 0, 8, cx + 5, 1, maxZ - 8, p.cradleWood, 1);
+    vol.box(cx - 5, 1, 8, cx + 5, 2, 12, p.woodDark, 1);
+    vol.box(cx - 7, 1, 10, cx - 5, 3, 14, p.sandbagHex, 1);
+    vol.box(cx + 5, 1, maxZ - 14, cx + 7, 3, maxZ - 10, p.sandbagHex, 1);
+
+    vol.box(cx - 3, 2, 9, cx + 3, 8, maxZ - 9, p.woodMid, 1);
+    vol.box(cx - 3, 2, 9, cx + 3, 3, maxZ - 9, p.woodWarm, 1);
+    vol.box(cx - 3, 5, maxZ - 10, cx + 3, 8, maxZ - 8, p.glassCyan, 2);
+    vol.box(cx - 1, 8, cz - 1, cx + 1, 9, cz + 1, p.glowCore, maxChan);
+
+    vol.box(2, 5, cz - 1, maxX - 2, 6, cz + 1, p.metalAccent, 2);
+    vol.box(1, 2, cz - 1, 2, 9, cz - 1, p.metalDark, 2);
+    vol.box(1, 5, cz - 3, 2, 6, cz + 2, p.metalDark, 2);
+    vol.box(maxX - 2, 2, cz - 1, maxX - 1, 9, cz - 1, p.metalDark, 2);
+    vol.box(maxX - 2, 5, cz - 3, maxX - 1, 6, cz + 2, p.metalDark, 2);
+    vol.set(1, 5, cz, p.glowCore, maxChan);
+    vol.set(maxX - 1, 5, cz, p.glowCore, maxChan);
+
+    for (const sz of [12, cz, maxZ - 12]) {
+      vol.box(cx - 2, 8, sz, cx - 2, 14, sz, p.ropeHemp, 1);
+      vol.box(cx + 2, 8, sz, cx + 2, 14, sz, p.ropeHemp, 1);
     }
-    vol.stampOctagonalEnvelopeZ(14, 2, maxZ - 2, 5, 4, [p.envA, p.envB, p.envC], 1, 20);
-    // Tail rudder & elevator fins
-    vol.box(cx, 12, 1, cx, 18, 4, p.bannerHex, 1, 21);
-    vol.box(cx - 5, 14, 2, cx + 5, 14, 4, p.trimA, 1, 22);
+
+    const envCenterY = 19;
+    vol.stampSpindleEnvelopeZ(
+      envCenterY,
+      3,
+      maxZ - 3,
+      6,
+      5,
+      [p.envA, p.envB, p.envC],
+      p.trimA,
+      9
+    );
+
+    vol.grid.sculptThinMembrane(
+      { x: cx, y: envCenterY + 1, z: 9 },
+      { x: cx, y: Math.min(vol.sy - 2, envCenterY + 7), z: 3 },
+      { x: cx, y: envCenterY - 3, z: 2 },
+      { color: p.bannerHex, edgeColor: p.trimA, matKey: 1, thickness: 2, steps: 14 }
+    );
+    vol.box(cx - 7, envCenterY, 3, cx + 7, envCenterY, 6, p.trimA, 1);
+    vol.primitiveStamps += 2;
     return vol;
   }
 
   if (arch === 'hot_air_aerostat') {
-    // Grounded ballast pad + woven rattan gondola basket + 4 corner sandbags + brass burner + multi-faceted envelope
-    vol.box(cx - 4, 0, cz - 4, cx + 4, 1, cz + 4, [p.cradleWood, p.sandbagHex], 1, 1);
-    vol.box(cx - 3, 1, cz - 3, cx + 3, 5, cz + 3, [p.woodMid, p.woodWarm], 1, 2);
-    vol.clearBox(cx - 2, 2, cz - 2, cx + 2, 5, cz + 2);
-    // Brass instruments on basket rim + 4 corner suspension uprights + central burner flame
-    vol.box(cx + 3, 3, cz - 1, cx + 4, 4, cz + 1, p.metalAccent, 2, 3);
+    const isCompact = spec.category === 'prop';
+    const bHalf = isCompact ? 2 : 4;
+    vol.box(cx - bHalf - 1, 0, cz - bHalf - 1, cx + bHalf + 1, 1, cz + bHalf + 1, p.cradleWood, 1);
+    vol.box(cx - bHalf, 2, cz - bHalf, cx + bHalf, 5, cz + bHalf, p.woodMid, 1);
+    vol.box(cx - bHalf, 5, cz - bHalf, cx + bHalf, 5, cz + bHalf, p.woodWarm, 1);
+    if (!isCompact) {
+      vol.clearBox(cx - bHalf + 1, 3, cz - bHalf + 1, cx + bHalf - 1, 5, cz + bHalf - 1);
+    }
+
+    vol.box(cx - bHalf - 1, 2, cz - bHalf, cx - bHalf - 1, 3, cz - bHalf + 1, p.sandbagHex, 1);
+    vol.box(cx + bHalf + 1, 2, cz + bHalf - 1, cx + bHalf + 1, 3, cz + bHalf, p.sandbagHex, 1);
+    vol.box(cx + bHalf, 4, cz - 1, cx + bHalf + 1, 4, cz + 1, p.metalAccent, 2);
+
+    const neckY = isCompact ? 9 : 12;
     for (const [ox, oz] of [
-      [-3, -3],
-      [3, -3],
-      [-3, 3],
-      [3, 3],
+      [-bHalf, -bHalf],
+      [bHalf, -bHalf],
+      [-bHalf, bHalf],
+      [bHalf, bHalf],
     ]) {
-      vol.box(cx + ox, 5, cz + oz, cx + ox, 9, cz + oz, p.metalDark, 2, 4);
+      vol.box(cx + ox, 6, cz + oz, cx + ox, neckY, cz + oz, p.metalDark, 2);
     }
-    vol.box(cx - 3, 8, cz - 3, cx + 3, 8, cz + 3, p.ropeHemp, 1, 5);
-    vol.box(cx - 1, 5, cz - 1, cx + 1, 6, cz + 1, p.metalAccent, 2, 6);
-    vol.box(cx, 6, cz, cx + 1, 7, cz + 1, p.glowCore, maxChan, 7);
-    vol.set(cx - 3, 3, cz + 3, p.sandbagHex, 1);
-    // Stepped octagonal striped silk aerostat canopy
-    const tiers = [
-      [9, 10, 3],
-      [11, 13, 5],
-      [14, 17, 6],
-      [18, 19, 5],
-      [20, 21, 3],
-    ];
-    for (const [y0, y1, r] of tiers) {
-      vol.box(cx - r, y0, cz - r, cx + r, y1, cz + r, [p.envA, p.envB, p.envC, p.trimA], 1, y0);
+    vol.box(cx - bHalf, neckY - 1, cz - bHalf, cx + bHalf, neckY, cz + bHalf, p.ropeHemp, 1);
+    // Cross-frame connected directly to load hoop & burner flame core
+    vol.box(cx - 1, neckY - 3, cz - 1, cx + 1, neckY - 2, cz + 1, p.metalAccent, 2);
+    vol.box(cx, neckY - 4, cz, cx + 1, neckY - 1, cz + 1, p.glowCore, maxChan);
+
+    const topY = vol.sy - 3;
+    const maxR = isCompact ? 5 : 8;
+    const spanH = Math.max(6, topY - neckY);
+    const bands = [p.envA, p.envB, p.envC, p.trimA];
+    vol.primitiveStamps += 1;
+
+    for (let vy = neckY; vy <= topY; vy += 1) {
+      const yq = neckY + Math.floor((vy - neckY) / 3) * 3;
+      const t = (yq - neckY) / spanH;
+      const profile =
+        t < 0.62
+          ? 0.45 + 0.55 * Math.sin((t / 0.62) * Math.PI * 0.5)
+          : Math.max(0.32, Math.cos(((t - 0.62) / 0.38) * Math.PI * 0.42));
+      const r = Math.max(2, Math.round(maxR * profile));
+      const cut = Math.floor(r * 1.44);
+      const isHoop = (vy - neckY) % 6 === 0;
+      const bandCol = bands[(((vy - neckY) / 3) | 0) % bands.length];
+
+      for (let dz = -r; dz <= r; dz += 1) {
+        for (let dx = -r; dx <= r; dx += 1) {
+          const manhattan = Math.abs(dx) + Math.abs(dz);
+          if (manhattan > cut) continue;
+          const isOuter = Math.max(Math.abs(dx), Math.abs(dz)) === r || manhattan === cut;
+          const col = isHoop && isOuter ? p.ropeHemp : bandCol;
+          vol.set(cx + dx, vy, cz + dz, col, 1);
+        }
+      }
     }
-    vol.box(cx - 1, 22, cz - 1, cx + 1, 22, cz + 1, p.bannerHex, 1, 30);
+    vol.box(cx - 1, topY + 1, cz - 1, cx + 1, topY + 1, cz + 1, p.metalAccent, 2);
+    vol.box(cx, topY + 1, cz - 2, cx, topY + 2, cz, p.bannerHex, 1);
     return vol;
   }
 
   if (arch === 'winged_glider_and_biplane') {
-    // Grounded timber launch rail / landing skids (y = 0..2) + lightweight fuselage + swept/biplane wings + nose prop
-    vol.box(cx - 3, 0, 4, cx + 3, 1, maxZ - 4, [p.cradleWood, p.metalDark], 1, 1);
-    vol.box(cx - 2, 1, 6, cx - 2, 3, maxZ - 6, p.woodDark, 1, 2);
-    vol.box(cx + 2, 1, 6, cx + 2, 3, maxZ - 6, p.woodDark, 1, 3);
-    // Fuselage boat body + windscreen + tail rudder
-    vol.box(cx - 2, 3, 3, cx + 2, 6, maxZ - 3, [p.woodMid, p.woodWarm], 1, 4);
-    vol.box(cx - 1, 6, cz + 1, cx + 1, 7, cz + 3, p.glassCyan, 2, 5);
-    vol.box(cx, 6, 2, cx, 10, 5, [p.bannerHex, p.trimA], 1, 6);
-    // Lower bamboo-and-canvas wing + interplane struts + optional upper biplane wing
-    vol.box(1, 4, cz - 3, maxX - 1, 5, cz + 2, [p.envA, p.envB], 1, 7);
-    if (spec.isBiplane) {
-      for (const sx of [3, cx - 2, cx + 2, maxX - 3]) {
-        vol.box(sx, 5, cz - 2, sx, 9, cz + 1, p.woodDark, 1, sx);
-      }
-      vol.box(1, 9, cz - 3, maxX - 1, 10, cz + 2, [p.envA, p.envC], 1, 8);
-    } else {
-      vol.box(3, 5, cz - 2, maxX - 3, 6, cz, p.envC, 1, 8);
+    vol.box(cx - 5, 0, 8, cx + 5, 2, maxZ - 8, [p.cradleWood, p.metalDark], 1);
+    vol.box(cx - 4, 2, 11, cx - 3, 6, maxZ - 11, p.woodDark, 1);
+    vol.box(cx + 3, 2, 11, cx + 4, 6, maxZ - 11, p.woodDark, 1);
+
+    vol.box(cx - 4, 6, 8, cx + 4, 12, maxZ - 6, [p.woodMid, p.woodWarm], 1);
+    vol.clearBox(cx - 2, 8, cz - 4, cx + 2, 12, cz + 5);
+    vol.box(cx - 3, 12, cz + 4, cx + 3, 14, cz + 6, p.glassCyan, 2);
+
+    vol.box(2, 8, cz - 6, maxX - 2, 9, cz + 4, [p.envA, p.envB], 1);
+    for (let wx = 4; wx <= maxX - 4; wx += 6) {
+      vol.box(wx, 9, cz - 6, wx, 10, cz + 4, p.woodDark, 1);
     }
-    // Nose brass spinner & twin-blade wooden propeller + wingtip lanterns
-    vol.box(cx - 1, 4, maxZ - 2, cx + 1, 6, maxZ - 1, p.metalAccent, 2, 9);
-    vol.box(cx - 3, 4, maxZ - 1, cx + 3, 5, maxZ - 1, p.sandbagHex, 1, 10);
-    vol.set(1, 5, cz, p.glowCore, maxChan);
-    vol.set(maxX - 1, 5, cz, p.ropeHemp, 1);
+    if (spec.isBiplane) {
+      for (const sx of [6, 14, cx - 4, cx + 4, maxX - 14, maxX - 6]) {
+        vol.box(sx, 9, cz - 4, sx, 19, cz - 3, p.woodDark, 1);
+        vol.box(sx, 9, cz + 2, sx, 19, cz + 3, p.woodDark, 1);
+      }
+      vol.box(2, 19, cz - 6, maxX - 2, 20, cz + 4, [p.envA, p.envC], 1);
+    } else {
+      vol.box(6, 10, cz - 3, maxX - 6, 11, cz + 1, p.envC, 1);
+    }
+
+    vol.grid.sculptThinMembrane(
+      { x: cx, y: 12, z: 15 },
+      { x: cx, y: 22, z: 5 },
+      { x: cx, y: 10, z: 4 },
+      { color: p.bannerHex, edgeColor: p.trimA, matKey: 1, thickness: 2, steps: 20 }
+    );
+    vol.box(cx - 9, 11, 5, cx + 9, 12, 10, p.trimA, 1);
+
+    vol.box(cx - 2, 8, maxZ - 5, cx + 2, 11, maxZ - 3, p.metalAccent, 2);
+    vol.box(cx - 8, 9, maxZ - 2, cx + 8, 10, maxZ - 2, p.sandbagHex, 1);
+    vol.set(2, 10, cz, p.glowCore, maxChan);
+    vol.set(maxX - 2, 10, cz, p.ropeHemp, 1);
+    vol.primitiveStamps += 2;
     return vol;
   }
 
   if (arch === 'clockwork_and_skybarge') {
-    // Stone/iron cloud-berth pedestal (y = 0..2) + ornate hull / riveted brass cabin + levitation fins or coaxial rotor
-    vol.box(3, 0, 5, maxX - 3, 2, maxZ - 5, [p.cradleWood, p.sandbagHex], 1, 1);
-    vol.box(2, 2, 3, maxX - 2, 6, maxZ - 3, [p.woodDark, p.woodMid, p.woodWarm], 1, 2);
-    // Glowing arcane levitation side-crystal wings / brass gear vents
-    vol.box(0, 4, 8, 2, 5, maxZ - 8, [p.metalAccent, p.glassCyan], 2, 3);
-    vol.box(maxX - 2, 4, 8, maxX, 5, maxZ - 8, [p.metalAccent, p.glassCyan], 2, 4);
-    vol.set(0, 5, cz, p.glowCore, maxChan);
-    vol.set(maxX, 5, cz, p.glowCore, maxChan);
-    // Upper pavilion canopy / clockwork rotor mast
-    vol.box(3, 6, 7, maxX - 3, 10, maxZ - 7, [p.envA, p.envB], 1, 5);
-    vol.box(2, 10, 6, maxX - 2, 11, maxZ - 6, [p.envC, p.trimA], 1, 6);
-    vol.box(cx - 1, 11, cz - 1, cx + 1, 14, cz + 1, p.metalDark, 2, 7);
-    vol.box(2, 13, cz, maxX - 2, 14, cz, p.metalAccent, 2, 8);
-    vol.box(cx, 11, 4, cx, 14, 6, p.bannerHex, 1, 9);
-    vol.set(cx, 7, maxZ - 4, p.ropeHemp, 1);
+    vol.box(cx - 6, 0, 7, cx + 6, 1, maxZ - 7, p.cradleWood, 1);
+    vol.box(cx - 5, 1, 9, cx + 5, 2, maxZ - 9, p.sandbagHex, 1);
+
+    for (let vy = 2; vy <= 8; vy += 1) {
+      const flare = 0.6 + ((vy - 2) / 6) * 0.4;
+      vol.stampTaperedHullLayer(
+        vy,
+        3,
+        maxZ - 3,
+        Math.round((cx - 4) * flare),
+        vy <= 4 ? p.woodDark : vy <= 6 ? p.woodMid : p.woodWarm,
+        1,
+        false
+      );
+    }
+
+    vol.grid.sculptThinMembrane(
+      { x: 5, y: 6, z: cz + 7 },
+      { x: 1, y: 7, z: cz - 4 },
+      { x: 5, y: 6, z: cz - 7 },
+      { color: p.glassCyan, edgeColor: p.metalAccent, matKey: 2, thickness: 2, steps: 14 }
+    );
+    vol.grid.sculptThinMembrane(
+      { x: maxX - 5, y: 6, z: cz + 7 },
+      { x: maxX - 1, y: 7, z: cz - 4 },
+      { x: maxX - 5, y: 6, z: cz - 7 },
+      { color: p.glassCyan, edgeColor: p.metalAccent, matKey: 2, thickness: 2, steps: 14 }
+    );
+    vol.set(1, 7, cz - 2, p.glowCore, maxChan);
+    vol.set(maxX - 1, 7, cz - 2, p.glowCore, maxChan);
+
+    vol.box(cx - 5, 9, 10, cx + 5, 14, maxZ - 10, p.envA, 1);
+    vol.stampWindowLatticeX(cx - 5, -1, cz, 10, 7, 4, p.metalAccent, p.envB, 1);
+    vol.stampWindowLatticeX(cx + 5, 1, cz, 10, 7, 4, p.metalAccent, p.envB, 1);
+
+    vol.stampArchedRibCanopy(
+      cx - 6,
+      cx + 6,
+      14,
+      9,
+      maxZ - 9,
+      3,
+      p.envC,
+      p.trimA,
+      p.metalAccent,
+      6
+    );
+    vol.box(cx - 1, 17, cz - 1, cx + 1, 21, cz + 1, p.metalDark, 2);
+    vol.box(3, 20, cz, maxX - 3, 21, cz, p.metalAccent, 2);
+    vol.box(cx, 15, 5, cx, 19, 8, p.bannerHex, 1);
+    vol.box(cx - 1, 9, maxZ - 7, cx + 1, 10, maxZ - 6, p.ropeHemp, 1);
+    vol.primitiveStamps += 2;
     return vol;
   }
 
-  // 'vertical_shaft_hoist' (`深井垂直吊运舱`)
-  // Heavy iron-shod shock-buffer base grounded on y = 0 + octagonal oak/iron elevator cage + top guide gears
-  vol.box(2, 0, 2, maxX - 2, 2, maxZ - 2, [p.metalDark, p.cradleWood], 2, 1);
-  vol.box(3, 2, 3, maxX - 3, 3, maxZ - 3, [p.woodDark, p.woodMid], 1, 2);
-  // 4 corner iron-strapped oak pillars + protective waist railing + gated front
+  // 'vertical_shaft_hoist' (`垂直吊运舱`, category: 'prop', <= 3200v)
+  vol.box(3, 0, 3, maxX - 3, 2, maxZ - 3, p.metalDark, 2);
+  vol.box(3, 0, 3, maxX - 3, 0, 6, p.cradleWood, 2);
+  vol.box(4, 2, 4, maxX - 4, 3, maxZ - 4, p.woodDark, 1);
+  vol.box(5, 3, 5, maxX - 5, 3, maxZ - 5, p.woodMid, 1);
+
+  const roofY = 22;
   for (const [px, pz] of [
-    [3, 3],
-    [maxX - 4, 3],
-    [3, maxZ - 4],
-    [maxX - 4, maxZ - 4],
+    [4, 4],
+    [maxX - 5, 4],
+    [4, maxZ - 5],
+    [maxX - 5, maxZ - 5],
   ]) {
-    vol.box(px, 3, pz, px + 1, 13, pz + 1, [p.woodWarm, p.metalDark], 1, 3);
+    vol.box(px, 4, pz, px + 1, roofY, pz + 1, p.woodWarm, 1);
   }
-  vol.box(3, 3, 3, maxX - 3, 7, 4, [p.envA, p.envB], 1, 4);
-  vol.box(3, 3, 3, 4, 7, maxZ - 3, [p.envA, p.woodWarm], 1, 5);
-  vol.box(maxX - 4, 3, 3, maxX - 3, 7, maxZ - 3, [p.envB, p.woodWarm], 1, 6);
-  vol.box(5, 3, maxZ - 4, maxX - 5, 8, maxZ - 3, p.metalAccent, 2, 7);
-  // Roof header beam + dual guide-gear assembly + miner signal lantern & cargo crate inside
-  vol.box(2, 13, 2, maxX - 2, 14, maxZ - 2, [p.woodDark, p.envC], 1, 8);
-  vol.box(cx - 3, 14, cz - 2, cx + 3, 17, cz + 2, [p.metalDark, p.metalAccent], 2, 9);
-  vol.box(5, 3, 5, 8, 6, 8, [p.sandbagHex, p.trimA], 1, 10);
-  vol.box(3, 9, maxZ - 3, 4, 11, maxZ - 2, p.glowCore, maxChan, 11);
-  vol.set(cx, 17, cz, p.bannerHex, 1);
-  vol.set(maxX - 5, 4, 6, p.ropeHemp, 1);
+  vol.box(4, 4, 4, maxX - 4, 10, 5, p.envA, 1);
+  vol.box(4, 4, 4, 5, 10, maxZ - 4, p.envB, 1);
+  vol.box(maxX - 5, 4, 4, maxX - 4, 10, maxZ - 4, p.envB, 1);
+  for (let gx = 8; gx <= maxX - 8; gx += 4) {
+    vol.box(gx, 4, maxZ - 5, gx, 13, maxZ - 4, p.metalAccent, 2);
+  }
+  vol.box(6, 12, maxZ - 5, maxX - 6, 13, maxZ - 4, p.metalAccent, 2);
+
+  vol.box(7, 4, 7, 11, 8, 11, p.sandbagHex, 1);
+  vol.box(7, 8, 7, 11, 8, 11, p.trimA, 1);
+  vol.box(maxX - 10, 4, 8, maxX - 7, 6, 11, p.ropeHemp, 1);
+  vol.stampHangingLantern(4, 17, maxZ - 3, p.metalDark, p.glowCore, maxChan, 0, -1);
+
+  vol.box(3, roofY, 3, maxX - 3, roofY + 1, maxZ - 3, p.envC, 1);
+  vol.box(cx - 4, roofY + 2, cz - 2, cx + 4, roofY + 6, cz + 2, p.metalDark, 2);
+  vol.box(cx - 4, roofY + 4, cz - 2, cx + 4, roofY + 5, cz + 2, p.metalAccent, 2);
+  vol.box(cx - 1, roofY + 6, cz - 1, cx + 1, roofY + 8, cz + 1, p.bannerHex, 1);
+  vol.box(cx - 2, roofY + 3, cz + 2, cx + 2, roofY + 4, cz + 3, p.glassCyan, 2);
   return vol;
 }
 
@@ -181,9 +290,9 @@ export const SKY_AIRSHIPS_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_twinprop_magitech_airship',
     biomeTags: ['cloud_dock', 'highland_observatory'],
     cultureTags: ['neutral_clockwork_relic_expedition', 'commonwealth_copperanvil'],
-    voxelSizeMeters: 0.25,
-    grid: { sx: 18, sy: 20, sz: 32 },
-    declaredPrimitives: 46,
+    voxelSizeMeters: 0.034,
+    grid: { sx: 26, sy: 28, sz: 42 },
+    declaredPrimitives: 140,
     declaredVertices: 5800,
     tags: ['c11', 'vehicle', 'airship', 'magitech', 'twin_propeller'],
     palette: {
@@ -219,10 +328,10 @@ export const SKY_AIRSHIPS_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_tricolor_silk_aerostat',
     biomeTags: ['festival_meadow', 'cloud_dock'],
     cultureTags: ['kingdom_morningstar', 'neutral_clockwork_relic_expedition'],
-    voxelSizeMeters: 0.25,
-    grid: { sx: 16, sy: 24, sz: 16 },
-    declaredPrimitives: 36,
-    declaredVertices: 4600,
+    voxelSizeMeters: 0.034,
+    grid: { sx: 22, sy: 36, sz: 22 },
+    declaredPrimitives: 120,
+    declaredVertices: 5600,
     tags: ['c11', 'vehicle', 'aerostat', 'hot_air_balloon', 'sky_travel'],
     palette: {
       cradleWood: 0x5c3a21,
@@ -256,10 +365,10 @@ export const SKY_AIRSHIPS_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_bamboowing_cliff_glider',
     biomeTags: ['canyon_cliff', 'wind_ridge'],
     cultureTags: ['concord_emerald_bough', 'neutral_steppe_nomad_khanate'],
-    voxelSizeMeters: 0.22,
-    grid: { sx: 24, sy: 12, sz: 22 },
-    declaredPrimitives: 32,
-    declaredVertices: 3800,
+    voxelSizeMeters: 0.034,
+    grid: { sx: 54, sy: 28, sz: 50 },
+    declaredPrimitives: 110,
+    declaredVertices: 5200,
     tags: ['c11', 'vehicle', 'sail_glider', 'canyon_flyer', 'wind_craft'],
     palette: {
       cradleWood: 0x4a3222,
@@ -299,10 +408,10 @@ export const SKY_AIRSHIPS_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_brass_rotor_scoutcraft',
     biomeTags: ['forge_citadel', 'cloud_dock'],
     cultureTags: ['commonwealth_copperanvil', 'neutral_clockwork_relic_expedition'],
-    voxelSizeMeters: 0.22,
-    grid: { sx: 18, sy: 16, sz: 26 },
-    declaredPrimitives: 34,
-    declaredVertices: 4400,
+    voxelSizeMeters: 0.034,
+    grid: { sx: 28, sy: 24, sz: 42 },
+    declaredPrimitives: 130,
+    declaredVertices: 5600,
     tags: ['c11', 'vehicle', 'airship', 'clockwork_rotor', 'scout_craft'],
     palette: {
       cradleWood: 0x334155,
@@ -338,10 +447,10 @@ export const SKY_AIRSHIPS_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_balsa_biplane_flyer',
     biomeTags: ['forest_lookout', 'highland_airfield'],
     cultureTags: ['concord_emerald_bough', 'kingdom_morningstar'],
-    voxelSizeMeters: 0.22,
-    grid: { sx: 24, sy: 14, sz: 24 },
-    declaredPrimitives: 38,
-    declaredVertices: 4500,
+    voxelSizeMeters: 0.034,
+    grid: { sx: 54, sy: 30, sz: 54 },
+    declaredPrimitives: 120,
+    declaredVertices: 5600,
     tags: ['c11', 'vehicle', 'biplane', 'forest_patrol', 'sky_travel'],
     palette: {
       cradleWood: 0x443224,
@@ -376,10 +485,10 @@ export const SKY_AIRSHIPS_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_silver_sounding_aerostat',
     biomeTags: ['astral_observatory', 'alpine_peak'],
     cultureTags: ['neutral_astral_monastic_order', 'neutral_clockwork_relic_expedition'],
-    voxelSizeMeters: 0.16,
-    grid: { sx: 14, sy: 24, sz: 14 },
-    declaredPrimitives: 34,
-    declaredVertices: 2800,
+    voxelSizeMeters: 0.03,
+    grid: { sx: 16, sy: 26, sz: 16 },
+    declaredPrimitives: 56,
+    declaredVertices: 3150,
     tags: ['c11', 'vehicle', 'aerostat', 'weather_sounding', 'observatory'],
     palette: {
       cradleWood: 0x334155,
@@ -417,10 +526,10 @@ export const SKY_AIRSHIPS_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_platinum_crystal_skybarge',
     biomeTags: ['cloud_dock', 'royal_citadel'],
     cultureTags: ['kingdom_morningstar', 'neutral_astral_monastic_order'],
-    voxelSizeMeters: 0.25,
-    grid: { sx: 20, sy: 16, sz: 32 },
-    declaredPrimitives: 36,
-    declaredVertices: 4800,
+    voxelSizeMeters: 0.034,
+    grid: { sx: 28, sy: 24, sz: 44 },
+    declaredPrimitives: 130,
+    declaredVertices: 5800,
     tags: ['c11', 'vehicle', 'airship', 'royal_skybarge', 'ceremonial'],
     palette: {
       cradleWood: 0x94a3b8,
@@ -455,10 +564,10 @@ export const SKY_AIRSHIPS_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_ironbound_shaft_elevator',
     biomeTags: ['deepforge_shaft', 'cliff_lift'],
     cultureTags: ['commonwealth_copperanvil', 'marches_ironthorn'],
-    voxelSizeMeters: 0.16,
-    grid: { sx: 14, sy: 19, sz: 14 },
-    declaredPrimitives: 32,
-    declaredVertices: 2800,
+    voxelSizeMeters: 0.03,
+    grid: { sx: 22, sy: 32, sz: 22 },
+    declaredPrimitives: 56,
+    declaredVertices: 3150,
     tags: ['c11', 'vehicle', 'vertical_hoist', 'mine_elevator', 'transit'],
     palette: {
       cradleWood: 0x3f2d21,

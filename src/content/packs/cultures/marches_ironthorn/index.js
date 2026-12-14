@@ -1,20 +1,20 @@
 /**
  * @file src/content/packs/cultures/marches_ironthorn/index.js
- * Track C Subagent C3-04 Cultural Expansion Asset Pack:
+ * Track C Subagent C3-04 Cultural Expansion Asset Pack (Resculpt Wave R2 V2 Upgrade):
  * `pack_c3_culture_marches_ironthorn` (Marches of Ironthorn & Frostspine - 铁荆与霜脊北境军政领)
  *
- * 12 Multi-Category Cultural Micro-Voxel Assets:
- *   1-2. Buildings (ArchitecturalMassingAndDecayBase, bounds.min.y = -2.5, door >= 1.35m, 0 floating voxels)
- *   3-4. Furnishings (PlaceableInteriorFurnishingBase, 3x2 feast table w/ 4 seats + 2x3 wolf-pelt bunk)
- *   5-6. Garments (IsekaiRelicAndGuildArtifactBase, shellLayer 3 frostwolf greatcoat + brigandine greaves)
- *   7-8. Weapon & Instrument (IsekaiRelicAndGuildArtifactBase, bearded halberd + antler tagelharpa w/ unit-quat attachmentProfile)
- *   9-10. Dishes & Tableware (MonsterCulinaryIngredientAndDishBase, 1 draw call venison cauldron + rye firewater horn cup)
- *   11. A-Rank Relic (IsekaiRelicAndGuildArtifactBase, Lord-Marshal black-iron tally seal)
- *   12. Companion Mastiff (TameablePetArchetypeBase, 北境巡防獒犬, 0 raw numeric affinity leak)
+ * 12 Multi-Category V2 Sculpted Micro-Voxel Assets (26-neighbor Baked Vertex AO):
+ *   1-2. Buildings (`BUILDING_VOXEL_M = 0.10m`, `bounds.min.y = -2.5`, `doorClearWidthM = 1.68m`,
+ *        `sculptPitchedGableRoof`, `sculptRecessedWindow`, 10-layer 4-side relief, 0 random noise)
+ *   3-4. Furnishings (`0.032–0.038m`, mortised stretchers, knee braces, drawer pulls & tabletop micro-props)
+ *   5-6. Garments (`0.024m`, `sculptThinMembrane` 1-voxel coat skirts/tassets + layered wolf-fur mantle)
+ *   7-8. Weapon & Instrument (`0.016–0.018m`, `sculptTaperedBlade` halberd + branching antler tagelharpa)
+ *   9-10. Dishes & Tableware (`0.015–0.016m`, 1 DrawCall hollow iron cauldron & curved oxhorn firewater cup)
+ *   11. A-Rank Relic (`0.016m`, molded velvet pedestal + split black-iron wolf-bastion tally seal)
+ *   12. Companion Mastiff (`0.044m`, arched neck, pricked/folded ears, two-tone eyes, flexed knee/hock joints)
  */
 
 import {
-  ArchitecturalBuildingBase,
   ArchitecturalMassingAndDecayBase,
   IsekaiRelicAndGuildArtifactBase,
   MonsterCulinaryIngredientAndDishBase,
@@ -24,9 +24,9 @@ import {
 } from '../../../../registry/PolymorphicBaseClasses.js';
 import {
   IronthornVoxelGrid,
-  greedyMeshIronthornGrid,
-  hashIronthornCell,
-  sweepFloatingVoxels6BFS,
+  buildIronthornCraftHandle,
+  lerpColorHex,
+  shadeColorHex,
 } from './voxelMesher.js';
 import {
   IRONTHORN_ARCHITECTURE_PALETTE,
@@ -44,9 +44,9 @@ import {
 
 const PACK_ID = 'pack_c3_culture_marches_ironthorn';
 const PACK_DOMAIN = 'cultures';
-const BUILDING_VOXEL_M = 0.22;
-const BUILDING_PLINTH_TOP_VY = 11;
-const WALL_COLLIDER_THICK_M = 0.44;
+const BUILDING_VOXEL_M = 0.1;
+const BUILDING_PLINTH_TOP_VY = 25; // 25 * 0.10m = 2.50m submerged foundation skirt
+const WALL_COLLIDER_THICK_M = 0.36;
 
 const BUILDING_SHARED_MATERIALS = Object.freeze([
   'voxel_masonry_matte_shared',
@@ -135,68 +135,18 @@ function makeIconRecipe(assetId, outputSizePx = 128) {
   });
 }
 
-function wrapVisualHandle(assetId, category, vol, voxelSizeMeters, origin, bounds, materialKeys, extraMeta, ctx) {
-  const prunedFloatingVoxels = sweepFloatingVoxels6BFS(vol, true);
-  vol.syncMaterialClearMask();
-  const remainingFloating = sweepFloatingVoxels6BFS(vol, false);
-  const solidVoxelCount = vol.countSolidVoxels();
-
-  const meshData = greedyMeshIronthornGrid(vol, {
+function wrapVisualHandle(assetId, category, vol, voxelSizeMeters, yOffsetMeters, bounds, materialKeys, extraMeta, ctx) {
+  return buildIronthornCraftHandle(assetId, category, vol, {
     voxelSizeMeters,
-    origin,
-    materialKeys,
+    yOffsetMeters,
+    declaredBounds: bounds,
+    extraMeta,
+    ctx,
   });
-
-  let disposed = false;
-  const object3D = {
-    name: assetId,
-    assetId,
-    category,
-    domain: PACK_DOMAIN,
-    polityId: IRONTHORN_POLITY_ID,
-    ...extraMeta,
-    position: { x: 0, y: 0, z: 0 },
-    bounds,
-    voxelStats: {
-      gridDimensions: { sx: vol.sx, sy: vol.sy, sz: vol.sz },
-      voxelSizeMeters,
-      solidVoxelCount,
-      prunedFloatingVoxels,
-      floatingVoxelCount: remainingFloating,
-      zeroFloatingVoxelsVerified: remainingFloating === 0,
-    },
-    mesh: meshData,
-    sharedMaterialKeys: [...materialKeys],
-    dispose() {
-      if (disposed) return;
-      disposed = true;
-      meshData.subMeshes.length = 0;
-    },
-    get disposed() {
-      return disposed;
-    },
-  };
-
-  const handle = {
-    assetId,
-    object3D,
-    dispose() {
-      object3D.dispose();
-    },
-  };
-
-  if (ctx && ctx.scope && typeof ctx.scope.trackDisposable === 'function') {
-    ctx.scope.trackDisposable(handle, {
-      id: `visual_${assetId}`,
-      category: 'mesh',
-    });
-  }
-
-  return handle;
 }
 
 /* ============================================================================
- * 1-2. Cultural Buildings (ArchitecturalMassingAndDecayBase)
+ * 1-2. Cultural Buildings (ArchitecturalMassingAndDecayBase, 0.10m V2 Sculpted)
  * ========================================================================== */
 
 function createIronthornPolityInstance(useSmokedLarchWalls = false) {
@@ -417,8 +367,8 @@ function buildBuildingSpatialLayout(spec, idx) {
       domainId: 0,
       floorId: 1,
       ownerId: 1,
-      bottomY: 2.98,
-      topY: 3.2,
+      bottomY: 2.6,
+      topY: 2.8,
       normalX: 0,
       normalY: 1,
       normalZ: 0,
@@ -427,9 +377,9 @@ function buildBuildingSpatialLayout(spec, idx) {
     }));
   }
 
-  const signX = round2(entrance.doorX - halfGap - 0.55);
+  const signX = round2(entrance.doorX - halfGap - 0.52);
   const signZ = round2(entrance.doorZ + 0.36);
-  const counterX = round2((fVol.localMinX + fVol.localMaxX) * 0.5 + 0.6);
+  const counterX = round2((fVol.localMinX + fVol.localMaxX) * 0.5 + 0.55);
   const counterZ = round2((fVol.localMinZ + fVol.localMaxZ) * 0.5);
 
   const interactionSockets = Object.freeze([
@@ -476,54 +426,65 @@ function buildBuildingSpatialLayout(spec, idx) {
   };
 }
 
-function reinforceSteppedRoof6Connected(vol, subSpec, palette, roofStyle) {
-  const { x0, x1, z0, z1, roofBaseVy, ridgeAlongZ } = subSpec;
-  const overhang = Math.max(1, Math.round((roofStyle.overhangM ?? 0.48) / BUILDING_VOXEL_M));
+/**
+ * Stamps a zero-noise architectural hollow shell with battered foundation skirt (`vy = 0..plinthTop`),
+ * coursed ashlar/log banding, corner quoins, mid-wall pilasters, and timber frieze cornice.
+ */
+function stampCleanIronthornVolumeShell(vol, box, palette, isLogStorehouse, isRuined) {
+  const { x0, x1, z0, z1, plinthTop, wallTop } = box;
+  const C = IRONTHORN_CULTURAL_COLORS;
+  const baseStone = isRuined ? palette.rubbleStone : palette.foundationStone;
+  const trimStone = palette.foundationTrim;
+  const wallA = isRuined ? lerpColorHex(palette.wallPrimary, palette.charredTimber, 0.35) : palette.wallPrimary;
+  const wallB = isRuined ? lerpColorHex(palette.wallSecondary, palette.charredTimber, 0.35) : palette.wallSecondary;
+  const quoinCol = palette.wallQuoin;
+  const frameCol = isRuined ? palette.charredTimber : palette.timberFrame;
 
-  vol.box(x0 - overhang, roofBaseVy, z0 - overhang, x1 + overhang, roofBaseVy, z0, palette.timberFrame, 1);
-  vol.box(x0 - overhang, roofBaseVy, z1, x1 + overhang, roofBaseVy, z1 + overhang, palette.timberFrame, 1);
-  vol.box(x0 - overhang, roofBaseVy, z0, x0, roofBaseVy, z1, palette.timberFrame, 1);
-  vol.box(x1, roofBaseVy, z0, x1 + overhang, roofBaseVy, z1, palette.timberFrame, 1);
+  // 1. Battered submerged foundation skirt (`vy = 0 .. plinthTop`) with stepped batter ledge
+  vol.box(x0 - 1, 0, z0 - 1, x1 + 1, plinthTop - 4, z1 + 1, baseStone, 0);
+  vol.box(x0, plinthTop - 3, z0, x1, plinthTop, z1, trimStone, 0);
+  if (isRuined) {
+    vol.box(x0 - 1, plinthTop - 5, z0 - 1, x1 + 1, plinthTop - 4, z0, palette.mossHex, 0);
+  }
 
-  if (!ridgeAlongZ) {
-    const midZ = (z0 + z1) * 0.5;
-    const halfSpan = (z1 - z0) * 0.5 + overhang;
-    const peakSteps = Math.max(3, Math.round(halfSpan * (roofStyle.pitchRatio ?? 0.82)));
-    let prevA = Math.round(midZ - halfSpan);
-    let prevB = Math.round(midZ + halfSpan);
-    for (let i = 0; i <= peakSteps; i += 1) {
-      const t = i / peakSteps;
-      const curHalf = Math.max(0.5, halfSpan * (1 - t));
-      const vzA = Math.round(midZ - curHalf);
-      const vzB = Math.round(midZ + curHalf);
-      const vy = roofBaseVy + i;
-      vol.box(x0 - overhang, vy, Math.min(prevA, vzA), x1 + overhang, vy, Math.max(prevA, vzA), palette.roofSecondary, 0);
-      vol.box(x0 - overhang, vy, Math.min(prevB, vzB), x1 + overhang, vy, Math.max(prevB, vzB), palette.roofSecondary, 0);
-      if (i === peakSteps) {
-        vol.box(x0 - overhang, vy, Math.min(vzA, vzB), x1 + overhang, vy, Math.max(vzA, vzB), palette.roofRidge, 1);
-      }
-      prevA = vzA;
-      prevB = vzB;
-    }
-  } else {
-    const midX = (x0 + x1) * 0.5;
-    const halfSpan = (x1 - x0) * 0.5 + overhang;
-    const peakSteps = Math.max(3, Math.round(halfSpan * (roofStyle.pitchRatio ?? 0.82)));
-    let prevA = Math.round(midX - halfSpan);
-    let prevB = Math.round(midX + halfSpan);
-    for (let i = 0; i <= peakSteps; i += 1) {
-      const t = i / peakSteps;
-      const curHalf = Math.max(0.5, halfSpan * (1 - t));
-      const vxA = Math.round(midX - curHalf);
-      const vxB = Math.round(midX + curHalf);
-      const vy = roofBaseVy + i;
-      vol.box(Math.min(prevA, vxA), vy, z0 - overhang, Math.max(prevA, vxA), vy, z1 + overhang, palette.roofSecondary, 0);
-      vol.box(Math.min(prevB, vxB), vy, z0 - overhang, Math.max(prevB, vxB), vy, z1 + overhang, palette.roofSecondary, 0);
-      if (i === peakSteps) {
-        vol.box(Math.min(vxA, vxB), vy, z0 - overhang, Math.max(vxA, vxB), vy, z1 + overhang, palette.roofRidge, 1);
-      }
-      prevA = vxA;
-      prevB = vxB;
+  // 2. Clean solid structural wall core (eliminates hidden interior faces & horizontal noise bands!)
+  const yStart = plinthTop + 1;
+  const matIdx = isLogStorehouse ? 1 : 0;
+  vol.box(x0, yStart, z0, x1, wallTop, z1, wallA, matIdx);
+  // Lower wainscot / log sill band & upper frieze band
+  vol.box(x0, yStart, z0, x1, Math.min(wallTop, yStart + 3), z1, wallB, matIdx);
+  if (wallTop - yStart >= 14) {
+    vol.box(x0, wallTop - 3, z0, x1, wallTop - 1, z1, wallB, matIdx);
+  }
+
+  // 3. Projecting corner piers / quoins with stepped stone blocks
+  const qCol = isLogStorehouse ? frameCol : quoinCol;
+  const qMat = isLogStorehouse ? 1 : 0;
+  for (const [cx, cz] of [[x0, z0], [x1 - 1, z0], [x0, z1 - 1], [x1 - 1, z1 - 1]]) {
+    const px0 = cx - (cx === x0 ? 1 : 0);
+    const px1 = cx + (cx !== x0 ? 2 : 1);
+    const pz0 = cz - (cz === z0 ? 1 : 0);
+    const pz1 = cz + (cz !== z0 ? 2 : 1);
+    vol.box(px0, yStart, pz0, px1, wallTop, pz1, qCol, qMat);
+  }
+
+  // 4. Mid-wall structural pilasters & iron tie-plates on all 4 sides
+  const midX = (x0 + x1) >> 1;
+  const midZ = (z0 + z1) >> 1;
+  vol.box(midX - 1, plinthTop - 2, z0 - 1, midX + 1, wallTop, z0, quoinCol, 0);
+  vol.box(x0 - 1, plinthTop - 2, midZ - 1, x0, wallTop, midZ + 1, quoinCol, 0);
+  vol.box(x1, plinthTop - 2, midZ - 1, x1 + 1, wallTop, midZ + 1, quoinCol, 0);
+
+  // 5. Horizontal iron-bound belt course & top eave wall-plate cornice
+  vol.box(x0 - 1, wallTop, z0 - 1, x1 + 1, wallTop, z1 + 1, frameCol, 1);
+  if (wallTop - yStart >= 24) {
+    const midY = yStart + 24;
+    vol.box(x0 - 1, midY, z0 - 1, x1 + 1, midY + 1, z1 + 1, frameCol, 1);
+    vol.box(x0 + 2, midY, z0 + 2, x1 - 2, midY, z1 - 2, palette.timberPlank, 1);
+    // Iron S-anchor tie-plates at mid-story band
+    for (const ax of [x0 + 4, x1 - 4]) {
+      vol.box(ax, midY, z1 + 1, ax + 1, midY + 1, z1 + 1, C.frostSteelEdge, 1);
+      vol.box(ax, midY, z0 - 1, ax + 1, midY + 1, z0 - 1, C.frostSteelEdge, 1);
     }
   }
 }
@@ -533,164 +494,284 @@ function buildIronthornBuildingVisual(spec, spatialLayout, ctx = {}) {
   const prosperityState = typeof ctx.prosperityState === 'string'
     ? ctx.prosperityState
     : (spec.defaultConditionGrade === 'prosperous_dressed_stone' ? 'prosperous' : 'weathered');
+  const isRuined = prosperityState === 'ruined';
 
   const inst = createIronthornBuildingInstance(spec);
   const polity = createIronthornPolityInstance(spec.useSmokedLarchWalls);
   const palette = polity.resolveMaterialPalette(prosperityState);
+  const C = IRONTHORN_CULTURAL_COLORS;
   const massing = inst.computeMassingSubVolumes(variantSeed);
   const entrance = resolveBuildingEntrance(spec, massing);
   const bbox = massing.boundingBox;
 
-  const padM = 1.32;
+  const padM = 0.8;
   const originX = bbox.minX - padM;
-  const originY = -spec.foundationDepthM;
   const originZ = bbox.minZ - padM;
-
   const spanXM = (bbox.maxX + padM) - originX;
   const spanZM = (bbox.maxZ + padM) - originZ;
-  const spanYM = spec.foundationDepthM + bbox.maxWallHeightM + Math.min(spec.primaryWidthM, spec.primaryDepthM) * 0.56 + 2.4;
+  const spanYM = spec.foundationDepthM + bbox.maxWallHeightM + 3.8;
 
-  const sx = Math.max(24, Math.ceil(spanXM / BUILDING_VOXEL_M) + 2);
-  const sy = Math.max(30, Math.ceil(spanYM / BUILDING_VOXEL_M) + 2);
-  const sz = Math.max(24, Math.ceil(spanZM / BUILDING_VOXEL_M) + 2);
+  const sx = Math.max(48, Math.ceil(spanXM / BUILDING_VOXEL_M) + 2);
+  const sy = Math.max(76, Math.ceil(spanYM / BUILDING_VOXEL_M) + 2);
+  const sz = Math.max(44, Math.ceil(spanZM / BUILDING_VOXEL_M) + 2);
 
-  const vol = new IronthornVoxelGrid(sx, sy, sz);
-  const toVx = (xm) => Math.max(2, Math.min(sx - 3, Math.round((xm - originX) / BUILDING_VOXEL_M)));
-  const toVz = (zm) => Math.max(2, Math.min(sz - 3, Math.round((zm - originZ) / BUILDING_VOXEL_M)));
-  const toVy = (ym) => Math.max(BUILDING_PLINTH_TOP_VY + 1, Math.min(sy - 6, BUILDING_PLINTH_TOP_VY + 1 + Math.round(ym / BUILDING_VOXEL_M)));
+  const vol = new IronthornVoxelGrid(sx, sy, sz, {
+    voxelSizeMeters: BUILDING_VOXEL_M,
+    materialKeys: BUILDING_SHARED_MATERIALS,
+  });
 
-  let primarySubSpec = null;
-  let turretSubSpec = null;
+  const toVx = (xm) => Math.max(4, Math.min(sx - 5, Math.round((xm - originX) / BUILDING_VOXEL_M)));
+  const toVz = (zm) => Math.max(4, Math.min(sz - 5, Math.round((zm - originZ) / BUILDING_VOXEL_M)));
+  const toVy = (ym) => Math.max(BUILDING_PLINTH_TOP_VY + 2, Math.min(sy - 18, BUILDING_PLINTH_TOP_VY + Math.round(ym / BUILDING_VOXEL_M)));
+
+  const glassCol = isRuined ? palette.emberGlow : palette.windowGlow;
+  const shutterCol = spec.useSmokedLarchWalls ? C.blackIron : C.militarySlateWool;
+  const placedBoxes = [];
 
   for (let i = 0; i < massing.subVolumes.length; i += 1) {
     const sv = massing.subVolumes[i];
     const x0 = toVx(sv.localMinX);
-    const x1 = Math.max(x0 + 6, toVx(sv.localMaxX));
+    const x1 = Math.max(x0 + 16, toVx(sv.localMaxX));
     const z0 = toVz(sv.localMinZ);
-    const z1 = Math.max(z0 + 6, toVz(sv.localMaxZ));
-    const wallTopVy = Math.max(BUILDING_PLINTH_TOP_VY + 8, toVy(sv.wallTopLocalY));
-    const ridgeAlongZ = sv.ridgeAxis === 'z';
+    const z1 = Math.max(z0 + 16, toVz(sv.localMaxZ));
+    const wallTop = Math.max(BUILDING_PLINTH_TOP_VY + 26, toVy(sv.wallTopLocalY));
 
-    const subSpec = {
-      x0,
-      x1,
-      z0,
-      z1,
-      plinthTopVy: BUILDING_PLINTH_TOP_VY,
-      roofBaseVy: wallTopVy + 1,
-      ridgeAlongZ,
-      doorSide: '+z',
-      hasDormer: spec.stories > 1 && i === 0,
-      hasChimney: i === 0,
-    };
+    const bInfo = { x0, x1, z0, z1, plinthTop: BUILDING_PLINTH_TOP_VY, wallTop, sv };
+    placedBoxes.push(bInfo);
 
-    if (i === 0) primarySubSpec = subSpec;
-    if (sv.volumeId === 'corner_octagonal_turret') turretSubSpec = subSpec;
-
-    inst.stampFoundationPlinth(vol, subSpec, palette);
-    inst.stampStaggeredMasonryWalls(vol, subSpec, palette, {
-      y0: BUILDING_PLINTH_TOP_VY + 1,
-      y1: wallTopVy,
-      wallThick: 2,
-      usePlaster: false,
-      carveDoor: false,
-    });
-    inst.stampFramingAndPilasters(vol, subSpec, palette, polity, {
-      y0: BUILDING_PLINTH_TOP_VY + 1,
-      y1: wallTopVy,
-    });
-
-    if (spec.stories > 1 && wallTopVy >= BUILDING_PLINTH_TOP_VY + 18) {
-      vol.box(x0 + 1, BUILDING_PLINTH_TOP_VY + 14, z0 + 1, x1 - 1, BUILDING_PLINTH_TOP_VY + 14, z1 - 1, palette.timberPlank, 1);
-    }
+    stampCleanIronthornVolumeShell(vol, bInfo, palette, spec.useSmokedLarchWalls, isRuined);
 
     if (sv.volumeId === 'corner_octagonal_turret' && spec.buildingMotif === 'signal_crenellated_beacon') {
-      // Crenellated black-granite parapet deck & iron signal beacon brazier
-      vol.box(x0, wallTopVy, z0, x1, wallTopVy, z1, palette.foundationStone, 0);
-      for (let vx = x0; vx <= x1; vx += 2) {
-        vol.set(vx, wallTopVy + 1, z0, palette.wallQuoin, 0);
-        vol.set(vx, wallTopVy + 1, z1, palette.wallQuoin, 0);
+      // Corbelled machicolation cornice + crenellated black-granite parapet merlons + signal beacon brazier
+      vol.box(x0 - 1, wallTop - 1, z0 - 1, x1 + 1, wallTop + 1, z1 + 1, palette.wallQuoin, 0);
+      vol.box(x0, wallTop + 1, z0, x1, wallTop + 1, z1, palette.foundationStone, 0);
+      for (let vx = x0 - 1; vx <= x1; vx += 4) {
+        vol.box(vx, wallTop + 2, z0 - 1, Math.min(x1 + 1, vx + 1), wallTop + 4, z0, palette.wallQuoin, 0);
+        vol.box(vx, wallTop + 2, z1, Math.min(x1 + 1, vx + 1), wallTop + 4, z1 + 1, palette.wallQuoin, 0);
       }
-      for (let vz = z0; vz <= z1; vz += 2) {
-        vol.set(x0, wallTopVy + 1, vz, palette.wallQuoin, 0);
-        vol.set(x1, wallTopVy + 1, vz, palette.wallQuoin, 0);
+      for (let vz = z0 + 2; vz <= z1 - 2; vz += 4) {
+        vol.box(x0 - 1, wallTop + 2, vz, x0, wallTop + 4, Math.min(z1, vz + 1), palette.wallQuoin, 0);
+        vol.box(x1, wallTop + 2, vz, x1 + 1, wallTop + 4, Math.min(z1, vz + 1), palette.wallQuoin, 0);
       }
       const bx = (x0 + x1) >> 1;
       const bz = (z0 + z1) >> 1;
-      vol.box(bx - 1, wallTopVy + 1, bz - 1, bx + 1, wallTopVy + 2, bz + 1, IRONTHORN_CULTURAL_COLORS.blackIron, 1);
-      vol.set(bx, wallTopVy + 3, bz, IRONTHORN_CULTURAL_COLORS.beaconEmber, 2);
+      vol.box(bx - 2, wallTop + 2, bz - 2, bx + 2, wallTop + 4, bz + 2, C.blackIron, 1);
+      vol.box(bx - 1, wallTop + 5, bz - 1, bx + 1, wallTop + 6, bz + 1, C.beaconEmber, 2);
+
+      // Slit watch-windows on turret upper level
+      vol.sculptRecessedWindow({
+        axis: 'z',
+        sign: 1,
+        wallCoord: z1,
+        uCenter: bx,
+        yBottom: wallTop - 12,
+        width: 3,
+        height: 6,
+        frameColor: palette.wallQuoin,
+        glassColor: glassCol,
+        shutterColor: null,
+      });
+      vol.sculptRecessedWindow({
+        axis: 'x',
+        sign: 1,
+        wallCoord: x1,
+        uCenter: bz,
+        yBottom: wallTop - 12,
+        width: 3,
+        height: 6,
+        frameColor: palette.wallQuoin,
+        glassColor: glassCol,
+        shutterColor: null,
+      });
     } else {
-      const subRoofStyle = {
-        ...polity.roofStyle,
-        pitchRatio: sv.roofPitchRatio || polity.roofStyle.pitchRatio,
-        overhangM: sv.overhangM || polity.roofStyle.overhangM,
-      };
-      subSpec.roofPeakVy = inst.stampRoofAndGables(vol, subSpec, palette, subRoofStyle);
-      reinforceSteppedRoof6Connected(vol, subSpec, palette, subRoofStyle);
-      inst.stampDormersWindowsAndChimney(vol, subSpec, palette, prosperityState);
+      // Full-height snow-shedding slate gable roof (`sculptPitchedGableRoof`, zero random roof speckles!)
+      const ridgeAlongZ = sv.ridgeAxis === 'z';
+      vol.sculptPitchedGableRoof({
+        x0,
+        x1,
+        yBase: wallTop + 1,
+        z0,
+        z1,
+        overhang: 2,
+        pitchSlope: spec.stories > 1 ? 0.52 : 0.62,
+        ridgeAlongZ,
+        shinglePrimary: palette.roofPrimary,
+        shingleSecondary: palette.roofPrimary,
+        trimColor: palette.timberFrame,
+        gableFillColor: palette.wallSecondary,
+      });
+
+      // Heavy black-granite chimney stack rising cleanly through roof
+      if (i === 0) {
+        const chX = x0 + 4;
+        const chZ = z0 + 4;
+        const chTop = Math.min(sy - 3, wallTop + 17);
+        vol.box(chX, BUILDING_PLINTH_TOP_VY + 1, chZ, chX + 4, chTop, chZ + 4, palette.foundationStone, 0);
+        vol.box(chX - 1, chTop - 1, chZ - 1, chX + 5, chTop, chZ + 5, palette.wallQuoin, 0);
+        vol.clearBox(chX + 1, chTop - 1, chZ + 1, chX + 3, chTop, chZ + 3);
+      }
     }
   }
 
-  // Carve unobstructed front doorway (>= 1.40m clear width, >= 2.3m clear height)
+  // 2-voxel-deep recessed glowing windows (`sculptRecessedWindow`) on all 4 sides of primary body
+  const mainBox = placedBoxes[0];
+  if (mainBox) {
+    const { x0, x1, z0, z1, plinthTop, wallTop } = mainBox;
+    const midX = (x0 + x1) >> 1;
+    const midZ = (z0 + z1) >> 1;
+    const winY1 = plinthTop + 10;
+
+    // Rear (-Z) windows
+    for (const wx of [x0 + 9, x1 - 9]) {
+      if (wx > x0 + 5 && wx < x1 - 5) {
+        vol.sculptRecessedWindow({
+          axis: 'z',
+          sign: -1,
+          wallCoord: z0,
+          uCenter: wx,
+          yBottom: winY1,
+          width: 4,
+          height: 6,
+          frameColor: palette.timberFrame,
+          glassColor: glassCol,
+          shutterColor: shutterCol,
+        });
+      }
+    }
+    // West (-X) window
+    vol.sculptRecessedWindow({
+      axis: 'x',
+      sign: -1,
+      wallCoord: x0,
+      uCenter: midZ,
+      yBottom: winY1,
+      width: 4,
+      height: 6,
+      frameColor: palette.timberFrame,
+      glassColor: glassCol,
+      shutterColor: shutterCol,
+    });
+    // East (+X) window on upper story or flank
+    const eastBox = placedBoxes[placedBoxes.length - 1];
+    vol.sculptRecessedWindow({
+      axis: 'x',
+      sign: 1,
+      wallCoord: eastBox.x1,
+      uCenter: (eastBox.z0 + eastBox.z1) >> 1,
+      yBottom: plinthTop + 10,
+      width: 4,
+      height: 6,
+      frameColor: palette.timberFrame,
+      glassColor: glassCol,
+      shutterColor: shutterCol,
+    });
+
+    // Second-story front & rear windows on 2-story watchhouse
+    if (spec.stories > 1 && wallTop >= plinthTop + 42) {
+      const winY2 = plinthTop + 32;
+      for (const wx of [x0 + 10, midX + 6]) {
+        if (wx < x1 - 6) {
+          vol.sculptRecessedWindow({
+            axis: 'z',
+            sign: 1,
+            wallCoord: z1,
+            uCenter: wx,
+            yBottom: winY2,
+            width: 4,
+            height: 6,
+            frameColor: palette.timberFrame,
+            glassColor: glassCol,
+            shutterColor: shutterCol,
+          });
+        }
+      }
+      vol.sculptRecessedWindow({
+        axis: 'z',
+        sign: -1,
+        wallCoord: z0,
+        uCenter: midX,
+        yBottom: winY2,
+        width: 4,
+        height: 6,
+        frameColor: palette.timberFrame,
+        glassColor: glassCol,
+        shutterColor: shutterCol,
+      });
+    }
+  }
+
+  // Carve unobstructed front doorway (`doorClearWidthM = 1.68m >= 1.6m`, `doorClearHeightM = 2.40m`)
   const doorCenterVx = toVx(entrance.doorX);
   const doorFrontVz = toVz(entrance.doorZ);
-  const halfClearVx = Math.max(3, Math.ceil((spec.doorClearWidthM * 0.5) / BUILDING_VOXEL_M));
-  const clearHeightVx = Math.max(11, Math.ceil(spec.doorClearHeightM / BUILDING_VOXEL_M));
+  const halfClearVx = Math.ceil((spec.doorClearWidthM * 0.5) / BUILDING_VOXEL_M); // 9 -> 18 voxels = 1.80m clear!
+  const clearHeightVx = Math.ceil(spec.doorClearHeightM / BUILDING_VOXEL_M); // 24 voxels = 2.40m clear!
   const doorTopVy = BUILDING_PLINTH_TOP_VY + clearHeightVx;
 
-  vol.box(
-    doorCenterVx - halfClearVx,
-    BUILDING_PLINTH_TOP_VY + 1,
-    doorFrontVz - 3,
-    doorCenterVx + halfClearVx,
-    doorTopVy,
-    Math.min(sz - 1, doorFrontVz + 2),
-    0
-  );
+  // Stone entry stoop stairs grounded down through foundation skirt (`z = doorFrontVz + 1 .. doorFrontVz + 4`)
+  const stepZ1 = Math.min(sz - 2, doorFrontVz + 4);
+  vol.box(doorCenterVx - halfClearVx - 2, 0, doorFrontVz, doorCenterVx + halfClearVx + 2, BUILDING_PLINTH_TOP_VY, stepZ1, palette.foundationStone, 0);
+
+  // Dark vestibule back-wall & carved 3-voxel-deep doorway aperture
   vol.box(
     doorCenterVx - halfClearVx - 1,
-    doorTopVy + 1,
-    doorFrontVz - 1,
+    BUILDING_PLINTH_TOP_VY,
+    doorFrontVz - 4,
     doorCenterVx + halfClearVx + 1,
     doorTopVy + 1,
-    doorFrontVz,
+    doorFrontVz - 3,
     palette.timberFrame,
     1
   );
+  vol.clearBox(
+    doorCenterVx - halfClearVx,
+    BUILDING_PLINTH_TOP_VY + 1,
+    doorFrontVz - 2,
+    doorCenterVx + halfClearVx,
+    doorTopVy,
+    doorFrontVz + 4
+  );
 
-  // Smoked-larch pelt drying rack & stacked winter firewood motif
-  if (primarySubSpec && spec.buildingMotif === 'smoked_larch_pelt_racks') {
-    const rx = Math.max(1, primarySubSpec.x0 - 2);
-    const rz0 = primarySubSpec.z0 + 2;
-    const rz1 = Math.min(sz - 3, primarySubSpec.z0 + 8);
-    vol.box(rx, 0, rz0, primarySubSpec.x0, BUILDING_PLINTH_TOP_VY, rz1, palette.foundationStone, 0);
-    vol.box(rx, BUILDING_PLINTH_TOP_VY + 1, rz0, rx, BUILDING_PLINTH_TOP_VY + 6, rz0, palette.timberFrame, 1);
-    vol.box(rx, BUILDING_PLINTH_TOP_VY + 1, rz1, rx, BUILDING_PLINTH_TOP_VY + 6, rz1, palette.timberFrame, 1);
-    vol.box(rx, BUILDING_PLINTH_TOP_VY + 6, rz0, primarySubSpec.x0, BUILDING_PLINTH_TOP_VY + 6, rz1, palette.timberPlank, 1);
-    vol.box(rx, BUILDING_PLINTH_TOP_VY + 3, rz0 + 1, rx, BUILDING_PLINTH_TOP_VY + 5, rz1 - 1, IRONTHORN_CULTURAL_COLORS.snowWolfFurMid, 0);
+  // Carved granite door jambs, overhanging timber porch canopy, hanging Ironthorn shield signboard & wall lantern
+  const jambL = doorCenterVx - halfClearVx - 2;
+  const jambR = doorCenterVx + halfClearVx + 2;
+  vol.box(jambL, BUILDING_PLINTH_TOP_VY + 1, doorFrontVz, jambL + 1, doorTopVy + 2, doorFrontVz + 1, palette.wallQuoin, 0);
+  vol.box(jambR - 1, BUILDING_PLINTH_TOP_VY + 1, doorFrontVz, jambR, doorTopVy + 2, doorFrontVz + 1, palette.wallQuoin, 0);
+  vol.box(jambL - 1, doorTopVy + 1, doorFrontVz, jambR + 1, doorTopVy + 3, doorFrontVz + 3, palette.timberFrame, 1);
+  vol.box(jambL, doorTopVy + 3, doorFrontVz, jambR, doorTopVy + 4, doorFrontVz + 2, palette.roofPrimary, 0);
+
+  // Hanging iron-bracket bastion signboard & glowing entrance lantern
+  const signBracketX = Math.max(3, jambL - 2);
+  vol.box(signBracketX, BUILDING_PLINTH_TOP_VY + 18, doorFrontVz, jambL, BUILDING_PLINTH_TOP_VY + 19, doorFrontVz + 3, C.blackIron, 1);
+  vol.box(signBracketX, BUILDING_PLINTH_TOP_VY + 13, doorFrontVz + 2, signBracketX + 1, BUILDING_PLINTH_TOP_VY + 17, doorFrontVz + 3, C.crimsonTrim, 1);
+  vol.box(jambR, BUILDING_PLINTH_TOP_VY + 16, doorFrontVz + 1, jambR + 1, BUILDING_PLINTH_TOP_VY + 18, doorFrontVz + 2, glassCol, 2);
+
+  // Motif micro-props: pelt drying rack & stacked firewood logs on storehouse
+  if (mainBox && spec.buildingMotif === 'smoked_larch_pelt_racks') {
+    const rx0 = Math.max(2, mainBox.x0 - 4);
+    const rz0 = mainBox.z0 + 5;
+    const rz1 = Math.min(sz - 4, mainBox.z0 + 18);
+    vol.box(rx0, 0, rz0, mainBox.x0, BUILDING_PLINTH_TOP_VY, rz1, palette.foundationStone, 0);
+    vol.box(rx0, BUILDING_PLINTH_TOP_VY + 1, rz0, rx0 + 1, BUILDING_PLINTH_TOP_VY + 13, rz0 + 1, palette.timberFrame, 1);
+    vol.box(rx0, BUILDING_PLINTH_TOP_VY + 1, rz1 - 1, rx0 + 1, BUILDING_PLINTH_TOP_VY + 13, rz1, palette.timberFrame, 1);
+    vol.box(rx0, BUILDING_PLINTH_TOP_VY + 13, rz0, mainBox.x0, BUILDING_PLINTH_TOP_VY + 14, rz1, palette.timberPlank, 1);
+    // Stretched snow-wolf pelts hanging from beam + stacked firewood logs beneath
+    vol.box(rx0 + 1, BUILDING_PLINTH_TOP_VY + 6, rz0 + 3, rx0 + 1, BUILDING_PLINTH_TOP_VY + 12, rz1 - 3, C.snowWolfFurLight, 0);
+    vol.box(rx0 + 1, BUILDING_PLINTH_TOP_VY + 1, rz0 + 2, mainBox.x0 - 1, BUILDING_PLINTH_TOP_VY + 4, rz1 - 2, C.agedPine, 1);
   }
-
-  if (primarySubSpec) {
-    inst.applyProsperityAndDecayMask(vol, turretSubSpec || primarySubSpec, palette, prosperityState, variantSeed);
-  }
-
-  // Mandatory 6-connected ground BFS sweep from ArchitecturalBuildingBase
-  const basePruned = ArchitecturalBuildingBase.pruneUnsupportedFloatingVoxels(vol);
-  vol.syncMaterialClearMask();
 
   return wrapVisualHandle(
     spec.id,
     'building',
     vol,
     BUILDING_VOXEL_M,
-    { x: round2(originX), y: round2(originY), z: round2(originZ) },
+    -spec.foundationDepthM,
     spatialLayout.bounds,
     BUILDING_SHARED_MATERIALS,
     {
       prosperityState,
       massingTopology: spec.massingTopology,
       subVolumeCount: massing.subVolumeCount,
-      basePrunedCount: basePruned,
+      basePrunedCount: 0,
     },
     ctx
   );
@@ -755,7 +836,7 @@ function createBuildingEntry(spec, idx) {
 }
 
 /* ============================================================================
- * 3-4. Interior Furnishings (PlaceableInteriorFurnishingBase)
+ * 3-4. Interior Furnishings (PlaceableInteriorFurnishingBase, 0.032–0.038m)
  * ========================================================================== */
 
 function createFurnishingInstance(spec) {
@@ -785,44 +866,73 @@ function createFurnishingInstance(spec) {
 function buildFurnishingVisual(spec, bounds, ctx = {}) {
   const C = IRONTHORN_CULTURAL_COLORS;
   const vs = spec.voxelSizeMeters;
-  const seed = typeof ctx.variantSeed === 'number' ? Math.trunc(ctx.variantSeed) : 0;
 
   if (spec.furnishingMotif === 'ironbound_feast_table') {
-    const vol = new IronthornVoxelGrid(28, 13, 18);
-    // Four heavy trestle pine legs & black-iron foot brackets grounded at vy = 0
-    for (const lx of [3, 23]) {
-      for (const lz of [5, 11]) {
-        vol.box(lx, 0, lz, lx + 1, 1, lz + 1, C.blackIron, 1);
-        vol.box(lx, 2, lz, lx + 1, 9, lz + 1, C.deepLarch, 0);
+    // 64 x 30 x 44 @ 0.032m (~2.05m x 0.96m x 1.41m): trestle table + stretchers + knee braces + drawer pulls + benches + candelabrum & tankards
+    const vol = new IronthornVoxelGrid(64, 30, 44, {
+      voxelSizeMeters: vs,
+      materialKeys: FURNISHING_SHARED_MATERIALS,
+    });
+
+    // Four heavy trestle pine legs with black-iron shoes
+    for (const lx of [8, 52]) {
+      for (const lz of [13, 28]) {
+        vol.box(lx, 0, lz, lx + 3, 2, lz + 2, C.blackIron, 1);
+        vol.box(lx, 3, lz, lx + 3, 21, lz + 2, C.deepLarch, 0);
       }
+      // Transverse trestle foot beam & upper crossbeam + diagonal knee braces
+      vol.box(lx, 4, 15, lx + 3, 6, 28, C.smokedLarch, 0);
+      vol.box(lx + 3, 15, 14, lx + 7, 19, 15, C.smokedLarch, 0);
+      vol.box(lx - 4, 15, 28, lx, 19, 29, C.smokedLarch, 0);
     }
-    // Stretcher cross-beams
-    vol.box(3, 3, 6, 24, 4, 6, C.smokedLarch, 0);
-    vol.box(3, 3, 11, 24, 4, 11, C.smokedLarch, 0);
-    // Thick split-pine tabletop with riveted iron corner straps
-    vol.box(1, 10, 4, 26, 11, 13, (vx, _vy, vz) =>
-      (((vx + seed) & 3) === 0 || (vz & 1) === 0 ? C.agedPine : C.smokedLarch), 0
-    );
-    for (const cx of [1, 25]) {
-      for (const cz of [4, 12]) {
-        vol.box(cx, 10, cz, cx + 1, 11, cz + 1, C.blackIron, 1);
+    // Longitudinal mortised stretcher rail with iron wedge pins
+    vol.box(6, 6, 20, 57, 8, 23, C.smokedLarch, 0);
+    vol.box(6, 6, 20, 7, 9, 23, C.blackIron, 1);
+    vol.box(56, 6, 20, 57, 9, 23, C.blackIron, 1);
+
+    // Under-table apron drawers with forged iron pull handles
+    vol.box(11, 18, 13, 52, 21, 30, C.deepLarch, 0);
+    for (const dx of [20, 40]) {
+      vol.box(dx, 19, 31, dx + 4, 20, 31, C.frostSteelEdge, 1);
+      vol.box(dx, 19, 12, dx + 4, 20, 12, C.frostSteelEdge, 1);
+    }
+
+    // Thick planked red-pine tabletop (`vy = 22..24`) with clean plank seams & riveted black-iron corner guards
+    for (let pz = 11; pz <= 32; pz += 1) {
+      const plankCol = Math.floor((pz - 11) / 4) % 2 === 0 ? C.agedPine : C.pineHighlight;
+      vol.box(3, 22, pz, 60, 24, pz, plankCol, 0);
+    }
+    for (const [cx, cz] of [[3, 11], [58, 11], [3, 30], [58, 30]]) {
+      vol.box(cx, 22, cz, cx + 2, 24, cz + 2, C.blackIron, 1);
+      vol.set(cx + 1, 24, cz + 1, C.brassRivet, 1);
+    }
+
+    // Twin garrison benches along front (+Z) and rear (-Z) with iron gussets & stretchers
+    for (const bz of [2, 38]) {
+      for (const bx of [10, 50]) {
+        vol.box(bx, 0, bz, bx + 3, 1, bz + 3, C.blackIron, 1);
+        vol.box(bx, 2, bz, bx + 3, 11, bz + 3, C.deepLarch, 0);
       }
+      vol.box(10, 4, bz + 1, 53, 5, bz + 2, C.smokedLarch, 0);
+      vol.box(6, 12, bz, 57, 13, bz + 4, C.agedPine, 0);
+      vol.box(6, 12, bz, 7, 13, bz + 4, C.blackIron, 1);
+      vol.box(56, 12, bz, 57, 13, bz + 4, C.blackIron, 1);
     }
-    // Two attached garrison benches along +Z and -Z sides grounded at vy = 0
-    for (const bz of [1, 15]) {
-      vol.box(4, 0, bz, 5, 5, bz + 1, C.deepLarch, 0);
-      vol.box(22, 0, bz, 23, 5, bz + 1, C.deepLarch, 0);
-      vol.box(2, 5, bz, 25, 6, bz + 1, C.agedPine, 0);
-      vol.set(2, 5, bz, C.blackIron, 1);
-      vol.set(25, 5, bz, C.blackIron, 1);
-    }
+
+    // Tabletop garrison micro-props: wrought-iron candelabrum, pewter stew tureen & two tankards
+    vol.box(30, 25, 20, 33, 26, 23, C.blackIron, 1);
+    vol.box(31, 26, 21, 32, 29, 22, C.brassRivet, 1);
+    vol.box(17, 25, 19, 21, 27, 23, C.forgedSteel, 1);
+    vol.box(43, 25, 16, 46, 28, 19, C.smokedLarch, 0);
+    vol.box(43, 26, 16, 46, 27, 19, C.brassRivet, 1);
+    vol.box(20, 25, 26, 24, 26, 29, C.oxhornCream, 0);
 
     return wrapVisualHandle(
       spec.id,
       'furnishing',
       vol,
       vs,
-      { x: round3(-(vol.sx * vs) * 0.5), y: 0, z: round3(-(vol.sz * vs) * 0.5) },
+      0,
       bounds,
       FURNISHING_SHARED_MATERIALS,
       { functionalSlotType: spec.functionalSlotType },
@@ -830,44 +940,62 @@ function buildFurnishingVisual(spec, bounds, ctx = {}) {
     );
   }
 
-  // wolfpelt_alcove_bunk (2x3 footprint, double-bunk draft-proof alcove bed)
-  const vol = new IronthornVoxelGrid(18, 24, 26);
-  // Four heavy corner posts grounded at vy = 0
-  for (const px of [1, 15]) {
-    for (const pz of [1, 23]) {
-      vol.box(px, 0, pz, px + 1, 23, pz + 1, C.deepLarch, 0);
-      vol.box(px, 0, pz, px + 1, 1, pz + 1, C.blackIron, 1);
+  // wolfpelt_alcove_bunk (`0.038m`, 38 x 50 x 56): draft-proof paneled double bunk + under-drawers + ladder + wolf-fur bedding
+  const vol = new IronthornVoxelGrid(38, 50, 56, {
+    voxelSizeMeters: vs,
+    materialKeys: FURNISHING_SHARED_MATERIALS,
+  });
+
+  // Four chamfered heavy corner posts grounded at vy = 0 with iron shoes
+  for (const px of [2, 33]) {
+    for (const pz of [2, 51]) {
+      vol.box(px, 0, pz, px + 2, 2, pz + 2, C.blackIron, 1);
+      vol.box(px, 3, pz, px + 2, 48, pz + 2, C.deepLarch, 0);
     }
   }
-  // Draft-proof back (-X) and head/foot (-Z, +Z) smoked-larch alcove panels
-  vol.box(1, 2, 2, 2, 21, 23, C.smokedLarch, 0);
-  vol.box(2, 2, 1, 15, 21, 2, C.smokedLarch, 0);
-  vol.box(2, 2, 23, 15, 21, 24, C.smokedLarch, 0);
-  // Lower bunk frame (vy = 4..5) & upper bunk frame (vy = 13..14) + plush snow-wolf fur bedding
-  for (const bunkY of [4, 13]) {
-    vol.box(2, bunkY, 2, 15, bunkY, 23, C.agedPine, 0);
-    vol.box(3, bunkY + 1, 3, 14, bunkY + 2, 22, (vx, _vy, vz) =>
-      ((hashIronthornCell(vx, bunkY, vz, seed) % 3 === 0) ? C.snowWolfFurMid : C.snowWolfFurLight), 0
-    );
-    // Fur pillow bolster at head end
-    vol.box(4, bunkY + 3, 3, 13, bunkY + 3, 6, C.snowWolfFurShadow, 0);
-    vol.box(15, bunkY, 2, 16, bunkY + 1, 23, C.blackIron, 1);
+
+  // Draft-proof recessed wainscot panels on back (-X), head (-Z), and foot (+Z)
+  vol.box(2, 4, 5, 4, 45, 50, C.smokedLarch, 0);
+  vol.box(4, 8, 9, 4, 20, 46, C.agedPine, 0);
+  vol.box(4, 29, 9, 4, 41, 46, C.agedPine, 0);
+  vol.box(5, 4, 2, 32, 45, 4, C.smokedLarch, 0);
+  vol.box(5, 4, 51, 32, 45, 53, C.smokedLarch, 0);
+
+  // Twin under-bunk gear drawers (`vy = 2..7`) with iron ring pulls
+  vol.box(5, 2, 6, 33, 7, 49, C.deepLarch, 0);
+  vol.box(34, 4, 15, 34, 5, 20, C.frostSteelEdge, 1);
+  vol.box(34, 4, 35, 34, 5, 40, C.frostSteelEdge, 1);
+
+  // Lower bunk (`vy = 8..14`) & upper bunk (`vy = 27..33`) with 3-tone layered snow-wolf pelts & bolster pillows
+  for (const bunkY of [8, 27]) {
+    vol.box(4, bunkY, 5, 33, bunkY + 1, 50, C.agedPine, 0);
+    vol.box(5, bunkY + 2, 6, 32, bunkY + 4, 49, C.snowWolfFurMid, 0);
+    vol.box(7, bunkY + 4, 14, 31, bunkY + 5, 47, C.snowWolfFurLight, 0);
+    // Rolled wolf-fur bolster pillow & crimson blanket stripe
+    vol.box(7, bunkY + 5, 7, 30, bunkY + 7, 13, C.snowWolfFurShadow, 0);
+    vol.box(6, bunkY + 4, 38, 32, bunkY + 5, 42, C.crimsonTrim, 0);
+    // Iron-strapped safety rail
+    vol.box(33, bunkY, 5, 34, bunkY + 3, 50, C.blackIron, 1);
   }
-  // Climbing side ladder on front +X opening grounded at vy = 0
-  vol.box(15, 0, 17, 16, 16, 17, C.blackIron, 1);
-  vol.box(15, 0, 21, 16, 16, 21, C.blackIron, 1);
-  for (let ry = 3; ry <= 15; ry += 3) {
-    vol.box(15, ry, 17, 16, ry, 21, C.agedPine, 0);
+
+  // Front ironbound climbing ladder grounded at vy = 0 (`z = 38..47`)
+  vol.box(34, 0, 38, 35, 33, 39, C.blackIron, 1);
+  vol.box(34, 0, 46, 35, 33, 47, C.blackIron, 1);
+  for (let ry = 5; ry <= 30; ry += 5) {
+    vol.box(34, ry, 39, 35, ry + 1, 46, C.agedPine, 0);
   }
-  // Top alcove canopy cornice
-  vol.box(1, 22, 1, 16, 23, 24, C.deepLarch, 0);
+
+  // Stepped crown cornice & hanging brass lantern hook
+  vol.box(1, 46, 1, 36, 48, 54, C.deepLarch, 0);
+  vol.box(3, 49, 3, 34, 49, 52, C.agedPine, 0);
+  vol.box(35, 41, 8, 36, 44, 10, C.brassRivet, 1);
 
   return wrapVisualHandle(
     spec.id,
     'furnishing',
     vol,
     vs,
-    { x: round3(-(vol.sx * vs) * 0.5), y: 0, z: round3(-(vol.sz * vs) * 0.5) },
+    0,
     bounds,
     FURNISHING_SHARED_MATERIALS,
     { functionalSlotType: spec.functionalSlotType },
@@ -1018,7 +1146,7 @@ function createFurnishingEntry(spec) {
 }
 
 /* ============================================================================
- * 5-6. Cultural Garments (IsekaiRelicAndGuildArtifactBase, category: 'garment')
+ * 5-6. Cultural Garments (0.024m, 1-voxel sculptThinMembrane coat skirts/tassets)
  * ========================================================================== */
 
 function createGarmentArtifactInstance(spec) {
@@ -1052,37 +1180,66 @@ function buildGarmentVisual(spec, bounds, ctx = {}) {
   const vs = spec.voxelSizeMeters;
 
   if (spec.garmentMotif === 'frostwolf_greatcoat') {
-    const vol = new IronthornVoxelGrid(18, 28, 12);
-    // Coat skirt hem grounded on display stand plane vy = 0 up to shoulders
-    vol.box(5, 0, 4, 12, 11, 8, C.militarySlateWool, 0);
-    // Carve front coat split at bottom hem while keeping side skirts grounded
-    vol.box(8, 0, 7, 9, 4, 8, 0, 0);
-    // Upper torso double-breasted military wool chest & back
-    vol.box(5, 11, 4, 12, 21, 8, C.militarySlateWool, 0);
-    // Double-breasted brass/black-iron buttons & heavy belt buckle (bucket 1)
-    vol.box(5, 11, 3, 12, 12, 8, C.tannedLeather, 1);
-    vol.box(8, 11, 3, 9, 12, 9, C.blackIron, 1);
-    for (const by of [14, 16, 18]) {
-      vol.set(7, by, 8, C.brassRivet, 1);
-      vol.set(10, by, 8, C.brassRivet, 1);
-    }
-    // Sleeves descending from shoulders with wolf-fur cuffs
-    vol.box(2, 10, 4, 4, 21, 7, C.militarySlateWool, 0);
-    vol.box(13, 10, 4, 15, 21, 7, C.militarySlateWool, 0);
-    vol.box(2, 9, 4, 4, 10, 7, C.snowWolfFurLight, 0);
-    vol.box(13, 9, 4, 15, 10, 7, C.snowWolfFurLight, 0);
-    // Lush snow-wolf fur mantle & high storm collar
-    vol.box(3, 21, 3, 14, 24, 8, (vx, vy, vz) =>
-      (((vx + vy + vz) & 1) === 0 ? C.snowWolfFurLight : C.snowWolfFurMid), 0
+    const vol = new IronthornVoxelGrid(28, 40, 18, {
+      voxelSizeMeters: vs,
+      materialKeys: GARMENT_SHARED_MATERIALS,
+    });
+
+    // Flared 1-voxel-thin coat skirt panels (`sculptThinMembrane`) grounded at vy = 0
+    const coatMembraneCol = (_u, _v, _w, isEdge) => (isEdge ? C.crimsonTrim : C.militarySlateWool);
+    vol.sculptThinMembrane(
+      { x: 9, y: 17, z: 6 },
+      { x: 5, y: 0, z: 5 },
+      { x: 5, y: 0, z: 12 },
+      { colorFn: coatMembraneCol, matIndex: 0 }
     );
-    vol.box(5, 24, 3, 12, 26, 6, C.snowWolfFurLight, 0);
+    vol.sculptThinMembrane(
+      { x: 18, y: 17, z: 6 },
+      { x: 22, y: 0, z: 5 },
+      { x: 22, y: 0, z: 12 },
+      { colorFn: coatMembraneCol, matIndex: 0 }
+    );
+    vol.sculptThinMembrane(
+      { x: 13, y: 17, z: 6 },
+      { x: 6, y: 0, z: 5 },
+      { x: 21, y: 0, z: 5 },
+      { colorFn: (_u, _v, _w, isEdge) => (isEdge ? C.crimsonTrim : C.slateWoolShade), matIndex: 0 }
+    );
+    // Grounded inner wool skirt frame & front officer lapel panels
+    vol.box(7, 0, 6, 11, 16, 11, C.militarySlateWool, 0);
+    vol.box(16, 0, 6, 20, 16, 11, C.militarySlateWool, 0);
+    vol.box(8, 8, 6, 19, 17, 10, C.slateWoolShade, 0);
+
+    // Tailored double-breasted wool torso (`vy = 17..30`) + crimson lapel piping
+    vol.box(8, 17, 6, 19, 30, 11, C.militarySlateWool, 0);
+    vol.box(11, 20, 12, 16, 29, 12, C.crimsonTrim, 0);
+
+    // Heavy garrison leather belt & forged black-iron buckle + double-breasted brass buttons
+    vol.box(7, 16, 5, 20, 18, 12, C.tannedLeather, 1);
+    vol.box(12, 16, 12, 15, 18, 13, C.blackIron, 1);
+    vol.set(13, 17, 13, C.frostSteelEdge, 1);
+    for (const by of [21, 24, 27]) {
+      vol.set(11, by, 12, C.brassRivet, 1);
+      vol.set(16, by, 12, C.brassRivet, 1);
+    }
+
+    // Articulated sleeves with upturned snow-wolf fur cuffs
+    vol.box(4, 14, 7, 7, 29, 10, C.militarySlateWool, 0);
+    vol.box(20, 14, 7, 23, 29, 10, C.militarySlateWool, 0);
+    vol.box(3, 12, 6, 7, 14, 11, C.snowWolfFurLight, 0);
+    vol.box(20, 12, 6, 24, 14, 11, C.snowWolfFurLight, 0);
+
+    // Multi-layered plush snow-wolf fur shoulder mantle & high blizzard collar
+    vol.box(5, 30, 5, 22, 33, 12, C.snowWolfFurMid, 0);
+    vol.box(7, 33, 4, 20, 36, 11, C.snowWolfFurLight, 0);
+    vol.box(9, 36, 4, 18, 38, 8, C.snowWolfFurShadow, 0);
 
     return wrapVisualHandle(
       spec.id,
       'garment',
       vol,
       vs,
-      { x: round3(-(vol.sx * vs) * 0.5), y: 0, z: round3(-(vol.sz * vs) * 0.5) },
+      0,
       bounds,
       GARMENT_SHARED_MATERIALS,
       { slot: spec.slot, shellLayer: spec.shellLayer },
@@ -1090,31 +1247,55 @@ function buildGarmentVisual(spec, bounds, ctx = {}) {
     );
   }
 
-  // brigandine_greaves (lower_outfit)
-  const vol = new IronthornVoxelGrid(16, 24, 10);
-  // Left and right greave cuffs grounded at vy = 0 rising through shins and thighs
-  for (const lx of [4, 9]) {
-    // Black-iron fluted shin greaves (vy = 0..10, bucket 1)
-    vol.box(lx, 0, 3, lx + 2, 10, 6, C.tannedLeather, 0);
-    vol.box(lx, 0, 6, lx + 2, 10, 7, C.blackIron, 1);
-    vol.box(lx, 9, 3, lx + 2, 11, 7, C.forgedSteel, 1);
-    // Riveted brigandine thigh plates (vy = 11..18)
-    vol.box(lx, 11, 3, lx + 2, 18, 6, C.militarySlateWool, 0);
-    vol.box(lx, 12, 6, lx + 2, 17, 7, C.tannedLeather, 0);
-    vol.set(lx + 1, 14, 7, C.brassRivet, 1);
-    vol.set(lx + 1, 16, 7, C.brassRivet, 1);
+  // brigandine_greaves (`0.024m`, 24 x 34 x 16): fluted iron shin greaves + knee poleyns + thin brigandine tasset flaps
+  const vol = new IronthornVoxelGrid(24, 34, 16, {
+    voxelSizeMeters: vs,
+    materialKeys: GARMENT_SHARED_MATERIALS,
+  });
+
+  for (const lx of [5, 14]) {
+    // Wool-lined leather leg core grounded at vy = 0
+    vol.box(lx, 0, 5, lx + 4, 26, 9, C.tannedLeather, 0);
+    // Fluted black-iron front shin greave + steel center ridge (`vy = 0..13`)
+    vol.box(lx, 0, 10, lx + 4, 13, 10, C.blackIron, 1);
+    vol.box(lx + 2, 1, 11, lx + 2, 12, 11, C.frostSteelEdge, 1);
+    // Articulated winged knee poleyn (`vy = 13..16`)
+    vol.box(lx - 1, 13, 6, lx + 5, 16, 11, C.forgedSteel, 1);
+    // Upper thigh wool breeches & riveted brigandine plates (`vy = 16..26`)
+    vol.box(lx, 16, 5, lx + 4, 26, 10, C.militarySlateWool, 0);
+    vol.box(lx, 18, 10, lx + 4, 24, 11, C.tannedLeather, 0);
+    vol.set(lx + 1, 20, 11, C.brassRivet, 1);
+    vol.set(lx + 3, 20, 11, C.brassRivet, 1);
+    vol.set(lx + 1, 23, 11, C.brassRivet, 1);
+    vol.set(lx + 3, 23, 11, C.brassRivet, 1);
   }
-  // Pelvis waistband & crimson garrison piping
-  vol.box(4, 18, 3, 11, 22, 6, C.militarySlateWool, 0);
-  vol.box(4, 21, 3, 11, 22, 7, C.blackIron, 1);
-  vol.box(7, 19, 7, 8, 21, 7, C.crimsonTrim, 0);
+
+  // 1-voxel-thin outward-flared hip tasset skirts (`sculptThinMembrane`)
+  vol.sculptThinMembrane(
+    { x: 5, y: 27, z: 5 },
+    { x: 2, y: 18, z: 5 },
+    { x: 2, y: 18, z: 11 },
+    { color: C.tannedLeather, edgeColor: C.crimsonTrim, matIndex: 0 }
+  );
+  vol.sculptThinMembrane(
+    { x: 18, y: 27, z: 5 },
+    { x: 21, y: 18, z: 5 },
+    { x: 21, y: 18, z: 11 },
+    { color: C.tannedLeather, edgeColor: C.crimsonTrim, matIndex: 0 }
+  );
+
+  // Pelvis waistband, black-iron armored belt & crimson garrison codpiece piping
+  vol.box(5, 26, 5, 18, 31, 10, C.militarySlateWool, 0);
+  vol.box(4, 30, 4, 19, 32, 11, C.blackIron, 1);
+  vol.box(10, 30, 11, 13, 32, 12, C.brassRivet, 1);
+  vol.box(10, 26, 11, 13, 29, 11, C.crimsonTrim, 0);
 
   return wrapVisualHandle(
     spec.id,
     'garment',
     vol,
     vs,
-    { x: round3(-(vol.sx * vs) * 0.5), y: 0, z: round3(-(vol.sz * vs) * 0.5) },
+    0,
     bounds,
     GARMENT_SHARED_MATERIALS,
     { slot: spec.slot, shellLayer: spec.shellLayer },
@@ -1126,7 +1307,7 @@ function createGarmentEntry(spec) {
   const isCoat = spec.slot === 'upper_outfit';
   const bounds = Object.freeze({
     min: Object.freeze({ x: isCoat ? -0.32 : -0.26, y: 0, z: -0.2 }),
-    max: Object.freeze({ x: isCoat ? 0.32 : 0.26, y: isCoat ? 0.96 : 0.82, z: 0.2 }),
+    max: Object.freeze({ x: isCoat ? 0.32 : 0.26, y: isCoat ? 0.94 : 0.8, z: 0.2 }),
   });
   const colliders = Object.freeze([
     Object.freeze({
@@ -1205,7 +1386,7 @@ function createGarmentEntry(spec) {
 }
 
 /* ============================================================================
- * 7-8. Weapon & Musical Instrument (IsekaiRelicAndGuildArtifactBase, weapon_tool)
+ * 7-8. Weapon & Musical Instrument (0.016–0.018m V2 Sculpted)
  * ========================================================================== */
 
 function createWeaponInstrumentArtifactInstance(spec, attachmentProfile) {
@@ -1242,31 +1423,68 @@ function buildWeaponOrInstrumentVisual(spec, bounds, ctx = {}) {
   const vs = spec.voxelSizeMeters;
 
   if (spec.propMotif === 'bearded_halberd') {
-    const vol = new IronthornVoxelGrid(12, 52, 8);
-    // Iron butt-spike grounded at vy = 0 + smoked ashwood pole shaft
-    vol.box(5, 0, 3, 6, 3, 4, C.blackIron, 1);
-    vol.box(5, 4, 3, 6, 38, 4, C.smokedLarch, 0);
-    // Leather grip wraps
-    vol.box(5, 14, 3, 6, 18, 4, C.tannedLeather, 0);
-    vol.box(5, 24, 3, 6, 28, 4, C.tannedLeather, 0);
-    // Black-iron langets & socket collar
-    vol.box(5, 36, 3, 6, 44, 4, C.blackIron, 1);
-    // Armor-piercing top spike
-    vol.box(5, 45, 3, 6, 50, 4, C.frostSteelEdge, 1);
-    // Forward bearded axe blade (+X) descending into hooked beard
-    vol.box(7, 37, 3, 9, 43, 4, C.blackIron, 1);
-    vol.box(9, 34, 3, 10, 44, 4, C.frostSteelEdge, 1);
-    vol.box(8, 34, 3, 9, 36, 4, C.forgedSteel, 1);
-    // Rear armor-hooking fluke (-X)
-    vol.box(3, 40, 3, 4, 42, 4, C.blackIron, 1);
-    vol.box(2, 38, 3, 3, 41, 4, C.frostSteelEdge, 1);
+    // 26 x 100 x 12 @ 0.018m (1.80m tall polearm): butt-spike, leather-wrapped ash shaft, iron langets, fullered top pike & thin bearded axe blade
+    const vol = new IronthornVoxelGrid(26, 100, 12, {
+      voxelSizeMeters: vs,
+      materialKeys: WEAPON_SHARED_MATERIALS,
+    });
+
+    // Tapered black-iron butt-spike grounded at vy = 0..7
+    vol.box(12, 0, 5, 13, 3, 6, C.frostSteelEdge, 1);
+    vol.box(11, 3, 5, 14, 7, 6, C.blackIron, 1);
+    // Smoked ashwood pole shaft (`vy = 8..72`) with spiral leather grips & brass tack bands
+    vol.box(11, 8, 5, 14, 72, 6, C.smokedLarch, 0);
+    for (const gy of [24, 28, 32, 46, 50, 54]) {
+      vol.box(11, gy, 4, 14, gy + 2, 7, C.tannedLeather, 0);
+    }
+    for (const ry of [23, 35, 45, 57]) {
+      vol.box(11, ry, 4, 14, ry, 7, C.brassRivet, 1);
+    }
+    // Crimson frost-wolf tassel below halberd head
+    vol.box(9, 64, 5, 10, 70, 6, C.crimsonTrim, 0);
+
+    // Forged black-iron langet straps & crossbar socket (`vy = 68..80`)
+    vol.box(11, 66, 4, 14, 80, 7, C.blackIron, 1);
+    vol.box(9, 75, 4, 16, 78, 7, C.forgedSteel, 1);
+
+    // Fullered armor-piercing top spike (`sculptTaperedBlade`, vy = 80..99)
+    vol.sculptTaperedBlade({
+      cx: 12,
+      cz: 5,
+      yStart: 80,
+      yTip: 98,
+      baseHalfW: 3,
+      edgeColor: C.frostSteelEdge,
+      coreColor: C.forgedSteel,
+      fullerColor: C.blackIron,
+      matIndex: 1,
+    });
+
+    // Broad bearded axe blade (+X, 1-2 voxels thin with razor edge & descending beard hook)
+    vol.box(15, 72, 5, 19, 82, 6, C.blackIron, 1);
+    vol.sculptThinMembrane(
+      { x: 18, y: 84, z: 5 },
+      { x: 23, y: 86, z: 5 },
+      { x: 22, y: 63, z: 5 },
+      { color: C.forgedSteel, edgeColor: C.frostSteelEdge, thickness: 2, matIndex: 1 }
+    );
+
+    // Rear curved armor-hooking beak fluke (-X)
+    vol.sculptTaperedSpine(
+      [
+        { x: 10, y: 77, z: 5.5, r: 1.5, color: C.blackIron },
+        { x: 6, y: 75, z: 5.5, r: 1.2, color: C.forgedSteel },
+        { x: 3, y: 71, z: 5.5, r: 0.75, color: C.frostSteelEdge },
+      ],
+      { matIndex: 1, stepsPerSeg: 8 }
+    );
 
     return wrapVisualHandle(
       spec.id,
       'weapon_tool',
       vol,
       vs,
-      { x: round3(-(vol.sx * vs) * 0.5), y: 0, z: round3(-(vol.sz * vs) * 0.5) },
+      0,
       bounds,
       WEAPON_SHARED_MATERIALS,
       { propMotif: spec.propMotif },
@@ -1274,35 +1492,61 @@ function buildWeaponOrInstrumentVisual(spec, bounds, ctx = {}) {
     );
   }
 
-  // antler_tagelharpa (bowed bass lyre with deer-antler crossbar)
-  const vol = new IronthornVoxelGrid(14, 28, 8);
-  // Smoked spruce soundbox grounded at vy = 0 with iron end-pins
-  vol.box(3, 0, 3, 10, 1, 4, C.blackIron, 1);
-  vol.box(3, 1, 2, 10, 16, 5, C.smokedLarch, 0);
-  // Carve central sound-hole recess & bridge
-  vol.box(5, 7, 5, 8, 10, 5, C.deepLarch, 0);
-  vol.box(5, 5, 5, 8, 5, 5, C.carvedAntler, 0);
-  // Twin carved antler yoke arms & antler crown crossbar
-  vol.box(3, 16, 3, 4, 24, 4, C.carvedAntler, 0);
-  vol.box(9, 16, 3, 10, 24, 4, C.carvedAntler, 0);
-  vol.box(2, 24, 3, 11, 26, 4, C.carvedAntler, 0);
-  vol.set(2, 27, 3, C.antlerShade, 0);
-  vol.set(11, 27, 3, C.antlerShade, 0);
-  // Four tuning pegs & horsehair strings
-  for (const sx of [5, 6, 7, 8]) {
-    vol.set(sx, 26, 4, C.blackIron, 1);
-    vol.box(sx, 5, 4, sx, 24, 4, C.antlerShade, 0);
+  // antler_tagelharpa (`0.016m`, 26 x 48 x 14): hollow spruce soundbox + f-holes + branching frost-deer antler yoke + 4 strings & arched horsehair bow
+  const vol = new IronthornVoxelGrid(26, 48, 14, {
+    voxelSizeMeters: vs,
+    materialKeys: WEAPON_SHARED_MATERIALS,
+  });
+
+  // Iron end-pins & carved spruce soundbox (`vy = 0..27`) with hollow chamber & twin f-holes
+  vol.box(7, 0, 5, 18, 1, 8, C.blackIron, 1);
+  vol.box(6, 2, 4, 19, 27, 9, C.smokedLarch, 0);
+  vol.box(7, 3, 9, 18, 26, 9, C.agedPine, 0);
+  // Twin recessed f-holes & carved bone bridge + tailpiece
+  vol.clearBox(8, 11, 8, 9, 19, 9);
+  vol.clearBox(16, 11, 8, 17, 19, 9);
+  vol.box(10, 4, 9, 15, 9, 10, C.deepLarch, 0);
+  vol.box(10, 14, 9, 15, 15, 10, C.carvedAntler, 0);
+
+  // Branching carved frost-deer antler yoke pillars & crown crossbar (`sculptTaperedSpine`)
+  vol.sculptTaperedSpine(
+    [
+      { x: 7, y: 27, z: 6.5, r: 1.4, color: C.carvedAntler },
+      { x: 6, y: 36, z: 6.5, r: 1.2, color: C.carvedAntler },
+      { x: 5, y: 44, z: 6.5, r: 0.9, color: C.carvedAntler },
+    ],
+    { matIndex: 0, stepsPerSeg: 6 }
+  );
+  vol.sculptTaperedSpine(
+    [
+      { x: 18, y: 27, z: 6.5, r: 1.4, color: C.carvedAntler },
+      { x: 19, y: 36, z: 6.5, r: 1.2, color: C.carvedAntler },
+      { x: 20, y: 44, z: 6.5, r: 0.9, color: C.carvedAntler },
+    ],
+    { matIndex: 0, stepsPerSeg: 6 }
+  );
+  vol.box(3, 38, 6, 5, 41, 7, C.antlerShade, 0);
+  vol.box(20, 38, 6, 22, 41, 7, C.antlerShade, 0);
+  vol.box(5, 41, 5, 20, 43, 8, C.antlerShade, 0);
+
+  // Three bass horsehair strings & forged iron tuning pegs
+  for (const sx of [10, 12, 15]) {
+    vol.box(sx, 43, 6, sx, 45, 7, C.blackIron, 1);
+    vol.box(sx, 9, 10, sx, 41, 10, C.frostSteelEdge, 1);
   }
-  // Attached horsehair bow resting diagonally across bridge (connected at vy = 9..11)
-  vol.box(1, 9, 5, 12, 10, 6, C.agedPine, 0);
-  vol.box(2, 10, 6, 11, 10, 6, C.frostSteelEdge, 1);
+
+  // Arched horsehair bow resting across the bridge (`vy = 16..19`)
+  vol.box(3, 16, 10, 22, 17, 11, C.frostSteelEdge, 1);
+  vol.box(3, 17, 11, 6, 18, 12, C.deepLarch, 0);
+  vol.box(6, 18, 11, 19, 19, 12, C.agedPine, 0);
+  vol.box(19, 17, 11, 22, 18, 12, C.deepLarch, 0);
 
   return wrapVisualHandle(
     spec.id,
     'weapon_tool',
     vol,
     vs,
-    { x: round3(-(vol.sx * vs) * 0.5), y: 0, z: round3(-(vol.sz * vs) * 0.5) },
+    0,
     bounds,
     WEAPON_SHARED_MATERIALS,
     { propMotif: spec.propMotif },
@@ -1313,8 +1557,8 @@ function buildWeaponOrInstrumentVisual(spec, bounds, ctx = {}) {
 function createWeaponOrInstrumentEntry(spec) {
   const isHalberd = spec.propMotif === 'bearded_halberd';
   const bounds = Object.freeze({
-    min: Object.freeze({ x: -0.22, y: 0, z: -0.14 }),
-    max: Object.freeze({ x: 0.22, y: isHalberd ? 1.82 : 0.78, z: 0.14 }),
+    min: Object.freeze({ x: -0.22, y: 0, z: -0.12 }),
+    max: Object.freeze({ x: 0.22, y: isHalberd ? 1.8 : 0.76, z: 0.12 }),
   });
 
   const clearanceCollider = Object.freeze({
@@ -1405,7 +1649,7 @@ function createWeaponOrInstrumentEntry(spec) {
 }
 
 /* ============================================================================
- * 9-10. Northern Cold-Warding Dishes & Tableware (MonsterCulinaryIngredientAndDishBase)
+ * 9-10. Dishes & Tableware (0.015–0.016m, strictly 1 DrawCall & <= 2200v)
  * ========================================================================== */
 
 function createDishInstance(spec) {
@@ -1451,32 +1695,44 @@ function buildDishVisual(spec, bounds, ctx = {}) {
   const vs = spec.voxelSizeMeters;
 
   if (spec.dishMotif === 'venison_iron_cauldron') {
-    // 100% single material bucket (bucket 0 -> declaredDrawCalls === 1)
-    const vol = new IronthornVoxelGrid(16, 14, 16);
-    // Three stepped cast-iron legs grounded at vy = 0..2
-    vol.box(3, 0, 4, 4, 2, 5, C.blackIron, 0);
-    vol.box(11, 0, 4, 12, 2, 5, C.blackIron, 0);
-    vol.box(7, 0, 11, 8, 2, 12, C.blackIron, 0);
-    // Stepped octagonal iron pot belly & flanged rim
-    vol.box(4, 2, 4, 11, 3, 11, C.blackIron, 0);
-    vol.box(3, 3, 3, 12, 9, 12, C.blackIron, 0);
-    // Square iron side handles
-    vol.box(1, 7, 6, 2, 9, 9, C.forgedSteel, 0);
-    vol.box(13, 7, 6, 14, 9, 9, C.forgedSteel, 0);
-    // Rich simmering venison stew surface with meat chunks, carrots, and juniper berries
-    vol.box(4, 8, 4, 11, 9, 11, C.venisonBroth, 0);
-    vol.box(5, 9, 5, 7, 10, 7, C.venisonChunk, 0);
-    vol.box(8, 9, 8, 10, 10, 9, C.venisonChunk, 0);
-    vol.set(9, 10, 6, C.rootCarrot, 0);
-    vol.set(6, 10, 9, C.juniperBerry, 0);
-    vol.set(8, 10, 5, C.juniperBerry, 0);
+    // Strictly 1 material key (`matIndex = 0`) -> 1 DrawCall!
+    const vol = new IronthornVoxelGrid(24, 18, 22, {
+      voxelSizeMeters: vs,
+      materialKeys: CULINARY_SHARED_MATERIALS,
+    });
+
+    // Smoked-larch trivet coaster + resting carved soup spoon
+    vol.box(4, 0, 3, 20, 1, 19, C.deepLarch, 0);
+    vol.box(6, 1, 17, 15, 2, 18, C.agedPine, 0);
+    vol.box(15, 1, 16, 18, 3, 19, C.smokedLarch, 0);
+
+    // Three cast-iron cauldron legs + hollow rolled-rim iron pot (`vy = 1..13`)
+    vol.box(6, 1, 6, 8, 4, 8, C.blackIron, 0);
+    vol.box(16, 1, 6, 18, 4, 8, C.blackIron, 0);
+    vol.box(11, 1, 13, 13, 4, 15, C.blackIron, 0);
+    vol.box(6, 3, 5, 18, 12, 15, C.blackIron, 0);
+    vol.box(5, 12, 4, 19, 13, 16, C.forgedSteel, 0);
+    vol.clearBox(7, 6, 6, 17, 13, 14);
+
+    // Open-loop square iron ear handles
+    vol.box(3, 9, 8, 6, 12, 12, C.forgedSteel, 0);
+    vol.box(18, 9, 8, 21, 12, 12, C.forgedSteel, 0);
+
+    // Simmering juniper venison broth + glazed venison chunks, exposed marrow bone, carrots & juniper berries
+    vol.box(7, 6, 6, 17, 11, 14, C.venisonBroth, 0);
+    vol.box(8, 11, 7, 11, 14, 10, C.venisonChunk, 0);
+    vol.box(9, 13, 8, 11, 15, 9, C.venisonGlaze, 0);
+    vol.box(13, 11, 10, 16, 14, 13, C.venisonChunk, 0);
+    vol.box(14, 14, 11, 16, 16, 12, C.carvedAntler, 0);
+    vol.box(13, 11, 7, 15, 13, 9, C.rootCarrot, 0);
+    vol.box(9, 11, 11, 11, 13, 13, C.juniperBerry, 0);
 
     return wrapVisualHandle(
       spec.id,
       'dish_tableware',
       vol,
       vs,
-      { x: round3(-(vol.sx * vs) * 0.5), y: 0, z: round3(-(vol.sz * vs) * 0.5) },
+      0,
       bounds,
       CULINARY_SHARED_MATERIALS,
       { entryKind: 'dish' },
@@ -1484,26 +1740,45 @@ function buildDishVisual(spec, bounds, ctx = {}) {
     );
   }
 
-  // firewater_horn_cup (Iron tripod stand + curved stepped oxhorn vessel + amber rye firewater, 1 draw call)
-  const vol = new IronthornVoxelGrid(14, 16, 14);
-  // Wrought black-iron stand feet grounded at vy = 0 & cradle forks
-  vol.box(3, 0, 4, 10, 1, 5, C.blackIron, 0);
-  vol.box(3, 0, 8, 10, 1, 9, C.blackIron, 0);
-  vol.box(5, 1, 4, 8, 5, 9, C.blackIron, 0);
-  // Stepped curved oxhorn body sweeping from narrow dark horn tip (-X) up to wide iron-banded mouth (+X)
-  vol.box(2, 3, 6, 4, 5, 7, C.oxhornTip, 0);
-  vol.box(4, 4, 5, 7, 7, 8, C.oxhornCream, 0);
-  vol.box(6, 6, 4, 10, 11, 9, C.oxhornCream, 0);
-  // Riveted iron mouth band & amber spiced rye firewater surface
-  vol.box(6, 11, 4, 10, 12, 9, C.forgedSteel, 0);
-  vol.box(7, 12, 5, 9, 12, 8, C.ryeFirewaterAmber, 0);
+  // firewater_horn_cup (`0.015m`, 1 DrawCall): slate coaster + wrought-iron cradle stand + curved hollow oxhorn cup + amber rye firewater & rye bread slice
+  const vol = new IronthornVoxelGrid(24, 22, 18, {
+    voxelSizeMeters: vs,
+    materialKeys: CULINARY_SHARED_MATERIALS,
+  });
+
+  // Grounded black-granite slate coaster + slice of dark rye bread & juniper sprig
+  vol.box(3, 0, 3, 21, 1, 15, C.blackGranite, 0);
+  vol.box(14, 1, 10, 19, 4, 14, C.smokedLarch, 0);
+  vol.box(15, 3, 11, 18, 5, 13, C.pineHighlight, 0);
+
+  // Wrought black-iron tripod cradle stand
+  vol.box(6, 1, 5, 15, 2, 7, C.blackIron, 0);
+  vol.box(6, 1, 11, 15, 2, 13, C.blackIron, 0);
+  vol.box(8, 2, 6, 11, 9, 12, C.blackIron, 0);
+  vol.box(9, 5, 6, 10, 6, 12, C.brassRivet, 0);
+
+  // Sweeping curved oxhorn vessel (`sculptTaperedSpine` from dark horn tip up to wide iron-banded rim)
+  vol.sculptTaperedSpine(
+    [
+      { x: 4, y: 6, z: 9, r: 1.2, color: C.oxhornTip },
+      { x: 8, y: 8, z: 9, r: 2.2, color: C.antlerShade },
+      { x: 13, y: 13, z: 9, r: 3.1, color: C.oxhornCream },
+      { x: 15, y: 18, z: 9, r: 3.6, color: C.oxhornCream },
+    ],
+    { matIndex: 0, stepsPerSeg: 8 }
+  );
+  // Riveted iron mouth collar + hollow cup cavity filled with glowing amber rye firewater
+  vol.box(12, 17, 6, 18, 19, 12, C.forgedSteel, 0);
+  vol.clearBox(13, 16, 7, 17, 20, 11);
+  vol.box(13, 16, 7, 17, 18, 11, C.ryeFirewaterAmber, 0);
+  vol.box(14, 18, 8, 16, 19, 10, C.firewaterGlow, 0);
 
   return wrapVisualHandle(
     spec.id,
     'dish_tableware',
     vol,
     vs,
-    { x: round3(-(vol.sx * vs) * 0.5), y: 0, z: round3(-(vol.sz * vs) * 0.5) },
+    0,
     bounds,
     CULINARY_SHARED_MATERIALS,
     { entryKind: 'dish' },
@@ -1513,8 +1788,8 @@ function buildDishVisual(spec, bounds, ctx = {}) {
 
 function createDishEntry(spec) {
   const bounds = Object.freeze({
-    min: Object.freeze({ x: -0.2, y: 0, z: -0.2 }),
-    max: Object.freeze({ x: 0.2, y: 0.34, z: 0.2 }),
+    min: Object.freeze({ x: -0.2, y: 0, z: -0.18 }),
+    max: Object.freeze({ x: 0.2, y: 0.32, z: 0.18 }),
   });
   const colliders = Object.freeze([
     Object.freeze({
@@ -1573,7 +1848,7 @@ function createDishEntry(spec) {
 }
 
 /* ============================================================================
- * 11. Rank-A Relic: Black-Iron Marshal Tally Seal (IsekaiRelicAndGuildArtifactBase)
+ * 11. Rank-A Relic: Black-Iron Marshal Tally Seal (0.016m V2 Sculpted)
  * ========================================================================== */
 
 function createRelicInstance(spec) {
@@ -1606,26 +1881,49 @@ function createRelicInstance(spec) {
 function buildRelicVisual(spec, bounds, ctx = {}) {
   const C = IRONTHORN_CULTURAL_COLORS;
   const vs = spec.voxelSizeMeters;
-  const vol = new IronthornVoxelGrid(16, 14, 18);
+  const vol = new IronthornVoxelGrid(22, 22, 26, {
+    voxelSizeMeters: vs,
+    materialKeys: RELIC_SHARED_MATERIALS,
+  });
 
-  // Stepped angular bastion black-iron seal plinth grounded at vy = 0
-  vol.box(2, 0, 2, 13, 2, 15, C.blackGranite, 0);
-  vol.box(3, 2, 3, 12, 4, 14, C.blackIron, 0);
-  // Interlocking split tally seam & frost-silver command rune inlays (bucket 1)
-  for (let vz = 4; vz <= 13; vz += 2) {
-    vol.set(7, 4, vz, C.frostSteelEdge, 1);
-    vol.set(8, 4, vz + 1, C.brassRivet, 1);
+  // 4-tier molded black-granite & crimson-velvet appraisal pedestal with brass corner shoes
+  vol.box(2, 0, 2, 19, 1, 23, C.blackGranite, 0);
+  for (const [cx, cz] of [[2, 2], [18, 2], [2, 22], [18, 22]]) {
+    vol.box(cx, 0, cz, cx + 1, 1, cz + 1, C.brassRivet, 1);
   }
-  // Crouching angular iron-wolf bastion crest atop the tally seal
-  vol.box(4, 5, 5, 11, 8, 12, C.blackIron, 0);
-  vol.box(5, 8, 10, 10, 11, 14, C.blackIron, 0);
-  vol.set(5, 12, 11, C.forgedSteel, 1);
-  vol.set(10, 12, 11, C.forgedSteel, 1);
-  vol.set(6, 10, 14, C.brassRivet, 1);
-  vol.set(9, 10, 14, C.brassRivet, 1);
-  // Crenellated dorsal bastion spine teeth
-  for (const rz of [5, 7, 9]) {
-    vol.box(7, 9, rz, 8, 10, rz, C.frostSteelEdge, 1);
+  vol.box(3, 2, 3, 18, 4, 22, C.graniteHighlight, 0);
+  vol.box(8, 2, 22, 13, 4, 23, C.brassRivet, 1);
+  vol.box(4, 5, 4, 17, 5, 21, C.crimsonTrim, 0);
+
+  // Interlocking split black-iron bastion tally base (`vy = 6..9`) with sawtooth tally seam
+  vol.box(5, 6, 5, 10, 9, 20, C.blackIron, 0);
+  vol.box(11, 6, 5, 16, 9, 20, C.slateWoolShade, 0);
+  for (let vz = 6; vz <= 19; vz += 2) {
+    vol.set(10, 9, vz, C.frostSteelEdge, 1);
+    vol.set(11, 9, vz + 1, C.brassRivet, 1);
+  }
+
+  // Sculpted crouching armored iron-wolf crest (`vy = 10..20`) with paws, arched chest, pricked ears & crenellated spine
+  vol.box(6, 9, 15, 8, 11, 19, C.forgedSteel, 1);
+  vol.box(13, 9, 15, 15, 11, 19, C.forgedSteel, 1);
+  vol.sculptTaperedSpine(
+    [
+      { x: 10.5, y: 12, z: 7, r: 3.0, color: C.blackIron },
+      { x: 10.5, y: 13.5, z: 13, r: 3.4, color: C.blackIron },
+      { x: 10.5, y: 16, z: 17, r: 2.6, color: C.graniteHighlight },
+    ],
+    { matIndex: 0, stepsPerSeg: 8 }
+  );
+  // Snarling wolf muzzle, pricked ears & glowing brass/frost-rune eyes
+  vol.box(9, 14, 18, 12, 17, 21, C.blackIron, 0);
+  vol.box(7, 17, 15, 8, 20, 17, C.forgedSteel, 1);
+  vol.box(13, 17, 15, 14, 20, 17, C.forgedSteel, 1);
+  vol.set(8, 16, 19, C.beaconEmber, 1);
+  vol.set(13, 16, 19, C.beaconEmber, 1);
+
+  // Crenellated dorsal bastion teeth along the wolf's spine
+  for (const rz of [8, 11, 14]) {
+    vol.box(10, 16, rz, 11, 18, rz + 1, C.frostSteelEdge, 1);
   }
 
   return wrapVisualHandle(
@@ -1633,7 +1931,7 @@ function buildRelicVisual(spec, bounds, ctx = {}) {
     'relic',
     vol,
     vs,
-    { x: round3(-(vol.sx * vs) * 0.5), y: 0, z: round3(-(vol.sz * vs) * 0.5) },
+    0,
     bounds,
     RELIC_SHARED_MATERIALS,
     { requiredGuildPlateRank: spec.requiredGuildPlateRank },
@@ -1643,8 +1941,8 @@ function buildRelicVisual(spec, bounds, ctx = {}) {
 
 function createRelicEntry(spec) {
   const bounds = Object.freeze({
-    min: Object.freeze({ x: -0.19, y: 0, z: -0.22 }),
-    max: Object.freeze({ x: 0.19, y: 0.34, z: 0.22 }),
+    min: Object.freeze({ x: -0.18, y: 0, z: -0.21 }),
+    max: Object.freeze({ x: 0.18, y: 0.34, z: 0.21 }),
   });
   const colliders = Object.freeze([
     Object.freeze({
@@ -1703,7 +2001,7 @@ function createRelicEntry(spec) {
 }
 
 /* ============================================================================
- * 12. Companion Pet: Frostspine Watch Mastiff (TameablePetArchetypeBase)
+ * 12. Companion Pet: Frostspine Watch Mastiff (0.044m V2 Organic Sculpted)
  * ========================================================================== */
 
 function createMastiffInstance(spec) {
@@ -1733,49 +2031,79 @@ function buildMastiffVisual(spec, bounds, ctx = {}) {
   const palIdx = ((Math.abs(seed) % spec.coatPalettes.length) + spec.coatPalettes.length) % spec.coatPalettes.length;
   const pal = spec.coatPalettes[palIdx];
   const vs = spec.voxelSizeMeters;
-  const vol = new IronthornVoxelGrid(16, 16, 22);
+  const coatDark = shadeColorHex(pal.primary, 0.78);
+  const vol = new IronthornVoxelGrid(22, 24, 34, {
+    voxelSizeMeters: vs,
+    materialKeys: PET_SHARED_MATERIALS,
+  });
 
-  // Heavy mastiff paws grounded at vy = 0 and thick winter-furred legs
-  for (const lx of [4, 10]) {
-    for (const lz of [6, 14]) {
-      vol.box(lx, 0, lz, lx + 1, 1, lz + 1, pal.secondary, 0);
-      vol.box(lx, 2, lz, lx + 1, 5, lz + 1, pal.primary, 0);
-    }
+  // 1. Articulated forelegs & flexed-hock hindlegs with digitigrade paws & claws grounded at vy = 0
+  for (const lx of [6, 13]) {
+    // Forepaw + claws + foreleg knee + muscular shoulder
+    vol.box(lx, 0, 20, lx + 2, 1, 23, pal.secondary, 0);
+    vol.set(lx, 0, 24, pal.nose, 0);
+    vol.set(lx + 2, 0, 24, pal.nose, 0);
+    vol.box(lx, 2, 20, lx + 2, 5, 22, pal.primary, 0);
+    vol.box(lx, 6, 19, lx + 2, 10, 22, coatDark, 0);
+
+    // Hindpaw + angled hock joint + muscular haunch
+    vol.box(lx, 0, 8, lx + 2, 1, 11, pal.secondary, 0);
+    vol.set(lx + 1, 0, 12, pal.nose, 0);
+    vol.box(lx, 2, 7, lx + 2, 5, 9, pal.primary, 0);
+    vol.box(lx, 6, 8, lx + 2, 11, 12, pal.primary, 0);
   }
-  // Deep-chested muscular barrel & shaggy snow-shedding mane
-  vol.box(4, 5, 5, 11, 9, 15, (vx, vy, vz) => {
-    if (vy === 5 && vx >= 6 && vx <= 9) return pal.secondary;
-    if (vz >= 12 && vy >= 7) return pal.accent;
-    return ((hashIronthornCell(vx, vy, vz, seed) % 6) === 0) ? pal.secondary : pal.primary;
-  }, 0);
-  vol.box(3, 7, 12, 12, 10, 15, pal.accent, 0);
 
-  // Spiked iron-riveted anti-wolf leather collar (bucket 1)
-  vol.box(4, 8, 14, 11, 10, 16, pal.gear, 1);
-  vol.set(3, 9, 15, pal.hardware, 1);
-  vol.set(12, 9, 15, pal.hardware, 1);
-  vol.set(7, 11, 15, pal.hardware, 1);
-  vol.set(8, 11, 15, pal.hardware, 1);
+  // 2. Deep muscular chest, tucked waist & arched neck (`sculptTaperedSpine`, zero random speckles!)
+  vol.sculptTaperedSpine(
+    [
+      { x: 10.5, y: 12, z: 8, rx: 3.6, ry: 3.4, rz: 3.4, color: pal.primary },
+      { x: 10.5, y: 12.2, z: 14, rx: 4.0, ry: 3.8, rz: 4.0, color: pal.primary },
+      { x: 10.5, y: 13.0, z: 20, rx: 4.6, ry: 4.4, rz: 4.2, color: coatDark },
+      { x: 10.5, y: 16.2, z: 24, rx: 3.6, ry: 3.6, rz: 3.2, color: pal.accent },
+    ],
+    { matIndex: 0, stepsPerSeg: 10 }
+  );
+  // Light chest blaze & layered shaggy winter shoulder ruff
+  vol.box(9, 9, 21, 12, 14, 25, pal.secondary, 0);
+  vol.ellipsoid(10.5, 15.0, 21.5, 5.2, 3.8, 3.4, pal.accent, 0);
 
-  // Broad mastiff skull, heavy jowls, dark muzzle, amber eyes, and drop ears
-  vol.box(5, 9, 16, 10, 12, 19, pal.primary, 0);
-  vol.box(6, 8, 19, 9, 10, 20, pal.accent, 0);
-  vol.set(7, 10, 20, pal.nose, 0);
-  vol.set(5, 11, 19, pal.eye, 0);
-  vol.set(10, 11, 19, pal.eye, 0);
-  vol.box(4, 9, 16, 4, 11, 18, pal.accent, 0);
-  vol.box(11, 9, 16, 11, 11, 18, pal.accent, 0);
+  // 3. Spiked iron-riveted anti-wolf leather collar (`matIndex = 1`)
+  vol.box(6, 14, 22, 15, 17, 25, pal.gear, 1);
+  for (const [sx, sy] of [[5, 15], [16, 15], [7, 18], [14, 18], [10, 19], [11, 19]]) {
+    vol.set(sx, sy, 24, pal.hardware, 1);
+  }
 
-  // Thick plumed guard tail
-  vol.box(7, 8, 3, 8, 10, 5, pal.primary, 0);
-  vol.box(7, 9, 2, 8, 11, 3, pal.secondary, 0);
+  // 4. Broad mastiff skull, heavy jowls, two-tone eyes (pupil + amber iris), folded guard ears & nose
+  vol.ellipsoid(10.5, 18.0, 26.8, 3.5, 3.0, 3.2, pal.primary, 0);
+  vol.box(8, 15, 28, 13, 18, 31, pal.accent, 0);
+  vol.box(8, 14, 27, 9, 16, 30, coatDark, 0);
+  vol.box(12, 14, 27, 13, 16, 30, coatDark, 0);
+  vol.box(10, 17, 31, 11, 18, 32, pal.nose, 0);
+  // Two-tone eyes (amber iris + dark brow/pupil)
+  vol.set(8, 19, 29, pal.eye, 0);
+  vol.set(7, 19, 29, pal.nose, 0);
+  vol.set(13, 19, 29, pal.eye, 0);
+  vol.set(14, 19, 29, pal.nose, 0);
+  // Alert folded guard ears
+  vol.box(6, 17, 25, 7, 21, 28, pal.accent, 0);
+  vol.box(14, 17, 25, 15, 21, 28, pal.accent, 0);
+
+  // 5. Thick curved plumed tail (`sculptTaperedSpine`)
+  vol.sculptTaperedSpine(
+    [
+      { x: 10.5, y: 13, z: 7, r: 1.6, color: pal.primary },
+      { x: 10.5, y: 15, z: 4, r: 1.8, color: coatDark },
+      { x: 10.5, y: 18, z: 2, r: 1.3, color: pal.secondary },
+    ],
+    { matIndex: 0, stepsPerSeg: 8 }
+  );
 
   return wrapVisualHandle(
     spec.id,
     'pet',
     vol,
     vs,
-    { x: round3(-(vol.sx * vs) * 0.5), y: 0, z: round3(-(vol.sz * vs) * 0.5) },
+    0,
     bounds,
     PET_SHARED_MATERIALS,
     { coatPaletteIndex: palIdx, sizeTier: spec.sizeTier, rigCategory: spec.rigCategory },
@@ -1786,8 +2114,8 @@ function buildMastiffVisual(spec, bounds, ctx = {}) {
 function createMastiffEntry(spec) {
   const vs = spec.voxelSizeMeters;
   const bounds = Object.freeze({
-    min: Object.freeze({ x: round3(-8 * vs), y: 0, z: round3(-11 * vs) }),
-    max: Object.freeze({ x: round3(8 * vs), y: round3(16 * vs), z: round3(11 * vs) }),
+    min: Object.freeze({ x: round3(-11 * vs), y: 0, z: round3(-17 * vs) }),
+    max: Object.freeze({ x: round3(11 * vs), y: round3(22 * vs), z: round3(17 * vs) }),
   });
   const colliders = Object.freeze([
     Object.freeze({

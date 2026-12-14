@@ -1,7 +1,7 @@
 /**
  * @file src/content/packs/cultures/neutral_clockwork_relic_expedition/gearAutomatonAndRelics.js
- * Clockwork Relic Engineering Society (`neutral_clockwork_relic_expedition`) cultural
- * garments (`garment`), artificer crossbow & portative reed organ (`weapon_tool`),
+ * V2 Sculpted Clockwork Relic Engineering Society (`neutral_clockwork_relic_expedition`)
+ * cultural garments (`garment`), artificer crossbow & portative reed organ (`weapon_tool`),
  * clockwork survey automaton (`creature`, `ac: 17`), and S-rank perpetual escapement relic (`relic`).
  */
 
@@ -19,6 +19,7 @@ import {
   makeAabbCollider,
   makeIconRecipe,
   makeSocketTransform,
+  shadeColorHex,
 } from './voxelMesher.js';
 
 export class ClockworkCulturalArtifact extends IsekaiRelicAndGuildArtifactBase {
@@ -39,35 +40,51 @@ export class ClockworkConstructSculpt extends ArticulatedCreatureSculptBase {
 }
 
 /* ============================================================================
- * 3A. Artificer Brass-Buckle Multi-Pocket Vest (`upper_outfit`, shellLayer 2, offset 0.025)
+ * 3A. Artificer Brass-Buckle Multi-Pocket Vest (`upper_outfit`, `voxelSizeMeters = 0.024`)
  * ========================================================================== */
 function buildArtificerBrassBuckleVest(ctx = {}) {
-  // 14x16x10 @ 0.035m -> X: [-0.245, 0.245], Y: [0.0, 0.56], Z: [-0.175, 0.175]
-  const grid = new ClockworkVoxelGrid(14, 16, 10, 0.035);
+  // 22x26x14 @ 0.024m -> X: 0.360m (-0.18..0.18), Y: 0.600m (> 0.3m!), Z: 0.336m (-0.168..0.168)
+  const grid = new ClockworkVoxelGrid(22, 26, 14, 0.024, { maxBuckets: 2 });
 
-  // Hem & torso waistcoat shell grounded at vy = 0
-  grid.box(2, 0, 2, 11, 12, 7, PAL.clothCanvas, MAT_BUCKET_MATTE);
-  // Carve hollow torso interior leaving front/back/side shell walls
-  grid.box(4, 1, 3, 9, 13, 6, 0);
-  // Shoulder straps & notched collar lapels (vy = 13..15)
-  grid.box(2, 13, 2, 4, 15, 7, PAL.leatherUmber, MAT_BUCKET_MATTE);
-  grid.box(9, 13, 2, 11, 15, 7, PAL.leatherUmber, MAT_BUCKET_MATTE);
-  grid.box(4, 9, 7, 5, 13, 8, PAL.leatherUmber, MAT_BUCKET_MATTE);
-  grid.box(8, 9, 7, 9, 13, 8, PAL.leatherUmber, MAT_BUCKET_MATTE);
+  // 1-voxel-thin notched waistcoat front tails (`sculptThinMembrane`, vy = 0..4)
+  grid.sculptThinMembrane(
+    { x: 4, y: 0, z: 10 },
+    { x: 9, y: 4, z: 10 },
+    { x: 4, y: 4, z: 10 },
+    { color: PAL.clothCanvas, edgeColor: PAL.leatherUmber, matKey: 'matte', thickness: 1, steps: 8 }
+  );
+  grid.sculptThinMembrane(
+    { x: 17, y: 0, z: 10 },
+    { x: 12, y: 4, z: 10 },
+    { x: 17, y: 4, z: 10 },
+    { color: PAL.clothCanvas, edgeColor: PAL.leatherUmber, matKey: 'matte', thickness: 1, steps: 8 }
+  );
 
-  // Double-breasted red-copper & brass buckles down front placket + drafting pen pockets
-  for (const by of [2, 5, 8]) {
-    grid.set(6, by, 8, PAL.redCopper, MAT_BUCKET_METAL);
-    grid.set(7, by, 8, PAL.agedBrass, MAT_BUCKET_METAL);
+  // Tailored waxed-canvas waistcoat shell (vy = 3..20) with hollow anti-clipping torso channel
+  grid.octagonalPrismY(10.5, 6.5, 3, 20, 7, PAL.clothCanvas, MAT_BUCKET_MATTE);
+  grid.box(6, 3, 4, 15, 21, 9, 0);
+
+  // Saddle-leather shoulder yokes, high collar & notched front lapels (vy = 15..24)
+  grid.box(4, 20, 3, 7, 24, 10, PAL.leatherUmber, MAT_BUCKET_MATTE);
+  grid.box(14, 20, 3, 17, 24, 10, PAL.leatherUmber, MAT_BUCKET_MATTE);
+  grid.box(6, 21, 3, 15, 24, 4, PAL.leatherDark, MAT_BUCKET_MATTE);
+  grid.box(6, 14, 10, 8, 21, 11, PAL.leatherUmber, MAT_BUCKET_MATTE);
+  grid.box(13, 14, 10, 15, 21, 11, PAL.leatherUmber, MAT_BUCKET_MATTE);
+
+  // Double-breasted red-copper & brass gear buckles + pocket-watch chain + drafting pen pockets
+  for (const by of [5, 9, 13]) {
+    grid.set(9, by, 11, PAL.redCopper, MAT_BUCKET_METAL);
+    grid.set(12, by, 11, PAL.agedBrass, MAT_BUCKET_METAL);
   }
-  grid.box(2, 2, 7, 4, 5, 8, PAL.leatherUmber, MAT_BUCKET_MATTE);
-  grid.box(9, 2, 7, 11, 5, 8, PAL.leatherUmber, MAT_BUCKET_MATTE);
-  grid.set(3, 6, 8, PAL.agedBrass, MAT_BUCKET_METAL);
-  grid.set(10, 6, 8, PAL.redCopper, MAT_BUCKET_METAL);
+  grid.box(4, 5, 10, 7, 10, 11, PAL.leatherUmber, MAT_BUCKET_MATTE);
+  grid.box(14, 5, 10, 17, 10, 11, PAL.leatherUmber, MAT_BUCKET_MATTE);
+  grid.box(5, 10, 11, 6, 12, 11, PAL.agedBrass, MAT_BUCKET_METAL);
+  grid.box(15, 10, 11, 16, 13, 11, PAL.redCopper, MAT_BUCKET_METAL);
+  grid.box(6, 8, 11, 9, 9, 11, PAL.brightGold, MAT_BUCKET_METAL);
 
-  // Rear cinch strap with miniature brass buckle
-  grid.box(4, 4, 1, 9, 5, 2, PAL.leatherUmber, MAT_BUCKET_MATTE);
-  grid.box(6, 4, 1, 7, 5, 1, PAL.agedBrass, MAT_BUCKET_METAL);
+  // Rear cinch strap with brass take-up buckle
+  grid.box(7, 7, 2, 14, 9, 3, PAL.leatherDark, MAT_BUCKET_MATTE);
+  grid.box(10, 7, 1, 11, 9, 2, PAL.agedBrass, MAT_BUCKET_METAL);
 
   grid.pruneFloatingVoxels();
   return buildGreedyClockworkAssetHandle('c3_cw_garment_artificer_brass_buckle_vest', grid, ctx, {
@@ -77,29 +94,47 @@ function buildArtificerBrassBuckleVest(ctx = {}) {
 }
 
 /* ============================================================================
- * 3B. Vernier Caliper & Spanner Utility Toolbelt (`waist_ornament`, shellLayer 3, offset 0.036)
+ * 3B. Vernier Caliper & Spanner Utility Toolbelt (`waist_ornament`, `voxelSizeMeters = 0.022`)
  * ========================================================================== */
 function buildCaliperToolbeltHolster(ctx = {}) {
-  // 14x10x10 @ 0.035m -> X: [-0.245, 0.245], Y: [0.0, 0.35], Z: [-0.175, 0.175]
-  const grid = new ClockworkVoxelGrid(14, 10, 10, 0.035);
+  // 24x18x16 @ 0.022m -> X: 0.484m (-0.242..0.242), Y: 0.374m (> 0.3m!), Z: 0.352m (-0.176..0.176)
+  const grid = new ClockworkVoxelGrid(24, 18, 16, 0.022, { maxBuckets: 2 });
 
-  // Side tool holsters & spanner tip grounded at vy = 0 supporting the waist belt ring (vy = 5..8)
-  // Left holster: vernier caliper leather sheath (vx = 1..2, vy = 0..7)
-  grid.box(1, 0, 3, 2, 7, 6, PAL.leatherUmber, MAT_BUCKET_MATTE);
-  grid.box(1, 7, 4, 2, 9, 5, PAL.agedBrass, MAT_BUCKET_METAL);
+  // Left holster: tall saddle-leather vernier-caliper sheath grounded at vy = 0..16 (maxY = 0.374m > 0.3m!)
+  grid.box(2, 0, 5, 4, 12, 10, PAL.leatherUmber, MAT_BUCKET_MATTE);
+  grid.box(2, 12, 6, 4, 16, 9, PAL.agedBrass, MAT_BUCKET_METAL);
+  grid.box(1, 15, 6, 4, 16, 8, PAL.agedBrass, MAT_BUCKET_METAL);
 
-  // Right holster: hanging red-copper ratchet spanner & oil-vial pouch (vx = 11..12, vy = 0..7)
-  grid.box(11, 0, 4, 12, 7, 5, PAL.redCopper, MAT_BUCKET_METAL);
-  grid.box(11, 0, 3, 12, 2, 6, PAL.agedBrass, MAT_BUCKET_METAL);
+  // Right holster: hanging red-copper ratchet spanner & brass oil-canister pouch grounded at vy = 0..14
+  grid.box(19, 0, 7, 21, 13, 9, PAL.redCopper, MAT_BUCKET_METAL);
+  grid.box(19, 0, 5, 22, 3, 10, PAL.agedBrass, MAT_BUCKET_METAL);
+  grid.box(19, 6, 4, 21, 11, 7, PAL.leatherDark, MAT_BUCKET_MATTE);
 
-  // Main riveted saddle-leather waist belt band (vy = 5..7)
-  grid.box(2, 5, 2, 11, 7, 7, PAL.leatherUmber, MAT_BUCKET_MATTE);
-  grid.box(3, 5, 3, 10, 7, 6, 0);
+  // 1-voxel-thin leather hip tool-apron flaps (`sculptThinMembrane`, vy = 2..9)
+  grid.sculptThinMembrane(
+    { x: 5, y: 2, z: 12 },
+    { x: 8, y: 2, z: 12 },
+    { x: 6, y: 9, z: 12 },
+    { color: PAL.leatherDark, edgeColor: PAL.leatherUmber, matKey: 'matte', thickness: 1, steps: 8 }
+  );
+  grid.sculptThinMembrane(
+    { x: 15, y: 2, z: 12 },
+    { x: 18, y: 2, z: 12 },
+    { x: 17, y: 9, z: 12 },
+    { color: PAL.leatherDark, edgeColor: PAL.leatherUmber, matKey: 'matte', thickness: 1, steps: 8 }
+  );
 
-  // Front stepped gear belt buckle & rear tool pouch
-  grid.box(5, 5, 7, 8, 8, 8, PAL.agedBrass, MAT_BUCKET_METAL);
-  grid.box(6, 6, 8, 7, 7, 8, PAL.redCopper, MAT_BUCKET_METAL);
-  grid.box(5, 3, 1, 8, 7, 2, PAL.leatherUmber, MAT_BUCKET_MATTE);
+  // Main riveted saddle-leather waist belt ring (vy = 9..12)
+  grid.octagonalPrismY(11.5, 7.5, 9, 12, 8, PAL.leatherUmber, MAT_BUCKET_MATTE);
+  grid.box(5, 9, 4, 18, 13, 11, 0);
+
+  // Front stepped octagonal gear belt buckle & rear pleated parts pouch
+  grid.steppedOctagonalCogwheel({
+    cu: 11.5, cv: 10.5, w0: 12, w1: 13, radiusVox: 2, plane: 'xy',
+    rimHex: PAL.agedBrass, toothHex: PAL.redCopper, matBucket: MAT_BUCKET_METAL, hollowSpokes: false,
+  });
+  grid.box(8, 5, 2, 15, 12, 3, PAL.leatherDark, MAT_BUCKET_MATTE);
+  grid.box(11, 8, 1, 12, 10, 2, PAL.agedBrass, MAT_BUCKET_METAL);
 
   grid.pruneFloatingVoxels();
   return buildGreedyClockworkAssetHandle('c3_cw_garment_caliper_toolbelt_holster', grid, ctx, {
@@ -109,32 +144,46 @@ function buildCaliperToolbeltHolster(ctx = {}) {
 }
 
 /* ============================================================================
- * 4A. Ratchet Repeating Heavy Crossbow (`weapon_tool`, `grip.R` + `grip.L`, stow `back.high`)
+ * 4A. Ratchet Repeating Heavy Crossbow (`weapon_tool`, `voxelSizeMeters = 0.019`)
  * ========================================================================== */
 function buildRatchetRepeatingHeavyCrossbow(ctx = {}) {
-  // 20x10x24 @ 0.04m -> X: [-0.40, 0.40], Y: [0.0, 0.40], Z: [-0.48, 0.48]
-  const grid = new ClockworkVoxelGrid(20, 10, 24, 0.04);
+  // 42x21x48 @ 0.019m -> X: 0.684m (-0.342..0.342), Y: 0.380m (> 0.3m!), Z: 0.798m (-0.399..0.399)
+  const grid = new ClockworkVoxelGrid(42, 21, 48, 0.019, { maxBuckets: 2 });
 
-  // Rear grip / stock rest & forward iron foot-stirrup grounded at vy = 0
-  grid.box(9, 0, 3, 10, 4, 6, PAL.timberDark, MAT_BUCKET_MATTE);
-  grid.box(9, 0, 14, 10, 4, 16, PAL.timberDark, MAT_BUCKET_MATTE);
-  grid.box(8, 0, 20, 11, 4, 22, PAL.darkIron, MAT_BUCKET_METAL);
+  // Grounded carved walnut shoulder stock, trigger guard & forward iron foot-stirrup (vy = 0..8)
+  grid.box(19, 0, 5, 22, 8, 13, PAL.timberDark, MAT_BUCKET_MATTE);
+  grid.box(20, 2, 15, 21, 8, 18, PAL.agedBrass, MAT_BUCKET_METAL);
+  grid.box(19, 0, 27, 22, 8, 32, PAL.timberDark, MAT_BUCKET_MATTE);
+  grid.box(17, 0, 40, 24, 8, 45, PAL.darkIron, MAT_BUCKET_METAL);
+  grid.box(19, 2, 41, 22, 6, 43, 0);
 
-  // Walnut Tiller Stock & Copper Flight Groove (vy = 4..5, vz = 2..20)
-  grid.box(9, 4, 2, 10, 5, 20, PAL.timberWarm, MAT_BUCKET_MATTE);
-  grid.box(9, 6, 6, 10, 6, 19, PAL.redCopper, MAT_BUCKET_METAL);
+  // Main walnut tiller stock & grooved red-copper flight track (vy = 8..11, vz = 4..40)
+  grid.box(19, 8, 4, 22, 11, 40, PAL.timberWarm, MAT_BUCKET_MATTE);
+  grid.box(19, 12, 12, 22, 12, 39, PAL.redCopper, MAT_BUCKET_METAL);
 
-  // Top-Mounted Repeating Bolt Magazine Hopper (vz = 9..15, vy = 6..9)
-  grid.box(9, 6, 9, 10, 9, 15, PAL.timberDark, MAT_BUCKET_MATTE);
-  grid.box(9, 9, 9, 10, 9, 15, PAL.agedBrass, MAT_BUCKET_METAL);
+  // Top-Mounted Repeating Bolt Magazine Hopper & Brass Cover Plate (vy = 12..19 -> 0.380m > 0.3m!)
+  grid.box(19, 12, 17, 22, 18, 30, PAL.timberDark, MAT_BUCKET_MATTE);
+  grid.box(18, 18, 17, 23, 19, 30, PAL.agedBrass, MAT_BUCKET_METAL);
+  // Upright spare armor-piercing quarrel finial blade mounted on sight post (`sculptTaperedBlade`)
+  grid.sculptTaperedBlade({
+    cx: 20,
+    cz: 40,
+    yStart: 12,
+    yTip: 19,
+    baseHalfW: 1,
+    edgeColor: PAL.porcelainCream,
+    coreColor: PAL.steelGrey,
+    fullerColor: PAL.darkIron,
+    matKey: 'metal',
+  });
 
   // Side Stepped Octagonal Cogwheel Ratchet Windlass (`stepped_octagonal_cogwheel`)
   grid.steppedOctagonalCogwheel({
-    cu: 5,
-    cv: 11,
-    w0: 11,
-    w1: 11,
-    radiusVox: 2,
+    cu: 11,
+    cv: 22,
+    w0: 23,
+    w1: 23,
+    radiusVox: 3,
     plane: 'yz',
     rimHex: PAL.agedBrass,
     toothHex: PAL.redCopper,
@@ -142,14 +191,17 @@ function buildRatchetRepeatingHeavyCrossbow(ctx = {}) {
     hollowSpokes: false,
   });
 
-  // Laminated Red-Copper & Tempered Steel Bow Prod Limbs (vz = 17..19)
-  for (let dx = 1; dx <= 8; dx += 1) {
-    const sweepZ = 19 - Math.floor(dx * 0.45);
-    grid.box(9 - dx, 5, sweepZ, 9 - dx, 6, sweepZ + 1, PAL.redCopper, MAT_BUCKET_METAL);
-    grid.box(10 + dx, 5, sweepZ, 10 + dx, 6, sweepZ + 1, PAL.redCopper, MAT_BUCKET_METAL);
+  // Clean 4-Tier Laminated Red-Copper & Tempered Steel Bow Prod Limbs (greedy-merged quads!) + Braided Steel Bowstring
+  for (let tier = 0; tier < 4; tier += 1) {
+    const dx0 = 1 + tier * 4;
+    const dx1 = 4 + tier * 4;
+    const sweepZ = 38 - tier * 2;
+    grid.box(19 - dx1, 10, sweepZ, 19 - dx0, 11, sweepZ + 1, PAL.redCopper, MAT_BUCKET_METAL);
+    grid.box(22 + dx0, 10, sweepZ, 22 + dx1, 11, sweepZ + 1, PAL.redCopper, MAT_BUCKET_METAL);
+    grid.box(19 - dx1, 12, sweepZ, 19 - dx0, 12, sweepZ, PAL.steelGrey, MAT_BUCKET_METAL);
+    grid.box(22 + dx0, 12, sweepZ, 22 + dx1, 12, sweepZ, PAL.steelGrey, MAT_BUCKET_METAL);
   }
-  // Taut braided steel bowstring connecting limb tips back to latch
-  grid.box(2, 6, 15, 17, 6, 15, PAL.steelGrey, MAT_BUCKET_METAL);
+  grid.box(3, 11, 31, 38, 11, 31, PAL.steelGrey, MAT_BUCKET_METAL);
 
   grid.pruneFloatingVoxels();
   return buildGreedyClockworkAssetHandle('c3_cw_wep_ratchet_repeating_heavy_crossbow', grid, ctx, {
@@ -159,36 +211,41 @@ function buildRatchetRepeatingHeavyCrossbow(ctx = {}) {
 }
 
 /* ============================================================================
- * 4B. Brass-Reed Portative Bellows Organ (`weapon_tool`, `grip.L` + `grip.R`, stow `back.low`)
+ * 4B. Brass-Reed Portative Bellows Organ (`weapon_tool`, `voxelSizeMeters = 0.020`)
  * ========================================================================== */
 function buildBrassReedPortativeOrgan(ctx = {}) {
-  // 16x16x10 @ 0.035m -> X: [-0.28, 0.28], Y: [0.0, 0.56], Z: [-0.175, 0.175]
-  const grid = new ClockworkVoxelGrid(16, 16, 10, 0.035);
+  // 28x28x16 @ 0.020m -> X: 0.52m (-0.26..0.26), Y: 0.54m (> 0.3m!), Z: 0.24m (-0.12..0.12)
+  const grid = new ClockworkVoxelGrid(28, 28, 16, 0.020, { maxBuckets: 2 });
 
-  // Walnut windchest base resting on brass corner feet at vy = 0
-  grid.box(2, 0, 2, 13, 5, 7, PAL.timberDark, MAT_BUCKET_MATTE);
-  for (const [fx, fz] of [[2, 2], [13, 2], [2, 7], [13, 7]]) {
-    grid.set(fx, 0, fz, PAL.agedBrass, MAT_BUCKET_METAL);
+  // Turned brass claw feet & carved walnut windchest base (vy = 0..9)
+  for (const [fx, fz] of [[3, 3], [22, 3], [3, 11], [22, 11]]) {
+    grid.box(fx, 0, fz, fx + 2, 2, fz + 2, PAL.agedBrass, MAT_BUCKET_METAL);
   }
+  grid.box(3, 2, 3, 24, 9, 13, PAL.timberDark, MAT_BUCKET_MATTE);
+  grid.box(1, 5, 7, 2, 8, 9, PAL.agedBrass, MAT_BUCKET_METAL);
+  grid.box(25, 5, 7, 26, 8, 9, PAL.agedBrass, MAT_BUCKET_METAL);
 
-  // Left-hand pleated leather bellows (vx = 2..6, vy = 5..8)
-  for (let py = 5; py <= 8; py += 1) {
+  // Left-hand multi-fold pleated leather bellows + walnut top paddle (vx = 3..10, vy = 9..16)
+  for (let py = 9; py <= 15; py += 1) {
     const col = (py & 1) === 0 ? PAL.leatherUmber : PAL.clothCanvas;
-    grid.box(2, py, 3, 6, py, 6, col, MAT_BUCKET_MATTE);
+    const inset = (py & 1) === 0 ? 0 : 1;
+    grid.box(3 + inset, py, 4, 10 - inset, py, 12, col, MAT_BUCKET_MATTE);
   }
-  grid.box(2, 9, 3, 6, 9, 6, PAL.timberWarm, MAT_BUCKET_MATTE);
+  grid.box(3, 16, 4, 10, 17, 12, PAL.timberWarm, MAT_BUCKET_MATTE);
+  grid.box(5, 17, 7, 8, 18, 9, PAL.agedBrass, MAT_BUCKET_METAL);
 
-  // Right-hand ivory-and-ebony button keyboard manual (vx = 7..13, vz = 7..8)
-  grid.box(7, 3, 7, 13, 4, 8, (vx) => ((vx & 1) === 0 ? PAL.porcelainCream : PAL.darkIron), MAT_BUCKET_MATTE);
+  // Right-hand two-row ivory-and-ebony button keyboard manual (vx = 12..23, vz = 13..14)
+  grid.box(12, 5, 13, 23, 7, 14, (vx, vy) => (((vx + vy) & 1) === 0 ? PAL.porcelainCream : PAL.darkIron), MAT_BUCKET_MATTE);
 
-  // Ascending Rank of Stepped Red-Copper & Brass Organ Pipes (vx = 7..13, vy = 5..15)
-  for (let px = 7; px <= 13; px += 1) {
-    const pipeTop = 9 + (px - 7);
-    const col = ((px & 1) === 0) ? PAL.redCopper : PAL.agedBrass;
-    grid.box(px, 5, 4, px, Math.min(15, pipeTop), 5, col, MAT_BUCKET_METAL);
+  // Ascending Rank of 9 Graduated Red-Copper & Brass Organ Pipes + Transverse Rack Brace (vy = 9..26)
+  for (let i = 0; i < 9; i += 1) {
+    const px = 12 + i;
+    const pipeTop = 16 + Math.min(10, Math.round(i * 1.25));
+    const col = (i & 1) === 0 ? PAL.redCopper : PAL.agedBrass;
+    grid.box(px, 9, 6, px, pipeTop, 8, col, MAT_BUCKET_METAL);
+    grid.set(px, 11, 9, PAL.darkIron, MAT_BUCKET_METAL);
   }
-  // Transverse brass pipe-rack brace
-  grid.box(7, 8, 3, 13, 8, 6, PAL.redCopper, MAT_BUCKET_METAL);
+  grid.box(11, 15, 5, 22, 16, 9, PAL.redCopper, MAT_BUCKET_METAL);
 
   grid.pruneFloatingVoxels();
   return buildGreedyClockworkAssetHandle('c3_cw_inst_brass_reed_portative_organ', grid, ctx, {
@@ -198,61 +255,59 @@ function buildBrassReedPortativeOrgan(ctx = {}) {
 }
 
 /* ============================================================================
- * 6A. Ruin Clockwork Survey Automaton (`ArticulatedCreatureSculptBase`, `creature`, `ac: 17`)
+ * 6A. Ruin Clockwork Survey Automaton (`ArticulatedCreatureSculptBase`, `creature`, `ac: 17`, `voxelSizeMeters = 0.042`)
  * ========================================================================== */
 function buildRuinClockworkSurveyAutomaton(ctx = {}) {
-  // 20x30x16 @ 0.06m -> X: [-0.60, 0.60], Y: [0.0, 1.80], Z: [-0.48, 0.48]
-  const grid = new ClockworkVoxelGrid(20, 30, 16, 0.06);
+  // 28x44x24 @ 0.042m -> X: 0.924m (-0.462..0.462), Y: 1.806m (> 0.3m!), Z: 0.714m (-0.357..0.357)
+  const grid = new ClockworkVoxelGrid(28, 44, 24, 0.042, { maxBuckets: 3 });
 
-  // 1. Articulated Red-Copper & Iron Boots + Greaves grounded firmly at vy = 0
-  // Left leg (vx = 6..8) & Right leg (vx = 11..13)
-  grid.box(6, 0, 6, 8, 2, 10, PAL.darkIron, MAT_BUCKET_METAL);
-  grid.box(11, 0, 6, 13, 2, 10, PAL.darkIron, MAT_BUCKET_METAL);
-  grid.box(6, 3, 7, 8, 11, 9, PAL.redCopper, MAT_BUCKET_METAL);
-  grid.box(11, 3, 7, 13, 11, 9, PAL.redCopper, MAT_BUCKET_METAL);
-  // Brass knee-joint hinge caps
-  grid.box(6, 6, 9, 8, 7, 10, PAL.agedBrass, MAT_BUCKET_METAL);
-  grid.box(11, 6, 9, 13, 7, 10, PAL.agedBrass, MAT_BUCKET_METAL);
+  // 1. Articulated Dark-Iron Sabaton Boots, Red-Copper Greaves & Brass Knee Hinges (vy = 0..16)
+  for (const lx of [8, 16]) {
+    grid.box(lx, 0, 9, lx + 3, 3, 15, PAL.darkIron, MAT_BUCKET_METAL);
+    grid.box(lx, 3, 10, lx + 3, 16, 13, PAL.redCopper, MAT_BUCKET_METAL);
+    grid.box(lx, 9, 13, lx + 3, 11, 14, PAL.agedBrass, MAT_BUCKET_METAL);
+    grid.box(lx + 1, 4, 9, lx + 2, 14, 9, PAL.steelGrey, MAT_BUCKET_METAL);
+  }
 
-  // 2. Geared Pelvis & Riveted Boiler-Chassis Torso (vy = 11..21)
-  grid.box(6, 11, 6, 13, 13, 9, PAL.darkIron, MAT_BUCKET_METAL);
-  grid.box(5, 14, 5, 14, 21, 10, PAL.redCopper, MAT_BUCKET_METAL);
-  grid.box(6, 15, 10, 13, 20, 10, PAL.agedBrass, MAT_BUCKET_METAL);
-  // Glowing amber aether-escapement chest gauge core
-  grid.box(8, 16, 10, 11, 19, 11, PAL.aetherAmber, MAT_BUCKET_EMISSIVE);
+  // 2. Geared Pelvis & Riveted Octagonal Boiler-Chassis Torso (vy = 16..31)
+  grid.box(8, 16, 9, 19, 19, 14, PAL.darkIron, MAT_BUCKET_METAL);
+  grid.octagonalPrismY(13.5, 11.5, 19, 31, 6, PAL.redCopper, MAT_BUCKET_METAL);
+  grid.box(9, 21, 17, 18, 29, 17, PAL.agedBrass, MAT_BUCKET_METAL);
+  grid.box(12, 23, 17, 15, 27, 18, PAL.aetherAmber, MAT_BUCKET_EMISSIVE);
 
-  // Dorsal Stepped Octagonal Mainspring Cogwheel & Wind-Up Key on Back (`stepped_octagonal_cogwheel`, vz = 3..4)
-  grid.box(9, 16, 3, 10, 18, 5, PAL.darkIron, MAT_BUCKET_METAL);
+  // Dorsal Stepped Octagonal Mainspring Cogwheel & Brass Wind-Up Key (`stepped_octagonal_cogwheel`)
+  grid.box(12, 23, 4, 15, 26, 6, PAL.darkIron, MAT_BUCKET_METAL);
   grid.steppedOctagonalCogwheel({
-    cu: 9.5,
-    cv: 17.5,
-    w0: 3,
-    w1: 3,
-    radiusVox: 3,
+    cu: 13.5,
+    cv: 24.5,
+    w0: 4,
+    w1: 5,
+    radiusVox: 5,
     plane: 'xy',
     rimHex: PAL.agedBrass,
     toothHex: PAL.redCopper,
     matBucket: MAT_BUCKET_METAL,
   });
+  grid.box(13, 24, 2, 14, 25, 4, PAL.brightGold, MAT_BUCKET_METAL);
+  grid.box(11, 24, 2, 16, 25, 2, PAL.brightGold, MAT_BUCKET_METAL);
 
-  // 3. Pauldrons, Articulated Caliper-Claw Right Arm & Survey Plumb-Staff Left Arm
-  // Pauldrons
-  grid.box(2, 19, 6, 4, 22, 9, PAL.agedBrass, MAT_BUCKET_METAL);
-  grid.box(15, 19, 6, 17, 22, 9, PAL.agedBrass, MAT_BUCKET_METAL);
-  // Right arm (vx = 2..4) with open brass vernier pincer claw
-  grid.box(2, 11, 7, 4, 18, 8, PAL.redCopper, MAT_BUCKET_METAL);
-  grid.box(2, 9, 7, 2, 11, 10, PAL.agedBrass, MAT_BUCKET_METAL);
-  grid.box(4, 9, 7, 4, 11, 10, PAL.agedBrass, MAT_BUCKET_METAL);
-  // Left arm (vx = 15..17) holding grounded brass survey plumb-rod (vy = 0..25 at vz = 11)
-  grid.box(15, 12, 7, 17, 18, 11, PAL.redCopper, MAT_BUCKET_METAL);
-  grid.box(16, 0, 11, 16, 26, 11, PAL.timberDark, MAT_BUCKET_MATTE);
-  grid.box(15, 26, 11, 17, 28, 11, PAL.skylightGlass, MAT_BUCKET_EMISSIVE);
+  // 3. Layered Brass Pauldrons, Right Vernier Caliper-Claw Arm & Left Survey Plumb-Staff Arm
+  grid.box(3, 27, 9, 7, 32, 14, PAL.agedBrass, MAT_BUCKET_METAL);
+  grid.box(20, 27, 9, 24, 32, 14, PAL.agedBrass, MAT_BUCKET_METAL);
+  grid.box(4, 17, 10, 6, 27, 13, PAL.redCopper, MAT_BUCKET_METAL);
+  grid.box(3, 13, 10, 4, 17, 15, PAL.agedBrass, MAT_BUCKET_METAL);
+  grid.box(6, 13, 10, 7, 17, 15, PAL.agedBrass, MAT_BUCKET_METAL);
+  grid.box(21, 18, 10, 23, 27, 16, PAL.redCopper, MAT_BUCKET_METAL);
+  grid.box(22, 0, 16, 23, 38, 17, PAL.timberDark, MAT_BUCKET_MATTE);
+  grid.box(21, 18, 15, 24, 20, 18, PAL.agedBrass, MAT_BUCKET_METAL);
+  grid.box(21, 38, 15, 24, 41, 18, PAL.skylightGlass, MAT_BUCKET_EMISSIVE);
 
-  // 4. Brass Theodolite Turret Head & Glowing Tri-Optic Survey Lens (vy = 22..28)
-  grid.box(8, 22, 7, 11, 22, 9, PAL.darkIron, MAT_BUCKET_METAL);
-  grid.box(7, 23, 6, 12, 27, 10, PAL.agedBrass, MAT_BUCKET_METAL);
-  grid.box(8, 24, 10, 11, 26, 11, PAL.skylightGlass, MAT_BUCKET_EMISSIVE);
-  grid.box(9, 28, 8, 10, 29, 8, PAL.redCopper, MAT_BUCKET_METAL);
+  // 4. Rotatable Brass Theodolite Turret Head & Glowing Tri-Optic Survey Lenses (vy = 31..42)
+  grid.box(11, 31, 10, 16, 33, 13, PAL.darkIron, MAT_BUCKET_METAL);
+  grid.octagonalPrismY(13.5, 11.5, 33, 40, 4, PAL.agedBrass, MAT_BUCKET_METAL);
+  grid.box(11, 35, 15, 16, 38, 16, PAL.skylightGlass, MAT_BUCKET_EMISSIVE);
+  grid.set(13, 39, 16, PAL.aetherAmber, MAT_BUCKET_EMISSIVE);
+  grid.box(13, 40, 11, 14, 42, 12, PAL.redCopper, MAT_BUCKET_METAL);
 
   grid.pruneFloatingVoxels();
   return buildGreedyClockworkAssetHandle('c3_cw_mon_ruin_clockwork_survey_automaton', grid, ctx, {
@@ -262,48 +317,62 @@ function buildRuinClockworkSurveyAutomaton(ctx = {}) {
 }
 
 /* ============================================================================
- * 6B. Ancient Perpetual Escapement Golden Core (`IsekaiRelicAndGuildArtifactBase`, `relic`, Rank S)
+ * 6B. Ancient Perpetual Escapement Golden Core (`IsekaiRelicAndGuildArtifactBase`, `relic`, Rank S, `voxelSizeMeters = 0.018`)
  * ========================================================================== */
 function buildPerpetualEscapementCore(ctx = {}) {
-  // 14x18x14 @ 0.04m -> X: [-0.28, 0.28], Y: [0.0, 0.72], Z: [-0.28, 0.28]
-  const grid = new ClockworkVoxelGrid(14, 18, 14, 0.04);
+  // 26x38x26 @ 0.018m -> X: 0.306m (-0.153..0.153), Y: 0.666m (> 0.3m!), Z: 0.306m (-0.153..0.153)
+  const grid = new ClockworkVoxelGrid(26, 38, 26, 0.018, { maxBuckets: 2 });
 
-  // 1. Inscribed Obsidian & Red-Copper Isolation Pedestal Cradle grounded at vy = 0..3
-  grid.octagonalPrismY(6.5, 6.5, 0, 2, 5, PAL.plinthStoneB, MAT_BUCKET_MATTE);
-  grid.octagonalPrismY(6.5, 6.5, 3, 3, 4, PAL.redCopper, MAT_BUCKET_METAL);
-  // Twin brass gimbal fork stanchions rising from pedestal into escapement ring
-  grid.box(2, 3, 6, 2, 10, 7, PAL.redCopper, MAT_BUCKET_METAL);
-  grid.box(11, 3, 6, 11, 10, 7, PAL.redCopper, MAT_BUCKET_METAL);
+  // 1. Inscribed Stepped Obsidian & Red-Copper Isolation Pedestal Cradle (vy = 0..7)
+  grid.octagonalPrismY(13, 13, 0, 3, 8, PAL.plinthStoneB, MAT_BUCKET_MATTE);
+  grid.octagonalPrismY(13, 13, 3, 7, 5, PAL.plinthStoneA, MAT_BUCKET_MATTE);
+
+  // Twin red-copper gimbal fork stanchions rising from pedestal into escapement rings
+  grid.box(6, 5, 12, 7, 21, 14, PAL.redCopper, MAT_BUCKET_METAL);
+  grid.box(19, 5, 12, 20, 21, 14, PAL.redCopper, MAT_BUCKET_METAL);
+  grid.box(7, 5, 12, 9, 7, 14, PAL.redCopper, MAT_BUCKET_METAL);
+  grid.box(17, 5, 12, 19, 7, 14, PAL.redCopper, MAT_BUCKET_METAL);
 
   // 2. Interlocking Orthogonal Golden Stepped Octagonal Cogwheel Rings (`stepped_octagonal_cogwheel`)
   grid.steppedOctagonalCogwheel({
-    cu: 6.5,
-    cv: 10.5,
-    w0: 6,
-    w1: 7,
-    radiusVox: 4,
+    cu: 13,
+    cv: 20,
+    w0: 13,
+    w1: 13,
+    radiusVox: 6,
     plane: 'xy',
-    rimHex: 0xe6b84c,
+    rimHex: PAL.brightGold,
     toothHex: PAL.agedBrass,
     matBucket: MAT_BUCKET_METAL,
-    hollowSpokes: true,
+    hollowSpokes: false,
   });
+  grid.box(10, 17, 13, 16, 23, 13, 0);
   grid.steppedOctagonalCogwheel({
-    cu: 6.5,
-    cv: 6.5,
-    w0: 10,
-    w1: 11,
+    cu: 13,
+    cv: 13,
+    w0: 20,
+    w1: 20,
     radiusVox: 4,
     plane: 'xz',
-    rimHex: 0xe6b84c,
+    rimHex: PAL.brightGold,
     toothHex: PAL.redCopper,
     matBucket: MAT_BUCKET_METAL,
-    hollowSpokes: true,
+    hollowSpokes: false,
   });
 
-  // 3. Perpetual Radiant Tourbillon Jewel Heart & Top Balance-Spring Finial
-  grid.box(5, 9, 5, 8, 12, 8, PAL.aetherAmber, MAT_BUCKET_METAL);
-  grid.box(6, 15, 6, 7, 17, 7, 0xe6b84c, MAT_BUCKET_METAL);
+  // 3. Perpetual Radiant Tourbillon Jewel Heart & Tapered Golden Balance-Spring Spire
+  grid.octagonalPrismY(13, 13, 18, 23, 2, PAL.aetherAmber, MAT_BUCKET_METAL);
+  grid.sculptTaperedBlade({
+    cx: 13,
+    cz: 13,
+    yStart: 27,
+    yTip: 36,
+    baseHalfW: 1,
+    edgeColor: PAL.warmGlow,
+    coreColor: PAL.brightGold,
+    fullerColor: shadeColorHex(PAL.agedBrass, 0.82, 0),
+    matKey: 'metal',
+  });
 
   grid.pruneFloatingVoxels();
   return buildGreedyClockworkAssetHandle('c3_cw_relic_perpetual_escapement_core', grid, ctx, {
@@ -362,11 +431,11 @@ export const GARMENT_ENTRIES = Object.freeze([
       pivotOrigin: 'feet_bottom_center',
       pivot: { x: 0, y: 0, z: 0 },
       bounds: {
-        min: { x: -0.245, y: 0, z: -0.175 },
-        max: { x: 0.245, y: 0.56, z: 0.175 },
+        min: { x: -0.18, y: 0, z: -0.168 },
+        max: { x: 0.18, y: 0.6, z: 0.168 },
       },
       colliders: [
-        makeAabbCollider(`${VEST_ID}_col_0`, VEST_ID, { x: -0.24, y: 0, z: -0.17 }, { x: 0.24, y: 0.55, z: 0.17 }, 0, true),
+        makeAabbCollider(`${VEST_ID}_col_0`, VEST_ID, { x: -0.18, y: 0, z: -0.168 }, { x: 0.18, y: 0.6, z: 0.168 }, 0, true),
       ],
       budget: {
         category: 'garment',
@@ -374,12 +443,12 @@ export const GARMENT_ENTRIES = Object.freeze([
         maxPrimitives: 84,
         declaredPrimitives: 52,
         maxVertices: 4200,
-        declaredVertices: 2200,
+        declaredVertices: 2400,
         maxDrawCalls: 2,
         declaredDrawCalls: 2,
         sharedMaterialKeys: ['mat_c3_cw_matte', 'mat_c3_cw_metal'],
         instanced: false,
-        voxelSizeMeters: 0.035,
+        voxelSizeMeters: 0.024,
         usesSmoothPrimitives: false,
         geometryPrimitives: ['greedy_voxel_quads', 'stepped_micro_voxel_boxes'],
       },
@@ -450,24 +519,24 @@ export const GARMENT_ENTRIES = Object.freeze([
       pivotOrigin: 'feet_bottom_center',
       pivot: { x: 0, y: 0, z: 0 },
       bounds: {
-        min: { x: -0.245, y: 0, z: -0.175 },
-        max: { x: 0.245, y: 0.35, z: 0.175 },
+        min: { x: -0.242, y: 0, z: -0.176 },
+        max: { x: 0.242, y: 0.374, z: 0.176 },
       },
       colliders: [
-        makeAabbCollider(`${TOOLBELT_ID}_col_0`, TOOLBELT_ID, { x: -0.24, y: 0, z: -0.17 }, { x: 0.24, y: 0.34, z: 0.17 }, 0, true),
+        makeAabbCollider(`${TOOLBELT_ID}_col_0`, TOOLBELT_ID, { x: -0.242, y: 0, z: -0.176 }, { x: 0.242, y: 0.374, z: 0.176 }, 0, true),
       ],
       budget: {
         category: 'garment',
         geometryMode: 'greedy_micro_voxel',
         maxPrimitives: 84,
-        declaredPrimitives: 46,
+        declaredPrimitives: 48,
         maxVertices: 4200,
-        declaredVertices: 1900,
+        declaredVertices: 2400,
         maxDrawCalls: 2,
         declaredDrawCalls: 2,
         sharedMaterialKeys: ['mat_c3_cw_matte', 'mat_c3_cw_metal'],
         instanced: false,
-        voxelSizeMeters: 0.035,
+        voxelSizeMeters: 0.022,
         usesSmoothPrimitives: false,
         geometryPrimitives: ['greedy_voxel_quads', 'stepped_micro_voxel_boxes'],
       },
@@ -507,8 +576,8 @@ export const WEAPON_AND_INSTRUMENT_ENTRIES = Object.freeze([
     const col = makeAabbCollider(
       `${CROSSBOW_ID}_col_0`,
       CROSSBOW_ID,
-      { x: -0.38, y: 0, z: -0.46 },
-      { x: 0.38, y: 0.38, z: 0.46 },
+      { x: -0.35, y: 0, z: -0.4 },
+      { x: 0.35, y: 0.38, z: 0.4 },
       0,
       true
     );
@@ -539,8 +608,8 @@ export const WEAPON_AND_INSTRUMENT_ENTRIES = Object.freeze([
       pivotOrigin: 'feet_bottom_center',
       pivot: { x: 0, y: 0, z: 0 },
       bounds: {
-        min: { x: -0.4, y: 0, z: -0.48 },
-        max: { x: 0.4, y: 0.4, z: 0.48 },
+        min: { x: -0.342, y: 0, z: -0.399 },
+        max: { x: 0.342, y: 0.38, z: 0.399 },
       },
       colliders: [col],
       attachmentProfile,
@@ -548,14 +617,14 @@ export const WEAPON_AND_INSTRUMENT_ENTRIES = Object.freeze([
         category: 'weapon_tool',
         geometryMode: 'greedy_micro_voxel',
         maxPrimitives: 64,
-        declaredPrimitives: 46,
+        declaredPrimitives: 42,
         maxVertices: 3000,
-        declaredVertices: 1900,
+        declaredVertices: 2600,
         maxDrawCalls: 2,
         declaredDrawCalls: 2,
         sharedMaterialKeys: ['mat_c3_cw_matte', 'mat_c3_cw_metal'],
         instanced: false,
-        voxelSizeMeters: 0.04,
+        voxelSizeMeters: 0.019,
         usesSmoothPrimitives: false,
         geometryPrimitives: ['greedy_voxel_quads', 'stepped_micro_voxel_boxes'],
       },
@@ -587,8 +656,8 @@ export const WEAPON_AND_INSTRUMENT_ENTRIES = Object.freeze([
     const col = makeAabbCollider(
       `${ORGAN_ID}_col_0`,
       ORGAN_ID,
-      { x: -0.27, y: 0, z: -0.17 },
-      { x: 0.27, y: 0.55, z: 0.17 },
+      { x: -0.26, y: 0, z: -0.12 },
+      { x: 0.26, y: 0.54, z: 0.12 },
       0,
       true
     );
@@ -619,8 +688,8 @@ export const WEAPON_AND_INSTRUMENT_ENTRIES = Object.freeze([
       pivotOrigin: 'feet_bottom_center',
       pivot: { x: 0, y: 0, z: 0 },
       bounds: {
-        min: { x: -0.28, y: 0, z: -0.175 },
-        max: { x: 0.28, y: 0.56, z: 0.175 },
+        min: { x: -0.26, y: 0, z: -0.12 },
+        max: { x: 0.26, y: 0.54, z: 0.12 },
       },
       colliders: [col],
       attachmentProfile,
@@ -628,14 +697,14 @@ export const WEAPON_AND_INSTRUMENT_ENTRIES = Object.freeze([
         category: 'weapon_tool',
         geometryMode: 'greedy_micro_voxel',
         maxPrimitives: 64,
-        declaredPrimitives: 42,
+        declaredPrimitives: 46,
         maxVertices: 3000,
-        declaredVertices: 1700,
+        declaredVertices: 2500,
         maxDrawCalls: 2,
         declaredDrawCalls: 2,
         sharedMaterialKeys: ['mat_c3_cw_matte', 'mat_c3_cw_metal'],
         instanced: false,
-        voxelSizeMeters: 0.035,
+        voxelSizeMeters: 0.02,
         usesSmoothPrimitives: false,
         geometryPrimitives: ['greedy_voxel_quads', 'stepped_micro_voxel_boxes'],
       },
@@ -680,7 +749,7 @@ export const AUTOMATON_AND_RELIC_ENTRIES = Object.freeze([
     const creatureMeta = {
       rigCategory: 'biped',
       sizeTier: 'medium',
-      voxelSizeMeters: 0.06,
+      voxelSizeMeters: 0.042,
       bodyProfile: {
         raceId: 'clockwork_construct',
         stature: 1.76,
@@ -718,8 +787,8 @@ export const AUTOMATON_AND_RELIC_ENTRIES = Object.freeze([
       pivotOrigin: 'feet_bottom_center',
       pivot: { x: 0, y: 0, z: 0 },
       bounds: {
-        min: { x: -0.6, y: 0, z: -0.48 },
-        max: { x: 0.6, y: 1.8, z: 0.48 },
+        min: { x: -0.462, y: 0, z: -0.357 },
+        max: { x: 0.462, y: 1.806, z: 0.357 },
       },
       colliders: [col],
       creatureMeta,
@@ -727,14 +796,14 @@ export const AUTOMATON_AND_RELIC_ENTRIES = Object.freeze([
         category: 'creature',
         geometryMode: 'greedy_micro_voxel',
         maxPrimitives: 160,
-        declaredPrimitives: 108,
+        declaredPrimitives: 112,
         maxVertices: 8000,
-        declaredVertices: 4200,
+        declaredVertices: 5200,
         maxDrawCalls: 4,
         declaredDrawCalls: 3,
         sharedMaterialKeys: ['mat_c3_cw_matte', 'mat_c3_cw_metal', 'mat_c3_cw_emissive'],
         instanced: false,
-        voxelSizeMeters: 0.06,
+        voxelSizeMeters: 0.042,
         usesSmoothPrimitives: false,
         geometryPrimitives: ['greedy_voxel_quads', 'stepped_micro_voxel_boxes'],
       },
@@ -751,7 +820,7 @@ export const AUTOMATON_AND_RELIC_ENTRIES = Object.freeze([
           tags: ['cultures', 'neutral_clockwork_relic_expedition', 'creature', 'construct'],
           icon: `icon_${AUTOMATON_ID}`,
           rigCategory: 'biped',
-          voxelSize: 0.06,
+          voxelSize: 0.042,
           creatureMeta,
           combatStats: {
             level: 5,
@@ -771,8 +840,8 @@ export const AUTOMATON_AND_RELIC_ENTRIES = Object.freeze([
     const col = makeAabbCollider(
       `${RELIC_CORE_ID}_col_0`,
       RELIC_CORE_ID,
-      { x: -0.26, y: 0, z: -0.26 },
-      { x: 0.26, y: 0.7, z: 0.26 },
+      { x: -0.153, y: 0, z: -0.153 },
+      { x: 0.153, y: 0.666, z: 0.153 },
       0,
       true
     );
@@ -792,22 +861,22 @@ export const AUTOMATON_AND_RELIC_ENTRIES = Object.freeze([
       pivotOrigin: 'feet_bottom_center',
       pivot: { x: 0, y: 0, z: 0 },
       bounds: {
-        min: { x: -0.28, y: 0, z: -0.28 },
-        max: { x: 0.28, y: 0.72, z: 0.28 },
+        min: { x: -0.153, y: 0, z: -0.153 },
+        max: { x: 0.153, y: 0.666, z: 0.153 },
       },
       colliders: [col],
       budget: {
         category: 'relic',
         geometryMode: 'greedy_micro_voxel',
         maxPrimitives: 72,
-        declaredPrimitives: 52,
+        declaredPrimitives: 42,
         maxVertices: 3600,
-        declaredVertices: 2200,
+        declaredVertices: 2600,
         maxDrawCalls: 2,
         declaredDrawCalls: 2,
         sharedMaterialKeys: ['mat_c3_cw_matte', 'mat_c3_cw_metal'],
         instanced: false,
-        voxelSizeMeters: 0.04,
+        voxelSizeMeters: 0.018,
         usesSmoothPrimitives: false,
         geometryPrimitives: ['greedy_voxel_quads', 'stepped_micro_voxel_boxes'],
       },

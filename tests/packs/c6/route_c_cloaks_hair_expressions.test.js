@@ -475,3 +475,45 @@ test('pack registers all 36 IsekaiRelicAndGuildArtifactBase instances into World
   loaded.dispose();
   pack.dispose();
 });
+
+test('Wave R2-03 V2 Craft Gate: all 36 Route C cloaks, hair clusters, and accessories use VoxelCraftKernel v2_sculpted baked AO, 0.018-0.026m micro-voxels, 480-2100v, and thin cloak silhouettes', () => {
+  for (const entry of pack.entries) {
+    assert.ok(
+      entry.budget.voxelSizeMeters >= 0.018 && entry.budget.voxelSizeMeters <= 0.026,
+      `${entry.id} voxelSizeMeters ${entry.budget.voxelSizeMeters} must be within [0.018, 0.026]`
+    );
+
+    const handle = entry.buildVisual();
+    assert.equal(handle.craftTier, 'v2_sculpted', `${entry.id} must be v2_sculpted`);
+    assert.ok(handle.stats, `${entry.id} must expose V2 craft stats`);
+    assert.equal(handle.stats.hasBakedAO, true, `${entry.id} must enable baked AO`);
+    assert.ok(
+      handle.stats.aoModulatedVertexRatio >= 0.12,
+      `${entry.id} aoModulatedVertexRatio ${handle.stats.aoModulatedVertexRatio} must be >= 0.12`
+    );
+    assert.equal(handle.stats.drawCalls, 2, `${entry.id} must emit 2 draw calls`);
+    assert.ok(
+      handle.stats.vertexCount >= 480 && handle.stats.vertexCount <= 2100,
+      `${entry.id} vertexCount ${handle.stats.vertexCount} must be within [480, 2100]`
+    );
+    assert.ok(
+      handle.stats.vertexCount <= entry.budget.declaredVertices,
+      `${entry.id} vertexCount ${handle.stats.vertexCount} exceeds declaredVertices ${entry.budget.declaredVertices}`
+    );
+    assert.equal(
+      handle.object3D.buffers.length,
+      2,
+      `${entry.id} must populate unified single-pass object3D.buffers`
+    );
+
+    if (entry.id.startsWith('c6_rc_cloak_')) {
+      const depthM = handle.bounds.max.z - handle.bounds.min.z;
+      assert.ok(
+        depthM <= 0.16,
+        `${entry.id} cloak depth ${depthM}m must be a thin curved drape (<= 0.16m)`
+      );
+    }
+
+    handle.dispose();
+  }
+});

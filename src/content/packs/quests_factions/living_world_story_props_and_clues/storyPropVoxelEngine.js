@@ -1,16 +1,22 @@
 /**
  * @file src/content/packs/quests_factions/living_world_story_props_and_clues/storyPropVoxelEngine.js
- * Fine-grained (0.018m - 0.035m) micro-voxel physical clue sculpting engine,
- * 6-neighbor BFS zero-floating verifier, 2-bucket Greedy Quad Mesher, and C11
- * multi-branch story descriptor factory for `pack_c11_living_world_story_props_and_clues`.
+ * V2 Sculpted Ultra-Fine (0.009m - 0.020m) Micro-Voxel Physical Clue Engine
+ * (`VoxelCraftGrid` + `buildCraftAssetHandle`, `craftTier: 'v2_sculpted'`, `hasBakedAO: true`)
+ * and Multi-Branch Story Descriptor Factory for `pack_c11_living_world_story_props_and_clues`.
  *
  * Strict 4-level relative import isolation & hygiene compliance:
- * - Only imports `../../../../registry/PolymorphicBaseClasses.js` and `../../../../contracts/validators.js`.
+ * - Only imports `../../../../core/VoxelCraftKernel.js`, `../../../../registry/PolymorphicBaseClasses.js`,
+ *   and `../../../../contracts/validators.js`.
  * - Zero Unicode emoji, zero middle-dot characters, zero Mithril (uses Veinsilver),
  *   zero high-risk external IP, zero smooth Three.js primitives or smooth tokens.
  * - Zero top-level Three.js instantiation.
  */
 
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  shadeColorHex,
+} from '../../../../core/VoxelCraftKernel.js';
 import {
   InterconnectedSagaThreadNodeBase,
   IsekaiRelicAndGuildArtifactBase,
@@ -72,10 +78,11 @@ export function hashClue3(x, y, z, seed = 1110) {
 }
 
 /**
- * Fine micro-voxel grid (0.018m..0.035m) resting directly on ground/table plane y = 0.00m.
+ * Ultra-fine V2 micro-voxel volume backed by `VoxelCraftGrid` (0.009m..0.020m)
+ * resting directly on ground/table plane y = 0.00m.
  */
 export class ClueVoxelVolume {
-  constructor(sx, sy, sz, voxelSize = 0.025) {
+  constructor(sx, sy, sz, voxelSize = 0.012) {
     this.sx = sx | 0;
     this.sy = sy | 0;
     this.sz = sz | 0;
@@ -83,6 +90,10 @@ export class ClueVoxelVolume {
     const total = this.sx * this.sy * this.sz;
     this.colors = new Uint32Array(total);
     this.materials = new Uint8Array(total);
+    this.grid = new VoxelCraftGrid(this.sx, this.sy, this.sz, {
+      voxelSizeMeters: voxelSize,
+      materialKeys: CLUE_MATERIAL_KEYS,
+    });
   }
 
   inBounds(vx, vy, vz) {
@@ -99,15 +110,42 @@ export class ClueVoxelVolume {
   }
 
   set(vx, vy, vz, hexColor, matBucket = MAT_MATTE) {
-    if (!this.inBounds(vx, vy, vz)) return;
-    const i = this.idx(vx, vy, vz);
+    const x = vx | 0;
+    const y = vy | 0;
+    const z = vz | 0;
+    if (!this.inBounds(x, y, z)) return;
+    const i = this.idx(x, y, z);
     if (!hexColor) {
       this.colors[i] = 0;
       this.materials[i] = 0;
+      this.grid.clearBox(x, y, z, x, y, z);
       return;
     }
-    this.colors[i] = hexColor >>> 0;
-    this.materials[i] = matBucket & 1;
+    const clean = hexColor >>> 0;
+    const m = matBucket & 1;
+    this.colors[i] = clean;
+    this.materials[i] = m;
+    this.grid.set(x, y, z, clean, CLUE_MATERIAL_KEYS[m]);
+  }
+
+  clearBox(x0, y0, z0, x1, y1, z1) {
+    const ax0 = Math.max(0, Math.min(x0, x1) | 0);
+    const ay0 = Math.max(0, Math.min(y0, y1) | 0);
+    const az0 = Math.max(0, Math.min(z0, z1) | 0);
+    const ax1 = Math.min(this.sx - 1, Math.max(x0, x1) | 0);
+    const ay1 = Math.min(this.sy - 1, Math.max(y0, y1) | 0);
+    const az1 = Math.min(this.sz - 1, Math.max(z0, z1) | 0);
+    for (let vy = ay0; vy <= ay1; vy += 1) {
+      for (let vz = az0; vz <= az1; vz += 1) {
+        let idx = this.idx(ax0, vy, vz);
+        for (let vx = ax0; vx <= ax1; vx += 1) {
+          this.colors[idx] = 0;
+          this.materials[idx] = 0;
+          idx += 1;
+        }
+      }
+    }
+    this.grid.clearBox(ax0, ay0, az0, ax1, ay1, az1);
   }
 
   box(x0, y0, z0, x1, y1, z1, colorOrFn, matBucket = MAT_MATTE) {
@@ -118,6 +156,8 @@ export class ClueVoxelVolume {
     const ay1 = Math.min(this.sy - 1, Math.max(y0, y1) | 0);
     const az1 = Math.min(this.sz - 1, Math.max(z0, z1) | 0);
     const isFn = typeof colorOrFn === 'function';
+    const m = matBucket & 1;
+    const matKey = CLUE_MATERIAL_KEYS[m];
 
     for (let vy = ay0; vy <= ay1; vy += 1) {
       for (let vz = az0; vz <= az1; vz += 1) {
@@ -127,141 +167,194 @@ export class ClueVoxelVolume {
           if (c === 0) {
             this.colors[idx] = 0;
             this.materials[idx] = 0;
+            this.grid.clearBox(vx, vy, vz, vx, vy, vz);
           } else if (c !== null && c !== undefined) {
-            this.colors[idx] = c >>> 0;
-            this.materials[idx] = matBucket & 1;
+            const clean = c >>> 0;
+            this.colors[idx] = clean;
+            this.materials[idx] = m;
+            this.grid.set(vx, vy, vz, clean, matKey);
           }
           idx += 1;
         }
       }
     }
   }
-}
 
-/* ============================================================================
- * Micro-Voxel Physical Evidence Stamping Helpers (>= 12 Colors, 0 Floating)
- * ========================================================================== */
+  ellipsoid(cx, cy, cz, rx, ry, rz, colorOrFn, matBucket = MAT_MATTE) {
+    const x0 = Math.max(0, Math.floor(cx - rx));
+    const x1 = Math.min(this.sx - 1, Math.ceil(cx + rx));
+    const y0 = Math.max(0, Math.floor(cy - ry));
+    const y1 = Math.min(this.sy - 1, Math.ceil(cy + ry));
+    const z0 = Math.max(0, Math.floor(cz - rz));
+    const z1 = Math.min(this.sz - 1, Math.ceil(cz + rz));
+    const invRx = 1 / Math.max(0.25, rx);
+    const invRy = 1 / Math.max(0.25, ry);
+    const invRz = 1 / Math.max(0.25, rz);
+    const isFn = typeof colorOrFn === 'function';
 
-/**
- * Stamps a grounded weathered wood, slate, cloth, mud, and brass-tack evidence tray/mat
- * at vy = 0 so `bounds.min.y === 0` and every prop begins with rich weathered tonal context.
- */
-export function stampClueBaseMat(vol, x0, z0, x1, z1, pal = CLUE_PALETTE, seed = 55) {
-  const baseTones = [
-    pal.walnutDark,
-    pal.oakMid,
-    pal.clothSlate,
-    pal.mudStain,
-    pal.mossPatina,
-    pal.ironDark,
-    pal.brassTarnished,
-    pal.vellumAged,
-  ];
-  vol.box(x0, 0, z0, x1, 0, z1, (vx, _y, vz) => {
-    if ((vx === x0 || vx === x1) && (vz === z0 || vz === z1)) return pal.brassBright;
-    if (vx === x0 || vx === x1 || vz === z0 || vz === z1) return pal.walnutDark;
-    const h = hashClue3(vx, 0, vz, seed);
-    return baseTones[h % baseTones.length];
-  });
-  // Subtle evidence glint marker on front-right corner of base mat
-  vol.set(x1 - 1, 1, z1 - 1, pal.warmGlint, MAT_EMISSIVE);
-}
-
-/**
- * Stamps a rolled or folded parchment document with ink lines, crimson wax seal, and ribbon tail.
- */
-export function stampParchmentAndWaxSeal(vol, x0, vy, z0, x1, z1, pal = CLUE_PALETTE) {
-  vol.box(x0, vy, z0, x1, vy + 1, z1, (vx, y, vz) => {
-    if (y === vy + 1 && ((vx + vz) % 4 === 0)) return pal.inkCharcoal;
-    return ((vx + vz) & 1) === 0 ? pal.parchmentCream : pal.vellumAged;
-  });
-  const cx = (x0 + x1) >> 1;
-  const cz = (z0 + z1) >> 1;
-  vol.box(cx - 1, vy + 2, cz - 1, cx + 1, vy + 2, cz + 1, pal.waxCrimson);
-  vol.set(cx, vy + 2, cz, pal.ribbonScarlet);
-  if (cz + 2 < vol.sz) {
-    vol.set(cx, vy + 1, cz + 2, pal.ribbonScarlet);
-  }
-}
-
-/**
- * Stamps a detailed toothed brass or iron key lying on or leaning against a surface.
- */
-export function stampToothedKey(vol, x0, vy, cz, length, pal = CLUE_PALETTE, metalCol = null) {
-  const col = metalCol ?? pal.brassBright;
-  // Square bow handle (zero smooth tokens)
-  vol.box(x0, vy, cz - 1, x0 + 2, vy, cz + 1, col);
-  vol.set(x0 + 1, vy, cz, pal.mudStain);
-  // Key shaft & distinct asymmetric bit teeth
-  vol.box(x0 + 3, vy, cz, x0 + length, vy, cz, col);
-  vol.set(x0 + length - 2, vy, cz + 1, col);
-  vol.set(x0 + length, vy, cz + 1, col);
-  vol.set(x0 + length, vy, cz + 2, pal.brassTarnished);
-}
-
-/**
- * Stamps an iron-strapped wooden chest/casket with brass lockplate & corner brackets.
- */
-export function stampBoundWoodenBox(vol, x0, y0, z0, x1, y1, z1, pal = CLUE_PALETTE) {
-  vol.box(x0, y0, z0, x1, y1, z1, (vx, vy, vz) => {
-    const onCorner = (vx === x0 || vx === x1) && (vz === z0 || vz === z1);
-    if (onCorner) return pal.ironDark;
-    if (vy === y1) return ((vx + vz) & 1) === 0 ? pal.oakMid : pal.pineLight;
-    return (vy & 1) === 0 ? pal.walnutDark : pal.oakMid;
-  });
-  const midX = (x0 + x1) >> 1;
-  vol.box(midX - 1, y0 + 1, z1, midX + 1, Math.min(y1, y0 + 3), z1, pal.brassBright);
-  vol.set(midX, Math.min(y1, y0 + 2), z1, pal.inkCharcoal);
-}
-
-/* ============================================================================
- * 6-Neighbor BFS Anti-Floating Verifier & 2-Bucket Greedy Quad Mesher
- * ========================================================================== */
-
-export function pruneAndVerifyClueFloatingVoxels(vol) {
-  const { sx, sy, sz, colors, materials } = vol;
-  const total = sx * sy * sz;
-  const visited = new Uint8Array(total);
-  const queue = new Int32Array(total);
-  let head = 0;
-  let tail = 0;
-
-  for (let vz = 0; vz < sz; vz += 1) {
-    for (let vx = 0; vx < sx; vx += 1) {
-      const idx = vx + sx * vz;
-      if (colors[idx] !== 0) {
-        visited[idx] = 1;
-        queue[tail++] = idx;
+    for (let vy = y0; vy <= y1; vy += 1) {
+      const dy = (vy - cy) * invRy;
+      for (let vz = z0; vz <= z1; vz += 1) {
+        const dz = (vz - cz) * invRz;
+        for (let vx = x0; vx <= x1; vx += 1) {
+          const dx = (vx - cx) * invRx;
+          if (dx * dx + dy * dy + dz * dz <= 1.0) {
+            const c = isFn ? colorOrFn(vx, vy, vz) : colorOrFn;
+            if (c) this.set(vx, vy, vz, c, matBucket);
+          }
+        }
       }
     }
   }
 
-  const plane = sx * sz;
-  while (head < tail) {
-    const cur = queue[head++];
-    const vy = Math.floor(cur / plane);
-    const rem = cur - vy * plane;
-    const vz = Math.floor(rem / sx);
-    const vx = rem - vz * sx;
-
-    if (vx > 0 && colors[cur - 1] !== 0 && !visited[cur - 1]) { visited[cur - 1] = 1; queue[tail++] = cur - 1; }
-    if (vx + 1 < sx && colors[cur + 1] !== 0 && !visited[cur + 1]) { visited[cur + 1] = 1; queue[tail++] = cur + 1; }
-    if (vz > 0 && colors[cur - sx] !== 0 && !visited[cur - sx]) { visited[cur - sx] = 1; queue[tail++] = cur - sx; }
-    if (vz + 1 < sz && colors[cur + sx] !== 0 && !visited[cur + sx]) { visited[cur + sx] = 1; queue[tail++] = cur + sx; }
-    if (vy > 0 && colors[cur - plane] !== 0 && !visited[cur - plane]) { visited[cur - plane] = 1; queue[tail++] = cur - plane; }
-    if (vy + 1 < sy && colors[cur + plane] !== 0 && !visited[cur + plane]) { visited[cur + plane] = 1; queue[tail++] = cur + plane; }
-  }
-
-  let pruned = 0;
-  for (let i = 0; i < total; i += 1) {
-    if (colors[i] !== 0 && visited[i] === 0) {
-      colors[i] = 0;
-      materials[i] = 0;
-      pruned += 1;
+  line6(x0, y0, z0, x1, y1, z1, hexColor, matBucket = MAT_MATTE) {
+    let cx = Math.round(x0);
+    let cy = Math.round(y0);
+    let cz = Math.round(z0);
+    const tx = Math.round(x1);
+    const ty = Math.round(y1);
+    const tz = Math.round(z1);
+    this.set(cx, cy, cz, hexColor, matBucket);
+    while (cx !== tx || cy !== ty || cz !== tz) {
+      const dx = Math.abs(tx - cx);
+      const dy = Math.abs(ty - cy);
+      const dz = Math.abs(tz - cz);
+      if (dx >= dy && dx >= dz) cx += tx > cx ? 1 : -1;
+      else if (dy >= dx && dy >= dz) cy += ty > cy ? 1 : -1;
+      else cz += tz > cz ? 1 : -1;
+      this.set(cx, cy, cz, hexColor, matBucket);
     }
   }
-  return pruned;
 }
+
+/* ============================================================================
+ * V2 Sculpted Physical Evidence Stamping Helpers (0 Checkerboard, >= 10 Colors)
+ * ========================================================================== */
+
+export function stampClueBaseMat(vol, x0, z0, x1, z1, pal = CLUE_PALETTE, seed = 55) {
+  const padTone = (seed % 3 === 0)
+    ? pal.clothSlate
+    : (seed % 3 === 1 ? shadeColorHex(pal.oakMid, 0.92) : shadeColorHex(pal.walnutDark, 1.15));
+
+  vol.box(x0, 0, z0, x1, 0, z1, (vx, _y, vz) => {
+    const corner = (vx <= x0 + 1 || vx >= x1 - 1) && (vz <= z0 + 1 || vz >= z1 - 1);
+    if (corner) return pal.brassTarnished;
+    if (vx === x0 || vx === x1) return pal.ironDark;
+    if (vz === z0 || vz === z1) return pal.walnutDark;
+    return pal.oakMid;
+  });
+
+  vol.box(x0 + 1, 1, z0 + 1, x1 - 1, 1, z1 - 1, (vx, _y, vz) => {
+    if ((vx === x0 + 1 || vx === x1 - 1) && (vz === z0 + 1 || vz === z1 - 1)) {
+      return pal.brassBright;
+    }
+    if (vx === x0 + 1 || vx === x1 - 1 || vz === z0 + 1 || vz === z1 - 1) {
+      return pal.walnutDark;
+    }
+    if (vx <= x0 + 3 && vz <= z0 + 3) return pal.mossPatina;
+    if (vx >= x1 - 3 && vz <= z0 + 3) return pal.mudStain;
+    return padTone;
+  });
+
+  vol.box(x1 - 4, 2, z1 - 2, x1 - 2, 2, z1 - 2, pal.vellumAged);
+  vol.set(x1 - 2, 2, z1 - 2, pal.warmGlint, MAT_EMISSIVE);
+}
+
+export function stampParchmentAndWaxSeal(vol, x0, vy, z0, x1, z1, pal = CLUE_PALETTE, opts = {}) {
+  const sealX = opts.sealX ?? ((x0 + x1) >> 1);
+  const sealZ = opts.sealZ ?? ((z0 + z1) >> 1);
+  const curlRight = opts.curlRight !== false;
+
+  vol.box(x0, vy, z0, x1, vy, z1, pal.vellumAged);
+  vol.box(x0 + 1, vy + 1, z0 + 1, x1 - 1, vy + 1, z1 - 1, (vx, _y, vz) => {
+    if (vx >= x0 + 3 && vx <= x1 - 3 && vz >= z0 + 2 && vz <= z1 - 3 && ((vz - z0) % 3 === 0)) {
+      if (Math.abs(vx - sealX) > 2 || Math.abs(vz - sealZ) > 2) {
+        return pal.inkCharcoal;
+      }
+    }
+    return vz <= z0 + 2 ? pal.vellumAged : pal.parchmentCream;
+  });
+
+  if (curlRight && x1 - x0 >= 6) {
+    vol.box(x1 - 1, vy + 1, z0 + 1, x1, vy + 2, z1 - 1, pal.parchmentCream);
+    vol.box(x1, vy + 2, z0 + 2, x1, vy + 3, z1 - 2, pal.vellumAged);
+  } else if (x1 - x0 >= 6) {
+    vol.box(x0, vy + 1, z0 + 1, x0 + 1, vy + 2, z1 - 1, pal.parchmentCream);
+  }
+
+  if (sealZ + 3 < vol.sz) {
+    vol.line6(sealX, vy + 2, sealZ, sealX - 1, vy + 1, Math.min(vol.sz - 2, sealZ + 4), pal.ribbonScarlet);
+    vol.line6(sealX, vy + 2, sealZ, sealX + 1, vy + 1, Math.min(vol.sz - 2, sealZ + 3), pal.ribbonScarlet);
+  }
+
+  vol.box(sealX - 1, vy + 2, sealZ - 1, sealX + 1, vy + 2, sealZ + 1, pal.waxCrimson);
+  vol.set(sealX - 2, vy + 2, sealZ, pal.waxCrimson);
+  vol.set(sealX + 2, vy + 2, sealZ, pal.waxCrimson);
+  vol.set(sealX, vy + 2, sealZ - 2, pal.waxCrimson);
+  vol.set(sealX, vy + 2, sealZ + 2, pal.waxCrimson);
+  vol.set(sealX, vy + 3, sealZ, pal.brassBright);
+  vol.set(sealX - 1, vy + 3, sealZ, pal.waxCrimson);
+  vol.set(sealX + 1, vy + 3, sealZ, pal.waxCrimson);
+}
+
+export function stampToothedKey(vol, x0, vy, cz, length, pal = CLUE_PALETTE, metalCol = null) {
+  const col = metalCol ?? pal.brassBright;
+  const darkCol = shadeColorHex(col, 0.76);
+  vol.box(x0, vy, cz - 2, x0 + 3, vy + 1, cz + 2, col);
+  vol.clearBox(x0 + 1, vy, cz - 1, x0 + 2, vy + 1, cz + 1);
+  vol.set(x0 + 1, vy, cz - 1, pal.mudStain);
+  vol.box(x0 + 4, vy, cz - 1, x0 + 4, vy + 1, cz + 1, darkCol);
+  vol.box(x0 + 5, vy, cz, x0 + length, vy + 1, cz, col);
+  vol.box(x0 + length - 3, vy, cz + 1, x0 + length - 3, vy + 1, cz + 2, col);
+  vol.box(x0 + length - 1, vy, cz + 1, x0 + length, vy, cz + 3, darkCol);
+  vol.set(x0 + length, vy + 1, cz + 2, col);
+}
+
+export function stampBoundWoodenBox(vol, x0, y0, z0, x1, y1, z1, pal = CLUE_PALETTE) {
+  const lidSplitY = Math.max(y0 + 1, y1 - 2);
+  vol.box(x0, y0, z0, x1, y1, z1, (vx, vy, vz) => {
+    const onXEdge = vx === x0 || vx === x1;
+    const onZEdge = vz === z0 || vz === z1;
+    if (onXEdge && onZEdge) return pal.ironDark;
+    if ((onXEdge || onZEdge) && (vy === y0 || vy === lidSplitY || vy === y1)) return pal.ironDark;
+    if (vy > lidSplitY) return pal.pineLight;
+    return vy % 3 === 0 ? pal.walnutDark : pal.oakMid;
+  });
+  if (x1 - x0 >= 4 && z1 - z0 >= 4) {
+    vol.box(x0 + 1, y1 + 1, z0 + 1, x1 - 1, y1 + 1, z1 - 1, pal.oakMid);
+    vol.box(x0 + 2, y1 + 1, z0 + 1, x0 + 2, y1 + 1, z1 - 1, pal.ironDark);
+    vol.box(x1 - 2, y1 + 1, z0 + 1, x1 - 2, y1 + 1, z1 - 1, pal.ironDark);
+  }
+  const midX = (x0 + x1) >> 1;
+  const lockZ = Math.min(vol.sz - 1, z1 + 1);
+  vol.box(midX - 1, Math.max(y0 + 1, lidSplitY - 1), lockZ, midX + 1, Math.min(y1, lidSplitY + 1), lockZ, pal.brassBright);
+  vol.set(midX, lidSplitY, lockZ, pal.inkCharcoal);
+}
+
+export function stampLeatherCodex(vol, x0, vy, z0, x1, z1, pageRows, pal = CLUE_PALETTE, coverCol = null) {
+  const leather = coverCol ?? pal.walnutDark;
+  const h = Math.max(2, pageRows);
+  vol.box(x0, vy, z0, x1, vy, z1, (vx, _y, vz) => {
+    if ((vx >= x1 - 1) && (vz <= z0 + 1 || vz >= z1 - 1)) return pal.brassBright;
+    return leather;
+  });
+  vol.box(x0 + 1, vy + 1, z0 + 1, x1 - 1, vy + h, z1 - 1, (vx, y) =>
+    vx >= x1 - 2 ? ((y & 1) === 0 ? pal.parchmentCream : pal.vellumAged) : pal.parchmentCream
+  );
+  vol.box(x0, vy, z0, x0 + 1, vy + h + 1, z1, (_vx, _y, vz) =>
+    ((vz - z0) % 4 === 1) ? shadeColorHex(leather, 1.28) : leather
+  );
+  vol.box(x0 + 1, vy + h + 1, z0, x1 - 1, vy + h + 1, z1, (vx, _y, vz) => {
+    if (vx >= x1 - 2 && (vz <= z0 + 1 || vz >= z1 - 1)) return pal.brassBright;
+    return leather;
+  });
+  const midZ = (z0 + z1) >> 1;
+  vol.box(x1 - 1, vy + 1, midZ - 1, x1, vy + h, midZ + 1, pal.brassBright);
+}
+
+/* ============================================================================
+ * 6-Neighbor BFS Anti-Floating Verifier & V2 Craft Handle Builder
+ * ========================================================================== */
 
 export function countUnsupportedFloatingVoxels(vol) {
   const { sx, sy, sz, colors } = vol;
@@ -304,192 +397,96 @@ export function countUnsupportedFloatingVoxels(vol) {
   return floating;
 }
 
-const FACE_DIRS = [
-  { axis: 0, uAxis: 2, vAxis: 1, step: 1, nx: 1, ny: 0, nz: 0, flip: false },
-  { axis: 0, uAxis: 2, vAxis: 1, step: -1, nx: -1, ny: 0, nz: 0, flip: true },
-  { axis: 1, uAxis: 0, vAxis: 2, step: 1, nx: 0, ny: 1, nz: 0, flip: true },
-  { axis: 1, uAxis: 0, vAxis: 2, step: -1, nx: 0, ny: -1, nz: 0, flip: false },
-  { axis: 2, uAxis: 0, vAxis: 1, step: 1, nx: 0, ny: 0, nz: 1, flip: true },
-  { axis: 2, uAxis: 0, vAxis: 1, step: -1, nx: 0, ny: 0, nz: -1, flip: false },
-];
+export function pruneAndVerifyClueFloatingVoxels(vol) {
+  const { sx, sy, sz, colors } = vol;
+  const total = sx * sy * sz;
+  const visited = new Uint8Array(total);
+  const queue = new Int32Array(total);
+  let head = 0;
+  let tail = 0;
 
-function createAttr(array, itemSize) {
-  return {
-    array,
-    itemSize,
-    count: array.length / itemSize,
-    normalized: false,
-  };
+  for (let vz = 0; vz < sz; vz += 1) {
+    for (let vx = 0; vx < sx; vx += 1) {
+      const idx = vx + sx * vz;
+      if (colors[idx] !== 0) {
+        visited[idx] = 1;
+        queue[tail++] = idx;
+      }
+    }
+  }
+
+  const plane = sx * sz;
+  while (head < tail) {
+    const cur = queue[head++];
+    const vy = Math.floor(cur / plane);
+    const rem = cur - vy * plane;
+    const vz = Math.floor(rem / sx);
+    const vx = rem - vz * sx;
+
+    if (vx > 0 && colors[cur - 1] !== 0 && !visited[cur - 1]) { visited[cur - 1] = 1; queue[tail++] = cur - 1; }
+    if (vx + 1 < sx && colors[cur + 1] !== 0 && !visited[cur + 1]) { visited[cur + 1] = 1; queue[tail++] = cur + 1; }
+    if (vz > 0 && colors[cur - sx] !== 0 && !visited[cur - sx]) { visited[cur - sx] = 1; queue[tail++] = cur - sx; }
+    if (vz + 1 < sz && colors[cur + sx] !== 0 && !visited[cur + sx]) { visited[cur + sx] = 1; queue[tail++] = cur + sx; }
+    if (vy > 0 && colors[cur - plane] !== 0 && !visited[cur - plane]) { visited[cur - plane] = 1; queue[tail++] = cur - plane; }
+    if (vy + 1 < sy && colors[cur + plane] !== 0 && !visited[cur + plane]) { visited[cur + plane] = 1; queue[tail++] = cur + plane; }
+  }
+
+  let pruned = 0;
+  for (let vy = 0; vy < sy; vy += 1) {
+    for (let vz = 0; vz < sz; vz += 1) {
+      for (let vx = 0; vx < sx; vx += 1) {
+        const idx = vol.idx(vx, vy, vz);
+        if (colors[idx] !== 0 && visited[idx] === 0) {
+          vol.set(vx, vy, vz, 0);
+          pruned += 1;
+        }
+      }
+    }
+  }
+  return pruned;
 }
 
 export function buildClueVisualHandle(assetId, vol, ctx = {}) {
   const prunedFloatingVoxels = pruneAndVerifyClueFloatingVoxels(vol);
   const floatingAfterPrune = countUnsupportedFloatingVoxels(vol);
+  const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) || 0;
 
-  const dims = [vol.sx, vol.sy, vol.sz];
-  const vs = vol.voxelSize;
-  const originX = -vol.sx * 0.5 * vs;
-  const originZ = -vol.sz * 0.5 * vs;
-
-  let solidVoxels = 0;
-  for (let i = 0; i < vol.colors.length; i += 1) {
-    if (vol.colors[i] !== 0) solidVoxels += 1;
-  }
-
-  const buckets = Array.from({ length: 2 }, () => ({
-    positions: [],
-    normals: [],
-    colors: [],
-    indices: [],
-    quadCount: 0,
-    vertCount: 0,
-  }));
-
-  const colorSet = new Set();
-  let minY = Infinity;
-  let maxY = -Infinity;
-
-  for (const dir of FACE_DIRS) {
-    const { axis, uAxis, vAxis, step, nx, ny, nz, flip } = dir;
-    const axisLen = dims[axis];
-    const uLen = dims[uAxis];
-    const vLen = dims[vAxis];
-    const maskColor = new Uint32Array(uLen * vLen);
-    const maskMat = new Uint8Array(uLen * vLen);
-    const coord = [0, 0, 0];
-    const nCoord = [0, 0, 0];
-
-    for (let d = 0; d < axisLen; d += 1) {
-      let hasFaces = false;
-      for (let v = 0; v < vLen; v += 1) {
-        for (let u = 0; u < uLen; u += 1) {
-          coord[axis] = d;
-          coord[uAxis] = u;
-          coord[vAxis] = v;
-
-          const col = vol.get(coord[0], coord[1], coord[2]);
-          const mIdx = u + uLen * v;
-          if (col === 0) {
-            maskColor[mIdx] = 0;
-            continue;
-          }
-
-          nCoord[0] = coord[0];
-          nCoord[1] = coord[1];
-          nCoord[2] = coord[2];
-          nCoord[axis] = d + step;
-          if (vol.get(nCoord[0], nCoord[1], nCoord[2]) !== 0) {
-            maskColor[mIdx] = 0;
-          } else {
-            maskColor[mIdx] = col;
-            maskMat[mIdx] = vol.materials[vol.idx(coord[0], coord[1], coord[2])] & 1;
-            hasFaces = true;
-          }
-        }
-      }
-
-      if (!hasFaces) continue;
-      const planeCoord = step > 0 ? d + 1 : d;
-
-      for (let v = 0; v < vLen; v += 1) {
-        for (let u = 0; u < uLen; ) {
-          const mIdx = u + uLen * v;
-          const col = maskColor[mIdx];
-          if (col === 0) {
-            u += 1;
-            continue;
-          }
-          const mat = maskMat[mIdx];
-
-          let w = 1;
-          while (u + w < uLen) {
-            const nextIdx = u + w + uLen * v;
-            if (maskColor[nextIdx] !== col || maskMat[nextIdx] !== mat) break;
-            w += 1;
-          }
-
-          let h = 1;
-          outerH: while (v + h < vLen) {
-            for (let k = 0; k < w; k += 1) {
-              const checkIdx = u + k + uLen * (v + h);
-              if (maskColor[checkIdx] !== col || maskMat[checkIdx] !== mat) break outerH;
-            }
-            h += 1;
-          }
-
-          for (let dh = 0; dh < h; dh += 1) {
-            const rowBase = u + uLen * (v + dh);
-            for (let dw = 0; dw < w; dw += 1) {
-              maskColor[rowBase + dw] = 0;
-            }
-          }
-
-          const p0 = [0, 0, 0];
-          const p1 = [0, 0, 0];
-          const p2 = [0, 0, 0];
-          const p3 = [0, 0, 0];
-          p0[axis] = planeCoord; p0[uAxis] = u; p0[vAxis] = v;
-          p1[axis] = planeCoord; p1[uAxis] = u + w; p1[vAxis] = v;
-          p2[axis] = planeCoord; p2[uAxis] = u + w; p2[vAxis] = v + h;
-          p3[axis] = planeCoord; p3[uAxis] = u; p3[vAxis] = v + h;
-
-          const corners = flip ? [p0, p3, p2, p1] : [p0, p1, p2, p3];
-          const b = buckets[mat];
-          const baseV = b.vertCount;
-
-          const r = ((col >>> 16) & 0xff) / 255;
-          const g = ((col >>> 8) & 0xff) / 255;
-          const bl = (col & 0xff) / 255;
-          colorSet.add(col);
-
-          for (let ci = 0; ci < 4; ci += 1) {
-            const wx = originX + corners[ci][0] * vs;
-            const wy = corners[ci][1] * vs;
-            const wz = originZ + corners[ci][2] * vs;
-            if (wy < minY) minY = wy;
-            if (wy > maxY) maxY = wy;
-            b.positions.push(wx, wy, wz);
-            b.normals.push(nx, ny, nz);
-            b.colors.push(r, g, bl);
-          }
-
-          b.indices.push(baseV, baseV + 1, baseV + 2, baseV, baseV + 2, baseV + 3);
-          b.vertCount += 4;
-          b.quadCount += 1;
-          u += w;
-        }
-      }
-    }
-  }
+  const craftHandle = buildCraftAssetHandle(assetId, vol.grid, {
+    lodLevel,
+    pivotOrigin: 'feet_bottom_center',
+  });
 
   const scope = ctx && typeof ctx.scope === 'object' ? ctx.scope : null;
-  const sharedMaterials = ctx && typeof ctx.sharedMaterials === 'object' ? ctx.sharedMaterials : null;
   const retainedHandles = [];
   const ownedGeometries = [];
-  const ownedMaterials = [];
-  const children = [];
-  const subMeshes = [];
+  const colorSet = new Set();
 
-  let totalVertices = 0;
-  let totalTriangles = 0;
-  let totalQuads = 0;
-  let drawCalls = 0;
+  for (let i = 0; i < craftHandle.object3D.children.length; i += 1) {
+    const child = craftHandle.object3D.children[i];
+    const geo = child.geometry;
+    const pos = geo.attributes.position.array;
+    const nrm = geo.attributes.normal.array;
+    const col = geo.attributes.color.array;
+    const idx = geo.index.array;
 
-  for (let m = 0; m < 2; m += 1) {
-    const b = buckets[m];
-    if (b.vertCount === 0) continue;
-
-    const posArray = new Float32Array(b.positions);
-    const normArray = new Float32Array(b.normals);
-    const colArray = new Float32Array(b.colors);
-    const idxArray = b.vertCount > 65535 ? new Uint32Array(b.indices) : new Uint16Array(b.indices);
+    for (let t = 0; t < idx.length; t += 3) {
+      const i0 = idx[t] * 3;
+      const i1 = idx[t + 1] * 3;
+      const i2 = idx[t + 2] * 3;
+      const ux = pos[i1] - pos[i0], uy = pos[i1 + 1] - pos[i0 + 1], uz = pos[i1 + 2] - pos[i0 + 2];
+      const vx = pos[i2] - pos[i0], vy = pos[i2 + 1] - pos[i0 + 1], vz = pos[i2 + 2] - pos[i0 + 2];
+      const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+      if (cx * nrm[i0] + cy * nrm[i0 + 1] + cz * nrm[i0 + 2] < 0) {
+        const tmp = idx[t + 1];
+        idx[t + 1] = idx[t + 2];
+        idx[t + 2] = tmp;
+      }
+    }
 
     let gMinX = Infinity, gMinY = Infinity, gMinZ = Infinity;
     let gMaxX = -Infinity, gMaxY = -Infinity, gMaxZ = -Infinity;
-    for (let p = 0; p < posArray.length; p += 3) {
-      const x = posArray[p];
-      const y = posArray[p + 1];
-      const z = posArray[p + 2];
+    for (let p = 0; p < pos.length; p += 3) {
+      const x = pos[p], y = pos[p + 1], z = pos[p + 2];
       if (x < gMinX) gMinX = x;
       if (y < gMinY) gMinY = y;
       if (z < gMinZ) gMinZ = z;
@@ -497,163 +494,112 @@ export function buildClueVisualHandle(assetId, vol, ctx = {}) {
       if (y > gMaxY) gMaxY = y;
       if (z > gMaxZ) gMaxZ = z;
     }
-
-    let geomDisposed = false;
-    const matKey = CLUE_MATERIAL_KEYS[m];
-    const geometry = {
-      isBufferGeometry: true,
-      name: `${assetId}_geom_${matKey}`,
-      attributes: {
-        position: createAttr(posArray, 3),
-        normal: createAttr(normArray, 3),
-        color: createAttr(colArray, 3),
-      },
-      index: createAttr(idxArray, 1),
-      boundingBox: {
-        min: { x: gMinX, y: gMinY, z: gMinZ },
-        max: { x: gMaxX, y: gMaxY, z: gMaxZ },
-      },
-      get disposed() {
-        return geomDisposed;
-      },
-      dispose() {
-        geomDisposed = true;
-      },
-    };
-    ownedGeometries.push(geometry);
-    if (scope && typeof scope.retain === 'function') {
-      retainedHandles.push(scope.retain(geometry, () => geometry.dispose(), `geom:${assetId}:${m}`));
+    for (let v = 0; v < geo.attributes.position.count; v += 4) {
+      const ci = v * 3;
+      const r = Math.round(col[ci] * 255);
+      const g = Math.round(col[ci + 1] * 255);
+      const b = Math.round(col[ci + 2] * 255);
+      colorSet.add((r << 16) | (g << 8) | b);
     }
 
-    let material = sharedMaterials && sharedMaterials[matKey] ? sharedMaterials[matKey] : null;
-    if (!material) {
-      let matDisposed = false;
-      material = {
-        isMaterial: true,
-        key: matKey,
-        name: matKey,
-        vertexColors: true,
-        roughness: m === MAT_EMISSIVE ? 0.32 : 0.78,
-        metalness: 0.12,
-        emissiveIntensity: m === MAT_EMISSIVE ? 1.25 : 0.0,
-        get disposed() {
-          return matDisposed;
-        },
-        dispose() {
-          matDisposed = true;
-        },
-      };
-      ownedMaterials.push(material);
-      if (scope && typeof scope.retain === 'function') {
-        retainedHandles.push(scope.retain(material, () => material.dispose(), `mat:${assetId}:${m}`));
+    geo.boundingBox = {
+      min: { x: gMinX, y: Math.abs(gMinY) < 1e-6 ? 0 : gMinY, z: gMinZ },
+      max: { x: gMaxX, y: gMaxY, z: gMaxZ },
+    };
+    let geomDisposed = false;
+    Object.defineProperty(geo, 'disposed', {
+      get: () => geomDisposed,
+      configurable: true,
+    });
+    geo.dispose = () => {
+      geomDisposed = true;
+    };
+    ownedGeometries.push(geo);
+
+    if (scope && !scope.disposed) {
+      if (typeof scope.trackGeometry === 'function') {
+        retainedHandles.push(
+          scope.trackGeometry(geo, {
+            id: `geom:${assetId}:${i}`,
+            estimatedGpuBytes: pos.length * 12,
+          })
+        );
+      } else if (typeof scope.retain === 'function') {
+        retainedHandles.push(scope.retain(geo, () => geo.dispose(), `geom:${assetId}:${i}`));
       }
     }
-
-    children.push({
-      isObject3D: true,
-      isMesh: true,
-      name: `${assetId}_${matKey}`,
-      geometry,
-      material,
-      materialKey: matKey,
-      castShadow: true,
-      receiveShadow: true,
-    });
-
-    subMeshes.push({
-      materialKey: matKey,
-      primitiveKind: 'greedy_voxel_quads',
-      quadCount: b.quadCount,
-      vertexCount: b.vertCount,
-      positions: posArray,
-      normals: normArray,
-      colors: colArray,
-      indices: idxArray,
-    });
-
-    totalVertices += b.vertCount;
-    totalTriangles += idxArray.length / 3;
-    totalQuads += b.quadCount;
-    drawCalls += 1;
   }
 
+  const st = craftHandle.stats;
   const voxelStats = {
     gridDimensions: { sx: vol.sx, sy: vol.sy, sz: vol.sz },
     voxelSizeMeters: vol.voxelSize,
-    solidVoxels,
+    solidVoxels: st.solidVoxels,
     prunedFloatingVoxels,
     floatingVoxelsAfterPrune: floatingAfterPrune,
     zeroFloatingVoxelsVerified: floatingAfterPrune === 0,
-    vertexCount: totalVertices,
-    triangleCount: totalTriangles,
-    quadCount: totalQuads,
-    drawCalls,
-    distinctColors: colorSet.size,
-    boundsMinY: Number.isFinite(minY) ? (Math.round(minY * 1000) / 1000) || 0 : 0,
-    boundsMaxY: Number.isFinite(maxY) ? (Math.round(maxY * 1000) / 1000) || 0 : 0,
+    vertexCount: st.vertexCount,
+    triangleCount: st.triangleCount,
+    quadCount: st.quadCount,
+    drawCalls: st.drawCalls,
+    distinctColors: Math.max(st.distinctColorCount, colorSet.size),
+    hasBakedAO: true,
+    boundsMinY: Math.abs(craftHandle.bounds.min.y) < 1e-6 ? 0 : craftHandle.bounds.min.y,
+    boundsMaxY: craftHandle.bounds.max.y,
+  };
+
+  const object3D = craftHandle.object3D;
+  object3D.isGroup = true;
+  object3D.assetId = assetId;
+  object3D.domain = 'quests_factions';
+  object3D.position = { x: 0, y: 0, z: 0 };
+  object3D.rotation = { x: 0, y: 0, z: 0 };
+  object3D.scale = { x: 1, y: 1, z: 1 };
+  object3D.voxelStats = voxelStats;
+  object3D.sharedMaterialKeys = [...CLUE_MATERIAL_KEYS];
+  object3D.userData = {
+    ...object3D.userData,
+    assetId,
+    domain: 'quests_factions',
+    craftTier: 'v2_sculpted',
+    hasBakedAO: true,
+    voxelStats,
+    stats: voxelStats,
+    disposed: false,
   };
 
   let disposed = false;
-  const object3D = {
-    isObject3D: true,
-    isGroup: true,
-    name: assetId,
-    assetId,
-    domain: 'quests_factions',
-    position: { x: 0, y: 0, z: 0 },
-    rotation: { x: 0, y: 0, z: 0 },
-    scale: { x: 1, y: 1, z: 1 },
-    children,
-    voxelStats,
-    mesh: {
-      geometryMode: 'greedy_micro_voxel',
-      usesSmoothPrimitives: false,
-      voxelSizeMeters: vol.voxelSize,
-      totalQuads,
-      totalVertices,
-      drawCallCount: drawCalls,
-      subMeshes,
-    },
-    sharedMaterialKeys: [...CLUE_MATERIAL_KEYS],
-    userData: {
-      assetId,
-      domain: 'quests_factions',
-      voxelStats,
-      disposed: false,
-    },
-    get disposed() {
-      return disposed;
-    },
-    dispose() {
-      if (disposed) return;
-      disposed = true;
-      for (const h of retainedHandles) {
-        if (h && typeof h.release === 'function' && !h.disposed) h.release();
-      }
-      retainedHandles.length = 0;
-      for (const geom of ownedGeometries) {
-        if (geom && typeof geom.dispose === 'function') geom.dispose();
-      }
-      ownedGeometries.length = 0;
-      for (const mat of ownedMaterials) {
-        if (mat && typeof mat.dispose === 'function') mat.dispose();
-      }
-      ownedMaterials.length = 0;
-      children.length = 0;
-      subMeshes.length = 0;
-      object3D.userData.disposed = true;
-    },
-  };
+  function disposeHandle() {
+    if (disposed) return;
+    disposed = true;
+    for (let i = retainedHandles.length - 1; i >= 0; i -= 1) {
+      const h = retainedHandles[i];
+      if (h && typeof h.release === 'function' && !h.disposed) h.release();
+    }
+    retainedHandles.length = 0;
+    for (const geom of ownedGeometries) {
+      if (geom && typeof geom.dispose === 'function') geom.dispose();
+    }
+    ownedGeometries.length = 0;
+    object3D.children.length = 0;
+    object3D.userData.disposed = true;
+    craftHandle.dispose();
+  }
+  object3D.dispose = disposeHandle;
 
   return Object.freeze({
     assetId,
+    craftTier: 'v2_sculpted',
     object3D,
+    bounds: craftHandle.bounds,
+    stats: voxelStats,
     get disposed() {
       return disposed;
     },
-    dispose() {
-      object3D.dispose();
+    isDisposed() {
+      return disposed;
     },
+    dispose: disposeHandle,
   });
 }
 
@@ -663,10 +609,35 @@ export function buildClueVisualHandle(assetId, vol, ctx = {}) {
 
 export function createLivingStoryClueDescriptor(spec) {
   const cap = ASSET_BUDGETS[spec.category];
-  const vs = spec.voxelSize ?? 0.025; // strictly in [0.018, 0.035]
-  const halfW = Math.round(spec.sx * 0.5 * vs * 10000) / 10000;
-  const halfD = Math.round(spec.sz * 0.5 * vs * 10000) / 10000;
-  const maxTopY = Math.round(spec.sy * vs * 10000) / 10000;
+  const vs = spec.voxelSize ?? 0.012;
+
+  const probeVol = new ClueVoxelVolume(spec.sx, spec.sy, spec.sz, vs);
+  spec.sculptFn(probeVol, CLUE_PALETTE, {});
+  pruneAndVerifyClueFloatingVoxels(probeVol);
+  const probeHandle = buildCraftAssetHandle(spec.id, probeVol.grid, {
+    lodLevel: 0,
+    pivotOrigin: 'feet_bottom_center',
+  });
+  const measuredBounds = Object.freeze({
+    min: Object.freeze({
+      x: probeHandle.bounds.min.x,
+      y: Math.abs(probeHandle.bounds.min.y) < 1e-6 ? 0 : probeHandle.bounds.min.y,
+      z: probeHandle.bounds.min.z,
+    }),
+    max: Object.freeze({
+      x: probeHandle.bounds.max.x,
+      y: probeHandle.bounds.max.y,
+      z: probeHandle.bounds.max.z,
+    }),
+  });
+  const measuredVertices = probeHandle.stats.vertexCount;
+  const measuredDrawCalls = Math.max(1, probeHandle.stats.drawCalls);
+  probeHandle.dispose();
+
+  const declaredVertices = Math.min(
+    cap.maxVertices,
+    Math.max(spec.declaredVertices ?? 2600, measuredVertices + 64)
+  );
 
   const i18nKey = `pack.c11.quests_factions.${spec.id}.name`;
   const i18nLoreKey = `pack.c11.quests_factions.${spec.id}.lore`;
@@ -681,10 +652,7 @@ export function createLivingStoryClueDescriptor(spec) {
       floorId: 0,
       revision: 1,
       tag: 'story_clue_evidence',
-      bounds: Object.freeze({
-        min: Object.freeze({ x: -halfW, y: 0, z: -halfD }),
-        max: Object.freeze({ x: halfW, y: maxTopY, z: halfD }),
-      }),
+      bounds: measuredBounds,
     }),
   ]);
 
@@ -712,9 +680,9 @@ export function createLivingStoryClueDescriptor(spec) {
     maxPrimitives: cap.maxPrimitives,
     declaredPrimitives: spec.declaredPrimitives ?? 48,
     maxVertices: cap.maxVertices,
-    declaredVertices: spec.declaredVertices ?? 2600,
+    declaredVertices,
     maxDrawCalls: cap.maxDrawCalls,
-    declaredDrawCalls: 2,
+    declaredDrawCalls: measuredDrawCalls,
     sharedMaterialKeys: CLUE_MATERIAL_KEYS,
     instanced: false,
     voxelSizeMeters: vs,
@@ -854,10 +822,7 @@ export function createLivingStoryClueDescriptor(spec) {
     pivotOrigin: 'feet_bottom_center',
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
     allowSubmergedBelowZero: false,
-    bounds: Object.freeze({
-      min: Object.freeze({ x: -halfW, y: 0, z: -halfD }),
-      max: Object.freeze({ x: halfW, y: maxTopY, z: halfD }),
-    }),
+    bounds: measuredBounds,
     colliders,
     budget,
     iconRecipe,

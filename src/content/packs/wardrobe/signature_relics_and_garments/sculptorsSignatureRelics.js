@@ -1,14 +1,14 @@
 /**
  * @file src/content/packs/wardrobe/signature_relics_and_garments/sculptorsSignatureRelics.js
- * Procedural 3D micro-voxel sculptors & specifications for the 12 Signature Carved
- * Heirloom Relics (`category: 'relic'`, `rewardCategory: 'armor_relic'`):
- *   - Subgroup 2A (3 items): Carved Signet & Filigree Finger Bands
- *   - Subgroup 2B (3 items): Precision Heirloom Pocket Watches
- *   - Subgroup 2C (3 items): Honor Badges & Charter Emblems
- *   - Subgroup 2D (3 items): Ancient Talismans & Charms
+ * V2 Miniature Micro-Voxel Sculptors & Specifications for the 12 Signature Carved
+ * Heirloom Relics (`category: 'relic'`, `rewardCategory: 'armor_relic'`, `voxelSizeMeters: 0.012-0.014m`):
+ *   - Subgroup 2A (3 items): Carved Signet & Filigree Finger Bands (shank + claw/bezel-set gems)
+ *   - Subgroup 2B (3 items): Precision Heirloom Pocket Watches (dial + hands + bow loop + chain)
+ *   - Subgroup 2C (3 items): Honor Badges & Charter Emblems (multi-layer raised heraldic reliefs)
+ *   - Subgroup 2D (3 items): Ancient Talismans & Charms (cabochon & carved jade/bone amulets)
  *
- * Every relic sits on a grounded hardwood-and-velvet display plinth (`bounds.min.y === 0`),
- * exposes >= 10 distinct colors, and maintains 6-BFS 0 floating voxels.
+ * Every relic rests on a beveled hardwood-and-velvet display plinth (`bounds.min.y === 0`),
+ * exposes >= 10 distinct colors, and maintains 6-BFS `floatingVoxels === 0`.
  */
 
 import {
@@ -20,209 +20,287 @@ import {
 } from './signatureVoxelMesher.js';
 
 // ============================================================================
-// Subgroup 2A Sculptors: 3 Carved Signet & Filigree Finger Bands
+// Subgroup 2A Sculptors: 3 Carved Signet & Filigree Finger Bands (0.012m)
 // ============================================================================
 
 function sculptVeinsilverSignetBand() {
-  const g = new SignatureVoxelGrid(16, 16, 16, 0.020);
-  g.sculptRelicDisplayPlinth(2, 2, 13, 13, HW_PALETTE.velvetCrimson, HW_PALETTE.velvetCrimsonLight);
-  // Upright octagonal Veinsilver signet band set into the velvet cushion slot (`y = 3..12`)
-  g.octagonalBand(8, 8, 3, 11, 4, 2, 2, CH_FIXED, HW_PALETTE.veinsilver);
-  g.box(6, 5, 7, 10, 9, 9, CH_EMPTY);
-  g.box(5, 11, 6, 11, 12, 10, CH_FIXED, HW_PALETTE.veinsilverDark);
-  // Flat octagonal signet bezel engraved with wheat crest & fine gold border
-  g.box(6, 12, 6, 10, 13, 10, CH_FIXED, HW_PALETTE.starGold);
-  g.box(7, 13, 7, 9, 13, 9, CH_FIXED, HW_PALETTE.lapisBlue);
-  g.setFixed(8, 13, 8, HW_PALETTE.pearlIvory);
-  g.setFixed(7, 3, 12, HW_PALETTE.warmBronze);
+  const g = new SignatureVoxelGrid(20, 20, 18, 0.012);
+  g.sculptRelicDisplayPlinth(2, 2, 17, 15, HW_PALETTE.velvetCrimson, HW_PALETTE.velvetCrimsonLight);
+  // Velvet cushion cleft + upright hollow octagonal Veinsilver band shank (`y = 3..13`)
+  g.box(6, 3, 8, 13, 3, 9, CH_MATTE_FIXED, HW_PALETTE.ebonyBase);
+  g.octagonalBand(10, 9, 3, 13, 5, 2, 2, CH_FIXED, HW_PALETTE.veinsilver);
+  g.box(7, 5, 7, 13, 11, 11, CH_EMPTY);
+  // Stepped signet shoulders with dark-silver fluting
+  g.box(5, 11, 8, 6, 13, 10, CH_FIXED, HW_PALETTE.veinsilverDark);
+  g.box(14, 11, 8, 15, 13, 10, CH_FIXED, HW_PALETTE.veinsilverDark);
+  // Raised octagonal signet bezel (`y = 13..16`) with fine gold rim & engraved wheat-crest lapis table
+  g.octagonalBand(10, 9, 13, 15, 4, 3, 0, CH_FIXED, HW_PALETTE.starGold);
+  g.box(8, 15, 7, 12, 16, 11, CH_FIXED, HW_PALETTE.lapisBlue);
+  g.box(10, 16, 8, 10, 16, 10, CH_FIXED, HW_PALETTE.brightGold);
+  g.setFixed(9, 16, 9, HW_PALETTE.pearlIvory);
+  g.setFixed(11, 16, 9, HW_PALETTE.pearlIvory);
   return g;
 }
 
 function sculptAmberBeetleBand() {
-  const g = new SignatureVoxelGrid(16, 16, 16, 0.020);
-  g.sculptRelicDisplayPlinth(2, 2, 13, 13, HW_PALETTE.velvetEmerald, HW_PALETTE.forestAmber);
-  // Twisted red-gold band shank + bezel-set translucent fossil-amber cabochon enclosing tiny beetle
-  g.octagonalBand(8, 8, 3, 10, 4, 2, 2, CH_FIXED, HW_PALETTE.starGold);
-  g.box(6, 5, 7, 10, 8, 9, CH_EMPTY);
-  g.setFixed(4, 7, 8, HW_PALETTE.warmBronze);
-  g.setFixed(12, 7, 8, HW_PALETTE.warmBronze);
-  // Honey-amber resin crown (`y = 10..13`) with golden beetle carapace speck inside
-  g.box(5, 10, 6, 11, 12, 10, CH_FIXED, HW_PALETTE.amberGem);
-  g.box(6, 12, 7, 10, 13, 9, CH_FIXED, HW_PALETTE.amberLight);
-  g.setFixed(8, 13, 8, HW_PALETTE.ebonyBase);
-  g.setFixed(7, 13, 8, HW_PALETTE.veinsilver);
+  const g = new SignatureVoxelGrid(20, 20, 18, 0.012);
+  g.sculptRelicDisplayPlinth(2, 2, 17, 15, HW_PALETTE.velvetEmerald, HW_PALETTE.forestAmber);
+  // Twisted red-gold & bronze band shank (`y = 3..12`) with true hollow finger aperture
+  g.octagonalBand(10, 9, 3, 12, 5, 2, 2, CH_FIXED, HW_PALETTE.starGold);
+  g.box(7, 5, 7, 13, 10, 11, CH_EMPTY);
+  for (const vy of [6, 8, 10]) {
+    g.setFixed(5, vy, 9, HW_PALETTE.warmBronze);
+    g.setFixed(15, vy, 9, HW_PALETTE.warmBronze);
+  }
+  // Open gallery basket + 4 red-gold claw prongs gripping domed honey-amber cabochon (`y = 12..17`)
+  g.octagonalBand(10, 9, 12, 15, 4, 3, 0, CH_FIXED, HW_PALETTE.amberGem);
+  g.box(8, 15, 8, 12, 16, 10, CH_FIXED, HW_PALETTE.amberLight);
+  for (const [px, pz] of [
+    [6, 7],
+    [14, 7],
+    [6, 11],
+    [14, 11],
+  ]) {
+    g.box(px, 12, pz, px, 16, pz, CH_FIXED, HW_PALETTE.brightGold);
+  }
+  // Fossilized golden-winged beetle suspended at center of amber crown
+  g.box(9, 16, 9, 11, 16, 9, CH_FIXED, HW_PALETTE.ebonyBase);
+  g.setFixed(9, 16, 8, HW_PALETTE.veinsilverBright);
+  g.setFixed(11, 16, 10, HW_PALETTE.veinsilverBright);
   return g;
 }
 
 function sculptTwinConchGoldBand() {
-  const g = new SignatureVoxelGrid(16, 16, 16, 0.020);
-  g.sculptRelicDisplayPlinth(2, 2, 13, 13, HW_PALETTE.velvetNavy, HW_PALETTE.lapisBlue);
-  // Filigree gold band + twin opposing spiral conch crowns studded with pearl & aquamarine
-  g.octagonalBand(8, 8, 3, 10, 4, 2, 2, CH_FIXED, HW_PALETTE.agedBrass);
-  g.box(6, 5, 7, 10, 8, 9, CH_EMPTY);
-  // Left & right stepped conch shells meeting at crown (`y = 10..13`)
-  g.box(4, 10, 6, 7, 12, 10, CH_FIXED, HW_PALETTE.starGold);
-  g.box(9, 10, 6, 12, 12, 10, CH_FIXED, HW_PALETTE.warmBronze);
-  g.box(6, 12, 7, 7, 13, 9, CH_FIXED, HW_PALETTE.pearlIvory);
-  g.box(9, 12, 7, 10, 13, 9, CH_FIXED, HW_PALETTE.cyanCrystal);
-  g.setFixed(8, 11, 10, HW_PALETTE.moonstoneBlue);
+  const g = new SignatureVoxelGrid(20, 20, 18, 0.012);
+  g.sculptRelicDisplayPlinth(2, 2, 17, 15, HW_PALETTE.velvetNavy, HW_PALETTE.lapisBlue);
+  // Filigree aged-brass & star-gold hollow band shank (`y = 3..12`)
+  g.octagonalBand(10, 9, 3, 12, 5, 2, 2, CH_FIXED, HW_PALETTE.agedBrass);
+  g.box(7, 5, 7, 13, 10, 11, CH_EMPTY);
+  // Opposing left & right stepped spiral conch crowns (`y = 12..16`) cradling pearl & aquamarine gems
+  g.box(5, 12, 7, 9, 14, 11, CH_FIXED, HW_PALETTE.starGold);
+  g.box(6, 14, 8, 8, 15, 10, CH_FIXED, HW_PALETTE.brightGold);
+  g.box(11, 12, 7, 15, 14, 11, CH_FIXED, HW_PALETTE.warmBronze);
+  g.box(12, 14, 8, 14, 15, 10, CH_FIXED, HW_PALETTE.starGold);
+  // Bezel-set pearl & sea-blue crystal at conch mouths + 4 corner prongs
+  g.box(8, 15, 8, 9, 16, 10, CH_FIXED, HW_PALETTE.pearlIvory);
+  g.box(11, 15, 8, 12, 16, 10, CH_FIXED, HW_PALETTE.cyanCrystal);
+  g.setFixed(10, 14, 11, HW_PALETTE.moonstoneBlue);
+  g.setFixed(10, 15, 9, HW_PALETTE.veinsilverBright);
   return g;
 }
 
 // ============================================================================
-// Subgroup 2B Sculptors: 3 Precision Heirloom Pocket Watches
+// Subgroup 2B Sculptors: 3 Precision Heirloom Pocket Watches (0.013m)
 // ============================================================================
 
+/**
+ * Sculpts the shared pocket-watch easel cradle, top winding stem, open bow chain loop,
+ * and draped fob chain resting across the front velvet cushion.
+ */
+function sculptPocketWatchEaselAndChain(g, easelWoodHex, caseMetalHex, chainMetalHex) {
+  // Slanted hardwood easel backrest supporting the watch case (`z = 4..6, y = 3..13`)
+  g.box(6, 3, 4, 13, 12, 5, CH_MATTE_FIXED, easelWoodHex);
+  g.box(7, 3, 6, 12, 5, 7, CH_MATTE_FIXED, easelWoodHex);
+  // Octagonal stepped watch case (`cx = 10, cz = 8, y = 4..14`)
+  g.octagonalBand(10, 8, 4, 14, 5, 2, 0, CH_FIXED, caseMetalHex);
+  // Top winding neck + ridged crown wheel (`y = 15..16`) + open bow loop (`y = 16..19`)
+  g.box(9, 15, 7, 11, 16, 9, CH_FIXED, chainMetalHex);
+  g.box(8, 16, 8, 12, 19, 8, CH_FIXED, caseMetalHex);
+  g.box(9, 17, 8, 11, 18, 8, CH_EMPTY);
+  // Draped watch fob chain curving from bow down onto front-right velvet cushion
+  g.sculptTaperedSpine(
+    [
+      { x: 12, y: 17, z: 8, r: 0.6, channel: CH_FIXED, shadeOrHex: chainMetalHex },
+      { x: 15, y: 11, z: 9, r: 0.6, channel: CH_FIXED, shadeOrHex: chainMetalHex },
+      { x: 15, y: 4, z: 11, r: 0.7, channel: CH_FIXED, shadeOrHex: chainMetalHex },
+      { x: 12, y: 3, z: 12, r: 0.7, channel: CH_FIXED, shadeOrHex: HW_PALETTE.starGold },
+    ],
+    { stepsPerSeg: 8 }
+  );
+}
+
 function sculptTidalSilverWatch() {
-  const g = new SignatureVoxelGrid(16, 18, 14, 0.020);
-  g.sculptRelicDisplayPlinth(2, 2, 13, 11, HW_PALETTE.velvetNavy, HW_PALETTE.lapisBlue);
-  // Mahogany easel backrest + brushed Veinsilver watch case with blue-white tidal moonphase subdial
-  g.box(5, 3, 4, 10, 11, 5, CH_MATTE_FIXED, HW_PALETTE.mahoganyBase);
-  g.octagonalBand(8, 7, 4, 12, 4, 2, 0, CH_FIXED, HW_PALETTE.veinsilver);
-  g.octagonalBand(8, 8, 5, 11, 3, 1, 0, CH_FIXED, HW_PALETTE.pearlIvory);
-  // Tidal moonphase window (`y = 8..10`) + blued hands + top silver bow
-  g.box(7, 9, 9, 9, 10, 9, CH_FIXED, HW_PALETTE.moonstoneBlue);
-  g.setFixed(8, 10, 9, HW_PALETTE.starGold);
-  g.setFixed(8, 7, 9, HW_PALETTE.darkIron);
-  g.setFixed(9, 7, 9, HW_PALETTE.cyanCrystal);
-  g.box(7, 13, 6, 9, 15, 8, CH_FIXED, HW_PALETTE.veinsilverDark);
+  const g = new SignatureVoxelGrid(20, 22, 16, 0.013);
+  g.sculptRelicDisplayPlinth(2, 2, 17, 14, HW_PALETTE.velvetNavy, HW_PALETTE.velvetNavyLight);
+  sculptPocketWatchEaselAndChain(g, HW_PALETTE.mahoganyBase, HW_PALETTE.veinsilver, HW_PALETTE.veinsilverDark);
+  // Recessed ivory enamel dial face (`z = 10`) + raised silver bezel rim
+  g.octagonalBand(10, 9, 5, 13, 4, 1, 0, CH_FIXED, HW_PALETTE.pearlIvory);
+  // Upper blue-and-gold tidal moonphase subdial + perpendicular blued-steel hour & minute hands
+  g.box(9, 10, 10, 11, 11, 10, CH_FIXED, HW_PALETTE.lapisBlue);
+  g.setFixed(10, 11, 10, HW_PALETTE.brightGold);
+  // Center pinion + minute hand (+Y/+X) + hour hand (-X) + small seconds subdial
+  g.box(10, 9, 10, 10, 12, 10, CH_FIXED, HW_PALETTE.darkIron);
+  g.box(8, 9, 10, 10, 9, 10, CH_FIXED, HW_PALETTE.darkIron);
+  g.setFixed(10, 6, 10, HW_PALETTE.cyanCrystal);
   return g;
 }
 
 function sculptOpenworkAstralWatch() {
-  const g = new SignatureVoxelGrid(16, 18, 14, 0.020);
-  g.sculptRelicDisplayPlinth(2, 2, 13, 11, HW_PALETTE.velvetCrimson, HW_PALETTE.velvetCrimsonLight);
-  g.box(5, 3, 4, 10, 11, 5, CH_MATTE_FIXED, HW_PALETTE.ebonyBase);
-  // Double crystal skeletonized brass case exposing three interlocking star-wheels & ruby pivots
-  g.octagonalBand(8, 7, 4, 12, 4, 2, 0, CH_FIXED, HW_PALETTE.agedBrass);
-  g.octagonalBand(8, 8, 5, 11, 3, 1, 0, CH_FIXED, HW_PALETTE.cyanCrystal);
-  g.box(6, 7, 9, 8, 9, 9, CH_FIXED, HW_PALETTE.starGold);
-  g.box(8, 6, 9, 10, 8, 9, CH_FIXED, HW_PALETTE.warmBronze);
-  g.setFixed(7, 8, 9, HW_PALETTE.hearthJade);
-  g.setFixed(9, 7, 9, HW_PALETTE.veinsilver);
-  g.box(7, 13, 6, 9, 15, 8, CH_FIXED, HW_PALETTE.starGold);
+  const g = new SignatureVoxelGrid(20, 22, 16, 0.013);
+  g.sculptRelicDisplayPlinth(2, 2, 17, 14, HW_PALETTE.velvetCrimson, HW_PALETTE.velvetCrimsonLight);
+  sculptPocketWatchEaselAndChain(g, HW_PALETTE.ebonyBase, HW_PALETTE.agedBrass, HW_PALETTE.starGold);
+  // Translucent cyan-crystal skeleton dial window (`z = 10`) revealing 3 interlocking gear wheels
+  g.octagonalBand(10, 9, 5, 13, 4, 1, 0, CH_FIXED, HW_PALETTE.cyanCrystal);
+  g.box(7, 9, 10, 9, 11, 10, CH_FIXED, HW_PALETTE.starGold);
+  g.box(10, 7, 10, 12, 9, 10, CH_FIXED, HW_PALETTE.warmBronze);
+  g.box(8, 6, 10, 10, 8, 10, CH_FIXED, HW_PALETTE.brightGold);
+  // Ruby jewel pivot bearings + veinsilver hands
+  g.setFixed(8, 10, 10, HW_PALETTE.hearthJade);
+  g.setFixed(11, 8, 10, HW_PALETTE.hearthJade);
+  g.box(10, 9, 10, 12, 11, 10, CH_FIXED, HW_PALETTE.veinsilverBright);
   return g;
 }
 
 function sculptChimeRepeaterWatch() {
-  const g = new SignatureVoxelGrid(16, 18, 14, 0.020);
-  g.sculptRelicDisplayPlinth(2, 2, 13, 11, HW_PALETTE.velvetEmerald, HW_PALETTE.forestAmber);
-  g.box(5, 3, 4, 10, 11, 5, CH_MATTE_FIXED, HW_PALETTE.mahoganyBase);
-  // Heavy gold repeater pocket watch with side chime-slider lever & visible twin steel hammers
-  g.octagonalBand(8, 7, 4, 12, 4, 2, 0, CH_FIXED, HW_PALETTE.starGold);
-  g.octagonalBand(8, 8, 5, 11, 3, 1, 0, CH_FIXED, HW_PALETTE.pearlIvory);
-  g.box(6, 6, 9, 7, 7, 9, CH_FIXED, HW_PALETTE.veinsilver);
-  g.box(9, 6, 9, 10, 7, 9, CH_FIXED, HW_PALETTE.meteorIron);
-  g.setFixed(8, 9, 9, HW_PALETTE.lapisBlue);
-  // Side quarter-chime slide trigger on left flank (`x = 3..4, y = 7..9`)
-  g.box(3, 7, 6, 4, 9, 8, CH_FIXED, HW_PALETTE.warmBronze);
-  g.box(7, 13, 6, 9, 15, 8, CH_FIXED, HW_PALETTE.agedBrass);
+  const g = new SignatureVoxelGrid(20, 22, 16, 0.013);
+  g.sculptRelicDisplayPlinth(2, 2, 17, 14, HW_PALETTE.velvetEmerald, HW_PALETTE.forestAmber);
+  sculptPocketWatchEaselAndChain(g, HW_PALETTE.mahoganyBase, HW_PALETTE.starGold, HW_PALETTE.agedBrass);
+  // Ivory dial (`z = 10`) with lower cutaway aperture showing twin polished steel chime hammers
+  g.octagonalBand(10, 9, 5, 13, 4, 1, 0, CH_FIXED, HW_PALETTE.pearlIvory);
+  g.box(8, 6, 10, 9, 7, 10, CH_FIXED, HW_PALETTE.veinsilverBright);
+  g.box(11, 6, 10, 12, 7, 10, CH_FIXED, HW_PALETTE.meteorIron);
+  // Blued-steel hands + lapis 12-o'clock index + left-flank quarter-repeater slide lever (`x = 4..5`)
+  g.box(10, 9, 10, 10, 12, 10, CH_FIXED, HW_PALETTE.lapisBlue);
+  g.box(10, 9, 10, 12, 9, 10, CH_FIXED, HW_PALETTE.darkIron);
+  g.box(4, 8, 7, 5, 11, 9, CH_FIXED, HW_PALETTE.redCopper);
   return g;
 }
 
 // ============================================================================
-// Subgroup 2C Sculptors: 3 Honor Badges & Charter Emblems
+// Subgroup 2C Sculptors: 3 Honor Badges & Charter Emblems (0.013m)
 // ============================================================================
 
 function sculptPioneerIronBadge() {
-  const g = new SignatureVoxelGrid(16, 18, 14, 0.020);
-  g.sculptRelicDisplayPlinth(2, 2, 13, 11, HW_PALETTE.velvetCrimson, HW_PALETTE.velvetCrimsonLight);
-  g.box(5, 3, 4, 10, 11, 5, CH_MATTE_FIXED, HW_PALETTE.ebonyBase);
-  // Heater-shield meteor-iron badge rimmed in brass, embossed with crossed pickaxe & glowing torch
-  g.box(4, 5, 6, 11, 13, 8, CH_FIXED, HW_PALETTE.meteorIron);
-  g.box(5, 4, 6, 10, 5, 8, CH_FIXED, HW_PALETTE.darkIron);
-  g.box(4, 12, 6, 11, 13, 8, CH_FIXED, HW_PALETTE.agedBrass);
-  // Embossed pickaxe & torch flame on badge face (`z = 9`)
-  g.box(7, 6, 9, 8, 11, 9, CH_FIXED, HW_PALETTE.warmBronze);
-  g.box(5, 10, 9, 10, 11, 9, CH_FIXED, HW_PALETTE.veinsilver);
-  g.setFixed(8, 12, 9, HW_PALETTE.amberLight);
-  g.setFixed(7, 12, 9, HW_PALETTE.hearthJade);
+  const g = new SignatureVoxelGrid(20, 20, 16, 0.013);
+  g.sculptRelicDisplayPlinth(2, 2, 17, 14, HW_PALETTE.velvetCrimson, HW_PALETTE.velvetCrimsonLight);
+  g.box(6, 3, 4, 13, 12, 5, CH_MATTE_FIXED, HW_PALETTE.ebonyBase);
+  // Tapered meteor-iron heater shield (`y = 4..15`) framed by riveted aged-brass border
+  g.box(8, 4, 6, 11, 5, 8, CH_FIXED, HW_PALETTE.darkIron);
+  g.box(6, 6, 6, 13, 8, 8, CH_FIXED, HW_PALETTE.meteorIron);
+  g.box(5, 9, 6, 14, 14, 8, CH_FIXED, HW_PALETTE.meteorIron);
+  g.box(5, 14, 6, 14, 15, 8, CH_FIXED, HW_PALETTE.agedBrass);
+  // Raised 3D relief on shield face (`z = 9..10`): crossed miner pickaxe & glowing amber torch
+  g.box(9, 6, 9, 10, 13, 9, CH_FIXED, HW_PALETTE.warmBronze);
+  g.box(6, 11, 9, 13, 12, 9, CH_FIXED, HW_PALETTE.veinsilver);
+  g.setFixed(6, 10, 9, HW_PALETTE.veinsilverDark);
+  g.setFixed(13, 10, 9, HW_PALETTE.veinsilverDark);
+  g.box(9, 13, 9, 10, 14, 10, CH_FIXED, HW_PALETTE.amberLight);
+  g.setFixed(10, 15, 10, HW_PALETTE.hearthJade);
   return g;
 }
 
 function sculptFreeportTradeEmblem() {
-  const g = new SignatureVoxelGrid(18, 18, 14, 0.020);
-  g.sculptRelicDisplayPlinth(2, 2, 15, 11, HW_PALETTE.velvetNavy, HW_PALETTE.lapisBlue);
-  g.box(6, 3, 4, 11, 11, 5, CH_MATTE_FIXED, HW_PALETTE.mahoganyBase);
-  // Eight-pointed cloisonne gold trade-charter emblem with lapis-lazuli balance scale relief
-  g.octagonalBand(9, 7, 4, 14, 5, 2, 0, CH_FIXED, HW_PALETTE.starGold);
-  g.octagonalBand(9, 8, 5, 13, 4, 1, 0, CH_FIXED, HW_PALETTE.lapisBlue);
-  // Golden balance beam & twin weighing pans on front face (`z = 9`)
-  g.box(6, 10, 9, 12, 10, 9, CH_FIXED, HW_PALETTE.pearlIvory);
-  g.box(9, 7, 9, 9, 12, 9, CH_FIXED, HW_PALETTE.agedBrass);
-  g.setFixed(6, 8, 9, HW_PALETTE.amberLight);
-  g.setFixed(12, 8, 9, HW_PALETTE.amberLight);
-  g.setFixed(9, 12, 9, HW_PALETTE.cyanCrystal);
+  const g = new SignatureVoxelGrid(20, 20, 16, 0.013);
+  g.sculptRelicDisplayPlinth(2, 2, 17, 14, HW_PALETTE.velvetNavy, HW_PALETTE.velvetNavyLight);
+  g.box(6, 3, 4, 13, 13, 5, CH_MATTE_FIXED, HW_PALETTE.mahoganyBase);
+  // Eight-pointed cloisonne gold starburst (`cx = 10, y = 4..16`) with cardinal & diagonal rays
+  g.octagonalBand(10, 7, 5, 15, 5, 2, 0, CH_FIXED, HW_PALETTE.starGold);
+  g.box(9, 15, 7, 11, 17, 8, CH_FIXED, HW_PALETTE.brightGold);
+  g.box(4, 9, 7, 5, 11, 8, CH_FIXED, HW_PALETTE.brightGold);
+  g.box(15, 9, 7, 16, 11, 8, CH_FIXED, HW_PALETTE.brightGold);
+  // Deep lapis-lazuli enamel medallion field (`z = 9`) + raised balance-scale relief (`z = 10`)
+  g.octagonalBand(10, 8, 6, 14, 4, 1, 0, CH_FIXED, HW_PALETTE.lapisBlue);
+  g.box(10, 7, 10, 10, 13, 10, CH_FIXED, HW_PALETTE.agedBrass);
+  g.box(7, 11, 10, 13, 11, 10, CH_FIXED, HW_PALETTE.pearlIvory);
+  g.box(6, 8, 10, 8, 9, 10, CH_FIXED, HW_PALETTE.amberLight);
+  g.box(12, 8, 10, 14, 9, 10, CH_FIXED, HW_PALETTE.amberLight);
+  g.setFixed(10, 13, 10, HW_PALETTE.cyanCrystal);
   return g;
 }
 
 function sculptColossusBoneMedal() {
-  const g = new SignatureVoxelGrid(16, 18, 14, 0.020);
-  g.sculptRelicDisplayPlinth(2, 2, 13, 11, HW_PALETTE.velvetEmerald, HW_PALETTE.forestAmber);
-  g.box(5, 3, 4, 10, 10, 5, CH_MATTE_FIXED, HW_PALETTE.ebonyBase);
-  // Carved apex-beast tusk fang medal clasped in inscribed red-copper collar + crimson ribbon knot
-  g.box(6, 11, 6, 9, 14, 8, CH_MATTE_FIXED, HW_PALETTE.velvetCrimsonLight);
-  g.box(5, 9, 6, 10, 11, 8, CH_FIXED, HW_PALETTE.warmBronze);
-  g.box(6, 5, 6, 9, 9, 8, CH_FIXED, HW_PALETTE.carvedBone);
-  g.box(7, 4, 7, 8, 5, 8, CH_FIXED, HW_PALETTE.pearlIvory);
-  g.setFixed(7, 10, 9, HW_PALETTE.starGold);
-  g.setFixed(8, 10, 9, HW_PALETTE.veinsilver);
-  g.setFixed(7, 7, 9, HW_PALETTE.hearthJade);
+  const g = new SignatureVoxelGrid(20, 20, 16, 0.013);
+  g.sculptRelicDisplayPlinth(2, 2, 17, 14, HW_PALETTE.velvetEmerald, HW_PALETTE.forestAmber);
+  g.box(6, 3, 4, 13, 13, 5, CH_MATTE_FIXED, HW_PALETTE.ebonyBase);
+  // Top pleated crimson silk suspension ribbon & gold pin bar (`y = 13..17`)
+  g.box(6, 16, 6, 13, 17, 8, CH_FIXED, HW_PALETTE.agedBrass);
+  g.box(7, 13, 6, 12, 16, 8, CH_MATTE_FIXED, HW_PALETTE.velvetCrimsonLight);
+  g.box(8, 13, 8, 11, 15, 8, CH_MATTE_FIXED, HW_PALETTE.velvetCrimson);
+  // Inscribed red-copper collar (`y = 10..12`) clasping curved carved colossus tusk fang (`y = 4..10`)
+  g.box(6, 10, 6, 13, 12, 9, CH_FIXED, HW_PALETTE.redCopper);
+  g.setFixed(8, 11, 9, HW_PALETTE.starGold);
+  g.setFixed(11, 11, 9, HW_PALETTE.veinsilver);
+  g.sculptTaperedSpine(
+    [
+      { x: 9.5, y: 10, z: 7.5, rx: 2.6, ry: 1.4, rz: 1.6, channel: CH_FIXED, shadeOrHex: HW_PALETTE.carvedBone },
+      { x: 10.0, y: 7, z: 8.2, rx: 1.9, ry: 1.4, rz: 1.4, channel: CH_FIXED, shadeOrHex: HW_PALETTE.pearlIvory },
+      { x: 11.2, y: 4, z: 9.0, rx: 1.0, ry: 1.0, rz: 1.0, channel: CH_FIXED, shadeOrHex: HW_PALETTE.pearlIvory },
+    ],
+    { stepsPerSeg: 8 }
+  );
+  g.setFixed(10, 8, 9, HW_PALETTE.hearthJade);
   return g;
 }
 
 // ============================================================================
-// Subgroup 2D Sculptors: 3 Ancient Talismans & Charms
+// Subgroup 2D Sculptors: 3 Ancient Talismans & Charms (0.013m)
 // ============================================================================
 
 function sculptSilvermirrorMoonstone() {
-  const g = new SignatureVoxelGrid(16, 18, 14, 0.020);
-  g.sculptRelicDisplayPlinth(2, 2, 13, 11, HW_PALETTE.velvetNavy, HW_PALETTE.lapisBlue);
-  g.box(5, 3, 4, 10, 12, 5, CH_MATTE_FIXED, HW_PALETTE.ebonyBase);
-  // Mirror-polished oval Veinsilver backing + luminous ice-blue moonstone cabochon & gold-silver cord beads
-  g.octagonalBand(8, 7, 4, 13, 4, 2, 0, CH_FIXED, HW_PALETTE.veinsilver);
-  g.box(6, 6, 8, 10, 11, 9, CH_FIXED, HW_PALETTE.moonstoneBlue);
-  g.box(7, 7, 9, 9, 10, 9, CH_FIXED, HW_PALETTE.cyanCrystal);
-  g.setFixed(8, 9, 9, HW_PALETTE.pearlIvory);
-  // Braided cord bail with alternating gold & dark-silver spacer beads
-  g.box(6, 13, 6, 6, 15, 7, CH_FIXED, HW_PALETTE.starGold);
-  g.box(10, 13, 6, 10, 15, 7, CH_FIXED, HW_PALETTE.veinsilverDark);
-  g.box(6, 15, 6, 10, 15, 7, CH_MATTE_FIXED, HW_PALETTE.mahoganyBase);
+  const g = new SignatureVoxelGrid(20, 22, 16, 0.013);
+  g.sculptRelicDisplayPlinth(2, 2, 17, 14, HW_PALETTE.velvetNavy, HW_PALETTE.velvetNavyLight);
+  g.box(6, 3, 4, 13, 14, 5, CH_MATTE_FIXED, HW_PALETTE.ebonyBase);
+  // Mirror-polished oval Veinsilver backing plate (`y = 4..14`) with filigree silver prongs
+  g.octagonalBand(10, 7, 4, 14, 5, 2, 0, CH_FIXED, HW_PALETTE.veinsilver);
+  g.octagonalBand(10, 8, 5, 13, 4, 1, 0, CH_FIXED, HW_PALETTE.veinsilverBright);
+  // Domed translucent ice-blue moonstone cabochon (`z = 9..10`) with shimmering cyan-ivory core
+  g.box(7, 6, 9, 13, 12, 9, CH_FIXED, HW_PALETTE.moonstoneBlue);
+  g.box(8, 7, 10, 12, 11, 10, CH_FIXED, HW_PALETTE.cyanCrystal);
+  g.box(9, 9, 10, 11, 10, 10, CH_FIXED, HW_PALETTE.pearlIvory);
+  // Braided cord bail (`y = 14..18`) threaded with alternating gold & dark-silver spacer beads
+  g.box(7, 14, 6, 7, 17, 7, CH_FIXED, HW_PALETTE.starGold);
+  g.box(13, 14, 6, 13, 17, 7, CH_FIXED, HW_PALETTE.veinsilverDark);
+  g.box(7, 17, 6, 13, 18, 7, CH_MATTE_FIXED, HW_PALETTE.mahoganyBase);
+  g.setFixed(10, 18, 7, HW_PALETTE.brightGold);
   return g;
 }
 
 function sculptCopperanvilWarmjade() {
-  const g = new SignatureVoxelGrid(16, 18, 14, 0.020);
-  g.sculptRelicDisplayPlinth(2, 2, 13, 11, HW_PALETTE.velvetEmerald, HW_PALETTE.forestAmber);
-  g.box(5, 3, 4, 10, 11, 5, CH_MATTE_FIXED, HW_PALETTE.ebonyBase);
-  // Square geothermal red-jade amulet framed by four fretwork brass corner brackets & braided knot
-  g.box(5, 5, 6, 10, 11, 8, CH_FIXED, HW_PALETTE.hearthJade);
-  g.box(6, 6, 8, 9, 10, 9, CH_FIXED, HW_PALETTE.amberGem);
-  g.setFixed(7, 8, 9, HW_PALETTE.amberLight);
-  for (const [cx, cy] of [[4, 4], [11, 4], [4, 11], [11, 11]]) {
-    g.box(cx, cy, 6, cx, cy + 1, 8, CH_FIXED, HW_PALETTE.agedBrass);
+  const g = new SignatureVoxelGrid(20, 22, 16, 0.013);
+  g.sculptRelicDisplayPlinth(2, 2, 17, 14, HW_PALETTE.velvetEmerald, HW_PALETTE.forestAmber);
+  g.box(6, 3, 4, 13, 13, 5, CH_MATTE_FIXED, HW_PALETTE.ebonyBase);
+  // Carved geothermal hearth-jade tablet (`x = 6..13, y = 5..12`) with center auspicious window
+  g.box(6, 5, 6, 13, 12, 8, CH_FIXED, HW_PALETTE.hearthJade);
+  g.box(7, 6, 8, 12, 11, 9, CH_FIXED, HW_PALETTE.amberGem);
+  g.box(9, 8, 6, 10, 9, 9, CH_EMPTY);
+  g.setFixed(8, 10, 9, HW_PALETTE.amberLight);
+  g.setFixed(11, 7, 9, HW_PALETTE.hearthJadeDeep);
+  // Four fretwork aged-brass corner brackets clasping the jade tablet
+  for (const [cx, cy] of [
+    [5, 4],
+    [13, 4],
+    [5, 11],
+    [13, 11],
+  ]) {
+    g.box(cx, cy, 6, cx + 1, cy + 2, 9, CH_FIXED, HW_PALETTE.agedBrass);
   }
-  g.box(7, 12, 6, 8, 15, 7, CH_MATTE_FIXED, HW_PALETTE.velvetCrimsonLight);
-  g.setFixed(7, 13, 8, HW_PALETTE.starGold);
+  // Crimson mystic knot bail (`y = 13..18`) with golden bead clasp
+  g.box(8, 13, 6, 11, 17, 7, CH_MATTE_FIXED, HW_PALETTE.velvetCrimsonLight);
+  g.box(7, 15, 6, 12, 16, 7, CH_MATTE_FIXED, HW_PALETTE.velvetCrimson);
+  g.box(9, 14, 8, 10, 15, 8, CH_FIXED, HW_PALETTE.starGold);
   return g;
 }
 
 function sculptFrostgateBonefluteCharm() {
-  const g = new SignatureVoxelGrid(18, 16, 14, 0.020);
-  g.sculptRelicDisplayPlinth(2, 2, 15, 11, HW_PALETTE.velvetCrimson, HW_PALETTE.velvetCrimsonLight);
-  // Twin walnut support cradles holding three-hole runic eagle-bone whistle charm bound in silver
-  g.box(5, 3, 6, 6, 7, 8, CH_MATTE_FIXED, HW_PALETTE.mahoganyBase);
-  g.box(11, 3, 6, 12, 7, 8, CH_MATTE_FIXED, HW_PALETTE.mahoganyBase);
-  g.box(3, 7, 6, 14, 9, 8, CH_FIXED, HW_PALETTE.carvedBone);
-  g.box(4, 8, 6, 13, 9, 8, CH_FIXED, HW_PALETTE.pearlIvory);
-  // Veinsilver mouthpiece & end cap + three dark sound holes + vermilion lacquer waypoint runes
-  g.box(2, 7, 6, 3, 9, 8, CH_FIXED, HW_PALETTE.veinsilver);
-  g.box(14, 7, 6, 15, 9, 8, CH_FIXED, HW_PALETTE.veinsilverDark);
-  for (const hx of [6, 9, 12]) {
-    g.setFixed(hx, 9, 7, HW_PALETTE.ebonyBase);
-    g.setFixed(hx, 8, 8, HW_PALETTE.hearthJade);
+  const g = new SignatureVoxelGrid(22, 18, 16, 0.013);
+  g.sculptRelicDisplayPlinth(2, 2, 19, 13, HW_PALETTE.velvetCrimson, HW_PALETTE.velvetCrimsonLight);
+  // Twin carved mahogany display cradles (`x = 6..7` & `x = 14..15`, `y = 3..8`)
+  g.box(6, 3, 6, 7, 8, 9, CH_MATTE_FIXED, HW_PALETTE.mahoganyBase);
+  g.box(14, 3, 6, 15, 8, 9, CH_MATTE_FIXED, HW_PALETTE.mahoganyBase);
+  // Tapered eagle-bone whistle body (`x = 3..18, y = 8..11`) with Veinsilver mouthpiece & end cap
+  g.box(4, 8, 6, 17, 11, 9, CH_FIXED, HW_PALETTE.carvedBone);
+  g.box(5, 9, 6, 16, 11, 9, CH_FIXED, HW_PALETTE.pearlIvory);
+  g.box(2, 8, 7, 4, 10, 8, CH_FIXED, HW_PALETTE.veinsilverBright);
+  g.box(17, 8, 6, 19, 11, 9, CH_FIXED, HW_PALETTE.veinsilverDark);
+  // Carved fipple window, three dark finger holes, and vermilion waypoint rune inlays
+  g.box(5, 11, 7, 6, 11, 8, CH_FIXED, HW_PALETTE.ebonyBase);
+  for (const hx of [8, 11, 14]) {
+    g.setFixed(hx, 11, 7, HW_PALETTE.ebonyBase);
+    g.setFixed(hx, 10, 9, HW_PALETTE.hearthJade);
   }
-  g.box(8, 9, 5, 9, 12, 6, CH_FIXED, HW_PALETTE.cyanCrystal);
+  // Silver suspension collar & cyan-crystal frost-ward charm drop
+  g.box(10, 8, 5, 11, 13, 6, CH_FIXED, HW_PALETTE.agedBrass);
+  g.box(10, 12, 4, 11, 14, 5, CH_FIXED, HW_PALETTE.cyanCrystal);
   return g;
 }
 
@@ -247,12 +325,7 @@ export const SIGNATURE_RELIC_SPECS = [
     biomeTags: ['capital_terrace', 'temperate_highland'],
     cultureTags: ['kingdom_morningstar', 'heraldic_goldsmith'],
     tags: ['wardrobe', 'c9_signature', 'heirloom_relic', 'signet_band', 'veinsilver'],
-    voxelSizeMeters: 0.020,
-    boundsHalfW: 0.16,
-    boundsHalfD: 0.16,
-    boundsHeight: 0.28,
-    declaredPrimitives: 38,
-    declaredVertices: 1360,
+    voxelSizeMeters: 0.012,
     sculptFn: sculptVeinsilverSignetBand,
   },
   {
@@ -270,12 +343,7 @@ export const SIGNATURE_RELIC_SPECS = [
     biomeTags: ['ancient_woodland', 'mistfen_wetland'],
     cultureTags: ['concord_emerald_bough', 'naturalist_lapidary'],
     tags: ['wardrobe', 'c9_signature', 'heirloom_relic', 'finger_band', 'fossil_amber'],
-    voxelSizeMeters: 0.020,
-    boundsHalfW: 0.16,
-    boundsHalfD: 0.16,
-    boundsHeight: 0.28,
-    declaredPrimitives: 38,
-    declaredVertices: 1340,
+    voxelSizeMeters: 0.012,
     sculptFn: sculptAmberBeetleBand,
   },
   {
@@ -293,12 +361,7 @@ export const SIGNATURE_RELIC_SPECS = [
     biomeTags: ['coastal_archipelago', 'pelagic_sea'],
     cultureTags: ['kingdom_greyharbor_south', 'seafarer_heirloom'],
     tags: ['wardrobe', 'c9_signature', 'heirloom_relic', 'finger_band', 'maritime_gold'],
-    voxelSizeMeters: 0.020,
-    boundsHalfW: 0.16,
-    boundsHalfD: 0.16,
-    boundsHeight: 0.28,
-    declaredPrimitives: 38,
-    declaredVertices: 1360,
+    voxelSizeMeters: 0.012,
     sculptFn: sculptTwinConchGoldBand,
   },
 
@@ -318,12 +381,7 @@ export const SIGNATURE_RELIC_SPECS = [
     biomeTags: ['coastal_archipelago', 'tidal_estuary'],
     cultureTags: ['kingdom_greyharbor_south', 'navigator_horology'],
     tags: ['wardrobe', 'c9_signature', 'heirloom_relic', 'pocket_watch', 'tidal_dial'],
-    voxelSizeMeters: 0.020,
-    boundsHalfW: 0.16,
-    boundsHalfD: 0.14,
-    boundsHeight: 0.32,
-    declaredPrimitives: 40,
-    declaredVertices: 1420,
+    voxelSizeMeters: 0.013,
     sculptFn: sculptTidalSilverWatch,
   },
   {
@@ -341,12 +399,7 @@ export const SIGNATURE_RELIC_SPECS = [
     biomeTags: ['deepwell_cavern', 'capital_terrace'],
     cultureTags: ['neutral_clockwork_relic_expedition', 'grand_horology'],
     tags: ['wardrobe', 'c9_signature', 'heirloom_relic', 'pocket_watch', 'openwork_gears'],
-    voxelSizeMeters: 0.020,
-    boundsHalfW: 0.16,
-    boundsHalfD: 0.14,
-    boundsHeight: 0.32,
-    declaredPrimitives: 42,
-    declaredVertices: 1460,
+    voxelSizeMeters: 0.013,
     sculptFn: sculptOpenworkAstralWatch,
   },
   {
@@ -364,12 +417,7 @@ export const SIGNATURE_RELIC_SPECS = [
     biomeTags: ['capital_terrace', 'temperate_highland'],
     cultureTags: ['kingdom_morningstar', 'horology_guild'],
     tags: ['wardrobe', 'c9_signature', 'heirloom_relic', 'pocket_watch', 'chime_repeater'],
-    voxelSizeMeters: 0.020,
-    boundsHalfW: 0.16,
-    boundsHalfD: 0.14,
-    boundsHeight: 0.32,
-    declaredPrimitives: 42,
-    declaredVertices: 1480,
+    voxelSizeMeters: 0.013,
     sculptFn: sculptChimeRepeaterWatch,
   },
 
@@ -389,12 +437,7 @@ export const SIGNATURE_RELIC_SPECS = [
     biomeTags: ['deepwell_cavern', 'subterranean_vein'],
     cultureTags: ['neutral_clockwork_relic_expedition', 'delver_vanguard'],
     tags: ['wardrobe', 'c9_signature', 'heirloom_relic', 'honor_badge', 'deepwell_pioneer'],
-    voxelSizeMeters: 0.020,
-    boundsHalfW: 0.16,
-    boundsHalfD: 0.14,
-    boundsHeight: 0.30,
-    declaredPrimitives: 40,
-    declaredVertices: 1380,
+    voxelSizeMeters: 0.013,
     sculptFn: sculptPioneerIronBadge,
   },
   {
@@ -412,12 +455,7 @@ export const SIGNATURE_RELIC_SPECS = [
     biomeTags: ['coastal_archipelago', 'capital_terrace'],
     cultureTags: ['kingdom_greyharbor_south', 'freeport_charter'],
     tags: ['wardrobe', 'c9_signature', 'heirloom_relic', 'honor_badge', 'trade_charter'],
-    voxelSizeMeters: 0.020,
-    boundsHalfW: 0.18,
-    boundsHalfD: 0.14,
-    boundsHeight: 0.32,
-    declaredPrimitives: 42,
-    declaredVertices: 1460,
+    voxelSizeMeters: 0.013,
     sculptFn: sculptFreeportTradeEmblem,
   },
   {
@@ -435,12 +473,7 @@ export const SIGNATURE_RELIC_SPECS = [
     biomeTags: ['windswept_steppe', 'subarctic_tundra'],
     cultureTags: ['neutral_steppe_nomad_khanate', 'apex_hunt_trophy'],
     tags: ['wardrobe', 'c9_signature', 'heirloom_relic', 'honor_badge', 'carved_bone'],
-    voxelSizeMeters: 0.020,
-    boundsHalfW: 0.16,
-    boundsHalfD: 0.14,
-    boundsHeight: 0.30,
-    declaredPrimitives: 40,
-    declaredVertices: 1380,
+    voxelSizeMeters: 0.013,
     sculptFn: sculptColossusBoneMedal,
   },
 
@@ -460,12 +493,7 @@ export const SIGNATURE_RELIC_SPECS = [
     biomeTags: ['starlit_plateau', 'alpine_sanctuary'],
     cultureTags: ['neutral_astral_monastic_order', 'astral_liturgy'],
     tags: ['wardrobe', 'c9_signature', 'heirloom_relic', 'ancient_talisman', 'moonstone'],
-    voxelSizeMeters: 0.020,
-    boundsHalfW: 0.16,
-    boundsHalfD: 0.14,
-    boundsHeight: 0.32,
-    declaredPrimitives: 40,
-    declaredVertices: 1420,
+    voxelSizeMeters: 0.013,
     sculptFn: sculptSilvermirrorMoonstone,
   },
   {
@@ -483,12 +511,7 @@ export const SIGNATURE_RELIC_SPECS = [
     biomeTags: ['volcanic_foundry', 'subterranean_vein'],
     cultureTags: ['commonwealth_copperanvil', 'hearth_ward'],
     tags: ['wardrobe', 'c9_signature', 'heirloom_relic', 'ancient_talisman', 'hearth_jade'],
-    voxelSizeMeters: 0.020,
-    boundsHalfW: 0.16,
-    boundsHalfD: 0.14,
-    boundsHeight: 0.32,
-    declaredPrimitives: 40,
-    declaredVertices: 1400,
+    voxelSizeMeters: 0.013,
     sculptFn: sculptCopperanvilWarmjade,
   },
   {
@@ -506,12 +529,7 @@ export const SIGNATURE_RELIC_SPECS = [
     biomeTags: ['subarctic_tundra', 'alpine_pass'],
     cultureTags: ['marches_ironthorn', 'frostgate_warden'],
     tags: ['wardrobe', 'c9_signature', 'heirloom_relic', 'ancient_talisman', 'bone_whistle'],
-    voxelSizeMeters: 0.020,
-    boundsHalfW: 0.18,
-    boundsHalfD: 0.14,
-    boundsHeight: 0.28,
-    declaredPrimitives: 40,
-    declaredVertices: 1380,
+    voxelSizeMeters: 0.013,
     sculptFn: sculptFrostgateBonefluteCharm,
   },
 ];

@@ -1,22 +1,29 @@
 /**
  * @file src/content/packs/cultures/seasonal_festivals_and_fairs/festivalVoxelMesher.js
- * Pure-ESM single-draw-call 3D micro-voxel volume builder, 6-connected BFS ground/skirt
- * connectivity verifier, and 6-face 2D greedy quad mesher for Wave 8 Round C8 Agent 4
- * (`pack_c8_seasonal_festivals_and_fairs`, domain: 'cultures').
+ * Pure-ESM V2 sculpted micro-voxel volume builder powered by `VoxelCraftKernel`
+ * (`VoxelCraftGrid` + `buildCraftAssetHandle` 26-neighbor 4-corner Baked Vertex AO)
+ * for `pack_c8_seasonal_festivals_and_fairs` (`domain: 'cultures'`).
  *
  * Enforces:
- * - Feet / bottom-center pivot (0, 0, 0):
- *   - All `furnishing` & `prop` entries sit strictly on ground plane bounds.min.y === 0.
- *   - All `building` entries include a submerged stone anti-float skirt (originY < 0)
- *     with unobstructed walkthrough passage >= 1.6m at y >= 0.
+ * - Category-calibrated micro-voxel resolution:
+ *   - `prop`: 0.034m (<= 0.035m craft ceiling)
+ *   - `furnishing`: 0.04m (<= 0.05m craft ceiling)
+ *   - `building`: 0.12m (<= 0.125m craft ceiling, submerged anti-float skirt originY = -0.84m)
  * - 6-connected BFS from bottom slice iy === 0 guaranteeing 0 floating voxels.
  * - Single vertex-colored shared material batch (declaredDrawCalls: 1, buffers.length === 1).
- * - Rich festive multi-color palette (>= 10 distinct exposed RGB colors per entry).
- * - 100% stepped micro-voxel boxes and greedy-merged quads (usesSmoothPrimitives: false).
- * - Lazy construction inside buildVisual(ctx) with deterministic ResourceScope dispose().
+ * - 26-neighbor Baked Vertex AO + directional hemisphere & height-grounding shading (zero wall checker noise).
+ * - Outward right-handed triangle winding across all 6 faces and deterministic ResourceScope dispose().
  */
 
-export const FESTIVAL_PROP_VOXEL_M = 0.08;
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  lerpColorHex,
+  shadeColorHex,
+} from '../../../../core/VoxelCraftKernel.js';
+
+export const FESTIVAL_PROP_VOXEL_M = 0.034;
+export const FESTIVAL_FURN_VOXEL_M = 0.04;
 export const FESTIVAL_BLD_VOXEL_M = 0.12;
 
 export const SHARED_FESTIVAL_MATERIAL_KEY = 'voxel_cultures_seasonal_festival_shared';
@@ -138,27 +145,105 @@ export function modulateFestivalHex(hexColor, prosperityState = 'flourishing', v
   return (r << 16) | (g << 8) | b;
 }
 
-function unpackRgbNormalized(hex) {
-  return [
-    ((hex >> 16) & 0xff) / 255,
-    ((hex >> 8) & 0xff) / 255,
-    (hex & 0xff) / 255,
-  ];
+function countDistinctRgbFromFloatColors(colorArray) {
+  const seen = new Set();
+  for (let i = 0; i + 2 < colorArray.length; i += 3) {
+    const r = Math.round(colorArray[i] * 255);
+    const g = Math.round(colorArray[i + 1] * 255);
+    const b = Math.round(colorArray[i + 2] * 255);
+    seen.add((r << 16) | (g << 8) | b);
+  }
+  return seen.size;
+}
+
+function enforceOutwardRightHandedWinding(buf) {
+  const pos = buf.positions;
+  const nrm = buf.normals;
+  const idx = buf.indices;
+  for (let t = 0; t + 2 < idx.length; t += 3) {
+    const i0 = idx[t] * 3;
+    const i1 = idx[t + 1] * 3;
+    const i2 = idx[t + 2] * 3;
+    const ux = pos[i1] - pos[i0];
+    const uy = pos[i1 + 1] - pos[i0 + 1];
+    const uz = pos[i1 + 2] - pos[i0 + 2];
+    const vx = pos[i2] - pos[i0];
+    const vy = pos[i2 + 1] - pos[i0 + 1];
+    const vz = pos[i2 + 2] - pos[i0 + 2];
+    const cx = uy * vz - uz * vy;
+    const cy = uz * vx - ux * vz;
+    const cz = ux * vy - uy * vx;
+    if (cx * nrm[i0] + cy * nrm[i0 + 1] + cz * nrm[i0 + 2] < 0) {
+      const tmp = idx[t + 1];
+      idx[t + 1] = idx[t + 2];
+      idx[t + 2] = tmp;
+    }
+  }
 }
 
 /**
- * Accumulates stepped micro-voxel boxes, carvings, and festive color dabs on an integer
- * grid [0..nx) x [0..ny) x [0..nz) with configurable voxelSizeMeters and originY.
+ * Accumulates V2 micro-voxel architectural & festive sculpting primitives on a scaled
+ * integer grid (`subdiv = 2` for 0.034m/0.04m props & furnishings, `subdiv = 1` for 0.12m buildings).
  */
 export function createFestivalVoxelCollector(nx = 24, ny = 24, nz = 24, options = {}) {
   const voxelSizeMeters =
-    Number(options.voxelSizeMeters) > 0 ? Number(options.voxelSizeMeters) : FESTIVAL_PROP_VOXEL_M;
+    Number(options.voxelSizeMeters) > 0 ? Number(options.voxelSizeMeters) : FESTIVAL_FURN_VOXEL_M;
   const originY = Number.isFinite(options.originY) ? Number(options.originY) : 0;
+  const isCompactProp = voxelSizeMeters < 0.038;
+  const subdiv = Number.isInteger(options.subdiv) && options.subdiv >= 1
+    ? options.subdiv
+    : (voxelSizeMeters <= 0.05 ? 2 : 1);
+
+  const gnx = nx * subdiv;
+  const gny = ny * subdiv;
+  const gnz = nz * subdiv;
 
   const ops = [];
   const dabs = [];
   const partTagSet = new Set();
   let boxPrimitiveCount = 0;
+
+  function sc(v) {
+    return Math.round(v * subdiv);
+  }
+
+  function addRawBox(
+    gx0,
+    gy0,
+    gz0,
+    gx1,
+    gy1,
+    gz1,
+    hexColor,
+    partTag = 'frame',
+    pattern = null,
+    altHex = null,
+    countAsPrimitive = true
+  ) {
+    const ix0 = Math.max(0, Math.min(gnx, Math.round(gx0)));
+    const iy0 = Math.max(0, Math.min(gny, Math.round(gy0)));
+    const iz0 = Math.max(0, Math.min(gnz, Math.round(gz0)));
+    const ix1 = Math.max(ix0, Math.min(gnx, Math.round(gx1)));
+    const iy1 = Math.max(iy0, Math.min(gny, Math.round(gy1)));
+    const iz1 = Math.max(iz0, Math.min(gnz, Math.round(gz1)));
+    if (ix1 <= ix0 || iy1 <= iy0 || iz1 <= iz0) return;
+
+    if (countAsPrimitive) boxPrimitiveCount += 1;
+    ops.push({
+      kind: 'fill',
+      x0: ix0,
+      y0: iy0,
+      z0: iz0,
+      x1: ix1,
+      y1: iy1,
+      z1: iz1,
+      hexColor: Number(hexColor) & 0xffffff,
+      altHex: altHex !== null && altHex !== undefined ? (Number(altHex) & 0xffffff) : null,
+      pattern: pattern || null,
+      partTag: partTag || 'frame',
+    });
+    if (partTag) partTagSet.add(`${partTag}`);
+  }
 
   function addBox(
     x0,
@@ -172,28 +257,77 @@ export function createFestivalVoxelCollector(nx = 24, ny = 24, nz = 24, options 
     pattern = null,
     altHex = null
   ) {
-    const ix0 = Math.max(0, Math.min(nx, Math.round(x0)));
-    const iy0 = Math.max(0, Math.min(ny, Math.round(y0)));
-    const iz0 = Math.max(0, Math.min(nz, Math.round(z0)));
-    const ix1 = Math.max(ix0, Math.min(nx, Math.round(x1)));
-    const iy1 = Math.max(iy0, Math.min(ny, Math.round(y1)));
-    const iz1 = Math.max(iz0, Math.min(nz, Math.round(z1)));
-    if (ix1 <= ix0 || iy1 <= iy0 || iz1 <= iz0) return;
+    const gx0 = sc(x0);
+    const gy0 = sc(y0);
+    const gz0 = sc(z0);
+    const gx1 = sc(x1);
+    const gy1 = sc(y1);
+    const gz1 = sc(z1);
+    if (gx1 <= gx0 || gy1 <= gy0 || gz1 <= gz0) return;
 
-    boxPrimitiveCount += 1;
-    ops.push({
-      kind: 'fill',
-      x0: ix0,
-      y0: iy0,
-      z0: iz0,
-      x1: ix1,
-      y1: iy1,
-      z1: iz1,
-      hexColor: Number(hexColor) & 0xffffff,
-      altHex: altHex !== null && altHex !== undefined ? (Number(altHex) & 0xffffff) : null,
-      pattern: pattern || null,
-    });
-    if (partTag) partTagSet.add(`${partTag}`);
+    const tag = String(partTag || 'frame');
+    addRawBox(gx0, gy0, gz0, gx1, gy1, gz1, hexColor, tag, pattern, altHex, true);
+
+    if (subdiv >= 2) {
+      const spanX = gx1 - gx0;
+      const spanY = gy1 - gy0;
+      const spanZ = gz1 - gz0;
+
+      if (tag.startsWith('wheel_')) {
+        // Chamfer four corners of wooden parade wheels + brass hub cap
+        for (const cx of [gx0, gx1 - 1]) {
+          for (const cy of [gy0, gy1 - 1]) {
+            ops.push({ kind: 'carve', x0: cx, y0: cy, z0: gz0, x1: cx + 1, y1: cy + 1, z1: gz1 });
+          }
+        }
+        if (spanX >= 6 && spanY >= 6) {
+          const midX = Math.floor((gx0 + gx1) * 0.5);
+          const midY = Math.floor((gy0 + gy1) * 0.5);
+          addRawBox(
+            midX - 1,
+            midY - 1,
+            gz0,
+            midX + 1,
+            midY + 1,
+            gz1,
+            FESTIVAL_PALETTE.brassGold,
+            tag,
+            null,
+            null,
+            false
+          );
+        }
+      } else if (
+        !isCompactProp &&
+        (tag.includes('awning') || tag.includes('canopy') || tag.includes('roof_eave')) &&
+        spanX >= 10 &&
+        spanZ >= 8 &&
+        spanY >= 3
+      ) {
+        // Stepped upper crown bevel + broad fabric valance band
+        ops.push({ kind: 'carve', x0: gx0, y0: gy1 - 1, z0: gz0, x1: gx0 + 1, y1: gy1, z1: gz1 });
+        ops.push({ kind: 'carve', x0: gx1 - 1, y0: gy1 - 1, z0: gz0, x1: gx1, y1: gy1, z1: gz1 });
+        const trimCol = altHex !== null && altHex !== undefined ? altHex : shadeColorHex(hexColor, 0.88);
+        for (let sx = gx0 + 2; sx + 4 <= gx1 - 2; sx += 8) {
+          if (gy0 - 1 >= 1) {
+            addRawBox(sx, gy0 - 1, gz1 - 1, sx + 4, gy0, gz1, trimCol, tag, null, null, false);
+          }
+        }
+      } else if (tag.includes('lantern') && spanX >= 3 && spanY >= 4 && spanZ >= 3) {
+        addRawBox(gx0, gy1 - 1, gz0, gx1, gy1, gz1, FESTIVAL_PALETTE.oakDark, tag, null, null, false);
+        addRawBox(gx0, gy0, gz0, gx1, gy0 + 1, gz1, FESTIVAL_PALETTE.brassGold, tag, null, null, false);
+      } else if (
+        (tag.includes('cask') || tag.includes('cauldron') || tag.includes('kettle') || tag.includes('jar')) &&
+        spanX >= 6 &&
+        spanZ >= 6 &&
+        spanY >= 6
+      ) {
+        ops.push({ kind: 'carve', x0: gx0, y0: gy0, z0: gz0, x1: gx0 + 1, y1: gy1, z1: gz0 + 1 });
+        ops.push({ kind: 'carve', x0: gx1 - 1, y0: gy0, z0: gz0, x1: gx1, y1: gy1, z1: gz0 + 1 });
+        ops.push({ kind: 'carve', x0: gx0, y0: gy0, z0: gz1 - 1, x1: gx0 + 1, y1: gy1, z1: gz1 });
+        ops.push({ kind: 'carve', x0: gx1 - 1, y0: gy0, z0: gz1 - 1, x1: gx1, y1: gy1, z1: gz1 });
+      }
+    }
   }
 
   function addOctSlab(
@@ -208,21 +342,37 @@ export function createFestivalVoxelCollector(nx = 24, ny = 24, nz = 24, options 
     pattern = null,
     altHex = null
   ) {
-    const radX = Math.max(2, Math.round(rx));
-    const radZ = Math.max(2, Math.round(rz));
-    const inX = Math.max(1, radX - 1);
-    const inZ = Math.max(1, radZ - 1);
-    addBox(cx - inX, y0, cz - radZ, cx + inX, y1, cz + radZ, hexColor, partTag, pattern, altHex);
-    addBox(cx - radX, y0, cz - inZ, cx + radX, y1, cz + inZ, hexColor, partTag, pattern, altHex);
+    const gy0 = sc(y0);
+    const gy1 = sc(y1);
+    const gcx = sc(cx);
+    const gcz = sc(cz);
+    const radX = Math.max(2, sc(rx));
+    const radZ = Math.max(2, sc(rz));
+    if (subdiv === 1 || isCompactProp) {
+      const cutX = Math.max(1, Math.round(radX * 0.25));
+      const cutZ = Math.max(1, Math.round(radZ * 0.25));
+      addRawBox(gcx - (radX - cutX), gy0, gcz - radZ, gcx + (radX - cutX), gy1, gcz + radZ, hexColor, partTag, pattern, altHex, true);
+      addRawBox(gcx - radX, gy0, gcz - (radZ - cutZ), gcx + radX, gy1, gcz + (radZ - cutZ), hexColor, partTag, pattern, altHex, true);
+      return;
+    }
+
+    // Smooth 3-step octagonal chamfered slab for large furnishing stages & firepits
+    const c1x = Math.max(1, Math.round(radX * 0.44));
+    const c1z = Math.max(1, Math.round(radZ * 0.44));
+    const c2x = Math.max(c1x + 1, Math.round(radX * 0.74));
+    const c2z = Math.max(c1z + 1, Math.round(radZ * 0.74));
+    addRawBox(gcx - c1x, gy0, gcz - radZ, gcx + c1x, gy1, gcz + radZ, hexColor, partTag, pattern, altHex, true);
+    addRawBox(gcx - radX, gy0, gcz - c1z, gcx + radX, gy1, gcz + c1z, hexColor, partTag, pattern, altHex, true);
+    addRawBox(gcx - c2x, gy0, gcz - c2z, gcx + c2x, gy1, gcz + c2z, hexColor, partTag, pattern, altHex, false);
   }
 
   function carveBox(x0, y0, z0, x1, y1, z1, partTag = 'walkthrough_passage') {
-    const ix0 = Math.max(0, Math.min(nx, Math.round(x0)));
-    const iy0 = Math.max(0, Math.min(ny, Math.round(y0)));
-    const iz0 = Math.max(0, Math.min(nz, Math.round(z0)));
-    const ix1 = Math.max(ix0, Math.min(nx, Math.round(x1)));
-    const iy1 = Math.max(iy0, Math.min(ny, Math.round(y1)));
-    const iz1 = Math.max(iz0, Math.min(nz, Math.round(z1)));
+    const ix0 = Math.max(0, Math.min(gnx, sc(x0)));
+    const iy0 = Math.max(0, Math.min(gny, sc(y0)));
+    const iz0 = Math.max(0, Math.min(gnz, sc(z0)));
+    const ix1 = Math.max(ix0, Math.min(gnx, sc(x1)));
+    const iy1 = Math.max(iy0, Math.min(gny, sc(y1)));
+    const iz1 = Math.max(iz0, Math.min(gnz, sc(z1)));
     if (ix1 <= ix0 || iy1 <= iy0 || iz1 <= iz0) return;
 
     ops.push({
@@ -238,16 +388,26 @@ export function createFestivalVoxelCollector(nx = 24, ny = 24, nz = 24, options 
   }
 
   function dab(ix, iy, iz, hexColor, partTag = 'festive_trim') {
-    const x = Math.round(ix);
-    const y = Math.round(iy);
-    const z = Math.round(iz);
-    if (x < 0 || x >= nx || y < 0 || y >= ny || z < 0 || z >= nz) return;
-    dabs.push({
-      x,
-      y,
-      z,
-      hexColor: Number(hexColor) & 0xffffff,
-    });
+    const x0 = sc(ix);
+    const y0 = sc(iy);
+    const z0 = sc(iz);
+    const span = isCompactProp ? 1 : subdiv;
+    for (let dy = 0; dy < span; dy += 1) {
+      for (let dz = 0; dz < span; dz += 1) {
+        for (let dx = 0; dx < span; dx += 1) {
+          const x = x0 + dx;
+          const y = y0 + dy;
+          const z = z0 + dz;
+          if (x < 0 || x >= gnx || y < 0 || y >= gny || z < 0 || z >= gnz) continue;
+          dabs.push({
+            x,
+            y,
+            z,
+            hexColor: Number(hexColor) & 0xffffff,
+          });
+        }
+      }
+    }
     if (partTag) partTagSet.add(`${partTag}`);
   }
 
@@ -259,9 +419,11 @@ export function createFestivalVoxelCollector(nx = 24, ny = 24, nz = 24, options 
   }
 
   return {
-    nx,
-    ny,
-    nz,
+    nx: gnx,
+    ny: gny,
+    nz: gnz,
+    subdiv,
+    isCompactProp,
     voxelSizeMeters,
     originY,
     ops,
@@ -279,23 +441,24 @@ export function createFestivalVoxelCollector(nx = 24, ny = 24, nz = 24, options 
 }
 
 /**
- * 6-connected BFS seeded from ground/foundation slice iy === 0.
+ * 6-connected BFS seeded strictly from bottom slice iy === 0 on a VoxelCraftGrid.
  * Prunes any unsupported floating voxels and returns the count of pruned cells.
  */
-export function pruneFloatingFestivalGrid(grid, nx, ny, nz) {
-  const strideY = nx;
-  const strideZ = nx * ny;
-  const total = nx * ny * nz;
+export function pruneFloatingFestivalGrid(voxGrid) {
+  const { dimX, dimY, dimZ, cells } = voxGrid;
+  const strideZ = dimX;
+  const strideY = dimX * dimZ;
+  const total = cells.length;
   const visited = new Uint8Array(total);
   const queue = new Int32Array(total);
   let head = 0;
   let tail = 0;
 
-  for (let iz = 0; iz < nz; iz += 1) {
+  for (let iz = 0; iz < dimZ; iz += 1) {
     const zOff = iz * strideZ;
-    for (let ix = 0; ix < nx; ix += 1) {
+    for (let ix = 0; ix < dimX; ix += 1) {
       const idx = zOff + ix;
-      if (grid[idx] !== 0) {
+      if (cells[idx] !== 0) {
         visited[idx] = 1;
         queue[tail] = idx;
         tail += 1;
@@ -306,79 +469,102 @@ export function pruneFloatingFestivalGrid(grid, nx, ny, nz) {
   while (head < tail) {
     const curr = queue[head];
     head += 1;
-    const iz = (curr / strideZ) | 0;
-    const rem = curr - iz * strideZ;
-    const iy = (rem / strideY) | 0;
-    const ix = rem - iy * strideY;
+    const iy = (curr / strideY) | 0;
+    const rem = curr - iy * strideY;
+    const iz = (rem / strideZ) | 0;
+    const ix = rem - iz * strideZ;
 
     if (ix > 0) {
       const n = curr - 1;
-      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+      if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
     }
-    if (ix + 1 < nx) {
+    if (ix + 1 < dimX) {
       const n = curr + 1;
-      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+      if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
     }
     if (iy > 0) {
       const n = curr - strideY;
-      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+      if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
     }
-    if (iy + 1 < ny) {
+    if (iy + 1 < dimY) {
       const n = curr + strideY;
-      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+      if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
     }
     if (iz > 0) {
       const n = curr - strideZ;
-      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+      if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
     }
-    if (iz + 1 < nz) {
+    if (iz + 1 < dimZ) {
       const n = curr + strideZ;
-      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+      if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
     }
   }
 
   let pruned = 0;
   for (let i = 0; i < total; i += 1) {
-    if (grid[i] !== 0 && !visited[i]) {
-      grid[i] = 0;
+    if (cells[i] !== 0 && !visited[i]) {
+      cells[i] = 0;
       pruned += 1;
     }
   }
   return pruned;
 }
 
-function resolveFestivalSurfacePattern(pattern, ix, iy, iz, baseTok, altTok) {
-  if (!pattern || altTok === baseTok) return baseTok;
+/**
+ * Clean architectural & textile banding without 1-voxel wall checker noise.
+ */
+function resolveFestivalSurfaceColor(pattern, ix, iy, iz, op, baseHex, altHex, subdiv, isCompactProp) {
+  if (!pattern || altHex === baseHex) return baseHex;
+  const bandShift = isCompactProp ? 3 : (subdiv >= 2 ? 2 : 1);
   if (pattern === 'canopy_stripe_x') {
-    return (((ix >> 1) & 1) === 0) ? baseTok : altTok;
+    return (((ix >> bandShift) & 1) === 0) ? baseHex : altHex;
   }
   if (pattern === 'canopy_stripe_z') {
-    return (((iz >> 1) & 1) === 0) ? baseTok : altTok;
+    return (((iz >> bandShift) & 1) === 0) ? baseHex : altHex;
   }
   if (pattern === 'bunting_checker') {
-    return (((ix + iy) % 3) === 0) ? altTok : baseTok;
+    if (isCompactProp) {
+      // Top-crown sunlit highlight vs main petal/pinwheel body for clean greedy merging
+      const spanY = Math.max(1, op.y1 - op.y0);
+      return (iy - op.y0 >= Math.floor(spanY * 0.62)) ? altHex : baseHex;
+    }
+    const bx = (ix >> bandShift);
+    const bz = (iz >> bandShift);
+    return (((bx * 3 + bz * 5) % 4) === 0) ? altHex : baseHex;
   }
   if (pattern === 'ashlar_course') {
-    return ((iy % 3 === 0) && ((ix + iz) % 4 === 0)) ? altTok : baseTok;
+    if (isCompactProp) {
+      return (iy === op.y1 - 1) ? altHex : baseHex;
+    }
+    const courseH = 3 * subdiv;
+    return ((iy - op.y0) % courseH === 0) ? altHex : baseHex;
   }
   if (pattern === 'wood_plank') {
-    return ((iz & 1) === 1 && ((ix >> 2) & 1) === 0) ? altTok : baseTok;
+    const plankW = (isCompactProp ? 4 : 2) * subdiv;
+    return (((iz - op.z0) % plankW) === 0) ? altHex : baseHex;
   }
   if (pattern === 'ember_spark') {
-    return (((ix * 3 + iy + iz * 5) % 3) === 0) ? altTok : baseTok;
+    const spanY = Math.max(1, op.y1 - op.y0);
+    return (iy - op.y0 < Math.floor(spanY * 0.45)) ? altHex : baseHex;
   }
   if (pattern === 'ice_facet') {
-    return ((((ix >> 1) + iy + (iz >> 1)) & 1) === 1) ? altTok : baseTok;
+    // 3 clean vertical crystal strata instead of per-row gradient so large faces greedy-merge
+    const spanY = Math.max(1, op.y1 - op.y0);
+    const rel = (iy - op.y0) / spanY;
+    if (rel < 0.34) return altHex;
+    if (rel < 0.68) return lerpColorHex(altHex, baseHex, 0.5);
+    return baseHex;
   }
-  return baseTok;
+  return baseHex;
 }
 
 /**
- * Rasterizes all structural boxes, walkthrough carvings, and festive dabs into a 3D micro-voxel
- * grid and emits a single-draw-call greedy-merged quad buffer.
+ * Rasterizes all structural boxes, walkthrough carvings, and festive dabs onto a
+ * `VoxelCraftGrid`, verifies 6-connected ground/skirt anchoring, and runs `buildCraftAssetHandle`
+ * for 26-neighbor 4-corner Baked Vertex AO greedy meshing.
  */
 export function buildSingleBatchGreedyFestivalGeometry(collector, options = {}) {
-  const { nx, ny, nz, ops, dabs, partTagSet } = collector;
+  const { nx, ny, nz, subdiv = 1, isCompactProp = false, ops, dabs, partTagSet } = collector;
   const voxelSize =
     Number(options.voxelSizeMeters) > 0
       ? Number(options.voxelSizeMeters)
@@ -386,42 +572,44 @@ export function buildSingleBatchGreedyFestivalGeometry(collector, options = {}) 
   const originY = Number.isFinite(options.originY) ? Number(options.originY) : collector.originY;
   const prosperityState = options.prosperityState || 'flourishing';
   const variantSeed = Number(options.variantSeed ?? 0);
+  const lodLevel = Number(options.lodLevel ?? 0);
+  const assetId = options.assetId || 'c8_fest_asset';
 
-  const totalCells = nx * ny * nz;
-  const grid = new Int32Array(totalCells);
-  const strideY = nx;
-  const strideZ = nx * ny;
+  const voxGrid = new VoxelCraftGrid(nx, ny, nz, {
+    voxelSizeMeters: voxelSize,
+    materialKeys: [SHARED_FESTIVAL_MATERIAL_KEY],
+  });
 
   for (let i = 0; i < ops.length; i += 1) {
     const op = ops[i];
     if (op.kind === 'carve') {
-      for (let iz = op.z0; iz < op.z1; iz += 1) {
-        const zOff = iz * strideZ;
-        for (let iy = op.y0; iy < op.y1; iy += 1) {
-          let idx = zOff + iy * strideY + op.x0;
-          for (let ix = op.x0; ix < op.x1; ix += 1) {
-            grid[idx] = 0;
-            idx += 1;
-          }
-        }
+      if (op.x1 > op.x0 && op.y1 > op.y0 && op.z1 > op.z0) {
+        voxGrid.clearBox(op.x0, op.y0, op.z0, op.x1 - 1, op.y1 - 1, op.z1 - 1);
       }
       continue;
     }
 
     const modBase = modulateFestivalHex(op.hexColor, prosperityState, variantSeed);
-    const baseTok = 0x01000000 | (modBase & 0xffffff);
-    const altTok =
+    const modAlt =
       op.altHex !== null
-        ? (0x01000000 | (modulateFestivalHex(op.altHex, prosperityState, variantSeed) & 0xffffff))
-        : baseTok;
+        ? modulateFestivalHex(op.altHex, prosperityState, variantSeed)
+        : modBase;
 
-    for (let iz = op.z0; iz < op.z1; iz += 1) {
-      const zOff = iz * strideZ;
-      for (let iy = op.y0; iy < op.y1; iy += 1) {
-        let idx = zOff + iy * strideY + op.x0;
+    for (let iy = op.y0; iy < op.y1; iy += 1) {
+      for (let iz = op.z0; iz < op.z1; iz += 1) {
         for (let ix = op.x0; ix < op.x1; ix += 1) {
-          grid[idx] = resolveFestivalSurfacePattern(op.pattern, ix, iy, iz, baseTok, altTok);
-          idx += 1;
+          const col = resolveFestivalSurfaceColor(
+            op.pattern,
+            ix,
+            iy,
+            iz,
+            op,
+            modBase,
+            modAlt,
+            subdiv,
+            isCompactProp
+          );
+          voxGrid.set(ix, iy, iz, col, SHARED_FESTIVAL_MATERIAL_KEY);
         }
       }
     }
@@ -429,295 +617,75 @@ export function buildSingleBatchGreedyFestivalGeometry(collector, options = {}) 
 
   for (let d = 0; d < dabs.length; d += 1) {
     const pt = dabs[d];
-    const modHex = modulateFestivalHex(pt.hexColor, prosperityState, variantSeed);
-    grid[pt.z * strideZ + pt.y * strideY + pt.x] = 0x01000000 | (modHex & 0xffffff);
-  }
-
-  const floatingVoxelsPruned = pruneFloatingFestivalGrid(grid, nx, ny, nz);
-
-  let filledVoxelCount = 0;
-  let minVx = nx;
-  let minVy = ny;
-  let minVz = nz;
-  let maxVx = 0;
-  let maxVy = 0;
-  let maxVz = 0;
-
-  for (let iz = 0; iz < nz; iz += 1) {
-    const zOff = iz * strideZ;
-    for (let iy = 0; iy < ny; iy += 1) {
-      const yOff = zOff + iy * strideY;
-      for (let ix = 0; ix < nx; ix += 1) {
-        if (grid[yOff + ix] !== 0) {
-          filledVoxelCount += 1;
-          if (ix < minVx) minVx = ix;
-          if (iy < minVy) minVy = iy;
-          if (iz < minVz) minVz = iz;
-          if (ix + 1 > maxVx) maxVx = ix + 1;
-          if (iy + 1 > maxVy) maxVy = iy + 1;
-          if (iz + 1 > maxVz) maxVz = iz + 1;
-        }
-      }
+    if (!voxGrid.inBounds(pt.x, pt.y, pt.z)) continue;
+    const connected =
+      voxGrid.isSolid(pt.x, pt.y, pt.z) ||
+      voxGrid.isSolid(pt.x - 1, pt.y, pt.z) ||
+      voxGrid.isSolid(pt.x + 1, pt.y, pt.z) ||
+      voxGrid.isSolid(pt.x, pt.y - 1, pt.z) ||
+      voxGrid.isSolid(pt.x, pt.y + 1, pt.z) ||
+      voxGrid.isSolid(pt.x, pt.y, pt.z - 1) ||
+      voxGrid.isSolid(pt.x, pt.y, pt.z + 1);
+    if (connected) {
+      const modHex = modulateFestivalHex(pt.hexColor, prosperityState, variantSeed);
+      voxGrid.set(pt.x, pt.y, pt.z, modHex, SHARED_FESTIVAL_MATERIAL_KEY);
     }
   }
 
-  if (filledVoxelCount === 0) {
-    minVx = 0;
-    minVy = 0;
-    minVz = 0;
-  }
+  const floatingVoxelsPruned = pruneFloatingFestivalGrid(voxGrid);
 
-  const originOffsetX = -nx * 0.5 * voxelSize;
-  const originOffsetZ = -nz * 0.5 * voxelSize;
+  const craftHandle = buildCraftAssetHandle(assetId, voxGrid, {
+    lodLevel,
+    aoStrength: 0.94,
+    heightGroundShade: 0.11,
+    pivotOrigin: 'feet_bottom_center',
+  });
 
-  const positions = [];
-  const normals = [];
-  const colors = [];
-  const indices = [];
-  const exposedColorSet = new Set();
-  let vertexCount = 0;
-  let quadCount = 0;
-
-  function sampleCell(ix, iy, iz) {
-    if (ix < 0 || ix >= nx || iy < 0 || iy >= ny || iz < 0 || iz >= nz) {
-      return 0;
-    }
-    return grid[iz * strideZ + iy * strideY + ix];
-  }
-
-  function emitQuad(token, corners, nxNorm, nyNorm, nzNorm) {
-    const hex = token & 0xffffff;
-    exposedColorSet.add(hex);
-    const [cr, cg, cb] = unpackRgbNormalized(hex);
-    const baseVertex = vertexCount;
-
-    for (let c = 0; c < 4; c += 1) {
-      const pt = corners[c];
-      positions.push(
-        Math.round((originOffsetX + pt[0] * voxelSize) * 10000) / 10000,
-        Math.round((originY + pt[1] * voxelSize) * 10000) / 10000,
-        Math.round((originOffsetZ + pt[2] * voxelSize) * 10000) / 10000
-      );
-      normals.push(nxNorm, nyNorm, nzNorm);
-      colors.push(cr, cg, cb);
-    }
-
-    indices.push(
-      baseVertex,
-      baseVertex + 1,
-      baseVertex + 2,
-      baseVertex,
-      baseVertex + 2,
-      baseVertex + 3
-    );
-    vertexCount += 4;
-    quadCount += 1;
-  }
-
-  function greedyMergeMask(mask, uSpan, vSpan, emitRectFn) {
-    for (let v = 0; v < vSpan; v += 1) {
-      for (let u = 0; u < uSpan; ) {
-        const idx = v * uSpan + u;
-        const token = mask[idx];
-        if (token === 0) {
-          u += 1;
-          continue;
-        }
-
-        let w = 1;
-        while (u + w < uSpan && mask[v * uSpan + u + w] === token) {
-          w += 1;
-        }
-
-        let h = 1;
-        let canExtend = true;
-        while (v + h < vSpan && canExtend) {
-          const rowBase = (v + h) * uSpan + u;
-          for (let k = 0; k < w; k += 1) {
-            if (mask[rowBase + k] !== token) {
-              canExtend = false;
-              break;
-            }
-          }
-          if (canExtend) h += 1;
-        }
-
-        emitRectFn(token, u, v, w, h);
-
-        for (let dv = 0; dv < h; dv += 1) {
-          const clearBase = (v + dv) * uSpan + u;
-          for (let du = 0; du < w; du += 1) {
-            mask[clearBase + du] = 0;
-          }
-        }
-        u += w;
-      }
-    }
-  }
-
-  // +X / -X faces
-  {
-    const maskPos = new Int32Array(nz * ny);
-    const maskNeg = new Int32Array(nz * ny);
-    for (let ix = 0; ix < nx; ix += 1) {
-      maskPos.fill(0);
-      maskNeg.fill(0);
-      for (let iy = 0; iy < ny; iy += 1) {
-        for (let iz = 0; iz < nz; iz += 1) {
-          const tok = sampleCell(ix, iy, iz);
-          if (tok === 0) continue;
-          const mIdx = iy * nz + iz;
-          if (sampleCell(ix + 1, iy, iz) === 0) maskPos[mIdx] = tok;
-          if (sampleCell(ix - 1, iy, iz) === 0) maskNeg[mIdx] = tok;
-        }
-      }
-      const xPosPlane = ix + 1;
-      const xNegPlane = ix;
-      greedyMergeMask(maskPos, nz, ny, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [xPosPlane, v, u + w],
-            [xPosPlane, v, u],
-            [xPosPlane, v + h, u],
-            [xPosPlane, v + h, u + w],
-          ],
-          1,
-          0,
-          0
-        );
-      });
-      greedyMergeMask(maskNeg, nz, ny, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [xNegPlane, v, u],
-            [xNegPlane, v, u + w],
-            [xNegPlane, v + h, u + w],
-            [xNegPlane, v + h, u],
-          ],
-          -1,
-          0,
-          0
-        );
-      });
-    }
-  }
-
-  // +Y / -Y faces
-  {
-    const maskPos = new Int32Array(nx * nz);
-    const maskNeg = new Int32Array(nx * nz);
-    for (let iy = 0; iy < ny; iy += 1) {
-      maskPos.fill(0);
-      maskNeg.fill(0);
-      for (let iz = 0; iz < nz; iz += 1) {
-        for (let ix = 0; ix < nx; ix += 1) {
-          const tok = sampleCell(ix, iy, iz);
-          if (tok === 0) continue;
-          const mIdx = iz * nx + ix;
-          if (sampleCell(ix, iy + 1, iz) === 0) maskPos[mIdx] = tok;
-          if (sampleCell(ix, iy - 1, iz) === 0) maskNeg[mIdx] = tok;
-        }
-      }
-      const yPosPlane = iy + 1;
-      const yNegPlane = iy;
-      greedyMergeMask(maskPos, nx, nz, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [u, yPosPlane, v + h],
-            [u + w, yPosPlane, v + h],
-            [u + w, yPosPlane, v],
-            [u, yPosPlane, v],
-          ],
-          0,
-          1,
-          0
-        );
-      });
-      greedyMergeMask(maskNeg, nx, nz, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [u, yNegPlane, v],
-            [u + w, yNegPlane, v],
-            [u + w, yNegPlane, v + h],
-            [u, yNegPlane, v + h],
-          ],
-          0,
-          -1,
-          0
-        );
-      });
-    }
-  }
-
-  // +Z / -Z faces
-  {
-    const maskPos = new Int32Array(nx * ny);
-    const maskNeg = new Int32Array(nx * ny);
-    for (let iz = 0; iz < nz; iz += 1) {
-      maskPos.fill(0);
-      maskNeg.fill(0);
-      for (let iy = 0; iy < ny; iy += 1) {
-        for (let ix = 0; ix < nx; ix += 1) {
-          const tok = sampleCell(ix, iy, iz);
-          if (tok === 0) continue;
-          const mIdx = iy * nx + ix;
-          if (sampleCell(ix, iy, iz + 1) === 0) maskPos[mIdx] = tok;
-          if (sampleCell(ix, iy, iz - 1) === 0) maskNeg[mIdx] = tok;
-        }
-      }
-      const zPosPlane = iz + 1;
-      const zNegPlane = iz;
-      greedyMergeMask(maskPos, nx, ny, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [u, v, zPosPlane],
-            [u + w, v, zPosPlane],
-            [u + w, v + h, zPosPlane],
-            [u, v + h, zPosPlane],
-          ],
-          0,
-          0,
-          1
-        );
-      });
-      greedyMergeMask(maskNeg, nx, ny, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [u + w, v, zNegPlane],
-            [u, v, zNegPlane],
-            [u, v + h, zNegPlane],
-            [u + w, v + h, zNegPlane],
-          ],
-          0,
-          0,
-          -1
-        );
-      });
-    }
-  }
-
-  const posArray = new Float32Array(positions);
-  const normArray = new Float32Array(normals);
-  const colArray = new Float32Array(colors);
-  const idxArray = vertexCount > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
-
-  const singleBuffer = {
+  const singleBuffer = craftHandle.object3D.buffers[0] || {
     materialKey: SHARED_FESTIVAL_MATERIAL_KEY,
-    positions: posArray,
-    normals: normArray,
-    colors: colArray,
-    indices: idxArray,
-    vertexCount,
-    quadCount,
-    triangleCount: quadCount * 2,
-    distinctColors: exposedColorSet.size,
+    positions: new Float32Array(0),
+    normals: new Float32Array(0),
+    colors: new Float32Array(0),
+    indices: new Uint16Array(0),
+    vertexCount: 0,
+    quadCount: 0,
+    triangleCount: 0,
   };
+
+  if (Math.abs(originY) > 1e-6 && singleBuffer.positions.length > 0) {
+    const pos = singleBuffer.positions;
+    for (let i = 1; i < pos.length; i += 3) {
+      pos[i] = Math.round((pos[i] + originY) * 10000) / 10000;
+    }
+  }
+  for (let i = 0; i < singleBuffer.positions.length; i += 1) {
+    singleBuffer.positions[i] = Math.round(singleBuffer.positions[i] * 10000) / 10000;
+  }
+
+  enforceOutwardRightHandedWinding(singleBuffer);
+
+  const distinctColors = countDistinctRgbFromFloatColors(singleBuffer.colors);
+  singleBuffer.distinctColors = distinctColors;
+
+  const computedBounds = {
+    min: {
+      x: Math.round(craftHandle.bounds.min.x * 10000) / 10000,
+      y: Math.round((craftHandle.bounds.min.y + originY) * 10000) / 10000,
+      z: Math.round(craftHandle.bounds.min.z * 10000) / 10000,
+    },
+    max: {
+      x: Math.round(craftHandle.bounds.max.x * 10000) / 10000,
+      y: Math.round((craftHandle.bounds.max.y + originY) * 10000) / 10000,
+      z: Math.round(craftHandle.bounds.max.z * 10000) / 10000,
+    },
+  };
+
+  const vertexCount = singleBuffer.vertexCount;
+  const quadCount = singleBuffer.quadCount;
+  const posArray = singleBuffer.positions;
+  const normArray = singleBuffer.normals;
+  const colArray = singleBuffer.colors;
+  const idxArray = singleBuffer.indices;
 
   const geometry = {
     isBufferGeometry: true,
@@ -730,8 +698,8 @@ export function buildSingleBatchGreedyFestivalGeometry(collector, options = {}) 
     index: { itemSize: 1, count: idxArray.length, array: idxArray },
     vertexCount,
     quadCount,
-    triangleCount: quadCount * 2,
-    distinctColors: exposedColorSet.size,
+    triangleCount: singleBuffer.triangleCount,
+    distinctColors,
     disposed: false,
     dispose() {
       if (this.disposed) return;
@@ -749,30 +717,19 @@ export function buildSingleBatchGreedyFestivalGeometry(collector, options = {}) 
     },
   };
 
-  const computedBounds = {
-    min: {
-      x: Math.round((originOffsetX + minVx * voxelSize) * 10000) / 10000,
-      y: Math.round((originY + minVy * voxelSize) * 10000) / 10000,
-      z: Math.round((originOffsetZ + minVz * voxelSize) * 10000) / 10000,
-    },
-    max: {
-      x: Math.round((originOffsetX + maxVx * voxelSize) * 10000) / 10000,
-      y: Math.round((originY + maxVy * voxelSize) * 10000) / 10000,
-      z: Math.round((originOffsetZ + maxVz * voxelSize) * 10000) / 10000,
-    },
-  };
-
   return {
+    craftTier: craftHandle.craftTier,
+    kernelStats: craftHandle.stats,
     primitiveCount: collector.primitiveCount,
-    filledVoxelCount,
+    filledVoxelCount: craftHandle.stats.solidVoxels,
     floatingVoxelsPruned,
     zeroFloatingVoxelsVerified: floatingVoxelsPruned === 0,
     totalVertices: vertexCount,
     totalQuads: quadCount,
-    totalTriangles: quadCount * 2,
-    distinctColors: exposedColorSet.size,
+    totalTriangles: singleBuffer.triangleCount,
+    distinctColors,
     drawCalls: vertexCount > 0 ? 1 : 0,
-    voxelSizeMeters: voxelSize,
+    voxelSizeMeters: craftHandle.stats.voxelSizeMeters,
     originY,
     computedBounds,
     partTags: Array.from(partTagSet),
@@ -782,17 +739,19 @@ export function buildSingleBatchGreedyFestivalGeometry(collector, options = {}) 
 }
 
 /**
- * Lazily constructs a single-draw-call BuiltAssetHandle ({ assetId, buffers, object3D, dispose })
- * with buffers.length === 1 and deterministic ResourceScope lifecycle cleanup.
+ * Lazily constructs a V2 `v2_sculpted` single-draw-call BuiltAssetHandle with
+ * 26-neighbor Baked Vertex AO and deterministic ResourceScope lifecycle cleanup.
  */
 export function buildFestivalVisualHandle(entryId, recipeFn, ctx = {}) {
   const safeCtx = ctx && typeof ctx === 'object' ? ctx : {};
   const collector = recipeFn(safeCtx);
   const meshData = buildSingleBatchGreedyFestivalGeometry(collector, {
+    assetId: entryId,
     voxelSizeMeters: collector.voxelSizeMeters,
     originY: collector.originY,
     prosperityState: safeCtx.prosperityState || 'flourishing',
     variantSeed: safeCtx.variantSeed ?? 0,
+    lodLevel: safeCtx.lodLevel ?? 0,
   });
 
   const sharedMats =
@@ -825,12 +784,29 @@ export function buildFestivalVisualHandle(entryId, recipeFn, ctx = {}) {
   };
 
   const buffers = meshData.buffers;
+  const stats = Object.freeze({
+    ...meshData.kernelStats,
+    hasBakedAO: true,
+    primitiveCount: meshData.primitiveCount,
+    filledVoxelCount: meshData.filledVoxelCount,
+    floatingVoxelsPruned: meshData.floatingVoxelsPruned,
+    zeroFloatingVoxelsVerified: meshData.zeroFloatingVoxelsVerified,
+    vertexCount: meshData.totalVertices,
+    quadCount: meshData.totalQuads,
+    triangleCount: meshData.totalTriangles,
+    distinctColors: meshData.distinctColors,
+    drawCalls: meshData.drawCalls,
+    voxelSizeMeters: meshData.voxelSizeMeters,
+    originY: meshData.originY,
+    usesSmoothPrimitives: false,
+  });
 
   const rootObject3D = {
     isObject3D: true,
     type: 'GreedyMicroVoxelFestivalGroup',
     name: entryId,
     assetId: entryId,
+    craftTier: 'v2_sculpted',
     pivotOrigin: 'feet_bottom_center',
     position: { x: 0, y: 0, z: 0 },
     rotation: { x: 0, y: 0, z: 0 },
@@ -838,20 +814,13 @@ export function buildFestivalVisualHandle(entryId, recipeFn, ctx = {}) {
     bounds: meshData.computedBounds,
     partTags: meshData.partTags,
     buffers,
-    stats: Object.freeze({
-      primitiveCount: meshData.primitiveCount,
-      filledVoxelCount: meshData.filledVoxelCount,
-      floatingVoxelsPruned: meshData.floatingVoxelsPruned,
-      zeroFloatingVoxelsVerified: meshData.zeroFloatingVoxelsVerified,
-      vertexCount: meshData.totalVertices,
-      quadCount: meshData.totalQuads,
-      triangleCount: meshData.totalTriangles,
-      distinctColors: meshData.distinctColors,
-      drawCalls: meshData.drawCalls,
-      voxelSizeMeters: meshData.voxelSizeMeters,
-      originY: meshData.originY,
-      usesSmoothPrimitives: false,
-    }),
+    stats,
+    userData: {
+      assetId: entryId,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
+      stats,
+    },
     children: [batchedMesh],
     disposed: false,
     dispose() {
@@ -881,6 +850,9 @@ export function buildFestivalVisualHandle(entryId, recipeFn, ctx = {}) {
   let handleDisposed = false;
   const handle = {
     assetId: entryId,
+    craftTier: 'v2_sculpted',
+    stats,
+    bounds: meshData.computedBounds,
     buffers,
     object3D: rootObject3D,
     get disposed() {

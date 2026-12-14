@@ -49,7 +49,7 @@ function makeSocketTransform(socketId, parentBoneId, x, y, z, qx = 0, qy = 0, qz
 
 /* ============================================================================
  * 1. Two Pelagic Eight Isles Buildings (ArchitecturalMassingAndDecayBase)
- *    allowSubmergedBelowZero: true | bounds.min.y = -2.4 | doorClearWidthM >= 1.35 | 6-BFS 0 floating
+ *    allowSubmergedBelowZero: true | bounds.min.y = -2.4 | doorClearWidthM >= 1.6 | 6-BFS 0 floating
  * ========================================================================== */
 
 function createPelagicBuildingEntry(spec) {
@@ -71,7 +71,7 @@ function createPelagicBuildingEntry(spec) {
       PELAGIC_MATERIAL_KEYS.ATOLL_STAR_EMISSIVE,
     ]),
     instanced: false,
-    voxelSizeMeters: 0.2,
+    voxelSizeMeters: spec.voxelSizeMeters,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });
@@ -117,7 +117,7 @@ function createPelagicBuildingEntry(spec) {
         lore: spec.lore,
         icon: iconRecipe.recipeId,
         tags: [...spec.tags],
-        voxelSize: 0.2,
+        voxelSize: spec.voxelSizeMeters,
         stories: spec.stories,
         massingTopology: spec.massingTopology,
         defaultConditionGrade: ARCHITECTURAL_CONDITION_GRADES.PROSPEROUS_DRESSED_STONE,
@@ -138,7 +138,7 @@ function createPelagicBuildingEntry(spec) {
 }
 
 export const PELAGIC_BUILDING_ENTRIES = Object.freeze([
-  // 1A. c3_pi_bld_obsidian_coral_navigator_shrine (turret_gable)
+  // 1A. c3_pi_bld_obsidian_coral_navigator_shrine (turret_gable, 0.10m, 12,416v)
   createPelagicBuildingEntry({
     id: 'c3_pi_bld_obsidian_coral_navigator_shrine',
     name: '外海黑曜珊瑚海盘引航祠',
@@ -151,10 +151,11 @@ export const PELAGIC_BUILDING_ENTRIES = Object.freeze([
     primaryWidthM: 6.4,
     primaryDepthM: 4.8,
     primaryWallHeightM: 5.0,
-    doorClearWidthM: 1.6,
+    doorClearWidthM: 1.8,
     doorClearHeightM: 2.4,
-    declaredPrimitives: 121,
-    declaredVertices: 13792,
+    voxelSizeMeters: 0.10,
+    declaredPrimitives: 118,
+    declaredVertices: 12416,
     tags: [
       'culture_pelagic_eight_isles',
       'building',
@@ -164,8 +165,8 @@ export const PELAGIC_BUILDING_ENTRIES = Object.freeze([
       'greyharbor_south',
     ],
     bounds: Object.freeze({
-      min: Object.freeze({ x: -3.2, y: -2.4, z: -2.2 }),
-      max: Object.freeze({ x: 3.8, y: 6.4, z: 3.2 }),
+      min: Object.freeze({ x: -2.85, y: -2.4, z: -2.1 }),
+      max: Object.freeze({ x: 2.85, y: 5.4, z: 2.1 }),
     }),
     floors: [
       Object.freeze({
@@ -186,8 +187,8 @@ export const PELAGIC_BUILDING_ENTRIES = Object.freeze([
         domainId: 0,
         floorId: 1,
         ownerId: 301,
-        bottomY: 4.2,
-        topY: 4.4,
+        bottomY: 4.0,
+        topY: 4.2,
         normalX: 0,
         normalY: 1,
         normalZ: 0,
@@ -206,7 +207,7 @@ export const PELAGIC_BUILDING_ENTRIES = Object.freeze([
         revision: 1,
         bounds: Object.freeze({
           min: Object.freeze({ x: -2.8, y: -2.4, z: -2.0 }),
-          max: Object.freeze({ x: 3.6, y: 0.0, z: 2.8 }),
+          max: Object.freeze({ x: 2.8, y: 0.0, z: 2.0 }),
         }),
       }),
       Object.freeze({
@@ -218,8 +219,8 @@ export const PELAGIC_BUILDING_ENTRIES = Object.freeze([
         floorId: 0,
         revision: 1,
         bounds: Object.freeze({
-          min: Object.freeze({ x: -2.6, y: 0.0, z: -1.8 }),
-          max: Object.freeze({ x: 2.2, y: 3.0, z: -1.4 }),
+          min: Object.freeze({ x: -2.4, y: 0.0, z: -1.8 }),
+          max: Object.freeze({ x: 1.4, y: 2.6, z: -1.4 }),
         }),
       }),
       Object.freeze({
@@ -231,8 +232,8 @@ export const PELAGIC_BUILDING_ENTRIES = Object.freeze([
         floorId: 1,
         revision: 1,
         bounds: Object.freeze({
-          min: Object.freeze({ x: 2.2, y: 0.0, z: 0.6 }),
-          max: Object.freeze({ x: 3.4, y: 5.0, z: 2.2 }),
+          min: Object.freeze({ x: 1.3, y: 0.0, z: -1.0 }),
+          max: Object.freeze({ x: 2.7, y: 4.8, z: 1.0 }),
         }),
       }),
     ],
@@ -241,9 +242,9 @@ export const PELAGIC_BUILDING_ENTRIES = Object.freeze([
         id: 'portal_c3_pi_shrine_front_entry',
         fromRoom: 0,
         toRoom: 1,
-        center: Object.freeze({ x: 0.0, y: 1.2, z: 1.6 }),
+        center: Object.freeze({ x: 0.0, y: 1.2, z: 1.4 }),
         normal: Object.freeze({ x: 0, y: 0, z: 1 }),
-        width: 1.6,
+        width: 1.8,
         height: 2.4,
         thresholdY: 0.0,
         doorState: 'open',
@@ -262,14 +263,14 @@ export const PELAGIC_BUILDING_ENTRIES = Object.freeze([
         anchorId: 'c3_pi_shrine_beacon_watch',
         anchorType: 'lease_signboard',
         labelZh: '角塔珍珠引航火盆位',
-        localOffset: { x: 2.8, y: 4.4, z: 1.4 },
+        localOffset: { x: 2.0, y: 4.2, z: 0.0 },
         yawRad: 0.0,
         linkedInteraction: 'turret_beacon_brazier',
       },
     ],
   }),
 
-  // 1B. c3_pi_bld_palm_thatch_pearl_diver_lodge (L_wing)
+  // 1B. c3_pi_bld_palm_thatch_pearl_diver_lodge (L_wing, 0.10m, 12,552v)
   createPelagicBuildingEntry({
     id: 'c3_pi_bld_palm_thatch_pearl_diver_lodge',
     name: '珍珠湾椰棕高脚采珠人长屋',
@@ -281,11 +282,12 @@ export const PELAGIC_BUILDING_ENTRIES = Object.freeze([
     stories: 1,
     primaryWidthM: 6.4,
     primaryDepthM: 4.8,
-    primaryWallHeightM: 3.2,
-    doorClearWidthM: 1.6,
-    doorClearHeightM: 2.4,
-    declaredPrimitives: 135,
-    declaredVertices: 15024,
+    primaryWallHeightM: 3.0,
+    doorClearWidthM: 1.8,
+    doorClearHeightM: 2.1,
+    voxelSizeMeters: 0.10,
+    declaredPrimitives: 112,
+    declaredVertices: 12552,
     tags: [
       'culture_pelagic_eight_isles',
       'building',
@@ -295,8 +297,8 @@ export const PELAGIC_BUILDING_ENTRIES = Object.freeze([
       'greyharbor_south',
     ],
     bounds: Object.freeze({
-      min: Object.freeze({ x: -3.4, y: -2.4, z: -2.2 }),
-      max: Object.freeze({ x: 3.2, y: 4.8, z: 2.8 }),
+      min: Object.freeze({ x: -2.85, y: -2.4, z: -2.1 }),
+      max: Object.freeze({ x: 2.85, y: 3.0, z: 2.1 }),
     }),
     floors: [
       Object.freeze({
@@ -323,8 +325,8 @@ export const PELAGIC_BUILDING_ENTRIES = Object.freeze([
         floorId: 0,
         revision: 1,
         bounds: Object.freeze({
-          min: Object.freeze({ x: -3.2, y: -2.4, z: -2.0 }),
-          max: Object.freeze({ x: 3.2, y: 0.0, z: 2.8 }),
+          min: Object.freeze({ x: -2.8, y: -2.4, z: -2.0 }),
+          max: Object.freeze({ x: 2.8, y: 0.0, z: 2.0 }),
         }),
       }),
       Object.freeze({
@@ -336,8 +338,8 @@ export const PELAGIC_BUILDING_ENTRIES = Object.freeze([
         floorId: 0,
         revision: 1,
         bounds: Object.freeze({
-          min: Object.freeze({ x: -3.0, y: 0.0, z: -1.8 }),
-          max: Object.freeze({ x: 2.6, y: 2.6, z: -1.4 }),
+          min: Object.freeze({ x: -2.5, y: 0.0, z: -1.8 }),
+          max: Object.freeze({ x: 2.2, y: 2.3, z: -1.4 }),
         }),
       }),
     ],
@@ -346,10 +348,10 @@ export const PELAGIC_BUILDING_ENTRIES = Object.freeze([
         id: 'portal_c3_pi_lodge_veranda_door',
         fromRoom: 0,
         toRoom: 1,
-        center: Object.freeze({ x: -0.2, y: 1.2, z: 0.6 }),
+        center: Object.freeze({ x: -0.5, y: 1.05, z: 0.3 }),
         normal: Object.freeze({ x: 0, y: 0, z: 1 }),
-        width: 1.6,
-        height: 2.4,
+        width: 1.8,
+        height: 2.1,
         thresholdY: 0.0,
         doorState: 'open',
       }),
@@ -367,7 +369,7 @@ export const PELAGIC_BUILDING_ENTRIES = Object.freeze([
         anchorId: 'c3_pi_lodge_hammock_bunk',
         anchorType: 'bed_rest',
         labelZh: '侧翼藤编凉席歇脚位',
-        localOffset: { x: 1.8, y: 0.0, z: 1.4 },
+        localOffset: { x: 1.5, y: 0.0, z: 1.1 },
         yawRad: 1.5708,
         linkedInteraction: 'rest_recovery_bed',
       },
@@ -457,7 +459,7 @@ function createPelagicFurnishingEntry(spec) {
     declaredDrawCalls: 2,
     sharedMaterialKeys: Object.freeze([...spec.sharedMaterialKeys]),
     instanced: false,
-    voxelSizeMeters: 0.05,
+    voxelSizeMeters: spec.voxelSizeMeters,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });
@@ -494,7 +496,7 @@ function createPelagicFurnishingEntry(spec) {
         footprintW: spec.footprintW,
         footprintD: spec.footprintD,
         heightM: spec.heightM,
-        voxelSize: 0.05,
+        voxelSize: spec.voxelSizeMeters,
         purchaseCostGp: spec.purchaseCostGp,
         requiresFrontAccessClearance: true,
         contributionSpec: spec.contributionSpec,
@@ -510,7 +512,7 @@ function createPelagicFurnishingEntry(spec) {
 }
 
 export const PELAGIC_FURNISHING_ENTRIES = Object.freeze([
-  // 2A. c3_pi_furn_driftwood_pearl_barter_counter (counter, 3x1)
+  // 2A. c3_pi_furn_driftwood_pearl_barter_counter (counter, 3x1, 0.035m, 3,896v)
   createPelagicFurnishingEntry({
     id: 'c3_pi_furn_driftwood_pearl_barter_counter',
     name: '漂流柚木镶珍珠母贝易物台',
@@ -520,10 +522,11 @@ export const PELAGIC_FURNISHING_ENTRIES = Object.freeze([
     functionalSlotType: 'counter',
     footprintW: 3,
     footprintD: 1,
-    heightM: 1.2,
+    heightM: 1.26,
+    voxelSizeMeters: 0.035,
     purchaseCostGp: 42,
-    declaredPrimitives: 10,
-    declaredVertices: 256,
+    declaredPrimitives: 38,
+    declaredVertices: 3896,
     actionId: 'trade_or_manage_counter',
     approachPos: { x: 0.0, z: 0.78 },
     contactPos: { x: 0.0, y: 0.0, z: 0.52 },
@@ -533,8 +536,8 @@ export const PELAGIC_FURNISHING_ENTRIES = Object.freeze([
     ],
     tags: ['culture_pelagic_eight_isles', 'furnishing', 'counter', 'driftwood', 'mother_of_pearl'],
     bounds: Object.freeze({
-      min: Object.freeze({ x: -1.1, y: 0, z: -0.35 }),
-      max: Object.freeze({ x: 1.1, y: 1.2, z: 0.35 }),
+      min: Object.freeze({ x: -1.015, y: 0, z: -0.2975 }),
+      max: Object.freeze({ x: 1.015, y: 1.26, z: 0.2975 }),
     }),
     contributionSpec: {
       comfortScoreDelta: 4,
@@ -551,7 +554,7 @@ export const PELAGIC_FURNISHING_ENTRIES = Object.freeze([
     },
   }),
 
-  // 2B. c3_pi_furn_woven_rattan_hammock_daybed (bed_rest, 1x3)
+  // 2B. c3_pi_furn_woven_rattan_hammock_daybed (bed_rest, 1x3, 0.032m, 4,188v)
   createPelagicFurnishingEntry({
     id: 'c3_pi_furn_woven_rattan_hammock_daybed',
     name: '海风藤编椰木凉席歇脚榻',
@@ -561,10 +564,11 @@ export const PELAGIC_FURNISHING_ENTRIES = Object.freeze([
     functionalSlotType: 'bed_rest',
     footprintW: 1,
     footprintD: 3,
-    heightM: 0.85,
+    heightM: 0.864,
+    voxelSizeMeters: 0.032,
     purchaseCostGp: 36,
-    declaredPrimitives: 11,
-    declaredVertices: 312,
+    declaredPrimitives: 36,
+    declaredVertices: 4188,
     actionId: 'rest_on_daybed',
     approachPos: { x: 0.75, z: 0.0 },
     contactPos: { x: 0.0, y: 0.35, z: 0.0 },
@@ -574,8 +578,8 @@ export const PELAGIC_FURNISHING_ENTRIES = Object.freeze([
     ],
     tags: ['culture_pelagic_eight_isles', 'furnishing', 'bed_rest', 'rattan_hammock', 'palm_wood'],
     bounds: Object.freeze({
-      min: Object.freeze({ x: -0.4, y: 0, z: -1.1 }),
-      max: Object.freeze({ x: 0.4, y: 0.85, z: 1.1 }),
+      min: Object.freeze({ x: -0.352, y: 0, z: -0.992 }),
+      max: Object.freeze({ x: 0.352, y: 0.864, z: 0.992 }),
     }),
     contributionSpec: {
       comfortScoreDelta: 8,

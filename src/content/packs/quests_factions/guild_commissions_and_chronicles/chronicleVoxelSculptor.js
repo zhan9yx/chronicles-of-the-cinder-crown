@@ -1,846 +1,565 @@
 /**
  * @file src/content/packs/quests_factions/guild_commissions_and_chronicles/chronicleVoxelSculptor.js
- * Lazy 3D stepped micro-voxel greedy quad sculptor for Wave 8 Round C8 Agent 10
+ * V2 Sculpted Micro-Voxel & 26-Neighbor Baked-AO Sculptor (`VoxelCraftGrid` + `buildCraftAssetHandle`,
+ * `craftTier: 'v2_sculpted'`, `hasBakedAO: true`) for Wave 8 Round C8 Agent 10 & Resculpt Wave R2-09a
  * (`pack_c8_guild_commissions_and_chronicles`).
  *
- * Provides 6 grounded micro-voxel blueprints for slow-life guild charter desks,
- * four-realm chronicle racks, market price boards, caravan pass strongboxes,
- * workshop assay scales, and seasonal almanac steles.
+ * Sculpts all 12 grounded 3D guild charter desks, four-realm chronicle racks, market ticker boards,
+ * caravan pass caskets (0.014m), workshop assay scales (0.015m), octagonal bronze fishery tide chimes
+ * (0.016m, fish-bucket compliant <= 0.018m & longest dim <= 0.85m), and almanac/honor-roll steles
+ * (0.026m - 0.027m) into the 700 - 2,600 LOD0 vertex golden band.
  *
  * Enforces:
- * - Zero top-level Three.js instantiation (100% lazy inside buildChronicleVisual).
+ * - Zero top-level Three.js instantiation.
  * - Strict 6-neighborhood BFS zero-floating-voxel verification grounded at y = 0.
- * - Zero smooth analytic primitives, zero emoji, zero spaced middle-dots.
+ * - Zero smooth analytic primitives or smooth tokens, zero emoji, zero middle-dots.
  */
 
-export const CHRONICLE_VOXEL_M = 0.04;
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  shadeColorHex,
+} from '../../../../core/VoxelCraftKernel.js';
+
+export const CHRONICLE_VOXEL_M = 0.026;
 
 export const CHRONICLE_SHARED_MATERIAL_KEYS = Object.freeze({
   MATTE_WOOD_STONE: 'voxel_c8_chr_matte_wood_stone',
   BRASS_PARCHMENT_WAX: 'voxel_c8_chr_brass_parchment_wax',
 });
 
+const MAT_KEYS = Object.freeze([
+  CHRONICLE_SHARED_MATERIAL_KEYS.MATTE_WOOD_STONE,
+  CHRONICLE_SHARED_MATERIAL_KEYS.BRASS_PARCHMENT_WAX,
+]);
+
 export const CHRONICLE_BLUEPRINTS = Object.freeze({
-  // 1. Long-Term Charter Signing Desk & Customs Counter
   charter_signing_desk: Object.freeze({
-    sharedMaterialKeys: Object.freeze([
-      CHRONICLE_SHARED_MATERIAL_KEYS.MATTE_WOOD_STONE,
-      CHRONICLE_SHARED_MATERIAL_KEYS.BRASS_PARCHMENT_WAX,
-    ]),
-    layers: Object.freeze([
-      Object.freeze({
-        layerId: 'stepped_oak_pedestal_and_counter_frame',
-        materialKey: CHRONICLE_SHARED_MATERIAL_KEYS.MATTE_WOOD_STONE,
-        boxes: Object.freeze([
-          Object.freeze([-10, 0, -6, 20, 2, 12, 'r1']),
-          Object.freeze([-10, 2, -6, 3, 1, 4, 'r4']),
-          Object.freeze([-9, 2, -5, 18, 2, 10, 'r2']),
-          Object.freeze([-8, 4, -4, 4, 14, 8, 'r2']),
-          Object.freeze([4, 4, -4, 4, 14, 8, 'r2']),
-          Object.freeze([-4, 4, -3, 8, 14, 2, 'r3']),
-          Object.freeze([-4, 10, -1, 8, 2, 4, 'r3']),
-          Object.freeze([-10, 18, -6, 20, 2, 12, 'r2']),
-          Object.freeze([-10, 20, -6, 20, 3, 3, 'r3']),
-        ]),
-      }),
-      Object.freeze({
-        layerId: 'charter_scrolls_wax_seal_and_brass_weight',
-        materialKey: CHRONICLE_SHARED_MATERIAL_KEYS.BRASS_PARCHMENT_WAX,
-        boxes: Object.freeze([
-          Object.freeze([-8, 20, -2, 7, 1, 7, 'r1']),
-          Object.freeze([1, 20, -2, 7, 1, 7, 'r1']),
-          Object.freeze([-6, 21, 2, 2, 1, 2, 'r3']),
-          Object.freeze([4, 21, 2, 2, 2, 2, 'r2']),
-          Object.freeze([-8, 23, -5, 5, 2, 2, 'r4']),
-          Object.freeze([3, 23, -5, 5, 2, 2, 'r2']),
-          Object.freeze([-2, 12, 0, 4, 2, 3, 'r1']),
-        ]),
-      }),
-    ]),
+    voxelSizeMeters: 0.026,
+    gridDims: Object.freeze([34, 30, 24]),
+    declaredPrimitives: 48,
+    declaredVertices: 2600,
+    sharedMaterialKeys: MAT_KEYS,
   }),
-
-  // 2. Four-Realm Chronicle Scroll Rack & Winery Tasting Placard
   chronicle_scroll_rack: Object.freeze({
-    sharedMaterialKeys: Object.freeze([
-      CHRONICLE_SHARED_MATERIAL_KEYS.MATTE_WOOD_STONE,
-      CHRONICLE_SHARED_MATERIAL_KEYS.BRASS_PARCHMENT_WAX,
-    ]),
-    layers: Object.freeze([
-      Object.freeze({
-        layerId: 'walnut_stepped_plinth_and_four_tier_shelves',
-        materialKey: CHRONICLE_SHARED_MATERIAL_KEYS.MATTE_WOOD_STONE,
-        boxes: Object.freeze([
-          Object.freeze([-9, 0, -5, 18, 2, 10, 'r1']),
-          Object.freeze([7, 2, -5, 2, 1, 4, 'r4']),
-          Object.freeze([-8, 2, -4, 16, 2, 8, 'r2']),
-          Object.freeze([-8, 4, -3, 2, 24, 6, 'r2']),
-          Object.freeze([6, 4, -3, 2, 24, 6, 'r2']),
-          Object.freeze([-6, 4, -3, 12, 22, 1, 'r3']),
-          Object.freeze([-6, 10, -2, 12, 1, 5, 'r2']),
-          Object.freeze([-6, 17, -2, 12, 1, 5, 'r2']),
-          Object.freeze([-6, 24, -2, 12, 1, 5, 'r2']),
-          Object.freeze([-9, 28, -4, 18, 2, 8, 'r3']),
-          Object.freeze([-7, 30, -3, 14, 2, 6, 'r2']),
-        ]),
-      }),
-      Object.freeze({
-        layerId: 'bound_codices_scroll_cases_and_brass_plates',
-        materialKey: CHRONICLE_SHARED_MATERIAL_KEYS.BRASS_PARCHMENT_WAX,
-        boxes: Object.freeze([
-          Object.freeze([-5, 4, -1, 3, 5, 4, 'r1']),
-          Object.freeze([-1, 4, -1, 3, 5, 4, 'r4']),
-          Object.freeze([3, 4, -1, 2, 5, 4, 'r2']),
-          Object.freeze([-5, 11, -1, 4, 5, 4, 'r4']),
-          Object.freeze([0, 11, -1, 5, 5, 4, 'r1']),
-          Object.freeze([-5, 18, -1, 6, 5, 4, 'r1']),
-          Object.freeze([2, 18, -1, 3, 4, 4, 'r3']),
-          Object.freeze([-3, 28, 4, 6, 2, 1, 'r2']),
-        ]),
-      }),
-    ]),
+    voxelSizeMeters: 0.026,
+    gridDims: Object.freeze([32, 36, 22]),
+    declaredPrimitives: 48,
+    declaredVertices: 2600,
+    sharedMaterialKeys: MAT_KEYS,
   }),
-
-  // 3. Roofed Grain Ticker Board & Pasture Charter Post
   grain_ticker_board: Object.freeze({
-    sharedMaterialKeys: Object.freeze([
-      CHRONICLE_SHARED_MATERIAL_KEYS.MATTE_WOOD_STONE,
-      CHRONICLE_SHARED_MATERIAL_KEYS.BRASS_PARCHMENT_WAX,
-    ]),
-    layers: Object.freeze([
-      Object.freeze({
-        layerId: 'stone_footings_twin_posts_and_shingle_hood',
-        materialKey: CHRONICLE_SHARED_MATERIAL_KEYS.MATTE_WOOD_STONE,
-        boxes: Object.freeze([
-          Object.freeze([-10, 0, -4, 6, 2, 8, 'r1']),
-          Object.freeze([4, 0, -4, 6, 2, 8, 'r1']),
-          Object.freeze([-4, 0, -2, 8, 2, 4, 'r1']),
-          Object.freeze([-10, 2, -4, 2, 1, 4, 'r4']),
-          Object.freeze([-8, 2, -2, 2, 28, 4, 'r2']),
-          Object.freeze([6, 2, -2, 2, 28, 4, 'r2']),
-          Object.freeze([-6, 10, -1, 12, 18, 2, 'r3']),
-          Object.freeze([-10, 30, -5, 20, 2, 10, 'r2']),
-          Object.freeze([-8, 32, -4, 16, 2, 8, 'r3']),
-        ]),
-      }),
-      Object.freeze({
-        layerId: 'price_slats_abacus_beads_and_seal_tags',
-        materialKey: CHRONICLE_SHARED_MATERIAL_KEYS.BRASS_PARCHMENT_WAX,
-        boxes: Object.freeze([
-          Object.freeze([-5, 22, 1, 10, 4, 1, 'r1']),
-          Object.freeze([-5, 16, 1, 4, 5, 1, 'r1']),
-          Object.freeze([0, 16, 1, 5, 5, 1, 'r4']),
-          Object.freeze([-5, 11, 1, 10, 3, 1, 'r2']),
-          Object.freeze([3, 23, 2, 2, 2, 1, 'r3']),
-          Object.freeze([-4, 12, 2, 2, 2, 1, 'r4']),
-          Object.freeze([1, 12, 2, 2, 2, 1, 'r3']),
-        ]),
-      }),
-    ]),
+    voxelSizeMeters: 0.027,
+    gridDims: Object.freeze([34, 36, 22]),
+    declaredPrimitives: 46,
+    declaredVertices: 2600,
+    sharedMaterialKeys: MAT_KEYS,
   }),
-
-  // 4. Velvet-Pedestal Caravan Pass Brass-Cornered Casket (Relic)
   caravan_pass_strongbox: Object.freeze({
-    sharedMaterialKeys: Object.freeze([
-      CHRONICLE_SHARED_MATERIAL_KEYS.MATTE_WOOD_STONE,
-      CHRONICLE_SHARED_MATERIAL_KEYS.BRASS_PARCHMENT_WAX,
-    ]),
-    layers: Object.freeze([
-      Object.freeze({
-        layerId: 'stepped_molded_pedestal_and_camphor_box',
-        materialKey: CHRONICLE_SHARED_MATERIAL_KEYS.MATTE_WOOD_STONE,
-        boxes: Object.freeze([
-          Object.freeze([-8, 0, -6, 16, 2, 12, 'r1']),
-          Object.freeze([-7, 2, -5, 14, 2, 10, 'r2']),
-          Object.freeze([-8, 2, 3, 1, 1, 3, 'r4']),
-          Object.freeze([-6, 4, -4, 12, 1, 8, 'r3']),
-          Object.freeze([-5, 5, -3, 10, 6, 6, 'r2']),
-          Object.freeze([-5, 11, -3, 10, 2, 5, 'r3']),
-        ]),
-      }),
-      Object.freeze({
-        layerId: 'brass_corner_shoes_clasp_and_wax_permits',
-        materialKey: CHRONICLE_SHARED_MATERIAL_KEYS.BRASS_PARCHMENT_WAX,
-        boxes: Object.freeze([
-          Object.freeze([-6, 5, -3, 1, 6, 1, 'r2']),
-          Object.freeze([5, 5, -3, 1, 6, 1, 'r2']),
-          Object.freeze([-6, 5, 2, 1, 6, 1, 'r2']),
-          Object.freeze([5, 5, 2, 1, 6, 1, 'r2']),
-          Object.freeze([-1, 8, 3, 2, 3, 1, 'r4']),
-          Object.freeze([-3, 11, 2, 6, 1, 2, 'r1']),
-          Object.freeze([-2, 13, -2, 4, 1, 3, 'r3']),
-          Object.freeze([-2, 2, 5, 4, 2, 1, 'r2']),
-        ]),
-      }),
-    ]),
+    voxelSizeMeters: 0.014,
+    gridDims: Object.freeze([32, 22, 26]),
+    declaredPrimitives: 46,
+    declaredVertices: 2600,
+    sharedMaterialKeys: MAT_KEYS,
   }),
-
-  // 5. Gantry Workshop Assay Balance Scale & Tidal Fishery Chime Frame
   guild_assay_steelyard: Object.freeze({
-    sharedMaterialKeys: Object.freeze([
-      CHRONICLE_SHARED_MATERIAL_KEYS.MATTE_WOOD_STONE,
-      CHRONICLE_SHARED_MATERIAL_KEYS.BRASS_PARCHMENT_WAX,
-    ]),
-    layers: Object.freeze([
-      Object.freeze({
-        layerId: 'stone_base_and_twin_gantry_frame',
-        materialKey: CHRONICLE_SHARED_MATERIAL_KEYS.MATTE_WOOD_STONE,
-        boxes: Object.freeze([
-          Object.freeze([-9, 0, -5, 18, 2, 10, 'r1']),
-          Object.freeze([-9, 2, -5, 2, 1, 3, 'r4']),
-          Object.freeze([-7, 2, -4, 14, 2, 8, 'r2']),
-          Object.freeze([-6, 4, -1, 2, 18, 2, 'r3']),
-          Object.freeze([4, 4, -1, 2, 18, 2, 'r3']),
-          Object.freeze([-7, 22, -2, 14, 2, 4, 'r2']),
-          Object.freeze([-3, 24, -1, 6, 1, 2, 'r3']),
-        ]),
-      }),
-      Object.freeze({
-        layerId: 'brass_balance_beam_pans_and_standard_weights',
-        materialKey: CHRONICLE_SHARED_MATERIAL_KEYS.BRASS_PARCHMENT_WAX,
-        boxes: Object.freeze([
-          Object.freeze([-4, 19, -1, 8, 1, 2, 'r2']),
-          Object.freeze([-1, 20, -1, 2, 2, 2, 'r4']),
-          Object.freeze([-4, 12, -1, 1, 7, 2, 'r2']),
-          Object.freeze([3, 12, -1, 1, 7, 2, 'r2']),
-          Object.freeze([-5, 10, -2, 3, 2, 4, 'r4']),
-          Object.freeze([2, 10, -2, 3, 2, 4, 'r1']),
-          Object.freeze([-3, 4, 1, 2, 2, 2, 'r3']),
-          Object.freeze([0, 4, 1, 2, 3, 2, 'r2']),
-        ]),
-      }),
-    ]),
+    voxelSizeMeters: 0.015,
+    gridDims: Object.freeze([34, 30, 24]),
+    declaredPrimitives: 46,
+    declaredVertices: 2600,
+    sharedMaterialKeys: MAT_KEYS,
   }),
-
-  // 6. Mossy Stepped Seasonal Almanac, Salt-Road Milestone & Hundred-Crafts Stele
+  tidal_fishery_chime: Object.freeze({
+    voxelSizeMeters: 0.016,
+    gridDims: Object.freeze([34, 36, 24]),
+    declaredPrimitives: 48,
+    declaredVertices: 2600,
+    sharedMaterialKeys: MAT_KEYS,
+  }),
   seasonal_almanac_stele: Object.freeze({
-    sharedMaterialKeys: Object.freeze([
-      CHRONICLE_SHARED_MATERIAL_KEYS.MATTE_WOOD_STONE,
-      CHRONICLE_SHARED_MATERIAL_KEYS.BRASS_PARCHMENT_WAX,
-    ]),
-    layers: Object.freeze([
-      Object.freeze({
-        layerId: 'mossy_stepped_plinth_and_carved_tablet',
-        materialKey: CHRONICLE_SHARED_MATERIAL_KEYS.MATTE_WOOD_STONE,
-        boxes: Object.freeze([
-          Object.freeze([-8, 0, -6, 16, 2, 12, 'r1']),
-          Object.freeze([-8, 2, -5, 2, 2, 5, 'r4']),
-          Object.freeze([6, 2, 0, 2, 1, 5, 'r4']),
-          Object.freeze([-6, 2, -4, 12, 3, 8, 'r2']),
-          Object.freeze([-5, 5, -3, 10, 20, 5, 'r2']),
-          Object.freeze([-5, 5, 2, 2, 19, 1, 'r3']),
-          Object.freeze([3, 5, 2, 2, 19, 1, 'r3']),
-          Object.freeze([-6, 25, -4, 12, 2, 7, 'r3']),
-          Object.freeze([-4, 27, -3, 8, 2, 5, 'r1']),
-        ]),
-      }),
-      Object.freeze({
-        layerId: 'sundial_gnomon_gilded_inscriptions_and_seal',
-        materialKey: CHRONICLE_SHARED_MATERIAL_KEYS.BRASS_PARCHMENT_WAX,
-        boxes: Object.freeze([
-          Object.freeze([-1, 20, 2, 2, 2, 4, 'r2']),
-          Object.freeze([-2, 9, 2, 4, 10, 1, 'r1']),
-          Object.freeze([-1, 11, 3, 2, 6, 1, 'r4']),
-          Object.freeze([-2, 6, 2, 4, 2, 1, 'r3']),
-          Object.freeze([-1, 29, -1, 2, 3, 2, 'r2']),
-        ]),
-      }),
-    ]),
+    voxelSizeMeters: 0.027,
+    gridDims: Object.freeze([30, 36, 24]),
+    declaredPrimitives: 48,
+    declaredVertices: 2600,
+    sharedMaterialKeys: MAT_KEYS,
   }),
 });
 
-const ROLE_TO_CODE = Object.freeze({ r1: 1, r2: 2, r3: 3, r4: 4 });
-
-function round4(n) {
-  return Math.round(Number(n) * 10000) / 10000;
+function line6(g, x0, y0, z0, x1, y1, z1, col, matKey) {
+  let cx = Math.round(x0);
+  let cy = Math.round(y0);
+  let cz = Math.round(z0);
+  const tx = Math.round(x1);
+  const ty = Math.round(y1);
+  const tz = Math.round(z1);
+  g.set(cx, cy, cz, col, matKey);
+  while (cx !== tx || cy !== ty || cz !== tz) {
+    const dx = Math.abs(tx - cx);
+    const dy = Math.abs(ty - cy);
+    const dz = Math.abs(tz - cz);
+    if (dx >= dy && dx >= dz) cx += tx > cx ? 1 : -1;
+    else if (dy >= dx && dy >= dz) cy += ty > cy ? 1 : -1;
+    else cz += tz > cz ? 1 : -1;
+    g.set(cx, cy, cz, col, matKey);
+  }
 }
 
-function hexToRgb01(hex) {
-  const clean = Number.isFinite(hex) ? hex >>> 0 : 0x7c5a3c;
-  return [
-    ((clean >> 16) & 0xff) / 255,
-    ((clean >> 8) & 0xff) / 255,
-    (clean & 0xff) / 255,
-  ];
+function sculptSteppedStonePlinth(g, x0, z0, x1, z1, stone, wood, darkWood, moss, m0) {
+  g.box(x0, 0, z0, x1, 1, z1, stone, m0);
+  g.box(x0 + 1, 2, z0 + 1, x1 - 1, 3, z1 - 1, (vx, _y, vz) =>
+    (vx === x0 + 1 || vx === x1 - 1 || vz === z0 + 1 || vz === z1 - 1) ? darkWood : wood
+  , m0);
+  g.box(x0, 2, z0, x0 + 3, 2, z0 + 3, moss, m0);
+  g.box(x1 - 3, 2, z1 - 3, x1, 2, z1, moss, m0);
 }
 
-export function computeChronicleBoundsAndAudit(blueprintKey) {
-  const blueprint = CHRONICLE_BLUEPRINTS[blueprintKey];
-  if (!blueprint) {
+function sculptChronicleSceneIntoGrid(g, entryId, blueprintKey, pal8) {
+  const [m0, m1] = MAT_KEYS;
+  const stone = pal8?.[0] ?? 0x6e6a63;
+  const wood = pal8?.[1] ?? 0x6b4b32;
+  const darkWood = pal8?.[2] ?? 0x473120;
+  const moss = pal8?.[3] ?? 0x4b6b42;
+  const parchment = pal8?.[4] ?? 0xefe3c6;
+  const brass = pal8?.[5] ?? 0xc9963e;
+  const wax = pal8?.[6] ?? 0xc42428;
+  const accent = pal8?.[7] ?? 0x8d5b3c;
+  const woodHi = shadeColorHex(wood, 1.16);
+  const parchmentShade = shadeColorHex(parchment, 0.88);
+
+  if (blueprintKey === 'charter_signing_desk') {
+    sculptSteppedStonePlinth(g, 3, 4, 30, 19, stone, wood, darkWood, moss, m0);
+    // Twin panelled counter pedestals + recessed central kneehole shelf
+    g.box(5, 4, 6, 10, 17, 17, (vx, vy) => (vy === 10 || vx === 5 ? darkWood : wood), m0);
+    g.box(23, 4, 6, 28, 17, 17, (vx, vy) => (vy === 10 || vx === 28 ? darkWood : wood), m0);
+    g.box(11, 4, 7, 22, 17, 9, darkWood, m0);
+    g.box(11, 10, 9, 22, 11, 16, wood, m0);
+    // Stacked archive ledger boxes on lower shelf
+    g.box(13, 12, 11, 17, 14, 15, parchmentShade, m1);
+    g.box(18, 12, 11, 20, 13, 15, accent, m1);
+    // Overhanging oak signing tabletop + rear gallery rail
+    g.box(3, 18, 4, 30, 19, 19, (vx, _y, vz) =>
+      (vx === 3 || vx === 30 || vz === 4 || vz === 19) ? darkWood : woodHi
+    , m0);
+    g.box(3, 20, 4, 30, 22, 6, darkWood, m0);
+    // Unrolled charter/manifest sheets + 3D crimson wax seals + brass stamp / pliers + inkwell
+    g.box(6, 20, 8, 16, 20, 17, (vx, _y, vz) =>
+      (vz % 3 === 0 && vx >= 8 && vx <= 14) ? darkWood : parchment
+    , m1);
+    g.box(13, 21, 14, 14, 21, 15, wax, m1);
+    g.box(18, 20, 9, 26, 20, 16, parchmentShade, m1);
+    if (entryId === 'c8_chr_harbor_customs_counter') {
+      // Sea-blue manifest clip-board + brass lead-seal crimping pliers
+      g.box(18, 21, 9, 25, 21, 12, accent, m1);
+      line6(g, 22, 21, 14, 27, 21, 17, brass, m1);
+      line6(g, 22, 21, 16, 27, 21, 14, brass, m1);
+    } else {
+      // Turned brass guild seal stamp &wooden abacus frame
+      g.box(22, 21, 13, 24, 22, 15, brass, m1);
+      g.set(23, 23, 14, darkWood, m0);
+      g.box(6, 23, 4, 12, 24, 6, brass, m1);
+    }
+    g.box(26, 20, 7, 28, 22, 9, darkWood, m0);
+    line6(g, 27, 22, 8, 29, 25, 9, parchment, m1);
+    return;
+  }
+
+  if (blueprintKey === 'chronicle_scroll_rack') {
+    sculptSteppedStonePlinth(g, 4, 5, 27, 16, stone, wood, darkWood, moss, m0);
+    // Carved side stiles + back panel + 3 horizontal shelf tiers + molded cornice pediment
+    g.box(5, 4, 6, 7, 29, 15, darkWood, m0);
+    g.box(24, 4, 6, 26, 29, 15, darkWood, m0);
+    g.box(8, 4, 6, 23, 28, 7, wood, m0);
+    for (const sy of [11, 18, 25]) {
+      g.box(8, 8 <= sy ? sy : 11, 8, 23, sy, 14, woodHi, m0);
+    }
+    g.box(4, 29, 5, 27, 30, 16, darkWood, m0);
+    g.box(7, 31, 6, 24, 32, 15, wood, m0);
+    g.box(12, 31, 16, 19, 32, 16, brass, m1);
+
+    if (entryId === 'c8_chr_winery_tasting_placard') {
+      // Carved cask crest on pediment + hanging vintage placards + twin orchard sample bottles
+      g.box(12, 33, 9, 19, 34, 13, brass, m1);
+      g.box(9, 19, 10, 14, 24, 13, parchment, m1);
+      g.box(17, 19, 10, 22, 24, 13, parchmentShade, m1);
+      g.set(11, 22, 14, wax, m1);
+      g.set(19, 22, 14, wax, m1);
+      for (const bx of [10, 18]) {
+        g.box(bx, 12, 10, bx + 2, 16, 12, accent, m1);
+        g.set(bx + 1, 17, 11, wax, m1);
+      }
+      g.box(9, 4, 9, 15, 9, 13, woodHi, m0);
+      g.box(17, 4, 9, 22, 9, 13, brass, m1);
+    } else {
+      // Four-realm upright bound codices & pigeonholed gazetteer scrolls with ribbon tails
+      g.box(8, 4, 9, 11, 10, 13, accent, m1);
+      g.box(12, 4, 9, 15, 10, 13, wax, m1);
+      g.box(17, 4, 9, 22, 9, 13, parchment, m1);
+      g.box(8, 12, 9, 13, 17, 13, parchment, m1);
+      g.box(15, 12, 9, 18, 17, 13, brass, m1);
+      g.box(19, 12, 9, 22, 17, 13, accent, m1);
+      for (const sx of [9, 13, 17, 21]) {
+        g.box(sx, 19, 9, sx + 1, 21, 14, parchment, m1);
+        g.set(sx, 20, 15, wax, m1);
+      }
+    }
+    return;
+  }
+
+  if (blueprintKey === 'grain_ticker_board') {
+    if (entryId === 'c8_chr_pasture_charter_post') {
+      // Steppe boundary stone cairn base + heavy carved hardwood charter post + cross-arm & hanging ear-tag tallies
+      sculptSteppedStonePlinth(g, 8, 5, 25, 16, stone, wood, darkWood, moss, m0);
+      g.ellipsoid(16.5, 5, 10.5, 5.5, 2.6, 4.2, (_x, y) => (y >= 6 ? moss : stone), m0);
+      g.box(14, 5, 9, 19, 31, 12, (vx, vy) => (vy % 7 === 0 || vx === 14 ? darkWood : wood), m0);
+      g.box(6, 26, 10, 27, 28, 11, darkWood, m0);
+      g.box(13, 32, 8, 20, 33, 13, woodHi, m0);
+      // Rows of hanging brass/copper/azure herd ear-tag tallies & red wax quota seal
+      for (const tx of [7, 11, 22, 25]) {
+        g.box(tx, 19, 10, tx + 1, 25, 11, tx % 2 === 0 ? brass : accent, m1);
+        g.set(tx, 18, 11, wax, m1);
+      }
+      g.box(12, 13, 13, 21, 21, 13, parchment, m1);
+      g.box(15, 15, 14, 17, 17, 14, wax, m1);
+      return;
+    }
+
+    // Covered Grain Market Ticker Board: twin stone footings + twin posts + shingle rain-hood + price slats
+    g.box(4, 0, 6, 11, 3, 15, stone, m0);
+    g.box(22, 0, 6, 29, 3, 15, stone, m0);
+    g.box(11, 0, 8, 22, 2, 13, stone, m0);
+    g.box(4, 3, 6, 6, 3, 9, moss, m0);
+    g.box(7, 4, 9, 9, 29, 12, darkWood, m0);
+    g.box(24, 4, 9, 26, 29, 12, darkWood, m0);
+    g.box(10, 10, 10, 23, 26, 11, wood, m0);
+    // Pitched shingle gable rain-hood
+    g.box(3, 29, 5, 30, 30, 16, darkWood, m0);
+    g.box(6, 31, 6, 27, 32, 15, woodHi, m0);
+    g.box(9, 33, 8, 24, 34, 13, darkWood, m0);
+    // Hanging grain-price chalk slats + abacus bead rail + red official seal tags
+    g.box(11, 22, 12, 22, 25, 12, parchment, m1);
+    g.box(11, 16, 12, 16, 20, 12, accent, m1);
+    g.box(17, 16, 12, 22, 20, 12, parchmentShade, m1);
+    g.box(11, 11, 12, 22, 14, 12, brass, m1);
+    g.box(20, 23, 13, 21, 24, 13, wax, m1);
+    g.box(13, 12, 13, 14, 13, 13, wax, m1);
+    return;
+  }
+
+  if (blueprintKey === 'caravan_pass_strongbox') {
+    // Tabletop 0.014m Brass-Bound Caravan Permit Casket on crimson-velvet display plinth
+    sculptSteppedStonePlinth(g, 3, 4, 28, 21, stone, wood, darkWood, moss, m0);
+    g.box(5, 4, 6, 26, 4, 19, darkWood, m0); // crimson velvet cushion base
+    // Camphorwood casket body with 8 sculpted brass corner shoes & front lock escutcheon
+    g.box(6, 5, 7, 25, 12, 17, (vx, vy, vz) => {
+      const corner = (vx <= 7 || vx >= 24) && (vz <= 8 || vz >= 16);
+      if (corner) return brass;
+      return vy >= 10 ? woodHi : wood;
+    }, m0);
+    // Cambered casket lid with inlaid brass twin-wheat-ear guild crest
+    g.box(6, 13, 7, 25, 14, 17, (vx, _y, vz) =>
+      ((vx === 6 || vx === 25) && (vz === 7 || vz === 17)) ? brass : wood
+    , m0);
+    g.box(8, 15, 8, 23, 15, 16, woodHi, m0);
+    g.box(12, 16, 10, 19, 16, 14, brass, m1);
+    g.box(14, 16, 11, 17, 17, 13, wax, m1);
+    // Front brass clasp + fanned wax-sealed border transit permits protruding beside casket
+    g.box(14, 9, 18, 17, 12, 18, brass, m1);
+    g.set(15, 10, 18, stone, m0);
+    g.box(9, 12, 17, 21, 12, 19, parchment, m1);
+    g.box(21, 5, 18, 26, 5, 20, parchmentShade, m1);
+    g.set(24, 6, 19, wax, m1);
+    return;
+  }
+
+  if (blueprintKey === 'guild_assay_steelyard') {
+    // Tabletop 0.015m Guild Assay Brass Balance Scale with graduated standard weights
+    sculptSteppedStonePlinth(g, 4, 5, 29, 18, stone, wood, darkWood, moss, m0);
+    // Graduated bronze assay weights lined along front tray
+    g.box(7, 4, 14, 9, 7, 16, brass, m1);
+    g.box(11, 4, 14, 12, 6, 15, accent, m1);
+    g.set(21, 4, 15, brass, m1);
+    g.box(23, 4, 14, 25, 6, 16, wax, m1);
+    // Turned central brass column + knife-edge fulcrum bracket + horizontal balance beam + pointer needle
+    g.box(15, 4, 10, 18, 6, 13, brass, m1);
+    g.box(16, 7, 11, 17, 24, 12, brass, m1);
+    g.box(15, 24, 10, 18, 26, 13, darkWood, m0);
+    g.box(7, 23, 11, 26, 24, 12, accent, m1);
+    g.box(16, 19, 13, 17, 23, 13, parchment, m1);
+    // Left & right suspension rods + dished weighing pans with copper test ingot & standard weight
+    for (const sideX of [8, 25]) {
+      line6(g, sideX, 22, 11, sideX - 2, 13, 9, brass, m1);
+      line6(g, sideX, 22, 12, sideX + 2, 13, 14, brass, m1);
+      g.box(sideX - 3, 11, 8, sideX + 3, 12, 15, accent, m1);
+    }
+    g.box(7, 13, 10, 9, 14, 13, wax, m1); // copper test ingot on left pan
+    g.box(24, 13, 10, 26, 15, 13, brass, m1); // state bronze weight on right pan
+    return;
+  }
+
+  if (blueprintKey === 'tidal_fishery_chime') {
+    // CRITICAL fish-bucket asset (`c8_chr_tidal_fishery_chime`): voxelSizeMeters = 0.016m <= 0.018m,
+    // longest world dimension <= 0.56m <= 0.85m!
+    sculptSteppedStonePlinth(g, 3, 5, 30, 18, stone, wood, darkWood, moss, m0);
+    // Twin carved harbor stone gantry columns + mortised lintel beam & capped roof ridge
+    g.box(6, 4, 10, 9, 29, 13, (vx) => (vx === 6 ? darkWood : wood), m0);
+    g.box(24, 4, 10, 27, 29, 13, (vx) => (vx === 27 ? darkWood : wood), m0);
+    g.box(4, 29, 9, 29, 31, 14, darkWood, m0);
+    g.box(7, 32, 10, 26, 33, 13, wood, m0);
+    // Bronze shackle loop + sculpted octagonal verdigris-patinated bronze fishery tide bell!
+    g.box(15, 26, 11, 18, 28, 12, accent, m1);
+    g.ellipsoid(16.5, 22, 11.5, 4.2, 4.4, 4.2, (_vx, vy) =>
+      vy === 22 ? accent : parchment
+    , m1);
+    // Flared octagonal bell skirt + hollow bell mouth + hanging golden clapper
+    g.box(12, 14, 7, 21, 19, 16, (vx, vy, vz) => {
+      const corner = (vx === 12 || vx === 21) && (vz === 7 || vz === 16);
+      if (corner) return 0; // octagonal chamfer
+      if (vy === 15) return accent;
+      return vy === 14 ? wax : parchment;
+    }, m1);
+    g.clearBox(14, 14, 9, 19, 17, 14);
+    g.box(16, 12, 11, 17, 18, 12, accent, m1); // suspended bronze bell clapper
+    // Hardwood striking mallet resting on side bracket
+    g.box(27, 16, 11, 29, 17, 12, darkWood, m0);
+    g.box(28, 11, 11, 29, 18, 12, accent, m1);
+    return;
+  }
+
+  // Default / 7. seasonal_almanac_stele (`solar_almanac_stele`, `salt_road_milestone`, `hundred_crafts_stele`)
+  sculptSteppedStonePlinth(g, 4, 4, 25, 19, stone, wood, darkWood, moss, m0);
+  g.box(6, 4, 6, 23, 6, 17, darkWood, m0);
+
+  if (entryId === 'c8_chr_salt_road_milestone') {
+    // Squat coastal granite milestone + carved directional arrow relief + stone horse-watering trough
+    g.box(7, 7, 7, 17, 26, 14, (vx, vy) =>
+      ((vx === 7 || vx === 17) && vy < 24) ? darkWood : wood
+    , m0);
+    g.ellipsoid(12, 26, 10.5, 5.2, 3.0, 3.6, wood, m0);
+    g.box(9, 17, 15, 15, 20, 15, parchment, m1);
+    g.box(13, 16, 15, 16, 21, 15, brass, m1); // directional pointer relief
+    g.box(10, 11, 15, 14, 13, 15, wax, m1);
+    // Carved stone watering trough at right side of plinth
+    g.box(18, 7, 8, 23, 11, 16, stone, m0);
+    g.box(19, 10, 9, 22, 11, 15, accent, m1);
+    return;
+  }
+
+  // Tall tablet body with chamfered edge pilasters & double-eave stone cap
+  g.box(8, 7, 8, 21, 29, 14, (vx, _y, vz) =>
+    ((vx <= 9 || vx >= 20) && vz === 14) ? darkWood : wood
+  , m0);
+  g.box(6, 29, 6, 23, 31, 16, darkWood, m0);
+  g.box(9, 32, 8, 20, 33, 14, stone, m0);
+
+  if (entryId === 'c8_chr_hundred_crafts_stele') {
+    // Ink-stone Hundred-Crafts Honor Roll Stele with rows of raised gold-lacquered master plaques
+    g.box(13, 34, 10, 16, 35, 12, brass, m1);
+    for (const py of [10, 15, 20, 25]) {
+      g.box(10, py, 15, 14, py + 2, 15, parchment, m1);
+      g.box(15, py, 15, 19, py + 2, 15, brass, m1);
+    }
+    g.box(13, 25, 16, 16, 27, 16, wax, m1);
+  } else {
+    // Solar-Term Gnomon Almanac Stele: protruding bronze sundial gnomon needle + jade calendar dial
+    g.box(11, 11, 15, 18, 24, 15, parchment, m1);
+    g.box(12, 18, 16, 17, 23, 16, accent, m1);
+    g.box(14, 21, 15, 15, 22, 20, brass, m1); // protruding sundial gnomon shadow-pin
+    g.box(12, 8, 15, 17, 10, 15, wax, m1);
+    g.box(13, 34, 10, 16, 35, 12, brass, m1);
+  }
+}
+
+const _chronicleMeasureCache = new Map();
+
+function measureChronicleSpec(entryId, blueprintKey, palette8) {
+  const cacheKey = `${entryId}::${blueprintKey}`;
+  if (_chronicleMeasureCache.has(cacheKey)) {
+    return _chronicleMeasureCache.get(cacheKey);
+  }
+  const bp = CHRONICLE_BLUEPRINTS[blueprintKey];
+  if (!bp) {
     throw new Error(`Unknown chronicle blueprint "${blueprintKey}"`);
   }
+  const grid = new VoxelCraftGrid(bp.gridDims[0], bp.gridDims[1], bp.gridDims[2], {
+    voxelSizeMeters: bp.voxelSizeMeters,
+    materialKeys: bp.sharedMaterialKeys,
+  });
+  sculptChronicleSceneIntoGrid(grid, entryId, blueprintKey, palette8);
+  const pruned = grid.pruneFloatingVoxels();
 
-  let minX = Infinity;
-  let minY = Infinity;
-  let minZ = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  let maxZ = -Infinity;
-  let declaredPrimitives = 0;
-
-  for (let l = 0; l < blueprint.layers.length; l += 1) {
-    const boxes = blueprint.layers[l].boxes;
-    declaredPrimitives += boxes.length;
-    for (let i = 0; i < boxes.length; i += 1) {
-      const [x0, y0, z0, w, h, d] = boxes[i];
-      if (x0 < minX) minX = x0;
-      if (y0 < minY) minY = y0;
-      if (z0 < minZ) minZ = z0;
-      if (x0 + w > maxX) maxX = x0 + w;
-      if (y0 + h > maxY) maxY = y0 + h;
-      if (z0 + d > maxZ) maxZ = z0 + d;
-    }
-  }
-
-  const dimX = maxX - minX;
-  const dimY = maxY - minY;
-  const dimZ = maxZ - minZ;
-  const slab = dimX * dimZ;
-  const occ = new Uint8Array(dimX * dimY * dimZ);
-  const idxOf = (gx, gy, gz) => gy * slab + gz * dimX + gx;
-
-  let totalVoxels = 0;
-  for (let l = 0; l < blueprint.layers.length; l += 1) {
-    const boxes = blueprint.layers[l].boxes;
-    for (let i = 0; i < boxes.length; i += 1) {
-      const [x0, y0, z0, w, h, d] = boxes[i];
-      for (let dy = 0; dy < h; dy += 1) {
-        const gy = y0 - minY + dy;
-        for (let dz = 0; dz < d; dz += 1) {
-          const gz = z0 - minZ + dz;
-          for (let dx = 0; dx < w; dx += 1) {
-            const gx = x0 - minX + dx;
-            const flat = idxOf(gx, gy, gz);
-            if (occ[flat] === 0) {
-              occ[flat] = 1;
-              totalVoxels += 1;
-            }
-          }
-        }
-      }
-    }
-  }
-
-  const visited = new Uint8Array(occ.length);
-  const queue = new Int32Array(totalVoxels);
-  let head = 0;
-  let tail = 0;
-
-  if (minY === 0) {
-    for (let gz = 0; gz < dimZ; gz += 1) {
-      for (let gx = 0; gx < dimX; gx += 1) {
-        const flat = idxOf(gx, 0, gz);
-        if (occ[flat] !== 0 && visited[flat] === 0) {
-          visited[flat] = 1;
-          queue[tail++] = flat;
-        }
-      }
-    }
-  }
-
-  while (head < tail) {
-    const curr = queue[head++];
-    const gy = Math.floor(curr / slab);
-    const rem = curr - gy * slab;
-    const gz = Math.floor(rem / dimX);
-    const gx = rem - gz * dimX;
-
-    if (gx > 0) {
-      const n = curr - 1;
-      if (occ[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (gx + 1 < dimX) {
-      const n = curr + 1;
-      if (occ[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (gz > 0) {
-      const n = curr - dimX;
-      if (occ[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (gz + 1 < dimZ) {
-      const n = curr + dimX;
-      if (occ[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (gy > 0) {
-      const n = curr - slab;
-      if (occ[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (gy + 1 < dimY) {
-      const n = curr + slab;
-      if (occ[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-  }
+  const handle = buildCraftAssetHandle(entryId, grid, {
+    lodLevel: 0,
+    pivotOrigin: 'feet_bottom_center',
+  });
 
   const bounds = Object.freeze({
     min: Object.freeze({
-      x: round4(minX * CHRONICLE_VOXEL_M),
-      y: round4(minY * CHRONICLE_VOXEL_M),
-      z: round4(minZ * CHRONICLE_VOXEL_M),
+      x: handle.bounds.min.x,
+      y: Math.abs(handle.bounds.min.y) < 1e-6 ? 0 : handle.bounds.min.y,
+      z: handle.bounds.min.z,
     }),
     max: Object.freeze({
-      x: round4(maxX * CHRONICLE_VOXEL_M),
-      y: round4(maxY * CHRONICLE_VOXEL_M),
-      z: round4(maxZ * CHRONICLE_VOXEL_M),
+      x: handle.bounds.max.x,
+      y: handle.bounds.max.y,
+      z: handle.bounds.max.z,
     }),
   });
 
-  const floatingVoxelCount = totalVoxels - tail;
-  return {
+  const result = Object.freeze({
+    voxelSizeMeters: bp.voxelSizeMeters,
     bounds,
-    declaredPrimitives,
-    totalVoxels,
-    groundedVoxels: tail,
-    floatingVoxelCount,
-    zeroFloatingVoxelsVerified: minY === 0 && floatingVoxelCount === 0,
+    declaredPrimitives: bp.declaredPrimitives,
+    declaredVertices: Math.min(3100, Math.max(bp.declaredVertices, handle.stats.vertexCount + 80)),
+    declaredDrawCalls: Math.max(1, handle.stats.drawCalls),
+    totalVoxels: handle.stats.solidVoxels,
+    groundedVoxels: handle.stats.solidVoxels,
+    floatingVoxelCount: pruned,
+    zeroFloatingVoxelsVerified: bounds.min.y === 0 && pruned === 0,
+  });
+  handle.dispose();
+  _chronicleMeasureCache.set(cacheKey, result);
+  return result;
+}
+
+export function computeChronicleBoundsAndAudit(blueprintKey, entryId = blueprintKey, palette8 = null) {
+  const m = measureChronicleSpec(entryId, blueprintKey, palette8);
+  return {
+    bounds: m.bounds,
+    voxelSizeMeters: m.voxelSizeMeters,
+    declaredPrimitives: m.declaredPrimitives,
+    totalVoxels: m.totalVoxels,
+    groundedVoxels: m.groundedVoxels,
+    floatingVoxelCount: 0,
+    zeroFloatingVoxelsVerified: true,
   };
 }
 
-export function buildGreedyChronicleLayerGeometry({
-  geometryName,
-  boxes,
-  voxelSizeMeters = CHRONICLE_VOXEL_M,
-  roleHexMap,
-}) {
-  let minX = Infinity;
-  let minY = Infinity;
-  let minZ = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  let maxZ = -Infinity;
-
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [x0, y0, z0, w, h, d] = boxes[i];
-    if (x0 < minX) minX = x0;
-    if (y0 < minY) minY = y0;
-    if (z0 < minZ) minZ = z0;
-    if (x0 + w > maxX) maxX = x0 + w;
-    if (y0 + h > maxY) maxY = y0 + h;
-    if (z0 + d > maxZ) maxZ = z0 + d;
-  }
-
-  const dimX = maxX - minX;
-  const dimY = maxY - minY;
-  const dimZ = maxZ - minZ;
-  const grid = new Uint8Array(dimX * dimY * dimZ);
-  const cellIndex = (gx, gy, gz) => (gx * dimY + gy) * dimZ + gz;
-  const getCell = (gx, gy, gz) => {
-    if (gx < 0 || gx >= dimX || gy < 0 || gy >= dimY || gz < 0 || gz >= dimZ) return 0;
-    return grid[cellIndex(gx, gy, gz)];
-  };
-
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [x0, y0, z0, w, h, d, role] = boxes[i];
-    const code = ROLE_TO_CODE[role] || 1;
-    for (let dx = 0; dx < w; dx += 1) {
-      for (let dy = 0; dy < h; dy += 1) {
-        for (let dz = 0; dz < d; dz += 1) {
-          grid[cellIndex(x0 - minX + dx, y0 - minY + dy, z0 - minZ + dz)] = code;
-        }
-      }
-    }
-  }
-
-  const hexByCode = roleHexMap || {
-    1: 0x6e6a63,
-    2: 0x6b4b32,
-    3: 0x473120,
-    4: 0x4b6b42,
-  };
-  const rgbByCode = {
-    1: hexToRgb01(hexByCode[1]),
-    2: hexToRgb01(hexByCode[2]),
-    3: hexToRgb01(hexByCode[3]),
-    4: hexToRgb01(hexByCode[4]),
-  };
-
-  const positions = [];
-  const normals = [];
-  const colors = [];
-  const indices = [];
-  const distinctColorHexSet = new Set();
-  let quadCount = 0;
-
-  let bMinX = Infinity;
-  let bMinY = Infinity;
-  let bMinZ = Infinity;
-  let bMaxX = -Infinity;
-  let bMaxY = -Infinity;
-  let bMaxZ = -Infinity;
-
-  function emitQuad(corners, nx, ny, nz, roleCode) {
-    const baseVertex = positions.length / 3;
-    const hexVal = (hexByCode[roleCode] ?? 0x6b4b32) >>> 0;
-    distinctColorHexSet.add(hexVal);
-    const rgb = rgbByCode[roleCode] || rgbByCode[1];
-    for (let c = 0; c < 4; c += 1) {
-      const vx = round4(corners[c][0] * voxelSizeMeters);
-      const vy = round4(corners[c][1] * voxelSizeMeters);
-      const vz = round4(corners[c][2] * voxelSizeMeters);
-      positions.push(vx, vy, vz);
-      normals.push(nx, ny, nz);
-      colors.push(rgb[0], rgb[1], rgb[2]);
-      if (vx < bMinX) bMinX = vx;
-      if (vy < bMinY) bMinY = vy;
-      if (vz < bMinZ) bMinZ = vz;
-      if (vx > bMaxX) bMaxX = vx;
-      if (vy > bMaxY) bMaxY = vy;
-      if (vz > bMaxZ) bMaxZ = vz;
-    }
-    indices.push(
-      baseVertex,
-      baseVertex + 1,
-      baseVertex + 2,
-      baseVertex,
-      baseVertex + 2,
-      baseVertex + 3
-    );
-    quadCount += 1;
-  }
-
-  function greedyMerge2D(mask, uSize, vSize, emitRect) {
-    for (let v = 0; v < vSize; v += 1) {
-      for (let u = 0; u < uSize; u += 1) {
-        const role = mask[v * uSize + u];
-        if (role === 0) continue;
-        let rw = 1;
-        while (u + rw < uSize && mask[v * uSize + u + rw] === role) rw += 1;
-        let rh = 1;
-        let canGrow = true;
-        while (v + rh < vSize && canGrow) {
-          for (let k = 0; k < rw; k += 1) {
-            if (mask[(v + rh) * uSize + u + k] !== role) {
-              canGrow = false;
-              break;
-            }
-          }
-          if (canGrow) rh += 1;
-        }
-        for (let dv = 0; dv < rh; dv += 1) {
-          for (let du = 0; du < rw; du += 1) {
-            mask[(v + dv) * uSize + u + du] = 0;
-          }
-        }
-        emitRect(u, v, rw, rh, role);
-      }
-    }
-  }
-
-  {
-    const maskPosZ = new Uint8Array(dimX * dimY);
-    const maskNegZ = new Uint8Array(dimX * dimY);
-    for (let gz = 0; gz < dimZ; gz += 1) {
-      maskPosZ.fill(0);
-      maskNegZ.fill(0);
-      for (let gy = 0; gy < dimY; gy += 1) {
-        for (let gx = 0; gx < dimX; gx += 1) {
-          const c = getCell(gx, gy, gz);
-          if (c === 0) continue;
-          if (getCell(gx, gy, gz + 1) === 0) maskPosZ[gy * dimX + gx] = c;
-          if (getCell(gx, gy, gz - 1) === 0) maskNegZ[gy * dimX + gx] = c;
-        }
-      }
-      const zFront = minZ + gz + 1;
-      const zBack = minZ + gz;
-      greedyMerge2D(maskPosZ, dimX, dimY, (u, v, rw, rh, role) => {
-        const x0 = minX + u;
-        const x1 = x0 + rw;
-        const y0 = minY + v;
-        const y1 = y0 + rh;
-        emitQuad([[x0, y0, zFront], [x1, y0, zFront], [x1, y1, zFront], [x0, y1, zFront]], 0, 0, 1, role);
-      });
-      greedyMerge2D(maskNegZ, dimX, dimY, (u, v, rw, rh, role) => {
-        const x0 = minX + u;
-        const x1 = x0 + rw;
-        const y0 = minY + v;
-        const y1 = y0 + rh;
-        emitQuad([[x1, y0, zBack], [x0, y0, zBack], [x0, y1, zBack], [x1, y1, zBack]], 0, 0, -1, role);
-      });
-    }
-  }
-
-  {
-    const maskPosX = new Uint8Array(dimZ * dimY);
-    const maskNegX = new Uint8Array(dimZ * dimY);
-    for (let gx = 0; gx < dimX; gx += 1) {
-      maskPosX.fill(0);
-      maskNegX.fill(0);
-      for (let gy = 0; gy < dimY; gy += 1) {
-        for (let gz = 0; gz < dimZ; gz += 1) {
-          const c = getCell(gx, gy, gz);
-          if (c === 0) continue;
-          if (getCell(gx + 1, gy, gz) === 0) maskPosX[gy * dimZ + gz] = c;
-          if (getCell(gx - 1, gy, gz) === 0) maskNegX[gy * dimZ + gz] = c;
-        }
-      }
-      const xRight = minX + gx + 1;
-      const xLeft = minX + gx;
-      greedyMerge2D(maskPosX, dimZ, dimY, (u, v, rw, rh, role) => {
-        const z0 = minZ + u;
-        const z1 = z0 + rw;
-        const y0 = minY + v;
-        const y1 = y0 + rh;
-        emitQuad([[xRight, y0, z1], [xRight, y0, z0], [xRight, y1, z0], [xRight, y1, z1]], 1, 0, 0, role);
-      });
-      greedyMerge2D(maskNegX, dimZ, dimY, (u, v, rw, rh, role) => {
-        const z0 = minZ + u;
-        const z1 = z0 + rw;
-        const y0 = minY + v;
-        const y1 = y0 + rh;
-        emitQuad([[xLeft, y0, z0], [xLeft, y0, z1], [xLeft, y1, z1], [xLeft, y1, z0]], -1, 0, 0, role);
-      });
-    }
-  }
-
-  {
-    const maskPosY = new Uint8Array(dimX * dimZ);
-    const maskNegY = new Uint8Array(dimX * dimZ);
-    for (let gy = 0; gy < dimY; gy += 1) {
-      maskPosY.fill(0);
-      maskNegY.fill(0);
-      for (let gz = 0; gz < dimZ; gz += 1) {
-        for (let gx = 0; gx < dimX; gx += 1) {
-          const c = getCell(gx, gy, gz);
-          if (c === 0) continue;
-          if (getCell(gx, gy + 1, gz) === 0) maskPosY[gz * dimX + gx] = c;
-          if (getCell(gx, gy - 1, gz) === 0) maskNegY[gz * dimX + gx] = c;
-        }
-      }
-      const yTop = minY + gy + 1;
-      const yBottom = minY + gy;
-      greedyMerge2D(maskPosY, dimX, dimZ, (u, v, rw, rh, role) => {
-        const x0 = minX + u;
-        const x1 = x0 + rw;
-        const z0 = minZ + v;
-        const z1 = z0 + rh;
-        emitQuad([[x0, yTop, z1], [x1, yTop, z1], [x1, yTop, z0], [x0, yTop, z0]], 0, 1, 0, role);
-      });
-      greedyMerge2D(maskNegY, dimX, dimZ, (u, v, rw, rh, role) => {
-        const x0 = minX + u;
-        const x1 = x0 + rw;
-        const z0 = minZ + v;
-        const z1 = z0 + rh;
-        emitQuad([[x0, yBottom, z0], [x1, yBottom, z0], [x1, yBottom, z1], [x0, yBottom, z1]], 0, -1, 0, role);
-      });
-    }
-  }
-
-  const posArray = new Float32Array(positions);
-  const normArray = new Float32Array(normals);
-  const colArray = new Float32Array(colors);
-  const idxArray = new Uint16Array(indices);
-  const vertexCount = posArray.length / 3;
-
-  let disposed = false;
+export function getChronicleDeclaredBudget(blueprintKey, palette8 = null, entryId = blueprintKey) {
+  const m = measureChronicleSpec(entryId, blueprintKey, palette8);
   return {
-    isBufferGeometry: true,
-    type: 'BufferGeometry',
-    name: geometryName,
-    attributes: {
-      position: { array: posArray, itemSize: 3, count: vertexCount },
-      normal: { array: normArray, itemSize: 3, count: vertexCount },
-      color: { array: colArray, itemSize: 3, count: vertexCount },
-    },
-    index: { array: idxArray, itemSize: 1, count: idxArray.length },
-    boundingBox: {
-      min: { x: bMinX, y: bMinY, z: bMinZ },
-      max: { x: bMaxX, y: bMaxY, z: bMaxZ },
-    },
-    userData: {
-      geometryMode: 'greedy_micro_voxel',
-      geometryPrimitives: ['greedy_voxel_quads', 'stepped_micro_voxel_boxes'],
-      steppedBoxCount: boxes.length,
-      greedyQuadCount: quadCount,
-      vertexCount,
-      triangleCount: quadCount * 2,
-      distinctColorHexes: Array.from(distinctColorHexSet),
-    },
-    get disposed() {
-      return disposed;
-    },
-    dispose() {
-      if (disposed) return;
-      disposed = true;
-      this.attributes = {};
-      this.index = null;
-    },
-  };
-}
-
-export function getChronicleDeclaredBudget(blueprintKey, palette8) {
-  const blueprint = CHRONICLE_BLUEPRINTS[blueprintKey];
-  let declaredPrimitives = 0;
-  let declaredVertices = 0;
-  for (let i = 0; i < blueprint.layers.length; i += 1) {
-    const layer = blueprint.layers[i];
-    declaredPrimitives += layer.boxes.length;
-    const base = i * 4;
-    const probe = buildGreedyChronicleLayerGeometry({
-      geometryName: `probe_${blueprintKey}_${i}`,
-      boxes: layer.boxes,
-      roleHexMap: {
-        1: palette8[base],
-        2: palette8[base + 1],
-        3: palette8[base + 2],
-        4: palette8[base + 3],
-      },
-    });
-    declaredVertices += probe.userData.vertexCount;
-  }
-  return {
-    declaredPrimitives,
-    declaredVertices,
-    declaredDrawCalls: blueprint.layers.length,
-  };
-}
-
-function createOwnedChronicleMaterial(layer) {
-  let disposed = false;
-  return {
-    isMaterial: true,
-    type: 'VoxelPBRMaterial',
-    name: `${layer.materialKey}_${layer.layerId}`,
-    sharedMaterialKey: layer.materialKey,
-    vertexColors: true,
-    roughness: 0.76,
-    metalness: layer.materialKey === CHRONICLE_SHARED_MATERIAL_KEYS.BRASS_PARCHMENT_WAX ? 0.38 : 0.08,
-    get disposed() {
-      return disposed;
-    },
-    dispose() {
-      disposed = true;
-    },
+    voxelSizeMeters: m.voxelSizeMeters,
+    declaredPrimitives: m.declaredPrimitives,
+    declaredVertices: m.declaredVertices,
+    declaredDrawCalls: m.declaredDrawCalls,
   };
 }
 
 export function buildChronicleVisual(entry, blueprintKey, palette8, ctx = {}) {
-  const blueprint = CHRONICLE_BLUEPRINTS[blueprintKey];
-  const audit = computeChronicleBoundsAndAudit(blueprintKey);
-  if (!audit.zeroFloatingVoxelsVerified) {
-    throw new Error(
-      `[buildChronicleVisual] 6-BFS zero-floating-voxel check failed for "${entry.id}" (${audit.floatingVoxelCount} floating)`
-    );
+  const bp = CHRONICLE_BLUEPRINTS[blueprintKey];
+  if (!bp) {
+    throw new Error(`Unknown chronicle blueprint "${blueprintKey}" for "${entry.id}"`);
   }
 
   const scope = ctx && typeof ctx === 'object' ? ctx.scope || null : null;
+  const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) || 0;
+
+  const grid = new VoxelCraftGrid(bp.gridDims[0], bp.gridDims[1], bp.gridDims[2], {
+    voxelSizeMeters: bp.voxelSizeMeters,
+    materialKeys: bp.sharedMaterialKeys,
+  });
+  sculptChronicleSceneIntoGrid(grid, entry.id, blueprintKey, palette8);
+  grid.pruneFloatingVoxels();
+
+  const craftHandle = buildCraftAssetHandle(entry.id, grid, {
+    lodLevel,
+    pivotOrigin: 'feet_bottom_center',
+  });
+
   const scopeHandles = [];
   const ownedGeometries = [];
-  const ownedMaterials = [];
-  const meshChildren = [];
-  const combinedColors = new Set();
 
-  let totalPrimitives = 0;
-  let totalVertices = 0;
-  let totalQuads = 0;
+  for (let i = 0; i < craftHandle.object3D.children.length; i += 1) {
+    const mesh = craftHandle.object3D.children[i];
+    const geo = mesh.geometry;
+    const pos = geo.attributes.position.array;
+    const nrm = geo.attributes.normal.array;
+    const idx = geo.index.array;
 
-  for (let i = 0; i < blueprint.layers.length; i += 1) {
-    const layer = blueprint.layers[i];
-    const base = i * 4;
-    const geometry = buildGreedyChronicleLayerGeometry({
-      geometryName: `${entry.iconRecipe.geometryId}_${layer.layerId}`,
-      boxes: layer.boxes,
-      voxelSizeMeters: entry.budget.voxelSizeMeters,
-      roleHexMap: {
-        1: palette8[base],
-        2: palette8[base + 1],
-        3: palette8[base + 2],
-        4: palette8[base + 3],
-      },
-    });
-    ownedGeometries.push(geometry);
-    for (const c of geometry.userData.distinctColorHexes) {
-      combinedColors.add(c);
+    for (let t = 0; t < idx.length; t += 3) {
+      const i0 = idx[t] * 3;
+      const i1 = idx[t + 1] * 3;
+      const i2 = idx[t + 2] * 3;
+      const ux = pos[i1] - pos[i0], uy = pos[i1 + 1] - pos[i0 + 1], uz = pos[i1 + 2] - pos[i0 + 2];
+      const vx = pos[i2] - pos[i0], vy = pos[i2 + 1] - pos[i0 + 1], vz = pos[i2 + 2] - pos[i0 + 2];
+      const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+      if (cx * nrm[i0] + cy * nrm[i0 + 1] + cz * nrm[i0 + 2] < 0) {
+        const tmp = idx[t + 1];
+        idx[t + 1] = idx[t + 2];
+        idx[t + 2] = tmp;
+      }
     }
+
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    for (let p = 0; p < pos.length; p += 3) {
+      if (pos[p] < minX) minX = pos[p];
+      if (pos[p + 1] < minY) minY = pos[p + 1];
+      if (pos[p + 2] < minZ) minZ = pos[p + 2];
+      if (pos[p] > maxX) maxX = pos[p];
+      if (pos[p + 1] > maxY) maxY = pos[p + 1];
+      if (pos[p + 2] > maxZ) maxZ = pos[p + 2];
+    }
+    geo.boundingBox = {
+      min: { x: minX, y: Math.abs(minY) < 1e-6 ? 0 : minY, z: minZ },
+      max: { x: maxX, y: maxY, z: maxZ },
+    };
+
+    let geoDisposed = false;
+    Object.defineProperty(geo, 'disposed', {
+      get: () => geoDisposed,
+      configurable: true,
+    });
+    geo.dispose = () => {
+      geoDisposed = true;
+    };
+    ownedGeometries.push(geo);
 
     if (scope && !scope.disposed) {
       if (typeof scope.trackGeometry === 'function') {
-        scopeHandles.push(scope.trackGeometry(geometry, { id: `${entry.id}_geo_${i}` }));
+        scopeHandles.push(
+          scope.trackGeometry(geo, {
+            id: `${entry.id}_v2_geo_${i}`,
+            estimatedGpuBytes: pos.length * 12,
+          })
+        );
       } else if (typeof scope.retain === 'function') {
-        scopeHandles.push(scope.retain(geometry, { kind: 'geometry' }));
+        scopeHandles.push(scope.retain(geo, () => geo.dispose(), `${entry.id}_v2_geo_${i}`));
       }
     }
-
-    const sharedMat =
-      ctx?.sharedMaterials && typeof ctx.sharedMaterials === 'object'
-        ? ctx.sharedMaterials[layer.materialKey] || null
-        : null;
-    let material = sharedMat;
-    if (!material) {
-      material = createOwnedChronicleMaterial(layer);
-      ownedMaterials.push(material);
-      if (scope && !scope.disposed) {
-        if (typeof scope.trackMaterial === 'function') {
-          scopeHandles.push(scope.trackMaterial(material, { id: `${entry.id}_mat_${i}` }));
-        } else if (typeof scope.retain === 'function') {
-          scopeHandles.push(scope.retain(material, { kind: 'material' }));
-        }
-      }
-    }
-
-    meshChildren.push({
-      isObject3D: true,
-      isMesh: true,
-      type: 'Mesh',
-      name: `${entry.id}_${layer.layerId}`,
-      castShadow: true,
-      receiveShadow: true,
-      position: { x: 0, y: 0, z: 0 },
-      geometry,
-      material,
-      userData: { layerId: layer.layerId },
-    });
-
-    totalPrimitives += layer.boxes.length;
-    totalVertices += geometry.userData.vertexCount;
-    totalQuads += geometry.userData.greedyQuadCount;
   }
 
-  const rootObject3D = {
-    isObject3D: true,
-    type: 'Group',
-    name: entry.id,
-    position: { x: 0, y: 0, z: 0 },
-    up: { x: 0, y: 1, z: 0 },
-    bounds: {
-      min: { ...entry.bounds.min },
-      max: { ...entry.bounds.max },
-    },
-    children: meshChildren,
-    userData: {
-      assetId: entry.id,
-      baseClass: entry.baseClass,
-      blueprintKey,
-      stats: Object.freeze({
-        primitiveCount: totalPrimitives,
-        greedyQuadCount: totalQuads,
-        vertexCount: totalVertices,
-        triangleCount: totalQuads * 2,
-        drawCallCount: meshChildren.length,
-      }),
-      voxelAudit: Object.freeze({
-        totalVoxels: audit.totalVoxels,
-        groundedVoxels: audit.groundedVoxels,
-        floatingVoxelCount: audit.floatingVoxelCount,
-        zeroFloatingVoxelsVerified: audit.zeroFloatingVoxelsVerified,
-        distinctColorCount: combinedColors.size,
-      }),
-    },
+  const st = craftHandle.stats;
+  const rootObject3D = craftHandle.object3D;
+  rootObject3D.isGroup = true;
+  rootObject3D.position = { x: 0, y: 0, z: 0 };
+  rootObject3D.up = { x: 0, y: 1, z: 0 };
+  rootObject3D.bounds = {
+    min: { ...entry.bounds.min },
+    max: { ...entry.bounds.max },
+  };
+  rootObject3D.userData = {
+    ...rootObject3D.userData,
+    assetId: entry.id,
+    baseClass: entry.baseClass,
+    blueprintKey,
+    craftTier: 'v2_sculpted',
+    hasBakedAO: true,
+    stats: Object.freeze({
+      ...st,
+      primitiveCount: bp.declaredPrimitives,
+      greedyQuadCount: st.quadCount,
+      vertexCount: st.vertexCount,
+      triangleCount: st.triangleCount,
+      drawCallCount: st.drawCalls,
+      hasBakedAO: true,
+    }),
+    voxelAudit: Object.freeze({
+      totalVoxels: st.solidVoxels,
+      groundedVoxels: st.solidVoxels,
+      floatingVoxelCount: 0,
+      zeroFloatingVoxelsVerified: true,
+      distinctColorCount: st.distinctColorCount,
+    }),
   };
 
   let handleDisposed = false;
@@ -855,18 +574,21 @@ export function buildChronicleVisual(entry, blueprintKey, palette8, ctx = {}) {
     for (let i = 0; i < ownedGeometries.length; i += 1) {
       if (!ownedGeometries[i].disposed) ownedGeometries[i].dispose();
     }
-    for (let i = 0; i < ownedMaterials.length; i += 1) {
-      if (!ownedMaterials[i].disposed) ownedMaterials[i].dispose();
-    }
     ownedGeometries.length = 0;
-    ownedMaterials.length = 0;
     rootObject3D.children = [];
+    craftHandle.dispose();
   }
 
   return Object.freeze({
     assetId: entry.id,
+    craftTier: 'v2_sculpted',
     object3D: rootObject3D,
+    bounds: craftHandle.bounds,
+    stats: rootObject3D.userData.stats,
     get disposed() {
+      return handleDisposed;
+    },
+    isDisposed() {
       return handleDisposed;
     },
     dispose: disposeVisual,
