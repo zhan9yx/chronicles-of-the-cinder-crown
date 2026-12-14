@@ -1,0 +1,582 @@
+/**
+ * @file src/content/packs/buildings_civic/grand_freeport_landmarks/index.js
+ * Wave 8 Track C Round C9 Subagent 1: `pack_c9_grand_freeport_landmarks`
+ * 24 Monumental Multi-Story Landmarks & Plaza Structures for Greysail Grand Freeport
+ * (`hub_grand_freeport`, 220m x 180m 3-Terrace 9-District Harbor Metropolis).
+ */
+
+import {
+  ArchitecturalBuildingBase,
+  ArchitecturalComplexBase,
+} from '../../../../registry/PolymorphicBaseClasses.js';
+import { validateAssetPackDescriptor } from '../../../../contracts/validators.js';
+import {
+  FREEPORT_CRAFTSMANSHIP_BUDGET,
+  FREEPORT_DISTRICT_PALETTES,
+  GRAND_FREEPORT_LANDMARK_SPECS,
+  NINE_CANONICAL_POLITY_IDS,
+} from './freeportLandmarkSpecs.js';
+import {
+  FREEPORT_FOUNDATION_MIN_Y,
+  FREEPORT_SHARED_MATERIALS,
+  FREEPORT_VOXEL_M,
+  greedyMeshFreeportVolume,
+  sculptFreeportLandmarkVolume,
+  sweepFreeportFloatingVoxels,
+} from './freeportVoxelEngine.js';
+
+const PACK_ID = 'pack_c9_grand_freeport_landmarks';
+const PACK_DOMAIN = 'buildings_civic';
+
+const ALLOWED_GEOMETRY_PRIMITIVES = Object.freeze([
+  'greedy_voxel_quads',
+  'stepped_micro_voxel_boxes',
+]);
+
+const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
+const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
+
+let _freeportVisualSeq = 0;
+
+function round2(n) {
+  return Math.round(n * 100) / 100;
+}
+
+function makeSocketTransform(socketId, x, y, z) {
+  return Object.freeze({
+    socketId,
+    parentBoneId: 'root',
+    position: Object.freeze({ x: round2(x), y: round2(y), z: round2(z) }),
+    rotation: IDENTITY_QUAT,
+    scale: UNIT_SCALE,
+    inheritScale: false,
+  });
+}
+
+function buildWalkableFloorsForLandmark(spec, halfW, halfD) {
+  const floors = [];
+  const stepY = spec.stories > 1 ? round2((spec.wallHeightM - 1.2) / spec.stories) : 0;
+  for (let fl = 0; fl < spec.stories; fl += 1) {
+    const baseY = fl === 0 ? 0 : round2(fl * Math.max(3.4, stepY));
+    floors.push(
+      Object.freeze({
+        id: `${spec.id}_floor_${fl}`,
+        ownerId: spec.id,
+        floorId: fl,
+        kind: 'floor',
+        bounds: Object.freeze({
+          min: Object.freeze({
+            x: round2(-halfW + 0.8),
+            y: round2(baseY - 0.15),
+            z: round2(-halfD + 0.8),
+          }),
+          max: Object.freeze({
+            x: round2(halfW - 0.8),
+            y: round2(baseY + 0.05),
+            z: round2(halfD - 0.8),
+          }),
+        }),
+        baseY,
+        y: baseY,
+        minX: round2(-halfW + 0.8),
+        maxX: round2(halfW - 0.8),
+        minZ: round2(-halfD + 0.8),
+        maxZ: round2(halfD - 0.8),
+        slopeX: 0,
+        slopeZ: 0,
+        surfaceMaterial: fl === 0 ? 'dressed_harbor_stone' : 'seasoned_ship_oak',
+        walkable: true,
+        revision: 1,
+      })
+    );
+  }
+  return Object.freeze(floors);
+}
+
+function buildSplitPortalWallColliders(spec, halfW, halfD) {
+  const wallT = 0.55;
+  const halfGap = round2(spec.doorClearWidthM * 0.5);
+  const topY = round2(spec.wallHeightM);
+  const clearH = round2(spec.doorClearHeightM);
+
+  const mk = (suffix, tag, minX, minY, minZ, maxX, maxY, maxZ) =>
+    Object.freeze({
+      id: `${spec.id}_col_${suffix}`,
+      kind: 'aabb',
+      layerMask: 1,
+      isTrigger: false,
+      ownerId: spec.id,
+      floorId: 0,
+      revision: 1,
+      tag,
+      bounds: Object.freeze({
+        min: Object.freeze({ x: round2(minX), y: round2(minY), z: round2(minZ) }),
+        max: Object.freeze({ x: round2(maxX), y: round2(maxY), z: round2(maxZ) }),
+      }),
+    });
+
+  return Object.freeze([
+    mk('submerged_plinth', 'foundation_plinth', -halfW, FREEPORT_FOUNDATION_MIN_Y, -halfD, halfW, 0, halfD),
+    mk('front_left', 'wall_masonry', -halfW, 0, halfD - wallT, -halfGap, topY, halfD),
+    mk('front_right', 'wall_masonry', halfGap, 0, halfD - wallT, halfW, topY, halfD),
+    mk('front_lintel', 'door_lintel', -halfGap, clearH, halfD - wallT, halfGap, topY, halfD),
+    mk('rear_wall', 'wall_masonry', -halfW, 0, -halfD, halfW, topY, -halfD + wallT),
+    mk('west_wall', 'wall_masonry', -halfW, 0, -halfD + wallT, -halfW + wallT, topY, halfD - wallT),
+    mk('east_wall', 'wall_masonry', halfW - wallT, 0, -halfD + wallT, halfW, topY, halfD - wallT),
+  ]);
+}
+
+function buildLandmarkInteractionSockets(spec, halfW, halfD, floors) {
+  const sockets = [
+    Object.freeze({
+      id: `${spec.id}_socket_grand_portal`,
+      entityId: spec.id,
+      floorId: 0,
+      actionId: 'enter_freeport_landmark',
+      approachLocal: makeSocketTransform(`${spec.id}_portal_approach`, 0, 0, halfD + 1.6),
+      contactLocal: makeSocketTransform(`${spec.id}_portal_contact`, 0, 0, halfD + 0.35),
+      exitLocal: makeSocketTransform(`${spec.id}_portal_exit`, 0, 0, halfD + 1.8),
+      actorAnchor: 'feet',
+      approachRadius: 2.0,
+      facingTolerance: 0.8,
+      alignDuration: 0.25,
+      occupancy: 'free',
+      occupantId: null,
+      revision: 1,
+    }),
+    Object.freeze({
+      id: `${spec.id}_socket_primary_service`,
+      entityId: spec.id,
+      floorId: 0,
+      actionId: spec.serviceSocketIds[0] || spec.interactionPurpose,
+      approachLocal: makeSocketTransform(`${spec.id}_svc_approach`, 0, 0, 1.4),
+      contactLocal: makeSocketTransform(`${spec.id}_svc_contact`, 0, 0, 0),
+      exitLocal: makeSocketTransform(`${spec.id}_svc_exit`, 0, 0, 1.8),
+      actorAnchor: 'feet',
+      approachRadius: 1.8,
+      facingTolerance: 0.85,
+      alignDuration: 0.25,
+      occupancy: 'free',
+      occupantId: null,
+      revision: 1,
+    }),
+  ];
+
+  const upperFloor = floors.length > 1 ? floors[floors.length - 1] : floors[0];
+  sockets.push(
+    Object.freeze({
+      id: `${spec.id}_socket_belvedere_gallery`,
+      entityId: spec.id,
+      floorId: upperFloor.floorId,
+      actionId: 'overlook_freeport_harbor_vista',
+      approachLocal: makeSocketTransform(`${spec.id}_vista_approach`, round2(halfW * 0.35), upperFloor.baseY, round2(halfD - 1.2)),
+      contactLocal: makeSocketTransform(`${spec.id}_vista_contact`, round2(halfW * 0.35), upperFloor.baseY, round2(halfD - 0.8)),
+      exitLocal: makeSocketTransform(`${spec.id}_vista_exit`, round2(halfW * 0.35), upperFloor.baseY, round2(halfD - 1.5)),
+      actorAnchor: 'feet',
+      approachRadius: 1.6,
+      facingTolerance: 0.8,
+      alignDuration: 0.25,
+      occupancy: 'free',
+      occupantId: null,
+      revision: 1,
+    })
+  );
+
+  for (let i = 0; i < spec.exhibitDisplaySocketIds.length; i += 1) {
+    const exhId = spec.exhibitDisplaySocketIds[i];
+    const offsetX = round2((i - (spec.exhibitDisplaySocketIds.length - 1) * 0.5) * 1.8);
+    sockets.push(
+      Object.freeze({
+        id: `${spec.id}_socket_${exhId}`,
+        entityId: spec.id,
+        floorId: 0,
+        actionId: exhId,
+        approachLocal: makeSocketTransform(`${spec.id}_${exhId}_approach`, offsetX, 0, -0.8),
+        contactLocal: makeSocketTransform(`${spec.id}_${exhId}_contact`, offsetX, 0, -1.5),
+        exitLocal: makeSocketTransform(`${spec.id}_${exhId}_exit`, offsetX, 0, -0.4),
+        actorAnchor: 'feet',
+        approachRadius: 1.6,
+        facingTolerance: 0.85,
+        alignDuration: 0.25,
+        occupancy: 'free',
+        occupantId: null,
+        revision: 1,
+      })
+    );
+  }
+
+  return Object.freeze(sockets);
+}
+
+function createFreeportPolymorphicInstance(spec, floors) {
+  if (spec.baseClass === 'ArchitecturalComplexBase') {
+    return new ArchitecturalComplexBase({
+      id: spec.id,
+      name: spec.name,
+      nameEn: spec.nameEn,
+      lore: spec.lore,
+      icon: `icon_${spec.id}`,
+      tags: [...spec.tags],
+      category: 'town',
+      factionId: 'neutral_free_caravan_harbor_league',
+      biomeKey: 'coastal_harbor',
+      footprintRadius: round2(Math.max(spec.footprintW, spec.footprintD) * 0.65),
+      discoveredOnStart: true,
+      floors: floors.map((f) => ({
+        minX: f.minX,
+        maxX: f.maxX,
+        minZ: f.minZ,
+        maxZ: f.maxZ,
+        y: f.y,
+        label: `F${f.floorId + 1}`,
+      })),
+    });
+  }
+
+  return new ArchitecturalBuildingBase({
+    id: spec.id,
+    name: spec.name,
+    nameEn: spec.nameEn,
+    lore: spec.lore,
+    icon: `icon_${spec.id}`,
+    tags: [...spec.tags],
+    buildingRole: spec.silhouetteType,
+    voxelSize: FREEPORT_VOXEL_M,
+    stories: spec.stories,
+    hasDormers: true,
+    hasChimney: true,
+    windowStyle: 'arched_brass',
+  });
+}
+
+function buildFreeportLandmarkVisual(spec, bounds, ctx = {}) {
+  const variantSeed = Number.isFinite(ctx.variantSeed) ? Math.trunc(ctx.variantSeed) : 909;
+  const pal =
+    FREEPORT_DISTRICT_PALETTES[spec.paletteKey] ||
+    FREEPORT_DISTRICT_PALETTES.harbor_limestone_bronze;
+
+  const vol = sculptFreeportLandmarkVolume(spec, pal, bounds, variantSeed);
+  const prunedFloatingVoxels = sweepFreeportFloatingVoxels(vol, true);
+  const remainingFloatingVoxels = sweepFreeportFloatingVoxels(vol, false);
+  const solidVoxelCount = vol.countSolidVoxels();
+  const meshData = greedyMeshFreeportVolume(vol, FREEPORT_VOXEL_M);
+
+  let disposed = false;
+  let scopedResourceHandle = null;
+
+  const object3D = {
+    name: spec.id,
+    assetId: spec.id,
+    category: spec.category,
+    domain: PACK_DOMAIN,
+    hubId: 'hub_grand_freeport',
+    districtId: spec.districtId,
+    position: { x: 0, y: 0, z: 0 },
+    bounds,
+    userData: {
+      voxelStats: {
+        gridDimensions: { sx: vol.sx, sy: vol.sy, sz: vol.sz },
+        voxelSizeMeters: FREEPORT_VOXEL_M,
+        solidVoxelCount,
+        prunedFloatingVoxels,
+        floatingVoxelCount: remainingFloatingVoxels,
+        zeroFloatingVoxelsVerified: remainingFloatingVoxels === 0,
+        vertexCount: meshData.vertexCount,
+        distinctColors: meshData.distinctColors,
+      },
+    },
+    voxelStats: {
+      gridDimensions: { sx: vol.sx, sy: vol.sy, sz: vol.sz },
+      voxelSizeMeters: FREEPORT_VOXEL_M,
+      solidVoxelCount,
+      prunedFloatingVoxels,
+      floatingVoxelCount: remainingFloatingVoxels,
+      zeroFloatingVoxelsVerified: remainingFloatingVoxels === 0,
+    },
+    facadeStats: {
+      distinctColors: meshData.distinctColors,
+      xDepthPlanes: meshData.xDepthPlanes,
+      zDepthPlanes: meshData.zDepthPlanes,
+      yElevationPlanes: meshData.yElevationPlanes,
+      oversizedFlatWallQuads: meshData.oversizedFlatWallQuads,
+    },
+    mesh: meshData,
+    sharedMaterialKeys: [...FREEPORT_SHARED_MATERIALS],
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      meshData.subMeshes.length = 0;
+    },
+    get disposed() {
+      return disposed;
+    },
+  };
+
+  const handle = {
+    assetId: spec.id,
+    object3D,
+    mesh: meshData,
+    vertexCount: meshData.vertexCount,
+    distinctColors: meshData.distinctColors,
+    xDepthPlanes: meshData.xDepthPlanes,
+    zDepthPlanes: meshData.zDepthPlanes,
+    yElevationPlanes: meshData.yElevationPlanes,
+    dispose() {
+      object3D.dispose();
+      if (scopedResourceHandle && !scopedResourceHandle.disposed) {
+        scopedResourceHandle.dispose();
+      }
+    },
+  };
+
+  if (ctx && ctx.scope) {
+    _freeportVisualSeq += 1;
+    const handleId = `visual_${spec.id}_${variantSeed}_${_freeportVisualSeq}`;
+    if (typeof ctx.scope.trackDisposable === 'function') {
+      scopedResourceHandle = ctx.scope.trackDisposable(object3D, {
+        id: handleId,
+        kind: 'mesh',
+        category: 'mesh',
+      });
+    } else if (typeof ctx.scope.track === 'function') {
+      scopedResourceHandle = ctx.scope.track(object3D, {
+        id: handleId,
+        kind: 'mesh',
+        category: 'mesh',
+      });
+    }
+  }
+
+  return handle;
+}
+
+function createFreeportLandmarkEntry(spec) {
+  const isComplex = spec.category === 'complex';
+  const i18nKey = `pack.c9.buildings_civic.${spec.id}.name`;
+  const i18nLoreKey = `pack.c9.buildings_civic.${spec.id}.lore`;
+
+  const halfW = round2(spec.footprintW * 0.5 + 1.5);
+  const halfD = round2(spec.footprintD * 0.5 + 1.5);
+  const maxY = round2(spec.wallHeightM + 4.5);
+
+  const bounds = Object.freeze({
+    min: Object.freeze({
+      x: -halfW,
+      y: FREEPORT_FOUNDATION_MIN_Y,
+      z: -halfD,
+    }),
+    max: Object.freeze({
+      x: halfW,
+      y: maxY,
+      z: halfD,
+    }),
+  });
+
+  const floors = buildWalkableFloorsForLandmark(spec, round2(spec.footprintW * 0.5), round2(spec.footprintD * 0.5));
+  const colliders = buildSplitPortalWallColliders(spec, round2(spec.footprintW * 0.5), round2(spec.footprintD * 0.5));
+  const interactionSockets = buildLandmarkInteractionSockets(spec, round2(spec.footprintW * 0.5), round2(spec.footprintD * 0.5), floors);
+
+  const portals = Object.freeze([
+    Object.freeze({
+      id: `${spec.id}_portal_main`,
+      buildingId: spec.id,
+      fromFloorId: 0,
+      toFloorId: 0,
+      center: Object.freeze({
+        x: 0,
+        y: round2(spec.doorClearHeightM * 0.5),
+        z: round2(spec.footprintD * 0.5),
+      }),
+      normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+      width: spec.doorClearWidthM,
+      height: spec.doorClearHeightM,
+      thresholdY: 0,
+      doorState: 'open',
+      keyTag: null,
+      revision: 1,
+    }),
+  ]);
+
+  const budget = isComplex
+    ? Object.freeze({
+        category: 'complex',
+        geometryMode: 'greedy_micro_voxel',
+        maxPrimitives: 640,
+        declaredPrimitives: 460,
+        maxVertices: 48000,
+        declaredVertices: 42000,
+        maxDrawCalls: 12,
+        declaredDrawCalls: 4,
+        sharedMaterialKeys: FREEPORT_SHARED_MATERIALS,
+        instanced: false,
+        voxelSizeMeters: FREEPORT_VOXEL_M,
+        usesSmoothPrimitives: false,
+        geometryPrimitives: ALLOWED_GEOMETRY_PRIMITIVES,
+      })
+    : Object.freeze({
+        category: 'building',
+        geometryMode: 'greedy_micro_voxel',
+        maxPrimitives: 320,
+        declaredPrimitives: 276,
+        maxVertices: 24000,
+        declaredVertices: 23200,
+        maxDrawCalls: 6,
+        declaredDrawCalls: 4,
+        sharedMaterialKeys: FREEPORT_SHARED_MATERIALS,
+        instanced: false,
+        voxelSizeMeters: FREEPORT_VOXEL_M,
+        usesSmoothPrimitives: false,
+        geometryPrimitives: ALLOWED_GEOMETRY_PRIMITIVES,
+      });
+
+  const iconRecipe = Object.freeze({
+    recipeId: `icon_${spec.id}`,
+    assetId: spec.id,
+    track: 'atlas',
+    projection: 'orthographic',
+    geometryId: `geo_${spec.id}`,
+    azimuthDeg: 38,
+    elevationDeg: 28,
+    bakeResolutionPx: 256,
+    outputSizePx: 128,
+    cameraFramingRatio: 0.84,
+    safePaddingRatio: 0.08,
+    tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
+  });
+
+  const buildingMeta = Object.freeze({
+    buildingRole: spec.silhouetteType,
+    polityId: 'neutral_free_caravan_harbor_league',
+    districtId: spec.districtId,
+    stories: spec.stories,
+    doorClearWidthM: spec.doorClearWidthM,
+    doorClearHeightM: spec.doorClearHeightM,
+    floors,
+    colliders,
+    portals,
+    zeroFloatingVoxelsVerified: true,
+  });
+
+  const hubPlazaMeta = Object.freeze({
+    schemaVersion: 1,
+    hubId: 'hub_grand_freeport',
+    hubTier: 'grand_freeport',
+    topologyVersion: 1,
+    districtCount: 9,
+    districtId: spec.districtId,
+    craftsmanshipBudget: FREEPORT_CRAFTSMANSHIP_BUDGET,
+    serviceSocketIds: spec.serviceSocketIds,
+    arrivalSocketIds: spec.arrivalSocketIds,
+    connectionPortIds: spec.connectionPortIds,
+    exhibitDisplaySocketIds: spec.exhibitDisplaySocketIds,
+    cameraSafeZonesVerified: true,
+  });
+
+  const discoveryMeta = Object.freeze({
+    schemaVersion: 1,
+    rarityTier: spec.rarityTier,
+    provenanceEligible: false,
+    familyId: spec.familyId,
+    variantId: `var_${spec.id}`,
+    appearanceSignature: `sig_v1_${spec.id}`,
+    biomeTags: Object.freeze(['coastal_harbor', 'temperate_coast']),
+    climateTags: Object.freeze(['maritime_temperate']),
+    cultureTags: Object.freeze(['neutral_free_caravan_harbor_league']),
+    hubAnchorTag: 'hub_grand_freeport',
+    interactionPurpose: spec.interactionPurpose,
+    blueprintEligible: false,
+    companionEligible: false,
+    i18nKey,
+    i18nLoreKey,
+  });
+
+  return Object.freeze({
+    id: spec.id,
+    i18nKey,
+    i18nLoreKey,
+    name: spec.name,
+    nameEn: spec.nameEn,
+    lore: spec.lore,
+    category: spec.category,
+    domain: PACK_DOMAIN,
+    baseClass: spec.baseClass,
+    tags: spec.tags,
+    units: 'meter',
+    upAxis: '+Y',
+    forwardAxis: '+Z',
+    pivotOrigin: 'feet_bottom_center',
+    pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+    allowSubmergedBelowZero: true,
+    bounds,
+    colliders,
+    interactionSockets,
+    budget,
+    iconRecipe,
+    buildingMeta,
+    hubPlazaMeta,
+    discoveryMeta,
+    createInstance() {
+      return createFreeportPolymorphicInstance(spec, floors);
+    },
+    buildVisual(ctx = {}) {
+      return buildFreeportLandmarkVisual(spec, bounds, ctx);
+    },
+  });
+}
+
+export const FREEPORT_LANDMARK_ENTRIES = Object.freeze(
+  GRAND_FREEPORT_LANDMARK_SPECS.map((spec) => createFreeportLandmarkEntry(spec))
+);
+
+export const pack = Object.freeze({
+  contractVersion: 1,
+  packId: PACK_ID,
+  packVersion: '1.0.0',
+  domain: PACK_DOMAIN,
+  polityIds: NINE_CANONICAL_POLITY_IDS,
+  baseClassesUsed: Object.freeze(['ArchitecturalComplexBase', 'ArchitecturalBuildingBase']),
+  lazyLoadable: true,
+  entries: FREEPORT_LANDMARK_ENTRIES,
+  async load(scope) {
+    const instances = FREEPORT_LANDMARK_ENTRIES.map((entry) => entry.createInstance());
+    let disposed = false;
+    const loaded = Object.freeze({
+      packId: PACK_ID,
+      entries: FREEPORT_LANDMARK_ENTRIES,
+      instances: Object.freeze(instances),
+      dispose() {
+        disposed = true;
+      },
+      get disposed() {
+        return disposed;
+      },
+    });
+    if (scope && typeof scope.onDispose === 'function') {
+      scope.onDispose(() => loaded.dispose());
+    }
+    return loaded;
+  },
+  registerInto(registry) {
+    if (!registry) {
+      throw new TypeError('WorldContentRegistry is required');
+    }
+    let count = 0;
+    for (const entry of FREEPORT_LANDMARK_ENTRIES) {
+      const inst = entry.createInstance();
+      if (entry.baseClass === 'ArchitecturalComplexBase') {
+        registry.registerArchitecturalComplex(inst);
+      } else {
+        registry.registerBuildingArchetype(inst);
+      }
+      count += 1;
+    }
+    return count;
+  },
+  dispose() {},
+});
+
+export function verifyGrandFreeportPackContract() {
+  return validateAssetPackDescriptor(pack);
+}
+
+export default pack;

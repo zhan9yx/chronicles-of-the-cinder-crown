@@ -1,0 +1,355 @@
+/**
+ * @file src/content/packs/pets/rare_color_morph_companions/index.js
+ * Wave 8 Track C Round C9 — Subagent 8/10 (`pack_c9_rare_color_morph_companions`):
+ * 28 Rare Color-Morph & Hidden-Encounter Mounts and Companion Critters (`domain: 'pets'`,
+ * `category: 'pet'`, `baseClass: 'TameablePetArchetypeBase'`):
+ * - 14 Rare Color-Morph & Encounter Mounts (`sizeTier: 'large_beast'`, with `saddle_seat` sockets)
+ * - 14 Elusive Hidden-Encounter Companion Critters (`sizeTier: 'tiny_critter' | 'small_fauna'`)
+ *
+ * Every entry carries stable `i18nKey` / `i18nLoreKey`, complete `creatureMeta` passing
+ * `validatePlainNaturalFaunaName`, complete `discoveryMeta` (`companionEligible: true`)
+ * passing `validateAssetDiscoveryMeta`, and exposes >= 11 distinct surface shades.
+ */
+
+import {
+  ASSET_BUDGETS,
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import {
+  TameablePetArchetypeBase,
+  validatePlainNaturalFaunaName,
+} from '../../../../registry/PolymorphicBaseClasses.js';
+import {
+  RARE_PET_SHARED_MATERIALS,
+  buildRarePetAssetVisual,
+  makeRarePetEnvelopeBounds,
+} from './rareCompanionVoxelMesher.js';
+import { RARE_CRITTER_SPECS } from './rareCritterSpecs.js';
+import { RARE_MOUNT_SPECS } from './rareMountSpecs.js';
+
+export { RARE_MOUNT_SPECS, RARE_CRITTER_SPECS };
+
+export const PACK_ID = 'pack_c9_rare_color_morph_companions';
+
+export const NINE_CANONICAL_POLITY_IDS = Object.freeze([
+  'kingdom_morningstar',
+  'commonwealth_copperanvil',
+  'concord_emerald_bough',
+  'marches_ironthorn',
+  'neutral_steppe_nomad_khanate',
+  'kingdom_greyharbor_south',
+  'neutral_astral_monastic_order',
+  'neutral_mistfen_apothecary_coven',
+  'neutral_clockwork_relic_expedition',
+]);
+
+export const CANONICAL_RARE_PET_ANIMATE_STATES = Object.freeze([
+  'idle',
+  'walk',
+  'trot_canter',
+  'happy_groom',
+  'feed_react',
+  'rest_curl',
+]);
+
+function round4(n) {
+  const r = Math.round(n * 10000) / 10000;
+  return r === 0 ? 0 : r;
+}
+
+function makeIdentityQuat() {
+  return Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
+}
+
+function makeUnitScale() {
+  return Object.freeze({ x: 1, y: 1, z: 1 });
+}
+
+function makeSocketTransform(socketId, parentBoneId, x, y, z) {
+  return Object.freeze({
+    socketId,
+    parentBoneId,
+    position: Object.freeze({ x: round4(x), y: round4(y), z: round4(z) }),
+    rotation: makeIdentityQuat(),
+    scale: makeUnitScale(),
+    inheritScale: false,
+  });
+}
+
+function makeColliders(id, bounds, isMount) {
+  return Object.freeze([
+    Object.freeze({
+      id: `col_${id}`,
+      kind: 'aabb',
+      layerMask: 1,
+      isTrigger: !isMount,
+      ownerId: id,
+      floorId: 0,
+      revision: 1,
+      tag: isMount ? 'rare_mount_hitbox' : 'rare_companion_hitbox',
+      bounds: Object.freeze({
+        min: Object.freeze({ ...bounds.min }),
+        max: Object.freeze({ ...bounds.max }),
+      }),
+    }),
+  ]);
+}
+
+function makeIconRecipe(spec) {
+  return Object.freeze({
+    recipeId: `icon_${spec.id}`,
+    assetId: spec.id,
+    track: 'atlas',
+    projection: 'orthographic',
+    geometryId: `geo_${spec.id}`,
+    azimuthDeg: spec.companionRole === 'mount' ? 36 : 34,
+    elevationDeg: spec.companionRole === 'mount' ? 25 : 28,
+    bakeResolutionPx: 256,
+    outputSizePx: spec.companionRole === 'mount' ? 128 : 96,
+    cameraFramingRatio: 0.85,
+    safePaddingRatio: 0.08,
+    tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
+  });
+}
+
+function makeBudget(spec) {
+  const cap = ASSET_BUDGETS.pet;
+  return Object.freeze({
+    category: 'pet',
+    geometryMode: 'greedy_micro_voxel',
+    maxPrimitives: cap.maxPrimitives,
+    declaredPrimitives: spec.declaredPrimitives,
+    maxVertices: cap.maxVertices,
+    declaredVertices: spec.declaredVertices,
+    maxDrawCalls: cap.maxDrawCalls,
+    declaredDrawCalls: RARE_PET_SHARED_MATERIALS.length,
+    sharedMaterialKeys: RARE_PET_SHARED_MATERIALS,
+    instanced: false,
+    voxelSizeMeters: spec.voxelSizeMeters,
+    usesSmoothPrimitives: false,
+    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
+  });
+}
+
+function makeSockets(spec, bounds) {
+  if (spec.companionRole === 'mount') {
+    const [sx, sy, sz] = spec.saddleOffset;
+    return Object.freeze([
+      makeSocketTransform('saddle_seat', 'spine', sx, sy, sz),
+      makeSocketTransform('rein_grip', 'neck', 0, bounds.max.y * 0.72, bounds.max.z * 0.46),
+      makeSocketTransform('saddlebag_hook', 'spine', bounds.max.x * 0.76, bounds.max.y * 0.52, -0.16),
+      makeSocketTransform('head_pat', 'head', 0, bounds.max.y * 0.84, bounds.max.z * 0.78),
+    ]);
+  }
+  return Object.freeze([
+    makeSocketTransform('head_pat', 'head', 0, bounds.max.y * 0.82, bounds.max.z * 0.62),
+    makeSocketTransform('collar_tag', 'neck', 0, bounds.max.y * 0.54, bounds.max.z * 0.44),
+    makeSocketTransform('treat_mouth', 'head', 0, bounds.max.y * 0.62, bounds.max.z * 0.86),
+  ]);
+}
+
+function makeDiscoveryMeta(spec, i18nKey, i18nLoreKey) {
+  const ds = spec.discoverySpec;
+  return Object.freeze({
+    schemaVersion: 1,
+    rarityTier: ds.rarityTier,
+    provenanceEligible: true,
+    rewardCategory: 'signature_appearance',
+    familyId: ds.familyId,
+    variantId: ds.variantId,
+    appearanceSignature: ds.appearanceSignature,
+    biomeTags: Object.freeze([...ds.biomeTags]),
+    climateTags: Object.freeze([...ds.climateTags]),
+    cultureTags: Object.freeze([...ds.cultureTags]),
+    sourceEventTags: Object.freeze([...ds.sourceEventTags]),
+    blueprintEligible: false,
+    companionEligible: true,
+    i18nKey,
+    i18nLoreKey,
+  });
+}
+
+function createRareCompanionEntry(spec) {
+  const isMount = spec.companionRole === 'mount';
+  const i18nKey = `pack.c9.pets.${spec.id}.name`;
+  const i18nLoreKey = `pack.c9.pets.${spec.id}.lore`;
+  const bounds = makeRarePetEnvelopeBounds(spec.gridDims, spec.voxelSizeMeters);
+  const colliders = makeColliders(spec.id, bounds, isMount);
+  const sockets = makeSockets(spec, bounds);
+  const iconRecipe = makeIconRecipe(spec);
+  const budget = makeBudget(spec);
+  const plainCheck = validatePlainNaturalFaunaName(spec.name);
+  if (!plainCheck.valid) {
+    throw new Error(`Plain naming gate failed for "${spec.id}" (${spec.name}): ${plainCheck.reason}`);
+  }
+
+  const creatureMeta = Object.freeze({
+    rigCategory: spec.rigCategory,
+    sizeTier: spec.sizeTier,
+    voxelSizeMeters: spec.voxelSizeMeters,
+    sockets,
+    colliders,
+    plainNamingVerified: true,
+    animateStates: CANONICAL_RARE_PET_ANIMATE_STATES,
+  });
+
+  const discoveryMeta = makeDiscoveryMeta(spec, i18nKey, i18nLoreKey);
+
+  return Object.freeze({
+    id: spec.id,
+    i18nKey,
+    i18nLoreKey,
+    name: spec.name,
+    nameEn: spec.nameEn,
+    lore: spec.lore,
+    category: 'pet',
+    domain: 'pets',
+    baseClass: 'TameablePetArchetypeBase',
+    companionRole: spec.companionRole,
+    tags: Object.freeze([...spec.tags]),
+    units: CANONICAL_UNITS.length,
+    upAxis: CANONICAL_COORDINATES.up,
+    forwardAxis: CANONICAL_COORDINATES.characterForward,
+    pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+    pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+    bounds,
+    colliders,
+    interactionSockets: sockets,
+    budget,
+    iconRecipe,
+    creatureMeta,
+    discoveryMeta,
+    createInstance() {
+      const inst = new TameablePetArchetypeBase({
+        id: spec.id,
+        name: spec.name,
+        nameEn: spec.nameEn,
+        lore: spec.lore,
+        icon: iconRecipe.recipeId,
+        tags: [...spec.tags],
+        petSpeciesKey: spec.id,
+        rigCategory: spec.rigCategory,
+        sizeTier: spec.sizeTier,
+        bodySizeM: spec.bodySizeM,
+        voxelSize: spec.voxelSizeMeters,
+        habitatMedium: spec.habitatMedium,
+        dietType: spec.dietType,
+        enforcePlainNaming: true,
+        favoriteBaits: spec.favoriteBaits.map((b) => ({ ...b })),
+        dislikedBaitIds: [...spec.dislikedBaitIds],
+        followGaitSpec: {
+          gaitStyle: spec.gaitStyle,
+          idealFollowDistM: isMount ? 2.4 : 1.55,
+          catchUpSprintDistM: isMount ? 6.8 : 4.6,
+          strideFreqHz: isMount ? 2.6 : 3.8,
+          bobAmplitudeM: isMount ? 0.065 : 0.038,
+          canBoardSeafaringVessel: true,
+        },
+        fieldSpecialtySpec: {
+          specialtyType: spec.specialtyType,
+          detectionRadiusM: isMount ? 18.0 : 14.0,
+          cooldownSec: 30,
+          baseSkillCheckBonus: 3,
+          cueActionZh: spec.cueActionZh,
+        },
+        homePremisesBehaviorSpec: {
+          customerFootfallBonusPct: isMount ? 0.18 : 0.15,
+          pestAndRodentSuppressionPct: 0.75,
+          nightBurglaryDeterrenceBonus: isMount ? 0.36 : 0.28,
+          preferredRestSlotType: 'pet_bed',
+          idleShopBehaviorZh: spec.idleShopBehaviorZh,
+        },
+        buildRigFn(materials, _vs, variantSeed = 0) {
+          return buildRarePetAssetVisual(spec, {
+            sharedMaterials: materials || undefined,
+            variantSeed,
+          });
+        },
+      });
+      inst.discoveryMeta = discoveryMeta;
+      inst.companionRole = spec.companionRole;
+      return inst;
+    },
+    buildVisual(ctx = {}) {
+      return buildRarePetAssetVisual(spec, ctx);
+    },
+  });
+}
+
+export const RARE_MOUNT_ENTRIES = Object.freeze(RARE_MOUNT_SPECS.map(createRareCompanionEntry));
+export const RARE_CRITTER_ENTRIES = Object.freeze(RARE_CRITTER_SPECS.map(createRareCompanionEntry));
+
+const ALL_ENTRIES = Object.freeze([...RARE_MOUNT_ENTRIES, ...RARE_CRITTER_ENTRIES]);
+
+const activePackRecords = new Set();
+
+export const pack = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: PACK_ID,
+  packVersion: '1.0.0',
+  domain: 'pets',
+  polityIds: NINE_CANONICAL_POLITY_IDS,
+  baseClassesUsed: Object.freeze(['TameablePetArchetypeBase']),
+  lazyLoadable: true,
+  entries: ALL_ENTRIES,
+
+  async load(scope = null) {
+    const instances = ALL_ENTRIES.map((entry) => entry.createInstance());
+    let disposed = false;
+    let cancelCallback = null;
+
+    const record = {
+      packId: PACK_ID,
+      entries: ALL_ENTRIES,
+      instances: Object.freeze([...instances]),
+      get disposed() {
+        return disposed;
+      },
+      dispose() {
+        if (disposed) return;
+        disposed = true;
+        activePackRecords.delete(record);
+        const cb = cancelCallback;
+        cancelCallback = null;
+        if (typeof cb === 'function') {
+          cb();
+        }
+        instances.length = 0;
+      },
+    };
+
+    activePackRecords.add(record);
+    if (scope && typeof scope.onDispose === 'function' && !scope.disposed) {
+      cancelCallback = scope.onDispose(() => {
+        cancelCallback = null;
+        record.dispose();
+      });
+    }
+
+    return Object.freeze(record);
+  },
+
+  registerInto(registry) {
+    if (!registry || typeof registry !== 'object') {
+      throw new TypeError('Target WorldContentRegistry instance is required');
+    }
+    let count = 0;
+    for (const entry of ALL_ENTRIES) {
+      const inst = entry.createInstance();
+      registry.registerTameablePetArchetype(inst);
+      count += 1;
+    }
+    return count;
+  },
+
+  dispose() {
+    for (const rec of Array.from(activePackRecords)) {
+      rec.dispose();
+    }
+    activePackRecords.clear();
+  },
+});
+
+export default pack;

@@ -1429,6 +1429,219 @@
         "neutral_clockwork_relic_expedition"
       ],
       "enabled": true
+    },
+    {
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "domain": "buildings_civic",
+      "packVersion": "1.0.0",
+      "modulePath": "./buildings_civic/grand_freeport_landmarks/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalComplexBase",
+        "ArchitecturalBuildingBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "domain": "buildings_civic",
+      "packVersion": "1.0.0",
+      "modulePath": "./buildings_civic/grand_capital_core_plazas/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalComplexBase",
+        "ArchitecturalBuildingBase",
+        "ArchitecturalMassingAndDecayBase"
+      ],
+      "polityIds": [
+        "polity_morningstar",
+        "polity_emeraldbough",
+        "polity_copperanvil",
+        "polity_ironthorn"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "domain": "furnishings",
+      "packVersion": "1.0.0",
+      "modulePath": "./furnishings/hub_social_exhibits_and_life/index.js",
+      "baseClassesUsed": [
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c9_rare_encounter_clue_sites",
+      "domain": "biomes",
+      "packVersion": "1.0.0",
+      "modulePath": "./biomes/rare_encounter_clue_sites/index.js",
+      "baseClassesUsed": [
+        "BiomeAndLandformBase",
+        "IsekaiRelicAndGuildArtifactBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c9_signature_provenance_weapons",
+      "domain": "weapons_tools",
+      "packVersion": "1.0.0",
+      "modulePath": "./weapons_tools/signature_provenance_weapons/index.js",
+      "baseClassesUsed": [
+        "IsekaiRelicAndGuildArtifactBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c9_signature_relics_and_garments",
+      "domain": "wardrobe",
+      "packVersion": "1.0.0",
+      "modulePath": "./wardrobe/signature_relics_and_garments/index.js",
+      "baseClassesUsed": [
+        "IsekaiRelicAndGuildArtifactBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c9_rare_crops_orchards_and_crafts",
+      "domain": "flora",
+      "packVersion": "1.0.0",
+      "modulePath": "./flora/rare_crops_orchards_and_crafts/index.js",
+      "baseClassesUsed": [
+        "BiomeAndLandformBase",
+        "MonsterCulinaryIngredientAndDishBase",
+        "IsekaiRelicAndGuildArtifactBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c9_rare_color_morph_companions",
+      "domain": "pets",
+      "packVersion": "1.0.0",
+      "modulePath": "./pets/rare_color_morph_companions/index.js",
+      "baseClassesUsed": [
+        "TameablePetArchetypeBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "domain": "labyrinth_structures",
+      "packVersion": "1.0.0",
+      "modulePath": "./labyrinth_structures/deepwell_secret_floors_and_bosses/index.js",
+      "baseClassesUsed": [
+        "LabyrinthInhabitedStructureBase",
+        "SubterraneanSparseEnclaveBase",
+        "IsekaiMonsterEcologyArchetypeBase",
+        "IsekaiRelicAndGuildArtifactBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "domain": "settlement_layouts",
+      "packVersion": "1.0.0",
+      "modulePath": "./settlement_layouts/world_event_and_estate_blueprints/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalBuildingBase",
+        "ArchitecturalMassingAndDecayBase",
+        "LeasablePremisesArchetypeBase",
+        "SettlementLayoutPlannerBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "kingdom_greyharbor_south"
+      ],
+      "enabled": true
     }
   ]
 }

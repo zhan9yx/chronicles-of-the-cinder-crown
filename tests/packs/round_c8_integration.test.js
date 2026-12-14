@@ -1,9 +1,10 @@
 /**
  * @file tests/packs/round_c8_integration.test.js
  * End-to-end integration & zero-warning verification for Wave 8 / Track C / Round C8:
- *  - Verifies all 70 lazy-loadable packs (Rounds C1-C8, 1,649 total procedural micro-voxel
- *    & world-pool assets) load cleanly via PackRegistry + PackLoader into WorldContentRegistry
- *    with 0 global ID / iconRecipe collisions and 100% 26-PolymorphicBaseClasses coverage.
+ *  - Verifies all registered lazy-loadable packs (>= 70 packs across Rounds C1-C8+, >= 1,649
+ *    total procedural micro-voxel & world-pool assets) load cleanly via PackRegistry + PackLoader
+ *    into WorldContentRegistry with 0 global ID / iconRecipe collisions and 100%
+ *    26-PolymorphicBaseClasses coverage.
  *  - Verifies all 316 Round C8 entries carry canonical `pack.c8.<domain>.<id>.{name,lore}`
  *    i18n keys, 2-6 char pure Chinese short names, and 25-60 char grounded lore.
  *  - Verifies repository-wide `src/content/packs/**` achieves `errorCount === 0` AND
@@ -58,14 +59,17 @@ function walkPackJsFiles(dir) {
   return out.sort();
 }
 
-test('Round C8 full factory milestone: 70 packs / 1,649 assets load with 0 ID collisions, stable C8 i18nKey, and 100% 26-base-class coverage', async () => {
+test('Round C8 full factory milestone: >= 70 packs / >= 1,649 assets load with 0 ID collisions, stable C8 i18nKey, and 100% 26-base-class coverage', async () => {
   const rootScope = new ResourceScope('test:round_c8_full_factory');
   const registry = createPackRegistry();
   const loader = createPackLoader({ registry, resourceScope: rootScope, sessionId: 'round_c8' });
   const worldRegistry = new WorldContentRegistry();
 
   const allManifestEntries = registry.listAll();
-  assert.equal(allManifestEntries.length, 70, 'Manifest must register 70 lazy-loadable packs across Rounds C1-C8');
+  assert.ok(
+    allManifestEntries.length >= 70,
+    'Manifest must register at least 70 lazy-loadable packs after Round C8'
+  );
 
   const c8ManifestEntries = allManifestEntries.filter((e) => e.packId.startsWith('pack_c8_'));
   assert.equal(c8ManifestEntries.length, 10, 'Round C8 must register 10 brand-new pack_c8_* packs');
@@ -127,7 +131,10 @@ test('Round C8 full factory milestone: 70 packs / 1,649 assets load with 0 ID co
   }
 
   assert.equal(c8Entries, 316, 'Round C8 must contribute 316 new low-repetition world-pool assets');
-  assert.equal(totalEntries, 1649, 'Cumulative C1-C8 asset factory must reach 1,649 total assets');
+  assert.ok(
+    totalEntries >= 1649,
+    'Cumulative asset factory must have at least 1,649 total assets after Round C8'
+  );
   assert.equal(coveredBaseClasses.size, POLYMORPHIC_BASE_CLASSES.length);
 
   loader.dispose();
