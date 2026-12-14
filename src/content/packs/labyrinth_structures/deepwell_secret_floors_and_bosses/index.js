@@ -17,6 +17,7 @@ import {
   SHARED_C9_DEEPWELL_MATERIAL_KEYS,
   buildC9DeepwellAssetVisual,
   computeExactC9DeepwellBounds,
+  upgradePart1DeepwellEntry,
 } from './secretFloorVoxelEngine.js';
 import {
   BREAKABLE_MONSTER_RELIC_SPECS,
@@ -479,11 +480,11 @@ function materializeBreakableRelicEntry(spec) {
 }
 
 export const SECRET_SHORTCUT_ENTRIES = Object.freeze(
-  SECRET_SHORTCUT_SPECS.map((spec) => materializeStructureEntry(spec))
+  SECRET_SHORTCUT_SPECS.map((spec) => upgradePart1DeepwellEntry(materializeStructureEntry(spec)))
 );
 
 export const LOST_ENCLAVE_DWELLING_ENTRIES = Object.freeze(
-  LOST_ENCLAVE_DWELLING_SPECS.map((spec) => materializeStructureEntry(spec))
+  LOST_ENCLAVE_DWELLING_SPECS.map((spec) => upgradePart1DeepwellEntry(materializeStructureEntry(spec)))
 );
 
 export const SECRET_STRUCTURE_ENTRIES = Object.freeze([

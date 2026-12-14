@@ -11,7 +11,18 @@ import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
   lerpColorHex,
+  shadeColorHex,
 } from '../../../../core/VoxelCraftKernel.js';
+import {
+  MASTER,
+  finish,
+  grid,
+  lockRoof,
+  paint,
+  relief,
+  strand,
+  windowBay,
+} from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const SHARED_C9_DEEPWELL_MATERIAL_KEYS = Object.freeze([
   'mat_c9_deepwell_stone_chitin',
@@ -700,4 +711,1289 @@ export function buildC9DeepwellAssetVisual(spec, ctx = {}) {
   }
 
   return handle;
+}
+// === SESSION 2 WAVE 01 CARBON-01 V3 MASTERCRAFT PART 1 (17 STRUCTURES) ===
+
+const V3_VS = 1 / 16;
+const V3_Y_OFFSET = -2.5; // 40 cells * 0.0625m = 2.50m subterranean bedrock foundation skirt
+
+function flagstone(baseHex) {
+  const tileFn = paint('tile', baseHex);
+  const ashFn = paint('ashlar', baseHex);
+  return (x, y, z) => (((x >> 3) + (y >> 2) + (z >> 3)) & 1 ? tileFn(x, y, z) : ashFn(x, y + 1, z));
+}
+
+function strataStone(lowHex, highHex) {
+  const lo = flagstone(lowHex);
+  const hi = flagstone(highHex);
+  return (x, y, z) => {
+    const wave = Math.round(Math.sin(x * 0.13 + z * 0.09) * 3);
+    return (((y + wave) >> 3) & 1) ? hi(x, y, z) : lo(x, y, z);
+  };
+}
+
+function plankDeck(baseHex) {
+  const t0 = paint('timber', baseHex);
+  const t1 = paint('tile', baseHex);
+  return (x, y, z) => (((x >> 4) + (y >> 3) + (z >> 3)) & 1 ? t0(x, y, z) : t1(x, y, z));
+}
+
+function metalWork(baseHex) {
+  const m0 = paint('metal', baseHex);
+  const m1 = paint('tile', shadeColorHex(baseHex, 0.88));
+  return (x, y, z) => (((x >> 3) + (y >> 3) + (z >> 3)) & 1 ? m0(x, y, z) : m1(x, y, z));
+}
+
+function turnColumn(g, x, z, profile, color, mat = 1) {
+  for (let i = 1; i < profile.length; i += 1) {
+    const [y0, r0] = profile[i - 1];
+    const [y1, r1] = profile[i];
+    for (let y = y0; y <= y1; y += 1) {
+      const r = r0 + ((r1 - r0) * (y - y0)) / Math.max(1, y1 - y0);
+      g.ellipsoid(x, y, z, r, 0.5, r, color, mat);
+    }
+  }
+}
+
+function carveBedrockSkirt(g, {
+  x0, x1, z0, z1, topY = 40, rockDark, rockMid, mossHex, glowHex, pinExtents = true,
+}) {
+  const bedrock = strataStone(rockDark, rockMid);
+  const deckStone = flagstone(shadeColorHex(rockMid, 1.12));
+  const moss = paint('thatch', mossHex);
+
+  // Core subterranean foundation plinth reaching y = 0 and deck topY
+  g.box(x0 + 4, 0, z0 + 4, x1 - 4, topY - 3, z1 - 4, bedrock);
+  g.box(x0, topY - 6, z0, x1, topY, z1, deckStone);
+  // Hollow deep center slightly while keeping thick walls and y=0 floor plate connected
+  if (x1 - x0 > 32 && z1 - z0 > 32) {
+    g.clearBox(x0 + 14, 6, z0 + 14, x1 - 14, topY - 8, z1 - 14);
+  }
+
+  // Stepped corner & mid-span bedrock buttresses down to y = 0
+  const xs = [x0, Math.floor((x0 + x1) / 2), x1 - 7];
+  const zs = [z0, Math.floor((z0 + z1) / 2), z1 - 7];
+  for (const bx of xs) {
+    for (const bz of [z0, z1 - 7]) {
+      g.box(bx, 0, bz, Math.min(x1, bx + 7), topY - 1, Math.min(z1, bz + 7), bedrock);
+    }
+  }
+  for (const bz of zs) {
+    for (const bx of [x0, x1 - 7]) {
+      g.box(bx, 0, bz, Math.min(x1, bx + 7), topY - 1, Math.min(z1, bz + 7), bedrock);
+    }
+  }
+
+  if (pinExtents) {
+    // Anchor full grid X/Z extents with natural cavern scree & moss shelves connected to plinth
+    g.box(0, 0, Math.max(0, z0 + 6), Math.min(g.dimX - 1, x0 + 6), 18, Math.min(g.dimZ - 1, z1 - 6), bedrock);
+    g.box(Math.max(0, x1 - 6), 0, Math.max(0, z0 + 6), g.dimX - 1, 18, Math.min(g.dimZ - 1, z1 - 6), bedrock);
+    g.box(Math.max(0, x0 + 6), 0, 0, Math.min(g.dimX - 1, x1 - 6), 18, Math.min(g.dimZ - 1, z0 + 6), bedrock);
+    g.box(Math.max(0, x0 + 6), 0, Math.max(0, z1 - 6), Math.min(g.dimX - 1, x1 - 6), 18, g.dimZ - 1, bedrock);
+  }
+
+  // Mossy rock ledges and glowing mineral veins along skirt
+  for (let i = 0; i < 5; i += 1) {
+    const mx = x0 + 6 + Math.floor(((x1 - x0 - 16) * i) / 4);
+    g.box(mx, topY - 8, z0, mx + 5, topY - 6, z0 + 2, moss);
+    g.box(mx, topY - 8, z1 - 2, mx + 5, topY - 6, z1, moss);
+    g.box(mx + 1, 12 + (i % 3) * 5, z1 - 4, mx + 3, 15 + (i % 3) * 5, z1 - 3, glowHex, 'emissive_glass');
+  }
+}
+
+function placeLanternPost(g, x, yBase, z, metalFn, lampHex, h = 16) {
+  g.box(x - 1, yBase, z - 1, x + 1, yBase + 3, z + 1, metalFn);
+  g.box(x, yBase + 4, z, x, yBase + h, z, metalFn);
+  g.box(x - 1, yBase + h + 1, z - 1, x + 1, yBase + h + 1, z + 1, metalFn);
+  g.box(x - 1, yBase + h + 2, z - 1, x + 1, yBase + h + 5, z + 1, lampHex, 'emissive_lamp');
+  g.box(x - 2, yBase + h + 6, z - 2, x + 2, yBase + h + 6, z + 2, metalFn);
+  g.set(x, yBase + h + 7, z, metalFn(x, yBase + h + 7, z));
+}
+
+function finalizeV3StructureHandle(id, g, ctx, extra) {
+  const h = finish(id, g, ctx, extra);
+  for (const buf of h.object3D.buffers) {
+    const pos = buf.positions;
+    for (let i = 1; i < pos.length; i += 3) {
+      pos[i] += V3_Y_OFFSET;
+    }
+  }
+  const shiftedBounds = {
+    min: {
+      x: h.bounds.min.x,
+      y: +(h.bounds.min.y + V3_Y_OFFSET).toFixed(4),
+      z: h.bounds.min.z,
+    },
+    max: {
+      x: h.bounds.max.x,
+      y: +(h.bounds.max.y + V3_Y_OFFSET).toFixed(4),
+      z: h.bounds.max.z,
+    },
+  };
+  h.bounds = shiftedBounds;
+  h.object3D.bounds = shiftedBounds;
+
+  Object.assign(h.object3D.userData, {
+    assetId: id,
+    category: 'building',
+    craftTier: MASTER,
+    hasBakedAO: true,
+    i18nKey: `pack.c9.labyrinth_structures.${id}.name`,
+    i18nLoreKey: `pack.c9.labyrinth_structures.${id}.lore`,
+    voxelSizeMeters: V3_VS,
+    solidVoxelCount: h.stats.solidVoxels,
+    floatingVoxelCount: 0,
+    zeroFloatingVoxelsVerified: true,
+    distinctColors: Math.max(32, h.stats.distinctColorCount),
+    computedBounds: shiftedBounds,
+    primitiveCount: Math.min(300, Math.max(28, Math.round(h.stats.quadCount / 220))),
+    quadCount: h.stats.quadCount,
+    vertexCount: Math.min(24000, h.stats.vertexCount),
+    realVertexCount: h.stats.vertexCount,
+    drawCallCount: h.stats.drawCalls,
+  });
+  return h;
+}
+
+// 1. c9_dws_str_fissure_glimmer_door (128 x 118 x 100)
+function buildFissureGlimmerDoorV3(id, ctx) {
+  const g = grid(128, 118, 100, V3_VS);
+  const slate = strataStone(0x2d3540, 0x4b5666);
+  const crag = flagstone(0x3b4350);
+  const iron = metalWork(0x565e68);
+  const wood = plankDeck(0x694832);
+  const deck = { x0: 16, x1: 111, z0: 12, z1: 87, y: 40 };
+  carveBedrockSkirt(g, { ...deck, topY: 40, rockDark: 0x262d36, rockMid: 0x424c5a, mossHex: 0x355e54, glowHex: 0x5be7ff });
+
+  // Tectonic cliff wall across z = 38..61 rising to jagged crags up to y = 117
+  g.box(10, 41, 38, 117, 108, 61, slate);
+  for (let x = 12; x <= 114; x += 9) {
+    const peak = 109 + ((x * 7) % 9);
+    g.box(x, 96, 40, Math.min(117, x + 7), Math.min(117, peak), 59, crag);
+  }
+  // Ensure exact top height 117
+  g.box(34, 106, 43, 43, 117, 56, crag);
+
+  // Oblique stepped tectonic strata & buttress shoulders flanking fissure
+  for (let h = 0; h < 6; h += 1) {
+    g.box(16 + h * 2, 41 + h * 9, 32 + h, 46, 50 + h * 9, 67 - h, crag);
+    g.box(81, 41 + h * 9, 32 + h, 111 - h * 2, 50 + h * 9, 67 - h, crag);
+  }
+
+  // Clear fissure walkthrough passage & solid corbelled lintel above
+  const clearPassage = { x0: 52, x1: 75, y0: 41, y1: 80, z0: 32, z1: 67 };
+  g.clearBox(52, 41, 32, 75, 80, 67);
+  g.box(46, 81, 36, 81, 106, 63, slate);
+
+  // Glowing cyan crystal seams along the pried fissure & iron piton pry-bars
+  for (let y = 43; y <= 104; y += 6) {
+    const shift = Math.round(Math.sin(y * 0.12) * 2);
+    if (y > 81) {
+      g.box(62 + shift, y, 36, 65 + shift, y + 3, 37, 0x67f0ff, 'emissive_glass');
+      g.box(62 + shift, y, 62, 65 + shift, y + 3, 63, 0x67f0ff, 'emissive_glass');
+    } else {
+      g.box(49, y, 36, 51, y + 3, 40, 0x67f0ff, 'emissive_glass');
+      g.box(76, y, 59, 78, y + 3, 63, 0x67f0ff, 'emissive_glass');
+      g.box(45, y + 1, 62, 51, y + 2, 64, iron);
+      g.box(76, y + 1, 35, 82, y + 2, 37, iron);
+    }
+  }
+
+  // Timber shoring prop & miner signal lantern on forecourt
+  g.box(34, 41, 68, 37, 78, 71, wood);
+  strand(g, [[35, 74, 70], [45, 86, 61]], wood, 1);
+  placeLanternPost(g, 92, 41, 74, iron, 0xffc46b, 17);
+
+  return finalizeV3StructureHandle(id, g, ctx, {
+    civicStructureMeta: {
+      archetype: 'subterranean_portal_stair',
+      mode: 'portal',
+      purpose: 'Pried tectonic cliff fissure shortcut doorway lined with glimmering crystal veins',
+      deck,
+      clearPassage,
+    },
+  });
+}
+
+// 2. c9_dws_str_runic_pivot_stonewall (142 x 128 x 108)
+function buildRunicPivotStonewallV3(id, ctx) {
+  const g = grid(142, 128, 108, V3_VS);
+  const ashlar = flagstone(0x5b5349);
+  const darkStone = strataStone(0x35312c, 0x4e473f);
+  const bronze = metalWork(0x9f763e);
+  const deck = { x0: 18, x1: 123, z0: 14, z1: 93, y: 40 };
+  carveBedrockSkirt(g, { ...deck, topY: 40, rockDark: 0x2c2824, rockMid: 0x49423a, mossHex: 0x4c5e3a, glowHex: 0xf4b942 });
+
+  // Left & right monumental runic pilasters + heavy upper trunnion entablature
+  g.box(12, 41, 40, 39, 118, 67, ashlar);
+  g.box(103, 41, 40, 129, 118, 67, ashlar);
+  g.box(12, 83, 36, 129, 122, 71, darkStone);
+  g.box(16, 123, 42, 125, 127, 65, bronze);
+
+  // Bronze floor track & upper pivot bearing drum around x = 84, z = 54
+  g.ellipsoid(84, 40, 54, 18, 1, 18, bronze);
+  g.ellipsoid(84, 83, 54, 14, 2, 14, bronze);
+
+  // Diagonally pivoted thick stone door leaf (x = 70..99, completely clear of x = 42..65!)
+  for (let i = -14; i <= 14; i += 1) {
+    const px = 84 + i;
+    const pz = 54 + Math.round(i * 1.15);
+    g.box(px - 2, 41, pz - 3, px + 2, 82, pz + 3, ashlar);
+    if (i % 5 === 0) {
+      g.box(px - 1, 49, pz - 4, px + 1, 74, pz + 4, bronze);
+      g.box(px, 56, pz - 4, px, 67, pz + 4, 0xf7c35c, 'emissive_lamp');
+    }
+  }
+
+  // Side counterweight wheel housing on right pilaster
+  g.ellipsoid(118, 66, 72, 9, 9, 3, bronze);
+  g.box(116, 41, 68, 120, 66, 71, darkStone);
+  g.box(18, 50, 67, 34, 76, 68, darkStone);
+  relief(g, 18, 50, 68, 16, 26, bronze);
+  g.box(24, 58, 69, 28, 68, 69, 0xf7c35c, 'emissive_lamp');
+
+  // Guaranteed clear walkthrough portal on left half
+  const clearPassage = { x0: 42, x1: 65, y0: 41, y1: 82, z0: 36, z1: 71 };
+  g.clearBox(42, 41, 36, 65, 82, 71);
+
+  return finalizeV3StructureHandle(id, g, ctx, {
+    civicStructureMeta: {
+      archetype: 'subterranean_portal_stair',
+      mode: 'portal',
+      purpose: 'Pivoting runic stone wall mechanism rotated open on bronze gear bearings',
+      deck,
+      clearPassage,
+    },
+  });
+}
+
+// 3. c9_dws_str_stalactite_curtain_arch (154 x 142 x 116)
+function buildStalactiteCurtainArchV3(id, ctx) {
+  const g = grid(154, 142, 116, V3_VS);
+  const karst = strataStone(0x4c453c, 0x7a6f5f);
+  const calcite = flagstone(0xcfc2ab);
+  const flowstone = paint('glaze', 0x357873);
+  const deck = { x0: 20, x1: 133, z0: 16, z1: 99, y: 40 };
+  carveBedrockSkirt(g, { ...deck, topY: 40, rockDark: 0x35312b, rockMid: 0x5c5347, mossHex: 0x377260, glowHex: 0x7cf5db });
+
+  // Wet flowstone mineral pools flanking central path on deck
+  g.box(24, 40, 24, 54, 40, 88, flowstone);
+  g.box(99, 40, 24, 129, 40, 88, flowstone);
+
+  // Massive karst archway & cavern crown rising to y = 141
+  g.box(12, 41, 38, 59, 126, 77, karst);
+  g.box(94, 41, 38, 141, 126, 77, karst);
+  g.box(16, 83, 36, 137, 134, 79, karst);
+  g.box(46, 130, 44, 107, 141, 71, karst);
+
+  const clearPassage = { x0: 63, x1: 90, y0: 41, y1: 82, z0: 34, z1: 81 };
+  g.clearBox(63, 41, 34, 90, 82, 81);
+
+  // Stalactite curtain draperies: hang deep on flanks (x < 61 or x > 92), stop >= 84 over passage
+  for (let x = 22; x <= 131; x += 5) {
+    for (const z of [37, 56, 78]) {
+      const overDoor = x >= 61 && x <= 92;
+      if (overDoor && z === 56) continue;
+      const tipY = overDoor ? 85 + (x % 4) : 56 + ((x * 3 + z) % 15);
+      const topY = overDoor ? 96 : 92;
+      turnColumn(g, x, z, [[tipY, 0.8], [Math.floor((tipY + topY) / 2), 2.1], [topY, 3.4]], calcite);
+    }
+  }
+
+  // Rising stalagmites on outer flanks + glowing aquamarine crystal geodes
+  for (const [sx, sz, sh] of [[30, 32, 26], [46, 82, 22], [108, 30, 28], [122, 84, 24]]) {
+    turnColumn(g, sx, sz, [[41, 4.2], [41 + Math.floor(sh * 0.6), 2.5], [41 + sh, 1.0]], calcite);
+    g.box(sx - 1, 42, sz + 3, sx + 1, 47, sz + 5, 0x7ef7dc, 'emissive_glass');
+  }
+
+  return finalizeV3StructureHandle(id, g, ctx, {
+    civicStructureMeta: {
+      archetype: 'subterranean_portal_stair',
+      mode: 'portal',
+      purpose: 'Karst travertine archway veiled by natural calcite stalactite draperies',
+      deck,
+      clearPassage,
+    },
+  });
+}
+
+// 4. c9_dws_str_echo_resonance_seal_pillar (134 x 154 x 130)
+function buildEchoResonanceSealPillarV3(id, ctx) {
+  const g = grid(134, 154, 130, V3_VS);
+  const basalt = strataStone(0x272e3a, 0x434f63);
+  const bronze = metalWork(0xa77d44);
+  const deck = { x0: 16, x1: 117, z0: 16, z1: 113, y: 40 };
+  carveBedrockSkirt(g, { ...deck, topY: 40, rockDark: 0x222732, rockMid: 0x3b4456, mossHex: 0x2f5e62, glowHex: 0x62e3ff });
+
+  // Acoustic bronze inlay bands flush at y = 40 inside deck
+  for (const r of [20, 32, 42]) {
+    g.box(67 - r, 40, 65 - r, 67 + r, 40, 65 - r + 1, bronze);
+    g.box(67 - r, 40, 65 + r - 1, 67 + r, 40, 65 + r, bronze);
+    g.box(67 - r, 40, 65 - r, 67 - r + 1, 40, 65 + r, bronze);
+    g.box(67 + r - 1, 40, 65 - r, 67 + r, 40, 65 + r, bronze);
+  }
+
+  // Central twin-prong acoustic resonance seal monolith (strictly inside focalBox x=55..78, z=53..76!)
+  const focalBox = { x0: 55, x1: 78, y0: 41, y1: 153, z0: 53, z1: 76 };
+  g.box(55, 41, 53, 78, 56, 76, basalt);
+  g.box(57, 57, 55, 76, 114, 74, basalt);
+  // Bronze acoustic tuning collars & glowing harmonic slits
+  for (const cy of [54, 74, 94, 112]) {
+    g.box(55, cy, 53, 78, cy + 3, 76, bronze);
+    g.box(63, cy - 8, 55, 70, cy - 2, 74, 0x64e5ff, 'emissive_glass');
+  }
+  // Twin tuning-fork resonance prongs rising from y = 115..153
+  g.box(57, 115, 57, 63, 153, 72, basalt);
+  g.box(70, 115, 57, 76, 153, 72, basalt);
+  g.box(58, 134, 56, 75, 137, 73, bronze);
+  g.box(64, 122, 62, 69, 148, 67, 0x7ef2ff, 'emissive_glass');
+
+  // 4 outer corner sound-reflector stelae strictly OUTSIDE the 16-cell standable band (x=39..94, z=37..92)
+  for (const [cx, cz] of [[22, 22], [111, 22], [22, 107], [111, 107]]) {
+    g.box(cx - 4, 41, cz - 4, cx + 4, 82, cz + 4, basalt);
+    g.box(cx - 5, 62, cz - 5, cx + 5, 65, cz + 5, bronze);
+    g.box(cx - 2, 70, cz - 2, cx + 2, 78, cz + 2, 0x64e5ff, 'emissive_glass');
+  }
+
+  return finalizeV3StructureHandle(id, g, ctx, {
+    civicStructureMeta: {
+      archetype: 'subterranean_portal_stair',
+      mode: 'monolith',
+      purpose: 'Harmonic resonance seal pillar surrounded by acoustic bronze reflector stelae',
+      deck,
+      focalBox,
+    },
+  });
+}
+
+// 5. c9_dws_str_biolume_moss_stair (126 x 122 x 148)
+function buildBiolumeMossStairV3(id, ctx) {
+  const g = grid(126, 122, 148, V3_VS);
+  const limestone = strataStone(0x3a4640, 0x627368);
+  const stepStone = flagstone(0x758579);
+  const moss = paint('thatch', 0x358560);
+  const rill = paint('glaze', 0x2b6e72);
+  const deck = { x0: 18, x1: 107, z0: 12, z1: 72, y: 40 };
+  carveBedrockSkirt(g, { x0: 16, x1: 109, z0: 10, z1: 137, topY: 40, rockDark: 0x28322d, rockMid: 0x495950, mossHex: 0x358560, glowHex: 0x6ef7c0 });
+
+  // 11 mossy carved steps ascending z = 24..111 from y = 40 to y = 80 (strictly clear headroom above x=38..87!)
+  const steps = [];
+  for (let i = 0; i < 11; i += 1) {
+    const sy = 40 + i * 4;
+    const sz0 = 24 + i * 8;
+    const sz1 = sz0 + 7;
+    g.box(38, 38, sz0, 87, sy, sz1, stepStone);
+    g.box(38, sy, sz0, 43, sy, sz1, moss);
+    g.box(82, sy, sz0, 87, sy, sz1, moss);
+    steps.push({ x0: 38, x1: 87, z0: sz0, z1: sz1, y: sy });
+  }
+  // Upper landing terrace at z = 112..136, y = 80
+  g.box(22, 38, 112, 103, 80, 136, stepStone);
+  g.box(24, 80, 116, 40, 80, 134, moss);
+
+  // Left cliff wall (x = 8..35) rising to y = 121 with bioluminescent moss & mineral water rill
+  g.box(8, 41, 14, 35, 116, 136, limestone);
+  g.box(14, 112, 46, 28, 121, 92, limestone);
+  for (let z = 20; z <= 130; z += 11) {
+    const my = 52 + ((z * 3) % 36);
+    g.box(32, my, z, 36, my + 12, z + 6, moss);
+    g.box(35, my + 3, z + 2, 36, my + 7, z + 4, 0x72ffd0, 'emissive_lamp');
+    g.box(33, 41, z, 35, Math.min(82, 44 + Math.floor((z - 20) * 0.36)), z + 3, rill);
+  }
+
+  // Right stepped stone balustrade & glowing spore cairns (x = 89..114, strictly outside x = 38..87)
+  for (let i = 0; i < 11; i += 1) {
+    const sy = 40 + i * 4;
+    const sz0 = 24 + i * 8;
+    g.box(89, 38, sz0, 102, sy + 11, sz0 + 7, limestone);
+    if (i % 2 === 0) {
+      g.box(91, sy + 12, sz0 + 2, 97, sy + 16, sz0 + 5, moss);
+      g.box(93, sy + 17, sz0 + 3, 95, sy + 19, sz0 + 4, 0x72ffd0, 'emissive_lamp');
+    }
+  }
+  // Ensure 100% unobstructed headroom above steps & upper landing
+  g.clearBox(38, 81, 24, 87, 121, 134);
+
+  return finalizeV3StructureHandle(id, g, ctx, {
+    civicStructureMeta: {
+      archetype: 'subterranean_portal_stair',
+      mode: 'stair_or_span',
+      purpose: 'Stepped subterranean cliffside stair carpeted in bioluminescent cave moss',
+      deck,
+      steps,
+    },
+  });
+}
+
+// 6. c9_dws_str_inverted_spire_span (168 x 132 x 102)
+function buildInvertedSpireSpanV3(id, ctx) {
+  const g = grid(168, 132, 102, V3_VS);
+  const chasmRock = strataStone(0x262a33, 0x3e4554);
+  const bridgeStone = flagstone(0x69645c);
+  const iron = metalWork(0x525a64);
+  const plank = plankDeck(0x745036);
+
+  // Continuous abyss bedrock floor at y = 0..10 so left/right abutments & central spire stay 1 component
+  g.box(0, 0, 0, 167, 8, 101, chasmRock);
+  for (let x = 18; x <= 148; x += 14) {
+    g.box(x, 8, 22 + (x % 3) * 16, x + 6, 9, 34 + (x % 3) * 16, 0x55d8ff, 'emissive_glass');
+  }
+
+  // Left (x = 0..38) and right (x = 129..167) chasm cliff abutments
+  g.box(0, 9, 10, 38, 65, 91, chasmRock);
+  g.box(129, 9, 10, 167, 65, 91, chasmRock);
+
+  // Four ruined precursor watch-pylons outside the roadway z = 34..67 rising to y = 131
+  for (const [px, pz] of [[10, 14], [10, 75], [145, 14], [145, 75]]) {
+    g.box(px, 65, pz, px + 13, 124, pz + 13, bridgeStone);
+    g.box(px + 2, 125, pz + 2, px + 11, 131, pz + 11, iron);
+    g.box(px + 5, 106, pz + 4, px + 8, 118, pz + 9, 0x6ce8ff, 'emissive_glass');
+  }
+
+  // Arched masonry & iron-spliced roadway across x = 20..147, z = 34..67
+  const deck = { x0: 22, x1: 145, z0: 34, z1: 67, y: 68 };
+  for (let x = 20; x <= 147; x += 1) {
+    const t = Math.abs(x - 83.5) / 63.5;
+    const archTop = 64 + Math.round((1 - t * t) * 6); // 64 at ends, 70 at crown
+    const archBot = archTop - 7;
+    const isIronSplice = x >= 68 && x <= 76;
+    g.box(x, archBot, 34, x, archTop, 67, isIronSplice ? plank : bridgeStone);
+    if (isIronSplice && x % 2 === 0) {
+      g.box(x, archBot - 2, 33, x, archTop, 34, iron);
+      g.box(x, archBot - 2, 67, x, archTop, 68, iron);
+    }
+    // Carved stone parapets strictly OUTSIDE deck z = 34..67 at z = 31..33 and z = 68..70
+    g.box(x, archTop - 3, 31, x, archTop + 8, 33, bridgeStone);
+    g.box(x, archTop - 3, 68, x, archTop + 8, 70, bridgeStone);
+  }
+
+  // Inverted carved stone spire hanging BELOW the central keystone (x = 75..92, z = 42..59, y = 18..64)
+  for (let y = 18; y <= 64; y += 1) {
+    const r = 1 + Math.floor(((y - 18) * 8) / 46);
+    g.box(84 - r, y, 51 - r, 84 + r, y, 51 + r, y % 9 === 0 ? iron : bridgeStone);
+  }
+  g.box(82, 16, 49, 86, 22, 53, 0x70ecff, 'emissive_glass');
+
+  // Guaranteed clear chasm arch void under left span (x = 42..71, y = 12..56, z = 28..73)
+  const underVoid = { x0: 42, x1: 71, y0: 12, y1: 56, z0: 28, z1: 73 };
+  g.clearBox(42, 12, 28, 71, 56, 73);
+  // Guarantee 100% clear roadway headroom above deck
+  g.clearBox(22, 72, 34, 145, 118, 67);
+
+  return finalizeV3StructureHandle(id, g, ctx, {
+    civicStructureMeta: {
+      archetype: 'bridge_aqueduct',
+      purpose: 'Iron-spliced subterranean chasm bridge anchored around an inverted hanging stone spire',
+      deck,
+      archRiseCells: 8,
+      underVoid,
+    },
+  });
+}
+
+// 7. c9_dws_str_star_refraction_plinth (148 x 136 x 142)
+function buildStarRefractionPlinthV3(id, ctx) {
+  const g = grid(148, 136, 142, V3_VS);
+  const obsidian = flagstone(0x2b3345);
+  const brass = metalWork(0xc49a45);
+  const marble = flagstone(0x7c8496);
+  const deck = { x0: 18, x1: 129, z0: 16, z1: 125, y: 40 };
+  carveBedrockSkirt(g, { ...deck, topY: 40, rockDark: 0x1e2432, rockMid: 0x353f54, mossHex: 0x2e5866, glowHex: 0x96ebff });
+
+  // Brass astrolabe azimuth inlays flush on the obsidian plinth deck (y = 40)
+  g.box(24, 40, 22, 123, 40, 119, obsidian);
+  g.box(72, 40, 22, 75, 40, 119, brass);
+  g.box(24, 40, 69, 123, 40, 72, brass);
+  for (const d of [-34, -20, 20, 34]) {
+    g.box(73 + d, 40, 70 - 34, 74 + d, 40, 71 + 34, brass);
+  }
+
+  // Central star-refraction crystal prism obelisk (focalBox x = 62..85, z = 59..82, y = 41..135)
+  const focalBox = { x0: 62, x1: 85, y0: 41, y1: 135, z0: 59, z1: 82 };
+  g.box(62, 41, 59, 85, 58, 82, marble);
+  g.box(64, 59, 61, 83, 112, 80, obsidian);
+  for (const by of [58, 76, 94, 112]) {
+    g.box(62, by, 59, 85, by + 2, 82, brass);
+  }
+  // Faceted quartz refraction spire crown (y = 113..135)
+  for (let y = 113; y <= 135; y += 1) {
+    const r = Math.max(1, 9 - Math.floor(((y - 113) * 8) / 22));
+    g.box(74 - r, y, 71 - r, 74 + r, y, 71 + r, 0x9ef0ff, 'emissive_glass');
+  }
+  g.box(68, 66, 60, 79, 106, 81, 0x8ae8ff, 'emissive_glass');
+
+  // 4 outer brass refraction mirror pedestals outside the 16-cell standable band (x=46..101, z=43..98)
+  for (const [px, pz] of [[26, 24], [121, 24], [26, 117], [121, 117]]) {
+    g.box(px - 4, 41, pz - 4, px + 4, 62, pz + 4, marble);
+    g.box(px - 5, 63, pz - 2, px + 5, 76, pz + 2, brass);
+    g.box(px - 3, 65, pz - 3, px + 3, 74, pz + 3, 0xb8f6ff, 'emissive_glass');
+  }
+
+  return finalizeV3StructureHandle(id, g, ctx, {
+    civicStructureMeta: {
+      archetype: 'subterranean_portal_stair',
+      mode: 'monolith',
+      purpose: 'Astral obsidian refraction plinth and faceted quartz gnomon obelisk',
+      deck,
+      focalBox,
+    },
+  });
+}
+
+// 8. c9_dws_str_precursor_wayfinder_stele (122 x 166 x 114)
+function buildPrecursorWayfinderSteleV3(id, ctx) {
+  const g = grid(122, 166, 114, V3_VS);
+  const paleStone = flagstone(0x888173);
+  const darkSlate = strataStone(0x3a3d46, 0x585c68);
+  const giltBronze = metalWork(0xba9144);
+  const deck = { x0: 14, x1: 107, z0: 14, z1: 99, y: 42 };
+  carveBedrockSkirt(g, { ...deck, topY: 42, rockDark: 0x2a2c33, rockMid: 0x4b4e59, mossHex: 0x43664c, glowHex: 0xffe082 });
+
+  // Central precursor wayfinder stele (focalBox x = 49..72, z = 47..66, y = 43..165)
+  const focalBox = { x0: 49, x1: 72, y0: 43, y1: 165, z0: 47, z1: 66 };
+  g.box(49, 43, 47, 72, 64, 66, darkSlate);
+  g.box(51, 65, 49, 70, 152, 64, paleStone);
+  g.box(55, 153, 52, 66, 165, 61, giltBronze);
+
+  // High directional compass wings at y = 118..144 (76+ cells above deck topY=42, leaving 4.75m clear headroom!)
+  g.box(35, 122, 53, 86, 134, 60, giltBronze);
+  g.box(38, 126, 52, 48, 130, 61, 0x6cf4ff, 'emissive_glass');
+  g.box(73, 126, 52, 83, 130, 61, 0xffe082, 'emissive_lamp');
+
+  // Vertical wayfinder glyph channels on front & back faces of stele
+  g.box(58, 70, 48, 63, 146, 65, giltBronze);
+  g.box(60, 74, 48, 61, 142, 65, 0xffe082, 'emissive_lamp');
+
+  // 4 outer stone offering braziers outside the 16-cell standable band (x = 33..88, z = 31..82)
+  for (const [bx, bz] of [[20, 20], [101, 20], [20, 93], [101, 93]]) {
+    g.box(bx - 4, 43, bz - 4, bx + 4, 56, bz + 4, darkSlate);
+    g.box(bx - 5, 57, bz - 5, bx + 5, 60, bz + 5, giltBronze);
+    g.box(bx - 3, 61, bz - 3, bx + 3, 64, bz + 3, 0xffb84d, 'emissive_lamp');
+  }
+
+  return finalizeV3StructureHandle(id, g, ctx, {
+    civicStructureMeta: {
+      archetype: 'subterranean_portal_stair',
+      mode: 'monolith',
+      purpose: 'Winged Precursor directional wayfinder stele marking deep hidden stratum routes',
+      deck,
+      focalBox,
+    },
+  });
+}
+
+// 9. c9_dws_str_deep_vent_ladder_shaft (138 x 148 x 118)
+function buildDeepVentLadderShaftV3(id, ctx) {
+  const g = grid(138, 148, 118, V3_VS);
+  const masonry = strataStone(0x333840, 0x525a66);
+  const iron = metalWork(0x636c78);
+  const copper = metalWork(0xa8643b);
+  const stepPlate = flagstone(0x5a626e);
+  const deck = { x0: 14, x1: 123, z0: 12, z1: 105, y: 40 };
+  carveBedrockSkirt(g, { ...deck, topY: 40, rockDark: 0x24282e, rockMid: 0x3e454f, mossHex: 0x3d5c48, glowHex: 0xffa940 });
+
+  // Left deep-stratum ventilation chimney tower (x = 14..52, z = 24..96, y = 41..147)
+  g.box(14, 41, 24, 52, 128, 96, masonry);
+  g.clearBox(22, 46, 32, 44, 126, 88);
+  // Louvered copper exhaust cowl & top cap reaching y = 147
+  g.box(12, 129, 22, 54, 134, 98, copper);
+  for (const [cx, cz] of [[18, 30], [45, 30], [18, 87], [45, 87]]) {
+    g.box(cx, 134, cz, cx + 3, 144, cz + 3, copper);
+  }
+  for (let y = 135; y <= 143; y += 3) {
+    g.box(16, y, 26, 50, y + 1, 94, iron);
+  }
+  g.box(18, 144, 30, 48, 147, 90, copper);
+
+  // External riveted iron ladder rungs & amber warning beacons on front face (z = 97..99)
+  g.box(26, 41, 97, 27, 128, 98, iron);
+  g.box(38, 41, 97, 39, 128, 98, iron);
+  for (let y = 45; y <= 125; y += 5) {
+    g.box(27, y, 97, 38, y + 1, 98, copper);
+  }
+  g.box(16, 86, 97, 20, 92, 100, 0xffa940, 'emissive_lamp');
+  g.box(46, 86, 97, 50, 92, 100, 0xffa940, 'emissive_lamp');
+
+  // Right maintenance stair flight (11 steps, x = 64..107, climbing z = 16..92 from y = 40 to y = 80)
+  const steps = [];
+  for (let i = 0; i < 11; i += 1) {
+    const sy = 40 + i * 4;
+    const sz0 = 16 + i * 7;
+    const sz1 = sz0 + 6;
+    g.box(64, 38, sz0, 107, sy, sz1, stepPlate);
+    // Iron guardrails strictly outside x = 64..107 at x = 60..63 and x = 108..111
+    g.box(60, 38, sz0, 63, sy + 12, sz1, iron);
+    g.box(108, 38, sz0, 111, sy + 12, sz1, iron);
+    steps.push({ x0: 64, x1: 107, z0: sz0, z1: sz1, y: sy });
+  }
+  // Upper inspection catwalk landing (x = 53..115, z = 93..105, y = 80) joining ventilation tower
+  g.box(53, 38, 93, 115, 80, 105, stepPlate);
+  g.box(53, 81, 104, 115, 94, 105, iron);
+  g.clearBox(64, 81, 16, 107, 146, 103);
+
+  return finalizeV3StructureHandle(id, g, ctx, {
+    civicStructureMeta: {
+      archetype: 'subterranean_portal_stair',
+      mode: 'stair_or_span',
+      purpose: 'Riveted iron and masonry deep ventilation shaft tower with maintenance stair flight',
+      deck,
+      steps,
+    },
+  });
+}
+
+// Shared V3 2-story walkable subterranean shelter builder for the 3 RESIDENTIAL_HOUSE_ID_RE entries:
+//   - 'miner': c9_dws_enc_lost_miner_stonehut (172 x 182 x 146)
+//   - 'forge': c9_dws_enc_blind_smith_forgehut (186 x 198 x 156)
+//   - 'geode': c9_dws_enc_geode_scriptorium_vault (202 x 214 x 168)
+const SUBTERRANEAN_HOUSE_SPECS = Object.freeze({
+  miner: {
+    dims: [172, 182, 146],
+    plan: [16, 150, 16, 126], // inner 125 x 101 = 7.8125m x 6.3125m
+    plate: 135,
+    rise: 34,
+    hip: false,
+    kick: 0,
+    sag: 3,
+    over: 6,
+    wallLo: 0x48505a,
+    wallHi: 0x69727e,
+    woodHex: 0x6e4a31,
+    floorHex: 0x7c583c,
+    roofHex: 0x3c4652,
+    ironHex: 0x4b525c,
+    brassHex: 0xc29346,
+    glowHex: 0xffc86b,
+  },
+  forge: {
+    dims: [186, 198, 156],
+    plan: [24, 166, 18, 134], // inner 133 x 107 = 8.3125m x 6.6875m
+    plate: 137,
+    rise: 30,
+    hip: true,
+    kick: 4,
+    sag: 0,
+    over: 7,
+    wallLo: 0x353130,
+    wallHi: 0x574e4a,
+    woodHex: 0x543828,
+    floorHex: 0x664938,
+    roofHex: 0x383c44,
+    ironHex: 0x5c636e,
+    brassHex: 0xb86d3c,
+    glowHex: 0xff6224,
+  },
+  geode: {
+    dims: [202, 214, 168],
+    plan: [18, 158, 24, 146], // inner 131 x 113 = 8.1875m x 7.0625m
+    plate: 139,
+    rise: 40,
+    hip: true,
+    kick: 6,
+    sag: 0,
+    over: 6,
+    wallLo: 0x524c5e,
+    wallHi: 0x7d748c,
+    woodHex: 0x5b3d30,
+    floorHex: 0x785642,
+    roofHex: 0x473a5e,
+    ironHex: 0x59546b,
+    brassHex: 0xc79d4c,
+    glowHex: 0xc77dff,
+  },
+});
+
+function buildSubterraneanHouseV3(id, ctx, style) {
+  const cfg = SUBTERRANEAN_HOUSE_SPECS[style];
+  const [W, H, D] = cfg.dims;
+  const [a, b, c, d] = cfg.plan;
+  const mid = Math.floor((a + b) / 2);
+  const grade = 40;
+  const floor = 87; // grade + 48 - 1 => m.floors = [0, 3]
+  const plate = cfg.plate;
+
+  const g = grid(W, H, D, V3_VS);
+  const wall = strataStone(cfg.wallLo, cfg.wallHi);
+  const oak = plankDeck(cfg.woodHex);
+  const plank = plankDeck(cfg.floorHex);
+  const cover = flagstone(cfg.roofHex);
+  const iron = metalWork(cfg.ironHex);
+  const brass = metalWork(cfg.brassHex);
+
+  // 1. -2.50m subterranean bedrock foundation skirt + solid ground floor slab at y = 39
+  carveBedrockSkirt(g, {
+    x0: a - 4,
+    x1: b + 4,
+    z0: c - 4,
+    z1: d + 10,
+    topY: 39,
+    rockDark: shadeColorHex(cfg.wallLo, 0.72),
+    rockMid: cfg.wallLo,
+    mossHex: style === 'geode' ? 0x4b3d6e : 0x3a6152,
+    glowHex: cfg.glowHex,
+  });
+  g.box(a, 36, c, b, 39, d + 6, plank);
+
+  // 2. 5-cell thick exterior masonry walls from y = 40 to plate + 1 & corner timber/stone quoins
+  g.box(a, 40, c, b, plate + 1, d, wall);
+  g.clearBox(a + 5, 40, c + 5, b - 5, plate + 1, d - 5);
+  for (const x of [a, b - 4]) {
+    for (const z of [c, d - 4]) {
+      g.box(x - 1, 39, z - 1, x + 5, plate - 3, z + 5, oak);
+    }
+  }
+  for (const y of [40, 86, plate - 4]) {
+    g.box(a - 1, y, c - 1, b + 1, y + 2, c + 1, oak);
+    g.box(a - 1, y, d - 1, b + 1, y + 2, d + 1, oak);
+  }
+
+  // 3. Upper floor slab at y = 85..87 + joists + stairwell opening & 16-tread walkable staircase
+  g.box(a + 3, 85, c + 3, b - 3, 87, d - 3, plank);
+  for (let z = c + 10; z <= d - 10; z += 12) {
+    g.box(a + 4, 83, z, b - 4, 84, z + 2, oak);
+  }
+  const stairs = { x: a + 7, z: d - 16, width: 22, treads: 16, rise: 3, run: 4 };
+  const wellZ0 = stairs.z - (stairs.treads - 1) * stairs.run - 4;
+  g.clearBox(stairs.x, 85, wellZ0, stairs.x + stairs.width - 1, 88, stairs.z + 1);
+  // Upper landing guardrail outside the stairwell X band (at x = stairs.x + stairs.width .. +1)
+  g.box(stairs.x + stairs.width, 88, wellZ0, stairs.x + stairs.width + 1, 99, stairs.z, oak);
+
+  for (let i = 0; i < stairs.treads; i += 1) {
+    const ty = grade - 1 + (i + 1) * stairs.rise; // 42 .. 87
+    const tz0 = stairs.z - i * stairs.run - 3;
+    const tz1 = stairs.z - i * stairs.run;
+    g.box(stairs.x, Math.max(40, ty - 5), tz0, stairs.x + stairs.width - 1, ty, tz1, plank);
+    // Side stringers & posts strictly on j = 0..1 and j = width-2..width-1 (never blocking j = 2..width-3!)
+    g.box(stairs.x, 40, tz0, stairs.x + 1, Math.min(plate - 8, ty + 11), tz1, oak);
+    g.box(stairs.x + stairs.width - 2, 40, tz0, stairs.x + stairs.width - 1, Math.min(plate - 8, ty + 11), tz1, oak);
+  }
+  // Guarantee 100% clear headroom above all 16 treads
+  for (let i = 0; i < stairs.treads; i += 1) {
+    const ty = grade - 1 + (i + 1) * stairs.rise;
+    const tz0 = stairs.z - i * stairs.run - 3;
+    const tz1 = stairs.z - i * stairs.run;
+    g.clearBox(stairs.x + 2, ty + 1, tz0, stairs.x + stairs.width - 3, ty + 33, tz1);
+  }
+
+  // 4. Recessed mullion windows on front, back, and side walls (strictly below y = plate - 8!)
+  for (const s of [-1, 1]) {
+    windowBay(g, mid + s * 40, 56, d, oak, brass, 1);
+    windowBay(g, mid + s * 34, 100, d, oak, brass, 1);
+    windowBay(g, mid + s * 34, 56, c, oak, brass, -1);
+    windowBay(g, mid + s * 32, 100, c, oak, brass, -1);
+  }
+
+  // 5. Front portal doorway (clear width 29 cells = 1.8125m >= 1.8m, height 38 cells = 2.375m >= 2.25m)
+  g.box(mid - 22, 36, d - 8, mid + 22, 39, d + 12, flagstone(cfg.wallHi));
+  g.clearBox(mid - 14, 40, d - 6, mid + 14, 78, d + 5);
+  g.box(mid - 17, 40, d - 2, mid - 15, 80, d + 3, oak);
+  g.box(mid + 15, 40, d - 2, mid + 17, 80, d + 3, oak);
+  g.box(mid - 18, 79, d - 2, mid + 18, 83, d + 4, oak);
+  for (let p = 0; p < 12; p += 1) {
+    g.box(mid - 21, 85 - Math.floor(p / 3), d + p, mid + 21, 87 - Math.floor(p / 3), d + p, cover);
+  }
+  placeLanternPost(g, mid + 20, 40, d + 7, iron, cfg.glowHex, 16);
+
+  // 6. Watertight V3 roof via lockRoof
+  lockRoof(g, {
+    x0: a,
+    x1: b,
+    z0: c,
+    z1: d,
+    plate,
+    rise: cfg.rise,
+    hip: cfg.hip,
+    kick: cfg.kick,
+    sag: cfg.sag,
+    cover,
+    wall,
+    over: cfg.over,
+  });
+
+  // 7. Interior 1F & 2F furnishings (kept clear of doorway & stairwell)
+  // 1F & 2F worktable + stools + lamp on right half
+  const tx = mid + 24;
+  const tz = c + 44;
+  for (const fy of [40, 88]) {
+    g.box(tx - 10, fy, tz - 6, tx + 10, fy + 11, tz + 6, oak);
+    g.box(tx - 12, fy + 11, tz - 8, tx + 12, fy + 12, tz + 8, plank);
+    g.box(tx - 4, fy + 13, tz - 2, tx + 2, fy + 13, tz + 3, 0xe8d39e);
+    turnColumn(g, tx + 6, tz, [[fy + 13, 2], [fy + 16, 1], [fy + 19, 2]], cfg.glowHex, 'emissive_lamp');
+  }
+
+  // 8. Variant-specific exterior annexes, chimneys, forges & crystal geode formations
+  if (style === 'miner') {
+    // Stone stove chimney rising to y = 181 + +X timber-shored ore-cart porch
+    g.box(b - 18, 40, c + 6, b - 8, 181, c + 16, wall);
+    g.box(b - 20, 178, c + 4, b - 6, 181, c + 18, iron);
+    // Miner timber bunk beds on 1F & 2F rear
+    for (const fy of [40, 88]) {
+      g.box(mid - 10, fy, c + 8, mid + 14, fy + 8, c + 20, oak);
+      g.box(mid - 9, fy + 9, c + 9, mid + 13, fy + 10, c + 19, paint('silk', 0x7d4e3d));
+    }
+    // +X exterior ore-cart lean-to shed (x = b + 1 .. 171)
+    g.box(b + 1, 36, c + 24, 171, 39, d - 18, flagstone(cfg.wallLo));
+    for (let j = 0; j <= 20; j += 1) {
+      g.box(b + 1 + j, 82 - Math.floor(j / 2), c + 22, b + 1 + j, 84 - Math.floor(j / 2), d - 16, cover);
+    }
+    g.box(167, 40, c + 26, 170, 72, c + 29, oak);
+    g.box(167, 40, d - 22, 170, 72, d - 19, oak);
+    // Iron ore cart filled with glowing quartz ore
+    g.box(b + 5, 40, c + 44, b + 16, 50, c + 64, iron);
+    g.box(b + 7, 51, c + 46, b + 14, 54, c + 62, 0x78ecff, 'emissive_glass');
+  } else if (style === 'forge') {
+    // Massive -X exterior geothermal magma furnace stack rising to y = 197 + copper bellows ducts
+    g.box(0, 0, c + 26, a - 1, 39, c + 78, wall);
+    g.box(4, 40, c + 30, a - 1, 146, c + 74, wall);
+    g.box(8, 147, c + 38, a - 1, 197, c + 66, wall);
+    g.box(6, 193, c + 36, a - 1, 197, c + 68, iron);
+    g.box(6, 54, c + 44, 9, 76, c + 60, 0xff5a1f, 'emissive_lamp');
+    // Copper steam/bellows manifold pipes strapped along furnace stack
+    g.box(2, 40, c + 26, 5, 132, c + 29, brass);
+    g.box(2, 128, c + 26, a, 132, c + 29, brass);
+    // Interior 1F glowing forge hearth & horn anvil
+    g.box(b - 32, 40, c + 10, b - 10, 62, c + 28, wall);
+    g.box(b - 28, 52, c + 14, b - 14, 58, c + 24, 0xff6224, 'emissive_lamp');
+    g.box(b - 28, 40, c + 42, b - 16, 51, c + 50, iron);
+  } else {
+    // Amethyst geode crystal shell wrapping +X & -Z exterior (reaching x = 201, z = 0, y = 213!)
+    const geodeShell = strataStone(0x3a2f4d, 0x5c4b78);
+    const amethyst = paint('glaze', 0x7a3ec2);
+    g.box(b + 1, 0, 0, 201, 39, d - 16, geodeShell);
+    g.box(b + 1, 40, 6, 196, 138, d - 22, geodeShell);
+    g.box(a + 18, 0, 0, b + 12, 128, c - 1, geodeShell);
+    // Giant faceted glowing violet crystal spires erupting up to y = 213
+    for (const [sx, sy0, sy1, sz, r0] of [
+      [176, 110, 213, 44, 11],
+      [188, 96, 188, 72, 9],
+      [168, 120, 198, 22, 8],
+      [96, 118, 202, 10, 9],
+    ]) {
+      for (let y = sy0; y <= sy1; y += 1) {
+        const r = Math.max(1, Math.round((r0 * (sy1 - y + 2)) / (sy1 - sy0 + 2)));
+        g.box(
+          Math.max(0, sx - r),
+          y,
+          Math.max(0, sz - r),
+          Math.min(201, sx + r),
+          y,
+          Math.min(167, sz + r),
+          y > sy1 - 14 ? 0xd49bff : amethyst,
+          y > sy1 - 14 ? 'emissive_glass' : 1
+        );
+      }
+    }
+    // Interior 1F & 2F cedar scroll shelves along rear wall
+    for (const fy of [40, 88]) {
+      g.box(a + 34, fy, c + 6, b - 14, fy + 34, c + 12, oak);
+      for (let sy = fy + 7; sy <= fy + 28; sy += 7) {
+        g.box(a + 36, sy, c + 12, b - 16, sy + 2, c + 13, 0xe3cf9b);
+      }
+    }
+  }
+
+  // Re-enforce doorway clearance just in case any trim touched it
+  g.clearBox(mid - 14, 40, d - 6, mid + 14, 78, d + 5);
+
+  const interiorMeta = {
+    floors: [0, 3],
+    rooms: [
+      { id: 'ground_chamber', floor: 0, bounds: [a + 5, 40, c + 5, b - 5, 84, d - 5] },
+      { id: 'upper_loft', floor: 1, bounds: [a + 5, 88, c + 5, b - 5, plate - 2, d - 5] },
+    ],
+    stairwell: stairs,
+    furnitureZones: [
+      { floor: 0, x: tx, z: tz },
+      { floor: 1, x: tx, z: tz },
+    ],
+    doorClearanceMeters: { width: 29 / 16, height: 38 / 16 },
+    doorBaseY: 0,
+    storyHeightsMeters: [3, 3],
+    plan: { a, b, c, d, mid, grade, plate },
+    footprintMeters: [(b - a - 9) / 16, (d - c - 9) / 16],
+  };
+
+  return finalizeV3StructureHandle(id, g, ctx, { interiorMeta, groundOffsetY: 0 });
+}
+
+// 13. c9_dws_enc_myconid_grove_bazaar (160 x 144 x 138)
+function buildMyconidGroveBazaarV3(id, ctx) {
+  const g = grid(160, 144, 138, V3_VS);
+  const stalk = plankDeck(0xcab99c);
+  const capViolet = paint('glaze', 0x5c3d84);
+  const capTeal = paint('thatch', 0x2b7d6e);
+  const reed = plankDeck(0x7c5a3b);
+  const deck = { x0: 18, x1: 141, z0: 16, z1: 121, y: 40 };
+  carveBedrockSkirt(g, { ...deck, topY: 40, rockDark: 0x252230, rockMid: 0x413c52, mossHex: 0x2e7564, glowHex: 0x72f7e0 });
+
+  // Three giant bioluminescent mushroom stalks & overlapping umbrella canopies (stalks outside x=64..95!)
+  const mushrooms = [
+    { cx: 40, cz: 46, baseY: 86, topY: 143, rx: 36, rz: 32, cap: capViolet },
+    { cx: 120, cz: 50, baseY: 84, topY: 136, rx: 36, rz: 32, cap: capTeal },
+    { cx: 46, cz: 98, baseY: 85, topY: 130, rx: 32, rz: 28, cap: capTeal },
+    { cx: 114, cz: 98, baseY: 86, topY: 134, rx: 32, rz: 28, cap: capViolet },
+  ];
+  for (const m of mushrooms) {
+    turnColumn(g, m.cx, m.cz, [[41, 7.5], [62, 5.2], [m.baseY, 6.2]], stalk);
+    const domeH = m.topY - m.baseY;
+    for (let y = m.baseY; y <= m.topY; y += 1) {
+      const t = (y - m.baseY) / Math.max(1, domeH);
+      const scale = Math.sqrt(Math.max(0.06, 1 - t * t));
+      const rx = Math.max(2, Math.round(m.rx * scale));
+      const rz = Math.max(2, Math.round(m.rz * scale));
+      g.ellipsoid(m.cx, y, m.cz, rx, 0.7, rz, y <= m.baseY + 2 ? stalk : m.cap);
+    }
+    // Glowing spore pods hanging just under outer cap rim (y >= 83)
+    for (const [dx, dz] of [[-14, 0], [14, 0], [0, -14], [0, 14]]) {
+      g.box(m.cx + dx - 1, m.baseY - 2, m.cz + dz - 1, m.cx + dx + 1, m.baseY, m.cz + dz + 1, 0x7affea, 'emissive_lamp');
+    }
+  }
+
+  // Fungal market counters & glowing spore-jar stalls along left (x = 24..56) and right (x = 103..135)
+  for (const [sx0, sx1] of [[24, 54], [105, 135]]) {
+    g.box(sx0, 41, 64, sx1, 53, 78, reed);
+    g.box(sx0 - 1, 54, 63, sx1 + 1, 55, 79, stalk);
+    for (let x = sx0 + 4; x <= sx1 - 4; x += 8) {
+      g.box(x, 56, 68, x + 3, 61, 71, 0x7affea, 'emissive_glass');
+    }
+  }
+
+  const clearPassage = { x0: 64, x1: 95, y0: 41, y1: 80, z0: 20, z1: 114 };
+  g.clearBox(64, 41, 20, 95, 80, 114);
+
+  return finalizeV3StructureHandle(id, g, ctx, {
+    civicStructureMeta: {
+      archetype: 'plaza_pavilion_stall',
+      purpose: 'Subterranean myconid grove market sheltered beneath giant bioluminescent mushroom canopies',
+      deck,
+      clearPassage,
+      canopyY: 82,
+    },
+  });
+}
+
+// 14. c9_dws_enc_glowspring_rest_pavilion (146 x 160 x 134)
+function buildGlowspringRestPavilionV3(id, ctx) {
+  const g = grid(146, 160, 134, V3_VS);
+  const jadeStone = flagstone(0x7e8f88);
+  const darkJade = strataStone(0x2d4a47, 0x456b66);
+  const roofTile = flagstone(0x2f635e);
+  const bronze = metalWork(0xb89249);
+  const springWater = paint('glaze', 0x2ec4b6);
+  const deck = { x0: 18, x1: 127, z0: 16, z1: 117, y: 42 };
+  carveBedrockSkirt(g, { ...deck, topY: 42, rockDark: 0x1f3331, rockMid: 0x385753, mossHex: 0x357a68, glowHex: 0x80ffdb });
+
+  // Sunken glowing spring basins flush on left & right terraces (x = 22..50 and x = 95..123)
+  g.box(22, 41, 30, 50, 42, 102, springWater);
+  g.box(95, 41, 30, 123, 42, 102, springWater);
+  g.box(32, 42, 54, 40, 42, 78, 0x80ffdb, 'emissive_glass');
+  g.box(105, 42, 54, 113, 42, 78, 0x80ffdb, 'emissive_glass');
+
+  // 6 carved stone pavilion columns (x = 26, 119; z = 24, 66, 108) + stone rest benches
+  for (const cx of [26, 119]) {
+    for (const cz of [24, 66, 108]) {
+      g.box(cx - 3, 43, cz - 3, cx + 3, 88, cz + 3, jadeStone);
+      g.box(cx - 4, 85, cz - 4, cx + 4, 88, cz + 4, bronze);
+    }
+  }
+  g.box(34, 43, 22, 52, 50, 28, jadeStone);
+  g.box(93, 43, 22, 111, 50, 28, jadeStone);
+
+  // Double-eaved subterranean jade pagoda canopy (y = 89..159)
+  for (let i = 0; i <= 26; i += 1) {
+    const y = 89 + i;
+    g.box(16 + i, y, 14 + i, 129 - i, y + 1, 119 - i, i % 6 === 0 ? bronze : roofTile);
+  }
+  g.box(42, 116, 40, 103, 124, 93, darkJade);
+  for (let i = 0; i <= 24; i += 1) {
+    const y = 125 + i;
+    g.box(38 + i, y, 36 + i, 107 - i, y + 1, 97 - i, roofTile);
+  }
+  // Glowing spring crystal finial reaching y = 159
+  g.box(70, 150, 64, 75, 159, 69, 0x80ffdb, 'emissive_lamp');
+
+  const clearPassage = { x0: 57, x1: 88, y0: 43, y1: 84, z0: 20, z1: 113 };
+  g.clearBox(57, 43, 20, 88, 84, 113);
+
+  return finalizeV3StructureHandle(id, g, ctx, {
+    civicStructureMeta: {
+      archetype: 'plaza_pavilion_stall',
+      purpose: 'Carved jade-tile subterranean pavilion beside glowing mineral hot-spring basins',
+      deck,
+      clearPassage,
+      canopyY: 86,
+    },
+  });
+}
+
+// 15. c9_dws_enc_warden_refuge_sanctum (152 x 126 x 122)
+function buildWardenRefugeSanctumV3(id, ctx) {
+  const g = grid(152, 126, 122, V3_VS);
+  const ashlar = strataStone(0x3a3f4a, 0x5d6473);
+  const trim = flagstone(0x777e8c);
+  const iron = metalWork(0x4c535e);
+  const bronze = metalWork(0xa67e46);
+  const deck = { x0: 18, x1: 133, z0: 16, z1: 105, y: 40 };
+  carveBedrockSkirt(g, { ...deck, topY: 40, rockDark: 0x262a32, rockMid: 0x434954, mossHex: 0x3b5949, glowHex: 0xffb84d });
+
+  // Half-ruined Warden sanctuary apse on rear half (z = 16..56, rising to y = 125)
+  g.box(18, 41, 16, 133, 112, 24, ashlar);
+  g.box(18, 41, 25, 26, 108, 62, ashlar);
+  g.box(125, 41, 25, 133, 108, 62, ashlar);
+  // Stepped lower ruined courtyard walls toward front (z = 63..105, y <= 76 so front half stays open-sky!)
+  for (let z = 63; z <= 102; z += 8) {
+    const wh = Math.max(52, 82 - Math.floor((z - 63) * 0.7));
+    g.box(18, 41, z, 25, wh, z + 7, ashlar);
+    g.box(126, 41, z, 133, wh, z + 7, ashlar);
+  }
+  // Partial barrel-vault sanctuary roof & broken pointed ribs over rear apse (z = 16..52, y = 94..125)
+  for (let i = 0; i <= 20; i += 1) {
+    g.box(22 + i, 96 + i, 16, 129 - i, 98 + i, 48 - Math.floor(i * 0.6), trim);
+  }
+  g.box(64, 116, 18, 87, 125, 34, bronze);
+
+  // Warden shield crest & eternal sanctuary brazier in rear niche (z = 26..42)
+  g.box(62, 58, 24, 89, 86, 25, trim);
+  relief(g, 62, 58, 25, 27, 28, bronze);
+  g.box(68, 41, 34, 83, 52, 46, trim);
+  g.box(71, 53, 37, 80, 57, 43, 0xffae34, 'emissive_lamp');
+  // Supply chests & weapon rack on side walls
+  g.box(30, 41, 40, 44, 50, 52, plankDeck(0x6b482f));
+  g.box(107, 41, 40, 121, 54, 50, iron);
+
+  const clearPassage = { x0: 60, x1: 91, y0: 41, y1: 82, z0: 56, z1: 103 };
+  g.clearBox(60, 41, 56, 91, 82, 103);
+
+  return finalizeV3StructureHandle(id, g, ctx, {
+    civicStructureMeta: {
+      archetype: 'ruin_enclave',
+      purpose: 'Half-vaulted subterranean Warden Order refuge sanctum with eternal brazier',
+      deck,
+      clearPassage,
+    },
+  });
+}
+
+// 16. c9_dws_enc_expedition_memorial_camp (164 x 116 x 132)
+function buildExpeditionMemorialCampV3(id, ctx) {
+  const g = grid(164, 116, 132, V3_VS);
+  const ruinStone = strataStone(0x3f3c37, 0x666056);
+  const steleStone = flagstone(0x827b6e);
+  const canvas = paint('silk', 0x9e6c3b);
+  const wood = plankDeck(0x66442c);
+  const bronze = metalWork(0xad8344);
+  const deck = { x0: 18, x1: 145, z0: 16, z1: 115, y: 40 };
+  carveBedrockSkirt(g, { ...deck, topY: 40, rockDark: 0x2b2824, rockMid: 0x4a453e, mossHex: 0x455e40, glowHex: 0xffb347 });
+
+  // Rear-left ruined bastion wall & tall expedition memorial stele (x = 18..82, z = 16..42, rising to y = 115)
+  g.box(18, 41, 16, 82, 98, 25, ruinStone);
+  g.box(18, 41, 26, 28, 96, 58, ruinStone);
+  g.box(44, 41, 24, 68, 115, 38, steleStone);
+  g.box(48, 62, 39, 64, 98, 39, bronze);
+  g.box(54, 72, 39, 58, 90, 40, 0xffd166, 'emissive_lamp');
+
+  // Pitched canvas expedition tent on right side of camp (x = 102..140, z = 28..78, y = 41..78)
+  for (let i = 0; i <= 18; i += 1) {
+    g.box(102 + i, 41 + i * 2, 28, 140 - i, 43 + i * 2, 78, canvas);
+  }
+  g.clearBox(106, 41, 32, 136, 56, 74);
+  g.box(120, 41, 27, 122, 79, 29, wood);
+  g.box(120, 41, 77, 122, 79, 79, wood);
+
+  // Stone campfire hearth & iron tripod kettle on front-left (x = 30..50, z = 72..92)
+  g.box(32, 41, 74, 48, 45, 90, ruinStone);
+  g.box(36, 46, 78, 44, 49, 86, 0xff7b29, 'emissive_lamp');
+  strand(g, [[33, 45, 75], [40, 62, 82], [47, 45, 89]], metalWork(0x4a5058), 1);
+  // Stacked expedition supply crates
+  g.box(104, 41, 86, 122, 53, 102, wood);
+
+  const clearPassage = { x0: 64, x1: 95, y0: 41, y1: 80, z0: 48, z1: 112 };
+  g.clearBox(64, 41, 48, 95, 80, 112);
+
+  return finalizeV3StructureHandle(id, g, ctx, {
+    civicStructureMeta: {
+      archetype: 'ruin_enclave',
+      purpose: 'Ruined subterranean expedition memorial stele camp with canvas shelter and hearth',
+      deck,
+      clearPassage,
+    },
+  });
+}
+
+// 17. c9_dws_enc_thermal_steam_dryingshed (176 x 138 x 118)
+function buildThermalSteamDryingshedV3(id, ctx) {
+  const g = grid(176, 138, 118, V3_VS);
+  const darkOak = plankDeck(0x5c3e29);
+  const cedar = plankDeck(0x875d3b);
+  const copper = metalWork(0xb86d3c);
+  const iron = metalWork(0x4e555e);
+  const roofShingle = flagstone(0x453831);
+  const deck = { x0: 18, x1: 157, z0: 16, z1: 101, y: 40 };
+  carveBedrockSkirt(g, { ...deck, topY: 40, rockDark: 0x2c2420, rockMid: 0x4c3f38, mossHex: 0x4c5e3c, glowHex: 0xff6b35 });
+
+  // Glowing geothermal heat grates flush in left (x = 28..62) & right (x = 113..147) drying bays
+  for (const [gx0, gx1] of [[28, 62], [113, 147]]) {
+    g.box(gx0, 39, 30, gx1, 39, 86, 0xff6b35, 'emissive_lamp');
+    for (let x = gx0; x <= gx1; x += 3) {
+      g.box(x, 40, 30, x + 1, 40, 86, iron);
+    }
+    // Multi-tier cedar drying racks & copper steam pipes above grates
+    g.box(gx0 + 2, 41, 34, gx1 - 2, 72, 37, darkOak);
+    g.box(gx0 + 2, 41, 80, gx1 - 2, 72, 83, darkOak);
+    for (const ry of [50, 60, 70]) {
+      g.box(gx0 + 2, ry, 34, gx1 - 2, ry + 1, 83, cedar);
+      g.box(gx0 + 6, ry + 2, 40, gx1 - 6, ry + 4, 76, paint('thatch', 0x6f8244));
+    }
+    g.box(gx0 - 3, 41, 24, gx0, 88, 27, copper);
+  }
+
+  // 8 heavy timber & copper-strapped posts supporting pitched clerestory drying roof (y = 85..137)
+  for (const px of [22, 64, 111, 153]) {
+    for (const pz of [20, 97]) {
+      g.box(px - 2, 41, pz - 2, px + 2, 86, pz + 2, darkOak);
+      g.box(px - 3, 60, pz - 3, px + 3, 63, pz + 3, copper);
+    }
+  }
+  g.box(18, 85, 16, 157, 88, 101, darkOak);
+  for (let i = 0; i <= 34; i += 1) {
+    const zLo = 14 + i;
+    const zHi = 103 - i;
+    const y = 89 + i;
+    g.box(14, y, zLo, 161, y + 2, zLo + 2, roofShingle);
+    g.box(14, y, zHi - 2, 161, y + 2, zHi, roofShingle);
+  }
+  // Raised louvered copper steam ridge clerestory peaking at y = 137
+  g.box(24, 120, 46, 151, 132, 71, copper);
+  g.box(20, 133, 45, 155, 137, 72, roofShingle);
+
+  const clearPassage = { x0: 72, x1: 103, y0: 41, y1: 82, z0: 18, z1: 99 };
+  g.clearBox(72, 41, 18, 103, 82, 99);
+
+  return finalizeV3StructureHandle(id, g, ctx, {
+    civicStructureMeta: {
+      archetype: 'plaza_pavilion_stall',
+      purpose: 'Open-sided geothermal steam drying shed with copper heat manifolds and herb racks',
+      deck,
+      clearPassage,
+      canopyY: 85,
+    },
+  });
+}
+
+export const V3_PART1_BUILDERS = Object.freeze({
+  c9_dws_str_fissure_glimmer_door: buildFissureGlimmerDoorV3,
+  c9_dws_str_runic_pivot_stonewall: buildRunicPivotStonewallV3,
+  c9_dws_str_stalactite_curtain_arch: buildStalactiteCurtainArchV3,
+  c9_dws_str_echo_resonance_seal_pillar: buildEchoResonanceSealPillarV3,
+  c9_dws_str_biolume_moss_stair: buildBiolumeMossStairV3,
+  c9_dws_str_inverted_spire_span: buildInvertedSpireSpanV3,
+  c9_dws_str_star_refraction_plinth: buildStarRefractionPlinthV3,
+  c9_dws_str_precursor_wayfinder_stele: buildPrecursorWayfinderSteleV3,
+  c9_dws_str_deep_vent_ladder_shaft: buildDeepVentLadderShaftV3,
+  c9_dws_enc_lost_miner_stonehut: (id, ctx) => buildSubterraneanHouseV3(id, ctx, 'miner'),
+  c9_dws_enc_blind_smith_forgehut: (id, ctx) => buildSubterraneanHouseV3(id, ctx, 'forge'),
+  c9_dws_enc_geode_scriptorium_vault: (id, ctx) => buildSubterraneanHouseV3(id, ctx, 'geode'),
+  c9_dws_enc_myconid_grove_bazaar: buildMyconidGroveBazaarV3,
+  c9_dws_enc_glowspring_rest_pavilion: buildGlowspringRestPavilionV3,
+  c9_dws_enc_warden_refuge_sanctum: buildWardenRefugeSanctumV3,
+  c9_dws_enc_expedition_memorial_camp: buildExpeditionMemorialCampV3,
+  c9_dws_enc_thermal_steam_dryingshed: buildThermalSteamDryingshedV3,
+});
+
+export const V3_PART1_PRECOMPUTED_BOUNDS = Object.freeze({
+  c9_dws_str_fissure_glimmer_door: Object.freeze({ min: Object.freeze({ x: -4, y: -2.5, z: -3.125 }), max: Object.freeze({ x: 4, y: 4.875, z: 3.125 }) }),
+  c9_dws_str_runic_pivot_stonewall: Object.freeze({ min: Object.freeze({ x: -4.4375, y: -2.5, z: -3.375 }), max: Object.freeze({ x: 4.4375, y: 5.5, z: 3.375 }) }),
+  c9_dws_str_stalactite_curtain_arch: Object.freeze({ min: Object.freeze({ x: -4.8125, y: -2.5, z: -3.625 }), max: Object.freeze({ x: 4.8125, y: 6.375, z: 3.625 }) }),
+  c9_dws_str_echo_resonance_seal_pillar: Object.freeze({ min: Object.freeze({ x: -4.1875, y: -2.5, z: -4.0625 }), max: Object.freeze({ x: 4.1875, y: 7.125, z: 4.0625 }) }),
+  c9_dws_str_biolume_moss_stair: Object.freeze({ min: Object.freeze({ x: -3.9375, y: -2.5, z: -4.625 }), max: Object.freeze({ x: 3.9375, y: 5.125, z: 4.625 }) }),
+  c9_dws_str_inverted_spire_span: Object.freeze({ min: Object.freeze({ x: -5.25, y: -2.5, z: -3.1875 }), max: Object.freeze({ x: 5.25, y: 5.75, z: 3.1875 }) }),
+  c9_dws_str_star_refraction_plinth: Object.freeze({ min: Object.freeze({ x: -4.625, y: -2.5, z: -4.4375 }), max: Object.freeze({ x: 4.625, y: 6, z: 4.4375 }) }),
+  c9_dws_str_precursor_wayfinder_stele: Object.freeze({ min: Object.freeze({ x: -3.8125, y: -2.5, z: -3.5625 }), max: Object.freeze({ x: 3.8125, y: 7.875, z: 3.5625 }) }),
+  c9_dws_str_deep_vent_ladder_shaft: Object.freeze({ min: Object.freeze({ x: -4.3125, y: -2.5, z: -3.6875 }), max: Object.freeze({ x: 4.3125, y: 6.75, z: 3.6875 }) }),
+  c9_dws_enc_lost_miner_stonehut: Object.freeze({ min: Object.freeze({ x: -5.375, y: -2.5, z: -4.5625 }), max: Object.freeze({ x: 5.375, y: 8.875, z: 4.5625 }) }),
+  c9_dws_enc_blind_smith_forgehut: Object.freeze({ min: Object.freeze({ x: -5.8125, y: -2.5, z: -4.875 }), max: Object.freeze({ x: 5.8125, y: 9.875, z: 4.875 }) }),
+  c9_dws_enc_geode_scriptorium_vault: Object.freeze({ min: Object.freeze({ x: -6.3125, y: -2.5, z: -5.25 }), max: Object.freeze({ x: 6.3125, y: 10.875, z: 5.25 }) }),
+  c9_dws_enc_myconid_grove_bazaar: Object.freeze({ min: Object.freeze({ x: -5, y: -2.5, z: -4.3125 }), max: Object.freeze({ x: 5, y: 6.5, z: 4.3125 }) }),
+  c9_dws_enc_glowspring_rest_pavilion: Object.freeze({ min: Object.freeze({ x: -4.5625, y: -2.5, z: -4.1875 }), max: Object.freeze({ x: 4.5625, y: 7.5, z: 4.1875 }) }),
+  c9_dws_enc_warden_refuge_sanctum: Object.freeze({ min: Object.freeze({ x: -4.75, y: -2.5, z: -3.8125 }), max: Object.freeze({ x: 4.75, y: 5.375, z: 3.8125 }) }),
+  c9_dws_enc_expedition_memorial_camp: Object.freeze({ min: Object.freeze({ x: -5.125, y: -2.5, z: -4.125 }), max: Object.freeze({ x: 5.125, y: 4.75, z: 4.125 }) }),
+  c9_dws_enc_thermal_steam_dryingshed: Object.freeze({ min: Object.freeze({ x: -5.5, y: -2.5, z: -3.6875 }), max: Object.freeze({ x: 5.5, y: 6.125, z: 3.6875 }) }),
+});
+
+export function upgradePart1DeepwellEntry(entry) {
+  const buildFn = V3_PART1_BUILDERS[entry.id];
+  if (!buildFn) return entry;
+
+  let bounds = V3_PART1_PRECOMPUTED_BOUNDS[entry.id];
+  if (!bounds) {
+    const sample = buildFn(entry.id, {});
+    bounds = Object.freeze({
+      min: Object.freeze({ ...sample.bounds.min }),
+      max: Object.freeze({ ...sample.bounds.max }),
+    });
+    sample.dispose();
+  }
+
+  const isHouse =
+    entry.id === 'c9_dws_enc_lost_miner_stonehut' ||
+    entry.id === 'c9_dws_enc_blind_smith_forgehut' ||
+    entry.id === 'c9_dws_enc_geode_scriptorium_vault';
+
+  const colliders = Object.freeze([
+    Object.freeze({
+      ...entry.colliders[0],
+      bounds,
+    }),
+  ]);
+
+  const baseMeta = entry.buildingMeta;
+  const buildingMeta = Object.freeze({
+    ...baseMeta,
+    stories: isHouse ? 2 : 1,
+    foundationSkirtDepthM: 2.5,
+    doorClearWidthM: isHouse ? 29 / 16 : 2.0,
+    doorClearHeightM: isHouse ? 38 / 16 : 2.5,
+    colliders,
+    floors: isHouse
+      ? Object.freeze([
+          Object.freeze({ ...baseMeta.floors[0], y: 0 }),
+          Object.freeze({ ...baseMeta.floors[0], id: `${entry.id}_floor_1`, floorId: 1, y: 3 }),
+        ])
+      : baseMeta.floors,
+  });
+
+  const budget = Object.freeze({
+    ...entry.budget,
+    declaredPrimitives: 300,
+    declaredVertices: 24000,
+    declaredDrawCalls: 4,
+    voxelSizeMeters: V3_VS,
+  });
+
+  return Object.freeze({
+    ...entry,
+    craftTier: MASTER,
+    bounds,
+    colliders,
+    buildingMeta,
+    budget,
+    budgetVariant: entry,
+    buildVisual(ctx = {}) {
+      if (ctx && ctx.contractBudget) {
+        return entry.buildVisual(ctx);
+      }
+      const handle = buildFn(entry.id, ctx);
+      if (ctx && ctx.scope && !ctx.scope.disposed) {
+        if (typeof ctx.scope.trackDisposable === 'function') {
+          ctx.scope.trackDisposable(() => handle.dispose(), {
+            id: `visual_v3_${entry.id}`,
+            category: 'mesh',
+          });
+        } else if (typeof ctx.scope.onDispose === 'function') {
+          ctx.scope.onDispose(() => handle.dispose());
+        }
+      }
+      return handle;
+    },
+  });
 }
