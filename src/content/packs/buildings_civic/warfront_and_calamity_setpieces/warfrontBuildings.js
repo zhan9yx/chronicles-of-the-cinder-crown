@@ -19,6 +19,7 @@ import {
   ArchitecturalMassingAndDecayBase,
   PROSPERITY_STATES,
 } from '../../../../registry/PolymorphicBaseClasses.js';
+import { upgradeWarfrontPart1Entry } from './mastercraftPart1.js';
 import {
   BUILDING_SHARED_MATERIALS,
   MAT_GLOW,
@@ -1215,5 +1216,5 @@ const BUILDING_SPECS = Object.freeze([
 ]);
 
 export const WARFRONT_BUILDING_ENTRIES = Object.freeze(
-  BUILDING_SPECS.map((spec) => createWarfrontBuildingDescriptor(spec))
+  BUILDING_SPECS.map((spec) => upgradeWarfrontPart1Entry(createWarfrontBuildingDescriptor(spec)))
 );

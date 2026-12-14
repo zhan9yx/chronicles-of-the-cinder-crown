@@ -1,9 +1,10 @@
 /**
  * @file src/content/packs/buildings_civic/warfront_and_calamity_setpieces/index.js
- * Wave 8 Round C8 Agent 7: pack_c8_warfront_and_calamity_setpieces
+ * Wave 8 Round C8 Agent 7 / Session 2 Voxel V3 Wave 01 (Carbon-06):
+ * pack_c8_warfront_and_calamity_setpieces
  *
  * 24 world-event frontline, calamity-tide, and postwar-rebuilding micro-voxel setpieces
- * (10 ten-layer 4-facade relief buildings + 14 grounded setpiece props/relics/vessels/wonders)
+ * (10 civic/warfront/relief structures + 14 grounded setpiece props/relics/vessels/wonders)
  * designed so slow-life players are never forced into combat while distant warfront logistics,
  * cyclical calamity warnings, and civilian mutual-aid reconstruction are tangibly visible.
  *
@@ -66,7 +67,7 @@ export const pack = Object.freeze({
     const instances = WARFRONT_ALL_ENTRIES.map((entry) => {
       const instance = entry.createInstance();
       const visual = entry.buildVisual({ scope: resourceScope, variantSeed: 808 });
-      const vertexCount = visual.object3D.userData.voxelStats.vertexCount;
+      const vertexCount = (visual.object3D.userData.voxelStats || visual.stats).vertexCount;
       visual.dispose();
       return Object.freeze({
         id: entry.id,
