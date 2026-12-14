@@ -2617,7 +2617,31 @@ export const ISEKAI_LEGENDARY_EQUIPMENT_SETS_4 = Object.freeze({
   })
 });
 
-export const LEGENDARY_EQUIPMENT_SETS_16 = Object.freeze({
+function _enrichSetPiecesWithCanonicalIds(rawSets) {
+  const enriched = {};
+  for (const [setId, setDef] of Object.entries(rawSets || {})) {
+    if (!setDef || typeof setDef !== 'object') continue;
+    const pieces = Array.isArray(setDef.pieces)
+      ? Object.freeze(
+          setDef.pieces.map((piece) =>
+            Object.freeze({
+              ...piece,
+              id: piece.id || `${setId}_${piece.slot}`,
+              setId,
+            })
+          )
+        )
+      : setDef.pieces;
+    enriched[setId] = Object.freeze({
+      ...setDef,
+      id: setDef.id || setId,
+      pieces,
+    });
+  }
+  return Object.freeze(enriched);
+}
+
+export const LEGENDARY_EQUIPMENT_SETS_16 = _enrichSetPiecesWithCanonicalIds({
   ...FACTION_LEGENDARY_EQUIPMENT_SETS_12,
   ...ISEKAI_LEGENDARY_EQUIPMENT_SETS_4
 });

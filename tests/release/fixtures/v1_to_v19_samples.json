@@ -1,0 +1,721 @@
+{
+  "schemaVersion": 1,
+  "description": "Historical V1-V19 legacy campaign save samples, legitimate zero/empty edge cases, V19 dual-key conflict pairs, and corrupted/future read-only rejection samples for WP-05-09.",
+  "positiveSamples": [
+    {
+      "sampleId": "v1_early_prototype",
+      "labelZh": "V1 早期原型扁平存档（含旧背景 hunter 与数值好感度残留）",
+      "sourceVersion": 1,
+      "expected": {
+        "goldGp": 45,
+        "inventoryCount": 2,
+        "originId": "origin_border_hunter",
+        "raceId": "human",
+        "classId": "ranger",
+        "level": 1,
+        "seed": "CINDER-1001-GORGE",
+        "heroHp": 11,
+        "forbiddenAffinityScrubbed": true
+      },
+      "payload": {
+        "version": 1,
+        "slotId": "slot_1",
+        "savedAtIso": "2026-02-10T08:00:00.000Z",
+        "seed": "CINDER-1001-GORGE",
+        "dayCount": 1,
+        "playTimeSeconds": 640,
+        "gold": 45,
+        "inventory": [
+          "shortbow",
+          "dried_meat"
+        ],
+        "hero": {
+          "id": "hero_v1",
+          "name": "艾林",
+          "raceId": "human",
+          "classId": "ranger",
+          "background": "hunter",
+          "level": 1,
+          "hp": 11,
+          "maxHp": 12,
+          "abilities": {
+            "STR": 12,
+            "DEX": 16,
+            "CON": 14,
+            "INT": 10,
+            "WIS": 14,
+            "CHA": 8
+          },
+          "position": {
+            "x": 12.5,
+            "y": 0,
+            "z": -8.25
+          }
+        },
+        "npcRelations": {
+          "garrick": {
+            "demeanorTag": "friendly_neighbor",
+            "affinityScore": 88
+          }
+        }
+      }
+    },
+    {
+      "sampleId": "v4_early_guild_era",
+      "labelZh": "V4 早期公会委托与秘银矿石存档",
+      "sourceVersion": 4,
+      "expected": {
+        "goldGp": 130,
+        "inventoryCount": 3,
+        "originId": "origin_smith_apprentice",
+        "raceId": "dwarf",
+        "classId": "fighter",
+        "level": 2,
+        "seed": "CINDER-1044-VALE",
+        "heroHp": 21
+      },
+      "payload": {
+        "version": 4,
+        "slotId": "slot_2",
+        "savedAtIso": "2026-03-18T14:20:00.000Z",
+        "worldSeed": "CINDER-1044-VALE",
+        "dayCount": 3,
+        "playTimeSeconds": 3900,
+        "gold": 130,
+        "mithrilOre": 5,
+        "completedQuests": [
+          "q_mill_wolves"
+        ],
+        "inventory": [
+          {
+            "id": "warhammer_iron",
+            "quantity": 1
+          },
+          {
+            "id": "healing_draught",
+            "quantity": 2
+          },
+          {
+            "id": "torch_bundle",
+            "quantity": 1
+          }
+        ],
+        "hero": {
+          "id": "hero_v4",
+          "name": "索林",
+          "raceId": "dwarf",
+          "classId": "fighter",
+          "originId": "origin_smith_apprentice",
+          "level": 2,
+          "hp": 21,
+          "maxHp": 22,
+          "abilities": {
+            "STR": 16,
+            "DEX": 12,
+            "CON": 16,
+            "INT": 10,
+            "WIS": 12,
+            "CHA": 8
+          },
+          "position": {
+            "x": -24,
+            "y": 1.5,
+            "z": 18
+          }
+        }
+      }
+    },
+    {
+      "sampleId": "v7_classic_slot_save_with_unknown_ext",
+      "labelZh": "V7 经典槽位存档（含未知自定义扩展字段保真测试）",
+      "sourceVersion": 7,
+      "expected": {
+        "goldGp": 275,
+        "inventoryCount": 2,
+        "originId": "origin_fallen_scholar",
+        "raceId": "elf",
+        "classId": "wizard",
+        "level": 4,
+        "seed": "CINDER-7007-SPIRE",
+        "heroHp": 24,
+        "preservedExtensionKey": "customModChronicleBanner"
+      },
+      "payload": {
+        "version": 7,
+        "slotId": "cinder_crown_v7_save_slot_1",
+        "savedAtIso": "2026-05-01T19:45:00.000Z",
+        "worldSeed": "CINDER-7007-SPIRE",
+        "dayCount": 6,
+        "playTimeSeconds": 8200,
+        "gold": 275,
+        "customModChronicleBanner": {
+          "crestId": "silver_owl",
+          "chapterNoteZh": "古塔星象残卷"
+        },
+        "inventory": [
+          {
+            "id": "oak_quarterstaff",
+            "quantity": 1
+          },
+          {
+            "id": "ink_and_vellum",
+            "quantity": 4
+          }
+        ],
+        "hero": {
+          "id": "hero_v7",
+          "name": "莱拉",
+          "raceId": "elf",
+          "classId": "wizard",
+          "originId": "origin_fallen_scholar",
+          "level": 4,
+          "hp": 24,
+          "maxHp": 26,
+          "abilities": {
+            "STR": 8,
+            "DEX": 15,
+            "CON": 13,
+            "INT": 17,
+            "WIS": 13,
+            "CHA": 10
+          },
+          "position": {
+            "x": 64,
+            "y": 4.2,
+            "z": -31
+          }
+        }
+      }
+    },
+    {
+      "sampleId": "v10_runeforge_and_trade",
+      "labelZh": "V10 符文锻造与十二区域动态商贸存档",
+      "sourceVersion": 10,
+      "expected": {
+        "goldGp": 512,
+        "inventoryCount": 2,
+        "originId": "origin_caravan_clerk",
+        "raceId": "human",
+        "classId": "bard",
+        "level": 5,
+        "seed": "CINDER-1010-COAST",
+        "heroHp": 33
+      },
+      "payload": {
+        "schemaVersion": 10,
+        "slotId": "slot_3",
+        "savedAtIso": "2026-06-12T11:10:00.000Z",
+        "worldSeed": "CINDER-1010-COAST",
+        "dayCount": 9,
+        "playTimeSeconds": 11500,
+        "gold": 512,
+        "affixItems": [
+          {
+            "uid": "affix_lute_1",
+            "baseId": "ashwood_lute",
+            "rarity": "rare"
+          }
+        ],
+        "tradeState": {
+          "caravanReputationTier": 2,
+          "activeRouteId": "gorge_to_whitegull"
+        },
+        "inventory": [
+          {
+            "id": "ashwood_lute",
+            "quantity": 1
+          },
+          {
+            "id": "spice_crate_ voucher",
+            "quantity": 2
+          }
+        ],
+        "hero": {
+          "id": "hero_v10",
+          "name": "陆潮生",
+          "raceId": "human",
+          "classId": "bard",
+          "originId": "origin_caravan_clerk",
+          "level": 5,
+          "hp": 33,
+          "maxHp": 38,
+          "abilities": {
+            "STR": 10,
+            "DEX": 15,
+            "CON": 13,
+            "INT": 12,
+            "WIS": 11,
+            "CHA": 17
+          },
+          "position": {
+            "x": 108,
+            "y": 0.5,
+            "z": 42
+          }
+        }
+      }
+    },
+    {
+      "sampleId": "v13_smithing_and_codex",
+      "labelZh": "V13 百兵锻造与空副手装备槽保真存档",
+      "sourceVersion": 13,
+      "expected": {
+        "goldGp": 198,
+        "inventoryCount": 1,
+        "originId": "origin_smith_apprentice",
+        "raceId": "human",
+        "classId": "paladin",
+        "level": 5,
+        "seed": "CINDER-1313-FORGE",
+        "heroHp": 44
+      },
+      "payload": {
+        "schemaVersion": 13,
+        "slotId": "slot_4",
+        "savedAtIso": "2026-07-20T16:30:00.000Z",
+        "worldSeed": "CINDER-1313-FORGE",
+        "dayCount": 11,
+        "playTimeSeconds": 13200,
+        "gold": 198,
+        "craftingMaterials": {
+          "iron_ingot": 8,
+          "charcoal_briquette": 12
+        },
+        "equipped": {
+          "mainHand": "longsword_ash",
+          "offHand": null
+        },
+        "inventory": [
+          {
+            "id": "longsword_ash",
+            "quantity": 1
+          }
+        ],
+        "hero": {
+          "id": "hero_v13",
+          "name": "凯兰",
+          "raceId": "human",
+          "classId": "paladin",
+          "originId": "origin_smith_apprentice",
+          "level": 5,
+          "hp": 44,
+          "maxHp": 44,
+          "equipped": {
+            "mainHand": "longsword_ash",
+            "offHand": null
+          },
+          "abilities": {
+            "STR": 16,
+            "DEX": 10,
+            "CON": 15,
+            "INT": 10,
+            "WIS": 12,
+            "CHA": 15
+          },
+          "position": {
+            "x": -8,
+            "y": 0,
+            "z": 15
+          }
+        }
+      }
+    },
+    {
+      "sampleId": "v16_labyrinth_and_homestead",
+      "labelZh": "V16 地下六层迷宫、河湾农庄与随行伙伴宠物存档",
+      "sourceVersion": 16,
+      "expected": {
+        "goldGp": 340,
+        "inventoryCount": 2,
+        "originId": "origin_wandering_herbalist",
+        "raceId": "halfling",
+        "classId": "druid",
+        "level": 6,
+        "seed": "CINDER-1616-GLADE",
+        "heroHp": 41
+      },
+      "payload": {
+        "schemaVersion": 16,
+        "slotId": "slot_5",
+        "savedAtIso": "2026-08-29T21:05:00.000Z",
+        "worldSeed": "CINDER-1616-GLADE",
+        "dayCount": 18,
+        "playTimeSeconds": 19800,
+        "gold": 340,
+        "labyrinthState": {
+          "deepestFloor": 4,
+          "unlockedSafeHouses": [
+            1,
+            2,
+            3
+          ]
+        },
+        "homesteadState": {
+          "plantedPlots": 6,
+          "pastureAnimals": 3
+        },
+        "companionPetsState": {
+          "activePetId": "pet_cinder_hound",
+          "petMoodTag": "vigilant"
+        },
+        "inventory": [
+          {
+            "id": "herbalist_sickle",
+            "quantity": 1
+          },
+          {
+            "id": "sunleaf_poultice",
+            "quantity": 5
+          }
+        ],
+        "hero": {
+          "id": "hero_v16",
+          "name": "玛露",
+          "raceId": "halfling",
+          "classId": "druid",
+          "originId": "origin_wandering_herbalist",
+          "level": 6,
+          "hp": 41,
+          "maxHp": 45,
+          "abilities": {
+            "STR": 9,
+            "DEX": 15,
+            "CON": 14,
+            "INT": 12,
+            "WIS": 17,
+            "CHA": 11
+          },
+          "position": {
+            "x": 32,
+            "y": -128,
+            "z": -19
+          }
+        }
+      }
+    },
+    {
+      "sampleId": "v18_weather_and_factions",
+      "labelZh": "V18 十二天象、四国巡逻与世界因果旗标存档",
+      "sourceVersion": 18,
+      "expected": {
+        "goldGp": 610,
+        "inventoryCount": 2,
+        "originId": "origin_woodland_scout",
+        "raceId": "elf",
+        "classId": "ranger",
+        "level": 7,
+        "seed": "CINDER-1818-CROWN",
+        "heroHp": 52
+      },
+      "payload": {
+        "schemaVersion": 18,
+        "slotId": "slot_6",
+        "savedAtIso": "2026-10-04T09:15:00.000Z",
+        "worldSeed": "CINDER-1818-CROWN",
+        "dayCount": 24,
+        "playTimeSeconds": 28600,
+        "gold": 610,
+        "defeatedEnemyIds": [
+          "boss_mill_warden_construct"
+        ],
+        "lootedChestIds": [
+          "chest_gorge_waterfall_01"
+        ],
+        "worldFlags": {
+          "bridge_repaired": true,
+          "watchtower_beacon_lit": true
+        },
+        "inventory": [
+          {
+            "id": "yew_longbow",
+            "quantity": 1
+          },
+          {
+            "id": "quiver_bodkin_arrows",
+            "quantity": 20
+          }
+        ],
+        "hero": {
+          "id": "hero_v18",
+          "name": "林松弦",
+          "raceId": "elf",
+          "classId": "ranger",
+          "originId": "origin_woodland_scout",
+          "level": 7,
+          "hp": 52,
+          "maxHp": 58,
+          "abilities": {
+            "STR": 12,
+            "DEX": 17,
+            "CON": 14,
+            "INT": 11,
+            "WIS": 15,
+            "CHA": 10
+          },
+          "position": {
+            "x": -115,
+            "y": 14.5,
+            "z": 88
+          }
+        }
+      }
+    },
+    {
+      "sampleId": "v19_full_eight_domains",
+      "labelZh": "V19 四大分裂域（捏脸/衣橱/航海八岛船型映射/租铺雇员）全量存档",
+      "sourceVersion": 19,
+      "expected": {
+        "goldGp": 890,
+        "inventoryCount": 2,
+        "originId": "origin_south_sea_sailor",
+        "raceId": "human",
+        "classId": "rogue",
+        "level": 8,
+        "seed": "CINDER-1919-HAVEN",
+        "heroHp": 59,
+        "mappedIslandId": "island_03_sunken_golden_galleon_reef",
+        "mappedVesselId": "lateen_merchant_cutter",
+        "forbiddenAffinityScrubbed": true
+      },
+      "payload": {
+        "schemaVersion": 19,
+        "slotId": "slot_7",
+        "savedAtIso": "2026-11-28T22:40:00.000Z",
+        "worldSeed": "CINDER-1919-HAVEN",
+        "dayCount": 33,
+        "playTimeSeconds": 41200,
+        "gold": 890,
+        "inventory": [
+          {
+            "id": "cutlass_whitegull",
+            "quantity": 1
+          },
+          {
+            "id": "brass_sextant",
+            "quantity": 1
+          }
+        ],
+        "hero": {
+          "id": "hero_v19",
+          "name": "沈青梭",
+          "raceId": "human",
+          "classId": "rogue",
+          "originId": "origin_south_sea_sailor",
+          "level": 8,
+          "hp": 59,
+          "maxHp": 59,
+          "abilities": {
+            "STR": 11,
+            "DEX": 17,
+            "CON": 14,
+            "INT": 13,
+            "WIS": 12,
+            "CHA": 14
+          },
+          "position": {
+            "x": 210,
+            "y": 1.2,
+            "z": -140
+          }
+        },
+        "v19AppearanceSpec": {
+          "raceId": "human",
+          "originId": "origin_south_sea_sailor",
+          "bodyBuild": "sturdy",
+          "heightScale": 1.05
+        },
+        "v19WardrobeState": {
+          "equippedSlots": {
+            "upper_outfit": "upper_common_patchwork_hemp_smock"
+          }
+        },
+        "maritimeSeafaringState": {
+          "navigationStatus": "anchored_off_island",
+          "activeVesselUid": "vessel_cutter_01",
+          "ownedOrCharteredVessels": [
+            {
+              "vesselUid": "vessel_skiff_01",
+              "vesselClassId": "wooden_skiff"
+            },
+            {
+              "vesselUid": "vessel_cutter_01",
+              "vesselClassId": "lateen_cutter"
+            }
+          ],
+          "discoveredOffshoreIslandIds": [
+            "island_01_whitegull_lighthouse_key",
+            "island_04_sunken_galleon_shoal"
+          ]
+        },
+        "v19LeasedPremisesState": {
+          "activeLeases": [
+            {
+              "premisesId": "shop_whitegull_spice_stall_01",
+              "premisesType": "shop",
+              "hiredSpecialists": [
+                "role_appraiser"
+              ]
+            }
+          ]
+        },
+        "hiddenNpcAffinityCipherBlob": {
+          "cipherVersion": 1,
+          "opaqueDigest": "9f8e7d6c5b4a3210",
+          "rapportScore": 95
+        }
+      }
+    },
+    {
+      "sampleId": "v19_divergence_conflict_pair",
+      "labelZh": "V19 运行时与平台双键冲突自动备份存档",
+      "sourceVersion": 19,
+      "expected": {
+        "goldGp": 160,
+        "inventoryCount": 1,
+        "originId": "origin_border_hunter",
+        "raceId": "human",
+        "classId": "fighter",
+        "level": 3,
+        "seed": "CINDER-1920-EMBER",
+        "heroHp": 28,
+        "expectConflictRecorded": true
+      },
+      "payload": {
+        "schemaVersion": 19,
+        "slotId": "slot_8",
+        "savedAtIso": "2026-12-01T10:00:00.000Z",
+        "worldSeed": "CINDER-1920-EMBER",
+        "dayCount": 5,
+        "playTimeSeconds": 5100,
+        "gold": 160,
+        "inventory": [
+          {
+            "id": "iron_spear",
+            "quantity": 1
+          }
+        ],
+        "hero": {
+          "id": "hero_v19_conf",
+          "name": "达里安",
+          "raceId": "human",
+          "classId": "fighter",
+          "originId": "origin_border_hunter",
+          "level": 3,
+          "hp": 28,
+          "maxHp": 28,
+          "abilities": {
+            "STR": 16,
+            "DEX": 13,
+            "CON": 14,
+            "INT": 10,
+            "WIS": 12,
+            "CHA": 10
+          },
+          "position": {
+            "x": 4,
+            "y": 0,
+            "z": 6
+          }
+        },
+        "v19AppearanceSpec": {
+          "raceId": "human",
+          "originId": "origin_border_hunter",
+          "bodyBuild": "slender",
+          "heightScale": 0.94
+        },
+        "characterFaceMorphAndOrigin": {
+          "raceId": "human",
+          "originId": "origin_border_hunter",
+          "bodyBuild": "sturdy",
+          "heightScale": 1.11
+        }
+      }
+    },
+    {
+      "sampleId": "v19_legitimate_zero_and_empty_state",
+      "labelZh": "V19 合法 0 金币、空背包 [] 与 0 HP 濒死角色保真（严禁回退默认 180 金币或 1 HP）",
+      "sourceVersion": 19,
+      "expected": {
+        "goldGp": 0,
+        "inventoryCount": 0,
+        "originId": "origin_street_urchin",
+        "raceId": "tiefling",
+        "classId": "rogue",
+        "level": 1,
+        "seed": "CINDER-0000-ZERO",
+        "heroHp": 0
+      },
+      "payload": {
+        "schemaVersion": 19,
+        "slotId": "slot_zero",
+        "savedAtIso": "2026-12-05T03:30:00.000Z",
+        "worldSeed": "CINDER-0000-ZERO",
+        "dayCount": 1,
+        "playTimeSeconds": 120,
+        "gold": 0,
+        "mithrilOre": 0,
+        "inventory": [],
+        "equipped": {},
+        "hero": {
+          "id": "hero_zero",
+          "name": "灰雀",
+          "raceId": "tiefling",
+          "classId": "rogue",
+          "originId": "origin_street_urchin",
+          "level": 1,
+          "hp": 0,
+          "maxHp": 10,
+          "abilities": {
+            "STR": 8,
+            "DEX": 16,
+            "CON": 12,
+            "INT": 13,
+            "WIS": 10,
+            "CHA": 15
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        }
+      }
+    }
+  ],
+  "negativeSamples": [
+    {
+      "sampleId": "corrupted_truncated_json",
+      "labelZh": "断电截断损坏 JSON 字符串只读拒绝",
+      "expectedErrorCode": "CORRUPTED_JSON",
+      "rawJson": "{\"schemaVersion\":19,\"slotId\":\"slot_bad\",\"gold\":999,\"hero\":{\"name\":\"断章\""
+    },
+    {
+      "sampleId": "tampered_checksum_envelope",
+      "labelZh": "篡改金币未重签校验和信封只读拒绝",
+      "expectedErrorCode": "CHECKSUM_MISMATCH",
+      "tamperField": "character.goldGp",
+      "tamperedGoldGp": 999999
+    },
+    {
+      "sampleId": "future_schema_v99",
+      "labelZh": "未来不兼容存档版本 V99 只读拒绝（严禁降级覆盖）",
+      "expectedErrorCode": "FUTURE_SCHEMA_VERSION",
+      "payload": {
+        "schemaVersion": 99,
+        "slotId": "slot_future",
+        "worldSeed": "CINDER-9999-FUTURE",
+        "gold": 500
+      }
+    },
+    {
+      "sampleId": "unsupported_schema_v0",
+      "labelZh": "非法版本号 V0 只读拒绝",
+      "expectedErrorCode": "UNSUPPORTED_SAVE_VERSION",
+      "payload": {
+        "schemaVersion": 0,
+        "slotId": "slot_v0",
+        "gold": 10
+      }
+    }
+  ]
+}

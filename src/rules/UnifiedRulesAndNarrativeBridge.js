@@ -102,7 +102,8 @@ import {
   computePartySpatialCarryBonusKg,
   equipItemOnUnit,
   recomputeUnitEquipmentStats,
-  grantPartyXP
+  grantPartyXP,
+  registerUnifiedV19ReachableItemsCatalog
 } from './ProgressionLootAndMerchants.js';
 
 import {
@@ -301,6 +302,20 @@ import {
   collectAllV19UnifiedItemsCatalog,
   resolveCanonicalV19ItemId
 } from './ItemReachabilityGraphAuditor.js';
+
+import {
+  AuthoritativeQuestRewardBridge,
+  auditAllQuestGraphsAndRewardBindings,
+  resolveAuthoritativeCatalogItem
+} from '../quests/QuestGraphAuditAndBindings.js';
+
+import {
+  FactionStandingService
+} from '../factions/FactionStandingService.js';
+
+import {
+  runFullNarrativeAndDialogueVerification
+} from '../narrative/NarrativeChoiceVerifier.js';
 
 import {
   ALL_91_V19_WEAPON_BLUEPRINTS,
@@ -819,10 +834,18 @@ export function evaluateUnifiedCrossQuestEchoModifiers(
 
 function normalizeUnifiedItemRecord(id, raw) {
   if (!raw || typeof raw !== 'object') return null;
+  const rawSlotCandidate =
+    typeof raw.slot === 'string' && raw.slot.trim().length > 0
+      ? raw.slot.trim()
+      : typeof raw.equipSlot === 'string' && raw.equipSlot.trim().length > 0
+        ? raw.equipSlot.trim()
+        : (raw.category === 'consumable' ? 'consumable' : raw.category || 'material');
   const slot =
-    raw.slot ||
-    raw.equipSlot ||
-    (raw.category === 'consumable' ? 'consumable' : raw.category || 'material');
+    rawSlotCandidate === 'weapon' || rawSlotCandidate === 'dualHands'
+      ? 'mainHand'
+      : rawSlotCandidate === 'offhand'
+        ? 'offHand'
+        : String(rawSlotCandidate);
   return {
     ...raw,
     id: String(raw.id || id),
@@ -1225,6 +1248,9 @@ export function bootstrapAllRulesAndCatalogs(opts = {}) {
   // vessels/charters, critter materials, civic & subterranean wares) into ALL_ITEMS_CATALOG
   const v19UnifiedCatalog = collectAllV19UnifiedItemsCatalog();
   if (v19UnifiedCatalog?.itemsList && Array.isArray(v19UnifiedCatalog.itemsList)) {
+    if (typeof registerUnifiedV19ReachableItemsCatalog === 'function') {
+      registerUnifiedV19ReachableItemsCatalog(v19UnifiedCatalog.itemsList);
+    }
     for (const v19Item of v19UnifiedCatalog.itemsList) {
       if (!v19Item?.id) continue;
       if (!ALL_ITEMS_CATALOG[v19Item.id]) {
@@ -1233,7 +1259,7 @@ export function bootstrapAllRulesAndCatalogs(opts = {}) {
           ...rawRef,
           id: v19Item.id,
           name: v19Item.nameZh || rawRef.nameZh || rawRef.name || v19Item.id,
-          slot: rawRef.slot || rawRef.equipSlot || v19Item.domainCategory || 'material',
+          slot: (typeof rawRef.slot === 'string' && rawRef.slot) || rawRef.equipSlot || v19Item.domainCategory || 'material',
           category: v19Item.domainCategory || rawRef.category || 'material',
           rarity: v19Item.rarity || rawRef.rarity || 'uncommon',
           icon: rawRef.icon || 'icon_scroll',
@@ -1382,15 +1408,51 @@ export function bootstrapAllRulesAndCatalogs(opts = {}) {
  * against ALL_ITEMS_CATALOG to guarantee 0 unregistered ghost items.
  */
 export function auditAllNarrativeAndEventRewardItems() {
+  if (!_bootstrappedCache && !_isBootstrapping) {
+    bootstrapAllRulesAndCatalogs();
+  }
   const checkedRefs = [];
   const unregisteredGhostItems = [];
 
+  const singleRewardKeys = new Set([
+    'itemRewardId',
+    'rewardItemId',
+    'yieldsExhibitId',
+    'failItemRewardId',
+    'bonusItemId',
+    'trophyItemId',
+    'dropItemId',
+    'grantedItemId',
+    'heirloomRelicId',
+    'relicItemId',
+    'itemId'
+  ]);
+  const arrayRewardKeys = new Set([
+    'itemRewards',
+    'rewardItemIds',
+    'rewardItems',
+    'yieldsExhibitIds',
+    'items',
+    'lootItems',
+    'grantedItems',
+    'bonusItems'
+  ]);
+
   const recordRef = (sourceGroup, ownerId, itemId) => {
-    if (!itemId || typeof itemId !== 'string') return;
-    checkedRefs.push({ sourceGroup, ownerId, itemId });
-    const canonical = resolveCanonicalV19ItemId ? resolveCanonicalV19ItemId(itemId) : itemId;
-    if (!ALL_ITEMS_CATALOG[itemId] && !ALL_ITEMS_CATALOG[canonical]) {
-      unregisteredGhostItems.push({ sourceGroup, ownerId, itemId });
+    if (!itemId || typeof itemId !== 'string' || !itemId.trim()) return;
+    const cleanId = itemId.trim();
+    checkedRefs.push({ sourceGroup, ownerId, itemId: cleanId });
+    const canonical = resolveCanonicalV19ItemId ? resolveCanonicalV19ItemId(cleanId) : cleanId;
+    const inBridgeCatalog = Boolean(ALL_ITEMS_CATALOG[cleanId] || ALL_ITEMS_CATALOG[canonical]);
+    const inAuthoritativeCatalog = Boolean(resolveAuthoritativeCatalogItem(cleanId));
+    if (!inBridgeCatalog || !inAuthoritativeCatalog) {
+      unregisteredGhostItems.push({
+        sourceGroup,
+        ownerId,
+        itemId: cleanId,
+        inBridgeCatalog,
+        inAuthoritativeCatalog
+      });
     }
   };
 
@@ -1401,27 +1463,36 @@ export function auditAllNarrativeAndEventRewardItems() {
       return;
     }
     for (const [k, v] of Object.entries(node)) {
-      if (['rewardItemIds', 'rewardItems', 'items', 'lootItems', 'grantedItems', 'bonusItems'].includes(k) && Array.isArray(v)) {
+      if (arrayRewardKeys.has(k) && Array.isArray(v)) {
         for (const it of v) {
           if (typeof it === 'string') recordRef(sourceGroup, ownerId, it);
           else if (it && typeof it === 'object' && (it.id || it.itemId)) recordRef(sourceGroup, ownerId, it.id || it.itemId);
         }
-      } else if (['rewardItemId', 'itemId', 'dropItemId', 'grantedItemId'].includes(k) && typeof v === 'string') {
+      } else if (singleRewardKeys.has(k) && typeof v === 'string') {
         recordRef(sourceGroup, ownerId, v);
-      } else if (typeof v === 'object') {
+      } else if (typeof v === 'object' && v !== null) {
         scanRewardTree(sourceGroup, ownerId, v);
       }
     }
   };
 
   for (const comm of V19_EMERGENT_MORTAL_AND_UNDERDARK_COMMISSIONS) {
-    for (const rid of comm.rewardItemIds || []) {
-      recordRef('V19_EMERGENT_COMMISSIONS', comm.id, rid);
-    }
+    scanRewardTree('V19_EMERGENT_COMMISSIONS', comm.id, comm);
   }
   for (const chain of ALL_QUEST_CHAINS) {
     scanRewardTree('ALL_QUEST_CHAINS_54', chain.id, chain);
   }
+  scanRewardTree('GROUP_A_ECHOES', 'GROUP_A_ECHOES', GROUP_A_RETROFIT_SAGA_AND_ECHOES);
+  scanRewardTree('GROUP_B_ECHOES', 'GROUP_B_ECHOES', GROUP_B_RETROFIT_SAGA_AND_ECHOES);
+  scanRewardTree('SIDE_QUESTS', 'SIDE_QUESTS', SIDE_QUESTS);
+  scanRewardTree('COMPANION_QUESTS', 'COMPANION_QUESTS', COMPANION_PERSONAL_QUEST_CATALOG);
+  scanRewardTree('BOUNTY_CONTRACTS', 'BOUNTY_CONTRACTS', BOUNTY_CONTRACTS);
+  scanRewardTree('WILDERNESS_VIGNETTES', 'WILDERNESS_VIGNETTES', WILDERNESS_VIGNETTES);
+  scanRewardTree('NEUTRAL_LEADER_DIALOGUES', 'NEUTRAL_LEADER_DIALOGUES', NEUTRAL_LEADER_DIALOGUE_TREES);
+  scanRewardTree('TREATY_ENVOY_DIALOGUES', 'TREATY_ENVOY_DIALOGUES', FIFTEEN_POWER_TREATY_ENVOY_DIALOGUE_TREES);
+  scanRewardTree('COMPANION_DESTINY_DIALOGUES', 'COMPANION_DESTINY_DIALOGUES', COMPANION_DESTINY_DIALOGUE_TREES);
+  scanRewardTree('PATROL_ARTISAN_DIALOGUES', 'PATROL_ARTISAN_DIALOGUES', PATROL_AND_ARTISAN_DIALOGUE_TREES);
+  scanRewardTree('ISEKAI_NPC_DIALOGUES', 'ISEKAI_NPC_DIALOGUES', ISEKAI_NPC_DIALOGUE_TREES);
   for (const ev of ALL_92_CAUSAL_WORLD_EVENTS) {
     scanRewardTree('ALL_92_CAUSAL_WORLD_EVENTS', ev.id, ev);
   }
@@ -1429,12 +1500,15 @@ export function auditAllNarrativeAndEventRewardItems() {
     scanRewardTree('V19_DYNAMIC_WORLD_EVENTS_18', ev19.id, ev19);
   }
 
+  const questGraphAudit = auditAllQuestGraphsAndRewardBindings();
+
   return {
-    ok: unregisteredGhostItems.length === 0,
+    ok: unregisteredGhostItems.length === 0 && questGraphAudit.ok,
     totalRegisteredItemsCount: Object.keys(ALL_ITEMS_CATALOG).length,
     checkedRewardReferencesCount: checkedRefs.length,
     unregisteredGhostItemsCount: unregisteredGhostItems.length,
-    unregisteredGhostItems
+    unregisteredGhostItems,
+    questGraphAudit
   };
 }
 
@@ -2543,6 +2617,13 @@ export class UnifiedQuestAndWorldNarrativeHub {
     premisesManager = null,
     coopRoomSession = null,
     achievementManager = null,
+    questService = null,
+    economyLedger = null,
+    inventoryService = null,
+    factionStandingService = null,
+    questRewardBridge = null,
+    sessionId = null,
+    initialGoldGp = 60,
     party = null,
     autoTriggerEmergence = true,
     onEmitBark = null
@@ -2656,12 +2737,30 @@ export class UnifiedQuestAndWorldNarrativeHub {
     this.progressionSystem = progressionSystem || new ProgressionSystem();
     this.economyManager = economyManager || null;
     this.party = party || null;
-    this.partyGold = 60;
+    this.partyGold = Number.isFinite(Number(initialGoldGp)) ? Math.max(0, Number(initialGoldGp)) : 60;
     this.partyInventoryItems = [];
     this.cookedDungeonMeshiHistory = [];
     this.appraisedRelicsHistory = [];
     this.solvedEcologicalMechanisms = [];
     this.unlockedAchievements = [];
+
+    this.questRewardBridge =
+      questRewardBridge instanceof AuthoritativeQuestRewardBridge
+        ? questRewardBridge
+        : new AuthoritativeQuestRewardBridge({
+            sessionId: sessionId || this.seed,
+            questService,
+            economyLedger,
+            inventoryService,
+            factionStandingService,
+            factionSimulator: this.factionSimulator,
+            initialGoldGp: this.partyGold
+          });
+    this.questService = this.questRewardBridge.questService;
+    this.economyLedger = this.questRewardBridge.economyLedger;
+    this.inventoryService = this.questRewardBridge.inventoryService;
+    this.factionStandingService = this.questRewardBridge.factionStandingService;
+    this._resolvedChainStageReceipts = new Map();
 
     // V19 R9-10 Unified Bridges: 80 Steam Achievements, 92 Causal World Events,
     // Royal Citadel Prison Bounty & Bail, Leased Premises Reputation & 4-Peer Co-op Chronicle
@@ -3207,8 +3306,31 @@ export class UnifiedQuestAndWorldNarrativeHub {
   /**
    * V19 R9-10: Resolves a qualitative-bond V19 Emergent Commission and awards verified reachable items.
    */
-  resolveV19EmergentCommission(commissionId, approachId = null, activeUnit = null) {
-    const actor = activeUnit || this._resolvePartyUnitsList(null, null)[0] || null;
+  resolveV19EmergentCommission(commissionId, approachId = null, activeUnit = null, options = {}) {
+    const lockQuestId = `emergent_commission::${String(commissionId || '').trim()}`;
+    if (this.questRewardBridge.hasClaimedStageReward(lockQuestId, 'commission_complete')) {
+      return {
+        ok: true,
+        commissionId,
+        alreadyCompleted: true,
+        idempotentReplay: true,
+        rewardSettlement: {
+          ok: false,
+          code: 'REWARD_ALREADY_CLAIMED',
+          alreadyClaimed: true,
+          granted: false
+        },
+        partyGoldAfter: this.partyGold,
+        grantedCatalogItems: []
+      };
+    }
+
+    const actor = activeUnit || this._resolvePartyUnitsList(null, null)[0] || {
+      id: 'hero_isekai_party',
+      name: '晨星开拓小队',
+      level: 5,
+      abilities: { STR: 14, DEX: 16, CON: 14, INT: 14, WIS: 14, CHA: 16 }
+    };
     const context = {
       ...this.v19MortalCareerLedger,
       sailedIslandsVisitedCount: this.v19MortalCareerLedger.sailedIslandsVisited.length,
@@ -3217,24 +3339,45 @@ export class UnifiedQuestAndWorldNarrativeHub {
     const res = this.narrativeDirector.resolveEmergentV19Commission(commissionId, approachId, actor, context);
     if (!res.ok) return res;
 
-    if (!res.alreadyCompleted) {
-      this.partyGold += Number(res.rewardGold || 0);
+    const settlement = this.questRewardBridge.settleQuestReward({
+      questId: lockQuestId,
+      rewardStageId: 'commission_complete',
+      commandId: options?.commandId,
+      questTitle: res.titleZh || commissionId,
+      goldGp: Number(res.rewardGold || 0),
+      items: (res.rewardItemIds || []).map((id) => ({ id, quantity: 1 }))
+    });
+
+    if (settlement.granted) {
+      this.partyGold += settlement.goldGrantedGp;
+      if (this.economyManager && typeof this.economyManager.gold === 'number') {
+        this.economyManager.gold = Math.max(0, this.economyManager.gold + settlement.goldGrantedGp);
+      }
       const grantedItems = [];
-      for (const itemId of res.rewardItemIds || []) {
-        const canonicalId = resolveCanonicalV19ItemId ? resolveCanonicalV19ItemId(itemId) : itemId;
-        const catalogEntry = ALL_ITEMS_CATALOG[itemId] || ALL_ITEMS_CATALOG[canonicalId];
+      for (const granted of settlement.itemsGranted || []) {
+        const canonicalId = resolveCanonicalV19ItemId ? resolveCanonicalV19ItemId(granted.id) : granted.id;
+        const catalogEntry = ALL_ITEMS_CATALOG[granted.id] || ALL_ITEMS_CATALOG[canonicalId] || granted.catalogEntry;
         if (catalogEntry) {
-          this.partyInventoryItems.push(catalogEntry);
+          this.partyInventoryItems.push({ ...catalogEntry });
           grantedItems.push(catalogEntry);
         }
       }
       return {
         ...res,
+        rewardSettlement: settlement,
         partyGoldAfter: this.partyGold,
         grantedCatalogItems: grantedItems
       };
     }
-    return res;
+
+    return {
+      ...res,
+      alreadyCompleted: true,
+      idempotentReplay: true,
+      rewardSettlement: settlement,
+      partyGoldAfter: this.partyGold,
+      grantedCatalogItems: []
+    };
   }
 
   /**
@@ -3517,8 +3660,11 @@ export class UnifiedQuestAndWorldNarrativeHub {
         requiredTag: ch.requiredTag || null,
         tagUnlocked: ch.tagUnlocked !== false,
         onSelect: () => {
-          const res = this.resolveChainChoice(chain.id, ch.id, activeUnit, callbacks);
-          if (typeof callbacks.onChoiceResolved === 'function') {
+          const res = this.resolveChainChoice(chain.id, ch.id, activeUnit, {
+            ...callbacks,
+            expectedStageId: stage.id
+          });
+          if (!res.idempotentReplay && typeof callbacks.onChoiceResolved === 'function') {
             callbacks.onChoiceResolved(res);
           }
           return res;
@@ -3545,8 +3691,11 @@ export class UnifiedQuestAndWorldNarrativeHub {
       choices: formattedChoices,
       onChoice: (selectedChoice) => {
         const cid = selectedChoice?.choiceId || selectedChoice?.id;
-        const res = this.resolveChainChoice(chain.id, cid, activeUnit, callbacks);
-        if (typeof callbacks.onChoiceResolved === 'function') {
+        const res = this.resolveChainChoice(chain.id, cid, activeUnit, {
+          ...callbacks,
+          expectedStageId: stage.id
+        });
+        if (!res.idempotentReplay && typeof callbacks.onChoiceResolved === 'function') {
           callbacks.onChoiceResolved(res);
         }
         return res;
@@ -3555,12 +3704,38 @@ export class UnifiedQuestAndWorldNarrativeHub {
   }
 
   resolveChainChoice(chainId, choiceId, activeUnit = null, options = {}) {
+    if (options?.expectedStageId) {
+      const stageKey = `${chainId}::${options.expectedStageId}`;
+      if (this._resolvedChainStageReceipts.has(stageKey)) {
+        const cached = this._resolvedChainStageReceipts.get(stageKey);
+        return {
+          ...cached,
+          xpReward: 0,
+          goldReward: 0,
+          itemRewardId: null,
+          rewardedItemObject: null,
+          xpProgressionReport: null,
+          rewardAlreadyClaimedForStage: true,
+          idempotentReplay: true
+        };
+      }
+    }
+
     const partyList = this._resolvePartyUnitsList(options.party, activeUnit);
-    const preUnitXp = activeUnit && typeof activeUnit.xp === 'number' ? activeUnit.xp : null;
+    const preState = this.questChainEngine.chainRuntimeStates.get(chainId);
+    const activeChainDef = this.questChainEngine.getChain(chainId);
+    const activeStageId = preState?.currentStageId || activeChainDef?.startStageId || null;
+    const activeStageObj = activeChainDef && activeStageId ? activeChainDef.getStage(activeStageId) : null;
+    const matchedChoiceObj = activeStageObj?.choices?.find((c) => c.id === choiceId) || null;
+    const rawChoiceFactionDeltas =
+      matchedChoiceObj?.factionDeltas && typeof matchedChoiceObj.factionDeltas === 'object'
+        ? { ...matchedChoiceObj.factionDeltas }
+        : {};
 
     const execRes = this.questChainEngine.executeChoice(chainId, choiceId, activeUnit, {
       bypassTagCheck: Boolean(options.bypassTagCheck),
-      forceRollSuccess: options.forceRollSuccess ?? null
+      forceRollSuccess: options.forceRollSuccess ?? null,
+      deferRewardSettlement: true
     });
     if (!execRes.ok) {
       return execRes;
@@ -3576,32 +3751,56 @@ export class UnifiedQuestAndWorldNarrativeHub {
       this.narrativeDirector.factionStanding[facId] = newStanding;
     }
 
+    const settlement = this.questRewardBridge.settleQuestReward({
+      questId: chainId,
+      rewardStageId: execRes.previousStageId,
+      commandId: options?.commandId,
+      questTitle: execRes.chainTitle || chainId,
+      stageTitle: activeStageObj?.title || execRes.previousStageId,
+      goldGp: execRes.goldReward,
+      xp: execRes.xpReward,
+      itemRewardId: execRes.itemRewardId,
+      factionDeltas: rawChoiceFactionDeltas,
+      worldFlags: execRes.flagsSetNow
+    });
+
     let xpProgressionReport = null;
-    if (execRes.xpReward > 0 && partyList.length > 0) {
-      if (activeUnit && preUnitXp !== null) {
-        activeUnit.xp = preUnitXp;
+    if (settlement.granted && settlement.xpGranted > 0) {
+      if (partyList.length > 0) {
+        xpProgressionReport = grantPartyXP(partyList, settlement.xpGranted, `${execRes.chainTitle}`);
+      } else if (activeUnit && typeof activeUnit === 'object') {
+        activeUnit.xp = (Number(activeUnit.xp) || 0) + settlement.xpGranted;
       }
-      xpProgressionReport = grantPartyXP(partyList, execRes.xpReward, `${execRes.chainTitle}`);
     }
 
-    if (execRes.goldReward) {
-      this.partyGold += execRes.goldReward;
+    if (settlement.granted && settlement.goldGrantedGp > 0) {
+      this.partyGold += settlement.goldGrantedGp;
       if (this.economyManager && typeof this.economyManager.gold === 'number') {
-        this.economyManager.gold = Math.max(0, this.economyManager.gold + execRes.goldReward);
+        this.economyManager.gold = Math.max(0, this.economyManager.gold + settlement.goldGrantedGp);
+      }
+      if (activeUnit && typeof activeUnit.gold === 'number') {
+        activeUnit.gold += settlement.goldGrantedGp;
       }
     }
 
     let rewardedItemObject = null;
-    if (execRes.itemRewardId) {
-      rewardedItemObject = ALL_ITEMS_CATALOG[execRes.itemRewardId] || {
-        id: execRes.itemRewardId,
-        name: execRes.itemRewardId,
-        icon: 'icon_scroll',
-        rarity: 'rare'
-      };
-      this.partyInventoryItems.push({ ...rewardedItemObject });
-      if (this.economyManager && Array.isArray(this.economyManager.inventory)) {
-        this.economyManager.inventory.push({ ...rewardedItemObject, quantity: 1 });
+    if (settlement.granted && execRes.itemRewardId) {
+      const canonicalId = resolveCanonicalV19ItemId
+        ? resolveCanonicalV19ItemId(execRes.itemRewardId)
+        : execRes.itemRewardId;
+      rewardedItemObject =
+        ALL_ITEMS_CATALOG[execRes.itemRewardId] ||
+        ALL_ITEMS_CATALOG[canonicalId] ||
+        settlement.itemsGranted?.[0]?.catalogEntry ||
+        resolveAuthoritativeCatalogItem(execRes.itemRewardId);
+      if (rewardedItemObject) {
+        this.partyInventoryItems.push({ ...rewardedItemObject });
+        if (this.economyManager && Array.isArray(this.economyManager.inventory)) {
+          this.economyManager.inventory.push({ ...rewardedItemObject, quantity: 1 });
+        }
+        if (activeUnit && Array.isArray(activeUnit.inventory)) {
+          activeUnit.inventory.push(rewardedItemObject.id || execRes.itemRewardId);
+        }
       }
     }
 
@@ -3688,8 +3887,13 @@ export class UnifiedQuestAndWorldNarrativeHub {
           ]
     };
 
-    return {
+    const finalChainChoiceResult = {
       ...execRes,
+      xpReward: settlement.granted ? settlement.xpGranted : 0,
+      goldReward: settlement.granted ? settlement.goldGrantedGp : 0,
+      itemRewardId: settlement.granted ? execRes.itemRewardId : null,
+      rewardAlreadyClaimedForStage: !settlement.granted,
+      rewardSettlement: settlement,
       rewardedItemObject,
       xpProgressionReport,
       spawnedCombatUnits,
@@ -3697,6 +3901,8 @@ export class UnifiedQuestAndWorldNarrativeHub {
       activeMainQuest: this.narrativeDirector.activeMainQuest,
       outcomeDialogueConfig
     };
+    this._resolvedChainStageReceipts.set(`${chainId}::${execRes.previousStageId}`, finalChainChoiceResult);
+    return finalChainChoiceResult;
   }
 
   openMarkerDialogueConfig(marker, activeUnit = null, callbacks = {}) {
@@ -4038,14 +4244,35 @@ export class UnifiedQuestAndWorldNarrativeHub {
       this.worldFlags[step.worldFlagToSet] = true;
     }
 
+    let dialogueActionSettlement = null;
     if (step.triggeredAction === 'GRANT_PATROL_FIELD_COMMENDATION') {
-      this.partyGold += 85;
+      dialogueActionSettlement = this.questRewardBridge.settleQuestReward({
+        questId: `dialogue_action::${treeOrPowerId}`,
+        rewardStageId: 'GRANT_PATROL_FIELD_COMMENDATION',
+        commandId: options?.commandId,
+        questTitle: `${opened.speakerNameZh}巡防嘉奖`,
+        goldGp: 85,
+        worldFlags: ['royal_patrol_commendation_awarded']
+      });
+      if (dialogueActionSettlement.granted) {
+        this.partyGold += dialogueActionSettlement.goldGrantedGp;
+      }
       this.worldFlags.royal_patrol_commendation_awarded = true;
     } else if (step.triggeredAction === 'APPLY_KILN_BAKERY_MEAL_BUFF' && activeUnit) {
       activeUnit.tempHp = Math.max(activeUnit.tempHp || 0, 10);
       this.worldFlags.kiln_bakery_expedition_feast_active = true;
     } else if (step.triggeredAction === 'GRANT_BARDIC_TAVERN_INSPIRATION') {
-      this.partyGold += 35;
+      dialogueActionSettlement = this.questRewardBridge.settleQuestReward({
+        questId: `dialogue_action::${treeOrPowerId}`,
+        rewardStageId: 'GRANT_BARDIC_TAVERN_INSPIRATION',
+        commandId: options?.commandId,
+        questTitle: `${opened.speakerNameZh}酒馆风谣赏金`,
+        goldGp: 35,
+        worldFlags: ['tavern_bard_ballad_inspired']
+      });
+      if (dialogueActionSettlement.granted) {
+        this.partyGold += dialogueActionSettlement.goldGrantedGp;
+      }
       this.worldFlags.tavern_bard_ballad_inspired = true;
     } else if (step.triggeredAction === 'REVEAL_TEN_LABYRINTH_MECHANISM_HINTS') {
       this.worldFlags.lore_ten_labyrinth_mechanisms_revealed = true;
@@ -4067,6 +4294,7 @@ export class UnifiedQuestAndWorldNarrativeHub {
       treatyResult,
       companionMilestoneResult,
       triggeredAction: step.triggeredAction,
+      dialogueActionSettlement,
       unlockedHeirlooms: refreshedProfile.unlockedHeirloomTreasures,
       finished: Boolean(step.finished),
       nextDialogue
@@ -5069,6 +5297,63 @@ export class UnifiedQuestAndWorldNarrativeHub {
     return this.banterDirector.tick(dt, partyUnits);
   }
 
+  serialize() {
+    return {
+      version: 'V19',
+      seed: this.seed,
+      partyGold: this.partyGold,
+      partyInventoryItems: JSON.parse(JSON.stringify(this.partyInventoryItems)),
+      worldFlags: { ...this.worldFlags },
+      factionStandings: { ...this.factionStandings },
+      claimedStageRewardKeys: [...this.questChainEngine.claimedStageRewardKeys],
+      completedChainIds: [...this.questChainEngine.completedChainIds],
+      chainRuntimeStates: Array.from(this.questChainEngine.chainRuntimeStates.entries()).map(([k, v]) => [
+        k,
+        JSON.parse(JSON.stringify(v))
+      ]),
+      completedEmergentCommissionIds: Array.from(
+        this.narrativeDirector.completedEmergentCommissionIds || []
+      ),
+      questRewardBridge: this.questRewardBridge.serialize()
+    };
+  }
+
+  restore(snapshot) {
+    if (!snapshot || typeof snapshot !== 'object') {
+      throw new TypeError('UnifiedQuestAndWorldNarrativeHub.restore requires a snapshot object');
+    }
+    if (snapshot.questRewardBridge) {
+      this.questRewardBridge.restore(snapshot.questRewardBridge);
+    }
+    this.partyGold = Number.isFinite(Number(snapshot.partyGold))
+      ? Number(snapshot.partyGold)
+      : this.economyLedger.getBalanceGp('player');
+    this.partyInventoryItems = Array.isArray(snapshot.partyInventoryItems)
+      ? JSON.parse(JSON.stringify(snapshot.partyInventoryItems))
+      : [];
+    for (const k of Object.keys(this.worldFlags)) delete this.worldFlags[k];
+    Object.assign(this.worldFlags, snapshot.worldFlags || {});
+    for (const k of Object.keys(this.factionStandings)) delete this.factionStandings[k];
+    Object.assign(this.factionStandings, snapshot.factionStandings || {});
+    this.questChainEngine.claimedStageRewardKeys = new Set(snapshot.claimedStageRewardKeys || []);
+    this.questChainEngine.completedChainIds = new Set(snapshot.completedChainIds || []);
+    this.questChainEngine.chainRuntimeStates = new Map(
+      Array.isArray(snapshot.chainRuntimeStates)
+        ? JSON.parse(JSON.stringify(snapshot.chainRuntimeStates))
+        : []
+    );
+    if (
+      this.narrativeDirector.completedEmergentCommissionIds instanceof Set &&
+      Array.isArray(snapshot.completedEmergentCommissionIds)
+    ) {
+      this.narrativeDirector.completedEmergentCommissionIds = new Set(
+        snapshot.completedEmergentCommissionIds
+      );
+    }
+    this._resolvedChainStageReceipts.clear();
+    return true;
+  }
+
   buildFinaleEpilogue(overrides = {}) {
     const prisonSnap = this.getCitadelPrisonBountyAndBailSnapshot(
       overrides.polityId || 'kingdom_morningstar',
@@ -5343,7 +5628,12 @@ export {
   evaluateV19LivingWorldEchoes,
   evaluateV19MortalVocationArchetypes,
   collectAllV19UnifiedItemsCatalog,
-  resolveCanonicalV19ItemId
+  resolveCanonicalV19ItemId,
+  AuthoritativeQuestRewardBridge,
+  auditAllQuestGraphsAndRewardBindings,
+  resolveAuthoritativeCatalogItem,
+  FactionStandingService,
+  runFullNarrativeAndDialogueVerification
 };
 
 export default {

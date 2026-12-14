@@ -7901,6 +7901,12 @@ export function advanceExpandedDialogueChoice(treeOrNpcKey, nodeId, choiceId, co
     return { ok: true, finished: true, node: current };
   }
   const next = getExpandedDialogueNode(treeOrNpcKey, picked.nextNodeId, context);
+  const triggeredAction = picked.actionTag || next?.actionTag || null;
+  const worldFlagToSet =
+    picked.worldFlagToSet ||
+    picked.echoUnlockFlag ||
+    next?.worldFlagToSet ||
+    null;
   return {
     ok: true,
     finished: Boolean(next?.isTerminal),
@@ -7908,7 +7914,23 @@ export function advanceExpandedDialogueChoice(treeOrNpcKey, nodeId, choiceId, co
     treatyToSign: picked.treatyToSign || null,
     companionOutcomeBranch: picked.companionOutcomeBranch || null,
     echoUnlockFlag: picked.echoUnlockFlag || null,
-    triggeredAction: picked.actionTag || next?.actionTag || null,
+    worldFlagToSet,
+    triggeredAction,
+    domainIntent: Object.freeze({
+      kind: triggeredAction
+        ? 'dialogue_action'
+        : picked.treatyToSign
+          ? 'sign_treaty'
+          : picked.companionOutcomeBranch
+            ? 'companion_milestone'
+            : 'narrative_advance',
+      treeId: current.treeId,
+      nodeId: current.nodeId,
+      choiceId: picked.id,
+      actionTag: triggeredAction,
+      treatyToSign: picked.treatyToSign || null,
+      worldFlagToSet,
+    }),
     node: next
   };
 }

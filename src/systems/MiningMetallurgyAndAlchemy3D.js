@@ -1584,22 +1584,106 @@ function dist3D(a, b) {
   return Math.hypot(dx, dy, dz);
 }
 
-function addInventoryQty(invMapOrObj, itemId, qty) {
-  if (!invMapOrObj || !itemId || qty <= 0) return;
+const GAME_SECONDS_PER_DAY = 86400;
+
+function isInventoryServiceLike(inv) {
+  return Boolean(
+    inv &&
+      typeof inv === 'object' &&
+      typeof inv.addItems === 'function' &&
+      typeof inv.removeItems === 'function' &&
+      typeof inv.createSavepoint === 'function' &&
+      typeof inv.rollbackToSavepoint === 'function'
+  );
+}
+
+function getLegacySlotCount(invMapOrObj) {
+  if (!invMapOrObj || typeof invMapOrObj !== 'object') return 0;
   if (invMapOrObj instanceof Map) {
-    invMapOrObj.set(itemId, (invMapOrObj.get(itemId) || 0) + qty);
-  } else if (typeof invMapOrObj === 'object') {
-    invMapOrObj[itemId] = (Number(invMapOrObj[itemId]) || 0) + qty;
+    let count = 0;
+    for (const [k, v] of invMapOrObj.entries()) {
+      if (String(k).startsWith('__')) continue;
+      if ((Number(v) || 0) > 0) count += 1;
+    }
+    return count;
+  }
+  let count = 0;
+  for (const [k, v] of Object.entries(invMapOrObj)) {
+    if (k.startsWith('__')) continue;
+    if ((Number(v) || 0) > 0) count += 1;
+  }
+  return count;
+}
+
+function getLegacyMaxSlots(invMapOrObj, fallbackMaxSlots = null) {
+  if (typeof fallbackMaxSlots === 'number' && Number.isInteger(fallbackMaxSlots) && fallbackMaxSlots > 0) {
+    return fallbackMaxSlots;
+  }
+  if (!invMapOrObj || typeof invMapOrObj !== 'object') return null;
+  const raw = invMapOrObj instanceof Map ? invMapOrObj.get('__maxSlots') : invMapOrObj.__maxSlots;
+  return typeof raw === 'number' && Number.isInteger(raw) && raw > 0 ? raw : null;
+}
+
+function createLegacyInventorySavepoint(invMapOrObj) {
+  if (!invMapOrObj || typeof invMapOrObj !== 'object') return null;
+  if (invMapOrObj instanceof Map) {
+    return { kind: 'map', entries: Array.from(invMapOrObj.entries()) };
+  }
+  return { kind: 'object', entries: { ...invMapOrObj } };
+}
+
+function restoreLegacyInventorySavepoint(invMapOrObj, sp) {
+  if (!invMapOrObj || !sp) return;
+  if (sp.kind === 'map' && invMapOrObj instanceof Map) {
+    invMapOrObj.clear();
+    for (const [k, v] of sp.entries) invMapOrObj.set(k, v);
+  } else if (sp.kind === 'object' && !(invMapOrObj instanceof Map)) {
+    for (const k of Object.keys(invMapOrObj)) {
+      if (!(k in sp.entries)) delete invMapOrObj[k];
+    }
+    for (const [k, v] of Object.entries(sp.entries)) {
+      invMapOrObj[k] = v;
+    }
   }
 }
 
-function getInventoryQty(invMapOrObj, itemId) {
+function addInventoryQty(invMapOrObj, itemId, qty, options = {}) {
+  if (!invMapOrObj || !itemId || qty <= 0) return true;
+  if (isInventoryServiceLike(invMapOrObj)) {
+    const actorId = options.actorId || 'player';
+    const res = invMapOrObj.addItems(actorId, [{ itemId, quantity: qty }], { suppressBusPublish: true });
+    return Boolean(res && res.ok);
+  }
+  const cur = getInventoryQty(invMapOrObj, itemId);
+  const maxSlots = getLegacyMaxSlots(invMapOrObj, options.maxSlots);
+  if (cur <= 0 && maxSlots !== null && getLegacySlotCount(invMapOrObj) >= maxSlots) {
+    return false;
+  }
+  if (invMapOrObj instanceof Map) {
+    invMapOrObj.set(itemId, cur + qty);
+  } else if (typeof invMapOrObj === 'object') {
+    invMapOrObj[itemId] = cur + qty;
+  }
+  return true;
+}
+
+function getInventoryQty(invMapOrObj, itemId, options = {}) {
   if (!invMapOrObj || !itemId) return 0;
+  if (isInventoryServiceLike(invMapOrObj)) {
+    const actorId = options.actorId || 'player';
+    return Number(invMapOrObj.getItemCount(actorId, itemId) || 0);
+  }
   if (invMapOrObj instanceof Map) return Number(invMapOrObj.get(itemId) || 0);
   return Number(invMapOrObj[itemId] || 0);
 }
 
-function consumeInventoryQty(invMapOrObj, itemId, qty) {
+function consumeInventoryQty(invMapOrObj, itemId, qty, options = {}) {
+  if (!invMapOrObj || !itemId || qty <= 0) return false;
+  if (isInventoryServiceLike(invMapOrObj)) {
+    const actorId = options.actorId || 'player';
+    const res = invMapOrObj.removeItems(actorId, [{ itemId, quantity: qty }], { suppressBusPublish: true });
+    return Boolean(res && res.ok);
+  }
   const cur = getInventoryQty(invMapOrObj, itemId);
   if (cur < qty) return false;
   const next = cur - qty;
@@ -1613,6 +1697,127 @@ function consumeInventoryQty(invMapOrObj, itemId, qty) {
   return true;
 }
 
+/**
+ * Execute an atomic multi-item inventory mutation (inputs -> outputs) across either
+ * an authoritative InventoryService or a legacy Map/plain-object bag, rolling back
+ * 100% of removed inputs if outputs cannot fit (INVENTORY_FULL) and strictly
+ * adding 0 items when outputs is empty [].
+ */
+function commitAtomicInventoryExchange(inv, { actorId = 'player', maxSlots = null, consumed = [], produced = [] }) {
+  if (!inv) {
+    return { ok: true };
+  }
+  if (isInventoryServiceLike(inv)) {
+    const sp = inv.createSavepoint();
+    if (consumed.length > 0) {
+      const rem = inv.removeItems(actorId, consumed, { suppressBusPublish: true });
+      if (!rem.ok) {
+        inv.rollbackToSavepoint(sp);
+        return { ok: false, code: 'MISSING_MATERIALS', reason: rem.reason };
+      }
+    }
+    if (produced.length > 0) {
+      const add = inv.addItems(actorId, produced, { suppressBusPublish: true });
+      if (!add.ok) {
+        inv.rollbackToSavepoint(sp);
+        return { ok: false, code: 'INVENTORY_FULL', reason: add.reason };
+      }
+    }
+    return { ok: true };
+  }
+
+  const sp = createLegacyInventorySavepoint(inv);
+  for (const item of consumed) {
+    const q = Math.max(1, (item.quantity ?? item.qty ?? 1) | 0);
+    if (!consumeInventoryQty(inv, item.itemId, q)) {
+      restoreLegacyInventorySavepoint(inv, sp);
+      return { ok: false, code: 'MISSING_MATERIALS', reason: `Missing material ${item.itemId}` };
+    }
+  }
+  for (const item of produced) {
+    const q = Math.max(1, (item.quantity ?? item.qty ?? 1) | 0);
+    if (!addInventoryQty(inv, item.itemId, q, { maxSlots })) {
+      restoreLegacyInventorySavepoint(inv, sp);
+      return { ok: false, code: 'INVENTORY_FULL', reason: `Inventory full while adding ${item.itemId}` };
+    }
+  }
+  return { ok: true };
+}
+
+function disposeProductionSceneGroup(group) {
+  if (!group) return;
+  group.traverse((child) => {
+    if (child.geometry && !child.geometry.userData?.isSharedProductionPrototype) {
+      child.geometry.dispose();
+    }
+    if (
+      child.material &&
+      child.material !== sharedProdPbrMat &&
+      child.material !== sharedProdEmissiveMat &&
+      typeof child.material.dispose === 'function'
+    ) {
+      child.material.dispose();
+    }
+  });
+  if (group.parent && typeof group.parent.remove === 'function') {
+    group.parent.remove(group);
+  }
+  while (group.children.length > 0) {
+    group.remove(group.children[group.children.length - 1]);
+  }
+}
+
+function buildCanonicalInteractionSocket({
+  id,
+  entityId,
+  floorId = 'ground',
+  actionId,
+  position,
+  approachOffsetZ = 1.15,
+  approachRadius = 1.6,
+  occupancy = 'free',
+  occupantId,
+  revision = 0,
+}) {
+  const px = Number(position?.x) || 0;
+  const py = Number(position?.y) || 0;
+  const pz = Number(position?.z) || 0;
+  const socket = {
+    id,
+    entityId,
+    floorId,
+    actionId,
+    approachLocal: { x: 0, y: 0, z: approachOffsetZ },
+    contactLocal: { x: 0, y: 0.9, z: 0.35 },
+    exitLocal: { x: 0, y: 0, z: approachOffsetZ + 0.45 },
+    actorAnchor: {
+      position: { x: px, y: py, z: pz + approachOffsetZ },
+      yawRad: Math.PI,
+    },
+    approachRadius,
+    facingTolerance: 0.95,
+    alignDuration: 0.18,
+    occupancy,
+    revision,
+  };
+  if (occupantId) {
+    socket.occupantId = occupantId;
+  }
+  return socket;
+}
+
+function isPositionLike(val) {
+  return Boolean(
+    val &&
+      typeof val === 'object' &&
+      !Array.isArray(val) &&
+      ('x' in val || 'z' in val) &&
+      !('fuelItemId' in val) &&
+      !('fluxItemId' in val) &&
+      !('reagentCounts' in val)
+  );
+}
+
 export class MiningAndGeologyDirector3D {
   constructor(options = {}) {
     this.sceneRoot = options.sceneRoot || new THREE.Group();
@@ -1620,6 +1825,30 @@ export class MiningAndGeologyDirector3D {
     this.getTerrainHeight = typeof options.getTerrainHeight === 'function' ? options.getTerrainHeight : () => 0;
     this.veinNodes = new Map();
     this._seq = 1;
+    this._transactionService = options.transactionService || null;
+    this._defaultActorId = options.actorId || 'player';
+    this._commandReceipts = new Map();
+    this._disposed = false;
+  }
+
+  bindTransactionService(service, options = {}) {
+    this._transactionService = service || null;
+    if (options.actorId) {
+      this._defaultActorId = options.actorId;
+    }
+    if (this._transactionService) {
+      for (const node of this.veinNodes.values()) {
+        this._transactionService.registerMineralVein(node.nodeId, node.veinId, {
+          position: node.position,
+          stage: node.stage,
+          strikeProgress: node.strikeProgress,
+          regenTargetDays: node.regenTargetDays,
+          regenRemainingSeconds: node.regenRemainingSeconds,
+          revision: node.stationRevision,
+        });
+      }
+    }
+    return this;
   }
 
   spawnMineralVeinNode(veinId, position = { x: 0, y: 0, z: 0 }, options = {}) {
@@ -1640,20 +1869,44 @@ export class MiningAndGeologyDirector3D {
     anchorGroup.add(stageMesh);
     this.sceneRoot.add(anchorGroup);
 
+    const regenTargetDays = Number(options.regenDays) || (spec.regenDaysMin + spec.regenDaysMax) * 0.5;
+    const regenTargetSeconds = Math.round(regenTargetDays * GAME_SECONDS_PER_DAY);
+    const regenRemainingSeconds =
+      typeof options.regenRemainingSeconds === 'number' && options.regenRemainingSeconds >= 0
+        ? Math.round(options.regenRemainingSeconds)
+        : stage === VEIN_DEPLETION_STAGES.DEPLETED_BEDROCK
+          ? regenTargetSeconds
+          : 0;
+
     const node = {
       nodeId,
       veinId: spec.id,
       habitat: options.habitat || spec.geologyHabitats[0],
       stratumFloor: options.stratumFloor ?? 0,
       position: { x: wx, y: wy, z: wz },
+      yaw: Number(options.yaw) || 0,
       anchorGroup,
       stageMesh,
       stage,
-      strikeProgress: 0,
-      regenRemainingDays: 0,
-      regenTargetDays: Number(options.regenDays) || (spec.regenDaysMin + spec.regenDaysMax) * 0.5,
+      strikeProgress: Number(options.strikeProgress) || 0,
+      regenRemainingSeconds,
+      regenRemainingDays: regenRemainingSeconds / GAME_SECONDS_PER_DAY,
+      regenTargetDays,
+      regenTargetSeconds,
+      stationRevision: Number(options.stationRevision) || 0,
     };
     this.veinNodes.set(nodeId, node);
+
+    if (this._transactionService) {
+      this._transactionService.registerMineralVein(nodeId, spec.id, {
+        position: node.position,
+        stage: node.stage,
+        strikeProgress: node.strikeProgress,
+        regenTargetDays: node.regenTargetDays,
+        regenRemainingSeconds: node.regenRemainingSeconds,
+        revision: node.stationRevision,
+      });
+    }
     return node;
   }
 
@@ -1683,17 +1936,129 @@ export class MiningAndGeologyDirector3D {
   }
 
   strikeMineralVeinWithPickaxe(nodeId, actorContext = {}) {
+    const cmdId =
+      typeof actorContext.commandId === 'string' && actorContext.commandId.trim().length > 0
+        ? actorContext.commandId.trim()
+        : null;
+    if (cmdId && this._commandReceipts.has(cmdId)) {
+      return { ...this._commandReceipts.get(cmdId), idempotentReplay: true };
+    }
+
     const node = this.veinNodes.get(nodeId);
-    if (!node) return { ok: false, reasonCode: 'VEIN_NOT_FOUND', messageZh: '未找到目标矿脉。' };
+    if (!node) {
+      return {
+        ok: false,
+        code: 'INVALID_STATION',
+        reasonCode: 'VEIN_NOT_FOUND',
+        stationId: String(nodeId || 'missing_vein'),
+        consumed: [],
+        produced: [],
+        yields: [],
+        toolDurabilityDelta: 0,
+        stationRevision: 0,
+        elapsedGameSeconds: 0,
+        messageZh: '未找到目标矿脉。',
+      };
+    }
 
     const spec = MINERAL_VEINS_BY_ID[node.veinId];
+
+    if (this._transactionService && !actorContext.inventory) {
+      const txRes = this._transactionService.mineMineralVein({
+        commandId: cmdId || undefined,
+        actorId: actorContext.actorId || this._defaultActorId,
+        nodeId,
+        actorPos: actorContext.actorPos,
+        equippedPickaxeId: actorContext.equippedPickaxeId,
+        hasEquippedPickaxe: actorContext.hasEquippedPickaxe,
+        tool: actorContext.tool,
+        toolDurabilityCost: actorContext.toolDurabilityCost,
+        deterministicRoll: actorContext.deterministicRoll,
+        missedStrike: actorContext.missedStrike === true,
+        cancelled: actorContext.cancelled === true,
+      });
+      const veinState = this._transactionService.getVeinState(nodeId);
+      if (veinState) {
+        node.strikeProgress = veinState.strikeProgress;
+        node.regenRemainingSeconds = veinState.regenRemainingSeconds;
+        node.regenRemainingDays = veinState.regenRemainingDays;
+        node.stationRevision = veinState.stationRevision;
+        this._setVeinStage(node, veinState.stage);
+      }
+      const enriched = {
+        ...txRes,
+        yields: Array.isArray(txRes.yields)
+          ? txRes.yields.map((y) => ({
+              ...y,
+              nameZh: y.itemId === spec.primaryItemId ? spec.primaryItemNameZh : undefined,
+            }))
+          : [],
+        messageZh: txRes.ok
+          ? txRes.transitionedStage
+            ? `成功凿下${spec.primaryItemNameZh}，矿脉进入${
+                node.stage === VEIN_DEPLETION_STAGES.CRACKED_HALF ? '裂纹半采' : '采空待再生'
+              }阶段。`
+            : `挥镐凿击${spec.nameZh}，表面浮现凿痕，尚未脱落矿石。`
+          : txRes.reason || '采矿操作未完成。',
+      };
+      if (cmdId && txRes.ok) {
+        this._commandReceipts.set(cmdId, enriched);
+      }
+      return enriched;
+    }
+
+    if (actorContext.cancelled === true) {
+      return {
+        ok: false,
+        code: 'CANCELLED',
+        reasonCode: 'CANCELLED',
+        stationId: node.nodeId,
+        consumed: [],
+        produced: [],
+        yields: [],
+        toolDurabilityDelta: 0,
+        stationRevision: node.stationRevision,
+        elapsedGameSeconds: 0,
+        messageZh: '已取消采矿挥镐动作，未获得任何矿石。',
+      };
+    }
+
+    // Dry / air-miss strike: STRICTLY 0 fallback minerals!
+    if (actorContext.missedStrike === true) {
+      node.stationRevision += 1;
+      const missRes = {
+        ok: true,
+        transitionedStage: false,
+        stage: node.stage,
+        stationId: node.nodeId,
+        consumed: [],
+        produced: [],
+        yields: [],
+        toolDurabilityDelta: 0,
+        stationRevision: node.stationRevision,
+        elapsedGameSeconds: 2,
+        reasonCode: 'MISSED_STRIKE',
+        messageZh: '矿镐空挥未命中岩壁，未产出任何矿石。',
+      };
+      if (cmdId) this._commandReceipts.set(cmdId, missRes);
+      return missRes;
+    }
+
     const pickaxeId = actorContext.equippedPickaxeId || (actorContext.hasEquippedPickaxe ? 'iron_pickaxe' : null);
     const pickaxe = pickaxeId ? PICKAXE_TIERS[pickaxeId] || PICKAXE_TIERS.iron_pickaxe : null;
 
     if (!pickaxe) {
       return {
         ok: false,
+        code: 'TOOL_BROKEN',
         reasonCode: 'MISSING_PICKAXE',
+        stationId: node.nodeId,
+        consumed: [],
+        produced: [],
+        yields: [],
+        toolDurabilityDelta: 0,
+        stationRevision: node.stationRevision,
+        elapsedGameSeconds: 0,
         messageZh: '必须先装备矿镐才能开采岩石矿脉。',
       };
     }
@@ -1702,8 +2067,16 @@ export class MiningAndGeologyDirector3D {
     if (d > MAX_MINING_STRIKE_DISTANCE_M) {
       return {
         ok: false,
+        code: 'INVALID_STATION',
         reasonCode: 'OUT_OF_RANGE',
+        stationId: node.nodeId,
         distanceM: Number(d.toFixed(2)),
+        consumed: [],
+        produced: [],
+        yields: [],
+        toolDurabilityDelta: 0,
+        stationRevision: node.stationRevision,
+        elapsedGameSeconds: 0,
         messageZh: `距离矿脉过远（需走近至 ${MAX_MINING_STRIKE_DISTANCE_M} 米内挥镐开采）。`,
       };
     }
@@ -1711,8 +2084,17 @@ export class MiningAndGeologyDirector3D {
     if (node.stage === VEIN_DEPLETION_STAGES.DEPLETED_BEDROCK) {
       return {
         ok: false,
+        code: 'DEPLETED_NODE',
         reasonCode: 'ALREADY_DEPLETED',
+        stationId: node.nodeId,
+        regenRemainingSeconds: node.regenRemainingSeconds,
         regenRemainingDays: Number(node.regenRemainingDays.toFixed(2)),
+        consumed: [],
+        produced: [],
+        yields: [],
+        toolDurabilityDelta: 0,
+        stationRevision: node.stationRevision,
+        elapsedGameSeconds: 0,
         messageZh: `${spec.nameZh}已被采空为裸露母岩，尚需约 ${node.regenRemainingDays.toFixed(1)} 个游戏日自然再生。`,
       };
     }
@@ -1720,65 +2102,216 @@ export class MiningAndGeologyDirector3D {
     if (pickaxe.hardnessRank < spec.minPickaxeRank) {
       return {
         ok: false,
+        code: 'TOOL_BROKEN',
         reasonCode: 'PICKAXE_TOO_SOFT',
+        stationId: node.nodeId,
+        consumed: [],
+        produced: [],
+        yields: [],
+        toolDurabilityDelta: 0,
+        stationRevision: node.stationRevision,
+        elapsedGameSeconds: 0,
         messageZh: `${spec.nameZh}岩质极坚，当前${pickaxe.nameZh}无法凿入，需更高等级钢镐或秘银镐。`,
       };
     }
 
-    node.strikeProgress += 1;
-    if (node.strikeProgress < pickaxe.strikesPerStage) {
-      return {
+    const nextProgress = node.strikeProgress + 1;
+    if (nextProgress < pickaxe.strikesPerStage) {
+      node.strikeProgress = nextProgress;
+      node.stationRevision += 1;
+      const chipRes = {
         ok: true,
         transitionedStage: false,
         stage: node.stage,
+        stationId: node.nodeId,
+        consumed: [],
+        produced: [],
         yields: [],
+        toolDurabilityDelta: 0,
+        stationRevision: node.stationRevision,
+        elapsedGameSeconds: 3,
         messageZh: `挥动${pickaxe.nameZh}火星四溅，${spec.nameZh}表面浮现凿痕。`,
       };
+      if (cmdId) this._commandReceipts.set(cmdId, chipRes);
+      return chipRes;
     }
 
-    node.strikeProgress = 0;
-    const yields = [{ itemId: spec.primaryItemId, nameZh: spec.primaryItemNameZh, qty: 2 }];
+    // Calculate exact harvest yields (NEVER invent default iron ore when empty)
+    const yields = [{ itemId: spec.primaryItemId, nameZh: spec.primaryItemNameZh, qty: 2, quantity: 2 }];
     const roll = Number.isFinite(actorContext.deterministicRoll)
       ? actorContext.deterministicRoll
       : ((node.position.x * 13 + node.position.z * 7 + (node.stage === VEIN_DEPLETION_STAGES.INTACT_FULL ? 1 : 2)) & 7) / 8;
     if (spec.companionItemId && roll <= spec.companionChance) {
-      yields.push({ itemId: spec.companionItemId, qty: 1 });
+      yields.push({ itemId: spec.companionItemId, qty: 1, quantity: 1 });
     }
 
+    const produced = yields.map((y) => ({ itemId: y.itemId, quantity: y.qty }));
+
+    // Atomic inventory commit BEFORE mutating node.stage or strikeProgress!
     if (actorContext.inventory) {
-      for (const y of yields) addInventoryQty(actorContext.inventory, y.itemId, y.qty);
+      const invCheck = commitAtomicInventoryExchange(actorContext.inventory, {
+        actorId: actorContext.actorId || this._defaultActorId,
+        maxSlots: actorContext.maxSlots ?? null,
+        consumed: [],
+        produced,
+      });
+      if (!invCheck.ok) {
+        return {
+          ok: false,
+          code: invCheck.code,
+          reasonCode: invCheck.code,
+          stationId: node.nodeId,
+          stage: node.stage,
+          consumed: [],
+          produced: [],
+          yields: [],
+          toolDurabilityDelta: 0,
+          stationRevision: node.stationRevision,
+          elapsedGameSeconds: 0,
+          reason: invCheck.reason,
+          messageZh: '行囊空间已满，无法装入新凿下的矿石，矿脉保持原状未损耗。',
+        };
+      }
     }
 
+    node.strikeProgress = 0;
     if (node.stage === VEIN_DEPLETION_STAGES.INTACT_FULL) {
       this._setVeinStage(node, VEIN_DEPLETION_STAGES.CRACKED_HALF);
     } else {
       this._setVeinStage(node, VEIN_DEPLETION_STAGES.DEPLETED_BEDROCK);
+      node.regenRemainingSeconds = node.regenTargetSeconds;
       node.regenRemainingDays = node.regenTargetDays;
     }
+    node.stationRevision += 1;
 
-    return {
+    const harvestRes = {
       ok: true,
       transitionedStage: true,
       stage: node.stage,
+      stationId: node.nodeId,
+      consumed: [],
+      produced,
       yields,
+      toolDurabilityDelta: 0,
+      stationRevision: node.stationRevision,
+      elapsedGameSeconds: 5,
       messageZh: `成功凿下${spec.primaryItemNameZh}，矿脉进入${
         node.stage === VEIN_DEPLETION_STAGES.CRACKED_HALF ? '裂纹半采' : '采空待再生'
       }阶段。`,
     };
+    if (cmdId) this._commandReceipts.set(cmdId, harvestRes);
+    return harvestRes;
+  }
+
+  advanceGeologicalTimeSeconds(elapsedGameSeconds = 0) {
+    const dtSec = Math.max(0, Number(elapsedGameSeconds) || 0);
+    if (dtSec <= 0) return { regeneratedCount: 0, regeneratedNodeIds: [] };
+    let regeneratedCount = 0;
+    const regeneratedNodeIds = [];
+    for (const node of this.veinNodes.values()) {
+      if (node.stage !== VEIN_DEPLETION_STAGES.DEPLETED_BEDROCK) continue;
+      node.regenRemainingSeconds = Math.max(0, node.regenRemainingSeconds - dtSec);
+      node.regenRemainingDays = node.regenRemainingSeconds / GAME_SECONDS_PER_DAY;
+      if (node.regenRemainingSeconds <= 0) {
+        node.regenRemainingSeconds = 0;
+        node.regenRemainingDays = 0;
+        node.strikeProgress = 0;
+        node.stationRevision += 1;
+        this._setVeinStage(node, VEIN_DEPLETION_STAGES.INTACT_FULL);
+        regeneratedCount += 1;
+        regeneratedNodeIds.push(node.nodeId);
+      }
+    }
+    return { regeneratedCount, regeneratedNodeIds };
   }
 
   advanceGeologicalDayTime(deltaGameDays = 1.0) {
     const dtDays = Math.max(0, Number(deltaGameDays) || 0);
-    let regeneratedCount = 0;
+    const res = this.advanceGeologicalTimeSeconds(dtDays * GAME_SECONDS_PER_DAY);
+    return { regeneratedCount: res.regeneratedCount, regeneratedNodeIds: res.regeneratedNodeIds };
+  }
+
+  exportInteractionSockets() {
+    const sockets = [];
     for (const node of this.veinNodes.values()) {
-      if (node.stage !== VEIN_DEPLETION_STAGES.DEPLETED_BEDROCK) continue;
-      node.regenRemainingDays = Math.max(0, node.regenRemainingDays - dtDays);
-      if (node.regenRemainingDays <= 0) {
-        this._setVeinStage(node, VEIN_DEPLETION_STAGES.INTACT_FULL);
-        regeneratedCount += 1;
+      sockets.push(
+        buildCanonicalInteractionSocket({
+          id: `socket_vein_${node.nodeId}`,
+          entityId: node.nodeId,
+          floorId: `stratum_${node.stratumFloor}`,
+          actionId: 'mine_mineral_vein',
+          position: node.position,
+          approachOffsetZ: 1.2,
+          approachRadius: MAX_MINING_STRIKE_DISTANCE_M,
+          revision: node.stationRevision,
+        })
+      );
+    }
+    return sockets;
+  }
+
+  serialize() {
+    return {
+      schemaVersion: 1,
+      seq: this._seq,
+      veinNodes: Array.from(this.veinNodes.values()).map((n) => ({
+        nodeId: n.nodeId,
+        veinId: n.veinId,
+        habitat: n.habitat,
+        stratumFloor: n.stratumFloor,
+        position: { ...n.position },
+        yaw: n.yaw || 0,
+        stage: n.stage,
+        strikeProgress: n.strikeProgress,
+        regenRemainingSeconds: n.regenRemainingSeconds,
+        regenTargetDays: n.regenTargetDays,
+        stationRevision: n.stationRevision,
+      })),
+    };
+  }
+
+  hydrate(snapshot) {
+    if (!snapshot || typeof snapshot !== 'object') return;
+    for (const node of this.veinNodes.values()) {
+      disposeProductionSceneGroup(node.anchorGroup);
+    }
+    this.veinNodes.clear();
+    if (typeof snapshot.seq === 'number' && snapshot.seq > 0) {
+      this._seq = snapshot.seq;
+    }
+    if (Array.isArray(snapshot.veinNodes)) {
+      for (const entry of snapshot.veinNodes) {
+        this.spawnMineralVeinNode(entry.veinId, entry.position, {
+          nodeId: entry.nodeId,
+          habitat: entry.habitat,
+          stratumFloor: entry.stratumFloor,
+          yaw: entry.yaw,
+          initialStage: entry.stage,
+          strikeProgress: entry.strikeProgress,
+          regenDays: entry.regenTargetDays,
+          regenRemainingSeconds: entry.regenRemainingSeconds,
+          stationRevision: entry.stationRevision,
+        });
       }
     }
-    return { regeneratedCount };
+  }
+
+  restore(snapshot) {
+    return this.hydrate(snapshot);
+  }
+
+  dispose() {
+    if (this._disposed) return;
+    this._disposed = true;
+    for (const node of this.veinNodes.values()) {
+      disposeProductionSceneGroup(node.anchorGroup);
+    }
+    this.veinNodes.clear();
+    this._commandReceipts.clear();
+    this._transactionService = null;
+    if (this.sceneRoot) {
+      disposeProductionSceneGroup(this.sceneRoot);
+    }
   }
 }
 
@@ -1792,6 +2325,32 @@ export class MetallurgySmeltingDirector3D {
     this.sceneRoot.name = 'metallurgy_smelting_root';
     this.facilities = new Map();
     this._seq = 1;
+    this._transactionService = options.transactionService || null;
+    this._defaultActorId = options.actorId || 'player';
+    this._commandReceipts = new Map();
+    this._disposed = false;
+  }
+
+  bindTransactionService(service, options = {}) {
+    this._transactionService = service || null;
+    if (options.actorId) {
+      this._defaultActorId = options.actorId;
+    }
+    if (this._transactionService) {
+      for (const st of this.facilities.values()) {
+        this._transactionService.registerSmeltingFurnace(st.facilityId, st.facilityType, {
+          maxTempC: st.maxTempC,
+          position: st.position,
+          currentTempC: st.currentTempC,
+          chargedFuelId: st.chargedFuelId,
+          chargedFluxId: st.chargedFluxId,
+          chargedConcentrates: st.chargedConcentrates,
+          activeSmeltJob: st.activeSmeltJob,
+          revision: st.stationRevision,
+        });
+      }
+    }
+    return this;
   }
 
   registerSmeltingFacility(facilityType, position = { x: 0, y: 0, z: 0 }, options = {}) {
@@ -1809,26 +2368,58 @@ export class MetallurgySmeltingDirector3D {
       maxTempC: options.maxTempC || typeSpec.maxTempC,
       position: { x: meshGroup.position.x, y: meshGroup.position.y, z: meshGroup.position.z },
       meshGroup,
-      currentTempC: 25,
-      chargedFuelId: null,
-      chargedFluxId: null,
-      chargedConcentrates: {},
+      currentTempC: typeof options.currentTempC === 'number' ? options.currentTempC : 25,
+      chargedFuelId: options.chargedFuelId ?? null,
+      chargedFluxId: options.chargedFluxId ?? null,
+      chargedConcentrates: options.chargedConcentrates ? { ...options.chargedConcentrates } : {},
+      activeSmeltJob: options.activeSmeltJob ? { ...options.activeSmeltJob } : null,
+      stationRevision: Number(options.stationRevision) || 0,
     };
     this.facilities.set(facilityId, station);
+    if (this._transactionService) {
+      this._transactionService.registerSmeltingFurnace(facilityId, typeSpec.id, {
+        maxTempC: station.maxTempC,
+        position: station.position,
+        currentTempC: station.currentTempC,
+        chargedFuelId: station.chargedFuelId,
+        chargedFluxId: station.chargedFluxId,
+        chargedConcentrates: station.chargedConcentrates,
+        activeSmeltJob: station.activeSmeltJob,
+        revision: station.stationRevision,
+      });
+    }
     return station;
   }
 
   _verifyFacilityProximity(facilityId, actorPos) {
     const station = this.facilities.get(facilityId);
     if (!station) {
-      return { ok: false, reasonCode: 'FACILITY_NOT_FOUND', messageZh: '未找到指定鼓风高炉设施。' };
+      return {
+        ok: false,
+        code: 'INVALID_STATION',
+        reasonCode: 'FACILITY_NOT_FOUND',
+        stationId: String(facilityId || 'missing_furnace'),
+        consumed: [],
+        produced: [],
+        toolDurabilityDelta: 0,
+        stationRevision: 0,
+        elapsedGameSeconds: 0,
+        messageZh: '未找到指定鼓风高炉设施。',
+      };
     }
     const d = dist3D(actorPos || { x: 9999, y: 0, z: 9999 }, station.position);
     if (d > MAX_FACILITY_INTERACTION_DISTANCE_M) {
       return {
         ok: false,
+        code: 'INVALID_STATION',
         reasonCode: 'NOT_AT_FURNACE',
+        stationId: station.facilityId,
         distanceM: Number(d.toFixed(2)),
+        consumed: [],
+        produced: [],
+        toolDurabilityDelta: 0,
+        stationRevision: station.stationRevision,
+        elapsedGameSeconds: 0,
         messageZh: '必须在王都铸造坊、铁匠高炉、矮人矿站或租屋熔炉旁（3.6米内）实地操作。',
       };
     }
@@ -1836,110 +2427,416 @@ export class MetallurgySmeltingDirector3D {
   }
 
   // Step 1: Crush & beneficiate raw ore at anvil/stamp trough beside furnace
-  crushAndBeneficiateOre(facilityId, actorPos, inventory, rawOreItemId, qty = 1) {
-    const gate = this._verifyFacilityProximity(facilityId, actorPos);
-    if (!gate.ok) return gate;
-    const count = Math.max(1, qty | 0);
-    if (!consumeInventoryQty(inventory, rawOreItemId, count)) {
-      return { ok: false, reasonCode: 'INSUFFICIENT_RAW_ORE', messageZh: `背包内缺少足够的原矿 (${rawOreItemId})。` };
+  // Supports both (facilityId, actorPos, inventory, rawOreItemId, qty, opts)
+  // and (facilityId, rawOreOrVeinId, { actorPos, inventory, qty, commandId })!
+  crushAndBeneficiateOre(facilityId, actorPos, inventory, rawOreItemId, qty = 1, options = {}) {
+    let normPos = actorPos;
+    let normInv = inventory;
+    let normOreId = rawOreItemId;
+    let normQty = qty;
+    let normOpts = options || {};
+
+    if (typeof actorPos === 'string') {
+      normOreId = actorPos;
+      const ctx = inventory && typeof inventory === 'object' ? inventory : {};
+      normPos = ctx.actorPos || this.facilities.get(facilityId)?.position || { x: 0, y: 0, z: 0 };
+      normInv = ctx.inventory || null;
+      normQty = ctx.qty ?? ctx.quantity ?? (typeof rawOreItemId === 'number' ? rawOreItemId : 1);
+      normOpts = ctx;
     }
-    const concentrateId = `concentrated_${rawOreItemId}`;
-    addInventoryQty(inventory, concentrateId, count);
-    return {
+
+    const cmdId =
+      typeof normOpts.commandId === 'string' && normOpts.commandId.trim().length > 0
+        ? normOpts.commandId.trim()
+        : null;
+    if (cmdId && this._commandReceipts.has(cmdId)) {
+      return { ...this._commandReceipts.get(cmdId), idempotentReplay: true };
+    }
+
+    const gate = this._verifyFacilityProximity(facilityId, normPos);
+    if (!gate.ok) return gate;
+    const station = gate.station;
+
+    const resolvedOreId = MINERAL_VEINS_BY_ID[normOreId]?.primaryItemId || normOreId;
+    const count = Math.max(1, normQty | 0);
+    const concentrateId = String(resolvedOreId || '').startsWith('concentrated_')
+      ? resolvedOreId
+      : `concentrated_${resolvedOreId}`;
+
+    const consumed = [{ itemId: resolvedOreId, quantity: count }];
+    const produced = [{ itemId: concentrateId, quantity: count }];
+
+    if (normInv) {
+      const tx = commitAtomicInventoryExchange(normInv, {
+        actorId: normOpts.actorId || this._defaultActorId,
+        maxSlots: normOpts.maxSlots ?? null,
+        consumed,
+        produced,
+      });
+      if (!tx.ok) {
+        return {
+          ok: false,
+          code: tx.code,
+          reasonCode: tx.code === 'INVENTORY_FULL' ? 'INVENTORY_FULL' : 'INSUFFICIENT_RAW_ORE',
+          stationId: station.facilityId,
+          consumed: [],
+          produced: [],
+          toolDurabilityDelta: 0,
+          stationRevision: station.stationRevision,
+          elapsedGameSeconds: 0,
+          messageZh:
+            tx.code === 'INVENTORY_FULL'
+              ? '背包已满，无法容纳洗选后的精矿砂，原矿未扣除。'
+              : `背包内缺少足够的原矿 (${resolvedOreId})。`,
+        };
+      }
+    }
+
+    station.stationRevision += 1;
+    const res = {
       ok: true,
+      stationId: station.facilityId,
       concentrateItemId: concentrateId,
       outputQty: count,
+      consumed,
+      produced,
+      toolDurabilityDelta: 0,
+      stationRevision: station.stationRevision,
+      elapsedGameSeconds: 15 * count,
       messageZh: `已完成碎矿选矿，筛除脉石碎渣得到精洗矿砂 (${concentrateId} x${count})。`,
     };
+    if (cmdId) this._commandReceipts.set(cmdId, res);
+    return res;
   }
 
   // Step 2: Charge fuel, flux & beneficiated ore concentrates into furnace crucible
-  chargeFurnaceFuelAndFlux(facilityId, actorPos, inventory, chargeSpec = {}) {
-    const gate = this._verifyFacilityProximity(facilityId, actorPos);
+  // Supports both (facilityId, actorPos, inventory, chargeSpec, opts)
+  // and (facilityId, chargeSpec, { actorPos, inventory, commandId })!
+  chargeFurnaceFuelAndFlux(facilityId, actorPos, inventory, chargeSpec = {}, options = {}) {
+    let normPos = actorPos;
+    let normInv = inventory;
+    let normSpec = chargeSpec || {};
+    let normOpts = options || {};
+
+    if (!isPositionLike(actorPos) && actorPos && typeof actorPos === 'object') {
+      normSpec = actorPos;
+      const ctx = inventory && typeof inventory === 'object' ? inventory : {};
+      normPos = ctx.actorPos || this.facilities.get(facilityId)?.position || { x: 0, y: 0, z: 0 };
+      normInv = ctx.inventory || null;
+      normOpts = ctx;
+    }
+
+    const cmdId =
+      typeof normOpts.commandId === 'string' && normOpts.commandId.trim().length > 0
+        ? normOpts.commandId.trim()
+        : null;
+    if (cmdId && this._commandReceipts.has(cmdId)) {
+      return { ...this._commandReceipts.get(cmdId), idempotentReplay: true };
+    }
+
+    const gate = this._verifyFacilityProximity(facilityId, normPos);
     if (!gate.ok) return gate;
     const station = gate.station;
 
-    const { fuelItemId, fluxItemId, concentrates = {} } = chargeSpec;
-    if (!fuelItemId || !consumeInventoryQty(inventory, fuelItemId, 1)) {
-      return { ok: false, reasonCode: 'MISSING_FUEL', messageZh: '缺少木炭或无烟精煤燃料。' };
+    const { fuelItemId, fluxItemId, concentrates = {} } = normSpec;
+    if (!fuelItemId) {
+      return {
+        ok: false,
+        code: 'MISSING_MATERIALS',
+        reasonCode: 'MISSING_FUEL',
+        stationId: station.facilityId,
+        consumed: [],
+        produced: [],
+        toolDurabilityDelta: 0,
+        stationRevision: station.stationRevision,
+        elapsedGameSeconds: 0,
+        messageZh: '缺少木炭或无烟精煤燃料。',
+      };
     }
-    if (!fluxItemId || !consumeInventoryQty(inventory, fluxItemId, 1)) {
-      addInventoryQty(inventory, fuelItemId, 1);
-      return { ok: false, reasonCode: 'MISSING_FLUX', messageZh: '缺少石灰石或硼砂助熔剂。' };
+    if (!fluxItemId) {
+      return {
+        ok: false,
+        code: 'MISSING_MATERIALS',
+        reasonCode: 'MISSING_FLUX',
+        stationId: station.facilityId,
+        consumed: [],
+        produced: [],
+        toolDurabilityDelta: 0,
+        stationRevision: station.stationRevision,
+        elapsedGameSeconds: 0,
+        messageZh: '缺少石灰石或硼砂助熔剂。',
+      };
     }
 
-    const deducted = [];
+    if (normInv) {
+      if (getInventoryQty(normInv, fuelItemId, normOpts) < 1) {
+        return {
+          ok: false,
+          code: 'MISSING_MATERIALS',
+          reasonCode: 'MISSING_FUEL',
+          stationId: station.facilityId,
+          consumed: [],
+          produced: [],
+          toolDurabilityDelta: 0,
+          stationRevision: station.stationRevision,
+          elapsedGameSeconds: 0,
+          messageZh: '缺少木炭或无烟精煤燃料。',
+        };
+      }
+      if (getInventoryQty(normInv, fluxItemId, normOpts) < 1) {
+        return {
+          ok: false,
+          code: 'MISSING_MATERIALS',
+          reasonCode: 'MISSING_FLUX',
+          stationId: station.facilityId,
+          consumed: [],
+          produced: [],
+          toolDurabilityDelta: 0,
+          stationRevision: station.stationRevision,
+          elapsedGameSeconds: 0,
+          messageZh: '缺少石灰石或硼砂助熔剂。',
+        };
+      }
+      for (const [cId, reqQty] of Object.entries(concentrates)) {
+        const q = Math.max(1, reqQty | 0);
+        if (getInventoryQty(normInv, cId, normOpts) < q) {
+          return {
+            ok: false,
+            code: 'MISSING_MATERIALS',
+            reasonCode: 'MISSING_CONCENTRATE',
+            stationId: station.facilityId,
+            consumed: [],
+            produced: [],
+            toolDurabilityDelta: 0,
+            stationRevision: station.stationRevision,
+            elapsedGameSeconds: 0,
+            messageZh: `精矿配料不足：${cId}`,
+          };
+        }
+      }
+    }
+
+    const consumed = [
+      { itemId: fuelItemId, quantity: 1 },
+      { itemId: fluxItemId, quantity: 1 },
+    ];
+    for (const [cId, reqQty] of Object.entries(concentrates)) {
+      consumed.push({ itemId: cId, quantity: Math.max(1, reqQty | 0) });
+    }
+
+    if (normInv) {
+      const tx = commitAtomicInventoryExchange(normInv, {
+        actorId: normOpts.actorId || this._defaultActorId,
+        maxSlots: normOpts.maxSlots ?? null,
+        consumed,
+        produced: [],
+      });
+      if (!tx.ok) {
+        return {
+          ok: false,
+          code: tx.code,
+          reasonCode: 'MISSING_CONCENTRATE',
+          stationId: station.facilityId,
+          consumed: [],
+          produced: [],
+          toolDurabilityDelta: 0,
+          stationRevision: station.stationRevision,
+          elapsedGameSeconds: 0,
+          messageZh: tx.reason,
+        };
+      }
+    }
+
     for (const [cId, reqQty] of Object.entries(concentrates)) {
       const q = Math.max(1, reqQty | 0);
-      if (!consumeInventoryQty(inventory, cId, q)) {
-        addInventoryQty(inventory, fuelItemId, 1);
-        addInventoryQty(inventory, fluxItemId, 1);
-        for (const [dId, dq] of deducted) addInventoryQty(inventory, dId, dq);
-        return { ok: false, reasonCode: 'MISSING_CONCENTRATE', messageZh: `精矿配料不足：${cId}` };
-      }
-      deducted.push([cId, q]);
       station.chargedConcentrates[cId] = (station.chargedConcentrates[cId] || 0) + q;
     }
-
     station.chargedFuelId = fuelItemId;
     station.chargedFluxId = fluxItemId;
-    return {
+    station.stationRevision += 1;
+
+    const res = {
       ok: true,
+      stationId: station.facilityId,
       chargedFuelId: fuelItemId,
       chargedFluxId: fluxItemId,
       chargedConcentrates: { ...station.chargedConcentrates },
+      consumed,
+      produced: [],
+      toolDurabilityDelta: 0,
+      stationRevision: station.stationRevision,
+      elapsedGameSeconds: 20,
       messageZh: '精矿、燃料与助熔剂已按配比投入高炉坩埚。',
     };
+    if (cmdId) this._commandReceipts.set(cmdId, res);
+    return res;
   }
 
   // Step 3: Pull bellows to bring furnace chamber into target thermal band (650C / 1080C / 1380C / 1620C)
-  pumpBellowsToTemperature(facilityId, actorPos, targetTempC) {
-    const gate = this._verifyFacilityProximity(facilityId, actorPos);
+  // Supports both (facilityId, actorPos, targetTempC, opts) and (facilityId, tempOrDeltaC, { actorPos, commandId })!
+  pumpBellowsToTemperature(facilityId, actorPos, targetTempC, options = {}) {
+    let normPos = actorPos;
+    let rawTemp = targetTempC;
+    let normOpts = options || {};
+    let isDeltaForm = false;
+
+    if (typeof actorPos === 'number') {
+      rawTemp = actorPos;
+      isDeltaForm = rawTemp > 0 && rawTemp < 400;
+      const ctx = targetTempC && typeof targetTempC === 'object' ? targetTempC : {};
+      normPos = ctx.actorPos || this.facilities.get(facilityId)?.position || { x: 0, y: 0, z: 0 };
+      normOpts = ctx;
+    }
+
+    const cmdId =
+      typeof normOpts.commandId === 'string' && normOpts.commandId.trim().length > 0
+        ? normOpts.commandId.trim()
+        : null;
+    if (cmdId && this._commandReceipts.has(cmdId)) {
+      return { ...this._commandReceipts.get(cmdId), idempotentReplay: true };
+    }
+
+    const gate = this._verifyFacilityProximity(facilityId, normPos);
     if (!gate.ok) return gate;
     const station = gate.station;
     if (!station.chargedFuelId) {
-      return { ok: false, reasonCode: 'NO_FUEL_CHARGED', messageZh: '炉膛尚未投入木炭或无烟煤燃料。' };
+      return {
+        ok: false,
+        code: 'MISSING_MATERIALS',
+        reasonCode: 'NO_FUEL_CHARGED',
+        stationId: station.facilityId,
+        consumed: [],
+        produced: [],
+        toolDurabilityDelta: 0,
+        stationRevision: station.stationRevision,
+        elapsedGameSeconds: 0,
+        messageZh: '炉膛尚未投入木炭或无烟煤燃料。',
+      };
     }
-    const desired = Number(targetTempC) || 1080;
+
+    const desired = isDeltaForm
+      ? Math.min(station.maxTempC, Math.max(station.currentTempC, 430) + Number(rawTemp))
+      : Number(rawTemp) || 1080;
+
     if (desired > station.maxTempC) {
       return {
         ok: false,
+        code: 'INVALID_STATION',
         reasonCode: 'EXCEEDS_FURNACE_MAX_TEMP',
+        stationId: station.facilityId,
+        consumed: [],
+        produced: [],
+        toolDurabilityDelta: 0,
+        stationRevision: station.stationRevision,
+        elapsedGameSeconds: 0,
         messageZh: `${station.nameZh}最高炉温为 ${station.maxTempC}C，需前往王都铸造坊或矮人地热熔炉。`,
       };
     }
     if (desired >= 1250 && station.chargedFuelId === 'fuel_charcoal' && desired > 1400) {
       return {
         ok: false,
+        code: 'CRAFT_FAILED',
         reasonCode: 'FUEL_CALORIFIC_LIMIT',
+        stationId: station.facilityId,
+        consumed: [],
+        produced: [],
+        toolDurabilityDelta: 0,
+        stationRevision: station.stationRevision,
+        elapsedGameSeconds: 0,
         messageZh: '普通木炭难以维持极高温熔炼，请改用无烟精煤或地热魔晶火核。',
       };
     }
+
     station.currentTempC = desired;
-    return {
+    station.stationRevision += 1;
+    const res = {
       ok: true,
+      stationId: station.facilityId,
       currentTempC: station.currentTempC,
+      consumed: [],
+      produced: [],
+      toolDurabilityDelta: 0,
+      stationRevision: station.stationRevision,
+      elapsedGameSeconds: 15,
       messageZh: `拉动双革风箱鼓风助燃，炉膛温度稳定升至 ${station.currentTempC}C。`,
     };
+    if (cmdId) this._commandReceipts.set(cmdId, res);
+    return res;
   }
 
   // Step 4: Pour molten crucible into foundry sand mold -> 16 standard ingots, blanks, fasteners & clear glass vials
-  pourCrucibleIntoSandMold(facilityId, actorPos, inventory, castingRecipeId) {
-    const gate = this._verifyFacilityProximity(facilityId, actorPos);
+  // Strictly 0 fallback ingots on thermal/flux failure or cancellation, and full rollback on INVENTORY_FULL!
+  pourCrucibleIntoSandMold(facilityId, actorPos, inventory, castingRecipeId, options = {}) {
+    let normPos = actorPos;
+    let normInv = inventory;
+    let normRecipeId = castingRecipeId;
+    let normOpts = options || {};
+
+    if (typeof actorPos === 'string') {
+      normRecipeId = actorPos;
+      const ctx = inventory && typeof inventory === 'object' ? inventory : {};
+      normPos = ctx.actorPos || this.facilities.get(facilityId)?.position || { x: 0, y: 0, z: 0 };
+      normInv = ctx.inventory || null;
+      normOpts = ctx;
+    }
+
+    const cmdId =
+      typeof normOpts.commandId === 'string' && normOpts.commandId.trim().length > 0
+        ? normOpts.commandId.trim()
+        : null;
+    if (cmdId && this._commandReceipts.has(cmdId)) {
+      return { ...this._commandReceipts.get(cmdId), idempotentReplay: true };
+    }
+
+    if (normOpts.cancelled === true) {
+      return {
+        ok: false,
+        code: 'CANCELLED',
+        reasonCode: 'CANCELLED',
+        stationId: String(facilityId || 'missing_furnace'),
+        consumed: [],
+        produced: [],
+        toolDurabilityDelta: 0,
+        stationRevision: this.facilities.get(facilityId)?.stationRevision || 0,
+        elapsedGameSeconds: 0,
+        messageZh: '已取消浇铸脱模，未生成任何铸锭。',
+      };
+    }
+
+    const gate = this._verifyFacilityProximity(facilityId, normPos);
     if (!gate.ok) return gate;
     const station = gate.station;
-    const recipe = METALLURGY_CASTINGS_BY_ID[castingRecipeId];
+    const recipe = METALLURGY_CASTINGS_BY_ID[normRecipeId];
     if (!recipe) {
-      return { ok: false, reasonCode: 'UNKNOWN_CASTING_RECIPE', messageZh: `未知熔铸配方：${castingRecipeId}` };
+      return {
+        ok: false,
+        code: 'INVALID_STATION',
+        reasonCode: 'UNKNOWN_CASTING_RECIPE',
+        stationId: station.facilityId,
+        consumed: [],
+        produced: [],
+        toolDurabilityDelta: 0,
+        stationRevision: station.stationRevision,
+        elapsedGameSeconds: 0,
+        messageZh: `未知熔铸配方：${normRecipeId}`,
+      };
     }
 
     const zone = FURNACE_THERMAL_ZONES[recipe.thermalZoneId];
     if (station.currentTempC < zone.minTempC || station.currentTempC > zone.maxTempC) {
       return {
         ok: false,
+        code: 'CRAFT_FAILED',
         reasonCode: 'WRONG_THERMAL_ZONE',
+        stationId: station.facilityId,
+        recipeId: recipe.id,
         currentTempC: station.currentTempC,
         expectedZone: zone,
+        consumed: [],
+        produced: [],
+        toolDurabilityDelta: 0,
+        stationRevision: station.stationRevision,
+        elapsedGameSeconds: 0,
         messageZh: `炉温不匹配：${recipe.nameZh}需处于${zone.nameZh}（${zone.minTempC}C~${zone.maxTempC}C），当前 ${station.currentTempC}C。`,
       };
     }
@@ -1947,7 +2844,15 @@ export class MetallurgySmeltingDirector3D {
     if (station.chargedFluxId !== recipe.requiredFluxId) {
       return {
         ok: false,
+        code: 'CRAFT_FAILED',
         reasonCode: 'FLUX_MISMATCH',
+        stationId: station.facilityId,
+        recipeId: recipe.id,
+        consumed: [],
+        produced: [],
+        toolDurabilityDelta: 0,
+        stationRevision: station.stationRevision,
+        elapsedGameSeconds: 0,
         messageZh: `${recipe.nameZh}需使用助熔剂 ${recipe.requiredFluxId} 造渣去杂。`,
       };
     }
@@ -1956,8 +2861,43 @@ export class MetallurgySmeltingDirector3D {
       if ((station.chargedConcentrates[reqConc] || 0) < reqQty) {
         return {
           ok: false,
+          code: 'MISSING_MATERIALS',
           reasonCode: 'INSUFFICIENT_CHARGED_CONCENTRATE',
+          stationId: station.facilityId,
+          recipeId: recipe.id,
+          consumed: [],
+          produced: [],
+          toolDurabilityDelta: 0,
+          stationRevision: station.stationRevision,
+          elapsedGameSeconds: 0,
           messageZh: `坩埚内缺少精矿 ${reqConc}（需 ${reqQty} 份）。`,
+        };
+      }
+    }
+
+    const produced = [{ itemId: recipe.outputItemId, quantity: recipe.outputQty }];
+
+    // Verify bag space BEFORE draining crucible so INVENTORY_FULL loses 0 molten ore!
+    if (normInv) {
+      const tx = commitAtomicInventoryExchange(normInv, {
+        actorId: normOpts.actorId || this._defaultActorId,
+        maxSlots: normOpts.maxSlots ?? null,
+        consumed: [],
+        produced,
+      });
+      if (!tx.ok) {
+        return {
+          ok: false,
+          code: tx.code,
+          reasonCode: 'INVENTORY_FULL',
+          stationId: station.facilityId,
+          recipeId: recipe.id,
+          consumed: [],
+          produced: [],
+          toolDurabilityDelta: 0,
+          stationRevision: station.stationRevision,
+          elapsedGameSeconds: 0,
+          messageZh: '背包已满，无法取出铸锭，炽热熔液仍保留于高炉坩埚中未损失。',
         };
       }
     }
@@ -1969,16 +2909,143 @@ export class MetallurgySmeltingDirector3D {
     station.chargedFuelId = null;
     station.chargedFluxId = null;
     station.currentTempC = 320;
+    station.stationRevision += 1;
 
-    addInventoryQty(inventory, recipe.outputItemId, recipe.outputQty);
-    return {
+    const res = {
       ok: true,
+      stationId: station.facilityId,
+      recipeId: recipe.id,
       castingId: recipe.id,
       outputItemId: recipe.outputItemId,
       outputQty: recipe.outputQty,
       nameZh: recipe.nameZh,
+      consumed: [],
+      produced,
+      toolDurabilityDelta: 0,
+      stationRevision: station.stationRevision,
+      elapsedGameSeconds: 30,
       messageZh: `倾倒炽热坩埚入砂模冷却脱模，成功铸出${recipe.nameZh} x${recipe.outputQty}。`,
     };
+    if (cmdId) this._commandReceipts.set(cmdId, res);
+    return res;
+  }
+
+  advanceSmeltingTimeSeconds(elapsedGameSeconds = 0) {
+    const dtSec = Math.max(0, Number(elapsedGameSeconds) || 0);
+    if (dtSec <= 0) return { completedFacilityIds: [] };
+    const completedFacilityIds = [];
+    for (const station of this.facilities.values()) {
+      const job = station.activeSmeltJob;
+      if (!job || job.status !== 'smelting') continue;
+      job.elapsedSec = Math.min(job.totalDurationSec, (job.elapsedSec || 0) + dtSec);
+      job.remainingSec = Math.max(0, job.totalDurationSec - job.elapsedSec);
+      if (job.remainingSec <= 0) {
+        job.remainingSec = 0;
+        job.status = 'ready_to_collect';
+        station.stationRevision += 1;
+        completedFacilityIds.push(station.facilityId);
+      }
+    }
+    return { completedFacilityIds };
+  }
+
+  exportInteractionSockets() {
+    const sockets = [];
+    for (const station of this.facilities.values()) {
+      sockets.push(
+        buildCanonicalInteractionSocket({
+          id: `socket_furnace_${station.facilityId}`,
+          entityId: station.facilityId,
+          floorId: 'ground',
+          actionId: 'smelt_metallurgy_furnace',
+          position: station.position,
+          approachOffsetZ: 1.35,
+          approachRadius: MAX_FACILITY_INTERACTION_DISTANCE_M,
+          revision: station.stationRevision,
+        })
+      );
+      sockets.push(
+        buildCanonicalInteractionSocket({
+          id: `socket_anvil_${station.facilityId}`,
+          entityId: station.facilityId,
+          floorId: 'ground',
+          actionId: 'forge_blacksmith_anvil',
+          position: {
+            x: station.position.x + 0.95,
+            y: station.position.y,
+            z: station.position.z + 0.25,
+          },
+          approachOffsetZ: 1.05,
+          approachRadius: MAX_FACILITY_INTERACTION_DISTANCE_M,
+          revision: station.stationRevision,
+        })
+      );
+    }
+    return sockets;
+  }
+
+  serialize() {
+    return {
+      schemaVersion: 1,
+      seq: this._seq,
+      facilities: Array.from(this.facilities.values()).map((s) => ({
+        facilityId: s.facilityId,
+        facilityType: s.facilityType,
+        nameZh: s.nameZh,
+        maxTempC: s.maxTempC,
+        position: { ...s.position },
+        currentTempC: s.currentTempC,
+        chargedFuelId: s.chargedFuelId,
+        chargedFluxId: s.chargedFluxId,
+        chargedConcentrates: { ...s.chargedConcentrates },
+        activeSmeltJob: s.activeSmeltJob ? { ...s.activeSmeltJob } : null,
+        stationRevision: s.stationRevision,
+      })),
+    };
+  }
+
+  hydrate(snapshot) {
+    if (!snapshot || typeof snapshot !== 'object') return;
+    for (const st of this.facilities.values()) {
+      disposeProductionSceneGroup(st.meshGroup);
+    }
+    this.facilities.clear();
+    if (typeof snapshot.seq === 'number' && snapshot.seq > 0) {
+      this._seq = snapshot.seq;
+    }
+    if (Array.isArray(snapshot.facilities)) {
+      for (const entry of snapshot.facilities) {
+        this.registerSmeltingFacility(entry.facilityType, entry.position, {
+          facilityId: entry.facilityId,
+          nameZh: entry.nameZh,
+          maxTempC: entry.maxTempC,
+          currentTempC: entry.currentTempC,
+          chargedFuelId: entry.chargedFuelId,
+          chargedFluxId: entry.chargedFluxId,
+          chargedConcentrates: entry.chargedConcentrates,
+          activeSmeltJob: entry.activeSmeltJob,
+          stationRevision: entry.stationRevision,
+        });
+      }
+    }
+  }
+
+  restore(snapshot) {
+    return this.hydrate(snapshot);
+  }
+
+  dispose() {
+    if (this._disposed) return;
+    this._disposed = true;
+    for (const st of this.facilities.values()) {
+      disposeProductionSceneGroup(st.meshGroup);
+    }
+    this.facilities.clear();
+    this._commandReceipts.clear();
+    this._transactionService = null;
+    if (this.sceneRoot) {
+      disposeProductionSceneGroup(this.sceneRoot);
+    }
   }
 }
 
@@ -1992,6 +3059,28 @@ export class AlchemyAndDyeDistilleryDirector3D {
     this.sceneRoot.name = 'alchemy_and_dye_distillery_root';
     this.facilities = new Map();
     this._seq = 1;
+    this._transactionService = options.transactionService || null;
+    this._defaultActorId = options.actorId || 'player';
+    this._commandReceipts = new Map();
+    this._disposed = false;
+  }
+
+  bindTransactionService(service, options = {}) {
+    this._transactionService = service || null;
+    if (options.actorId) {
+      this._defaultActorId = options.actorId;
+    }
+    if (this._transactionService) {
+      for (const bench of this.facilities.values()) {
+        this._transactionService.registerAlchemyBench(bench.benchId, bench.facilityType, {
+          position: bench.position,
+          sortedTray: bench.sortedTray,
+          processedPowders: bench.processedPowders,
+          revision: bench.stationRevision,
+        });
+      }
+    }
+    return this;
   }
 
   registerAlchemyBench(facilityType, position = { x: 0, y: 0, z: 0 }, options = {}) {
@@ -2008,24 +3097,51 @@ export class AlchemyAndDyeDistilleryDirector3D {
       nameZh: options.nameZh || typeSpec.nameZh,
       position: { x: meshGroup.position.x, y: meshGroup.position.y, z: meshGroup.position.z },
       meshGroup,
-      sortedTray: {},
-      processedPowders: {},
+      sortedTray: options.sortedTray ? { ...options.sortedTray } : {},
+      processedPowders: options.processedPowders ? { ...options.processedPowders } : {},
+      stationRevision: Number(options.stationRevision) || 0,
     };
     this.facilities.set(benchId, bench);
+    if (this._transactionService) {
+      this._transactionService.registerAlchemyBench(benchId, typeSpec.id, {
+        position: bench.position,
+        sortedTray: bench.sortedTray,
+        processedPowders: bench.processedPowders,
+        revision: bench.stationRevision,
+      });
+    }
     return bench;
   }
 
   _verifyBenchProximity(benchId, actorPos) {
     const bench = this.facilities.get(benchId);
     if (!bench) {
-      return { ok: false, reasonCode: 'BENCH_NOT_FOUND', messageZh: '未找到指定炼金蒸馏台。' };
+      return {
+        ok: false,
+        code: 'INVALID_STATION',
+        reasonCode: 'BENCH_NOT_FOUND',
+        stationId: String(benchId || 'missing_bench'),
+        consumed: [],
+        produced: [],
+        toolDurabilityDelta: 0,
+        stationRevision: 0,
+        elapsedGameSeconds: 0,
+        messageZh: '未找到指定炼金蒸馏台。',
+      };
     }
     const d = dist3D(actorPos || { x: 9999, y: 0, z: 9999 }, bench.position);
     if (d > MAX_FACILITY_INTERACTION_DISTANCE_M) {
       return {
         ok: false,
+        code: 'INVALID_STATION',
         reasonCode: 'NOT_AT_ALCHEMY_BENCH',
+        stationId: bench.benchId,
         distanceM: Number(d.toFixed(2)),
+        consumed: [],
+        produced: [],
+        toolDurabilityDelta: 0,
+        stationRevision: bench.stationRevision,
+        elapsedGameSeconds: 0,
         messageZh: '必须在城邦百草药铺、地下蕈人药圃台或租屋炼金蒸馏台旁（3.6米内）实地配药熬染。',
       };
     }
@@ -2033,78 +3149,190 @@ export class AlchemyAndDyeDistilleryDirector3D {
   }
 
   // Step 0 (Optional Workshop Prep): Render raw beeswax, flaxseed, or grain harvest into base alchemy solvent
-  prepareBaseSolventOnBench(benchId, actorPos, inventory, rawInputId, qty = 1) {
+  prepareBaseSolventOnBench(benchId, actorPos, inventory, rawInputId, qty = 1, options = {}) {
+    const cmdId =
+      typeof options.commandId === 'string' && options.commandId.trim().length > 0
+        ? options.commandId.trim()
+        : null;
+    if (cmdId && this._commandReceipts.has(cmdId)) {
+      return { ...this._commandReceipts.get(cmdId), idempotentReplay: true };
+    }
+
     const gate = this._verifyBenchProximity(benchId, actorPos);
     if (!gate.ok) return gate;
+    const bench = gate.bench;
     const count = Math.max(1, qty | 0);
     const bridge = resolveUpstreamReagentBridgeEntry(rawInputId);
-    const solventId = bridge?.convertibleSolventId || (
-      rawInputId === 'fauna_honeybee_beeswax' || rawInputId === 'pure_golden_beeswax'
+    const solventId =
+      bridge?.convertibleSolventId ||
+      (rawInputId === 'fauna_honeybee_beeswax' || rawInputId === 'pure_golden_beeswax'
         ? 'solvent_beeswax_salve_base'
         : rawInputId === 'crop_silverstream_flax'
           ? 'solvent_linseed_oil'
           : rawInputId === 'crop_brewers_two_row_barley' || rawInputId === 'crop_goldenspike_wheat'
             ? 'solvent_distilled_grain_spirit'
-            : null
-    );
+            : null);
     if (!solventId) {
       return {
         ok: false,
+        code: 'INVALID_STATION',
         reasonCode: 'NOT_SOLVENT_PRECURSOR',
+        stationId: bench.benchId,
+        consumed: [],
+        produced: [],
+        toolDurabilityDelta: 0,
+        stationRevision: bench.stationRevision,
+        elapsedGameSeconds: 0,
         messageZh: `${rawInputId} 无法直接萃取或融化为炼金基底溶剂。`,
       };
     }
-    const consumeId = getInventoryQty(inventory, rawInputId) >= count
-      ? rawInputId
-      : (bridge && getInventoryQty(inventory, bridge.id) >= count ? bridge.id : rawInputId);
-    if (!consumeInventoryQty(inventory, consumeId, count)) {
+    const consumeId =
+      getInventoryQty(inventory, rawInputId, options) >= count
+        ? rawInputId
+        : bridge && getInventoryQty(inventory, bridge.id, options) >= count
+          ? bridge.id
+          : rawInputId;
+
+    const consumed = [{ itemId: consumeId, quantity: count }];
+    const produced = [{ itemId: solventId, quantity: count }];
+
+    const tx = commitAtomicInventoryExchange(inventory, {
+      actorId: options.actorId || this._defaultActorId,
+      maxSlots: options.maxSlots ?? null,
+      consumed,
+      produced,
+    });
+    if (!tx.ok) {
       return {
         ok: false,
-        reasonCode: 'MISSING_SOLVENT_PRECURSOR',
-        messageZh: `背包内缺少足够的基底原料 (${rawInputId})。`,
+        code: tx.code,
+        reasonCode: tx.code === 'INVENTORY_FULL' ? 'INVENTORY_FULL' : 'MISSING_SOLVENT_PRECURSOR',
+        stationId: bench.benchId,
+        consumed: [],
+        produced: [],
+        toolDurabilityDelta: 0,
+        stationRevision: bench.stationRevision,
+        elapsedGameSeconds: 0,
+        messageZh:
+          tx.code === 'INVENTORY_FULL'
+            ? '背包空间已满，无法装入精制基底溶剂，原料未扣除。'
+            : `背包内缺少足够的基底原料 (${rawInputId})。`,
       };
     }
-    addInventoryQty(inventory, solventId, count);
+
+    bench.stationRevision += 1;
     const solvName = ALCHEMY_BASE_SOLVENTS[solventId]?.nameZh || solventId;
-    return {
+    const res = {
       ok: true,
+      stationId: bench.benchId,
       consumedItemId: consumeId,
       solventId,
       outputQty: count,
+      consumed,
+      produced,
+      toolDurabilityDelta: 0,
+      stationRevision: bench.stationRevision,
+      elapsedGameSeconds: 20 * count,
       messageZh: `已在炼金台文火精制出【${solvName}】x${count}。`,
     };
+    if (cmdId) this._commandReceipts.set(cmdId, res);
+    return res;
   }
 
   // Step 1: Sort & clean raw herbs, flowers, pigment minerals, homestead crops, or gentle small-critter harvests onto bench tray
-  sortRawReagentsOntoTray(benchId, actorPos, inventory, reagentCounts = {}) {
+  sortRawReagentsOntoTray(benchId, actorPos, inventory, reagentCounts = {}, options = {}) {
+    const cmdId =
+      typeof options.commandId === 'string' && options.commandId.trim().length > 0
+        ? options.commandId.trim()
+        : null;
+    if (cmdId && this._commandReceipts.has(cmdId)) {
+      return { ...this._commandReceipts.get(cmdId), idempotentReplay: true };
+    }
+
     const gate = this._verifyBenchProximity(benchId, actorPos);
     if (!gate.ok) return gate;
     const bench = gate.bench;
 
-    const deducted = [];
+    const consumed = [];
     for (const [rId, rawQty] of Object.entries(reagentCounts)) {
       const q = Math.max(1, rawQty | 0);
       const bridge = resolveUpstreamReagentBridgeEntry(rId);
-      const actualId = getInventoryQty(inventory, rId) >= q
-        ? rId
-        : (bridge && getInventoryQty(inventory, bridge.id) >= q ? bridge.id : rId);
-      if (!consumeInventoryQty(inventory, actualId, q)) {
-        for (const [dId, dq] of deducted) addInventoryQty(inventory, dId, dq);
-        return { ok: false, reasonCode: 'MISSING_RAW_REAGENT', messageZh: `缺少原料：${rId}` };
+      const actualId =
+        getInventoryQty(inventory, rId, options) >= q
+          ? rId
+          : bridge && getInventoryQty(inventory, bridge.id, options) >= q
+            ? bridge.id
+            : rId;
+      if (inventory && getInventoryQty(inventory, actualId, options) < q) {
+        return {
+          ok: false,
+          code: 'MISSING_MATERIALS',
+          reasonCode: 'MISSING_RAW_REAGENT',
+          stationId: bench.benchId,
+          consumed: [],
+          produced: [],
+          toolDurabilityDelta: 0,
+          stationRevision: bench.stationRevision,
+          elapsedGameSeconds: 0,
+          messageZh: `缺少原料：${rId}`,
+        };
       }
-      deducted.push([actualId, q]);
-      bench.sortedTray[actualId] = (bench.sortedTray[actualId] || 0) + q;
+      consumed.push({ itemId: actualId, quantity: q });
     }
 
-    return {
+    if (inventory && consumed.length > 0) {
+      const tx = commitAtomicInventoryExchange(inventory, {
+        actorId: options.actorId || this._defaultActorId,
+        maxSlots: options.maxSlots ?? null,
+        consumed,
+        produced: [],
+      });
+      if (!tx.ok) {
+        return {
+          ok: false,
+          code: tx.code,
+          reasonCode: 'MISSING_RAW_REAGENT',
+          stationId: bench.benchId,
+          consumed: [],
+          produced: [],
+          toolDurabilityDelta: 0,
+          stationRevision: bench.stationRevision,
+          elapsedGameSeconds: 0,
+          messageZh: tx.reason,
+        };
+      }
+    }
+
+    for (const item of consumed) {
+      bench.sortedTray[item.itemId] = (bench.sortedTray[item.itemId] || 0) + item.quantity;
+    }
+    bench.stationRevision += 1;
+
+    const res = {
       ok: true,
+      stationId: bench.benchId,
       sortedTray: { ...bench.sortedTray },
+      consumed,
+      produced: [],
+      toolDurabilityDelta: 0,
+      stationRevision: bench.stationRevision,
+      elapsedGameSeconds: 10,
       messageZh: '已完成药材、农庄本草、温和生物采集物与矿物原石净选分拣。',
     };
+    if (cmdId) this._commandReceipts.set(cmdId, res);
+    return res;
   }
 
-  // Step 2: Grind in bluestone mortar (`mortar_grind`) or dry gently over low brazier (`gentle_dry`)
-  grindOrDryReagentsInMortar(benchId, actorPos, reagentId, method = 'mortar_grind', qty = 1) {
+  // Step 2: Grind in bluestone mortar (mortar_grind) or dry gently over low brazier (gentle_dry)
+  grindOrDryReagentsInMortar(benchId, actorPos, reagentId, method = 'mortar_grind', qty = 1, options = {}) {
+    const cmdId =
+      typeof options.commandId === 'string' && options.commandId.trim().length > 0
+        ? options.commandId.trim()
+        : null;
+    if (cmdId && this._commandReceipts.has(cmdId)) {
+      return { ...this._commandReceipts.get(cmdId), idempotentReplay: true };
+    }
+
     const gate = this._verifyBenchProximity(benchId, actorPos);
     if (!gate.ok) return gate;
     const bench = gate.bench;
@@ -2118,7 +3346,14 @@ export class AlchemyAndDyeDistilleryDirector3D {
     if (!trayKey) {
       return {
         ok: false,
+        code: 'MISSING_MATERIALS',
         reasonCode: 'REAGENT_NOT_SORTED_ON_TRAY',
+        stationId: bench.benchId,
+        consumed: [],
+        produced: [],
+        toolDurabilityDelta: 0,
+        stationRevision: bench.stationRevision,
+        elapsedGameSeconds: 0,
         messageZh: `请先将 ${reagentId} 分拣至药台托盘再行研磨或烘干。`,
       };
     }
@@ -2144,22 +3379,55 @@ export class AlchemyAndDyeDistilleryDirector3D {
         });
       }
     }
+    bench.stationRevision += 1;
 
-    return {
+    const res = {
       ok: true,
+      stationId: bench.benchId,
       processedKey,
       canonicalReagentId: primaryCanon,
       sourceReagentId: trayKey,
       qty: count,
+      consumed: [],
+      produced: [],
+      toolDurabilityDelta: 0,
+      stationRevision: bench.stationRevision,
+      elapsedGameSeconds: 12 * count,
       messageZh:
         method === 'gentle_dry'
           ? `已文火慢烘去除多余水汽，制得干制熟药 (${processedKey})。`
           : `已在青石药臼中细细捣碎研磨成均匀细粉 (${processedKey})。`,
     };
+    if (cmdId) this._commandReceipts.set(cmdId, res);
+    return res;
   }
 
   // Step 3: Simmer/distill in glass alembic retort with chosen base solvent & bottle into glass vial / dye jar
-  distillOrSimmerRecipe(benchId, actorPos, inventory, recipeIdOrAlias, chosenSolventId) {
+  // Strictly 0 fallback items on failure/cancellation, and full atomic rollback on INVENTORY_FULL!
+  distillOrSimmerRecipe(benchId, actorPos, inventory, recipeIdOrAlias, chosenSolventId, options = {}) {
+    const cmdId =
+      typeof options.commandId === 'string' && options.commandId.trim().length > 0
+        ? options.commandId.trim()
+        : null;
+    if (cmdId && this._commandReceipts.has(cmdId)) {
+      return { ...this._commandReceipts.get(cmdId), idempotentReplay: true };
+    }
+
+    if (options.cancelled === true) {
+      return {
+        ok: false,
+        code: 'CANCELLED',
+        reasonCode: 'CANCELLED',
+        stationId: String(benchId || 'missing_bench'),
+        consumed: [],
+        produced: [],
+        toolDurabilityDelta: 0,
+        stationRevision: this.facilities.get(benchId)?.stationRevision || 0,
+        elapsedGameSeconds: 0,
+        messageZh: '已取消蒸馏工序，未生成任何药剂或染膏。',
+      };
+    }
+
     const gate = this._verifyBenchProximity(benchId, actorPos);
     if (!gate.ok) return gate;
     const bench = gate.bench;
@@ -2167,7 +3435,18 @@ export class AlchemyAndDyeDistilleryDirector3D {
     const recipe =
       ALCHEMY_RECIPES_BY_ID[recipeIdOrAlias] || resolveCraftableGarmentDye(recipeIdOrAlias);
     if (!recipe) {
-      return { ok: false, reasonCode: 'UNKNOWN_ALCHEMY_RECIPE', messageZh: `未知炼药或制染配方：${recipeIdOrAlias}` };
+      return {
+        ok: false,
+        code: 'INVALID_STATION',
+        reasonCode: 'UNKNOWN_ALCHEMY_RECIPE',
+        stationId: bench.benchId,
+        consumed: [],
+        produced: [],
+        toolDurabilityDelta: 0,
+        stationRevision: bench.stationRevision,
+        elapsedGameSeconds: 0,
+        messageZh: `未知炼药或制染配方：${recipeIdOrAlias}`,
+      };
     }
 
     const effectiveSolventId = chosenSolventId || recipe.solventId;
@@ -2179,56 +3458,70 @@ export class AlchemyAndDyeDistilleryDirector3D {
       const expectedSolvent = ALCHEMY_BASE_SOLVENTS[recipe.solventId]?.nameZh || recipe.solventId;
       return {
         ok: false,
+        code: 'CRAFT_FAILED',
         reasonCode: 'SOLVENT_MISMATCH',
+        stationId: bench.benchId,
+        recipeId: recipe.id,
+        consumed: [],
+        produced: [],
+        toolDurabilityDelta: 0,
+        stationRevision: bench.stationRevision,
+        elapsedGameSeconds: 0,
         messageZh: `${recipe.nameZh}需要使用基底溶剂【${expectedSolvent}】进行萃取蒸馏。`,
       };
     }
 
-    // Allow direct on-the-fly melting of raw golden beeswax if beeswax salve base is requested
-    let consumedSolventId = effectiveSolventId;
-    if (!consumeInventoryQty(inventory, effectiveSolventId, 1)) {
-      if (
-        effectiveSolventId === 'solvent_beeswax_salve_base' &&
-        (consumeInventoryQty(inventory, 'pure_golden_beeswax', 1) ||
-          consumeInventoryQty(inventory, 'fauna_honeybee_beeswax', 1))
-      ) {
-        consumedSolventId = '_melted_raw_beeswax';
-      } else {
-        return {
-          ok: false,
-          reasonCode: 'MISSING_SOLVENT',
-          messageZh: `缺少基底溶剂：${ALCHEMY_BASE_SOLVENTS[effectiveSolventId]?.nameZh || effectiveSolventId}`,
-        };
+    let actualSolventItemId = null;
+    if (!inventory || getInventoryQty(inventory, effectiveSolventId, options) >= 1) {
+      actualSolventItemId = effectiveSolventId;
+    } else if (effectiveSolventId === 'solvent_beeswax_salve_base') {
+      if (getInventoryQty(inventory, 'pure_golden_beeswax', options) >= 1) {
+        actualSolventItemId = 'pure_golden_beeswax';
+      } else if (getInventoryQty(inventory, 'fauna_honeybee_beeswax', options) >= 1) {
+        actualSolventItemId = 'fauna_honeybee_beeswax';
       }
     }
+    if (!actualSolventItemId) {
+      return {
+        ok: false,
+        code: 'MISSING_MATERIALS',
+        reasonCode: 'MISSING_SOLVENT',
+        stationId: bench.benchId,
+        recipeId: recipe.id,
+        consumed: [],
+        produced: [],
+        toolDurabilityDelta: 0,
+        stationRevision: bench.stationRevision,
+        elapsedGameSeconds: 0,
+        messageZh: `缺少基底溶剂：${ALCHEMY_BASE_SOLVENTS[effectiveSolventId]?.nameZh || effectiveSolventId}`,
+      };
+    }
 
-    const refundSolvent = () => {
-      if (consumedSolventId === '_melted_raw_beeswax') {
-        addInventoryQty(inventory, 'pure_golden_beeswax', 1);
-      } else {
-        addInventoryQty(inventory, consumedSolventId, 1);
-      }
-    };
-
-    // Primary vessel check; garment dye pastes also accept self-blown high-furnace clear glass vials when ceramic jar is absent
-    let usedVesselId = recipe.vesselItemId;
-    if (!consumeInventoryQty(inventory, recipe.vesselItemId, 1)) {
-      if (recipe.category === 'garment_dye' && consumeInventoryQty(inventory, 'empty_glass_vial', 1)) {
-        usedVesselId = 'empty_glass_vial';
-      } else {
-        refundSolvent();
-        return {
-          ok: false,
-          reasonCode: 'MISSING_EMPTY_VESSEL',
-          messageZh: `缺少盛装容器（${recipe.vesselItemId === 'empty_glass_vial' ? '空玻璃药瓶' : '陶制染膏罐或空玻璃药瓶'}）。`,
-        };
-      }
+    let usedVesselId = null;
+    if (!inventory || getInventoryQty(inventory, recipe.vesselItemId, options) >= 1) {
+      usedVesselId = recipe.vesselItemId;
+    } else if (recipe.category === 'garment_dye' && getInventoryQty(inventory, 'empty_glass_vial', options) >= 1) {
+      usedVesselId = 'empty_glass_vial';
+    }
+    if (!usedVesselId) {
+      return {
+        ok: false,
+        code: 'MISSING_MATERIALS',
+        reasonCode: 'MISSING_EMPTY_VESSEL',
+        stationId: bench.benchId,
+        recipeId: recipe.id,
+        consumed: [],
+        produced: [],
+        toolDurabilityDelta: 0,
+        stationRevision: bench.stationRevision,
+        elapsedGameSeconds: 0,
+        messageZh: `缺少盛装容器（${recipe.vesselItemId === 'empty_glass_vial' ? '空玻璃药瓶' : '陶制染膏罐或空玻璃药瓶'}）。`,
+      };
     }
 
     const prefix = recipe.processMethod === 'gentle_dry' ? 'dried_' : 'ground_';
     const altPrefix = prefix === 'dried_' ? 'ground_' : 'dried_';
 
-    // Resolve processed powders (supporting canonical reagents, multi-canonical crop/critter tokens, and gentle-harvest substitutions)
     const candidateRoutes = [
       recipe.rawReagents,
       ...(GENTLE_HARVEST_ALTERNATIVE_RECIPE_ROUTES[recipe.id] || []),
@@ -2279,23 +3572,64 @@ export class AlchemyAndDyeDistilleryDirector3D {
     }
 
     if (!matchedPowderKeys) {
-      refundSolvent();
-      addInventoryQty(inventory, usedVesselId, 1);
       return {
         ok: false,
+        code: 'MISSING_MATERIALS',
         reasonCode: 'MISSING_PROCESSED_POWDER',
+        stationId: bench.benchId,
+        recipeId: recipe.id,
+        consumed: [],
+        produced: [],
+        toolDurabilityDelta: 0,
+        stationRevision: bench.stationRevision,
+        elapsedGameSeconds: 0,
         messageZh: `尚未在药臼完成预处理工序：需先制备 ${firstMissingKey}。`,
       };
+    }
+
+    const consumed = [
+      { itemId: actualSolventItemId, quantity: 1 },
+      { itemId: usedVesselId, quantity: 1 },
+    ];
+    const produced = [{ itemId: recipe.id, quantity: recipe.outputQty }];
+
+    // Atomic bag exchange BEFORE deducting processedPowders!
+    if (inventory) {
+      const tx = commitAtomicInventoryExchange(inventory, {
+        actorId: options.actorId || this._defaultActorId,
+        maxSlots: options.maxSlots ?? null,
+        consumed,
+        produced,
+      });
+      if (!tx.ok) {
+        return {
+          ok: false,
+          code: tx.code,
+          reasonCode: tx.code === 'INVENTORY_FULL' ? 'INVENTORY_FULL' : 'MISSING_SOLVENT',
+          stationId: bench.benchId,
+          recipeId: recipe.id,
+          consumed: [],
+          produced: [],
+          toolDurabilityDelta: 0,
+          stationRevision: bench.stationRevision,
+          elapsedGameSeconds: 0,
+          messageZh:
+            tx.code === 'INVENTORY_FULL'
+              ? '背包已满，无法装入炼成药剂或染膏，全部溶剂、空瓶与药粉均保留未扣。'
+              : tx.reason,
+        };
+      }
     }
 
     for (const k of matchedPowderKeys) {
       bench.processedPowders[k] -= 1;
       if (bench.processedPowders[k] <= 0) delete bench.processedPowders[k];
     }
+    bench.stationRevision += 1;
 
-    addInventoryQty(inventory, recipe.id, recipe.outputQty);
-    return {
+    const res = {
       ok: true,
+      stationId: bench.benchId,
       recipeId: recipe.id,
       category: recipe.category,
       nameZh: recipe.nameZh,
@@ -2304,48 +3638,126 @@ export class AlchemyAndDyeDistilleryDirector3D {
       solventUsedId: effectiveSolventId,
       colorHex: recipe.colorHex || null,
       boundedEffect: recipe.boundedEffect,
+      consumed,
+      produced,
+      toolDurabilityDelta: 0,
+      stationRevision: bench.stationRevision,
+      elapsedGameSeconds: 60,
       messageZh: `玻璃曲颈甑文火冷凝萃取完毕，成功炼得【${recipe.nameZh}】x${recipe.outputQty}。`,
     };
+    if (cmdId) this._commandReceipts.set(cmdId, res);
+    return res;
   }
 
   /**
    * Executes the full 3-step physical bench workflow (sort -> mortar/dry -> alembic distill)
-   * directly from gentle critter harvests, 38 homestead crops, mineral pigments, and furnace-blown glass vials.
+   * atomically with savepoint rollback if any stage (including INVENTORY_FULL or MISSING_SOLVENT) fails!
    */
-  craftAlchemyOrDyeFromHarvestsAtBench(benchId, actorPos, inventory, craftSpec = {}) {
+  craftAlchemyOrDyeFromHarvestsAtBench(benchId, actorPos, inventory, craftSpec = {}, options = {}) {
+    const mergedOpts = { ...craftSpec, ...options };
+    const cmdId =
+      typeof mergedOpts.commandId === 'string' && mergedOpts.commandId.trim().length > 0
+        ? mergedOpts.commandId.trim()
+        : null;
+    if (cmdId && this._commandReceipts.has(cmdId)) {
+      return { ...this._commandReceipts.get(cmdId), idempotentReplay: true };
+    }
+
     const gate = this._verifyBenchProximity(benchId, actorPos);
     if (!gate.ok) return gate;
+    const bench = gate.bench;
+
     const recipe =
       ALCHEMY_RECIPES_BY_ID[craftSpec.recipeId] || resolveCraftableGarmentDye(craftSpec.recipeId);
     if (!recipe) {
-      return { ok: false, reasonCode: 'UNKNOWN_ALCHEMY_RECIPE', messageZh: `未知炼药或制染配方：${craftSpec.recipeId}` };
+      return {
+        ok: false,
+        code: 'INVALID_STATION',
+        reasonCode: 'UNKNOWN_ALCHEMY_RECIPE',
+        stationId: bench.benchId,
+        consumed: [],
+        produced: [],
+        toolDurabilityDelta: 0,
+        stationRevision: bench.stationRevision,
+        elapsedGameSeconds: 0,
+        messageZh: `未知炼药或制染配方：${craftSpec.recipeId}`,
+      };
     }
-    const rawList = Array.isArray(craftSpec.rawReagents) && craftSpec.rawReagents.length > 0
-      ? craftSpec.rawReagents
-      : [...recipe.rawReagents];
+
+    const invSp = isInventoryServiceLike(inventory)
+      ? inventory.createSavepoint()
+      : createLegacyInventorySavepoint(inventory);
+    const prevTray = { ...bench.sortedTray };
+    const prevPowders = { ...bench.processedPowders };
+    const prevTokens = Array.isArray(bench._multiCanonicalTokens)
+      ? bench._multiCanonicalTokens.map((t) => ({ ...t, alternates: [...t.alternates] }))
+      : undefined;
+    const prevOriginPool = bench._processedOriginPool ? { ...bench._processedOriginPool } : undefined;
+    const prevRevision = bench.stationRevision;
+
+    const rollbackThreeSteps = () => {
+      if (isInventoryServiceLike(inventory)) {
+        inventory.rollbackToSavepoint(invSp);
+      } else {
+        restoreLegacyInventorySavepoint(inventory, invSp);
+      }
+      bench.sortedTray = prevTray;
+      bench.processedPowders = prevPowders;
+      bench._multiCanonicalTokens = prevTokens;
+      bench._processedOriginPool = prevOriginPool;
+      bench.stationRevision = prevRevision;
+    };
+
+    const rawList =
+      Array.isArray(craftSpec.rawReagents) && craftSpec.rawReagents.length > 0
+        ? craftSpec.rawReagents
+        : [...recipe.rawReagents];
     const counts = {};
     for (const r of rawList) counts[r] = (counts[r] || 0) + 1;
 
-    const sortRes = this.sortRawReagentsOntoTray(benchId, actorPos, inventory, counts);
-    if (!sortRes.ok) return sortRes;
+    const sortRes = this.sortRawReagentsOntoTray(benchId, actorPos, inventory, counts, {
+      actorId: mergedOpts.actorId,
+      maxSlots: mergedOpts.maxSlots,
+    });
+    if (!sortRes.ok) {
+      rollbackThreeSteps();
+      return sortRes;
+    }
 
     for (const [rId, q] of Object.entries(counts)) {
       const grindRes = this.grindOrDryReagentsInMortar(benchId, actorPos, rId, recipe.processMethod, q);
-      if (!grindRes.ok) return grindRes;
+      if (!grindRes.ok) {
+        rollbackThreeSteps();
+        return grindRes;
+      }
     }
 
     const chosenSolvent = craftSpec.solventId || recipe.solventId;
-    return this.distillOrSimmerRecipe(benchId, actorPos, inventory, recipe.id, chosenSolvent);
+    const distillRes = this.distillOrSimmerRecipe(benchId, actorPos, inventory, recipe.id, chosenSolvent, {
+      actorId: mergedOpts.actorId,
+      maxSlots: mergedOpts.maxSlots,
+      cancelled: mergedOpts.cancelled === true,
+    });
+    if (!distillRes.ok) {
+      rollbackThreeSteps();
+      return {
+        ...distillRes,
+        stationRevision: prevRevision,
+      };
+    }
+
+    const combinedRes = {
+      ...distillRes,
+      consumed: [...(sortRes.consumed || []), ...(distillRes.consumed || [])],
+    };
+    if (cmdId) this._commandReceipts.set(cmdId, combinedRes);
+    return combinedRes;
   }
 
   resolveReagentDownstreamRecipes(reagentIdOrAlias, options = {}) {
     return resolveReagentDownstreamRecipes(reagentIdOrAlias, options);
   }
 
-  /**
-   * Aligns all 36 craftable natural garment dye entries 1:1 with external WardrobeFashionAndDyeSystem3D
-   * catalog entries (by ID, alias, or index 0..35) so every wardrobe dye is guaranteed craftable in-world.
-   */
   buildWardrobeDyeBindingTable(externalWardrobeDyes = []) {
     if (!Array.isArray(externalWardrobeDyes) || externalWardrobeDyes.length === 0) {
       return CRAFTABLE_GARMENT_DYES_36.map((d) => ({
@@ -2369,6 +3781,81 @@ export class AlchemyAndDyeDistilleryDirector3D {
         colorHex: extHex || matched.colorHex,
       };
     });
+  }
+
+  exportInteractionSockets() {
+    const sockets = [];
+    for (const bench of this.facilities.values()) {
+      sockets.push(
+        buildCanonicalInteractionSocket({
+          id: `socket_alchemy_${bench.benchId}`,
+          entityId: bench.benchId,
+          floorId: 'ground',
+          actionId: 'brew_alchemy_retort',
+          position: bench.position,
+          approachOffsetZ: 1.2,
+          approachRadius: MAX_FACILITY_INTERACTION_DISTANCE_M,
+          revision: bench.stationRevision,
+        })
+      );
+    }
+    return sockets;
+  }
+
+  serialize() {
+    return {
+      schemaVersion: 1,
+      seq: this._seq,
+      facilities: Array.from(this.facilities.values()).map((b) => ({
+        benchId: b.benchId,
+        facilityType: b.facilityType,
+        nameZh: b.nameZh,
+        position: { ...b.position },
+        sortedTray: { ...b.sortedTray },
+        processedPowders: { ...b.processedPowders },
+        stationRevision: b.stationRevision,
+      })),
+    };
+  }
+
+  hydrate(snapshot) {
+    if (!snapshot || typeof snapshot !== 'object') return;
+    for (const b of this.facilities.values()) {
+      disposeProductionSceneGroup(b.meshGroup);
+    }
+    this.facilities.clear();
+    if (typeof snapshot.seq === 'number' && snapshot.seq > 0) {
+      this._seq = snapshot.seq;
+    }
+    if (Array.isArray(snapshot.facilities)) {
+      for (const entry of snapshot.facilities) {
+        this.registerAlchemyBench(entry.facilityType, entry.position, {
+          benchId: entry.benchId,
+          nameZh: entry.nameZh,
+          sortedTray: entry.sortedTray,
+          processedPowders: entry.processedPowders,
+          stationRevision: entry.stationRevision,
+        });
+      }
+    }
+  }
+
+  restore(snapshot) {
+    return this.hydrate(snapshot);
+  }
+
+  dispose() {
+    if (this._disposed) return;
+    this._disposed = true;
+    for (const b of this.facilities.values()) {
+      disposeProductionSceneGroup(b.meshGroup);
+    }
+    this.facilities.clear();
+    this._commandReceipts.clear();
+    this._transactionService = null;
+    if (this.sceneRoot) {
+      disposeProductionSceneGroup(this.sceneRoot);
+    }
   }
 }
 

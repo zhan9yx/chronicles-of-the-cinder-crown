@@ -326,6 +326,26 @@ export const CONCRETE_INTERACTION_MEMORY_CATALOG = Object.freeze({
     id: 'assaulted_townsfolk',
     category: 'offense_severe',
     echoClauseZh: '你敢在镇子里对街坊动手见血，谁见了你不绕着道走'
+  }),
+  gifted_cherished_keepsake: Object.freeze({
+    id: 'gifted_cherished_keepsake',
+    category: 'deep_gratitude',
+    echoClauseZh: '你细心留意我平日念想，专程寻来这份称心信物相赠，这份心意我一直珍藏着'
+  }),
+  completed_personal_commission: Object.freeze({
+    id: 'completed_personal_commission',
+    category: 'heroic_respect',
+    echoClauseZh: '我私下托付你的那桩心头难事，你办得妥帖周全又守口如瓶，真让人打心底信服'
+  }),
+  campfire_duet_harmony: Object.freeze({
+    id: 'campfire_duet_harmony',
+    category: 'warm_gesture',
+    echoClauseZh: '那晚篝火旁你拨弦吹曲与大伙合奏应和，暖融融的曲调至今还在耳畔回响'
+  }),
+  violated_faction_creed: Object.freeze({
+    id: 'violated_faction_creed',
+    category: 'offense_severe',
+    echoClauseZh: '你明知我们立身处世的规矩信条却执意背弃践踏，道不同不相为谋'
   })
 });
 
@@ -373,7 +393,11 @@ const _PRIVATE_DEED_DELTAS = Object.freeze({
   caught_picking_shop_lock: [-30, -45, -28, -15, 52],
   broke_promised_errand: [-15, -26, -18, -8, 24],
   rude_shoulder_shove: [-10, -6, -12, 0, 15],
-  assaulted_townsfolk: [-48, -55, -45, -35, 78]
+  assaulted_townsfolk: [-48, -55, -45, -35, 78],
+  gifted_cherished_keepsake: [26, 24, 18, 28, -14],
+  completed_personal_commission: [24, 34, 32, 32, -16],
+  campfire_duet_harmony: [24, 22, 20, 20, -12],
+  violated_faction_creed: [-42, -52, -40, -28, 64]
 });
 
 // Qualitative Neighborhood Word-of-Mouth Mapping (Zero numeric weights exposed)
@@ -1068,7 +1092,11 @@ function _ensurePrivateNpcBondRecord(vault, npcId) {
       lastDoorstepParcelDay: -99,
       lastAmbushTipDay: -99,
       lastTrespassRecordTick: -999,
-      preferredDoorstepGiftType: null
+      preferredDoorstepGiftType: null,
+      cherishedGiftReceived: false,
+      personalCommissionFulfilled: false,
+      campfireHarmonyShared: false,
+      creedViolated: false
     };
     vault.bondsByNpcId.set(key, rec);
   }
@@ -1446,6 +1474,18 @@ export class HiddenAffinityEngine {
     rec.indebtedness = _clamp(rec.indebtedness + deltas[3] * intensityScale, 0, 100);
     rec.grudge = _clamp(rec.grudge + deltas[4] * intensityScale, 0, 100);
     rec.interactionCount += 1;
+
+    if (tag === 'gifted_cherished_keepsake') {
+      rec.cherishedGiftReceived = true;
+      if (rec.grudge < 20) rec.creedViolated = false;
+    } else if (tag === 'completed_personal_commission') {
+      rec.personalCommissionFulfilled = true;
+      if (rec.grudge < 20) rec.creedViolated = false;
+    } else if (tag === 'campfire_duet_harmony') {
+      rec.campfireHarmonyShared = true;
+    } else if (tag === 'violated_faction_creed') {
+      rec.creedViolated = true;
+    }
 
     if (context?.preferredDoorstepGiftType) {
       rec.preferredDoorstepGiftType = String(context.preferredDoorstepGiftType);
@@ -1852,6 +1892,11 @@ export class HiddenAffinityEngine {
     const vault = _ENGINE_PRIVATE_VAULT.get(this);
     const entries = [];
     for (const [id, r] of vault.bondsByNpcId.entries()) {
+      const milestoneMask =
+        (r.cherishedGiftReceived ? 1 : 0) |
+        (r.personalCommissionFulfilled ? 2 : 0) |
+        (r.campfireHarmonyShared ? 4 : 0) |
+        (r.creedViolated ? 8 : 0);
       entries.push([
         id,
         Math.round(r.warmth * 10),
@@ -1862,7 +1907,9 @@ export class HiddenAffinityEngine {
         r.interactionCount,
         r.lastGiftDay,
         r.lastDoorstepParcelDay,
-        r.recentMemories.map((m) => [m.tag, m.dayIndex, m.noteTarget || ''])
+        r.recentMemories.map((m) => [m.tag, m.dayIndex, m.noteTarget || '']),
+        milestoneMask,
+        r.preferredDoorstepGiftType || ''
       ]);
     }
     const rawJson = JSON.stringify({ s: vault.seed, e: entries });
@@ -1901,6 +1948,14 @@ export class HiddenAffinityEngine {
       vault.bondsByNpcId.clear();
       for (const row of parsed.e) {
         if (!Array.isArray(row) || !row[0]) continue;
+        const mask = Number.isInteger(Number(row[10])) ? Number(row[10]) : 0;
+        const memories = Array.isArray(row[9])
+          ? row[9].slice(-5).map((m) => ({
+              tag: String(m[0] || 'polite_daily_chat'),
+              dayIndex: Number(m[1]) || 0,
+              noteTarget: String(m[2] || '')
+            }))
+          : [];
         vault.bondsByNpcId.set(String(row[0]), {
           warmth: _clamp((Number(row[1]) || 0) / 10, -100, 100),
           trust: _clamp((Number(row[2]) || 0) / 10, -100, 100),
@@ -1912,20 +1967,323 @@ export class HiddenAffinityEngine {
           lastDoorstepParcelDay: Number.isFinite(Number(row[8])) ? Number(row[8]) : -99,
           lastAmbushTipDay: -99,
           lastTrespassRecordTick: -999,
-          preferredDoorstepGiftType: null,
-          recentMemories: Array.isArray(row[9])
-            ? row[9].slice(-5).map((m) => ({
-                tag: String(m[0] || 'polite_daily_chat'),
-                dayIndex: Number(m[1]) || 0,
-                noteTarget: String(m[2] || '')
-              }))
-            : []
+          preferredDoorstepGiftType:
+            typeof row[11] === 'string' && row[11].length > 0 ? row[11] : null,
+          cherishedGiftReceived:
+            Boolean(mask & 1) || memories.some((m) => m.tag === 'gifted_cherished_keepsake'),
+          personalCommissionFulfilled:
+            Boolean(mask & 2) || memories.some((m) => m.tag === 'completed_personal_commission'),
+          campfireHarmonyShared:
+            Boolean(mask & 4) || memories.some((m) => m.tag === 'campfire_duet_harmony'),
+          creedViolated:
+            Boolean(mask & 8) || memories.some((m) => m.tag === 'violated_faction_creed'),
+          recentMemories: memories
         });
       }
       return true;
     } catch {
       return false;
     }
+  }
+
+  /**
+   * Observable Behavior Domain 1 (WP-05-07):
+   * Evaluates proactive greeting range tier, field escort/support willingness,
+   * and crisis bodyguard cover reaction without exposing any numeric affinity values.
+   */
+  evaluateCompanionSupportAndCrisisBehavior(npcId, context = {}) {
+    const vault = _ENGINE_PRIVATE_VAULT.get(this);
+    const id = String(npcId || '').trim();
+    const rec = _ensurePrivateNpcBondRecord(vault, id);
+    const persona = vault.personasByNpcId.get(id) || context?.persona || null;
+    const npcName = String(persona?.nameZh || context?.npcNameZh || '街坊伙伴');
+    const stanceKey = _classifyOpaqueStanceFromPrivateRecord(rec);
+
+    if (rec.creedViolated || stanceKey === 'hostile_guarded') {
+      return Object.freeze({
+        npcId: id,
+        stanceId: 'hostile_guarded',
+        greetingBehaviorTier: 'avoids_and_steps_back',
+        proactiveGreetingActionId: 'combat_guard_block',
+        escortSupportWillingness: 'refuses_all_accompaniment',
+        willingToAccompany: false,
+        crisisCoverReaction: 'withdraws_and_refuses_aid',
+        autoCoverInCrisis: false,
+        crisisReactionBarkZh: `${npcName}冷眼侧身退开，按住兵刃不肯再替违背信条之人出手。`
+      });
+    }
+
+    if (stanceKey === 'cold_sidelong') {
+      return Object.freeze({
+        npcId: id,
+        stanceId: 'cold_sidelong',
+        greetingBehaviorTier: 'keeps_guarded_distance',
+        proactiveGreetingActionId: 'idle_breathing_look',
+        escortSupportWillingness: 'declines_joint_travel',
+        willingToAccompany: false,
+        crisisCoverReaction: 'protects_self_only',
+        autoCoverInCrisis: false,
+        crisisReactionBarkZh: `${npcName}各自招架退守檐下，并未上前替你分担围攻。`
+      });
+    }
+
+    if (stanceKey === 'close_kin_confidant') {
+      return Object.freeze({
+        npcId: id,
+        stanceId: 'close_kin_confidant',
+        greetingBehaviorTier: 'rushes_forth_across_plaza_to_welcome',
+        proactiveGreetingActionId: 'greet_wave',
+        escortSupportWillingness: 'sworn_vanguard_companion',
+        willingToAccompany: true,
+        crisisCoverReaction: 'intercepts_lethal_blow_for_player',
+        autoCoverInCrisis: true,
+        crisisReactionBarkZh: `${npcName}毫不犹豫横步抢上挡在你身前架开致命一击：“有我在，休想伤着自家人！”`
+      });
+    }
+
+    if (stanceKey === 'warm_familiar') {
+      return Object.freeze({
+        npcId: id,
+        stanceId: 'warm_familiar',
+        greetingBehaviorTier: 'steps_forward_with_warm_wave',
+        proactiveGreetingActionId: 'greet_wave',
+        escortSupportWillingness: 'willing_field_support',
+        willingToAccompany: true,
+        crisisCoverReaction: 'flanks_attacker_and_covers_retreat',
+        autoCoverInCrisis: true,
+        crisisReactionBarkZh: `${npcName}疾步上前替你格挡侧翼冷刃，高声喝退逼近的敌手！`
+      });
+    }
+
+    if (stanceKey === 'polite_nod') {
+      return Object.freeze({
+        npcId: id,
+        stanceId: 'polite_nod',
+        greetingBehaviorTier: 'nods_when_passing_near',
+        proactiveGreetingActionId: 'dialogue_listen_nod',
+        escortSupportWillingness: 'town_perimeter_watch_only',
+        willingToAccompany: false,
+        crisisCoverReaction: 'shouts_warning_to_town_watch',
+        autoCoverInCrisis: false,
+        crisisReactionBarkZh: `${npcName}在巷口急声呼喊巡卫赶来解围。`
+      });
+    }
+
+    return Object.freeze({
+      npcId: id,
+      stanceId: 'distant_formal',
+      greetingBehaviorTier: 'remains_at_work_post',
+      proactiveGreetingActionId: 'idle_breathing_look',
+      escortSupportWillingness: 'unacquainted_stranger',
+      willingToAccompany: false,
+      crisisCoverReaction: 'holds_own_station',
+      autoCoverInCrisis: false,
+      crisisReactionBarkZh: `${npcName}守在摊位近旁戒备观望。`
+    });
+  }
+
+  /**
+   * Observable Behavior Domain 2 (WP-05-07):
+   * Evaluates unlocked deep backstory / personal side-quest dialogue branches,
+   * form-of-address shifts, and facial expression transitions (zero numeric fields).
+   */
+  evaluateUnlockedDialogueBranches(npcId, context = {}) {
+    const vault = _ENGINE_PRIVATE_VAULT.get(this);
+    const id = String(npcId || '').trim();
+    const rec = _ensurePrivateNpcBondRecord(vault, id);
+    const persona = vault.personasByNpcId.get(id) || context?.persona || null;
+    const npcName = String(persona?.nameZh || context?.npcNameZh || '街坊伙伴');
+    const stanceKey = _classifyOpaqueStanceFromPrivateRecord(rec);
+
+    const allConfidentialBranches = [
+      'branch_craft_and_neighborhood_tips',
+      'branch_campfire_song_reminiscence',
+      'branch_personal_origin_confession',
+      'branch_ancestral_oath_sidequest'
+    ];
+
+    if (rec.creedViolated || stanceKey === 'hostile_guarded') {
+      return Object.freeze({
+        npcId: id,
+        stanceId: 'hostile_guarded',
+        addressTitleZh: '背弃规矩的外人',
+        facialExpressionId: 'stern_hostile_glare',
+        unlockedBranchIds: Object.freeze(['branch_creed_breach_confrontation']),
+        lockedBranchIds: Object.freeze(allConfidentialBranches),
+        openingToneLineZh: `${npcName}目光冷峻地按住桌角：“你既亲手毁了咱们的信条，旧日情分便不必再提。”`
+      });
+    }
+
+    if (stanceKey === 'cold_sidelong') {
+      return Object.freeze({
+        npcId: id,
+        stanceId: 'cold_sidelong',
+        addressTitleZh: '这位生客',
+        facialExpressionId: 'guarded_frown',
+        unlockedBranchIds: Object.freeze(['branch_curt_business_only']),
+        lockedBranchIds: Object.freeze(allConfidentialBranches),
+        openingToneLineZh: `${npcName}垂着眼皮淡淡道：“有事说事，铺子里还忙着呢。”`
+      });
+    }
+
+    const unlocked = ['branch_local_landmarks_and_work'];
+    if (
+      stanceKey === 'polite_nod' ||
+      stanceKey === 'warm_familiar' ||
+      stanceKey === 'close_kin_confidant'
+    ) {
+      unlocked.push('branch_craft_and_neighborhood_tips');
+    }
+    if (
+      rec.campfireHarmonyShared &&
+      (stanceKey === 'warm_familiar' || stanceKey === 'close_kin_confidant')
+    ) {
+      unlocked.push('branch_campfire_song_reminiscence');
+    }
+    if (stanceKey === 'warm_familiar' || stanceKey === 'close_kin_confidant') {
+      unlocked.push('branch_personal_origin_confession');
+    }
+    if (
+      stanceKey === 'close_kin_confidant' &&
+      (rec.personalCommissionFulfilled || rec.cherishedGiftReceived)
+    ) {
+      unlocked.push('branch_ancestral_oath_sidequest');
+    }
+
+    const locked = allConfidentialBranches.filter((b) => !unlocked.includes(b));
+
+    if (stanceKey === 'close_kin_confidant') {
+      return Object.freeze({
+        npcId: id,
+        stanceId: 'close_kin_confidant',
+        addressTitleZh: '过命的挚友',
+        facialExpressionId: 'confiding_warm_gaze',
+        unlockedBranchIds: Object.freeze(unlocked),
+        lockedBranchIds: Object.freeze(locked),
+        openingToneLineZh: `${npcName}拉过木凳请你近坐，压低嗓音将尘封多年的身世隐秘与家传旧愿向你和盘托出。`
+      });
+    }
+
+    if (stanceKey === 'warm_familiar') {
+      return Object.freeze({
+        npcId: id,
+        stanceId: 'warm_familiar',
+        addressTitleZh: '知心老熟人',
+        facialExpressionId: 'genuine_bright_smile',
+        unlockedBranchIds: Object.freeze(unlocked),
+        lockedBranchIds: Object.freeze(locked),
+        openingToneLineZh: `${npcName}眉眼舒展地招呼你坐下喝茶，聊起了早年闯荡四方的往事。`
+      });
+    }
+
+    return Object.freeze({
+      npcId: id,
+      stanceId: stanceKey,
+      addressTitleZh: stanceKey === 'polite_nod' ? '面熟的旅人' : '过路旅人',
+      facialExpressionId: 'calm_courteous',
+      unlockedBranchIds: Object.freeze(unlocked),
+      lockedBranchIds: Object.freeze(locked),
+      openingToneLineZh: `${npcName}客客气气地停下手里活计与你寒暄两句。`
+    });
+  }
+
+  /**
+   * Observable Behavior Domain 3 (WP-05-07):
+   * Evaluates merchant/artisan trusted consignment, under-counter reserve stock,
+   * and daily schedule homestead/hearth visit shifts (zero numeric fields).
+   */
+  evaluateTrustedTradeAndRoutineShift(npcId, context = {}) {
+    const vault = _ENGINE_PRIVATE_VAULT.get(this);
+    const id = String(npcId || '').trim();
+    const rec = _ensurePrivateNpcBondRecord(vault, id);
+    const persona = vault.personasByNpcId.get(id) || context?.persona || null;
+    const occId = String(persona?.occupationId || context?.occupationId || 'baker');
+    const occMeta = NPC_LIFE_OCCUPATION_CATALOG[occId] || NPC_LIFE_OCCUPATION_CATALOG.baker;
+    const npcName = String(persona?.nameZh || context?.npcNameZh || occMeta.labelZh);
+    const stanceKey = _classifyOpaqueStanceFromPrivateRecord(rec);
+    const tradePriv = _computePrivateQuietDiscountFactor(rec);
+
+    if (rec.creedViolated || tradePriv.refused || stanceKey === 'hostile_guarded') {
+      return Object.freeze({
+        npcId: id,
+        stanceId: 'hostile_guarded',
+        consignmentPrivilege: 'service_and_consignment_revoked',
+        allowsTrustedConsignment: false,
+        allowsShortfallTabCredit: false,
+        revealsUnderCounterStock: false,
+        dailyScheduleShiftId: 'bars_shutter_early_when_approached',
+        visitsPlayerHomesteadAtDawn: false,
+        joinsEveningCampfireMusic: false,
+        scheduleNarrativeZh: `${npcName}一见你走近巷口便提前落锁掩上铺门，不再与你有任何往来。`
+      });
+    }
+
+    if (stanceKey === 'close_kin_confidant') {
+      return Object.freeze({
+        npcId: id,
+        stanceId: 'close_kin_confidant',
+        consignmentPrivilege: 'trusted_artisan_consignment_and_reserve_vault',
+        allowsTrustedConsignment: true,
+        allowsShortfallTabCredit: true,
+        revealsUnderCounterStock: true,
+        dailyScheduleShiftId: 'dawn_homestead_visit_and_evening_hearth_duet',
+        visitsPlayerHomesteadAtDawn: true,
+        joinsEveningCampfireMusic: true,
+        scheduleNarrativeZh: `${npcName}不仅敞开内库为你代售寄卖珍品，清晨还会绕道造访你的租屋门阶送上新鲜手作，入夜乐意赴篝火旁听曲叙旧。`
+      });
+    }
+
+    if (stanceKey === 'warm_familiar') {
+      return Object.freeze({
+        npcId: id,
+        stanceId: 'warm_familiar',
+        consignmentPrivilege: 'shortfall_tab_and_priority_bench_slot',
+        allowsTrustedConsignment: Boolean(rec.personalCommissionFulfilled || rec.cherishedGiftReceived),
+        allowsShortfallTabCredit: Boolean(tradePriv.allowTab || rec.trust >= 28),
+        revealsUnderCounterStock: Boolean(tradePriv.revealRare || rec.cherishedGiftReceived),
+        dailyScheduleShiftId: rec.campfireHarmonyShared
+          ? 'lingers_at_evening_hearth_for_ensemble'
+          : 'morning_doorstep_parcel_drop',
+        visitsPlayerHomesteadAtDawn: true,
+        joinsEveningCampfireMusic: Boolean(rec.campfireHarmonyShared),
+        scheduleNarrativeZh: `${npcName}替你在工坊留出了优先寄修格位，晨起顺路往你屋前捎带时令心意。`
+      });
+    }
+
+    return Object.freeze({
+      npcId: id,
+      stanceId: stanceKey,
+      consignmentPrivilege: 'standard_upfront_counter_trade',
+      allowsTrustedConsignment: false,
+      allowsShortfallTabCredit: false,
+      revealsUnderCounterStock: false,
+      dailyScheduleShiftId: 'standard_workday_routine',
+      visitsPlayerHomesteadAtDawn: false,
+      joinsEveningCampfireMusic: false,
+      scheduleNarrativeZh: `${npcName}按部就班守着铺面作息，买卖均按市面现银交割。`
+    });
+  }
+
+  serialize() {
+    return Object.freeze({
+      contractVersion: 1,
+      hiddenNpcAffinityCipherBlob: this.serializeOpaqueBondSnapshot()
+    });
+  }
+
+  hydrate(snapshot) {
+    if (typeof snapshot === 'string') {
+      return this.restoreOpaqueBondSnapshot(snapshot);
+    }
+    if (snapshot && typeof snapshot === 'object') {
+      const token = snapshot.hiddenNpcAffinityCipherBlob || snapshot.cipherBlob || '';
+      return this.restoreOpaqueBondSnapshot(token);
+    }
+    return false;
+  }
+
+  restore(snapshot) {
+    return this.hydrate(snapshot);
   }
 }
 
@@ -3113,6 +3471,21 @@ export class NpcDailyLifeRoutineDirector {
       ambientBubbleZh: state ? state.ambientBubbleZh : null,
       demeanor
     });
+  }
+
+  serialize() {
+    return Object.freeze({
+      contractVersion: 1,
+      hiddenNpcAffinityCipherBlob: this.affinityEngine.serializeOpaqueBondSnapshot()
+    });
+  }
+
+  hydrate(snapshot) {
+    return this.affinityEngine.hydrate(snapshot);
+  }
+
+  restore(snapshot) {
+    return this.hydrate(snapshot);
   }
 }
 

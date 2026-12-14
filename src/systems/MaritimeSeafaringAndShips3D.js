@@ -52,6 +52,19 @@ import {
   queryVesselDeckSupport,
   MIN_UNDER_KEEL_CLEARANCE_M,
 } from '../physics/HullCollision.js';
+import {
+  PelagicEightIslandsRegistry,
+  PELAGIC_EIGHT_ISLANDS_BY_ID,
+  CANONICAL_TO_LEGACY_PLATFORM_ISLAND_MAP,
+  resolvePelagicIslandId,
+} from '../extensions/exploration/PelagicEightIslandsRegistry.js';
+
+export {
+  PelagicEightIslandsRegistry,
+  PELAGIC_EIGHT_ISLANDS_BY_ID,
+  CANONICAL_TO_LEGACY_PLATFORM_ISLAND_MAP,
+  resolvePelagicIslandId,
+};
 
 export {
   HullCollisionSolver,
@@ -2237,7 +2250,19 @@ export const OFFSHORE_ISLANDS_AND_REEFS = freezeDualLookupCatalog([
     canLandOnFoot: true,
     loreZh: '由巨鲸肋骨拱门、粗大浮木桩与熏鱼棚架搭建在远洋浅礁上的海上驿站，老捕鲸人伊什梅尔在此为远航船队提供宝贵的中途修船与淡水补给。',
   },
-]);
+].map((isl) => {
+  const auth = PELAGIC_EIGHT_ISLANDS_BY_ID[isl.id];
+  return {
+    ...isl,
+    islandId: isl.id,
+    legacyPlatformId: CANONICAL_TO_LEGACY_PLATFORM_ISLAND_MAP[isl.id] || null,
+    landingAnchorPos: auth ? auth.landingAnchorPos : isl.landingBeachPos,
+    returnEmbarkAnchorPos: auth ? auth.returnEmbarkAnchorPos : isl.landingBeachPos,
+    homeReturnHarborId: auth ? auth.homeReturnHarborId : 'harbor_01_seagull_estuary_port',
+    returnVoyageRoute: auth ? auth.returnVoyageRoute : null,
+    explorationMarkers: auth ? auth.explorationMarkers : Object.freeze([]),
+  };
+}));
 
 export const OFFSHORE_ISLANDS_BY_ID = Object.freeze(
   Object.fromEntries(OFFSHORE_ISLANDS_AND_REEFS.map((isl) => [isl.id, isl]))
@@ -3238,10 +3263,14 @@ export class MaritimeSeafaringDirector3D {
     this.harborById = new Map();
     this.mooredVessels = new Map(); // instanceId -> vesselRecord
 
-    // 2. Initialize 8 Offshore Islands & Reefs (lightweight data first)
+    // 2. Initialize 8 Offshore Islands & Reefs + WP-05-06 Authoritative Registry (lightweight data first)
     this.islands = [];
     this.islandById = new Map();
     this.discoveredIslandIds = new Set();
+    this.landedIslandIds = new Set();
+    this.activeLandedIslandState = null;
+    this.unmappedLegacyIslandRecords = [];
+    this.pelagicIslandsRegistry = new PelagicEightIslandsRegistry({ seaLevelY: SEA_LEVEL_Y });
     this.islandHarvestLedger = new Map(); // islandId -> harvested count in current voyage
 
     // 3. Player Ownership, Economy & Sailing State
@@ -4832,6 +4861,7 @@ export class MaritimeSeafaringDirector3D {
     if (nearestIsland && minIslDist <= nearestIsland.anchorageRadiusM + MARITIME_INTERACTION_RANGES_M.ISLAND_ANCHORAGE_BUFFER_M) {
       rec.anchoredIslandId = nearestIsland.id;
       this.discoveredIslandIds.add(nearestIsland.id);
+      this.pelagicIslandsRegistry.recordDiscovery(nearestIsland.id, 'dropAnchor');
       this.sailingMode = 'anchored_offshore';
       this._syncVesselTransformAndDeckRig(rec, 0.05);
       return {
@@ -4842,6 +4872,7 @@ export class MaritimeSeafaringDirector3D {
         distanceToIslandCenterM: Number(minIslDist.toFixed(2)),
         canDisembarkToBeach: Boolean(nearestIsland.canLandOnFoot),
         landingBeachPos: nearestIsland.landingBeachPos,
+        landingAnchorPos: nearestIsland.landingAnchorPos || nearestIsland.landingBeachPos,
       };
     }
 
@@ -4864,15 +4895,62 @@ export class MaritimeSeafaringDirector3D {
     return { ok: true, sailingMode: this.sailingMode };
   }
 
-  disembarkToIsland() {
+  resolveIslandId(rawIslandId, sourceField = 'maritime_director') {
+    const res = this.pelagicIslandsRegistry.resolveIslandId(rawIslandId, sourceField);
+    if (!res.ok && res.unmappedRecord) {
+      this.pelagicIslandsRegistry.ingestLegacyIslandSaveRecords([rawIslandId], sourceField);
+      this.unmappedLegacyIslandRecords = this.pelagicIslandsRegistry.getUnmappedLegacyIslandRecords();
+    }
+    return res;
+  }
+
+  getIslandByAnyVerifiedId(rawIslandId) {
+    const res = resolvePelagicIslandId(rawIslandId, 'lookup');
+    if (!res.ok || !res.canonicalIslandId) return null;
+    return this.islandById.get(res.canonicalIslandId) || null;
+  }
+
+  getIslandLandingSupportY(rawIslandId, wx, wz) {
+    return this.pelagicIslandsRegistry.sampleIslandGroundElevation(rawIslandId, wx, wz);
+  }
+
+  disembarkToIsland(options = {}) {
     const rec = this.activeVessel;
     if (!rec || !rec.isAnchored || !rec.anchoredIslandId) {
       return { ok: false, reason: 'must_drop_anchor_near_island_first' };
     }
-    const isl = this.islandById.get(rec.anchoredIslandId);
+    const isl = this.getIslandByAnyVerifiedId(rec.anchoredIslandId) || this.islandById.get(rec.anchoredIslandId);
     if (!isl) return { ok: false, reason: 'unknown_island' };
 
+    const originHarborId =
+      options.originHarborId ||
+      this.activeRental?.originHarborId ||
+      rec.homeHarborId ||
+      isl.homeReturnHarborId ||
+      'harbor_01_seagull_estuary_port';
+
+    const regLand = this.pelagicIslandsRegistry.landOnIsland(isl.id, {
+      vesselInstanceId: rec.instanceId,
+      vesselArchetypeId: rec.archetypeId,
+      vesselAnchoragePos: { x: rec.x, y: rec.y, z: rec.z },
+      originHarborId,
+      customLandingPos: options.customLandingPos || null,
+    });
+
+    this.discoveredIslandIds.add(isl.id);
+    this.landedIslandIds.add(isl.id);
     this.sailingMode = 'exploring_island';
+    const landingPos = regLand.ok
+      ? { ...regLand.landingAnchorPos }
+      : { ...(isl.landingAnchorPos || isl.landingBeachPos) };
+    this.activeLandedIslandState = {
+      islandId: isl.id,
+      islandNameZh: isl.nameZh,
+      playerLandingPos: landingPos,
+      originHarborId,
+      vesselInstanceId: rec.instanceId,
+    };
+
     if (isl.grantsNavigationWindBonus) {
       this.navigationWindBonus = Math.max(this.navigationWindBonus, isl.grantsNavigationWindBonus);
     }
@@ -4881,8 +4959,13 @@ export class MaritimeSeafaringDirector3D {
       ok: true,
       sailingMode: this.sailingMode,
       islandId: isl.id,
+      legacyPlatformId: isl.legacyPlatformId || null,
       islandNameZh: isl.nameZh,
       playerBeachLandingPos: { ...isl.landingBeachPos },
+      landingAnchorPos: landingPos,
+      returnEmbarkAnchorPos: isl.returnEmbarkAnchorPos || null,
+      returnVoyageRoute: isl.returnVoyageRoute || null,
+      explorationMarkers: isl.explorationMarkers || [],
       residentNpc: isl.residentNpc || null,
       restoredPartyVitals: Boolean(isl.restoresPartyVitalsOnSoak),
       navigationWindBonus: this.navigationWindBonus,
@@ -4895,18 +4978,66 @@ export class MaritimeSeafaringDirector3D {
       return { ok: false, reason: 'no_anchored_ship' };
     }
     if (playerPos) {
-      const isl = rec.anchoredIslandId ? this.islandById.get(rec.anchoredIslandId) : null;
+      const isl = rec.anchoredIslandId ? this.getIslandByAnyVerifiedId(rec.anchoredIslandId) : null;
       const refPos = isl ? isl.landingBeachPos : rec;
       const d = Math.hypot(playerPos.x - refPos.x, playerPos.z - refPos.z);
       if (d > MARITIME_INTERACTION_RANGES_M.ISLAND_DISEMBARK_MAX_M) {
         return { ok: false, reason: 'too_far_from_landing_beach', distanceM: Number(d.toFixed(2)) };
       }
     }
+    this.pelagicIslandsRegistry.embarkReturnToShip(playerPos);
+    this.activeLandedIslandState = null;
     this.sailingMode = 'anchored_offshore';
     return {
       ok: true,
       sailingMode: this.sailingMode,
       deckWorldStations: this.getActiveVesselWorldDeckStations(),
+    };
+  }
+
+  /**
+   * Executes the deterministic return voyage from an offshore island (ashore or anchored)
+   * back to the origin or specified mainland coastal harbor wharf.
+   */
+  returnFromIslandToHarbor({ harborId = null, playerPos = null } = {}) {
+    const rec = this.activeVessel;
+    if (!rec) return { ok: false, reason: 'no_active_vessel' };
+
+    if (this.sailingMode === 'exploring_island') {
+      const boardRes = this.boardAnchoredShipFromIsland(playerPos);
+      if (!boardRes.ok) return boardRes;
+    }
+
+    const activeIsl = rec.anchoredIslandId ? this.getIslandByAnyVerifiedId(rec.anchoredIslandId) : null;
+    const resolvedHarborId =
+      (harborId && this.harborById.has(harborId) ? harborId : null) ||
+      this.activeLandedIslandState?.originHarborId ||
+      this.activeRental?.originHarborId ||
+      rec.homeHarborId ||
+      activeIsl?.homeReturnHarborId ||
+      this.harbors[0]?.id;
+
+    const targetHarbor = this.harborById.get(resolvedHarborId) || this.harbors[0];
+    if (!targetHarbor) return { ok: false, reason: 'no_coastal_harbor_found' };
+
+    const regVoyage = this.pelagicIslandsRegistry.voyageReturnToMainlandHarbor(
+      targetHarbor.id,
+      activeIsl?.id || null
+    );
+    this.weighAnchor();
+    rec.x = targetHarbor.seawardLaunchWorldPos.x;
+    rec.z = targetHarbor.seawardLaunchWorldPos.z;
+    rec.headingYaw = targetHarbor.seawardYaw;
+    this.activeLandedIslandState = null;
+
+    const moorRes = this.moorAtHarbor(targetHarbor.id);
+    if (!moorRes.ok) return moorRes;
+
+    return {
+      ...moorRes,
+      departedIslandId: activeIsl?.id || regVoyage.departedIslandId || null,
+      voyageDistanceM: regVoyage.voyageDistanceM,
+      waypoints: regVoyage.waypoints,
     };
   }
 
@@ -5340,6 +5471,17 @@ export class MaritimeSeafaringDirector3D {
     return {
       ownedVesselIds: [...this.ownedVesselIds],
       discoveredIslandIds: [...this.discoveredIslandIds],
+      landedIslandIds: [...this.landedIslandIds],
+      activeLandedIslandState: this.activeLandedIslandState
+        ? {
+            ...this.activeLandedIslandState,
+            playerLandingPos: this.activeLandedIslandState.playerLandingPos
+              ? { ...this.activeLandedIslandState.playerLandingPos }
+              : null,
+          }
+        : null,
+      unmappedLegacyIslandRecords: this.pelagicIslandsRegistry.getUnmappedLegacyIslandRecords(),
+      pelagicIslandsRegistryState: this.pelagicIslandsRegistry.serialize(),
       navigationWindBonus: this.navigationWindBonus,
       sailingMode: this.sailingMode,
       activeRental: this.activeRental ? { ...this.activeRental } : null,
@@ -5368,21 +5510,63 @@ export class MaritimeSeafaringDirector3D {
 
   deserializeState(saved = {}) {
     if (!saved || typeof saved !== 'object') return false;
-    this.ownedVesselIds = new Set(Array.isArray(saved.ownedVesselIds) ? saved.ownedVesselIds : []);
-    this.discoveredIslandIds = new Set(Array.isArray(saved.discoveredIslandIds) ? saved.discoveredIslandIds : []);
+    this.ownedVesselIds = new Set(
+      Array.isArray(saved.ownedVesselIds) ? saved.ownedVesselIds.map(resolveCanonicalVesselArchetypeId) : []
+    );
+
+    if (saved.pelagicIslandsRegistryState && typeof saved.pelagicIslandsRegistryState === 'object') {
+      this.pelagicIslandsRegistry.restore(saved.pelagicIslandsRegistryState);
+    } else {
+      this.pelagicIslandsRegistry.restore({});
+    }
+
+    if (Array.isArray(saved.unmappedLegacyIslandRecords)) {
+      for (const rec of saved.unmappedLegacyIslandRecords) {
+        if (rec && rec.rawId !== undefined) {
+          this.pelagicIslandsRegistry.ingestLegacyIslandSaveRecords([rec.rawRecord ?? rec.rawId], rec.sourceField || 'saved_unmapped');
+        }
+      }
+    }
+    if (Array.isArray(saved.discoveredIslandIds)) {
+      this.pelagicIslandsRegistry.ingestLegacyIslandSaveRecords(saved.discoveredIslandIds, 'discoveredIslandIds');
+    }
+    if (Array.isArray(saved.discoveredOffshoreIslandIds)) {
+      this.pelagicIslandsRegistry.ingestLegacyIslandSaveRecords(
+        saved.discoveredOffshoreIslandIds,
+        'discoveredOffshoreIslandIds'
+      );
+    }
+    if (Array.isArray(saved.landedIslandIds)) {
+      this.pelagicIslandsRegistry.ingestLegacyIslandSaveRecords(saved.landedIslandIds, 'landedIslandIds', {
+        markLanded: true,
+      });
+    }
+
+    this.discoveredIslandIds = new Set(this.pelagicIslandsRegistry.getDiscoveredIslandIds());
+    this.landedIslandIds = new Set(this.pelagicIslandsRegistry.getLandedIslandIds());
+    this.unmappedLegacyIslandRecords = this.pelagicIslandsRegistry.getUnmappedLegacyIslandRecords();
+
     this.navigationWindBonus = Number(saved.navigationWindBonus || 0);
     this.sailingMode = String(saved.sailingMode || 'ashore');
     this.activeRental = saved.activeRental ? { ...saved.activeRental } : null;
+    this.activeLandedIslandState = null;
 
-    if (saved.activeVessel && saved.activeVessel.archetypeId) {
+    if (saved.activeVessel && (saved.activeVessel.archetypeId || saved.activeVessel.vesselClassId)) {
       const av = saved.activeVessel;
-      let rec = this.mooredVessels.get(av.instanceId);
+      const archId = resolveCanonicalVesselArchetypeId(av.archetypeId || av.vesselClassId);
+      let rec = av.instanceId ? this.mooredVessels.get(av.instanceId) : null;
       if (!rec) {
-        const harbor = this.harbors[0];
-        rec = this._ensureMooredVesselAtHarbor(harbor, av.archetypeId);
+        const harbor = (av.mooredHarborId && this.harborById.get(av.mooredHarborId)) || this.harbors[0];
+        rec = this._ensureMooredVesselAtHarbor(harbor, archId);
       }
       rec.mooredHarborId = av.mooredHarborId || null;
-      rec.anchoredIslandId = av.anchoredIslandId || null;
+
+      let resolvedAnchoredId = null;
+      if (av.anchoredIslandId !== undefined && av.anchoredIslandId !== null && av.anchoredIslandId !== '') {
+        const ancRes = this.resolveIslandId(av.anchoredIslandId, 'activeVessel.anchoredIslandId');
+        resolvedAnchoredId = ancRes.ok ? ancRes.canonicalIslandId : null;
+      }
+      rec.anchoredIslandId = resolvedAnchoredId;
       rec.isAnchored = Boolean(av.isAnchored);
       rec.x = Number(av.x ?? rec.x);
       rec.y = Number(av.y ?? SEA_LEVEL_Y);
@@ -5398,6 +5582,51 @@ export class MaritimeSeafaringDirector3D {
       this.activeVessel = rec;
       this._syncVesselTransformAndDeckRig(rec, 0.016);
     }
+
+    if (saved.activeLandedIslandState && typeof saved.activeLandedIslandState === 'object') {
+      const al = saved.activeLandedIslandState;
+      const res = this.resolveIslandId(al.islandId, 'activeLandedIslandState');
+      if (res.ok && res.canonicalIslandId) {
+        const isl = this.islandById.get(res.canonicalIslandId);
+        const rawPos = al.playerLandingPos || isl?.landingAnchorPos || isl?.landingBeachPos;
+        const safeY = Math.max(SEA_LEVEL_Y + 0.45, Number(rawPos?.y ?? (SEA_LEVEL_Y + 0.65)));
+        this.activeLandedIslandState = {
+          islandId: res.canonicalIslandId,
+          islandNameZh: isl?.nameZh || String(al.islandNameZh || ''),
+          playerLandingPos: {
+            x: Number(rawPos?.x ?? isl?.landingBeachPos?.x ?? 0),
+            y: safeY,
+            z: Number(rawPos?.z ?? isl?.landingBeachPos?.z ?? 0),
+          },
+          originHarborId: al.originHarborId || isl?.homeReturnHarborId || 'harbor_01_seagull_estuary_port',
+          vesselInstanceId: al.vesselInstanceId || this.activeVessel?.instanceId || null,
+        };
+        this.landedIslandIds.add(res.canonicalIslandId);
+        this.discoveredIslandIds.add(res.canonicalIslandId);
+        this.pelagicIslandsRegistry.landOnIsland(res.canonicalIslandId, {
+          vesselInstanceId: this.activeLandedIslandState.vesselInstanceId,
+          vesselAnchoragePos: this.activeVessel
+            ? { x: this.activeVessel.x, y: this.activeVessel.y, z: this.activeVessel.z }
+            : isl?.anchoragePoint,
+          originHarborId: this.activeLandedIslandState.originHarborId,
+          customLandingPos: this.activeLandedIslandState.playerLandingPos,
+        });
+      }
+    } else if (this.sailingMode === 'exploring_island' && this.activeVessel?.anchoredIslandId) {
+      const isl = this.islandById.get(this.activeVessel.anchoredIslandId);
+      if (isl) {
+        this.activeLandedIslandState = {
+          islandId: isl.id,
+          islandNameZh: isl.nameZh,
+          playerLandingPos: { ...(isl.landingAnchorPos || isl.landingBeachPos) },
+          originHarborId: this.activeVessel.homeHarborId || isl.homeReturnHarborId,
+          vesselInstanceId: this.activeVessel.instanceId,
+        };
+        this.landedIslandIds.add(isl.id);
+      }
+    }
+
+    this.unmappedLegacyIslandRecords = this.pelagicIslandsRegistry.getUnmappedLegacyIslandRecords();
     return true;
   }
 

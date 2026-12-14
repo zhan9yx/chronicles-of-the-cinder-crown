@@ -19,6 +19,24 @@
  * ============================================================================ */
 
 import * as THREE from 'three';
+import { WorldClock } from '../time/index.js';
+import {
+  CONNECTION_STATES,
+  MULTIPLAYER_EXPERIMENTAL_DEFAULT_ENABLED,
+  TransportLayer,
+  HostAuthoritativeSession,
+  ClientReplicator3D,
+  createMultiplayerRuntime,
+} from '../network/index.js';
+
+export {
+  CONNECTION_STATES,
+  MULTIPLAYER_EXPERIMENTAL_DEFAULT_ENABLED,
+  TransportLayer,
+  HostAuthoritativeSession,
+  ClientReplicator3D,
+  createMultiplayerRuntime,
+};
 
 export const NETCODE_PROTOCOL_VERSION = 'CINDER-NET-V19.4';
 export const MAX_COOP_PARTY_PEERS = 4;
@@ -63,7 +81,10 @@ export const NETCODE_COMMAND_TYPES = Object.freeze({
   BARD_ENSEMBLE_NOTE_EVENT: 'BARD_ENSEMBLE_NOTE_EVENT',
   SHARED_TABLETOP_DINING_SYNC,
   TACTICAL_COMBAT_TURN_INTENT: 'TACTICAL_COMBAT_TURN_INTENT',
-  MERCHANT_OR_AUCTION_BID_TX: 'MERCHANT_OR_AUCTION_BID_TX'
+  MERCHANT_OR_AUCTION_BID_TX: 'MERCHANT_OR_AUCTION_BID_TX',
+  TRANSFORM_POSE: 'PLAYER_TRANSFORM_POSE',
+  APPEARANCE_FASHION: 'PLAYER_APPEARANCE_FASHION_SYNC',
+  BARD_ENSEMBLE_NOTE: 'BARD_ENSEMBLE_NOTE_EVENT'
 });
 
 export const CANONICAL_30_AVATAR_ACTIONS = Object.freeze([
@@ -627,8 +648,11 @@ export class MultiplayerTransportAdapterBase {
         ? NETCODE_WIRE_ENCODINGS.BINARY
         : NETCODE_WIRE_ENCODINGS.JSON;
     this.connected = false;
+    this.state = 'DISCONNECTED';
+    this.phase = 'disconnected';
     this._frameHandlers = new Set();
     this._peerStateHandlers = new Set();
+    this._stateChangeHandlers = new Set();
     this.metrics = {
       framesSent: 0,
       framesReceived: 0,
@@ -652,6 +676,23 @@ export class MultiplayerTransportAdapterBase {
   onPeerStateChange(handler) {
     if (typeof handler === 'function') this._peerStateHandlers.add(handler);
     return () => this._peerStateHandlers.delete(handler);
+  }
+
+  onStateChange(handler) {
+    if (typeof handler === 'function') this._stateChangeHandlers.add(handler);
+    return () => this._stateChangeHandlers.delete(handler);
+  }
+
+  _setTransportState(nextState, nextPhase = null) {
+    const prev = this.state;
+    this.state = nextState;
+    if (nextPhase) this.phase = nextPhase;
+    this.connected = nextState === 'CONNECTED';
+    if (prev !== nextState) {
+      for (const fn of this._stateChangeHandlers) {
+        fn(nextState, prev);
+      }
+    }
   }
 
   setSimulatedNetworkProfile(profile = {}) {
@@ -703,13 +744,22 @@ export class MultiplayerTransportAdapterBase {
   }
 
   async connect(_options = {}) {
-    this.connected = true;
+    this._setTransportState('CONNECTING', 'connecting');
+    this._setTransportState('HANDSHAKING', 'handshaking');
+    this._setTransportState('CONNECTED', 'connected');
     return { ok: true, transportKind: this.transportKind, roomId: this.roomId };
   }
 
   async disconnect() {
-    this.connected = false;
+    this._setTransportState('DISCONNECTED', 'disconnected');
     return { ok: true };
+  }
+
+  async dispose() {
+    await this.disconnect();
+    this._frameHandlers.clear();
+    this._peerStateHandlers.clear();
+    this._stateChangeHandlers.clear();
   }
 
   sendToPeer(_targetPeerId, _frameObj, _channel = NETCODE_CHANNELS.RELIABLE_ORDERED) {
@@ -1985,9 +2035,25 @@ export class AuthoritativeRoomSession {
     this.roomId = String(options.roomId || 'CINDER-01').trim();
     this.localPeerId = String(options.localPeerId || 'peer_host').trim();
     this.displayNameZh = String(options.displayNameZh || this.localPeerId).trim();
-    this.role = options.role === 'host' ? 'host' : 'client';
-    this.isHost = this.role === 'host';
+    this._configuredRole =
+      options.role === 'host' || options.isHost === true
+        ? 'host'
+        : options.role === 'client' || options.isHost === false
+          ? 'client'
+          : 'offline';
+    this.role = this._configuredRole === 'offline' ? 'offline' : this._configuredRole;
+    this.isHost = this._configuredRole === 'host';
+    this.state = 'DISCONNECTED';
+    this.phase = 'disconnected';
+    this._initialOptions = { ...options };
     this.id = `session_${this.roomId}_${this.localPeerId}`;
+
+    this.worldClock =
+      options.worldClock instanceof WorldClock
+        ? options.worldClock
+        : new WorldClock({
+            initialHourOfDay: Number(options.worldClockHour ?? 10.5)
+          });
 
     this.transport =
       options.transport ||
@@ -2000,7 +2066,7 @@ export class AuthoritativeRoomSession {
     this.localOutSeq = 0;
     this.logicalTick = 0;
     this.stateRevision = 0;
-    this.joinedRoom = this.isHost;
+    this.joinedRoom = false;
 
     // Authoritative / Replicated Deterministic World State (Zero Global Singletons!)
     this.worldState = {
@@ -2032,25 +2098,7 @@ export class AuthoritativeRoomSession {
     this._poseReplicators = new Set();
     this._unsubscribeTransportFrame = null;
 
-    if (this.isHost) {
-      const initialGold = Math.max(0, Math.round(safeFinite(options.initialGold, 500)));
-      const hostPeer = this._registerOrUpdatePeerInWorld(this.localPeerId, {
-        displayNameZh: this.displayNameZh,
-        role: 'host',
-        slotIndex: 0,
-        walletGold: initialGold
-      });
-      if (hostPeer && options.initialAppearance) {
-        const compactInit = encodePeerAppearanceAndFashionSyncV19(options.initialAppearance, {
-          mode: 'full'
-        });
-        hostPeer.appearance = decodePeerAppearanceAndFashionSyncV19(
-          compactInit,
-          hostPeer.appearance
-        );
-        hostPeer.appearance.peerId = this.localPeerId;
-      }
-    }
+    // Strictly zero pre-populated peers prior to startSession() / joinRoom() handshake!
 
     this._bindTransport();
   }
@@ -2078,9 +2126,87 @@ export class AuthoritativeRoomSession {
     return () => this._rejectListeners.delete(listener);
   }
 
+  getPeers() {
+    if (!this.joinedRoom || this.state !== 'CONNECTED') {
+      return Object.freeze([]);
+    }
+    return Object.freeze(
+      Object.values(this.worldState.peers).map((p) =>
+        Object.freeze({
+          peerId: p.peerId,
+          displayName: p.displayNameZh || p.peerId,
+          actorId: p.peerId,
+          role: p.role === 'host' ? 'host' : 'client',
+          appearanceHash: computeDeterministicFnv1a32(p.appearance || {}),
+          equipmentRevision: this.stateRevision,
+          connected: true,
+          latencyMs: this.transport?.metrics?.lastRttMs || null
+        })
+      )
+    );
+  }
+
+  _ensureHostSelfRegistered(opts = {}) {
+    if (!this.isHost) return null;
+    const mergedOpts = { ...this._initialOptions, ...opts };
+    const initialGold = Math.max(0, Math.round(safeFinite(mergedOpts.initialGold, 500)));
+    const hostPeer = this._registerOrUpdatePeerInWorld(this.localPeerId, {
+      displayNameZh: mergedOpts.displayNameZh || this.displayNameZh,
+      role: 'host',
+      slotIndex: 0,
+      walletGold: initialGold
+    });
+    if (hostPeer && mergedOpts.initialAppearance) {
+      const compactInit = encodePeerAppearanceAndFashionSyncV19(mergedOpts.initialAppearance, {
+        mode: 'full'
+      });
+      hostPeer.appearance = decodePeerAppearanceAndFashionSyncV19(
+        compactInit,
+        hostPeer.appearance
+      );
+      hostPeer.appearance.peerId = this.localPeerId;
+    }
+    return hostPeer;
+  }
+
   async startSession(joinOptions = {}) {
-    await this.transport.connect({ roomId: this.roomId });
-    if (!this.isHost) {
+    if (joinOptions.role === 'host' || joinOptions.isHost === true) {
+      this._configuredRole = 'host';
+      this.isHost = true;
+    } else if (joinOptions.role === 'client' || joinOptions.isHost === false) {
+      this._configuredRole = 'client';
+      this.isHost = false;
+    } else if (this._configuredRole === 'offline') {
+      this._configuredRole = 'client';
+      this.isHost = false;
+    }
+    this.role = this.isHost ? 'host' : 'client';
+    this.state = 'CONNECTING';
+    this.phase = 'connecting';
+
+    if (!this._unsubscribeTransportFrame) {
+      this._bindTransport();
+    }
+
+    const connectRes = await this.transport.connect({ roomId: this.roomId });
+    if (connectRes && connectRes.ok === false) {
+      this.state = 'FAILED';
+      this.phase = 'error';
+      this.transport._setTransportState?.('FAILED', 'error');
+      return connectRes;
+    }
+
+    if (this.isHost) {
+      this.hostPeerId = this.localPeerId;
+      this._ensureHostSelfRegistered(joinOptions);
+      this.joinedRoom = true;
+      this.state = 'CONNECTED';
+      this.phase = 'connected';
+      this.transport._setTransportState?.('CONNECTED', 'connected');
+    } else {
+      this.state = 'HANDSHAKING';
+      this.phase = 'handshaking';
+      this.transport._setTransportState?.('HANDSHAKING', 'handshaking');
       const requestedGold = Math.max(0, Math.round(safeFinite(joinOptions.initialGold, 500)));
       const compactAppearance = joinOptions.initialAppearance
         ? encodePeerAppearanceAndFashionSyncV19(joinOptions.initialAppearance, { mode: 'full' })
@@ -2106,8 +2232,18 @@ export class AuthoritativeRoomSession {
       roomId: this.roomId,
       localPeerId: this.localPeerId,
       role: this.role,
+      state: this.state,
       joinedRoom: this.joinedRoom
     };
+  }
+
+  async joinRoom(roomId, joinOptions = {}) {
+    if (roomId) this.roomId = String(roomId).trim();
+    await this.startSession(joinOptions);
+  }
+
+  async leaveRoom() {
+    await this.stopSession();
   }
 
   async stopSession() {
@@ -2116,8 +2252,20 @@ export class AuthoritativeRoomSession {
       this._unsubscribeTransportFrame = null;
     }
     await this.transport.disconnect();
+    this.transport._setTransportState?.('DISCONNECTED', 'disconnected');
     this.joinedRoom = false;
+    this.state = 'DISCONNECTED';
+    this.phase = 'disconnected';
+    this.worldState.peers = {};
     return { ok: true };
+  }
+
+  async dispose() {
+    await this.stopSession();
+    this._commitListeners.clear();
+    this._rejectListeners.clear();
+    this._poseReplicators.clear();
+    this.worldClock?.dispose?.();
   }
 
   _registerOrUpdatePeerInWorld(peerId, opts = {}) {
@@ -2279,11 +2427,40 @@ export class AuthoritativeRoomSession {
    * 客户端/房主统一发送确定性指令入口 (submitCommand)
    * ------------------------------------------------------------------------ */
 
-  submitCommand(type, payload = {}, options = {}) {
+  submitCommand(typeOrSpec, payloadArg = {}, optionsArg = {}) {
+    let resolvedType = typeOrSpec;
+    let resolvedPayload = payloadArg;
+    let resolvedOptions = optionsArg || {};
+    if (typeOrSpec && typeof typeOrSpec === 'object' && !Array.isArray(typeOrSpec)) {
+      resolvedType = String(typeOrSpec.type || typeOrSpec.commandType || '').trim();
+      resolvedPayload = typeOrSpec.payload !== undefined ? typeOrSpec.payload : {};
+      resolvedOptions = {
+        ...typeOrSpec,
+        ...resolvedOptions
+      };
+    }
+    if (resolvedType === 'TRANSFORM_POSE') {
+      resolvedType = NETCODE_COMMAND_TYPES.PLAYER_TRANSFORM_POSE;
+    } else if (resolvedType === 'APPEARANCE_FASHION') {
+      resolvedType = NETCODE_COMMAND_TYPES.PLAYER_APPEARANCE_FASHION_SYNC;
+    } else if (resolvedType === 'BARD_ENSEMBLE_NOTE') {
+      resolvedType = NETCODE_COMMAND_TYPES.BARD_ENSEMBLE_NOTE_EVENT;
+    }
+
+    if (!this.joinedRoom && this.state !== 'CONNECTED') {
+      return {
+        ok: false,
+        code: 'SESSION_DISCONNECTED',
+        reasonCode: 'SESSION_DISCONNECTED',
+        committedRevision: this.stateRevision,
+        events: []
+      };
+    }
+
     this.localOutSeq += 1;
     const channel =
-      options.channel ||
-      (type === NETCODE_COMMAND_TYPES.PLAYER_TRANSFORM_POSE
+      resolvedOptions.channel ||
+      (resolvedType === NETCODE_COMMAND_TYPES.PLAYER_TRANSFORM_POSE
         ? NETCODE_CHANNELS.UNRELIABLE_FAST
         : NETCODE_CHANNELS.RELIABLE_ORDERED);
 
@@ -2292,13 +2469,14 @@ export class AuthoritativeRoomSession {
       peerId: this.localPeerId,
       seq: this.localOutSeq,
       tick: this.logicalTick,
-      type,
+      type: resolvedType,
       channel,
-      timestampMs: safeFinite(options.timestampMs, Date.now()),
-      payload
+      timestampMs: safeFinite(resolvedOptions.timestampMs, Date.now()),
+      payload: resolvedPayload
     });
 
     if (this.isHost) {
+      this._ensureHostSelfRegistered();
       return this._processAuthoritativeEnvelopeOnHost(envelope);
     }
 
@@ -2353,6 +2531,9 @@ export class AuthoritativeRoomSession {
       if (frame.targetPeerId && frame.targetPeerId !== this.localPeerId) return;
       this.hostPeerId = String(frame.hostPeerId || frame.fromPeerId || '');
       this.joinedRoom = true;
+      this.state = 'CONNECTED';
+      this.phase = 'connected';
+      this.transport._setTransportState?.('CONNECTED', 'connected');
       this.logicalTick = Math.max(this.logicalTick, Math.floor(safeFinite(frame.tick, 0)));
       if (frame.worldState) {
         this._applyAuthoritativeWorldSnapshotOnClient(frame.worldState, frame.stateRevision);
@@ -2373,6 +2554,9 @@ export class AuthoritativeRoomSession {
       }
       this.hostPeerId = String(frame.hostPeerId || this.hostPeerId || '');
       this.joinedRoom = true;
+      this.state = 'CONNECTED';
+      this.phase = 'connected';
+      this.transport._setTransportState?.('CONNECTED', 'connected');
       this.logicalTick = Math.max(this.logicalTick, Math.floor(safeFinite(frame.tick, 0)));
       if (typeof frame.resumeClientNextSeq === 'number') {
         this.localOutSeq = Math.max(this.localOutSeq, Math.floor(frame.resumeClientNextSeq));
@@ -3563,8 +3747,10 @@ export class AuthoritativeRoomSession {
     this.logicalTick += 1;
     if (!this.isHost) return this.worldState;
 
+    if (!this.joinedRoom) return this.worldState;
+    this.worldClock.tick(dt);
     this.worldState.worldClockHour = roundDeterministic(
-      (this.worldState.worldClockHour + dt * 0.01) % 24,
+      ((this.worldClock.getTotalGameSeconds() % 86400) + 86400) % 86400 / 3600,
       4
     );
 
@@ -4623,7 +4809,32 @@ export function createCoopMultiplayerSession(options = {}) {
   });
   session.attachAvatarReplicator3D(replicator3D);
 
-  return { session, transport, replicator3D };
+  return {
+    get state() {
+      return session.state;
+    },
+    get phase() {
+      return session.phase;
+    },
+    get role() {
+      return session.role;
+    },
+    get roomId() {
+      return session.roomId;
+    },
+    session,
+    transport,
+    replicator3D,
+    getPeers: () => session.getPeers(),
+    attachAvatarReplicator3D: (rep) => session.attachAvatarReplicator3D(rep),
+    onCommit: (fn) => session.onCommit(fn),
+    onReject: (fn) => session.onReject(fn),
+    startSession: (joinOpts) => session.startSession(joinOpts),
+    stopSession: () => session.stopSession(),
+    submitCommand: (typeOrObj, payload, opts) => session.submitCommand(typeOrObj, payload, opts),
+    stepAuthoritativeSimulation: (dt, opts) => session.stepAuthoritativeSimulation(dt, opts),
+    dispose: () => session.dispose()
+  };
 }
 
 export default {
@@ -4661,5 +4872,11 @@ export default {
   InMemoryLoopbackTransportAdapter,
   AuthoritativeRoomSession,
   RemotePeerAvatarReplicator3D,
-  createCoopMultiplayerSession
+  createCoopMultiplayerSession,
+  CONNECTION_STATES,
+  MULTIPLAYER_EXPERIMENTAL_DEFAULT_ENABLED,
+  TransportLayer,
+  HostAuthoritativeSession,
+  ClientReplicator3D,
+  createMultiplayerRuntime
 };

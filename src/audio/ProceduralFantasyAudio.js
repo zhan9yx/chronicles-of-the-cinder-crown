@@ -216,9 +216,12 @@ export function classifyTerrainSoundscapePreset(landformType) {
 
 export class ProceduralFantasyAudio extends ProceduralAudio3D {
   constructor(options = {}) {
-    super();
+    super(options);
 
-    this._injectedAudioContext = options.audioContext || null;
+    if (options.audioContext) {
+      this._injectedAudioContext = options.audioContext;
+      this._ownsAudioContext = false;
+    }
 
     this._terrainState = {
       landformType: 'plains',
@@ -310,12 +313,25 @@ export class ProceduralFantasyAudio extends ProceduralAudio3D {
       this._injectedAudioContext = customAudioContext;
     }
 
+    if (this._attachedAudioService) {
+      this._attachedAudioService.unlockOnUserGesture();
+      this._injectedAudioContext = this._attachedAudioService.audioContext;
+      this._ownsAudioContext = false;
+    }
+
     if (this._injectedAudioContext && !this.ctx && !this.muted) {
       try {
         this.ctx = this._injectedAudioContext;
+        const sharedBus = this._attachedAudioService ? this._attachedAudioService.busGraph : null;
         this.masterGain = this.ctx.createGain();
         this.masterGain.gain.value = this.masterVolume;
-        this._connectMasterWithDynamicsProtection();
+        if (sharedBus && !sharedBus.disposed) {
+          this.masterGain.connect(sharedBus.getBusNode('master'));
+          this.dialogueGain = sharedBus.getBusNode('dialogue');
+          this.instrumentGain = sharedBus.getBusNode('instrument');
+        } else {
+          this._connectMasterWithDynamicsProtection();
+        }
 
         this.musicGain = this.ctx.createGain();
         this.musicGain.gain.value = this.musicVolume;
@@ -340,7 +356,9 @@ export class ProceduralFantasyAudio extends ProceduralAudio3D {
         this._setupHallReverb();
         this._initAdaptiveLayers();
         this._applyMoodLayerGains(this.currentMood, true);
-        this._startScoreScheduler();
+        if (!this._attachedAudioService) {
+          this._startScoreScheduler();
+        }
         this.unlocked = true;
       } catch (_err) {
         // Silent headless fallback when a partial mock context omits optional nodes

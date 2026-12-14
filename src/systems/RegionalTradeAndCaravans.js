@@ -1,3 +1,9 @@
+import {
+  AUTHORITATIVE_TRADE_REGISTRY,
+  TRADE_SOURCE_MODULES,
+  TradeLedgerSettlementBridge,
+  ALL_30_REGIONAL_AND_ISEKAI_BULK_GOODS_LIST,
+} from '../migration/legacy/TradeModuleDeduplicationRegistry.js';
 /**
  * src/systems/RegionalTradeAndCaravans.js
  * 《烬冠之门》(Chronicles of the Cinder Crown)
@@ -3390,6 +3396,9 @@ export function resolveTradeableItem(itemIdOrObj, customItemRegistry = null) {
       return resolveTradeableItem(custom, null);
     }
   }
+  if (AUTHORITATIVE_TRADE_REGISTRY.hasGood(itemId)) {
+    return resolveTradeableItem(AUTHORITATIVE_TRADE_REGISTRY.getGood(itemId), null);
+  }
 
   // Graceful heuristic fallback for cross-module IDs (`fish_*`, `dish_*`, `meal_*`, `ingr_*`, `loot_*`, `affix_*`)
   if (itemId.startsWith('fish_')) {
@@ -3436,6 +3445,18 @@ export function resolveTradeableItem(itemIdOrObj, customItemRegistry = null) {
   return null;
 }
 
+AUTHORITATIVE_TRADE_REGISTRY.registerCatalogSlice(
+  TRADE_SOURCE_MODULES.REGIONAL_TRADE_AND_CARAVANS,
+  {
+    goods: TRADE_COMMODITIES_CATALOG,
+    auxiliarySupplies: TRADE_AUXILIARY_SUPPLIES_CATALOG,
+    markets: REGIONAL_TRADE_MARKETS,
+    caravanRoutes: CARAVAN_ESCORT_CONTRACTS,
+    supplyChainContracts: VALUE_ADDED_SUPPLY_CHAIN_CONTRACTS_10,
+    seasonalProfiles: SEASONAL_CLIMATE_TRADE_PROFILES,
+  }
+);
+
 // ============================================================================
 // 6. MAIN ENGINE: RegionalTradeAndCaravanSystem
 // ============================================================================
@@ -3460,16 +3481,29 @@ export class RegionalTradeAndCaravanSystem {
     this.economyManager = options.economyManager || null;
     this.factionSimulator = options.factionSimulator || null;
 
-    this._standaloneGold = Math.max(0, Math.floor(Number(options.initialGold ?? options.gold ?? 350)));
+    this.deduplicationRegistry = AUTHORITATIVE_TRADE_REGISTRY;
+    this._settlementBridge = new TradeLedgerSettlementBridge({
+      economyLedger: options.economyLedger,
+      inventoryService: options.inventoryService,
+      transactionCoordinator: options.transactionCoordinator,
+      featureContext: options.featureContext,
+      actorId: options.actorId || 'party_player',
+      sessionId: options.sessionId || 'default',
+      initialGold: options.initialGold ?? options.gold ?? 350,
+      initialItems: options.initialItems,
+      maxSlots: options.maxSlots,
+      maxWeightKg: options.maxWeightKg,
+    });
+    this.actorId = this._settlementBridge.actorId;
+    this.economyLedger = this._settlementBridge.economyLedger;
+    this.inventoryService = this._settlementBridge.inventoryService;
+    this.transactionCoordinator = this._settlementBridge.transactionCoordinator;
     this.inventory = new Map();
     this.customItems = new Map();
-
-    if (options.initialItems && typeof options.initialItems === 'object') {
-      for (const [id, qty] of Object.entries(options.initialItems)) {
-        const count = Math.floor(Number(qty) || 0);
-        if (count > 0) this.inventory.set(id, count);
-      }
+    for (const rescuedGood of ALL_30_REGIONAL_AND_ISEKAI_BULK_GOODS_LIST) {
+      this.customItems.set(rescuedGood.id, rescuedGood);
     }
+    this._syncLegacyInventoryMirror();
 
     this.guildPoints = Math.max(0, Math.floor(Number(options.initialGuildPoints) || 0));
     this.completedQuestIds = new Set(Array.isArray(options.completedQuestIds) ? options.completedQuestIds : []);
@@ -3916,29 +3950,42 @@ export class RegionalTradeAndCaravanSystem {
       return { ok: false, reason: 'ALREADY_PURCHASED', messageZh: `镇邦传世秘宝【${target.name}】已由队伍迎请入库。` };
     }
 
-    const useExternalGold = partyState && typeof partyState.gold === 'number';
-    const availGold = useExternalGold ? partyState.gold : this.gold;
+    const actorId = partyState
+      ? this._settlementBridge.ensureActorSeededFromLegacyState(partyState, this.actorId)
+      : this.actorId;
+    const availGold = this._settlementBridge.getBalanceGp(actorId);
     if (availGold < target.effectivePriceGold) {
       return {
         ok: false,
         reason: 'INSUFFICIENT_GOLD',
+        code: 'INSUFFICIENT_FUNDS',
         requiredGold: target.effectivePriceGold,
         availableGold: availGold,
         messageZh: `金镑不足：迎请【${target.name}】需 ${target.effectivePriceGold} 金镑（当前持有 ${availGold} 金镑）。`
       };
     }
 
-    if (useExternalGold) {
-      partyState.gold -= target.effectivePriceGold;
-    } else {
-      this.gold -= target.effectivePriceGold;
+    const tx = this._settlementBridge.settleCommodityBuy({
+      actorId,
+      counterpartyId: target.factionId,
+      itemId: target.id,
+      quantity: 1,
+      totalCostGp: target.effectivePriceGold,
+      reason: `Purchased heirloom treasure ${target.id} from ${target.factionId}`,
+      onCommitMarketMutation: () => {
+        this.purchasedHeirloomIds.add(target.id);
+      },
+    });
+    if (!tx.ok) {
+      return { ok: false, reason: tx.code || 'INSUFFICIENT_GOLD', code: tx.code, messageZh: tx.reason };
     }
-    this.purchasedHeirloomIds.add(target.id);
-    this.addItemToParty(target.id, 1);
+    this._syncLegacyInventoryMirror(actorId);
 
     const record = {
       dayCount: this.dayCount,
       type: 'buy_heirloom_treasure',
+      transactionId: tx.transactionId,
+      commandId: tx.commandId,
       factionId: target.factionId,
       factionName: target.factionName,
       itemId: target.id,
@@ -3952,8 +3999,11 @@ export class RegionalTradeAndCaravanSystem {
     return {
       ok: true,
       relic: target,
+      transactionId: tx.transactionId,
+      commandId: tx.commandId,
+      ledgerEntry: tx.ledgerEntry,
       goldSpent: target.effectivePriceGold,
-      remainingPartyGold: useExternalGold ? partyState.gold : this.gold,
+      remainingPartyGold: tx.balanceAfterGp,
       messageZh: `凭【通商互惠盟契】自【${target.factionName}】司库以盟友礼遇价 ${target.effectivePriceGold} 金镑认购镇邦秘宝【${target.name}】！`
     };
   }
@@ -3988,19 +4038,40 @@ export class RegionalTradeAndCaravanSystem {
   // Wallet, Inventory & Custom Procedural Item Binding
   // --------------------------------------------------------------------------
 
-  get gold() {
-    if (this.economyManager && typeof this.economyManager.gold === 'number') {
-      return this.economyManager.gold;
+  attachDomainServices({ economyLedger, inventoryService, transactionCoordinator, actorId, sessionId } = {}) {
+    this._settlementBridge = new TradeLedgerSettlementBridge({
+      economyLedger: economyLedger || this.economyLedger,
+      inventoryService: inventoryService || this.inventoryService,
+      transactionCoordinator: transactionCoordinator || null,
+      actorId: actorId || this.actorId,
+      sessionId: sessionId || this._settlementBridge.sessionId,
+      initialGold: this.gold,
+    });
+    this.actorId = this._settlementBridge.actorId;
+    this.economyLedger = this._settlementBridge.economyLedger;
+    this.inventoryService = this._settlementBridge.inventoryService;
+    this.transactionCoordinator = this._settlementBridge.transactionCoordinator;
+    this._syncLegacyInventoryMirror();
+    return this;
+  }
+
+  _syncLegacyInventoryMirror(actorId = this.actorId) {
+    if (!this.inventory || !this._settlementBridge) return;
+    if (actorId === this.actorId) {
+      this.inventory.clear();
+      const entries = this._settlementBridge.getInventoryEntries(this.actorId);
+      for (const e of entries) {
+        this.inventory.set(e.id, (this.inventory.get(e.id) || 0) + e.quantity);
+      }
     }
-    return this._standaloneGold;
+  }
+
+  get gold() {
+    return this._settlementBridge.getBalanceGp(this.actorId);
   }
 
   set gold(val) {
-    const clean = Math.max(0, Math.floor(Number(val) || 0));
-    if (this.economyManager && typeof this.economyManager.gold === 'number') {
-      this.economyManager.gold = clean;
-    }
-    this._standaloneGold = clean;
+    this._settlementBridge.setBootstrapBalanceGp(val, this.actorId);
   }
 
   getGuildRank() {
@@ -4034,7 +4105,7 @@ export class RegionalTradeAndCaravanSystem {
     return normalized;
   }
 
-  addItemToParty(itemIdOrObj, quantity = 1) {
+  addItemToParty(itemIdOrObj, quantity = 1, options = {}) {
     const qty = Math.max(1, Math.floor(Number(quantity) || 1));
     let itemId = itemIdOrObj;
     if (typeof itemIdOrObj === 'object') {
@@ -4045,46 +4116,30 @@ export class RegionalTradeAndCaravanSystem {
     const resolved = resolveTradeableItem(itemId, this.customItems);
     if (!resolved) return false;
 
+    const actorId = options?.actorId || this.actorId;
+    const res = this._settlementBridge.addItemsDirect(itemId, qty, actorId, options?.commandId);
+    if (!res.ok) return false;
     if (this.economyManager && ITEM_CATALOG[itemId] && typeof this.economyManager.addItem === 'function') {
       this.economyManager.addItem(itemId, qty);
-    } else {
-      this.inventory.set(itemId, (this.inventory.get(itemId) || 0) + qty);
     }
+    this._syncLegacyInventoryMirror(actorId);
     return true;
   }
 
-  removeItemFromParty(itemId, quantity = 1) {
+  removeItemFromParty(itemId, quantity = 1, options = {}) {
     const qty = Math.max(1, Math.floor(Number(quantity) || 1));
-    const have = this.getPartyItemQuantity(itemId);
-    if (have < qty) return false;
-
-    if (this.economyManager && ITEM_CATALOG[itemId] && typeof this.economyManager.getItemQuantity === 'function') {
-      const inEcon = this.economyManager.getItemQuantity(itemId);
-      const takeFromEcon = Math.min(inEcon, qty);
-      if (takeFromEcon > 0) {
-        this.economyManager.removeItem(itemId, takeFromEcon);
-      }
-      const rem = qty - takeFromEcon;
-      if (rem > 0) {
-        const next = (this.inventory.get(itemId) || 0) - rem;
-        if (next <= 0) this.inventory.delete(itemId);
-        else this.inventory.set(itemId, next);
-      }
-      return true;
+    const actorId = options?.actorId || this.actorId;
+    const res = this._settlementBridge.removeItemsDirect(itemId, qty, actorId, options?.commandId);
+    if (!res.ok) return false;
+    if (this.economyManager && ITEM_CATALOG[itemId] && typeof this.economyManager.removeItem === 'function') {
+      this.economyManager.removeItem(itemId, qty);
     }
-
-    const next = (this.inventory.get(itemId) || 0) - qty;
-    if (next <= 0) this.inventory.delete(itemId);
-    else this.inventory.set(itemId, next);
+    this._syncLegacyInventoryMirror(actorId);
     return true;
   }
 
-  getPartyItemQuantity(itemId) {
-    let total = this.inventory.get(itemId) || 0;
-    if (this.economyManager && ITEM_CATALOG[itemId] && typeof this.economyManager.getItemQuantity === 'function') {
-      total += this.economyManager.getItemQuantity(itemId);
-    }
-    return total;
+  getPartyItemQuantity(itemId, actorId = this.actorId) {
+    return this._settlementBridge.getItemQuantity(itemId, actorId);
   }
 
   getPartySellableInventory() {
@@ -5027,8 +5082,26 @@ export class RegionalTradeAndCaravanSystem {
    * Buys 1 or N items (specialties, equipment, consumables, cooking ingredients, fishing baits) from a market.
    * Updates party gold, inventory, merchant gold reserve, stock, and local scarcity tension!
    */
-  buyItem(marketId, itemId, quantity = 1, { factionReputations = null } = {}) {
-    const market = REGIONAL_TRADE_MARKETS[marketId];
+  buyItem(
+    marketId,
+    itemId,
+    quantity = 1,
+    { factionReputations = null, commandId = null, actorId = null, tariffGp = 0 } = {}
+  ) {
+    if (commandId && this._settlementBridge._settlementReceipts.has(String(commandId).trim())) {
+      const cached = this._settlementBridge._settlementReceipts.get(String(commandId).trim());
+      return {
+        ...cached.sideEffectData,
+        idempotentReplay: true,
+        transactionId: cached.transactionId,
+        commandId: cached.commandId,
+        ledgerEntry: cached.ledgerEntry,
+        balanceAfterCp: cached.balanceAfterCp,
+        remainingPartyGold: cached.balanceAfterGp,
+      };
+    }
+
+    const market = REGIONAL_TRADE_MARKETS[marketId] || AUTHORITATIVE_TRADE_REGISTRY.getMarket(marketId);
     const state = this.marketsState.get(marketId);
     if (!market || !state) {
       return { ok: false, reason: `未找到贸易市场：${marketId}。` };
@@ -5044,70 +5117,119 @@ export class RegionalTradeAndCaravanSystem {
     if (!stockEntry || stockEntry.quantity < qty) {
       return {
         ok: false,
+        code: 'INSUFFICIENT_ITEMS',
         reason: `【${market.name}】当前 ${item.name} 库存不足（仅余 ${stockEntry?.quantity || 0} 件，欲购 ${qty} 件）。`
       };
     }
 
+    this.registerCustomItem(item);
     const quote = this.quoteItemPrice(marketId, item, {
       isBuying: true,
       quantity: qty,
       factionReputations
     });
 
-    if (this.gold < quote.totalPrice) {
+    const buyerId = this._settlementBridge.resolveActorId(actorId);
+    const tx = this._settlementBridge.settleCommodityBuy({
+      commandId,
+      actorId: buyerId,
+      counterpartyId: marketId,
+      itemId: item.id,
+      quantity: qty,
+      totalCostGp: quote.totalPrice,
+      tariffGp,
+      reason: `Purchased ${qty}x ${item.id} at ${marketId}`,
+      onCommitMarketMutation: () => {
+        state.goldReserve += quote.totalPrice;
+        stockEntry.quantity -= qty;
+        const prevP = state.pressure.get(itemId) || { netBought: 0, netSold: 0 };
+        state.pressure.set(itemId, {
+          netBought: (prevP.netBought || 0) + qty,
+          netSold: prevP.netSold || 0
+        });
+        const record = {
+          dayCount: this.dayCount,
+          type: 'buy',
+          marketId,
+          marketName: market.name,
+          itemId,
+          itemName: item.name,
+          quantity: qty,
+          unitPrice: quote.unitPrice,
+          totalGold: quote.totalPrice
+        };
+        this.tradeLedger.push(record);
+        const text = `于【${market.name}】向${market.merchantName}购入 ${qty} 件${item.name}，共付 ${quote.totalPrice} 金镑（每件 ${quote.unitPrice} 金镑）。`;
+        return {
+          ok: true,
+          ...record,
+          remainingMarketStock: stockEntry.quantity,
+          priceBreakdown: quote.breakdown,
+          logEntry: {
+            icon: item.icon,
+            category: 'trade_buy',
+            text
+          }
+        };
+      },
+    });
+
+    if (!tx.ok) {
       return {
         ok: false,
-        reason: `金镑不足：购入 ${qty} 件${item.name}需耗银 ${quote.totalPrice} 金镑，当前行囊仅余 ${this.gold} 金镑。`
+        code: tx.code,
+        commandId: tx.commandId,
+        reason:
+          tx.code === 'INSUFFICIENT_FUNDS'
+            ? `金镑不足：购入 ${qty} 件${item.name}需耗银 ${quote.totalPrice} 金镑，当前行囊仅余 ${this._settlementBridge.getBalanceGp(buyerId)} 金镑。`
+            : tx.reason,
       };
     }
 
-    // Execute transaction
-    this.gold -= quote.totalPrice;
-    state.goldReserve += quote.totalPrice;
-    stockEntry.quantity -= qty;
-    this.addItemToParty(item, qty);
-
-    // Increase local scarcity pressure from player bulk buying
-    const prevP = state.pressure.get(itemId) || { netBought: 0, netSold: 0 };
-    state.pressure.set(itemId, {
-      netBought: (prevP.netBought || 0) + qty,
-      netSold: prevP.netSold || 0
-    });
-
-    const record = {
-      dayCount: this.dayCount,
-      type: 'buy',
-      marketId,
-      marketName: market.name,
-      itemId,
-      itemName: item.name,
-      quantity: qty,
-      unitPrice: quote.unitPrice,
-      totalGold: quote.totalPrice
-    };
-    this.tradeLedger.push(record);
-
-    const text = `于【${market.name}】向${market.merchantName}购入 ${qty} 件${item.name}，共付 ${quote.totalPrice} 金镑（每件 ${quote.unitPrice} 金镑）。`;
+    this._syncLegacyInventoryMirror(buyerId);
     return {
-      ok: true,
-      ...record,
-      remainingPartyGold: this.gold,
-      remainingMarketStock: stockEntry.quantity,
-      priceBreakdown: quote.breakdown,
-      logEntry: {
-        icon: item.icon,
-        category: 'trade_buy',
-        text
-      }
+      ...tx.sideEffectData,
+      transactionId: tx.transactionId,
+      commandId: tx.commandId,
+      idempotentReplay: Boolean(tx.idempotentReplay),
+      ledgerEntry: tx.ledgerEntry,
+      tariffLedgerEntry: tx.tariffLedgerEntry,
+      balanceAfterCp: tx.balanceAfterCp,
+      remainingPartyGold: tx.balanceAfterGp,
     };
   }
 
   /**
-   * Sells 1 or N items (regional specialties, loot, affix gear, caught fish, cooked dishes) to a market.
-   * Updates party gold, merchant gold reserve, shop stock, and local dumping saturation pressure!
+   * Sells 1 or N items (regional specialties, loot, affix gear, caught fish, cooked dishes) to a market
+   * atomically via EconomyLedger + InventoryService / TransactionCoordinator.
    */
-  sellItem(marketId, itemIdOrObj, quantity = 1, { factionReputations = null, packBeastId = undefined, hasPackDonkey = false } = {}) {
-    const market = REGIONAL_TRADE_MARKETS[marketId];
+  sellItem(
+    marketId,
+    itemIdOrObj,
+    quantity = 1,
+    {
+      factionReputations = null,
+      packBeastId = undefined,
+      hasPackDonkey = false,
+      commandId = null,
+      actorId = null,
+      tariffGp = 0,
+    } = {}
+  ) {
+    if (commandId && this._settlementBridge._settlementReceipts.has(String(commandId).trim())) {
+      const cached = this._settlementBridge._settlementReceipts.get(String(commandId).trim());
+      return {
+        ...cached.sideEffectData,
+        idempotentReplay: true,
+        transactionId: cached.transactionId,
+        commandId: cached.commandId,
+        ledgerEntry: cached.ledgerEntry,
+        balanceAfterCp: cached.balanceAfterCp,
+        remainingPartyGold: cached.balanceAfterGp,
+      };
+    }
+
+    const market = REGIONAL_TRADE_MARKETS[marketId] || AUTHORITATIVE_TRADE_REGISTRY.getMarket(marketId);
     const state = this.marketsState.get(marketId);
     if (!market || !state) {
       return { ok: false, reason: `未找到贸易市场：${marketId}。` };
@@ -5123,16 +5245,17 @@ export class RegionalTradeAndCaravanSystem {
 
     const itemId = item.id;
     const qty = Math.max(1, Math.floor(Number(quantity) || 1));
-    const ownedQty = this.getPartyItemQuantity(itemId);
+    const sellerId = this._settlementBridge.resolveActorId(actorId);
+    const ownedQty = this.getPartyItemQuantity(itemId, sellerId);
 
     if (ownedQty < qty) {
       return {
         ok: false,
+        code: 'INSUFFICIENT_ITEMS',
         reason: `行囊中 ${item.name} 数量不足（持有 ${ownedQty} 件，拟售 ${qty} 件）。`
       };
     }
 
-    // Inquisition quartermaster refuses blatant black-market contraband scrolls/solvents
     if (item.isContraband && marketId === 'market_silverwatch_quartermaster' && !item.isTreasureMap) {
       return {
         ok: false,
@@ -5152,71 +5275,91 @@ export class RegionalTradeAndCaravanSystem {
     if (state.goldReserve < quote.totalPrice) {
       return {
         ok: false,
+        code: 'INSUFFICIENT_FUNDS',
         reason: `${market.merchantName} 柜中现银周转不足（仅余 ${state.goldReserve} 金镑，无法吃下价值 ${quote.totalPrice} 金镑的货品），可待长休周转或分批出售。`
       };
     }
 
-    // Execute transaction
-    this.removeItemFromParty(itemId, qty);
-    state.goldReserve -= quote.totalPrice;
-    this.gold += quote.totalPrice;
+    const tx = this._settlementBridge.settleCommoditySell({
+      commandId,
+      actorId: sellerId,
+      counterpartyId: marketId,
+      itemId,
+      quantity: qty,
+      grossPayoutGp: quote.totalPrice,
+      tariffGp,
+      reason: `Sold ${qty}x ${itemId} at ${marketId}`,
+      onCommitMarketMutation: () => {
+        state.goldReserve -= quote.totalPrice;
+        const existingStock = state.stock.get(itemId);
+        if (existingStock) {
+          existingStock.quantity += qty;
+        } else {
+          state.stock.set(itemId, {
+            itemId,
+            quantity: qty,
+            maxQuantity: qty,
+            isOriginSpecialty: false,
+            isFeatured: false
+          });
+        }
+        const prevP = state.pressure.get(itemId) || { netBought: 0, netSold: 0 };
+        state.pressure.set(itemId, {
+          netBought: prevP.netBought || 0,
+          netSold: (prevP.netSold || 0) + qty
+        });
 
-    const existingStock = state.stock.get(itemId);
-    if (existingStock) {
-      existingStock.quantity += qty;
-    } else {
-      state.stock.set(itemId, {
-        itemId,
-        quantity: qty,
-        maxQuantity: qty,
-        isOriginSpecialty: false,
-        isFeatured: false
-      });
-    }
+        let guildProgress = null;
+        if (quote.regionalRole === 'scarce_high_demand' && qty >= 2) {
+          const earnedPts = Math.max(2, Math.floor(quote.totalPrice / 45));
+          guildProgress = this.awardGuildPoints(earnedPts, `向${market.name}跨区调运紧缺特产${item.name}`);
+        }
 
-    // Increase local dumping pressure so massive dumping depresses subsequent local buyback prices
-    const prevP = state.pressure.get(itemId) || { netBought: 0, netSold: 0 };
-    state.pressure.set(itemId, {
-      netBought: prevP.netBought || 0,
-      netSold: (prevP.netSold || 0) + qty
+        const record = {
+          dayCount: this.dayCount,
+          type: 'sell',
+          marketId,
+          marketName: market.name,
+          itemId,
+          itemName: item.name,
+          quantity: qty,
+          unitPrice: quote.unitPrice,
+          totalGold: quote.totalPrice
+        };
+        this.tradeLedger.push(record);
+        const highDemandNote = quote.regionalRole === 'scarce_high_demand' ? '（紧缺特产高额套利）' : '';
+        const text = `于【${market.name}】向${market.merchantName}售出 ${qty} 件${item.name}${highDemandNote}，入账 ${quote.totalPrice} 金镑（每件 ${quote.unitPrice} 金镑）。`;
+
+        return {
+          ok: true,
+          ...record,
+          regionalRole: quote.regionalRole,
+          remainingMerchantGold: state.goldReserve,
+          guildProgress,
+          priceBreakdown: quote.breakdown,
+          logEntry: {
+            icon: item.icon,
+            category: 'trade_sell',
+            text
+          }
+        };
+      },
     });
 
-    // Grant small Adventurer's Guild trade commission points on high-demand regional arbitrage deliveries
-    let guildProgress = null;
-    if (quote.regionalRole === 'scarce_high_demand' && qty >= 2) {
-      const earnedPts = Math.max(2, Math.floor(quote.totalPrice / 45));
-      guildProgress = this.awardGuildPoints(earnedPts, `向${market.name}跨区调运紧缺特产${item.name}`);
+    if (!tx.ok) {
+      return { ok: false, code: tx.code, commandId: tx.commandId, reason: tx.reason };
     }
 
-    const record = {
-      dayCount: this.dayCount,
-      type: 'sell',
-      marketId,
-      marketName: market.name,
-      itemId,
-      itemName: item.name,
-      quantity: qty,
-      unitPrice: quote.unitPrice,
-      totalGold: quote.totalPrice
-    };
-    this.tradeLedger.push(record);
-
-    const highDemandNote = quote.regionalRole === 'scarce_high_demand' ? '（紧缺特产高额套利）' : '';
-    const text = `于【${market.name}】向${market.merchantName}售出 ${qty} 件${item.name}${highDemandNote}，入账 ${quote.totalPrice} 金镑（每件 ${quote.unitPrice} 金镑）。`;
-
+    this._syncLegacyInventoryMirror(sellerId);
     return {
-      ok: true,
-      ...record,
-      regionalRole: quote.regionalRole,
-      remainingPartyGold: this.gold,
-      remainingMerchantGold: state.goldReserve,
-      guildProgress,
-      priceBreakdown: quote.breakdown,
-      logEntry: {
-        icon: item.icon,
-        category: 'trade_sell',
-        text
-      }
+      ...tx.sideEffectData,
+      transactionId: tx.transactionId,
+      commandId: tx.commandId,
+      idempotentReplay: Boolean(tx.idempotentReplay),
+      ledgerEntry: tx.ledgerEntry,
+      tariffLedgerEntry: tx.tariffLedgerEntry,
+      balanceAfterCp: tx.balanceAfterCp,
+      remainingPartyGold: tx.balanceAfterGp,
     };
   }
 
@@ -5303,14 +5446,21 @@ export class RegionalTradeAndCaravanSystem {
     }
 
     const deposit = waiveDeposit ? 0 : contract.securityDepositGold;
-    if (this.gold < deposit) {
+    const depositTx = this._settlementBridge.settleMonetaryMutation({
+      actorId: this.actorId,
+      counterpartyId: contract.employerFactionId,
+      kind: 'craft_fee',
+      deltaGp: -deposit,
+      allowZero: deposit === 0,
+      reason: `Caravan escort security deposit for ${contract.id}`,
+    });
+    if (!depositTx.ok) {
       return {
         ok: false,
+        code: depositTx.code,
         reason: `货保押金不足：接取${contract.title}需预缴可退还押金 ${deposit} 金镑（当前持有 ${this.gold} 金镑）。`
       };
     }
-
-    this.gold -= deposit;
     const instanceId = `escort_${this.contractSeq}_${contract.id}`;
     this.contractSeq += 1;
 
@@ -5465,7 +5615,17 @@ export class RegionalTradeAndCaravanSystem {
     const earnedCommissionGold = Math.round(contract.rewardGold * integrityRatio) + ambushBonusGold;
     const totalPayoutGold = escort.depositPaid + earnedCommissionGold;
 
-    this.gold += totalPayoutGold;
+    const payoutTx = this._settlementBridge.settleMonetaryMutation({
+      actorId: this.actorId,
+      counterpartyId: contract.employerFactionId,
+      kind: 'quest_reward',
+      deltaGp: totalPayoutGold,
+      allowZero: totalPayoutGold === 0,
+      reason: `Completed caravan escort ${contract.id} (deposit refund + commission)`,
+    });
+    if (!payoutTx.ok) {
+      return { ok: false, code: payoutTx.code, reason: payoutTx.reason };
+    }
     escort.status = 'completed';
     escort.completedOnDay = this.dayCount;
 
@@ -5726,8 +5886,10 @@ export class RegionalTradeAndCaravanSystem {
     }
 
     const quote = this.evaluateSupplyChainContractQuote(contractId, carrierOpts);
-    const useExternalGold = partyState && typeof partyState.gold === 'number';
-    const availGold = useExternalGold ? partyState.gold : this.gold;
+    const actorId = partyState
+      ? this._settlementBridge.ensureActorSeededFromLegacyState(partyState, this.actorId)
+      : this.actorId;
+    const availGold = this._settlementBridge.getBalanceGp(actorId);
 
     if (quote.missingInputBuyoutGold > 0) {
       if (!autoSupplyInputsWithGold) {
@@ -5742,31 +5904,76 @@ export class RegionalTradeAndCaravanSystem {
         return {
           ok: false,
           reason: 'INSUFFICIENT_GOLD_FOR_RAW_INPUTS',
+          code: 'INSUFFICIENT_FUNDS',
           requiredGold: quote.missingInputBuyoutGold,
           availableGold: availGold
         };
       }
     }
 
-    // Deduct owned primary & alternative raw inputs
+    const ledgerSp = this.economyLedger.createSavepoint();
+    const invSp = this.inventoryService.createSavepoint();
+    const rollbackSc = () => {
+      this.economyLedger.rollbackToSavepoint(ledgerSp);
+      this.inventoryService.rollbackToSavepoint(invSp);
+    };
+
+    if (quote.missingInputBuyoutGold > 0) {
+      const buyoutTx = this._settlementBridge.settleMonetaryMutation({
+        actorId,
+        counterpartyId: contract.partnerPowerId,
+        kind: 'trade_buy',
+        deltaGp: -quote.missingInputBuyoutGold,
+        reason: `Supply-chain raw input buyout for ${contract.id}`,
+      });
+      if (!buyoutTx.ok) {
+        rollbackSc();
+        return { ok: false, reason: 'INSUFFICIENT_GOLD_FOR_RAW_INPUTS', code: buyoutTx.code };
+      }
+    }
+
     for (const st of quote.inputStatus) {
       let remainingNeed = st.quantity;
       const fromPrimary = Math.min(st.ownedPrimary || 0, remainingNeed);
       if (fromPrimary > 0) {
-        this.removeItemFromParty(st.itemId, fromPrimary);
+        this.removeItemFromParty(st.itemId, fromPrimary, { actorId });
         remainingNeed -= fromPrimary;
       }
       if (remainingNeed > 0 && st.matchedAltId && st.ownedAlt > 0) {
         const fromAlt = Math.min(st.ownedAlt, remainingNeed);
-        this.removeItemFromParty(st.matchedAltId, fromAlt);
+        this.removeItemFromParty(st.matchedAltId, fromAlt, { actorId });
+      }
+    }
+
+    const grossPlusBonuses =
+      quote.grossBeforeTariff + quote.guildRankPremiumGold + quote.spatialFreshnessBonusGold + quote.safeDefenseBonusGold;
+    const grossTx = this._settlementBridge.settleMonetaryMutation({
+      actorId,
+      counterpartyId: contract.destinationPowerId,
+      kind: 'trade_sell',
+      deltaGp: grossPlusBonuses,
+      reason: `Supply-chain gross delivery payout for ${contract.id}`,
+    });
+    if (!grossTx.ok) {
+      rollbackSc();
+      return { ok: false, reason: grossTx.reason, code: grossTx.code };
+    }
+
+    if (quote.effectiveTariffDeduction > 0) {
+      const tariffTx = this._settlementBridge.settleMonetaryMutation({
+        actorId,
+        counterpartyId: contract.destinationPowerId,
+        kind: 'tax_tariff',
+        deltaGp: -quote.effectiveTariffDeduction,
+        reason: `Cross-polity customs tariff on ${contract.id}`,
+      });
+      if (!tariffTx.ok) {
+        rollbackSc();
+        return { ok: false, reason: tariffTx.reason, code: tariffTx.code };
       }
     }
 
     const netDeltaGold = quote.netPayoutGold - quote.missingInputBuyoutGold;
-    if (useExternalGold) {
-      partyState.gold = Math.max(0, partyState.gold + netDeltaGold);
-    }
-    this.gold = Math.max(0, this.gold + netDeltaGold);
 
     const primaryDip = this.adjustFifteenPowerStanding(
       contract.destinationPowerId,
@@ -5825,7 +6032,7 @@ export class RegionalTradeAndCaravanSystem {
       quote,
       netPayoutGold: quote.netPayoutGold,
       netProfitGold: netDeltaGold,
-      remainingPartyGold: useExternalGold ? partyState.gold : this.gold,
+      remainingPartyGold: this._settlementBridge.getBalanceGp(actorId),
       diplomacyOutcomes: [primaryDip, partnerDip],
       linkedDiplomaticResolution,
       guildOutcome,
@@ -5899,11 +6106,13 @@ export class RegionalTradeAndCaravanSystem {
     }
 
     if (data.inventory && typeof data.inventory === 'object') {
-      this.inventory.clear();
+      const entries = [];
       for (const [id, qty] of Object.entries(data.inventory)) {
         const n = Math.floor(Number(qty) || 0);
-        if (n > 0) this.inventory.set(id, n);
+        if (n > 0) entries.push({ id, quantity: n });
       }
+      this.inventoryService.ensureActor(this.actorId, entries);
+      this._syncLegacyInventoryMirror();
     }
 
     if (Array.isArray(data.completedQuestIds)) {

@@ -63,13 +63,47 @@ import {
 } from '../systems/FishingAndCookingSystem.js';
 import {
   FURNISHING_LIST,
+  V19_SPECIALIZED_PREMISES_FIXTURES_LIST,
 } from '../systems/LeasablePremisesAndShopkeeping3D.js';
 import {
   SEAFARING_VESSELS_CATALOG,
   MARITIME_SPECIALTY_CARGO_CATALOG,
   MARITIME_PROVISIONS_PRICING,
   PELAGIC_DEEP_SEA_FISH_CATALOG,
+  PELAGIC_ISLAND_SPECIALTY_NODES_CATALOG,
 } from '../systems/MaritimeSeafaringAndShips3D.js';
+import {
+  LEGENDARY_EQUIPMENT_SETS_16,
+  CRAFTING_MATERIALS_V10,
+} from './CombatMathAndAffixLootV10.js';
+
+import {
+  QUEST_CHAINS_GROUP_A,
+} from '../quests/MultiStageQuestChainsA.js';
+import {
+  QUEST_CHAINS_GROUP_B,
+  QUEST_GROUP_B_RELICS,
+} from '../quests/MultiStageQuestChainsB.js';
+import {
+  BOUNTY_TROPHY_ITEMS,
+} from '../narrative/BooksRumorsAndBounties.js';
+import {
+  WILDERNESS_ITEMS,
+} from '../narrative/LivingWorldAndEndings.js';
+import {
+  EXHIBITS,
+  SIDE_QUESTS,
+  V19_EMERGENT_MORTAL_AND_UNDERDARK_COMMISSIONS,
+} from '../narrative/EmergentQuestsAndLore.js';
+import {
+  FACTION_HEIRLOOM_TREASURES,
+} from '../factions/FactionTerritoriesAndDiplomacy.js';
+
+import {
+  WORLD_ENCOUNTERS_CATALOG,
+  V18_ISEKAI_WORLD_EVENTS,
+  V19_DYNAMIC_WORLD_EVENTS_18,
+} from '../systems/LogHorizonEncountersAndWorldEvents.js';
 import {
   PET_FOOD_ITEMS_CATALOG,
   PET_GIFT_TYPES_CATALOG,
@@ -3759,7 +3793,8 @@ export const MERCHANT_CATALOG = Object.freeze({
       { itemId: 'woodsman_broadaxe', quantity: 2 },
       { itemId: 'spiked_flail', quantity: 2 },
       { itemId: 'throwing_hatchet', quantity: 4 },
-      { itemId: 'iron_rimmed_buckler', quantity: 3 }
+      { itemId: 'iron_rimmed_buckler', quantity: 3 },
+      { itemId: 'cured_oxhide', quantity: 6 }
     ]
   },
   merchant_vera_apothecary: {
@@ -3952,7 +3987,8 @@ export const MERCHANT_CATALOG = Object.freeze({
       { itemId: 'starash_channeling_staff', quantity: 1 },
       { itemId: 'scroll_lightning_bolt_lv3', quantity: 3 },
       { itemId: 'scroll_fireball_lv3', quantity: 3 },
-      { itemId: 'abyssal_obsidian_shard', quantity: 3 }
+      { itemId: 'abyssal_obsidian_shard', quantity: 3 },
+      { itemId: 'aether_crystal', quantity: 4 }
     ],
     rotatingPool: ['scroll_misty_step_lv2', 'identified_astral_astrolabe_relic']
   },
@@ -4027,7 +4063,8 @@ export const MERCHANT_CATALOG = Object.freeze({
       { itemId: 'camphor_moistureproof_chest', quantity: 2 },
       { itemId: 'shopfront_crimson_pennant_cloth', quantity: 3 },
       { itemId: 'wax_sealed_blank_contract_parchment', quantity: 6 },
-      { itemId: 'brass_merchant_abacus', quantity: 2 }
+      { itemId: 'brass_merchant_abacus', quantity: 2 },
+      { itemId: 'fiber_retted_flax_tow', quantity: 8 }
     ],
     rotatingPool: [
       'dune_caravan_spice_coffer',
@@ -4669,14 +4706,36 @@ export function recomputeUnitEquipmentStats(unit) {
  * Equips an item onto a character's paperdoll slot (`mainHand`, `offHand`, `armor`, `relic`),
  * swaps any previously equipped item back into partyInventory, and recomputes real combat stats.
  */
+function _normalizeLegacyPaperdollSlot(rawSlot) {
+  const s = String(rawSlot || '').trim();
+  if (s === 'mainHand' || s === 'weapon' || s === 'dualHands' || s === 'ranged') return 'mainHand';
+  if (s === 'offHand' || s === 'offhand' || s === 'shield') return 'offHand';
+  if (s === 'armor') return 'armor';
+  if (
+    s === 'relic' ||
+    s === 'headwear_hat' ||
+    s === 'face_accessory' ||
+    s === 'upper_outfit' ||
+    s === 'lower_outfit' ||
+    s === 'footwear_shoes' ||
+    s === 'cloak_backpiece' ||
+    s === 'waist_ornament'
+  ) {
+    return 'relic';
+  }
+  return null;
+}
+
 export function equipItemOnUnit(unit, itemId, partyInventory = null) {
-  const item = ITEM_CATALOG[itemId];
-  if (!item) {
+  const rawItem = ITEM_CATALOG[itemId] || resolveUnifiedMerchantOrLootItem(itemId);
+  if (!rawItem) {
     return { ok: false, reason: `未找到物品定义：${itemId}。` };
   }
-  if (!['mainHand', 'offHand', 'armor', 'relic'].includes(item.slot)) {
-    return { ok: false, reason: `${item.name} 属于消耗品或材料，无法穿戴至装备栏。` };
+  const normalizedPaperdollSlot = _normalizeLegacyPaperdollSlot(rawItem.slot);
+  if (!normalizedPaperdollSlot) {
+    return { ok: false, reason: `${rawItem.name} 属于消耗品或材料，无法穿戴至装备栏。` };
   }
+  const item = rawItem.slot === normalizedPaperdollSlot ? rawItem : { ...rawItem, slot: normalizedPaperdollSlot };
 
   ensureUnitPaperdollState(unit);
 
@@ -4947,25 +5006,86 @@ export function classifyV19ItemBuybackDomain(itemOrId) {
   return 'relic_and_curio';
 }
 
+function _inferEquipmentServiceSlotMeta(cleanId, rawSlot, domainCategory, extra = {}) {
+  const s = String(rawSlot || '').trim();
+  const dom = String(domainCategory || '').trim();
+  const lowerId = cleanId.toLowerCase();
+  const twoHanded = Boolean(
+    extra.twoHanded === true ||
+      s === 'dualHands' ||
+      extra.handedness === 'two_handed' ||
+      extra.isTwoHanded === true
+  );
+  if (s === 'mainHand' || s === 'weapon' || s === 'dualHands') {
+    return { equipServiceSlot: 'mainHand', twoHanded };
+  }
+  if (s === 'offHand' || s === 'offhand' || s === 'shield') {
+    return { equipServiceSlot: 'offHand', twoHanded: false };
+  }
+  if (s === 'ranged') {
+    return { equipServiceSlot: 'ranged', twoHanded: false };
+  }
+  if (s === 'armor') {
+    return { equipServiceSlot: 'armor', twoHanded: false };
+  }
+  const fashionSlots = [
+    'headwear_hat',
+    'face_accessory',
+    'upper_outfit',
+    'lower_outfit',
+    'footwear_shoes',
+    'cloak_backpiece',
+    'waist_ornament',
+  ];
+  for (const fs of fashionSlots) {
+    if (s === fs || dom === `fashion_${fs}`) {
+      return { equipServiceSlot: fs, twoHanded: false };
+    }
+  }
+  if (s === 'relic') {
+    if (lowerId.includes('cloak') || lowerId.includes('cape') || lowerId.includes('mantle')) {
+      return { equipServiceSlot: 'cloak_backpiece', twoHanded: false };
+    }
+    if (lowerId.includes('boot') || lowerId.includes('shoe') || lowerId.includes('greave')) {
+      return { equipServiceSlot: 'footwear_shoes', twoHanded: false };
+    }
+    if (lowerId.includes('monocle') || lowerId.includes('mask') || lowerId.includes('eyepatch')) {
+      return { equipServiceSlot: 'face_accessory', twoHanded: false };
+    }
+    if (lowerId.includes('crown') || lowerId.includes('hat') || lowerId.includes('earmuff') || lowerId.includes('helm') || lowerId.includes('mitre')) {
+      return { equipServiceSlot: 'headwear_hat', twoHanded: false };
+    }
+    return { equipServiceSlot: 'waist_ornament', twoHanded: false };
+  }
+  return { equipServiceSlot: null, twoHanded: false };
+}
+
 function registerSeedV19Entry(id, nameZh, baseValue, rarity = 'common', category = 'material', extra = {}) {
   const cleanId = String(id || '').trim();
   if (!cleanId || V19_UNIFIED_MERCHANT_ITEM_REGISTRY.has(cleanId)) return;
   const cleanName = String(nameZh || cleanId).replace(/\u00b7/g, '、');
   const bv = Math.max(1, Math.round(Number(baseValue) || 10));
+  const rawSlot = typeof extra.slot === 'string' && extra.slot.trim() ? extra.slot.trim() : 'material';
+  const domCat = extra.domainCategory || category;
+  const { equipServiceSlot, twoHanded } = _inferEquipmentServiceSlotMeta(cleanId, rawSlot, domCat, extra);
+  const isEquip = equipServiceSlot !== null;
   const entry = Object.freeze({
     id: cleanId,
     name: cleanName,
     nameZh: cleanName,
-    slot: extra.slot || 'material',
+    slot: equipServiceSlot && !['relic', 'mainHand', 'offHand', 'armor'].includes(rawSlot) ? equipServiceSlot : rawSlot,
+    equipServiceSlot,
+    twoHanded,
     category,
-    domainCategory: extra.domainCategory || category,
+    domainCategory: domCat,
     rarity: rarity || 'common',
     icon: extra.icon || VECTOR_ICONS.PACK,
     baseValue: bv,
     buyPrice: bv,
     sellPrice: bv <= 1 ? 0.5 : Math.max(1, Math.floor(bv * 0.62)),
-    stackable: extra.stackable !== false,
-    buybackDomain: classifyV19ItemBuybackDomain({ id: cleanId, domainCategory: extra.domainCategory || category, category }),
+    stackable: extra.stackable !== undefined ? Boolean(extra.stackable) : !isEquip,
+    maxStack: isEquip ? 1 : 99,
+    buybackDomain: classifyV19ItemBuybackDomain({ id: cleanId, domainCategory: domCat, category }),
   });
   V19_UNIFIED_MERCHANT_ITEM_REGISTRY.set(cleanId, entry);
 }
@@ -5121,6 +5241,148 @@ function bootstrapV19LeafCatalogsIntoMerchantRegistry() {
       }
     }
   }
+  for (const fix of V19_SPECIALIZED_PREMISES_FIXTURES_LIST || []) {
+    registerSeedV19Entry(fix.id, fix.nameZh || fix.name, fix.costGp || 38, 'uncommon', 'premises_furnishing');
+  }
+  for (const node of PELAGIC_ISLAND_SPECIALTY_NODES_CATALOG || []) {
+    if (node.yieldItemId) {
+      registerSeedV19Entry(node.yieldItemId, node.yieldNameZh || node.yieldItemId, 58, 'rare', 'pelagic_island_specialty');
+    }
+    for (const bId of node.bonusYieldIds || []) {
+      registerSeedV19Entry(bId, bId, 76, 'rare', 'pelagic_island_specialty');
+    }
+  }
+  for (const [unId, unRel] of Object.entries(ISEKAI_UNAPPRAISED_RELICS_CATALOG || {})) {
+    registerSeedV19Entry(unId, unRel.name || unRel.nameZh, unRel.baseValue || 95, unRel.rarity || 'rare', 'unidentified_relic');
+  }
+  for (const [revId, revRel] of Object.entries(ISEKAI_REVEALED_APPRAISED_RELICS_CATALOG || {})) {
+    registerSeedV19Entry(revId, revRel.name || revRel.nameZh, revRel.baseValue || 420, revRel.rarity || 'epic', 'appraised_isekai_relic', {
+      slot: revRel.slot || 'relic',
+    });
+  }
+  const coreSmithingSeeds = [
+    ['cured_oxhide', '油鞣重韧牛皮', 16, 'common', 'smithing_material', null],
+    ['iron_ingot', '锻造熟铁锭', 18, 'common', 'smithing_material', null],
+    ['mithral_ingot', '深井秘银锭', 96, 'rare', 'smithing_material', null],
+    ['seasoned_ash', '风干韧白蜡木柄材', 16, 'common', 'smithing_material', null],
+    ['aether_crystal', '以太共鸣魔晶簇', 68, 'rare', 'smithing_material', null],
+    ['crimson_fang', '赤鳞飞龙尖牙', 74, 'rare', 'smithing_material', null],
+    ['hostile_boss_trophy', '敌对首领战利徽记', 180, 'epic', 'smithing_material', null],
+    ['tack_light_gale_travel_saddle', '轻风游骑熟皮行鞍', 240, 'rare', 'mount_tack', 'relic'],
+    ['tack_donkey_reinforced_leather_panniers', '四方驿道加固牛皮驮囊', 220, 'uncommon', 'mount_tack', 'relic'],
+    ['tack_morningstar_mithral_barding', '晨星秘银链甲战马具装', 460, 'epic', 'mount_tack', 'relic'],
+    ['tack_royal_griffon_windrider_gold_saddle', '王室狮鹫御风金鞍', 620, 'legendary', 'mount_tack', 'relic'],
+  ];
+  for (const [sId, sName, sVal, sRar, sCat, sSlot] of coreSmithingSeeds) {
+    registerSeedV19Entry(sId, sName, sVal, sRar, sCat, sSlot ? { slot: sSlot, stackable: false } : {});
+  }
+  for (const [mId, mObj] of Object.entries(CRAFTING_MATERIALS_V10 || {})) {
+    registerSeedV19Entry(mId, mObj.name || mObj.nameZh || mId, mObj.baseValue || mObj.priceGp || 22, 'uncommon', 'v10_crafting_material');
+  }
+  for (const [setId, setDef] of Object.entries(LEGENDARY_EQUIPMENT_SETS_16 || {})) {
+    for (const piece of setDef.pieces || []) {
+      const pid = piece.id || `${setId}_${piece.slot}`;
+      registerSeedV19Entry(pid, piece.pieceTitle || piece.name || pid, 520, 'legendary', `legendary_set_${piece.slot}`, {
+        slot: piece.slot || 'relic',
+        stackable: false,
+      });
+    }
+  }
+  for (const [rId, rel] of Object.entries(QUEST_GROUP_B_RELICS || {})) {
+    registerSeedV19Entry(rId, rel.name || rel.nameZh || rId, rel.value || 320, rel.rarity || 'very_rare', 'quest_relic', {
+      slot: rel.slot || 'relic',
+      stackable: false,
+    });
+  }
+  for (const [hId, hObj] of Object.entries(FACTION_HEIRLOOM_TREASURES || {})) {
+    const hSlot = hObj.slot === 'weapon' ? 'mainHand' : hObj.slot === 'offhand' ? 'offHand' : (hObj.slot || 'relic');
+    registerSeedV19Entry(hId, hObj.nameZh || hObj.name || hId, hObj.basePriceGold || 480, hObj.rarity || 'legendary', 'faction_heirloom', {
+      slot: hSlot,
+      stackable: false,
+    });
+  }
+  for (const [bId, bObj] of Object.entries(BOUNTY_TROPHY_ITEMS || {})) {
+    registerSeedV19Entry(bId, bObj.name || bObj.nameZh || bId, bObj.value || bObj.goldValue || 95, bObj.rarity || 'rare', 'bounty_trophy', {
+      slot: bObj.slot && ['mainHand', 'offHand', 'armor', 'relic'].includes(bObj.slot) ? bObj.slot : 'material',
+    });
+  }
+  for (const [wId, wObj] of Object.entries(WILDERNESS_ITEMS || {})) {
+    registerSeedV19Entry(wId, wObj.name || wObj.nameZh || wId, wObj.value || 75, wObj.rarity || 'rare', 'wilderness_item', {
+      slot: wObj.slot && ['mainHand', 'offHand', 'armor', 'relic'].includes(wObj.slot) ? wObj.slot : 'consumable',
+    });
+  }
+  const canonicalEcologicalTools9 = [
+    ['wormwood_incense_bundle', '陈年苦艾驱虫熏香束', 32],
+    ['true_eye_tuning_fork', '真眼辨音共鸣音叉', 65],
+    ['glowing_spore_bran_pouch', '微光孢子麦麸引路袋', 28],
+    ['brass_canal_sluice_lever', '黄铜暗渠水闸扳手', 48],
+    ['sheepwool_beeswax_earmuffs', '双层蜂蜡绵羊绒隔音耳罩', 52],
+    ['dwarven_brass_folding_ruler', '矮人黄铜鲁班折尺', 44],
+    ['warm_ceylon_honey_tea', '温热锡兰蜂蜜红茶壶', 24],
+    ['hoshino_1924_pocketwatch', '星野一九二四擒纵怀表', 180],
+    ['quicksilver_concave_mirror', '三寸水银偏振凹面镜', 125],
+    ['chilchuck_iron_piton', '奇尔查克探针铁楔套组', 42],
+  ];
+  for (const [tId, tName, tVal] of canonicalEcologicalTools9) {
+    registerSeedV19Entry(tId, tName, tVal, 'uncommon', 'ecological_tool');
+  }
+  for (const q of [...(QUEST_CHAINS_GROUP_A || []), ...(QUEST_CHAINS_GROUP_B || [])]) {
+    const qTitle = String(q.name || q.id).replace(/[《》]/g, '');
+    for (const exId of q.yieldsExhibitIds || []) {
+      registerSeedV19Entry(exId, `案卷证物（${qTitle.slice(0, 8)}）`, 25, 'uncommon', 'quest_exhibit');
+    }
+    for (const st of q.stages || []) {
+      for (const ch of st.choices || []) {
+        if (ch.yieldsExhibitId) {
+          registerSeedV19Entry(ch.yieldsExhibitId, `勘验证物（${qTitle.slice(0, 8)}）`, 25, 'uncommon', 'quest_exhibit');
+        }
+        const rIds = [
+          ch.itemRewardId,
+          ...(Array.isArray(ch.itemRewards) ? ch.itemRewards.map((x) => (typeof x === 'string' ? x : x?.itemId || x?.id)) : []),
+        ].filter(Boolean);
+        for (const rId of rIds) {
+          const isRel = rId.startsWith('relic_') || rId.startsWith('heirloom_') || rId.startsWith('itm_');
+          registerSeedV19Entry(rId, `${qTitle.slice(0, 8)}特授信物`, isRel ? 180 : 95, 'rare', isRel ? 'quest_reward_gear' : 'quest_reward_token', {
+            slot: rId.includes('blade') || rId.includes('hammer') || rId.includes('sword') ? 'mainHand' : rId.includes('cloak') ? 'cloak_backpiece' : 'material',
+          });
+        }
+      }
+    }
+  }
+  const seedEventRewards = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      for (const el of node) seedEventRewards(el);
+      return;
+    }
+    for (const [k, v] of Object.entries(node)) {
+      if (['rewardItems', 'items', 'lootItems', 'grantedItems', 'bonusItems'].includes(k) && Array.isArray(v)) {
+        for (const entry of v) {
+          const rId = typeof entry === 'string' ? entry : entry?.id || entry?.itemId;
+          const label = (typeof entry === 'object' && (entry?.nameZh || entry?.name)) || rId;
+          if (rId) registerSeedV19Entry(rId, label, 75, 'rare', 'world_event_reward');
+        }
+      } else if (['rewardItemId', 'itemRewardId', 'dropItemId', 'grantedItemId'].includes(k) && typeof v === 'string') {
+        registerSeedV19Entry(v, node.nameZh || node.itemNameZh || v, 75, 'rare', 'world_event_reward');
+      } else if (typeof v === 'object') {
+        seedEventRewards(v);
+      }
+    }
+  };
+  seedEventRewards(WORLD_ENCOUNTERS_CATALOG);
+  seedEventRewards(V19_DYNAMIC_WORLD_EVENTS_18);
+  seedEventRewards(V18_ISEKAI_WORLD_EVENTS);
+  for (const [exId, ex] of Object.entries(EXHIBITS || {})) {
+    registerSeedV19Entry(exId, ex.title || ex.name || exId, 30, 'uncommon', 'quest_exhibit');
+  }
+  for (const sq of Object.values(SIDE_QUESTS || {})) {
+    seedEventRewards(sq);
+  }
+  for (const comm of V19_EMERGENT_MORTAL_AND_UNDERDARK_COMMISSIONS || []) {
+    for (const rId of comm.rewardItemIds || []) {
+      registerSeedV19Entry(rId, `${comm.titleZh || comm.id}馈礼`, 42, 'rare', 'emergent_commission_reward');
+    }
+  }
 }
 
 bootstrapV19LeafCatalogsIntoMerchantRegistry();
@@ -5139,13 +5401,26 @@ export function registerUnifiedV19ReachableItemsCatalog(entries = []) {
   for (const raw of list) {
     if (!raw || !raw.id) continue;
     if (!V19_UNIFIED_MERCHANT_ITEM_REGISTRY.has(raw.id)) {
+      const rawRef = raw.rawSourceRef && typeof raw.rawSourceRef === 'object' ? raw.rawSourceRef : {};
+      const inferredSlot =
+        raw.domainCategory === 'weapon_3d_blueprint'
+          ? (rawRef.slot === 'offHand' ? 'offHand' : 'mainHand')
+          : typeof raw.slot === 'string' && !/^\d+$/.test(raw.slot)
+            ? raw.slot
+            : typeof rawRef.slot === 'string' && !/^\d+$/.test(rawRef.slot)
+              ? rawRef.slot
+              : undefined;
       registerSeedV19Entry(
         raw.id,
         raw.nameZh || raw.name || raw.id,
         raw.buyPrice ?? raw.baseValue ?? 12,
         raw.rarity || 'common',
         raw.domainCategory || raw.category || 'material',
-        { domainCategory: raw.domainCategory }
+        {
+          domainCategory: raw.domainCategory,
+          slot: inferredSlot,
+          twoHanded: rawRef.slot === 'dualHands' || Boolean(raw.twoHanded || rawRef.twoHanded || rawRef.isTwoHanded),
+        }
       );
       added++;
     }
@@ -5158,7 +5433,31 @@ const V19_BUYBACK_COMMON_ALIASES = Object.freeze({
   wool_fleece: 'prod_prime_white_wool',
   produce_wildflower_comb_honey: 'wild_forest_honey_jar',
   iron_ingot: 'ingot_cast_pig_iron',
+  cold_iron_ingot: 'raw_cold_iron_ingot',
+  ore_cold_iron_ingot: 'raw_cold_iron_ingot',
   mithral_ingot: 'ingot_deepwell_mithril_alloy',
+  mithril_ingot: 'ingot_deepwell_mithril_alloy',
+  seasoned_ash: 'eb_seasoned_cedar_heartwood_beams',
+  aether_crystal: 'gem_amethyst_crystal',
+  crimson_fang: 'monster_core_c_wyvern_flame_heart',
+  hostile_boss_trophy: 'monster_core_a_abyssal_behemoth_orb',
+  cured_hide: 'ing_cured_boar_hide_leather',
+  empty_glass_apothecary_vial: 'empty_glass_vial',
+  flax_fiber: 'crop_silverstream_flax',
+  crop_linen_flax: 'crop_silverstream_flax',
+  ing_farm_eggs: 'ing_golden_hen_egg',
+  ing_goldensheaf_wheat: 'ing_goldensheaf_flour',
+  ing_slime_gelatin: 'monster_core_f_cracked_slime_shard',
+  ing_undine_spring: 'undine_pure_mana_spring_water',
+  lateen_merchant_cutter: 'vessel_charter_lateen_merchant_cutter',
+  twin_mast_armed_caravel: 'vessel_charter_twin_mast_armed_caravel',
+  coastal_wooden_skiff: 'vessel_charter_coastal_wooden_skiff',
+  dwarven_steam_paddle_barge: 'vessel_charter_dwarven_steam_paddle_barge',
+  timber: 'seasoned_oak_plank_bundle',
+  ashlar_stone: 'cut_ashlar_granite_pallet',
+  stone: 'cut_ashlar_granite_pallet',
+  roof_tiles: 'kiln_slate_roof_tile_crate',
+  tile: 'kiln_slate_roof_tile_crate',
 });
 
 export function resolveUnifiedMerchantOrLootItem(itemId) {

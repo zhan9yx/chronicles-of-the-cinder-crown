@@ -1813,13 +1813,28 @@ function countOwnedSubtreeGeometries(rootObj) {
   return seen.size;
 }
 
-function disposeOwnedSubtreeGeometries(rootObj, ledger = null) {
+function disposeOwnedSubtreeGeometries(rootObj, ledger = null, sharedMaterials = null) {
   if (!rootObj || typeof rootObj.traverse !== 'function') return 0;
   const toDispose = new Set();
+  const matsToDispose = new Set();
   rootObj.traverse((node) => {
     const g = node?.geometry;
     if (g && !g.userData?._isSharedTablewareProtoGeom && !g.userData?._tablewareGeomDisposed) {
       toDispose.add(g);
+    }
+    const rawMat = node?.material;
+    const matList = Array.isArray(rawMat) ? rawMat : rawMat ? [rawMat] : [];
+    for (const m of matList) {
+      if (
+        m &&
+        typeof m.dispose === 'function' &&
+        m !== sharedMaterials?.pbrMaterial &&
+        m !== sharedMaterials?.emissiveMaterial &&
+        !m.userData?._isSharedTablewareMat &&
+        !m.userData?._tablewareMatDisposed
+      ) {
+        matsToDispose.add(m);
+      }
     }
   });
   for (const g of toDispose) {
@@ -1827,6 +1842,11 @@ function disposeOwnedSubtreeGeometries(rootObj, ledger = null) {
     g.userData._tablewareGeomDisposed = true;
     g.dispose();
     if (ledger) ledger.disposedGeometries += 1;
+  }
+  for (const m of matsToDispose) {
+    m.userData = m.userData || {};
+    m.userData._tablewareMatDisposed = true;
+    m.dispose();
   }
   return toDispose.size;
 }
@@ -2673,6 +2693,8 @@ export class TabletopDiningPlatingDirector3D {
     };
     this.petDirector = options.petDirector || null;
     this.activeSeatOrders = new Map();
+    this._ordersByServingId = new Map();
+    this._ordersByCommandId = new Map();
     this.ambientVenueTables = new Map();
     this._tableTurnoverCounters = new Map();
     this._geometryLedger = {
@@ -2680,14 +2702,52 @@ export class TabletopDiningPlatingDirector3D {
       disposedGeometries: 0,
       totalOrdersServed: 0,
       totalOrdersCleared: 0,
-      totalStageSwaps: 0
+      totalStageSwaps: 0,
+      idempotentReplays: 0
     };
     this.elapsedSec = 0;
     this._orderSeq = 1;
+    this._disposed = false;
   }
 
   _buildSeatKey(tableId, seatIndex) {
     return `${String(tableId || 'table_default')}::seat_${Number(seatIndex) | 0}`;
+  }
+
+  _normalizeLockToken(rawToken) {
+    if (typeof rawToken !== 'string') return null;
+    const trimmed = rawToken.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+
+  _makeIdempotentReplayView(existing) {
+    existing.replayCount = (existing.replayCount || 0) + 1;
+    const replayView = Object.create(existing);
+    Object.assign(replayView, existing, {
+      idempotentReplay: true,
+      replayCount: existing.replayCount
+    });
+    return replayView;
+  }
+
+  hasServing(servingOrCommandId) {
+    const token = this._normalizeLockToken(servingOrCommandId);
+    if (!token) return false;
+    return this._ordersByServingId.has(token) || this._ordersByCommandId.has(token);
+  }
+
+  getOrderByServingId(servingId) {
+    const token = this._normalizeLockToken(servingId);
+    return token ? (this._ordersByServingId.get(token) || null) : null;
+  }
+
+  getOrderByCommandId(commandId) {
+    const token = this._normalizeLockToken(commandId);
+    return token ? (this._ordersByCommandId.get(token) || null) : null;
+  }
+
+  getSeatOrder(tableId, seatIndex = 0) {
+    return this.activeSeatOrders.get(this._buildSeatKey(tableId, seatIndex)) || null;
   }
 
   _computeSeatTransform({
@@ -2729,12 +2789,46 @@ export class TabletopDiningPlatingDirector3D {
    * accurately onto the specified dining table seat.
    */
   serveOrderOntoDiningTable3D(orderParams = {}) {
+    if (this._disposed) {
+      return null;
+    }
+    const servingId = this._normalizeLockToken(orderParams.servingId);
+    const commandId = this._normalizeLockToken(orderParams.commandId);
     const tableWorldPos = orderParams.tableWorldPos || { x: 0, y: 0, z: 0 };
     const seatIndex = Number(orderParams.seatIndex ?? 0) | 0;
     const tableId =
       orderParams.tableId ||
       `tbl_${Math.round((Number(tableWorldPos.x) || 0) * 10)}_${Math.round((Number(tableWorldPos.z) || 0) * 10)}`;
     const seatKey = this._buildSeatKey(tableId, seatIndex);
+
+    // 1. Strict servingId idempotency lock: never duplicate-plate an already served servingId!
+    if (servingId && this._ordersByServingId.has(servingId)) {
+      const existing = this._ordersByServingId.get(servingId);
+      if (commandId && !existing.commandId) {
+        existing.commandId = commandId;
+        this._ordersByCommandId.set(commandId, existing);
+      }
+      this._geometryLedger.idempotentReplays += 1;
+      return this._makeIdempotentReplayView(existing);
+    }
+
+    // 2. Strict commandId idempotency lock: deduplicate duplicate UI/dialogue/proximity callbacks!
+    if (commandId && this._ordersByCommandId.has(commandId)) {
+      const existing = this._ordersByCommandId.get(commandId);
+      const isDistinctBanquetSeat =
+        Boolean(servingId) &&
+        Boolean(existing.servingId) &&
+        servingId !== existing.servingId &&
+        seatKey !== existing.seatKey;
+      if (!isDistinctBanquetSeat) {
+        if (servingId && !existing.servingId) {
+          existing.servingId = servingId;
+          this._ordersByServingId.set(servingId, existing);
+        }
+        this._geometryLedger.idempotentReplays += 1;
+        return this._makeIdempotentReplayView(existing);
+      }
+    }
 
     if (this.activeSeatOrders.has(seatKey)) {
       this.clearFinishedTableware3D({ seatKey, forceClearUnfinished: true });
@@ -2795,10 +2889,26 @@ export class TabletopDiningPlatingDirector3D {
     this._geometryLedger.allocatedGeometries += countOwnedSubtreeGeometries(seatAnchor);
     this._geometryLedger.totalOrdersServed += 1;
 
+    const authoritativeBillGp =
+      orderParams.totalBillGp !== undefined && Number.isFinite(Number(orderParams.totalBillGp))
+        ? Number(orderParams.totalBillGp)
+        : Number(dishEntry.priceGp || 0) + Number(drinkEntry.priceGp || 0);
+
     const record = {
-      orderId: `dining_order_${this._orderSeq++}`,
+      orderId: orderParams.orderId || `dining_order_${this._orderSeq++}`,
+      servingId,
+      commandId,
+      transactionId: this._normalizeLockToken(orderParams.transactionId),
+      settledViaLedger: Boolean(orderParams.settledViaLedger || orderParams.transactionId),
+      idempotentReplay: false,
+      replayCount: 0,
       seatKey,
       tableId,
+      tableWorldPos: {
+        x: Number(tableWorldPos.x) || 0,
+        y: Number(tableWorldPos.y) || 0,
+        z: Number(tableWorldPos.z) || 0
+      },
       seatIndex,
       customerId: orderParams.customerId || `diner_${seatIndex}`,
       isAmbientNpcOrder: Boolean(orderParams.isAmbientNpcOrder),
@@ -2824,10 +2934,16 @@ export class TabletopDiningPlatingDirector3D {
       placematMesh,
       dishMesh,
       drinkMesh,
-      totalBillGp: Number(dishEntry.priceGp || 0) + Number(drinkEntry.priceGp || 0)
+      totalBillGp: authoritativeBillGp
     };
 
     this.activeSeatOrders.set(seatKey, record);
+    if (servingId) {
+      this._ordersByServingId.set(servingId, record);
+    }
+    if (commandId && !this._ordersByCommandId.has(commandId)) {
+      this._ordersByCommandId.set(commandId, record);
+    }
     return record;
   }
 
@@ -2838,12 +2954,12 @@ export class TabletopDiningPlatingDirector3D {
 
     if (record.dishMesh) {
       record.seatAnchor.remove(record.dishMesh);
-      disposeOwnedSubtreeGeometries(record.dishMesh, this._geometryLedger);
+      disposeOwnedSubtreeGeometries(record.dishMesh, this._geometryLedger, this.sharedMaterials);
       record.dishMesh = null;
     }
     if (record.drinkMesh) {
       record.seatAnchor.remove(record.drinkMesh);
-      disposeOwnedSubtreeGeometries(record.drinkMesh, this._geometryLedger);
+      disposeOwnedSubtreeGeometries(record.drinkMesh, this._geometryLedger, this.sharedMaterials);
       record.drinkMesh = null;
     }
 
@@ -2884,10 +3000,18 @@ export class TabletopDiningPlatingDirector3D {
    * progressively depleting food/liquid micro-voxels until switching to empty plates/cups ready for bussing.
    */
   advanceSeatConsumption3D(seatKeyOrOrderId, progressDelta = 0.35) {
-    let rec = this.activeSeatOrders.get(seatKeyOrOrderId);
+    let rec =
+      this.activeSeatOrders.get(seatKeyOrOrderId) ||
+      this._ordersByServingId.get(seatKeyOrOrderId) ||
+      this._ordersByCommandId.get(seatKeyOrOrderId) ||
+      null;
     if (!rec) {
       for (const candidate of this.activeSeatOrders.values()) {
-        if (candidate.orderId === seatKeyOrOrderId) {
+        if (
+          candidate.orderId === seatKeyOrOrderId ||
+          candidate.servingId === seatKeyOrOrderId ||
+          candidate.commandId === seatKeyOrOrderId
+        ) {
           rec = candidate;
           break;
         }
@@ -2932,6 +3056,8 @@ export class TabletopDiningPlatingDirector3D {
     const cleared = [];
     const targetSeatKey = typeof filter === 'string' ? filter : filter?.seatKey || null;
     const targetOrderId = filter?.orderId || null;
+    const targetServingId = filter?.servingId || null;
+    const targetCommandId = filter?.commandId || null;
     const targetTableId = filter?.tableId || null;
     const forceClear = Boolean(filter?.forceClearUnfinished);
 
@@ -2939,29 +3065,52 @@ export class TabletopDiningPlatingDirector3D {
 
     for (const [key, rec] of Array.from(this.activeSeatOrders.entries())) {
       if (onlyAmbientNpc && !rec.isAmbientNpcOrder) continue;
-      const matchKey = targetSeatKey ? key === targetSeatKey || rec.orderId === targetSeatKey : true;
+      const matchKey = targetSeatKey
+        ? key === targetSeatKey ||
+          rec.orderId === targetSeatKey ||
+          rec.servingId === targetSeatKey ||
+          rec.commandId === targetSeatKey
+        : true;
       const matchOrder = targetOrderId ? rec.orderId === targetOrderId : true;
+      const matchServing = targetServingId ? rec.servingId === targetServingId : true;
+      const matchCommand = targetCommandId ? rec.commandId === targetCommandId : true;
       const matchTable = targetTableId ? rec.tableId === targetTableId : true;
-      if (!matchKey || !matchOrder || !matchTable) continue;
+      if (!matchKey || !matchOrder || !matchServing || !matchCommand || !matchTable) continue;
 
+      const hasExplicitHandle = Boolean(targetSeatKey || targetOrderId || targetServingId || targetCommandId);
       const canClear =
         forceClear ||
-        (Boolean(targetSeatKey || targetOrderId) && rec.currentStage === 0) ||
-        (!targetSeatKey && !targetOrderId && rec.currentStage === 0);
+        (hasExplicitHandle && rec.currentStage === 0) ||
+        (!hasExplicitHandle && rec.currentStage === 0);
 
       if (!canClear) continue;
 
       if (rec.seatAnchor) {
-        disposeOwnedSubtreeGeometries(rec.seatAnchor, this._geometryLedger);
+        disposeOwnedSubtreeGeometries(rec.seatAnchor, this._geometryLedger, this.sharedMaterials);
         if (rec.seatAnchor.parent) {
           rec.seatAnchor.parent.remove(rec.seatAnchor);
         }
+        if (typeof rec.seatAnchor.clear === 'function') {
+          rec.seatAnchor.clear();
+        }
       }
+      rec.placematMesh = null;
+      rec.dishMesh = null;
+      rec.drinkMesh = null;
+      rec.seatAnchor = null;
       this._geometryLedger.totalOrdersCleared += 1;
       rec.state = 'cleared_by_waiter';
       this.activeSeatOrders.delete(key);
+      if (rec.servingId && this._ordersByServingId.get(rec.servingId) === rec) {
+        this._ordersByServingId.delete(rec.servingId);
+      }
+      if (rec.commandId && this._ordersByCommandId.get(rec.commandId) === rec) {
+        this._ordersByCommandId.delete(rec.commandId);
+      }
       cleared.push({
         orderId: rec.orderId,
+        servingId: rec.servingId,
+        commandId: rec.commandId,
         seatKey: rec.seatKey,
         tableId: rec.tableId,
         seatIndex: rec.seatIndex,
@@ -3333,6 +3482,97 @@ export class TabletopDiningPlatingDirector3D {
     });
   }
 
+  serializeState() {
+    const orders = [];
+    for (const rec of this.activeSeatOrders.values()) {
+      orders.push({
+        orderId: rec.orderId,
+        servingId: rec.servingId,
+        commandId: rec.commandId,
+        transactionId: rec.transactionId,
+        settledViaLedger: rec.settledViaLedger,
+        tableId: rec.tableId,
+        tableWorldPos: { ...rec.tableWorldPos },
+        seatIndex: rec.seatIndex,
+        seatWorldPos: { ...rec.seatWorldPos },
+        seatYaw: rec.seatYaw,
+        customerId: rec.customerId,
+        isAmbientNpcOrder: rec.isAmbientNpcOrder,
+        isPlayerOrder: rec.isPlayerOrder,
+        venueArchetypeId: rec.venueArchetypeId,
+        polityId: rec.polityId,
+        consumptionProgress: rec.consumptionProgress,
+        currentStage: rec.currentStage,
+        totalDurationSec: rec.totalDurationSec,
+        bussingDelaySec: rec.bussingDelaySec,
+        morselsSharedCount: rec.morselsSharedCount,
+        dishId: rec.dishEntry?.id || null,
+        drinkId: rec.drinkEntry?.id || null,
+        dishVesselId: rec.dishVesselId,
+        drinkVesselId: rec.drinkVesselId,
+        cutleryStyle: rec.cutleryStyle,
+        totalBillGp: rec.totalBillGp
+      });
+    }
+    return {
+      schemaVersion: 1,
+      elapsedSec: this.elapsedSec,
+      orderSeq: this._orderSeq,
+      orders
+    };
+  }
+
+  restoreState(snapshot = {}) {
+    if (!snapshot || typeof snapshot !== 'object') return this;
+    this.clearFinishedTableware3D({ forceClearUnfinished: true });
+    this._ordersByServingId.clear();
+    this._ordersByCommandId.clear();
+    if (typeof snapshot.elapsedSec === 'number' && Number.isFinite(snapshot.elapsedSec)) {
+      this.elapsedSec = Math.max(0, snapshot.elapsedSec);
+    }
+    if (typeof snapshot.orderSeq === 'number' && Number.isFinite(snapshot.orderSeq)) {
+      this._orderSeq = Math.max(1, Math.floor(snapshot.orderSeq));
+    }
+    if (Array.isArray(snapshot.orders)) {
+      for (const item of snapshot.orders) {
+        if (!item || typeof item !== 'object') continue;
+        const rec = this.serveOrderOntoDiningTable3D({
+          orderId: item.orderId,
+          servingId: item.servingId,
+          commandId: item.commandId,
+          transactionId: item.transactionId,
+          settledViaLedger: item.settledViaLedger,
+          tableId: item.tableId,
+          tableWorldPos: item.tableWorldPos,
+          seatIndex: item.seatIndex,
+          seatWorldPos: item.seatWorldPos,
+          tableTopY: item.seatWorldPos?.y,
+          seatYaw: item.seatYaw,
+          customerId: item.customerId,
+          isAmbientNpcOrder: item.isAmbientNpcOrder,
+          isPlayerOrder: item.isPlayerOrder,
+          venueArchetypeId: item.venueArchetypeId,
+          polityId: item.polityId,
+          diningDurationSec: item.totalDurationSec,
+          bussingDelaySec: item.bussingDelaySec,
+          dishId: item.dishId,
+          drinkId: item.drinkId,
+          dishVesselId: item.dishVesselId,
+          drinkVesselId: item.drinkVesselId,
+          cutleryStyle: item.cutleryStyle,
+          totalBillGp: item.totalBillGp
+        });
+        if (rec && typeof item.consumptionProgress === 'number' && item.consumptionProgress > 0) {
+          this.advanceSeatConsumption3D(rec.seatKey, item.consumptionProgress);
+        }
+        if (rec && typeof item.morselsSharedCount === 'number') {
+          rec.morselsSharedCount = item.morselsSharedCount;
+        }
+      }
+    }
+    return this;
+  }
+
   getMemoryTelemetry() {
     return {
       allocatedGeometries: this._geometryLedger.allocatedGeometries,
@@ -3342,15 +3582,27 @@ export class TabletopDiningPlatingDirector3D {
       totalOrdersServed: this._geometryLedger.totalOrdersServed,
       totalOrdersCleared: this._geometryLedger.totalOrdersCleared,
       totalStageSwaps: this._geometryLedger.totalStageSwaps,
+      idempotentReplays: this._geometryLedger.idempotentReplays,
+      trackedServingIdsCount: this._ordersByServingId.size,
+      trackedCommandIdsCount: this._ordersByCommandId.size,
       activeSeatOrdersCount: this.activeSeatOrders.size,
-      sceneChildCount: this.rootGroup.children.length
+      sceneChildCount: this.rootGroup.children.length,
+      disposed: this._disposed
     };
   }
 
   dispose() {
     this.clearFinishedTableware3D({ forceClearUnfinished: true });
-    if (this.rootGroup && this.rootGroup.parent) {
-      this.rootGroup.parent.remove(this.rootGroup);
+    this._ordersByServingId.clear();
+    this._ordersByCommandId.clear();
+    this._tableTurnoverCounters.clear();
+    if (this.rootGroup) {
+      if (this.rootGroup.parent) {
+        this.rootGroup.parent.remove(this.rootGroup);
+      }
+      if (typeof this.rootGroup.clear === 'function') {
+        this.rootGroup.clear();
+      }
     }
     if (this._ownsInternalPbrMat && this.sharedMaterials?.pbrMaterial) {
       this.sharedMaterials.pbrMaterial.dispose?.();
@@ -3359,10 +3611,21 @@ export class TabletopDiningPlatingDirector3D {
       this.sharedMaterials.emissiveMaterial.dispose?.();
     }
     this.ambientVenueTables.clear();
+    this._disposed = true;
+    if (_defaultDiningDirectorSingleton === this) {
+      _defaultDiningDirectorSingleton = null;
+    }
   }
 }
 
 let _defaultDiningDirectorSingleton = null;
+
+export function resetDefaultDiningDirector3D() {
+  if (_defaultDiningDirectorSingleton) {
+    _defaultDiningDirectorSingleton.dispose();
+    _defaultDiningDirectorSingleton = null;
+  }
+}
 
 function getOrCreateDefaultDiningDirector(directorOrParent = null) {
   if (directorOrParent instanceof TabletopDiningPlatingDirector3D) {

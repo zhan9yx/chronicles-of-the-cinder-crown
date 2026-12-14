@@ -18,6 +18,16 @@
 
 import * as THREE from 'three';
 import {
+  SECONDS_PER_HOUR as WORLD_CLOCK_SECONDS_PER_HOUR,
+  SECONDS_PER_DAY as WORLD_CLOCK_SECONDS_PER_DAY,
+  deriveCalendarDate as deriveAuthoritativeCalendarDate,
+} from '../time/CalendarRules.js';
+
+const FARM_MOISTURE_SUB_SCALE = 36_000_000;
+const FARM_GROWTH_SUB_SCALE = 3_600_000_000;
+const FARM_ANIMAL_AGE_SUB_SCALE = 360_000;
+const FARM_ANIMAL_PROD_SUB_SCALE = 3_600_000_000;
+import {
   MAT_MATTE,
   MAT_METAL,
   MAT_EMISSIVE,
@@ -7549,10 +7559,41 @@ export class FarmingAndHusbandrySystem {
 
     this.currentSeason = normalizeSeasonId(options.seasonId || 'spring');
     this.currentWeather = normalizeWeatherId(options.weatherId || 'clear');
+    this.elapsedGameSeconds = 0;
     this.elapsedHours = 0;
     this.dayNumber = 1;
 
-    this.goldBalanceGp = typeof options.initialGoldGp === 'number' ? options.initialGoldGp : 350;
+    this._economyLedger = null;
+    this._inventoryService = null;
+    this._productionService = null;
+    this._transactionCoordinator = null;
+    this._actorId = typeof options.actorId === 'string' && options.actorId.trim() ? options.actorId.trim() : 'player';
+    this._homesteadStationId =
+      typeof options.stationId === 'string' && options.stationId.trim()
+        ? options.stationId.trim()
+        : 'station_homestead_farm';
+    this._domainCmdSeq = 1;
+    this._worldClock = null;
+    this._unsubscribeWorldClock = null;
+    this._lastProcessedIntervalSeq = null;
+    this._lastSyncedTotalGameSeconds = 0;
+    this._onHarvestOrCollectCallbacks = [];
+
+    this._standaloneGoldBalanceGp =
+      typeof options.initialGoldGp === 'number' ? options.initialGoldGp : 350;
+    Object.defineProperty(this, 'goldBalanceGp', {
+      enumerable: true,
+      configurable: true,
+      get: () => {
+        if (this._economyLedger && typeof this._economyLedger.getBalanceGp === 'function') {
+          return this._economyLedger.getBalanceGp(this._actorId);
+        }
+        return this._standaloneGoldBalanceGp;
+      },
+      set: (val) => {
+        this._standaloneGoldBalanceGp = Number.isFinite(Number(val)) ? Number(val) : 0;
+      },
+    });
     this.farmingXp = 0;
     this.farmingLevel = Math.max(1, Number(options.farmingLevel) || 1);
     this.facilityConfig = {};
@@ -7684,6 +7725,20 @@ export class FarmingAndHusbandrySystem {
 
     if (!options.skipStarterPreset) {
       this._applyStarterHomesteadPreset();
+    }
+
+    if (options.economyLedger || options.inventoryService || options.productionService || options.transactionCoordinator) {
+      this.bindDomainServices({
+        economyLedger: options.economyLedger,
+        inventoryService: options.inventoryService,
+        productionService: options.productionService,
+        transactionCoordinator: options.transactionCoordinator,
+        actorId: this._actorId,
+        stationId: this._homesteadStationId,
+      });
+    }
+    if (options.worldClock) {
+      this.bindWorldClock(options.worldClock);
     }
   }
 
@@ -7913,6 +7968,169 @@ export class FarmingAndHusbandrySystem {
    * External Cooking & 12-City Regional Trade Integration
    * ======================================================================== */
 
+  bindDomainServices(services = {}) {
+    if (!services || typeof services !== 'object') return this;
+    if (services.actorId && typeof services.actorId === 'string' && services.actorId.trim()) {
+      this._actorId = services.actorId.trim();
+    }
+    if (services.stationId && typeof services.stationId === 'string' && services.stationId.trim()) {
+      this._homesteadStationId = services.stationId.trim();
+    }
+    if (services.economyLedger !== undefined) {
+      this._economyLedger = services.economyLedger || null;
+    }
+    if (services.inventoryService !== undefined) {
+      this._inventoryService = services.inventoryService || null;
+      if (this._inventoryService && typeof this._inventoryService.hasActor === 'function') {
+        if (!this._inventoryService.hasActor(this._actorId)) {
+          this._inventoryService.ensureActor(this._actorId, []);
+        }
+      }
+    }
+    if (services.productionService !== undefined) {
+      this._productionService = services.productionService || null;
+      if (this._productionService && typeof this._productionService.getStation === 'function') {
+        if (!this._productionService.getStation(this._homesteadStationId)) {
+          this._productionService.registerStation(this._homesteadStationId, {
+            domain: 'farming',
+          });
+        }
+      }
+    }
+    if (services.transactionCoordinator !== undefined) {
+      this._transactionCoordinator = services.transactionCoordinator || null;
+    }
+    return this;
+  }
+
+  onProduceCredited(callback) {
+    if (typeof callback === 'function') {
+      this._onHarvestOrCollectCallbacks.push(callback);
+    }
+    return this;
+  }
+
+  _getCurrentGameSeconds() {
+    if (this._worldClock && typeof this._worldClock.getTotalGameSeconds === 'function') {
+      return this._worldClock.getTotalGameSeconds();
+    }
+    return this.elapsedGameSeconds;
+  }
+
+  bindWorldClock(worldClock) {
+    this.unbindWorldClock();
+    if (!worldClock || typeof worldClock.subscribe !== 'function') {
+      return this;
+    }
+    const view = typeof worldClock.asReadonly === 'function' ? worldClock.asReadonly() : worldClock;
+    this._worldClock = view;
+    const totalSec = typeof view.getTotalGameSeconds === 'function' ? view.getTotalGameSeconds() : 0;
+    this._lastSyncedTotalGameSeconds = totalSec;
+    this.elapsedGameSeconds = totalSec;
+    this.elapsedHours = totalSec / WORLD_CLOCK_SECONDS_PER_HOUR;
+    if (typeof view.getCalendarDate === 'function') {
+      const cal = view.getCalendarDate();
+      if (cal?.season) this.currentSeason = normalizeSeasonId(cal.season);
+      if (typeof cal?.day === 'number') {
+        const epochDay = typeof view.getState === 'function' ? view.getState().epochDay : 0;
+        this.dayNumber = epochDay > 0 ? cal.day : cal.day + 1;
+      }
+    } else {
+      this.dayNumber = 1 + Math.floor(totalSec / WORLD_CLOCK_SECONDS_PER_DAY);
+    }
+    this._unsubscribeWorldClock = view.subscribe({
+      onTimeAdvanced: (interval) => {
+        this.onTimeInterval(interval);
+      },
+    });
+    return this;
+  }
+
+  unbindWorldClock() {
+    if (typeof this._unsubscribeWorldClock === 'function') {
+      this._unsubscribeWorldClock();
+    }
+    this._unsubscribeWorldClock = null;
+    this._worldClock = null;
+    return this;
+  }
+
+  onTimeInterval(interval) {
+    if (!interval || typeof interval !== 'object') return null;
+    const fromSec = Math.floor(Number(interval.fromSec));
+    const toSec = Math.floor(Number(interval.toSec));
+    if (!Number.isFinite(fromSec) || !Number.isFinite(toSec) || toSec <= fromSec) {
+      return this.getHudSnapshot();
+    }
+    if (
+      interval.sequence !== undefined &&
+      this._lastProcessedIntervalSeq === interval.sequence &&
+      this._lastSyncedTotalGameSeconds === toSec
+    ) {
+      return this.getHudSnapshot();
+    }
+    this._lastProcessedIntervalSeq = interval.sequence ?? null;
+    this._lastSyncedTotalGameSeconds = toSec;
+    return this._advanceExactGameSecondsInterval(fromSec, toSec, {
+      reason: interval.reason || 'exploration',
+      fromWorldClock: true,
+    });
+  }
+
+  _spendGoldAuthoritative(costGp, reason, metadata = {}) {
+    const cleanCostGp = Math.max(0, Math.round(Number(costGp) || 0));
+    if (cleanCostGp === 0) {
+      return { ok: true, balanceAfterGp: this.goldBalanceGp };
+    }
+    if (this._economyLedger && typeof this._economyLedger.transact === 'function') {
+      const currentGp = this._economyLedger.getBalanceGp(this._actorId);
+      if (currentGp < cleanCostGp) {
+        return {
+          ok: false,
+          reason: 'insufficient_gold',
+          requiredGp: cleanCostGp,
+          goldBalanceGp: currentGp,
+        };
+      }
+      const cmdId = metadata.commandId || `cmd_farm_spend_${this._domainCmdSeq++}`;
+      const tx = this._economyLedger.transact({
+        commandId: cmdId,
+        actorId: this._actorId,
+        kind: 'trade_buy',
+        deltaCp: -(cleanCostGp * 100),
+        reason,
+        gameSeconds: this._getCurrentGameSeconds(),
+        metadata,
+      });
+      if (!tx.ok) {
+        return {
+          ok: false,
+          reason: 'insufficient_gold',
+          requiredGp: cleanCostGp,
+          goldBalanceGp: this.goldBalanceGp,
+        };
+      }
+      return {
+        ok: true,
+        transactionId: tx.transactionId,
+        balanceAfterGp: tx.balanceAfterGp,
+      };
+    }
+    if (this._standaloneGoldBalanceGp < cleanCostGp) {
+      return {
+        ok: false,
+        reason: 'insufficient_gold',
+        requiredGp: cleanCostGp,
+        goldBalanceGp: this._standaloneGoldBalanceGp,
+      };
+    }
+    this._standaloneGoldBalanceGp -= cleanCostGp;
+    return {
+      ok: true,
+      balanceAfterGp: this._standaloneGoldBalanceGp,
+    };
+  }
+
   linkCookingAndTradeSystems(links = {}) {
     if (links.fishingAndCookingManager) {
       this.cookingSystem = links.fishingAndCookingManager.cooking || this.cookingSystem;
@@ -7942,6 +8160,7 @@ export class FarmingAndHusbandrySystem {
     tradeCommodityId = null,
     tradeCrateYield = 0,
     isGoldStar = false,
+    commandId = null,
   }) {
     const count = Math.max(1, Math.floor(qty));
     if (primaryItemId) {
@@ -7953,25 +8172,76 @@ export class FarmingAndHusbandrySystem {
       }
     }
 
-    // Credit direct cooking ingredient ID into internal pantry + shared CookingSystemV10 inventory
     const targetCookId = cookingIngredientId || primaryItemId;
+    const sharesAuthoritativeInventoryWithCooking = Boolean(
+      this._inventoryService &&
+        this.cookingSystem &&
+        this.cookingSystem._inventoryService === this._inventoryService
+    );
+
+    // Authoritative ProductionService -> InventoryService commit when bound
+    let authoritativeItemId = primaryItemId || targetCookId;
+    if (this.cookingSystem && typeof this.cookingSystem.normalizeIngredientId === 'function') {
+      const normPrimary = primaryItemId ? this.cookingSystem.normalizeIngredientId(primaryItemId) : null;
+      const normCook = targetCookId ? this.cookingSystem.normalizeIngredientId(targetCookId) : null;
+      authoritativeItemId = normPrimary || normCook || primaryItemId || targetCookId;
+    }
+
+    if (authoritativeItemId && (this._productionService || this._inventoryService)) {
+      const producedItems = [{ itemId: authoritativeItemId, quantity: count }];
+      if (
+        targetCookId &&
+        this.cookingSystem &&
+        typeof this.cookingSystem.normalizeIngredientId === 'function'
+      ) {
+        const normCook = this.cookingSystem.normalizeIngredientId(targetCookId) || targetCookId;
+        if (normCook && normCook !== authoritativeItemId) {
+          producedItems.push({ itemId: normCook, quantity: count });
+        }
+      }
+      if (this._productionService && typeof this._productionService.commit === 'function') {
+        this._productionService.commit({
+          commandId: commandId || `cmd_farm_prod_${this._domainCmdSeq++}`,
+          actorId: this._actorId,
+          stationId: this._homesteadStationId,
+          domain: 'farming',
+          autoRegisterStation: true,
+          consumed: [],
+          produced: producedItems,
+          elapsedGameSeconds: 0,
+        });
+      } else if (this._inventoryService && typeof this._inventoryService.addItems === 'function') {
+        this._inventoryService.addItems(this._actorId, producedItems);
+      }
+      for (const pItem of producedItems) {
+        for (const cb of this._onHarvestOrCollectCallbacks) {
+          cb({ itemId: pItem.itemId, quantity: pItem.quantity, isGoldStar });
+        }
+      }
+    } else if (authoritativeItemId) {
+      for (const cb of this._onHarvestOrCollectCallbacks) {
+        cb({ itemId: authoritativeItemId, quantity: count, isGoldStar });
+      }
+    }
+
+    // Credit direct cooking ingredient ID into internal pantry + shared CookingSystemV10 inventory
+    // (skip duplicate addIngredient when CookingSystemV10 is bound to the exact same authoritative InventoryService!)
     if (targetCookId) {
       if (targetCookId !== primaryItemId) {
         this.harvestedIngredients[targetCookId] =
           (this.harvestedIngredients[targetCookId] || 0) + count;
       }
-      if (this.cookingSystem && typeof this.cookingSystem.addIngredient === 'function') {
-        this.cookingSystem.addIngredient(targetCookId, count);
-      } else if (this.sharedIngredientInventory) {
-        this.sharedIngredientInventory[targetCookId] =
-          (this.sharedIngredientInventory[targetCookId] || 0) + count;
+      if (!sharesAuthoritativeInventoryWithCooking) {
+        if (this.cookingSystem && typeof this.cookingSystem.addIngredient === 'function') {
+          this.cookingSystem.addIngredient(targetCookId, count);
+        } else if (this.sharedIngredientInventory) {
+          this.sharedIngredientInventory[targetCookId] =
+            (this.sharedIngredientInventory[targetCookId] || 0) + count;
+        }
       }
     }
 
-    // If a new V11 crop also maps to a base V10 recipe staple (e.g. tomato/pumpkin/strawberry/egg),
-    // credit the base compatible ID into sharedIngredientInventory as well if not identical,
-    // ensuring 100% instant compatibility with all 36 existing recipes + V11-SA08 expanded recipes!
-    if (compatibleBaseCookingId && compatibleBaseCookingId !== targetCookId) {
+    if (compatibleBaseCookingId && compatibleBaseCookingId !== targetCookId && !sharesAuthoritativeInventoryWithCooking) {
       if (this.cookingSystem && typeof this.cookingSystem.addIngredient === 'function') {
         this.cookingSystem.addIngredient(compatibleBaseCookingId, count);
       } else if (this.sharedIngredientInventory) {
@@ -7991,16 +8261,25 @@ export class FarmingAndHusbandrySystem {
    * Farming Operations: Plant, Water, Fertilize, Harvest, One-Click Batch
    * ======================================================================== */
 
-  buySeeds(cropId, quantity = 1) {
+  buySeeds(cropId, quantity = 1, options = {}) {
     const crop = CROP_CATALOG[cropId];
     if (!crop) return { ok: false, reason: 'unknown_crop' };
     const qty = Math.max(1, Math.floor(Number(quantity) || 1));
     const cost = crop.seedPriceGp * qty;
-    if (this.goldBalanceGp < cost) {
-      return { ok: false, reason: 'insufficient_gold', requiredGp: cost, goldBalanceGp: this.goldBalanceGp };
+    const spend = this._spendGoldAuthoritative(cost, `Buy ${qty}x seed ${cropId}`, {
+      commandId: options.commandId,
+      cropId,
+      quantity: qty,
+    });
+    if (!spend.ok) {
+      return spend;
     }
-    this.goldBalanceGp -= cost;
     this.seedInventory[cropId] = (this.seedInventory[cropId] || 0) + qty;
+    if (this._inventoryService && typeof this._inventoryService.addItems === 'function') {
+      this._inventoryService.addItems(this._actorId, [
+        { itemId: crop.seedItemId || `seed_${cropId}`, quantity: qty },
+      ]);
+    }
     return {
       ok: true,
       cropId,
@@ -8011,15 +8290,19 @@ export class FarmingAndHusbandrySystem {
     };
   }
 
-  buyFertilizer(fertilizerType, quantity = 1) {
+  buyFertilizer(fertilizerType, quantity = 1, options = {}) {
     const fert = FERTILIZER_CATALOG[fertilizerType];
     if (!fert) return { ok: false, reason: 'unknown_fertilizer' };
     const qty = Math.max(1, Math.floor(Number(quantity) || 1));
     const cost = fert.priceGp * qty;
-    if (this.goldBalanceGp < cost) {
-      return { ok: false, reason: 'insufficient_gold', requiredGp: cost };
+    const spend = this._spendGoldAuthoritative(cost, `Buy ${qty}x fertilizer ${fertilizerType}`, {
+      commandId: options.commandId,
+      fertilizerType,
+      quantity: qty,
+    });
+    if (!spend.ok) {
+      return { ok: false, reason: 'insufficient_gold', requiredGp: cost, goldBalanceGp: this.goldBalanceGp };
     }
-    this.goldBalanceGp -= cost;
     this.fertilizerInventory[fertilizerType] = (this.fertilizerInventory[fertilizerType] || 0) + qty;
     return {
       ok: true,
@@ -8027,16 +8310,20 @@ export class FarmingAndHusbandrySystem {
       boughtQty: qty,
       costGp: cost,
       remainingQty: this.fertilizerInventory[fertilizerType],
+      goldBalanceGp: this.goldBalanceGp,
     };
   }
 
-  buyFodder(quantity = 10) {
+  buyFodder(quantity = 10, options = {}) {
     const qty = Math.max(1, Math.floor(Number(quantity) || 1));
     const cost = qty * 2;
-    if (this.goldBalanceGp < cost) {
-      return { ok: false, reason: 'insufficient_gold', requiredGp: cost };
+    const spend = this._spendGoldAuthoritative(cost, `Buy ${qty}x homestead fodder`, {
+      commandId: options.commandId,
+      quantity: qty,
+    });
+    if (!spend.ok) {
+      return { ok: false, reason: 'insufficient_gold', requiredGp: cost, goldBalanceGp: this.goldBalanceGp };
     }
-    this.goldBalanceGp -= cost;
     this.fodderUnits += qty;
     this._sync3DFodderTrough();
     return { ok: true, boughtQty: qty, fodderUnits: this.fodderUnits, goldBalanceGp: this.goldBalanceGp };
@@ -8764,11 +9051,32 @@ export class FarmingAndHusbandrySystem {
     if (byproductItemId && byproductQty > 0) {
       this.byproductInventory[byproductItemId] = (this.byproductInventory[byproductItemId] || 0) + byproductQty;
       this.harvestedIngredients[byproductItemId] = (this.harvestedIngredients[byproductItemId] || 0) + byproductQty;
-      if (this.cookingSystem && typeof this.cookingSystem.addIngredient === 'function') {
-        this.cookingSystem.addIngredient(byproductItemId, byproductQty);
-      } else if (this.sharedIngredientInventory) {
-        this.sharedIngredientInventory[byproductItemId] =
-          (this.sharedIngredientInventory[byproductItemId] || 0) + byproductQty;
+      const sharesInv = Boolean(
+        this._inventoryService &&
+          this.cookingSystem &&
+          this.cookingSystem._inventoryService === this._inventoryService
+      );
+      if (this._productionService && typeof this._productionService.commit === 'function') {
+        this._productionService.commit({
+          commandId: `cmd_farm_byprod_${this._domainCmdSeq++}`,
+          actorId: this._actorId,
+          stationId: this._homesteadStationId,
+          domain: 'farming',
+          autoRegisterStation: true,
+          consumed: [],
+          produced: [{ itemId: byproductItemId, quantity: byproductQty }],
+          elapsedGameSeconds: 0,
+        });
+      } else if (this._inventoryService && typeof this._inventoryService.addItems === 'function') {
+        this._inventoryService.addItems(this._actorId, [{ itemId: byproductItemId, quantity: byproductQty }]);
+      }
+      if (!sharesInv) {
+        if (this.cookingSystem && typeof this.cookingSystem.addIngredient === 'function') {
+          this.cookingSystem.addIngredient(byproductItemId, byproductQty);
+        } else if (this.sharedIngredientInventory) {
+          this.sharedIngredientInventory[byproductItemId] =
+            (this.sharedIngredientInventory[byproductItemId] || 0) + byproductQty;
+        }
       }
       if (byproductCategory === 'fodder_thatch_straw') {
         this.fodderUnits += Math.max(1, Math.floor(byproductQty * 0.5));
@@ -8991,16 +9299,13 @@ export class FarmingAndHusbandrySystem {
   hireFarmhandSteward(options = {}) {
     const free = Boolean(options.free);
     const hireCost = free || this.stewardHired ? 0 : HOMESTEAD_AUTOMATION_CONFIG.hireStewardCostGp;
-    if (hireCost > 0 && this.goldBalanceGp < hireCost) {
-      return {
-        ok: false,
-        reason: 'insufficient_gold',
-        requiredGp: hireCost,
-        goldBalanceGp: this.goldBalanceGp,
-      };
-    }
     if (hireCost > 0) {
-      this.goldBalanceGp -= hireCost;
+      const spend = this._spendGoldAuthoritative(hireCost, 'Hire homestead farmhand steward', {
+        commandId: options.commandId,
+      });
+      if (!spend.ok) {
+        return spend;
+      }
     }
 
     const wasAlreadyHired = this.stewardHired;
@@ -9282,16 +9587,14 @@ export class FarmingAndHusbandrySystem {
       return { ok: false, reason: 'unknown_livestock_species' };
     }
     const free = Boolean(options.free);
-    if (!free && this.goldBalanceGp < spec.buyPriceGp) {
-      return {
-        ok: false,
-        reason: 'insufficient_gold',
-        requiredGp: spec.buyPriceGp,
-        goldBalanceGp: this.goldBalanceGp,
-      };
-    }
     if (!free) {
-      this.goldBalanceGp -= spec.buyPriceGp;
+      const spend = this._spendGoldAuthoritative(spec.buyPriceGp, `Buy livestock ${speciesId}`, {
+        commandId: options.commandId,
+        speciesId,
+      });
+      if (!spend.ok) {
+        return spend;
+      }
     }
 
     const growthStage = options.growthStage === 'adult' ? 'adult' : options.growthStage || 'juvenile';
@@ -10031,18 +10334,157 @@ export class FarmingAndHusbandrySystem {
    * and V11-R3 Sheepdog (+8 daily affection & decay protection) + Old Farmhand Steward
    * (sunny semi-dry plot auto-irrigation & overflowing egg/milk gathering into Steward Basket)!
    */
+  _syncPlotSubUnitsFromPublic(p) {
+    const m = clamp(Number(p.moisture) || 0, 0, 100);
+    if (typeof p._moistureSub !== 'number' || p.moisture !== p._lastPublicMoisture) {
+      p._moistureSub = Math.round(m * FARM_MOISTURE_SUB_SCALE);
+      p._lastPublicMoisture = p.moisture;
+    }
+    const crop = p.cropId ? CROP_CATALOG[p.cropId] : null;
+    if (!crop) {
+      p._growthSub = 0;
+      p._lastPublicGrowthCropId = null;
+      p._lastPublicGrowthHours = 0;
+    } else {
+      const gh = Math.max(0, Number(p.growthHoursAccum) || 0);
+      if (
+        typeof p._growthSub !== 'number' ||
+        p._lastPublicGrowthCropId !== p.cropId ||
+        p.growthHoursAccum !== p._lastPublicGrowthHours
+      ) {
+        p._growthSub = Math.round(gh * FARM_GROWTH_SUB_SCALE);
+        p._lastPublicGrowthCropId = p.cropId;
+        p._lastPublicGrowthHours = p.growthHoursAccum;
+      }
+    }
+  }
+
+  _syncPlotPublicFromSubUnits(p) {
+    p.moisture = clamp(round2((p._moistureSub || 0) / FARM_MOISTURE_SUB_SCALE), 0, 100);
+    p._lastPublicMoisture = p.moisture;
+    p.isWet = (p._moistureSub || 0) >= 20 * FARM_MOISTURE_SUB_SCALE;
+    const crop = p.cropId ? CROP_CATALOG[p.cropId] : null;
+    if (crop) {
+      const targetSub = Math.round(crop.growthHours * FARM_GROWTH_SUB_SCALE);
+      p.growthHoursAccum = round2((p._growthSub || 0) / FARM_GROWTH_SUB_SCALE);
+      p.growthProgress = targetSub > 0 ? clamp((p._growthSub || 0) / targetSub, 0, 1) : 1;
+      p._lastPublicGrowthCropId = p.cropId;
+      p._lastPublicGrowthHours = p.growthHoursAccum;
+    }
+  }
+
+  _syncAnimalSubUnitsFromPublic(animal, spec) {
+    const fedH = Math.max(0, Number(animal.fedHoursRemaining) || 0);
+    if (typeof animal._fedSecRemaining !== 'number' || animal.fedHoursRemaining !== animal._lastPublicFedH) {
+      animal._fedSecRemaining = Math.round(fedH * 3600);
+      animal._lastPublicFedH = animal.fedHoursRemaining;
+    }
+    const ageH = Math.max(0, Number(animal.ageHours) || 0);
+    if (typeof animal._ageSub !== 'number' || animal.ageHours !== animal._lastPublicAgeH) {
+      animal._ageSub = Math.round(ageH * FARM_ANIMAL_AGE_SUB_SCALE);
+      animal._lastPublicAgeH = animal.ageHours;
+    }
+    const woolH = Math.max(0, Number(animal.woolRegrowHoursRemaining) || 0);
+    if (
+      typeof animal._woolSecRemaining !== 'number' ||
+      animal.woolRegrowHoursRemaining !== animal._lastPublicWoolH
+    ) {
+      animal._woolSecRemaining = Math.round(woolH * 3600);
+      animal._lastPublicWoolH = animal.woolRegrowHoursRemaining;
+    }
+    const prodH = animal.productReady
+      ? spec.productionIntervalHours
+      : Math.max(0, Number(animal.productionProgressHours) || 0);
+    if (
+      typeof animal._prodSub !== 'number' ||
+      animal.productionProgressHours !== animal._lastPublicProdH ||
+      animal.productReady !== animal._lastPublicProdReady
+    ) {
+      animal._prodSub = Math.round(prodH * FARM_ANIMAL_PROD_SUB_SCALE);
+      animal._lastPublicProdH = animal.productionProgressHours;
+      animal._lastPublicProdReady = animal.productReady;
+    }
+  }
+
+  _syncAnimalPublicFromSubUnits(animal) {
+    animal.fedHoursRemaining = round2((animal._fedSecRemaining || 0) / 3600);
+    animal._lastPublicFedH = animal.fedHoursRemaining;
+    animal.isFed = (animal._fedSecRemaining || 0) > 0;
+    animal.ageHours = round2((animal._ageSub || 0) / FARM_ANIMAL_AGE_SUB_SCALE);
+    animal._lastPublicAgeH = animal.ageHours;
+    animal.woolRegrowHoursRemaining = round1((animal._woolSecRemaining || 0) / 3600);
+    animal._lastPublicWoolH = animal.woolRegrowHoursRemaining;
+    animal.productionProgressHours = round2((animal._prodSub || 0) / FARM_ANIMAL_PROD_SUB_SCALE);
+    animal._lastPublicProdH = animal.productionProgressHours;
+    animal._lastPublicProdReady = animal.productReady;
+  }
+
+  _computePlotSpeedSubPerSec(p, crop, raining, beetleHelperActive, almirajHelperActive, weatherMods) {
+    const fert = p.fertilizerType ? FERTILIZER_CATALOG[p.fertilizerType] : null;
+    let speedMult = 1.0;
+    if (p._moistureSub >= 20 * FARM_MOISTURE_SUB_SCALE || raining) {
+      speedMult *= 1.05;
+    } else {
+      speedMult *= 0.45;
+    }
+    const humusMult = clamp(0.85 + ((p.humusFertility ?? 60) / 100) * 0.30, 0.80, 1.18);
+    const rotMult = clamp(Number(p.rotationBonusMult || 1.0), 0.75, 1.25);
+    const weedPestMult = (p.hasWeeds ? 0.90 : 1.0) * (p.hasCaterpillarPests ? 0.85 : 1.0);
+    speedMult *= humusMult * rotMult * weedPestMult;
+
+    if (crop.preferredSeasons.includes(this.currentSeason)) {
+      speedMult *= 1.4;
+    }
+    if (p.isHeirloom) {
+      speedMult *= HEIRLOOM_BREEDING_CONFIG.allSeasonGrowthVigorMult;
+    }
+    if (this.currentSeason === 'winter' && !crop.coldHardy) {
+      if (!(p.isHeirloom || (fert && fert.winterFrostImmunity))) {
+        speedMult *= 0.42;
+      }
+    }
+    if (fert) {
+      let effFertMult = fert.growthSpeedMult;
+      if (beetleHelperActive && p.fertilizerType === 'fert_compost_mulch') {
+        effFertMult *=
+          1 + HOMESTEAD_ISEKAI_SYMBIOTIC_HELPERS.helper_dungeon_cleaner_beetle.organicCompostMaturationBonusRate;
+      }
+      speedMult *= effFertMult;
+    }
+    if (almirajHelperActive) {
+      speedMult *= HOMESTEAD_ISEKAI_SYMBIOTIC_HELPERS.helper_horned_almiraj.cropGrowthVigorMult;
+    }
+    if (weatherMods.isBlessedIsekaiWeather) {
+      speedMult *= crop.isIsekaiMagicalCrop ? weatherMods.isekaiCropGrowthSpeedMult : 1.18;
+    }
+    return Math.max(1, Math.round(1_000_000 * speedMult));
+  }
+
   advanceDayOrHours(params = {}) {
     const opts = typeof params === 'number' ? { hours: params } : params || {};
     if (opts.seasonId !== undefined || opts.weatherId !== undefined) {
       this.setEnvironment({ seasonId: opts.seasonId, weatherId: opts.weatherId });
     }
 
-    const totalHours =
-      opts.hours !== undefined || opts.days !== undefined
-        ? Math.max(0, (Number(opts.days) || 0) * 24 + (Number(opts.hours) || 0))
-        : 24;
+    const elapsedSec =
+      opts.seconds !== undefined
+        ? Math.max(0, Math.round(Number(opts.seconds) || 0))
+        : opts.hours !== undefined || opts.days !== undefined
+          ? Math.max(0, Math.round(((Number(opts.days) || 0) * 24 + (Number(opts.hours) || 0)) * 3600))
+          : WORLD_CLOCK_SECONDS_PER_DAY;
 
-    if (totalHours <= 0) {
+    if (elapsedSec <= 0) {
+      return this.getHudSnapshot();
+    }
+
+    const fromSec = this.elapsedGameSeconds;
+    const toSec = fromSec + elapsedSec;
+    return this._advanceExactGameSecondsInterval(fromSec, toSec, opts);
+  }
+
+  _advanceExactGameSecondsInterval(fromSec, toSec, opts = {}) {
+    const totalSec = Math.max(0, Math.floor(toSec) - Math.floor(fromSec));
+    if (totalSec <= 0) {
       return this.getHudSnapshot();
     }
 
@@ -10052,11 +10494,17 @@ export class FarmingAndHusbandrySystem {
     const beetleHelperActive = Boolean(this.symbioticHelpersActive?.helper_dungeon_cleaner_beetle);
     const weatherMods = getIsekaiWeatherFarmingModifiers(this.currentWeather);
 
-    if (raining || slimeHelperActive) {
-      for (let i = 0; i < HOMESTEAD_PLOT_COUNT; i++) {
+    for (let i = 0; i < HOMESTEAD_PLOT_COUNT; i++) {
+      this._syncPlotSubUnitsFromPublic(this.plots[i]);
+      if (raining || slimeHelperActive) {
+        this.plots[i]._moistureSub = 100 * FARM_MOISTURE_SUB_SCALE;
         this.plots[i].moisture = 100;
         this.plots[i].isWet = true;
       }
+    }
+    for (const animal of this.livestock) {
+      const spec = LIVESTOCK_CATALOG[animal.speciesId];
+      if (spec) this._syncAnimalSubUnitsFromPublic(animal, spec);
     }
 
     const stewardCareActive = Boolean(this.stewardHired && this.automationEnabled !== false);
@@ -10073,7 +10521,6 @@ export class FarmingAndHusbandrySystem {
     let stewardAutoCollectedBasketCount = 0;
     let sheepdogAffectionDaysApplied = 0;
 
-    // Pre-sweep any already mature/overflowing eggs & milk into the Steward Basket before advancing hours
     if (stewardCareActive) {
       for (const animal of this.livestock) {
         if (
@@ -10082,46 +10529,168 @@ export class FarmingAndHusbandrySystem {
           HOMESTEAD_AUTOMATION_CONFIG.autoCollectSpeciesIds.includes(animal.speciesId)
         ) {
           stewardAutoCollectedBasketCount += this._storeAnimalProductIntoStewardBasket(animal);
+          animal._prodSub = 0;
         }
       }
     }
 
-    // Step in 2-hour increments for accurate multi-day moisture & stage transitions
-    let remaining = totalHours;
-    while (remaining > 1e-6) {
-      const dtHours = Math.min(2.0, remaining);
-      remaining -= dtHours;
-      const prevStepHours = this.elapsedHours;
-      this.elapsedHours += dtHours;
-      const crossedNewDay =
-        Math.floor(this.elapsedHours / 24) > Math.floor(prevStepHours / 24);
+    const wetThresholdSub = 20 * FARM_MOISTURE_SUB_SCALE;
+    const sunnyWaterThresholdSub = Math.round(
+      HOMESTEAD_AUTOMATION_CONFIG.sunnyAutoWaterThreshold * FARM_MOISTURE_SUB_SCALE
+    );
+    const stewardFeedThresholdSec = 4 * 3600;
 
-      // Check if any flowering crops (Stage 2 or 3) exist in the 12 plots to boost Beehive honey speed
+    let cursorSec = Math.floor(fromSec);
+    const targetEndSec = Math.floor(toSec);
+
+    while (cursorSec < targetEndSec) {
+      const remainingSec = targetEndSec - cursorSec;
+      const modDay = ((cursorSec % WORLD_CLOCK_SECONDS_PER_DAY) + WORLD_CLOCK_SECONDS_PER_DAY) % WORLD_CLOCK_SECONDS_PER_DAY;
+      const secToMidnight = WORLD_CLOCK_SECONDS_PER_DAY - modDay;
+
+      // Determine exact safe integer stepSec >= 1 during which zero discrete thresholds flip
+      let safeStep = remainingSec;
+      safeStep = Math.min(safeStep, secToMidnight > 1 ? secToMidnight - 1 : 1);
+
       const hasFloweringCrops = this.plots.some(
         (p) => p.cropId && p.stage >= 2 && CROP_CATALOG[p.cropId]?.isFloweringAtStage2
       );
 
-      // 1. Advance all 12 Tilled Soil Plots
+      for (let i = 0; i < HOMESTEAD_PLOT_COUNT && safeStep > 1; i++) {
+        const p = this.plots[i];
+        const fert = p.fertilizerType ? FERTILIZER_CATALOG[p.fertilizerType] : null;
+        if (!(raining || slimeHelperActive) && p._moistureSub > 0) {
+          const evapRateSub = Math.round(14500 * (fert ? fert.moistureLossMult : 1.0));
+          if (evapRateSub > 0) {
+            if (p._moistureSub > wetThresholdSub) {
+              const distWet = p._moistureSub - wetThresholdSub;
+              safeStep = Math.min(safeStep, distWet > evapRateSub ? Math.floor((distWet - 1) / evapRateSub) : 1);
+            }
+            if (stewardCareActive) {
+              if (p._moistureSub >= sunnyWaterThresholdSub) {
+                const distSunny = p._moistureSub - sunnyWaterThresholdSub;
+                safeStep = Math.min(safeStep, distSunny >= evapRateSub ? Math.floor(distSunny / evapRateSub) : 1);
+              } else {
+                safeStep = 1;
+              }
+            }
+            const distZero = p._moistureSub;
+            safeStep = Math.min(safeStep, distZero > evapRateSub ? Math.floor((distZero - 1) / evapRateSub) : 1);
+          }
+        }
+
+        if (p.cropId && !p.readyToHarvest) {
+          const crop = CROP_CATALOG[p.cropId];
+          if (crop) {
+            const growthRateSub = this._computePlotSpeedSubPerSec(
+              p,
+              crop,
+              raining,
+              beetleHelperActive,
+              almirajHelperActive,
+              weatherMods
+            );
+            const fullSub = Math.round(crop.growthHours * FARM_GROWTH_SUB_SCALE);
+            const nextStageTargetRatio = p.stage === 0 ? 0.33 : p.stage === 1 ? 0.66 : 1.0;
+            const targetSub = Math.ceil(fullSub * nextStageTargetRatio);
+            if (p._growthSub < targetSub) {
+              const distGrow = targetSub - p._growthSub;
+              safeStep = Math.min(safeStep, distGrow > growthRateSub ? Math.floor((distGrow - 1) / growthRateSub) : 1);
+            } else {
+              safeStep = 1;
+            }
+          }
+        }
+      }
+
+      for (let aIdx = 0; aIdx < this.livestock.length && safeStep > 1; aIdx++) {
+        const animal = this.livestock[aIdx];
+        const spec = LIVESTOCK_CATALOG[animal.speciesId];
+        if (!spec) continue;
+
+        if (stewardCareActive && spec.requiresFodder) {
+          const canFeed =
+            (spec.preferredFeed === 'wild_berry' && this.wildBerryFeedUnits > 0) || this.fodderUnits > 0;
+          if (canFeed) {
+            if (animal._fedSecRemaining <= stewardFeedThresholdSec) {
+              safeStep = 1;
+            } else {
+              safeStep = Math.min(safeStep, animal._fedSecRemaining - stewardFeedThresholdSec - 1);
+            }
+          }
+        }
+        if (spec.requiresFodder && animal._fedSecRemaining > 0) {
+          safeStep = Math.min(safeStep, animal._fedSecRemaining > 1 ? animal._fedSecRemaining - 1 : 1);
+        }
+
+        const effectiveFed = !spec.requiresFodder || animal._fedSecRemaining > 0;
+        if (animal.growthStage === 'juvenile') {
+          const ageRateSub = effectiveFed ? 100 : 45;
+          const targetAgeSub = Math.round(spec.juvenileMaturationHours * FARM_ANIMAL_AGE_SUB_SCALE);
+          if (animal._ageSub < targetAgeSub) {
+            const distAge = targetAgeSub - animal._ageSub;
+            safeStep = Math.min(safeStep, distAge > ageRateSub ? Math.floor((distAge - 1) / ageRateSub) : 1);
+          } else {
+            safeStep = 1;
+          }
+        } else if (spec.supportsShearing && animal.coatState === 'shorn') {
+          if (effectiveFed && animal._woolSecRemaining > 0) {
+            safeStep = Math.min(safeStep, animal._woolSecRemaining > 1 ? animal._woolSecRemaining - 1 : 1);
+          } else if (effectiveFed && animal._woolSecRemaining <= 0) {
+            safeStep = 1;
+          }
+        } else if (!animal.productReady && effectiveFed) {
+          let prodMult = 1.0 + (animal.affection / 100) * 0.2;
+          if (animal.speciesId === 'livestock_oak_beehive') {
+            if (this.currentSeason === 'winter') prodMult *= 0.45;
+            if (hasFloweringCrops) prodMult *= 1.35;
+          }
+          const prodRateSub = Math.max(1, Math.round(1_000_000 * prodMult));
+          const targetProdSub = Math.round(spec.productionIntervalHours * FARM_ANIMAL_PROD_SUB_SCALE);
+          if (animal._prodSub < targetProdSub) {
+            const distProd = targetProdSub - animal._prodSub;
+            safeStep = Math.min(safeStep, distProd > prodRateSub ? Math.floor((distProd - 1) / prodRateSub) : 1);
+          } else {
+            safeStep = 1;
+          }
+        }
+      }
+
+      const stepSec = Math.max(1, Math.min(remainingSec, safeStep));
+      const prevCursorSec = cursorSec;
+      cursorSec += stepSec;
+      const crossedNewDay =
+        Math.floor(cursorSec / WORLD_CLOCK_SECONDS_PER_DAY) >
+        Math.floor(prevCursorSec / WORLD_CLOCK_SECONDS_PER_DAY);
+
+      if (crossedNewDay && this._worldClock && typeof this._worldClock.getState === 'function') {
+        const clkState = this._worldClock.getState();
+        const calAtCursor = deriveAuthoritativeCalendarDate(cursorSec, clkState.epochDay, clkState.calendarId);
+        if (calAtCursor?.season) {
+          this.currentSeason = normalizeSeasonId(calAtCursor.season);
+        }
+      }
+
+      // 1. Advance all 12 Tilled Soil Plots by exact stepSec
       for (let i = 0; i < HOMESTEAD_PLOT_COUNT; i++) {
         const p = this.plots[i];
         const fert = p.fertilizerType ? FERTILIZER_CATALOG[p.fertilizerType] : null;
 
         if (raining || slimeHelperActive) {
-          p.moisture = 100;
+          p._moistureSub = 100 * FARM_MOISTURE_SUB_SCALE;
           p.isWet = true;
         } else {
-          if (p.moisture > 0) {
-            const evapPerHour = 1.45 * (fert ? fert.moistureLossMult : 1.0);
-            p.moisture = Math.max(0, round2(p.moisture - evapPerHour * dtHours));
-            p.isWet = p.moisture >= 20;
+          if (p._moistureSub > 0) {
+            const evapRateSub = Math.round(14500 * (fert ? fert.moistureLossMult : 1.0));
+            p._moistureSub = Math.max(0, p._moistureSub - evapRateSub * stepSec);
+            p.isWet = p._moistureSub >= wetThresholdSub;
           }
-          // Steward sunny-day auto-irrigation of semi-dry farmland (plus dawn well-irrigation round)
           if (
             stewardCareActive &&
-            (p.moisture < HOMESTEAD_AUTOMATION_CONFIG.sunnyAutoWaterThreshold ||
-              (crossedNewDay && p.moisture < 95))
+            (p._moistureSub < sunnyWaterThresholdSub ||
+              (crossedNewDay && p._moistureSub < 95 * FARM_MOISTURE_SUB_SCALE))
           ) {
-            p.moisture = 100;
+            p._moistureSub = 100 * FARM_MOISTURE_SUB_SCALE;
             p.isWet = true;
             p.timesWatered += 1;
             if (!stewardAutoWateredSet.has(i)) {
@@ -10135,77 +10704,35 @@ export class FarmingAndHusbandrySystem {
         const crop = CROP_CATALOG[p.cropId];
         if (!crop) continue;
 
-        // Compute effective growth rate multiplier
-        let speedMult = 1.0;
-
-        // Occasional weeds & cabbage caterpillars on active plots (naturally cleared if Pond Frogs or Free-Range Hens patrol!)
         if (crossedNewDay && p.stage >= 1 && p.stage < 3) {
           if (!p.hasWeeds && this.rng() < 0.16) {
             p.hasWeeds = true;
           }
           if (!p.hasCaterpillarPests && this.rng() < 0.14) {
-            const hasActiveHen = this.freeRangeHenPestControlActive && this.livestock.some((a) => a.speciesId === 'livestock_golden_hen');
+            const hasActiveHen =
+              this.freeRangeHenPestControlActive &&
+              this.livestock.some((a) => a.speciesId === 'livestock_golden_hen');
             if (hasActiveHen || this.pondFrogsPestControlActive) {
-              this.stats.naturalFrogAndHenPestsCleared = (this.stats.naturalFrogAndHenPestsCleared || 0) + 1;
+              this.stats.naturalFrogAndHenPestsCleared =
+                (this.stats.naturalFrogAndHenPestsCleared || 0) + 1;
             } else {
               p.hasCaterpillarPests = true;
             }
           }
         }
 
-        // Soil moisture, humus fertility & legume-grain rotation effect (strictly bounded, zero explosion)
-        if (p.moisture >= 20 || raining) {
-          speedMult *= 1.05;
-        } else {
-          speedMult *= 0.45; // Unwatered dry soil slows growth
-        }
-        const humusMult = clamp(0.85 + ((p.humusFertility ?? 60) / 100) * 0.30, 0.80, 1.18);
-        const rotMult = clamp(Number(p.rotationBonusMult || 1.0), 0.75, 1.25);
-        const weedPestMult = (p.hasWeeds ? 0.90 : 1.0) * (p.hasCaterpillarPests ? 0.85 : 1.0);
-        speedMult *= humusMult * rotMult * weedPestMult;
-
-        // In-Season +40% speed bonus!
-        if (crop.preferredSeasons.includes(this.currentSeason)) {
-          speedMult *= 1.4;
-        }
-
-        // Bred Golden Heirloom Seed vigor & all-season winter low-temperature immunity!
-        if (p.isHeirloom) {
-          speedMult *= HEIRLOOM_BREEDING_CONFIG.allSeasonGrowthVigorMult;
-        }
-
-        // Winter open-air non-cold-hardy slowdown (negated by Heirloom Seed / Magic Warmstone / Astral Dew!)
-        if (this.currentSeason === 'winter' && !crop.coldHardy) {
-          if (p.isHeirloom || (fert && fert.winterFrostImmunity)) {
-            speedMult *= 1.0; // Completely exempt from winter low-temperature slowdown!
-          } else {
-            speedMult *= 0.42;
-          }
-        }
-
-        // Fertilizer growth speed bonus (+25% organic compost acceleration when Stone-Wall Cleaner Beetles are active!)
-        if (fert) {
-          let effFertMult = fert.growthSpeedMult;
-          if (beetleHelperActive && p.fertilizerType === 'fert_compost_mulch') {
-            effFertMult *= 1 + HOMESTEAD_ISEKAI_SYMBIOTIC_HELPERS.helper_dungeon_cleaner_beetle.organicCompostMaturationBonusRate;
-          }
-          speedMult *= effFertMult;
-        }
-
-        // Golden-Horned Almiraj Homestead Vitality Aura (+12% crop vigor)
-        if (almirajHelperActive) {
-          speedMult *= HOMESTEAD_ISEKAI_SYMBIOTIC_HELPERS.helper_horned_almiraj.cropGrowthVigorMult;
-        }
-
-        // V18 (R1-05 -> R4-05) 12-State Volumetric Weather Coupling:
-        // Sunshower Double-Rainbow & Isekai Mana Aurora Spore-Tide accelerate Isekai magical crops by +45%!
-        if (weatherMods.isBlessedIsekaiWeather) {
-          speedMult *= crop.isIsekaiMagicalCrop ? weatherMods.isekaiCropGrowthSpeedMult : 1.18;
-        }
-
-        p.growthHoursAccum += dtHours * speedMult;
-        p.growthProgress = clamp(p.growthHoursAccum / crop.growthHours, 0, 1);
-        const nextStage = this._computeStageFromProgress(p.growthProgress);
+        const growthRateSub = this._computePlotSpeedSubPerSec(
+          p,
+          crop,
+          raining,
+          beetleHelperActive,
+          almirajHelperActive,
+          weatherMods
+        );
+        const fullSub = Math.round(crop.growthHours * FARM_GROWTH_SUB_SCALE);
+        p._growthSub = Math.min(fullSub, p._growthSub + growthRateSub * stepSec);
+        const progressRatio = fullSub > 0 ? clamp(p._growthSub / fullSub, 0, 1) : 1;
+        const nextStage = this._computeStageFromProgress(progressRatio);
         if (nextStage !== p.stage) {
           p.stage = nextStage;
           if (nextStage >= 3) {
@@ -10220,35 +10747,34 @@ export class FarmingAndHusbandrySystem {
         }
       }
 
-      // 2. Advance Pasture Livestock Growth, Coat Regrowth & Product Generation
+      // 2. Advance Pasture Livestock by exact stepSec
       for (const animal of this.livestock) {
         const spec = LIVESTOCK_CATALOG[animal.speciesId];
         if (!spec) continue;
 
-        // Steward automatically replenishes fodder from barn reserves when animals get hungry
-        if (stewardCareActive && spec.requiresFodder && animal.fedHoursRemaining <= 4) {
+        if (stewardCareActive && spec.requiresFodder && animal._fedSecRemaining <= stewardFeedThresholdSec) {
           if (spec.preferredFeed === 'wild_berry' && this.wildBerryFeedUnits > 0) {
             this.wildBerryFeedUnits -= 1;
-            animal.fedHoursRemaining = 26;
+            animal._fedSecRemaining = 26 * 3600;
             animal.isFed = true;
           } else if (this.fodderUnits > 0) {
             this.fodderUnits -= 1;
-            animal.fedHoursRemaining = 26;
+            animal._fedSecRemaining = 26 * 3600;
             animal.isFed = true;
           }
         }
 
-        const effectiveFed = !spec.requiresFodder || animal.fedHoursRemaining > 0;
-        if (spec.requiresFodder && animal.fedHoursRemaining > 0) {
-          animal.fedHoursRemaining = Math.max(0, round2(animal.fedHoursRemaining - dtHours));
-          animal.isFed = animal.fedHoursRemaining > 0;
+        const effectiveFed = !spec.requiresFodder || animal._fedSecRemaining > 0;
+        if (spec.requiresFodder && animal._fedSecRemaining > 0) {
+          animal._fedSecRemaining = Math.max(0, animal._fedSecRemaining - stepSec);
+          animal.isFed = animal._fedSecRemaining > 0;
         }
 
-        // Juvenile -> Adult body growth
         if (animal.growthStage === 'juvenile') {
-          const matRate = effectiveFed ? 1.0 : 0.45;
-          animal.ageHours += dtHours * matRate;
-          if (animal.ageHours >= spec.juvenileMaturationHours) {
+          const ageRateSub = effectiveFed ? 100 : 45;
+          const targetAgeSub = Math.round(spec.juvenileMaturationHours * FARM_ANIMAL_AGE_SUB_SCALE);
+          animal._ageSub += ageRateSub * stepSec;
+          if (animal._ageSub >= targetAgeSub) {
             animal.growthStage = 'adult';
             grownAdultAnimals.push(animal.uid);
             this._sync3DLivestockAppearance(animal);
@@ -10256,17 +10782,13 @@ export class FarmingAndHusbandrySystem {
           continue;
         }
 
-        // Shorn Sheep / Alpaca wool coat regrowth
         if (spec.supportsShearing && animal.coatState === 'shorn') {
           if (effectiveFed) {
-            animal.woolRegrowHoursRemaining = Math.max(
-              0,
-              round2(animal.woolRegrowHoursRemaining - dtHours)
-            );
-            if (animal.woolRegrowHoursRemaining <= 0) {
+            animal._woolSecRemaining = Math.max(0, animal._woolSecRemaining - stepSec);
+            if (animal._woolSecRemaining <= 0) {
               animal.coatState = 'fluffy';
               animal.productReady = true;
-              animal.productionProgressHours = spec.productionIntervalHours;
+              animal._prodSub = Math.round(spec.productionIntervalHours * FARM_ANIMAL_PROD_SUB_SCALE);
               regrownWoolAnimals.push(animal.uid);
               newlyReadyLivestock.push(animal.uid);
               this._sync3DLivestockAppearance(animal);
@@ -10275,22 +10797,24 @@ export class FarmingAndHusbandrySystem {
           continue;
         }
 
-        // Standard daily production (Cow milk, Hen egg, Truffle piglet, Beehive honey, Slime gel, Donkey pack)
         if (!animal.productReady && effectiveFed) {
           let prodMult = 1.0 + (animal.affection / 100) * 0.2;
           if (animal.speciesId === 'livestock_oak_beehive') {
             if (this.currentSeason === 'winter') prodMult *= 0.45;
             if (hasFloweringCrops) prodMult *= 1.35;
           }
-          animal.productionProgressHours += dtHours * prodMult;
-          if (animal.productionProgressHours >= spec.productionIntervalHours) {
-            animal.productionProgressHours = spec.productionIntervalHours;
+          const prodRateSub = Math.max(1, Math.round(1_000_000 * prodMult));
+          const targetProdSub = Math.round(spec.productionIntervalHours * FARM_ANIMAL_PROD_SUB_SCALE);
+          animal._prodSub += prodRateSub * stepSec;
+          if (animal._prodSub >= targetProdSub) {
+            animal._prodSub = targetProdSub;
             animal.productReady = true;
             if (
               stewardCareActive &&
               HOMESTEAD_AUTOMATION_CONFIG.autoCollectSpeciesIds.includes(animal.speciesId)
             ) {
               stewardAutoCollectedBasketCount += this._storeAnimalProductIntoStewardBasket(animal);
+              animal._prodSub = 0;
             } else {
               newlyReadyLivestock.push(animal.uid);
             }
@@ -10298,7 +10822,7 @@ export class FarmingAndHusbandrySystem {
         }
       }
 
-      // 3. Daily boundary Livestock Affection Care & Symbiotic Isekai Helpers Daily Production!
+      // 3. Daily boundary Livestock Affection Care & Symbiotic Helpers Daily Production
       if (crossedNewDay) {
         if (slimeHelperActive) {
           const slimeSpec = HOMESTEAD_ISEKAI_SYMBIOTIC_HELPERS.helper_purewater_slime;
@@ -10373,28 +10897,43 @@ export class FarmingAndHusbandrySystem {
             if (spec?.requiresFodder && !animal.isFed && !animal.pettedToday) {
               animal.affection = clamp(animal.affection - 2, 0, 100);
             }
+            animal.pettedToday = false;
           }
         }
       }
     }
 
-    this.dayNumber = 1 + Math.floor(this.elapsedHours / 24);
+    this.elapsedGameSeconds = targetEndSec;
+    this.elapsedHours = targetEndSec / WORLD_CLOCK_SECONDS_PER_HOUR;
+    if (this._worldClock && typeof this._worldClock.getCalendarDate === 'function') {
+      const cal = this._worldClock.getCalendarDate();
+      const epochDay = typeof this._worldClock.getState === 'function' ? this._worldClock.getState().epochDay : 0;
+      this.dayNumber = typeof cal?.day === 'number' ? (epochDay > 0 ? cal.day : cal.day + 1) : (1 + Math.floor(targetEndSec / WORLD_CLOCK_SECONDS_PER_DAY));
+      if (cal?.season) this.currentSeason = normalizeSeasonId(cal.season);
+    } else {
+      this.dayNumber = 1 + Math.floor(targetEndSec / WORLD_CLOCK_SECONDS_PER_DAY);
+    }
+
     if (this.dayNumber > prevDay && !sheepdogCareActive) {
       for (const animal of this.livestock) {
         animal.pettedToday = false;
       }
     }
 
-    // Refresh all 12 3D soil/crop meshes, fodder trough & steward storage basket
     for (let i = 0; i < HOMESTEAD_PLOT_COUNT; i++) {
+      this._syncPlotPublicFromSubUnits(this.plots[i]);
       this._sync3DPlot(i);
+    }
+    for (const animal of this.livestock) {
+      this._syncAnimalPublicFromSubUnits(animal);
     }
     this._sync3DFodderTrough();
     this._sync3DStewardBasket();
 
     return {
       ok: true,
-      advancedHours: totalHours,
+      advancedSeconds: totalSec,
+      advancedHours: totalSec / WORLD_CLOCK_SECONDS_PER_HOUR,
       dayNumber: this.dayNumber,
       seasonId: this.currentSeason,
       weatherId: this.currentWeather,
@@ -11214,9 +11753,10 @@ export class FarmingAndHusbandrySystem {
 
   serialize() {
     return {
-      version: 11,
+      version: 12,
       currentSeason: this.currentSeason,
       currentWeather: this.currentWeather,
+      elapsedGameSeconds: this.elapsedGameSeconds,
       elapsedHours: this.elapsedHours,
       dayNumber: this.dayNumber,
       goldBalanceGp: this.goldBalanceGp,
@@ -11255,9 +11795,19 @@ export class FarmingAndHusbandrySystem {
     if (!data || typeof data !== 'object') return this;
     if (data.currentSeason) this.currentSeason = normalizeSeasonId(data.currentSeason);
     if (data.currentWeather) this.currentWeather = normalizeWeatherId(data.currentWeather);
-    if (typeof data.elapsedHours === 'number') this.elapsedHours = data.elapsedHours;
+    if (typeof data.elapsedGameSeconds === 'number') {
+      this.elapsedGameSeconds = Math.max(0, Math.floor(data.elapsedGameSeconds));
+      this._lastSyncedTotalGameSeconds = this.elapsedGameSeconds;
+      this.elapsedHours = this.elapsedGameSeconds / WORLD_CLOCK_SECONDS_PER_HOUR;
+    } else if (typeof data.elapsedHours === 'number') {
+      this.elapsedHours = data.elapsedHours;
+      this.elapsedGameSeconds = Math.max(0, Math.round(data.elapsedHours * WORLD_CLOCK_SECONDS_PER_HOUR));
+      this._lastSyncedTotalGameSeconds = this.elapsedGameSeconds;
+    }
     if (typeof data.dayNumber === 'number') this.dayNumber = data.dayNumber;
-    if (typeof data.goldBalanceGp === 'number') this.goldBalanceGp = data.goldBalanceGp;
+    if (typeof data.goldBalanceGp === 'number' && !this._economyLedger) {
+      this.goldBalanceGp = data.goldBalanceGp;
+    }
     if (typeof data.farmingXp === 'number') this.farmingXp = data.farmingXp;
     if (typeof data.farmingLevel === 'number') this.farmingLevel = data.farmingLevel;
     if (typeof data.fodderUnits === 'number') this.fodderUnits = data.fodderUnits;
@@ -11361,6 +11911,21 @@ export class FarmingAndHusbandrySystem {
 
     this._rebuildAllMounted3DChildren();
     return this;
+  }
+
+  dispose() {
+    this.unbindWorldClock();
+    this._onHarvestOrCollectCallbacks.length = 0;
+    if (this._mountedHomestead3D && this._mountedHomestead3D.parent) {
+      this._mountedHomestead3D.parent.remove(this._mountedHomestead3D);
+    }
+    for (const root of this._worldHomesteads) {
+      if (root?.group?.parent) {
+        root.group.parent.remove(root.group);
+      }
+    }
+    this._worldHomesteads.length = 0;
+    this._mountedHomestead3D = null;
   }
 }
 

@@ -9,6 +9,11 @@
 
 import * as THREE from 'three';
 import {
+  SECONDS_PER_HOUR as GUILD_SECONDS_PER_HOUR,
+  SECONDS_PER_DAY as GUILD_SECONDS_PER_DAY,
+  deriveCalendarDate as deriveGuildCalendarDate,
+} from '../time/CalendarRules.js';
+import {
   MicroVoxelVolume,
   buildGreedyVoxelGeometry,
   buildVoxelMeshGroup,
@@ -5689,8 +5694,22 @@ function cloneCommissionInstance(template, extra = {}) {
 export class AdventurersGuildSystem {
   constructor(options = {}) {
     this.worldSeed = options.worldSeed || 'grey-star-cinder-crown-v7';
-    this.currentDay = options.initialDay || 1;
+    this._initialDayBase = Math.max(1, Math.floor(Number(options.initialDay) || 1));
+    this.currentDay = this._initialDayBase;
+    this.elapsedGameSeconds = 0;
     this.elapsedHours = 0;
+
+    this._economyLedger = null;
+    this._inventoryService = null;
+    this._actorId =
+      typeof options.actorId === 'string' && options.actorId.trim()
+        ? options.actorId.trim()
+        : 'player';
+    this._domainCmdSeq = 1;
+    this._worldClock = null;
+    this._unsubscribeWorldClock = null;
+    this._lastProcessedIntervalSeq = null;
+    this._lastSyncedTotalGameSeconds = 0;
 
     // Event bus
     this._listeners = new Map();
@@ -5755,6 +5774,17 @@ export class AdventurersGuildSystem {
 
     this._initCuratedCommissions();
     this.refreshDailyCommissions(this.currentDay);
+
+    if (options.economyLedger || options.inventoryService) {
+      this.bindDomainServices({
+        economyLedger: options.economyLedger,
+        inventoryService: options.inventoryService,
+        actorId: this._actorId,
+      });
+    }
+    if (options.worldClock) {
+      this.bindWorldClock(options.worldClock);
+    }
   }
 
   _initFifteenPowerStandings() {
@@ -5783,6 +5813,182 @@ export class AdventurersGuildSystem {
   attachFactionSimulator(simulator) {
     this.factionSimulator = simulator || null;
     return this.factionSimulator;
+  }
+
+  bindDomainServices(services = {}) {
+    if (!services || typeof services !== 'object') return this;
+    if (typeof services.actorId === 'string' && services.actorId.trim()) {
+      this._actorId = services.actorId.trim();
+    }
+    if (services.economyLedger !== undefined) {
+      this._economyLedger = services.economyLedger || null;
+    }
+    if (services.inventoryService !== undefined) {
+      this._inventoryService = services.inventoryService || null;
+      if (this._inventoryService && typeof this._inventoryService.hasActor === 'function') {
+        if (!this._inventoryService.hasActor(this._actorId)) {
+          this._inventoryService.ensureActor(this._actorId, []);
+        }
+      }
+    }
+    return this;
+  }
+
+  _getCurrentGameSeconds() {
+    if (this._worldClock && typeof this._worldClock.getTotalGameSeconds === 'function') {
+      return this._worldClock.getTotalGameSeconds();
+    }
+    return this.elapsedGameSeconds;
+  }
+
+  _resolveDayAndSeasonAtSeconds(gameSec) {
+    if (this._worldClock && typeof this._worldClock.getState === 'function') {
+      const st = this._worldClock.getState();
+      const cal = deriveGuildCalendarDate(gameSec, st.epochDay, st.calendarId);
+      return {
+        day: st.epochDay > 0 ? cal.day : cal.day + 1,
+        season: cal.season,
+      };
+    }
+    return {
+      day: this._initialDayBase + Math.floor(Math.max(0, gameSec) / GUILD_SECONDS_PER_DAY),
+      season: this.currentSeason,
+    };
+  }
+
+  bindWorldClock(worldClock) {
+    this.unbindWorldClock();
+    if (!worldClock || typeof worldClock.subscribe !== 'function') return this;
+    const view = typeof worldClock.asReadonly === 'function' ? worldClock.asReadonly() : worldClock;
+    this._worldClock = view;
+    const nowSec = typeof view.getTotalGameSeconds === 'function' ? view.getTotalGameSeconds() : 0;
+    this.elapsedGameSeconds = nowSec;
+    this.elapsedHours = nowSec / GUILD_SECONDS_PER_HOUR;
+    this._lastSyncedTotalGameSeconds = nowSec;
+    const resolved = this._resolveDayAndSeasonAtSeconds(nowSec);
+    if (resolved.season) {
+      this.setSeason(resolved.season);
+    }
+    if (resolved.day !== this.currentDay) {
+      this.refreshDailyCommissions(resolved.day);
+    }
+    this._unsubscribeWorldClock = view.subscribe({
+      onTimeAdvanced: (interval) => this.onTimeInterval(interval),
+    });
+    return this;
+  }
+
+  unbindWorldClock() {
+    if (typeof this._unsubscribeWorldClock === 'function') {
+      this._unsubscribeWorldClock();
+    }
+    this._unsubscribeWorldClock = null;
+    this._worldClock = null;
+    return this;
+  }
+
+  onTimeInterval(interval) {
+    if (!interval || typeof interval !== 'object') return null;
+    const fromSec = Math.floor(Number(interval.fromSec));
+    const toSec = Math.floor(Number(interval.toSec));
+    if (!Number.isFinite(fromSec) || !Number.isFinite(toSec) || toSec <= fromSec) {
+      return {
+        elapsedGameSeconds: this.elapsedGameSeconds,
+        elapsedHours: this.elapsedHours,
+        currentDay: this.currentDay,
+        completedExpeditions: [],
+        activeExpeditionsRemaining: this.activeExpeditions.length,
+      };
+    }
+    if (
+      interval.sequence !== undefined &&
+      this._lastProcessedIntervalSeq === interval.sequence &&
+      this._lastSyncedTotalGameSeconds === toSec
+    ) {
+      return {
+        elapsedGameSeconds: this.elapsedGameSeconds,
+        elapsedHours: this.elapsedHours,
+        currentDay: this.currentDay,
+        completedExpeditions: [],
+        activeExpeditionsRemaining: this.activeExpeditions.length,
+      };
+    }
+    this._lastProcessedIntervalSeq = interval.sequence ?? null;
+    this._lastSyncedTotalGameSeconds = toSec;
+    return this._advanceGuildTimeInterval(fromSec, toSec);
+  }
+
+  _creditGoldAuthoritative(amountGp, kind, reason, metadata = {}) {
+    const cleanGp = Math.max(0, Math.round(Number(amountGp) || 0));
+    if (cleanGp <= 0 || !this._economyLedger || typeof this._economyLedger.transact !== 'function') {
+      return { ok: true, amountGp: cleanGp };
+    }
+    const tx = this._economyLedger.transact({
+      commandId: metadata.commandId || `cmd_guild_credit_${this._domainCmdSeq++}`,
+      actorId: this._actorId,
+      kind: kind || 'quest_reward',
+      deltaCp: cleanGp * 100,
+      reason,
+      gameSeconds: this._getCurrentGameSeconds(),
+      metadata,
+    });
+    return tx;
+  }
+
+  _spendGoldAuthoritative(costGp, kind, reason, metadata = {}) {
+    const cleanGp = Math.max(0, Math.round(Number(costGp) || 0));
+    if (cleanGp <= 0 || !this._economyLedger || typeof this._economyLedger.transact !== 'function') {
+      return { ok: true, costGp: cleanGp };
+    }
+    const currentGp = this._economyLedger.getBalanceGp(this._actorId);
+    if (currentGp < cleanGp) {
+      return {
+        ok: false,
+        reason: 'INSUFFICIENT_FUNDS',
+        requiredGold: cleanGp,
+        balanceGp: currentGp,
+      };
+    }
+    const tx = this._economyLedger.transact({
+      commandId: metadata.commandId || `cmd_guild_spend_${this._domainCmdSeq++}`,
+      actorId: this._actorId,
+      kind: kind || 'trade_buy',
+      deltaCp: -(cleanGp * 100),
+      reason,
+      gameSeconds: this._getCurrentGameSeconds(),
+      metadata,
+    });
+    if (!tx.ok) {
+      return {
+        ok: false,
+        reason: 'INSUFFICIENT_FUNDS',
+        requiredGold: cleanGp,
+        balanceGp: this._economyLedger.getBalanceGp(this._actorId),
+      };
+    }
+    return tx;
+  }
+
+  _grantItemsAuthoritative(rawItems = []) {
+    if (!this._inventoryService || typeof this._inventoryService.addItems !== 'function') {
+      return { ok: true };
+    }
+    const normalized = [];
+    for (const entry of rawItems) {
+      if (!entry || typeof entry !== 'object') continue;
+      const itemId = entry.itemId || entry.id;
+      const quantity = Math.max(0, Math.floor(Number(entry.quantity ?? entry.count ?? 1)));
+      if (itemId && quantity > 0) {
+        normalized.push({ itemId, quantity });
+      }
+    }
+    if (normalized.length === 0) return { ok: true };
+    return this._inventoryService.addItems(this._actorId, normalized);
+  }
+
+  dispose() {
+    this.unbindWorldClock();
+    this._listeners.clear();
   }
 
   _initNeutralEnclaveStandings() {
@@ -5920,6 +6126,16 @@ export class AdventurersGuildSystem {
       messageZh: `艾莉西亚双手奉上刻有编号 ${this.adventurerLicense.licenseSerial} 的【${rankMeta.plateMaterialZh}】：恭喜 ${this.adventurerLicense.squadName} 正式登记为 ${rankMeta.fullLabel}！`,
     };
 
+    this._creditGoldAuthoritative(
+      welcomeRewards.gold,
+      'quest_reward',
+      'Adventurers Guild registration grant',
+      { branchId }
+    );
+    this._grantItemsAuthoritative([
+      welcomeRewards.gear ? { id: welcomeRewards.gear.id, count: 1 } : null,
+      ...welcomeRewards.starterSupplies,
+    ]);
     this._emit('license_registered', res);
     return res;
   }
@@ -6015,6 +6231,7 @@ export class AdventurersGuildSystem {
         count: priv.dailyHealingDraughts,
       });
     }
+    this._grantItemsAuthoritative(supplies);
     return {
       ok: true,
       day,
@@ -6198,6 +6415,15 @@ export class AdventurersGuildSystem {
       messageZh: `礼钟鸣响！${trialDef.examinerNameZh}收回旧牌，郑重授予闪耀的【${newMeta.plateMaterialZh}】！${this.adventurerLicense.squadName} 正式晋升为 ${newMeta.fullLabel}，获颁晋升礼金 ${newMeta.promotionGold} 金镑与专属装备【${newMeta.exclusiveGearReward.nameZh}】！`,
     };
 
+    this._creditGoldAuthoritative(
+      newMeta.promotionGold,
+      'quest_reward',
+      `Adventurers Guild rank promotion to ${newRank}`,
+      { oldRank, newRank }
+    );
+    if (newMeta.exclusiveGearReward?.id) {
+      this._grantItemsAuthoritative([{ id: newMeta.exclusiveGearReward.id, count: 1 }]);
+    }
     this._emit('rank_promoted', result);
     return result;
   }
@@ -6591,6 +6817,16 @@ export class AdventurersGuildSystem {
       promotionEligibility: promotionCheck,
     };
 
+    this._creditGoldAuthoritative(
+      effectiveGoldEarned,
+      'quest_reward',
+      `Guild commission completed: ${comm.id}`,
+      { commissionId: comm.id, gpEarned: effectiveGpEarned }
+    );
+    this._grantItemsAuthoritative([
+      ...(comm.rewards.items || []),
+      ...newlyAwardedMountTack.map((t) => ({ id: t.id, count: 1 })),
+    ]);
     this._emit('commission_stamped', result);
     if (unlockedRecipe) {
       this._emit('recipe_learned', unlockedRecipe);
@@ -6800,6 +7036,16 @@ export class AdventurersGuildSystem {
         if (actualQty > 0 && have > 0) {
           econ.removeItem(rawId, Math.min(have, actualQty));
         }
+      } else if (!inv && this._inventoryService) {
+        const have = this._inventoryService.getItemCount(this._actorId, rawId);
+        if (options.requireInInventory !== false) {
+          actualQty = Math.min(have, reqQty);
+        }
+        if (actualQty > 0 && have > 0) {
+          this._inventoryService.removeItems(this._actorId, [
+            { itemId: rawId, quantity: Math.min(have, actualQty) },
+          ]);
+        }
       } else if (inv && typeof inv === 'object') {
         const bag = inv.items || inv;
         if (bag instanceof Map) {
@@ -6851,7 +7097,14 @@ export class AdventurersGuildSystem {
       };
     }
 
-    if (econ && typeof econ.gold === 'number') {
+    if (this._economyLedger && !econ && !options.partyState) {
+      this._creditGoldAuthoritative(
+        totalGoldEarned,
+        'trade_sell',
+        'Guild monster core exchange payout',
+        { commandId: options.commandId, itemsCount: exchangedItems.length }
+      );
+    } else if (econ && typeof econ.gold === 'number') {
       econ.gold += totalGoldEarned;
     } else if (options.partyState && typeof options.partyState.gold === 'number') {
       options.partyState.gold += totalGoldEarned;
@@ -6948,18 +7201,41 @@ export class AdventurersGuildSystem {
     return this.unlockedStoryEchoes.map((e) => ({ ...e }));
   }
 
-  sellIngredientOrFishToBalto(itemId, count = 1, sizeCm = 0) {
+  sellIngredientOrFishToBalto(itemId, count = 1, sizeCm = 0, options = {}) {
     const entry = BALTO_GOURMET_BUYBACK_TABLE[itemId];
     const qty = Math.max(1, count | 0);
+    if (this._inventoryService && options.requireInInventory !== false) {
+      if (!this._inventoryService.hasItem(this._actorId, itemId, qty)) {
+        return {
+          ok: false,
+          reason: 'INSUFFICIENT_ITEMS',
+          itemId,
+          required: qty,
+          available: this._inventoryService.getItemCount(this._actorId, itemId),
+          messageZh: `行囊中【${entry?.nameZh || itemId}】数量不足，无法出售给巴尔托。`,
+        };
+      }
+      const rem = this._inventoryService.removeItems(this._actorId, [{ itemId, quantity: qty }]);
+      if (!rem.ok) {
+        return { ok: false, reason: 'INSUFFICIENT_ITEMS', itemId, required: qty };
+      }
+    }
     if (!entry) {
+      const fallbackGold = 8 * qty;
+      this._creditGoldAuthoritative(
+        fallbackGold,
+        'trade_sell',
+        `Sold ${qty}x ${itemId} to Chef Balto`,
+        { commandId: options.commandId, itemId, quantity: qty }
+      );
       return {
         ok: true,
         itemId,
         count: qty,
-        goldEarned: 8 * qty,
+        goldEarned: fallbackGold,
         gpEarned: 1 * qty,
         unlockedRecipe: null,
-        messageZh: `巴尔托掂了掂食材：“成色尚可，算你 ${8 * qty} 金镑作酒馆汤底料吧！”`,
+        messageZh: `巴尔托掂了掂食材：“成色尚可，算你 ${fallbackGold} 金镑作酒馆汤底料吧！”`,
       };
     }
 
@@ -6980,6 +7256,12 @@ export class AdventurersGuildSystem {
       this._emit('recipe_learned', unlockedRecipe);
     }
 
+    this._creditGoldAuthoritative(
+      goldEarned,
+      'trade_sell',
+      `Sold ${qty}x ${itemId} to Chef Balto`,
+      { commandId: options.commandId, itemId, quantity: qty, sizeCm }
+    );
     return {
       ok: true,
       itemId,
@@ -7016,7 +7298,7 @@ export class AdventurersGuildSystem {
     };
   }
 
-  orderGuildTavernFeast(feastId) {
+  orderGuildTavernFeast(feastId, options = {}) {
     const feast = GUILD_NPCS.chef_balto.dailyFeasts.find((f) => f.id === feastId);
     if (!feast) return { ok: false, reason: 'UNKNOWN_FEAST' };
     if (this.isRegistered && compareGuildRanks(this.currentRank, feast.minRank) < 0) {
@@ -7028,12 +7310,30 @@ export class AdventurersGuildSystem {
       };
     }
     const price = this.applyMerchantDiscount(feast.costGold);
+    const spend = this._spendGoldAuthoritative(
+      price.discountedGold,
+      'dining_meal',
+      `Ordered Guild Tavern Feast: ${feast.id}`,
+      { commandId: options.commandId, feastId: feast.id }
+    );
+    if (!spend.ok) {
+      return {
+        ok: false,
+        reason: 'INSUFFICIENT_FUNDS',
+        requiredGold: price.discountedGold,
+        balanceGp: spend.balanceGp,
+        messageZh: `金镑不足：点选【${feast.nameZh}】需 ${price.discountedGold} 金镑。`,
+      };
+    }
+    const durationGameSeconds = Math.max(60, Math.round(Number(options.durationGameSeconds ?? 28800)));
     this.activeTavernFeastBuff = {
       feastId: feast.id,
       nameZh: feast.nameZh,
       buffZh: feast.buffZh,
       combatBuff: { ...feast.combatBuff },
       orderedDay: this.currentDay,
+      durationGameSeconds,
+      remainingGameSeconds: durationGameSeconds,
     };
     return {
       ok: true,
@@ -7306,7 +7606,7 @@ export class AdventurersGuildSystem {
     });
   }
 
-  hireMercenary(mercId) {
+  hireMercenary(mercId, options = {}) {
     if (!this.isRegistered) {
       return { ok: false, reason: 'NOT_REGISTERED', messageZh: '需先登记为灰星冒险者方可招募驻会佣兵。' };
     }
@@ -7325,6 +7625,21 @@ export class AdventurersGuildSystem {
     }
 
     const price = this.applyMerchantDiscount(merc.hireFeeGold);
+    const spend = this._spendGoldAuthoritative(
+      price.discountedGold,
+      'trade_buy',
+      `Hire guild mercenary: ${mercId}`,
+      { commandId: options.commandId, mercId }
+    );
+    if (!spend.ok) {
+      return {
+        ok: false,
+        reason: 'INSUFFICIENT_FUNDS',
+        requiredGold: price.discountedGold,
+        balanceGp: spend.balanceGp,
+        messageZh: `金镑不足：雇佣${merc.nameZh}需 ${price.discountedGold} 金镑。`,
+      };
+    }
     this.hiredMercenaryIds.add(mercId);
     const payload = {
       ok: true,
@@ -7416,14 +7731,21 @@ export class AdventurersGuildSystem {
       }
     }
 
+    const durationGameSeconds = Math.round(route.durationHours * GUILD_SECONDS_PER_HOUR);
+    const startedAtGameSec = this.elapsedGameSeconds;
+    const completeAtGameSec = startedAtGameSec + durationGameSeconds;
     const expedition = {
       expeditionId: `exp_run_${this._expeditionSeq++}`,
       routeId: route.id,
       routeNameZh: route.nameZh,
       mercenaryIds: [...mercIds],
       mercenaryNamesZh: assignedMercs.map((m) => m.nameZh),
-      startedHour: this.elapsedHours,
-      completeAtHour: this.elapsedHours + route.durationHours,
+      startedAtGameSec,
+      completeAtGameSec,
+      durationGameSeconds,
+      remainingGameSeconds: durationGameSeconds,
+      startedHour: startedAtGameSec / GUILD_SECONDS_PER_HOUR,
+      completeAtHour: completeAtGameSec / GUILD_SECONDS_PER_HOUR,
       durationHours: route.durationHours,
       specialtyMatches,
       status: 'IN_PROGRESS',
@@ -7439,56 +7761,136 @@ export class AdventurersGuildSystem {
   }
 
   advanceTimeHours(hours = 1) {
-    const dt = Math.max(0, Number(hours) || 0);
-    const prevDay = Math.floor(this.elapsedHours / 24) + 1;
-    this.elapsedHours += dt;
-    const newDay = Math.floor(this.elapsedHours / 24) + 1;
-    if (newDay > prevDay) {
-      this.refreshDailyCommissions(newDay);
+    const dtSec = Math.max(0, Math.round((Number(hours) || 0) * GUILD_SECONDS_PER_HOUR));
+    const fromSec = this.elapsedGameSeconds;
+    const toSec = fromSec + dtSec;
+    return this._advanceGuildTimeInterval(fromSec, toSec);
+  }
+
+  _advanceGuildTimeInterval(fromSec, toSec) {
+    const startSec = Math.max(0, Math.floor(fromSec));
+    const endSec = Math.max(startSec, Math.floor(toSec));
+    const elapsedSec = endSec - startSec;
+
+    // 1. Decay active tavern feast buff deterministically by elapsed game seconds
+    if (
+      elapsedSec > 0 &&
+      this.activeTavernFeastBuff &&
+      typeof this.activeTavernFeastBuff.remainingGameSeconds === 'number'
+    ) {
+      this.activeTavernFeastBuff.remainingGameSeconds = Math.max(
+        0,
+        this.activeTavernFeastBuff.remainingGameSeconds - elapsedSec
+      );
+      if (this.activeTavernFeastBuff.remainingGameSeconds <= 0) {
+        this.activeTavernFeastBuff = null;
+      }
     }
 
+    // 2. Step crossed day boundaries in chronological order so daily commissions & season sync
+    //    match 1 x 28800s and 480 x 60s identically
+    const firstDayIdx = Math.floor(startSec / GUILD_SECONDS_PER_DAY);
+    const lastDayIdx = Math.floor(endSec / GUILD_SECONDS_PER_DAY);
+    for (let dIdx = firstDayIdx + 1; dIdx <= lastDayIdx; dIdx += 1) {
+      const midnightSec = dIdx * GUILD_SECONDS_PER_DAY;
+      const resolved = this._resolveDayAndSeasonAtSeconds(midnightSec);
+      if (resolved.season) {
+        this.setSeason(resolved.season);
+      }
+      if (resolved.day > this.currentDay) {
+        this.refreshDailyCommissions(resolved.day);
+      }
+    }
+
+    this.elapsedGameSeconds = endSec;
+    this.elapsedHours = endSec / GUILD_SECONDS_PER_HOUR;
+    const finalDayInfo = this._resolveDayAndSeasonAtSeconds(endSec);
+    if (finalDayInfo.season) {
+      this.setSeason(finalDayInfo.season);
+    }
+    if (finalDayInfo.day > this.currentDay) {
+      this.refreshDailyCommissions(finalDayInfo.day);
+    }
+
+    // 3. Complete finished expeditions in deterministic chronological order (zero duplicate payout)
     const finishedReports = [];
     const stillRunning = [];
+    const readyNow = [];
 
     for (const exp of this.activeExpeditions) {
-      if (this.elapsedHours >= exp.completeAtHour) {
-        const route = GUILD_EXPEDITION_ROUTES.find((r) => r.id === exp.routeId);
-        const rng = new GuildSeededRNG(`${this.worldSeed}-${exp.expeditionId}`);
-        const bonusMult = 1 + exp.specialtyMatches * 0.2 + (exp.mercenaryIds.length - 1) * 0.18;
-        const goldEarned = Math.round(rng.int(route.baseGoldReward[0], route.baseGoldReward[1]) * bonusMult);
-        const gpEarned = Math.round(route.baseGpReward * bonusMult);
+      if (typeof exp.completeAtGameSec !== 'number') {
+        exp.completeAtGameSec = Math.round(Number(exp.completeAtHour || 0) * GUILD_SECONDS_PER_HOUR);
+      }
+      if (typeof exp.startedAtGameSec !== 'number') {
+        exp.startedAtGameSec = Math.round(Number(exp.startedHour || 0) * GUILD_SECONDS_PER_HOUR);
+      }
+      if (typeof exp.durationGameSeconds !== 'number') {
+        exp.durationGameSeconds = Math.max(0, exp.completeAtGameSec - exp.startedAtGameSec);
+      }
+      exp.remainingGameSeconds = Math.max(0, exp.completeAtGameSec - endSec);
 
-        const lootItems = [];
-        const picksCount = Math.min(route.lootPool.length, 2 + (exp.specialtyMatches > 0 ? 1 : 0));
-        for (let i = 0; i < picksCount; i++) {
-          const item = route.lootPool[(i + rng.int(0, route.lootPool.length - 1)) % route.lootPool.length];
-          lootItems.push({ ...item });
-          // Automatically credit item collection hooks for active gathering commissions!
-          this.notifyItemCollected(item.id, item.count);
-        }
-
-        this.gp += gpEarned;
-        this.lifetimeGp += gpEarned;
-
-        const report = {
-          ...exp,
-          status: 'COMPLETED',
-          completedDay: this.currentDay,
-          goldEarned,
-          gpEarned,
-          lootItems,
-          summaryZh: `【远征凯旋手记】${exp.mercenaryNamesZh.join('、')}自「${exp.routeNameZh}」凯旋而归，奉上 ${goldEarned} 金镑、${gpEarned} 点公会功绩，以及${lootItems.map((l) => `${l.count}份${l.nameZh}`).join('、')}！`,
-        };
-        this.completedExpeditionLogs.push(report);
-        finishedReports.push(report);
-        this._emit('expedition_completed', report);
-      } else {
+      if (endSec >= exp.completeAtGameSec && !exp._rewardCommitted) {
+        readyNow.push(exp);
+      } else if (endSec < exp.completeAtGameSec) {
         stillRunning.push(exp);
       }
     }
 
+    readyNow.sort((a, b) => {
+      if (a.completeAtGameSec !== b.completeAtGameSec) {
+        return a.completeAtGameSec - b.completeAtGameSec;
+      }
+      return String(a.expeditionId).localeCompare(String(b.expeditionId));
+    });
+
+    for (const exp of readyNow) {
+      exp._rewardCommitted = true;
+      const route = GUILD_EXPEDITION_ROUTES.find((r) => r.id === exp.routeId);
+      const rng = new GuildSeededRNG(`${this.worldSeed}-${exp.expeditionId}`);
+      const bonusMult = 1 + exp.specialtyMatches * 0.2 + (exp.mercenaryIds.length - 1) * 0.18;
+      const goldEarned = Math.round(rng.int(route.baseGoldReward[0], route.baseGoldReward[1]) * bonusMult);
+      const gpEarned = Math.round(route.baseGpReward * bonusMult);
+
+      const lootItems = [];
+      const picksCount = Math.min(route.lootPool.length, 2 + (exp.specialtyMatches > 0 ? 1 : 0));
+      for (let i = 0; i < picksCount; i++) {
+        const item = route.lootPool[(i + rng.int(0, route.lootPool.length - 1)) % route.lootPool.length];
+        lootItems.push({ ...item });
+        this.notifyItemCollected(item.id, item.count);
+      }
+
+      this.gp += gpEarned;
+      this.lifetimeGp += gpEarned;
+
+      this._creditGoldAuthoritative(
+        goldEarned,
+        'quest_reward',
+        `Guild expedition completed: ${exp.expeditionId}`,
+        { commandId: `cmd_guild_exp_${exp.expeditionId}`, expeditionId: exp.expeditionId }
+      );
+      this._grantItemsAuthoritative(lootItems);
+
+      const completedDay = this._resolveDayAndSeasonAtSeconds(exp.completeAtGameSec).day;
+
+      const report = {
+        ...exp,
+        remainingGameSeconds: 0,
+        status: 'COMPLETED',
+        completedDay,
+        goldEarned,
+        gpEarned,
+        lootItems,
+        summaryZh: `【远征凯旋手记】${exp.mercenaryNamesZh.join('、')}自「${exp.routeNameZh}」凯旋而归，奉上 ${goldEarned} 金镑、${gpEarned} 点公会功绩，以及${lootItems.map((l) => `${l.count}份${l.nameZh}`).join('、')}！`,
+      };
+      delete report._rewardCommitted;
+      this.completedExpeditionLogs.push(report);
+      finishedReports.push(report);
+      this._emit('expedition_completed', report);
+    }
+
     this.activeExpeditions = stillRunning;
     return {
+      elapsedGameSeconds: this.elapsedGameSeconds,
       elapsedHours: this.elapsedHours,
       currentDay: this.currentDay,
       completedExpeditions: finishedReports,
@@ -7969,6 +8371,7 @@ export class AdventurersGuildSystem {
       schemaVersion: 'grey_star_guild_v1',
       worldSeed: this.worldSeed,
       currentDay: this.currentDay,
+      elapsedGameSeconds: this.elapsedGameSeconds,
       elapsedHours: this.elapsedHours,
       isRegistered: this.isRegistered,
       currentRank: this.currentRank,
@@ -8009,7 +8412,15 @@ export class AdventurersGuildSystem {
     }
     this.worldSeed = snapshot.worldSeed || this.worldSeed;
     this.currentDay = snapshot.currentDay ?? 1;
-    this.elapsedHours = snapshot.elapsedHours ?? 0;
+    if (typeof snapshot.elapsedGameSeconds === 'number') {
+      this.elapsedGameSeconds = Math.max(0, Math.floor(snapshot.elapsedGameSeconds));
+      this.elapsedHours = this.elapsedGameSeconds / GUILD_SECONDS_PER_HOUR;
+      this._lastSyncedTotalGameSeconds = this.elapsedGameSeconds;
+    } else {
+      this.elapsedHours = snapshot.elapsedHours ?? 0;
+      this.elapsedGameSeconds = Math.max(0, Math.round(this.elapsedHours * GUILD_SECONDS_PER_HOUR));
+      this._lastSyncedTotalGameSeconds = this.elapsedGameSeconds;
+    }
     this.isRegistered = Boolean(snapshot.isRegistered);
     this.currentRank = normalizeGuildRankCode(snapshot.currentRank || 'F');
     this.gp = snapshot.gp ?? 0;

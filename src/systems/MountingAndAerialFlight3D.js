@@ -29,6 +29,17 @@ import {
   createVoxelPBRMaterial,
   createVoxelEmissiveMaterial,
 } from '../engine/VoxelMesherAndShaders.js';
+import {
+  INTERACTION_KINDS,
+  createInteractionSocket,
+  createInteractionSocketRegistry,
+  dispatchActorActionTransition,
+  solveHeightAdaptiveContactPose,
+  checkInteractionPathClearance,
+  resolveSafeExitPoint,
+  composeRigidMat4,
+  quatFromYaw,
+} from '../physics/InteractionSocket.js';
 
 /* ============================================================================
  * 1. Core Constants, Flight Modes, Feed Items & 8-Mount Catalog
@@ -3647,8 +3658,192 @@ export function buildMount3DRig(mountId, options = {}) {
   };
   root.userData.measureSpreadWingspan = () => measureMountSpreadWingspan(root);
 
+  attachBaseMountSockets3D(root, {
+    mountId: canonicalId,
+    catalogEntry,
+    layout: L,
+    entityId: options.entityId || null,
+  });
+
   animateMount3DRig(root, 'idle', 0, 0.1, { flightMode: FLIGHT_MODES.GROUNDED });
   return root;
+}
+
+/**
+ * Attaches canonical Wave 3 / Wave 5 SaddleSocket (SaddleSeatSurface, StirrupSocketL/R,
+ * ReinGripSocket) and 4-way DismountSockets[4] (left, right, rear_left, rear_right)
+ * plus an InteractionSocketSpec onto a base MountRig3D root group.
+ */
+export function attachBaseMountSockets3D(mountRoot, options = {}) {
+  if (!mountRoot || typeof mountRoot !== 'object') return null;
+  const canonicalId = resolveCanonicalMountId(
+    options.mountId || mountRoot.userData?.mountId || 'mount_morningstar_warhorse'
+  );
+  const catalogEntry =
+    options.catalogEntry || MOUNT_CATALOG[canonicalId] || MOUNT_CATALOG.mount_morningstar_warhorse;
+  const seatOff = catalogEntry?.riderSeatOffset || {
+    x: 0,
+    y: catalogEntry?.riderPelvisClearance ?? 0.13,
+    z: -0.032,
+  };
+
+  const saddleSocket = mountRoot.saddleAnchor || new THREE.Group();
+  saddleSocket.name = 'SaddleSocket';
+  saddleSocket.userData.socketRole = 'SaddleSocket';
+  saddleSocket.userData.riderSeatOffset = seatOff;
+
+  let saddleSeatSurface = saddleSocket.getObjectByName('SaddleSeatSurface');
+  if (!saddleSeatSurface) {
+    saddleSeatSurface = new THREE.Object3D();
+    saddleSeatSurface.name = 'SaddleSeatSurface';
+    saddleSocket.add(saddleSeatSurface);
+  }
+  saddleSeatSurface.position.set(seatOff.x, seatOff.y, seatOff.z);
+
+  const layout = options.layout || mountRoot.userData?.rig?.layout || null;
+  const sb = saddleSocket.position;
+  const stirrupRelL = layout?.stirrupLPos
+    ? {
+        x: layout.stirrupLPos.x - sb.x,
+        y: layout.stirrupLPos.y - sb.y,
+        z: layout.stirrupLPos.z - sb.z,
+      }
+    : { x: -0.24, y: -0.46, z: 0.05 };
+  const stirrupRelR = layout?.stirrupRPos
+    ? {
+        x: layout.stirrupRPos.x - sb.x,
+        y: layout.stirrupRPos.y - sb.y,
+        z: layout.stirrupRPos.z - sb.z,
+      }
+    : { x: 0.24, y: -0.46, z: 0.05 };
+  const reinRel = layout?.reinsPos
+    ? {
+        x: layout.reinsPos.x - sb.x,
+        y: Math.max(seatOff.y + 0.16, layout.reinsPos.y - sb.y),
+        z: Math.max(0.20, layout.reinsPos.z - sb.z),
+      }
+    : { x: 0, y: seatOff.y + 0.24, z: 0.28 };
+
+  let stirrupSocketL = saddleSocket.getObjectByName('StirrupSocketL');
+  if (!stirrupSocketL) {
+    stirrupSocketL = new THREE.Object3D();
+    stirrupSocketL.name = 'StirrupSocketL';
+    saddleSocket.add(stirrupSocketL);
+  }
+  stirrupSocketL.position.set(stirrupRelL.x, stirrupRelL.y, stirrupRelL.z);
+
+  let stirrupSocketR = saddleSocket.getObjectByName('StirrupSocketR');
+  if (!stirrupSocketR) {
+    stirrupSocketR = new THREE.Object3D();
+    stirrupSocketR.name = 'StirrupSocketR';
+    saddleSocket.add(stirrupSocketR);
+  }
+  stirrupSocketR.position.set(stirrupRelR.x, stirrupRelR.y, stirrupRelR.z);
+
+  let reinGripSocket = saddleSocket.getObjectByName('ReinGripSocket');
+  if (!reinGripSocket) {
+    reinGripSocket = new THREE.Object3D();
+    reinGripSocket.name = 'ReinGripSocket';
+    saddleSocket.add(reinGripSocket);
+  }
+  reinGripSocket.position.set(reinRel.x, reinRel.y, reinRel.z);
+
+  const lateralClearM = catalogEntry?.canFly ? 1.12 : 0.92;
+  const rearClearM = catalogEntry?.canFly ? 1.58 : 1.36;
+  const rearLateralM = 0.28;
+  const dismountDefs = [
+    { name: 'DismountSocket_Left', side: 'left', x: -lateralClearM, y: 0, z: 0.08, yaw: 0 },
+    { name: 'DismountSocket_Right', side: 'right', x: lateralClearM, y: 0, z: 0.08, yaw: 0 },
+    { name: 'DismountSocket_RearLeft', side: 'rear_left', x: -rearLateralM, y: 0, z: -rearClearM, yaw: 0 },
+    { name: 'DismountSocket_RearRight', side: 'rear_right', x: rearLateralM, y: 0, z: -rearClearM, yaw: 0 },
+  ];
+
+  const dismountSockets = [];
+  for (let i = 0; i < dismountDefs.length; i += 1) {
+    const d = dismountDefs[i];
+    let sockObj = mountRoot.getObjectByName(d.name);
+    if (!sockObj) {
+      sockObj = new THREE.Object3D();
+      sockObj.name = d.name;
+      mountRoot.add(sockObj);
+    }
+    sockObj.position.set(d.x, d.y, d.z);
+    sockObj.rotation.set(0, d.yaw, 0);
+    sockObj.userData.dismountSide = d.side;
+    sockObj.userData.dismountIndex = i;
+    dismountSockets.push(sockObj);
+  }
+  const frozenDismountSockets = Object.freeze(dismountSockets);
+
+  const saddleRootX = sb.x + seatOff.x;
+  const saddleRootY = sb.y + seatOff.y;
+  const saddleRootZ = sb.z + seatOff.z;
+  const entityId = String(options.entityId || mountRoot.uuid || `mount_${canonicalId}`);
+
+  const interactionSocket = createInteractionSocket({
+    id: `${entityId}:SaddleSocket`,
+    entityId,
+    kind: INTERACTION_KINDS.MOUNT_SADDLE,
+    floorId: Number.isInteger(options.floorId) ? options.floorId : 0,
+    actionId: 'sit_chair_relaxed',
+    poseVariantId: 'ride_mount',
+    actorAnchor: 'pelvis',
+    approachLocal: composeRigidMat4({ x: -lateralClearM, y: 0, z: 0.08 }, quatFromYaw(0)),
+    contactLocal: composeRigidMat4({ x: saddleRootX, y: saddleRootY, z: saddleRootZ }, quatFromYaw(0)),
+    exitLocal: composeRigidMat4({ x: dismountDefs[0].x, y: 0, z: dismountDefs[0].z }, quatFromYaw(0)),
+    exitPoints: dismountDefs.map((d) => composeRigidMat4({ x: d.x, y: d.y, z: d.z }, quatFromYaw(d.yaw))),
+    handTargets: {
+      'hand.L': composeRigidMat4(
+        { x: saddleRootX - 0.09, y: sb.y + reinRel.y, z: sb.z + reinRel.z },
+        quatFromYaw(0)
+      ),
+      'hand.R': composeRigidMat4(
+        { x: saddleRootX + 0.09, y: sb.y + reinRel.y, z: sb.z + reinRel.z },
+        quatFromYaw(0)
+      ),
+    },
+    footTargets: {
+      'foot.L': composeRigidMat4(
+        { x: sb.x + stirrupRelL.x, y: sb.y + stirrupRelL.y, z: sb.z + stirrupRelL.z },
+        quatFromYaw(0)
+      ),
+      'foot.R': composeRigidMat4(
+        { x: sb.x + stirrupRelR.x, y: sb.y + stirrupRelR.y, z: sb.z + stirrupRelR.z },
+        quatFromYaw(0)
+      ),
+    },
+    approachRadius: Math.max(0.75, lateralClearM + 0.25),
+    alignDuration: 0.24,
+  });
+
+  mountRoot.saddleSocket = saddleSocket;
+  mountRoot.saddleSeatSurface = saddleSeatSurface;
+  mountRoot.stirrupSocketL = stirrupSocketL;
+  mountRoot.stirrupSocketR = stirrupSocketR;
+  mountRoot.reinGripSocket = reinGripSocket;
+  mountRoot.dismountSockets = frozenDismountSockets;
+  mountRoot.interactionSocket = interactionSocket;
+
+  mountRoot.userData.saddleSocket = saddleSocket;
+  mountRoot.userData.dismountSockets = frozenDismountSockets;
+  mountRoot.userData.interactionSocket = interactionSocket;
+  if (mountRoot.userData.rig) {
+    mountRoot.userData.rig.saddleSocket = saddleSocket;
+    mountRoot.userData.rig.saddleSeatSurface = saddleSeatSurface;
+    mountRoot.userData.rig.stirrupSocketL = stirrupSocketL;
+    mountRoot.userData.rig.stirrupSocketR = stirrupSocketR;
+    mountRoot.userData.rig.reinGripSocket = reinGripSocket;
+    mountRoot.userData.rig.dismountSockets = frozenDismountSockets;
+  }
+  return {
+    saddleSocket,
+    saddleSeatSurface,
+    stirrupSocketL,
+    stirrupSocketR,
+    reinGripSocket,
+    dismountSockets: frozenDismountSockets,
+    interactionSocket,
+  };
 }
 
 /**
@@ -5886,6 +6081,11 @@ export class MountAndFlightController3D {
     this.onCavalryChargeTriggered =
       typeof options.onCavalryChargeTriggered === 'function' ? options.onCavalryChargeTriggered : null;
 
+    this.socketRegistry = options.socketRegistry || createInteractionSocketRegistry();
+    this._activeSaddleReservation = null;
+    this._activeActorController = null;
+    this._lastSolvedContactPose = null;
+
     this._saddleWorldMatrix = new THREE.Matrix4();
     this._tmpSaddlePos = new THREE.Vector3();
     this._tmpQuat = new THREE.Quaternion();
@@ -6320,8 +6520,65 @@ export class MountAndFlightController3D {
       return { ok: false, reason: 'invalid_rider_entity' };
     }
 
-    if (this.isMounted) {
-      this.dismount('switch_mount');
+    const riderActorId = String(
+      options.actorId ||
+      riderEntity?.actorId ||
+      riderEntity?.id ||
+      riderMesh.userData?.actorId ||
+      riderMesh.uuid ||
+      'player'
+    );
+
+    // If an external pre-spawned mountGroup is targeted and already occupied by another actor, reject immediately
+    if (options.mountGroup?.interactionSocket) {
+      const preSock = options.mountGroup.interactionSocket;
+      if (preSock.occupancy === 'occupied' && preSock.occupantId && preSock.occupantId !== riderActorId) {
+        return {
+          ok: false,
+          reason: 'SOCKET_OCCUPIED',
+          errorCode: 'SOCKET_OCCUPIED',
+          mountId: targetMountId,
+        };
+      }
+    }
+    if (
+      this.isMounted &&
+      options.disallowAutoSwitch === true &&
+      this._activeSaddleReservation &&
+      this._activeSaddleReservation.actorId !== riderActorId
+    ) {
+      return {
+        ok: false,
+        reason: 'SOCKET_OCCUPIED',
+        errorCode: 'SOCKET_OCCUPIED',
+        mountId: this.activeMountId,
+      };
+    }
+
+    // Validate canonical riding action transition BEFORE mutating hierarchy if an action controller is supplied
+    const actorController =
+      options.actorController ||
+      riderEntity?.actionController ||
+      (riderEntity &&
+      (typeof riderEntity.transitionTo === 'function' ||
+        typeof riderEntity.playAction === 'function' ||
+        typeof riderEntity.setAction === 'function')
+        ? riderEntity
+        : null);
+    let actionTransitionResult = null;
+    if (actorController) {
+      const requestedActionId = String(options.actionId || 'ride_mount');
+      actionTransitionResult = dispatchActorActionTransition(actorController, requestedActionId, {
+        durationSec: 0.24,
+      });
+      if (!actionTransitionResult.ok) {
+        return {
+          ok: false,
+          reason: actionTransitionResult.errorCode || 'UNKNOWN_ACTION_ID',
+          errorCode: actionTransitionResult.errorCode || 'UNKNOWN_ACTION_ID',
+          actionTransitionResult,
+        };
+      }
     }
 
     riderMesh.updateMatrixWorld(true);
@@ -6338,6 +6595,48 @@ export class MountAndFlightController3D {
       riderMesh.getWorldPosition(startPos);
     }
 
+    // Optional approach clearance verification when mounting a world-positioned mount
+    if (options.mountPosition && typeof options.mountPosition.x === 'number') {
+      const mountTargetPos = {
+        x: Number(options.mountPosition.x),
+        y: Number(options.mountPosition.y ?? this.getGroundHeight(options.mountPosition.x, options.mountPosition.z)),
+        z: Number(options.mountPosition.z),
+      };
+      let walkableSegmentClear = true;
+      for (let s = 1; s <= 8; s += 1) {
+        const u = s / 8;
+        const sx = startPos.x + (mountTargetPos.x - startPos.x) * u;
+        const sz = startPos.z + (mountTargetPos.z - startPos.z) * u;
+        if (!this.isWalkableGround(sx, sz)) {
+          walkableSegmentClear = false;
+          break;
+        }
+      }
+      const clearance = walkableSegmentClear
+        ? checkInteractionPathClearance(
+            { x: startPos.x, y: startPos.y, z: startPos.z },
+            mountTargetPos,
+            {
+              spatialWorld: options.spatialWorld || options.spatialQuery || null,
+              obstacles: options.obstacles || null,
+            }
+          )
+        : { clear: false, reason: 'WALKABLE_GROUND_BLOCKED' };
+      if (!clearance.clear) {
+        return {
+          ok: false,
+          reason: 'CLEARANCE_BLOCKED',
+          errorCode: 'CLEARANCE_BLOCKED',
+          clearanceReason: clearance.reason,
+        };
+      }
+      startPos.set(mountTargetPos.x, mountTargetPos.y, mountTargetPos.z);
+    }
+
+    if (this.isMounted) {
+      this.dismount('switch_mount');
+    }
+
     const terrainY = this.getGroundHeight(startPos.x, startPos.z);
     const islandY = this.queryFloatingIslandFloorY(startPos.x, startPos.z, startPos.y);
     const supportY = islandY !== null && islandY > terrainY ? islandY : terrainY;
@@ -6346,10 +6645,21 @@ export class MountAndFlightController3D {
 
     const riderRig = riderMesh.userData?.rig || null;
     this._savedRiderState = {
+      actorId: riderActorId,
       parent: riderMesh.parent,
       localPos: riderMesh.position.clone(),
       localRot: riderMesh.rotation.clone(),
       localScale: riderMesh.scale.clone(),
+      hadMeshWalkCapsuleKey: Object.prototype.hasOwnProperty.call(
+        riderMesh.userData || {},
+        'walkCapsulePaused'
+      ),
+      prevMeshWalkCapsulePaused: riderMesh.userData?.walkCapsulePaused,
+      hadEntityWalkCapsuleKey:
+        Boolean(riderEntity && !riderEntity.isObject3D) &&
+        Object.prototype.hasOwnProperty.call(riderEntity, 'walkCapsulePaused'),
+      prevEntityWalkCapsulePaused:
+        riderEntity && !riderEntity.isObject3D ? riderEntity.walkCapsulePaused : undefined,
       torso: captureBoneSnapshot(riderRig?.torsoMesh || riderMesh.torsoMesh),
       head: captureBoneSnapshot(riderRig?.headPivot || riderMesh.headPivot),
       leftArm: captureBoneSnapshot(riderRig?.leftArmPivot || riderMesh.leftArmPivot),
@@ -6369,12 +6679,69 @@ export class MountAndFlightController3D {
       }
     }
 
-    const mountGroup = buildMount3DRig(targetMountId, { voxelSize: options.voxelSize ?? MOUNT_VOXEL_SIZE });
+    const mountGroup =
+      options.mountGroup && options.mountGroup.isObject3D
+        ? options.mountGroup
+        : buildMount3DRig(targetMountId, { voxelSize: options.voxelSize ?? MOUNT_VOXEL_SIZE });
+    if (!mountGroup.interactionSocket || !mountGroup.dismountSockets) {
+      attachBaseMountSockets3D(mountGroup, { mountId: targetMountId, catalogEntry: entry });
+    }
+
+    // Reserve SaddleSocket exclusively in InteractionSocketRegistry
+    if (!this.socketRegistry.getSocket(mountGroup.interactionSocket.id)) {
+      this.socketRegistry.registerSocket(mountGroup.interactionSocket);
+    }
+    const resv = this.socketRegistry.beginInteraction(
+      {
+        actorId: riderActorId,
+        targetEntityId: mountGroup.interactionSocket.entityId,
+        socketId: mountGroup.interactionSocket.id,
+        actionId: 'ride_mount',
+      },
+      {
+        entityObject3D: mountGroup,
+      }
+    );
+    if (!resv.ok) {
+      this._savedRiderState = null;
+      return {
+        ok: false,
+        reason: resv.code || 'SOCKET_OCCUPIED',
+        errorCode: resv.code || 'SOCKET_OCCUPIED',
+        mountId: targetMountId,
+      };
+    }
+    mountGroup.interactionSocket.occupancy = 'occupied';
+    mountGroup.interactionSocket.occupantId = riderActorId;
+    this._activeSaddleReservation = resv.reservation;
+    this._activeActorController = actorController;
+
+    // Pause on-foot walking capsule cleanly while mounted
+    if (!riderMesh.userData) riderMesh.userData = {};
+    riderMesh.userData.walkCapsulePaused = true;
+    if (riderEntity && typeof riderEntity === 'object' && !riderEntity.isObject3D) {
+      riderEntity.walkCapsulePaused = true;
+    }
+
     mountGroup.position.copy(startPos);
     mountGroup.rotation.set(0, startYaw, 0);
-    this.rootGroup.add(mountGroup);
+    if (mountGroup.parent !== this.rootGroup) {
+      this.rootGroup.add(mountGroup);
+    }
 
-    mountGroup.saddleAnchor.add(riderMesh);
+    const saddleSocket = mountGroup.saddleSocket || mountGroup.saddleAnchor;
+    const staticMarkerNames = new Set([
+      'SaddleSeatSurface',
+      'StirrupSocketL',
+      'StirrupSocketR',
+      'ReinGripSocket',
+    ]);
+    for (const child of [...saddleSocket.children]) {
+      if (!staticMarkerNames.has(child.name)) {
+        saddleSocket.remove(child);
+      }
+    }
+    saddleSocket.add(riderMesh);
     riderMesh.rotation.set(0, 0, 0);
 
     this.isMounted = true;
@@ -6408,7 +6775,19 @@ export class MountAndFlightController3D {
 
     this._applySeatedRiderPosture(0, 0.25);
     mountGroup.updateMatrixWorld(true);
-    this._saddleWorldMatrix.copy(mountGroup.saddleAnchor.matrixWorld);
+    this._saddleWorldMatrix.copy((mountGroup.saddleSocket || mountGroup.saddleAnchor).matrixWorld);
+
+    const heightScale = clamp(Number(riderMesh.scale?.y ?? 1.0) || 1.0, 0.88, 1.14);
+    this._lastSolvedContactPose = solveHeightAdaptiveContactPose({
+      actionId: 'ride_mount',
+      heightScale,
+      phase01: 0,
+      entityWorldMatrix: Array.from(mountGroup.matrixWorld.elements),
+      contactLocal: mountGroup.interactionSocket.contactLocal,
+      handTargetsLocal: mountGroup.interactionSocket.handTargets,
+      footTargetsLocal: mountGroup.interactionSocket.footTargets,
+      isMountSaddle: true,
+    });
 
     return {
       ok: true,
@@ -6417,6 +6796,11 @@ export class MountAndFlightController3D {
       canFly: entry.canFly,
       riderSeatOffset: entry.riderSeatOffset,
       saddleAnchor: mountGroup.saddleAnchor,
+      saddleSocket: mountGroup.saddleSocket || mountGroup.saddleAnchor,
+      dismountSockets: mountGroup.dismountSockets,
+      reservationToken: this._activeSaddleReservation?.reservationId || null,
+      contactPose: this._lastSolvedContactPose,
+      actionTransitionResult,
       mountGroup,
     };
   }
@@ -6432,7 +6816,55 @@ export class MountAndFlightController3D {
     const saved = this._savedRiderState;
     const prevMountId = this.activeMountId;
 
-    const safeGroundPos = this._resolveSafeWalkableLanding(this.position.x, this.position.z, this.yaw, this.position.y);
+    const mountGroupRef = this.activeMountGroup;
+    let safeGroundPos = null;
+    let selectedDismountSide = 'radial_fallback';
+
+    // Check floating island deck landing first when airborne near a sky island deck
+    const nearIsland =
+      !this.inIndoorDungeon && Number.isFinite(this.position.y)
+        ? this.getFloatingIslandAt(this.position.x, this.position.z, this.position.y)
+        : null;
+    if (nearIsland && Math.abs(this.position.y - nearIsland.deckY) <= 1.8) {
+      safeGroundPos = this._resolveSafeWalkableLanding(
+        this.position.x,
+        this.position.z,
+        this.yaw,
+        this.position.y
+      );
+      selectedDismountSide = 'island_deck';
+    } else if (mountGroupRef?.interactionSocket && Array.isArray(mountGroupRef.dismountSockets)) {
+      mountGroupRef.position.copy(this.position);
+      mountGroupRef.rotation.set(0, this.yaw, 0);
+      mountGroupRef.updateMatrixWorld(true);
+      const exitCheck = resolveSafeExitPoint(
+        Array.from(mountGroupRef.matrixWorld.elements),
+        mountGroupRef.interactionSocket.exitPoints,
+        {
+          isPointBlocked: (pt) => !this.isWalkableGround(pt.x, pt.z),
+          getGroundHeight: (wx, wz) => this.getGroundHeight(wx, wz),
+          capsuleRadius: 0.34,
+        }
+      );
+      if (exitCheck.ok && exitCheck.position && exitCheck.candidateIndex >= 0) {
+        safeGroundPos = new THREE.Vector3(
+          exitCheck.position.x,
+          exitCheck.position.y,
+          exitCheck.position.z
+        );
+        const sideObj = mountGroupRef.dismountSockets[exitCheck.candidateIndex];
+        selectedDismountSide = sideObj?.userData?.dismountSide || 'left';
+      }
+    }
+
+    if (!safeGroundPos) {
+      safeGroundPos = this._resolveSafeWalkableLanding(
+        this.position.x,
+        this.position.z,
+        this.yaw,
+        this.position.y
+      );
+    }
 
     if (riderMesh.parent) {
       riderMesh.parent.remove(riderMesh);
@@ -6451,7 +6883,46 @@ export class MountAndFlightController3D {
       restoreBoneSnapshot(riderRig?.rightArmPivot || riderMesh.rightArmPivot, saved.rightArm);
       restoreBoneSnapshot(riderRig?.leftLegPivot || riderMesh.leftLegPivot, saved.leftLeg);
       restoreBoneSnapshot(riderRig?.rightLegPivot || riderMesh.rightLegPivot, saved.rightLeg);
+
+      // Zero-leak walking capsule restoration
+      if (riderMesh.userData) {
+        if (saved.hadMeshWalkCapsuleKey) {
+          riderMesh.userData.walkCapsulePaused = saved.prevMeshWalkCapsulePaused;
+        } else {
+          delete riderMesh.userData.walkCapsulePaused;
+        }
+      }
+      if (riderEntity && typeof riderEntity === 'object' && !riderEntity.isObject3D) {
+        if (saved.hadEntityWalkCapsuleKey) {
+          riderEntity.walkCapsulePaused = saved.prevEntityWalkCapsulePaused;
+        } else {
+          delete riderEntity.walkCapsulePaused;
+        }
+      }
     }
+
+    // Release SaddleSocket reservation lock with zero residue
+    if (this._activeSaddleReservation) {
+      if (typeof this._activeSaddleReservation.release === 'function') {
+        this._activeSaddleReservation.release();
+      }
+      this._activeSaddleReservation = null;
+    }
+    if (mountGroupRef?.interactionSocket) {
+      mountGroupRef.interactionSocket.occupancy = 'free';
+      mountGroupRef.interactionSocket.occupantId = null;
+      mountGroupRef.interactionSocket.revision =
+        (mountGroupRef.interactionSocket.revision || 0) + 1;
+      this.socketRegistry.unregisterEntity(mountGroupRef.interactionSocket.entityId);
+    }
+
+    if (this._activeActorController) {
+      dispatchActorActionTransition(this._activeActorController, 'idle_breathing_look', {
+        durationSec: 0.18,
+      });
+      this._activeActorController = null;
+    }
+    this._lastSolvedContactPose = null;
 
     riderMesh.position.copy(safeGroundPos);
     riderMesh.rotation.set(0, this.yaw, 0);
@@ -6514,6 +6985,7 @@ export class MountAndFlightController3D {
       reason,
       previousMountId: prevMountId,
       safeGroundPosition: safeGroundPos.clone(),
+      selectedDismountSide,
     };
   }
 
@@ -6699,8 +7171,8 @@ export class MountAndFlightController3D {
       lLeg.position.x = savedLLegX - hipAbduct;
       rLeg.position.x = savedRLegX + hipAbduct;
       if (riderRig) {
-        lLeg.position.y = riderRig.baseHipY;
-        rLeg.position.y = riderRig.baseHipY;
+        lLeg.position.y = this._savedRiderState?.leftLeg?.pos?.y ?? riderRig.baseHipY;
+        rLeg.position.y = this._savedRiderState?.rightLeg?.pos?.y ?? riderRig.baseHipY;
       }
     }
 
@@ -7829,6 +8301,14 @@ export class MountAndFlightController3D {
       unlockedCount: this.unlockedMounts.size,
       selectedMountId: this.selectedMountId,
     };
+  }
+
+  hydrate(data, riderEntityToRemount = null) {
+    return this.deserialize(data, riderEntityToRemount);
+  }
+
+  restore(data, riderEntityToRemount = null) {
+    return this.deserialize(data, riderEntityToRemount);
   }
 
   solveEntourageFormation(extra = {}) {
