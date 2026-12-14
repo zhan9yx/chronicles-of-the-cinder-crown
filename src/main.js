@@ -111,6 +111,37 @@ import {
   createFeatureFlags
 } from './features/FeatureFlags.js';
 import {
+  FeatureRegistry,
+  createFeatureRegistry,
+  FeatureLoader,
+  createFeatureLoader,
+  SERIAL_ACTIVATION_STAGES,
+  SerialFeatureActivator,
+  createSerialFeatureActivator
+} from './features/index.js';
+import {
+  AudioService,
+  getSharedAudioService,
+  LegacyAudioAdapter,
+  bindLegacyAudioToService
+} from './audio/index.js';
+import {
+  AUTHORITATIVE_TRADE_REGISTRY,
+  TradeLedgerSettlementBridge,
+  generateLegacyCallZeroReport
+} from './migration/legacy/index.js';
+import {
+  FactionStandingService,
+  createFactionStandingService
+} from './factions/index.js';
+import {
+  ExpansionItemGateRegistry
+} from './rules/expansions/index.js';
+import {
+  createMultiplayerRuntime,
+  MULTIPLAYER_EXPERIMENTAL_DEFAULT_ENABLED
+} from './network/index.js';
+import {
   WorldTickScheduler,
   tickOnce
 } from './simulation/index.js';
@@ -919,6 +950,7 @@ class CinderCrownSteamApp {
     // Wave 2 I2 (WP-00-05 / WP-01-05 / WP-01-07): FeatureFlags, App ResourceScope, LazyAssetQueue & IconLoadPolicy, WorldTickScheduler
     this._initFeatureFlags();
     this._initAssetAndIconPolicies();
+    this._initWave5ReleaseIntegration();
     this.worldTickScheduler = new WorldTickScheduler({
       frameBudgetMs: 3.0,
       strictMode: false
@@ -937,7 +969,10 @@ class CinderCrownSteamApp {
       SIX_NEUTRAL_FACTION_SPECIALTIES_CATALOG || {}
     );
 
-    this.audio = new ProceduralFantasyAudio();
+    // Wave 5 I5 (WP-05-01): Single application-scoped AudioService + 6-bus SoundBusGraph
+    this.audioService = getSharedAudioService();
+    this.audio = new ProceduralFantasyAudio({ audioService: this.audioService });
+    this._legacyAudioAdapter = bindLegacyAudioToService(this.audio, this.audioService);
     this.viewportEl = document.getElementById('webgl-viewport');
     this.renderer3d = new SceneRenderer3D(this.viewportEl, { highQuality: true });
 
@@ -3516,6 +3551,242 @@ class CinderCrownSteamApp {
     return disabled;
   }
 
+  /* ==========================================================================
+   * WAVE 5 INTEGRATOR (I5): SERIAL FEATURE ACTIVATION, UNIFIED 6-BUS AUDIO,
+   * DEDUPLICATED TRADE LEDGER, FACTION STANDINGS, EXPANSION ITEM GATES &
+   * HONEST HOST-AUTHORITATIVE MULTIPLAYER RUNTIME
+   * ========================================================================== */
+
+  _initWave5ReleaseIntegration(options = {}) {
+    if (!this.featureFlags) this._initFeatureFlags();
+    if (!this.appResourceScope || this.appResourceScope.disposed) {
+      this.appResourceScope = createResourceScope({ id: 'cinder_crown_app' });
+    }
+    this.expansionItemGateRegistry = new ExpansionItemGateRegistry({
+      featureFlags: this.featureFlags
+    });
+    this.featureRegistry = options.featureRegistry instanceof FeatureRegistry
+      ? options.featureRegistry
+      : createFeatureRegistry();
+    this._wave5PreservedSlices = {};
+    this._unsubMultiplayerState = null;
+    this.multiplayerRuntime = null;
+    this._rebuildWave5SerialActivator(options);
+    return this.serialFeatureActivator;
+  }
+
+  _rebuildWave5SerialActivator(options = {}) {
+    if (!this.featureFlags) this._initFeatureFlags();
+    if (!this.featureRegistry) this.featureRegistry = createFeatureRegistry();
+    const sessionId = options.sessionId || this._activeSessionId || 'app_release_session';
+    this.featureLoader = createFeatureLoader({
+      registry: this.featureRegistry,
+      flags: this.featureFlags,
+      sessionId,
+      eventBus: this.eventBus || null,
+      resourceScope: this.appResourceScope || null,
+      createContext: (info) => this._buildWave5FeatureContext(info)
+    });
+    this.serialFeatureActivator = createSerialFeatureActivator({
+      flags: this.featureFlags,
+      registry: this.featureRegistry,
+      loader: this.featureLoader,
+      sessionId
+    });
+    if (this._wave5PreservedSlices && Object.keys(this._wave5PreservedSlices).length > 0) {
+      this.serialFeatureActivator.seedSavedSlices(this._wave5PreservedSlices);
+    }
+    return this.serialFeatureActivator;
+  }
+
+  _buildWave5FeatureContext(info = {}) {
+    const heroId = this.party?.[0]?.id || this.authoritativeCharacterRecord?.id || 'player';
+    return {
+      sessionId: info.sessionId || this._activeSessionId || 'default',
+      featureId: info.featureId || null,
+      actorId: heroId,
+      localPeerId: this._localCoopPeerId || `peer_${String(this.seed || 'hero').slice(0, 6).toLowerCase()}_01`,
+      clock: this.worldClock ? this.worldClock.asReadonly?.() || this.worldClock : null,
+      worldClock: this.worldClock || null,
+      economy: this.economyLedger || null,
+      economyLedger: this.economyLedger || null,
+      inventory: this.inventoryService || null,
+      inventoryService: this.inventoryService || null,
+      equipmentService: this.equipmentService || null,
+      production: this.productionService || null,
+      productionService: this.productionService || null,
+      transactions: this.transactionCoordinator || null,
+      transactionCoordinator: this.transactionCoordinator || null,
+      commandBus: this.commandBus || null,
+      events: info.events || this.eventBus || null,
+      eventBus: info.events || this.eventBus || null,
+      resources: info.resources || this.appResourceScope || null,
+      audio: this.audioService || getSharedAudioService(),
+      spatial: {
+        spatialWorld: this.spatialWorld || null,
+        buildingPhysics: this.buildingPhysics || this.worldDirector?.buildingPhysics || null,
+        interactionSockets: this.interactionSocketRegistry || null,
+        getTerrainHeight: (x, z) => this._getActiveWalkableY?.(x, z, 0) ?? 0
+      },
+      socketRegistry: this.interactionSocketRegistry || null,
+      parentGroup: this._v19WorldGroup || this.renderer3d?.scene || null,
+      sceneRoot: this._v19WorldGroup || this.renderer3d?.scene || null,
+      scene: this._v19WorldGroup || this.renderer3d?.scene || null,
+      getTerrainHeight: (x, z) => this._getActiveWalkableY?.(x, z, 0) ?? 0
+    };
+  }
+
+  async activateSerialFeatures(options = {}) {
+    if (!this.serialFeatureActivator || this.featureLoader?.disposed) {
+      this._rebuildWave5SerialActivator(options);
+    }
+    if (options.savedSlices && typeof options.savedSlices === 'object') {
+      this._wave5PreservedSlices = {
+        ...this._wave5PreservedSlices,
+        ...structuredClone(options.savedSlices)
+      };
+      this.serialFeatureActivator.seedSavedSlices(this._wave5PreservedSlices);
+    }
+    const result = await this.serialFeatureActivator.activateAllSerially({
+      maxStageOrder: options.maxStageOrder ?? 6,
+      includeDisabledFlags: options.includeDisabledFlags === true,
+      allowExperimentalMultiplayer: options.allowExperimentalMultiplayer === true,
+      verifyStage: options.verifyStage || null
+    });
+    this._wave5ActivationReport = result;
+    return result;
+  }
+
+  serializeWave5ExtensionSlices() {
+    const base = this._wave5PreservedSlices ? structuredClone(this._wave5PreservedSlices) : {};
+    if (this.serialFeatureActivator) {
+      Object.assign(base, this.serialFeatureActivator.collectSerializedSlices());
+    }
+    return base;
+  }
+
+  restoreWave5ExtensionSlices(slices) {
+    if (!slices || typeof slices !== 'object') return false;
+    this._wave5PreservedSlices = structuredClone(slices);
+    if (this.serialFeatureActivator) {
+      this.serialFeatureActivator.seedSavedSlices(this._wave5PreservedSlices);
+    }
+    return true;
+  }
+
+  async _disposeWave5SessionFeatures() {
+    if (this.serialFeatureActivator) {
+      try {
+        this._wave5PreservedSlices = {
+          ...this._wave5PreservedSlices,
+          ...this.serialFeatureActivator.collectSerializedSlices()
+        };
+      } catch (_e) {}
+      try {
+        await this.serialFeatureActivator.dispose();
+      } catch (_e) {}
+      this.serialFeatureActivator = null;
+      this.featureLoader = null;
+    }
+  }
+
+  _createOrResetMultiplayerRuntime(options = {}) {
+    if (this._unsubMultiplayerState) {
+      try {
+        this._unsubMultiplayerState();
+      } catch (_e) {}
+      this._unsubMultiplayerState = null;
+    }
+    if (this.multiplayerRuntime) {
+      try {
+        this.multiplayerRuntime.dispose?.();
+      } catch (_e) {}
+      this.multiplayerRuntime = null;
+    }
+
+    const hero = this.party?.[0] || null;
+    const localPeerId =
+      options.localPeerId ||
+      this._localCoopPeerId ||
+      `peer_${String(this.seed || 'hero').slice(0, 6).toLowerCase()}_01`;
+    this._localCoopPeerId = localPeerId;
+
+    const runtime = createMultiplayerRuntime({
+      localPeerId,
+      localActorId: options.localActorId || hero?.id || 'player',
+      sceneRoot: options.sceneRoot || this.remotePeerReplicator?.sceneRoot || null,
+      experimental: options.experimental ?? MULTIPLAYER_EXPERIMENTAL_DEFAULT_ENABLED,
+      roomId: options.roomId || null
+    });
+    if (this._activeWorldSession) {
+      try {
+        runtime.replicator3D.bind(this._activeWorldSession);
+      } catch (_e) {}
+    }
+
+    // Bind UI network state strictly to authoritative transport state transitions (zero fake CONNECTED).
+    this._unsubMultiplayerState = runtime.transport.onStateChange((nextState) => {
+      const verifiedPeers = (runtime.session.getPeers?.() || [])
+        .filter((p) => p && p.peerId && p.peerId !== localPeerId && p.connected !== false)
+        .map((p) => ({
+          peerId: p.peerId,
+          displayName: p.displayName || p.peerId,
+          connected: true
+        }));
+      this.applyAuthoritativeCoopNetworkState({
+        connectionState: nextState,
+        pendingHandshake:
+          nextState === 'CONNECTING' || nextState === 'HANDSHAKING' || nextState === 'SYNCING',
+        verifiedPeers: nextState === 'CONNECTED' ? verifiedPeers : [],
+        roomCode: runtime.session.roomId || this._coopRoomCode || '--',
+        errorReasonZh: nextState === 'FAILED' ? '联机通道握手失败' : null
+      });
+    });
+
+    this.multiplayerRuntime = runtime;
+    this.coopSession = runtime.session;
+    return runtime;
+  }
+
+  async _disposeMultiplayerRuntime() {
+    if (this._unsubMultiplayerState) {
+      try {
+        this._unsubMultiplayerState();
+      } catch (_e) {}
+      this._unsubMultiplayerState = null;
+    }
+    if (this.multiplayerRuntime) {
+      try {
+        await this.multiplayerRuntime.dispose();
+      } catch (_e) {}
+      this.multiplayerRuntime = null;
+    }
+    this.coopSession = null;
+  }
+
+  getWave5ReleaseSummary() {
+    const netMetrics = this.multiplayerRuntime?.getMetrics?.() || {
+      state: 'DISCONNECTED',
+      role: 'offline',
+      roomId: null,
+      connectedPeerCount: 0
+    };
+    return {
+      audioBusCount: this.audioService?.busGraph ? 6 : 0,
+      audioActiveBgmCount: this.audioService?.getActiveBgmCount?.() ?? 0,
+      tradeRegistryCatalogSize: AUTHORITATIVE_TRADE_REGISTRY?.getCatalogSnapshot?.()?.totalGoods ?? 0,
+      legacyCallZeroReport: generateLegacyCallZeroReport(),
+      factionStandingReady: Boolean(this.factionStandingService && !this.factionStandingService.disposed),
+      expansionGateSummary: this.expansionItemGateRegistry?.summarizeCatalogGates?.(
+        Object.values(ALL_ITEMS_CATALOG || {})
+      ) || null,
+      multiplayerExperimentalDefaultEnabled: MULTIPLAYER_EXPERIMENTAL_DEFAULT_ENABLED,
+      multiplayerMetrics: netMetrics,
+      serialActivationStages: SERIAL_ACTIVATION_STAGES.length,
+      serialActivationReport: this.serialFeatureActivator?.getLastReport?.() || []
+    };
+  }
+
   _initAssetAndIconPolicies(options = {}) {
     if (!this.appResourceScope || this.appResourceScope.disposed) {
       this.appResourceScope = createResourceScope({ id: 'cinder_crown_app' });
@@ -4016,6 +4287,13 @@ class CinderCrownSteamApp {
   }
 
   _disposeTier0SessionServices() {
+    if (this.factionStandingService) {
+      try {
+        this.factionStandingService.dispose?.();
+      } catch (_e) {}
+      this.factionStandingService = null;
+    }
+    this.tradeLedgerBridge = null;
     if (this.dialogueSession) {
       try {
         this.dialogueSession.dispose?.();
@@ -4179,6 +4457,26 @@ class CinderCrownSteamApp {
       sampleTerrainHeightFn: (x, z) => this._getActiveWalkableY?.(x, z, 0) ?? 0
     });
 
+    // Wave 5 I5 (WP-05-01 / WP-05-02): Unified FactionStandingService & deduplicated TradeLedgerSettlementBridge
+    this.factionStandingService = createFactionStandingService({
+      sessionId,
+      commandBus: this.commandBus,
+      eventBus: this.eventBus
+    });
+    this.tradeLedgerBridge = new TradeLedgerSettlementBridge({
+      economyLedger: this.economyLedger,
+      inventoryService: this.inventoryService,
+      transactionCoordinator: this.transactionCoordinator,
+      actorId: heroId
+    });
+    this.tradeSystem?.bindDomainServices?.({
+      economyLedger: this.economyLedger,
+      inventoryService: this.inventoryService,
+      transactionCoordinator: this.transactionCoordinator,
+      settlementBridge: this.tradeLedgerBridge,
+      actorId: heroId
+    });
+
     if (session && typeof session === 'object') {
       session.services = this.getTier0Services();
     }
@@ -4243,6 +4541,11 @@ class CinderCrownSteamApp {
       equipmentService: this.equipmentService || null,
       productionService: this.productionService || null,
       transactionCoordinator: this.transactionCoordinator || null,
+      factionStandingService: this.factionStandingService || null,
+      tradeLedgerBridge: this.tradeLedgerBridge || null,
+      audioService: this.audioService || null,
+      expansionItemGateRegistry: this.expansionItemGateRegistry || null,
+      serialFeatureActivator: this.serialFeatureActivator || null,
       worldTickScheduler: this.worldTickScheduler || null
     };
   }
@@ -4458,7 +4761,12 @@ class CinderCrownSteamApp {
           inventoryService: this.inventoryService?.serialize?.() || null,
           equipmentService: this.equipmentService?.serialize?.() || null,
           productionService: this.productionService?.serialize?.() || null,
-          questService: questSnap
+          questService: questSnap,
+          factionStanding: this.factionStandingService?.serialize?.() || null
+        },
+        wave5Extensions: {
+          featureSlices: this.serializeWave5ExtensionSlices(),
+          activationReport: this.serialFeatureActivator?.getLastReport?.() || []
         }
       }
     };
@@ -4726,8 +5034,15 @@ class CinderCrownSteamApp {
         if (t0.equipmentService) this.equipmentService?.restore?.(t0.equipmentService);
         if (t0.productionService) this.productionService?.restore?.(t0.productionService);
         if (t0.questService) this.questService?.restore?.(t0.questService);
+        if (t0.factionStanding) this.factionStandingService?.restore?.(t0.factionStanding);
       } catch (_e) {}
     }
+    if (pendingData.extensions?.wave5Extensions?.featureSlices) {
+      try {
+        this.restoreWave5ExtensionSlices(pendingData.extensions.wave5Extensions.featureSlices);
+      } catch (_e) {}
+    }
+    this._rebuildWave5SerialActivator({ sessionId: session.id });
     if (charRec && this.party?.[0]) {
       if (Array.isArray(charRec.inventory)) {
         this.inventory = structuredClone(charRec.inventory);
@@ -4753,6 +5068,8 @@ class CinderCrownSteamApp {
     } else if (session && session.state !== 'DISPOSED') {
       report = await teardownWorldSession(session);
     }
+    await this._disposeWave5SessionFeatures();
+    await this._disposeMultiplayerRuntime();
     this._disposeTier0SessionServices();
     if (this._activeWorldSession === session) {
       this._activeWorldSession = null;
@@ -4950,8 +5267,12 @@ class CinderCrownSteamApp {
     } else if (this.sessionCoordinator) {
       const coordRes = await this.sessionCoordinator.returnToTitle(options);
       teardownReport = coordRes?.teardownReport || null;
+      await this._disposeWave5SessionFeatures();
+      await this._disposeMultiplayerRuntime();
       this._disposeTier0SessionServices();
     } else {
+      await this._disposeWave5SessionFeatures();
+      await this._disposeMultiplayerRuntime();
       this._disposeTier0SessionServices();
     }
 
@@ -5070,7 +5391,11 @@ class CinderCrownSteamApp {
       atlasLoader: SHARED_ATLAS_MANIFEST_LOADER
     });
     this._disposeUnifiedSpatialPhysicsChain?.('APP_DISPOSE');
+    void this._disposeWave5SessionFeatures();
+    void this._disposeMultiplayerRuntime();
     this._disposeTier0SessionServices();
+    this._legacyAudioAdapter?.dispose?.();
+    this._legacyAudioAdapter = null;
     this.sessionCoordinator?.dispose?.();
     this.gameLifecycle?.dispose?.();
     if (this.worldClock && !this.worldClock.disposed && this._ownsWorldClock !== false) {
@@ -10137,9 +10462,11 @@ class CinderCrownSteamApp {
               inventoryService: this.inventoryService?.serialize?.() || null,
               equipmentService: this.equipmentService?.serialize?.() || null,
               productionService: this.productionService?.serialize?.() || null,
-              questService: this.questService?.serialize?.() || null
+              questService: this.questService?.serialize?.() || null,
+              factionStanding: this.factionStandingService?.serialize?.() || null
             }
           : undefined,
+      wave5ExtensionSlices: this.serializeWave5ExtensionSlices(),
       v19AppearanceSpec: this.party[0]?.v19AppearanceSpec || null,
       v19WardrobeState: this.wardrobeSystem?.serializeWardrobeState?.() || null,
       v19MaritimeState: this.maritimeDirector?.serializeState?.() || null,
@@ -10510,9 +10837,15 @@ class CinderCrownSteamApp {
         if (data.tier0Services.equipmentService) this.equipmentService?.restore?.(data.tier0Services.equipmentService);
         if (data.tier0Services.productionService) this.productionService?.restore?.(data.tier0Services.productionService);
         if (data.tier0Services.questService) this.questService?.restore?.(data.tier0Services.questService);
+        if (data.tier0Services.factionStanding) this.factionStandingService?.restore?.(data.tier0Services.factionStanding);
       } catch (_e) {}
     } else if (this.economyLedger && !this.economyLedger.disposed && this.party?.[0]?.id) {
       this.economyLedger.initializeAccount(this.party[0].id, { goldGp: this.gold, overwrite: true });
+    }
+    if (data.wave5ExtensionSlices && typeof data.wave5ExtensionSlices === 'object') {
+      try {
+        this.restoreWave5ExtensionSlices(data.wave5ExtensionSlices);
+      } catch (_e) {}
     }
 
     if (Array.isArray(restoreBundle.inventory)) this.inventory = restoreBundle.inventory;
@@ -24576,19 +24909,17 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
         materials: this.sharedPropMats
       });
 
-    // 8. 12-Instrument WebAudio Physical Synth & 36-Song Bardic Performance Director
+    // 8. 12-Instrument WebAudio Physical Synth & 36-Song Bardic Performance Director (Wave 5 I5: unified AudioService instrument bus)
     this.bardicDirector =
       this.worldDirector?.bardicPerformanceDirector ||
       new BardicPerformanceDirector3D({
-        audioContext: this.audio?.ctx || null,
+        audioService: this.audioService || getSharedAudioService(),
+        audioContext: this.audioService?.audioContext || this.audio?.ctx || null,
         hiddenAffinityEngine: this.hiddenAffinityEngine,
         sceneRoot: this._v19WorldGroup,
         initialOwnedInstruments: ['oak_lute', 'silver_flute', 'celtic_harp', 'travel_harmonica'],
         onBroadcastEnsemblePacket: (pkt) => this._broadcastV19BardEnsembleNote(pkt)
       });
-    if (this.audio?.ctx && this.bardicDirector && !this.bardicDirector.audioContext) {
-      this.bardicDirector.audioContext = this.audio.ctx;
-    }
     this.bardicDirector.equipInstrument('player', 'oak_lute');
     this._lastPlayedBardicSongSummary = null;
 
@@ -24597,27 +24928,17 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
       maxDynamicLights: 4
     });
 
-    // 10. Multiplayer Co-op Authoritative Session & Remote Micro-Voxel Avatar Replicator
+    // 10. Wave 5 I5 (WP-05-08): Honest Host-Authoritative Multiplayer Runtime (starts strictly DISCONNECTED with 0 peers)
     this._localCoopPeerId = `peer_${String(this.seed || 'hero').slice(0, 6).toLowerCase()}_01`;
     this.remotePeerReplicator = new RemotePeerAvatarReplicator3D({
       localPeerId: this._localCoopPeerId,
       sceneRoot: new THREE.Group()
     });
     this._v19WorldGroup.add(this.remotePeerReplicator.sceneRoot);
-    this.coopSession = createCoopMultiplayerSession({
-      roomId: 'CIND01',
+    this._createOrResetMultiplayerRuntime({
       localPeerId: this._localCoopPeerId,
-      transportMode: 'broadcast_local'
-    });
-    this.coopSession.attachAvatarReplicator3D?.(this.remotePeerReplicator);
-    this.coopSession.onCommit?.((envelope) => {
-      if (
-        envelope?.commandType === NETCODE_COMMAND_TYPES?.BARD_ENSEMBLE_NOTE &&
-        envelope.peerId &&
-        envelope.peerId !== this._localCoopPeerId
-      ) {
-        this.bardicDirector?.receiveRemoteEnsemblePacket?.(envelope.payload || envelope);
-      }
+      sceneRoot: this.remotePeerReplicator.sceneRoot,
+      experimental: MULTIPLAYER_EXPERIMENTAL_DEFAULT_ENABLED
     });
 
     // Stock starter diegetic tools (iron pickaxe, gauze net, glass dew vial, pet jerky)
@@ -27281,56 +27602,50 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
     );
   }
 
-  _recreateV19CoopSession(roomCode, transportMode = 'broadcast_local', asHost = true) {
-    try {
-      this.coopSession?.stopSession?.();
-    } catch (_e) {}
+  _recreateV19CoopSession(roomCode, transportMode = 'broadcast_local', asHost = true, relayEndpointUrl = null) {
     this._coopRoomCode = String(roomCode || 'CIND01').trim();
-    // Honest state machine: enter SIGNALING/CONNECTING first; NEVER fabricate connected=true or 4 fake peers!
-    this.applyAuthoritativeCoopNetworkState({
-      connectionState: 'SIGNALING',
-      pendingHandshake: true,
-      verifiedPeers: [],
-      roomCode: this._coopRoomCode,
-      errorReasonZh: null
-    });
-    this.coopSession = createCoopMultiplayerSession({
-      roomId: this._coopRoomCode,
+    const runtime = this._createOrResetMultiplayerRuntime({
       localPeerId: this._localCoopPeerId,
-      transportMode,
-      isHost: asHost
+      sceneRoot: this.remotePeerReplicator?.sceneRoot || null,
+      roomId: this._coopRoomCode,
+      experimental: this.featureFlags?.isEnabled?.('multiplayer') ?? MULTIPLAYER_EXPERIMENTAL_DEFAULT_ENABLED
     });
-    this.coopSession.attachAvatarReplicator3D?.(this.remotePeerReplicator);
-    const startResult = this.coopSession.startSession?.();
-    if (startResult && typeof startResult.then === 'function') {
-      startResult
-        .then(() => {
-          const verified = extractVerifiedPeers({
-            peers: Object.values(this.coopSession?.worldState?.peers || {}).filter(
-              (p) => p && p.peerId && p.peerId !== this._localCoopPeerId
-            )
-          });
-          this.applyAuthoritativeCoopNetworkState({
-            connectionState: verified.length > 0 ? 'CONNECTED' : 'HANDSHAKING',
-            pendingHandshake: verified.length === 0,
-            verifiedPeers: verified,
-            roomCode: this._coopRoomCode,
-            errorReasonZh: null
-          });
-          if (verified.length > 0) {
-            this._broadcastLocalV19AppearanceAndFashion();
-          }
-        })
-        .catch((err) => {
-          this.applyAuthoritativeCoopNetworkState({
-            connectionState: 'FAILED',
-            pendingHandshake: false,
-            verifiedPeers: [],
-            roomCode: this._coopRoomCode,
-            errorReasonZh: err?.message || '联机通道握手失败'
-          });
-        });
+    // Honest state machine: remain DISCONNECTED unless an explicit ws:///wss:// endpoint handshake runs.
+    if (!relayEndpointUrl || typeof relayEndpointUrl !== 'string') {
+      this.applyAuthoritativeCoopNetworkState({
+        connectionState: 'DISCONNECTED',
+        pendingHandshake: false,
+        verifiedPeers: [],
+        roomCode: this._coopRoomCode,
+        errorReasonZh: '尚未配置联机中继地址，保持离线状态'
+      });
+      return runtime;
     }
+
+    const hero = this.party?.[0] || null;
+    runtime.transport
+      .connect(relayEndpointUrl)
+      .then(() =>
+        runtime.session.joinRoom(this._coopRoomCode, {
+          role: asHost ? 'host' : 'client',
+          displayName: hero?.name || 'Adventurer'
+        })
+      )
+      .then(() => {
+        if (runtime.state === 'CONNECTED') {
+          this._broadcastLocalV19AppearanceAndFashion();
+        }
+      })
+      .catch((err) => {
+        this.applyAuthoritativeCoopNetworkState({
+          connectionState: 'FAILED',
+          pendingHandshake: false,
+          verifiedPeers: [],
+          roomCode: this._coopRoomCode,
+          errorReasonZh: err?.message || '联机通道握手失败'
+        });
+      });
+    return runtime;
   }
 
   _broadcastV19BardEnsembleNote(pkt = {}) {

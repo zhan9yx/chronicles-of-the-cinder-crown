@@ -25,3 +25,9 @@ export {
   FeatureLoader,
   createFeatureLoader,
 } from './FeatureLoader.js';
+
+export {
+  SERIAL_ACTIVATION_STAGES,
+  SerialFeatureActivator,
+  createSerialFeatureActivator,
+} from './SerialFeatureActivator.js';

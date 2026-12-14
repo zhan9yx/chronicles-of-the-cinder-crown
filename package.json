@@ -23,6 +23,8 @@
     "eng:ownership": "node scripts/engineering/check-ownership.mjs --check-matrix",
     "eng:packs": "node scripts/engineering/validate-asset-packs.mjs",
     "eng:wave0": "node scripts/engineering/run-wave.mjs 0 --strict --with-gates",
+    "eng:release-qa": "node scripts/release/run-release-qa.mjs",
+    "net:four-client": "node scripts/network/four-client.mjs --clients 4 --latency-ms 100 --loss 0.02",
     "perf:bench-world": "node scripts/perf/baseline-world-bench.mjs"
   },
   "dependencies": {

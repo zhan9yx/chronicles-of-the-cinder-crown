@@ -55,7 +55,7 @@ function makeCoreFeatureLoader(id) {
   });
 }
 
-function makeDefinition(id, dependencies, load) {
+function makeDefinition(id, dependencies, load, extra = {}) {
   const flagDef = DEFAULT_FEATURE_FLAGS[id];
   return Object.freeze({
     id,
@@ -64,6 +64,7 @@ function makeDefinition(id, dependencies, load) {
     enabledByDefault: flagDef.enabledByDefault,
     saveSliceKey: flagDef.saveSliceKey,
     load,
+    ...(typeof extra.createInstance === 'function' ? { createInstance: extra.createInstance } : {}),
   });
 }
 
@@ -148,8 +149,41 @@ export const DEFAULT_FEATURE_DEFINITIONS = Object.freeze({
     ['coreEconomy'],
     () => import('../systems/RegionalTradeAndCaravans.js')
   ),
+  'life-gameplay-loop': makeDefinition(
+    'life-gameplay-loop',
+    ['coreTime', 'coreWorld', 'coreEconomy', 'coreInventory', 'coreQuests'],
+    () => import('../extensions/life/index.js'),
+    {
+      createInstance: (mod, ctx) =>
+        typeof mod?.createLifeGameplayFeature === 'function'
+          ? mod.createLifeGameplayFeature(ctx)
+          : new mod.LifeGameplayFeature(ctx),
+    }
+  ),
+  'crafting-mining-alchemy': makeDefinition(
+    'crafting-mining-alchemy',
+    ['coreTime', 'coreWorld', 'coreInventory', 'coreEconomy'],
+    () => import('../extensions/crafting/index.js'),
+    {
+      createInstance: (mod, ctx) =>
+        typeof mod?.createFeature === 'function'
+          ? mod.createFeature(ctx)
+          : new mod.CraftingAndMiningFeature(ctx),
+    }
+  ),
 
   // Tier 2: Gated / high-coupling extensions (dynamic import only)
+  'exploration-domains': makeDefinition(
+    'exploration-domains',
+    ['coreWorld', 'coreMovement', 'coreCombat'],
+    () => import('../extensions/exploration/index.js'),
+    {
+      createInstance: (mod, ctx) =>
+        typeof mod?.createExplorationDomainsFeature === 'function'
+          ? mod.createExplorationDomainsFeature(ctx)
+          : new mod.ExplorationDomainsFeature(ctx),
+    }
+  ),
   maritime: makeDefinition(
     'maritime',
     ['coreMovement', 'coreInventory'],
@@ -163,7 +197,13 @@ export const DEFAULT_FEATURE_DEFINITIONS = Object.freeze({
   shopkeeping: makeDefinition(
     'shopkeeping',
     ['coreEconomy', 'coreInventory'],
-    () => import('../systems/LeasablePremisesAndShopkeeping3D.js')
+    () => import('../extensions/commerce/index.js'),
+    {
+      createInstance: (mod, ctx) =>
+        typeof mod?.createCommerceAndPremisesFeature === 'function'
+          ? mod.createCommerceAndPremisesFeature(ctx)
+          : new mod.CommerceAndPremisesFeature(ctx),
+    }
   ),
   auction: makeDefinition(
     'auction',
@@ -172,8 +212,14 @@ export const DEFAULT_FEATURE_DEFINITIONS = Object.freeze({
   ),
   companions: makeDefinition(
     'companions',
-    ['coreMovement'],
-    () => import('../systems/PetCompanionsAndBonding3D.js')
+    ['coreMovement', 'coreDialogue', 'coreInventory', 'coreAudio'],
+    () => import('../extensions/companions/index.js'),
+    {
+      createInstance: (mod, ctx) =>
+        typeof mod?.createFeature === 'function'
+          ? mod.createFeature(ctx)
+          : new mod.CompanionsAndAffinityFeature(ctx),
+    }
   ),
   instruments: makeDefinition(
     'instruments',
@@ -193,7 +239,37 @@ export const DEFAULT_FEATURE_DEFINITIONS = Object.freeze({
   multiplayer: makeDefinition(
     'multiplayer',
     ['coreLifecycle', 'coreSave'],
-    () => import('../platform/MultiplayerNetcodeAndSync.js')
+    () => import('../network/index.js'),
+    {
+      createInstance: (mod, ctx) => {
+        const runtime = mod.createMultiplayerRuntime({
+          localPeerId: ctx?.localPeerId || `peer_${ctx?.sessionId || 'local'}`,
+          localActorId: ctx?.actorId || 'player',
+          sceneRoot: ctx?.sceneRoot || null,
+          experimental: mod.MULTIPLAYER_EXPERIMENTAL_DEFAULT_ENABLED,
+        });
+        return {
+          id: 'multiplayer',
+          tier: 2,
+          dependencies: ['coreLifecycle', 'coreSave'],
+          runtime,
+          async initialize() {},
+          async activate() {},
+          suspend() {},
+          serialize() {
+            return {
+              state: runtime.state,
+              role: runtime.role,
+              experimentalDefaultEnabled: mod.MULTIPLAYER_EXPERIMENTAL_DEFAULT_ENABLED,
+            };
+          },
+          async restore() {},
+          async dispose() {
+            await runtime.dispose?.();
+          },
+        };
+      },
+    }
   ),
 });
 

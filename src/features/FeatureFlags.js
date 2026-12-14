@@ -207,8 +207,30 @@ export const DEFAULT_FEATURE_FLAGS = Object.freeze({
     saveSliceKey: 'economy',
     description: 'Inter-settlement caravan trade routes and prices',
   }),
+  'life-gameplay-loop': freezeFlagDef({
+    id: 'life-gameplay-loop',
+    tier: 1,
+    enabledByDefault: true,
+    saveSliceKey: 'lifeGameplay',
+    description: 'Unified Tier-1 farming, livestock, fishing, cooking, dining, and guild loop',
+  }),
+  'crafting-mining-alchemy': freezeFlagDef({
+    id: 'crafting-mining-alchemy',
+    tier: 1,
+    enabledByDefault: true,
+    saveSliceKey: 'craftingMiningAlchemy',
+    description: 'Unified Tier-1 mining, metallurgy smelting, anvil forging, and alchemy loop',
+  }),
 
   // Tier 2: High-coupling / gated extensions (disabled by default until verified)
+  'exploration-domains': freezeFlagDef({
+    id: 'exploration-domains',
+    tier: 2,
+    enabledByDefault: false,
+    saveSliceKey: 'explorationDomains',
+    description: 'Unified pelagic eight-islands, floating archipelago, and subterranean domain coordinator',
+    gateCondition: 'Eight-island explicit IDs, subterranean fog isolation, and in-place save restore verified',
+  }),
   maritime: freezeFlagDef({
     id: 'maritime',
     tier: 2,
