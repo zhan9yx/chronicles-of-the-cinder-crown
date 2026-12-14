@@ -1,0 +1,355 @@
+/**
+ * @file src/content/packs/relics_artifacts/music_arts_and_collectibles/index.js
+ * Wave 8 Track C Round C11 — Subagent 4/10 (`pack_c11_music_arts_and_collectibles`):
+ * 36 Slow-Life Cultural Musical Instruments (12), Fine Curios & Specimens (12),
+ * and Tea Ceremony, Coffee Brewing & Tabletop Board-Game Collectibles (12).
+ *
+ * Strict isolation & hygiene:
+ * - Only 4-level relative imports to PolymorphicBaseClasses.js and validators.js + ./local.js
+ * - Zero Unicode emoji, zero middle-dots, zero Mithril, zero external IP names
+ * - Zero smooth geometry primitives (`usesSmoothPrimitives === false`)
+ * - Zero top-level Three.js instantiations
+ */
+
+import {
+  ASSET_BUDGETS,
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { IsekaiRelicAndGuildArtifactBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import {
+  COLLECTIBLE_SHARED_MATERIAL_KEYS,
+  buildCollectibleVisualHandle,
+  makeCollectibleEnvelopeBounds,
+} from './collectibleVoxelMesher.js';
+import { CURIOS_AND_ART_SPECS } from './curiosAndArtSpecs.js';
+import { INSTRUMENT_COLLECTIBLE_SPECS } from './instrumentsSpecs.js';
+import { TEA_AND_BOARDGAME_SPECS } from './teaAndBoardgameSpecs.js';
+
+export {
+  INSTRUMENT_COLLECTIBLE_SPECS,
+  CURIOS_AND_ART_SPECS,
+  TEA_AND_BOARDGAME_SPECS,
+  COLLECTIBLE_SHARED_MATERIAL_KEYS,
+};
+
+export const PACK_ID = 'pack_c11_music_arts_and_collectibles';
+
+export const NINE_CANONICAL_POLITY_IDS = Object.freeze([
+  'kingdom_morningstar',
+  'commonwealth_copperanvil',
+  'concord_emerald_bough',
+  'marches_ironthorn',
+  'neutral_steppe_nomad_khanate',
+  'kingdom_greyharbor_south',
+  'neutral_astral_monastic_order',
+  'neutral_mistfen_apothecary_coven',
+  'neutral_clockwork_relic_expedition',
+]);
+
+const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
+const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
+
+function round4(n) {
+  const r = Math.round(n * 10000) / 10000;
+  return r === 0 ? 0 : r;
+}
+
+function makeSocketTransform(socketId, x, y, z, yawRad = 0) {
+  const halfYaw = yawRad * 0.5;
+  return Object.freeze({
+    socketId,
+    parentBoneId: 'root',
+    position: Object.freeze({ x: round4(x), y: round4(y), z: round4(z) }),
+    rotation:
+      Math.abs(yawRad) < 1e-6
+        ? IDENTITY_QUAT
+        : Object.freeze({
+            x: 0,
+            y: round4(Math.sin(halfYaw)),
+            z: 0,
+            w: round4(Math.cos(halfYaw)),
+          }),
+    scale: UNIT_SCALE,
+    inheritScale: false,
+  });
+}
+
+function makeCollectibleSockets(spec, bounds) {
+  const frontZ = bounds.max.z;
+  const centerY = round4(bounds.max.y * 0.5);
+  const isInstrument = Boolean(spec.instrumentPlayMeta);
+
+  return Object.freeze([
+    Object.freeze({
+      id: `${spec.id}_sock_pedestal`,
+      socketRole: 'relic_appraisal_pedestal',
+      entityId: spec.id,
+      floorId: 0,
+      actionId: 'appraise_collectible_masterwork',
+      approachLocal: makeSocketTransform('pedestal_approach', 0, 0, frontZ + 0.65, Math.PI),
+      contactLocal: makeSocketTransform('relic_appraisal_pedestal', 0, centerY, frontZ + 0.05, Math.PI),
+      exitLocal: makeSocketTransform('pedestal_exit', 0, 0, frontZ + 0.85, 0),
+      actorAnchor: 'root',
+      approachRadius: 0.9,
+      facingTolerance: 0.5,
+      alignDuration: 0.2,
+      occupancy: 'free',
+      occupantId: null,
+      revision: 1,
+    }),
+    Object.freeze({
+      id: `${spec.id}_sock_interact`,
+      socketRole: isInstrument ? 'instrument_grip_perform' : 'relic_inspect_or_equip',
+      entityId: spec.id,
+      floorId: 0,
+      actionId: isInstrument ? 'perform_cultural_instrument' : 'inspect_collectible_curio',
+      approachLocal: makeSocketTransform('interact_approach', 0, 0, frontZ + 0.55, Math.PI),
+      contactLocal: makeSocketTransform(
+        isInstrument ? 'instrument_grip_perform' : 'relic_inspect_or_equip',
+        0,
+        centerY,
+        0,
+        0
+      ),
+      exitLocal: makeSocketTransform('interact_exit', 0.35, 0, frontZ + 0.65, 0),
+      actorAnchor: isInstrument ? spec.instrumentPlayMeta.gripSocket : 'hand.R',
+      approachRadius: 0.85,
+      facingTolerance: 0.6,
+      alignDuration: 0.18,
+      occupancy: 'free',
+      occupantId: null,
+      revision: 1,
+    }),
+  ]);
+}
+
+function freezeInstrumentPlayMeta(raw) {
+  if (!raw) return undefined;
+  return Object.freeze({
+    gripSocket: raw.gripSocket,
+    offhandSocket: raw.offhandSocket,
+    performancePosture: raw.performancePosture,
+    acousticTimbre: raw.acousticTimbre,
+    tempoRangeBpm: Object.freeze([raw.tempoRangeBpm[0], raw.tempoRangeBpm[1]]),
+    audibleRadiusM: raw.audibleRadiusM,
+  });
+}
+
+function createCollectibleEntry(spec) {
+  const i18nKey = `pack.c11.relics_artifacts.${spec.id}.name`;
+  const i18nLoreKey = `pack.c11.relics_artifacts.${spec.id}.lore`;
+  const bounds = makeCollectibleEnvelopeBounds(spec.gridDims, spec.voxelSizeMeters);
+  const cap = ASSET_BUDGETS[spec.category];
+
+  const colliders = Object.freeze([
+    Object.freeze({
+      id: `col_${spec.id}`,
+      kind: 'aabb',
+      layerMask: 1,
+      isTrigger: false,
+      ownerId: spec.id,
+      floorId: 0,
+      revision: 1,
+      tag: `${spec.collectibleGroup}_hitbox`,
+      bounds: Object.freeze({
+        min: Object.freeze({ ...bounds.min }),
+        max: Object.freeze({ ...bounds.max }),
+      }),
+    }),
+  ]);
+
+  const interactionSockets = makeCollectibleSockets(spec, bounds);
+
+  const iconRecipe = Object.freeze({
+    recipeId: `icon_${spec.id}`,
+    assetId: spec.id,
+    track: 'atlas',
+    projection: 'orthographic',
+    geometryId: `geo_${spec.id}`,
+    azimuthDeg: 36,
+    elevationDeg: 28,
+    bakeResolutionPx: 256,
+    outputSizePx: 128,
+    cameraFramingRatio: 0.85,
+    safePaddingRatio: 0.08,
+    tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
+  });
+
+  const budget = Object.freeze({
+    category: spec.category,
+    geometryMode: 'greedy_micro_voxel',
+    maxPrimitives: cap.maxPrimitives,
+    declaredPrimitives: spec.declaredPrimitives,
+    maxVertices: cap.maxVertices,
+    declaredVertices: spec.declaredVertices,
+    maxDrawCalls: cap.maxDrawCalls,
+    declaredDrawCalls: COLLECTIBLE_SHARED_MATERIAL_KEYS.length,
+    sharedMaterialKeys: COLLECTIBLE_SHARED_MATERIAL_KEYS,
+    instanced: false,
+    voxelSizeMeters: spec.voxelSizeMeters,
+    usesSmoothPrimitives: false,
+    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
+  });
+
+  const discoveryMeta = Object.freeze({
+    schemaVersion: 1,
+    rarityTier: spec.rarityTier,
+    provenanceEligible: true,
+    rewardCategory: 'life_masterwork',
+    familyId: spec.familyId,
+    variantId: spec.variantId,
+    appearanceSignature: `sig_${spec.id}_v1`,
+    biomeTags: Object.freeze([...spec.biomeTags]),
+    climateTags: Object.freeze(['temperate']),
+    cultureTags: Object.freeze([...spec.cultureTags]),
+    sourceEventTags: Object.freeze([...spec.sourceEventTags]),
+    blueprintEligible: true,
+    companionEligible: false,
+    i18nKey,
+    i18nLoreKey,
+  });
+
+  const instrumentPlayMeta = freezeInstrumentPlayMeta(spec.instrumentPlayMeta);
+  const rankByRarity = spec.rarityTier >= 4 ? 'A' : spec.rarityTier === 3 ? 'B' : spec.rarityTier === 2 ? 'C' : 'D';
+  const buyPriceGp = spec.rarityTier * 220;
+  const sellPriceGp = Math.round(buyPriceGp * 0.65);
+
+  function createInstance() {
+    const inst = new IsekaiRelicAndGuildArtifactBase({
+      id: spec.id,
+      name: spec.name,
+      nameEn: spec.nameEn,
+      lore: spec.lore,
+      icon: iconRecipe.recipeId,
+      tags: [...spec.tags],
+      artifactCategory: 'otherworld_hero_keepsake',
+      requiredGuildPlateRank: rankByRarity,
+      appraisalDifficultyDc: 10 + spec.rarityTier * 2,
+      requiresTrueSightEye: false,
+      unidentifiedMask: {
+        maskedNameZh: spec.name,
+        maskedLoreZh: spec.lore,
+        apparentRarity: 'uncommon',
+        disguisedStats: {
+          buyPriceGp,
+          sellPriceGp,
+        },
+        suspiciousAuraHintZh: '工坊细作珍藏器物，做工考究成色温润',
+      },
+      revealedTrueState: {
+        trueNameZh: spec.name,
+        trueLoreZh: spec.lore,
+        alignmentAspect: 'blessed',
+        trueRarity: spec.rarityTier >= 4 ? 'legendary' : spec.rarityTier === 3 ? 'epic' : 'rare',
+        trueStats: {
+          collectibleGroup: spec.collectibleGroup,
+          polityId: spec.cultureTags[0],
+          buyPriceGp,
+          sellPriceGp,
+        },
+      },
+    });
+    inst.discoveryMeta = discoveryMeta;
+    if (instrumentPlayMeta) inst.instrumentPlayMeta = instrumentPlayMeta;
+    return inst;
+  }
+
+  function buildVisual(ctx = {}) {
+    return buildCollectibleVisualHandle(spec, ctx);
+  }
+
+  return Object.freeze({
+    id: spec.id,
+    i18nKey,
+    i18nLoreKey,
+    name: spec.name,
+    nameEn: spec.nameEn,
+    lore: spec.lore,
+    category: spec.category,
+    domain: 'relics_artifacts',
+    baseClass: 'IsekaiRelicAndGuildArtifactBase',
+    collectibleGroup: spec.collectibleGroup,
+    tags: Object.freeze([...spec.tags]),
+    units: CANONICAL_UNITS.length,
+    upAxis: CANONICAL_COORDINATES.up,
+    forwardAxis: CANONICAL_COORDINATES.characterForward,
+    pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+    pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+    bounds,
+    colliders,
+    interactionSockets,
+    budget,
+    iconRecipe,
+    discoveryMeta,
+    ...(instrumentPlayMeta ? { instrumentPlayMeta } : {}),
+    createInstance,
+    buildVisual,
+  });
+}
+
+export const INSTRUMENT_ENTRIES = Object.freeze(
+  INSTRUMENT_COLLECTIBLE_SPECS.map(createCollectibleEntry)
+);
+export const CURIOS_AND_ART_ENTRIES = Object.freeze(
+  CURIOS_AND_ART_SPECS.map(createCollectibleEntry)
+);
+export const TEA_AND_BOARDGAME_ENTRIES = Object.freeze(
+  TEA_AND_BOARDGAME_SPECS.map(createCollectibleEntry)
+);
+
+const ALL_ENTRIES = Object.freeze([
+  ...INSTRUMENT_ENTRIES,
+  ...CURIOS_AND_ART_ENTRIES,
+  ...TEA_AND_BOARDGAME_ENTRIES,
+]);
+
+export const pack = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: PACK_ID,
+  packVersion: '1.0.0',
+  domain: 'relics_artifacts',
+  polityIds: NINE_CANONICAL_POLITY_IDS,
+  baseClassesUsed: Object.freeze(['IsekaiRelicAndGuildArtifactBase']),
+  lazyLoadable: true,
+  entries: ALL_ENTRIES,
+
+  async load(scope = null) {
+    const instances = ALL_ENTRIES.map((entry) => entry.createInstance());
+    let disposed = false;
+    const dispose = () => {
+      if (disposed) return;
+      disposed = true;
+      instances.length = 0;
+    };
+    if (scope && typeof scope.onDispose === 'function' && !scope.disposed) {
+      scope.onDispose(dispose);
+    }
+    return Object.freeze({
+      packId: PACK_ID,
+      entries: ALL_ENTRIES,
+      instances: Object.freeze([...instances]),
+      get disposed() {
+        return disposed;
+      },
+      dispose,
+    });
+  },
+
+  registerInto(registry) {
+    if (!registry || typeof registry !== 'object') {
+      throw new TypeError('Target WorldContentRegistry instance is required');
+    }
+    let count = 0;
+    for (const entry of ALL_ENTRIES) {
+      registry.registerIsekaiRelicOrArtifact(entry.createInstance());
+      count += 1;
+    }
+    return count;
+  },
+
+  dispose() {},
+});
+
+export default pack;

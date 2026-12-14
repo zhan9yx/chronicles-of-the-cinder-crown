@@ -1,0 +1,384 @@
+/**
+ * @file src/content/packs/wardrobe/civilian_wardrobe_17race_a/index.js
+ * Wave 8 Track C Round C11 — Subagent 1/10 Lazy-Loadable Asset Pack:
+ * `pack_c11_17race_civilian_wardrobe_a` (domain: 'wardrobe').
+ *
+ * Exports 36 core 7-race civilian attire, artisan aprons, winter cloaks, and occupational
+ * headwear garments (`c11_wda_*`) across Human, Half-Elf, Elf, Halfling, Dwarf, Gnome, and Half-Orc:
+ *   - Group 1 (11 items): Human & Half-Elf Town, Harbor & Caravan Daily Attire
+ *   - Group 2 (10 items): Elf & Halfling Woodland & Pastoral Everyday Garments
+ *   - Group 3 (15 items): Dwarf, Gnome & Half-Orc Workshop, Tinker & Frontier Attire
+ *
+ * Every entry provides top-level `i18nKey` & `i18nLoreKey`, complete `discoveryMeta`
+ * compliant with `validateAssetDiscoveryMeta`, Route C v2 `hybridRenderHints` + `garmentMeta`,
+ * and grounded micro-voxel geometry with >= 10 exposed distinct colors and 6-BFS 0 floating voxels.
+ */
+
+import { IsekaiRelicAndGuildArtifactBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import {
+  CIV_SHARED_MATERIAL_KEYS,
+  buildCivilianVisualHandle,
+  parseDyeHex,
+} from './civilianVoxelMesher.js';
+import { HUMAN_ELF_HALFLING_SPECS } from './sculptorsHumanElfHalfling.js';
+import { DWARF_GNOME_HALFORC_SPECS } from './sculptorsDwarfGnomeHalforc.js';
+
+export const CIVILIAN_A_POLITY_IDS = Object.freeze([
+  'kingdom_morningstar',
+  'commonwealth_copperanvil',
+  'concord_emerald_bough',
+  'marches_ironthorn',
+  'neutral_steppe_nomad_khanate',
+  'kingdom_greyharbor_south',
+  'neutral_astral_monastic_order',
+  'neutral_mistfen_apothecary_coven',
+  'neutral_clockwork_relic_expedition',
+]);
+
+export const CORE_7_RACE_TAGS = Object.freeze([
+  'race_human',
+  'race_half_elf',
+  'race_elf',
+  'race_halfling',
+  'race_dwarf',
+  'race_gnome',
+  'race_half_orc',
+]);
+
+export const BASE_CLASSES_USED = Object.freeze([
+  'IsekaiRelicAndGuildArtifactBase',
+]);
+
+function buildCivilianHybridRenderHints(spec) {
+  const cs = spec.clothSpec;
+  const dyeChannels = Object.freeze({
+    primary: true,
+    secondary: true,
+    hardwareFixed: true,
+  });
+
+  const dualDyeMask = Object.freeze({
+    primaryChannel: true,
+    secondaryChannel: true,
+    fixedHardwareTrim: true,
+    primaryZoneLabel: cs.primaryZoneLabel,
+    secondaryZoneLabel: cs.secondaryZoneLabel,
+  });
+
+  const softClothZones = Object.freeze([
+    Object.freeze({
+      zoneId: cs.clothZone,
+      anchorBoneId: cs.anchorBone,
+      colliderProxyType: 'obb_chain',
+      swingWeightRange: Object.freeze([0.14, 0.92]),
+      stiffness: cs.stiffness,
+      damping: cs.damping,
+      windResponse: cs.windScale,
+      collisionRadiusM: cs.collisionRadius,
+    }),
+  ]);
+
+  return Object.freeze({
+    mode: 'route_c_v2',
+    routeVersion: 'route_c_v2',
+    partArchetype: cs.partArchetype,
+    detachablePart: true,
+    colliderProxyType: 'obb_chain',
+    anchorBone: cs.anchorBone,
+    clothZone: cs.clothZone,
+    stiffness: cs.stiffness,
+    damping: cs.damping,
+    windScale: cs.windScale,
+    collisionRadius: cs.collisionRadius,
+    maxSwingDeg: cs.maxSwingDeg,
+    materialFinish: cs.materialFinish,
+    raceAdaptationTag: spec.raceTag,
+    dyeChannels,
+    dualDyeMask,
+    softClothZones,
+    expressionBlendTags: Object.freeze(['daily_ease', 'work_focus', 'neutral_ready']),
+  });
+}
+
+function buildCivilianDiscoveryMeta(spec, i18nKey, i18nLoreKey) {
+  const raceShort = spec.raceTag.replace(/^race_/, '');
+  return Object.freeze({
+    schemaVersion: 1,
+    rarityTier: spec.rarityTier,
+    provenanceEligible: false,
+    rewardCategory: 'signature_appearance',
+    familyId: `fam_c11_wda_${raceShort}_${spec.slot}`,
+    variantId: `var_${spec.id}`,
+    appearanceSignature: `appsig_${spec.id}_v1`,
+    biomeTags: Object.freeze([...spec.biomeTags]),
+    cultureTags: Object.freeze([spec.polityId, spec.raceTag, 'c11_civilian_wardrobe_a']),
+    hybridProfileId: 'route_c_v2_cloth',
+    blueprintEligible: true,
+    companionEligible: false,
+    i18nKey,
+    i18nLoreKey,
+  });
+}
+
+function createCivilianGarmentEntry(spec) {
+  const i18nKey = `pack.c11.wardrobe.${spec.id}.name`;
+  const i18nLoreKey = `pack.c11.wardrobe.${spec.id}.lore`;
+  const discoveryMeta = buildCivilianDiscoveryMeta(spec, i18nKey, i18nLoreKey);
+
+  const iconRecipe = Object.freeze({
+    recipeId: `icon_${spec.id}`,
+    assetId: spec.id,
+    track: 'atlas',
+    projection: 'orthographic',
+    geometryId: `geo_${spec.id}`,
+    azimuthDeg: spec.slot === 'cloak_backpiece' ? 148 : 36,
+    elevationDeg: 25,
+    bakeResolutionPx: 256,
+    outputSizePx: 128,
+    cameraFramingRatio: 0.84,
+    safePaddingRatio: 0.08,
+    tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
+    primaryMaterialIds: Object.freeze([CIV_SHARED_MATERIAL_KEYS[0]]),
+    secondaryMaterialIds: Object.freeze([CIV_SHARED_MATERIAL_KEYS[0]]),
+    fixedMaterialIds: Object.freeze([CIV_SHARED_MATERIAL_KEYS[1]]),
+    canonicalBodyProfile: 'human_balanced_v1',
+  });
+
+  const bounds = Object.freeze({
+    min: Object.freeze({ x: -spec.boundsHalfW, y: 0, z: -spec.boundsHalfD }),
+    max: Object.freeze({ x: spec.boundsHalfW, y: spec.boundsHeight, z: spec.boundsHalfD }),
+  });
+
+  const colliders = Object.freeze([
+    Object.freeze({
+      id: `${spec.id}_col_volume`,
+      kind: 'aabb',
+      layerMask: 0,
+      isTrigger: true,
+      ownerId: spec.id,
+      floorId: 0,
+      revision: 1,
+      tag: `garment_${spec.slot}`,
+      bounds,
+    }),
+  ]);
+
+  const budget = Object.freeze({
+    category: 'garment',
+    geometryMode: 'greedy_micro_voxel',
+    maxPrimitives: 84,
+    declaredPrimitives: spec.declaredPrimitives,
+    maxVertices: 4200,
+    declaredVertices: spec.declaredVertices,
+    maxDrawCalls: 2,
+    declaredDrawCalls: 2,
+    sharedMaterialKeys: CIV_SHARED_MATERIAL_KEYS,
+    instanced: false,
+    voxelSizeMeters: spec.voxelSizeMeters,
+    usesSmoothPrimitives: false,
+    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
+  });
+
+  const cleanSecondaryId = spec.defaultSecondaryDyeId.trim().replace(/\s+/g, '_');
+  const clearanceByRegion = {};
+  for (const region of spec.bodyMask) {
+    clearanceByRegion[region] = spec.shellOffsetMeters;
+  }
+
+  const dyeMaskChannels = Object.freeze({
+    primaryChannel: spec.defaultPrimaryDyeId,
+    secondaryChannel: cleanSecondaryId,
+    fixedTrimChannel: CIV_SHARED_MATERIAL_KEYS[1],
+  });
+
+  const garmentMeta = Object.freeze({
+    slot: spec.slot,
+    shellLayer: spec.shellLayer,
+    shellOffsetMeters: spec.shellOffsetMeters,
+    bodyMask: Object.freeze([...spec.bodyMask]),
+    preserveMask: Object.freeze([...spec.preserveMask]),
+    requiredBones: Object.freeze([...spec.requiredBones]),
+    clearanceByRegion: Object.freeze(clearanceByRegion),
+    incompatibleTags: Object.freeze([...spec.incompatibleTags]),
+    dyeChannels: Object.freeze({
+      primary: true,
+      secondary: true,
+      hardwareFixed: true,
+    }),
+    dyeMaskChannels,
+    defaultPrimaryDyeId: spec.defaultPrimaryDyeId,
+    defaultSecondaryDyeId: cleanSecondaryId,
+    collectionId: 'c11_17race_civilian_wardrobe_a',
+    acquisitionChannels: Object.freeze(['homeland_tailor_shop', 'artisan_clothier_bench']),
+    iconRecipe,
+  });
+
+  const hybridRenderHints = buildCivilianHybridRenderHints(spec);
+
+  const frozenSpec = Object.freeze({
+    ...spec,
+    discoveryMeta,
+    hybridRenderHints,
+  });
+
+  const rarityWord =
+    spec.rarityTier >= 2 ? 'rare' : spec.rarityTier === 1 ? 'uncommon' : 'common';
+
+  function createInstance() {
+    return new IsekaiRelicAndGuildArtifactBase({
+      id: spec.id,
+      name: spec.name,
+      nameEn: spec.nameEn,
+      lore: spec.lore,
+      icon: iconRecipe.recipeId,
+      tags: [...spec.tags, spec.raceTag],
+      artifactCategory: 'otherworld_hero_keepsake',
+      requiredGuildPlateRank: spec.guildRank,
+      appraisalDifficultyDc: spec.rarityTier >= 2 ? 10 : 8,
+      requiresTrueSightEye: false,
+      unidentifiedMask: {
+        maskedNameZh: `未整理的${spec.name}`,
+        maskedLoreZh: '叠放整齐的各族日常成衣与劳作服饰，展开抖平后即可看清针脚与补丁工艺。',
+        apparentRarity: rarityWord,
+        disguisedStats: {
+          category: 'garment',
+          slot: spec.slot,
+          polityId: spec.polityId,
+        },
+        suspiciousAuraHintZh: '布料厚实耐穿，车线与搭扣合乎行会成衣规制',
+      },
+      revealedTrueState: {
+        trueNameZh: spec.name,
+        trueLoreZh: spec.lore,
+        alignmentAspect: 'neutral',
+        trueRarity: rarityWord,
+        trueStats: {
+          polityId: spec.polityId,
+          raceTag: spec.raceTag,
+          rarityTier: spec.rarityTier,
+          slot: spec.slot,
+          shellLayer: spec.shellLayer,
+        },
+        passivePowers: ['c11_civilian_daily_comfort'],
+      },
+    });
+  }
+
+  function buildVisual(ctx = {}) {
+    const grid = spec.sculptFn();
+    return buildCivilianVisualHandle(frozenSpec, grid, ctx);
+  }
+
+  return Object.freeze({
+    id: spec.id,
+    i18nKey,
+    i18nLoreKey,
+    name: spec.name,
+    nameEn: spec.nameEn,
+    lore: spec.lore,
+    category: 'garment',
+    domain: 'wardrobe',
+    baseClass: 'IsekaiRelicAndGuildArtifactBase',
+    raceTag: spec.raceTag,
+    polityId: spec.polityId,
+    tags: Object.freeze([...spec.tags, spec.raceTag]),
+    units: 'meter',
+    upAxis: '+Y',
+    forwardAxis: '+Z',
+    pivotOrigin: 'feet_bottom_center',
+    pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+    bounds,
+    colliders,
+    budget,
+    iconRecipe,
+    discoveryMeta,
+    defaultPrimaryHex: spec.defaultPrimaryHex,
+    defaultSecondaryHex: spec.defaultSecondaryHex,
+    garmentMeta,
+    hybridRenderHints,
+    createInstance,
+    buildVisual,
+  });
+}
+
+const ALL_36_SPECS = Object.freeze([
+  ...HUMAN_ELF_HALFLING_SPECS,
+  ...DWARF_GNOME_HALFORC_SPECS,
+]);
+
+export const CIVILIAN_WARDROBE_A_ENTRIES = Object.freeze(
+  ALL_36_SPECS.map((spec) => createCivilianGarmentEntry(spec))
+);
+
+export { CIV_SHARED_MATERIAL_KEYS, parseDyeHex };
+
+const activePackDisposers = new Set();
+
+export const pack = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: 'pack_c11_17race_civilian_wardrobe_a',
+  packVersion: '1.0.0',
+  domain: 'wardrobe',
+  polityIds: CIVILIAN_A_POLITY_IDS,
+  baseClassesUsed: BASE_CLASSES_USED,
+  lazyLoadable: true,
+  entries: CIVILIAN_WARDROBE_A_ENTRIES,
+
+  async load(scope) {
+    const instances = CIVILIAN_WARDROBE_A_ENTRIES.map((entry) => entry.createInstance());
+    let disposed = false;
+    let cancelHook = null;
+
+    const disposeLoaded = () => {
+      if (disposed) return;
+      disposed = true;
+      activePackDisposers.delete(disposeLoaded);
+      if (typeof cancelHook === 'function') {
+        const fn = cancelHook;
+        cancelHook = null;
+        fn();
+      }
+      instances.length = 0;
+    };
+
+    activePackDisposers.add(disposeLoaded);
+    if (scope && typeof scope.onDispose === 'function' && !scope.disposed) {
+      cancelHook = scope.onDispose(() => {
+        cancelHook = null;
+        disposeLoaded();
+      });
+    }
+
+    return Object.freeze({
+      packId: 'pack_c11_17race_civilian_wardrobe_a',
+      entries: CIVILIAN_WARDROBE_A_ENTRIES,
+      instances: Object.freeze([...instances]),
+      get disposed() {
+        return disposed;
+      },
+      dispose: disposeLoaded,
+    });
+  },
+
+  registerInto(registry) {
+    if (!registry || typeof registry !== 'object') {
+      throw new TypeError('registerInto requires a valid WorldContentRegistry instance');
+    }
+    let count = 0;
+    for (const entry of CIVILIAN_WARDROBE_A_ENTRIES) {
+      registry.registerIsekaiRelicOrArtifact(entry.createInstance());
+      count += 1;
+    }
+    return count;
+  },
+
+  dispose() {
+    for (const fn of Array.from(activePackDisposers)) {
+      fn();
+    }
+    activePackDisposers.clear();
+  },
+});
+
+export default pack;

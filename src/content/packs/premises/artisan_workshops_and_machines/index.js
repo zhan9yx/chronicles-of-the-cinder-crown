@@ -1,0 +1,845 @@
+/**
+ * @file src/content/packs/premises/artisan_workshops_and_machines/index.js
+ * Wave 8 Track C Round C11 Subagent 3 Asset Pack:
+ * `pack_c11_artisan_workshops_and_machines` (`domain: 'premises'`, 32 entries, ID prefix `c11_mch_`).
+ *
+ * Polymorphic composition:
+ * - 24 `furnishing` entries (`PlaceableInteriorFurnishingBase`) with full `furnishingMeta` & `interactionSockets`
+ * - 2 enterable `building` workshops (`LeasablePremisesArchetypeBase`: `c11_mch_twin_granite_stone_mill`,
+ *   `c11_mch_fruitwood_cured_smokehouse`) with -2.25m foundation skirt, 2.0m (>= 1.8m) unobstructed doorway,
+ *   >= 10 4-sided facade relief layers, `buildingMeta`, and `interactionSockets`
+ * - 6 `prop` precision guild/workshop apparatuses (`IsekaiRelicAndGuildArtifactBase`) with `interactionSockets`
+ * - All 32 entries carry complete `discoveryMeta` (`provenanceEligible: true`, `rewardCategory: 'life_masterwork'`).
+ */
+
+import { ASSET_BUDGETS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import {
+  IsekaiRelicAndGuildArtifactBase,
+  LeasablePremisesArchetypeBase,
+  PlaceableInteriorFurnishingBase,
+} from '../../../../registry/PolymorphicBaseClasses.js';
+import {
+  NINE_CANONICAL_POLITY_IDS,
+  WORKSHOP_CATALOG_SPECS,
+} from './workshopCatalogSpecs.js';
+import { WORKSHOP_RECIPE_MAP } from './workshopSculptRecipes.js';
+import {
+  MCH_BLD_VOXEL_M,
+  MCH_FURN_VOXEL_M,
+  MCH_PROP_VOXEL_M,
+  SHARED_WORKSHOP_MATERIAL_KEY,
+  WORKSHOP_PALETTE,
+  WORKSHOP_SHARED_MATERIAL_KEYS,
+  buildSingleBatchGreedyWorkshopGeometry,
+  buildWorkshopVisualHandle,
+  inspectWorkshopFacadeRelief,
+} from './workshopVoxelMesher.js';
+
+const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
+const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
+
+function round4(n) {
+  return Math.round(Number(n) * 10000) / 10000;
+}
+
+function makeSocketTransform(socketId, position, yawRad = 0) {
+  const halfYaw = yawRad * 0.5;
+  const sinHalf = round4(Math.sin(halfYaw));
+  const cosHalf = round4(Math.cos(halfYaw));
+  const cosYaw = round4(Math.cos(yawRad));
+  const sinYaw = round4(Math.sin(yawRad));
+  const px = round4(position.x);
+  const py = round4(position.y);
+  const pz = round4(position.z);
+
+  return Object.freeze({
+    socketId,
+    parentBoneId: 'root',
+    position: Object.freeze({ x: px, y: py, z: pz }),
+    rotation:
+      Math.abs(yawRad) < 1e-6
+        ? IDENTITY_QUAT
+        : Object.freeze({ x: 0, y: sinHalf, z: 0, w: cosHalf }),
+    scale: UNIT_SCALE,
+    inheritScale: false,
+    localMatrix: Object.freeze([
+      cosYaw, 0, -sinYaw, 0,
+      0, 1, 0, 0,
+      sinYaw, 0, cosYaw, 0,
+      px, py, pz, 1,
+    ]),
+  });
+}
+
+function makeAabbCollider(id, ownerId, floorId, tag, minX, minY, minZ, maxX, maxY, maxZ) {
+  return Object.freeze({
+    id,
+    kind: 'aabb',
+    layerMask: 1,
+    isTrigger: false,
+    ownerId,
+    floorId,
+    revision: 1,
+    tag,
+    bounds: Object.freeze({
+      min: Object.freeze({
+        x: round4(minX),
+        y: round4(minY),
+        z: round4(minZ),
+      }),
+      max: Object.freeze({
+        x: round4(maxX),
+        y: round4(maxY),
+        z: round4(maxZ),
+      }),
+    }),
+  });
+}
+
+function buildDiscoveryMeta(spec, i18nKey, i18nLoreKey) {
+  return Object.freeze({
+    schemaVersion: 1,
+    rarityTier: spec.rarityTier,
+    provenanceEligible: true,
+    rewardCategory: 'life_masterwork',
+    familyId: spec.familyId,
+    variantId: spec.id,
+    appearanceSignature: spec.appearanceSignature,
+    biomeTags: Object.freeze(['urban_workshop', 'artisan_quarter']),
+    climateTags: Object.freeze(['temperate_guildhall', 'indoor_ventilated']),
+    cultureTags: spec.cultureTags,
+    sourceEventTags: Object.freeze(['artisan_commission', 'workshop_installation']),
+    interactionPurpose: spec.interactionPurpose,
+    blueprintEligible: true,
+    companionEligible: false,
+    i18nKey,
+    i18nLoreKey,
+  });
+}
+
+function buildIconRecipe(spec) {
+  return Object.freeze({
+    recipeId: `icon_${spec.id}`,
+    assetId: spec.id,
+    track: 'atlas',
+    projection: 'orthographic',
+    geometryId: `geo_${spec.id}`,
+    azimuthDeg: 38,
+    elevationDeg: spec.category === 'building' ? 32 : 30,
+    bakeResolutionPx: 256,
+    outputSizePx: 128,
+    cameraFramingRatio: 0.84,
+    safePaddingRatio: 0.08,
+    tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
+    primaryMaterialIds: Object.freeze([SHARED_WORKSHOP_MATERIAL_KEY]),
+    secondaryMaterialIds: Object.freeze([SHARED_WORKSHOP_MATERIAL_KEY]),
+    fixedMaterialIds: Object.freeze([SHARED_WORKSHOP_MATERIAL_KEY]),
+  });
+}
+
+function buildMachineInteractionSockets(spec, rolePrefix) {
+  const frontZ = round4(spec.bounds.max.z + 0.44);
+  const rearZ = round4(spec.bounds.min.z - 0.44);
+
+  const sockets = [
+    Object.freeze({
+      id: `sock_${spec.id}_operator`,
+      socketRole: `${rolePrefix}_operator`,
+      entityId: spec.id,
+      floorId: 0,
+      actionId: spec.actionId,
+      approachLocal: makeSocketTransform(
+        `sock_${spec.id}_operator_approach`,
+        { x: 0, y: 0, z: round4(frontZ + 0.32) },
+        Math.PI
+      ),
+      contactLocal: makeSocketTransform(
+        `sock_${spec.id}_operator_contact`,
+        { x: 0, y: 0, z: frontZ },
+        Math.PI
+      ),
+      exitLocal: makeSocketTransform(
+        `sock_${spec.id}_operator_exit`,
+        { x: 0, y: 0, z: round4(frontZ + 0.42) },
+        Math.PI
+      ),
+      actorAnchor: 'feet',
+      approachRadius: 0.68,
+      facingTolerance: 0.38,
+      alignDuration: 0.2,
+      occupancy: 'free',
+      occupantId: null,
+      revision: 1,
+    }),
+    Object.freeze({
+      id: `sock_${spec.id}_assistant`,
+      socketRole: `${rolePrefix}_assistant`,
+      entityId: spec.id,
+      floorId: 0,
+      actionId: `${spec.actionId}_inspect`,
+      approachLocal: makeSocketTransform(
+        `sock_${spec.id}_assistant_approach`,
+        { x: 0, y: 0, z: round4(rearZ - 0.3) },
+        0
+      ),
+      contactLocal: makeSocketTransform(
+        `sock_${spec.id}_assistant_contact`,
+        { x: 0, y: 0, z: rearZ },
+        0
+      ),
+      exitLocal: makeSocketTransform(
+        `sock_${spec.id}_assistant_exit`,
+        { x: 0, y: 0, z: round4(rearZ - 0.4) },
+        0
+      ),
+      actorAnchor: 'feet',
+      approachRadius: 0.68,
+      facingTolerance: 0.38,
+      alignDuration: 0.2,
+      occupancy: 'free',
+      occupantId: null,
+      revision: 1,
+    }),
+  ];
+
+  return Object.freeze(sockets);
+}
+
+function createFurnishingMachineEntry(spec) {
+  const recipeFn = WORKSHOP_RECIPE_MAP[spec.id];
+  const cap = ASSET_BUDGETS.furnishing;
+  const i18nKey = `pack.c11.premises.${spec.id}.name`;
+  const i18nLoreKey = `pack.c11.premises.${spec.id}.lore`;
+  const iconRecipe = buildIconRecipe(spec);
+  const discoveryMeta = buildDiscoveryMeta(spec, i18nKey, i18nLoreKey);
+
+  const colliders = Object.freeze([
+    makeAabbCollider(
+      `col_${spec.id}_body`,
+      spec.id,
+      0,
+      spec.functionalSlotType,
+      spec.bounds.min.x,
+      spec.bounds.min.y,
+      spec.bounds.min.z,
+      spec.bounds.max.x,
+      spec.bounds.max.y,
+      spec.bounds.max.z
+    ),
+  ]);
+
+  const interactionSockets = buildMachineInteractionSockets(spec, spec.functionalSlotType);
+
+  const contributionSpec = Object.freeze({
+    comfortScoreDelta: spec.functionalSlotType === 'cooking_hearth' ? 5 : 4,
+    displaySlotCapacity: spec.functionalSlotType === 'counter' ? 3 : 1,
+    storageSlotCapacity: 4,
+    customerSeatCapacity: 0,
+    lightRadiusM: spec.functionalSlotType === 'cooking_hearth' ? 5.5 : 0,
+  });
+
+  const budget = Object.freeze({
+    category: 'furnishing',
+    geometryMode: 'greedy_micro_voxel',
+    maxPrimitives: cap.maxPrimitives,
+    declaredPrimitives: spec.declaredPrimitives,
+    maxVertices: cap.maxVertices,
+    declaredVertices: spec.declaredVertices,
+    maxDrawCalls: cap.maxDrawCalls,
+    declaredDrawCalls: 1,
+    sharedMaterialKeys: WORKSHOP_SHARED_MATERIAL_KEYS,
+    instanced: false,
+    voxelSizeMeters: MCH_FURN_VOXEL_M,
+    usesSmoothPrimitives: false,
+    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
+  });
+
+  const furnishingMeta = Object.freeze({
+    functionalSlotType: spec.functionalSlotType,
+    footprintW: spec.footprintW,
+    footprintD: spec.footprintD,
+    heightM: spec.heightM,
+    requiresFrontAccessClearance: true,
+    colliders,
+    interactionSockets,
+    contributionSpec,
+    iconRecipe,
+    zeroFloatingVoxelsVerified: true,
+  });
+
+  const voxelPalette = Object.freeze({
+    primaryHex: WORKSHOP_PALETTE.oakBeam,
+    secondaryHex: WORKSHOP_PALETTE.ironCast,
+    accentHex: WORKSHOP_PALETTE.brassGear,
+    emissiveHex: WORKSHOP_PALETTE.furnaceOrange,
+  });
+
+  const buildVoxelMeshFn = (_materials = null, _voxelSize = MCH_FURN_VOXEL_M, variantSeed = 0) => {
+    const collector = recipeFn({ variantSeed });
+    return buildSingleBatchGreedyWorkshopGeometry(collector, {
+      voxelSizeMeters: MCH_FURN_VOXEL_M,
+      originY: 0,
+      variantSeed,
+    });
+  };
+
+  return Object.freeze({
+    id: spec.id,
+    name: spec.name,
+    nameEn: spec.nameEn,
+    lore: spec.lore,
+    i18nKey,
+    i18nLoreKey,
+    category: 'furnishing',
+    domain: 'premises',
+    baseClass: 'PlaceableInteriorFurnishingBase',
+    tags: spec.tags,
+    units: 'meter',
+    upAxis: '+Y',
+    forwardAxis: '+Z',
+    pivotOrigin: 'feet_bottom_center',
+    pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+    bounds: spec.bounds,
+    colliders,
+    interactionSockets,
+    budget,
+    iconRecipe,
+    furnishingMeta,
+    discoveryMeta,
+
+    createInstance() {
+      return new PlaceableInteriorFurnishingBase({
+        id: spec.id,
+        name: spec.name,
+        nameEn: spec.nameEn,
+        lore: spec.lore,
+        tags: [...spec.tags],
+        icon: iconRecipe.recipeId,
+        functionalSlotType: spec.functionalSlotType,
+        footprintW: spec.footprintW,
+        footprintD: spec.footprintD,
+        heightM: spec.heightM,
+        voxelSize: MCH_FURN_VOXEL_M,
+        purchaseCostGp: spec.purchaseCostGp,
+        requiresFrontAccessClearance: true,
+        contributionSpec,
+        voxelPalette,
+        buildVoxelMeshFn,
+      });
+    },
+
+    buildVisual(ctx = {}) {
+      return buildWorkshopVisualHandle(spec.id, recipeFn, ctx);
+    },
+  });
+}
+
+function createPropApparatusEntry(spec) {
+  const recipeFn = WORKSHOP_RECIPE_MAP[spec.id];
+  const cap = ASSET_BUDGETS.prop;
+  const i18nKey = `pack.c11.premises.${spec.id}.name`;
+  const i18nLoreKey = `pack.c11.premises.${spec.id}.lore`;
+  const iconRecipe = buildIconRecipe(spec);
+  const discoveryMeta = buildDiscoveryMeta(spec, i18nKey, i18nLoreKey);
+
+  const colliders = Object.freeze([
+    makeAabbCollider(
+      `col_${spec.id}_body`,
+      spec.id,
+      0,
+      'workshop_apparatus',
+      spec.bounds.min.x,
+      spec.bounds.min.y,
+      spec.bounds.min.z,
+      spec.bounds.max.x,
+      spec.bounds.max.y,
+      spec.bounds.max.z
+    ),
+  ]);
+
+  const interactionSockets = buildMachineInteractionSockets(spec, 'guild_apparatus');
+
+  const budget = Object.freeze({
+    category: 'prop',
+    geometryMode: 'greedy_micro_voxel',
+    maxPrimitives: cap.maxPrimitives,
+    declaredPrimitives: spec.declaredPrimitives,
+    maxVertices: cap.maxVertices,
+    declaredVertices: spec.declaredVertices,
+    maxDrawCalls: cap.maxDrawCalls,
+    declaredDrawCalls: 1,
+    sharedMaterialKeys: WORKSHOP_SHARED_MATERIAL_KEYS,
+    instanced: false,
+    voxelSizeMeters: MCH_PROP_VOXEL_M,
+    usesSmoothPrimitives: false,
+    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
+  });
+
+  return Object.freeze({
+    id: spec.id,
+    name: spec.name,
+    nameEn: spec.nameEn,
+    lore: spec.lore,
+    i18nKey,
+    i18nLoreKey,
+    category: 'prop',
+    domain: 'premises',
+    baseClass: 'IsekaiRelicAndGuildArtifactBase',
+    tags: spec.tags,
+    units: 'meter',
+    upAxis: '+Y',
+    forwardAxis: '+Z',
+    pivotOrigin: 'feet_bottom_center',
+    pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+    bounds: spec.bounds,
+    colliders,
+    interactionSockets,
+    budget,
+    iconRecipe,
+    discoveryMeta,
+
+    createInstance() {
+      return new IsekaiRelicAndGuildArtifactBase({
+        id: spec.id,
+        name: spec.name,
+        nameEn: spec.nameEn,
+        lore: spec.lore,
+        tags: [...spec.tags],
+        icon: iconRecipe.recipeId,
+        artifactCategory: 'otherworld_hero_keepsake',
+        requiredGuildPlateRank: spec.requiredGuildPlateRank,
+        appraisalDifficultyDc: spec.appraisalDifficultyDc,
+        requiresTrueSightEye: false,
+        unidentifiedMask: {
+          maskedNameZh: spec.maskedNameZh,
+          maskedLoreZh: '裹着防潮油布与工坊火漆铅封的精密匠造器械，需工匠行会师父启封校调。',
+          apparentRarity: 'uncommon',
+          disguisedStats: { weightKg: 38 },
+          suspiciousAuraHintZh: '铜轮与轴承缝隙透出淡淡机油与锻铁余温',
+        },
+        revealedTrueState: {
+          trueNameZh: spec.name,
+          trueLoreZh: spec.lore,
+          alignmentAspect: 'ancient_golden_kingdom',
+          trueRarity: spec.rarityTier >= 3 ? 'rare' : 'uncommon',
+          trueStats: { craftPrecisionBonus: spec.rarityTier * 2, durabilityRating: 120 },
+          passivePowers: ['guild_masterwork_precision'],
+          otherworldInscriptionZh: '铜砧工匠行会检验合格钢印',
+        },
+      });
+    },
+
+    buildVisual(ctx = {}) {
+      return buildWorkshopVisualHandle(spec.id, recipeFn, ctx);
+    },
+  });
+}
+
+function createWorkshopBuildingEntry(spec, buildingIndex) {
+  const recipeFn = WORKSHOP_RECIPE_MAP[spec.id];
+  const cap = ASSET_BUDGETS.building;
+  const i18nKey = `pack.c11.premises.${spec.id}.name`;
+  const i18nLoreKey = `pack.c11.premises.${spec.id}.lore`;
+  const iconRecipe = buildIconRecipe(spec);
+  const discoveryMeta = buildDiscoveryMeta(spec, i18nKey, i18nLoreKey);
+
+  // Sculpted masonry shell occupies x in [-3.0, 3.0], z in [-3.0, 3.0], wall thickness 0.5m,
+  // with carved 2.0m front doorway at x in [-1.0, 1.0], y in [0.0, 2.5], z in [2.5, 3.25].
+  const halfShellW = 3.0;
+  const halfShellD = 3.0;
+  const wallT = 0.5;
+  const wallTopY = 3.25;
+  const doorClearWidthM = 2.0; // >= 1.8m C11 building gate
+  const doorHalfM = doorClearWidthM * 0.5; // 1.0m
+  const doorClearHeightM = 2.5;
+  const ownerNum = 11300 + buildingIndex;
+
+  const colliders = Object.freeze([
+    makeAabbCollider(
+      `${spec.id}_col_back`,
+      spec.id,
+      0,
+      'exterior_wall_back',
+      -halfShellW,
+      0,
+      -halfShellD,
+      halfShellW,
+      wallTopY,
+      -halfShellD + wallT
+    ),
+    makeAabbCollider(
+      `${spec.id}_col_west`,
+      spec.id,
+      0,
+      'exterior_wall_west',
+      -halfShellW,
+      0,
+      -halfShellD + wallT,
+      -halfShellW + wallT,
+      wallTopY,
+      halfShellD - wallT
+    ),
+    makeAabbCollider(
+      `${spec.id}_col_east`,
+      spec.id,
+      0,
+      'exterior_wall_east',
+      halfShellW - wallT,
+      0,
+      -halfShellD + wallT,
+      halfShellW,
+      wallTopY,
+      halfShellD - wallT
+    ),
+    makeAabbCollider(
+      `${spec.id}_col_front_west`,
+      spec.id,
+      0,
+      'exterior_wall_front_west',
+      -halfShellW,
+      0,
+      halfShellD - wallT,
+      -doorHalfM,
+      wallTopY,
+      halfShellD
+    ),
+    makeAabbCollider(
+      `${spec.id}_col_front_east`,
+      spec.id,
+      0,
+      'exterior_wall_front_east',
+      doorHalfM,
+      0,
+      halfShellD - wallT,
+      halfShellW,
+      wallTopY,
+      halfShellD
+    ),
+    makeAabbCollider(
+      `${spec.id}_col_front_lintel`,
+      spec.id,
+      0,
+      'exterior_door_lintel',
+      -doorHalfM,
+      doorClearHeightM,
+      halfShellD - wallT,
+      doorHalfM,
+      wallTopY,
+      halfShellD
+    ),
+  ]);
+
+  const floors = Object.freeze([
+    Object.freeze({
+      id: ownerNum * 10 + 1,
+      domainId: 0,
+      floorId: 0,
+      ownerId: ownerNum,
+      bottomY: -2.25,
+      topY: 0,
+      normalX: 0,
+      normalY: 1,
+      normalZ: 0,
+      flags: 17,
+      revision: 1,
+    }),
+  ]);
+
+  const mainPortalId = `${spec.id}_portal_main_entrance`;
+  const innerPortalId = `${spec.id}_portal_back_bay`;
+
+  const portals = Object.freeze([
+    Object.freeze({
+      id: mainPortalId,
+      fromRoom: 0,
+      toRoom: 1,
+      center: Object.freeze({ x: 0, y: 1.25, z: halfShellD }),
+      normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+      width: doorClearWidthM,
+      height: doorClearHeightM,
+      thresholdY: 0,
+      doorState: 'open',
+    }),
+    Object.freeze({
+      id: innerPortalId,
+      fromRoom: 1,
+      toRoom: 2,
+      center: Object.freeze({ x: 0, y: 1.25, z: 0 }),
+      normal: Object.freeze({ x: 0, y: 0, z: -1 }),
+      width: 1.8,
+      height: 2.25,
+      thresholdY: 0,
+      doorState: 'open',
+    }),
+  ]);
+
+  const rooms = Object.freeze([
+    Object.freeze({
+      roomId: 1,
+      floorId: 0,
+      bounds: Object.freeze({
+        center: Object.freeze({ x: 0, y: 1.625, z: 1.25 }),
+        halfExtents: Object.freeze({ x: 2.5, y: 1.625, z: 1.25 }),
+        orientation: IDENTITY_QUAT,
+      }),
+      roofIds: Object.freeze([1]),
+      wallIds: Object.freeze([2, 3, 4, 5]),
+      adjacentPortals: Object.freeze([mainPortalId, innerPortalId]),
+    }),
+    Object.freeze({
+      roomId: 2,
+      floorId: 0,
+      bounds: Object.freeze({
+        center: Object.freeze({ x: 0, y: 1.625, z: -1.25 }),
+        halfExtents: Object.freeze({ x: 2.5, y: 1.625, z: 1.25 }),
+        orientation: IDENTITY_QUAT,
+      }),
+      roofIds: Object.freeze([1]),
+      wallIds: Object.freeze([1, 2, 3]),
+      adjacentPortals: Object.freeze([innerPortalId]),
+    }),
+  ]);
+
+  const signboardOffset = Object.freeze({ x: 1.45, y: 2.2, z: 3.35 });
+
+  const interactionSockets = Object.freeze([
+    Object.freeze({
+      id: `${spec.id}_premises_main_entrance`,
+      socketRole: 'premises_main_entrance',
+      entityId: spec.id,
+      floorId: 0,
+      actionId: spec.actionId,
+      approachLocal: makeSocketTransform('door_approach', { x: 0, y: 0, z: 4.35 }, Math.PI),
+      contactLocal: makeSocketTransform('door_contact', { x: 0, y: 0, z: 3.0 }, Math.PI),
+      exitLocal: makeSocketTransform('door_exit', { x: 0, y: 0, z: 1.85 }, Math.PI),
+      actorAnchor: 'feet',
+      approachRadius: 1.25,
+      facingTolerance: 0.75,
+      alignDuration: 0.18,
+      occupancy: 'free',
+      occupantId: null,
+      revision: 1,
+    }),
+    Object.freeze({
+      id: `${spec.id}_premises_primary_workstation`,
+      socketRole: 'premises_primary_workstation',
+      entityId: spec.id,
+      floorId: 0,
+      actionId: `${spec.actionId}_workstation`,
+      approachLocal: makeSocketTransform('work_approach', { x: 0, y: 0, z: 0.9 }, Math.PI),
+      contactLocal: makeSocketTransform('work_contact', { x: 0, y: 0, z: 0.15 }, Math.PI),
+      exitLocal: makeSocketTransform('work_exit', { x: 0, y: 0, z: 1.25 }, 0),
+      actorAnchor: 'feet',
+      approachRadius: 1.0,
+      facingTolerance: 0.5,
+      alignDuration: 0.2,
+      occupancy: 'free',
+      occupantId: null,
+      revision: 1,
+    }),
+    Object.freeze({
+      id: `${spec.id}_premises_lease_plaque`,
+      socketRole: 'premises_lease_plaque',
+      entityId: spec.id,
+      floorId: 0,
+      actionId: 'inspect_workshop_lease_plaque',
+      approachLocal: makeSocketTransform('plaque_approach', { x: 1.45, y: 0, z: 4.25 }, Math.PI),
+      contactLocal: makeSocketTransform('plaque_contact', signboardOffset, 0),
+      exitLocal: makeSocketTransform('plaque_exit', { x: 1.45, y: 0, z: 4.45 }, 0),
+      actorAnchor: 'feet',
+      approachRadius: 1.1,
+      facingTolerance: 0.55,
+      alignDuration: 0.2,
+      occupancy: 'free',
+      occupantId: null,
+      revision: 1,
+    }),
+  ]);
+
+  const budget = Object.freeze({
+    category: 'building',
+    geometryMode: 'greedy_micro_voxel',
+    maxPrimitives: cap.maxPrimitives,
+    declaredPrimitives: spec.declaredPrimitives,
+    maxVertices: cap.maxVertices,
+    declaredVertices: spec.declaredVertices,
+    maxDrawCalls: cap.maxDrawCalls,
+    declaredDrawCalls: 1,
+    sharedMaterialKeys: WORKSHOP_SHARED_MATERIAL_KEYS,
+    instanced: false,
+    voxelSizeMeters: MCH_BLD_VOXEL_M,
+    usesSmoothPrimitives: false,
+    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
+  });
+
+  const buildingMeta = Object.freeze({
+    buildingRole: spec.premisesCategory,
+    polityId: spec.polityId,
+    stories: 1,
+    roofStyle: 'stepped_artisan_gable',
+    shopMotif: spec.interactionPurpose,
+    prosperityStatesSupported: Object.freeze([
+      'ruined',
+      'weathered',
+      'flourishing',
+      'prosperous',
+    ]),
+    doorClearWidthM,
+    doorClearHeightM,
+    floors,
+    colliders,
+    portals,
+    rooms,
+    zeroFloatingVoxelsVerified: true,
+  });
+
+  return Object.freeze({
+    id: spec.id,
+    name: spec.name,
+    nameEn: spec.nameEn,
+    lore: spec.lore,
+    i18nKey,
+    i18nLoreKey,
+    category: 'building',
+    domain: 'premises',
+    baseClass: 'LeasablePremisesArchetypeBase',
+    tags: spec.tags,
+    units: 'meter',
+    upAxis: '+Y',
+    forwardAxis: '+Z',
+    pivotOrigin: 'feet_bottom_center',
+    pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+    allowSubmergedBelowZero: true,
+    bounds: spec.bounds,
+    colliders,
+    interactionSockets,
+    budget,
+    iconRecipe,
+    buildingMeta,
+    discoveryMeta,
+
+    createInstance() {
+      return new LeasablePremisesArchetypeBase({
+        id: spec.id,
+        name: spec.name,
+        nameEn: spec.nameEn,
+        lore: spec.lore,
+        icon: iconRecipe.recipeId,
+        tags: [...spec.tags],
+        premisesCategory: spec.premisesCategory,
+        isCommercialAllowed: true,
+        isResidentialAllowed: true,
+        weeklyRentGp: spec.weeklyRentGp,
+        securityDepositGp: spec.weeklyRentGp * 2,
+        minLeaseWeeks: 1,
+        weeklyUpkeepGp: Math.max(5, Math.round(spec.weeklyRentGp * 0.12)),
+        landlordNpcId: spec.landlordNpcId,
+        strictRentBounds: true,
+        interiorGridSpec: {
+          gridW: 10,
+          gridD: 10,
+          ceilingH: 3.25,
+          cellSizeM: 0.75,
+          entranceCell: { x: 5, z: 9 },
+        },
+        signboardAnchorSpec: {
+          localOffset: signboardOffset,
+          yawRad: 0,
+          vacantPlaqueTextZh: `${spec.name}招租`,
+          defaultShopPlaqueZh: `${spec.name}木牌`,
+        },
+        workstationAndTrafficSpec: {
+          maxWorkstationSlots: 6,
+          maxStaffHeadcount: 4,
+          baseDailyCustomerFootfall: 20,
+          maxConcurrentPatrons: 10,
+          avgSpendPerCustomerGp: 3.2,
+        },
+      });
+    },
+
+    buildVisual(ctx = {}) {
+      return buildWorkshopVisualHandle(spec.id, recipeFn, ctx);
+    },
+  });
+}
+
+let buildingCounter = 0;
+
+export const ARTISAN_WORKSHOPS_AND_MACHINES_ENTRIES = Object.freeze(
+  WORKSHOP_CATALOG_SPECS.map((spec) => {
+    if (spec.category === 'building') {
+      buildingCounter += 1;
+      return createWorkshopBuildingEntry(spec, buildingCounter);
+    }
+    if (spec.category === 'prop') {
+      return createPropApparatusEntry(spec);
+    }
+    return createFurnishingMachineEntry(spec);
+  })
+);
+
+export const pack = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: 'pack_c11_artisan_workshops_and_machines',
+  packVersion: '1.0.0',
+  domain: 'premises',
+  polityIds: NINE_CANONICAL_POLITY_IDS,
+  baseClassesUsed: Object.freeze([
+    'PlaceableInteriorFurnishingBase',
+    'LeasablePremisesArchetypeBase',
+    'IsekaiRelicAndGuildArtifactBase',
+  ]),
+  lazyLoadable: true,
+  entries: ARTISAN_WORKSHOPS_AND_MACHINES_ENTRIES,
+
+  async load(scope) {
+    const instances = ARTISAN_WORKSHOPS_AND_MACHINES_ENTRIES.map((entry) =>
+      entry.createInstance()
+    );
+    let disposed = false;
+    return Object.freeze({
+      packId: 'pack_c11_artisan_workshops_and_machines',
+      entries: ARTISAN_WORKSHOPS_AND_MACHINES_ENTRIES,
+      instances: Object.freeze(instances),
+      dispose() {
+        if (disposed) return;
+        disposed = true;
+        if (scope && !scope.disposed && typeof scope.dispose === 'function') {
+          scope.dispose();
+        }
+      },
+    });
+  },
+
+  registerInto(registry) {
+    if (!registry || typeof registry !== 'object') {
+      throw new TypeError(
+        '[pack_c11_artisan_workshops_and_machines] registerInto requires a WorldContentRegistry'
+      );
+    }
+    let count = 0;
+    for (const entry of ARTISAN_WORKSHOPS_AND_MACHINES_ENTRIES) {
+      const inst = entry.createInstance();
+      if (entry.baseClass === 'PlaceableInteriorFurnishingBase') {
+        registry.registerPlaceableInteriorFurnishing(inst);
+      } else if (entry.baseClass === 'LeasablePremisesArchetypeBase') {
+        registry.registerLeasablePremisesArchetype(inst);
+      } else {
+        registry.registerIsekaiRelicOrArtifact(inst);
+      }
+      count += 1;
+    }
+    return count;
+  },
+});
+
+export {
+  NINE_CANONICAL_POLITY_IDS,
+  SHARED_WORKSHOP_MATERIAL_KEY,
+  WORKSHOP_CATALOG_SPECS,
+  WORKSHOP_SHARED_MATERIAL_KEYS,
+  inspectWorkshopFacadeRelief,
+};
+
+export default pack;
