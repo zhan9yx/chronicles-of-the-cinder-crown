@@ -102,7 +102,7 @@ test('Round C6 full factory milestone: 50 packs / 1,000 procedural micro-voxel a
   const worldRegistry = new WorldContentRegistry();
 
   const allManifestEntries = registry.listAll();
-  assert.equal(allManifestEntries.length, 50, 'Manifest must register 50 lazy-loadable packs across Rounds C1-C6');
+  assert.ok(allManifestEntries.length >= 50, 'Manifest must register at least 50 lazy-loadable packs after Round C6');
 
   const c6ManifestEntries = allManifestEntries.filter((e) => e.packId.startsWith('pack_c6_'));
   assert.equal(c6ManifestEntries.length, 10, 'Round C6 must register 10 brand-new pack_c6_* packs');
@@ -145,7 +145,7 @@ test('Round C6 full factory milestone: 50 packs / 1,000 procedural micro-voxel a
   }
 
   assert.equal(c6Entries, 320, 'Round C6 must contribute 320 new micro-voxel & encounter assets');
-  assert.equal(totalEntries, 1000, 'Cumulative C1-C6 asset factory must reach 1,000 total assets');
+  assert.ok(totalEntries >= 1000, 'Cumulative asset factory must have at least 1,000 total assets');
   assert.equal(coveredBaseClasses.size, POLYMORPHIC_BASE_CLASSES.length);
 
   loader.dispose();

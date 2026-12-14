@@ -156,8 +156,8 @@ test('1. Zero External IP Proper Nouns Gate across all discovered C1-C6 pack sou
   t.diagnostic(
     `Auditing ${records.length} discovered C1-C6 packs (${totalEntries} total asset entries) for external IP cleanliness`
   );
-  assert.equal(records.length, 50, `Expected 50 discovered C1-C6 packs, got ${records.length}`);
-  assert.ok(totalEntries >= 1000, `Expected >= 1000 total C1-C6 assets, got ${totalEntries}`);
+  assert.ok(records.length >= 60, `Expected >= 60 discovered C1-C7 packs, got ${records.length}`);
+  assert.ok(totalEntries >= 1333, `Expected >= 1333 total C1-C7 assets, got ${totalEntries}`);
   assert.equal(
     records.some((r) => r.packId === 'pack_c6_random_encounters_and_copy_audit'),
     true
@@ -240,14 +240,14 @@ test('2. Zero AI Literary Cliches Gate across all discovered C1-C6 pack sources 
 
 test('3. Round C6 (pack_c6_*) 2-6 Char Human Short-Name & 25-60 Char Crisp Lore Gate + C1-C5 <= 24 Char Cap', async (t) => {
   const records = await DISCOVERED_PACKS_PROMISE;
-  const c6Packs = records.filter((r) => r.packId.startsWith('pack_c6_'));
+  const c6Packs = records.filter((r) => /^pack_c([6-9]|[1-9][0-9])_/.test(r.packId));
   t.diagnostic(`Auditing ${c6Packs.length} Round C6 packs for 2-6 char short names and 25-60 char lore`);
   assert.ok(c6Packs.length >= 1, 'At least pack_c6_random_encounters_and_copy_audit must be audited');
 
   const violations = [];
 
   for (const rec of records) {
-    const isC6 = rec.packId.startsWith('pack_c6_');
+    const isC6 = /^pack_c([6-9]|[1-9][0-9])_/.test(rec.packId);
     for (const entry of rec.pack.entries || []) {
       const nameChars = Array.from(String(entry.name || '').trim()).length;
       const loreChars = Array.from(String(entry.lore || '').trim()).length;

@@ -59,7 +59,7 @@ test('Round C1 + C2 + C3 factory integration: first 30 packs lazy-load across al
   }
 
   const targetEntries = allManifestEntries.filter(
-    (e) => !e.packId.startsWith('pack_c6_') && (e.domain !== 'cultures' || e.packId.startsWith('pack_c3_'))
+    (e) => /^pack_c[123]_/.test(e.packId)
   );
   assert.equal(targetEntries.length, 30);
 

@@ -1,0 +1,338 @@
+/**
+ * @file src/content/packs/wardrobe/route_c_soft_cloth_parts/index.js
+ * Wave 7 Round C7 Agent 2 Lazy-Loadable Asset Pack:
+ * `pack_c7_route_c_soft_cloth_parts` (domain: 'wardrobe').
+ *
+ * Exports 32 detachable Route C v2 soft-cloth attachments (8 long capes & traveler cloaks,
+ * 8 pleated & split skirt hems/robe tails, 8 scarves/shawls/waist sashes, and 8 long hair,
+ * ponytail & twin-braid clusters) equipped with stable i18n keys (`i18nKey` / `i18nLoreKey`),
+ * complete constrained soft-cloth physics `hybridRenderHints`, and dual-channel dye masks.
+ */
+
+import { IsekaiRelicAndGuildArtifactBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import {
+  SOFT_CLOTH_SHARED_MATERIAL_KEYS,
+  buildSoftClothVisualHandle,
+  parseDyeHex,
+} from './softClothVoxelMesher.js';
+import { CAPES_AND_HEMS_SPECS } from './sculptorsCapesAndHems.js';
+import { SCARVES_AND_HAIR_SPECS } from './sculptorsScarvesAndHair.js';
+
+export const SOFT_CLOTH_POLITY_IDS = Object.freeze([
+  'kingdom_morningstar',
+  'commonwealth_copperanvil',
+  'concord_emerald_bough',
+  'marches_ironthorn',
+  'neutral_steppe_nomad_khanate',
+  'kingdom_greyharbor_south',
+  'neutral_astral_monastic_order',
+  'neutral_mistfen_apothecary_coven',
+  'neutral_clockwork_relic_expedition',
+]);
+
+export const BASE_CLASSES_USED = Object.freeze([
+  'IsekaiRelicAndGuildArtifactBase',
+]);
+
+export const ROUTE_C_V2_PART_ARCHETYPES = Object.freeze([
+  'long_cape',
+  'traveler_cloak',
+  'pleated_skirt_hem',
+  'split_robe_tail',
+  'scarf_sash',
+  'hair_cluster',
+]);
+
+export const ROUTE_C_V2_ANCHOR_BONES = Object.freeze([
+  'clavicle_bridge',
+  'spine_upper',
+  'pelvis_back',
+  'neck_base',
+  'head_crown',
+  'head_occipital',
+]);
+
+function freezeSoftClothHybridHints(raw) {
+  return Object.freeze({
+    routeVersion: raw.routeVersion,
+    partArchetype: raw.partArchetype,
+    detachablePart: Boolean(raw.detachablePart),
+    colliderProxyType: raw.colliderProxyType || 'obb_chain',
+    anchorBone: raw.anchorBone,
+    stiffness: raw.stiffness,
+    damping: raw.damping,
+    windScale: raw.windScale,
+    collisionRadius: raw.collisionRadius,
+    maxSwingDeg: raw.maxSwingDeg,
+    dualDyeMask: Object.freeze({
+      primaryChannel: Boolean(raw.dualDyeMask.primaryChannel),
+      secondaryChannel: Boolean(raw.dualDyeMask.secondaryChannel),
+      fixedHardwareTrim: Boolean(raw.dualDyeMask.fixedHardwareTrim),
+      primaryZoneLabel: raw.dualDyeMask.primaryZoneLabel,
+      secondaryZoneLabel: raw.dualDyeMask.secondaryZoneLabel,
+    }),
+    softClothZones: Object.freeze(
+      raw.softClothZones.map((zone) =>
+        Object.freeze({
+          zoneId: zone.zoneId,
+          anchorBoneId: zone.anchorBoneId,
+          colliderProxyType: zone.colliderProxyType || 'obb_chain',
+          swingWeightRange: Object.freeze([
+            zone.swingWeightRange[0],
+            zone.swingWeightRange[1],
+          ]),
+          stiffness: zone.stiffness,
+          damping: zone.damping,
+          windResponse: zone.windResponse,
+          collisionRadiusM: zone.collisionRadiusM,
+        })
+      )
+    ),
+    expressionBlendTags: Object.freeze([...raw.expressionBlendTags]),
+  });
+}
+
+function createSoftClothWardrobeEntry(spec) {
+  const i18nKey = `pack.c7.wardrobe.${spec.id}.name`;
+  const i18nLoreKey = `pack.c7.wardrobe.${spec.id}.lore`;
+
+  const clearanceByRegion = {};
+  for (const region of spec.bodyMask) {
+    clearanceByRegion[region] = spec.shellOffsetMeters;
+  }
+
+  const iconRecipe = Object.freeze({
+    recipeId: `icon_${spec.id}`,
+    assetId: spec.id,
+    track: 'atlas',
+    projection: 'orthographic',
+    geometryId: `geo_${spec.id}`,
+    azimuthDeg: spec.slot === 'cloak_backpiece' ? 148 : 34,
+    elevationDeg: 24,
+    bakeResolutionPx: 256,
+    outputSizePx: 128,
+    cameraFramingRatio: 0.84,
+    safePaddingRatio: 0.08,
+    tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
+    primaryMaterialIds: Object.freeze([SOFT_CLOTH_SHARED_MATERIAL_KEYS[0]]),
+    secondaryMaterialIds: Object.freeze([SOFT_CLOTH_SHARED_MATERIAL_KEYS[0]]),
+    fixedMaterialIds: Object.freeze([SOFT_CLOTH_SHARED_MATERIAL_KEYS[1]]),
+    canonicalBodyProfile: 'human_balanced_v1',
+  });
+
+  const dyeMaskChannels = Object.freeze({
+    primaryChannel: spec.defaultPrimaryDyeId,
+    secondaryChannel: spec.defaultSecondaryDyeId,
+    fixedTrimChannel: SOFT_CLOTH_SHARED_MATERIAL_KEYS[1],
+  });
+
+  const garmentMeta = Object.freeze({
+    slot: spec.slot,
+    shellLayer: spec.shellLayer,
+    shellOffsetMeters: spec.shellOffsetMeters,
+    bodyMask: Object.freeze([...spec.bodyMask]),
+    preserveMask: Object.freeze([...spec.preserveMask]),
+    requiredBones: Object.freeze([...spec.requiredBones]),
+    clearanceByRegion: Object.freeze(clearanceByRegion),
+    incompatibleTags: Object.freeze([...spec.incompatibleTags]),
+    dyeChannels: Object.freeze({
+      primary: true,
+      secondary: true,
+      hardwareFixed: true,
+    }),
+    dyeMaskChannels,
+    defaultPrimaryDyeId: spec.defaultPrimaryDyeId,
+    defaultSecondaryDyeId: spec.defaultSecondaryDyeId,
+    collectionId: spec.collectionId,
+    acquisitionChannels: Object.freeze([...spec.acquisitionChannels]),
+    iconRecipe,
+  });
+
+  const hybridRenderHints = freezeSoftClothHybridHints(spec.hybridRenderHints);
+
+  const bounds = Object.freeze({
+    min: Object.freeze({ x: -spec.boundsHalfW, y: 0, z: -spec.boundsHalfD }),
+    max: Object.freeze({ x: spec.boundsHalfW, y: spec.boundsHeight, z: spec.boundsHalfD }),
+  });
+
+  const colliders = Object.freeze([
+    Object.freeze({
+      id: `${spec.id}_col_pickup`,
+      kind: 'aabb',
+      layerMask: 0,
+      isTrigger: true,
+      ownerId: spec.id,
+      floorId: 0,
+      revision: 1,
+      tag: `garment_${spec.slot}`,
+      bounds,
+    }),
+  ]);
+
+  const budget = Object.freeze({
+    category: 'garment',
+    geometryMode: 'greedy_micro_voxel',
+    maxPrimitives: 84,
+    declaredPrimitives: spec.declaredPrimitives,
+    maxVertices: 4200,
+    declaredVertices: spec.declaredVertices,
+    maxDrawCalls: 2,
+    declaredDrawCalls: 2,
+    sharedMaterialKeys: SOFT_CLOTH_SHARED_MATERIAL_KEYS,
+    instanced: false,
+    voxelSizeMeters: spec.voxelSizeMeters,
+    usesSmoothPrimitives: false,
+    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
+  });
+
+  const frozenSpec = Object.freeze({
+    ...spec,
+    hybridRenderHints,
+  });
+
+  function createInstance() {
+    return new IsekaiRelicAndGuildArtifactBase({
+      id: spec.id,
+      name: spec.name,
+      nameEn: spec.nameEn,
+      lore: spec.lore,
+      icon: iconRecipe.recipeId,
+      tags: [...spec.tags],
+      artifactCategory: 'otherworld_hero_keepsake',
+      requiredGuildPlateRank: spec.guildRank,
+      appraisalDifficultyDc: 10,
+      requiresTrueSightEye: false,
+      unidentifiedMask: {
+        maskedNameZh: `未解开的${spec.name}`,
+        maskedLoreZh: '折叠齐整的旅途软布挂件，抖开折痕后便可看清锁边针脚与挂扣构造。',
+        apparentRarity: 'common',
+        disguisedStats: { slot: spec.slot, shellLayer: spec.shellLayer },
+        suspiciousAuraHintZh: '面料垂顺厚实，金属挂扣扣合严密',
+      },
+      revealedTrueState: {
+        trueNameZh: spec.name,
+        trueLoreZh: spec.lore,
+        alignmentAspect: 'blessed',
+        trueRarity: spec.guildRank === 'D' ? 'rare' : 'uncommon',
+        trueStats: {
+          slot: spec.slot,
+          shellLayer: spec.shellLayer,
+          shellOffsetMeters: spec.shellOffsetMeters,
+          polityId: spec.polityId,
+          partArchetype: hybridRenderHints.partArchetype,
+        },
+        passivePowers: [`route_c_v2_${hybridRenderHints.partArchetype}`],
+      },
+    });
+  }
+
+  function buildVisual(ctx = {}) {
+    const grid = spec.sculptFn();
+    return buildSoftClothVisualHandle(frozenSpec, grid, ctx);
+  }
+
+  return Object.freeze({
+    id: spec.id,
+    i18nKey,
+    i18nLoreKey,
+    name: spec.name,
+    nameEn: spec.nameEn,
+    lore: spec.lore,
+    category: 'garment',
+    domain: 'wardrobe',
+    baseClass: 'IsekaiRelicAndGuildArtifactBase',
+    tags: Object.freeze([...spec.tags]),
+    units: 'meter',
+    upAxis: '+Y',
+    forwardAxis: '+Z',
+    pivotOrigin: 'feet_bottom_center',
+    pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+    bounds,
+    colliders,
+    budget,
+    iconRecipe,
+    garmentMeta,
+    hybridRenderHints,
+    createInstance,
+    buildVisual,
+  });
+}
+
+const ALL_SOFT_CLOTH_SPECS = [...CAPES_AND_HEMS_SPECS, ...SCARVES_AND_HAIR_SPECS];
+
+export const SOFT_CLOTH_ENTRIES = Object.freeze(
+  ALL_SOFT_CLOTH_SPECS.map((spec) => createSoftClothWardrobeEntry(spec))
+);
+
+export { SOFT_CLOTH_SHARED_MATERIAL_KEYS, parseDyeHex };
+
+const activePackDisposers = new Set();
+
+export const pack = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: 'pack_c7_route_c_soft_cloth_parts',
+  packVersion: '1.0.0',
+  domain: 'wardrobe',
+  polityIds: SOFT_CLOTH_POLITY_IDS,
+  baseClassesUsed: BASE_CLASSES_USED,
+  lazyLoadable: true,
+  entries: SOFT_CLOTH_ENTRIES,
+
+  async load(scope) {
+    const instances = SOFT_CLOTH_ENTRIES.map((entry) => entry.createInstance());
+    let disposed = false;
+    let cancelHook = null;
+
+    const disposeLoaded = () => {
+      if (disposed) return;
+      disposed = true;
+      activePackDisposers.delete(disposeLoaded);
+      if (typeof cancelHook === 'function') {
+        const fn = cancelHook;
+        cancelHook = null;
+        fn();
+      }
+      instances.length = 0;
+    };
+
+    activePackDisposers.add(disposeLoaded);
+    if (scope && typeof scope.onDispose === 'function' && !scope.disposed) {
+      cancelHook = scope.onDispose(() => {
+        cancelHook = null;
+        disposeLoaded();
+      });
+    }
+
+    return Object.freeze({
+      packId: 'pack_c7_route_c_soft_cloth_parts',
+      entries: SOFT_CLOTH_ENTRIES,
+      instances: Object.freeze([...instances]),
+      get disposed() {
+        return disposed;
+      },
+      dispose: disposeLoaded,
+    });
+  },
+
+  registerInto(registry) {
+    if (!registry || typeof registry !== 'object') {
+      throw new TypeError('registerInto requires a valid WorldContentRegistry instance');
+    }
+    let count = 0;
+    for (const entry of SOFT_CLOTH_ENTRIES) {
+      registry.registerIsekaiRelicOrArtifact(entry.createInstance());
+      count += 1;
+    }
+    return count;
+  },
+
+  dispose() {
+    for (const fn of Array.from(activePackDisposers)) {
+      fn();
+    }
+    activePackDisposers.clear();
+  },
+});
+
+export default pack;
