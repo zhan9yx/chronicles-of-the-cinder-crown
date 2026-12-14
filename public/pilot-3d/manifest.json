@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "id": "hero_freeport_wayfarer",
+      "title": "潮汐引路人",
+      "category": "人物",
+      "file": "models/hero_freeport_wayfarer.glb",
+      "pair": "garment_crimson_corsair_cloak",
+      "socket": [
+        0,
+        1.42,
+        0
+      ]
+    },
+    {
+      "id": "creature_frostwing_wyvern",
+      "title": "霜翼海崖龙",
+      "category": "生物",
+      "file": "models/creature_frostwing_wyvern.glb"
+    },
+    {
+      "id": "creature_stormhorn_direwolf",
+      "title": "霜角荒原巨狼",
+      "category": "生物",
+      "file": "models/creature_stormhorn_direwolf.glb"
+    },
+    {
+      "id": "building_dawncrest_apothecary",
+      "title": "晨辉药草工坊",
+      "category": "房子",
+      "file": "models/building_dawncrest_apothecary.glb"
+    },
+    {
+      "id": "building_freeport_harbor_cottage",
+      "title": "铜鸥港湾客栈",
+      "category": "房子",
+      "file": "models/building_freeport_harbor_cottage.glb"
+    },
+    {
+      "id": "garment_crimson_corsair_cloak",
+      "title": "赤帆船长披风",
+      "category": "服装",
+      "file": "models/garment_crimson_corsair_cloak.glb",
+      "pair": "hero_freeport_wayfarer",
+      "socket": [
+        0,
+        1.42,
+        0
+      ]
+    },
+    {
+      "id": "garment_silverleaf_ranger_mantle",
+      "title": "银叶游侠披肩",
+      "category": "服装",
+      "file": "models/garment_silverleaf_ranger_mantle.glb",
+      "pair": "hero_freeport_wayfarer",
+      "socket": [
+        0,
+        1.42,
+        0
+      ]
+    }
+  ]
+}

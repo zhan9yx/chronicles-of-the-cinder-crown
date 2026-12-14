@@ -171,6 +171,8 @@
       transition: transform var(--cc-ease, 170ms ease), border-color var(--cc-ease, 170ms ease), background var(--cc-ease, 170ms ease), box-shadow var(--cc-ease, 170ms ease);
     }
 
+    .pilot-card { grid-column: 1 / -1; border-left-color: var(--apricot-bright); }
+
     .portal-card:hover {
       transform: translateY(-3px);
       background: linear-gradient(180deg, var(--teal-raised) 0%, var(--teal) 100%);
@@ -449,6 +451,24 @@
               <path d="M3 8h10M9 4l4 4-4 4" />
             </svg>
           </span>
+        </div>
+      </a>
+      <a class="portal-card pilot-card" href="./3d-pilot-viewer.html">
+        <div class="card-head">
+          <span class="card-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M12 2 2 9l4 11h12l4-11zM2 9h20L12 2 6 20 12 9l6 11L12 2" />
+            </svg>
+          </span>
+          <span class="card-index">05 / 3D PILOT</span>
+        </div>
+        <div class="card-body">
+          <h2 class="card-title">3D 非体素技术试制展厅</h2>
+          <p class="card-desc">旋转检视人物、飞龙、港湾客栈与披风，切换工作室光照和白模线框，试穿赤帆船长披风。</p>
+        </div>
+        <div class="card-foot">
+          <span class="card-route">./3d-pilot-viewer.html</span>
+          <span class="card-cta">进入展厅</span>
         </div>
       </a>
     </main>
