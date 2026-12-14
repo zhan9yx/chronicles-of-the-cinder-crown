@@ -30,6 +30,10 @@ import {
   validateSavePayloadSerializability,
   validateSaveSchemaVersion,
 } from './LegacySaveAdapter.js';
+import {
+  setDefaultPortableMigrationRegistry,
+  splitLegacyEnvelopeToDualSlice,
+} from './PortableSaveMigration.js';
 
 export { CANONICAL_SAVE_SCHEMA_VERSION };
 export const MIN_MIGRATABLE_SCHEMA_VERSION = 1;
@@ -378,6 +382,7 @@ export class SaveMigrationRegistry {
       ? options.minVersion
       : MIN_MIGRATABLE_SCHEMA_VERSION;
     this._migrations = new Map();
+    this._dualSliceHooks = new Map();
 
     if (options.includeBuiltins !== false) {
       for (const [fromVer, fn] of buildBuiltinMigrationEntries()) {
@@ -617,6 +622,152 @@ export class SaveMigrationRegistry {
       readOnlyProtected: false,
     };
   }
+
+  /* ------------------------------------------------------------------------
+   * A8-03 ADDITIVE DUAL-SLICE MIGRATION HOOKS (100% BACKWARD COMPATIBLE)
+   * ---------------------------------------------------------------------- */
+
+  /**
+   * Registers an additive pure hook executed after V1-V20 -> Dual-Slice splitting.
+   * Hook receives `(splitBundle, ctx)` and may return an enriched `{ profilePatch,
+   * passport, worldInstance, migrationReport }` bundle or `undefined` to keep as-is.
+   */
+  registerDualSliceHook(hookId, hookFn) {
+    if (typeof hookId !== 'string' || hookId.trim().length === 0) {
+      throw new TypeError('registerDualSliceHook requires a non-empty string hookId');
+    }
+    if (typeof hookFn !== 'function') {
+      throw new TypeError('registerDualSliceHook requires a hook function');
+    }
+    this._dualSliceHooks.set(hookId.trim(), hookFn);
+    return this;
+  }
+
+  unregisterDualSliceHook(hookId) {
+    return this._dualSliceHooks.delete(String(hookId ?? '').trim());
+  }
+
+  hasDualSliceHook(hookId) {
+    return this._dualSliceHooks.has(String(hookId ?? '').trim());
+  }
+
+  listDualSliceHooks() {
+    return Array.from(this._dualSliceHooks.keys());
+  }
+
+  /**
+   * Executes step-by-step V1-V20 migration followed by deterministic lossless
+   * dual-slice splitting (`profilePatch`, `passport`, `worldInstance`, `migrationReport`)
+   * and any registered additive dual-slice hooks. Never mutates `originalPayload`.
+   */
+  migrateToDualSlice(originalPayload, options = {}) {
+    const migRes = this.migrateSaveEnvelope(originalPayload, options);
+    if (!migRes.ok) {
+      return makeMigrationFailure(migRes.code, migRes.message, {
+        sourceVersion: migRes.sourceVersion,
+        targetVersion: migRes.targetVersion,
+        detectedVersion: migRes.detectedVersion,
+        failedAtVersion: migRes.failedAtVersion,
+        appliedSteps: migRes.appliedSteps,
+        errors: migRes.errors,
+        profilePatch: null,
+        passport: null,
+        worldInstance: null,
+        migrationReport: {
+          ok: false,
+          code: migRes.code,
+          message: migRes.message,
+          readOnlyProtected: true,
+        },
+      });
+    }
+
+    let splitRes = splitLegacyEnvelopeToDualSlice(migRes.envelope, {
+      ...options,
+      sourceVersion: migRes.sourceVersion,
+      appliedSteps: migRes.appliedSteps,
+      migrationRegistry: this,
+    });
+    if (!splitRes.ok) {
+      return makeMigrationFailure(splitRes.code, splitRes.message, {
+        sourceVersion: migRes.sourceVersion,
+        targetVersion: migRes.targetVersion,
+        appliedSteps: migRes.appliedSteps,
+        errors: splitRes.errors,
+        profilePatch: null,
+        passport: null,
+        worldInstance: null,
+        migrationReport: splitRes.migrationReport,
+      });
+    }
+
+    const appliedHooks = [];
+    for (const [hookId, hookFn] of this._dualSliceHooks.entries()) {
+      try {
+        const working = clonePayloadDeep({
+          profilePatch: splitRes.profilePatch,
+          passport: splitRes.passport,
+          worldInstance: splitRes.worldInstance,
+          migrationReport: splitRes.migrationReport,
+        });
+        const hookOut = hookFn(working, {
+          sourceVersion: migRes.sourceVersion,
+          targetVersion: migRes.targetVersion,
+          appliedSteps: [...migRes.appliedSteps],
+          options,
+        });
+        if (hookOut !== undefined) {
+          if (
+            !isPlainObject(hookOut) ||
+            !isPlainObject(hookOut.passport) ||
+            !isPlainObject(hookOut.worldInstance)
+          ) {
+            return makeMigrationFailure(
+              'INVALID_DUAL_SLICE_HOOK',
+              `Dual-slice hook "${hookId}" returned invalid bundle shape`,
+              {
+                sourceVersion: migRes.sourceVersion,
+                failedHookId: hookId,
+                appliedHooks: [...appliedHooks],
+                profilePatch: null,
+                passport: null,
+                worldInstance: null,
+              }
+            );
+          }
+          splitRes = {
+            ...splitRes,
+            ...hookOut,
+          };
+        }
+        appliedHooks.push(hookId);
+      } catch (err) {
+        return makeMigrationFailure(
+          err?.code || 'DUAL_SLICE_HOOK_FAILED',
+          `Dual-slice hook "${hookId}" failed: ${err?.message || String(err)}`,
+          {
+            sourceVersion: migRes.sourceVersion,
+            failedHookId: hookId,
+            appliedHooks: [...appliedHooks],
+            profilePatch: null,
+            passport: null,
+            worldInstance: null,
+          }
+        );
+      }
+    }
+
+    return {
+      ...splitRes,
+      sourceVersion: migRes.sourceVersion,
+      targetVersion: migRes.targetVersion,
+      migratedFromLegacy: migRes.migratedFromLegacy,
+      appliedSteps: [...migRes.appliedSteps],
+      appliedDualSliceHooks: appliedHooks,
+      conflicts: [...migRes.conflicts],
+      readOnlyProtected: false,
+    };
+  }
 }
 
 export function createSaveMigrationRegistry(options = {}) {
@@ -626,6 +777,7 @@ export function createSaveMigrationRegistry(options = {}) {
 export const defaultSaveMigrationRegistry = new SaveMigrationRegistry({
   includeBuiltins: true,
 });
+setDefaultPortableMigrationRegistry(defaultSaveMigrationRegistry);
 
 export function registerMigration(fromVersion, migratorFn) {
   return defaultSaveMigrationRegistry.registerMigration(fromVersion, migratorFn);
@@ -635,8 +787,17 @@ export function unregisterMigration(fromVersion) {
   return defaultSaveMigrationRegistry.unregisterMigration(fromVersion);
 }
 
+export function registerDualSliceHook(hookId, hookFn) {
+  return defaultSaveMigrationRegistry.registerDualSliceHook(hookId, hookFn);
+}
+
+export function unregisterDualSliceHook(hookId) {
+  return defaultSaveMigrationRegistry.unregisterDualSliceHook(hookId);
+}
+
 export function resetDefaultSaveMigrations() {
   defaultSaveMigrationRegistry._migrations.clear();
+  defaultSaveMigrationRegistry._dualSliceHooks.clear();
   for (const [fromVer, fn] of buildBuiltinMigrationEntries()) {
     defaultSaveMigrationRegistry._migrations.set(fromVer, fn);
   }
@@ -648,4 +809,11 @@ export function migrateSaveEnvelope(originalPayload, options = {}) {
     ? options.registry
     : defaultSaveMigrationRegistry;
   return registry.migrateSaveEnvelope(originalPayload, options);
+}
+
+export function migrateSaveToDualSlice(originalPayload, options = {}) {
+  const registry = options.registry instanceof SaveMigrationRegistry
+    ? options.registry
+    : defaultSaveMigrationRegistry;
+  return registry.migrateToDualSlice(originalPayload, options);
 }

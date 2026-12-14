@@ -16,6 +16,7 @@
  */
 
 import type { CharacterRecord } from './Character.js';
+import type { PassportId, ProfileId, WorldId } from './Passport.js';
 import type { WorldClockState } from './Time.js';
 
 export type SaveSlotKind = 'initial' | 'manual' | 'auto' | 'quick';
@@ -99,6 +100,31 @@ export interface V19FidelityMarkers {
 }
 
 /**
+ * Pointer to a committed CharacterPassport or WorldInstance storage slice
+ * used by dual-slice atomic saves (Wave 8 A-P02, contractVersion = 1).
+ */
+export interface SaveSliceRef {
+  id: PassportId | WorldId | string;
+  revision: number;
+  checksum: string;
+  storageFormatVersion: 1;
+}
+
+/**
+ * Optional extensions.portabilityV1 metadata embedded in V20 compatibility
+ * envelopes during Wave 8 dual-slice transition.
+ */
+export interface SavePortabilityV1Extension {
+  passportId: PassportId;
+  passportRevision: number;
+  worldId: WorldId;
+  worldRevision: number;
+  membershipId?: string;
+  commitId: string;
+  storageFormatVersion: 1;
+}
+
+/**
  * Canonical versioned campaign save envelope (schemaVersion 19/20, contractVersion 1).
  */
 export interface SaveEnvelope {
@@ -120,6 +146,10 @@ export interface SaveEnvelope {
   extensions: Record<string, unknown>;
   checksum: string;
   crc32Signature?: string;
+  profileId?: ProfileId;
+  passportRef?: SaveSliceRef;
+  worldInstanceRef?: SaveSliceRef;
+  dualSliceVersion?: 1;
 }
 
 export interface SaveResultSuccess {

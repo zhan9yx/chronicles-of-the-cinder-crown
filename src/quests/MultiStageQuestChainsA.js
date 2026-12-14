@@ -4,7 +4,7 @@
  * Multi-Stage Interlocking Urban, Dwarven & Frontier Quest Chains (Group A)
  * & Unified Polymorphic QuestChainExecutionEngine
  *
- * Authentic Baldur's Gate 3 / Pillars of Eternity Tabletop Literary Chinese.
+ * Authentic Dark-Fantasy Tabletop CRPG Literary Chinese.
  * Strictly ZERO Unicode emojis, ZERO narrator stage-prefix tags, ZERO combinatorial templates.
  */
 
@@ -22,6 +22,24 @@ import {
 import {
   EXHIBITS
 } from '../narrative/EmergentQuestsAndLore.js';
+import { resolveTerm } from '../i18n/index.js';
+
+const LEX_LONGBAY_COAST = resolveTerm('region.longbay_coast');
+const LEX_FOUR_REALMS = resolveTerm('region.four_realms');
+const LEX_UNDERLANDS = resolveTerm('region.underlands');
+const LEX_DAWNCREST = resolveTerm('city.dawncrest');
+const LEX_WHITEBIRCH = resolveTerm('city.whitebirch');
+const LEX_CLIFFERRY = resolveTerm('city.clifferry');
+const LEX_CLIFFERRY_FOLK = resolveTerm('race.clifferry_folk');
+const LEX_DEEPWELL = resolveTerm('landmark.deepwell');
+const LEX_GLASSBACK = resolveTerm('creature.glassback');
+const LEX_MOSSBACK_BEAR = resolveTerm('creature.mossback_bear');
+const LEX_FRAN = resolveTerm('npc.fran_maret');
+const LEX_RUDA = resolveTerm('npc.ruda_pell');
+const LEX_OREN = resolveTerm('npc.oren_hale');
+const LEX_UNDERLAND_COOKING = resolveTerm('system.underland_cooking');
+const LEX_VEINSILVER = resolveTerm('material.veinsilver');
+
 
 import {
   DIPLOMATIC_TREATY_TYPES,
@@ -578,7 +596,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'c2_s2_drow_underdark_bluff',
-            label: '以幽暗地域督运使口吻喝止雷恩，斥责甲板漏出灰矮人汞渣。',
+            label: `以${LEX_UNDERLANDS}督运使口吻喝止雷恩，斥责甲板漏出灰矮人汞渣。`,
             skill: null,
             dc: null,
             requiredTag: '卓尔',
@@ -750,7 +768,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
         choices: [
           {
             id: 'c3_s1_shield_dwarf_kinship',
-            label: '以摩拉丁魂炉之誓行碰锤礼，请准下井寻人以免氏族内耗。',
+            label: '以锻炉先祖之誓行碰锤礼，请准下井寻人以免氏族内耗。',
             skill: null,
             dc: null,
             requiredTag: '盾矮人',
@@ -2903,7 +2921,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
         choices: [
           {
             id: 'kallen_s3_c1_diplomacy_ratify_defense_pact',
-            label: '当众宣读暮望昭雪判词恢复灰旗营番号，并促成霜脊军政领签署《边防联防军约》。',
+            label: '当众宣读暮望昭雪判词，促成霜脊签署《边防联防军约》。',
             skill: '游说',
             dc: 14,
             requiredTag: null,
@@ -3032,7 +3050,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
    * ------------------------------------------------------------------------ */
   {
     id: 'chain_companion_thorin_clockwork_titan_vein',
-    name: '《铜须失落勘脉图与发条巨神坑》',
+    name: '《铜须勘脉与发条坑》',
     nameEn: 'Lost Copperbeard Survey & The Clockwork Titan Pit',
     icon: 'icon_anvil',
     companionId: 'thorin_copperbeard',
@@ -3136,7 +3154,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
       },
       {
         id: 'thorin_s2_steam_derrick_excavation',
-        title: '蒸汽绞盘吊机与失控钢臂',
+        title: '蒸汽吊机与失控钢臂',
         settlementId: 'settlement_duergar_foundry',
         worldPos: { x: -234.0, z: -256.0 },
         npcSpeaker: '索林与被困勘探技师',
@@ -3231,7 +3249,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
         choices: [
           {
             id: 'thorin_s3_c1_ratify_trade_and_clockwork_pact',
-            label: '促成铜砧山国与秘银发条勘探团签署《通商互惠盟契》，共享富银矿脉与蒸汽机巧。',
+            label: '促成铜砧山国与发条勘探团签署《通商互惠盟契》。',
             skill: '游说',
             dc: 14,
             requiredTag: null,
@@ -3278,7 +3296,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'thorin_s3_c2_arcana_awaken_titan_sentinel',
-            label: '将主簧装入深坑远古泰坦发条卫士胸腔，缔结《学术与灵脉共研协定》永镇西境地脉！',
+            label: '将主簧装入深坑发条巨卫胸腔，缔结共研协定镇护地脉。',
             skill: '调查',
             dc: 14,
             requiredTag: null,
@@ -3320,7 +3338,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'thorin_s3_c3_combat_purge_redfang_sapper_raid',
-            label: '趁赤牙劫矿主力反扑西哨门，随索林与矮人重锤卫出城决战，彻底砸碎敌军攻城火药车！',
+            label: '随索林与矮人重锤卫出城迎战，摧毁赤牙攻城火药车。',
             skill: null,
             dc: null,
             requiredTag: null,
@@ -3367,7 +3385,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
    * ------------------------------------------------------------------------ */
   {
     id: 'chain_steppe_camel_golden_bridle_pact',
-    name: '《金铃双峰驼道与风动转经盟》',
+    name: '《金铃驼道与转经盟》',
     nameEn: 'Golden-Bell Bactrian Caravan & The Wind-Prayer Covenant',
     icon: 'icon_pack',
     regionId: 'anchor_high_town',
@@ -3385,7 +3403,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
     stages: [
       {
         id: 'steppe_s1_oasis_camel_corral',
-        title: '绿洲饮水湾的受惊双峰驼',
+        title: '绿洲湾的受惊双峰驼',
         settlementId: 'anchor_high_town',
         worldPos: { x: 166.0, z: -88.0 },
         npcSpeaker: '金铃驼首巴图尔汗',
@@ -3463,7 +3481,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
       },
       {
         id: 'steppe_s2_wind_prayer_wheel_pass',
-        title: '苍风山口的风动铜转经筒',
+        title: '苍风山口的铜转经筒',
         settlementId: 'settlement_ironthorn_tollgate',
         worldPos: { x: 84.0, z: 66.0 },
         npcSpeaker: '司风萨满乌兰',
@@ -3664,7 +3682,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
    * ------------------------------------------------------------------------ */
   {
     id: 'chain_greysail_freeport_siren_armada',
-    name: '《灰帆避风港与黑帆海妖雾舰》',
+    name: '《灰帆港与海妖雾舰》',
     nameEn: 'Greysail Freeport & The Blacksail Siren Armada',
     icon: 'icon_boot',
     regionId: 'settlement_greyhaven_port',
@@ -3686,7 +3704,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
     stages: [
       {
         id: 'greysail_s1_harbor_crane_sabotage',
-        title: '断缆的港口货运绞盘吊机',
+        title: '断缆的港口货运吊机',
         settlementId: 'settlement_greyhaven_port',
         worldPos: { x: -212.0, z: 48.0 },
         npcSpeaker: '灰帆大掌柜洛伦佐',
@@ -3767,7 +3785,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
       },
       {
         id: 'greysail_s2_reef_beacon_siren_fog',
-        title: '暗礁灯塔与海妖唤潮迷雾',
+        title: '暗礁灯塔与海妖浓雾',
         settlementId: 'settlement_blackwake_cove',
         worldPos: { x: -282.0, z: 96.0 },
         npcSpeaker: '黑帆大船长范德尔与海妖祭司',
@@ -3852,7 +3870,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
       },
       {
         id: 'greysail_s3_maritime_free_trade_accord',
-        title: '灰帆议事厅的海陆通商大典',
+        title: '灰帆厅的海陆通商礼',
         settlementId: 'settlement_greyhaven_port',
         worldPos: { x: -210.0, z: 45.5 },
         npcSpeaker: '大掌柜洛伦佐与海事执政官科林',
@@ -3861,7 +3879,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
         choices: [
           {
             id: 'greysail_s3_c1_ratify_dual_maritime_trade_pact',
-            label: '促成灰帆自由行商驿盟与灰港海湾自由邦联署《通商互惠盟契》，贯通海陆免税走廊！',
+            label: '促成灰帆驿盟与灰港自由邦联署《通商互惠盟契》。',
             skill: '游说',
             dc: 13,
             requiredTag: null,
@@ -3946,7 +3964,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'greysail_s3_c3_combat_board_blacksail_flagship',
-            label: '趁范德尔残舰潜回外礁报复，亲率武装商船跳帮决战，一举歼灭黑帆五兵种精锐！',
+            label: '率武装商船迎击外礁残舰，跳帮决战肃清黑帆主力。',
             skill: null,
             dc: null,
             requiredTag: null,
@@ -3984,7 +4002,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
   },
   {
     id: 'quest_v18_01_sunken_golden_country_feast',
-    name: '《地下五层的炊烟：黄金乡的魔物盛宴》',
+    name: '《黄金乡的魔物盛宴》',
     nameEn: 'Cooking Smoke on Floor Five: Monster Feast of the Golden Country',
     icon: 'icon_chalice',
     regionId: 'anchor_mill_gorge',
@@ -4010,7 +4028,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
         targetStageId: 'v18_q01_s2_watermill_scorpion_hotpot',
         dcDelta: -2,
         grantsAdvantage: true,
-        note: '你熟读森西《暗河水车屋手记》，深谙挑除大蝎苦胆囊与保留走路菇再生菌盘之法。'
+        note: '你熟读芙兰《暗河水车屋手记》，深谙挑除大蝎苦胆囊与保留走路菇再生菌盘之法。'
       },
       {
         requiredFlag: 'lore_saga01_royal_spice_ledger_read',
@@ -4029,17 +4047,17 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
         whenSagaThreads: ['saga_11_sky_island_dragon_recipe_griffon_knight'],
         dcDelta: -2,
         grantsAdvantage: true,
-        echoDialogueZh: '雷蒙与森西惊喜地翻阅你带来的浮空古银龙湿泥加压蜜炙译稿，将其融入圆桌主菜火候！',
+        echoDialogueZh: '雷蒙与芙兰惊喜地翻阅你带来的浮空古银龙湿泥加压蜜炙译稿，将其融入圆桌主菜火候！',
         bonusChoiceBranch: null
       }
     ],
     tags: ['labyrinth_ecology', 'monster_cuisine', 'golden_country', 'delicious_dungeon'],
-    lore: '灰星公会第三勘探队因干粮霉变失联于迷宫深处。自二层暗河水车屋与矮人森西合煮大蝎走路菇浓汤起步，借苦艾暖烟无损穿过四层活动铠甲防线，终抵五层沉没黄金乡农舍揭开古代魔导天穹存续之谜，以一场百魔圆桌盛宴化解三百年深层怨念。',
+    lore: '灰星公会第三勘探队因干粮霉变失联于迷宫深处。自二层暗河水车屋与矮人厨师芙兰合煮大蝎走路菇浓汤起步，借苦艾暖烟无损穿过四层活动铠甲防线，终抵五层沉没黄金乡农舍揭开古代魔导天穹存续之谜，以一场百魔圆桌盛宴化解三百年深层怨念。',
     startStageId: 'v18_q01_s1_guild_missing_expedition',
     stages: [
       {
         id: 'v18_q01_s1_guild_missing_expedition',
-        title: '霉变的军粮袋与地下炊烟传闻',
+        title: '霉变军粮与地下炊烟',
         settlementId: 'anchor_mill_gorge',
         worldPos: { x: 8.5, z: -6.0 },
         npcSpeaker: '灰星公会看板娘艾莉西亚',
@@ -4048,7 +4066,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
         choices: [
           {
             id: 'v18_q01_s1_c1_investigate_spice_aroma',
-            label: '真眼查验裂口飘来的油脂蒸汽颗粒，分辨出宫廷御用岩盐鼠尾草与甲壳高汤成分。',
+            label: '细辨裂口飘来的蒸汽香气，认出御用鼠尾草与甲壳高汤。',
             skill: '调查',
             dc: 12,
             requiredTag: null,
@@ -4065,7 +4083,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q01_s1_c2_medicine_diagnose_mold_spores',
-            label: '剖验发霉军粮袋，指出浅层迷宫湿热孢子专蚀精面干粮，唯有现采鲜食方能久撑。',
+            label: '剖验霉变军粮，指出浅层湿热孢子专蚀干粮、须靠鲜食补给。',
             skill: '医术',
             dc: 12,
             requiredTag: null,
@@ -4101,16 +4119,16 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
       },
       {
         id: 'v18_q01_s2_watermill_scorpion_hotpot',
-        title: '二层暗河水车屋的大蝎子走路菇铁锅',
+        title: '二层水车屋的大铁锅',
         settlementId: 'anchor_mill_gorge',
         worldPos: { x: 18.4, z: -24.5 },
-        npcSpeaker: '矮人魔物料理师森西·岩炉',
+        npcSpeaker: `矮人魔物料理师${LEX_FRAN}`,
         propKind: 'cauldron',
-        sceneText: '百年前随地层沉入迷宫二层的橡木水车屋依旧借暗河飞瀑吱呀转动。大胡子矮人森西正把三名饿得眼冒金星的公会勘探队员按在木凳上，一口养护得乌黑发亮的精锻大铁锅里翻滚着乳白鲜香的大蝎螯足与金黄走路菇片，只是尚缺最后一道去腥提鲜工序。',
+        sceneText: '百年前随地层沉入迷宫二层的橡木水车屋依旧借暗河飞瀑吱呀转动。矮人厨师芙兰正把三名饿得眼冒金星的公会勘探队员按在木凳上，一口养护得乌黑发亮的精锻大铁锅里翻滚着乳白鲜香的大蝎螯足与金黄走路菇片，只是尚缺最后一道去腥提鲜工序。',
         choices: [
           {
             id: 'v18_q01_s2_c1_sleight_excise_scorpion_gall',
-            label: '操窄刃替森西精准挑除巨蝎尾节紫绿苦胆囊，并以贴根平切法留走路菇白菌盘放归湿泥再生。',
+            label: '操窄刃替芙兰挑净巨蝎苦胆囊，贴根平切走路菇留菌盘放归。',
             skill: '巧手',
             dc: 13,
             requiredTag: null,
@@ -4122,12 +4140,12 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
             itemRewardId: null,
             yieldsExhibitId: null,
             spawnCombatArchetypes: [],
-            outcomeText: '刀光轻闪胆囊完好剥离，汤色瞬间澄白如凝脂、鲜甜胜过深海帝王蟹！森西抚掌大赞你深谙“敬畏迷宫生态、绝不竭泽而渔”的料理正道，邀你同赴五层黄金乡与雷蒙老御厨会合！',
-            failOutcomeText: '胆囊微破染苦一角，森西眼疾手快舀去浮沫投入烤昆布补救，热汤依旧救活了饥肠辘辘的勘探队。'
+            outcomeText: '刀光轻闪胆囊完好剥离，汤色瞬间澄白如凝脂、鲜甜胜过深海帝王蟹！芙兰抚掌大赞你深谙“敬畏迷宫生态、绝不竭泽而渔”的料理正道，邀你同赴五层黄金乡与雷蒙老御厨会合！',
+            failOutcomeText: '胆囊微破染苦一角，芙兰眼疾手快舀去浮沫投入烤昆布补救，热汤依旧救活了饥肠辘辘的勘探队。'
           },
           {
             id: 'v18_q01_s2_c2_arcana_appraise_kelpie_broth_mana',
-            label: '真眼鉴定晒干史莱姆胶膜粉丝与水马退换老昆布的温和魔力亲和性，调配抗迷宫瘴气高汤。',
+            label: '查验干胶膜丝与老昆布的魔力亲和，调配抗瘴清汤。',
             skill: '奥术',
             dc: 13,
             requiredTag: null,
@@ -4139,12 +4157,12 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
             itemRewardId: null,
             yieldsExhibitId: null,
             spawnCombatArchetypes: [],
-            outcomeText: '胶膜粉丝吸饱水马昆布谷氨酸与微量地脉魔素，一碗下肚全队寒湿尽驱！森西欣然赠你一包苦艾松脂干叶，助你无伤通过四层活动铠甲回廊。',
+            outcomeText: '胶膜粉丝吸饱水马昆布谷氨酸与微量地脉魔素，一碗下肚全队寒湿尽驱！芙兰欣然赠你一包苦艾松脂干叶，助你无伤通过四层活动铠甲回廊。',
             failOutcomeText: '火候稍猛令魔素逸散三分，但鲜美浓汤仍令勘探队员恢复体力平安返程。'
           },
           {
             id: 'v18_q01_s2_c3_dwarf_tag_season_iron_wok',
-            label: '以铜砧古法替森西用火蜥蜴脂重新开锅养铁，畅谈矮人炉火与百年饮食哲学。',
+            label: '以铜砧古法替芙兰用火蜥蜴脂重新开锅养铁，畅谈矮人炉火与百年饮食哲学。',
             skill: null,
             dc: null,
             requiredTag: '[盾矮人]',
@@ -4156,22 +4174,22 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
             itemRewardId: null,
             yieldsExhibitId: null,
             spawnCombatArchetypes: [],
-            outcomeText: '精铁锅面泛起幽蓝油膜荷叶不沾！森西引你为平生知己，扛起大铁锅亲自领你取道四层直奔五层黄金乡！'
+            outcomeText: '精铁锅面泛起幽蓝油膜荷叶不沾！芙兰引你为平生知己，扛起大铁锅亲自领你取道四层直奔五层黄金乡！'
           }
         ]
       },
       {
         id: 'v18_q01_s3_fourth_floor_mugwort_passage',
-        title: '四层卫戍东廊的苦艾烟与护门空甲',
+        title: '四层东廊与护门空甲',
         settlementId: 'anchor_faction_keep',
         worldPos: { x: 141.0, z: 132.0 },
-        npcSpeaker: '迷宫生态学者欧内斯特与矮人森西',
+        npcSpeaker: '迷宫生态学者欧内斯特与矮人厨师芙兰',
         propKind: 'brazier',
         sceneText: '下行至迷宫第四层半塌北关卫戍回廊，成排空心板甲在幽暗中咔哒迈步封锁了通往五层升降井的石门。领头那具右肩佩缺角橡叶铜章的独臂铠甲横钝剑当关，甲缝间隐现成串淡紫贻贝状拟态软体虫群。',
         choices: [
           {
             id: 'v18_q01_s3_c1_medicine_burn_mugwort_soothe_colony',
-            label: '点燃森西所备苦艾松脂暖烟缓熏甲缝，不伤半具旧甲令软体子群温和松盘让道。',
+            label: '点燃芙兰所备苦艾松脂暖烟缓熏甲缝，不伤半具旧甲令软体子群温和松盘让道。',
             skill: '医术',
             dc: 13,
             requiredTag: null,
@@ -4217,14 +4235,14 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
             itemRewardId: null,
             yieldsExhibitId: null,
             spawnCombatArchetypes: [],
-            outcomeText: '森西锅里的熟脂令百年铁枢滑顺无声，一股夹杂麦穗清香与温泉水汽的暖风自五层扑面而来！',
+            outcomeText: '芙兰锅里的熟脂令百年铁枢滑顺无声，一股夹杂麦穗清香与温泉水汽的暖风自五层扑面而来！',
             failOutcomeText: '石阶碎砾轻响惊动巡逻空甲，你们疾步滑入五层封门缓冲拱化险为夷。'
           }
         ]
       },
       {
         id: 'v18_q01_s4_golden_country_sky_dome',
-        title: '五层沉没黄金乡的魔导天穹与流放御厨',
+        title: '沉没黄金乡与老御厨',
         settlementId: 'settlement_goldensheaf_windmill',
         worldPos: { x: 92.0, z: -24.0 },
         npcSpeaker: '前首席御厨长雷蒙·金勺',
@@ -4233,7 +4251,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
         choices: [
           {
             id: 'v18_q01_s4_c1_arcana_diagnose_solar_dome_symbiosis',
-            label: '勘验古代魔导天穹回路，发现九头魔蛇并非破坏者，而是因地脉燥火淤积才本能吞吸晶石余热！',
+            label: '勘验魔导天穹回路，查明九头蛇实因地脉燥火才吞吸晶石余热。',
             skill: '奥术',
             dc: 14,
             requiredTag: null,
@@ -4245,12 +4263,12 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
             itemRewardId: null,
             yieldsExhibitId: 'clue_golden_country_ambrosia_grain',
             spawnCombatArchetypes: [],
-            outcomeText: '你揭开三百年生态真相：古黄金乡天穹靠甘露魔蛇代谢地热方能恒温运转！雷蒙与森西拍案定计——以极寒霜纹炎鳞松露配黄金麦酿烹制“清火百味大餐”，既安抚魔蛇又泄去晶核燥火！',
+            outcomeText: '你揭开三百年生态真相：古黄金乡天穹靠甘露魔蛇代谢地热方能恒温运转！雷蒙与芙兰拍案定计——以极寒霜纹炎鳞松露配黄金麦酿烹制“清火百味大餐”，既安抚魔蛇又泄去晶核燥火！',
             failOutcomeText: '虽未算尽全部符文回路，雷蒙仍从魔蛇嗜食甘露麦芽的习性悟出以食化干戈之策。'
           },
           {
             id: 'v18_q01_s4_c2_persuade_raymond_show_lemon_ledger',
-            label: '向雷蒙呈验官道阁楼保全的御膳房拒毒密账或转达徒弟克拉拉口信，解开老御厨心结。',
+            label: '向雷蒙呈验御膳房拒毒密账并转达徒弟口信，解开其心结。',
             skill: '游说',
             dc: 13,
             requiredTag: null,
@@ -4262,12 +4280,12 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
             itemRewardId: null,
             yieldsExhibitId: 'clue_golden_country_ambrosia_grain',
             spawnCombatArchetypes: [],
-            outcomeText: '得知小徒弟平安且铁证尚存，雷蒙老泪纵横，精神大振取出珍藏三十年的百年甘露陈曲，誓与森西合烹旷世奇宴平定黄金乡躁动！',
+            outcomeText: '得知小徒弟平安且铁证尚存，雷蒙老泪纵横，精神大振取出珍藏三十年的百年甘露陈曲，誓与芙兰合烹旷世奇宴平定黄金乡躁动！',
             failOutcomeText: '雷蒙感念你千里传讯之义，抖擞精神打开地下冰窖取出压箱底的珍稀香料备宴。'
           },
           {
             id: 'v18_q01_s4_c3_perception_harvest_ambrosia_flamecap',
-            label: '深入黄金乡梯田边缘温泉雾涧，无损采收镇热主材“霜纹赤金松露菌心”与甘露麦穗。',
+            label: '深入梯田雾涧，无损采收霜纹松露菌心与甘露麦穗。',
             skill: '察觉',
             dc: 14,
             requiredTag: null,
@@ -4286,16 +4304,16 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
       },
       {
         id: 'v18_q01_s5_hundred_monster_roundtable_feast',
-        title: '百魔圆桌盛宴与《百味魔物本草》终章',
+        title: '百魔圆桌与魔物本草',
         settlementId: 'settlement_goldensheaf_windmill',
         worldPos: { x: 88.0, z: -28.0 },
-        npcSpeaker: '御厨长雷蒙、矮人森西与黄金乡遗民长老',
+        npcSpeaker: '御厨长雷蒙、矮人厨师芙兰与黄金乡遗民长老',
         propKind: 'table',
         sceneText: '黄金乡中央晒麦广场架起三口巨型铸铁釜，宝箱怪雪蟹清汤、霜纹松露炙龙排与甘露金穗麦酒异香冲霄。盘踞天穹柱顶的九头甘露守门魔蛇垂下九颗硕大蛇首，吸食清火香羹后褪去狂暴赤鳞，天穹辉光重归温润琥珀色！围绕这片地下丰饶桃源与《百味魔物本草》的归属，你迎来了最终抉择。',
         choices: [
           {
             id: 'v18_q01_s5_c1_publish_codex_vindicate_royal_chef',
-            label: '将《百味魔物本草》与拒毒密账同步刊行四国六盟，彻底洗刷雷蒙冤案并向饥荒边地推广抗灾金穗麦种！',
+            label: '将《百味魔物本草》与拒毒密账刊行诸邦，为雷蒙正名并推广良种。',
             skill: '游说',
             dc: 13,
             requiredTag: null,
@@ -4322,12 +4340,12 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
             itemRewardId: 'scroll_heroes_feast_recipe_codex',
             yieldsExhibitId: null,
             spawnCombatArchetypes: [],
-            outcomeText: '内廷鸩毒丑闻震动王都，雷蒙获昭雪复爵却婉拒回宫，留守五层与森西共办地下料理学堂；抗病金穗麦种经双峰驼道播撒四方，万民感念！',
+            outcomeText: '内廷鸩毒丑闻震动王都，雷蒙获昭雪复爵却婉拒回宫，留守五层与芙兰共办地下料理学堂；抗病金穗麦种经双峰驼道播撒四方，万民感念！',
             failOutcomeText: '即便旧贵百般阻挠，行商公会仍将《百味魔物本草》印行万册，黄金乡麦种顺利泽被边民！'
           },
           {
             id: 'v18_q01_s5_c2_establish_deep_labyrinth_sanctuary_inn',
-            label: '尊重老御厨清净隐居之志，与灰星公会缔结保密盟契，将五层田庄设为深层讨伐者免费救济热汤驿！',
+            label: '顺应老御厨隐居心愿，与公会定约将五层田庄设为深层热汤驿。',
             skill: '洞悉',
             dc: 12,
             requiredTag: null,
@@ -4350,12 +4368,12 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
             itemRewardId: 'scroll_heroes_feast_recipe_codex',
             yieldsExhibitId: null,
             spawnCombatArchetypes: [],
-            outcomeText: '五层黄金乡化作深渊前线最温暖的不灭炊烟灯塔——凡力竭伤重踏入麦田之冒险者，皆可得森西与雷蒙亲盛的一碗救命百味浓汤！',
+            outcomeText: '五层黄金乡化作深渊前线最温暖的不灭炊烟灯塔——凡力竭伤重踏入麦田之冒险者，皆可得芙兰与雷蒙亲盛的一碗救命百味浓汤！',
             failOutcomeText: '盟契顺利落印，黄金乡隐于世外喧嚣，唯向真正敬畏迷宫生态的旅人敞开柴门。'
           },
           {
             id: 'v18_q01_s5_c3_repel_cinder_glutton_cultists_at_banquet',
-            label: '迎头痛击企图趁宴会夺取魔导天穹晶核的烬冠暴食祭司分队，以武力彻底奠定黄金乡自治和平！',
+            label: '迎击趁宴偷袭天穹晶核的烬冠祭司分队，捍卫黄金乡安宁。',
             skill: null,
             dc: null,
             requiredTag: null,
@@ -4382,7 +4400,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
               'cinder_ashblade_zealot',
               'cinder_hellhound_handler'
             ],
-            outcomeText: '森西抡起三十斤精铁大锅拍飞偷袭刺客，你们与温顺助战的九头甘露蛇并肩横扫烬冠邪徒，饭后一曲庆功歌彻响地下晴空！'
+            outcomeText: '芙兰抡起三十斤精铁大锅拍飞偷袭刺客，你们与温顺助战的九头甘露蛇并肩横扫烬冠邪徒，饭后一曲庆功歌彻响地下晴空！'
           }
         ]
       }
@@ -4390,7 +4408,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
   },
   {
     id: 'quest_v18_02_otherworlder_astrolabe_covenant',
-    name: '《三百年前的异乡人：星野怀表与裂冠召唤阵》',
+    name: '《异乡怀表与召唤阵》',
     nameEn: 'The Stranger from Three Centuries Ago: Hoshino Pocketwatch & Rift Summoning Array',
     icon: 'icon_scroll',
     regionId: 'settlement_copperanvil_hold',
@@ -4425,7 +4443,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
     stages: [
       {
         id: 'v18_q02_s1_roadside_hexagram_calculus',
-        title: '路畔六芒石环里的桐油粉笔微积分',
+        title: '路畔石环与粉笔算式',
         settlementId: 'anchor_mill_gorge',
         worldPos: { x: 24.0, z: 22.0 },
         npcSpeaker: '发条测绘员芬恩',
@@ -4468,7 +4486,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q02_s1_c3_sleight_reseal_chalk_with_beeswax',
-            label: '用透明蜂蜡与熟桐油悉心修补剥落边缘，完整拓印三百年前异界学者的粉笔真迹。',
+            label: '以蜂蜡与熟桐油修护剥落石面，拓印三百年前的粉笔算稿。',
             skill: '巧手',
             dc: 12,
             requiredTag: null,
@@ -4487,7 +4505,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
       },
       {
         id: 'v18_q02_s2_copperanvil_pocketwatch_truesight',
-        title: '19石无魔力机械怀表与1924樱花黑白旧照',
+        title: '无魔怀表与黑白旧照',
         settlementId: 'settlement_copperanvil_hold',
         worldPos: { x: -192.0, z: -212.0 },
         npcSpeaker: '灰星首席鉴定师霍勒斯',
@@ -4496,7 +4514,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
         choices: [
           {
             id: 'v18_q02_s2_c1_sleight_calibrate_bimetallic_balance',
-            label: '以精密钟表镊校准停在 11:42 的擒纵叉游丝，触发发条盒底部的六芒尖塔微缩钥匙扣。',
+            label: '以钟表细镊校准停摆游丝，旋开发条盒底的六芒微缩钢钥。',
             skill: '巧手',
             dc: 14,
             requiredTag: null,
@@ -4513,7 +4531,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q02_s2_c2_investigation_decode_silver_halide_script',
-            label: '借三层放大镜辨读黑白相片夹层背面的微型日志，破译“召唤阵相位崩塌”警告。',
+            label: '借放大镜辨读旧照背面的微型日志，破译相位崩塌警告。',
             skill: '调查',
             dc: 13,
             requiredTag: null,
@@ -4530,7 +4548,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q02_s2_c3_insight_empathize_homesick_scholar',
-            label: '从表壳心口摩挲包浆与“秋祭前必归”遗言体悟异乡学者的孤独大义，说服霍勒斯出借原表赴六层寻根。',
+            label: '从表壳包浆与遗言体悟异乡学者心志，说服霍勒斯出借原表。',
             skill: '洞悉',
             dc: 12,
             requiredTag: null,
@@ -4549,16 +4567,16 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
       },
       {
         id: 'v18_q02_s3_starfall_forbidden_summoning_roll',
-        title: '皇家秘档室被涂黑的《异界勇者强召母卷》',
+        title: '皇家秘档与强召母卷',
         settlementId: 'anchor_high_town',
         worldPos: { x: 164.0, z: -90.0 },
         npcSpeaker: '首席观星官艾洛温与王室司礼老臣',
         propKind: 'bookcase',
-        sceneText: '鸦冠与星盘学院共管的铅封秘档地库内，艾洛温用怀表暗格微缩钢钥打开了三百年前初代摄政王的铁匣。羊皮母卷记载着令人心惊的真相：王室当年为求战无不胜的人形兵器强行轰击界壁，却只召来一位手无寸铁的东京物理学者星野诚一，更在剑湾地底撕开了永难愈合的烬冠相位裂隙！',
+        sceneText: '鸦冠与星盘学院共管的铅封秘档地库内，艾洛温用怀表暗格微缩钢钥打开了三百年前初代摄政王的铁匣。羊皮母卷记载着令人心惊的真相：王室当年为求战无不胜的人形兵器强行轰击界壁，却只召来一位手无寸铁的东京物理学者星野诚一，更在长湾地底撕开了永难愈合的烬冠相位裂隙！',
         choices: [
           {
             id: 'v18_q02_s3_c1_arcana_expose_second_summoning_folly',
-            label: '当场核算母卷残余应力，揭穿烬冠教团企图重启召唤阵只会令整片剑湾坠入虚空！',
+            label: '当场核算母卷残余应力，揭穿重启召唤阵将招致地壳塌陷。',
             skill: '奥术',
             dc: 14,
             requiredTag: null,
@@ -4587,12 +4605,12 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
             itemRewardId: null,
             yieldsExhibitId: null,
             spawnCombatArchetypes: [],
-            outcomeText: '司礼老臣羞愧长揖：“无魔力之异乡书生以一己算学撑起剑湾三百年太平，实乃本朝真正无冕国师！”',
+            outcomeText: '司礼老臣羞愧长揖：“无魔力之异乡书生以一己算学撑起长湾海岸三百年太平，实乃本朝真正无冕国师！”',
             failOutcomeText: '观星学派先行将星野正名录收入院史，助你备齐六层抗时滞补给。'
           },
           {
             id: 'v18_q02_s3_c3_deception_bait_cabal_mole_in_archive',
-            label: '故意放出“六层存有二次勇者召唤秘钥”假风声，揪出潜伏秘档库的烬冠内鬼并反夺六层通行符。',
+            label: '放出六层藏有召唤秘钥的假风声，引出秘档库内鬼。',
             skill: '欺瞒',
             dc: 13,
             requiredTag: null,
@@ -4611,7 +4629,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
       },
       {
         id: 'v18_q02_s4_sixth_floor_chrono_shear_corridor',
-        title: '迷宫六层外廊的半秒时滞与噬时魔犬',
+        title: '六层时滞与噬时魔犬',
         settlementId: 'settlement_copperanvil_hold',
         worldPos: { x: -232.0, z: -255.0 },
         npcSpeaker: '发条考古团长赫尔曼·铜镜',
@@ -4620,7 +4638,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
         choices: [
           {
             id: 'v18_q02_s4_c1_perception_sync_pocketwatch_beats',
-            label: '屏息倾听 19 石机械怀表每秒五振的纯物理等时节拍，预判半秒空间剪切提前量破敌！',
+            label: '倾听机械怀表每秒五振的等时节拍，预判半秒时滞破敌。',
             skill: '察觉',
             dc: 14,
             requiredTag: null,
@@ -4637,7 +4655,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q02_s4_c2_athletics_anchor_iron_grounding_rods',
-            label: '顶着时空逆风强行将三根冷铁接地阻尼钎砸入六芒阵眼，锁死噬时魔犬的闪现相位！',
+            label: '顶着逆风将冷铁阻尼钎砸入阵眼，锁死噬时魔犬闪现。',
             skill: '运动',
             dc: 14,
             requiredTag: null,
@@ -4679,16 +4697,16 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
       },
       {
         id: 'v18_q02_s5_sunken_spire_hoshino_covenant',
-        title: '六层书斋《归乡观测手札》与异乡贤者之碑',
+        title: '归乡手札与贤者之碑',
         settlementId: 'anchor_high_town',
         worldPos: { x: 160.0, z: -94.0 },
         npcSpeaker: '异界学者星野诚一留音石英与同行瑟琳娜',
         propKind: 'desk',
-        sceneText: '半沉入六层玄武岩的书斋纤尘不染，黑板上写满工整的曲率阻尼方程，书桌摊着厚达三百页的《归乡观测手札》。留音石英轻旋响起温和青年嗓音：星野耗四十年终算通回东京之门，却发现抽走能量开门将致剑湾十七城塌入虚空，遂甘愿放弃归乡，将返乡阵永久改造成稳固大地的地壳阻尼主锚。',
+        sceneText: '半沉入六层玄武岩的书斋纤尘不染，黑板上写满工整的曲率阻尼方程，书桌摊着厚达三百页的《归乡观测手札》。留音石英轻旋响起温和青年嗓音：星野耗四十年终算通回东京之门，却发现抽走能量开门将致长湾海岸十七城塌入虚空，遂甘愿放弃归乡，将返乡阵永久改造成稳固大地的地壳阻尼主锚。',
         choices: [
           {
             id: 'v18_q02_s5_c1_reunite_watch_and_ratify_anti_summon_pact',
-            label: '将滴答走时的 1924 银壳怀表安放回手札旁与主人团聚，推动四国六盟共署《禁绝跨界强召公约》并立无冕贤者樱花碑！',
+            label: '将走时的银壳怀表放回手札旁，倡议诸邦共署禁绝强召公约。',
             skill: '游说',
             dc: 13,
             requiredTag: null,
@@ -4720,7 +4738,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q02_s5_c2_arcana_upgrade_damping_anchor_network',
-            label: '与瑟琳娜按手札末章算式将相位核心嵌入主锚，令全大陆裂隙魔潮侵蚀度永久锐减！',
+            label: '与瑟琳娜按手札末章算式将相位核心嵌入地脉主锚。',
             skill: '奥术',
             dc: 14,
             requiredTag: null,
@@ -4749,7 +4767,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q02_s5_c3_religion_send_astral_cherry_blossom_projection',
-            label: '以星界折光镜在六层穹顶为星野留影投射一场璀璨故乡春樱幻景，圆先生三百年思乡夙愿。',
+            label: '以折光镜在六层穹顶投射春樱幻景，告慰异乡学者。',
             skill: '宗教',
             dc: 12,
             requiredTag: null,
@@ -4775,7 +4793,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
   },
   {
     id: 'quest_v18_03_seventh_general_dullahan_requiem',
-    name: '《无头骑士的百年晚钟：圣剑晓光与封门誓约》',
+    name: '《无头骑士与封门誓》',
     nameEn: 'Centennial Vespers of the Dullahan: Sacred Sword Dawn & Gate-Sealing Vow',
     icon: 'icon_sword',
     regionId: 'settlement_shattered_blade_barrow',
@@ -4822,7 +4840,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
     stages: [
       {
         id: 'v18_q03_s1_border_unharmed_villages',
-        title: '从不伤民的“魔王军第七干部”奇闻',
+        title: '不伤民的无头黑骑',
         settlementId: 'anchor_high_town',
         worldPos: { x: 168.0, z: -96.0 },
         npcSpeaker: '扫墓盲僧提摩太与赏金猎人头目',
@@ -4831,7 +4849,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
         choices: [
           {
             id: 'v18_q03_s1_c1_insight_question_demon_general_label',
-            label: '审视历年目击卷宗，指出“从不越过圣剑石座一步、专杀出谷魔物”绝非魔王先锋所为。',
+            label: '查验历年目击卷宗，指出黑骑寸步不越石座且专斩出谷魔物。',
             skill: '洞悉',
             dc: 12,
             requiredTag: null,
@@ -4848,7 +4866,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q03_s1_c2_religion_recall_white_lily_crusade',
-            label: '引述百年前永叹历五百四十年白百合圣骑士团断后封门失踪史，推想无头黑骑的真实身份。',
+            label: '引述百年前白百合骑士团断后封门旧史，推想黑骑真身。',
             skill: '宗教',
             dc: 13,
             requiredTag: null,
@@ -4865,7 +4883,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q03_s1_c3_intimidation_warn_arson_bounty_hunters',
-            label: '按剑震慑贪婪赏金团：未查明圣剑石座封门结界关联前，谁敢纵火毁甲便以破坏边防论处！',
+            label: '按剑喝止赏金团：未查明石座封门结界前严禁纵火毁甲。',
             skill: '威吓',
             dc: 13,
             requiredTag: null,
@@ -4884,7 +4902,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
       },
       {
         id: 'v18_q03_s2_barrow_white_lily_silver_spur',
-        title: '断剑冢守墓石屋里的纯银白百合马刺',
+        title: '守墓屋的白百合马刺',
         settlementId: 'settlement_shattered_blade_barrow',
         worldPos: { x: 208.0, z: -144.0 },
         npcSpeaker: '老守墓人约克',
@@ -4893,7 +4911,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
         choices: [
           {
             id: 'v18_q03_s2_c1_investigation_read_inner_spur_motto',
-            label: '细辨马刺内圈微雕家训“晨曦未至，守夜不休——凯乌斯”，锁定五层沉没礼拜堂封门原址。',
+            label: '辨认马刺内圈“守夜不休”家训微雕，锁定五层沉没礼拜堂。',
             skill: '调查',
             dc: 13,
             requiredTag: null,
@@ -4926,7 +4944,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q03_s2_c3_perception_track_hellsteed_hoofprints',
-            label: '勘察圣剑石座四周深浅不一的铁蹄印，发现黑骑每次靠近石座三步皆会强行勒缰跪拜。',
+            label: '勘察石座四周铁蹄印，发现黑骑每近三步皆勒缰跪拜。',
             skill: '察觉',
             dc: 12,
             requiredTag: null,
@@ -4945,7 +4963,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
       },
       {
         id: 'v18_q03_s3_fifth_floor_vestry_blood_vow',
-        title: '迷宫五层沉没礼拜堂的熔断青铜闸与《封门誓书》',
+        title: '沉没礼拜堂与封门誓',
         settlementId: 'settlement_shattered_blade_barrow',
         worldPos: { x: 215.0, z: -152.0 },
         npcSpeaker: '前告解神父约瑟夫的圣光残响',
@@ -4954,7 +4972,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
         choices: [
           {
             id: 'v18_q03_s3_c1_religion_memorize_relief_watch_formula',
-            label: '庄重诵记誓书末尾的换防安魂真言“守夜已毕，晨曦归来”，掌握无损剥离体外怨瘴之法。',
+            label: '铭记誓书末尾的换防安魂祷言，掌握剥离体外怨瘴之法。',
             skill: '宗教',
             dc: 14,
             requiredTag: null,
@@ -4971,7 +4989,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q03_s3_c2_arcana_analyze_abyssal_miasma_parasite',
-            label: '剖析青铜闸缝渗出的黑紫怨瘴结构，找出怨瘴锁链与白百合胸甲银徽的排斥节点。',
+            label: '剖析青铜闸缝渗出的怨瘴纹路，锁定胸甲银徽排斥节点。',
             skill: '奥术',
             dc: 14,
             requiredTag: null,
@@ -4988,7 +5006,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q03_s3_c3_athletics_reinforce_bronze_seal_gate',
-            label: '在返程前搬运玄武岩条石与圣银楔钉加固五层青铜封门巨闸，替老团长永绝后顾之忧！',
+            label: '搬运玄武岩条石与圣银楔钉，重新加固五层青铜封门巨闸。',
             skill: '运动',
             dc: 13,
             requiredTag: null,
@@ -5007,7 +5025,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
       },
       {
         id: 'v18_q03_s4_sacred_sword_rain_confrontation',
-        title: '圣剑石座的子夜冷雨：剥瘴救赎或斩核决断',
+        title: '圣剑石座的子夜决断',
         settlementId: 'settlement_shattered_blade_barrow',
         worldPos: { x: 212.0, z: -146.0 },
         npcSpeaker: '无头统帅杜拉汉（白百合团长凯乌斯）',
@@ -5016,7 +5034,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
         choices: [
           {
             id: 'v18_q03_s4_c1_sleight_raise_spur_shatter_miasma_chains',
-            label: '高举纯银白百合马刺唤起战马共鸣，以钝击精准震碎三处体外怨瘴锁链而不伤胸甲内圣徽！',
+            label: '高举白百合银马刺唤起战马共鸣，钝击震碎体外怨瘴锁链。',
             skill: '巧手',
             dc: 15,
             requiredTag: null,
@@ -5036,7 +5054,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q03_s4_c2_religion_chant_vestry_vow_in_storm',
-            label: '顶着狂暴瘴风当面朗诵五层《封门誓书》三十死士之名，以浩然圣咏烧融寄生怨气！',
+            label: '迎着瘴风朗诵《封门誓书》三十死士英名，驱散寄生怨气。',
             skill: '宗教',
             dc: 14,
             requiredTag: null,
@@ -5056,7 +5074,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q03_s4_c3_combat_forceful_subjugation_abyssal_core',
-            label: '拔剑全力迎战深渊怨瘴化身的冥灯鬼骑卫队，以堂堂正正的骑士决斗击溃附体魔核！',
+            label: '拔剑迎战怨瘴化身的冥灯鬼骑卫队，正面击溃附体魔核。',
             skill: null,
             dc: null,
             requiredTag: null,
@@ -5081,7 +5099,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
       },
       {
         id: 'v18_q03_s5_centennial_dawn_unarmoring_rite',
-        title: '破晓圣剑石座：“守夜已毕，晨曦归来”',
+        title: '圣剑石座的破晓换防',
         settlementId: 'settlement_shattered_blade_barrow',
         worldPos: { x: 212.0, z: -146.0 },
         npcSpeaker: '沉钟大司铎奥勒留、老守墓人约克与卡伦',
@@ -5090,7 +5108,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
         choices: [
           {
             id: 'v18_q03_s5_c1_return_insignia_centennial_homecoming',
-            label: '将银百合圣徽嵌回圣剑石座凹槽，朗诵“守夜已毕，晨曦归来”，为凯乌斯大团长举行百年卸甲安魂大礼！',
+            label: '将银百合圣徽嵌回石座凹槽，诵念换防祷言行百年卸甲礼。',
             skill: '游说',
             dc: 12,
             requiredTag: null,
@@ -5124,7 +5142,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q03_s5_c2_forge_abyssal_ward_monolith_with_core',
-            label: '将剥离出的深渊大魔核熔铸为圣剑石座镇魔副碑，令凯乌斯的封门剑意永久镇压裂谷通道！',
+            label: '将剥离的魔核熔铸为石座镇魔副碑，永封裂谷暗道。',
             skill: '奥术',
             dc: 14,
             requiredTag: null,
@@ -5152,7 +5170,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q03_s5_c3_kallen_inherit_nightwatch_banner',
-            label: '请同行断誓者卡伦上前接过白百合遗誓披风，立誓由生者接替先烈继续守望黎明！',
+            label: '请同行卡伦接过白百合遗誓披风，接续先烈守望黎明。',
             skill: '洞悉',
             dc: 12,
             requiredTag: null,
@@ -5182,7 +5200,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
   },
   {
     id: 'quest_v18_04_guild_orichalcum_promotion_chronicle',
-    name: '《从灰铁到神代山铜：冒险者公会传奇晋升录》',
+    name: '《神代山铜晋升试》',
     nameEn: 'From Ash-Iron to Mythic Orichalcum: Adventurer Guild Promotion Chronicle',
     icon: 'icon_crown',
     regionId: 'anchor_high_town',
@@ -5225,7 +5243,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
     stages: [
       {
         id: 'v18_q04_s1_iron_rank_slime_aqueduct_trial',
-        title: '秘银晋升试：下水道翠玉史莱姆平反案',
+        title: '青纹银试：净水凝胶案',
         settlementId: 'anchor_high_town',
         worldPos: { x: 175.0, z: -88.0 },
         npcSpeaker: '水务见习官莱纳斯与公会考官',
@@ -5234,7 +5252,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
         choices: [
           {
             id: 'v18_q04_s1_c1_arcana_freeze_sludge_spare_emerald_slimes',
-            label: '以精准寒霜凝结私排铅管口的蚀铁黑泥酸核并以石灰中和，保护温和翠玉史莱姆零伤亡！',
+            label: '以寒霜凝结铅管口的蚀铁黑泥并以石灰中和，保全翠玉凝胶。',
             skill: '奥术',
             dc: 13,
             requiredTag: null,
@@ -5255,7 +5273,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q04_s1_c2_persuade_public_water_tasting_debate',
-            label: '与莱纳斯同登市政广场，请议员当众对比浑臭上城水与史莱姆过滤甜井水，以事实折服全城！',
+            label: '与莱纳斯同登市政广场，请议员当众对比上城水与净滤井水。',
             skill: '游说',
             dc: 13,
             requiredTag: null,
@@ -5291,7 +5309,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
       },
       {
         id: 'v18_q04_s2_mithril_rank_mimic_customs_audit',
-        title: '精金晋升试：咸鱼干与税关拟态活箱协查',
+        title: '精金试：税关活箱协查',
         settlementId: 'settlement_greyhaven_port',
         worldPos: { x: -208.0, z: 48.0 },
         npcSpeaker: '灰星总会督察官与灰港巡检贾尔斯',
@@ -5300,7 +5318,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
         choices: [
           {
             id: 'v18_q04_s2_c1_perception_salted_herring_and_hinge_breath',
-            label: '沿箱底撒一圈烘香沙丁鱼油并贴耳听诊箱缝鳃呼吸，精准点出三口咽口水的活体伪箱！',
+            label: '沿箱底滴撒烘香鱼油并贴耳听诊，点出三口暗藏鳃息的伪箱。',
             skill: '察觉',
             dc: 14,
             requiredTag: null,
@@ -5353,7 +5371,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
       },
       {
         id: 'v18_q04_s3_adamantine_rank_mirror_and_brick',
-        title: '星陨晋升试：第七列燕尾拱心石与活体回廊密码',
+        title: '星陨试：拱心石密码',
         settlementId: 'settlement_copperanvil_hold',
         worldPos: { x: -195.0, z: -215.0 },
         npcSpeaker: '铜砧宗师石匠拉格娜与索林',
@@ -5362,7 +5380,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
         choices: [
           {
             id: 'v18_q04_s3_c1_investigation_tap_seventh_dovetail_keystone',
-            label: '恪守“承重石砖不可移动定律”，以三轻两重节拍叩击左肋第七列燕尾榫拱心石输入维护口令！',
+            label: '循承重石砖旧律，以三轻两重叩击第七列燕尾拱心石。',
             skill: '调查',
             dc: 14,
             requiredTag: null,
@@ -5405,7 +5423,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q04_s3_c3_arcana_project_balthazar_master_blueprint',
-            label: '展开五层行会厅《活体迷宫自愈砌体总图》投影覆盖魔像视觉晶石，刷新其三百年维护指令集。',
+            label: '展开《自愈砌体总图》映照魔像晶眼，重置其维护指令。',
             skill: '奥术',
             dc: 14,
             requiredTag: null,
@@ -5428,7 +5446,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
       },
       {
         id: 'v18_q04_s4_orichalcum_trial_abyssal_ignis_wyrm',
-        title: '神代山铜终试：深熔裂谷的炎龙生态调律战',
+        title: '山铜终试：炎龙调律战',
         settlementId: 'settlement_duergar_foundry',
         worldPos: { x: -235.0, z: -258.0 },
         npcSpeaker: '公会总长格雷姆与深熔火蜥蜴观测官',
@@ -5437,7 +5455,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
         choices: [
           {
             id: 'v18_q04_s4_c1_medicine_extract_obsidian_throat_spike',
-            label: '趁炎龙吐息换气间隙突入颌下，以冷铁长钳拔除刺入逆鳞的黑曜邪楔并敷冰霜岩盐膏！',
+            label: '趁炎龙换气突入颌下，拔除逆鳞黑曜邪楔并敷上冰盐膏。',
             skill: '医术',
             dc: 15,
             requiredTag: null,
@@ -5457,7 +5475,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q04_s4_c2_sleight_culinary_lure_magma_salamander_fat',
-            label: '投掷涂满极寒甘露麦曲的巨型熔岩火蜥蜴炭烤饵肉，诱炎龙吞服镇痛降温后无损剥楔！',
+            label: '投掷涂满寒曲的炙烤饵肉，诱炎龙吞服降温后再行拔楔。',
             skill: '巧手',
             dc: 14,
             requiredTag: null,
@@ -5477,7 +5495,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q04_s4_c3_combat_slay_cinder_dragon_tamers_and_subdue',
-            label: '正面击溃企图用锁魂铁链奴役炎龙的烬冠驭龙祭司团，以雷霆武力解放地脉主宰！',
+            label: '正面击溃持锁魂链的烬冠驭龙祭司团，解救受困炎龙。',
             skill: null,
             dc: null,
             requiredTag: null,
@@ -5502,7 +5520,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
       },
       {
         id: 'v18_q04_s5_orichalcum_grandmaster_investiture',
-        title: '万邦总会馆：神代山铜纹章与《生态共生新宪》',
+        title: '万邦会馆与共生新宪',
         settlementId: 'anchor_mill_gorge',
         worldPos: { x: 3.5, z: -7.5 },
         npcSpeaker: '灰星总会总长格雷姆、看板娘艾莉西亚与十邦观礼使',
@@ -5511,7 +5529,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
         choices: [
           {
             id: 'v18_q04_s5_c1_ratify_ecological_symbiosis_guild_code',
-            label: '颁布《异界迷宫生态共生与无损考古宪章》：将净水史莱姆保育、温柔采草与拱心石通行定为全大陆铁律！',
+            label: '倡立《地下生态共生宪章》，将净水保育与温柔采收写入行规。',
             skill: '游说',
             dc: 12,
             requiredTag: null,
@@ -5538,12 +5556,12 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
             itemRewardId: 'badge_mythic_orichalcum_adventurer',
             yieldsExhibitId: null,
             spawnCombatArchetypes: [],
-            outcomeText: '满堂喝彩声中神代山铜纹章佩上胸膛！从此剑湾冒险者告别竭泽而渔的野蛮屠戮，开启知万物习性、护地下家园的黄金时代！',
+            outcomeText: '满堂喝彩声中神代山铜纹章佩上胸膛！从此长湾海岸冒险者告别竭泽而渔的野蛮屠戮，开启知万物习性、护地下家园的黄金时代！',
             failOutcomeText: '总长格雷姆力挺新宪落地，神代山铜纹章正式归属你们小队！'
           },
           {
             id: 'v18_q04_s5_c2_establish_transcontinental_rescue_fund',
-            label: '将山铜级特权津贴注入“跨层迷宫遇险搜救与新人热汤保障基金”，与五层黄金乡和双峰驼帮联动！',
+            label: '将山铜津贴注入深层搜救与热汤保障公库，联动黄金乡与驼帮。',
             skill: '洞悉',
             dc: 12,
             requiredTag: null,
@@ -5564,7 +5582,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q04_s5_c3_unlock_royal_and_neutral_commission_authority',
-            label: '以神代山铜首席小队身份接掌四国六盟最高跨境调停特许权，享有全商埠最优议价与通行礼遇！',
+            label: '以山铜首席小队身份接掌诸邦跨境调停与商埠通行特许。',
             skill: '威吓',
             dc: 13,
             requiredTag: null,
@@ -5589,7 +5607,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
   },
   {
     id: 'quest_v18_05_living_armor_wedding_ring_homecoming',
-    name: '《铁甲下的软体与婚戒：跨越四十年的归途》',
+    name: '《铁甲婚戒与归途》',
     nameEn: 'Mollusks & Wedding Ring Beneath Iron Plate: A Forty-Year Homecoming',
     icon: 'icon_shield',
     regionId: 'anchor_faction_keep',
@@ -5624,7 +5642,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
     stages: [
       {
         id: 'v18_q05_s1_winter_wool_socks_at_keep_gate',
-        title: '白银军塞风雪门前的立冬羊毛袜',
+        title: '军塞风雪与立冬毛袜',
         settlementId: 'anchor_faction_keep',
         worldPos: { x: 149.0, z: 141.0 },
         npcSpeaker: '麦风村八旬老妇玛格丽特',
@@ -5650,7 +5668,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q05_s1_c2_insight_verify_woodcutter_rescue_detail',
-            label: '向门卫核实“迷路樵夫在迷宫四层获独臂铁甲搭救”的传闻细节，捕捉反常真相。',
+            label: '向门卫核实樵夫在迷宫四层获独臂铁甲搭救的传闻细节。',
             skill: '洞悉',
             dc: 12,
             requiredTag: null,
@@ -5667,7 +5685,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q05_s1_c3_medicine_check_grandma_winter_pulse',
-            label: '替顶风站了半晌的老婆婆披上防风披肩诊脉暖手，承诺必在冬至前带回罗兰的确切音讯。',
+            label: '替迎风久候的老婆婆披上披肩暖手，应允冬至前寻回音讯。',
             skill: '医术',
             dc: 11,
             requiredTag: null,
@@ -5686,7 +5704,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
       },
       {
         id: 'v18_q05_s2_ironthorn_forty_year_missing_roll',
-        title: '铁荆关尘封四十年的三号哨所陷落存根',
+        title: '三号哨所的尘封存根',
         settlementId: 'settlement_ironthorn_tollgate',
         worldPos: { x: 76.0, z: 72.0 },
         npcSpeaker: '铁荆关军需老录事伯特伦',
@@ -5695,7 +5713,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
         choices: [
           {
             id: 'v18_q05_s2_c1_investigation_align_shaft_coordinates',
-            label: '比对三号哨所板甲钢印清册与迷宫四层清道夫托举缓冲拱坐标，锁定半塌营房确切方位。',
+            label: '比对三号哨所板甲钢印清册与缓冲拱坐标，锁定半塌营房。',
             skill: '调查',
             dc: 13,
             requiredTag: null,
@@ -5712,7 +5730,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q05_s2_c2_persuade_unlock_frozen_merit_medals',
-            label: '向伯特伦出示玛格丽特四十年拒领丧葬银的空白回执，打动军需司提前备妥十二枚紫荆战功章。',
+            label: '出示玛格丽特四十年未领丧葬银的回执，请军需司备妥功章。',
             skill: '游说',
             dc: 12,
             requiredTag: null,
@@ -5729,7 +5747,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q05_s2_c3_athletics_clear_collapsed_well_winch',
-            label: '亲手搬开后院直通迷宫四层旧哨所的废井封门巨石，架设速降铁滑车打通直达救援线！',
+            label: '搬开后院废井封门巨石并架妥铁滑车，打通四层速降通道。',
             skill: '运动',
             dc: 13,
             requiredTag: null,
@@ -5748,7 +5766,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
       },
       {
         id: 'v18_q05_s3_sunken_barracks_mollusk_ecology',
-        title: '四层塌陷营房的拟态软体考与铁匣绝笔信',
+        title: '塌陷营房与铁匣绝笔',
         settlementId: 'anchor_faction_keep',
         worldPos: { x: 144.0, z: 136.0 },
         npcSpeaker: '迷宫生态学者欧内斯特',
@@ -5757,7 +5775,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
         choices: [
           {
             id: 'v18_q05_s3_c1_arcana_study_muscle_groove_memory',
-            label: '与欧内斯特共同研析“软体生物顺旧甲生前剑痕发力、继承主人护门剑意”的生态奇迹。',
+            label: '与欧内斯特共研软体生灵循旧甲剑痕发力护门的习性。',
             skill: '奥术',
             dc: 13,
             requiredTag: null,
@@ -5791,7 +5809,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q05_s3_c3_investigation_collect_twelve_dogtags',
-            label: '仔细搜寻半塌营房的每一张石床，收齐三号哨所其余十一位阵亡戍卒的铜制身份腰牌。',
+            label: '搜寻半塌营房各处石榻，收齐其余十一位戍卒的铜腰牌。',
             skill: '调查',
             dc: 13,
             requiredTag: null,
@@ -5810,7 +5828,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
       },
       {
         id: 'v18_q05_s4_east_corridor_mugwort_unbuckling',
-        title: '讨平噬甲母虫与护心镜内的红绳银婚戒',
+        title: '讨平母虫与甲内婚戒',
         settlementId: 'anchor_faction_keep',
         worldPos: { x: 148.0, z: 139.0 },
         npcSpeaker: '独臂橡叶肩章活动铠甲',
@@ -5819,7 +5837,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
         choices: [
           {
             id: 'v18_q05_s4_c1_combat_slay_colony_queen_then_incense',
-            label: '突入兵械库深处斩灭狂暴噬甲统御母虫，再返东廊点燃苦艾暖烟温柔请出红绳银婚戒！',
+            label: '突入兵械库斩灭噬甲母虫，再返东廊燃苦艾烟请出银婚戒。',
             skill: null,
             dc: null,
             requiredTag: null,
@@ -5861,7 +5879,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q05_s4_c3_religion_ring_relief_bell_place_wool_socks',
-            label: '摇响边防下哨铜铃并将玛格丽特的厚羊毛袜摆在铁靴前，以至诚军礼感召护门甲阵静默解甲。',
+            label: '摇响下哨铜铃并将羊毛袜置于铁靴前，行军礼请甲阵解甲。',
             skill: '宗教',
             dc: 13,
             requiredTag: null,
@@ -5883,7 +5901,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
       },
       {
         id: 'v18_q05_s5_wheatwind_village_lantern_farewell',
-        title: '麦风村篱笆门前的银婚戒与长明引路灯',
+        title: '篱门银戒与长明驿灯',
         settlementId: 'anchor_faction_keep',
         worldPos: { x: 151.0, z: 143.0 },
         npcSpeaker: '玛格丽特婆婆与白银守望军塞大统领',
@@ -5892,7 +5910,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
         choices: [
           {
             id: 'v18_q05_s5_c1_establish_roland_oakleaf_lantern_station',
-            label: '顺应婆婆心愿将补发的四十年双倍抚恤金设为“四层罗兰橡叶门长明灯驿”，永护过往樵夫与冒险者！',
+            label: '顺应婆婆心愿，以抚恤金在四层设罗兰橡叶门长明灯驿。',
             skill: '游说',
             dc: 11,
             requiredTag: null,
@@ -5920,7 +5938,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q05_s5_c2_engrave_twelve_sentinels_honor_wall',
-            label: '请军塞大统领将三号哨所十二名戍卒全员镌入白银军塞英烈主碑，追授最高紫荆勋章！',
+            label: '请大统领将三号哨所十二戍卒镌入英烈碑并追授紫荆勋章。',
             skill: '洞悉',
             dc: 11,
             requiredTag: null,
@@ -5946,7 +5964,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
           },
           {
             id: 'v18_q05_s5_c3_publish_ernest_symbiotic_armor_treatise',
-            label: '资助学者欧内斯特刊印《东廊守门甲博物传》，消除世人对迷宫拟态生灵的盲目恐惧。',
+            label: '资助欧内斯特刊印《东廊守门甲博物传》，化解世人偏见。',
             skill: '调查',
             dc: 12,
             requiredTag: null,
@@ -6960,7 +6978,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
       },
       {
         id: 'v19_q04_s2_bellows_1380c_blast_smelting',
-        title: '双风箱催升千三百八十度',
+        title: '双风箱催升烈焰高温',
         hudTrackerSummaryZh: '在铁匠鼓风高炉拉风箱控温1380度炼钢',
         settlementId: 'settlement_copperanvil_hold',
         worldPos: { x: -190.0, z: -214.0 },
@@ -8216,7 +8234,7 @@ const RAW_QUEST_CHAIN_CONFIGS_A = [
         choices: [
           {
             id: 'v19_q08_s4_c1_animal_handling_accept_pack_donkey_partner',
-            label: '系妥双侧皮革货篓与铜铃接过缰绳，正式与 +90kg 灰耳行商驮驴结伴远行！',
+            label: '系妥双侧皮革货篓与铜铃，接过缰绳牵灰耳驮驴同行。',
             skill: '驯兽',
             dc: 10,
             requiredTag: null,
@@ -8315,7 +8333,7 @@ export const GROUP_A_RETROFIT_SAGA_AND_ECHOES = Object.freeze({
         echoDialogueZh: '【前尘因果回响】你一眼认出暗窖墙角有两口冷铁银箱的箱缝正微微呼吸——这分明与灰港宝箱怪掉包案同出一源！',
         bonusChoiceBranch: {
           id: 'coldiron_s3_echo_mimic_whistle_expose',
-          label: '【前尘回响：宝箱怪奇案】吹响船匠窖缴获的低频骨哨并抛撒咸鱼干，当场令伪装银箱长脚现形震慑押箱私兵！',
+          label: '【前尘回响】吹响船匠窖骨哨并抛咸鱼干，诱伪装银箱当场现形。',
           skill: '巧手',
           dc: 11,
           requiredTag: null,
@@ -8346,7 +8364,7 @@ export const GROUP_A_RETROFIT_SAGA_AND_ECHOES = Object.freeze({
         echoDialogueZh: '【前尘因果回响】官复原职的贾尔斯总巡牵着税库公务防盗小宝箱怪亲自出庭为你作证，满堂走私商无从抵赖！',
         bonusChoiceBranch: {
           id: 'greyhaven_s4_echo_mimic_warden_verdict',
-          label: '【前尘回响：活锁新政】请贾尔斯总巡放出公务缉私宝箱犬当庭嗅出夹舱密银，一锤定音肃清港务贪腐！',
+          label: '【前尘回响】请贾尔斯总巡放出缉私活箱当庭嗅出夹舱私银。',
           skill: '游说',
           dc: 10,
           requiredTag: null,
@@ -8377,7 +8395,7 @@ export const GROUP_A_RETROFIT_SAGA_AND_ECHOES = Object.freeze({
         echoDialogueZh: '【前尘因果回响】拉格娜宗师展开你在五层石匠行会厅寻获的《巴尔萨泽自愈砌体总图》，先祖营造训诫令罢工工匠与长老齐齐肃立！',
         bonusChoiceBranch: {
           id: 'schism_s4_echo_architect_keystone_arbitration',
-          label: '【前尘回响：营造密码】高举五层初代营造司燕尾拱心石信物，以“承重基石缺一不可”之训促成炉工与宗族和解！',
+          label: '【前尘回响】出示初代营造司拱心石信物，劝和炉工与宗族。',
           skill: '游说',
           dc: 11,
           requiredTag: null,
@@ -8405,10 +8423,10 @@ export const GROUP_A_RETROFIT_SAGA_AND_ECHOES = Object.freeze({
         whenSagaThreads: ['saga_01_golden_country_chef'],
         dcDelta: -3,
         grantsAdvantage: true,
-        echoDialogueZh: '【前尘因果回响】五层黄金乡雷蒙总厨与森西捎来的抗病地热金穗麦良种恰解农庄燃眉之急！',
+        echoDialogueZh: '【前尘因果回响】五层黄金乡雷蒙总厨与芙兰捎来的抗病地热金穗麦良种恰解农庄燃眉之急！',
         bonusChoiceBranch: {
           id: 'ergot_s3_echo_plant_golden_country_wheat',
-          label: '【前尘回响：黄金乡麦种】焚毁全部染毒旧麦，免费播撒五层黄金乡免疫银锈病的甘露金穗麦新种！',
+          label: '【前尘回响】焚毁染毒旧麦，改播五层黄金乡抗病金穗麦种。',
           skill: '医术',
           dc: 10,
           requiredTag: null,
@@ -8439,7 +8457,7 @@ export const GROUP_A_RETROFIT_SAGA_AND_ECHOES = Object.freeze({
         echoDialogueZh: '【前尘因果回响】哗变戍卒一见你手中三号哨所老兵罗兰地陷四十年犹守东廊的缺角橡叶肩章，无不羞愧垂枪落泪！',
         bonusChoiceBranch: {
           id: 'mutiny_s4_echo_roland_pauldron_rally',
-          label: '【前尘回响：老兵归途】高举罗兰伍长缺角橡叶肩章宣讲三号哨所守门四十年忠烈事迹，感召全关将士卸甲归心！',
+          label: '【前尘回响】高举罗兰缺角橡叶肩章，以三号哨所忠烈感召守军。',
           skill: '游说',
           dc: 10,
           requiredTag: null,
@@ -8470,7 +8488,7 @@ export const GROUP_A_RETROFIT_SAGA_AND_ECHOES = Object.freeze({
         echoDialogueZh: '【前尘因果回响】水务司丞莱纳斯的翠玉史莱姆暗渠监测网早已锁定了暗巷铜铺偷排紫焰重金属残渣的支管！',
         bonusChoiceBranch: {
           id: 'bell_s2_echo_slime_conduit_ambush',
-          label: '【前尘回响：净水暗渠】顺莱纳斯标注的净水史莱姆巡检涵洞奇袭紫焰坩埚后室，人赃并获夺回钟舌母模！',
+          label: '【前尘回响】循莱纳斯标注的净水涵洞奇袭后室，夺回钟舌母模。',
           skill: '隐匿',
           dc: 11,
           requiredTag: null,
@@ -8501,7 +8519,7 @@ export const GROUP_A_RETROFIT_SAGA_AND_ECHOES = Object.freeze({
         echoDialogueZh: '【前尘因果回响】同样遭受过王廷冤屈的五层黄金乡雷蒙老御厨早已备好温暖客房，愿接纳这位无名良知证人！',
         bonusChoiceBranch: {
           id: 'gaol_s4_echo_escort_to_golden_country',
-          label: '【前尘回响：黄金乡庇护】通过升降捷径将证人秘密送往迷宫五层沉没黄金乡田庄，在魔导晴空下永绝秘审司追杀！',
+          label: '【前尘回响】借升降捷径将证人转移至五层黄金乡田庄避祸。',
           skill: '隐匿',
           dc: 11,
           requiredTag: null,
@@ -8532,7 +8550,7 @@ export const GROUP_A_RETROFIT_SAGA_AND_ECHOES = Object.freeze({
         echoDialogueZh: '【前尘因果回响】低沉浑厚的八斤青铜母铃穿透冰缝风雪——一角兔“雪团”与图雅的双峰重驼救援队闻讯赶来接应！',
         bonusChoiceBranch: {
           id: 'escort_s3_echo_almiraj_camel_extraction',
-          label: '【前尘回响：金角驼铃】由荣誉信使一角兔“雪团”探明冰缝暗桥，以双峰重驼暖毡将最后两名押运伤员全须全尾接回！',
+          label: '【前尘回响】随一角兔“雪团”探明冰桥，以双峰重驼接回伤员。',
           skill: '察觉',
           dc: 10,
           requiredTag: null,
@@ -8563,7 +8581,7 @@ export const GROUP_A_RETROFIT_SAGA_AND_ECHOES = Object.freeze({
         echoDialogueZh: '【前尘因果回响】当你胸佩百年一遇的“神代山铜级”淡金纹章步入会馆唱票席时，全场行商执事起立致敬！',
         bonusChoiceBranch: {
           id: 'election_s4_echo_orichalcum_veto_corruption',
-          label: '【前尘回响：神代山铜】行使山铜级传奇冒险团最高督察票，当众罢黜黑金贿选派并确立清流新宪！',
+          label: '【前尘回响】行使山铜冒险团督察票，当众弹劾贿选派。',
           skill: '游说',
           dc: 10,
           requiredTag: null,
@@ -8591,10 +8609,10 @@ export const GROUP_A_RETROFIT_SAGA_AND_ECHOES = Object.freeze({
         whenSagaThreads: ['saga_01_golden_country_chef'],
         dcDelta: -2,
         grantsAdvantage: true,
-        echoDialogueZh: '【前尘因果回响】矮人料理师森西特意从二层水车屋赶来，献出一块经百年魔物油脂与地脉薪火浸润的祖传玄铁锅芯助锻！',
+        echoDialogueZh: '【前尘因果回响】矮人料理师芙兰特意从二层水车屋赶来，献出一块经百年魔物油脂与地脉薪火浸润的祖传玄铁锅芯助锻！',
         bonusChoiceBranch: {
           id: 'anvil_s4_echo_forge_with_senshi_hearth_coal',
-          label: '【前尘回响：岩炉匠心】将森西的百年养锅火种投入先祖余烬炉，锻出兼具破魔锋芒与烟火温润的传世神兵！',
+          label: '【前尘回响】将芙兰的百年养锅火种投入余烬炉助锻神兵。',
           skill: '巧手',
           dc: 11,
           requiredTag: null,
@@ -8606,7 +8624,7 @@ export const GROUP_A_RETROFIT_SAGA_AND_ECHOES = Object.freeze({
           itemRewardId: null,
           yieldsExhibitId: null,
           spawnCombatArchetypes: [],
-          outcomeText: '金红炉火化作澄澈琥珀色，大师级传奇重铸工艺全面解锁，森西更在炉边烤起喷香龙肋犒劳众匠！'
+          outcomeText: '金红炉火化作澄澈琥珀色，大师级传奇重铸工艺全面解锁，芙兰更在炉边烤起喷香龙肋犒劳众匠！'
         }
       }
     ]
@@ -8631,7 +8649,7 @@ export const GROUP_A_RETROFIT_SAGA_AND_ECHOES = Object.freeze({
         echoDialogueZh: '【前尘因果回响】卡伦手握白百合团长凯乌斯的银徽与三号哨所罗兰老兵的橡叶章，目光澄澈坚定——他已从两代无名守夜人身上彻底领悟誓言真谛！',
         bonusChoiceBranch: {
           id: 'kallen_s3_echo_true_nightwatch_vow',
-          label: '【前尘回响：百年守夜】卡伦当庭举起白百合遗徽与四层橡叶章立论：“誓言从不在权贵伪印，而在身后万家麦田！”',
+          label: '【前尘回响】请卡伦高举白百合遗徽与橡叶章，当庭驳斥伪印。',
           skill: '游说',
           dc: 10,
           requiredTag: null,
@@ -8668,7 +8686,7 @@ export const GROUP_A_RETROFIT_SAGA_AND_ECHOES = Object.freeze({
         echoDialogueZh: '【前尘因果回响】索林将异界学者星野的 19 石双金属温度补偿擒纵原理与巴尔萨泽燕尾榫结构融会贯通，彻底攻克泰坦主簧过热难题！',
         bonusChoiceBranch: {
           id: 'thorin_s3_echo_hoshino_balthazar_hybrid_core',
-          label: '【前尘回响：异界擒纵术】索林以星野无魔力双金属摆轮改造发条泰坦主簧，零魔耗稳固整条铜须祖脉！',
+          label: '【前尘回响】请索林以无魔双金属摆轮改造主簧，稳固铜须祖脉。',
           skill: '巧手',
           dc: 10,
           requiredTag: null,
@@ -8705,7 +8723,7 @@ export const GROUP_A_RETROFIT_SAGA_AND_ECHOES = Object.freeze({
         echoDialogueZh: '【前尘因果回响】戴着纯金胡萝卜勋章的一角兔“雪团”蹦上汗帐盟桌，巴图老驼头撞响八斤青铜母铃为你们高歌请功！',
         bonusChoiceBranch: {
           id: 'steppe_s3_echo_golden_horn_mother_bell_charter',
-          label: '【前尘回响：雪山奇迹】将“一角兔领航与八斤母铃风雪搜救律”正式并入万驼盟书，永久贯通地表雪原与五层黄金乡驼道！',
+          label: '【前尘回响】将雪兔领航与母铃搜救律并入盟书，贯通雪线驼道。',
           skill: '游说',
           dc: 10,
           requiredTag: null,
@@ -8736,7 +8754,7 @@ export const GROUP_A_RETROFIT_SAGA_AND_ECHOES = Object.freeze({
         echoDialogueZh: '【前尘因果回响】因你此前从巨钳寄居宝箱王背上追回了整整三万金镑被窃税银，灰港海事庭护航经费充沛无比！',
         bonusChoiceBranch: {
           id: 'greysail_s3_echo_fund_convoy_with_mimic_vault_silver',
-          label: '【前尘回响：追赃巨款】拨出宝箱怪奇案追回的海事赏金组建“活锁武装护航快舰队”，令海陆自由通商盟契满票通过！',
+          label: '【前尘回响】拨出追回的海事赏金组建护航船队，促成通商盟契。',
           skill: '游说',
           dc: 10,
           requiredTag: null,

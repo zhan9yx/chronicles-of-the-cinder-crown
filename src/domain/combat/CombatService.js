@@ -229,6 +229,10 @@ export class CombatService {
     return this._engine;
   }
 
+  get turnCoordinator() {
+    return this._engine?.turnCoordinator || null;
+  }
+
   get sessionId() {
     return this._sessionId;
   }
@@ -276,43 +280,59 @@ export class CombatService {
     };
 
     const handleEndTurnCmd = (cmd) => {
-      if (!this._engine.inCombat) {
-        return {
+      if (cmd?.commandId && this._adjudicationReceipts.has(cmd.commandId)) {
+        return this._adjudicationReceipts.get(cmd.commandId);
+      }
+      const payload = isPlainObject(cmd?.payload) ? cmd.payload : {};
+      const advRes = this._executeAdvanceTurnInternal(
+        {
+          commandId: cmd?.commandId || null,
+          actorId: cmd?.actorId || payload.expectedActorId || null,
+          expectedTurnId: payload.expectedTurnId ?? null,
+          expectedTurnEpoch: payload.expectedTurnEpoch ?? null,
+          expectedActorId: payload.expectedActorId ?? null,
+          reason: payload.reason || 'command_bus_end_turn',
+          force: Boolean(payload.force)
+        },
+        { viaCommandBus: true }
+      );
+      if (!advRes.ok) {
+        const failOut = {
           ok: false,
-          code: 'OUT_OF_COMBAT',
-          message: '当前未处于战斗中，无法结束回合。',
+          code: advRes.code || 'OUT_OF_COMBAT',
+          message:
+            advRes.code === 'REACTION_WINDOW_PENDING'
+              ? '存在待决定的反应窗口，暂时无法结束当前回合。'
+              : advRes.code === 'STALE_TURN_ID' || advRes.code === 'ACTOR_MISMATCH'
+                ? '提交的回合标识与当前活跃回合不匹配。'
+                : '当前未处于战斗中，无法结束回合。',
+          recoverable: true,
           committedRevision: this.getRevision(),
           events: []
         };
+        return failOut;
       }
-      const prevActor = this._engine.getActiveCombatant();
-      const snap = this._engine.endTurn();
-      const nextRev = this._advanceRevision();
-      const ev = this._createDomainEvent(
-        'combat/turn_ended',
-        {
-          previousActorId: prevActor?.id || null,
-          activeActorId: snap.activeCombatantId,
-          round: snap.round,
-          inCombat: snap.inCombat
-        },
-        {
-          revision: nextRev,
-          causedByCommandId: cmd.commandId,
-          actorId: cmd.actorId
-        }
-      );
-      return {
+      const okOut = {
         ok: true,
         code: 'OK',
-        committedRevision: nextRev,
-        events: [ev],
+        ...(advRes.duplicate ? { idempotentReplay: true } : {}),
+        committedRevision: advRes.committedRevision,
+        events: advRes.events,
         data: {
-          round: snap.round,
-          inCombat: snap.inCombat,
-          activeCombatantId: snap.activeCombatantId
+          advanced: advRes.advanced,
+          duplicate: Boolean(advRes.duplicate),
+          turnId: advRes.turnId,
+          turnEpoch: advRes.turnEpoch,
+          round: advRes.round,
+          inCombat: advRes.inCombat,
+          activeCombatantId: advRes.activeCombatantId,
+          rolledNewRound: Boolean(advRes.rolledNewRound)
         }
       };
+      if (cmd?.commandId) {
+        this._adjudicationReceipts.set(cmd.commandId, okOut);
+      }
+      return okOut;
     };
 
     registerSafe('combat/move', handleMoveCmd);
@@ -322,6 +342,8 @@ export class CombatService {
     registerSafe('combat.resolveAction', handleActionCmd);
     registerSafe('combat/end-turn', handleEndTurnCmd);
     registerSafe('combat.endTurn', handleEndTurnCmd);
+    registerSafe('combat/advance-turn', handleEndTurnCmd);
+    registerSafe('combat.advanceTurn', handleEndTurnCmd);
   }
 
   _wrapForCommandBus(commandId, combatResult) {
@@ -400,8 +422,170 @@ export class CombatService {
     return this._engine.startEncounter(units, initialSurfaces, mountContext);
   }
 
-  endTurn() {
-    return this._engine.endTurn();
+  getCurrentTurnId() {
+    return this._engine.getCurrentTurnId();
+  }
+
+  getCurrentTurnEpoch() {
+    return this._engine.getCurrentTurnEpoch();
+  }
+
+  isTurnCurrent(turnIdOrEpoch) {
+    return this._engine.isTurnCurrent(turnIdOrEpoch);
+  }
+
+  getTurnProgressionSnapshot() {
+    return this._engine.turnCoordinator.getCurrentTurnSnapshot();
+  }
+
+  suspendTurnForReaction(options = {}) {
+    return this._engine.suspendTurnForReaction(options);
+  }
+
+  openReactionWindow(options = {}) {
+    return this._engine.openReactionWindow(options);
+  }
+
+  resumeTurnAfterReaction(reactionId = null, resolution = {}) {
+    return this._engine.resumeTurnAfterReaction(reactionId, resolution);
+  }
+
+  resolveReactionWindow(reactionId = null, resolution = {}) {
+    return this._engine.resolveReactionWindow(reactionId, resolution);
+  }
+
+  planHostileTurn(actorId) {
+    return this._engine.planHostileTurn(actorId);
+  }
+
+  executeHostileActions(actorId, plan = null) {
+    return this._engine.executeHostileActions(actorId, plan);
+  }
+
+  runHostileTurnActionsOnly(actorId) {
+    return this._engine.runHostileTurnActionsOnly(actorId);
+  }
+
+  runHostileTurn(actorId, options = {}) {
+    return this._engine.runHostileTurn(actorId, options);
+  }
+
+  _executeAdvanceTurnInternal(options = {}, { viaCommandBus = false } = {}) {
+    const commandId = isNonEmptyString(options?.commandId) ? options.commandId : null;
+    const actorId = isNonEmptyString(options?.actorId)
+      ? options.actorId
+      : this._engine.getActiveCombatant()?.id || null;
+
+    const rawAdvRes = this._engine.advanceTurnOnce({
+      expectedTurnId: options?.expectedTurnId ?? null,
+      expectedTurnEpoch: options?.expectedTurnEpoch ?? null,
+      expectedActorId: options?.expectedActorId ?? null,
+      reason: options?.reason || 'advance_turn_once',
+      force: Boolean(options?.force),
+      isLegacyUnscopedEndTurn: Boolean(options?.isLegacyUnscopedEndTurn)
+    });
+    const { snapshot: _omitLiveCombatantsSnapshot, ...advRes } = rawAdvRes;
+
+    if (!advRes.ok || advRes.duplicate || !advRes.advanced) {
+      return deepFreeze({
+        ...advRes,
+        committedRevision: this.getRevision(),
+        events: []
+      });
+    }
+
+    const nextRev = this._advanceRevision();
+    const events = [];
+
+    if (advRes.rolledNewRound) {
+      events.push(
+        this._createDomainEvent(
+          'combat/round_rolled_over',
+          {
+            previousRound: advRes.previousRound,
+            round: advRes.round,
+            turnEpoch: advRes.turnEpoch
+          },
+          {
+            revision: nextRev,
+            causedByCommandId: commandId,
+            actorId
+          }
+        )
+      );
+    }
+
+    events.push(
+      this._createDomainEvent(
+        'combat/turn_ended',
+        {
+          previousTurnId: advRes.previousTurnId,
+          previousTurnEpoch: advRes.previousTurnEpoch,
+          previousActorId: advRes.previousActorId,
+          activeTurnId: advRes.turnId,
+          activeTurnEpoch: advRes.turnEpoch,
+          activeActorId: advRes.activeCombatantId,
+          round: advRes.round,
+          inCombat: advRes.inCombat
+        },
+        {
+          revision: nextRev,
+          causedByCommandId: commandId,
+          actorId
+        }
+      )
+    );
+
+    if (advRes.encounterEnded) {
+      events.push(
+        this._createDomainEvent(
+          'combat/encounter_ended',
+          {
+            winnerFaction: advRes.winnerFaction || null,
+            round: advRes.round
+          },
+          {
+            revision: nextRev,
+            causedByCommandId: commandId,
+            actorId
+          }
+        )
+      );
+    }
+
+    if (!viaCommandBus) {
+      this._publishDirectEvents(events);
+    }
+
+    return deepFreeze({
+      ...advRes,
+      committedRevision: nextRev,
+      events
+    });
+  }
+
+  advanceTurnOnce(options = {}) {
+    return this._executeAdvanceTurnInternal(options, { viaCommandBus: false });
+  }
+
+  endTurn(options = {}) {
+    return this._engine.endTurn(options);
+  }
+
+  serializeTurnProgression() {
+    return this._engine.serializeTurnProgression();
+  }
+
+  restoreTurnProgression(snapshot) {
+    return this._engine.restoreTurnProgression(snapshot);
+  }
+
+  serializeCombatState() {
+    return this._engine.serializeCombatState();
+  }
+
+  restoreCombatState(snapshot) {
+    return this._engine.restoreCombatState(snapshot);
   }
 
   getCombatant(actorId) {

@@ -4,7 +4,7 @@
     "min": 1,
     "max": 1
   },
-  "frozenAtUtc": "2026-12-13T17:10:00Z",
+  "frozenAtUtc": "2026-12-14T07:15:00Z",
   "units": {
     "length": "meter",
     "time": "second",
@@ -141,8 +141,8 @@
   },
   "files": {
     "AssetPackContract.d.ts": {
-      "sha256": "d02ec77c0a33fdf0096557ac2345ce0279721e1510e7b7bedac6d5db204c5699",
-      "bytes": 9273
+      "sha256": "ac254dbd0e1b27fda774d4bb65ba38a187a6b4bdd17655e6893059c678a8b344",
+      "bytes": 11352
     },
     "Assets.d.ts": {
       "sha256": "3121c8f9bc8d4f472b96cb176bd23056cbb4e1676e34bc04c21a0860003b30e7",
@@ -172,6 +172,10 @@
       "sha256": "b1b039ae9389524c16375ce3983643c0c1c8299a2fa2691c9c7f96eec6cc881c",
       "bytes": 3373
     },
+    "HubTopology.d.ts": {
+      "sha256": "be457e1b6093f640dbe49b0891854750bbcdade13d360eb2b1a8abfc22bcddf6",
+      "bytes": 5912
+    },
     "Input.d.ts": {
       "sha256": "0ae12947b5026efc3cc4c536609ef03f2864b01ee4987c6afd321b492962da1c",
       "bytes": 2254
@@ -185,20 +189,36 @@
       "bytes": 4916
     },
     "Multiplayer.d.ts": {
-      "sha256": "5c19cae116a58160716150270bc2548d92accb2bfb43f16320464768858c4dc6",
-      "bytes": 3807
+      "sha256": "44634a74257d9da08b1e98c768f123c33cfac30e655e91fcbd5bf1ab80ce4a8f",
+      "bytes": 4794
+    },
+    "Passport.d.ts": {
+      "sha256": "8aa17f7ce0fc9de7b3a36f9fd4fc70e640928fd6e333bdd152f23e89f00028d6",
+      "bytes": 8314
     },
     "Performance.d.ts": {
       "sha256": "e568ee3e89fe4b86594c74d640d8e49ca866c78d2672e86fc6346b768aa8a0aa",
       "bytes": 3647
+    },
+    "Plot.d.ts": {
+      "sha256": "b20efb8e599d503ea52f53daf263e691ba2ddeb0e6da14d46d9043505ed3dc8a",
+      "bytes": 5040
+    },
+    "RegionDelta.d.ts": {
+      "sha256": "24f6653f99a2b98c374da329877862727f54b192ef442a9c4a2f3197d849a00c",
+      "bytes": 4183
+    },
+    "Rewards.d.ts": {
+      "sha256": "a27aff28ad9164593d64dbbb1eecfc96fb70aaed0ad695c5f8e56a26c300392b",
+      "bytes": 8439
     },
     "Rig.d.ts": {
       "sha256": "6d6c0cdcda69fabb67b38b4a0117c942dcab133925fb991f5f175e17cea4f529",
       "bytes": 3631
     },
     "Save.d.ts": {
-      "sha256": "1af25fe39b97591a3e50854f29f963876b8b5019acfe0367809f8cdda391b457",
-      "bytes": 5680
+      "sha256": "57a4282a0bbabc0c2d449b51ee8d88d361339160366fb86c7bf64dbc150d8f52",
+      "bytes": 6511
     },
     "Spatial.d.ts": {
       "sha256": "0bca1b885d04be26dd9e80747efe20ccce967e132ccc85506e21584c0da9c3b7",
@@ -208,13 +228,21 @@
       "sha256": "d4c9ccaf74d543fbbadb2ef42bcab981457fc3323c0d8edf9a8b34b3da6c6907",
       "bytes": 4007
     },
+    "Travel.d.ts": {
+      "sha256": "bb47eab1aad9255b0f2377e37bbb803121049f26cd94f9ff1da10a204185eaa6",
+      "bytes": 5455
+    },
     "UI.d.ts": {
       "sha256": "871fd85232ad3d88c34b8bd556ae051e90ab0d25e8fd63652ed4f5b97dcc0689",
       "bytes": 2895
     },
+    "WorldInstance.d.ts": {
+      "sha256": "74a3e477f8199f3bfa9e63158d7877a82e7138e852e61382dd264592cb013831",
+      "bytes": 4968
+    },
     "validators.js": {
-      "sha256": "d6d9e9518832400b346964be0370692da8a2d6dd77de31680cb4350329df0d49",
-      "bytes": 66390
+      "sha256": "e80e45211308e487969a1cb767c7fcb87fd684c73187100cbdfd93945c2971e7",
+      "bytes": 149857
     }
   }
 }

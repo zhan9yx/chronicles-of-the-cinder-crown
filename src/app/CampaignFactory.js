@@ -8,6 +8,10 @@
  *   heroName, bodyBuild: 'sturdy', gold/balance/money) are strictly confined to
  *   `adaptLegacyCreatorSubmission(payload)` and NEVER leak onto CharacterDraft or
  *   CharacterRecord.
+ * - Multi-homeland birthplace resolution (W6-B6): resolves seed-authentic homeland
+ *   settlements & StartingRegionContext via `BirthplaceResolver`, eliminating the
+ *   legacy Mill Gorge (0,0) / (-5.4, 4.6) hardcoded starter funnel while preserving
+ *   100% backward compatibility with explicit/adapted coordinates and bare studio tests.
  * - Missing or invalid required fields (name, raceId, classId, originId, abilities,
  *   bodyProfile, appearanceMorph) fail explicitly with `CampaignValidationError`.
  * - Silent fallback to `monastery_scribe`, fixed level `3`, or default ability blocks
@@ -45,6 +49,16 @@ import {
   computeAppearanceMorphHash,
   toCanonicalBodyBuildId,
 } from '../systems/CharacterCreationAndFaceMorph3D.js';
+import {
+  BIRTH_MODES,
+  getCharacterBirthContext,
+  getDraftWorldContext,
+  getHomelandById,
+  isValidBirthMode,
+  registerCharacterBirthContext,
+  registerDraftWorldContext,
+  resolveBirthplace,
+} from '../worldgen/birth/index.js';
 import {
   DEFAULT_GENERATOR_VERSION,
   DEFAULT_RULESET_ID,
@@ -299,7 +313,7 @@ export function adaptLegacyCreatorSubmission(payload) {
   }
   const originId = typeof rawOriginId === 'string' ? rawOriginId.trim() : '';
 
-  // 5. Allegiance Faction
+  // 5. Allegiance Faction & Optional Birth Mode
   const allegianceFactionId = normalizeNullableString(
     source.allegianceFactionId ??
       payload.allegianceFactionId ??
@@ -308,6 +322,11 @@ export function adaptLegacyCreatorSubmission(payload) {
       source.startingAllegianceId ??
       payload.startingAllegianceId
   );
+
+  const rawBirthMode = source.birthMode ?? payload.birthMode;
+  const birthMode = isNonEmptyString(rawBirthMode) ? rawBirthMode.trim() : undefined;
+  const rawHomelandId = source.homelandId ?? payload.homelandId;
+  const homelandId = isNonEmptyString(rawHomelandId) ? rawHomelandId.trim() : undefined;
 
   // 6. Six Ability Scores
   const rawAbilities =
@@ -387,11 +406,20 @@ export function adaptLegacyCreatorSubmission(payload) {
     subclassId,
     originId,
     allegianceFactionId,
+    ...(birthMode !== undefined ? { birthMode } : {}),
+    ...(homelandId !== undefined ? { homelandId } : {}),
     abilities,
     bodyProfile,
     appearanceMorph,
     ...(startingSkills !== undefined ? { startingSkills } : {}),
   };
+
+  if (isNonEmptyString(payload.seed)) {
+    registerDraftWorldContext(draft, {
+      seed: payload.seed.trim(),
+      generatorVersion: payload.generatorVersion,
+    });
+  }
 
   // Capture explicit spawn/gold/inventory/equipped from nested characterRecord or legacy payload
   // inside private WeakMap so CharacterRecord fidelity is 100% preserved without polluting CharacterDraft.
@@ -563,6 +591,26 @@ export function validateCharacterDraft(draft, options = {}) {
         path: `${path}.allegianceFactionId`,
         code: 'UNKNOWN_ALLEGIANCE_FACTION_ID',
         message: `Unrecognized allegianceFactionId "${draft.allegianceFactionId}"`,
+      });
+    }
+  }
+
+  if (draft.birthMode !== undefined && draft.birthMode !== null) {
+    if (!isValidBirthMode(draft.birthMode)) {
+      errors.push({
+        path: `${path}.birthMode`,
+        code: 'INVALID_BIRTH_MODE',
+        message: `birthMode must be one of [${BIRTH_MODES.join(', ')}]`,
+      });
+    }
+  }
+
+  if (draft.homelandId !== undefined && draft.homelandId !== null) {
+    if (typeof draft.homelandId !== 'string' || !getHomelandById(draft.homelandId)) {
+      errors.push({
+        path: `${path}.homelandId`,
+        code: 'UNKNOWN_HOMELAND_ID',
+        message: `Unrecognized homelandId "${String(draft.homelandId)}"`,
       });
     }
   }
@@ -777,6 +825,7 @@ export const CharacterFactory = Object.freeze({
     }
 
     const adaptedOverrides = _ADAPTED_DRAFT_OVERRIDES.get(draft) || {};
+    const draftWorldCtx = getDraftWorldContext(draft);
     const raceDef = EXPANDED_PLAYABLE_RACES[draft.raceId];
     const classDef = EXPANDED_CLASSES[draft.classId];
     const originDef = ORIGIN_BY_ID.get(draft.originId);
@@ -815,19 +864,54 @@ export const CharacterFactory = Object.freeze({
         ? adaptedOverrides.id
         : `char_v20_${String(_characterIdSeq).padStart(4, '0')}`;
 
-    const spawnWorldPos = isValidVec3(options.spawnWorldPos)
-      ? {
-          x: Number(options.spawnWorldPos.x),
-          y: Number(options.spawnWorldPos.y),
-          z: Number(options.spawnWorldPos.z),
-        }
-      : isValidVec3(adaptedOverrides.spawnWorldPos)
-        ? clonePlain(adaptedOverrides.spawnWorldPos)
-        : {
-            x: Number(factionDef.spawnWorldPos.x),
-            y: Number(factionDef.spawnWorldPos.y),
-            z: Number(factionDef.spawnWorldPos.z),
-          };
+    // 4-Tier Spawn Coordinate Priority (W6-B6):
+    // 1) Explicit `options.spawnWorldPos`
+    // 2) Adapted legacy submission `adaptedOverrides.spawnWorldPos` (preserves T(02-04)-1 & T(02-04)-2)
+    // 3) Seed-driven homeland resolution when `options.seed`, `CampaignDraft` WeakMap seed, or `draft.birthMode` exists
+    // 4) Bare studio fallback `factionDef.spawnWorldPos` (preserves T(02-04)-5)
+    const effectiveSeed = isNonEmptyString(options.seed)
+      ? options.seed.trim()
+      : isNonEmptyString(draftWorldCtx?.seed)
+        ? draftWorldCtx.seed.trim()
+        : null;
+    const effectiveGeneratorVersion =
+      Number.isInteger(options.generatorVersion) && options.generatorVersion >= 1
+        ? options.generatorVersion
+        : Number.isInteger(draftWorldCtx?.generatorVersion) && draftWorldCtx.generatorVersion >= 1
+          ? draftWorldCtx.generatorVersion
+          : DEFAULT_GENERATOR_VERSION;
+
+    let resolvedBirthplace = null;
+    let spawnWorldPos;
+
+    if (isValidVec3(options.spawnWorldPos)) {
+      spawnWorldPos = {
+        x: Number(options.spawnWorldPos.x),
+        y: Number(options.spawnWorldPos.y),
+        z: Number(options.spawnWorldPos.z),
+      };
+    } else if (isValidVec3(adaptedOverrides.spawnWorldPos)) {
+      spawnWorldPos = clonePlain(adaptedOverrides.spawnWorldPos);
+    } else if (effectiveSeed || isNonEmptyString(draft.birthMode)) {
+      resolvedBirthplace = resolveBirthplace({
+        seed: effectiveSeed || undefined,
+        generatorVersion: effectiveGeneratorVersion,
+        raceId: draft.raceId,
+        subraceId: resolvedSubraceId,
+        classId: draft.classId,
+        originId: originDef.id,
+        allegianceFactionId: resolvedFactionId,
+        birthMode: draft.birthMode,
+        homelandId: draft.homelandId,
+      });
+      spawnWorldPos = clonePlain(resolvedBirthplace.spawnWorldPos);
+    } else {
+      spawnWorldPos = {
+        x: Number(factionDef.spawnWorldPos.x),
+        y: Number(factionDef.spawnWorldPos.y),
+        z: Number(factionDef.spawnWorldPos.z),
+      };
+    }
 
     const goldGp =
       isFiniteNumber(options.goldGp) && options.goldGp >= 0
@@ -888,6 +972,10 @@ export const CharacterFactory = Object.freeze({
       );
     }
 
+    if (resolvedBirthplace) {
+      registerCharacterBirthContext(record, resolvedBirthplace);
+    }
+
     return record;
   },
 
@@ -923,6 +1011,7 @@ export function createInitialSaveEnvelope({
   rulesetId = DEFAULT_RULESET_ID,
   regionId,
   regionName,
+  startingRegionContext = null,
   character,
   party = [],
   clock = null,
@@ -1015,6 +1104,9 @@ export function createInitialSaveEnvelope({
     extensions: {
       worldPresetId,
       rulesetId,
+      ...(isPlainObject(startingRegionContext)
+        ? { startingRegionContext: clonePlain(startingRegionContext) }
+        : {}),
     },
   };
 
@@ -1085,6 +1177,7 @@ export const CampaignFactory = Object.freeze({
       );
     }
 
+    const cleanSeed = normalizedDraft.seed.trim();
     let characterRecord;
     if (isAlreadyCharacterRecord) {
       if (!ORIGIN_BY_ID.has(normalizedDraft.character.originId)) {
@@ -1102,12 +1195,34 @@ export const CampaignFactory = Object.freeze({
       }
       characterRecord = clonePlain(normalizedDraft.character);
     } else {
-      characterRecord = CharacterFactory.create(normalizedDraft.character, options.characterOptions || {});
+      characterRecord = CharacterFactory.create(normalizedDraft.character, {
+        ...(options.characterOptions || {}),
+        seed: cleanSeed,
+        generatorVersion: normalizedDraft.generatorVersion,
+      });
     }
 
-    const factionDef =
-      (characterRecord.allegianceFactionId && FACTION_BY_ID.get(characterRecord.allegianceFactionId)) ||
-      STARTING_ALLEGIANCE_FACTIONS_6[0];
+    let birthResolution = getCharacterBirthContext(characterRecord);
+    if (!birthResolution) {
+      birthResolution = resolveBirthplace({
+        seed: cleanSeed,
+        generatorVersion: normalizedDraft.generatorVersion,
+        raceId: characterRecord.raceId,
+        subraceId: characterRecord.subraceId,
+        classId: characterRecord.classId,
+        originId: characterRecord.originId,
+        allegianceFactionId: characterRecord.allegianceFactionId,
+        birthMode: normalizedDraft.character?.birthMode,
+        homelandId: normalizedDraft.character?.homelandId,
+      });
+    }
+
+    const startingRegionContext = clonePlain(birthResolution.startingRegionContext);
+    // Keep StartingRegionContext coordinates synchronized when an explicit override was supplied
+    startingRegionContext.spawnWorldPos = clonePlain(characterRecord.spawnWorldPos);
+    if (isPlainObject(startingRegionContext.spawn)) {
+      startingRegionContext.spawn.position = clonePlain(characterRecord.spawnWorldPos);
+    }
 
     _campaignIdSeq += 1;
     const campaignId = isNonEmptyString(options.campaignId)
@@ -1117,21 +1232,22 @@ export const CampaignFactory = Object.freeze({
     const slotId = isNonEmptyString(options.slotId) ? options.slotId.trim() : 'initial_0';
     const regionId = isNonEmptyString(options.regionId)
       ? options.regionId.trim()
-      : factionDef.startingSettlementId;
+      : startingRegionContext.regionId;
     const regionName = isNonEmptyString(options.regionName)
       ? options.regionName.trim()
-      : factionDef.startingSettlementZh;
+      : startingRegionContext.settlementNameZh;
 
     const initialSaveEnvelope = createInitialSaveEnvelope({
       campaignId,
       slotId,
-      seed: normalizedDraft.seed.trim(),
+      seed: cleanSeed,
       generatorVersion: normalizedDraft.generatorVersion,
       difficultyId: normalizedDraft.difficultyId.trim(),
       worldPresetId: normalizedDraft.worldPresetId.trim(),
       rulesetId: normalizedDraft.rulesetId.trim(),
       regionId,
       regionName,
+      startingRegionContext,
       character: characterRecord,
       party: [],
       clock: options.clock || null,
@@ -1141,13 +1257,14 @@ export const CampaignFactory = Object.freeze({
     return {
       contractVersion: CONTRACT_VERSION,
       campaignId,
-      seed: normalizedDraft.seed.trim(),
+      seed: cleanSeed,
       difficultyId: normalizedDraft.difficultyId.trim(),
       worldPresetId: normalizedDraft.worldPresetId.trim(),
       generatorVersion: normalizedDraft.generatorVersion,
       rulesetId: normalizedDraft.rulesetId.trim(),
       regionId,
       regionName,
+      startingRegionContext,
       character: characterRecord,
       party: [characterRecord],
       clock: clonePlain(initialSaveEnvelope.clock),

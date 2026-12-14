@@ -426,7 +426,7 @@ test('check-contracts.mjs passes on real src/contracts/** and rejects tampered d
   assert.equal(proc.status, 0, proc.stderr || proc.stdout);
   const res = JSON.parse(proc.stdout);
   assert.equal(res.ok, true);
-  assert.equal(res.stats.verifiedFilesCount, 19);
+  assert.equal(res.stats.verifiedFilesCount, 26);
   assert.equal(res.stats.polymorphicClassesVerified, 26);
 
   // Negative tests on an isolated copy of src/contracts

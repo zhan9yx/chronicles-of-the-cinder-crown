@@ -1,7 +1,7 @@
 /**
  * src/dungeons/InteractivePuzzlesAndTraps.js
  * Chronicles of the Cinder Crown (《烬冠之门》)
- * Wave-3 Subagent 06 & V11 Aincrad Labyrinth Expansion (SA01)
+ * Wave-3 Subagent 06 & Deepwell Multi-Stratum Labyrinth Expansion (SA01)
  * — Exotic-Race Playable Companions (Expanding Party Roster to 8),
  *   18 Open-World Interactive 3D Dungeon Puzzles/Walls/Traps/Winches,
  *   & V11 Procedural Labyrinth 3D Gauntlet Traps, Light-Refraction Prisms & Anti-Crystal Gates.
@@ -40,6 +40,7 @@ import {
   RECRUITABLE_COMPANIONS,
   formatBG3CheckOption,
 } from '../narrative/EmergentQuestsAndLore.js';
+import { resolveTerm } from '../i18n/index.js';
 
 export const MECHANISM_VOXEL_SIZE = 0.085;
 
@@ -48,7 +49,7 @@ export const MECHANISM_TYPES = Object.freeze({
   CRACKED_SECRET_WALL: 'cracked_secret_wall',
   GARGOYLE_PRESSURE_TRAP: 'gargoyle_pressure_trap',
   WINCH_DRAWBRIDGE_FLOODGATE: 'winch_drawbridge_floodgate',
-  // V11 Aincrad Procedural Labyrinth Gauntlet Traps, Prisms & Ambush Gates
+  // Deepwell Procedural Labyrinth Gauntlet Traps, Prisms & Ambush Gates
   PENDULUM_GUILLOTINE_AXE: 'pendulum_guillotine_axe',
   SPIKE_FLIP_SLAB: 'periodic_spike_flip_slab',
   DRAGON_MAW_FLAME_RELIEF: 'dragon_maw_flame_relief',
@@ -139,7 +140,7 @@ export const NEUTRAL_CLOCKWORK_SURVEY_TOOLS = Object.freeze({
 export const DUNGEON_MESHI_ECOLOGICAL_TOOLS = Object.freeze({
   chilchuck_iron_piton: Object.freeze({
     id: 'chilchuck_iron_piton',
-    nameZh: '奇尔式精钢卡缝铁钎',
+    nameZh: '锁匠精钢卡缝铁钎',
     factionOrigin: '半身人锁匠公会',
     applicableArchetypes: Object.freeze(['mimic_chest_acoustic_discerning_puzzle']),
     descZh: '带倒刺楔槽的硬化精钢扁钎，可在不惊醒寄居蟹宝箱怪主螯的前提下死死卡住箱盖缝隙，安全挑断足筋收获肥美蟹腿肉。',
@@ -181,30 +182,30 @@ export const DUNGEON_MESHI_ECOLOGICAL_TOOLS = Object.freeze({
   }),
   warm_ceylon_honey_tea: Object.freeze({
     id: 'warm_ceylon_honey_tea',
-    nameZh: '温热锡兰野蜂蜜红茶壶',
+    nameZh: '温热野蜂蜜红茶壶',
     factionOrigin: '薇薇安地下温室花房',
     applicableArchetypes: Object.freeze(['mandrake_honey_tea_harvest_bed']),
     descZh: '散发甘甜茶香的温热蜂蜜红茶，浇灌曼德拉草根颈可令百年人形参王酣然沉睡，无伤拔出五倍药力完整块茎。',
   }),
   dwarven_brass_folding_ruler: Object.freeze({
     id: 'dwarven_brass_folding_ruler',
-    nameZh: '杜林矮人黄铜营造折尺',
+    nameZh: '铜砧黄铜营造折尺',
     factionOrigin: '铜砧石匠营造行会',
     applicableArchetypes: Object.freeze(['dungeon_cleaner_keystone_dovetail_wall']),
     descZh: '镌刻初代营造司燕尾榫模数的黄铜折尺，可精准定位第七列不可移动拱心石并敲出三轻两重维护口令。',
   }),
   hoshino_1924_pocketwatch: Object.freeze({
     id: 'hoshino_1924_pocketwatch',
-    nameZh: '星野1924十九石机械怀表',
-    factionOrigin: '异界学者星野诚一遗物',
+    nameZh: '古星轨擒纵铜怀表',
+    factionOrigin: '星陨观星台先驱遗物',
     applicableArchetypes: Object.freeze(['otherworlder_hexagram_astrolabe_dial']),
-    descZh: '表盖内侧刻有 Hoshino 1924 的无魔力精密机械怀表，指针停摆于 11:42，对应三环浑天六芒星盘的微积分收敛星角。',
+    descZh: '表盖内侧镌刻古星轨刻度的无魔力精密发条怀表，指针停摆于 11:42，对应三环浑天六芒星盘的收敛星角相位。',
   }),
 });
 
 export const ANCIENT_LABYRINTH_RELIC_TREASURES = Object.freeze([
   Object.freeze({ id: 'relic_astral_sun_astrolabe', nameZh: '古星轨折光金盘', rarity: 'rare', goldValue: 185, bonusDescZh: '奥术与调查检定 +1' }),
-  Object.freeze({ id: 'relic_dwarven_mithril_cog_core', nameZh: '古矮人秘银发条机芯', rarity: 'rare', goldValue: 210, bonusDescZh: '巧手与工匠检定 +2' }),
+  Object.freeze({ id: 'relic_dwarven_mithril_cog_core', nameZh: `古矮人${resolveTerm('material.veinsilver')}机芯`, rarity: 'rare', goldValue: 210, bonusDescZh: '巧手与工匠检定 +2' }),
   Object.freeze({ id: 'relic_four_elements_ember_seal', nameZh: '四元素余烬圣印', rarity: 'very_rare', goldValue: 260, bonusDescZh: '元素法术伤害 +1d4' }),
   Object.freeze({ id: 'relic_sunken_king_jade_signet', nameZh: '沉钟古王镇魂玉佩', rarity: 'very_rare', goldValue: 245, bonusDescZh: '黯蚀与毒素豁免 +2' }),
   Object.freeze({ id: 'relic_titan_forge_pressure_heart', nameZh: '泰坦熔炉恒压火核', rarity: 'very_rare', goldValue: 280, bonusDescZh: '火焰抗性与负重上限 +15kg' }),
@@ -359,8 +360,8 @@ export const LABYRINTH_TEN_PUZZLE_AND_TRAP_ARCHETYPES = Object.freeze({
     archetypeId: 'mimic_chest_acoustic_discerning_puzzle',
     type: MECHANISM_TYPES.MIMIC_CHEST_ACOUSTIC_DISCERNING_PUZZLE,
     role: 'ecological_puzzle',
-    nameZh: '寄居蟹宝箱怪听音辨伪与铁钎卡壳机关',
-    categoryLabel: '寄居蟹宝箱怪听音辨伪与铁钎卡壳机关',
+    nameZh: '宝箱怪辨音卡壳机关',
+    categoryLabel: '寄居蟹宝箱怪辨音与铁钎卡壳机关',
     rogueDisarmDC: 12,
     mageArcanaDC: 13,
     warriorStrengthDC: 14,
@@ -368,15 +369,15 @@ export const LABYRINTH_TEN_PUZZLE_AND_TRAP_ARCHETYPES = Object.freeze({
     preferredClockworkToolId: 'clockwork_gear_jammer',
     preferredEcologicalToolIds: Object.freeze(['chilchuck_iron_piton', 'true_eye_tuning_fork']),
     monsterIngredientDrops: Object.freeze(['mimic_crab_claw_meat']),
-    loreZh: '并列古橡木包铁宝箱中潜伏着寄居蟹态拟态宝箱怪，可贴箱倾听甲壳刮擦声、敲击真眼音叉或用奇尔式铁钎卡死箱盖缝隙安全制服，收获肥美蟹腿肉与宝箱秘宝。',
+    loreZh: '并列古橡木包铁宝箱中潜伏着寄居蟹态拟态宝箱怪，可贴箱倾听甲壳刮擦声、敲击真眼音叉或用精钢卡缝铁钎卡死箱盖缝隙安全制服，收获肥美蟹腿肉与宝箱秘宝。',
   }),
   living_armor_wormwood_smoke_brazier: Object.freeze({
     index: 12,
     archetypeId: 'living_armor_wormwood_smoke_brazier',
     type: MECHANISM_TYPES.LIVING_ARMOR_WORMWOOD_SMOKE_BRAZIER,
     role: 'ecological_puzzle',
-    nameZh: '苦艾熏香铜炉平息活动铠甲群落机关',
-    categoryLabel: '苦艾熏香铜炉平息活动铠甲群落机关',
+    nameZh: '苦艾熏香平甲铜炉',
+    categoryLabel: '苦艾熏香铜炉平息活动铠甲机关',
     sagaThreadId: 'saga_03_living_armor_old_veteran',
     rogueDisarmDC: 13,
     mageArcanaDC: 13,
@@ -392,7 +393,7 @@ export const LABYRINTH_TEN_PUZZLE_AND_TRAP_ARCHETYPES = Object.freeze({
     archetypeId: 'walking_mushroom_spore_bridge_cultivator',
     type: MECHANISM_TYPES.WALKING_MUSHROOM_SPORE_BRIDGE_CULTIVATOR,
     role: 'ecological_puzzle',
-    nameZh: '暗河走路菇孢子诱引浮桥机关',
+    nameZh: '走路菇孢子浮桥滩',
     categoryLabel: '暗河走路菇孢子诱引弹性菌伞浮桥机关',
     blocksPassageUntilSolved: true,
     rogueDisarmDC: 13,
@@ -409,8 +410,8 @@ export const LABYRINTH_TEN_PUZZLE_AND_TRAP_ARCHETYPES = Object.freeze({
     archetypeId: 'sunken_canal_sluice_waterwheel_lock',
     type: MECHANISM_TYPES.SUNKEN_CANAL_SLUICE_WATERWHEEL_LOCK,
     role: 'ecological_puzzle',
-    nameZh: '沉没水乡黄铜水闸绞盘与水车排水机关',
-    categoryLabel: '沉没水乡黄铜水闸绞盘与水车排水机关',
+    nameZh: '沉没水渠黄铜水闸',
+    categoryLabel: '沉没水渠黄铜水闸与排水水车机关',
     sagaThreadId: 'saga_05_petrified_gorge_cockatrice_mirror',
     opensSecretDoor: true,
     rogueDisarmDC: 13,
@@ -426,7 +427,7 @@ export const LABYRINTH_TEN_PUZZLE_AND_TRAP_ARCHETYPES = Object.freeze({
     archetypeId: 'mandrake_honey_tea_harvest_bed',
     type: MECHANISM_TYPES.MANDRAKE_HONEY_TEA_HARVEST_BED,
     role: 'ecological_puzzle',
-    nameZh: '地下花房曼德拉草隔音活采苗圃',
+    nameZh: '曼德拉草隔音苗圃',
     categoryLabel: '地下花房曼德拉草蜂蜡耳罩与蜂蜜红茶活采苗圃',
     sagaThreadId: 'saga_07_mandrake_midnight_choir_earmuffs',
     rogueDisarmDC: 13,
@@ -438,14 +439,14 @@ export const LABYRINTH_TEN_PUZZLE_AND_TRAP_ARCHETYPES = Object.freeze({
     preferredClockworkToolId: 'aether_refraction_compass',
     preferredEcologicalToolIds: Object.freeze(['warm_ceylon_honey_tea', 'sheepwool_beeswax_earmuffs']),
     monsterIngredientDrops: Object.freeze(['mandrake_tuber_root']),
-    loreZh: '地下三层花房温床内的百年人形曼德拉参王，佩戴双层绵羊蜂蜡耳罩或浇灌温热锡兰蜂蜜红茶使其安睡即可无伤滑出；若无护具强拔将引发致命尖啸音波反噬。',
+    loreZh: '地下三层花房温床内的百年人形曼德拉参王，佩戴双层绵羊蜂蜡耳罩或浇灌温热野蜂蜜红茶使其安睡即可无伤滑出；若无护具强拔将引发致命尖啸音波反噬。',
   }),
   dungeon_cleaner_keystone_dovetail_wall: Object.freeze({
     index: 16,
     archetypeId: 'dungeon_cleaner_keystone_dovetail_wall',
     type: MECHANISM_TYPES.DUNGEON_CLEANER_KEYSTONE_DOVETAIL_WALL,
     role: 'ecological_puzzle_wall',
-    nameZh: '迷宫清道夫不可移动拱心石密码墙',
+    nameZh: '清道夫燕尾拱心墙',
     categoryLabel: '迷宫清道夫燕尾榫拱心石节拍密码墙',
     sagaThreadId: 'saga_10_dungeon_cleaner_unmovable_brick_cipher',
     blocksPassageUntilSolved: true,
@@ -465,8 +466,8 @@ export const LABYRINTH_TEN_PUZZLE_AND_TRAP_ARCHETYPES = Object.freeze({
     archetypeId: 'subterranean_cottage_hearth_stewpot_station',
     type: MECHANISM_TYPES.SUBTERRANEAN_COTTAGE_HEARTH_STEWPOT_STATION,
     role: 'subterranean_living_device',
-    nameZh: '地下民居石壁炉与迷宫饭铁锅安全屋炊事台',
-    categoryLabel: '地下民居石壁炉与铁锅魔物料理炊事台',
+    nameZh: '石庐壁炉铁锅炊事台',
+    categoryLabel: '地下石庐壁炉与铸铁锅地下料理台',
     rogueDisarmDC: 10,
     mageArcanaDC: 10,
     warriorStrengthDC: 10,
@@ -479,8 +480,8 @@ export const LABYRINTH_TEN_PUZZLE_AND_TRAP_ARCHETYPES = Object.freeze({
     archetypeId: 'otherworlder_hexagram_astrolabe_dial',
     type: MECHANISM_TYPES.OTHERWORLDER_HEXAGRAM_ASTROLABE_DIAL,
     role: 'ecological_puzzle',
-    nameZh: '异界穿越者三环浑天六芒星盘解谜台',
-    categoryLabel: '异界穿越者三环浑天微积分六芒星盘解谜台',
+    nameZh: '三环浑天星盘台',
+    categoryLabel: '古观星师三环浑天六芒星盘台',
     sagaThreadId: 'saga_02_otherworlder_hoshino_pocketwatch',
     opensSecretDoor: true,
     targetRingAngles: Object.freeze([11, 4, 2]),
@@ -490,7 +491,7 @@ export const LABYRINTH_TEN_PUZZLE_AND_TRAP_ARCHETYPES = Object.freeze({
     investigationDC: 13,
     preferredClockworkToolId: 'aether_refraction_compass',
     preferredEcologicalToolIds: Object.freeze(['hoshino_1924_pocketwatch']),
-    loreZh: '第六层沉没尖塔书斋的三层微体素符文浑天六芒星盘，对照星野诚一“Hoshino 1924”机械怀表 11:42 停摆刻度的微积分星角旋转三环对位，即可开启隐藏异界秘宝匣。',
+    loreZh: '第六层沉没尖塔书斋的三层微体素符文浑天六芒星盘，对照古星轨擒纵铜怀表 11:42 停摆刻度的收敛星角旋转三环对位，即可开启隐藏观星秘宝匣。',
   }),
 });
 
@@ -708,7 +709,7 @@ export function createLabyrinthTrapInstanceDef(
     difficultyRank = 'E',
     yaw = 0,
     phaseOffset = 0,
-    settlementId = 'aincrad_labyrinth',
+    settlementId = 'deepwell_labyrinth',
     initialDialIndex = 0,
     targetDialIndex = 1,
     initialState = 'armed',
@@ -941,7 +942,7 @@ export function createLabyrinthTrapInstanceDef(
       sagaUnlockFlags: Object.freeze(['saga_03_wedding_ring_recovered', 'lore_saga03_living_armor_garrison_letter_read']),
       keepsakeItem: Object.freeze({
         id: 'veteran_roland_silver_wedding_ring',
-        nameZh: '伍长罗兰与玛格丽特的刻名银婚戒',
+        nameZh: '罗兰刻名银婚戒',
         sagaThreadId: 'saga_03_living_armor_old_veteran',
       }),
       natureDC,
@@ -1053,7 +1054,7 @@ export function createLabyrinthTrapInstanceDef(
       sagaUnlockFlags: Object.freeze(['saga_07_mandrake_gently_harvested', 'lore_saga07_mandrake_earmuff_notes_read']),
       keepsakeItem: Object.freeze({
         id: 'century_mandrake_king_living_tuber',
-        nameZh: '五倍药力酣睡百年人形曼德拉参王',
+        nameZh: '百年酣睡曼德拉参',
         potencyMultiplier: 5.0,
         sagaThreadId: 'saga_07_mandrake_midnight_choir_earmuffs',
       }),
@@ -1126,8 +1127,8 @@ export function createLabyrinthTrapInstanceDef(
       id: instanceId,
       type: MECHANISM_TYPES.SUBTERRANEAN_COTTAGE_HEARTH_STEWPOT_STATION,
       archetypeId: 'subterranean_cottage_hearth_stewpot_station',
-      categoryLabel: '地下民居石壁炉与迷宫饭铁锅安全屋炊事台',
-      name: `${difficultyRank}阶地下民居石壁炉与铸铁炖锅炊事台`,
+      categoryLabel: '地下石庐壁炉与铸铁锅地下料理台',
+      name: `${difficultyRank}阶石庐壁炉铸铁炖锅炊事台`,
       settlementId,
       worldPos: Object.freeze({ x: Number(worldPos?.x) || 0, y: Number(worldPos?.y) || 0, z: Number(worldPos?.z) || 0 }),
       yaw: Number(yaw) || 0,
@@ -1142,7 +1143,7 @@ export function createLabyrinthTrapInstanceDef(
       mantelpieceLoreBookId: 'predecessor_subterranean_hearth_journal',
       mantelpieceJournalItem: Object.freeze({
         id: 'predecessor_subterranean_hearth_journal',
-        nameZh: '壁炉架上的《深层地下民居炊事与魔物生态手记》',
+        nameZh: '《深井石庐炊事手记》',
         unlockFlag: 'lore_v18_subterranean_houses_origin_read',
       }),
       sagaUnlockFlags: Object.freeze(['lore_v18_subterranean_houses_origin_read']),
@@ -1164,8 +1165,8 @@ export function createLabyrinthTrapInstanceDef(
       id: instanceId,
       type: MECHANISM_TYPES.OTHERWORLDER_HEXAGRAM_ASTROLABE_DIAL,
       archetypeId: 'otherworlder_hexagram_astrolabe_dial',
-      categoryLabel: '异界穿越者三环浑天六芒星盘解谜台',
-      name: `${difficultyRank}阶异界三环浑天微积分六芒星盘台`,
+      categoryLabel: '古观星师三环浑天六芒星盘台',
+      name: `${difficultyRank}阶三环浑天六芒星盘台`,
       settlementId,
       worldPos: Object.freeze({ x: Number(worldPos?.x) || 0, y: Number(worldPos?.y) || 0, z: Number(worldPos?.z) || 0 }),
       yaw: Number(yaw) || 0,
@@ -1177,7 +1178,7 @@ export function createLabyrinthTrapInstanceDef(
       opensSecretDoor: true,
       keepsakeItem: Object.freeze({
         id: 'hoshino_otherworld_calculus_astrolabe_coffer',
-        nameZh: '星野诚一的异界微积分星图秘宝匣',
+        nameZh: '古观星师星轨秘宝匣',
         sagaThreadId: 'saga_02_otherworlder_hoshino_pocketwatch',
       }),
       solveSkill: '奥术',
@@ -1370,7 +1371,7 @@ const EXOTIC_COMPANION_SPECS = {
         requiredDialogueTag: '[卓尔]',
         label: '[卓尔] 以幽暗地域无声手语示意：地表人的王冠阴谋正威胁地底商道。',
         reply:
-          '维尔娜迅速回以魔索布莱城流亡者的平安手势，收起撬锁针跃下横梁：“同族的警告比行会火漆管用得多。走吧，让地表主祭们见识一下幽暗妖火与快手暗袭。”',
+          `维尔娜迅速回以${resolveTerm('city.saltlamp')}流亡者的平安手势，收起撬锁针跃下横梁：“同族的警告比行会火漆管用得多。走吧，让地表主祭们见识一下幽暗妖火与快手暗袭。”`,
         recruitsOnSuccess: true,
       }),
       Object.freeze({
@@ -1475,10 +1476,10 @@ const EXOTIC_COMPANION_SPECS = {
     nameEn: 'Zeth Astralwind',
     raceId: 'githyanki',
     subraceId: null,
-    raceLabel: '吉斯洋基人',
+    raceLabel: resolveTerm('race.clifferry_folk'),
     classId: 'monk',
     subclassId: 'way_of_shadow',
-    raceClass: '吉斯洋基 | 暗影武僧（Way of Shadow Monk）',
+    raceClass: `${resolveTerm('race.clifferry_folk')} | 暗影武僧（Way of Shadow Monk）`,
     backgroundId: 'monastery_scribe',
     level: 5,
     settlementId: 'settlement_starfall_observatory',
@@ -1487,8 +1488,8 @@ const EXOTIC_COMPANION_SPECS = {
     worldPos: Object.freeze({ x: 258, y: 11.5, z: -204 }),
     yaw: -2.1,
     icon: ICON_KEYS.MISTY,
-    dialogueTag: '[吉斯洋基]',
-    extraDialogueTags: ['[吉斯洋基]', '[吉斯洋基人]', '[武僧]', '[暗影宗]'],
+    dialogueTag: `[${resolveTerm('race.clifferry_folk')}]`,
+    extraDialogueTags: [`[${resolveTerm('race.clifferry_folk')}]`, '[崖渡武士]', '[武僧]', '[暗影宗]'],
     baseAbilities: Object.freeze({ STR: 12, DEX: 16, CON: 13, INT: 12, WIS: 15, CHA: 8 }),
     signatureActions: Object.freeze([
       'flurry_of_blows',
@@ -1509,9 +1510,9 @@ const EXOTIC_COMPANION_SPECS = {
       beardType: 'none',
       auraType: 'gith_psionic',
     }),
-    bio: '自星界海图纳拉斯修道院奉命追猎异界篡位灵体的吉斯洋基暗影武僧，借星陨观星院的黄铜浑天仪锁定了裂冠深渊的空间扭曲。',
+    bio: `自${resolveTerm('city.clifferry')}高崖修道院奉命追猎寄生篡位灵体的${resolveTerm('race.clifferry_folk')}暗影武僧，借星陨观星院的黄铜浑天仪锁定了裂冠深渊的空间扭曲。`,
     introScene:
-      '高崖冷风吹得黄铜浑天仪环圈低鸣。额戴银质灵能冠冕的吉斯洋基武僧静立在观星台边缘阴影中，仅凭一根食指便稳住了失控飞旋的星盘指针，身影在日光与廊柱暗影间若隐若现。',
+      `高崖冷风吹得黄铜浑天仪环圈低鸣。额戴银质灵能冠冕的${resolveTerm('race.clifferry_folk')}武僧静立在观星台边缘阴影中，仅凭一根食指便稳住了失控飞旋的星盘指针，身影在日光与廊柱暗影间若隐若现。`,
     greeting:
       '“别碰那根赤纬铜环，物质位面的行者。这片河谷的星轨读数已被某种寄宿在死尸里的星界寄生灵体搅乱了——说出你的来意，否则我的震慑拳会先替你封住穴道。”',
     recruitmentOptions: Object.freeze([
@@ -1530,8 +1531,8 @@ const EXOTIC_COMPANION_SPECS = {
       Object.freeze({
         id: 'opt_zeth_gith_tag',
         skill: null,
-        requiredDialogueTag: '[吉斯洋基]',
-        label: '[吉斯洋基] 以图纳拉斯灵能密语质询他的猎杀星图坐标。',
+        requiredDialogueTag: `[${resolveTerm('race.clifferry_folk')}]`,
+        label: `[${resolveTerm('race.clifferry_folk')}] 以${resolveTerm('city.clifferry')}灵能密语质询他的猎杀星图坐标。`,
         reply:
           '泽斯右手抚胸行以星界武士礼：“原来是同族战友！那头潜藏在深渊圣堂的星界窃壳者绝不能留到冬至，合我们二人之力，瞬息便可踏影斩首！”',
         recruitsOnSuccess: true,
@@ -1690,7 +1691,7 @@ export function buildExoticCompanionUnit(id, overrides = {}) {
     ...spec.voxelMorph,
   };
 
-  // Guarantee exact requested racial/class dialogue tags (e.g. [卓尔], [龙裔], [吉斯洋基])
+  // Guarantee exact requested racial/class dialogue tags (e.g. [卓尔], [龙裔], [崖渡人])
   unit.dialogueTags = Array.from(
     new Set([
       ...(unit.dialogueTags || []),
@@ -1947,7 +1948,7 @@ export const DUNGEON_PUZZLES_AND_MECHANISMS = Object.freeze([
     maxHp: 22,
     checkLabel: formatBG3CheckOption('运动', 14, '用肩膀与铁撬棍猛击松动的承重楔石轰塌暗墙。'),
     unlocksReward: { flag: 'breached_copperanvil_mithril_vein', mithrilOre: 2, xp: 85 },
-    lore: '矮人矿城底层一道被匆忙砌死的砂浆薄墙，缝隙间透出秘银矿脉的冷光，可用粉碎音波、雷鸣波、火球术或蛮力撞毁。',
+    lore: `矮人矿城底层一道被匆忙砌死的砂浆薄墙，缝隙间透出${resolveTerm('material.veinsilver')}矿脉的冷光，可用粉碎音波、雷鸣波、火球术或蛮力撞毁。`,
   }),
   Object.freeze({
     id: 'mech_blackwake_smuggler_wall',
@@ -2176,7 +2177,7 @@ export const DUNGEON_PUZZLES_BY_ID = Object.freeze(
 
 /* ============================================================================
  * 3. Cached BufferGeometry 3D Micro-Voxel Builder (`buildMechanism3DMesh`)
- *    Supports all 18 Open-World Mechanisms + All V11 Aincrad Labyrinth Traps!
+ *    Supports all 18 Open-World Mechanisms + All Deepwell Labyrinth Traps!
  * ========================================================================== */
 
 const MECHANISM_GEOMETRY_CACHE = new Map();
@@ -2270,7 +2271,7 @@ export function isTrapMechanismType(type) {
 /**
  * Builds (or instantiates from cached THREE.BufferGeometry) an interactive,
  * multi-part 3D micro-voxel mesh group for any of the 18 open-world mechanisms
- * OR any V11 Aincrad Labyrinth gauntlet trap / refraction prism / anti-crystal gate.
+ * OR any Deepwell Labyrinth gauntlet trap / refraction prism / anti-crystal gate.
  *
  * @param {object|string} mechOrId Mechanism object or its ID
  * @param {object} [materials] Shared `{ pbrMaterial, emissiveMaterial }`
@@ -3316,7 +3317,7 @@ export function buildMechanism3DMesh(mechOrId, materials = null) {
       vol.cylinder(11, 11, 0, 3, 8.5, 7.5, 0x343842, MAT_MATTE);
       vol.cylinder(11, 11, 3, 10, 5.2, 4.5, 0x434957, MAT_MATTE);
       vol.cylinder(11, 11, 9, 10, 5.2, 5.2, 0xd4a442, MAT_METAL);
-      // Brass pocketwatch lectern (11:42 Hoshino 1924 reference)
+      // Brass pocketwatch lectern (11:42 astral escapement reference)
       vol.box(9, 5, 15, 13, 8, 17, 0xc89938, MAT_METAL);
       vol.set(11, 8, 16, 0xfef08a, MAT_EMISSIVE);
       return { volume: vol, voxelSize: vs, originOffset: { x: -11 * vs, y: 0, z: -11 * vs } };
@@ -4875,7 +4876,7 @@ export class DungeonMechanismController {
     ).toLowerCase().trim();
     const inventory = actionSpec.inventory && typeof actionSpec.inventory === 'object' ? actionSpec.inventory : null;
     const roller = actionSpec.roller instanceof DiceRoller ? actionSpec.roller : new DiceRoller();
-    const actorName = actor?.name || '莱欧斯小队';
+    const actorName = actor?.name || `${resolveTerm('npc.otto_renn')}勘探队`;
 
     const hasEcoItem = (itemId) => {
       if (rawItemId === itemId) return true;
@@ -4988,7 +4989,7 @@ export class DungeonMechanismController {
           return this._completeMechanismResolution(
             st,
             'chilchuck_iron_piton_wedge',
-            `${actorName} 效仿奇尔查克手法将【奇尔式精钢卡缝铁钎】闪电般楔入右侧箱盖咬合缝，死死卡住寄居蟹宝箱怪双螯并挑断足筋，安全开启左侧真宝箱，收获肥美宝箱怪蟹腿肉与古代秘宝！`
+            `${actorName} 以老练锁匠手法将【锁匠精钢卡缝铁钎】闪电般楔入右侧箱盖咬合缝，死死卡住寄居蟹宝箱怪双螯并挑断足筋，安全开启左侧真宝箱，收获肥美宝箱怪蟹腿肉与古代秘宝！`
           );
         }
       }
@@ -5138,7 +5139,7 @@ export class DungeonMechanismController {
         return this._completeMechanismResolution(
           st,
           'warm_honey_tea_slumber_harvest',
-          `${actorName} 将温热锡兰蜂蜜红茶缓缓浇灌于根颈温床，百年人形曼德拉参王吸着甘甜茶香酣然入睡，零尖啸无伤滑出腐殖土，完美收获五倍药力参王信物与上等曼德拉参根！`,
+          `${actorName} 将温热野蜂蜜红茶缓缓浇灌于根颈温床，百年人形曼德拉参王吸着甘甜茶香酣然入睡，零尖啸无伤滑出腐殖土，完美收获五倍药力参王信物与上等曼德拉参根！`,
           { potencyMultiplier: 5.0, ultrasonicScreamBlocked: true }
         );
       }
@@ -5194,7 +5195,7 @@ export class DungeonMechanismController {
         return this._completeMechanismResolution(
           st,
           'dwarven_ruler_seventh_keystone_rhythm',
-          `${actorName} 展开【杜林矮人黄铜营造折尺】量准第七列燕尾榫拱心石，以石匠口诀“三轻两重”节拍清脆叩响；墙体内的拟态砖甲虫与清道夫虫群听令自动整齐向两侧退开，敞开通往迷宫深层的隐藏拱门捷径！`,
+          `${actorName} 展开【铜砧黄铜营造折尺】量准第七列燕尾榫拱心石，以石匠口诀“三轻两重”节拍清脆叩响；墙体内的拟态砖甲虫与清道夫虫群听令自动整齐向两侧退开，敞开通往迷宫深层的隐藏拱门捷径！`,
           { shortcutUnlocked: true, keystoneColumn: 7, knockRhythm: 'three_light_two_heavy' }
         );
       }
@@ -5303,7 +5304,7 @@ export class DungeonMechanismController {
     // 18) Otherworlder Three-Ring Armillary Hexagram Astrolabe Dial (saga_02)
     if (st.type === MECHANISM_TYPES.OTHERWORLDER_HEXAGRAM_ASTROLABE_DIAL) {
       if (st.solved) {
-        return { ok: true, solved: true, passable: true, keepsakeItem: st.def?.keepsakeItem, astrolabeRingAngles: st.astrolabeRingAngles, message: `${st.name}已按 11:42 微积分星角锁定共鸣，异界秘宝匣已开启。` };
+        return { ok: true, solved: true, passable: true, keepsakeItem: st.def?.keepsakeItem, astrolabeRingAngles: st.astrolabeRingAngles, message: `${st.name}已按 11:42 星轨收敛角锁定共鸣，观星秘宝匣已开启。` };
       }
       const watchMatched =
         mode === 'align_pocketwatch_calculus' ||
@@ -5320,7 +5321,7 @@ export class DungeonMechanismController {
         return this._completeMechanismResolution(
           st,
           'hoshino_pocketwatch_calculus_alignment',
-          `${actorName} 对照星野诚一“Hoshino 1924”十九石机械怀表停摆的 11:42 刻度与台沿微积分无穷小收敛算符，将三层微体素符文石环依次旋至 [11, 4, 2] 星角；六芒星芒贯通共鸣，沉没尖塔隐藏的异界学者秘宝匣应声弹出！`,
+          `${actorName} 对照古星轨擒纵铜怀表停摆的 11:42 刻度与台沿星象收敛铭文，将三层符文石环依次旋至 [11, 4, 2] 星角；六芒星芒贯通共鸣，沉没尖塔隐藏的古观星师秘宝匣应声弹出！`,
           { otherworldRelicUnlocked: true, astrolabeRingAngles: [11, 4, 2] }
         );
       }
@@ -5338,7 +5339,7 @@ export class DungeonMechanismController {
           return this._completeMechanismResolution(
             st,
             'manual_three_ring_alignment',
-            `${actorName} 手动将三环浑天六芒星盘精确拨至 [11, 4, 2] 收敛星角，成功开启隐藏异界秘宝匣！`,
+            `${actorName} 手动将三环浑天六芒星盘精确拨至 [11, 4, 2] 收敛星角，成功开启隐藏观星秘宝匣！`,
             { otherworldRelicUnlocked: true, astrolabeRingAngles: [...st.astrolabeRingAngles] }
           );
         }
@@ -5359,11 +5360,11 @@ export class DungeonMechanismController {
         return this._completeMechanismResolution(
           st,
           `astrolabe_calculus_${skill}`,
-          `${check.formattedHeader} ${check.summary} —— ${unit.name} 推演出台沿微积分级数极限对应的 [11, 4, 2] 浑天星角，三环符文轰然对位，弹出隐藏异界秘宝匣！`,
+          `${check.formattedHeader} ${check.summary} —— ${unit.name} 推演出台沿古星轨铭文对应的 [11, 4, 2] 浑天星角，三环符文轰然对位，弹出隐藏观星秘宝匣！`,
           { otherworldRelicUnlocked: true, astrolabeRingAngles: [11, 4, 2], checkResult: check }
         );
       }
-      return { ok: true, solved: false, checkResult: check, message: `${check.formattedHeader} ${check.summary} —— 异界微积分符号晦涩难解，三层符文石环尚未对齐收敛相位。` };
+      return { ok: true, solved: false, checkResult: check, message: `${check.formattedHeader} ${check.summary} —— 古观星星轨铭文晦涩难解，三层符文石环尚未对齐收敛相位。` };
     }
 
     // Fallback delegation for existing classes 1..10 & open-world mechanisms

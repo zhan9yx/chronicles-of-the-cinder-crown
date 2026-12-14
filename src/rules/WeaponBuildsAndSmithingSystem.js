@@ -7,7 +7,7 @@
  * 2. 四大建造流派机制完整落地：
  *    - 【轻羽迅捷建造】(agile): 灵巧 Finesse、移动速度 +1.5m、暴击范围扩大 (19-20) 与迅捷战技
  *    - 【重装破甲建造】(heavy): 高额架势削韧倍率 (Poise Break x1.65)、命中削弱目标护甲 AC -2 与破甲战技
- *    - 【符文导魔建造】(runic): 秘银晶核附加 1d6 元素伤害、法术豁免 DC +1 与导魔战技
+ *    - 【符文导魔建造】(runic): 青纹银晶核附加 1d6 元素伤害、法术豁免 DC +1 与导魔战技
  *    - 【锯齿泣血建造】(serrated): 附加持续流血/淬毒创伤、对破势 (BREAK!) 敌人 +50% 处决伤害与泣血战技
  * 3. 实体三维微体素【炉火铁匠锻造工坊建筑（buildMasterBlacksmithForgeBuilding3D）】：
  *    - 体量 10.20m x 8.40m x 8.025m（自带 -1.35m 找平毛石地基裙座，坡地零悬空）
@@ -39,6 +39,7 @@ import {
   METALLURGY_CASTINGS_BY_ID,
   TACTICAL_OILS_AND_SAPPER_TOOLS_12
 } from '../systems/MiningMetallurgyAndAlchemy3D.js';
+import { resolveTerm } from '../i18n/index.js';
 
 export const WEAPON_VOXEL_RESOLUTION_M = 0.032;
 
@@ -116,14 +117,14 @@ export const WEAPON_BUILD_ARCHETYPES = Object.freeze({
     spellSaveDcBonus: 1,
     breakExecutionBonus: 0,
     traitPillListZh: [
-      '剑脊嵌秘银导魔晶核：命中附加 +1d6 元素伤害',
+      '剑脊嵌青纹银导魔晶核：命中附加 +1d6 元素伤害',
       '装备者法术与战技豁免 DC +1',
       '铭刻发光以太符文槽，可触发元素弱点破势'
     ],
-    shortSummaryZh: '秘银镂刻符槽，星核激荡元素剑罡',
+    shortSummaryZh: '青纹银镂刻符槽，星核激荡元素剑罡',
     coreBadgesZh: Object.freeze(['元素导魔', '豁免增幅', '符文破势']),
     defaultVfxKind: 'arcane_blade_wave',
-    craftPhilosophyZh: '以深脉秘银镂刻导魔回路并镶嵌星界晶核，令每一次挥击与齐射皆激荡元素洪流。'
+    craftPhilosophyZh: '以深脉青纹银镂刻导魔回路并镶嵌星界晶核，令每一次挥击与齐射皆激荡元素洪流。'
   },
   serrated: {
     id: 'serrated',
@@ -160,12 +161,12 @@ export const SMITHING_MATERIALS_CATALOG = Object.freeze({
     unitGoldCost: 15,
     starterQty: 20,
     oilIconKey: 'sys_trade_scales',
-    descZh: '剑湾矿脉百炼锻打的标准冷铁锭，是一切实战兵刃的骨架基石。'
+    descZh: `${resolveTerm('region.longbay_coast')}矿脉百炼锻打的标准冷铁锭，是一切实战兵刃的骨架基石。`
   },
   mithral_ingot: {
     id: 'mithral_ingot',
-    nameZh: '深脉秘银锭',
-    enName: 'Deepvein Mithral Ingot',
+    nameZh: `深脉${resolveTerm('material.veinsilver')}锭`,
+    enName: `Deepvein ${resolveTerm('material.veinsilver', { locale: 'en-US' })} Ingot`,
     unitGoldCost: 28,
     starterQty: 12,
     oilIconKey: 'sys_rune_stone',
@@ -205,7 +206,7 @@ export const SMITHING_MATERIALS_CATALOG = Object.freeze({
     unitGoldCost: 16,
     starterQty: 14,
     oilIconKey: 'sys_homestead_barn',
-    descZh: '经蜂蜡与鱼油反复浸鞣的双层厚牛皮，专用于锻造疾风行旅马鞍、驮驴防劫货篓与秘银马铠衬里。'
+    descZh: '经蜂蜡与鱼油反复浸鞣的双层厚牛皮，专用于锻造疾风行旅马鞍、驮驴防劫货篓与青纹银马铠衬里。'
   },
   hostile_boss_trophy: {
     id: 'hostile_boss_trophy',
@@ -238,7 +239,7 @@ export const WEAPON_FAMILIES_12 = Object.freeze([
     defaultSlot: 'mainHand',
     twoHanded: false,
     categoryLabelZh: '单手均衡兵刃',
-    overviewZh: '攻守兼备的剑湾正统主手兵刃，可与副手纹章盾协同推进，亦可依建造流派化为迅捷刺斩或重脊破甲利器。'
+    overviewZh: '攻守兼备的长湾正统主手兵刃，可与副手纹章盾协同推进，亦可依锻造流派化为迅捷刺斩或重脊破甲利器。'
   },
   {
     id: 'greatswords_nodachi',
@@ -283,7 +284,7 @@ export const WEAPON_FAMILIES_12 = Object.freeze([
     id: 'battleaxes_greataxes',
     order: 5,
     nameZh: '战斧与狂战巨斧系',
-    subtitleZh: '胡须飞跃斧、歌利亚双刃斧与雷鸣战斧',
+    subtitleZh: `胡须飞跃斧、${resolveTerm('race.ridgeborn')}双刃斧与雷鸣战斧`,
     enName: 'Battleaxes & Greataxes',
     oilIconKey: 'flame_cleave',
     svgIconKey: 'icon_sword',
@@ -361,7 +362,7 @@ export const WEAPON_FAMILIES_12 = Object.freeze([
     id: 'wands_censers',
     order: 11,
     nameZh: '星界魔导短杖与神圣链锤系',
-    subtitleZh: '秘银棱镜短杖、修道院圣钟锤与炽天香炉锤',
+    subtitleZh: '青纹银棱镜短杖、修道院圣钟锤与炽天香炉锤',
     enName: 'Runic Wands & Sacred Censers',
     oilIconKey: 'spell_sacred_flame',
     svgIconKey: 'icon_heal',
@@ -498,9 +499,9 @@ export const ALL_44_WEAPON_BLUEPRINTS = Object.freeze([
     enName: 'Silver-Swallow Fullered Longsword',
     rarity: 'rare',
     oilIconKey: 'melee_slash',
-    shortSummaryZh: '开槽秘银细阔刃，燕翼护手轻若掠水',
+    shortSummaryZh: '开槽青纹银细阔刃，燕翼护手轻若掠水',
     coreBadgesZh: ['灵巧迅捷', '扩暴游走', '燕返脱战'],
-    structuralDescZh: '双面深开减重血槽的秘银钢细阔刃，配燕翼上扬护手与蓝宝配重球，挥剑轻若掠水银燕。',
+    structuralDescZh: '双面深开减重血槽的青纹银钢细阔刃，配燕翼上扬护手与蓝宝配重球，挥剑轻若掠水银燕。',
     tacticalSummaryZh: '灵巧直剑，移速 +1.5m 且 19-20 即可暴击，适合游走切入与盾剑敏捷流。',
     baseDamageDice: '1d8',
     damageType: '挥砍',
@@ -568,13 +569,13 @@ export const ALL_44_WEAPON_BLUEPRINTS = Object.freeze([
     id: 'wpn_longsword_runic',
     familyId: 'longswords',
     buildType: 'runic',
-    nameZh: '秘银寒星导魔剑',
+    nameZh: '青纹银寒星导魔剑',
     enName: 'Mithral Froststar Conduit Blade',
     rarity: 'very_rare',
     oilIconKey: 'spell_ice_cone',
     shortSummaryZh: '剑根嵌冰蓝星核，寒霜符槽贯剑尖',
     coreBadgesZh: ['寒霜导魔', '豁免增幅', '凛霜剑罡'],
-    structuralDescZh: '剑根镶嵌冰蓝星界晶核，秘银剑脊内镌刻贯穿至剑尖的发光寒霜符文导槽。',
+    structuralDescZh: '剑根镶嵌冰蓝星界晶核，青纹银剑脊内镌刻贯穿至剑尖的发光寒霜符文导槽。',
     tacticalSummaryZh: '每次斩击附加 +1d6 寒霜伤害并令法术豁免 DC +1，魔剑士与圣武士首选。',
     baseDamageDice: '1d8',
     damageType: '挥砍',
@@ -733,7 +734,7 @@ export const ALL_44_WEAPON_BLUEPRINTS = Object.freeze([
     oilIconKey: 'divine_smite',
     shortSummaryZh: '音叉阔刃嵌苍蓝晶槽，展翼圣金格',
     coreBadgesZh: ['圣焰导魔', '豁免增幅', '炽焰剑罡'],
-    structuralDescZh: '中分音叉式秘银阔剑身内嵌整列炽亮苍蓝星陨符文晶槽，展翼圣金十字剑格流淌神圣光辉。',
+    structuralDescZh: '中分音叉式青纹银阔剑身内嵌整列炽亮苍蓝星陨符文晶槽，展翼圣金十字剑格流淌神圣光辉。',
     tacticalSummaryZh: '挥砍附带 +1d6 光耀烈焰伤害，法术豁免 DC +1，兼具巨剑范围压制与神圣爆破。',
     baseDamageDice: '2d6',
     damageType: '挥砍',
@@ -811,8 +812,8 @@ export const ALL_44_WEAPON_BLUEPRINTS = Object.freeze([
     id: 'wpn_rapier_agile',
     familyId: 'rapiers',
     buildType: 'agile',
-    nameZh: '剑湾蔷薇护手刺剑',
-    enName: 'Sword-Coast Rose Swept Rapier',
+    nameZh: '长湾蔷薇护手刺剑',
+    enName: 'Longbay Rose Swept Rapier',
     rarity: 'rare',
     oilIconKey: 'sprint_dash',
     shortSummaryZh: '赤金蔷薇镂空护手，细剑快逾闪电',
@@ -887,13 +888,13 @@ export const ALL_44_WEAPON_BLUEPRINTS = Object.freeze([
     id: 'wpn_rapier_runic',
     familyId: 'rapiers',
     buildType: 'runic',
-    nameZh: '星辉秘银咏唱刺剑',
+    nameZh: '星辉青纹银咏唱刺剑',
     enName: 'Starlight Spellsinger Rapier',
     rarity: 'very_rare',
     oilIconKey: 'spell_misty_step',
-    shortSummaryZh: '护手悬秘银音叉环，晶刃共鸣星芒',
+    shortSummaryZh: '护手悬青纹银音叉环，晶刃共鸣星芒',
     coreBadgesZh: ['力场导魔', '灵巧剑咏', '跃迁突刺'],
-    structuralDescZh: '护手外侧悬浮一圈秘银奥术音叉光环，三棱晶化剑身随咒文吟唱共鸣出紫青星芒。',
+    structuralDescZh: '护手外侧悬浮一圈青纹银奥术音叉光环，三棱晶化剑身随咒文吟唱共鸣出紫青星芒。',
     tacticalSummaryZh: '兼顾灵巧检定、+1d6 力场伤害与法术豁免 DC +1，奥法骑士与剑咏法师本命佩剑。',
     baseDamageDice: '1d8',
     damageType: '穿刺',
@@ -1016,9 +1017,9 @@ export const ALL_44_WEAPON_BLUEPRINTS = Object.freeze([
     enName: 'Umbral Amethyst Soul-Twin Daggers',
     rarity: 'very_rare',
     oilIconKey: 'stealth_hood',
-    shortSummaryZh: '弯月秘银嵌幽紫晶，挥刃拖曳冥影',
+    shortSummaryZh: '弯月青纹银嵌幽紫晶，挥刃拖曳冥影',
     coreBadgesZh: ['黯蚀导魔', '暗影瞬步', '汲魂双刺'],
-    structuralDescZh: '弯月秘银刃芯镶嵌幽暗紫晶导魔棱体，挥动时拖曳出幽紫冥界残影。',
+    structuralDescZh: '弯月青纹银刃芯镶嵌幽暗紫晶导魔棱体，挥动时拖曳出幽紫冥界残影。',
     tacticalSummaryZh: '双持灵巧并附加 +1d6 黯蚀灵魂伤害，法术豁免 DC +1，诡术刺客与暗影武僧绝配。',
     baseDamageDice: '2d4',
     damageType: '穿刺',
@@ -1139,8 +1140,8 @@ export const ALL_44_WEAPON_BLUEPRINTS = Object.freeze([
     id: 'wpn_axe_heavy',
     familyId: 'battleaxes_greataxes',
     buildType: 'heavy',
-    nameZh: '歌利亚双刃裂地巨斧',
-    enName: 'Goliath Double-Bit Labrys Greataxe',
+    nameZh: `${resolveTerm('race.ridgeborn')}双刃裂地巨斧`,
+    enName: 'Ridgeborn Double-Bit Labrys Greataxe',
     rarity: 'very_rare',
     oilIconKey: 'flame_cleave',
     shortSummaryZh: '对称超宽双刃玄铁，黄铜脊配顶锥',
@@ -1180,9 +1181,9 @@ export const ALL_44_WEAPON_BLUEPRINTS = Object.freeze([
     enName: 'Thunderhead Runic Storm-Axe',
     rarity: 'very_rare',
     oilIconKey: 'spell_lightning',
-    shortSummaryZh: '新月秘银悬苍雷核，斧面电弧跃动',
+    shortSummaryZh: '新月青纹银悬苍雷核，斧面电弧跃动',
     coreBadgesZh: ['苍雷导魔', '豁免增幅', '落雷麻痹'],
-    structuralDescZh: '新月秘银斧身内悬嵌一颗跃动电弧的苍雷晶核，斧面雷纹导槽在挥砍时炸响滚滚闷雷。',
+    structuralDescZh: '新月青纹银斧身内悬嵌一颗跃动电弧的苍雷晶核，斧面雷纹导槽在挥砍时炸响滚滚闷雷。',
     tacticalSummaryZh: '1d12 挥砍之上附加 +1d6 苍雷电击，法术与战技豁免 DC +1，对潮湿与金属甲目标奇效。',
     baseDamageDice: '1d12',
     damageType: '挥砍',
@@ -1418,9 +1419,9 @@ export const ALL_44_WEAPON_BLUEPRINTS = Object.freeze([
     enName: 'Silver-Moon Sweeping Glaive',
     rarity: 'very_rare',
     oilIconKey: 'melee_slash',
-    shortSummaryZh: '白蜡长杆配秘银偃月，鎏金吞口绯穗',
+    shortSummaryZh: '白蜡长杆配青纹银偃月，鎏金吞口绯穗',
     coreBadgesZh: ['灵巧迅捷', '超距控场', '满月环扫'],
-    structuralDescZh: '韧性白蜡长杆顶端装配修长微弧秘银偃月刀刃，吞口雕鎏金龙纹并垂挂随风翻飞的绯红刀穗。',
+    structuralDescZh: '韧性白蜡长杆顶端装配修长微弧青纹银偃月刀刃，吞口雕鎏金龙纹并垂挂随风翻飞的绯红刀穗。',
     tacticalSummaryZh: '3.0m 超长触及灵巧长刀！移速 +1.5m、19-20 暴击，在中距离风筝近战敌群游刃有余。',
     baseDamageDice: '1d10',
     damageType: '挥砍',
@@ -1496,9 +1497,9 @@ export const ALL_44_WEAPON_BLUEPRINTS = Object.freeze([
     enName: 'Astral Spiral Dragon-Lance',
     rarity: 'legendary',
     oilIconKey: 'spell_lightning',
-    shortSummaryZh: '圆锥护伞配螺旋秘银枪，枪尖盘雷',
+    shortSummaryZh: '圆锥护伞配螺旋青纹银枪，枪尖盘雷',
     coreBadgesZh: ['苍雷导魔', '超距穿刺', '雷枪俯冲'],
-    structuralDescZh: '握柄前设圆锥护手铁伞（Vamplate），圆锥螺旋开槽的秘银重骑枪尖内盘旋着耀眼苍雷星芒。',
+    structuralDescZh: '握柄前设圆锥护手铁伞（Vamplate），圆锥螺旋开槽的青纹银重骑枪尖内盘旋着耀眼苍雷星芒。',
     tacticalSummaryZh: '3.2m 极远穿刺触及 + 1d6 苍雷电击 + 豁免 DC +1，配合坐骑或高空跳跃威力倍增。',
     baseDamageDice: '1d10',
     damageType: '穿刺',
@@ -1663,9 +1664,9 @@ export const ALL_44_WEAPON_BLUEPRINTS = Object.freeze([
     rarity: 'legendary',
     attackMode: 'ranged',
     oilIconKey: 'spell_lightning',
-    shortSummaryZh: '秘银弓梢悬电弧晶，挽弓凝雷成弦',
+    shortSummaryZh: '青纹银弓梢悬电弧晶，挽弓凝雷成弦',
     coreBadgesZh: ['苍雷导魔', '凝雷成矢', '落雷溅射'],
-    structuralDescZh: '银蓝秘银流线弓臂两端悬浮电弧星晶，无实体麻弦，唯有拉弓时骤然亮起的纯能量闪电光弦。',
+    structuralDescZh: '银蓝青纹银流线弓臂两端悬浮电弧星晶，无实体麻弦，唯有拉弓时骤然亮起的纯能量闪电光弦。',
     tacticalSummaryZh: '20m 射程，箭矢自带 +1d6 苍雷电击且豁免 DC +1，无须消耗普通箭袋即可凝雷成矢。',
     baseDamageDice: '1d8',
     damageType: '穿刺',
@@ -1830,14 +1831,14 @@ export const ALL_44_WEAPON_BLUEPRINTS = Object.freeze([
     id: 'wpn_crossbow_runic',
     familyId: 'crossbows',
     buildType: 'runic',
-    nameZh: '秘银电弧磁轨导魔弩',
+    nameZh: '青纹银电弧磁轨导魔弩',
     enName: 'Mithral Arc-Rail Conduit Crossbow',
     rarity: 'legendary',
     attackMode: 'ranged',
     oilIconKey: 'spell_ice_cone',
-    shortSummaryZh: '平行发光秘银磁轨，晶簇弓臂加速',
+    shortSummaryZh: '平行发光青纹银磁轨，晶簇弓臂加速',
     coreBadgesZh: ['寒霜导魔', '磁轨极速', '霜径贯穿'],
-    structuralDescZh: '弩身中央延伸两条平行发光秘银导魔磁轨，横向晶簇弓臂以冰雷以太场将弩矢加速至音爆极速。',
+    structuralDescZh: '弩身中央延伸两条平行发光青纹银导魔磁轨，横向晶簇弓臂以冰雷以太场将弩矢加速至音爆极速。',
     tacticalSummaryZh: '1d10 穿刺 + 1d6 寒霜电弧，法术与战技豁免 DC +1，奇械师与奥术射手梦幻武装。',
     baseDamageDice: '1d10',
     damageType: '穿刺',
@@ -2045,14 +2046,14 @@ export const ALL_44_WEAPON_BLUEPRINTS = Object.freeze([
     id: 'wpn_wand_agile',
     familyId: 'wands_censers',
     buildType: 'agile',
-    nameZh: '星辰秘银导魔短杖',
+    nameZh: '星辰青纹银导魔短杖',
     enName: 'Starlight Mithral Prism Wand',
     rarity: 'rare',
     attackMode: 'spell',
     oilIconKey: 'spell_eldritch_blast',
-    shortSummaryZh: '双螺旋秘银细杖身，杖尖悬八面晶',
+    shortSummaryZh: '双螺旋青纹银细杖身，杖尖悬八面晶',
     coreBadgesZh: ['灵巧迅捷', '单手魔导', '附赠星束'],
-    structuralDescZh: '纤细双螺旋秘银导魔短杖，护手嵌星盘铜环，杖尖悬浮一枚八面切割的紫青以太棱镜。',
+    structuralDescZh: '纤细双螺旋青纹银导魔短杖，护手嵌星盘铜环，杖尖悬浮一枚八面切割的紫青以太棱镜。',
     tacticalSummaryZh: '可与盾牌同持的单手魔导器！移速 +1.5m、射线 19-20 暴击，术士与邪术师高机动炮台。',
     baseDamageDice: '1d8',
     damageType: '力场',
@@ -2128,9 +2129,9 @@ export const ALL_44_WEAPON_BLUEPRINTS = Object.freeze([
     rarity: 'legendary',
     attackMode: 'melee',
     oilIconKey: 'spell_sacred_flame',
-    shortSummaryZh: '秘银链吊镂空金炉，炉孔翻涌圣火',
+    shortSummaryZh: '青纹银链吊镂空金炉，炉孔翻涌圣火',
     coreBadgesZh: ['圣火导魔', '豁免增幅', '涤罪驱散'],
-    structuralDescZh: '雕花金铜权杖通过秘银锁链悬吊一尊镂空圣仪球形香炉，炉孔内翻涌着永不熄灭的炽白圣火。',
+    structuralDescZh: '雕花金铜权杖通过青纹银锁链悬吊一尊镂空圣仪球形香炉，炉孔内翻涌着永不熄灭的炽白圣火。',
     tacticalSummaryZh: '单手钝击 + 1d6 圣火光耀伤害，法术豁免 DC +1，圣职者攻防一体的神圣礼器。',
     baseDamageDice: '1d8',
     damageType: '钝击',
@@ -2171,7 +2172,7 @@ export const ALL_44_WEAPON_BLUEPRINTS = Object.freeze([
     buildType: 'agile',
     slot: 'offHand',
     twoHanded: false,
-    nameZh: '剑湾决斗精钢小圆盾',
+    nameZh: '长湾决斗精钢小圆盾',
     enName: 'Duelist Bossed Steel Buckler',
     rarity: 'rare',
     oilIconKey: 'shield_bash',
@@ -2493,7 +2494,7 @@ export const ALL_44_WEAPON_BLUEPRINTS = Object.freeze([
     oilIconKey: 'sprint_dash',
     shortSummaryZh: '鎏金海锚花篮护手，迅雷滑步扩暴连刺',
     coreBadgesZh: ['黑帆首领战利', '怒潮电弧', '19-20扩暴'],
-    structuralDescZh: '海盗舰长佩用的深海秘银决斗细剑，鎏金黄铜护手雕成盘绕海锚与怒涛涡流，三棱血槽内跃动青白风暴电弧。',
+    structuralDescZh: '海盗舰长佩用的深海青纹银决斗细剑，鎏金黄铜护手雕成盘绕海锚与怒涛涡流，三棱血槽内跃动青白风暴电弧。',
     tacticalSummaryZh: '单手灵巧 Finesse 1d8 穿刺附加 +1d6 闪电伤害，移速 +1.5m 且暴击阈值扩大至 19-20，游走突刺凌厉无匹。',
     baseDamageDice: '1d8',
     damageType: '穿刺',
@@ -2547,8 +2548,8 @@ export const MOUNT_TACK_AND_BARDING_RECIPES = Object.freeze({
     svgIconKey: 'icon_anvil',
     targetMountTypes: Object.freeze(['wild_mustang_herd', 'riding_horse', 'courser_steed']),
     targetMountLabelZh: '骏马与轻骑乘马',
-    shortSummaryZh: '减重秘银马镫与流线油鞣鞍座，官道疾驰移速再 +15%',
-    structuralDescZh: '采用阴干白蜡木鞍桥、油鞣小牛皮鞍垫与镂空秘银减重马镫制成，大幅贴合骏马脊背并减少长途奔袭风阻。',
+    shortSummaryZh: '减重青纹银马镫与流线油鞣鞍座，官道疾驰移速再 +15%',
+    structuralDescZh: '采用阴干白蜡木鞍桥、油鞣小牛皮鞍垫与镂空青纹银减重马镫制成，大幅贴合骏马脊背并减少长途奔袭风阻。',
     effects: Object.freeze({
       highwaySpeedBonusPct: 0.15,
       roadTravelSpeedMultiplier: 1.15,
@@ -2604,15 +2605,15 @@ export const MOUNT_TACK_AND_BARDING_RECIPES = Object.freeze({
   tack_morningstar_mithral_barding: Object.freeze({
     id: 'tack_morningstar_mithral_barding',
     category: 'warhorse_barding',
-    nameZh: '晨星秘银重装马铠',
+    nameZh: '晨星青纹银重装马铠',
     enName: 'Morningstar Mithral Full Plate Barding',
     rarity: 'legendary',
     oilIconKey: 'shield_bash',
     svgIconKey: 'icon_shield',
     targetMountTypes: Object.freeze(['warhorse', 'wild_mustang_herd', 'knight_destrier']),
     targetMountLabelZh: '重装战马与铁骑坐骑',
-    shortSummaryZh: '全覆式秘银棱面马面甲与胸甲，铁骑冲锋护甲倍增',
-    structuralDescZh: '由晨星王领皇家甲匠锻造的全套铰接秘银马面甲、护颈鳞片与倾角胸铠，在不压垮战马步幅的前提下提供铜墙铁壁般的迎矢防护。',
+    shortSummaryZh: '全覆式青纹银棱面马面甲与胸甲，铁骑冲锋护甲倍增',
+    structuralDescZh: '由晨星王领皇家甲匠锻造的全套铰接青纹银马面甲、护颈鳞片与倾角胸铠，在不压垮战马步幅的前提下提供铜墙铁壁般的迎矢防护。',
     effects: Object.freeze({
       cavalryChargeArmorMultiplier: 2.0,
       mountArmorBonusAc: 4,
@@ -2644,7 +2645,7 @@ export const MOUNT_TACK_AND_BARDING_RECIPES = Object.freeze({
     targetMountTypes: Object.freeze(['wild_cliff_griffon', 'royal_griffon']),
     targetMountLabelZh: '高崖狮鹫与皇家飞骑',
     shortSummaryZh: '嵌风灵晶核鎏金羽翼鞍，高空攀升能耗直接减半',
-    structuralDescZh: '贴合狮鹫肩胛振翼肌群的镂空鎏金秘银飞骑鞍，鞍首镶嵌导风以太晶核与防坠锁扣，借上升气流托举骑手与狮鹫直上雪峰云海。',
+    structuralDescZh: '贴合狮鹫肩胛振翼肌群的镂空鎏金青纹银飞骑鞍，鞍首镶嵌导风以太晶核与防坠锁扣，借上升气流托举骑手与狮鹫直上雪峰云海。',
     effects: Object.freeze({
       climbStaminaCostMultiplier: 0.5,
       highAltitudeAscentEnergySavePct: 0.50,
@@ -2669,7 +2670,7 @@ export const MOUNT_TACK_AND_BARDING_RECIPES = Object.freeze({
 
 /* ============================================================================
  * V18 Wave-3 (R3-03): 异世界 F~SSS 八阶魔石/魔核凹槽镶嵌、魔物素材淬炼、
- * 16 套传奇四件套 (3+1 虚拟套装共鸣全兼容) 与 12 件异界/《迷宫饭》传世神兵锻造体系
+ * 16 套传奇四件套 (3+1 虚拟套装共鸣全兼容) 与 12 件异界/《地下料理》传世神兵锻造体系
  * ========================================================================== */
 
 export const ISEKAI_MONSTER_CORE_RANKS_8 = Object.freeze(['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SSS']);
@@ -2802,8 +2803,8 @@ export const ISEKAI_MONSTER_CORES_8_TIERS = Object.freeze({
     aliasIds: Object.freeze(['core_a_mimic_mithril', 'mimic_mithril_core', 'A']),
     coreRank: 'A',
     rankOrder: 6,
-    nameZh: '宝箱怪秘银核（A阶次元折叠心晶）',
-    enName: 'Rank-A Golden-Mimic Spatial Mithril Core',
+    nameZh: '宝箱怪青纹银核（A阶次元折叠心晶）',
+    enName: 'Rank-A Golden-Mimic Spatial Veinsilver Core',
     rarity: 'rare',
     sourceMonsterZh: '黄金乡深层拟态大宝箱怪',
     inlayGoldCost: 185,
@@ -2819,7 +2820,7 @@ export const ISEKAI_MONSTER_CORES_8_TIERS = Object.freeze({
     carryCapacityBonusKg: 35,
     goldDropBonusPct: 25,
     onHitElemental: Object.freeze({ dice: '1d6', damageType: 'Force', typeZh: '次元咬合' }),
-    passiveTraitZh: '次元秘银减重：命中 +2、伤害 +3、暴击率 +5%，队伍负重上限 +35kg 且金币掉落 +25%。'
+    passiveTraitZh: '次元青纹银减重：命中 +2、伤害 +3、暴击率 +5%，队伍负重上限 +35kg 且金币掉落 +25%。'
   }),
   monster_core_s_dullahan_nether_core: Object.freeze({
     id: 'monster_core_s_dullahan_nether_core',
@@ -2977,7 +2978,7 @@ export const LEGENDARY_4PC_SETS_V18_16 = Object.freeze({
   set_ironvein_redanvil_plate: Object.freeze({ id: 'set_ironvein_redanvil_plate', nameZh: '铁脉赤砧符文重铠', twoPieceBonus: { acBonus: 2, poiseDamageBonus: 10 }, fourPieceBonus: { maxHpBonus: 18, saveBonus: 1, damageBonus: 3 } }),
   set_caravanserai_wayfarer_escort: Object.freeze({ id: 'set_caravanserai_wayfarer_escort', nameZh: '自由驿盟万里通镖套', twoPieceBonus: { acBonus: 1, moveSpeedBonus: 2.0 }, fourPieceBonus: { attackBonus: 2, damageBonus: 3, poiseDamageBonus: 12 } }),
   set_chile_skywolf_nomad: Object.freeze({ id: 'set_chile_skywolf_nomad', nameZh: '敕勒苍狼游牧猎套', twoPieceBonus: { attackBonus: 2, moveSpeedBonus: 1.5 }, fourPieceBonus: { critChanceBonusPct: 10, damageBonus: 4 } }),
-  set_mithril_clockwork_artificer: Object.freeze({ id: 'set_mithril_clockwork_artificer', nameZh: '秘银发条机巧师套', twoPieceBonus: { attackBonus: 2, initiativeBonus: 2 }, fourPieceBonus: { damageBonus: 4, acBonus: 1, onHitDice: '1d6 Lightning' } }),
+  set_mithril_clockwork_artificer: Object.freeze({ id: 'set_mithril_clockwork_artificer', nameZh: '青纹银发条机巧师套', twoPieceBonus: { attackBonus: 2, initiativeBonus: 2 }, fourPieceBonus: { damageBonus: 4, acBonus: 1, onHitDice: '1d6 Lightning' } }),
   set_ancient_oak_symbiosis: Object.freeze({ id: 'set_ancient_oak_symbiosis', nameZh: '古橡翡翠共生灵套', twoPieceBonus: { maxHpBonus: 12, saveBonus: 1 }, fourPieceBonus: { spellDcBonus: 2, acBonus: 1, regenPerTurn: 4 } }),
   set_cloudpeak_astral_ascetic: Object.freeze({ id: 'set_cloudpeak_astral_ascetic', nameZh: '云顶星穹苦修禅衣', twoPieceBonus: { saveBonus: 2, moveSpeedBonus: 1.5 }, fourPieceBonus: { spellDcBonus: 2, spellAttackBonus: 2, acBonus: 1 } }),
   set_greyhaven_stormwake_corsair: Object.freeze({ id: 'set_greyhaven_stormwake_corsair', nameZh: '灰港远洋私掠猎潮套', twoPieceBonus: { initiativeBonus: 3, attackBonus: 2 }, fourPieceBonus: { damageBonus: 4, critChanceBonusPct: 8, onHitDice: '1d6 Lightning' } }),
@@ -3079,8 +3080,8 @@ export const ISEKAI_SIGNATURE_WEAPONS_V18 = Object.freeze([
     slot: 'offHand',
     handSlot: 'left',
     twoHanded: false,
-    nameZh: '森西的秘传精金大铁锅盾',
-    enName: "Senshi's Heirloom Adamantite Wok-Shield",
+    nameZh: `${resolveTerm('npc.fran_maret')}传世玄铁炒锅盾`,
+    enName: "Fran Maret's Heirloom Blackiron Wok-Shield",
     oilIconKey: 'shield_bash',
     svgIconKey: 'icon_shield',
     shortSummaryZh: '乌黑油润精金弧底大炒锅，铆钉双耳木包铁柄，挡龙息兼烹百味',
@@ -3125,7 +3126,7 @@ export const ISEKAI_SIGNATURE_WEAPONS_V18 = Object.freeze([
     }
   }),
 
-  // 2) 矮人秘银庖丁宽刃厨刀
+  // 2) 矮人青纹银庖丁宽刃厨刀
   defineIsekaiSignatureWeaponV18({
     id: 'senshi_mithril_chef_cleaver',
     familyId: 'longswords',
@@ -3135,13 +3136,13 @@ export const ISEKAI_SIGNATURE_WEAPONS_V18 = Object.freeze([
     twoHanded: false,
     finesse: true,
     critRangeMin: 18,
-    nameZh: '矮人秘银庖丁宽刃厨刀',
-    enName: 'Dwarven Mithril Damascus Chef Cleaver',
+    nameZh: '矮人青纹银庖丁宽刃厨刀',
+    enName: 'Dwarven Veinsilver Damascus Chef Cleaver',
     oilIconKey: 'melee_slash',
     svgIconKey: 'icon_sword',
-    shortSummaryZh: '银蓝水波纹厚背秘银料理刀，顺筋解骨瞬破魔物弱点',
+    shortSummaryZh: '银蓝水波纹厚背青纹银料理刀，顺筋解骨瞬破魔物弱点',
     coreBadgesZh: ['庖丁解剖', '扩暴 18-20', '珍稀食材 +40%'],
-    structuralDescZh: '折叠百炼秘银与冷铁锻出银蓝流水波纹的厚背宽刃主厨刀，刀头设挂锅圆孔，胡桃木柄嵌三枚黄铜铆钉。',
+    structuralDescZh: '折叠百炼青纹银与冷铁锻出银蓝流水波纹的厚背宽刃主厨刀，刀头设挂锅圆孔，胡桃木柄嵌三枚黄铜铆钉。',
     tacticalSummaryZh: '灵巧单手料理神刃，暴击阈值扩大至 18-20，攻击魔物自动触发庖丁弱点解剖并大幅提高完好食材剥离率。',
     baseDamageDice: '1d10',
     damageType: '挥砍',
@@ -3163,7 +3164,7 @@ export const ISEKAI_SIGNATURE_WEAPONS_V18 = Object.freeze([
     weaponArt: {
       id: 'ws_mithril_cleaver_fillet_flash',
       name: '顺筋剔骨三连斩',
-      enName: 'Mithril Fillet Weakpoint Triple-Cut',
+      enName: 'Veinsilver Fillet Weakpoint Triple-Cut',
       oilIconKey: 'melee_slash',
       vfxKind: 'iaido_flash',
       costType: 'action',
@@ -3193,7 +3194,7 @@ export const ISEKAI_SIGNATURE_WEAPONS_V18 = Object.freeze([
     svgIconKey: 'icon_sword',
     shortSummaryZh: '十字金翼护手嵌苍蓝星核，圣纹双刃破除深渊暗霭',
     coreBadgesZh: ['破晓圣印', '光耀星核', '亡灵克星'],
-    structuralDescZh: '自圣殿封印石台拔出的异界勇者佩剑，十字鎏金展翼护手中央嵌有一颗澄澈苍蓝星核，双刃秘银剑脊流淌微光圣纹。',
+    structuralDescZh: '自圣殿封印石台拔出的古誓约佩剑，十字鎏金展翼护手中央嵌有一颗澄澈苍蓝星核，双刃青纹银剑脊流淌微光圣纹。',
     tacticalSummaryZh: '斩击附带 1d8 光耀星辉，法术豁免 DC +1，对亡灵与恶魔灾厄削韧提升 35% 并庇护周身盟友。',
     baseDamageDice: '1d10',
     damageType: '挥砍',
@@ -3245,9 +3246,9 @@ export const ISEKAI_SIGNATURE_WEAPONS_V18 = Object.freeze([
     enName: 'Tobias Concave Mercury-Mirror Buckler',
     oilIconKey: 'shield_bash',
     svgIconKey: 'icon_shield',
-    shortSummaryZh: '水银镜面微体素阶梯高光凹圆盾，橡叶铜缘专克石化射线',
+    shortSummaryZh: '水银镜面内凹聚焦反光圆盾，橡叶铜缘专克石化射线',
     coreBadgesZh: ['石化免疫', '射线反制', '水银镜盾'],
-    structuralDescZh: '采用秘银水银齐聚抛光工艺锻出的内凹聚焦镜面圆盾，古青铜包边细腻錾刻一圈交叠橡叶浮雕。',
+    structuralDescZh: '采用青纹银水银齐聚抛光工艺锻出的内凹聚焦镜面圆盾，古青铜包边细腻錾刻一圈交叠橡叶浮雕。',
     tacticalSummaryZh: '副手提供 AC +2，彻底免疫鸡蛇兽与蛇发女妖石化凝视，格挡射线时可聚焦反射致盲与石化束流。',
     baseDamageDice: '1d6',
     damageType: '钝击',
@@ -3517,13 +3518,13 @@ export const ISEKAI_SIGNATURE_WEAPONS_V18 = Object.freeze([
     twoHanded: false,
     finesse: true,
     critRangeMin: 18,
-    nameZh: '异界观星者·十九石齿轮刺剑',
-    enName: 'Otherworld Stargazer 19-Jewel Astrolabe Rapier',
+    nameZh: '观星者十九石齿轮刺剑',
+    enName: 'Stargazer 19-Jewel Astrolabe Rapier',
     oilIconKey: 'sprint_dash',
     svgIconKey: 'icon_sword',
     shortSummaryZh: '黄铜星盘与十九枚宝石轴承齿轮花篮护手，细长星钢瞬刺命门',
     coreBadgesZh: ['十九石擒纵', '星盘护手', '扩暴先攻'],
-    structuralDescZh: '异界精密钟表学与星象学结晶，黄铜浑天仪双环与十九石红蓝宝石擒纵齿轮交织成镂空篮式护手，剑身细长如寒星光针。',
+    structuralDescZh: '古星盘钟表技艺与星象学结晶，黄铜浑天仪双环与十九石红蓝宝石擒纵齿轮交织成镂空篮式护手，剑身细长如寒星光针。',
     tacticalSummaryZh: '灵巧穿刺神兵，移速 +1.5m、先攻 +3、18-20 暴击，每次闪避招架驱动齿轮蓄能，下一剑迸发星轨力场。',
     baseDamageDice: '1d8',
     damageType: '穿刺',
@@ -4637,7 +4638,7 @@ const BUILTIN_V16_12_FALLBACK_SPECS = [
   ['wpn_v16_chile_horn_recurve_bow', 'bows', 'agile', '敕勒苍狼反曲复合角弓', 'Chile Steppe Wolf-Horn Composite Recurve Bow', 'legendary', 'mainHand', true, '1d10+2', '穿刺', 'ranged', 32, 18, 0, 420, { iron_ingot: 1, mithral_ingot: 2 }, 'ws_chile_skywolf_volley', '苍狼追风三连射', '3d8+敏捷', 'recurve_horn_bow'],
   ['wpn_v16_druid_livingwood_jade_staff', 'staves', 'runic', '古橡翡翠活木灵契长杖', 'Ancient-Oak Livingwood Emerald Pact Staff', 'legendary', 'mainHand', true, '1d8+2', '自然钝击', 'spell', 18, 16, 0, 440, { mithral_ingot: 2 }, 'ws_druid_emerald_rootbind', '万木春生缚灵阵', '2d8+感知', 'livingwood_jade_staff'],
   ['wpn_v16_astral_sixring_bronze_khakkhara', 'polearms', 'runic', '云顶镇魂六环青铜禅杖', 'Cloudpeak Six-Ring Astral Bronze Khakkhara', 'legendary', 'mainHand', true, '1d10+2', '钝击/圣音', 'melee', 2.6, 26, 0, 450, { iron_ingot: 2, mithral_ingot: 2 }, 'ws_astral_sixring_peal', '六环震岳涤魂杵', '3d8+力量', 'sixring_bronze_khakkhara'],
-  ['wpn_v16_clockwork_mithril_gear_arbalest', 'crossbows', 'heavy', '发条秘银双簧齿轮重弩', 'Clockwork Mithril Twin-Mainspring Gear Arbalest', 'legendary', 'mainHand', true, '2d6+2', '穿刺', 'ranged', 30, 28, 0, 480, { iron_ingot: 2, mithral_ingot: 3 }, 'ws_clockwork_siege_piercer', '擒纵满弦贯甲矢', '4d6+敏捷', 'clockwork_mithril_arbalest'],
+  ['wpn_v16_clockwork_mithril_gear_arbalest', 'crossbows', 'heavy', '发条青纹银双簧齿轮重弩', 'Clockwork Veinsilver Twin-Mainspring Gear Arbalest', 'legendary', 'mainHand', true, '2d6+2', '穿刺', 'ranged', 30, 28, 0, 480, { iron_ingot: 2, mithral_ingot: 3 }, 'ws_clockwork_siege_piercer', '擒纵满弦贯甲矢', '4d6+敏捷', 'clockwork_mithril_arbalest'],
   ['wpn_v16_mistfen_venom_blowpipe_dirk', 'twin_daggers', 'agile', '草泽大鲵淬毒吹箭双短刃', 'Mistfen Salamander-Venom Blowpipe & Fang-Dirk', 'epic', 'dualHands', true, '2d4+2', '穿刺/毒素', 'melee', 1.8, 14, 0, 390, { iron_ingot: 2, mithral_ingot: 1 }, 'ws_mistfen_dart_and_fang', '雾影吹针断脉刺', '3d6+敏捷', 'venom_blowpipe_dirk'],
   ['wpn_v16_league_caravan_goosequill_saber', 'longswords', 'agile', '自由驿盟百炼雁翎护镖刀', 'Caravanserai Folded-Steel Goosequill Escort Saber', 'epic', 'mainHand', false, '1d8+2', '挥砍', 'melee', 1.65, 19, 0, 380, { iron_ingot: 3, mithral_ingot: 1 }, 'ws_league_escort_counterdraw', '通镖拔刀破围斩', '2d10+力量或敏捷', 'goosequill_escort_saber'],
   ['wpn_v16_blacksail_brass_flintlock_rapier', 'rapiers', 'agile', '黑帆黄铜燧发刺剑铳', 'Blacksail Brass Flintlock Gun-Rapier', 'legendary', 'mainHand', false, '1d8+2', '穿刺/火药', 'melee', 4.5, 21, 0, 490, { iron_ingot: 2, mithral_ingot: 2 }, 'ws_blacksail_lunge_and_blast', '滑步穿心零距铳爆', '2d8穿刺+2d6火焰', 'brass_flintlock_rapier'],
@@ -4916,7 +4917,7 @@ export const BLACKSMITH_ENHANCEMENT_TIERS_V19 = Object.freeze({
     poiseBreakBonus: 4,
     goldCost: 85,
     materials: Object.freeze({ iron_ingot: 2, mithral_ingot: 1 }),
-    summaryZh: '秘银渗碳油浴双淬：命中 +2、基础伤害 +2、削韧 +4。'
+    summaryZh: '青纹银渗碳油浴双淬：命中 +2、基础伤害 +2、削韧 +4。'
   }),
   3: Object.freeze({
     plusLevel: 3,
@@ -5172,9 +5173,9 @@ export const WEAPON_FAMILY_BEDROCK_INSCRIPTIONS_12 = Object.freeze({
   crossbows: Object.freeze({
     familyId: 'crossbows',
     inscriptionId: 'bedrock_mithril_rail',
-    inscriptionNameZh: '秘银磁轨母岩铭',
+    inscriptionNameZh: '青纹银磁轨母岩铭',
     defaultResonantSetId: 'set_mithril_clockwork_artificer',
-    defaultResonantSetNameZh: '秘银发条机巧师套',
+    defaultResonantSetNameZh: '青纹银发条机巧师套',
     elementalBonus: Object.freeze({ dice: '1d6', damageType: 'Lightning', typeZh: '闪电' }),
     tacticalTraitZh: '发条导雷共鸣：二阶起弩矢携 1d6 高压电弧，射入积水瞬间触发全场导电麻痹。'
   }),
@@ -5948,7 +5949,7 @@ export class WeaponSmithingWorkshop {
     const goldToSpend = allowGoldBuyout ? tierSpec.goldCost + buyoutGoldExtra : tierSpec.goldCost;
     if (!freeTrialTemper) {
       if (!allowGoldBuyout && buyoutGoldExtra > 0) {
-        return { ok: false, errorZh: '母岩淬炼材料不足，请备齐秘银晶核或开启金镑补齐' };
+        return { ok: false, errorZh: '母岩淬炼材料不足，请备齐青纹银晶核或开启金镑补齐' };
       }
       if (availableGold < goldToSpend) {
         return { ok: false, errorZh: `金镑不足（母岩淬炼需 ${goldToSpend} 金镑，当前持有 ${availableGold} 金镑）` };
@@ -6025,7 +6026,7 @@ export class WeaponSmithingWorkshop {
   forgeIsekaiSignatureWeapon(weaponId, externalData = null, options = {}) {
     const bp = ISEKAI_SIGNATURE_WEAPONS_BY_ID[weaponId];
     if (!bp) {
-      return { ok: false, errorZh: `未知的异世界传世神兵配方：${String(weaponId)}`, weaponId };
+      return { ok: false, errorZh: `未知的传世兵刃配方：${String(weaponId)}`, weaponId };
     }
 
     const baseForged = this.forgeWeapon(weaponId, externalData, options);
@@ -6285,7 +6286,7 @@ export class WeaponSmithingWorkshop {
         }
       }
     }
-    // 若外部传入秘银矿锭 ore 且高于工坊当前值则温和同步兜底
+    // 若外部传入青纹银矿锭 ore 且高于工坊当前值则温和同步兜底
     if (Number.isFinite(Number(externalData?.ore)) && Number(externalData.ore) > this.materials.mithral_ingot) {
       this.materials.mithral_ingot = Number(externalData.ore);
     }
@@ -6723,7 +6724,7 @@ export class WeaponSmithingWorkshop {
 let DEFAULT_SHARED_SMITHING_WORKSHOP = null;
 
 /**
- * 独立导出接口：开炉锻造交通坐骑马鞍、灰耳驮驴加固双层皮货篓、晨星秘银重装马铠或皇家狮鹫御风金鞍。
+ * 独立导出接口：开炉锻造交通坐骑马鞍、灰耳驮驴加固双层皮货篓、晨星青纹银重装马铠或皇家狮鹫御风金鞍。
  */
 export function forgeMountTackOrBarding(tackId, partyOrExternalData = null, options = {}) {
   const workshop =
@@ -6734,7 +6735,7 @@ export function forgeMountTackOrBarding(tackId, partyOrExternalData = null, opti
 }
 
 /**
- * V18 R3-03 独立导出接口：开炉锻造或鉴定解锁 12 把异世界与《迷宫饭》标志传世神兵。
+ * V18 R3-03 独立导出接口：开炉锻造或鉴定解锁 12 把异世界与《地下料理》标志传世神兵。
  */
 export function forgeIsekaiSignatureWeapon(weaponId, partyOrExternalData = null, options = {}) {
   const workshop =
@@ -6875,7 +6876,7 @@ export const SMELTED_INGOT_AND_CASTING_PROFILES_16 = Object.freeze({
   ingot_deepwell_mithril_alloy: Object.freeze({
     castingId: 'ingot_deepwell_mithril_alloy',
     itemId: 'ingot_deepwell_mithril_alloy',
-    nameZh: '深井秘银轻甲合金锭',
+    nameZh: '深井青纹银轻甲合金锭',
     thermalZoneId: 'extreme_1620c',
     alloyTier: 4,
     canForgeWeapons: true,
@@ -6885,7 +6886,7 @@ export const SMELTED_INGOT_AND_CASTING_PROFILES_16 = Object.freeze({
     maxDurability: 185,
     countsAsSilvered: true,
     saltwaterRustProof: true,
-    traitZh: '深井秘银羽量级合金，极致轻灵迅捷兼具卓绝导魔'
+    traitZh: '深井青纹银羽量级合金，极致轻灵迅捷兼具卓绝导魔'
   }),
   ingot_mantle_orichalcum: Object.freeze({
     castingId: 'ingot_mantle_orichalcum',
@@ -7074,7 +7075,7 @@ export function maintainWeaponWithHoningOilAtAnvil(weaponObj, options = {}) {
  *   2) Repairs seafaring vessel hulls & keels using corrosion-resistant bronze ship rivets (`hardware_bronze_ship_rivets`);
  *   3) Repairs coaching carriages/wagons & shoes mounts using forged iron horseshoes (`hardware_forged_horseshoes`);
  *   4) Maintains & hones existing weapons using `tactical_antirust_honing_oil`;
- *   5) Strictly enforces D&D 5e Bounded Accuracy: even Mythic Orichalcum / Deepwell Mithril + `+3` enhancement
+ *   5) Strictly enforces D&D 5e Bounded Accuracy: even Mythic Orichalcum / Deepwell Veinsilver + `+3` enhancement
  *      + Honing Oil + Bedrock + Monster Core is hard-capped at `totalWeaponAttackBonus <= +5` & `totalWeaponDamageBonus <= +5`!
  */
 export function forgeWeaponOrHardwareFromSmeltedIngotAtAnvil(arg1 = {}, arg2 = null, arg3 = null) {
@@ -7537,7 +7538,7 @@ export const BLACKSMITH_FORGE_THEMES = Object.freeze({
     id: 'coastal_anchor_forge',
     regionalStyle: 'coastal_anchor_forge',
     polityId: 'freeport_tidewatch',
-    nameZh: '海岸船锚铁匠铺（珊瑚灰岩与锻铁巨锚海港工坊）',
+    nameZh: '海港船锚铁匠铺',
     rubbleBase: Object.freeze([0x6c6c66, 0x7d7c74, 0x595a55, 0x8a887e]),
     ashlarStone: Object.freeze([0xa7a293, 0xb7b1a1, 0x948f82, 0xc3bda9]),
     furnaceStone: Object.freeze([0x495057, 0x575f68, 0x3b4148, 0x666f78]),
@@ -7559,7 +7560,7 @@ export const BLACKSMITH_FORGE_THEMES = Object.freeze({
     id: 'highland_stone_furnace',
     regionalStyle: 'highland_stone_furnace',
     polityId: 'clan_highplateau',
-    nameZh: '高原石炉锻坊（抗风巨石扶壁与紫铜风管重炉）',
+    nameZh: '高原石炉锻坊',
     rubbleBase: Object.freeze([0x484d54, 0x565c64, 0x3b3f45, 0x646b74]),
     ashlarStone: Object.freeze([0x686e77, 0x777e88, 0x595e67, 0x858c96]),
     furnaceStone: Object.freeze([0x343840, 0x414650, 0x282b32, 0x4e545f]),
@@ -7581,7 +7582,7 @@ export const BLACKSMITH_FORGE_THEMES = Object.freeze({
     id: 'rural_thatched_open_smithy',
     regionalStyle: 'rural_thatched_open_smithy',
     polityId: 'frontier_hamlets',
-    nameZh: '欠发达乡村露天草棚铁匠摊（原木茅草斜棚与野石矮炉）',
+    nameZh: '村口草棚铁摊',
     rubbleBase: Object.freeze([0x5f574c, 0x6e6558, 0x4f483f, 0x7c7264]),
     ashlarStone: Object.freeze([0x756c5e, 0x847a6b, 0x665e52, 0x918676]),
     furnaceStone: Object.freeze([0x544d45, 0x635b52, 0x453f39, 0x70675d]),
@@ -7617,7 +7618,7 @@ export const REGIONAL_BLACKSMITH_FORGE_VARIANTS = Object.freeze({
   rural_thatched_open_smithy: Object.freeze({
     variantId: 'rural_thatched_open_smithy',
     theme: 'rural_thatched_open_smithy',
-    nameZh: '欠发达乡村露天草棚铁匠摊',
+    nameZh: '村口草棚铁摊',
     architectureSummaryZh: '四面通风敞开原木立柱、阶梯厚铺茅草斜棚、野石矮烟囱锻炉与木桶淬火槽'
   })
 });
@@ -7630,8 +7631,8 @@ export const CANONICAL_BLACKSMITH_FORGE_CONFIGS = Object.freeze({
     smithNpcId: 'npc_mill_blacksmith',
     smithNameZh: '铁匠大师杜尔甘',
     theme: 'crownlands_tudor',
-    nameZh: '碎石水车峡谷杜尔甘百兵炉火铁匠工坊',
-    titleZh: '杜尔甘百兵炉火铁匠工坊 [F]',
+    nameZh: '水车峡谷老杜铁铺',
+    titleZh: '老杜铁匠铺 [F]',
     subtitleZh: '双风箱赤炭高炉 | 树墩精钢大铁砧 | 淬火水槽与四流派百兵陈列架',
     relativeToAnchor: false,
     worldPos: Object.freeze({ x: -30.5, y: 6.0, z: -5.5 }),
@@ -7645,9 +7646,9 @@ export const CANONICAL_BLACKSMITH_FORGE_CONFIGS = Object.freeze({
     smithNpcId: 'npc_ravencrown_master_smith',
     smithNameZh: '王领铸剑宗师格伦德尔',
     theme: 'crownlands_tudor',
-    nameZh: '鸦冠设防边城匠人街皇家百兵锻造工坊',
-    titleZh: '鸦冠皇家百兵锻造工坊 [F]',
-    subtitleZh: '王领重木敞轩铁匠工坊 | 秘银导魔镶嵌与重装破甲兵刃总坊',
+    nameZh: '匠人街王室锻坊',
+    titleZh: '王室百兵锻坊 [F]',
+    subtitleZh: '王领重木敞轩铁匠工坊 | 青纹银导魔镶嵌与重装破甲兵刃总坊',
     relativeToAnchor: true,
     defaultAnchorOrigin: Object.freeze({ x: 172.0, y: 7.0, z: -95.0 }),
     anchorOffset: Object.freeze({ x: -22.5, y: 0.0, z: 14.5 }),
@@ -7662,9 +7663,9 @@ export const CANONICAL_BLACKSMITH_FORGE_CONFIGS = Object.freeze({
     smithNpcId: 'npc_forgelord_thorek',
     smithNameZh: '铜砧熔炉领主索瑞克',
     theme: 'dwarven_ironstone',
-    nameZh: '铜砧矮人堡深脉玄铁百兵大锻坊',
-    titleZh: '索瑞克深脉玄铁大锻坊 [F]',
-    subtitleZh: '矮人重石砌筑双风箱高炉 | 深脉秘银与攻城重兵宗师熔炉',
+    nameZh: '铜砧深脉大锻坊',
+    titleZh: '索瑞克深脉锻坊 [F]',
+    subtitleZh: '矮人重石砌筑双风箱高炉 | 深脉青纹银与攻城重兵宗师熔炉',
     relativeToAnchor: false,
     worldPos: Object.freeze({ x: -206.0, y: 9.0, z: -186.5 }),
     rotationY: -0.52,
@@ -8260,7 +8261,7 @@ function sculptMasterBlacksmithForgeVolume(themeSpec) {
   // 锻造蓝图桌与矿锭堆叠箱 (x = 94..118, z = 13..24)
   vol.box(94, 23, 13, 118, 33, 22, pal.walnutWood, MAT_MATTE);
   vol.box(93, 34, 12, 119, 35, 23, 0x6b4428, MAT_MATTE);
-  // 桌面摊开的羊皮百兵锻造蓝图卷轴与秘银/冷铁精锭堆
+  // 桌面摊开的羊皮百兵锻造蓝图卷轴与青纹银/冷铁精锭堆
   vol.box(97, 36, 15, 108, 36, 20, 0xefe5cf, MAT_MATTE);
   vol.box(111, 36, 15, 116, 38, 19, 0x94a3b8, MAT_METAL);
   vol.box(112, 39, 16, 115, 40, 18, 0x38bdf8, MAT_METAL);
@@ -8810,27 +8811,27 @@ export function getBlacksmithForgeBuildingInfo(forgeIdOrConfig = {}) {
     hotspots: [
       {
         id: 'forge_tree_stump_great_anvil',
-        labelZh: '树墩精钢双角大铁砧（百兵多分支开炉锻造）',
+        labelZh: '双角精钢大铁砧',
         localOffset: { x: -0.56, y: 1.42, z: 0.64 }
       },
       {
         id: 'forge_twin_bellows_blast_furnace',
-        labelZh: '双风箱粗石赤炭高炉与火星高烟囱',
+        labelZh: '双风箱赤炭高炉',
         localOffset: { x: -2.85, y: 1.55, z: -1.65 }
       },
       {
         id: 'forge_steaming_quench_trough',
-        labelZh: '冒水汽石砌冷铁淬火水槽',
+        labelZh: '石砌淬火水槽',
         localOffset: { x: 0.86, y: 1.05, z: 0.90 }
       },
       {
         id: 'forge_walnut_masterwork_weapon_rack',
-        labelZh: '胡桃木百兵名器陈列架（巨剑/战锤/长戟样品）',
+        labelZh: '胡桃木兵器架',
         localOffset: { x: 2.92, y: 1.58, z: 1.55 }
       },
       {
         id: 'forge_brass_guild_crest',
-        labelZh: '交叉锻锤与铁砧黄铜铁匠行会立体徽记',
+        labelZh: '铁匠行会黄铜徽记',
         localOffset: { x: 0.0, y: 3.82, z: 2.98 }
       }
     ]
@@ -9324,7 +9325,7 @@ function buildBespokeTrophyOrTackMesh3D(customKey, visualSpec, materials) {
     pb.addBox('hearthEmber', 0.09, -0.44, 0, 0.08, 0.12, 0.06, glow, { roll: -0.42 });
     pb.addCylinder('hearthEmber', -0.08, 0, 0, 0.006, 0.006, 1.34, 6, 'y', glow);
   } else if (customKey === 'trophy_blackwake_storm_rapier') {
-    // 黑帆风暴刺剑：鎏金海锚花篮护手 + 深海秘银细长三棱剑身 + 怒潮电弧血槽
+    // 黑帆风暴刺剑：鎏金海锚花篮护手 + 深海青纹银细长三棱剑身 + 怒潮电弧血槽
     pb.addCylinder('leather', 0, -0.34, 0, 0.020, 0.022, 0.22, 8, 'y', grip);
     pb.addBox('temperedSteel', 0, -0.47, 0, 0.06, 0.06, 0.06, trim);
     // 鎏金海锚花篮护手笼
@@ -9334,7 +9335,7 @@ function buildBespokeTrophyOrTackMesh3D(customKey, visualSpec, materials) {
     pb.addBox('temperedSteel', 0, 0.36, 0, 0.042, 1.08, 0.024, pri);
     pb.addBox('hearthEmber', 0, 0.26, 0, 0.018, 0.76, 0.028, glow);
   } else if (customKey === 'tack_light_gale_travel_saddle') {
-    // 轻骑行旅疾风马鞍：油鞣流线皮鞍座 + 白蜡鞍桥 + 秘银减重双马镫
+    // 轻骑行旅疾风马鞍：油鞣流线皮鞍座 + 白蜡鞍桥 + 青纹银减重双马镫
     pb.addBox('leather', 0, 0.04, 0, 0.46, 0.10, 0.58, sec);
     pb.addBox('leather', 0, 0.13, -0.22, 0.34, 0.14, 0.10, grip, { pitch: -0.25 });
     pb.addBox('leather', 0, 0.15, 0.22, 0.38, 0.16, 0.11, grip, { pitch: 0.30 });
@@ -9356,7 +9357,7 @@ function buildBespokeTrophyOrTackMesh3D(customKey, visualSpec, materials) {
       pb.addBox('temperedSteel', side * 0.34, -0.22, 0, 0.28, 0.04, 0.54, pri);
     }
   } else if (customKey === 'tack_morningstar_mithral_barding') {
-    // 晨星秘银重装马铠：倾角秘银马面甲 (Chanfron) + 铰接护颈甲 + 鎏金晨星胸甲
+    // 晨星青纹银重装马铠：倾角青纹银马面甲 (Chanfron) + 铰接护颈甲 + 鎏金晨星胸甲
     pb.addBox('temperedSteel', 0, 0.24, -0.32, 0.24, 0.34, 0.14, pri, { pitch: 0.48 });
     pb.addBox('temperedSteel', 0, 0.30, -0.38, 0.07, 0.16, 0.09, trim, { pitch: 0.48 });
     pb.addBox('temperedSteel', 0, 0.14, -0.12, 0.34, 0.26, 0.28, pri, { pitch: 0.22 });
@@ -9956,3 +9957,50 @@ export function createWeaponTurntableRenderer3D(options = {}) {
 }
 
 export default WeaponSmithingWorkshop;
+
+/**
+ * Read-only smithing material alias normalizer mapping legacy save material IDs
+ * and Veinsilver (青纹银) lexicon keys onto canonical crafting material identifiers.
+ */
+export const LEGACY_SMITHING_MATERIAL_ALIASES = Object.freeze({
+  veinsilver: 'mithral_ingot',
+  veinsilver_ingot: 'mithral_ingot',
+  'material.veinsilver': 'mithral_ingot',
+  mithril: 'mithral_ingot',
+  mithril_ingot: 'mithral_ingot',
+  mithral: 'mithral_ingot',
+  mithral_ingot: 'mithral_ingot',
+  deepvein_veinsilver_ingot: 'mithral_ingot',
+  青纹银: 'mithral_ingot',
+  青纹银锭: 'mithral_ingot',
+  cold_iron: 'iron_ingot',
+  raw_cold_iron_ingot: 'iron_ingot',
+  冷铁精锭: 'iron_ingot',
+  blackiron_wok_plate: 'adamantite_wok_plate',
+  ashwood_haft: 'seasoned_ash'
+});
+
+export function resolveCanonicalMaterialId(materialIdOrAlias) {
+  if (typeof materialIdOrAlias !== 'string') return '';
+  const trimmed = materialIdOrAlias.trim();
+  if (!trimmed) return '';
+  if (LEGACY_SMITHING_MATERIAL_ALIASES[trimmed]) return LEGACY_SMITHING_MATERIAL_ALIASES[trimmed];
+  const lower = trimmed.toLowerCase();
+  return LEGACY_SMITHING_MATERIAL_ALIASES[lower] || trimmed;
+}
+
+export const resolveLegacyMaterialAlias = resolveCanonicalMaterialId;
+
+export function resolveMaterialDisplayName(materialIdOrAlias, options = {}) {
+  const canonicalId = resolveCanonicalMaterialId(materialIdOrAlias);
+  if (canonicalId === 'mithral_ingot' || canonicalId === 'ore_deepwell_mithril') {
+    return resolveTerm('material.veinsilver', options);
+  }
+  const matDef = typeof SMITHING_MATERIALS_CATALOG === 'object' && SMITHING_MATERIALS_CATALOG
+    ? SMITHING_MATERIALS_CATALOG[canonicalId]
+    : null;
+  if (matDef) {
+    return options?.locale === 'en-US' ? (matDef.enName || matDef.nameZh) : (matDef.nameZh || matDef.enName);
+  }
+  return resolveTerm(materialIdOrAlias, options);
+}

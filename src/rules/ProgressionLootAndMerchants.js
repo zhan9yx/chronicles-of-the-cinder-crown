@@ -166,7 +166,7 @@ export const XP_THRESHOLDS = Object.freeze({
 export const MAX_PARTY_LEVEL = 6;
 
 /**
- * 8 Iconic Baldur's Gate 3 / D&D 5e Feats (Selectable at Lv.4 or Milestone)
+ * 8 Iconic Dawncrest 3 / D&D 5e Feats (Selectable at Lv.4 or Milestone)
  */
 export const DND5E_FEATS = Object.freeze({
   war_caster: {
@@ -786,7 +786,7 @@ export const ISEKAI_MONSTER_CORES_CATALOG = Object.freeze({
   }),
   monster_core_a_mimic_spatial_heart: Object.freeze({
     id: 'monster_core_a_mimic_spatial_heart',
-    name: '《A阶秘银级次元魔核·黄金宝箱怪心晶》',
+    name: '《A阶青纹银级次元魔核·黄金宝箱怪心晶》',
     slot: 'material',
     category: 'monster_core',
     isekaiGroup: 'monster_core',
@@ -800,7 +800,7 @@ export const ISEKAI_MONSTER_CORES_CATALOG = Object.freeze({
     guildExchangeGp: 240,
     stackable: true,
     weaponInlayBonus: { carryCapacityBonusKg: 35, goldDropBonusPct: 25, descZh: '镶嵌行囊或奇物：额外扩容 +35kg 且战利品金币 +25%' },
-    lore: '黄金乡深层拟态宝箱怪体内折叠空间的秘银魔核，是缝制高阶次元收纳袋的核心奇材。'
+    lore: '黄金乡深层拟态宝箱怪体内折叠空间的青纹银魔核，是缝制高阶次元收纳袋的核心奇材。'
   }),
   monster_core_s_dullahan_nether_core: Object.freeze({
     id: 'monster_core_s_dullahan_nether_core',
@@ -860,7 +860,7 @@ export const ISEKAI_SPATIAL_AND_EXPLORATION_CURIOS_CATALOG = Object.freeze({
   }),
   spatial_storage_pouch_tier2: Object.freeze({
     id: 'spatial_storage_pouch_tier2',
-    name: '《秘银纹章次元行囊·二阶》',
+    name: '《青纹银纹章次元行囊·二阶》',
     slot: 'relic',
     category: 'spatial_storage',
     isekaiGroup: 'spatial_and_exploration',
@@ -874,7 +874,7 @@ export const ISEKAI_SPATIAL_AND_EXPLORATION_CURIOS_CATALOG = Object.freeze({
     preservesMonsterIngredients: true,
     spoilageRateMultiplier: 0.0,
     initiativeBonus: 1,
-    lore: '以宝箱怪空间魔核与秘银丝线编织的异界冒险者主力行囊，装备或持有即可提升队伍负重上限 +130kg，自带冰霜恒温保鲜隔层。'
+    lore: '以宝箱怪空间魔核与青纹银丝线编织的异界冒险者主力行囊，装备或持有即可提升队伍负重上限 +130kg，自带冰霜恒温保鲜隔层。'
   }),
   spatial_storage_pouch_tier3: Object.freeze({
     id: 'spatial_storage_pouch_tier3',
@@ -1036,7 +1036,7 @@ export const ISEKAI_SPATIAL_AND_EXPLORATION_CURIOS_CATALOG = Object.freeze({
     initiativeBonus: 1,
     autoDetectMimicDisguise: true,
     passiveTrapPerceptionBonus: 3,
-    lore: '秘银锻打的高频探宝音叉，轻敲宝箱锁扣时若箱内藏有拟态宝箱怪，音叉便会发出刺耳颤音警示全队免遭吞噬突袭。'
+    lore: '青纹银锻打的高频探宝音叉，轻敲宝箱锁扣时若箱内藏有拟态宝箱怪，音叉便会发出刺耳颤音警示全队免遭吞噬突袭。'
   })
 });
 
@@ -1057,7 +1057,7 @@ export const ISEKAI_UNAPPRAISED_RELICS_CATALOG = Object.freeze({
     guildCrystalFeeGold: 65,
     revealedRelicId: 'relic_isekai_traveler_star_pocketwatch',
     appraisalPool: ['relic_isekai_traveler_star_pocketwatch'],
-    surfaceHintZh: '表壳缝隙间隐约透出精密擒纵齿轮声，内盖似乎刻着非剑湾语系的罗马数字与异界文字。',
+    surfaceHintZh: '表壳缝隙间隐约透出精密擒纵齿轮声，内盖刻着四国罕见的古星门数字与铭文。',
     lore: '自迷宫沉没民居橡木书桌寻获的黄铜怀表，玻璃表蒙覆满青苔，却在无魔力驱动下依旧微弱走动。'
   }),
   unappraised_relic_kana_blackiron_ring: Object.freeze({
@@ -1105,7 +1105,7 @@ export const ISEKAI_UNAPPRAISED_RELICS_CATALOG = Object.freeze({
     category: 'unidentified_relic',
     isekaiGroup: 'unappraised_relic',
     supplyChainOrigin: 'labyrinth_treasure',
-    dropOriginZh: '迷宫深层魔导书库秘银宝箱',
+    dropOriginZh: '迷宫深层魔导书库青纹银宝箱',
     rarity: 'rare',
     icon: VECTOR_ICONS.CROWN,
     baseValue: 140,
@@ -1266,7 +1266,7 @@ export const ISEKAI_UNAPPRAISED_RELICS_CATALOG = Object.freeze({
     guildCrystalFeeGold: 95,
     revealedRelicId: 'relic_fenrir_familiar_oath_collar',
     appraisalPool: ['relic_fenrir_familiar_oath_collar'],
-    surfaceHintZh: '看似粗糙铁环，实则为秘银与山铜交融的神代眷属誓约具，残留苍狼灵威。',
+    surfaceHintZh: '看似粗糙铁环，实则为青纹银与山铜交融的神代眷属誓约具，残留苍狼灵威。',
     lore: '布满爪痕的古老金属颈环，唯有以真眼解开表层封印咒，方能唤醒其中缔结神兽眷属的誓约伟力。'
   }),
   unappraised_relic_blackened_buckler_plate: Object.freeze({
@@ -1304,7 +1304,7 @@ export const ISEKAI_UNAPPRAISED_RELICS_CATALOG = Object.freeze({
     guildCrystalFeeGold: 88,
     revealedRelicId: 'relic_isekai_hometown_lullaby_musicbox',
     appraisalPool: ['relic_isekai_hometown_lullaby_musicbox'],
-    surfaceHintZh: '音梳齿列采用剑湾从未见过的十二平均律音阶，发条柄刻着樱花纹样。',
+    surfaceHintZh: '音梳齿列采用长湾海岸罕见的十二平均律音阶，发条柄刻着落花纹样。',
     lore: '覆满灰尘的水晶玻璃八音盒机芯，只需鉴定师清理卡齿上的蜡垢即可重奏异界故乡的夜曲。'
   })
 });
@@ -1528,7 +1528,7 @@ export const ISEKAI_REVEALED_APPRAISED_RELICS_CATALOG = Object.freeze({
     appraisalSkillBonus: 3,
     grantedSpellId: 'misty_step',
     hiddenOriginNoteZh: '星象仪底部刻着宫廷魔导士希斯特尔的批注：“愿黄金乡的餐桌永远丰盛”。',
-    lore: '统御地下百层迷宫空间脉络的秘银星象副仪，三环重新运转后可借迷宫灵脉随时施展《迷踪步》，并赋予看穿迷宫机关的灵视真眼。'
+    lore: '统御地下百层迷宫空间脉络的青纹银星象副仪，三环重新运转后可借迷宫灵脉随时施展《迷踪步》，并赋予看穿迷宫机关的灵视真眼。'
   }),
   relic_golden_kingdom_everfull_spoon: Object.freeze({
     id: 'relic_golden_kingdom_everfull_spoon',
@@ -1665,7 +1665,7 @@ export const ISEKAI_REVEALED_APPRAISED_RELICS_CATALOG = Object.freeze({
     attackBonus: 1,
     resistances: ['Fire', 'Acid'],
     hiddenOriginNoteZh: '盾心翠玉吸收过无数魔石与药草，铭刻着誓死护住身后同伴的不灭壁垒术式。',
-    lore: '剥落焦黑龙息外壳后显露秘银盾面与翠玉核心的异界四圣勇者遗盾，具备随魔核共鸣成长的绝对守护力。'
+    lore: '剥落焦黑龙息外壳后显露青纹银盾面与翠玉核心的异界四圣勇者遗盾，具备随魔核共鸣成长的绝对守护力。'
   }),
   relic_isekai_hometown_lullaby_musicbox: Object.freeze({
     id: 'relic_isekai_hometown_lullaby_musicbox',
@@ -2807,7 +2807,7 @@ export const ITEM_CATALOG = Object.freeze({
     dexCap: 0,
     acBonus: 1,
     resistances: ['Fire'],
-    lore: '每一枚冷铁锁环皆在混入秘银汞齐的油槽中二次淬火，甲叶泛着冷冽镜光，烈焰舔舐亦难伤分毫。'
+    lore: '每一枚冷铁锁环皆在混入青纹银汞齐的油槽中二次淬火，甲叶泛着冷冽镜光，烈焰舔舐亦难伤分毫。'
   },
   frostpine_ranger_brigandine: {
     id: 'frostpine_ranger_brigandine',
@@ -2836,7 +2836,7 @@ export const ITEM_CATALOG = Object.freeze({
     acBonus: 1,
     spellDcBonus: 1,
     spellAttackBonus: 1,
-    lore: '银月城流亡织法者以夜光蛛丝混编奥术银线缝制的深青长袍，衣摆经纬如同活态星图般自行偏转飞矢。'
+    lore: '白桦城流亡织法者以夜光蛛丝混编奥术银线缝制的深青长袍，衣摆经纬如同活态星图般自行偏转飞矢。'
   },
   sunken_abbey_vigil_halfplate: {
     id: 'sunken_abbey_vigil_halfplate',
@@ -3200,7 +3200,7 @@ export const ITEM_CATALOG = Object.freeze({
     attackBonus: 2,
     damageBonus: 2,
     setId: 'set_greyharbor_freeport_corsair',
-    lore: '以胡桃木枪托与八棱冷锻秘银铳管合铸的燧发长火铳，铅弹初速足以洞穿百步外的黑铁重盾。'
+    lore: '以胡桃木枪托与八棱冷锻青纹银铳管合铸的燧发长火铳，铅弹初速足以洞穿百步外的黑铁重盾。'
   },
   greyharbor_duelist_flintlock: {
     id: 'greyharbor_duelist_flintlock',
@@ -3306,11 +3306,11 @@ export const ITEM_CATALOG = Object.freeze({
     setId: 'set_morningstar_suncrest_paladin',
     visualArmorSetId: 'set_morningstar_suncrest_paladin',
     cloakCrestId: 'sun_star',
-    lore: '暗金黄铜镶边与冷锻秘银胸甲相映的王冠圣卫重铠，背披古陶红褐耀日纹章披风。'
+    lore: '暗金黄铜镶边与冷锻青纹银胸甲相映的王冠圣卫重铠，背披古陶红褐耀日纹章披风。'
   },
   armor_set_copperanvil_ironclad: {
     id: 'armor_set_copperanvil_ironclad',
-    name: '《铜砧山岳·冷锻秘银重甲》',
+    name: '《铜砧山岳·冷锻青纹银重甲》',
     slot: 'armor',
     category: 'armor',
     rarity: 'legendary',
@@ -3323,7 +3323,7 @@ export const ITEM_CATALOG = Object.freeze({
     setId: 'set_copperanvil_runeforge_ironclad',
     visualArmorSetId: 'set_copperanvil_runeforge_ironclad',
     cloakCrestId: 'anvil_hammer',
-    lore: '铜砧矮人宗师千锤百炼的秘银板链复合重甲，披风织有冷银锻锤族徽。'
+    lore: '铜砧矮人宗师千锤百炼的青纹银板链复合重甲，披风织有冷银锻锤族徽。'
   },
   armor_set_emeraldbough_warden: {
     id: 'armor_set_emeraldbough_warden',
@@ -3477,7 +3477,7 @@ export const ITEM_CATALOG = Object.freeze({
       'armor_set_starfall_magister',
       'dwarven_flintlock_arquebus'
     ],
-    lore: '自艾恩葛朗特迷宫深层石室带出的铅封古匣，需交由古遗迹奇物鉴定师破译真容。'
+    lore: '自深井迷宫深层石室带出的铅封古匣，需交由古遗迹奇物鉴定师破译真容。'
   },
   ruin_sealed_astrolabe_unidentified: {
     id: 'ruin_sealed_astrolabe_unidentified',
@@ -3585,7 +3585,7 @@ export const ITEM_CATALOG = Object.freeze({
     icon: VECTOR_ICONS.PACK,
     baseValue: 260,
     stackable: true,
-    lore: '双峰重装驼队跨越大漠运抵剑湾的高溢价异域香料锦匣，跨城跑商套利极丰。'
+    lore: '双峰重装驼队跨越大漠运抵长湾海岸的高溢价远方香料锦匣，跨城行商获利颇丰。'
   },
   bactrian_camel_heavy_saddle_deed: {
     id: 'bactrian_camel_heavy_saddle_deed',
@@ -3681,7 +3681,7 @@ export function resolveReputationDiscountTier(reputation = 0) {
 
 export const FACTION_LEGENDARY_SET_BONUSES_V17 = Object.freeze({
   set_morningstar_suncrest_paladin: Object.freeze({ setId: 'set_morningstar_suncrest_paladin', nameZh: '晨星耀金圣卫共鸣', cloakCrestId: 'sun_star', twoPiece: { acBonus: 1, attackBonus: 1, damageBonus: 2 }, fullAwakening: { acBonus: 2, attackBonus: 2, damageBonus: 3, resistances: ['Radiant'] } }),
-  set_copperanvil_runeforge_ironclad: Object.freeze({ setId: 'set_copperanvil_runeforge_ironclad', nameZh: '铜砧冷锻秘银共鸣', cloakCrestId: 'anvil_hammer', twoPiece: { acBonus: 1, damageBonus: 2 }, fullAwakening: { acBonus: 2, attackBonus: 1, damageBonus: 4, resistances: ['Fire'] } }),
+  set_copperanvil_runeforge_ironclad: Object.freeze({ setId: 'set_copperanvil_runeforge_ironclad', nameZh: '铜砧冷锻青纹银共鸣', cloakCrestId: 'anvil_hammer', twoPiece: { acBonus: 1, damageBonus: 2 }, fullAwakening: { acBonus: 2, attackBonus: 1, damageBonus: 4, resistances: ['Fire'] } }),
   set_emeraldbough_sylvan_warden: Object.freeze({ setId: 'set_emeraldbough_sylvan_warden', nameZh: '翠枝古橡游侠共鸣', cloakCrestId: 'sylvan_leaf', twoPiece: { attackBonus: 1, moveSpeedBonus: 0.75 }, fullAwakening: { attackBonus: 2, damageBonus: 2, initiativeBonus: 2, moveSpeedBonus: 1.5 } }),
   set_ironthorn_obsidian_vanguard: Object.freeze({ setId: 'set_ironthorn_obsidian_vanguard', nameZh: '铁荆玄铁破阵共鸣', cloakCrestId: 'thorn_chevron', twoPiece: { attackBonus: 1, damageBonus: 2 }, fullAwakening: { acBonus: 1, attackBonus: 2, damageBonus: 4 } }),
   set_greyharbor_freeport_corsair: Object.freeze({ setId: 'set_greyharbor_freeport_corsair', nameZh: '灰港海狼火铳共鸣', cloakCrestId: 'anchor_compass', twoPiece: { attackBonus: 1, initiativeBonus: 2 }, fullAwakening: { acBonus: 1, attackBonus: 2, damageBonus: 3, initiativeBonus: 3 } }),
@@ -5263,14 +5263,14 @@ function bootstrapV19LeafCatalogsIntoMerchantRegistry() {
   const coreSmithingSeeds = [
     ['cured_oxhide', '油鞣重韧牛皮', 16, 'common', 'smithing_material', null],
     ['iron_ingot', '锻造熟铁锭', 18, 'common', 'smithing_material', null],
-    ['mithral_ingot', '深井秘银锭', 96, 'rare', 'smithing_material', null],
+    ['mithral_ingot', '深井青纹银锭', 96, 'rare', 'smithing_material', null],
     ['seasoned_ash', '风干韧白蜡木柄材', 16, 'common', 'smithing_material', null],
     ['aether_crystal', '以太共鸣魔晶簇', 68, 'rare', 'smithing_material', null],
     ['crimson_fang', '赤鳞飞龙尖牙', 74, 'rare', 'smithing_material', null],
     ['hostile_boss_trophy', '敌对首领战利徽记', 180, 'epic', 'smithing_material', null],
     ['tack_light_gale_travel_saddle', '轻风游骑熟皮行鞍', 240, 'rare', 'mount_tack', 'relic'],
     ['tack_donkey_reinforced_leather_panniers', '四方驿道加固牛皮驮囊', 220, 'uncommon', 'mount_tack', 'relic'],
-    ['tack_morningstar_mithral_barding', '晨星秘银链甲战马具装', 460, 'epic', 'mount_tack', 'relic'],
+    ['tack_morningstar_mithral_barding', '晨星青纹银链甲战马具装', 460, 'epic', 'mount_tack', 'relic'],
     ['tack_royal_griffon_windrider_gold_saddle', '王室狮鹫御风金鞍', 620, 'legendary', 'mount_tack', 'relic'],
   ];
   for (const [sId, sName, sVal, sRar, sCat, sSlot] of coreSmithingSeeds) {
@@ -5321,7 +5321,7 @@ function bootstrapV19LeafCatalogsIntoMerchantRegistry() {
     ['warm_ceylon_honey_tea', '温热锡兰蜂蜜红茶壶', 24],
     ['hoshino_1924_pocketwatch', '星野一九二四擒纵怀表', 180],
     ['quicksilver_concave_mirror', '三寸水银偏振凹面镜', 125],
-    ['chilchuck_iron_piton', '奇尔查克探针铁楔套组', 42],
+    ['chilchuck_iron_piton', '佩恩探针铁楔套组', 42],
   ];
   for (const [tId, tName, tVal] of canonicalEcologicalTools9) {
     registerSeedV19Entry(tId, tName, tVal, 'uncommon', 'ecological_tool');

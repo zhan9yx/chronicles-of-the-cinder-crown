@@ -19,6 +19,19 @@
  * Pure ES Module — Zero external dependencies, STRICTLY ZERO Unicode emojis, ZERO spaced middle-dots.
  */
 
+let _registeredCombatActionBridge = null;
+
+/**
+ * Registers the authoritative CombatActionRegistry implementation from
+ * `src/combat/CombatActionRegistry.js` without introducing a static circular import.
+ */
+export function registerCombatActionRegistryBridge(bridgeApi) {
+  if (bridgeApi && typeof bridgeApi === 'object') {
+    _registeredCombatActionBridge = bridgeApi;
+  }
+  return _registeredCombatActionBridge;
+}
+
 import {
   ABILITIES,
   BACKGROUNDS,
@@ -1692,9 +1705,9 @@ function buildCanonicalDialogueTags(race, subrace, cls, subclass) {
   if (subrace?.id === 'duergar') addBracketPair('灰矮人');
   if (race?.id === 'tiefling') addBracketPair('提夫林');
   if (race?.id === 'dragonborn') addBracketPair('龙裔');
-  if (race?.id === 'githyanki') {
-    addBracketPair('吉斯洋基');
-    addBracketPair('吉斯洋基人');
+  if (race?.id === 'githyanki' || race?.id === 'clifferry_folk') {
+    addBracketPair('崖渡人');
+    addBracketPair('崖渡族人');
   }
   if (race?.id === 'half_orc') addBracketPair('半兽人');
   if (race?.id === 'halfling') addBracketPair('半身人');
@@ -4734,7 +4747,7 @@ export class UnifiedQuestAndWorldNarrativeHub {
       const ach = this._recordAchievement(
         'ach_v18_subterranean_gourmet_chef',
         '地下迷宫铁锅美食家',
-        '在地下聚落安全屋中处理魔物食材并烹调出一道《迷宫饭》热腾大餐。'
+        '在地下聚落安全屋中处理魔物食材并烹调出一道地下料理热腾大餐。'
       );
       if (ach) newlyUnlocked.push(ach);
 
@@ -5403,6 +5416,31 @@ export class UnifiedQuestAndWorldNarrativeHub {
  * Reuses an existing UnifiedQuestAndWorldNarrativeHub if passed as 3rd argument or `worldState.hub`,
  * otherwise instantiates a hub bound to `worldState` and executes the closed-loop V18 action.
  */
+/**
+ * V20 Wave 6 (W6-B2) Bridge Helpers for Authoritative CombatActionRegistry Queries.
+ */
+export function getCombatActionRegistry() {
+  return _registeredCombatActionBridge?.defaultCombatActionRegistry ?? null;
+}
+
+export function getNormalizedCombatAction(actionId) {
+  return _registeredCombatActionBridge ? _registeredCombatActionBridge.getAction(actionId) : null;
+}
+
+export function listNormalizedCombatActionsByCategory(category = null) {
+  return _registeredCombatActionBridge ? _registeredCombatActionBridge.listByCategory(category) : [];
+}
+
+export function listNormalizedReactionActions() {
+  return _registeredCombatActionBridge ? _registeredCombatActionBridge.listReactions() : [];
+}
+
+export function validateNormalizedCombatActionCatalog() {
+  return _registeredCombatActionBridge
+    ? _registeredCombatActionBridge.validateCatalog()
+    : { ok: false, errors: [{ code: 'REGISTRY_UNBOUND', message: 'CombatActionRegistry bridge not registered' }] };
+}
+
 export function executeUnifiedIsekaiAction(actionType, payload = {}, worldStateOrHub = null) {
   if (worldStateOrHub instanceof UnifiedQuestAndWorldNarrativeHub) {
     return worldStateOrHub.executeUnifiedIsekaiAction(actionType, payload, null);
@@ -5662,5 +5700,10 @@ export default {
   computeUnifiedDiplomaticSkillCheckSpec,
   rollUnifiedBridgeSkillCheck,
   executeUnifiedIsekaiAction,
-  UnifiedQuestAndWorldNarrativeHub
+  UnifiedQuestAndWorldNarrativeHub,
+  getCombatActionRegistry,
+  getNormalizedCombatAction,
+  listNormalizedCombatActionsByCategory,
+  listNormalizedReactionActions,
+  validateNormalizedCombatActionCatalog
 };

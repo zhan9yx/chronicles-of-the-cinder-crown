@@ -10,6 +10,9 @@ import {
   ClassAndSubclassBase,
   GLOBAL_CONTENT_REGISTRY
 } from '../../registry/PolymorphicBaseClasses.js';
+import {
+  resolveTerm
+} from '../../i18n/index.js';
 
 import {
   ABILITIES,
@@ -1201,7 +1204,7 @@ export const CLASS_SIGNATURE_ACTIONS = Object.freeze({
     targetType: 'self',
     concentration: false,
     description:
-      '迷宫生态猎厨招牌反应：抡起养得油光锃亮的黑铁秘银大炒锅横挡身前，本回合获得 +3 AC 并减免半数火焰/酸液吐息冲击，若敌方近战失手则顺势一锅底拍回 1d8 + 力量修正钝击！'
+      '深井猎厨招牌反应：抡起养得油光锃亮的黑铁青纹银大炒锅横挡身前，本回合获得 +3 AC 并减免半数火焰/酸液吐息冲击，若敌方近战失手则顺势一锅底拍回 1d8 + 力量修正钝击！'
   },
   combat_hot_soup_ladle: {
     id: 'combat_hot_soup_ladle',
@@ -1388,9 +1391,10 @@ const RAW_CLASS_CONFIGS = [
   // ==================== 1. FIGHTER (战士) ====================
   {
     id: 'fighter',
-    name: '战士 Fighter',
+    name: resolveTerm('class.fighter'),
+    nameZh: resolveTerm('class.fighter'),
     shortName: '战士',
-    nameEn: 'Fighter',
+    nameEn: resolveTerm('class.fighter', { locale: 'en-US' }),
     icon: ALLOWED_VECTOR_ICONS.SWORD,
     tags: ['martial', 'frontline', 'weapon_master'],
     hitDie: 10,
@@ -1465,9 +1469,10 @@ const RAW_CLASS_CONFIGS = [
   // ==================== 2. WIZARD (法师) ====================
   {
     id: 'wizard',
-    name: '法师 Wizard',
+    name: resolveTerm('class.wizard'),
+    nameZh: resolveTerm('class.wizard'),
     shortName: '法师',
-    nameEn: 'Wizard',
+    nameEn: resolveTerm('class.wizard', { locale: 'en-US' }),
     icon: ALLOWED_VECTOR_ICONS.FIREBALL,
     tags: ['arcane', 'full_caster', 'scholar'],
     hitDie: 6,
@@ -1549,9 +1554,9 @@ const RAW_CLASS_CONFIGS = [
       {
         id: 'subclass_otherworld_astrolabe_savant',
         parentClassId: 'wizard',
-        name: '异界无咏唱星算魔导士 Otherworld Astrolabe Savant',
-        shortName: '无咏唱星算魔导士',
-        nameEn: 'Otherworld Astrolabe Savant',
+        name: '星算魔导士',
+        shortName: '星算魔导士',
+        nameEn: 'Astrolabe Savant',
         icon: ALLOWED_VECTOR_ICONS.ELDRITCH,
         unlockLevel: 2,
         isekaiOrigin: true,
@@ -1575,9 +1580,10 @@ const RAW_CLASS_CONFIGS = [
   // ==================== 3. RANGER (游侠) ====================
   {
     id: 'ranger',
-    name: '游侠 Ranger',
+    name: resolveTerm('class.ranger'),
+    nameZh: resolveTerm('class.ranger'),
     shortName: '游侠',
-    nameEn: 'Ranger',
+    nameEn: resolveTerm('class.ranger', { locale: 'en-US' }),
     icon: ALLOWED_VECTOR_ICONS.BOW,
     tags: ['martial', 'half_caster', 'ranged', 'scout'],
     hitDie: 10,
@@ -1629,7 +1635,7 @@ const RAW_CLASS_CONFIGS = [
           1: ['gloom_dread_ambusher'],
           3: ['gloom_dread_ambusher', 'misty_step']
         },
-        lore: '潜行于幽暗地域与无月峡谷的猎杀者，往往在敌军哨兵看清火光前便已完成首轮点杀。'
+        lore: `潜行于${resolveTerm('region.underlands')}与无月峡谷的猎杀者，往往在敌军哨兵看清火光前便已完成首轮点杀。`
       },
       {
         id: 'hunter',
@@ -1652,16 +1658,16 @@ const RAW_CLASS_CONFIGS = [
         id: 'subclass_dungeon_ecological_gourmet',
         parentClassId: 'ranger',
         compatibleClassIds: ['ranger', 'fighter'],
-        name: '迷宫生态猎厨 Dungeon Ecological Gourmet',
-        shortName: '迷宫生态猎厨',
-        nameEn: 'Dungeon Ecological Gourmet',
+        name: '深井生态猎厨',
+        shortName: '深井生态猎厨',
+        nameEn: 'Underland Ecological Cook',
         icon: ALLOWED_VECTOR_ICONS.ANVIL,
         unlockLevel: 3,
         isekaiOrigin: true,
         resourceKey: 'gourmetBrothServings',
         resourceName: '保温魔物浓汤锅 (3勺/短休)',
         passiveTraits: [
-          '魔物庖丁与铁锅护身：随身背负精钢秘银大炒锅（常驻 +1 AC，火焰与强酸抗性），攻击已记录生态弱点的魔物时命中 +2 且战利品必出双倍鲜肉！',
+          '魔物庖丁与铁锅护身：随身背负精钢青纹银大炒锅（常驻 +1 AC，火焰与强酸抗性），攻击已记录生态弱点的魔物时命中 +2 且战利品必出双倍鲜肉！',
           '战地热汤急救：战斗中可用附赠动作向队友投喂滚烫魔物高汤恢复生命并驱散麻痹毒寒。'
         ],
         levelUnlocks: {
@@ -1677,9 +1683,10 @@ const RAW_CLASS_CONFIGS = [
   // ==================== 4. CLERIC (牧师) ====================
   {
     id: 'cleric',
-    name: '牧师 Cleric',
+    name: resolveTerm('class.cleric'),
+    nameZh: resolveTerm('class.cleric'),
     shortName: '牧师',
-    nameEn: 'Cleric',
+    nameEn: resolveTerm('class.cleric', { locale: 'en-US' }),
     icon: ALLOWED_VECTOR_ICONS.HEAL,
     tags: ['divine', 'full_caster', 'support', 'radiant'],
     hitDie: 8,
@@ -1760,9 +1767,10 @@ const RAW_CLASS_CONFIGS = [
   // ==================== 5. ROGUE (游荡者) ====================
   {
     id: 'rogue',
-    name: '游荡者 Rogue',
+    name: resolveTerm('class.rogue'),
+    nameZh: resolveTerm('class.rogue'),
     shortName: '游荡者',
-    nameEn: 'Rogue',
+    nameEn: resolveTerm('class.rogue', { locale: 'en-US' }),
     icon: ALLOWED_VECTOR_ICONS.HIDE,
     tags: ['martial', 'stealth', 'skill_expert'],
     hitDie: 8,
@@ -1810,7 +1818,7 @@ const RAW_CLASS_CONFIGS = [
           1: [],
           3: []
         },
-        lore: '博德之门与河谷黑市最滑不留手的飞贼，双附赠动作《快手》令其机动性与战术连招冠绝全场。'
+        lore: `${resolveTerm('city.dawncrest')}与${resolveTerm('region.seven_river_vales')}暗巷里最滑不留手的飞贼，双附赠动作《快手》令其机动性与连招冠绝全场。`
       },
       {
         id: 'assassin',
@@ -1833,7 +1841,7 @@ const RAW_CLASS_CONFIGS = [
         id: 'subclass_true_eye_relic_appraiser',
         parentClassId: 'rogue',
         compatibleClassIds: ['rogue', 'bard'],
-        name: '真眼万象鉴定师 True-Eye Relic Appraiser',
+        name: '洞微遗物鉴定师',
         shortName: '真眼万象鉴定师',
         nameEn: 'True-Eye Relic Appraiser',
         icon: ALLOWED_VECTOR_ICONS.D20,
@@ -1860,9 +1868,10 @@ const RAW_CLASS_CONFIGS = [
   // ==================== 6. WARLOCK (邪术师) ====================
   {
     id: 'warlock',
-    name: '邪术师 Warlock',
+    name: resolveTerm('class.warlock'),
+    nameZh: resolveTerm('class.warlock'),
     shortName: '邪术师',
-    nameEn: 'Warlock',
+    nameEn: resolveTerm('class.warlock', { locale: 'en-US' }),
     icon: ALLOWED_VECTOR_ICONS.ELDRITCH,
     tags: ['arcane', 'pact_caster', 'eldritch'],
     hitDie: 8,
@@ -1911,7 +1920,7 @@ const RAW_CLASS_CONFIGS = [
           3: ['scorching_ray'],
           5: ['fireball']
         },
-        lore: '向九狱大魔鬼借取狱火权柄的契约者，在收割人命的同时不断汲取滚烫临时护盾。'
+        lore: '与灰烬裂隙缔结烬渊古约的契约者，在收割强敌的同时不断汲取滚烫余烬护盾。'
       },
       {
         id: 'great_old_one',
@@ -1937,9 +1946,10 @@ const RAW_CLASS_CONFIGS = [
   // ==================== 7. PALADIN (圣武士 — NEW!) ====================
   {
     id: 'paladin',
-    name: '圣武士 Paladin',
+    name: resolveTerm('class.paladin'),
+    nameZh: resolveTerm('class.paladin'),
     shortName: '圣武士',
-    nameEn: 'Paladin',
+    nameEn: resolveTerm('class.paladin', { locale: 'en-US' }),
     icon: ALLOWED_VECTOR_ICONS.CROWN,
     tags: ['martial', 'divine', 'half_caster', 'frontline', 'smite'],
     hitDie: 10,
@@ -2016,7 +2026,7 @@ const RAW_CLASS_CONFIGS = [
       {
         id: 'subclass_holy_sword_covenant_hero',
         parentClassId: 'paladin',
-        name: '晓光圣剑誓约勇者 Holy-Sword Covenant Hero',
+        name: '晓光圣剑誓卫',
         shortName: '晓光圣剑誓约勇者',
         nameEn: 'Holy-Sword Covenant Hero',
         icon: ALLOWED_VECTOR_ICONS.CROWN,
@@ -2041,9 +2051,10 @@ const RAW_CLASS_CONFIGS = [
   // ==================== 8. BARBARIAN (野蛮人 — NEW!) ====================
   {
     id: 'barbarian',
-    name: '野蛮人 Barbarian',
+    name: resolveTerm('class.barbarian'),
+    nameZh: resolveTerm('class.barbarian'),
     shortName: '野蛮人',
-    nameEn: 'Barbarian',
+    nameEn: resolveTerm('class.barbarian', { locale: 'en-US' }),
     icon: ALLOWED_VECTOR_ICONS.ANVIL,
     tags: ['martial', 'frontline', 'rage', 'high_hp'],
     hitDie: 12,
@@ -2120,9 +2131,10 @@ const RAW_CLASS_CONFIGS = [
   // ==================== 9. BARD (吟游诗人 — NEW!) ====================
   {
     id: 'bard',
-    name: '吟游诗人 Bard',
+    name: resolveTerm('class.bard'),
+    nameZh: resolveTerm('class.bard'),
     shortName: '吟游诗人',
-    nameEn: 'Bard',
+    nameEn: resolveTerm('class.bard', { locale: 'en-US' }),
     icon: ALLOWED_VECTOR_ICONS.SCROLL,
     tags: ['arcane', 'full_caster', 'support', 'charisma'],
     hitDie: 8,
@@ -2198,9 +2210,10 @@ const RAW_CLASS_CONFIGS = [
   // ==================== 10. DRUID (德鲁伊 — NEW! 3D WILD SHAPE!) ====================
   {
     id: 'druid',
-    name: '德鲁伊 Druid',
+    name: resolveTerm('class.druid'),
+    nameZh: resolveTerm('class.druid'),
     shortName: '德鲁伊',
-    nameEn: 'Druid',
+    nameEn: resolveTerm('class.druid', { locale: 'en-US' }),
     icon: ALLOWED_VECTOR_ICONS.HIDE,
     tags: ['divine', 'nature', 'full_caster', 'wild_shape', 'shapeshifter'],
     hitDie: 8,
@@ -2279,9 +2292,10 @@ const RAW_CLASS_CONFIGS = [
   // ==================== 11. MONK (武僧 — NEW!) ====================
   {
     id: 'monk',
-    name: '武僧 Monk',
+    name: resolveTerm('class.monk'),
+    nameZh: resolveTerm('class.monk'),
     shortName: '武僧',
-    nameEn: 'Monk',
+    nameEn: resolveTerm('class.monk', { locale: 'en-US' }),
     icon: ALLOWED_VECTOR_ICONS.LIGHTNING,
     tags: ['martial', 'unarmed', 'ki', 'mobility', 'control'],
     hitDie: 8,
@@ -2360,9 +2374,10 @@ const RAW_CLASS_CONFIGS = [
   // ==================== 12. SORCERER (术士 — NEW!) ====================
   {
     id: 'sorcerer',
-    name: '术士 Sorcerer',
+    name: resolveTerm('class.sorcerer'),
+    nameZh: resolveTerm('class.sorcerer'),
     shortName: '术士',
-    nameEn: 'Sorcerer',
+    nameEn: resolveTerm('class.sorcerer', { locale: 'en-US' }),
     icon: ALLOWED_VECTOR_ICONS.LIGHTNING,
     tags: ['arcane', 'full_caster', 'metamagic', 'charisma'],
     hitDie: 6,
@@ -2521,7 +2536,7 @@ const WAVE3_CORE_EXPANDED_FEATS = {
     icon: ALLOWED_VECTOR_ICONS.ANVIL,
     shortEffect: '力量或体质 +1，徒手拳脚与德鲁伊荒野兽爪命中及伤害附加双倍力量修正！',
     description:
-      '博德之门传奇肉搏专长：力量或体质提升 +1（上限 20）；当你进行武僧徒手打击、推击或处于德鲁伊《荒野形态》挥爪撕咬时，攻击检定与伤害额外再加一次力量调整值！',
+      `${resolveTerm('city.dawncrest')}酒馆肉搏专长：力量或体质提升 +1（上限 20）；当你进行武僧徒手打击、推击或处于德鲁伊《荒野形态》挥爪撕咬时，攻击检定与伤害额外再加一次力量调整值！`,
     modifiers: {
       abilityBoost: { STR: 1 },
       doubleStrOnUnarmedAndWildShape: true
@@ -2911,7 +2926,7 @@ export const ISEKAI_FEATS_V18 = Object.freeze({
     icon: ALLOWED_VECTOR_ICONS.HEAL,
     shortEffect: '体质 +1，食用任何魔物料理额外获得生命上限 +12% 增益，完全免疫生食麻痹残毒与腐败疾病。',
     description:
-      '敢把宝箱怪蟹膏、大蝎高汤与史莱姆粉条吃出幸福感的天生美食家：体质属性 +1（上限 20），食用任何《迷宫饭》魔物料理时额外获得最大生命值上限 +12% 的饱足强化，且永久免疫食源性中毒、生食麻痹残毒与疾病！',
+      `敢把宝箱怪蟹膏、大蝎高汤与凝胶粉条吃出满足感的天生老饕：体质属性 +1（上限 20），食用任何${resolveTerm('system.underland_cooking')}大餐时额外获得最大生命值上限 +12% 的饱足强化，且永久免疫食源性中毒、生食麻痹残毒与疾病！`,
     modifiers: Object.freeze({
       abilityBoost: { CON: 1 },
       monsterCuisineMaxHpBonusPct: 12,
@@ -2927,7 +2942,7 @@ export const ISEKAI_FEATS_V18 = Object.freeze({
     icon: ALLOWED_VECTOR_ICONS.SCROLL,
     shortEffect: '队伍总负重 +95kg，战斗中取用药剂、卷轴与料理炊具不消耗标准动作，习得《次元收纳召唤》。',
     description:
-      '将异界次元收纳袋整理得井井有条的后勤大师：全队行囊总负重上限永久 +95kg，所有食材永不腐坏，战斗中饮用药剂、阅读卷轴或架设铁锅炊具均不消耗标准动作，并额外习得《次元收纳召唤》。',
+      '将折叠行囊整理得井井有条的后勤大师：全队行囊总负重上限永久 +95kg，所有食材永不腐坏，战斗中饮用药剂、阅读卷轴或架设铁锅炊具均不消耗标准动作，并额外习得《次元收纳召唤》。',
     modifiers: Object.freeze({
       partyCarryWeightBonusKg: 95,
       freeActionConsumableAndCookware: true,
@@ -2937,8 +2952,8 @@ export const ISEKAI_FEATS_V18 = Object.freeze({
 
   feat_mimic_and_trap_sixth_sense: Object.freeze({
     id: 'feat_mimic_and_trap_sixth_sense',
-    name: '奇尔的听音直觉',
-    enName: "Chilchuck's Trap & Mimic Sixth-Sense",
+    name: `${resolveTerm('npc.penn_alder')}的听锁直觉`,
+    enName: "Penn Alder's Trap & Mimic Sixth-Sense",
     icon: ALLOWED_VECTOR_ICONS.HIDE,
     shortEffect: '巧手撬锁与解除机关 +4，全队免疫宝箱怪与陷阱首轮突袭，机关敏捷豁免自动获得优势。',
     description:
@@ -3019,9 +3034,9 @@ export const ISEKAI_FEATS_V18 = Object.freeze({
     name: '银镜折射步',
     enName: 'Silver-Mirror Gaze Deflector',
     icon: ALLOWED_VECTOR_ICONS.SHIELD,
-    shortEffect: '敏捷 +1，完全免疫石化鸡蛇兽与眼魔石化凝视，对抗射线与凝视豁免 +3，护甲 +1 AC。',
+    shortEffect: `敏捷 +1，完全免疫鸡蛇兽与${resolveTerm('creature.glassback')}石化凝视，对抗射线与凝视豁免 +3，护甲 +1 AC。`,
     description:
-      '将盾面与护腕打磨如水银明镜的灵巧步法：敏捷属性 +1（上限 20）、护甲等级常驻 +1 AC，永久免疫一切石化凝视状态，对抗眼魔射线与魅惑凝视豁免检定 +3。',
+      `将盾面与护腕打磨如水银明镜的灵巧步法：敏捷属性 +1（上限 20）、护甲等级常驻 +1 AC，永久免疫一切石化凝视状态，对抗${resolveTerm('creature.glassback')}射线与魅惑凝视豁免检定 +3。`,
     modifiers: Object.freeze({
       abilityBoost: { DEX: 1 },
       acFlatBonus: 1,

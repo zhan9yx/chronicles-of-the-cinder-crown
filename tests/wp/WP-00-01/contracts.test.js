@@ -505,7 +505,7 @@ test('contract-lock.json matches exact SHA-256 digests and byte lengths of every
     .readdirSync(CONTRACTS_DIR)
     .filter((f) => f !== 'contract-lock.json')
     .sort();
-  assert.equal(onDiskFiles.length, 19, 'Expected 18 .d.ts files + validators.js');
+  assert.equal(onDiskFiles.length, 26, 'Expected 25 .d.ts files + validators.js');
 
   const actualDigests = {};
   for (const name of onDiskFiles) {
