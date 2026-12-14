@@ -16,7 +16,10 @@
  * 4. Strict hygiene: zero Unicode Emoji, zero spaced middle-dots, zero external IP terms.
  */
 
-import { ALL_SPELLS_AND_ACTIONS } from '../rules/UnifiedRulesAndNarrativeBridge.js';
+import {
+  ALL_SPELLS_AND_ACTIONS,
+  registerCombatActionRegistryBridge,
+} from '../rules/UnifiedRulesAndNarrativeBridge.js';
 import { resolveTerm } from '../i18n/index.js';
 
 export const ACTION_CATEGORIES = Object.freeze([
@@ -1060,5 +1063,13 @@ export function listConcentrationActions() {
 export function validateCatalog() {
   return defaultCombatActionRegistry.validateCatalog();
 }
+
+registerCombatActionRegistryBridge({
+  defaultCombatActionRegistry,
+  getAction,
+  listByCategory,
+  listReactions,
+  validateCatalog,
+});
 
 export default CombatActionRegistry;

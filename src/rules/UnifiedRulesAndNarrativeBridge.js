@@ -19,13 +19,18 @@
  * Pure ES Module — Zero external dependencies, STRICTLY ZERO Unicode emojis, ZERO spaced middle-dots.
  */
 
-import {
-  defaultCombatActionRegistry,
-  getAction as getNormalizedCombatActionFromRegistry,
-  listByCategory as listNormalizedActionsByCategoryFromRegistry,
-  listReactions as listNormalizedReactionsFromRegistry,
-  validateCatalog as validateNormalizedCatalogFromRegistry
-} from '../combat/CombatActionRegistry.js';
+let _registeredCombatActionBridge = null;
+
+/**
+ * Registers the authoritative CombatActionRegistry implementation from
+ * `src/combat/CombatActionRegistry.js` without introducing a static circular import.
+ */
+export function registerCombatActionRegistryBridge(bridgeApi) {
+  if (bridgeApi && typeof bridgeApi === 'object') {
+    _registeredCombatActionBridge = bridgeApi;
+  }
+  return _registeredCombatActionBridge;
+}
 
 import {
   ABILITIES,
@@ -5415,23 +5420,25 @@ export class UnifiedQuestAndWorldNarrativeHub {
  * V20 Wave 6 (W6-B2) Bridge Helpers for Authoritative CombatActionRegistry Queries.
  */
 export function getCombatActionRegistry() {
-  return defaultCombatActionRegistry;
+  return _registeredCombatActionBridge?.defaultCombatActionRegistry ?? null;
 }
 
 export function getNormalizedCombatAction(actionId) {
-  return getNormalizedCombatActionFromRegistry(actionId);
+  return _registeredCombatActionBridge ? _registeredCombatActionBridge.getAction(actionId) : null;
 }
 
 export function listNormalizedCombatActionsByCategory(category = null) {
-  return listNormalizedActionsByCategoryFromRegistry(category);
+  return _registeredCombatActionBridge ? _registeredCombatActionBridge.listByCategory(category) : [];
 }
 
 export function listNormalizedReactionActions() {
-  return listNormalizedReactionsFromRegistry();
+  return _registeredCombatActionBridge ? _registeredCombatActionBridge.listReactions() : [];
 }
 
 export function validateNormalizedCombatActionCatalog() {
-  return validateNormalizedCatalogFromRegistry();
+  return _registeredCombatActionBridge
+    ? _registeredCombatActionBridge.validateCatalog()
+    : { ok: false, errors: [{ code: 'REGISTRY_UNBOUND', message: 'CombatActionRegistry bridge not registered' }] };
 }
 
 export function executeUnifiedIsekaiAction(actionType, payload = {}, worldStateOrHub = null) {
