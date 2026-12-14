@@ -47,7 +47,7 @@ test('Round C1 + C2 full 26-base-class coverage: PackLoader lazy-loads all 20 do
 
   for (const domain of EXPECTED_C2_DOMAINS) {
     const domainRecords = await loader.loadByDomain(domain);
-    assert.equal(domainRecords.length, 1, `Expected 1 pack in domain ${domain}`);
+    assert.ok(domainRecords.length >= 1, `Expected >= 1 pack in domain ${domain}`);
     const sampleHandle = domainRecords[0].entries[0].buildVisual({
       scope: domainRecords[0].scope,
       variantSeed: 23,

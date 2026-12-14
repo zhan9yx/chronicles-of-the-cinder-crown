@@ -63,7 +63,7 @@ test('Round C1 + C2 + C3 + C4 factory integration: 40 packs lazy-load across all
   }
 
   const targetEntries = allManifestEntries.filter(
-    (e) => e.domain !== 'cultures' || e.packId.startsWith('pack_c3_') || e.packId.startsWith('pack_c4_')
+    (e) => !e.packId.startsWith('pack_c6_') && (e.domain !== 'cultures' || e.packId.startsWith('pack_c3_') || e.packId.startsWith('pack_c4_'))
   );
   assert.equal(targetEntries.length, 40);
 
