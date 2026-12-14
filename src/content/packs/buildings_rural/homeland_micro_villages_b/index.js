@@ -23,6 +23,7 @@ import {
   inspectHomelandMeshReliefMetrics,
   isCompactFishBucketHomeland,
 } from './homelandVillagesBVoxelBuilder.js';
+import { upgradeHomelandBEntry } from './mastercraftPart1.js';
 
 const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
@@ -519,7 +520,9 @@ function createHomelandEntryDescriptor(spec, indexSeed) {
 }
 
 export const HOMELAND_VILLAGES_B_ENTRIES = Object.freeze(
-  HOMELAND_VILLAGES_B_SPECS.map((spec, idx) => createHomelandEntryDescriptor(spec, idx + 1))
+  HOMELAND_VILLAGES_B_SPECS.map((spec, idx) =>
+    upgradeHomelandBEntry(createHomelandEntryDescriptor(spec, idx + 1))
+  )
 );
 
 export const pack = Object.freeze({
