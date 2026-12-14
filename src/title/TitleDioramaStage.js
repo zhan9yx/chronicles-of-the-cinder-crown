@@ -431,18 +431,18 @@ export class TitleDioramaStage {
   }
 
   _buildLights() {
-    const hemi = new THREE.HemisphereLight(0xd8e6ff, 0x233146, 0.96);
+    const hemi = new THREE.HemisphereLight(0xdce3f5, 0x2a231d, 0.98);
     hemi.position.set(0, 18, 0);
     this.scene.add(hemi);
     this._lights.push(hemi);
 
-    const sun = new THREE.DirectionalLight(0xffd39a, 1.48);
+    const sun = new THREE.DirectionalLight(0xffcc86, 1.54);
     sun.position.set(12, 17, 11);
     sun.castShadow = false;
     this.scene.add(sun);
     this._lights.push(sun);
 
-    const beaconLight = new THREE.PointLight(0xff9f3f, 2.1, 16, 1.45);
+    const beaconLight = new THREE.PointLight(0xff9b3b, 2.25, 16.5, 1.42);
     beaconLight.position.set(-2.35, 8.2, -1.65);
     beaconLight.castShadow = false;
     this.scene.add(beaconLight);
@@ -599,7 +599,20 @@ export class TitleDioramaStage {
       [0, Math.PI / 4, 0]
     );
 
-    // 22-27: Tiered autumn-amber oak & emerald alpine pine trees
+    // 22-23: Warm hearth-lit citadel keep windows & stone arch bridge parapet lantern (within 30-mesh hard cap)
+    const gKeepWindows = this._trackGeometry(
+      new THREE.BoxGeometry(2.9, 0.32, 2.9),
+      'title_geo_keep_windows'
+    );
+    this._addVoxelMesh('citadel_keep_hearth_windows', gKeepWindows, matLantern, [-2.45, 5.46, -1.65]);
+
+    const gBridgeLantern = this._trackGeometry(
+      new THREE.BoxGeometry(0.32, 0.44, 0.32),
+      'title_geo_bridge_lantern'
+    );
+    this._addVoxelMesh('bridge_lantern_beacon', gBridgeLantern, matLantern, [0.42, 3.46, 0.84]);
+
+    // 24-29: Tiered autumn-amber oak & emerald alpine pine trees
     const gTrunk = this._trackGeometry(new THREE.BoxGeometry(0.38, 1.35, 0.38), 'title_geo_trunk');
     this._addVoxelMesh('amber_tree_trunk', gTrunk, matTimber, [3.25, 5.15, 0.95]);
 
@@ -618,7 +631,7 @@ export class TitleDioramaStage {
     const gPineTop = this._trackGeometry(new THREE.BoxGeometry(1.05, 1.05, 1.05), 'title_geo_pine_top');
     this._addVoxelMesh('emerald_tree_canopy_top', gPineTop, matEmerald, [3.55, 7.08, -2.15]);
 
-    // 28: Single InstancedMesh for gently rising embers & autumn leaves (1 draw call; 28 <= 30 hard budget)
+    // 30: Single InstancedMesh for gently rising embers & autumn leaves (1 draw call; 30 <= 30 hard budget)
     if (this._emberCount > 0) {
       const gEmber = this._trackGeometry(new THREE.BoxGeometry(0.15, 0.15, 0.15), 'title_geo_ember');
       const inst = new THREE.InstancedMesh(gEmber, matEmber, this._emberCount);
@@ -664,7 +677,7 @@ export class TitleDioramaStage {
     el.dataset.titleStageMode = this._mode;
     el.style.cssText =
       'position:absolute;inset:0;pointer-events:none;' +
-      'background:radial-gradient(ellipse at 50% 40%, rgba(255,168,76,0.14), rgba(13,16,21,0.92));';
+      'background:radial-gradient(ellipse at 62% 40%, rgba(232,168,76,0.18), rgba(17,13,10,0.92));';
     if (typeof this._container.appendChild === 'function') {
       this._container.appendChild(el);
     }

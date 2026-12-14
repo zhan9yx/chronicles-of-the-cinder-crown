@@ -1224,3 +1224,601 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================================================
+ * 10. Global Modal Tactile Unification (L10-2)
+ *     Unified Oiled-Walnut, Dark-Leather, Hammered-Bronze & Aged-Parchment
+ *     craft across Guild, Fishing, Cooking, Blacksmithing, Alchemy, Trade,
+ *     Auction, Dialogue, and V11/V12/V19 Expansion Panels.
+ *
+ *     Invariants: ZERO haze filters, ZERO forced-priority overrides,
+ *     z-index strictly within 0..800.
+ * ============================================================================ */
+
+/* 10.1 Universal Sculpted Circular Bronze Close Medallion Cascade Guarantee */
+button.crpg-close-medallion.crpg-close-medallion,
+.v10-fullscreen-modal button.crpg-close-medallion,
+.v12-astrolabe-popover button.crpg-close-medallion,
+.v12-oak-tackle-box button.crpg-close-medallion,
+.v19-bardic-playbar-shell button.crpg-close-medallion {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  appearance: none;
+  -webkit-appearance: none;
+  background:
+    radial-gradient(circle at 32% 26%, #563e23 0%, #2c1e13 56%, #160f09 100%);
+  border: 2px solid var(--cc-bronze-burnished, #b98f4d);
+  color: var(--cc-bronze-gleam, #e8c47a);
+  box-shadow:
+    inset 0 0 0 2px #140e09,
+    inset 0 1px 0 rgba(255, 232, 180, 0.42),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.72),
+    0 3px 10px rgba(0, 0, 0, 0.74);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 130ms ease, border-color 140ms ease, color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+}
+
+button.crpg-close-medallion.crpg-close-medallion:hover,
+.v10-fullscreen-modal button.crpg-close-medallion:hover,
+.v12-astrolabe-popover button.crpg-close-medallion:hover,
+.v12-oak-tackle-box button.crpg-close-medallion:hover,
+.v19-bardic-playbar-shell button.crpg-close-medallion:hover {
+  background:
+    radial-gradient(circle at 34% 28%, #9f2e2b 0%, #631817 65%, #370c0b 100%);
+  border-color: #f3ce82;
+  color: #fff6e2;
+  box-shadow:
+    inset 0 0 0 2px #2a0a09,
+    inset 0 1px 0 rgba(255, 235, 192, 0.52),
+    0 4px 12px rgba(0, 0, 0, 0.82);
+  transform: translateY(-1px) scale(1.04);
+}
+
+.v19-ots-dialogue-anchor button.crpg-close-medallion.v19-ots-leave-btn {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+}
+
+/* 10.2 Chamfered Oiled-Walnut & Dark-Leather Modal Chassis + Hammered-Bronze Filigree */
+.v10-fullscreen-modal .v10-modal-panel.v19-counter-shell,
+.v10-fullscreen-modal .v10-modal-panel.v12-leather-tome-modal,
+.v10-fullscreen-modal .v10-modal-panel.v12-diegetic-shell {
+  position: relative;
+  color: var(--cc-text-primary, #efe6d3);
+  background-color: #16100b;
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(196, 147, 74, 0.15) 0%, transparent 56%),
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 224, 168, 0.018) 0px,
+      rgba(255, 224, 168, 0.018) 2px,
+      transparent 2px,
+      transparent 8px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(0, 0, 0, 0.18) 0px,
+      rgba(0, 0, 0, 0.18) 2px,
+      transparent 2px,
+      transparent 8px
+    ),
+    linear-gradient(180deg, #241a13 0%, #17110d 55%, #110c09 100%);
+  border: 2px solid var(--cc-bronze-burnished, #b98f4d);
+  border-radius: 0;
+  clip-path: polygon(
+    12px 0,
+    calc(100% - 12px) 0,
+    100% 12px,
+    100% calc(100% - 12px),
+    calc(100% - 12px) 100%,
+    12px 100%,
+    0 calc(100% - 12px),
+    0 12px
+  );
+  box-shadow:
+    inset 0 0 0 3px #120d09,
+    inset 0 0 0 4px rgba(212, 169, 98, 0.44),
+    inset 0 1px 0 rgba(255, 236, 190, 0.24),
+    0 24px 56px rgba(0, 0, 0, 0.88);
+}
+
+/* Brass corner rivets across all counter & expansion modal frames */
+.v10-fullscreen-modal .v10-modal-panel.v19-counter-shell::before,
+.v10-fullscreen-modal .v10-modal-panel.v19-counter-shell::after,
+.v10-fullscreen-modal .v10-modal-panel.v12-leather-tome-modal::before,
+.v10-fullscreen-modal .v10-modal-panel.v12-leather-tome-modal::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  height: 7px;
+  pointer-events: none;
+  z-index: 6;
+  background:
+    radial-gradient(circle at 4px 3.5px, #e8c47a 0%, #9b7338 52%, #291c0e 78%, transparent 82%),
+    radial-gradient(circle at calc(100% - 4px) 3.5px, #e8c47a 0%, #9b7338 52%, #291c0e 78%, transparent 82%);
+}
+
+.v10-fullscreen-modal .v10-modal-panel.v19-counter-shell::before,
+.v10-fullscreen-modal .v10-modal-panel.v12-leather-tome-modal::before {
+  top: 7px;
+}
+
+.v10-fullscreen-modal .v10-modal-panel.v19-counter-shell::after,
+.v10-fullscreen-modal .v10-modal-panel.v12-leather-tome-modal::after {
+  bottom: 7px;
+}
+
+/* Secondary Floating Consoles: Fishing Tackle Box, Celestial Astrolabe, Bardic Playbar */
+.v10-fishing-dock-console.v12-oak-tackle-box,
+.v11-celestial-wheel-inner.v12-astrolabe-popover,
+.v19-bardic-playbar-hud .v19-bardic-playbar-shell {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(196, 147, 74, 0.14) 0%, transparent 56%),
+    linear-gradient(180deg, #231912 0%, #150f0b 64%, #100b08 100%);
+  border: 2px solid var(--cc-bronze-burnished, #b98f4d);
+  box-shadow:
+    inset 0 0 0 2px #110c08,
+    inset 0 0 0 3px rgba(212, 169, 98, 0.34),
+    0 18px 44px rgba(0, 0, 0, 0.86);
+  color: var(--cc-text-primary, #efe6d3);
+}
+
+/* Engraved Oiled-Walnut Modal Headers */
+.v19-counter-shell .v19-counter-header,
+.v12-diegetic-shell .v10-modal-header.v12-oak-crossbeam-header,
+.v12-oak-tackle-box .v10-fish-header,
+.v12-astrolabe-popover .v11-celestial-header {
+  background:
+    repeating-linear-gradient(0deg, rgba(52, 34, 20, 0.22) 0px, rgba(22, 14, 8, 0.22) 2px, transparent 4px),
+    linear-gradient(180deg, #2f2218 0%, #1d1510 72%, #16100b 100%);
+  border-bottom: 1.5px solid rgba(185, 143, 77, 0.56);
+  box-shadow:
+    inset 0 -1px 0 rgba(0, 0, 0, 0.72),
+    0 4px 12px rgba(0, 0, 0, 0.42);
+}
+
+.v19-counter-shell .v19-header-titles h2,
+.v12-diegetic-shell .v12-engraved-main-title {
+  font-family: var(--cc-font-heading, Georgia, serif);
+  letter-spacing: 0.06em;
+  color: #f8e2b2;
+}
+
+.v19-counter-shell .v19-purse-pill,
+.v12-diegetic-shell .v12-coffer-plaque {
+  background: linear-gradient(180deg, #21170f 0%, #130d08 100%);
+  border: 1px solid rgba(206, 158, 86, 0.66);
+  box-shadow:
+    inset 0 1px 0 rgba(252, 224, 164, 0.18),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.65);
+  color: #fae3a8;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 10.3 Warm Aged Parchment Reading, Contract, Quest, Recipe & Auction Detail Panes */
+.v19-counter-shell .v19-focus-card.v19-focus-card,
+.v19-counter-shell .v19-detail-card.v19-detail-card,
+.v19-counter-shell .v19-auction-card.v19-auction-card,
+.v12-leather-tome-modal .v19-reading-drawer,
+.v12-diegetic-shell .v11-enc-parchment-scroll {
+  position: relative;
+  background:
+    radial-gradient(ellipse at 18% 12%, rgba(255, 250, 236, 0.58) 0%, transparent 56%),
+    repeating-linear-gradient(
+      180deg,
+      transparent 0px,
+      transparent 27px,
+      var(--cc-folio-rule, rgba(114, 83, 45, 0.24)) 27px,
+      var(--cc-folio-rule, rgba(114, 83, 45, 0.24)) 28px
+    ),
+    linear-gradient(
+      168deg,
+      var(--cc-folio-vellum-top, #f2e7ce) 0%,
+      var(--cc-folio-vellum-mid, #eadcc0) 56%,
+      var(--cc-folio-vellum-edge, #dfcda6) 100%
+    );
+  color: var(--cc-folio-ink-primary, #2a1d13);
+  border: 1.5px solid #9a7640;
+  border-top: 3px solid var(--cc-wax-crimson, #8b2626);
+  border-radius: 3px;
+  box-shadow:
+    inset 0 0 0 1px rgba(132, 97, 50, 0.34),
+    inset 0 0 0 4px rgba(246, 236, 212, 0.46),
+    inset 0 0 0 5px rgba(132, 97, 50, 0.16),
+    0 10px 26px rgba(0, 0, 0, 0.54);
+}
+
+.v19-counter-shell .v19-focus-card .v19-focus-top,
+.v19-counter-shell .v19-detail-card .v19-focus-top,
+.v19-counter-shell .v19-auction-card .v19-focus-top,
+.v12-leather-tome-modal .v19-reading-drawer .v19-reading-drawer-head {
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(114, 78, 38, 0.34);
+}
+
+.v19-counter-shell .v19-focus-card .v19-focus-title-col h3,
+.v19-counter-shell .v19-focus-card .v19-focus-title-col h4,
+.v19-counter-shell .v19-detail-card .v19-focus-title-col h3,
+.v19-counter-shell .v19-detail-card .v19-focus-title-col h4,
+.v19-counter-shell .v19-auction-card .v19-focus-title-col h3,
+.v12-leather-tome-modal .v19-reading-drawer .v19-reading-drawer-title {
+  display: block;
+  font-family: var(--cc-font-heading, Georgia, serif);
+  color: #2f1b0f;
+  letter-spacing: 0.04em;
+  text-shadow: none;
+}
+
+.v12-leather-tome-modal .v19-reading-drawer .v19-reading-drawer-title {
+  font-size: 14.5px;
+  margin-top: 2px;
+}
+
+/* Crimson & Amber Wax-Seal Header Tags inside Parchment Panes */
+.v19-counter-shell .v19-focus-card .v19-kicker-tag,
+.v19-counter-shell .v19-detail-card .v19-kicker-tag,
+.v19-counter-shell .v19-auction-card .v19-kicker-tag,
+.v12-leather-tome-modal .v19-reading-drawer .v19-progress-tag {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #982b29 0%, #6a1918 100%);
+  border: 1px solid #531211;
+  color: var(--cc-wax-ivory, #fbf1dc);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 224, 190, 0.3),
+    0 2px 5px rgba(56, 20, 12, 0.28);
+  white-space: nowrap;
+}
+
+.v19-counter-shell .v19-focus-card .v19-concise-desc,
+.v19-counter-shell .v19-detail-card .v19-concise-desc,
+.v19-counter-shell .v19-auction-card .v19-concise-desc,
+.v12-leather-tome-modal .v19-reading-drawer .v19-reading-drawer-body p {
+  color: var(--cc-folio-ink-primary, #2a1d13);
+}
+
+.v19-counter-shell .v19-focus-card .v19-stat-pill,
+.v19-counter-shell .v19-detail-card .v19-stat-pill,
+.v19-counter-shell .v19-auction-card .v19-stat-pill {
+  background: rgba(132, 92, 42, 0.14);
+  border: 1px solid rgba(124, 84, 38, 0.48);
+  color: #3a2313;
+  white-space: nowrap;
+}
+
+.v19-counter-shell .v19-focus-card .v19-ing-mini-slot,
+.v19-counter-shell .v19-detail-card .v19-ing-mini-slot {
+  background: rgba(255, 250, 236, 0.68);
+  border: 1px solid rgba(132, 96, 48, 0.44);
+  color: #321f12;
+}
+
+.v19-counter-shell .v19-focus-card .v19-acq-hint-line,
+.v19-counter-shell .v19-detail-card .v19-acq-hint-line,
+.v19-counter-shell .v19-auction-card .v19-auction-rival-line {
+  background: rgba(138, 98, 46, 0.13);
+  border-left: 3px solid var(--cc-wax-crimson, #8b2626);
+  color: #4b3320;
+}
+
+.v19-counter-shell .v19-focus-card .v19-notes-drawer,
+.v19-counter-shell .v19-detail-card .v19-notes-drawer {
+  background: rgba(255, 251, 240, 0.62);
+  border: 1px solid rgba(132, 96, 48, 0.36);
+  border-top: 2px solid rgba(139, 38, 38, 0.48);
+  color: #3b2718;
+}
+
+.v19-counter-shell .v19-focus-card .v19-subchip-btn,
+.v19-counter-shell .v19-detail-card .v19-subchip-btn {
+  background: rgba(132, 92, 42, 0.14);
+  border: 1px solid rgba(124, 84, 38, 0.46);
+  color: #362213;
+}
+
+.v19-counter-shell .v19-focus-card .v19-subchip-btn.is-active,
+.v19-counter-shell .v19-detail-card .v19-subchip-btn.is-active {
+  background: linear-gradient(180deg, #962b28 0%, #6a1918 100%);
+  border-color: #4f1111;
+  color: #fbf1dc;
+}
+
+.v19-counter-shell .v19-focus-card .v19-soil-meter,
+.v19-counter-shell .v19-detail-card .v19-soil-meter {
+  background: rgba(255, 250, 236, 0.68);
+  border: 1px solid rgba(132, 96, 48, 0.44);
+  color: #321f12;
+}
+
+.v19-counter-shell .v19-focus-card .v19-soil-track,
+.v19-counter-shell .v19-detail-card .v19-soil-track {
+  background: rgba(102, 72, 36, 0.24);
+}
+
+/* 10.4 Tactile Ribbon-Bookmark Tabs & Filter Chips */
+.v19-counter-shell .v19-top-tabs,
+.v12-diegetic-shell .v10-subtab-bar {
+  background: linear-gradient(180deg, #1b140e 0%, #140f0a 100%);
+  border-bottom: 1px solid rgba(185, 143, 77, 0.42);
+}
+
+.v19-counter-shell .v19-tab-btn,
+.v12-diegetic-shell .v10-subtab-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 15px 9px 15px;
+  background: linear-gradient(180deg, #30241a 0%, #201710 100%);
+  border: 1px solid rgba(154, 118, 64, 0.6);
+  border-radius: 0;
+  clip-path: polygon(
+    5px 0,
+    calc(100% - 5px) 0,
+    100% 5px,
+    100% calc(100% - 4px),
+    50% 100%,
+    0 calc(100% - 4px),
+    0 5px
+  );
+  color: #d6c3a1;
+  font-family: var(--cc-font-heading, Georgia, serif);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgba(246, 217, 158, 0.2),
+    0 3px 8px rgba(0, 0, 0, 0.46);
+  transition: transform 130ms ease, background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.v19-counter-shell .v19-tab-btn:hover,
+.v12-diegetic-shell .v10-subtab-btn:hover {
+  background: linear-gradient(180deg, #433122 0%, #2a1e15 100%);
+  color: #f8e4b9;
+  border-color: var(--cc-bronze-gleam, #e8c47a);
+  transform: translateY(-1px);
+}
+
+.v19-counter-shell .v19-tab-btn.is-active,
+.v12-diegetic-shell .v10-subtab-btn.is-active {
+  background: linear-gradient(180deg, #982c2a 0%, #6a1a19 62%, #4e1212 100%);
+  border-color: var(--cc-bronze-gleam, #e8c47a);
+  color: var(--cc-wax-ivory, #fbf1dc);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 228, 174, 0.42),
+    inset 0 0 0 1px rgba(232, 196, 122, 0.28),
+    0 4px 12px rgba(0, 0, 0, 0.62);
+}
+
+.v12-diegetic-shell .v17-bloc-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: linear-gradient(180deg, #2a1f16 0%, #1b130d 100%);
+  border: 1px solid rgba(154, 118, 64, 0.56);
+  color: #dbc8a4;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: border-color 130ms ease, background 130ms ease, color 130ms ease;
+}
+
+.v12-diegetic-shell .v17-bloc-filter-btn.is-active {
+  background: linear-gradient(180deg, #8e2826 0%, #5c1615 100%);
+  border-color: var(--cc-bronze-gleam, #e8c47a);
+  color: #fbf1dc;
+}
+
+/* 10.5 Beveled Antique-Brass Action Buttons, Recessed Voxel Tiles & Embossed Cards */
+.v19-counter-shell .crpg-brass-btn,
+.v12-diegetic-shell .crpg-brass-btn {
+  background: linear-gradient(180deg, #5a4020 0%, #382612 100%);
+  border: 1px solid #c99d56;
+  color: #fceac1;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 180, 0.3),
+    0 3px 8px rgba(0, 0, 0, 0.44);
+  font-weight: 700;
+  white-space: nowrap;
+  transition: transform 120ms ease, border-color 140ms ease, background 140ms ease;
+}
+
+.v19-counter-shell .crpg-brass-btn:hover:not(:disabled),
+.v12-diegetic-shell .crpg-brass-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #745329 0%, #493218 100%);
+  border-color: #f4cf82;
+  color: #fff6df;
+  transform: translateY(-1px);
+}
+
+.v19-counter-shell .crpg-brass-btn.btn-crimson,
+.v12-diegetic-shell .crpg-brass-btn.btn-crimson {
+  background: linear-gradient(180deg, #982c2a 0%, #651817 64%, #4a1110 100%);
+  border-color: #e4ba6e;
+  color: #fff3da;
+}
+
+.v19-counter-shell .crpg-brass-btn.btn-crimson:hover:not(:disabled),
+.v12-diegetic-shell .crpg-brass-btn.btn-crimson:hover:not(:disabled) {
+  background: linear-gradient(180deg, #b33734 0%, #7a1e1c 64%, #591413 100%);
+  border-color: #f7d68d;
+}
+
+.v19-counter-shell .v19-zone-box {
+  background: linear-gradient(175deg, #211812 0%, #150f0b 100%);
+  border: 1px solid rgba(164, 124, 68, 0.5);
+  box-shadow:
+    inset 0 1px 0 rgba(244, 212, 148, 0.14),
+    inset 0 0 0 2px rgba(14, 10, 7, 0.62);
+}
+
+.v19-counter-shell .v19-voxel-tile,
+.v12-diegetic-shell .v19-furn-tile-btn {
+  background: linear-gradient(180deg, #1b140e 0%, #120d09 100%);
+  border: 1px solid rgba(148, 112, 60, 0.55);
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.68),
+    inset 0 0 0 1px rgba(232, 196, 122, 0.1);
+  transition: border-color 130ms ease, background 130ms ease, transform 120ms ease;
+}
+
+.v19-counter-shell .v19-voxel-tile:hover,
+.v12-diegetic-shell .v19-furn-tile-btn:hover {
+  border-color: #d6a95d;
+  background: linear-gradient(180deg, #291e14 0%, #1a120c 100%);
+  transform: translateY(-1px);
+}
+
+.v19-counter-shell .v19-voxel-tile.is-selected,
+.v12-diegetic-shell .v19-furn-tile-btn.is-selected {
+  background: linear-gradient(180deg, #3a2916 0%, #24190d 100%);
+  border-color: var(--cc-bronze-gleam, #e8c47a);
+  box-shadow:
+    inset 0 0 0 1px rgba(242, 206, 134, 0.44),
+    0 4px 12px rgba(0, 0, 0, 0.54);
+}
+
+.v12-diegetic-shell .v19-clean-panel-card,
+.v12-diegetic-shell .v19-slim-card,
+.v12-diegetic-shell .v19-coop-status-strip,
+.v12-diegetic-shell .v19-coop-peer-card {
+  background: linear-gradient(170deg, #241b14 0%, #17110c 68%, #130e0a 100%);
+  border: 1px solid rgba(154, 118, 64, 0.54);
+  box-shadow:
+    inset 0 1px 0 rgba(244, 212, 148, 0.14),
+    inset 0 0 0 2px rgba(14, 10, 7, 0.58),
+    0 6px 16px rgba(0, 0, 0, 0.46);
+}
+
+/* 10.6 Co-op Hall Dual-Realm Status Strip (Shared Core Hub vs. Private Outer World) */
+.v19-coop-realm-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.v19-coop-realm-badge.w8-realm-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  white-space: normal;
+  clip-path: polygon(
+    8px 0,
+    calc(100% - 8px) 0,
+    100% 8px,
+    100% calc(100% - 8px),
+    calc(100% - 8px) 100%,
+    8px 100%,
+    0 calc(100% - 8px),
+    0 8px
+  );
+}
+
+.v19-coop-realm-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.v19-coop-realm-title {
+  font-family: var(--cc-font-heading, Georgia, serif);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
+}
+
+.v19-coop-realm-note {
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  opacity: 0.88;
+}
+
+/* 10.7 Interactive Dialogue Over-the-Shoulder Bar Tactile Unification */
+section.v19-ots-dialogue-anchor.v19-ots-dialogue-anchor {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(196, 147, 74, 0.14) 0%, transparent 56%),
+    linear-gradient(180deg, #241a13 0%, #17110d 60%, #110c09 100%);
+  border: 2px solid var(--cc-bronze-burnished, #b98f4d);
+  border-radius: 0;
+  clip-path: polygon(
+    10px 0,
+    calc(100% - 10px) 0,
+    100% 10px,
+    100% calc(100% - 10px),
+    calc(100% - 10px) 100%,
+    10px 100%,
+    0 calc(100% - 10px),
+    0 10px
+  );
+  box-shadow:
+    inset 0 0 0 2px #120d09,
+    inset 0 0 0 3px rgba(212, 169, 98, 0.36),
+    0 14px 34px rgba(0, 0, 0, 0.84);
+}
+
+.v19-ots-dialogue-anchor .v19-ots-demeanor-pill {
+  background: linear-gradient(180deg, #4b3419 0%, #2f200f 100%);
+  border: 1px solid #c99d56;
+  color: #fceac1;
+}
+
+.v19-ots-dialogue-anchor .v19-ots-topic-chip-btn {
+  background: linear-gradient(180deg, #2d2116 0%, #1c140e 100%);
+  border: 1px solid rgba(164, 124, 68, 0.62);
+  color: #f3e4c6;
+  box-shadow: inset 0 1px 0 rgba(250, 222, 166, 0.18);
+  transition: transform 120ms ease, border-color 140ms ease, background 140ms ease;
+}
+
+.v19-ots-dialogue-anchor .v19-ots-topic-chip-btn:hover:not([disabled]),
+.v19-ots-dialogue-anchor .v19-ots-topic-chip-btn[data-active="true"] {
+  background: linear-gradient(180deg, #8b2726 0%, #5c1615 100%);
+  border-color: var(--cc-bronze-gleam, #e8c47a);
+  color: #fbf1dc;
+}
+
+.v19-ots-dialogue-anchor .v19-ots-inline-subdrawer {
+  background: linear-gradient(180deg, #1b140e 0%, #130e0a 100%);
+  border: 1px solid rgba(185, 143, 77, 0.48);
+}
+
+.v19-ots-dialogue-anchor .v19-ots-gift-slot-btn,
+.v19-ots-dialogue-anchor .v19-ots-hire-role-btn {
+  background: linear-gradient(180deg, #271d14 0%, #17110c 100%);
+  border: 1px solid rgba(164, 124, 68, 0.58);
+}
+
+.v19-ots-dialogue-anchor .v19-ots-gift-slot-btn:hover,
+.v19-ots-dialogue-anchor .v19-ots-hire-role-btn:hover {
+  border-color: var(--cc-bronze-gleam, #e8c47a);
+  background: linear-gradient(180deg, #4b351e 0%, #2b1e11 100%);
+}

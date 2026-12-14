@@ -1207,6 +1207,11 @@ export function renderIronCornerBracketsHtml() {
   `;
 }
 
+function renderCrpgCloseMedallionBtnHtml(actionAttr, titleZh = '关闭', extraClasses = '') {
+  const cls = extraClasses ? `crpg-close-medallion ${extraClasses}` : 'crpg-close-medallion';
+  return `<button type="button" class="${cls}" ${actionAttr} aria-label="关闭" title="${esc(titleZh)}"><svg class="crpg-close-cross" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg></button>`;
+}
+
 const CLASSICAL_RANK_TITLES_ZH = Object.freeze({
   F: '灰铁见习',
   E: '青铜新锐',
@@ -3787,10 +3792,10 @@ export function ensureV12DiegeticStylesInjected() {
       position: relative;
       background:
         radial-gradient(circle at 20% 18%, rgba(255, 248, 232, 0.42) 0%, transparent 55%),
-        linear-gradient(168deg, #eadbc0 0%, #dcc59d 56%, #ccb082 100%) !important;
-      color: #26180c !important;
-      border: 2px solid #8c6838 !important;
-      box-shadow: inset 0 0 32px rgba(88, 56, 22, 0.42), 0 12px 28px rgba(0, 0, 0, 0.75) !important;
+        linear-gradient(168deg, #eadbc0 0%, #dcc59d 56%, #ccb082 100%);
+      color: #26180c;
+      border: 2px solid #8c6838;
+      box-shadow: inset 0 0 32px rgba(88, 56, 22, 0.42), 0 12px 28px rgba(0, 0, 0, 0.75);
     }
     .v12-enc-vignette-banner {
       display: flex;
@@ -3822,10 +3827,10 @@ export function ensureV12DiegeticStylesInjected() {
     .v11-celestial-wheel-inner.v12-astrolabe-popover {
       background:
         radial-gradient(circle at 50% 20%, rgba(196, 142, 68, 0.16) 0%, transparent 62%),
-        linear-gradient(180deg, #171310 0%, #0e0b09 100%) !important;
-      border: 2px solid #9e7840 !important;
-      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.88), 0 20px 50px rgba(0, 0, 0, 0.92) !important;
-      color: #efe0c2 !important;
+        linear-gradient(180deg, #171310 0%, #0e0b09 100%);
+      border: 2px solid #9e7840;
+      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.88), 0 20px 50px rgba(0, 0, 0, 0.92);
+      color: #efe0c2;
     }
 
     /* ==== 4. 6PX DARK WALNUT & ANTIQUE BRONZE CUSTOM SCROLLBARS ==== */
@@ -3871,8 +3876,8 @@ export function ensureV12DiegeticStylesInjected() {
     }
 
     /* ==== 5. WROUGHT-IRON & BRONZE EMBOSSED CLOSE BADGE ==== */
-    .codex-close-btn:not(.crpg-brass-btn),
-    .v12-forged-close-badge {
+    .codex-close-btn:not(.crpg-brass-btn):not(.crpg-close-medallion),
+    .v12-forged-close-badge:not(.crpg-close-medallion) {
       position: relative;
       display: inline-flex;
       align-items: center;
@@ -3894,8 +3899,8 @@ export function ensureV12DiegeticStylesInjected() {
       flex-shrink: 0;
       transition: background 150ms ease, border-color 150ms ease, color 150ms ease, transform 120ms ease;
     }
-    .codex-close-btn:not(.crpg-brass-btn):hover,
-    .v12-forged-close-badge:hover {
+    .codex-close-btn:not(.crpg-brass-btn):not(.crpg-close-medallion):hover,
+    .v12-forged-close-badge:not(.crpg-close-medallion):hover {
       background: linear-gradient(180deg, #631a16, #350c0a);
       border-color: #f0ca78;
       color: #fff4d8;
@@ -6604,7 +6609,7 @@ export class GuildFishingCookingTradeUI {
                 ? `<button type="button" class="crpg-brass-btn btn-crimson v10-xs-btn" data-guild-action="register"><span>登记入册</span></button>`
                 : ''
             }
-            <button type="button" class="crpg-brass-btn v10-xs-btn" data-guild-action="close" aria-label="关闭公会前台"><span>离开</span></button>
+            ${renderCrpgCloseMedallionBtnHtml('data-guild-action="close"', '关闭公会前台')}
           </div>
         </header>
 
@@ -6725,7 +6730,7 @@ export class GuildFishingCookingTradeUI {
       })
       .join('');
 
-    let detailHtml = '<div class="v19-focus-card"><p class="v19-concise-desc">当前分类暂无悬赏契约。</p></div>';
+    let detailHtml = '<div class="v19-focus-card v19-detail-card"><p class="v19-concise-desc">当前分类暂无悬赏契约。</p></div>';
     if (selected) {
       const titleZh = stripBookQuotes(selected.titleZh || selected.title || '公会契约');
       const rk = String(selected.rankRequired || selected.rank || 'F').toUpperCase();
@@ -6760,7 +6765,7 @@ export class GuildFishingCookingTradeUI {
       }
 
       detailHtml = `
-        <article class="v19-focus-card" data-comm-focus="${esc(selected.id)}">
+        <article class="v19-focus-card v19-detail-card" data-comm-focus="${esc(selected.id)}">
           <div class="v19-focus-top">
             ${renderDomainVoxelIconHtml(selected, 72)}
             <div class="v19-focus-title-col">
@@ -6840,7 +6845,7 @@ export class GuildFishingCookingTradeUI {
           <div class="v19-zone-head"><h3>八阶铭牌架</h3></div>
           <div class="v19-voxel-grid cols-4">${tilesHtml}</div>
         </section>
-        <article class="v19-focus-card" data-rank-focus="${esc(selectedRk)}">
+        <article class="v19-focus-card v19-detail-card" data-rank-focus="${esc(selectedRk)}">
           <div class="v19-focus-top">
             ${renderGuildMetalNameplateSvgHtml(selectedRk, 72)}
             <div class="v19-focus-title-col">
@@ -6925,7 +6930,7 @@ export class GuildFishingCookingTradeUI {
           </div>
           <div class="v19-voxel-grid cols-4">${tilesHtml}</div>
         </section>
-        <article class="v19-focus-card" data-core-focus="${esc(selected?.itemId || '')}">
+        <article class="v19-focus-card v19-detail-card" data-core-focus="${esc(selected?.itemId || '')}">
           <div class="v19-focus-top">
             ${renderBrassBalanceScaleSvgHtml(72)}
             <div class="v19-focus-title-col">
@@ -7015,7 +7020,7 @@ export class GuildFishingCookingTradeUI {
           </div>
         </section>
 
-        <div class="v19-focus-card">
+        <div class="v19-focus-card v19-detail-card">
           ${
             revealMatch
               ? renderGoldenHexagramAppraisalFrameHtml(revealMatch)
@@ -7475,7 +7480,7 @@ export class GuildFishingCookingTradeUI {
               ${renderBakedOilIconHtml('sys_golden_fish', 15)}
               <span>鱼拓 (${FISH_ENCYCLOPEDIA.length})</span>
             </button>
-            <button type="button" class="codex-close-btn v12-forged-close-badge" data-fish-action="close" aria-label="收竿离开">${renderPolychromeUiIcon('icon_close', 16)}</button>
+            ${renderCrpgCloseMedallionBtnHtml('data-fish-action="close"', '收竿离开', 'codex-close-btn v12-forged-close-badge')}
           </div>
         </header>
 
@@ -8214,7 +8219,7 @@ export class GuildFishingCookingTradeUI {
           </div>
           <div class="v19-header-right">
             ${stationSwitchHtml}
-            <button type="button" class="crpg-brass-btn v10-xs-btn" data-cook-action="close" aria-label="离开灶台"><span>离开</span></button>
+            ${renderCrpgCloseMedallionBtnHtml('data-cook-action="close"', '离开灶台')}
           </div>
         </header>
 
@@ -8234,7 +8239,7 @@ export class GuildFishingCookingTradeUI {
             </div>
           </section>
 
-          <article class="v19-focus-card" data-cook-focus="${esc(selected?.id || '')}">
+          <article class="v19-focus-card v19-detail-card" data-cook-focus="${esc(selected?.id || '')}">
             <div class="v19-focus-top">
               ${renderDomainVoxelIconHtml(selected, 76)}
               <div class="v19-focus-title-col">
@@ -8315,7 +8320,7 @@ export class GuildFishingCookingTradeUI {
           </div>
           <div class="v19-header-right">
             ${meta.stationSwitchHtml}
-            <button type="button" class="crpg-brass-btn v10-xs-btn" data-cook-action="close"><span>离开</span></button>
+            ${renderCrpgCloseMedallionBtnHtml('data-cook-action="close"', '离开灶台')}
           </div>
         </header>
 
@@ -8335,7 +8340,7 @@ export class GuildFishingCookingTradeUI {
             </div>
           </section>
 
-          <article class="v19-focus-card" data-detox-focus="${esc(selected?.id || '')}">
+          <article class="v19-focus-card v19-detail-card" data-detox-focus="${esc(selected?.id || '')}">
             <div class="v19-focus-top">
               ${renderDomainVoxelIconHtml(selected?.id, 76)}
               <div class="v19-focus-title-col">
@@ -8958,7 +8963,7 @@ export class GuildFishingCookingTradeUI {
             ${renderVoxelIconImgHtml('furn_for_rent_wooden_sign', 72)}
             <h3>${esc(session.gateTitleZh)}</h3>
             <p class="v19-concise-desc">${esc(session.gateHintZh)}</p>
-            <button type="button" class="crpg-brass-btn" data-trade-action="close"><span>离开</span></button>
+            ${renderCrpgCloseMedallionBtnHtml('data-trade-action="close"', '关闭')}
           </div>
         </div>
       `;
@@ -9033,7 +9038,7 @@ export class GuildFishingCookingTradeUI {
             .join('')
         : '<p class="v19-concise-desc">行囊暂无可售物。</p>';
 
-    let centerCardHtml = '<div class="v19-focus-card"><p class="v19-concise-desc">点选左右货格检视物品。</p></div>';
+    let centerCardHtml = '<div class="v19-focus-card v19-detail-card"><p class="v19-concise-desc">点选左右货格检视物品。</p></div>';
     if (focusedItem) {
       const descZh = this._lookupConciseTradeItemDescZh(focusedItem.itemId);
       const countPill =
@@ -9085,7 +9090,7 @@ export class GuildFishingCookingTradeUI {
       }
 
       centerCardHtml = `
-        <article class="v19-focus-card" data-merchant-inspect="${esc(focusedItem.itemId)}">
+        <article class="v19-focus-card v19-detail-card" data-merchant-inspect="${esc(focusedItem.itemId)}">
           <div class="v19-focus-top">
             ${renderDomainVoxelIconHtml(focusedItem.itemId, 72)}
             <div class="v19-focus-title-col">
@@ -9122,7 +9127,7 @@ export class GuildFishingCookingTradeUI {
           <div class="v19-header-right">
             ${merchantPurseBadgeHtml}
             <span class="v19-purse-pill">${renderVoxelIconImgHtml('item_gold_coin_pouch', 20)}<span class="tabular-nums">行囊 ${playerGold} 金</span></span>
-            <button type="button" class="crpg-brass-btn v10-xs-btn" data-trade-action="close"><span>离开</span></button>
+            ${renderCrpgCloseMedallionBtnHtml('data-trade-action="close"', '关闭')}
           </div>
         </header>
 
@@ -9796,7 +9801,7 @@ function renderV19GateBlockedCardHtml(gate, closeAttrName) {
         ${renderVoxelIconImgHtml('furn_for_rent_wooden_sign', 64)}
         <h3>${esc(gate.titleZh)}</h3>
         <p class="v19-concise-desc" data-inspector-desc="gate" title="${esc(gate.hintZh || safeHint)}">${esc(safeHint)}</p>
-        <button type="button" class="crpg-brass-btn" ${closeAttrName}="close"><span>离开</span></button>
+        ${renderCrpgCloseMedallionBtnHtml(`${closeAttrName}="close"`, '关闭')}
       </div>
     </div>
   `;
@@ -10262,7 +10267,7 @@ export function renderRestaurantTableOrderingModal(stateOrContainer = {}, maybeO
           </div>
           <div class="v19-header-right">
             <span class="v19-purse-pill">${renderDomainVoxelIconHtml('item_gold_coin_pouch', 20)}<span class="tabular-nums">${esc(balanceView.displayBalanceZh)}</span></span>
-            <button type="button" class="crpg-brass-btn v10-xs-btn" data-v19-dining-action="close"><span>离席</span></button>
+            ${renderCrpgCloseMedallionBtnHtml('data-v19-dining-action="close"', '离席')}
           </div>
         </header>
 
@@ -10283,7 +10288,7 @@ export function renderRestaurantTableOrderingModal(stateOrContainer = {}, maybeO
             </div>
           </section>
 
-          <article class="v19-focus-card" data-dining-focus-id="${esc(focusedId)}">
+          <article class="v19-focus-card v19-detail-card" data-dining-focus-id="${esc(focusedId)}">
             <div class="v19-focus-top">
               ${renderDomainVoxelIconHtml(focused, 64)}
               <div class="v19-focus-title-col">
@@ -10808,7 +10813,7 @@ export function renderBlastFurnaceMetallurgyModal(stateOrContainer = {}, maybeOp
             </div>
           </section>
 
-          <article class="v19-focus-card" data-anvil-weapon-focus="${esc(focusedWpn.id)}">
+          <article class="v19-focus-card v19-detail-card" data-anvil-weapon-focus="${esc(focusedWpn.id)}">
             <div class="v19-focus-top">
               ${renderDomainVoxelIconHtml(focusedWpn, 64)}
               <div class="v19-focus-title-col">
@@ -10854,7 +10859,7 @@ export function renderBlastFurnaceMetallurgyModal(stateOrContainer = {}, maybeOp
           <section class="v19-zone-box" aria-label="船壳与马车五金修缮">
             <div class="v19-voxel-grid">${hwTilesHtml}</div>
           </section>
-          <article class="v19-focus-card" data-anvil-hardware-focus="${esc(hwTask.id)}">
+          <article class="v19-focus-card v19-detail-card" data-anvil-hardware-focus="${esc(hwTask.id)}">
             <div class="v19-focus-top">
               ${renderDomainVoxelIconHtml(hwTask.iconId, 64)}
               <div class="v19-focus-title-col">
@@ -10977,7 +10982,7 @@ export function renderBlastFurnaceMetallurgyModal(stateOrContainer = {}, maybeOp
             </div>
           </section>
 
-          <article class="v19-focus-card" data-furnace-focus-id="${esc(recipe.id)}">
+          <article class="v19-focus-card v19-detail-card" data-furnace-focus-id="${esc(recipe.id)}">
             <div class="v19-focus-top">
               ${renderDomainVoxelIconHtml(recipe.outputItemId || recipe.id, 64)}
               <div class="v19-focus-title-col">
@@ -11010,7 +11015,7 @@ export function renderBlastFurnaceMetallurgyModal(stateOrContainer = {}, maybeOp
             </div>
           </div>
           <div class="v19-header-right">
-            <button type="button" class="crpg-brass-btn v10-xs-btn" data-v19-furnace-action="close"><span>离开高炉</span></button>
+            ${renderCrpgCloseMedallionBtnHtml('data-v19-furnace-action="close"', '离开高炉')}
           </div>
         </header>
 
@@ -11330,7 +11335,7 @@ export function renderAlchemyAndDyeDistilleryModal(stateOrContainer = {}, maybeO
             </div>
           </div>
           <div class="v19-header-right">
-            <button type="button" class="crpg-brass-btn v10-xs-btn" data-v19-alchemy-action="close"><span>离开药台</span></button>
+            ${renderCrpgCloseMedallionBtnHtml('data-v19-alchemy-action="close"', '离开药台')}
           </div>
         </header>
 
@@ -11352,7 +11357,7 @@ export function renderAlchemyAndDyeDistilleryModal(stateOrContainer = {}, maybeO
             </div>
           </section>
 
-          <article class="v19-focus-card" data-alchemy-focus-id="${esc(recipe.id)}">
+          <article class="v19-focus-card v19-detail-card" data-alchemy-focus-id="${esc(recipe.id)}">
             <div class="v19-focus-top">
               ${renderDomainVoxelIconHtml(recipe.id, 64)}
               <div class="v19-focus-title-col">
@@ -11656,7 +11661,7 @@ export function renderRoyalAuctionHouseModal(stateOrContainer = {}, maybeOptions
           </div>
           <div class="v19-header-right">
             <span class="v19-purse-pill" data-auction-balance="true">${renderDomainVoxelIconHtml('item_gold_coin_pouch', 20)}<span class="tabular-nums">${esc(balanceView.displayBalanceZh)}</span></span>
-            <button type="button" class="crpg-brass-btn v10-xs-btn" data-v19-auction-action="close"><span>退场</span></button>
+            ${renderCrpgCloseMedallionBtnHtml('data-v19-auction-action="close"', '退场')}
           </div>
         </header>
 
@@ -11665,7 +11670,7 @@ export function renderRoyalAuctionHouseModal(stateOrContainer = {}, maybeOptions
         <div class="v19-auction-spotlight-wrap">
           <div class="v19-auction-lot-strip" aria-label="当期拍品席">${lotTilesHtml}</div>
 
-          <article class="v19-auction-card" data-auction-lot-id="${esc(activeLot.id)}">
+          <article class="v19-auction-card v19-detail-card" data-auction-lot-id="${esc(activeLot.id)}">
             <div class="v19-focus-top">
               ${renderDomainVoxelIconHtml(activeLot.iconId || activeLot.id, 64)}
               <div class="v19-focus-title-col">
@@ -11974,7 +11979,7 @@ export function renderOakCaskBrewingAndFarmCareModal(stateOrContainer = {}, mayb
           <section class="v19-zone-box" aria-label="酒窖陈酿谱系">
             <div class="v19-voxel-grid">${tilesHtml}</div>
           </section>
-          <article class="v19-focus-card" data-brew-focus-id="${esc(spec.id)}">
+          <article class="v19-focus-card v19-detail-card" data-brew-focus-id="${esc(spec.id)}">
             <div class="v19-focus-top">
               ${renderDomainVoxelIconHtml(spec.id, 64)}
               <div class="v19-focus-title-col">
@@ -12022,7 +12027,7 @@ export function renderOakCaskBrewingAndFarmCareModal(stateOrContainer = {}, mayb
           <section class="v19-zone-box" aria-label="农牧照料六项">
             <div class="v19-voxel-grid">${taskTilesHtml}</div>
           </section>
-          <article class="v19-focus-card" data-farm-focus-id="${esc(task.id)}">
+          <article class="v19-focus-card v19-detail-card" data-farm-focus-id="${esc(task.id)}">
             <div class="v19-focus-top">
               ${renderDomainVoxelIconHtml(task.iconId, 64)}
               <div class="v19-focus-title-col">
@@ -12063,7 +12068,7 @@ export function renderOakCaskBrewingAndFarmCareModal(stateOrContainer = {}, mayb
             </div>
           </div>
           <div class="v19-header-right">
-            <button type="button" class="crpg-brass-btn v10-xs-btn" data-v19-brewfarm-action="close"><span>离开</span></button>
+            ${renderCrpgCloseMedallionBtnHtml('data-v19-brewfarm-action="close"', '关闭')}
           </div>
         </header>
         <nav class="v19-top-tabs" aria-label="酒窖与田牧切换">

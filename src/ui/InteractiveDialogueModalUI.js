@@ -210,8 +210,8 @@ export const INTERACTIVE_DIALOGUE_MODAL_CSS = `
   overflow: hidden;
   user-select: none;
 }
-.v19-ots-dialogue-anchor[hidden] {
-  display: none !important;
+.v19-ots-dialogue-anchor.v19-ots-dialogue-anchor[hidden] {
+  display: none;
 }
 .v19-ots-top-row {
   display: flex;
@@ -310,8 +310,8 @@ export const INTERACTIVE_DIALOGUE_MODAL_CSS = `
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.v19-ots-unlock-toast-pill[hidden] {
-  display: none !important;
+.v19-ots-dialogue-anchor .v19-ots-unlock-toast-pill[hidden] {
+  display: none;
 }
 .v19-ots-next-prompt {
   flex: 0 0 auto;
@@ -337,8 +337,8 @@ export const INTERACTIVE_DIALOGUE_MODAL_CSS = `
   overflow-x: auto;
   overflow-y: hidden;
 }
-.v19-ots-inline-subdrawer[hidden] {
-  display: none !important;
+.v19-ots-dialogue-anchor .v19-ots-inline-subdrawer[hidden] {
+  display: none;
 }
 .v19-ots-subdrawer-label {
   font-size: 12px;
@@ -434,24 +434,34 @@ export const INTERACTIVE_DIALOGUE_MODAL_CSS = `
   cursor: not-allowed;
 }
 .v19-ots-leave-btn {
+  position: relative;
   flex: 0 0 auto;
-  height: 33px;
-  padding: 0 9px;
-  background: rgba(44, 24, 22, 0.94);
-  border: 1px solid #965246;
-  border-radius: 6px;
-  color: #f3d5ce;
-  font-size: 12px;
-  font-weight: 600;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  appearance: none;
+  -webkit-appearance: none;
+  background: radial-gradient(circle at 32% 26%, #563e23 0%, #2c1e13 56%, #160f09 100%);
+  border: 2px solid #b98f4d;
+  color: #e8c47a;
+  box-shadow:
+    inset 0 0 0 2px #140e09,
+    inset 0 1px 0 rgba(255, 232, 180, 0.42),
+    0 3px 10px rgba(0, 0, 0, 0.72);
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
   cursor: pointer;
-  white-space: nowrap;
+  transition: transform 130ms ease, border-color 140ms ease, color 140ms ease, background 140ms ease;
 }
 .v19-ots-leave-btn:hover {
-  border-color: #e28775;
-  background: rgba(68, 34, 30, 0.96);
+  background: radial-gradient(circle at 34% 28%, #9f2e2b 0%, #631817 65%, #370c0b 100%);
+  border-color: #f3ce82;
+  color: #fff6e2;
+  transform: translateY(-1px) scale(1.04);
 }
 @media (max-width: 1366px) {
   .v19-ots-dialogue-anchor {
@@ -473,9 +483,10 @@ export const INTERACTIVE_DIALOGUE_MODAL_CSS = `
     gap: 4px;
   }
   .v19-ots-leave-btn {
+    width: 32px;
     height: 32px;
-    padding: 0 8px;
-    font-size: 11.5px;
+    min-width: 32px;
+    min-height: 32px;
   }
 }
 `;
@@ -707,8 +718,7 @@ export function renderSixTopicChipsBar(topicChips = [], activeSubDrawer = '') {
     })
     .join('');
 
-  const closeIconHtml = renderVoxelPngImgTag('chrome_voxel_close', 20, 'v19-ots-close-icon');
-  const leaveBtnHtml = `<button type="button" class="v19-ots-leave-btn" data-dialogue-action="leave">${closeIconHtml}<span>告辞 (Esc)</span></button>`;
+  const leaveBtnHtml = `<button type="button" class="crpg-close-medallion v19-ots-leave-btn" data-dialogue-action="leave" aria-label="关闭" title="告辞"><svg class="crpg-close-cross" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg></button>`;
 
   return `${chipsMarkup}${leaveBtnHtml}`;
 }
@@ -1149,8 +1159,7 @@ export class InteractiveDialogueModalUI {
       {
         key: '__dialogue_leave__',
         isLeave: true,
-        labelZh: '告辞 (Esc)',
-        voxelIconId: 'chrome_voxel_close'
+        labelZh: '关闭'
       }
     ];
 
@@ -1162,13 +1171,28 @@ export class InteractiveDialogueModalUI {
         const btn = d.createElement('button');
         btn.setAttribute('type', 'button');
         if (item.isLeave) {
-          btn.className = 'v19-ots-leave-btn';
+          btn.className = 'crpg-close-medallion v19-ots-leave-btn';
           btn.setAttribute('data-dialogue-action', 'leave');
-          const icon = _createVoxelIconElement(d, 'chrome_voxel_close', 20, 'v19-ots-close-icon');
-          const span = d.createElement('span');
-          span.textContent = item.labelZh;
-          btn.appendChild(icon);
-          btn.appendChild(span);
+          btn.setAttribute('aria-label', '关闭');
+          btn.setAttribute('title', '告辞');
+          const svg = d.createElementNS
+            ? d.createElementNS('http://www.w3.org/2000/svg', 'svg')
+            : d.createElement('svg');
+          svg.setAttribute('class', 'crpg-close-cross');
+          svg.setAttribute('viewBox', '0 0 16 16');
+          svg.setAttribute('width', '16');
+          svg.setAttribute('height', '16');
+          svg.setAttribute('fill', 'none');
+          svg.setAttribute('aria-hidden', 'true');
+          const crossPath = d.createElementNS
+            ? d.createElementNS('http://www.w3.org/2000/svg', 'path')
+            : d.createElement('path');
+          crossPath.setAttribute('d', 'M4 4L12 12M12 4L4 12');
+          crossPath.setAttribute('stroke', 'currentColor');
+          crossPath.setAttribute('stroke-width', '2');
+          crossPath.setAttribute('stroke-linecap', 'round');
+          svg.appendChild(crossPath);
+          btn.appendChild(svg);
         } else {
           btn.className = 'v19-ots-topic-chip-btn';
           btn.setAttribute('data-chip-id', item.chipId);
@@ -1578,7 +1602,7 @@ export class InteractiveDialogueModalUI {
     const innerWidthPx = barWidthPx - padX - 4;
     const chipCount = Math.max(6, this._currentTopicChips.length || 6);
     const minSingleChipWidthPx = isCompact720p ? 96 : 104;
-    const leaveBtnWidthPx = isCompact720p ? 96 : 106;
+    const leaveBtnWidthPx = isCompact720p ? 32 : 34;
     const requiredChipsWidthPx = chipCount * minSingleChipWidthPx + leaveBtnWidthPx + chipCount * 6;
 
     return Object.freeze({

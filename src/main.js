@@ -4555,6 +4555,7 @@ class CinderCrownSteamApp {
     if (!this.estateVisitCoordinator) {
       this.estateVisitCoordinator = new EstateVisitCoordinator();
     }
+    this.hud?.updateRealmBadge?.(this.getActiveRealmPolicy());
 
     if (!this._wave8VisitorPermissions || typeof this._wave8VisitorPermissions !== 'object') {
       this._wave8VisitorPermissions = {
@@ -17841,6 +17842,13 @@ class CinderCrownSteamApp {
         ? `X ${Math.round(hero.position.x)}, Z ${Math.round(hero.position.z)} | 高程 ${hero.position.y.toFixed(1)}m${domFaction?.name ? ` | ${domFaction.name}` : ''}${rankBadge}`
         : '';
       this.hud.updateCompassYaw(yaw, coordStr);
+      if (typeof this.hud.updateRealmBadge === 'function') {
+        const nowMs = performance.now();
+        if (!this._lastRealmBadgeSyncMs || nowMs - this._lastRealmBadgeSyncMs >= 450) {
+          this._lastRealmBadgeSyncMs = nowMs;
+          this.hud.updateRealmBadge(this.getActiveRealmPolicy());
+        }
+      }
 
       const labels = this._collectVisibleWorldLabels(hero);
       this.hud.updateWorldProjections(this.renderer3d.camera, labels, window.innerWidth, window.innerHeight);

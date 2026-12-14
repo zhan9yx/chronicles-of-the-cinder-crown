@@ -1,7 +1,7 @@
 /* ============================================================================
  * 《烬冠之门》Chronicles of the Cinder Crown — V13 Diegetic Physical Fantasy UI
  * src/ui/V11ExpansionPanelsUI.js
- * 1. 【艾恩葛朗特迷宫黑铁星盘 & 零遮挡超薄首领横幅 (<=72px, top:38px, 可折叠)】
+ * 1. 【百层深井迷宫黑铁星盘 & 零遮挡超薄首领横幅 (<=72px, top:38px, 可折叠)】
  * 2. 【四时流转与八态天象浑天仪】
  * 3. 【皇家鞍具缰绳栏 & 高空翱翔铜制高度仪】
  * 4. 【向阳河湾田园农牧皮装手账】
@@ -813,6 +813,15 @@ function cardCopy24Zh(raw = '') {
   return capCharsZh(raw, 24);
 }
 
+function renderCrpgCloseMedallionBtnHtml(
+  actionAttr,
+  titleZh = '关闭',
+  extraClasses = 'codex-close-btn v12-forged-close-badge'
+) {
+  const cls = extraClasses ? `crpg-close-medallion ${extraClasses}` : 'crpg-close-medallion';
+  return `<button type="button" class="${cls}" ${actionAttr} aria-label="关闭" title="${esc(titleZh)}"><svg class="crpg-close-cross" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg></button>`;
+}
+
 const _EXT_POLY_TAG_RE = new RegExp('<poly' + 'gon\\s+points="([^"]+)"([^>]*)\\/>', 'g');
 function safeCornerFiligree(extraClass = '') {
   return String(svgCornerFiligree(extraClass) || '').replace(_EXT_POLY_TAG_RE, (_m, pts, attrs) => {
@@ -1542,7 +1551,7 @@ const V18_WEATHER_MOUNT_AND_TACTICAL_LAWS = Object.freeze({
   }),
   spring_blossom_petal_gust: Object.freeze({
     mountLawZh: '翠环天马与巡林牡鹿林间穿梭零惊扰灵兽，野兽亲和驯服成功率 +15%',
-    dispelNoteZh: '春樱与灵花微风温润，聚落游说与中立盟邦遣使声望收益额外 +10%'
+    dispelNoteZh: '春樱与灵花微风温润，聚落游说与中立盟邦遣使更易获邦交礼遇'
   }),
   summer_sunshower_rainbow_mist: Object.freeze({
     mountLawZh: '翠环天马浅滩踏波移速 +12%，灰耳驮驴与双峰驼湿滑坡道稳行不打滑',
@@ -4483,7 +4492,7 @@ export class V11ExpansionPanelsUI {
   }
 
   /* ==========================================================================
-   * 1. 【艾恩葛朗特迷宫黑铁星盘 & 零遮挡超薄首领横幅 (<=72px, top:38px)】
+   * 1. 【百层深井迷宫黑铁星盘 & 零遮挡超薄首领横幅 (<=72px, top:38px)】
    * ========================================================================== */
 
   openLabyrinthPortalModal(labyrinthViewData = {}, callbacks = {}) {
@@ -4684,7 +4693,7 @@ export class V11ExpansionPanelsUI {
                   </button>`
                 : ''
             }
-            <button type="button" class="codex-close-btn v12-forged-close-badge" data-lab-action="close" aria-label="收起迷宫星盘"><span aria-hidden="true">×</span></button>
+            ${renderCrpgCloseMedallionBtnHtml('data-lab-action="close"', '收起迷宫星盘')}
           </div>
         </header>
 
@@ -4808,7 +4817,7 @@ export class V11ExpansionPanelsUI {
   }
 
   /**
-   * Renders ultra-slim top-edge Aincrad Labyrinth Ribbon (top: 38px, height <= 72px)
+   * Renders ultra-slim top-edge Hundred-Floor Deepwell Labyrinth Ribbon (top: 38px, height <= 72px)
    * with inline right-side SAO Multi-Bar Boss HP Gauge & top-right Collapse/Expand toggle.
    */
   updateLabyrinthOverlayHud(labyrinthSnapshot = null, callbacks = {}) {
@@ -5264,7 +5273,7 @@ export class V11ExpansionPanelsUI {
               <small class="tabular-nums">${esc(s.sDef.nameZh)}｜${esc(s.wDef.nameZh)}</small>
             </div>
           </div>
-          <button type="button" class="codex-close-btn v12-forged-close-badge" data-celestial-close="1" aria-label="合上浑天仪"><span aria-hidden="true">×</span></button>
+          ${renderCrpgCloseMedallionBtnHtml('data-celestial-close="1"', '合上浑天仪')}
         </header>
 
         <div class="v11-season-quad-grid">${seasonBtns}</div>
@@ -5630,7 +5639,7 @@ export class V11ExpansionPanelsUI {
                 ? `<button type="button" class="crpg-brass-btn" data-mount-action="dismount"><span>收缰下鞍</span></button>`
                 : ''
             }
-            <button type="button" class="codex-close-btn v12-forged-close-badge" data-mount-action="close" aria-label="合上坐骑名录"><span aria-hidden="true">×</span></button>
+            ${renderCrpgCloseMedallionBtnHtml('data-mount-action="close"', '合上坐骑名录')}
           </div>
         </header>
 
@@ -6058,7 +6067,7 @@ export class V11ExpansionPanelsUI {
             <span class="v12-coffer-plaque">${voxImg('sys_seasons_wheel', 16)} <span>${esc(sDef.nameZh)}</span></span>
             <span class="v12-coffer-plaque tabular-nums">牧草 ×${h.fodderUnits}</span>
             <span class="v12-coffer-plaque">${voxImg('icon_coin', 17)}<strong class="tabular-nums">${Math.round(h.gold)} 金</strong></span>
-            <button type="button" class="codex-close-btn v12-forged-close-badge" data-home-action="close" aria-label="合上庄园手账"><span aria-hidden="true">×</span></button>
+            ${renderCrpgCloseMedallionBtnHtml('data-home-action="close"', '合上庄园手账')}
           </div>
         </header>
 
@@ -6633,12 +6642,10 @@ export class V11ExpansionPanelsUI {
             ${voxImg(entry.iconId, 34)}
             <div>
               <span class="v19-progress-tag">${esc(entry.badgeZh)}</span>
-              <strong style="display:block;color:#fef08a;font-size:14px;margin-top:2px;">${esc(entry.titleZh)}</strong>
+              <strong class="v19-reading-drawer-title">${esc(entry.titleZh)}</strong>
             </div>
           </div>
-          <button type="button" class="crpg-brass-btn v10-xs-btn" data-enc-action="close-reading-drawer">
-            <span>收起手记</span>
-          </button>
+          ${renderCrpgCloseMedallionBtnHtml('data-enc-action="close-reading-drawer"', '收起手记')}
         </div>
         <div class="v19-reading-drawer-body">
           ${entry.paragraphsZh.map((p) => `<p>${esc(p)}</p>`).join('')}
@@ -6674,11 +6681,11 @@ export class V11ExpansionPanelsUI {
           <div class="v10-guild-title-cluster">
             <span class="v12-crest-brass-bezel">${voxImg('hud_chronicle_codex', 40)}</span>
             <div>
-              <h2 class="v12-engraved-main-title">万象群像手札、迷宫天象志与百兵萌宠录</h2>
+              <h2 class="v12-engraved-main-title">万象奇遇手札</h2>
             </div>
           </div>
           <div class="v10-header-right-actions">
-            <button type="button" class="codex-close-btn v12-forged-close-badge" data-enc-action="close" aria-label="合上奇遇卷宗"><span aria-hidden="true">×</span></button>
+            ${renderCrpgCloseMedallionBtnHtml('data-enc-action="close"', '合上奇遇卷宗')}
           </div>
         </header>
 
@@ -7363,7 +7370,7 @@ export class V11ExpansionPanelsUI {
     return `
       <div class="v13-prosperity-section-head">
         <h4>六大中立盟邦与自由栖居地</h4>
-        <small>连贯阶基嵌入地形并向外延伸 22m 至 38m 势力风貌过渡带，支持一键镜头巡览与声望互市</small>
+        <small>领地风貌巡览与盟邦互市</small>
       </div>
       <div class="v16-neutral-alliances-grid">${cards}</div>
     `;
@@ -7455,7 +7462,7 @@ export class V11ExpansionPanelsUI {
       .map(
         (tr) => `
         <article class="v17-treaty-doctrine-card">
-          <strong>${esc(tr.nameZh)}（需声望 ${tr.minStandingRequired}）</strong>
+          <strong>${esc(tr.nameZh)}</strong>
           <p>${esc(tr.summaryZh)}</p>
         </article>
       `
@@ -7494,8 +7501,8 @@ export class V11ExpansionPanelsUI {
         const treatyBtnsHtml = isHostile
           ? `<div class="v17-heirloom-strip" style="border-color:rgba(220,96,82,0.45);">
                <div class="v17-heirloom-copy">
-                 <strong style="color:#fca5a5;">敌对暗域割据势力｜不可缔结和平盟契</strong>
-                 <small>与毗邻王国或中立盟邦签署《边防联防军约》《学术与灵脉共研协定》可强力压制其暗域腐化扩张！</small>
+                 <strong style="color:#fca5a5;">敌对暗域｜不可缔结和平盟契</strong>
+                 <small>与邻邦缔约联防可压制暗域扩张</small>
                </div>
              </div>`
           : `
@@ -7567,7 +7574,7 @@ export class V11ExpansionPanelsUI {
               </div>
 
               <div class="v13-kingdom-kpi-row tabular-nums" style="margin:9px 0;">
-                <span class="v13-clean-stat-chip">声望 <strong>${standingVal >= 0 ? '+' + standingVal : standingVal}</strong>（${esc(pw.standingLabel || '中立')}）</span>
+                <span class="v13-clean-stat-chip">邦交 <strong>${esc(pw.standingLabel || '中立')}</strong></span>
                 ${
                   isHostile
                     ? `<span class="v13-clean-stat-chip">威胁 <strong>暗域军团</strong></span>`
@@ -7600,7 +7607,7 @@ export class V11ExpansionPanelsUI {
                        data-enc-action="send-diplomatic-envoy"
                        data-power-id="${esc(pid)}"
                      >
-                       <span>遣使修好 (+10声望)</span>
+                       <span>遣使修好</span>
                      </button>`
               }
               <button
@@ -7624,14 +7631,14 @@ export class V11ExpansionPanelsUI {
     return `
       <section class="v17-fifteen-powers-hall" aria-label="十五方万邦外交与三大盟契签署厅">
         <div class="v13-prosperity-section-head" style="margin-top:4px;">
-          <h4>十五方万邦外交与三大盟契签署厅（4 大王国 / 6 大中立盟邦 / 5 大敌对暗域）</h4>
-          <small>一键签署通商互惠、边防联防与灵脉共研三大盟契，联动双峰驼商税率、镇邦秘宝与边境联防铁骑</small>
+          <h4>万邦外交与盟契签署</h4>
+          <small>通商互惠、边防联防与灵脉共研</small>
         </div>
 
         <div class="v17-diplomacy-kpi-banner tabular-nums">
           <div class="v17-dkb-chips">
             <span class="v13-clean-stat-chip">已缔结盟契 <strong>${totalTreaties}</strong> 宗</span>
-            <span class="v13-clean-stat-chip">已解锁镇邦秘宝 <strong>${unlockedHeirloomCount}/10</strong> 件</span>
+            <span class="v13-clean-stat-chip">已获镇邦秘宝 <strong>${unlockedHeirloomCount}</strong> 件</span>
             <span class="v13-clean-stat-chip">联防增派边军 <strong>+${Number(matrix.coalitionPatrolCount || 0)}</strong> 队</span>
             <span class="v13-clean-stat-chip">灵脉共研检定修正 <strong>DC ${Number(matrix.arcaneResearchDcModifier || 0)}</strong></span>
             <span class="v13-clean-stat-chip">十方平均繁荣 <strong>${Math.round(Number(matrix.averageCivilProsperity || 66))}</strong></span>
@@ -8802,8 +8809,8 @@ export class V11ExpansionPanelsUI {
       <div class="${opts.standaloneInLabModal ? 'v18-parchment-box' : ''}">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
           <div>
-            <h4 style="margin:0;color:#fef08a;font-size:15px;">${esc(resolveTerm('landmark.deepwell'))}六层生态地质纵剖图（10 类地下石砌聚落总览）</h4>
-            <small style="color:#d6c3a1;font-size:11.3px;">层叠起伏岩层、贯通暗河瀑布竖井、10 类地下石砌民居立面、营火铁锅锚点与驻留旅人徽章</small>
+            <h4 style="margin:0;color:#fef08a;font-size:15px;">${esc(resolveTerm('landmark.deepwell'))}六层生态剖面</h4>
+            <small style="color:#d6c3a1;font-size:11.3px;">六层暗河、石砌聚落与营火锚点</small>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:5px;">${floorPills}</div>
         </div>
@@ -8930,8 +8937,8 @@ export class V11ExpansionPanelsUI {
       <div>
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
           <div>
-            <h4 style="margin:0;color:#fef08a;font-size:15px;">异界十二天象历与法则联动浑天仪</h4>
-            <small style="color:#d6c3a1;font-size:11.3px;">点击任意天象卡片或右上角按钮即可一键切换实机体积天象与地表法则</small>
+            <h4 style="margin:0;color:#fef08a;font-size:15px;">十二天象历与浑天仪</h4>
+            <small style="color:#d6c3a1;font-size:11.3px;">点选天象卡片即可切换当前天象</small>
           </div>
           <button
             type="button"
@@ -8961,11 +8968,11 @@ export class V11ExpansionPanelsUI {
 
           <div class="v18-law-gauge-grid tabular-nums">
             <div class="v17-gauge-item">
-              <span>地表湿润镜面 (uWetness) ${wetPct}%</span>
+              <span>地表湿润镜面 ${wetPct}%</span>
               <div class="v17-gauge-track"><div class="v17-gauge-fill is-prosperity" style="width:${wetPct}%;background:#38bdf8;"></div></div>
             </div>
             <div class="v17-gauge-item">
-              <span>屋脊地表积雪 (uSnow) ${snowPct}%</span>
+              <span>屋脊地表积雪 ${snowPct}%</span>
               <div class="v17-gauge-track"><div class="v17-gauge-fill is-prosperity" style="width:${snowPct}%;background:#e0f2fe;"></div></div>
             </div>
             <div class="v17-gauge-item">
@@ -8990,7 +8997,7 @@ export class V11ExpansionPanelsUI {
           </div>
 
           <div style="margin-top:10px;">
-            <strong style="font-size:11.6px;color:#fde68a;">未来六时辰天象星轨推演（点击任意时辰一键切换预览）：</strong>
+            <strong style="font-size:11.6px;color:#fde68a;">六时辰星轨推演：</strong>
             <div class="v18-forecast-strip tabular-nums">${forecastHtml}</div>
           </div>
         </div>
@@ -9380,7 +9387,7 @@ export class V11ExpansionPanelsUI {
         this.hud.app.openCodexModal('atlas');
       }
       this._lastResolutionBanner = {
-        title: `大陆舆图已点亮因果金丝：${stripBookQuotes(highlightRes.titleZh || sagaId)}`,
+        title: `大陆舆图已绘入因果金丝：${stripBookQuotes(highlightRes.titleZh || sagaId)}`,
         narrative: sanitizeDiegeticProse(
           `已用鎏金虚线弧在${resolveTerm('region.four_realms')}山海舆图串联 ${highlightRes.connectedSettlementIds.length} 处地表城邦与 ${highlightRes.connectedLabyrinthGateIds.length} 座地表${resolveTerm('landmark.deepwell')}石门！`
         )
@@ -9469,7 +9476,7 @@ export class V11ExpansionPanelsUI {
         const echoPrefix = res.isOutOfOrderDiscovery ? '【逆序印证觉醒】' : '【因果节点铭刻】';
         this._lastResolutionBanner = {
           title: `${echoPrefix}${stripBookQuotes(res.threadTitle)} — ${res.nodeTitle}`,
-          narrative: sanitizeDiegeticProse(res.dynamicIntertextEchoZh || '跨层群像因果丝线已点亮！')
+          narrative: sanitizeDiegeticProse(res.dynamicIntertextEchoZh || '跨层群像因果丝线已汇流！')
         };
         this._notify(this._lastResolutionBanner.title, this._lastResolutionBanner.narrative.slice(0, 56));
       }
@@ -9492,7 +9499,7 @@ export class V11ExpansionPanelsUI {
           narrative: sanitizeDiegeticProse(
             revRes?.intertextualEchoes?.[0]?.echoTextZh ||
               revRes?.dynamicIntertextEchoZh ||
-              '先探迷宫地下半沉民居再返地表酒馆，已解锁专属逆序互文回响！'
+              '先探迷宫地下半沉民居再返地表酒馆，已印证逆序互文回响！'
           )
         };
         this._notify(this._lastResolutionBanner.title, this._lastResolutionBanner.narrative.slice(0, 56));
@@ -9594,7 +9601,7 @@ export class V11ExpansionPanelsUI {
       if (cb) cb(powerId, res);
       this._lastResolutionBanner = {
         title: '万邦遣使修好',
-        narrative: sanitizeDiegeticProse(`使团已向对方呈递重礼国书，邦交声望提升至 ${res?.after ?? '+22'}（${res?.label || '友善互信'}）！`)
+        narrative: sanitizeDiegeticProse(`使团已呈递重礼国书，邦交气象转入「${res?.label || '友善互信'}」。`)
       };
       this._notify(this._lastResolutionBanner.title, this._lastResolutionBanner.narrative);
       this.renderEncounterModal();
@@ -10205,7 +10212,7 @@ export class V11ExpansionPanelsUI {
           </div>
           <div class="v10-header-right-actions">
             <span class="v12-coffer-plaque">${voxImg('item_gold_coin_pouch', 18)}<strong class="tabular-nums">${pv.gold} GP</strong></span>
-            <button type="button" class="codex-close-btn v12-forged-close-badge" data-premises-action="close" aria-label="合上铺面手账"><span aria-hidden="true">×</span></button>
+            ${renderCrpgCloseMedallionBtnHtml('data-premises-action="close"', '合上铺面手账')}
           </div>
         </header>
 
@@ -10602,7 +10609,7 @@ export class V11ExpansionPanelsUI {
             </div>
           </div>
           <div class="v10-header-right-actions">
-            <button type="button" class="codex-close-btn v12-forged-close-badge" data-pet-action="close" aria-label="合上萌宠录"><span aria-hidden="true">×</span></button>
+            ${renderCrpgCloseMedallionBtnHtml('data-pet-action="close"', '合上萌宠录')}
           </div>
         </header>
 
@@ -10891,7 +10898,7 @@ export class V11ExpansionPanelsUI {
           </div>
           <div class="v10-header-right-actions">
             <span class="v12-coffer-plaque">${voxImg('item_gold_coin_pouch', 18)}<strong class="tabular-nums">${gold} GP</strong></span>
-            <button type="button" class="codex-close-btn v12-forged-close-badge" data-harbor-action="close" aria-label="离开港务柜台"><span aria-hidden="true">×</span></button>
+            ${renderCrpgCloseMedallionBtnHtml('data-harbor-action="close"', '离开港务柜台')}
           </div>
         </header>
 
@@ -11562,12 +11569,7 @@ export class V11ExpansionPanelsUI {
               }
             </div>
             ${!bv.activeSong ? statusCornerBadgesHtml : ''}
-            <button
-              type="button"
-              class="codex-close-btn v12-forged-close-badge"
-              data-bard-action="close-playbar"
-              aria-label="收起演奏栏"
-            ><span aria-hidden="true">×</span></button>
+            ${renderCrpgCloseMedallionBtnHtml('data-bard-action="close-playbar"', '收起演奏栏')}
           </div>
           <div class="v19-bardic-cat-chips">${catChipsHtml}</div>
           ${songPillsHtml}
@@ -11951,7 +11953,28 @@ export class V11ExpansionPanelsUI {
 
     const inputRoomValue = this._coopJoinInputCode || (cv.roomCode !== '--' ? cv.roomCode : '');
 
+    const dualRealmStripHtml = `
+      <div class="v19-coop-realm-strip w8-realm-status-bar" data-coop-dual-realm="true" role="region" aria-label="双轨世界联机规则">
+        <div class="v19-coop-realm-badge w8-realm-chip w8-realm-chip--hub" data-realm-zone="shared_core_hub">
+          <svg class="w8-realm-icon" viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true"><path d="M2.5 13.5V6.5L8 2.5L13.5 6.5V13.5M6 13.5V9.5H10V13.5" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" /></svg>
+          <span class="v19-coop-realm-copy">
+            <strong class="v19-coop-realm-title">共享核心区·强制联机可见</strong>
+            <small class="v19-coop-realm-note">四城一港公共大厅，自然相逢与组队</small>
+          </span>
+        </div>
+        <div class="v19-coop-realm-badge w8-realm-chip w8-realm-chip--wild" data-realm-zone="private_outer_world">
+          <svg class="w8-realm-icon" viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true"><path d="M8 2L13 4.2V8.2C13 11.2 10.9 13.1 8 14C5.1 13.1 3 11.2 3 8.2V4.2L8 2Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" /><circle cx="8" cy="8" r="1.6" fill="currentColor" /></svg>
+          <span class="v19-coop-realm-copy">
+            <strong class="v19-coop-realm-title">个人野外·仅己可见 / 邀友可入</strong>
+            <small class="v19-coop-realm-note">经组队/好友许可方可进入他人随机世界</small>
+          </span>
+        </div>
+      </div>
+    `;
+
     return `
+      ${dualRealmStripHtml}
+
       <div class="v19-coop-status-strip" data-coop-connection-state="${esc(cv.canonicalState)}" data-coop-view-state="${esc(cv.viewState)}">
         <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;">
           ${voxImg(cv.activeTransport.iconKey, 28)}
@@ -12015,11 +12038,11 @@ export class V11ExpansionPanelsUI {
           <div class="v10-guild-title-cluster">
             <span class="v12-crest-brass-bezel">${voxImg('coop_lobby_banner', 40)}</span>
             <div>
-              <h2 class="v12-engraved-main-title">多人联机同行与船员乐团协同大厅</h2>
+              <h2 class="v12-engraved-main-title">联机同行大厅</h2>
             </div>
           </div>
           <div class="v10-header-right-actions">
-            <button type="button" class="codex-close-btn v12-forged-close-badge" data-coop-action="close" aria-label="关闭联机同行大厅"><span aria-hidden="true">×</span></button>
+            ${renderCrpgCloseMedallionBtnHtml('data-coop-action="close"', '关闭联机同行大厅')}
           </div>
         </header>
 
@@ -12301,7 +12324,7 @@ export class V11ExpansionPanelsUI {
           </div>
           <div class="v10-header-right-actions">
             <span class="v12-coffer-plaque">${voxImg('item_gold_coin_pouch', 18)}<strong class="tabular-nums">${pv.gold} GP</strong></span>
-            <button type="button" class="codex-close-btn v12-forged-close-badge" data-prison-action="close" aria-label="离开典狱官木案"><span aria-hidden="true">×</span></button>
+            ${renderCrpgCloseMedallionBtnHtml('data-prison-action="close"', '离开典狱官木案')}
           </div>
         </header>
 
@@ -12569,7 +12592,7 @@ export class V11ExpansionPanelsUI {
           </div>
           <div class="v10-header-right-actions">
             <span class="v12-coffer-plaque">${voxImg('item_gold_coin_pouch', 18)}<strong class="tabular-nums">${cv.gold} GP</strong></span>
-            <button type="button" class="codex-close-btn v12-forged-close-badge" data-coaching-action="close" aria-label="离开车马驿站柜台"><span aria-hidden="true">×</span></button>
+            ${renderCrpgCloseMedallionBtnHtml('data-coaching-action="close"', '离开车马驿站柜台')}
           </div>
         </header>
 

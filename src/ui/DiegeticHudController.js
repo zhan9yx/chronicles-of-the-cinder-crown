@@ -1789,24 +1789,17 @@ function injectV13WeaponSmithyStyles() {
     .codex-sigil-strip.v13-decluttered-strip {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       padding: 4px 6px;
-      background: linear-gradient(180deg, rgba(24, 17, 12, 0.92) 0%, rgba(14, 10, 7, 0.96) 100%);
-      border: 1px solid rgba(197, 155, 87, 0.48);
-      border-radius: 5px;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.52);
     }
     .codex-sigil-strip.v13-decluttered-strip .codex-sigil-btn.v13-primary-nav-pill {
-      width: auto !important;
+      width: auto;
       min-width: 0;
-      height: 32px !important;
-      padding: 0 9px !important;
-      display: inline-flex !important;
-      align-items: center !important;
-      gap: 6px !important;
-      border-radius: 4px !important;
-      background: rgba(38, 27, 18, 0.88);
-      border: 1px solid rgba(146, 108, 56, 0.55);
+      height: 30px;
+      padding: 0 9px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
       color: #efe0c4;
       font-size: 12px;
       font-weight: 700;
@@ -1814,9 +1807,7 @@ function injectV13WeaponSmithyStyles() {
       white-space: nowrap;
       position: relative;
       cursor: pointer;
-      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
-    .codex-sigil-strip.v13-decluttered-strip .codex-sigil-btn.v13-primary-nav-pill:hover,
     .codex-sigil-strip.v13-decluttered-strip .codex-sigil-btn.v13-primary-nav-pill.is-drawer-open {
       background: linear-gradient(180deg, #552513 0%, #31140a 100%);
       border-color: #e4a94d;
@@ -1991,10 +1982,6 @@ function injectV13WeaponSmithyStyles() {
       gap: 10px !important;
       padding: 6px 12px !important;
       bottom: calc(8px + var(--safe-bottom)) !important;
-      border-radius: 6px;
-      box-shadow:
-        inset 0 1px 0 rgba(255, 238, 194, 0.28),
-        0 10px 26px rgba(0, 0, 0, 0.76) !important;
     }
     .bg3-action-deck.is-explore-compact .filigree-deck,
     .bg3-action-deck.is-explore-compact .filigree-portrait,
@@ -4842,20 +4829,15 @@ function injectV17TacticalEcologyAndPatrolStyles() {
       background: linear-gradient(90deg, #2563eb 0%, #60a5fa 100%);
     }
     .v17-regional-ecology-strip.v19-eco-toast {
-      width: auto !important;
-      max-width: 206px !important;
-      padding: 5px 10px !important;
+      width: auto;
+      max-width: 206px;
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      border-radius: 999px;
       transition: opacity 220ms ease, padding 220ms ease, background-color 220ms ease;
     }
     .v17-regional-ecology-strip.v19-eco-toast.is-folded {
-      padding: 3px 9px !important;
-      opacity: 0.78;
-      background: rgba(14, 18, 26, 0.84) !important;
-      border-left-width: 2px;
+      opacity: 0.92;
     }
     .v17-regional-ecology-strip.v19-eco-toast.is-folded:hover {
       opacity: 1;
@@ -5986,6 +5968,15 @@ const CANONICAL_SAVE_SLOT_DEFS = [
   { slotId: 'autosave', slotLabel: '旅途自动纪事槽', writable: false }
 ];
 
+const REALM_CREST_LANTERN_SVG =
+  '<svg class="crpg-realm-crest-svg" viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true"><path d="M6 2.5H10M8 1.5V2.5M5 4.5H11L12 11.5H4L5 4.5Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" /><path d="M8 6.5V9.5M5.5 13.5H10.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>';
+
+const REALM_CREST_PINE_GATE_SVG =
+  '<svg class="crpg-realm-crest-svg" viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true"><path d="M2.5 13.5V6.5C2.5 4 5 2.5 8 2.5C11 2.5 13.5 4 13.5 6.5V13.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /><path d="M8 5.2L5.6 9.5H10.4L8 5.2ZM8 9.5V13.5" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" /></svg>';
+
+const LOCATION_PLAQUE_PIN_SVG =
+  '<svg class="crpg-location-pin-svg" viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><path d="M8 1.5L11.5 6.2C11.5 9.2 8 14.5 8 14.5C8 14.5 4.5 9.2 4.5 6.2L8 1.5Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" /><circle cx="8" cy="6.4" r="1.6" fill="currentColor" /></svg>';
+
 /**
  * Builds or attaches the complete diegetic CRPG DOM hierarchy inside `rootEl`.
  */
@@ -6109,6 +6100,16 @@ export function buildGameDomShell(rootEl = document.body) {
         </div>
       </div>
 
+      <div
+        class="crpg-hud-realm-crest is-realm-hub is-hidden"
+        data-hook="hudRealmCrest"
+        data-realm-scope="shared_hub_public"
+        role="status"
+        aria-live="polite"
+        title="共享核心区·联机可见"
+        aria-label="共享核心区·联机可见"
+      ><span class="crpg-realm-crest-icon" data-hook="hudRealmCrestIcon">${REALM_CREST_LANTERN_SVG}</span><span class="crpg-realm-crest-label" data-hook="hudRealmCrestLabel">共享核心</span></div>
+
       <div class="v13-journey-drawer is-hidden" data-hook="journeyDrawer" role="menu" aria-label="旅途收纳面板">
         <div class="v15-journey-transport-box" data-hook="journeyTransportMicroBar"></div>
         <div class="v15-quick-tour-drawer-box" data-hook="journeyQuickTourBar"></div>
@@ -6119,7 +6120,7 @@ export function buildGameDomShell(rootEl = document.body) {
       </div>
     </aside>
 
-    <!-- 3B. In-Game Brass Settings & Distant Horizons Graphics Center ([Esc]) -->
+    <!-- 3B. In-Game Brass Settings & Distant Horizons Graphics Center -->
     <aside class="bg3-settings-popover v14-walnut-settings-drawer brass-etched-frame brass-diamond-corners is-hidden" data-hook="settingsPopover" role="dialog" aria-label="远景视距与物理光影设置中心"></aside>
 
     <!-- 3C. Floating 3D Adventurers Guild Hall Architectural Viewing Prompt Bar -->
@@ -6149,7 +6150,7 @@ export function buildGameDomShell(rootEl = document.body) {
 
     <!-- 5B. Collapsible BG3 Bottom-Right Tactical Dice & Chronicle Drawer -->
     <aside class="bg3-combat-ticker is-collapsed" data-hook="combatTicker" aria-label="战术骰录与纪事抽屉">
-      <button type="button" class="ticker-collapsed-sigil v13-whisper-bar" data-ticker-cmd="expand" title="展开战术骰录 [L]" aria-label="展开战术骰录 [L]">${renderGlyphSvg('dice.d20', { size: 16, className: 'v19-ticker-glyph-icon' })}<span class="v13-whisper-kicker">骰录</span><span class="v13-whisper-line is-hidden" data-hook="tickerWhisperText"></span><span class="ticker-sigil-hotkey tabular-nums" aria-hidden="true">[L]</span><span class="ticker-unread-pip is-hidden" data-hook="tickerUnreadPip"></span></button>
+      <button type="button" class="ticker-collapsed-sigil v13-whisper-bar" data-ticker-cmd="expand" title="展开战术骰录 [L]" aria-label="展开战术骰录 [L]">${renderGlyphSvg('dice.d20', { size: 16, className: 'v19-ticker-glyph-icon' })}<span class="v13-whisper-kicker">骰录</span><span class="v13-whisper-line is-hidden" data-hook="tickerWhisperText"></span><span class="ticker-unread-pip is-hidden" data-hook="tickerUnreadPip"></span></button>
       <div class="ticker-drawer-panel brass-etched-frame is-hidden" data-hook="tickerPanel">
         <header class="ticker-drawer-header">
           <div class="ticker-header-title">
@@ -6157,8 +6158,7 @@ export function buildGameDomShell(rootEl = document.body) {
             <span>战术骰录</span>
             <span class="ticker-count-tag tabular-nums" data-hook="tickerCount">0</span>
           </div>
-          <button type="button" class="ticker-collapse-btn" data-ticker-cmd="collapse" title="收起为卷轴微印 [L]" aria-label="收起战术骰录 [L]">
-            <span class="ticker-hotkey-bracket tabular-nums">[L]</span>
+          <button type="button" class="ticker-collapse-btn" data-ticker-cmd="collapse" title="收起战术骰录 [L]" aria-label="收起战术骰录 [L]">
             ${renderPolychromeUiIcon('icon_chevron_down', 16)}
           </button>
         </header>
@@ -6422,6 +6422,13 @@ export class DiegeticHudController {
     this._ecologyAutoFoldTimer = null;
     this._placeToastTimer = null;
     this._lastEcologyRegionKey = '';
+    this._lastRealmCrestRenderKey = '';
+    this.state.realmPolicyState = Object.freeze({
+      realmScope: 'shared_hub_public',
+      labelZh: '共享核心',
+      tooltipZh: '共享核心区·联机可见',
+      mandatoryOnlineVisibility: true
+    });
     this._proximityPayloadById = new Map();
     this.weaponWorkshop = new WeaponSmithingWorkshop();
     this.wardrobeSystem = opts.wardrobeSystem || new WardrobeFashionAndDyeSystem3D();
@@ -6506,6 +6513,12 @@ export class DiegeticHudController {
     this._renderJourneyQuickTourBar();
     this.renderPartyStatusStrip();
     this.updateRegionalEcologyBriefing({ folded: true });
+    this.updateRealmBadge(
+      opts.initialRealmPolicy || {
+        realmScope: 'shared_hub_public',
+        mandatoryOnlineVisibility: true
+      }
+    );
     this._bindGlobalEvents();
     this._bindAntiqueTelemetryEnhancer();
     this.renderTitleAndCreator(opts.titleConfig || {});
@@ -7696,7 +7709,7 @@ export class DiegeticHudController {
           >
             <span class="party-portrait-art">
               ${renderOilPortraitImgHtml(member, 'party-bust-img', member.name)}
-              <span class="v19-party-lv-tag tabular-nums">L${lv}</span>
+              <span class="v19-party-lv-tag crpg-party-lv-shield tabular-nums">L${lv}</span>
             </span>
             <span class="party-hp-track">
               <span class="party-hp-fill" style="width:${pct.toFixed(1)}%"></span>
@@ -7726,6 +7739,72 @@ export class DiegeticHudController {
         this._autoRefreshRegionalEcologyFromHudState({ regionNameZh: regionPart });
       }
     }
+  }
+
+  /**
+   * Updates the compact Dual-Realm Compass Crest (`data-hook="hudRealmCrest"`)
+   * without DOM churn when realm scope has not changed.
+   * Accepts `{ realmScope, badgeLabelZh, mandatoryOnlineVisibility }` from `RealmVisibilityPolicy`.
+   */
+  updateRealmBadge(realmPolicy = null) {
+    const policy = realmPolicy && typeof realmPolicy === 'object' ? realmPolicy : {};
+    const rawScope = String(policy.realmScope || '').trim().toLowerCase();
+    const isSharedHub =
+      rawScope === 'shared_hub_public' ||
+      (rawScope !== 'private_outer_world' && policy.mandatoryOnlineVisibility === true);
+    const resolvedScope = isSharedHub ? 'shared_hub_public' : 'private_outer_world';
+    const isOfflineHub =
+      isSharedHub &&
+      (policy.networkOnline === false || policy.offlineFallbackMode === 'local_solo_degraded');
+
+    const labelZh = isSharedHub ? '共享核心' : '个人异境';
+    const tooltipZh = isSharedHub
+      ? isOfflineHub
+        ? '共享核心区·离线单人'
+        : '共享核心区·联机可见'
+      : '个人野外·默认仅己可见，邀友可入';
+    const renderKey = `${resolvedScope}|${labelZh}|${tooltipZh}`;
+
+    const snapshot = Object.freeze({
+      realmScope: resolvedScope,
+      labelZh,
+      tooltipZh,
+      mandatoryOnlineVisibility: isSharedHub
+    });
+    this.state.realmPolicyState = snapshot;
+
+    const crestEl = this.els?.hudRealmCrest;
+    if (!crestEl) {
+      return { ...snapshot, updated: false };
+    }
+
+    if (
+      this._lastRealmCrestRenderKey === renderKey &&
+      crestEl.getAttribute?.('data-realm-scope') === resolvedScope
+    ) {
+      return { ...snapshot, updated: false };
+    }
+
+    crestEl.classList?.toggle?.('is-realm-hub', isSharedHub);
+    crestEl.classList?.toggle?.('is-realm-wild', !isSharedHub);
+    crestEl.setAttribute?.('data-realm-scope', resolvedScope);
+    crestEl.setAttribute?.('title', tooltipZh);
+    crestEl.setAttribute?.('aria-label', tooltipZh);
+
+    const iconEl = this.els?.hudRealmCrestIcon || crestEl.querySelector?.('[data-hook="hudRealmCrestIcon"]');
+    const labelEl = this.els?.hudRealmCrestLabel || crestEl.querySelector?.('[data-hook="hudRealmCrestLabel"]');
+    const iconSvg = isSharedHub ? REALM_CREST_LANTERN_SVG : REALM_CREST_PINE_GATE_SVG;
+
+    if (iconEl && labelEl) {
+      iconEl.innerHTML = iconSvg;
+      labelEl.textContent = labelZh;
+    } else {
+      crestEl.innerHTML = `<span class="crpg-realm-crest-icon" data-hook="hudRealmCrestIcon">${iconSvg}</span><span class="crpg-realm-crest-label" data-hook="hudRealmCrestLabel">${labelZh}</span>`;
+    }
+
+    this._lastRealmCrestRenderKey = renderKey;
+    this.hudModeController?.syncModalVisibility?.(this.els);
+    return { ...snapshot, updated: true };
   }
 
   /* ==========================================================================
@@ -9274,10 +9353,10 @@ export class DiegeticHudController {
     const microPct = Math.round(gfx.microTextureStrength * 100);
 
     const chunkPresets = [
-      { chunks: 16, label: '16 区块 (256m)' },
-      { chunks: 32, label: '32 区块 (512m)' },
-      { chunks: 48, label: '48 区块 (768m 推荐)' },
-      { chunks: 64, label: '64 区块 (1024m 极远)' }
+      { chunks: 16, label: '16区块', tip: '16 区块 (256m)' },
+      { chunks: 32, label: '32区块', tip: '32 区块 (512m)' },
+      { chunks: 48, label: '48区块', tip: '48 区块 (768m 推荐)' },
+      { chunks: 64, label: '64区块', tip: '64 区块 (1024m 极远)' }
     ];
     const lodTiers = [
       { id: 'medium', label: '均衡阶梯' },
@@ -9285,13 +9364,13 @@ export class DiegeticHudController {
       { id: 'ultra', label: '极致全貌' }
     ];
     const lightingModes = [
-      { id: 'soft', label: '清朗柔光' },
-      { id: 'natural_high', label: '自然物理高反差' },
-      { id: 'cinematic', label: '电影明暗对照' }
+      { id: 'soft', label: '清朗柔光', tip: '清朗柔光' },
+      { id: 'natural_high', label: '自然反差', tip: '自然物理高反差' },
+      { id: 'cinematic', label: '电影明暗', tip: '电影明暗对照' }
     ];
 
     const audioText = this.state.audioEnabled ? '音律开' : '已静音';
-    const qualityText = this.state.highQuality ? '全局辉光开' : '疾速光栅';
+    const qualityText = this.state.highQuality ? '全局辉光' : '疾速光栅';
     const telemetryText = this.state.telemetryEnabled ? '遥测开' : '遥测关';
     const curDiffId = String(this.state.difficultyMode || 'balanced').toLowerCase();
     const diffList = [
@@ -9338,6 +9417,8 @@ export class DiegeticHudController {
                 class="v14-capsule-btn tabular-nums ${chunks === p.chunks ? 'is-active' : ''}"
                 data-settings-cmd="set_dh_chunks:${p.chunks}"
                 data-dh-chunks-pill="${p.chunks}"
+                title="${escapeHtml(p.tip)}"
+                aria-label="${escapeHtml(p.tip)}"
               >
                 <span>${escapeHtml(p.label)}</span>
               </button>
@@ -9401,6 +9482,8 @@ export class DiegeticHudController {
                 type="button"
                 class="v14-capsule-btn ${gfx.lightingContrastMode === m.id ? 'is-active' : ''}"
                 data-settings-cmd="set_lighting_contrast:${m.id}"
+                title="${escapeHtml(m.tip)}"
+                aria-label="${escapeHtml(m.tip)}"
               >
                 <span>${escapeHtml(m.label)}</span>
               </button>
@@ -9448,8 +9531,8 @@ export class DiegeticHudController {
               .join('')}
           </div>
           <div class="v14-pill-grid-3">
-            <button type="button" class="v14-capsule-btn ${this.state.telemetryEnabled ? 'is-active' : ''}" data-settings-cmd="toggle_telemetry">
-              <span>[F3] ${escapeHtml(telemetryText)}</span>
+            <button type="button" class="v14-capsule-btn ${this.state.telemetryEnabled ? 'is-active' : ''}" data-settings-cmd="toggle_telemetry" title="切换性能遥测显示 [F3]" aria-label="性能遥测 [F3]">
+              <span>${escapeHtml(telemetryText)}</span>
             </button>
             <button type="button" class="v14-capsule-btn ${this.state.audioEnabled ? 'is-active' : ''}" data-settings-cmd="toggle_audio">
               <span>${escapeHtml(audioText)}</span>
@@ -9977,12 +10060,14 @@ export class DiegeticHudController {
     if (codexData) this.state.codexData = codexData;
     Object.assign(this.callbacks, callbacks);
     this.els.codexModal.classList.remove('is-hidden');
+    this.hudModeController?.syncModalVisibility?.(this.els);
     this.renderCodex(this.state.codexTab, this.state.codexData, callbacks);
   }
 
   closeCodex() {
     this.state.codexOpen = false;
     this.els.codexModal.classList.add('is-hidden');
+    this.hudModeController?.syncModalVisibility?.(this.els);
     if (this._weaponPreviewStage) {
       this._weaponPreviewStage.pause();
     }
@@ -10029,6 +10114,7 @@ export class DiegeticHudController {
     if (this.els.wave8RosterCodexModal) {
       this.els.wave8RosterCodexModal.classList.remove('is-hidden');
     }
+    this.hudModeController?.syncModalVisibility?.(this.els);
     this.renderWave8RosterAndCodexModal(resolvedTab);
     return resolvedTab;
   }
@@ -10038,6 +10124,7 @@ export class DiegeticHudController {
     if (this.els.wave8RosterCodexModal) {
       this.els.wave8RosterCodexModal.classList.add('is-hidden');
     }
+    this.hudModeController?.syncModalVisibility?.(this.els);
   }
 
   toggleWave8RosterAndCodexModal(tabId = 'roster', viewData = null, callbacks = {}) {
@@ -10924,10 +11011,12 @@ export class DiegeticHudController {
                 type="button"
                 class="crpg-brass-btn btn-crimson v13-forge-action-btn tabular-nums"
                 data-forge-equip-weapon="${escapeHtml(activeBp.id)}"
+                title="${isActiveEquipped ? '重铸并刷新披挂' : '开炉铸造并装备'}"
+                aria-label="${isActiveEquipped ? '重铸并刷新披挂' : '开炉铸造并装备'}"
                 ${quote.canForge ? '' : 'disabled'}
               >
                 ${renderPolychromeUiIcon('icon_anvil', 17)}
-                <span>${isActiveEquipped ? '重铸并刷新披挂' : '开炉铸造并装备'}</span>
+                <span>${isActiveEquipped ? '重铸披挂' : '铸造装备'}</span>
               </button>
             </div>
           </div>
@@ -11147,9 +11236,10 @@ export class DiegeticHudController {
             type="button"
             class="v13-inv-subtab-btn ${activeSubTab === 'bag' ? 'is-active' : ''}"
             data-inventory-subtab="bag"
+            aria-label="随身行囊"
           >
             ${renderVoxelIconImgHtml('hud_backpack_knapsack', 18)}
-            <span>随身行囊 (${items.length})</span>
+            <span>行囊 (${items.length})</span>
           </button>
           <button
             type="button"
@@ -11165,9 +11255,10 @@ export class DiegeticHudController {
                   type="button"
                   class="v13-inv-subtab-btn ${activeSubTab === 'workshop' ? 'is-active' : ''}"
                   data-inventory-subtab="workshop"
+                  aria-label="实体铁砧锻造"
                 >
                   ${renderVoxelIconImgHtml('furn_blacksmith_iron_anvil', 18)}
-                  <span>实体铁砧锻造</span>
+                  <span>铁砧锻造</span>
                 </button>`
               : ''
           }
@@ -12124,6 +12215,7 @@ export class DiegeticHudController {
     `;
 
     modal.classList.remove('is-hidden');
+    this.hudModeController?.syncModalVisibility?.(this.els);
   }
 
   closeEpilogueTapestry() {
@@ -12132,6 +12224,7 @@ export class DiegeticHudController {
     if (this.els.epilogueModal) {
       this.els.epilogueModal.classList.add('is-hidden');
     }
+    this.hudModeController?.syncModalVisibility?.(this.els);
     const cb = this.state.epilogueOnClose;
     this.state.epilogueOnClose = null;
     if (typeof cb === 'function') cb();
@@ -12403,7 +12496,8 @@ export class DiegeticHudController {
     btn.setAttribute('data-action', 'inspect-guild-hall');
     btn.setAttribute('data-guild-inspect-hall', '1');
     btn.setAttribute('title', '收起悬赏榜面板，实地欣赏眼前 3D 冒险者公会大楼正门拱廊与透景大厅');
-    btn.innerHTML = `${renderPolychromeUiIcon('icon_map', 15)}<span>实地观赏公会建筑</span>`;
+    btn.setAttribute('aria-label', '实地观赏公会建筑');
+    btn.innerHTML = `${renderPolychromeUiIcon('icon_map', 15)}<span>观赏建筑</span>`;
 
     const closeBtn = actionsHost.querySelector('[data-guild-action="close"], .codex-close-btn');
     if (closeBtn && closeBtn.parentNode === actionsHost) {
@@ -12445,10 +12539,10 @@ export class DiegeticHudController {
           )
           .join('')}
       </div>
-      <button type="button" class="v14-guild-bar-cta" data-action="reopen-guild-board">
-        <span>悬赏榜与晋升柜台 [G]</span>
+      <button type="button" class="v14-guild-bar-cta" data-action="reopen-guild-board" title="打开悬赏榜与晋升柜台 [G]" aria-label="悬赏榜与晋升柜台 [G]">
+        <span>悬赏柜台</span>
       </button>
-      <button type="button" class="v14-capsule-btn" data-action="close-guild-inspect" title="结束观赏并返回探索视角">
+      <button type="button" class="v14-capsule-btn" data-action="close-guild-inspect" title="结束观赏并返回探索视角" aria-label="返回探索">
         <span>返回探索</span>
       </button>
     `;
@@ -12520,11 +12614,13 @@ export class DiegeticHudController {
     }
     this.v10Panels.openGuildBoardModal(guildViewData, callbacks);
     this._ensureGuildModalInspectButton();
+    this.hudModeController?.syncModalVisibility?.(this.els);
     return this;
   }
 
   closeGuildBoardModal() {
     this.v10Panels.closeGuildBoardModal();
+    this.hudModeController?.syncModalVisibility?.(this.els);
     return this;
   }
 
@@ -12577,12 +12673,14 @@ export class DiegeticHudController {
       this.renderPartyStatusStrip();
     }
     this.v10Panels.openCookingModal(cookingViewData, callbacks);
+    this.hudModeController?.syncModalVisibility?.(this.els);
     return this;
   }
 
   closeCookingModal() {
     this.v10Panels.closeCookingModal();
     this.v10Panels?.closeV19FacilityModal?.();
+    this.hudModeController?.syncModalVisibility?.(this.els);
     return this;
   }
 
@@ -12605,11 +12703,13 @@ export class DiegeticHudController {
     this.closeCodex();
     this.state.lastTradeViewData = tradeViewData;
     this.v10Panels.openRegionalTradeModal(tradeViewData, callbacks);
+    this.hudModeController?.syncModalVisibility?.(this.els);
     return this;
   }
 
   closeRegionalTradeModal() {
     this.v10Panels.closeRegionalTradeModal();
+    this.hudModeController?.syncModalVisibility?.(this.els);
     return this;
   }
 
@@ -12680,11 +12780,13 @@ export class DiegeticHudController {
     this.closeCodex();
     this.state.lastLabyrinthViewData = labyrinthViewData;
     this.v11Panels.openLabyrinthPortalModal(labyrinthViewData, callbacks);
+    this.hudModeController?.syncModalVisibility?.(this.els);
     return this;
   }
 
   closeLabyrinthPortalModal() {
     this.v11Panels.closeLabyrinthPortalModal();
+    this.hudModeController?.syncModalVisibility?.(this.els);
     return this;
   }
 
@@ -12831,11 +12933,13 @@ export class DiegeticHudController {
     this.closeCodex();
     this.state.lastMountViewData = mountViewData;
     this.v11Panels.openMountStableModal(mountViewData, callbacks);
+    this.hudModeController?.syncModalVisibility?.(this.els);
     return this;
   }
 
   closeMountStableModal() {
     this.v11Panels.closeMountStableModal();
+    this.hudModeController?.syncModalVisibility?.(this.els);
     return this;
   }
 
@@ -12909,11 +13013,13 @@ export class DiegeticHudController {
     this.closeCodex();
     this.state.lastHomesteadViewData = homesteadViewData;
     this.v11Panels.openHomesteadModal(homesteadViewData, callbacks);
+    this.hudModeController?.syncModalVisibility?.(this.els);
     return this;
   }
 
   closeHomesteadModal() {
     this.v11Panels.closeHomesteadModal();
+    this.hudModeController?.syncModalVisibility?.(this.els);
     return this;
   }
 
@@ -12936,11 +13042,13 @@ export class DiegeticHudController {
     this.closeCodex();
     this.state.lastEncounterViewData = encounterViewData;
     this.v11Panels.openEncounterModal(encounterViewData, callbacks);
+    this.hudModeController?.syncModalVisibility?.(this.els);
     return this;
   }
 
   closeEncounterModal() {
     this.v11Panels.closeEncounterModal();
+    this.hudModeController?.syncModalVisibility?.(this.els);
     return this;
   }
 
@@ -13038,7 +13146,7 @@ export class DiegeticHudController {
     return `
       <div class="v15-jt-head">
         <span>十二坐骑调遣与随行驮兽</span>
-        <button type="button" class="v15-jt-stable-link" data-v11-trigger="mount">十二坐骑马厩 [B]</button>
+        <button type="button" class="v15-jt-stable-link" data-v11-trigger="mount" title="打开十二坐骑马厩 [B]" aria-label="十二坐骑马厩 [B]">马厩总览</button>
       </div>
       <div class="v15-jt-mounts-row" role="group" aria-label="一键召唤交通坐骑">
         ${mountBtnsHtml}
@@ -13049,20 +13157,22 @@ export class DiegeticHudController {
           class="v15-donkey-toggle-btn ${donkeyActive ? 'is-active' : ''}"
           data-toggle-pack-beast="pack_donkey"
           aria-pressed="${donkeyActive ? 'true' : 'false'}"
+          aria-label="灰耳驮驴随行"
           title="切换灰耳驮驴随行伴走：队伍负重 +90kg，山地陡坡与泥泞野径免减速，跨城特产利润 +18%"
         >
-          <span>${donkeyActive ? '灰耳驮驴随行中' : '灰耳驮驴随行'}</span>
-          <span class="v15-donkey-perk-note tabular-nums">+90kg / 陡坡稳行</span>
+          <span>${donkeyActive ? '驮驴随行' : '灰耳驮驴'}</span>
+          <span class="v15-donkey-perk-note tabular-nums">+90kg 稳行</span>
         </button>
         <button
           type="button"
           class="v15-donkey-toggle-btn ${camelActive ? 'is-active' : ''}"
           data-toggle-pack-beast="bactrian_pack_camel"
           aria-pressed="${camelActive ? 'true' : 'false'}"
+          aria-label="荒原双峰驼随行"
           title="切换荒原双峰行商驮驼随行伴走：队伍负重 +105kg，断层高原荒漠零减速，跨城跑商利润 +24%"
         >
-          <span>${camelActive ? '荒原双峰驼随行中' : '荒原双峰驼随行'}</span>
-          <span class="v15-donkey-perk-note tabular-nums">+105kg / 荒原耐旱</span>
+          <span>${camelActive ? '双峰驼随行' : '荒原双峰驼'}</span>
+          <span class="v15-donkey-perk-note tabular-nums">+105kg 耐旱</span>
         </button>
       </div>
       ${
@@ -14603,19 +14713,16 @@ export class DiegeticHudController {
     if (!bar || !merged) return;
     const folded = Boolean(this.state.regionalEcologyFolded);
     const shortRegion = cleanText(merged.regionNameZh || '碎石水车峡谷').slice(0, 6);
-    bar.classList.add('v19-eco-toast');
+    bar.classList.add('v19-eco-toast', 'crpg-location-ribbon-plaque');
     bar.classList.toggle('is-folded', folded);
     bar.setAttribute(
       'title',
       `${merged.regionNameZh} (${merged.timePhaseZh} | ${merged.weatherNameZh})：${merged.ecologyLineZh} | ${merged.weatherBuffZh}`
     );
     if (folded) {
-      bar.innerHTML = `
-        ${renderVoxelIconImgHtml('tool_brass_compass', 14, 'v19-eco-voxel-icon')}
-        <span class="v19-eco-region-short">${escapeHtml(shortRegion)}</span>
-      `;
+      bar.innerHTML = `<span class="crpg-location-pin-wrap">${LOCATION_PLAQUE_PIN_SVG}</span><span class="v19-eco-region-short">${escapeHtml(shortRegion)}</span>`;
     } else {
-      bar.innerHTML = `${renderVoxelIconImgHtml('tool_brass_compass', 16, 'v19-eco-voxel-icon')}<span class="v19-eco-toast-line">初抵 ${escapeHtml(shortRegion)}</span>`;
+      bar.innerHTML = `<span class="crpg-location-pin-wrap">${LOCATION_PLAQUE_PIN_SVG}</span><span class="v19-eco-toast-line">初抵 ${escapeHtml(shortRegion)}</span>`;
     }
   }
 
@@ -16166,6 +16273,7 @@ export class DiegeticHudController {
       this.els.boutiqueAndDyeModal.classList.add('is-hidden');
       this.els.boutiqueAndDyeModal.innerHTML = '';
     }
+    this.hudModeController?.syncModalVisibility?.(this.els);
     return this;
   }
 
@@ -16280,12 +16388,13 @@ export class DiegeticHudController {
               <strong>${escapeHtml(venueContext.venueNameZh || defaultTitleMap[venueMode])}</strong>
             </div>
             ${modeTabsHtml}
-            <button type="button" class="v19-wiz-close-btn" data-v19-boutique-close="1" aria-label="离开工坊">${renderPolychromeUiIcon('icon_close', 18)}</button>
+            <button type="button" class="crpg-close-medallion v19-wiz-close-btn" data-v19-boutique-close="1" title="离开工坊" aria-label="离开工坊"><svg class="crpg-close-cross" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg></button>
           </header>
           <div class="v19-boutique-modal-body">${html}</div>
         </div>
       `;
       this.els.boutiqueAndDyeModal.classList.remove('is-hidden');
+      this.hudModeController?.syncModalVisibility?.(this.els);
       this._bindPhysicalBoutiqueAndDyeEvents(this.els.boutiqueAndDyeModal);
     }
 
@@ -16630,10 +16739,12 @@ export class DiegeticHudController {
               type="button"
               class="crpg-brass-btn btn-crimson"
               data-loom-craft="${escapeHtml(selectedRecipe.garmentId)}"
+              title="${canCraftAll ? '纺车亲手裁制' : '农矿布料不足'}"
+              aria-label="${canCraftAll ? '纺车亲手裁制' : '农矿布料不足'}"
               ${canCraftAll ? '' : 'disabled'}
             >
               ${renderVoxelIconImgHtml('arm_archmage_robe', 18)}
-              <span>${canCraftAll ? '纺车亲手裁制' : '农矿布料不足'}</span>
+              <span>${canCraftAll ? '裁制衣饰' : '布料不足'}</span>
             </button>
             ${this.state.lastWardrobeToastZh ? `<div class="v19-wfocus-toast">${escapeHtml(this._clampFashionFocusText25(this.state.lastWardrobeToastZh))}</div>` : ''}
           </aside>
@@ -16731,9 +16842,9 @@ export class DiegeticHudController {
               </div>
             </div>
             <p class="v19-wfocus-note" data-wardrobe-card-desc="1">${escapeHtml(cardNote25)}</p>
-            <button type="button" class="crpg-brass-btn btn-crimson" data-boutique-buy="${escapeHtml(selectedBp.id)}">
+            <button type="button" class="crpg-brass-btn btn-crimson" data-boutique-buy="${escapeHtml(selectedBp.id)}" title="当面购入 (${priceGp} GP)" aria-label="当面购入 (${priceGp} GP)">
               ${renderVoxelIconImgHtml('item_gold_coin_pouch', 18)}
-              <span>当面购入 (${priceGp} GP)</span>
+              <span>购入 (${priceGp} GP)</span>
             </button>
             ${this.state.lastWardrobeToastZh ? `<div class="v19-wfocus-toast">${escapeHtml(this._clampFashionFocusText25(this.state.lastWardrobeToastZh))}</div>` : ''}
           </aside>
@@ -16873,9 +16984,11 @@ export class DiegeticHudController {
                 type="button"
                 class="crpg-brass-btn btn-crimson"
                 data-dyevat-apply="${escapeHtml(targetGarment.uid)}"
+                title="浸缸双色固染"
+                aria-label="浸缸双色固染"
               >
                 ${renderVoxelIconImgHtml('tool_alchemy_mortar_pestle', 18)}
-                <span>浸缸双色固染</span>
+                <span>双色固染</span>
               </button>
               ${this.state.lastWardrobeToastZh ? `<div class="v19-wfocus-toast">${escapeHtml(this._clampFashionFocusText25(this.state.lastWardrobeToastZh))}</div>` : ''}
             `

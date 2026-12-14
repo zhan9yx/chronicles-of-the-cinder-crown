@@ -62,6 +62,7 @@ const ALL_MANAGED_HUD_HOOKS = Object.freeze([
   'labyrinthStratumBanner',
   'labyrinthOverlayHud',
   'cornerCompass',
+  'hudRealmCrest',
   'initRibbon',
   'targetPlaque',
   'proximityContextBar',
@@ -72,6 +73,22 @@ const ALL_MANAGED_HUD_HOOKS = Object.freeze([
   'regionalEcologyBriefingBar',
   'maritimeNavigationHud',
   'bardicPerformanceHud',
+]);
+
+const MODAL_OVERLAY_HUD_HOOKS = Object.freeze([
+  'codexModal',
+  'epilogueModal',
+  'wave8RosterCodexModal',
+  'guildBoardModal',
+  'cookingModal',
+  'regionalTradeModal',
+  'labyrinthPortalModal',
+  'mountStableModal',
+  'homesteadModal',
+  'encounterModal',
+  'characterCreationWizardModal',
+  'boutiqueAndDyeModal',
+  'v19FacilityModal',
 ]);
 
 export const HUD_MODE_VISIBILITY_RULES = Object.freeze({
@@ -102,6 +119,7 @@ export const HUD_MODE_VISIBILITY_RULES = Object.freeze({
       'partyStatusStrip',
       'seasonWeatherCapsule',
       'cornerCompass',
+      'hudRealmCrest',
       'actionDeck',
       'combatTicker',
     ]),
@@ -121,6 +139,7 @@ export const HUD_MODE_VISIBILITY_RULES = Object.freeze({
       'initRibbon',
       'partyRail',
       'cornerCompass',
+      'hudRealmCrest',
       'actionDeck',
       'combatTicker',
     ]),
@@ -215,6 +234,7 @@ export class HudModeController {
     this._hud = options.hud || null;
     this._currentMode = normalizeHudMode(options.initialMode || 'title', 'title');
     this._previousMode = null;
+    this._modalOverlayOpen = false;
     this._listeners = new Set();
   }
 
@@ -267,6 +287,51 @@ export class HudModeController {
     }
 
     return resolved;
+  }
+
+  isAnyModalOverlayOpen(els = this._hud?.els || null, options = {}) {
+    if (typeof options.modalOpen === 'boolean') return options.modalOpen;
+    if (this._modalOverlayOpen) return true;
+    if (this._hud?.state) {
+      if (
+        this._hud.state.codexOpen ||
+        this._hud.state.wave8ModalOpen ||
+        this._hud.state.epilogueOpen ||
+        this._hud.state.boutiqueModalOpen ||
+        this._hud.state.ccWizardOpen
+      ) {
+        return true;
+      }
+    }
+    if (els && typeof els === 'object') {
+      for (const hookId of MODAL_OVERLAY_HUD_HOOKS) {
+        const el = els[hookId];
+        if (el?.classList && !el.classList.contains('is-hidden')) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  setModalOverlayOpen(isOpen, options = {}) {
+    this._modalOverlayOpen = Boolean(isOpen);
+    const els = options.els || this._hud?.els || null;
+    if (els) {
+      this.syncModalVisibility(els, { ...options, modalOpen: this._modalOverlayOpen });
+    }
+    return this._modalOverlayOpen;
+  }
+
+  syncModalVisibility(els = this._hud?.els || null, options = {}) {
+    if (!els || typeof els !== 'object') return false;
+    const modalOpen = this.isAnyModalOverlayOpen(els, options);
+    const allowRealmCrest =
+      !modalOpen && (this._currentMode === 'exploration' || this._currentMode === 'combat');
+    if (els.hudRealmCrest?.classList) {
+      els.hudRealmCrest.classList.toggle('is-hidden', !allowRealmCrest);
+    }
+    return modalOpen;
   }
 
   applyToDom(els, options = {}) {
@@ -332,6 +397,9 @@ export class HudModeController {
         this._currentMode === 'bardic';
       minimapEl.classList.toggle('is-hidden', hideMinimap);
     }
+
+    // Ensure Dual-Realm Crest hides cleanly in TITLE / DIALOGUE / MODAL / non-explore-combat states
+    this.syncModalVisibility(els, options);
   }
 }
 

@@ -12709,6 +12709,518 @@ body.v19-hud-slim #crpg-ui-layer .codex-sigil-strip.v13-decluttered-strip .codex
 }
 
 /* ============================================================================
+ * L10-3: LIVE GAMEPLAY HUD TACTILE IDENTITY UPGRADE & DUAL-REALM COMPASS CREST
+ * Hand-crafted oiled walnut, hammered bronze double-line filigree, corner brass
+ * rivets, velvet crimson HP gauge, recessed iron slots, octagonal leather pills,
+ * sculpted ribbon location plaque, and compact Dual-Realm Crest.
+ * Strictly opaque surfaces: zero GPU haze, zero forced-priority overrides,
+ * z-index strictly inside 0..800, zero HUD occlusion expansion.
+ * ============================================================================ */
+
+/* 1. Bottom Action Deck: Chamfered Oiled-Walnut Chassis, Hammered-Bronze Bezel & Corner Rivets */
+#crpg-ui-layer .bg3-action-deck,
+#crpg-ui-layer .bg3-action-deck.brass-etched-frame {
+  position: absolute;
+  background: transparent;
+  border-color: transparent;
+  overflow: visible;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.78);
+}
+
+#crpg-ui-layer .bg3-action-deck::before,
+#crpg-ui-layer .bg3-action-deck.brass-diamond-corners::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  transform: none;
+  z-index: 0;
+  pointer-events: none;
+  clip-path: polygon(
+    10px 0,
+    calc(100% - 10px) 0,
+    100% 10px,
+    100% calc(100% - 10px),
+    calc(100% - 10px) 100%,
+    10px 100%,
+    0 calc(100% - 10px),
+    0 10px
+  );
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(226, 184, 108, 0.14) 0%, transparent 56%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 224, 168, 0.018) 0px,
+      rgba(255, 224, 168, 0.018) 2px,
+      transparent 2px,
+      transparent 10px
+    ),
+    repeating-linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 0.16) 0px,
+      rgba(0, 0, 0, 0.16) 1px,
+      transparent 1px,
+      transparent 5px
+    ),
+    linear-gradient(180deg, #271c13 0%, #19120c 46%, #100b08 100%);
+  border: 2px solid #ba904c;
+  box-shadow:
+    inset 0 0 0 2px #100b08,
+    inset 0 0 0 3px rgba(232, 196, 122, 0.44),
+    inset 0 1px 0 rgba(255, 238, 194, 0.34);
+}
+
+#crpg-ui-layer .bg3-action-deck::after,
+#crpg-ui-layer .bg3-action-deck.brass-diamond-corners::after {
+  content: "";
+  position: absolute;
+  inset: 5px 8px;
+  width: auto;
+  height: auto;
+  border: none;
+  transform: none;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 3px 3px, #f2d28a 0%, #9b7338 52%, #24180d 78%, transparent 82%),
+    radial-gradient(circle at calc(100% - 3px) 3px, #f2d28a 0%, #9b7338 52%, #24180d 78%, transparent 82%),
+    radial-gradient(circle at 3px calc(100% - 3px), #f2d28a 0%, #9b7338 52%, #24180d 78%, transparent 82%),
+    radial-gradient(circle at calc(100% - 3px) calc(100% - 3px), #f2d28a 0%, #9b7338 52%, #24180d 78%, transparent 82%);
+}
+
+#crpg-ui-layer .bg3-action-deck > .deck-left-wing,
+#crpg-ui-layer .bg3-action-deck > .deck-center-grid,
+#crpg-ui-layer .bg3-action-deck > .deck-right-wing {
+  position: relative;
+  z-index: 2;
+}
+
+#crpg-ui-layer .bg3-action-deck .deck-left-wing {
+  border-right: 1px solid rgba(196, 152, 82, 0.38);
+}
+
+#crpg-ui-layer .bg3-action-deck .deck-right-wing {
+  border-left: 1px solid rgba(196, 152, 82, 0.38);
+}
+
+/* Velvet-Framed Crimson HP Gauge with Brass Graduation Tick Marks */
+#crpg-ui-layer .bg3-action-deck .deck-hp-bar-wrap {
+  background: linear-gradient(180deg, #1b0508 0%, #2b090e 52%, #130406 100%);
+  border: 1.5px solid #c69952;
+  box-shadow:
+    inset 0 0 0 1px #140507,
+    inset 0 2px 5px rgba(0, 0, 0, 0.92),
+    0 1px 0 rgba(250, 224, 166, 0.24);
+}
+
+#crpg-ui-layer .bg3-action-deck .deck-hp-bar-fill {
+  background: linear-gradient(
+    180deg,
+    #eb4f57 0%,
+    #ba2129 42%,
+    #7f1016 80%,
+    #4d080c 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 218, 214, 0.56),
+    inset 0 -1px 0 rgba(48, 5, 7, 0.85);
+}
+
+#crpg-ui-layer .bg3-action-deck .deck-hp-ticks {
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0px,
+    transparent 19px,
+    rgba(18, 6, 6, 0.56) 19px,
+    rgba(236, 198, 122, 0.38) 20px
+  );
+}
+
+/* Recessed Antique-Iron Skill Slots with Warm Gilded Hover Rim */
+#crpg-ui-layer .bg3-action-deck .deck-center-grid {
+  background: linear-gradient(180deg, #0c0a09 0%, #151210 100%);
+  border: 1px solid rgba(185, 143, 77, 0.52);
+  box-shadow:
+    inset 0 3px 8px rgba(0, 0, 0, 0.94),
+    inset 0 0 0 1px rgba(242, 212, 148, 0.14),
+    0 1px 0 rgba(247, 224, 170, 0.16);
+}
+
+#crpg-ui-layer .bg3-action-deck .bg3-slot {
+  background: radial-gradient(circle at 50% 34%, #251e18 0%, #141110 74%, #0b0909 100%);
+  border: 1.5px solid #755f41;
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.9),
+    inset 0 0 0 1px rgba(212, 170, 98, 0.24),
+    0 1px 0 rgba(246, 218, 158, 0.14);
+}
+
+#crpg-ui-layer .bg3-action-deck .bg3-slot:hover:not(.is-empty):not(:disabled) {
+  border-color: #f3cd7a;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 238, 190, 0.58),
+    inset 0 2px 6px rgba(72, 46, 14, 0.36),
+    0 0 0 1px rgba(243, 205, 122, 0.42);
+  transform: translateY(-1px);
+}
+
+/* Compact Icon-First Action Deck Controls */
+#crpg-ui-layer .bg3-action-deck .v13-spellbook-toggle-btn,
+#crpg-ui-layer .bg3-action-deck .v13-standby-turn-badge,
+#crpg-ui-layer .bg3-action-deck .v15-deck-transport-btn {
+  height: 34px;
+  padding: 0 8px;
+  gap: 4px;
+  background: linear-gradient(180deg, #322417 0%, #1d140e 58%, #140e09 100%);
+  border: 1px solid #a98146;
+  border-top-color: #e4be74;
+  clip-path: polygon(
+    4px 0,
+    calc(100% - 4px) 0,
+    100% 4px,
+    100% calc(100% - 4px),
+    calc(100% - 4px) 100%,
+    4px 100%,
+    0 calc(100% - 4px),
+    0 4px
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 188, 0.3),
+    inset 0 -1px 0 rgba(10, 7, 5, 0.9);
+  color: #f5e2bc;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: transform 120ms ease, border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+#crpg-ui-layer .bg3-action-deck .v13-spellbook-toggle-btn {
+  min-width: 34px;
+  padding: 0 6px;
+}
+
+#crpg-ui-layer .bg3-action-deck .v13-spellbook-toggle-btn:hover,
+#crpg-ui-layer .bg3-action-deck .v13-standby-turn-badge:hover,
+#crpg-ui-layer .bg3-action-deck .v15-deck-transport-btn:hover {
+  background: linear-gradient(180deg, #52381d 0%, #301f0f 100%);
+  border-color: #f4d082;
+  color: #fff6e0;
+  transform: translateY(-1px);
+}
+
+/* 2. Top-Left Party Portrait Frames: Chamfered Bronze, Corner Studs & Opaque Gilded Leader Ring */
+#crpg-ui-layer .bg3-party-rail .party-medallion {
+  position: relative;
+  background: linear-gradient(180deg, #2b2016 0%, #17110c 60%, #0f0b08 100%);
+  border: 1.5px solid #a47e43;
+  box-shadow:
+    inset 0 0 0 1px rgba(244, 212, 148, 0.28),
+    inset 0 0 0 2px #120d09,
+    0 6px 16px rgba(0, 0, 0, 0.82);
+  overflow: visible;
+}
+
+#crpg-ui-layer .bg3-party-rail .party-medallion::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  z-index: 4;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 2.5px 2.5px, #f1cf86 0%, #9b7338 56%, #24180d 82%, transparent 86%),
+    radial-gradient(circle at calc(100% - 2.5px) 2.5px, #f1cf86 0%, #9b7338 56%, #24180d 82%, transparent 86%),
+    radial-gradient(circle at 2.5px calc(100% - 2.5px), #f1cf86 0%, #9b7338 56%, #24180d 82%, transparent 86%),
+    radial-gradient(circle at calc(100% - 2.5px) calc(100% - 2.5px), #f1cf86 0%, #9b7338 56%, #24180d 82%, transparent 86%);
+}
+
+#crpg-ui-layer .bg3-party-rail .party-medallion.is-selected {
+  border-color: #f5d182;
+  outline: 2px solid #d9a84e;
+  outline-offset: 2px;
+  box-shadow:
+    inset 0 0 0 1px #fff1c6,
+    inset 0 0 0 2.5px #22170c,
+    0 0 0 4px #16100a,
+    0 6px 16px rgba(0, 0, 0, 0.88);
+}
+
+#crpg-ui-layer .bg3-party-rail .crpg-party-lv-shield,
+#crpg-ui-layer .bg3-party-rail .v19-party-lv-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 5px 3px;
+  background: linear-gradient(180deg, #4b351a 0%, #24180c 100%);
+  border: 1px solid #ddb060;
+  clip-path: polygon(0 0, 100% 0, 100% 72%, 50% 100%, 0 72%);
+  color: #fff1cc;
+  font-family: var(--cc-font-mono, Georgia, serif);
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  flex-shrink: 0;
+  z-index: 5;
+}
+
+/* 3. Top-Right Portable Strip: Octagonal Dark-Leather Medallions with Brass Filigree Top Edge */
+#crpg-ui-layer .bg3-corner-compass .codex-sigil-strip.v19-portable-four-nav {
+  padding: 4px 6px;
+  gap: 5px;
+  background: linear-gradient(180deg, #251b13 0%, #150f0b 100%);
+  border: 1px solid #aa8246;
+  border-top-color: #dfba70;
+  clip-path: polygon(
+    7px 0,
+    calc(100% - 7px) 0,
+    100% 7px,
+    100% calc(100% - 7px),
+    calc(100% - 7px) 100%,
+    7px 100%,
+    0 calc(100% - 7px),
+    0 7px
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(252, 226, 168, 0.34),
+    inset 0 0 0 2px rgba(14, 10, 7, 0.8),
+    0 6px 18px rgba(0, 0, 0, 0.78);
+}
+
+#crpg-ui-layer .bg3-corner-compass .codex-sigil-strip.v19-portable-four-nav .codex-sigil-btn.v13-primary-nav-pill {
+  height: 30px;
+  padding: 0 9px;
+  gap: 5px;
+  background: linear-gradient(180deg, #322417 0%, #1c140d 58%, #130d09 100%);
+  border: 1px solid #9f7940;
+  border-top-color: #e8c376;
+  clip-path: polygon(
+    5px 0,
+    calc(100% - 5px) 0,
+    100% 5px,
+    100% calc(100% - 5px),
+    calc(100% - 5px) 100%,
+    5px 100%,
+    0 calc(100% - 5px),
+    0 5px
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 238, 190, 0.34),
+    inset 0 -1px 0 rgba(10, 7, 5, 0.9);
+  color: #efe1c4;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: transform 130ms ease, border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+#crpg-ui-layer .bg3-corner-compass .codex-sigil-strip.v19-portable-four-nav .codex-sigil-btn.v13-primary-nav-pill .v19-nav-glyph-icon {
+  color: #e2bd74;
+  transition: color 140ms ease;
+}
+
+#crpg-ui-layer .bg3-corner-compass .codex-sigil-strip.v19-portable-four-nav .codex-sigil-btn.v13-primary-nav-pill:hover {
+  background: linear-gradient(180deg, #52381d 0%, #311f0f 100%);
+  border-color: #f5d285;
+  color: #fff6e0;
+  transform: translateY(-1px);
+}
+
+#crpg-ui-layer .bg3-corner-compass .codex-sigil-strip.v19-portable-four-nav .codex-sigil-btn.v13-primary-nav-pill:hover .v19-nav-glyph-icon {
+  color: #ffeaad;
+}
+
+/* 4. Bottom-Left Location Banner: Sculpted Bronze-Trimmed Ribbon Plaque & Heraldic Compass Pin */
+#crpg-ui-layer .v18-bottom-left-stack-dock .v17-regional-ecology-strip.v19-eco-toast,
+#crpg-ui-layer .v18-bottom-left-stack-dock .crpg-location-ribbon-plaque {
+  width: fit-content;
+  max-width: 206px;
+  padding: 4px 16px 4px 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(90deg, #2b1f14 0%, #1c140e 70%, #140e09 100%);
+  border: 1px solid #b58c49;
+  border-left: 3px solid #e7c072;
+  border-radius: 0;
+  clip-path: polygon(
+    5px 0,
+    calc(100% - 10px) 0,
+    100% 50%,
+    calc(100% - 10px) 100%,
+    5px 100%,
+    0 calc(100% - 4px),
+    0 4px
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 180, 0.28),
+    inset 0 -1px 0 rgba(10, 7, 4, 0.88),
+    0 6px 16px rgba(0, 0, 0, 0.78);
+  color: #f3e0b8;
+  font-family: var(--cc-font-heading, Georgia, serif);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+#crpg-ui-layer .crpg-location-pin-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #ecc474;
+}
+
+#crpg-ui-layer .crpg-location-pin-svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+#crpg-ui-layer .crpg-region-banner {
+  background: linear-gradient(180deg, #2a1e13 0%, #16100b 100%);
+  border: 1.5px solid #c59850;
+  clip-path: polygon(
+    14px 0,
+    calc(100% - 14px) 0,
+    100% 50%,
+    calc(100% - 14px) 100%,
+    14px 100%,
+    0 50%
+  );
+  box-shadow:
+    inset 0 0 0 2px #120c08,
+    inset 0 1px 0 rgba(255, 234, 184, 0.3),
+    0 12px 28px rgba(0, 0, 0, 0.82);
+}
+
+/* 5. Minimap Ring, Compass Bezel & Compact Dual-Realm Compass Crest (Zero Extra Occlusion) */
+#crpg-ui-layer .bg3-corner-compass .compass-rose-housing {
+  background: radial-gradient(circle at 32% 28%, #48351e 0%, #1f170f 56%, #0f0b08 100%);
+  border: 2px solid #c99d55;
+  box-shadow:
+    inset 0 0 0 2px #120d09,
+    inset 0 0 0 3.5px rgba(232, 196, 122, 0.36),
+    0 8px 20px rgba(0, 0, 0, 0.82);
+}
+
+.crpg-live-minimap .minimap-compass-bezel {
+  background: radial-gradient(circle at 32% 26%, #624a29 0%, #2a1f13 54%, #120d09 100%);
+  border: 2px solid #d5aa5e;
+  box-shadow:
+    inset 0 0 0 2px #100b08,
+    inset 0 0 0 4px rgba(232, 196, 122, 0.34),
+    0 10px 26px rgba(0, 0, 0, 0.86);
+}
+
+.crpg-live-minimap .minimap-plaque {
+  background: linear-gradient(180deg, #271c13 0%, #140e0a 100%);
+  border: 1px solid #b58c49;
+  clip-path: polygon(
+    6px 0,
+    calc(100% - 6px) 0,
+    100% 6px,
+    100% calc(100% - 6px),
+    calc(100% - 6px) 100%,
+    6px 100%,
+    0 calc(100% - 6px),
+    0 6px
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(252, 224, 166, 0.28),
+    0 6px 16px rgba(0, 0, 0, 0.82);
+}
+
+#crpg-ui-layer .crpg-hud-realm-crest {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-end;
+  gap: 5px;
+  height: 22px;
+  margin-top: 2px;
+  padding: 0 9px;
+  clip-path: polygon(
+    6px 0,
+    calc(100% - 6px) 0,
+    100% 50%,
+    calc(100% - 6px) 100%,
+    6px 100%,
+    0 50%
+  );
+  font-family: var(--cc-font-heading, Georgia, serif);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  pointer-events: auto;
+  cursor: default;
+  z-index: 36;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+#crpg-ui-layer .crpg-hud-realm-crest.is-realm-hub {
+  background: linear-gradient(180deg, #4b3419 0%, #2a1c0d 100%);
+  border: 1px solid #dfa955;
+  color: #fce7b6;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 175, 0.36),
+    0 4px 12px rgba(0, 0, 0, 0.72);
+}
+
+#crpg-ui-layer .crpg-hud-realm-crest.is-realm-wild {
+  background: linear-gradient(180deg, #1f3324 0%, #132117 100%);
+  border: 1px solid #729970;
+  color: #d7ead0;
+  box-shadow:
+    inset 0 1px 0 rgba(206, 235, 198, 0.26),
+    0 4px 12px rgba(0, 0, 0, 0.72);
+}
+
+#crpg-ui-layer .crpg-realm-crest-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+#crpg-ui-layer .crpg-realm-crest-svg {
+  display: block;
+  width: 13px;
+  height: 13px;
+}
+
+#crpg-ui-layer .crpg-realm-crest-label {
+  white-space: nowrap;
+}
+
+#crpg-ui-layer .v18-saga-echo-dismiss {
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 34% 28%, #4b351d 0%, #20160d 72%);
+  border: 1.5px solid #ba904c;
+  color: #f4d694;
+}
+
+#crpg-ui-layer .v18-saga-echo-dismiss:hover {
+  background: radial-gradient(circle at 34% 28%, #982b29 0%, #561414 75%);
+  border-color: #f3ce82;
+  color: #fff6e2;
+}
+
+/* Hide Dual-Realm Crest cleanly in full-screen modal overlays */
+#crpg-ui-layer:has(.bg3-codex-modal:not(.is-hidden), .v10-fullscreen-modal:not(.is-hidden), .bg3-epilogue-modal:not(.is-hidden)) .crpg-hud-realm-crest {
+  opacity: 0;
+  pointer-events: none;
+  z-index: 12;
+}
+
+/* ============================================================================
  * WP-04-01 CANONICAL ZERO-forced-priority VISIBILITY & LIFECYCLE MODE GATING
  * Placed at end of stylesheet with compound specificity so .is-hidden, [hidden],
  * .mode-title, and .mode-dialogue win cleanly via standard CSS cascade.
@@ -12723,6 +13235,8 @@ body.v19-hud-slim #crpg-ui-layer .codex-sigil-strip.v13-decluttered-strip .codex
 
 #crpg-ui-layer.mode-title .bg3-party-rail,
 #crpg-ui-layer.mode-title .bg3-corner-compass,
+#crpg-ui-layer.mode-title .crpg-hud-realm-crest,
+#crpg-ui-layer.mode-creator .crpg-hud-realm-crest,
 #crpg-ui-layer.mode-title .bg3-settings-popover,
 #crpg-ui-layer.mode-title .bg3-action-deck,
 #crpg-ui-layer.mode-title .bg3-combat-ticker,
@@ -12753,6 +13267,7 @@ body.v19-hud-slim #crpg-ui-layer .codex-sigil-strip.v13-decluttered-strip .codex
 
 #crpg-ui-layer.mode-dialogue .bg3-party-rail,
 #crpg-ui-layer.mode-dialogue .bg3-corner-compass,
+#crpg-ui-layer.mode-dialogue .crpg-hud-realm-crest,
 #crpg-ui-layer.mode-dialogue .bg3-settings-popover,
 #crpg-ui-layer.mode-dialogue .bg3-action-deck,
 #crpg-ui-layer.mode-dialogue .bg3-combat-ticker,
