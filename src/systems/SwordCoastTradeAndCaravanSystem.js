@@ -1,3 +1,9 @@
+import {
+  AUTHORITATIVE_TRADE_REGISTRY,
+  TRADE_SOURCE_MODULES,
+  TradeLedgerSettlementBridge,
+  ALL_30_REGIONAL_AND_ISEKAI_BULK_GOODS_LIST,
+} from '../migration/legacy/TradeModuleDeduplicationRegistry.js';
 /**
  * src/systems/SwordCoastTradeAndCaravanSystem.js
  * Chronicles of the Cinder Crown (《烬冠之门》)
@@ -3250,17 +3256,31 @@ export function executeTransportBeastHireOrPurchase(beastType, partyState = {}, 
   const baseCost = mode === 'hire' ? offer.hireGold : offer.purchaseGold;
   const costGold = Math.max(1, Math.round(baseCost * (1.0 - discountRate)));
 
-  const hasPartyGoldField = partyState && typeof partyState.gold === 'number';
-  const currentGold = hasPartyGoldField
-    ? partyState.gold
-    : typeof options.fallbackGold === 'number'
-      ? options.fallbackGold
-      : 1000;
+  const bridge =
+    options.settlementBridge instanceof TradeLedgerSettlementBridge
+      ? options.settlementBridge
+      : partyState?._settlementBridge instanceof TradeLedgerSettlementBridge
+        ? partyState._settlementBridge
+        : new TradeLedgerSettlementBridge({
+            economyLedger: options.economyLedger,
+            initialGold:
+              typeof options.fallbackGold === 'number'
+                ? options.fallbackGold
+                : typeof partyState?.goldGp === 'number'
+                  ? partyState.goldGp
+                  : 1000,
+          });
+  const actorId =
+    partyState && partyState !== bridge
+      ? bridge.ensureActorSeededFromLegacyState(partyState, options.actorId)
+      : bridge.resolveActorId(options.actorId);
+  const currentGold = bridge.getBalanceGp(actorId);
 
   if (currentGold < costGold) {
     return {
       ok: false,
       reason: 'INSUFFICIENT_GOLD',
+      code: 'INSUFFICIENT_FUNDS',
       beastId,
       transactionMode: mode,
       requiredGold: costGold,
@@ -3269,10 +3289,26 @@ export function executeTransportBeastHireOrPurchase(beastType, partyState = {}, 
     };
   }
 
-  const remainingGold = currentGold - costGold;
-  if (hasPartyGoldField) {
-    partyState.gold = remainingGold;
+  const beastTx = bridge.settleMonetaryMutation({
+    commandId: options.commandId || null,
+    actorId,
+    counterpartyId: 'waystation_stable',
+    kind: mode === 'hire' ? 'lease_rent' : 'trade_buy',
+    deltaGp: -costGold,
+    reason: `${mode === 'hire' ? 'Hired' : 'Purchased'} transport beast ${beastId}`,
+  });
+  if (!beastTx.ok) {
+    return {
+      ok: false,
+      reason: 'INSUFFICIENT_GOLD',
+      code: beastTx.code,
+      beastId,
+      transactionMode: mode,
+      requiredGold: costGold,
+      availableGold: currentGold,
+    };
   }
+  const remainingGold = beastTx.balanceAfterGp;
 
   const seed = String(
     options.seed || `caravan_beast_${beastId}_${mode}_${Date.now() % 100000}`
@@ -5013,20 +5049,28 @@ export class LiveRoadCaravanTrafficDirector3D {
       : 1.0;
     const adjustedUnitCost = Math.max(1, Math.round(slot.unitPriceGold * seasonInfo.multiplier * treatyDiscountFactor));
     const totalCost = adjustedUnitCost * qty;
-    const availGold = typeof partyState.gold === 'number' ? partyState.gold : (this.tradeSystem?.gold ?? 1000);
+    const bridge = this.tradeSystem?._settlementBridge || new TradeLedgerSettlementBridge({ initialGold: 1000 });
+    const actorId = bridge.ensureActorSeededFromLegacyState(partyState, this.tradeSystem?.actorId);
+    const availGold = bridge.getBalanceGp(actorId);
     if (availGold < totalCost) {
-      return { ok: false, reason: 'INSUFFICIENT_GOLD', requiredGold: totalCost, availableGold: availGold };
+      return { ok: false, reason: 'INSUFFICIENT_GOLD', code: 'INSUFFICIENT_FUNDS', requiredGold: totalCost, availableGold: availGold };
     }
 
-    slot.stock -= qty;
-    if (typeof partyState.gold === 'number') {
-      partyState.gold -= totalCost;
-    } else if (this.tradeSystem) {
-      this.tradeSystem.gold -= totalCost;
+    const tx = bridge.settleCommodityBuy({
+      actorId,
+      counterpartyId: cv.id,
+      itemId: slot.itemId,
+      quantity: qty,
+      totalCostGp: totalCost,
+      reason: `Roadside convoy purchase ${qty}x ${slot.itemId} from ${cv.id}`,
+      onCommitMarketMutation: () => {
+        slot.stock -= qty;
+      },
+    });
+    if (!tx.ok) {
+      return { ok: false, reason: 'INSUFFICIENT_GOLD', code: tx.code, requiredGold: totalCost, availableGold: availGold };
     }
-    if (this.tradeSystem && typeof this.tradeSystem.addItemToParty === 'function') {
-      this.tradeSystem.addItemToParty(slot.itemId, qty);
-    }
+    this.tradeSystem?._syncLegacyInventoryMirror?.(actorId);
 
     return {
       ok: true,
@@ -5044,6 +5088,7 @@ export class LiveRoadCaravanTrafficDirector3D {
   hireOrPurchaseTransportBeast(beastType, partyState = {}, options = {}) {
     return executeTransportBeastHireOrPurchase(beastType, partyState, {
       ...options,
+      settlementBridge: this.tradeSystem?._settlementBridge,
       fallbackGold: this.tradeSystem?.gold ?? 1000,
     });
   }
@@ -5127,17 +5172,20 @@ export class LiveRoadCaravanTrafficDirector3D {
     this.activeAmbushEncounters.delete(ambushId);
     this.completedAmbushRescues.push(enc);
 
-    if (typeof partyState.gold === 'number') {
-      partyState.gold += enc.rewardGold;
-    }
-    if (this.tradeSystem) {
-      this.tradeSystem.gold += enc.rewardGold;
-      if (typeof this.tradeSystem.addItemToParty === 'function') {
-        this.tradeSystem.addItemToParty(enc.bonusCommodityId, enc.bonusCommodityQty);
-      }
-      if (typeof this.tradeSystem.awardGuildPoints === 'function') {
-        this.tradeSystem.awardGuildPoints(enc.rewardGuildPoints, `成功解救被劫商队 ${enc.titleZh}`);
-      }
+    if (this.tradeSystem && this.tradeSystem._settlementBridge) {
+      const actorId = this.tradeSystem._settlementBridge.ensureActorSeededFromLegacyState(
+        partyState,
+        this.tradeSystem.actorId
+      );
+      this.tradeSystem._settlementBridge.settleMonetaryMutation({
+        actorId,
+        counterpartyId: enc.convoyId,
+        kind: 'quest_reward',
+        deltaGp: enc.rewardGold,
+        reason: `Ambush rescue reward for ${enc.ambushId}`,
+      });
+      this.tradeSystem.addItemToParty(enc.bonusCommodityId, enc.bonusCommodityQty, { actorId });
+      this.tradeSystem.awardGuildPoints(enc.rewardGuildPoints, `成功解救被劫商队 ${enc.titleZh}`);
     }
     if (this.guildSystem && typeof this.guildSystem.notifyEnemyDefeated === 'function') {
       this.guildSystem.notifyEnemyDefeated(enc.enemyTags[0], 3, { ambushRescueId: ambushId });
@@ -6198,6 +6246,18 @@ export function verifyOnSiteMerchantInteraction(playerState, merchantEntity, wor
   });
 }
 
+AUTHORITATIVE_TRADE_REGISTRY.registerCatalogSlice(
+  TRADE_SOURCE_MODULES.SWORD_COAST_TRADE_SYSTEM,
+  {
+    goods: SIX_NEUTRAL_FACTION_SPECIALTIES_CATALOG,
+    fieldProps: FIELD_UTILITY_AND_FACTION_PROPS_CATALOG,
+    counterGoods: ON_SITE_COUNTER_COMMERCE_GOODS_CATALOG,
+    markets: SIX_NEUTRAL_ENCLAVE_MARKETS,
+    waystations: CANONICAL_TRADE_WAYSTATION_CONFIGS,
+    merchantArchetypes: PHYSICAL_MERCHANT_ARCHETYPES,
+  }
+);
+
 export class SwordCoastTradeAndCaravanSystem extends RegionalTradeAndCaravanSystem {
   constructor(options = {}) {
     super(options);
@@ -6240,9 +6300,29 @@ export class SwordCoastTradeAndCaravanSystem extends RegionalTradeAndCaravanSyst
 
     this._registerNeutralEnclavesAndFieldUtilityProps();
     this._registerV19CalibratedItemsAndPhysicalMerchants();
+    this._seedRescuedRegionalBulkSpecialties();
 
     if (options.enableLiveRoadTraffic) {
       this.createLiveRoadTrafficDirector(options);
+    }
+  }
+
+  _seedRescuedRegionalBulkSpecialties() {
+    for (const good of ALL_30_REGIONAL_AND_ISEKAI_BULK_GOODS_LIST) {
+      this.registerCustomItem(good);
+      for (const originMktId of good.originMarkets || []) {
+        const st = this.marketsState.get(originMktId);
+        if (st && st.stock instanceof Map && !st.stock.has(good.id)) {
+          st.stock.set(good.id, {
+            itemId: good.id,
+            quantity: good.isIsekaiLabyrinthBulkGood ? 10 : 12,
+            maxStock: good.isIsekaiLabyrinthBulkGood ? 18 : 20,
+            maxQuantity: good.isIsekaiLabyrinthBulkGood ? 18 : 20,
+            isOriginSpecialty: true,
+            isLocalSpecialty: true,
+          });
+        }
+      }
     }
   }
 
@@ -6853,6 +6933,8 @@ export class SwordCoastTradeAndCaravanSystem extends RegionalTradeAndCaravanSyst
     worldClock = this.activeWorldClock,
     barterPaymentItemId = null,
     packBeastId = null,
+    commandId = null,
+    actorId = null,
   } = {}) {
     const m = this.getPhysicalMerchantEntity(merchantId);
     const gate = verifyOnSiteMerchantInteraction(playerState, m, worldClock);
@@ -6860,9 +6942,11 @@ export class SwordCoastTradeAndCaravanSystem extends RegionalTradeAndCaravanSyst
 
     const act = String(action || 'buy').toLowerCase();
     const qty = Math.max(1, Math.floor(Number(quantity) || 1));
-    const playerKey = String(playerState?.playerId || playerState?.heroNameZh || 'party_leader');
-    const useExternalGold = playerState && typeof playerState.gold === 'number';
-    const currentPlayerGold = useExternalGold ? playerState.gold : this.gold;
+    const resolvedActorId = playerState
+      ? this._settlementBridge.ensureActorSeededFromLegacyState(playerState, actorId || this.actorId)
+      : this._settlementBridge.resolveActorId(actorId || this.actorId);
+    const playerKey = String(playerState?.playerId || playerState?.heroNameZh || resolvedActorId);
+    const currentPlayerGold = this._settlementBridge.getBalanceGp(resolvedActorId);
 
     // 1. Subterranean Myconid Barter-Only Envoy Rule (Refuses Gold Coins!)
     if (m.barterOnlyNoGold && act !== 'barter') {
@@ -6894,10 +6978,7 @@ export class SwordCoastTradeAndCaravanSystem extends RegionalTradeAndCaravanSyst
         };
       }
       const neededBarterQty = Math.max(1, Number(targetItem.requiredBarterUnits || 2)) * qty;
-      const ownedBarterQty =
-        typeof playerState?.inventory?.[payId] === 'number'
-          ? playerState.inventory[payId]
-          : this.getPartyItemQuantity(payId);
+      const ownedBarterQty = this.getPartyItemQuantity(payId, resolvedActorId);
       if (ownedBarterQty < neededBarterQty) {
         return {
           ok: false,
@@ -6907,12 +6988,16 @@ export class SwordCoastTradeAndCaravanSystem extends RegionalTradeAndCaravanSyst
           availableQuantity: ownedBarterQty,
         };
       }
-      if (playerState?.inventory && typeof playerState.inventory[payId] === 'number') {
-        playerState.inventory[payId] -= neededBarterQty;
-        playerState.inventory[itemId] = Number(playerState.inventory[itemId] || 0) + qty;
-      } else {
-        this.removeItemFromParty(payId, neededBarterQty);
-        this.addItemToParty(targetItem, qty);
+      const invSp = this.inventoryService.createSavepoint();
+      const remOk = this.removeItemFromParty(payId, neededBarterQty, { actorId: resolvedActorId });
+      const addOk = remOk && this.addItemToParty(targetItem, qty, { actorId: resolvedActorId });
+      if (!remOk || !addOk) {
+        this.inventoryService.rollbackToSavepoint(invSp);
+        return { ok: false, reasonCode: 'INVENTORY_FULL', itemId };
+      }
+      if (playerState?.inventory && typeof playerState.inventory === 'object' && !Array.isArray(playerState.inventory)) {
+        playerState.inventory[payId] = this.getPartyItemQuantity(payId, resolvedActorId);
+        playerState.inventory[itemId] = this.getPartyItemQuantity(itemId, resolvedActorId);
       }
       shelfSlot.quantity -= qty;
       this.recordMerchantHiddenRapportDeed(m.merchantId, 'polite_daily_chat', { subtle: true });
@@ -6997,28 +7082,46 @@ export class SwordCoastTradeAndCaravanSystem extends RegionalTradeAndCaravanSyst
       const cashPaidNow = canPutOnFriendlyTab ? currentPlayerGold : quote.totalGold;
       const tabRecordedNow = canPutOnFriendlyTab ? shortfallGold : 0;
 
-      if (useExternalGold) {
-        playerState.gold = Number((playerState.gold - cashPaidNow).toFixed(2));
-      } else {
-        this.gold = Number((this.gold - cashPaidNow).toFixed(2));
-      }
-      if (tabRecordedNow > 0) {
-        m.tabsByPlayer.set(playerKey, outstandingTab + tabRecordedNow);
-      }
-
-      m.merchantPurseGold = Number((m.merchantPurseGold + cashPaidNow).toFixed(2));
-      activeSlot.quantity -= qty;
-
       const itemObj =
         resolveTradeableItem(itemId, this.customItems) || ON_SITE_COUNTER_COMMERCE_GOODS_CATALOG[itemId];
-      if (playerState?.inventory && typeof playerState.inventory === 'object') {
-        playerState.inventory[itemId] = Number(playerState.inventory[itemId] || 0) + qty;
+      this.registerCustomItem(itemObj);
+
+      const tx = this._settlementBridge.settleCommodityBuy({
+        commandId,
+        actorId: resolvedActorId,
+        counterpartyId: m.merchantId,
+        itemId: itemObj.id,
+        quantity: qty,
+        totalCostGp: cashPaidNow,
+        reason: `On-site counter purchase ${qty}x ${itemObj.id} from ${m.merchantId}`,
+        onCommitMarketMutation: () => {
+          if (tabRecordedNow > 0) {
+            m.tabsByPlayer.set(playerKey, outstandingTab + tabRecordedNow);
+          }
+          m.merchantPurseGold = Number((m.merchantPurseGold + cashPaidNow).toFixed(2));
+          activeSlot.quantity -= qty;
+        },
+      });
+      if (!tx.ok) {
+        return {
+          ok: false,
+          reasonCode: tx.code === 'INVENTORY_FULL' ? 'INVENTORY_FULL' : 'INSUFFICIENT_PLAYER_GOLD',
+          code: tx.code,
+          reason: tx.reason,
+        };
       }
-      this.addItemToParty(itemObj, qty);
+      this._syncLegacyInventoryMirror(resolvedActorId);
+      if (playerState?.inventory && typeof playerState.inventory === 'object' && !Array.isArray(playerState.inventory)) {
+        playerState.inventory[itemId] = this.getPartyItemQuantity(itemId, resolvedActorId);
+      }
 
       return {
         ok: true,
         action: 'buy',
+        transactionId: tx.transactionId,
+        commandId: tx.commandId,
+        idempotentReplay: Boolean(tx.idempotentReplay),
+        ledgerEntry: tx.ledgerEntry,
         merchantId: m.merchantId,
         npcNameZh: m.npcNameZh,
         itemId,
@@ -7033,7 +7136,7 @@ export class SwordCoastTradeAndCaravanSystem extends RegionalTradeAndCaravanSyst
         boughtFromUnderCounter,
         remainingShelfStock: activeSlot.quantity,
         merchantPurseGold: m.merchantPurseGold,
-        remainingPlayerGold: useExternalGold ? playerState.gold : this.gold,
+        remainingPlayerGold: tx.balanceAfterGp,
         shopkeeperLineZh:
           tabRecordedNow > 0
             ? `${m.npcNameZh}摆摆手爽快笑道：“老街坊差这几个铜板算啥，先记在木牌人情账上，东西拿去急用！”`
@@ -7043,14 +7146,12 @@ export class SwordCoastTradeAndCaravanSystem extends RegionalTradeAndCaravanSyst
 
     // 3. SELLING TO PHYSICAL MERCHANT
     if (act === 'sell') {
-      const ownedQty =
-        playerState?.inventory && typeof playerState.inventory[itemId] === 'number'
-          ? playerState.inventory[itemId]
-          : this.getPartyItemQuantity(itemId);
+      const ownedQty = this.getPartyItemQuantity(itemId, resolvedActorId);
       if (ownedQty < qty) {
         return {
           ok: false,
           reasonCode: 'INSUFFICIENT_PLAYER_INVENTORY',
+          code: 'INSUFFICIENT_ITEMS',
           itemId,
           ownedQuantity: ownedQty,
           requestedQuantity: qty,
@@ -7068,6 +7169,7 @@ export class SwordCoastTradeAndCaravanSystem extends RegionalTradeAndCaravanSyst
         return {
           ok: false,
           reasonCode: 'INSUFFICIENT_MERCHANT_PURSE_GOLD',
+          code: 'INSUFFICIENT_FUNDS',
           merchantId: m.merchantId,
           merchantPurseGold: m.merchantPurseGold,
           requestedPayoutGold: quote.totalGold,
@@ -7075,28 +7177,37 @@ export class SwordCoastTradeAndCaravanSystem extends RegionalTradeAndCaravanSyst
         };
       }
 
-      if (playerState?.inventory && typeof playerState.inventory[itemId] === 'number') {
-        playerState.inventory[itemId] = Math.max(0, playerState.inventory[itemId] - qty);
+      const tx = this._settlementBridge.settleCommoditySell({
+        commandId,
+        actorId: resolvedActorId,
+        counterpartyId: m.merchantId,
+        itemId,
+        quantity: qty,
+        grossPayoutGp: quote.totalGold,
+        reason: `On-site counter sale ${qty}x ${itemId} to ${m.merchantId}`,
+        onCommitMarketMutation: () => {
+          m.merchantPurseGold = Number((m.merchantPurseGold - quote.totalGold).toFixed(2));
+          const shelfSlot = m.shelfStock.get(itemId) || { itemId, quantity: 0, maxStock: Math.max(12, qty) };
+          shelfSlot.quantity += qty;
+          m.shelfStock.set(itemId, shelfSlot);
+          m.localDumpingPressure.set(itemId, Number(m.localDumpingPressure.get(itemId) || 0) + qty);
+        },
+      });
+      if (!tx.ok) {
+        return { ok: false, reasonCode: 'INSUFFICIENT_PLAYER_INVENTORY', code: tx.code, reason: tx.reason };
       }
-      if (this.getPartyItemQuantity(itemId) >= qty) {
-        this.removeItemFromParty(itemId, qty);
+      this._syncLegacyInventoryMirror(resolvedActorId);
+      if (playerState?.inventory && typeof playerState.inventory === 'object' && !Array.isArray(playerState.inventory)) {
+        playerState.inventory[itemId] = this.getPartyItemQuantity(itemId, resolvedActorId);
       }
-
-      m.merchantPurseGold = Number((m.merchantPurseGold - quote.totalGold).toFixed(2));
-      if (useExternalGold) {
-        playerState.gold = Number((playerState.gold + quote.totalGold).toFixed(2));
-      } else {
-        this.gold = Number((this.gold + quote.totalGold).toFixed(2));
-      }
-
-      const shelfSlot = m.shelfStock.get(itemId) || { itemId, quantity: 0, maxStock: Math.max(12, qty) };
-      shelfSlot.quantity += qty;
-      m.shelfStock.set(itemId, shelfSlot);
-      m.localDumpingPressure.set(itemId, Number(m.localDumpingPressure.get(itemId) || 0) + qty);
 
       return {
         ok: true,
         action: 'sell',
+        transactionId: tx.transactionId,
+        commandId: tx.commandId,
+        idempotentReplay: Boolean(tx.idempotentReplay),
+        ledgerEntry: tx.ledgerEntry,
         merchantId: m.merchantId,
         npcNameZh: m.npcNameZh,
         itemId,
@@ -7106,7 +7217,7 @@ export class SwordCoastTradeAndCaravanSystem extends RegionalTradeAndCaravanSyst
         totalGold: quote.totalGold,
         antiArbitrageCeilingUnitGold: quote.antiArbitrageCeilingUnitGold,
         merchantPurseGold: m.merchantPurseGold,
-        remainingPlayerGold: useExternalGold ? playerState.gold : this.gold,
+        remainingPlayerGold: tx.balanceAfterGp,
         shopkeeperLineZh: quote.shopkeeperLineZh,
       };
     }
@@ -7126,15 +7237,27 @@ export class SwordCoastTradeAndCaravanSystem extends RegionalTradeAndCaravanSyst
     }
     const tip = Math.max(0, Math.round(Number(extraTipGold) || 0));
     const totalPay = debt + tip;
-    const useExternalGold = playerState && typeof playerState.gold === 'number';
-    const avail = useExternalGold ? playerState.gold : this.gold;
+    const resolvedActorId = playerState
+      ? this._settlementBridge.ensureActorSeededFromLegacyState(playerState, this.actorId)
+      : this.actorId;
+    const avail = this._settlementBridge.getBalanceGp(resolvedActorId);
     if (avail < totalPay) {
-      return { ok: false, reasonCode: 'INSUFFICIENT_PLAYER_GOLD', requiredGold: totalPay, availableGold: avail };
+      return { ok: false, reasonCode: 'INSUFFICIENT_PLAYER_GOLD', code: 'INSUFFICIENT_FUNDS', requiredGold: totalPay, availableGold: avail };
     }
-    if (useExternalGold) playerState.gold -= totalPay;
-    else this.gold -= totalPay;
-    m.merchantPurseGold += totalPay;
-    m.tabsByPlayer.delete(playerKey);
+    const tabTx = this._settlementBridge.settleMonetaryMutation({
+      actorId: resolvedActorId,
+      counterpartyId: m.merchantId,
+      kind: 'trade_buy',
+      deltaGp: -totalPay,
+      reason: `Settled merchant tab at ${m.merchantId}`,
+      onCommitMutation: () => {
+        m.merchantPurseGold += totalPay;
+        m.tabsByPlayer.delete(playerKey);
+      },
+    });
+    if (!tabTx.ok) {
+      return { ok: false, reasonCode: 'INSUFFICIENT_PLAYER_GOLD', code: tabTx.code, requiredGold: totalPay, availableGold: avail };
+    }
 
     this.recordMerchantHiddenRapportDeed(
       m.merchantId,
@@ -7144,7 +7267,9 @@ export class SwordCoastTradeAndCaravanSystem extends RegionalTradeAndCaravanSyst
     return {
       ok: true,
       merchantId: m.merchantId,
+      transactionId: tabTx.transactionId,
       settledGold: totalPay,
+      remainingPlayerGold: tabTx.balanceAfterGp,
       shopkeeperLineZh: `${m.npcNameZh}一笔勾销木牌欠账，眉开眼笑道：“我就说你是个极重信诺的敞亮人！”`,
     };
   }
@@ -7163,20 +7288,34 @@ export class SwordCoastTradeAndCaravanSystem extends RegionalTradeAndCaravanSyst
       return { ok: true, repairCostGold: 0, restoredDurability: maxDur };
     }
     const repairCostGold = clamp(Math.ceil(missing * 0.16), 2, 18);
-    const useExternalGold = playerState && typeof playerState.gold === 'number';
-    const avail = useExternalGold ? playerState.gold : this.gold;
+    const resolvedActorId = playerState
+      ? this._settlementBridge.ensureActorSeededFromLegacyState(playerState, this.actorId)
+      : this.actorId;
+    const avail = this._settlementBridge.getBalanceGp(resolvedActorId);
     if (avail < repairCostGold) {
-      return { ok: false, reasonCode: 'INSUFFICIENT_PLAYER_GOLD', requiredGold: repairCostGold };
+      return { ok: false, reasonCode: 'INSUFFICIENT_PLAYER_GOLD', code: 'INSUFFICIENT_FUNDS', requiredGold: repairCostGold };
     }
-    if (useExternalGold) playerState.gold -= repairCostGold;
-    else this.gold -= repairCostGold;
-    m.merchantPurseGold += repairCostGold;
-    equipmentItem.durability = maxDur;
+    const repairTx = this._settlementBridge.settleMonetaryMutation({
+      actorId: resolvedActorId,
+      counterpartyId: m.merchantId,
+      kind: 'craft_fee',
+      deltaGp: -repairCostGold,
+      reason: `Blacksmith equipment repair at ${m.merchantId}`,
+      onCommitMutation: () => {
+        m.merchantPurseGold += repairCostGold;
+        equipmentItem.durability = maxDur;
+      },
+    });
+    if (!repairTx.ok) {
+      return { ok: false, reasonCode: 'INSUFFICIENT_PLAYER_GOLD', code: repairTx.code, requiredGold: repairCostGold };
+    }
     return {
       ok: true,
       merchantId: m.merchantId,
+      transactionId: repairTx.transactionId,
       repairCostGold,
       restoredDurability: maxDur,
+      remainingPlayerGold: repairTx.balanceAfterGp,
       shopkeeperLineZh: `${m.npcNameZh}抡锤在铁砧上叮当敲正卷刃缺口，抹上防锈油递还给你。`,
     };
   }
@@ -7189,14 +7328,26 @@ export class SwordCoastTradeAndCaravanSystem extends RegionalTradeAndCaravanSyst
       return { ok: false, reasonCode: 'MERCHANT_HAS_NO_GUEST_ROOMS', hint: '请前往酒馆或客栈掌柜处投宿休息' };
     }
     const roomRateGold = 4;
-    const useExternalGold = playerState && typeof playerState.gold === 'number';
-    const avail = useExternalGold ? playerState.gold : this.gold;
+    const resolvedActorId = playerState
+      ? this._settlementBridge.ensureActorSeededFromLegacyState(playerState, this.actorId)
+      : this.actorId;
+    const avail = this._settlementBridge.getBalanceGp(resolvedActorId);
     if (avail < roomRateGold) {
-      return { ok: false, reasonCode: 'INSUFFICIENT_PLAYER_GOLD', requiredGold: roomRateGold };
+      return { ok: false, reasonCode: 'INSUFFICIENT_PLAYER_GOLD', code: 'INSUFFICIENT_FUNDS', requiredGold: roomRateGold };
     }
-    if (useExternalGold) playerState.gold -= roomRateGold;
-    else this.gold -= roomRateGold;
-    m.merchantPurseGold += roomRateGold;
+    const roomTx = this._settlementBridge.settleMonetaryMutation({
+      actorId: resolvedActorId,
+      counterpartyId: m.merchantId,
+      kind: 'lease_rent',
+      deltaGp: -roomRateGold,
+      reason: `Tavern room bed rental at ${m.merchantId}`,
+      onCommitMutation: () => {
+        m.merchantPurseGold += roomRateGold;
+      },
+    });
+    if (!roomTx.ok) {
+      return { ok: false, reasonCode: 'INSUFFICIENT_PLAYER_GOLD', code: roomTx.code, requiredGold: roomRateGold };
+    }
     if (playerState && typeof playerState === 'object') {
       playerState.hp = Number(playerState.maxHp || 100);
       playerState.stamina = Number(playerState.maxStamina || 100);
@@ -7430,16 +7581,20 @@ export class SwordCoastTradeAndCaravanSystem extends RegionalTradeAndCaravanSyst
       return { ok: false, reason: 'UNKNOWN_UTILITY_OR_FACTION_ITEM', itemId };
     }
 
+    const resolvedActorId =
+      partyState && !partyState.playerState && !partyState.isRemoteUiCall
+        ? this._settlementBridge.ensureActorSeededFromLegacyState(partyState, options?.actorId || this.actorId)
+        : this._settlementBridge.resolveActorId(options?.actorId || this.actorId);
+
     if (REGIONAL_TRADE_MARKETS[marketOrEnclaveId]) {
       const st = this.marketsState.get(marketOrEnclaveId);
       if (st && st.stock && !st.stock.has(itemId)) {
         st.stock.set(itemId, { itemId, quantity: Math.max(6, quantity + 2), maxStock: 12, isLocalSpecialty: false });
       }
-      const res = this.buyItem(marketOrEnclaveId, itemId, quantity);
-      if (res.ok && partyState && typeof partyState.gold === 'number') {
-        partyState.gold = Math.max(0, partyState.gold - res.totalGold);
-      }
-      return res;
+      return this.buyItem(marketOrEnclaveId, itemId, quantity, {
+        ...options,
+        actorId: resolvedActorId,
+      });
     }
 
     const enclave =
@@ -7465,29 +7620,41 @@ export class SwordCoastTradeAndCaravanSystem extends RegionalTradeAndCaravanSyst
     const unitPrice = Math.max(2, Math.round(item.baseValue * (1.0 - totalReduction)));
     const totalGold = unitPrice * qty;
 
-    const useExternalGold = partyState && typeof partyState.gold === 'number';
-    const availGold = useExternalGold ? partyState.gold : this.gold;
+    const availGold = this._settlementBridge.getBalanceGp(resolvedActorId);
     if (availGold < totalGold) {
       return {
         ok: false,
         reason: 'INSUFFICIENT_GOLD',
+        code: 'INSUFFICIENT_FUNDS',
         requiredGold: totalGold,
         availableGold: availGold,
       };
     }
 
-    if (useExternalGold) {
-      partyState.gold -= totalGold;
-    } else {
-      this.gold -= totalGold;
+    this.registerCustomItem(item);
+    const tx = this._settlementBridge.settleCommodityBuy({
+      commandId: options?.commandId || null,
+      actorId: resolvedActorId,
+      counterpartyId: enclave.id,
+      itemId: item.id,
+      quantity: qty,
+      totalCostGp: totalGold,
+      reason: `Purchased ${qty}x ${item.id} at neutral enclave ${enclave.id}`,
+      onCommitMarketMutation: () => {
+        if (state) state.goldReserve += totalGold;
+        if (stockEntry) stockEntry.quantity -= qty;
+      },
+    });
+    if (!tx.ok) {
+      return { ok: false, reason: tx.code === 'INVENTORY_FULL' ? 'INVENTORY_FULL' : 'INSUFFICIENT_GOLD', code: tx.code };
     }
-    if (state) state.goldReserve += totalGold;
-    if (stockEntry) stockEntry.quantity -= qty;
-    this.addItemToParty(item, qty);
+    this._syncLegacyInventoryMirror(resolvedActorId);
 
     const record = {
       dayCount: this.dayCount,
       type: 'buy_neutral_prop',
+      transactionId: tx.transactionId,
+      commandId: tx.commandId,
       marketId: enclave.id,
       marketName: enclave.name,
       factionId: enclave.factionId,
@@ -7502,7 +7669,8 @@ export class SwordCoastTradeAndCaravanSystem extends RegionalTradeAndCaravanSyst
     return {
       ok: true,
       ...record,
-      remainingPartyGold: useExternalGold ? partyState.gold : this.gold,
+      ledgerEntry: tx.ledgerEntry,
+      remainingPartyGold: tx.balanceAfterGp,
       remainingMarketStock: stockEntry ? stockEntry.quantity : 0,
       messageZh: `于【${enclave.name}】向${enclave.merchantName}当面购得 ${qty} 件【${item.nameZh}】，共花费 ${totalGold} 金镑。`,
     };
@@ -7712,13 +7880,11 @@ export class SwordCoastTradeAndCaravanSystem extends RegionalTradeAndCaravanSyst
     const discountRate = options.discountRate ?? (guildRank?.buyDiscountRate || 0);
     const res = executeTransportBeastHireOrPurchase(beastType, targetPartyState, {
       ...options,
+      settlementBridge: this._settlementBridge,
       discountRate,
       fallbackGold: this.gold,
     });
     if (res.ok) {
-      if (targetPartyState !== this && typeof partyState?.gold !== 'number') {
-        this.gold = res.remainingGold;
-      }
       if (
         beastType === 'bactrian_pack_camel' ||
         beastType === 'pack_donkey' ||

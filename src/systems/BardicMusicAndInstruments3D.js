@@ -58,6 +58,12 @@ import {
   solveHeightAdaptiveContactPose,
   dispatchActorActionTransition,
 } from '../physics/InteractionSocket.js';
+import {
+  INSTRUMENT_AUDIO_BUS_ID,
+  InstrumentAudioBridge,
+} from '../extensions/companions/InstrumentAudioBridge.js';
+
+export { INSTRUMENT_AUDIO_BUS_ID, InstrumentAudioBridge };
 
 // ============================================================================
 // 1. Constants, Scales & Pitch Conversion Utilities
@@ -1574,25 +1580,66 @@ function safeAudioParamSet(param, method, rawValue, rawTime, extraTimeConstant) 
   }
 }
 
+function _createVoiceTrackingContextProxy(baseCtx, voiceHandle) {
+  return new Proxy(baseCtx, {
+    get(target, prop) {
+      if (prop === 'createOscillator' && typeof target.createOscillator === 'function') {
+        return (...args) => {
+          const osc = target.createOscillator(...args);
+          voiceHandle.registerSourceNode(osc);
+          return osc;
+        };
+      }
+      if (prop === 'createBufferSource' && typeof target.createBufferSource === 'function') {
+        return (...args) => {
+          const srcNode = target.createBufferSource(...args);
+          voiceHandle.registerSourceNode(srcNode);
+          return srcNode;
+        };
+      }
+      if (prop === 'createGain' && typeof target.createGain === 'function') {
+        return (...args) => {
+          const gainNode = target.createGain(...args);
+          voiceHandle.registerGainNode(gainNode);
+          return gainNode;
+        };
+      }
+      const value = target[prop];
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+}
+
 export class WebAudioPhysicalInstrumentSynthesizer {
   constructor(options = {}) {
     this.audioContext = options.audioContext || null;
     this.masterVolume = clampFinite(options.masterVolume, 0.0, 1.0, 0.58);
+    this.audioBridge =
+      options.audioBridge instanceof InstrumentAudioBridge
+        ? options.audioBridge
+        : new InstrumentAudioBridge({
+            busId: options.busId || INSTRUMENT_AUDIO_BUS_ID,
+            audioService: options.audioService || null,
+            audioContext: this.audioContext,
+            volume: this.masterVolume,
+            allowGlobalAudioContextFallback: options.allowGlobalAudioContextFallback === true,
+          });
     this._masterGain = null;
+    this._masterGainCtx = null;
     this._cachedNoiseBuffer = null;
     this.totalSynthesizedNotes = 0;
   }
 
+  bindAudioService(audioService) {
+    this.audioBridge.bindAudioService(audioService);
+    this._masterGain = null;
+    this._masterGainCtx = null;
+    return this;
+  }
+
   ensureContext(injectedContext = null) {
-    if (injectedContext) {
-      this.audioContext = injectedContext;
-    }
-    if (!this.audioContext && typeof globalThis !== 'undefined') {
-      const Ctx = globalThis.AudioContext || globalThis.webkitAudioContext;
-      if (typeof Ctx === 'function') {
-        this.audioContext = new Ctx();
-      }
-    }
+    const resolvedCtx = this.audioBridge.resolveAudioContext(injectedContext);
+    this.audioContext = resolvedCtx;
     if (!this.audioContext) return null;
 
     if (typeof this.audioContext.resume === 'function' && this.audioContext.state === 'suspended') {
@@ -1603,12 +1650,17 @@ export class WebAudioPhysicalInstrumentSynthesizer {
       }
     }
 
-    if (!this._masterGain && typeof this.audioContext.createGain === 'function') {
+    if (
+      (!this._masterGain || this._masterGainCtx !== this.audioContext) &&
+      typeof this.audioContext.createGain === 'function'
+    ) {
       this._masterGain = this.audioContext.createGain();
+      this._masterGainCtx = this.audioContext;
       const now = Math.max(0, Number(this.audioContext.currentTime) || 0);
       safeAudioParamSet(this._masterGain.gain, 'setValueAtTime', this.masterVolume, now);
-      if (this.audioContext.destination) {
-        this._masterGain.connect(this.audioContext.destination);
+      const destNode = this.audioBridge.resolveDestinationNode(this.audioContext);
+      if (destNode) {
+        this._masterGain.connect(destNode);
       }
     }
     return this.audioContext;
@@ -1698,11 +1750,23 @@ export class WebAudioPhysicalInstrumentSynthesizer {
     const durationSec = clampFinite(options.durationSec ?? 0.45, 0.06, 6.0, 0.45);
     const articulation = String(options.articulation || 'normal');
 
+    const voiceHandle = this.audioBridge.beginVoice({
+      actorId: options.actorId || 'player',
+      instrumentId: inst.id,
+      midiNote: clampedMidi,
+      frequencyHz: freqHz,
+      durationSec,
+      velocity,
+      whenSec: options.whenSec,
+    });
+
     this.totalSynthesizedNotes += 1;
-    if (!ctx || !this._masterGain) {
+    if (!voiceHandle.active || !ctx || !this._masterGain) {
       return {
         synthesized: false,
         headlessFallback: true,
+        busId: this.audioBridge.busId,
+        voiceId: voiceHandle.voiceId,
         instrumentId: inst.id,
         midiNote: clampedMidi,
         frequencyHz: freqHz,
@@ -1712,56 +1776,107 @@ export class WebAudioPhysicalInstrumentSynthesizer {
     const now = Math.max(0, Number(ctx.currentTime) || 0);
     const t0 = Math.max(now, Number.isFinite(Number(options.whenSec)) ? Number(options.whenSec) : now);
 
-    switch (inst.id) {
-      case 'oak_lute':
-        this._voiceOakLute(ctx, freqHz, t0, durationSec, velocity);
-        break;
-      case 'elven_gilded_harp':
-        this._voiceElvenGildedHarp(ctx, freqHz, t0, durationSec, velocity);
-        break;
-      case 'bamboo_transverse_flute':
-        this._voiceBambooFlute(ctx, freqHz, t0, durationSec, velocity);
-        break;
-      case 'highland_plaid_bagpipe':
-        this._voiceHighlandBagpipe(ctx, freqHz, t0, durationSec, velocity, options.includeDrones !== false);
-        break;
-      case 'steppe_morin_khuur':
-        this._voiceSteppeMorinKhuur(ctx, freqHz, t0, durationSec, velocity);
-        break;
-      case 'tavern_spruce_fiddle':
-        this._voiceTavernSpruceFiddle(ctx, freqHz, t0, durationSec, velocity, articulation);
-        break;
-      case 'sailor_button_accordion':
-        this._voiceSailorAccordion(ctx, freqHz, t0, durationSec, velocity);
-        break;
-      case 'pearwood_pipa':
-        this._voicePearwoodPipa(ctx, freqHz, t0, durationSec, velocity, articulation);
-        break;
-      case 'brass_hunting_horn':
-        this._voiceBrassHuntingHorn(ctx, freqHz, t0, durationSec, velocity);
-        break;
-      case 'sheepskin_tambourine':
-        this._voiceSheepskinTambourine(ctx, freqHz, t0, durationSec, velocity);
-        break;
-      case 'pocket_silver_harmonica':
-        this._voiceSilverHarmonica(ctx, freqHz, t0, durationSec, velocity);
-        break;
-      case 'crystal_glockenspiel':
-        this._voiceCrystalGlockenspiel(ctx, freqHz, t0, durationSec, velocity);
-        break;
-      default:
-        this._voiceOakLute(ctx, freqHz, t0, durationSec, velocity);
-        break;
+    const realMasterGain = this._masterGain;
+    let voiceBusGain = realMasterGain;
+    if (typeof ctx.createGain === 'function') {
+      voiceBusGain = ctx.createGain();
+      safeAudioParamSet(voiceBusGain.gain, 'setValueAtTime', 1.0, t0);
+      voiceBusGain.connect(realMasterGain);
+      voiceHandle.registerGainNode(voiceBusGain);
+    }
+    const trackedCtx = _createVoiceTrackingContextProxy(ctx, voiceHandle);
+
+    this._masterGain = voiceBusGain;
+    try {
+      switch (inst.id) {
+        case 'oak_lute':
+          this._voiceOakLute(trackedCtx, freqHz, t0, durationSec, velocity);
+          break;
+        case 'elven_gilded_harp':
+          this._voiceElvenGildedHarp(trackedCtx, freqHz, t0, durationSec, velocity);
+          break;
+        case 'bamboo_transverse_flute':
+          this._voiceBambooFlute(trackedCtx, freqHz, t0, durationSec, velocity);
+          break;
+        case 'highland_plaid_bagpipe':
+          this._voiceHighlandBagpipe(
+            trackedCtx,
+            freqHz,
+            t0,
+            durationSec,
+            velocity,
+            options.includeDrones !== false
+          );
+          break;
+        case 'steppe_morin_khuur':
+          this._voiceSteppeMorinKhuur(trackedCtx, freqHz, t0, durationSec, velocity);
+          break;
+        case 'tavern_spruce_fiddle':
+          this._voiceTavernSpruceFiddle(trackedCtx, freqHz, t0, durationSec, velocity, articulation);
+          break;
+        case 'sailor_button_accordion':
+          this._voiceSailorAccordion(trackedCtx, freqHz, t0, durationSec, velocity);
+          break;
+        case 'pearwood_pipa':
+          this._voicePearwoodPipa(trackedCtx, freqHz, t0, durationSec, velocity, articulation);
+          break;
+        case 'brass_hunting_horn':
+          this._voiceBrassHuntingHorn(trackedCtx, freqHz, t0, durationSec, velocity);
+          break;
+        case 'sheepskin_tambourine':
+          this._voiceSheepskinTambourine(trackedCtx, freqHz, t0, durationSec, velocity);
+          break;
+        case 'pocket_silver_harmonica':
+          this._voiceSilverHarmonica(trackedCtx, freqHz, t0, durationSec, velocity);
+          break;
+        case 'crystal_glockenspiel':
+          this._voiceCrystalGlockenspiel(trackedCtx, freqHz, t0, durationSec, velocity);
+          break;
+        default:
+          this._voiceOakLute(trackedCtx, freqHz, t0, durationSec, velocity);
+          break;
+      }
+    } finally {
+      this._masterGain = realMasterGain;
     }
 
     return {
       synthesized: true,
+      busId: this.audioBridge.busId,
+      voiceId: voiceHandle.voiceId,
       instrumentId: inst.id,
       midiNote: clampedMidi,
       frequencyHz: Number(freqHz.toFixed(3)),
       startTimeSec: Number(t0.toFixed(4)),
       durationSec: Number(durationSec.toFixed(4)),
     };
+  }
+
+  stopActorVoices(actorId, reason = 'PERFORMANCE_CANCELLED') {
+    return this.audioBridge.stopActorVoices(actorId, reason);
+  }
+
+  stopAllVoices(reason = 'ALL_VOICES_STOPPED') {
+    return this.audioBridge.stopAllVoices(reason);
+  }
+
+  getActiveVoiceCount(actorId = null) {
+    return this.audioBridge.getActiveVoiceCount(actorId);
+  }
+
+  dispose() {
+    this.audioBridge.dispose();
+    if (this._masterGain && typeof this._masterGain.disconnect === 'function') {
+      try {
+        this._masterGain.disconnect();
+      } catch (_err) {
+        // Ignore disconnect failure on mock gain
+      }
+    }
+    this._masterGain = null;
+    this._masterGainCtx = null;
+    this._cachedNoiseBuffer = null;
+    this.audioContext = null;
   }
 
   triggerChord(instrumentId, midiVoicing, options = {}) {
@@ -3522,12 +3637,30 @@ const SHICHEN_REPERTOIRE_ROTATION = Object.freeze({
 
 export class BardicPerformanceDirector3D {
   constructor(options = {}) {
+    this.audioBridge =
+      options.audioBridge instanceof InstrumentAudioBridge
+        ? options.audioBridge
+        : options.synthesizer?.audioBridge instanceof InstrumentAudioBridge
+          ? options.synthesizer.audioBridge
+          : new InstrumentAudioBridge({
+              busId: options.busId || INSTRUMENT_AUDIO_BUS_ID,
+              audioService: options.audioService || null,
+              audioContext: options.audioContext || null,
+              volume: options.masterVolume ?? 0.58,
+              allowGlobalAudioContextFallback: options.allowGlobalAudioContextFallback === true,
+            });
     this.synth =
       options.synthesizer ||
       new WebAudioPhysicalInstrumentSynthesizer({
+        audioBridge: this.audioBridge,
+        audioService: options.audioService || null,
         audioContext: options.audioContext || null,
         masterVolume: options.masterVolume ?? 0.58,
+        allowGlobalAudioContextFallback: options.allowGlobalAudioContextFallback === true,
       });
+    if (this.synth && !(this.synth.audioBridge instanceof InstrumentAudioBridge)) {
+      this.synth.audioBridge = this.audioBridge;
+    }
     this.hiddenAffinityEngine = options.hiddenAffinityEngine || null;
     this.onBroadcastEnsemblePacket =
       typeof options.onBroadcastEnsemblePacket === 'function'
@@ -3823,6 +3956,7 @@ export class BardicPerformanceDirector3D {
     const articulation = String(params.articulation || 'normal');
 
     const synthRes = this.synth.triggerNote(instId, midiNote, {
+      actorId,
       durationSec,
       velocity,
       articulation,
@@ -3865,6 +3999,7 @@ export class BardicPerformanceDirector3D {
     const velocity = clampFinite(params.velocity ?? 0.68, 0.12, 1.0, 0.68);
 
     const synthResults = this.synth.triggerChord(instId, midiVoicing, {
+      actorId,
       durationSec,
       velocity,
       strumSpreadSec: params.strumSpreadSec ?? 0.024,
@@ -3928,14 +4063,17 @@ export class BardicPerformanceDirector3D {
     const instId = MUSICAL_INSTRUMENTS_BY_ID[packet.instrumentId]
       ? packet.instrumentId
       : 'oak_lute';
+    const remoteActorId = String(packet.actorId || 'remote_bard');
     const notes = Array.isArray(packet.midiNotes) ? packet.midiNotes : [60];
     if (packet.isChord || notes.length > 1) {
       this.synth.triggerChord(instId, notes, {
+        actorId: remoteActorId,
         durationSec: packet.durationSec ?? 0.65,
         velocity: packet.velocity ?? 0.65,
       });
     } else {
       this.synth.triggerNote(instId, notes[0], {
+        actorId: remoteActorId,
         durationSec: packet.durationSec ?? 0.45,
         velocity: packet.velocity ?? 0.8,
         articulation: packet.articulation || 'normal',
@@ -4048,10 +4186,33 @@ export class BardicPerformanceDirector3D {
     return session;
   }
 
+  bindAudioService(audioService) {
+    if (this.audioBridge) {
+      this.audioBridge.bindAudioService(audioService);
+    }
+    if (this.synth && typeof this.synth.bindAudioService === 'function') {
+      this.synth.bindAudioService(audioService);
+    }
+    return this;
+  }
+
+  getActiveVoiceCount(actorId = null) {
+    if (this.synth && typeof this.synth.getActiveVoiceCount === 'function') {
+      return this.synth.getActiveVoiceCount(actorId);
+    }
+    return this.audioBridge ? this.audioBridge.getActiveVoiceCount(actorId) : 0;
+  }
+
   stopPerformance(actorId, nearbyNpcs = [], options = {}) {
     const id = String(actorId || 'player');
     const session = this.activeSessionsByActorId.get(id);
     const eq = this.equippedByActorId.get(id);
+
+    if (this.synth && typeof this.synth.stopActorVoices === 'function') {
+      this.synth.stopActorVoices(id, options.reason || 'PERFORMANCE_STOPPED');
+    } else if (this.audioBridge) {
+      this.audioBridge.stopActorVoices(id, options.reason || 'PERFORMANCE_STOPPED');
+    }
 
     if (session?.tipHatMesh) {
       disposeInstrumentObject3D(session.tipHatMesh);
@@ -4105,13 +4266,17 @@ export class BardicPerformanceDirector3D {
       session.cancelled = true;
       session.cancelReason = reason;
     }
-    const stopped = this.stopPerformance(id, nearbyNpcs, { unmountInstrument: true });
+    const stopped = this.stopPerformance(id, nearbyNpcs, {
+      unmountInstrument: true,
+      reason,
+    });
     return {
       ok: true,
       cancelled: true,
       actorId: id,
       cancelReason: reason,
       hadActiveSession: Boolean(stopped),
+      remainingActiveVoices: this.getActiveVoiceCount(id),
     };
   }
 
@@ -4121,6 +4286,14 @@ export class BardicPerformanceDirector3D {
     }
     for (const actorId of Array.from(this.equippedByActorId.keys())) {
       this.unequipInstrument(actorId);
+    }
+    if (this.synth && typeof this.synth.stopAllVoices === 'function') {
+      this.synth.stopAllVoices('SESSION_TEARDOWN');
+    }
+    if (this.synth && typeof this.synth.dispose === 'function') {
+      this.synth.dispose();
+    } else if (this.audioBridge) {
+      this.audioBridge.dispose();
     }
     this.activeSessionsByActorId.clear();
     this.equippedByActorId.clear();
@@ -4133,6 +4306,9 @@ export class BardicPerformanceDirector3D {
    */
   update(dtSec, worldContext = {}) {
     const dt = clampFinite(dtSec, 0.0, 2.0, 0.016);
+    if (this.audioBridge) {
+      this.audioBridge.advanceClock(dt);
+    }
     const npcs = Array.isArray(worldContext.npcs) ? worldContext.npcs : [];
     const completedEvents = [];
 
@@ -4153,6 +4329,7 @@ export class BardicPerformanceDirector3D {
         const noteEvt = melody[session.nextMelodyIdx];
         const noteDurSec = Math.max(0.09, noteEvt.durationBeats / beatsPerSec);
         this.synth.triggerNote(session.instrument.id, noteEvt.midi, {
+          actorId,
           durationSec: noteDurSec,
           velocity: noteEvt.velocity,
           articulation: noteEvt.articulation,
@@ -4171,12 +4348,14 @@ export class BardicPerformanceDirector3D {
         const chordDurSec = Math.max(0.18, chordEvt.durationBeats / beatsPerSec);
         if (session.instrument.supportsChords) {
           this.synth.triggerChord(session.instrument.id, chordEvt.midiVoicing, {
+            actorId,
             durationSec: chordDurSec,
             velocity: chordEvt.velocity * 0.72,
             strumSpreadSec: 0.022,
           });
         } else {
           this.synth.triggerNote(session.instrument.id, chordEvt.bassMidi, {
+            actorId,
             durationSec: chordDurSec * 0.55,
             velocity: chordEvt.velocity * 0.55,
           });
@@ -4333,12 +4512,16 @@ export class BardicPerformanceDirector3D {
           const pairKey = `${dayKey}:${npcId}`;
           if (this._dailyAffinityRecordedPairs.has(pairKey)) continue;
           this._dailyAffinityRecordedPairs.add(pairKey);
+          const isCampfireEnsemble =
+            session.venueType === 'campfire_circle' ||
+            session.venueType === 'campfire_hearth' ||
+            session.isCampfireDuet === true;
           this.hiddenAffinityEngine.recordPlayerInteractionDeed(
             npcId,
-            'polite_daily_chat',
+            isCampfireEnsemble ? 'campfire_duet_harmony' : 'polite_daily_chat',
             {
               dayIndex: dayKey,
-              subtle: true,
+              subtle: !isCampfireEnsemble,
               npcNameZh: listener.nameZh,
               targetLabelZh: session.song.titleZh,
             }
@@ -4565,5 +4748,55 @@ export class BardicPerformanceDirector3D {
       remainingGold: Number.isFinite(walletGold) ? Math.max(0, walletGold - tonewood.craftFeeGold) : null,
       luthierLineZh: `${shop.masterNameZh}轻叩${tonewood.nameZh}赞叹道：“断崖海风吹足三载的紧致木纹！换上这块面板，这把${inst.titleZh}在海上拉响时连白鸥和须鲸都会循声而来！”`,
     };
+  }
+
+  serialize() {
+    const upgrades = [];
+    for (const [instId, rec] of this.upgradedInstrumentResonanceById.entries()) {
+      upgrades.push([instId, { ...rec }]);
+    }
+    return Object.freeze({
+      contractVersion: 1,
+      ownedInstrumentIds: Object.freeze(Array.from(this.ownedInstrumentIds)),
+      freePlayOctaveShift: this.freePlayOctaveShift,
+      dailyGlobalTipLedger: Object.freeze(Array.from(this._dailyGlobalTipLedger.entries())),
+      dailySettlementTipLedger: Object.freeze(Array.from(this._dailySettlementTipLedger.entries())),
+      upgradedInstrumentResonance: Object.freeze(upgrades),
+    });
+  }
+
+  hydrate(snapshot) {
+    if (!snapshot || typeof snapshot !== 'object') {
+      return { ok: false, errorCode: 'INVALID_BARDIC_SNAPSHOT' };
+    }
+    for (const actorId of Array.from(this.activeSessionsByActorId.keys())) {
+      this.cancelPerformance(actorId, 'HYDRATE_RESET');
+    }
+    this.ownedInstrumentIds = new Set(
+      Array.isArray(snapshot.ownedInstrumentIds) && snapshot.ownedInstrumentIds.length > 0
+        ? snapshot.ownedInstrumentIds.filter((id) => Boolean(MUSICAL_INSTRUMENTS_BY_ID[id]))
+        : ['oak_lute']
+    );
+    if (this.ownedInstrumentIds.size === 0) {
+      this.ownedInstrumentIds.add('oak_lute');
+    }
+    this.freePlayOctaveShift = clampFinite(snapshot.freePlayOctaveShift, -1, 1, 0);
+    this._dailyGlobalTipLedger = new Map(
+      Array.isArray(snapshot.dailyGlobalTipLedger) ? snapshot.dailyGlobalTipLedger : []
+    );
+    this._dailySettlementTipLedger = new Map(
+      Array.isArray(snapshot.dailySettlementTipLedger) ? snapshot.dailySettlementTipLedger : []
+    );
+    this.upgradedInstrumentResonanceById = new Map(
+      Array.isArray(snapshot.upgradedInstrumentResonance) ? snapshot.upgradedInstrumentResonance : []
+    );
+    return {
+      ok: true,
+      ownedInstrumentsCount: this.ownedInstrumentIds.size,
+    };
+  }
+
+  restore(snapshot) {
+    return this.hydrate(snapshot);
   }
 }

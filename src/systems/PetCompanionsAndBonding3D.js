@@ -47,6 +47,9 @@ import {
   AVOIDANCE_PRIORITY,
 } from '../physics/LocalAvoidance.js';
 import {
+  dispatchActorActionTransition,
+} from '../physics/InteractionSocket.js';
+import {
   MAT_MATTE,
   MAT_METAL,
   MAT_EMISSIVE,
@@ -1695,23 +1698,81 @@ export function disposePetCompanionMesh3D(group) {
  */
 const PRIVATE_HIDDEN_RAPPORT_VAULT = new WeakMap();
 
+export const PET_RAPPORT_STAGE_IDS = Object.freeze({
+  WARY_NEWCOMER: 'wary_newcomer',
+  ATTENTIVE_COMPANION: 'attentive_companion',
+  DEVOTED_PARTNER: 'devoted_partner',
+  KINDRED_GUARDIAN: 'kindred_guardian',
+});
+
+const _PET_OPAQUE_MASK = new Uint8Array([0x5a, 0xc3, 0x91, 0x4e, 0x77, 0x2d, 0xb8, 0x65]);
+
+function _encodeOpaquePetRapportToken(petInstanceId, rec) {
+  const payload = JSON.stringify([
+    String(petInstanceId || ''),
+    Math.max(0, Number(rec?.moments ?? 1) | 0),
+    Math.max(0, Number(rec?.giftWarmth ?? 0) | 0),
+  ]);
+  const rawBytes = new TextEncoder().encode(payload);
+  const masked = new Uint8Array(rawBytes.length);
+  for (let i = 0; i < rawBytes.length; i += 1) {
+    masked[i] = rawBytes[i] ^ _PET_OPAQUE_MASK[i % _PET_OPAQUE_MASK.length] ^ ((i * 29) & 0xff);
+  }
+  const b64 = typeof Buffer !== 'undefined'
+    ? Buffer.from(masked).toString('base64')
+    : btoa(Array.from(masked, (b) => String.fromCharCode(b)).join(''));
+  return `CINDERPET1.${b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')}`;
+}
+
+function _decodeOpaquePetRapportToken(token, expectedPetId = '') {
+  if (typeof token !== 'string' || !token.startsWith('CINDERPET1.')) {
+    return null;
+  }
+  try {
+    const body = token.slice('CINDERPET1.'.length).replace(/-/g, '+').replace(/_/g, '/');
+    const padded = body.padEnd(Math.ceil(body.length / 4) * 4, '=');
+    const masked = typeof Buffer !== 'undefined'
+      ? new Uint8Array(Buffer.from(padded, 'base64'))
+      : Uint8Array.from(atob(padded), (c) => c.charCodeAt(0) & 0xff);
+    const plain = new Uint8Array(masked.length);
+    for (let i = 0; i < masked.length; i += 1) {
+      plain[i] = masked[i] ^ _PET_OPAQUE_MASK[i % _PET_OPAQUE_MASK.length] ^ ((i * 29) & 0xff);
+    }
+    const parsed = JSON.parse(new TextDecoder().decode(plain));
+    if (!Array.isArray(parsed)) return null;
+    if (expectedPetId && parsed[0] && String(parsed[0]) !== String(expectedPetId)) {
+      return null;
+    }
+    return {
+      moments: Math.max(0, Number(parsed[1]) | 0),
+      giftWarmth: Math.max(0, Number(parsed[2]) | 0),
+    };
+  } catch (_err) {
+    return null;
+  }
+}
+
 const QUALITATIVE_RAPPORT_TIERS = Object.freeze([
   Object.freeze({
+    stageId: PET_RAPPORT_STAGE_IDS.WARY_NEWCOMER,
     minInternalMoments: 0,
     demeanorTagZh: '初识温顺',
     postureSummaryZh: '跟在主人身侧不远处轻步随行，偶尔抬头确认主人的方向。',
   }),
   Object.freeze({
+    stageId: PET_RAPPORT_STAGE_IDS.ATTENTIVE_COMPANION,
     minInternalMoments: 3,
     demeanorTagZh: '熟稔亲近',
     postureSummaryZh: '听见呼唤便竖起耳朵小跑凑近，停步时会歪头贴近靴边。',
   }),
   Object.freeze({
+    stageId: PET_RAPPORT_STAGE_IDS.DEVOTED_PARTNER,
     minInternalMoments: 7,
     demeanorTagZh: '默契相伴',
     postureSummaryZh: '摇着尾巴绕着小腿轻快转圈，常在草丛与岸边帮主人留意宝物。',
   }),
   Object.freeze({
+    stageId: PET_RAPPORT_STAGE_IDS.KINDRED_GUARDIAN,
     minInternalMoments: 12,
     demeanorTagZh: '形影相依',
     postureSummaryZh: '安心翻出肚皮撒娇或轻蹭掌心，时常主动叼来亮晶晶的鹅卵石、药草与鲜鱼献给主人。',
@@ -1866,6 +1927,11 @@ export class PetCompanionDirector3D {
     const species = getPetSpeciesArchetype(enc.speciesId);
     const food = PET_FOOD_ITEMS_CATALOG[foodItemId];
     const isCrouching = options.isPlayerCrouching !== false;
+    if (isCrouching && options.actorController) {
+      dispatchActorActionTransition(options.actorController, 'feeding_pet_crouch', {
+        durationSec: 0.35,
+      });
+    }
 
     if (!isCrouching) {
       enc.behaviorState = PET_BEHAVIOR_STATES.WILD_WARY;
@@ -1917,6 +1983,11 @@ export class PetCompanionDirector3D {
     if (!enc) return { ok: false, reasonZh: '未找到该野外小动物。' };
     const species = getPetSpeciesArchetype(enc.speciesId);
     const isCrouching = options.isPlayerCrouching !== false;
+    if (isCrouching && options.actorController) {
+      dispatchActorActionTransition(options.actorController, 'feeding_pet_crouch', {
+        durationSec: 0.35,
+      });
+    }
 
     if (!isCrouching || !enc.fedFavoriteFood) {
       enc.lastCueZh = `${species.nameZh}还有些害羞，先蹲下投喂它爱吃的食物再伸手抚摸吧。`;
@@ -2293,15 +2364,23 @@ export class PetCompanionDirector3D {
    * 5C. Non-Numeric Interaction, Gift Offering & Field Utility Skills
    * ---------------------------------------------------------------------- */
 
-  interactAffectionatelyWithAdoptedPet(petInstanceId, action = 'stroke_chin') {
-    return this.interactWithAdoptedPet(petInstanceId, action);
+  interactAffectionatelyWithAdoptedPet(petInstanceId, action = 'stroke_chin', options = {}) {
+    return this.interactWithAdoptedPet(petInstanceId, action, options);
   }
 
-  interactWithAdoptedPet(petInstanceId, action = 'stroke_chin') {
+  interactWithAdoptedPet(petInstanceId, action = 'stroke_chin', options = {}) {
     const pet = this.adoptedPets.get(petInstanceId);
     if (!pet) return null;
     const species = getPetSpeciesArchetype(pet.speciesId);
-    const rapportRec = recordHiddenRapportMoment(pet.rapportToken, action === 'hand_feed_treat' ? 2 : 1);
+    if (options && options.actorController) {
+      dispatchActorActionTransition(options.actorController, 'feeding_pet_crouch', {
+        durationSec: 0.35,
+      });
+    }
+    const foodId = options?.foodItemId ? String(options.foodItemId) : null;
+    const isFavoriteFood = Boolean(foodId && species.preferredFoods.includes(foodId));
+    const weight = isFavoriteFood ? 4 : (action === 'hand_feed_treat' || foodId ? 2 : 1);
+    const rapportRec = recordHiddenRapportMoment(pet.rapportToken, weight);
     const tier = resolveQualitativeRapportTier(pet.rapportToken);
 
     if (pet.carriedGiftId) {
@@ -2339,9 +2418,141 @@ export class PetCompanionDirector3D {
 
     return {
       receivedGiftId: null,
+      rapportStageId: tier.stageId,
       demeanorTagZh: tier.demeanorTagZh,
       cueZh: pet.activeBondCueZh,
     };
+  }
+
+  /**
+   * Canonical WP-05-07 pet bonding entry point:
+   * Dispatches 'feeding_pet_crouch' ('crouch_pet_and_feed_animal') on the actor controller,
+   * advances implicit qualitative rapport stage, and evaluates newly unlocked field/combat assistance.
+   */
+  feedOrPetAdoptedCompanion(petInstanceId, options = {}) {
+    const pet = this.adoptedPets.get(petInstanceId);
+    if (!pet) {
+      return { ok: false, errorCode: 'PET_NOT_FOUND' };
+    }
+    const species = getPetSpeciesArchetype(pet.speciesId);
+    const beforeTier = resolveQualitativeRapportTier(pet.rapportToken);
+
+    let actionDispatchResult = null;
+    if (options.actorController) {
+      actionDispatchResult = dispatchActorActionTransition(
+        options.actorController,
+        options.actionId || 'feeding_pet_crouch',
+        { durationSec: options.durationSec ?? 0.35 }
+      );
+      if (!actionDispatchResult.ok) {
+        return {
+          ok: false,
+          errorCode: actionDispatchResult.errorCode || 'ACTION_DISPATCH_FAILED',
+          actionDispatchResult,
+        };
+      }
+    }
+
+    const foodItemId = options.foodItemId ? String(options.foodItemId) : null;
+    const interactionType = foodItemId ? 'hand_feed_treat' : (options.interactionType || 'stroke_chin');
+    const interactionOutcome = this.interactWithAdoptedPet(petInstanceId, interactionType, {
+      ...options,
+      actorController: null, // already dispatched and validated above
+    });
+    const afterTier = resolveQualitativeRapportTier(pet.rapportToken);
+    const fieldSupport = this.evaluatePetExplorationAndCombatSupport(petInstanceId, options.worldContext || {});
+
+    return Object.freeze({
+      ok: true,
+      petInstanceId: pet.petInstanceId,
+      speciesId: species.id,
+      previousRapportStageId: beforeTier.stageId,
+      currentRapportStageId: afterTier.stageId,
+      rapportStageAdvanced: beforeTier.stageId !== afterTier.stageId,
+      demeanorTagZh: afterTier.demeanorTagZh,
+      preferredFoodAccepted: Boolean(foodItemId && species.preferredFoods.includes(foodItemId)),
+      receivedGiftId: interactionOutcome?.receivedGiftId || null,
+      actionDispatchResult,
+      fieldSupport,
+      cueZh: interactionOutcome?.cueZh || pet.activeBondCueZh,
+    });
+  }
+
+  /**
+   * Evaluates concrete, verifiable exploration & combat assistance behaviors unlocked
+   * by the companion pet's current qualitative rapport stage (zero numeric fields).
+   */
+  evaluatePetExplorationAndCombatSupport(petInstanceId, worldContext = {}) {
+    const pet = this.adoptedPets.get(petInstanceId);
+    if (!pet) return null;
+    const species = getPetSpeciesArchetype(pet.speciesId);
+    const tier = resolveQualitativeRapportTier(pet.rapportToken);
+    const stageId = tier.stageId;
+
+    const speciesResourceTargetMap = {
+      pastoral_hound: 'buried_truffle_and_supply_chest',
+      tabby_housecat: 'granary_pest_and_stealth_critter',
+      woodland_red_fox: 'rare_forest_dew_herb_cluster',
+      hunting_falcon: worldContext.isAtSea ? 'submerged_reef_and_shoal' : 'ridge_vantage_and_game_trail',
+      tawny_owl: 'labyrinth_tripwire_and_hidden_switch',
+      moss_box_turtle: 'streamside_apothecary_moss_node',
+      masked_ferret: 'narrow_rock_crevice_key_cache',
+      harbor_otter: 'deep_water_silver_trout_school',
+      mini_walking_shroom: 'damp_cavern_luminescent_spore_patch',
+    };
+
+    const speciesCombatAssistMap = {
+      pastoral_hound: 'night_sentry_bark_and_flank_harass',
+      tabby_housecat: 'silent_low_crouch_stealth_sync',
+      woodland_red_fox: 'rear_brush_feint_distraction',
+      hunting_falcon: 'high_altitude_ambush_spotter_screech',
+      tawny_owl: 'dark_corridor_stalker_reveal_hoot',
+      moss_box_turtle: 'emergency_herb_vial_side_delivery',
+      masked_ferret: 'skirmish_dropped_pouch_snatch',
+      harbor_otter: 'waterside_ footing_splash_diversion',
+      mini_walking_shroom: 'soothing_spore_stamina_recovery_pulse',
+    };
+
+    const isAttentiveOrHigher =
+      stageId === PET_RAPPORT_STAGE_IDS.ATTENTIVE_COMPANION ||
+      stageId === PET_RAPPORT_STAGE_IDS.DEVOTED_PARTNER ||
+      stageId === PET_RAPPORT_STAGE_IDS.KINDRED_GUARDIAN;
+    const isDevotedOrHigher =
+      stageId === PET_RAPPORT_STAGE_IDS.DEVOTED_PARTNER ||
+      stageId === PET_RAPPORT_STAGE_IDS.KINDRED_GUARDIAN;
+    const isKindred = stageId === PET_RAPPORT_STAGE_IDS.KINDRED_GUARDIAN;
+
+    let supportMode = 'basic_cautious_follow';
+    let behaviorCueZh = `${pet.nicknameZh}安静跟在身侧熟悉步调，尚未主动离开脚边外出探查。`;
+    if (isKindred) {
+      supportMode = 'kindred_guardian_full_scout_and_fetch';
+      behaviorCueZh = `${pet.nicknameZh}与你心意相通，不仅主动嗅探标出周边采集点与伏兵动向，还会衔回珍稀小礼。`;
+    } else if (isDevotedOrHigher) {
+      supportMode = 'tactical_ambush_alert_and_combat_assist';
+      behaviorCueZh = `${pet.nicknameZh}敏锐留意四周风吹草动，在探索中标出采集目标并在遇袭时主动预警策应。`;
+    } else if (isAttentiveOrHigher) {
+      supportMode = 'proactive_resource_node_highlight';
+      behaviorCueZh = `${pet.nicknameZh}开始主动替你嗅探与指引附近的自然采集点。`;
+    }
+
+    return Object.freeze({
+      petInstanceId: pet.petInstanceId,
+      speciesId: species.id,
+      rapportStageId: stageId,
+      demeanorTagZh: tier.demeanorTagZh,
+      supportMode,
+      proactiveResourceHighlight: isAttentiveOrHigher,
+      highlightedResourceKind: isAttentiveOrHigher
+        ? (speciesResourceTargetMap[species.id] || 'nearby_natural_curio')
+        : null,
+      ambushEarlyWarning: isDevotedOrHigher,
+      combatFlankAssistance: isDevotedOrHigher,
+      combatAssistActionId: isDevotedOrHigher
+        ? (speciesCombatAssistMap[species.id] || 'companion_alert_posture')
+        : null,
+      spontaneousGiftRetrieval: isKindred,
+      behaviorCueZh,
+    });
   }
 
   _attachCarriedGift(pet, giftId) {
@@ -3514,6 +3725,7 @@ export class PetCompanionDirector3D {
       coatNameZh: coat.nameZh,
       nicknameZh: pet.nicknameZh,
       behaviorState: pet.behaviorState,
+      rapportStageId: tier.stageId,
       rapportDemeanorZh: tier.demeanorTagZh,
       rapportPostureDescZh: tier.postureSummaryZh,
       liveCueZh: pet.activeBondCueZh,
@@ -3554,6 +3766,141 @@ export class PetCompanionDirector3D {
       }
     }
     return Object.freeze(guards);
+  }
+
+  /**
+   * Secondary frame-locked update entry point (e.g. when both world loop and entourage
+   * coordinator invoke companion updates in the same physics frame). Delegates to
+   * update() so each frameId advances simulation strictly ONCE.
+   */
+  stepPhysicsFrame(frameId, dt = 0.016, context = {}) {
+    return this.update(dt, {
+      ...(context && typeof context === 'object' ? context : {}),
+      frameId,
+    });
+  }
+
+  /**
+   * Serializes all adopted pets, placements, and opaque non-numeric rapport tokens.
+   * Guaranteed 0 plaintext numeric affinity/rapport fields in the snapshot.
+   */
+  serialize() {
+    const pets = [];
+    for (const pet of this.adoptedPets.values()) {
+      const vaultRec = PRIVATE_HIDDEN_RAPPORT_VAULT.get(pet.rapportToken) || {
+        moments: 1,
+        giftWarmth: 0,
+      };
+      const tier = resolveQualitativeRapportTier(pet.rapportToken);
+      pets.push(
+        Object.freeze({
+          petInstanceId: pet.petInstanceId,
+          speciesId: pet.speciesId,
+          coatId: pet.coatId,
+          nicknameZh: pet.nicknameZh,
+          behaviorState: pet.behaviorState,
+          rapportStageId: tier.stageId,
+          opaqueRapportToken: _encodeOpaquePetRapportToken(pet.petInstanceId, vaultRec),
+          position: Object.freeze({
+            x: Number(pet.meshGroup.position.x.toFixed(4)),
+            y: Number(pet.meshGroup.position.y.toFixed(4)),
+            z: Number(pet.meshGroup.position.z.toFixed(4)),
+          }),
+          yaw: Number((pet.meshGroup.rotation.y || 0).toFixed(4)),
+          carriedGiftId: pet.carriedGiftId || null,
+          leasedPremisesId: pet.leasedPremisesId || null,
+          leasedPremisesBedPos: pet.leasedPremisesBedPos
+            ? Object.freeze({
+                x: Number(pet.leasedPremisesBedPos.x) || 0,
+                y: Number(pet.leasedPremisesBedPos.y) || 0,
+                z: Number(pet.leasedPremisesBedPos.z) || 0,
+              })
+            : null,
+          sailingShipAssignment: pet.sailingShipAssignment
+            ? Object.freeze({ ...pet.sailingShipAssignment })
+            : null,
+        })
+      );
+    }
+
+    return Object.freeze({
+      contractVersion: 1,
+      adoptedPets: Object.freeze(pets),
+    });
+  }
+
+  hydrate(snapshot) {
+    if (!snapshot || typeof snapshot !== 'object') {
+      return { ok: false, errorCode: 'INVALID_PET_SNAPSHOT' };
+    }
+    const list = Array.isArray(snapshot.adoptedPets)
+      ? snapshot.adoptedPets
+      : Array.isArray(snapshot.pets)
+        ? snapshot.pets
+        : null;
+    if (!list) {
+      return { ok: false, errorCode: 'MISSING_ADOPTED_PETS_ARRAY' };
+    }
+
+    this.dispose();
+    this.lastFrameId = null;
+
+    const stageFallbackMoments = {
+      [PET_RAPPORT_STAGE_IDS.WARY_NEWCOMER]: 0,
+      [PET_RAPPORT_STAGE_IDS.ATTENTIVE_COMPANION]: 4,
+      [PET_RAPPORT_STAGE_IDS.DEVOTED_PARTNER]: 8,
+      [PET_RAPPORT_STAGE_IDS.KINDRED_GUARDIAN]: 13,
+    };
+
+    for (let i = 0; i < list.length; i += 1) {
+      const item = list[i];
+      if (!item || !item.speciesId) continue;
+
+      const decoded = _decodeOpaquePetRapportToken(item.opaqueRapportToken, item.petInstanceId);
+      const restoredMoments = decoded
+        ? decoded.moments
+        : (stageFallbackMoments[item.rapportStageId] ?? 1);
+
+      const rec = this.adoptCompanionDirect(item.speciesId, {
+        petInstanceId: item.petInstanceId,
+        coatId: item.coatId,
+        nicknameZh: item.nicknameZh,
+        position: item.position || { x: 0, y: 0, z: 0 },
+        yaw: Number(item.yaw) || 0,
+        initialRapportMoments: Math.max(0, restoredMoments),
+      });
+
+      // Preserve exact 0-moment wary newcomer stage when serialized at stage 0
+      PRIVATE_HIDDEN_RAPPORT_VAULT.set(rec.rapportToken, {
+        moments: Math.max(0, restoredMoments),
+        giftWarmth: decoded ? decoded.giftWarmth : 0,
+      });
+
+      if (item.behaviorState && Object.values(PET_BEHAVIOR_STATES).includes(item.behaviorState)) {
+        rec.behaviorState = item.behaviorState;
+      }
+      if (item.carriedGiftId && PET_GIFT_TYPES_CATALOG[item.carriedGiftId]) {
+        this._attachCarriedGift(rec, item.carriedGiftId);
+      }
+      if (item.leasedPremisesId && item.leasedPremisesBedPos) {
+        this.assignPetToLeasedPremises(
+          rec.petInstanceId,
+          item.leasedPremisesId,
+          item.leasedPremisesBedPos
+        );
+      } else if (item.sailingShipAssignment) {
+        rec.sailingShipAssignment = { ...item.sailingShipAssignment };
+      }
+    }
+
+    return {
+      ok: true,
+      restoredPetsCount: this.adoptedPets.size,
+    };
+  }
+
+  restore(snapshot) {
+    return this.hydrate(snapshot);
   }
 
   dispose() {

@@ -64,6 +64,11 @@ import {
   buildSubterraneanMineableOreVein3D,
   SubterraneanWorldAndFactionsDirector3D,
 } from '../systems/SubterraneanWorldAndFactions3D.js';
+import {
+  SPATIAL_DOMAIN_IDS,
+  MapDomainResolver,
+  SubterraneanFogMapModel,
+} from '../ui/maps/index.js';
 
 export {
   MIN_SUBTERRANEAN_ROCK_CIE_L01,
@@ -20060,6 +20065,9 @@ export class LabyrinthInstanceController3D {
     this._elapsedSec = 0;
     this._brazierSequenceActive = false;
     this._brazierSequenceTimer = 0;
+    this.mapDomainResolver = new MapDomainResolver({ discoveryRadiusMeters: 16.0 });
+    this.fogMapModel = null;
+    this._lastKnownPartyPositions = [];
   }
 
   _emit(type, payload = {}) {
@@ -20658,13 +20666,27 @@ export class LabyrinthInstanceController3D {
             ensureAllEightRoomTypes: Boolean(entranceIdOrCustom.ensureAllEightRoomTypes),
           };
 
+    const sanitizeSurfaceY = (wx, wz, rawY) => {
+      const candidate = Number(rawY);
+      if (Number.isFinite(candidate) && candidate >= 0) return candidate;
+      if (this.worldDirector && typeof this.worldDirector.getWalkableY === 'function') {
+        const sampled = Number(this.worldDirector.getWalkableY(wx, wz, Math.max(0, Number(spec.worldPos?.y) || 8.5)));
+        if (Number.isFinite(sampled) && sampled >= 0) return sampled;
+      }
+      return Math.max(0, Number(spec.worldPos?.y) || 8.5);
+    };
+
+    const safeGateReturnY = sanitizeSurfaceY(spec.worldPos.x, spec.worldPos.z + 2.2, spec.worldPos.y);
     const units = Array.isArray(partyUnits) ? partyUnits : [partyUnits].filter(Boolean);
-    const savedReturnPositions = units.map((u, idx) => ({
-      unitId: u.id || `member_${idx}`,
-      position: u.position
-        ? { x: u.position.x, y: u.position.y, z: u.position.z }
-        : { x: spec.worldPos.x, y: spec.worldPos.y, z: spec.worldPos.z + 2.2 },
-    }));
+    const savedReturnPositions = units.map((u, idx) => {
+      const rx = Number.isFinite(Number(u?.position?.x)) ? Number(u.position.x) : spec.worldPos.x;
+      const rz = Number.isFinite(Number(u?.position?.z)) ? Number(u.position.z) : spec.worldPos.z + 2.2;
+      const ry = sanitizeSurfaceY(rx, rz, u?.position?.y);
+      return {
+        unitId: u.id || `member_${idx}`,
+        position: { x: rx, y: ry, z: rz },
+      };
+    });
 
     const sessionSeed = spec.seed || `aincrad::${spec.id}`;
     this.activeSession = {
@@ -20684,13 +20706,14 @@ export class LabyrinthInstanceController3D {
       ensureAllEightRoomTypes: Boolean(spec.ensureAllEightRoomTypes),
       returnWorldPos: {
         x: spec.worldPos.x,
-        y: spec.worldPos.y,
+        y: safeGateReturnY,
         z: spec.worldPos.z + 2.2,
       },
       savedReturnPositions,
       clearedFloors: new Set(),
     };
 
+    this.fogMapModel = this.mapDomainResolver.getOrCreateFogModel(this.activeSession.sessionKey);
     this._activateDungeonSceneAtmosphere();
     this._mountFloor(1, units, 'entrance');
     this._updateDungeonChiaroscuroPointLights(this._elapsedSec, units);
@@ -20804,29 +20827,47 @@ export class LabyrinthInstanceController3D {
     }
 
     this._captureCurrentFloorProgress();
-    const returnDefault = { ...this.activeSession.returnWorldPos };
-    const savedMap = new Map(this.activeSession.savedReturnPositions.map((s) => [s.unitId, s.position]));
+    const rawDefault = this.activeSession.returnWorldPos || { x: 0, y: 8.5, z: 0 };
+    const returnDefault = {
+      x: Number(rawDefault.x ?? 0),
+      y: Math.max(0, Number.isFinite(Number(rawDefault.y)) ? Number(rawDefault.y) : 8.5),
+      z: Number(rawDefault.z ?? 0),
+    };
+    const savedMap = new Map(
+      (this.activeSession.savedReturnPositions || []).map((s) => [s.unitId, s.position])
+    );
 
     const units = Array.isArray(partyUnits) ? partyUnits : [partyUnits].filter(Boolean);
     units.forEach((u, idx) => {
       const saved = savedMap.get(u.id || `member_${idx}`) || returnDefault;
       if (u.position) {
-        u.position.x = saved.x + (idx % 2) * 0.9;
-        u.position.y = saved.y;
-        u.position.z = saved.z + Math.floor(idx / 2) * 0.9;
+        const offsetX = idx === 0 ? 0 : (idx % 2) * 0.9;
+        const offsetZ = idx === 0 ? 0 : Math.floor(idx / 2) * 0.9;
+        u.position.x = Number(saved.x ?? returnDefault.x) + offsetX;
+        u.position.y = Math.max(
+          0,
+          Number.isFinite(Number(saved.y)) && Number(saved.y) >= 0 ? Number(saved.y) : returnDefault.y
+        );
+        u.position.z = Number(saved.z ?? returnDefault.z) + offsetZ;
       }
     });
 
     this._unmountActiveFloorMesh();
     const exitedEntranceId = this.activeSession.entranceId;
     this.activeSession = null;
+    this._lastKnownPartyPositions = [];
     this._restoreOutdoorSceneAtmosphere();
 
-    this._emit('labyrinth_exited', { entranceId: exitedEntranceId, returnWorldPos: returnDefault });
+    this._emit('labyrinth_exited', {
+      entranceId: exitedEntranceId,
+      returnWorldPos: returnDefault,
+      spatialDomainId: SPATIAL_DOMAIN_IDS.OVERWORLD,
+    });
     return {
       ok: true,
       exitedEntranceId,
       returnWorldPos: returnDefault,
+      spatialDomainId: SPATIAL_DOMAIN_IDS.OVERWORLD,
       hud: this.getHudSnapshot(),
     };
   }
@@ -20838,13 +20879,191 @@ export class LabyrinthInstanceController3D {
         b?.telegraphMesh?.userData?.telegraphRig?.dispose?.();
       }
       this.mechanismController.unregisterDynamicMechanismsByPrefix(`lab_f${this.activeFloorData.floorNumber}_`);
-      if (this.activeFloorData.floorGroup.parent) {
-        this.activeFloorData.floorGroup.parent.remove(this.activeFloorData.floorGroup);
+      if (this.activeFloorData.floorGroup) {
+        if (this.activeFloorData.floorGroup.parent) {
+          this.activeFloorData.floorGroup.parent.remove(this.activeFloorData.floorGroup);
+        }
+      }
+    }
+    if (this.instanceSceneRoot && Array.isArray(this.instanceSceneRoot.children)) {
+      for (let i = this.instanceSceneRoot.children.length - 1; i >= 0; i--) {
+        const child = this.instanceSceneRoot.children[i];
+        if (child && child !== this.dungeonLightingRoot) {
+          this.instanceSceneRoot.remove(child);
+        }
       }
     }
     this.activeFloorData = null;
     this._brazierSequenceActive = false;
     this._inBossSanctumVistaMode = false;
+  }
+
+  _recordPartyPositionsSnapshot(units = []) {
+    if (!this.activeSession || !this.activeFloorData) return;
+    const list = Array.isArray(units) ? units.filter(Boolean) : [];
+    if (list.length === 0) return;
+    this._lastKnownPartyPositions = list
+      .filter((u) => u && u.position && Number.isFinite(Number(u.position.x)) && Number.isFinite(Number(u.position.z)))
+      .map((u, idx) => ({
+        unitId: String(u.id || `member_${idx}`),
+        floorNumber: this.activeFloorData.floorNumber,
+        position: {
+          x: Number(u.position.x),
+          y: Number(u.position.y),
+          z: Number(u.position.z),
+        },
+      }));
+  }
+
+  buildActiveFloorMapTopology() {
+    if (!this.activeFloorData) return null;
+    const floorNumber = Math.max(1, Number(this.activeFloorData.floorNumber) || 1);
+    const floorIndex = -floorNumber;
+
+    const rooms = (this.activeFloorData.rooms || []).map((rm) => ({
+      id: rm.id,
+      nameZh: rm.nameZh || rm.archetypeNameZh || rm.id,
+      kind: rm.type || 'chamber',
+      floorIndex,
+      x: rm.centerX,
+      z: rm.centerZ,
+      width: Math.max(4, rm.maxX - rm.minX),
+      depth: Math.max(4, rm.maxZ - rm.minZ),
+      minX: rm.minX,
+      maxX: rm.maxX,
+      minZ: rm.minZ,
+      maxZ: rm.maxZ,
+    }));
+
+    const corridors = (this.activeFloorData.corridors || []).map((cor, idx) => ({
+      id: cor.id || `f${floorNumber}_corridor_${idx}`,
+      floorIndex,
+      fromRoomId: cor.fromRoomId || null,
+      toRoomId: cor.toRoomId || null,
+      from: {
+        x: Number(cor.startPos?.x ?? cor.segments?.[0]?.minX ?? this.instanceOffset.x),
+        z: Number(cor.startPos?.z ?? cor.segments?.[0]?.minZ ?? this.instanceOffset.z),
+      },
+      to: {
+        x: Number(cor.endPos?.x ?? cor.segments?.[cor.segments.length - 1]?.maxX ?? this.instanceOffset.x),
+        z: Number(cor.endPos?.z ?? cor.segments?.[cor.segments.length - 1]?.maxZ ?? this.instanceOffset.z),
+      },
+      widthMeters: Number(cor.widthM || 3.5),
+    }));
+
+    const doors = [];
+    const seenDoorKeys = new Set();
+    for (const rm of this.activeFloorData.rooms || []) {
+      for (const d of rm.attachedDoors || []) {
+        const key = `${Math.round(d.x * 10)}_${Math.round(d.z * 10)}`;
+        if (seenDoorKeys.has(key)) continue;
+        seenDoorKeys.add(key);
+        doors.push({
+          id: `f${floorNumber}_door_${doors.length}`,
+          floorIndex,
+          fromRoomId: rm.id,
+          toRoomId: d.neighborRoomId || null,
+          x: Number(d.x),
+          z: Number(d.z),
+          doorState: d.isSecret ? 'locked' : 'open',
+        });
+      }
+    }
+
+    const stairs = [];
+    if (this.activeFloorData.entranceSpawnPos) {
+      stairs.push({
+        id: `f${floorNumber}_stairs_up`,
+        floorIndex,
+        roomId: this.activeFloorData.entranceRoomId || rooms[0]?.id || null,
+        direction: 'up',
+        targetFloorIndex: floorNumber <= 1 ? 0 : -(floorNumber - 1),
+        labelZh: floorNumber <= 1 ? '返地表传送石阶' : `返回地下${floorNumber - 1}层阶梯`,
+        x: this.activeFloorData.entranceSpawnPos.x,
+        z: this.activeFloorData.entranceSpawnPos.z,
+      });
+    }
+    if (this.activeFloorData.nextFloorPortalPos) {
+      stairs.push({
+        id: `f${floorNumber}_stairs_down`,
+        floorIndex,
+        roomId: this.activeFloorData.bossRoomId || rooms[rooms.length - 1]?.id || null,
+        direction: 'down',
+        targetFloorIndex: -(floorNumber + 1),
+        labelZh: `通往地下${floorNumber + 1}层深渊石阶`,
+        x: this.activeFloorData.nextFloorPortalPos.x,
+        z: this.activeFloorData.nextFloorPortalPos.z,
+      });
+    }
+
+    return {
+      floorIndex,
+      rooms,
+      corridors,
+      doors,
+      stairs,
+    };
+  }
+
+  _revealActiveFloorFogAt(wx, wz, radiusM = 16.0) {
+    if (!this.activeSession || !this.activeFloorData) return null;
+    if (!this.fogMapModel) {
+      this.fogMapModel = this.mapDomainResolver.getOrCreateFogModel(this.activeSession.sessionKey);
+    }
+    const floorIndex = -Math.max(1, Number(this.activeFloorData.floorNumber) || 1);
+    const topology = this.buildActiveFloorMapTopology();
+    for (const rm of this.activeFloorData.rooms || []) {
+      if (rm.discovered) {
+        this.fogMapModel.revealRoom(floorIndex, rm.id, topology);
+      }
+      if (wx >= rm.minX - 0.5 && wx <= rm.maxX + 0.5 && wz >= rm.minZ - 0.5 && wz <= rm.maxZ + 0.5) {
+        rm.discovered = true;
+        this.fogMapModel.revealRoom(floorIndex, rm.id, topology);
+      }
+    }
+    return this.fogMapModel.revealAtPosition(floorIndex, wx, wz, radiusM, topology);
+  }
+
+  getMapDomainContext(playerPos = null) {
+    if (!this.isInsideLabyrinth()) {
+      return {
+        domainId: 'overworld',
+        spatialDomainId: SPATIAL_DOMAIN_IDS.OVERWORLD,
+        inDungeon: false,
+        playerPos: playerPos || { x: 0, y: 8.5, z: 0 },
+      };
+    }
+    const floorNumber = Math.max(1, Number(this.activeFloorData.floorNumber) || 1);
+    const floorIndex = -floorNumber;
+    const fallbackPos =
+      this._lastKnownPartyPositions[0]?.position ||
+      this.activeFloorData.entranceSpawnPos || {
+        x: this.instanceOffset.x,
+        y: this.activeFloorData.worldOrigin.y,
+        z: this.instanceOffset.z,
+      };
+    const effectivePos = playerPos || fallbackPos;
+    if (!this.fogMapModel) {
+      this.fogMapModel = this.mapDomainResolver.getOrCreateFogModel(this.activeSession.sessionKey);
+    }
+    const topology = this.buildActiveFloorMapTopology();
+    return {
+      domainId: 'subterranean',
+      spatialDomainId: SPATIAL_DOMAIN_IDS.SUBTERRANEAN,
+      inDungeon: true,
+      dungeonId: this.activeSession.sessionKey,
+      labyrinthId: this.activeSession.entranceId,
+      dungeonNameZh: this.activeSession.labyrinthNameZh,
+      floorIndex,
+      dungeonFloor: floorIndex,
+      playerPos: effectivePos,
+      fogModel: this.fogMapModel,
+      dungeonTopology: topology,
+    };
+  }
+
+  resolveSubterraneanMap(playerPos = null, options = {}) {
+    return this.mapDomainResolver.resolve(this.getMapDomainContext(playerPos), options);
   }
 
   _mountFloor(floorNumber, partyUnits = [], arrivalPoint = 'entrance') {
@@ -20898,19 +21117,59 @@ export class LabyrinthInstanceController3D {
       this._applyFloorProgressSnapshot(this.savedFloorStates.get(stateKey));
     }
 
+    const isInPlaceRestore =
+      arrivalPoint && typeof arrivalPoint === 'object' && Array.isArray(arrivalPoint.inPlacePartyPositions);
+
     const spawn =
       arrivalPoint === 'boss_portal' && this.activeFloorData.nextFloorPortalPos
         ? this.activeFloorData.nextFloorPortalPos
         : this.activeFloorData.entranceSpawnPos;
 
     const units = Array.isArray(partyUnits) ? partyUnits : [partyUnits].filter(Boolean);
-    units.forEach((u, idx) => {
-      if (u && u.position) {
-        u.position.x = spawn.x + ((idx % 2) - 0.5) * 0.9;
-        u.position.y = spawn.y;
-        u.position.z = spawn.z + Math.floor(idx / 2) * 0.9;
-      }
-    });
+    if (isInPlaceRestore) {
+      const savedPosMap = new Map(
+        arrivalPoint.inPlacePartyPositions
+          .filter((p) => p && Number(p.floorNumber || floorNumber) === floorNumber)
+          .map((p) => [String(p.unitId), p.position])
+      );
+      units.forEach((u, idx) => {
+        if (!u || !u.position) return;
+        const unitKey = String(u.id || `member_${idx}`);
+        const savedPos = savedPosMap.get(unitKey) || arrivalPoint.inPlacePartyPositions[idx]?.position;
+        if (savedPos && Number.isFinite(Number(savedPos.x)) && Number.isFinite(Number(savedPos.z))) {
+          u.position.x = Number(savedPos.x);
+          u.position.z = Number(savedPos.z);
+          const restoredY = Number(savedPos.y);
+          u.position.y =
+            Number.isFinite(restoredY) && restoredY < 0
+              ? restoredY
+              : this.getWalkableY(u.position.x, u.position.z, floorY, {
+                  domainId: SPATIAL_DOMAIN_IDS.SUBTERRANEAN,
+                });
+        } else {
+          u.position.x = spawn.x;
+          u.position.y = spawn.y;
+          u.position.z = spawn.z;
+        }
+      });
+    } else {
+      units.forEach((u, idx) => {
+        if (u && u.position) {
+          const candX = idx === 0 ? spawn.x : spawn.x + ((idx % 2) - 0.5) * 0.9;
+          const candZ = idx === 0 ? spawn.z : spawn.z + Math.floor(idx / 2) * 0.9;
+          const safeSpot = this.isWalkable(candX, candZ) ? { x: candX, z: candZ } : { x: spawn.x, z: spawn.z };
+          u.position.x = safeSpot.x;
+          u.position.z = safeSpot.z;
+          u.position.y = this.getWalkableY(safeSpot.x, safeSpot.z, spawn.y, {
+            domainId: SPATIAL_DOMAIN_IDS.SUBTERRANEAN,
+          });
+        }
+      });
+    }
+
+    const revealPos = units[0]?.position || spawn;
+    this._revealActiveFloorFogAt(revealPos.x, revealPos.z, 16.0);
+    this._recordPartyPositionsSnapshot(units);
   }
 
   getActiveStratumProfile() {
@@ -21015,39 +21274,51 @@ export class LabyrinthInstanceController3D {
     };
   }
 
-  getWalkableY(wx, wz, currentY = null) {
-    if (this.activeFloorData) {
-      let bestY = null;
-      for (const slab of this.activeFloorData.walkableSlabs) {
-        if (wx >= slab.minX && wx <= slab.maxX && wz >= slab.minZ && wz <= slab.maxZ) {
-          if (bestY === null || slab.y > bestY) {
-            bestY = slab.y;
-          }
+  getWalkableY(wx, wz, currentY = null, options = {}) {
+    const requestedDomainId = options?.domainId;
+    if (requestedDomainId === SPATIAL_DOMAIN_IDS.OVERWORLD || !this.activeFloorData) {
+      const safeCurrentSurfaceY =
+        currentY !== null && Number.isFinite(Number(currentY)) && Number(currentY) >= 0
+          ? Number(currentY)
+          : 6.0;
+      if (this.worldDirector && typeof this.worldDirector.getWalkableY === 'function') {
+        const surfaceY = Number(this.worldDirector.getWalkableY(wx, wz, safeCurrentSurfaceY));
+        return Number.isFinite(surfaceY) ? Math.max(0, surfaceY) : safeCurrentSurfaceY;
+      }
+      return currentY !== null && Number.isFinite(Number(currentY)) ? Math.max(0, Number(currentY)) : 0;
+    }
+
+    let bestY = null;
+    for (const slab of this.activeFloorData.walkableSlabs) {
+      if (wx >= slab.minX && wx <= slab.maxX && wz >= slab.minZ && wz <= slab.maxZ) {
+        if (bestY === null || slab.y > bestY) {
+          bestY = slab.y;
         }
       }
-      if (bestY !== null) return bestY;
-      if (typeof this.activeFloorData.terrainHeightSampler === 'function') {
-        const bounds = this.activeFloorData.terrainReliefBounds;
-        if (
-          !bounds ||
-          (wx >= bounds.minX - 12 && wx <= bounds.maxX + 12 && wz >= bounds.minZ - 12 && wz <= bounds.maxZ + 12)
-        ) {
-          return this.activeFloorData.terrainHeightSampler(wx, wz);
-        }
-      }
-      const distFromInstance = Math.hypot(wx - this.instanceOffset.x, wz - this.instanceOffset.z);
-      if (distFromInstance < 600) {
-        return this.activeFloorData.worldOrigin.y;
+    }
+    if (bestY !== null) return bestY;
+    if (typeof this.activeFloorData.terrainHeightSampler === 'function') {
+      const bounds = this.activeFloorData.terrainReliefBounds;
+      if (
+        !bounds ||
+        (wx >= bounds.minX - 16 && wx <= bounds.maxX + 16 && wz >= bounds.minZ - 16 && wz <= bounds.maxZ + 16)
+      ) {
+        return this.activeFloorData.terrainHeightSampler(wx, wz);
       }
     }
-    if (this.worldDirector && typeof this.worldDirector.getWalkableY === 'function') {
-      return this.worldDirector.getWalkableY(wx, wz, currentY ?? 6.0);
-    }
-    return currentY ?? 0;
+    // Never fall through to overworld terrain height while inside subterranean labyrinth domain!
+    return this.activeFloorData.worldOrigin.y;
   }
 
-  isWalkable(wx, wz, { radiusM = 0.32, isHostile = false, allowSubterraneanTerrain = false } = {}) {
+  isWalkable(
+    wx,
+    wz,
+    { radiusM = 0.32, isHostile = false, allowSubterraneanTerrain = false, entityDomainId = undefined } = {}
+  ) {
     if (!this.activeFloorData) return true;
+    if (entityDomainId !== undefined && entityDomainId !== SPATIAL_DOMAIN_IDS.SUBTERRANEAN) {
+      return false;
+    }
 
     for (const blk of this.activeFloorData.blockingRects) {
       if (!blk.active) continue;
@@ -21918,6 +22189,10 @@ export class LabyrinthInstanceController3D {
 
     const units = Array.isArray(partyUnits) ? partyUnits : [partyUnits].filter(Boolean);
     const leader = units[0];
+    if (leader?.position && Number.isFinite(Number(leader.position.x)) && Number.isFinite(Number(leader.position.z))) {
+      this._revealActiveFloorFogAt(leader.position.x, leader.position.z, 15.0);
+      this._recordPartyPositionsSnapshot(units);
+    }
 
     this.mechanismController.updateAnimations(dt, this._elapsedSec);
 
@@ -22363,17 +22638,35 @@ export class LabyrinthInstanceController3D {
     }
   }
 
-  serialize() {
+  serialize(partyUnits = []) {
+    if (Array.isArray(partyUnits) && partyUnits.length > 0) {
+      this._recordPartyPositionsSnapshot(partyUnits);
+    }
     this._captureCurrentFloorProgress();
     return {
-      version: 'v14-aincrad-polymorphic-labyrinth-1.0',
+      version: 'v19-aincrad-polymorphic-labyrinth-2.0',
+      spatialDomainId: this.isInsideLabyrinth()
+        ? SPATIAL_DOMAIN_IDS.SUBTERRANEAN
+        : SPATIAL_DOMAIN_IDS.OVERWORLD,
+      activeFloorIndex: this.activeSession ? -Math.max(1, Number(this.activeSession.currentFloor) || 1) : 0,
       instanceOffset: { ...this.instanceOffset },
       activeSession: this.activeSession
         ? {
             ...this.activeSession,
+            returnWorldPos: {
+              x: Number(this.activeSession.returnWorldPos?.x ?? 0),
+              y: Math.max(0, Number(this.activeSession.returnWorldPos?.y ?? 8.5)),
+              z: Number(this.activeSession.returnWorldPos?.z ?? 0),
+            },
             clearedFloors: Array.from(this.activeSession.clearedFloors),
           }
         : null,
+      inPlacePartyPositions: this._lastKnownPartyPositions.map((p) => ({
+        unitId: p.unitId,
+        floorNumber: p.floorNumber,
+        position: { ...p.position },
+      })),
+      fogMapSnapshot: this.fogMapModel ? this.fogMapModel.serialize() : null,
       savedFloorStates: Object.fromEntries(this.savedFloorStates.entries()),
       unlockedSafeHavens: [...this.unlockedSafeHavens],
       guildSubjugationLedger: this.guildSubjugationLedger.map((r) => ({ ...r })),
@@ -22392,6 +22685,14 @@ export class LabyrinthInstanceController3D {
     if (!snapshot || typeof snapshot !== 'object') return { ok: false };
     this._unmountActiveFloorMesh();
 
+    if (snapshot.instanceOffset && typeof snapshot.instanceOffset === 'object') {
+      this.instanceOffset = {
+        x: Number(snapshot.instanceOffset.x ?? this.instanceOffset.x),
+        y: Number(snapshot.instanceOffset.y ?? this.instanceOffset.y),
+        z: Number(snapshot.instanceOffset.z ?? this.instanceOffset.z),
+      };
+    }
+
     this.savedFloorStates.clear();
     if (snapshot.savedFloorStates && typeof snapshot.savedFloorStates === 'object') {
       for (const [k, v] of Object.entries(snapshot.savedFloorStates)) {
@@ -22406,23 +22707,71 @@ export class LabyrinthInstanceController3D {
       : [];
 
     if (snapshot.activeSession) {
+      const rawReturn = snapshot.activeSession.returnWorldPos || { x: 0, y: 8.5, z: 0 };
+      const cleanSavedReturns = Array.isArray(snapshot.activeSession.savedReturnPositions)
+        ? snapshot.activeSession.savedReturnPositions.map((s) => ({
+            unitId: s.unitId,
+            position: {
+              x: Number(s.position?.x ?? rawReturn.x ?? 0),
+              y: Math.max(0, Number(s.position?.y ?? rawReturn.y ?? 8.5)),
+              z: Number(s.position?.z ?? rawReturn.z ?? 0),
+            },
+          }))
+        : [];
       this.activeSession = {
         ...snapshot.activeSession,
+        returnWorldPos: {
+          x: Number(rawReturn.x ?? 0),
+          y: Math.max(0, Number(rawReturn.y ?? 8.5)),
+          z: Number(rawReturn.z ?? 0),
+        },
+        savedReturnPositions: cleanSavedReturns,
         clearedFloors: new Set(snapshot.activeSession.clearedFloors || []),
       };
+      this.fogMapModel = this.mapDomainResolver.getOrCreateFogModel(
+        this.activeSession.sessionKey,
+        snapshot.fogMapSnapshot || null
+      );
       this._activateDungeonSceneAtmosphere();
-      this._mountFloor(this.activeSession.currentFloor || 1, partyUnits, 'entrance');
+      const targetFloor = this.activeSession.currentFloor || 1;
+      const arrivalSpec =
+        Array.isArray(snapshot.inPlacePartyPositions) && snapshot.inPlacePartyPositions.length > 0
+          ? { inPlacePartyPositions: snapshot.inPlacePartyPositions }
+          : 'entrance';
+      this._mountFloor(targetFloor, partyUnits, arrivalSpec);
       this._updateDungeonChiaroscuroPointLights(this._elapsedSec, partyUnits);
     } else {
       this.activeSession = null;
+      this.fogMapModel = null;
+      this._lastKnownPartyPositions = [];
       this._restoreOutdoorSceneAtmosphere();
     }
 
     return {
       ok: true,
       inLabyrinth: this.isInsideLabyrinth(),
+      spatialDomainId: this.isInsideLabyrinth()
+        ? SPATIAL_DOMAIN_IDS.SUBTERRANEAN
+        : SPATIAL_DOMAIN_IDS.OVERWORLD,
+      floorIndex: this.activeSession ? -Math.max(1, Number(this.activeSession.currentFloor) || 1) : 0,
       hud: this.getHudSnapshot(),
     };
+  }
+
+  dispose() {
+    this._unmountActiveFloorMesh();
+    this._restoreOutdoorSceneAtmosphere();
+    this.activeSession = null;
+    this.fogMapModel = null;
+    this._lastKnownPartyPositions = [];
+    for (const gateMesh of this.entranceGateMeshes.values()) {
+      if (gateMesh?.parent) gateMesh.parent.remove(gateMesh);
+    }
+    this.entranceGateMeshes.clear();
+    if (this.scene) {
+      if (this.worldGateRoot.parent === this.scene) this.scene.remove(this.worldGateRoot);
+      if (this.instanceSceneRoot.parent === this.scene) this.scene.remove(this.instanceSceneRoot);
+    }
   }
 }
 

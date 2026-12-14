@@ -6137,7 +6137,7 @@ const RAW_QUEST_CHAINS_GROUP_B = [
         'anti_scurvy_lemon_hardtack',
         'harbor_smoked_whale_oil_lantern_case',
         'item_ancient_nautical_star_chart',
-        'lateen_merchant_cutter',
+        'vessel_charter_lateen_merchant_cutter',
         'hat_maritime_storm_bosun_tricorn'
       ]
     },
@@ -6362,7 +6362,7 @@ const RAW_QUEST_CHAINS_GROUP_B = [
             factionDeltas: { wayfarer_guild: 20, border_wardens: 10 },
             xpReward: 215,
             goldReward: 130,
-            itemRewardId: 'lateen_merchant_cutter',
+            itemRewardId: 'vessel_charter_lateen_merchant_cutter',
             yieldsExhibitId: null,
             spawnCombatArchetypes: [],
             outcomeText: '老霍克当场加盖海事铜印，将单桅三角帆轻快商船永久船契与远洋初航奖金一并授予你！',
@@ -8232,7 +8232,7 @@ const RAW_QUEST_CHAINS_GROUP_B = [
         'sailor_button_accordion',
         'upper_maritime_captain_tailcoat',
         'song_11_haul_the_staysail',
-        'twin_mast_armed_caravel',
+        'vessel_charter_twin_mast_armed_caravel',
         'hat_maritime_admiral_tricorn',
         'cloak_maritime_admiral_storm_cape'
       ]
@@ -8477,7 +8477,7 @@ const RAW_QUEST_CHAINS_GROUP_B = [
             factionDeltas: { wayfarer_guild: 26, border_wardens: 12, emerald_circle_druids: 10 },
             xpReward: 260,
             goldReward: 165,
-            itemRewardId: 'twin_mast_armed_caravel',
+            itemRewardId: 'vessel_charter_twin_mast_armed_caravel',
             yieldsExhibitId: null,
             spawnCombatArchetypes: [],
             outcomeText: '合奏连击响彻海天，伴航巨鲸喷出金色水雾彩虹！回港后海事同盟正式授予你双桅武装卡拉维尔远洋帆船船契与远洋礼金！',

@@ -8968,6 +8968,7 @@ export class QuestChainExecutionEngine {
       masterworkLegendaryReforging: false
     };
     this.completedChainIds = new Set();
+    this.claimedStageRewardKeys = new Set();
     this.executionHistory = [];
   }
 
@@ -9257,7 +9258,7 @@ export class QuestChainExecutionEngine {
    * Execute a player choice on the current stage of a quest chain, resolving D&D 5e skill checks,
    * race/class tag checks, world flag & faction mutations, combat spawns, and Deduction Board exhibits.
    */
-  executeChoice(chainId, choiceId, actor = null, { bypassTagCheck = false, forceRollSuccess = null } = {}) {
+  executeChoice(chainId, choiceId, actor = null, { bypassTagCheck = false, forceRollSuccess = null, deferRewardSettlement = false } = {}) {
     const chain = this.getChain(chainId);
     if (!chain) return { ok: false, reason: `未录在册的悬案卷宗：${chainId}` };
 
@@ -9422,23 +9423,38 @@ export class QuestChainExecutionEngine {
       );
     }
 
-    // Grant XP, Gold, and Item Rewards
-    const xpGained = Math.max(0, Number(choice.xpReward || 0));
-    const goldGained = Number(choice.goldReward || 0);
-    this.partyXpEarned += xpGained;
-    this.partyGoldEarned += goldGained;
+    // Grant XP, Gold, and Item Rewards idempotently per (chainId, stageId)
+    const stageRewardLockKey = `${chain.id}::${stage.id}`;
+    const rewardAlreadyClaimedForStage = this.claimedStageRewardKeys.has(stageRewardLockKey);
+    const hasAnyStageReward =
+      Number(choice.xpReward || 0) > 0 ||
+      Number(choice.goldReward || 0) > 0 ||
+      Boolean(choice.itemRewardId);
+    if (hasAnyStageReward && !rewardAlreadyClaimedForStage) {
+      this.claimedStageRewardKeys.add(stageRewardLockKey);
+    }
 
-    if (actor && typeof actor === 'object') {
-      actor.xp = (Number(actor.xp) || 0) + xpGained;
-      if (typeof actor.gold === 'number') {
-        actor.gold += goldGained;
+    const xpGained = rewardAlreadyClaimedForStage ? 0 : Math.max(0, Number(choice.xpReward || 0));
+    const goldGained = rewardAlreadyClaimedForStage ? 0 : Number(choice.goldReward || 0);
+    const effectiveItemRewardId = rewardAlreadyClaimedForStage ? null : (choice.itemRewardId || null);
+
+    if (!rewardAlreadyClaimedForStage) {
+      this.partyXpEarned += xpGained;
+      this.partyGoldEarned += goldGained;
+      if (effectiveItemRewardId) {
+        this.grantedItemIds.push(effectiveItemRewardId);
       }
     }
 
-    if (choice.itemRewardId) {
-      this.grantedItemIds.push(choice.itemRewardId);
-      if (actor && Array.isArray(actor.inventory)) {
-        actor.inventory.push(choice.itemRewardId);
+    if (!deferRewardSettlement && !rewardAlreadyClaimedForStage) {
+      if (actor && typeof actor === 'object') {
+        actor.xp = (Number(actor.xp) || 0) + xpGained;
+        if (typeof actor.gold === 'number') {
+          actor.gold += goldGained;
+        }
+      }
+      if (effectiveItemRewardId && actor && Array.isArray(actor.inventory)) {
+        actor.inventory.push(effectiveItemRewardId);
       }
     }
 
@@ -9495,7 +9511,8 @@ export class QuestChainExecutionEngine {
       outcomeText: resolvedOutcomeText,
       flagsSetNow,
       yieldsExhibitId: choice.yieldsExhibitId || null,
-      itemRewardId: choice.itemRewardId || null,
+      itemRewardId: effectiveItemRewardId,
+      rewardAlreadyClaimedForStage,
       spawnCombatArchetypes: combatArchetypes,
       diplomaticOutcome,
       companionMilestoneResult,
@@ -9530,7 +9547,8 @@ export class QuestChainExecutionEngine {
       companionMilestoneResult,
       xpReward: xpGained,
       goldReward: goldGained,
-      itemRewardId: choice.itemRewardId || null,
+      itemRewardId: effectiveItemRewardId,
+      rewardAlreadyClaimedForStage,
       yieldsExhibitId: choice.yieldsExhibitId || null,
       deductionBoardResult,
       spawnCombat: {

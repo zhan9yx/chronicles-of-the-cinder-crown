@@ -1,3 +1,4 @@
+import { AudioService } from './AudioService.js';
 // src/audio/ProceduralAudio3D.js
 // Synthesized WebAudio dark-fantasy adaptive chamber score, culinary utensil physics,
 // blacksmith anvil-quench acoustics, waterfall-wind ambience & heavy tactical Foley (zero external sound files)
@@ -1650,10 +1651,15 @@ export function computeInverseSquare3DWaterGain(distanceMeters, refDistMeters = 
 }
 
 export class ProceduralAudio3D {
-  constructor() {
+  constructor(options = {}) {
     this.ctx = null;
     this.muted = false;
     this.unlocked = false;
+    this._injectedAudioContext = options?.audioContext || null;
+    this._ownsAudioContext = !this._injectedAudioContext;
+    this._attachedAudioService = null;
+    this.dialogueGain = null;
+    this.instrumentGain = null;
 
     this.masterVolume = 0.48;
     this.musicVolume = 0.75;
@@ -1774,6 +1780,34 @@ export class ProceduralAudio3D {
       rampDurationSec: 0.0,
       transitionCount: 0,
     };
+
+    if (options?.audioService instanceof AudioService) {
+      this.attachToAudioService(options.audioService);
+    } else if (!this._injectedAudioContext && options?.standaloneLegacyContext !== true) {
+      this.attachToAudioService(AudioService.getShared(options?.appInstanceId || 'default'));
+    }
+  }
+
+  attachToAudioService(audioService) {
+    if (!(audioService instanceof AudioService)) return null;
+    this._attachedAudioService = audioService;
+    this._injectedAudioContext = audioService.audioContext;
+    this._ownsAudioContext = false;
+    this.dialogueGain = audioService.getBusNode('dialogue');
+    this.instrumentGain = audioService.getBusNode('instrument');
+    return audioService;
+  }
+
+  getAudioService() {
+    return this._attachedAudioService;
+  }
+
+  transitionSceneMusic(trackId, fadeMs = 600, options = {}) {
+    if (this._attachedAudioService) {
+      return this._attachedAudioService.transitionSceneMusic(trackId, fadeMs, options);
+    }
+    this.setMusicMood(trackId);
+    return { ok: true, trackId, activeBgmCount: 1 };
   }
 
   _isSfxReady() {
@@ -1786,20 +1820,36 @@ export class ProceduralAudio3D {
     return this.bgmScoreBus || this.musicGain;
   }
 
-  unlock() {
+  unlock(customAudioContext = null) {
+    if (customAudioContext) {
+      this._injectedAudioContext = customAudioContext;
+      this._ownsAudioContext = false;
+    }
+    if (this._attachedAudioService) {
+      this._attachedAudioService.unlockOnUserGesture();
+      this._injectedAudioContext = this._attachedAudioService.audioContext;
+      this._ownsAudioContext = false;
+    }
     if (this.muted) return;
     try {
       const g = typeof globalThis !== 'undefined' ? globalThis : {};
       const AudioCtx = g.AudioContext || g.webkitAudioContext;
-      if (!AudioCtx) return;
+      if (!this._injectedAudioContext && !AudioCtx) return;
 
       if (!this.ctx) {
-        this.ctx = new AudioCtx();
+        this.ctx = this._injectedAudioContext || new AudioCtx();
+        const sharedBus = this._attachedAudioService ? this._attachedAudioService.busGraph : null;
 
-        // Master output bus + V19 Anti-Clip DynamicsCompressorNode Mastering Limiter
+        // Master output bus routed into unified SoundBusGraph master when attached
         this.masterGain = this.ctx.createGain();
         this.masterGain.gain.value = this.masterVolume;
-        this._connectMasterWithDynamicsProtection();
+        if (sharedBus && !sharedBus.disposed) {
+          this.masterGain.connect(sharedBus.getBusNode('master'));
+          this.dialogueGain = sharedBus.getBusNode('dialogue');
+          this.instrumentGain = sharedBus.getBusNode('instrument');
+        } else {
+          this._connectMasterWithDynamicsProtection();
+        }
 
         // Dedicated Music & SFX buses + V19 Smart Bardic Ducking BGM Score Sub-Bus (-11.5 dB)
         this.musicGain = this.ctx.createGain();
@@ -1831,8 +1881,10 @@ export class ProceduralAudio3D {
         this._initAdaptiveLayers();
         this._applyMoodLayerGains(this.currentMood, true);
 
-        // Start lookahead chamber score scheduler
-        this._startScoreScheduler();
+        // When attached to unified AudioService, AudioService owns the single active BGM voice
+        if (!this._attachedAudioService) {
+          this._startScoreScheduler();
+        }
       }
 
       if (this.ctx.state === 'suspended' && typeof this.ctx.resume === 'function') {
@@ -7839,10 +7891,12 @@ export class ProceduralAudio3D {
       }
     }
     if (this.ctx) {
-      try {
-        this.ctx.close();
-      } catch (_e) {
-        // ignore
+      if (this._ownsAudioContext) {
+        try {
+          this.ctx.close();
+        } catch (_e) {
+          // ignore
+        }
       }
       this.ctx = null;
     }

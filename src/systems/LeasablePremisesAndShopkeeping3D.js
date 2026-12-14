@@ -26,7 +26,21 @@ import {
   createVoxelPBRMaterial,
   createVoxelEmissiveMaterial,
 } from '../engine/VoxelMesherAndShaders.js';
-import * as BaseRegistry from '../registry/PolymorphicBaseClasses.js';
+import {
+  PolymorphicEntityBase,
+  LeasablePremisesArchetypeBase as UpstreamLeasablePremisesBase,
+  PlaceableInteriorFurnishingBase,
+  HiredNpcStaffContractBase,
+  INTERIOR_FURNISHING_SLOT_TYPES,
+  INTERIOR_FURNISHING_SLOT_TYPE_LIST,
+  HIRED_NPC_STAFF_ROLES,
+} from '../registry/PolymorphicBaseClasses.js';
+import {
+  BuildingCollisionLayer,
+  STANDARD_CHARACTER_CAPSULE,
+  MIN_SINGLE_PORTAL_CLEAR_WIDTH_M,
+} from '../physics/BuildingPhysics.js';
+import { createInteractionSocket } from '../physics/InteractionSocket.js';
 
 /* ============================================================================
  * 0. Constants, Palettes & Deterministic Math Helpers
@@ -38,6 +52,9 @@ export const PREMISES_SHELL_VOXEL_SIZE_M = 0.125;
 export const PREMISES_MERCH_VOXEL_SIZE_M = 0.035;
 export const PREMISES_ON_SITE_INTERACTION_RADIUS_M = 6.5;
 export const PREMISES_STRONGBOX_INTERACTION_RADIUS_M = 4.5;
+export const PREMISES_PORTAL_CLEARANCE_RADIUS_M = MIN_SINGLE_PORTAL_CLEAR_WIDTH_M;
+export const PREMISES_ACTOR_CAPSULE_RADIUS_M = STANDARD_CHARACTER_CAPSULE.radius;
+export const PREMISES_ACTOR_CAPSULE_HEIGHT_M = STANDARD_CHARACTER_CAPSULE.height;
 export const PREMISES_MIN_WEEKLY_RENT_GP = 20;
 export const PREMISES_MAX_WEEKLY_RENT_GP = 140;
 export const STAFF_MIN_DAILY_WAGE_GP = 4;
@@ -289,21 +306,41 @@ function disposeVoxelGroupGeometries(rootObj) {
 }
 
 /* ============================================================================
- * 1. Polymorphic Base Classes (Safe Upstream Binding + Fallback Inheritance)
+ * 1. Polymorphic Base Classes (Verified Upstream Named Imports - Zero Missing Exports)
  * ========================================================================== */
 
-const PolymorphicRootBase =
-  BaseRegistry.PolymorphicEntityBase ||
-  class PolymorphicEntityBaseFallback {
-    constructor(config = {}) {
-      this.id = String(config.id || '');
-      this.nameZh = assertCleanTextInvariant(config.nameZh || this.id);
-      Object.assign(this, config);
+function resolveFunctionalSlotTypeForFurnishing(config = {}) {
+  if (
+    typeof config.functionalSlotType === 'string' &&
+    INTERIOR_FURNISHING_SLOT_TYPE_LIST.includes(config.functionalSlotType)
+  ) {
+    return config.functionalSlotType;
+  }
+  const cat = String(config.category || '');
+  const shape = String(config.shapeStyle || '');
+  const id = String(config.id || '');
+  if (cat === 'counter_bar') return INTERIOR_FURNISHING_SLOT_TYPES.COUNTER;
+  if (cat === 'display_rack') return INTERIOR_FURNISHING_SLOT_TYPES.DISPLAY_SHELF;
+  if (cat === 'artisan_station') {
+    if (shape === 'double_wok_hearth' || id.includes('hearth')) {
+      return INTERIOR_FURNISHING_SLOT_TYPES.COOKING_HEARTH;
     }
-  };
+    return INTERIOR_FURNISHING_SLOT_TYPES.WORKBENCH_ANVIL;
+  }
+  if (cat === 'bed_storage') {
+    if (shape === 'canopy_bed' || shape === 'single_bed' || id.includes('bed')) {
+      return INTERIOR_FURNISHING_SLOT_TYPES.BED_REST;
+    }
+    return INTERIOR_FURNISHING_SLOT_TYPES.STORAGE_CHEST;
+  }
+  if (cat === 'table_seating') return INTERIOR_FURNISHING_SLOT_TYPES.DINING_TABLE;
+  if (cat === 'warm_lighting') return INTERIOR_FURNISHING_SLOT_TYPES.LIGHTING;
+  if (cat === 'pet_companion') return INTERIOR_FURNISHING_SLOT_TYPES.PET_BED;
+  if (shape === 'fireplace') return INTERIOR_FURNISHING_SLOT_TYPES.COOKING_HEARTH;
+  return INTERIOR_FURNISHING_SLOT_TYPES.DECOR;
+}
 
-const UpstreamLeasablePremisesBase =
-  BaseRegistry.LeasablePremisesArchetypeBase || PolymorphicRootBase;
+const VALID_UPSTREAM_STAFF_ROLE_VALUES = Object.freeze(Object.values(HIRED_NPC_STAFF_ROLES));
 
 export class LeasablePremisesArchetypeBase extends UpstreamLeasablePremisesBase {
   constructor(config = {}) {
@@ -400,12 +437,21 @@ export class LeasablePremisesArchetypeBase extends UpstreamLeasablePremisesBase 
   }
 }
 
-const UpstreamFurnishingBase =
-  BaseRegistry.InteriorFurnishingArchetypeBase || PolymorphicRootBase;
-
-export class InteriorFurnishingArchetypeBase extends UpstreamFurnishingBase {
+export class InteriorFurnishingArchetypeBase extends PlaceableInteriorFurnishingBase {
   constructor(config = {}) {
-    super(config);
+    const resolvedSlotType = resolveFunctionalSlotTypeForFurnishing(config);
+    const widthM = Math.max(0.5, snapToHalfMeterGrid(config.footprintM?.widthM ?? 1.0));
+    const depthM = Math.max(0.5, snapToHalfMeterGrid(config.footprintM?.depthM ?? 1.0));
+    const heightM = Math.max(0.1, Number(config.footprintM?.heightM ?? 1.0));
+    const costGp = clampNum(Math.round(Number(config.costGp) || 18), 4, 240);
+    super({
+      ...config,
+      functionalSlotType: resolvedSlotType,
+      footprintW: Math.max(1, Math.round(widthM / PREMISES_GRID_CELL_M)),
+      footprintD: Math.max(1, Math.round(depthM / PREMISES_GRID_CELL_M)),
+      heightM,
+      purchaseCostGp: costGp,
+    });
     this.id = String(config.id || '');
     this.nameZh = assertCleanTextInvariant(config.nameZh || this.id);
     this.category = String(config.category || 'carpet_decor');
@@ -433,6 +479,10 @@ export class InteriorFurnishingArchetypeBase extends UpstreamFurnishingBase {
     this.descZh = assertCleanTextInvariant(config.descZh || '');
   }
 
+  isWalkableFloorDecor() {
+    return this.shapeStyle === 'brocade_rug' || this.footprintM.heightM <= 0.15;
+  }
+
   getRotatedFootprintM(rotationDeg = 0) {
     const rot = normalizeFurnishingRotationDeg(rotationDeg);
     const swapped = rot === 90 || rot === 270;
@@ -445,10 +495,7 @@ export class InteriorFurnishingArchetypeBase extends UpstreamFurnishingBase {
   }
 }
 
-const UpstreamMerchDisplayBase =
-  BaseRegistry.MerchandiseDisplayItemArchetypeBase || PolymorphicRootBase;
-
-export class MerchandiseDisplayItemArchetypeBase extends UpstreamMerchDisplayBase {
+export class MerchandiseDisplayItemArchetypeBase extends PolymorphicEntityBase {
   constructor(config = {}) {
     super(config);
     this.id = String(config.id || '');
@@ -462,12 +509,17 @@ export class MerchandiseDisplayItemArchetypeBase extends UpstreamMerchDisplayBas
   }
 }
 
-const UpstreamStaffRoleBase =
-  BaseRegistry.PremisesStaffRoleArchetypeBase || PolymorphicRootBase;
-
-export class PremisesStaffRoleArchetypeBase extends UpstreamStaffRoleBase {
+export class PremisesStaffRoleArchetypeBase extends HiredNpcStaffContractBase {
   constructor(config = {}) {
-    super(config);
+    const rawRoleId = String(config.id || config.staffRole || HIRED_NPC_STAFF_ROLES.CLERK);
+    const upstreamRole = VALID_UPSTREAM_STAFF_ROLE_VALUES.includes(rawRoleId)
+      ? rawRoleId
+      : HIRED_NPC_STAFF_ROLES.CLERK;
+    super({
+      ...config,
+      staffRole: upstreamRole,
+      baseDailyWageGp: clampNum(Number(config.dailyWageMinGp) || 6, STAFF_MIN_DAILY_WAGE_GP, STAFF_MAX_DAILY_WAGE_GP),
+    });
     this.id = String(config.id || '');
     this.nameZh = assertCleanTextInvariant(config.nameZh || this.id);
     this.dailyWageMinGp = clampNum(Number(config.dailyWageMinGp) || 5, STAFF_MIN_DAILY_WAGE_GP, STAFF_MAX_DAILY_WAGE_GP);
@@ -2695,6 +2747,23 @@ export class PremisesInteriorBuilder3D {
     this.layoutRevision = 0;
     this._cellLockLedger = new Map();
     this.coopMutationHistory = [];
+    this._placementUndoStack = [];
+    this._registeredColliderIds = new Map();
+    this._registeredSocketEntityIds = new Map();
+    this._trackedIndoorActors = new Map();
+    this._attachedStaffDirector = null;
+    this._getOccupiedActorsFn =
+      typeof options.getOccupiedActors === 'function' ? options.getOccupiedActors : null;
+
+    this.buildingId = String(options.buildingId || `premises_building:${prem.id}`);
+    this.portalId = String(options.portalId || `${this.buildingId}:portal:front`);
+    this.portalClearanceRadiusM = Math.max(
+      PREMISES_PORTAL_CLEARANCE_RADIUS_M,
+      Number(options.portalClearanceRadiusM ?? PREMISES_PORTAL_CLEARANCE_RADIUS_M)
+    );
+    this.buildingPhysics = null;
+    this.interactionSockets = null;
+    this._ownsRegisteredBuilding = false;
 
     this.structuralState =
       options.structuralState === PREMISES_STRUCTURAL_STATES.WEATHERPROOF_TILED_SHOPFRONT
@@ -2734,6 +2803,469 @@ export class PremisesInteriorBuilder3D {
         Number(options.worldOrigin.z) || 0
       );
     }
+
+    if (options.buildingPhysics || options.interactionSockets) {
+      this.attachPhysicsAndSockets({
+        buildingPhysics: options.buildingPhysics || null,
+        interactionSockets: options.interactionSockets || null,
+        initialDoorState: options.initialDoorState || 'open',
+      });
+    }
+  }
+
+  attachPhysicsAndSockets(config = {}) {
+    if (config.buildingPhysics) {
+      this.buildingPhysics = config.buildingPhysics;
+      if (typeof this.buildingPhysics.getBuilding === 'function') {
+        const existingBuilding = this.buildingPhysics.getBuilding(this.buildingId);
+        if (!existingBuilding && typeof this.buildingPhysics.registerBuilding === 'function') {
+          const wallThicknessM = 0.25;
+          const initialDoorState =
+            config.initialDoorState === 'locked' || config.initialDoorState === 'closed'
+              ? config.initialDoorState
+              : 'open';
+          this.buildingPhysics.registerBuilding({
+            buildingId: this.buildingId,
+            position: {
+              x: this.worldOrigin.x,
+              y: this.worldOrigin.y,
+              z: this.worldOrigin.z,
+            },
+            yawRad: 0,
+            localMinX: -wallThicknessM,
+            localMaxX: this.widthM + wallThicknessM,
+            localMinZ: -wallThicknessM,
+            localMaxZ: this.depthM + wallThicknessM,
+            wallThicknessM,
+            groundFloorLocalY: 0,
+            stories: 1,
+            storyHeightM: clampNum(this.ceilingHeightM, 2.65, 3.6),
+            heightM: Math.max(4.2, this.ceilingHeightM + 0.8),
+            isPublicBuilding: true,
+            furniture: [],
+            doorways: [
+              {
+                id: this.portalId,
+                side: '+z',
+                floorId: 0,
+                isPublicEntrance: true,
+                entranceKind: 'double',
+                clearWidth: 1.7,
+                clearHeight: 2.35,
+                doorState: initialDoorState,
+                offsetAlongWall: this.premises.doorLocalPos.x - this.widthM * 0.5,
+              },
+            ],
+          });
+          this._ownsRegisteredBuilding = true;
+        }
+      }
+    }
+    if (config.interactionSockets) {
+      this.interactionSockets = config.interactionSockets;
+      if (
+        this.buildingPhysics &&
+        typeof this.interactionSockets.setSpatialWorld === 'function' &&
+        !this.interactionSockets._spatialWorld
+      ) {
+        this.interactionSockets.setSpatialWorld(this.buildingPhysics);
+      }
+    }
+    // Sync any already-placed furnishings into physics & sockets
+    for (const rec of this.placements.values()) {
+      this._syncFurnishingPhysicsAndSockets(rec);
+    }
+    return this;
+  }
+
+  setPortalDoorState(newState = 'open') {
+    if (this.buildingPhysics && typeof this.buildingPhysics.setPortalState === 'function') {
+      return this.buildingPhysics.setPortalState(this.portalId, newState);
+    }
+    return { ok: true, portalId: this.portalId, doorState: newState, simulatedOnly: true };
+  }
+
+  getPortalDoorState() {
+    if (this.buildingPhysics && typeof this.buildingPhysics.getPortal === 'function') {
+      const portal = this.buildingPhysics.getPortal(this.portalId);
+      if (portal) return portal.doorState;
+    }
+    return null;
+  }
+
+  setIndoorActorPositions(actors = []) {
+    this._trackedIndoorActors.clear();
+    const list = Array.isArray(actors) ? actors : [actors];
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i];
+      if (!a || typeof a !== 'object') continue;
+      const id = String(a.actorId || a.id || `indoor_actor_${i + 1}`);
+      this._trackedIndoorActors.set(id, { ...a, actorId: id });
+    }
+    return this._trackedIndoorActors.size;
+  }
+
+  clearIndoorActorPositions() {
+    this._trackedIndoorActors.clear();
+  }
+
+  _normalizeActorToLocalCapsule(rawActor, fallbackId = 'actor') {
+    if (!rawActor || typeof rawActor !== 'object') return null;
+    const pos = rawActor.position || rawActor.baseCenter || rawActor.center || rawActor;
+    if (!Number.isFinite(Number(pos.x)) || !Number.isFinite(Number(pos.z))) return null;
+    const rawX = Number(pos.x);
+    const rawY = Number.isFinite(Number(pos.y)) ? Number(pos.y) : this.worldOrigin.y;
+    const rawZ = Number(pos.z);
+
+    let localX = rawX;
+    let localY = rawY;
+    let localZ = rawZ;
+    if (rawActor.space === 'world' || rawActor.isWorld === true) {
+      localX = rawX - this.worldOrigin.x;
+      localY = rawY - this.worldOrigin.y;
+      localZ = rawZ - this.worldOrigin.z;
+    } else if (rawActor.space !== 'local' && rawActor.isLocal !== true) {
+      const inLocalBox =
+        rawX >= -0.75 &&
+        rawX <= this.widthM + 0.75 &&
+        rawZ >= -0.75 &&
+        rawZ <= this.depthM + 0.75 &&
+        Math.abs(rawX - this.worldOrigin.x) > this.widthM;
+      const inWorldBox =
+        rawX >= this.worldOrigin.x - 0.75 &&
+        rawX <= this.worldOrigin.x + this.widthM + 0.75 &&
+        rawZ >= this.worldOrigin.z - 0.75 &&
+        rawZ <= this.worldOrigin.z + this.depthM + 0.75;
+      if (inWorldBox && !inLocalBox) {
+        localX = rawX - this.worldOrigin.x;
+        localY = rawY - this.worldOrigin.y;
+        localZ = rawZ - this.worldOrigin.z;
+      } else {
+        localY = Math.abs(rawY - this.worldOrigin.y) <= this.ceilingHeightM ? rawY - this.worldOrigin.y : 0;
+      }
+    }
+    return {
+      actorId: String(rawActor.actorId || rawActor.id || fallbackId),
+      localX,
+      localY: Math.max(-0.2, localY),
+      localZ,
+      radius: Math.max(0.15, Number(rawActor.radius ?? PREMISES_ACTOR_CAPSULE_RADIUS_M)),
+      height: Math.max(0.5, Number(rawActor.height ?? PREMISES_ACTOR_CAPSULE_HEIGHT_M)),
+    };
+  }
+
+  getIndoorActorCapsules(placementContext = {}) {
+    const out = [];
+    const seenIds = new Set();
+    const pushRaw = (raw, fallbackId) => {
+      const norm = this._normalizeActorToLocalCapsule(raw, fallbackId);
+      if (!norm) return;
+      if (
+        norm.localX < -norm.radius ||
+        norm.localX > this.widthM + norm.radius ||
+        norm.localZ < -norm.radius ||
+        norm.localZ > this.depthM + norm.radius
+      ) {
+        return;
+      }
+      if (seenIds.has(norm.actorId)) return;
+      seenIds.add(norm.actorId);
+      out.push(norm);
+    };
+
+    for (const [id, act] of this._trackedIndoorActors.entries()) {
+      pushRaw(act, id);
+    }
+    if (this._getOccupiedActorsFn) {
+      const externalActors = this._getOccupiedActorsFn(this.premises.id, this) || [];
+      if (Array.isArray(externalActors)) {
+        externalActors.forEach((a, idx) => pushRaw(a, `callback_actor_${idx}`));
+      }
+    }
+    const ctxActors =
+      placementContext?.occupiedActors ||
+      placementContext?.actorCapsules ||
+      placementContext?.actorPositions ||
+      null;
+    if (Array.isArray(ctxActors)) {
+      ctxActors.forEach((a, idx) => pushRaw(a, `ctx_actor_${idx}`));
+    }
+    if (this._attachedStaffDirector && placementContext?.includeShopActors === true) {
+      for (const cust of this._attachedStaffDirector.activeWalkInCustomers || []) {
+        pushRaw(
+          {
+            actorId: cust.customerInstanceId,
+            x: cust.currentPos.x,
+            y: 0,
+            z: cust.currentPos.z,
+            space: 'local',
+          },
+          cust.customerInstanceId
+        );
+      }
+    }
+    return out;
+  }
+
+  _collectLocalPortals(placementContext = {}) {
+    const portals = [
+      {
+        id: this.portalId,
+        localX: this.premises.doorLocalPos.x,
+        localZ: this.depthM,
+        clearanceRadiusM: this.portalClearanceRadiusM,
+      },
+    ];
+    if (this.buildingPhysics && typeof this.buildingPhysics.getBuilding === 'function') {
+      const bPayload = this.buildingPhysics.getBuilding(this.buildingId);
+      if (bPayload && Array.isArray(bPayload.portals)) {
+        for (const pt of bPayload.portals) {
+          if (!pt || !pt.center) continue;
+          const lx = Number(pt.center.x) - this.worldOrigin.x;
+          const lz = Number(pt.center.z) - this.worldOrigin.z;
+          if (
+            lx >= -1.0 &&
+            lx <= this.widthM + 1.0 &&
+            lz >= -1.0 &&
+            lz <= this.depthM + 1.0 &&
+            !portals.some((existing) => Math.hypot(existing.localX - lx, existing.localZ - lz) < 0.25)
+          ) {
+            portals.push({
+              id: pt.id,
+              localX: lx,
+              localZ: lz,
+              clearanceRadiusM: Math.max(
+                this.portalClearanceRadiusM,
+                Number(pt.clearWidth ? pt.clearWidth * 0.5 : this.portalClearanceRadiusM)
+              ),
+            });
+          }
+        }
+      }
+    }
+    if (Array.isArray(placementContext?.portals)) {
+      for (const pt of placementContext.portals) {
+        if (!pt) continue;
+        const lx = Number(pt.localX ?? (Number(pt.x) - (pt.space === 'world' ? this.worldOrigin.x : 0)));
+        const lz = Number(pt.localZ ?? (Number(pt.z) - (pt.space === 'world' ? this.worldOrigin.z : 0)));
+        if (Number.isFinite(lx) && Number.isFinite(lz)) {
+          portals.push({
+            id: String(pt.id || 'custom_portal'),
+            localX: lx,
+            localZ: lz,
+            clearanceRadiusM: Math.max(
+              PREMISES_PORTAL_CLEARANCE_RADIUS_M,
+              Number(pt.clearanceRadiusM ?? this.portalClearanceRadiusM)
+            ),
+          });
+        }
+      }
+    }
+    return portals;
+  }
+
+  _buildSocketSpecsForFurnishing(record, archetype) {
+    const entityId = `${this.buildingId}:furn_entity:${record.placementId}`;
+    const yawRad = (normalizeFurnishingRotationDeg(record.rotationDeg) * Math.PI) / 180;
+    const cosY = Math.cos(yawRad);
+    const sinY = Math.sin(yawRad);
+    const worldCx = this.worldOrigin.x + record.centerX;
+    const worldY = this.worldOrigin.y;
+    const worldCz = this.worldOrigin.z + record.centerZ;
+
+    const toWorldOffset = (lx, ly, lz, facingYawOffset = Math.PI) => ({
+      x: Number((worldCx + lx * cosY + lz * sinY).toFixed(4)),
+      y: Number((worldY + ly).toFixed(4)),
+      z: Number((worldCz - lx * sinY + lz * cosY).toFixed(4)),
+      yaw: Number((yawRad + facingYawOffset).toFixed(4)),
+    });
+
+    const halfD = record.depthM * 0.5;
+    const halfW = record.widthM * 0.5;
+    const shape = archetype.shapeStyle;
+    const cat = archetype.category;
+    const specs = [];
+
+    if (shape === 'chair' || shape === 'bench') {
+      const seatCount = shape === 'bench' ? 2 : 1;
+      for (let i = 0; i < seatCount; i++) {
+        const offsetX = seatCount === 2 ? (i === 0 ? -0.32 : 0.32) : 0;
+        specs.push({
+          id: `${entityId}:seat_${i + 1}`,
+          entityId,
+          floorId: 0,
+          actionId: 'sit_chair_relaxed',
+          contactLocal: toWorldOffset(offsetX, 0.45, 0, 0),
+          approachLocal: toWorldOffset(offsetX, 0, halfD + 0.42, Math.PI),
+          exitLocal: toWorldOffset(offsetX, 0, halfD + 0.52, 0),
+        });
+      }
+    } else if (cat === 'table_seating') {
+      specs.push({
+        id: `${entityId}:dining_1`,
+        entityId,
+        floorId: 0,
+        actionId: 'seated_table_dining_toast',
+        contactLocal: toWorldOffset(0, 0.45, halfD + 0.35, Math.PI),
+        approachLocal: toWorldOffset(0, 0, halfD + 0.62, Math.PI),
+        exitLocal: toWorldOffset(0, 0, halfD + 0.72, 0),
+      });
+      if ( archetype.customerSeats >= 2 ) {
+        specs.push({
+          id: `${entityId}:dining_2`,
+          entityId,
+          floorId: 0,
+          actionId: 'seated_table_dining_toast',
+          contactLocal: toWorldOffset(0, 0.45, -(halfD + 0.35), 0),
+          approachLocal: toWorldOffset(0, 0, -(halfD + 0.62), 0),
+          exitLocal: toWorldOffset(0, 0, -(halfD + 0.72), Math.PI),
+        });
+      }
+    } else if (shape === 'canopy_bed' || shape === 'single_bed') {
+      specs.push({
+        id: `${entityId}:bed_rest`,
+        entityId,
+        floorId: 0,
+        actionId: 'sleep_in_bed',
+        contactLocal: toWorldOffset(0, 0.52, 0, 0),
+        approachLocal: toWorldOffset(halfW + 0.45, 0, 0, -Math.PI * 0.5),
+        exitLocal: toWorldOffset(halfW + 0.55, 0, 0, Math.PI * 0.5),
+      });
+    } else if (cat === 'counter_bar') {
+      specs.push({
+        id: `${entityId}:counter_tend`,
+        entityId,
+        floorId: 0,
+        actionId: 'tend_shop_abacus',
+        contactLocal: toWorldOffset(0, 0, -(halfD + 0.38), 0),
+        approachLocal: toWorldOffset(0, 0, -(halfD + 0.55), 0),
+        exitLocal: toWorldOffset(0, 0, -(halfD + 0.65), Math.PI),
+      });
+    } else if (shape === 'anvil_forge') {
+      specs.push({
+        id: `${entityId}:anvil_work`,
+        entityId,
+        floorId: 0,
+        actionId: 'work_hammer_anvil',
+        contactLocal: toWorldOffset(0, 0, halfD + 0.40, Math.PI),
+        approachLocal: toWorldOffset(0, 0, halfD + 0.58, Math.PI),
+        exitLocal: toWorldOffset(0, 0, halfD + 0.68, 0),
+      });
+    } else if (shape === 'blast_smelting_furnace') {
+      specs.push({
+        id: `${entityId}:bellows_work`,
+        entityId,
+        floorId: 0,
+        actionId: 'pumping_furnace_bellows',
+        contactLocal: toWorldOffset(0, 0, halfD + 0.42, Math.PI),
+        approachLocal: toWorldOffset(0, 0, halfD + 0.60, Math.PI),
+        exitLocal: toWorldOffset(0, 0, halfD + 0.70, 0),
+      });
+    } else if (shape === 'alchemy_bench') {
+      specs.push({
+        id: `${entityId}:alchemy_work`,
+        entityId,
+        floorId: 0,
+        actionId: 'grinding_alchemy_mortar_pestle',
+        contactLocal: toWorldOffset(0, 0, halfD + 0.38, Math.PI),
+        approachLocal: toWorldOffset(0, 0, halfD + 0.56, Math.PI),
+        exitLocal: toWorldOffset(0, 0, halfD + 0.66, 0),
+      });
+    } else if (shape === 'double_wok_hearth' || shape === 'prep_table' || shape === 'stone_dye_vat') {
+      specs.push({
+        id: `${entityId}:cook_work`,
+        entityId,
+        floorId: 0,
+        actionId: 'work_stir_iron_pot',
+        contactLocal: toWorldOffset(0, 0, halfD + 0.38, Math.PI),
+        approachLocal: toWorldOffset(0, 0, halfD + 0.56, Math.PI),
+        exitLocal: toWorldOffset(0, 0, halfD + 0.66, 0),
+      });
+    } else if (shape === 'bard_corner_stage') {
+      specs.push({
+        id: `${entityId}:bard_stage`,
+        entityId,
+        floorId: 0,
+        actionId: 'play_lute_strum',
+        contactLocal: toWorldOffset(0, 0.18, 0, 0),
+        approachLocal: toWorldOffset(0, 0, halfD + 0.45, Math.PI),
+        exitLocal: toWorldOffset(0, 0, halfD + 0.55, 0),
+      });
+    }
+
+    return { entityId, specs };
+  }
+
+  _syncFurnishingPhysicsAndSockets(record) {
+    const arch = resolvePremisesFurnishingArchetype(record.archetypeId);
+    if (!arch) return;
+    const isWalkableDecor = arch.isWalkableFloorDecor();
+    const colliderId = `${this.buildingId}:furn:${record.placementId}`;
+
+    if (
+      this.buildingPhysics &&
+      typeof this.buildingPhysics.registerFurnitureCollider === 'function' &&
+      this.buildingPhysics.getBuilding?.(this.buildingId)
+    ) {
+      const col = this.buildingPhysics.registerFurnitureCollider(this.buildingId, {
+        id: colliderId,
+        slotType: isWalkableDecor ? 'rug' : arch.functionalSlotType,
+        minX: record.minX,
+        maxX: record.maxX,
+        minY: 0,
+        maxY: record.heightM,
+        minZ: record.minZ,
+        maxZ: record.maxZ,
+        localYawRad: 0,
+        floorId: 0,
+        isVisualOnly: isWalkableDecor,
+      });
+      record.colliderId = col.id;
+      this._registeredColliderIds.set(record.placementId, col.id);
+    }
+
+    if (this.interactionSockets && typeof this.interactionSockets.registerInteractable === 'function') {
+      const { entityId, specs } = this._buildSocketSpecsForFurnishing(record, arch);
+      if (specs.length > 0) {
+        if (this._registeredSocketEntityIds.has(record.placementId)) {
+          this.interactionSockets.unregisterEntity?.(entityId);
+        }
+        const sockets = this.interactionSockets.registerInteractable({
+          entityId,
+          floorId: 0,
+          sockets: specs.map((s) => createInteractionSocket(s)),
+        });
+        record.socketEntityId = entityId;
+        record.socketIds = sockets.map((s) => s.id);
+        this._registeredSocketEntityIds.set(record.placementId, entityId);
+      }
+    }
+  }
+
+  _unsyncFurnishingPhysicsAndSockets(placementId) {
+    const colliderId = this._registeredColliderIds.get(placementId);
+    if (colliderId && this.buildingPhysics && typeof this.buildingPhysics.removeFurnitureCollider === 'function') {
+      this.buildingPhysics.removeFurnitureCollider(this.buildingId, colliderId);
+    }
+    this._registeredColliderIds.delete(placementId);
+
+    const entityId = this._registeredSocketEntityIds.get(placementId);
+    if (entityId && this.interactionSockets && typeof this.interactionSockets.unregisterEntity === 'function') {
+      this.interactionSockets.unregisterEntity(entityId);
+    }
+    this._registeredSocketEntityIds.delete(placementId);
+  }
+
+  getRegisteredColliderIds() {
+    return Array.from(this._registeredColliderIds.values());
+  }
+
+  getRegisteredSocketsForPlacement(placementId) {
+    const entityId = this._registeredSocketEntityIds.get(placementId);
+    if (!entityId || !this.interactionSockets || typeof this.interactionSockets.getEntitySockets !== 'function') {
+      return [];
+    }
+    return this.interactionSockets.getEntitySockets(entityId);
   }
 
   _buildInteriorArchitecturalShell3D(structuralState = this.structuralState) {
@@ -2901,32 +3433,78 @@ export class PremisesInteriorBuilder3D {
     };
   }
 
-  validatePlacement(archetypeId, gridX, gridZ, rotationDeg = 0, ignorePlacementId = null) {
+  validatePlacement(
+    archetypeId,
+    gridX,
+    gridZ,
+    rotationDeg = 0,
+    ignorePlacementId = null,
+    placementContext = {}
+  ) {
     const b = this.computePlacementBounds(archetypeId, gridX, gridZ, rotationDeg);
     if (!b.ok) return b;
 
+    // 1) Interior room bounds & ceiling height check (RoomVolume)
     if (b.minX < -1e-6 || b.minZ < -1e-6 || b.maxX > this.widthM + 1e-6 || b.maxZ > this.depthM + 1e-6) {
       return {
         ok: false,
+        code: 'OUT_OF_INTERIOR_ROOM_BOUNDS',
         reason: 'OUT_OF_INTERIOR_ROOM_BOUNDS',
         roomDimensionsM: { widthM: this.widthM, depthM: this.depthM },
         attemptedBounds: { minX: b.minX, minZ: b.minZ, maxX: b.maxX, maxZ: b.maxZ },
       };
     }
+    if (b.heightM > this.ceilingHeightM + 1e-6) {
+      return {
+        ok: false,
+        code: 'EXCEEDS_ROOM_CEILING_HEIGHT',
+        reason: 'EXCEEDS_ROOM_CEILING_HEIGHT',
+        ceilingHeightM: this.ceilingHeightM,
+        attemptedHeightM: b.heightM,
+      };
+    }
 
-    // Prevent blocking the doorway vestibule
+    const isWalkableDecor = b.archetype.isWalkableFloorDecor();
+
+    // 2) Portal doorway vestibule & >= 0.95m radial portal clearance buffer
     const dk = this.doorKeepoutBounds;
     const doorOx = Math.max(0, Math.min(b.maxX, dk.maxX) - Math.max(b.minX, dk.minX));
     const doorOz = Math.max(0, Math.min(b.maxZ, dk.maxZ) - Math.max(b.minZ, dk.minZ));
-    if (doorOx * doorOz > 1e-5) {
+    if (!isWalkableDecor && doorOx * doorOz > 1e-5) {
       return {
         ok: false,
+        code: 'PORTAL_CLEARANCE_VIOLATION',
         reason: 'BLOCKS_ENTRANCE_DOORWAY_VESTIBULE',
+        portalId: this.portalId,
         overlapAreaM2: Number((doorOx * doorOz).toFixed(4)),
       };
     }
 
-    // Strict 0.00 m^2 2D footprint collision check against all placed furnishings
+    if (!isWalkableDecor) {
+      const localPortals = this._collectLocalPortals(placementContext);
+      for (const pt of localPortals) {
+        const nearestX = clampNum(pt.localX, b.minX, b.maxX);
+        const nearestZ = clampNum(pt.localZ, b.minZ, b.maxZ);
+        const distToPortalM = Math.hypot(pt.localX - nearestX, pt.localZ - nearestZ);
+        const requiredClearanceM = Math.max(
+          PREMISES_PORTAL_CLEARANCE_RADIUS_M,
+          Number(pt.clearanceRadiusM ?? this.portalClearanceRadiusM)
+        );
+        if (distToPortalM < requiredClearanceM - 1e-5) {
+          return {
+            ok: false,
+            code: 'PORTAL_CLEARANCE_VIOLATION',
+            reason: 'BLOCKS_ENTRANCE_DOORWAY_VESTIBULE',
+            portalId: pt.id,
+            minPortalClearanceM: requiredClearanceM,
+            distanceToPortalM: Number(distToPortalM.toFixed(4)),
+            overlapAreaM2: Number((doorOx * doorOz).toFixed(4)),
+          };
+        }
+      }
+    }
+
+    // 3) Strict 0.00 m^2 2D footprint & dynamic BuildingPhysics OBB collision check
     for (const [pid, existing] of this.placements.entries()) {
       if (ignorePlacementId && pid === ignorePlacementId) continue;
       const ox = Math.max(0, Math.min(b.maxX, existing.maxX) - Math.max(b.minX, existing.minX));
@@ -2935,11 +3513,71 @@ export class PremisesInteriorBuilder3D {
       if (area > 1e-5) {
         return {
           ok: false,
+          code: 'FURNISHING_FOOTPRINT_COLLISION',
           reason: 'FURNISHING_FOOTPRINT_COLLISION',
           collidingPlacementId: pid,
           collidingArchetypeId: existing.archetypeId,
           overlapAreaM2: Number(area.toFixed(4)),
         };
+      }
+    }
+
+    if (!isWalkableDecor && this.buildingPhysics && typeof this.buildingPhysics.queryCollidersInAabb === 'function') {
+      const ignoredColliderId = ignorePlacementId ? this._registeredColliderIds.get(ignorePlacementId) : null;
+      const worldQueryAabb = {
+        min: {
+          x: this.worldOrigin.x + b.minX + 0.01,
+          y: this.worldOrigin.y + 0.02,
+          z: this.worldOrigin.z + b.minZ + 0.01,
+        },
+        max: {
+          x: this.worldOrigin.x + b.maxX - 0.01,
+          y: this.worldOrigin.y + b.heightM - 0.01,
+          z: this.worldOrigin.z + b.maxZ - 0.01,
+        },
+      };
+      const hitColliders = this.buildingPhysics.queryCollidersInAabb(
+        worldQueryAabb,
+        BuildingCollisionLayer.FURNITURE
+      );
+      for (const col of hitColliders) {
+        if (!col || col.ownerId !== this.buildingId) continue;
+        if (ignoredColliderId && col.id === ignoredColliderId) continue;
+        const colAabb = col.worldAabb;
+        if (!colAabb) continue;
+        const ox = Math.max(0, Math.min(worldQueryAabb.max.x, colAabb.max.x) - Math.max(worldQueryAabb.min.x, colAabb.min.x));
+        const oz = Math.max(0, Math.min(worldQueryAabb.max.z, colAabb.max.z) - Math.max(worldQueryAabb.min.z, colAabb.min.z));
+        if (ox * oz > 1e-4) {
+          return {
+            ok: false,
+            code: 'FURNISHING_FOOTPRINT_COLLISION',
+            reason: 'FURNISHING_FOOTPRINT_COLLISION',
+            collidingColliderId: col.id,
+            overlapAreaM2: Number((ox * oz).toFixed(4)),
+          };
+        }
+      }
+    }
+
+    // 4) Live indoor actor capsule occupancy check (prevent spawning cabinets/tables on top of players or NPCs)
+    if (!isWalkableDecor && placementContext?.ignoreActorOccupancy !== true) {
+      const capsules = this.getIndoorActorCapsules(placementContext);
+      for (const cap of capsules) {
+        const verticalOverlap = cap.localY < b.heightM - 1e-4 && cap.localY + cap.height > 1e-4;
+        if (!verticalOverlap) continue;
+        const nearestX = clampNum(cap.localX, b.minX, b.maxX);
+        const nearestZ = clampNum(cap.localZ, b.minZ, b.maxZ);
+        const distXZ = Math.hypot(cap.localX - nearestX, cap.localZ - nearestZ);
+        if (distXZ < cap.radius - 1e-4) {
+          return {
+            ok: false,
+            code: 'ACTOR_CAPSULE_OCCUPIED',
+            reason: 'OVERLAPS_OCCUPIED_ACTOR_CAPSULE',
+            blockingActorId: cap.actorId,
+            capsuleRadiusM: cap.radius,
+            distanceToFootprintM: Number(distXZ.toFixed(4)),
+          };
+        }
       }
     }
 
@@ -2952,7 +3590,8 @@ export class PremisesInteriorBuilder3D {
       gridX,
       gridZ,
       rotationDeg,
-      options.customPlacementId || null
+      options.customPlacementId || null,
+      options
     );
     if (!check.ok) {
       return check;
@@ -2990,6 +3629,9 @@ export class PremisesInteriorBuilder3D {
       workstationRole: check.archetype.workstationRole,
       isStrongboxReceptacle: check.archetype.isStrongboxReceptacle,
       stockedMerchandise: [],
+      colliderId: null,
+      socketEntityId: null,
+      socketIds: [],
       meshGroup,
       displayContainer,
     };
@@ -3014,6 +3656,11 @@ export class PremisesInteriorBuilder3D {
       });
     }
 
+    this._syncFurnishingPhysicsAndSockets(record);
+    if (options.skipUndoHistory !== true) {
+      this._placementUndoStack.push(placementId);
+    }
+
     return {
       ok: true,
       placementId,
@@ -3022,6 +3669,9 @@ export class PremisesInteriorBuilder3D {
       gridX: record.gridX,
       gridZ: record.gridZ,
       rotationDeg: record.rotationDeg,
+      colliderId: record.colliderId,
+      socketEntityId: record.socketEntityId,
+      socketIds: [...record.socketIds],
       bounds: { minX: record.minX, minZ: record.minZ, maxX: record.maxX, maxZ: record.maxZ },
     };
   }
@@ -3029,7 +3679,7 @@ export class PremisesInteriorBuilder3D {
   demolishFurnishing(placementId) {
     const rec = this.placements.get(placementId);
     if (!rec) {
-      return { ok: false, reason: 'PLACEMENT_NOT_FOUND', placementId };
+      return { ok: false, code: 'PLACEMENT_NOT_FOUND', reason: 'PLACEMENT_NOT_FOUND', placementId };
     }
     const arch = resolvePremisesFurnishingArchetype(rec.archetypeId);
     const refundGp = Math.round((arch?.costGp || rec.costGp || 0) * (arch?.resaleRefundRatio ?? 0.75));
@@ -3041,8 +3691,13 @@ export class PremisesInteriorBuilder3D {
       unitPriceGp: m.unitPriceGp,
     }));
 
-    if (rec.meshGroup && rec.meshGroup.parent) {
-      rec.meshGroup.parent.remove(rec.meshGroup);
+    this._unsyncFurnishingPhysicsAndSockets(placementId);
+
+    if (rec.meshGroup) {
+      if (rec.meshGroup.parent) {
+        rec.meshGroup.parent.remove(rec.meshGroup);
+      }
+      disposeVoxelGroupGeometries(rec.meshGroup);
     }
     if (Array.isArray(rec.occupiedCells)) {
       for (const ck of rec.occupiedCells) {
@@ -3053,15 +3708,38 @@ export class PremisesInteriorBuilder3D {
       }
     }
     this.placements.delete(placementId);
+    const undoIdx = this._placementUndoStack.lastIndexOf(placementId);
+    if (undoIdx !== -1) {
+      this._placementUndoStack.splice(undoIdx, 1);
+    }
     this.layoutRevision += 1;
 
     return {
       ok: true,
       demolishedPlacementId: placementId,
       returnedArchetypeId: rec.archetypeId,
+      costGp: arch?.costGp || rec.costGp || 0,
       refundGp,
       returnedMerchandise,
     };
+  }
+
+  removeFurnishing(placementId) {
+    return this.demolishFurnishing(placementId);
+  }
+
+  undoLastPlacement() {
+    while (this._placementUndoStack.length > 0) {
+      const lastId = this._placementUndoStack.pop();
+      if (this.placements.has(lastId)) {
+        const res = this.demolishFurnishing(lastId);
+        return {
+          ...res,
+          undonePlacementId: lastId,
+        };
+      }
+    }
+    return { ok: false, code: 'NOTHING_TO_UNDO', reason: 'NOTHING_TO_UNDO' };
   }
 
   stockMerchandiseOnRack(placementId, itemSpec = {}) {
@@ -3258,13 +3936,18 @@ export class PremisesInteriorBuilder3D {
     for (const pid of Array.from(this.placements.keys())) {
       this.demolishFurnishing(pid);
     }
+    this._placementUndoStack.length = 0;
     for (const item of serializedList) {
       const res = this.placeFurnishing(
         item.archetypeId,
         item.gridX,
         item.gridZ,
         item.rotationDeg,
-        { customPlacementId: item.placementId }
+        {
+          customPlacementId: item.placementId,
+          ignoreActorOccupancy: true,
+          skipUndoHistory: true,
+        }
       );
       if (res.ok && Array.isArray(item.stockedMerchandise)) {
         for (const merch of item.stockedMerchandise) {
@@ -3275,6 +3958,7 @@ export class PremisesInteriorBuilder3D {
     return {
       ok: true,
       restoredCount: this.placements.size,
+      registeredColliderCount: this._registeredColliderIds.size,
       pairwiseOverlapM2: this.computeTotalPairwiseOverlapM2(),
     };
   }
@@ -3464,9 +4148,21 @@ export class PremisesInteriorBuilder3D {
   }
 
   dispose() {
+    for (const pid of Array.from(this.placements.keys())) {
+      this.demolishFurnishing(pid);
+    }
+    if (
+      this._ownsRegisteredBuilding &&
+      this.buildingPhysics &&
+      typeof this.buildingPhysics.unregisterBuilding === 'function'
+    ) {
+      this.buildingPhysics.unregisterBuilding(this.buildingId);
+      this._ownsRegisteredBuilding = false;
+    }
     disposeVoxelGroupGeometries(this.shellGroup);
     this._cellLockLedger.clear();
     this.placements.clear();
+    this._placementUndoStack.length = 0;
   }
 }
 
@@ -3478,6 +4174,9 @@ export class PremisesStaffAndCustomerDirector {
   constructor(premisesId, interiorBuilder) {
     this.premises = LEASABLE_PREMISES_CATALOG[premisesId];
     this.interior = interiorBuilder;
+    if (this.interior) {
+      this.interior._attachedStaffDirector = this;
+    }
     this.staffRoster = new Map();
     this.unlockedSpecialties = new Map();
     this.activeWalkInCustomers = [];
@@ -4194,6 +4893,14 @@ export class PremisesStaffAndCustomerDirector {
 export class LeasablePremisesAndShopkeepingManager3D {
   constructor(options = {}) {
     this.scene = options.scene || null;
+    this.buildingPhysics = options.buildingPhysics || null;
+    this.interactionSockets = options.interactionSockets || null;
+    this.economyLedger = options.economyLedger || null;
+    this.inventoryService = options.inventoryService || null;
+    this.transactionCoordinator = options.transactionCoordinator || null;
+    this.defaultOwnerActorId = String(options.defaultOwnerActorId || 'player');
+    this._opSeq = 1;
+
     this.exteriorHubsGroup = new THREE.Group();
     this.exteriorHubsGroup.name = 'v19_leasable_premises_exterior_hubs';
     this.activeInteriorsGroup = new THREE.Group();
@@ -4210,6 +4917,78 @@ export class LeasablePremisesAndShopkeepingManager3D {
     this.exteriorSignMeshes = new Map();
 
     this._initAllExteriorSignboardsAndStewards3D();
+    this._syncAllPremisesPortalsInPhysics();
+  }
+
+  attachRuntimeServices(services = {}) {
+    if (services.buildingPhysics) this.buildingPhysics = services.buildingPhysics;
+    if (services.interactionSockets) this.interactionSockets = services.interactionSockets;
+    if (services.economyLedger) this.economyLedger = services.economyLedger;
+    if (services.inventoryService) this.inventoryService = services.inventoryService;
+    if (services.transactionCoordinator) this.transactionCoordinator = services.transactionCoordinator;
+    this._syncAllPremisesPortalsInPhysics();
+    for (const [premisesId, builder] of this.interiorBuilders.entries()) {
+      const leased = Boolean(this.leaseContracts.get(premisesId)?.active);
+      builder.attachPhysicsAndSockets({
+        buildingPhysics: this.buildingPhysics,
+        interactionSockets: this.interactionSockets,
+        initialDoorState: leased ? 'open' : 'locked',
+      });
+    }
+    return this;
+  }
+
+  getPremisesBuildingId(premisesId) {
+    return `premises_building:${premisesId}`;
+  }
+
+  getPremisesPortalId(premisesId) {
+    return `premises_building:${premisesId}:portal:front`;
+  }
+
+  _syncAllPremisesPortalsInPhysics() {
+    if (!this.buildingPhysics || typeof this.buildingPhysics.registerBuilding !== 'function') return;
+    const wallThicknessM = 0.25;
+    for (const prem of LEASABLE_PREMISES_LIST) {
+      const bId = this.getPremisesBuildingId(prem.id);
+      const pId = this.getPremisesPortalId(prem.id);
+      const isLeased = Boolean(this.leaseContracts.get(prem.id)?.active);
+      if (!this.buildingPhysics.getBuilding(bId)) {
+        this.buildingPhysics.registerBuilding({
+          buildingId: bId,
+          position: {
+            x: prem.worldPos.x,
+            y: prem.worldPos.y,
+            z: prem.worldPos.z - prem.interiorDimensionsM.depthM,
+          },
+          yawRad: 0,
+          localMinX: -wallThicknessM,
+          localMaxX: prem.interiorDimensionsM.widthM + wallThicknessM,
+          localMinZ: -wallThicknessM,
+          localMaxZ: prem.interiorDimensionsM.depthM + wallThicknessM,
+          wallThicknessM,
+          groundFloorLocalY: 0,
+          stories: 1,
+          storyHeightM: clampNum(prem.interiorDimensionsM.ceilingHeightM, 2.65, 3.6),
+          heightM: Math.max(4.2, prem.interiorDimensionsM.ceilingHeightM + 0.8),
+          isPublicBuilding: true,
+          furniture: [],
+          doorways: [
+            {
+              id: pId,
+              side: '+z',
+              floorId: 0,
+              isPublicEntrance: true,
+              entranceKind: 'double',
+              clearWidth: 1.7,
+              clearHeight: 2.35,
+              doorState: isLeased ? 'open' : 'locked',
+              offsetAlongWall: prem.doorLocalPos.x - prem.interiorDimensionsM.widthM * 0.5,
+            },
+          ],
+        });
+      }
+    }
   }
 
   _initAllExteriorSignboardsAndStewards3D() {
@@ -4241,6 +5020,11 @@ export class LeasablePremisesAndShopkeepingManager3D {
       builder = new PremisesInteriorBuilder3D(prem, {
         structuralState: contract?.structuralState,
         worldOrigin: { x: prem.worldPos.x, y: prem.worldPos.y, z: prem.worldPos.z - prem.interiorDimensionsM.depthM },
+        buildingId: this.getPremisesBuildingId(premisesId),
+        portalId: this.getPremisesPortalId(premisesId),
+        buildingPhysics: this.buildingPhysics,
+        interactionSockets: this.interactionSockets,
+        initialDoorState: contract?.active ? (contract.doorState || 'open') : 'locked',
       });
       this.interiorBuilders.set(premisesId, builder);
       this.activeInteriorsGroup.add(builder.rootGroup);
@@ -4281,10 +5065,63 @@ export class LeasablePremisesAndShopkeepingManager3D {
 
     const weeksPrepaid = clampNum(Math.round(Number(leaseOptions.weeksPrepaid ?? 1)), 1, 8);
     const totalDueNowGp = prem.weeklyRentGp * weeksPrepaid + prem.securityDepositGp;
-    const currentGold = Number(actorContext.partyGoldGp ?? actorContext.gold ?? Infinity);
-    if (currentGold < totalDueNowGp) {
+    const ownerActorId = String(
+      actorContext?.actorId || leaseOptions.actorId || this.defaultOwnerActorId
+    );
+    const useAuthoritativeLedger =
+      Boolean(this.economyLedger) && leaseOptions.skipLedgerDebit !== true;
+
+    let ledgerSavepoint = null;
+    let ledgerTx = null;
+    let currentGold = Number(
+      actorContext?.partyGoldGp ?? actorContext?.gold ?? actorContext?.goldGp ?? Infinity
+    );
+
+    if (useAuthoritativeLedger) {
+      currentGold = this.economyLedger.getBalanceGp(ownerActorId);
+      if (currentGold < totalDueNowGp) {
+        return {
+          ok: false,
+          code: 'INSUFFICIENT_FUNDS',
+          reason: 'INSUFFICIENT_GOLD_FOR_LEASE_AND_DEPOSIT',
+          requiredGoldGp: totalDueNowGp,
+          availableGoldGp: currentGold,
+        };
+      }
+      ledgerSavepoint = this.economyLedger.createSavepoint();
+      const cmdId = String(
+        leaseOptions.commandId || `cmd_lease_${premisesId}_${this._opSeq++}`
+      );
+      ledgerTx = this.economyLedger.transact({
+        commandId: cmdId,
+        actorId: ownerActorId,
+        counterpartyId: prem.propertyStewardNpc.stewardId,
+        kind: 'lease_rent',
+        deltaGp: -totalDueNowGp,
+        expectedRevision: leaseOptions.expectedRevision,
+        reason: `Lease contract and deposit for ${prem.id}`,
+        metadata: {
+          premisesId,
+          weeklyRentGp: prem.weeklyRentGp,
+          securityDepositGp: prem.securityDepositGp,
+          weeksPrepaid,
+        },
+      });
+      if (!ledgerTx.ok) {
+        return {
+          ok: false,
+          code: ledgerTx.code,
+          reason: ledgerTx.code === 'INSUFFICIENT_FUNDS'
+            ? 'INSUFFICIENT_GOLD_FOR_LEASE_AND_DEPOSIT'
+            : ledgerTx.reason,
+          requiredGoldGp: totalDueNowGp,
+          availableGoldGp: this.economyLedger.getBalanceGp(ownerActorId),
+        };
+      }
+    } else if (currentGold < totalDueNowGp) {
       return {
         ok: false,
+        code: 'INSUFFICIENT_FUNDS',
         reason: 'INSUFFICIENT_GOLD_FOR_LEASE_AND_DEPOSIT',
         requiredGoldGp: totalDueNowGp,
         availableGoldGp: currentGold,
@@ -4292,7 +5129,9 @@ export class LeasablePremisesAndShopkeepingManager3D {
     }
 
     const customTitle = assertCleanTextInvariant(
-      leaseOptions.customSignboardTitleZh || `${actorContext.heroNameZh || '旅人'}的${prem.nameZh}`
+      leaseOptions.customSignboardTitleZh ||
+        leaseOptions.businessNameZh ||
+        `${actorContext.heroNameZh || '旅人'}的${prem.nameZh}`
     );
 
     const initialStructureState =
@@ -4317,6 +5156,8 @@ export class LeasablePremisesAndShopkeepingManager3D {
       customSignboardTitleZh: customTitle,
       structuralState: initialStructureState,
       archetypeMode: defaultArchetypeMode,
+      ownerActorId,
+      doorState: 'open',
       ownerPeerId: String(actorContext?.peerId || leaseOptions.ownerPeerId || 'local_host'),
       coopAuthorizedPeers: Array.from(
         new Set([
@@ -4334,29 +5175,47 @@ export class LeasablePremisesAndShopkeepingManager3D {
       cumulativeRentPaidGp: prem.weeklyRentGp * weeksPrepaid,
       ledgerHistory: [],
     };
-    this.leaseContracts.set(premisesId, contract);
-    const { builder, director } = this._ensureInteriorAndStaffDirector(premisesId);
-    this._refreshExteriorHub3D(premisesId);
+    try {
+      this.leaseContracts.set(premisesId, contract);
+      const { builder, director } = this._ensureInteriorAndStaffDirector(premisesId);
+      builder.setPortalDoorState('open');
+      this._refreshExteriorHub3D(premisesId);
 
-    const remainingGoldGp = Number.isFinite(currentGold) ? currentGold - totalDueNowGp : null;
-    if (actorContext && typeof actorContext === 'object' && typeof actorContext.gold === 'number') {
-      actorContext.gold = remainingGoldGp;
+      const remainingGoldGp = ledgerTx
+        ? ledgerTx.balanceAfterGp
+        : Number.isFinite(currentGold)
+          ? currentGold - totalDueNowGp
+          : null;
+      if (actorContext && typeof actorContext === 'object') {
+        if (typeof actorContext.gold === 'number') actorContext.gold = remainingGoldGp;
+        if (typeof actorContext.goldGp === 'number') actorContext.goldGp = remainingGoldGp;
+      }
+
+      return {
+        ok: true,
+        premisesId,
+        ownerActorId,
+        doorState: 'open',
+        transactionId: ledgerTx?.transactionId || null,
+        premisesNameZh: prem.nameZh,
+        stewardNameZh: prem.propertyStewardNpc.nameZh,
+        customSignboardTitleZh: customTitle,
+        weeklyRentGp: prem.weeklyRentGp,
+        securityDepositGp: prem.securityDepositGp,
+        goldPaidNowGp: totalDueNowGp,
+        totalUpfrontPaidGp: totalDueNowGp,
+        remainingGoldGp,
+        remainingPaidDays: contract.remainingPaidDays,
+        interiorDimensionsM: { ...prem.interiorDimensionsM },
+        interiorBuilderReady: Boolean(builder && director),
+      };
+    } catch (err) {
+      this.leaseContracts.delete(premisesId);
+      if (ledgerSavepoint && this.economyLedger) {
+        this.economyLedger.rollbackToSavepoint(ledgerSavepoint);
+      }
+      throw err;
     }
-
-    return {
-      ok: true,
-      premisesId,
-      premisesNameZh: prem.nameZh,
-      stewardNameZh: prem.propertyStewardNpc.nameZh,
-      customSignboardTitleZh: customTitle,
-      weeklyRentGp: prem.weeklyRentGp,
-      securityDepositGp: prem.securityDepositGp,
-      goldPaidNowGp: totalDueNowGp,
-      remainingGoldGp,
-      remainingPaidDays: contract.remainingPaidDays,
-      interiorDimensionsM: { ...prem.interiorDimensionsM },
-      interiorBuilderReady: Boolean(builder && director),
-    };
   }
 
   renamePremisesSignboardAtDoor(premisesId, newSignboardTitleZh, actorContext = {}) {
@@ -4419,6 +5278,18 @@ export class LeasablePremisesAndShopkeepingManager3D {
     }
 
     const payoutGp = contract.securityDepositGp + contract.strongboxPendingGoldGp;
+    const ownerActorId = String(actorContext?.actorId || contract.ownerActorId || this.defaultOwnerActorId);
+    let ledgerTx = null;
+    if (this.economyLedger && actorContext?.skipLedgerCredit !== true && payoutGp > 0) {
+      ledgerTx = this.economyLedger.transact({
+        commandId: String(actorContext?.commandId || `cmd_terminate_lease_${premisesId}_${this._opSeq++}`),
+        actorId: ownerActorId,
+        counterpartyId: prem.propertyStewardNpc.stewardId,
+        kind: 'refund',
+        deltaGp: payoutGp,
+        reason: `Lease deposit refund and strongbox payout for ${premisesId}`,
+      });
+    }
     contract.strongboxPendingGoldGp = 0;
     contract.active = false;
     if (typeof actorContext.gold === 'number') {
@@ -4435,6 +5306,10 @@ export class LeasablePremisesAndShopkeepingManager3D {
       builder.dispose();
       this.interiorBuilders.delete(premisesId);
     }
+    this._syncAllPremisesPortalsInPhysics();
+    if (this.buildingPhysics && typeof this.buildingPhysics.setPortalState === 'function') {
+      this.buildingPhysics.setPortalState(this.getPremisesPortalId(premisesId), 'locked');
+    }
 
     this.leaseContracts.delete(premisesId);
     this._refreshExteriorHub3D(premisesId);
@@ -4442,6 +5317,8 @@ export class LeasablePremisesAndShopkeepingManager3D {
     return {
       ok: true,
       premisesId,
+      doorState: 'locked',
+      transactionId: ledgerTx?.transactionId || null,
       refundedDepositAndStrongboxGp: payoutGp,
     };
   }
@@ -4483,6 +5360,26 @@ export class LeasablePremisesAndShopkeepingManager3D {
     }
 
     const withdrawnGoldGp = Number(contract.strongboxPendingGoldGp || 0);
+    const ownerActorId = String(actorContext?.actorId || contract.ownerActorId || this.defaultOwnerActorId);
+    let ledgerTx = null;
+    if (this.economyLedger && actorContext?.skipLedgerCredit !== true && withdrawnGoldGp > 0) {
+      ledgerTx = this.economyLedger.transact({
+        commandId: String(actorContext?.commandId || `cmd_strongbox_${premisesId}_${this._opSeq++}`),
+        actorId: ownerActorId,
+        counterpartyId: `strongbox:${premisesId}`,
+        kind: 'trade_sell',
+        deltaGp: withdrawnGoldGp,
+        reason: `Collected strongbox proceeds from ${premisesId}`,
+      });
+      if (!ledgerTx.ok) {
+        return {
+          ok: false,
+          code: ledgerTx.code,
+          reason: ledgerTx.reason,
+          premisesId,
+        };
+      }
+    }
     contract.strongboxPendingGoldGp = 0;
     if (typeof actorContext.gold === 'number') {
       actorContext.gold += withdrawnGoldGp;
@@ -4491,31 +5388,122 @@ export class LeasablePremisesAndShopkeepingManager3D {
     return {
       ok: true,
       premisesId,
+      transactionId: ledgerTx?.transactionId || null,
       interactKeyUsed: actorContext?.interactKey || 'F',
       withdrawnGoldGp,
+      collectedGp: withdrawnGoldGp,
       remainingStrongboxGoldGp: 0,
-      updatedActorGoldGp: typeof actorContext.gold === 'number' ? actorContext.gold : undefined,
+      updatedActorGoldGp: ledgerTx
+        ? ledgerTx.balanceAfterGp
+        : typeof actorContext.gold === 'number'
+          ? actorContext.gold
+          : undefined,
     };
   }
 
-  placeFurnishingInPremises(premisesId, archetypeId, gridX, gridZ, rotationDeg = 0, actorContext = null) {
+  setPremisesDoorState(premisesId, doorState = 'open', actorContext = {}) {
     const contract = this.leaseContracts.get(premisesId);
     if (!contract?.active) {
-      return { ok: false, reason: 'PREMISES_NOT_LEASED', premisesId };
+      return { ok: false, code: 'PREMISES_NOT_LEASED', reason: 'PREMISES_NOT_LEASED', premisesId };
+    }
+    const requester = actorContext?.actorId ? String(actorContext.actorId) : null;
+    if (
+      requester &&
+      contract.ownerActorId &&
+      requester !== contract.ownerActorId &&
+      !(contract.coopAuthorizedPeers || []).includes(requester)
+    ) {
+      return {
+        ok: false,
+        code: 'UNAUTHORIZED_DOOR_LOCK',
+        reason: 'ONLY_LEASE_OWNER_CAN_OPERATE_DOOR_LOCK',
+        premisesId,
+      };
+    }
+    contract.doorState = doorState;
+    const { builder } = this._ensureInteriorAndStaffDirector(premisesId);
+    return builder.setPortalDoorState(doorState);
+  }
+
+  placeFurnishingInPremises(premisesId, archetypeId, gridXOrSpec, gridZ, rotationDeg = 0, actorContext = null) {
+    const contract = this.leaseContracts.get(premisesId);
+    if (!contract?.active) {
+      return { ok: false, code: 'PREMISES_NOT_LEASED', reason: 'PREMISES_NOT_LEASED', premisesId };
     }
     const arch = resolvePremisesFurnishingArchetype(archetypeId);
     if (!arch) {
-      return { ok: false, reason: 'UNKNOWN_FURNISHING_ARCHETYPE', archetypeId };
+      return { ok: false, code: 'UNKNOWN_FURNISHING_ARCHETYPE', reason: 'UNKNOWN_FURNISHING_ARCHETYPE', archetypeId };
     }
-    if (actorContext && typeof actorContext.gold === 'number') {
-      if (actorContext.gold < arch.costGp) {
-        return { ok: false, reason: 'INSUFFICIENT_GOLD_FOR_FURNISHING', requiredGoldGp: arch.costGp };
+
+    let resolvedX = gridXOrSpec;
+    let resolvedZ = gridZ;
+    let resolvedRot = rotationDeg;
+    let resolvedCtx = actorContext;
+    let placeOpts = {};
+    if (gridXOrSpec && typeof gridXOrSpec === 'object') {
+      resolvedX = gridXOrSpec.gridX ?? gridXOrSpec.x ?? 1.0;
+      resolvedZ = gridXOrSpec.gridZ ?? gridXOrSpec.z ?? 1.0;
+      resolvedRot = gridXOrSpec.rotationDeg ?? 0;
+      resolvedCtx = gridXOrSpec.actorContext || actorContext;
+      placeOpts = gridXOrSpec;
+    } else if (actorContext && typeof actorContext === 'object') {
+      placeOpts = actorContext;
+    }
+
+    const { builder } = this._ensureInteriorAndStaffDirector(premisesId);
+    const preCheck = builder.validatePlacement(
+      archetypeId,
+      resolvedX,
+      resolvedZ,
+      resolvedRot,
+      placeOpts.customPlacementId || null,
+      placeOpts
+    );
+    if (!preCheck.ok) {
+      return preCheck;
+    }
+
+    const ownerActorId = String(resolvedCtx?.actorId || contract.ownerActorId || this.defaultOwnerActorId);
+    let ledgerSp = null;
+    if (this.economyLedger && resolvedCtx?.skipLedgerDebit !== true) {
+      ledgerSp = this.economyLedger.createSavepoint();
+      const tx = this.economyLedger.transact({
+        commandId: String(resolvedCtx?.commandId || `cmd_furnish_${premisesId}_${this._opSeq++}`),
+        actorId: ownerActorId,
+        counterpartyId: `guild_carpenter:${premisesId}`,
+        kind: 'trade_buy',
+        deltaGp: -arch.costGp,
+        reason: `Purchased interior furnishing ${arch.id}`,
+      });
+      if (!tx.ok) {
+        return {
+          ok: false,
+          code: tx.code,
+          reason: 'INSUFFICIENT_GOLD_FOR_FURNISHING',
+          requiredGoldGp: arch.costGp,
+          availableGoldGp: this.economyLedger.getBalanceGp(ownerActorId),
+        };
+      }
+    } else if (resolvedCtx && typeof resolvedCtx.gold === 'number') {
+      if (resolvedCtx.gold < arch.costGp) {
+        return {
+          ok: false,
+          code: 'INSUFFICIENT_FUNDS',
+          reason: 'INSUFFICIENT_GOLD_FOR_FURNISHING',
+          requiredGoldGp: arch.costGp,
+        };
       }
     }
-    const { builder } = this._ensureInteriorAndStaffDirector(premisesId);
-    const res = builder.placeFurnishing(archetypeId, gridX, gridZ, rotationDeg);
-    if (res.ok && actorContext && typeof actorContext.gold === 'number') {
-      actorContext.gold -= arch.costGp;
+
+    const res = builder.placeFurnishing(archetypeId, resolvedX, resolvedZ, resolvedRot, placeOpts);
+    if (!res.ok) {
+      if (ledgerSp && this.economyLedger) {
+        this.economyLedger.rollbackToSavepoint(ledgerSp);
+      }
+      return res;
+    }
+    if (!this.economyLedger && resolvedCtx && typeof resolvedCtx.gold === 'number') {
+      resolvedCtx.gold -= arch.costGp;
     }
     return res;
   }
@@ -4524,16 +5512,112 @@ export class LeasablePremisesAndShopkeepingManager3D {
     const builder = this.interiorBuilders.get(premisesId);
     if (!builder) return { ok: false, reason: 'PREMISES_NOT_INITIALIZED', premisesId };
     const res = builder.demolishFurnishing(placementId);
-    if (res.ok && actorContext && typeof actorContext.gold === 'number') {
+    if (!res.ok) return res;
+
+    const contract = this.leaseContracts.get(premisesId);
+    const ownerActorId = String(actorContext?.actorId || contract?.ownerActorId || this.defaultOwnerActorId);
+    if (this.economyLedger && actorContext?.skipLedgerCredit !== true && res.refundGp > 0) {
+      this.economyLedger.transact({
+        commandId: String(actorContext?.commandId || `cmd_demolish_${premisesId}_${this._opSeq++}`),
+        actorId: ownerActorId,
+        counterpartyId: `guild_carpenter:${premisesId}`,
+        kind: 'refund',
+        deltaGp: res.refundGp,
+        reason: `Demolished furnishing ${placementId}`,
+      });
+    } else if (actorContext && typeof actorContext.gold === 'number') {
       actorContext.gold += res.refundGp;
     }
     return res;
   }
 
-  stockMerchandiseInPremises(premisesId, placementId, itemSpec = {}) {
+  undoLastFurnishingInPremises(premisesId, actorContext = null) {
     const builder = this.interiorBuilders.get(premisesId);
-    if (!builder) return { ok: false, reason: 'PREMISES_NOT_INITIALIZED', premisesId };
-    return builder.stockMerchandiseOnRack(placementId, itemSpec);
+    if (!builder) return { ok: false, code: 'PREMISES_NOT_INITIALIZED', reason: 'PREMISES_NOT_INITIALIZED', premisesId };
+    const res = builder.undoLastPlacement();
+    if (!res.ok) return res;
+
+    const fullRefundGp = Number(res.costGp ?? res.refundGp ?? 0);
+    const contract = this.leaseContracts.get(premisesId);
+    const ownerActorId = String(actorContext?.actorId || contract?.ownerActorId || this.defaultOwnerActorId);
+    if (this.economyLedger && actorContext?.skipLedgerCredit !== true && fullRefundGp > 0) {
+      this.economyLedger.transact({
+        commandId: String(actorContext?.commandId || `cmd_undo_furnish_${premisesId}_${this._opSeq++}`),
+        actorId: ownerActorId,
+        counterpartyId: `guild_carpenter:${premisesId}`,
+        kind: 'refund',
+        deltaGp: fullRefundGp,
+        reason: `Undid furnishing placement ${res.undonePlacementId}`,
+      });
+    } else if (actorContext && typeof actorContext.gold === 'number') {
+      actorContext.gold += fullRefundGp;
+    }
+    return { ...res, refundedCostGp: fullRefundGp };
+  }
+
+  stockMerchandiseInPremises(premisesId, placementIdOrSpec, itemSpec = {}) {
+    const builder = this.interiorBuilders.get(premisesId);
+    if (!builder) return { ok: false, code: 'PREMISES_NOT_INITIALIZED', reason: 'PREMISES_NOT_INITIALIZED', premisesId };
+
+    let targetPlacementId = placementIdOrSpec;
+    let spec = itemSpec;
+    if (placementIdOrSpec && typeof placementIdOrSpec === 'object') {
+      spec = placementIdOrSpec;
+      targetPlacementId = spec.placementId || null;
+      if (!targetPlacementId) {
+        for (const rec of builder.placements.values()) {
+          const arch = resolvePremisesFurnishingArchetype(rec.archetypeId);
+          if (arch && arch.displaySlots.length > 0) {
+            targetPlacementId = rec.placementId;
+            break;
+          }
+        }
+      }
+    }
+    if (!targetPlacementId) {
+      return { ok: false, code: 'NO_DISPLAY_RACK_AVAILABLE', reason: 'RACK_PLACEMENT_NOT_FOUND', premisesId };
+    }
+
+    const contract = this.leaseContracts.get(premisesId);
+    const ownerActorId = String(spec?.actorId || contract?.ownerActorId || this.defaultOwnerActorId);
+    const useAuthoritativeInventory =
+      Boolean(this.inventoryService) && spec?.skipInventoryDeduction !== true;
+
+    let invSavepoint = null;
+    if (useAuthoritativeInventory) {
+      const reqItemId = String(spec.itemId || '').trim();
+      const reqQty = clampNum(Math.round(Number(spec.quantity ?? 1)), 1, 99);
+      if (!reqItemId || !this.inventoryService.hasItem(ownerActorId, reqItemId, reqQty)) {
+        return {
+          ok: false,
+          code: 'INSUFFICIENT_ITEMS',
+          reason: 'INSUFFICIENT_INVENTORY_ITEMS_TO_STOCK_SHELF',
+          actorId: ownerActorId,
+          itemId: reqItemId,
+          requiredQuantity: reqQty,
+        };
+      }
+      const shelfActorId = `premises_shelf:${premisesId}`;
+      if (!this.inventoryService.hasActor(shelfActorId)) {
+        this.inventoryService.configureActor(shelfActorId, { maxSlots: 96, maxWeightKg: 5000 });
+      }
+      invSavepoint = this.inventoryService.createSavepoint();
+      const xfer = this.inventoryService.transfer({
+        fromActorId: ownerActorId,
+        toActorId: shelfActorId,
+        items: [{ itemId: reqItemId, quantity: reqQty }],
+      });
+      if (!xfer.ok) {
+        this.inventoryService.rollbackToSavepoint(invSavepoint);
+        return { ok: false, code: xfer.code, reason: xfer.reason };
+      }
+    }
+
+    const stocked = builder.stockMerchandiseOnRack(targetPlacementId, spec);
+    if (!stocked.ok && invSavepoint && this.inventoryService) {
+      this.inventoryService.rollbackToSavepoint(invSavepoint);
+    }
+    return stocked;
   }
 
   hireGuildStaffForPremises(premisesId, candidateIdOrRole, options = {}) {
@@ -4888,6 +5972,18 @@ export class LeasablePremisesAndShopkeepingManager3D {
   }
 
   getPremisesSnapshot(premisesId) {
+    if (premisesId === undefined || premisesId === null) {
+      const leasedPremises = [];
+      for (const prem of LEASABLE_PREMISES_LIST) {
+        const snap = this.getPremisesSnapshot(prem.id);
+        if (snap?.leased) leasedPremises.push(snap);
+      }
+      return {
+        totalCatalogPremisesCount: LEASABLE_PREMISES_LIST.length,
+        leasedPremisesCount: leasedPremises.length,
+        leasedPremises,
+      };
+    }
     const prem = LEASABLE_PREMISES_CATALOG[premisesId];
     if (!prem) return null;
     const contract = this.leaseContracts.get(premisesId) || null;
@@ -4958,14 +6054,19 @@ export class LeasablePremisesAndShopkeepingManager3D {
         director.archetypeMode = entry.contract.archetypeMode;
       }
       builder.restorePlacements(entry.placements || []);
+      builder.setPortalDoorState(entry.contract?.doorState || 'open');
       director.restoreStaffRoster(entry.staffState || {});
       this._refreshExteriorHub3D(premisesId);
     }
 
-    // Refresh unleased exterior signboards too
+    this._syncAllPremisesPortalsInPhysics();
+    // Refresh unleased exterior signboards and lock unleased portals
     for (const prem of LEASABLE_PREMISES_LIST) {
       if (!this.leaseContracts.has(prem.id)) {
         this._refreshExteriorHub3D(prem.id);
+        if (this.buildingPhysics && typeof this.buildingPhysics.setPortalState === 'function') {
+          this.buildingPhysics.setPortalState(this.getPremisesPortalId(prem.id), 'locked');
+        }
       }
     }
 

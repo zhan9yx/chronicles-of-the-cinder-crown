@@ -22,6 +22,10 @@
 import * as THREE from 'three';
 import * as BaseRegistry from '../registry/PolymorphicBaseClasses.js';
 import {
+  SPATIAL_DOMAIN_IDS,
+  MapDomainResolver,
+} from '../ui/maps/index.js';
+import {
   MAT_EMISSIVE,
   MAT_MATTE,
   MAT_METAL,
@@ -2043,6 +2047,11 @@ export class SubterraneanWorldAndFactionsDirector3D {
     this.myconidLockdownAlert = false;
     this.dynastyHiddenReverence = Number(options.initialDynastyReverence ?? 30);
     this.leasedShopsByAnchorId = new Map();
+    this.activeStratumFloor = Math.max(1, Math.min(6, Math.round(Number(options.initialFloorNumber ?? 1))));
+    this._mapResolver =
+      options.mapResolver instanceof MapDomainResolver
+        ? options.mapResolver
+        : new MapDomainResolver({ discoveryRadiusMeters: 48.0 });
   }
 
   getFloorWorldLayout(floorNumber = 1) {
@@ -2285,6 +2294,145 @@ export class SubterraneanWorldAndFactionsDirector3D {
       }
     }
     return layout.activeRoutines;
+  }
+
+  /**
+   * Builds a domain-isolated `MapDomainResolver` topology context for any of the 6 Underdark strata
+   * (`floorIndex = -1 .. -6`), mapping enclaves as rooms and waystone trails as corridors.
+   */
+  buildSubterraneanStratumMapTopology(floorNumber = this.activeStratumFloor) {
+    const floor = Math.max(1, Math.min(6, Math.round(Number(floorNumber) || 1)));
+    const floorIndex = -floor;
+    const layout = this.getFloorWorldLayout(floor);
+    const rooms = layout.enclaves.map((enc) => {
+      const span = Math.max(12, enc.footprintRadiusM * 2);
+      return {
+        id: enc.enclaveId,
+        nameZh: enc.nameZh,
+        kind: enc.factionId,
+        floorIndex,
+        x: enc.x,
+        z: enc.z,
+        width: span,
+        depth: span,
+      };
+    });
+    const corridors = layout.waystoneTrails.map((tr) => {
+      const fromEnc = layout.enclaves.find((e) => e.enclaveId === tr.fromEnclaveId) || layout.enclaves[0];
+      const toEnc = layout.enclaves.find((e) => e.enclaveId === tr.toEnclaveId) || layout.enclaves[0];
+      return {
+        id: tr.trailId,
+        floorIndex,
+        fromRoomId: tr.fromEnclaveId,
+        toRoomId: tr.toEnclaveId,
+        from: { x: fromEnc?.x || 0, z: fromEnc?.z || 0 },
+        to: { x: toEnc?.x || 0, z: toEnc?.z || 0 },
+        widthMeters: 5.0,
+      };
+    });
+    const firstEnc = layout.enclaves[0] || { x: 0, z: 0, enclaveId: `f${floor}_entry` };
+    const lastEnc = layout.enclaves[layout.enclaves.length - 1] || firstEnc;
+    const stairs = [
+      {
+        id: `underdark_b${floor}_stairs_up`,
+        floorIndex,
+        roomId: firstEnc.enclaveId,
+        direction: 'up',
+        targetFloorIndex: floor === 1 ? 0 : -(floor - 1),
+        labelZh: floor === 1 ? '通往地表裂谷阶梯' : `升往地下${floor - 1}层岩阶`,
+        x: firstEnc.x - 6.0,
+        z: firstEnc.z - 6.0,
+      },
+      {
+        id: `underdark_b${floor}_stairs_down`,
+        floorIndex,
+        roomId: lastEnc.enclaveId,
+        direction: 'down',
+        targetFloorIndex: -(floor + 1),
+        labelZh: `降往地下${floor + 1}层深渊竖井`,
+        x: lastEnc.x + 6.0,
+        z: lastEnc.z + 6.0,
+      },
+    ];
+    return {
+      floorIndex,
+      rooms,
+      corridors,
+      doors: [],
+      stairs,
+    };
+  }
+
+  resolveSubterraneanStratumMap(floorNumber = this.activeStratumFloor, playerPos = null, options = {}) {
+    const floor = Math.max(1, Math.min(6, Math.round(Number(floorNumber) || 1)));
+    this.activeStratumFloor = floor;
+    const topology = this.buildSubterraneanStratumMapTopology(floor);
+    const defaultPos = topology.rooms[0]
+      ? { x: topology.rooms[0].x, y: -18 * floor, z: topology.rooms[0].z }
+      : { x: 0, y: -18 * floor, z: 0 };
+    return this._mapResolver.resolve({
+      domainId: 'subterranean',
+      spatialDomainId: SPATIAL_DOMAIN_IDS.SUBTERRANEAN,
+      inDungeon: true,
+      dungeonId: `underdark_sparse_world_${this.generator.seed}`,
+      dungeonNameZh: '幽暗地域地脉层界',
+      floorIndex: -floor,
+      playerPos: playerPos || defaultPos,
+      dungeonTopology: topology,
+      discoveryRadiusMeters: Number(options.discoveryRadiusMeters ?? 56.0),
+      revealAll: options.revealAll === true,
+    });
+  }
+
+  serialize() {
+    const leasedShops = {};
+    for (const [anchorId, rec] of this.leasedShopsByAnchorId.entries()) {
+      leasedShops[anchorId] = {
+        ...rec,
+        stockedItems: Array.isArray(rec.stockedItems) ? [...rec.stockedItems] : [],
+      };
+    }
+    return {
+      schemaVersion: 1,
+      seed: this.generator.seed,
+      activeStratumFloor: this.activeStratumFloor,
+      myconidHiddenTrust: this.myconidHiddenTrust,
+      myconidLockdownAlert: Boolean(this.myconidLockdownAlert),
+      dynastyHiddenReverence: this.dynastyHiddenReverence,
+      leasedShops,
+    };
+  }
+
+  deserialize(snapshot = {}) {
+    if (!snapshot || typeof snapshot !== 'object') {
+      return { ok: false, reason: 'invalid_subterranean_factions_snapshot' };
+    }
+    if (Number.isFinite(Number(snapshot.activeStratumFloor))) {
+      this.activeStratumFloor = Math.max(1, Math.min(6, Math.round(Number(snapshot.activeStratumFloor))));
+    }
+    if (Number.isFinite(Number(snapshot.myconidHiddenTrust))) {
+      this.myconidHiddenTrust = Math.max(0, Math.min(100, Number(snapshot.myconidHiddenTrust)));
+    }
+    this.myconidLockdownAlert = Boolean(snapshot.myconidLockdownAlert);
+    if (Number.isFinite(Number(snapshot.dynastyHiddenReverence))) {
+      this.dynastyHiddenReverence = Math.max(0, Math.min(100, Number(snapshot.dynastyHiddenReverence)));
+    }
+    this.leasedShopsByAnchorId.clear();
+    if (snapshot.leasedShops && typeof snapshot.leasedShops === 'object') {
+      for (const [anchorId, rec] of Object.entries(snapshot.leasedShops)) {
+        if (rec && typeof rec === 'object') {
+          this.leasedShopsByAnchorId.set(anchorId, {
+            ...rec,
+            stockedItems: Array.isArray(rec.stockedItems) ? [...rec.stockedItems] : [],
+          });
+        }
+      }
+    }
+    return { ok: true, activeStratumFloor: this.activeStratumFloor };
+  }
+
+  restore(snapshot = {}) {
+    return this.deserialize(snapshot);
   }
 }
 

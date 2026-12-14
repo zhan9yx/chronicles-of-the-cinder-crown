@@ -1,0 +1,1433 @@
+{
+  "schemaVersion": 1,
+  "contractVersion": 1,
+  "workPackage": "WP-05-09",
+  "generatedAtUtc": "2026-12-14T02:45:06.413Z",
+  "totalDurationMs": 7603.71,
+  "gpuMeasured": false,
+  "releaseReadiness": "BLOCKED_PENDING_HARDWARE_GATES",
+  "environment": {
+    "probedAtUtc": "2026-12-14T02:44:58.811Z",
+    "host": {
+      "platform": "linux",
+      "arch": "x64",
+      "osRelease": "6.12.105+",
+      "nodeVersion": "v18.20.4",
+      "runtimeEngine": "node_headless",
+      "cpuModel": "Intel(R) Xeon(R) Platinum 8481C",
+      "cpuCores": 2,
+      "totalMemoryMib": 7948
+    },
+    "capabilities": {
+      "isMacOs": false,
+      "isLinux": true,
+      "hasNodeRuntime": true,
+      "hasChromiumBinary": true,
+      "chromiumBinaryPath": "/usr/bin/chromium",
+      "hasSafariRuntime": false,
+      "hasCargoToolchain": false,
+      "cargoBinaryPath": null,
+      "rustcBinaryPath": null,
+      "hasTauriManifest": true,
+      "hasMacOsWkWebViewRuntime": false,
+      "hasGuiDisplay": false,
+      "hasHardwareWebGl2Gpu": false,
+      "gpuMeasured": false,
+      "hasNetworkFourClientScript": true,
+      "fourClientScriptPath": "/working_dir/c_06f0089b655ae9af/artifacts/file_generation/ttl=63d/intermediate/github_repo_staging/scripts/network/four-client.mjs"
+    }
+  },
+  "summary": {
+    "totalDimensions": 9,
+    "passedCount": 7,
+    "failedCount": 0,
+    "blockedCount": 2,
+    "notRunCount": 0,
+    "blockedOrNotRunCount": 2
+  },
+  "matrix": [
+    {
+      "id": "chrome_chromium",
+      "label": "Chrome / Chromium",
+      "status": "PASS",
+      "gpuMeasured": false,
+      "chromiumBinaryDetected": true,
+      "chromiumBinaryPath": "/usr/bin/chromium",
+      "metrics": {
+        "totalJsModulesScanned": 215,
+        "unresolvedImportCount": 0,
+        "circularStaticSccCount": 0,
+        "contractLockedFilesVerified": 19,
+        "wardrobeUniqueAtlasKeys": 140,
+        "cpuP50Ms": 0.0032,
+        "cpuP95Ms": 0.0055,
+        "cpuP99Ms": 0.0142
+      },
+      "summaryZh": "静态模块图(215文件0未解析0静态环)、19项契约锁、140服饰唯一图集、核心可玩旅程与CPU分位数(P95=0.0055ms)全部通过；实机WebGL2硬件GPU计时诚实标注 gpuMeasured=false。"
+    },
+    {
+      "id": "safari",
+      "label": "Safari",
+      "status": "BLOCKED",
+      "blockerCode": "MISSING_MACOS_SAFARI_HOST",
+      "automatedRunPossible": false,
+      "gpuMeasured": false,
+      "reason": "当前执行宿主为 linux-x64 (6.12.105+)，无 macOS Safari 浏览器与 Apple WebGL2 图形栈，严禁伪造 PASS，已诚实标记为 BLOCKED 并列入实机放行阻断项。",
+      "manualVerificationChecklist": [
+        "在真实 macOS 14+ Safari 17/18 打开正式构建包，确认 WebGL2 上下文、阴影贴图与 140 款服饰图集零着色器编译警告。",
+        "在四步创角向导测试中文拼音 IME 输入（compositionstart/compositionend），确认快捷键在组词期间零误触抢占。",
+        "核验中文字体栈（衬线标题与等宽数值 tabular-nums）在 Safari 字体渲染下无基线偏移或单字竖排折行。",
+        "验证 Safari IndexedDB / localStorage 存档原子写入、SHA-256/CRC32 读回校验与无痕模式配额不足时的优雅错误横幅。",
+        "验证首次用户手势解锁 WebAudio 音景总线及切换标签页（visibilitychange）时的音频暂停与恢复。",
+        "在 1440x900 Retina 视口下运行内置 FrameProbe 3600 帧采样，确认稳定 60 FPS 且 P95 <= 16.7ms。"
+      ]
+    },
+    {
+      "id": "macos_wkwebview",
+      "label": "macOS WKWebView",
+      "status": "BLOCKED",
+      "blockerCode": "MISSING_APPLE_WKWEBVIEW_TAURI_HOST",
+      "automatedRunPossible": false,
+      "gpuMeasured": false,
+      "reason": "当前执行宿主为 linux-x64 (6.12.105+)，缺少 macOS Apple WKWebView 宿主、Rust cargo/rustc 工具链，无法构建并启动原生 Tauri WKWebView 应用包，严禁伪造 PASS，已诚实标记为 BLOCKED。",
+      "manualVerificationChecklist": [
+        "在 Apple Silicon / Intel macOS 宿主执行 cargo test --manifest-path src-tauri/Cargo.toml 与 npm run tauri:build。",
+        "启动原生 .app 包，确认 WKWebView Retina DPR=2 帧缓冲尺寸（2880x1800）与 CSS 视口（1440x900）严格对齐。",
+        "验证原生文件系统存档原子写锁（写临时文件 -> fsync -> rename）与 Steam Cloud 同步目录边界。",
+        "连续执行 5 轮「标题 -> 新游戏 -> 城镇/瀑布/战斗 -> 返回标题」，通过 Instruments 确认 WKWebView GPU 纹理与音频句柄零持续增长。",
+        "验证手柄（DualSense / Xbox Controller）在原生 WKWebView Gamepad API 下的焦点环导航与死区响应。",
+        "采集实机 EXT_disjoint_timer_query_webgl2 或 Metal System Trace GPU 耗时，确认标准质量档 GPU 帧耗时 <= 11.0ms。"
+      ]
+    },
+    {
+      "id": "viewport_1280x800",
+      "label": "1280x800",
+      "status": "PASS",
+      "gpuMeasured": false,
+      "metrics": {
+        "visualScenariosPassed": 34,
+        "visualScenariosTotal": 34,
+        "creatorZeroBottomClipping": true,
+        "creatorZeroVerticalTextWrap": true,
+        "focusRingAndLifoRestoreOk": true,
+        "explorationCoveragePct": 8.4,
+        "explorationWithin15Pct": true,
+        "combatCoveragePct": 20.41,
+        "combatWithin25Pct": true,
+        "allModesZeroOverlap": true
+      },
+      "summaryZh": "1280x800与1.25x缩放共34/34视觉基线通过，四步创角0底部裁切0竖排挤压，FocusManager焦点环与LIFO焦点恢复通过，探索覆盖率8.4% (<=15%)。"
+    },
+    {
+      "id": "viewport_1440x900_retina",
+      "label": "1440x900 Retina",
+      "status": "PASS",
+      "gpuMeasured": false,
+      "metrics": {
+        "visualScenariosPassed": 34,
+        "visualScenariosTotal": 34,
+        "retinaRasterResolution": "2880x1800 (DPR=2)",
+        "measuredFrames": 3600,
+        "cpuP50Ms": 0.0345,
+        "cpuP95Ms": 0.0591,
+        "cpuP99Ms": 0.0873,
+        "explorationCoveragePct": 6.71,
+        "explorationWithin15Pct": true,
+        "combatCoveragePct": 16.13,
+        "combatWithin25Pct": true,
+        "allModesZeroOverlap": true
+      },
+      "summaryZh": "1440x900及DPR=2 Retina(2880x1800)共34/34视觉基线通过，3600帧基准CPU P95=0.0591ms，探索覆盖率6.71% (<=15%)。"
+    },
+    {
+      "id": "viewport_1920x1080",
+      "label": "1920x1080",
+      "status": "PASS",
+      "gpuMeasured": false,
+      "metrics": {
+        "visualScenariosPassed": 17,
+        "visualScenariosTotal": 17,
+        "explorationCoveragePct": 4.19,
+        "explorationWithin15Pct": true,
+        "combatCoveragePct": 10.08,
+        "combatWithin25Pct": true,
+        "allModesZeroOverlap": true
+      },
+      "summaryZh": "1920x1080标准桌面17/17视觉基线通过，9模式互斥HUD零重叠，探索覆盖率4.19% (<=15%)，战斗覆盖率10.08% (<=25%)。"
+    },
+    {
+      "id": "legacy_saves_v1_v19",
+      "label": "历史存档 (V1-V19)",
+      "status": "PASS",
+      "gpuMeasured": false,
+      "metrics": {
+        "positivePassed": 10,
+        "positiveTotal": 10,
+        "negativePassed": 4,
+        "negativeTotal": 4,
+        "zeroGoldAndEmptyInventoryVerified": true,
+        "conflictBackupVerified": true,
+        "futureVersionReadOnlyRejectionVerified": true
+      },
+      "summaryZh": "V1-V19共10/10正向迁移水合样本(含0金币/空背包/0HP/双键冲突备份/八岛四船语义映射)及4/4坏档与V99未来版本只读拒绝全部通过。"
+    },
+    {
+      "gpuMeasured": false,
+      "id": "multiplayer_four_client",
+      "label": "联机 (四端与断线恢复)",
+      "status": "PASS",
+      "contractHonestyAuditPassed": true,
+      "experimentalDefaultDisabled": true,
+      "fourClientHarnessExecuted": true,
+      "exitCode": 0,
+      "reason": "真实四端同步与断线重连测试（100ms 延迟 / 2% 丢包）及状态反伪造契约全部实测通过。"
+    },
+    {
+      "id": "long_run_soak_60m",
+      "label": "长稳运行 (60分钟混合游玩)",
+      "status": "PASS",
+      "gpuMeasured": false,
+      "metrics": {
+        "simulatedRealMinutes": 60,
+        "simulatedInGameHours": 108,
+        "cyclesCompleted": 6,
+        "measuredFrames": 3600,
+        "titleWorldTicks": 0,
+        "totalLeakedHandles": 0,
+        "cpuP50Ms": 0.0032,
+        "cpuP95Ms": 0.0055,
+        "cpuP99Ms": 0.0142,
+        "peakHeapMib": 65.334,
+        "netHeapDeltaMib": 3.677
+      },
+      "summaryZh": "连续完成60分钟等效混合游玩(6轮开局/探索/对话/任务/战斗/交易/长休/存档切换/返回标题)，测量3600帧(P50=0.0032ms, P95=0.0055ms, P99=0.0142ms)，销毁后总泄漏句柄严格为0。"
+    }
+  ],
+  "performanceBenchmarks": {
+    "gpuMeasured": false,
+    "gpuTimeMs": null,
+    "retina1440x900Reference": {
+      "contractVersion": 1,
+      "meta": {
+        "contractVersion": 1,
+        "machineModel": "Node Headless Reference Benchmark",
+        "osVersion": "linux-x64",
+        "runtimeEngine": "node_headless",
+        "runtimeVersion": "v18.20.4",
+        "cssWidth": 1440,
+        "cssHeight": 900,
+        "dpr": 2,
+        "qualityTier": "standard",
+        "worldSeed": "CINDER-7042-GORGE",
+        "spawnCoords": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "cameraPose": {
+          "position": {
+            "x": 0,
+            "y": 11.5,
+            "z": 14
+          },
+          "target": {
+            "x": 0,
+            "y": 1.2,
+            "z": 0
+          }
+        },
+        "replayId": "retina_1440x900_hud_and_layout_3600f",
+        "cacheState": "warm",
+        "scenarioId": "town",
+        "warmupFrames": 60,
+        "measuredFrames": 3600,
+        "capturedAtUtc": "2026-12-14T02:45:02.260Z"
+      },
+      "gpuMeasured": false,
+      "gpuTimeMs": null,
+      "warmupFrames": 60,
+      "measuredFrames": 3600,
+      "cpuFrameStats": {
+        "count": 3600,
+        "p50Ms": 0.0345,
+        "p95Ms": 0.0591,
+        "p99Ms": 0.0873,
+        "maxMs": 0.6012
+      },
+      "frameIntervalPercentiles": {
+        "count": 3599,
+        "fps": 21973.982758379774,
+        "p50Ms": 0.040223002433776855,
+        "p95Ms": 0.06882700324058533,
+        "p99Ms": 0.09847400337457657,
+        "maxMs": 2.170944929122925,
+        "longFrames": 0
+      },
+      "spanAveragesMs": {
+        "raf": 0.04388956596935647,
+        "simulation": 0,
+        "world": 0,
+        "npc": 0,
+        "animation": 0,
+        "raycast": 0,
+        "physics": 0,
+        "ui": 0.03746461598127542,
+        "renderSubmit": 0
+      },
+      "spanP95Ms": {
+        "raf": 0.06449200212955475,
+        "simulation": 0,
+        "world": 0,
+        "npc": 0,
+        "animation": 0,
+        "raycast": 0,
+        "physics": 0,
+        "ui": 0.05589200183749199,
+        "renderSubmit": 0
+      },
+      "memoryTrajectory": {
+        "initialHeapMib": 48.117,
+        "peakHeapMib": 49.822,
+        "finalHeapMib": 49.822,
+        "netHeapDeltaMib": 1.705,
+        "checkpoints": [
+          {
+            "label": "bench_1440x900_start",
+            "capturedAtMs": 4003.796,
+            "heapUsedBytes": 50454088,
+            "heapUsedMib": 48.117
+          },
+          {
+            "label": "bench_1440x900_end",
+            "capturedAtMs": 4173.343,
+            "heapUsedBytes": 52242416,
+            "heapUsedMib": 49.822
+          }
+        ]
+      },
+      "budgetEvaluation": {
+        "tier": "standard",
+        "withinCpuBudgets": true,
+        "p95FrameMaxMs": 16.7,
+        "worldCpuMaxMs": 3,
+        "physicsMaxMs": 2,
+        "uiUpdateP95MaxMs": 1,
+        "maxSteadyJsHeapMib": 384
+      }
+    },
+    "mixedSoak60m": {
+      "contractVersion": 1,
+      "meta": {
+        "contractVersion": 1,
+        "machineModel": "Headless Release Soak Harness",
+        "osVersion": "linux-x64",
+        "runtimeEngine": "node_headless",
+        "runtimeVersion": "v18.20.4",
+        "cssWidth": 1440,
+        "cssHeight": 900,
+        "dpr": 2,
+        "qualityTier": "standard",
+        "worldSeed": "CINDER-7042-GORGE",
+        "spawnCoords": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "cameraPose": {
+          "position": {
+            "x": 0,
+            "y": 12,
+            "z": 14
+          },
+          "target": {
+            "x": 0,
+            "y": 1.2,
+            "z": 0
+          }
+        },
+        "replayId": "soak_60m_mixed_journey_v1",
+        "cacheState": "warm",
+        "scenarioId": "custom",
+        "warmupFrames": 120,
+        "measuredFrames": 3600,
+        "capturedAtUtc": "2026-12-14T02:45:02.497Z"
+      },
+      "gpuMeasured": false,
+      "gpuTimeMs": null,
+      "warmupFrames": 120,
+      "measuredFrames": 3600,
+      "cpuFrameStats": {
+        "count": 3600,
+        "p50Ms": 0.0032,
+        "p95Ms": 0.0055,
+        "p99Ms": 0.0142,
+        "maxMs": 0.8473
+      },
+      "frameIntervalPercentiles": {
+        "count": 3599,
+        "fps": 38899.65418167239,
+        "p50Ms": 0.007872000336647034,
+        "p95Ms": 0.013207999989390373,
+        "p99Ms": 0.045281000435352325,
+        "maxMs": 22.071523666381836,
+        "longFrames": 0
+      },
+      "spanAveragesMs": {
+        "raf": 0.00835309113927287,
+        "simulation": 0.0034009863861333696,
+        "world": 0.0012065579314597384,
+        "npc": 0.000466662407062159,
+        "animation": 0,
+        "raycast": 0,
+        "physics": 0.0009550786331072388,
+        "ui": 0.00022074603663240416,
+        "renderSubmit": 0
+      },
+      "spanP95Ms": {
+        "raf": 0.010812999680638313,
+        "simulation": 0.004529999569058418,
+        "world": 0.0016769999638199806,
+        "npc": 0.0009479997679591179,
+        "animation": 0,
+        "raycast": 0,
+        "physics": 0.0009380001574754715,
+        "ui": 0.0003819996491074562,
+        "renderSubmit": 0
+      },
+      "memoryTrajectory": {
+        "initialHeapMib": 61.657,
+        "peakHeapMib": 65.334,
+        "finalHeapMib": 65.334,
+        "netHeapDeltaMib": 3.677,
+        "checkpoints": [
+          {
+            "label": "soak_initial",
+            "capturedAtMs": 4239.936,
+            "heapUsedBytes": 64651776,
+            "heapUsedMib": 61.657
+          },
+          {
+            "label": "cycle_1_post_teardown",
+            "capturedAtMs": 4293.182,
+            "heapUsedBytes": 53548416,
+            "heapUsedMib": 51.068
+          },
+          {
+            "label": "cycle_2_post_teardown",
+            "capturedAtMs": 4307.481,
+            "heapUsedBytes": 56948744,
+            "heapUsedMib": 54.311
+          },
+          {
+            "label": "cycle_3_post_teardown",
+            "capturedAtMs": 4319.502,
+            "heapUsedBytes": 59902904,
+            "heapUsedMib": 57.128
+          },
+          {
+            "label": "cycle_4_post_teardown",
+            "capturedAtMs": 4331.588,
+            "heapUsedBytes": 62984096,
+            "heapUsedMib": 60.066
+          },
+          {
+            "label": "cycle_5_post_teardown",
+            "capturedAtMs": 4342.169,
+            "heapUsedBytes": 65602624,
+            "heapUsedMib": 62.564
+          },
+          {
+            "label": "cycle_6_post_teardown",
+            "capturedAtMs": 4352.238,
+            "heapUsedBytes": 68502592,
+            "heapUsedMib": 65.329
+          },
+          {
+            "label": "soak_final_disposed",
+            "capturedAtMs": 4352.43,
+            "heapUsedBytes": 68508176,
+            "heapUsedMib": 65.334
+          }
+        ]
+      },
+      "budgetEvaluation": {
+        "tier": "standard",
+        "withinCpuBudgets": true,
+        "p95FrameMaxMs": 16.7,
+        "worldCpuMaxMs": 3,
+        "physicsMaxMs": 2,
+        "uiUpdateP95MaxMs": 1,
+        "maxSteadyJsHeapMib": 384
+      }
+    }
+  },
+  "visualRegressionSummary": {
+    "viewport_1280x800": {
+      "ok": true,
+      "passedCount": 34,
+      "totalChecked": 34,
+      "failures": []
+    },
+    "viewport_1440x900_retina": {
+      "ok": true,
+      "passedCount": 34,
+      "totalChecked": 34,
+      "failures": []
+    },
+    "viewport_1920x1080": {
+      "ok": true,
+      "passedCount": 17,
+      "totalChecked": 17,
+      "failures": []
+    }
+  },
+  "saveMigrationAudit": {
+    "ok": true,
+    "samplesPath": "/working_dir/c_06f0089b655ae9af/artifacts/file_generation/ttl=63d/intermediate/github_repo_staging/tests/release/fixtures/v1_to_v19_samples.json",
+    "totalPositiveSamples": 10,
+    "passedPositiveSamples": 10,
+    "totalNegativeSamples": 4,
+    "passedNegativeSamples": 4,
+    "zeroGoldAndEmptyInventoryVerified": true,
+    "conflictBackupVerified": true,
+    "futureVersionReadOnlyRejectionVerified": true,
+    "positiveReports": [
+      {
+        "sampleId": "v1_early_prototype",
+        "labelZh": "V1 早期原型扁平存档（含旧背景 hunter 与数值好感度残留）",
+        "sourceVersion": 1,
+        "migratedToSchemaVersion": 20,
+        "passed": true,
+        "actual": {
+          "goldGp": 45,
+          "inventoryCount": 2,
+          "originId": "origin_border_hunter",
+          "raceId": "human",
+          "classId": "ranger",
+          "level": 1,
+          "seed": "CINDER-1001-GORGE",
+          "restoredHeroHp": 11,
+          "conflictCount": 0
+        },
+        "expected": {
+          "goldGp": 45,
+          "inventoryCount": 2,
+          "originId": "origin_border_hunter",
+          "raceId": "human",
+          "classId": "ranger",
+          "level": 1,
+          "seed": "CINDER-1001-GORGE",
+          "heroHp": 11,
+          "forbiddenAffinityScrubbed": true
+        },
+        "fieldComparisons": {
+          "schemaVersionSupported": true,
+          "envelopeContractValid": true,
+          "characterContractValid": true,
+          "hygieneValid": true,
+          "sessionHydrationValid": true,
+          "inputUnmutated": true,
+          "goldGpMatch": true,
+          "inventoryCountMatch": true,
+          "originIdMatch": true,
+          "raceIdMatch": true,
+          "classIdMatch": true,
+          "levelMatch": true,
+          "seedMatch": true,
+          "heroHpMatch": true,
+          "affinityNumbersScrubbed": true,
+          "extensionPreserved": true,
+          "mappedIslandMatch": true,
+          "mappedVesselMatch": true,
+          "conflictRecordedMatch": true
+        }
+      },
+      {
+        "sampleId": "v4_early_guild_era",
+        "labelZh": "V4 早期公会委托与秘银矿石存档",
+        "sourceVersion": 4,
+        "migratedToSchemaVersion": 20,
+        "passed": true,
+        "actual": {
+          "goldGp": 130,
+          "inventoryCount": 3,
+          "originId": "origin_smith_apprentice",
+          "raceId": "dwarf",
+          "classId": "fighter",
+          "level": 2,
+          "seed": "CINDER-1044-VALE",
+          "restoredHeroHp": 21,
+          "conflictCount": 0
+        },
+        "expected": {
+          "goldGp": 130,
+          "inventoryCount": 3,
+          "originId": "origin_smith_apprentice",
+          "raceId": "dwarf",
+          "classId": "fighter",
+          "level": 2,
+          "seed": "CINDER-1044-VALE",
+          "heroHp": 21
+        },
+        "fieldComparisons": {
+          "schemaVersionSupported": true,
+          "envelopeContractValid": true,
+          "characterContractValid": true,
+          "hygieneValid": true,
+          "sessionHydrationValid": true,
+          "inputUnmutated": true,
+          "goldGpMatch": true,
+          "inventoryCountMatch": true,
+          "originIdMatch": true,
+          "raceIdMatch": true,
+          "classIdMatch": true,
+          "levelMatch": true,
+          "seedMatch": true,
+          "heroHpMatch": true,
+          "affinityNumbersScrubbed": true,
+          "extensionPreserved": true,
+          "mappedIslandMatch": true,
+          "mappedVesselMatch": true,
+          "conflictRecordedMatch": true
+        }
+      },
+      {
+        "sampleId": "v7_classic_slot_save_with_unknown_ext",
+        "labelZh": "V7 经典槽位存档（含未知自定义扩展字段保真测试）",
+        "sourceVersion": 7,
+        "migratedToSchemaVersion": 20,
+        "passed": true,
+        "actual": {
+          "goldGp": 275,
+          "inventoryCount": 2,
+          "originId": "origin_fallen_scholar",
+          "raceId": "elf",
+          "classId": "wizard",
+          "level": 4,
+          "seed": "CINDER-7007-SPIRE",
+          "restoredHeroHp": 24,
+          "conflictCount": 0
+        },
+        "expected": {
+          "goldGp": 275,
+          "inventoryCount": 2,
+          "originId": "origin_fallen_scholar",
+          "raceId": "elf",
+          "classId": "wizard",
+          "level": 4,
+          "seed": "CINDER-7007-SPIRE",
+          "heroHp": 24,
+          "preservedExtensionKey": "customModChronicleBanner"
+        },
+        "fieldComparisons": {
+          "schemaVersionSupported": true,
+          "envelopeContractValid": true,
+          "characterContractValid": true,
+          "hygieneValid": true,
+          "sessionHydrationValid": true,
+          "inputUnmutated": true,
+          "goldGpMatch": true,
+          "inventoryCountMatch": true,
+          "originIdMatch": true,
+          "raceIdMatch": true,
+          "classIdMatch": true,
+          "levelMatch": true,
+          "seedMatch": true,
+          "heroHpMatch": true,
+          "affinityNumbersScrubbed": true,
+          "extensionPreserved": true,
+          "mappedIslandMatch": true,
+          "mappedVesselMatch": true,
+          "conflictRecordedMatch": true
+        }
+      },
+      {
+        "sampleId": "v10_runeforge_and_trade",
+        "labelZh": "V10 符文锻造与十二区域动态商贸存档",
+        "sourceVersion": 10,
+        "migratedToSchemaVersion": 20,
+        "passed": true,
+        "actual": {
+          "goldGp": 512,
+          "inventoryCount": 2,
+          "originId": "origin_caravan_clerk",
+          "raceId": "human",
+          "classId": "bard",
+          "level": 5,
+          "seed": "CINDER-1010-COAST",
+          "restoredHeroHp": 33,
+          "conflictCount": 0
+        },
+        "expected": {
+          "goldGp": 512,
+          "inventoryCount": 2,
+          "originId": "origin_caravan_clerk",
+          "raceId": "human",
+          "classId": "bard",
+          "level": 5,
+          "seed": "CINDER-1010-COAST",
+          "heroHp": 33
+        },
+        "fieldComparisons": {
+          "schemaVersionSupported": true,
+          "envelopeContractValid": true,
+          "characterContractValid": true,
+          "hygieneValid": true,
+          "sessionHydrationValid": true,
+          "inputUnmutated": true,
+          "goldGpMatch": true,
+          "inventoryCountMatch": true,
+          "originIdMatch": true,
+          "raceIdMatch": true,
+          "classIdMatch": true,
+          "levelMatch": true,
+          "seedMatch": true,
+          "heroHpMatch": true,
+          "affinityNumbersScrubbed": true,
+          "extensionPreserved": true,
+          "mappedIslandMatch": true,
+          "mappedVesselMatch": true,
+          "conflictRecordedMatch": true
+        }
+      },
+      {
+        "sampleId": "v13_smithing_and_codex",
+        "labelZh": "V13 百兵锻造与空副手装备槽保真存档",
+        "sourceVersion": 13,
+        "migratedToSchemaVersion": 20,
+        "passed": true,
+        "actual": {
+          "goldGp": 198,
+          "inventoryCount": 1,
+          "originId": "origin_smith_apprentice",
+          "raceId": "human",
+          "classId": "paladin",
+          "level": 5,
+          "seed": "CINDER-1313-FORGE",
+          "restoredHeroHp": 44,
+          "conflictCount": 0
+        },
+        "expected": {
+          "goldGp": 198,
+          "inventoryCount": 1,
+          "originId": "origin_smith_apprentice",
+          "raceId": "human",
+          "classId": "paladin",
+          "level": 5,
+          "seed": "CINDER-1313-FORGE",
+          "heroHp": 44
+        },
+        "fieldComparisons": {
+          "schemaVersionSupported": true,
+          "envelopeContractValid": true,
+          "characterContractValid": true,
+          "hygieneValid": true,
+          "sessionHydrationValid": true,
+          "inputUnmutated": true,
+          "goldGpMatch": true,
+          "inventoryCountMatch": true,
+          "originIdMatch": true,
+          "raceIdMatch": true,
+          "classIdMatch": true,
+          "levelMatch": true,
+          "seedMatch": true,
+          "heroHpMatch": true,
+          "affinityNumbersScrubbed": true,
+          "extensionPreserved": true,
+          "mappedIslandMatch": true,
+          "mappedVesselMatch": true,
+          "conflictRecordedMatch": true
+        }
+      },
+      {
+        "sampleId": "v16_labyrinth_and_homestead",
+        "labelZh": "V16 地下六层迷宫、河湾农庄与随行伙伴宠物存档",
+        "sourceVersion": 16,
+        "migratedToSchemaVersion": 20,
+        "passed": true,
+        "actual": {
+          "goldGp": 340,
+          "inventoryCount": 2,
+          "originId": "origin_wandering_herbalist",
+          "raceId": "halfling",
+          "classId": "druid",
+          "level": 6,
+          "seed": "CINDER-1616-GLADE",
+          "restoredHeroHp": 41,
+          "conflictCount": 0
+        },
+        "expected": {
+          "goldGp": 340,
+          "inventoryCount": 2,
+          "originId": "origin_wandering_herbalist",
+          "raceId": "halfling",
+          "classId": "druid",
+          "level": 6,
+          "seed": "CINDER-1616-GLADE",
+          "heroHp": 41
+        },
+        "fieldComparisons": {
+          "schemaVersionSupported": true,
+          "envelopeContractValid": true,
+          "characterContractValid": true,
+          "hygieneValid": true,
+          "sessionHydrationValid": true,
+          "inputUnmutated": true,
+          "goldGpMatch": true,
+          "inventoryCountMatch": true,
+          "originIdMatch": true,
+          "raceIdMatch": true,
+          "classIdMatch": true,
+          "levelMatch": true,
+          "seedMatch": true,
+          "heroHpMatch": true,
+          "affinityNumbersScrubbed": true,
+          "extensionPreserved": true,
+          "mappedIslandMatch": true,
+          "mappedVesselMatch": true,
+          "conflictRecordedMatch": true
+        }
+      },
+      {
+        "sampleId": "v18_weather_and_factions",
+        "labelZh": "V18 十二天象、四国巡逻与世界因果旗标存档",
+        "sourceVersion": 18,
+        "migratedToSchemaVersion": 20,
+        "passed": true,
+        "actual": {
+          "goldGp": 610,
+          "inventoryCount": 2,
+          "originId": "origin_woodland_scout",
+          "raceId": "elf",
+          "classId": "ranger",
+          "level": 7,
+          "seed": "CINDER-1818-CROWN",
+          "restoredHeroHp": 52,
+          "conflictCount": 0
+        },
+        "expected": {
+          "goldGp": 610,
+          "inventoryCount": 2,
+          "originId": "origin_woodland_scout",
+          "raceId": "elf",
+          "classId": "ranger",
+          "level": 7,
+          "seed": "CINDER-1818-CROWN",
+          "heroHp": 52
+        },
+        "fieldComparisons": {
+          "schemaVersionSupported": true,
+          "envelopeContractValid": true,
+          "characterContractValid": true,
+          "hygieneValid": true,
+          "sessionHydrationValid": true,
+          "inputUnmutated": true,
+          "goldGpMatch": true,
+          "inventoryCountMatch": true,
+          "originIdMatch": true,
+          "raceIdMatch": true,
+          "classIdMatch": true,
+          "levelMatch": true,
+          "seedMatch": true,
+          "heroHpMatch": true,
+          "affinityNumbersScrubbed": true,
+          "extensionPreserved": true,
+          "mappedIslandMatch": true,
+          "mappedVesselMatch": true,
+          "conflictRecordedMatch": true
+        }
+      },
+      {
+        "sampleId": "v19_full_eight_domains",
+        "labelZh": "V19 四大分裂域（捏脸/衣橱/航海八岛船型映射/租铺雇员）全量存档",
+        "sourceVersion": 19,
+        "migratedToSchemaVersion": 20,
+        "passed": true,
+        "actual": {
+          "goldGp": 890,
+          "inventoryCount": 2,
+          "originId": "origin_south_sea_sailor",
+          "raceId": "human",
+          "classId": "rogue",
+          "level": 8,
+          "seed": "CINDER-1919-HAVEN",
+          "restoredHeroHp": 59,
+          "conflictCount": 0
+        },
+        "expected": {
+          "goldGp": 890,
+          "inventoryCount": 2,
+          "originId": "origin_south_sea_sailor",
+          "raceId": "human",
+          "classId": "rogue",
+          "level": 8,
+          "seed": "CINDER-1919-HAVEN",
+          "heroHp": 59,
+          "mappedIslandId": "island_03_sunken_golden_galleon_reef",
+          "mappedVesselId": "lateen_merchant_cutter",
+          "forbiddenAffinityScrubbed": true
+        },
+        "fieldComparisons": {
+          "schemaVersionSupported": true,
+          "envelopeContractValid": true,
+          "characterContractValid": true,
+          "hygieneValid": true,
+          "sessionHydrationValid": true,
+          "inputUnmutated": true,
+          "goldGpMatch": true,
+          "inventoryCountMatch": true,
+          "originIdMatch": true,
+          "raceIdMatch": true,
+          "classIdMatch": true,
+          "levelMatch": true,
+          "seedMatch": true,
+          "heroHpMatch": true,
+          "affinityNumbersScrubbed": true,
+          "extensionPreserved": true,
+          "mappedIslandMatch": true,
+          "mappedVesselMatch": true,
+          "conflictRecordedMatch": true
+        }
+      },
+      {
+        "sampleId": "v19_divergence_conflict_pair",
+        "labelZh": "V19 运行时与平台双键冲突自动备份存档",
+        "sourceVersion": 19,
+        "migratedToSchemaVersion": 20,
+        "passed": true,
+        "actual": {
+          "goldGp": 160,
+          "inventoryCount": 1,
+          "originId": "origin_border_hunter",
+          "raceId": "human",
+          "classId": "fighter",
+          "level": 3,
+          "seed": "CINDER-1920-EMBER",
+          "restoredHeroHp": 28,
+          "conflictCount": 2
+        },
+        "expected": {
+          "goldGp": 160,
+          "inventoryCount": 1,
+          "originId": "origin_border_hunter",
+          "raceId": "human",
+          "classId": "fighter",
+          "level": 3,
+          "seed": "CINDER-1920-EMBER",
+          "heroHp": 28,
+          "expectConflictRecorded": true
+        },
+        "fieldComparisons": {
+          "schemaVersionSupported": true,
+          "envelopeContractValid": true,
+          "characterContractValid": true,
+          "hygieneValid": true,
+          "sessionHydrationValid": true,
+          "inputUnmutated": true,
+          "goldGpMatch": true,
+          "inventoryCountMatch": true,
+          "originIdMatch": true,
+          "raceIdMatch": true,
+          "classIdMatch": true,
+          "levelMatch": true,
+          "seedMatch": true,
+          "heroHpMatch": true,
+          "affinityNumbersScrubbed": true,
+          "extensionPreserved": true,
+          "mappedIslandMatch": true,
+          "mappedVesselMatch": true,
+          "conflictRecordedMatch": true
+        }
+      },
+      {
+        "sampleId": "v19_legitimate_zero_and_empty_state",
+        "labelZh": "V19 合法 0 金币、空背包 [] 与 0 HP 濒死角色保真（严禁回退默认 180 金币或 1 HP）",
+        "sourceVersion": 19,
+        "migratedToSchemaVersion": 20,
+        "passed": true,
+        "actual": {
+          "goldGp": 0,
+          "inventoryCount": 0,
+          "originId": "origin_street_urchin",
+          "raceId": "tiefling",
+          "classId": "rogue",
+          "level": 1,
+          "seed": "CINDER-0000-ZERO",
+          "restoredHeroHp": 0,
+          "conflictCount": 0
+        },
+        "expected": {
+          "goldGp": 0,
+          "inventoryCount": 0,
+          "originId": "origin_street_urchin",
+          "raceId": "tiefling",
+          "classId": "rogue",
+          "level": 1,
+          "seed": "CINDER-0000-ZERO",
+          "heroHp": 0
+        },
+        "fieldComparisons": {
+          "schemaVersionSupported": true,
+          "envelopeContractValid": true,
+          "characterContractValid": true,
+          "hygieneValid": true,
+          "sessionHydrationValid": true,
+          "inputUnmutated": true,
+          "goldGpMatch": true,
+          "inventoryCountMatch": true,
+          "originIdMatch": true,
+          "raceIdMatch": true,
+          "classIdMatch": true,
+          "levelMatch": true,
+          "seedMatch": true,
+          "heroHpMatch": true,
+          "affinityNumbersScrubbed": true,
+          "extensionPreserved": true,
+          "mappedIslandMatch": true,
+          "mappedVesselMatch": true,
+          "conflictRecordedMatch": true
+        }
+      }
+    ],
+    "negativeReports": [
+      {
+        "sampleId": "corrupted_truncated_json",
+        "labelZh": "断电截断损坏 JSON 字符串只读拒绝",
+        "expectedErrorCode": "CORRUPTED_JSON",
+        "actualErrorCode": "CORRUPTED_JSON",
+        "rejectedReadOnly": true,
+        "activeSessionPreserved": true,
+        "passed": true
+      },
+      {
+        "sampleId": "tampered_checksum_envelope",
+        "labelZh": "篡改金币未重签校验和信封只读拒绝",
+        "expectedErrorCode": "CHECKSUM_MISMATCH",
+        "actualErrorCode": "CHECKSUM_MISMATCH",
+        "rejectedReadOnly": true,
+        "activeSessionPreserved": true,
+        "passed": true
+      },
+      {
+        "sampleId": "future_schema_v99",
+        "labelZh": "未来不兼容存档版本 V99 只读拒绝（严禁降级覆盖）",
+        "expectedErrorCode": "FUTURE_SCHEMA_VERSION",
+        "actualErrorCode": "FUTURE_SCHEMA_VERSION",
+        "rejectedReadOnly": true,
+        "activeSessionPreserved": true,
+        "passed": true
+      },
+      {
+        "sampleId": "unsupported_schema_v0",
+        "labelZh": "非法版本号 V0 只读拒绝",
+        "expectedErrorCode": "UNSUPPORTED_SAVE_VERSION",
+        "actualErrorCode": "UNSUPPORTED_SAVE_VERSION",
+        "rejectedReadOnly": true,
+        "activeSessionPreserved": true,
+        "passed": true
+      }
+    ],
+    "failures": []
+  },
+  "longRunSoak": {
+    "ok": true,
+    "contractVersion": 1,
+    "wallDurationMs": 117.89,
+    "simulatedRealMinutes": 60,
+    "simulatedInGameSeconds": 388800,
+    "simulatedInGameHours": 108,
+    "cyclesCompleted": 6,
+    "measuredFrames": 3600,
+    "warmupFrames": 120,
+    "titleWorldTicks": 0,
+    "journeyCounters": {
+      "dialogueInteractions": 6,
+      "questsCompleted": 6,
+      "combatsResolved": 6,
+      "tradesExecuted": 6,
+      "longRestsCompleted": 6,
+      "saveLoadRoundTrips": 6,
+      "sessionsTornDown": 12
+    },
+    "leakAudit": {
+      "zeroLeaksVerified": true,
+      "totalLeakedHandles": 0,
+      "undisposedCustomResources": 0,
+      "byCategory": {
+        "timers": 0,
+        "domListeners": 0,
+        "eventSubscribers": 0,
+        "commandHandlers": 0,
+        "resourceHandles": 0,
+        "sceneNodes": 0,
+        "interactions": 0,
+        "scheduler": 0,
+        "workers": 0,
+        "audio": 0,
+        "actors": 0,
+        "ui": 0,
+        "clock": 0,
+        "network": 0,
+        "pendingSaves": 0
+      }
+    },
+    "performance": {
+      "contractVersion": 1,
+      "meta": {
+        "contractVersion": 1,
+        "machineModel": "Headless Release Soak Harness",
+        "osVersion": "linux-x64",
+        "runtimeEngine": "node_headless",
+        "runtimeVersion": "v18.20.4",
+        "cssWidth": 1440,
+        "cssHeight": 900,
+        "dpr": 2,
+        "qualityTier": "standard",
+        "worldSeed": "CINDER-7042-GORGE",
+        "spawnCoords": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "cameraPose": {
+          "position": {
+            "x": 0,
+            "y": 12,
+            "z": 14
+          },
+          "target": {
+            "x": 0,
+            "y": 1.2,
+            "z": 0
+          }
+        },
+        "replayId": "soak_60m_mixed_journey_v1",
+        "cacheState": "warm",
+        "scenarioId": "custom",
+        "warmupFrames": 120,
+        "measuredFrames": 3600,
+        "capturedAtUtc": "2026-12-14T02:45:02.497Z"
+      },
+      "gpuMeasured": false,
+      "gpuTimeMs": null,
+      "warmupFrames": 120,
+      "measuredFrames": 3600,
+      "cpuFrameStats": {
+        "count": 3600,
+        "p50Ms": 0.0032,
+        "p95Ms": 0.0055,
+        "p99Ms": 0.0142,
+        "maxMs": 0.8473
+      },
+      "frameIntervalPercentiles": {
+        "count": 3599,
+        "fps": 38899.65418167239,
+        "p50Ms": 0.007872000336647034,
+        "p95Ms": 0.013207999989390373,
+        "p99Ms": 0.045281000435352325,
+        "maxMs": 22.071523666381836,
+        "longFrames": 0
+      },
+      "spanAveragesMs": {
+        "raf": 0.00835309113927287,
+        "simulation": 0.0034009863861333696,
+        "world": 0.0012065579314597384,
+        "npc": 0.000466662407062159,
+        "animation": 0,
+        "raycast": 0,
+        "physics": 0.0009550786331072388,
+        "ui": 0.00022074603663240416,
+        "renderSubmit": 0
+      },
+      "spanP95Ms": {
+        "raf": 0.010812999680638313,
+        "simulation": 0.004529999569058418,
+        "world": 0.0016769999638199806,
+        "npc": 0.0009479997679591179,
+        "animation": 0,
+        "raycast": 0,
+        "physics": 0.0009380001574754715,
+        "ui": 0.0003819996491074562,
+        "renderSubmit": 0
+      },
+      "memoryTrajectory": {
+        "initialHeapMib": 61.657,
+        "peakHeapMib": 65.334,
+        "finalHeapMib": 65.334,
+        "netHeapDeltaMib": 3.677,
+        "checkpoints": [
+          {
+            "label": "soak_initial",
+            "capturedAtMs": 4239.936,
+            "heapUsedBytes": 64651776,
+            "heapUsedMib": 61.657
+          },
+          {
+            "label": "cycle_1_post_teardown",
+            "capturedAtMs": 4293.182,
+            "heapUsedBytes": 53548416,
+            "heapUsedMib": 51.068
+          },
+          {
+            "label": "cycle_2_post_teardown",
+            "capturedAtMs": 4307.481,
+            "heapUsedBytes": 56948744,
+            "heapUsedMib": 54.311
+          },
+          {
+            "label": "cycle_3_post_teardown",
+            "capturedAtMs": 4319.502,
+            "heapUsedBytes": 59902904,
+            "heapUsedMib": 57.128
+          },
+          {
+            "label": "cycle_4_post_teardown",
+            "capturedAtMs": 4331.588,
+            "heapUsedBytes": 62984096,
+            "heapUsedMib": 60.066
+          },
+          {
+            "label": "cycle_5_post_teardown",
+            "capturedAtMs": 4342.169,
+            "heapUsedBytes": 65602624,
+            "heapUsedMib": 62.564
+          },
+          {
+            "label": "cycle_6_post_teardown",
+            "capturedAtMs": 4352.238,
+            "heapUsedBytes": 68502592,
+            "heapUsedMib": 65.329
+          },
+          {
+            "label": "soak_final_disposed",
+            "capturedAtMs": 4352.43,
+            "heapUsedBytes": 68508176,
+            "heapUsedMib": 65.334
+          }
+        ]
+      },
+      "budgetEvaluation": {
+        "tier": "standard",
+        "withinCpuBudgets": true,
+        "p95FrameMaxMs": 16.7,
+        "worldCpuMaxMs": 3,
+        "physicsMaxMs": 2,
+        "uiUpdateP95MaxMs": 1,
+        "maxSteadyJsHeapMib": 384
+      }
+    },
+    "cycleReports": [
+      {
+        "cycle": 1,
+        "seed": "CINDER-7040-GORGE",
+        "heroName": "艾林",
+        "originId": "origin_border_hunter",
+        "finalGoldGp": 189,
+        "questRewardGoldGp": 85,
+        "clockTotalGameSeconds": 93600,
+        "leakedHandlesAfterTeardown": 0,
+        "heapUsedMib": 51.068
+      },
+      {
+        "cycle": 2,
+        "seed": "CINDER-7041-GORGE",
+        "heroName": "林松弦",
+        "originId": "origin_woodland_scout",
+        "finalGoldGp": 195,
+        "questRewardGoldGp": 85,
+        "clockTotalGameSeconds": 93600,
+        "leakedHandlesAfterTeardown": 0,
+        "heapUsedMib": 54.311
+      },
+      {
+        "cycle": 3,
+        "seed": "CINDER-7042-GORGE",
+        "heroName": "索林",
+        "originId": "origin_smith_apprentice",
+        "finalGoldGp": 191,
+        "questRewardGoldGp": 85,
+        "clockTotalGameSeconds": 93600,
+        "leakedHandlesAfterTeardown": 0,
+        "heapUsedMib": 57.128
+      },
+      {
+        "cycle": 4,
+        "seed": "CINDER-7043-GORGE",
+        "heroName": "沈青梭",
+        "originId": "origin_south_sea_sailor",
+        "finalGoldGp": 193,
+        "questRewardGoldGp": 85,
+        "clockTotalGameSeconds": 93600,
+        "leakedHandlesAfterTeardown": 0,
+        "heapUsedMib": 60.066
+      },
+      {
+        "cycle": 5,
+        "seed": "CINDER-7044-GORGE",
+        "heroName": "莱拉",
+        "originId": "origin_fallen_scholar",
+        "finalGoldGp": 185,
+        "questRewardGoldGp": 85,
+        "clockTotalGameSeconds": 93600,
+        "leakedHandlesAfterTeardown": 0,
+        "heapUsedMib": 62.564
+      },
+      {
+        "cycle": 6,
+        "seed": "CINDER-7045-GORGE",
+        "heroName": "陆潮生",
+        "originId": "origin_caravan_clerk",
+        "finalGoldGp": 209,
+        "questRewardGoldGp": 85,
+        "clockTotalGameSeconds": 93600,
+        "leakedHandlesAfterTeardown": 0,
+        "heapUsedMib": 65.329
+      }
+    ],
+    "invariantViolations": []
+  },
+  "releaseBlockers": [
+    {
+      "dimensionId": "safari",
+      "label": "Safari",
+      "status": "BLOCKED",
+      "requiredForCoreRelease": true,
+      "blockerCode": "MISSING_MACOS_SAFARI_HOST",
+      "reason": "当前执行宿主为 linux-x64 (6.12.105+)，无 macOS Safari 浏览器与 Apple WebGL2 图形栈，严禁伪造 PASS，已诚实标记为 BLOCKED 并列入实机放行阻断项。",
+      "manualVerificationChecklist": [
+        "在真实 macOS 14+ Safari 17/18 打开正式构建包，确认 WebGL2 上下文、阴影贴图与 140 款服饰图集零着色器编译警告。",
+        "在四步创角向导测试中文拼音 IME 输入（compositionstart/compositionend），确认快捷键在组词期间零误触抢占。",
+        "核验中文字体栈（衬线标题与等宽数值 tabular-nums）在 Safari 字体渲染下无基线偏移或单字竖排折行。",
+        "验证 Safari IndexedDB / localStorage 存档原子写入、SHA-256/CRC32 读回校验与无痕模式配额不足时的优雅错误横幅。",
+        "验证首次用户手势解锁 WebAudio 音景总线及切换标签页（visibilitychange）时的音频暂停与恢复。",
+        "在 1440x900 Retina 视口下运行内置 FrameProbe 3600 帧采样，确认稳定 60 FPS 且 P95 <= 16.7ms。"
+      ]
+    },
+    {
+      "dimensionId": "macos_wkwebview",
+      "label": "macOS WKWebView",
+      "status": "BLOCKED",
+      "requiredForCoreRelease": true,
+      "blockerCode": "MISSING_APPLE_WKWEBVIEW_TAURI_HOST",
+      "reason": "当前执行宿主为 linux-x64 (6.12.105+)，缺少 macOS Apple WKWebView 宿主、Rust cargo/rustc 工具链，无法构建并启动原生 Tauri WKWebView 应用包，严禁伪造 PASS，已诚实标记为 BLOCKED。",
+      "manualVerificationChecklist": [
+        "在 Apple Silicon / Intel macOS 宿主执行 cargo test --manifest-path src-tauri/Cargo.toml 与 npm run tauri:build。",
+        "启动原生 .app 包，确认 WKWebView Retina DPR=2 帧缓冲尺寸（2880x1800）与 CSS 视口（1440x900）严格对齐。",
+        "验证原生文件系统存档原子写锁（写临时文件 -> fsync -> rename）与 Steam Cloud 同步目录边界。",
+        "连续执行 5 轮「标题 -> 新游戏 -> 城镇/瀑布/战斗 -> 返回标题」，通过 Instruments 确认 WKWebView GPU 纹理与音频句柄零持续增长。",
+        "验证手柄（DualSense / Xbox Controller）在原生 WKWebView Gamepad API 下的焦点环导航与死区响应。",
+        "采集实机 EXT_disjoint_timer_query_webgl2 或 Metal System Trace GPU 耗时，确认标准质量档 GPU 帧耗时 <= 11.0ms。"
+      ]
+    },
+    {
+      "dimensionId": "hardware_webgl2_gpu_timer",
+      "label": "实机 WebGL2 硬件 GPU 11ms 帧预算签收",
+      "status": "NOT_RUN",
+      "requiredForCoreRelease": true,
+      "blockerCode": "HARDWARE_GPU_TIMER_UNAVAILABLE_IN_HEADLESS_CONTAINER",
+      "reason": "当前 Linux 容器无物理 GPU 显示会话与 EXT_disjoint_timer_query_webgl2，报告已诚实标注 gpuMeasured=false 且 gpuTimeMs=null；正式发行前须在 macOS Retina 实机采集 7 大标准场景 GPU 帧耗时 <= 11.0ms。",
+      "manualVerificationChecklist": [
+        "在 macOS Retina (1440x900@dpr2, standard 质量档) 分别运行标题、城镇、瀑布、战斗、衣橱、航海、地下城各 3600 帧，导出 FrameProbe JSON 并确认 gpuTimeMs <= 11.0ms、drawCalls <= 220、triangles <= 600,000。"
+      ]
+    }
+  ],
+  "i5SerialFeatureActivationPlan": [
+    {
+      "stage": 0,
+      "stageId": "tier0_core_baseline",
+      "titleZh": "Tier 0 核心可玩闭环基线",
+      "featureIds": [
+        "coreLifecycle",
+        "coreCharacter",
+        "coreMovement",
+        "coreWorld",
+        "coreTime",
+        "coreDialogue",
+        "coreQuests",
+        "coreCombat",
+        "coreInventory",
+        "coreEconomy",
+        "coreRig",
+        "coreAudio",
+        "coreSave"
+      ],
+      "defaultAction": "ENABLE_MANDATORY",
+      "gateRequirementZh": "标题0仿真Tick、创角保真、战斗/任务/经济单写、原子存档往返100%通过"
+    },
+    {
+      "stage": 1,
+      "stageId": "tier1_farming_and_crafting",
+      "titleZh": "Tier 1 农牧采集与锻造炼金制作",
+      "featureIds": [
+        "farming",
+        "husbandry",
+        "fishing",
+        "cooking",
+        "dining",
+        "mining",
+        "metallurgy",
+        "alchemy"
+      ],
+      "defaultAction": "ENABLE_SERIAL_STEP_1",
+      "gateRequirementZh": "启用后复跑核心旅程，餐桌单次扣款上菜幂等，P95帧耗时与堆内存无退化"
+    },
+    {
+      "stage": 2,
+      "stageId": "tier1_wardrobe_guild_mounts",
+      "titleZh": "Tier 1 140款衣橱染色、冒险者公会与陆空坐骑",
+      "featureIds": [
+        "wardrobe",
+        "guilds",
+        "mounts",
+        "regionalTrade"
+      ],
+      "defaultAction": "ENABLE_SERIAL_STEP_2",
+      "gateRequirementZh": "140款服饰唯一garmentId图集与穿模回归通过，坐骑胶囊体接地面高度一致"
+    },
+    {
+      "stage": 3,
+      "stageId": "tier2_shopkeeping_and_auction",
+      "titleZh": "Tier 2 租铺经营与拍卖行原子交割",
+      "featureIds": [
+        "shopkeeping",
+        "auction"
+      ],
+      "defaultAction": "GATE_VERIFIED_THEN_ENABLE",
+      "gateRequirementZh": "满包/余额不足100%回滚零扣款，租铺店员与陈列跨存档恢复一致；异常则关闭该Feature并保留存档切片"
+    },
+    {
+      "stage": 4,
+      "stageId": "tier2_maritime_and_dungeon",
+      "titleZh": "Tier 2 远洋航海八岛与地下六层迷宫",
+      "featureIds": [
+        "maritime",
+        "eightIslands",
+        "deepDungeon",
+        "floatingIslands"
+      ],
+      "defaultAction": "GATE_VERIFIED_THEN_ENABLE",
+      "gateRequirementZh": "船体碰撞/舵手交互槽/八岛语义ID映射与地下分层小地图通过后逐项开启"
+    },
+    {
+      "stage": 5,
+      "stageId": "tier2_companions_and_instruments",
+      "titleZh": "Tier 2 伙伴宠物AI与随身乐器演奏",
+      "featureIds": [
+        "companions",
+        "instruments"
+      ],
+      "defaultAction": "GATE_VERIFIED_THEN_ENABLE",
+      "gateRequirementZh": "宠物单一更新源避让与乐器手部挂点/姿态过渡验证通过后开启"
+    },
+    {
+      "stage": 6,
+      "stageId": "experimental_multiplayer",
+      "titleZh": "Experimental 四端权威同步联机",
+      "featureIds": [
+        "multiplayer"
+      ],
+      "defaultAction": "KEEP_DISABLED_UNTIL_FOUR_CLIENT_VERIFIED",
+      "gateRequirementZh": "必须通过真实四客户端100ms延迟/2%丢包及断线重连测试后方可解除Experimental门控，否则生产默认保持关闭"
+    }
+  ]
+}

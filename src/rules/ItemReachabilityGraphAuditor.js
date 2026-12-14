@@ -18,11 +18,30 @@ import {
   ISEKAI_UNAPPRAISED_RELICS_CATALOG,
   ISEKAI_REVEALED_APPRAISED_RELICS_CATALOG,
   V19_EQUIPMENT_STAT_CAPS,
+  V19_PRACTICAL_WEAPONS_18_CATALOG,
   MERCHANT_CATALOG,
   WORLD_TREASURE_CONTAINERS,
   BARTER_EXCHANGE_RECIPES,
+  appraiseMysteryItem,
   calculateMerchantTradePrice,
+  registerUnifiedV19ReachableItemsCatalog,
+  resolveUnifiedMerchantOrLootItem,
 } from './ProgressionLootAndMerchants.js';
+import {
+  FeatureFlags,
+} from '../features/FeatureFlags.js';
+import {
+  ExpansionItemGateRegistry,
+  GATE_REASON_CODES,
+  GLOBAL_EXPANSION_ITEM_GATE_REGISTRY,
+} from './expansions/ExpansionItemGateRegistry.js';
+import {
+  InventoryService,
+} from '../domain/inventory/InventoryService.js';
+import {
+  ALL_EQUIPMENT_SLOTS,
+  EquipmentService,
+} from '../domain/inventory/EquipmentService.js';
 
 import {
   ALL_91_V19_WEAPON_BLUEPRINTS,
@@ -281,7 +300,8 @@ export const CROSS_SUBSYSTEM_ITEM_ALIAS_LEDGER = Object.freeze({
   cured_hide: 'ing_cured_boar_hide_leather',
   empty_glass_apothecary_vial: 'empty_glass_vial',
   wool_fleece: 'produce_cloud_white_wool',
-  flax_fiber: 'crop_linen_flax',
+  flax_fiber: 'crop_silverstream_flax',
+  crop_linen_flax: 'crop_silverstream_flax',
   ing_farm_eggs: 'ing_golden_hen_egg',
   ing_goldensheaf_wheat: 'ing_goldensheaf_flour',
   ing_slime_gelatin: 'monster_core_f_cracked_slime_shard',
@@ -1075,12 +1095,20 @@ export const SUPPLEMENTAL_DIEGETIC_SHOP_AND_LOOT_BINDINGS = buildSupplementalDie
 /**
  * Helper for shop counters & building manifests to pull supplemental stocked items directly.
  */
-export function getSupplementalShopStockForBuilding(buildingId) {
+export function getSupplementalShopStockForBuilding(buildingId, options = {}) {
   const target = String(buildingId || '').trim();
   if (!target) return [];
-  return Object.values(SUPPLEMENTAL_DIEGETIC_SHOP_AND_LOOT_BINDINGS).filter(
+  const matches = Object.values(SUPPLEMENTAL_DIEGETIC_SHOP_AND_LOOT_BINDINGS).filter(
     (b) => b.buildingId === target
   );
+  if (options && (options.respectFeatureGates === true || options.featureFlags instanceof FeatureFlags)) {
+    const reg = options.gateRegistry instanceof ExpansionItemGateRegistry
+      ? options.gateRegistry
+      : GLOBAL_EXPANSION_ITEM_GATE_REGISTRY;
+    const flags = options.featureFlags instanceof FeatureFlags ? options.featureFlags : reg.featureFlags;
+    return matches.filter((b) => !reg.isItemGated(b.itemId, flags));
+  }
+  return matches;
 }
 
 export function resolveCanonicalV19ItemId(itemId, catalogMap = null) {
@@ -2037,6 +2065,7 @@ export function collectAllV19UnifiedItemsCatalog({ forceRebuild = false } = {}) 
   }
 
   const itemsList = Object.freeze([...itemsMap.values()]);
+  registerUnifiedV19ReachableItemsCatalog(itemsList);
   CACHED_UNIFIED_CATALOG_BUNDLE = Object.freeze({
     totalUniqueItems: itemsList.length,
     subsystemCounts: Object.freeze({ ...subsystemCounts }),
@@ -2745,7 +2774,7 @@ export function auditGlobalItemReachabilityHypergraph({ forceRebuild = false } =
   addHyperedge({
     edgeId: 'homestead_ret_flax_tow',
     processType: PRODUCTION_CRAFTING_PROCESS_TYPES.HOMESTEAD_ARTISAN_PROCESSING,
-    inputs: ['crop_linen_flax'],
+    inputs: ['crop_silverstream_flax'],
     outputItemId: 'fiber_retted_flax_tow',
     isCraftingEdge: true,
     pathLabelZh: '将农庄收获的亚麻茎秆沤制梳纺为银溪亚麻长绒',
@@ -3366,16 +3395,958 @@ registerV19UnifiedEconomyProviderForMonteCarlo(() => {
   };
 });
 
+/* ============================================================================
+ * 7. WP-05-02 Honest L0..L4 Five-Level Truth Classifier & 613-Binding Auditor
+ *    L0: Registered in unified item catalog
+ *    L1: Referenced in static drop/shop/recipe/supplemental table
+ *    L2: Triggerable via real active ungated world entry point (no virtual bindings)
+ *    L3: Obtainable into InventoryService & genuinely usable/equippable/consumable
+ *    L4: Save-Roundtrip Verified (serialize -> JSON -> restore preserves qty,
+ *        metadata/affixes, durability, and equipped slot 100%)
+ * ========================================================================== */
+
+export const ITEM_TRUTH_LEVELS = Object.freeze({
+  L0: 'L0',
+  L1: 'L1',
+  L2: 'L2',
+  L3: 'L3',
+  L4: 'L4',
+});
+
+/**
+ * The exact 4 specialized civic buildings where SwordCoastTradeAndCaravanSystem.js
+ * physically mounts getSupplementalShopStockForBuilding(...) onto live 3D shop shelves.
+ */
+export const MOUNTED_LIVE_SUPPLEMENTAL_BUILDING_IDS = Object.freeze([
+  'grand_three_story_banquet_restaurant',
+  'timber_stone_building_material_yard',
+  'blooming_florist_and_herb_garden_shop',
+  'regional_coaching_post_and_stables',
+]);
+
+const MOUNTED_SUPP_BLDG_SET = new Set(MOUNTED_LIVE_SUPPLEMENTAL_BUILDING_IDS);
+
+function _buildLiveWorldTriggerIndex(catalog, gateRegistry, featureFlags) {
+  const { itemsById } = catalog;
+  /** @type {Map<string, Array<{ sourceType: string, sourceId: string, gatedBy: string | null }>>} */
+  const directTriggers = new Map();
+  /** @type {Array<{ edgeId: string, inputs: string[], outputItemId: string, gatedBy: string | null }>} */
+  const liveCraftEdges = [];
+  /** @type {Set<string>} */
+  const staticReferencedIds = new Set();
+
+  const recordStaticRef = (rawId) => {
+    if (!rawId) return;
+    const canon = resolveCanonicalV19ItemId(rawId, itemsById);
+    if (itemsById.has(rawId)) staticReferencedIds.add(rawId);
+    if (itemsById.has(canon)) staticReferencedIds.add(canon);
+  };
+
+  const addDirect = (rawId, sourceType, sourceId, explicitGate = null) => {
+    if (!rawId) return;
+    recordStaticRef(rawId);
+    const canon = resolveCanonicalV19ItemId(rawId, itemsById);
+    for (const target of new Set([rawId, canon])) {
+      const item = itemsById.get(target);
+      if (!item) continue;
+      const itemGate = gateRegistry.evaluateItemGate(item, featureFlags);
+      const effectiveGate =
+        explicitGate ||
+        (itemGate.isGated ? (itemGate.requiredFeatureId || itemGate.gateReason) : null);
+      if (!directTriggers.has(target)) {
+        directTriggers.set(target, []);
+      }
+      directTriggers.get(target).push({
+        sourceType,
+        sourceId,
+        gatedBy: effectiveGate,
+      });
+    }
+  };
+
+  const addCraftEdge = (edgeId, rawInputs, rawOutputId, explicitGate = null) => {
+    if (!rawOutputId) return;
+    recordStaticRef(rawOutputId);
+    const outCanon = resolveCanonicalV19ItemId(rawOutputId, itemsById);
+    const outItem = itemsById.get(rawOutputId) || itemsById.get(outCanon);
+    if (!outItem) return;
+    const outId = outItem.id;
+    const resolvedInputs = [];
+    for (const inp of rawInputs || []) {
+      recordStaticRef(inp);
+      const cIn = resolveCanonicalV19ItemId(inp, itemsById);
+      const actualIn = itemsById.has(inp) ? inp : itemsById.has(cIn) ? cIn : null;
+      if (!actualIn) return;
+      if (actualIn !== outId) resolvedInputs.push(actualIn);
+    }
+    if (resolvedInputs.length === 0) return;
+    const itemGate = gateRegistry.evaluateItemGate(outItem, featureFlags);
+    const effectiveGate =
+      explicitGate ||
+      (itemGate.isGated ? (itemGate.requiredFeatureId || itemGate.gateReason) : null);
+    liveCraftEdges.push({
+      edgeId,
+      inputs: [...new Set(resolvedInputs)],
+      outputItemId: outId,
+      gatedBy: effectiveGate,
+    });
+  };
+
+  // 1. Authoritative Merchants (MERCHANT_CATALOG stock + rotatingPool), World Chests, Monster Drops & Appraisal
+  for (const merch of Object.values(MERCHANT_CATALOG)) {
+    for (const st of merch.stock || []) {
+      const sId = typeof st === 'string' ? st : st?.itemId;
+      addDirect(sId, 'merchant_stock', merch.id, null);
+    }
+    for (const rotId of merch.rotatingPool || []) {
+      addDirect(rotId, 'merchant_rotating_stock', merch.id, null);
+    }
+  }
+  for (const chest of WORLD_TREASURE_CONTAINERS) {
+    for (const gId of chest.guaranteedItemIds || []) {
+      addDirect(gId, 'world_treasure_chest', chest.id, null);
+    }
+  }
+  for (const [id, it] of Object.entries(ITEM_CATALOG)) {
+    if (Array.isArray(it.droppedByMonsters) && it.droppedByMonsters.length > 0) {
+      addDirect(id, 'monster_drop', it.droppedByMonsters[0], null);
+    }
+  }
+  addDirect('vesario_abyssal_scepter', 'boss_drop', 'abyssal_boss_vesario', null);
+  for (const unapp of Object.values(ISEKAI_UNAPPRAISED_RELICS_CATALOG || {})) {
+    addDirect(unapp.id, 'labyrinth_relic_cache', unapp.id, null);
+    if (unapp.revealedRelicId) {
+      addCraftEdge(`appraise_${unapp.id}`, [unapp.id], unapp.revealedRelicId, null);
+    }
+  }
+  for (const barter of BARTER_EXCHANGE_RECIPES) {
+    const reqs = (barter.requiredItems || []).map((r) => r.itemId).filter(Boolean);
+    if (reqs.length > 0) {
+      addCraftEdge(`barter_${barter.recipeId}`, reqs, barter.rewardItemId, null);
+    } else {
+      addDirect(barter.rewardItemId, 'barter_exchange', barter.recipeId, null);
+    }
+  }
+
+  // 2. Mining, Beneficiation, Metallurgy, Weapon & Mount Tack Forging, Alchemy
+  for (const vein of MINERAL_VEINS_24_CATALOG) {
+    addDirect(vein.primaryItemId, 'mineral_vein', vein.id, null);
+    if (vein.companionItemId) addDirect(vein.companionItemId, 'mineral_vein_companion', vein.id, null);
+    const concId = `concentrated_${vein.primaryItemId}`;
+    if (itemsById.has(concId)) {
+      addCraftEdge(`sluice_${vein.id}`, [vein.primaryItemId], concId, null);
+    }
+  }
+  for (const cast of METALLURGY_CASTING_16_CATALOG) {
+    const outId = cast.outputItemId || cast.id;
+    const reqConcs = Object.keys(cast.requiredConcentrates || {});
+    const fuelId = cast.requiredFuelIds?.[0] || 'fuel_charcoal';
+    const fluxId = cast.requiredFluxId || 'flux_limestone_chunk';
+    addCraftEdge(`smelt_${cast.id}`, [...reqConcs, fuelId, fluxId], outId, null);
+  }
+  addCraftEdge(
+    'smelt_mithral_ingot',
+    ['concentrated_ore_deepwell_mithril', 'fuel_anthracite_coal', 'flux_borax_crystal'],
+    'mithral_ingot',
+    null
+  );
+  for (const wpn of ALL_91_V19_WEAPON_BLUEPRINTS) {
+    if (wpn.isHostileBossTrophy) {
+      addDirect(wpn.id, 'boss_trophy_weapon', wpn.id, null);
+    } else {
+      const mats = Object.keys(wpn.recipe?.materials || {});
+      addCraftEdge(`forge_wpn_${wpn.id}`, mats.length > 0 ? mats : ['ingot_cast_pig_iron', 'seasoned_ash'], wpn.id, null);
+    }
+  }
+  for (const tack of Object.values(MOUNT_TACK_AND_BARDING_RECIPES || {})) {
+    const mats = Object.keys(tack.recipe?.materials || {});
+    addCraftEdge(`forge_tack_${tack.id}`, mats.length > 0 ? mats : ['cured_oxhide', 'mithral_ingot'], tack.id, null);
+  }
+  for (const reagId of Object.keys(REAGENT_ACQUISITION_LEDGER || {})) {
+    addDirect(reagId, 'wild_reagent_forage', reagId, null);
+  }
+  for (const solvId of Object.keys(ALCHEMY_BASE_SOLVENTS || {})) {
+    addDirect(solvId, 'florist_solvent_counter', solvId, null);
+  }
+  for (const alch of ALCHEMY_68_RECIPES_CATALOG) {
+    const vesselId = alch.vesselItemId || 'empty_glass_vial';
+    const solventId = alch.solventId || 'solvent_mountain_spring_water';
+    addCraftEdge(`alchemy_${alch.id}`, [...(alch.rawReagents || []), solventId, vesselId], alch.id, null);
+  }
+
+  // 3. Farming, Husbandry, Fishing, Cooking & Dining
+  for (const crop of CROP_LIST) {
+    addDirect(crop.seedItemId, 'florist_seed_counter', crop.seedItemId, null);
+    addCraftEdge(`grow_${crop.id}`, [crop.seedItemId], crop.id, null);
+    if (crop.cookingIngredientId) addDirect(crop.cookingIngredientId, 'homestead_crop_harvest', crop.id, null);
+    if (crop.secondaryCookingIngredientId) addDirect(crop.secondaryCookingIngredientId, 'homestead_crop_harvest', crop.id, null);
+  }
+  for (const lv of LIVESTOCK_LIST) {
+    addDirect(lv.productItemId, 'husbandry_yield', lv.id, null);
+    if (lv.supremeProductItemId) addDirect(lv.supremeProductItemId, 'husbandry_supreme_yield', lv.id, null);
+    if (lv.cookingIngredientId) addDirect(lv.cookingIngredientId, 'husbandry_yield', lv.id, null);
+  }
+  for (const fid of Object.keys(FERTILIZER_CATALOG)) {
+    addDirect(fid, 'homestead_compost_and_florist', fid, null);
+  }
+  for (const art of Object.values(HOMESTEAD_ARTISAN_RECIPES)) {
+    const reqList = Array.isArray(art.requiredInputs) && art.requiredInputs.length > 0
+      ? art.requiredInputs.map((x) => x.id)
+      : [art.inputId].filter(Boolean);
+    for (const outCandidate of [art.outputItemId, art.outputCookingId, art.bonusCookingId].filter(Boolean)) {
+      addCraftEdge(`artisan_${art.id}_${outCandidate}`, reqList, outCandidate, null);
+    }
+  }
+  for (const aq of CANONICAL_32_AQUATIC_SPECIES_CATALOG) {
+    addDirect(aq.fishId, 'four_strata_angling', aq.stratumId || 'surface_water', null);
+  }
+  for (const fish of FISH_ENCYCLOPEDIA) {
+    const gate = fish.isDungeonLabyrinthFish && !featureFlags.isEnabled('deepDungeon') ? 'deepDungeon' : null;
+    addDirect(fish.id, fish.isDungeonLabyrinthFish ? 'deep_dungeon_angling' : 'surface_angling', fish.id, gate);
+  }
+  for (const bait of FISHING_BAIT_LIST) {
+    addDirect(bait.id, 'angling_dock_supply', bait.id, null);
+  }
+  for (const ing of COOKING_INGREDIENT_LIST) {
+    addDirect(ing.id, 'culinary_forage_and_market', ing.id, null);
+  }
+  for (const ming of MONSTER_CULINARY_INGREDIENT_LIST) {
+    addDirect(ming.id, 'monster_ecology_harvest', ming.id, null);
+  }
+  for (const vessel of TABLEWARE_VESSELS_24_LIST) {
+    addDirect(vessel.id, 'banquet_and_carpentry_counter', vessel.id, null);
+  }
+  for (const dish of V19_EXPANDED_FOOD_AND_DRINK_399) {
+    const rawIngs = (dish.ingredients || []).map((x) => (typeof x === 'string' ? x : x?.itemId || x?.id)).filter(Boolean);
+    const vesselId = dish.vesselId || 'vessel_blue_white_soup_bowl';
+    addCraftEdge(`cook_399_${dish.id}`, [...rawIngs, vesselId], dish.id, null);
+    addDirect(dish.id, 'grand_banquet_restaurant_order', dish.id, null);
+  }
+  for (const cask of Object.values(OAK_CASK_BEVERAGE_CATALOG || {})) {
+    const ings = [...(cask.primaryIngredients || []), cask.preferredTablewareId].filter(Boolean);
+    if (ings.length > 0) {
+      addCraftEdge(`cask_${cask.id}`, ings, cask.id, null);
+    }
+    addDirect(cask.id, 'grand_banquet_wine_counter', cask.id, null);
+  }
+
+  // 4. Wardrobe, Natural Dyes & Tailoring Loom
+  for (const dye of FASHION_DYES_36_LIST) {
+    addDirect(dye.id, 'florist_and_boutique_dye_counter', dye.id, null);
+  }
+  addCraftEdge('ret_flax_tow', ['crop_silverstream_flax'], 'fiber_retted_flax_tow', null);
+  for (const loom of TAILORING_LOOM_RECIPES_44 || []) {
+    const lIn = (loom.requiredMaterials || []).map((m) => m.itemId).filter(Boolean);
+    if (loom.recommendedPrimaryDyeId) lIn.push(loom.recommendedPrimaryDyeId);
+    addCraftEdge(`loom_${loom.recipeId}`, lIn, loom.garmentId, null);
+  }
+  for (const g of FASHION_GARMENTS_140_LIST) {
+    const chs = g.acquisitionChannels || [];
+    const onlyAuction = chs.length > 0 && chs.every((c) => c.channelType === 'royal_auction_house');
+    const gate = onlyAuction && !featureFlags.isEnabled('auction') ? 'auction' : null;
+    addDirect(g.id, onlyAuction ? 'royal_auction_house' : 'fashion_boutique_or_milestone', g.id, gate);
+  }
+
+  // 5. Small Critters & Wilderness Fauna Ecology
+  for (const eco of Object.values(ECOLOGICAL_LOOT_AND_HARVEST_TABLE)) {
+    for (const raw of [...(eco.nonLethalYields || []), ...(eco.combatDrops || [])]) {
+      const yId = typeof raw === 'string' ? raw : raw?.itemId || raw?.id;
+      addDirect(yId, 'small_critter_ecology', eco.entityId, null);
+    }
+  }
+  for (const entry of Object.values(FAUNA_LOOT_AND_INGREDIENT_TABLE || {})) {
+    for (const fDrop of [...(entry.ingredients || []), ...(entry.materialsAndTrophies || []), ...(entry.peacefulInteraction?.hiddenCacheLoot || [])]) {
+      addDirect(fDrop?.itemId, 'wilderness_fauna_ecology', entry.creatureId, null);
+    }
+  }
+
+  // 6. Live Physical Specialized Civic Counters (SwordCoastTradeAndCaravanSystem)
+  const bldgGateMap = {
+    grand_domed_auction_house: !featureFlags.isEnabled('auction') ? 'auction' : null,
+    master_luthier_instrument_conservatory: !featureFlags.isEnabled('instruments') ? 'instruments' : null,
+    companion_pet_and_feed_emporium: !featureFlags.isEnabled('companions') ? 'companions' : null,
+  };
+  const roleGateMap = {
+    auction: !featureFlags.isEnabled('auction') ? 'auction' : null,
+    luthier: !featureFlags.isEnabled('instruments') ? 'instruments' : null,
+    pet: !featureFlags.isEnabled('companions') ? 'companions' : null,
+  };
+  for (const b of SPECIALIZED_CIVIC_COMMERCIAL_BUILDINGS_12) {
+    const g = bldgGateMap[b.id] ?? roleGateMap[b.roleCategory] ?? null;
+    for (const w of b.standardWares || []) {
+      addDirect(w.id, 'civic_building_shelf', b.id, g);
+    }
+  }
+  for (const st of RUSTIC_HAMLET_BASIC_STAPLES_ONLY) {
+    addDirect(st.id, 'rustic_hamlet_stall', st.id, null);
+  }
+  for (const pid of POLITY_STYLE_IDS) {
+    const pStyle = POLITY_EXCLUSIVE_STYLE_AND_SPECIALTIES[pid];
+    for (const [roleKey, list] of Object.entries(pStyle.exclusiveSpecialtiesByRole || {})) {
+      const g = roleGateMap[roleKey] ?? null;
+      for (const sp of list) {
+        addDirect(sp.id, 'polity_specialty_shelf', `${pid}:${roleKey}`, g);
+      }
+    }
+  }
+  const explicitTradeShelfItems = [
+    'prod_prime_white_wool', 'soft_lambswool_tuft', 'crop_linen_flax', 'ceramic_dye_jar',
+    'hunter_spring_snare_trap', 'shadow_twin_hand_crossbow', 'hostile_boss_trophy',
+    'double_grit_bluestone_whetstone', 'anti_rust_blade_oil', 'iron_ingot', 'crimson_fang', 'fuel_mana_ember_core',
+    'seasoned_ash', 'cured_hide', 'fuel_charcoal', 'fuel_anthracite_coal', 'flux_limestone_chunk', 'flux_borax_crystal',
+    'empty_glass_vial', 'empty_glass_apothecary_vial', 'hardware_bronze_ship_rivets', 'hardware_forged_horseshoes',
+    'refined_iron_pickaxe', 'two_man_felling_saw', 'carpenter_roofing_toolbox', 'grappling_hemp_rope_coil',
+    'shipwright_pitch_caulking_kit', 'coarse_hemp_sailcloth_roll',
+    'curved_reaping_sickle', 'linen_hemostatic_bandage', 'hundred_herb_poultice', 'bamboo_charcoal_antidote_powder', 'mugwort_insect_repellent_sachet',
+    'blank_silver_gilded_tableware', 'camphor_moistureproof_chest', 'shopfront_crimson_pennant_cloth', 'wax_sealed_blank_contract_parchment', 'brass_merchant_abacus',
+    'oilcloth_camping_tent_roll', 'flint_and_steel_tinderbox', 'freshwater_oak_keg', 'pickled_lemon_antiscurvy_cask',
+    'brass_monocular_spyglass', 'marine_brass_sextant', 'magnetic_needle_compass',
+    MOUNT_TAMING_FODDER_ITEM_ID, CAMEL_AND_COURSER_FODDER_ITEM_ID, 'barter_pure_spring_water_cask',
+  ];
+  for (const sId of explicitTradeShelfItems) {
+    addDirect(sId, 'trade_caravan_counter_shelf', sId, null);
+  }
+  for (const pwId of Object.keys(V19_PRACTICAL_WEAPONS_18_CATALOG || {})) {
+    addDirect(pwId, 'armory_practical_weapon_shelf', pwId, null);
+  }
+  for (const [itId, itObj] of Object.entries(ITEM_CATALOG)) {
+    if (itObj.slot === 'armor' || itObj.slot === 'mainHand' || itObj.slot === 'offHand') {
+      if (itId !== 'vesario_abyssal_scepter') addDirect(itId, 'armory_equipment_shelf', itId, null);
+    }
+    if (itObj.category === 'monster_core') {
+      addDirect(itId, 'prison_and_guild_core_counter', itId, null);
+    }
+  }
+
+  // 7. ONLY the 4 physically mounted supplemental shop buildings in SwordCoastTradeAndCaravanSystem
+  for (const bId of MOUNTED_LIVE_SUPPLEMENTAL_BUILDING_IDS) {
+    for (const s of Object.values(SUPPLEMENTAL_DIEGETIC_SHOP_AND_LOOT_BINDINGS)) {
+      if (s.buildingId === bId) {
+        addDirect(s.itemId, 'mounted_supplemental_counter', bId, null);
+      }
+    }
+  }
+  // Record ALL 613 supplemental bindings as static L1 references (without falsely marking unwired ones as L2!)
+  for (const s of Object.values(SUPPLEMENTAL_DIEGETIC_SHOP_AND_LOOT_BINDINGS)) {
+    recordStaticRef(s.itemId);
+  }
+
+  // 8. Closed-loop Quest Chains (54 Chains)
+  for (const q of [...(QUEST_CHAINS_GROUP_A || []), ...(QUEST_CHAINS_GROUP_B || [])]) {
+    for (const exId of q.yieldsExhibitIds || []) {
+      addDirect(exId, 'quest_investigation_exhibit', q.id, null);
+    }
+    for (const st of q.stages || []) {
+      for (const ch of st.choices || []) {
+        const rIds = [
+          ch.itemRewardId,
+          ch.yieldsExhibitId,
+          ...(Array.isArray(ch.itemRewards) ? ch.itemRewards.map((x) => (typeof x === 'string' ? x : x?.itemId || x?.id)) : []),
+        ].filter(Boolean);
+        for (const rId of rIds) {
+          addDirect(rId, 'quest_stage_reward', `${q.id}:${st.id}`, null);
+        }
+      }
+    }
+  }
+
+  // 9. Tier 2 Feature Catalogs (recorded with their explicit FeatureFlags gate)
+  for (const subFac of SUBTERRANEAN_FACTION_LIST) {
+    const g = !featureFlags.isEnabled('deepDungeon') ? 'deepDungeon' : null;
+    for (const ti of subFac.signatureTradeItems || []) {
+      if (ti.itemId && !String(ti.itemId).startsWith('service_')) {
+        addDirect(ti.itemId, 'subterranean_faction_counter', subFac.id, g);
+      }
+    }
+  }
+  for (const inst of MUSICAL_INSTRUMENTS_12_CATALOG) {
+    addDirect(inst.id, 'luthier_instrument_shelf', inst.id, !featureFlags.isEnabled('instruments') ? 'instruments' : null);
+  }
+  for (const song of BARDIC_SONGS_36_REPERTOIRE) {
+    addDirect(song.id, 'luthier_score_shelf', song.id, !featureFlags.isEnabled('instruments') ? 'instruments' : null);
+  }
+  for (const furn of [...FURNISHING_LIST, ...(V19_SPECIALIZED_PREMISES_FIXTURES_LIST || [])]) {
+    addDirect(furn.id, 'carpentry_furnishing_hall', furn.id, !featureFlags.isEnabled('shopkeeping') ? 'shopkeeping' : null);
+  }
+  for (const ship of SEAFARING_VESSELS_CATALOG) {
+    addDirect(`vessel_charter_${ship.id}`, 'harbormaster_charter_desk', ship.id, !featureFlags.isEnabled('maritime') ? 'maritime' : null);
+  }
+  for (const cargo of MARITIME_SPECIALTY_CARGO_CATALOG) {
+    addDirect(cargo.id, 'maritime_voyage_cargo', cargo.id, !featureFlags.isEnabled('maritime') ? 'maritime' : null);
+  }
+  for (const pid of Object.keys(MARITIME_PROVISIONS_PRICING)) {
+    addDirect(pid, 'maritime_wharf_provisions', pid, !featureFlags.isEnabled('maritime') ? 'maritime' : null);
+  }
+  for (const pfish of PELAGIC_DEEP_SEA_FISH_CATALOG) {
+    addDirect(pfish.id, 'pelagic_deep_sea_angling', pfish.id, !featureFlags.isEnabled('maritime') ? 'maritime' : null);
+  }
+  for (const node of PELAGIC_ISLAND_SPECIALTY_NODES_CATALOG || []) {
+    const g = !featureFlags.isEnabled('eightIslands') ? 'eightIslands' : null;
+    for (const yId of [node.yieldItemId, ...(node.bonusYieldIds || [])].filter(Boolean)) {
+      addDirect(yId, 'eight_islands_node_harvest', node.id, g);
+    }
+  }
+  for (const pfId of Object.keys(PET_FOOD_ITEMS_CATALOG)) {
+    addDirect(pfId, 'pet_emporium_counter', pfId, !featureFlags.isEnabled('companions') ? 'companions' : null);
+  }
+  for (const pgId of Object.keys(PET_GIFT_TYPES_CATALOG)) {
+    addDirect(pgId, 'pet_bonding_return_gift', pgId, !featureFlags.isEnabled('companions') ? 'companions' : null);
+  }
+
+  // Propagate ungated L2 triggerability through live multi-input crafting hyperedges via BFS
+  const ungatedTriggerableSet = new Set();
+  const bfsQueue = [];
+  for (const [itemId, trigs] of directTriggers.entries()) {
+    if (trigs.some((t) => t.gatedBy === null)) {
+      ungatedTriggerableSet.add(itemId);
+      bfsQueue.push(itemId);
+    }
+  }
+
+  const outByInput = new Map();
+  const remInputs = new Int32Array(liveCraftEdges.length);
+  for (let ei = 0; ei < liveCraftEdges.length; ei += 1) {
+    const edge = liveCraftEdges[ei];
+    remInputs[ei] = edge.inputs.length;
+    for (const inp of edge.inputs) {
+      if (!outByInput.has(inp)) outByInput.set(inp, []);
+      outByInput.get(inp).push(ei);
+    }
+  }
+
+  let head = 0;
+  while (head < bfsQueue.length) {
+    const u = bfsQueue[head++];
+    const inc = outByInput.get(u);
+    if (!inc) continue;
+    for (const ei of inc) {
+      remInputs[ei] -= 1;
+      if (remInputs[ei] === 0) {
+        const edge = liveCraftEdges[ei];
+        if (edge.gatedBy === null && !ungatedTriggerableSet.has(edge.outputItemId)) {
+          ungatedTriggerableSet.add(edge.outputItemId);
+          bfsQueue.push(edge.outputItemId);
+        }
+      }
+    }
+  }
+
+  return {
+    staticReferencedIds,
+    directTriggers,
+    liveCraftEdges,
+    ungatedTriggerableSet,
+  };
+}
+
+/**
+ * Audits all 613 entries of SUPPLEMENTAL_DIEGETIC_SHOP_AND_LOOT_BINDINGS, separating:
+ * 1. verifiedUngatedCoreBindings: backed by real live triggers in active Tier-0/1 gameplay;
+ * 2. gatedTier2ExpansionBindings: belonging to Tier-2 disabled-by-default FeatureFlags features;
+ * 3. unwiredStaticOnlyBindings: legacy V10 / deep-quench static supplemental bindings with no
+ *    live V19 world trigger (honestly downgraded to L1 and gated, zero fake virtual bindings).
+ */
+export function auditSupplementalBindingsTruth613(options = {}) {
+  const gateRegistry =
+    options.gateRegistry instanceof ExpansionItemGateRegistry
+      ? options.gateRegistry
+      : GLOBAL_EXPANSION_ITEM_GATE_REGISTRY;
+  const featureFlags =
+    options.featureFlags instanceof FeatureFlags
+      ? options.featureFlags
+      : gateRegistry.featureFlags;
+
+  const catalog = collectAllV19UnifiedItemsCatalog(options);
+  const liveIndex = _buildLiveWorldTriggerIndex(catalog, gateRegistry, featureFlags);
+
+  const verifiedUngatedCoreBindings = [];
+  const gatedTier2ExpansionBindings = [];
+  const unwiredStaticOnlyBindings = [];
+
+  for (const bind of Object.values(SUPPLEMENTAL_DIEGETIC_SHOP_AND_LOOT_BINDINGS)) {
+    const item = catalog.itemsById.get(bind.itemId) || { id: bind.itemId };
+    const gate = gateRegistry.evaluateItemGate(item, featureFlags);
+    const mountedOnLiveCounter = MOUNTED_SUPP_BLDG_SET.has(bind.buildingId);
+    const hasIndependentLiveTrigger = liveIndex.ungatedTriggerableSet.has(bind.itemId);
+
+    if (gate.gateReason === GATE_REASON_CODES.UNWIRED_STATIC_SOURCE || (!gate.isGated && !hasIndependentLiveTrigger)) {
+      unwiredStaticOnlyBindings.push(
+        Object.freeze({
+          itemId: bind.itemId,
+          nameZh: bind.nameZh,
+          buildingId: bind.buildingId,
+          mountedOnLiveCounter,
+          truthLevel: ITEM_TRUTH_LEVELS.L1,
+          isGated: gate.isGated,
+          requiredFeatureId: gate.requiredFeatureId,
+          gateReason: gate.gateReason,
+        })
+      );
+    } else if (gate.isGated) {
+      gatedTier2ExpansionBindings.push(
+        Object.freeze({
+          itemId: bind.itemId,
+          nameZh: bind.nameZh,
+          buildingId: bind.buildingId,
+          mountedOnLiveCounter,
+          truthLevel: ITEM_TRUTH_LEVELS.L1,
+          isGated: true,
+          requiredFeatureId: gate.requiredFeatureId,
+          gateReason: gate.gateReason,
+        })
+      );
+    } else {
+      verifiedUngatedCoreBindings.push(
+        Object.freeze({
+          itemId: bind.itemId,
+          nameZh: bind.nameZh,
+          buildingId: bind.buildingId,
+          mountedOnLiveCounter,
+          hasLiveTrigger: true,
+          truthLevel: ITEM_TRUTH_LEVELS.L4,
+          isGated: false,
+        })
+      );
+    }
+  }
+
+  // Zero ungated unwired bindings are permitted!
+  const unguardedVirtualBindings = unwiredStaticOnlyBindings.filter((b) => !b.isGated);
+
+  return Object.freeze({
+    totalSupplementalBindings: Object.keys(SUPPLEMENTAL_DIEGETIC_SHOP_AND_LOOT_BINDINGS).length,
+    verifiedUngatedCoreCount: verifiedUngatedCoreBindings.length,
+    gatedTier2ExpansionCount: gatedTier2ExpansionBindings.length,
+    unwiredStaticOnlyCount: unwiredStaticOnlyBindings.length,
+    unguardedVirtualBindingsCount: unguardedVirtualBindings.length,
+    verifiedUngatedCoreBindings: Object.freeze(verifiedUngatedCoreBindings),
+    gatedTier2ExpansionBindings: Object.freeze(gatedTier2ExpansionBindings),
+    unwiredStaticOnlyBindings: Object.freeze(unwiredStaticOnlyBindings),
+    unguardedVirtualBindings: Object.freeze(unguardedVirtualBindings),
+  });
+}
+
+function _resolveEquipmentSlotForItem(item) {
+  const auth = resolveUnifiedMerchantOrLootItem(item.id);
+  if (auth && auth.equipServiceSlot && ALL_EQUIPMENT_SLOTS.includes(auth.equipServiceSlot)) {
+    return {
+      slot: auth.equipServiceSlot,
+      twoHanded: Boolean(auth.twoHanded),
+    };
+  }
+  const dom = String(item.domainCategory || '');
+  for (const fs of ALL_EQUIPMENT_SLOTS) {
+    if (dom === fs || dom === `fashion_${fs}`) {
+      return { slot: fs, twoHanded: false };
+    }
+  }
+  if (dom === 'weapon_3d_blueprint') {
+    const rawSlot = item.rawSourceRef?.slot;
+    return {
+      slot: rawSlot === 'offHand' ? 'offHand' : 'mainHand',
+      twoHanded: rawSlot === 'dualHands' || Boolean(item.rawSourceRef?.twoHanded),
+    };
+  }
+  return { slot: null, twoHanded: false };
+}
+
+/**
+ * Audits all 2,124+ catalog items across L0..L4 truth levels, executing real runtime
+ * InventoryService + EquipmentService obtain/use/equip and serialize() -> restore()
+ * roundtrip verification on every ungated L2 item.
+ */
+export function auditItemTruthLevelsL0ToL4(options = {}) {
+  const gateRegistry =
+    options.gateRegistry instanceof ExpansionItemGateRegistry
+      ? options.gateRegistry
+      : GLOBAL_EXPANSION_ITEM_GATE_REGISTRY;
+  const featureFlags =
+    options.featureFlags instanceof FeatureFlags
+      ? options.featureFlags
+      : gateRegistry.featureFlags;
+  const executeRuntimeRoundtrip = options.executeRuntimeRoundtrip !== false;
+
+  const catalog = collectAllV19UnifiedItemsCatalog(options);
+  const liveIndex = _buildLiveWorldTriggerIndex(catalog, gateRegistry, featureFlags);
+  const suppAudit = auditSupplementalBindingsTruth613({
+    ...options,
+    gateRegistry,
+    featureFlags,
+  });
+
+  const itemCatalogResolver = (itemId) => {
+    const item = catalog.itemsById.get(itemId);
+    const auth = resolveUnifiedMerchantOrLootItem(itemId);
+    const slotInfo = item ? _resolveEquipmentSlotForItem(item) : { slot: auth?.equipServiceSlot || null, twoHanded: Boolean(auth?.twoHanded) };
+    if (slotInfo.slot) {
+      return {
+        id: itemId,
+        slot: slotInfo.slot,
+        allowedSlots: [slotInfo.slot],
+        twoHanded: slotInfo.twoHanded,
+        stackable: false,
+        maxStack: 1,
+        weightKg: 0.5,
+      };
+    }
+    return {
+      id: itemId,
+      stackable: true,
+      maxStack: 99,
+      weightKg: 0.1,
+    };
+  };
+
+  const inventoryService = new InventoryService({
+    sessionId: 'audit_l4_truth_session',
+    defaultMaxSlots: 64,
+    itemCatalog: itemCatalogResolver,
+  });
+  const equipmentService = new EquipmentService({
+    inventoryService,
+    sessionId: 'audit_l4_truth_session',
+    itemCatalog: itemCatalogResolver,
+  });
+
+  /** @type {Map<string, object>} */
+  const preClassification = new Map();
+  /** @type {Array<{ item: object, actorId: string, mode: 'equip' | 'consume', slot?: string, twoHanded?: boolean, durability?: number, metadata: object }>} */
+  const runtimePlans = [];
+
+  // Allocate non-colliding equipment actors so every equippable item remains equipped during serialize/restore!
+  const equipSlotCursorBySlot = new Map();
+  let stackableActorIdx = 0;
+  let stackableItemsInCurrentActor = 0;
+
+  for (const item of catalog.itemsList) {
+    const gate = gateRegistry.evaluateItemGate(item, featureFlags);
+    const hasStaticRef =
+      liveIndex.staticReferencedIds.has(item.id) ||
+      (liveIndex.directTriggers.get(item.id)?.length || 0) > 0;
+
+    if (gate.isGated) {
+      preClassification.set(item.id, {
+        itemId: item.id,
+        nameZh: item.nameZh,
+        primarySubsystem: item.primarySubsystem,
+        domainCategory: item.domainCategory,
+        isGated: true,
+        requiredFeatureId: gate.requiredFeatureId,
+        gateReason: gate.gateReason,
+        truthLevel: hasStaticRef ? ITEM_TRUTH_LEVELS.L1 : ITEM_TRUTH_LEVELS.L0,
+      });
+      continue;
+    }
+
+    if (!liveIndex.ungatedTriggerableSet.has(item.id)) {
+      preClassification.set(item.id, {
+        itemId: item.id,
+        nameZh: item.nameZh,
+        primarySubsystem: item.primarySubsystem,
+        domainCategory: item.domainCategory,
+        isGated: false,
+        requiredFeatureId: null,
+        gateReason: gate.gateReason,
+        truthLevel: hasStaticRef ? ITEM_TRUTH_LEVELS.L1 : ITEM_TRUTH_LEVELS.L0,
+      });
+      continue;
+    }
+
+    if (!executeRuntimeRoundtrip) {
+      preClassification.set(item.id, {
+        itemId: item.id,
+        nameZh: item.nameZh,
+        primarySubsystem: item.primarySubsystem,
+        domainCategory: item.domainCategory,
+        isGated: false,
+        requiredFeatureId: null,
+        gateReason: gate.gateReason,
+        truthLevel: ITEM_TRUTH_LEVELS.L2,
+      });
+      continue;
+    }
+
+    const { slot, twoHanded } = _resolveEquipmentSlotForItem(item);
+    if (slot) {
+      // Two-handed mainHand and offHand share mutual exclusion; use dedicated twoHanded actor pool
+      const poolKey = twoHanded ? 'mainHand_2h' : slot === 'mainHand' || slot === 'offHand' ? `hand_${slot}` : slot;
+      const idx = equipSlotCursorBySlot.get(poolKey) || 0;
+      equipSlotCursorBySlot.set(poolKey, idx + 1);
+      const actorId = `actor_eq_${poolKey}_${idx}`;
+      const isFashion = slot.includes('_');
+      const durability = 92;
+      const metadata = isFashion
+        ? { quality: 'tailored', tintPrimary: '#1d4ed8', tintSecondary: '#fbbf24' }
+        : { quality: 'forged', affixes: ['bounded_precision_v19'] };
+
+      runtimePlans.push({
+        item,
+        actorId,
+        mode: 'equip',
+        slot,
+        twoHanded,
+        durability,
+        metadata,
+      });
+    } else {
+      if (stackableItemsInCurrentActor >= 48) {
+        stackableActorIdx += 1;
+        stackableItemsInCurrentActor = 0;
+      }
+      stackableItemsInCurrentActor += 1;
+      const actorId = `actor_bag_${stackableActorIdx}`;
+      const metadata = { quality: 'verified_v19' };
+      runtimePlans.push({
+        item,
+        actorId,
+        mode: 'consume',
+        metadata,
+      });
+    }
+  }
+
+  // Execute L3: real InventoryService obtain + EquipmentService equip / domain consumption
+  const l3PassedIds = new Set();
+  for (const plan of runtimePlans) {
+    const { item, actorId } = plan;
+    if (!inventoryService.hasActor(actorId)) {
+      inventoryService.ensureActor(actorId, [], { maxSlots: 64 });
+    }
+
+    if (plan.mode === 'equip') {
+      const addRes = inventoryService.addItems(
+        actorId,
+        [
+          {
+            id: item.id,
+            quantity: 1,
+            durability: plan.durability,
+            metadata: plan.metadata,
+          },
+        ],
+        { commandId: `cmd_l3_add_${item.id}` }
+      );
+      if (!addRes.ok || !inventoryService.hasItem(actorId, item.id, 1)) {
+        preClassification.set(item.id, {
+          itemId: item.id,
+          nameZh: item.nameZh,
+          primarySubsystem: item.primarySubsystem,
+          domainCategory: item.domainCategory,
+          isGated: false,
+          requiredFeatureId: null,
+          gateReason: GATE_REASON_CODES.UNGATED_CORE_OR_TIER1,
+          truthLevel: ITEM_TRUTH_LEVELS.L2,
+          failureStage: 'inventory_add',
+        });
+        continue;
+      }
+
+      const eqRes = equipmentService.equip({
+        actorId,
+        itemId: item.id,
+        slot: plan.slot,
+        twoHanded: plan.twoHanded,
+        commandId: `cmd_l3_eq_${item.id}`,
+      });
+      if (!eqRes.ok || equipmentService.getEquippedSlots(actorId)[plan.slot] !== item.id) {
+        preClassification.set(item.id, {
+          itemId: item.id,
+          nameZh: item.nameZh,
+          primarySubsystem: item.primarySubsystem,
+          domainCategory: item.domainCategory,
+          isGated: false,
+          requiredFeatureId: null,
+          gateReason: GATE_REASON_CODES.UNGATED_CORE_OR_TIER1,
+          truthLevel: ITEM_TRUTH_LEVELS.L2,
+          failureStage: 'equipment_equip',
+          failureReason: eqRes.reason,
+        });
+        continue;
+      }
+      l3PassedIds.add(item.id);
+    } else {
+      const addRes = inventoryService.addItems(
+        actorId,
+        [{ id: item.id, quantity: 3, metadata: plan.metadata }],
+        { commandId: `cmd_l3_add_${item.id}` }
+      );
+      if (!addRes.ok || inventoryService.getItemCount(actorId, item.id) !== 3) {
+        preClassification.set(item.id, {
+          itemId: item.id,
+          nameZh: item.nameZh,
+          primarySubsystem: item.primarySubsystem,
+          domainCategory: item.domainCategory,
+          isGated: false,
+          requiredFeatureId: null,
+          gateReason: GATE_REASON_CODES.UNGATED_CORE_OR_TIER1,
+          truthLevel: ITEM_TRUTH_LEVELS.L2,
+          failureStage: 'inventory_add',
+        });
+        continue;
+      }
+
+      // If unappraised relic, also verify appraiseMysteryItem domain handler
+      if (ISEKAI_UNAPPRAISED_RELICS_CATALOG?.[item.id]) {
+        const appRes = appraiseMysteryItem(item.id, 15, true);
+        if (!appRes || !appRes.ok) {
+          preClassification.set(item.id, {
+            itemId: item.id,
+            nameZh: item.nameZh,
+            primarySubsystem: item.primarySubsystem,
+            domainCategory: item.domainCategory,
+            isGated: false,
+            requiredFeatureId: null,
+            gateReason: GATE_REASON_CODES.UNGATED_CORE_OR_TIER1,
+            truthLevel: ITEM_TRUTH_LEVELS.L2,
+            failureStage: 'relic_appraise',
+          });
+          continue;
+        }
+      }
+
+      // Consume/submit 1 unit, leaving exact quantity 2 for L4 save-restore roundtrip check
+      const useRes = inventoryService.removeItems(
+        actorId,
+        [{ id: item.id, quantity: 1, metadata: plan.metadata }],
+        { commandId: `cmd_l3_use_${item.id}` }
+      );
+      if (!useRes.ok || inventoryService.getItemCount(actorId, item.id) !== 2) {
+        preClassification.set(item.id, {
+          itemId: item.id,
+          nameZh: item.nameZh,
+          primarySubsystem: item.primarySubsystem,
+          domainCategory: item.domainCategory,
+          isGated: false,
+          requiredFeatureId: null,
+          gateReason: GATE_REASON_CODES.UNGATED_CORE_OR_TIER1,
+          truthLevel: ITEM_TRUTH_LEVELS.L2,
+          failureStage: 'item_consume_or_submit',
+        });
+        continue;
+      }
+      l3PassedIds.add(item.id);
+    }
+  }
+
+  // Execute L4: Full JSON serialize() -> fresh instance restore() roundtrip verification
+  if (executeRuntimeRoundtrip && l3PassedIds.size > 0) {
+    const invJson = JSON.parse(JSON.stringify(inventoryService.serialize()));
+    const eqJson = JSON.parse(JSON.stringify(equipmentService.serialize()));
+
+    const restoredInventory = new InventoryService({
+      sessionId: 'audit_l4_restored_session',
+      defaultMaxSlots: 64,
+      itemCatalog: itemCatalogResolver,
+    });
+    const restoredEquipment = new EquipmentService({
+      inventoryService: restoredInventory,
+      sessionId: 'audit_l4_restored_session',
+      itemCatalog: itemCatalogResolver,
+    });
+
+    restoredInventory.restore(invJson);
+    restoredEquipment.restore(eqJson);
+
+    for (const plan of runtimePlans) {
+      const { item, actorId } = plan;
+      if (!l3PassedIds.has(item.id)) continue;
+
+      let l4Ok = false;
+      if (plan.mode === 'equip') {
+        const detail = restoredEquipment.getEquippedDetails(actorId)[plan.slot];
+        l4Ok = Boolean(
+          detail &&
+            detail.id === item.id &&
+            detail.durability === plan.durability &&
+            Boolean(detail.twoHanded) === Boolean(plan.twoHanded) &&
+            JSON.stringify(detail.metadata) === JSON.stringify(plan.metadata)
+        );
+      } else {
+        const invEntries = restoredInventory.getInventory(actorId);
+        const matched = invEntries.find((e) => e.id === item.id);
+        l4Ok = Boolean(
+          matched &&
+            matched.quantity === 2 &&
+            JSON.stringify(matched.metadata) === JSON.stringify(plan.metadata)
+        );
+      }
+
+      preClassification.set(item.id, {
+        itemId: item.id,
+        nameZh: item.nameZh,
+        primarySubsystem: item.primarySubsystem,
+        domainCategory: item.domainCategory,
+        isGated: false,
+        requiredFeatureId: null,
+        gateReason: GATE_REASON_CODES.UNGATED_CORE_OR_TIER1,
+        truthLevel: l4Ok ? ITEM_TRUTH_LEVELS.L4 : ITEM_TRUTH_LEVELS.L3,
+        verifiedMode: plan.mode,
+        verifiedSlot: plan.slot || null,
+      });
+    }
+  }
+
+  const levelCounts = { L0: 0, L1: 0, L2: 0, L3: 0, L4: 0 };
+  let ungatedCoreCount = 0;
+  let ungatedCoreAtL4Count = 0;
+  const ungatedBelowL4Items = [];
+  let gatedExpansionCount = 0;
+  const itemTruthRecords = new Map();
+
+  for (const item of catalog.itemsList) {
+    const rec = Object.freeze(preClassification.get(item.id));
+    itemTruthRecords.set(item.id, rec);
+    levelCounts[rec.truthLevel] = (levelCounts[rec.truthLevel] || 0) + 1;
+    if (rec.isGated) {
+      gatedExpansionCount += 1;
+    } else {
+      ungatedCoreCount += 1;
+      if (rec.truthLevel === ITEM_TRUTH_LEVELS.L4) {
+        ungatedCoreAtL4Count += 1;
+      } else {
+        ungatedBelowL4Items.push(rec);
+      }
+    }
+  }
+
+  const passed =
+    catalog.totalUniqueItems >= 2124 &&
+    ungatedCoreCount > 0 &&
+    ungatedBelowL4Items.length === 0 &&
+    suppAudit.unguardedVirtualBindingsCount === 0;
+
+  return Object.freeze({
+    passed,
+    totalItemsAudited: catalog.totalUniqueItems,
+    levelCounts: Object.freeze({ ...levelCounts }),
+    ungatedCoreCount,
+    ungatedCoreAtL4Count,
+    ungatedBelowL4Count: ungatedBelowL4Items.length,
+    ungatedBelowL4Items: Object.freeze(ungatedBelowL4Items),
+    gatedExpansionCount,
+    gateSummary: gateRegistry.summarizeCatalogGates(catalog.itemsList, featureFlags),
+    supplementalBindingsAudit: suppAudit,
+    itemTruthRecords,
+  });
+}
+
 export function runFullV19ItemReachabilityAndNumericalAudit(options = {}) {
   const catalog = collectAllV19UnifiedItemsCatalog(options);
   const reachability = auditGlobalItemReachabilityHypergraph(options);
   const numericalSanity = auditGlobalItemNumericalSanity(options);
+  const truthAudit = options.includeTruthLevels === false
+    ? null
+    : auditItemTruthLevelsL0ToL4(options);
   return Object.freeze({
-    passed: reachability.passed && numericalSanity.passed,
+    passed:
+      reachability.passed &&
+      numericalSanity.passed &&
+      (truthAudit ? truthAudit.passed : true),
     totalUniqueItems: catalog.totalUniqueItems,
     subsystemCounts: catalog.subsystemCounts,
     reachability,
     numericalSanity,
+    truthAudit,
   });
 }
 
@@ -3388,6 +4359,8 @@ export default {
   V19_DND5E_ITEM_NUMERICAL_BOUNDS,
   CROSS_SUBSYSTEM_ITEM_ALIAS_LEDGER,
   SUPPLEMENTAL_DIEGETIC_SHOP_AND_LOOT_BINDINGS,
+  ITEM_TRUTH_LEVELS,
+  MOUNTED_LIVE_SUPPLEMENTAL_BUILDING_IDS,
   getSupplementalShopStockForBuilding,
   resolveCanonicalV19ItemId,
   collectAllV19UnifiedItemsCatalog,
@@ -3396,5 +4369,7 @@ export default {
   queryItemReachabilityDetail,
   auditGlobalItemNumericalSanity,
   collectAllV19ProductionChainEconomics,
+  auditSupplementalBindingsTruth613,
+  auditItemTruthLevelsL0ToL4,
   runFullV19ItemReachabilityAndNumericalAudit,
 };

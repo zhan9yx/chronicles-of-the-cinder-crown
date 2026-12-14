@@ -4743,9 +4743,23 @@ export function resolveWeaponBlueprintById(weaponId) {
   if (!weaponId) return null;
   if (typeof weaponId === 'object') {
     const k = weaponId.blueprintId || weaponId.id || '';
-    return WEAPON_BLUEPRINTS_BY_ID[k] || EXTERNAL_EXPANSION_BLUEPRINTS_MAP.get(k) || weaponId;
+    return (
+      WEAPON_BLUEPRINTS_BY_ID[k] ||
+      ISEKAI_SIGNATURE_WEAPONS_BY_ID?.[k] ||
+      V19_REALISTIC_ARMORY_BY_ID?.[k] ||
+      MOUNT_TACK_AND_BARDING_RECIPES?.[k] ||
+      EXTERNAL_EXPANSION_BLUEPRINTS_MAP.get(k) ||
+      weaponId
+    );
   }
-  return WEAPON_BLUEPRINTS_BY_ID[weaponId] || EXTERNAL_EXPANSION_BLUEPRINTS_MAP.get(weaponId) || null;
+  return (
+    WEAPON_BLUEPRINTS_BY_ID[weaponId] ||
+    ISEKAI_SIGNATURE_WEAPONS_BY_ID?.[weaponId] ||
+    V19_REALISTIC_ARMORY_BY_ID?.[weaponId] ||
+    MOUNT_TACK_AND_BARDING_RECIPES?.[weaponId] ||
+    EXTERNAL_EXPANSION_BLUEPRINTS_MAP.get(weaponId) ||
+    null
+  );
 }
 
 export const WEAPON_BLUEPRINTS_BY_FAMILY = Object.freeze(
