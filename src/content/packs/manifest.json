@@ -1642,6 +1642,209 @@
         "kingdom_greyharbor_south"
       ],
       "enabled": true
+    },
+    {
+      "packId": "pack_c10_temperate_and_birch_forests",
+      "domain": "flora",
+      "packVersion": "1.0.0",
+      "modulePath": "./flora/temperate_and_birch_forests/index.js",
+      "baseClassesUsed": [
+        "BiomeAndLandformBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c10_alpine_snow_and_highland_flora",
+      "domain": "flora",
+      "packVersion": "1.0.0",
+      "modulePath": "./flora/alpine_snow_and_highland_flora/index.js",
+      "baseClassesUsed": [
+        "BiomeAndLandformBase"
+      ],
+      "polityIds": [
+        "polity_ironthorn",
+        "polity_copperanvil"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+      "domain": "maritime",
+      "packVersion": "1.0.0",
+      "modulePath": "./maritime/coastal_saltmarsh_and_reefs/index.js",
+      "baseClassesUsed": [
+        "BiomeAndLandformBase",
+        "OffshoreIslandAndSeaEncounterBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c10_desert_oasis_and_volcanic_landforms",
+      "domain": "biomes",
+      "packVersion": "1.0.0",
+      "modulePath": "./biomes/desert_oasis_and_volcanic_landforms/index.js",
+      "baseClassesUsed": [
+        "BiomeAndLandformBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c10_underdark_fungi_and_crystals",
+      "domain": "subterranean",
+      "packVersion": "1.0.0",
+      "modulePath": "./subterranean/underdark_fungi_and_crystals/index.js",
+      "baseClassesUsed": [
+        "SubterraneanStratumBiomeBase",
+        "SubterraneanSparseEnclaveBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_astral_monastic_order",
+        "marches_ironthorn",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "domain": "settlement_layouts",
+      "packVersion": "1.0.0",
+      "modulePath": "./settlement_layouts/roads_bridges_and_waystations/index.js",
+      "baseClassesUsed": [
+        "SettlementLayoutPlannerBase",
+        "ArchitecturalBuildingBase",
+        "IsekaiRelicAndGuildArtifactBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c10_farmlands_pastures_and_fences",
+      "domain": "buildings_rural",
+      "packVersion": "1.0.0",
+      "modulePath": "./buildings_rural/farmlands_pastures_and_fences/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalBuildingBase",
+        "BiomeAndLandformBase",
+        "IsekaiRelicAndGuildArtifactBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c10_urban_streets_lanterns_and_clutter",
+      "domain": "furnishings",
+      "packVersion": "1.0.0",
+      "modulePath": "./furnishings/urban_streets_lanterns_and_clutter/index.js",
+      "baseClassesUsed": [
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c10_ambient_wildlife_and_critters",
+      "domain": "fauna",
+      "packVersion": "1.0.0",
+      "modulePath": "./fauna/ambient_wildlife_and_critters/index.js",
+      "baseClassesUsed": [
+        "NaturalFaunaSizeTierArchetypeBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_c10_ancient_ruins_and_shrines",
+      "domain": "biomes",
+      "packVersion": "1.0.0",
+      "modulePath": "./biomes/ancient_ruins_and_shrines/index.js",
+      "baseClassesUsed": [
+        "BiomeAndLandformBase",
+        "ArchitecturalMassingAndDecayBase",
+        "IsekaiRelicAndGuildArtifactBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "concord_emerald_bough",
+        "commonwealth_copperanvil",
+        "marches_ironthorn",
+        "kingdom_greyharbor_south"
+      ],
+      "enabled": true
     }
   ]
 }

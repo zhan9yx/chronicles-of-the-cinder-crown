@@ -1,0 +1,82 @@
+/**
+ * @file src/content/packs/flora/alpine_snow_and_highland_flora/index.js
+ * Wave 8 Track C Round C10 Isolated Lazy Asset Pack:
+ * `pack_c10_alpine_snow_and_highland_flora` (`domain: 'flora'`)
+ *
+ * 32 Subarctic Alpine Snowline, Conifer Forest, Tundra Understory, Highland Crag,
+ * and Geothermal Hot-Spring Micro-Voxel Assets (`c10_alp_*`):
+ * - Group 1 (10): Alpine Snowline Conifers & Wind-Sculpted Pines
+ * - Group 2 (12): Cold-Heath Dwarf Shrubs, Permafrost Mosses & Alpine Wildflowers
+ * - Group 3 (10): Highland Crags, Icicle Pillars, Dwarven Cairns & Geothermal Hot Springs
+ *
+ * Strict 4-level relative import isolation & hygiene compliance:
+ * - Only imports `../../../../contracts/validators.js` and local `./*.js` modules.
+ * - Zero Unicode emoji, zero middle-dot characters, zero Mithril, zero external IP names.
+ * - Zero smooth Three.js primitives (100% stepped micro-voxel greedy quad meshes).
+ * - Zero top-level Three.js instantiation.
+ */
+
+import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import { ALPINE_PALETTE, countUnsupportedFloatingVoxels } from './alpineVoxelEngine.js';
+import { CONIFER_AND_SHRUB_ENTRIES } from './conifersAndShrubs.js';
+import { HIGHLAND_ROCK_AND_SPRING_ENTRIES } from './highlandRocksAndSprings.js';
+
+export const PACK_ID = 'pack_c10_alpine_snow_and_highland_flora';
+export const PACK_VERSION = '1.0.0';
+export const PACK_DOMAIN = 'flora';
+
+export const PACK_POLITY_IDS = Object.freeze([
+  'polity_ironthorn',
+  'polity_copperanvil',
+]);
+
+export const PACK_BASE_CLASSES_USED = Object.freeze(['BiomeAndLandformBase']);
+
+export const ALPINE_HIGHLAND_FLORA_ENTRIES = Object.freeze([
+  ...CONIFER_AND_SHRUB_ENTRIES,
+  ...HIGHLAND_ROCK_AND_SPRING_ENTRIES,
+]);
+
+export const entries = ALPINE_HIGHLAND_FLORA_ENTRIES;
+
+export const pack = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: PACK_ID,
+  packVersion: PACK_VERSION,
+  domain: PACK_DOMAIN,
+  polityIds: PACK_POLITY_IDS,
+  baseClassesUsed: PACK_BASE_CLASSES_USED,
+  lazyLoadable: true,
+  entries: ALPINE_HIGHLAND_FLORA_ENTRIES,
+
+  async load(scope = null) {
+    let disposed = false;
+    const instances = Object.freeze(
+      ALPINE_HIGHLAND_FLORA_ENTRIES.map((entry) => entry.createInstance())
+    );
+    const disposeLoaded = () => {
+      if (disposed) return;
+      disposed = true;
+    };
+    if (scope && typeof scope.onDispose === 'function') {
+      scope.onDispose(disposeLoaded);
+    }
+    return Object.freeze({
+      packId: PACK_ID,
+      entries: ALPINE_HIGHLAND_FLORA_ENTRIES,
+      instances,
+      dispose: disposeLoaded,
+    });
+  },
+
+  dispose() {},
+});
+
+export {
+  ALPINE_PALETTE,
+  CONIFER_AND_SHRUB_ENTRIES,
+  HIGHLAND_ROCK_AND_SPRING_ENTRIES,
+  countUnsupportedFloatingVoxels,
+};
+
+export default pack;

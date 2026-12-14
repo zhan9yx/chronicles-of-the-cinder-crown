@@ -1,0 +1,109 @@
+/**
+ * @file src/content/packs/settlement_layouts/roads_bridges_and_waystations/index.js
+ * Wave 8 Track C Round C10 — Subagent 6/10 (`pack_c10_roads_bridges_and_waystations`):
+ * 32 Countryside & Highway Road Networks, Stream Bridges, Boardwalks, Waymarkers,
+ * Roadside Tea Sheds, Caravan Campfire Laagers, Aqueducts, and Waterwheel Micro-Scenes.
+ *
+ * Strict isolation & hygiene:
+ * - 4-level relative imports ONLY to PolymorphicBaseClasses.js and validators.js
+ * - Zero Unicode emoji, zero middle-dots, zero external IP names, zero Mithril
+ * - Zero smooth Three.js primitives (`usesSmoothPrimitives === false`)
+ * - Zero top-level Three.js instantiations
+ */
+
+import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import { BRIDGES_AND_ROADWAYS_ENTRIES } from './bridgesAndRoadways.js';
+import { WAYSTATIONS_AND_WATERWORKS_ENTRIES } from './waystationsAndWaterworks.js';
+import { pruneAndCountFloatingRoadVoxels } from './roadWaystationVoxelEngine.js';
+
+export const PACK_ID = 'pack_c10_roads_bridges_and_waystations';
+export const PACK_VERSION = '1.0.0';
+export const PACK_DOMAIN = 'settlement_layouts';
+
+export const NINE_CANONICAL_POLITY_IDS = Object.freeze([
+  'kingdom_morningstar',
+  'commonwealth_copperanvil',
+  'concord_emerald_bough',
+  'marches_ironthorn',
+  'neutral_steppe_nomad_khanate',
+  'kingdom_greyharbor_south',
+  'neutral_astral_monastic_order',
+  'neutral_mistfen_apothecary_coven',
+  'neutral_clockwork_relic_expedition',
+]);
+
+export const PACK_BASE_CLASSES_USED = Object.freeze([
+  'SettlementLayoutPlannerBase',
+  'ArchitecturalBuildingBase',
+  'IsekaiRelicAndGuildArtifactBase',
+]);
+
+export const ROADS_BRIDGES_WAYSTATIONS_ENTRIES = Object.freeze([
+  ...BRIDGES_AND_ROADWAYS_ENTRIES,
+  ...WAYSTATIONS_AND_WATERWORKS_ENTRIES,
+]);
+
+export const entries = ROADS_BRIDGES_WAYSTATIONS_ENTRIES;
+
+export const pack = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: PACK_ID,
+  packVersion: PACK_VERSION,
+  domain: PACK_DOMAIN,
+  polityIds: NINE_CANONICAL_POLITY_IDS,
+  baseClassesUsed: PACK_BASE_CLASSES_USED,
+  lazyLoadable: true,
+  entries: ROADS_BRIDGES_WAYSTATIONS_ENTRIES,
+
+  async load(scope = null) {
+    let disposed = false;
+    const instances = Object.freeze(
+      ROADS_BRIDGES_WAYSTATIONS_ENTRIES.map((entry) => entry.createInstance())
+    );
+    const disposeLoaded = () => {
+      if (disposed) return;
+      disposed = true;
+    };
+    if (scope && typeof scope.onDispose === 'function' && !scope.disposed) {
+      scope.onDispose(disposeLoaded);
+    }
+    return Object.freeze({
+      packId: PACK_ID,
+      entries: ROADS_BRIDGES_WAYSTATIONS_ENTRIES,
+      instances,
+      get disposed() {
+        return disposed;
+      },
+      dispose: disposeLoaded,
+    });
+  },
+
+  registerInto(registry) {
+    if (!registry || typeof registry !== 'object') {
+      throw new TypeError('Target WorldContentRegistry instance is required');
+    }
+    let count = 0;
+    for (const entry of ROADS_BRIDGES_WAYSTATIONS_ENTRIES) {
+      const inst = entry.createInstance();
+      if (entry.baseClass === 'SettlementLayoutPlannerBase') {
+        registry.registerSettlementPlanner(inst);
+      } else if (entry.baseClass === 'ArchitecturalBuildingBase') {
+        registry.registerBuildingArchetype(inst);
+      } else {
+        registry.registerIsekaiRelicOrArtifact(inst);
+      }
+      count += 1;
+    }
+    return count;
+  },
+
+  dispose() {},
+});
+
+export {
+  BRIDGES_AND_ROADWAYS_ENTRIES,
+  WAYSTATIONS_AND_WATERWORKS_ENTRIES,
+  pruneAndCountFloatingRoadVoxels,
+};
+
+export default pack;
