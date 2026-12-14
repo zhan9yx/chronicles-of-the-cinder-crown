@@ -95,6 +95,15 @@ import {
 import {
   WANTED_OUTLAW_WARRANTS_CATALOG
 } from '../factions/FactionTerritoriesAndDiplomacy.js';
+import {
+  computeDeterministicHash128,
+  computeShortDigest
+} from '../core/IdentityIds.js';
+import {
+  DEFAULT_WORLD_SUBSET_RATIOS,
+  TRADE_ELIGIBILITY,
+  isRewardAvailableInWorld
+} from '../core/WorldLootAvailability.js';
 
 export const V10_ICON_KEYS = Object.freeze({
   SWORD: 'icon_sword',
@@ -2672,16 +2681,237 @@ const LEGENDARY_TRAITS_POOL_V10 = Object.freeze([
   }
 ]);
 
-export class AffixLootGeneratorV10 {
-  constructor(seedOrRoller = null) {
-    this.rng = new V10SeededRng(seedOrRoller);
-    this.itemCounter = 1;
+function _selectEssentialBaselineAffixIdsV20() {
+  const isekaiIds = new Set(ISEKAI_AND_ECOLOGY_AFFIXES_16.map((a) => a.id));
+  const corePool = REGIONAL_AFFIX_POOL_V10.filter((a) => !isekaiIds.has(a.id));
+  const essential = new Set();
+  for (const slot of ['mainHand', 'offHand', 'armor', 'relic']) {
+    for (const affixType of ['prefix', 'suffix']) {
+      const matches = corePool.filter(
+        (a) => a.affixType === affixType && a.allowedSlots.includes(slot)
+      );
+      for (const m of matches.slice(0, 2)) {
+        essential.add(m.id);
+      }
+    }
+  }
+  return Object.freeze(Array.from(essential).sort());
+}
+
+const ESSENTIAL_BASELINE_AFFIX_IDS_V20 = _selectEssentialBaselineAffixIdsV20();
+
+function _rankBySeedDigestV20(seedText, domainTag, items, getId) {
+  return items
+    .map((item) => {
+      const id = getId(item);
+      return {
+        item,
+        id,
+        scoreHex: computeDeterministicHash128(`${seedText}::${domainTag}::${id}`)
+      };
+    })
+    .sort((a, b) => (a.scoreHex < b.scoreHex ? -1 : a.scoreHex > b.scoreHex ? 1 : a.id.localeCompare(b.id)));
+}
+
+/**
+ * Derives a deterministic per-world partial rare affix, legendary set, and legendary trait subset:
+ * - Retains 100% of T0/T1 baseline slot affixes and core 3-piece equipment sets.
+ * - Filters T2 regional rare affixes, T3 isekai/ecology affixes, T3/T4 4-piece legendary sets,
+ *   and T4 legendary traits to a strict partial subset (< 100% of master pool).
+ * - Never exposes raw `worldSeed` (emits 4-char uppercase `originWorldDigest` and `isChecklistExposedToPlayer: false`).
+ */
+export function deriveWorldAffixLootSubsetV20({
+  worldSeed,
+  worldLootAvailability = null,
+  subsetRatios = null
+} = {}) {
+  const normalizedSeed =
+    typeof worldSeed === 'number' && Number.isFinite(worldSeed)
+      ? String(worldSeed)
+      : typeof worldSeed === 'string' && worldSeed.trim().length > 0
+        ? worldSeed.trim()
+        : typeof worldLootAvailability?.originWorldDigest === 'string' &&
+            worldLootAvailability.originWorldDigest.trim().length > 0
+          ? `digest:${worldLootAvailability.originWorldDigest.trim()}`
+          : null;
+
+  if (!normalizedSeed) {
+    throw new TypeError('deriveWorldAffixLootSubsetV20 requires worldSeed or worldLootAvailability');
   }
 
-  _pickAffix(affixType, slot, contextTags = [], excludeIds = new Set()) {
-    const candidates = REGIONAL_AFFIX_POOL_V10.filter(
-      (a) => a.affixType === affixType && a.allowedSlots.includes(slot) && !excludeIds.has(a.id)
-    );
+  const ratioT2 = Number.isFinite(Number(subsetRatios?.T2))
+    ? Math.max(0.05, Math.min(0.95, Number(subsetRatios.T2)))
+    : DEFAULT_WORLD_SUBSET_RATIOS.T2;
+  const ratioT3 = Number.isFinite(Number(subsetRatios?.T3))
+    ? Math.max(0.05, Math.min(0.95, Number(subsetRatios.T3)))
+    : DEFAULT_WORLD_SUBSET_RATIOS.T3;
+  const ratioT4 = Number.isFinite(Number(subsetRatios?.T4))
+    ? Math.max(0.05, Math.min(0.95, Number(subsetRatios.T4)))
+    : DEFAULT_WORLD_SUBSET_RATIOS.T4;
+
+  const originWorldDigest =
+    typeof worldLootAvailability?.originWorldDigest === 'string' &&
+    worldLootAvailability.originWorldDigest.trim().length >= 4
+      ? worldLootAvailability.originWorldDigest.trim().toUpperCase().slice(0, 4)
+      : computeShortDigest(normalizedSeed, 4);
+
+  const essentialSet = new Set(ESSENTIAL_BASELINE_AFFIX_IDS_V20);
+  const isekaiSet = new Set(ISEKAI_AND_ECOLOGY_AFFIXES_16.map((a) => a.id));
+
+  const t2Candidates = REGIONAL_AFFIX_POOL_V10.filter(
+    (a) => !essentialSet.has(a.id) && !isekaiSet.has(a.id)
+  );
+  const t2Max = t2Candidates.length >= 3 ? t2Candidates.length - 1 : t2Candidates.length;
+  const t2Target = Math.min(t2Max, Math.max(2, Math.round(t2Candidates.length * ratioT2)));
+  const availableRareT2AffixIds = _rankBySeedDigestV20(
+    normalizedSeed,
+    'v20_t2_affix',
+    t2Candidates,
+    (a) => a.id
+  )
+    .slice(0, t2Target)
+    .map((x) => x.id)
+    .sort();
+
+  const t3Candidates = [...ISEKAI_AND_ECOLOGY_AFFIXES_16];
+  const t3Max = t3Candidates.length >= 3 ? t3Candidates.length - 1 : t3Candidates.length;
+  const t3Target = Math.min(t3Max, Math.max(2, Math.round(t3Candidates.length * ratioT3)));
+  const availableEpicT3AffixIds = _rankBySeedDigestV20(
+    normalizedSeed,
+    'v20_t3_affix',
+    t3Candidates,
+    (a) => a.id
+  )
+    .slice(0, t3Target)
+    .map((x) => x.id)
+    .sort();
+
+  const availableAffixIds = Array.from(
+    new Set([
+      ...ESSENTIAL_BASELINE_AFFIX_IDS_V20,
+      ...availableRareT2AffixIds,
+      ...availableEpicT3AffixIds
+    ])
+  ).sort();
+
+  const availableCoreSetIds = Object.keys(CORE_V10_EQUIPMENT_SETS_6).sort();
+  const legendarySetEntries = Object.values(LEGENDARY_EQUIPMENT_SETS_16);
+  const legSetMax = legendarySetEntries.length >= 3 ? legendarySetEntries.length - 1 : legendarySetEntries.length;
+  const legSetTarget = Math.min(legSetMax, Math.max(2, Math.round(legendarySetEntries.length * ratioT3)));
+  const availableLegendarySetIds = _rankBySeedDigestV20(
+    normalizedSeed,
+    'v20_t34_set',
+    legendarySetEntries,
+    (s) => s.id
+  )
+    .slice(0, legSetTarget)
+    .map((x) => x.id)
+    .sort();
+
+  const availableSetIds = [...availableCoreSetIds, ...availableLegendarySetIds];
+
+  const traitMax = LEGENDARY_TRAITS_POOL_V10.length >= 3 ? LEGENDARY_TRAITS_POOL_V10.length - 1 : LEGENDARY_TRAITS_POOL_V10.length;
+  const traitTarget = Math.min(
+    traitMax,
+    Math.max(1, Math.round(LEGENDARY_TRAITS_POOL_V10.length * ratioT4))
+  );
+  const availableLegendaryTraitIds = _rankBySeedDigestV20(
+    normalizedSeed,
+    'v20_t4_trait',
+    LEGENDARY_TRAITS_POOL_V10,
+    (t) => t.id
+  )
+    .slice(0, traitTarget)
+    .map((x) => x.id)
+    .sort();
+
+  return Object.freeze({
+    schemaVersion: 1,
+    originWorldDigest,
+    tradeEligibility: TRADE_ELIGIBILITY.TRADEABLE_FUTURE,
+    isChecklistExposedToPlayer: false,
+    essentialAffixIds: ESSENTIAL_BASELINE_AFFIX_IDS_V20,
+    availableRareT2AffixIds: Object.freeze(availableRareT2AffixIds),
+    availableEpicT3AffixIds: Object.freeze(availableEpicT3AffixIds),
+    availableAffixIds: Object.freeze(availableAffixIds),
+    availableCoreSetIds: Object.freeze(availableCoreSetIds),
+    availableLegendarySetIds: Object.freeze(availableLegendarySetIds),
+    availableSetIds: Object.freeze(availableSetIds),
+    availableLegendaryTraitIds: Object.freeze(availableLegendaryTraitIds)
+  });
+}
+
+/**
+ * Filters candidate `rare_affix` RewardDefinitions or MechanicAffix specs against a world's
+ * `WorldLootAvailability` snapshot while retaining 100% of T0/T1 entries.
+ */
+export function filterMechanicAffixRewardsForWorldV20(worldLootAvailability, candidateMechanicAffixes = []) {
+  if (!Array.isArray(candidateMechanicAffixes)) return [];
+  if (!worldLootAvailability || typeof worldLootAvailability !== 'object') {
+    return [...candidateMechanicAffixes];
+  }
+  const availableRewardIds = Array.isArray(worldLootAvailability.availableRewardIds)
+    ? worldLootAvailability.availableRewardIds
+    : [];
+
+  return candidateMechanicAffixes.filter((candidate) => {
+    if (!candidate || typeof candidate !== 'object') return false;
+    if (Number.isInteger(candidate.rarityTier) && candidate.rarityTier <= 1) {
+      return true;
+    }
+    if (isRewardAvailableInWorld(worldLootAvailability, candidate)) {
+      return true;
+    }
+    const affixId = candidate.affixId || candidate.affixSpec?.affixId || null;
+    if (typeof affixId === 'string' && affixId.startsWith('afx_')) {
+      const suffix = affixId.slice(4);
+      return availableRewardIds.some((rid) => rid.startsWith('rew_afx_') && rid.endsWith(suffix));
+    }
+    return false;
+  });
+}
+
+export class AffixLootGeneratorV10 {
+  constructor(seedOrRoller = null, options = {}) {
+    this.rng = new V10SeededRng(seedOrRoller);
+    this.itemCounter = 1;
+    this.worldAffixSubset =
+      options &&
+      typeof options === 'object' &&
+      (options.worldAffixSubset || options.worldSeed !== undefined || options.worldLootAvailability)
+        ? options.worldAffixSubset ||
+          deriveWorldAffixLootSubsetV20({
+            worldSeed: options.worldSeed,
+            worldLootAvailability: options.worldLootAvailability || null,
+            subsetRatios: options.subsetRatios || null
+          })
+        : null;
+  }
+
+  _pickAffix(affixType, slot, contextTags = [], excludeIds = new Set(), activeSubset = null, rarityKey = null) {
+    const essentialSet = activeSubset ? new Set(activeSubset.essentialAffixIds) : null;
+    const availSet = activeSubset ? new Set(activeSubset.availableAffixIds) : null;
+    const isLowRarity = rarityKey === 'common' || rarityKey === 'uncommon';
+
+    let candidates = REGIONAL_AFFIX_POOL_V10.filter((a) => {
+      if (a.affixType !== affixType || !a.allowedSlots.includes(slot) || excludeIds.has(a.id)) {
+        return false;
+      }
+      if (!availSet) return true;
+      if (isLowRarity && essentialSet) {
+        return essentialSet.has(a.id);
+      }
+      return availSet.has(a.id);
+    });
+    if (candidates.length === 0 && availSet && isLowRarity) {
+      candidates = REGIONAL_AFFIX_POOL_V10.filter(
+        (a) =>
+          a.affixType === affixType &&
+          a.allowedSlots.includes(slot) &&
+          !excludeIds.has(a.id) &&
+          availSet.has(a.id)
+      );
+    }
     if (candidates.length === 0) return null;
 
     const tagSet = new Set(contextTags.filter(Boolean).map((t) => String(t).toLowerCase()));
@@ -2726,8 +2956,17 @@ export class AffixLootGeneratorV10 {
     monsterRace = null,
     craftOrigin = null,
     setId = null,
-    allowRandomSet = true
+    allowRandomSet = true,
+    worldSeed = null,
+    worldLootAvailability = null,
+    worldAffixSubset = null
   } = {}) {
+    const activeSubset =
+      worldAffixSubset ||
+      (worldSeed !== null || worldLootAvailability !== null
+        ? deriveWorldAffixLootSubsetV20({ worldSeed, worldLootAvailability })
+        : this.worldAffixSubset);
+
     const rarityKey = rarity && AFFIX_RARITY_TIERS_V10[rarity] ? rarity : this.rollRarity({ tier });
     const rarityMeta = AFFIX_RARITY_TIERS_V10[rarityKey];
 
@@ -2736,7 +2975,10 @@ export class AffixLootGeneratorV10 {
     // Resolve Set Affiliation if requested or rolled on Rare+
     let activeSet = setId ? EQUIPMENT_SET_BONUSES_V10[setId] || null : null;
     if (!activeSet && allowRandomSet && ['rare', 'very_rare', 'legendary'].includes(rarityKey) && this.rng.nextFloat() < 0.35) {
-      const allSets = Object.values(EQUIPMENT_SET_BONUSES_V10);
+      const allowedSetIds = activeSubset ? new Set(activeSubset.availableSetIds) : null;
+      const allSets = Object.values(EQUIPMENT_SET_BONUSES_V10).filter((s) =>
+        allowedSetIds ? allowedSetIds.has(s.id) : true
+      );
       const matchingSets = allSets.filter((s) =>
         s.themeTags.some((t) => contextTags.map((x) => String(x).toLowerCase()).includes(t.toLowerCase()))
       );
@@ -2771,14 +3013,14 @@ export class AffixLootGeneratorV10 {
     }
 
     if (wantPrefix > 0) {
-      const pfx = this._pickAffix('prefix', chassis.slot, contextTags, usedIds);
+      const pfx = this._pickAffix('prefix', chassis.slot, contextTags, usedIds, activeSubset, rarityKey);
       if (pfx) {
         usedIds.add(pfx.id);
         chosenAffixes.push(pfx);
       }
     }
     if (wantSuffix > 0) {
-      const sfx = this._pickAffix('suffix', chassis.slot, contextTags, usedIds);
+      const sfx = this._pickAffix('suffix', chassis.slot, contextTags, usedIds, activeSubset, rarityKey);
       if (sfx) {
         usedIds.add(sfx.id);
         chosenAffixes.push(sfx);
@@ -2786,7 +3028,7 @@ export class AffixLootGeneratorV10 {
     }
     if (['very_rare', 'legendary'].includes(rarityKey)) {
       const extraType = this.rng.nextFloat() < 0.5 ? 'prefix' : 'suffix';
-      const extra = this._pickAffix(extraType, chassis.slot, contextTags, usedIds);
+      const extra = this._pickAffix(extraType, chassis.slot, contextTags, usedIds, activeSubset, rarityKey);
       if (extra) {
         usedIds.add(extra.id);
         chosenAffixes.push(extra);
@@ -2795,7 +3037,10 @@ export class AffixLootGeneratorV10 {
 
     let legendaryTrait = null;
     if (rarityMeta.grantsLegendaryTrait) {
-      legendaryTrait = this.rng.pick(LEGENDARY_TRAITS_POOL_V10);
+      const allowedTraits = activeSubset
+        ? LEGENDARY_TRAITS_POOL_V10.filter((t) => activeSubset.availableLegendaryTraitIds.includes(t.id))
+        : LEGENDARY_TRAITS_POOL_V10;
+      legendaryTrait = this.rng.pick(allowedTraits.length > 0 ? allowedTraits : LEGENDARY_TRAITS_POOL_V10);
     }
 
     // Aggregate stats from chassis + enhancement + affixes + legendary trait
@@ -2919,6 +3164,8 @@ export class AffixLootGeneratorV10 {
       icon: chassis.icon,
       baseValue: baseVal,
       goldValue: baseVal,
+      tradeEligibility: TRADE_ELIGIBILITY.TRADEABLE_FUTURE,
+      ...(activeSubset ? { originWorldDigest: activeSubset.originWorldDigest } : {}),
       sourceContext: {
         sourceRegion: sourceRegion || null,
         monsterRace: monsterRace || null,
@@ -6071,6 +6318,8 @@ export function evaluateBoundedMechanicAffixBonusesV20(unit = {}, explicitMechan
 export default {
   V19_ANTI_INFLATION_CAPS,
   evaluateBoundedMechanicAffixBonusesV20,
+  deriveWorldAffixLootSubsetV20,
+  filterMechanicAffixRewardsForWorldV20,
   V10_ICON_KEYS,
   V10SeededRng,
   MAX_LEVEL_V10,

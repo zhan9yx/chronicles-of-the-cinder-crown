@@ -1,6 +1,9 @@
 /**
  * @file src/domain/rewards/RewardGrantService.js
- * Authoritative single-writer reward settlement coordinator solving Astra P0-4 & Sections 2.6-2.10.
+ * Authoritative single-writer reward settlement coordinator solving Astra P0-4 & Sections 2.6-2.10,
+ * enhanced in W8-B7-04 with Per-World Partial Loot Availability, Cross-World ClaimBox Exemption,
+ * Future-Trade Readiness Metadata (`tradeEligibility` + `originWorldDigest`), and Zero-Checklist
+ * Personal Travel Journal (`DiscoveryJournalRules`) Witness Recording.
  *
  * Core guarantees:
  * 1. Read-only catalog authority: consumes `createDefaultRewardCatalog()` from `src/core/RewardCatalog.js`.
@@ -12,22 +15,34 @@
  *    - `title`                -> character `possessions.titleIds` (single active display title, 0 combat stats)
  *    - `signature_appearance` -> character `possessions.wardrobe.unlockedAppearanceIds` (`permanentFullBodyGlow: false`)
  *    - `life_masterwork`      -> life domain unlock (`recipeIds`, `blueprintIds`, `companions`, or heirloom tool/seedling `inst_*`)
- * 3. World-unique 4-player co-op & alt-passport anti-farming:
+ * 3. Per-World Partial Loot Pool (`WorldLootAvailability`) & Future-Trade Readiness:
+ *    - Enforces `isRewardAvailableInWorld` on native world drops when `WorldLootAvailability` is active
+ *      for `worldId` (100% T0/T1 preserved; T2-T4 checked against world subset), while allowing explicit
+ *      cross-world / ClaimBox / guest settlements cleanly.
+ *    - Tags every granted item, unlock record, and receipt with `tradeEligibility`
+ *      (`'tradeable_future' | 'character_bound'`) and 4-char uppercase `originWorldDigest` (0 raw `worldSeed`).
+ * 4. World-unique 4-player co-op & Zero-Checklist Personal Travel Journal (`DiscoveryJournalRules`):
  *    - Uses `computeRewardClaimKey({ worldId, opportunityId, stageId, rewardSlotId, scope: 'world' })`
  *      for `world_unique` rewards so `beneficiaryId` is pinned to `__WORLD_SCOPE__:${worldId}`.
- *    - 4 concurrent claims or swapping to alt passports mints strictly 1 world-unique entity;
- *      eligible co-op witnesses receive shared discovery codex entries & personal witness records.
- * 4. Atomic Commit-After-Delivery & Full-Bag ClaimBox Protection:
- *    - Claim locks and `worldRevision` commit ONLY after target domain delivery or durable
- *      `ClaimBoxService` persistence succeeds. Repeated `claimKey` or `transactionId` calls
- *      return idempotent replays with zero item loss and zero duplication.
- * 5. Immutable Origin Provenance & Offspring Lineage Separation:
- *    - Uses `buildProvenanceStamp()` & `appendProvenanceTransfer()`, passes `validateProvenanceStamp`
- *      and `validateTextHygiene` (0 emoji, 0 spaced middle-dots). Bred/crafted descendants record
- *      `parentInstanceIds` & creator credit while strictly setting `inheritsWorldUnique: false`
- *      and `provenanceClass: 'lineage_descendant'`.
+ *    - Mints strictly 1 world-unique physical entity while writing pure experienced 《行旅手札》 entries
+ *      (`witnessRole: 'primary_recipient'` for the recipient and `witnessRole: 'companion_witness'` for
+ *      all accompanying party teammates), guaranteed `assertNoChecklistLeak(view).ok === true`.
+ * 5. Atomic Commit-After-Delivery, Full-Bag ClaimBox Protection & Offspring Lineage Separation.
  */
 
+import {
+  PROVENANCE_TRUST_DOMAINS,
+  REWARD_BINDING_POLICIES,
+  validateProvenanceStamp,
+  validateTextHygiene,
+} from '../../contracts/validators.js';
+import {
+  assertNoChecklistLeak,
+  buildPersonalTravelJournalView,
+  isExperiencedJournalEntry,
+  normalizeJournalCategory,
+  stripChecklistFieldsDeep,
+} from '../../core/DiscoveryJournalRules.js';
 import {
   assertValidIdentityId,
   computeDeterministicHash128,
@@ -47,12 +62,10 @@ import {
   validateRewardPowerBudget,
 } from '../../core/RewardCatalog.js';
 import {
-  PROVENANCE_TRUST_DOMAINS,
-  REWARD_BINDING_POLICIES,
-  validateIdentityId,
-  validateProvenanceStamp,
-  validateTextHygiene,
-} from '../../contracts/validators.js';
+  classifyRewardTradeEligibility,
+  generateWorldLootAvailability,
+  isRewardAvailableInWorld,
+} from '../../core/WorldLootAvailability.js';
 import {
   ClaimBoxService,
   portableItemToInventoryEntrySpec,
@@ -89,6 +102,13 @@ const SUBTYPES_REQUIRING_PHYSICAL_LIFE_ITEM = new Set([
   'fermentation_starter',
 ]);
 
+const CROSS_WORLD_EXEMPT_CHANNELS = new Set([
+  'claim_box',
+  'cross_world',
+  'cross_world_settlement',
+  'guest_settlement',
+]);
+
 function isPlainObject(v) {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
 }
@@ -119,6 +139,99 @@ function deepFreeze(value, seen = new WeakSet()) {
   }
   for (const key of Object.keys(value)) deepFreeze(value[key], seen);
   return Object.freeze(value);
+}
+
+function normalizeFourCharHexDigest(candidate) {
+  if (typeof candidate !== 'string') return null;
+  const cleaned = candidate.trim().toUpperCase().replace(/[^A-F0-9]/g, '');
+  return cleaned.length >= 4 ? cleaned.slice(0, 4) : null;
+}
+
+/**
+ * Resolves a safe 4-character uppercase `originWorldDigest` without ever leaking raw `worldSeed`.
+ */
+export function resolveSafeOriginWorldDigest({
+  request = null,
+  activeWorldAvailability = null,
+  provenance = null,
+  fallbackSeed = 'CINDER-7042-CROWN',
+} = {}) {
+  const fromProvenance = normalizeFourCharHexDigest(provenance?.originSeedDigest);
+  if (fromProvenance) return fromProvenance;
+
+  const fromReqExplicit = normalizeFourCharHexDigest(
+    request?.originWorldDigest || request?.provenanceContext?.originSeedDigest
+  );
+  if (fromReqExplicit && !isNonEmptyString(request?.worldSeed)) {
+    return fromReqExplicit;
+  }
+
+  const fromAvail = normalizeFourCharHexDigest(activeWorldAvailability?.originWorldDigest);
+  if (fromAvail && !isNonEmptyString(request?.worldSeed)) {
+    return fromAvail;
+  }
+
+  const seedSource = isNonEmptyString(request?.worldSeed)
+    ? request.worldSeed.trim()
+    : fromAvail
+      ? null
+      : String(fallbackSeed || 'CINDER-7042-CROWN');
+  if (!seedSource && fromAvail) return fromAvail;
+  return computeShortDigest(seedSource, 4);
+}
+
+/**
+ * Maps any RewardDefinition into one of the 7 literary `DiscoveryJournalRules` categories:
+ * `'encounter' | 'ecology' | 'flora_craft' | 'cuisine' | 'artisan' | 'landmark' | 'relic'`.
+ */
+export function resolveRewardJournalCategory(definition) {
+  if (!isPlainObject(definition)) {
+    return normalizeJournalCategory('relic');
+  }
+  const cat = normalizeRewardCategory(definition.category) || String(definition.category || '');
+  const subtype = String(definition.subtype || '').toLowerCase();
+  const lifeDomain = String(definition.lifeSpec?.lifeDomain || '').toLowerCase();
+  const profId = String(definition.skillSpec?.professionId || '').toLowerCase();
+
+  if (cat === 'weapon' || cat === 'armor_relic' || cat === 'rare_affix') {
+    return normalizeJournalCategory('relic');
+  }
+  if (cat === 'signature_appearance') {
+    return normalizeJournalCategory('artisan');
+  }
+  if (cat === 'title') {
+    return normalizeJournalCategory('encounter');
+  }
+  if (cat === 'skill_art') {
+    if (subtype.includes('culinary') || profId.includes('cook')) {
+      return normalizeJournalCategory('cuisine');
+    }
+    if (subtype.includes('horticulture') || profId.includes('farm')) {
+      return normalizeJournalCategory('flora_craft');
+    }
+    if (
+      subtype.includes('tailor') ||
+      subtype.includes('profession') ||
+      profId.includes('tailor') ||
+      profId.includes('mason')
+    ) {
+      return normalizeJournalCategory('artisan');
+    }
+    return normalizeJournalCategory('encounter');
+  }
+  if (cat === 'life_masterwork') {
+    if (subtype === 'rare_companion' || lifeDomain.includes('husbandry') || lifeDomain.includes('companion')) {
+      return normalizeJournalCategory('ecology');
+    }
+    if (subtype === 'recipe' || lifeDomain.includes('cooking') || lifeDomain.includes('tavern_cooking')) {
+      return normalizeJournalCategory('cuisine');
+    }
+    if (subtype === 'rare_crop_strain' || subtype === 'seedling' || lifeDomain.includes('farm')) {
+      return normalizeJournalCategory('flora_craft');
+    }
+    return normalizeJournalCategory('artisan');
+  }
+  return normalizeJournalCategory('relic');
 }
 
 /**
@@ -307,6 +420,9 @@ export class RewardGrantService {
    * @param {string} [options.defaultWorldId]
    * @param {string} [options.defaultWorldName='晨星四国大陆']
    * @param {string} [options.defaultWorldSeed='CINDER-7042-CROWN']
+   * @param {object} [options.worldLootAvailability]
+   * @param {Record<string, object>} [options.worldLootAvailabilityByWorldId]
+   * @param {boolean} [options.enforceWorldLootAvailability=false]
    * @param {number} [options.generatorVersion=3]
    * @param {number} [options.initialWorldRevision=0]
    * @param {'personal' | 'friends' | 'verified'} [options.defaultTrustDomain='personal']
@@ -343,6 +459,34 @@ export class RewardGrantService {
     this._clockUtcFn =
       typeof options.nowUtcFn === 'function' ? options.nowUtcFn : () => new Date().toISOString();
 
+    this._enforceWorldLootAvailability = Boolean(options.enforceWorldLootAvailability);
+    this._defaultWorldLootAvailability = isPlainObject(options.worldLootAvailability)
+      ? options.worldLootAvailability
+      : null;
+    /** @type {Map<string, object>} worldId -> WorldLootAvailability */
+    this._worldLootAvailabilityByWorld = new Map();
+    if (this._defaultWorldLootAvailability) {
+      if (isValidIdentityId(this._defaultWorldLootAvailability.worldId, 'world')) {
+        this._worldLootAvailabilityByWorld.set(
+          this._defaultWorldLootAvailability.worldId,
+          this._defaultWorldLootAvailability
+        );
+      }
+      if (this._defaultWorldId) {
+        this._worldLootAvailabilityByWorld.set(
+          this._defaultWorldId,
+          this._defaultWorldLootAvailability
+        );
+      }
+    }
+    if (isPlainObject(options.worldLootAvailabilityByWorldId)) {
+      for (const [wId, avail] of Object.entries(options.worldLootAvailabilityByWorldId)) {
+        if (isValidIdentityId(wId, 'world') && isPlainObject(avail)) {
+          this._worldLootAvailabilityByWorld.set(wId, avail);
+        }
+      }
+    }
+
     /** @type {Map<string, object>} passportId -> CharacterPassport-like slice */
     this._registeredPassports = new Map();
     /** @type {Map<string, Readonly<object>>} claimKey -> RewardGrantReceipt */
@@ -355,6 +499,8 @@ export class RewardGrantService {
     this._lifeKnowledgeLedger = new Map();
     /** @type {Map<string, object>} passportId -> DiscoveryCodexSummary */
     this._discoveryCodexByPassport = new Map();
+    /** @type {Map<string, Array<object>>} passportId -> experienced Personal Travel Journal entries */
+    this._journalEntriesByPassport = new Map();
 
     this._receiptSequence = 0;
   }
@@ -373,6 +519,58 @@ export class RewardGrantService {
 
   getWorldRevision() {
     return this._worldRevision;
+  }
+
+  /**
+   * Registers or generates a `WorldLootAvailability` partial loot pool for `worldId`.
+   */
+  registerWorldLootAvailability(worldId, availabilityOrParams = {}) {
+    assertValidIdentityId(worldId, 'world', 'worldId');
+    const resolved =
+      isPlainObject(availabilityOrParams) && Array.isArray(availabilityOrParams.availableRewardIds)
+        ? availabilityOrParams
+        : generateWorldLootAvailability({
+            ...(isPlainObject(availabilityOrParams) ? availabilityOrParams : {}),
+            worldId,
+            worldSeed:
+              (isPlainObject(availabilityOrParams) && availabilityOrParams.worldSeed) ||
+              (typeof availabilityOrParams === 'string' ? availabilityOrParams : this._defaultWorldSeed),
+            masterCatalog:
+              (isPlainObject(availabilityOrParams) && availabilityOrParams.masterCatalog) ||
+              this._catalog,
+          });
+    this._worldLootAvailabilityByWorld.set(worldId, resolved);
+    return resolved;
+  }
+
+  getWorldLootAvailability(worldId) {
+    if (this._worldLootAvailabilityByWorld.has(worldId)) {
+      return this._worldLootAvailabilityByWorld.get(worldId);
+    }
+    if (worldId && worldId === this._defaultWorldId && this._defaultWorldLootAvailability) {
+      return this._defaultWorldLootAvailability;
+    }
+    return null;
+  }
+
+  _resolveActiveWorldLootAvailability(worldId, request = {}) {
+    if (isPlainObject(request.worldLootAvailability)) {
+      return request.worldLootAvailability;
+    }
+    const existing = this.getWorldLootAvailability(worldId);
+    if (existing) return existing;
+    if (this._enforceWorldLootAvailability || request.enforceWorldLootAvailability === true) {
+      const generated = generateWorldLootAvailability({
+        worldId,
+        worldSeed: isNonEmptyString(request.worldSeed)
+          ? request.worldSeed.trim()
+          : this._defaultWorldSeed,
+        masterCatalog: this._catalog,
+      });
+      this._worldLootAvailabilityByWorld.set(worldId, generated);
+      return generated;
+    }
+    return null;
   }
 
   registerPassport(passport) {
@@ -399,7 +597,48 @@ export class RewardGrantService {
 
   getDiscoveryCodex(passportId) {
     const rec = this._discoveryCodexByPassport.get(passportId);
-    return rec ? deepFreeze(deepCloneJson(rec)) : null;
+    if (!rec) return null;
+    const clean = stripChecklistFieldsDeep(deepCloneJson(rec));
+    const check = assertNoChecklistLeak(clean);
+    if (!check.ok) {
+      throw new Error(`DiscoveryCodex checklist leak: ${check.violations.join('; ')}`);
+    }
+    return deepFreeze(clean);
+  }
+
+  /**
+   * Builds a pure zero-checklist Personal Travel Journal view (`DiscoveryJournalRules`)
+   * containing ONLY rewards/encounters actually obtained or co-witnessed by `passportId`.
+   */
+  getPersonalTravelJournal(passportId, options = {}) {
+    assertValidIdentityId(passportId, 'passport', 'passportId');
+    const rawList = stripChecklistFieldsDeep(this._journalEntriesByPassport.get(passportId) || []);
+    const view = buildPersonalTravelJournalView(rawList, {
+      ...options,
+      passportId,
+    });
+    const leakCheck = assertNoChecklistLeak(view);
+    if (!leakCheck.ok) {
+      throw new Error(`PersonalTravelJournal checklist leak: ${leakCheck.violations.join('; ')}`);
+    }
+    return deepFreeze(view);
+  }
+
+  /**
+   * Lists raw sanitized experienced journal records for `passportId`, preserving
+   * `witnessRole` (`'primary_recipient' | 'companion_witness'`), `tradeEligibility`,
+   * and `originWorldDigest`.
+   */
+  getExperiencedJournalEntries(passportId) {
+    assertValidIdentityId(passportId, 'passport', 'passportId');
+    const list = stripChecklistFieldsDeep(
+      (this._journalEntriesByPassport.get(passportId) || []).filter(isExperiencedJournalEntry)
+    );
+    const leakCheck = assertNoChecklistLeak(list);
+    if (!leakCheck.ok) {
+      throw new Error(`Experienced journal entries checklist leak: ${leakCheck.violations.join('; ')}`);
+    }
+    return deepFreeze(list);
   }
 
   getLifeKnowledgeUnlocks(passportId) {
@@ -416,6 +655,22 @@ export class RewardGrantService {
   listClaimedWorldUniques(worldId) {
     const set = this._claimedWorldUniquesByWorld.get(worldId);
     return Object.freeze(set ? Array.from(set) : []);
+  }
+
+  /**
+   * Withdraws a pending `ClaimBox` entry while visiting or residing in any world
+   * (cross-world ClaimBox exemption: even if the current world's `WorldLootAvailability`
+   * does not drop this item natively, previously earned ClaimBox holdings always withdraw cleanly).
+   */
+  claimFromBoxInAnyWorld(params = {}) {
+    const res = this._claimBox.claimEntry(params);
+    if (!res.ok) return res;
+    const itemInst = res.entry?.itemInstance || res.portableItem || null;
+    return deepFreeze({
+      ...res,
+      ...(itemInst ? { portableItem: itemInst } : {}),
+      crossWorldExempt: true,
+    });
   }
 
   /**
@@ -453,7 +708,7 @@ export class RewardGrantService {
       return this._failure('INVALID_REQUEST', 'RewardGrantService.grant requires a request object');
     }
 
-    const worldId = request.worldId ?? this._defaultWorldId;
+    const worldId = request.worldId ?? request.provenanceContext?.originWorldId ?? this._defaultWorldId;
     if (!isValidIdentityId(worldId, 'world')) {
       return this._failure('INVALID_WORLD_ID', `Valid world_* worldId is required, received "${String(worldId)}"`);
     }
@@ -491,6 +746,39 @@ export class RewardGrantService {
       );
     }
 
+    const { grantScope, claimKeyScope } = resolveGrantAndClaimKeyScope(
+      definition,
+      request.grantScope ?? request.scope
+    );
+
+    const sourceChannelNorm = isNonEmptyString(request.sourceChannel)
+      ? request.sourceChannel.trim().toLowerCase()
+      : '';
+    const isCrossWorldExempt = Boolean(
+      request.allowCrossWorldGrant === true ||
+        request.isCrossWorldSettlement === true ||
+        CROSS_WORLD_EXEMPT_CHANNELS.has(sourceChannelNorm) ||
+        grantScope === 'shared_witness'
+    );
+
+    const activeWorldAvailability = this._resolveActiveWorldLootAvailability(worldId, request);
+    if (
+      activeWorldAvailability &&
+      !isCrossWorldExempt &&
+      definition.rarityTier >= 2 &&
+      !isRewardAvailableInWorld(activeWorldAvailability, definition.rewardId)
+    ) {
+      return this._failure(
+        'REWARD_NOT_IN_WORLD_LOOT_SUBSET',
+        `当前世界未孕育此稀有奖励 (${definition.rewardId})`,
+        {
+          worldId,
+          rewardDefinitionId: definition.rewardId,
+          originWorldDigest: activeWorldAvailability.originWorldDigest,
+        }
+      );
+    }
+
     const transactionId = isNonEmptyString(request.transactionId)
       ? request.transactionId.trim()
       : null;
@@ -509,17 +797,14 @@ export class RewardGrantService {
       ? request.opportunityId.trim()
       : isNonEmptyString(request.sourceEncounterId)
         ? request.sourceEncounterId.trim()
-        : `opp_${rewardDefinitionId}`;
+        : isNonEmptyString(request.provenanceContext?.sourceEncounterId)
+          ? request.provenanceContext.sourceEncounterId.trim()
+          : `opp_${rewardDefinitionId}`;
     const canonicalOpportunityId = ensureCanonicalEncounterId(rawOpportunityId);
     const stageId = isNonEmptyString(request.stageId) ? request.stageId.trim() : 'final';
     const rewardSlotId = isNonEmptyString(request.rewardSlotId)
       ? request.rewardSlotId.trim()
       : rewardDefinitionId;
-
-    const { grantScope, claimKeyScope } = resolveGrantAndClaimKeyScope(
-      definition,
-      request.grantScope ?? request.scope
-    );
 
     const claimKey = isNonEmptyString(request.claimKey)
       ? request.claimKey.trim()
@@ -564,6 +849,7 @@ export class RewardGrantService {
           definition,
           request,
           primaryReceipt: existingByClaimKey,
+          activeWorldAvailability,
         });
       }
 
@@ -589,6 +875,7 @@ export class RewardGrantService {
           definition,
           request,
           primaryReceipt: null,
+          activeWorldAvailability,
         });
       }
       return this._failure(
@@ -610,7 +897,7 @@ export class RewardGrantService {
       );
     }
 
-    // Prepare passport slice (auto-register an in-memory representation if caller passed targetPassport or ID)
+    // Prepare passport slice
     let passport = isPlainObject(request.targetPassport)
       ? ensurePassportRewardSlices(request.targetPassport, recipientPassportId)
       : this._registeredPassports.get(recipientPassportId);
@@ -637,18 +924,30 @@ export class RewardGrantService {
 
     const classification = buildRewardClassification(definition, { trustDomain });
     const category = normalizeRewardCategory(definition.category);
+    const tradeEligibility = classifyRewardTradeEligibility(definition);
+    const originWorldName = sanitizeDisplayString(
+      request.worldName || request.provenanceContext?.originWorldName || this._defaultWorldName,
+      '晨星四国大陆'
+    );
+    const preResolvedDigest = resolveSafeOriginWorldDigest({
+      request,
+      activeWorldAvailability,
+      provenance: null,
+      fallbackSeed: this._defaultWorldSeed,
+    });
+
     const shouldStampProvenance = Boolean(
       definition.provenanceEligible || definition.rarityTier >= 2 || grantScope === 'world_unique'
     );
 
     const candidateInstanceId = this._needsInstanceId(category, definition)
-      ? (isValidIdentityId(request.instanceId, 'instance')
-          ? request.instanceId
-          : createInstanceId(
-              request.deterministicInstanceSeed
-                ? { deterministicSeed: String(request.deterministicInstanceSeed) }
-                : undefined
-            ))
+      ? isValidIdentityId(request.instanceId, 'instance')
+        ? request.instanceId
+        : createInstanceId(
+            request.deterministicInstanceSeed
+              ? { deterministicSeed: String(request.deterministicInstanceSeed) }
+              : undefined
+          )
       : null;
 
     let provenance = undefined;
@@ -662,13 +961,16 @@ export class RewardGrantService {
         request.recipientDisplayName || passport.identity?.name,
         '远行旅人'
       );
-      const originWorldName = sanitizeDisplayString(
-        request.worldName || this._defaultWorldName,
-        '晨星四国大陆'
-      );
-      const worldSeed = isNonEmptyString(request.worldSeed)
-        ? request.worldSeed.trim()
-        : this._defaultWorldSeed;
+      const sourceQuestNameKey = isNonEmptyString(request.sourceQuestNameKey)
+        ? request.sourceQuestNameKey.trim()
+        : isNonEmptyString(request.provenanceContext?.sourceQuestNameKey)
+          ? request.provenanceContext.sourceQuestNameKey.trim()
+          : `quest.${rawOpportunityId}.name`;
+      const sourceLocationKey = isNonEmptyString(request.sourceLocationKey)
+        ? request.sourceLocationKey.trim()
+        : isNonEmptyString(request.provenanceContext?.sourceLocationKey)
+          ? request.provenanceContext.sourceLocationKey.trim()
+          : 'provenance.location.frontier';
 
       const rawStamp = buildProvenanceStamp({
         instanceId: stampInstanceId,
@@ -676,27 +978,29 @@ export class RewardGrantService {
         itemDisplayName: sanitizeDisplayString(definition.nameZh || definition.nameEn, definition.rewardId),
         originWorldId: worldId,
         originWorldName,
-        originWorldSeed: worldSeed,
+        originSeedDigest: preResolvedDigest,
         generatorVersion: Number.isInteger(request.generatorVersion)
           ? request.generatorVersion
           : this._generatorVersion,
         sourceEncounterId: canonicalOpportunityId,
-        sourceQuestNameKey: isNonEmptyString(request.sourceQuestNameKey)
-          ? request.sourceQuestNameKey.trim()
-          : `quest.${rawOpportunityId}.name`,
+        sourceQuestNameKey,
         sourceQuestFallbackName: isNonEmptyString(request.sourceQuestName)
           ? sanitizeDisplayString(request.sourceQuestName)
           : undefined,
-        sourceLocationKey: isNonEmptyString(request.sourceLocationKey)
-          ? request.sourceLocationKey.trim()
-          : 'provenance.location.frontier',
+        sourceLocationKey,
         sourceLocationFallbackName: isNonEmptyString(request.sourceLocationName)
           ? sanitizeDisplayString(request.sourceLocationName)
           : undefined,
         firstOwnerPassportId: recipientPassportId,
         firstOwnerDisplayName: firstOwnerName,
-        acquiredGameDay: Math.max(0, Math.floor(Number(request.acquiredGameDay ?? 1))),
-        acquiredWorldTime: Math.max(0, Number(request.acquiredWorldTime ?? 0)),
+        acquiredGameDay: Math.max(
+          0,
+          Math.floor(Number(request.acquiredGameDay ?? request.provenanceContext?.acquiredGameDay ?? 1))
+        ),
+        acquiredWorldTime: Math.max(
+          0,
+          Number(request.acquiredWorldTime ?? request.provenanceContext?.acquiredWorldTime ?? 0)
+        ),
         ...(isValidIdentityId(request.creatorPassportId, 'passport')
           ? {
               creatorPassportId: request.creatorPassportId,
@@ -711,6 +1015,13 @@ export class RewardGrantService {
       provenance = normalizeContractProvenanceStamp(rawStamp);
     }
 
+    const originWorldDigest = resolveSafeOriginWorldDigest({
+      request,
+      activeWorldAvailability,
+      provenance,
+      fallbackSeed: this._defaultWorldSeed,
+    });
+
     // STEP E: Execute Domain Delivery FIRST (before committing claim locks or advancing worldRevision!)
     const deliveryOutcome = this._deliverToCategoryDomain({
       category,
@@ -722,6 +1033,8 @@ export class RewardGrantService {
       candidateInstanceId,
       provenance,
       trustDomain,
+      tradeEligibility,
+      originWorldDigest,
       request,
     });
 
@@ -732,7 +1045,7 @@ export class RewardGrantService {
       );
     }
 
-    // STEP F: Commit locks, worldRevision, provenanceRefs, DiscoveryCodex, and Receipt atomically!
+    // STEP F: Commit locks, worldRevision, provenanceRefs, DiscoveryCodex, Personal Travel Journal & Receipt atomically!
     this._receiptSequence = nextSeq;
     this._worldRevision += 1;
     const grantedAtUtc = isNonEmptyString(request.grantedAtUtc)
@@ -763,9 +1076,54 @@ export class RewardGrantService {
     this._recordDiscoveryCodexEntry({
       passportId: recipientPassportId,
       definition,
-      worldSeed: request.worldSeed || this._defaultWorldSeed,
+      originWorldDigest,
       grantedAtUtc,
     });
+
+    const journalEntry = this._recordPersonalTravelJournalEntry({
+      passportId: recipientPassportId,
+      definition,
+      worldId,
+      worldName: originWorldName,
+      originWorldDigest,
+      sourceLocationName: request.sourceLocationName || null,
+      sourceQuestName: request.sourceQuestName || null,
+      grantedAtUtc,
+      witnessRole: 'primary_recipient',
+      provenance,
+    });
+
+    // If a multiplayer party completed a world_unique encounter together and passed eligibleParticipantPassportIds,
+    // __WORLD_SCOPE__ mints strictly 1 physical entity while recording experienced companion_witness journal entries for teammates!
+    const companionWitnessJournalEntries = [];
+    if (grantScope === 'world_unique' && Array.isArray(request.eligibleParticipantPassportIds)) {
+      for (const teammateId of request.eligibleParticipantPassportIds) {
+        if (teammateId === recipientPassportId || !isValidIdentityId(teammateId, 'passport')) {
+          continue;
+        }
+        this._recordDiscoveryCodexEntry({
+          passportId: teammateId,
+          definition,
+          originWorldDigest,
+          grantedAtUtc,
+        });
+        const witnessEntry = this._recordPersonalTravelJournalEntry({
+          passportId: teammateId,
+          definition,
+          worldId,
+          worldName: originWorldName,
+          originWorldDigest,
+          sourceLocationName: request.sourceLocationName || null,
+          sourceQuestName: request.sourceQuestName || null,
+          grantedAtUtc,
+          witnessRole: 'companion_witness',
+          provenance: null,
+        });
+        if (witnessEntry) {
+          companionWitnessJournalEntries.push(witnessEntry);
+        }
+      }
+    }
 
     const receipt = deepFreeze({
       version: 1,
@@ -779,6 +1137,9 @@ export class RewardGrantService {
       category,
       grantScope,
       classification,
+      tradeEligibility,
+      originWorldDigest,
+      crossWorldExempt: isCrossWorldExempt,
       deliveryTarget: deliveryOutcome.deliveryTarget,
       ...(deliveryOutcome.grantedInstanceId
         ? { grantedInstanceId: deliveryOutcome.grantedInstanceId }
@@ -804,6 +1165,12 @@ export class RewardGrantService {
       idempotentReplay: false,
       receipt,
       deliveryTarget: deliveryOutcome.deliveryTarget,
+      tradeEligibility,
+      originWorldDigest,
+      ...(journalEntry ? { journalEntry } : {}),
+      ...(companionWitnessJournalEntries.length > 0
+        ? { companionWitnessJournalEntries: Object.freeze(companionWitnessJournalEntries) }
+        : {}),
       ...(deliveryOutcome.portableItem ? { portableItem: deliveryOutcome.portableItem } : {}),
       ...(deliveryOutcome.claimBoxEntry ? { claimBoxEntry: deliveryOutcome.claimBoxEntry } : {}),
       ...(deliveryOutcome.unlockRecord ? { unlockRecord: deliveryOutcome.unlockRecord } : {}),
@@ -814,8 +1181,8 @@ export class RewardGrantService {
    * Coordinates 4-player co-op completion of a rare encounter/quest (Section 2.9):
    * - Freezes eligible participant passports (`participantPassportIds`).
    * - For `world_unique` rewards: grants the single unique entity to `designatedWinnerPassportId`
-   *   (or first eligible participant) and grants `shared_witness` discovery records + optional
-   *   `witnessCommemorativeRewardId` to all 4 eligible participants.
+   *   (or first eligible participant) and writes pure experienced 《行旅手札》 witness entries
+   *   (`witnessRole: 'companion_witness'`) + optional `witnessCommemorativeRewardId` for all teammates.
    * - For `per_player` rewards: grants once per eligible participant passport.
    */
   grantMultiplayerOpportunity(partyRequest = {}) {
@@ -839,6 +1206,7 @@ export class RewardGrantService {
 
     const { grantScope } = resolveGrantAndClaimKeyScope(definition, partyRequest.grantScope);
     const passportsById = isPlainObject(partyRequest.passportsById) ? partyRequest.passportsById : {};
+    const activeWorldAvailability = this._resolveActiveWorldLootAvailability(worldId, partyRequest);
 
     if (grantScope === 'world_unique') {
       const winnerId =
@@ -851,6 +1219,7 @@ export class RewardGrantService {
         ...partyRequest,
         worldId,
         recipientPassportId: winnerId,
+        eligibleParticipantPassportIds: participants,
         targetPassport: passportsById[winnerId] || partyRequest.targetPassport,
         recipientDisplayName:
           partyRequest.displayNamesById?.[winnerId] ||
@@ -858,6 +1227,10 @@ export class RewardGrantService {
           partyRequest.recipientDisplayName,
         grantScope: 'world_unique',
       });
+
+      if (!primaryOutcome.ok) {
+        return primaryOutcome;
+      }
 
       const witnessRecords = [];
       for (const pid of participants) {
@@ -876,18 +1249,19 @@ export class RewardGrantService {
             witnessCommemorativeRewardId: partyRequest.witnessCommemorativeRewardId || null,
             recipientDisplayName: partyRequest.displayNamesById?.[pid] || passportsById[pid]?.identity?.name,
           },
-          primaryReceipt: primaryOutcome.ok ? primaryOutcome.receipt : null,
+          primaryReceipt: primaryOutcome.receipt,
+          activeWorldAvailability,
         });
         witnessRecords.push(witnessOutcome);
       }
 
       return deepFreeze({
-        ok: primaryOutcome.ok,
+        ok: true,
         grantScope: 'world_unique',
         winnerPassportId: winnerId,
         primaryOutcome,
         witnessRecords,
-        mintedUniqueEntityCount: primaryOutcome.ok && !primaryOutcome.idempotentReplay ? 1 : 0,
+        mintedUniqueEntityCount: !primaryOutcome.idempotentReplay ? 1 : 0,
       });
     }
 
@@ -922,7 +1296,7 @@ export class RewardGrantService {
   grantFromEncounter(params = {}) {
     return this.grant({
       ...params,
-      sourceChannel: 'encounter',
+      sourceChannel: params.sourceChannel || 'encounter',
       sourceLocationKey: params.sourceLocationKey || 'provenance.location.wilderness_encounter',
     });
   }
@@ -930,7 +1304,7 @@ export class RewardGrantService {
   grantFromCrafting(params = {}) {
     return this.grant({
       ...params,
-      sourceChannel: 'crafting',
+      sourceChannel: params.sourceChannel || 'crafting',
       creatorPassportId: params.creatorPassportId || params.recipientPassportId,
       creatorDisplayName: params.creatorDisplayName || params.recipientDisplayName,
       sourceLocationKey: params.sourceLocationKey || 'provenance.location.artisan_workshop',
@@ -940,7 +1314,7 @@ export class RewardGrantService {
   grantFromProfession(params = {}) {
     return this.grant({
       ...params,
-      sourceChannel: 'profession',
+      sourceChannel: params.sourceChannel || 'profession',
       sourceLocationKey: params.sourceLocationKey || 'provenance.location.guild_mentor',
     });
   }
@@ -948,8 +1322,17 @@ export class RewardGrantService {
   grantFromWorldEvent(params = {}) {
     return this.grant({
       ...params,
-      sourceChannel: 'world_event',
+      sourceChannel: params.sourceChannel || 'world_event',
       sourceLocationKey: params.sourceLocationKey || 'provenance.location.regional_event',
+    });
+  }
+
+  grantFromCrossWorldSettlement(params = {}) {
+    return this.grant({
+      ...params,
+      sourceChannel: 'cross_world_settlement',
+      allowCrossWorldGrant: true,
+      isCrossWorldSettlement: true,
     });
   }
 
@@ -957,15 +1340,6 @@ export class RewardGrantService {
    * Offspring / Recrafted Lineage & Custody Transfer (Sections 2.7F & 2.8)
    * ---------------------------------------------------------------------- */
 
-  /**
-   * Produces a second-generation bred companion, propagated seedling, or recrafted copy
-   * from a `life_masterwork` parent instance while strictly enforcing:
-   * - `lifeSpec.breedableOrCraftable === true` & non-empty `fulfilledConstraints`
-   * - New unique `inst_*` `instanceId`
-   * - `parentInstanceIds: [parentInstanceId]`
-   * - `isOffspring: true`, `inheritsWorldUnique: false`, `provenanceClass: 'lineage_descendant'`
-   *   (NEVER spoofing original `world_unique` first-discovery status!).
-   */
   deriveOffspringOrCraftedCopy(params = {}) {
     const parentStamp = params.parentProvenance || params.parentItem?.provenance;
     if (!isPlainObject(parentStamp) || !isValidIdentityId(parentStamp.instanceId, 'instance')) {
@@ -1056,6 +1430,8 @@ export class RewardGrantService {
 
     const offspringProvenance = normalizeContractProvenanceStamp(rawOffspringStamp);
     const classification = buildRewardClassification(definition, { isOffspring: true });
+    const tradeEligibility = classifyRewardTradeEligibility(definition);
+    const originWorldDigest = offspringProvenance.originSeedDigest;
 
     const offspringItem = deepFreeze({
       instanceId: offspringInstanceId,
@@ -1064,12 +1440,16 @@ export class RewardGrantService {
       binding: definition.binding === 'world_bound' ? 'tradable' : definition.binding,
       lifecycleState: 'OWNED',
       originTrustDomain: offspringProvenance.trustDomain,
+      tradeEligibility,
+      originWorldDigest,
       provenance: offspringProvenance,
       metadata: {
         isOffspring: true,
         inheritsWorldUnique: false,
         provenanceClass: classification.provenanceClass,
         parentInstanceIds: [...parentInstanceIds],
+        tradeEligibility,
+        originWorldDigest,
       },
     });
 
@@ -1077,6 +1457,8 @@ export class RewardGrantService {
       ok: true,
       offspringInstanceId,
       classification,
+      tradeEligibility,
+      originWorldDigest,
       provenance: offspringProvenance,
       portableItem: offspringItem,
       formattedSummary: formatProvenanceSummary(offspringProvenance, { definition }),
@@ -1147,12 +1529,21 @@ export class RewardGrantService {
     return false;
   }
 
-  _buildPortableItem({ definition, instanceId, provenance, trustDomain, mechanicAffixIds = [] }) {
+  _buildPortableItem({
+    definition,
+    instanceId,
+    provenance,
+    trustDomain,
+    tradeEligibility,
+    originWorldDigest,
+    mechanicAffixIds = [],
+  }) {
     const binding = REWARD_BINDING_POLICIES.includes(definition.binding)
       ? definition.binding
       : 'tradable';
     const lifecycleState =
       binding === 'bind_on_acquire' || binding === 'world_bound' ? 'BOUND' : 'OWNED';
+    const resolvedTradeEligibility = tradeEligibility || classifyRewardTradeEligibility(definition);
 
     const item = {
       instanceId,
@@ -1165,11 +1556,15 @@ export class RewardGrantService {
       binding,
       lifecycleState,
       originTrustDomain: trustDomain,
+      tradeEligibility: resolvedTradeEligibility,
+      originWorldDigest,
       metadata: {
         category: definition.category,
         subtype: definition.subtype,
         rarityTier: definition.rarityTier,
         familyId: definition.familyId,
+        tradeEligibility: resolvedTradeEligibility,
+        originWorldDigest,
         ...(definition.gameplayEffectId ? { gameplayEffectId: definition.gameplayEffectId } : {}),
       },
     };
@@ -1187,9 +1582,8 @@ export class RewardGrantService {
     request,
   }) {
     const isOffline = request.recipientOnline === false;
-    const invService = request.inventoryService !== undefined
-      ? request.inventoryService
-      : this._inventoryService;
+    const invService =
+      request.inventoryService !== undefined ? request.inventoryService : this._inventoryService;
     const targetActorId = isNonEmptyString(request.recipientActorId)
       ? request.recipientActorId.trim()
       : recipientPassportId;
@@ -1215,7 +1609,6 @@ export class RewardGrantService {
       };
     }
 
-    // Check optional maxPassportInventorySlots when working solely against passport slice
     const maxPassportSlots = Number.isInteger(request.maxPassportInventorySlots)
       ? request.maxPassportInventorySlots
       : null;
@@ -1298,6 +1691,8 @@ export class RewardGrantService {
     candidateInstanceId,
     provenance,
     trustDomain,
+    tradeEligibility,
+    originWorldDigest,
     request,
   }) {
     // 1 & 2. WEAPON and ARMOR_RELIC -> unique inst_* PortableItem + MechanicAffix budget check
@@ -1323,6 +1718,8 @@ export class RewardGrantService {
         instanceId: candidateInstanceId,
         provenance,
         trustDomain,
+        tradeEligibility,
+        originWorldDigest,
         mechanicAffixIds: requestedAffixes,
       });
       return this._deliverPortableItemOrFallbackToClaimBox({
@@ -1373,12 +1770,13 @@ export class RewardGrantService {
           skillId,
           actionCost: definition.skillSpec?.actionCost || 'action',
           professionId: definition.skillSpec?.professionId || null,
+          tradeEligibility,
+          originWorldDigest,
         }),
       };
     }
 
-    // 4. RARE_AFFIX -> attach directly to targetItemInstanceId (with 1 core + 2 support & exclusiveGroup check)
-    //    or mint a non-stacking signed affix inscription PortableItem (`inst_*`) into Inventory / ClaimBox
+    // 4. RARE_AFFIX -> attach directly to targetItemInstanceId or mint a non-stacking inscription PortableItem (`inst_*`)
     if (category === 'rare_affix') {
       const affixId = definition.affixSpec?.affixId;
       if (!this._affixRegistry.has(affixId)) {
@@ -1418,6 +1816,8 @@ export class RewardGrantService {
             affixId,
             attachedToInstanceId: attachRes.item.instanceId,
             boundedBudget: attachRes.boundedBudget,
+            tradeEligibility,
+            originWorldDigest,
           }),
         };
       }
@@ -1428,6 +1828,8 @@ export class RewardGrantService {
         instanceId: candidateInstanceId,
         provenance,
         trustDomain,
+        tradeEligibility,
+        originWorldDigest,
         mechanicAffixIds: [affixId],
       });
       return this._deliverPortableItemOrFallbackToClaimBox({
@@ -1460,6 +1862,8 @@ export class RewardGrantService {
           activeTitleId: passport.possessions.activeTitleId,
           socialTags: definition.titleSpec?.socialTags || [],
           combatStatBonusTotal: 0,
+          tradeEligibility,
+          originWorldDigest,
         }),
       };
     }
@@ -1496,6 +1900,8 @@ export class RewardGrantService {
           permanentFullBodyGlow: false,
           dualDyeChannels: Boolean(definition.appearanceSpec?.dualDyeChannels),
           softClothAttachment: Boolean(definition.appearanceSpec?.softClothAttachment),
+          tradeEligibility,
+          originWorldDigest,
         }),
       };
     }
@@ -1514,6 +1920,8 @@ export class RewardGrantService {
         breedableOrCraftable: Boolean(definition.lifeSpec?.breedableOrCraftable),
         offspringInheritsWorldUnique: false,
         provenanceInstanceId: provenance?.instanceId || null,
+        tradeEligibility,
+        originWorldDigest,
       });
 
       if (subtype === 'recipe' || lifeDomain === 'tavern_cooking') {
@@ -1528,6 +1936,8 @@ export class RewardGrantService {
             subtype,
             lifeDomain,
             recipeId: definition.rewardId,
+            tradeEligibility,
+            originWorldDigest,
           }),
         };
       }
@@ -1547,6 +1957,8 @@ export class RewardGrantService {
             subtype,
             lifeDomain,
             blueprintId: bpId,
+            tradeEligibility,
+            originWorldDigest,
           }),
         };
       }
@@ -1562,6 +1974,8 @@ export class RewardGrantService {
             speciesId: definition.assetRefs?.[0] || definition.rewardId,
             displayName: sanitizeDisplayString(definition.nameZh || definition.nameEn, definition.rewardId),
             kind: 'companion',
+            tradeEligibility,
+            originWorldDigest,
             ...(provenance ? { provenance } : {}),
           });
         }
@@ -1574,6 +1988,8 @@ export class RewardGrantService {
             subtype,
             lifeDomain,
             companionInstanceId: compId,
+            tradeEligibility,
+            originWorldDigest,
           }),
         };
       }
@@ -1584,6 +2000,8 @@ export class RewardGrantService {
           instanceId: candidateInstanceId,
           provenance,
           trustDomain,
+          tradeEligibility,
+          originWorldDigest,
         });
         const itemDelivery = this._deliverPortableItemOrFallbackToClaimBox({
           portableItem: lifeItem,
@@ -1603,6 +2021,8 @@ export class RewardGrantService {
             subtype,
             lifeDomain,
             instanceId: lifeItem.instanceId,
+            tradeEligibility,
+            originWorldDigest,
           }),
         };
       }
@@ -1619,6 +2039,8 @@ export class RewardGrantService {
           subtype,
           lifeDomain,
           knowledgeId: definition.rewardId,
+          tradeEligibility,
+          originWorldDigest,
         }),
       };
     }
@@ -1640,6 +2062,7 @@ export class RewardGrantService {
     definition,
     request,
     primaryReceipt,
+    activeWorldAvailability = null,
   }) {
     let passport = isPlainObject(targetPassport)
       ? ensurePassportRewardSlices(targetPassport, recipientPassportId)
@@ -1665,26 +2088,50 @@ export class RewardGrantService {
         idempotentReplay: true,
         isWitnessRecord: true,
         worldUniqueEntityMinted: false,
+        witnessRole: prev.witnessRole || 'companion_witness',
         receipt: deepFreeze({ ...deepCloneJson(prev), idempotentReplay: true }),
       });
     }
 
     const grantedAtUtc = this._clockUtcFn();
+    const originWorldDigest = resolveSafeOriginWorldDigest({
+      request,
+      activeWorldAvailability,
+      provenance: primaryReceipt?.provenance || null,
+      fallbackSeed: this._defaultWorldSeed,
+    });
+    const originWorldName = sanitizeDisplayString(
+      request?.worldName || request?.provenanceContext?.originWorldName || this._defaultWorldName,
+      '晨星四国大陆'
+    );
+    const isWinnerSelf = primaryReceipt?.recipientPassportId === recipientPassportId;
+    const witnessRole = isWinnerSelf ? 'primary_recipient' : 'companion_witness';
+    const tradeEligibility = classifyRewardTradeEligibility(definition);
+
     this._recordDiscoveryCodexEntry({
       passportId: recipientPassportId,
       definition,
-      worldSeed: request?.worldSeed || this._defaultWorldSeed,
+      originWorldDigest,
       grantedAtUtc,
     });
 
-    // Optional personal commemorative title/unlock if configured, otherwise witness ClaimBox/codex notice
+    const journalEntry = this._recordPersonalTravelJournalEntry({
+      passportId: recipientPassportId,
+      definition,
+      worldId,
+      worldName: originWorldName,
+      originWorldDigest,
+      sourceLocationName: request?.sourceLocationName || null,
+      sourceQuestName: request?.sourceQuestName || null,
+      grantedAtUtc,
+      witnessRole,
+      provenance: isWinnerSelf ? primaryReceipt?.provenance || null : null,
+    });
+
+    // Optional personal commemorative title/unlock if configured
     let commemorativeOutcome = null;
     const commId = request?.witnessCommemorativeRewardId;
-    if (
-      isNonEmptyString(commId) &&
-      this._catalog.has(commId.trim()) &&
-      primaryReceipt?.recipientPassportId !== recipientPassportId
-    ) {
+    if (isNonEmptyString(commId) && this._catalog.has(commId.trim()) && !isWinnerSelf) {
       const commDef = this._catalog.get(commId.trim());
       if (commDef.uniqueScope !== 'world') {
         commemorativeOutcome = this.grant({
@@ -1696,6 +2143,7 @@ export class RewardGrantService {
           targetPassport: passport,
           rewardDefinitionId: commDef.rewardId,
           grantScope: 'shared_witness',
+          allowCrossWorldGrant: true,
           recipientDisplayName: request?.recipientDisplayName,
         });
       }
@@ -1714,6 +2162,9 @@ export class RewardGrantService {
       rewardDefinitionId: definition.rewardId,
       category: normalizeRewardCategory(definition.category),
       grantScope: 'shared_witness',
+      witnessRole,
+      tradeEligibility,
+      originWorldDigest,
       classification: buildRewardClassification(definition),
       deliveryTarget: commemorativeOutcome?.deliveryTarget || 'life_knowledge_unlock',
       worldRevision: this._worldRevision,
@@ -1728,13 +2179,15 @@ export class RewardGrantService {
       idempotentReplay: false,
       isWitnessRecord: true,
       worldUniqueEntityMinted: false,
+      witnessRole,
       primaryWinnerPassportId: primaryReceipt?.recipientPassportId || null,
       receipt: witnessReceipt,
+      ...(journalEntry ? { journalEntry } : {}),
       ...(commemorativeOutcome ? { commemorativeOutcome } : {}),
     });
   }
 
-  _recordDiscoveryCodexEntry({ passportId, definition, worldSeed, grantedAtUtc }) {
+  _recordDiscoveryCodexEntry({ passportId, definition, originWorldDigest, worldSeed, grantedAtUtc }) {
     let codex = this._discoveryCodexByPassport.get(passportId);
     if (!codex) {
       codex = {
@@ -1770,7 +2223,9 @@ export class RewardGrantService {
     ) {
       codex.discoveredRecipeIds.push(definition.rewardId);
     }
-    const seedDigest = computeShortDigest(String(worldSeed || this._defaultWorldSeed), 4);
+    const seedDigest =
+      normalizeFourCharHexDigest(originWorldDigest) ||
+      computeShortDigest(String(worldSeed || this._defaultWorldSeed), 4);
     if (!codex.visitedWorldSeedDigests.includes(seedDigest)) {
       codex.visitedWorldSeedDigests.push(seedDigest);
     }
@@ -1778,6 +2233,97 @@ export class RewardGrantService {
       codex.totalDiscoveries += 1;
     }
     codex.updatedAtUtc = grantedAtUtc;
+  }
+
+  /**
+   * Records a strictly experienced Personal Travel Journal entry (`DiscoveryJournalRules`).
+   * Rejects any checklist denominators, unlit flags, or raw `worldSeed` exposure.
+   */
+  _recordPersonalTravelJournalEntry({
+    passportId,
+    definition,
+    worldId,
+    worldName,
+    originWorldDigest,
+    sourceLocationName = null,
+    sourceQuestName = null,
+    grantedAtUtc,
+    witnessRole = 'primary_recipient',
+    provenance = null,
+  }) {
+    if (!isValidIdentityId(passportId, 'passport') || !isPlainObject(definition)) {
+      return null;
+    }
+
+    const category = resolveRewardJournalCategory(definition);
+    const cleanTitle = sanitizeDisplayString(definition.nameZh || definition.nameEn, definition.rewardId);
+    const cleanDesc = sanitizeDisplayString(definition.descriptionZh || definition.descriptionEn, '');
+    const cleanWorld = sanitizeDisplayString(worldName || this._defaultWorldName, '晨星四国大陆');
+    const cleanQuest = isNonEmptyString(sourceQuestName) ? sanitizeDisplayString(sourceQuestName) : null;
+    const cleanLoc = isNonEmptyString(sourceLocationName) ? sanitizeDisplayString(sourceLocationName) : null;
+
+    const noteZh =
+      witnessRole === 'companion_witness'
+        ? cleanQuest
+          ? `同行亲历「${cleanQuest}」，共同见证奇物现世：${cleanDesc}`
+          : `与同伴并肩亲历奇遇，共同见证奇物现世：${cleanDesc}`
+        : cleanDesc;
+
+    const rawOriginLabel = cleanLoc
+      ? `亲历于${cleanWorld} - ${cleanLoc}`
+      : `初见于${cleanWorld} (${originWorldDigest})`;
+    const safeOriginLabel = rawOriginLabel.replace(/图鉴/g, '手札');
+
+    const candidate = stripChecklistFieldsDeep({
+      entryId: `jrn_rew_${definition.rewardId}`,
+      discoveryId: `jrn_rew_${definition.rewardId}`,
+      rewardDefinitionId: definition.rewardId,
+      category,
+      titleZh: cleanTitle,
+      noteZh,
+      originLabelZh: safeOriginLabel,
+      worldLabelZh: cleanWorld,
+      firstOriginWorldId: worldId,
+      originWorldDigest,
+      firstWitnessedAt: grantedAtUtc,
+      witnessPassportId: passportId,
+      witnessRole,
+      tradeEligibility: classifyRewardTradeEligibility(definition),
+      rarityTier: definition.rarityTier,
+      ...(provenance ? { provenanceStamp: provenance } : {}),
+    });
+
+    if (!isExperiencedJournalEntry(candidate)) {
+      return null;
+    }
+    const leakCheck = assertNoChecklistLeak(candidate);
+    if (!leakCheck.ok) {
+      throw new Error(`Reward journal entry checklist leak: ${leakCheck.violations.join('; ')}`);
+    }
+
+    const list = this._journalEntriesByPassport.get(passportId) || [];
+    const existingIdx = list.findIndex((e) => e.entryId === candidate.entryId);
+    if (existingIdx >= 0) {
+      const prev = list[existingIdx];
+      const upgradedRole =
+        prev.witnessRole === 'primary_recipient' || witnessRole === 'primary_recipient'
+          ? 'primary_recipient'
+          : 'companion_witness';
+      const merged = Object.freeze({
+        ...prev,
+        witnessRole: upgradedRole,
+        noteZh: upgradedRole === 'primary_recipient' && witnessRole === 'primary_recipient' ? candidate.noteZh : prev.noteZh,
+        ...(provenance && !prev.provenanceStamp ? { provenanceStamp: provenance } : {}),
+      });
+      list[existingIdx] = merged;
+      this._journalEntriesByPassport.set(passportId, list);
+      return merged;
+    }
+
+    const frozenEntry = Object.freeze(candidate);
+    list.push(frozenEntry);
+    this._journalEntriesByPassport.set(passportId, list);
+    return frozenEntry;
   }
 
   _emitGrantEvent(receipt, deliveryOutcome) {
@@ -1806,6 +2352,8 @@ export class RewardGrantService {
           rewardDefinitionId: receipt.rewardDefinitionId,
           category: receipt.category,
           grantScope: receipt.grantScope,
+          tradeEligibility: receipt.tradeEligibility,
+          originWorldDigest: receipt.originWorldDigest,
           deliveryTarget: deliveryOutcome.deliveryTarget,
           grantedInstanceId: deliveryOutcome.grantedInstanceId || null,
         },
@@ -1840,7 +2388,11 @@ export class RewardGrantService {
     }
     const codexByPassport = {};
     for (const [pId, c] of this._discoveryCodexByPassport.entries()) {
-      codexByPassport[pId] = deepCloneJson(c);
+      codexByPassport[pId] = stripChecklistFieldsDeep(deepCloneJson(c));
+    }
+    const journalByPassport = {};
+    for (const [pId, entries] of this._journalEntriesByPassport.entries()) {
+      journalByPassport[pId] = stripChecklistFieldsDeep(deepCloneJson(entries));
     }
     return {
       schemaVersion: 1,
@@ -1850,6 +2402,7 @@ export class RewardGrantService {
       claimedWorldUniquesByWorld: worldUniques,
       lifeKnowledgeLedger: lifeUnlocks,
       discoveryCodexByPassport: codexByPassport,
+      journalEntriesByPassport: journalByPassport,
       claimBox: this._claimBox.serialize(),
     };
   }
@@ -1863,6 +2416,7 @@ export class RewardGrantService {
     this._claimedWorldUniquesByWorld.clear();
     this._lifeKnowledgeLedger.clear();
     this._discoveryCodexByPassport.clear();
+    this._journalEntriesByPassport.clear();
 
     this._worldRevision =
       Number.isInteger(snapshot.worldRevision) && snapshot.worldRevision >= 0
@@ -1903,7 +2457,18 @@ export class RewardGrantService {
     if (isPlainObject(snapshot.discoveryCodexByPassport)) {
       for (const [pId, c] of Object.entries(snapshot.discoveryCodexByPassport)) {
         if (isPlainObject(c)) {
-          this._discoveryCodexByPassport.set(pId, deepCloneJson(c));
+          this._discoveryCodexByPassport.set(pId, stripChecklistFieldsDeep(deepCloneJson(c)));
+        }
+      }
+    }
+
+    if (isPlainObject(snapshot.journalEntriesByPassport)) {
+      for (const [pId, list] of Object.entries(snapshot.journalEntriesByPassport)) {
+        if (Array.isArray(list)) {
+          const clean = stripChecklistFieldsDeep(list)
+            .filter(isExperiencedJournalEntry)
+            .map((e) => Object.freeze(e));
+          this._journalEntriesByPassport.set(pId, clean);
         }
       }
     }

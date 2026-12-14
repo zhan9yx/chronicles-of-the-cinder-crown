@@ -9,9 +9,21 @@
  *   RegionCheckpoint + trailing delta reconnect catch-up).
  * - P0-5: Decoupled identity validation, WorldJoinHandshake (carry modes, economy trust circle isolation,
  *   gameplay manifest checks, cosmetic visual fallback), and idempotent sequenced TravelReceipts.
+ * - W8-B7-03: Dual-Realm Visibility & Access Enforcement via RealmVisibilityPolicy — Shared L0 Public Hubs
+ *   (`shared_hub_public` stranger presence) vs Private L1/L2 Outer Worlds (`private_outer_world` owner/party/grant
+ *   filtering on handshake, region delta subscriptions, peer entity snapshots, and immediate revocation eviction
+ *   back to `hub_grand_freeport` with idempotent TravelReceipt).
  */
 
 import { CONTRACT_VERSION, validateCommandResult } from '../contracts/validators.js';
+import {
+  OUTER_WORLD_ACCESS_GRANTS,
+  REALM_SCOPES,
+  canPeerEnterOuterWorld,
+  evaluatePeerVisibility,
+  issueOuterWorldAccessGrant,
+  revokeOuterWorldAccessGrant,
+} from '../core/RealmVisibilityPolicy.js';
 import { WorldClock } from '../time/index.js';
 import { EconomyLedger, TransactionCoordinator } from '../domain/economy/index.js';
 import { InventoryService } from '../domain/inventory/index.js';
@@ -33,12 +45,12 @@ import {
 import { yawToQuat } from './ClientReplicator3D.js';
 import {
   RegionSubscriptionManager,
-  formatRegionKey,
   normalizeRegionKey,
   resolveRegionKeyFromPosition,
 } from './RegionSubscriptionManager.js';
 import {
   DEFAULT_PASSPORT_ADMISSION_POLICY,
+  PRIVATE_OUTER_WORLD_INVITE_REQUIRED_CODE,
   TravelReceiptLedger,
   applyTravelReceiptToPassportIdempotent,
   buildPassportJoinManifest,
@@ -46,6 +58,7 @@ import {
   createDefaultWorldDescriptor,
   evaluateWorldJoinHandshake,
   normalizePassportAdmissionPolicy,
+  resolveNetworkZonePolicy,
   validateJoinIdentityDecoupling,
 } from './WorldJoinHandshake.js';
 
@@ -90,15 +103,18 @@ export class HostAuthoritativeSession {
       : `actor_${this._localPeerId}`;
     this._displayName = isNonEmptyString(options.displayName)
       ? options.displayName.trim()
-      : this._localPeerId;
+      : isNonEmptyString(options.passport?.identity?.name)
+        ? options.passport.identity.name.trim()
+        : this._localPeerId;
     this._hostPeerId = isNonEmptyString(options.hostPeerId) ? options.hostPeerId.trim() : null;
     this._replicator3D = options.replicator3D || null;
+    this._sharedHubPresenceChannel = null;
 
     this._sessionTag = isNonEmptyString(options.sessionId)
       ? options.sessionId.trim()
       : `mp_session_${this._localPeerId}`;
 
-    // WorldDescriptor, AdmissionPolicy, Decoupled Passport & Protocol Capabilities (Wave 8 W8-B6-05)
+    // WorldDescriptor, AdmissionPolicy, Decoupled Passport & Protocol Capabilities (Wave 8 W8-B6-05 / W8-B7-03)
     const ws = isServiceObject(options.worldSession)
       ? options.worldSession
       : isServiceObject(options.services)
@@ -137,6 +153,38 @@ export class HostAuthoritativeSession {
         : null;
     this._attachedCharacterPassport = isPlainObject(options.passport) ? options.passport : null;
     this._autoApplyTravelReceipts = options.autoApplyTravelReceipts !== false;
+
+    // Dual-Realm Visibility & Private Outer World Authorization State (W8-B7-03)
+    this._ownerPassportId = isNonEmptyString(options.ownerPassportId)
+      ? options.ownerPassportId.trim()
+      : isNonEmptyString(this._worldDescriptor.ownerPassportId)
+        ? this._worldDescriptor.ownerPassportId.trim()
+        : null;
+    this._dualRealmEnforced = Boolean(
+      options.enforceDualRealm === true ||
+        options.dualRealmMode === true ||
+        this._ownerPassportId ||
+        isNonEmptyString(options.hubId) ||
+        isNonEmptyString(options.settlementId) ||
+        isNonEmptyString(options.topologyLayer) ||
+        Array.isArray(options.accessGrants) ||
+        Array.isArray(options.partyMemberPassportIds)
+    );
+    /** @type {ReadonlyArray<object>} */
+    this._accessGrants = Object.freeze(
+      Array.isArray(options.accessGrants) ? [...options.accessGrants] : []
+    );
+    /** @type {Set<string>} */
+    this._partyMemberPassportIds = new Set(
+      Array.isArray(options.partyMemberPassportIds) ? options.partyMemberPassportIds : []
+    );
+    this._partyLeaderPassportId = isNonEmptyString(options.partyLeaderPassportId)
+      ? options.partyLeaderPassportId.trim()
+      : this._ownerPassportId;
+    /** @type {Map<string, Readonly<object>>} peerId -> resolvedZonePolicy */
+    this._zonePolicyByPeerId = new Map();
+    this._lastEvictionNotice = null;
+    this._evictionListeners = new Set();
 
     // P0-2: Direct injection of external host WorldSession domain services with ownership tracking
     const extClock = options.worldClock || options.clock || ws?.worldClock || ws?.clock || null;
@@ -243,6 +291,11 @@ export class HostAuthoritativeSession {
       maxRetainedBytesPerRegion: Number(options.maxRetainedBytesPerRegion ?? 131072),
       checkpointIntervalRevisions: Number(options.checkpointIntervalRevisions ?? 16),
       externalRegionDeltaStore: this.regionDeltaStore,
+      enforceOuterWorldAccess: this._dualRealmEnforced,
+      ownerPassportId: this._ownerPassportId,
+      accessGrants: this._accessGrants,
+      partyMemberPassportIds: Array.from(this._partyMemberPassportIds),
+      partyLeaderPassportId: this._partyLeaderPassportId,
     });
 
     this.travelReceiptLedger = new TravelReceiptLedger({
@@ -328,6 +381,10 @@ export class HostAuthoritativeSession {
     this._travelReceiptListeners = new Set();
     this._disposed = false;
 
+    if (options.hubPresenceChannel) {
+      this.attachSharedHubPresenceChannel(options.hubPresenceChannel);
+    }
+
     this._unsubTransportMsg = this.transport.onMessage((pkt) => this._handleTransportPacket(pkt));
     this._unsubTransportReconnect = this.transport.onTransportReconnected(() => {
       this._initiateAutomaticReconnectRecovery();
@@ -356,6 +413,14 @@ export class HostAuthoritativeSession {
 
   get profileId() {
     return this._profileId;
+  }
+
+  get ownerPassportId() {
+    return this._ownerPassportId;
+  }
+
+  get dualRealmEnforced() {
+    return this._dualRealmEnforced;
   }
 
   get worldDescriptor() {
@@ -402,6 +467,26 @@ export class HostAuthoritativeSession {
     return this._lastReconnectCatchupEnvelope;
   }
 
+  get lastEvictionNotice() {
+    return this._lastEvictionNotice;
+  }
+
+  get activeZonePolicy() {
+    return this._zonePolicyByPeerId.get(this._localPeerId) || null;
+  }
+
+  getAccessGrants() {
+    return this._accessGrants;
+  }
+
+  getPartyMemberPassportIds() {
+    return Object.freeze(Array.from(this._partyMemberPassportIds));
+  }
+
+  getPeerZonePolicy(peerId = this._localPeerId) {
+    return this._zonePolicyByPeerId.get(peerId) || null;
+  }
+
   getServiceOwnership() {
     return Object.freeze({ ...this._serviceOwnership });
   }
@@ -422,10 +507,772 @@ export class HostAuthoritativeSession {
     };
   }
 
+  onOuterWorldEviction(listener) {
+    if (typeof listener !== 'function') return () => {};
+    this._evictionListeners.add(listener);
+    return () => {
+      this._evictionListeners.delete(listener);
+    };
+  }
+
   attachReplicator3D(replicator) {
     this._replicator3D = replicator || null;
     if (this._replicator3D && typeof this._replicator3D.setLocalIdentity === 'function') {
       this._replicator3D.setLocalIdentity(this._localPeerId, this._localActorId);
+    }
+  }
+
+  /**
+   * Attaches a SharedHubPresenceChannel so L0 hub party invites, friend/estate passes,
+   * and revocations synchronize directly with HostAuthoritativeSession's outer-world gates.
+   */
+  attachSharedHubPresenceChannel(channel) {
+    this._sharedHubPresenceChannel = channel || null;
+    if (this._sharedHubPresenceChannel && typeof this._sharedHubPresenceChannel.bindHostSession === 'function') {
+      this._sharedHubPresenceChannel.bindHostSession(this);
+      const existingChannelGrants = this._sharedHubPresenceChannel.getAccessGrants?.() || [];
+      if (existingChannelGrants.length > 0) {
+        this._syncAuthorizationFromHubChannel({
+          accessGrants: existingChannelGrants,
+          partyMemberPassportIds: this._sharedHubPresenceChannel.getPartyMemberPassportIds?.() || [],
+          partyLeaderPassportId: this._sharedHubPresenceChannel.getPartyLeaderPassportId?.() || null,
+        });
+      }
+    }
+  }
+
+  /* ==========================================================================
+   * Dual-Realm Visibility, Access Grants, Zone Transitions & Immediate Eviction
+   * ======================================================================== */
+
+  _pushRealmContextToRegionManager() {
+    this.regionSubscriptionManager.setRealmAuthorizationContext({
+      enforceOuterWorldAccess: this._dualRealmEnforced,
+      ownerPassportId: this._ownerPassportId,
+      worldId: this._worldDescriptor.worldId,
+      accessGrants: this._accessGrants,
+      partyMemberPassportIds: this._partyMemberPassportIds,
+      partyLeaderPassportId: this._partyLeaderPassportId,
+    });
+  }
+
+  _syncAuthorizationFromHubChannel(syncSpec = {}) {
+    let mutated = false;
+    if (Array.isArray(syncSpec.accessGrants)) {
+      const mergedById = new Map();
+      for (const g of this._accessGrants) {
+        if (g && g.grantId) mergedById.set(g.grantId, g);
+      }
+      for (const g of syncSpec.accessGrants) {
+        if (g && g.grantId) {
+          const prev = mergedById.get(g.grantId);
+          if (prev && prev.revoked && !g.revoked) {
+            continue;
+          }
+          mergedById.set(g.grantId, Object.freeze({ ...g }));
+          mutated = true;
+        }
+      }
+      this._accessGrants = Object.freeze(Array.from(mergedById.values()));
+    }
+
+    if (syncSpec.partyMemberPassportIds) {
+      const incomingIds = Array.from(syncSpec.partyMemberPassportIds);
+      if (incomingIds.length > 1 || this._partyMemberPassportIds.size > 0) {
+        this._partyMemberPassportIds = new Set(incomingIds);
+        mutated = true;
+      }
+    }
+    if (isNonEmptyString(syncSpec.partyLeaderPassportId)) {
+      this._partyLeaderPassportId = syncSpec.partyLeaderPassportId.trim();
+    }
+
+    if (mutated && (this._accessGrants.length > 0 || this._partyMemberPassportIds.size > 1)) {
+      this._dualRealmEnforced = true;
+      if (!this._ownerPassportId && this._role === 'host' && this._passportId) {
+        this._ownerPassportId = this._passportId;
+      }
+    }
+    this._pushRealmContextToRegionManager();
+  }
+
+  /**
+   * Issues an outer-world access grant (`party_invite`, `friend_pass`, or `estate_guest_pass`)
+   * directly on the Host session and synchronizes it with RegionSubscriptionManager & L0 hub channel.
+   */
+  issueOuterWorldAccess(params = {}) {
+    this._dualRealmEnforced = true;
+    const ownerPassportId = isNonEmptyString(params.ownerPassportId)
+      ? params.ownerPassportId.trim()
+      : this._ownerPassportId || this._passportId;
+    if (!this._ownerPassportId && ownerPassportId) {
+      this._ownerPassportId = ownerPassportId;
+    }
+
+    const grant = issueOuterWorldAccessGrant({
+      worldId: isNonEmptyString(params.worldId) ? params.worldId.trim() : this._worldDescriptor.worldId,
+      ownerPassportId,
+      guestPassportId: params.guestPassportId,
+      grantKind: params.grantKind || OUTER_WORLD_ACCESS_GRANTS.FRIEND_PASS,
+      issuedAtMs: params.issuedAtMs,
+      expiresAtMs: params.expiresAtMs ?? null,
+      grantId: params.grantId,
+    });
+
+    const nextList = this._accessGrants.filter((g) => g.grantId !== grant.grantId);
+    nextList.push(grant);
+    this._accessGrants = Object.freeze(nextList);
+
+    if (params.addToActiveParty === true) {
+      this._partyMemberPassportIds.add(ownerPassportId);
+      this._partyMemberPassportIds.add(grant.guestPassportId);
+      if (!this._partyLeaderPassportId) {
+        this._partyLeaderPassportId = ownerPassportId;
+      }
+    }
+
+    this._pushRealmContextToRegionManager();
+    this._sharedHubPresenceChannel?._upsertGrantInternal?.(grant);
+    return grant;
+  }
+
+  /**
+   * Registers active party member passport IDs authorized to accompany the world owner.
+   */
+  setPartyRoster(partyMemberPassportIds = [], partyLeaderPassportId = null) {
+    this._dualRealmEnforced = true;
+    if (!this._ownerPassportId && this._passportId) {
+      this._ownerPassportId = this._passportId;
+    }
+    this._partyMemberPassportIds = new Set(
+      Array.from(partyMemberPassportIds).filter((id) => isNonEmptyString(id)).map((id) => id.trim())
+    );
+    if (isNonEmptyString(partyLeaderPassportId)) {
+      this._partyLeaderPassportId = partyLeaderPassportId.trim();
+    } else if (!this._partyLeaderPassportId && this._ownerPassportId) {
+      this._partyLeaderPassportId = this._ownerPassportId;
+    }
+    this._pushRealmContextToRegionManager();
+    return this.getPartyMemberPassportIds();
+  }
+
+  /**
+   * Evaluates whether `viewerPeerId` is allowed to see `targetPeerId` using `evaluatePeerVisibility`.
+   */
+  _isPeerVisibleToViewer(viewerPeerId, targetPeerId) {
+    if (viewerPeerId === targetPeerId) return true;
+    if (!this._dualRealmEnforced) return true;
+
+    const viewerPeer = this._peersById.get(viewerPeerId);
+    const targetPeer = this._peersById.get(targetPeerId);
+    const viewerPassportId =
+      viewerPeerId === this._localPeerId
+        ? this._passportId || viewerPeer?.passportId
+        : viewerPeer?.passportId;
+    const targetPassportId =
+      targetPeerId === this._localPeerId
+        ? this._passportId || targetPeer?.passportId
+        : targetPeer?.passportId;
+
+    const viewerZonePolicy = this._zonePolicyByPeerId.get(viewerPeerId) || null;
+    const targetZonePolicy = this._zonePolicyByPeerId.get(targetPeerId) || null;
+    if (!viewerZonePolicy || !targetZonePolicy) {
+      return false;
+    }
+
+    const vis = evaluatePeerVisibility({
+      viewerPassportId,
+      targetPassportId,
+      viewerZonePolicy,
+      targetZonePolicy,
+      worldId: this._worldDescriptor.worldId,
+      ownerPassportId: this._ownerPassportId,
+      accessGrants: this._accessGrants,
+      partyMemberPassportIds: this._partyMemberPassportIds,
+      partyLeaderPassportId: this._partyLeaderPassportId,
+    });
+
+    return vis.visible;
+  }
+
+  /**
+   * Transitions the local player (on Host or Client) across a realm/zone gate (e.g. L0 `hub_grand_freeport`
+   * into L1/L2 `private_outer_world` or back).
+   */
+  async transitionZone(zoneSpec = {}) {
+    if (!this._roomId || this._role === 'offline') {
+      const offlinePolicy = resolveNetworkZonePolicy({
+        ...zoneSpec,
+        worldId: this._worldDescriptor.worldId,
+      });
+      this._zonePolicyByPeerId.set(this._localPeerId, offlinePolicy);
+      this._sharedHubPresenceChannel?.enterZone?.(zoneSpec);
+      return {
+        ok: true,
+        zonePolicy: offlinePolicy,
+      };
+    }
+
+    if (this._role === 'host') {
+      const outcome = this.transitionPeerZone(this._localPeerId, zoneSpec);
+      return outcome;
+    }
+
+    const cmdRes = await this.submitCommand('world/transition_zone', zoneSpec);
+    if (cmdRes.ok && isPlainObject(cmdRes.data?.zonePolicy)) {
+      this._zonePolicyByPeerId.set(this._localPeerId, Object.freeze({ ...cmdRes.data.zonePolicy }));
+      if (isPlainObject(cmdRes.data?.regionKey)) {
+        this.regionSubscriptionManager.setPeerRealmState(this._localPeerId, {
+          passportId: this._passportId,
+          zonePolicy: cmdRes.data.zonePolicy,
+        });
+        this.regionSubscriptionManager.setPeerActiveRegion(this._localPeerId, cmdRes.data.regionKey, {
+          passportId: this._passportId,
+          zonePolicy: cmdRes.data.zonePolicy,
+        });
+      }
+      this._sharedHubPresenceChannel?.enterZone?.({
+        hubId: zoneSpec.hubId ?? null,
+        settlementId: zoneSpec.settlementId ?? null,
+        topologyLayer: cmdRes.data.zonePolicy.topologyLayer,
+        worldPos: zoneSpec.position || zoneSpec.worldPos || null,
+      });
+    }
+    return cmdRes;
+  }
+
+  /**
+   * Authoritatively transitions a peer across an L0 <-> L1/L2 realm boundary on the Host,
+   * strictly enforcing `canPeerEnterOuterWorld` before admitting any peer into `private_outer_world`.
+   */
+  transitionPeerZone(peerId, zoneSpec = {}, options = {}) {
+    if (this._role !== 'host') {
+      throw new Error('transitionPeerZone can only be adjudicated on Host');
+    }
+    const cleanPeerId = String(peerId || this._localPeerId).trim();
+    const peer = this._peersById.get(cleanPeerId);
+    const snap = this._actorSnapshotsByPeerId.get(cleanPeerId);
+    if (!peer || !snap) {
+      return {
+        ok: false,
+        code: 'UNAUTHORIZED_ACTOR',
+        message: `Unknown peer "${cleanPeerId}"`,
+      };
+    }
+
+    this._dualRealmEnforced = true;
+    if (!this._ownerPassportId && this._passportId) {
+      this._ownerPassportId = this._passportId;
+    }
+    this._pushRealmContextToRegionManager();
+
+    const candidatePassportId =
+      cleanPeerId === this._localPeerId
+        ? this._passportId || peer.passportId
+        : peer.passportId;
+
+    const targetPos = isPlainObject(zoneSpec.position)
+      ? {
+          x: roundDeterministic(zoneSpec.position.x ?? snap.position.x, 4),
+          y: roundDeterministic(zoneSpec.position.y ?? snap.position.y, 4),
+          z: roundDeterministic(zoneSpec.position.z ?? snap.position.z, 4),
+        }
+      : isPlainObject(zoneSpec.worldPos)
+        ? {
+            x: roundDeterministic(zoneSpec.worldPos.x ?? snap.position.x, 4),
+            y: roundDeterministic(zoneSpec.worldPos.y ?? snap.position.y, 4),
+            z: roundDeterministic(zoneSpec.worldPos.z ?? snap.position.z, 4),
+          }
+        : { ...snap.position };
+
+    const targetZonePolicy = resolveNetworkZonePolicy({
+      hubId: zoneSpec.hubId ?? null,
+      settlementId: zoneSpec.settlementId ?? null,
+      regionId: zoneSpec.regionId ?? null,
+      topologyLayer: zoneSpec.topologyLayer ?? null,
+      worldPos: targetPos,
+      networkOnline: true,
+      worldId: this._worldDescriptor.worldId,
+    });
+
+    if (targetZonePolicy.realmScope === REALM_SCOPES.PRIVATE_OUTER_WORLD) {
+      const access = canPeerEnterOuterWorld({
+        worldId: this._worldDescriptor.worldId,
+        ownerPassportId: this._ownerPassportId,
+        candidatePassportId,
+        accessGrants: this._accessGrants,
+        partyMemberPassportIds: this._partyMemberPassportIds,
+        partyLeaderPassportId: this._partyLeaderPassportId,
+        nowMs: zoneSpec.nowMs,
+      });
+
+      if (!access.allowed) {
+        return {
+          ok: false,
+          code: PRIVATE_OUTER_WORLD_INVITE_REQUIRED_CODE,
+          reason: access.reason,
+          realmScope: REALM_SCOPES.PRIVATE_OUTER_WORLD,
+          message: `Peer "${cleanPeerId}" (${String(candidatePassportId)}) cannot enter private outer world "${this._worldDescriptor.worldId}" (${access.reason})`,
+        };
+      }
+    }
+
+    const nextDomainId = Number.isInteger(zoneSpec.domainId) ? zoneSpec.domainId : snap.domainId;
+    const nextFloorId = Number.isInteger(zoneSpec.floorId) ? zoneSpec.floorId : snap.floorId;
+    const effectiveRegionId =
+      isNonEmptyString(zoneSpec.regionId)
+        ? zoneSpec.regionId.trim()
+        : targetZonePolicy.realmScope === REALM_SCOPES.SHARED_HUB_PUBLIC &&
+            isNonEmptyString(targetZonePolicy.canonicalHubId)
+          ? targetZonePolicy.canonicalHubId
+          : undefined;
+
+    const nextRegionKey = resolveRegionKeyFromPosition({
+      worldId: this._worldDescriptor.worldId,
+      domainId: nextDomainId,
+      floorId: nextFloorId,
+      regionId: effectiveRegionId,
+      position: targetPos,
+      regionSpanMeters: this.regionSubscriptionManager.regionSpanMeters,
+    });
+
+    this.regionSubscriptionManager.setRegionRealmMetadata(nextRegionKey, {
+      hubId: zoneSpec.hubId ?? targetZonePolicy.canonicalHubId ?? null,
+      settlementId: zoneSpec.settlementId ?? null,
+      topologyLayer: targetZonePolicy.topologyLayer,
+    });
+
+    snap.position = targetPos;
+    snap.domainId = nextDomainId;
+    snap.floorId = nextFloorId;
+    snap.realmScope = targetZonePolicy.realmScope;
+    snap.publicShardKey = targetZonePolicy.publicShardKey || null;
+
+    this._zonePolicyByPeerId.set(cleanPeerId, targetZonePolicy);
+    this.regionSubscriptionManager.setPeerRealmState(cleanPeerId, {
+      passportId: candidatePassportId,
+      zonePolicy: targetZonePolicy,
+    });
+
+    if (targetZonePolicy.realmScope === REALM_SCOPES.SHARED_HUB_PUBLIC) {
+      this.regionSubscriptionManager.stripPrivateOuterWorldSubscriptionsForPeer(
+        cleanPeerId,
+        nextRegionKey,
+        {
+          passportId: candidatePassportId,
+          hubId: targetZonePolicy.canonicalHubId,
+          topologyLayer: 'L0_fixed_core',
+        }
+      );
+    } else {
+      this.regionSubscriptionManager.setPeerActiveRegion(cleanPeerId, nextRegionKey, {
+        passportId: candidatePassportId,
+        hubId: zoneSpec.hubId ?? null,
+        settlementId: zoneSpec.settlementId ?? null,
+        topologyLayer: targetZonePolicy.topologyLayer,
+        zonePolicy: targetZonePolicy,
+      });
+    }
+
+    if (cleanPeerId === this._localPeerId) {
+      this._sharedHubPresenceChannel?.enterZone?.({
+        hubId: targetZonePolicy.canonicalHubId,
+        settlementId: zoneSpec.settlementId ?? null,
+        topologyLayer: targetZonePolicy.topologyLayer,
+        worldPos: targetPos,
+      });
+    }
+
+    if (options.skipBroadcast !== true) {
+      this._serverRevision += 1;
+      const ev = this._nextDomainEvent('world/realm_transitioned', 'spatial', snap.actorId, null, {
+        peerId: cleanPeerId,
+        passportId: candidatePassportId,
+        realmScope: targetZonePolicy.realmScope,
+        publicShardKey: targetZonePolicy.publicShardKey,
+        regionKey: nextRegionKey,
+        position: { ...targetPos },
+      });
+      const mutations = [
+        {
+          kind: 'actor_pose',
+          peerId: cleanPeerId,
+          snapshot: deepCloneJson(snap),
+        },
+      ];
+      const { baseFrame, allPatches } = this._buildAuthoritativeSyncFrame([ev]);
+      this._appendRevisionDeltaLog(
+        this._serverRevision,
+        baseFrame.frameSeq,
+        `zone_${cleanPeerId}_${this._serverRevision}`,
+        [ev],
+        mutations
+      );
+      this._broadcastSyncFrameFromHost(baseFrame, allPatches, mutations);
+      const hostViewFrame = this._scopeSyncFrameForPeer(baseFrame, allPatches, [], this._localPeerId);
+      this._emitSyncFrame(hostViewFrame);
+    }
+
+    return {
+      ok: true,
+      peerId: cleanPeerId,
+      passportId: candidatePassportId,
+      zonePolicy: targetZonePolicy,
+      regionKey: nextRegionKey,
+      position: { ...targetPos },
+    };
+  }
+
+  /**
+   * Immediately revokes an outer-world access grant via `revokeOuterWorldAccessGrant`,
+   * strips all `private_outer_world` region subscriptions for that guest, evicts them back
+   * to the nearest L0 Shared Public Hub (`hub_grand_freeport`) with an idempotent `TravelReceipt`,
+   * and stops sending them outer-world frames on the very next tick.
+   *
+   * @param {object} params
+   * @param {string} [params.grantId]
+   * @param {string} [params.guestPassportId]
+   * @param {string} [params.guestPeerId]
+   * @param {string} [params.worldId]
+   * @param {string} [params.nearestHubId='hub_grand_freeport']
+   * @param {{ x: number, y: number, z: number }} [params.evictionPosition]
+   * @param {object} [params.receiptSpec]
+   * @param {number} [params.revokedAtMs]
+   */
+  revokeOuterWorldAccess(params = {}) {
+    if (this._role !== 'host') {
+      throw new Error('Only Host can execute authoritative revokeOuterWorldAccess');
+    }
+
+    this._dualRealmEnforced = true;
+    if (!this._ownerPassportId && this._passportId) {
+      this._ownerPassportId = this._passportId;
+    }
+
+    const targetGrantId = isNonEmptyString(params.grantId) ? params.grantId.trim() : undefined;
+    let targetGuestPassportId = isNonEmptyString(params.guestPassportId)
+      ? params.guestPassportId.trim()
+      : undefined;
+    let targetGuestPeerId = isNonEmptyString(params.guestPeerId)
+      ? params.guestPeerId.trim()
+      : undefined;
+    const targetWorldId = isNonEmptyString(params.worldId)
+      ? params.worldId.trim()
+      : this._worldDescriptor.worldId;
+
+    if (!targetGuestPassportId && targetGrantId) {
+      const foundGrant = this._accessGrants.find((g) => g.grantId === targetGrantId);
+      if (foundGrant) {
+        targetGuestPassportId = foundGrant.guestPassportId;
+      }
+    }
+
+    if (!targetGuestPeerId && targetGuestPassportId) {
+      for (const [pId, peer] of this._peersById.entries()) {
+        if (peer.passportId === targetGuestPassportId) {
+          targetGuestPeerId = pId;
+          break;
+        }
+      }
+    }
+    if (!targetGuestPassportId && targetGuestPeerId) {
+      targetGuestPassportId = this._peersById.get(targetGuestPeerId)?.passportId || undefined;
+    }
+
+    const prevRevoked = new Set(
+      this._accessGrants.filter((g) => g.revoked).map((g) => g.grantId)
+    );
+    this._accessGrants = revokeOuterWorldAccessGrant(this._accessGrants, {
+      grantId: targetGrantId,
+      guestPassportId: targetGuestPassportId,
+      worldId: targetWorldId,
+      revokedAtMs: params.revokedAtMs,
+    });
+    const revokedGrants = this._accessGrants.filter(
+      (g) => g.revoked && !prevRevoked.has(g.grantId)
+    );
+
+    if (targetGuestPassportId) {
+      const revokedPartyInvite = revokedGrants.some(
+        (g) => g.grantKind === OUTER_WORLD_ACCESS_GRANTS.PARTY_INVITE
+      );
+      if (!targetGrantId || revokedPartyInvite || params.removeFromParty === true) {
+        this._partyMemberPassportIds.delete(targetGuestPassportId);
+      }
+    }
+
+    this._pushRealmContextToRegionManager();
+
+    if (
+      this._sharedHubPresenceChannel &&
+      typeof this._sharedHubPresenceChannel.revokeGuestAccess === 'function' &&
+      !params._fromHubChannel
+    ) {
+      this._sharedHubPresenceChannel.revokeGuestAccess({
+        ownerPassportId: this._ownerPassportId,
+        guestPassportId: targetGuestPassportId,
+        grantId: targetGrantId,
+        worldId: targetWorldId,
+        revokedAtMs: params.revokedAtMs,
+        _fromHostSession: true,
+      });
+    }
+
+    const nearestHubId = isNonEmptyString(params.nearestHubId)
+      ? params.nearestHubId.trim()
+      : 'hub_grand_freeport';
+    const evictionPosition = isPlainObject(params.evictionPosition)
+      ? {
+          x: roundDeterministic(params.evictionPosition.x ?? 72, 4),
+          y: roundDeterministic(params.evictionPosition.y ?? 0, 4),
+          z: roundDeterministic(params.evictionPosition.z ?? 60, 4),
+        }
+      : { x: 72, y: 0, z: 60 };
+    const assignedArrivalSocketId = isNonEmptyString(params.assignedArrivalSocketId)
+      ? params.assignedArrivalSocketId.trim()
+      : 'fp_arr_estate_return';
+
+    let evicted = false;
+    let strippedSubscriptionCount = 0;
+    let issuedReceiptResult = null;
+
+    const remainingAccess = targetGuestPassportId
+      ? canPeerEnterOuterWorld({
+          worldId: this._worldDescriptor.worldId,
+          ownerPassportId: this._ownerPassportId,
+          candidatePassportId: targetGuestPassportId,
+          accessGrants: this._accessGrants,
+          partyMemberPassportIds: this._partyMemberPassportIds,
+          partyLeaderPassportId: this._partyLeaderPassportId,
+          nowMs: params.revokedAtMs,
+        })
+      : { allowed: false, reason: 'private_world_invite_required' };
+
+    if (!remainingAccess.allowed && targetGuestPeerId && targetGuestPeerId !== this._localPeerId) {
+      const fallbackHubRegionKey = {
+        worldId: this._worldDescriptor.worldId,
+        domainId: 0,
+        floorId: 0,
+        regionId: nearestHubId,
+      };
+      const fallbackHubPolicy = resolveNetworkZonePolicy({
+        hubId: nearestHubId,
+        topologyLayer: 'L0_fixed_core',
+        worldPos: evictionPosition,
+        networkOnline: true,
+        worldId: this._worldDescriptor.worldId,
+      });
+
+      this.regionSubscriptionManager.setRegionRealmMetadata(fallbackHubRegionKey, {
+        hubId: nearestHubId,
+        topologyLayer: 'L0_fixed_core',
+      });
+
+      strippedSubscriptionCount =
+        this.regionSubscriptionManager.stripPrivateOuterWorldSubscriptionsForPeer(
+          targetGuestPeerId,
+          fallbackHubRegionKey,
+          {
+            passportId: targetGuestPassportId,
+            hubId: nearestHubId,
+            topologyLayer: 'L0_fixed_core',
+          }
+        );
+
+      this._zonePolicyByPeerId.set(targetGuestPeerId, fallbackHubPolicy);
+      const guestSnap = this._actorSnapshotsByPeerId.get(targetGuestPeerId);
+      if (guestSnap) {
+        guestSnap.position = { ...evictionPosition };
+        guestSnap.domainId = 0;
+        guestSnap.floorId = 0;
+        guestSnap.velocity = { x: 0, y: 0, z: 0 };
+        guestSnap.realmScope = REALM_SCOPES.SHARED_HUB_PUBLIC;
+        guestSnap.publicShardKey = fallbackHubPolicy.publicShardKey;
+      }
+
+      const receiptSpec = isPlainObject(params.receiptSpec) ? params.receiptSpec : {};
+      const txId =
+        receiptSpec.transactionId ||
+        `tx_evict_${targetGrantId || targetGuestPassportId || targetGuestPeerId}`;
+      issuedReceiptResult = this.issueTravelReceiptForPeer(
+        targetGuestPassportId || targetGuestPeerId,
+        {
+          ...receiptSpec,
+          transactionId: txId,
+        }
+      );
+
+      evicted = true;
+
+      const evictionNotice = {
+        wireType: WIRE_MESSAGE_TYPES.OUTER_WORLD_ACCESS_REVOKED_EVICT,
+        roomId: this._roomId,
+        hostPeerId: this._localPeerId,
+        guestPeerId: targetGuestPeerId,
+        guestPassportId: targetGuestPassportId,
+        revokedGrantIds: revokedGrants.map((g) => g.grantId),
+        evictedToHubId: fallbackHubPolicy.canonicalHubId || nearestHubId,
+        publicShardKey: fallbackHubPolicy.publicShardKey,
+        assignedArrivalSocketId,
+        evictedPosition: { ...evictionPosition },
+        fallbackRegionKey: fallbackHubRegionKey,
+        zonePolicy: fallbackHubPolicy,
+        travelReceipt: issuedReceiptResult.receipt,
+        reason: 'outer_world_access_revoked',
+      };
+
+      const guestPeer = this._peersById.get(targetGuestPeerId);
+      if (guestPeer?.connected) {
+        this.transport.send(evictionNotice, {
+          channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
+          targetPeerId: targetGuestPeerId,
+        });
+      }
+
+      // Advance tick immediately so next sync frame reflects eviction across all peers
+      this._serverRevision += 1;
+      const ev = this._nextDomainEvent(
+        'multiplayer/outer_world_guest_evicted',
+        'multiplayer',
+        guestSnap?.actorId || this._localActorId,
+        null,
+        {
+          guestPeerId: targetGuestPeerId,
+          guestPassportId: targetGuestPassportId,
+          evictedToHubId: fallbackHubPolicy.canonicalHubId || nearestHubId,
+          receiptId: issuedReceiptResult.receipt.receiptId,
+        }
+      );
+      const mutations = guestSnap
+        ? [
+            {
+              kind: 'actor_pose',
+              peerId: targetGuestPeerId,
+              snapshot: deepCloneJson(guestSnap),
+            },
+          ]
+        : [];
+      const { baseFrame, allPatches } = this._buildAuthoritativeSyncFrame([ev]);
+      this._appendRevisionDeltaLog(
+        this._serverRevision,
+        baseFrame.frameSeq,
+        `evict_${targetGuestPeerId}_${this._serverRevision}`,
+        [ev],
+        mutations
+      );
+      this._broadcastSyncFrameFromHost(baseFrame, allPatches, mutations);
+      const hostScopedFrame = this._scopeSyncFrameForPeer(
+        baseFrame,
+        allPatches,
+        [],
+        this._localPeerId
+      );
+      this._emitSyncFrame(hostScopedFrame);
+    }
+
+    return Object.freeze({
+      ok: true,
+      evicted,
+      guestPeerId: targetGuestPeerId || null,
+      guestPassportId: targetGuestPassportId || null,
+      evictedToHubId: evicted ? nearestHubId : null,
+      assignedArrivalSocketId: evicted ? assignedArrivalSocketId : null,
+      evictionPosition: evicted ? { ...evictionPosition } : null,
+      strippedSubscriptionCount,
+      travelReceipt: issuedReceiptResult ? issuedReceiptResult.receipt : null,
+      revokedGrantIds: Object.freeze(revokedGrants.map((g) => g.grantId)),
+      accessGrants: this._accessGrants,
+    });
+  }
+
+  _applyOuterWorldEvictionOnClient(pkt) {
+    const fallbackHubId = isNonEmptyString(pkt.evictedToHubId)
+      ? pkt.evictedToHubId.trim()
+      : 'hub_grand_freeport';
+    const evictedPos = isPlainObject(pkt.evictedPosition)
+      ? {
+          x: roundDeterministic(pkt.evictedPosition.x ?? 72, 4),
+          y: roundDeterministic(pkt.evictedPosition.y ?? 0, 4),
+          z: roundDeterministic(pkt.evictedPosition.z ?? 60, 4),
+        }
+      : { x: 72, y: 0, z: 60 };
+
+    const fallbackZonePolicy = isPlainObject(pkt.zonePolicy)
+      ? Object.freeze({ ...pkt.zonePolicy })
+      : resolveNetworkZonePolicy({
+          hubId: fallbackHubId,
+          topologyLayer: 'L0_fixed_core',
+          worldPos: evictedPos,
+          networkOnline: true,
+          worldId: this._worldDescriptor.worldId,
+        });
+
+    const fallbackRegionKey = isPlainObject(pkt.fallbackRegionKey)
+      ? normalizeRegionKey(pkt.fallbackRegionKey, this._worldDescriptor.worldId)
+      : {
+          worldId: this._worldDescriptor.worldId,
+          domainId: 0,
+          floorId: 0,
+          regionId: fallbackHubId,
+        };
+
+    this._zonePolicyByPeerId.set(this._localPeerId, fallbackZonePolicy);
+    this.regionSubscriptionManager.setRegionRealmMetadata(fallbackRegionKey, {
+      hubId: fallbackHubId,
+      topologyLayer: 'L0_fixed_core',
+    });
+    this.regionSubscriptionManager.stripPrivateOuterWorldSubscriptionsForPeer(
+      this._localPeerId,
+      fallbackRegionKey,
+      {
+        passportId: this._passportId,
+        hubId: fallbackHubId,
+        topologyLayer: 'L0_fixed_core',
+      }
+    );
+
+    const localSnap = this._actorSnapshotsByPeerId.get(this._localPeerId);
+    if (localSnap) {
+      localSnap.position = { ...evictedPos };
+      localSnap.domainId = 0;
+      localSnap.floorId = 0;
+      localSnap.velocity = { x: 0, y: 0, z: 0 };
+      localSnap.realmScope = REALM_SCOPES.SHARED_HUB_PUBLIC;
+      localSnap.publicShardKey = fallbackZonePolicy.publicShardKey;
+    }
+
+    // Clear remote private outer-world peer snapshots and 3D avatar rigs immediately
+    for (const [pId, snap] of Array.from(this._actorSnapshotsByPeerId.entries())) {
+      if (pId !== this._localPeerId && snap.realmScope === REALM_SCOPES.PRIVATE_OUTER_WORLD) {
+        this._actorSnapshotsByPeerId.delete(pId);
+      }
+    }
+    this._replicator3D?.evictOuterWorldTracks?.();
+
+    if (isPlainObject(pkt.travelReceipt)) {
+      this._applyIncomingTravelReceiptOnClient(pkt.travelReceipt);
+    }
+
+    // Re-enter Shared L0 Public Hub shard automatically
+    this._sharedHubPresenceChannel?.enterZone?.({
+      hubId: fallbackHubId,
+      topologyLayer: 'L0_fixed_core',
+      worldPos: evictedPos,
+    });
+
+    this._lastEvictionNotice = Object.freeze({
+      evictedToHubId: fallbackHubId,
+      publicShardKey: fallbackZonePolicy.publicShardKey,
+      assignedArrivalSocketId: pkt.assignedArrivalSocketId || 'fp_arr_estate_return',
+      evictedPosition: evictedPos,
+      zonePolicy: fallbackZonePolicy,
+      travelReceipt: pkt.travelReceipt || null,
+      reason: pkt.reason || 'outer_world_access_revoked',
+      evictedAtMs: Date.now(),
+    });
+
+    for (const fn of this._evictionListeners) {
+      fn(this._lastEvictionNotice);
     }
   }
 
@@ -470,7 +1317,6 @@ export class HostAuthoritativeSession {
       secretData: deepCloneJson(secretData),
       publicData: null,
     });
-    // Verify privacy gate blocks unrevealed operation from entering region patches
     this.regionSubscriptionManager.recordOperation(regionKey, {
       kind: 'encounter.hidden',
       entityId: cleanId,
@@ -527,7 +1373,7 @@ export class HostAuthoritativeSession {
 
   /**
    * Records an authoritative RegionOperation on the Host and immediately broadcasts
-   * region-filtered DeltaSyncFrames ONLY to peers subscribed to that region.
+   * region-filtered DeltaSyncFrames ONLY to peers subscribed and authorized for that region.
    */
   recordRegionOperation(regionKeyInput, opSpec = {}) {
     if (this._role !== 'host') return null;
@@ -554,17 +1400,34 @@ export class HostAuthoritativeSession {
     });
     this._appendRevisionDeltaLog(this._serverRevision, baseFrame.frameSeq, `regop_${op.opId}`, [ev], []);
     this._broadcastSyncFrameFromHost(baseFrame, allPatches, []);
-    this._emitSyncFrame(baseFrame);
+    const hostScopedFrame = this._dualRealmEnforced
+      ? this._scopeSyncFrameForPeer(baseFrame, allPatches, [], this._localPeerId)
+      : baseFrame;
+    this._emitSyncFrame(hostScopedFrame);
     return op;
   }
 
   /**
-   * Updates a peer's active region subscription (on Host directly or from Client via wire notice).
+   * Updates a peer's active region subscription (on Host directly or from Client via wire notice),
+   * strictly enforcing `canPeerSubscribeToRegion` when Dual-Realm outer-world protection is active.
    */
   updatePeerRegionSubscription(regionKeyInput, peerId = this._localPeerId) {
     const regionKey = normalizeRegionKey(regionKeyInput, this._worldDescriptor.worldId);
+    const passportId =
+      peerId === this._localPeerId ? this._passportId : this._peersById.get(peerId)?.passportId;
+
+    if (this._role === 'host' && this._dualRealmEnforced) {
+      const check = this.regionSubscriptionManager.canPeerSubscribeToRegion(peerId, regionKey, {
+        passportId,
+        isTransitioningActive: true,
+      });
+      if (!check.allowed) {
+        return this.regionSubscriptionManager.getPeerSubscriptions(peerId);
+      }
+    }
+
     this.regionSubscriptionManager.setPeerActiveRegion(peerId, regionKey, {
-      passportId: peerId === this._localPeerId ? this._passportId : this._peersById.get(peerId)?.passportId,
+      passportId,
     });
     if (this._role === 'client' && this._roomId && peerId === this._localPeerId) {
       this.transport.send(
@@ -728,7 +1591,7 @@ export class HostAuthoritativeSession {
   }
 
   /**
-   * Returns strictly real connected/registered room peers.
+   * Returns strictly real connected/registered room peers visible to the local player.
    * Before joining a room, ALWAYS returns an empty frozen array [] (zero fake peers).
    */
   getPeers() {
@@ -736,6 +1599,12 @@ export class HostAuthoritativeSession {
       return Object.freeze([]);
     }
     const list = Array.from(this._peersById.values())
+      .filter(
+        (p) =>
+          !this._dualRealmEnforced ||
+          this._role !== 'host' ||
+          this._isPeerVisibleToViewer(this._localPeerId, p.peerId)
+      )
       .sort((a, b) => a.peerId.localeCompare(b.peerId))
       .map((p) => Object.freeze({ ...p }));
     return Object.freeze(list);
@@ -842,6 +1711,9 @@ export class HostAuthoritativeSession {
     if (isNonEmptyString(options.profileId)) {
       this._profileId = options.profileId.trim();
     }
+    if (isNonEmptyString(options.ownerPassportId)) {
+      this._ownerPassportId = options.ownerPassportId.trim();
+    }
     if (isPlainObject(options.worldDescriptor)) {
       this._worldDescriptor = createDefaultWorldDescriptor({
         ...this._worldDescriptor,
@@ -849,6 +1721,9 @@ export class HostAuthoritativeSession {
       });
       this.regionSubscriptionManager.setWorldId(this._worldDescriptor.worldId);
       this.travelReceiptLedger.setWorldId(this._worldDescriptor.worldId);
+      if (isNonEmptyString(this._worldDescriptor.ownerPassportId)) {
+        this._ownerPassportId = this._worldDescriptor.ownerPassportId.trim();
+      }
     }
     if (isPlainObject(options.admissionPolicy)) {
       this._admissionPolicy = normalizePassportAdmissionPolicy({
@@ -856,6 +1731,38 @@ export class HostAuthoritativeSession {
         ...options.admissionPolicy,
       });
     }
+    if (Array.isArray(options.accessGrants)) {
+      this._accessGrants = Object.freeze([...options.accessGrants]);
+      this._dualRealmEnforced = true;
+    }
+    if (Array.isArray(options.partyMemberPassportIds)) {
+      this._partyMemberPassportIds = new Set(options.partyMemberPassportIds);
+      this._dualRealmEnforced = true;
+    }
+
+    const hasExplicitDualRealmZone = Boolean(
+      options.enforceDualRealm === true ||
+        options.dualRealmMode === true ||
+        isNonEmptyString(options.ownerPassportId) ||
+        isNonEmptyString(options.hubId) ||
+        isNonEmptyString(options.settlementId) ||
+        isNonEmptyString(options.topologyLayer) ||
+        (desiredRole === 'host' &&
+          Boolean(this._passportId) &&
+          isNonEmptyString(options.regionId) &&
+          options.regionId.trim() !== 'hub_greysail_freeport')
+    );
+
+    if (options.enforceDualRealm === false) {
+      this._dualRealmEnforced = false;
+    } else if (hasExplicitDualRealmZone) {
+      this._dualRealmEnforced = true;
+    }
+
+    if (desiredRole === 'host' && this._dualRealmEnforced && !this._ownerPassportId && this._passportId) {
+      this._ownerPassportId = this._passportId;
+    }
+    this._pushRealmContextToRegionManager();
 
     // Immediate client/host pre-check if decoupled passport identity fields are explicitly supplied
     const usesPassportMode = Boolean(
@@ -920,6 +1827,14 @@ export class HostAuthoritativeSession {
       this._hostPeerId = options.hostPeerId.trim();
     }
 
+    const clientTargetZone = {
+      ...(isNonEmptyString(options.hubId) ? { hubId: options.hubId.trim() } : {}),
+      ...(isNonEmptyString(options.settlementId) ? { settlementId: options.settlementId.trim() } : {}),
+      ...(isNonEmptyString(options.regionId) ? { regionId: options.regionId.trim() } : {}),
+      ...(isNonEmptyString(options.topologyLayer) ? { topologyLayer: options.topologyLayer.trim() } : {}),
+      ...(isPlainObject(options.initialPosition) ? { worldPos: { ...options.initialPosition } } : {}),
+    };
+
     let handshakeEnvelope = null;
     if (usesPassportMode) {
       const manifestSource =
@@ -963,17 +1878,34 @@ export class HostAuthoritativeSession {
         visualManifestHash: String(
           options.visualManifestHash || clientWorldDesc.visualManifestHash || this._worldDescriptor.visualManifestHash
         ),
+        ...(Object.keys(clientTargetZone).length > 0 ? { targetZone: clientTargetZone } : {}),
       };
     }
+
+    const effectiveClientRegionId =
+      isNonEmptyString(options.regionId)
+        ? options.regionId.trim()
+        : isNonEmptyString(options.hubId)
+          ? options.hubId.trim()
+          : undefined;
 
     const activeRegionKey = resolveRegionKeyFromPosition({
       worldId: this._worldDescriptor.worldId,
       domainId: Number.isInteger(options.domainId) ? options.domainId : 0,
       floorId: Number.isInteger(options.floorId) ? options.floorId : 0,
-      regionId: options.regionId,
+      regionId: effectiveClientRegionId,
       position: options.initialPosition,
       regionSpanMeters: this.regionSubscriptionManager.regionSpanMeters,
     });
+    const clientZonePolicy = resolveNetworkZonePolicy({
+      hubId: options.hubId ?? null,
+      settlementId: options.settlementId ?? null,
+      regionId: effectiveClientRegionId ?? activeRegionKey.regionId,
+      topologyLayer: options.topologyLayer ?? null,
+      worldPos: options.initialPosition ?? null,
+      worldId: this._worldDescriptor.worldId,
+    });
+    this._zonePolicyByPeerId.set(this._localPeerId, clientZonePolicy);
     this.regionSubscriptionManager.setPeerActiveRegion(this._localPeerId, activeRegionKey, {
       passportId: this._passportId,
     });
@@ -996,7 +1928,10 @@ export class HostAuthoritativeSession {
       initialPosition: isPlainObject(options.initialPosition) ? { ...options.initialPosition } : null,
       domainId: activeRegionKey.domainId,
       floorId: activeRegionKey.floorId,
-      regionId: isNonEmptyString(options.regionId) ? options.regionId.trim() : undefined,
+      regionId: effectiveClientRegionId,
+      ...(isNonEmptyString(options.hubId) ? { hubId: options.hubId.trim() } : {}),
+      ...(isNonEmptyString(options.settlementId) ? { settlementId: options.settlementId.trim() } : {}),
+      ...(isNonEmptyString(options.topologyLayer) ? { topologyLayer: options.topologyLayer.trim() } : {}),
       ...(handshakeEnvelope ? { worldJoinHandshake: handshakeEnvelope } : {}),
       targetPeerId: this._hostPeerId || '*',
     };
@@ -1045,6 +1980,7 @@ export class HostAuthoritativeSession {
   _bootstrapHostRoomState(options = {}) {
     this._peersById.clear();
     this._actorSnapshotsByPeerId.clear();
+    this._zonePolicyByPeerId.clear();
     this._lastBroadcastAppearanceByPeer.clear();
     this._outboundStreamSeqByPeer.clear();
     this._cachedWelcomePacketByPeer.clear();
@@ -1052,6 +1988,14 @@ export class HostAuthoritativeSession {
     this._serverRevision = 1;
     this._frameSeq = 0;
     this._hostStartRealMs = Date.now();
+
+    if (this._sharedHubPresenceChannel) {
+      this._syncAuthorizationFromHubChannel({
+        accessGrants: this._sharedHubPresenceChannel.getAccessGrants?.() || [],
+        partyMemberPassportIds: this._sharedHubPresenceChannel.getPartyMemberPassportIds?.() || [],
+        partyLeaderPassportId: this._sharedHubPresenceChannel.getPartyLeaderPassportId?.() || null,
+      });
+    }
 
     const reconnectToken = sha256HexIsomorphic(
       `${this._roomId}::${this._localPeerId}::${createChallengeNonce('host_tok')}`
@@ -1069,18 +2013,54 @@ export class HostAuthoritativeSession {
       : { x: 0, y: 0, z: 0 };
     const initDomainId = Number.isInteger(options.domainId) ? options.domainId : 0;
     const initFloorId = Number.isInteger(options.floorId) ? options.floorId : 0;
+    const effectiveHostRegionId =
+      isNonEmptyString(options.regionId)
+        ? options.regionId.trim()
+        : isNonEmptyString(options.hubId)
+          ? options.hubId.trim()
+          : undefined;
+
+    const hostZonePolicy = resolveNetworkZonePolicy({
+      hubId: options.hubId ?? null,
+      settlementId: options.settlementId ?? null,
+      regionId: effectiveHostRegionId ?? null,
+      topologyLayer: options.topologyLayer ?? null,
+      worldPos: initPos,
+      networkOnline: true,
+      worldId: this._worldDescriptor.worldId,
+    });
+    this._zonePolicyByPeerId.set(this._localPeerId, hostZonePolicy);
 
     const hostRegionKey = resolveRegionKeyFromPosition({
       worldId: this._worldDescriptor.worldId,
       domainId: initDomainId,
       floorId: initFloorId,
-      regionId: options.regionId,
+      regionId: effectiveHostRegionId,
       position: initPos,
       regionSpanMeters: this.regionSubscriptionManager.regionSpanMeters,
     });
+    this.regionSubscriptionManager.setRegionRealmMetadata(hostRegionKey, {
+      hubId: options.hubId ?? hostZonePolicy.canonicalHubId ?? null,
+      settlementId: options.settlementId ?? null,
+      topologyLayer: hostZonePolicy.topologyLayer,
+    });
+    this.regionSubscriptionManager.setPeerRealmState(this._localPeerId, {
+      passportId: this._passportId,
+      zonePolicy: hostZonePolicy,
+    });
     this.regionSubscriptionManager.setPeerActiveRegion(this._localPeerId, hostRegionKey, {
       passportId: this._passportId,
+      zonePolicy: hostZonePolicy,
     });
+
+    if (this._dualRealmEnforced && this._sharedHubPresenceChannel) {
+      this._sharedHubPresenceChannel.enterZone?.({
+        hubId: hostZonePolicy.canonicalHubId,
+        settlementId: options.settlementId ?? null,
+        topologyLayer: hostZonePolicy.topologyLayer,
+        worldPos: initPos,
+      });
+    }
 
     if (this._passportId && this._profileId) {
       this._lastDepartureReceipt = this.travelReceiptLedger.createDepartureReceipt({
@@ -1124,6 +2104,12 @@ export class HostAuthoritativeSession {
       hp: 36,
       maxHp: 36,
       ...(this._passportId ? { passportId: this._passportId } : {}),
+      ...(this._dualRealmEnforced
+        ? {
+            realmScope: hostZonePolicy.realmScope,
+            publicShardKey: hostZonePolicy.publicShardKey || null,
+          }
+        : {}),
     });
 
     this._lastBroadcastAppearanceByPeer.set(this._localPeerId, {
@@ -1231,6 +2217,7 @@ export class HostAuthoritativeSession {
 
     this._peersById.clear();
     this._actorSnapshotsByPeerId.clear();
+    this._zonePolicyByPeerId.clear();
     this._sessionProjectionByPeerId.clear();
     this._lastBroadcastAppearanceByPeer.clear();
     this._roomId = null;
@@ -1320,7 +2307,10 @@ export class HostAuthoritativeSession {
       const { result, baseFrame, allPatches, mutations } = await this._adjudicateEnvelopeOnHost(envelope);
       if (baseFrame) {
         this._broadcastSyncFrameFromHost(baseFrame, allPatches, mutations);
-        this._emitSyncFrame(baseFrame);
+        const hostViewFrame = this._dualRealmEnforced
+          ? this._scopeSyncFrameForPeer(baseFrame, allPatches, [], this._localPeerId)
+          : baseFrame;
+        this._emitSyncFrame(hostViewFrame);
       }
       return result;
     }
@@ -1515,12 +2505,89 @@ export class HostAuthoritativeSession {
     const { commandId, clientId, actorId, type, payload } = env;
     const p = isPlainObject(payload) ? payload : {};
 
+    // 0. Dual-Realm Gate Crossing / Zone Transition Command (W8-B7-03)
+    if (type === 'world/transition_zone') {
+      const outcome = this.transitionPeerZone(clientId, p, { skipBroadcast: true });
+      if (!outcome.ok) {
+        return this._wrapFailure(
+          commandId,
+          outcome.code === PRIVATE_OUTER_WORLD_INVITE_REQUIRED_CODE
+            ? 'UNAUTHORIZED_ACTOR'
+            : outcome.code || 'BLOCKED',
+          `${outcome.code}: ${outcome.message}`
+        );
+      }
+      const snap = this._actorSnapshotsByPeerId.get(clientId);
+      const ev = this._nextDomainEvent('world/realm_transitioned', 'spatial', snap.actorId, commandId, {
+        peerId: clientId,
+        passportId: outcome.passportId,
+        realmScope: outcome.zonePolicy.realmScope,
+        publicShardKey: outcome.zonePolicy.publicShardKey,
+        regionKey: outcome.regionKey,
+        position: { ...outcome.position },
+      });
+      return this._makeSuccessResult(
+        commandId,
+        [ev],
+        {
+          realmScope: outcome.zonePolicy.realmScope,
+          publicShardKey: outcome.zonePolicy.publicShardKey,
+          zonePolicy: outcome.zonePolicy,
+          regionKey: outcome.regionKey,
+          position: outcome.position,
+        },
+        [
+          {
+            kind: 'actor_pose',
+            peerId: clientId,
+            snapshot: deepCloneJson(snap),
+          },
+        ]
+      );
+    }
+
     // 1. Exploration 3D transform / movement + region subscription tracking
     if (type === 'player/move') {
       const snap = this._actorSnapshotsByPeerId.get(clientId);
       if (!snap) {
         return this._wrapFailure(commandId, 'UNAUTHORIZED_ACTOR', `Unknown peer "${clientId}"`);
       }
+
+      if (
+        this._dualRealmEnforced &&
+        (isNonEmptyString(p.regionId) || isNonEmptyString(p.topologyLayer) || isNonEmptyString(p.hubId))
+      ) {
+        const candidateZonePolicy = resolveNetworkZonePolicy({
+          hubId: p.hubId ?? null,
+          settlementId: p.settlementId ?? null,
+          regionId: p.regionId ?? null,
+          topologyLayer: p.topologyLayer ?? null,
+          worldPos: isPlainObject(p.position) ? p.position : snap.position,
+          worldId: this._worldDescriptor.worldId,
+        });
+        if (candidateZonePolicy.realmScope === REALM_SCOPES.PRIVATE_OUTER_WORLD) {
+          const candidatePassportId =
+            clientId === this._localPeerId
+              ? this._passportId || snap.passportId
+              : snap.passportId || this._peersById.get(clientId)?.passportId;
+          const access = canPeerEnterOuterWorld({
+            worldId: this._worldDescriptor.worldId,
+            ownerPassportId: this._ownerPassportId,
+            candidatePassportId,
+            accessGrants: this._accessGrants,
+            partyMemberPassportIds: this._partyMemberPassportIds,
+            partyLeaderPassportId: this._partyLeaderPassportId,
+          });
+          if (!access.allowed) {
+            return this._wrapFailure(
+              commandId,
+              'UNAUTHORIZED_ACTOR',
+              `${PRIVATE_OUTER_WORLD_INVITE_REQUIRED_CODE}: Uninvited peer "${clientId}" cannot enter private outer world`
+            );
+          }
+        }
+      }
+
       const prevPos = { ...snap.position };
       const nextPos = isPlainObject(p.position)
         ? {
@@ -1598,7 +2665,7 @@ export class HostAuthoritativeSession {
         [
           {
             kind: 'actor_pose',
-            globalPartyScope: true,
+            globalPartyScope: !this._dualRealmEnforced,
             peerId: clientId,
             snapshot: deepCloneJson(snap),
           },
@@ -1636,7 +2703,7 @@ export class HostAuthoritativeSession {
         [
           {
             kind: 'peer_appearance',
-            globalPartyScope: true,
+            globalPartyScope: !this._dualRealmEnforced,
             peerId: clientId,
             appearanceHash: peer.appearanceHash,
             equipmentRevision: peer.equipmentRevision,
@@ -1656,6 +2723,21 @@ export class HostAuthoritativeSession {
             regionId: p.regionId,
             regionSpanMeters: this.regionSubscriptionManager.regionSpanMeters,
           });
+
+      if (this._dualRealmEnforced) {
+        const subCheck = this.regionSubscriptionManager.canPeerSubscribeToRegion(clientId, regionKey, {
+          passportId: this._peersById.get(clientId)?.passportId || null,
+          isTransitioningActive: true,
+        });
+        if (!subCheck.allowed) {
+          return this._wrapFailure(
+            commandId,
+            'UNAUTHORIZED_ACTOR',
+            `${PRIVATE_OUTER_WORLD_INVITE_REQUIRED_CODE}: Uninvited peer "${clientId}" cannot mutate private outer-world region "${regionKey.regionId}"`
+          );
+        }
+      }
+
       const op = this.regionSubscriptionManager.recordOperation(regionKey, {
         kind: p.kind || 'custom.mutation',
         entityId: p.entityId,
@@ -2075,7 +3157,6 @@ export class HostAuthoritativeSession {
         return this._wrapFailure(commandId, qRes.code || 'INVALID_COMMAND', qRes.message);
       }
 
-      // Ensure external QuestService instances without internal callback also settle idempotently
       if (!qRes.idempotentReplay && qRes.data?.rewards) {
         this._settleQuestRewardsOnHost({
           questId,
@@ -2470,7 +3551,7 @@ export class HostAuthoritativeSession {
   /**
    * Builds a scoped one-time bootstrap checkpoint for a newly joining or checkpoint-recovering peer.
    * Strictly excludes private stashes, @internal hiddenFortune, unrevealed secret encounters,
-   * and loot drops located outside the peer's subscribed regions.
+   * invisible outer-world peers, and loot drops located outside the peer's subscribed regions.
    */
   _buildScopedBootstrapCheckpointForPeer(targetPeerId) {
     const regionCheckpoints = this.regionSubscriptionManager.exportInitialCheckpointsForPeer(targetPeerId);
@@ -2482,11 +3563,26 @@ export class HostAuthoritativeSession {
       }
     }
 
+    const visiblePeerIds = new Set();
+    for (const peerId of this._peersById.keys()) {
+      if (!this._dualRealmEnforced || this._isPeerVisibleToViewer(targetPeerId, peerId)) {
+        visiblePeerIds.add(peerId);
+      }
+    }
+
+    const visibleActorIds = new Set();
+    for (const pId of visiblePeerIds) {
+      const aId = this._peersById.get(pId)?.actorId;
+      if (aId) visibleActorIds.add(aId);
+    }
+
     const balancesCpByActor = {};
     if (typeof this.economyLedger?.serialize === 'function') {
       const ecoSnap = this.economyLedger.serialize();
       for (const acc of ecoSnap.accounts || []) {
-        balancesCpByActor[acc.actorId] = acc.balanceCp;
+        if (!this._dualRealmEnforced || visibleActorIds.has(acc.actorId) || acc.actorId.startsWith('merchant_')) {
+          balancesCpByActor[acc.actorId] = acc.balanceCp;
+        }
       }
     }
 
@@ -2494,9 +3590,18 @@ export class HostAuthoritativeSession {
     if (typeof this.inventoryService?.serialize === 'function') {
       const invSnap = this.inventoryService.serialize();
       for (const [aId, slice] of Object.entries(invSnap.actors || {})) {
-        actorsInventory[aId] = deepCloneJson(slice);
+        if (!this._dualRealmEnforced || visibleActorIds.has(aId) || aId.startsWith('merchant_')) {
+          actorsInventory[aId] = deepCloneJson(slice);
+        }
       }
     }
+
+    const peersIdentity = Array.from(this._peersById.values())
+      .filter((p) => visiblePeerIds.has(p.peerId))
+      .map((p) => ({ ...p }));
+    const actorSnapshots = Array.from(this._actorSnapshotsByPeerId.values())
+      .filter((s) => visiblePeerIds.has(s.peerId))
+      .map((s) => deepCloneJson(s));
 
     return {
       serverRevision: this._serverRevision,
@@ -2508,8 +3613,8 @@ export class HostAuthoritativeSession {
       questSnapshot: typeof this.questService?.serialize === 'function' ? this.questService.serialize() : null,
       worldLootDrops: subscribedDrops,
       combatSummary: deepCloneJson(this._combatSummary),
-      peersIdentity: Array.from(this._peersById.values()).map((p) => ({ ...p })),
-      actorSnapshots: Array.from(this._actorSnapshotsByPeerId.values()).map((s) => deepCloneJson(s)),
+      peersIdentity,
+      actorSnapshots,
       ackedCommandSeqByPeer: { ...this._ackedCommandSeqByPeer },
     };
   }
@@ -2790,9 +3895,24 @@ export class HostAuthoritativeSession {
     for (let i = 0; i < mutations.length; i += 1) {
       const m = mutations[i];
       if (!isPlainObject(m)) continue;
-      if (m.globalPartyScope === true || !m.regionKey) {
+
+      if (this._dualRealmEnforced) {
+        const subjectPeerId =
+          m.kind === 'peer_joined'
+            ? m.peerIdentity?.peerId
+            : m.kind === 'actor_pose' || m.kind === 'peer_appearance' || m.kind === 'peer_reconnected'
+              ? m.peerId
+              : null;
+        if (subjectPeerId && !this._isPeerVisibleToViewer(peerId, subjectPeerId)) {
+          continue;
+        }
+      }
+
+      if (m.globalPartyScope === true || (!m.regionKey && !this._dualRealmEnforced)) {
         filtered.push(deepCloneJson(m));
-      } else if (this.regionSubscriptionManager.isPeerSubscribed(peerId, m.regionKey)) {
+      } else if (m.regionKey && this.regionSubscriptionManager.isPeerSubscribed(peerId, m.regionKey)) {
+        filtered.push(deepCloneJson(m));
+      } else if (!m.regionKey) {
         filtered.push(deepCloneJson(m));
       }
     }
@@ -2812,12 +3932,34 @@ export class HostAuthoritativeSession {
       targetPeerId,
     });
 
+    let scopedPeers = baseFrame.peers;
+    let scopedAppearanceDiffs = baseFrame.appearanceDiffs;
+    if (this._dualRealmEnforced) {
+      scopedPeers = baseFrame.peers.filter((snap) =>
+        this._isPeerVisibleToViewer(targetPeerId, snap.peerId)
+      );
+      if (Array.isArray(baseFrame.appearanceDiffs)) {
+        const filteredDiffs = baseFrame.appearanceDiffs.filter((d) =>
+          this._isPeerVisibleToViewer(targetPeerId, d.peerId)
+        );
+        scopedAppearanceDiffs = filteredDiffs.length > 0 ? filteredDiffs : undefined;
+      }
+    }
+
     let scopedEvents = baseFrame.events;
     if (
       baseFrame._regionScopedEventKey &&
       !this.regionSubscriptionManager.isPeerSubscribed(targetPeerId, baseFrame._regionScopedEventKey)
     ) {
       scopedEvents = [];
+    } else if (this._dualRealmEnforced && Array.isArray(baseFrame.events)) {
+      scopedEvents = baseFrame.events.filter((ev) => {
+        const subjectPeerId = ev?.payload?.peerId;
+        if (subjectPeerId && !this._isPeerVisibleToViewer(targetPeerId, subjectPeerId)) {
+          return false;
+        }
+        return true;
+      });
     }
 
     const out = {
@@ -2825,14 +3967,14 @@ export class HostAuthoritativeSession {
       hostTimeSec: baseFrame.hostTimeSec,
       worldClockSeconds: baseFrame.worldClockSeconds,
       stateHash: baseFrame.stateHash,
-      peers: baseFrame.peers,
+      peers: scopedPeers,
       ackedCommandSeqByPeer: { ...baseFrame.ackedCommandSeqByPeer },
       events: scopedEvents,
       serverRevision: baseFrame.serverRevision,
       omitsFullDomainBundle: true,
       regionPatches: peerPatches,
       deltaSyncFrame: peerDeltaFrame,
-      ...(baseFrame.appearanceDiffs ? { appearanceDiffs: baseFrame.appearanceDiffs } : {}),
+      ...(scopedAppearanceDiffs ? { appearanceDiffs: scopedAppearanceDiffs } : {}),
       ...(peerMutations.length > 0 ? { incrementalMutations: peerMutations } : {}),
       worldDescriptor: this._worldDescriptor,
       protocolCapabilities: this._protocolCapabilities,
@@ -2893,10 +4035,18 @@ export class HostAuthoritativeSession {
       this._applyIncrementalMutationsOnClient(frame.incrementalMutations);
     }
     if (Array.isArray(frame.peers)) {
+      const visibleIds = new Set();
       for (let i = 0; i < frame.peers.length; i += 1) {
         const snap = frame.peers[i];
         if (snap && isNonEmptyString(snap.peerId)) {
+          visibleIds.add(snap.peerId);
           this._actorSnapshotsByPeerId.set(snap.peerId, deepCloneJson(snap));
+        }
+      }
+      // Prune snapshots no longer visible to this peer under Dual-Realm isolation
+      for (const existingPeerId of Array.from(this._actorSnapshotsByPeerId.keys())) {
+        if (existingPeerId !== this._localPeerId && !visibleIds.has(existingPeerId)) {
+          this._actorSnapshotsByPeerId.delete(existingPeerId);
         }
       }
     }
@@ -2954,12 +4104,13 @@ export class HostAuthoritativeSession {
       if (pkt.wireType === WIRE_MESSAGE_TYPES.REGION_SUBSCRIPTION_UPDATE) {
         const peerId = String(pkt.peerId || pkt.fromPeerId || '').trim();
         if (peerId && isPlainObject(pkt.regionKey)) {
+          const passportId = this._peersById.get(peerId)?.passportId || null;
           if (pkt.action === 'watch_party') {
-            this.regionSubscriptionManager.watchPartyRegion(peerId, pkt.regionKey);
+            this.regionSubscriptionManager.watchPartyRegion(peerId, pkt.regionKey, { passportId });
           } else if (pkt.action === 'unwatch_party') {
             this.regionSubscriptionManager.unwatchPartyRegion(peerId, pkt.regionKey);
           } else {
-            this.regionSubscriptionManager.setPeerActiveRegion(peerId, pkt.regionKey);
+            this.regionSubscriptionManager.setPeerActiveRegion(peerId, pkt.regionKey, { passportId });
           }
         }
         return;
@@ -2992,7 +4143,10 @@ export class HostAuthoritativeSession {
           const senderPeerId = pkt.fromPeerId || pkt.envelope.clientId;
           if (baseFrame) {
             this._broadcastSyncFrameFromHost(baseFrame, allPatches, mutations);
-            this._emitSyncFrame(baseFrame);
+            const hostViewFrame = this._dualRealmEnforced
+              ? this._scopeSyncFrameForPeer(baseFrame, allPatches, [], this._localPeerId)
+              : baseFrame;
+            this._emitSyncFrame(hostViewFrame);
           }
           this.transport.send(
             {
@@ -3022,6 +4176,11 @@ export class HostAuthoritativeSession {
       rejectErr.code = pkt.code || pkt.reason || 'ROOM_JOIN_REJECTED';
       rejectErr.decision = pkt.decision || null;
       this._pendingJoinPromise?.reject(rejectErr);
+      return;
+    }
+
+    if (pkt.wireType === WIRE_MESSAGE_TYPES.OUTER_WORLD_ACCESS_REVOKED_EVICT) {
+      this._applyOuterWorldEvictionOnClient(pkt);
       return;
     }
 
@@ -3072,6 +4231,9 @@ export class HostAuthoritativeSession {
       }
       if (isPlainObject(pkt.joinDecision)) {
         this._lastJoinDecision = pkt.joinDecision;
+      }
+      if (isPlainObject(pkt.assignedZonePolicy)) {
+        this._zonePolicyByPeerId.set(this._localPeerId, Object.freeze({ ...pkt.assignedZonePolicy }));
       }
       if (isPlainObject(pkt.departureReceipt)) {
         this._lastDepartureReceipt = pkt.departureReceipt;
@@ -3191,6 +4353,40 @@ export class HostAuthoritativeSession {
       return;
     }
 
+    if (this._sharedHubPresenceChannel) {
+      this._syncAuthorizationFromHubChannel({
+        accessGrants: this._sharedHubPresenceChannel.getAccessGrants?.() || [],
+        partyMemberPassportIds: this._sharedHubPresenceChannel.getPartyMemberPassportIds?.() || [],
+        partyLeaderPassportId: this._sharedHubPresenceChannel.getPartyLeaderPassportId?.() || null,
+      });
+    }
+
+    const hostZonePolicy = this._zonePolicyByPeerId.get(this._localPeerId) || null;
+    const requestedHasZone = Boolean(
+      isNonEmptyString(pkt.hubId) ||
+        isNonEmptyString(pkt.settlementId) ||
+        isNonEmptyString(pkt.regionId) ||
+        isNonEmptyString(pkt.topologyLayer) ||
+        isPlainObject(pkt.worldJoinHandshake?.targetZone)
+    );
+
+    const targetZonePolicy = requestedHasZone
+      ? resolveNetworkZonePolicy({
+          hubId: pkt.hubId ?? pkt.worldJoinHandshake?.targetZone?.hubId ?? null,
+          settlementId: pkt.settlementId ?? pkt.worldJoinHandshake?.targetZone?.settlementId ?? null,
+          regionId: pkt.regionId ?? pkt.worldJoinHandshake?.targetZone?.regionId ?? null,
+          topologyLayer: pkt.topologyLayer ?? pkt.worldJoinHandshake?.targetZone?.topologyLayer ?? null,
+          worldPos: pkt.initialPosition ?? pkt.worldJoinHandshake?.targetZone?.worldPos ?? null,
+          networkOnline: true,
+          worldId: this._worldDescriptor.worldId,
+        })
+      : hostZonePolicy ||
+        resolveNetworkZonePolicy({
+          worldPos: pkt.initialPosition ?? null,
+          networkOnline: true,
+          worldId: this._worldDescriptor.worldId,
+        });
+
     let joinDecision = null;
     let departureReceipt = null;
     let sessionProjection = null;
@@ -3200,7 +4396,6 @@ export class HostAuthoritativeSession {
 
     if (isPlainObject(pkt.worldJoinHandshake)) {
       const activePassportIds = this.travelReceiptLedger.getActivePassportIds();
-      // Allow idempotent retry of ROOM_JOIN_REQUEST from the same peer during packet loss
       if (isExistingPeer && existingVault?.passportId) {
         activePassportIds.delete(existingVault.passportId);
       }
@@ -3215,6 +4410,12 @@ export class HostAuthoritativeSession {
         actorId,
         hostWorldDescriptor: this._worldDescriptor,
         hostAdmissionPolicy: this._admissionPolicy,
+        targetZonePolicy: this._dualRealmEnforced ? targetZonePolicy : undefined,
+        ownerPassportId: this._dualRealmEnforced ? this._ownerPassportId : undefined,
+        accessGrants: this._dualRealmEnforced ? this._accessGrants : undefined,
+        partyMemberPassportIds: this._dualRealmEnforced ? this._partyMemberPassportIds : undefined,
+        partyLeaderPassportId: this._dualRealmEnforced ? this._partyLeaderPassportId : undefined,
+        enforceOuterWorldInvite: this._dualRealmEnforced,
         activePassportIds,
         connectedPeerCount: isExistingPeer ? Math.max(0, connectedCount - 1) : connectedCount,
         maxPeers: MAX_PARTY_PEERS,
@@ -3258,6 +4459,33 @@ export class HostAuthoritativeSession {
         admissionPolicy: this._admissionPolicy,
       });
       this._sessionProjectionByPeerId.set(peerId, sessionProjection);
+    } else if (
+      this._dualRealmEnforced &&
+      targetZonePolicy.realmScope === REALM_SCOPES.PRIVATE_OUTER_WORLD
+    ) {
+      const rejectDecision = {
+        accepted: false,
+        handshakeId: `hs_missing_${peerId}`,
+        code: PRIVATE_OUTER_WORLD_INVITE_REQUIRED_CODE,
+        reason: 'private_world_invite_required',
+        realmScope: REALM_SCOPES.PRIVATE_OUTER_WORLD,
+        message: `Unauthenticated stranger "${peerId}" cannot enter private outer world "${this._worldDescriptor.worldId}" without passport handshake and owner invite`,
+      };
+      this.transport.send(
+        {
+          wireType: WIRE_MESSAGE_TYPES.ROOM_JOIN_REJECT,
+          roomId: this._roomId,
+          reason: PRIVATE_OUTER_WORLD_INVITE_REQUIRED_CODE,
+          code: PRIVATE_OUTER_WORLD_INVITE_REQUIRED_CODE,
+          message: rejectDecision.message,
+          decision: rejectDecision,
+        },
+        {
+          channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
+          targetPeerId: peerId,
+        }
+      );
+      return;
     } else if (!isExistingPeer && connectedCount >= MAX_PARTY_PEERS) {
       this.transport.send(
         {
@@ -3294,6 +4522,7 @@ export class HostAuthoritativeSession {
       ...(verifiedPassportId ? { passportId: verifiedPassportId } : {}),
     };
     this._peersById.set(peerId, peerIdentity);
+    this._zonePolicyByPeerId.set(peerId, targetZonePolicy);
 
     const slotIndex = this._actorSnapshotsByPeerId.size;
     const initPos = isPlainObject(pkt.initialPosition)
@@ -3323,19 +4552,43 @@ export class HostAuthoritativeSession {
         maxHp: effectiveMaxHp,
         ...(verifiedPassportId ? { passportId: verifiedPassportId } : {}),
         ...(visualFallbackAssetIds.length > 0 ? { visualFallbackAssetIds } : {}),
+        ...(this._dualRealmEnforced
+          ? {
+              realmScope: targetZonePolicy.realmScope,
+              publicShardKey: targetZonePolicy.publicShardKey || null,
+            }
+          : {}),
       });
     }
+
+    const effectiveJoinRegionId = isNonEmptyString(pkt.regionId)
+      ? pkt.regionId.trim()
+      : requestedHasZone && targetZonePolicy.canonicalHubId
+        ? targetZonePolicy.canonicalHubId
+        : !requestedHasZone && this._dualRealmEnforced
+          ? this.regionSubscriptionManager.getPeerActiveRegion(this._localPeerId)?.regionId
+          : undefined;
 
     const peerRegionKey = resolveRegionKeyFromPosition({
       worldId: this._worldDescriptor.worldId,
       domainId: initDomainId,
       floorId: initFloorId,
-      regionId: pkt.regionId,
+      regionId: effectiveJoinRegionId,
       position: initPos,
       regionSpanMeters: this.regionSubscriptionManager.regionSpanMeters,
     });
+    this.regionSubscriptionManager.setRegionRealmMetadata(peerRegionKey, {
+      hubId: pkt.hubId ?? targetZonePolicy.canonicalHubId ?? null,
+      settlementId: pkt.settlementId ?? null,
+      topologyLayer: targetZonePolicy.topologyLayer,
+    });
+    this.regionSubscriptionManager.setPeerRealmState(peerId, {
+      passportId: verifiedPassportId,
+      zonePolicy: targetZonePolicy,
+    });
     this.regionSubscriptionManager.setPeerActiveRegion(peerId, peerRegionKey, {
       passportId: verifiedPassportId,
+      zonePolicy: targetZonePolicy,
     });
 
     this._reconnectVaultByPeerId.set(peerId, {
@@ -3370,7 +4623,7 @@ export class HostAuthoritativeSession {
     const joinMutations = [
       {
         kind: 'peer_joined',
-        globalPartyScope: true,
+        globalPartyScope: !this._dualRealmEnforced,
         peerIdentity: { ...peerIdentity },
         actorSnapshot: deepCloneJson(this._actorSnapshotsByPeerId.get(peerId)),
         balancesCp: {
@@ -3404,6 +4657,7 @@ export class HostAuthoritativeSession {
       worldDescriptor: this._worldDescriptor,
       protocolCapabilities: this._protocolCapabilities,
       joinDecision,
+      assignedZonePolicy: targetZonePolicy,
       departureReceipt,
       sessionProjection,
       initialBootstrap,
@@ -3416,9 +4670,11 @@ export class HostAuthoritativeSession {
       targetPeerId: peerId,
     });
 
-    // Broadcast incremental peer_joined mutation to other already-connected peers
     this._broadcastSyncFrameFromHost(baseFrame, allPatches, joinMutations, peerId);
-    this._emitSyncFrame(baseFrame);
+    const hostViewFrame = this._dualRealmEnforced
+      ? this._scopeSyncFrameForPeer(baseFrame, allPatches, [], this._localPeerId)
+      : baseFrame;
+    this._emitSyncFrame(hostViewFrame);
   }
 
   _handleClientLeaveOrDropOnHost(peerId, preserveSession = true) {
@@ -3441,6 +4697,7 @@ export class HostAuthoritativeSession {
       this.regionSubscriptionManager.removePeer(peerId);
       this._peersById.delete(peerId);
       this._actorSnapshotsByPeerId.delete(peerId);
+      this._zonePolicyByPeerId.delete(peerId);
       this._sessionProjectionByPeerId.delete(peerId);
       this._lastBroadcastAppearanceByPeer.delete(peerId);
       this._reconnectVaultByPeerId.delete(peerId);
@@ -3473,7 +4730,10 @@ export class HostAuthoritativeSession {
       leaveMutations
     );
     this._broadcastSyncFrameFromHost(baseFrame, allPatches, leaveMutations);
-    this._emitSyncFrame(baseFrame);
+    const hostViewFrame = this._dualRealmEnforced
+      ? this._scopeSyncFrameForPeer(baseFrame, allPatches, [], this._localPeerId)
+      : baseFrame;
+    this._emitSyncFrame(hostViewFrame);
   }
 
   _initiateAutomaticReconnectRecovery() {
@@ -3534,6 +4794,37 @@ export class HostAuthoritativeSession {
       return;
     }
 
+    const peerZone = this._zonePolicyByPeerId.get(peerId);
+    if (
+      this._dualRealmEnforced &&
+      peerZone?.realmScope === REALM_SCOPES.PRIVATE_OUTER_WORLD
+    ) {
+      const check = canPeerEnterOuterWorld({
+        worldId: this._worldDescriptor.worldId,
+        ownerPassportId: this._ownerPassportId,
+        candidatePassportId: vault.passportId,
+        accessGrants: this._accessGrants,
+        partyMemberPassportIds: this._partyMemberPassportIds,
+        partyLeaderPassportId: this._partyLeaderPassportId,
+      });
+      if (!check.allowed) {
+        this.transport.send(
+          {
+            wireType: WIRE_MESSAGE_TYPES.ROOM_JOIN_REJECT,
+            roomId: this._roomId,
+            reason: PRIVATE_OUTER_WORLD_INVITE_REQUIRED_CODE,
+            code: PRIVATE_OUTER_WORLD_INVITE_REQUIRED_CODE,
+            message: 'Outer-world access was revoked while disconnected',
+          },
+          {
+            channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
+            targetPeerId: peerId,
+          }
+        );
+        return;
+      }
+    }
+
     const peer = this._peersById.get(peerId);
     if (peer) {
       peer.connected = true;
@@ -3582,7 +4873,7 @@ export class HostAuthoritativeSession {
     const reconnectMutations = [
       {
         kind: 'peer_reconnected',
-        globalPartyScope: true,
+        globalPartyScope: !this._dualRealmEnforced,
         peerId,
       },
     ];
@@ -3619,7 +4910,10 @@ export class HostAuthoritativeSession {
     );
 
     this._broadcastSyncFrameFromHost(baseFrame, allPatches, reconnectMutations, peerId);
-    this._emitSyncFrame(baseFrame);
+    const hostViewFrame = this._dualRealmEnforced
+      ? this._scopeSyncFrameForPeer(baseFrame, allPatches, [], this._localPeerId)
+      : baseFrame;
+    this._emitSyncFrame(hostViewFrame);
   }
 
   /**
@@ -3634,6 +4928,8 @@ export class HostAuthoritativeSession {
     this._unsubTransportReconnect?.();
     this._syncFrameListeners.clear();
     this._travelReceiptListeners.clear();
+    this._evictionListeners.clear();
+    this._sharedHubPresenceChannel = null;
 
     if (this._serviceOwnership.combatService === 'internal') {
       this.combatService?.dispose?.();

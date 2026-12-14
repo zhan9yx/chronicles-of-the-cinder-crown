@@ -1,9 +1,10 @@
 /**
  * @file src/network/WorldJoinHandshake.js
- * WorldJoinHandshake protocol, PassportAdmissionPolicy enforcement, economy trust circle
- * isolation ('single_or_friends' vs 'verified_season'), decoupled identity verification,
- * non-destructive level_sync combat projection, cosmetic visual fallback, and idempotent
- * TravelReceipt lifecycle ledger (src/contracts/Travel.d.ts, Wave 8 W8-B6-05).
+ * WorldJoinHandshake protocol, Dual-Realm zone admission enforcement (L0 shared_hub_public
+ * vs L1/L2 private_outer_world via RealmVisibilityPolicy), PassportAdmissionPolicy enforcement,
+ * economy trust circle isolation ('single_or_friends' vs 'verified_season'), decoupled identity
+ * verification, non-destructive level_sync combat projection, cosmetic visual fallback, and
+ * idempotent TravelReceipt lifecycle ledger (src/contracts/Travel.d.ts, Wave 8 W8-B6-05 / W8-B7-03).
  */
 
 import {
@@ -13,10 +14,18 @@ import {
   validateDecoupledIdentityBundle,
 } from '../core/IdentityIds.js';
 import {
+  REALM_SCOPES,
+  canPeerEnterOuterWorld,
+  isSharedPublicHubId,
+  resolveZoneRealmPolicy,
+} from '../core/RealmVisibilityPolicy.js';
+import {
   MAX_PARTY_PEERS,
   computeCanonicalStateHash,
   computeFnv1a32Hex,
 } from './WireProtocol.js';
+
+export const PRIVATE_OUTER_WORLD_INVITE_REQUIRED_CODE = 'PRIVATE_OUTER_WORLD_INVITE_REQUIRED';
 
 export const VALID_ECONOMY_TRUST_CIRCLES = Object.freeze([
   'single_or_friends',
@@ -75,6 +84,58 @@ function deepClonePlain(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
+function normalizeLegacyNetworkHubAlias(idOrAlias) {
+  if (!isNonEmptyString(idOrAlias)) return null;
+  const trimmed = idOrAlias.trim();
+  if (trimmed === 'hub_greysail_freeport') {
+    return 'hub_grand_freeport';
+  }
+  return trimmed;
+}
+
+/**
+ * Resolves a canonical RealmVisibilityPolicy zone policy from network handshake or region
+ * parameters, attaching `worldId` onto private outer-world policies so cross-world visibility
+ * evaluations remain strictly isolated.
+ *
+ * @param {object} [zoneInput]
+ * @returns {Readonly<object>}
+ */
+export function resolveNetworkZonePolicy(zoneInput = {}) {
+  const input = isPlainObject(zoneInput) ? zoneInput : {};
+  const rawHubId = normalizeLegacyNetworkHubAlias(input.hubId);
+  const rawSettlementId = normalizeLegacyNetworkHubAlias(input.settlementId);
+  const rawRegionId = normalizeLegacyNetworkHubAlias(input.regionId);
+
+  const candidateHubId =
+    rawHubId || (rawRegionId && isSharedPublicHubId(rawRegionId) ? rawRegionId : null);
+  const candidateSettlementId = rawSettlementId || rawRegionId || null;
+
+  const basePolicy = resolveZoneRealmPolicy({
+    hubId: candidateHubId,
+    settlementId: candidateSettlementId,
+    topologyLayer: isNonEmptyString(input.topologyLayer) ? input.topologyLayer.trim() : null,
+    worldPos: isPlainObject(input.worldPos)
+      ? input.worldPos
+      : isPlainObject(input.position)
+        ? input.position
+        : null,
+    networkOnline: input.networkOnline !== false,
+  });
+
+  if (
+    basePolicy.realmScope === REALM_SCOPES.PRIVATE_OUTER_WORLD &&
+    isNonEmptyString(input.worldId)
+  ) {
+    return Object.freeze({
+      ...basePolicy,
+      worldId: input.worldId.trim(),
+    });
+  }
+
+  return basePolicy;
+}
+
 export function isNewcomerCompanionCarryMode(mode) {
   return mode === 'fresh_companion' || mode === 'newcomer_companion';
 }
@@ -101,6 +162,9 @@ export function createDefaultWorldDescriptor(overrides = {}) {
     worldSeed,
     worldMode: overrides.worldMode === 'official_standard' ? 'official_standard' : 'free_random',
     ...(isNonEmptyString(overrides.presetId) ? { presetId: overrides.presetId.trim() } : {}),
+    ...(isNonEmptyString(overrides.ownerPassportId)
+      ? { ownerPassportId: overrides.ownerPassportId.trim() }
+      : {}),
     generatorVersion:
       Number.isInteger(overrides.generatorVersion) && overrides.generatorVersion >= 1
         ? overrides.generatorVersion
@@ -425,12 +489,28 @@ export function computeSessionCombatProjection(manifestOrPassport, admissionPoli
 
 /**
  * Evaluates a WorldJoinHandshake on the Host against host WorldDescriptor,
+ * Dual-Realm Zone Visibility Policy (`shared_hub_public` vs `private_outer_world`),
  * PassportAdmissionPolicy, active passport locks, room capacity, and known visual assets.
  *
  * @param {object} context
- * @param {import('../contracts/Travel.js').WorldJoinHandshake & { actorId?: string }} context.handshake
- * @param {import('../contracts/WorldInstance.js').WorldDescriptor} context.hostWorldDescriptor
- * @param {import('../contracts/Travel.js').PassportAdmissionPolicy} [context.hostAdmissionPolicy]
+ * @param {import('../contracts/Travel.js').WorldJoinHandshake & { actorId?: string, targetZone?: object, hubId?: string, settlementId?: string, regionId?: string, topologyLayer?: string, worldPos?: object }} context.handshake
+ * @param {import('../contracts/WorldInstance.js').WorldDescriptor & { ownerPassportId?: string }} context.hostWorldDescriptor
+ * @param {import('../contracts/Travel.js').PassportAdmissionPolicy & { ownerPassportId?: string }} [context.hostAdmissionPolicy]
+ * @param {string | null} [context.ownerPassportId]
+ * @param {ReadonlyArray<object>} [context.accessGrants]
+ * @param {ReadonlyArray<string> | ReadonlySet<string>} [context.partyMemberPassportIds]
+ * @param {boolean} [context.partyAuthorized]
+ * @param {string | null} [context.partyLeaderPassportId]
+ * @param {object | null} [context.targetZone]
+ * @param {object | null} [context.targetZonePolicy]
+ * @param {string | null} [context.hubId]
+ * @param {string | null} [context.settlementId]
+ * @param {string | null} [context.regionId]
+ * @param {string | null} [context.topologyLayer]
+ * @param {object | null} [context.worldPos]
+ * @param {boolean} [context.networkOnline]
+ * @param {boolean} [context.enforceOuterWorldInvite]
+ * @param {number} [context.nowMs]
  * @param {Set<string> | string[]} [context.activePassportIds]
  * @param {number} [context.connectedPeerCount=1]
  * @param {number} [context.maxPeers=4]
@@ -438,9 +518,11 @@ export function computeSessionCombatProjection(manifestOrPassport, admissionPoli
  * @param {Set<string> | string[] | null} [context.knownVisualAssetIds=null]
  * @param {string} [context.defaultArrivalSocketId='arrival_freeport_gate_01']
  * @returns {{
- *   decision: import('../contracts/Travel.js').WorldJoinDecision,
+ *   decision: import('../contracts/Travel.js').WorldJoinDecision & Record<string, unknown>,
  *   sanitizedManifest: import('../contracts/Travel.js').PassportJoinManifest | null,
  *   sessionProjection: ReturnType<typeof computeSessionCombatProjection> | null,
+ *   targetZonePolicy: Readonly<object>,
+ *   outerWorldAccess?: Readonly<object> | null,
  *   identityErrors?: Array<{ field: string, code: string, message: string }>
  * }}
  */
@@ -456,6 +538,23 @@ export function evaluateWorldJoinHandshake(context = {}) {
     context.hostAdmissionPolicy || handshake.admissionPolicy || DEFAULT_PASSPORT_ADMISSION_POLICY
   );
   const rawManifest = isPlainObject(handshake.passportManifest) ? handshake.passportManifest : {};
+
+  // Resolve target zone realm policy (`shared_hub_public` vs `private_outer_world`)
+  const mergedZoneSpec = {
+    ...(isPlainObject(handshake.targetZone) ? handshake.targetZone : {}),
+    ...(isPlainObject(context.targetZone) ? context.targetZone : {}),
+  };
+  const targetZonePolicy = isPlainObject(context.targetZonePolicy)
+    ? context.targetZonePolicy
+    : resolveNetworkZonePolicy({
+        hubId: context.hubId ?? handshake.hubId ?? mergedZoneSpec.hubId ?? null,
+        settlementId: context.settlementId ?? handshake.settlementId ?? mergedZoneSpec.settlementId ?? null,
+        regionId: context.regionId ?? handshake.regionId ?? mergedZoneSpec.regionId ?? null,
+        topologyLayer: context.topologyLayer ?? handshake.topologyLayer ?? mergedZoneSpec.topologyLayer ?? null,
+        worldPos: context.worldPos ?? handshake.worldPos ?? mergedZoneSpec.worldPos ?? null,
+        networkOnline: context.networkOnline ?? handshake.networkOnline ?? mergedZoneSpec.networkOnline ?? true,
+        worldId: hostWorld.worldId,
+      });
 
   // 1. P0-5 Decoupled identity validation (rejects peerId === passportId or wrong prefixes)
   const identityCheck = validateJoinIdentityDecoupling({
@@ -478,6 +577,7 @@ export function evaluateWorldJoinHandshake(context = {}) {
       },
       sanitizedManifest: null,
       sessionProjection: null,
+      targetZonePolicy,
       identityErrors: identityCheck.errors,
     };
   }
@@ -496,11 +596,72 @@ export function evaluateWorldJoinHandshake(context = {}) {
         },
         sanitizedManifest: null,
         sessionProjection: null,
+        targetZonePolicy,
       };
     }
   }
 
-  // 2. Room capacity check
+  // 2. Dual-Realm Visibility & Private Outer World Gate (W8-B7-03)
+  // - L0 shared_hub_public: strangers ARE admitted (mandatoryOnlineVisibility: true, allowStrangerPresence: true)
+  // - L1/L2 private_outer_world: MUST pass canPeerEnterOuterWorld when dual-realm ownership context is active
+  let outerWorldAccess = null;
+  if (targetZonePolicy.realmScope === REALM_SCOPES.PRIVATE_OUTER_WORLD) {
+    const ownerPassportId = isNonEmptyString(context.ownerPassportId)
+      ? context.ownerPassportId.trim()
+      : isNonEmptyString(hostWorld.ownerPassportId)
+        ? hostWorld.ownerPassportId.trim()
+        : isNonEmptyString(context.hostAdmissionPolicy?.ownerPassportId)
+          ? context.hostAdmissionPolicy.ownerPassportId.trim()
+          : isNonEmptyString(handshake.ownerPassportId)
+            ? handshake.ownerPassportId.trim()
+            : null;
+
+    const shouldEnforceOuterWorldGate =
+      context.enforceOuterWorldInvite !== false &&
+      Boolean(
+        ownerPassportId ||
+          context.enforceOuterWorldInvite === true ||
+          isPlainObject(context.targetZonePolicy) ||
+          isPlainObject(context.targetZone) ||
+          isPlainObject(handshake.targetZone) ||
+          isNonEmptyString(context.topologyLayer) ||
+          isNonEmptyString(handshake.topologyLayer) ||
+          context.accessGrants !== undefined ||
+          context.partyMemberPassportIds !== undefined
+      );
+
+    if (shouldEnforceOuterWorldGate) {
+      outerWorldAccess = canPeerEnterOuterWorld({
+        worldId: hostWorld.worldId,
+        ownerPassportId,
+        candidatePassportId: manifest.passportId,
+        accessGrants: Array.isArray(context.accessGrants) ? context.accessGrants : [],
+        partyMemberPassportIds: context.partyMemberPassportIds || [],
+        partyAuthorized: context.partyAuthorized,
+        partyLeaderPassportId: context.partyLeaderPassportId,
+        nowMs: context.nowMs,
+      });
+
+      if (!outerWorldAccess.allowed) {
+        return {
+          decision: {
+            accepted: false,
+            handshakeId,
+            code: PRIVATE_OUTER_WORLD_INVITE_REQUIRED_CODE,
+            reason: outerWorldAccess.reason,
+            realmScope: REALM_SCOPES.PRIVATE_OUTER_WORLD,
+            message: `Uninvited stranger "${manifest.passportId}" cannot enter private outer world "${hostWorld.worldId}" (${outerWorldAccess.reason})`,
+          },
+          sanitizedManifest: null,
+          sessionProjection: null,
+          targetZonePolicy,
+          outerWorldAccess,
+        };
+      }
+    }
+  }
+
+  // 3. Room capacity check
   const maxPeers = Math.max(1, Math.floor(Number(context.maxPeers ?? MAX_PARTY_PEERS)));
   const connectedPeerCount = Math.max(0, Math.floor(Number(context.connectedPeerCount ?? 0)));
   if (connectedPeerCount >= maxPeers) {
@@ -513,10 +674,11 @@ export function evaluateWorldJoinHandshake(context = {}) {
       },
       sanitizedManifest: null,
       sessionProjection: null,
+      targetZonePolicy,
     };
   }
 
-  // 3. Duplicate active passport lock check
+  // 4. Duplicate active passport lock check
   const activePassports =
     context.activePassportIds instanceof Set
       ? context.activePassportIds
@@ -531,10 +693,11 @@ export function evaluateWorldJoinHandshake(context = {}) {
       },
       sanitizedManifest: null,
       sessionProjection: null,
+      targetZonePolicy,
     };
   }
 
-  // 4. Gameplay compatibility gates (rulesetHash, gameplayManifestHash, generatorVersion)
+  // 5. Gameplay compatibility gates (rulesetHash, gameplayManifestHash, generatorVersion)
   const clientWorld = isPlainObject(handshake.worldDescriptor) ? handshake.worldDescriptor : {};
 
   if (
@@ -550,6 +713,7 @@ export function evaluateWorldJoinHandshake(context = {}) {
       },
       sanitizedManifest: null,
       sessionProjection: null,
+      targetZonePolicy,
     };
   }
 
@@ -567,6 +731,7 @@ export function evaluateWorldJoinHandshake(context = {}) {
       },
       sanitizedManifest: null,
       sessionProjection: null,
+      targetZonePolicy,
     };
   }
 
@@ -588,10 +753,11 @@ export function evaluateWorldJoinHandshake(context = {}) {
       },
       sanitizedManifest: null,
       sessionProjection: null,
+      targetZonePolicy,
     };
   }
 
-  // 5. Economy trust circle isolation ('single_or_friends' vs 'verified_season')
+  // 6. Economy trust circle isolation ('single_or_friends' vs 'verified_season')
   if (hostPolicy.economyTrustCircle === 'verified_season') {
     if (manifest.trustDomain !== 'season') {
       return {
@@ -603,6 +769,7 @@ export function evaluateWorldJoinHandshake(context = {}) {
         },
         sanitizedManifest: null,
         sessionProjection: null,
+        targetZonePolicy,
       };
     }
 
@@ -618,12 +785,13 @@ export function evaluateWorldJoinHandshake(context = {}) {
           },
           sanitizedManifest: null,
           sessionProjection: null,
+          targetZonePolicy,
         };
       }
     }
   }
 
-  // 6. Foreign equipment & travel wallet policy check
+  // 7. Foreign equipment & travel wallet policy check
   if (
     !hostPolicy.allowForeignEquipment &&
     !isNewcomerCompanionCarryMode(hostPolicy.carryMode) &&
@@ -638,6 +806,7 @@ export function evaluateWorldJoinHandshake(context = {}) {
       },
       sanitizedManifest: null,
       sessionProjection: null,
+      targetZonePolicy,
     };
   }
 
@@ -654,10 +823,11 @@ export function evaluateWorldJoinHandshake(context = {}) {
       },
       sanitizedManifest: null,
       sessionProjection: null,
+      targetZonePolicy,
     };
   }
 
-  // 7. Missing cosmetic / visual pack graceful fallback (never rejects when fallback is allowed)
+  // 8. Missing cosmetic / visual pack graceful fallback (never rejects when fallback is allowed)
   const visualFallbackAssetIds = [];
   const clientVisualHash = isNonEmptyString(handshake.visualManifestHash)
     ? handshake.visualManifestHash.trim()
@@ -703,10 +873,11 @@ export function evaluateWorldJoinHandshake(context = {}) {
       },
       sanitizedManifest: null,
       sessionProjection: null,
+      targetZonePolicy,
     };
   }
 
-  // 8. Compute non-destructive carry-mode combat projection
+  // 9. Compute non-destructive carry-mode combat projection
   const sessionProjection = computeSessionCombatProjection(manifest, hostPolicy);
   if (isNewcomerCompanionCarryMode(hostPolicy.carryMode)) {
     // Vault carried loadout at home during companion session without deleting from CharacterPassport
@@ -722,7 +893,32 @@ export function evaluateWorldJoinHandshake(context = {}) {
   const travelId = `trv_${computeFnv1a32Hex(`${hostWorld.worldId}:${manifest.passportId}:${handshakeId}`)}`;
   const assignedArrivalSocketId = isNonEmptyString(context.defaultArrivalSocketId)
     ? context.defaultArrivalSocketId.trim()
-    : 'arrival_freeport_gate_01';
+    : targetZonePolicy.realmScope === REALM_SCOPES.SHARED_HUB_PUBLIC &&
+        targetZonePolicy.canonicalHubId === 'hub_grand_freeport'
+      ? 'fp_arr_guest_dock'
+      : 'arrival_freeport_gate_01';
+
+  const realmDecisionMetadata =
+    targetZonePolicy.realmScope === REALM_SCOPES.SHARED_HUB_PUBLIC
+      ? {
+          realmScope: REALM_SCOPES.SHARED_HUB_PUBLIC,
+          publicShardKey: targetZonePolicy.publicShardKey,
+          canonicalHubId: targetZonePolicy.canonicalHubId,
+          mandatoryOnlineVisibility: true,
+          allowStrangerPresence: true,
+          autoJoinPublicShard: true,
+        }
+      : {
+          realmScope: REALM_SCOPES.PRIVATE_OUTER_WORLD,
+          mandatoryOnlineVisibility: false,
+          allowStrangerPresence: false,
+          ...(outerWorldAccess
+            ? {
+                outerWorldAccessReason: outerWorldAccess.reason,
+                grantId: outerWorldAccess.grantId,
+              }
+            : {}),
+        };
 
   return {
     decision: {
@@ -734,9 +930,12 @@ export function evaluateWorldJoinHandshake(context = {}) {
       assignedArrivalSocketId,
       derivedLevelSyncCap: sessionProjection.derivedLevelSyncCap,
       visualFallbackAssetIds,
+      ...realmDecisionMetadata,
     },
     sanitizedManifest: manifest,
     sessionProjection,
+    targetZonePolicy,
+    outerWorldAccess,
   };
 }
 
@@ -1098,7 +1297,7 @@ export function applyTravelReceiptToPassportIdempotent(passport, receipt, applie
   }
 
   seenSet.add(receipt.receiptId);
-  if ( !(appliedReceiptIds instanceof Set) ) {
+  if (!(appliedReceiptIds instanceof Set)) {
     Object.defineProperty(passport, '_appliedTravelReceiptIds', {
       value: Array.from(seenSet),
       writable: true,

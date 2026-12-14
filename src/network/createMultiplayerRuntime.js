@@ -5,26 +5,33 @@
  * Honesty & Ownership Invariants:
  * - Initial state is strictly 'DISCONNECTED' (phase 'disconnected'), role is 'offline',
  *   and session.getPeers() is strictly [] (0 fake peers, 0 premature connected=true).
- * - Exposes distinct transport, session, and replicator3D instances while wiring
- *   authoritative PeerSyncFrames into replicator3D automatically.
+ * - Exposes distinct transport, session, replicator3D, and hubPresenceChannel instances while
+ *   wiring authoritative PeerSyncFrames and L0 Shared Hub presence into replicator3D automatically.
  * - Forwards externally injected host WorldSession domain services to HostAuthoritativeSession
  *   without ever disposing external host services on leaveRoom() or runtime.dispose() (P0-2).
- * - Production experimental gate: MULTIPLAYER_EXPERIMENTAL_FLAG defaults to false
+ * - Production experimental gate: MULTIPLAYER_EXPERIMENTAL_DEFAULT_ENABLED defaults to false
  *   until explicitly opted in via config.
  */
 
 import { CONTRACT_VERSION } from './WireProtocol.js';
 import { TransportLayer } from './TransportLayer.js';
-import { HostAuthoritativeSession } from './HostAuthoritativeSession.js';
 import { ClientReplicator3D } from './ClientReplicator3D.js';
+import { SharedHubPresenceChannel } from './SharedHubPresenceChannel.js';
+import { HostAuthoritativeSession } from './HostAuthoritativeSession.js';
 
 export const MULTIPLAYER_EXPERIMENTAL_DEFAULT_ENABLED = false;
 
 /**
- * Creates an honest, host-authoritative NetworkRuntime bundle matching src/contracts/Multiplayer.d.ts.
+ * Creates an honest, host-authoritative Dual-Realm NetworkRuntime bundle matching
+ * src/contracts/Multiplayer.d.ts plus Wave 8 W8-B7-03 Shared L0 Hub Presence support.
  *
  * @param {object} [config]
- * @returns {import('../contracts/Multiplayer.js').NetworkRuntime & { phase: string, contractVersion: 1 }}
+ * @returns {import('../contracts/Multiplayer.js').NetworkRuntime & {
+ *   phase: string,
+ *   contractVersion: 1,
+ *   hubPresenceChannel: SharedHubPresenceChannel,
+ *   sharedHubPresence: SharedHubPresenceChannel
+ * }}
  */
 export function createMultiplayerRuntime(config = {}) {
   const localPeerId = String(
@@ -51,6 +58,27 @@ export function createMultiplayerRuntime(config = {}) {
           sceneRoot: config.sceneRoot || null,
         });
 
+  const hubPresenceChannel =
+    config.hubPresenceChannel instanceof SharedHubPresenceChannel
+      ? config.hubPresenceChannel
+      : new SharedHubPresenceChannel({
+          transport,
+          localPeerId,
+          localActorId,
+          passport: config.passport || null,
+          passportId: config.passportId || config.passport?.passportId || null,
+          displayName: config.displayName || config.passport?.identity?.name || localPeerId,
+          networkOnline: config.networkOnline !== false,
+          replicator3D,
+          initialPosition: config.initialPosition,
+          initialYaw: config.initialYaw,
+          wardrobeAppearance: config.wardrobeAppearance,
+          activeTitleId: config.activeTitleId,
+          activeTitleZh: config.activeTitleZh,
+          activeMountId: config.activeMountId,
+          onEvictFromOuterWorld: config.onEvictFromOuterWorld,
+        });
+
   const session =
     config.session instanceof HostAuthoritativeSession
       ? config.session
@@ -60,9 +88,11 @@ export function createMultiplayerRuntime(config = {}) {
           localActorId,
           transport,
           replicator3D,
+          hubPresenceChannel,
         });
 
   session.attachReplicator3D(replicator3D);
+  session.attachSharedHubPresenceChannel(hubPresenceChannel);
   const unsubSync = session.onSyncFrame((frame) => {
     replicator3D.applySyncFrame(frame);
   });
@@ -88,9 +118,12 @@ export function createMultiplayerRuntime(config = {}) {
     transport,
     session,
     replicator3D,
+    hubPresenceChannel,
+    sharedHubPresence: hubPresenceChannel,
 
     async connect(endpointUrl) {
       await transport.connect(endpointUrl);
+      hubPresenceChannel.notifyTransportConnected();
       if (config.autoJoinRoom && config.roomId) {
         await session.joinRoom(config.roomId, config);
       }
@@ -113,6 +146,8 @@ export function createMultiplayerRuntime(config = {}) {
       for (let i = 0; i < peers.length; i += 1) {
         if (peers[i].connected) connectedPeerCount += 1;
       }
+      const activeZone =
+        session.activeZonePolicy || hubPresenceChannel.activeZonePolicy || null;
       return {
         state: transport.state,
         role: session.role,
@@ -125,6 +160,9 @@ export function createMultiplayerRuntime(config = {}) {
         worldDescriptor: session.worldDescriptor || null,
         passportId: session.passportId || null,
         protocolCapabilities: session.protocolCapabilities,
+        realmScope: activeZone?.realmScope || null,
+        publicShardKey: activeZone?.publicShardKey || hubPresenceChannel.activeShardKey || null,
+        offlineFallbackMode: activeZone?.offlineFallbackMode || hubPresenceChannel.offlineFallbackMode,
       };
     },
 
@@ -132,6 +170,7 @@ export function createMultiplayerRuntime(config = {}) {
       if (disposed) return;
       disposed = true;
       unsubSync();
+      hubPresenceChannel.dispose();
       replicator3D.unbind();
       replicator3D.dispose();
       await session.dispose();

@@ -1,15 +1,22 @@
 /**
  * @file src/network/RegionSubscriptionManager.js
  * Partitioned deterministic region subscription router, ordered RegionDeltaPatch builder,
+ * Dual-Realm visibility & outer-world authorization filter (RealmVisibilityPolicy),
  * privacy redaction guard, bounded delta-log compactor with RegionCheckpoint snapshots,
- * and ReconnectCatchupEnvelope assembler (src/contracts/RegionDelta.d.ts, Wave 8 W8-B6-05).
+ * and ReconnectCatchupEnvelope assembler (src/contracts/RegionDelta.d.ts, Wave 8 W8-B6-05 / W8-B7-03).
  */
 
+import {
+  REALM_SCOPES,
+  canPeerEnterOuterWorld,
+  evaluatePeerVisibility,
+} from '../core/RealmVisibilityPolicy.js';
 import {
   canonicalStringify,
   computeCanonicalStateHash,
   computeFnv1a32Hex,
 } from './WireProtocol.js';
+import { resolveNetworkZonePolicy } from './WorldJoinHandshake.js';
 
 const FORBIDDEN_PRIVATE_PAYLOAD_KEYS = new Set([
   'privateStash',
@@ -18,6 +25,9 @@ const FORBIDDEN_PRIVATE_PAYLOAD_KEYS = new Set([
   'homeStash',
   'hiddenFortune',
   'hiddenFortuneVector',
+  'omenSeedSalt',
+  'rawSeed',
+  'worldSeed',
   'otherWorldPlotStates',
   'undisclosedCodexEntries',
   'secretUnrevealedPayload',
@@ -144,8 +154,8 @@ export function resolveRegionKeyFromPosition(params = {}) {
 }
 
 /**
- * Recursively strips private stashes, @internal hiddenFortune vectors, and unrevealed secret
- * encounter fields so sensitive single-player or hidden server data never crosses the wire.
+ * Recursively strips private stashes, @internal hiddenFortune vectors, raw seeds, and unrevealed
+ * secret encounter fields so sensitive single-player or hidden server data never crosses the wire.
  *
  * @param {unknown} payload
  * @returns {{ blocked: boolean, sanitized: Record<string, unknown>, redactedFields: number }}
@@ -210,7 +220,8 @@ export function sanitizeRegionOperationPayload(payload, kind = '') {
 
 /**
  * Manages per-region delta logs, periodic state checkpoints, adjacency subscriptions,
- * and per-peer filtered DeltaSyncFrame / ReconnectCatchupEnvelope generation.
+ * Dual-Realm outer-world access gating, and per-peer filtered DeltaSyncFrame /
+ * ReconnectCatchupEnvelope generation.
  */
 export class RegionSubscriptionManager {
   /**
@@ -223,6 +234,8 @@ export class RegionSubscriptionManager {
    * @param {number} [options.maxRetainedBytesPerRegion=131072]
    * @param {number} [options.checkpointIntervalRevisions=16]
    * @param {object | null} [options.externalRegionDeltaStore=null]
+   * @param {boolean} [options.enforceOuterWorldAccess=false]
+   * @param {string | null} [options.ownerPassportId=null]
    */
   constructor(options = {}) {
     this.worldId = isNonEmptyString(options.worldId) ? options.worldId.trim() : 'world_default000000';
@@ -250,7 +263,8 @@ export class RegionSubscriptionManager {
      *   pendingBaseHash: string,
      *   patchLog: import('../contracts/RegionDelta.js').RegionDeltaPatch[],
      *   retainedBytes: number,
-     *   latestCheckpoint: import('../contracts/RegionDelta.js').RegionCheckpoint | null
+     *   latestCheckpoint: import('../contracts/RegionDelta.js').RegionCheckpoint | null,
+     *   realmMeta: object | null
      * }>}
      */
     this._regions = new Map();
@@ -267,6 +281,30 @@ export class RegionSubscriptionManager {
     /** @type {Map<string, string>} */
     this._activeRegionTokenByPeer = new Map();
 
+    // Dual-Realm Visibility & Private Outer World Authorization State (W8-B7-03)
+    this._enforceOuterWorldAccess = Boolean(options.enforceOuterWorldAccess || options.ownerPassportId);
+    this._ownerPassportId = isNonEmptyString(options.ownerPassportId) ? options.ownerPassportId.trim() : null;
+    this._accessGrants = Array.isArray(options.accessGrants) ? [...options.accessGrants] : [];
+    this._partyMemberPassportIds = new Set(
+      Array.isArray(options.partyMemberPassportIds) ? options.partyMemberPassportIds : []
+    );
+    this._partyLeaderPassportId = isNonEmptyString(options.partyLeaderPassportId)
+      ? options.partyLeaderPassportId.trim()
+      : null;
+    this._partyAuthorized = options.partyAuthorized;
+    this._authNowMs = null;
+
+    /**
+     * peerId -> { passportId: string | null, zonePolicy: object | null, networkOnline: boolean }
+     * @type {Map<string, { passportId: string | null, zonePolicy: object | null, networkOnline: boolean }>}
+     */
+    this._peerRealmStateById = new Map();
+
+    this.telemetry = {
+      unauthorizedRegionBlocks: 0,
+      evictedPrivateSubscriptions: 0,
+    };
+
     this._opCounter = 0;
     this._subCounter = 0;
     this._checkpointCounter = 0;
@@ -276,6 +314,269 @@ export class RegionSubscriptionManager {
     if (isNonEmptyString(worldId)) {
       this.worldId = worldId.trim();
     }
+  }
+
+  /**
+   * Updates authoritative Dual-Realm private outer-world authorization context (`ownerPassportId`,
+   * `accessGrants`, `partyMemberPassportIds`).
+   */
+  setRealmAuthorizationContext(ctx = {}) {
+    if (ctx.enforceOuterWorldAccess !== undefined) {
+      this._enforceOuterWorldAccess = Boolean(ctx.enforceOuterWorldAccess);
+    } else if (isNonEmptyString(ctx.ownerPassportId)) {
+      this._enforceOuterWorldAccess = true;
+    }
+    if (isNonEmptyString(ctx.worldId)) {
+      this.worldId = ctx.worldId.trim();
+    }
+    if (ctx.ownerPassportId !== undefined) {
+      this._ownerPassportId = isNonEmptyString(ctx.ownerPassportId) ? ctx.ownerPassportId.trim() : null;
+    }
+    if (Array.isArray(ctx.accessGrants)) {
+      this._accessGrants = [...ctx.accessGrants];
+    }
+    if (ctx.partyMemberPassportIds !== undefined) {
+      this._partyMemberPassportIds = new Set();
+      if (Array.isArray(ctx.partyMemberPassportIds) || ctx.partyMemberPassportIds instanceof Set) {
+        for (const id of ctx.partyMemberPassportIds) {
+          if (isNonEmptyString(id)) {
+            this._partyMemberPassportIds.add(id.trim());
+          }
+        }
+      }
+    }
+    if (ctx.partyLeaderPassportId !== undefined) {
+      this._partyLeaderPassportId = isNonEmptyString(ctx.partyLeaderPassportId)
+        ? ctx.partyLeaderPassportId.trim()
+        : null;
+    }
+    if (ctx.partyAuthorized !== undefined) {
+      this._partyAuthorized = ctx.partyAuthorized;
+    }
+    if (ctx.nowMs !== undefined) {
+      this._authNowMs = Number.isFinite(Number(ctx.nowMs)) ? Number(ctx.nowMs) : null;
+    }
+  }
+
+  /**
+   * Registers explicit topology/hub metadata for a region so custom L0/L1/L2 region keys
+   * resolve deterministic RealmVisibilityPolicy scopes.
+   */
+  setRegionRealmMetadata(regionKeyInput, metadata = {}) {
+    const bucket = this._ensureRegionBucket(regionKeyInput);
+    bucket.realmMeta = {
+      ...(bucket.realmMeta || {}),
+      ...(isPlainObject(metadata) ? metadata : {}),
+    };
+    return this.getRegionZonePolicy(bucket.key);
+  }
+
+  /**
+   * Resolves the RealmVisibilityPolicy zone policy for a region.
+   */
+  getRegionZonePolicy(regionKeyInput, meta = {}) {
+    const key = normalizeRegionKey(regionKeyInput, this.worldId);
+    const tok = formatRegionKey(key, this.worldId);
+    const bucket = this._regions.get(tok);
+    const storedMeta = bucket?.realmMeta || {};
+    return resolveNetworkZonePolicy({
+      hubId: meta.hubId ?? storedMeta.hubId ?? null,
+      settlementId: meta.settlementId ?? storedMeta.settlementId ?? null,
+      regionId: key.regionId,
+      topologyLayer: meta.topologyLayer ?? storedMeta.topologyLayer ?? null,
+      worldPos: meta.worldPos ?? storedMeta.worldPos ?? null,
+      networkOnline: meta.networkOnline !== false,
+      worldId: key.worldId || this.worldId,
+    });
+  }
+
+  /**
+   * Updates tracked identity & active zone policy for a peer.
+   */
+  setPeerRealmState(peerId, state = {}) {
+    if (!isNonEmptyString(peerId)) return null;
+    const cleanPeerId = peerId.trim();
+    const prev = this._peerRealmStateById.get(cleanPeerId) || {
+      passportId: null,
+      zonePolicy: null,
+      networkOnline: true,
+    };
+    const next = {
+      passportId: isNonEmptyString(state.passportId) ? state.passportId.trim() : prev.passportId,
+      zonePolicy: isPlainObject(state.zonePolicy) ? state.zonePolicy : prev.zonePolicy,
+      networkOnline: state.networkOnline !== undefined ? Boolean(state.networkOnline) : prev.networkOnline,
+    };
+    this._peerRealmStateById.set(cleanPeerId, next);
+    return next;
+  }
+
+  getPeerRealmState(peerId) {
+    if (!isNonEmptyString(peerId)) return null;
+    return this._peerRealmStateById.get(peerId.trim()) || null;
+  }
+
+  /**
+   * Evaluates whether `peerId` is authorized to subscribe to or receive deltas from `regionKeyInput`
+   * using `canPeerEnterOuterWorld` + `evaluatePeerVisibility`.
+   */
+  canPeerSubscribeToRegion(peerId, regionKeyInput, meta = {}) {
+    if (!isNonEmptyString(peerId)) {
+      return Object.freeze({ allowed: false, reason: 'invalid_peer_id' });
+    }
+    if (!this._enforceOuterWorldAccess) {
+      return Object.freeze({ allowed: true, reason: 'unrestricted_session' });
+    }
+
+    const cleanPeerId = peerId.trim();
+    const normKey = normalizeRegionKey(regionKeyInput, this.worldId);
+    const peerRealm = this._peerRealmStateById.get(cleanPeerId) || null;
+    const candidatePassportId = isNonEmptyString(meta.passportId)
+      ? meta.passportId.trim()
+      : peerRealm?.passportId || null;
+    const networkOnline =
+      meta.networkOnline !== undefined
+        ? Boolean(meta.networkOnline)
+        : peerRealm?.networkOnline !== false;
+
+    const regionPolicy = this.getRegionZonePolicy(normKey, {
+      ...meta,
+      networkOnline,
+    });
+
+    if (regionPolicy.realmScope === REALM_SCOPES.SHARED_HUB_PUBLIC) {
+      if (!meta.isTransitioningActive && isPlainObject(peerRealm?.zonePolicy)) {
+        if (peerRealm.zonePolicy.realmScope !== REALM_SCOPES.SHARED_HUB_PUBLIC) {
+          return Object.freeze({
+            allowed: false,
+            reason: 'realm_scope_mismatch',
+            realmScope: regionPolicy.realmScope,
+          });
+        }
+        if (
+          peerRealm.zonePolicy.publicShardKey &&
+          regionPolicy.publicShardKey &&
+          peerRealm.zonePolicy.publicShardKey !== regionPolicy.publicShardKey
+        ) {
+          return Object.freeze({
+            allowed: false,
+            reason: 'different_shared_hub_shard',
+            realmScope: regionPolicy.realmScope,
+          });
+        }
+      }
+      return Object.freeze({
+        allowed: true,
+        reason: 'shared_hub_public_open',
+        realmScope: REALM_SCOPES.SHARED_HUB_PUBLIC,
+        publicShardKey: regionPolicy.publicShardKey,
+      });
+    }
+
+    // L1 / L2 private_outer_world strict enforcement via canPeerEnterOuterWorld + evaluatePeerVisibility
+    const nowMs = meta.nowMs ?? this._authNowMs ?? undefined;
+    const targetWorldId = normKey.worldId || this.worldId;
+    const entryCheck = canPeerEnterOuterWorld({
+      worldId: targetWorldId,
+      ownerPassportId: this._ownerPassportId,
+      candidatePassportId,
+      accessGrants: this._accessGrants,
+      partyMemberPassportIds: this._partyMemberPassportIds,
+      partyLeaderPassportId: this._partyLeaderPassportId,
+      partyAuthorized: this._partyAuthorized,
+      nowMs,
+    });
+
+    if (!entryCheck.allowed) {
+      return Object.freeze({
+        allowed: false,
+        reason: entryCheck.reason,
+        realmScope: REALM_SCOPES.PRIVATE_OUTER_WORLD,
+      });
+    }
+
+    const viewerZonePolicy = meta.isTransitioningActive
+      ? regionPolicy
+      : isPlainObject(peerRealm?.zonePolicy)
+        ? peerRealm.zonePolicy
+        : regionPolicy;
+
+    const visCheck = evaluatePeerVisibility({
+      viewerPassportId: candidatePassportId,
+      targetPassportId: this._ownerPassportId || candidatePassportId,
+      viewerZonePolicy,
+      targetZonePolicy: regionPolicy,
+      worldId: targetWorldId,
+      ownerPassportId: this._ownerPassportId,
+      accessGrants: this._accessGrants,
+      partyMemberPassportIds: this._partyMemberPassportIds,
+      partyLeaderPassportId: this._partyLeaderPassportId,
+      partyAuthorized: this._partyAuthorized,
+      nowMs,
+    });
+
+    if (!visCheck.visible) {
+      return Object.freeze({
+        allowed: false,
+        reason: visCheck.reason,
+        realmScope: REALM_SCOPES.PRIVATE_OUTER_WORLD,
+      });
+    }
+
+    return Object.freeze({
+      allowed: true,
+      reason: entryCheck.reason,
+      realmScope: REALM_SCOPES.PRIVATE_OUTER_WORLD,
+      grantId: entryCheck.grantId,
+    });
+  }
+
+  /**
+   * Immediately strips all `private_outer_world` region subscriptions (`active`, `adjacent`,
+   * `party_watch`) for `peerId` and optionally transitions them back to an L0 public hub region.
+   */
+  stripPrivateOuterWorldSubscriptionsForPeer(peerId, fallbackHubRegionKey = null, meta = {}) {
+    if (!isNonEmptyString(peerId)) return 0;
+    const cleanPeerId = peerId.trim();
+    const peerMap = this._subscriptionsByPeer.get(cleanPeerId);
+    let stripped = 0;
+
+    if (peerMap) {
+      for (const [tok, sub] of Array.from(peerMap.entries())) {
+        const subPolicy = this.getRegionZonePolicy(sub.regionKey);
+        if (subPolicy.realmScope === REALM_SCOPES.PRIVATE_OUTER_WORLD) {
+          peerMap.delete(tok);
+          stripped += 1;
+        }
+      }
+    }
+
+    const activeTok = this._activeRegionTokenByPeer.get(cleanPeerId);
+    if (activeTok) {
+      const activeKey = parseRegionKey(activeTok, this.worldId);
+      const activePolicy = this.getRegionZonePolicy(activeKey);
+      if (activePolicy.realmScope === REALM_SCOPES.PRIVATE_OUTER_WORLD) {
+        this._activeRegionTokenByPeer.delete(cleanPeerId);
+      }
+    }
+
+    this.telemetry.evictedPrivateSubscriptions += stripped;
+
+    if (fallbackHubRegionKey) {
+      const hubPolicy = this.getRegionZonePolicy(fallbackHubRegionKey, {
+        topologyLayer: 'L0_fixed_core',
+        ...meta,
+      });
+      this.setPeerRealmState(cleanPeerId, {
+        passportId: meta.passportId,
+        zonePolicy: hubPolicy,
+      });
+      this.setPeerActiveRegion(cleanPeerId, fallbackHubRegionKey, {
+        ...meta,
+        topologyLayer: 'L0_fixed_core',
+      });
+    }
+
+    return stripped;
   }
 
   _ensureRegionBucket(regionKeyInput) {
@@ -307,6 +608,7 @@ export class RegionSubscriptionManager {
         patchLog: [],
         retainedBytes: 0,
         latestCheckpoint: null,
+        realmMeta: null,
       };
       this._regions.set(token, bucket);
     }
@@ -315,7 +617,7 @@ export class RegionSubscriptionManager {
 
   /**
    * Registers bidirectional adjacency between two regions so players in regionA
-   * automatically receive adjacent priority subscriptions for regionB.
+   * automatically receive adjacent priority subscriptions for regionB (subject to Dual-Realm gates).
    */
   registerAdjacency(regionA, regionB) {
     const bucketA = this._ensureRegionBucket(regionA);
@@ -381,17 +683,58 @@ export class RegionSubscriptionManager {
 
   /**
    * Updates a peer's active region and refreshes its 'active' and 'adjacent' subscriptions
-   * while keeping explicit 'party_watch' subscriptions intact.
+   * while keeping authorized 'party_watch' subscriptions intact and blocking unauthorized
+   * private outer-world subscriptions.
    *
    * @param {string} peerId
    * @param {Partial<import('../contracts/RegionDelta.js').RegionKey>} regionKeyInput
-   * @param {{ passportId?: string, nowMs?: number }} [meta]
+   * @param {{ passportId?: string, nowMs?: number, hubId?: string, settlementId?: string, topologyLayer?: string, worldPos?: object, zonePolicy?: object }} [meta]
    */
   setPeerActiveRegion(peerId, regionKeyInput, meta = {}) {
     if (!isNonEmptyString(peerId)) return [];
     const cleanPeerId = peerId.trim();
     const activeBucket = this._ensureRegionBucket(regionKeyInput);
+
+    if (
+      isNonEmptyString(meta.hubId) ||
+      isNonEmptyString(meta.settlementId) ||
+      isNonEmptyString(meta.topologyLayer)
+    ) {
+      activeBucket.realmMeta = {
+        ...(activeBucket.realmMeta || {}),
+        ...(isNonEmptyString(meta.hubId) ? { hubId: meta.hubId.trim() } : {}),
+        ...(isNonEmptyString(meta.settlementId) ? { settlementId: meta.settlementId.trim() } : {}),
+        ...(isNonEmptyString(meta.topologyLayer) ? { topologyLayer: meta.topologyLayer.trim() } : {}),
+      };
+    }
+
+    if (isNonEmptyString(meta.passportId)) {
+      this.setPeerRealmState(cleanPeerId, { passportId: meta.passportId });
+    }
+
+    if (this._enforceOuterWorldAccess) {
+      const access = this.canPeerSubscribeToRegion(cleanPeerId, activeBucket.key, {
+        ...meta,
+        isTransitioningActive: true,
+      });
+      if (!access.allowed) {
+        this.telemetry.unauthorizedRegionBlocks += 1;
+        return this.getPeerSubscriptions(cleanPeerId);
+      }
+      const nextZonePolicy = isPlainObject(meta.zonePolicy)
+        ? meta.zonePolicy
+        : this.getRegionZonePolicy(activeBucket.key, meta);
+      this.setPeerRealmState(cleanPeerId, {
+        passportId: meta.passportId,
+        zonePolicy: nextZonePolicy,
+      });
+    }
+
     const nowMs = Number.isFinite(Number(meta.nowMs)) ? Number(meta.nowMs) : Date.now();
+    const resolvedPassportId =
+      (isNonEmptyString(meta.passportId) ? meta.passportId.trim() : null) ||
+      this._peerRealmStateById.get(cleanPeerId)?.passportId ||
+      null;
 
     let peerMap = this._subscriptionsByPeer.get(cleanPeerId);
     if (!peerMap) {
@@ -404,7 +747,12 @@ export class RegionSubscriptionManager {
     for (const [tok, sub] of peerMap.entries()) {
       previousAckByToken.set(tok, sub.lastAckedRevision);
       if (sub.priority === 'party_watch') {
-        preservedPartyWatch.set(tok, sub);
+        if (
+          !this._enforceOuterWorldAccess ||
+          this.canPeerSubscribeToRegion(cleanPeerId, sub.regionKey, meta).allowed
+        ) {
+          preservedPartyWatch.set(tok, sub);
+        }
       }
     }
 
@@ -427,7 +775,7 @@ export class RegionSubscriptionManager {
       peerMap.set(bucket.token, {
         subscriptionId: `rsub_${cleanPeerId}_${this._subCounter}`,
         peerId: cleanPeerId,
-        ...(isNonEmptyString(meta.passportId) ? { passportId: meta.passportId.trim() } : {}),
+        ...(resolvedPassportId ? { passportId: resolvedPassportId } : {}),
         regionKey: { ...bucket.key },
         priority,
         lastAckedRevision,
@@ -442,21 +790,42 @@ export class RegionSubscriptionManager {
     for (let i = 0; i < adjacentKeys.length; i += 1) {
       const adjKey = adjacentKeys[i];
       const adjTok = formatRegionKey(adjKey, this.worldId);
-      if (adjTok !== activeBucket.token) {
-        upsertSub(adjKey, 'adjacent');
+      if (adjTok === activeBucket.token) continue;
+      if (
+        this._enforceOuterWorldAccess &&
+        !this.canPeerSubscribeToRegion(cleanPeerId, adjKey, {
+          ...meta,
+          isTransitioningActive: false,
+        }).allowed
+      ) {
+        continue;
       }
+      upsertSub(adjKey, 'adjacent');
     }
 
     return this.getPeerSubscriptions(cleanPeerId);
   }
 
   /**
-   * Adds an explicit 'party_watch' subscription (e.g. watching a co-op teammate's boss floor).
+   * Adds an explicit 'party_watch' subscription (e.g. watching a co-op teammate's boss floor),
+   * gated by Dual-Realm outer-world authorization when active.
    */
   watchPartyRegion(peerId, regionKeyInput, meta = {}) {
     if (!isNonEmptyString(peerId)) return null;
     const cleanPeerId = peerId.trim();
     const bucket = this._ensureRegionBucket(regionKeyInput);
+
+    if (this._enforceOuterWorldAccess) {
+      const access = this.canPeerSubscribeToRegion(cleanPeerId, bucket.key, {
+        ...meta,
+        isTransitioningActive: true,
+      });
+      if (!access.allowed) {
+        this.telemetry.unauthorizedRegionBlocks += 1;
+        return null;
+      }
+    }
+
     let peerMap = this._subscriptionsByPeer.get(cleanPeerId);
     if (!peerMap) {
       peerMap = new Map();
@@ -466,11 +835,15 @@ export class RegionSubscriptionManager {
     if (existing && (existing.priority === 'active' || existing.priority === 'adjacent')) {
       return existing;
     }
+    const resolvedPassportId =
+      (isNonEmptyString(meta.passportId) ? meta.passportId.trim() : null) ||
+      this._peerRealmStateById.get(cleanPeerId)?.passportId ||
+      null;
     this._subCounter += 1;
     const sub = {
       subscriptionId: `rsub_${cleanPeerId}_${this._subCounter}`,
       peerId: cleanPeerId,
-      ...(isNonEmptyString(meta.passportId) ? { passportId: meta.passportId.trim() } : {}),
+      ...(resolvedPassportId ? { passportId: resolvedPassportId } : {}),
       regionKey: { ...bucket.key },
       priority: 'party_watch',
       lastAckedRevision: existing?.lastAckedRevision ?? bucket.revision,
@@ -498,6 +871,7 @@ export class RegionSubscriptionManager {
     const clean = peerId.trim();
     this._subscriptionsByPeer.delete(clean);
     this._activeRegionTokenByPeer.delete(clean);
+    this._peerRealmStateById.delete(clean);
   }
 
   getPeerActiveRegion(peerId) {
@@ -510,20 +884,37 @@ export class RegionSubscriptionManager {
 
   getPeerSubscriptions(peerId) {
     if (!isNonEmptyString(peerId)) return [];
-    const peerMap = this._subscriptionsByPeer.get(peerId.trim());
+    const cleanPeerId = peerId.trim();
+    const peerMap = this._subscriptionsByPeer.get(cleanPeerId);
     if (!peerMap) return [];
-    return Array.from(peerMap.values()).map((sub) => ({
-      ...sub,
-      regionKey: { ...sub.regionKey },
-    }));
+    return Array.from(peerMap.values())
+      .filter(
+        (sub) =>
+          !this._enforceOuterWorldAccess ||
+          this.canPeerSubscribeToRegion(cleanPeerId, sub.regionKey, {
+            isTransitioningActive: sub.priority === 'party_watch',
+          }).allowed
+      )
+      .map((sub) => ({
+        ...sub,
+        regionKey: { ...sub.regionKey },
+      }));
   }
 
   isPeerSubscribed(peerId, regionKeyInput) {
     if (!isNonEmptyString(peerId)) return false;
-    const peerMap = this._subscriptionsByPeer.get(peerId.trim());
+    const cleanPeerId = peerId.trim();
+    const peerMap = this._subscriptionsByPeer.get(cleanPeerId);
     if (!peerMap) return false;
     const tok = formatRegionKey(regionKeyInput, this.worldId);
-    return peerMap.has(tok);
+    const sub = peerMap.get(tok);
+    if (!sub) return false;
+    if (this._enforceOuterWorldAccess) {
+      return this.canPeerSubscribeToRegion(cleanPeerId, sub.regionKey, {
+        isTransitioningActive: sub.priority === 'party_watch',
+      }).allowed;
+    }
+    return true;
   }
 
   ackPeerRegionRevisions(peerId, revisionsByRegionToken = {}) {
@@ -723,7 +1114,8 @@ export class RegionSubscriptionManager {
 
   /**
    * Filters a list of RegionDeltaPatches so `peerId` receives ONLY patches belonging
-   * to its subscribed ('active', 'adjacent', 'party_watch') regions.
+   * to its subscribed ('active', 'adjacent', 'party_watch') regions AND authorized
+   * under Dual-Realm `evaluatePeerVisibility` + `canPeerEnterOuterWorld`.
    *
    * @param {string} peerId
    * @param {import('../contracts/RegionDelta.js').RegionDeltaPatch[]} patches
@@ -733,16 +1125,26 @@ export class RegionSubscriptionManager {
     if (!isNonEmptyString(peerId) || !Array.isArray(patches) || patches.length === 0) {
       return [];
     }
-    const peerMap = this._subscriptionsByPeer.get(peerId.trim());
+    const cleanPeerId = peerId.trim();
+    const peerMap = this._subscriptionsByPeer.get(cleanPeerId);
     if (!peerMap || peerMap.size === 0) return [];
 
     const allowed = [];
     for (let i = 0; i < patches.length; i += 1) {
       const p = patches[i];
       const tok = formatRegionKey(p, this.worldId);
-      if (peerMap.has(tok)) {
-        allowed.push(deepClonePlain(p));
+      const sub = peerMap.get(tok);
+      if (!sub) continue;
+
+      if (this._enforceOuterWorldAccess) {
+        const check = this.canPeerSubscribeToRegion(cleanPeerId, p, {
+          isTransitioningActive: sub.priority === 'party_watch',
+        });
+        if (!check.allowed) {
+          continue;
+        }
       }
+      allowed.push(deepClonePlain(p));
     }
     return allowed;
   }
@@ -776,7 +1178,7 @@ export class RegionSubscriptionManager {
   }
 
   /**
-   * Exports initial RegionCheckpoints for all regions currently subscribed by `peerId`
+   * Exports initial RegionCheckpoints for all regions currently subscribed and authorized by `peerId`
    * (used on initial cold join so new clients never require a full-world DB dump).
    */
   exportInitialCheckpointsForPeer(peerId) {

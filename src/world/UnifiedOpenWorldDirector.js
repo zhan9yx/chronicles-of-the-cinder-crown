@@ -305,7 +305,15 @@ import {
 import {
   PackWorldHydrator,
   resolveCulturalHydrationProfile,
+  L0_MASTERPLAN_UNLOAD_RADIUS_M,
 } from './PackWorldHydrator.js';
+import {
+  GRAND_HUB_ANCHORS,
+  GRAND_HUB_ANCHOR_LIST,
+  LEGACY_HUB_ANCHOR_ALIASES,
+  resolveCanonicalHubId,
+} from '../core/GrandHubTopologySpec.js';
+import { doesCircleOverlapObb2D } from './HubSitePlanCollisionGeometry.js';
 
 export const V18_SHOWCASE_PRESET_IDS = Object.freeze([
   'v18_01_f2_mushroom_watermill_village',
@@ -2314,6 +2322,12 @@ export class UnifiedOpenWorldDirector {
             pbrMaterial: this.sharedMaterials.pbrMaterial,
             emissiveMaterial: this.sharedMaterials.emissiveMaterial,
             extraFixedAnchors: [
+              ...this._resolveLiveL0HubCenters(this.macroGraph).map((h) => ({
+                id: h.hubId,
+                x: h.x,
+                z: h.z,
+                radius: h.suppressionRadiusM,
+              })),
               ...this._fixedMasterLocations.map((loc) => ({
                 id: loc.id,
                 x: loc.x,
@@ -2365,14 +2379,22 @@ export class UnifiedOpenWorldDirector {
             heightSampler: (wx, wz) => this._sampleRawTerrainElevation(wx, wz),
             seed: `${this.seed}::v15_hostile_domains`,
             customDomains: options.customHostileDomains || causalHostileDomains,
-            extraSafeAnchors: (this.kingdomDirector?.settlements || [])
-              .filter((s) => s.settlementType === SETTLEMENT_TYPES.GRAND_CITY || s.settlementType === SETTLEMENT_TYPES.BORDER_CITADEL)
-              .map((s) => ({
-                id: s.id,
-                x: s.worldPos.x,
-                z: s.worldPos.z,
-                safeClearanceM: Math.max(125, (s.footprintRadius || 56) + 55),
+            extraSafeAnchors: [
+              ...this._resolveLiveL0HubCenters(this.macroGraph).map((h) => ({
+                id: h.hubId,
+                x: h.x,
+                z: h.z,
+                safeClearanceM: h.suppressionRadiusM + 12.0,
               })),
+              ...(this.kingdomDirector?.settlements || [])
+                .filter((s) => s.settlementType === SETTLEMENT_TYPES.GRAND_CITY || s.settlementType === SETTLEMENT_TYPES.BORDER_CITADEL)
+                .map((s) => ({
+                  id: s.id,
+                  x: s.worldPos.x,
+                  z: s.worldPos.z,
+                  safeClearanceM: Math.max(132, (s.footprintRadius || 56) + 55),
+                })),
+            ],
             loadRadiusM: Math.max(245.0, this.expansionLoadRadius + 20.0),
             unloadRadiusM: Math.max(325.0, this.expansionUnloadRadius + 20.0),
             enableLights: options.enableHostilePointLights !== false,
@@ -2472,7 +2494,9 @@ export class UnifiedOpenWorldDirector {
     // Wire Unified Multi-Elevation NavGrid3D + Ladders (including Scenic Bridges/Wharves, Hostile Strongholds & Fishing Piers)
     this._installUnifiedNavGridHooks();
 
-    // 6B-2. Lazy Track C Asset Pack World Hydrator (60m cultural buildings, trees/flowers, street props & plaza NPCs)
+    // 6B-2. Lazy Track C Asset Pack World Hydrator & L0 Fixed Hub Masterplan Bridge
+    this.interiorInteractionSystem = options.interiorInteractionSystem || null;
+    this._hydratedInteractivePropsByZone = new Map();
     this._activeBirthHydrationContext = options.startingRegionContext || options.birthContext || null;
     this.packWorldHydrator =
       options.enablePackWorldHydrator === false
@@ -2480,13 +2504,31 @@ export class UnifiedOpenWorldDirector {
         : options.packWorldHydrator ||
           new PackWorldHydrator({
             scene: this.scene,
+            worldDirector: this,
             seed: this.seed,
             hydrationRadiusM: Number(options.packHydrationRadiusM ?? 60.0),
             unloadRadiusM: Number(options.packUnloadRadiusM ?? 96.0),
+            l0UnloadRadiusM: Number(options.packL0UnloadRadiusM ?? L0_MASTERPLAN_UNLOAD_RADIUS_M),
             sampleGroundY: (wx, wz) => this.getWalkableY(wx, wz),
             getExclusionBoxes: (ax, az, radM) => this._collectPackHydratorExclusionBoxes(ax, az, radM),
+            onHydratedInteractivePropsChanged: (zone) => this.registerHydratedInteractiveProps(zone),
           });
+    if (this.packWorldHydrator && !this.packWorldHydrator.worldDirector) {
+      this.packWorldHydrator.worldDirector = this;
+    }
     this.packHydrator = this.packWorldHydrator;
+
+    if (options.initialFocus || this._activeBirthHydrationContext) {
+      const alignedInit = this.resolveSafeL0HubPlazaSpawn(
+        { x: this._focusX, y: this._playerPos?.y ?? 5.5, z: this._focusZ },
+        this._activeBirthHydrationContext || {}
+      );
+      if (alignedInit && alignedInit.adjustedFromCollider) {
+        this._focusX = alignedInit.x;
+        this._focusZ = alignedInit.z;
+        this._playerPos = { x: alignedInit.x, y: alignedInit.y, z: alignedInit.z };
+      }
+    }
 
     // 6C. Live 4-Tier Road Caravan Traffic Director (4 Polity Wagons + 2~3 Grey-Eared Pack Donkey Trains)
     this.liveCaravanDirector =
@@ -2679,6 +2721,11 @@ export class UnifiedOpenWorldDirector {
     } catch (_scenicHorizonIngestErr) {
       // Defensive guard if horizon module is mid-reload
     }
+
+    if (this.horizonSkirt && typeof this.horizonSkirt.syncLoadedSettlementIds === 'function') {
+      this.horizonSkirt.syncLoadedSettlementIds(this._collectLoadedSettlementIds());
+    }
+    this.syncDynamicWorldExclusionZones();
 
     if (this.fastBoot) {
       this._fastBootDeferredStreamingPending = true;
@@ -4141,7 +4188,12 @@ export class UnifiedOpenWorldDirector {
     if (!dir || typeof dir._registerPlacement !== 'function') return;
 
     const existingClasses = new Set(dir.placements.map((p) => p.className));
+    const liveL0Centers = this._resolveLiveL0HubCenters(this.macroGraph);
     const isClear = (wx, wz, minGap = 90.0) => {
+      for (let i = 0; i < liveL0Centers.length; i++) {
+        const h = liveL0Centers[i];
+        if (Math.hypot(h.x - wx, h.z - wz) < h.suppressionRadiusM + 12.0) return false;
+      }
       for (const p of dir.placements) {
         if (Math.hypot(p.x - wx, p.z - wz) < minGap) return false;
       }
@@ -6376,6 +6428,7 @@ export class UnifiedOpenWorldDirector {
     for (const sp of this._groundedFishingPierSpots) {
       const key = `pier::${sp.id}`;
       if (this.loadedRegionalFacilities.has(key) || ext.externalSpotIds.has(sp.id)) continue;
+      if (this._isInsideAnyLiveL0HubSuppressionZone(sp.x, sp.z)) continue;
       const dx = sp.x - focusX;
       const dz = sp.z - focusZ;
       if (dx * dx + dz * dz <= loadSq) {
@@ -6405,6 +6458,7 @@ export class UnifiedOpenWorldDirector {
     for (const fp of this._groundedBlacksmithForges) {
       const key = `forge::${fp.forgeId}`;
       if (this.loadedRegionalFacilities.has(key) || ext.externalForgeIds.has(fp.forgeId)) continue;
+      if (this._isInsideAnyLiveL0HubSuppressionZone(fp.x, fp.z)) continue;
       const dx = fp.x - focusX;
       const dz = fp.z - focusZ;
       if (dx * dx + dz * dz <= loadSq) {
@@ -6439,6 +6493,7 @@ export class UnifiedOpenWorldDirector {
       const rawId = wp.placementId || wp.id;
       const key = `waystation::${rawId}`;
       if (this.loadedRegionalFacilities.has(key) || ext.externalWaystationIds.has(rawId)) continue;
+      if (this._isInsideAnyLiveL0HubSuppressionZone(wp.x, wp.z)) continue;
       const dx = wp.x - focusX;
       const dz = wp.z - focusZ;
       if (dx * dx + dz * dz <= loadSq) {
@@ -6495,6 +6550,7 @@ export class UnifiedOpenWorldDirector {
     for (let i = 0; i < this._causalRoadAndBorderProps.length; i++) {
       const p = this._causalRoadAndBorderProps[i];
       if (this.loadedCausalRoadProps.has(p.id)) continue;
+      if (this._isInsideAnyLiveL0HubSuppressionZone(p.x, p.z)) continue;
       const dx = p.x - focusX;
       const dz = p.z - focusZ;
       if (dx * dx + dz * dz <= loadSq) {
@@ -6550,6 +6606,7 @@ export class UnifiedOpenWorldDirector {
     for (let i = 0; i < this._outskirtsAndEnclaveProps.length; i++) {
       const p = this._outskirtsAndEnclaveProps[i];
       if (this.loadedOutskirtsProps.has(p.id)) continue;
+      if (this._isInsideAnyLiveL0HubSuppressionZone(p.x, p.z)) continue;
       const dx = p.x - focusX;
       const dz = p.z - focusZ;
       if (dx * dx + dz * dz <= loadSq) {
@@ -6610,6 +6667,7 @@ export class UnifiedOpenWorldDirector {
     for (let i = 0; i < this._groundedLabyrinthEntrances.length; i++) {
       const spec = this._groundedLabyrinthEntrances[i];
       if (this.loadedLabyrinthMonuments.has(spec.id) || ext.externalLabyrinthIds.has(spec.id)) continue;
+      if (this._isInsideAnyLiveL0HubSuppressionZone(spec.x, spec.z)) continue;
       const dx = spec.x - focusX;
       const dz = spec.z - focusZ;
       if (dx * dx + dz * dz <= loadSq) {
@@ -6658,6 +6716,7 @@ export class UnifiedOpenWorldDirector {
     for (let i = 0; i < this._groundedGriffonRoosts.length; i++) {
       const spec = this._groundedGriffonRoosts[i];
       if (this.loadedGriffonRoosts.has(spec.id)) continue;
+      if (this._isInsideAnyLiveL0HubSuppressionZone(spec.x, spec.z)) continue;
       const dx = spec.x - focusX;
       const dz = spec.z - focusZ;
       if (dx * dx + dz * dz <= loadSq) {
@@ -8235,18 +8294,55 @@ export class UnifiedOpenWorldDirector {
   }
 
   _collectLoadedSettlementIds() {
-    const ids = [];
+    const idSet = new Set();
     if (this.kingdomDirector?.loadedInstances) {
       for (const id of this.kingdomDirector.loadedInstances.keys()) {
-        ids.push(id);
+        idSet.add(id);
       }
     }
     if (this.loadedComplexes) {
       for (const id of this.loadedComplexes.keys()) {
-        ids.push(id);
+        idSet.add(id);
       }
     }
-    return ids;
+    // Always suppress FarHorizonTerrainSkirt3D procedural grey bastion walls & brown watchtowers on all 5 L0 hubs
+    for (const hSpec of GRAND_HUB_ANCHOR_LIST) {
+      idSet.add(hSpec.hubId);
+      for (const legId of hSpec.legacyIds || []) {
+        idSet.add(legId);
+      }
+    }
+    for (const aliasKey of Object.keys(LEGACY_HUB_ANCHOR_ALIASES || {})) {
+      idSet.add(aliasKey);
+    }
+    const liveL0 = this._resolveLiveL0HubCenters(this.macroGraph);
+    if (liveL0.length > 0) {
+      const checkLists = [
+        this.horizonSkirt?._citySkylineRecords,
+        this.macroGraph?.neutralFactionEnclaves,
+        typeof this.macroGraph?.getMacroSettlementPlacements === 'function'
+          ? this.macroGraph.getMacroSettlementPlacements()
+          : this.macroGraph?.macroSettlementPlacements,
+        this.macroGraph?.hostileFactionDomains,
+        this.kingdomDirector?.settlements,
+        this.hostileDomainDirector?.sites,
+      ];
+      for (const list of checkLists) {
+        if (!Array.isArray(list)) continue;
+        for (let i = 0; i < list.length; i++) {
+          const item = list[i];
+          if (!item) continue;
+          const itemId = item.id || item.siteId || item.enclaveId || item.hubId;
+          if (!itemId) continue;
+          const ix = Number(item.x ?? item.centerX ?? item.worldPos?.x);
+          const iz = Number(item.z ?? item.centerZ ?? item.worldPos?.z);
+          if (Number.isFinite(ix) && Number.isFinite(iz) && this._isInsideAnyLiveL0HubSuppressionZone(ix, iz, 12.0)) {
+            idSet.add(itemId);
+          }
+        }
+      }
+    }
+    return Array.from(idSet);
   }
 
   /**
@@ -8380,6 +8476,17 @@ export class UnifiedOpenWorldDirector {
         horizonById.set(key, entry);
       }
     };
+
+    // 0. Live L0 Fixed Core Hubs (185m Freeport / 130m 4 Royal Capitals) - suppresses wild trees, foliage & horizon skylines
+    for (const l0 of this._resolveLiveL0HubCenters(this.macroGraph)) {
+      addZone({
+        id: `dyn_l0_hub_core_${l0.hubId}`,
+        cx: l0.x,
+        cz: l0.z,
+        radius: l0.suppressionRadiusM,
+        pad: 2.0,
+      });
+    }
 
     const highTown = this.getLocationById('anchor_high_town') || { x: 168, y: 7.0, z: -96 };
 
@@ -8775,7 +8882,11 @@ export class UnifiedOpenWorldDirector {
         }
       }
     }
+    const liveFreeport = this._resolveLiveL0HubCenters(this.macroGraph).find(
+      (h) => h.hubId === 'hub_grand_freeport'
+    );
     const fpAnchor =
+      liveFreeport ||
       this.macroGraph?.anchorMap?.get?.('hub_grand_freeport') ||
       (this.macroGraph?.neutralFactionEnclaves || []).find(
         (e) => e.id === 'enclave_caravan_greysail_cove_port' || e.hubId === 'hub_grand_freeport'
@@ -8806,8 +8917,8 @@ export class UnifiedOpenWorldDirector {
         z: Number(fpAnchor.z ?? 765),
         baseY: fpY,
         worldPos: { x: Number(fpAnchor.x ?? 25), y: fpY, z: Number(fpAnchor.z ?? 765) },
-        radius: Number(fpAnchor.radius ?? 110),
-        footprintRadius: Number(fpAnchor.radius ?? 110),
+        radius: Math.max(185, Number(fpAnchor.radius ?? 185)),
+        footprintRadius: Math.max(185, Number(fpAnchor.radius ?? 185)),
         discoveredOnStart: true,
         hiddenOnStart: false,
         hiddenUntilQuestFlag: null,
@@ -9207,7 +9318,110 @@ export class UnifiedOpenWorldDirector {
     };
   }
 
+  _suppressLegacySceneMeshesInsideLiveL0Hubs() {
+    const liveL0 = this._resolveLiveL0HubCenters(this.macroGraph);
+    if (liveL0.length === 0) return;
+
+    const isSuppressedAt = (wx, wz, extraM = 0) => {
+      const nx = Number(wx);
+      const nz = Number(wz);
+      if (!Number.isFinite(nx) || !Number.isFinite(nz)) return false;
+      for (let i = 0; i < liveL0.length; i++) {
+        const h = liveL0[i];
+        if (Math.hypot(nx - h.x, nz - h.z) < h.suppressionRadiusM + extraM) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    if (this.scenicArchitectureDirector?.loadedRecords) {
+      for (const [id, rec] of Array.from(this.scenicArchitectureDirector.loadedRecords.entries())) {
+        const rx = rec?.x ?? rec?.placement?.x ?? rec?.group?.position?.x;
+        const rz = rec?.z ?? rec?.placement?.z ?? rec?.group?.position?.z;
+        if (isSuppressedAt(rx, rz)) {
+          if (rec?.group) {
+            rec.group.visible = false;
+            rec.group.parent?.remove(rec.group);
+          }
+          this.scenicArchitectureDirector.loadedRecords.delete(id);
+        }
+      }
+    }
+
+    if (this.hostileDomainDirector?.loadedSites) {
+      for (const [id, rec] of Array.from(this.hostileDomainDirector.loadedSites.entries())) {
+        const rx = rec?.site?.x ?? rec?.x ?? rec?.meshGroup?.position?.x;
+        const rz = rec?.site?.z ?? rec?.z ?? rec?.meshGroup?.position?.z;
+        if (isSuppressedAt(rx, rz)) {
+          const grp = rec?.meshGroup || rec?.group;
+          if (grp) {
+            grp.visible = false;
+            grp.parent?.remove(grp);
+          }
+          this.hostileDomainDirector.loadedSites.delete(id);
+        }
+      }
+    }
+
+    if (this.neutralEnclaveDirector?.loadedSites) {
+      for (const [id, rec] of Array.from(this.neutralEnclaveDirector.loadedSites.entries())) {
+        const rx = rec?.site?.x ?? rec?.x ?? rec?.meshGroup?.position?.x;
+        const rz = rec?.site?.z ?? rec?.z ?? rec?.meshGroup?.position?.z;
+        if (resolveCanonicalHubId(id) || isSuppressedAt(rx, rz)) {
+          const grp = rec?.meshGroup || rec?.group;
+          if (grp) {
+            grp.visible = false;
+            grp.parent?.remove(grp);
+          }
+          this.neutralEnclaveDirector.loadedSites.delete(id);
+        }
+      }
+    }
+
+    if (this.proceduralRoadside?.loadedPois) {
+      for (const [id, rec] of Array.from(this.proceduralRoadside.loadedPois.entries())) {
+        const rx = rec?.poi?.x ?? rec?.x ?? rec?.group?.position?.x;
+        const rz = rec?.poi?.z ?? rec?.z ?? rec?.group?.position?.z;
+        if (isSuppressedAt(rx, rz)) {
+          if (rec?.group) {
+            rec.group.visible = false;
+            rec.group.parent?.remove(rec.group);
+          }
+          this.proceduralRoadside.loadedPois.delete(id);
+        }
+      }
+    }
+
+    if (this.faunaManager && Array.isArray(this.faunaManager.behemothLairs)) {
+      for (let i = 0; i < this.faunaManager.behemothLairs.length; i++) {
+        const lair = this.faunaManager.behemothLairs[i];
+        if (!lair) continue;
+        const lx = lair.x ?? lair.centerX ?? lair.center?.x ?? lair.group?.position?.x;
+        const lz = lair.z ?? lair.centerZ ?? lair.center?.z ?? lair.group?.position?.z;
+        if (isSuppressedAt(lx, lz, Number(lair.outerRadiusM || lair.radius || 0) * 0.5)) {
+          if (typeof this.faunaManager._unloadLairGroup === 'function') {
+            this.faunaManager._unloadLairGroup(lair);
+          }
+          if (lair.group) {
+            lair.group.visible = false;
+            lair.group.parent?.remove(lair.group);
+          }
+        }
+      }
+    }
+
+    for (const [id, rec] of Array.from(this.loadedComplexes.entries())) {
+      const cx = rec?.complex?.x ?? rec?.complex?.center?.x ?? rec?.group?.position?.x;
+      const cz = rec?.complex?.z ?? rec?.complex?.center?.z ?? rec?.group?.position?.z;
+      if (isSuppressedAt(cx, cz)) {
+        this._unloadComplexNow(id);
+      }
+    }
+  }
+
   _enforceLoadedArchitectureVisibility() {
+    this._suppressLegacySceneMeshesInsideLiveL0Hubs();
     const guardGroup = (group) => {
       if (!group) return;
       group.visible = true;
@@ -11974,6 +12188,11 @@ export class UnifiedOpenWorldDirector {
     if (!complex || this.loadedComplexes.has(complex.id)) {
       return this.loadedComplexes.get(complex?.id) || null;
     }
+    const compX = complex.x ?? complex.center?.x ?? complex.worldPos?.x;
+    const compZ = complex.z ?? complex.center?.z ?? complex.worldPos?.z;
+    if (this._isInsideAnyLiveL0HubSuppressionZone(compX, compZ)) {
+      return null;
+    }
     const group = complex.buildStandaloneThreeGroup(this.sharedMaterials, this.seedInt);
     if (!group) return null;
     group.userData.isExpansionTerrain = true;
@@ -12323,16 +12542,133 @@ export class UnifiedOpenWorldDirector {
     return this.primeAround(wx, wz, chunkRadius, forwardedOpts);
   }
 
+  _resolveLiveL0HubCenters(macroGraph = this.macroGraph) {
+    const byHubId = new Map();
+    const g = macroGraph || this.macroGraph || null;
+
+    const pushAnchor = (rawId, x, z, y = 5.5, polityId = null) => {
+      const canonicalId = resolveCanonicalHubId(rawId);
+      if (!canonicalId || byHubId.has(canonicalId)) return;
+      const nx = Number(x);
+      const nz = Number(z);
+      if (!Number.isFinite(nx) || !Number.isFinite(nz)) return;
+      const isFreeport = canonicalId === 'hub_grand_freeport';
+      const suppressionRadiusM = isFreeport ? 185.0 : 130.0;
+      const spec = GRAND_HUB_ANCHORS[canonicalId] || null;
+      byHubId.set(canonicalId, {
+        hubId: canonicalId,
+        x: nx,
+        y: Number.isFinite(Number(y)) ? Number(y) : 5.5,
+        z: nz,
+        polityId: polityId || spec?.polityId || null,
+        primeReachM: 250.0,
+        coreRadiusM: suppressionRadiusM,
+        suppressionRadiusM,
+        legacyIds: Array.isArray(spec?.legacyIds) ? [...spec.legacyIds] : [],
+      });
+    };
+
+    if (g?.hubTopology && typeof g.hubTopology.listHubs === 'function') {
+      for (const h of g.hubTopology.listHubs()) {
+        if (h?.worldOrigin) {
+          pushAnchor(h.hubId, h.worldOrigin.x, h.worldOrigin.z, h.worldOrigin.y, h.polityId);
+        }
+      }
+    }
+    if (g?._freeportSite) {
+      pushAnchor(
+        'hub_grand_freeport',
+        g._freeportSite.x,
+        g._freeportSite.z,
+        g._freeportSite.baseY ?? g._freeportSite.y,
+        g._freeportSite.polityId || g._freeportSite.factionId
+      );
+    }
+    if (g?.anchorMap && typeof g.anchorMap.get === 'function') {
+      for (const hSpec of GRAND_HUB_ANCHOR_LIST) {
+        const hit =
+          g.anchorMap.get(hSpec.hubId) ||
+          (hSpec.legacyIds?.[0] ? g.anchorMap.get(hSpec.legacyIds[0]) : null);
+        if (hit) {
+          pushAnchor(
+            hSpec.hubId,
+            hit.x ?? hit.worldPos?.x ?? hit.worldOrigin?.x,
+            hit.z ?? hit.worldPos?.z ?? hit.worldOrigin?.z,
+            hit.y ?? hit.baseY ?? hit.worldPos?.y,
+            hit.polityId || hit.factionId
+          );
+        }
+      }
+    }
+    for (const e of g?.neutralFactionEnclaves || []) {
+      pushAnchor(
+        e?.hubId || e?.canonicalHubId || e?.id || e?.enclaveId,
+        e?.x ?? e?.center?.x,
+        e?.z ?? e?.center?.z,
+        e?.y ?? e?.baseY,
+        e?.polityId || e?.factionId
+      );
+    }
+    const macroPlacements =
+      typeof g?.getMacroSettlementPlacements === 'function'
+        ? g.getMacroSettlementPlacements()
+        : g?.macroSettlementPlacements || g?.settlements || [];
+    if (Array.isArray(macroPlacements)) {
+      for (const m of macroPlacements) {
+        pushAnchor(m?.hubId || m?.canonicalHubId || m?.id, m?.x ?? m?.worldPos?.x, m?.z ?? m?.worldPos?.z, m?.y ?? m?.baseY, m?.polityId);
+      }
+    }
+    for (const ma of g?.anchors || []) {
+      pushAnchor(ma?.hubId || ma?.canonicalHubId || ma?.id, ma?.x, ma?.z, ma?.y ?? ma?.baseY, ma?.polityId);
+    }
+    for (const s of this.kingdomDirector?.settlements || []) {
+      pushAnchor(s?.hubId || s?.id, s?.worldPos?.x, s?.worldPos?.z, s?.worldPos?.y, s?.polityId);
+    }
+
+    return Array.from(byHubId.values());
+  }
+
+  _isInsideAnyLiveL0HubSuppressionZone(wx, wz, extraMarginM = 0) {
+    const nx = Number(wx);
+    const nz = Number(wz);
+    if (!Number.isFinite(nx) || !Number.isFinite(nz)) return false;
+    const hubs = this._resolveLiveL0HubCenters(this.macroGraph);
+    for (let i = 0; i < hubs.length; i++) {
+      const h = hubs[i];
+      if (Math.hypot(nx - h.x, nz - h.z) < h.suppressionRadiusM + extraMarginM) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  _collectL0HubWorldAnchors() {
+    return this._resolveLiveL0HubCenters(this.macroGraph);
+  }
+
   _collectPackHydratorExclusionBoxes(ax, az, radM = 65.0) {
     const boxes = [];
-    const maxR = radM + 18.0;
+    const maxR = radM + 24.0;
     if (this.kingdomDirector) {
       for (const s of this.kingdomDirector.settlements || []) {
         if (!s || !s.worldPos) continue;
+        if (resolveCanonicalHubId(s.id || s.hubId)) continue;
         if (Math.hypot(s.worldPos.x - ax, s.worldPos.z - az) > maxR + (s.footprintRadius || 48)) continue;
         const sBoxes = Array.isArray(s.worldExclusionBoxes) ? s.worldExclusionBoxes : [];
         for (let i = 0; i < sBoxes.length; i += 1) {
           const b = sBoxes[i];
+          if (b && typeof b.minX === 'number') boxes.push(b);
+        }
+      }
+    }
+    if (this.neutralEnclaveDirector) {
+      for (const enc of this.neutralEnclaveDirector.enclaves || []) {
+        if (!enc || enc.isSuppressedByL0Masterplan) continue;
+        if (resolveCanonicalHubId(enc.enclaveId || enc.id)) continue;
+        if (Math.hypot(enc.x - ax, enc.z - az) > maxR + (enc.outskirtsRadiusM || 34)) continue;
+        const eBoxes = Array.isArray(enc.exclusionBoxes) ? enc.exclusionBoxes : [];
+        for (let i = 0; i < eBoxes.length; i += 1) {
+          const b = eBoxes[i];
           if (b && typeof b.minX === 'number') boxes.push(b);
         }
       }
@@ -12345,6 +12681,25 @@ export class UnifiedOpenWorldDirector {
     // Preserve (0,0) Mill Gorge legacy hero diorama unless explicitly forced
     if (!opts?.forceHydratePlaza && wx * wx + wz * wz < 1296.0) {
       return null;
+    }
+
+    const l0Anchors = this._collectL0HubWorldAnchors();
+    const explicitSettlementId = opts?.settlementId || explicitCtx?.settlementId || null;
+    const explicitHubId = resolveCanonicalHubId(
+      opts?.hubId || explicitSettlementId || explicitCtx?.hubId || ''
+    );
+
+    let matchedL0 = null;
+    let matchedL0Dist = Infinity;
+    for (let i = 0; i < l0Anchors.length; i += 1) {
+      const anc = l0Anchors[i];
+      const d = Math.hypot(wx - anc.x, wz - anc.z);
+      if ((explicitHubId && anc.hubId === explicitHubId && d <= 360.0) || d <= anc.primeReachM) {
+        if (d < matchedL0Dist) {
+          matchedL0Dist = d;
+          matchedL0 = anc;
+        }
+      }
     }
 
     let bestSite = null;
@@ -12377,8 +12732,36 @@ export class UnifiedOpenWorldDirector {
     }
     if (this.neutralEnclaveDirector?.enclaves) {
       for (const e of this.neutralEnclaveDirector.enclaves) {
+        if (e.isSuppressedByL0Masterplan) continue;
         consider(e.enclaveId || e.id, e.x, e.z, e.factionId, e.archetypeId, null, e.outskirtsRadiusM);
       }
+    }
+
+    const isInsideL0Core =
+      Boolean(matchedL0) &&
+      (Boolean(explicitHubId) ||
+        matchedL0Dist <= matchedL0.coreRadiusM ||
+        !bestSite ||
+        resolveCanonicalHubId(bestSite.id) !== null);
+
+    if (isInsideL0Core && matchedL0) {
+      return {
+        hubId: matchedL0.hubId,
+        settlementId: matchedL0.hubId,
+        polityId: opts?.polityId || matchedL0.polityId || explicitCtx?.polityId || null,
+        raceId: opts?.raceId || explicitCtx?.raceId || null,
+        homelandId: opts?.homelandId || explicitCtx?.homelandId || null,
+        districtId: opts?.districtId || explicitCtx?.districtId || null,
+        isGrandFreeport: matchedL0.hubId === 'hub_grand_freeport',
+        isL0Masterplan: true,
+        hubOrigin: { x: matchedL0.x, y: matchedL0.y, z: matchedL0.z },
+        plazaCenterX: matchedL0.x,
+        plazaCenterZ: matchedL0.z,
+        macroGraph: this.macroGraph,
+        kingdomDirector: this.kingdomDirector,
+        neutralEnclaveDirector: this.neutralEnclaveDirector,
+        networkOnline: opts?.networkOnline,
+      };
     }
 
     if (!bestSite && !explicitCtx && !opts?.forceHydratePlaza && !opts?.raceId && !opts?.homelandId && !opts?.isGrandFreeport) {
@@ -12386,6 +12769,7 @@ export class UnifiedOpenWorldDirector {
     }
 
     return {
+      nearbyL0Anchor: matchedL0 || null,
       settlementId: opts?.settlementId || bestSite?.id || explicitCtx?.settlementId || null,
       polityId: opts?.polityId || bestSite?.polityId || explicitCtx?.polityId || null,
       subtype: opts?.subtype || bestSite?.subtype || null,
@@ -12400,6 +12784,178 @@ export class UnifiedOpenWorldDirector {
       ),
       plazaCenterX: bestSite ? bestSite.x : wx,
       plazaCenterZ: bestSite ? bestSite.z : wz,
+      macroGraph: this.macroGraph,
+      kingdomDirector: this.kingdomDirector,
+      neutralEnclaveDirector: this.neutralEnclaveDirector,
+    };
+  }
+
+  /**
+   * Aligns BirthplaceResolver / initial player spawn inside any of the 5 L0 hubs cleanly
+   * with the L0 hub's open plazaSpec.spawnPoint walkway looking at the centerpiece & skyline,
+   * guaranteeing zero overlap with any placed building collider OBB.
+   */
+  resolveSafeL0HubPlazaSpawn(worldPosOrContext, context = {}) {
+    const px = Number(worldPosOrContext?.x ?? worldPosOrContext?.spawnWorldPos?.x ?? this._focusX ?? 0);
+    const pz = Number(worldPosOrContext?.z ?? worldPosOrContext?.spawnWorldPos?.z ?? this._focusZ ?? 0);
+    const ctx = worldPosOrContext?.startingRegionContext || context || {};
+
+    const l0Anchors = this._collectL0HubWorldAnchors();
+    const explicitHub = resolveCanonicalHubId(ctx.hubId || ctx.settlementId || '');
+    let hub = null;
+    for (const anc of l0Anchors) {
+      if ((explicitHub && anc.hubId === explicitHub) || Math.hypot(px - anc.x, pz - anc.z) <= anc.coreRadiusM) {
+        hub = anc;
+        break;
+      }
+    }
+    if (!hub) {
+      return {
+        x: px,
+        y: this.getWalkableY(px, pz),
+        z: pz,
+        yawRad: Number(ctx.facingYaw ?? 0),
+        hubId: null,
+        isL0HubSpawn: false,
+        adjustedFromCollider: false,
+      };
+    }
+
+    const zoneKey = `hub_masterplan_${hub.hubId}`;
+    const zone = this.packWorldHydrator?._hydratedZones?.get?.(zoneKey) || null;
+    const planSpawn = zone?.plazaSpawnPoint || {
+      x: hub.x,
+      y: this.getWalkableY(hub.x, hub.z + 10.2),
+      z: hub.z + 10.2,
+      yawRad: Math.PI,
+      lookAt: { x: hub.x, y: this.getWalkableY(hub.x, hub.z) + 4.0, z: hub.z },
+    };
+
+    const obbs = this.packWorldHydrator?.getPlacedBuildingObbs?.(hub.hubId) || [];
+    const distToHubCenter = Math.hypot(px - hub.x, pz - hub.z);
+    let insideCollider = distToHubCenter < 7.2;
+    if (!insideCollider) {
+      for (let i = 0; i < obbs.length; i += 1) {
+        if (doesCircleOverlapObb2D(px, pz, 0.95, obbs[i], 0.35)) {
+          insideCollider = true;
+          break;
+        }
+      }
+    }
+
+    if (insideCollider || Boolean(context?.snapToPlazaSpawnPoint)) {
+      let sx = planSpawn.x;
+      let sz = planSpawn.z;
+      for (let step = 0; step < 8; step += 1) {
+        let hit = false;
+        for (let i = 0; i < obbs.length; i += 1) {
+          if (doesCircleOverlapObb2D(sx, sz, 0.95, obbs[i], 0.35)) {
+            hit = true;
+            break;
+          }
+        }
+        if (!hit) break;
+        sz += 1.4;
+      }
+      const sy = this.getWalkableY(sx, sz);
+      return {
+        x: +sx.toFixed(2),
+        y: +sy.toFixed(2),
+        z: +sz.toFixed(2),
+        yawRad: Math.atan2(hub.x - sx, hub.z - sz),
+        lookAt: planSpawn.lookAt || { x: hub.x, y: sy + 3.5, z: hub.z },
+        hubId: hub.hubId,
+        isL0HubSpawn: true,
+        adjustedFromCollider: true,
+      };
+    }
+
+    const wy = this.getWalkableY(px, pz);
+    return {
+      x: px,
+      y: wy,
+      z: pz,
+      yawRad: Math.atan2(hub.x - px, hub.z - pz),
+      lookAt: { x: hub.x, y: wy + 3.5, z: hub.z },
+      hubId: hub.hubId,
+      isL0HubSpawn: true,
+      adjustedFromCollider: false,
+    };
+  }
+
+  /**
+   * Attaches Subagent 6's InteriorFurnishingAndFurnitureInteraction system (zero circular imports)
+   * and immediately synchronizes all currently hydrated buildings/rooms and interactive furniture.
+   */
+  setInteriorInteractionSystem(system) {
+    this.interiorInteractionSystem = system || null;
+    if (this.interiorInteractionSystem) {
+      const snapshot = this.getHydratedInteractiveProps();
+      this.interiorInteractionSystem.registerHydratedInteractiveProps?.(snapshot);
+      this.interiorInteractionSystem.onHydratedPropsUpdated?.(snapshot);
+    }
+    return this.interiorInteractionSystem;
+  }
+
+  /**
+   * Registers hydrated buildings (with rooms[]/portals[]/interactionSockets[]) and street/interior
+   * furniture props (with furnishingMeta/interactionSockets[]) from PackWorldHydrator.
+   */
+  registerHydratedInteractiveProps(zoneOrPayload) {
+    if (!zoneOrPayload) return null;
+    const zoneKey = zoneOrPayload.zoneKey || zoneOrPayload.hubId || `hydrated_${this._hydratedInteractivePropsByZone.size}`;
+    const buildings = zoneOrPayload.placements?.buildings || zoneOrPayload.buildings || [];
+    const props = zoneOrPayload.placements?.props || zoneOrPayload.interactiveProps || zoneOrPayload.props || [];
+
+    const record = {
+      zoneKey,
+      hubId: zoneOrPayload.hubId || null,
+      settlementId: zoneOrPayload.settlementId || null,
+      buildingsWithRooms: buildings.filter(
+        (b) => (Array.isArray(b.rooms) && b.rooms.length > 0) || (Array.isArray(b.interactionSockets) && b.interactionSockets.length > 0) || Boolean(b.buildingMeta)
+      ),
+      interactiveProps: props.filter(
+        (p) => Boolean(p.furnishingMeta) || (Array.isArray(p.interactionSockets) && p.interactionSockets.length > 0)
+      ),
+    };
+    this._hydratedInteractivePropsByZone.set(zoneKey, record);
+    this._raycastCacheDirty = true;
+
+    if (this.interiorInteractionSystem) {
+      this.interiorInteractionSystem.onHydratedZoneRegistered?.(record);
+      this.interiorInteractionSystem.registerHydratedInteractiveProps?.(record);
+    }
+    return record;
+  }
+
+  /**
+   * Queries all hydrated interactive props and room-bearing buildings across active zones.
+   */
+  getHydratedInteractiveProps(filter = {}) {
+    const live = this.packWorldHydrator?.getHydratedInteractivePropsAndRooms?.() || {
+      buildingsWithRooms: [],
+      interactiveProps: [],
+    };
+    let buildingsWithRooms = live.buildingsWithRooms;
+    let interactiveProps = live.interactiveProps;
+
+    if (filter.hubId) {
+      const targetHub = resolveCanonicalHubId(filter.hubId) || filter.hubId;
+      buildingsWithRooms = buildingsWithRooms.filter((b) => b.hubId === targetHub);
+      interactiveProps = interactiveProps.filter((p) => p.hubId === targetHub);
+    }
+    if (Number.isFinite(Number(filter.x)) && Number.isFinite(Number(filter.z))) {
+      const fx = Number(filter.x);
+      const fz = Number(filter.z);
+      const r = Math.max(1.0, Number(filter.radiusM ?? 60.0));
+      buildingsWithRooms = buildingsWithRooms.filter((b) => Math.hypot(b.x - fx, b.z - fz) <= r);
+      interactiveProps = interactiveProps.filter((p) => Math.hypot(p.x - fx, p.z - fz) <= r);
+    }
+
+    return {
+      buildingsWithRooms,
+      interactiveProps,
+      zoneCount: this._hydratedInteractivePropsByZone.size,
     };
   }
 
@@ -12407,12 +12963,40 @@ export class UnifiedOpenWorldDirector {
     if (!this.packWorldHydrator || this.packWorldHydrator.isDisposed) return null;
     if (this._currentWorldDomain !== V19_WORLD_DOMAINS.SURFACE_CONTINENT) return null;
     const ctx = this._resolvePackHydrationContextAt(wx, wz, opts);
-    const wy = this.getWalkableY(wx, wz);
-    if (!ctx) {
+    const camPos = opts?.cameraPos || this.cameraController?.camera?.position || null;
+    const camCtx =
+      !ctx && camPos && Number.isFinite(Number(camPos.x)) && Number.isFinite(Number(camPos.z))
+        ? this._resolvePackHydrationContextAt(Number(camPos.x), Number(camPos.z), opts)
+        : null;
+    const activeCtx = ctx || (camCtx?.isL0Masterplan ? camCtx : null);
+    const qx = ctx ? wx : Number(camPos?.x ?? wx);
+    const qz = ctx ? wz : Number(camPos?.z ?? wz);
+    const wy = this.getWalkableY(qx, qz);
+    if (!activeCtx) {
       this.packWorldHydrator.pruneDistantZones(wx, wz);
       return null;
     }
-    const zone = this.packWorldHydrator.hydrateAroundWorldPos({ x: wx, y: wy, z: wz }, ctx, opts);
+    if (activeCtx.nearbyL0Anchor) {
+      const anc = activeCtx.nearbyL0Anchor;
+      this.packWorldHydrator.hydrateAroundWorldPos(
+        { x: anc.x, y: this.getWalkableY(anc.x, anc.z), z: anc.z },
+        {
+          hubId: anc.hubId,
+          settlementId: anc.hubId,
+          polityId: anc.polityId,
+          isGrandFreeport: anc.hubId === 'hub_grand_freeport',
+          isL0Masterplan: true,
+          hubOrigin: { x: anc.x, y: anc.y, z: anc.z },
+          plazaCenterX: anc.x,
+          plazaCenterZ: anc.z,
+          macroGraph: this.macroGraph,
+          kingdomDirector: this.kingdomDirector,
+          neutralEnclaveDirector: this.neutralEnclaveDirector,
+        },
+        { ...opts, pruneDistant: false }
+      );
+    }
+    const zone = this.packWorldHydrator.hydrateAroundWorldPos({ x: qx, y: wy, z: qz }, activeCtx, opts);
     this._raycastCacheDirty = true;
     return zone;
   }
@@ -13141,7 +13725,14 @@ export class UnifiedOpenWorldDirector {
     this._activeTickContext = null;
 
     if (this.packWorldHydrator && !isInteriorIsolated && !isSubterraneanIsolated) {
-      const hydCtx = this._resolvePackHydrationContextAt(focusX, focusZ, v19Context || {});
+      let hydCtx = this._resolvePackHydrationContextAt(focusX, focusZ, v19Context || {});
+      const camPos = v19Context?.cameraPos || this.cameraController?.camera?.position || null;
+      if (!hydCtx && camPos && Number.isFinite(Number(camPos.x)) && Number.isFinite(Number(camPos.z))) {
+        const camHydCtx = this._resolvePackHydrationContextAt(Number(camPos.x), Number(camPos.z), v19Context || {});
+        if (camHydCtx?.isL0Masterplan) {
+          hydCtx = camHydCtx;
+        }
+      }
       this.packWorldHydrator.tick(safeDt, { x: focusX, y: focusY, z: focusZ }, hydCtx);
     }
 
@@ -13963,6 +14554,8 @@ export class UnifiedOpenWorldDirector {
     if (this.packWorldHydrator && typeof this.packWorldHydrator.dispose === 'function') {
       this.packWorldHydrator.dispose();
     }
+    this._hydratedInteractivePropsByZone?.clear?.();
+    this.interiorInteractionSystem = null;
     if (this.kingdomDirector && typeof this.kingdomDirector.dispose === 'function') {
       this.kingdomDirector.dispose();
     }

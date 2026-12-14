@@ -1,7 +1,7 @@
 /**
  * @file src/domain/encounters/WorldRarityBudgetManager.js
- * Single-writer World Rarity State & Five-Tier World Opportunity Budget Manager
- * for Chronicles of the Cinder Crown (Wave 8 Track B W8-B6-08).
+ * Single-writer World Rarity State, Per-World Partial Loot Availability & Five-Tier
+ * World Opportunity Budget Manager for Chronicles of the Cinder Crown (Wave 8 Track B W8-B6-08 / W8-B7-04).
  *
  * Architectural guarantees (ASTRA Review Section 2.3 & src/contracts/Rewards.d.ts):
  * 1. Single-writer ownership over `WorldRarityState`:
@@ -15,7 +15,14 @@
  *    - T0 Common (`>= 80`), T1 Uncommon (`32..56`, `>= 6` per polity),
  *      T2 Rare (`12..20`, `>= 2` per polity), T3 Epic (`4..8`, `>= 1` per polity),
  *      T4 Heirloom (`2..3`, guaranteed `>= 1` `life` + `>= 1` `adventure`).
- * 4. Hard anti-inflation & anti-repetition invariants:
+ * 4. Per-World Partial Loot Pool (`WorldLootAvailability`) & Zero-Checklist Journal (`DiscoveryJournalRules`):
+ *    - 100% of T0/T1 essentials remain available in every world.
+ *    - T2-T4 rare rewards are drawn from a seed-deterministic partial subset (`< 100%`)
+ *      with V20 T4 dual-line guarantee (`life >= 1` + `adventure >= 1`) and 4-char uppercase
+ *      `originWorldDigest` (never leaking raw `worldSeed`).
+ *    - Personal travel journal projections strictly emit experienced opportunities only,
+ *      with zero unlit/locked silhouettes, zero total catalog denominators, and zero checklist leaks.
+ * 5. Hard anti-inflation & anti-repetition invariants:
  *    - T3 and T4 NEVER passively refresh or respawn over game time.
  *    - Within the same world, T3 and T4 `familyId`s NEVER duplicate.
  *    - Adjacent regions avoid identical profession (`primaryNpcRole`), dilemma
@@ -23,11 +30,18 @@
  */
 
 import {
+  assertNoChecklistLeak,
+  buildPersonalTravelJournalView,
+  isExperiencedJournalEntry,
+  normalizeJournalCategory,
+  stripChecklistFieldsDeep,
+} from '../../core/DiscoveryJournalRules.js';
+import { getOfficialWorldPreset } from '../../core/GrandHubTopologySpec.js';
+import {
   assertValidIdentityId,
   computeDeterministicHash128,
   createEncounterId,
 } from '../../core/IdentityIds.js';
-import { getOfficialWorldPreset } from '../../core/GrandHubTopologySpec.js';
 import {
   DEFAULT_RARITY_TUNING_PROFILE,
   ENCOUNTER_TIER_IDS,
@@ -35,6 +49,12 @@ import {
   RARITY_TUNING_PRESETS,
   createRarityTuningProfile,
 } from '../../core/RarityTuningConfig.js';
+import { createDefaultRewardCatalog } from '../../core/RewardCatalog.js';
+import {
+  filterRewardsForWorld,
+  generateWorldLootAvailability,
+  isRewardAvailableInWorld,
+} from '../../core/WorldLootAvailability.js';
 import {
   CANONICAL_RARITY_POLITIES,
   DEFAULT_WORLD_RARITY_REGIONS,
@@ -64,6 +84,7 @@ export const VALID_OPPORTUNITY_TRANSITIONS = Object.freeze({
 
 const ACTIVE_BUDGET_STATES = new Set(['reserved', 'available', 'discovered', 'active']);
 const DISCOVERABLE_STATES = new Set(['reserved', 'available']);
+const EXPERIENCED_OPPORTUNITY_STATES = new Set(['discovered', 'active', 'resolved', 'claimed']);
 
 function deepClone(value) {
   if (!value || typeof value !== 'object') return value;
@@ -84,12 +105,24 @@ function deepFreeze(value) {
   return value;
 }
 
-function clamp(v, min, max) {
-  return Math.min(max, Math.max(min, v));
-}
-
 function isPlainObject(v) {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+
+function isSlowLifeReward(def) {
+  if (!def || typeof def !== 'object') return false;
+  return def.line === 'life' || def.category === 'life_masterwork';
+}
+
+function isAdventureReward(def) {
+  if (!def || typeof def !== 'object') return false;
+  return def.line === 'adventure' || def.line === 'hybrid';
+}
+
+function matchesBranchLine(def, targetAxis) {
+  if (!def || typeof def !== 'object') return false;
+  if (targetAxis === 'life') return isSlowLifeReward(def) || def.line === 'hybrid';
+  return isAdventureReward(def);
 }
 
 /**
@@ -294,7 +327,7 @@ function assertPureLogicalOpportunity(opp) {
 }
 
 /**
- * Single-writer manager for a world's `WorldRarityState`.
+ * Single-writer manager for a world's `WorldRarityState` and `WorldLootAvailability`.
  */
 export class WorldRarityBudgetManager {
   /**
@@ -302,8 +335,13 @@ export class WorldRarityBudgetManager {
    * @param {string} options.worldId Canonical `world_...` identity
    * @param {string} [options.worldSeed]
    * @param {string} [options.presetId] e.g. `'standard_01'` for official curated continent
+   * @param {string} [options.worldMode] `'free_random' | 'official_standard'`
    * @param {number} [options.generatorVersion=3]
    * @param {object} [options.catalog] `RareEncounterCatalog` instance
+   * @param {object} [options.rewardCatalog] `RewardCatalog` instance
+   * @param {object} [options.worldLootAvailability] Precomputed `WorldLootAvailability` snapshot
+   * @param {object} [options.subsetRatios] Optional tier subset ratio overrides for `WorldLootAvailability`
+   * @param {boolean} [options.enforceWorldLootSubset=true] Whether to bias/filter T2-T4 drops by world loot subset
    * @param {string | object} [options.tuningProfile='STANDARD_BALANCED']
    * @param {object} [options.tuningOverrides=null]
    * @param {Array<object>} [options.regions] Logical region graph across the 4 polities
@@ -322,6 +360,11 @@ export class WorldRarityBudgetManager {
 
     const officialPreset = options.presetId ? getOfficialWorldPreset(options.presetId) : null;
     this._presetId = officialPreset ? officialPreset.presetId : options.presetId || null;
+    this._worldMode = officialPreset
+      ? 'official_standard'
+      : typeof options.worldMode === 'string' && options.worldMode.trim()
+        ? options.worldMode.trim()
+        : 'free_random';
     this._worldSeed = officialPreset
       ? officialPreset.worldSeed
       : typeof options.worldSeed === 'string' && options.worldSeed.trim()
@@ -332,6 +375,18 @@ export class WorldRarityBudgetManager {
       : Math.max(1, Math.floor(Number(options.generatorVersion) || 3));
 
     this._catalog = options.catalog || createDefaultRareEncounterCatalog();
+    this._rewardCatalog = options.rewardCatalog || createDefaultRewardCatalog();
+    this._enforceWorldLootSubset = options.enforceWorldLootSubset !== false;
+    this._worldLootAvailability = isPlainObject(options.worldLootAvailability)
+      ? options.worldLootAvailability
+      : generateWorldLootAvailability({
+          worldSeed: this._worldSeed,
+          worldId: this._worldId,
+          worldMode: this._worldMode,
+          subsetRatios: options.subsetRatios,
+          masterCatalog: this._rewardCatalog,
+        });
+
     const resolvedTuning = resolveNormalizedRarityTuning(
       options.tuningProfile ?? officialPreset?.defaultRarityPresetId ?? 'STANDARD_BALANCED',
       options.tuningOverrides || null
@@ -367,6 +422,10 @@ export class WorldRarityBudgetManager {
     return this._worldSeed;
   }
 
+  get worldMode() {
+    return this._worldMode;
+  }
+
   get presetId() {
     return this._presetId;
   }
@@ -381,6 +440,157 @@ export class WorldRarityBudgetManager {
 
   get catalog() {
     return this._catalog;
+  }
+
+  get rewardCatalog() {
+    return this._rewardCatalog;
+  }
+
+  get worldLootAvailability() {
+    return this._worldLootAvailability;
+  }
+
+  get originWorldDigest() {
+    return this._worldLootAvailability.originWorldDigest;
+  }
+
+  get enforceWorldLootSubset() {
+    return this._enforceWorldLootSubset;
+  }
+
+  /**
+   * Checks whether a reward definition ID is natively available in this world's partial loot pool.
+   */
+  isRewardAvailableInWorld(rewardDefinitionId) {
+    if (!this._enforceWorldLootSubset) return true;
+    const def =
+      typeof rewardDefinitionId === 'string'
+        ? this._rewardCatalog.get(rewardDefinitionId.trim())
+        : null;
+    if (def && def.rarityTier <= 1) return true;
+    return isRewardAvailableInWorld(this._worldLootAvailability, rewardDefinitionId);
+  }
+
+  /**
+   * Filters candidate reward IDs or definitions to those natively available in this world.
+   */
+  filterRewardsForWorld(candidates) {
+    if (!this._enforceWorldLootSubset) {
+      return Array.isArray(candidates) ? [...candidates] : [];
+    }
+    return filterRewardsForWorld(this._worldLootAvailability, candidates);
+  }
+
+  /**
+   * Resolves a template's preferred `rewardDefinitionId` into an active `RewardDefinition`
+   * guaranteed to belong to this world's `WorldLootAvailability` subset:
+   * - 100% of T0/T1 rewards and all in-subset T2-T4 rewards pass straight through.
+   * - Out-of-subset T2-T4 rewards deterministically remap within the world's available subset
+   *   preserving tier & life/adventure branch line.
+   */
+  resolveWorldAvailableRewardDefinition(
+    preferredRewardId,
+    { tier = 2, branchAxis = 'adventure', category = null, grantScope = null, solutionId = '', slotId = '' } = {}
+  ) {
+    const preferredDef =
+      typeof preferredRewardId === 'string' && preferredRewardId.trim()
+        ? this._rewardCatalog.get(preferredRewardId.trim())
+        : null;
+
+    if (!this._enforceWorldLootSubset) {
+      return preferredDef;
+    }
+    if (preferredDef && preferredDef.rarityTier <= 1) {
+      return preferredDef;
+    }
+    if (preferredDef && isRewardAvailableInWorld(this._worldLootAvailability, preferredDef.rewardId)) {
+      return preferredDef;
+    }
+
+    const targetTier = preferredDef ? preferredDef.rarityTier : Math.max(2, Math.min(4, Number(tier) || 2));
+    const targetAxis =
+      branchAxis === 'life' || (preferredDef && isSlowLifeReward(preferredDef)) ? 'life' : 'adventure';
+    const targetCategory = category || preferredDef?.category || null;
+    const wantsWorldUnique = grantScope === 'world_unique' || preferredDef?.uniqueScope === 'world';
+
+    const availableDefs = (this._worldLootAvailability.availableRewardIds || [])
+      .map((id) => this._rewardCatalog.get(id))
+      .filter(Boolean);
+
+    if (availableDefs.length === 0) {
+      return preferredDef;
+    }
+
+    const rareAvailableDefs = availableDefs.filter((d) => d.rarityTier >= 2);
+    const poolBase = rareAvailableDefs.length > 0 ? rareAvailableDefs : availableDefs;
+
+    const tierLineCatMatches = poolBase.filter(
+      (d) =>
+        d.rarityTier === targetTier &&
+        matchesBranchLine(d, targetAxis) &&
+        (!targetCategory || d.category === targetCategory)
+    );
+    const tierLineMatches = poolBase.filter(
+      (d) => d.rarityTier === targetTier && matchesBranchLine(d, targetAxis)
+    );
+    const tierOnlyMatches = poolBase.filter((d) => d.rarityTier === targetTier);
+    const nearestLineMatches = poolBase
+      .filter((d) => matchesBranchLine(d, targetAxis))
+      .sort((a, b) => Math.abs(a.rarityTier - targetTier) - Math.abs(b.rarityTier - targetTier));
+
+    let chosenBucket =
+      tierLineCatMatches.length > 0
+        ? tierLineCatMatches
+        : tierLineMatches.length > 0
+          ? tierLineMatches
+          : tierOnlyMatches.length > 0
+            ? tierOnlyMatches
+            : nearestLineMatches.length > 0
+              ? nearestLineMatches
+              : poolBase;
+
+    const scopeAligned = chosenBucket.filter((d) =>
+      wantsWorldUnique ? d.uniqueScope === 'world' : d.uniqueScope !== 'world'
+    );
+    if (scopeAligned.length > 0) {
+      chosenBucket = scopeAligned;
+    }
+
+    const ranked = chosenBucket
+      .map((def) => ({
+        def,
+        hash: computeDeterministicHash128(
+          `${this._worldSeed}|world_loot_remap|${preferredRewardId || 'none'}|${solutionId}|${slotId}|${def.rewardId}`
+        ),
+      }))
+      .sort((a, b) => (a.hash < b.hash ? -1 : a.hash > b.hash ? 1 : a.def.rewardId.localeCompare(b.def.rewardId)));
+
+    return ranked[0].def;
+  }
+
+  _computeTemplateWorldLootAffinityScore(tpl) {
+    if (!this._enforceWorldLootSubset || !tpl || tpl.rarityTier < 2) {
+      return 0;
+    }
+    const bindings = [];
+    for (const sol of tpl.solutions || []) {
+      for (const b of sol.rewardBindings || []) {
+        if (b && typeof b.rewardDefinitionId === 'string') {
+          bindings.push(b.rewardDefinitionId);
+        }
+      }
+    }
+    if (bindings.length === 0) return 0;
+
+    let hitCount = 0;
+    for (const rewardId of bindings) {
+      if (this.isRewardAvailableInWorld(rewardId)) {
+        hitCount += 1;
+      }
+    }
+    if (hitCount === bindings.length) return 75;
+    if (hitCount > 0) return 35 + Math.min(35, hitCount * 10);
+    return 0;
   }
 
   /**
@@ -504,6 +714,8 @@ export class WorldRarityBudgetManager {
           dilemmaArchetype: template.dilemmaArchetype,
           primaryNpcRole: template.primaryNpcRole,
           resolutionStructure: template.resolutionStructure,
+          isForcedFamily: Boolean(slot.forcedFamilyId && slot.forcedFamilyId === template.familyId),
+          originWorldDigest: this.originWorldDigest,
           createdAtDay: 0,
           updatedAtDay: 0,
         };
@@ -618,7 +830,7 @@ export class WorldRarityBudgetManager {
       polityCursor += 1;
     }
 
-    // 4. Fill remaining slots up to targetCount evenly across shuffled polities (soft affinity while preserving 0-duplicate-family & 0-adjacent-clash hard rules)
+    // 4. Fill remaining slots up to targetCount evenly across shuffled polities
     while (slots.length < targetCount) {
       const polityId = shuffledPolities[polityCursor % shuffledPolities.length];
       polityCursor += 1;
@@ -656,12 +868,15 @@ export class WorldRarityBudgetManager {
       return true;
     });
 
-    // Order candidate templates by polity match + branchAxis preference + optional unseen-family preference
+    // Order candidate templates by polity match + world partial loot pool affinity + branchAxis preference
     const scoredTemplates = candidateTemplates
       .map((tpl) => {
         let score = 0;
         if (slot.polityId && tpl.polityAffinity.includes(slot.polityId)) score += 100;
         if (slot.branchAxis && tpl.branchAxis === slot.branchAxis) score += 45;
+        if (tier >= 2 && !slot.forcedFamilyId) {
+          score += this._computeTemplateWorldLootAffinityScore(tpl);
+        }
         if (tier === 2 && !usedTier2Families.has(tpl.familyId)) score += 30;
         if (preferUnseenFamilies && !seenFamilySet.has(tpl.familyId)) score += 15;
         score += tierRng.nextFloat() * 5;
@@ -850,10 +1065,16 @@ export class WorldRarityBudgetManager {
         const rng = createForkedDeterministicRng(
           `${this._worldSeed}|replenish|day=${day}|reason=${reason}|seq=${this._replenishCounter}`
         );
-        const candidates = this._catalog
+        const rawCandidates = this._catalog
           .listByTier(tier, { polityId: matured.polityId })
           .filter((t) => !disabledSet.has(t.familyId));
-        if (candidates.length === 0) continue;
+        if (rawCandidates.length === 0) continue;
+
+        const subsetAligned =
+          tier >= 2 && this._enforceWorldLootSubset
+            ? rawCandidates.filter((t) => this._computeTemplateWorldLootAffinityScore(t) > 0)
+            : [];
+        const candidates = subsetAligned.length > 0 ? subsetAligned : rawCandidates;
 
         const chosenTpl = candidates[Math.floor(rng.nextFloat() * candidates.length)];
         const newOppId = createEncounterId({
@@ -874,6 +1095,8 @@ export class WorldRarityBudgetManager {
           dilemmaArchetype: chosenTpl.dilemmaArchetype,
           primaryNpcRole: chosenTpl.primaryNpcRole,
           resolutionStructure: chosenTpl.resolutionStructure,
+          isForcedFamily: false,
+          originWorldDigest: this.originWorldDigest,
           createdAtDay: day,
           updatedAtDay: day,
         };
@@ -947,12 +1170,35 @@ export class WorldRarityBudgetManager {
 
   /**
    * Auditing helper verifying all world budget quotas, polity minimums, T4 dual-line
-   * guarantees, zero T3/T4 family duplicates, and adjacent region structural diversity.
+   * guarantees, zero T3/T4 family duplicates, adjacent region structural diversity,
+   * and WorldLootAvailability T0/T1 100% + T4 dual-line + zero-checklist exposure invariants.
    */
   auditBudgetInvariants() {
     const violations = [];
     const opps = this._state.opportunities;
     const t34Families = new Set();
+
+    if (this._worldLootAvailability?.isChecklistExposedToPlayer !== false) {
+      violations.push('WORLD_LOOT_CHECKLIST_EXPOSURE_FORBIDDEN');
+    }
+
+    const allMasterRewards = this._rewardCatalog.listAll();
+    for (const def of allMasterRewards) {
+      if (def.rarityTier <= 1 && !isRewardAvailableInWorld(this._worldLootAvailability, def.rewardId)) {
+        violations.push(`ESSENTIAL_TIER_${def.rarityTier}_MISSING_IN_WORLD:${def.rewardId}`);
+      }
+    }
+
+    const availT4Defs = (this._worldLootAvailability?.availableByTier?.T4 || [])
+      .map((id) => this._rewardCatalog.get(id))
+      .filter(Boolean);
+    const masterT4Defs = allMasterRewards.filter((d) => d.rarityTier === 4);
+    if (masterT4Defs.some(isSlowLifeReward) && !availT4Defs.some(isSlowLifeReward)) {
+      violations.push('WORLD_LOOT_T4_LIFE_GUARANTEE_MISSING');
+    }
+    if (masterT4Defs.some(isAdventureReward) && !availT4Defs.some(isAdventureReward)) {
+      violations.push('WORLD_LOOT_T4_ADVENTURE_GUARANTEE_MISSING');
+    }
 
     for (const opp of opps) {
       assertPureLogicalOpportunity(opp);
@@ -1064,6 +1310,46 @@ export class WorldRarityBudgetManager {
           ...(o.fallbackBindingId ? { fallbackBindingId: o.fallbackBindingId } : {}),
         }))
     );
+  }
+
+  /**
+   * Builds a zero-checklist Personal Travel Journal view strictly from actually experienced
+   * opportunities (`discovered | active | resolved | claimed`).
+   * Undiscovered `reserved` and `available` opportunities are NEVER emitted as locked/unlit slots.
+   */
+  exportExperiencedJournalView({ worldName = '灰湾大陆', witnessPassportId = null, category = null } = {}) {
+    const rawEntries = [];
+    for (const opp of this._state.opportunities) {
+      if (!EXPERIENCED_OPPORTUNITY_STATES.has(opp.state)) continue;
+      const tpl = this._catalog.getTemplate(opp.templateId);
+      if (!tpl) continue;
+      const reg = this._regionById.get(opp.regionId);
+      const regionLabel = reg ? reg.nameZh : opp.regionId;
+      const candidate = stripChecklistFieldsDeep({
+        entryId: `jrn_enc_${opp.opportunityId}`,
+        category: normalizeJournalCategory('encounter'),
+        titleZh: tpl.nameZh,
+        noteZh: tpl.summaryZh,
+        originLabelZh: `亲历于${worldName}${regionLabel}`,
+        worldLabelZh: worldName,
+        worldId: this._worldId,
+        originWorldDigest: this.originWorldDigest,
+        ...(witnessPassportId ? { witnessPassportId } : {}),
+      });
+      if (isExperiencedJournalEntry(candidate)) {
+        rawEntries.push(candidate);
+      }
+    }
+
+    const view = buildPersonalTravelJournalView(rawEntries, {
+      passportId: witnessPassportId,
+      category,
+    });
+    const check = assertNoChecklistLeak(view);
+    if (!check.ok) {
+      throw new Error(`WorldRarityBudgetManager journal checklist leak: ${check.violations.join('; ')}`);
+    }
+    return deepFreeze(view);
   }
 }
 
