@@ -675,9 +675,17 @@ export function formatProvenanceSummary(stamp, options = {}) {
         : `现持有人：${stamp.currentOwnerDisplayName}`
       : null;
 
-  const acquiredLine = isEn
-    ? `Recorded on Day ${stamp.acquiredGameDay}`
-    : `铭刻于第 ${stamp.acquiredGameDay} 日`;
+  const safeDay =
+    Number.isFinite(Number(stamp.acquiredGameDay)) && Number(stamp.acquiredGameDay) > 0
+      ? Math.floor(Number(stamp.acquiredGameDay))
+      : null;
+  const acquiredLine = safeDay
+    ? isEn
+      ? `Recorded on Day ${safeDay}`
+      : `铭刻于第 ${safeDay} 日`
+    : isEn
+      ? 'Recorded in Chronicle'
+      : '载入行旅纪事';
 
   let lineageLine = null;
   if (stamp.isOffspring) {
